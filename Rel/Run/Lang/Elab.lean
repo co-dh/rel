@@ -471,9 +471,10 @@ def uniSize (objs : Objs) : OTy → Option Nat
 /-- A term typed but not yet built: the core operators, object variables on the constants. `close` marks a
     place whose term is read whole — no left context, or an operator that is not local (§a): its term runs on
     its source's universe when it needs keys, `why` naming that operator in the error when there is none.
-    `tm` is a built term, a definition's. -/
+    `tm` is a built term, a definition's; `c` the closed definition's constant, which a build for the denotation
+    (`calls`) reads as its nullary call. -/
 inductive Pre
-  | tm (r : Res)
+  | tm (r : Res) (c : Option Lean.Name := none)
   | zero (a b : OTy)
   | id (a : OTy)
   | top (p : Pos) (a b : OTy) (tgt : Option Pre)
@@ -624,6 +625,8 @@ structure Once where
   forms : List (Option Bool)
   /-- Its body. -/
   res : Res
+  /-- Its body built for its denotation (`build`'s `calls`): the uses of constants stay calls, for `Embed.genRel`. -/
+  den : Res
   /-- Whether that body is its pair test (it builds no relation, §a). -/
   tst : Bool
   /-- Whether it is a family's keyed form. -/
@@ -2904,6 +2907,9 @@ def convOf (cs : List (String × String)) (c : String) : Option String := (Prim.
 section Build
 
 variable (objs : Objs) (mc : Lean.MetavarContext) (dp : Pos) (den : Bool)
+-- `calls`: a build for a definition's denotation (`Embed.genRel`), never run: each use of a constant stays its call
+-- and a closed definition its nullary call, so the meaning reads the callee's `rel` instead of its body inlined
+variable (calls : Bool)
 
 def toObj (o : OTy) : Except Err Obj := objOf objs dp (zonk mc o)
 
@@ -3177,7 +3183,8 @@ mutual
 /-- `Pre` to `Tm` at the solved objects. Every check here holds by `elabE`'s unification except the
     universes, whose absence is the error of §a. -/
 def build (δ : Dem) : Pre → Except Err Res
-  | .tm r => pure r
+  | .tm r none => pure r
+  | .tm ⟨A, B, t⟩ (some c) => pure ⟨A, B, if calls then .call [] c none [] t else t⟩
   | .zero a b => return ⟨← toObj objs mc dp a, ← toObj objs mc dp b, .zero⟩
   | .id a => return ⟨_, _, .id (A := ← toObj objs mc dp a)⟩
   | .top p a b tgt => do
@@ -3433,8 +3440,8 @@ def build (δ : Dem) : Pre → Except Err Res
     -- expansion runs, where `symOrd` builds the order of the texts from the dictionary, or says it is missing
     if t.2.2.ordered && us.any fun (u, _, _) => (toObj objs mc dp u).toOption == some (.atom .sym) then return ← build δ q
     -- a body reading each parameter (the last `xs.length` of `ks`, `Once.binds`) at most once: copying an argument
-    -- recomputes nothing, so the use is the expansion (rule L)
-    if !xs.isEmpty && (ks.drop (ks.length - xs.length)).all (t.2.2.uses · ≤ 1) then return ← build δ q
+    -- recomputes nothing, so the use is the expansion (rule L); for the denotation the call stays
+    if !calls && !xs.isEmpty && (ks.drop (ks.length - xs.length)).all (t.2.2.uses · ≤ 1) then return ← build δ q
     -- the constant took a numeral at an object variable as the number; the expansion has it at the call's object
     q.lits.forM fun (p, a, b, ps, d) => if d.isSome then discard (litRes objs mc dp p a b ps d) else pure ()
     let A ← toObj objs mc dp a; let B ← toObj objs mc dp b

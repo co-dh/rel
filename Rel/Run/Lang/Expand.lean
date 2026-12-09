@@ -313,9 +313,11 @@ abbrev Rt := List (String × Param × Option (List String))
 
 /-- What a program reads: its closed definitions, its prints (text and term), its checks, its proved theorems (the sides of each `by` lemma: stated, never run, and the error of each `calc` chain that did not elaborate), its objects, its
     definitions elaborated once, and the statements `n.io` runs, its imports' inputs and run-time definitions first;
-    then the closed definitions that need keys, built and not run. -/
+    then the closed definitions that need keys, built and not run; then each closed definition built for its
+    denotation (`Once.den`'s twin). -/
 abbrev Read :=
-  List (String × Res) × List (String × Top) × List Chk × Thms × Objs × List Once × List Io × List (String × Res)
+  List (String × Res) × List (String × Top) × List Chk × Thms × Objs × List Once × List Io × List (String × Res) ×
+  List (String × Res)
 
 def paramVars (qs : List Param) : List String :=
   (qs.filterMap (·.ty)).flatMap fun (x, y) => x.vars ++ y.vars
@@ -538,8 +540,8 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
     let gen := fl.map (·.1)
     -- a family that does not build whole (its index has no universe) builds keyed, run on the (key, source) pairs
     let kq := match r with | .fam q i a b => some (keyed i q a b) | .rel .. => none
-    let mk (res : Res) (tst kf : Bool) : Once × List Once :=
-      ({ key := k, const := c, gen, ph, params := os, forms := fs.map (·.1), res, tst, kf }, st.specs)
+    let mk (res den : Res) (tst kf : Bool) : Once × List Once :=
+      ({ key := k, const := c, gen, ph, params := os, forms := fs.map (·.1), res, den, tst, kf }, st.specs)
     -- a term whose rows do not fit their objects (`primsFit`) does not build
     let fits (x : Except Err Res) : EM (Except Err Res) := do
       if let .error e := x then e.user (pure ())
@@ -548,11 +550,17 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
       pure x
     let mc ← Lean.getMCtx
     let dv := q.demVars; let δ : Dem := (dv.contains ·)
-    let tst := (test objs mc p false δ q).map fun ⟨A, B, t⟩ => (⟨.prod A B, .prod A B, t⟩ : Res)
-    match ← fits (build objs mc p false δ q), ← (kq.map fun kx => let kδ : Dem := (kx.demVars.contains ·); build objs mc p false kδ kx).mapM fits, ← fits tst with
-    | .ok res, _, _ => pure (mk res false false)
-    | .error _, some (.ok res), _ => pure (mk res false true)
-    | .error _, _, .ok res => pure (mk res true false)
+    -- each form built to run (`calls` false) and, the one that runs, again for its denotation (`calls` true)
+    let whole (cl : Bool) := build objs mc p false cl δ q
+    let keyedB (cl : Bool) := kq.map fun kx => let kδ : Dem := (kx.demVars.contains ·); build objs mc p false cl kδ kx
+    let tst (cl : Bool) := (test objs mc p false cl δ q).map fun ⟨A, B, t⟩ => (⟨.prod A B, .prod A B, t⟩ : Res)
+    let forDen (x : Option (Except Err Res)) : EM Res := match x with
+      | some x => liftExcept x
+      | none => throw ⟨p, .internal s!"`{n}`: its keyed form built to run and not for its denotation"⟩
+    match ← fits (whole false), ← (keyedB false).mapM fits, ← fits (tst false) with
+    | .ok res, _, _ => pure (mk res (← forDen (some (whole true))) false false)
+    | .error _, some (.ok res), _ => pure (mk res (← forDen (keyedB true)) false true)
+    | .error _, _, .ok res => pure (mk res (← forDen (some (tst true))) true false)
     | .error err, _, .error _ => throw err
   let mut fl := vs.map fun _ => (false, true)
   -- a body that does not build with every variable `.long` but builds with the number checks on its variables left
@@ -614,11 +622,11 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         -- tested on pairs; else closed, whose build reports why
         let st ← get; let mc ← Lean.getMCtx
         let δ : Dem := (xe.demVars.contains ·)
-        let bx := build st.objs mc p false δ xe
+        let bx := build st.objs mc p false false δ xe
         let f : Option Bool :=
-          if (build st.objs mc p false δ (Pre.close p xe a why)).toOption.isSome then none
+          if (build st.objs mc p false false δ (Pre.close p xe a why)).toOption.isSome then none
           else if bx.toOption.isSome then some false
-          else if (test st.objs mc p false δ xe).toOption.isSome then some true else none
+          else if (test st.objs mc p false false δ xe).toOption.isSome then some true else none
         fs := fs ++ [(f, k?)]; xs := xs ++ [(if f.isNone then Pre.close p x a why else x, f == some true)]
         -- closed, an argument that needs keys would be read on its source's whole universe (`closeRes`); on demand it
         -- runs bounded by what the body composes it with, as the inlined body runs it
@@ -685,7 +693,7 @@ def top (env : Env) (mc : Lean.MetavarContext) (p : Pos) (e : Expr) (r : Arg) (d
   -- a denotation-only term is never run, so where its source has no universe it has no left context to key on
   let generic := (zonk mc s).bases.any fun n => (env.objs.lookup n).any (·.fullUniverse)
   let open_ := den && (part || generic || (uniOf env.objs (zonk mc s)).isNone)
-  let ⟨A, B, tm⟩ ← build env.objs mc p den δ (if open_ then q else .close p q s noLeft)
+  let ⟨A, B, tm⟩ ← build env.objs mc p den false δ (if open_ then q else .close p q s noLeft)
   if den || !tm.dem δ [] then pure (⟨A, B, tm⟩, zonk mc s, zonk mc t) else throw ⟨p, s!"{e.show}: {zonk mc s} has no universe; compose a set of its elements before it (§a)"⟩
 
 def unifySides (p : Pos) (r r' : Arg) : M Unit := do
@@ -998,9 +1006,11 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
     (emitting : Bool) (emitter : Lean.Name) (specs : List Once) (imported : Bool := false) (rt₀ : Rt := [])
     (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
     EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io ×
-    List (String × Res)) := do
+    List (String × Res) × List (String × Res)) := do
   let mut env := env
   let mut specs := specs
+  -- each closed definition's term built for its denotation (`build`'s `calls`), for `Embed.genRel`; none in an import
+  let mut dens : List (String × Res) := []
   let mut pend : List (Env × Pos × String × List Param × Expr × (OExp × OExp) × List String × Def) := []
   -- the definitions whose type has object variables and that read run-time names: not a table of their own (its type
   -- would be rigid), but a definition with those names as parameters, each use passing them (`n` ↦ `n(ys)`)
@@ -1139,11 +1149,13 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         if s.poly || t.poly then env := { env with defs := (n, each) :: env.defs }; continue
         let q := if (uniOf env.objs s).isSome then Pre.close p q s noLeft else q
         let δ : Dem := (q.demVars.contains ·)
-        let res@⟨_, _, tm⟩ ← match build env.objs mc p false δ q, test env.objs mc p false δ q with
+        let res@⟨_, _, tm⟩ ← match build env.objs mc p false false δ q, test env.objs mc p false false δ q with
           | .ok r, _ => pure r
           | .error _, .ok _ => env := { env with defs := (n, each) :: env.defs }; continue
           | .error e, .error _ => throw e
-        env := { env with defs := (n, wrap n { arity := 0, apply := fun p as => do if (← get).den then each.apply p as else pure (.rel (.tm res) s t) }) :: env.defs }
+        let c := Parse.constOf own n
+        unless imported do dens := dens ++ [(n, ← liftExcept (build env.objs mc p false true δ q))]
+        env := { env with defs := (n, wrap n { arity := 0, apply := fun p as => do if (← get).den then each.apply p as else pure (.rel (.tm res (some c)) s t) }) :: env.defs }
         if !tm.dem δ [] then
           ds := ds ++ [(n, res)]
           if let some ty := ty then whole := whole ++ [(n, ty)]
@@ -1255,7 +1267,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       let (o, sp) ← once { env₀ with defs := mine ++ env₀.defs } p n qs e ty vs c c (qs.map fun _ => (none, none)) [] specs
       specs := sp ++ o.toList
     mine := (n, wrap n (callDef env₀ p n qs e ty vs c emitter calls (convs prog) d)) :: mine
-  pure (env, ds, pr, cs, (ths, bad), specs, rt, io, keyed)
+  pure (env, ds, pr, cs, (ths, bad), specs, rt, io, keyed, dens)
 
 /-- `o` with each object name `q` renames, the rest as written: the names of a declared type. -/
 def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
@@ -1290,7 +1302,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
   let mut io : List Io := []
   for (h, hp) in homes do
     let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
-    let (e, _, _, _, _, sp, rt', io', _) ←
+    let (e, _, _, _, _, sp, rt', io', _, _) ←
       (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp
     let cn (y : String) : String := if rt.any (·.1 == y) then y else (Parse.constOf h y).toString
@@ -1313,9 +1325,9 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
         | false, _, _, some df => ext := (x.const, df) :: ext
         | _, _, _, _ => pure ()
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
-  let (e, ds, ps, cs, ths, os, _, io', ks) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
+  let (e, ds, ps, cs, ths, os, _, io', ks, dens) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
     false rt thmSigs check
-  pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks)
+  pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks, dens)
 
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
 
