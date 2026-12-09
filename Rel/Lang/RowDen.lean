@@ -67,7 +67,8 @@ meta def lawAt? (n : Name) (e : Lean.Expr) (fill : Array Lean.Expr → MetaM Boo
   let some (_, _, rhs) := (← instantiateMVars ty).eq? | return none
   -- a cast at `h`'s `rfl` proofs is the identity (K): drop it, the equation then typed by `mkExpectedTypeHint`
   let rhs ← Meta.transform rhs (pre := fun x => do
-    if let (true, some y) := (x.isAppOfArity ``Eq.rec 6 || x.isAppOfArity ``Eq.ndrec 6, x.getArg? 3) then return .visit y
+    if let (true, some y) := (x.isAppOfArity ``Eq.rec 6 || x.isAppOfArity ``Eq.ndrec 6, x.getArg? 3) then
+      return .visit y
     if let (true, some y) := (x.isAppOfArity ``Eq.mpr 4 || x.isAppOfArity ``cast 4, x.getArg? 3) then return .visit y
     -- an object the entry computes from `σ` (`σ₁ σ`), evaluated: the meaning then reads `elemsDen (B := A)`
     if x.hasFVar || x.hasMVar || !x.isApp || (← getEnv).isConstructor (x.getAppFn.constName?.getD .anonymous) then
