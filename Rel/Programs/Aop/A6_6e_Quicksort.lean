@@ -43,6 +43,41 @@ rel_program aopA6_6e_Quicksort where
     -- p.155 base(a) = ([], a, [])
     base : A ⟶ ([A]×A)×[A] ≜ ⟨⟨nil,𝟙⟩,nil⟩
     theorem splitBase(R : A ⟶ A) : base ⊑ τ elems perm join° check'(R) by Rel.Lang.Tm.splitBase_den  -- Freyd.Alg.RelSet.Sort.split_base, 06-recursive.typ:422
+    -- `check'(R)` at a point, the reading `checkPerm'` and `splitBase'` share (as `Tm.checkT_den` for the Tm forms)
+    lean theorem check'Iff {B : Obj} (R : _root_.Rel B.El B.El) (p q : (List B.El × B.El) × List B.El) :
+        check'.rel R p q ↔ p = q ∧ (∀ c ∈ p.1.1, R c p.1.2) ∧ (∀ c ∈ p.2, R p.1.2 c) := by
+      obtain ⟨⟨x, a⟩, y⟩ := p
+      delta aopA6_6e_Quicksort.check'.rel
+      simp [Core.Rel.comp_apply, Core.Rel.graph, Core.Rel.rpair, Core.Rel.inter_apply, Function.flip_def,
+        Rel.Lang.memDen]
+      constructor
+      · rintro ⟨⟨rfl, ⟨-, h1, -⟩, -, -⟩, -, ⟨-, h2, -⟩, -, -⟩
+        exact ⟨rfl, fun c hc => Classical.byContradiction fun hn => h1 c hc hn hc,
+          fun c hc => Classical.byContradiction fun hn => h2 c hc hn hc⟩
+      · rintro ⟨rfl, h1, h2⟩
+        have f1 : ∀ c, Rel.Lang.listMem B.El x c → ¬R c a → ¬Rel.Lang.listMem B.El x c := fun c hc hn => absurd (h1 c hc) hn
+        have f2 : ∀ c, Rel.Lang.listMem B.El y c → ¬R a c → ¬Rel.Lang.listMem B.El y c := fun c hc hn => absurd (h2 c hc) hn
+        exact ⟨⟨rfl, ⟨rfl, f1, f1⟩, f1, rfl⟩, rfl, ⟨rfl, f2, f2⟩, f2, rfl⟩
+    lean theorem checkPerm' {B : Obj} (R : _root_.Rel B.El B.El) :
+        check'.rel R ≫ Core.Rel.rprodMap (Core.Rel.rprodMap perm.rel (𝟙 B.El)) perm.rel =
+          Core.Rel.rprodMap (Core.Rel.rprodMap perm.rel (𝟙 B.El)) perm.rel ≫ check'.rel R := by
+      refine Core.Rel.ext fun p q => ?_
+      simp only [Core.Rel.comp_apply, aopA6_6e_Quicksort.check'Iff, Core.Rel.rprodMap, aopA6_6e_Quicksort.permIff]
+      constructor
+      · rintro ⟨_, ⟨rfl, h1, h2⟩, ⟨hx, ha⟩, hy⟩
+        exact ⟨q, ⟨⟨hx, ha⟩, hy⟩, rfl, fun c hc => ha ▸ h1 c (hx.mem_iff.2 hc), fun c hc => ha ▸ h2 c (hy.mem_iff.2 hc)⟩
+      · rintro ⟨_, ⟨⟨hx, ha⟩, hy⟩, rfl, h1, h2⟩
+        exact ⟨p, ⟨rfl, fun c hc => ha ▸ h1 c (hx.mem_iff.1 hc), fun c hc => ha ▸ h2 c (hy.mem_iff.1 hc)⟩, ⟨hx, ha⟩, hy⟩
+    -- `τ elems` is the singleton array `[a]`, as `Prim.den_tau` reads `τ`
+    lean theorem splitBase' {B : Obj} (R : _root_.Rel B.El B.El) :
+        base.rel (X0 := B) ≤ Core.Rel.graph (fun a => [a]) ≫ perm.rel ≫ join.rel° ≫ check'.rel R := fun a q h => by
+      obtain rfl : q = (([], a), []) := by
+        delta aopA6_6e_Quicksort.base.rel at h
+        simpa [Rel.Lang.nilDen, Core.Rel.rpair, Core.Rel.graph, Prod.ext_iff, eq_comm] using h
+      refine ⟨[a], rfl, [a], (aopA6_6e_Quicksort.permIff _ _).2 (List.Perm.refl _), (([], a), []), ?_,
+        (aopA6_6e_Quicksort.check'Iff _ _ _).2 ⟨rfl, by simp, by simp⟩⟩
+      delta aopA6_6e_Quicksort.join.rel
+      exact ⟨([a], []), ⟨⟨([], a), rfl, rfl⟩, rfl⟩, rfl⟩
 
 -- not ported: flatten_ordered (06-recursive.typ:354), quicksort (342): element ∀ over `tree A` (`flatten`, `inordered`, `check`, `fork` are folds over the recursive datatype `tree A ::= null | fork(tree A, A, tree A)`, which rel does not have)
 -- not ported: check_flatten (366), split_proviso (401): `flatten`/`check`/`fork` are over `tree A`

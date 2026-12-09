@@ -1369,6 +1369,13 @@ initialize denGaps : SimplePersistentEnvExtension (Name × String) (List (Name �
     addEntryFn := fun l e => e :: l
     addImportedFn := fun as => as.foldl (fun l a => a.toList ++ l) [] }
 
+/-- The definitions whose `d.rel` is the run term's meaning, its callees inlined, since the term built for the
+    denotation did not meet it (`genRel`), each with the reason. -/
+initialize denFalls : SimplePersistentEnvExtension (Name × String) (List (Name × String)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun l e => e :: l
+    addImportedFn := fun as => as.foldl (fun l a => a.toList ++ l) [] }
+
 /-- The theorem `n : ∀ xs, ty`, proved by `fun xs => v`, exported. -/
 def addThm (n : Name) (xs : Array Lean.Expr) (ty v : Lean.Expr) : MetaM Unit := do
   let (ty, v) := (← Meta.mkForallFVars xs ty, ← Meta.mkLambdaFVars xs v)
@@ -1468,14 +1475,21 @@ def callDenProcs : MetaM Meta.Simp.Simprocs := do
     at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules`, `@[rel_den]` and `callDen` (a caller
     reads its callee's `rel`); `c_mono` where it has parameters; for a relator's map, `c.rel` an abbrev of `F.map`
     over types with `c_comp`, `c_id`. The reason no `den` is, else. -/
-def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
+def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List (Nat × Obj × Obj)) (r : Res)
+    (u : Except Err Res) :
     TermElabM (Option String) := withCurrHeartbeats do
   let env ← getEnv
   let some ext ← Meta.getSimpExtension? `rel_den |
     throwError "rel_program: the simp set `rel_den` is not declared: import Rel.Run.Lang.DenAttr (Rel.Lang.Den does)"
   let relC := c ++ `rel
   if env.contains relC then return some s!"{relC} is declared already"
+  let ⟨A, B, t⟩ := r
   let te ← ofExcept ((Expand.tmE #[] t).run' {})
+  -- `u`: the term built for the denotation (`Once.den`), its callees' calls kept; the run term where it is the same
+  let ue : Except String Lean.Expr ← match u with
+    | .error e => pure (.error s!"the term built for the denotation does not build: {e}")
+    | .ok u => if u.1 == A && u.2.1 == B then .ok <$> ofExcept ((Expand.tmE #[] u.2.2).run' {}) else
+      throwError "rel_program: {c}: the term built for the denotation is at {repr u.1} ⟶ {repr u.2.1}, the run term at {repr A} ⟶ {repr B}"
   -- implicit: a `lean` theorem writes `moves ≫ trans`, the objects read off the types its neighbours meet
   Meta.withLocalDecls (atoms.toArray.mapIdx fun i _ => (Name.mkSimple s!"X{i}", .implicit, fun _ => pure (mkConst ``Rel.Obj))) fun xs₀ => do
   let sub (xs : Array Lean.Expr) (e : Lean.Expr) : Lean.Expr :=
@@ -1493,21 +1507,42 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
   let m := { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
                     procs := #[← procs.getSimprocs, ← callDenProcs] }
   -- twice: a simproc that answers `.done` (`rowDen`) leaves its result to no other rule (`mapDen_eq_listRelator`)
-  let r ← tryCatchRuntimeEx
-    (do let r ← denSimp m lhs; Sum.inr <$> r.mkEqTrans (← denSimp m r.expr))
-    fun ex => return Sum.inl (← ex.toMessageData.toString)
-  let r ← match r with
-    | .inl msg => return some s!"den: simp: {msg.take 200}"
-    | .inr r => pure r
-  -- the parameters are the variables the reduced den reads, at the objects it reads them (`ρ k P Q`), in the order
-  -- it reads them: a record kept beside the term (the placeholder a numeric variable stood at) spelled them otherwise
-  let e₀ ← instantiateMVars r.expr
+  let simp2 (e : Lean.Expr) : TermElabM (Except String Meta.Simp.Result) := tryCatchRuntimeEx
+    (do let r ← denSimp m e; Except.ok <$> r.mkEqTrans (← denSimp m r.expr))
+    fun ex => return .error (← ex.toMessageData.toString)
+  let r ← match ← simp2 lhs with
+    | .error msg => return some s!"den: simp: {msg.take 200}"
+    | .ok r => pure r
+  -- `c.rel` is the meaning of the term built for the denotation, where each call reads its callee's `rel`; the run
+  -- term meets it once the callees' `rel`s unfold (`isDefEq`), so `r`'s proof states `c.den` of the run term. Where
+  -- they do not meet, the run term's meaning, its callees inlined, is `c.rel`
+  let fall (why : String) : TermElabM Lean.Expr := do modifyEnv (denFalls.addEntry · (c, why)); pure r.expr
+  let dE ← match ue with | .error why => fall why | .ok ue => if ue == te then pure r.expr else
+    match ← (try Meta.check (sub xs ue) *> pure none catch ex => some <$> ex.toMessageData.toString) with
+    | some msg => fall s!"the term built for the denotation does not type-check: {msg.take 200}"
+    | none => match ← simp2 (mkAppN (mkConst `Rel.Lang.Tm.den) #[ρ, o A, o B, sub xs ue]) with
+      | .error msg => fall s!"den of the term built for the denotation: simp: {msg.take 200}"
+      | .ok d => do
+        let d ← instantiateMVars d.expr
+        if ← Meta.isDefEq (← instantiateMVars r.expr) d then pure d else fall "its meaning does not meet the run term's"
+  -- the parameters are the variables the reduced den reads, at the objects it reads them (`ρ k P Q`): a record kept
+  -- beside the term (the placeholder a numeric variable stood at) spelled them otherwise. Ordered as `binds`, the
+  -- order the definition declares them (`cond(K, D, R, S)` reads `K, R, D, S`); one declared and unread kept
+  let e₀ ← instantiateMVars dE
   let mut w := e₀
   let mut ps := #[]
   repeat
     match w.find? fun s => s.getAppFn == ρ && s.getAppNumArgs == 3 && !s.hasLooseBVars with
     | some p => ps := ps.push p; w := w.replace fun s => if s == p then some (mkConst ``True) else none
     | none => break
+  let kOf (p : Lean.Expr) : TermElabM (Option Nat) := match p.getAppArgs[0]? with
+    | some a => (Meta.evalNat a).run
+    | none => pure none
+  let read ← ps.filterMapM kOf
+  for (k, P, Q) in params do
+    unless read.contains k do ps := ps.push (mkApp3 ρ (toExpr k) (o P) (o Q))
+  let pos (p : Lean.Expr) : TermElabM Nat := return ((← kOf p).bind binds.idxOf?).getD binds.length
+  ps := ((← ps.toList.mapM fun p => return (← pos p, p)).mergeSort (·.1 ≤ ·.1)).map (·.2) |>.toArray
   Meta.withLocalDeclsDND (← ps.mapIdxM fun i p => return (Name.mkSimple s!"R{i}", ← Meta.inferType p)) fun rs => do
   let e := (ps.zip rs).foldl (fun e (p, R) => e.replace fun s => if s == p then some R else none) e₀
   if let some v := e.find? (·.getAppFn == ρ) then return some s!"den: a variable stays: {← Meta.ppExpr v}"
@@ -1560,13 +1595,15 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
 def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
   -- a module that does not import the denotation states no `den` (a test of the elaborator alone)
   unless (← getEnv).contains `Rel.Lang.Tm.den do return
-  let (ds, _, _, _, _, os, _, ks) := r
+  let (ds, _, _, _, _, os, _, ks, dens) := r
   let gaps ← os.filterMapM (fun o => do
     let ph := o.ph.take o.gen.length
-    return (← genRel o.const (ph.map (Expand.oE ∘ .atom)) o.res.1 o.res.2.1 o.res.2.2).map (o.const, ·))
-  let gaps := gaps ++ (← (ds ++ ks).filterMapM fun (x, ⟨A, B, t⟩) => do
+    let ps := o.params.mapIdx fun i (P, Q, _) => (o.gen.length + i, P, Q)
+    return (← genRel o.const (ph.map (Expand.oE ∘ .atom)) o.binds ps o.res o.den).map (o.const, ·))
+  let gaps := gaps ++ (← (ds ++ ks).filterMapM fun (x, t) => do
     let c := Parse.constOf n x
-    return (← genRel c [] A B t).map (c, ·))
+    let some u := dens.lookup x | throwError "rel_program: `{x}` has no term built for its denotation (`Expand.walk`'s `dens`)"
+    return (← genRel c [] [] [] t u).map (c, ·))
   -- every relation definition is an obligation: one no term was built for has no `rel` and says so
   let env ← getEnv
   let bare := prog.filterMap fun
