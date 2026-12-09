@@ -114,7 +114,8 @@ theorem N.den : ⟦N(S)⟧ρ = N.rel ⟦S⟧ρ := by simp only [L.den]    -- 程
 ```
 
 - 定义从下往上生成：`moves ≜ Λ(up ∪ 𝟙 ∪ down)` 的 `moves.den` 用 `up.den`、`down.den`。每条 `den` 是一次 `simp`，只引用原语的律和之前生成的 `den`。
-- 程序的定理经 `simp only [*.den]` 化成 `Core.Rel` 上用名字写的命题，再由 calc 证明。`movesPreC`、`movesPre` 已这样连通。
+- 程序的定理直接陈述在 `Core.Rel` 上，用 `d.rel` 的名字；连接只在定义这一层（`d.den`），没有逐条定理的连接。
+  所以迁移过的程序只能引用迁移过的定理，迁移顺序跟着 `Rel/Programs` 的 import 图走。
 - 要先修一处：原语的律（如 `L.den`）今天陈述在一般对象上，程序里的项代入了具体对象（`Obj.inst σ …`），`simp` 匹配不上；
   所以今天这类 `den` 只能手写，只有 12 条。原语的律改成对任意对象成立，`den` 才能自动生成。
 

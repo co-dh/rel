@@ -4,41 +4,35 @@ Open work only; a done item is deleted here and recorded by its commit. Each pie
 whose needs are done can run beside any other such piece. Replaces `items.json` (whose history is in git
 up to the commit that removed it).
 
-## CALC-LEAN — rel_program proofs are Lean calc
+## CALC-LEAN — rel_program proofs are Lean proofs over Core.Rel
 
-Design: `doc/calc-lean.zh.typ`. Measured basis: `/data/tmp/CALC-LEAN/results.md` §11, §12; `L3.lean` (movesPreC as a
-Lean calc over `Core.Rel`, linked to the program's theorem). Every piece goes to opus.
+Design: `doc/calc-lean.zh.typ`. Measured basis: `/data/tmp/CALC-LEAN/results.md` §11–§13; `L3.lean`, `L4.lean`.
+Every piece goes to opus.
 
-What makes the migration parallel: L4 gives EVERY program theorem its `Core.Rel` statement, whatever its proof style,
-so a new-style calc can cite a theorem of a program not yet migrated, and the old matcher keeps checking the rest
-until L8.
+A rel_program theorem is a Lean theorem stated over `Core.Rel` (the `d.rel` names), proved by any Lean proof. The
+program reaches the run path only through each definition's `d.den : ⟦d⟧ρ = d.rel …`; there is no per-theorem link.
+So a migrated program can cite only migrated theorems, and the migration follows the import graph of `Rel/Programs`.
 
-| id | piece                                                                                                                                                                                                                 | needs  |
-|----|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|
-| L1 | `≫` in `Rel.Core`, notation for Mathlib `∘r`                                                                                                                                                                          | —      |
-| L2 | primitive laws (`L.den`, …) restated at every object, `Obj.inst σ …` included, so `simp` fires                                                                                                                        | —      |
-| L3 | generator emits per definition `d`: `d.rel` (a `Core.Rel` def) and `d.den : ⟦d⟧ρ = d.rel …` by `simp only` over the primitive laws and earlier `den`s (decision F)                                                    | L1, L2 |
-| L4 | every program theorem `t` gets `t.core`, its `Core.Rel` statement, proved from `t` by rfl shape + `simp only [*.den]`                                                                                                 | L3     |
-| L5 | a rel_program theorem body may be a Lean calc over `Core.Rel` (any Lean proof: no step-form restriction, the book need not be followed step by step); the old form still checks                                       | L4     |
-| L6 | pilot: CylinderList's 37 theorems as Lean calc; re-measure the 8 steps that failed on the `⟦−⟧ρ` route and the old gaps DUPVAR, SUFFIX, EQLE, `pMap` premise; write the pattern into `/data/tmp/CALC-LEAN/lessons.md` | L5     |
-| L7 | delete CylinderList's wrapper theorems (`upN`, `downN`, `idN`, `upDom`, `downDom`, `upIdDom`, `nonEmptyComp`)                                                                                                         | L6     |
-| M1 | migrate `Prelude/Source` (43 theorems)                                                                                                                                                                                | L6     |
-| M2 | migrate `ListFix` (64)                                                                                                                                                                                                | L6     |
-| M3 | migrate `Aop/A1_*`–`A5_*` (≈70)                                                                                                                                                                                       | L6     |
-| M4 | migrate `Aop/A6_*`–`A9_*` (≈80)                                                                                                                                                                                       | L6     |
-| M5 | migrate `Aop/S2_*` (34)                                                                                                                                                                                               | L6     |
-| M6 | migrate the rest: `Mss`, `Cylinder`, `AnyPull`, `AllBy`, `Party`, `Prefix`, … (≈50)                                                                                                                                   | L6     |
-| L8 | delete the matcher in `Rel/Run/Lang/Embed.lean` (`calcMatch`, `lawInContext`, `unifyConv`, `dropCasts`, `siblingValuation`, helpers) and the old proof form                                                           | M1–M6  |
+| id | piece                                                                                                                                                              | needs  |
+|----|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|
+| L1 | `≫` in `Rel.Core`, notation for Mathlib `∘r`                                                                                                                       | —      |
+| L2 | primitive laws (`L.den`, …) restated at every object, `Obj.inst σ …` included, so `simp` fires                                                                     | —      |
+| L3 | generator emits per definition `d`: `d.rel` (a `Core.Rel` def) and `d.den : ⟦d⟧ρ = d.rel …` by `simp only` over the primitive laws and earlier `den`s (decision F) | L1, L2 |
+| L5 | a rel_program theorem is stated over `Core.Rel` and proved by any Lean proof; the old `Tm` form still checks until L8                                              | L3     |
+| M1 | migrate `Prelude/Source` (43 theorems); first, because every program imports it                                                                                    | L5     |
+| M2 | migrate the programs that import only Prelude: `A1_*`–`A10_*` except those in M3, `S2_*`, `AllBy`, `AnyPull`, `Mss`, `Party` (split into parallel batches)         | M1     |
+| M3 | migrate `ListFix` (64; imports `A5_2`), `A2_6`, `A6_3`, `A6_7`, `A6_TreeTip`, `A7_7_TakeWhile` (import `A5_3`, `A5_5_Leaf`, `S2_30`)                               | M2     |
+| M4 | migrate `CylinderList`, `Cylinder`, `A5_5`, `A5_5_TypeFunctor` (import `ListFix`)                                                                                  | M3     |
+| L7 | delete CylinderList's wrapper theorems (`upN`, `downN`, `idN`, `upDom`, `downDom`, `upIdDom`, `nonEmptyComp`)                                                      | M4     |
+| L8 | delete the matcher in `Rel/Run/Lang/Embed.lean` (`calcMatch`, `lawInContext`, `unifyConv`, `dropCasts`, `siblingValuation`, helpers) and the old `Tm` theorem form | M4     |
+
+M2's batches run in parallel; inside M3 and M4 each file is its own piece once its imports are migrated (`ListFix`
+needs only `A5_2`, so it can start as soon as `A5_2` lands).
 
 ```
 L1 ─┐
-    ├─ L3 ─ L4 ─ L5 ─ L6 ─┬─ L7
-L2 ─┘                     ├─ M1 ┐
-                          ├─ M2 │
-                          ├─ M3 ├─ L8
-                          ├─ M4 │
-                          ├─ M5 │
-                          └─ M6 ┘
+    ├─ L3 ─ L5 ─ M1 ─ M2 ─ M3 ─ M4 ─┬─ L7
+L2 ─┘                               └─ L8
 ```
 
 ## 9.9 — companion derivations as rel_program calc
@@ -47,8 +41,8 @@ Rewrite the Lean derivations of freyd's companion as Rel calc, checked by rel. B
 `AOP/A*.lean` proofs are not touched; no diagram exporter for now (owner D, 2026-11-26).
 - Done: A6_7 star rows, takewhileMono, divSelfCompSelf, S2_10 domCompLe (a232e40); movesTotal (9.9b), setifyLax
   (9.9c, 8384488); lamLax, pEst prelude rows (9.9f partial, b45bf46).
-- Left: A6_3 hyloLeOfPrefixed/hyloFixed (needs M4); CylinderList unionTotal, cpTotal, upDom/downDom;
-  alpha713 (9.9e, book 7.13), collectEst (need L6); transLax (9.9g, needs T2). Lessons: `/data/tmp/9.9a`, `9.9d`,
+- Left: A6_3 hyloLeOfPrefixed/hyloFixed (needs M3); CylinderList unionTotal, cpTotal, upDom/downDom;
+  alpha713 (9.9e, book 7.13), collectEst (need M4); transLax (9.9g, needs T2). Lessons: `/data/tmp/9.9a`, `9.9d`,
   `9.9e`, `9.9f`, `9.9g` `lessons.md`.
 
 ## TRANS-SEED — trans without the nil seed
@@ -58,7 +52,7 @@ Decided Y (2026-12-08): `trans ≜ P(N(τ)) elems fold1(𝟙, zip N(cup))`, no `
 `zip N(cup)`, `tauLax`, `zipCupLax`, `joinLax`. Value changes only on sets mixing `[]` with non-empty rows. Unverified:
 `P(N(τ))` runtime cost. Notes: `/data/tmp/9.9g/lessons.md`.
 - T1: the new `trans` definition and its `#guard`s, value checked on the CylinderList tests (needs —).
-- T2: the rows and the `transLax` calc (needs T1, L6).
+- T2: the rows and the `transLax` calc (needs T1, M4).
 
 ## GEN-RELATOR — relator laws as Relator instances
 
