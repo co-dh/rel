@@ -36,10 +36,6 @@ rel_program aopA5_3 where
       · rintro (⟨a, hu, hr⟩ | ⟨b, hv, hs⟩)
         · exact ⟨Sum.inl a, Rel.Lang.junc_inl.2 hu, Rel.Lang.junc_inl.2 hr⟩
         · exact ⟨Sum.inr b, Rel.Lang.junc_inr.2 hv, Rel.Lang.junc_inr.2 hs⟩
-    lean theorem lamJunc' {A B C : Obj} (R : _root_.Rel A.El C.El) (S : _root_.Rel B.El C.El) :
-        Rel.Lang.lamDen (A := A.sum B) (Core.Rel.junc R S) ≫ Rel.Lang.elemsDen° =
-          Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) := by
-      rw [Rel.Lang.lamDen_junc, Core.Rel.junc_comp]
     -- `R = Λ(R)∋` needs an array of images at every point, so the premises are `dom(Λ(R)) = 𝟙`, `dom(Λ(S)) = 𝟙`
     -- Freyd.Alg.junc_eq_Λ_junc_eps, 05-datatypes.typ:157
     theorem juncEqLamJuncEps(R : A ⟶ C, S : B ⟶ C) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then [R, S] = [Λ(R), Λ(S)] ∋ := calc

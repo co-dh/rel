@@ -46,12 +46,6 @@ rel_program listFix where
       rw [← Rel.Lang.mapDen_eq_listRelator]
       exact Rel.Lang.foldrDen_seed _ fun u => (Iff.trans ⟨fun ⟨_, h⟩ => ⟨(), h⟩, fun ⟨_, h⟩ => ⟨u, h⟩⟩
         (Rel.Lang.ranRange Rel.Lang.nilDen u).symm)
-    lean theorem prodCross' {C D E G : Obj} (A : _root_.Rel C.El E.El) (B : _root_.Rel D.El G.El) :
-        Core.Rel.rprodMap (𝟙 _) B ≫ Core.Rel.rprodMap A (𝟙 _) = Core.Rel.rprodMap A B := by
-      rw [Core.Rel.rprodMap_comp, Relation.comp_eq, Relation.eq_comp]
-    lean theorem prodCrossR' {C D E G : Obj} (A : _root_.Rel C.El E.El) (B : _root_.Rel D.El G.El) :
-        Core.Rel.rprodMap A (𝟙 _) ≫ Core.Rel.rprodMap (𝟙 _) B = Core.Rel.rprodMap A B := by
-      rw [Core.Rel.rprodMap_comp, Relation.comp_eq, Relation.eq_comp]
     theorem zipLax2(S : A ⟶ B, T : C ⟶ D) : (L(S)×L(T)) zip ⊑ zip L(S×T) by Rel.Lang.Tm.zipLax2_den
     theorem tauNat(S : A ⟶ B) : τ elems L(S) = S τ elems by Rel.Lang.Tm.tauNat_den
     theorem fold1Fmap(f : C ⟶ A, w : A ⟶ B, S : A×B ⟶ B) : L(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
@@ -173,11 +167,6 @@ rel_program listFix where
       (𝟙×L(S)) (S×𝟙) cons
         = := prodCross(S, L(S))
       (S×L(S)) cons
-    lean theorem consNat' {A B : Obj} (S : _root_.Rel A.El B.El) :
-        Core.Rel.graph (fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2) ≫ Rel.Lang.listRelator.map S =
-          Core.Rel.rprodMap S (Rel.Lang.listRelator.map S) ≫
-            Core.Rel.graph (fun p : (Obj.prod B (.arr B)).El => p.1 :: p.2) := by
-      rw [listFix.typeFunctor', Rel.Lang.consDen_foldrDen, ← Relation.comp_assoc, listFix.prodCross']
 
     -- the second premise of `foldFusion` at `concat`: `cat` is natural, then the two products fuse
     theorem catStep(S : A ⟶ B) : cat L(S) = (L(S)×𝟙)((𝟙×L(S))cat) := calc

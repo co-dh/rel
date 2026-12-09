@@ -74,7 +74,7 @@ rel_program aopA5_6_ListCombinators where
             Core.Rel.junc (Rel.Lang.nilDen (A := N) (B := E)) S) ≫ Rel.Lang.elemsDen° =
           Core.Rel.junc (Rel.Lang.nilDen ≫ (Rel.Lang.lamDen (𝟙 _) ≫ Rel.Lang.elemsDen°))
             (Rel.Lang.lamDen (X ≫ S) ≫ Rel.Lang.elemsDen°) := by
-      rw [sumMapJunc', Relation.eq_comp, aopA5_3.lamJunc', lamNilSingleton']
+      rw [sumMapJunc', Relation.eq_comp, aopA5_3.lamJunc.rel, lamNilSingleton']
     theorem subseqAlgLamNil(T : B ⟶ [[A]]) : [Λ(nil), Λ(T)] = [nil Λ(𝟙), Λ(T)] by Rel.Lang.Tm.lamNilJunc_den
     lean theorem subseqAlgLamNil' {N D E : Obj} (U : _root_.Rel D.El (Obj.set E.arr).El) :
         Core.Rel.junc (Rel.Lang.lamDen (Rel.Lang.nilDen (A := N) (B := E)) ≫ Rel.Lang.elemsDen°) U =
