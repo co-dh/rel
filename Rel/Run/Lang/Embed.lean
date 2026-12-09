@@ -1208,50 +1208,50 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     let some (k, p) := v | continue
     -- a chain variant extends the law's own equation, so bases keep it before the abstraction
     if i < 2 then bases := bases.push (k, p)
-    -- the open objects back as the law's binders, which `rw` instantiates from the step; one the read statement no
-    -- longer mentions no rewrite can instantiate, so it is the citation's open object again, as `calcMatch` leaves it
+    -- the open objects back as the citation's metavariables, which `rw` assigns even where the step shows one only
+    -- under `Obj.El` (K4f); then as the law's binders, which `rw` instantiates from the step. One the read statement
+    -- no longer mentions no rewrite can instantiate, so it is the citation's open object again, as `calcMatch` leaves it
     let ty ← instantiateMVars (← Meta.inferType p)
     let (keep, drop) := (os.zip back).partition fun (o, _) => ty.containsFVar o.fvarId!
-    let p ← Meta.mkLambdaFVars (keep.map (·.1)) (p.replaceFVars (drop.map (·.1)) (drop.map (·.2)))
-    for (tac, rev) in (if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw [h]", false)]) do
+    let pb ← Meta.mkLambdaFVars (keep.map (·.1)) (p.replaceFVars (drop.map (·.1)) (drop.map (·.2)))
+    let forms := if keep.isEmpty then [(k, pb)] else [(s!"{k}/mvar", p.replaceFVars os back), (k, pb)]
+    let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw [h]", false)]
+    for ((k, p), (tac, rev)) in forms.flatMap fun f => tacs.map (f, ·) do
       unless ← occurs p rev do
         errs := errs.push s!"{tac} ({k}): no occurrence"
         continue
       let s ← saveState
+      let hbAtt ← IO.getNumHeartbeats
       let g ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr
       let (_, g') ← (← g.mvarId!.assert `h (← Meta.inferType p) p).intro1P
       let att : TermElabM (Except String (Bool × List MVarId)) := do match ← runTacText g' tac with
           | .error e => pure (.error e)
           | .ok gs => pure (.ok (← gs.allM closeNorm, gs))
-      match ← bounded att with
-      | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}): {e.take 400}"
+      let r ← bounded att
+      let hbA := ((← IO.getNumHeartbeats) - hbAtt) / 1000
+      match r with
+      | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}) HB {hbA}: {e.take 400}"
       | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k} lawread {hbRead}"
       | .ok (.ok (false, gs)) =>
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
-        errs := errs.push s!"{tac} ({k}): left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
+        errs := errs.push s!"{tac} ({k}) HB {hbA}: left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
       s.restore
   let lawRead := (toString (← Meta.ppExpr (← Meta.inferType ((bases[0]?.map (·.2)).getD law)))).take 800
   return .error s!"law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
 
-/-- `tacStepAt` on the law with its open objects (metavariables only a match assigns) first: `rw` assigns one seen
-    only under `Obj.El` (K4f), which a local abstracted back cannot. Then, only if that failed, the open objects as
-    locals: simp does not rewrite at a metavariable object (`Prim.den` of a row stays its `Prim.mk` literal). -/
+/-- `tacStepAt` on the law read once with its open objects (metavariables only a match assigns) as locals: simp does
+    not rewrite at a metavariable object (`Prim.den` of a row stays its `Prim.mk` literal), and `LE` on a relation at
+    one is not synthesised (the `⊑` law's converse); each variant is then tried at the metavariables and as binders. -/
 def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
     TermElabM (Except String (Lean.Expr × String)) := do
   let law ← instantiateMVars law
   let hb ← IO.getNumHeartbeats
   let rg ← denSimp m expected
   let hbStep := ((← IO.getNumHeartbeats) - hb) / 1000
-  let e₁ ← match ← tacStepAt m rg law expected isEq #[] #[] with
-    | .ok (p, how) => return .ok (p, s!"{how} stepread {hbStep}")
-    | .error e => pure e
   let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
-  if ms.isEmpty then return .error e₁
   Meta.withLocalDeclsDND (ms.map fun _ => (`o, mkConst ``Rel.Obj)) fun os => do
     let law := law.replace fun | .mvar v => (ms.findIdx? (· == v)).bind (os[·]?) | _ => none
-    match ← tacStepAt m rg law expected isEq os (ms.map .mvar) with
-    | .ok r => return .ok r
-    | .error e₂ => return .error s!"{e₁}\n    generalised: {e₂}"
+    return (← tacStepAt m rg law expected isEq os (ms.map .mvar)).map fun (p, how) => (p, s!"{how} stepread {hbStep}")
 
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
     of its steps, `n.proof.t`: a `≜ m` step compares denotations after expansion, using registered equations for fused
