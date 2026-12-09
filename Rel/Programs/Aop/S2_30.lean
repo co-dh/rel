@@ -9,6 +9,8 @@ position (chapter file : line) beside it. `R/S` and `R\S` read their operands wh
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopS2_30 where
     theorem divCompLe(R : A ⟶ C, S : B ⟶ C) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den  -- Freyd.Alg.DivisionAllegory.div_comp_le, 00-laws.typ:311
@@ -41,6 +43,37 @@ rel_program aopS2_30 where
     theorem leftDivCompLe(S : A ⟶ B, X : A ⟶ C) : S (S \ X) ⊑ X by Rel.Lang.Tm.left_div_comp_le_den  -- Freyd.Alg.leftDiv_comp_le, 00-laws.typ:314
     theorem leftDivDiv(S : A ⟶ B, X : A ⟶ D, W : C ⟶ D) : S \ (X / W) = (S \ X) / W by Rel.Lang.Tm.left_div_div_den  -- Freyd.Alg.leftDiv_div, 00-laws.typ:107
     theorem leftDivInter(S : A ⟶ B, R : A ⟶ C, R' : A ⟶ C) : S \ (R ∩ R') = (S \ R) ∩ (S \ R') by Rel.Lang.Tm.left_div_inter_den  -- Freyd.Alg.leftDiv_inter, 00-laws.typ:61
+
+    -- `/`, `\` at the whole types are `Core.Rel.rdiv`, `Core.Rel.ldiv`
+    lean theorem divCompLe' {α β γ : Type} (R : _root_.Rel α γ) (S : _root_.Rel β γ) : Core.Rel.rdiv R S ≫ S ≤ R :=
+      (Core.Rel.galois_rdiv S).l_u_le R
+    lean theorem divComp' {α β γ δ : Type} (X : _root_.Rel α δ) (S : _root_.Rel β δ) (W : _root_.Rel γ δ) :
+        Core.Rel.rdiv X S ≫ Core.Rel.rdiv S W ≤ Core.Rel.rdiv X W := fun _ _ ⟨_, h1, h2⟩ d hw => h1 d (h2 d hw)
+    lean theorem divCompAssoc' {α β γ δ : Type} (X : _root_.Rel α δ) (S₁ : _root_.Rel β γ) (S₂ : _root_.Rel γ δ) :
+        Core.Rel.rdiv X (S₁ ≫ S₂) = Core.Rel.rdiv (Core.Rel.rdiv X S₂) S₁ := Core.Rel.rdiv_comp X S₁ S₂
+    lean theorem divInterEq' {α β γ : Type} (R R' : _root_.Rel α γ) (S : _root_.Rel β γ) :
+        Core.Rel.rdiv (R ⊓ R') S = Core.Rel.rdiv R S ⊓ Core.Rel.rdiv R' S := Core.Rel.rdiv_inter R R' S
+    lean theorem divSelfComp' {α β : Type} (X : _root_.Rel α β) : Core.Rel.rdiv X X ≫ X = X :=
+      le_antisymm (divCompLe' X X) fun a _ hc => ⟨a, fun _ hd => hd, hc⟩
+    lean theorem oneLeDivSelf' {α β : Type} (X : _root_.Rel α β) : 𝟙 α ≤ Core.Rel.rdiv X X := fun _ _ e _ h => e ▸ h
+    lean theorem divSelfCompSelfLe' {α β : Type} (X : _root_.Rel α β) :
+        Core.Rel.rdiv X X ≫ Core.Rel.rdiv X X ≤ Core.Rel.rdiv X X := divComp' X X X
+    lean theorem divSelfCompSelfGe' {α β : Type} (X : _root_.Rel α β) :
+        Core.Rel.rdiv X X ≤ Core.Rel.rdiv X X ≫ Core.Rel.rdiv X X := fun a _ h => ⟨a, fun _ hd => hd, h⟩
+    lean theorem divSelfCompSelf' {α β : Type} (X : _root_.Rel α β) :
+        Core.Rel.rdiv X X ≫ Core.Rel.rdiv X X = Core.Rel.rdiv X X :=
+      le_antisymm (divSelfCompSelfLe' X) (divSelfCompSelfGe' X)
+    lean theorem divUnion' {α β γ : Type} (X : _root_.Rel α γ) (S₁ S₂ : _root_.Rel β γ) :
+        Core.Rel.rdiv X (S₁ ⊔ S₂) = Core.Rel.rdiv X S₁ ⊓ Core.Rel.rdiv X S₂ := Core.Rel.rdiv_union X S₁ S₂
+    lean theorem leftDivComp' {α β γ δ : Type} (S₁ : _root_.Rel α β) (S₂ : _root_.Rel β γ) (X : _root_.Rel α δ) :
+        Core.Rel.ldiv (S₁ ≫ S₂) X = Core.Rel.ldiv S₂ (Core.Rel.ldiv S₁ X) := Core.Rel.ldiv_comp S₁ S₂ X
+    lean theorem leftDivCompLe' {α β γ : Type} (S : _root_.Rel α β) (X : _root_.Rel α γ) : S ≫ Core.Rel.ldiv S X ≤ X :=
+      (Core.Rel.galois_ldiv S).l_u_le X
+    lean theorem leftDivDiv' {α β γ δ : Type} (S : _root_.Rel α β) (X : _root_.Rel α δ) (W : _root_.Rel γ δ) :
+        Core.Rel.ldiv S (Core.Rel.rdiv X W) = Core.Rel.rdiv (Core.Rel.ldiv S X) W :=
+      Core.Rel.ext fun _ _ => ⟨fun h d hw a hs => h a hs d hw, fun h a hs d hw => h d hw a hs⟩
+    lean theorem leftDivInter' {α β γ : Type} (S : _root_.Rel α β) (R R' : _root_.Rel α γ) :
+        Core.Rel.ldiv S (R ⊓ R') = Core.Rel.ldiv S R ⊓ Core.Rel.ldiv S R' := Core.Rel.ldiv_inter S R R'
 
 -- not ported: divOne (Freyd.Alg.div_one): `R / 𝟙` does not elaborate ("a term that needs keys where none are supplied"): the operand `𝟙` of `/` is read whole, which needs a universe the abstract object β has not
 

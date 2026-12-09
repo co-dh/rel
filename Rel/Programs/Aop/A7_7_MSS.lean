@@ -10,11 +10,24 @@ because `sum`/`plus` at a type variable do not elaborate and at `N` the sums ove
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopA7_7_MSS where
     -- Freyd.Alg.RelSet.MSS.mss_mono, 07-optimisation.typ:787: F(R)[e, ⊤e ∪ P] ⊑ [e, ⊤e ∪ P] R, F(R)[e,S] = [e, ⟨π₁,π₂R⟩ S];
     -- the premises are R reflexive on e's values and P monotone (`mss`: `geqRefl`, `plus` monotone)
     theorem mssMono(e : 1 ⟶ B, P : D×B ⟶ B, R : B ⟶ B) if e ⊑ e R, ⟨π₁,π₂R⟩ P ⊑ P R then [e, ⟨π₁,π₂R⟩ (⊤e ∪ P)] ⊑ [e, ⊤e ∪ P] R by Rel.Lang.Tm.mssMono_den
+    lean theorem mssMono' {ι δ β : Type} (e : _root_.Rel ι β) (P : _root_.Rel (δ × β) β) (R : _root_.Rel β β)
+        (h1 : e ≤ e ≫ R) (h2 : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ R) ≫ P ≤ P ≫ R) :
+        Core.Rel.junc e (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ R) ≫ ((⊤ : _root_.Rel (δ × β) ι) ≫ e ⊔ P)) ≤
+          Core.Rel.junc e ((⊤ : _root_.Rel (δ × β) ι) ≫ e ⊔ P) ≫ R := by
+      rw [Core.Rel.junc_comp]
+      refine Core.Rel.junc_mono h1 fun x b ⟨y, hy, hb⟩ => ?_
+      rcases hb with ⟨i, -, hi⟩ | hP
+      · obtain ⟨c, hc, hR⟩ := h1 i b hi
+        exact ⟨c, Or.inl ⟨i, trivial, hc⟩, hR⟩
+      · obtain ⟨c, hc, hR⟩ := h2 x b ⟨y, hy, hP⟩
+        exact ⟨c, Or.inr hc, hR⟩
     -- Freyd.Alg.RelSet.MSS.mss_step_plus, 07-optimisation.typ:737: Λ(P) est(Q) = P for the map P = plus (the prelude's `estMap`; est(Q) is est(Q ∪ 𝟙))
     theorem mssStepPlus(P : D×B ⟶ B, Q : B ⟶ B) if P°P ⊑ 𝟙 then Λ(P) elems est(Q) = P := calc
       Λ(P) elems est(Q)

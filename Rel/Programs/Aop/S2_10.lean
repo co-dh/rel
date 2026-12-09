@@ -9,6 +9,8 @@ position (chapter file : line) beside it. Premises `Entire R`, `Simple f` are `d
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopS2_10 where
     theorem recipInter(R : A ⟶ B, S : A ⟶ B) : (R ∩ S)° = R° ∩ S° by Rel.Lang.Tm.recip_inter_den  -- Freyd.Alg.Allegory.recip_inter, 00-laws.typ:20
@@ -62,6 +64,36 @@ rel_program aopS2_10 where
         ⊑ := domLeRecip(f)
       f f°
     theorem eqOfLeEntireSimple(X : A ⟶ B, Y : A ⟶ B) if dom(X) = 𝟙, Y°Y ⊑ 𝟙, X ⊑ Y then X = Y by Rel.Lang.Tm.eq_of_le_entire_simple_den  -- Freyd.Alg.eq_of_le_entire_simple, 07-optimisation.typ:679
+
+    lean theorem recipInter' {α β : Type} (R S : _root_.Rel α β) : (R ⊓ S)° = R° ⊓ S° := Core.Rel.ext fun _ _ => Iff.rfl
+    lean theorem recipMono' {α β : Type} (R S : _root_.Rel α β) (h : R ≤ S) : R° ≤ S° := Core.Rel.recip_mono h
+    lean theorem domInter' {A B : Obj} (R S : _root_.Rel A.El B.El) : dom (R ⊓ S) = 𝟙 A.El ⊓ (S ≫ R°) := by
+      rw [domDef']
+      exact Core.Rel.ext fun a a' => and_congr_right fun e => by
+        subst e
+        exact ⟨fun ⟨b, ⟨_, hs⟩, hr, _⟩ => ⟨b, hs, hr⟩, fun ⟨b, hs, hr⟩ => ⟨b, ⟨hr, hs⟩, hr, hs⟩⟩
+    lean theorem domCompLe' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) : dom (R ≫ S) ≤ dom R :=
+      domComp' R S
+    lean theorem entireComp' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) (hR : dom R = 𝟙 A.El)
+        (hS : dom S = 𝟙 B.El) : dom (R ≫ S) = 𝟙 A.El :=
+      le_antisymm (domLeId' _) fun a _ e => by
+        subst e
+        obtain ⟨⟨_, b⟩, ⟨_, hb⟩, _⟩ : dom R a a := by rw [hR]
+        obtain ⟨⟨_, c⟩, ⟨_, hc⟩, _⟩ : dom S b b := by rw [hS]
+        exact ⟨(a, c), ⟨rfl, b, hb, hc⟩, rfl⟩
+    lean theorem entireOfCompEntire' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El)
+        (h : dom (R ≫ S) = 𝟙 A.El) : dom R = 𝟙 A.El :=
+      le_antisymm (domLeId' R) (h.ge.trans (domComp' R S))
+    lean theorem simpleComp' {α β γ : Type} (f : _root_.Rel α β) (g : _root_.Rel β γ) (hf : f° ≫ f ≤ 𝟙 β)
+        (hg : g° ≫ g ≤ 𝟙 γ) : (f ≫ g)° ≫ (f ≫ g) ≤ 𝟙 γ :=
+      fun _ _ ⟨a, ⟨b, hab, hbc⟩, _, hab', hb'c'⟩ => hg _ _ ⟨b, hbc, (hf _ _ ⟨a, hab, hab'⟩) ▸ hb'c'⟩
+    lean theorem mapEntireLe' {A B : Obj} (f : _root_.Rel A.El B.El) (h : dom f = 𝟙 A.El) : 𝟙 A.El ≤ f ≫ f° :=
+      h.ge.trans (domLeRecip' f)
+    lean theorem eqOfLeEntireSimple' {A B : Obj} (X Y : _root_.Rel A.El B.El) (hX : dom X = 𝟙 A.El)
+        (hY : Y° ≫ Y ≤ 𝟙 B.El) (h : X ≤ Y) : X = Y :=
+      le_antisymm h fun a b hy => by
+        obtain ⟨⟨_, b'⟩, ⟨_, hb'⟩, _⟩ : dom X a a := by rw [hX]
+        exact (hY _ _ ⟨a, h _ _ hb', hy⟩) ▸ hb'
 
 -- not ported: recipId (Freyd.Alg.recip_id): the elaborator reduces `𝟙°` to `𝟙` (`Elab.convs`), so the statement is `𝟙 = 𝟙`, a syntactic identity
 -- not ported: mapComp (map_comp): `Map (f ≫ g)` concludes entire ∧ simple, and a theorem here states one relation law; it is `entire_comp` with `simple_comp`
