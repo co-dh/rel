@@ -584,5 +584,16 @@
     "what": "",
     "content": "Design (fable) how calc steps are checked by Lean (tactics, simp/gcongr lemmas on denotations, isDefEq) instead of the custom matcher in Rel/Run/Lang/Embed.lean (calcMatch, lawInContext, siblingValuation), so DUPVAR/SUFFIX/EQLE/premise-unfold and later gaps need no new matcher code; then remove the CylinderList wrappers.",
     "note": "2026-12-08 owner chose to stop matcher patches and asked fable to design."
+  },
+  {
+    "id": "CCG-TEST-HERMETIC",
+    "name": "guard-test依赖/tmp状态",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "guard-test is not hermetic on /tmp: the subjobs scenario (stopjob_none_started, stopjob_alive, stopjob_other_agent, stopjob_ended) runs `git rev-parse` in /tmp/tmp.X/subjobs/work, which is no git repo, and passes only when a stray empty /tmp/.git exists (a sandbox mount stub left by a sandboxed command whose cwd was /tmp); with that stub present, stall_lets_add_commit fails instead (`/tmp/.git: no such file or directory`). Each scenario must create the repo it needs (git init in its temp dir) and never depend on what sits in /tmp; the sweep of stubs outside a repo root (/tmp/.git) belongs to the CCG-SANDBOX-STUBS mechanism.",
+    "note": "2026-12-08 main: master 2f1b7bc gave 1 fail with the stub, 4 fails after rmdir /tmp/.git; worktree runs gave 0 because the stub existed then."
   }
 ]
