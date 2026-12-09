@@ -89,12 +89,14 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ∘r inl) ⊔ ((inr : Rel 
 
 /-- `inl [R,S] = R`. -/
 theorem inl_junc (R : Rel α γ) (S : Rel β γ) : inl ≫ junc R S = R :=
-  ext fun a c => ⟨fun ⟨_, h, h'⟩ => by subst h; exact h'.elim (fun ⟨_, h, hR⟩ => Sum.inl.inj h ▸ hR) (fun ⟨_, h, _⟩ => nomatch h),
+  ext fun a c => ⟨fun ⟨_, h, h'⟩ => by
+      subst h; exact h'.elim (fun ⟨_, h, hR⟩ => Sum.inl.inj h ▸ hR) (fun ⟨_, h, _⟩ => nomatch h),
     fun h => ⟨_, rfl, .inl ⟨a, rfl, h⟩⟩⟩
 
 /-- `inr [R,S] = S`. -/
 theorem inr_junc (R : Rel α γ) (S : Rel β γ) : inr ≫ junc R S = S :=
-  ext fun b c => ⟨fun ⟨_, h, h'⟩ => by subst h; exact h'.elim (fun ⟨_, h, _⟩ => nomatch h) (fun ⟨_, h, hS⟩ => Sum.inr.inj h ▸ hS),
+  ext fun b c => ⟨fun ⟨_, h, h'⟩ => by
+      subst h; exact h'.elim (fun ⟨_, h, _⟩ => nomatch h) (fun ⟨_, h, hS⟩ => Sum.inr.inj h ▸ hS),
     fun h => ⟨_, rfl, .inr ⟨b, rfl, h⟩⟩⟩
 
 /-- `[R,S] T = [R T, S T]`. -/
@@ -110,7 +112,8 @@ theorem sumMap_junc {ε : Type*} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε)
 /-- `⟨R,S⟩ (T × U) = ⟨R T, S U⟩`, the dual of `sumMap_junc`; `inl_junc`'s dual `⟨R,S⟩ π₁ = R` needs `S` entire. -/
 theorem rpair_rprodMap {ε : Type*} (R : Rel γ α) (S : Rel γ β) (T : Rel α δ) (U : Rel β ε) :
     rpair R S ≫ rprodMap T U = rpair (R ≫ T) (S ≫ U) :=
-  ext fun _ _ => ⟨fun ⟨_, ⟨hR, hS⟩, hT, hU⟩ => ⟨⟨_, hR, hT⟩, _, hS, hU⟩, fun ⟨⟨b, hR, hT⟩, c, hS, hU⟩ => ⟨(b, c), ⟨hR, hS⟩, hT, hU⟩⟩
+  ext fun _ _ => ⟨fun ⟨_, ⟨hR, hS⟩, hT, hU⟩ => ⟨⟨_, hR, hT⟩, _, hS, hU⟩,
+    fun ⟨⟨b, hR, hT⟩, c, hS, hU⟩ => ⟨(b, c), ⟨hR, hS⟩, hT, hU⟩⟩
 
 /-! ### The allegory axioms (Freyd §2.1) and the distributive laws (§2.21) in `Rel(Set)` -/
 
