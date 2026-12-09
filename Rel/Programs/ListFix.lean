@@ -13,6 +13,7 @@ Not in the prelude: `Laws.ListFix → Laws.Cylinder → PreludeConcat → Progra
 `Rel.Programs.prelude Rel.Programs.listFix`. -/
 
 namespace Rel.Programs
+open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude Rel.Programs.aopA5_2 in
 rel_program listFix where
@@ -29,6 +30,35 @@ rel_program listFix where
       (A×𝟙)(𝟙×B)
         = := pairProdMap(π₁ A, π₂, 𝟙, B)
       A×B
+    lean theorem foldrNil' {X A B : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        (Rel.Lang.nilDen : _root_.Rel X.El (List A.El)) ≫ Rel.Lang.foldrDen (𝟙 _ ⊓ e° ≫ e) S = ⊤ ≫ e := by
+      rw [Rel.Lang.nilDen_foldrDen]
+      exact Core.Rel.ext fun _ w => (Rel.Lang.ranRange e w).trans ⟨fun ⟨t, h⟩ => ⟨t, trivial, h⟩, fun ⟨t, _, h⟩ => ⟨t, h⟩⟩
+    lean theorem topNil' {X A : Obj} :
+        (⊤ : _root_.Rel X.El Obj.one.El) ≫ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El)) = Rel.Lang.nilDen :=
+      Core.Rel.ext fun _ _ => ⟨fun ⟨_, _, h⟩ => h, fun h => ⟨(), trivial, h⟩⟩
+    lean theorem foldrCons' {A B : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        Core.Rel.graph (fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2) ≫ Rel.Lang.foldrDen (𝟙 _ ⊓ e° ≫ e) S =
+          Core.Rel.rprodMap (𝟙 _) (Rel.Lang.foldrDen (𝟙 _ ⊓ e° ≫ e) S) ≫ S :=
+      Rel.Lang.consDen_foldrDen _ _
+    lean theorem foldrFusion' {A B C : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El)
+        (e' : _root_.Rel Obj.one.El C.El) (S' : _root_.Rel (Obj.prod A C).El C.El) (T : _root_.Rel B.El C.El)
+        (he : e ≫ T = e') (hS : S ≫ T = Core.Rel.rprodMap (𝟙 _) T ≫ S') :
+        Rel.Lang.foldrDen (𝟙 _ ⊓ e° ≫ e) S ≫ T = Rel.Lang.foldrDen (𝟙 _ ⊓ e'° ≫ e') S' :=
+      Rel.Lang.foldrDen_fusion_eq (Rel.Lang.ranRange e) (Rel.Lang.ranRange e') he hS
+    lean theorem typeFunctor' {A B : Obj} (S : _root_.Rel A.El B.El) :
+        Rel.Lang.listRelator.map S =
+          Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List B.El))° ≫ Rel.Lang.nilDen)
+            (Core.Rel.rprodMap S (𝟙 _) ≫ Core.Rel.graph fun p : (Obj.prod B (.arr B)).El => p.1 :: p.2) := by
+      rw [← Rel.Lang.mapDen_eq_listRelator]
+      exact Rel.Lang.foldrDen_seed _ fun u => (Iff.trans ⟨fun ⟨_, h⟩ => ⟨(), h⟩, fun ⟨_, h⟩ => ⟨u, h⟩⟩
+        (Rel.Lang.ranRange Rel.Lang.nilDen u).symm)
+    lean theorem prodCross' {C D E G : Obj} (A : _root_.Rel C.El E.El) (B : _root_.Rel D.El G.El) :
+        Core.Rel.rprodMap (𝟙 _) B ≫ Core.Rel.rprodMap A (𝟙 _) = Core.Rel.rprodMap A B := by
+      rw [Core.Rel.rprodMap_comp, Relation.comp_eq, Relation.eq_comp]
+    lean theorem prodCrossR' {C D E G : Obj} (A : _root_.Rel C.El E.El) (B : _root_.Rel D.El G.El) :
+        Core.Rel.rprodMap A (𝟙 _) ≫ Core.Rel.rprodMap (𝟙 _) B = Core.Rel.rprodMap A B := by
+      rw [Core.Rel.rprodMap_comp, Relation.comp_eq, Relation.eq_comp]
     theorem zipLax2(S : A ⟶ B, T : C ⟶ D) : (L(S)×L(T)) zip ⊑ zip L(S×T) by Rel.Lang.Tm.zipLax2_den
     theorem tauNat(S : A ⟶ B) : τ elems L(S) = S τ elems by Rel.Lang.Tm.tauNat_den
     theorem fold1Fmap(f : C ⟶ A, w : A ⟶ B, S : A×B ⟶ B) : L(f) fold1(w, S) = fold1(f w, (f×𝟙) S) by Rel.Lang.Tm.fold1Fmap_den
@@ -37,6 +67,17 @@ rel_program listFix where
     theorem Lmono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then L(R) ⊑ L(S) by Rel.Lang.Tm.fmap_mono_den
     theorem Lconv(R : A ⟶ B) : L(R)° = L(R°) by Rel.Lang.Tm.fmap_recip_den
     theorem Lid : L(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
+    lean theorem Fcomp' {C D E : Obj} (A : _root_.Rel C.El D.El) (B : _root_.Rel D.El E.El) :
+        Rel.Lang.listRelator.map A ≫ Rel.Lang.listRelator.map B = Rel.Lang.listRelator.map (A ≫ B) :=
+      Rel.Lang.listRelator.map_comp A B
+    lean theorem Lmono' {A B : Obj} (R S : _root_.Rel A.El B.El) (h : R ≤ S) :
+        Rel.Lang.listRelator.map R ≤ Rel.Lang.listRelator.map S :=
+      Rel.Lang.listRelator.map_mono h
+    lean theorem Lconv' {A B : Obj} (R : _root_.Rel A.El B.El) :
+        (Rel.Lang.listRelator.map R)° = Rel.Lang.listRelator.map R° :=
+      (Rel.Lang.listRelator.map_recip R).symm
+    lean theorem Lid' {A : Obj} : Rel.Lang.listRelator.map (𝟙 A.El) = 𝟙 _ :=
+      Rel.Lang.listRelator.map_id A.El
     -- `est` of a singleton is its member: `F(τ) ⊑ F(τ τ) F(est(S))`
     theorem tauEstPt(S : [A] ⟶ [A]) : τ elems ⊑ τ elems τ elems est(S) by Rel.Lang.Tm.tauEstPt_den
     theorem tauEst(S : [A] ⟶ [A]) : L(τ elems) ⊑ L(τ elems τ elems) L(est(S)) := calc
@@ -49,6 +90,34 @@ rel_program listFix where
     theorem fold1NonEmpty(w : A ⟶ B, S : A×B ⟶ B) : nonEmpty fold1(w, S) = fold1(w, S) by Rel.Lang.Tm.fold1NonEmpty_den
     theorem fold1Tau(w : A ⟶ B, S : A×B ⟶ B) : τ elems fold1(w, S) = w by Rel.Lang.Tm.fold1Tau_den
     theorem fold1Cons(w : A ⟶ B, S : A×B ⟶ B) : (𝟙×nonEmpty) cons fold1(w, S) = (𝟙×fold1(w, S)) S by Rel.Lang.Tm.fold1Cons_den
+    lean theorem fold1Fmap' {C A B : Obj} (f : _root_.Rel C.El A.El) (w : _root_.Rel A.El B.El)
+        (S : _root_.Rel (Obj.prod A B).El B.El) :
+        Rel.Lang.listRelator.map f ≫ Rel.Lang.fold1Den w S =
+          Rel.Lang.fold1Den (f ≫ w) (Core.Rel.rprodMap f (𝟙 _) ≫ S) := by
+      rw [← Rel.Lang.mapDen_eq_listRelator]
+      exact Rel.Lang.fold1Den_fmap f w S
+    lean theorem fold1Lax' {A B C : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El)
+        (w' : _root_.Rel A.El C.El) (S' : _root_.Rel (Obj.prod A C).El C.El) (T : _root_.Rel C.El B.El)
+        (hw : w ≤ w' ≫ T) (hS : Core.Rel.rprodMap (𝟙 _) T ≫ S ≤ S' ≫ T) :
+        Rel.Lang.fold1Den w S ≤ Rel.Lang.fold1Den w' S' ≫ T :=
+      Rel.Lang.fold1Den_lax hw hS
+    lean theorem fold1UP' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El)
+        (X : _root_.Rel (List A.El) B.El)
+        (h : X = (Core.Rel.graph fun a : A.El => [a])° ≫ w ⊔
+          (Core.Rel.graph fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2)° ≫ Core.Rel.rprodMap (𝟙 _) X ≫ S) :
+        X = Rel.Lang.fold1Den w S :=
+      Rel.Lang.fold1Den_UP h
+    lean theorem fold1NonEmpty' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        (fun xs ys : List A.El => ys = xs ∧ 0 < xs.length) ≫ Rel.Lang.fold1Den w S = Rel.Lang.fold1Den w S :=
+      Rel.Lang.fold1Den_nonEmpty w S
+    lean theorem fold1Tau' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        Core.Rel.graph (fun a : A.El => [a]) ≫ Rel.Lang.fold1Den w S = w :=
+      Rel.Lang.fold1Den_tau w S
+    lean theorem fold1Cons' {A B : Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El) :
+        Core.Rel.rprodMap (𝟙 _) (fun xs ys : List A.El => ys = xs ∧ 0 < xs.length) ≫
+            Core.Rel.graph (fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2) ≫ Rel.Lang.fold1Den w S =
+          Core.Rel.rprodMap (𝟙 _) (Rel.Lang.fold1Den w S) ≫ S :=
+      Rel.Lang.fold1Den_consNE w S
     theorem catNat(S : A ⟶ B) : (L(S)×L(S)) cat = cat L(S) by Rel.Lang.Tm.catNat_den
     theorem concatFold : ⦇nil, cat⦈ = concat by Rel.Lang.Tm.concatFold_den
     theorem nilF(S : A ⟶ B) : nil L(S) = nil := calc
@@ -59,6 +128,9 @@ rel_program listFix where
       ⊤ nil
         = := topNil
       nil
+    lean theorem nilF' {X A B : Obj} (S : _root_.Rel A.El B.El) :
+        (Rel.Lang.nilDen : _root_.Rel X.El (List A.El)) ≫ Rel.Lang.listRelator.map S = Rel.Lang.nilDen := by
+      rw [listFix.typeFunctor', listFix.foldrNil', listFix.topNil']
     theorem foldFusion(e : 1 ⟶ B, f : B×A ⟶ B, e' : 1 ⟶ C, g : C×A ⟶ C, T : B ⟶ C) if e T = e', f T = (T×𝟙) g then ⦇e, f⦈ T = ⦇e', g⦈ by Rel.Lang.Tm.fold_fusion_den  -- Freyd.Alg.relCata_fusion, 02-categories.typ:96
     theorem fmapFusion(f : A ⟶ B, e : 1 ⟶ C, S : C×B ⟶ C) : L(f) ⦇e,S⦈ = ⦇e, (𝟙×f) S⦈ by Rel.Lang.Tm.fmap_fold_den
 
@@ -125,6 +197,11 @@ rel_program listFix where
       (𝟙×L(S)) (S×𝟙) cons
         = := prodCross(S, L(S))
       (S×L(S)) cons
+    lean theorem consNat' {A B : Obj} (S : _root_.Rel A.El B.El) :
+        Core.Rel.graph (fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2) ≫ Rel.Lang.listRelator.map S =
+          Core.Rel.rprodMap S (Rel.Lang.listRelator.map S) ≫
+            Core.Rel.graph (fun p : (Obj.prod B (.arr B)).El => p.1 :: p.2) := by
+      rw [listFix.typeFunctor', Rel.Lang.consDen_foldrDen, ← Relation.comp_assoc, listFix.prodCross']
 
     -- the second premise of `foldFusion` at `concat`: `cat` is natural, then the two products fuse
     theorem catStep(S : A ⟶ B) : cat L(S) = (L(S)×𝟙)((𝟙×L(S))cat) := calc
