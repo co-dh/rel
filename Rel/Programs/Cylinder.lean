@@ -147,12 +147,6 @@ rel_program cylinder where
         := ≜ gen
       gen L(est(R))
 
-    -- the base case of the fold, `tauEst` (listFix)
-    theorem tauEstR : L(τ elems) ⊑ L(τ elems τ elems) L(est(R)) := calc
-      L(τ elems)
-        ⊑ := tauEst(R)
-      L(τ elems τ elems) L(est(R))
-
     theorem qfoldLe if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then qFold ⊑ genFold L(est(R)) := calc
       qFold
         := ≜ qFold
@@ -162,7 +156,7 @@ rel_program cylinder where
         := ≜ genFold
       genFold L(est(R))
 
-    -- `qfoldLe`'s premises of `fold1Lax` are `tauEstR` (base case) and `fusion` (step), under the hypotheses `fusion` and `estConcat` take of `R`
+    -- `qfoldLe`'s premises of `fold1Lax` are listFix's `tauEst` (base case) and `fusion` (step), under the hypotheses `fusion` and `estConcat` take of `R`
     theorem cylLaws if (𝟙×R) ⊑ cons R cons°, R R ⊑ R then qFold est(R) ⊑ paths est(R) := calc
       qFold est(R)
         ⊑ := qfoldLe

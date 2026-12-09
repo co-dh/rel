@@ -252,7 +252,7 @@ def finOf (n : String) : P (Option (List String)) := do
   if let some ws := s.finHere.lookup n then return some ws
   if s.objs.contains n then return none
   match s.res n with
-  | .ext e => if !e.obj then pure none else match s.finExt e.const with
+  | .ext e => if !e.obj || e.arity != 0 then pure none else match s.finExt e.const with
     | .ok ws => do use (← pos) n e.const; pure ws
     | .error m => throw ⟨← pos, m⟩
   | _ => pure none

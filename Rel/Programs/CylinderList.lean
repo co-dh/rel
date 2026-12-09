@@ -19,10 +19,6 @@ namespace Rel.Programs
 open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_10 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2 in
 rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
-    -- restated: `open` brings listFix's rows (`al = α`, p.179, and the L⁺ laws) but not its objects
-    obj F(A, X) = A + (A×X)                                           -- F(A,X) = A + A×X, p.179
-    obj L⁺(A) = μ(F(A))
-    L⁺(R : A ⟶ B) : L⁺ A ⟶ L⁺ B ≜ toList L(R) toNonEmpty            -- listFix's relator of `L⁺`
     obj N(A) = [A] -- n-tuple of A
     N(S : A ⟶ B) : N A ⟶ N B ≜ L(S)                              -- its relator, the list map
     moves : N A ⟶ P N A ≜ Λ(up ∪ 𝟙 ∪ down)                          -- NA ⟶ PNA, p.180: the set {up x, x, down x}
@@ -58,67 +54,7 @@ rel_program cylinderList where
     w : K ⟶ F(N ℕ, N P L⁺ ℕ) ≜ ⟨x at(0), c⟩ inr
     test w F(𝟙, N(elems est(R))) Q ⊑ w gen N(elems est(R))
 
-    obj C(X) = N(ℕ) + (N(ℕ)×X)
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
-    -- Precompose the algebra inequality with each injection to get the premises of fold1Lax.
-    theorem nonEmptyLaxHead(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then w ⊑ w' T := calc
-      w
-        = := inlJunc(w, S)
-      inl [w, S]
-        = := inlJunc(𝟙 inl, (𝟙×T) inr)
-      inl F(𝟙, T) [w, S]
-        ⊑ := compMono(inl, F(𝟙, T) [w, S], [w', S'] T)
-      inl [w', S'] T
-        = := inlJunc(w', S')
-      w' T
-    theorem nonEmptyLaxTail(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then (𝟙×T) S ⊑ S' T := calc
-      (𝟙×T) S
-        = := inrJunc(w, S)
-      (𝟙×T) inr [w, S]
-        = := inrJunc(𝟙 inl, (𝟙×T) inr)
-      inr F(𝟙, T) [w, S]
-        ⊑ := compMono(inr, F(𝟙, T) [w, S], [w', S'] T)
-      inr [w', S'] T
-        = := inrJunc(w', S')
-      S' T
-    theorem nonEmptyLax(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then fold1(w, S) ⊑ fold1(w', S') T := calc
-      fold1(w, S)
-        ⊑ := fold1Lax
-      fold1(w', S') T
-
-    -- the relator laws of the restated `L⁺`, listFix's
-    theorem plusComp(R : A ⟶ B, S : B ⟶ D) : L⁺(R S) = L⁺(R) L⁺(S) := calc
-      L⁺(R S)
-        = := lplusComp(R, S)
-      L⁺(R) L⁺(S)
-    theorem plusMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then L⁺(R) ⊑ L⁺(S) := calc
-      L⁺(R)
-        ⊑ := lplusMono(R, S)
-      L⁺(S)
-    theorem plusConv(R : A ⟶ B) : L⁺(R°) = L⁺(R)° := calc
-      L⁺(R°)
-        = := lplusConv(R)
-      L⁺(R)°
-    theorem plusId : L⁺(𝟙) = 𝟙 := calc
-      L⁺(𝟙)
-        = := lplusId
-      𝟙
-    theorem nComp(R : A ⟶ B, S : B ⟶ D) : N(R S) = N(R) N(S) := calc
-      N(R S)
-        = := Fcomp(R, S)
-      N(R) N(S)
-    theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) := calc
-      N(R)
-        ⊑ := Lmono(R, S)
-      N(S)
-    theorem nConv(R : A ⟶ B) : N(R°) = N(R)° := calc
-      N(R°)
-        = := Lconv(R)
-      N(R)°
-    theorem nId : N(𝟙) = 𝟙 := calc
-      N(𝟙)
-        = := Lid
-      𝟙
     -- `up`, `down` rotate, so each array has one image: `Λ` of each is total, and so is `Λ` of their union with `𝟙`
     theorem upDom : dom(Λ(up)) = 𝟙 by Rel.Lang.Tm.upDom_den
     theorem downDom : dom(Λ(down)) = 𝟙 by Rel.Lang.Tm.downDom_den
@@ -131,6 +67,8 @@ rel_program cylinderList where
       dom(Λ(up ∪ 𝟙 ∪ down))
         = := lamUnionDom(up ∪ 𝟙, down)
       𝟙
+    -- the premises of `unionSlides` below, stated at `N`: a premise matches a row reducibly (`siblingValuation`), which
+    -- does not unfold `N ≜ L(S)`, so listFix's `upLax`, `downLax` at `L` are not found
     theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
       N(S) up
         ⊑ := upLax(S)
@@ -153,11 +91,11 @@ rel_program cylinderList where
       (up ∪ 𝟙 ∪ down) N(S)
     theorem movesPreC(S : A ⟶ B) : N(S)° (up ∪ 𝟙 ∪ down) ⊑ (up ∪ 𝟙 ∪ down) N(S)° := calc
       N(S)° (up ∪ 𝟙 ∪ down)
-        = := nConv(S)
+        = := Lconv(S)
       N(S°) (up ∪ 𝟙 ∪ down)
         ⊑ := movesPre(S°)
       (up ∪ 𝟙 ∪ down) N(S°)
-        = := nConv(S)
+        = := Lconv(S)
       (up ∪ 𝟙 ∪ down) N(S)°
     theorem movesLax(S : A ⟶ B) : N(S) moves ⊑ moves P(N(S)) := calc
       N(S) moves
@@ -201,14 +139,14 @@ rel_program cylinderList where
       [N(inl), zip N(inr)] N([R inl, (R×S) inr])
         := ≜ zipF
       zipF N(F(R,S))
-    -- `zipFLax2` at `R = 𝟙`: `F(R,S)` reads `R` twice (`R inl`, `(R×S) inr`), so `nId` rewrites each `𝟙` in its own step
+    -- `zipFLax2` at `R = 𝟙`: `F(R,S)` reads `R` twice (`R inl`, `(R×S) inr`), so `Lid` rewrites each `𝟙` in its own step
     theorem zipFLax(S : B ⟶ D) : F(𝟙,N(S)) zipF ⊑ zipF N(F(𝟙,S)) := calc
       F(𝟙,N(S)) zipF
         := ≜ zipF
       [𝟙 inl, (𝟙×N(S)) inr] [N(inl), zip N(inr)]
-        = := nId
+        = := Lid
       [N(𝟙) inl, (𝟙×N(S)) inr] [N(inl), zip N(inr)]
-        = := nId
+        = := Lid
       [N(𝟙) inl, (N(𝟙)×N(S)) inr] [N(inl), zip N(inr)]
         := ≜ zipF
       F(N(𝟙),N(S)) zipF
@@ -232,18 +170,12 @@ rel_program cylinderList where
       [R T inl, ⟨π₁ R, π₂ S⟩ ⟨π₁ T, π₂ U⟩ inr]
         = := pairProdMap(π₁ R, π₂ S, T, U)
       F(R T, S U)
-    theorem lpCompR(R : A ⟶ B, S : D ⟶ E, U : E ⟶ H) : F(R,S) F(𝟙,U) = F(R, S U) := calc
-      F(R,S) F(𝟙,U)
-        = := lpComp(R, S, 𝟙, U)
-      F(R, S U)
-    theorem lpCompL(R : A ⟶ B, S : D ⟶ E, U : G ⟶ D) : F(𝟙,U) F(R,S) = F(R, U S) := calc
-      F(𝟙,U) F(R,S)
-        = := lpComp(𝟙, U, R, S)
-      F(R, U S)
-    -- `C(X)` is `F(𝟙,X)` at `A = N(ℕ)`; the fusion calc cites it, because citing `lpCompR(𝟙, …)` inside that calc exceeds the heartbeat budget
+    -- `C(X)` is `F(𝟙,X)` at `A = N(ℕ)`; the fusion calc cites it, because citing `lpComp(𝟙, …, 𝟙, …)` there
+    -- times out at `whnf` (200000 heartbeats, measured)
+    obj C(X) = N(ℕ) + (N(ℕ)×X)
     theorem nonEmptyComp(A : D ⟶ E, B : E ⟶ G) : C(A) C(B) = C(A B) := calc
       C(A) C(B)
-        = := lpCompR(𝟙, A, B)
+        = := lpComp(𝟙, A, 𝟙, B)
       C(A B)
     theorem unionTotal : dom(union) = 𝟙 := calc
       dom(union)
@@ -291,22 +223,22 @@ rel_program cylinderList where
     theorem cpTotal : dom(cp) = 𝟙 by Rel.Lang.Tm.cpTotal_den
     theorem cpPre(R : A ⟶ B, S : D ⟶ E) : F(R,P(S)) F(𝟙,∋(P(E))) ⊑ F(𝟙,∋(P(D))) F(R,S) := calc
       F(R,P(S)) F(𝟙,∋(P(E)))
-        = := lpCompR(R, P(S), ∋(P(E)))
+        = := lpComp(R, P(S), 𝟙, ∋(P(E)))
       F(R, P(S) ∋(P(E)))
         ⊑ := pMem(S)
       F(R, ∋(P(D)) S)
-        = := lpCompL(R, S, ∋(P(D)))
+        = := lpComp(𝟙, ∋(P(D)), R, S)
       F(𝟙,∋(P(D))) F(R,S)
     -- stated at `F(R°,P(S)°)`, how a row reads `F(R,P(S))°`; `lamLax`'s `G°` meets it with `°` pushed into `F`
     theorem cpPreC(R : A ⟶ B, S : D ⟶ E) : F(R°,P(S)°) F(𝟙,∋(P(D))) ⊑ F(𝟙,∋(P(E))) F(R°,S°) := calc
       F(R°,P(S)°) F(𝟙,∋(P(D)))
         = := pConv(S)
       F(R°,P(S°)) F(𝟙,∋(P(D)))
-        = := lpCompR(R°, P(S°), ∋(P(D)))
+        = := lpComp(R°, P(S°), 𝟙, ∋(P(D)))
       F(R°, P(S°) ∋(P(D)))
         ⊑ := pMem(S°)
       F(R°, ∋(P(E)) S°)
-        = := lpCompL(R°, S°, ∋(P(E)))
+        = := lpComp(𝟙, ∋(P(E)), R°, S°)
       F(𝟙,∋(P(E))) F(R°,S°)
     theorem cpLax(R : A ⟶ B, S : D ⟶ E) : F(R,P(S)) cp ⊑ cp P(F(R,S)) := calc
       F(R,P(S)) cp
@@ -340,27 +272,18 @@ rel_program cylinderList where
         = := Fcomp(union, P(S))
       moves trans N(union) N(P(S))
 
-    theorem zipCompIn(R : A ⟶ B) : N(F(R, P(L⁺(R)))) N(cp P(al)) = N(F(R, P(L⁺(R))) (cp P(al))) := calc
-      N(F(R, P(L⁺(R)))) N(cp P(al))
-        = := nComp(F(R, P(L⁺(R))), cp P(al))
-      N(F(R, P(L⁺(R))) (cp P(al)))
-    theorem zipCompOut(R : A ⟶ B) : N((cp P(al)) P(L⁺(R))) = N(cp P(al)) N(P(L⁺(R))) := calc
-      N((cp P(al)) P(L⁺(R)))
-        = := nComp(cp P(al), P(L⁺(R)))
-      N(cp P(al)) N(P(L⁺(R)))
-
     -- The right factor is lax natural by the laws of zipF, cp and P(al).
     theorem zipLax(R : A ⟶ B) : F(N(R), N(P(L⁺(R)))) zipF N(cp P(al)) ⊑ zipF N(cp P(al)) N(P(L⁺(R))) := calc
       F(N(R), N(P(L⁺(R)))) zipF N(cp P(al))
         ⊑ := zipFLax2(R, P(L⁺(R)))
       zipF N(F(R, P(L⁺(R)))) N(cp P(al))
-        = := zipCompIn(R)
+        = := Fcomp(F(R, P(L⁺(R))), cp P(al))
       zipF N(F(R, P(L⁺(R))) (cp P(al)))
         ⊑ := cpLax(R, L⁺(R))
       zipF N(cp P(F(R, L⁺(R))) P(al))
         = := pAl(R)
       zipF N((cp P(al)) P(L⁺(R)))
-        = := zipCompOut(R)
+        = := Fcomp(cp P(al), P(L⁺(R)))
       zipF N(cp P(al)) N(P(L⁺(R)))
 
     -- `gen` is lax natural (p.180), each factor by its law and `F` a functor in both places
@@ -369,11 +292,11 @@ rel_program cylinderList where
       F(N(R), N(P(L⁺(R)))) gen
         := ≜ gen
       F(N(R), N(P(L⁺(R)))) F(𝟙, moves trans N(union)) zipF N(cp P(al))
-        = := lpCompR(N(R), N(P(L⁺(R))), moves trans N(union))
+        = := lpComp(N(R), N(P(L⁺(R))), 𝟙, moves trans N(union))
       F(N(R), N(P(L⁺(R))) moves trans N(union)) zipF N(cp P(al))
         ⊑ := stepLax(L⁺(R))
       F(N(R), moves trans N(union) N(P(L⁺(R)))) zipF N(cp P(al))
-        = := lpCompL(N(R), N(P(L⁺(R))), moves trans N(union))
+        = := lpComp(𝟙, moves trans N(union), N(R), N(P(L⁺(R))))
       F(𝟙, moves trans N(union)) F(N(R), N(P(L⁺(R)))) zipF N(cp P(al))
     theorem genLax(R : A ⟶ B) : F(N(R), N(P(L⁺(R)))) gen ⊑ gen N(P(L⁺(R))) := calc
       F(N(R), N(P(L⁺(R)))) gen

@@ -984,7 +984,7 @@ structure Env where
 
 /-- The definition `n`: the program's, else the one the resolver gives. -/
 def Env.def? (env : Env) (n : String) : Option Def :=
-  (env.defs.lookup n).orElse fun _ => match env.res n with | .ext e => if e.obj || e.thm then none else env.ext.lookup e.const | _ => none
+  (env.defs.lookup n).orElse fun _ => match env.res n with | .ext e => if e.isDef then env.ext.lookup e.const else none | _ => none
 
 /-- The definition whose constant is `c`: another program's (`ext`), else this program's own, whose constant ends in
     its name (`Parse.constOf`), as while the program defining `c` is itself being elaborated. -/
@@ -998,6 +998,11 @@ def Env.infix? (env : Env) (n : String) : Option Def :=
 /-- The object `n`: the program's, else the registered object the resolver gives. -/
 def Env.obj? (env : Env) (n : String) : Option ObjInfo :=
   (env.objs.lookup n).orElse fun _ => match env.res n with | .ext e => if e.obj then env.extObjs.lookup e.const else none | _ => none
+
+/-- The parametric object `n`: the program's, else the registered one the resolver gives, kept by its constant
+    (`Expand.read`). -/
+def Env.pf? (env : Env) (n : String) : Option (List String × OExp) :=
+  (env.pfs.lookup n).orElse fun _ => match env.res n with | .ext e => if e.obj then env.pfs.lookup e.const.toString else none | _ => none
 
 /-- The object `1` in scope, the source a `nil` no context fixes starts at (`settleNil`). -/
 def Env.one (env : Env) : OTy := ((env.obj? "1").map (·.ty)).getD (.base "1")
@@ -1067,8 +1072,8 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
   | .app p n args => do
     -- `P(A)` is the power object where no program declares its own `P` (CylinderList's `obj P(A) = [A]` until its
     -- migration, `doc/set-type.zh.typ` §10): read only in object position, so a parameter `P` is untouched
-    if let ("P", [a], none) := (n, args, env.pfs.lookup n) then return .set (← oty env vs a)
-    let some (xs, body) := env.pfs.lookup n | throw ⟨p, s!"unknown object '{n}'"⟩
+    if let ("P", [a], none) := (n, args, env.pf? n) then return .set (← oty env vs a)
+    let some (xs, body) := env.pf? n | throw ⟨p, s!"unknown object '{n}'"⟩
     if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩
     oty env (xs.zip (← args.mapM (oty env vs))) body
   -- `μ(G(B, …))`: `G` with the objects `B, …` at its first positions, its last position the recursion
@@ -1077,7 +1082,7 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
       | .name q n => pure (q, n, [])
       | .app q n args => pure (q, n, args)
       | _ => throw ⟨p, "μ( ) takes a declared parametric object, G or G(B, …)"⟩
-    let some (xs, body) := env.pfs.lookup n | throw ⟨q, s!"μ({n}): `{n}` is no parametric object (`obj {n}(X) = …`)"⟩
+    let some (xs, body) := env.pf? n | throw ⟨q, s!"μ({n}): `{n}` is no parametric object (`obj {n}(X) = …`)"⟩
     if args.length + 1 != xs.length then
       throw ⟨q, s!"μ({n}): `{n}` has {xs.length} positions and μ takes the last as the recursion, so it needs {xs.length - 1} objects, found {args.length}"⟩
     match ← pfOfExp env s!"μ({n})" xs ((xs.zip (← args.mapM (oty env vs)))) body with

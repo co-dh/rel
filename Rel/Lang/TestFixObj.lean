@@ -161,10 +161,6 @@ open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program defCallCite where
     obj N(A) = [A]
     N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ L(S)
-    theorem nComp(R : A ⟶ B, S : B ⟶ D) : N(R S) = N(R) N(S) by Rel.Lang.Tm.nComp_den
-    theorem nMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then N(R) ⊑ N(S) by Rel.Lang.Tm.nMono_den
-    theorem nConv(R : A ⟶ B) : N(R°) = N(R)° by Rel.Lang.Tm.nConv_den
-    theorem nId : N(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
     theorem nFuse(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) by Rel.Lang.Tm.Fcomp_den
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.TestFixObj.Tm.meetLe_den
     theorem nUnder(R : A ⟶ B, S : A ⟶ B) : N(R ∩ S) ⊑ N(R) := calc
@@ -179,7 +175,7 @@ rel_program defCallCite where
     -- here `R`, `S` are the caller's variables 1, 0, not `meetLe`'s 0, 1
     theorem nMeet(S : A ⟶ B, R : A ⟶ B) : N(R ∩ S) ⊑ N(R) := calc
       N(R ∩ S)
-        ⊑ := nMono(R ∩ S, R)
+        ⊑ := Lmono(R ∩ S, R)
       N(R)
     -- a compound argument `N(S)` and a `𝟙`: the premises of `slides` are the rows `upN` and `idN`, stated at the
     -- citation's objects `Obj.inst ts [N(A), …] A'` where the rows read the caller's `N(A)` (`objNorm`)
@@ -211,7 +207,7 @@ rel_program defCallCite where
     -- to the leaves: one relation once `denSimp` pushes `°` through `;` and `∪`
     theorem nConvComp(R : A ⟶ B, S : B ⟶ D, T : A ⟶ D) : N(S° R° ∪ T°) = N(R S ∪ T)° := calc
       N(S° R° ∪ T°)
-        = := nConv(R S ∪ T)
+        = := Lconv(R S ∪ T)
       N(R S ∪ T)°
 
 -- a row whose `nil` source nothing fixes (`listFix.nilF`) is stated at every source, so a step whose `nil` follows
@@ -224,7 +220,7 @@ rel_program nilOpenSrc where
       π₁ nil
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 236, col 5: sqUnder: step at line 239, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
+/-- error: line 232, col 5: sqUnder: step at line 235, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
   Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0), not Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1))) ≤
   Tm.den ρ ((Tm.var 0).comp (Tm.var 0)); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
@@ -240,7 +236,7 @@ rel_program defCallTwice where
 
 -- A declared relator with composition and monotonicity still needs converse and identity.
 
-/-- error: line 248, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+/-- error: line 244, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
@@ -249,7 +245,7 @@ rel_program objRelatorLaws where
     theorem pComp(R : B ⟶ C, S : C ⟶ D) : W(R S) = W(R) W(S) by Rel.Lang.Tm.pComp_den
     theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then W(R) ⊑ W(S) by Rel.Lang.Tm.pMono_den
 
-/-- error: line 257, col 5: `W` at line 257 is the relator of `obj W` at line 256: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
+/-- error: line 253, col 5: `W` at line 253 is the relator of `obj W` at line 252: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where
@@ -883,7 +879,7 @@ rel_program hypCite where
         ⊑ := h
       L(S)
 
-/-- error: line 891, col 5: hypOff: step at line 894, col 7: the hypothesis h proves Tm.den ρ (Tm.var 0) = Tm.den ρ (Tm.var 1), not Tm.den ρ ((Tm.var 2).comp (Tm.var 0)) = Tm.den ρ ((Tm.var 0).comp (Tm.var 2)); no part of the step is the cited law (2/2 factors, 0 contexts:[]) -/
+/-- error: line 887, col 5: hypOff: step at line 890, col 7: the hypothesis h proves Tm.den ρ (Tm.var 0) = Tm.den ρ (Tm.var 1), not Tm.den ρ ((Tm.var 2).comp (Tm.var 0)) = Tm.den ρ ((Tm.var 0).comp (Tm.var 2)); no part of the step is the cited law (2/2 factors, 0 contexts:[]) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program hypAbsent where

@@ -138,6 +138,9 @@ structure Ext where
   thm : Bool := false
   deriving Repr, Inhabited
 
+/-- It names a definition: no theorem, no nullary object (a parametric object's constant also names its relator). -/
+def Ext.isDef (e : Ext) : Bool := !e.thm && (!e.obj || e.arity != 0)
+
 /-- What a written name (`AC3`, `csp.AC3`, `≠`) resolves to in Lean's scope (the current namespace and `open`s),
     kept to the registry: one entry; or an error, `inScope` when the name is a Rel name all the same (several
     entries: ambiguous), not when Lean gives only constants that are no Rel definition; or nothing. -/
