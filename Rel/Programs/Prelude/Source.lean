@@ -149,7 +149,20 @@ rel_program prelude where
         fun ⟨p, ⟨h1, c, hr, q, ⟨_, hs⟩, _⟩, h2⟩ => ⟨(p.1, q.2), ⟨h1, c, hr, hs⟩, h2⟩⟩
     theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.setAbsorption_den
     theorem lamEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R by Rel.Lang.Tm.lam_eps_eq_den
+    -- `Λ` into sets is `lamDen R ≫ elemsDen°` and `∋` on sets `elemsDen ≫ memDen`, as the generated `.rel` bodies spell them
+    lean theorem lamEps' {A B : Obj} (R : _root_.Rel A.El B.El) (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
+        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R :=
+      Core.Rel.ext fun a b => by
+        constructor
+        · rintro ⟨s, ⟨l, hl, rfl⟩, hm⟩
+          exact (((Rel.Lang.lamDen_iff R a _).1 hl).2 b).1 ((Rel.Lang.elemsDen_memDen s b).1 hm)
+        · intro hr
+          obtain ⟨⟨_, s⟩, ⟨_, l, hl, rfl⟩, _⟩ : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) a a := by rw [h]
+          exact ⟨s, ⟨_, hl, rfl⟩, (Rel.Lang.elemsDen_memDen s b).2 ((((Rel.Lang.lamDen_iff R a _).1 hl).2 b).2 hr)⟩
     theorem lamIdDom : dom(Λ(𝟙)) = 𝟙 by Rel.Lang.Tm.dom_lam_id_den
+    lean theorem lamIdDom' {A : Obj} : dom (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°) = 𝟙 A.El :=
+      le_antisymm (domLeId' _) fun a _ e => ⟨(a, A.setOf [a] (List.pairwise_singleton _ _)),
+        ⟨rfl, _, (Rel.Lang.lamDen_iff _ _ _).2 ⟨Obj.set_sorted _, fun c => by simp [Obj.setOf, eq_comm]⟩, rfl⟩, e.symm⟩
     theorem lamMemDom : dom(Λ(elems ∋)) = 𝟙 by Rel.Lang.Tm.setLamMemDom_den
     theorem lamCompDom(R : A ⟶ B, S : B ⟶ C) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R S)) = 𝟙 by Rel.Lang.Tm.setLamTotalComp_den
     theorem lamUnion(R : A ⟶ B, S : A ⟶ B) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then Λ(R ∪ S) = ⟨Λ(R), Λ(S)⟩ cup by Rel.Lang.Tm.lam_union_den
@@ -161,6 +174,7 @@ rel_program prelude where
     theorem starFix(R : A ⟶ A) : 𝟙 ∪ (R star(R)) = star(R) by Rel.Lang.Tm.starFix_den  -- the fixed point of star's body (Core.Rel.mu_fix)
     theorem starLePrefixed(R : A ⟶ A, X : A ⟶ A) if 𝟙 ∪ (R X) ⊑ X then star(R) ⊑ X by Rel.Lang.Tm.starLePrefixed_den  -- least prefixed point (Core.Rel.mu_le)
     theorem leAntisymm(R : A ⟶ B, S : A ⟶ B) if R ⊑ S, S ⊑ R then R = S by Rel.Lang.Tm.leAntisymm_den  -- an `=` row whose proof is two `⊑` rows
+    lean theorem leAntisymm' {α β : Type} (R S : _root_.Rel α β) (h1 : R ≤ S) (h2 : S ≤ R) : R = S := le_antisymm h1 h2
     theorem foldUP(e : 1 ⟶ B, S : B×A ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (snoc°(X×𝟙)S) then X = ⦇e, S⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
     theorem foldrUP(e : 1 ⟶ B, S : A×B ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (cons°(𝟙×X)S) then X = ⦇e, S⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property
 
@@ -171,6 +185,17 @@ rel_program prelude where
     theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
     theorem lamListMemDom : dom(Λ(∋)) = 𝟙 by Rel.Lang.Tm.lamListMemDom_den
     theorem memLax(R : A ⟶ B) : L(R) ∋ ⊑ ∋ R by Rel.Lang.Tm.memLax_den
+    lean theorem memLax' {A B : Obj} (R : _root_.Rel A.El B.El) :
+        Rel.Lang.listRelator.map R ≫ Rel.Lang.memDen ≤ Rel.Lang.memDen ≫ R := fun (xs : List A.El) b ⟨(ys : List B.El), h, hm⟩ => by
+      change List.Forall₂ R xs ys at h
+      change b ∈ ys at hm
+      induction h with
+      | nil => cases hm
+      | cons hr t ih =>
+        rcases List.mem_cons.1 hm with rfl | hm
+        · exact ⟨_, List.mem_cons_self .., hr⟩
+        · obtain ⟨a, ha, r⟩ := ih ⟨_, t, hm⟩ hm
+          exact ⟨a, List.mem_cons_of_mem _ ha, r⟩
     theorem memLaxConv(R : A ⟶ B) : L(R)° ∋ ⊑ ∋ R° by Rel.Lang.Tm.memLaxConv_den
     theorem lamUnionDom(R : A ⟶ B, S : A ⟶ B) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R ∪ S)) = 𝟙 by Rel.Lang.Tm.setLamTotalUnion_den
     theorem lamSumProdDom(R : A ⟶ B, S : D ⟶ E) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ([R inl, ⟨π₁ R, π₂ S⟩ inr])) = 𝟙 by Rel.Lang.Tm.lpMapLamDom_den  -- F(R,S) = [R inl, ⟨π₁R,π₂S⟩ inr] has a finite image when R and S have
