@@ -153,20 +153,15 @@ rel_program prelude where
         (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫
             (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ R) ≫ Rel.Lang.elemsDen°) =
           Rel.Lang.lamDen (S ≫ R) ≫ Rel.Lang.elemsDen° := Core.Rel.ext fun a t => by
-      have key : ∀ {X Y : Obj} (T : _root_.Rel X.El Y.El) x (s : Y.set.El),
-          (Rel.Lang.lamDen T ≫ Rel.Lang.elemsDen°) x s ↔ ∀ b, b ∈ s.1 ↔ T x b := fun T x s => by
-        constructor
-        · rintro ⟨_, hl, rfl⟩; exact ((Rel.Lang.lamDen_iff _ _ _).1 hl).2
-        · intro hm; exact ⟨_, (Rel.Lang.lamDen_iff _ _ _).2 ⟨Obj.set_sorted s, hm⟩, rfl⟩
       obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) a a := by rw [h]
-      have hs' := (key _ _ _).1 hs
-      rw [key]
+      have hs' := (Rel.Lang.lamSet_iff _ _ _).1 hs
+      rw [Rel.Lang.lamSet_iff]
       constructor
       · rintro ⟨u, hu, ht⟩ c
-        rw [key] at hu ht
+        rw [Rel.Lang.lamSet_iff] at hu ht
         exact (ht c).trans (exists_congr fun b => and_congr_left fun _ => (Rel.Lang.elemsDen_memDen u b).trans (hu b))
       · intro ht
-        exact ⟨s, hs, (key _ _ _).2 fun c => (ht c).trans (exists_congr fun b => and_congr_left fun _ =>
+        exact ⟨s, hs, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (ht c).trans (exists_congr fun b => and_congr_left fun _ =>
           ((Rel.Lang.elemsDen_memDen s b).trans (hs' b)).symm)⟩
     theorem lamEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R by Rel.Lang.Tm.lam_eps_eq_den
     -- `Λ` into sets is `lamDen R ≫ elemsDen°` and `∋` on sets `elemsDen ≫ memDen`, as the generated `.rel` bodies spell them
