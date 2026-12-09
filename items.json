@@ -595,5 +595,16 @@
     "what": "",
     "content": "guard-test is not hermetic on /tmp: the subjobs scenario (stopjob_none_started, stopjob_alive, stopjob_other_agent, stopjob_ended) runs `git rev-parse` in /tmp/tmp.X/subjobs/work, which is no git repo, and passes only when a stray empty /tmp/.git exists (a sandbox mount stub left by a sandboxed command whose cwd was /tmp); with that stub present, stall_lets_add_commit fails instead (`/tmp/.git: no such file or directory`). Each scenario must create the repo it needs (git init in its temp dir) and never depend on what sits in /tmp; the sweep of stubs outside a repo root (/tmp/.git) belongs to the CCG-SANDBOX-STUBS mechanism.",
     "note": "2026-12-08 main: master 2f1b7bc gave 1 fail with the stub, 4 fails after rmdir /tmp/.git; worktree runs gave 0 because the stub existed then."
+  },
+  {
+    "id": "CCG-SEED-BOUND",
+    "name": "种子等待不超过hook超时",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "The seed (CCG-SEED-RACE) waits on a running cap build of the source checkout before copying .lake, but the PreToolUse hook that runs it has timeout 30 s (~/.claude/settings.json) while a main build plus index runs minutes (index alone 130 s on 2026-12-08). A timed-out hook is a non-blocking error in Claude Code, so the worktree would be created without its .lake seed and nothing says so. Fix: read the hook timeout that applies to the running hook from the settings files (never a constant), wait at most that minus a margin, then deny naming the running build job, its log /data/tmp/job/NAME.log and `cap -w NAME` to wait on it.",
+    "note": "2026-12-08 main decided (user: decide yourself): bounded wait + deny over raising the timeout, because settings.json is the user's to edit and a 600 s hook would stall every call behind any slow hook."
   }
 ]
