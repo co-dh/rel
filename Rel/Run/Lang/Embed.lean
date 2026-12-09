@@ -1197,11 +1197,14 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
   let mut errs : Array String := #[]
   -- the variants built lazily, in order: a step the law closes as written reads no converse and no chain
   let mut bases : Array (String × Lean.Expr) := #[]
+  let mut hbRead := 0
   for i in [0:4] do
+    let hb ← IO.getNumHeartbeats
     let v ← match i with
       | 0 => pure (some ("law", ← read law))
       | 1 => conv.mapM fun c => return ("conv", ← read c)
       | _ => (bases[i - 2]?).bindM fun (k, p) => return (← chain p).map (s!"{k}·Z", ·)
+    hbRead := hbRead + ((← IO.getNumHeartbeats) - hb) / 1000
     let some (k, p) := v | continue
     -- a chain variant extends the law's own equation, so bases keep it before the abstraction
     if i < 2 then bases := bases.push (k, p)
@@ -1222,7 +1225,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
           | .ok gs => pure (.ok (← gs.allM closeNorm, gs))
       match ← bounded att with
       | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}): {e.take 400}"
-      | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k}"
+      | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k} lawread {hbRead}"
       | .ok (.ok (false, gs)) =>
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
         errs := errs.push s!"{tac} ({k}): left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
@@ -1236,9 +1239,11 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
 def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
     TermElabM (Except String (Lean.Expr × String)) := do
   let law ← instantiateMVars law
+  let hb ← IO.getNumHeartbeats
   let rg ← denSimp m expected
+  let hbStep := ((← IO.getNumHeartbeats) - hb) / 1000
   let e₁ ← match ← tacStepAt m rg law expected isEq #[] #[] with
-    | .ok r => return .ok r
+    | .ok (p, how) => return .ok (p, s!"{how} stepread {hbStep}")
     | .error e => pure e
   let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
   if ms.isEmpty then return .error e₁
