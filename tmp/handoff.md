@@ -1,6 +1,8 @@
 # CALC-LEAN L2b handoff (agent-a0176c5693c080cfb)
 
-## Done (probes only, no repo edit yet)
+## Done
+- `mapDen` abbrev -> def (Den.lean:549), `listRelator` @[reducible] (Relator.lean:71); PartyCost 611/615 use the now-firing
+  `mapDen_corefl` simp step. `lake build Rel` rc=0. L3 copy (P2.lean): link, linkPre, N_den close by `simp only`.
 - Scratch: /data/tmp/CALC-LEAN/L2b/{run.sh,P0..P4.lean}; `sh run.sh <name>` elaborates against this worktree.
 - P1/P4: hypothesis-form law `{r : Prim} (hr : r.sym = "cat") (hs : r.sig = …)` fires under simp on literal
   `Prim.mk "cat" …` rows; `Obj.inst.eq_3/eq_4` push `Obj.inst` through prod/arr. On `rowOf "cat"`: `rw`/`exact` with

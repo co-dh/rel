@@ -546,7 +546,7 @@ theorem lamDen_absorb (S : _root_.Rel (Obj.El A) (Obj.El B)) (T : _root_.Rel (Ob
 
 /-- `F(T)`: the right fold with seed `nil` and step `(T × 𝟙) cons` (the type functor `⦇[nil, (T×𝟙)cons]⦈ʳ`); `mapDen_iff`
     reads it as two arrays of one length, related elementwise by `T`. -/
-abbrev mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) :=
+def mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) :=
   foldrDen (E := A) (V := .arr B) nilDen
     (Core.Rel.rprodMap T (𝟙 _) ∘r graph fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2)
 
