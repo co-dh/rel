@@ -1582,6 +1582,86 @@ def genRel (ρ : Lean.Expr) (m : DenMemo) (c : Name) (atoms : List Lean.Expr) (b
   if rs.isEmpty || relator.isSome then return none
   genMono c xs rs e
 
+/-- `denSimp`'s memo with the `rel_den` theorems and simprocs and `callDenProcs`: the reading every `d.den` is proved by. -/
+def relDenMemo : MetaM DenMemo := do
+  let some ext ← Meta.getSimpExtension? `rel_den |
+    throwError "rel_program: the simp set `rel_den` is not declared: import Rel.Run.Lang.DenAttr (Rel.Lang.Den does)"
+  let some procs ← Meta.Simp.getSimprocExtension? `rel_den |
+    throwError "rel_program: the simproc set of `rel_den` is not declared: import Rel.Run.Lang.DenAttr"
+  let m ← DenMemo.new
+  return { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
+                  procs := #[← procs.getSimprocs, ← callDenProcs] }
+
+/-- The theorem `t`'s Core reading `t.rel` (CALC-LEAN): `n.proof.t : ∀ σ ρ, ⟦e⟧ρ = ⟦f⟧ρ` read by the same `denSimp`
+    as each `d.den`, at `nObj` object variables for `σ` and a variable `R` for each parameter read `ρ k P Q`, proved
+    by `n.proof.t` at `ρ` binding each `R` (`Val.bind`). Derived, so no row restates it; a `lean` theorem reads `t` as
+    it, as it reads a definition `d` as `d.rel`. The reason it is not stated, else. -/
+def genCore (m : DenMemo) (pf relC : Name) (nObj : Nat) : TermElabM (Option String) := withCurrHeartbeats do
+  if (← getEnv).contains relC then return some s!"{relC} is declared already"
+  let obj := mkConst ``Rel.Obj
+  let val := mkConst `Rel.Lang.Val
+  let ty := (← getConstInfo pf).type
+  Meta.withLocalDecls ((Array.range nObj).map fun i => (Name.mkSimple s!"X{i}", .implicit, fun _ => pure obj)) fun xs => do
+  let (σ, ty) ← match ty with
+    | .forallE _ (.app (.const ``List _) _) b _ => do
+      let σ ← Meta.mkListLit obj xs.toList
+      pure (#[σ], b.instantiate1 σ)
+    | t => pure (#[], t)
+  let .forallE _ _ b _ := ty | return some s!"core: {pf} binds no valuation"
+  Meta.withLocalDeclD `ρ val fun ρ => do
+  let t := b.instantiate1 ρ
+  let r ← tryCatchRuntimeEx (do let r ← denSimp m t; Except.ok <$> r.mkEqTrans (← denSimp m r.expr))
+    fun ex => return .error (← ex.toMessageData.toString)
+  let r ← match r with | .error msg => return some s!"core: simp: {msg.take 200}" | .ok r => pure r
+  let e₀ ← instantiateMVars r.expr
+  let mut ps := #[]
+  let mut w := e₀
+  repeat
+    match w.find? fun s => s.getAppFn == ρ && s.getAppNumArgs == 3 && !s.hasLooseBVars with
+    | some p => ps := ps.push p; w := w.replace fun s => if s == p then some (mkConst ``True) else none
+    | none => break
+  -- `Val.bind k` binds `k` at one pair of objects: a parameter read at two cannot be two variables
+  let ks ← ps.mapM fun p => match p.getAppArgs with
+    | #[k, _, _] => (Meta.evalNat k).run
+    | _ => pure none
+  if ks.toList.eraseDups.length != ks.size || ks.any (·.isNone) then
+    return some s!"core: a parameter is read at two pairs of objects: {← ps.mapM (Meta.ppExpr ·)}"
+  Meta.withLocalDeclsDND (← ps.mapIdxM fun i p => return (Name.mkSimple s!"R{i}", ← Meta.inferType p)) fun rs => do
+  let e := (ps.zip rs).foldl (fun e (p, R) => e.replace fun s => if s == p then some R else none) e₀
+  if let some v := e.find? (·.getAppFn == ρ) then return some s!"core: a variable stays: {← Meta.ppExpr v}"
+  let env ← getEnv
+  let left := e.getUsedConstants.filter fun n => match env.find? n with
+    | some (.ctorInfo v) => v.induct == ``Rel.Lang.Tm || v.induct == ``Rel.Lang.Prim
+    | _ => false
+  unless left.isEmpty do return some s!"core: syntax stays: {left.toList.eraseDups.take 8}"
+  -- `ρ₀` binds each read; `ρ₀ k P Q = R` by unfolding `Val.bind` (its `j = k` and object tests decided by simp)
+  let ρ₀ := (ps.zip rs).foldl (init := mkConst `Rel.Lang.Val.empty) fun v (p, R) =>
+    mkAppN (mkConst `Rel.Lang.Val.bind) (#[v] ++ p.getAppArgs ++ #[R])
+  let ctx ← Meta.Simp.mkContext (simpTheorems := #[← (← Meta.getSimpTheorems).addDeclToUnfold `Rel.Lang.Val.bind])
+  let eqs ← (ps.zip rs).mapM fun (p, R) => do
+    let goal ← Meta.mkEq (p.replaceFVar ρ ρ₀) R
+    let (res, _) ← Meta.simp goal ctx (simprocs := #[← Meta.Simp.getSimprocs])
+    unless res.expr.isConstOf ``True do throwError "rel_program: {relC}: simp leaves {res.expr} for {goal}"
+    Meta.mkOfEqTrue (← res.getProof)
+  -- `n.proof.t σ ρ₀`, read by `r` at `ρ₀`, its reads then rewritten to the `R`s one at a time
+  let h₀ ← Meta.mkEqMP ((← r.getProof).replaceFVar ρ ρ₀) (mkAppN (mkConst pf) (σ.push ρ₀))
+  let (_, h) ← (ps.zip (rs.zip eqs)).foldlM (init := (e₀.replaceFVar ρ ρ₀, h₀)) fun (cur, h) (p, R, q) => do
+    let p₀ := p.replaceFVar ρ ρ₀
+    let motive ← Meta.withLocalDeclD `v (← Meta.inferType R) fun v =>
+      Meta.mkLambdaFVars #[v] (cur.replace fun s => if s == p₀ then some v else none)
+    pure ((mkApp motive R).headBeta, ← Meta.mkEqNDRec motive h q)
+  let tyR ← Meta.mkForallFVars rs e
+  let used := xs.filter fun x => tyR.containsFVar x.fvarId!
+  let ty ← Meta.mkForallFVars used tyR
+  let v ← Meta.mkLambdaFVars (used ++ rs) (← Meta.mkExpectedTypeHint h e)
+  -- a variable `X` the statement does not read is fixed at the placeholder `general`, as `σ`'s default reads it
+  let gen := mkApp (mkConst ``Rel.Obj.atom) (mkConst ``Rel.QAtomicType.general)
+  let unused := xs.filter fun x => !used.contains x
+  let ty := ty.replaceFVars unused (unused.map fun _ => gen)
+  let v := v.replaceFVars unused (unused.map fun _ => gen)
+  withExporting <| addDecl (.thmDecl { name := relC, levelParams := [], type := ty, value := v })
+  return none
+
 /-- `genRel` for each definition of the program `n` (`Expand.emit`'s `Read`): its `Once`s, callees first as they were
     elaborated, then its closed definitions; a definition of `prog` with no `den` recorded in `denGaps` with the
     reason. -/
@@ -1589,15 +1669,9 @@ def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
   -- a module that does not import the denotation states no `den` (a test of the elaborator alone)
   unless (← getEnv).contains `Rel.Lang.Tm.den do return
   let (ds, _, _, _, _, os, _, ks, dens) := r
-  let some ext ← Meta.getSimpExtension? `rel_den |
-    throwError "rel_program: the simp set `rel_den` is not declared: import Rel.Run.Lang.DenAttr (Rel.Lang.Den does)"
-  let some procs ← Meta.Simp.getSimprocExtension? `rel_den |
-    throwError "rel_program: the simproc set of `rel_den` is not declared: import Rel.Run.Lang.DenAttr"
   -- one simp set, one `ρ` and so one cache for the program: a callee's body, inlined in each caller's run term, is
   -- simplified once
-  let m ← DenMemo.new
-  let m := { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
-                    procs := #[← procs.getSimprocs, ← callDenProcs] }
+  let m ← relDenMemo
   Meta.withLocalDeclD `ρ (mkConst `Rel.Lang.Val) fun ρ => do
   let gaps ← os.filterMapM (fun o => do
     let ph := o.ph.take o.gen.length
