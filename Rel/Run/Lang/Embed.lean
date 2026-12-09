@@ -1477,7 +1477,7 @@ def callDenProcs : MetaM Meta.Simp.Simprocs := do
     beside it meets at reducible transparency, where `Obj.El` does not unfold. -/
 def elReduce (e : Lean.Expr) : MetaM Lean.Expr := Meta.transform e (post := fun s => do
   if !s.isAppOfArity ``Rel.Obj.El 1 then return .continue
-  let s' ← Meta.whnfD s
+  let s' ← Meta.whnfR s
   return if s' == s then .done s else .visit s')
 
 /-- One definition `c`'s link to `Core.Rel` (CALC-LEAN L3, `doc/calc-lean.zh.typ`): `c.rel`, the meaning of its term
@@ -1615,13 +1615,16 @@ def scopeRels (env : Environment) (reg : Expand.Registry) (progs : List Name) : 
   progs.foldl (fun m p => (progNames reg p).foldl (fun m (x, c) =>
     if env.contains (c ++ `rel) then m.insert x (c ++ `rel) else m.erase x) m) ∅
 
+/-- Whether `e`'s type is a relation `α → β → Prop`. -/
+def isRelation (e : Lean.Expr) : MetaM Bool := do
+  Meta.forallTelescopeReducing (← Meta.inferType e) fun as b => pure (as.size == 2 && b.isProp)
+
 /-- Whether `e` holds a relation that reads none of the parameters `rs` (`inl`, `graph f`, `𝟙`, `⦇…⦈` over them):
     a body with none is an operator on its parameters alone (`unenum(I, D) ≜ I D`), whose fold would rename every
     composite of its shape. -/
 partial def holdsRel (rs : Array Lean.Expr) (e : Lean.Expr) : MetaM Bool := do
   if !e.hasLooseBVars && !e.hasAnyFVar (fun x => rs.contains (.fvar x)) && (e.isApp || e.isConst) then
-    let isRel ← Meta.forallTelescopeReducing (← Meta.inferType e) fun as b => pure (as.size == 2 && b.isProp)
-    if isRel then return true
+    if ← isRelation e then return true
   match e with
   | .app f a => holdsRel rs f <||> holdsRel rs a
   | .lam _ _ b _ | .mdata _ b => holdsRel rs b
@@ -1631,19 +1634,23 @@ partial def holdsRel (rs : Array Lean.Expr) (e : Lean.Expr) : MetaM Bool := do
     (`denSimp`'s nesting, and most `lean` rows'); `⟨π₁R, π₂S⟩` as `R×S`; each definition `c` of `cs` (`junc`, the
     `rel` of each name the program reads) folded back over its body at priority `p`, smaller bodies first so a
     caller's body is read with its callees folded, and also as the head of a longer chain (`body ≫ Z`). -/
-def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := do
+def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeartbeats do
   let mut s : Meta.SimpTheorems := {}
   for c in [`Relation.comp_assoc, `Rel.Core.Rel.rpair_comp_eq_rprodMap, `Rel.Core.Rel.rpair_fst_eq_rprodMap,
       `Rel.Core.Rel.rpair_snd_eq_rprodMap] do
     s ← s.addConst c
   let assoc ← Meta.Simp.mkContext (simpTheorems := #[← ({} : Meta.SimpTheorems).addConst `Relation.comp_assoc])
   -- a relator's map is a reducible `abbrev` (`genRel`): the same term to a reducible match, nothing to fold
+  -- a theorem's `t.rel` (the scope names it too) has no body to fold
   let defs ← cs.filterMapM fun (c, p) => do
-    let .defnInfo i ← getConstInfo c | throwError "rel_program: fold: `{c}` is no definition"
-    return if (← getReducibilityStatus c) == .reducible then none else some (i.value.approxDepth, i, p)
+    match ← getConstInfo c with
+    | .defnInfo i => return if (← getReducibilityStatus c) == .reducible then none else some (i.value.approxDepth, i, p)
+    | .thmInfo _ => return none
+    | _ => throwError "rel_program: fold: `{c}` is neither a definition nor a theorem"
   for (_, i, p) in defs.toArray.qsort (·.1 < ·.1) do
-    s ← Meta.lambdaTelescope i.value fun bs b => do
-      let rs ← bs.filterM fun x => return !(← Meta.inferType x).isConstOf ``Rel.Obj
+    s ← withCurrHeartbeats <| Meta.lambdaTelescope i.value fun bs b => do
+      -- the relation parameters, not the objects or types the body is over (`junc`'s `α β γ`)
+      let rs ← bs.filterM isRelation
       unless ← holdsRel rs b do return s
       let (r, _) ← Meta.simp b (← Meta.Simp.mkContext (simpTheorems := #[s]))
       let lhs := r.expr
@@ -1729,6 +1736,9 @@ def genCore (m : DenMemo) (fold : Meta.Simp.Context) (pf relC : Name) (vars : Li
   -- read in the program's vocabulary (`foldSet`), the proof carried over by the fold's equation
   let fr ← tryCatchRuntimeEx (Except.ok <$> (·.1) <$> Meta.simp e fold) fun ex => return .error (← ex.toMessageData.toString)
   let fr ← match fr with | .error msg => return some s!"core: fold: {msg.take 200}" | .ok r => pure r
+  -- simp closes `a = a` to `True`: a statement whose two sides fold to one name is a gap, never a vacuous row
+  unless fr.expr.isAppOfArity ``Eq 3 || fr.expr.isAppOfArity ``LE.le 4 do
+    return some s!"core: fold: the statement became {← Meta.ppExpr fr.expr}"
   let tyR ← Meta.mkForallFVars rs fr.expr
   let used := xs.filter fun x => x.occurs tyR
   let ty ← Meta.mkForallFVars used tyR
