@@ -1429,11 +1429,44 @@ def genRelatorLaws (c F : Lean.Expr) (n : Name) : MetaM Unit := do
   addThm (n.appendAfter "_id") #[α] eq (← Meta.mkExpectedTypeHint idPf eq)
   Meta.addSimpTheorem simpExt (n.appendAfter "_id") (post := true) (inv := false) .global (eval_prio default)
 
+/-- A call `c`'s meaning, `Tm.den`'s or `Tm.argDen`'s, by `c.den` (`genRel`) at the call's objects and arguments: so
+    a caller reads its callee's `c.rel`. Found by the name `c`, not as a simp lemma: its left side holds `c`'s body,
+    and a discrimination-tree key over a long inlined body overflows the stack. -/
+def callDen : Meta.Simp.Simproc := fun e => do
+  let (t, ss) ← match e.getAppFnArgs with
+    | (`Rel.Lang.Tm.den, #[_, _, _, t]) => pure (t, ← Meta.mkAppOptM ``List.nil #[mkConst `Rel.Lang.Sem])
+    | (`Rel.Lang.Tm.argDen, #[_, _, _, t, ss]) => pure (t, ss)
+    | _ => return .continue
+  let (`Rel.Lang.Tm.call, #[A, B, ks, c, _, _, b]) := t.getAppFnArgs | return .continue
+  let some c := c.name? | return .continue
+  let some d := (← getEnv).find? (c ++ `den) | return .continue
+  let (ms, _, ty) ← Meta.forallMetaTelescope d.type
+  let some (_, l, r) := ty.eq? | return .continue
+  let e' := mkAppN (mkConst `Rel.Lang.Tm.den) #[← Meta.mkAppM `Rel.Lang.Val.args #[ks, ss], A, B, b]
+  unless ← Meta.withReducible (Meta.isDefEq l e') do return .continue
+  let r ← instantiateMVars r
+  if r.hasExprMVar then return .continue
+  -- `e = e'` is the call clause of `Tm.den`/`Tm.argDen`, by `rfl`
+  let pf ← Meta.mkExpectedTypeHint (← instantiateMVars (mkAppN (mkConst d.name) ms)) (← Meta.mkEq e r)
+  return .visit { expr := r, proof? := some pf }
+
+/-- `callDen` at its two patterns, a pre-procedure: before `Tm.den` unfolds the call to its body. -/
+def callDenProcs : MetaM Meta.Simp.Simprocs := do
+  let obj := mkConst ``Rel.Obj
+  let A ← Meta.mkFreshExprMVar obj; let B ← Meta.mkFreshExprMVar obj
+  let ρ ← Meta.mkFreshExprMVar (mkConst `Rel.Lang.Val)
+  let call := mkAppN (mkConst `Rel.Lang.Tm.call) #[A, B, ← Meta.mkFreshExprMVar none, ← Meta.mkFreshExprMVar none,
+    ← Meta.mkFreshExprMVar none, ← Meta.mkFreshExprMVar none, ← Meta.mkFreshExprMVar none]
+  let pats := #[mkAppN (mkConst `Rel.Lang.Tm.den) #[ρ, A, B, call],
+    mkAppN (mkConst `Rel.Lang.Tm.argDen) #[ρ, A, B, call, ← Meta.mkFreshExprMVar none]]
+  pats.foldlM (init := {}) fun s p => do
+    return s.addCore (← Meta.DiscrTree.mkPath p) `Rel.Lang.Embed.callDen false (.inl callDen)
+
 /-- One definition `c`'s link to `Core.Rel` (CALC-LEAN L3, `doc/calc-lean.zh.typ`): `c.rel`, the meaning of its term
     `t` with each variable `vars` its body reads (`k` at objects `P ⟶ Q`) a parameter, over the objects `atoms` stands
-    at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules` and `@[rel_den]` (every earlier `den`
-    among them, so a caller reads its callee's `rel`), itself `rel_den`; `c_mono` where it has parameters; for a
-    relator's map, `c.rel` an abbrev of `F.map` over types with `c_comp`, `c_id`. The reason no `den` is, else. -/
+    at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules`, `@[rel_den]` and `callDen` (a caller
+    reads its callee's `rel`); `c_mono` where it has parameters; for a relator's map, `c.rel` an abbrev of `F.map`
+    over types with `c_comp`, `c_id`. The reason no `den` is, else. -/
 def genRel (c : Name) (atoms : List Lean.Expr) (vars : List (Nat × Obj × Obj)) (A B : Obj) (t : Tm A B) :
     TermElabM (Option String) := withCurrHeartbeats do
   let env ← getEnv
@@ -1456,7 +1489,7 @@ def genRel (c : Name) (atoms : List Lean.Expr) (vars : List (Nat × Obj × Obj))
   let some procs ← Meta.Simp.getSimprocExtension? `rel_den |
     throwError "rel_program: the simproc set of `rel_den` is not declared: import Rel.Run.Lang.DenAttr"
   let m := { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
-                    procs := #[← procs.getSimprocs] }
+                    procs := #[← procs.getSimprocs, ← callDenProcs] }
   -- twice: a simproc that answers `.done` (`rowDen`) leaves its result to no other rule (`mapDen_eq_listRelator`)
   let r ← tryCatchRuntimeEx
     (do let r ← denSimp m lhs; Sum.inr <$> r.mkEqTrans (← denSimp m r.expr))
@@ -1499,8 +1532,6 @@ def genRel (c : Name) (atoms : List Lean.Expr) (vars : List (Nat × Obj × Obj))
   let pf ← Meta.mkExpectedTypeHint (← r.getProof) eq
   let denC := c ++ `den
   addThm denC (xs.push ρ) eq pf
-  -- before `Tm.den` unfolds a caller's copy of `t`, so the caller reads `c.rel`
-  Meta.addSimpTheorem ext denC (post := false) (inv := false) .global (eval_prio default)
   if rs.isEmpty || relator.isSome then return none
   genMono c xs rs e
 
