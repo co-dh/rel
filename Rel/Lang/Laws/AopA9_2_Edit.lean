@@ -49,27 +49,29 @@ theorem editDrop_core {A : Type} : ∀ es : List (A ⊕ (A ⊕ A)),
     obtain ⟨e1, e2⟩ := e
     rcases o with c | c | c <;> simp only [dropStep, editStep, List.foldr_cons, ih, hE, List.tail_cons]
 
+/-- A right fold seeded by `ran(e) = 𝟙 ∩ e° e` whose step is the function `f` and every value of `e` is `v₀` is
+    `List.foldr f v₀` where `e` reaches `v₀`: the `.rel` of `⦇⟨nil,nil⟩, S⦈ʳ` and, through `Tm.ran_den`, its `Tm`. -/
+theorem foldrDen_fun {E V : Obj} {X : Type} (e : _root_.Rel X V.El) {S : _root_.Rel (E.prod V).El V.El}
+    {f : E.El → V.El → V.El} {v₀ : V.El} (he : ∀ m v, e m v → v = v₀) (hS : ∀ x a w, S (x, a) w ↔ w = f x a)
+    (xs : List E.El) (w : V.El) : foldrDen (𝟙 _ ⊓ e° ∘r e) S xs w ↔ (∃ m, e m v₀) ∧ w = xs.foldr f v₀ := by
+  have hF := foldrDen_foldr (I := fun _ => True) (fun x a _ w => hS x a w) (fun _ _ _ => trivial)
+  rw [foldrDen_start]
+  constructor
+  · rintro ⟨v, ⟨a, rfl, m, hm, -⟩, h⟩
+    obtain rfl := he m a hm
+    exact ⟨⟨m, hm⟩, (hF xs a trivial w).1 h⟩
+  · rintro ⟨⟨m, hm⟩, hw⟩
+    exact ⟨v₀, ⟨v₀, rfl, m, hm, hm⟩, (hF xs v₀ trivial w).2 hw⟩
+
 /-! ## The program's terms -/
 
-/-- A right fold seeded by `ran(R)` whose step is the function `f` and every value of `R` is `v₀` is `List.foldr f v₀`
-    where `R` reaches `v₀`. -/
+/-- `foldrDen_fun` at the `Tm` seed `ran(R)`. -/
 theorem Tm.foldrRan_fun {E V A : Obj} (ρ : Val) (R : Tm A V) (S : Tm (.prod E V) V) {f : E.El → V.El → V.El}
     {v₀ : V.El} (hR : ∀ m v, R.den ρ m v → v = v₀) (hS : ∀ x a w, S.den ρ (x, a) w ↔ w = f x a)
     (xs : List E.El) (w : V.El) :
     (Tm.foldr (Tm.ran R) S).den ρ xs w ↔ (∃ m, R.den ρ m v₀) ∧ w = xs.foldr f v₀ := by
-  have hF := foldrDen_foldr (I := fun _ => True) (fun x a _ w => hS x a w) (fun _ _ _ => trivial)
-  have hr : ∀ a v, (Tm.ran R).den ρ a v ↔ a = v ∧ ∃ m, R.den ρ m a := fun a v => by
-    rw [Tm.ran_den]; simp only [flip, Function.flip_def]
-    exact ⟨fun ⟨h, m, hm, _⟩ => ⟨h, m, hm⟩, fun ⟨h, m, hm⟩ => ⟨h, m, hm, h ▸ hm⟩⟩
   change foldrDen ((Tm.ran R).den ρ) (S.den ρ) xs w ↔ _
-  rw [foldrDen_start]
-  constructor
-  · rintro ⟨v, ⟨a, ha⟩, h⟩
-    obtain ⟨rfl, m, hm⟩ := (hr a v).1 ha
-    obtain rfl := hR m a hm
-    exact ⟨⟨m, hm⟩, (hF xs a trivial w).1 h⟩
-  · rintro ⟨⟨m, hm⟩, hw⟩
-    exact ⟨v₀, ⟨v₀, (hr v₀ v₀).2 ⟨rfl, m, hm⟩⟩, (hF xs v₀ trivial w).2 hw⟩
+  rw [Tm.ran_den]; exact foldrDen_fun (R.den ρ) hR hS xs w
 
 /-- The seed `P ⟨nil,nil⟩` of a pair fold reaches only `([],[])`, wherever `P` is defined. -/
 theorem Tm.nilPairSeed_iff {X M C D : Obj} (ρ : Val) (P : Tm X M) (m : X.El) (v : Obj.El (.prod (.arr C) (.arr D))) :
