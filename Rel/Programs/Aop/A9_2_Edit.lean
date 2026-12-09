@@ -5,6 +5,7 @@ import Rel.Lang.Laws.AopA9_2_Edit
 /-! # Laws of freyd §9.2 `AOP/A9_2_Edit.lean` (edit distance), in Rel; rows not ported are listed at the end. -/
 
 namespace Rel.Programs
+open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude in
 rel_program aopA9_2_Edit where
@@ -36,6 +37,123 @@ rel_program aopA9_2_Edit where
     theorem editVrecip(Q : [A+(A+A)] ⟶ [A+(A+A)]) if dropSrc ⊑ Q, dropTgt ⊑ Q, 𝟙 ⊑ Q, Q Q ⊑ Q then edit Vc ⊑ Q edit by Rel.Lang.Tm.editVrecip_den  -- Freyd.Alg.RelSet.Edit.edit_Vrecip, 09-dynamic.typ:357
     theorem editV(V : [A]×[A] ⟶ [A]×[A], Q : [A+(A+A)] ⟶ [A+(A+A)]) if V° ⊑ Vc, dropSrc ⊑ Q, dropTgt ⊑ Q, 𝟙 ⊑ Q, Q Q ⊑ Q then V edit° ⊑ edit° Q° by Rel.Lang.Tm.editV_den  -- Freyd.Alg.RelSet.Edit.edit_V, 09-dynamic.typ:513
     theorem editThinCondition(U : (A+(A+A)) ⟶ (A+(A+A)), V : [A]×[A] ⟶ [A]×[A], Q : [A+(A+A)] ⟶ [A+(A+A)]) if V° ⊑ Vc, dropSrc ⊑ Q, dropTgt ⊑ Q, 𝟙 ⊑ Q, Q Q ⊑ Q, ⟨π₁U, π₂Q°⟩cons ⊑ cons Q° then [𝟙(1) inl, ⟨π₁U,π₂V⟩ inr] [𝟙(1) inl, ⟨π₁,π₂ edit°⟩ inr] [nil, cons] ⊑ [𝟙(1) inl, ⟨π₁,π₂ edit°⟩ inr] [nil, cons] Q° by Rel.Lang.Tm.editThinCondition_den  -- Freyd.Alg.RelSet.Edit.edit_thin_condition, 09-dynamic.typ:509
+    -- the `'` rows below cite the `Rel.Lang.*_rel` laws at the program's `.rel`; the iffs read each step and fold as
+    -- the host function it computes (seed condition `True`)
+    lean theorem stepIff {X0 : Obj} (o : X0.El ⊕ (X0.El ⊕ X0.El)) (p : List X0.El × List X0.El) (w) :
+        aopA9_2_Edit.step.rel (X0 := X0) (o, p) w ↔ w = Rel.Lang.editStep o p := by
+      delta aopA9_2_Edit.step.rel aopA9_2_Edit.cpy.rel aopA9_2_Edit.del.rel aopA9_2_Edit.ins.rel
+      rcases o with c | c | c <;> simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr,
+        Function.flip_def, Rel.Lang.editStep, Relation.Comp, Prod.ext_iff, eq_comm]
+    lean theorem dropStepIff {X0 : Obj} (o : X0.El ⊕ (X0.El ⊕ X0.El)) (p) (w) :
+        aopA9_2_Edit.dropStep.rel (X0 := X0) (o, p) w ↔ w = Rel.Lang.dropStep o p := by
+      delta aopA9_2_Edit.dropStep.rel aopA9_2_Edit.cpy.rel aopA9_2_Edit.del.rel aopA9_2_Edit.ins.rel
+      rcases o with c | c | c <;> simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr,
+        Function.flip_def, Rel.Lang.dropStep, Relation.Comp, Prod.ext_iff, eq_comm]
+    lean theorem dropStepSIff {X0 : Obj} (o : X0.El ⊕ (X0.El ⊕ X0.El)) (p) (w) :
+        aopA9_2_Edit.dropStepS.rel (X0 := X0) (o, p) w ↔ w = Rel.Lang.dropStepS o p := by
+      delta aopA9_2_Edit.dropStepS.rel aopA9_2_Edit.cpy.rel aopA9_2_Edit.del.rel aopA9_2_Edit.ins.rel
+      rcases o with c | c | c <;> simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr,
+        Function.flip_def, Rel.Lang.dropStepS, Relation.Comp, Prod.ext_iff, eq_comm]
+    lean theorem editIff {X0 : Obj} (es : List (X0.El ⊕ (X0.El ⊕ X0.El))) (w) :
+        aopA9_2_Edit.edit.rel (X0 := X0) es w ↔ True ∧ w = es.foldr Rel.Lang.editStep ([], []) :=
+      (Rel.Lang.foldrDen_fun (E := X0.sum (X0.sum X0)) (V := X0.arr.prod X0.arr) _ (fun _ _ h => Prod.ext h.1 h.2)
+        (fun o p w => aopA9_2_Edit.stepIff o p w) es w).trans (and_congr_left' (iff_true_intro ⟨(), rfl, rfl⟩))
+    lean theorem dropTIff {X0 : Obj} (es : List (X0.El ⊕ (X0.El ⊕ X0.El))) (w) :
+        aopA9_2_Edit.dropT.rel (X0 := X0) es w ↔ True ∧ w = es.foldr Rel.Lang.dropStep ([], []) :=
+      (Rel.Lang.foldrDen_fun (E := X0.sum (X0.sum X0)) (V := (X0.sum (X0.sum X0)).arr.prod (X0.sum (X0.sum X0)).arr) _
+        (fun _ _ h => Prod.ext h.1 h.2) (fun o p w => aopA9_2_Edit.dropStepIff o p w) es w).trans
+        (and_congr_left' (iff_true_intro ⟨(), rfl, rfl⟩))
+    lean theorem dropSIff {X0 : Obj} (es : List (X0.El ⊕ (X0.El ⊕ X0.El))) (w) :
+        aopA9_2_Edit.dropS.rel (X0 := X0) es w ↔ True ∧ w = es.foldr Rel.Lang.dropStepS ([], []) :=
+      (Rel.Lang.foldrDen_fun (E := X0.sum (X0.sum X0)) (V := (X0.sum (X0.sum X0)).arr.prod (X0.sum (X0.sum X0)).arr) _
+        (fun _ _ h => Prod.ext h.1 h.2) (fun o p w => aopA9_2_Edit.dropStepSIff o p w) es w).trans
+        (and_congr_left' (iff_true_intro ⟨(), rfl, rfl⟩))
+    lean theorem editDropTgt' {X0 : Obj} :
+        aopA9_2_Edit.edit.rel (X0 := X0) ≫ Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _)
+        (Core.Rel.graph Prod.snd ≫ prelude.drop.rel (Core.Rel.graph fun _ => 1)) ≤
+          aopA9_2_Edit.dropTgt.rel ≫ aopA9_2_Edit.edit.rel :=
+      Rel.Lang.editDropTgt_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropTIff id
+        fun _ _ h => (Rel.Lang.dropRel_one _ _).1 h
+    lean theorem dropTgtLe' {X0 : Obj}
+        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
+        (h0 : (Rel.Lang.nilDen (A := .one) (B := X0.sum (X0.sum X0)))° ≫
+          Rel.Lang.nilDen (B := X0.sum (X0.sum X0)) ≤ Q)
+        (h1 : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
+          Core.Rel.graph (fun p => p.1 :: p.2) ≤
+          Core.Rel.graph (fun p => p.1 :: p.2) ≫ Q)
+        (h2 : Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ aopA9_2_Edit.cpy.rel° ≫ aopA9_2_Edit.del.rel) 
+          (Core.Rel.graph Prod.snd) ≫
+            Core.Rel.graph (fun p => p.1 :: p.2) ≤
+          Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ aopA9_2_Edit.cpy.rel° ≫ aopA9_2_Edit.cpy.rel) 
+          (Core.Rel.graph Prod.snd) ≫
+            Core.Rel.graph (fun p => p.1 :: p.2) ≫ Q)
+        (h3 : Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ aopA9_2_Edit.ins.rel° ≫ aopA9_2_Edit.ins.rel) 
+          (Core.Rel.graph Prod.snd) ≫
+            Core.Rel.graph Prod.snd ≤
+          Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ aopA9_2_Edit.ins.rel° ≫ aopA9_2_Edit.ins.rel) 
+          (Core.Rel.graph Prod.snd) ≫
+            Core.Rel.graph (fun p => p.1 :: p.2) ≫ Q) :
+        aopA9_2_Edit.dropTgt.rel ≤ Q := by
+      delta aopA9_2_Edit.cpy.rel aopA9_2_Edit.del.rel aopA9_2_Edit.ins.rel at h2 h3
+      refine Rel.Lang.dropTgtLe_rel aopA9_2_Edit.dropTIff (fun _ => h0 [] [] ⟨(), rfl, rfl⟩)
+        (fun o es fs h => by obtain ⟨_, rfl, h⟩ := h1 (o, es) (o :: fs) ⟨(o, fs), ⟨rfl, es, rfl, h⟩, rfl⟩; exact h)
+        (fun a es => ?_) (fun a es => ?_)
+      · simpa [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Function.flip_def] using
+          h2 (.inl a, es) (.inr (.inl a) :: es)
+      · simpa [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Function.flip_def] using
+          h3 (.inr (.inr a), es) es
+    lean theorem editTailSnd' {X0 : Obj}
+        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
+        (hQ : aopA9_2_Edit.dropTgt.rel ≤ Q) : aopA9_2_Edit.edit.rel ≫ Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _)
+          (Core.Rel.graph Prod.snd ≫ prelude.drop.rel (Core.Rel.graph fun _ => 1)) ≤ Q ≫ aopA9_2_Edit.edit.rel :=
+      fun a b h => let ⟨c, hc, hb⟩ := aopA9_2_Edit.editDropTgt' a b h; ⟨c, hQ _ _ hc, hb⟩
+    lean theorem editSuffixRight' {X0 : Obj}
+        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
+        (hT : aopA9_2_Edit.dropTgt.rel ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q) :
+        aopA9_2_Edit.edit.rel ≫ Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _)
+          (Core.Rel.graph Prod.snd ≫ Rel.Lang.splitDen false X0.El) ≤ Q ≫ aopA9_2_Edit.edit.rel :=
+      Rel.Lang.editSuffixRight_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropTIff id hT h1 h2
+        fun _ _ ⟨⟨_, rfl, h⟩, _, rfl, h'⟩ => ⟨h.symm, by simpa using (Rel.Lang.splitDen_iff false _ _).1 h'⟩
+    lean theorem editSuffixLeft' {X0 : Obj}
+        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
+        (hS : aopA9_2_Edit.dropSrc.rel ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q) :
+        aopA9_2_Edit.edit.rel ≫ Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ Rel.Lang.splitDen false X0.El)
+          (Core.Rel.graph Prod.snd ≫ 𝟙 _) ≤ Q ≫ aopA9_2_Edit.edit.rel :=
+      Rel.Lang.editSuffixLeft_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropSIff id hS h1 h2
+        fun _ _ ⟨⟨_, rfl, h⟩, _, rfl, h'⟩ => ⟨by simpa using (Rel.Lang.splitDen_iff false _ _).1 h, h'.symm⟩
+    lean theorem vcSuffix {X0 : Obj} (p q : List X0.El × List X0.El) (h : aopA9_2_Edit.Vc.rel p q) :
+        q.1 <:+ p.1 ∧ q.2 <:+ p.2 := by
+      obtain ⟨⟨_, rfl, h⟩, _, rfl, h'⟩ := h
+      exact ⟨by simpa using (Rel.Lang.splitDen_iff false _ _).1 h, by simpa using (Rel.Lang.splitDen_iff false _ _).1 h'⟩
+    lean theorem editVrecip' {X0 : Obj}
+        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
+        (hS : aopA9_2_Edit.dropSrc.rel ≤ Q) (hT : aopA9_2_Edit.dropTgt.rel ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q) :
+        aopA9_2_Edit.edit.rel ≫ aopA9_2_Edit.Vc.rel ≤ Q ≫ aopA9_2_Edit.edit.rel :=
+      Rel.Lang.editVrecip_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropTIff aopA9_2_Edit.dropSIff id id hS hT h1 h2
+        aopA9_2_Edit.vcSuffix
+    lean theorem editV' {X0 : Obj} (V : _root_.Rel (List X0.El × List X0.El) (List X0.El × List X0.El))
+        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
+        (hV : V° ≤ aopA9_2_Edit.Vc.rel) (hS : aopA9_2_Edit.dropSrc.rel ≤ Q) (hT : aopA9_2_Edit.dropTgt.rel ≤ Q)
+        (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q) : V ≫ aopA9_2_Edit.edit.rel° ≤ aopA9_2_Edit.edit.rel° ≫ Q° :=
+      Rel.Lang.editV_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropTIff aopA9_2_Edit.dropSIff id id hS hT h1 h2
+        fun p q h => aopA9_2_Edit.vcSuffix q p (hV q p h)
+    lean theorem editThinCondition' {X0 : Obj} (U : _root_.Rel (X0.El ⊕ (X0.El ⊕ X0.El)) (X0.El ⊕ (X0.El ⊕ X0.El)))
+        (V : _root_.Rel (List X0.El × List X0.El) (List X0.El × List X0.El))
+        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
+        (hV : V° ≤ aopA9_2_Edit.Vc.rel) (hS : aopA9_2_Edit.dropSrc.rel ≤ Q) (hT : aopA9_2_Edit.dropTgt.rel ≤ Q)
+        (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q)
+        (hC : Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ U) (Core.Rel.graph Prod.snd ≫ Q°) ≫
+            Core.Rel.graph (fun p => p.1 :: p.2) ≤ Core.Rel.graph (fun p => p.1 :: p.2) ≫ Q°) :
+        ((Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl)
+            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ U) (Core.Rel.graph Prod.snd ≫ V) ≫ Core.Rel.inr) ≫
+          Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst)
+            (Core.Rel.graph Prod.snd ≫ aopA9_2_Edit.edit.rel°) ≫ Core.Rel.inr)) ≫
+          Core.Rel.junc (Core.Rel.graph fun _ : Unit => []) (Core.Rel.graph fun p => p.1 :: p.2)) ≤
+        (Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst)
+            (Core.Rel.graph Prod.snd ≫ aopA9_2_Edit.edit.rel°) ≫ Core.Rel.inr) ≫
+          Core.Rel.junc (Core.Rel.graph fun _ : Unit => []) (Core.Rel.graph fun p => p.1 :: p.2)) ≫ Q° :=
+      Rel.Lang.editThinCondition_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropTIff aopA9_2_Edit.dropSIff id id hS hT h1 h2
+        (fun p q h => aopA9_2_Edit.vcSuffix q p (hV q p h)) hC
 
 -- not ported: F_obj (09-dynamic.typ:335), edit_cata (338), length_cata (349), R_eq (352), V_eq (355): syntactic identities once `edit`, `R`, `V`, `length` are defined as these folds
 -- not ported: editFn_dropTgt_of_eq (09-dynamic.typ:403): host pointwise fact about `edit` as a Lean function; its content is `Rel.Lang.editDrop_core`, which `editDropTgt` uses
