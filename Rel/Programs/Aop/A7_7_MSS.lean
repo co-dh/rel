@@ -33,11 +33,23 @@ rel_program aopA7_7_MSS where
       Λ(P) elems est(Q)
         = := estMap(P, Q)
       P
+    -- `Λ(P) elems` elaborates to `Λ(𝟙) E(P)`; at any order relation `TQ` (est(Q) is `TQ = dom(outr ∩ outl Q)`)
+    lean theorem mssStepPlus' {A B : Obj} (P : _root_.Rel A.El B.El) (TQ : _root_.Rel (B.prod B).El (B.prod B).El)
+        (hs : P° ≫ P ≤ 𝟙 B.El) :
+        Rel.Lang.lamDen (B := A) (𝟙 A.El) ≫ Rel.Lang.EDen (B := B) P ≫ Rel.Lang.estDen TQ = P :=
+      Rel.Lang.estMap_den P TQ hs
     -- Freyd.Alg.RelSet.MSS.mss_step, 07-optimisation.typ:810: Λ([zero, S]) est(≥) = [zero, Λ(S) est(≥)]; S = ⊤zero ∪ plus gives ⊕ = Λ(S) est(≥)
     theorem mssStep(e : 1 ⟶ B, S : D×B ⟶ B, Q : B ⟶ B) if e°e ⊑ 𝟙 then Λ([e, S]) elems est(Q) = [e, Λ(S) elems est(Q)] by Rel.Lang.Tm.mssStep_den
     -- Freyd.Alg.RelSet.MSS.cons_comp_sum, 07-optimisation.typ:732: cons sum = (𝟙×sum) plus, at the right fold sum = ⦇e, P⦈ʳ
     -- (the prelude's left-fold `sum` agrees with it only where the bounded sums do not overflow)
     theorem consCompSum(e : 1 ⟶ B, P : A×B ⟶ B) : cons ⦇e, P⦈ʳ = ⟨π₁,π₂⦇e, P⦈ʳ⟩ P by Rel.Lang.Tm.consCompSum_den
+    lean theorem consCompSum' {B V : Obj} (E : _root_.Rel V.El V.El) (P : _root_.Rel (B.prod V).El V.El) :
+        Core.Rel.graph (fun q : B.El × List B.El => q.1 :: q.2) ≫ Rel.Lang.foldrDen E P =
+          Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Rel.Lang.foldrDen E P) ≫ P :=
+      Core.Rel.ext fun ⟨a, xs⟩ w => ⟨fun ⟨_, e, h⟩ => by
+          subst e; obtain ⟨u, hu, hs⟩ := (Rel.Lang.foldrDen_cons _ _ a xs w).1 h; exact ⟨(a, u), ⟨rfl, xs, rfl, hu⟩, hs⟩,
+        fun ⟨⟨_, u⟩, ⟨e, _, e', hu⟩, hs⟩ => by
+          subst e e'; exact ⟨_, rfl, (Rel.Lang.foldrDen_cons _ _ _ _ w).2 ⟨u, hu, hs⟩⟩⟩
     -- Freyd.Alg.RelSet.MSS.prefAlg_comp_sum, 07-optimisation.typ:748: [nil, ⊤nil ∪ cons] sum = F(sum) [zero, ⊤zero ∪ plus],
     -- F(X)[e,S] = [e, ⟨π₁,π₂X⟩ S]; for any entire X with sum's two equations nil X = e and cons X = ⟨π₁,π₂X⟩ P
     theorem prefAlgCompSum(X : [A] ⟶ B, e : 1 ⟶ B, P : A×B ⟶ B) if nil X = e, cons X = ⟨π₁,π₂X⟩ P, dom(X) = 𝟙 then [nil, ⊤nil ∪ cons] X = [e, ⟨π₁,π₂X⟩ (⊤e ∪ P)] by Rel.Lang.Tm.prefAlgCompSum_den
