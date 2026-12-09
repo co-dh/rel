@@ -73,3 +73,6 @@ About 17 functor laws become instances of the existing `Relator` structure inste
 - CCG-TEST-HERMETIC: guard-test results depend on `/tmp/.git`.
 - CCG-SEED-BOUND: the seed wait is bounded below the hook timeout and denies on expiry.
 - CCG-PARSE-QUOTE: `<name>` inside single quotes is parsed as a redirection.
+- CCG-CAP-MOD: the cap rule (cc-guard `capRule`, `CcGuard/Guard/Text.lean:38`, a PreToolUse refusal of a background
+  Bash not under `cap`) becomes a mod in `cc-guard/mods`: it runs the call under `cap` itself and answers it
+  (`{result}`), not a refusal that costs a retry; never a rewrite of the `tool.call` input, which auto mode refuses.
