@@ -510,7 +510,7 @@ structure DenMemo where
   procs : Meta.Simp.SimprocsArray := #[]
   /-- The program's fold set (`foldSet`), read after `ctx` by `tacStep` on the law and on the step alike: a callee read
       as its `rel` in one and as its body in the other is one term to neither `rw` nor `grw`. -/
-  fold : Option Meta.Simp.Context := none
+  fold : Option (Meta.Simp.Context × IO.Ref Meta.Simp.State) := none
 
 /-- Denotation equations for a fused definition, indexed by the source declaration named in a `≜` step. -/
 initialize unfoldRules : SimpleScopedEnvExtension (Name × Name) (NameMap (List Name)) ←
@@ -578,6 +578,11 @@ def DenMemo.new (extra : List Name := []) : MetaM DenMemo := do
   -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them
   let rules ← rules.addDeclToUnfold `Rel.Lang.rdivDen
   return { ctx := ← Meta.Simp.mkContext (simpTheorems := #[rules]), state := ← IO.mkRef {}, inst := ← IO.mkRef {} }
+
+/-- `s` restored but the environment kept: a `DenMemo`'s simp cache outlives the restore, and an entry made since may
+    cite a declaration made since (`mkAuxLemma`'s `_simp_N`), which the kernel then cannot find (Y8, ListFix). -/
+def restoreKeepEnv {m σ} [Monad m] [MonadEnv m] [MonadBacktrack σ m] (s : σ) : m Unit := do
+  let env ← getEnv; restoreState s; setEnv env
 
 /-- A denotation simplified by `denRules` and `comp_assoc`, `°` pushed through `;`, `∪` and a product's pair
     `⟨π₁R, π₂S⟩` (a row's `F(R,S)°` elaborates pushed, `convTm`, to `F(R°,S°)`, where a law's `G°` at `G := F(R,S)` reads
@@ -676,7 +681,7 @@ def calcMatch (m : DenMemo) (proof ty : Lean.Expr) (subst : Bool) : MetaM (Optio
     let (pa, ta) := (proofTy.getAppArgs, ty.getAppArgs)
     if pa.size == ta.size then
       for (x, y) in (pa.zip ta).toList.take (pa.size - 2) do
-        unless ← Meta.isDefEq x y do s.restore; return .error false
+        unless ← Meta.isDefEq x y do restoreKeepEnv s; return .error false
     let (a, b) := (← denSimp m (← instantiateMVars proofTy), ← denSimp m ty)
     -- two simp forms that differ are a mismatch, never handed to `defEq` of the unsimplified types; they are compared
     -- at default transparency, as a call body's `Tm.den` simp leaves folded can be read under `ρ.bind 0 (ρ 0 A B)` or `ρ`.
@@ -686,7 +691,7 @@ def calcMatch (m : DenMemo) (proof ty : Lean.Expr) (subst : Bool) : MetaM (Optio
     let (a, b) ← if !conv && (← Meta.isDefEq a.expr b.expr) then pure (a, b) else do
       let (a', b') := (← convRows a, ← convRows b)
       unless (conv || a'.expr != a.expr || b'.expr != b.expr) && (← Meta.withReducible (Meta.isDefEq a'.expr b'.expr)) do
-        s.restore; return .error true
+        restoreKeepEnv s; return .error true
       pure (a', b')
     let pr ← a.proof?.elim (pure proof) (Meta.mkEqMP · proof)
     .ok <$> Meta.mkExpectedTypeHint (← b.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) ty
@@ -709,7 +714,7 @@ def calcMatch (m : DenMemo) (proof ty : Lean.Expr) (subst : Bool) : MetaM (Optio
     Meta.forallTelescopeReducing (← Meta.inferType lc) fun xs _ => do
       let #[b, a] := xs | throwError "rel_program: calcMatch: {← Meta.ppExpr lc} is not a binary relation"
       Meta.mkExpectedTypeHint (← Meta.mkLambdaFVars #[b, a] (mkApp2 proof a b)) (← Meta.mkAppM ``LE.le #[lc, rc])
-  let some p := (← bySimp pc (← Meta.inferType pc) true).toOption | s.restore; return none
+  let some p := (← bySimp pc (← Meta.inferType pc) true).toOption | restoreKeepEnv s; return none
   return some p
 
 /-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`. -/
@@ -1063,7 +1068,7 @@ def lawInContext (m : DenMemo) (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : Li
   for sb in (if subst then [true] else [false, true]) do
     for (⟨CA, CB, C⟩, ⟨X, Y, u⟩, ⟨X', Y', v⟩) in (holes k ⟨A, B, a⟩ ⟨A, B, b⟩).drop 1 do
       -- a failed context must not leave the citation's open objects assigned
-      saved.restore
+      restoreKeepEnv saved
       let (x, y, du) ← termAt m.inst ρ σ ph q "the rewritten part" X Y u
       let (_, _, dv) ← termAt m.inst ρ σ ph q "the rewritten part" X' Y' v
       let part ← if isEq then Meta.mkEq du dv else
@@ -1135,8 +1140,12 @@ def runTacText (g : MVarId) (tac : String) : TermElabM (Except String (List MVar
 /-- `denSimp`, then `m`'s fold set when it has one: the one reading `tacStep` gives the law and the step. -/
 def denFold (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let r ← denSimp m e
-  let some f := m.fold | return r
-  r.mkEqTrans (← (·.1) <$> Meta.simp r.expr f)
+  let some (f, st) := m.fold | return r
+  -- cached as `denSimp`'s: the law and each step's sides are read again by every variant and by `closeNorm`
+  let keep := !r.expr.hasMVar
+  let (r', s) ← Meta.simpCore r.expr f (s := ← if keep then st.get else pure {})
+  if keep then st.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
+  r.mkEqTrans r'
 
 /-- CALC-LEAN Y pilot (`REL_CALC_TAC=1`): the step `expected` closed by a Lean tactic in place of the matcher. The law
     and the step are read by `m` (genCore's reading); the law is tried as written, conversed (`congrArg flip`), and as
@@ -1197,7 +1206,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
         let pat := if rev then r else l
         if pat.getAppFn.isMVar then pure false
         else return (← Meta.withTransparency .instances (Meta.kabstract rg.expr pat)).hasLooseBVars
-    s.restore
+    restoreKeepEnv s
     pure ok
   -- each attempt under its own budget, so failures cannot spend the theorem's
   let bounded {α} (x : TermElabM α) : TermElabM (Except String α) :=
@@ -1246,7 +1255,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
       | .ok (.ok (false, gs)) =>
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
         errs := errs.push s!"{tac} ({k}) HB {hbA}: left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
-      s.restore
+      restoreKeepEnv s
   let lawRead := (toString (← Meta.ppExpr (← Meta.inferType ((bases[0]?.map (·.2)).getD law)))).take 800
   return .error s!"law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
 
@@ -1401,13 +1410,13 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
                 match r with
                 | .ok (p, how) => logInfo m!"CALCTAC {t} {q} {label} {rel} CLOSED {how} HB {kHB}"; viaTac := some p
                 -- logged after the restore: `Core.SavedState.restore` restores the message log too
-                | .error e => saved.restore; logInfo m!"CALCTAC {t} {q} {label} {rel} FAILED HB {kHB}: {e}"
+                | .error e => restoreKeepEnv saved; logInfo m!"CALCTAC {t} {q} {label} {rel} FAILED HB {kHB}: {e}"
               -- an `=` step may read the cited law right to left
               let saved ← saveState
               let whole ← if viaTac.isSome then pure viaTac else (do match ← calcMatch m pr expected subst with
                 | some p => pure (some p)
                 | none => if isEq then calcMatch m (← Meta.mkEqSymm pr) expected subst else pure none)
-              if whole.isNone then saved.restore
+              if whole.isNone then restoreKeepEnv saved
               -- else the law rewrites one part of the step, inside a context both sides share
               let (_, _, _, _, _, _, ⟨A, B, tA, tB⟩) := l.sides
               match whole with
@@ -2024,7 +2033,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     -- CALC-LEAN Y pilot: `REL_CALC_TAC=1` hands certifyCalc genCore's reading for its tactic steps
     liftTermElabM do
       let tm ← if (← IO.getEnv "REL_CALC_TAC") == some "1" then
-        pure (some { ← relDenMemo with fold := some (← progFold n os) }) else pure none
+        pure (some { ← relDenMemo with fold := some (← progFold n os, ← IO.mkRef {}) }) else pure none
       certify n prog r.2.2.1 thms inScope tm
     liftTermElabM (Expand.emit n r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
