@@ -49,6 +49,14 @@ macro "rows_decide" : tactic => `(tactic| (
       Rel.ValsB.row, Rel.ColB.get]
   decide +kernel))
 
+/-- A table of `k` rows relates only the pairs it lists, in position order: the bridge from `rep T` to a finite
+    list (`Tab.holds_iff_mem_toList`) whose length the kernel can read, so a law about a literal table is decided
+    over its rows (`rows_decide`). `k` is read off the literal, `System.Platform.numBits` being opaque. -/
+theorem Tab.mem_of_rep {A B : Obj} {T : Tab A B} {k : Nat} {a : A.El} {b : B.El} (h : rep T a b)
+    (hk : T.n.toNat = k := by exact USize.toNat_ofNat_of_lt_32 (by omega)) :
+    (a, b) ∈ List.ofFn fun i : Fin k => (T.key.row (i.cast hk.symm), T.val.row (i.cast hk.symm)) := by
+  subst hk; exact (Tab.holds_iff_mem_toList T a b).1 h
+
 /-- `T ≤ 𝟙` for a table `T : A ⟶ A` of `k` rows whose key and value agree on every row, `U` a universe of `A` holding
     them (`Tm.uni U ≫ 𝟙`). The side condition is decided at the table, so the lemma applies by name. -/
 theorem Tm.corefl_tab {A : Obj} {T : Tab A A} {m : USize} {U : Vals A m} {k l : Nat}

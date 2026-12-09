@@ -24,6 +24,12 @@ rel_program anyPull where
     test out = {(A,A),(C,C)}
     theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
+    -- the rows of a literal are its listed pairs (`Tab.mem_of_rep`), decided by the kernel
+    lean theorem qCorefl' : Q ≤ 𝟙 _ := fun a b h => by
+      delta Q.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
+    lean theorem cSimple' : c° ≫ c ≤ 𝟙 _ := fun b b' ⟨a, h, h'⟩ => by
+      delta c.rel at h h'; refine (show ∀ p ∈ _, ∀ q ∈ _, Prod.fst p = Prod.fst q → p.2 = q.2 from ?_)
+        _ (Rel.Lang.Tab.mem_of_rep h) _ (Rel.Lang.Tab.mem_of_rep h') rfl; rows_decide
     theorem ranLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
     -- `X0`, `X1` named: the rows are typed at `Int64`, which `Obj.El ?X` does not unify with
     lean theorem ranLaw' (hQ : Q ≤ 𝟙 _) (hc : c° ≫ c ≤ 𝟙 _) : out = ran (X0 := .atom .i64) (X1 := .atom .i64) c ⊓ Q :=
@@ -33,6 +39,7 @@ rel_program anyPull where
       out
         = := ranLaw
       ran(c) ∩ Q
+    lean theorem ranMeet' : out = ran (X0 := .atom .i64) (X1 := .atom .i64) c ⊓ Q := ranLaw' qCorefl' cSimple'
 
 open Rel.Programs.prelude in
 rel_program anyPullRan where
@@ -46,6 +53,11 @@ rel_program anyPullRan where
     test out = {(A,A),(C,C)}
     theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
+    lean theorem qCorefl' : Q ≤ 𝟙 _ := fun a b h => by
+      delta Q.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
+    lean theorem cSimple' : c° ≫ c ≤ 𝟙 _ := fun b b' ⟨a, h, h'⟩ => by
+      delta c.rel at h h'; refine (show ∀ p ∈ _, ∀ q ∈ _, Prod.fst p = Prod.fst q → p.2 = q.2 from ?_)
+        _ (Rel.Lang.Tab.mem_of_rep h) _ (Rel.Lang.Tab.mem_of_rep h') rfl; rows_decide
     theorem pullLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
     lean theorem pullLaw' (hQ : Q ≤ 𝟙 _) (hc : c° ≫ c ≤ 𝟙 _) :
         any (X0 := .atom .i64) (X1 := .atom .i64) c (pull (X0 := .atom .i64) (X1 := .atom .i64) c Q) = out :=
@@ -55,5 +67,8 @@ rel_program anyPullRan where
       any(c, pull(c, Q))
         = := pullLaw
       out
+    lean theorem anyPull' :
+        any (X0 := .atom .i64) (X1 := .atom .i64) c (pull (X0 := .atom .i64) (X1 := .atom .i64) c Q) = out :=
+      pullLaw' qCorefl' cSimple'
 
 end Rel.Programs
