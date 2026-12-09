@@ -93,6 +93,44 @@ rel_program aopA7_1 where
     theorem powerRelMapCompEst(f : A ⟶ B, Q : B ⟶ B) if dom(f) = 𝟙, f°f ⊑ 𝟙, dom(E(f)) = 𝟙 then E(f) elems est(Q) = elems est(f (Q ∪ 𝟙) f°) f by Rel.Lang.Tm.powerRelMapCompEst_den  -- Freyd.Alg.powerRel_map_comp_est, 07-optimisation.typ:33 (`P(f) = E(f)` for a map `f`, `powerRel_map`)
     theorem bigUnionCompLb(R : A ⟶ A, X : [[A]] ⟶ A) if X = ∋ ∋, dom(Λ(X)) = 𝟙 then Λ(X) (∋°\R) = ∋°\(∋°\R) by Rel.Lang.Tm.bigUnionCompLb_den  -- Freyd.Alg.bigUnion_comp_lb, 07-optimisation.typ:81 (`union = Λ(X)` with `X = ∋ ∋`; a premise `∋ ∋` would be typed at its own object, so `X` carries the type)
 
+    -- `E(f)` is `Λ(∋ f)` into sets, as in `prelude.Ecomp'`
+    lean theorem powerRelMapCompEst' {A B : Obj} (f : _root_.Rel A.El B.El) (Q : _root_.Rel B.El B.El)
+        (hd : dom f = 𝟙 A.El) (hs : f° ≫ f ≤ 𝟙 B.El)
+        (h : dom (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ f) ≫ Rel.Lang.elemsDen°) = 𝟙 (Obj.set A).El) :
+        (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ f) ≫ Rel.Lang.elemsDen°) ≫ Rel.Lang.elemsDen ≫ est Q =
+          Rel.Lang.elemsDen ≫ est (f ≫ (Q ⊔ 𝟙 B.El) ≫ f°) ≫ f :=
+      Core.Rel.ext fun s b => by
+        constructor
+        · rintro ⟨t, ht, _, rfl, he⟩
+          have hm := (Rel.Lang.lamSet_iff _ s t).1 ht
+          obtain ⟨hb, hall⟩ := (prelude.est_rel_iff Q t.1 b).1 he
+          obtain ⟨a, has, hab⟩ := (hm b).1 hb
+          refine ⟨s.1, rfl, a, (prelude.est_rel_iff _ s.1 a).2 ⟨(Rel.Lang.elemsDen_memDen s a).1 has, fun a' ha' => ?_⟩, hab⟩
+          obtain ⟨⟨_, b'⟩, ⟨_, hb'⟩, _⟩ : dom f a' a' := by rw [hd]
+          exact Or.inl ⟨b, hab, b', hall b' ((hm b').2 ⟨a', (Rel.Lang.elemsDen_memDen s a').2 ha', hb'⟩), hb'⟩
+        · rintro ⟨_, rfl, a, he, hab⟩
+          obtain ⟨ha, hall⟩ := (prelude.est_rel_iff _ s.1 a).1 he
+          obtain ⟨⟨_, t⟩, ⟨_, ht⟩, _⟩ :
+              dom (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ f) ≫ Rel.Lang.elemsDen°) s s := by rw [h]
+          have hm := (Rel.Lang.lamSet_iff _ s t).1 ht
+          refine ⟨t, ht, t.1, rfl, (prelude.est_rel_iff Q t.1 b).2
+            ⟨(hm b).2 ⟨a, (Rel.Lang.elemsDen_memDen s a).2 ha, hab⟩, fun c hc => ?_⟩⟩
+          obtain ⟨a', ha', hac⟩ := (hm c).1 hc
+          rcases hall a' ((Rel.Lang.elemsDen_memDen s a').1 ha') with ⟨b1, hab1, c1, hq, hac1⟩ | rfl
+          · obtain rfl := hs _ _ ⟨a, hab1, hab⟩
+            obtain rfl := hs _ _ ⟨a', hac1, hac⟩
+            exact hq
+          · exact Or.inr (hs _ _ ⟨a, hab, hac⟩)
+    -- the instance `S = ∋ ∋` of `lamCompLb'` (`X` inlined): `∋°\` of a composite is the nested `∋°\(∋°\ …)`
+    lean theorem bigUnionCompLb' {A : Obj} (R : _root_.Rel A.El A.El)
+        (h : dom (Rel.Lang.lamDen (Rel.Lang.memDen (A := .arr A) ≫ Rel.Lang.memDen (A := A)) ≫ Rel.Lang.elemsDen°) =
+          𝟙 (Obj.arr (.arr A)).El) :
+        (Rel.Lang.lamDen (Rel.Lang.memDen (A := .arr A) ≫ Rel.Lang.memDen (A := A)) ≫ Rel.Lang.elemsDen°) ≫
+            Core.Rel.ldiv (Rel.Lang.elemsDen ≫ Rel.Lang.memDen)° R =
+          Core.Rel.ldiv (Rel.Lang.memDen (A := .arr A))° (Core.Rel.ldiv (Rel.Lang.memDen (A := A))° R) :=
+      (lamCompLb' _ R h).trans (Core.Rel.ext fun _ _ =>
+        ⟨fun hr ys hys x hx => hr x ⟨ys, hys, hx⟩, fun hr x ⟨ys, hys, hx⟩ => hr ys hys x hx⟩)
+
 -- not ported: powerRel_comp_est_le (Freyd.Alg.powerRel_comp_est_le, 07-optimisation.typ:196), powerRel_est_eq_bigUnion (07-optimisation.typ:39, 10-appendix.typ:85), powerRel_est_le_bigUnion (07-optimisation.typ:212): `powerRel` has no closed Rel term (A5_4: `∋°` under `\` needs keys where none are supplied), and the last two also need `union`, which has no prelude row
 
 end Rel.Programs
