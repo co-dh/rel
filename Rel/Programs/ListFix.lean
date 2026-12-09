@@ -67,6 +67,17 @@ rel_program listFix where
     theorem Lmono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then L(R) ⊑ L(S) by Rel.Lang.Tm.fmap_mono_den
     theorem Lconv(R : A ⟶ B) : L(R)° = L(R°) by Rel.Lang.Tm.fmap_recip_den
     theorem Lid : L(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
+    lean theorem Fcomp' {C D E : Obj} (A : _root_.Rel C.El D.El) (B : _root_.Rel D.El E.El) :
+        Rel.Lang.listRelator.map A ≫ Rel.Lang.listRelator.map B = Rel.Lang.listRelator.map (A ≫ B) :=
+      Rel.Lang.listRelator.map_comp A B
+    lean theorem Lmono' {A B : Obj} (R S : _root_.Rel A.El B.El) (h : R ≤ S) :
+        Rel.Lang.listRelator.map R ≤ Rel.Lang.listRelator.map S :=
+      Rel.Lang.listRelator.map_mono h
+    lean theorem Lconv' {A B : Obj} (R : _root_.Rel A.El B.El) :
+        (Rel.Lang.listRelator.map R)° = Rel.Lang.listRelator.map R° :=
+      (Rel.Lang.listRelator.map_recip R).symm
+    lean theorem Lid' {A : Obj} : Rel.Lang.listRelator.map (𝟙 A.El) = 𝟙 _ :=
+      Rel.Lang.listRelator.map_id A.El
     -- `est` of a singleton is its member: `F(τ) ⊑ F(τ τ) F(est(S))`
     theorem tauEstPt(S : [A] ⟶ [A]) : τ elems ⊑ τ elems τ elems est(S) by Rel.Lang.Tm.tauEstPt_den
     theorem tauEst(S : [A] ⟶ [A]) : L(τ elems) ⊑ L(τ elems τ elems) L(est(S)) := calc
@@ -186,6 +197,11 @@ rel_program listFix where
       (𝟙×L(S)) (S×𝟙) cons
         = := prodCross(S, L(S))
       (S×L(S)) cons
+    lean theorem consNat' {A B : Obj} (S : _root_.Rel A.El B.El) :
+        Core.Rel.graph (fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2) ≫ Rel.Lang.listRelator.map S =
+          Core.Rel.rprodMap S (Rel.Lang.listRelator.map S) ≫
+            Core.Rel.graph (fun p : (Obj.prod B (.arr B)).El => p.1 :: p.2) := by
+      rw [listFix.typeFunctor', Rel.Lang.consDen_foldrDen, ← Relation.comp_assoc, listFix.prodCross']
 
     -- the second premise of `foldFusion` at `concat`: `cat` is natural, then the two products fuse
     theorem catStep(S : A ⟶ B) : cat L(S) = (L(S)×𝟙)((𝟙×L(S))cat) := calc
