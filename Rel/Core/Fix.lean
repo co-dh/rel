@@ -40,10 +40,10 @@ theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := by
   exact _root_.le_antisymm (le_nu (hφ h1)) h1
 
 /-- `mu` is monotone in its body, pointwise: no monotonicity of either body is needed. -/
-theorem mu_mono (h : ∀ X, φ X ≤ ψ X) : mu φ ≤ mu ψ :=
+@[gcongr] theorem mu_mono (h : ∀ X, φ X ≤ ψ X) : mu φ ≤ mu ψ :=
   fun _ _ hx Y hY => hx Y (_root_.le_trans (h Y) hY)
 
-theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
+@[gcongr] theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
   fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, _root_.le_trans hY (h Y), hy⟩
 
 /-- `starLinear` (the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`): `μX : S ∪ R X = star(R) S`, so a linear recursion runs
