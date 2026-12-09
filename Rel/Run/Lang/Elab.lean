@@ -625,8 +625,9 @@ structure Once where
   forms : List (Option Bool)
   /-- Its body. -/
   res : Res
-  /-- Its body built for its denotation (`build`'s `calls`): the uses of constants stay calls, for `Embed.genRel`. -/
-  den : Res
+  /-- Its body built for its denotation (`build`'s `calls`): the uses of constants stay calls, for `Embed.genRel`; the
+      refusal where a kept call does not build (a converse not run on demand), and `genRel` takes the run body. -/
+  den : Except Err Res
   /-- Whether that body is its pair test (it builds no relation, §a). -/
   tst : Bool
   /-- Whether it is a family's keyed form. -/

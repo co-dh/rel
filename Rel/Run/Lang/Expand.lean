@@ -317,7 +317,7 @@ abbrev Rt := List (String × Param × Option (List String))
     denotation (`Once.den`'s twin). -/
 abbrev Read :=
   List (String × Res) × List (String × Top) × List Chk × Thms × Objs × List Once × List Io × List (String × Res) ×
-  List (String × Res)
+  List (String × Except Err Res)
 
 def paramVars (qs : List Param) : List String :=
   (qs.filterMap (·.ty)).flatMap fun (x, y) => x.vars ++ y.vars
@@ -540,7 +540,7 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
     let gen := fl.map (·.1)
     -- a family that does not build whole (its index has no universe) builds keyed, run on the (key, source) pairs
     let kq := match r with | .fam q i a b => some (keyed i q a b) | .rel .. => none
-    let mk (res den : Res) (tst kf : Bool) : Once × List Once :=
+    let mk (res : Res) (den : Except Err Res) (tst kf : Bool) : Once × List Once :=
       ({ key := k, const := c, gen, ph, params := os, forms := fs.map (·.1), res, den, tst, kf }, st.specs)
     -- a term whose rows do not fit their objects (`primsFit`) does not build
     let fits (x : Except Err Res) : EM (Except Err Res) := do
@@ -554,8 +554,9 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
     let whole (cl : Bool) := build objs mc p false cl δ q
     let keyedB (cl : Bool) := kq.map fun kx => let kδ : Dem := (kx.demVars.contains ·); build objs mc p false cl kδ kx
     let tst (cl : Bool) := (test objs mc p false cl δ q).map fun ⟨A, B, t⟩ => (⟨.prod A B, .prod A B, t⟩ : Res)
-    let forDen (x : Option (Except Err Res)) : EM Res := match x with
-      | some x => liftExcept x
+    let forDen (x : Option (Except Err Res)) : EM (Except Err Res) := match x with
+      | some (.error e) => e.user (pure (.error e))
+      | some x => pure x
       | none => throw ⟨p, .internal s!"`{n}`: its keyed form built to run and not for its denotation"⟩
     match ← fits (whole false), ← (keyedB false).mapM fits, ← fits (tst false) with
     | .ok res, _, _ => pure (mk res (← forDen (some (whole true))) false false)
@@ -1006,11 +1007,11 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
     (emitting : Bool) (emitter : Lean.Name) (specs : List Once) (imported : Bool := false) (rt₀ : Rt := [])
     (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
     EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io ×
-    List (String × Res) × List (String × Res)) := do
+    List (String × Res) × List (String × Except Err Res)) := do
   let mut env := env
   let mut specs := specs
   -- each closed definition's term built for its denotation (`build`'s `calls`), for `Embed.genRel`; none in an import
-  let mut dens : List (String × Res) := []
+  let mut dens : List (String × Except Err Res) := []
   let mut pend : List (Env × Pos × String × List Param × Expr × (OExp × OExp) × List String × Def) := []
   -- the definitions whose type has object variables and that read run-time names: not a table of their own (its type
   -- would be rigid), but a definition with those names as parameters, each use passing them (`n` ↦ `n(ys)`)
@@ -1154,7 +1155,10 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           | .error _, .ok _ => env := { env with defs := (n, each) :: env.defs }; continue
           | .error e, .error _ => throw e
         let c := Parse.constOf own n
-        unless imported do dens := dens ++ [(n, ← liftExcept (build env.objs mc p false true δ q))]
+        unless imported do
+          let d := build env.objs mc p false true δ q
+          if let .error e := d then e.user (pure ())
+          dens := dens ++ [(n, d)]
         env := { env with defs := (n, wrap n { arity := 0, apply := fun p as => do if (← get).den then each.apply p as else pure (.rel (.tm res (some c)) s t) }) :: env.defs }
         if !tm.dem δ [] then
           ds := ds ++ [(n, res)]

@@ -1475,7 +1475,8 @@ def callDenProcs : MetaM Meta.Simp.Simprocs := do
     at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules`, `@[rel_den]` and `callDen` (a caller
     reads its callee's `rel`); `c_mono` where it has parameters; for a relator's map, `c.rel` an abbrev of `F.map`
     over types with `c_comp`, `c_id`. The reason no `den` is, else. -/
-def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List (Nat × Obj × Obj)) (r u : Res) :
+def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List (Nat × Obj × Obj)) (r : Res)
+    (u : Except Err Res) :
     TermElabM (Option String) := withCurrHeartbeats do
   let env ← getEnv
   let some ext ← Meta.getSimpExtension? `rel_den |
@@ -1485,8 +1486,10 @@ def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List
   let ⟨A, B, t⟩ := r
   let te ← ofExcept ((Expand.tmE #[] t).run' {})
   -- `u`: the term built for the denotation (`Once.den`), its callees' calls kept; the run term where it is the same
-  let ue ← if u.1 == A && u.2.1 == B then ofExcept ((Expand.tmE #[] u.2.2).run' {}) else
-    throwError "rel_program: {c}: the term built for the denotation is at {repr u.1} ⟶ {repr u.2.1}, the run term at {repr A} ⟶ {repr B}"
+  let ue : Except String Lean.Expr ← match u with
+    | .error e => pure (.error s!"the term built for the denotation does not build: {e}")
+    | .ok u => if u.1 == A && u.2.1 == B then .ok <$> ofExcept ((Expand.tmE #[] u.2.2).run' {}) else
+      throwError "rel_program: {c}: the term built for the denotation is at {repr u.1} ⟶ {repr u.2.1}, the run term at {repr A} ⟶ {repr B}"
   -- implicit: a `lean` theorem writes `moves ≫ trans`, the objects read off the types its neighbours meet
   Meta.withLocalDecls (atoms.toArray.mapIdx fun i _ => (Name.mkSimple s!"X{i}", .implicit, fun _ => pure (mkConst ``Rel.Obj))) fun xs₀ => do
   let sub (xs : Array Lean.Expr) (e : Lean.Expr) : Lean.Expr :=
@@ -1514,7 +1517,7 @@ def genRel (c : Name) (atoms : List Lean.Expr) (binds : List Nat) (params : List
   -- term meets it once the callees' `rel`s unfold (`isDefEq`), so `r`'s proof states `c.den` of the run term. Where
   -- they do not meet, the run term's meaning, its callees inlined, is `c.rel`
   let fall (why : String) : TermElabM Lean.Expr := do modifyEnv (denFalls.addEntry · (c, why)); pure r.expr
-  let dE ← if ue == te then pure r.expr else
+  let dE ← match ue with | .error why => fall why | .ok ue => if ue == te then pure r.expr else
     match ← (try Meta.check (sub xs ue) *> pure none catch ex => some <$> ex.toMessageData.toString) with
     | some msg => fall s!"the term built for the denotation does not type-check: {msg.take 200}"
     | none => match ← simp2 (mkAppN (mkConst `Rel.Lang.Tm.den) #[ρ, o A, o B, sub xs ue]) with

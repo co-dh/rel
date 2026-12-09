@@ -48,7 +48,7 @@ rel_program allByDiv where
     -- `out`'s `\` is bounded by `K`'s universe; `ran_inf_ldivDen` drops the bound
     lean theorem allLaw' (hP : P ≤ 𝟙 _) : out = all (X0 := .atom .i64) (X1 := .atom .i64) f P :=
       Rel.Lang.ran_inf_ldivDen.trans
-        ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left]; rfl)).symm
+        ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left])).symm
     -- `allLaw`'s `if` is `pCorefl`
     theorem allForm : out = all(f, P) := calc
       out
