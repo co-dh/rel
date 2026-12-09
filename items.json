@@ -606,5 +606,16 @@
     "what": "",
     "content": "The seed (CCG-SEED-RACE) waits on a running cap build of the source checkout before copying .lake, but the PreToolUse hook that runs it has timeout 30 s (~/.claude/settings.json) while a main build plus index runs minutes (index alone 130 s on 2026-12-08). A timed-out hook is a non-blocking error in Claude Code, so the worktree would be created without its .lake seed and nothing says so. Fix: read the hook timeout that applies to the running hook from the settings files (never a constant), wait at most that minus a margin, then deny naming the running build job, its log /data/tmp/job/NAME.log and `cap -w NAME` to wait on it.",
     "note": "2026-12-08 main decided (user: decide yourself): bounded wait + deny over raising the timeout, because settings.json is the user's to edit and a 600 s hook would stall every call behind any slow hook."
+  },
+  {
+    "id": "CCG-PARSE-QUOTE",
+    "name": "单引号内的<name>被当作重定向",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "cc-guard refused a valid bash command as 'does not parse as bash: offset 1158: expected a redirect target' (with a hint about backticks in double quotes). The command was `jq '. + [{...}]' items.json > ...` whose single-quoted jq program held `/data/tmp/job/<name>.log`, backticks and CJK text; bash itself parses it. Either the parser leaves the single-quoted word early (multibyte offsets, or a backtick/escape rule applied inside single quotes) and reads `<name>` as a redirect. Fix in the parser so single quotes are literal over every byte; add the command as a test.",
+    "note": "2026-12-08 main thread, worked around by --slurpfile from a Write-made file."
   }
 ]
