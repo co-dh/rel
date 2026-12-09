@@ -179,6 +179,9 @@ rel_program prelude where
       le_antisymm (domLeId' _) fun a _ e => ⟨(a, A.setOf [a] (List.pairwise_singleton _ _)),
         ⟨rfl, _, (Rel.Lang.lamDen_iff _ _ _).2 ⟨Obj.set_sorted _, fun c => by simp [Obj.setOf, eq_comm]⟩, rfl⟩, e.symm⟩
     theorem lamMemDom : dom(Λ(elems ∋)) = 𝟙 by Rel.Lang.Tm.setLamMemDom_den
+    lean theorem lamMemDom' {A : Obj} :
+        dom (Rel.Lang.lamDen (Rel.Lang.elemsDen ≫ Rel.Lang.memDen (A := A)) ≫ Rel.Lang.elemsDen°) = 𝟙 (Obj.set A).El :=
+      (Rel.Lang.lamSet_dom _).2 fun s => ⟨s.1, fun b h => (Rel.Lang.elemsDen_memDen s b).1 h⟩
     theorem lamCompDom(R : A ⟶ B, S : B ⟶ C) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R S)) = 𝟙 by Rel.Lang.Tm.setLamTotalComp_den
     lean theorem lamCompDom' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El)
         (hR : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El)
@@ -276,6 +279,22 @@ rel_program prelude where
     theorem starLinear(R : A ⟶ A, S : A ⟶ B) : μX : S ∪ (R X) = star(R) S by Rel.Lang.Tm.starLinear_den  -- a linear recursion is star(R) on S
     theorem starFix(R : A ⟶ A) : 𝟙 ∪ (R star(R)) = star(R) by Rel.Lang.Tm.starFix_den  -- the fixed point of star's body (Core.Rel.mu_fix)
     theorem starLePrefixed(R : A ⟶ A, X : A ⟶ A) if 𝟙 ∪ (R X) ⊑ X then star(R) ⊑ X by Rel.Lang.Tm.starLePrefixed_den  -- least prefixed point (Core.Rel.mu_le)
+    -- `star.rel` takes the universe `U` first, `μX : U (𝟙 ∪ R X)`; the den's `star` has none, so `starLinear'` asks `U = 𝟙`
+    lean theorem starLinear' {A B : Obj} (U R : _root_.Rel A.El A.El) (S : _root_.Rel A.El B.El) (hU : U = 𝟙 A.El) :
+        Core.Rel.mu (fun X => S ⊔ R ≫ X) = prelude.star.rel U R ≫ S := by
+      subst hU
+      delta prelude.star.rel
+      have h (Y : _root_.Rel A.El A.El) : 𝟙 A.El ≫ Y = Y := Core.Rel.ext fun a b => ⟨fun ⟨_, e, h⟩ => e ▸ h, fun h => ⟨a, rfl, h⟩⟩
+      simp only [h]
+      exact Core.Rel.starLinear R S
+    lean theorem starFix' {A : Obj} (U R : _root_.Rel A.El A.El) :
+        U ≫ (𝟙 A.El ⊔ R ≫ prelude.star.rel U R) = prelude.star.rel U R := by
+      delta prelude.star.rel
+      exact Core.Rel.mu_fix fun X Y h => Core.Rel.comp_mono le_rfl (sup_le_sup_left (Core.Rel.comp_mono le_rfl h) _)
+    lean theorem starLePrefixed' {A : Obj} (U R X : _root_.Rel A.El A.El) (h : U ≫ (𝟙 A.El ⊔ R ≫ X) ≤ X) :
+        prelude.star.rel U R ≤ X := by
+      delta prelude.star.rel
+      exact Core.Rel.mu_le h
     theorem leAntisymm(R : A ⟶ B, S : A ⟶ B) if R ⊑ S, S ⊑ R then R = S by Rel.Lang.Tm.leAntisymm_den  -- an `=` row whose proof is two `⊑` rows
     lean theorem leAntisymm' {α β : Type} (R S : _root_.Rel α β) (h1 : R ≤ S) (h2 : S ≤ R) : R = S := le_antisymm h1 h2
     theorem foldUP(e : 1 ⟶ B, S : B×A ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (snoc°(X×𝟙)S) then X = ⦇e, S⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
@@ -292,12 +311,52 @@ rel_program prelude where
         exact ⟨[], ⟨rfl, rfl⟩, b, trivial, rfl, b, ⟨rfl, u, he, he⟩, trivial⟩
       · exact ⟨u, hx ▸ (Rel.Lang.lamDen_iff _ _ _).2 ⟨List.Pairwise.nil, fun c => by simp⟩, hu⟩
     theorem foldrUP(e : 1 ⟶ B, S : A×B ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (cons°(𝟙×X)S) then X = ⦇e, S⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property
+    -- `cons` is a primitive with no `.rel`: its den, the graph of `::`
+    lean theorem foldrUP' {A B : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (Obj.prod A B).El B.El)
+        (X : _root_.Rel (Obj.arr A).El B.El)
+        (h : X = nil° ≫ e ⊔ (Core.Rel.graph fun p : A.El × List A.El => p.1 :: p.2)° ≫ Core.Rel.rprodMap (𝟙 _) X ≫ S) :
+        X = Rel.Lang.foldrDen (𝟙 _ ⊓ e° ≫ e) S := by
+      refine (Rel.Lang.foldrUP _ S X).1 (h.trans ?_)
+      congr 1
+      refine Core.Rel.ext fun xs b => ⟨fun ⟨u, hn, he⟩ => ?_, fun ⟨_, ⟨rfl, hx⟩, _, _, rfl, _, ⟨rfl, u, _, hu⟩, _⟩ => ?_⟩
+      · obtain rfl := List.eq_nil_iff_forall_not_mem.2 fun c hc => (((Rel.Lang.lamDen_iff _ _ _).1 hn).2 c).1 hc
+        exact ⟨[], ⟨rfl, rfl⟩, b, trivial, rfl, b, ⟨rfl, u, he, he⟩, trivial⟩
+      · exact ⟨u, hx ▸ (Rel.Lang.lamDen_iff _ _ _).2 ⟨List.Pairwise.nil, fun c => by simp⟩, hu⟩
 
     theorem pComp(R : A ⟶ B, S : B ⟶ D) : P(R S) = P(R) P(S) by Rel.Lang.Tm.pComp_den
     theorem pMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then P(R) ⊑ P(S) by Rel.Lang.Tm.pMono_den
     theorem pConv(R : A ⟶ B) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
     theorem pMap(f : A ⟶ B) if f° f ⊑ 𝟙, 𝟙 ⊑ f f° then P(f) = E(f) by Rel.Lang.Tm.setPMap_den
     theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
+    -- `P(R)` is no run body (its constant is its pair test): a use of it means `pDen R`, the den of `Tm.pBody`
+    lean theorem pComp' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) :
+        Rel.Lang.pDen (R ≫ S) = Rel.Lang.pDen R ≫ Rel.Lang.pDen S := Rel.Lang.pDen_comp R S
+    lean theorem pMono' {A B : Obj} (R S : _root_.Rel A.El B.El) (h : R ≤ S) : Rel.Lang.pDen R ≤ Rel.Lang.pDen S :=
+      Rel.Lang.pDen_mono h
+    lean theorem pConv' {A B : Obj} (R : _root_.Rel A.El B.El) : Rel.Lang.pDen R° = (Rel.Lang.pDen R)° := Rel.Lang.pDen_recip R
+    lean theorem pId' {A : Obj} : Rel.Lang.pDen (𝟙 A.El) = 𝟙 (Obj.set A).El :=
+      Core.Rel.ext fun s t => by
+        rw [Rel.Lang.pDen_iff, Rel.Lang.set_ext]
+        exact ⟨fun h b => ⟨fun hb => by obtain ⟨c, hc, rfl⟩ := h.2 b hb; exact hc,
+          fun hb => by obtain ⟨a, ha, rfl⟩ := h.1 b hb; exact ha⟩,
+          fun h => ⟨fun c hc => ⟨c, (h c).2 hc, rfl⟩, fun a ha => ⟨a, (h a).1 ha, rfl⟩⟩⟩
+    -- `E(f)` is `Λ(∋ f)` into sets, as `Ecomp'` spells it
+    lean theorem pMap' {A B : Obj} (f : _root_.Rel A.El B.El) (hs : f° ≫ f ≤ 𝟙 B.El) (he : 𝟙 A.El ≤ f ≫ f°) :
+        Rel.Lang.pDen f = Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ f) ≫ Rel.Lang.elemsDen° :=
+      Core.Rel.ext fun s t => by
+        rw [Rel.Lang.pDen_iff, Rel.Lang.lamSet_iff]
+        have hm (c : B.El) : ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ f) s c ↔ ∃ a ∈ s.1, f a c :=
+          exists_congr fun a => and_congr_left fun _ => Rel.Lang.elemsDen_memDen s a
+        simp only [hm]
+        constructor
+        · rintro ⟨h1, h2⟩ c
+          refine ⟨h1 c, fun ⟨a, ha, hf⟩ => ?_⟩
+          obtain ⟨c', hc', hf'⟩ := h2 a ha
+          exact (hs c' c ⟨a, hf', hf⟩) ▸ hc'
+        · intro h
+          refine ⟨fun c hc => (h c).1 hc, fun a ha => ?_⟩
+          obtain ⟨c, hf, -⟩ := he a a rfl
+          exact ⟨c, (h c).2 ⟨a, ha, hf⟩, hf⟩
     theorem lamListMemDom : dom(Λ(∋)) = 𝟙 by Rel.Lang.Tm.lamListMemDom_den
     lean theorem lamListMemDom' {A : Obj} : dom (Rel.Lang.lamDen (Rel.Lang.memDen (A := A)) ≫ Rel.Lang.elemsDen°) = 𝟙 (Obj.arr A).El :=
       (Rel.Lang.lamSet_dom _).2 fun xs => ⟨xs, fun _ h => h⟩
@@ -356,6 +415,19 @@ rel_program prelude where
         · cases e; exact List.mem_flatMap.2 ⟨_, hf _ _ hr, List.mem_map.2 ⟨_, hg _ _ hs, rfl⟩⟩
     -- `Λ` is lax natural for `P` (B&dM p.181), a primitive law of `Λ`/`P`: the book takes it as the lax naturality of `∋`
     theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamSetLax_den
+    lean theorem lamLax' {A B C D : Obj} (G : _root_.Rel C.El A.El) (φ : _root_.Rel A.El B.El) (ψ : _root_.Rel C.El D.El)
+        (S : _root_.Rel D.El B.El) (h : dom (Rel.Lang.lamDen ψ ≫ Rel.Lang.elemsDen°) = 𝟙 C.El)
+        (h1 : G ≫ φ ≤ ψ ≫ S) (h2 : G° ≫ ψ ≤ φ ≫ S°) :
+        G ≫ (Rel.Lang.lamDen φ ≫ Rel.Lang.elemsDen°) ≤ (Rel.Lang.lamDen ψ ≫ Rel.Lang.elemsDen°) ≫ Rel.Lang.pDen S :=
+      fun c bs ⟨a, hg, hb⟩ => by
+        obtain ⟨⟨_, ds⟩, ⟨_, hd⟩, _⟩ : dom (Rel.Lang.lamDen ψ ≫ Rel.Lang.elemsDen°) c c := by rw [h]
+        have hdm := (Rel.Lang.lamSet_iff _ _ _).1 hd
+        have hbm := (Rel.Lang.lamSet_iff _ _ _).1 hb
+        exact ⟨ds, hd, (Rel.Lang.pDen_iff _ _ _).2 ⟨fun b hmem => by
+          obtain ⟨d, hm, hs⟩ := h1 c b ⟨a, hg, (hbm b).1 hmem⟩
+          exact ⟨d, (hdm d).2 hm, hs⟩, fun d hmem => by
+          obtain ⟨b, hm, hs⟩ := h2 a d ⟨c, hg, (hdm d).1 hmem⟩
+          exact ⟨b, (hbm b).2 hm, hs⟩⟩⟩
     -- B&dM (7.11), proved there by the universal property of `est` (7.5) and transitivity of `S`
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem estUniv(H : A ⟶ B, S : A ⟶ B, R : B ⟶ B) if dom(Λ(S)) = 𝟙, H ⊑ S, H° S ⊑ R ∪ 𝟙 then H ⊑ Λ(S) elems est(R) by Rel.Lang.Tm.estUniv_den  -- B&dM (7.2): an S-image below every other one under R ∪ 𝟙 is an extreme
