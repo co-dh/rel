@@ -59,8 +59,6 @@ rel_program cylinderList where
     test w F(𝟙, N(elems est(R))) Q ⊑ w gen N(elems est(R))
 
     obj C(X) = N(ℕ) + (N(ℕ)×X)
-    theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamSetLax_den
-    theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
     -- Precompose the algebra inequality with each injection to get the premises of fold1Lax.
     theorem nonEmptyLaxHead(w : A ⟶ B, S : A×B ⟶ B, w' : A ⟶ D, S' : A×D ⟶ D, T : D ⟶ B) if F(𝟙, T) [w, S] ⊑ [w', S'] T then w ⊑ w' T := calc
@@ -386,8 +384,8 @@ rel_program cylinderList where
         := ≜ gen
       gen N(P(L⁺(R)))
 
-    theorem collectEst(S : A ⟶ A) : N(elems est(S)) est(S) ⊑ setify (P(elems est(S)) (elems est(S))) by Rel.Lang.Tm.collectEst_den
 
+    theorem collectEst(S : A ⟶ A) : N(elems est(S)) est(S) ⊑ setify (P(elems est(S)) (elems est(S))) by Rel.Lang.Tm.collectEst_den
     -- `R` relates only non-empty tails, so every tail beside the cheapest is non-empty and `P(al)` images them all
     theorem alpha713 if F(𝟙,R) ⊑ al R al° then F(𝟙,elems est(R)) al ⊑ cp P(al) elems est(R) by Rel.Lang.Tm.alpha713NonEmpty_den
 

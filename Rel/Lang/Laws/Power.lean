@@ -2,6 +2,9 @@ module
 public import Rel.Lang.Laws.Elems
 public import Rel.Lang.Laws.PMap
 public import Rel.Lang.Laws.Eunion
+public import Rel.Lang.Laws.EstUnion
+public import Rel.Lang.PreludeRows
+public import Rel.Run.Lang.Elab
 @[expose] public section
 
 /-! The relator of the finite power object and its prelude laws. -/
@@ -477,4 +480,76 @@ theorem Tm.lpMapLamDom_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : V
       · obtain ⟨a', b', ha, hb, rfl⟩ := (Tm.lpMap_inr ρ _ _ a b z).1 h
         exact List.mem_flatMap.2 ⟨a', hf a a' ha, List.mem_map.2 ⟨b', hg b b' hb, rfl⟩⟩)
 
+/-- `Λ` is lax natural for the power relator (B&dM p.181): `G φ ⊑ ψ S` and `G° ψ ⊑ φ S°` give `G Λ(φ) ⊑ Λ(ψ) P(S)`, `Λ(ψ)` total. -/
+theorem Tm.lamSetLax_den {G : Tm C A} {φ : Tm A B} {D : Obj} {ψ : Tm C D} {S : Tm D B} (ρ : Val)
+    (h : (Tm.dom ψ.lam.toSet).den ρ = (Tm.id (A := C)).den ρ)
+    (h1 : LE.le (G.comp φ |>.den ρ) (ψ.comp S |>.den ρ))
+    (h2 : LE.le (G.conv.comp ψ |>.den ρ) (φ.comp S.conv |>.den ρ)) :
+    LE.le (G.comp φ.lam.toSet |>.den ρ) (ψ.lam.toSet.comp (Tm.pBody S S) |>.den ρ) := by
+  have hp := Tm.pBody_den ρ S S rfl
+  refine fun c bs ⟨a, hg, hb⟩ => ?_
+  obtain ⟨ds, hd⟩ := Tm.entire_of_dom h c
+  have hdm := ((lamDen_iff _ _ _).1 ((Tm.toSet_iff ρ _ _ _).1 hd)).2
+  have hbm := ((lamDen_iff _ _ _).1 ((Tm.toSet_iff ρ _ _ _).1 hb)).2
+  exact ⟨ds, hd, hp.symm ▸ (pDen_iff _ _ _).2 ⟨fun b hmem => by
+    obtain ⟨d, hm, hs⟩ := h1 c b ⟨a, hg, (hbm b).1 hmem⟩
+    exact ⟨d, (hdm d).2 hm, hs⟩, fun d hmem => by
+    obtain ⟨b, hm, hs⟩ := h2 a d ⟨c, hg, (hdm d).1 hmem⟩
+    exact ⟨b, (hbm b).2 hm, hs⟩⟩⟩
+
+/-- A pair test `τ(Q)` holds on the diagonal point `(a, b)` exactly when `a Q b`. -/
+theorem Tm.pairTest_den (ρ : Val) {B : Obj} (Q : Tm B B) (a b : B.El) :
+    (pairTest Q).den ρ (a, b) (a, b) ↔ Q.den ρ a b := by
+  simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
+
+def Tm.collect (B : Obj) : Tm (.arr B) (.set B) :=
+  (Tm.prim (rowOf "setify")).toSet
+
+theorem Tm.collect_iff (ρ : Val) (xs : (Obj.arr B).El) (s : (Obj.set B).El) :
+    (Tm.collect B).den ρ xs s ↔ ∀ b, b ∈ s.1 ↔ b ∈ xs := by
+  rw [Tm.collect, Tm.toSet_iff]
+  simp only [Tm.den]
+  rw [Prim.den_setify]
+  exact (lamDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted s))
+
+def Tm.setUnion (B : Obj) : Tm (.set (.set B)) (.set B) :=
+  ((Tm.setMem (.set B)).comp (Tm.setMem B)).lam.toSet
+
+theorem Tm.setUnion_iff (ρ : Val) (ss : (Obj.set (.set B)).El) (s : (Obj.set B).El) :
+    (Tm.setUnion B).den ρ ss s ↔ ∀ b, b ∈ s.1 ↔ ∃ t ∈ ss.1, b ∈ t.1 := by
+  rw [Tm.setUnion, Tm.toSet_iff]
+  change lamDen _ ss s.1 ↔ _
+  rw [lamDen_iff]
+  simp only [and_iff_right (Obj.set_sorted s), Tm.den_comp_eq, Core.Rel.comp_apply, Tm.setMem_iff]
+
+/-- B&dM (7.11): the cheapest of the rows' cheapest paths is cheapest in the union, `R` transitive. -/
+theorem Tm.pEst_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
+    (h : LE.le (Tm.den ρ ((Tm.var 0 : Tm B B).comp (Tm.var 0))) (Tm.den ρ (Tm.var 0 : Tm B B))) :
+    LE.le
+      ((Tm.pCall k c cv os (Tm.est (pairTest (Tm.var 0 : Tm B B))).fromSet).comp
+        (Tm.est (pairTest (Tm.var 0 : Tm B B))).fromSet |>.den ρ)
+      ((Tm.setUnion B).comp (Tm.est (pairTest (Tm.var 0 : Tm B B))).fromSet |>.den ρ) := by
+  let TQ := (pairTest (Tm.var 0 : Tm B B)).den ρ
+  have htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d) :=
+    fun b c d h1 h2 => (Tm.pairTest_den ρ _ b d).2 (h b d
+      ⟨c, (Tm.pairTest_den ρ _ b c).1 h1, (Tm.pairTest_den ρ _ c d).1 h2⟩)
+  rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den]
+  refine fun xss b ⟨ys, hP, hb⟩ => ?_
+  have he : ∀ s t, ((Tm.est (pairTest (Tm.var 0 : Tm B B))).fromSet).den ρ s t ↔ estDen TQ s.1 t :=
+    fun s t => by rw [Tm.fromSet_iff, Tm.est_den]
+  obtain ⟨hP1, hP2⟩ := (pDen_iff _ _ _).1 hP
+  obtain ⟨hby, hbmax⟩ := (estDen_iff' TQ ys.1 b).1 ((he _ _).1 hb)
+  obtain ⟨z, hz⟩ := set_of_list (B := B) (xss.1.flatMap Subtype.val)
+  have hzm : ∀ b, b ∈ z.1 ↔ ∃ xs ∈ xss.1, b ∈ xs.1 := fun b => (hz b).trans List.mem_flatMap
+  refine ⟨z, (Tm.setUnion_iff ρ _ _).2 hzm, (he _ _).2 ((estDen_iff' _ _ _).2 ⟨?_, fun c hc hcb => ?_⟩)⟩
+  · obtain ⟨xs, hxs, hest⟩ := hP1 b hby
+    exact (hzm b).2 ⟨xs, hxs, ((estDen_iff' _ _ _).1 ((he _ _).1 hest)).1⟩
+  · obtain ⟨xs, hxs, hcx⟩ := (hzm c).1 hc
+    obtain ⟨y, hy, hest⟩ := hP2 xs hxs
+    obtain ⟨-, hymax⟩ := (estDen_iff' _ _ _).1 ((he _ _).1 hest)
+    by_cases hcy : c = y
+    · subst hcy; exact hbmax c hy hcb
+    · by_cases hyb : y = b
+      · subst hyb; exact hymax c hcx hcy
+      · exact htr b y c (hbmax y hy hyb) (hymax c hcx hcy)
 end Rel.Lang

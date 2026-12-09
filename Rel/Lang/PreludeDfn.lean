@@ -188,11 +188,6 @@ theorem Tm.nilDef_row {r : Prim} (hr : r = nilRow) {A B : Obj} :
   · rintro ⟨_, h⟩
     exact List.eq_nil_iff_forall_not_mem.2 fun b hb => (h b).1 hb
 
-/-- A pair test `τ(Q)` holds on the diagonal point `(a, b)` exactly when `a Q b`. -/
-theorem Tm.pairTest_den (ρ : Val) {B : Obj} (Q : Tm B B) (a b : B.El) :
-    (pairTest Q).den ρ (a, b) (a, b) ↔ Q.den ρ a b := by
-  simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
-
 theorem Tm.frontDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (x : (Obj.arr B).El) (w : (Obj.arr B).El) :
     (Tm.frontDef Q).den ρ x w ↔ (Tm.front (pairTest Q)).den ρ x w := by
   -- `∋ − ∋ (Q − Q°)` keeps `c` of `x` that no `b` of `x` beats strictly, `frontDen` of `τ(Q)` on its diagonal
