@@ -148,6 +148,26 @@ rel_program prelude where
       Core.Rel.ext fun _ _ => ⟨fun ⟨p, ⟨h1, c, hr, hs⟩, h2⟩ => ⟨(p.1, c), ⟨h1, c, hr, (c, p.2), ⟨rfl, hs⟩, rfl⟩, h2⟩,
         fun ⟨p, ⟨h1, c, hr, q, ⟨_, hs⟩, _⟩, h2⟩ => ⟨(p.1, q.2), ⟨h1, c, hr, hs⟩, h2⟩⟩
     theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.setAbsorption_den
+    lean theorem absorption' {A B C : Obj} (S : _root_.Rel A.El B.El) (R : _root_.Rel B.El C.El)
+        (h : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
+        (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫
+            (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ R) ≫ Rel.Lang.elemsDen°) =
+          Rel.Lang.lamDen (S ≫ R) ≫ Rel.Lang.elemsDen° := Core.Rel.ext fun a t => by
+      have key : ∀ {X Y : Obj} (T : _root_.Rel X.El Y.El) x (s : Y.set.El),
+          (Rel.Lang.lamDen T ≫ Rel.Lang.elemsDen°) x s ↔ ∀ b, b ∈ s.1 ↔ T x b := fun T x s => by
+        constructor
+        · rintro ⟨_, hl, rfl⟩; exact ((Rel.Lang.lamDen_iff _ _ _).1 hl).2
+        · intro hm; exact ⟨_, (Rel.Lang.lamDen_iff _ _ _).2 ⟨Obj.set_sorted s, hm⟩, rfl⟩
+      obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) a a := by rw [h]
+      have hs' := (key _ _ _).1 hs
+      rw [key]
+      constructor
+      · rintro ⟨u, hu, ht⟩ c
+        rw [key] at hu ht
+        exact (ht c).trans (exists_congr fun b => and_congr_left fun _ => (Rel.Lang.elemsDen_memDen u b).trans (hu b))
+      · intro ht
+        exact ⟨s, hs, (key _ _ _).2 fun c => (ht c).trans (exists_congr fun b => and_congr_left fun _ =>
+          ((Rel.Lang.elemsDen_memDen s b).trans (hs' b)).symm)⟩
     theorem lamEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R by Rel.Lang.Tm.lam_eps_eq_den
     -- `Λ` into sets is `lamDen R ≫ elemsDen°` and `∋` on sets `elemsDen ≫ memDen`, as the generated `.rel` bodies spell them
     lean theorem lamEps' {A B : Obj} (R : _root_.Rel A.El B.El) (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
@@ -197,6 +217,18 @@ rel_program prelude where
         · obtain ⟨a, ha, r⟩ := ih ⟨_, t, hm⟩ hm
           exact ⟨a, List.mem_cons_of_mem _ ha, r⟩
     theorem memLaxConv(R : A ⟶ B) : L(R)° ∋ ⊑ ∋ R° by Rel.Lang.Tm.memLaxConv_den
+    lean theorem memLaxConv' {A B : Obj} (R : _root_.Rel A.El B.El) :
+        (Rel.Lang.listRelator.map R)° ≫ Rel.Lang.memDen ≤ Rel.Lang.memDen ≫ R° :=
+        fun (ys : List B.El) a ⟨(xs : List A.El), h, hm⟩ => by
+      change List.Forall₂ R xs ys at h
+      change a ∈ xs at hm
+      induction h with
+      | nil => cases hm
+      | cons hr t ih =>
+        rcases List.mem_cons.1 hm with rfl | hm
+        · exact ⟨_, List.mem_cons_self .., hr⟩
+        · obtain ⟨b, hb, r⟩ := ih ⟨_, t, hm⟩ hm
+          exact ⟨b, List.mem_cons_of_mem _ hb, r⟩
     theorem lamUnionDom(R : A ⟶ B, S : A ⟶ B) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R ∪ S)) = 𝟙 by Rel.Lang.Tm.setLamTotalUnion_den
     theorem lamSumProdDom(R : A ⟶ B, S : D ⟶ E) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ([R inl, ⟨π₁ R, π₂ S⟩ inr])) = 𝟙 by Rel.Lang.Tm.lpMapLamDom_den  -- F(R,S) = [R inl, ⟨π₁R,π₂S⟩ inr] has a finite image when R and S have
     -- `Λ` is lax natural for `P` (B&dM p.181), a primitive law of `Λ`/`P`: the book takes it as the lax naturality of `∋`
