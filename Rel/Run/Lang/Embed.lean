@@ -506,6 +506,8 @@ structure DenMemo where
   state : IO.Ref Meta.Simp.State
   /-- `termAt`'s `Tm.instObj` read at the calc's `σ`, by term. -/
   inst : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)
+  /-- The simprocs beside `ctx`'s rules: `rel_den`'s, for a generated `den` (`genRel`); none for a calc. -/
+  procs : Meta.Simp.SimprocsArray := #[]
 
 /-- Denotation equations for a fused definition, indexed by the source declaration named in a `≜` step. -/
 initialize unfoldRules : SimpleScopedEnvExtension (Name × Name) (NameMap (List Name)) ←
@@ -580,7 +582,19 @@ def DenMemo.new (extra : List Name := []) : MetaM DenMemo := do
     by defeq, else by `decide` or the default simp set. -/
 def denSimp (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   let e' ← objNorm e
-  let discharge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
+  -- the cache is kept only for a term with no metavariable: a caller's `saveState.restore` undoes the assignments an
+  -- entry about one relies on
+  let keep := !e'.hasMVar
+  let (r, s) ← Meta.simpCore e' m.ctx m.procs (discharge? := some denDischarge)
+    (← if keep then m.state.get else pure {})
+  -- only the caches: `numSteps` is `maxSteps`' count for one call, and would add up over a long calc
+  if keep then m.state.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
+  if e' == e then return r
+  -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
+  return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
+where
+  /-- A side condition on objects by defeq, else by `decide` or the default simp set. -/
+  denDischarge : Meta.Simp.Discharge := fun p => Meta.withTransparency .default do
     if let some (_, a, b) := p.eq? then
       -- The caller and the citation can express the same object with different substitutions. The proof is typed `p`:
       -- simp assigns it at reducible transparency (Lean 4.33+), where `a = a` is not `d = domRow`
@@ -592,15 +606,6 @@ def denSimp (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
     let (r, _) ← Meta.simp p (← Meta.Simp.mkContext (simpTheorems := #[← Meta.getSimpTheorems]))
       (simprocs := #[← Meta.Simp.getSimprocs])
     if r.expr.isConstOf ``True then some <$> Meta.mkOfEqTrue (← r.getProof) else pure none
-  -- the cache is kept only for a term with no metavariable: a caller's `saveState.restore` undoes the assignments an
-  -- entry about one relies on
-  let keep := !e'.hasMVar
-  let (r, s) ← Meta.simpCore e' m.ctx #[] (discharge? := some discharge) (← if keep then m.state.get else pure {})
-  -- only the caches: `numSteps` is `maxSteps`' count for one call, and would add up over a long calc
-  if keep then m.state.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
-  if e' == e then return r
-  -- the proof is about `e'`; stated about `e`, which it is definitionally, so a caller's `Eq.mp` meets its own term
-  return { r with proof? := some (← Meta.mkExpectedTypeHint (← r.getProof) (← Meta.mkEq e r.expr)) }
 
 /-- `r` with each row's converse, which `denSimp` leaves pushed to the rows as `flip (Prim.den r …)`, read as its `conv`
     row (`convRow`). A pass over `denSimp`'s result by `congrArg` at each such row, never a simp pass: simp's traversal
@@ -1358,6 +1363,208 @@ def reread (n : Name) : CommandElabM (Program × List (Name × Program) × Expan
   let progs ← homes.mapM fun m => return (m, ← programOf m)
   return (prog, progs, ← readAt n prog homes ns os)
 
+/-- The definitions whose `d.den` `genRel` did not prove, each with the reason: the gaps a `@[rel_den]` law fills. -/
+initialize denGaps : SimplePersistentEnvExtension (Name × String) (List (Name × String)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun l e => e :: l
+    addImportedFn := fun as => as.foldl (fun l a => a.toList ++ l) [] }
+
+/-- The theorem `n : ∀ xs, ty`, proved by `fun xs => v`, exported. -/
+def addThm (n : Name) (xs : Array Lean.Expr) (ty v : Lean.Expr) : MetaM Unit := do
+  let (ty, v) := (← Meta.mkForallFVars xs ty, ← Meta.mkLambdaFVars xs v)
+  withExporting <| addDecl (.thmDecl { name := n, levelParams := [], type := ty, value := v })
+
+/-- The definition `n := v`, exported, not compiled: a relation is a proposition-valued function. -/
+def addRelDef (n : Name) (v : Lean.Expr) (hints : ReducibilityHints) : MetaM Unit := do
+  let ty ← Meta.inferType v
+  withExporting <| addDecl (.defnDecl { name := n, levelParams := [], type := ty, value := v, hints, safety := .safe })
+
+/-- `c_mono : R ≤ R' → … → c.rel X R ≤ c.rel X R'`, `@[gcongr]`, by `gcongr` on `c.rel`'s body `e` (at `xs`, `rs`); the
+    reason it is not proved, else. Stated on `c.rel`, so a caller's `gcongr` composes through it. -/
+def genMono (c : Name) (xs rs : Array Lean.Expr) (e : Lean.Expr) : TermElabM (Option String) := do
+  let env ← getEnv
+  let monoC := c.appendAfter "_mono"
+  if env.contains monoC then return some s!"mono: {monoC} is declared already"
+  Meta.withLocalDeclsDND (← rs.mapIdxM fun i R => return (Name.mkSimple s!"S{i}", ← Meta.inferType R)) fun ss => do
+  Meta.withLocalDeclsDND (← (rs.zip ss).mapIdxM fun i (R, S) => return (Name.mkSimple s!"h{i}",
+      ← Meta.mkAppM ``LE.le #[R, S])) fun hs => do
+  let mv ← Meta.mkFreshExprMVar (← Meta.mkAppM ``LE.le #[e, e.replaceFVars rs ss])
+  -- parsed at run time: `gcongr` is Mathlib's, which a program imports and this module does not
+  let tac ← ofExcept (Parser.runParserCategory env `tactic "gcongr")
+  let left ← tryCatchRuntimeEx
+    (Sum.inr <$> Term.withoutErrToSorry (Tactic.run mv.mvarId! (Tactic.evalTactic tac)))
+    fun ex => return Sum.inl (← ex.toMessageData.toString)
+  match left with
+  | .inl msg => return some s!"mono: gcongr: {msg.take 200}"
+  | .inr (_ :: _) => return some "mono: gcongr left goals"
+  | .inr [] =>
+  let concl ← Meta.mkAppM ``LE.le #[mkAppN (mkConst (c ++ `rel)) (xs ++ rs), mkAppN (mkConst (c ++ `rel)) (xs ++ ss)]
+  let pf ← Meta.mkExpectedTypeHint (← instantiateMVars mv) concl
+  let all := xs ++ rs ++ ss ++ hs
+  addThm monoC all concl pf
+  -- read as written, `@[gcongr]`: the attribute's name is its syntax kind (`gcongrAttr`), which `elabAttr` knows
+  let attr ← ofExcept (Parser.runParserCategory env `attr "gcongr")
+  Term.applyAttributes monoC
+    #[← elabAttr (mkNode ``Parser.Term.attrInstance #[mkNode ``Parser.Term.attrKind #[mkNullNode], attr])]
+  return none
+
+/-- `c_comp : c.rel (R ≫ S) = c.rel R ≫ c.rel S` and `c_id : c.rel 𝟙 = 𝟙`, `@[simp]`, for `c.rel` the map of the relator
+    `F` (an abbrev of `F.map`): from `F.map_comp`, `F.map_id`. -/
+def genRelatorLaws (c F : Lean.Expr) (n : Name) : MetaM Unit := do
+  let ty := mkSort Level.one
+  let simpExt := Meta.simpExtension
+  Meta.withLocalDeclsDND #[(`α, ty), (`β, ty), (`γ, ty)] fun ts => do
+  let #[α, β, γ] := ts | throwError "rel_program: genRelatorLaws: three types"
+  Meta.withLocalDeclsDND #[(`R, ← Meta.mkAppM `Rel #[α, β]), (`S, ← Meta.mkAppM `Rel #[β, γ])] fun rs => do
+  let #[R, S] := rs | throwError "rel_program: genRelatorLaws: two relations"
+  let eq ← Meta.mkEq (← Meta.mkAppM' c #[← Meta.mkAppM `Relation.Comp #[R, S]])
+    (← Meta.mkAppM `Relation.Comp #[← Meta.mkAppM' c #[R], ← Meta.mkAppM' c #[S]])
+  let pf ← Meta.mkExpectedTypeHint (← Meta.mkEqSymm (← Meta.mkAppM `Rel.Core.Relator.map_comp #[F, R, S])) eq
+  let all := ts ++ rs
+  addThm (n.appendAfter "_comp") all eq pf
+  Meta.addSimpTheorem simpExt (n.appendAfter "_comp") (post := true) (inv := false) .global (eval_prio default)
+  let idPf ← Meta.mkAppM `Rel.Core.Relator.map_id #[F, α]
+  let some (_, _, rhs) := (← Meta.inferType idPf).eq? | throwError "rel_program: Relator.map_id is not an equation"
+  let eq ← Meta.mkEq (← Meta.mkAppM' c #[mkApp (mkConst ``Eq [Level.one]) α]) rhs
+  addThm (n.appendAfter "_id") #[α] eq (← Meta.mkExpectedTypeHint idPf eq)
+  Meta.addSimpTheorem simpExt (n.appendAfter "_id") (post := true) (inv := false) .global (eval_prio default)
+
+/-- A call `c`'s meaning, `Tm.den`'s or `Tm.argDen`'s, by `c.den` (`genRel`) at the call's objects and arguments: so
+    a caller reads its callee's `c.rel`. Found by the name `c`, not as a simp lemma: its left side holds `c`'s body,
+    and a discrimination-tree key over a long inlined body overflows the stack. -/
+def callDen : Meta.Simp.Simproc := fun e => do
+  let (t, ss) ← match e.getAppFnArgs with
+    | (`Rel.Lang.Tm.den, #[_, _, _, t]) => pure (t, ← Meta.mkAppOptM ``List.nil #[mkConst `Rel.Lang.Sem])
+    | (`Rel.Lang.Tm.argDen, #[_, _, _, t, ss]) => pure (t, ss)
+    | _ => return .continue
+  let (`Rel.Lang.Tm.call, #[A, B, ks, c, _, _, b]) := t.getAppFnArgs | return .continue
+  let some c := c.name? | return .continue
+  let some d := (← getEnv).find? (c ++ `den) | return .continue
+  let (ms, _, ty) ← Meta.forallMetaTelescope d.type
+  let some (_, l, r) := ty.eq? | return .continue
+  let e' := mkAppN (mkConst `Rel.Lang.Tm.den) #[← Meta.mkAppM `Rel.Lang.Val.args #[ks, ss], A, B, b]
+  unless ← Meta.withReducible (Meta.isDefEq l e') do return .continue
+  let r ← instantiateMVars r
+  if r.hasExprMVar then return .continue
+  -- `e = e'` is the call clause of `Tm.den`/`Tm.argDen`, by `rfl`
+  let pf ← Meta.mkExpectedTypeHint (← instantiateMVars (mkAppN (mkConst d.name) ms)) (← Meta.mkEq e r)
+  return .visit { expr := r, proof? := some pf }
+
+/-- `callDen` at its two patterns, a pre-procedure: before `Tm.den` unfolds the call to its body. -/
+def callDenProcs : MetaM Meta.Simp.Simprocs := do
+  let obj := mkConst ``Rel.Obj
+  let A ← Meta.mkFreshExprMVar obj; let B ← Meta.mkFreshExprMVar obj
+  let ρ ← Meta.mkFreshExprMVar (mkConst `Rel.Lang.Val)
+  let call := mkAppN (mkConst `Rel.Lang.Tm.call) #[A, B, ← Meta.mkFreshExprMVar none, ← Meta.mkFreshExprMVar none,
+    ← Meta.mkFreshExprMVar none, ← Meta.mkFreshExprMVar none, ← Meta.mkFreshExprMVar none]
+  let pats := #[mkAppN (mkConst `Rel.Lang.Tm.den) #[ρ, A, B, call],
+    mkAppN (mkConst `Rel.Lang.Tm.argDen) #[ρ, A, B, call, ← Meta.mkFreshExprMVar none]]
+  pats.foldlM (init := {}) fun s p => do
+    return s.addCore (← Meta.DiscrTree.mkPath p) `Rel.Lang.Embed.callDen false (.inl callDen)
+
+/-- One definition `c`'s link to `Core.Rel` (CALC-LEAN L3, `doc/calc-lean.zh.typ`): `c.rel`, the meaning of its term
+    `t` with each variable its reduced meaning reads (`ρ k P Q`) a parameter, over the objects `atoms` stands
+    at; `c.den : ⟦t⟧ρ = c.rel X (ρ k P Q)…` by `simp only` over `denRules`, `@[rel_den]` and `callDen` (a caller
+    reads its callee's `rel`); `c_mono` where it has parameters; for a relator's map, `c.rel` an abbrev of `F.map`
+    over types with `c_comp`, `c_id`. The reason no `den` is, else. -/
+def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
+    TermElabM (Option String) := withCurrHeartbeats do
+  let env ← getEnv
+  let some ext ← Meta.getSimpExtension? `rel_den |
+    throwError "rel_program: the simp set `rel_den` is not declared: import Rel.Run.Lang.DenAttr (Rel.Lang.Den does)"
+  let relC := c ++ `rel
+  if env.contains relC then return some s!"{relC} is declared already"
+  let te ← ofExcept ((Expand.tmE #[] t).run' {})
+  Meta.withLocalDeclsDND (atoms.toArray.mapIdx fun i _ => (Name.mkSimple s!"X{i}", mkConst ``Rel.Obj)) fun xs₀ => do
+  let sub (xs : Array Lean.Expr) (e : Lean.Expr) : Lean.Expr :=
+    (atoms.zip xs.toList).foldl (fun e (a, x) => e.replace fun s => if s == a then some x else none) e
+  -- generic over its objects where the term stays well-typed with a variable for each placeholder; a node whose
+  -- proof reads the placeholder (a `decide` on its atom) keeps the definition at its placeholders
+  let gen ← try Meta.check (sub xs₀ te) *> pure true catch _ => pure false
+  let xs := if gen then xs₀ else #[]
+  let o (A : Obj) := sub xs (Expand.oE A)
+  Meta.withLocalDeclD `ρ (mkConst `Rel.Lang.Val) fun ρ => do
+  let lhs := mkAppN (mkConst `Rel.Lang.Tm.den) #[ρ, o A, o B, sub xs te]
+  let m ← DenMemo.new
+  let some procs ← Meta.Simp.getSimprocExtension? `rel_den |
+    throwError "rel_program: the simproc set of `rel_den` is not declared: import Rel.Run.Lang.DenAttr"
+  let m := { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
+                    procs := #[← procs.getSimprocs, ← callDenProcs] }
+  -- twice: a simproc that answers `.done` (`rowDen`) leaves its result to no other rule (`mapDen_eq_listRelator`)
+  let r ← tryCatchRuntimeEx
+    (do let r ← denSimp m lhs; Sum.inr <$> r.mkEqTrans (← denSimp m r.expr))
+    fun ex => return Sum.inl (← ex.toMessageData.toString)
+  let r ← match r with
+    | .inl msg => return some s!"den: simp: {msg.take 200}"
+    | .inr r => pure r
+  -- the parameters are the variables the reduced den reads, at the objects it reads them (`ρ k P Q`), in the order
+  -- it reads them: a record kept beside the term (the placeholder a numeric variable stood at) spelled them otherwise
+  let e₀ ← instantiateMVars r.expr
+  let mut w := e₀
+  let mut ps := #[]
+  repeat
+    match w.find? fun s => s.getAppFn == ρ && s.getAppNumArgs == 3 && !s.hasLooseBVars with
+    | some p => ps := ps.push p; w := w.replace fun s => if s == p then some (mkConst ``True) else none
+    | none => break
+  Meta.withLocalDeclsDND (← ps.mapIdxM fun i p => return (Name.mkSimple s!"R{i}", ← Meta.inferType p)) fun rs => do
+  let e := (ps.zip rs).foldl (fun e (p, R) => e.replace fun s => if s == p then some R else none) e₀
+  if let some v := e.find? (·.getAppFn == ρ) then return some s!"den: a variable stays: {← Meta.ppExpr v}"
+  -- reduced once no syntax is left: a `Tm`/`Prim` node is what a `Tm.den` or `Prim.den` still reads, while the
+  -- semantic defs (`foldDen`, `lamDen`, `σ₁`) are the den's own vocabulary
+  let left := e.getUsedConstants.filter fun n => match env.find? n with
+    | some (.ctorInfo v) => v.induct == ``Rel.Lang.Tm || v.induct == ``Rel.Lang.Prim
+    | _ => false
+  unless left.isEmpty do return some s!"den: syntax stays: {left.toList.eraseDups.take 8}"
+  -- a relator's map `F.map R` alone: `c.rel` is `F.map` itself, over any types, so its functor laws are `F`'s
+  let relator := match e, rs with
+    | .app (.app (.app (.app (.const `Rel.Core.MonoRelator.map _) mr) _) _) R', #[R] => match mr with
+      | .app (.const `Rel.Core.Relator.toMonoRelator _) F => if R' == R && !F.hasFVar then some (mr, F) else none
+      | _ => none
+    | _, _ => none
+  let rhs ← match relator with
+    | some (mr, F) => do
+      let ty := mkSort Level.one
+      Meta.withLocalDecl `α .implicit ty fun α => Meta.withLocalDecl `β .implicit ty fun β => do
+      Meta.withLocalDeclD `S (← Meta.mkAppM `Rel #[α, β]) fun S => do
+        let v ← Meta.mkLambdaFVars #[α, β, S] (mkApp4 (mkConst `Rel.Core.MonoRelator.map) mr α β S)
+        addRelDef relC v .abbrev
+        setReducibilityStatus relC .reducible
+      genRelatorLaws (mkConst relC) F c
+      Meta.mkAppM' (mkConst relC) ps
+    | none => do
+      let v ← Meta.mkLambdaFVars (xs ++ rs) e
+      addRelDef relC v (.regular (getMaxHeight (← getEnv) v + 1))
+      pure (mkAppN (mkConst relC) (xs ++ ps))
+  let eq ← Meta.mkEq lhs rhs
+  let pf ← Meta.mkExpectedTypeHint (← r.getProof) eq
+  let denC := c ++ `den
+  addThm denC (xs.push ρ) eq pf
+  if rs.isEmpty || relator.isSome then return none
+  genMono c xs rs e
+
+/-- `genRel` for each definition of the program `n` (`Expand.emit`'s `Read`): its `Once`s, callees first as they were
+    elaborated, then its closed definitions; a definition of `prog` with no `den` recorded in `denGaps` with the
+    reason. -/
+def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
+  -- a module that does not import the denotation states no `den` (a test of the elaborator alone)
+  unless (← getEnv).contains `Rel.Lang.Tm.den do return
+  let (ds, _, _, _, _, os, _, ks) := r
+  let gaps ← os.filterMapM (fun o => do
+    let ph := o.ph.take o.gen.length
+    return (← genRel o.const (ph.map (Expand.oE ∘ .atom)) o.res.1 o.res.2.1 o.res.2.2).map (o.const, ·))
+  let gaps := gaps ++ (← (ds ++ ks).filterMapM fun (x, ⟨A, B, t⟩) => do
+    let c := Parse.constOf n x
+    return (← genRel c [] A B t).map (c, ·))
+  -- every relation definition is an obligation: one no term was built for has no `rel` and says so
+  let env ← getEnv
+  let bare := prog.filterMap fun
+    | .defn _ x _ (.rel _) _ =>
+      let c := Parse.constOf n x
+      if env.contains (c ++ `rel) || gaps.any (·.1 == c) then none
+      else some (c, "no term: a pair test, or a body expanded at each use")
+    | _ => none
+  for g in gaps ++ bare do modifyEnv (denGaps.addEntry · g)
+
 /-- The program `n` named by `id`, read in the scope `s` that left `used`, what it reads (`Expand.emit`): each closed
     definition as the Lean definition `n.x`, its prints, its checks; then its definitions and objects registered,
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
@@ -1389,6 +1596,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       | _ => none
     liftTermElabM (certify n prog r.2.2.1 thms inScope)
     liftTermElabM (Expand.emit n r)
+    liftTermElabM (genRels n prog r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
     for d in prog do
       if let some (_, e) := Parse.extOf n d then

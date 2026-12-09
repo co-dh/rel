@@ -150,4 +150,7 @@ simproc_decl rowDen (Prim.den _ _ _ _) := fun e => do
   let some (rhs', p') ← semDen? rhs | return .done { expr := rhs, proof? := some p }
   return .done { expr := rhs', proof? := some (← mkEqTrans p p') }
 
+-- every generated `d.den` (`Embed.genRel`) reads a row through it
+attribute [rel_den] rowDen
+
 end Rel.Lang

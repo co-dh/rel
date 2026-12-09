@@ -312,8 +312,10 @@ def Io.rename (f : String → String) : Io → Io
 abbrev Rt := List (String × Param × Option (List String))
 
 /-- What a program reads: its closed definitions, its prints (text and term), its checks, its proved theorems (the sides of each `by` lemma: stated, never run, and the error of each `calc` chain that did not elaborate), its objects, its
-    definitions elaborated once, and the statements `n.io` runs, its imports' inputs and run-time definitions first. -/
-abbrev Read := List (String × Res) × List (String × Top) × List Chk × Thms × Objs × List Once × List Io
+    definitions elaborated once, and the statements `n.io` runs, its imports' inputs and run-time definitions first;
+    then the closed definitions that need keys, built and not run. -/
+abbrev Read :=
+  List (String × Res) × List (String × Top) × List Chk × Thms × Objs × List Once × List Io × List (String × Res)
 
 def paramVars (qs : List Param) : List String :=
   (qs.filterMap (·.ty)).flatMap fun (x, y) => x.vars ++ y.vars
@@ -995,7 +997,8 @@ def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : L
 def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lean.Name) (calls : Lean.Name → Option Once)
     (emitting : Bool) (emitter : Lean.Name) (specs : List Once) (imported : Bool := false) (rt₀ : Rt := [])
     (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
-    EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io) := do
+    EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io ×
+    List (String × Res)) := do
   let mut env := env
   let mut specs := specs
   let mut pend : List (Env × Pos × String × List Param × Expr × (OExp × OExp) × List String × Def) := []
@@ -1003,6 +1006,8 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
   -- would be rigid), but a definition with those names as parameters, each use passing them (`n` ↦ `n(ys)`)
   let mut gen : List (String × List String) := []
   let mut ds : List (String × Res) := []
+  -- the closed definitions that need keys, built but not run: each still states its `den` (`Embed.genRel`)
+  let mut keyed : List (String × Res) := []
   let mut pr : List (String × Top) := []
   let mut cs : List Chk := []
   let mut ths : List (Pos × ThmChecks) := []
@@ -1142,6 +1147,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         if !tm.dem δ [] then
           ds := ds ++ [(n, res)]
           if let some ty := ty then whole := whole ++ [(n, ty)]
+        else keyed := keyed ++ [(n, res)]
       | qs, b, ty, _ =>
         let d := mkDef env n p qs b ty
         match b, ty with
@@ -1249,7 +1255,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       let (o, sp) ← once { env₀ with defs := mine ++ env₀.defs } p n qs e ty vs c c (qs.map fun _ => (none, none)) [] specs
       specs := sp ++ o.toList
     mine := (n, wrap n (callDef env₀ p n qs e ty vs c emitter calls (convs prog) d)) :: mine
-  pure (env, ds, pr, cs, (ths, bad), specs, rt, io)
+  pure (env, ds, pr, cs, (ths, bad), specs, rt, io, keyed)
 
 /-- `o` with each object name `q` renames, the rest as written: the names of a declared type. -/
 def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
@@ -1284,7 +1290,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
   let mut io : List Io := []
   for (h, hp) in homes do
     let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
-    let (e, _, _, _, _, sp, rt', io') ←
+    let (e, _, _, _, _, sp, rt', io', _) ←
       (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp
     let cn (y : String) : String := if rt.any (·.1 == y) then y else (Parse.constOf h y).toString
@@ -1307,9 +1313,9 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
         | false, _, _, some df => ext := (x.const, df) :: ext
         | _, _, _, _ => pure ()
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
-  let (e, ds, ps, cs, ths, os, _, io') ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
+  let (e, ds, ps, cs, ths, os, _, io', ks) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
     false rt thmSigs check
-  pure (ds, ps, cs, ths, e.objs, os, io ++ io')
+  pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks)
 
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
 

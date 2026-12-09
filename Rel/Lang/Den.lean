@@ -6,6 +6,7 @@
 module
 
 public import Rel.Run.Lang.Tm
+public import Rel.Run.Lang.DenAttr
 public import Rel.Run.Where
 public import Rel.AscOrder
 public import Rel.Rep
