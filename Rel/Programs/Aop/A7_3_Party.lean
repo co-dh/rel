@@ -10,10 +10,19 @@ the elaborator's definedness guard. -/
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopA7_3_Party where
     -- B&dM p.177, first monotonicity claim (`choose = π₁ ∪ π₂`); stronger form: `R` is any relation on `β`
     theorem chooseRMonotonic(R : B ⟶ B) : ⟨π₁ R, π₂ R⟩° (π₁ ∪ π₂) ⊑ (π₁ ∪ π₂) R° by Rel.Lang.Tm.chooseRMonotonic_den  -- Freyd.Alg.RelSet.Party.chooseR_monotonic, 07-optimisation.typ:1306
+    lean theorem chooseRMonotonic' {β : Type} (R : _root_.Rel β β) :
+        (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ R))° ≫
+            (Core.Rel.graph Prod.fst ⊔ Core.Rel.graph Prod.snd) ≤ (Core.Rel.graph Prod.fst ⊔ Core.Rel.graph Prod.snd) ≫ R° := by
+      rintro p b ⟨q, ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩, hb⟩
+      rcases hb with rfl | rfl
+      · exact ⟨p.1, Or.inl rfl, h1⟩
+      · exact ⟨p.2, Or.inr rfl, h2⟩
     -- stronger form: `R` is any relation on `[α]` and `C` any `[[α]] ⟶ [α]`; `g`, `h` rows and `F(R°) C ⊑ C R°` are premises
     theorem branchMonotonic(R : [A] ⟶ [A], g : [A]×[A] ⟶ [A], h : A×[A] ⟶ [A], C : [[A]] ⟶ [A]) if ⟨π₁ R, π₂ R⟩° g ⊑ g R°, (𝟙×R°) h ⊑ h R°, L(R°) C ⊑ C R° then (𝟙×L(⟨π₁ R, π₂ R⟩°)) ((𝟙×(L(g) C)) h) ⊑ ((𝟙×(L(g) C)) h) R° by Rel.Lang.Tm.branchMonotonic_den  -- Freyd.Alg.RelSet.Party.branch_monotonic, 07-optimisation.typ:1271
     -- stronger form: `R` is any relation, `C` any `[[α]] ⟶ [α]`; `cons_monotonic` and `concat_monotonic` are the premises

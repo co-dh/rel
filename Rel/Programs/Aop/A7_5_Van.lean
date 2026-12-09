@@ -26,6 +26,19 @@ rel_program aopA7_5_Van where
     -- `O`-monotone `u` with `cons ℓ = π₂ ℓ u`; the book's `R = length ≤ length°` is `ℓ = length`, `u = succ`, `O = ≤`
     -- (`length°` has no universe at `[[α]]`, so `R` itself cannot be written)
     theorem consMonoR(ℓ : [[A]] ⟶ C, O : C ⟶ C, u : C ⟶ C) if π₂ ℓ u ⊑ cons ℓ, cons ℓ ⊑ π₂ ℓ u, (u° O) u ⊑ O, dom(u) = 𝟙, dom(ℓ) = 𝟙, ℓ° ℓ ⊑ 𝟙 then (𝟙×(ℓ O ℓ°)) cons ⊑ cons (ℓ O ℓ°) by Rel.Lang.Tm.cons_mono_r_den
+    -- any `K` for `cons`: the proof reads only `K ℓ = π₂ ℓ u`
+    lean theorem consMonoR' {V L G : Obj} (K : _root_.Rel (V.prod L).El L.El) (l : _root_.Rel L.El G.El) (O u : _root_.Rel G.El G.El)
+        (ha : Core.Rel.graph Prod.snd ≫ l ≫ u ≤ K ≫ l) (hb' : K ≫ l ≤ Core.Rel.graph Prod.snd ≫ l ≫ u)
+        (hb : u° ≫ O ≫ u ≤ O) (hu : dom u = 𝟙 G.El) (hl : dom l = 𝟙 L.El) (hs : l° ≫ l ≤ 𝟙 G.El) :
+        Core.Rel.rprodMap (𝟙 V.El) (l ≫ O ≫ l°) ≫ K ≤ K ≫ l ≫ O ≫ l° := by
+      rintro ⟨s, x⟩ w ⟨⟨s', y⟩, ⟨hs', m, hm, n, hO, hy⟩, hK⟩
+      subst hs'
+      obtain ⟨⟨_, m'⟩, ⟨_, hu1⟩, _⟩ : dom u m m := by rw [hu]
+      obtain ⟨⟨_, v⟩, ⟨_, hlw⟩, _⟩ : dom l w w := by rw [hl]
+      obtain ⟨c, hKc, hlc⟩ := ha (s, x) m' ⟨x, rfl, m, hm, hu1⟩
+      obtain ⟨_, rfl, g, hyg, hug⟩ := hb' (s, y) v ⟨w, hK, hlw⟩
+      obtain rfl := hs g n ⟨_, hyg, hy⟩
+      exact ⟨c, hKc, m', hlc, v, hb m' v ⟨m, hu1, g, hO, hug⟩, hlw⟩
     -- Freyd.Alg.RelSet.Van.RH_le_R, 07-optimisation.typ:1942 (R;H ≜ R ∩ (R° ⇒ H))
     theorem rhLeR(R : A ⟶ A, H : A ⟶ A) : (R ∩ (R° ⇒ H)) ⊑ R by Rel.Lang.Tm.rh_le_r_den
     -- `«⇒»`'s first argument `U` is the universe of the complement `∼R = (⊤ U) − R`; both laws hold at every `U`

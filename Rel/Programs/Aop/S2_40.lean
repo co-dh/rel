@@ -10,6 +10,8 @@ where it needs a set at every point (`Rel/Lang/Laws/AopS2_40.lean`). -/
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopS2_40 where
     -- only the simple half of `Map(Λ(R))`: the entire half is the premise `dom(Λ(R)) = 𝟙` of the laws below
@@ -21,6 +23,31 @@ rel_program aopS2_40 where
       R
     theorem singletonMapMonic : Λ(𝟙)Λ(𝟙)° ⊑ 𝟙 by Rel.Lang.Tm.lam_id_monic_den  -- Freyd.Alg.singletonMap_monic, 00-laws.typ:385
     theorem lamOfMap(f : A ⟶ B) if dom(f) = 𝟙, f°f ⊑ 𝟙 then Λ(f) = f Λ(𝟙) by Rel.Lang.Tm.lam_of_map_den  -- Freyd.Alg.Λ_of_map, 00-laws.typ:400, 05-datatypes.typ:694
+
+    -- `Λ` into sets is `lamDen R ≫ elemsDen°` and `∋` on sets `elemsDen ≫ memDen`, as the generated `.rel` bodies spell them
+    lean theorem lamSimple' {A B : Obj} (R : _root_.Rel A.El B.El) :
+        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°)° ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≤ 𝟙 (Obj.set B).El :=
+      fun s t ⟨a, h1, h2⟩ => Rel.Lang.set_ext.2 fun b =>
+        ((Rel.Lang.lamSet_iff R a s).1 h1 b).trans ((Rel.Lang.lamSet_iff R a t).1 h2 b).symm
+    lean theorem lamEpsEq' {A B : Obj} (R : _root_.Rel A.El B.El)
+        (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
+        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := lamEps' R h
+    lean theorem singletonMapMonic' {A : Obj} :
+        (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°)° ≤ 𝟙 A.El :=
+      fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
+    lean theorem lamOfMap' {A B : Obj} (f : _root_.Rel A.El B.El) (hd : dom f = 𝟙 A.El) (hs : f° ≫ f ≤ 𝟙 B.El) :
+        Rel.Lang.lamDen f ≫ Rel.Lang.elemsDen° = f ≫ (Rel.Lang.lamDen (𝟙 B.El) ≫ Rel.Lang.elemsDen°) :=
+      Core.Rel.ext fun a s => by
+        obtain ⟨⟨_, b⟩, ⟨_, hb⟩, _⟩ : dom f a a := by rw [hd]
+        have one (c) (hc : f a c) : c = b := hs _ _ ⟨a, hc, hb⟩
+        rw [Rel.Lang.lamSet_iff]
+        constructor
+        · intro h
+          exact ⟨b, hb, (Rel.Lang.lamSet_iff _ b s).2 fun c => ⟨fun hc => (one c ((h c).1 hc)).symm, fun e => (h c).2 (e ▸ hb)⟩⟩
+        · rintro ⟨b', hb', ht⟩ c
+          obtain rfl := one b' hb'
+          have ht' := (Rel.Lang.lamSet_iff _ _ s).1 ht c
+          exact ⟨fun hc => ht'.1 hc ▸ hb', fun hc => ht'.2 (one c hc).symm⟩
 
 -- not ported: Λ_is_map' (entire half): `dom(Λ(R)) = 𝟙` holds only for a flat target `β` (finite, ordered by `Obj.key`), and `β` is a type variable here; as a premise it would restate the conclusion
 -- not ported: simple_le_Λ_eps: `[β]` holds every list, `Λ` only strictly ascending ones, so a simple `F : α ⟶ [β]` returning an unsorted list is not below `Λ(F∋)`
