@@ -15,21 +15,71 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
+/-- `ran(R)`'s range is `R`'s. -/
+theorem ranRange {A B : Obj} (R : _root_.Rel A.El B.El) (w : B.El) : (∃ a, (𝟙 _ ⊓ R° ∘r R) a w) ↔ ∃ t, R t w :=
+  ⟨fun ⟨_, _, t, _, h⟩ => ⟨t, h⟩, fun ⟨t, h⟩ => ⟨w, rfl, t, h, h⟩⟩
+
+/-- The right fold reads its seed only through its range. -/
+theorem foldrDen_seed {E V : Obj} {Z Z' : _root_.Rel V.El V.El} (S : _root_.Rel (E.prod V).El V.El)
+    (h : ∀ u, (∃ a, Z a u) ↔ ∃ a, Z' a u) : foldrDen Z S = foldrDen Z' S :=
+  funext fun xs => funext fun w => propext (foldrDen_congr_inv (I := fun _ => True) (J := fun _ => True) _ _ _ _ h
+    (fun _ _ => trivial) (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ => Iff.rfl) xs (fun _ _ => trivial) w)
+
+/-- `nil ⦇Z, S⦈ʳ` is the seed's range at any source. -/
+theorem nilDen_foldrDen {X E V : Obj} (Z : _root_.Rel V.El V.El) (S : _root_.Rel (E.prod V).El V.El) :
+    (nilDen : _root_.Rel X.El (List E.El)) ∘r foldrDen Z S = fun _ w => ∃ a, Z a w :=
+  funext fun _ => funext fun w => propext ⟨fun ⟨_, h, hf⟩ => by subst h; exact (foldrDen_empty _ _ w).1 hf,
+    fun h => ⟨[], rfl, (foldrDen_empty _ _ w).2 h⟩⟩
+
+/-- `cons ⦇Z, S⦈ʳ = (𝟙×⦇Z, S⦈ʳ) S`. -/
+theorem consDen_foldrDen {E V : Obj} (Z : _root_.Rel V.El V.El) (S : _root_.Rel (E.prod V).El V.El) :
+    (graph fun p : (Obj.prod E (.arr E)).El => p.1 :: p.2) ∘r foldrDen Z S = rprodMap (𝟙 _) (foldrDen Z S) ∘r S := by
+  refine Core.Rel.ext fun ⟨x, xs⟩ w => ⟨?_, ?_⟩
+  · rintro ⟨_, rfl, hf⟩
+    obtain ⟨u, hu, hs⟩ := (foldrDen_cons _ _ _ _ _).1 hf
+    exact ⟨(x, u), ⟨rfl, hu⟩, hs⟩
+  · rintro ⟨⟨_, u⟩, ⟨rfl, hu⟩, hs⟩
+    exact ⟨_, rfl, (foldrDen_cons _ _ _ _ _).2 ⟨u, hu, hs⟩⟩
+
+/-- Fusion for the right fold: `⦇Z,S⦈ʳ T = ⦇Z',S'⦈ʳ` when the seeds are `e`, `e'` up to range, `e T = e'` and
+    `S T = (𝟙×T) S'`. -/
+theorem foldrDen_fusion_eq {E V W O : Obj} {Z : _root_.Rel V.El V.El} {S : _root_.Rel (E.prod V).El V.El}
+    {Z' : _root_.Rel W.El W.El} {S' : _root_.Rel (E.prod W).El W.El} {T : _root_.Rel V.El W.El}
+    {e : _root_.Rel O.El V.El} {e' : _root_.Rel O.El W.El}
+    (hZ : ∀ u, (∃ a, Z a u) ↔ ∃ t, e t u) (hZ' : ∀ u, (∃ a, Z' a u) ↔ ∃ t, e' t u)
+    (he : e ∘r T = e') (hS : S ∘r T = rprodMap (𝟙 _) T ∘r S') : foldrDen Z S ∘r T = foldrDen Z' S' := by
+  refine funext fun (xs : List E.El) => funext fun w => propext ?_
+  induction xs generalizing w with
+  | nil =>
+    rw [foldrDen_empty, hZ', ← he]
+    exact ⟨fun ⟨v, hv, ht⟩ => let ⟨t, h⟩ := (hZ v).1 ((foldrDen_empty _ _ v).1 hv); ⟨t, v, h, ht⟩,
+      fun ⟨t, v, h, ht⟩ => ⟨v, (foldrDen_empty _ _ v).2 ((hZ v).2 ⟨t, h⟩), ht⟩⟩
+  | cons x xs ih =>
+    rw [foldrDen_cons]
+    constructor
+    · rintro ⟨v, hv, ht⟩
+      obtain ⟨u, hu, hs⟩ := (foldrDen_cons _ _ _ _ _).1 hv
+      obtain ⟨⟨_, u'⟩, ⟨rfl, hu'⟩, hs'⟩ := (Iff.of_eq (congrFun (congrFun hS (x, u)) w)).1 ⟨v, hs, ht⟩
+      exact ⟨u', (ih u').1 ⟨u, hu, hu'⟩, hs'⟩
+    · rintro ⟨u', hu', hs'⟩
+      obtain ⟨u, hu, ht⟩ := (ih u').2 hu'
+      obtain ⟨v, hs, hv⟩ := (Iff.of_eq (congrFun (congrFun hS (x, u)) w)).2 ⟨(x, u'), ⟨rfl, ht⟩, hs'⟩
+      exact ⟨v, (foldrDen_cons _ _ _ _ _).2 ⟨u, hu, hs⟩, hv⟩
+
+theorem consPrim_den {E : Obj} (ρ : Val) : (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)).den ρ =
+    graph fun p : Obj.El (.prod E (.arr E)) => p.1 :: p.2 := by
+  show Prim.den (rowOf "cons") _ _ [] = _
+  rw [Prim.den_cons]; funext p q; refine propext ?_
+  simp only [Core.Rel.graph]
+
 /-- `nil ⦇[e,S]⦈ʳ = ⊤e` at any source `X`: `nil` relates each source to `[]`, where the fold is `e`'s values. -/
 theorem Tm.foldrNil_den {X E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
     (Tm.comp (Tm.nil : Tm X (.arr E)) (Tm.foldr (Tm.ran e) S)).den ρ =
       (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e : Tm X V).den ρ := by
   rw [Tm.topSeed_rel]
-  funext u w
-  apply propext
-  simp only [Tm.nil, Tm.den, Prim.den_nilRow, Core.Rel.graph, nilDen]
-  constructor
-  · rintro ⟨xs, rfl, h⟩
-    obtain ⟨a, ha⟩ := (foldrDen_empty _ _ w).1 h
-    obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ e a w).1 ha
-    exact ⟨m, hm⟩
-  · rintro ⟨t, h⟩
-    exact ⟨[], rfl, (foldrDen_empty _ _ w).2 ⟨w, (Tm.ran_den' ρ e w w).2 ⟨rfl, t, h⟩⟩⟩
+  have hn : (Tm.nil : Tm X (.arr E)).den ρ = nilDen := by simp only [Tm.nil, Tm.den, Prim.den_nilRow]
+  show (Tm.nil : Tm X (.arr E)).den ρ ∘r foldrDen _ _ = _
+  rw [hn, nilDen_foldrDen]; exact funext fun _ => funext fun w => propext (Tm.ran_seed_iff ρ e w)
 
 /-- `⊤ nil = nil` at any source `X`: `nil` relates every source to `[]`. -/
 theorem Tm.topNil_den {X A : Obj} (ρ : Val) :
@@ -45,55 +95,18 @@ theorem Tm.topNil_den {X A : Obj} (ρ : Val) :
 theorem Tm.foldrCons_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
     (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) (Tm.foldr (Tm.ran e) S)).den ρ =
       (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.foldr (Tm.ran e) S))) S).den ρ := by
-  funext p w
-  apply propext
-  obtain ⟨x, xs⟩ := p
-  simp only [Tm.den, Prim.den_cons, Core.Rel.rpair, Core.Rel.graph]
-  constructor
-  · rintro ⟨_, rfl, h⟩
-    obtain ⟨u, hu, hS⟩ := (foldrDen_cons _ _ _ _ w).1 h
-    exact ⟨(x, u), ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hu⟩⟩, hS⟩
-  · rintro ⟨_, ⟨⟨_, rfl, rfl⟩, ⟨_, rfl, hu⟩⟩, hS⟩
-    exact ⟨_, rfl, (foldrDen_cons _ _ _ _ w).2 ⟨_, hu, hS⟩⟩
+  show (Tm.prim (rowOf "cons")).den ρ ∘r foldrDen _ _ =
+    (Tm.pair (.comp .outl .id) (.comp .outr (Tm.foldr (Tm.ran e) S))).den ρ ∘r S.den ρ
+  rw [consPrim_den, pairComp_den]; exact consDen_foldrDen _ _
 
 /-- Fusion for the right fold: `⦇[e,S]⦈ʳ T = ⦇[e',S']⦈ʳ` when `e T = e'` and `S T = (𝟙×T) S'`. -/
 theorem Tm.foldr_fusion_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {e' : Tm .one W}
     {S' : Tm (.prod E W) W} {T : Tm V W} (ρ : Val) (he : (Tm.comp e T).den ρ = e'.den ρ)
     (hS : (Tm.comp S T).den ρ = (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) S').den ρ) :
     (Tm.comp (Tm.foldr (Tm.ran e) S) T).den ρ = (Tm.foldr (Tm.ran e') S').den ρ := by
-  have he' : e.den ρ ∘r T.den ρ = e'.den ρ := he
-  have hS' : S.den ρ ∘r T.den ρ = rprodMap (𝟙 _) (T.den ρ) ∘r S'.den ρ := by
-    have h : S.den ρ ∘r T.den ρ = (Tm.pair (.comp .outl .id) (.comp .outr T)).den ρ ∘r S'.den ρ := hS
-    rw [pairComp_den] at h; exact h
-  show foldrDen ((Tm.ran e).den ρ) (S.den ρ) ∘r T.den ρ = foldrDen ((Tm.ran e').den ρ) (S'.den ρ)
-  rw [foldr_eq_hylo, foldr_eq_hylo]
-  refine hyloFusion (foldrF E).relator (foldrC E) _ _ (T.den ρ) ?_ (foldrF E).mem
-    (fun R S s h t => (foldrF E).mapDen_local R S s h t) (foldrWf E)
-  refine Core.Rel.ext fun s w => ?_
-  rcases s with u | ⟨x, v⟩
-  · constructor
-    · rintro ⟨v, hv, hT⟩
-      obtain ⟨v', -, rfl, b1, hb1, -⟩ := junc_inl.1 hv
-      obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ e b1 _).1 hb1
-      have := (Iff.of_eq (congrFun (congrFun he' m) w)).1 ⟨_, hm, hT⟩
-      exact ⟨.inl u, Sum.liftRel_inl_inl.2 rfl, junc_inl.2 ⟨w, trivial, rfl, w, (Tm.ran_den' ρ e' w w).2 ⟨rfl, m, this⟩, trivial⟩⟩
-    · rintro ⟨t, ht, hh⟩
-      rcases t with u' | ⟨x', v'⟩
-      · obtain ⟨w', -, rfl, b1, hb1, -⟩ := junc_inl.1 hh
-        obtain ⟨rfl, m, hm⟩ := (Tm.ran_den' ρ e' b1 _).1 hb1
-        obtain ⟨v, hv, hvT⟩ := (Iff.of_eq (congrFun (congrFun he' m) b1)).2 hm
-        exact ⟨v, junc_inl.2 ⟨v, trivial, rfl, v, (Tm.ran_den' ρ e v v).2 ⟨rfl, m, hv⟩, trivial⟩, hvT⟩
-      · exact (Sum.not_liftRel_inl_inr ht).elim
-  · constructor
-    · rintro ⟨v', hv, hT⟩
-      obtain ⟨q, hq, hh'⟩ := (Iff.of_eq (congrFun (congrFun hS' (x, v)) w)).1 ⟨v', junc_inr.1 hv, hT⟩
-      exact ⟨.inr q, Sum.liftRel_inr_inr.2 hq, junc_inr.2 hh'⟩
-    · rintro ⟨t, ht, hh⟩
-      rcases t with u' | q
-      · exact (Sum.not_liftRel_inr_inl ht).elim
-      · have hq := (Sum.liftRel_inr_inr (r := 𝟙 Unit) (s := rprodMap (𝟙 E.El) (T.den ρ))).1 ht
-        obtain ⟨v1, hv1, hT1⟩ := (Iff.of_eq (congrFun (congrFun hS' (x, v)) w)).2 ⟨q, hq, junc_inr.1 hh⟩
-        exact ⟨v1, junc_inr.2 hv1, hT1⟩
+  have hS' : S.den ρ ∘r T.den ρ = (Tm.pair (.comp .outl .id) (.comp .outr T)).den ρ ∘r S'.den ρ := hS
+  rw [pairComp_den] at hS'
+  exact foldrDen_fusion_eq (Tm.ran_seed_iff ρ e) (Tm.ran_seed_iff ρ e') he hS'
 
 /-- `F(S) = ⦇[nil, (S×𝟙)cons]⦈ʳ`: the row `mapRow` is the type functor of the list; the seed `nil` behind `uni(1)`, as
     the program elaborates it. -/
@@ -101,27 +114,13 @@ theorem Tm.typeFunctor_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) =
       Tm.den ρ (Tm.foldr (Tm.ran (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.nil : Tm .one (.arr B))))
         (Tm.comp (Tm.pair (.comp .outl S) (.comp .outr .id)) (Tm.prim (rowOf "cons")))) := by
-  have hstep : (Tm.comp (Tm.pair (.comp .outl S) (.comp .outr .id)) (Tm.prim (rowOf "cons") : Tm (.prod B (.arr B)) (.arr B))).den ρ =
-      Core.Rel.rprodMap (S.den ρ) (𝟙 _) ∘r graph fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2 := by
-    have hc : (Tm.prim (rowOf "cons") : Tm (.prod B (.arr B)) (.arr B)).den ρ = graph fun p : Obj.El (.prod B (.arr B)) => p.1 :: p.2 := by
-      show Prim.den (rowOf "cons") _ _ [] = _
-      rw [Prim.den_cons]; funext p q; refine propext ?_
-      simp only [Core.Rel.graph]
-    rw [Tm.den, pairComp_den, hc]; rfl
   have hL : Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) = mapDen (S.den ρ) := by
     simp only [Tm.den, Tm.argDen, Prim.den_mapRow]
   rw [hL]
-  change mapDen (S.den ρ) = foldrDen _ _
-  rw [hstep]
-  refine funext fun xs => funext fun w => propext ?_
-  unfold mapDen
-  refine (foldrDen_congr_inv (I := fun _ => True) (J := fun _ => True) _ _ _ _ ?_ (fun _ _ => trivial)
-    (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ => Iff.rfl) xs (fun _ _ => trivial) w)
-  intro u
-  rw [Tm.ran_seed_iff]
-  show (∃ a, graph (fun _ => ([] : List B.El)) a u) ↔
-    ∃ t, (Tm.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.nil : Tm .one (.arr B))).den ρ t u
-  rw [Tm.uni_one_comp]
+  change mapDen (S.den ρ) = foldrDen _ ((Tm.pair (.comp .outl S) (.comp .outr .id)).den ρ ∘r (Tm.prim (rowOf "cons")).den ρ)
+  rw [pairComp_den, consPrim_den]
+  refine foldrDen_seed _ fun u => ?_
+  rw [Tm.ran_seed_iff, Tm.uni_one_comp]
   simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen]
   exact ⟨fun ⟨_, h⟩ => ⟨(), h⟩, fun ⟨_, h⟩ => ⟨u, h⟩⟩
 
