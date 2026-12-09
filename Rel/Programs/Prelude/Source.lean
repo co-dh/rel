@@ -21,6 +21,7 @@ public import Rel.Lang.Laws.StarLinear
 /-! # The prelude: definitions every program sees (`rel_program … after prelude`), elaborated before it. A program
     that defines one of these names again gets "already defined … in the prelude". -/
 namespace Rel.Programs
+open scoped Rel.Core.Rel
 rel_program prelude where
     obj 1 = {∗}                                   -- the terminal object: its one value
 
@@ -107,19 +108,45 @@ rel_program prelude where
 
     simple(f : A ⟶ B) ≜ f°f ⊑ 𝟙                                   -- f relates each input to at most one output
     theorem meetComm(R : A ⟶ B, S : A ⟶ B) : R ∩ S = S ∩ R by Rel.Lang.Tm.meetComm_den
+    lean theorem meetComm' {α β : Type} (R S : _root_.Rel α β) : R ⊓ S = S ⊓ R := inf_comm R S
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.Tm.meetLe_den
+    lean theorem meetLe' {α β : Type} (R S : _root_.Rel α β) : R ⊓ S ≤ R := inf_le_left
     theorem leJoinL(R : A ⟶ B, S : A ⟶ B) : R ⊑ R ∪ S by Rel.Lang.Tm.leJoinL_den
+    lean theorem leJoinL' {α β : Type} (R S : _root_.Rel α β) : R ≤ R ⊔ S := le_sup_left
     theorem leJoinR(R : A ⟶ B, S : A ⟶ B) : S ⊑ R ∪ S by Rel.Lang.Tm.leJoinR_den
+    lean theorem leJoinR' {α β : Type} (R S : _root_.Rel α β) : S ≤ R ⊔ S := le_sup_right
     theorem juncMono(R : A ⟶ C, R' : A ⟶ C, S : B ⟶ C, S' : B ⟶ C) if R ⊑ R', S ⊑ S' then [R, S] ⊑ [R', S'] by Rel.Lang.Tm.juncMono_den
+    lean theorem juncMono' {α β γ : Type} (R R' : _root_.Rel α γ) (S S' : _root_.Rel β γ) (h1 : R ≤ R') (h2 : S ≤ S') :
+        Core.Rel.junc R S ≤ Core.Rel.junc R' S' := Core.Rel.junc_mono h1 h2
     theorem compMono(T : A ⟶ B, R : B ⟶ D, S : B ⟶ D) if R ⊑ S then T R ⊑ T S by Rel.Lang.Tm.compMono_den
+    lean theorem compMono' {α β γ : Type} (T : _root_.Rel α β) (R S : _root_.Rel β γ) (h : R ≤ S) : T ≫ R ≤ T ≫ S :=
+      Core.Rel.comp_mono le_rfl h
     theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
+    lean theorem idComm' {α β : Type} (R : _root_.Rel α β) : R ≫ 𝟙 β = 𝟙 α ≫ R :=
+      Core.Rel.ext fun a b => ⟨fun ⟨_, h, e⟩ => ⟨a, rfl, e ▸ h⟩, fun ⟨_, e, h⟩ => ⟨b, e ▸ h, rfl⟩⟩
     theorem meetOfLe(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then R ∩ S = R by Rel.Lang.Tm.meet_of_le_den
+    lean theorem meetOfLe' {α β : Type} (R S : _root_.Rel α β) (h : R ≤ S) : R ⊓ S = R := inf_of_le_left h
     theorem domLeId(R : A ⟶ B) : dom(R) ⊑ 𝟙 by Rel.Lang.Tm.dom_le_id_den
+    lean theorem domLeId' {A B : Obj} (R : _root_.Rel A.El B.El) : dom R ≤ 𝟙 A.El :=
+      fun _ _ ⟨_, ⟨h1, _⟩, h2⟩ => h1.trans h2.symm
     theorem domDef(R : A ⟶ B) : dom(R) = 𝟙 ∩ (R R°) by Rel.Lang.Tm.dom_eq_den
+    lean theorem domDef' {A B : Obj} (R : _root_.Rel A.El B.El) : dom R = 𝟙 A.El ⊓ (R ≫ R°) :=
+      Core.Rel.ext fun a b => ⟨fun ⟨⟨_, y⟩, ⟨h1, hr⟩, h2⟩ => by subst h1 h2; exact ⟨rfl, y, hr, hr⟩,
+        fun ⟨e, c, hr, _⟩ => ⟨(a, c), ⟨rfl, hr⟩, e.symm⟩⟩
     theorem domLeRecip(R : A ⟶ B) : dom(R) ⊑ R R° by Rel.Lang.Tm.dom_le_recip_den
+    lean theorem domLeRecip' {A B : Obj} (R : _root_.Rel A.El B.El) : dom R ≤ R ≫ R° :=
+      (domDef' R).le.trans inf_le_right
     theorem domComp(R : A ⟶ B, S : B ⟶ C) : dom(R S) ⊑ dom(R) by Rel.Lang.Tm.dom_comp_le_den
+    lean theorem domComp' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) : dom (R ≫ S) ≤ dom R :=
+      fun _ _ ⟨p, ⟨h1, c, hr, _⟩, h2⟩ => ⟨(p.1, c), ⟨h1, hr⟩, h2⟩
     theorem entireOfIdLe(R : A ⟶ A) if 𝟙 ⊑ R then dom(R) = 𝟙 by Rel.Lang.Tm.entire_of_id_le_den
+    lean theorem entireOfIdLe' {A : Obj} (R : _root_.Rel A.El A.El) (h : 𝟙 A.El ≤ R) : dom R = 𝟙 A.El :=
+      le_antisymm (domLeId' R) fun a _ e => ⟨(a, a), ⟨rfl, h a a rfl⟩, e.symm⟩
     theorem domCompDom(R : A ⟶ B, S : B ⟶ C) : dom(R S) = dom(R dom(S)) by Rel.Lang.Tm.dom_comp_dom_den
+    lean theorem domCompDom' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) :
+        dom (R ≫ S) = dom (R ≫ dom S) :=
+      Core.Rel.ext fun _ _ => ⟨fun ⟨p, ⟨h1, c, hr, hs⟩, h2⟩ => ⟨(p.1, c), ⟨h1, c, hr, (c, p.2), ⟨rfl, hs⟩, rfl⟩, h2⟩,
+        fun ⟨p, ⟨h1, c, hr, q, ⟨_, hs⟩, _⟩, h2⟩ => ⟨(p.1, q.2), ⟨h1, c, hr, hs⟩, h2⟩⟩
     theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.setAbsorption_den
     theorem lamEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R by Rel.Lang.Tm.lam_eps_eq_den
     theorem lamIdDom : dom(Λ(𝟙)) = 𝟙 by Rel.Lang.Tm.dom_lam_id_den
