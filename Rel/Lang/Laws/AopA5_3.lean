@@ -36,6 +36,14 @@ theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : _root_.Rel α β)
 
 end core
 
+/-- `Λ([R,S]) = [Λ(R), Λ(S)]`: a point of `A + B` has the image list of its own arm. -/
+theorem lamDen_junc {A B C : Obj} (R : _root_.Rel A.El C.El) (S : _root_.Rel B.El C.El) :
+    lamDen (A := .sum A B) (Core.Rel.junc R S) = Core.Rel.junc (lamDen R) (lamDen S) :=
+  Core.Rel.ext fun x g => by
+    cases x with
+    | inl a => rw [junc_inl, lamDen_iff, lamDen_iff]; simp [junc_inl]
+    | inr b => rw [junc_inr, lamDen_iff, lamDen_iff]; simp [junc_inr]
+
 theorem Tm.junc_comp_den {A B C D : Obj} {R : Tm A C} {S : Tm B C} {Z : Tm C D} (ρ : Val) :
     (Tm.comp (Tm.junc R S) Z).den ρ = (Tm.junc (Tm.comp R Z) (Tm.comp S Z)).den ρ := by
   simp only [Tm.den, Core.Rel.union_comp, Relation.comp_assoc]
@@ -92,11 +100,7 @@ theorem Tm.junc_recip_junc_den {A B D E : Obj} {U : Tm A D} {V : Tm B D} {R : Tm
 
 theorem Tm.Λ_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     (Tm.junc R S).setLam.den ρ = (Tm.junc R.setLam S.setLam).den ρ := by
-  have e : (Tm.lam (Tm.junc R S)).den ρ = (Tm.junc (Tm.lam R) (Tm.lam S)).den ρ := Core.Rel.ext fun x g => by
-    change lamDen (A := .sum A B) (B := C) (Core.Rel.junc (R.den ρ) (S.den ρ)) x g ↔ Core.Rel.junc (lamDen (R.den ρ)) (lamDen (S.den ρ)) x g
-    cases x with
-    | inl a => rw [junc_inl, lamDen_iff, lamDen_iff]; simp [junc_inl]
-    | inr b => rw [junc_inr, lamDen_iff, lamDen_iff]; simp [junc_inr]
+  have e : (Tm.lam (Tm.junc R S)).den ρ = (Tm.junc (Tm.lam R) (Tm.lam S)).den ρ := lamDen_junc (R.den ρ) (S.den ρ)
   simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
   rw [e, Core.Rel.union_comp, Relation.comp_assoc, Relation.comp_assoc]
 

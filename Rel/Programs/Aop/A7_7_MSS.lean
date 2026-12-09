@@ -40,6 +40,14 @@ rel_program aopA7_7_MSS where
       Rel.Lang.estMap_den P TQ hs
     -- Freyd.Alg.RelSet.MSS.mss_step, 07-optimisation.typ:810: Λ([zero, S]) est(≥) = [zero, Λ(S) est(≥)]; S = ⊤zero ∪ plus gives ⊕ = Λ(S) est(≥)
     theorem mssStep(e : 1 ⟶ B, S : D×B ⟶ B, Q : B ⟶ B) if e°e ⊑ 𝟙 then Λ([e, S]) elems est(Q) = [e, Λ(S) elems est(Q)] by Rel.Lang.Tm.mssStep_den
+    lean theorem mssStep' {D B : Obj} (e : _root_.Rel Unit B.El) (S : _root_.Rel (D.prod B).El B.El)
+        (TQ : _root_.Rel (B.prod B).El (B.prod B).El) (hs : e° ≫ e ≤ 𝟙 B.El) :
+        Rel.Lang.lamDen (A := Obj.one.sum (D.prod B)) (B := Obj.one.sum (D.prod B)) (𝟙 _) ≫
+            Rel.Lang.EDen (B := B) (Core.Rel.junc e S) ≫ Rel.Lang.estDen TQ =
+          Core.Rel.junc e (Rel.Lang.lamDen (A := D.prod B) (B := D.prod B) (𝟙 _) ≫ Rel.Lang.EDen (B := B) S ≫
+            Rel.Lang.estDen TQ) := by
+      rw [← Relation.comp_assoc, ← Relation.comp_assoc, Rel.Lang.lamDen_id_EDen, Rel.Lang.lamDen_id_EDen]
+      exact Rel.Lang.mssStep_core e S TQ hs
     -- Freyd.Alg.RelSet.MSS.cons_comp_sum, 07-optimisation.typ:732: cons sum = (𝟙×sum) plus, at the right fold sum = ⦇e, P⦈ʳ
     -- (the prelude's left-fold `sum` agrees with it only where the bounded sums do not overflow)
     theorem consCompSum(e : 1 ⟶ B, P : A×B ⟶ B) : cons ⦇e, P⦈ʳ = ⟨π₁,π₂⦇e, P⦈ʳ⟩ P by Rel.Lang.Tm.consCompSum_den
@@ -53,6 +61,18 @@ rel_program aopA7_7_MSS where
     -- Freyd.Alg.RelSet.MSS.prefAlg_comp_sum, 07-optimisation.typ:748: [nil, ⊤nil ∪ cons] sum = F(sum) [zero, ⊤zero ∪ plus],
     -- F(X)[e,S] = [e, ⟨π₁,π₂X⟩ S]; for any entire X with sum's two equations nil X = e and cons X = ⟨π₁,π₂X⟩ P
     theorem prefAlgCompSum(X : [A] ⟶ B, e : 1 ⟶ B, P : A×B ⟶ B) if nil X = e, cons X = ⟨π₁,π₂X⟩ P, dom(X) = 𝟙 then [nil, ⊤nil ∪ cons] X = [e, ⟨π₁,π₂X⟩ (⊤e ∪ P)] by Rel.Lang.Tm.prefAlgCompSum_den
+    lean theorem prefAlgCompSum' {A B : Obj} (X : _root_.Rel (List A.El) B.El) (e : _root_.Rel Unit B.El)
+        (P : _root_.Rel (A.prod B).El B.El) (h1 : Core.Rel.graph (fun _ : Unit => ([] : List A.El)) ≫ X = e)
+        (h2 : Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ≫ X =
+          Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ X) ≫ P)
+        (h3 : dom (X0 := A.arr) (X1 := B) X = 𝟙 _) :
+        Core.Rel.junc (Core.Rel.graph (fun _ : Unit => ([] : List A.El)))
+            ((⊤ : _root_.Rel (A.El × List A.El) Unit) ≫ Core.Rel.graph (fun _ : Unit => ([] : List A.El)) ⊔
+              Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2)) ≫ X =
+          Core.Rel.junc e (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ X) ≫
+            ((⊤ : _root_.Rel (A.El × B.El) Unit) ≫ e ⊔ P)) := by
+      have h := h3.ge; rw [domDef'] at h
+      exact Rel.Lang.prefAlgCompSum_core _ _ X e P h1 h2 (le_inf_iff.1 h).2
 
 -- ported by `Rel/Programs/Mss.lean`: mss_shape (07-optimisation.typ:699) is `mss.proof.toShape`; mss_greedy (:833) is `mss.proof.greedyFold`; mss_prefix_sum (:756) is `mss.proof.toFused`
 -- not ported: mss_eq_scan (07-optimisation.typ:682): `语法缺` in freyd; it is `mss.toScan`, owed to Mss.lean (proved there by another agent)
