@@ -101,7 +101,8 @@ theorem fusion (h₁ : F 𝟙 R ≤ al ≫ R ≫ al°) (h₂ : R ≫ R ≤ R) : 
 - 律是 `Core.Rel` 上的 Lean 定理；律的前提是定理的参数，引用写 `law args h`。
 
 == 证明怎么写
-- 证明就是 Lean 证明，没有限制：calc、`rw`、`grw`、`simp`、任何 tactic，不必照书逐步。一步失败，错误就是 Lean 的错误。
+- 目标是能跟着 AOP 书写证明，但不必一模一样：calc 的主要几步对应书上的步骤，书上一步在 Lean 里可以拆开或合并。
+- 书上不写的部分（结合律、展开定义、上下文里的单调性）交给 Lean：`simp`、`grw`、`gcongr`、任何 tactic。一步失败，错误就是 Lean 的错误。
 - 设计要提供的是证明用得上的东西：`Core.Rel` 上的律、每个定义的 `d.rel`、函子的单调性（`@[gcongr]`），使 `grw` 能在上下文里用 `⊑` 律。
 
 == 证明怎么连到运行的程序（决定 F）
