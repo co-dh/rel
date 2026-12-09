@@ -12,6 +12,8 @@ the fold's defining equation `α ⦇h⦈ = N(⦇h⦈) h` (`Tm.cata_cancel_den`);
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude Rel.Programs.aopA5_3 in
 rel_program aopA2_6 where
     obj N(X) = 1 + X
@@ -26,6 +28,15 @@ rel_program aopA2_6 where
     theorem addAlg(m : 1 ⟶ T) : α(N(T), T) addN(m) = N(addN(m)) [m, suc] by Rel.Lang.Tm.cata_cancel_den
     theorem evenAlg : α(N(T), T) even = N(even) [{(∗,t)}, flip] by Rel.Lang.Tm.cata_cancel_den
     theorem geqAlg : α(N(T), T) geq = N(geq) [zer, 𝟙 ∪ suc] by Rel.Lang.Tm.cata_cancel_den
+    -- `N(X) = [inl, X inr]`; `evenAlg` reads the literal `{(∗,t)}` on its right side, no Lean name, so it has no `lean` row
+    lean theorem addAlg' (m : _root_.Rel Unit _) :
+        Rel.Lang.PF.alphaDen _ ≫ aopA2_6.addN.rel m =
+          Core.Rel.junc Core.Rel.inl (aopA2_6.addN.rel m ≫ Core.Rel.inr) ≫ Core.Rel.junc m aopA2_6.suc.rel := by
+      delta aopA2_6.addN.rel; exact Rel.Lang.PF.alphaDen_mu _ fun _ _ h => by gcongr
+    lean theorem geqAlg' :
+        Rel.Lang.PF.alphaDen _ ≫ aopA2_6.geq.rel =
+          Core.Rel.junc Core.Rel.inl (aopA2_6.geq.rel ≫ Core.Rel.inr) ≫ Core.Rel.junc aopA2_6.zer.rel (Eq ⊔ aopA2_6.suc.rel) := by
+      delta aopA2_6.geq.rel; exact Rel.Lang.PF.alphaDen_mu _ fun _ _ h => by gcongr
 
     -- the book's `plus m zero = m`, `plus m (succ n) = succ (plus m n)`: `addAlg` on each summand of `N(T)`
     theorem addZer(m : 1 ⟶ T) : zer addN(m) = m := calc
@@ -55,6 +66,14 @@ rel_program aopA2_6 where
       addN(m) inr [m, suc]
         = := u2Junc(m, suc)
       addN(m) suc
+    lean theorem addZer' (m : _root_.Rel Unit _) : aopA2_6.zer.rel ≫ aopA2_6.addN.rel m = m := by
+      show (Core.Rel.inl ≫ _) ≫ _ = _
+      rw [Relation.comp_assoc, aopA2_6.addAlg', ← Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inl_junc]
+    lean theorem addSuc' (m : _root_.Rel Unit _) :
+        aopA2_6.suc.rel ≫ aopA2_6.addN.rel m = aopA2_6.addN.rel m ≫ aopA2_6.suc.rel := by
+      show (Core.Rel.inr ≫ _) ≫ _ = _
+      rw [Relation.comp_assoc, aopA2_6.addAlg', ← Relation.comp_assoc, Core.Rel.inr_junc, Relation.comp_assoc,
+        Core.Rel.inr_junc]
 
     -- `even zero = true`, `even (succ n) = not (even n)`
     theorem evenZer : zer even = {(∗,t)} := calc
@@ -84,6 +103,14 @@ rel_program aopA2_6 where
       even inr [{(∗,t)}, flip]
         = := u2Junc({(∗,t)}, flip)
       even flip
+    -- `evenZer` ends in the literal `{(∗,t)}`: no `lean` row; `evenSuc'` unfolds `even` past it
+    lean theorem evenSuc' : aopA2_6.suc.rel ≫ aopA2_6.even.rel = aopA2_6.even.rel ≫ aopA2_6.flip.rel := by
+      show (Core.Rel.inr ≫ _) ≫ _ = _
+      delta aopA2_6.even.rel
+      rw [Relation.comp_assoc, Rel.Lang.PF.alphaDen_mu _ fun _ _ h => by gcongr]
+      -- `even`'s spelling has `[R,S]` unfolded to `inl° R ⊔ inr° S`; fold it back to cancel `inr`
+      change Core.Rel.inr ≫ (Core.Rel.junc Core.Rel.inl (_ ≫ Core.Rel.inr) ≫ Core.Rel.junc _ _) = _
+      rw [← Relation.comp_assoc, Core.Rel.inr_junc, Relation.comp_assoc, Core.Rel.inr_junc]
 
     -- `0 ≥ n` iff `n = 0`; `suc m ≥ n` iff `m ≥ k` and `n` is `k` or `suc k`
     theorem geqZer : zer geq = zer := calc
@@ -113,5 +140,12 @@ rel_program aopA2_6 where
       geq inr [zer, 𝟙 ∪ suc]
         = := u2Junc(zer, 𝟙 ∪ suc)
       geq (𝟙 ∪ suc)
+    lean theorem geqZer' : aopA2_6.zer.rel ≫ aopA2_6.geq.rel = aopA2_6.zer.rel := by
+      show (Core.Rel.inl ≫ _) ≫ _ = _
+      rw [Relation.comp_assoc, aopA2_6.geqAlg', ← Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inl_junc]
+    lean theorem geqSuc' : aopA2_6.suc.rel ≫ aopA2_6.geq.rel = aopA2_6.geq.rel ≫ (Eq ⊔ aopA2_6.suc.rel) := by
+      show (Core.Rel.inr ≫ _) ≫ _ = _
+      rw [Relation.comp_assoc, aopA2_6.geqAlg', ← Relation.comp_assoc, Core.Rel.inr_junc, Relation.comp_assoc,
+        Core.Rel.inr_junc]
 
 end Rel.Programs
