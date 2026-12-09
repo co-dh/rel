@@ -1135,6 +1135,12 @@ def runTacText (g : MVarId) (tac : String) : TermElabM (Except String (List MVar
     left is read again and closed by `rfl` at default transparency. The proof and the variant that closed, else why. -/
 def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
     TermElabM (Except String (Lean.Expr × String)) := do
+  -- a citation's open objects (metavariables only a match assigns) as locals while the law is read: simp does not
+  -- rewrite at a metavariable object (`Prim.den` of a row stays its `Prim.mk` literal), and does at a local
+  let law ← instantiateMVars law
+  let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
+  Meta.withLocalDeclsDND (ms.map fun _ => (`o, mkConst ``Rel.Obj)) fun os => do
+  let law := law.replace fun | .mvar v => (ms.findIdx? (· == v)).bind (os[·]?) | _ => none
   let read (p : Lean.Expr) : TermElabM Lean.Expr := do
     let r ← denSimp m (← instantiateMVars (← Meta.inferType p))
     r.proof?.elim (pure p) (Meta.mkEqMP · p)
@@ -1188,7 +1194,7 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
       | some (l, r) =>
         let pat := if rev then r else l
         if pat.getAppFn.isMVar then pure false
-        else return (← Meta.withTransparency .instances (kabstract rg.expr pat)).hasLooseBVars
+        else return (← Meta.withTransparency .instances (Meta.kabstract rg.expr pat)).hasLooseBVars
     s.restore
     pure ok
   -- each attempt under its own budget, so failures cannot spend the theorem's
@@ -1204,6 +1210,8 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
       | 1 => conv.mapM fun c => return ("conv", ← read c)
       | _ => (bases[i - 2]?).bindM fun (k, p) => return (← chain p).map (s!"{k}·Z", ·)
     let some (k, p) := v | continue
+    -- the open objects back as the law's binders, which `rw` instantiates from the step
+    let p ← Meta.mkLambdaFVars os p
     if i < 2 then bases := bases.push (k, p)
     for (tac, rev) in (if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw [h]", false)]) do
       unless ← occurs p rev do
@@ -1212,9 +1220,10 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
       let s ← saveState
       let g ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr
       let (_, g') ← (← g.mvarId!.assert `h (← Meta.inferType p) p).intro1P
-      match ← bounded (do match ← runTacText g' tac with
+      let att : TermElabM (Except String (Bool × List MVarId)) := do match ← runTacText g' tac with
           | .error e => pure (.error e)
-          | .ok gs => pure (.ok (← gs.allM closeNorm, gs))) with
+          | .ok gs => pure (.ok (← gs.allM closeNorm, gs))
+      match ← bounded att with
       | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}): {e.take 400}"
       | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k}"
       | .ok (.ok (false, gs)) =>
