@@ -1302,13 +1302,209 @@ theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ i ∈ t
 
 /-! ### Substitution -/
 
+/-- A substitution: the term `σ k A B` for the variable `k` read at `A ⟶ B`; `none` keeps the variable. -/
+abbrev Subst := (k : Nat) → (A B : Obj) → Option (Tm A B)
 
+/-- `σ` under a binder of `k`, where `k` is the binder's. -/
+def Subst.erase (σ : Subst) (k : Nat) : Subst := fun j A B => if j = k then none else σ j A B
 
+/-- The valuation `σ` reads under `ρ`: a substituted variable its term's meaning, any other `ρ`'s. -/
+noncomputable def Subst.den (σ : Subst) (ρ : Val) : Val := fun j A B => match σ j A B with
+  | some x => x.den ρ
+  | none => ρ j A B
 
+/-- A call's arguments `xs` for its variables `ks`, one for one, as `Val.args` binds their meanings: at other objects,
+    and for every other variable, `𝟘`, since a call's body reads no variable of its caller. -/
+def Subst.args : List Nat → List ((C D : Obj) × Tm C D) → Subst
+  | k :: ks, ⟨C, D, x⟩ :: xs => fun j A B =>
+    if j = k then some (if h : C = A ∧ D = B then h.1 ▸ h.2 ▸ x else .zero) else Subst.args ks xs j A B
+  | [], _ => fun _ _ _ => some .zero
+  | _ :: _, [] => fun _ _ _ => some .zero
 
+/-- The variables the binders (`μ`, `ν`, `hylo`) of `t` bind, a call's body (closed) not read. -/
+def Tm.bv : {A B : Obj} → Tm A B → List Nat
+  | _, _, .top V | _, _, .conv V | _, _, .lam V => V.bv
+  | _, _, .comp R S => R.bv ++ S.bv
+  | _, _, .meet R S | _, _, .join R S | _, _, .diff R S => R.bv ++ S.bv
+  | _, _, .pair R S => R.bv ++ S.bv
+  | _, _, .ldiv R S U V => R.bv ++ S.bv ++ U.bv ++ V.bv
+  | _, _, .rdiv R S U V => R.bv ++ S.bv ++ U.bv ++ V.bv
+  | _, _, .foldr e S => e.bv ++ S.bv
+  | _, _, .fold e S => e.bv ++ S.bv
+  | _, _, .arg g x => g.bv ++ x.bv
+  | _, _, .nu k S b => k :: (S.bv ++ b.bv)
+  | _, _, .mu k _ _ b => k :: b.bv
+  | _, _, .hylo k _ b => k :: b.bv
+  -- every leaf listed, as `Tm.fv` lists them
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .var _
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => []
 
+/-- `t` with each variable `k` at `A ⟶ B` replaced by `σ k A B` where that is `some`: a binder keeps its own variable,
+    a call's body (closed) is kept. `hd`: `t` is a spine (`Tm.argDen`), where a variable stays, since a spine headed by a
+    variable means `𝟘`. -/
+def Tm.subst (σ : Subst) (hd : Bool) : {A B : Obj} → Tm A B → Tm A B
+  | _, _, .var k => if hd then .var k else (σ k _ _).getD (.var k)
+  | _, _, .top V => .top (V.subst σ false)
+  | _, _, .comp R S => .comp (R.subst σ false) (S.subst σ false)
+  | _, _, .conv R => .conv (R.subst σ hd)
+  | _, _, .meet R S => .meet (R.subst σ false) (S.subst σ false)
+  | _, _, .join R S => .join (R.subst σ false) (S.subst σ false)
+  | _, _, .diff R S => .diff (R.subst σ false) (S.subst σ false)
+  | _, _, .ldiv R S U V => .ldiv (R.subst σ false) (S.subst σ false) (U.subst σ false) (V.subst σ false)
+  | _, _, .rdiv R S U V => .rdiv (R.subst σ false) (S.subst σ false) (U.subst σ false) (V.subst σ false)
+  | _, _, .pair R S => .pair (R.subst σ false) (S.subst σ false)
+  | _, _, .lam R => .lam (R.subst σ false)
+  | _, _, .foldr e S => .foldr (e.subst σ false) (S.subst σ false)
+  | _, _, .fold e S => .fold (e.subst σ false) (S.subst σ false)
+  | _, _, .arg f x => .arg (f.subst σ true) (x.subst σ false)
+  | _, _, .nu k S b => .nu k (S.subst σ false) (b.subst (σ.erase k) false)
+  | _, _, .mu k w n b => .mu k w n (b.subst (σ.erase k) false)
+  | _, _, .hylo k w b => .hylo k w (b.subst (σ.erase k) false)
+  | _, _, t@(.val _) | _, _, t@(.uni _) | _, _, t@.zero | _, _, t@.id | _, _, t@.outl | _, _, t@.outr
+  | _, _, t@.mem | _, _, t@.inl | _, _, t@.inr | _, _, t@(.alpha ..) | _, _, t@(.prim _) | _, _, t@(.call ..) => t
 
+/-- **Substitution**: `t` with `σ` put for its variables means `t` under the valuation `σ` reads, where no term of `σ`
+    reads a variable a binder of `t` binds. -/
+theorem Tm.den_subst {A B : Obj} (t : Tm A B) : ∀ (σ : Subst) (ρ ρ' : Val),
+    (∀ j C D x, σ j C D = some x → ∀ i ∈ x.fv, i ∉ t.bv) → (∀ i ∈ t.fv, σ.den ρ i = ρ' i) →
+    (t.subst σ false).den ρ = t.den ρ' ∧ ∀ ss, (t.subst σ true).argDen ρ ss = t.argDen ρ' ss := by
+  induction t with
+  | @var A' B' k =>
+    intro σ ρ ρ' _ h
+    refine ⟨?_, fun _ => rfl⟩
+    have e := congrFun (congrFun (h k (by simp [Tm.fv])) A') B'
+    simp only [Subst.den] at e
+    simp only [Tm.subst, Bool.false_eq_true, ↓reduceIte]
+    cases hs : σ k A' B' with
+    | none => simp only [hs] at e; simp only [Option.getD_none, Tm.den]; exact e
+    | some x => simp only [hs] at e; simp only [Option.getD_some]; exact e
+  | top V ih | lam V ih =>
+    intro σ ρ ρ' hσ h
+    exact ⟨by simp only [Tm.subst, Tm.den, (ih σ ρ ρ' (fun j C D x hx i hi hb => hσ j C D x hx i hi
+      (by simp [Tm.bv, hb])) fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
+  | comp R S ihR ihS | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS
+  | foldr R S ihR ihS | fold R S ihR ihS =>
+    intro σ ρ ρ' hσ h
+    exact ⟨by simp only [Tm.subst, Tm.den,
+      (ihR σ ρ ρ' (fun j C D x hx i hi hb => hσ j C D x hx i hi (by simp [Tm.bv, hb]))
+        fun i hi => h i (by simp [Tm.fv, hi])).1,
+      (ihS σ ρ ρ' (fun j C D x hx i hi hb => hσ j C D x hx i hi (by simp [Tm.bv, hb]))
+        fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
+  | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
+    intro σ ρ ρ' hσ h
+    have g : ∀ {X Y : Obj} (u : Tm X Y), (∀ i ∈ u.bv, i ∈ R.bv ++ S.bv ++ U.bv ++ V.bv) →
+        (∀ i ∈ u.fv, i ∈ R.fv ++ S.fv ++ U.fv ++ V.fv) →
+        (∀ (σ : Subst) (ρ ρ' : Val), (∀ j C D x, σ j C D = some x → ∀ i ∈ x.fv, i ∉ u.bv) →
+          (∀ i ∈ u.fv, σ.den ρ i = ρ' i) →
+          (u.subst σ false).den ρ = u.den ρ' ∧ ∀ ss, (u.subst σ true).argDen ρ ss = u.argDen ρ' ss) →
+        (u.subst σ false).den ρ = u.den ρ' := fun u hb hf ih =>
+      (ih σ ρ ρ' (fun j C D x hx i hi hb' => hσ j C D x hx i hi (by simpa [Tm.bv] using hb i hb'))
+        fun i hi => h i (by simpa [Tm.fv] using hf i hi)).1
+    exact ⟨by simp only [Tm.subst, Tm.den, g R (fun i hi => by simp [hi]) (fun i hi => by simp [hi]) ihR,
+      g S (fun i hi => by simp [hi]) (fun i hi => by simp [hi]) ihS, g U (fun i hi => by simp [hi])
+      (fun i hi => by simp [hi]) ihU, g V (fun i hi => by simp [hi]) (fun i hi => by simp [hi]) ihV], fun _ => rfl⟩
+  | arg f x ihf ihx =>
+    intro σ ρ ρ' hσ h
+    have hx := (ihx σ ρ ρ' (fun j C D y hy i hi hb => hσ j C D y hy i hi (by simp [Tm.bv, hb]))
+      fun i hi => h i (by simp [Tm.fv, hi])).1
+    have hf := (ihf σ ρ ρ' (fun j C D y hy i hi hb => hσ j C D y hy i hi (by simp [Tm.bv, hb]))
+      fun i hi => h i (by simp [Tm.fv, hi])).2
+    exact ⟨by simp only [Tm.subst, Tm.den, hx, hf], fun _ => by simp only [Tm.subst, Tm.argDen, hx, hf]⟩
+  | conv R ih =>
+    intro σ ρ ρ' hσ h
+    have e := ih σ ρ ρ' (fun j C D x hx i hi hb => hσ j C D x hx i hi (by simp [Tm.bv, hb]))
+      fun i hi => h i (by simp [Tm.fv, hi])
+    exact ⟨by simp only [Tm.subst, Tm.den, e.1], fun ss => by simp only [Tm.subst, Tm.argDen, e.2 ss]⟩
+  | nu k S b ihS ih =>
+    intro σ ρ ρ' hσ h
+    refine ⟨?_, fun _ => rfl⟩
+    simp only [Tm.subst, Tm.den, (ihS σ ρ ρ' (fun j C D x hx i hi hb => hσ j C D x hx i hi (by simp [Tm.bv, hb]))
+      fun i hi => h i (by simp [Tm.fv, hi])).1]
+    congr 1; funext X; congr 1
+    refine (ih (σ.erase k) _ _ (fun j C D x hx i hi hb => ?_) fun i hi => ?_).1
+    · simp only [Subst.erase] at hx; split at hx
+      · cases hx
+      · exact hσ j C D x hx i hi (by simp [Tm.bv, hb])
+    · exact Subst.den_erase hσ (by simp [Tm.bv]) (fun i hi e => h i (by simp [Tm.fv, hi, e])) i hi
+  | mu k _ _ b ih | hylo k _ b ih =>
+    intro σ ρ ρ' hσ h
+    refine ⟨?_, fun _ => rfl⟩
+    simp only [Tm.subst, Tm.den]
+    congr 1; funext X
+    refine (ih (σ.erase k) _ _ (fun j C D x hx i hi hb => ?_) fun i hi => ?_).1
+    · simp only [Subst.erase] at hx; split at hx
+      · cases hx
+      · exact hσ j C D x hx i hi (by simp [Tm.bv, hb])
+    · exact Subst.den_erase hσ (by simp [Tm.bv]) (fun i hi e => h i (by simp [Tm.fv, hi, e])) i hi
+  | _ => intro σ ρ ρ' _ _; exact ⟨rfl, fun _ => rfl⟩
+where
+  /-- Under a binder of `k` (`k ∈ bs`, the binders no term of `σ` reads), `σ.erase k` read under `ρ.bind k X` is
+      `ρ'.bind k X` wherever `σ` read under `ρ` is `ρ'`. -/
+  Subst.den_erase {σ : Subst} {ρ ρ' : Val} {k : Nat} {bs : List Nat} {E F : Obj} {X : _root_.Rel (Obj.El E) (Obj.El F)}
+      (hσ : ∀ j C D x, σ j C D = some x → ∀ i ∈ x.fv, i ∉ bs) (hk : k ∈ bs)
+      {fs : List Nat} (h : ∀ i ∈ fs, i ≠ k → σ.den ρ i = ρ' i) :
+      ∀ i ∈ fs, (σ.erase k).den (ρ.bind k X) i = (ρ'.bind k X) i := by
+    intro i hf
+    funext C D
+    by_cases e : i = k
+    · subst e; simp only [Subst.den, Subst.erase, ite_true]; exact congrFun (congrFun Val.bind_same C) D
+    · have hi := congrFun (congrFun (h i hf e) C) D
+      simp only [Subst.den, Subst.erase, e, ite_false] at hi ⊢
+      rw [Val.bind_ne (ρ := ρ') e, ← hi]
+      cases hs : σ i C D with
+      | none => simp only [Val.bind_ne e]
+      | some x => exact (x.den_congr _ _ fun j hj => Val.bind_ne fun ejk => hσ i C D x hs j hj (by subst ejk; exact hk)).1
 
+/-- A spine `f` given the arguments `xs` (`Elab.callNode`'s fold) means `f` given their meanings first. -/
+theorem Tm.argDen_spine {A B : Obj} (ρ : Val) (xs : List ((C D : Obj) × Tm C D)) : ∀ (f : Tm A B) (ss : List Sem),
+    (xs.foldl (fun f x => .arg f x.2.2) f).argDen ρ ss = f.argDen ρ (xs.map (fun x => ⟨_, _, x.2.2.den ρ⟩) ++ ss) := by
+  induction xs with
+  | nil => intro f ss; rfl
+  | cons x xs ih => intro f ss; rw [List.foldl_cons, ih]; rfl
+
+theorem Subst.args_fv : ∀ (ks : List Nat) (xs : List ((C D : Obj) × Tm C D)) j A B x, Subst.args ks xs j A B = some x →
+    ∀ i ∈ x.fv, ∃ y ∈ xs, i ∈ y.2.2.fv
+  | k :: ks, ⟨C, D, y⟩ :: xs, j, A, B, x, hx, i, hi => by
+    simp only [Subst.args] at hx
+    split at hx
+    · cases hx
+      split at hi
+      · rename_i h; obtain ⟨rfl, rfl⟩ := h; exact ⟨⟨C, D, y⟩, List.mem_cons_self, hi⟩
+      · simp [Tm.fv] at hi
+    · obtain ⟨y', hy', hi'⟩ := Subst.args_fv ks xs j A B x hx i hi
+      exact ⟨y', List.mem_cons_of_mem _ hy', hi'⟩
+  | [], _, _, _, _, x, hx, i, hi => by simp only [Subst.args, Option.some.injEq] at hx; subst hx; simp [Tm.fv] at hi
+  | _ :: _, [], _, _, _, x, hx, i, hi => by simp only [Subst.args, Option.some.injEq] at hx; subst hx; simp [Tm.fv] at hi
+
+theorem Subst.den_args (ρ : Val) : ∀ (ks : List Nat) (xs : List ((C D : Obj) × Tm C D)),
+    (Subst.args ks xs).den ρ = Val.args ks (xs.map fun x => ⟨_, _, x.2.2.den ρ⟩)
+  | k :: ks, ⟨C, D, y⟩ :: xs => by
+    funext j A B
+    by_cases e : j = k
+    · subst e
+      simp only [Subst.den, Subst.args, ite_true, List.map_cons, Val.args, Val.bind]
+      by_cases h : C = A ∧ D = B
+      · obtain ⟨rfl, rfl⟩ := h; simp
+      · simp only [dif_neg h, Tm.den]
+    · have := congrFun (congrFun (congrFun (Subst.den_args ρ ks xs) j) A) B
+      simp only [Subst.den, Subst.args, e, ite_false, List.map_cons, Val.args, Val.bind] at this ⊢
+      exact this
+  | [], _ => by funext j A B; simp [Subst.den, Subst.args, Val.args, Val.empty, Tm.den]
+  | _ :: _, [] => by funext j A B; simp [Subst.den, Subst.args, Val.args, Val.empty, Tm.den]
+
+/-- **A call means its body with its arguments put for its variables** (`Tm.subst`): `c(xs)`, as `Elab.callNode`
+    builds it, and its expansion read one relation, where no argument reads a variable a binder of the body binds. -/
+theorem Tm.den_call {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B)
+    (xs : List ((C D : Obj) × Tm C D)) (ρ : Val) (h : ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv) :
+    (xs.foldl (fun f x => .arg f x.2.2) (Tm.call ks c cv os b)).den ρ = (b.subst (Subst.args ks xs) false).den ρ := by
+  rw [(b.den_subst _ ρ _ (fun j C D x hx i hi => let ⟨y, hy, hi'⟩ := Subst.args_fv ks xs j C D x hx i hi; h y hy i hi')
+    fun i _ => by rw [Subst.den_args]).1]
+  clear h
+  obtain rfl | ⟨ys, x, rfl⟩ := xs.eq_nil_or_concat
+  · rfl
+  · simp only [List.concat_eq_append, List.foldl_append, List.foldl_cons, List.foldl_nil, Tm.den, Tm.argDen_spine,
+      Tm.argDen, List.map_append,
+      List.map_cons, List.map_nil]
 
 /-! ### Monotoneity -/
 
