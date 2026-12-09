@@ -139,6 +139,7 @@ rel_program prelude where
     theorem pConv(R : A ⟶ B) : P(R°) = P(R)° by Rel.Lang.Tm.pConv_den
     theorem pMap(f : A ⟶ B) if f° f ⊑ 𝟙, 𝟙 ⊑ f f° then P(f) = E(f) by Rel.Lang.Tm.setPMap_den
     theorem pId : P(𝟙) = 𝟙 by Rel.Lang.Tm.pId_den
+    theorem lamUnionDom(R : A ⟶ B, S : A ⟶ B) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R ∪ S)) = 𝟙 by Rel.Lang.Tm.setLamTotalUnion_den
 
 end Rel.Programs
 

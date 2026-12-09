@@ -96,22 +96,24 @@ theorem Tm.rotMoves_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.a
     Tm.den ρ (((Tm.upCall B os).join .id).join (Tm.downCall B os)) xs ys ↔ RotMoves xs ys := by
   simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Tm.upCall_den, Tm.downCall_den, RotMoves, or_assoc]
 
-/-- **`movesTotal`**: `Λ(up ∪ 𝟙 ∪ down)` is total, its image within three arrays (`lamDen_total`); the premise
-    `dom(Λ(ψ)) = 𝟙` of `lamLax` at `moves`. -/
-theorem Tm.movesTotal_den {A : Obj} {os : List Obj} (ρ : Val) :
-    (Tm.dom ((((Tm.upCall A os).join .id).join (Tm.downCall A os)).lam.toSet)).den ρ = (Tm.id (A := .arr A)).den ρ := by
-  rw [Tm.dom_den]
-  funext xs ys
-  refine propext ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
-  obtain ⟨zs, hz⟩ := lamDen_total _ xs [xs, xs.tail ++ xs.take 1, xs.reverse.take 1 ++ xs.dropLast]
-    (fun b hb => by rcases (Tm.rotMoves_den ρ (os := os) xs b).1 hb with ⟨a, as, rfl, rfl⟩ | rfl | ⟨bs, d, rfl, rfl⟩ <;> simp)
-    (fun b d _ _ => Obj.key_inj _ b d)
-  let s := (Obj.arr A).setOf zs ((lamDen_iff _ _ _).1 hz).1
-  have hs := (Tm.toSet_iff ρ (((Tm.upCall A os).join .id).join (Tm.downCall A os)).lam xs s).2 hz
-  exact ⟨s, hs, (show ys = xs from h.symm) ▸ hs⟩
-
 theorem RotMoves.length_eq {α : Type} {xs ys : List α} (h : RotMoves xs ys) : ys.length = xs.length := by
   rcases h with ⟨a, as, rfl, rfl⟩ | rfl | ⟨bs, c, rfl, rfl⟩ <;> simp
+
+/-- `dom(Λ(up)) = 𝟙`: `up` rotates, so each array has one image. -/
+theorem Tm.upDom_den {A : Obj} {os : List Obj} (ρ : Val) :
+    (Tm.dom (Tm.upCall A os).lam.toSet).den ρ = (Tm.id (A := .arr A)).den ρ := by
+  rw [Tm.dom_lam_toSet]
+  refine Tm.lamDom_of_bound ρ _ (fun xs => [xs.tail ++ xs.take 1]) fun xs b h => ?_
+  obtain ⟨a, as, rfl, rfl⟩ := (Tm.upCall_den ρ _ _).1 h
+  simp
+
+/-- `dom(Λ(down)) = 𝟙`: `down` rotates, so each array has one image. -/
+theorem Tm.downDom_den {A : Obj} {os : List Obj} (ρ : Val) :
+    (Tm.dom (Tm.downCall A os).lam.toSet).den ρ = (Tm.id (A := .arr A)).den ρ := by
+  rw [Tm.dom_lam_toSet]
+  refine Tm.lamDom_of_bound ρ _ (fun xs => [xs.reverse.take 1 ++ xs.dropLast]) fun xs b h => ?_
+  obtain ⟨bs, c, rfl, rfl⟩ := (Tm.downCall_den ρ _ _).1 h
+  simp
 
 /-- Every member of a `moves` set is as long as the row it moves. -/
 theorem Tm.moves_length (ρ : Val) {B : Obj} {os : List Obj} {x : Obj.El (.arr B)} {xss : Obj.El (.arr (.arr B))}
