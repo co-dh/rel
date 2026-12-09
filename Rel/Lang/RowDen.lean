@@ -88,6 +88,19 @@ meta partial def objCtors (e : Lean.Expr) : MetaM Lean.Expr := do
   unless (← getEnv).isConstructor (w.getAppFn.constName?.getD .anonymous) do return e
   return mkAppN w.getAppFn (← w.getAppArgs.mapM objCtors)
 
+/-- `ss : List Sem` evaluated to its elements' object pairs `(s.1, s.2.1)`; `none` where its spine or an element is
+    stuck. -/
+meta partial def semObjs? (ss : Lean.Expr) : MetaM (Option (List Lean.Expr)) := do
+  let w ← withTransparency .default (whnf ss)
+  if w.isAppOfArity ``List.nil 1 then return some []
+  unless w.isAppOfArity ``List.cons 3 do return none
+  let s ← withTransparency .default (whnf w.appFn!.appArg!)
+  unless s.isAppOfArity ``Sigma.mk 4 do return none
+  let t ← withTransparency .default (whnf s.appArg!)
+  unless t.isAppOfArity ``Sigma.mk 4 do return none
+  let some rest ← semObjs? w.appArg! | return none
+  return some ((← mkAppM ``Prod.mk #[s.appFn!.appArg!, t.appFn!.appArg!]) :: rest)
+
 /-- The maximal object-valued parts of `e` not headed by a constructor, each once. -/
 meta partial def stuckObjs (e : Lean.Expr) (acc : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
   let ctor := (← getEnv).isConstructor (e.getAppFn.constName?.getD .anonymous)
@@ -131,6 +144,12 @@ meta def primDen? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := d
     let (.mvar hfid, .mvar hoid) := (hf, ho) | return false
     hfid.assign (← mkExpectedTypeHint (← mkEqRefl find) (← instantiateMVars (← inferType hf)))
     let some (_, objs, σ) := (← instantiateMVars (← inferType ho)).eq? | return false
+    -- `ss.map fun s => (s.1, s.2.1)` as the literal of its objects: `r.objs` reads no relation `s.2.2`, and simp and
+    -- `objCtors` walking one cost more than all the rest (Blocks: a heartbeat timeout)
+    let objs ← match ← semObjs? ss with
+      | some ps => do
+        pure (mkApp4 (mkConst ``Prim.objs) r A B (← mkListLit (← mkAppM ``Prod #[mkConst ``Obj, mkConst ``Obj]) ps))
+      | none => pure objs
     let objs ← objCtors objs
     let stuck ← stuckObjs objs #[]
     let thms ← objsUnfold.foldlM (·.addDeclToUnfold ·) {}
@@ -145,7 +164,9 @@ meta def primDen? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := d
       let cls ← stuck.mapM fun s => do return (s, (← (reps.zip xs).findM? (isDefEq ·.1 s)).map (·.2))
       let objsX := objs.replace fun x => (cls.find? (·.1 == x)).bind (·.2)
       let (res, _) ← Meta.simp objsX (← Simp.mkContext (simpTheorems := #[thms])) (simprocs := #[procs])
-      unless ← isDefEq σ (res.expr.replaceFVars xs reps) do return false
+      unless ← isDefEq σ (res.expr.replaceFVars xs reps) do
+        throwError "rowDen: simp over objsUnfold/objsLemmas/objsProcs left {objsX} at {res.expr}, not the objects \
+          {σ}: a theorem it needs is missing from the set"
       let p := (mkAppN (← mkLambdaFVars xs (← res.getProof)) reps).headBeta
       hoid.assign (← mkExpectedTypeHint p (← instantiateMVars (← inferType ho)))
       return true
