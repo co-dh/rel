@@ -262,12 +262,12 @@
   },
   {
     "id": "CCG-CALLCAP-SCRATCH",
-    "mark": "○",
+    "mark": "●",
     "name": "无仓库任务的调用上限",
     "content": "cc-guard call cap refuses every tool but git add/commit after ~80 calls without a commit. An agent whose work is scratch output under /data/tmp (MATHLIB-SCAN: Scan.lean, out.*.tsv) has nothing to commit, and the auto-mode classifier denied a checkpoint commit, so the agent stopped with 1408 of 3084 rows unscanned. The cap should count progress the task actually makes (a written checkpoint file such as handoff.md, a finished background job), not only commits.",
     "what": "调用上限只认 commit；产出在 /data/tmp 的任务无法 checkpoint，被卡死。",
     "deps": [],
-    "sha": ""
+    "sha": "8eb5272"
   },
   {
     "id": "CCG-SEED-RACE",
@@ -594,7 +594,7 @@
     "sha": "",
     "what": "",
     "content": "guard-test is not hermetic on /tmp: the subjobs scenario (stopjob_none_started, stopjob_alive, stopjob_other_agent, stopjob_ended) runs `git rev-parse` in /tmp/tmp.X/subjobs/work, which is no git repo, and passes only when a stray empty /tmp/.git exists (a sandbox mount stub left by a sandboxed command whose cwd was /tmp); with that stub present, stall_lets_add_commit fails instead (`/tmp/.git: no such file or directory`). Each scenario must create the repo it needs (git init in its temp dir) and never depend on what sits in /tmp; the sweep of stubs outside a repo root (/tmp/.git) belongs to the CCG-SANDBOX-STUBS mechanism.",
-    "note": "2026-12-08 main: master 2f1b7bc gave 1 fail with the stub, 4 fails after rmdir /tmp/.git; worktree runs gave 0 because the stub existed then."
+    "note": "2026-12-08 main: master 2f1b7bc gave 1 fail with the stub, 4 fails after rmdir /tmp/.git; worktree runs gave 0 because the stub existed then. 21:57 agy session: /tmp/.git present as an empty dir (mtime 21:57, during the run), master 714bcf4 and agy-callcap both 4 stopjob_* fails, stall_lets_add_commit passed: the stub's presence alone does not decide it."
   },
   {
     "id": "CCG-SEED-BOUND",
