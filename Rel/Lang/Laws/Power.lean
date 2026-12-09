@@ -139,7 +139,6 @@ theorem Tm.pConv_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : Lis
   show pDen (Tm.den ρ (Tm.var 0 : Tm A B))° = (Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)))°
   rw [Tm.pBody_den _ _ _ rfl]; exact pDen_recip _
 
-
 theorem Tm.pId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
     (Tm.pCall k c cv os (Tm.id : Tm A A)).den ρ = Tm.id.den ρ := by
   rw [Tm.pCall_den]
@@ -552,4 +551,20 @@ theorem Tm.pEst_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List
     · by_cases hyb : y = b
       · subst hyb; exact hymax c hcx hcy
       · exact htr b y c (hbmax y hy hyb) (hymax c hcx hcy)
+/-- **`estUniv`**, the universal property of `est` (B&dM (7.2) `R ⊆ min Q · ΛS ⟸ R ⊆ S ∧ R°S ⊆ Q`), `⊑` half: an
+    `H`-image of `d` is an `S`-image, and `R ∪ 𝟙`-below every other one, so it is an extreme of `d`'s `S`-set. -/
+theorem Tm.estUniv_den {A B : Obj} {H S : Tm A B} {R : Tm B B} (ρ : Val)
+    (h : (Tm.dom S.lam.toSet).den ρ = (Tm.id (A := A)).den ρ) (hle : H.den ρ ≤ S.den ρ)
+    (hR : (Tm.comp (Tm.conv H) S).den ρ ≤ (Tm.join R Tm.id).den ρ) :
+    H.den ρ ≤ (Tm.comp S.lam (Tm.est (.dom (.meet .outr (.comp .outl R))))).den ρ := by
+  refine fun d b hb => ?_
+  obtain ⟨s, hs⟩ := Tm.entire_of_dom h d
+  have hm := (Tm.setLam_iff ρ S d s).1 hs; have hl := (Tm.toSet_iff ρ _ d s).1 hs
+  simp only [Core.Rel.comp_apply, Tm.den, Tm.est_den] at hR ⊢
+  refine ⟨s.1, hl, (estDen_iff _ _ _).2 ⟨(hm b).2 (hle d b hb), fun ⟨c, hc, hne, hq⟩ => hq ?_⟩⟩
+  simp only [Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Function.flip_def, Core.Rel.graph]
+  rcases hR b c ⟨d, hb, (hm c).1 hc⟩ with h | h
+  · exact ⟨trivial, c, ⟨rfl, b, rfl, h⟩, rfl, b, rfl, h⟩
+  · exact absurd h.symm hne
+
 end Rel.Lang

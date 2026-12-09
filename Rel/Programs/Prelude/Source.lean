@@ -148,6 +148,7 @@ rel_program prelude where
     theorem lamLax(G : D ⟶ A, φ : A ⟶ B, ψ : D ⟶ E, S : E ⟶ B) if dom(Λ(ψ)) = 𝟙, G φ ⊑ ψ S, G° ψ ⊑ φ S° then G Λ(φ) ⊑ Λ(ψ) P(S) by Rel.Lang.Tm.lamSetLax_den
     -- B&dM (7.11), proved there by the universal property of `est` (7.5) and transitivity of `S`
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
+    theorem estUniv(H : A ⟶ B, S : A ⟶ B, R : B ⟶ B) if dom(Λ(S)) = 𝟙, H ⊑ S, H° S ⊑ R ∪ 𝟙 then H ⊑ Λ(S) elems est(R) by Rel.Lang.Tm.estUniv_den  -- B&dM (7.2): an S-image below every other one under R ∪ 𝟙 is an extreme
 
 end Rel.Programs
 
