@@ -9,11 +9,19 @@ The orders `R`, `H` of the book are parameters `R`, `H : α ⟶ α` where the pr
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program aopA7_5_Van where
     new : A×[[A]] ⟶ [[A]] ≜ (τ elems×𝟙) cons
     -- Freyd.Alg.RelSet.Van.new_eq_cons, 07-optimisation.typ:1889
     theorem newEqCons(R : [[A]] ⟶ [[A]]) : (𝟙×R) new = (τ elems×R) cons by Rel.Lang.Tm.new_eq_cons_den
+    -- `τ elems` is `graph (fun a => [a])` and `cons` is `graph (fun p => p.1 :: p.2)`, as `new`'s body spells them
+    lean theorem newEqCons' {A : Obj} (R : _root_.Rel (Obj.arr (Obj.arr A)).El (Obj.arr (Obj.arr A)).El) :
+        Core.Rel.rprodMap (𝟙 A.El) R ≫ new = Core.Rel.rprodMap (Core.Rel.graph fun a : A.El => [a]) R ≫
+          Core.Rel.graph (fun p : List A.El × List (List A.El) => p.1 :: p.2) :=
+      Core.Rel.ext fun x _ => ⟨fun ⟨_, ⟨e, h⟩, p, ⟨⟨_, rfl, e1⟩, e2⟩, e3⟩ => ⟨p, ⟨e1.trans (congrArg (fun a => [a]) e.symm), e2 ▸ h⟩, e3⟩,
+        fun ⟨p, ⟨e1, h⟩, e3⟩ => ⟨(x.1, p.2), ⟨rfl, h⟩, p, ⟨⟨_, rfl, e1⟩, rfl⟩, e3⟩⟩
     -- Freyd.Alg.RelSet.Van.cons_mono_R, 07-optimisation.typ:1896. Stronger form: `R = ℓ O ℓ°` for a map `ℓ` and an entire
     -- `O`-monotone `u` with `cons ℓ = π₂ ℓ u`; the book's `R = length ≤ length°` is `ℓ = length`, `u = succ`, `O = ≤`
     -- (`length°` has no universe at `[[α]]`, so `R` itself cannot be written)
