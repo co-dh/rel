@@ -75,7 +75,7 @@ About 17 functor laws become instances of the existing `Relator` structure inste
 - GRADE-PAR: the radix grade in `asc` is single-threaded and about three quarters of its time; parallelise or cut
   passes.
 
-## Tools
+## Tools — on hold (owner 2026-12-08)
 
 - TOOL-COLLAPSE-MULTI: `lean-refactor collapse` takes several `(d r)` pairs and builds once, like `rename`.
 - CAP-PERF-SAMPLE: `cap`'s closing perf profile fails with "failed to process sample [Bad address]".

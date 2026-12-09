@@ -31,27 +31,71 @@
 - 今天的证明由我们自己写的匹配器检查（`Rel/Run/Lang/Embed.lean`，约 1000 行）：每一步只写依据，匹配器自己找律用在哪里。
   这个匹配器删除。
 
-= 一个例子：CylinderList 的 `movesPreC`
+= 一个例子：CylinderList 的 `fusion`
 
-记 `M` 为 `up ∪ 𝟙 ∪ down`。今天的写法，每一步只写依据，不写结果：
+`fusion` 是 CylinderList 的主定理（B&dM §7.4）：带剪枝的 `Q` 一步不比 `gen` 再剪枝差。下面是它和它引用的两条引理，
+共 23 步，都是 CylinderList 里现有的证明改写成 Lean calc。今天的写法每一步只写依据、不写结果是哪里来的：
 
 ```
-theorem movesPreC(S : A ⟶ B) : N(S)° M ⊑ M N(S)°
-  = := Lconv(S)
-  ⊑ := movesPre(S°)
-  = := Lconv(S)
+theorem fusion if F(𝟙,R) ⊑ al R al°, R R ⊑ R then F(𝟙, N(elems est(R))) Q ⊑ gen N(elems est(R)) := calc
+  F(𝟙, N(elems est(R))) Q
+    := ≜ Q
+  F(𝟙, N(elems est(R))) F(𝟙, moves trans N(elems est(R))) zipF N(al)
+    = := nonEmptyComp(N(elems est(R)), moves trans N(elems est(R)))
+  …
 ```
 
-改成 Lean calc，已在 `L3.lean` 中编译通过（0.78 秒）：
+排版用的简写（不是 Lean 定义）：`E` 是 `elems ≫ est R`，`G` 是 `junc (R ≫ inl) (rprodMap R S ≫ inr)`，即 `F R S` 展开后的形状。
 
 ```lean
-calc (N S)° ≫ M = N S° ≫ M := by rw [Lconv]       -- 律用在左边一个因子上
-  _ ≤ M ≫ N S°              := movesPre           -- 律正好就是这一步
-  _ = M ≫ (N S)°            := by rw [Lconv]
+theorem zipFLax2 (R : Rel α β) (S : Rel γ δ) : F (N R) (N S) ≫ zipF ≤ zipF ≫ N (F R S) := calc
+  F (N R) (N S) ≫ zipF
+  _ = junc (N R ≫ inl) (rprodMap (N R) (N S) ≫ inr) ≫ junc (N inl) (zip ≫ N inr) := by unfold F zipF
+  _ = junc (N R ≫ N inl) (rprodMap (N R) (N S) ≫ zip ≫ N inr)   := by rw [sumMapJunc]
+  _ ≤ junc (N R ≫ N inl) (zip ≫ N (rprodMap R S) ≫ N inr)       := by grw [zipLax2 R S]
+  _ = junc (N (R ≫ inl)) (zip ≫ N (rprodMap R S ≫ inr))         := by rw [Fcomp R inl, Fcomp (rprodMap R S) inr]
+  _ = junc (N (inl ≫ G)) (zip ≫ N (inr ≫ G))                     := by rw [inlJunc, inrJunc]
+  _ = junc (N inl ≫ N G) (zip ≫ N inr ≫ N G)                     := by rw [Fcomp inl G, Fcomp inr G]
+  _ = junc (N inl) (zip ≫ N inr) ≫ N G                           := by rw [juncComp]
+  _ = zipF ≫ N (F R S)                                            := by unfold zipF F
+
+theorem zipFLax (S : Rel β γ) : F 𝟙 (N S) ≫ zipF ≤ zipF ≫ N (F 𝟙 S) := calc
+  F 𝟙 (N S) ≫ zipF
+  _ = F (N 𝟙) (N S) ≫ zipF := by rw [Lid]
+  _ ≤ zipF ≫ N (F 𝟙 S)     := zipFLax2 𝟙 S
+
+theorem fusion (h₁ : F 𝟙 R ≤ al ≫ R ≫ al°) (h₂ : R ≫ R ≤ R) : F 𝟙 (N E) ≫ Q ≤ gen ≫ N E := calc
+  F 𝟙 (N E) ≫ Q
+  _ = F 𝟙 (N E) ≫ F 𝟙 (moves ≫ trans ≫ N E) ≫ zipF ≫ N al  := by unfold Q
+  _ = F 𝟙 (N E ≫ moves ≫ trans ≫ N E) ≫ zipF ≫ N al         := by rw [nonEmptyComp]
+  _ ≤ F 𝟙 (moves ≫ P (N E) ≫ trans ≫ N E) ≫ zipF ≫ N al     := by grw [movesLax E]
+  _ ≤ F 𝟙 (moves ≫ trans ≫ N (P E) ≫ N E) ≫ zipF ≫ N al     := by grw [transLax E]
+  _ = F 𝟙 (moves ≫ trans ≫ N (P E ≫ E)) ≫ zipF ≫ N al       := by rw [Fcomp (P E) E]
+  _ ≤ F 𝟙 (moves ≫ trans ≫ N (union ≫ E)) ≫ zipF ≫ N al     := by grw [pEst R h₂]
+  _ = F 𝟙 (moves ≫ trans ≫ N union ≫ N E) ≫ zipF ≫ N al     := by rw [Fcomp union E]
+  _ = F 𝟙 (moves ≫ trans ≫ N union) ≫ F 𝟙 (N E) ≫ zipF ≫ N al := by rw [nonEmptyComp]
+  _ ≤ F 𝟙 (moves ≫ trans ≫ N union) ≫ zipF ≫ N (F 𝟙 E) ≫ N al := by grw [zipFLax E]
+  _ = F 𝟙 (moves ≫ trans ≫ N union) ≫ zipF ≫ N (F 𝟙 E ≫ al)   := by rw [Fcomp (F 𝟙 E) al]
+  _ ≤ F 𝟙 (moves ≫ trans ≫ N union) ≫ zipF ≫ N (cp ≫ P al ≫ E) := by grw [alpha713 h₁]
+  _ = F 𝟙 (moves ≫ trans ≫ N union) ≫ zipF ≫ N (cp ≫ P al) ≫ N E := by rw [Fcomp (cp ≫ P al) E]
+  _ = gen ≫ N E                                                 := by unfold gen
 ```
 
-- `_` 是 Lean calc 的写法，代表上一行的右边。
-- 式子是 `Core.Rel` 上的关系，复合写 `≫`；`N`、`up`、`down` 是 Lean 里的名字，与程序里同名。
+怎么读：
+- `_` 是 Lean calc 的写法，代表上一行的右边；每行写出结果，依据写在 `:=` 后面。
+- 名字 `N`、`moves`、`trans`、`gen`、`Q` 是程序里的定义，`h₁`、`h₂` 是定理的前提；式子的值是 `Core.Rel` 上的关系。
+- `rw` 改写目标的两边：`zipFLax` 的 `rw [Lid]` 把右边的 `N 𝟙` 改成 `𝟙`，两边就相同。今天的写法要两步，
+  因为匹配器只改一处、`F(R,S)` 里 `R` 出现两次。
+- 律带参数（`Fcomp union E`）时，`rw` 只改那一处；不带参数时，改第一处能匹配的地方。
+
+这个例子暴露了两处要在 L2–L5 解决的问题（未编译；L6 编译它）：
+- 结合律：`≫` 是 Mathlib 的 `∘r`，`(a ≫ b) ≫ c` 和 `a ≫ (b ≫ c)` 只是命题相等，不是定义相等。
+  `zipFLax2` 的 `rw [juncComp]` 之后，两边就只差这一个括号，`rfl` 闭合不了。按决定 B，要靠律的表示来解决：
+  每条律同时生成右结合的 reassoc 形式（`∀ Z, L₁ ≫ (L₂ ≫ Z) = R ≫ Z`），所有式子都按右结合书写。
+- `N` 和 `L`：`zipLax2` 陈述在 `L` 上，程序里 `N(S) ≜ L(S)`；`N` 生成的 `N.rel` 要能被 `rw` 看穿，
+  否则引用前要先 `unfold N`。
+
+`movesPreC` 这个三步的例子已在 `/data/tmp/CALC-LEAN/L3.lean` 中编译通过，用的是同一个连接（见“证明怎么连到运行的程序”）。
 
 = 设计（已定）
 
