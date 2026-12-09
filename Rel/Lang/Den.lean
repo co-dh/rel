@@ -54,6 +54,15 @@ theorem Val.bind_apply (ρ : Val) (k : Nat) {A B A' B' : Obj} (X : _root_.Rel (O
   subst B'
   simp [Val.bind]
 
+-- stated applied, with `ρ ≤ ρ'` pointwise: a den reads a valuation only applied, so `gcongr` meets `ρ.bind k X j A' B'`
+@[gcongr] theorem Val.bind_le {ρ ρ' : Val} {k j : Nat} {A B A' B' : Obj} {X X' : _root_.Rel (Obj.El A) (Obj.El B)}
+    (hρ : ∀ j A B, ρ j A B ≤ ρ' j A B) (hX : X ≤ X') : ρ.bind k X j A' B' ≤ ρ'.bind k X' j A' B' := by
+  simp only [Val.bind]
+  split_ifs with hj h
+  · obtain ⟨rfl, rfl⟩ := h; simpa using hX
+  · exact _root_.le_refl _
+  · exact hρ j A' B'
+
 variable {A B C : Obj} {Φ Ψ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} {Y : _root_.Rel (Obj.El A) (Obj.El B)}
 
 /-! ### The named meanings: each the `T` of its node's `Gen.*_sound` lemma -/
@@ -478,6 +487,10 @@ theorem flatDen_iff {I A B : Obj} (T : _root_.Rel (Obj.El I) (Obj.El (.prod A B)
     flatDen T x b ↔ T x.1 (x.2, b) :=
   ⟨fun ⟨p, ⟨⟨_, rfl, hT⟩, _, rfl, hp⟩, hb⟩ => by obtain ⟨a, c⟩ := p; cases hp; cases hb; exact hT,
    fun h => ⟨(x.2, b), ⟨⟨_, rfl, h⟩, _, rfl, rfl⟩, rfl⟩⟩
+
+@[gcongr] theorem flatDen_le {I A B : Obj} {T T' : _root_.Rel (Obj.El I) (Obj.El (.prod A B))} (h : T ≤ T') :
+    flatDen T ≤ flatDen T' :=
+  fun x b hx => (flatDen_iff T' x b).2 (h _ _ ((flatDen_iff T x b).1 hx))
 
 
 /-- `∋` at lists: a list to its members. The one base-relation leaf of membership. -/
@@ -1329,13 +1342,13 @@ theorem comp_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (O
 theorem conv_le' {X X' : _root_.Rel (Obj.El A) (Obj.El B)} (hX : X ≤ X') : X° ≤ X'° :=
   fun a b h => by rw [recip_apply] at h ⊢; exact hX _ _ h
 
-theorem ldiv_le {R : _root_.Rel (Obj.El A) (Obj.El B)} {S S' : _root_.Rel (Obj.El A) (Obj.El C)} {U U' : _root_.Rel (Obj.El B) (Obj.El B)} {V V' : _root_.Rel (Obj.El C) (Obj.El C)} (hS : S ≤ S') (hU : U ≤ U')
+@[gcongr] theorem ldiv_le {R : _root_.Rel (Obj.El A) (Obj.El B)} {S S' : _root_.Rel (Obj.El A) (Obj.El C)} {U U' : _root_.Rel (Obj.El B) (Obj.El B)} {V V' : _root_.Rel (Obj.El C) (Obj.El C)} (hS : S ≤ S') (hU : U ≤ U')
     (hV : V ≤ V') : ldivDen R S U V ≤ ldivDen R S' U' V' :=
   fun _ _ h => have h := ldivDen_iff.1 h
     ldivDen_iff.2 ⟨fun a ha => hS _ _ (h.1 a ha),
       h.2.imp id fun ⟨⟨b', hb⟩, c', hc⟩ => ⟨⟨b', hU _ _ hb⟩, c', hV _ _ hc⟩⟩
 
-theorem rdiv_le {R R' : _root_.Rel (Obj.El A) (Obj.El C)} {S : _root_.Rel (Obj.El B) (Obj.El C)} {U U' : _root_.Rel (Obj.El A) (Obj.El A)} {V V' : _root_.Rel (Obj.El B) (Obj.El B)} (hR : R ≤ R') (hU : U ≤ U')
+@[gcongr] theorem rdiv_le {R R' : _root_.Rel (Obj.El A) (Obj.El C)} {S : _root_.Rel (Obj.El B) (Obj.El C)} {U U' : _root_.Rel (Obj.El A) (Obj.El A)} {V V' : _root_.Rel (Obj.El B) (Obj.El B)} (hR : R ≤ R') (hU : U ≤ U')
     (hV : V ≤ V') : rdivDen R S U V ≤ rdivDen R' S U' V' :=
   fun _ _ h => have h := rdivDen_iff.1 h
     rdivDen_iff.2 ⟨fun c hc => hR _ _ (h.1 c hc),
@@ -1345,10 +1358,10 @@ theorem pair_le {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Ob
   fun _ _ h => ⟨hX _ _ h.1, hY _ _ h.2⟩
 
 -- `est` drops `b` only where `Q` fails, so a larger `Q` drops fewer
-theorem est_le {Q Q' : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hQ : Q ≤ Q') : estDen Q ≤ estDen Q' :=
+@[gcongr] theorem est_le {Q Q' : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))} (hQ : Q ≤ Q') : estDen Q ≤ estDen Q' :=
   fun _ _ h => (estDen_iff ..).2 (let h := (estDen_iff ..).1 h; ⟨h.1, fun ⟨c, hc, hne, hq⟩ => h.2 ⟨c, hc, hne, fun h' => hq (hQ _ _ h')⟩⟩)
 
-theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El A)} (hU : U ≤ U') :
+@[gcongr] theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El A)} (hU : U ≤ U') :
     ordRelDen s A U ≤ ordRelDen s A U' := by
   cases A
   case atom t =>
@@ -1357,19 +1370,19 @@ theorem ordRelDen_le (s : Bool) (A : Obj) {U U' : _root_.Rel (Obj.El A) (Obj.El 
       obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, hU _ _ hv⟩, ⟨v', hU _ _ hv'⟩, e⟩
   all_goals simp only [ordRelDen]; exact _root_.le_refl _
 
-theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
+@[gcongr] theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
     foldrDen e S ≤ foldrDen e' S' :=
   fun _ _ h =>
     let ⟨ys, hy, ⟨a, ha⟩, hs, hw⟩ := (foldrDen_iff _ _ _ _).1 h
     (foldrDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, he _ _ ha⟩, fun t ht => hS _ _ (hs t ht), hw⟩
 
-theorem fold_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod B A)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
+@[gcongr] theorem fold_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod B A)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
     foldDen e S ≤ foldDen e' S' :=
   fun _ _ h =>
     let ⟨ys, hy, ⟨a, ha⟩, hs, hw⟩ := (foldDen_iff _ _ _ _).1 h
     (foldDen_iff _ _ _ _).2 ⟨ys, hy, ⟨a, he _ _ ha⟩, fun t ht => hS _ _ (hs t ht), hw⟩
 
-theorem foldI_le {e e' : _root_.Rel (Obj.El C) (Obj.El (.prod B B))} {S S' : _root_.Rel (Obj.El (.prod (.prod C B) A)) (Obj.El (.prod C B))} (he : e ≤ e')
+@[gcongr] theorem foldI_le {e e' : _root_.Rel (Obj.El C) (Obj.El (.prod B B))} {S S' : _root_.Rel (Obj.El (.prod (.prod C B) A)) (Obj.El (.prod C B))} (he : e ≤ e')
     (hS : S ≤ S') : foldIDen e S ≤ foldIDen e' S' :=
   fun _ _ h => (foldIDen_iff _ _ _ _).2 ((fold_le (fun _ _ h => he _ _ h)
     (fun _ _ h => hS _ _ h)) _ _ ((foldIDen_iff _ _ _ _).1 h))
