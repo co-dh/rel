@@ -27,7 +27,7 @@
     "deps": [],
     "sha": "",
     "content": "companion Lean proofs also as rel_program calc (9.9a); diagram exporter is 9.9b",
-    "note": "决定（owner 2026-11-26）：companion 的 Lean 证明与 Rel 版本两份都留；freyd AOP/A*.lean 的 Lean 证明不动。决定（owner 2026-11-26，定 D）：rel 自带图导出器（读 rel_program 的 calc，经 rel 的 parser/Tm，不做字符串匹配）暂不做；freyd 的 diag-export 不能 import rel，所以导出器若做就在 rel 里，输出与 freyd 同一种图数据 2026-12-08 owner D: start 9.9a after the current batch (gate-batch4, FUSED-MEASURE) lands. 2026-12-08 9.9a batch: A6_7 star rows, takewhileMono, divSelfCompSelf, S2_10 domCompLe converted (a232e40; prelude rows starFix, starLePrefixed, leAntisymm); left: A6_3 hyloLeOfPrefixed/hyloFixed (need a product/converse row), CylinderList unionTotal (blocked on CALC-PREM), cpTotal/movesTotal/setifyLax (need totality, up/down finite-image, list-∋ naturality rows), pEst/transLax are P; /data/tmp/9.9a/lessons.md.",
+    "note": "决定（owner 2026-11-26）：companion 的 Lean 证明与 Rel 版本两份都留；freyd AOP/A*.lean 的 Lean 证明不动。决定（owner 2026-11-26，定 D）：rel 自带图导出器（读 rel_program 的 calc，经 rel 的 parser/Tm，不做字符串匹配）暂不做；freyd 的 diag-export 不能 import rel，所以导出器若做就在 rel 里，输出与 freyd 同一种图数据 2026-12-08 owner D: start 9.9a after the current batch (gate-batch4, FUSED-MEASURE) lands. 2026-12-08 9.9a batch: A6_7 star rows, takewhileMono, divSelfCompSelf, S2_10 domCompLe converted (a232e40; prelude rows starFix, starLePrefixed, leAntisymm); left: A6_3 hyloLeOfPrefixed/hyloFixed (need a product/converse row), CylinderList unionTotal (blocked on CALC-PREM), cpTotal/movesTotal/setifyLax (need totality, up/down finite-image, list-∋ naturality rows), pEst/transLax are P; /data/tmp/9.9a/lessons.md. 2026-12-08 owner: finish CylinderList as calc. 9.9b movesTotal (lamUnionDom; upDom/downDom still by-rows, blocked on converse-call meaning → CALC-WRAP), 9.9c setifyLax (8384488) done; 9.9d cpTotal running; next 9.9e alpha713 per book (7.13) = Thm 7.1 + Λ absorption, 9.9f pEst (7.11)/collectEst (est_concat)/lamLax as prelude laws, 9.9g transLax via foldLax. A one-step calc citing a row that states the same fact is a wrapper, not a calc.",
     "what": "freyd 仓库的伴读材料里有一批用 Lean 写的算法推导证明。这一项把它们逐条改写成 Rel 语言里的推导（calc），让 rel 自己就能检查。"
   },
   {
@@ -485,5 +485,16 @@
     "what": "calc 引用一条带前提的行时，检查器只从本定理的假设或本程序已证的定理里找前提，不认 prelude 的行；所以 unionTotal 这类步骤过不去。",
     "content": "calc checker: discharge a cited row's premise from prelude rows too (and let a parameterless citation name objects, e.g. ∋(P(B))), one lookup over every certified row in scope; then CylinderList unionTotal via lamCompDom/lamMemDom (Tm.setLamTotalComp_den, reverted draft in /data/tmp/9.9a/lessons.md)",
     "note": "certifyCalc premise lookup reads every home in scope (not only the theorem and siblings), retries with dropCasts after a cast-first match, skips a row whose parameter the match leaves open, and lets a premise keep its own metavariables. CylinderList unionTotal is a calc via new prelude rows lamMemDom, lamCompDom. cpTotal, movesTotal, setifyLax lack certified rows for their content; pEst, transLax are P rows."
+  },
+  {
+    "id": "CALC-WRAP",
+    "name": "删一步转述的wrapper",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "content": "Delete the one-step wrapper rows of rel_programs (CylinderList: plusComp/Mono/Conv/Id, nComp/Mono/Conv/Id, upN, downN, idN, nonEmptyLax, lpCompR, lpCompL, nonEmptyComp, zipCompIn, zipCompOut; then sweep every program) and cite the original row. Fix the causes first: (1) `open` brings rows but not objects/relators, so L⁺ and N are restated; (2) calc premise matching may not see through ≜ (N(S) ≜ L(S)); (3) a converse call `up°` has no lemma tying it to the converse of the call (blocks a general lamSimpleDom row for upDom/downDom); (4) nonEmptyComp exists for a heartbeat limit.",
+    "note": "2026-12-08 owner: remove the wrappers — a calc that cites one row stating the same fact elsewhere is not a calc. Cause (2) is unverified.",
+    "what": "一些 rel_program 里的定理只是把别处的一条定理原样转述一遍（一步 calc），不算推导。这一项删掉它们、让引用处直接用原定理，并先修好导致这些转述存在的语言缺口（open 不带进 object、匹配看不穿定义、converse 调用没有含义引理）。"
   }
 ]
