@@ -189,4 +189,12 @@ simproc_decl rowDen (Prim.den _ _ _ _) := fun e => do
 -- every generated `d.den` (`Embed.genRel`) reads a row through it
 attribute [rel_den] rowDen
 
+/-- `⟦cast h t⟧` as `⟦t⟧` for any constructor `t` (`Tm.den_cast`), its objects equal by defeq: a table or universe
+    `Tm.instObj` keeps at a call's objects then reads by its own law. -/
+simproc_decl tmDenCast (Tm.den _ (cast _ _)) := fun e => do
+  let some (rhs, p) ← lawAt? ``Tm.den_cast e fun _ => pure true | return .continue
+  return .visit { expr := rhs, proof? := some p }
+
+attribute [rel_den] tmDenCast
+
 end Rel.Lang

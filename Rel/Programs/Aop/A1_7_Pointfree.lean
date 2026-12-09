@@ -21,18 +21,6 @@ rel_program aopA1_7_Pointfree where
     cond(K : A ⟶ C, D : A ⟶ C, R : A ⟶ B, S : A ⟶ B) : A ⟶ B ≜ dom(K) R ∪ (dom(D) S)
     theorem conditionalComp(K : A ⟶ C, D : A ⟶ C, R : A ⟶ B, S : A ⟶ B, T : B ⟶ E) : cond(K, D, R, S) T = cond(K, D, R T, S T) by Rel.Lang.Tm.conditionalComp_den  -- Freyd.Alg.RelSet.Pointfree.conditional_comp, 01-programs.typ:23
     theorem pairConditional(p : A ⟶ B, K : B ⟶ C, D : B ⟶ C, R : A ⟶ E, S : A ⟶ E) : ⟨𝟙, p⟩ cond(π₂K, π₂D, π₁R, π₁S) = cond(p K, p D, R, S) by Rel.Lang.Tm.pairConditional_den  -- Freyd.Alg.RelSet.Pointfree.pair_conditional, 01-programs.typ:23 (freyd: `R = τ`, `S = nil`, `β = Bool`)
-    lean theorem conditionalComp' {A B C E : Obj} (K D : _root_.Rel A.El C.El) (R S : _root_.Rel A.El B.El)
-        (T : _root_.Rel B.El E.El) :
-        aopA1_7_Pointfree.cond.rel K D R S ≫ T = aopA1_7_Pointfree.cond.rel K D (R ≫ T) (S ≫ T) :=
-      Core.Rel.ext fun a e => by
-        delta aopA1_7_Pointfree.cond.rel
-        constructor
-        · rintro ⟨b, ⟨_, hd, hr⟩ | ⟨_, hd, hs⟩, ht⟩
-          · exact Or.inl ⟨_, hd, b, hr, ht⟩
-          · exact Or.inr ⟨_, hd, b, hs, ht⟩
-        · rintro (⟨_, hd, b, hr, ht⟩ | ⟨_, hd, b, hs, ht⟩)
-          · exact ⟨b, Or.inl ⟨_, hd, hr⟩, ht⟩
-          · exact ⟨b, Or.inr ⟨_, hd, hs⟩, ht⟩
     lean theorem pairConditional' {A B C E : Obj} (p : _root_.Rel A.El B.El) (K D : _root_.Rel B.El C.El)
         (R S : _root_.Rel A.El E.El) :
         Core.Rel.rpair (𝟙 _) p ≫ aopA1_7_Pointfree.cond.rel (X0 := A.prod B) (Core.Rel.graph Prod.snd ≫ K)

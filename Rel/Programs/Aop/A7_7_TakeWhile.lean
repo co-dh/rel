@@ -49,10 +49,6 @@ rel_program aopA7_7_TakeWhile where
     -- takewhile_simple at a generic `Q` for `R°`: the prefixes of one list that `Q ∪ 𝟙` orders both ways are equal (`R = length ≤ length°` gives it, no coreflexive `p` needed)
     theorem takewhileSimple(p : A ⟶ A, Q : [A] ⟶ [A]) if ((prefC L(p))° (prefC L(p))) ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙 then (Λ(prefC L(p)) elems est(Q))° (Λ(prefC L(p)) elems est(Q)) ⊑ 𝟙 by Rel.Lang.Tm.takewhileSimple_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_simple, 07-optimisation.typ:672
     -- the mono rows as a `.rel` spells them: `cons` the graph of `::`, `⟨π₁ p, π₂ Q⟩` an `rpair` of `graph` projections
-    lean theorem takewhileMonoDisc' {A : Obj} (Q : _root_.Rel (List A.El) (List A.El)) :
-        Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫ aopA7_7_TakeWhile.discNil.rel ≤
-          aopA7_7_TakeWhile.discNil.rel (X0 := A) :=
-      fun _ _ ⟨_, _, h⟩ => h
     lean theorem takewhileMonoSlide' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (List A.El) (List A.El))
         (hQ : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
             (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≤
@@ -65,26 +61,6 @@ rel_program aopA7_7_TakeWhile where
       subst b c
       obtain ⟨_, rfl, hv⟩ := hQ (a, u) (a :: u') ⟨(a, u'), ⟨rfl, _, rfl, hq⟩, rfl⟩
       exact ⟨_, ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩, hv⟩
-    lean theorem takewhileMonoCons' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (List A.El) (List A.El))
-        (hQ : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≤
-          (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≫ Q)
-        (hN : aopA7_7_TakeWhile.discNil.rel (X0 := A) ≤ aopA7_7_TakeWhile.discNil.rel ≫ Q) :
-        Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≤
-          (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≫ Q := by
-      rintro ⟨x, u⟩ w ⟨⟨y, u'⟩, ⟨hy, c, hc, hq⟩, ⟨⟨a, v⟩, ⟨⟨b, hb, hp⟩, hv⟩, rfl⟩ | h⟩
-      · have hy : y = x := hy; have hv : v = u' := hv
-        subst y c b v
-        obtain ⟨_, rfl, hv⟩ := hQ (a, u) (a :: u') ⟨(a, u'), ⟨rfl, _, rfl, hq⟩, rfl⟩
-        exact ⟨_, .inl ⟨(a, u), ⟨⟨_, rfl, hp⟩, rfl⟩, rfl⟩, hv⟩
-      · have hy : y = x := hy
-        subst y c
-        obtain rfl : w = [] := h
-        obtain ⟨v, hv, hq'⟩ := hN (x, u) [] rfl
-        exact ⟨v, .inr hv, hq'⟩
     lean theorem takewhileMonoNilArm' {A : Obj} (Q : _root_.Rel (List A.El) (List A.El))
         (hNil : (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen ≤ Q) :
         𝟙 Obj.one.El ≫ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El)) ≤ Rel.Lang.nilDen ≫ Q := by
@@ -100,7 +76,7 @@ rel_program aopA7_7_TakeWhile where
           (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
               (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≫ Q := by
       rw [Relation.comp_eq]
-      refine aopA7_7_TakeWhile.takewhileMonoCons' p Q hQ fun _ w h => ?_
+      refine aopA7_7_TakeWhile.takewhileMonoCons.rel p Q hQ fun _ w h => ?_
       obtain rfl : w = [] := h
       exact ⟨[], rfl, hNil [] [] ⟨(), rfl, rfl⟩⟩
     lean theorem takewhileMono' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (List A.El) (List A.El))
@@ -141,33 +117,6 @@ rel_program aopA7_7_TakeWhile where
         exact ⟨(), rfl, hc⟩
       · rintro ⟨_, rfl, rfl⟩
         exact ⟨[], ⟨rfl, rfl⟩, [], trivial, rfl, [], ⟨rfl, (), rfl, rfl⟩, trivial⟩
-    lean theorem takewhileAlg' {A : Obj} (p : _root_.Rel A.El A.El) :
-        aopA7_7_TakeWhile.prefC.rel ≫ Rel.Lang.listRelator.map p =
-          Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen)
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ (Rel.Lang.nilDen : _root_.Rel (Obj.prod A (.arr A)).El _)) :=
-      prelude.foldrUP' (A := A) (B := .arr A) Rel.Lang.nilDen _ _ (by
-        have hn : (prelude.nil.rel : _root_.Rel Obj.one.El (List A.El)) = Rel.Lang.nilDen := Core.Rel.ext fun a v => by
-          delta prelude.nil.rel; rw [Rel.Lang.lamDen_iff]
-          exact ⟨fun ⟨_, h⟩ => List.eq_nil_iff_forall_not_mem.2 fun b hb => (h b).1 hb, fun h => by subst h; exact ⟨.nil, fun b => ⟨nofun, nofun⟩⟩⟩
-        rw [hn]; exact aopA7_7_TakeWhile.takewhileAlgComm' p)
-    lean theorem takewhileMonoFork' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (List A.El) (List A.El)) :
-        Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) =
-          Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd ≫ Q) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔
-            Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫ aopA7_7_TakeWhile.discNil.rel := by
-      refine Core.Rel.ext fun ⟨x, u⟩ w => ⟨?_, ?_⟩
-      · rintro ⟨⟨y, u'⟩, ⟨hy, c, hc, hq⟩, ⟨⟨a, v⟩, ⟨⟨b, hb, hp⟩, hv⟩, rfl⟩ | h⟩
-        · have hy : y = x := hy; have hv : v = u' := hv
-          subst y c b v
-          exact .inl ⟨(a, u'), ⟨⟨x, rfl, hp⟩, u, rfl, hq⟩, rfl⟩
-        · exact .inr ⟨(y, u'), ⟨hy, c, hc, hq⟩, h⟩
-      · rintro (⟨⟨a, v⟩, ⟨⟨b, hb, hp⟩, c, hc, hq⟩, rfl⟩ | ⟨b, hb, h⟩)
-        · subst b c
-          exact ⟨(x, v), ⟨rfl, u, rfl, hq⟩, .inl ⟨(a, v), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩⟩
-        · exact ⟨b, hb, .inr h⟩
     lean theorem takewhileSimple' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
         (h : (aopA7_7_TakeWhile.prefC.rel (X0 := A) ≫ Rel.Lang.listRelator.map p)° ≫
               (aopA7_7_TakeWhile.prefC.rel ≫ Rel.Lang.listRelator.map p) ⊓ ((Q ⊔ 𝟙 _) ⊓ (Q ⊔ 𝟙 _)°) ≤ 𝟙 _) :

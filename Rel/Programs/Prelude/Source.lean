@@ -273,9 +273,6 @@ rel_program prelude where
           exact ((Rel.Lang.lamSet_iff _ _ _).1 ht c).trans (key u hu c)
     theorem estMap(f : A ⟶ B, R : B ⟶ B) if f°f ⊑ 𝟙 then (𝟙÷∋)E(f) elems est(R) = f by Rel.Lang.Tm.estMap_den
     theorem permConv : perm° = perm by Rel.Lang.Tm.permConv_den
-    lean theorem permConv' {A : Obj} : (perm : _root_.Rel (Obj.arr A).El (Obj.arr A).El)° = perm := by
-      rw [(Rel.Programs.prelude.perm.den Rel.Lang.Val.empty).symm.trans (Rel.Lang.Tm.permCall_den _)]
-      exact Rel.Lang.permDen_conv
     theorem starLinear(R : A ⟶ A, S : A ⟶ B) : μX : S ∪ (R X) = star(R) S by Rel.Lang.Tm.starLinear_den  -- a linear recursion is star(R) on S
     theorem starFix(R : A ⟶ A) : 𝟙 ∪ (R star(R)) = star(R) by Rel.Lang.Tm.starFix_den  -- the fixed point of star's body (Core.Rel.mu_fix)
     theorem starLePrefixed(R : A ⟶ A, X : A ⟶ A) if 𝟙 ∪ (R X) ⊑ X then star(R) ⊑ X by Rel.Lang.Tm.starLePrefixed_den  -- least prefixed point (Core.Rel.mu_le)
@@ -359,30 +356,7 @@ rel_program prelude where
     lean theorem lamListMemDom' {A : Obj} : dom (Rel.Lang.lamDen (Rel.Lang.memDen (A := A)) ≫ Rel.Lang.elemsDen°) = 𝟙 (Obj.arr A).El :=
       (Rel.Lang.lamSet_dom _).2 fun xs => ⟨xs, fun _ h => h⟩
     theorem memLax(R : A ⟶ B) : L(R) ∋ ⊑ ∋ R by Rel.Lang.Tm.memLax_den
-    lean theorem memLax' {A B : Obj} (R : _root_.Rel A.El B.El) :
-        Rel.Lang.listRelator.map R ≫ Rel.Lang.memDen ≤ Rel.Lang.memDen ≫ R := fun (xs : List A.El) b ⟨(ys : List B.El), h, hm⟩ => by
-      change List.Forall₂ R xs ys at h
-      change b ∈ ys at hm
-      induction h with
-      | nil => cases hm
-      | cons hr t ih =>
-        rcases List.mem_cons.1 hm with rfl | hm
-        · exact ⟨_, List.mem_cons_self .., hr⟩
-        · obtain ⟨a, ha, r⟩ := ih ⟨_, t, hm⟩ hm
-          exact ⟨a, List.mem_cons_of_mem _ ha, r⟩
     theorem memLaxConv(R : A ⟶ B) : L(R)° ∋ ⊑ ∋ R° by Rel.Lang.Tm.memLaxConv_den
-    lean theorem memLaxConv' {A B : Obj} (R : _root_.Rel A.El B.El) :
-        (Rel.Lang.listRelator.map R)° ≫ Rel.Lang.memDen ≤ Rel.Lang.memDen ≫ R° :=
-        fun (ys : List B.El) a ⟨(xs : List A.El), h, hm⟩ => by
-      change List.Forall₂ R xs ys at h
-      change a ∈ xs at hm
-      induction h with
-      | nil => cases hm
-      | cons hr t ih =>
-        rcases List.mem_cons.1 hm with rfl | hm
-        · exact ⟨_, List.mem_cons_self .., hr⟩
-        · obtain ⟨b, hb, r⟩ := ih ⟨_, t, hm⟩ hm
-          exact ⟨b, List.mem_cons_of_mem _ hb, r⟩
     theorem lamUnionDom(R : A ⟶ B, S : A ⟶ B) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R ∪ S)) = 𝟙 by Rel.Lang.Tm.setLamTotalUnion_den
     lean theorem lamUnionDom' {A B : Obj} (R S : _root_.Rel A.El B.El)
         (hR : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El)

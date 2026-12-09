@@ -125,18 +125,6 @@ rel_program aopA9_2_Edit where
         q.1 <:+ p.1 ∧ q.2 <:+ p.2 := by
       obtain ⟨⟨_, rfl, h⟩, _, rfl, h'⟩ := h
       exact ⟨by simpa using (Rel.Lang.splitDen_iff false _ _).1 h, by simpa using (Rel.Lang.splitDen_iff false _ _).1 h'⟩
-    lean theorem editVrecip' {X0 : Obj}
-        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
-        (hS : aopA9_2_Edit.dropSrc.rel ≤ Q) (hT : aopA9_2_Edit.dropTgt.rel ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q) :
-        aopA9_2_Edit.edit.rel ≫ aopA9_2_Edit.Vc.rel ≤ Q ≫ aopA9_2_Edit.edit.rel :=
-      Rel.Lang.editVrecip_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropTIff aopA9_2_Edit.dropSIff id id hS hT h1 h2
-        aopA9_2_Edit.vcSuffix
-    lean theorem editV' {X0 : Obj} (V : _root_.Rel (List X0.El × List X0.El) (List X0.El × List X0.El))
-        (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))
-        (hV : V° ≤ aopA9_2_Edit.Vc.rel) (hS : aopA9_2_Edit.dropSrc.rel ≤ Q) (hT : aopA9_2_Edit.dropTgt.rel ≤ Q)
-        (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q) : V ≫ aopA9_2_Edit.edit.rel° ≤ aopA9_2_Edit.edit.rel° ≫ Q° :=
-      Rel.Lang.editV_rel aopA9_2_Edit.editIff aopA9_2_Edit.dropTIff aopA9_2_Edit.dropSIff id id hS hT h1 h2
-        fun p q h => aopA9_2_Edit.vcSuffix q p (hV q p h)
     lean theorem editThinCondition' {X0 : Obj} (U : _root_.Rel (X0.El ⊕ (X0.El ⊕ X0.El)) (X0.El ⊕ (X0.El ⊕ X0.El)))
         (V : _root_.Rel (List X0.El × List X0.El) (List X0.El × List X0.El))
         (Q : _root_.Rel (List (X0.El ⊕ (X0.El ⊕ X0.El))) (List (X0.El ⊕ (X0.El ⊕ X0.El))))

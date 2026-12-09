@@ -121,16 +121,6 @@ rel_program aopA5_6_ListCombinators where
           ⟨h1, h2⟩, rfl⟩⟩
       · simp only [Rel.Lang.elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
     theorem subseqCata : subseq = ⦇nil, cons ∪ π₂⦈ʳ by Rel.Lang.Tm.subseqCata_den  -- Freyd.Alg.RelSet.ListRel.subseq_cata (the prelude's snoc fold = the cons fold), 05-datatypes.typ:547, 07-optimisation.typ:909, 08-thinning.typ:631
-    lean theorem subseqCata' {B : Obj} :
-        subseq.rel (X0 := B) = Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen)
-          (Core.Rel.graph (fun p : B.El × List B.El => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd) := by
-      have hTe : ∀ v : List B.El,
-          (∃ a, (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen) a v) ↔ v = [] :=
-        fun v => ⟨fun ⟨_, rfl, _, _, h⟩ => h, fun h => ⟨v, rfl, (), h, h⟩⟩
-      refine Core.Rel.ext fun xs ys => ?_
-      unfold subseq.rel
-      exact (Rel.Lang.foldDen_sublist hTe (fun _ _ _ => Iff.rfl) xs ys).trans
-        (Rel.Lang.foldrDen_sublist hTe (fun _ _ _ => Iff.rfl) xs ys).symm
 
 -- ported: Λ_nil_singleton (05-datatypes.typ:695), Λ_prod_ni_cons (05:648), prod_ni_union_dist (05:647), prod_ni_proj_slide (05:701), prod_ni_union_slide (05:656), Λ_proj_ni (05:657, stronger), Λ_prod_ni_proj (05:653, stronger), subseq_alg_sum_map (05:679), subseq_alg_sum_junc (05:675), subseq_alg_Λ (05:660), subseq_alg_Λ_nil (05:693), subseq_cata (05:547, 07:909, 08:631; via Tm.subseqDef_den), setify_cpr (05:588), setify_cpl (05:587), setify_cpp (05:587, with the two dom(Λ(∋)) = 𝟙 premises)
 -- not ported: alphaR_eq_junc (07-optimisation.typ:443): the initial algebra `[nil, cons]` is the fold's own seed pair, a syntactic identity

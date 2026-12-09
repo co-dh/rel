@@ -62,6 +62,5 @@ rel_program allByDiv where
       out
         = := allLaw
       all(f, P)
-    lean theorem allForm' : out = all (X0 := .atom .i64) (X1 := .atom .i64) f P := allLaw' pCorefl'
 
 end Rel.Programs

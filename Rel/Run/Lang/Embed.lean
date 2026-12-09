@@ -1627,6 +1627,8 @@ def genCore (m : DenMemo) (pf relC : Name) (vars : List String) : TermElabM (Opt
     | _ => pure none
   if ks.toList.eraseDups.length != ks.size || ks.any (·.isNone) then
     return some s!"core: a parameter is read at two pairs of objects: {← ps.mapM (Meta.ppExpr ·)}"
+  -- binders in the row's parameter order (`k`), not the order simp's result first reads them
+  ps := ((ps.zip ks).qsort (fun a b => a.2.getD 0 < b.2.getD 0)).map (·.1)
   Meta.withLocalDeclsDND (← ps.mapIdxM fun i p => return (Name.mkSimple s!"R{i}", ← Meta.inferType p)) fun rs => do
   let e := (ps.zip rs).foldl (fun e (p, R) => e.replace fun s => if s == p then some R else none) e₀
   -- `ρ` left as an argument: a term `denSimp` does not read (a `Tm.den ρ (cast …)`), the gap a `rel_den` law fills

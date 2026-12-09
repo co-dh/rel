@@ -27,11 +27,6 @@ rel_program aopA7_7_Filter where
       subseqC L(p)
         := foldrUP(nil, ⟨π₁ p, π₂⟩cons ∪ π₂, subseqC L(p))
       ⦇nil, ⟨π₁ p, π₂⟩cons ∪ π₂⦈ʳ
-    lean theorem filterAlg' {A : Obj} (p : _root_.Rel A.El A.El) :
-        subseqC ≫ Rel.Lang.listRelator.map p = Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen (A := .one))° ≫ Rel.Lang.nilDen)
-          (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-            Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ⊔ Core.Rel.graph Prod.snd) :=
-      (Rel.Lang.foldrUP (E := A) (V := A.arr) _ _ _).1 (filterAlgComm' p)
     theorem filterMono(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q then ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ π₂) ⊑ (⟨π₁ p, π₂⟩cons ∪ π₂) Q by Rel.Lang.Tm.filterMono_den  -- Freyd.Alg.RelSet.Filter.filter_mono, 07-optimisation.typ:926
     lean theorem filterMono' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
         (hQ : Core.Rel.rprodMap (𝟙 A.El) Q ≫ Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ≤

@@ -1057,6 +1057,21 @@ theorem Tm.uni_comp_den {m : USize} (U : Vals .one m) (h : 0 < m.toNat) {B : Obj
   · intro H
     exact ⟨a, ⟨⟨0, h⟩, trivial, rfl⟩, H⟩
 
+/-- Any nonempty universe at the unit is `𝟙`. A pre-rule of `rel_den`, so a `⊤ e` row reads `⊤ ≫ e` before `Tm.den`
+    unfolds the universe to its rows. -/
+@[rel_den ↓ high] theorem Tm.uni_den {m : USize} (U : Vals .one m) (h0 : 0 < m.toNat) (ρ : Val) :
+    Tm.den ρ (.uni U) = 𝟙 Obj.one.El := by
+  funext a b; apply propext
+  cases a; cases b
+  simp only [Tm.den, Function.flip_def, Core.Rel.graph]
+  exact ⟨fun _ => trivial, fun _ => ⟨⟨0, h0⟩, trivial, rfl⟩⟩
+
+/-- A term under a cast of its type (`Tm.instObj.fixed`) means the term's meaning at objects equal to its own: the law
+    the simproc `tmDenCast` reads any constructor through, its `hAB` decided by defeq. -/
+theorem Tm.den_cast {A B A' B' : Obj} (ρ : Val) (t : Tm A B) (h : Tm A B = Tm A' B') (hAB : A' = A ∧ B' = B) :
+    Tm.den ρ (cast h t) = cast (by rw [hAB.1, hAB.2]) (Tm.den ρ t) := by
+  obtain ⟨rfl, rfl⟩ := hAB; simp only [cast_eq]
+
 /-- `Tm.uni_comp_den` for the universe as `Tm.instObj` leaves it at objects `A` that are the unit (`hA`), under the
     cast of its type. -/
 theorem Tm.uni_cast_comp_den {m : USize} (U : Vals .one m) (h0 : 0 < m.toNat) {A B : Obj} (hA : A = .one)
