@@ -103,6 +103,23 @@ rel_program aopA5_6_ListCombinators where
         exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun ⟨h1, h2⟩ => ⟨(y.1, B.setOf y.2 ((Rel.Lang.lamDen_iff _ _ _).1 h2).1),
           ⟨h1, h2⟩, rfl⟩⟩
       · simp only [Rel.Lang.elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
+    lean theorem setifyCpl' {A B : Obj} :
+        cpl.rel (X0 := A) (X1 := B) ≫ (Rel.Lang.lamDen (Rel.Lang.memDen (A := .prod A B)) ≫ Rel.Lang.elemsDen°) =
+          Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ (Rel.Lang.lamDen (Rel.Lang.memDen (A := A)) ≫ Rel.Lang.elemsDen°))
+              (Core.Rel.graph Prod.snd) ≫
+            (Rel.Lang.lamDen (A := .prod (.set A) B) (B := .prod A B) (Core.Rel.rpair
+              (Core.Rel.graph Prod.fst ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen)) (Core.Rel.graph Prod.snd)) ≫
+                Rel.Lang.elemsDen°) := by
+      refine Rel.Lang.setLamDen_transfer (Y := .prod (.arr A) B) (Y' := .prod (.set A) B) (C := .prod A B)
+        (fun p => (p.1.1, p.2)) (Rel.Lang.setifyCplList (A := A) (B := B) fun xs b l => ?_)
+        (Core.Rel.ext fun _ y => ?_) (Core.Rel.ext fun _ _ => ?_)
+      · refine Iff.trans ?_ (Rel.Lang.cplDen_iff (T := ?T) ?hT xs b l)
+        · simp only [Rel.Lang.loopDen, Relation.comp_assoc]; exact Iff.rfl
+        case hT => intro s y w; simp [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Prod.ext_iff]
+      · simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, flip, exists_eq_left, exists_eq_right]
+        exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun ⟨h1, h2⟩ => ⟨(A.setOf y.1 ((Rel.Lang.lamDen_iff _ _ _).1 h1).1, y.2),
+          ⟨h1, h2⟩, rfl⟩⟩
+      · simp only [Rel.Lang.elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
     theorem subseqCata : subseq =⦇nil, cons ∪ π₂⦈ʳ by Rel.Lang.Tm.subseqCata_den  -- Freyd.Alg.RelSet.ListRel.subseq_cata (the prelude's snoc fold = the cons fold), 05-datatypes.typ:547, 07-optimisation.typ:909, 08-thinning.typ:631
     lean theorem subseqCata' {B : Obj} :
         subseq.rel (X0 := B) = Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen)
