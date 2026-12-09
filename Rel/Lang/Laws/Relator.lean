@@ -95,6 +95,11 @@ def listRelator : Core.Relator where
     | cons hr _ ih => exact .cons (h _ _ hr) ih
   map_recip R := Core.Rel.ext fun ys xs => ⟨fun h => List.Forall₂.flip h, fun h => List.Forall₂.flip h⟩
 
+-- `gcongr` unifies at reducible transparency, where `listRelator.F α` (not reducible, above) would not meet a `d.rel`'s
+-- `(Obj.arr A).El = List A.El`; the hint lets the relator's `map_mono` key the goal without unfolding `listRelator`
+unif_hint (α : Type) where
+  ⊢ listRelator.F α =?= List α
+
 @[rel_den] theorem mapDen_eq_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen T = listRelator.map T := Core.Rel.ext (mapDen_all2 T)
 
