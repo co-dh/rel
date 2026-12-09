@@ -1398,10 +1398,11 @@ def genMono (c : Name) (xs rs : Array Lean.Expr) (e : Lean.Expr) : TermElabM (Op
   Meta.withLocalDeclsDND (← (rs.zip ss).mapIdxM fun i (R, S) => return (Name.mkSimple s!"h{i}",
       ← Meta.mkAppM ``LE.le #[R, S])) fun hs => do
   let mv ← Meta.mkFreshExprMVar (← Meta.mkAppM ``LE.le #[e, e.replaceFVars rs ss])
+  let .mvar g := mv | throwError "mono: mkFreshExprMVar returned {mv}, not a metavariable"
   -- parsed at run time: `gcongr` is Mathlib's, which a program imports and this module does not
   let tac ← ofExcept (Parser.runParserCategory env `tactic "gcongr")
   let left ← tryCatchRuntimeEx
-    (Sum.inr <$> Term.withoutErrToSorry (Tactic.run mv.mvarId! (Tactic.evalTactic tac)))
+    (Sum.inr <$> Term.withoutErrToSorry (Tactic.run g (Tactic.evalTactic tac)))
     fun ex => return Sum.inl (← ex.toMessageData.toString)
   match left with
   | .inl msg => return some s!"mono: gcongr: {msg.take 200}"
@@ -1656,7 +1657,7 @@ def genCore (m : DenMemo) (pf relC : Name) (vars : List String) : TermElabM (Opt
       Meta.mkLambdaFVars #[v] (cur.replace fun s => if s == p₀ then some v else none)
     pure ((mkApp motive R).headBeta, ← Meta.mkEqNDRec motive h q)
   let tyR ← Meta.mkForallFVars rs e
-  let used := xs.filter fun x => tyR.containsFVar x.fvarId!
+  let used := xs.filter fun x => x.occurs tyR
   let ty ← Meta.mkForallFVars used tyR
   let v ← Meta.mkLambdaFVars (used ++ rs) (← Meta.mkExpectedTypeHint h e)
   -- a variable `X` the statement does not read is fixed at the placeholder `general`, as `σ`'s default reads it
