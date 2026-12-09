@@ -1363,7 +1363,8 @@ def reread (n : Name) : CommandElabM (Program × List (Name × Program) × Expan
   let progs ← homes.mapM fun m => return (m, ← programOf m)
   return (prog, progs, ← readAt n prog homes ns os)
 
-/-- The definitions whose `d.den` `genRel` did not prove, each with the reason: the gaps a `@[rel_den]` law fills. -/
+/-- The definitions whose `d.den` `genRel` did not prove and the theorems `t` with no Core reading `t.rel`
+    (`genCore`), each with the reason: the gaps a `@[rel_den]` law fills. -/
 initialize denGaps : SimplePersistentEnvExtension (Name × String) (List (Name × String)) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun l e => e :: l
@@ -1592,16 +1593,16 @@ def relDenMemo : MetaM DenMemo := do
   return { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
                   procs := #[← procs.getSimprocs, ← callDenProcs] }
 
-/-- The theorem `t`'s Core reading `t.rel` (CALC-LEAN): `n.proof.t : ∀ σ ρ, ⟦e⟧ρ = ⟦f⟧ρ` read by the same `denSimp`
-    as each `d.den`, at `nObj` object variables for `σ` and a variable `R` for each parameter read `ρ k P Q`, proved
-    by `n.proof.t` at `ρ` binding each `R` (`Val.bind`). Derived, so no row restates it; a `lean` theorem reads `t` as
-    it, as it reads a definition `d` as `d.rel`. The reason it is not stated, else. -/
-def genCore (m : DenMemo) (pf relC : Name) (nObj : Nat) : TermElabM (Option String) := withCurrHeartbeats do
+/-- The theorem `t`'s Core reading `relC` (CALC-LEAN): `pf = n.proof.t : ∀ σ ρ, ⟦e⟧ρ = ⟦f⟧ρ` read by the same
+    `denSimp` as each `d.den`, at the row's object variables `vars` for `σ` and a variable `R` for each parameter read
+    `ρ k P Q`, proved by `pf` at the `ρ` binding each `R` (`Val.bind`). Derived, so no row restates it; a `lean`
+    theorem reads `t` as it, as it reads a definition `d` as `d.rel`. The reason it is not stated, else. -/
+def genCore (m : DenMemo) (pf relC : Name) (vars : List String) : TermElabM (Option String) := withCurrHeartbeats do
   if (← getEnv).contains relC then return some s!"{relC} is declared already"
   let obj := mkConst ``Rel.Obj
   let val := mkConst `Rel.Lang.Val
   let ty := (← getConstInfo pf).type
-  Meta.withLocalDecls ((Array.range nObj).map fun i => (Name.mkSimple s!"X{i}", .implicit, fun _ => pure obj)) fun xs => do
+  Meta.withLocalDecls (vars.toArray.map fun x => (Name.mkSimple x, .implicit, fun _ => pure obj)) fun xs => do
   let (σ, ty) ← match ty with
     | .forallE _ (.app (.const ``List _) _) b _ => do
       let σ ← Meta.mkListLit obj xs.toList
@@ -1628,7 +1629,9 @@ def genCore (m : DenMemo) (pf relC : Name) (nObj : Nat) : TermElabM (Option Stri
     return some s!"core: a parameter is read at two pairs of objects: {← ps.mapM (Meta.ppExpr ·)}"
   Meta.withLocalDeclsDND (← ps.mapIdxM fun i p => return (Name.mkSimple s!"R{i}", ← Meta.inferType p)) fun rs => do
   let e := (ps.zip rs).foldl (fun e (p, R) => e.replace fun s => if s == p then some R else none) e₀
-  if let some v := e.find? (·.getAppFn == ρ) then return some s!"core: a variable stays: {← Meta.ppExpr v}"
+  -- `ρ` left as an argument: a term `denSimp` does not read (a `Tm.den ρ (cast …)`), the gap a `rel_den` law fills
+  if let some v := e.find? (·.getAppArgs.contains ρ) then
+    return some s!"core: denSimp leaves {(toString (← Meta.ppExpr v)).take 300}"
   let env ← getEnv
   let left := e.getUsedConstants.filter fun n => match env.find? n with
     | some (.ctorInfo v) => v.induct == ``Rel.Lang.Tm || v.induct == ``Rel.Lang.Prim
@@ -1689,7 +1692,15 @@ def genRels (n : Name) (prog : Program) (r : Expand.Read) : TermElabM Unit := do
       if env.contains (c ++ `rel) || gaps.any (·.1 == c) then none
       else some (c, "no term: a pair test, or a body expanded at each use")
     | _ => none
-  for g in gaps ++ bare do modifyEnv (denGaps.addEntry · g)
+  -- each certified theorem `t` read at Core as `n.t.rel`, the name a `lean` theorem reads `t` by (`elabLean`)
+  let thms ← prog.filterMapM fun
+    | .«theorem» p t .. => do
+      let c := n.str t
+      let some cert := r.2.2.2.1.1.lookup p | return none
+      unless env.contains (n ++ `proof ++ .mkSimple t) do return none
+      return (← genCore m (n ++ `proof ++ .mkSimple t) (c ++ `rel) (cert.sig.vars.map (·.1))).map (c, ·)
+    | _ => pure none
+  for g in gaps ++ bare ++ thms do modifyEnv (denGaps.addEntry · g)
 
 /-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
     theorem `n.t`, in `n`'s scope `ns`, `os`, where a name of `n` or of a program `os` opens reads as its `rel` (`moves`
