@@ -94,6 +94,9 @@ holds the design history.
   alone; qlean `require`s rel and names `Rel.*`, and namespaces say nothing about qlean or freyd.
 - **Break a task into small decided pieces for sonnet agents; a sonnet step whose build fails on a proof stops and
   reports** — because a decided piece lands first time, and a mechanical step that starts proving stalls.
+- **A task that writes or proves a `rel_program` row (calc, `by` row, prelude row) goes to opus from the start, never
+  sonnet first** — because lean-beam cannot elaborate a `rel_program`, so the agent sees no goal and must reason on
+  paper, which sonnet does not finish (9.9e, 9.9g stopped with no code, one claim false).
 
 ## Build and gates
 - Build under the cap, naming targets: `CAP_MEM_MB=20000 /home/dh/.local/bin/cap lake build RelCore RelKernel RelRun
