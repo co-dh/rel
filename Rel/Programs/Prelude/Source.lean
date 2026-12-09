@@ -439,6 +439,16 @@ rel_program prelude where
         exact hn ⟨(b, c), ⟨hb, hc⟩, (b, c), ⟨rfl, fun ⟨_, r, ⟨⟨x, hx, hxr⟩, hr⟩, _⟩ => hq (by subst hx hr; exact hxr)⟩, rfl⟩
       · rintro hall ⟨p, ⟨-, h2⟩, q, ⟨rfl, hn⟩, rfl⟩
         exact hn ⟨rfl, p.2, ⟨⟨p.1, rfl, hall _ h2⟩, rfl⟩, ⟨p.1, rfl, hall _ h2⟩, rfl⟩
+    -- `estMap` with `(𝟙÷∋)E(f)` read as `Λ(f)` (`lamDen_id_EDen`), the spelling `estUniv'` shares
+    lean theorem estMap' {A B : Obj} (f : _root_.Rel A.El B.El) (R : _root_.Rel B.El B.El) (hs : f° ≫ f ≤ 𝟙 B.El) :
+        (Rel.Lang.lamDen f ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ prelude.est.rel R) = f :=
+      Core.Rel.ext fun a b => ⟨fun ⟨s, hs', _, e, hb⟩ => by
+          subst e; exact ((Rel.Lang.lamSet_iff _ _ _).1 hs' b).1 ((prelude.est_rel_iff R s.1 b).1 hb).1,
+        fun h => by
+          obtain ⟨s, hz⟩ := Rel.Lang.set_of_list (B := B) [b]
+          have hm (c : B.El) : c ∈ s.1 ↔ c = b := (hz c).trans List.mem_singleton
+          exact ⟨s, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (hm c).trans ⟨fun e => e ▸ h, fun hc => (hs b c ⟨a, h, hc⟩).symm⟩,
+            s.1, rfl, (prelude.est_rel_iff R s.1 b).2 ⟨(hm b).2 rfl, fun c hc => Or.inr ((hm c).1 hc).symm⟩⟩⟩
     lean theorem estUniv' {A B : Obj} (H S : _root_.Rel A.El B.El) (R : _root_.Rel B.El B.El)
         (h : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) (h1 : H ≤ S) (h2 : H° ≫ S ≤ R ⊔ 𝟙 B.El) :
         H ≤ (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ prelude.est.rel R) := fun a b hab => by
