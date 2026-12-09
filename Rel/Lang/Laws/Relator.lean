@@ -68,7 +68,7 @@ theorem forall₂_comp {α β γ : Type} {R : α → β → Prop} {S : β → γ
 /-- list is a relator: `F(R)` is `List.Forall₂ R` (equal length, related elementwise; `mapDen_all2` ties it to `mapDen`). The
     laws are proved on `List.Forall₂` directly, because `mapDen_id` `_comp` `_recip` `_mono` are stated at `Obj.El` and a
     relator ranges over every `Type`. -/
-def listRelator : Core.Relator where
+@[reducible] def listRelator : Core.Relator where
   F := List
   map R := List.Forall₂ R
   map_id α := Core.Rel.ext fun xs ys => by

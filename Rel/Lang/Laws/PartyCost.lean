@@ -608,11 +608,11 @@ theorem Tm.sumU_den (ρ : Val) :
   rw [uni_graph]; simp only [Core.Rel.comp_apply, mapDen_corefl]
   constructor
   · rintro ⟨b, ⟨b1, hm, hs⟩, rfl, hb⟩
-    obtain ⟨rfl, hall⟩ := (mapDen_corefl (InU U) _ _).1 hm
+    obtain ⟨rfl, hall⟩ := hm
     exact ⟨hall, hb, ((sumDen_nn (fun y hy => inU_nonneg U hnn (hall y hy)) b).1 hs).2⟩
   · rintro ⟨hall, hs, he⟩
     have := Int64.toInt_lt s
-    exact ⟨s, ⟨ys, (mapDen_corefl (InU U) _ _).2 ⟨rfl, hall⟩, (sumDen_nn (fun y hy => inU_nonneg U hnn (hall y hy)) s).2 ⟨by omega, he⟩⟩, rfl, hs⟩
+    exact ⟨s, ⟨ys, ⟨rfl, hall⟩, (sumDen_nn (fun y hy => inU_nonneg U hnn (hall y hy)) s).2 ⟨by omega, he⟩⟩, rfl, hs⟩
 
 include hnn in
 /-- `cost(r) = F(r) F(U) sum U`. -/
