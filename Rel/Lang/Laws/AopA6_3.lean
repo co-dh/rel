@@ -10,14 +10,6 @@ open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
-/-- Any nonempty universe at the unit is `𝟙`. -/
-theorem Tm.uni_den {m : USize} (U : Vals .one m) (h0 : 0 < m.toNat) (ρ : Val) :
-    Tm.den ρ (.uni U) = 𝟙 Obj.one.El := by
-  funext a b; apply propext
-  cases a; cases b
-  simp only [Tm.den, Function.flip_def, Core.Rel.graph]
-  exact ⟨fun _ => trivial, fun _ => ⟨⟨0, h0⟩, trivial, rfl⟩⟩
-
 /-- `Tm.uni_den` under the cast `Tm.instObj` leaves at `A = .one`. -/
 theorem Tm.uni_cast_den {m : USize} (U : Vals .one m) (h0 : 0 < m.toNat) {A : Obj} (hA : A = .one)
     (h : Tm .one .one = Tm A A) (ρ : Val) :
