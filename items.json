@@ -253,12 +253,12 @@
   },
   {
     "id": "CCG-BRANCH-BASE",
-    "mark": "○",
+    "mark": "●",
     "name": "分支派遣的 base",
     "content": "cc-guard baseSha (CcGuard/Guard/Pre.lean:31) takes the MAIN checkout HEAD as every dispatch base and seedWorktree runs `merge --ff-only <it>`; a dispatch for a side branch (mathlib-dedup, diverged after master gained 39cc845) is refused on its first call, and an isolation worktree starts from master, not the branch. Base should be the HEAD of the worktree the dispatch is for (the dispatcher cwd), and the .lake seed should come from that worktree (master has no Mathlib packages).",
     "what": "cc-guard 派遣的 base 总取主目录 HEAD；为侧分支派任务时被拒或起在 master 上。",
     "deps": [],
-    "sha": ""
+    "sha": "1fa6702"
   },
   {
     "id": "CCG-CALLCAP-SCRATCH",
@@ -594,7 +594,7 @@
     "sha": "",
     "what": "",
     "content": "guard-test is not hermetic on /tmp: the subjobs scenario (stopjob_none_started, stopjob_alive, stopjob_other_agent, stopjob_ended) runs `git rev-parse` in /tmp/tmp.X/subjobs/work, which is no git repo, and passes only when a stray empty /tmp/.git exists (a sandbox mount stub left by a sandboxed command whose cwd was /tmp); with that stub present, stall_lets_add_commit fails instead (`/tmp/.git: no such file or directory`). Each scenario must create the repo it needs (git init in its temp dir) and never depend on what sits in /tmp; the sweep of stubs outside a repo root (/tmp/.git) belongs to the CCG-SANDBOX-STUBS mechanism.",
-    "note": "2026-12-08 main: master 2f1b7bc gave 1 fail with the stub, 4 fails after rmdir /tmp/.git; worktree runs gave 0 because the stub existed then. 21:57 agy session: /tmp/.git present as an empty dir (mtime 21:57, during the run), master 714bcf4 and agy-callcap both 4 stopjob_* fails, stall_lets_add_commit passed: the stub's presence alone does not decide it."
+    "note": "2026-12-08 main: master 2f1b7bc gave 1 fail with the stub, 4 fails after rmdir /tmp/.git; worktree runs gave 0 because the stub existed then. 21:57 agy session: /tmp/.git present as an empty dir (mtime 21:57, during the run), master 714bcf4 and agy-callcap both 4 stopjob_* fails, stall_lets_add_commit passed: the stub's presence alone does not decide it. 22:2x master 1fa6702: 1105 cases, 0 failed, /tmp/.git absent right after."
   },
   {
     "id": "CCG-SEED-BOUND",
