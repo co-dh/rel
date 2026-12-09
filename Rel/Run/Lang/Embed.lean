@@ -1321,7 +1321,8 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
                 let rel := if isEq then "=" else "⊑"
                 match r with
                 | .ok (p, how) => logInfo m!"CALCTAC {t} {q} {label} {rel} CLOSED {how} HB {kHB}"; viaTac := some p
-                | .error e => logInfo m!"CALCTAC {t} {q} {label} {rel} FAILED HB {kHB}: {e}"; saved.restore
+                -- logged after the restore: `Core.SavedState.restore` restores the message log too
+                | .error e => saved.restore; logInfo m!"CALCTAC {t} {q} {label} {rel} FAILED HB {kHB}: {e}"
               -- an `=` step may read the cited law right to left
               let saved ← saveState
               let whole ← if viaTac.isSome then pure viaTac else (do match ← calcMatch m pr expected subst with
@@ -1378,8 +1379,8 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
         let (hb, ms) := (← IO.getNumHeartbeats, ← IO.monoMsNow)
         let r ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ inScope) tm)
-        -- CALC-LEAN Y pilot: each calc theorem's cost, under either value of the flag
-        if (← IO.getEnv "REL_CALC_TAC").isSome then
+        -- CALC-LEAN Y pilot: each calc theorem's cost (`REL_CALC_HB` set), whether `REL_CALC_TAC` is set or not
+        if (← IO.getEnv "REL_CALC_HB").isSome then
           logInfo m!"CALCHB {t} HB {((← IO.getNumHeartbeats) - hb) / 1000} ms {(← IO.monoMsNow) - ms}"
         if let some m := r then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
         else if let some cert := thms.1.lookup p then
