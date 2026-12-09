@@ -6,6 +6,9 @@ public import Rel.Lang.GenSound
 public import Rel.Lang.ConvSpec
 -- `rel_program` evaluates `Tm.shareOK` at elaboration time (`evalExpr`), which v4.33 runs only on meta imports
 public meta import Rel.Lang.GenSound
+-- each definition's `den` (`Embed.genRel`) reads a row by the `rel_den` simproc `rowDen`, which simp evaluates
+public import Rel.Lang.RowDen
+public meta import Rel.Lang.RowDen
 public import Rel.Lang.Laws.Power
 public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Allegory
