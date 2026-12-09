@@ -1,5 +1,7 @@
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA5_6_ListCombinators
+import Rel.Programs.Aop.A4_6
+import Rel.Programs.Aop.A5_3
 
 /-! # List-combinator laws of freyd `AOP/A5_6_ListCombinators.lean`, in Rel
 
@@ -7,19 +9,48 @@ Each theorem is named after the last component of its freyd declaration, with th
 position (chapter file : line) beside it (`Rel/Lang/Laws/AopA5_6_ListCombinators.lean`). -/
 
 namespace Rel.Programs
+open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude in
 rel_program aopA5_6_ListCombinators where
     theorem lamProdNiCons(R : A ⟶ B, S : B ⟶ C) if dom(Λ(R)) = 𝟙 then Λ(R S) = Λ(R)E(S) by Rel.Lang.Tm.lamE_den  -- Freyd.Alg.RelSet.ListRel.Λ_prod_ni_cons (R = 𝟙×∋, S = cons), 05-datatypes.typ:648
+    lean theorem lamProdNiCons' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El)
+        (h : dom.rel (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
+        Rel.Lang.lamDen (R ≫ S) ≫ Rel.Lang.elemsDen° =
+          (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫
+            (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ S) ≫ Rel.Lang.elemsDen°) :=
+      (aopA4_6.lamAbsorption' R S h).symm
     theorem lamNilSingleton : nil Λ(𝟙) = Λ(nil) by Rel.Lang.Tm.lamNilSingleton_den  -- Freyd.Alg.RelSet.ListRel.Λ_nil_singleton (nil : 1 ⟶ [α], singletonMap = Λ(𝟙)), 05-datatypes.typ:695
+    lean theorem lamNilSingleton' {A B : Obj} :
+        Rel.Lang.nilDen (A := A) (B := B) ≫ (Rel.Lang.lamDen (𝟙 _) ≫ Rel.Lang.elemsDen°) =
+          Rel.Lang.lamDen (Rel.Lang.nilDen (A := A) (B := B)) ≫ Rel.Lang.elemsDen° := by
+      have e := Rel.Lang.lamDen_graph_comp (Y := B.arr) (Y' := A) (fun _ => []) (𝟙 _)
+      rw [Relation.comp_eq] at e
+      rw [← Relation.comp_assoc, Rel.Lang.nilDen, e]
     theorem prodNiUnionDist : ⟨π₁, π₂ ∋⟩ (cons ∪ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) by Rel.Lang.Tm.compJoin_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_union_dist (𝟙×∋ written ⟨π₁, π₂ ∋⟩), 05-datatypes.typ:647
+    lean theorem prodNiUnionDist' {A B C : Type} (R : _root_.Rel A B) (S T : _root_.Rel B C) :
+        R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) :=
+      Core.Rel.ext fun _ _ => ⟨fun ⟨b, hr, hs⟩ => hs.elim (fun h => Or.inl ⟨b, hr, h⟩) fun h => Or.inr ⟨b, hr, h⟩,
+        fun h => h.elim (fun ⟨b, hr, h⟩ => ⟨b, hr, Or.inl h⟩) fun ⟨b, hr, h⟩ => ⟨b, hr, Or.inr h⟩⟩
     theorem prodNiProjSlide : ⟨π₁, π₂ ∋⟩ π₂ = π₂ ∋ by Rel.Lang.Tm.pairOutr_den  -- Freyd.Alg.RelSet.ListRel.prod_ni_proj_slide, 05-datatypes.typ:701
+    lean theorem prodNiProjSlide' {B C D : Type} (S : _root_.Rel (B × C) D) :
+        Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ Core.Rel.graph Prod.snd = S :=
+      Core.Rel.ext fun a d => ⟨fun ⟨_, ⟨_, hy⟩, hd⟩ => by subst hd; exact hy, fun h => ⟨(a.1, d), ⟨rfl, h⟩, rfl⟩⟩
     -- Freyd.Alg.RelSet.ListRel.prod_ni_union_slide, 05-datatypes.typ:656
     theorem prodNiUnionSlide : (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋) := calc
       (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂)
         = := prodNiProjSlide
       (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋)
+    lean theorem prodNiUnionSlide' {B C D : Type} (S : _root_.Rel (B × C) D) (T : _root_.Rel (B × D) D) :
+        (Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ T) ⊔
+            (Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ Core.Rel.graph Prod.snd) =
+          (Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ T) ⊔ S := by
+      rw [prodNiProjSlide']
     theorem lamProjNi : Λ(π₂ ∋) = π₂ Λ(∋) by Rel.Lang.Tm.lamOutr_den  -- Freyd.Alg.RelSet.ListRel.Λ_proj_ni, STRONGER FORM: Λ(∋) = setify is not 𝟙 on an array that is not a set, so the right side keeps Λ(∋), 05-datatypes.typ:657
+    lean theorem lamProjNi' {B C D : Obj} (R : _root_.Rel C.El D.El) :
+        Rel.Lang.lamDen (A := B.prod C) (Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ R) ≫ Rel.Lang.elemsDen° =
+          Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) := by
+      rw [Rel.Lang.lamDen_graph_comp (Y := C) (Y' := B.prod C), Relation.comp_assoc]
     -- Freyd.Alg.RelSet.ListRel.Λ_prod_ni_proj, STRONGER FORM as lamProjNi, 05-datatypes.typ:653
     theorem lamProdNiProj : Λ(⟨π₁, π₂ ∋⟩ π₂) = π₂ Λ(∋) := calc
       Λ(⟨π₁, π₂ ∋⟩ π₂)
@@ -27,9 +58,28 @@ rel_program aopA5_6_ListCombinators where
       Λ(π₂ ∋)
         = := lamProjNi
       π₂ Λ(∋)
+    lean theorem lamProdNiProj' {B C D : Obj} (R : _root_.Rel C.El D.El) :
+        Rel.Lang.lamDen (A := B.prod C) (Core.Rel.rpair (Core.Rel.graph Prod.fst)
+            (Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ R) ≫ Core.Rel.graph Prod.snd) ≫ Rel.Lang.elemsDen° =
+          Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) := by
+      rw [prodNiProjSlide', lamProjNi']
     theorem sumMapJunc(R : A ⟶ B, S : A' ⟶ B', P : B ⟶ C, Q : B' ⟶ C) : [R inl, S inr] [P, Q] = [R P, S Q] by Rel.Lang.Tm.sumMapJunc_den  -- Freyd.Alg.RelSet.ListRel.subseq_alg_sum_map and subseq_alg_sum_junc (F(∋) is the sum map 𝟙+(𝟙×∋)), STRONGER FORM: R S P Q any relations, 05-datatypes.typ:675,679
-    theorem subseqAlgLam : Λ([𝟙 inl, ⟨π₁, π₂ ∋⟩ inr] [nil, cons ∪ π₂]) = [nil Λ(𝟙), Λ(⟨π₁, π₂ ∋⟩ (cons ∪ π₂))] by Rel.Lang.Tm.subseqAlgLam_den  -- Freyd.Alg.RelSet.ListRel.subseq_alg_Λ (F(∋) = 𝟙+(𝟙×∋), via sumMapJunc), 05-datatypes.typ:660
+    lean theorem sumMapJunc' {α α' β β' γ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β') (P : _root_.Rel β γ)
+        (Q : _root_.Rel β' γ) :
+        Core.Rel.junc (R ≫ Core.Rel.inl) (S ≫ Core.Rel.inr) ≫ Core.Rel.junc P Q = Core.Rel.junc (R ≫ P) (S ≫ Q) := by
+      rw [Core.Rel.junc_comp, Relation.comp_assoc, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc]
+    theorem subseqAlgLam :Λ([𝟙 inl, ⟨π₁, π₂ ∋⟩ inr] [nil, cons ∪ π₂]) = [nil Λ(𝟙), Λ(⟨π₁, π₂ ∋⟩ (cons ∪ π₂))] by Rel.Lang.Tm.subseqAlgLam_den  -- Freyd.Alg.RelSet.ListRel.subseq_alg_Λ (F(∋) = 𝟙+(𝟙×∋), via sumMapJunc), 05-datatypes.typ:660
+    lean theorem subseqAlgLam' {N C D E : Obj} (X : _root_.Rel C.El D.El) (S : _root_.Rel D.El E.arr.El) :
+        Rel.Lang.lamDen (A := N.sum C) (Core.Rel.junc (𝟙 _ ≫ Core.Rel.inl) (X ≫ Core.Rel.inr) ≫
+            Core.Rel.junc (Rel.Lang.nilDen (A := N) (B := E)) S) ≫ Rel.Lang.elemsDen° =
+          Core.Rel.junc (Rel.Lang.nilDen ≫ (Rel.Lang.lamDen (𝟙 _) ≫ Rel.Lang.elemsDen°))
+            (Rel.Lang.lamDen (X ≫ S) ≫ Rel.Lang.elemsDen°) := by
+      rw [sumMapJunc', Relation.eq_comp, aopA5_3.lamJunc', lamNilSingleton']
     theorem subseqAlgLamNil(T : B ⟶ [[A]]) : [Λ(nil), Λ(T)] = [nil Λ(𝟙), Λ(T)] by Rel.Lang.Tm.lamNilJunc_den
+    lean theorem subseqAlgLamNil' {N D E : Obj} (U : _root_.Rel D.El (Obj.set E.arr).El) :
+        Core.Rel.junc (Rel.Lang.lamDen (Rel.Lang.nilDen (A := N) (B := E)) ≫ Rel.Lang.elemsDen°) U =
+          Core.Rel.junc (Rel.Lang.nilDen ≫ (Rel.Lang.lamDen (𝟙 _) ≫ Rel.Lang.elemsDen°)) U := by
+      rw [lamNilSingleton']
     -- `cpr`, `cpl`, `cpp` (B&dM p.125) are left folds `loop` whose state keeps the argument the step reads (`a`, `b`, `y`): a seed that depends on the input, which `⦇e, S⦈` cannot carry
     cpr : A×[B] ⟶ [A×B] ≜ ⟨⟨π₁, nil⟩, π₂⟩ loop(⟨π₁π₁, ⟨π₁π₂, ⟨π₁π₁, π₂⟩⟩snoc⟩) π₂
     cpl : [A]×B ⟶ [A×B] ≜ ⟨⟨π₂, nil⟩, π₁⟩ loop(⟨π₁π₁, ⟨π₁π₂, ⟨π₂, π₁π₁⟩⟩snoc⟩) π₂
@@ -38,6 +88,16 @@ rel_program aopA5_6_ListCombinators where
     theorem setifyCpl : cpl Λ(∋) = ⟨π₁ Λ(∋), π₂⟩ Λ(⟨π₁ ∋, π₂⟩) by Rel.Lang.Tm.setifyCpl_den  -- Freyd.Alg.RelSet.ListRel.setify_cpl (∋×𝟙 written ⟨π₁ ∋, π₂⟩), 05-datatypes.typ:587
     theorem setifyCpp(U : [A] ⟶ P(A), V : [B] ⟶ P(B)) if U = Λ(∋), V = Λ(∋), dom(U) = 𝟙, dom(V) = 𝟙 then cpp Λ(∋) = ⟨π₁ U, π₂ V⟩ Λ(⟨π₁ ∋, π₂ ∋⟩) by Rel.Lang.Tm.setifyCpp_den  -- Freyd.Alg.RelSet.ListRel.setify_cpp (∋×∋ written ⟨π₁ ∋, π₂ ∋⟩), PREMISES dom(Λ(∋)) = 𝟙 at [α] and [β]: Λ(∋) has no set where an atom type ties in Obj.lt, and cpp with one empty argument has no use for the other, 05-datatypes.typ:587
     theorem subseqCata : subseq = ⦇nil, cons ∪ π₂⦈ʳ by Rel.Lang.Tm.subseqCata_den  -- Freyd.Alg.RelSet.ListRel.subseq_cata (the prelude's snoc fold = the cons fold), 05-datatypes.typ:547, 07-optimisation.typ:909, 08-thinning.typ:631
+    lean theorem subseqCata' {B : Obj} :
+        subseq.rel (X0 := B) = Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen)
+          (Core.Rel.graph (fun p : B.El × List B.El => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd) := by
+      have hTe : ∀ v : List B.El,
+          (∃ a, (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen) a v) ↔ v = [] :=
+        fun v => ⟨fun ⟨_, rfl, _, _, h⟩ => h, fun h => ⟨v, rfl, (), h, h⟩⟩
+      refine Core.Rel.ext fun xs ys => ?_
+      unfold subseq.rel
+      exact (Rel.Lang.foldDen_sublist hTe (fun _ _ _ => Iff.rfl) xs ys).trans
+        (Rel.Lang.foldrDen_sublist hTe (fun _ _ _ => Iff.rfl) xs ys).symm
 
 -- ported: Λ_nil_singleton (05-datatypes.typ:695), Λ_prod_ni_cons (05:648), prod_ni_union_dist (05:647), prod_ni_proj_slide (05:701), prod_ni_union_slide (05:656), Λ_proj_ni (05:657, stronger), Λ_prod_ni_proj (05:653, stronger), subseq_alg_sum_map (05:679), subseq_alg_sum_junc (05:675), subseq_alg_Λ (05:660), subseq_alg_Λ_nil (05:693), subseq_cata (05:547, 07:909, 08:631; via Tm.subseqDef_den), setify_cpr (05:588), setify_cpl (05:587), setify_cpp (05:587, with the two dom(Λ(∋)) = 𝟙 premises)
 -- not ported: alphaR_eq_junc (07-optimisation.typ:443): the initial algebra `[nil, cons]` is the fold's own seed pair, a syntactic identity

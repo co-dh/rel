@@ -360,6 +360,18 @@ rel_program prelude where
     theorem pEst(S : A ⟶ A) if S S ⊑ S then P(elems est(S)) (elems est(S)) ⊑ union (elems est(S)) by Rel.Lang.Tm.pEst_den
     theorem estUniv(H : A ⟶ B, S : A ⟶ B, R : B ⟶ B) if dom(Λ(S)) = 𝟙, H ⊑ S, H° S ⊑ R ∪ 𝟙 then H ⊑ Λ(S) elems est(R) by Rel.Lang.Tm.estUniv_den  -- B&dM (7.2): an S-image below every other one under R ∪ 𝟙 is an extreme
 
+/-- The `est` row at a point: `b` of `xs` with every `c` of `xs` in `Q ∪ 𝟙` from `b`. The one reading of the row the
+    `lean theorem` forms of the `est` laws share (L8 keeps it). -/
+public theorem prelude.est_rel_iff {B : Obj} (Q : _root_.Rel B.El B.El) (xs : List B.El) (b : B.El) :
+    prelude.est.rel Q xs b ↔ b ∈ xs ∧ ∀ c ∈ xs, (Q ⊔ Eq) b c := by
+  delta prelude.est.rel prelude.cor.rel
+  refine and_congr_right fun hb => ⟨?_, ?_⟩
+  · intro hn c hc
+    by_contra hq
+    exact hn ⟨(b, c), ⟨hb, hc⟩, (b, c), ⟨rfl, fun ⟨_, r, ⟨⟨x, hx, hxr⟩, hr⟩, _⟩ => hq (by subst hx hr; exact hxr)⟩, rfl⟩
+  · rintro hall ⟨p, ⟨-, h2⟩, q, ⟨rfl, hn⟩, rfl⟩
+    exact hn ⟨rfl, p.2, ⟨⟨p.1, rfl, hall _ h2⟩, rfl⟩, ⟨p.1, rfl, hall _ h2⟩, rfl⟩
+
 end Rel.Programs
 
 namespace Rel.Lang

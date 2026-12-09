@@ -165,5 +165,53 @@ theorem Tm.anyCall_pullCall_den {A B : Obj} {m : USize} {UB : Vals B m} {c : Tm 
   -- `any` and `pull` read each parameter once, so the program's term is their expansion (rule L)
   Tm.anyDef_pullDef ρ c Q (corefl_of_le_uni hQ) fun x b b' h1 h2 => corefl_of_le_uni hc b b' ⟨x, h1, h2⟩
 
+/-! ## The generated bodies of `any`, `pull`, `all` against the Core operators
+
+The bridges L8 keeps: a `lean theorem` meets the prelude's `.rel` text (`any(f, P) ≜ ran(P f)` is `𝟙 ∩ f° P° P f`),
+and these turn it into `Core.Rel.any`, `pull`, `every`, whose laws (`any_inter_pull`, the Galois connections) apply. -/
+
+/-- `any(f, P)`'s body `𝟙 ∩ f° P° P f` is `∃_f(P)` for a coreflexive `P`, as `P° P = P`. -/
+theorem any_rel {α β : Type*} {f : _root_.Rel α β} {P : _root_.Rel α α} (hP : P ≤ 𝟙 α) :
+    𝟙 β ⊓ f° ≫ P° ≫ P ≫ f = Core.Rel.any f P :=
+  Core.Rel.ext fun b b' => and_congr_right fun _ => exists_congr fun a => and_congr_right fun _ =>
+    ⟨fun ⟨x, hx, hr⟩ => by obtain rfl := hP _ _ hx; exact hr, fun ⟨x, hx, hf⟩ => by
+      obtain rfl := hP _ _ hx; exact ⟨_, hx, _, hx, hf⟩⟩
+
+/-- `pull(f, Q)`'s body `𝟙 ∩ f Q Q° f°` is `f*(Q)` for a coreflexive `Q`, as `Q Q° = Q`. -/
+theorem pull_rel {α β : Type*} {f : _root_.Rel α β} {Q : _root_.Rel β β} (hQ : Q ≤ 𝟙 β) :
+    𝟙 α ⊓ f ≫ Q ≫ Q° ≫ f° = Core.Rel.pull f Q :=
+  Core.Rel.ext fun a a' => and_congr_right fun _ => exists_congr fun b => and_congr_right fun _ =>
+    ⟨fun ⟨x, hx, y, hy, hf⟩ => by obtain rfl := hQ _ _ hx; obtain rfl := hQ _ _ hy; exact ⟨_, hx, hf⟩,
+      fun ⟨x, hx, hf⟩ => by obtain rfl := hQ _ _ hx; exact ⟨_, hx, _, hx, hf⟩⟩
+
+/-- `all(f, P)`'s body `ran(f) − ran((dom(f) − P) f)` is `ran(f) ∩ ∀_f(P)` for a coreflexive `P` (classical: "no
+    failing preimage" to "every preimage in `P`"). -/
+theorem all_rel {α β : Type*} {f : _root_.Rel α β} {P : _root_.Rel α α} (hP : P ≤ 𝟙 α) :
+    (𝟙 β ⊓ f° ≫ f) \ (𝟙 β ⊓ f° ≫ ((𝟙 α ⊓ f ≫ f°) \ P)° ≫ ((𝟙 α ⊓ f ≫ f°) \ P) ≫ f) =
+      (𝟙 β ⊓ f° ≫ f) ⊓ Core.Rel.every f P := by
+  refine Core.Rel.ext fun b b' => and_congr_right fun h => ?_
+  obtain rfl : b = b' := h.1
+  refine ⟨fun hn => ⟨rfl, fun x hx => ⟨x, Classical.byContradiction fun hPx =>
+    hn ⟨rfl, x, hx, x, ⟨⟨rfl, b, hx, hx⟩, hPx⟩, x, ⟨⟨rfl, b, hx, hx⟩, hPx⟩, hx⟩, hx⟩⟩, ?_⟩
+  rintro ⟨-, hall⟩ ⟨-, x, hx, y, ⟨⟨rfl, -⟩, hnP⟩, -⟩
+  obtain ⟨c, hc, -⟩ := hall _ hx
+  obtain rfl := hP _ _ hc
+  exact hnP hc
+
+/-- Within `ran(f)` the program's `f \ S` (`ldivDen`: `ldiv` bounded by the universes `UB`, `UC`) is `ldiv f S`, as
+    `ran(f)` gives every point a column of `f`. -/
+theorem ran_inf_ldivDen {α β : Type*} {f : _root_.Rel α β} {S : _root_.Rel α β} {UB UC : _root_.Rel β β} :
+    (𝟙 β ⊓ f° ≫ f) ⊓ (Core.Rel.ldiv f S ⊓ (f° ≫ ⊤ ⊔ UB° ≫ ⊤ ≫ UC)) = (𝟙 β ⊓ f° ≫ f) ⊓ Core.Rel.ldiv f S := by
+  rw [← inf_assoc, inf_eq_left]
+  exact fun _ _ ⟨⟨_, a, h, _⟩, _⟩ => Or.inl ⟨a, h, trivial⟩
+
+/-- T3′ on the generated bodies, the `lean theorem` form of `anyCall_pullCall_den`: `any(c, pull(c, Q)) = ran(c) ∩ Q`
+    for a coreflexive `Q` and a simple `c`, Frobenius (`any_inter_pull`) at `P = 𝟙`. -/
+theorem any_pull_rel {α β : Type*} {c : _root_.Rel α β} {Q : _root_.Rel β β} (hQ : Q ≤ 𝟙 β) (hc : c° ≫ c ≤ 𝟙 β) :
+    𝟙 β ⊓ c° ≫ (𝟙 α ⊓ c ≫ Q ≫ Q° ≫ c°)° ≫ (𝟙 α ⊓ c ≫ Q ≫ Q° ≫ c°) ≫ c = (𝟙 β ⊓ c° ≫ c) ⊓ Q := by
+  have hp : Core.Rel.pull c Q ≤ 𝟙 α := inf_le_left
+  rw [pull_rel hQ, any_rel hp, ← inf_eq_right.2 hp, Core.Rel.any_inter_pull hc le_rfl, Core.Rel.any,
+    Relation.eq_comp]
+
 end Rel.Lang
 
