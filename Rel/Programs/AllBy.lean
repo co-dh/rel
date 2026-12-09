@@ -11,6 +11,8 @@ Rows 0 1 | 2 3 | 4 5 fall in groups A B C, and row 5 fails, so only A and B pass
 
 namespace Rel.Programs
 
+open scoped Rel.Core.Rel
+
 open Rel.Programs.prelude in
 rel_program allBy where
     obj K = {A,B,C}                               -- the groups
@@ -23,6 +25,8 @@ rel_program allBy where
     test out = {(A,A),(B,B)}
     theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem divLaw if P ⊑ 𝟙 then ran(f) ∩ (f \ (P f)) = out by Rel.Lang.Tm.allCall_ldiv_den
+    lean theorem divLaw' (hP : P ≤ 𝟙 _) : ran (X0 := .atom .i64) (X1 := .atom .i64) f ⊓ Core.Rel.ldiv f (P ≫ f) = out :=
+      ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left]; rfl)).symm
     -- `divLaw`'s `if` is `pCorefl`
     theorem divForm : ran(f) ∩ (f \ (P f)) = out := calc
       ran(f) ∩ (f \ (P f))
@@ -41,6 +45,10 @@ rel_program allByDiv where
     test out = {(A,A),(B,B)}
     theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
     theorem allLaw if P ⊑ 𝟙 then out = all(f, P) by Rel.Lang.Tm.allCall_ldiv_den
+    -- `out`'s `\` is bounded by `K`'s universe; `ran_inf_ldivDen` drops the bound
+    lean theorem allLaw' (hP : P ≤ 𝟙 _) : out = all (X0 := .atom .i64) (X1 := .atom .i64) f P :=
+      Rel.Lang.ran_inf_ldivDen.trans
+        ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left]; rfl)).symm
     -- `allLaw`'s `if` is `pCorefl`
     theorem allForm : out = all(f, P) := calc
       out

@@ -198,6 +198,13 @@ theorem all_rel {α β : Type*} {f : _root_.Rel α β} {P : _root_.Rel α α} (h
   obtain rfl := hP _ _ hc
   exact hnP hc
 
+/-- Within `ran(f)` the program's `f \ S` (`ldivDen`: `ldiv` bounded by the universes `UB`, `UC`) is `ldiv f S`, as
+    `ran(f)` gives every point a column of `f`. -/
+theorem ran_inf_ldivDen {α β : Type*} {f : _root_.Rel α β} {S : _root_.Rel α β} {UB UC : _root_.Rel β β} :
+    (𝟙 β ⊓ f° ≫ f) ⊓ (Core.Rel.ldiv f S ⊓ (f° ≫ ⊤ ⊔ UB° ≫ ⊤ ≫ UC)) = (𝟙 β ⊓ f° ≫ f) ⊓ Core.Rel.ldiv f S := by
+  rw [← inf_assoc, inf_eq_left]
+  exact fun _ _ ⟨⟨_, a, h, _⟩, _⟩ => Or.inl ⟨a, h, trivial⟩
+
 /-- T3′ on the generated bodies, the `lean theorem` form of `anyCall_pullCall_den`: `any(c, pull(c, Q)) = ran(c) ∩ Q`
     for a coreflexive `Q` and a simple `c`, Frobenius (`any_inter_pull`) at `P = 𝟙`. -/
 theorem any_pull_rel {α β : Type*} {c : _root_.Rel α β} {Q : _root_.Rel β β} (hQ : Q ≤ 𝟙 β) (hc : c° ≫ c ≤ 𝟙 β) :
