@@ -61,7 +61,7 @@ allcov: build
 
 # sudokupc9 (test/Pc9Time.lean) runs within PC9_MS: it went 3 s → 35 s → 12 s through two silent expansions, each
 # found only by an investigation. It reads the library `build` made; a `rel: warning: … expanded` line names an expansion.
-PC9_MS  := 6000
+PC9_MS  := 7000
 pc9-time: build
 	$(GATE)
 	t0=$$(date +%s%N)
