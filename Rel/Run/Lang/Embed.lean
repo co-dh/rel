@@ -1224,10 +1224,9 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     let (keep, drop) := (os.zip back).partition fun (o, _) => ty.containsFVar o.fvarId!
     let pb ← Meta.mkLambdaFVars (keep.map (·.1)) (p.replaceFVars (drop.map (·.1)) (drop.map (·.2)))
     let forms := if keep.isEmpty then [(k, pb)] else [(s!"{k}/mvar", p.replaceFVars os back), (k, pb)]
-    -- `⊑`: first at the occurrences `occurs` found (kabstract, then `gcongr` on that motive), which fails at once where
-    -- the walk would not; `grw`'s own walk, isDefEq at each node of the law's head, only where that one fails
-    let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)]
-      else [("grw +useKAbstract [h]", false), ("grw [h]", false)]
+    -- `⊑`: at the occurrences `occurs` found (kabstract, then `gcongr` on that motive), as `rw` does. Not `grw`'s own
+    -- walk, isDefEq at each node of the law's head: it closed no step this one left (Y7) and spent its budget on each
+    let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw +useKAbstract [h]", false)]
     for ((k, p), (tac, rev)) in forms.flatMap fun f => tacs.map (f, ·) do
       unless ← occurs p rev do
         errs := errs.push s!"{tac} ({k}): no occurrence"
