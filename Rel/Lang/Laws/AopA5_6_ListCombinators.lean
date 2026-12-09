@@ -264,18 +264,17 @@ theorem Tm.cprTm_iff {A B : Obj} (ρ : Val) (a : A.El) (ys : List B.El) (l : Lis
   simp only [Tm.cprTm, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow]
   exact cprDen_iff hT a ys l
 
-/-- **`cpr setify = (𝟙×setify) 𝟙×∋%∋`** at `Λ(∋)`. -/
-theorem Tm.setifyCprList_den {A B : Obj} (ρ : Val) :
-    (Tm.comp (Tm.cprTm A B) (Tm.lam Tm.mem)).den ρ =
-      (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.lam Tm.mem)))
-        (Tm.lam (Tm.pair Tm.outl (Tm.comp Tm.outr Tm.mem)))).den ρ := by
+/-- **`cpr setify = (𝟙×setify) 𝟙×∋%∋`** at `Λ(∋)`, for any `K` that pairs `a` with each element (`cprDen_iff`). -/
+theorem setifyCprList {A B : Obj} {K : _root_.Rel (Obj.El (.prod A (.arr B))) (Obj.El (.arr (.prod A B)))}
+    (hK : ∀ a ys l, K (a, ys) l ↔ l = ys.map fun b => (a, b)) :
+    K ∘r lamDen (memDen (A := .prod A B)) =
+      Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r lamDen (memDen (A := B))) ∘r
+        lamDen (A := .prod A (.arr B)) (B := .prod A B)
+          (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r memDen (A := B))) := by
   refine Core.Rel.ext fun ⟨a, ys⟩ s => ?_
-  change (∃ l, (Tm.cprTm A B).den ρ (a, ys) l ∧ (Tm.lam (Tm.mem : Tm (.arr (.prod A B)) (.prod A B))).den ρ l s) ↔
-    ∃ p, (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.lam (Tm.mem : Tm (.arr B) B))) : Tm (.prod A (.arr B)) (.prod A (.arr B))).den ρ (a, ys) p ∧
-      (Tm.lam (Tm.pair Tm.outl (Tm.comp Tm.outr Tm.mem) : Tm (.prod A (.arr B)) (.prod A B))).den ρ p s
-  refine (exists_congr fun l => and_congr_left' (Tm.cprTm_iff ρ a ys l)).trans ?_
+  refine (exists_congr fun l => and_congr_left' (hK a ys l)).trans ?_
   simp only [exists_eq_left]
-  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
+  simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
   have hm : ∀ {C : Obj} (l : List C.El) (b : C.El), memDen l b ↔ b ∈ l := fun _ _ => Iff.rfl
   simp only [hm, List.mem_map]
   constructor
@@ -346,18 +345,24 @@ theorem Tm.cplTm_iff {A B : Obj} (ρ : Val) (xs : List A.El) (b : B.El) (l : Lis
   simp only [Tm.cplTm, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow]
   exact cplDen_iff hT xs b l
 
-/-- **`cpl setify = (setify×𝟙) ∋×𝟙%∋`** at `Λ(∋)`. -/
-theorem Tm.setifyCplList_den {A B : Obj} (ρ : Val) :
-    (Tm.comp (Tm.cplTm A B) (Tm.lam Tm.mem)).den ρ =
-      (Tm.comp (Tm.pair (Tm.comp Tm.outl (Tm.lam Tm.mem)) Tm.outr)
-        (Tm.lam (Tm.pair (Tm.comp Tm.outl Tm.mem) Tm.outr))).den ρ := by
+/-- `setifyCprList` at `cpr`. -/
+theorem Tm.setifyCprList_den {A B : Obj} (ρ : Val) :
+    (Tm.comp (Tm.cprTm A B) (Tm.lam Tm.mem)).den ρ =
+      (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.lam Tm.mem)))
+        (Tm.lam (Tm.pair Tm.outl (Tm.comp Tm.outr Tm.mem)))).den ρ :=
+  setifyCprList (Tm.cprTm_iff ρ)
+
+/-- **`cpl setify = (setify×𝟙) ∋×𝟙%∋`** at `Λ(∋)`, for any `K` that pairs each element with `b` (`cplDen_iff`). -/
+theorem setifyCplList {A B : Obj} {K : _root_.Rel (Obj.El (.prod (.arr A) B)) (Obj.El (.arr (.prod A B)))}
+    (hK : ∀ xs b l, K (xs, b) l ↔ l = xs.map fun a => (a, b)) :
+    K ∘r lamDen (memDen (A := .prod A B)) =
+      Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r lamDen (memDen (A := A))) (Core.Rel.graph Prod.snd) ∘r
+        lamDen (A := .prod (.arr A) B) (B := .prod A B)
+          (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r memDen (A := A)) (Core.Rel.graph Prod.snd)) := by
   refine Core.Rel.ext fun ⟨xs, b⟩ s => ?_
-  change (∃ l, (Tm.cplTm A B).den ρ (xs, b) l ∧ (Tm.lam (Tm.mem : Tm (.arr (.prod A B)) (.prod A B))).den ρ l s) ↔
-    ∃ p, (Tm.pair (Tm.comp Tm.outl (Tm.lam (Tm.mem : Tm (.arr A) A))) Tm.outr : Tm (.prod (.arr A) B) (.prod (.arr A) B)).den ρ (xs, b) p ∧
-      (Tm.lam (Tm.pair (Tm.comp Tm.outl Tm.mem) Tm.outr : Tm (.prod (.arr A) B) (.prod A B))).den ρ p s
-  refine (exists_congr fun l => and_congr_left' (Tm.cplTm_iff ρ xs b l)).trans ?_
+  refine (exists_congr fun l => and_congr_left' (hK xs b l)).trans ?_
   simp only [exists_eq_left]
-  simp only [Tm.den, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
+  simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, lamDen_iff]
   have hm : ∀ {C : Obj} (l : List C.El) (b : C.El), memDen l b ↔ b ∈ l := fun _ _ => Iff.rfl
   simp only [hm, List.mem_map]
   constructor
@@ -432,6 +437,13 @@ theorem Tm.cppTm_iff {A B : Obj} (ρ : Val) (xs : List A.El) (ys : List B.El) (l
   simp only [Tm.cppTm, Tm.den, Tm.argDen, Prim.den_loopRow, Tm.nil, Prim.den_nilRow]
   exact cppDen_iff hT xs ys l
 
+/-- `setifyCplList` at `cpl`. -/
+theorem Tm.setifyCplList_den {A B : Obj} (ρ : Val) :
+    (Tm.comp (Tm.cplTm A B) (Tm.lam Tm.mem)).den ρ =
+      (Tm.comp (Tm.pair (Tm.comp Tm.outl (Tm.lam Tm.mem)) Tm.outr)
+        (Tm.lam (Tm.pair (Tm.comp Tm.outl Tm.mem) Tm.outr))).den ρ :=
+  setifyCplList (Tm.cplTm_iff ρ)
+
 /-- **`cpp setify = (setify×setify) ∋×∋%∋`** at `Λ(∋)`, `U`, `V` the two `Λ(∋)` with a set at every point
     (`Λ(∋)` has none where two elements of a general atom type tie in `Obj.lt`, so the empty list on one side
     does not give a set for the other). -/
@@ -500,7 +512,7 @@ theorem Tm.setLam_transfer {X Y Y' C : Obj} {K : Tm X (.arr C)} {P : Tm X Y} {G 
   rw [← Relation.comp_assoc, h, hG, lamDen_graph_comp, ← hP]
   simp only [Relation.comp_assoc]
 
-/-- **`cpr setify = (𝟙×setify) Λ(𝟙×∋)`** on `P(B)`: `Tm.setifyCprList_den`, read through `elems`. -/
+/-- **`cpr setify = (𝟙×setify) Λ(𝟙×∋)`** on `P(B)`: `setifyCprList`, read through `elems`. -/
 theorem Tm.setifyCpr_den {A B : Obj} (ρ : Val) :
     (Tm.comp (Tm.cprTm A B) (Tm.mem (B := .prod A B)).setLam).den ρ =
       (Tm.comp (Tm.pair Tm.outl (Tm.comp Tm.outr (Tm.mem (B := B)).setLam))
@@ -513,7 +525,7 @@ theorem Tm.setifyCpr_den {A B : Obj} (ρ : Val) :
       simp only [Tm.setMem, Tm.den, Prim.den_elemsRow, elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph,
         exists_eq_left])
 
-/-- **`cpl setify = (setify×𝟙) Λ(∋×𝟙)`** on `P(A)`: `Tm.setifyCplList_den`, read through `elems`. -/
+/-- **`cpl setify = (setify×𝟙) Λ(∋×𝟙)`** on `P(A)`: `setifyCplList`, read through `elems`. -/
 theorem Tm.setifyCpl_den {A B : Obj} (ρ : Val) :
     (Tm.comp (Tm.cplTm A B) (Tm.mem (B := .prod A B)).setLam).den ρ =
       (Tm.comp (Tm.pair (Tm.comp Tm.outl (Tm.mem (B := A)).setLam) Tm.outr)
