@@ -501,11 +501,11 @@
     "id": "CALC-DUPVAR",
     "name": "calc匹配重复变量",
     "mark": "○",
-    "hold": "",
+    "hold": "CALC-LEAN",
     "deps": [],
     "sha": "",
     "content": "certifyCalc fails to match a law whose variable occurs twice (lamSumProdDom: R in 'R inl' and 'π₁ R'): 'proves den …, not den ρ …; no part of the step is the cited law (1/1 factors, 0 contexts)' though law and step shapes print identical. Blocks cpTotal (9.9d). Isolate with a minimal row in a test program, fix the matcher, then cpTotal := calc via lamSumProdDom(𝟙, elems ∋).",
-    "note": "2026-12-08 found by 9.9d (branch worktree-agent-abc61773731c94440, /data/tmp/9.9d/lessons.md). Decided: fix the matcher, not split the row into single-use rows.",
+    "note": "2026-12-08 found by 9.9d (branch worktree-agent-abc61773731c94440, /data/tmp/9.9d/lessons.md). Decided: fix the matcher, not split the row into single-use rows. 2026-12-08 owner: stop matcher patches (codex DUPVAR stopped, its diff in /data/tmp/agy/dupvar-tmp/cancelled.patch); the gap goes through Lean per the CALC-LEAN design.",
     "what": "calc 检查器在引用一条同一个变量出现两次的定律时匹配失败（形状打印出来一模一样）。修好匹配器，cpTotal 才能写成 calc。"
   },
   {
@@ -534,22 +534,55 @@
     "id": "CALC-SUFFIX",
     "name": "calc在后缀下套用行",
     "mark": "○",
-    "hold": "",
+    "hold": "CALC-LEAN",
     "deps": [],
     "sha": "",
     "what": "",
     "content": "A calc step cannot apply a row under a suffix the elaborator rewrites: setifyLax(E) elaborates setify as setify ; unelems, and in the step N(E) setify elems est(S) the elaborator cancels unelems ; elems, so the step no longer contains the law (\"setifyLax proves ... not ...\"). Blocks collectEst (9.9f). Fix in the checker (match modulo the same normalisation the elaborator applies), not by a per-row workaround.",
-    "note": "2026-12-08 found by 9.9f (/data/tmp/9.9f/lessons.md); merged 9.9f partial b45bf46 (lamLax, pEst prelude by rows; collectEst still by). 2026-12-08 second instance (9.9e, /data/tmp/9.9e/t3.log): absorption/pMap sides end in .toSet, under a trailing elems est(R) the expander cancels toSet ≫ elems; same chain without the suffix checks (/data/tmp/9.9e/T1.lean). Blocks alpha713 too."
+    "note": "2026-12-08 found by 9.9f (/data/tmp/9.9f/lessons.md); merged 9.9f partial b45bf46 (lamLax, pEst prelude by rows; collectEst still by). 2026-12-08 second instance (9.9e, /data/tmp/9.9e/t3.log): absorption/pMap sides end in .toSet, under a trailing elems est(R) the expander cancels toSet ≫ elems; same chain without the suffix checks (/data/tmp/9.9e/T1.lean). Blocks alpha713 too. 2026-12-08 owner: stop matcher patches (codex DUPVAR stopped, its diff in /data/tmp/agy/dupvar-tmp/cancelled.patch); the gap goes through Lean per the CALC-LEAN design."
   },
   {
     "id": "CALC-EQLE",
     "name": "等式前提可推⊑前提",
     "mark": "○",
-    "hold": "",
+    "hold": "CALC-LEAN",
     "deps": [],
     "sha": "",
     "what": "",
     "content": "Premise discharge cannot use an = sibling for a ⊑ premise: pMap(al) needs al° al ⊑ 𝟙 and 𝟙 ⊑ al al°, listFix has alConvAl : al° al = 𝟙 and alAlConv : al al° = 𝟙; siblingValuation (Rel/Run/Lang/Embed.lean) returns none unless concl.getAppFn == premise.getAppFn. Fix: discharge a ≤ premise from an Eq sibling via le_of_eq in both directions (ge from symm), no wrapper rows.",
-    "note": "2026-12-08 found by 9.9e-2 (/data/tmp/9.9e/lessons.md). Blocks alpha713 (9.9e)."
+    "note": "2026-12-08 found by 9.9e-2 (/data/tmp/9.9e/lessons.md). Blocks alpha713 (9.9e). 2026-12-08 owner: stop matcher patches (codex DUPVAR stopped, its diff in /data/tmp/agy/dupvar-tmp/cancelled.patch); the gap goes through Lean per the CALC-LEAN design."
+  },
+  {
+    "id": "CCG-GREP-DROP",
+    "name": "grep答复吞掉整条命令",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "cc-guard answers a Bash command containing a grep on a Lean identifier with an index answer and drops the WHOLE command: the other parts (a sed -i, a cat, a tail) never run and nothing says so, which reads as success (CALC-WRAP lessons; main thread 2026-12-08 lost a cat and a git log the same way). Fix: answer only when the command is that grep alone; otherwise refuse naming the grep part, never silently drop siblings.",
+    "note": "2026-12-08 seen twice in main, once in CALC-WRAP."
+  },
+  {
+    "id": "CCG-REREAD-FALSE",
+    "name": "重读拦截误报",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "cc-guard refused `cat <tasks>/b4a9lk0wh.output` as a re-read although that file had never been read in the session (the earlier read was bzuwrvtmc.output, another task). The re-read check must key on the exact path read, and its refusal of a whole compound command also dropped the git merge beside it.",
+    "note": "2026-12-08 main thread."
+  },
+  {
+    "id": "CALC-LEAN",
+    "name": "calc检查交给Lean",
+    "mark": "○",
+    "hold": "",
+    "deps": [],
+    "sha": "",
+    "what": "",
+    "content": "Design (fable) how calc steps are checked by Lean (tactics, simp/gcongr lemmas on denotations, isDefEq) instead of the custom matcher in Rel/Run/Lang/Embed.lean (calcMatch, lawInContext, siblingValuation), so DUPVAR/SUFFIX/EQLE/premise-unfold and later gaps need no new matcher code; then remove the CylinderList wrappers.",
+    "note": "2026-12-08 owner chose to stop matcher patches and asked fable to design."
   }
 ]
