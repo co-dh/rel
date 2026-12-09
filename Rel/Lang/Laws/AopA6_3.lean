@@ -135,23 +135,72 @@ theorem hyloSeed_iff {E V W : Obj} (ρ : Val) (e : Tm .one V) (e' : Tm .one W) (
   · rintro ⟨m, hm, hn⟩
     exact ⟨⟨m, hm⟩, ⟨m, hn⟩⟩
 
+/-- freyd `relCata_alpha` on the core: `⦇α⦈ = 𝟙` at `α = [nil, snoc]`, for any seed whose range is `[]`. -/
+theorem foldDen_nil_snoc {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
+    (hT : ∀ w, (∃ a, Te a w) ↔ w = []) :
+    foldDen Te (graph fun p : List E.El × E.El => p.1 ++ [p.2]) = 𝟙 _ := by
+  refine Core.Rel.ext fun xs w => ?_
+  induction xs using snocInd generalizing w with
+  | nil => rw [foldDen_empty, hT]; exact eq_comm
+  | snoc L x ih =>
+    rw [foldDen_snoc]
+    simp only [ih]
+    exact ⟨fun ⟨u, h1, h2⟩ => by subst h1; exact h2.symm, fun h => ⟨L, rfl, h.symm⟩⟩
+
 /-- freyd `relCata_alpha`: `⦇α⦈ = 𝟙` at `α = [nil, snoc]`, the seed `ran nil` the program elaborates for `nil`. -/
 theorem Tm.fold_nil_snoc_den {E : Obj} (ρ : Val) :
     (Tm.fold (Tm.ran (Tm.closedNil E)) (Tm.prim (rowOf "snoc") : Tm (.prod (.arr E) E) (.arr E))).den ρ =
       (Tm.id : Tm (.arr E) (.arr E)).den ρ := by
-  funext xs w
-  apply propext
   simp only [Tm.den]
   rw [Prim.den_snoc]
-  induction xs using snocInd generalizing w with
+  refine foldDen_nil_snoc fun w => ?_
+  rw [ranSeed_iff, Tm.closedNil_den]
+  simp only [nilDen, Core.Rel.graph]
+  exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨(), h⟩⟩
+
+/-- The left fold at the seed `ran e` (`𝟙 ⊓ e°e`) starts from an image of `e`. -/
+theorem ranSeed_core_iff {V : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (w : V.El) :
+    (∃ a, (𝟙 _ ⊓ e° ∘r e) a w) ↔ ∃ m, e m w :=
+  ⟨fun ⟨_, rfl, m, _, hm⟩ => ⟨m, hm⟩, fun ⟨m, hm⟩ => ⟨w, rfl, m, hm, hm⟩⟩
+
+/-- freyd `hylo_fixed` on the core: `⦇e,S⦈°⦇e',S'⦈` is a fixed point of the body `e°e' ∪ (S°(X×𝟙)S')`. -/
+theorem hylo_fold_fix {E V W : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (S : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
+    (e' : _root_.Rel (Obj.El .one) (Obj.El W)) (S' : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)) :
+    e° ∘r e' ⊔ S° ∘r rprodMap ((foldDen (𝟙 _ ⊓ e° ∘r e) S)° ∘r foldDen (𝟙 _ ⊓ e'° ∘r e') S') (𝟙 _) ∘r S' =
+      (foldDen (𝟙 _ ⊓ e° ∘r e) S)° ∘r foldDen (𝟙 _ ⊓ e'° ∘r e') S' := by
+  refine Core.Rel.ext fun a b => ⟨?_, ?_⟩
+  · rintro (⟨m, hm, hm'⟩ | ⟨⟨a', x⟩, hS, ⟨b', x'⟩, ⟨⟨xs, h1, h2⟩, hx⟩, hS'⟩)
+    · exact ⟨[], (foldDen_empty _ _ _).2 ((ranSeed_core_iff e a).2 ⟨m, hm⟩),
+        (foldDen_empty _ _ _).2 ((ranSeed_core_iff e' b).2 ⟨m, hm'⟩)⟩
+    · obtain rfl : x = x' := hx
+      exact ⟨xs ++ [x], (foldDen_snoc _ _ _ _ _).2 ⟨a', h1, hS⟩, (foldDen_snoc _ _ _ _ _).2 ⟨b', h2, hS'⟩⟩
+  · rintro ⟨xs, h1, h2⟩
+    induction xs using snocInd with
+    | nil =>
+      obtain ⟨m, hm⟩ := (ranSeed_core_iff e a).1 ((foldDen_empty _ _ _).1 h1)
+      obtain ⟨m', hm'⟩ := (ranSeed_core_iff e' b).1 ((foldDen_empty _ _ _).1 h2)
+      cases m; cases m'
+      exact .inl ⟨_, hm, hm'⟩
+    | snoc L x _ =>
+      obtain ⟨u, hu, hS⟩ := (foldDen_snoc _ _ _ _ _).1 h1
+      obtain ⟨u', hu', hS'⟩ := (foldDen_snoc _ _ _ _ _).1 h2
+      exact .inr ⟨(u, x), hS, (u', x), ⟨⟨L, hu, hu'⟩, rfl⟩, hS'⟩
+
+/-- freyd `hylo_eq_mu`'s `≤` half on the core: `⦇e,S⦈°⦇e',S'⦈` is below every prefixed point of its body. -/
+theorem hylo_fold_le {E V W : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (S : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
+    (e' : _root_.Rel (Obj.El .one) (Obj.El W)) (S' : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)) (X : _root_.Rel V.El W.El)
+    (h : e° ∘r e' ⊔ S° ∘r rprodMap X (𝟙 _) ∘r S' ≤ X) :
+    (foldDen (𝟙 _ ⊓ e° ∘r e) S)° ∘r foldDen (𝟙 _ ⊓ e'° ∘r e') S' ≤ X := by
+  rintro a b ⟨xs, h1, h2⟩
+  induction xs using snocInd generalizing a b with
   | nil =>
-    erw [foldDen_empty]
-    rw [ranSeed_iff, Tm.closedNil_den]
-    simp only [nilDen, Core.Rel.graph]
-    exact ⟨fun ⟨_, h⟩ => h.symm, fun h => ⟨(), h.symm⟩⟩
+    obtain ⟨m, hm⟩ := (ranSeed_core_iff e a).1 ((foldDen_empty _ _ _).1 h1)
+    obtain ⟨m', hm'⟩ := (ranSeed_core_iff e' b).1 ((foldDen_empty _ _ _).1 h2)
+    cases m; cases m'
+    exact h a b (.inl ⟨_, hm, hm'⟩)
   | snoc L x ih =>
-    erw [foldDen_snoc]
-    simp only [ih]
-    exact ⟨fun ⟨u, h1, h2⟩ => by subst h1; exact h2.symm, fun h => ⟨L, rfl, h.symm⟩⟩
+    obtain ⟨u, hu, hS⟩ := (foldDen_snoc _ _ _ _ _).1 h1
+    obtain ⟨u', hu', hS'⟩ := (foldDen_snoc _ _ _ _ _).1 h2
+    exact h a b (.inr ⟨(u, x), hS, (u', x), ⟨ih u u' hu hu', rfl⟩, hS'⟩)
 
 end Rel.Lang

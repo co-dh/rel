@@ -9,6 +9,7 @@ Each theorem is named after the last component of its freyd declaration, with th
 position (chapter file : line) beside it. `star(R)` is the prelude's `μX : 𝟙 ∪ (R X)` (`Rel/Lang/Laws/AopA6_7.lean`). -/
 
 namespace Rel.Programs
+open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude Rel.Programs.aopS2_30 in
 rel_program aopA6_7 where
@@ -99,6 +100,54 @@ rel_program aopA6_7 where
       Λ(𝟙 ∪ (R star(R)))
         = := lamUnion(𝟙, R star(R))
       ⟨Λ(𝟙), Λ(R star(R))⟩ cup
+    -- `star(R)` at the identity universe is the den's closure `cstar`; every row below cites a `Rel.Lang` closure law through it
+    lean theorem starCstar' {A : Obj} (R : _root_.Rel A.El A.El) : prelude.star.rel (𝟙 A.El) R = Rel.Lang.cstar R := by
+      delta prelude.star.rel; simp only [Relation.eq_comp]
+    lean theorem idLeStar' {A : Obj} (R : _root_.Rel A.El A.El) : 𝟙 A.El ≤ prelude.star.rel (𝟙 A.El) R := by
+      rw [aopA6_7.starCstar']; exact Rel.Lang.id_le_cstar R
+    lean theorem leStar' {A : Obj} (R : _root_.Rel A.El A.El) : R ≤ prelude.star.rel (𝟙 A.El) R := by
+      rw [aopA6_7.starCstar']; exact Rel.Lang.le_cstar R
+    lean theorem starTrans' {A : Obj} (R : _root_.Rel A.El A.El) :
+        prelude.star.rel (𝟙 A.El) R ≫ prelude.star.rel (𝟙 A.El) R ≤ prelude.star.rel (𝟙 A.El) R := by
+      rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_trans R
+    lean theorem preorderPrefixed' {A : Obj} (R X : _root_.Rel A.El A.El) (h1 : 𝟙 A.El ≤ X) (h2 : X ≫ X ≤ X) (h3 : R ≤ X) :
+        𝟙 A.El ⊔ R ≫ X ≤ X :=
+      Rel.Lang.preorder_prefixed h1 h2 h3
+    lean theorem starLeOfPreorder' {A : Obj} (R X : _root_.Rel A.El A.El) (h1 : 𝟙 A.El ≤ X) (h2 : X ≫ X ≤ X) (h3 : R ≤ X) :
+        prelude.star.rel (𝟙 A.El) R ≤ X := by
+      rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_le_of_preorder h1 h2 h3
+    lean theorem starSimulationStep' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
+        (h : B ≫ A ≤ C ≫ B) : (prelude.star.rel (𝟙 D.El) C ≫ B) ≫ A ≤ prelude.star.rel (𝟙 D.El) C ≫ B := by
+      rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_simulation_step h
+    lean theorem starSimulationPrefixed' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
+        (h : B ≫ A ≤ C ≫ B) :
+        𝟙 E.El ⊔ A ≫ Core.Rel.ldiv B (prelude.star.rel (𝟙 D.El) C ≫ B) ≤ Core.Rel.ldiv B (prelude.star.rel (𝟙 D.El) C ≫ B) := by
+      rw [aopA6_7.starCstar']
+      refine (Core.Rel.galois_ldiv _ _ _).1 ((Rel.Lang.comp_star_body_le h _).trans (sup_le ?_ ?_))
+      · exact fun a b hB => ⟨a, Rel.Lang.id_le_cstar C a a rfl, hB⟩
+      · refine (Core.Rel.comp_mono le_rfl ((Core.Rel.galois_ldiv _ _ _).2 le_rfl)).trans ?_
+        rw [← Relation.comp_assoc]; exact Core.Rel.comp_mono (Rel.Lang.comp_cstar_le C) le_rfl
+    lean theorem starSimulation' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
+        (h : B ≫ A ≤ C ≫ B) : B ≫ prelude.star.rel (𝟙 E.El) A ≤ prelude.star.rel (𝟙 D.El) C ≫ B := by
+      rw [aopA6_7.starCstar', aopA6_7.starCstar']; exact Rel.Lang.cstar_simulation h
+    lean theorem compStarBodyLe' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
+        (Z : _root_.Rel E.El E.El) (h : B ≫ A ≤ C ≫ B) : B ≫ (𝟙 E.El ⊔ A ≫ Z) ≤ B ⊔ C ≫ (B ≫ Z) :=
+      Rel.Lang.comp_star_body_le h Z
+    lean theorem thetaZeroLeft' {A B : Obj} (R : _root_.Rel A.El A.El) (S : _root_.Rel B.El A.El) :
+        ⊥ ⊔ Core.Rel.mu (fun X => S ⊔ (X ≫ R) \ ⊥) = S ≫ prelude.star.rel (𝟙 A.El) R := by
+      rw [aopA6_7.starCstar']; exact Rel.Lang.theta_zero_left R S
+    lean theorem thetaZeroRight' {A B : Obj} (R : _root_.Rel A.El A.El) (P : _root_.Rel B.El A.El) :
+        P ⊔ Core.Rel.mu (fun X => ⊥ ⊔ (X ≫ R) \ P) = P :=
+      Rel.Lang.theta_zero_right R P
+    lean theorem lamStar' {A : Obj} (R : _root_.Rel A.El A.El)
+        (h : dom (Rel.Lang.lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
+        Rel.Lang.lamDen (prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen° =
+          Core.Rel.rpair (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°)
+            (Rel.Lang.lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen°) ≫ prelude.cup.rel (X0 := A) := by
+      have hf := prelude.starFix' (𝟙 A.El) R
+      rw [Relation.eq_comp] at hf
+      conv_lhs => rw [← hf]
+      exact prelude.lamUnion' _ _ ((Rel.Lang.lamSet_dom _).2 fun a => ⟨[a], fun c (e : a = c) => e ▸ List.mem_singleton_self a⟩) h
 -- not ported: star_simulation_by_fusion (Freyd.Alg.star_simulation_by_fusion, 10-appendix.typ:471): the statement is `starSimulation`'s, proved there by fusion instead
 -- not ported: star_div_prefixed (Freyd.Alg.star_div_prefixed, 06-recursive.typ:515): a step of freyd's division proof of `starTrans`; `starTrans` is proved directly
 end Rel.Programs
