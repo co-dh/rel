@@ -1539,7 +1539,13 @@ def genRel (c : Name) (atoms : List Lean.Expr) (A B : Obj) (t : Tm A B) :
       Meta.mkAppM' (mkConst relC) ps
     | none => do
       let v ← Meta.mkLambdaFVars (xs ++ rs) e
-      addRelDef relC v (.regular (getMaxHeight (← getEnv) v + 1))
+      -- typed at each `Obj.El` reduced (`Set A.El × Set B.El`, not `(A.set.prod B.set).El`): the type a Lean term
+      -- beside it in a `lean` theorem meets
+      let ty ← Meta.transform (← Meta.inferType v) (post := fun s => do
+        if !s.isAppOfArity ``Rel.Obj.El 1 then return .continue
+        let s' ← Meta.whnfD s
+        return if s' == s then .done s else .visit s')
+      addRelDef relC v (.regular (getMaxHeight (← getEnv) v + 1)) (some ty)
       pure (mkAppN (mkConst relC) (xs ++ ps))
   let eq ← Meta.mkEq lhs rhs
   let pf ← Meta.mkExpectedTypeHint (← r.getProof) eq
