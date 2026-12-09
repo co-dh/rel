@@ -133,7 +133,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
       | .none => pure none
     if let some e := ex then Parse.use r m e.const
     let isDef := (st.known.any (fun k => k.1 == m || k.1 == Parse.infixKey m) && !ps.any (·.name == m)) ||
-      ex.any (fun e => !e.obj && !e.thm)
+      ex.any (·.isDef)
     let isThm := st.thms.contains m || ex.any (·.thm)
     let args ← if t[4].getNumArgs == 0 then pure [] else t[4][1].getSepArgs.toList.mapM expr
     if t[2].getNumArgs != 0 && !args.isEmpty then failAt t[4] s!"`≜ {m}` unfolds a definition: it takes no arguments"

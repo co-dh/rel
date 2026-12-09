@@ -1209,7 +1209,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           let (c, sp) ← theoremChecks env p n ps (rename e) (rename f) eq premises links specs
           -- the functors of `by lemma(G, …)`, each read from its `obj G(X) = …` as `pfRelator` reads `G(R)`
           let functors ← ((proof.map (·.2.2)).getD []).mapM fun g => do
-            let some (xs, body) := env.pfs.lookup g |
+            let some (xs, body) := env.pf? g |
               throw ⟨p, s!"theorem `{n}` cites `{g}`: it is no functor `obj {g}(X) = …` in scope"⟩
             let (⟨_, F⟩, _) ← (pfOfExp env s!"{g}(R)" xs [] body).run { objs := env.objs }
             pure (⟨_, ← liftExcept (pfObjOf env.objs p F)⟩ : (b : Bool) × PF Obj b)
@@ -1226,9 +1226,17 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
   -- a definition of a parametric object's name is its relator only with the relator laws proved (architecture §7):
   -- `∋` is `listMem`, extensional only on canonical arrays, so a definition alone may be no relator
   for d in prog do
-    if let .defn p g _ _ _ := d then
+    if let .defn p g ps b _ := d then
       if let some xs := prog.findSome? fun | .obj _ m (.pf xs _) => if m == g then some xs else none | _ => none then
-        let missing := relatorLaws env prog g xs
+        -- a body that is a relator (`L`, or another parametric object's) at the parameters in order is that relator,
+        -- whose laws hold where it is defined
+        let params (as : List Expr) := as.length == xs.length && as.length == ps.length &&
+          (as.zip ps).all fun | (.name _ y, q) => y == q.name | _ => false
+        let delegates := match b with
+          | .rel (.op _ .map _ as) => params as
+          | .rel (.app _ h as) => h != g && (env.pf? h).isSome && (env.def? h).isSome && params as
+          | _ => false
+        let missing := if delegates then [] else relatorLaws env prog g xs
         unless missing.isEmpty do
           throw ⟨p, s!"`{g}` is the relator of `obj {g}` only with its laws (AOP §5.1) proved, and no theorem row " ++
             s!"states {"; ".intercalate missing}: add each as `theorem <name>(…) : … by <lemma>`"⟩
@@ -1252,7 +1260,7 @@ def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
   | .set a => .set (a.qual q)
   | .nonEmpty a => .nonEmpty (a.qual q)
   | .each p o a => .each p (o.qual q) (a.qual q)
-  | .app p n as => .app p n (as.attach.map fun ⟨a, _⟩ => a.qual q)
+  | .app p n as => .app p (q n) (as.attach.map fun ⟨a, _⟩ => a.qual q)
   | .fix p o => .fix p (o.qual q)
   | o@(.var ..) => o
 
@@ -1268,13 +1276,14 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
     EM Read := do
   let mut ext : List (Lean.Name × Def) := []
   let mut xo : List (Lean.Name × ObjInfo) := []
+  let mut pfx : List (String × (List String × OExp)) := []
   -- the constants a call builds at a form no registered constant takes (`callDef`), which `own` emits
   let mut specs : List Once := seed
   -- the imports' run-time names and the statements `n.io` runs for them, each by its constant (`rtName`)
   let mut rt : Rt := []
   let mut io : List Io := []
   for (h, hp) in homes do
-    let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i) }
+    let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
     let (e, _, _, _, _, sp, rt', io') ←
       (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp
@@ -1282,19 +1291,22 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
     io := io ++ io'.map (·.rename cn)
     -- a declared type names its objects by their constants, as the importer's `objs` keys them: the importer's scope
     -- may hold two programs' `N`, which the home's own `N` is not (design §2.3)
-    let qo (n : String) : String := match (e.objs.lookup (Parse.constOf h n).toString), res h n with
-      | some _, _ => (Parse.constOf h n).toString
-      | none, .ext x => if x.obj then x.const.toString else n
-      | _, _ => n
+    let qo (n : String) : String := match (e.objs.lookup (Parse.constOf h n).toString), e.pfs.lookup n, res h n with
+      | some _, _, _ | none, some _, _ => (Parse.constOf h n).toString
+      | none, none, .ext x => if x.obj then x.const.toString else n
+      | _, _, _ => n
     let qt (t : OExp × OExp) : OExp × OExp := (t.1.qual qo, t.2.qual qo)
     rt := rt'.map fun (y, P, ys) => (cn y, { P with name := cn P.name, ty := P.ty.map qt }, ys.map (·.map cn))
     for d in hp do
       if let some (k, x) := Parse.extOf h d then
-        match x.obj, e.objs.lookup x.const.toString, e.defs.lookup k with
-        | true, some i, _ => xo := (x.const, i) :: xo
-        | false, _, some df => ext := (x.const, { df with tys := df.tys.map (·.map qt) }) :: ext
-        | _, _, _ => pure ()
-  let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i) }
+        let df := (e.defs.lookup k).map fun df => { df with tys := df.tys.map (·.map qt) }
+        match x.obj, e.objs.lookup x.const.toString, e.pfs.lookup k, df with
+        | true, some i, _, _ => xo := (x.const, i) :: xo
+        -- a parametric object: its body at the importer's names, and its relator, given or derived (`pfRelator`)
+        | true, none, some (xs, b), _ => pfx := (x.const.toString, (xs, b.qual qo)) :: pfx; ext := (df.map (x.const, ·)).toList ++ ext
+        | false, _, _, some df => ext := (x.const, df) :: ext
+        | _, _, _, _ => pure ()
+  let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
   let (e, ds, ps, cs, ths, os, _, io') ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
     false rt thmSigs check
   pure (ds, ps, cs, ths, e.objs, os, io ++ io')
@@ -1494,7 +1506,8 @@ def Registry.add (r : Registry) : RegEntry → Registry
   | .call c o => if (r.calls.lookup c).isSome then { r with again := r.again.push o } else { r with calls := (c, o) :: r.calls }
   | .chain n ns => { r with chains := (n, ns) :: r.chains }
   | .prog n ns os => { r with progs := r.progs.push (n, ns, os) }
-  | .ext e h => { r with exts := r.exts.insert e.const (e, h) }
+  -- a parametric object and its relator definition share the constant `h.G` (§7): one entry naming both
+  | .ext e h => { r with exts := r.exts.insert e.const ({ e with obj := e.obj || (r.exts[e.const]?).any (·.1.obj) }, h) }
   | .thm c s => { r with thms := (c, s) :: r.thms }
 
 initialize relRegistry : SimplePersistentEnvExtension RegEntry Registry ←
