@@ -69,6 +69,20 @@ rel_program cylinderList where
       dom(Λ(up ∪ 𝟙 ∪ down))
         = := lamUnionDom(up ∪ 𝟙, down)
       𝟙
+    -- the premises of `unionSlides` below, stated at `N`: a premise matches a row reducibly (`siblingValuation`), which
+    -- does not unfold `N ≜ L(S)`, so listFix's `upLax`, `downLax` at `L` are not found
+    theorem upN(S : A ⟶ B) : N(S) up ⊑ up N(S) := calc
+      N(S) up
+        ⊑ := upLax(S)
+      up N(S)
+    theorem downN(S : A ⟶ B) : N(S) down ⊑ down N(S) := calc
+      N(S) down
+        ⊑ := downLax(S)
+      down N(S)
+    theorem idN(S : A ⟶ B) : N(S) 𝟙 ⊑ 𝟙 N(S) := calc
+      N(S) 𝟙
+        = := idComm(N(S))
+      𝟙 N(S)
     theorem upIdN(S : A ⟶ B) : N(S) (up ∪ 𝟙) ⊑ (up ∪ 𝟙) N(S) := calc
       N(S) (up ∪ 𝟙)
         ⊑ := unionSlides(N(S), N(S), up, 𝟙, up, 𝟙)
@@ -158,6 +172,13 @@ rel_program cylinderList where
       [R T inl, ⟨π₁ R, π₂ S⟩ ⟨π₁ T, π₂ U⟩ inr]
         = := pairProdMap(π₁ R, π₂ S, T, U)
       F(R T, S U)
+    -- `C(X)` is `F(𝟙,X)` at `A = N(ℕ)`; the fusion calc cites it, because citing `lpComp(𝟙, …, 𝟙, …)` there
+    -- times out at `whnf` (200000 heartbeats, measured)
+    obj C(X) = N(ℕ) + (N(ℕ)×X)
+    theorem nonEmptyComp(A : D ⟶ E, B : E ⟶ G) : C(A) C(B) = C(A B) := calc
+      C(A) C(B)
+        = := lpComp(𝟙, A, 𝟙, B)
+      C(A B)
     theorem unionTotal : dom(union) = 𝟙 := calc
       dom(union)
         := ≜ union
@@ -298,7 +319,7 @@ rel_program cylinderList where
       F(𝟙, N(elems est(R))) Q
         := ≜ Q
       F(𝟙, N(elems est(R))) F(𝟙, moves trans N(elems est(R))) zipF N(al)
-        = := lpComp(𝟙, N(elems est(R)), 𝟙, moves trans N(elems est(R)))
+        = := nonEmptyComp(N(elems est(R)), moves trans N(elems est(R)))
       F(𝟙, N(elems est(R)) moves trans N(elems est(R))) zipF N(al)
         ⊑ := movesLax(elems est(R))
       F(𝟙, moves P(N(elems est(R))) trans N(elems est(R))) zipF N(al)
@@ -310,7 +331,7 @@ rel_program cylinderList where
       F(𝟙, moves trans N(union elems est(R))) zipF N(al)
         = := Fcomp(union, elems est(R))
       F(𝟙, moves trans N(union) N(elems est(R))) zipF N(al)
-        = := lpComp(𝟙, moves trans N(union), 𝟙, N(elems est(R)))
+        = := nonEmptyComp(moves trans N(union), N(elems est(R)))
       F(𝟙, moves trans N(union)) F(𝟙, N(elems est(R))) zipF N(al)
         ⊑ := zipFLax(elems est(R))
       F(𝟙, moves trans N(union)) zipF N(F(𝟙, elems est(R))) N(al)
