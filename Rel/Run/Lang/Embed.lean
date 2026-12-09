@@ -1105,6 +1105,86 @@ def closeByTactic (law goal : Lean.Expr) (tac : Syntax) : TermElabM (Except Stri
   if p.hasSorry then return .error "the tactic leaves `sorry`"
   return .ok (← Meta.mkExpectedTypeHint p goal)
 
+/-- The tactic text `tac` run on `g`: the goals it leaves, or Lean's error (thrown or logged). -/
+def runTacText (g : MVarId) (tac : String) : TermElabM (Except String (List MVarId)) := do
+  let stx ← match Parser.runParserCategory (← getEnv) `tactic tac with
+    | .ok s => pure s
+    | .error e => return .error s!"parse `{tac}`: {e}"
+  let log ← Core.getMessageLog
+  Core.resetMessageLog
+  let r ← try .ok <$> Term.withoutErrToSorry (Tactic.run g (Tactic.withoutRecover (Tactic.evalTactic stx)))
+    catch e => pure (.error (← (← addMessageContext e.toMessageData).toString))
+  let errs ← ((← Core.getMessageLog).toList.filter (·.severity == .error)).mapM (·.data.toString)
+  Core.setMessageLog log
+  return if errs.isEmpty then r else .error ("\n".intercalate errs)
+
+/-- CALC-LEAN Y pilot (`REL_CALC_TAC=1`): the step `expected` closed by a Lean tactic in place of the matcher. The law
+    and the step are read by `m` (genCore's reading); the law is tried as written, conversed (`congrArg flip`), and as
+    the head of a longer chain (`· ≫ Z`), in that fixed order, by `rw [h]`/`rw [← h]` (`=`) or `grw [h]` (`⊑`); what is
+    left is read again and closed by `rfl` at default transparency. The proof and the variant that closed, else why. -/
+def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
+    TermElabM (Except String (Lean.Expr × String)) := do
+  let read (p : Lean.Expr) : TermElabM Lean.Expr := do
+    let r ← denSimp m (← instantiateMVars (← Meta.inferType p))
+    r.proof?.elim (pure p) (Meta.mkEqMP · p)
+  let sides (ty : Lean.Expr) := (ty.eq?.map fun (_, l, r) => (l, r)) <|> (ty.app4? ``LE.le).map fun (_, _, l, r) => (l, r)
+  -- the law conversed, as `calcMatch` reads it: `L° = R°` by `congrArg flip`, `L° ⊑ R°` pointwise
+  let lawTy ← instantiateMVars (← Meta.inferType law)
+  let conv : Option Lean.Expr ← match lawTy.eq?, lawTy.app4? ``LE.le with
+    | some (rel, _, _), _ => do
+      let f ← Meta.withLocalDeclD `X rel fun x => do Meta.mkLambdaFVars #[x] (← Meta.mkAppM ``flip #[x])
+      some <$> Meta.mkCongrArg f law
+    | _, some (_, _, l, r) => do
+      let (lc, rc) := (← Meta.mkAppM ``flip #[l], ← Meta.mkAppM ``flip #[r])
+      Meta.forallTelescopeReducing (← Meta.inferType lc) fun xs _ => do
+        let #[b, a] := xs | pure none
+        some <$> Meta.mkExpectedTypeHint (← Meta.mkLambdaFVars #[b, a] (mkApp2 law a b)) (← Meta.mkAppM ``LE.le #[lc, rc])
+    | _, _ => pure none
+  -- `L ≫ Z ~ R ≫ Z` for every `Z`: `denSimp` nests `≫` to the right, so a law's `L = A ≫ B` sits in `A ≫ B ≫ Y` only so
+  let chain (p : Lean.Expr) : TermElabM (Option Lean.Expr) := do
+    let ty ← instantiateMVars (← Meta.inferType p)
+    let some (l, _) := sides ty | return none
+    unless l.isAppOfArity `Relation.Comp 5 do return none
+    let .forallE _ _ (.forallE _ γ _ _) _ ← Meta.whnf (← Meta.inferType l) | return none
+    Meta.withLocalDeclD `δ (← Meta.inferType γ) fun δ => do
+    Meta.withLocalDeclD `Z (← mkArrow γ (← mkArrow δ (mkSort 0))) fun Z => do
+      let q ← if ty.isAppOfArity ``Eq 3 then do
+          let f ← Meta.withLocalDeclD `X (← Meta.inferType l) fun x => do
+            Meta.mkLambdaFVars #[x] (← Meta.mkAppM `Relation.Comp #[x, Z])
+          Meta.mkCongrArg f p
+        else Meta.mkAppM `Rel.Core.Rel.comp_mono #[p, ← Meta.mkAppM `le_refl #[Z]]
+      some <$> Meta.mkLambdaFVars #[δ, Z] (← read q)
+  let vs := [("law", ← read law)] ++ (← conv.mapM read).toList.map ("conv", ·)
+  let vs := vs ++ (← vs.filterMapM fun (k, p) => return (← chain p).map (s!"{k}·Z", ·))
+  -- what is left after the rewrite, read again: `True`, or two sides equal at default transparency
+  let closeNorm (g : MVarId) : TermElabM Bool := do
+    if ← g.isAssigned then return true
+    let r ← denSimp m (← instantiateMVars (← g.getType))
+    let fin (p : Lean.Expr) : MetaM Bool := do g.assign (← r.proof?.elim (pure p) (Meta.mkEqMPR · p)); pure true
+    if r.expr.isConstOf ``True then return ← fin (mkConst ``True.intro)
+    if let some (_, a, b) := r.expr.eq? then if ← Meta.isDefEq a b then return ← fin (← Meta.mkEqRefl a)
+    if let some (_, _, a, b) := r.expr.app4? ``LE.le then if ← Meta.isDefEq a b then return ← fin (← Meta.mkAppM `le_refl #[a])
+    pure false
+  let rg ← denSimp m expected
+  let done (pr : Lean.Expr) (how : String) := do
+    return .ok (← Meta.mkExpectedTypeHint (← rg.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) expected, how)
+  if rg.expr.isConstOf ``True then return ← done (mkConst ``True.intro) "read"
+  let mut errs : Array String := #[]
+  for (k, p) in vs do
+    for tac in (if isEq then ["rw [h]", "rw [← h]"] else ["grw [h]"]) do
+      let s ← saveState
+      let g ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr
+      let (_, g') ← (← g.mvarId!.assert `h (← Meta.inferType p) p).intro1P
+      match ← runTacText g' tac with
+      | .error e => errs := errs.push s!"{tac} ({k}): {e.take 400}"
+      | .ok gs =>
+        if ← gs.allM closeNorm then return ← done (← instantiateMVars g) s!"{tac} {k}"
+        let left ← gs.filterM (fun g => return !(← g.isAssigned))
+        errs := errs.push s!"{tac} ({k}): left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
+      s.restore
+  let lawRead := (toString (← Meta.ppExpr (← Meta.inferType (vs.head?.map (·.2) |>.getD law)))).take 800
+  return .error s!"law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
+
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
     of its steps, `n.proof.t`: a `≜ m` step compares denotations after expansion, using registered equations for fused
     rows if needed. A step citing a theorem uses that theorem's own `….proof.m`. A chain with a `⊑` step
@@ -1112,7 +1192,7 @@ def closeByTactic (law goal : Lean.Expr) (tac : Syntax) : TermElabM (Except Stri
     A citation can use the elaborated hypotheses and previously certified theorems; a step citing the hypothesis `h`
     takes its premise as the law, matched like a theorem's (whole step, else `lawInContext`). -/
 def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Bool)
-    (steps : List (Pos × Bool × Expr × Why)) (siblings : List (Name × Expand.ThmSig)) :
+    (steps : List (Pos × Bool × Expr × Why)) (siblings : List (Name × Expand.ThmSig)) (tm : Option DenMemo := none) :
     TermElabM (Option String) := do
   let env ← getEnv
   unless env.contains `Rel.Lang.Tm.den do
@@ -1130,6 +1210,8 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
   let some cert := thms.1.lookup p |
     return some s!"{t}: {(thms.2.lookup p).getD "its statement or a step does not type as a `check`"}"
   let m ← DenMemo.new
+  -- CALC-LEAN Y pilot: given `tm` (`REL_CALC_TAC=1`) a law step is closed by `tacStep` at genCore's reading; the
+  -- matcher runs only on its refusal, which is logged, so one run counts every step
   let goal ← goalOf m.inst cert.statement cert.premises cert.ph
   let generic := !cert.ph.isEmpty
   -- a step that does not hold is the reason the theorem is listed, never an error of the program
@@ -1230,9 +1312,19 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
               | .ok proof => pure proof
               | .error e => return .error s!"step at {q}: {label}, by its tactic: {e}"
             | none => do
+              let mut viaTac : Option Lean.Expr := none
+              if let some tm := tm then
+                let hb ← IO.getNumHeartbeats
+                let saved ← saveState
+                let r ← tacStep tm pr expected isEq
+                let kHB := ((← IO.getNumHeartbeats) - hb) / 1000
+                let rel := if isEq then "=" else "⊑"
+                match r with
+                | .ok (p, how) => logInfo m!"CALCTAC {t} {q} {label} {rel} CLOSED {how} HB {kHB}"; viaTac := some p
+                | .error e => logInfo m!"CALCTAC {t} {q} {label} {rel} FAILED HB {kHB}: {e}"; saved.restore
               -- an `=` step may read the cited law right to left
               let saved ← saveState
-              let whole ← (do match ← calcMatch m pr expected subst with
+              let whole ← if viaTac.isSome then pure viaTac else (do match ← calcMatch m pr expected subst with
                 | some p => pure (some p)
                 | none => if isEq then calcMatch m (← Meta.mkEqSymm pr) expected subst else pure none)
               if whole.isNone then saved.restore
@@ -1271,7 +1363,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     by `certifyCalc`; a claim it cannot certify is an error naming the claim and the reason, because a `rel_program` must
     not elaborate with a claim nothing proves. -/
 def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
-    (thms : Expand.Thms) (inScope : List (Name × Expand.ThmSig)) : TermElabM Unit := do
+    (thms : Expand.Thms) (inScope : List (Name × Expand.ThmSig)) (tm : Option DenMemo := none) : TermElabM Unit := do
   let mut index := 0
   let mut unproved : List String := []  -- one `line, col: reason` per claim certifyCalc refused
   let mut siblings : List (Name × Expand.ThmSig) := []
@@ -1284,7 +1376,12 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
       | .«theorem» p t _ _ _ eq _ _ steps none =>
         if steps.isEmpty then continue
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
-        if let some m ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ inScope)) then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
+        let (hb, ms) := (← IO.getNumHeartbeats, ← IO.monoMsNow)
+        let r ← Core.withCurrHeartbeats (certifyCalc n thms p t eq steps (siblings ++ inScope) tm)
+        -- CALC-LEAN Y pilot: each calc theorem's cost, under either value of the flag
+        if (← IO.getEnv "REL_CALC_TAC").isSome then
+          logInfo m!"CALCHB {t} HB {((← IO.getNumHeartbeats) - hb) / 1000} ms {(← IO.monoMsNow) - ms}"
+        if let some m := r then unproved := unproved ++ [s!"line {p.line}, col {p.col}: {m}"]
         else if let some cert := thms.1.lookup p then
           siblings := (n ++ `proof ++ Name.mkSimple t, cert.sig) :: siblings
         continue
@@ -1839,7 +1936,10 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       match c with
       | .str home t => if homes.contains home then some ((home ++ `proof).str t, sig) else none
       | _ => none
-    liftTermElabM (certify n prog r.2.2.1 thms inScope)
+    -- CALC-LEAN Y pilot: `REL_CALC_TAC=1` hands certifyCalc genCore's reading for its tactic steps
+    liftTermElabM do
+      let tm ← if (← IO.getEnv "REL_CALC_TAC") == some "1" then some <$> relDenMemo else pure none
+      certify n prog r.2.2.1 thms inScope tm
     liftTermElabM (Expand.emit n r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
     for d in prog do
