@@ -28,8 +28,12 @@ rel_program aopA7_5_Van where
     theorem consMonoR(ℓ : [[A]] ⟶ C, O : C ⟶ C, u : C ⟶ C) if π₂ ℓ u ⊑ cons ℓ, cons ℓ ⊑ π₂ ℓ u, (u° O) u ⊑ O, dom(u) = 𝟙, dom(ℓ) = 𝟙, ℓ° ℓ ⊑ 𝟙 then (𝟙×(ℓ O ℓ°)) cons ⊑ cons (ℓ O ℓ°) by Rel.Lang.Tm.cons_mono_r_den
     -- Freyd.Alg.RelSet.Van.RH_le_R, 07-optimisation.typ:1942 (R;H ≜ R ∩ (R° ⇒ H))
     theorem rhLeR(R : A ⟶ A, H : A ⟶ A) : (R ∩ (R° ⇒ H)) ⊑ R by Rel.Lang.Tm.rh_le_r_den
+    -- `«⇒»`'s first argument `U` is the universe of the complement `∼R = (⊤ U) − R`; both laws hold at every `U`
+    lean theorem rhLeR' {A : Obj} (U R H : _root_.Rel A.El A.El) : R ⊓ «⇒» U R° H ≤ R := inf_le_left
     -- Freyd.Alg.RelSet.Van.inter_le_RH, 07-optimisation.typ:1952
     theorem interLeRH(R : A ⟶ A, H : A ⟶ A) : (R ∩ H) ⊑ (R ∩ (R° ⇒ H)) by Rel.Lang.Tm.inter_le_rh_den
+    lean theorem interLeRH' {A : Obj} (U R H : _root_.Rel A.El A.El) : R ⊓ H ≤ R ⊓ «⇒» U R° H :=
+      inf_le_inf_left R le_sup_right
 
     -- Freyd.Alg.RelSet.Van.van_7_18, 07-optimisation.typ:1920. Stronger form: any `T` for the book's `⊤` (the proof reads nothing of it); `H = at(0) prefix° at(0)° ∪ nil° nil` written out
     theorem van718(T : [[A]] ⟶ [[A]]) : (𝟙×T) new ⊑ new (at(0) prefix° at(0)° ∪ (nil° nil)) by Rel.Lang.Tm.van718_den
