@@ -120,7 +120,7 @@ rel_program aopA5_6_ListCombinators where
         exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun ⟨h1, h2⟩ => ⟨(A.setOf y.1 ((Rel.Lang.lamDen_iff _ _ _).1 h1).1, y.2),
           ⟨h1, h2⟩, rfl⟩⟩
       · simp only [Rel.Lang.elemsDen, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, exists_eq_left]
-    theorem subseqCata : subseq =⦇nil, cons ∪ π₂⦈ʳ by Rel.Lang.Tm.subseqCata_den  -- Freyd.Alg.RelSet.ListRel.subseq_cata (the prelude's snoc fold = the cons fold), 05-datatypes.typ:547, 07-optimisation.typ:909, 08-thinning.typ:631
+    theorem subseqCata : subseq = ⦇nil, cons ∪ π₂⦈ʳ by Rel.Lang.Tm.subseqCata_den  -- Freyd.Alg.RelSet.ListRel.subseq_cata (the prelude's snoc fold = the cons fold), 05-datatypes.typ:547, 07-optimisation.typ:909, 08-thinning.typ:631
     lean theorem subseqCata' {B : Obj} :
         subseq.rel (X0 := B) = Rel.Lang.foldrDen (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen)
           (Core.Rel.graph (fun p : B.El × List B.El => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd) := by
