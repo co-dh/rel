@@ -551,6 +551,7 @@ theorem Tm.pEst_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List
     · by_cases hyb : y = b
       · subst hyb; exact hymax c hcx hcy
       · exact htr b y c (hbmax y hy hyb) (hymax c hcx hcy)
+
 /-- **`estUniv`**, the universal property of `est` (B&dM (7.2) `R ⊆ min Q · ΛS ⟸ R ⊆ S ∧ R°S ⊆ Q`), `⊑` half: an
     `H`-image of `d` is an `S`-image, and `R ∪ 𝟙`-below every other one, so it is an extreme of `d`'s `S`-set. -/
 theorem Tm.estUniv_den {A B : Obj} {H S : Tm A B} {R : Tm B B} (ρ : Val)
