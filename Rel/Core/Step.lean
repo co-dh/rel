@@ -22,6 +22,11 @@ theorem junc_sumMap_recip {α β γ δ : Type} (R : _root_.Rel α γ) (S : _root
   unfold junc
   simp only [recip_union, Relation.flip_comp, flip_flip, Relation.comp_assoc]
 
+theorem junc_recip {α β γ : Type} (R : _root_.Rel α γ) (S : _root_.Rel β γ) :
+    flip (junc R S) = (flip R ≫ inl) ⊔ (flip S ≫ inr) := by
+  unfold junc
+  simp only [recip_union, Relation.flip_comp, flip_flip]
+
 end Rel.Core.Rel
 end
 
@@ -36,6 +41,8 @@ attribute [rel_recip]
   Rel.Core.Rel.rpair_proj_recip Rel.Core.Rel.rpair_fst_recip
   Rel.Core.Rel.rpair_snd_recip Rel.Core.Rel.rprodMap_recip
   Rel.Core.Rel.flip_eq Rel.Core.Rel.junc_sumMap_recip
+
+attribute [rel_recip low] Rel.Core.Rel.junc_recip
 
 /-- What is left of a Rel `calc` goal, normalised by `rel_recip` and `rel_norm`, closed as `tacStep`'s `closeNorm`
     does: solved, or two sides equal (`rfl` for `=`, `le_refl` for `⊑`). -/
@@ -69,7 +76,7 @@ macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
     first
       | rel_fin
       | (have h := $L
-         $[try delta $ds:ident at h]*
+         $[try unfold $ds:ident at h]*
          $[try simp only [$ds:ident] at h]*
          (try simp only [rel_recip, rel_norm] at h)
          first
