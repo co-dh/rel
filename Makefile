@@ -104,10 +104,11 @@ tags:
 	$(LAKE) env $(GATES) tags Rel.Kernel.Value > $(T)/tag.rs
 	cmp $(T)/tag.rs $(CURDIR)/crate/src/tag.rs || { echo "tags: crate/src/tag.rs differs from Lean's Enc; regenerate: $(LAKE) env $(GATES) tags Rel.Kernel.Value > crate/src/tag.rs" >&2; diff $(T)/tag.rs $(CURDIR)/crate/src/tag.rs >&2; exit 1; }
 
-# the index is read from built modules and refuses a stale one, so it needs exactly the library targets built
+# the index is read from built modules and refuses a stale one, so it needs every target whose modules it reads built (the
+# gates exe included: its module `Gates` is indexed too)
 index:
 	$(GATE)
-	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build RelCore RelKernel RelRun Rel RelBench
+	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build RelCore RelKernel RelRun Rel RelBench gates
 	CAP_MEM_MB=$(MEM) $(LR) index
 
 # the index gates read `dep`: a module missing from the index would pass them without being read
