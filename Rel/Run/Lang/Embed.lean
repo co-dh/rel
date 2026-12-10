@@ -1199,7 +1199,9 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
   -- message printing both terms, and a metavariable-headed side is refused by `rw ←` (motive is a metavariable)
   let occurs (p : Lean.Expr) (rev : Bool) : TermElabM Bool := do
     let s ← saveState
-    let (_, _, ty) ← Meta.forallMetaTelescopeReducing (← Meta.inferType p)
+    -- not `…Reducing`: whnf unfolds a `⊑` law `L ≤ R` on relations into `∀ a b, L a b → R a b`, leaving no sides, so
+    -- every `⊑` variant passed the check and a failing `grw` cost up to ~15k kHB each (Y10: fusion's movesLax, transLax)
+    let (_, _, ty) ← Meta.forallMetaTelescope (← Meta.inferType p)
     let ok ← match sides (← instantiateMVars ty) with
       | none => pure true
       | some (l, r) =>
@@ -1216,14 +1218,18 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
   -- the variants built lazily, in order: a step the law closes as written reads no converse and no chain
   let mut bases : Array (String × Lean.Expr) := #[]
   let mut hbRead := 0
+  -- every variant's read and every attempt's cost, the failed ones included (`REL_CALC_HB`)
+  let mut tr : Array String := #[]
   for i in [0:4] do
     let hb ← IO.getNumHeartbeats
     let v ← match i with
       | 0 => pure (some ("law", ← read law))
       | 1 => conv.mapM fun c => return ("conv", ← read c)
       | _ => (bases[i - 2]?).bindM fun (k, p) => return (← chain p).map (s!"{k}·Z", ·)
-    hbRead := hbRead + ((← IO.getNumHeartbeats) - hb) / 1000
+    let hbR := ((← IO.getNumHeartbeats) - hb) / 1000
+    hbRead := hbRead + hbR
     let some (k, p) := v | continue
+    tr := tr.push s!"read {k} {hbR}"
     -- a chain variant extends the law's own equation, so bases keep it before the abstraction
     if i < 2 then bases := bases.push (k, p)
     -- the open objects back as the citation's metavariables, which `rw` assigns even where the step shows one only
@@ -1237,8 +1243,12 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     -- walk, isDefEq at each node of the law's head: it closed no step this one left (Y7) and spent its budget on each
     let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw +useKAbstract [h]", false)]
     for ((k, p), (tac, rev)) in forms.flatMap fun f => tacs.map (f, ·) do
-      unless ← occurs p rev do
+      let hbO ← IO.getNumHeartbeats
+      let oc ← occurs p rev
+      let hbO := ((← IO.getNumHeartbeats) - hbO) / 1000
+      unless oc do
         errs := errs.push s!"{tac} ({k}): no occurrence"
+        tr := tr.push s!"{tac}({k}) occ {hbO} none"
         continue
       let s ← saveState
       let hbAtt ← IO.getNumHeartbeats
@@ -1249,15 +1259,17 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
           | .ok gs => pure (.ok (← gs.allM closeNorm, gs))
       let r ← bounded att
       let hbA := ((← IO.getNumHeartbeats) - hbAtt) / 1000
+      let outcome := match r with | .ok (.ok (true, _)) => "closed" | .ok (.ok (false, _)) => "left" | _ => "error"
+      tr := tr.push s!"{tac}({k}) occ {hbO} att {hbA} {outcome}"
       match r with
       | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}) HB {hbA}: {e.take 400}"
-      | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k} lawread {hbRead}"
+      | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k} lawread {hbRead} [{"; ".intercalate tr.toList}]"
       | .ok (.ok (false, gs)) =>
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
         errs := errs.push s!"{tac} ({k}) HB {hbA}: left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
       restoreKeepEnv s
   let lawRead := (toString (← Meta.ppExpr (← Meta.inferType ((bases[0]?.map (·.2)).getD law)))).take 800
-  return .error s!"law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
+  return .error s!"[{"; ".intercalate tr.toList}]\n    law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
 
 /-- `tacStepAt` on the law read once with its open objects (metavariables only a match assigns) as locals: simp does
     not rewrite at a metavariable object (`Prim.den` of a row stays its `Prim.mk` literal), and `LE` on a relation at
