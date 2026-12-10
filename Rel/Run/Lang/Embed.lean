@@ -2560,19 +2560,6 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
   return .ok s!"theorem {th.t}'{objB} {" ".intercalate (rbs ++ pbs).toList} : {← pp stmt} := {body}") fun ex =>
     return .error s!"threw: {← ex.toMessageData.toString}"
 
-/-- Recursively collect `(moduleName, oleanPath)` pairs under `dir` rooted at `pfx`. -/
-private partial def findOleans (dir : System.FilePath) (pfx : Name) : IO (Array (Name × System.FilePath)) := do
-  let mut out : Array (Name × System.FilePath) := #[]
-  if !(← dir.pathExists) then return out
-  for entry in ← dir.readDir do
-    let p := entry.path
-    if ← p.isDir then
-      out := out ++ (← findOleans p (pfx.str entry.fileName))
-    else if entry.fileName.endsWith ".olean" then
-      let stem := (entry.fileName.dropEnd 6).toString
-      out := out.push (pfx.str stem, p)
-  return out
-
 /-- Citations from direct or transitive importers, indexed by the declarations a migration would remove
     or replace. When importers are being patched and rebuilt together, only their Rel proof citations
     block the migration. -/
@@ -2582,17 +2569,18 @@ def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (rewriteImporte
   let readOlean (m : Name) (p : System.FilePath) : IO ModuleData := do
     try pure (← readModuleData p).1
     catch e => throw <| IO.userError s!"rel_program: cannot read {p} ({e}); rebuild it: lake build {m}"
+  -- the package's modules are its sources under `Rel/` (its four libs together glob every one), never the oleans on
+  -- disk: an orphan olean of a deleted module is no importer
   let root := mainMod.getRoot
-  let sp ← searchPathRef.get
-  let mut oleans : Array (Name × System.FilePath) := #[]
-  for d in sp do
-    let rd := d / root.toString
-    if ← rd.pathExists then
-      oleans := oleans ++ (← findOleans rd root)
+  let some srcRoot ← (← getSrcSearchPath).findRootWithExt "lean" mainMod
+    | throw <| IO.userError s!"rel_program: no source root of {mainMod} in LEAN_SRC_PATH; run it under lake (lake lean)"
+  let (_, mods) ← (forEachModuleInDir (srcRoot / root.toString) fun m =>
+    modify (·.push (root ++ m)) : StateT (Array Name) IO Unit).run #[]
   let mut modMap : Std.HashMap Name (System.FilePath × Array Name) := {}
-  for (m, p) in oleans do
-    if !modMap.contains m then
-      modMap := modMap.insert m (p, (← readOlean m p).imports.map (·.module))
+  -- `mainMod` is being elaborated: its olean, if any, is a stale earlier build
+  for m in mods.erase mainMod do
+    let p ← findOLean m
+    modMap := modMap.insert m (p, (← readOlean m p).imports.map (·.module))
   let mut importers : Std.HashSet Name := {}
   importers := importers.insert mainMod
   let mut changed := true
@@ -2614,7 +2602,7 @@ def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (rewriteImporte
     if cur.contains m then acc else acc.insert x (cur.push m)
   for imp in importers.toList do
     if let some (p, _) := modMap[imp]? then
-      let priv := System.FilePath.mk (p.toString ++ ".private")
+      let priv := p.addExtension "private"
       let paths := if ← priv.pathExists then #[p, priv] else #[p]
       for path in paths do
         for ci in (← readOlean imp path).constants do
