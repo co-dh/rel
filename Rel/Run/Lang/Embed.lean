@@ -1237,7 +1237,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     -- under `Obj.El` (K4f); then as the law's binders, which `rw` instantiates from the step. One the read statement
     -- no longer mentions no rewrite can instantiate, so it is the citation's open object again, as `calcMatch` leaves it
     let ty ← instantiateMVars (← Meta.inferType p)
-    let (keep, drop) := (os.zip back).partition fun (o, _) => ty.containsFVar o.fvarId!
+    let (keep, drop) := (os.zip back).partition fun (o, _) => (ty.find? (· == o)).isSome
     let pb ← Meta.mkLambdaFVars (keep.map (·.1)) (p.replaceFVars (drop.map (·.1)) (drop.map (·.2)))
     let forms := if keep.isEmpty then [(k, pb)] else [(s!"{k}/mvar", p.replaceFVars os back), (k, pb)]
     -- `⊑`: at the occurrences `occurs` found (kabstract, then `gcongr` on that motive), as `rw` does. Not `grw`'s own
@@ -1254,8 +1254,8 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
         continue
       let s ← saveState
       let hbAtt ← IO.getNumHeartbeats
-      let g ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr
-      let (_, g') ← (← g.mvarId!.assert `h (← Meta.inferType p) p).intro1P
+      let g@(.mvar gi) ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr | throwError "tacStepAt: fresh goal is no metavariable"
+      let (_, g') ← (← gi.assert `h (← Meta.inferType p) p).intro1P
       let att : TermElabM (Except String (Bool × List MVarId)) := do match ← runTacText g' tac with
           | .error e => pure (.error e)
           | .ok gs => pure (.ok (← gs.allM closeNorm, gs))
@@ -1275,10 +1275,10 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
   -- but cost more than the rewrites it spared (Y10: ListFix +12% kHB); it closes a step no rewrite does (tauEst 62)
   let diffTac := if isEq then "congr!" else "gcongr"
   let hbD ← IO.getNumHeartbeats
-  let g0 ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr
-  let holes ← match ← bounded (runTacText g0.mvarId! diffTac) with
+  let g0@(.mvar g0i) ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr | throwError "tacStepAt: fresh goal is no metavariable"
+  let holes ← match ← bounded (runTacText g0i diffTac) with
     | .ok (.ok gs) => gs.filterM fun h => return !(← closeNorm h)
-    | _ => pure [g0.mvarId!]
+    | _ => pure [g0i]
   tr := tr.push s!"{diffTac} {((← IO.getNumHeartbeats) - hbD) / 1000} holes {holes.length}"
   for (k, p) in allForms do
     let s ← saveState
@@ -1291,7 +1291,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
           if ← Meta.isDefEq (← Meta.mkEq r l) goal then pure (some (← Meta.mkEqSymm (mkAppN p xs))) else pure none
           else pure none
       let some pr := pr | return false
-      unless ← xs.allM (·.mvarId!.isAssigned) do return false
+      unless ← xs.allM fun x => return (← instantiateMVars x) != x do return false
       h.assign pr; pure true
     let ok ← bounded (holes.allM fill)
     tr := tr.push s!"{diffTac}({k}) {((← IO.getNumHeartbeats) - hbH) / 1000} {match ok with | .ok true => "closed" | .ok false => "no" | .error _ => "error"}"

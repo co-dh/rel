@@ -35,6 +35,7 @@ Rel.Lang.Embed.params
 Rel.Lang.Embed.prim
 Rel.Lang.Embed.program
 Rel.Lang.Embed.stmt
+Rel.Lang.Embed.tacStepAt
 Rel.Lang.Embed.theoremDecl
 Rel.Lang.Expand.Registry.call?
 Rel.Lang.Expand.callDef
