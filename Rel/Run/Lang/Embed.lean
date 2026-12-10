@@ -1297,7 +1297,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
       | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}) HB {hbA}: {e.take 400}"
       | .ok (.ok (true, _)) =>
         -- `· ≫ Z` and the converse are not the law as written: no text says them
-        let em := if k == "law" || k == "law/mvar" then some fun L => tacF L ++ " <;> rfl" else none
+        let em := if k == "law" || k == "law/mvar" then some fun L => tacF L ++ " <;> first | rfl | simp" else none
         return ← done (← instantiateMVars g) s!"{tac} {k} lawread {hbRead} [{"; ".intercalate tr.toList}]" em
       | .ok (.ok (false, gs)) =>
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
@@ -2166,7 +2166,7 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rename : Name → Option 
       return (← bs.filterM fun b => return (← b.fvarId!.getBinderInfo).isExplicit).size
     unless nExp == sig.params.length && ar.size == nExp do
       return .error s!"`{c}` takes {nExp} explicit arguments for {sig.params.length} parameters, the step gives {ar.size}"
-    let head ← match rename c with | some x => pure x | none => pp (mkConst c (ci.levelParams.map fun _ => .zero))
+    let head ← match rename c with | some x => pure x | none => pure (toString (← unresolveNameGlobal c))
     let as ← ar.mapM fun a => do let t ← pp a; pure (if a.isFVar then t else s!"({t})")
     return .ok (" ".intercalate (head :: as.toList))
   let mut lines : Array String := #[]
@@ -2199,18 +2199,21 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
   let (m, fold) ← liftTermElabM do pure ((← relDenMemo), (← progFold n os))
   let gen (rename : Name → Option String) (th : EmitThm) : CommandElabM (Except String String) :=
     withScope sc (liftTermElabM (emitText m fold rename th))
-  let gate (text : String) : CommandElabM (Option String) := do
+  let gate (th text : String) : CommandElabM (Option String) := do
     let st ← get
     let r ← match Parser.runParserCategory (← getEnv) `command text with
       | .error e => pure (some s!"parse: {e}")
       | .ok d => do
         modify fun s => { s with messages := {} }
-        let r ← try elabLean n ns os (.node .none ``sLean #[.missing, d]); pure none
+        let r ← try withScope (fun s => { s with opts := s.opts.setBool `Elab.async false }) (elabLean n ns os (.node .none ``sLean #[.missing, d])); pure none
           catch e => pure (some (← e.toMessageData.toString))
+        -- an error in a proof body leaves `sorryAx` in the declaration, whether or not its message reaches the state
+        let c := n ++ Name.mkSimple s!"{th}'"
+        let ax ← if (← getEnv).contains c then liftCoreM (collectAxioms c) else pure #[]
         match r, (← get).messages.toList.filter (·.severity == .error) with
         | some e, _ => pure (some e)
         | none, e :: _ => pure (some (← e.data.toString))
-        | none, [] => pure none
+        | none, [] => pure (if ax.contains ``sorryAx then some "the proof elaborated with an error (sorryAx)" else none)
     set st
     return r
   let mut why : Array (String × String) := #[]
@@ -2218,7 +2221,7 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
   for th in ths do
     match ← gen (fun _ => none) th with
     | .error e => why := why.push (th.t, e)
-    | .ok text => match ← gate text with
+    | .ok text => match ← gate th.t text with
       | some e => why := why.push (th.t, s!"gate: {e.take 600}")
       | none => ok := th.t :: ok
   -- a theorem a Rel row that stays cites keeps its Rel row: `n.X.rel` is gone once `X` is deleted
@@ -2257,8 +2260,8 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
       | _ => pure ()
   let file := s!"{dir}/{(← getMainModule)}.patch.json"
   IO.FS.writeFile file (Json.arr patches).pretty
-  for (t, e) in why do logInfo m!"EMIT kept {t}: {e.take 700}"
-  logInfo m!"EMIT {ok.length} of {ths.size} theorems replaced, patch {file}"
+  for (t, e) in why do IO.eprintln s!"EMIT kept {t}: {e.take 700}"
+  IO.eprintln s!"EMIT {ok.length} of {ths.size} theorems replaced, patch {file}"
 
 /-- The program `n` named by `id`, read in the scope `s` that left `used`, what it reads (`Expand.emit`): each closed
     definition as the Lean definition `n.x`, its prints, its checks; then its definitions and objects registered,
