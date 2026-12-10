@@ -1,4 +1,3 @@
-import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA5_2
 
@@ -25,18 +24,28 @@ rel_program aopA5_2 where
       rw [domDef' R]
       exact Core.Rel.ext fun a b => ⟨fun ⟨p, ⟨hr, h⟩, e⟩ => ⟨a, ⟨rfl, p.1, hr, hr⟩, e ▸ h⟩,
         fun ⟨_, ⟨e, c, hc, _⟩, h⟩ => ⟨(c, b), ⟨hc, e ▸ h⟩, rfl⟩⟩
+    lean theorem pairOutlLe' {α β γ : Type} (R : _root_.Rel α β) (S : _root_.Rel α γ) :
+        Core.Rel.rpair R S ≫ Core.Rel.graph Prod.fst ≤ R := fun _ _ ⟨_, ⟨h, _⟩, e⟩ => e ▸ h
+    lean theorem pairOutrLe' {α β γ : Type} (R : _root_.Rel α β) (S : _root_.Rel α γ) :
+        Core.Rel.rpair R S ≫ Core.Rel.graph Prod.snd ≤ S := fun _ _ ⟨_, ⟨_, h⟩, e⟩ => e ▸ h
     -- Freyd.Alg.RelProd.pair_outl_le, 05-datatypes.typ:63
-    lean theorem pairOutlLe' {A B C : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El C.El) : Core.Rel.rpair R0 R1 ≫ Core.Rel.graph Prod.fst ≤ R0 := calc
-        (Core.Rel.rpair R0 R1 ≫ Core.Rel.graph Prod.fst : _root_.Rel A.El B.El)
-        _ = ((Eq ⊓ R1 ≫ R1°) ≫ R0 : _root_.Rel A.El B.El) := by rel_step [] (pairOutl.rel (A := A) (B := B) (C := C) R0 R1)
-        _ ≤ (R0 : _root_.Rel A.El B.El) := by rel_step [] (domLeId.rel (A := A) (B := C) R1)
-        _ = (R0 : _root_.Rel A.El B.El) := by rel_step [] (idComm.rel (A := A) (B := B) R0)
+    theorem pairOutlLe(R : A ⟶ B, S : A ⟶ C) : ⟨R,S⟩π₁ ⊑ R := calc
+      ⟨R,S⟩π₁
+        = := pairOutl(R, S)
+      dom(S) R
+        ⊑ := domLeId(S)
+      𝟙 R
+        = := idComm(R)
+      R
     -- Freyd.Alg.RelProd.pair_outr_le, 05-datatypes.typ:63
-    lean theorem pairOutrLe' {A B C : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El C.El) : Core.Rel.rpair R0 R1 ≫ Core.Rel.graph Prod.snd ≤ R1 := calc
-        (Core.Rel.rpair R0 R1 ≫ Core.Rel.graph Prod.snd : _root_.Rel A.El C.El)
-        _ = ((Eq ⊓ R0 ≫ R0°) ≫ R1 : _root_.Rel A.El C.El) := by rel_step [] (pairOutr.rel (A := A) (B := B) (C := C) R0 R1)
-        _ ≤ (R1 : _root_.Rel A.El C.El) := by rel_step [] (domLeId.rel (A := A) (B := B) R0)
-        _ = (R1 : _root_.Rel A.El C.El) := by rel_step [] (idComm.rel (A := A) (B := C) R1)
+    theorem pairOutrLe(R : A ⟶ B, S : A ⟶ C) : ⟨R,S⟩π₂ ⊑ S := calc
+      ⟨R,S⟩π₂
+        = := pairOutr(R, S)
+      dom(R) S
+        ⊑ := domLeId(R)
+      𝟙 S
+        = := idComm(S)
+      S
     theorem pairProdMap(X : A ⟶ B, Y : A ⟶ C, R : B ⟶ D, S : C ⟶ E) : ⟨X,Y⟩⟨π₁R,π₂S⟩ = ⟨X R, Y S⟩ by Rel.Lang.Tm.pair_prodMap_den  -- Freyd.Alg.RelProd.pair_prodMap, 05-datatypes.typ:100
     theorem pairRecipPair(X : A ⟶ B, Y : A ⟶ C, R : D ⟶ B, S : D ⟶ C) : ⟨X,Y⟩⟨R,S⟩° = (X R°) ∩ (Y S°) by Rel.Lang.Tm.pair_recip_pair_den  -- Freyd.Alg.RelProd.pair_recip_pair, 05-datatypes.typ:116
     theorem recipPairPairLe(R : A ⟶ B, S : A ⟶ C, U : A ⟶ D, V : A ⟶ E) : ⟨R,S⟩°⟨U,V⟩ ⊑ ⟨π₁|(R° U),π₂|(S° V)⟩ by Rel.Lang.Tm.recip_pair_pair_le_den  -- Freyd.Alg.RelProd.recip_pair_pair_le, 05-datatypes.typ:120
@@ -66,13 +75,21 @@ rel_program aopA5_2 where
       Core.Rel.ext fun _ _ => ⟨fun ⟨c, hx, hr, hs⟩ => ⟨⟨c, hx, hr⟩, ⟨c, hx, hs⟩⟩,
         fun ⟨⟨c, hx, hr⟩, ⟨_, hx', hs⟩⟩ => ⟨c, hx, hr, Rel.Lang.fun_of_simple hf hx' hx ▸ hs⟩⟩
     -- Freyd.Alg.prodMap_outl_le, 05-datatypes.typ:87
-    lean theorem prodMapOutlLe' {A C B D : Obj} (R0 : _root_.Rel A.El C.El) (R1 : _root_.Rel B.El D.El) : Core.Rel.rprodMap R0 R1 ≫ Core.Rel.graph Prod.fst ≤ Core.Rel.graph Prod.fst ≫ R0 := calc
-        (Core.Rel.rprodMap R0 R1 ≫ Core.Rel.graph Prod.fst : _root_.Rel (A.El × B.El) C.El)
-        _ ≤ (Core.Rel.graph Prod.fst ≫ R0 : _root_.Rel (A.El × B.El) C.El) := by rel_step [] (pairOutlLe' (A := A.prod B) (B := C) (C := D) (Core.Rel.graph Prod.fst ≫ R0) (Core.Rel.graph Prod.snd ≫ R1))
+    theorem prodMapOutlLe(R : A ⟶ C, S : B ⟶ D) : ⟨π₁R,π₂S⟩π₁ ⊑ π₁ R := calc
+      ⟨π₁R,π₂S⟩π₁
+        ⊑ := pairOutlLe(π₁R, π₂S)
+      π₁ R
+    lean theorem prodMapOutlLe' {α β γ δ : Type} (R : _root_.Rel α γ) (S : _root_.Rel β δ) :
+        Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ S) ≫ Core.Rel.graph Prod.fst ≤
+          Core.Rel.graph Prod.fst ≫ R := pairOutlLe' _ _
     -- Freyd.Alg.prodMap_outr_le, 05-datatypes.typ:87
-    lean theorem prodMapOutrLe' {A C B D : Obj} (R0 : _root_.Rel A.El C.El) (R1 : _root_.Rel B.El D.El) : Core.Rel.rprodMap R0 R1 ≫ Core.Rel.graph Prod.snd ≤ Core.Rel.graph Prod.snd ≫ R1 := calc
-        (Core.Rel.rprodMap R0 R1 ≫ Core.Rel.graph Prod.snd : _root_.Rel (A.El × B.El) D.El)
-        _ ≤ (Core.Rel.graph Prod.snd ≫ R1 : _root_.Rel (A.El × B.El) D.El) := by rel_step [] (pairOutrLe' (A := A.prod B) (B := C) (C := D) (Core.Rel.graph Prod.fst ≫ R0) (Core.Rel.graph Prod.snd ≫ R1))
+    theorem prodMapOutrLe(R : A ⟶ C, S : B ⟶ D) : ⟨π₁R,π₂S⟩π₂ ⊑ π₂ S := calc
+      ⟨π₁R,π₂S⟩π₂
+        ⊑ := pairOutrLe(π₁R, π₂S)
+      π₂ S
+    lean theorem prodMapOutrLe' {α β γ δ : Type} (R : _root_.Rel α γ) (S : _root_.Rel β δ) :
+        Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ S) ≫ Core.Rel.graph Prod.snd ≤
+          Core.Rel.graph Prod.snd ≫ S := pairOutrLe' _ _
 
 -- not ported: prodMap_out_le (Freyd.Alg.prodMap_out_le): a conjunction, ported as prodMapOutlLe and prodMapOutrLe
 -- not ported: unzip_lax (Freyd.Alg.unzip_lax): states a law of an arbitrary relator `F` over `unzip F`; rel has no relator variable, only functors `F(R)` of a fixed shape

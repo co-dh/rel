@@ -32,9 +32,12 @@ rel_program allBy where
     lean theorem divLaw' (hP : P ≤ 𝟙 _) : ran (X0 := .atom .i64) (X1 := .atom .i64) f ⊓ Core.Rel.ldiv f (P ≫ f) = out :=
       ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left]; rfl)).symm
     -- `divLaw`'s `if` is `pCorefl`
-    lean theorem divForm'  : Eq ⊓ f.rel° ≫ f.rel ⊓ @Lang.ldivDen (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) f.rel (allBy.P.rel ≫ f.rel) (Relation.Comp (β := Fin (USize.ofNat 3).toNat) (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))° (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))) (Relation.Comp (β := Fin (USize.ofNat 3).toNat) (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))° (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))) = out.rel := calc
-        (Eq ⊓ f.rel° ≫ f.rel ⊓ @Lang.ldivDen (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) f.rel (allBy.P.rel ≫ f.rel) (Relation.Comp (β := Fin (USize.ofNat 3).toNat) (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))° (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))) (Relation.Comp (β := Fin (USize.ofNat 3).toNat) (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))° (Core.Rel.graph (@ValsB.row false (Obj.atom QAtomicType.i64) (USize.ofNat 3) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 3) [680564733841876926945195958937245974528] (id (Eq.refl true))).1))) : _root_.Rel Int64 Int64)
-        _ = (out.rel : _root_.Rel Int64 Int64) := by rel_step [] (divLaw.rel (by rel_step [] (pCorefl.rel)))
+    theorem divForm : ran(f) ∩ (f \ (P f)) = out := calc
+      ran(f) ∩ (f \ (P f))
+        = := divLaw
+      out
+    lean theorem divForm' : ran (X0 := .atom .i64) (X1 := .atom .i64) f ⊓ Core.Rel.ldiv f (P ≫ f) = out :=
+      divLaw' pCorefl'
 
 open Rel.Programs.prelude in
 rel_program allByDiv where

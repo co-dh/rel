@@ -1,4 +1,3 @@
-import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA5_3
 
@@ -39,21 +38,44 @@ rel_program aopA5_3 where
         · exact ⟨Sum.inr b, Rel.Lang.junc_inr.2 hv, Rel.Lang.junc_inr.2 hs⟩
     -- `R = Λ(R)∋` needs an array of images at every point, so the premises are `dom(Λ(R)) = 𝟙`, `dom(Λ(S)) = 𝟙`
     -- Freyd.Alg.junc_eq_Λ_junc_eps, 05-datatypes.typ:157
-    lean theorem juncEqLamJuncEps' {A C B : Obj} (R0 : _root_.Rel A.El C.El) (R1 : _root_.Rel B.El C.El) (h1 : Eq (α := _root_.Rel A.El A.El) (Eq ⊓ Relation.Comp (β := List C.El) (@Lang.lamDen A C R0) (Relation.Comp (β := { l : List C.El // List.Pairwise (ordVia C.ElK C.El) l }) (@Lang.elemsDen C)° (Relation.Comp (β := List C.El) (@Lang.elemsDen C) (@Lang.lamDen A C R0)°))) Eq) (h2 : Eq (α := _root_.Rel B.El B.El) (Eq ⊓ Relation.Comp (β := List C.El) (@Lang.lamDen B C R1) (Relation.Comp (β := { l : List C.El // List.Pairwise (ordVia C.ElK C.El) l }) (@Lang.elemsDen C)° (Relation.Comp (β := List C.El) (@Lang.elemsDen C) (@Lang.lamDen B C R1)°))) Eq) : Core.Rel.junc R0 R1 = Relation.Comp (β := { l : List C.El // List.Pairwise (ordVia C.ElK C.El) l }) (Core.Rel.junc (Relation.Comp (β := List C.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := List C.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°)) (Relation.Comp (β := List C.El) (@Lang.elemsDen C) (@Lang.memDen C)) := calc
-        (Core.Rel.junc R0 R1 : _root_.Rel (A.El ⊕ B.El) C.El)
-        _ = (Core.Rel.junc (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (Relation.Comp (β := C.set.El) (@Lang.elemsDen C)° (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C)))) R1 : _root_.Rel (A.El ⊕ B.El) C.El) := by rel_step [] (lamEps.rel (A := A) (B := C) R0 (by rel_step [] h1))
-        _ = (Core.Rel.junc (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (Relation.Comp (β := C.set.El) (@Lang.elemsDen C)° (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C)))) (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (Relation.Comp (β := C.set.El) (@Lang.elemsDen C)° (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C)))) : _root_.Rel (A.El ⊕ B.El) C.El) := by rel_step [] (lamEps.rel (A := B) (B := C) R1 (by rel_step [] h2))
-        _ = (Relation.Comp (β := C.set.El) (Core.Rel.junc (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°)) (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C)) : _root_.Rel (A.El ⊕ B.El) C.El) := by rel_step [] (juncComp.rel (A := A) (C := C.set) (B := B) (D := C) (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°) (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C)))
+    theorem juncEqLamJuncEps(R : A ⟶ C, S : B ⟶ C) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then [R, S] = [Λ(R), Λ(S)] ∋ := calc
+      [R, S]
+        = := lamEps(R)
+      [Λ(R) ∋, S]
+        = := lamEps(S)
+      [Λ(R) ∋, Λ(S) ∋]
+        = := juncComp(Λ(R), Λ(S), ∋)
+      [Λ(R), Λ(S)] ∋
+    lean theorem juncEqLamJuncEps' {A B C : Obj} (R : _root_.Rel A.El C.El) (S : _root_.Rel B.El C.El)
+        (hR : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El)
+        (hS : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 B.El) :
+        Core.Rel.junc R S = Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°)
+          (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) := by
+      rw [juncComp', lamEps' R hR, lamEps' S hS]
     -- Freyd.Alg.u_junc_Λ_eps (first conjunct), 05-datatypes.typ:222
-    lean theorem u1JuncLamEps' {A C B : Obj} (R0 : _root_.Rel A.El C.El) (R1 : _root_.Rel B.El C.El) (h1 : Eq (α := _root_.Rel A.El A.El) (Eq ⊓ Relation.Comp (β := List C.El) (@Lang.lamDen A C R0) (Relation.Comp (β := { l : List C.El // List.Pairwise (ordVia C.ElK C.El) l }) (@Lang.elemsDen C)° (Relation.Comp (β := List C.El) (@Lang.elemsDen C) (@Lang.lamDen A C R0)°))) Eq) : Relation.Comp (β := A.El ⊕ B.El) Core.Rel.inl (Relation.Comp (β := { l : List C.El // List.Pairwise (ordVia C.ElK C.El) l }) (Core.Rel.junc (Relation.Comp (β := List C.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := List C.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°)) (Relation.Comp (β := List C.El) (@Lang.elemsDen C) (@Lang.memDen C))) = R0 := calc
-        (Relation.Comp (β := (A.sum B).El) Core.Rel.inl (Relation.Comp (β := C.set.El) (Core.Rel.junc (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°)) (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C))) : _root_.Rel A.El C.El)
-        _ = (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (Relation.Comp (β := C.set.El) (@Lang.elemsDen C)° (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C))) : _root_.Rel A.El C.El) := by rel_step [] (u1Junc.rel (A := A) (C := C.set) (B := B) (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°))
-        _ = (R0 : _root_.Rel A.El C.El) := by rel_step [] (lamEps.rel (A := A) (B := C) R0 (by rel_step [] h1))
+    theorem u1JuncLamEps(R : A ⟶ C, S : B ⟶ C) if dom(Λ(R)) = 𝟙 then inl [Λ(R), Λ(S)] ∋ = R := calc
+      inl [Λ(R), Λ(S)] ∋
+        = := u1Junc(Λ(R), Λ(S))
+      Λ(R) ∋
+        = := lamEps(R)
+      R
+    lean theorem u1JuncLamEps' {A B C : Obj} (R : _root_.Rel A.El C.El) (S : _root_.Rel B.El C.El)
+        (hR : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
+        (Core.Rel.inl ≫ Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°))
+          ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := by
+      rw [u1Junc', lamEps' R hR]
     -- Freyd.Alg.u_junc_Λ_eps (second conjunct), 05-datatypes.typ:222
-    lean theorem u2JuncLamEps' {A C B : Obj} (R0 : _root_.Rel A.El C.El) (R1 : _root_.Rel B.El C.El) (h1 : Eq (α := _root_.Rel B.El B.El) (Eq ⊓ Relation.Comp (β := List C.El) (@Lang.lamDen B C R1) (Relation.Comp (β := { l : List C.El // List.Pairwise (ordVia C.ElK C.El) l }) (@Lang.elemsDen C)° (Relation.Comp (β := List C.El) (@Lang.elemsDen C) (@Lang.lamDen B C R1)°))) Eq) : Relation.Comp (β := A.El ⊕ B.El) Core.Rel.inr (Relation.Comp (β := { l : List C.El // List.Pairwise (ordVia C.ElK C.El) l }) (Core.Rel.junc (Relation.Comp (β := List C.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := List C.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°)) (Relation.Comp (β := List C.El) (@Lang.elemsDen C) (@Lang.memDen C))) = R1 := calc
-        (Relation.Comp (β := (A.sum B).El) Core.Rel.inr (Relation.Comp (β := C.set.El) (Core.Rel.junc (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°)) (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C))) : _root_.Rel B.El C.El)
-        _ = (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (Relation.Comp (β := C.set.El) (@Lang.elemsDen C)° (Relation.Comp (β := C.arr.El) (@Lang.elemsDen C) (@Lang.memDen C))) : _root_.Rel B.El C.El) := by rel_step [] (u2Junc.rel (A := A) (C := C.set) (B := B) (Relation.Comp (β := C.arr.El) (@Lang.lamDen A C R0) (@Lang.elemsDen C)°) (Relation.Comp (β := C.arr.El) (@Lang.lamDen B C R1) (@Lang.elemsDen C)°))
-        _ = (R1 : _root_.Rel B.El C.El) := by rel_step [] (lamEps.rel (A := B) (B := C) R1 (by rel_step [] h1))
+    theorem u2JuncLamEps(R : A ⟶ C, S : B ⟶ C) if dom(Λ(S)) = 𝟙 then inr [Λ(R), Λ(S)] ∋ = S := calc
+      inr [Λ(R), Λ(S)] ∋
+        = := u2Junc(Λ(R), Λ(S))
+      Λ(S) ∋
+        = := lamEps(S)
+      S
+    lean theorem u2JuncLamEps' {A B C : Obj} (R : _root_.Rel A.El C.El) (S : _root_.Rel B.El C.El)
+        (hS : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 B.El) :
+        (Core.Rel.inr ≫ Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°))
+          ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = S := by
+      rw [u2Junc', lamEps' S hS]
     theorem sumMapInterJuncRecip(R : A ⟶ B, S : A' ⟶ B', P : A ⟶ C, Q : A' ⟶ C, U : B ⟶ C, V : B' ⟶ C) : [R inl, S inr] ∩ ([P, Q] [U, V]°) = [(R ∩ (P U°)) inl, (S ∩ (Q V°)) inr] by Rel.Lang.Tm.sumMap_inter_junc_recip_den  -- Freyd.Alg.sumMap_inter_junc_recip, 05-datatypes.typ:246
     lean theorem sumMapInterJuncRecip' {α α' β β' δ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β')
         (P : _root_.Rel α δ) (Q : _root_.Rel α' δ) (U : _root_.Rel β δ) (V : _root_.Rel β' δ) :

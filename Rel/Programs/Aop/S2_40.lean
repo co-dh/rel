@@ -1,4 +1,3 @@
-import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopS2_40
 
@@ -18,9 +17,10 @@ rel_program aopS2_40 where
     -- only the simple half of `Map(Λ(R))`: the entire half is the premise `dom(Λ(R)) = 𝟙` of the laws below
     theorem lamSimple(R : A ⟶ B) : Λ(R)°Λ(R) ⊑ 𝟙 by Rel.Lang.Tm.lam_simple_den  -- Freyd.Alg.Λ_is_map', 00-laws.typ:375
     -- Freyd.Alg.Λ_eps_eq', 00-laws.typ:378, 05-datatypes.typ:513, 07-optimisation.typ:714
-    lean theorem lamEpsEq' {A B : Obj} (R0 : _root_.Rel A.El B.El) (h1 : Eq (α := _root_.Rel A.El A.El) (Eq ⊓ Relation.Comp (β := List B.El) (@Lang.lamDen A B R0) (Relation.Comp (β := { l : List B.El // List.Pairwise (ordVia B.ElK B.El) l }) (@Lang.elemsDen B)° (Relation.Comp (β := List B.El) (@Lang.elemsDen B) (@Lang.lamDen A B R0)°))) Eq) : Relation.Comp (β := List B.El) (@Lang.lamDen A B R0) (Relation.Comp (β := { l : List B.El // List.Pairwise (ordVia B.ElK B.El) l }) (@Lang.elemsDen B)° (Relation.Comp (β := List B.El) (@Lang.elemsDen B) (@Lang.memDen B))) = R0 := calc
-        (Relation.Comp (β := B.arr.El) (@Lang.lamDen A B R0) (Relation.Comp (β := B.set.El) (@Lang.elemsDen B)° (Relation.Comp (β := B.arr.El) (@Lang.elemsDen B) (@Lang.memDen B))) : _root_.Rel A.El B.El)
-        _ = (R0 : _root_.Rel A.El B.El) := by rel_step [] (lamEps.rel (A := A) (B := B) R0 (by rel_step [] h1))
+    theorem lamEpsEq(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R)∋ = R := calc
+      Λ(R)∋
+        = := lamEps(R)
+      R
     theorem singletonMapMonic : Λ(𝟙)Λ(𝟙)° ⊑ 𝟙 by Rel.Lang.Tm.lam_id_monic_den  -- Freyd.Alg.singletonMap_monic, 00-laws.typ:385
     theorem lamOfMap(f : A ⟶ B) if dom(f) = 𝟙, f°f ⊑ 𝟙 then Λ(f) = f Λ(𝟙) by Rel.Lang.Tm.lam_of_map_den  -- Freyd.Alg.Λ_of_map, 00-laws.typ:400, 05-datatypes.typ:694
 
@@ -29,6 +29,9 @@ rel_program aopS2_40 where
         (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°)° ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≤ 𝟙 (Obj.set B).El :=
       fun s t ⟨a, h1, h2⟩ => Rel.Lang.set_ext.2 fun b =>
         ((Rel.Lang.lamSet_iff R a s).1 h1 b).trans ((Rel.Lang.lamSet_iff R a t).1 h2 b).symm
+    lean theorem lamEpsEq' {A B : Obj} (R : _root_.Rel A.El B.El)
+        (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
+        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := lamEps' R h
     lean theorem singletonMapMonic' {A : Obj} :
         (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°)° ≤ 𝟙 A.El :=
       fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
