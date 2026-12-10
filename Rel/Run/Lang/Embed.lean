@@ -2243,14 +2243,16 @@ def markImpObj (e : Lean.Expr) : MetaM Lean.Expr :=
           let mut impObj := false
           let mut inst := false
           for b in bs do
-            let d ← b.fvarId!.getDecl
+            let .fvar id := b | throwError "markImpObj: telescope binder {b} is not a free variable"
+            let d ← id.getDecl
             if d.binderInfo.isInstImplicit then inst := true
             if !d.binderInfo.isExplicit && (← instantiateMVars d.type).isConstOf ``Rel.Obj then impObj := true
           return (impObj, inst)
         if hasImpObj && !hasInst then
           let args' ← Meta.forallBoundedTelescope cty (some args.size) fun bs _ => do
             (args.zip bs).mapM fun (a, b) => do
-              let d ← b.fvarId!.getDecl
+              let .fvar id := b | throwError "markImpObj: telescope binder {b} is not a free variable"
+              let d ← id.getDecl
               if !d.binderInfo.isExplicit && (← instantiateMVars d.type).isConstOf ``Rel.Obj then
                 return a
               else if (match a with | .mdata d _ => d.getBool `pp.explicit false | _ => false) then
@@ -2352,7 +2354,8 @@ partial def emitLawText (env : Environment) (reg : Expand.Registry) (rels : Std.
     let mut bVars : Array Lean.Expr := #[]
     let mut bVals : Array Lean.Expr := #[]
     for b in bs do
-      let d ← b.fvarId!.getDecl
+      let .fvar id := b | throwError "emitLawText: telescope binder {b} is not a free variable"
+      let d ← id.getDecl
       let ty ← instantiateMVars d.type
       if !d.binderInfo.isExplicit && ty.isConstOf ``Rel.Obj then
         let some idx := sig.vars.findIdx? (fun (v, _) => Name.mkSimple v == d.userName) |
@@ -2481,9 +2484,9 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
   let steps := stepsFin
   let rsTys ← rs.mapM (Meta.inferType ·)
   let used := xs.filter fun x =>
-    stmt.containsFVar x.fvarId! ||
-    prems.any (·.containsFVar x.fvarId!) ||
-    rsTys.any (·.containsFVar x.fvarId!)
+    x.occurs stmt ||
+    prems.any x.occurs ||
+    rsTys.any x.occurs
   let unused := xs.filter fun x => !used.contains x
   let genObj := mkApp (mkConst ``Rel.Obj.atom) (mkConst ``Rel.QAtomicType.general)
   let dropUnused (e : Lean.Expr) : Lean.Expr :=
@@ -2553,7 +2556,9 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
   let some (a1, _, _, _, _) := steps[0]? | return .error "no steps"
   let calcTxt := s!"calc\n    {← sideTxt a1}\n    {"\n    ".intercalate lines.toList}"
   let body := if !th.eq && th.steps.all (·.isEq) then s!"le_of_eq (\n  {calcTxt})" else calcTxt
-  let objs ← used.mapM fun x => do ppIdent (← x.fvarId!.getUserName)
+  let objs ← used.mapM fun x => do
+    let .fvar id := x | throwError "emitText: object variable {x} is not a free variable"
+    ppIdent (← id.getUserName)
   let rbs ← (rs.zipIdx).mapM fun (R, i) => return s!"(R{i} : {← pp (← Meta.inferType R)})"
   let pbs ← prems.mapIdxM fun i h => return s!"(h{i + 1} : {← pp h})"
   let objB := if objs.isEmpty then "" else s!" \{{" ".intercalate objs.toList} : Obj}"
@@ -2675,9 +2680,10 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
         unless ← Meta.isDefEq concl goal do return false
         for m in ms do
           let ty ← instantiateMVars (← Meta.inferType m)
-          if (← m.mvarId!.isAssigned) || !(← Meta.isProp ty) then continue
+          let .mvar mid := m | throwError "emitPatches: telescope argument {m} is not a metavariable"
+          if (← mid.isAssigned) || !(← Meta.isProp ty) then continue
           let some h ← hs.findM? fun h => do Meta.isDefEq (← Meta.inferType h) ty | return false
-          m.mvarId!.assign h
+          mid.assign h
         return true
     set st
     return r
