@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Core.Step
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.AopA5_5
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
@@ -91,6 +92,80 @@ rel_program listFix where
             Core.Rel.graph (fun p : (Obj.prod A (.arr A)).El => p.1 :: p.2) ≫ Rel.Lang.fold1Den w S =
           Core.Rel.rprodMap (𝟙 _) (Rel.Lang.fold1Den w S) ≫ S :=
       Rel.Lang.fold1Den_consNE w S
+    lean theorem prodCross' {C E D G : Obj} (A : _root_.Rel C.El E.El) (B : _root_.Rel D.El G.El) :
+        Core.Rel.rprodMap (𝟙 C.El) B ≫ Core.Rel.rprodMap A (𝟙 G.El) = Core.Rel.rprodMap A B := calc
+      Core.Rel.rprodMap (𝟙 C.El) B ≫ Core.Rel.rprodMap A (𝟙 G.El)
+      _ = Core.Rel.rprodMap A B := by
+        rel_step [] (pairProdMap.rel (A := C.prod D) (Core.Rel.graph Prod.fst)
+          (Core.Rel.graph Prod.snd ≫ B) A (𝟙 G.El))
+    lean theorem upLax' {A B : Obj} (S : _root_.Rel A.El B.El) :
+        Rel.Lang.listRelator.map S ≫ up ≤ up ≫ Rel.Lang.listRelator.map S := by
+      let drop1 {X : Obj} : _root_.Rel (List X.El) (List X.El) :=
+        drop
+          (Rel.Rep.rep
+            (Rel.Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Rel.Lang.Gen.oneV false (USize.ofNat 1))
+                (Rel.Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] rfl)).1)
+      let at0 (X : Obj) : _root_.Rel (List X.El) X.El :=
+        Core.Rel.rpair Eq
+            (⊤ ≫
+              Rel.Rep.rep
+                (Rel.Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                    (Rel.Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] rfl)
+                    (Rel.Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] rfl)).1) ≫
+          Rel.Lang.atOn X (Obj.atom QAtomicType.i64)
+      calc Rel.Lang.listRelator.map S ≫ up
+        _ = Rel.Lang.listRelator.map S ≫ Core.Rel.rpair drop1 (at0 B ≫ Core.Rel.graph fun a => [a]) ≫
+              Core.Rel.graph fun p : List B.El × List B.El => p.1 ++ p.2 := by
+          rel_step [up, drop1, at0] rfl
+        _ ≤ Core.Rel.rpair (Rel.Lang.listRelator.map S ≫ drop1)
+              (Rel.Lang.listRelator.map S ≫ at0 B ≫ Core.Rel.graph fun a => [a]) ≫
+              Core.Rel.graph fun p : List B.El × List B.El => p.1 ++ p.2 := by
+          rel_step [] (forkLe.rel (A := A.arr) (B := B.arr) (C := B.arr) (D := B.arr)
+            (Rel.Lang.listRelator.map S) drop1 (at0 B ≫ Core.Rel.graph fun a => [a]))
+        _ ≤ Core.Rel.rpair (drop1 ≫ Rel.Lang.listRelator.map S)
+              (Rel.Lang.listRelator.map S ≫ at0 B ≫ Core.Rel.graph fun a => [a]) ≫
+              Core.Rel.graph fun p : List B.El × List B.El => p.1 ++ p.2 := by
+          rel_step [] (dropOneLax.rel S)
+        _ ≤ Core.Rel.rpair (drop1 ≫ Rel.Lang.listRelator.map S)
+              (at0 A ≫ S ≫ Core.Rel.graph fun a => [a]) ≫
+              Core.Rel.graph fun p : List B.El × List B.El => p.1 ++ p.2 := by
+          rel_step [at0] (headLax.rel S)
+        _ = Core.Rel.rpair (drop1 ≫ Rel.Lang.listRelator.map S)
+              (at0 A ≫ (Core.Rel.graph fun a => [a]) ≫ Rel.Lang.listRelator.map S) ≫
+              Core.Rel.graph fun p : List B.El × List B.El => p.1 ++ p.2 := by
+          rel_step [] (tauNat.rel S)
+        _ = Core.Rel.rpair drop1 (at0 A ≫ Core.Rel.graph fun a => [a]) ≫
+              (Core.Rel.graph fun p : List A.El × List A.El => p.1 ++ p.2) ≫ Rel.Lang.listRelator.map S := by
+          rel_step [] (catFork.rel (C := A.arr) (A := A) (B := B) drop1
+            (at0 A ≫ Core.Rel.graph fun a => [a]) S)
+        _ = up ≫ Rel.Lang.listRelator.map S := by
+          rel_step [up, drop1, at0] rfl
+    lean theorem concatNat' {A B : Obj} (S : _root_.Rel A.El B.El) :
+        (Core.Rel.graph fun xss => xss.flatten) ≫ Rel.Lang.listRelator.map S =
+          Rel.Lang.listRelator.map (Rel.Lang.listRelator.map S) ≫ Core.Rel.graph fun xss => xss.flatten := calc
+      ((Core.Rel.graph fun xss => xss.flatten) ≫ Rel.Lang.listRelator.map S :
+          _root_.Rel (List (List A.El)) (List B.El))
+      _ = (Rel.Lang.foldDen (E := A.arr) (ran (X0 := Obj.one) (X1 := A.arr) Rel.Lang.nilDen)
+            (Core.Rel.graph fun p => p.1 ++ p.2) ≫ Rel.Lang.listRelator.map S :
+            _root_.Rel (List (List A.El)) (List B.El)) := by
+        rel_step [] (@concatFold.rel A)
+      _ = (Rel.Lang.foldDen (E := A.arr) (ran (X0 := Obj.one) (X1 := B.arr) Rel.Lang.nilDen)
+            (Core.Rel.rprodMap (𝟙 _) (Rel.Lang.listRelator.map S) ≫ Core.Rel.graph fun p => p.1 ++ p.2) :
+            _root_.Rel (List (List A.El)) (List B.El)) := by
+        rel_step [] (foldFusion.rel (B := A.arr) (A := A.arr) (C := B.arr)
+          (Rel.Lang.nilDen (A := Obj.one) (B := A)) (Core.Rel.graph fun p => p.1 ++ p.2)
+          (Rel.Lang.nilDen (A := Obj.one) (B := B))
+          (Core.Rel.rprodMap (𝟙 _) (Rel.Lang.listRelator.map S) ≫ Core.Rel.graph fun p => p.1 ++ p.2)
+          (Rel.Lang.listRelator.map S)
+          (nilF.rel («nilF#0» := Obj.one) S) (catStep.rel S))
+      _ = (Rel.Lang.listRelator.map (Rel.Lang.listRelator.map S) ≫
+            Rel.Lang.foldDen (E := B.arr) (ran (X0 := Obj.one) (X1 := B.arr) Rel.Lang.nilDen)
+              (Core.Rel.graph fun p => p.1 ++ p.2) : _root_.Rel (List (List A.El)) (List B.El)) := by
+        rel_step [] (fmapFusion.rel (A := A.arr) (B := B.arr) (C := B.arr))
+      _ = (Rel.Lang.listRelator.map (Rel.Lang.listRelator.map S) ≫ Core.Rel.graph fun xss => xss.flatten :
+            _root_.Rel (List (List A.El)) (List B.El)) := by
+        rel_step [] (@concatFold.rel B)
     theorem catNat(S : A ⟶ B) : (L(S)×L(S)) cat = cat L(S) by Rel.Lang.Tm.catNat_den
     theorem concatFold : ⦇nil, cat⦈ = concat by Rel.Lang.Tm.concatFold_den
     theorem nilF(S : A ⟶ B) : nil L(S) = nil := calc
