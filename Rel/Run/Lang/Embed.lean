@@ -2704,7 +2704,7 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
   }
   let (m, fold, normCtx) ← liftTermElabM do
     let thmArr ← [`rel_norm, `rel_recip].toArray.mapM fun e => do
-      let some ext ← Meta.getSimpExtension? e | throwError "emitPatches: simp attribute {e} is not registered"
+      let some ext ← Meta.getSimpExtension? e | throwError "emitPatches: simp attribute {e} is not registered; the emitted `rel_step` needs it: import Rel.Core.Step"
       ext.getTheorems
     -- the identity-division and `dom` folds live in `Rel` (above `RelRun`): absent when the program does not import them
     let mut extra : Meta.SimpTheorems := {}
