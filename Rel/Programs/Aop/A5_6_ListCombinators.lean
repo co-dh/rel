@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA5_6_ListCombinators
 import Rel.Programs.Aop.A4_6
@@ -19,7 +20,7 @@ rel_program aopA5_6_ListCombinators where
         Rel.Lang.lamDen (R ≫ S) ≫ Rel.Lang.elemsDen° =
           (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫
             (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ S) ≫ Rel.Lang.elemsDen°) :=
-      (aopA4_6.lamAbsorption' R S h).symm
+      (absorption' R S h).symm
     theorem lamNilSingleton : nil Λ(𝟙) = Λ(nil) by Rel.Lang.Tm.lamNilSingleton_den  -- Freyd.Alg.RelSet.ListRel.Λ_nil_singleton (nil : 1 ⟶ [α], singletonMap = Λ(𝟙)), 05-datatypes.typ:695
     lean theorem lamNilSingleton' {A B : Obj} :
         Rel.Lang.nilDen (A := A) (B := B) ≫ (Rel.Lang.lamDen (𝟙 _) ≫ Rel.Lang.elemsDen°) =
@@ -37,32 +38,19 @@ rel_program aopA5_6_ListCombinators where
         Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ Core.Rel.graph Prod.snd = S :=
       Core.Rel.ext fun a d => ⟨fun ⟨_, ⟨_, hy⟩, hd⟩ => by subst hd; exact hy, fun h => ⟨(a.1, d), ⟨rfl, h⟩, rfl⟩⟩
     -- Freyd.Alg.RelSet.ListRel.prod_ni_union_slide, 05-datatypes.typ:656
-    theorem prodNiUnionSlide : (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂) = (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋) := calc
-      (⟨π₁, π₂ ∋⟩ cons) ∪ (⟨π₁, π₂ ∋⟩ π₂)
-        = := prodNiProjSlide
-      (⟨π₁, π₂ ∋⟩ cons) ∪ (π₂ ∋)
-    lean theorem prodNiUnionSlide' {B C D : Type} (S : _root_.Rel (B × C) D) (T : _root_.Rel (B × D) D) :
-        (Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ T) ⊔
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ Core.Rel.graph Prod.snd) =
-          (Core.Rel.rpair (Core.Rel.graph Prod.fst) S ≫ T) ⊔ S := by
-      rw [prodNiProjSlide']
+    lean theorem prodNiUnionSlide' {«prodNiUnionSlide#0» : Obj}  : Eq (α := _root_.Rel («prodNiUnionSlide#0».El × List (List «prodNiUnionSlide#0».El)) (List «prodNiUnionSlide#0».El)) (Relation.Comp (β := «prodNiUnionSlide#0».El × List «prodNiUnionSlide#0».El) (Core.Rel.rprodMap Eq (@Lang.memDen «prodNiUnionSlide#0».arr)) (Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.rprodMap Eq (@Lang.memDen «prodNiUnionSlide#0».arr) ≫ Core.Rel.graph Prod.snd) (Relation.Comp (β := «prodNiUnionSlide#0».El × List «prodNiUnionSlide#0».El) (Core.Rel.rprodMap Eq (@Lang.memDen «prodNiUnionSlide#0».arr)) (Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd ≫ @Lang.memDen «prodNiUnionSlide#0».arr) := calc
+        (Relation.Comp (β := («prodNiUnionSlide#0».prod «prodNiUnionSlide#0».arr).El) (Core.Rel.rprodMap Eq (@Lang.memDen «prodNiUnionSlide#0».arr)) (Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.rprodMap Eq (@Lang.memDen «prodNiUnionSlide#0».arr) ≫ Core.Rel.graph Prod.snd : _root_.Rel («prodNiUnionSlide#0».El × List (List «prodNiUnionSlide#0».El)) (List «prodNiUnionSlide#0».El))
+        _ = (Relation.Comp (β := («prodNiUnionSlide#0».prod «prodNiUnionSlide#0».arr).El) (Core.Rel.rprodMap Eq (@Lang.memDen «prodNiUnionSlide#0».arr)) (Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd ≫ @Lang.memDen «prodNiUnionSlide#0».arr : _root_.Rel («prodNiUnionSlide#0».El × List (List «prodNiUnionSlide#0».El)) (List «prodNiUnionSlide#0».El)) := by rel_step [] (prodNiProjSlide.rel («prodNiProjSlide#0» := «prodNiUnionSlide#0») («prodNiProjSlide#1» := «prodNiUnionSlide#0».arr))
     theorem lamProjNi : Λ(π₂ ∋) = π₂ Λ(∋) by Rel.Lang.Tm.lamOutr_den  -- Freyd.Alg.RelSet.ListRel.Λ_proj_ni, STRONGER FORM: Λ(∋) = setify is not 𝟙 on an array that is not a set, so the right side keeps Λ(∋), 05-datatypes.typ:657
     lean theorem lamProjNi' {B C D : Obj} (R : _root_.Rel C.El D.El) :
         Rel.Lang.lamDen (A := B.prod C) (Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ R) ≫ Rel.Lang.elemsDen° =
           Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) := by
       rw [Rel.Lang.lamDen_graph_comp (Y := C) (Y' := B.prod C), Relation.comp_assoc]
     -- Freyd.Alg.RelSet.ListRel.Λ_prod_ni_proj, STRONGER FORM as lamProjNi, 05-datatypes.typ:653
-    theorem lamProdNiProj : Λ(⟨π₁, π₂ ∋⟩ π₂) = π₂ Λ(∋) := calc
-      Λ(⟨π₁, π₂ ∋⟩ π₂)
-        = := prodNiProjSlide
-      Λ(π₂ ∋)
-        = := lamProjNi
-      π₂ Λ(∋)
-    lean theorem lamProdNiProj' {B C D : Obj} (R : _root_.Rel C.El D.El) :
-        Rel.Lang.lamDen (A := B.prod C) (Core.Rel.rpair (Core.Rel.graph Prod.fst)
-            (Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ R) ≫ Core.Rel.graph Prod.snd) ≫ Rel.Lang.elemsDen° =
-          Core.Rel.graph (Prod.snd : B.El × C.El → C.El) ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) := by
-      rw [prodNiProjSlide', lamProjNi']
+    lean theorem lamProdNiProj' {«lamProdNiProj#0» «lamProdNiProj#1» : Obj}  : Eq (α := _root_.Rel («lamProdNiProj#0».El × List «lamProdNiProj#1».El) { l : List «lamProdNiProj#1».El // List.Pairwise (ordVia «lamProdNiProj#1».ElK «lamProdNiProj#1».El) l }) (Relation.Comp (β := List «lamProdNiProj#1».El) (@Lang.lamDen («lamProdNiProj#0».prod «lamProdNiProj#1».arr) «lamProdNiProj#1» (Core.Rel.rprodMap Eq (@Lang.memDen «lamProdNiProj#1») ≫ Core.Rel.graph Prod.snd)) (@Lang.elemsDen «lamProdNiProj#1»)°) (Core.Rel.graph Prod.snd ≫ @setify.rel «lamProdNiProj#1») := calc
+        (Relation.Comp (β := «lamProdNiProj#1».arr.El) (@Lang.lamDen («lamProdNiProj#0».prod «lamProdNiProj#1».arr) «lamProdNiProj#1» (Core.Rel.rprodMap Eq (@Lang.memDen «lamProdNiProj#1») ≫ Core.Rel.graph Prod.snd)) (@Lang.elemsDen «lamProdNiProj#1»)° : _root_.Rel («lamProdNiProj#0».El × List «lamProdNiProj#1».El) { l : List «lamProdNiProj#1».El // List.Pairwise (ordVia «lamProdNiProj#1».ElK «lamProdNiProj#1».El) l })
+        _ = (Relation.Comp (β := «lamProdNiProj#1».arr.El) (@Lang.lamDen («lamProdNiProj#0».prod «lamProdNiProj#1».arr) «lamProdNiProj#1» (Core.Rel.graph Prod.snd ≫ @Lang.memDen «lamProdNiProj#1»)) (@Lang.elemsDen «lamProdNiProj#1»)° : _root_.Rel («lamProdNiProj#0».El × List «lamProdNiProj#1».El) { l : List «lamProdNiProj#1».El // List.Pairwise (ordVia «lamProdNiProj#1».ElK «lamProdNiProj#1».El) l }) := by rel_step [] (prodNiProjSlide.rel («prodNiProjSlide#0» := «lamProdNiProj#0») («prodNiProjSlide#1» := «lamProdNiProj#1»))
+        _ = (Core.Rel.graph Prod.snd ≫ @setify.rel «lamProdNiProj#1» : _root_.Rel («lamProdNiProj#0».El × List «lamProdNiProj#1».El) { l : List «lamProdNiProj#1».El // List.Pairwise (ordVia «lamProdNiProj#1».ElK «lamProdNiProj#1».El) l }) := by rel_step [setify] (lamProjNi.rel («lamProjNi#0» := «lamProdNiProj#0») («lamProjNi#1» := «lamProdNiProj#1»))
     theorem sumMapJunc(R : A ⟶ B, S : A' ⟶ B', P : B ⟶ C, Q : B' ⟶ C) : [R inl, S inr] [P, Q] = [R P, S Q] by Rel.Lang.Tm.sumMapJunc_den  -- Freyd.Alg.RelSet.ListRel.subseq_alg_sum_map and subseq_alg_sum_junc (F(∋) is the sum map 𝟙+(𝟙×∋)), STRONGER FORM: R S P Q any relations, 05-datatypes.typ:675,679
     lean theorem sumMapJunc' {α α' β β' γ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β') (P : _root_.Rel β γ)
         (Q : _root_.Rel β' γ) :

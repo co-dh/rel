@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.Along
 import Rel.Lang.Laws.Map
@@ -35,10 +36,9 @@ rel_program anyPull where
     lean theorem ranLaw' (hQ : Q ≤ 𝟙 _) (hc : c° ≫ c ≤ 𝟙 _) : out = ran (X0 := .atom .i64) (X1 := .atom .i64) c ⊓ Q :=
       Rel.Lang.any_pull_rel hQ hc
     -- `ranLaw`'s `if`s are `qCorefl` and `cSimple`
-    theorem ranMeet : out = ran(c) ∩ Q := calc
-      out
-        = := ranLaw
-      ran(c) ∩ Q
+    lean theorem ranMeet'  : Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel = Eq ⊓ c.rel° ≫ c.rel ⊓ Q.rel := calc
+        (Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel : _root_.Rel Int64 Int64)
+        _ = (Eq ⊓ c.rel° ≫ c.rel ⊓ Q.rel : _root_.Rel Int64 Int64) := by rel_step [] (ranLaw.rel (by rel_step [] (qCorefl.rel)) (by rel_step [] (cSimple.rel)))
 
 open Rel.Programs.prelude in
 rel_program anyPullRan where
@@ -62,9 +62,8 @@ rel_program anyPullRan where
         any (X0 := .atom .i64) (X1 := .atom .i64) c (pull (X0 := .atom .i64) (X1 := .atom .i64) c Q) = out :=
       Rel.Lang.any_pull_rel hQ hc
     -- `pullLaw`'s `if`s are `qCorefl` and `cSimple`
-    theorem anyPull : any(c, pull(c, Q)) = out := calc
-      any(c, pull(c, Q))
-        = := pullLaw
-      out
+    lean theorem anyPull'  : Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel = out.rel := calc
+        (Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel : _root_.Rel Int64 Int64)
+        _ = (out.rel : _root_.Rel Int64 Int64) := by rel_step [out] (pullLaw.rel (by rel_step [] (qCorefl.rel)) (by rel_step [] (cSimple.rel)))
 
 end Rel.Programs

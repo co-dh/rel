@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.EstMap
 import Rel.Lang.Laws.AopA7_7_MSS
@@ -29,15 +30,10 @@ rel_program aopA7_7_MSS where
       · obtain ⟨c, hc, hR⟩ := h2 x b ⟨y, hy, hP⟩
         exact ⟨c, Or.inr hc, hR⟩
     -- Freyd.Alg.RelSet.MSS.mss_step_plus, 07-optimisation.typ:737: Λ(P) est(Q) = P for the map P = plus (the prelude's `estMap`; est(Q) is est(Q ∪ 𝟙))
-    theorem mssStepPlus(P : D×B ⟶ B, Q : B ⟶ B) if P°P ⊑ 𝟙 then Λ(P) elems est(Q) = P := calc
-      Λ(P) elems est(Q)
-        = := estMap(P, Q)
-      P
+    lean theorem mssStepPlus' {D B : Obj} (R0 : _root_.Rel (D.El × B.El) B.El) (R1 : _root_.Rel B.El B.El) (h1 : R0° ≫ R0 ≤ Eq) : Relation.Comp (β := List B.El) (@Lang.lamDen (D.prod B) B R0) (@Lang.estDen B (Eq ⊓ (Core.Rel.graph Prod.snd ⊓ Core.Rel.graph Prod.fst ≫ R1) ≫ (Core.Rel.graph Prod.snd ⊓ Core.Rel.graph Prod.fst ≫ R1)°)) = R0 := calc
+        (Relation.Comp (β := B.arr.El) (@Lang.lamDen (D.prod B) B R0) (@Lang.estDen B (Eq ⊓ (Core.Rel.graph Prod.snd ⊓ Core.Rel.graph Prod.fst ≫ R1) ≫ (Core.Rel.graph Prod.snd ⊓ Core.Rel.graph Prod.fst ≫ R1)°)) : _root_.Rel (D.El × B.El) B.El)
+        _ = (R0 : _root_.Rel (D.El × B.El) B.El) := by rel_step [] (estMap.rel (A := D.prod B) (B := B) R0 R1 (by rel_step [] h1))
     -- `Λ(P) elems` elaborates to `Λ(𝟙) E(P)`; at any order relation `TQ` (est(Q) is `TQ = dom(outr ∩ outl Q)`)
-    lean theorem mssStepPlus' {A B : Obj} (P : _root_.Rel A.El B.El) (TQ : _root_.Rel (B.prod B).El (B.prod B).El)
-        (hs : P° ≫ P ≤ 𝟙 B.El) :
-        Rel.Lang.lamDen (B := A) (𝟙 A.El) ≫ Rel.Lang.EDen (B := B) P ≫ Rel.Lang.estDen TQ = P :=
-      Rel.Lang.estMap_den P TQ hs
     -- Freyd.Alg.RelSet.MSS.mss_step, 07-optimisation.typ:810: Λ([zero, S]) est(≥) = [zero, Λ(S) est(≥)]; S = ⊤zero ∪ plus gives ⊕ = Λ(S) est(≥)
     theorem mssStep(e : 1 ⟶ B, S : D×B ⟶ B, Q : B ⟶ B) if e°e ⊑ 𝟙 then Λ([e, S]) elems est(Q) = [e, Λ(S) elems est(Q)] by Rel.Lang.Tm.mssStep_den
     lean theorem mssStep' {D B : Obj} (e : _root_.Rel Unit B.El) (S : _root_.Rel (D.prod B).El B.El)
