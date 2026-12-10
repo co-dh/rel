@@ -2664,9 +2664,9 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
       | .error e => pure (.error s!"parse: {e}")
       | .ok d => do
         modify fun s => { s with messages := {} }
-        let r ← try .ok <$> withScope (fun s => { s with opts := s.opts.setBool `Elab.async false })
-            (elabLean n ns os (.node .none ``sLean #[.missing, d]))
-          catch e => pure (.error (← e.toMessageData.toString))
+        let run := withScope (fun s => { s with opts := s.opts.setBool `Elab.async false })
+          (elabLean n ns os (.node .none ``sLean #[.missing, d]))
+        let r : Except String Name ← try .ok <$> run catch e => pure (.error (← e.toMessageData.toString))
         match r, (← get).messages.toList.filter (·.severity == .error) with
         | .error e, _ => pure (.error e)
         | .ok _, e :: _ => pure (.error (← e.data.toString))
