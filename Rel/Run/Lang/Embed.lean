@@ -2578,6 +2578,10 @@ private partial def findOleans (dir : System.FilePath) (pfx : Name) : IO (Array 
     block the migration. -/
 def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (rewriteImporters : Bool) :
     IO (Std.HashMap String (Array Name)) := do
+  -- an unreadable importer would hide its citations, so it stops the emitter, naming the file and its rebuild
+  let readOlean (m : Name) (p : System.FilePath) : IO ModuleData := do
+    try pure (← readModuleData p).1
+    catch e => throw <| IO.userError s!"rel_program: cannot read {p} ({e}); rebuild it: lake build {m}"
   let root := mainMod.getRoot
   let sp ← searchPathRef.get
   let mut oleans : Array (Name × System.FilePath) := #[]
@@ -2588,10 +2592,7 @@ def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (rewriteImporte
   let mut modMap : Std.HashMap Name (System.FilePath × Array Name) := {}
   for (m, p) in oleans do
     if !modMap.contains m then
-      try
-        let (md, _) ← readModuleData p
-        modMap := modMap.insert m (p, md.imports.map (·.module))
-      catch _ => pure ()
+      modMap := modMap.insert m (p, (← readOlean m p).imports.map (·.module))
   let mut importers : Std.HashSet Name := {}
   importers := importers.insert mainMod
   let mut changed := true
@@ -2616,15 +2617,12 @@ def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (rewriteImporte
       let priv := System.FilePath.mk (p.toString ++ ".private")
       let paths := if ← priv.pathExists then #[p, priv] else #[p]
       for path in paths do
-        try
-          let (md, _) ← readModuleData path
-          for ci in md.constants do
-            let mut used : Array Name := ci.type.getUsedConstants
-            if let some v := ci.value? (allowOpaque := true) then
-              used := used ++ v.getUsedConstants
-            for c in used do
-              if let some x := candidates[c]? then cited := record imp x cited
-        catch _ => pure ()
+        for ci in (← readOlean imp path).constants do
+          let mut used : Array Name := ci.type.getUsedConstants
+          if let some v := ci.value? (allowOpaque := true) then
+            used := used ++ v.getUsedConstants
+          for c in used do
+            if let some x := candidates[c]? then cited := record imp x cited
   return cited
 
 private initialize modulePatches : EnvExtension (Array Json) ← registerEnvExtension (pure #[])
