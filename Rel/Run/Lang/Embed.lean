@@ -517,6 +517,7 @@ structure EmitStep where
   objs : Array Lean.Expr := #[]
   args : Array Lean.Expr := #[]
   prems : Array EmitPrem := #[]
+  tactic : Option Syntax := none
 
 /-- A calc theorem as `certifyCalc` proved it: the row at `p`, its statement and hypotheses as props (abstracted as
     `EmitStep`'s terms are), and its steps. -/
@@ -1412,6 +1413,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     let hypsIdx := premises.toList.zipIdx
     for (q, isEq, _, w) in steps do
       objRef.set #[]; argRef.set #[]; premRef.set #[]
+      let tactic := match w with | .thm _ _ _ _ tac | .hyp _ _ _ tac => tac | .unfold .. => none
       let some l := cert.links.find? (·.sides.1 == q) | throwError "rel_program: no elaborated step at {q}"
       let (oa, ob, a, b) ← sidesAt m.inst ρ l.sides σ cert.ph
       let stepProp (x y : Lean.Expr) : MetaM Lean.Expr :=
@@ -1506,14 +1508,13 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             ty := body.instantiate1 h
             premRef.modify (·.push ep)
           let expected ← stepProp a b
-          let tac := match w with | .thm _ _ _ _ t | .hyp _ _ _ t => t | .unfold .. => none
-          let proof ← match tac with
+          let proof ← match tactic with
             | some tac => match ← closeByTactic pr expected tac with
               | .ok proof => pure proof
               | .error e => return .error s!"step at {q}: {label}, by its tactic: {e}"
             | none => do
               let mut viaTac : Option Lean.Expr := none
-              if let some tm := tm then
+              if let some tm := tm.filter (·.fold.isSome) then
                 let hb ← IO.getNumHeartbeats
                 let saved ← saveState
                 let r ← tryCatchRuntimeEx (Core.withCurrHeartbeats (tacStep tm pr expected)) fun e => do return .error s!"threw: {← e.toMessageData.toString}"
@@ -1554,7 +1555,8 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             let os ← os.mapM fun d => do ab (← instantiateMVars d)
             let as ← as.mapM fun d => do ab (← instantiateMVars d)
             return EmitPrem.sib c os as hs
-        stepsOut.modify (·.push { isEq, a := ← ab a, b := ← ab b, unfold, law, hyp, objs := od, args := ad, prems := pd })
+        stepsOut.modify (·.push {
+          isEq, a := ← ab a, b := ← ab b, unfold, law, hyp, objs := od, args := ad, prems := pd, tactic })
       acc ← match acc with
         | none => pure (some (step, !isEq))
         | some (s, sLe) =>
@@ -1656,7 +1658,8 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
 /-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
-def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : List OpenDecl) :
+def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : List OpenDecl)
+    (deferLaws : Option (IO.Ref (Array Expand.RelatorObligation)) := none) :
     CommandElabM Expand.Read := do
   let env ← getEnv
   let opts ← getOptions
@@ -1671,7 +1674,7 @@ def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : Lis
   let calls ← liftTermElabM reg.call?
   let seen (c : Name) := !n.isPrefixOf c
   match ← liftTermElabM (Expand.read (fun c => if seen c then calls c else none) progs prog n resOf
-    (thmSigs := fun c => if seen c then reg.thms.lookup c else none)).run with
+    (thmSigs := fun c => if seen c then reg.thms.lookup c else none) (deferLaws := deferLaws)).run with
   | .error e => throwError "{e}"
   | .ok r => pure r
 
@@ -2092,9 +2095,12 @@ def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read
     let ph := o.ph.take o.gen.length
     let ps := o.params.mapIdx fun i (P, Q, _) => (o.gen.length + i, P, Q)
     return (← genRel ρ m o.const (ph.map (Expand.oE ∘ .atom)) o.binds ps o.res o.den).map (o.const, ·))
-  let gaps := gaps ++ (← (ds ++ ks).filterMapM fun (x, t) => do
+  let runnable := ds ++ ks
+  let gaps := gaps ++ (← dens.filterMapM fun (x, u) => do
     let c := Parse.constOf n x
-    let some u := dens.lookup x | throwError "rel_program: `{x}` has no term built for its denotation (`Expand.walk`'s `dens`)"
+    let t ← match runnable.lookup x, u with
+      | some t, _ | none, .ok t => pure t
+      | none, .error e => return some (c, s!"den: {e}")
     return (← genRel ρ m c [] [] [] t u).map (c, ·))
   -- every relation definition is an obligation: one no term was built for has no `rel` and says so
   let env ← getEnv
@@ -2129,13 +2135,96 @@ def leanScope (n ns : Name) (os : List OpenDecl) : CommandElabM (Scope → Scope
   return fun sc => { sc with currNamespace := ns, openDecls := opens }
 
 /-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
-    theorem `n.t` in `leanScope`. Declared as `_root_.n.t`, since inside the namespace `n` a name would read as its `Decl`. -/
-def elabLean (n ns : Name) (os : List OpenDecl) (s : Syntax) : CommandElabM Unit := do
+    theorem `n.t` in `leanScope`, and returns `n.t`. Declared as `_root_.n.t`, since inside the namespace `n` a name
+    would read as its `Decl`. -/
+def elabLean (n ns : Name) (os : List OpenDecl) (s : Syntax) : CommandElabM Name := do
   let d := s[1]
   unless d[1].getKind == ``Parser.Command.theorem do throwErrorAt d "a program states a Lean `theorem` only"
   let id := d[1][1][0]
   let d := d.setArg 1 (d[1].setArg 1 (d[1][1].setArg 0 (mkIdentFrom id (`_root_ ++ n ++ id.getId))))
   withScope (← leanScope n ns os) (elabCommand d)
+  return n ++ id.getId
+
+private partial def projectLawRel (params : List (Lean.Expr × String))
+    (heads : NameMap (String × Nat)) (e : Lean.Expr) : MetaM (Option Lang.Expr) := do
+  if let some x := params.lookup e then return some (.name {} x)
+  let project := projectLawRel params heads
+  match e.getAppFnArgs with
+  | (``Eq, #[_]) => return some (.op {} .id [] [])
+  | (`Relation.Comp, #[_, _, _, l, r]) =>
+    let some l ← project l | return none
+    let some r ← project r | return none
+    return some (.comp l r)
+  | (``flip, #[_, _, _, a]) => return (← project a).map (.conv {})
+  | (head, args) =>
+    let some (name, arity) := heads.find? head | return none
+    let args ← args.filterM isRelation
+    if args.size != arity then return none
+    let mut parts := []
+    for arg in args do
+      let some part ← project arg | return none
+      parts := part :: parts
+    return some (if parts.isEmpty then .name {} name else .app {} name parts.reverse)
+
+/-- A denotation can push converse through the body of the relator before printing it.
+    Fold that body using the same denotation simplifier, with the actual declaration as its source. -/
+private def projectLawSide (params : List (Lean.Expr × String)) (heads : NameMap (String × Nat))
+    (e other : Lean.Expr) : MetaM (Option Lang.Expr) := do
+  let project := projectLawRel params heads
+  if let some side ← project e then return some side
+  let (head, _) := other.getAppFnArgs
+  let some (_, arity) := heads.find? head | return none
+  if arity == 0 then return none
+  let .defnInfo info ← getConstInfo head | return none
+  let levels := info.levelParams.map Level.param
+  let m ← relDenMemo
+  let rules ← Meta.lambdaTelescope info.value fun bs body => do
+    let r ← denSimp m (← Meta.mkAppM ``flip #[body])
+    let r ← r.mkEqTrans (← denSimp m r.expr)
+    unless bs.all (·.occurs r.expr) do return ({} : Meta.SimpTheorems)
+    let named ← Meta.mkAppM ``flip #[mkAppN (mkConst head levels) bs]
+    let eq ← Meta.mkEq r.expr named
+    let proof ← Meta.mkExpectedTypeHint (← Meta.mkEqSymm (← r.getProof)) eq
+    ({} : Meta.SimpTheorems).add (.other head) info.levelParams.toArray (← Meta.mkLambdaFVars bs proof)
+  let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
+  let (result, _) ← Meta.simp e ctx
+  project result.expr
+
+/-- Read a relator law from a kernel-checked theorem type. Its parameters are quantified relations
+    and its definition heads are registered denotations. -/
+private def lawRow? (n c : Name) : MetaM (Option Expand.LawRow) := Core.withCurrHeartbeats do
+  let env ← getEnv
+  let some (.thmInfo info) := env.find? c | return none
+  let reg := Expand.relRegistry.getState env
+  let used := info.type.getUsedConstants
+  let heads := reg.exts.toList.foldl (init := ({} : NameMap (String × Nat))) fun map (d, ext, home) =>
+    let rel := d ++ `rel
+    if !used.contains rel then map else match d, env.find? rel with
+    | .str _ key, some (.defnInfo _) =>
+      map.insert rel (if home == n then key else d.toString, ext.arity)
+    | _, _ => map
+  Meta.forallTelescope info.type fun bs concl => do
+    let params ← bs.filterM isRelation
+    let names := params.toList.zipIdx.map fun (b, i) => (b, s!"R{i}")
+    let view : Lean.Expr → Option (Bool × Lean.Expr × Lean.Expr) := fun e =>
+      (e.eq?.map fun (_, l, r) => (true, l, r)) <|>
+        (e.app4? ``LE.le).map fun (_, _, l, r) => (false, l, r)
+    let project := projectLawRel names heads
+    let some (eq, l, r) := view concl | return none
+    let some left ← projectLawSide names heads l r | return none
+    let some right ← projectLawSide names heads r l | return none
+    let mut hyps := []
+    for b in bs do
+      let ty ← Meta.inferType b
+      if ← Meta.isProp ty then
+        let some (eq, l, r) := view ty | return none
+        let some l ← project l | return none
+        let some r ← project r | return none
+        hyps := (l, some (eq, r)) :: hyps
+      else if !params.contains b && !ty.isConstOf ``Rel.Obj && !ty.isSort then
+        return none
+    return some ⟨names.map (·.2), left, right, eq, hyps.reverse⟩
+
 
 /-- Format an identifier with Lean's pretty-printer so guillemet names (`«nilF#0»`, `«⊕»`) keep their quotes. -/
 def ppIdent (nm : Name) : MetaM String :=
@@ -2194,10 +2283,22 @@ def shortNames (rels : Std.HashMap String Name) (cs : Array Name) : MetaM (Array
       unless out.contains nm do out := out.push nm
   return out
 
+/-- Unfolding a definition can expose the body of another definition that the law still names.
+    The fold proof witnesses those newly exposed definitions, including in a right-associated chain. -/
+private def completeUnfolds (foldedIn : Name → MetaM (Array Name)) (candidates picked : Array Name) :
+    MetaM (Array Name) := do
+  let mut out := picked
+  let mut i := 0
+  while let some c := out[i]? do
+    for d in ← foldedIn c do
+      if candidates.contains d && !out.contains d then out := out.push d
+    i := i + 1
+  return out
+
 /-- Short names (in `scopeRels`) of definitions to pass to `rel_step [ds]` for a law or hypothesis step (`a ⊑/= b`
     closed by `lawConcl`), covering asymmetric definitions between goal sides and law, definitions explicitly unfolded
     earlier in the theorem, and `isRecipComb` definitions under `flip`. -/
-def stepDefs (rels : Std.HashMap String Name) (thUnfolded : Array Name)
+def stepDefs (rels : Std.HashMap String Name) (foldedIn : Name → MetaM (Array Name)) (thUnfolded : Array Name)
     (a b lawConcl : Lean.Expr) : MetaM (Array String) := do
   let aD ← relDefsIn a
   let bD ← relDefsIn b
@@ -2215,10 +2316,12 @@ def stepDefs (rels : Std.HashMap String Name) (thUnfolded : Array Name)
          (hasFlip && (← isRecipComb c)) ||
          (← hasUnfoldedBody c esConsts) then
         picked := picked.push c
-  shortNames rels picked
+  let missing := (gD ++ lD).filter fun d => !(aD.contains d && bD.contains d && lD.contains d)
+  shortNames rels (← completeUnfolds foldedIn missing picked)
 
 /-- Short names (in `scopeRels`) of definitions to pass to `rel_step [ds]` for a premise proof `lawConcl ⊢ premTy`. -/
-def premDefs (rels : Std.HashMap String Name) (premTy lawConcl : Lean.Expr) : MetaM (Array String) := do
+def premDefs (rels : Std.HashMap String Name) (foldedIn : Name → MetaM (Array Name))
+    (premTy lawConcl : Lean.Expr) : MetaM (Array String) := do
   let gD ← relDefsIn premTy
   let lD ← relDefsIn lawConcl
   let hasFlip := #[premTy, lawConcl].any fun e => (e.find? (·.isConstOf `flip)).isSome
@@ -2227,12 +2330,13 @@ def premDefs (rels : Std.HashMap String Name) (premTy lawConcl : Lean.Expr) : Me
     if !picked.contains c then
       if (gD.contains c != lD.contains c) || (hasFlip && (← isRecipComb c)) then
         picked := picked.push c
-  shortNames rels picked
+  shortNames rels (← completeUnfolds foldedIn (gD ++ lD) picked)
 
 /-- Format a `.rel` theorem citation `c` with its explicit `Rel.Obj` arguments, relation arguments, and premise
     proofs (`EmitPrem`), along with its instantiated conclusion `lawConcl`, for `emitText`. Telescope only extracts
     expressions (no `pp`/`premDefs`/recursion inside `forallTelescope`, avoiding binder-name shadowing `✝`). -/
 partial def emitLawText (env : Environment) (reg : Expand.Registry) (rels : Std.HashMap String Name)
+    (foldedIn : Name → MetaM (Array Name))
     (rename : Name → Option String) (pp : Lean.Expr → TermElabM String) (thmPrems : Array Lean.Expr)
     (c : Name) (objs args : Array Lean.Expr) (prems : Array EmitPrem) :
     TermElabM (Except String (String × Lean.Expr)) := do
@@ -2290,15 +2394,17 @@ partial def emitLawText (env : Environment) (reg : Expand.Registry) (rels : Std.
       match ep with
       | .hyp i =>
         let hTy := thmPrems[i]?.getD (mkConst ``True)
-        let pDefs ← premDefs rels premTy hTy
+        let pDefs ← premDefs rels foldedIn premTy hTy
         premArgs := premArgs.push s!"(by rel_step [{", ".intercalate pDefs.toList}] h{i + 1})"
       | .sib law' objs' args' hyps' =>
-        let (sibL, sibConcl) ← match ← emitLawText env reg rels rename pp thmPrems law' objs' args' (hyps'.map .hyp) with
+        let (sibL, sibConcl) ← match ← emitLawText env reg rels foldedIn rename pp thmPrems law' objs' args' (hyps'.map .hyp) with
           | .ok res => pure res
           | .error e => return .error e
-        let pDefs ← premDefs rels premTy sibConcl
+        let pDefs ← premDefs rels foldedIn premTy sibConcl
         premArgs := premArgs.push s!"(by rel_step [{", ".intercalate pDefs.toList}] ({sibL}))"
-    let head ← match rename c with | some x => pure x | none => pure (toString (← unresolveNameGlobal c))
+    let head ← match rename c with
+      | some x => pure x
+      | none => ppIdent (← unresolveNameGlobalAvoidingLocals c)
     return .ok (" ".intercalate ([head] ++ objArgs.toList ++ relArgs.toList ++ premArgs.toList), lawConcl)
 
 /-- The text of the `lean theorem t'` that replaces the certified calc theorem `th` (CALC-LEAN G1): its statement and
@@ -2306,6 +2412,7 @@ partial def emitLawText (env : Environment) (reg : Expand.Registry) (rels : Std.
     with `pp.analyze` and `pp.proofs` in the scope of the caller, each step closed by `rel_step [ds] L` (`L` applied to
     its explicit `Rel.Obj` arguments, relation arguments, and premise proofs). -/
 def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String Name)
+    (traceUnfolds : Bool)
     (rename : Name → Option String) (th : EmitThm) :
     TermElabM (Except String String) := tryCatchRuntimeEx (withCurrHeartbeats do
   let obj := mkConst ``Rel.Obj
@@ -2395,10 +2502,35 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
   let sideTxt (x : Lean.Expr) : TermElabM String := return s!"({← pp x} : {relTyTxt})"
   let env ← getEnv
   let reg := Expand.relRegistry.getState env
+  let exposed ← IO.mkRef ({} : Std.HashMap Name (Array Name))
+  let foldedIn (c : Name) : MetaM (Array Name) := do
+    unless traceUnfolds do return #[]
+    if let some ds := (← exposed.get)[c]? then return ds
+    let some (.defnInfo d) := env.find? c | return #[]
+    let ds ← Meta.lambdaTelescope d.value fun _ body => do
+      let (r, _) ← Meta.simp body fold
+      let proofDefs ← relDefsIn (← r.getProof)
+      let bodyDefs ← relDefsIn body
+      return proofDefs.filter (!bodyDefs.contains ·)
+    exposed.modify (·.insert c ds)
+    return ds
   let thUnfolded : Array Name :=
     (th.steps.filterMap fun s => s.unfold >>= rels.get?).toList.eraseDups.toArray
   let mut lines : Array String := #[]
   for (s, (a, b, objs, ar, prs)) in th.steps.zip steps do
+    let useLaw (defs : Array String) (law : String) : TermElabM String := do
+      let search := s!"rel_step [{", ".intercalate defs.toList}] ({law})"
+      let some original := s.tactic | return search
+      let original ← original.replaceM fun stx => do
+        -- The denotation may already have performed an explicit simplification.
+        if stx.getKind == ``Lean.Parser.Tactic.simp then
+          let simp : TSyntax `tactic := ⟨stx⟩
+          let tac ← `(tactic| try ($simp:tactic))
+          return some tac.raw
+        return none
+      let script := (← PrettyPrinter.ppCategory `tacticSeq original).pretty 100000
+      let script := script.replace "\n" "\n        "
+      return s!"\n      first\n      | have h := ({law})\n        {script}\n        done\n      | {search}"
     let tac ← match s.unfold, s.law with
       | some name, _ =>
         let defs ← if rels.contains name then do pure #[← ppIdent (Name.mkSimple name)] else pure #[]
@@ -2407,14 +2539,16 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
         pure s!"rel_step [{", ".intercalate allDefs}] rfl"
       | none, none =>
         let hTy := prems[s.hyp]?.getD (mkConst ``True)
-        let defs ← stepDefs rels thUnfolded a b hTy
-        pure s!"rel_step [{", ".intercalate defs.toList}] h{s.hyp + 1}"
+        let defs ← stepDefs rels foldedIn thUnfolded a b hTy
+        useLaw defs s!"h{s.hyp + 1}"
       | none, some c =>
-        let (L, lawConcl) ← match ← emitLawText env reg rels rename pp prems c objs ar prs with
+        let (L, lawConcl) ← match ← emitLawText env reg rels foldedIn rename pp prems c objs ar prs with
           | .error e => return .error e
           | .ok res => pure res
-        let defs ← stepDefs rels thUnfolded a b lawConcl
-        pure s!"rel_step [{", ".intercalate defs.toList}] ({L})"
+        let defs ← stepDefs rels foldedIn thUnfolded a b lawConcl
+        let L ← if traceUnfolds && !defs.isEmpty then
+          pure s!"(({L}) : {← pp lawConcl})" else pure L
+        useLaw defs L
     lines := lines.push s!"_ {if s.isEq then "=" else "≤"} {← sideTxt b} := by {tac}"
   let some (a1, _, _, _, _) := steps[0]? | return .error "no steps"
   let calcTxt := s!"calc\n    {← sideTxt a1}\n    {"\n    ".intercalate lines.toList}"
@@ -2439,9 +2573,15 @@ private partial def findOleans (dir : System.FilePath) (pfx : Name) : IO (Array 
       out := out.push (pfx.str stem, p)
   return out
 
-/-- Theorems `x` of program `n` (declared in `mainMod`) cited by any direct or transitive importer module under
-    `mainMod.getRoot` via `n.proof.x` or `n.x.rel`, mapped to the citing module names. -/
-def extCitedByImporters (mainMod n : Name) : IO (Std.HashMap String (Array Name)) := do
+/-- Citations from direct or transitive importers, indexed by the declarations a migration would remove
+    or replace. When importers are being patched and rebuilt together, only their Rel proof citations
+    block the migration. -/
+def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (rewriteImporters : Bool) :
+    IO (Std.HashMap String (Array Name)) := do
+  -- an unreadable importer would hide its citations, so it stops the emitter, naming the file and its rebuild
+  let readOlean (m : Name) (p : System.FilePath) : IO ModuleData := do
+    try pure (← readModuleData p).1
+    catch e => throw <| IO.userError s!"rel_program: cannot read {p} ({e}); rebuild it: lake build {m}"
   let root := mainMod.getRoot
   let sp ← searchPathRef.get
   let mut oleans : Array (Name × System.FilePath) := #[]
@@ -2452,10 +2592,7 @@ def extCitedByImporters (mainMod n : Name) : IO (Std.HashMap String (Array Name)
   let mut modMap : Std.HashMap Name (System.FilePath × Array Name) := {}
   for (m, p) in oleans do
     if !modMap.contains m then
-      try
-        let (md, _) ← readModuleData p
-        modMap := modMap.insert m (p, md.imports.map (·.module))
-      catch _ => pure ()
+      modMap := modMap.insert m (p, (← readOlean m p).imports.map (·.module))
   let mut importers : Std.HashSet Name := {}
   importers := importers.insert mainMod
   let mut changed := true
@@ -2466,7 +2603,11 @@ def extCitedByImporters (mainMod n : Name) : IO (Std.HashMap String (Array Name)
         importers := importers.insert m
         changed := true
   importers := importers.erase mainMod
-  let pfxProof := n ++ `proof
+  let candidates := ths.foldl (init := ({} : Std.HashMap Name String)) fun cs th =>
+    let t := Name.mkSimple th.t
+    let cs := cs.insert (n ++ `proof ++ t) th.t
+    if rewriteImporters then cs
+    else (cs.insert (n ++ t ++ `rel) th.t).insert (n.str s!"{th.t}'") th.t
   let mut cited : Std.HashMap String (Array Name) := {}
   let record (m : Name) (x : String) (acc : Std.HashMap String (Array Name)) :=
     let cur := acc[x]?.getD #[]
@@ -2476,23 +2617,15 @@ def extCitedByImporters (mainMod n : Name) : IO (Std.HashMap String (Array Name)
       let priv := System.FilePath.mk (p.toString ++ ".private")
       let paths := if ← priv.pathExists then #[p, priv] else #[p]
       for path in paths do
-        try
-          let (md, _) ← readModuleData path
-          for ci in md.constants do
-            let mut used : Array Name := ci.type.getUsedConstants
-            if let some v := ci.value? (allowOpaque := true) then
-              used := used ++ v.getUsedConstants
-            for c in used do
-              match c with
-              | .str pfx x =>
-                if pfx == pfxProof then cited := record imp x cited
-                else if x == "rel" then
-                  match pfx with
-                  | .str q t => if q == n then cited := record imp t cited
-                  | _ => pure ()
-              | _ => pure ()
-        catch _ => pure ()
+        for ci in (← readOlean imp path).constants do
+          let mut used : Array Name := ci.type.getUsedConstants
+          if let some v := ci.value? (allowOpaque := true) then
+            used := used ++ v.getUsedConstants
+          for c in used do
+            if let some x := candidates[c]? then cited := record imp x cited
   return cited
+
+private initialize modulePatches : EnvExtension (Array Json) ← registerEnvExtension (pure #[])
 
 /-- `emitText` for each certified calc theorem of the program `n` (`REL_CALC_EMIT`), each text elaborated by `elabLean` as
     its gate and the state restored; a theorem kept as a Rel row is the reason it was refused (external importer
@@ -2501,6 +2634,7 @@ def extCitedByImporters (mainMod n : Name) : IO (Std.HashMap String (Array Name)
     patches for existing `lean theorem X'` superseded by `X`, and `X.rel` → `X'` rewrites in remaining `lean` rows. -/
 def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program)
     (ths : Array EmitThm) (dir : String) : CommandElabM Unit := do
+  if ths.isEmpty && leans.isEmpty then return
   let sc ← leanScope n ns os
   let fm ← getFileMap
   let rows := stx[4].getArgs
@@ -2520,39 +2654,91 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
     pfs := (prog.filterMap fun | .obj _ m (.pf xs body) => some (m, (xs, body)) | _ => none) ++ extPfs
   }
   let (m, fold) ← liftTermElabM do pure ((← relDenMemo), (← progFold n os))
-  let gen (rename : Name → Option String) (th : EmitThm) : CommandElabM (Except String String) :=
-    withScope sc (liftTermElabM (emitText m fold rels rename th))
-  let gate (th text : String) : CommandElabM (Option String) := do
+  let gen (traceUnfolds : Bool) (rename : Name → Option String) (th : EmitThm) : CommandElabM (Except String String) :=
+    withScope sc (liftTermElabM (emitText m fold rels traceUnfolds rename th))
+  let gate (th text : String) : CommandElabM (Except String (Option Expand.LawRow)) := do
     let st ← get
     let r ← match Parser.runParserCategory (← getEnv) `command text with
-      | .error e => pure (some s!"parse: {e}")
+      | .error e => pure (.error s!"parse: {e}")
       | .ok d => do
         modify fun s => { s with messages := {} }
-        let r ← try withScope (fun s => { s with opts := s.opts.setBool `Elab.async false }) (elabLean n ns os (.node .none ``sLean #[.missing, d])); pure none
-          catch e => pure (some (← e.toMessageData.toString))
-        -- an error in a proof body leaves `sorryAx` in the declaration, whether or not its message reaches the state
-        let c := n ++ Name.mkSimple s!"{th}'"
-        let ax ← if (← getEnv).contains c then liftCoreM (collectAxioms c) else pure #[]
+        let run := withScope (fun s => { s with opts := s.opts.setBool `Elab.async false })
+          (elabLean n ns os (.node .none ``sLean #[.missing, d]))
+        let r : Except String Name ← try .ok <$> run catch e => pure (.error (← e.toMessageData.toString))
         match r, (← get).messages.toList.filter (·.severity == .error) with
-        | some e, _ => pure (some e)
-        | none, e :: _ => pure (some (← e.data.toString))
-        | none, [] => pure (if ax.contains ``sorryAx then some "the proof elaborated with an error (sorryAx)" else none)
+        | .error e, _ => pure (.error e)
+        | .ok _, e :: _ => pure (.error (← e.data.toString))
+        | .ok c, [] =>
+          let ax ← if (← getEnv).contains c then liftCoreM (collectAxioms c) else pure #[]
+          if ax.all (#[``propext, ``Classical.choice, ``Quot.sound].contains ·) && (← getEnv).contains c then
+            .ok <$> liftTermElabM (lawRow? n c)
+          else pure (.error s!"{c}: unexpected axioms or missing declaration: {ax}")
+    set st
+    return r
+  -- does the hand-written `l` (`X'`) specialise to `X.rel`: its conclusion unifies with `X.rel`'s, each premise by a
+  -- hypothesis of `X.rel`; elaborated in a saved state, as `define` elaborates it after this
+  let specialises (x : String) (l : Syntax) : CommandElabM Bool := do
+    let st ← get
+    let c ← withScope (fun s => { s with opts := s.opts.setBool `Elab.async false }) (elabLean n ns os l)
+    let r ← liftTermElabM do
+      let t' := (← getConstInfo c).type
+      Meta.forallTelescope (← getConstInfo ((n.str x).str "rel")).type fun hs goal => do
+        let (ms, _, concl) ← Meta.forallMetaTelescope t'
+        unless ← Meta.isDefEq concl goal do return false
+        for m in ms do
+          let ty ← instantiateMVars (← Meta.inferType m)
+          if (← m.mvarId!.isAssigned) || !(← Meta.isProp ty) then continue
+          let some h ← hs.findM? fun h => do Meta.isDefEq (← Meta.inferType h) ty | return false
+          m.mvarId!.assign h
+        return true
     set st
     return r
   let mut why : Array (String × String) := #[]
   let mut ok : List String := []
+  let mut used : List String := []
+  let mut lawRows : List (String × Expand.LawRow) := []
+  let mut qualify : Std.HashSet String := {}
+  let qualified {α : Type} (a : CommandElabM α) : CommandElabM α :=
+    withScope (fun sc => { sc with opts := (sc.opts.setBool `pp.fullNames true).setBool `pp.fieldNotation false }) a
   for th in ths do
-    match ← gen (fun _ => none) th with
+    -- a hand-written `X'` is never overwritten: `X` goes in its favour when it specialises, else stays a Rel row
+    if let some l := leans.find? (·[1][1][1][0].getId == Name.mkSimple s!"{th.t}'") then
+      if ← specialises th.t l then used := th.t :: used
+      else why := why.push (th.t, s!"hand-written {th.t}' does not specialise to {th.t}.rel")
+      continue
+    if prog.any (fun
+      | .«theorem» _ t _ _ _ _ (some _) .. => t == th.t
+      | _ => false) then
+      why := why.push (th.t, "its `on` clause runs each calc step as a check")
+      continue
+    let probe (full : Bool) : CommandElabM (Except String (Option Expand.LawRow)) := do
+      let render := gen full (fun _ => none) th
+      match ← if full then qualified render else render with
+      | .error e => return .error e
+      | .ok text =>
+        let result ← gate th.t text
+        if let .error error := result then
+          if (← IO.getEnv "REL_CALC_EMIT_DEBUG") == some "1" then
+            IO.eprintln s!"EMIT rejected {n}.{th.t} (qualified={full})\n{text}\n{error}"
+        return result.mapError (fun e => s!"gate: {e.take 600}")
+    let result : Except String (Option Expand.LawRow) ← match ← probe false with
+      | .ok law => pure (.ok law)
+      | .error e => match ← probe true with
+        | .ok law => qualify := qualify.insert th.t; pure (.ok law)
+        | .error _ => pure (.error e)
+    match result with
     | .error e => why := why.push (th.t, e)
-    | .ok text => match ← gate th.t text with
-      | some e => why := why.push (th.t, s!"gate: {e.take 600}")
-      | none => ok := th.t :: ok
+    | .ok law =>
+      ok := th.t :: ok
+      if let some row := law then lawRows := (th.t, row) :: lawRows
   -- theorems cited externally by any module importing this module (`n.proof.x` or `n.x.rel`) stay Rel rows
-  let extCited ← extCitedByImporters (← getMainModule) n
-  for x in ok do
+  let rewriteImporters := (← IO.getEnv "REL_CALC_EMIT_IMPORTERS") == some "1"
+  let extCited ← if ok.isEmpty && used.isEmpty then pure {} else
+    extCitedByImporters (← getMainModule) n ths rewriteImporters
+  for x in ok ++ used do
     if let some mods := extCited[x]? then
       why := why.push (x, s!"externally cited by {", ".intercalate (mods.toList.map toString)}")
-      ok := ok.filter (· != x)
+      ok := ok.filter (· != x); used := used.filter (· != x)
   -- theorems required by `relatorLaws` for non-delegating parametric relators stay Rel rows
   let relators : List (String × List String) := prog.filterMap fun
     | .defn _ g ps b _ => do
@@ -2566,15 +2752,23 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
       if delegates then none else some (g, xs)
     | _ => none
   let mut progCurr := prog
+  let mut evidence := ((Expand.relatorEvidence.getState env).find? n).getD []
   let mut relDrop : List String := []
-  for x in ok do
+  for x in ok ++ used do
     let prog' := progCurr.filter fun | .«theorem» _ nm .. => nm != x | _ => true
-    if relators.any fun (g, xs) => !(Expand.relatorLaws env₀ prog' g xs).isEmpty then
+    let evidence' := (lawRows.lookup x).toList ++ evidence
+    let missing := relators.flatMap fun (g, xs) => Expand.relatorLaws env₀ prog' g xs evidence'
+    if !missing.isEmpty then
       why := why.push (x, "required by relatorLaws")
+      if (← IO.getEnv "REL_CALC_EMIT_DEBUG") == some "1" then
+        if let some th := ths.find? (·.t == x) then
+          if let .ok text ← gen false (fun _ => none) th then
+            IO.eprintln s!"EMIT missing law after replacing {n}.{x}: {missing}\n{text}"
       relDrop := x :: relDrop
     else
       progCurr := prog'
-  ok := ok.filter (!relDrop.contains ·)
+      evidence := evidence'
+  ok := ok.filter (!relDrop.contains ·); used := used.filter (!relDrop.contains ·)
   -- a theorem a Rel row that stays cites (directly or as a premise sibling) keeps its Rel row
   let cites (th : EmitThm) (c : Name) := th.steps.any fun s =>
     s.law == some c || s.prems.any fun | .sib l .. => l == c | _ => false
@@ -2619,7 +2813,8 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
     unless ok.contains th.t do continue
     let some row := rows.find? fun s => s.getKind == ``sTheorem && (fm.toPosition (s.getPos?.getD 0)).line == th.p.line
       | why := why.push (th.t, s!"no `theorem` syntax at {th.p}"); continue
-    match ← gen rename th with
+    let render := gen (qualify.contains th.t) rename th
+    match ← if qualify.contains th.t then qualified render else render with
     | .error e => why := why.push (th.t, e)
     | .ok text =>
       let (some a, some z) := (row.getPos?, row.getTailPos?) | continue
@@ -2627,36 +2822,39 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
         ("prog", n.toString), ("thm", th.t), ("kind", "replace"),
         ("start", a.byteIdx), ("stop", z.byteIdx),
         ("text", "\n    ".intercalate (("lean " ++ text).splitOn "\n"))]
-  -- remove existing `lean theorem X'` superseded by a migrated `X`
-  let mut deletedLean : Array Bool := #[]
-  for l in leans do
-    let id := l[1][1][1][0].getId
-    let isDel := ok.any fun x => id == Name.mkSimple s!"{x}'"
-    deletedLean := deletedLean.push isDel
-    if isDel then
-      if let (some a, some z) := (l.getPos?, l.getTailPos?) then
-        patches := patches.push <| Json.mkObj [
-          ("thm", s!"{id} (replaced)"), ("kind", "delete"),
-          ("start", a.byteIdx), ("stop", z.byteIdx), ("text", "")]
   -- a remaining `lean` row citing a replaced `X` by `X.rel` cites `X'`
   let rec idents : Syntax → Array Syntax
     | s@(.ident ..) => #[s]
     | .node _ _ as => as.flatMap idents
     | _ => #[]
-  for (l, isDel) in leans.zip deletedLean do
-    if isDel then continue
+  let mut leanCited : NameSet := {}
+  for l in leans do
     for i in idents l do
       let resolved ← withScope sc <| liftTermElabM do
         try some <$> resolveGlobalConstNoOverload i
         catch _ => pure none
       if let some c := resolved then
+        leanCited := leanCited.insert c
         if let some newNm := rename c then
           if let (some a, some z) := (i.getPos?, i.getTailPos?) then
             patches := patches.push <| Json.mkObj [
               ("thm", c.toString), ("kind", "rewrite"),
               ("start", a.byteIdx), ("stop", z.byteIdx), ("text", newNm)]
+  -- `X` gives way to its hand-written `X'` only when nothing cites `X`: a citation's arguments follow `X.rel`
+  for th in ths do
+    unless used.contains th.t do continue
+    let c := (n.str th.t).str "rel"
+    if ths.any (cites · c) || leanCited.contains c || leanCited.contains ((n ++ `proof).str th.t) then
+      why := why.push (th.t, s!"{th.t}' specialises to it, but {th.t} is cited"); continue
+    let some row := rows.find? fun s => s.getKind == ``sTheorem && (fm.toPosition (s.getPos?.getD 0)).line == th.p.line
+      | why := why.push (th.t, s!"no `theorem` syntax at {th.p}"); continue
+    let (some a, some z) := (row.getPos?, row.getTailPos?) | continue
+    patches := patches.push <| Json.mkObj [("prog", n.toString), ("thm", th.t), ("kind", "delete"),
+      ("start", a.byteIdx), ("stop", z.byteIdx), ("text", "")]
   let file := s!"{dir}/{(← getMainModule)}.patch.json"
-  IO.FS.writeFile file (Json.arr patches).pretty
+  let allPatches := modulePatches.getState (← getEnv) ++ patches
+  modifyEnv (modulePatches.setState · allPatches)
+  IO.FS.writeFile file (Json.arr allPatches).pretty
   for (t, e) in why do IO.eprintln s!"EMIT kept {t}: {e.take 700}"
   IO.eprintln s!"EMIT {ok.length} of {ths.size} theorems replaced, patch {file}"
 
@@ -2682,7 +2880,8 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   -- `nil` starts at the `1` in scope (`Env.one`) though no token names it, so its home is read too
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
-  let r ← withRef stx (readAt n prog homes ns os)
+  let pending ← if leans.isEmpty then pure none else some <$> IO.mkRef (#[] : Array Expand.RelatorObligation)
+  let r ← withRef stx (readAt n prog homes ns os pending)
   do
     let thms := r.2.2.2.1
     let inScope := reg.thms.filterMap fun (c, sig) =>
@@ -2690,12 +2889,14 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       | .str home t => if homes.contains home then some ((home ++ `proof).str t, sig) else none
       | _ => none
     -- CALC-LEAN Y pilot: `REL_CALC_TAC=1` hands certifyCalc genCore's reading for its tactic steps
-    -- CALC-LEAN G1: `REL_CALC_EMIT=<dir>` also collects each certified calc theorem for `emitPatches`
+    -- CALC-LEAN G1: `REL_CALC_EMIT=<dir>` collects certified calcs without changing their proof search.
     let emitDir ← IO.getEnv "REL_CALC_EMIT"
     let emit ← if emitDir.isSome && stx.getKind == ``relProgram then some <$> IO.mkRef (#[] : Array EmitThm) else pure none
     liftTermElabM do
-      let tm ← if (← IO.getEnv "REL_CALC_TAC") == some "1" || emit.isSome then
-        pure (some { ← relDenMemo with fold := some (← progFold n os, ← IO.mkRef {}), emit }) else pure none
+      let tm ← if (← IO.getEnv "REL_CALC_TAC") == some "1" then
+        pure (some { ← relDenMemo with fold := some (← progFold n os, ← IO.mkRef {}), emit })
+      else if emit.isSome then pure (some { ← DenMemo.new with emit })
+      else pure none
       certify n prog r.2.2.1 thms inScope tm
     liftTermElabM (Expand.emit n r)
     let objects := prog.filterMap fun | .obj _ o _ => some o | _ => none
@@ -2714,7 +2915,20 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     -- once the registry holds `n`'s names: its theorems read in its scope (`scopeRels`), its own names in it
     liftTermElabM (genRels n os prog r)
     if let (some e, some dir) := (emit, emitDir) then emitPatches stx n ns os leans prog (← e.get) dir
-  for s in leans do elabLean n ns os s
+  let obligations ← pending.elim (pure #[]) (·.get)
+  if obligations.isEmpty then
+    for s in leans do discard <| elabLean n ns os s
+  else
+    let mut evidence := []
+    for s in leans do
+      let c ← withScope (fun sc => { sc with opts := sc.opts.setBool `Elab.async false }) (elabLean n ns os s)
+      if let some row ← liftTermElabM (lawRow? n c) then
+        let axioms ← liftCoreM (collectAxioms c)
+        unless axioms.contains ``sorryAx do evidence := row :: evidence
+    for obligation in obligations do
+      let missing := Expand.relatorLaws obligation.env prog obligation.name obligation.vars evidence
+      unless missing.isEmpty do throwErrorAt stx "{obligation.error missing}"
+    modifyEnv (Expand.relatorEvidence.addEntry · (n, evidence))
 
 /-- `rel_program n where …`, read in the current namespace and `open`s (module design §2.3): no program is in
     scope that is not `open`ed or written qualified. -/

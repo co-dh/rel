@@ -32,12 +32,6 @@ rel_program aopA4_2 where
       rw [domDef' R]
       exact Core.Rel.ext fun a b => ⟨fun ⟨e, _⟩ => e, fun e => by subst e; exact ⟨rfl, let ⟨c, hr, _⟩ := h a a rfl; ⟨c, hr, hr⟩⟩⟩
     -- Freyd.Alg.recip_of_comp_id (Map R, simple), 04-relations.typ:16: `recipOfCompId`, then the second premise
-    theorem simpleOfCompId(R : A ⟶ B, S : B ⟶ A) if 𝟙 ⊑ R S, h : S R ⊑ 𝟙 then R°R ⊑ 𝟙 := calc
-      R° R
-        = := recipOfCompId(R, S)
-      S R
-        ⊑ := h
-      𝟙
     lean theorem simpleOfCompId' {α β : Type} (R : _root_.Rel α β) (S : _root_.Rel β α) (h1 : 𝟙 α ≤ R ≫ S)
         (h : S ≫ R ≤ 𝟙 β) : R° ≫ R ≤ 𝟙 β := recipOfCompId' R S h1 h ▸ h
     theorem simpleDistInterRecip(g : C ⟶ B, X : A ⟶ B, Y : A ⟶ B) if g°g ⊑ 𝟙 then (X ∩ Y) g° = (X g°) ∩ (Y g°) by Rel.Lang.Tm.simple_dist_inter_recip_den  -- Freyd.Alg.simple_dist_inter_recip, 00-laws.typ:79

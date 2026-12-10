@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Programs.Aop.A5_3
 import Rel.Lang.Laws.AopA5_3
@@ -14,10 +15,9 @@ rel_program aopA7_7_TakeWhile where
     -- Stronger form of takewhile_alg_comm / takewhile_alg: `p` is any relation, not only a coreflexive (`⊸ nil` is `nil` at `α×[α]`)
     theorem takewhileAlgComm(p : A ⟶ A) : prefC L(p) = nil°nil ∪ (cons°(𝟙×(prefC L(p)))(⟨π₁ p, π₂⟩cons ∪ nil)) by Rel.Lang.Tm.takewhileAlgComm_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_alg_comm, 07-optimisation.typ:534
     -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_alg, 07-optimisation.typ:528: `takewhileAlgComm` is the premise of `foldrUP`
-    theorem takewhileAlg(p : A ⟶ A) : prefC L(p) = ⦇nil, ⟨π₁ p, π₂⟩cons ∪ nil⦈ʳ := calc
-      prefC L(p)
-        := foldrUP(nil, ⟨π₁ p, π₂⟩cons ∪ nil, prefC L(p))
-      ⦇nil, ⟨π₁ p, π₂⟩cons ∪ nil⦈ʳ
+    lean theorem takewhileAlg' {A : Obj} (R0 : _root_.Rel A.El A.El) : Eq (α := _root_.Rel (List A.El) (List A.El)) (Relation.Comp (β := List A.El) (@prefC.rel A) (Lang.listRelator.map R0) : List A.El → List A.El → Prop) (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ @discNil.rel A) : _root_.Rel A.arr.El A.arr.El) := calc
+        (Relation.Comp (β := A.arr.El) (@prefC.rel A) (Lang.listRelator.map R0) : _root_.Rel (List A.El) (List A.El))
+        _ = (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ @discNil.rel A) : _root_.Rel (List A.El) (List A.El)) := by rel_step [prefC, discNil] (foldrUP.rel (B := A.arr) (A := A) (@Lang.nilDen Obj.one A) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ @discNil.rel A) (Relation.Comp (β := A.arr.El) (@prefC.rel A) (Lang.listRelator.map R0)) (by rel_step [] (takewhileAlgComm.rel (A := A) R0)))
     -- takewhile-mono at a generic `Q` for `R°` (stronger form; `Q = R°`, `R = length ≤ length°`, is an instance): premises are what `R°` provides
     theorem takewhileMonoDisc(Q : [A] ⟶ [A]) : ⟨π₁, π₂ Q⟩ discNil ⊑ discNil by Rel.Lang.Tm.takewhileMonoDisc_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_disc, 07-optimisation.typ:592
     theorem takewhileMonoFork(p : A ⟶ A, Q : [A] ⟶ [A]) : ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ discNil) = (⟨π₁ p, π₂ Q⟩cons) ∪ (⟨π₁, π₂ Q⟩discNil) by Rel.Lang.Tm.takewhileMonoFork_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_fork, 07-optimisation.typ:585

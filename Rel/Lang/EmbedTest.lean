@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Run.Lang.Embed
 import Rel.Programs.JobShop
 /-! The Rel language written inside Lean (`Embed`): the grammar's closedness, a Lean term in a body is an
@@ -43,12 +44,12 @@ elab "#rel_parse " s:str : command => do
 #guard_msgs in #rel_parse "f : A ⟶ A ≜ $x"
 /-- info: parsed f:A⟶A≜$(fun x => x) -/
 #guard_msgs in #rel_parse "f : A ⟶ A ≜ $(fun x => x)"
-/-- error: line 50, col 17: `$` is no term of the Rel language: an antiquotation has no place in a program -/
+/-- error: line 51, col 17: `$` is no term of the Rel language: an antiquotation has no place in a program -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program antiquot where
     f : 1 ⟶ 1 ≜ $x
-/-- error: line 55, col 17: expected a term -/
+/-- error: line 56, col 17: expected a term -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program antiquot2 where
@@ -87,7 +88,7 @@ rel_program thm where
 #guard (thm.filterMap fun | .«theorem» _ n _ _ _ _ _ _ ss _ => some (n, ss.length) | _ => none) ==
   [("unit", 0), ("good", 3), ("le", 1)]
 
-/-- error: line 97, col 7: theorem `t`: this step x is K ⟶ N, the statement's two is N ⟶ N -/
+/-- error: line 98, col 7: theorem `t`: this step x is K ⟶ N, the statement's two is N ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmType where
@@ -98,7 +99,7 @@ rel_program thmType where
         := unit
       two
 
-/-- error: line 108, col 7: `unit` is a theorem, not a relation -/
+/-- error: line 109, col 7: `unit` is a theorem, not a relation -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmAsRel where
@@ -107,7 +108,7 @@ rel_program thmAsRel where
         := unit
       unit
 
-/-- error: line 116, col 12: `two` is a definition; write `≜ two` -/
+/-- error: line 117, col 12: `two` is a definition; write `≜ two` -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program relAsThm where
@@ -116,7 +117,7 @@ rel_program relAsThm where
         := two
       two
 
-/-- error: line 125, col 14: `unit` is a theorem, not a definition -/
+/-- error: line 126, col 14: `unit` is a theorem, not a definition -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmAsDef where
@@ -125,7 +126,7 @@ rel_program thmAsDef where
         := ≜ unit
       two
 
-/-- error: line 134, col 12: unknown theorem 'nope' -/
+/-- error: line 135, col 12: unknown theorem 'nope' -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmUnknown where
@@ -134,7 +135,7 @@ rel_program thmUnknown where
         := nope
       two
 
-/-- error: line 144, col 7: the chain of `t` ends at two 𝟙, not at its right side two -/
+/-- error: line 145, col 7: the chain of `t` ends at two 𝟙, not at its right side two -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmEnds where
@@ -143,7 +144,7 @@ rel_program thmEnds where
         := unit
       two 𝟙
 
-/-- error: line 151, col 7: the chain starts at `up`, the statement's left side is `two` -/
+/-- error: line 152, col 7: the chain starts at `up`, the statement's left side is `two` -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmStarts where
@@ -152,7 +153,7 @@ rel_program thmStarts where
         := unit
       two
 
-/-- error: line 161, col 9: `t` states `=`: a step `⊑` proves only `⊑` -/
+/-- error: line 162, col 9: `t` states `=`: a step `⊑` proves only `⊑` -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmLe where
@@ -297,10 +298,9 @@ rel_program convPair where
     obj F(A, X) = A + (A×X)
     theorem viaConv(G : A ⟶ B, H : B ⟶ A) if G° ⊑ H then G° ⊑ H by convHyp_den
     theorem fRefl(R : A ⟶ B, S : D ⟶ E) : F(R°,S°) ⊑ F(R°,S°) by leRefl_den
-    theorem t(R : A ⟶ B, S : D ⟶ E) : F(R,S)° ⊑ F(R°,S°) := calc
-      F(R,S)°
-        ⊑ := viaConv(F(R,S), F(R°,S°))
-      F(R°,S°)
+    lean theorem t' {A B D E : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel D.El E.El) : LE.le (α := _root_.Rel (B.El ⊕ B.El × E.El) (A.El ⊕ A.El × D.El)) (@«⊕».rel B A (B.prod E) (A.prod D) (flip R0) (Core.Rel.rprodMap (flip R0) (flip R1))) (@«⊕».rel B A (B.prod E) (A.prod D) (flip R0) (Core.Rel.rprodMap (flip R0) (flip R1))) := calc
+        (@«⊕».rel B A (B.prod E) (A.prod D) (flip R0) (Core.Rel.rprodMap (flip R0) (flip R1)) : _root_.Rel (B.El ⊕ B.El × E.El) (A.El ⊕ A.El × D.El))
+        _ ≤ (@«⊕».rel B A (B.prod E) (A.prod D) (flip R0) (Core.Rel.rprodMap (flip R0) (flip R1)) : _root_.Rel (B.El ⊕ B.El × E.El) (A.El ⊕ A.El × D.El)) := by rel_step [«⊕»] (viaConv.rel (A := A.sum (A.prod D)) (B := B.sum (B.prod E)) (@«⊕».rel A B (A.prod D) (B.prod E) R0 (Core.Rel.rprodMap R0 R1)) (@«⊕».rel B A (B.prod E) (A.prod D) (flip R0) (Core.Rel.rprodMap (flip R0) (flip R1))) (by rel_step [«⊕»] (fRefl.rel (A := A) (B := B) (D := D) (E := E) R0 R1)))
 
 /-! A sibling's `X°` against a premise whose `°` `denSimp` pushed into a union, `(R ∪ S)°` read as `R° ∪ S°`: `unifyConv`
     takes `X := (R° ∪ S°)°`, which the reducible unifier cannot invert from `flip`. -/
@@ -314,10 +314,9 @@ open Rel.Programs.prelude in
 rel_program convUnion where
     theorem via(G : B ⟶ A, H : B ⟶ A) if G ⊑ H then G ⊑ H by leHyp_den
     theorem meetLe(X : A ⟶ B, Y : B ⟶ A) : X° ∩ Y ⊑ Y by convMeetLe_den
-    theorem t(R : A ⟶ B, S : A ⟶ B, T : B ⟶ A) : (R ∪ S)° ∩ T ⊑ T := calc
-      (R ∪ S)° ∩ T
-        ⊑ := via((R ∪ S)° ∩ T, T)
-      T
+    lean theorem t' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) (R2 : _root_.Rel B.El A.El) : (flip R0 ⊔ flip R1) ⊓ R2 ≤ R2 := calc
+        ((flip R0 ⊔ flip R1) ⊓ R2 : _root_.Rel B.El A.El)
+        _ ≤ (R2 : _root_.Rel B.El A.El) := by rel_step [] (via.rel (B := B) (A := A) ((flip R0 ⊔ flip R1) ⊓ R2) R2 (by rel_step [] (convUnion.meetLe.rel (A := A) (B := B) (R0 ⊔ R1) R2)))
 
 /-! A law `cons X = Y` cited under `°`: the step spells `(cons X)°` as the elaborator does, `X° uncons` (`cons`'s
     `conv` row), which `calcMatch` reads by `Prim.den_conv`. -/
@@ -326,10 +325,9 @@ private theorem eqHyp_den {A B : Rel.Obj} {G H : Rel.Lang.Tm A B} (ρ : Rel.Lang
 
 open Rel.Programs.prelude in
 rel_program convLaw where
-    theorem t(X : [A] ⟶ B, Y : A×[A] ⟶ B, Z : C ⟶ B) if h : cons X = Y then Z X° cons° = Z Y° := calc
-      Z X° cons°
-        = := h
-      Z Y°
+    lean theorem t' {A B C : Obj} (R0 : _root_.Rel (List A.El) B.El) (R1 : _root_.Rel (A.El × List A.El) B.El) (R2 : _root_.Rel C.El B.El) (h1 : Relation.Comp (Core.Rel.graph fun p => p.1 :: p.2) R0 = R1) : Relation.Comp R2 (Relation.Comp (flip R0) (flip (Core.Rel.graph fun p => p.1 :: p.2))) = Relation.Comp R2 (flip R1) := calc
+        (Relation.Comp R2 (Relation.Comp (flip R0) (flip (Core.Rel.graph fun p => p.1 :: p.2))) : _root_.Rel C.El (A.El × List A.El))
+        _ = (Relation.Comp R2 (flip R1) : _root_.Rel C.El (A.El × List A.El)) := by rel_step [] h1
 
 -- an existing program's bare `∋` on an array (`jobshop.s ≜ π₁° ran(sched ∋) π₂`) keeps its plan: `sched` then the
 -- array's `∋`, no `elems`
@@ -362,7 +360,7 @@ rel_program thmBy where
         ⊑ := unit by exact h.le
       two
 
-/-- error: line 369, col 5: t: step at line 372, col 7: Rel.Lang.EmbedTest.thm.proof.unit, by its tactic: Unknown identifier `nope` -/
+/-- error: line 367, col 5: t: step at line 370, col 7: Rel.Lang.EmbedTest.thm.proof.unit, by its tactic: Unknown identifier `nope` -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmByFails where

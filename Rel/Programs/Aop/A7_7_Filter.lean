@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA7_7_Filter
 
@@ -23,10 +24,9 @@ rel_program aopA7_7_Filter where
         ⟨fun h => h.imp (fun ⟨⟨a, _⟩, ⟨⟨_, rfl, hp⟩, rfl⟩, e⟩ => ⟨a, hp, e⟩) id,
           fun h => h.imp (fun ⟨a, hp, e⟩ => ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, e⟩) id⟩).symm
     -- Freyd.Alg.RelSet.Filter.filter_alg, 07-optimisation.typ:539: `filterAlgComm` is the premise of `foldrUP`
-    theorem filterAlg(p : A ⟶ A) : subseqC L(p) = ⦇nil, ⟨π₁ p, π₂⟩cons ∪ π₂⦈ʳ := calc
-      subseqC L(p)
-        := foldrUP(nil, ⟨π₁ p, π₂⟩cons ∪ π₂, subseqC L(p))
-      ⦇nil, ⟨π₁ p, π₂⟩cons ∪ π₂⦈ʳ
+    lean theorem filterAlg' {A : Obj} (R0 : _root_.Rel A.El A.El) : Eq (α := _root_.Rel (List A.El) (List A.El)) (Relation.Comp (β := List A.El) (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd)) (Lang.listRelator.map R0) : List A.El → List A.El → Prop) (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd) : _root_.Rel A.arr.El A.arr.El) := calc
+        (Relation.Comp (β := A.arr.El) (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd)) (Lang.listRelator.map R0) : _root_.Rel (List A.El) (List A.El))
+        _ = (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd) : _root_.Rel (List A.El) (List A.El)) := by rel_step [] (foldrUP.rel (B := A.arr) (A := A) (@Lang.nilDen Obj.one A) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd) (Relation.Comp (β := A.arr.El) (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.graph fun p => p.1 :: p.2) ⊔ Core.Rel.graph Prod.snd)) (Lang.listRelator.map R0)) (by rel_step [] (filterAlgComm.rel (A := A) R0)))
     theorem filterMono(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q then ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ π₂) ⊑ (⟨π₁ p, π₂⟩cons ∪ π₂) Q by Rel.Lang.Tm.filterMono_den  -- Freyd.Alg.RelSet.Filter.filter_mono, 07-optimisation.typ:926
     lean theorem filterMono' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
         (hQ : Core.Rel.rprodMap (𝟙 A.El) Q ≫ Core.Rel.graph (fun q : A.El × List A.El => q.1 :: q.2) ≤

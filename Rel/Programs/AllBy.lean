@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.Along
 import Rel.Lang.Laws.Map
@@ -58,9 +59,8 @@ rel_program allByDiv where
       Rel.Lang.ran_inf_ldivDen.trans
         ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left])).symm
     -- `allLaw`'s `if` is `pCorefl`
-    theorem allForm : out = all(f, P) := calc
-      out
-        = := allLaw
-      all(f, P)
+    lean theorem allForm'  : out.rel = @allBy.Rel.Programs.prelude.all.num.«2».«2».rel (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) f.rel allByDiv.P.rel := calc
+        (out.rel : _root_.Rel Int64 Int64)
+        _ = (@allBy.Rel.Programs.prelude.all.num.«2».«2».rel (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) f.rel allByDiv.P.rel : _root_.Rel Int64 Int64) := by rel_step [] (allLaw.rel (by rel_step [] (pCorefl.rel)))
 
 end Rel.Programs

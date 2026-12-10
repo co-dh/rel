@@ -142,14 +142,11 @@ rel_program listFix where
           rel_step [up, drop1, at0] rfl
     theorem catNat(S : A ⟶ B) : (L(S)×L(S)) cat = cat L(S) by Rel.Lang.Tm.catNat_den
     theorem concatFold : ⦇nil, cat⦈ = concat by Rel.Lang.Tm.concatFold_den
-    theorem nilF(S : A ⟶ B) : nil L(S) = nil := calc
-      nil L(S)
-        = := typeFunctor(S)
-      nil ⦇nil, (S×𝟙)cons⦈ʳ
-        = := foldrNil(nil, (S×𝟙)cons)
-      ⊤ nil
-        = := topNil
-      nil
+    lean theorem nilF' {A B «nilF#0» : Obj} (R0 : _root_.Rel A.El B.El) : Eq (α := _root_.Rel «nilF#0».El (List B.El)) (Relation.Comp (β := List A.El) (@Lang.nilDen «nilF#0» A) (Lang.listRelator.map R0) : «nilF#0».El → List B.El → Prop) (@Lang.nilDen «nilF#0» B : _root_.Rel «nilF#0».El B.arr.El) := calc
+        (Relation.Comp (β := A.arr.El) (@Lang.nilDen «nilF#0» A) (Lang.listRelator.map R0) : _root_.Rel «nilF#0».El (List B.El))
+        _ = (Relation.Comp (β := A.arr.El) (@Lang.nilDen «nilF#0» A) (@Lang.foldrDen A B.arr (@ran.rel Obj.one B.arr (@Lang.nilDen Obj.one B)) (Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2)) : _root_.Rel «nilF#0».El (List B.El)) := by rel_step [] (typeFunctor.rel (A := A) (B := B) R0)
+        _ = (Relation.Comp (β := Obj.one.El) ⊤ (@Lang.nilDen Obj.one B) : _root_.Rel «nilF#0».El (List B.El)) := by rel_step [] (foldrNil.rel (B := B.arr) (A := A) («foldrNil#0» := «nilF#0») (@Lang.nilDen Obj.one B) (Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2))
+        _ = (@Lang.nilDen «nilF#0» B : _root_.Rel «nilF#0».El (List B.El)) := by rel_step [] (topNil.rel («topNil#0» := «nilF#0») («topNil#1» := B))
     theorem foldFusion(e : 1 ⟶ B, f : B×A ⟶ B, e' : 1 ⟶ C, g : C×A ⟶ C, T : B ⟶ C) if e T = e', f T = (T×𝟙) g then ⦇e, f⦈ T = ⦇e', g⦈ by Rel.Lang.Tm.fold_fusion_den  -- Freyd.Alg.relCata_fusion, 02-categories.typ:96
     theorem fmapFusion(f : A ⟶ B, e : 1 ⟶ C, S : C×B ⟶ C) : L(f) ⦇e,S⦈ = ⦇e, (𝟙×f) S⦈ by Rel.Lang.Tm.fmap_fold_den
 
@@ -187,24 +184,16 @@ rel_program listFix where
         := ≜ up
       up L(S)
 
-    theorem downLax(S : A ⟶ B) : L(S) down ⊑ down L(S) := calc
-      L(S) down
-        := ≜ down
-      L(S) ⟨take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)})⟩cat
-        ⊑ := forkLe(L(S), take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)}))
-      ⟨L(S) take({(∗,-1)}) at(0) τ elems, L(S) drop({(∗,-1)})⟩cat
-        ⊑ := takeLastLax(S) by simp only [Lang.Tm.den, Lang.Tm.argDen, Lang.Val.bind_apply, ← Relation.comp_assoc] at h ⊢; gcongr; exact h
-      ⟨take({(∗,-1)}) L(S) at(0) τ elems, L(S) drop({(∗,-1)})⟩cat
-        ⊑ := headLax(S)
-      ⟨take({(∗,-1)}) at(0) S τ elems, L(S) drop({(∗,-1)})⟩cat
-        = := tauNat(S)
-      ⟨take({(∗,-1)}) at(0) τ elems L(S), L(S) drop({(∗,-1)})⟩cat
-        ⊑ := dropLastLax(S)
-      ⟨take({(∗,-1)}) at(0) τ elems L(S), drop({(∗,-1)}) L(S)⟩cat
-        = := catFork(take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)}), S)
-      ⟨take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)})⟩cat L(S)
-        := ≜ down
-      down L(S)
+    lean theorem downLax' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (Lang.listRelator.map R0) (@down.rel B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@down.rel A) (Lang.listRelator.map R0) : List A.El → List B.El → Prop) := calc
+        (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@down.rel B) : _root_.Rel (List A.El) (List B.El))
+        _ = (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@down.rel B) : _root_.Rel (List A.El) (List B.El)) := by rel_step [down] rfl
+        _ ≤ (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rpair (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@take.rel B (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1) ≫ Relation.Comp (β := (B.arr.prod (Obj.atom QAtomicType.i64)).El) (Core.Rel.rpair Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).El) ⊤ (@Rep.rep (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true))) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true)))).1))) (Lang.atOn B (Obj.atom QAtomicType.i64) ≫ Core.Rel.graph fun a => [a]))) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@drop.rel B (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)))) (Core.Rel.graph fun p => p.1 ++ p.2) : _root_.Rel (List A.El) (List B.El)) := by rel_step [down] (forkLe.rel (A := A.arr) (B := B.arr) (C := B.arr) (D := B.arr) (Lang.listRelator.map R0) (@take.rel B (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1) ≫ Relation.Comp (β := (B.arr.prod (Obj.atom QAtomicType.i64)).El) (Core.Rel.rpair Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).El) ⊤ (@Rep.rep (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true))) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true)))).1))) (Lang.atOn B (Obj.atom QAtomicType.i64) ≫ Core.Rel.graph fun a => [a])) (@drop.rel B (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)))
+        _ ≤ (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rpair (Relation.Comp (β := A.arr.El) (@take.rel A (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1) : _root_.Rel (List A.El) (List A.El)) (Lang.listRelator.map R0 ≫ Relation.Comp (β := (B.arr.prod (Obj.atom QAtomicType.i64)).El) (Core.Rel.rpair Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).El) ⊤ (@Rep.rep (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true))) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true)))).1))) (Lang.atOn B (Obj.atom QAtomicType.i64) ≫ Core.Rel.graph fun a => [a]) : A.arr.El → B.arr.El → Prop)) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@drop.rel B (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)))) (Core.Rel.graph fun p => p.1 ++ p.2) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (takeLastLax.rel (A := A) (B := B) R0)
+        _ ≤ (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rpair (@take.rel A (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1) ≫ Relation.Comp (β := (A.arr.prod (Obj.atom QAtomicType.i64)).El) (Core.Rel.rpair Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).El) ⊤ (@Rep.rep (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true))) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true)))).1))) (Lang.atOn A (Obj.atom QAtomicType.i64) ≫ R0 ≫ Core.Rel.graph fun a => [a])) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@drop.rel B (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)))) (Core.Rel.graph fun p => p.1 ++ p.2) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (headLax.rel (A := A) (B := B) R0)
+        _ = (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rpair (Relation.Comp (β := A.arr.El) (@take.rel A (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)) (Relation.Comp (β := (A.arr.prod (Obj.atom QAtomicType.i64)).El) (Core.Rel.rpair Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).El) ⊤ (@Rep.rep (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true))) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true)))).1))) (Lang.atOn A (Obj.atom QAtomicType.i64) ≫ Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)))) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@drop.rel B (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)))) (Core.Rel.graph fun p => p.1 ++ p.2) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (tauNat.rel (A := A) (B := B) R0)
+        _ ≤ (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rpair (Relation.Comp (β := A.arr.El) (@take.rel A (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)) (Relation.Comp (β := (A.arr.prod (Obj.atom QAtomicType.i64)).El) (Core.Rel.rpair Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).El) ⊤ (@Rep.rep (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true))) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true)))).1))) (Lang.atOn A (Obj.atom QAtomicType.i64) ≫ Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)))) (Relation.Comp (β := A.arr.El) (@drop.rel A (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)) (Lang.listRelator.map R0)) : _root_.Rel A.arr.El (B.arr.El × B.arr.El)) (Core.Rel.graph fun p => p.1 ++ p.2 : _root_.Rel (B.arr.prod B.arr).El B.arr.El) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (dropLastLax.rel (A := A) (B := B) R0)
+        _ = (Relation.Comp (β := A.arr.El) (@down.rel A) (Lang.listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [down] (catFork.rel (C := A.arr) (A := A) (B := B) (@take.rel A (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1) ≫ Relation.Comp (β := (A.arr.prod (Obj.atom QAtomicType.i64)).El) (Core.Rel.rpair Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).El) ⊤ (@Rep.rep (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true))) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] (id (Eq.refl true)))).1))) (Lang.atOn A (Obj.atom QAtomicType.i64) ≫ Core.Rel.graph fun a => [a])) (@drop.rel A (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [18446744073709551615] (id (Eq.refl true)))).1)) R0)
+        _ = (Relation.Comp (β := A.arr.El) (@down.rel A) (Lang.listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [down] rfl
 
     theorem consNat(S : A ⟶ B) : cons L(S) = (S×L(S)) cons := calc
       cons L(S)
@@ -226,7 +215,7 @@ rel_program listFix where
     lean theorem concatNat' {A B : Obj} (R0 : _root_.Rel A.El B.El) : Eq (α := _root_.Rel (List (List A.El)) (List B.El)) (Relation.Comp (β := List A.El) (Core.Rel.graph fun xss => xss.flatten) (Lang.listRelator.map R0) : List (List A.El) → List B.El → Prop) (Relation.Comp (β := List (List B.El)) (Lang.listRelator.map (Lang.listRelator.map R0)) (Core.Rel.graph fun xss => xss.flatten) : List (List A.El) → List B.El → Prop) := calc
         (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun xss => List.flatten xss) (Lang.listRelator.map R0) : _root_.Rel (List (List A.El)) (List B.El))
         _ = (Relation.Comp (β := A.arr.El) (@Lang.foldDen A.arr A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) (Core.Rel.graph fun p => p.1 ++ p.2)) (Lang.listRelator.map R0) : _root_.Rel (List (List A.El)) (List B.El)) := by rel_step [] (concatFold.rel («concatFold#0» := A))
-        _ = (@Lang.foldDen A.arr B.arr (@ran.rel Obj.one B.arr (@Lang.nilDen Obj.one B)) (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rprodMap Eq (Lang.listRelator.map R0)) (Core.Rel.graph fun p => p.1 ++ p.2)) : _root_.Rel (List (List A.El)) (List B.El)) := by rel_step [] (foldFusion.rel (B := A.arr) (A := A.arr) (C := B.arr) (@Lang.nilDen Obj.one A) (Core.Rel.graph fun p => p.1 ++ p.2) (@Lang.nilDen Obj.one B) (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rprodMap Eq (Lang.listRelator.map R0)) (Core.Rel.graph fun p => p.1 ++ p.2)) (Lang.listRelator.map R0) (by rel_step [] (nilF.rel (A := A) (B := B) («nilF#0» := Obj.one) R0)) (by rel_step [] (catStep' (A := A) (B := B) R0)))
+        _ = (@Lang.foldDen A.arr B.arr (@ran.rel Obj.one B.arr (@Lang.nilDen Obj.one B)) (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rprodMap Eq (Lang.listRelator.map R0)) (Core.Rel.graph fun p => p.1 ++ p.2)) : _root_.Rel (List (List A.El)) (List B.El)) := by rel_step [] (foldFusion.rel (B := A.arr) (A := A.arr) (C := B.arr) (@Lang.nilDen Obj.one A) (Core.Rel.graph fun p => p.1 ++ p.2) (@Lang.nilDen Obj.one B) (Relation.Comp (β := (B.arr.prod B.arr).El) (Core.Rel.rprodMap Eq (Lang.listRelator.map R0)) (Core.Rel.graph fun p => p.1 ++ p.2)) (Lang.listRelator.map R0) (by rel_step [] (nilF' (A := A) (B := B) («nilF#0» := Obj.one) R0)) (by rel_step [] (catStep' (A := A) (B := B) R0)))
         _ = (Relation.Comp (β := B.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map R0)) (@Lang.foldDen B.arr B.arr (@ran.rel Obj.one B.arr (@Lang.nilDen Obj.one B)) (Core.Rel.graph fun p => p.1 ++ p.2)) : _root_.Rel (List (List A.El)) (List B.El)) := by rel_step [] (fmapFusion.rel (A := A.arr) (B := B.arr) (C := B.arr) (Lang.listRelator.map R0) (@Lang.nilDen Obj.one B) (Core.Rel.graph fun p => p.1 ++ p.2))
         _ = (Relation.Comp (β := B.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map R0)) (Core.Rel.graph fun xss => List.flatten xss) : _root_.Rel (List (List A.El)) (List B.El)) := by rel_step [] (concatFold.rel («concatFold#0» := B))
 
@@ -243,62 +232,41 @@ rel_program listFix where
     theorem toNonEmptyToList : toNonEmpty toList = nonEmpty by Rel.Lang.toNonEmpty_toList_den
     -- `L(R)` keeps the length, so it passes `nonEmpty`
     theorem fmapNonEmpty(R : A ⟶ B) : L(R) nonEmpty = nonEmpty L(R) by Rel.Lang.Tm.fmapNonEmpty_den
-    theorem toListNonEmpty : toList nonEmpty = toList := calc
-      toList nonEmpty
-        = := toNonEmptyToList
-      toList toNonEmpty toList
-        = := toListToNonEmpty
-      𝟙 toList
-        := ≜ L⁺
-      toList
-    theorem lplusToList(R : A ⟶ B) : L⁺(R) toList = toList L(R) := calc
-      L⁺(R) toList
-        := ≜ L⁺
-      toList L(R) toNonEmpty toList
-        = := toNonEmptyToList
-      toList L(R) nonEmpty
-        = := fmapNonEmpty(R)
-      toList nonEmpty L(R)
-        = := toListNonEmpty
-      toList L(R)
+    lean theorem toListNonEmpty' {«toListNonEmpty#0» : Obj}  : Eq (α := _root_.Rel { l : List «toListNonEmpty#0».El // l ≠ [] } (List «toListNonEmpty#0».El)) (Relation.Comp (β := List «toListNonEmpty#0».El) (@Lang.toListDen «toListNonEmpty#0») (@nonEmpty.rel «toListNonEmpty#0»)) (@Lang.toListDen «toListNonEmpty#0») := calc
+        (Relation.Comp (β := «toListNonEmpty#0».arr.El) (@Lang.toListDen «toListNonEmpty#0») (@nonEmpty.rel «toListNonEmpty#0») : _root_.Rel { l : List «toListNonEmpty#0».El // l ≠ [] } (List «toListNonEmpty#0».El))
+        _ = (Relation.Comp (β := «toListNonEmpty#0».arr.El) (@Lang.toListDen «toListNonEmpty#0») (Relation.Comp (β := «toListNonEmpty#0».nonEmpty.El) (@Lang.toListDen «toListNonEmpty#0»)° (@Lang.toListDen «toListNonEmpty#0»)) : _root_.Rel { l : List «toListNonEmpty#0».El // l ≠ [] } (List «toListNonEmpty#0».El)) := by rel_step [] (toNonEmptyToList.rel («toNonEmptyToList#0» := «toListNonEmpty#0»))
+        _ = (@Lang.toListDen «toListNonEmpty#0» : _root_.Rel { l : List «toListNonEmpty#0».El // l ≠ [] } (List «toListNonEmpty#0».El)) := by rel_step [] (toListToNonEmpty.rel («toListToNonEmpty#0» := «toListNonEmpty#0»))
+        _ = (@Lang.toListDen «toListNonEmpty#0» : _root_.Rel { l : List «toListNonEmpty#0».El // l ≠ [] } (List «toListNonEmpty#0».El)) := by rel_step [«L⁺»] rfl
+    lean theorem lplusToList' {A B : Obj} (R0 : _root_.Rel A.El B.El) : Eq (α := _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) (Relation.Comp (β := { l : List B.El // l ≠ [] }) (@«L⁺».rel A B R0) (@Lang.toListDen B) : { l : List A.El // l ≠ [] } → List B.El → Prop) (Relation.Comp (β := List A.El) (@Lang.toListDen A) (Lang.listRelator.map R0) : { l : List A.El // l ≠ [] } → List B.El → Prop) := calc
+        (Relation.Comp (β := B.nonEmpty.El) (@«L⁺».rel A B R0) (@Lang.toListDen B) : _root_.Rel { l : List A.El // l ≠ [] } (List B.El))
+        _ = (Relation.Comp (β := B.nonEmpty.El) (@«L⁺».rel A B R0) (@Lang.toListDen B) : _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) := by rel_step [«L⁺»] rfl
+        _ = (Relation.Comp (β := A.arr.El) (@Lang.toListDen A : _root_.Rel A.nonEmpty.El A.arr.El) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@nonEmpty.rel B) : A.arr.El → B.arr.El → Prop) : _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) := by rel_step [«L⁺»] (toNonEmptyToList.rel («toNonEmptyToList#0» := B))
+        _ = (Relation.Comp (β := A.arr.El) (@Lang.toListDen A) (Relation.Comp (β := A.arr.El) (@nonEmpty.rel A) (Lang.listRelator.map R0)) : _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) := by rel_step [] (fmapNonEmpty.rel (A := A) (B := B) R0)
+        _ = (Relation.Comp (β := A.arr.El) (@Lang.toListDen A) (Lang.listRelator.map R0) : _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) := by rel_step [] (toListNonEmpty' («toListNonEmpty#0» := A))
 
     -- the relator laws of `L⁺` (AOP §5.1), from `L`'s through `toList` and `toNonEmpty`
-    theorem lplusId : L⁺(𝟙) = 𝟙 := calc
-      L⁺(𝟙)
-        := ≜ L⁺
-      toList L(𝟙) toNonEmpty
-        = := Lid
-      toList 𝟙 toNonEmpty
-        := ≜ L⁺
-      toList toNonEmpty
-        = := toListToNonEmpty
-      𝟙
-    theorem lplusComp(R : A ⟶ B, S : B ⟶ C) : L⁺(R S) = L⁺(R) L⁺(S) := calc
-      L⁺(R S)
-        := ≜ L⁺
-      toList L(R S) toNonEmpty
-        = := Fcomp(R, S)
-      toList L(R) L(S) toNonEmpty
-        = := lplusToList(R)
-      L⁺(R) toList L(S) toNonEmpty
-        := ≜ L⁺
-      L⁺(R) L⁺(S)
-    theorem lplusMono(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then L⁺(R) ⊑ L⁺(S) := calc
-      L⁺(R)
-        := ≜ L⁺
-      toList L(R) toNonEmpty
-        ⊑ := Lmono(R, S)
-      toList L(S) toNonEmpty
-        := ≜ L⁺
-      L⁺(S)
-    theorem lplusConv(R : A ⟶ B) : L⁺(R°) = L⁺(R)° := calc
-      L⁺(R°)
-        := ≜ L⁺
-      toList L(R°) toNonEmpty
-        = := Lconv(R)
-      toList L(R)° toNonEmpty
-        := ≜ L⁺
-      L⁺(R)°
+    lean theorem lplusId' {«lplusId#0» : Obj}  : Eq (α := _root_.Rel { l : List «lplusId#0».El // l ≠ [] } { l : List «lplusId#0».El // l ≠ [] }) (@«L⁺».rel «lplusId#0» «lplusId#0» Eq) Eq := calc
+        (@«L⁺».rel «lplusId#0» «lplusId#0» Eq : _root_.Rel { l : List «lplusId#0».El // l ≠ [] } { l : List «lplusId#0».El // l ≠ [] })
+        _ = (@«L⁺».rel «lplusId#0» «lplusId#0» Eq : _root_.Rel { l : List «lplusId#0».El // l ≠ [] } { l : List «lplusId#0».El // l ≠ [] }) := by rel_step [«L⁺»] rfl
+        _ = (Relation.Comp (β := «lplusId#0».arr.El) (@Lang.toListDen «lplusId#0») (@Lang.toListDen «lplusId#0»)° : _root_.Rel { l : List «lplusId#0».El // l ≠ [] } { l : List «lplusId#0».El // l ≠ [] }) := by rel_step [«L⁺»] (Lid.rel («Lid#0» := «lplusId#0»))
+        _ = (Relation.Comp (β := «lplusId#0».arr.El) (@Lang.toListDen «lplusId#0») (@Lang.toListDen «lplusId#0»)° : _root_.Rel { l : List «lplusId#0».El // l ≠ [] } { l : List «lplusId#0».El // l ≠ [] }) := by rel_step [«L⁺»] rfl
+        _ = (Eq : _root_.Rel { l : List «lplusId#0».El // l ≠ [] } { l : List «lplusId#0».El // l ≠ [] }) := by rel_step [] (toListToNonEmpty.rel («toListToNonEmpty#0» := «lplusId#0»))
+    lean theorem lplusComp' {A B C : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel B.El C.El) : Eq (α := _root_.Rel { l : List A.El // l ≠ [] } { l : List C.El // l ≠ [] }) (@«L⁺».rel A C (R0 ≫ R1)) (Relation.Comp (β := { l : List B.El // l ≠ [] }) (@«L⁺».rel A B R0) (@«L⁺».rel B C R1)) := calc
+        (@«L⁺».rel A C (R0 ≫ R1) : _root_.Rel { l : List A.El // l ≠ [] } { l : List C.El // l ≠ [] })
+        _ = (@«L⁺».rel A C (R0 ≫ R1) : _root_.Rel { l : List A.El // l ≠ [] } { l : List C.El // l ≠ [] }) := by rel_step [«L⁺»] rfl
+        _ = (Relation.Comp (β := A.arr.El) (@Lang.toListDen A : _root_.Rel A.nonEmpty.El A.arr.El) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0 : _root_.Rel (Lang.listRelator.F A.El) (Lang.listRelator.F B.El)) (Relation.Comp (β := C.arr.El) (Lang.listRelator.map R1) (@Lang.toListDen C)°) : A.arr.El → C.nonEmpty.El → Prop) : _root_.Rel { l : List A.El // l ≠ [] } { l : List C.El // l ≠ [] }) := by rel_step [«L⁺»] (Fcomp.rel (C := A) (D := B) (E := C) R0 R1)
+        _ = (Relation.Comp (β := B.nonEmpty.El) (@«L⁺».rel A B R0) (@«L⁺».rel B C R1) : _root_.Rel { l : List A.El // l ≠ [] } { l : List C.El // l ≠ [] }) := by rel_step [«L⁺»] (lplusToList' (A := A) (B := B) R0)
+        _ = (Relation.Comp (β := B.nonEmpty.El) (@«L⁺».rel A B R0) (@«L⁺».rel B C R1) : _root_.Rel { l : List A.El // l ≠ [] } { l : List C.El // l ≠ [] }) := by rel_step [«L⁺»] rfl
+    lean theorem lplusMono' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) (h1 : R0 ≤ R1) : LE.le (α := _root_.Rel { l : List A.El // l ≠ [] } { l : List B.El // l ≠ [] }) (@«L⁺».rel A B R0) (@«L⁺».rel A B R1) := calc
+        (@«L⁺».rel A B R0 : _root_.Rel { l : List A.El // l ≠ [] } { l : List B.El // l ≠ [] })
+        _ = (@«L⁺».rel A B R0 : _root_.Rel { l : List A.El // l ≠ [] } { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] rfl
+        _ ≤ (@«L⁺».rel A B R1 : _root_.Rel { l : List A.El // l ≠ [] } { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] (Lmono.rel (A := A) (B := B) R0 R1 (by rel_step [] h1))
+        _ = (@«L⁺».rel A B R1 : _root_.Rel { l : List A.El // l ≠ [] } { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] rfl
+    lean theorem lplusConv' {A B : Obj} (R0 : _root_.Rel A.El B.El) : Eq (α := _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] }) (@«L⁺».rel B A R0°) (Relation.Comp (β := List B.El) (@Lang.toListDen B : _root_.Rel B.nonEmpty.El B.arr.El) (Relation.Comp (β := List A.El) (Lang.listRelator.map R0)° (@Lang.toListDen A)° : List B.El → { l : List A.El // l ≠ [] } → Prop)) := calc
+        (@«L⁺».rel B A R0° : _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] })
+        _ = (@«L⁺».rel B A R0° : _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] }) := by rel_step [«L⁺»] rfl
+        _ = (Relation.Comp (β := B.arr.El) (@Lang.toListDen B : _root_.Rel B.nonEmpty.El B.arr.El) (Relation.Comp (β := A.arr.El) (Lang.listRelator.map R0)° (@Lang.toListDen A)° : B.arr.El → A.nonEmpty.El → Prop) : _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] }) := by rel_step [«L⁺»] (Lconv.rel (A := A) (B := B) R0)
+        _ = (Relation.Comp (β := B.arr.El) (@Lang.toListDen B : _root_.Rel B.nonEmpty.El B.arr.El) (Relation.Comp (β := A.arr.El) (Lang.listRelator.map R0)° (@Lang.toListDen A)° : B.arr.El → A.nonEmpty.El → Prop) : _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] }) := by rel_step [«L⁺»] rfl
 
     -- Lambek: `al` is an isomorphism, `al°` its inverse
     theorem alConvAl : al° al = 𝟙 by Rel.Lang.alConvAl_den
@@ -321,7 +289,7 @@ rel_program listFix where
         _ = (Relation.Comp (β := A.arr.El) (Core.Rel.junc (Core.Rel.graph fun a => [a]) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Core.Rel.graph fun p => p.1 :: p.2))) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (alBridge.rel («alBridge#0» := A))
         _ = (Core.Rel.junc (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0))) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun p => p.1 :: p.2) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)))) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (juncComp.rel (A := A) (G := A.arr) (B := A.prod A.nonEmpty) (H := B) (Core.Rel.graph fun a => [a]) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Core.Rel.graph fun p => p.1 :: p.2)) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)))
         _ = (Core.Rel.junc (Core.Rel.inl ≫ R0) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun p => p.1 :: p.2) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)))) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (fold1Tau.rel (A := A) (B := B) (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0))
-        _ = (Core.Rel.junc (Core.Rel.inl ≫ R0) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := A.arr.El) (@Lang.toListDen A) (@nonEmpty.rel A))) (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun p => p.1 :: p.2) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)))) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (toListNonEmpty.rel («toListNonEmpty#0» := A))
+        _ = (Core.Rel.junc (Core.Rel.inl ≫ R0) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := A.arr.El) (@Lang.toListDen A) (@nonEmpty.rel A))) (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun p => p.1 :: p.2) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)))) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (toListNonEmpty' («toListNonEmpty#0» := A))
         _ = (Core.Rel.junc (Core.Rel.inl ≫ R0) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@nonEmpty.rel A)) (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun p => p.1 :: p.2) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0))))) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (prodComp' (C := A.nonEmpty) (D := A.arr) (E := A.arr) («prodComp#0» := A) (@Lang.toListDen A) (@nonEmpty.rel A))
         _ = (Core.Rel.junc (Core.Rel.inl ≫ R0) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Core.Rel.rprodMap Eq (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)) ≫ Core.Rel.inr ≫ R0)) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (fold1Cons.rel (A := A) (B := B) (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0))
         _ = (Core.Rel.junc (Core.Rel.inl ≫ R0) (Core.Rel.rprodMap Eq (Relation.Comp (β := A.arr.El) (@Lang.toListDen A) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0))) ≫ Core.Rel.inr ≫ R0) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) := by rel_step [] (prodComp' (C := A.nonEmpty) (D := A.arr) (E := B) («prodComp#0» := A) (@Lang.toListDen A) (@fold1.rel A B (Core.Rel.inl ≫ R0) (Core.Rel.inr ≫ R0)))
@@ -385,7 +353,7 @@ rel_program listFix where
         _ = (Relation.Comp (β := B.arr.El) (Core.Rel.junc (R0 ≫ Core.Rel.graph fun a => [a]) (Relation.Comp (β := (B.prod B.nonEmpty).El) (Core.Rel.rprodMap R0 (@«L⁺».rel A B R0)) (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen B)) (Core.Rel.graph fun p => p.1 :: p.2)))) (@Lang.toListDen B)° : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] (inrJunc.rel (A := B) (G := B.arr) (B := B.prod B.nonEmpty) (Core.Rel.graph fun a => [a]) (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen B)) (Core.Rel.graph fun p => p.1 :: p.2)))
         _ = (Relation.Comp (β := B.arr.El) (Core.Rel.junc (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)) (Relation.Comp (β := (B.prod B.nonEmpty).El) (Core.Rel.rprodMap R0 (@«L⁺».rel A B R0)) (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen B)) (Core.Rel.graph fun p => p.1 :: p.2))) : _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) B.arr.El) ((@Lang.toListDen B)° : B.arr.El → B.nonEmpty.El → Prop) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] (tauNat.rel (A := A) (B := B) R0)
         _ = (Relation.Comp (β := B.arr.El) (Core.Rel.junc (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)) (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap R0 (Relation.Comp (β := B.nonEmpty.El) (@«L⁺».rel A B R0) (@Lang.toListDen B))) (Core.Rel.graph fun p => p.1 :: p.2)) : _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) B.arr.El) ((@Lang.toListDen B)° : B.arr.El → B.nonEmpty.El → Prop) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] (pairProdMap.rel (A := A.prod A.nonEmpty) (B := B) (C := B.nonEmpty) (D := B) (E := B.arr) (Core.Rel.graph Prod.fst ≫ R0) (Core.Rel.graph Prod.snd ≫ @«L⁺».rel A B R0) (Eq) (@Lang.toListDen B))
-        _ = (Relation.Comp (β := B.arr.El) (Core.Rel.junc (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)) (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap R0 (Relation.Comp (β := A.arr.El) (@Lang.toListDen A) (Lang.listRelator.map R0)) : _root_.Rel (A.El × A.nonEmpty.El) (B.El × B.arr.El)) (Core.Rel.graph fun p => p.1 :: p.2 : _root_.Rel (B.prod B.arr).El B.arr.El)) : _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) B.arr.El) ((@Lang.toListDen B)° : B.arr.El → B.nonEmpty.El → Prop) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] (lplusToList.rel (A := A) (B := B) R0)
+        _ = (Relation.Comp (β := B.arr.El) (Core.Rel.junc (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)) (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap R0 (Relation.Comp (β := A.arr.El) (@Lang.toListDen A) (Lang.listRelator.map R0)) : _root_.Rel (A.El × A.nonEmpty.El) (B.El × B.arr.El)) (Core.Rel.graph fun p => p.1 :: p.2 : _root_.Rel (B.prod B.arr).El B.arr.El)) : _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) B.arr.El) ((@Lang.toListDen B)° : B.arr.El → B.nonEmpty.El → Prop) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] (lplusToList' (A := A) (B := B) R0)
         _ = (Relation.Comp (β := B.arr.El) (Core.Rel.junc (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A) : _root_.Rel (A.El × A.nonEmpty.El) (A.El × A.arr.El)) (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap R0 (Lang.listRelator.map R0)) (Core.Rel.graph fun p => p.1 :: p.2) : (A.prod A.arr).El → B.arr.El → Prop)) : _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) B.arr.El) ((@Lang.toListDen B)° : B.arr.El → B.nonEmpty.El → Prop) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [] (pairProdMap.rel (A := A.prod A.nonEmpty) (B := A) (C := A.arr) (D := B) (E := B.arr) (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ @Lang.toListDen A) R0 (Lang.listRelator.map R0))
         _ = (Relation.Comp (β := B.arr.El) (Core.Rel.junc (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun p => p.1 :: p.2) (Lang.listRelator.map R0))) : _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) B.arr.El) ((@Lang.toListDen B)° : B.arr.El → B.nonEmpty.El → Prop) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [] (consNat.rel (A := A) (B := B) R0)
         _ = (Relation.Comp (β := A.arr.El) (Core.Rel.junc (Core.Rel.graph fun a => [a]) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Core.Rel.graph fun p => p.1 :: p.2)) : _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) A.arr.El) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (@Lang.toListDen B)° : A.arr.El → B.nonEmpty.El → Prop) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [] (juncComp.rel (A := A) (G := A.arr) (B := A.prod A.nonEmpty) (H := B.arr) (Core.Rel.graph fun a => [a]) (Relation.Comp (β := (A.prod A.arr).El) (Core.Rel.rprodMap Eq (@Lang.toListDen A)) (Core.Rel.graph fun p => p.1 :: p.2)) (Lang.listRelator.map R0))

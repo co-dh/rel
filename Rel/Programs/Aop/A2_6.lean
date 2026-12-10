@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA2_6
 import Rel.Programs.Aop.A5_3
@@ -30,90 +31,57 @@ rel_program aopA2_6 where
     theorem geqAlg : α(N(T), T) geq = N(geq) [zer, 𝟙 ∪ suc] by Rel.Lang.Tm.cata_cancel_den
 
     -- the book's `plus m zero = m`, `plus m (succ n) = succ (plus m n)`: `addAlg` on each summand of `N(T)`
-    theorem addZer(m : 1 ⟶ T) : zer addN(m) = m := calc
-      zer addN(m)
-        = := ≜ zer
-      inl α(N(T), T) addN(m)
-        = := addAlg(m)
-      inl N(addN(m)) [m, suc]
-        = := juncComp(𝟙 inl, addN(m) inr, [m, suc])
-      inl [𝟙 inl [m, suc], addN(m) inr [m, suc]]
-        = := u1Junc(𝟙 inl [m, suc], addN(m) inr [m, suc])
-      𝟙 inl [m, suc]
-        = := ≜ zer
-      inl [m, suc]
-        = := u1Junc(m, suc)
-      m
+    lean theorem addZer' (R0 : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) : zer.rel ≫ addN.rel R0 = R0 := calc
+        (zer.rel ≫ addN.rel R0 : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l })
+        _ = (zer.rel ≫ addN.rel R0 : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [zer] rfl
+        _ = (Core.Rel.inl ≫ Core.Rel.junc Core.Rel.inl (addN.rel R0 ≫ Core.Rel.inr) ≫ Core.Rel.junc R0 suc.rel : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [zer, suc] (addAlg.rel R0)
+        _ = (Core.Rel.inl ≫ Core.Rel.junc (Core.Rel.inl ≫ Core.Rel.junc R0 suc.rel) (addN.rel R0 ≫ Core.Rel.inr ≫ Core.Rel.junc R0 suc.rel) : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (juncComp.rel (A := Obj.one) (C := Obj.one.sum (Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (D := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl) (addN.rel R0 ≫ Core.Rel.inr) (Core.Rel.junc R0 suc.rel))
+        _ = (Core.Rel.inl ≫ Core.Rel.junc R0 suc.rel : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u1Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl ≫ Core.Rel.junc R0 suc.rel) (addN.rel R0 ≫ Core.Rel.inr ≫ Core.Rel.junc R0 suc.rel))
+        _ = (Core.Rel.inl ≫ Core.Rel.junc R0 suc.rel : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [zer] rfl
+        _ = (R0 : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u1Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) R0 (suc.rel))
 
-    theorem addSuc(m : 1 ⟶ T) : suc addN(m) = addN(m) suc := calc
-      suc addN(m)
-        = := ≜ suc
-      inr α(N(T), T) addN(m)
-        = := addAlg(m)
-      inr N(addN(m)) [m, suc]
-        = := juncComp(𝟙 inl, addN(m) inr, [m, suc])
-      inr [𝟙 inl [m, suc], addN(m) inr [m, suc]]
-        = := u2Junc(𝟙 inl [m, suc], addN(m) inr [m, suc])
-      addN(m) inr [m, suc]
-        = := u2Junc(m, suc)
-      addN(m) suc
+    lean theorem addSuc' (R0 : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) : suc.rel ≫ addN.rel R0 = addN.rel R0 ≫ suc.rel := calc
+        (suc.rel ≫ addN.rel R0 : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l })
+        _ = (suc.rel ≫ addN.rel R0 : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [suc] rfl
+        _ = (Core.Rel.inr ≫ Core.Rel.junc Core.Rel.inl (addN.rel R0 ≫ Core.Rel.inr) ≫ Core.Rel.junc R0 suc.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [suc] (addAlg.rel R0)
+        _ = (Core.Rel.inr ≫ Core.Rel.junc (Core.Rel.inl ≫ Core.Rel.junc R0 suc.rel) (addN.rel R0 ≫ Core.Rel.inr ≫ Core.Rel.junc R0 suc.rel) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (juncComp.rel (A := Obj.one) (C := Obj.one.sum (Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (D := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl) (addN.rel R0 ≫ Core.Rel.inr) (Core.Rel.junc R0 suc.rel))
+        _ = (addN.rel R0 ≫ Core.Rel.inr ≫ Core.Rel.junc R0 suc.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u2Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl ≫ Core.Rel.junc R0 suc.rel) (addN.rel R0 ≫ Core.Rel.inr ≫ Core.Rel.junc R0 suc.rel))
+        _ = (addN.rel R0 ≫ suc.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u2Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) R0 (suc.rel))
 
     -- `even zero = true`, `even (succ n) = not (even n)`
-    theorem evenZer : zer even = {(∗,t)} := calc
-      zer even
-        = := ≜ zer
-      inl α(N(T), T) even
-        = := evenAlg
-      inl N(even) [{(∗,t)}, flip]
-        = := juncComp(𝟙 inl, even inr, [{(∗,t)}, flip])
-      inl [𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip]]
-        = := u1Junc(𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip])
-      𝟙 inl [{(∗,t)}, flip]
-        = := ≜ zer
-      inl [{(∗,t)}, flip]
-        = := u1Junc({(∗,t)}, flip)
-      {(∗,t)}
+    lean theorem evenZer'  : zer.rel ≫ even.rel = @Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1 := calc
+        (zer.rel ≫ even.rel : _root_.Rel PUnit.{1} Int64)
+        _ = (zer.rel ≫ even.rel : _root_.Rel PUnit.{1} Int64) := by rel_step [zer] rfl
+        _ = (Core.Rel.inl ≫ Core.Rel.junc Core.Rel.inl (even.rel ≫ Core.Rel.inr) ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel : _root_.Rel PUnit.{1} Int64) := by rel_step [zer, flip] (evenAlg.rel)
+        _ = (Core.Rel.inl ≫ Core.Rel.junc (Core.Rel.inl ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel) (even.rel ≫ Relation.Comp (β := (Obj.one.sum (Obj.atom QAtomicType.i64)).El) Core.Rel.inr (Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel)) : _root_.Rel PUnit.{1} Int64) := by rel_step [flip] (juncComp.rel (A := Obj.one) (C := Obj.one.sum (Obj.atom QAtomicType.i64)) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (D := Obj.atom QAtomicType.i64) (Core.Rel.inl) (even.rel ≫ Core.Rel.inr) (Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel))
+        _ = (Core.Rel.inl ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel : _root_.Rel PUnit.{1} Int64) := by rel_step [flip] (u1Junc.rel (A := Obj.one) (C := Obj.atom QAtomicType.i64) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel) (even.rel ≫ Relation.Comp (β := (Obj.one.sum (Obj.atom QAtomicType.i64)).El) Core.Rel.inr (Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel)))
+        _ = (Core.Rel.inl ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel : _root_.Rel PUnit.{1} Int64) := by rel_step [zer] rfl
+        _ = (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1 : _root_.Rel PUnit.{1} Int64) := by rel_step [flip] (u1Junc.rel (A := Obj.one) (C := Obj.atom QAtomicType.i64) (B := Obj.atom QAtomicType.i64) (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) (flip.rel))
 
-    theorem evenSuc : suc even = even flip := calc
-      suc even
-        = := ≜ suc
-      inr α(N(T), T) even
-        = := evenAlg
-      inr N(even) [{(∗,t)}, flip]
-        = := juncComp(𝟙 inl, even inr, [{(∗,t)}, flip])
-      inr [𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip]]
-        = := u2Junc(𝟙 inl [{(∗,t)}, flip], even inr [{(∗,t)}, flip])
-      even inr [{(∗,t)}, flip]
-        = := u2Junc({(∗,t)}, flip)
-      even flip
+    lean theorem evenSuc'  : suc.rel ≫ even.rel = even.rel ≫ flip.rel := calc
+        (suc.rel ≫ even.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } Int64)
+        _ = (suc.rel ≫ even.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } Int64) := by rel_step [suc] rfl
+        _ = (Relation.Comp (β := (Obj.one.sum (Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)))).El) Core.Rel.inr (Core.Rel.junc Core.Rel.inl (even.rel ≫ Core.Rel.inr) ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } Int64) := by rel_step [suc, flip] (evenAlg.rel)
+        _ = (Relation.Comp (β := (Obj.one.sum (Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)))).El) Core.Rel.inr (Core.Rel.junc (Core.Rel.inl ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel) (even.rel ≫ Relation.Comp (β := (Obj.one.sum (Obj.atom QAtomicType.i64)).El) Core.Rel.inr (Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel))) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } Int64) := by rel_step [flip] (juncComp.rel (A := Obj.one) (C := Obj.one.sum (Obj.atom QAtomicType.i64)) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (D := Obj.atom QAtomicType.i64) (Core.Rel.inl) (even.rel ≫ Core.Rel.inr) (Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel))
+        _ = (even.rel ≫ Relation.Comp (β := (Obj.one.sum (Obj.atom QAtomicType.i64)).El) Core.Rel.inr (Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } Int64) := by rel_step [flip] (u2Junc.rel (A := Obj.one) (C := Obj.atom QAtomicType.i64) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl ≫ Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel) (even.rel ≫ Relation.Comp (β := (Obj.one.sum (Obj.atom QAtomicType.i64)).El) Core.Rel.inr (Core.Rel.junc (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) flip.rel)))
+        _ = (even.rel ≫ flip.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } Int64) := by rel_step [flip] (u2Junc.rel (A := Obj.one) (C := Obj.atom QAtomicType.i64) (B := Obj.atom QAtomicType.i64) (@Rep.rep Obj.one (Obj.atom QAtomicType.i64) (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1)) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] (id (Eq.refl true)))).1) (flip.rel))
 
     -- `0 ≥ n` iff `n = 0`; `suc m ≥ n` iff `m ≥ k` and `n` is `k` or `suc k`
-    theorem geqZer : zer geq = zer := calc
-      zer geq
-        = := ≜ zer
-      inl α(N(T), T) geq
-        = := geqAlg
-      inl N(geq) [zer, 𝟙 ∪ suc]
-        = := juncComp(𝟙 inl, geq inr, [zer, 𝟙 ∪ suc])
-      inl [𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc]]
-        = := u1Junc(𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc])
-      𝟙 inl [zer, 𝟙 ∪ suc]
-        = := ≜ zer
-      inl [zer, 𝟙 ∪ suc]
-        = := u1Junc(zer, 𝟙 ∪ suc)
-      zer
+    lean theorem geqZer'  : zer.rel ≫ geq.rel = zer.rel := calc
+        (zer.rel ≫ geq.rel : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l })
+        _ = (zer.rel ≫ geq.rel : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [zer] rfl
+        _ = (Core.Rel.inl ≫ Core.Rel.junc Core.Rel.inl (geq.rel ≫ Core.Rel.inr) ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel) : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [zer, suc] (geqAlg.rel)
+        _ = (Core.Rel.inl ≫ Core.Rel.junc (Core.Rel.inl ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)) (geq.rel ≫ Core.Rel.inr ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)) : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (juncComp.rel (A := Obj.one) (C := Obj.one.sum (Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (D := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl) (geq.rel ≫ Core.Rel.inr) (Core.Rel.junc zer.rel (Eq ⊔ suc.rel)))
+        _ = (Core.Rel.inl ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel) : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u1Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)) (geq.rel ≫ Core.Rel.inr ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)))
+        _ = (Core.Rel.inl ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel) : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [zer] rfl
+        _ = (zer.rel : _root_.Rel PUnit.{1} { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u1Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (zer.rel) (Eq ⊔ suc.rel))
 
-    theorem geqSuc : suc geq = geq (𝟙 ∪ suc) := calc
-      suc geq
-        = := ≜ suc
-      inr α(N(T), T) geq
-        = := geqAlg
-      inr N(geq) [zer, 𝟙 ∪ suc]
-        = := juncComp(𝟙 inl, geq inr, [zer, 𝟙 ∪ suc])
-      inr [𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc]]
-        = := u2Junc(𝟙 inl [zer, 𝟙 ∪ suc], geq inr [zer, 𝟙 ∪ suc])
-      geq inr [zer, 𝟙 ∪ suc]
-        = := u2Junc(zer, 𝟙 ∪ suc)
-      geq (𝟙 ∪ suc)
+    lean theorem geqSuc'  : suc.rel ≫ geq.rel = geq.rel ≫ (Eq ⊔ suc.rel) := calc
+        (suc.rel ≫ geq.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l })
+        _ = (suc.rel ≫ geq.rel : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [suc] rfl
+        _ = (Core.Rel.inr ≫ Core.Rel.junc Core.Rel.inl (geq.rel ≫ Core.Rel.inr) ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [suc, zer] (geqAlg.rel)
+        _ = (Core.Rel.inr ≫ Core.Rel.junc (Core.Rel.inl ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)) (geq.rel ≫ Core.Rel.inr ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (juncComp.rel (A := Obj.one) (C := Obj.one.sum (Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (D := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl) (geq.rel ≫ Core.Rel.inr) (Core.Rel.junc zer.rel (Eq ⊔ suc.rel)))
+        _ = (geq.rel ≫ Core.Rel.inr ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u2Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (Core.Rel.inl ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)) (geq.rel ≫ Core.Rel.inr ≫ Core.Rel.junc zer.rel (Eq ⊔ suc.rel)))
+        _ = (geq.rel ≫ (Eq ⊔ suc.rel) : _root_.Rel { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l } { l : List (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.fst (β := fun S => S → ℕ)) // TreeOK (((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true)).Sh.snd (β := fun S => S → ℕ)) l }) := by rel_step [] (u2Junc.rel (A := Obj.one) (C := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (B := Obj.fix ((Lang.PF.const Obj.one).sum (Lang.PF.X 0) (Eq.refl true))) (zer.rel) (Eq ⊔ suc.rel))
 
 end Rel.Programs

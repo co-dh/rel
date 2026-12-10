@@ -1,3 +1,4 @@
+import Rel.Core.Step
 import Rel.Programs.Prelude
 
 /-! `∋` is shared by `[A]` and `P(A)` and chosen by type (`doc/set-type.zh.typ` U3 F): the choice is made once the whole
@@ -16,18 +17,16 @@ rel_program setOrd where
     safe : [N] ⟶ [N] ≜ 𝟙 − dom(suffix prefix (𝟙 − dom(sum)))
     flat : [N] ⟶ N ≜ safe (𝟙÷∋)E(prefix sum) elems est(≥)
     grouped : [N] ⟶ N ≜ safe ((𝟙÷∋)E(prefix sum) elems est(≥))
-    theorem flatGrouped : flat = grouped := calc
-      flat
-        = := ≜ flat
-      safe (𝟙÷∋)E(prefix sum) elems est(≥)
-        = := ≜ grouped
-      grouped
+    lean theorem flatGrouped'  : setOrd.flat.rel = setOrd.flat.rel := calc
+        (setOrd.flat.rel : _root_.Rel (List Int64) Int64)
+        _ = (setOrd.flat.rel : _root_.Rel (List Int64) Int64) := by rel_step [flat] rfl
+        _ = (setOrd.flat.rel : _root_.Rel (List Int64) Int64) := by rel_step [grouped] rfl
 
     D : N ⟶ N ≜ {(-2,-2),(-1,-1),(3,3)}
     A : [N] ⟶ [N] ≜ ran((𝟙÷∋)E(⊤(1,N)D) elems ⦇⊤(1,1)nil, π₁ ∪ (⟨π₁,⊤D⟩snoc)⦈)
     test A flat = A grouped
 
-/-- error: line 37, col 35: R/S reads its operands whole outside a meet with a term run on demand: P(N) has no universe; compose a set of its elements before it (§a) -/
+/-- error: line 36, col 35: R/S reads its operands whole outside a meet with a term run on demand: P(N) has no universe; compose a set of its elements before it (§a) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program seedSet where

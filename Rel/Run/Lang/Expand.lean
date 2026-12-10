@@ -267,9 +267,10 @@ def idxVar (i : Nat) : String := s!"ι#{i}"
     `seg`): `c` itself when every argument is closed and no variable is either. -/
 def formKey (c : Lean.Name) (fs : List Form) (nb : List (Bool × Bool) := []) : Lean.Name :=
   let k := if fs.all (· == (none, none)) then c
-    else fs.foldl (fun k (t, i) => .num k ((match t with | none => 0 | some false => 1 | some true => 2) +
-      3 * (match i with | some i => i + 1 | none => 0))) (c ++ `form)
-  if nb.any (fun (u, s) => u || s) then nb.foldl (fun k (u, s) => .num k (u.toNat + 2 * s.toNat)) (k ++ `num) else k
+    else fs.foldl (fun k (t, i) => k.str (toString ((match t with | none => 0 | some false => 1 | some true => 2) +
+      3 * (match i with | some i => i + 1 | none => 0)))) (c ++ `form)
+  -- string components, not `.num`: Lean source names `all.num.«2»`, where a numeric component parses as a projection
+  if nb.any (fun (u, s) => u || s) then nb.foldl (fun k (u, s) => k.str (toString (u.toNat + 2 * s.toNat))) (k ++ `num) else k
 
 /-- What a call reads of the constant `o` (`Sig`): the universes its body reads. -/
 def sigOf (o : Once) : Sig :=
@@ -946,11 +947,31 @@ def rtBinds (env : Env) (rt : Rt) (p : Pos) (bs : List (String × Expr)) : Excep
 def rtNamesE (env : Env) (rt : Rt) (e : Expr) : Expr :=
   e.subst (e.names.filterMap fun y => let c := rtName env rt y; if c == y then none else some (y, .name e.pos c))
 
+structure LawRow where
+  params : List String
+  lhs : Expr
+  rhs : Expr
+  eq : Bool
+  hyps : List (Expr × Option (Bool × Expr))
+
+initialize relatorEvidence : Lean.SimplePersistentEnvExtension (Lean.Name × List LawRow)
+    (Lean.NameMap (List LawRow)) ←
+  Lean.registerSimplePersistentEnvExtension {
+    addEntryFn := fun m (n, laws) => m.insert n laws
+    addImportedFn := fun as => as.foldl (fun m a => a.foldl (fun m (n, laws) => m.insert n laws) m) {} }
+
+structure RelatorObligation where
+  env : Env
+  pos : Pos
+  name : String
+  vars : List String
+
 /-- The relator laws (AOP §5.1) that no theorem row of `prog` states for the definition `g` of the name of a parametric
     object with parameters `xs` (architecture §7): composition, mono, converse, and identity, `g(𝟙) = 𝟙` or, on the
     canonical values of a definition `c`, `c ⊑ g(𝟙)`, `ran(c) g(𝟙) ran(c) = ran(c)`, `𝟙 ⊑ c c°`. A row states a law when
     `Expr.match?` binds each law variable to a distinct parameter of the row; empty when every law is stated. -/
-def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : List String :=
+def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String)
+    (leanRows : List LawRow := []) : List String :=
   -- a name read as its constant, so that `ran` is the prelude's whatever the scope spells it
   let head (y : String) : String := if (env.defs.lookup y).isSome then y else match env.res y with
     | .ext e => e.const.toString
@@ -962,10 +983,12 @@ def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : L
   let one : Expr := .op {} .id [] []
   let ones := G (rs.map fun _ => one)
   let ran (c : Expr) : Expr := .app {} (`Rel.Programs.prelude.ran).toString [c]
+  let rows := leanRows ++ prog.filterMap fun
+    | .«theorem» _ _ ps e f eq _ hyps .. => some ⟨ps.map (·.name), e, f, eq, hyps⟩
+    | _ => none
   -- the bindings under which a row states `l = r` (`⊑` when not `eq`) if `hs`, each of `pv` a distinct parameter
   let states (vs pv : List String) (l r : Expr) (eq : Bool) (hs : List (Expr × Expr)) : List (List (String × Expr)) :=
-    prog.filterMap fun
-      | .«theorem» _ _ ps e f eq' _ hyps _ _ => do
+    rows.filterMap fun ⟨ps, e, f, eq', hyps⟩ => do
         guard (eq == eq' && hs.length == hyps.length)
         let side (a b : Expr) : Option (List (String × Expr)) := do
           let σ ← l.match? head vs [] a
@@ -975,11 +998,10 @@ def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : L
             | _ => none) σ
         let σ ← (side e f).orElse fun _ => if eq then side f e else none
         let ys := pv.filterMap fun v => match σ.lookup v with
-          | some (.name _ y) => if ps.any (·.name == y) then some y else none
+          | some (.name _ y) => if ps.contains y then some y else none
           | _ => none
         guard (ys.length == pv.length && ys.eraseDups.length == ys.length)
         pure σ
-      | _ => none
   let law (vs : List String) (l r : Expr) (eq : Bool) (hs : List (Expr × Expr)) : List String :=
     if (states vs vs l r eq hs).isEmpty then
       ["`" ++ (if hs.isEmpty then "" else s!"if {", ".intercalate (hs.map fun (a, b) => s!"{a.show} ⊑ {b.show}")} then ") ++
@@ -996,6 +1018,10 @@ def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : L
     law (rs ++ ss) (G (rs.map nm)) (G (ss.map nm)) false (rs.zipWith (fun r s => (nm r, nm s)) ss) ++
     law rs (G (rs.map (.conv {} ∘ nm))) (.conv {} (G (rs.map nm))) true [] ++ identity
 
+def RelatorObligation.error (o : RelatorObligation) (missing : List String) : Err :=
+  ⟨o.pos, s!"`{o.name}` is the relator of `obj {o.name}` only with its laws (AOP §5.1) proved, and no theorem row " ++
+    s!"states {"; ".intercalate missing}: add each as `theorem <name>(…) : … by <lemma>`"⟩
+
 /-- The declarations of `prog`, in order, from the environment `env`: each closed definition (no keys) with its
     core term, each `print` and `check` with its terms; nothing evaluated: a definition is in scope as its built
     term. A parametric definition is called where `calls` gives its constant `own.x`; else, when `emitting`, it is
@@ -1005,7 +1031,8 @@ def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String) : L
     (`rt₀` those of its imports), and the statements `n.io` runs (`Io`). -/
 def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lean.Name) (calls : Lean.Name → Option Once)
     (emitting : Bool) (emitter : Lean.Name) (specs : List Once) (imported : Bool := false) (rt₀ : Rt := [])
-    (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
+    (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true)
+    (deferLaws : Option (IO.Ref (Array RelatorObligation)) := none) :
     EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io ×
     List (String × Res) × List (String × Except Err Res)) := do
   let mut env := env
@@ -1150,11 +1177,16 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         if s.poly || t.poly then env := { env with defs := (n, each) :: env.defs }; continue
         let q := if (uniOf env.objs s).isSome then Pre.close p q s noLeft else q
         let δ : Dem := (q.demVars.contains ·)
+        let c := Parse.constOf own n
         let res@⟨_, _, tm⟩ ← match build env.objs mc p false false δ q, test env.objs mc p false false δ q with
           | .ok r, _ => pure r
-          | .error _, .ok _ => env := { env with defs := (n, each) :: env.defs }; continue
+          | .error _, .ok _ =>
+            -- A pair test has no runnable table of its own, but its theorem denotation is a relation.
+            unless imported || !(← Lean.getEnv).contains `Rel.Lang.Tm.den do
+              dens := dens ++ [(n, build env.objs mc p true false δ q)]
+            env := { env with defs := (n, each) :: env.defs }
+            continue
           | .error e, .error _ => throw e
-        let c := Parse.constOf own n
         unless imported do
           let d := build env.objs mc p false true δ q
           if let .error e := d then e.user (pure ())
@@ -1258,10 +1290,12 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           | .rel (.op _ .map _ as) => params as
           | .rel (.app _ h as) => h != g && (env.pf? h).isSome && (env.def? h).isSome && params as
           | _ => false
-        let missing := if delegates then [] else relatorLaws env prog g xs
+        let evidence := ((relatorEvidence.getState (← Lean.getEnv)).find? own).getD []
+        let missing := if delegates then [] else relatorLaws env prog g xs evidence
         unless missing.isEmpty do
-          throw ⟨p, s!"`{g}` is the relator of `obj {g}` only with its laws (AOP §5.1) proved, and no theorem row " ++
-            s!"states {"; ".intercalate missing}: add each as `theorem <name>(…) : … by <lemma>`"⟩
+          let obligation : RelatorObligation := ⟨env, p, g, xs⟩
+          if let some pending := deferLaws then pending.modify (·.push obligation)
+          else throw (obligation.error missing)
   -- each in order, the ones before it called in its body, so a form its body gives one is built here (`callDef`)
   let mut mine : List (String × Def) := []
   for (env₀, p, n, qs, e, ty, vs, d) in pend do
@@ -1294,7 +1328,8 @@ def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
 def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program)) (prog : Program)
     (own : Lean.Name := .anonymous)
     (res : Lean.Name → String → Found := fun h => Parse.openAll (homes.takeWhile (·.1 != h)))
-    (seed : List Once := []) (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true) :
+    (seed : List Once := []) (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true)
+    (deferLaws : Option (IO.Ref (Array RelatorObligation)) := none) :
     EM Read := do
   let mut ext : List (Lean.Name × Def) := []
   let mut xo : List (Lean.Name × ObjInfo) := []
@@ -1330,7 +1365,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
         | _, _, _, _ => pure ()
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
   let (e, ds, ps, cs, ths, os, _, io', ks, dens) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
-    false rt thmSigs check
+    false rt thmSigs check deferLaws
   pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks, dens)
 
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
