@@ -74,13 +74,16 @@ macro_rules
 macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
   `(tactic| (
     (try repeat rel_unfold_step [$ds,*])
-    $[try simp only [$ds:ident]]*
+    -- grouped: an empty `$[…]*` beside other items drops the items after it (`rel_step []` then closed nothing)
+    ($[try simp only [$ds:ident]]*
+     skip)
     (try simp only [rel_recip, rel_norm])
     first
       | rel_fin
       | (have h := $L
          (try repeat rel_unfold_at_step [$ds,*] h)
-         $[try simp only [$ds:ident] at h]*
+         ($[try simp only [$ds:ident] at h]*
+          skip)
          (try simp only [rel_recip, rel_norm] at h)
          first
            | rel_close h
