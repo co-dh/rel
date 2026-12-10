@@ -1248,6 +1248,34 @@ def relDefsIn (e : Lean.Expr) : MetaM (Array Name) := do
             unless out.contains c do out := out.push c
   return out
 
+/-- Whether `k` is a generic/object/type constant that does not uniquely witness a `.rel` definition's body. -/
+def isObjOrGeneric (k : Name) : Bool :=
+  k == ``Eq || k == ``LE.le || k == ``flip || k == `Relation.Comp ||
+  k == ``Max.max || k == ``Min.min || k == ``Prod || k == ``Sum ||
+  k == ``List || k == ``Subtype || k == ``Ne || k == ``Not || k == ``PUnit ||
+  k == ``Nat || k == ``Int64 || k == `List.Pairwise || k == `Rel.ordVia ||
+  k == ``Rel.Obj || k.getPrefix == ``Rel.Obj ||
+  k == ``Rel.QAtomicType || k.getPrefix == ``Rel.QAtomicType ||
+  k == ``List.nil || k == ``OfNat.ofNat || k == `Rel ||
+  k == `Rel.Core.MonoRelator.F
+
+/-- Non-generic, non-instance, non-projection constants in `c`'s unfolded body; when all of them appear in a step
+    side or law alongside a folded `c`, an unfolded copy of `c` is present and `rel_step` should unfold `c`. -/
+def bodyWitnesses (c : Name) : MetaM (Array Name) := do
+  let env ← getEnv
+  let some (.defnInfo i) := env.find? c | return #[]
+  Meta.lambdaTelescope i.value fun _ b => do
+    let mut out : Array Name := #[]
+    for k in b.getUsedConstants do
+      if !isObjOrGeneric k && !(← Meta.isInstance k) && !env.isProjectionFn k && !out.contains k then
+        out := out.push k
+    return out
+
+/-- Whether `c` has a non-empty witness set whose constants all appear in at least one expression in `esConsts`. -/
+def hasUnfoldedBody (c : Name) (esConsts : Array (Array Name)) : MetaM Bool := do
+  let ws ← bodyWitnesses c
+  return !ws.isEmpty && esConsts.any fun cs => ws.all (cs.contains ·)
+
 /-- CALC-LEAN G1: the step `expected` closed by `rel_step [] h` at `genCore`'s reading, in place of the matcher.
     The law and the step are read by `m`; open `Rel.Obj` metavariables of the law are tried as metavariables and as
     binders (`tacStep`'s `forms`), running `rel_step` on each. Returns the proof and trace, else diagnostics. -/
@@ -1278,13 +1306,15 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) :
       let bD ← relDefsIn gb
       let gD := aD ++ bD
       let lD ← relDefsIn ty
+      let esConsts := #[ga, gb, ty].map (·.getUsedConstants)
       let hasFlip := #[rg.expr, ty].any fun e => (e.find? (·.isConstOf `flip)).isSome
       let mut picked : Array Name := #[]
       for c in gD ++ lD do
         if !picked.contains c then
           if (lD.contains c && !gD.contains c) ||
              (aD.contains c != bD.contains c && !lD.contains c) ||
-             (hasFlip && (← isRecipComb c)) then
+             (hasFlip && (← isRecipComb c)) ||
+             (← hasUnfoldedBody c esConsts) then
             picked := picked.push c
       picked.mapM fun c => return (← PrettyPrinter.ppTerm (mkIdent (`_root_ ++ c))).pretty 100000
     let tacStr := s!"rel_step [{", ".intercalate flipCs.toList}] h"
@@ -2173,6 +2203,7 @@ def stepDefs (rels : Std.HashMap String Name) (thUnfolded : Array Name)
   let bD ← relDefsIn b
   let gD := aD ++ bD
   let lD ← relDefsIn lawConcl
+  let esConsts := #[a, b, lawConcl].map (·.getUsedConstants)
   let hasFlip := #[a, b, lawConcl].any fun e => (e.find? (·.isConstOf `flip)).isSome
   let mut picked : Array Name := #[]
   for c in gD ++ lD do
@@ -2181,7 +2212,8 @@ def stepDefs (rels : Std.HashMap String Name) (thUnfolded : Array Name)
       if (lD.contains c && !gD.contains c) ||
          (symDiff && !lD.contains c) ||
          (gD.contains c && thUnfolded.contains c && (!lD.contains c || symDiff)) ||
-         (hasFlip && (← isRecipComb c)) then
+         (hasFlip && (← isRecipComb c)) ||
+         (← hasUnfoldedBody c esConsts) then
         picked := picked.push c
   shortNames rels picked
 
