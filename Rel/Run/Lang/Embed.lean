@@ -2426,9 +2426,77 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
   return .ok s!"theorem {th.t}'{objB} {" ".intercalate (rbs ++ pbs).toList} : {← pp stmt} := {body}") fun ex =>
     return .error s!"threw: {← ex.toMessageData.toString}"
 
+/-- Recursively collect `(moduleName, oleanPath)` pairs under `dir` rooted at `pfx`. -/
+private partial def findOleans (dir : System.FilePath) (pfx : Name) : IO (Array (Name × System.FilePath)) := do
+  let mut out : Array (Name × System.FilePath) := #[]
+  if !(← dir.pathExists) then return out
+  for entry in ← dir.readDir do
+    let p := entry.path
+    if ← p.isDir then
+      out := out ++ (← findOleans p (pfx.str entry.fileName))
+    else if entry.fileName.endsWith ".olean" then
+      let stem := (entry.fileName.dropEnd 6).toString
+      out := out.push (pfx.str stem, p)
+  return out
+
+/-- Theorems `x` of program `n` (declared in `mainMod`) cited by any direct or transitive importer module under
+    `mainMod.getRoot` via `n.proof.x` or `n.x.rel`, mapped to the citing module names. -/
+def extCitedByImporters (mainMod n : Name) : IO (Std.HashMap String (Array Name)) := do
+  let root := mainMod.getRoot
+  let sp ← searchPathRef.get
+  let mut oleans : Array (Name × System.FilePath) := #[]
+  for d in sp do
+    let rd := d / root.toString
+    if ← rd.pathExists then
+      oleans := oleans ++ (← findOleans rd root)
+  let mut modMap : Std.HashMap Name (System.FilePath × Array Name) := {}
+  for (m, p) in oleans do
+    if !modMap.contains m then
+      try
+        let (md, _) ← readModuleData p
+        modMap := modMap.insert m (p, md.imports.map (·.module))
+      catch _ => pure ()
+  let mut importers : Std.HashSet Name := {}
+  importers := importers.insert mainMod
+  let mut changed := true
+  while changed do
+    changed := false
+    for (m, (_, imps)) in modMap.toList do
+      if !importers.contains m && imps.any (importers.contains ·) then
+        importers := importers.insert m
+        changed := true
+  importers := importers.erase mainMod
+  let pfxProof := n ++ `proof
+  let mut cited : Std.HashMap String (Array Name) := {}
+  let record (m : Name) (x : String) (acc : Std.HashMap String (Array Name)) :=
+    let cur := acc[x]?.getD #[]
+    if cur.contains m then acc else acc.insert x (cur.push m)
+  for imp in importers.toList do
+    if let some (p, _) := modMap[imp]? then
+      let priv := System.FilePath.mk (p.toString ++ ".private")
+      let paths := if ← priv.pathExists then #[p, priv] else #[p]
+      for path in paths do
+        try
+          let (md, _) ← readModuleData path
+          for ci in md.constants do
+            let mut used : Array Name := ci.type.getUsedConstants
+            if let some v := ci.value? (allowOpaque := true) then
+              used := used ++ v.getUsedConstants
+            for c in used do
+              match c with
+              | .str pfx x =>
+                if pfx == pfxProof then cited := record imp x cited
+                else if x == "rel" then
+                  match pfx with
+                  | .str q t => if q == n then cited := record imp t cited
+                  | _ => pure ()
+              | _ => pure ()
+        catch _ => pure ()
+  return cited
+
 /-- `emitText` for each certified calc theorem of the program `n` (`REL_CALC_EMIT`), each text elaborated by `elabLean` as
-    its gate and the state restored; a theorem kept as a Rel row is the reason it was refused (`REL_CALC_KEEP`,
-    `relatorLaws`, and transitive closure over citations and premise siblings). Written to `dir`/`<module>.patch.json`:
+    its gate and the state restored; a theorem kept as a Rel row is the reason it was refused (external importer
+    citations, `relatorLaws`, and transitive closure over citations and premise siblings). Written to `dir`/`<module>.patch.json`:
     for each migrated row the byte range of its `theorem` syntax and the `lean theorem` text replacing it, deletion
     patches for existing `lean theorem X'` superseded by `X`, and `X.rel` → `X'` rewrites in remaining `lean` rows. -/
 def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program)
@@ -2479,11 +2547,11 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
     | .ok text => match ← gate th.t text with
       | some e => why := why.push (th.t, s!"gate: {e.take 600}")
       | none => ok := th.t :: ok
-  -- `REL_CALC_KEEP`: comma-separated theorem names kept as Rel rows (e.g., external Rel citations)
-  let keepEnv := ((← IO.getEnv "REL_CALC_KEEP").getD "").splitOn "," |>.map (·.trimAscii.toString) |>.filter (!·.isEmpty)
-  for x in keepEnv do
-    if ok.contains x then
-      why := why.push (x, "kept by REL_CALC_KEEP (externally cited)")
+  -- theorems cited externally by any module importing this module (`n.proof.x` or `n.x.rel`) stay Rel rows
+  let extCited ← extCitedByImporters (← getMainModule) n
+  for x in ok do
+    if let some mods := extCited[x]? then
+      why := why.push (x, s!"externally cited by {", ".intercalate (mods.toList.map toString)}")
       ok := ok.filter (· != x)
   -- theorems required by `relatorLaws` for non-delegating parametric relators stay Rel rows
   let relators : List (String × List String) := prog.filterMap fun

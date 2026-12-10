@@ -119,6 +119,16 @@ theorem rpair_rprodMap {ε : Type*} (R : Rel γ α) (S : Rel γ β) (T : Rel α 
 
 theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° := ext fun _ _ => Iff.rfl
 
+theorem junc_sumMap_recip (R : Rel α γ) (S : Rel β δ) :
+    (junc (R ≫ inl) (S ≫ inr))° = junc (R° ≫ inl) (S° ≫ inr) := by
+  unfold junc
+  simp only [recip_union, Relation.flip_comp, flip_flip, Relation.comp_assoc]
+
+theorem junc_recip (R : Rel α γ) (S : Rel β γ) :
+    (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) := by
+  unfold junc
+  simp only [recip_union, Relation.flip_comp, flip_flip]
+
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ∘r S) ⊓ T ≤ (R ⊓ (T ∘r S°)) ∘r S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
