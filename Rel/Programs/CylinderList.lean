@@ -97,11 +97,14 @@ rel_program cylinderList where
         _ = (Relation.Comp (β := A.arr.set.El) (@moves.rel A) ((@Lang.ldivDen B.arr B.arr.set A.arr.set (Relation.Comp (β := B.arr.arr.El) (@Lang.memDen B.arr)° (@Lang.elemsDen B.arr)°) (Relation.Comp (β := A.arr.El) (Lang.listRelator.map R0)° (Relation.Comp (β := A.arr.arr.El) (@Lang.memDen A.arr)° (@Lang.elemsDen A.arr)°)) Eq Eq)° ⊓ @Lang.ldivDen A.arr A.arr.set B.arr.set (Relation.Comp (β := A.arr.arr.El) (@Lang.memDen A.arr)° (@Lang.elemsDen A.arr)°) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (Relation.Comp (β := B.arr.arr.El) (@Lang.memDen B.arr)° (@Lang.elemsDen B.arr)°)) Eq Eq) : _root_.Rel (List A.El) { l : List (List B.El) // List.Pairwise (ordVia B.arr.ElK (List B.El)) l }) := by rel_step [moves] rfl
 
     -- `zipF` is lax natural in both places: `zip` is, and `F(R,S)` is `inl`, `inr` composed after `R`, `R×S`
-    lean theorem sumMapJunc' {A B D E G : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel D.El E.El) (R2 : _root_.Rel B.El G.El) (R3 : _root_.Rel E.El G.El) : @«⊕».rel A B D E R0 R1 ≫ Core.Rel.junc R2 R3 = Core.Rel.junc (R0 ≫ R2) (R1 ≫ R3) := calc
-        (@«⊕».rel A B D E R0 R1 ≫ Core.Rel.junc R2 R3 : _root_.Rel (A.El ⊕ D.El) G.El)
-        _ = (Core.Rel.junc (R0 ≫ Core.Rel.inl ≫ Core.Rel.junc R2 R3) (R1 ≫ Core.Rel.inr ≫ Core.Rel.junc R2 R3) : _root_.Rel (A.El ⊕ D.El) G.El) := by rel_step [«⊕»] (juncComp.rel (A := A) (G := B.sum E) (B := D) (H := G) (R0 ≫ Core.Rel.inl) (R1 ≫ Core.Rel.inr) (Core.Rel.junc R2 R3))
-        _ = (Core.Rel.junc (R0 ≫ R2) (R1 ≫ Core.Rel.inr ≫ Core.Rel.junc R2 R3) : _root_.Rel (A.El ⊕ D.El) G.El) := by rel_step [] (inlJunc.rel (A := B) (G := G) (B := E) R2 R3)
-        _ = (Core.Rel.junc (R0 ≫ R2) (R1 ≫ R3) : _root_.Rel (A.El ⊕ D.El) G.El) := by rel_step [] (inrJunc.rel (A := B) (G := G) (B := E) R2 R3)
+    theorem sumMapJunc(R : A ⟶ B, S : D ⟶ E, T : B ⟶ G, U : E ⟶ G) : [R inl, S inr] [T, U] = [R T, S U] := calc
+      [R inl, S inr] [T, U]
+        = := juncComp(R inl, S inr, [T, U])
+      [R inl [T, U], S inr [T, U]]
+        = := inlJunc(T, U)
+      [R T, S inr [T, U]]
+        = := inrJunc(T, U)
+      [R T, S U]
     theorem zipFLax2(R : A ⟶ B, S : D ⟶ E) : F(N(R),N(S)) zipF ⊑ zipF N(F(R,S)) := calc
       F(N(R),N(S)) zipF
         := ≜ zipF
@@ -190,7 +193,7 @@ rel_program cylinderList where
     -- `F(R,S) = [R inl, ⟨π₁R, π₂S⟩ inr]`: the junction absorbs `F(T,U)`, then the two pairs compose into one
     lean theorem lpComp' {A B D E G H : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel D.El E.El) (R2 : _root_.Rel B.El G.El) (R3 : _root_.Rel E.El H.El) : Relation.Comp (β := B.El ⊕ B.El × E.El) (@«⊕».rel A B (A.prod D) (B.prod E) R0 (Core.Rel.rprodMap R0 R1)) (@«⊕».rel B G (B.prod E) (G.prod H) R2 (Core.Rel.rprodMap R2 R3)) = Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap (R0 ≫ R2) (R1 ≫ R3) ≫ Core.Rel.inr) := calc
         (Relation.Comp (β := (B.sum (B.prod E)).El) (@«⊕».rel A B (A.prod D) (B.prod E) R0 (Core.Rel.rprodMap R0 R1)) (@«⊕».rel B G (B.prod E) (G.prod H) R2 (Core.Rel.rprodMap R2 R3)) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El))
-        _ = (Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R0 R1 ≫ Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El)) := by rel_step [«⊕»] (sumMapJunc' (A := A) (B := B) (D := A.prod D) (E := B.prod E) (G := G.sum (G.prod H)) R0 (Core.Rel.rprodMap R0 R1) (R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr))
+        _ = (Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R0 R1 ≫ Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El)) := by rel_step [«⊕»] (sumMapJunc.rel (A := A) (B := B) (D := A.prod D) (E := B.prod E) (G := G.sum (G.prod H)) R0 (Core.Rel.rprodMap R0 R1) (R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr))
         _ = (Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap (R0 ≫ R2) (R1 ≫ R3) ≫ Core.Rel.inr) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El)) := by rel_step [] (pairProdMap.rel (A := A.prod D) (B := B) (C := E) (D := G) (E := H) (Core.Rel.graph Prod.fst ≫ R0) (Core.Rel.graph Prod.snd ≫ R1) R2 R3)
     -- `C(X)` is `F(𝟙,X)` at `A = N(ℕ)`; the fusion calc cites it, because citing `lpComp(𝟙, …, 𝟙, …)` there
     -- times out at `whnf` (200000 heartbeats, measured)
