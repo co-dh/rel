@@ -14,9 +14,6 @@ open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude Rel.Programs.aopS2_30 in
 rel_program aopA6_7 where
-    -- Freyd.Alg.id_le_star, 06-recursive.typ:495
-    -- Freyd.Alg.le_star, 06-recursive.typ:504
-    -- Freyd.Alg.star_trans, 06-recursive.typ:519
     -- Freyd.Alg.preorder_prefixed, 06-recursive.typ:527
     lean theorem preorderPrefixed' {A : Obj} (R0 : _root_.Rel A.El A.El) (R1 : _root_.Rel A.El A.El) (h1 : Eq ≤ R1) (h2 : R1 ≫ R1 ≤ R1) (h3 : R0 ≤ R1) : Eq ⊔ R0 ≫ R1 ≤ R1 := calc
         (Eq ⊔ R0 ≫ R1 : _root_.Rel A.El A.El)
@@ -28,10 +25,6 @@ rel_program aopA6_7 where
             exact sup_le h le_rfl
             done
           | rel_step [] (h1)
-    -- Freyd.Alg.star_le_of_preorder, 06-recursive.typ:531
-    -- Freyd.Alg.star_simulation_step, 09-dynamic.typ:450
-    -- the premise of `starLePrefixed` in `starSimulation`: `B \ (star(C) B)` is a prefixed point of star(A)'s body
-    -- Freyd.Alg.star_simulation, 09-dynamic.typ:450
     -- Freyd.Alg.comp_star_body_le, 10-appendix.typ:470
     lean theorem compStarBodyLe' {E D : Obj} (R0 : _root_.Rel E.El E.El) (R1 : _root_.Rel D.El E.El) (R2 : _root_.Rel D.El D.El) (R3 : _root_.Rel E.El E.El) (h1 : R1 ≫ R0 ≤ R2 ≫ R1) : R1 ≫ (Eq ⊔ R0 ≫ R3) ≤ R1 ⊔ R2 ≫ R1 ≫ R3 := calc
         (R1 ≫ (Eq ⊔ R0 ≫ R3) : _root_.Rel D.El E.El)
@@ -41,8 +34,6 @@ rel_program aopA6_7 where
             (try simp only [Lang.Tm.den, Core.Rel.comp_union, Relation.comp_eq] at h ⊢); exact sup_le_sup_left (by rw [← Relation.comp_assoc, ← Relation.comp_assoc]; exact Lang.comp_le' h le_rfl) _
             done
           | rel_step [] (h1)
-    -- `θ(P,Q) = P ∪ (μX : Q ∪ (X R − P))`, written out; freyd's `theta` is not a prelude definition
-    -- Freyd.Alg.theta_zero_left, 06-recursive.typ:586
     -- Freyd.Alg.theta_zero_right, 06-recursive.typ:595
     lean theorem thetaZeroRight' {A B : Obj} (R0 : _root_.Rel A.El A.El) (R1 : _root_.Rel B.El A.El) : (R1 ⊔ Core.Rel.mu fun X => ⊥ ⊔ X ≫ R0 \ R1) = R1 := calc
         (R1 ⊔ Core.Rel.mu fun X => ⊥ ⊔ X ≫ R0 \ R1 : _root_.Rel B.El A.El)
@@ -53,24 +44,28 @@ rel_program aopA6_7 where
             done
           | rel_step [] (leJoinL.rel (A := B) (B := A) R1 (Core.Rel.mu fun X => ⊥ ⊔ X ≫ R0 \ R1))
 
-    -- `Λ` is partial (a set must be a finite sorted list), so the sets of `R R*` are assumed to exist, as freyd's power allegory has `Λ` total
-    -- Freyd.Alg.Λ_star, 06-recursive.typ:540
     -- `star(R)` at the identity universe is the den's closure `cstar`; every row below cites a `Rel.Lang` closure law through it
     lean theorem starCstar' {A : Obj} (R : _root_.Rel A.El A.El) : prelude.star.rel (𝟙 A.El) R = Rel.Lang.cstar R := by
       delta prelude.star.rel; simp only [Relation.eq_comp]
+    -- Freyd.Alg.id_le_star, 06-recursive.typ:495
     lean theorem idLeStar' {A : Obj} (R : _root_.Rel A.El A.El) : 𝟙 A.El ≤ prelude.star.rel (𝟙 A.El) R := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.id_le_cstar R
+    -- Freyd.Alg.le_star, 06-recursive.typ:504
     lean theorem leStar' {A : Obj} (R : _root_.Rel A.El A.El) : R ≤ prelude.star.rel (𝟙 A.El) R := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.le_cstar R
+    -- Freyd.Alg.star_trans, 06-recursive.typ:519
     lean theorem starTrans' {A : Obj} (R : _root_.Rel A.El A.El) :
         prelude.star.rel (𝟙 A.El) R ≫ prelude.star.rel (𝟙 A.El) R ≤ prelude.star.rel (𝟙 A.El) R := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_trans R
+    -- Freyd.Alg.star_le_of_preorder, 06-recursive.typ:531
     lean theorem starLeOfPreorder' {A : Obj} (R X : _root_.Rel A.El A.El) (h1 : 𝟙 A.El ≤ X) (h2 : X ≫ X ≤ X) (h3 : R ≤ X) :
         prelude.star.rel (𝟙 A.El) R ≤ X := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_le_of_preorder h1 h2 h3
+    -- Freyd.Alg.star_simulation_step, 09-dynamic.typ:450
     lean theorem starSimulationStep' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
         (h : B ≫ A ≤ C ≫ B) : (prelude.star.rel (𝟙 D.El) C ≫ B) ≫ A ≤ prelude.star.rel (𝟙 D.El) C ≫ B := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.cstar_simulation_step h
+    -- the premise of `starLePrefixed` in `starSimulation`: `B \ (star(C) B)` is a prefixed point of star(A)'s body
     lean theorem starSimulationPrefixed' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
         (h : B ≫ A ≤ C ≫ B) :
         𝟙 E.El ⊔ A ≫ Core.Rel.ldiv B (prelude.star.rel (𝟙 D.El) C ≫ B) ≤ Core.Rel.ldiv B (prelude.star.rel (𝟙 D.El) C ≫ B) := by
@@ -79,12 +74,17 @@ rel_program aopA6_7 where
       · exact fun a b hB => ⟨a, Rel.Lang.id_le_cstar C a a rfl, hB⟩
       · refine (Core.Rel.comp_mono le_rfl ((Core.Rel.galois_ldiv _ _ _).2 le_rfl)).trans ?_
         rw [← Relation.comp_assoc]; exact Core.Rel.comp_mono (Rel.Lang.comp_cstar_le C) le_rfl
+    -- Freyd.Alg.star_simulation, 09-dynamic.typ:450
     lean theorem starSimulation' {D E : Obj} (A : _root_.Rel E.El E.El) (B : _root_.Rel D.El E.El) (C : _root_.Rel D.El D.El)
         (h : B ≫ A ≤ C ≫ B) : B ≫ prelude.star.rel (𝟙 E.El) A ≤ prelude.star.rel (𝟙 D.El) C ≫ B := by
       rw [aopA6_7.starCstar', aopA6_7.starCstar']; exact Rel.Lang.cstar_simulation h
+    -- `θ(P,Q) = P ∪ (μX : Q ∪ (X R − P))`, written out; freyd's `theta` is not a prelude definition
+    -- Freyd.Alg.theta_zero_left, 06-recursive.typ:586
     lean theorem thetaZeroLeft' {A B : Obj} (R : _root_.Rel A.El A.El) (S : _root_.Rel B.El A.El) :
         ⊥ ⊔ Core.Rel.mu (fun X => S ⊔ (X ≫ R) \ ⊥) = S ≫ prelude.star.rel (𝟙 A.El) R := by
       rw [aopA6_7.starCstar']; exact Rel.Lang.theta_zero_left R S
+    -- `Λ` is partial (a set must be a finite sorted list), so the sets of `R R*` are assumed to exist, as freyd's power allegory has `Λ` total
+    -- Freyd.Alg.Λ_star, 06-recursive.typ:540
     lean theorem lamStar' {A : Obj} (R : _root_.Rel A.El A.El)
         (h : dom (Rel.Lang.lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
         Rel.Lang.lamDen (prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen° =
