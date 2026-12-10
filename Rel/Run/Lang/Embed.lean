@@ -1273,6 +1273,20 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
     let law := law.replace fun | .mvar v => (ms.findIdx? (· == v)).bind (os[·]?) | _ => none
     return (← tacStepAt m rg law expected isEq os (ms.map .mvar)).map fun (p, how) => (p, s!"{how} stepread {hbStep}")
 
+/-- `forallTelescope` of a calc theorem's goal, its first `n` binders (`goalOf`'s `σ`, `ρ`) at one fvar per binder name
+    for every theorem: a `DenMemo` kept across a program's theorems (`tm`) then reads a term once, where a fresh `ρ` per
+    theorem missed its simp cache on every term the theorems share (Y9: stepread was mostly a theorem's first step). -/
+def calcTelescope {α} (goal : Lean.Expr) (n : Nat) (k : Array Lean.Expr → TermElabM α) : TermElabM α :=
+  go n goal #[]
+where
+  go : Nat → Lean.Expr → Array Lean.Expr → TermElabM α
+    | 0, ty, xs => Meta.forallTelescope ty fun ys _ => k (xs ++ ys)
+    | i + 1, ty, xs => do
+      let .forallE nm d b bi := ty | throwError "rel_program: a calc goal has {i + 1} binders fewer than its σ and ρ: {ty}"
+      let id : FVarId := ⟨`_relCalc ++ nm⟩
+      Meta.withExistingLocalDecls [.cdecl (← getLCtx).numIndices id nm d bi .default] do
+        go i (b.instantiate1 (.fvar id)) (xs.push (.fvar id))
+
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
     of its steps, `n.proof.t`: a `≜ m` step compares denotations after expansion, using registered equations for fused
     rows if needed. A step citing a theorem uses that theorem's own `….proof.m`. A chain with a `⊑` step
@@ -1303,9 +1317,9 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
   let goal ← goalOf m.inst cert.statement cert.premises cert.ph
   let generic := !cert.ph.isEmpty
   -- a step that does not hold is the reason the theorem is listed, never an error of the program
-  let value : Except String Lean.Expr ← Meta.forallTelescope goal fun args _ => do
+  let arity := if generic then 2 else 1
+  let value : Except String Lean.Expr ← calcTelescope goal arity fun args => do
     let σ := if generic then args[0]? else none
-    let arity := if generic then 2 else 1
     let some ρ := args[arity - 1]? | throwError "rel_program: theorem {t} has no valuation binder"
     let premises := args.extract arity args.size
     -- an object variable no side of the statement, a premise or a step names, only a citation's argument (`inl :
