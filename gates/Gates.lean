@@ -89,24 +89,25 @@ partial def pointwise (e : Expr) : MetaM Bool := do
   | .proj _ _ b => pointwise b
   | _ => return false
 
-/-- The compiled code `n` runs, transitively, each callee mapped to the caller that first reached it (`n ↦ n`). It
-    reads the IR, the code the compiler emitted: an `@[extern]` declaration is a call with no Lean body, an
-    `@[implemented_by]` one its implementation, and a proof or a type is not there at all. -/
-partial def irReach (env : Environment) (leaf : Name → Bool) (n : Name) : Std.HashMap Name Name :=
-  go (({} : Std.HashMap Name Name).insert n n) [n]
+/-- The compiled code `n` runs, transitively, each callee mapped to every expanded caller that calls it, the one that
+    first reached it first (`n ↦ #[n]`). It reads the IR, the code the compiler emitted: an `@[extern]` declaration is a
+    call with no Lean body, an `@[implemented_by]` one its implementation, and a proof or a type is not there at all. -/
+partial def irReach (env : Environment) (leaf : Name → Bool) (n : Name) : Std.HashMap Name (Array Name) :=
+  go (({} : Std.HashMap Name (Array Name)).insert n #[n]) [n]
 where
-  go (seen : Std.HashMap Name Name) : List Name → Std.HashMap Name Name
+  go (seen : Std.HashMap Name (Array Name)) : List Name → Std.HashMap Name (Array Name)
     | [] => seen
     | c :: cs => match IR.findEnvDecl env c with
       -- a `leaf` other than the root is reached and reported, never expanded: its own reads are its entry's business
       | some d => if c != n && leaf c then go seen cs else
-        let new := (IR.collectUsedDecls env [d]).toList.filter (!seen.contains ·)
-        go (new.foldl (fun s x => s.insert x c) seen) (new ++ cs)
+        let used := (IR.collectUsedDecls env [d]).toList
+        -- every edge, a seen callee's too: which callers name a reader decides whether it counts, not walk order
+        go (used.foldl (fun s x => s.alter x fun ps => some ((ps.getD #[]).push c)) seen) (used.filter (!seen.contains ·) ++ cs)
       | none => go seen cs
 
-/-- The call chain from the root of `r` to `t`, root first. -/
-partial def chain (r : Std.HashMap Name Name) (t : Name) (acc : List Name := []) : List Name :=
-  match r.get? t with
+/-- The call chain from the root of `r` to `t` through the first caller of each, root first. -/
+partial def chain (r : Std.HashMap Name (Array Name)) (t : Name) (acc : List Name := []) : List Name :=
+  match (r.get? t).bind (·[0]?) with
   | some p => if p == t then t :: acc else chain r p (t :: acc)
   | none => t :: acc
 
@@ -130,8 +131,9 @@ def irGate (env : Environment) (ds : Array Name) (mods : Array Name) (gate : Str
   let bad := compiled.filterMap fun n =>
     let r := irReach env (fun c => !pkg c || cand.contains c) n
     -- a library reader counts when package code names it; `List.flatMapTR.go._at_.Rel…` is the library's own List→Array
-    -- plumbing, which the package did not write
-    (r.keys.find? fun c => readers.any (·.isPrefixOf c) && (c.getRoot == `Rel || (r[c]?).any (·.getRoot == `Rel))).map fun t => (n, chain r t)
+    -- plumbing, which the package did not write; any package caller counts, the chain runs through it
+    (r.toList.findSome? fun (c, ps) => if !readers.any (·.isPrefixOf c) then none
+      else if c.getRoot == `Rel then some (chain r c) else (ps.find? (·.getRoot == `Rel)).map (chain r · ++ [c])).map (n, ·)
   for (n, p) in bad do IO.println n; IO.eprintln s!"{n}: {" → ".intercalate (p.map toString)}"
   IO.eprintln s!"gates {gate}: {bad.size} of {compiled.size} compiled declarations of {mods.size} modules reach {readers}"
   return 0
