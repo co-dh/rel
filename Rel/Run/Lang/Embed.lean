@@ -2675,13 +2675,37 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
           else pure (.error s!"{c}: unexpected axioms or missing declaration: {ax}")
     set st
     return r
+  -- does the hand-written `l` (`X'`) specialise to `X.rel`: its conclusion unifies with `X.rel`'s, each premise by a
+  -- hypothesis of `X.rel`; elaborated in a saved state, as `define` elaborates it after this
+  let specialises (x : String) (l : Syntax) : CommandElabM Bool := do
+    let st ← get
+    let c ← withScope (fun s => { s with opts := s.opts.setBool `Elab.async false }) (elabLean n ns os l)
+    let r ← liftTermElabM do
+      let t' := (← getConstInfo c).type
+      Meta.forallTelescope (← getConstInfo ((n.str x).str "rel")).type fun hs goal => do
+        let (ms, _, concl) ← Meta.forallMetaTelescope t'
+        unless ← Meta.isDefEq concl goal do return false
+        for m in ms do
+          let ty ← instantiateMVars (← Meta.inferType m)
+          if (← m.mvarId!.isAssigned) || !(← Meta.isProp ty) then continue
+          let some h ← hs.findM? fun h => do Meta.isDefEq (← Meta.inferType h) ty | return false
+          m.mvarId!.assign h
+        return true
+    set st
+    return r
   let mut why : Array (String × String) := #[]
   let mut ok : List String := []
+  let mut used : List String := []
   let mut lawRows : List (String × Expand.LawRow) := []
   let mut qualify : Std.HashSet String := {}
   let qualified {α : Type} (a : CommandElabM α) : CommandElabM α :=
     withScope (fun sc => { sc with opts := (sc.opts.setBool `pp.fullNames true).setBool `pp.fieldNotation false }) a
   for th in ths do
+    -- a hand-written `X'` is never overwritten: `X` goes in its favour when it specialises, else stays a Rel row
+    if let some l := leans.find? (·[1][1][1][0].getId == Name.mkSimple s!"{th.t}'") then
+      if ← specialises th.t l then used := th.t :: used
+      else why := why.push (th.t, s!"hand-written {th.t}' does not specialise to {th.t}.rel")
+      continue
     if prog.any (fun
       | .«theorem» _ t _ _ _ _ (some _) .. => t == th.t
       | _ => false) then
@@ -2709,11 +2733,12 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
       if let some row := law then lawRows := (th.t, row) :: lawRows
   -- theorems cited externally by any module importing this module (`n.proof.x` or `n.x.rel`) stay Rel rows
   let rewriteImporters := (← IO.getEnv "REL_CALC_EMIT_IMPORTERS") == some "1"
-  let extCited ← if ok.isEmpty then pure {} else extCitedByImporters (← getMainModule) n ths rewriteImporters
-  for x in ok do
+  let extCited ← if ok.isEmpty && used.isEmpty then pure {} else
+    extCitedByImporters (← getMainModule) n ths rewriteImporters
+  for x in ok ++ used do
     if let some mods := extCited[x]? then
       why := why.push (x, s!"externally cited by {", ".intercalate (mods.toList.map toString)}")
-      ok := ok.filter (· != x)
+      ok := ok.filter (· != x); used := used.filter (· != x)
   -- theorems required by `relatorLaws` for non-delegating parametric relators stay Rel rows
   let relators : List (String × List String) := prog.filterMap fun
     | .defn _ g ps b _ => do
@@ -2729,7 +2754,7 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
   let mut progCurr := prog
   let mut evidence := ((Expand.relatorEvidence.getState env).find? n).getD []
   let mut relDrop : List String := []
-  for x in ok do
+  for x in ok ++ used do
     let prog' := progCurr.filter fun | .«theorem» _ nm .. => nm != x | _ => true
     let evidence' := (lawRows.lookup x).toList ++ evidence
     let missing := relators.flatMap fun (g, xs) => Expand.relatorLaws env₀ prog' g xs evidence'
@@ -2743,7 +2768,7 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
     else
       progCurr := prog'
       evidence := evidence'
-  ok := ok.filter (!relDrop.contains ·)
+  ok := ok.filter (!relDrop.contains ·); used := used.filter (!relDrop.contains ·)
   -- a theorem a Rel row that stays cites (directly or as a premise sibling) keeps its Rel row
   let cites (th : EmitThm) (c : Name) := th.steps.any fun s =>
     s.law == some c || s.prems.any fun | .sib l .. => l == c | _ => false
@@ -2797,34 +2822,35 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
         ("prog", n.toString), ("thm", th.t), ("kind", "replace"),
         ("start", a.byteIdx), ("stop", z.byteIdx),
         ("text", "\n    ".intercalate (("lean " ++ text).splitOn "\n"))]
-  -- remove existing `lean theorem X'` superseded by a migrated `X`
-  let mut deletedLean : Array Bool := #[]
-  for l in leans do
-    let id := l[1][1][1][0].getId
-    let isDel := ok.any fun x => id == Name.mkSimple s!"{x}'"
-    deletedLean := deletedLean.push isDel
-    if isDel then
-      if let (some a, some z) := (l.getPos?, l.getTailPos?) then
-        patches := patches.push <| Json.mkObj [
-          ("thm", s!"{id} (replaced)"), ("kind", "delete"),
-          ("start", a.byteIdx), ("stop", z.byteIdx), ("text", "")]
   -- a remaining `lean` row citing a replaced `X` by `X.rel` cites `X'`
   let rec idents : Syntax → Array Syntax
     | s@(.ident ..) => #[s]
     | .node _ _ as => as.flatMap idents
     | _ => #[]
-  for (l, isDel) in leans.zip deletedLean do
-    if isDel then continue
+  let mut leanCited : NameSet := {}
+  for l in leans do
     for i in idents l do
       let resolved ← withScope sc <| liftTermElabM do
         try some <$> resolveGlobalConstNoOverload i
         catch _ => pure none
       if let some c := resolved then
+        leanCited := leanCited.insert c
         if let some newNm := rename c then
           if let (some a, some z) := (i.getPos?, i.getTailPos?) then
             patches := patches.push <| Json.mkObj [
               ("thm", c.toString), ("kind", "rewrite"),
               ("start", a.byteIdx), ("stop", z.byteIdx), ("text", newNm)]
+  -- `X` gives way to its hand-written `X'` only when nothing cites `X`: a citation's arguments follow `X.rel`
+  for th in ths do
+    unless used.contains th.t do continue
+    let c := (n.str th.t).str "rel"
+    if ths.any (cites · c) || leanCited.contains c || leanCited.contains ((n ++ `proof).str th.t) then
+      why := why.push (th.t, s!"{th.t}' specialises to it, but {th.t} is cited"); continue
+    let some row := rows.find? fun s => s.getKind == ``sTheorem && (fm.toPosition (s.getPos?.getD 0)).line == th.p.line
+      | why := why.push (th.t, s!"no `theorem` syntax at {th.p}"); continue
+    let (some a, some z) := (row.getPos?, row.getTailPos?) | continue
+    patches := patches.push <| Json.mkObj [("prog", n.toString), ("thm", th.t), ("kind", "delete"),
+      ("start", a.byteIdx), ("stop", z.byteIdx), ("text", "")]
   let file := s!"{dir}/{(← getMainModule)}.patch.json"
   let allPatches := modulePatches.getState (← getEnv) ++ patches
   modifyEnv (modulePatches.setState · allPatches)
