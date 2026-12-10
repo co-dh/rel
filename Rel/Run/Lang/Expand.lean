@@ -267,9 +267,10 @@ def idxVar (i : Nat) : String := s!"ι#{i}"
     `seg`): `c` itself when every argument is closed and no variable is either. -/
 def formKey (c : Lean.Name) (fs : List Form) (nb : List (Bool × Bool) := []) : Lean.Name :=
   let k := if fs.all (· == (none, none)) then c
-    else fs.foldl (fun k (t, i) => .num k ((match t with | none => 0 | some false => 1 | some true => 2) +
-      3 * (match i with | some i => i + 1 | none => 0))) (c ++ `form)
-  if nb.any (fun (u, s) => u || s) then nb.foldl (fun k (u, s) => .num k (u.toNat + 2 * s.toNat)) (k ++ `num) else k
+    else fs.foldl (fun k (t, i) => k.str (toString ((match t with | none => 0 | some false => 1 | some true => 2) +
+      3 * (match i with | some i => i + 1 | none => 0)))) (c ++ `form)
+  -- string components, not `.num`: Lean source names `all.num.«2»`, where a numeric component parses as a projection
+  if nb.any (fun (u, s) => u || s) then nb.foldl (fun k (u, s) => k.str (toString (u.toNat + 2 * s.toNat))) (k ++ `num) else k
 
 /-- What a call reads of the constant `o` (`Sig`): the universes its body reads. -/
 def sigOf (o : Once) : Sig :=

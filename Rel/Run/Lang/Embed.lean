@@ -1706,35 +1706,11 @@ def addThm (n : Name) (xs : Array Lean.Expr) (ty v : Lean.Expr) : MetaM Unit := 
   let (ty, v) := (← Meta.mkForallFVars xs ty, ← Meta.mkLambdaFVars xs v)
   withExporting <| addDecl (.thmDecl { name := n, levelParams := [], type := ty, value := v })
 
-private initialize printableRels : SimplePersistentEnvExtension (Name × Name) (NameMap Name) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := fun m (n, alias) => m.insert n alias
-    addImportedFn := fun as => as.foldl (fun m a => a.foldl (fun m (n, alias) => m.insert n alias) m) {} }
-
-private def printableName : Name → Name
-  | .anonymous => .anonymous
-  | .str p s => .str (printableName p) s
-  | .num p i => .str (printableName p) (toString i)
-
 /-- The definition `n := v` (of type `ty`, else `v`'s), exported, not compiled: a relation is a proposition-valued
     function. -/
 def addRelDef (n : Name) (v : Lean.Expr) (hints : ReducibilityHints) (ty? : Option Lean.Expr := none) : MetaM Unit := do
   let ty ← ty?.getDM (Meta.inferType v)
   withExporting <| addDecl (.defnDecl { name := n, levelParams := [], type := ty, value := v, hints, safety := .safe })
-  -- The parser reads a numeric component as a projection. Give specialised denotations a
-  -- declaration with identifier components for the Lean source that refers to them.
-  let plain := printableName n
-  if plain != n then
-    let env ← getEnv
-    let mut alias := plain
-    let mut i := 0
-    while env.contains alias do
-      i := i + 1
-      alias := plain.appendAfter s!"_{i}"
-    withExporting <| addDecl (.defnDecl {
-      name := alias, levelParams := [], type := ty, value := mkConst n, hints := .abbrev, safety := .safe })
-    setReducibilityStatus alias .reducible
-    modifyEnv (printableRels.addEntry · (n, alias))
 
 /-- `c_mono : R ≤ R' → … → c.rel X R ≤ c.rel X R'`, `@[gcongr]`, by `gcongr` on `c.rel`'s body `e` (at `xs`, `rs`); the
     reason it is not proved, else. Stated on `c.rel`, so a caller's `gcongr` composes through it. -/
@@ -2159,13 +2135,15 @@ def leanScope (n ns : Name) (os : List OpenDecl) : CommandElabM (Scope → Scope
   return fun sc => { sc with currNamespace := ns, openDecls := opens }
 
 /-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
-    theorem `n.t` in `leanScope`. Declared as `_root_.n.t`, since inside the namespace `n` a name would read as its `Decl`. -/
-def elabLean (n ns : Name) (os : List OpenDecl) (s : Syntax) : CommandElabM Unit := do
+    theorem `n.t` in `leanScope`, and returns `n.t`. Declared as `_root_.n.t`, since inside the namespace `n` a name
+    would read as its `Decl`. -/
+def elabLean (n ns : Name) (os : List OpenDecl) (s : Syntax) : CommandElabM Name := do
   let d := s[1]
   unless d[1].getKind == ``Parser.Command.theorem do throwErrorAt d "a program states a Lean `theorem` only"
   let id := d[1][1][0]
   let d := d.setArg 1 (d[1].setArg 1 (d[1][1].setArg 0 (mkIdentFrom id (`_root_ ++ n ++ id.getId))))
   withScope (← leanScope n ns os) (elabCommand d)
+  return n ++ id.getId
 
 private partial def projectLawRel (params : List (Lean.Expr × String))
     (heads : NameMap (String × Nat)) (e : Lean.Expr) : MetaM (Option Lang.Expr) := do
@@ -2214,7 +2192,7 @@ private def projectLawSide (params : List (Lean.Expr × String)) (heads : NameMa
 
 /-- Read a relator law from a kernel-checked theorem type. Its parameters are quantified relations
     and its definition heads are registered denotations. -/
-private def coreLawRow (n c : Name) : MetaM (Option Expand.LawRow) := do
+private def lawRow? (n c : Name) : MetaM (Option Expand.LawRow) := Core.withCurrHeartbeats do
   let env ← getEnv
   let some (.thmInfo info) := env.find? c | return none
   let reg := Expand.relRegistry.getState env
@@ -2247,8 +2225,6 @@ private def coreLawRow (n c : Name) : MetaM (Option Expand.LawRow) := do
         return none
     return some ⟨names.map (·.2), left, right, eq, hyps.reverse⟩
 
-private def lawRow? (n c : Name) : TermElabM (Option Expand.LawRow) :=
-  tryCatchRuntimeEx (Core.withCurrHeartbeats (coreLawRow n c)) fun _ => pure none
 
 /-- Format an identifier with Lean's pretty-printer so guillemet names (`«nilF#0»`, `«⊕»`) keep their quotes. -/
 def ppIdent (nm : Name) : MetaM String :=
@@ -2485,10 +2461,7 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
     instantiateMVars r'.expr
   let pp (e : Lean.Expr) : TermElabM String :=
     withOptions (fun o => (((o.setBool `pp.analyze true).setBool `pp.proofs true).setBool `pp.deepTerms true).set `pp.maxSteps (100000 : Nat)) do
-      let aliases := printableRels.getState (← getEnv)
-      let e ← markImpObj (e.replace fun
-        | .const c ls => (aliases.find? c).map fun alias => .const alias ls
-        | _ => none)
+      let e ← markImpObj e
       return (← PrettyPrinter.ppExpr e).pretty 100000
   let stmt ← normRelTy (← fin stmt)
   let prems ← prems.mapM fun p => do normRelTy (← fin p)
@@ -2691,17 +2664,17 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
       | .error e => pure (.error s!"parse: {e}")
       | .ok d => do
         modify fun s => { s with messages := {} }
-        let r ← try withScope (fun s => { s with opts := s.opts.setBool `Elab.async false }) (elabLean n ns os (.node .none ``sLean #[.missing, d])); pure none
-          catch e => pure (some (← e.toMessageData.toString))
-        let c := n ++ Name.mkSimple s!"{th}'"
-        let ax ← if (← getEnv).contains c then liftCoreM (collectAxioms c) else pure #[]
+        let r ← try .ok <$> withScope (fun s => { s with opts := s.opts.setBool `Elab.async false })
+            (elabLean n ns os (.node .none ``sLean #[.missing, d]))
+          catch e => pure (.error (← e.toMessageData.toString))
         match r, (← get).messages.toList.filter (·.severity == .error) with
-        | some e, _ => pure (.error e)
-        | none, e :: _ => pure (.error (← e.data.toString))
-        | none, [] =>
+        | .error e, _ => pure (.error e)
+        | .ok _, e :: _ => pure (.error (← e.data.toString))
+        | .ok c, [] =>
+          let ax ← if (← getEnv).contains c then liftCoreM (collectAxioms c) else pure #[]
           if ax.all (#[``propext, ``Classical.choice, ``Quot.sound].contains ·) && (← getEnv).contains c then
             .ok <$> liftTermElabM (lawRow? n c)
-          else pure (.error s!"unexpected axioms or missing declaration: {ax}")
+          else pure (.error s!"{c}: unexpected axioms or missing declaration: {ax}")
     set st
     return r
   let mut why : Array (String × String) := #[]
@@ -2920,12 +2893,11 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     if let (some e, some dir) := (emit, emitDir) then emitPatches stx n ns os leans prog (← e.get) dir
   let obligations ← pending.elim (pure #[]) (·.get)
   if obligations.isEmpty then
-    for s in leans do elabLean n ns os s
+    for s in leans do discard <| elabLean n ns os s
   else
     let mut evidence := []
     for s in leans do
-      withScope (fun sc => { sc with opts := sc.opts.setBool `Elab.async false }) (elabLean n ns os s)
-      let c := n ++ s[1][1][1][0].getId
+      let c ← withScope (fun sc => { sc with opts := sc.opts.setBool `Elab.async false }) (elabLean n ns os s)
       if let some row ← liftTermElabM (lawRow? n c) then
         let axioms ← liftCoreM (collectAxioms c)
         unless axioms.contains ``sorryAx do evidence := row :: evidence
