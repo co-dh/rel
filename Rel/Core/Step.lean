@@ -51,18 +51,35 @@ macro "rel_close" h:ident : tactic =>
 macro "rel_try" "[" s:ident,* "]" t:term : tactic =>
   `(tactic| (have h := $t; (try simp only [$[$s:ident],*] at h); rel_close h))
 
-/-- Unfold `[ds,*]` (`delta` for defs, `simp only` for locals/lemmas), normalise with `rel_recip` and `rel_norm` on
-    goal and `L`, and try `L` in `rel_step`'s fixed order (`def`/`rfl`, `law`, `conv`, `law·Z`, `conv·Z`), each for `=`
-    then `⊑`. -/
+/-- Unfold any one identifier from `[ds,*]` once in goal (`fail` when none applies). -/
+syntax "rel_unfold_step" "[" ident,* "]" : tactic
+macro_rules
+  | `(tactic| rel_unfold_step []) => `(tactic| fail)
+  | `(tactic| rel_unfold_step [$d:ident]) => `(tactic| delta $d:ident)
+  | `(tactic| rel_unfold_step [$d:ident, $ds:ident,*]) =>
+    `(tactic| first | delta $d:ident | rel_unfold_step [$ds,*])
+
+/-- Unfold any one identifier from `[ds,*]` once inside hypothesis `h` (`fail` when none applies). -/
+syntax "rel_unfold_at_step" "[" ident,* "]" ident : tactic
+macro_rules
+  | `(tactic| rel_unfold_at_step [] $_:ident) => `(tactic| fail)
+  | `(tactic| rel_unfold_at_step [$d:ident] $h:ident) =>
+    `(tactic| first | delta $d:ident at $h:ident | unfold $d:ident at $h:ident)
+  | `(tactic| rel_unfold_at_step [$d:ident, $ds:ident,*] $h:ident) =>
+    `(tactic| first | delta $d:ident at $h:ident | unfold $d:ident at $h:ident | rel_unfold_at_step [$ds,*] $h)
+
+/-- Unfold `[ds,*]` (`delta` to a fixpoint for defs, `simp only` for locals/lemmas), normalise with `rel_recip` and
+    `rel_norm` on goal and `L`, and try `L` in `rel_step`'s fixed order (`def`/`rfl`, `law`, `conv`, `law·Z`, `conv·Z`,
+    `Z·law`, `Z·conv`), each for `=` then `⊑`. -/
 macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
   `(tactic| (
-    $[try delta $ds:ident]*
+    (try repeat rel_unfold_step [$ds,*])
     $[try simp only [$ds:ident]]*
     (try simp only [rel_recip, rel_norm])
     first
       | rel_fin
       | (have h := $L
-         $[try unfold $ds:ident at h]*
+         (try repeat rel_unfold_at_step [$ds,*] h)
          $[try simp only [$ds:ident] at h]*
          (try simp only [rel_recip, rel_norm] at h)
          first
@@ -74,6 +91,11 @@ macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
            | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) (congrArg flip h)
            | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel _ δ) =>
                Rel.Core.Rel.comp_mono (Rel.Core.Rel.recip_mono h) (le_refl Z)
+           | rel_try [rel_norm] fun {δ} (Z : _root_.Rel δ _) => congrArg (Relation.Comp Z ·) h
+           | rel_try [rel_norm] fun {δ} (Z : _root_.Rel δ _) => Rel.Core.Rel.comp_mono (le_refl Z) h
+           | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel δ _) => congrArg (Relation.Comp Z ·) (congrArg flip h)
+           | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel δ _) =>
+               Rel.Core.Rel.comp_mono (le_refl Z) (Rel.Core.Rel.recip_mono h)
            | (have hf := congrArg flip h
               (try simp only [rel_recip, rel_norm] at hf)
               have hZ := fun {δ : Type} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) h
