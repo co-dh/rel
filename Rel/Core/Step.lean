@@ -15,29 +15,40 @@ attribute [rel_recip]
   Rel.Core.Rel.rpair_proj_recip Rel.Core.Rel.rpair_fst_recip
   Rel.Core.Rel.rpair_snd_recip Rel.Core.Rel.rprodMap_recip
 
-/-- Close a normalised Rel `calc` goal with `h`, trying `=`, `←`, then `⊑` (`grw +useKAbstract`) in `Rel.Lang.Embed.tacStepAt`'s order so partial rewrites backtrack. -/
-macro "rel_close" h:ident : tactic =>
-  `(tactic| (
-    first
-      | (rw [$h:ident]; (try simp only [rel_norm]); first | done | (rfl; done) | (exact le_refl _; done))
-      | (rw [← $h:ident]; (try simp only [rel_norm]); first | done | (rfl; done) | (exact le_refl _; done))
-      | (grw +useKAbstract [$h:ident]; (try simp only [rel_norm]); first | done | (rfl; done) | (exact le_refl _; done))))
+/-- What is left of a Rel `calc` goal, normalised by `rel_norm`, closed as `tacStepAt`'s `closeNorm` does: solved, or
+    two sides equal (`rfl` for `=`, `le_refl` for `⊑`). -/
+macro "rel_fin" : tactic =>
+  `(tactic| ((try simp only [rel_norm]); first | done | (rfl; done) | (exact le_refl _; done)))
 
-/-- Unfold `[ds,*]` (`delta` for defs, `simp only` for locals/lemmas), normalise with `rel_norm`, and try `L` in `Rel.Lang.Embed.tacStepAt`'s fixed order (`def`/`rfl`, `law`, `conv`, `law·Z`, `conv·Z`) via `rel_close`. -/
+/-- Close a normalised Rel `calc` goal with `h`, trying `=`, `←`, then `⊑` (`grw +useKAbstract`) in
+    `Rel.Lang.Embed.tacStepAt`'s order; each rewrite carries its own `rel_fin` so a partial rewrite backtracks. -/
+macro "rel_close" h:ident : tactic =>
+  `(tactic| first
+      | (rw [$h:ident]; rel_fin)
+      | (rw [← $h:ident]; rel_fin)
+      | (grw +useKAbstract [$h:ident]; rel_fin))
+
+/-- `t`, a variant of a step's law, read by `simp only [s,*]` and closed by `rel_close`. -/
+macro "rel_try" "[" s:ident,* "]" t:term : tactic =>
+  `(tactic| (have h := $t; (try simp only [$[$s:ident],*] at h); rel_close h))
+
+/-- Unfold `[ds,*]` (`delta` for defs, `simp only` for locals/lemmas), normalise with `rel_norm`, and try `L` in
+    `Rel.Lang.Embed.tacStepAt`'s fixed order (`def`/`rfl`, `law`, `conv`, `law·Z`, `conv·Z`), each for `=` then `⊑`. -/
 macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
   `(tactic| (
     $[try delta $ds:ident]*
     $[try simp only [$ds:ident]]*
     (try simp only [rel_norm])
     first
-      | (first | done | (rfl; done) | (exact le_refl _; done))
+      | rel_fin
       | (have h := $L
          (try simp only [rel_norm] at h)
          first
            | rel_close h
-           | (have hc := congrArg flip h; (try simp only [rel_recip, rel_norm] at hc); rel_close hc)
-           | (have hc := Rel.Core.Rel.recip_mono h; (try simp only [rel_recip, rel_norm] at hc); rel_close hc)
-           | (have hz {δ} (Z : _root_.Rel _ δ) := congrArg (Relation.Comp · Z) h; (try simp only [rel_norm] at hz); rel_close hz)
-           | (have hz {δ} (Z : _root_.Rel _ δ) := Rel.Core.Rel.comp_mono h (le_refl Z); (try simp only [rel_norm] at hz); rel_close hz)
-           | (have hcz {δ} (Z : _root_.Rel _ δ) := congrArg (Relation.Comp · Z) (congrArg flip h); (try simp only [rel_recip, rel_norm] at hcz); rel_close hcz)
-           | (have hcz {δ} (Z : _root_.Rel _ δ) := Rel.Core.Rel.comp_mono (Rel.Core.Rel.recip_mono h) (le_refl Z); (try simp only [rel_recip, rel_norm] at hcz); rel_close hcz))))
+           | rel_try [rel_recip, rel_norm] congrArg flip h
+           | rel_try [rel_recip, rel_norm] Rel.Core.Rel.recip_mono h
+           | rel_try [rel_norm] fun {δ} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) h
+           | rel_try [rel_norm] fun {δ} (Z : _root_.Rel _ δ) => Rel.Core.Rel.comp_mono h (le_refl Z)
+           | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) (congrArg flip h)
+           | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel _ δ) =>
+               Rel.Core.Rel.comp_mono (Rel.Core.Rel.recip_mono h) (le_refl Z))))
