@@ -87,4 +87,13 @@ macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
            | rel_try [rel_norm] fun {δ} (Z : _root_.Rel _ δ) => Rel.Core.Rel.comp_mono h (le_refl Z)
            | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) (congrArg flip h)
            | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel _ δ) =>
-               Rel.Core.Rel.comp_mono (Rel.Core.Rel.recip_mono h) (le_refl Z))))
+               Rel.Core.Rel.comp_mono (Rel.Core.Rel.recip_mono h) (le_refl Z)
+           | (have hf := congrArg flip h
+              (try simp only [rel_recip, rel_norm] at hf)
+              have hZ := fun {δ : Type} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) h
+              (try simp only [rel_norm] at hZ)
+              have hfZ := fun {δ : Type} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) hf
+              (try simp only [rel_recip, rel_norm] at hfZ)
+              first
+                | ((try rw [h]); (try rw [hf]); (try rw [hZ]); (try rw [hfZ]); rel_fin)
+                | ((try rw [← h]); (try rw [← hf]); (try rw [← hZ]); (try rw [← hfZ]); rel_fin)))))
