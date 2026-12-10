@@ -116,18 +116,19 @@ def listBan : List Name := [`Array.toList, `ByteArray.toList, `List.range, `Rel.
 /-- The gate "no compiled declaration of the modules reaches a reader of `readers`" (`listban`): every
     declaration with compiled code whose IR, transitively (`irReach`), calls a reader (name prefix, so `List.range.loop`
     counts), with the call chain on stderr. An `@[extern]` declaration's Lean body is a specification, not compiled code,
-    so a reader only a spec or a theorem mentions is not reached; a callee outside the package is a leaf. A name of `<gate>-allow.txt` (read from the cwd) is a
-    leaf of the walk: a declaration is flagged only when a path to a reader passes through no allowlisted name, so an
-    allowlisted entry is flagged too while its own body needs it; `make <gate>` then fails on a listed name that is not
-    printed (stale or no longer compiled). -/
+    so a reader only a spec or a theorem mentions is not reached; a callee outside the package is a leaf. Every other
+    candidate (`compiled`) is a leaf too, so a declaration is flagged exactly when its OWN body needs a reader. That set
+    `V` is the unique `L` with "flagged ⟺ reaches a reader through no other member of `L`": the LAST candidate on a path
+    to a reader reads through none, so it is in `V`. So the output does not depend on `<gate>-allow.txt`, and
+    `make <gate>-allow` copying it is a fixed point of `make <gate>`. -/
 def irGate (env : Environment) (ds : Array Name) (mods : Array Name) (gate : String) (readers : List Name) : IO UInt32 := do
-  let allow := (← IO.FS.readFile s!"{gate}-allow.txt").splitOn "\n" |>.filter (· ≠ "") |> Std.HashSet.ofList
   let compiled := ds.filter fun n => written env n && (IR.findEnvDecl env n).isSome
+  let cand := Std.HashSet.ofArray compiled
   -- the package's own compiled code, specialisations (`List.mapTR.go._at_.Rel…`) and lambdas included; a callee of Init, Std
   -- or Lean is a leaf, because what `Nat.repr` or `Lean.Syntax` read inside the library is not a choice of this package
   let pkg (c : Name) := (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (·.getRoot == `Rel)
   let bad := compiled.filterMap fun n =>
-    let r := irReach env (fun c => !pkg c || allow.contains c.toString) n
+    let r := irReach env (fun c => !pkg c || cand.contains c) n
     -- a library reader counts when package code names it; `List.flatMapTR.go._at_.Rel…` is the library's own List→Array
     -- plumbing, which the package did not write
     (r.keys.find? fun c => readers.any (·.isPrefixOf c) && (c.getRoot == `Rel || (r[c]?).any (·.getRoot == `Rel))).map fun t => (n, chain r t)
