@@ -52,7 +52,9 @@ def applyPatches (patchPath targetPath : System.FilePath) : IO UInt32 := do
     chunks := chunks.push p.text.toUTF8
     prevStart := s
   chunks := chunks.push (buf.extract 0 prevStart)
-  let out := chunks.foldr (· ++ ·) ByteArray.empty
+  let mut out := ByteArray.empty
+  for c in chunks.reverse do
+    out := out ++ c
   IO.FS.writeBinFile targetPath out
   IO.println s!"apply: applied {sorted.size} patch(es) to {targetPath}"
   return 0
