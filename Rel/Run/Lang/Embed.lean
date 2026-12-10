@@ -2522,8 +2522,11 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
   let foldedIn (c : Name) : MetaM (Array Name) := do
     if let some ds := (← exposed.get)[c]? then return ds
     let some (.defnInfo d) := env.find? c | return #[]
+    let thms := fold.simpTheorems.map fun s =>
+      (s.eraseCore (.other (c ++ `fold))).eraseCore (.other (c ++ `foldChain))
+    let fold' := fold.setSimpTheorems thms
     let ds ← Meta.lambdaTelescope d.value fun _ body => do
-      let (r, _) ← Meta.simp body fold
+      let (r, _) ← Meta.simp body fold'
       let proofDefs ← relDefsIn (← r.getProof)
       let bodyDefs ← relDefsIn body
       return proofDefs.filter (!bodyDefs.contains ·)
