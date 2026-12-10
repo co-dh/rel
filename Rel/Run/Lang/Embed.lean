@@ -2676,11 +2676,24 @@ private def isSigCompat (t' tRel : Lean.Expr) : MetaM Bool := do
       let body'' := body'.replaceFVars bs' bsRel
       Meta.isDefEq bodyRel body''
 
+/-- The line start of the comment lines directly above `row` and `row`'s own line start (equal when there are none),
+    read from its leading whitespace in `Syntax.updateLeading`, which the parser holds as whitespace and comments only,
+    so every non-blank line of it is a comment; none when `row` does not start a line. -/
+private def commentAbove (row : Syntax) : Option (String.Pos.Raw × String.Pos.Raw) := do
+  let .original lead .. := row.getHeadInfo | none
+  -- the first piece ends the previous token's line, the last is `row`'s indentation
+  let ls := lead.splitOn "\n"
+  let some last := ls.getLast? | none
+  guard (ls.length ≥ 2)
+  let block := (ls.drop 1).dropLast.reverse.takeWhile (!·.trim.isEmpty)
+  pure ((block.getLast?.getD last).startPos, last.startPos)
+
 /-- `emitText` for each certified calc theorem of the program `n` (`REL_CALC_EMIT`), each text elaborated by `elabLean` as
     its gate and the state restored; a theorem kept as a Rel row is the reason it was refused (external importer
     citations, `relatorLaws`, and transitive closure over citations and premise siblings). Written to `dir`/`<module>.patch.json`:
-    for each migrated row the byte range of its `theorem` syntax and the `lean theorem` text replacing it, deletion
-    patches for existing `lean theorem X'` superseded by `X`, and `X.rel` → `X'` rewrites in remaining `lean` rows. -/
+    for each migrated row the byte range of its `theorem` syntax and the `lean theorem` text replacing it, a deletion
+    patch for each row `X` a hand-written `lean theorem X'` specialises to, with a `move` patch inserting `X`'s comment
+    lines above `X'`, and `X.rel` → `X'` rewrites in remaining `lean` rows. -/
 def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program)
     (ths : Array EmitThm) (dir : String) : CommandElabM Unit := do
   if ths.isEmpty && leans.isEmpty then return
@@ -2931,11 +2944,24 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
         patches := patches.push <| Json.mkObj [
           ("thm", c.toString), ("kind", "rewrite"),
           ("start", a.byteIdx), ("stop", z.byteIdx), ("text", newNm)]
+  -- the rows with the comments before each as their leading (`commentAbove`)
+  let rowsL := stx.updateLeading[4].getArgs
+  let above (s : Syntax) := (rowsL.find? (·.getPos? == s.getPos?)).bind commentAbove
   for th in ths do
     unless used.contains th.t do continue
     let some row := rows.find? fun s => s.getKind == ``sTheorem && (fm.toPosition (s.getPos?.getD 0)).line == th.p.line
       | why := why.push (th.t, s!"no `theorem` syntax at {th.p}"); continue
     let (some a, some z) := (row.getPos?, row.getTailPos?) | continue
+    let some l := leans.find? (·[1][1][1][0].getId == Name.mkSimple s!"{th.t}'")
+      | throwError "emitPatches: {th.t} is deleted for its hand-written {th.t}', which is not a `lean` row of {n}"
+    -- the row's comment lines go with it, above `X'` and its own comment lines; a replace keeps them in place
+    let a ← match above row, above l with
+      | some (b, e), some (b', _) =>
+        if b != e then
+          patches := patches.push <| Json.mkObj [("prog", n.toString), ("thm", th.t), ("kind", "move"),
+            ("start", b'.byteIdx), ("stop", b'.byteIdx), ("text", String.Pos.Raw.extract fm.source b e)]
+        pure b
+      | _, _ => pure a
     let fields : List (String × Json) := [("prog", n.toString), ("thm", th.t), ("kind", "delete"),
       ("start", a.byteIdx), ("stop", z.byteIdx), ("text", "")]
     let fields := if usedCompat.contains th.t then fields ++ [("compat", Json.bool true)] else fields

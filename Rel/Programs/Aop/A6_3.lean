@@ -15,8 +15,8 @@ open scoped Rel.Core.Rel
 
 open Rel.Programs.prelude Rel.Programs.aopA5_3 Rel.Programs.aopA5_5_Leaf Rel.Programs.aopS2_30 in
 rel_program aopA6_3 where
-    -- Freyd.Alg.hylo_fixed, 06-recursive.typ:120, 09-dynamic.typ:88
     theorem relCataAlpha : ⦇nil, snoc⦈ = 𝟙 by Rel.Lang.Tm.fold_nil_snoc_den  -- Freyd.Alg.relCata_alpha, 02-categories.typ:84
+    -- Freyd.Alg.hylo_fixed, 06-recursive.typ:120, 09-dynamic.typ:88
     lean theorem hyloFixed' {A B C : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (Obj.prod B A).El B.El)
         (e' : _root_.Rel Obj.one.El C.El) (S' : _root_.Rel (Obj.prod C A).El C.El) :
         e° ≫ e' ⊔ S° ≫ Core.Rel.rprodMap ((Rel.Lang.foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ Rel.Lang.foldDen (𝟙 _ ⊓ e'° ≫ e') S') (𝟙 _) ≫ S' =
