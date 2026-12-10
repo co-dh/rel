@@ -24,8 +24,6 @@ rel_program aopA7_7_TakeWhile where
     theorem takewhileMonoSlide(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q then ⟨π₁ p, π₂ Q⟩cons ⊑ ⟨π₁ p, π₂⟩cons Q by Rel.Lang.Tm.takewhileMonoSlide_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_slide, 07-optimisation.typ:596
     -- not ported: takewhile_mono_nil (07-optimisation.typ:470): `nil R° = nil` is the order fact of `R = length ≤ length°` (no universe at `[α]`); at a generic `Q` it is the premise `nil ⊑ nil Q` of takewhileMonoCons
     theorem takewhileMonoCons(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q, discNil ⊑ discNil Q then ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ discNil) ⊑ (⟨π₁ p, π₂⟩cons ∪ discNil) Q by Rel.Lang.Tm.takewhileMonoCons_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_cons, 07-optimisation.typ:576
-    -- F(Q) = [𝟙(1) inl, ⟨π₁𝟙, π₂Q⟩ inr] (A9_4's spelling); `nil°nil ⊑ Q` (Q keeps `[]`) is the nil arm (stronger form of takewhile_mono: `Pres S R°` at any `Q`)
-    -- the two premises of `juncMono` in `takewhileMono`: the `inl` arm (`Q` keeps `[]`) and the `inr` arm (the cons step with `discNil ⊑ discNil Q` from `Q` keeping `[]`)
     -- takewhile_simple at a generic `Q` for `R°`: the prefixes of one list that `Q ∪ 𝟙` orders both ways are equal (`R = length ≤ length°` gives it, no coreflexive `p` needed)
     theorem takewhileSimple(p : A ⟶ A, Q : [A] ⟶ [A]) if ((prefC L(p))° (prefC L(p))) ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙 then (Λ(prefC L(p)) elems est(Q))° (Λ(prefC L(p)) elems est(Q)) ⊑ 𝟙 by Rel.Lang.Tm.takewhileSimple_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_simple, 07-optimisation.typ:672
     -- the mono rows as a `.rel` spells them: `cons` the graph of `::`, `⟨π₁ p, π₂ Q⟩` an `rpair` of `graph` projections
@@ -41,6 +39,8 @@ rel_program aopA7_7_TakeWhile where
       subst b c
       obtain ⟨_, rfl, hv⟩ := hQ (a, u) (a :: u') ⟨(a, u'), ⟨rfl, _, rfl, hq⟩, rfl⟩
       exact ⟨_, ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩, hv⟩
+    -- F(Q) = [𝟙(1) inl, ⟨π₁𝟙, π₂Q⟩ inr] (A9_4's spelling); `nil°nil ⊑ Q` (Q keeps `[]`) is the nil arm (stronger form of takewhile_mono: `Pres S R°` at any `Q`)
+    -- the two premises of `juncMono` in `takewhileMono'`: the `inl` arm (`Q` keeps `[]`) and the `inr` arm (the cons step with `discNil ⊑ discNil Q` from `Q` keeping `[]`)
     lean theorem takewhileMonoNilArm' {A : Obj} (Q : _root_.Rel (List A.El) (List A.El))
         (hNil : (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen ≤ Q) :
         𝟙 Obj.one.El ≫ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El)) ≤ Rel.Lang.nilDen ≫ Q := by
