@@ -85,7 +85,6 @@ rel_program cylinder where
 
     theorem prodComp(A : C ⟶ D, B : D ⟶ E) : (𝟙×A)(𝟙×B) = (𝟙×(A B)) by Rel.Lang.Tm.prodComp_den
     theorem movesLax(S : A ⟶ B) : L(S) moves ⊑ moves L(L(S)) by Rel.Lang.Tm.movesLax_den
-    -- stays here: a premise of `fold1Lax` is looked up in the program of the calc (`transNat`), not in `listFix`
     lean theorem transW' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List (List B.El))) (Relation.Comp (β := List B.El) (Lang.listRelator.map R0) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) : List A.El → List (List B.El) → Prop) (Relation.Comp (β := List (List A.El)) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) (Lang.listRelator.map (Lang.listRelator.map R0)) : List A.El → List (List B.El) → Prop) := le_of_eq (
       calc
         (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) : _root_.Rel (List A.El) (List (List B.El)))
