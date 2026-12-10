@@ -502,6 +502,11 @@ def convRow (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
     theorem's calc (`certifyCalc`): a step's law and sides are read again by each context `lawInContext` tries and by
     the rebuilt step, whose context's factors are the step's own. -/
 structure DenMemo where
+  /-- CALC-LEAN G1 (`REL_CALC_EMIT`): where `certifyCalc` leaves each calc theorem as the text of the `lean theorem` row
+      that replaces it, and the scope `printScope` prints that text in. -/
+  emit : Option (IO.Ref (Array (String × Pos × String × List Lean.Name))) := none
+  ns : Lean.Name := .anonymous
+  opens : List OpenDecl := []
   ctx : Meta.Simp.Context
   state : IO.Ref Meta.Simp.State
   /-- `termAt`'s `Tm.instObj` read at the calc's `σ`, by term. -/
@@ -1152,7 +1157,7 @@ def denFold (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
     the head of a longer chain (`· ≫ Z`), in that fixed order, by `rw [h]`/`rw [← h]` (`=`) or `grw [h]` (`⊑`); what is
     left is read again and closed by `rfl` at default transparency. The proof and the variant that closed, else why. -/
 def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (isEq : Bool) (os back : Array Lean.Expr) :
-    TermElabM (Except String (Lean.Expr × String)) := do
+    TermElabM (Except String (Lean.Expr × String × Option (String → String))) := do
   let read (p : Lean.Expr) : TermElabM Lean.Expr := do
     let r ← denFold m (← instantiateMVars (← Meta.inferType p))
     r.proof?.elim (pure p) (Meta.mkEqMP · p)
@@ -1192,8 +1197,9 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     if let some (_, a, b) := r.expr.eq? then if ← Meta.isDefEq a b then return ← fin (← Meta.mkEqRefl a)
     if let some (_, _, a, b) := r.expr.app4? ``LE.le then if ← Meta.isDefEq a b then return ← fin (← Meta.mkAppM `le_refl #[a])
     pure false
-  let done (pr : Lean.Expr) (how : String) := do
-    return .ok (← Meta.mkExpectedTypeHint (← rg.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) expected, how)
+  -- `em`: the tactic as Lean text given the law's text (`REL_CALC_EMIT`); none where no text says it
+  let done (pr : Lean.Expr) (how : String) (em : Option (String → String) := none) := do
+    return .ok (← Meta.mkExpectedTypeHint (← rg.proof?.elim (pure pr) (Meta.mkEqMPR · pr)) expected, how, em)
   if rg.expr.isConstOf ``True then return ← done (mkConst ``True.intro) "read"
   -- whether the side a tactic rewrites occurs in the step: a `rw` that finds none costs its elaboration and an error
   -- message printing both terms, and a metavariable-headed side is refused by `rw ←` (motive is a metavariable)
@@ -1243,8 +1249,11 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     -- `⊑`: at the occurrences `occurs` found (kabstract, then `gcongr` on that motive), as `rw` does. Not `grw`'s own
     -- walk, isDefEq at each node of the law's head: it closed no step this one left (Y7) and spent its budget on each
     allForms := allForms ++ forms.toArray
-    let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw +useKAbstract [h]", false)]
-    for ((k, p), (tac, rev)) in forms.flatMap fun f => tacs.map (f, ·) do
+    let tacs : List ((String → String) × Bool) :=
+      if isEq then [(fun x => s!"rw [{x}]", false), (fun x => s!"rw [← {x}]", true)]
+      else [(fun x => s!"grw +useKAbstract [{x}]", false)]
+    for ((k, p), (tacF, rev)) in forms.flatMap fun f => tacs.map (f, ·) do
+      let tac := (tacF "h")
       let hbO ← IO.getNumHeartbeats
       let oc ← occurs p rev
       let hbO := ((← IO.getNumHeartbeats) - hbO) / 1000
@@ -1265,7 +1274,10 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
       tr := tr.push s!"{tac}({k}) occ {hbO} att {hbA} {outcome}"
       match r with
       | .error e | .ok (.error e) => errs := errs.push s!"{tac} ({k}) HB {hbA}: {e.take 400}"
-      | .ok (.ok (true, _)) => return ← done (← instantiateMVars g) s!"{tac} {k} lawread {hbRead} [{"; ".intercalate tr.toList}]"
+      | .ok (.ok (true, _)) =>
+        -- `· ≫ Z` and the converse are not the law as written: no text says them
+        let em := if k == "law" || k == "law/mvar" then some fun L => tacF L ++ " <;> rfl" else none
+        return ← done (← instantiateMVars g) s!"{tac} {k} lawread {hbRead} [{"; ".intercalate tr.toList}]" em
       | .ok (.ok (false, gs)) =>
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
         errs := errs.push s!"{tac} ({k}) HB {hbA}: left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
@@ -1297,7 +1309,9 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     tr := tr.push s!"{diffTac}({k}) {((← IO.getNumHeartbeats) - hbH) / 1000} {match ok with | .ok true => "closed" | .ok false => "no" | .error _ => "error"}"
     if let .ok true := ok then
       let p ← instantiateMVars g0
-      unless p.hasExprMVar do return ← done p s!"{diffTac} {k} lawread {hbRead} [{"; ".intercalate tr.toList}]"
+      let em := if k == "law" || k == "law/mvar" then
+        some fun L => s!"{diffTac} <;> first | rfl | exact {L} | exact ({L}).symm" else none
+      unless p.hasExprMVar do return ← done p s!"{diffTac} {k} lawread {hbRead} [{"; ".intercalate tr.toList}]" em
     restoreKeepEnv s
   let lawRead := (toString (← Meta.ppExpr (← Meta.inferType ((bases[0]?.map (·.2)).getD law)))).take 800
   return .error s!"[{"; ".intercalate tr.toList}]\n    law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
@@ -1306,7 +1320,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     not rewrite at a metavariable object (`Prim.den` of a row stays its `Prim.mk` literal), and `LE` on a relation at
     one is not synthesised (the `⊑` law's converse); each variant is then tried at the metavariables and as binders. -/
 def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
-    TermElabM (Except String (Lean.Expr × String)) := do
+    TermElabM (Except String (Lean.Expr × String × Option (String → String))) := do
   let law ← instantiateMVars law
   let hb ← IO.getNumHeartbeats
   let rg ← denFold m expected
@@ -1314,7 +1328,7 @@ def tacStep (m : DenMemo) (law expected : Lean.Expr) (isEq : Bool) :
   let ms ← (← Meta.getMVars law).filterM fun v => return (← instantiateMVars (← v.getType)).isConstOf ``Rel.Obj
   Meta.withLocalDeclsDND (ms.map fun _ => (`o, mkConst ``Rel.Obj)) fun os => do
     let law := law.replace fun | .mvar v => (ms.findIdx? (· == v)).bind (os[·]?) | _ => none
-    return (← tacStepAt m rg law expected isEq os (ms.map .mvar)).map fun (p, how) => (p, s!"{how} stepread {hbStep}")
+    return (← tacStepAt m rg law expected isEq os (ms.map .mvar)).map fun (p, how, em) => (p, s!"{how} stepread {hbStep}", em)
 
 /-- `forallTelescope` of a calc theorem's goal, its first `n` binders (`goalOf`'s `σ`, `ρ`) at one fvar per binder name
     for every theorem: a `DenMemo` kept across a program's theorems (`tm`) then reads a term once, where a fresh `ρ` per
@@ -1465,7 +1479,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
                 let kHB := ((← IO.getNumHeartbeats) - hb) / 1000
                 let rel := if isEq then "=" else "⊑"
                 match r with
-                | .ok (p, how) => logInfo m!"CALCTAC {t} {q} {label} {rel} CLOSED {how} HB {kHB}"; viaTac := some p
+                | .ok (p, how, _) => logInfo m!"CALCTAC {t} {q} {label} {rel} CLOSED {how} HB {kHB}"; viaTac := some p
                 -- logged after the restore: `Core.SavedState.restore` restores the message log too
                 | .error e => restoreKeepEnv saved; logInfo m!"CALCTAC {t} {q} {label} {rel} FAILED HB {kHB}: {e}"
               -- an `=` step may read the cited law right to left
