@@ -34,16 +34,17 @@ def axiomsOf (env : Environment) (n : Name) : Array Name :=
 def written (env : Environment) (n : Name) : Bool :=
   !n.isInternalDetail && !isAuxRecursor env n && !isNoConfusion env n && !Meta.isMatcherCore env n
 
-/-- The constants `n`'s code mentions: its value's, and those of the declarations it owns (`n.match_1`, `n._unary`,
-    `n._unsafe_rec`: the elaborator moves parts of a body there) or runs instead (`@[implemented_by]`). -/
-partial def bodyConsts (env : Environment) (n : Name) : NameSet :=
+/-- The constants `n`'s code mentions: those of the declaration the code generator compiles for each constant
+    (`Compiler.LCNF.getDeclInfo?`: a `partial def`'s opaque only holds `default`, its code is in `n._unsafe_rec`), and of
+    the declarations it owns (`n.match_1`, `n._unary`, `n.go`) or runs instead (`@[implemented_by]`). -/
+partial def bodyConsts (n : Name) : CoreM NameSet :=
   go {} n
 where
-  go (s : NameSet) (c : Name) : NameSet :=
-    let impl := Compiler.getImplementedBy? env c
-    let ds := ((env.find? c).bind (·.value? (allowOpaque := true))).map (·.getUsedConstants) |>.getD #[]
-    (ds ++ impl.toArray).foldl (init := s) fun s d =>
-      if s.contains d then s else if n.isPrefixOf d || impl == some d then go (s.insert d) d else s.insert d
+  go (s : NameSet) (c : Name) : CoreM NameSet := do
+    let impl := Compiler.getImplementedBy? (← getEnv) c
+    let ds := ((← Compiler.LCNF.getDeclInfo? c).bind (·.value? (allowOpaque := true))).map (·.getUsedConstants) |>.getD #[]
+    (ds ++ impl.toArray).foldlM (init := s) fun s d =>
+      if s.contains d then pure s else if n.isPrefixOf d || impl == some d then go (s.insert d) d else pure (s.insert d)
 
 /-- Lean's naming convention: a name ending in `!` is the variant that panics where its `?` sibling returns `none`
     (`a[i]!` is `GetElem?.getElem!`, `Option.get!`, `List.head!`, `Expr.appFn!`). The panicking accessors are the
@@ -205,9 +206,9 @@ def main : List String → IO UInt32
       -- every written def or opaque whose code reaches a panicking accessor; theorems only state facts about one
       let idx := env.header.moduleNames.zipIdx.filterMap fun (m, i) => if mods.contains m then some i else none
       let inMods n := (env.getModuleIdxFor? n).any (idx.contains ·.toNat)
-      let bad := ds.filter fun n => written env n && match env.find? n with
-        | some (.defnInfo _) | some (.opaqueInfo _) => (bodyConsts env n).any (panicking inMods)
-        | _ => false
+      let bad ← runMeta env <| ds.filterM fun n => do
+        unless written env n && (env.find? n).any (fun | .defnInfo _ | .opaqueInfo _ => true | _ => false) do return false
+        return (← bodyConsts n).any (panicking inMods)
       for n in bad do IO.println n
       IO.eprintln s!"gates bang: {bad.size} of {ds.size} declarations of {mods.size} modules reach a `!` accessor"
       return 0
@@ -227,7 +228,7 @@ def main : List String → IO UInt32
         | _ => false
       let bad ← cand.filterM fun n => runMeta env do
         unless ← relational (← getConstInfo n).type do return false
-        (n :: ((bodyConsts env n).toList.filter n.isPrefixOf)).anyM fun c => do
+        (n :: ((← bodyConsts n).toList.filter n.isPrefixOf)).anyM fun c => do
           match (← getConstInfo c).value? with
           | some v => pointwise v
           | none => pure false

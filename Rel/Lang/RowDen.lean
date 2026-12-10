@@ -93,13 +93,11 @@ meta partial def objCtors (e : Lean.Expr) : MetaM Lean.Expr := do
 meta partial def semObjs? (ss : Lean.Expr) : MetaM (Option (List Lean.Expr)) := do
   let w ← withTransparency .default (whnf ss)
   if w.isAppOfArity ``List.nil 1 then return some []
-  unless w.isAppOfArity ``List.cons 3 do return none
-  let s ← withTransparency .default (whnf w.appFn!.appArg!)
-  unless s.isAppOfArity ``Sigma.mk 4 do return none
-  let t ← withTransparency .default (whnf s.appArg!)
-  unless t.isAppOfArity ``Sigma.mk 4 do return none
-  let some rest ← semObjs? w.appArg! | return none
-  return some ((← mkAppM ``Prod.mk #[s.appFn!.appArg!, t.appFn!.appArg!]) :: rest)
+  let_expr List.cons _ h tl := w | return none
+  let_expr Sigma.mk _ _ a b := (← withTransparency .default (whnf h)) | return none
+  let_expr Sigma.mk _ _ c _ := (← withTransparency .default (whnf b)) | return none
+  let some rest ← semObjs? tl | return none
+  return some ((← mkAppM ``Prod.mk #[a, c]) :: rest)
 
 /-- The maximal object-valued parts of `e` not headed by a constructor, each once. -/
 meta partial def stuckObjs (e : Lean.Expr) (acc : Array Lean.Expr) : MetaM (Array Lean.Expr) := do

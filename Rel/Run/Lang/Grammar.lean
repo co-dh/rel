@@ -490,7 +490,7 @@ where
 
 partial def items (s : Syntax) : C Items := do
   match s.getKind with
-  | ``rComp => pure ((← items s[0]) ++ (← prim s.getArgs.back!).map (none, ·))
+  | ``rComp => pure ((← items s[0]) ++ (← prim s[s.getNumArgs - 1]).map (none, ·))
   -- composition as juxtaposition is, its right operand no infix name (`R | ≼ S` is no term)
   | ``rPipe => match ← prim s[2] with
     | b :: bs => do infixFree b; pure ((← items s[0]) ++ (b :: bs).map (none, ·))
