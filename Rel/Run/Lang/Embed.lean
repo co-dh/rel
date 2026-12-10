@@ -1220,6 +1220,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
   let mut hbRead := 0
   -- every variant's read and every attempt's cost, the failed ones included (`REL_CALC_HB`)
   let mut tr : Array String := #[]
+  let mut allForms : Array (String × Lean.Expr) := #[]
   for i in [0:4] do
     let hb ← IO.getNumHeartbeats
     let v ← match i with
@@ -1241,6 +1242,7 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
     let forms := if keep.isEmpty then [(k, pb)] else [(s!"{k}/mvar", p.replaceFVars os back), (k, pb)]
     -- `⊑`: at the occurrences `occurs` found (kabstract, then `gcongr` on that motive), as `rw` does. Not `grw`'s own
     -- walk, isDefEq at each node of the law's head: it closed no step this one left (Y7) and spent its budget on each
+    allForms := allForms ++ forms.toArray
     let tacs := if isEq then [("rw [h]", false), ("rw [← h]", true)] else [("grw +useKAbstract [h]", false)]
     for ((k, p), (tac, rev)) in forms.flatMap fun f => tacs.map (f, ·) do
       let hbO ← IO.getNumHeartbeats
@@ -1268,6 +1270,35 @@ def tacStepAt (m : DenMemo) (rg : Meta.Simp.Result) (law expected : Lean.Expr) (
         let left ← gs.filterM (fun g => return !(← g.isAssigned))
         errs := errs.push s!"{tac} ({k}) HB {hbA}: left {← left.mapM fun g => do pure ((toString (← Meta.ppExpr (← instantiateMVars (← g.getType)))).take 600)}"
       restoreKeepEnv s
+  -- last, the context by diffing the step's two read sides (`gcongr`/`congr!` strip what they share): its holes, those
+  -- `closeNorm` leaves, each closed by one variant or its `symm`. Last, not first: run first it closed 95 of 155 steps
+  -- but cost more than the rewrites it spared (Y10: ListFix +12% kHB); it closes a step no rewrite does (tauEst 62)
+  let diffTac := if isEq then "congr!" else "gcongr"
+  let hbD ← IO.getNumHeartbeats
+  let g0 ← Meta.mkFreshExprSyntheticOpaqueMVar rg.expr
+  let holes ← match ← bounded (runTacText g0.mvarId! diffTac) with
+    | .ok (.ok gs) => gs.filterM fun h => return !(← closeNorm h)
+    | _ => pure [g0.mvarId!]
+  tr := tr.push s!"{diffTac} {((← IO.getNumHeartbeats) - hbD) / 1000} holes {holes.length}"
+  for (k, p) in allForms do
+    let s ← saveState
+    let hbH ← IO.getNumHeartbeats
+    let fill (h : MVarId) : TermElabM Bool := do
+      let (xs, _, ty) ← Meta.forallMetaTelescope (← Meta.inferType p)
+      let goal ← h.getType
+      let pr ← if ← Meta.isDefEq ty goal then pure (some (mkAppN p xs))
+        else if let (true, some (_, l, r)) := (isEq, ty.eq?) then do
+          if ← Meta.isDefEq (← Meta.mkEq r l) goal then pure (some (← Meta.mkEqSymm (mkAppN p xs))) else pure none
+          else pure none
+      let some pr := pr | return false
+      unless ← xs.allM (·.mvarId!.isAssigned) do return false
+      h.assign pr; pure true
+    let ok ← bounded (holes.allM fill)
+    tr := tr.push s!"{diffTac}({k}) {((← IO.getNumHeartbeats) - hbH) / 1000} {match ok with | .ok true => "closed" | .ok false => "no" | .error _ => "error"}"
+    if let .ok true := ok then
+      let p ← instantiateMVars g0
+      unless p.hasExprMVar do return ← done p s!"{diffTac} {k} lawread {hbRead} [{"; ".intercalate tr.toList}]"
+    restoreKeepEnv s
   let lawRead := (toString (← Meta.ppExpr (← Meta.inferType ((bases[0]?.map (·.2)).getD law)))).take 800
   return .error s!"[{"; ".intercalate tr.toList}]\n    law read: {lawRead}\n    step read: {(toString (← Meta.ppExpr rg.expr)).take 800}\n    {"\n    ".intercalate errs.toList}"
 
