@@ -24,7 +24,6 @@ Rel.Kernel.scanAdd
 Rel.Kernel.scatterWords
 Rel.Lang.Embed.atomOf
 Rel.Lang.Embed.calcMatch
-Rel.Lang.Embed.certify
 Rel.Lang.Embed.certifyCalc
 Rel.Lang.Embed.citeOf
 Rel.Lang.Embed.define
@@ -40,7 +39,6 @@ Rel.Lang.Embed.paramReads
 Rel.Lang.Embed.params
 Rel.Lang.Embed.prim
 Rel.Lang.Embed.program
-Rel.Lang.Embed.siblingProof
 Rel.Lang.Embed.stmt
 Rel.Lang.Embed.tacStep
 Rel.Lang.Embed.theoremDecl
