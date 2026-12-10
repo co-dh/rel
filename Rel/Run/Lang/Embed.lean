@@ -2663,7 +2663,7 @@ private def isSigCompat (t' tRel : Lean.Expr) : MetaM Bool := do
         let d' ← b'.fvarId!.getDecl
         if dRel.binderInfo != d'.binderInfo then return false
         let tyRel ← instantiateMVars dRel.type
-        let ty' ← instantiateMVars d'.type
+        let ty' := (← instantiateMVars d'.type).replaceFVars bs' bsRel
         if !dRel.binderInfo.isExplicit && tyRel.isConstOf ``Rel.Obj then
           if dRel.userName != d'.userName then return false
         unless ← Meta.isDefEq tyRel ty' do return false
@@ -2822,6 +2822,14 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
     | _ => none
   let mut progCurr := prog
   let mut evidence := ((Expand.relatorEvidence.getState env).find? n).getD []
+  if !relators.isEmpty && !leans.isEmpty && evidence.isEmpty then
+    let st ← get
+    for l in leans do
+      let c ← withScope (fun sc => { sc with opts := sc.opts.setBool `Elab.async false }) (elabLean n ns os l)
+      if let some row ← liftTermElabM (lawRow? n c) then
+        let axioms ← liftCoreM (collectAxioms c)
+        unless axioms.contains ``sorryAx do evidence := row :: evidence
+    set st
   let mut relDrop : List String := []
   for x in ok ++ used do
     let prog' := progCurr.filter fun | .«theorem» _ nm .. => nm != x | _ => true
