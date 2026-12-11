@@ -2586,8 +2586,8 @@ def emitText (m : DenMemo) (fold : Meta.Simp.Context) (rels : Std.HashMap String
 /-- Citations from direct or transitive importers, indexed by the declarations a migration would remove
     or replace. When `canRewriteImp x` holds, external `n.x.rel` citations are handled by importer rewrites and only
     `n.proof.x` / `n.x'` block the migration. -/
-def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (canRewriteImp : String → Bool) :
-    IO (Std.HashMap String (Array Name)) := do
+def extCitedByImporters (mainMod : Name) (file : System.FilePath) (n : Name) (ths : Array EmitThm)
+    (canRewriteImp : String → Bool) : IO (Std.HashMap String (Array Name)) := do
   -- an unreadable importer would hide its citations, so it stops the emitter, naming the file and its rebuild
   let readOlean (m : Name) (p : System.FilePath) : IO ModuleData := do
     try pure (← readModuleData p).1
@@ -2595,8 +2595,14 @@ def extCitedByImporters (mainMod n : Name) (ths : Array EmitThm) (canRewriteImp 
   -- compute the reverse import graph from `.lean` source headers so unrelated unbuilt modules (e.g. disk tests)
   -- never fail `readOlean`, while still requiring valid oleans for every transitive importer of `mainMod`
   let root := mainMod.getRoot
-  let some srcRoot ← (← getSrcSearchPath).findRootWithExt "lean" mainMod
-    | throw <| IO.userError s!"rel_program: no source root of {mainMod} in LEAN_SRC_PATH; run it under lake (lake lean)"
+  -- the elaborated file is the module's own source: `lake build` sets LEAN_PATH but no LEAN_SRC_PATH; the search
+  -- path serves a file elaborated away from its module path
+  let file ← IO.FS.realPath file
+  let some srcRoot ← (do
+      let up := mainMod.components.foldl (fun q _ => q >>= (·.parent)) (some file)
+      if let some r := up.filter (modToFilePath · mainMod "lean" == file) then return some r
+      (← getSrcSearchPath).findRootWithExt "lean" mainMod : IO (Option System.FilePath))
+    | throw <| IO.userError s!"rel_program: {file} is not at the path of {mainMod} and LEAN_SRC_PATH has no root of it"
   let (_, mods) ← (forEachModuleInDir (srcRoot / root.toString) fun m =>
     modify (·.push (root ++ m)) : StateT (Array Name) IO Unit).run #[]
   let mut impGraph : Std.HashMap Name (Array Name) := {}
@@ -2946,7 +2952,7 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
   let rewriteImporters := (← IO.getEnv "REL_CALC_EMIT_IMPORTERS") == some "1"
   let canRewriteImp (x : String) := rewriteImporters && (ok.contains x || usedCompat.contains x)
   let extCited ← if ok.isEmpty && used.isEmpty then pure {} else
-    extCitedByImporters (← getMainModule) n ths canRewriteImp
+    extCitedByImporters (← getMainModule) (← getFileName) n ths canRewriteImp
   for x in ok ++ used do
     if let some mods := extCited[x]? then
       why := why.push (x, s!"externally cited by {", ".intercalate (mods.toList.map toString)}")
