@@ -32,11 +32,11 @@ attribute [rel_hom] Rel.Programs.listFix.«L⁺».rel Rel.Programs.listFix.prelu
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.typeFunctor.rel S
 
 @[rel den] theorem prodCross {C E D G : Obj} (A : C ⟶ E) (B : D ⟶ G) :
-    (⟨((π₁ : (C × D) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (C × D) ⟶ D) ≫ B)⟩ ≫ ⟨((π₁ : (C × G) ⟶ C) ≫ A), ((π₂ : (C × G) ⟶ G) ≫ (𝟙 : G ⟶ G))⟩) = ((Row.ran (⟨(Row.dom (A)), ((⊤ : C ⟶ D) ≫ (Row.dom (B)))⟩)) ≫ ⟨((π₁ : (C × D) ⟶ C) ≫ A), ((π₂ : (C × D) ⟶ D) ≫ B)⟩) :=
+    (⟨((π₁ : (C × D) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (C × D) ⟶ D) ≫ B)⟩ ≫ ⟨((π₁ : (C × G) ⟶ C) ≫ A), ((π₂ : (C × G) ⟶ G) ≫ (𝟙 : G ⟶ G))⟩) = ⟨((π₁ : (C × D) ⟶ C) ≫ A), ((π₂ : (C × D) ⟶ D) ≫ B)⟩ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.prodCross.rel A B
 
 @[rel den] theorem zipLax2 {A B C D : Obj} (S : A ⟶ B) (T : C ⟶ D) :
-    (⟨((π₁ : ((A).L × (C).L) ⟶ (A).L) ≫ (Row.L (S))), ((π₂ : ((A).L × (C).L) ⟶ (C).L) ≫ (Row.L (T)))⟩ ≫ (Row.zip : ((B).L × (D).L) ⟶ ((B × D)).L)) ≤ ((Row.zip : ((A).L × (C).L) ⟶ ((A × C)).L) ≫ (Row.L (((Row.ran (⟨(Row.dom (S)), ((⊤ : A ⟶ C) ≫ (Row.dom (T)))⟩)) ≫ ⟨((π₁ : (A × C) ⟶ A) ≫ S), ((π₂ : (A × C) ⟶ C) ≫ T)⟩)))) :=
+    (⟨((π₁ : ((A).L × (C).L) ⟶ (A).L) ≫ (Row.L (S))), ((π₂ : ((A).L × (C).L) ⟶ (C).L) ≫ (Row.L (T)))⟩ ≫ (Row.zip : ((B).L × (D).L) ⟶ ((B × D)).L)) ≤ ((Row.zip : ((A).L × (C).L) ⟶ ((A × C)).L) ≫ (Row.L (⟨((π₁ : (A × C) ⟶ A) ≫ S), ((π₂ : (A × C) ⟶ C) ≫ T)⟩))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.zipLax2.rel S T
 
 @[rel den] theorem tauNat {A B : Obj} (S : A ⟶ B) :
