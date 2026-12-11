@@ -19,21 +19,8 @@ variable {A B C D : Obj}
 
 @[rel law] def nil : Obj.one ⟶ A.L := nilDen
 @[rel law] def al : Obj.F A A.nonEmpty ⟶ A.nonEmpty := listFix.al.rel
-@[rel law] def zip : A.L × B.L ⟶ (A × B).L := Core.Rel.graph fun p => List.zip p.1 p.2
-@[rel law] def toList : A.nonEmpty ⟶ A.L := toListDen
-@[rel law] def toNonEmpty : A.L ⟶ A.nonEmpty := toListDen°
 @[rel law] def up : A.L ⟶ A.L := listFix.up.rel
 @[rel law] def down : A.L ⟶ A.L := listFix.down.rel
-
-namespace Row
--- the rows a printed body names whose meaning is a word above, as in `Hom`'s `Row`
-export Rel.Prog (toList toNonEmpty zip)
-@[rel law] def α : Obj.F A A.nonEmpty ⟶ A.nonEmpty := Core.Rel.graph alphaNonEmptyEl
-@[rel law] def «α°» : A.nonEmpty ⟶ Obj.F A A.nonEmpty := (Core.Rel.graph alphaNonEmptyEl)°
-end Row
-
--- each word as the den term `X.rel` states, as `Hom`'s rows
-attribute [rel_hom] zip toList toNonEmpty Row.α Row.«α°»
 
 @[rel law] theorem upDom : dom (Λ (up (A := A)) ≫ unelems) = 𝟙 := by
   rel_step [dom, Λ, unelems, up] (cylinderList.upDom.rel («upDom#0» := A))
