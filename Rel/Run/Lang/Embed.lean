@@ -2984,30 +2984,29 @@ where
         let some j ← (match p.getAppArgs with | #[j, _, _] => Meta.evalNat j | _ => pure none)
           | throwError "LeanOut: {k}: parameter {p}"
         pure j
-      let some m ← meet ps l.appArg! b {} | throwError "LeanOut: the body of the call of {k} is not {k}'s at other objects"
+      let m ← meet k ps l.appArg! b {}
       ps.mapM fun j => do
         let some x := m[j]? | throwError "LeanOut: the call of {k} reads no node for its parameter {j}"
         tm id call vs x
   -- the nodes of `e` at the variables `ps` of `g`, `e` being `g` at other objects and arguments, where the call may have
-  -- restricted a node to a universe (`U ≫ R` for `R`); none where a `Tm` node of `e` is no instance of `g`'s. A call's
-  -- body (its own variables) is not read
-  meet (ps : List Nat) (g e : Lean.Expr) (m : Std.HashMap Nat Lean.Expr) : MetaM (Option (Std.HashMap Nat Lean.Expr)) := do
+  -- restricted a node to a universe (`U ≫ R` for `R`); an error where a `Tm` node of `e` is no instance of `g`'s. A
+  -- call's body (its own variables) is not read
+  meet (k : Name) (ps : List Nat) (g e : Lean.Expr) (m : Std.HashMap Nat Lean.Expr) : MetaM (Std.HashMap Nat Lean.Expr) := do
     let isTm (x : Lean.Expr) := x.getAppFn.constName?.any (``Rel.Lang.Tm).isPrefixOf
     if g.isAppOfArity ``Rel.Lang.Tm.var 3 then
-      let some j ← Meta.evalNat g.appArg! | return some m
-      return some (if ps.contains j && !m.contains j then m.insert j e else m)
-    unless isTm g && isTm e do return some m
+      let some j ← Meta.evalNat g.appArg! | return m
+      return if ps.contains j && !m.contains j then m.insert j e else m
+    unless isTm g && isTm e do return m
     let (f, ga, ea) := (g.getAppFn, g.getAppArgs, e.getAppArgs)
-    let same ← if f.constName? == e.getAppFn.constName? && ga.size == ea.size then
-        if f.isConstOf ``Rel.Lang.Tm.call then pure (some m)
-        else (ga.zip ea).foldlM (init := some m) fun m (x, y) => do
-          let some m := m | return none
-          meet ps x y m
-      else pure none
-    if same.isSome then return same
-    match_expr e with
-    | Rel.Lang.Tm.comp _ _ _ U R => if U.isAppOf ``Rel.Lang.Tm.uni then meet ps g R m else return none
-    | _ => return none
+    let err : MetaM _ := throwError "LeanOut: the call of {k}: its body's node{indentExpr e}\nis no instance of {k}'s{indentExpr g}"
+    -- a restriction the call composed on either side (`U ≫ R`, `R ≫ U`, a universe at the call's objects) is stepped
+    -- over, tried after `e` read node for node failed: the call's factor may share `g`'s head (`comp`)
+    let strip : MetaM (Std.HashMap Nat Lean.Expr) := match_expr e with
+      | Rel.Lang.Tm.comp _ _ _ U R => try meet k ps g R m catch _ => try meet k ps g U m catch _ => err
+      | _ => err
+    unless f.constName? == e.getAppFn.constName? && ga.size == ea.size do return ← strip
+    if f.isConstOf ``Rel.Lang.Tm.call then return m
+    try (ga.zip ea).foldlM (init := m) fun m (x, y) => meet k ps x y m catch _ => strip
   -- `Core.Rel.w fun Yk => s b`, `b` read with the variable `k` bound to `Yk`
   fix (w : String) (k : Lean.Expr) (s : String) (b : Lean.Expr) : MetaM String := do
     let some k ← Meta.evalNat k | throwError "LeanOut: {w} index {k}"
