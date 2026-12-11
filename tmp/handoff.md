@@ -1,5 +1,4 @@
-# GENC handoff (call 40)
-Done: orientation only; no code edited.
-Left: classes C (vocab u1/u8, Gen.sumV/opt), D (simp law, S2_20 recipUnionEqId), E (Detab/Edit ⊤/π annot), F (Blocks steps name clash), 1:0 errors.
-Anchors: Rel/Run/Lang/Embed.lean LeanOut 2712-3202 (tm 2912, defnTm 2986, thmTm 3021); Rel/Lang/Hom.lean attribute lines 93-108,189.
-Errors: /data/tmp/job/gen4lean.log; red files /data/tmp/gen4/red/.
+# GENE handoff
+Done (uncommitted build): Rel/Run/Lang/Embed.lean LeanOut: call closure returns (printed name, constant); Tm.call arm reorders args by new denKs (c.den rhs rho-order). Fixes Frame nulls->filterBy arg order (FrameLean line 132). NOT yet built: .lake seed pending (seedwait-aa2cf01634ca3b1f5 behind main-index3).
+Left: build Rel.Run.Lang.Embed; make gen-lean GEN_PROGS=Rel.Programs.Frame; Chess blowup (nullary/specialised callees inlined, lines up to 1.1MB, heartbeat timeouts 173..218); A8_4 <R,pi2> >> pi1 law in rel_hom.
+Errors: idx-sql needs --db /home/dh/repo/rel/.lake/build/refactor-index.duckdb.
