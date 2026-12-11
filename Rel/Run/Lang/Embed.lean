@@ -2912,7 +2912,7 @@ partial def spine (e : Lean.Expr) (xs : List Lean.Expr) : Lean.Expr × List Lean
 /-- The Lean term of the `Tm` `e`, `vs` naming its variables: a builtin row the `Rel.Prog` word `Tm.den` reads it as
     (`Row.x` first: the row's meaning, where the word `x` takes a universe), a call of a definition of `defs` by its
     name, any other call its body; a node with no word (`𝟙`, `∋`, a literal) at its objects. -/
-partial def tm (id : String → String) (call : Name → Option String) (vs : List (Nat × String)) (e : Lean.Expr) :
+partial def tm (id : String → String) (call : Name → Option (String × Name)) (vs : List (Nat × String)) (e : Lean.Expr) :
     MetaM String := do
   let go := tm id call vs
   let ann (s : String) : MetaM String := do
@@ -2964,15 +2964,50 @@ partial def tm (id : String → String) (call : Name → Option String) (vs : Li
         if xs.isEmpty then ann w else pure w
       | some ``Rel.Lang.Tm.call, #[_, _, ks, c, _, _, b] =>
         let some c := c.name? | throwError "LeanOut: call of {c}"
-        if let some s := call c then pure s else
-          let some (_, ks) := ks.listLit? | throwError "LeanOut: call variables {ks}"
-          let ks ← ks.mapM fun k => do
-            let some k ← Meta.evalNat k | throwError "LeanOut: call variable {k}"
-            pure k
-          return ← tm id call (ks.zip args) b
+        let some (_, ks) := ks.listLit? | throwError "LeanOut: call variables {ks}"
+        let ks ← ks.mapM fun k => do
+          let some k ← Meta.evalNat k | throwError "LeanOut: call variable {k}"
+          pure k
+        let some (s, k) := call c | return ← tm id call (ks.zip args) b
+        let xs ← callArgs k (ks.zip args) b
+        return if xs.isEmpty then s else s!"({" ".intercalate (s :: xs)})"
       | _, _ => return no s!"node {f.getAppFn}"
     return if args.isEmpty then head else s!"({" ".intercalate (head :: args)})"
 where
+  -- the arguments of the call of `k` whose body at the call is `b`, in `k`'s printed parameters' order (`defnTm`): each
+  -- the node of `b` where `k`'s own body reads that parameter, so a universe the call fixed, which no argument binds, too
+  callArgs (k : Name) (vs : List (Nat × String)) (b : Lean.Expr) : MetaM (List String) := do
+    let some d := (← getEnv).find? (k ++ `den) | throwError "LeanOut: the callee {k} has no `den` to read its parameters from"
+    Meta.forallTelescope d.type fun xs ty => do
+      let (some (_, l, r), some ρ) := (ty.eq?, xs.back?) | throwError "LeanOut: {k}.den is no equation"
+      let ps ← (r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ).toList.mapM fun p => do
+        let some j ← (match p.getAppArgs with | #[j, _, _] => Meta.evalNat j | _ => pure none)
+          | throwError "LeanOut: {k}: parameter {p}"
+        pure j
+      let some m ← meet ps l.appArg! b {} | throwError "LeanOut: the body of the call of {k} is not {k}'s at other objects"
+      ps.mapM fun j => do
+        let some x := m[j]? | throwError "LeanOut: the call of {k} reads no node for its parameter {j}"
+        tm id call vs x
+  -- the nodes of `e` at the variables `ps` of `g`, `e` being `g` at other objects and arguments, where the call may have
+  -- restricted a node to a universe (`U ≫ R` for `R`); none where a `Tm` node of `e` is no instance of `g`'s. A call's
+  -- body (its own variables) is not read
+  meet (ps : List Nat) (g e : Lean.Expr) (m : Std.HashMap Nat Lean.Expr) : MetaM (Option (Std.HashMap Nat Lean.Expr)) := do
+    let isTm (x : Lean.Expr) := x.getAppFn.constName?.any (``Rel.Lang.Tm).isPrefixOf
+    if g.isAppOfArity ``Rel.Lang.Tm.var 3 then
+      let some j ← Meta.evalNat g.appArg! | return some m
+      return some (if ps.contains j && !m.contains j then m.insert j e else m)
+    unless isTm g && isTm e do return some m
+    let (f, ga, ea) := (g.getAppFn, g.getAppArgs, e.getAppArgs)
+    let same ← if f.constName? == e.getAppFn.constName? && ga.size == ea.size then
+        if f.isConstOf ``Rel.Lang.Tm.call then pure (some m)
+        else (ga.zip ea).foldlM (init := some m) fun m (x, y) => do
+          let some m := m | return none
+          meet ps x y m
+      else pure none
+    if same.isSome then return same
+    match_expr e with
+    | Rel.Lang.Tm.comp _ _ _ U R => if U.isAppOf ``Rel.Lang.Tm.uni then meet ps g R m else return none
+    | _ => return none
   -- `Core.Rel.w fun Yk => s b`, `b` read with the variable `k` bound to `Yk`
   fix (w : String) (k : Lean.Expr) (s : String) (b : Lean.Expr) : MetaM String := do
     let some k ← Meta.evalNat k | throwError "LeanOut: {w} index {k}"
@@ -2991,7 +3026,7 @@ where
     variable `i` is `os`'s `i`-th (`Expand.varsOf`'s order), the variable `k` of `ρ` past them the parameter
     `pn[k - |os|]`; one below, the universe of an object variable, which the source does not name, a fresh letter.
     With it its equation against `c.rel` at the same parameters: the one check that the printed body is `c`'s. -/
-def defnTm (id : String → String) (call : Name → Option String) (c : Name) (os pn : List String) :
+def defnTm (id : String → String) (call : Name → Option (String × Name)) (c : Name) (os pn : List String) :
     MetaM (String × String) := do
   Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
     let some (_, l, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
@@ -3035,7 +3070,7 @@ def homSimp : String := "simpa only [rel_den, rel_hom] using"
 /-- The theorem `t` printed from its certificate `proof.t : ∀ σ ρ, h… → ⟦l⟧ρ ~ ⟦r⟧ρ`, `σ` the object binders of `t.rel`
     and `ps` naming its `Tm.var`s: the binder names, each hypothesis and the statement, each `Λ`, `∋` and `𝟙` as the
     elaborator resolved it (the text's `Λ(R)` is a set, `∋` a set's or a list's, which the source text cannot tell). -/
-def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t : String) (ps src : List String) :
+def thmTm (id : String → String) (call : Name → Option (String × Name)) (n : Name) (t : String) (ps src : List String) :
     MetaM (List String × List String × String × String) := do
   Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
     let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
@@ -3154,15 +3189,15 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   let progs := os.filterMap fun | .simple ns [] => if reg.progs.any (·.1 == ns) then some ns else none | _ => none
   -- a callee of the program by its name; one of an opened program `p` by its full name in `p`'s emitted module (never
   -- opened: `Rel.Prog` holds words of the same names), whose `attribute [rel_hom]` reads it and its `X.rel` as one body
-  let call (c : Name) : Option String := do
+  let call (c : Name) : Option (String × Name) := do
     let .str q s := c | none
     let k ← (n :: progs ++ [Name.anonymous]).findSome? fun p =>
       let k := Parse.constOf (p ++ q) s; if reg.exts.contains k then some k else none
     let (e, h) ← reg.exts[k]?
     if e.obj || e.thm then none
     let x := id k.componentsRev.head!.toString
-    if h == n then (if named.contains k then some x else none)
-    else if reg.calls.any (fun (_, o) => o.const == k && o.tst) then none else some s!"{h}Lean.{x}"
+    if h == n then (if named.contains k then some (x, k) else none)
+    else if reg.calls.any (fun (_, o) => o.const == k && o.tst) then none else some (s!"{h}Lean.{x}", k)
   -- each opened program's emitted module, beside the module that declares it (`Aop/A5_7` → `Aop/A5_7Lean`)
   let imps ← progs.mapM fun p => do
     let some (k, _) := reg.exts.toList.find? (·.2.2 == p) | throwError "LeanOut: the program {p} declares nothing"
