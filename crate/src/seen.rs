@@ -21,7 +21,7 @@ pub fn unsorted(i: usize) -> String {
 /// writes them. `pos` says a `pos` column follows `ks` (the columns after it neither order nor split rows): every row
 /// is then its own group, `til n` twice, and `ks` need only be in order with ties. Rows out of `lexLe` order are the
 /// error (`unsorted`).
-pub fn blocks(ks: &[Col], n: usize, pos: bool) -> Result<(usize, lean::O, lean::O), String> {
+pub fn blocks(run: crate::c::Runner, ks: &[Col], n: usize, pos: bool) -> Result<(usize, lean::O, lean::O), String> {
     let g = Grid { n, lg: crate::DEFAULT_LG };
     let (blk, wb) = (g.blk(), g.blk() / 64);
     // bit `i` of `bits`: row `i` starts a run (row 0, and each row greater than the one before it)
@@ -30,7 +30,7 @@ pub fn blocks(ks: &[Col], n: usize, pos: bool) -> Result<(usize, lean::O, lean::
     // far, 1 greater, 2 less, decided by the first column where the two differ
     // a `cells` or `Nul` column's working keys (`asc::work`: a cell's rank a row; a null's flag, then its code), built
     // once and then read as an atom's codes; `src` every code column in `ascCol`'s order, `None` a `pos` one
-    let cc: Vec<Vec<Vec<u64>>> = ks.iter().map(|k| match k { Col::Atom(_) | Col::Pos => Ok(Vec::new()), k => asc::work(k, n) }).collect::<Result<_, String>>()?;
+    let cc: Vec<Vec<Vec<u64>>> = ks.iter().map(|k| match k { Col::Atom(_) | Col::Pos => Ok(Vec::new()), k => asc::work(run, k, n) }).collect::<Result<_, String>>()?;
     let src: Vec<Option<Result<&asc::Key, &[u64]>>> = ks.iter().zip(&cc).flat_map(|(k, c)| match k {
         Col::Atom(k) => vec![Some(Ok(k))],
         Col::Pos => vec![None],

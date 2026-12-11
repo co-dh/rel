@@ -13,7 +13,7 @@
 use alloc::{format, string::String, vec, vec::Vec};
 use core::ops::Range;
 use crate::blocks::Blocks;
-use crate::c::Runner;
+use crate::c::{map_at, Runner};
 use crate::coc::Coc;
 use crate::enc::Producer;
 use crate::key::SK_I64;
@@ -144,12 +144,12 @@ impl Cells<'_> {
     /// that differs decides, else a proper prefix first). The payload rows are ranked once (`rank`), each row's cell
     /// reads its `lo`/`hi` once, the distinct spans come off one radix grade of `(lo, hi)`, and only those are ranked
     /// (`lex_ranks`): rows that share a span cost nothing past their one rank, and nothing searches or compares.
-    pub fn codes(&self, m: usize) -> Result<Vec<u64>, String> {
-        let (r, ix) = (rank(&self.els, self.c)?, self.ix.dense(m)?);
+    pub fn codes(&self, run: Runner, m: usize) -> Result<Vec<u64>, String> {
+        let (r, ix) = (rank(run, &self.els, self.c)?, self.ix.dense(m)?);
         let mut vs = vec![pod::zeros::<u64>("asc", "a cells column's starts", m)?, pod::zeros::<u64>("asc", "a cells column's ends", m)?];
         for (i, &x) in ix.iter().enumerate() { let s = self.span(x as usize); (vs[0][i], vs[1][i]) = (s.start as u64, s.end as u64) }
         drop(ix);
-        let p = lsd(&vs, m)?;
+        let p = lsd(run, &vs, m)?;
         let at = |w: usize| p.as_ref().map_or(w, |p| p[w] as usize);
         let (mut id, mut u) = (pod::zeros::<u64>("asc", "a cells column's span ids", m)?, pod::collect_of("asc", "a cells column's distinct spans", m, core::iter::empty())?);
         for w in 0..m {
@@ -157,7 +157,7 @@ impl Cells<'_> {
             if w == 0 || vs[0][i] != vs[0][at(w - 1)] || vs[1][i] != vs[1][at(w - 1)] { u.push((vs[0][i] as usize, vs[1][i] as usize)) }
             id[i] = (u.len() - 1) as u64;
         }
-        let rk = lex_ranks(&r, &u)?;
+        let rk = lex_ranks(run, &r, &u)?;
         pod::collect_of("asc", "a cells column's codes", m, id.iter().map(|&k| rk[k as usize]))
     }
 }
@@ -170,7 +170,7 @@ const TIED: usize = 64;
 /// on: the work is the sum over cells of the depth at which each separates, where a comparison sort pays `n log n`
 /// compares of whole cells. `ord` holds the cells, a tied group a contiguous block of it; `brk[w]` is set once cell
 /// `ord[w]` is known to differ from `ord[w - 1]`.
-fn lex_ranks(r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
+fn lex_ranks(run: Runner, r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
     let cell = |k: usize| &r[u[k].0..u[k].1];
     let n = u.len();
     let (mut ord, mut brk) = (pod::collect_of("asc", "a cells column's span order", n, 0..n)?, pod::vec_of("asc", "a cells column's span breaks", n, false)?);
@@ -192,7 +192,7 @@ fn lex_ranks(r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
         let vs = vec![core::mem::take(&mut gid),
                       pod::collect_of("asc", "a cells column's tied present", a.len(), (0..a.len()).map(|k| at_d(k).is_some() as u64))?,
                       pod::collect_of("asc", "a cells column's tied elements", a.len(), (0..a.len()).map(|k| at_d(k).unwrap_or(0)))?];
-        let p = lsd(&vs, a.len())?;
+        let p = lsd(run, &vs, a.len())?;
         if let Some(p) = &p {
             let cs = pod::collect_of("asc", "a cells column's tied order", a.len(), p.iter().map(|&j| ord[a[j as usize]]))?;
             for (k, c) in cs.into_iter().enumerate() { ord[a[k]] = c }
@@ -235,11 +235,11 @@ pub fn atoms<'a>(cs: &[Col<'a>]) -> Option<Vec<Key<'a>>> { cs.iter().map(|c| mat
 /// Column `c`'s working keys at rows `0 .. m`, Lean `ascCol`'s code columns, read a block at a time: one code a row
 /// whose order is `c`'s order; a `Nul` atom two (`Kernel.nulCodes`): `0` at a null and `1` elsewhere, so a null sorts
 /// first as in q, then its code with `0` at a null, so all nulls are one value.
-pub fn work(c: &Col, m: usize) -> Result<Vec<Vec<u64>>, String> {
+pub fn work(run: Runner, c: &Col, m: usize) -> Result<Vec<Vec<u64>>, String> {
     Ok(match c {
         Col::Atom(k) => vec![dense(&k.c, m, |v| k.code(v))?],
         Col::Pos => vec![pod::collect_of("asc", "a pos column's codes", m, 0..m as u64)?],
-        Col::Cells(a) => vec![a.codes(m)?],
+        Col::Cells(a) => vec![a.codes(run, m)?],
         Col::Nul(k, b) => {
             let nul = |i: usize| crate::enc::is_nul(b, i);
             let c = dense(&k.c, m, |v| k.code(v))?;
@@ -250,34 +250,32 @@ pub fn work(c: &Col, m: usize) -> Result<Vec<Vec<u64>>, String> {
 }
 
 /// `work` of every column, flattened: the working keys of `cs` in `lexLe` order.
-fn works(cs: &[Col], m: usize) -> Result<Vec<Vec<u64>>, String> {
-    Ok(cs.iter().map(|c| work(c, m)).collect::<Result<Vec<_>, String>>()?.into_iter().flatten().collect())
+fn works(run: Runner, cs: &[Col], m: usize) -> Result<Vec<Vec<u64>>, String> {
+    Ok(cs.iter().map(|c| work(run, c, m)).collect::<Result<Vec<_>, String>>()?.into_iter().flatten().collect())
 }
 
 /// The stable grade of `0 .. m` by the working keys `vs` in `lexLe` order: `None` where every row is no later than
 /// the next, else LSD, the last key first, each a stable grade (`sort::grade_keys`) of its keys read through the
 /// permutation so far.
-fn lsd(vs: &[Vec<u64>], m: usize) -> Result<Option<Vec<i64>>, String> {
+fn lsd(run: Runner, vs: &[Vec<u64>], m: usize) -> Result<Option<Vec<i64>>, String> {
     let le = |i: usize, j: usize| vs.iter().map(|v| v[i].cmp(&v[j])).find(|o| o.is_ne()).is_none_or(|o| o.is_lt());
     if (1..m).all(|i| le(i - 1, i)) { return Ok(None) }
     let mut p: Option<Vec<i64>> = None;
     for v in vs.iter().rev() {
-        let k: Vec<u64> = match &p {
-            None => pod::collect_of("asc", "a key's codes", m, v.iter().copied())?,
-            Some(p) => pod::collect_of("asc", "a key's codes", m, p.iter().map(|&i| v[i as usize]))?,
-        };
-        let ((mn, mx), mut o) = (sort::keys_range(&k), pod::zeros::<i64>("asc", "a grade", m)?);
-        sort::grade_keys(&k, false, mn, mx, &mut o)?;
-        p = Some(match p { None => o, Some(p) => pod::collect_of("asc", "a grade", m, o.iter().map(|&j| p[j as usize]))? });
+        let k = match &p { None => None, Some(p) => Some(gather(run, "a key's codes", m, |i| v[p[i] as usize])?) };
+        let k = k.as_deref().unwrap_or(v);
+        let ((mn, mx), mut o) = (sort::keys_range(k), pod::zeros::<i64>("asc", "a grade", m)?);
+        sort::grade_keys(run, k, false, mn, mx, &mut o)?;
+        p = Some(match p { None => o, Some(p) => gather(run, "a grade", m, |i| p[o[i] as usize])? });
     }
     Ok(p)
 }
 
 /// The dense rank of each of rows `0 .. m` under `cs`' `lexLe` order: equal rows one rank, the least 0.
-pub fn rank(cs: &[Col], m: usize) -> Result<Vec<u64>, String> {
-    let mut vs = works(cs, m)?;
+pub fn rank(run: Runner, cs: &[Col], m: usize) -> Result<Vec<u64>, String> {
+    let mut vs = works(run, cs, m)?;
     if vs.len() == 1 { return Ok(vs.swap_remove(0)) }
-    let p: Vec<usize> = match lsd(&vs, m)? {
+    let p: Vec<usize> = match lsd(run, &vs, m)? {
         None => pod::collect_of("asc", "a rank's grade", m, 0..m)?,
         Some(p) => pod::collect_of("asc", "a rank's grade", m, p.into_iter().map(|i| i as usize))?,
     };
@@ -289,16 +287,17 @@ pub fn rank(cs: &[Col], m: usize) -> Result<Vec<u64>, String> {
 /// `grade` over any key columns: all `foR` atoms go to `grade`; else `lsd` over every column's working key (`work`).
 pub fn grade_cols(run: Runner, cs: &[Col], m: usize) -> Result<Option<Vec<i64>>, String> {
     if let Some(ks) = atoms(cs) { return grade(run, &ks, m) }
-    lsd(&works(cs, m)?, m)
+    lsd(run, &works(run, cs, m)?, m)
 }
 
 /// The rows of `ks` a block at a time on the first column's grid: `f(at, codes)` with column `c`'s codes of rows
 /// `at ..` at `codes[c * blk ..]`; false from `f` stops the walk.
-fn blocks(ks: &[Key], mut f: impl FnMut(usize, usize, &[u64]) -> bool) {
+fn blocks(ks: &[Key], bs: Range<usize>, mut f: impl FnMut(usize, usize, &[u64]) -> bool) {
     let g = Blocks::from(ks[0].c).g;
     let (blk, mut buf) = (g.blk(), vec![0u64; 2 * g.blk()]);
     let mut t = vec![0u64; ks.len() * blk];
-    for (_, at, cnt) in g.walk() {
+    for b in bs {
+        let (at, cnt) = g.span(b);
         for (k, o) in ks.iter().zip(t.chunks_exact_mut(blk)) { k.codes(at, &mut o[..cnt], &mut buf) }
         if !f(at, cnt, &t) { return }
     }
@@ -318,7 +317,7 @@ pub fn sorted(run: Runner, ks: &[Key], m: usize) -> Result<bool, String> {
     let (mut prev, mut ok) = (vec![0u64; nk], true);
     // lexicographic `a <= b` of two rows given by their code at each column: the first column where they differ decides
     let le = |a: &dyn Fn(usize) -> u64, b: &dyn Fn(usize) -> u64| (0..nk).find(|&c| a(c) != b(c)).is_none_or(|c| a(c) < b(c));
-    blocks(ks, |at, cnt, t| {
+    blocks(ks, 0..Blocks::from(k0.c).g.nblk(), |at, cnt, t| {
         ok = (at == 0 || le(&|c| prev[c], &|c| t[c * blk])) && (1..cnt).all(|j| le(&|c| t[c * blk + j - 1], &|c| t[c * blk + j]));
         for (c, p) in prev.iter_mut().enumerate() { *p = t[c * blk + cnt - 1] }
         ok
@@ -341,17 +340,21 @@ fn groups(ks: &[Key]) -> Vec<Range<usize>> {
 
 /// The mixed-radix code of the run `ks` (its first column the most significant) at each row `i`, a block at a time, or
 /// at row `p[i]` under a permutation (the row-order codes read through it), with the least and greatest of them.
-fn mixed(ks: &[Key], m: usize, p: Option<&[i64]>) -> Result<(Vec<u64>, u64, u64), String> {
+fn mixed(run: Runner, ks: &[Key], m: usize, p: Option<&[i64]>) -> Result<(Vec<u64>, u64, u64), String> {
     let sp: Vec<(u64, u64)> = ks.iter().map(Key::span).collect();
     // a span of every 64-bit code is a run of its own (`groups`), so its radix `2^64` wraps to 0 against an `acc` of 0
     let mix = |acc: u64, (a, b): (u64, u64), x: u64| acc.wrapping_mul((b - a).wrapping_add(1)).wrapping_add(x - a);
     let mut c = pod::zeros::<u64>("asc", "a run's mixed-radix codes", m)?;
-    blocks(ks, |at, cnt, t| {
-        let blk = t.len() / ks.len();
-        for (j, x) in c[at..at + cnt].iter_mut().enumerate() { *x = sp.iter().enumerate().fold(0, |acc, (k, &s)| mix(acc, s, t[k * blk + j])) }
-        true
+    let g = Blocks::from(ks[0].c).g;
+    // `move`: run out of line through the pool's slice, a by-reference capture is reloaded at every row
+    map_at(run, &mut c, g.nblk(), &move |b| b * g.blk(), crate::QLEAN_COST_ARITH, g.blk() * 8 * ks.len(), &move |lo, hi, o: &mut [u64]| {
+        let (sp, blk) = (&sp[..], g.blk());
+        blocks(ks, lo..hi, move |at, cnt, t| {
+            for (j, x) in o[at - lo * blk..][..cnt].iter_mut().enumerate() { *x = sp.iter().enumerate().fold(0, |acc, (k, &s)| mix(acc, s, t[k * blk + j])) }
+            true
+        })
     });
-    if let Some(p) = p { c = pod::collect_of("asc", "a run's permuted codes", m, p.iter().map(|&i| c[i as usize]))? }
+    if let Some(p) = p { c = gather(run, "a run's permuted codes", m, |i| c[p[i] as usize])? }
     let (mn, mx) = sort::keys_range(&c);
     Ok((c, mn, mx))
 }
@@ -367,11 +370,19 @@ pub fn grade(run: Runner, ks: &[Key], m: usize) -> Result<Option<Vec<i64>>, Stri
         let mut o = pod::zeros::<i64>("asc", "a grade", m)?;
         match (&p, &ks[g.clone()]) {
             (None, [k]) if k.linear() => sort::order_enc(run, SK_I64, false, false, &k.c, &mut o)?,
-            (_, ks) => { let (c, mn, mx) = mixed(ks, m, p.as_deref())?; sort::grade_keys(&c, false, mn, mx, &mut o)? }
+            (_, ks) => { let (c, mn, mx) = mixed(run, ks, m, p.as_deref())?; sort::grade_keys(run, &c, false, mn, mx, &mut o)? }
         }
-        p = Some(match p { None => o, Some(p) => pod::collect_of("asc", "a grade", m, o.iter().map(|&j| p[j as usize]))? });
+        p = Some(match p { None => o, Some(p) => gather(run, "a grade", m, |i| p[o[i] as usize])? });
     }
     Ok(p)
+}
+
+/// `f(i)` at each row `i < m`, the rows cut across the pool: a grade's gathers (codes read through a permutation, one
+/// permutation through another) are random reads, one row a unit.
+fn gather<T: pod::Pod + Send>(run: Runner, what: &str, m: usize, f: impl Fn(usize) -> T + Sync) -> Result<Vec<T>, String> {
+    let mut o = pod::zeros::<T>("asc", what, m)?;
+    map_at(run, &mut o, m, &|i| i, crate::QLEAN_COST_ARITH, 16, &|lo, hi, o: &mut [T]| for (x, i) in o.iter_mut().zip(lo..hi) { *x = f(i) });
+    Ok(o)
 }
 
 #[cfg(test)]
@@ -398,7 +409,7 @@ mod tests {
         for (alpha, len, cnt) in [(2u64, 3u64, 40usize), (2, 6, 500), (3, 12, 3000), (1 << 40, 5, 3000), (1, 70, 400), (4, 200, 300)] {
             let r: Vec<u64> = (0..cnt as u64 * len).map(|_| xs(&mut s) % alpha).collect();
             let u: Vec<(usize, usize)> = (0..cnt).map(|_| { let a = xs(&mut s) as usize % (r.len() / 2); (a, a + xs(&mut s) as usize % len as usize) }).collect();
-            let got = lex_ranks(&r, &u).expect("lex_ranks");
+            let got = lex_ranks(crate::c::pool(), &r, &u).expect("lex_ranks");
             let mut o: Vec<usize> = (0..u.len()).collect();
             o.sort_by(|&a, &b| r[u[a].0..u[a].1].cmp(&r[u[b].0..u[b].1]));
             let mut want = vec![0u64; u.len()];
@@ -460,6 +471,43 @@ mod tests {
         }
     }
 
+    /// The threaded grades against a stable sort: `order_enc` (grade and rank, ascending and descending) over columns whose
+    /// spans reach the permutation, each counting table length, each radix digit width and the full 64 bits (the
+    /// unpacked passes), mixed block widths among them, and `grade_keys` over the same words as keys. Under `cargo test`
+    /// the pool cuts every pass three ways, so the chunked passes run on real threads.
+    #[test] fn grades_are_the_stable_sort() {
+        let mut s = 0x6a09_e667_f3bc_c909u64;
+        for n in [70_000usize, 300_000, 1_100_000] {
+            let spans: [&dyn Fn(&mut u64, usize) -> i64; 9] = [&|s, _| (xs(s) % 200) as i64 - 100, &|s, _| (xs(s) % 3000) as i64,
+                &|s, _| (xs(s) % 60_000) as i64, &|s, _| (xs(s) >> 44) as i64, &|s, _| (xs(s) >> 34) as i64 - (1 << 29),
+                &|s, _| (xs(s) >> 24) as i64, &|s, _| xs(s) as i64, &|s, i| (xs(s) >> (64 - [8, 24, 40, 63][(i >> 10) % 4])) as i64,
+                &|s, i| if i % 7 == 0 { (xs(s) >> 40) as i64 } else { (xs(s) % 5) as i64 }];
+            let mut perm: Vec<i64> = (0..n as i64).collect();
+            for i in (1..n).rev() { perm.swap(i, xs(&mut s) as usize % (i + 1)) }
+            let cols: Vec<Vec<i64>> = core::iter::once(perm).chain(spans.iter().map(|f| (0..n).map(|i| f(&mut s, i)).collect())).collect();
+            for (ci, x) in cols.iter().enumerate() {
+                let e = enc(x);
+                let c = col(&e, n);
+                for desc in [false, true] {
+                    let mut want: Vec<usize> = (0..n).collect();
+                    want.sort_by(|&a, &b| if desc { x[b].cmp(&x[a]) } else { x[a].cmp(&x[b]) });
+                    let mut inv = vec![0i64; n];
+                    for (r, &i) in want.iter().enumerate() { inv[i] = r as i64 }
+                    let want: Vec<i64> = want.into_iter().map(|i| i as i64).collect();
+                    for rank in [false, true] {
+                        let mut o = vec![-1i64; n];
+                        sort::order_enc(crate::c::pool(), SK_I64, desc, rank, &c, &mut o).expect("order_enc");
+                        assert!(&o == if rank { &inv } else { &want }, "order_enc n {n} column {ci} desc {desc} rank {rank}");
+                    }
+                    let k: Vec<u64> = x.iter().map(|&v| (v as u64) ^ (1 << 63)).collect();
+                    let (mn, mx) = sort::keys_range(&k);
+                    let mut o = vec![-1i64; n];
+                    sort::grade_keys(crate::c::pool(), &k, desc, mn, mx, &mut o).expect("grade_keys");
+                    assert!(o == want, "grade_keys n {n} column {ci} desc {desc}");
+                }
+            }
+        }
+    }
     /// `permuted` against the column's definition, row `i` read by `Coc::get` at `p[i]` through the same writer: equal bytes
     /// for one width (odd, a lane, 0), mixed widths (64-bit words among them), flagged null blocks, row counts off the
     /// block, and a permutation of single rows (`runs`' short path) or of whole runs (its decoded-block path).
@@ -514,6 +562,31 @@ mod tests {
             core::hint::black_box(permuted(&Ix::Pos, Some(&p), m, None).expect("permuted"));
             std::println!("run {r}: grade {:?} cols {:?} perm {:?}", t1 - t0, t2 - t1, t2.elapsed());
         }
+    }
+
+    /// `grade_cols` of one i64 column read from a raw little-endian file: `GRADE_FILE`, its first `GRADE_N` words; prints
+    /// the code span, the median of 5 runs in ns/row and an FNV hash of the grade (the A/B byte-identity check).
+    /// `GRADE_FILE=.. GRADE_N=.. QLEAN_THREADS=24 cargo test --release --features std -- --ignored bench_grade_file --nocapture`
+    #[test] #[ignore] fn bench_grade_file() {
+        use std::io::Read;
+        let f = std::env::var("GRADE_FILE").expect("bench_grade_file: GRADE_FILE unset");
+        let n: usize = std::env::var("GRADE_N").expect("bench_grade_file: GRADE_N unset").parse().expect("bench_grade_file: GRADE_N not a number");
+        let mut b = vec![0u8; n * 8];
+        std::fs::File::open(&f).unwrap_or_else(|e| panic!("bench_grade_file: open {f}: {e}")).read_exact(&mut b).unwrap_or_else(|e| panic!("bench_grade_file: read {n} words of {f}: {e}"));
+        let x: Vec<i64> = b.chunks_exact(8).map(|w| i64::from_le_bytes(w.try_into().expect("8 bytes"))).collect();
+        let e = enc(&x);
+        let k = Key::new(col(&e, n), order(4).expect("order"));
+        let (lo, hi) = k.span();
+        let mut h = 0u64;
+        let mut t: Vec<_> = (0..5).map(|_| {
+            let t0 = std::time::Instant::now();
+            let p = grade_cols(crate::c::pool(), &[Col::Atom(k)], n).expect("grade");
+            let d = t0.elapsed();
+            h = p.map_or(0, |p| p.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &v| (h ^ v as u64).wrapping_mul(0x100_0000_01b3)));
+            d
+        }).collect();
+        t.sort();
+        std::println!("GRADE file {f} n {n} span {} ns/row {:.2} hash {h:016x}", hi - lo, t[2].as_nanos() as f64 / n as f64);
     }
 
     /// `cargo test --release --features std -- --ignored bench_asc --nocapture`: (a) 1e6 scalar i64 rows, (b) 2e5
