@@ -2,7 +2,7 @@
 //! sort.rs: an encoded column's keys through a window of two blocks, each decoded on first touch, and the
 //! column's key range from its metadata.
 
-use crate::coc::Coc;
+use crate::coc::{load_lanes, Coc};
 use crate::key::{SK_C8, SK_I8, SK_F32, SK_F64, SK_I16, SK_I32, SK_I64, SK_U8};
 
 
@@ -29,22 +29,14 @@ pub fn mask(kind: u8) -> u64 { let w = dense_bits(kind); if w == 64 { !0 } else 
 /// `keys_blk_foR` (sort.rs): block `b`'s `k.len()` keys.
 pub fn keys_blk(kind: u8, c: &Coc, b: usize, k: &mut [u64]) {
     let (mask, flip) = (mask(kind), key_flip(kind));
-    let p = &c.pack[c.meta.off[b] as usize..];
-    let cnt = k.len();
-    let w = c.meta.w(b);
-    // an odd width is decoded (base + residual)
-    if !matches!(w, 0 | 8 | 16 | 32 | 64) {
-        let mut st = crate::pod::Scr::<i64>::new();
-        let dec = st.uninit(c.meta.blk());
-        c.decode_blk(b, cnt, dec);
-        for j in 0..cnt { k[j] = dec[j] as u64 & mask ^ flip }
-        return;
-    }
+    let (cnt, at, mut w) = (k.len(), c.meta.off[b] as usize, c.meta.w(b));
+    // an odd width is read at the next wider power-of-two lane, unpacked off the residuals, never decoded
+    let mut lb = crate::pod::Scr::<u64>::new();
+    let p = crate::coc::lanes(&c.pack[at..at + c.meta.blk() * w as usize / 8], &mut w, cnt, crate::pod::bytes_mut(lb.uninit(c.meta.blk())));
     let (base, step) = (c.meta.base[b] as u64, c.meta.step);
-    fn go<const W: u32>(p: &[u8], base: u64, step: u64, mask: u64, flip: u64, k: &mut [u64]) {
-        for (j, k) in k.iter_mut().enumerate() { *k = (base.wrapping_add(step.wrapping_mul(crate::ids::lane::<W>(p, j))) & mask) ^ flip }
-    }
-    crate::by_width!(w, go(p, base, step, mask, flip, k))
+    // the decoder's bulk lane load (sub-byte lanes by byte, step 1 with no multiply), then the key bits in place
+    crate::by_width!(w, load_lanes::<u64>(p, base, step, k));
+    for x in k.iter_mut() { *x = *x & mask ^ flip }
 }
 
 /// `range_foR` (sort.rs): the least and greatest key, from the bases and the maxima. A flagged block's base

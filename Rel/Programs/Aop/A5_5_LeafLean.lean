@@ -9,19 +9,19 @@ namespace Rel.Programs.aopA5_5_LeafLean
 open Rel Rel.Prog
 
 @[rel den] theorem pairRelCataEqRelCataPair {A C B : Obj} (e : Obj.one ⟶ A) (S : (A × C) ⟶ A) (e2 : Obj.one ⟶ B) (S2 : (B × C) ⟶ B) :
-    ⟨⦇e, S⦈, ⦇e2, S2⦈⟩ = ⦇⟨e, e2⟩, ⟨(⟨((π₁ : ((A × B) × C) ⟶ (A × B)) ≫ (π₁ : (A × B) ⟶ A)), (π₂ : ((A × B) × C) ⟶ C)⟩ ≫ S), (⟨((π₁ : ((A × B) × C) ⟶ (A × B)) ≫ (π₂ : (A × B) ⟶ B)), (π₂ : ((A × B) × C) ⟶ C)⟩ ≫ S2)⟩⦈ :=
+    ⟨⦇e, S⦈, ⦇e2, S2⦈⟩ = ⦇⟨e, e2⟩, ⟨(⟨((π₁ : (Obj.prod (Obj.prod A B) C) ⟶ (Obj.prod A B)) ≫ (π₁ : (Obj.prod A B) ⟶ A)), (π₂ : (Obj.prod (Obj.prod A B) C) ⟶ C)⟩ ≫ S), (⟨((π₁ : (Obj.prod (Obj.prod A B) C) ⟶ (Obj.prod A B)) ≫ (π₂ : (Obj.prod A B) ⟶ B)), (π₂ : (Obj.prod (Obj.prod A B) C) ⟶ C)⟩ ≫ S2)⟩⦈ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_5_Leaf.pairRelCataEqRelCataPair.rel e S e2 S2
 
 @[rel den] theorem relCataMapAlgCancel {A C : Obj} (e : Obj.one ⟶ A) (S : (A × C) ⟶ A) :
-    (((((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (C).L)) ⊔ (((inr : ((C).L × C) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ (Row.snoc : ((C).L × C) ⟶ (C).L))) ≫ ⦇e, S⦈) = ((((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ e) ⊔ (((inr : ((C).L × C) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ (⟨((π₁ : ((C).L × C) ⟶ (C).L) ≫ ⦇e, S⦈), ((π₂ : ((C).L × C) ⟶ C) ≫ (𝟙 : C ⟶ C))⟩ ≫ S))) :=
+    (((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (C).L)) ⊔ (((inr : (Obj.prod (C).L C) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ (Row.snoc : (Obj.prod (C).L C) ⟶ (C).L))) ≫ ⦇e, S⦈) = ((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ e) ⊔ (((inr : (Obj.prod (C).L C) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ (⟨((π₁ : (Obj.prod (C).L C) ⟶ (C).L) ≫ ⦇e, S⦈), ((π₂ : (Obj.prod (C).L C) ⟶ C) ≫ (𝟙 : C ⟶ C))⟩ ≫ S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_5_Leaf.relCataMapAlgCancel.rel e S
 
 @[rel den] theorem relCataPairBeta {A B C : Obj} (R : A ⟶ B) (S : A ⟶ C) (h1 : (Row.dom (S)) = (𝟙 : A ⟶ A)) :
-    (⟨R, S⟩ ≫ (π₁ : (B × C) ⟶ B)) = R :=
+    (⟨R, S⟩ ≫ (π₁ : (Obj.prod B C) ⟶ B)) = R :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_5_Leaf.relCataPairBeta.rel R S (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem pairRelCataHom {A C B : Obj} (e : Obj.one ⟶ A) (S : (A × C) ⟶ A) (e2 : Obj.one ⟶ B) (S2 : (B × C) ⟶ B) :
-    (((((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (C).L)) ⊔ (((inr : ((C).L × C) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ (Row.snoc : ((C).L × C) ⟶ (C).L))) ≫ ⟨⦇e, S⦈, ⦇e2, S2⦈⟩) = ((((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ ⟨e, e2⟩) ⊔ (((inr : ((C).L × C) ⟶ ((Rel.Obj.one) + ((C).L × C))))° ≫ (⟨((π₁ : ((C).L × C) ⟶ (C).L) ≫ ⟨⦇e, S⦈, ⦇e2, S2⦈⟩), ((π₂ : ((C).L × C) ⟶ C) ≫ (𝟙 : C ⟶ C))⟩ ≫ ⟨(⟨((π₁ : ((A × B) × C) ⟶ (A × B)) ≫ (π₁ : (A × B) ⟶ A)), (π₂ : ((A × B) × C) ⟶ C)⟩ ≫ S), (⟨((π₁ : ((A × B) × C) ⟶ (A × B)) ≫ (π₂ : (A × B) ⟶ B)), (π₂ : ((A × B) × C) ⟶ C)⟩ ≫ S2)⟩))) :=
+    (((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (C).L)) ⊔ (((inr : (Obj.prod (C).L C) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ (Row.snoc : (Obj.prod (C).L C) ⟶ (C).L))) ≫ ⟨⦇e, S⦈, ⦇e2, S2⦈⟩) = ((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ ⟨e, e2⟩) ⊔ (((inr : (Obj.prod (C).L C) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod (C).L C))))° ≫ (⟨((π₁ : (Obj.prod (C).L C) ⟶ (C).L) ≫ ⟨⦇e, S⦈, ⦇e2, S2⦈⟩), ((π₂ : (Obj.prod (C).L C) ⟶ C) ≫ (𝟙 : C ⟶ C))⟩ ≫ ⟨(⟨((π₁ : (Obj.prod (Obj.prod A B) C) ⟶ (Obj.prod A B)) ≫ (π₁ : (Obj.prod A B) ⟶ A)), (π₂ : (Obj.prod (Obj.prod A B) C) ⟶ C)⟩ ≫ S), (⟨((π₁ : (Obj.prod (Obj.prod A B) C) ⟶ (Obj.prod A B)) ≫ (π₂ : (Obj.prod A B) ⟶ B)), (π₂ : (Obj.prod (Obj.prod A B) C) ⟶ C)⟩ ≫ S2)⟩))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_5_Leaf.pairRelCataHom.rel e S e2 S2
 
 end Rel.Programs.aopA5_5_LeafLean

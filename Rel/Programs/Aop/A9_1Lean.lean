@@ -12,7 +12,7 @@ open Rel Rel.Prog
     ((Row.L (((cost ≫ S) ≫ (cost)°))) ≫ h) ≤ (h ≫ ((cost ≫ S) ≫ (cost)°)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA9_1.presOfCost.rel h cost k S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3) (by simpa only [rel_den, rel_hom] using h4)
 
-@[rel den] theorem presInContext {A C B : Obj} (h : (A).L ⟶ A) (cost : A ⟶ C) (H : B ⟶ A) (k : ((C × B)).L ⟶ C) (S : C ⟶ C) (h1 : (Row.dom (cost)) = (𝟙 : A ⟶ A)) (h2 : ((cost)° ≫ cost) ≤ (𝟙 : C ⟶ C)) (h3 : (H ≫ (H)°) ≤ (𝟙 : B ⟶ B)) (h4 : (h ≫ cost) = ((Row.L (⟨cost, (H)°⟩)) ≫ k)) (h5 : ((Row.L (⟨((π₁ : (C × B) ⟶ C) ≫ S), (π₂ : (C × B) ⟶ B)⟩)) ≫ k) ≤ (k ≫ S)) :
+@[rel den] theorem presInContext {A C B : Obj} (h : (A).L ⟶ A) (cost : A ⟶ C) (H : B ⟶ A) (k : ((C × B)).L ⟶ C) (S : C ⟶ C) (h1 : (Row.dom (cost)) = (𝟙 : A ⟶ A)) (h2 : ((cost)° ≫ cost) ≤ (𝟙 : C ⟶ C)) (h3 : (H ≫ (H)°) ≤ (𝟙 : B ⟶ B)) (h4 : (h ≫ cost) = ((Row.L (⟨cost, (H)°⟩)) ≫ k)) (h5 : ((Row.L (⟨((π₁ : (Obj.prod C B) ⟶ C) ≫ S), (π₂ : (Obj.prod C B) ⟶ B)⟩)) ≫ k) ≤ (k ≫ S)) :
     ((Row.L ((((cost ≫ S) ≫ (cost)°) ⊓ ((H)° ≫ H)))) ≫ h) ≤ (h ≫ ((cost ≫ S) ≫ (cost)°)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA9_1.presInContext.rel h cost H k S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3) (by simpa only [rel_den, rel_hom] using h4) (by simpa only [rel_den, rel_hom] using h5)
 

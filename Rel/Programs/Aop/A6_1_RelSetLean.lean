@@ -9,7 +9,7 @@ namespace Rel.Programs.aopA6_1_RelSetLean
 open Rel Rel.Prog
 
 @[rel den] theorem rprodIdSnd {B C X : Obj} (Q : B ⟶ C) :
-    (⟨((π₁ : (X × B) ⟶ X) ≫ (𝟙 : X ⟶ X)), ((π₂ : (X × B) ⟶ B) ≫ Q)⟩ ≫ (π₂ : (X × C) ⟶ C)) = ((π₂ : (X × B) ⟶ B) ≫ Q) :=
+    (⟨((π₁ : (Obj.prod X B) ⟶ X) ≫ (𝟙 : X ⟶ X)), ((π₂ : (Obj.prod X B) ⟶ B) ≫ Q)⟩ ≫ (π₂ : (Obj.prod X C) ⟶ C)) = ((π₂ : (Obj.prod X B) ⟶ B) ≫ Q) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA6_1_RelSet.rprodIdSnd.rel Q
 
 end Rel.Programs.aopA6_1_RelSetLean

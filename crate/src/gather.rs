@@ -77,30 +77,46 @@ struct Take<'a> { ix: Blocks<'a>, e: Coc<'a>, sw: u8, d: Option<Vec<i64>>, bad: 
 impl Take<'_> {
     // `i` the index rows' scratch (`8 * nb` bytes), `o` the answer's `nb * w` bytes
     fn fill(&self, b: usize, lo: usize, nb: usize, w: usize, i: &mut [u8], o: &mut [u8]) {
-        let x = pod::cast::<i64>(self.ix.block(b, lo, nb, 8, i)).expect("qlean gather: an index block buffer is misaligned for i64");
         let n = self.e.meta.n;
-        if !structural::all_below(n, x) {
+        // `ix`'s metadata bound every row below `n` (`Blocks::bounds`): no row to test
+        let below = self.ix.bounds(b).is_some_and(|(_, hi)| hi < n as u64);
+        let mut sc = pod::Scr::new();
+        let local = Self::local(&self.ix, &self.e, b).map(|(p0, p1)| self.local_e(p0, p1, &mut sc));
+        // a local block whose rows are all below `n`: its residuals unpacked straight to 4-byte offsets into the scratch
+        // (`base - at`, below `LOCAL` blocks), where the rows were unpacked to words and then offset
+        if let (Some((at, rd)), Src::For(c), true) = (&local, self.ix.src, below) {
+            let r = pod::cast_mut::<i32>(&mut i[..4 * nb]).expect("qlean gather: an index block buffer is misaligned for i32");
+            c.unpack_blk(b, nb, (c.meta.base[b] as u64).wrapping_sub(*at as u64), c.meta.step, r);
+            return put(w, o, r, |_, k| rd(k as u32 as usize))
+        }
+        let x = pod::cast::<i64>(self.ix.block(b, lo, nb, 8, i)).expect("qlean gather: an index block buffer is misaligned for i64");
+        if !below && !structural::all_below(n, x) {
             let k = x.iter().position(|&u| u as u64 >= n as u64).expect("qlean gather: all_below found a row past n");
             self.bad.fetch_min(lo + k, Relaxed);
         }
         // a row past `n` (negative included) reads 0, as `structural::enc`'s fill
-        if let Some((p0, p1)) = Self::local(&self.ix, &self.e, b) {
-            let (at, mut s) = (p0 << self.e.meta.lg, pod::Scr::<i64, { LOCAL << crate::DEFAULT_LG }>::new());
-            let s = s.uninit(n.min(p1 << self.e.meta.lg) - at);
-            crate::enc::decode(&self.e.blocks(p0, p1), s);
-            // a row past `n` reads the last word, not 0: it is marked in `bad`, so the answer is the error and the word
-            // unread, and the clamp spares the loop its branch and bounds check
-            let (s, top) = (&*s, s.len() - 1);
-            return put(w, o, |j| s[(x[j] as usize).wrapping_sub(at).min(top)] as u64)
-        }
+        if let Some((at, rd)) = &local { return put(w, o, x, |_, i| rd((i as usize).wrapping_sub(*at))) }
         match &self.d {
             // the next rows' words are fetched `GATHER_AHEAD` rows early: a random index misses the cache on every row
-            Some(d) => put(w, o, |j| {
+            Some(d) => put(w, o, x, |j, i| {
                 if let Some(&a) = x.get(j + 64) && let Some(r) = usize::try_from(a as u64).ok().and_then(|k| d.get(k)) { prefetch(r) }
-                usize::try_from(x[j] as u64).ok().and_then(|k| d.get(k)).map_or(0, |&v| v as u64)
+                usize::try_from(i as u64).ok().and_then(|k| d.get(k)).map_or(0, |&v| v as u64)
             }),
             None => structural::enc(w, &self.e, self.sw, 0, x, o),
         }
+    }
+    /// Blocks `p0 .. p1` of `e` decoded into a scratch of `m` words, their span rounded up to a power of two: the row of its
+    /// first word, and the read of offset `i` as word `i & (m - 1)`, in bounds by its mask, so the loop has no branch and
+    /// vectorises to gathers; a row past `n` reads some word of it, unread, as it is marked in `bad` and the answer is the error.
+    fn local_e<'s>(&self, p0: usize, p1: usize, s: &'s mut pod::Scr<i64, { LOCAL << crate::DEFAULT_LG }>) -> (usize, impl Fn(usize) -> u64 + 's) {
+        let (at, lg, n) = (p0 << self.e.meta.lg, self.e.meta.lg, self.e.meta.n);
+        let m = ((p1 - p0) << lg).next_power_of_two();
+        let (d, k) = (s.uninit(m), n.min(p1 << lg) - at);
+        crate::enc::decode(&self.e.blocks(p0, p1), &mut d[..k]);
+        d[k..].fill(0);
+        let d = &*d;
+        // a miss past the scratch reads 0: never taken (`i & (len - 1)` is below `len`), but it leaves the loop no panic edge
+        (at, move |i| d.get(i & (d.len() - 1)).map_or(0, |&v| v as u64))
     }
     /// The blocks `p0 .. p1` of `e` that index block `b` reads, from `ix`'s metadata alone (a `foR` block with no null
     /// and a least index not negative bounds its rows), where they are at most `LOCAL`; a row past `n` reads none.
@@ -112,16 +128,16 @@ impl Take<'_> {
         (p1 - p0 <= LOCAL).then_some((p0, p1))
     }
 }
-/// The `w`-byte cells of `o`, row `j`'s the low bytes of `rd(j)`; a literal width makes each copy one store.
+/// The `w`-byte cells of `o`, row `j`'s the low bytes of `rd(j, x[j])`; a literal width makes each copy one store.
 #[inline(always)]
-fn put(w: usize, o: &mut [u8], rd: impl Fn(usize) -> u64) {
+fn put<X: Copy>(w: usize, o: &mut [u8], x: &[X], rd: impl Fn(usize, X) -> u64) {
     #[inline(always)]
-    fn at<const W: usize>(o: &mut [u8], rd: impl Fn(usize) -> u64) {
-        for (j, o) in o.chunks_exact_mut(W).enumerate() { o.copy_from_slice(&structural::word::<W>(rd(j))) }
+    fn at<const W: usize, X: Copy>(o: &mut [u8], x: &[X], rd: impl Fn(usize, X) -> u64) {
+        for (j, (o, &i)) in o.as_chunks_mut::<W>().0.iter_mut().zip(x).enumerate() { *o = structural::word::<W>(rd(j, i)) }
     }
     match w {
-        1 => at::<1>(o, rd), 2 => at::<2>(o, rd), 4 => at::<4>(o, rd), 8 => at::<8>(o, rd),
-        _ => for (j, o) in o.chunks_exact_mut(w).enumerate() { o.copy_from_slice(&structural::word::<16>(rd(j))[..w]) },
+        1 => at::<1, X>(o, x, rd), 2 => at::<2, X>(o, x, rd), 4 => at::<4, X>(o, x, rd), 8 => at::<8, X>(o, x, rd),
+        _ => for (j, (o, &i)) in o.chunks_exact_mut(w).zip(x).enumerate() { o.copy_from_slice(&structural::word::<16>(rd(j, i))[..w]) },
     }
 }
 impl Producer for Take<'_> {
@@ -209,9 +225,11 @@ mod tests {
         let [me, pe] = enc_words(&es);
         let ce = coc::view(&me, &pe, n).unwrap_or_else(|e| panic!("test column does not view: {e}"));
         assert_eq!(ce.one_width(), 255);
-        for mut is in [sorted, swapped, mixed] {
+        // rows ending at `n - 1`, in `e`'s short last block (the scratch's zeroed tail past it)
+        let tail: Vec<u64> = (0..3000u64).map(|k| n as u64 - 1500 + k / 2).collect();
+        for mut is in [sorted, swapped, mixed, tail] {
             for past in [false, true] {
-                if past { is[30_000] = n as u64 + 7 }
+                if past { let k = is.len().min(30_001) - 1; is[k] = n as u64 + 7 }
                 let [mi, pi] = enc_words(&is);
                 let ci = coc::view(&mi, &pi, is.len()).unwrap_or_else(|e| panic!("test column does not view: {e}"));
                 assert_eq!(enc(&Blocks::from(ci), &ce).map(|o| parts(&o)), words(&is, &es).map(|w| enc_words(&w)), "past {past}");

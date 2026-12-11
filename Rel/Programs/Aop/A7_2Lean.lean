@@ -8,16 +8,16 @@ import Rel.Programs.Prelude.SourceLean
 namespace Rel.Programs.aopA7_2Lean
 open Rel Rel.Prog
 
-@[rel den] theorem greedy {B A : Obj} (e : Obj.one ⟶ B) (S : (A × B) ⟶ B) (Q : B ⟶ B) (h1 : ((Q ⊔ (𝟙 : B ⟶ B)) ≫ (Q ⊔ (𝟙 : B ⟶ B))) ≤ (Q ⊔ (𝟙 : B ⟶ B))) (h2 : (⟨(π₁ : (A × B) ⟶ A), ((π₂ : (A × B) ⟶ B) ≫ (Q ⊔ (𝟙 : B ⟶ B)))⟩ ≫ S) ≤ (S ≫ (Q ⊔ (𝟙 : B ⟶ B)))) (h3 : (Row.dom (((Λ ⦇e, S⦈ʳ) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : (A).L ⟶ (A).L)) :
-    ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((Λ e) ≫ (Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ Q)))))))), ((Λ S) ≫ (Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ Q)))))))⦈ʳ ≤ ((Λ ⦇e, S⦈ʳ) ≫ (Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ Q))))))) :=
+@[rel den] theorem greedy {B A : Obj} (e : Obj.one ⟶ B) (S : (A × B) ⟶ B) (Q : B ⟶ B) (h1 : ((Q ⊔ (𝟙 : B ⟶ B)) ≫ (Q ⊔ (𝟙 : B ⟶ B))) ≤ (Q ⊔ (𝟙 : B ⟶ B))) (h2 : (⟨(π₁ : (Obj.prod A B) ⟶ A), ((π₂ : (Obj.prod A B) ⟶ B) ≫ (Q ⊔ (𝟙 : B ⟶ B)))⟩ ≫ S) ≤ (S ≫ (Q ⊔ (𝟙 : B ⟶ B)))) (h3 : (Row.dom (((Λ ⦇e, S⦈ʳ) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : (A).L ⟶ (A).L)) :
+    ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((Λ e) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q)))))))), ((Λ S) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q)))))))⦈ʳ ≤ ((Λ ⦇e, S⦈ʳ) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_2.greedy.rel e S Q (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3)
 
 @[rel den] theorem fmapEstCompLeFmapEpsComp {B C : Obj} (f : (B).L ⟶ C) (Q : B ⟶ B) :
-    ((Row.L ((Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ Q)))))))) ≫ f) ≤ ((Row.L ((∋ : (B).L ⟶ B))) ≫ f) :=
+    ((Row.L ((Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q)))))))) ≫ f) ≤ ((Row.L ((∋ : (B).L ⟶ B))) ≫ f) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_2.fmapEstCompLeFmapEpsComp.rel f Q
 
 @[rel den] theorem distributesOfPres {B : Obj} (f : (B).L ⟶ B) (Q : B ⟶ B) (h1 : ((f)° ≫ f) ≤ (𝟙 : B ⟶ B)) (h2 : ((Row.L (((Q)° ⊔ (𝟙 : B ⟶ B)))) ≫ f) ≤ (f ≫ ((Q)° ⊔ (𝟙 : B ⟶ B)))) (h3 : (Row.dom (((Λ ((Row.L ((∋ : (B).L ⟶ B))) ≫ f)) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : ((B).L).L ⟶ ((B).L).L)) :
-    ((Row.L ((Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ Q)))))))) ≫ f) ≤ ((Λ ((Row.L ((∋ : (B).L ⟶ B))) ≫ f)) ≫ (Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ Q))))))) :=
+    ((Row.L ((Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q)))))))) ≫ f) ≤ ((Λ ((Row.L ((∋ : (B).L ⟶ B))) ≫ f)) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_2.distributesOfPres.rel f Q (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3)
 
 end Rel.Programs.aopA7_2Lean

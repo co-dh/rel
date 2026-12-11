@@ -341,6 +341,11 @@ pub fn ascending_enc(run: Runner, kind: u8, desc: bool, strict: bool, c: &Coc) -
     debug_assert!(matches!(kind, SK_U8 | SK_C8 | SK_I8 | SK_I16 | SK_I32 | SK_I64));
     let nb = c.meta.nblk;
     if c.meta.n == 0 { return Ok(true) }
+    let bad = |pl: i64, nf: i64| match (desc, strict) { (true, true) => pl <= nf, (true, false) => pl < nf, (false, true) => nf <= pl, (false, false) => nf < pl };
+    // the metadata refutes a neighbour pair with no residual read: `maxv` is attained, and a block's least value is at
+    // most its base (+1 in a flagged block of nonzero width: the null is the base, the least non-null base + 1)
+    let lo = |b: usize| c.meta.base[b] + (c.meta.nul(b) && c.meta.w(b) != 0) as i64;
+    if (1..nb).any(|b| if desc { bad(lo(b - 1), c.meta.maxv[b]) } else { bad(c.meta.maxv[b - 1], lo(b)) }) { return Ok(false) }
     let f = asc_blk(c, 0, desc, strict);
     if !f.ok || nb == 1 { return Ok(f.ok) }
     // block `b >= 1` lands at words `3(b-1)..3b` as (fst, lst, ok); `ok` is written last, so a block a worker never
@@ -359,8 +364,7 @@ pub fn ascending_enc(run: Runner, kind: u8, desc: bool, strict: bool, c: &Coc) -
     let ends = |b: usize| if b == 0 { (f.fst, f.lst, true) } else { (e[3 * b - 3] as i64, e[3 * b - 2] as i64, e[3 * b - 1] != 0) };
     Ok((1..nb).all(|b| {
         let ((_, pl, _), (nf, _, ok)) = (ends(b - 1), ends(b));
-        let bad = match (desc, strict) { (true, true) => pl <= nf, (true, false) => pl < nf, (false, true) => nf <= pl, (false, false) => nf < pl };
-        ok && !bad
+        ok && !bad(pl, nf)
     }))
 }
 /// sort.rs `order_runs`: the grade of an already ordered column (`asc`), or reversed (`desc_strict`); both are

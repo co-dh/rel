@@ -475,6 +475,33 @@ mod tests {
     /// spans reach the permutation, each counting table length, each radix digit width and the full 64 bits (the
     /// unpacked passes), mixed block widths among them, and `grade_keys` over the same words as keys. Under `cargo test`
     /// the pool cuts every pass three ways, so the chunked passes run on real threads.
+    /// `keys_blk` and `ascending_enc` read the residuals (an odd width at its power-of-two lane, the order refuted from the
+    /// block metadata first) and agree with the decoded column at every width, at a step above 1 and with null rows.
+    #[test] fn keys_and_order_read_the_residuals() {
+        let (mut s, n) = (0x243f_6a88_85a3_08d3u64, 20_000usize);
+        for bits in 1..=40u32 { for (step, nuls) in [(1u64, 0u8), (3, 0), (1, 1), (1, 2)] { for shape in 0..3 {
+            let mut x: Vec<i64> = (0..n).map(|_| ((xs(&mut s) >> (64 - bits)) * step) as i64).collect();
+            if shape > 0 { x.sort() }
+            if shape == 2 { x.reverse() }
+            // null rows: none, about a quarter scattered, or the first row alone
+            let nul: Vec<u8> = (0..n.div_ceil(8)).map(|i| match nuls { 1 => xs(&mut s) as u8 & 0x11, 2 => (i == 0) as u8, _ => 0 }).collect();
+            let o = Sink::new(n, 8).and_then(|k| k.step(step)).and_then(|k| k.answer_nul(&Blocks::dense(pod::bytes(&x), 8), &nul)).expect("test: Sink");
+            let e: [Vec<u8>; 2] = [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+            let c = col(&e, n);
+            assert!(c.meta.nblk >= 3, "test: {} blocks, want 3 or more", c.meta.nblk);
+            let mut dec = vec![0i64; n];
+            for (b, at, cnt) in (0..c.meta.nblk).map(|b| (b, b * c.meta.blk(), Blocks::from(c).span(b).1)) {
+                c.decode_blk(b, cnt, &mut dec[at..at + cnt]);
+                let mut k = vec![0u64; cnt];
+                crate::kwin::keys_blk(SK_I64, &c, b, &mut k);
+                assert!(k.iter().zip(&dec[at..at + cnt]).all(|(&k, &d)| k == d as u64 ^ (1 << 63)), "keys_blk bits {bits} step {step} nuls {nuls} block {b}");
+            }
+            for (desc, strict) in [(false, false), (false, true), (true, false), (true, true)] {
+                let want = dec.windows(2).all(|p| match (desc, strict) { (false, false) => p[0] <= p[1], (false, true) => p[0] < p[1], (true, false) => p[0] >= p[1], (true, true) => p[0] > p[1] });
+                assert_eq!(sort::ascending_enc(crate::c::pool(), SK_I64, desc, strict, &c), Ok(want), "ascending_enc bits {bits} step {step} nuls {nuls} shape {shape} desc {desc} strict {strict}");
+            }
+        } } }
+    }
     #[test] fn grades_are_the_stable_sort() {
         let mut s = 0x6a09_e667_f3bc_c909u64;
         for n in [70_000usize, 300_000, 1_100_000] {

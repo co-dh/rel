@@ -253,9 +253,45 @@ theorem prodGuard (R : A ⟶ C) (S : B ⟶ D) :
     have hX : Core.Rel.rpair (𝟙 ⊓ R ≫ R°) (⊤ ≫ (𝟙 ⊓ S ≫ S°)) p.1 p := ⟨⟨rfl, _, ha, ha⟩, p.2, trivial, rfl, _, hb, hb⟩
     exact ⟨p, ⟨rfl, p.1, hX, hX⟩, ⟨_, rfl, ha⟩, ⟨_, rfl, hb⟩⟩
 
+section
+variable {α β γ δ : Type}
+-- `⟨R, π₂⟩ π₁ = R` (a printed `X`-threaded body, `knapSortDrop`) and `range° = range`: laws the certified side's
+-- normal form has already applied, so the printed side needs them as rewrites
+
+/-- `⟨R, g⟩ π₁ = R`: the product's `inl [R,S] = R`, at an entire right side (a function `g`, as `π₂`). -/
+theorem rpair_graph_fst (R : _root_.Rel γ α) (g : γ → β) :
+    Relation.Comp (Core.Rel.rpair R (Core.Rel.graph g)) (Core.Rel.graph Prod.fst) = R :=
+  Core.Rel.ext fun a b => by
+    constructor
+    · rintro ⟨p, ⟨hR, -⟩, rfl⟩; exact hR
+    · intro h; exact Exists.intro (b, g a) (And.intro (And.intro h rfl) rfl)
+
+/-- `⟨f, S⟩ π₂ = S`, at an entire left side. -/
+theorem rpair_graph_snd (f : γ → α) (S : _root_.Rel γ β) :
+    Relation.Comp (Core.Rel.rpair (Core.Rel.graph f) S) (Core.Rel.graph Prod.snd) = S :=
+  Core.Rel.ext fun a b => by
+    constructor
+    · rintro ⟨p, ⟨-, hS⟩, rfl⟩; exact hS
+    · intro h; exact Exists.intro (f a, b) (And.intro (And.intro rfl h) rfl)
+
+-- the reassociated forms: `comp_assoc` leaves the projection under a further `≫ T` in a chain
+theorem rpair_graph_fst_comp (R : _root_.Rel γ α) (g : γ → β) (T : _root_.Rel α δ) :
+    Relation.Comp (Core.Rel.rpair R (Core.Rel.graph g)) (Relation.Comp (Core.Rel.graph Prod.fst) T) =
+      Relation.Comp R T := by rw [← Relation.comp_assoc, rpair_graph_fst]
+
+theorem rpair_graph_snd_comp (f : γ → α) (S : _root_.Rel γ β) (T : _root_.Rel β δ) :
+    Relation.Comp (Core.Rel.rpair (Core.Rel.graph f) S) (Relation.Comp (Core.Rel.graph Prod.snd) T) =
+      Relation.Comp S T := by rw [← Relation.comp_assoc, rpair_graph_snd]
+
+/-- A coreflexive is its own converse. -/
+theorem corefl_recip (P : α → Prop) : flip (Core.Rel.corefl P) = Core.Rel.corefl P :=
+  Core.Rel.ext fun _ _ => by constructor <;> rintro ⟨rfl, p⟩ <;> exact And.intro rfl p
+end
+
 -- each word as its den term, and `denSimp`'s reassociation (`DenMemo.new`): the normal form `X.rel` is stated in
 -- `⟨π₁, π₂⟩ = 𝟙`: a printed prelude body (`drop`) keeps the pair that the certified side's `denSimp` dropped
 attribute [rel_hom] Core.Rel.rpair_fst_snd Core.Rel.inl_inr_union Prim.den_domRow_id
+attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_graph_snd_comp corefl_recip
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard

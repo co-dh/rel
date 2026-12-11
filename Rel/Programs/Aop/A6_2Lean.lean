@@ -8,20 +8,20 @@ import Rel.Programs.Prelude.SourceLean
 namespace Rel.Programs.aopA6_2Lean
 open Rel Rel.Prog
 
-@[rel den] theorem relCataLeOfPrefixed {B A : Obj} (e : Obj.one ⟶ B) (S : (B × A) ⟶ B) (X : (A).L ⟶ B) (h1 : ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ ⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ X), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S)) ≤ X) :
+@[rel den] theorem relCataLeOfPrefixed {B A : Obj} (e : Obj.one ⟶ B) (S : (B × A) ⟶ B) (X : (A).L ⟶ B) (h1 : ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ (Obj.prod (A).L A)) ≫ ⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ X), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S)) ≤ X) :
     ⦇e, S⦈ ≤ X :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA6_2.relCataLeOfPrefixed.rel e S X (by simpa only [rel_den, rel_hom] using h1)
 
-@[rel den] theorem leRelCataOfPostfixed {B A : Obj} (e : Obj.one ⟶ B) (S : (B × A) ⟶ B) (X : (A).L ⟶ B) (h1 : X ≤ ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ ⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ X), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S))) :
+@[rel den] theorem leRelCataOfPostfixed {B A : Obj} (e : Obj.one ⟶ B) (S : (B × A) ⟶ B) (X : (A).L ⟶ B) (h1 : X ≤ ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ (Obj.prod (A).L A)) ≫ ⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ X), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S))) :
     X ≤ ⦇e, S⦈ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA6_2.leRelCataOfPostfixed.rel e S X (by simpa only [rel_den, rel_hom] using h1)
 
-@[rel den] theorem relCataCompPrefixed {B A C : Obj} (e : Obj.one ⟶ B) (f : (B × A) ⟶ B) (e' : Obj.one ⟶ C) (g : (C × A) ⟶ C) (S : B ⟶ C) (h1 : e' ≤ (e ≫ S)) (h2 : (⟨((π₁ : (B × A) ⟶ B) ≫ S), ((π₂ : (B × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ g) ≤ (f ≫ S)) :
-    ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e') ⊔ (((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ ⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ (⦇e, f⦈ ≫ S)), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ g)) ≤ (⦇e, f⦈ ≫ S) :=
+@[rel den] theorem relCataCompPrefixed {B A C : Obj} (e : Obj.one ⟶ B) (f : (B × A) ⟶ B) (e' : Obj.one ⟶ C) (g : (C × A) ⟶ C) (S : B ⟶ C) (h1 : e' ≤ (e ≫ S)) (h2 : (⟨((π₁ : (Obj.prod B A) ⟶ B) ≫ S), ((π₂ : (Obj.prod B A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ g) ≤ (f ≫ S)) :
+    ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e') ⊔ (((Row.unsnoc : (A).L ⟶ (Obj.prod (A).L A)) ≫ ⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ (⦇e, f⦈ ≫ S)), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ g)) ≤ (⦇e, f⦈ ≫ S) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA6_2.relCataCompPrefixed.rel e f e' g S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
-@[rel den] theorem relCataCompPostfixed {B A C : Obj} (e : Obj.one ⟶ B) (f : (B × A) ⟶ B) (e' : Obj.one ⟶ C) (g : (C × A) ⟶ C) (S : B ⟶ C) (h1 : (e ≫ S) ≤ e') (h2 : (f ≫ S) ≤ (⟨((π₁ : (B × A) ⟶ B) ≫ S), ((π₂ : (B × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ g)) :
-    (⦇e, f⦈ ≫ S) ≤ ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e') ⊔ (((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ ⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ (⦇e, f⦈ ≫ S)), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ g)) :=
+@[rel den] theorem relCataCompPostfixed {B A C : Obj} (e : Obj.one ⟶ B) (f : (B × A) ⟶ B) (e' : Obj.one ⟶ C) (g : (C × A) ⟶ C) (S : B ⟶ C) (h1 : (e ≫ S) ≤ e') (h2 : (f ≫ S) ≤ (⟨((π₁ : (Obj.prod B A) ⟶ B) ≫ S), ((π₂ : (Obj.prod B A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ g)) :
+    (⦇e, f⦈ ≫ S) ≤ ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e') ⊔ (((Row.unsnoc : (A).L ⟶ (Obj.prod (A).L A)) ≫ ⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ (⦇e, f⦈ ≫ S)), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ g)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA6_2.relCataCompPostfixed.rel e f e' g S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 end Rel.Programs.aopA6_2Lean

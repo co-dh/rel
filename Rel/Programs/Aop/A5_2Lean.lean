@@ -9,23 +9,23 @@ namespace Rel.Programs.aopA5_2Lean
 open Rel Rel.Prog
 
 @[rel den] theorem pairOutl {A B C : Obj} (R : A ⟶ B) (S : A ⟶ C) :
-    (⟨R, S⟩ ≫ (π₁ : (B × C) ⟶ B)) = ((Row.dom (S)) ≫ R) :=
+    (⟨R, S⟩ ≫ (π₁ : (Obj.prod B C) ⟶ B)) = ((Row.dom (S)) ≫ R) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.pairOutl.rel R S
 
 @[rel den] theorem pairOutr {A B C : Obj} (R : A ⟶ B) (S : A ⟶ C) :
-    (⟨R, S⟩ ≫ (π₂ : (B × C) ⟶ C)) = ((Row.dom (R)) ≫ S) :=
+    (⟨R, S⟩ ≫ (π₂ : (Obj.prod B C) ⟶ C)) = ((Row.dom (R)) ≫ S) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.pairOutr.rel R S
 
 @[rel den] theorem pairOutlLe {A B C : Obj} (R : A ⟶ B) (S : A ⟶ C) :
-    (⟨R, S⟩ ≫ (π₁ : (B × C) ⟶ B)) ≤ R :=
+    (⟨R, S⟩ ≫ (π₁ : (Obj.prod B C) ⟶ B)) ≤ R :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.pairOutlLe.rel R S
 
 @[rel den] theorem pairOutrLe {A B C : Obj} (R : A ⟶ B) (S : A ⟶ C) :
-    (⟨R, S⟩ ≫ (π₂ : (B × C) ⟶ C)) ≤ S :=
+    (⟨R, S⟩ ≫ (π₂ : (Obj.prod B C) ⟶ C)) ≤ S :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.pairOutrLe.rel R S
 
 @[rel den] theorem pairProdMap {A B C D E : Obj} (X : A ⟶ B) (Y : A ⟶ C) (R : B ⟶ D) (S : C ⟶ E) :
-    (⟨X, Y⟩ ≫ ⟨((π₁ : (B × C) ⟶ B) ≫ R), ((π₂ : (B × C) ⟶ C) ≫ S)⟩) = ⟨(X ≫ R), (Y ≫ S)⟩ :=
+    (⟨X, Y⟩ ≫ ⟨((π₁ : (Obj.prod B C) ⟶ B) ≫ R), ((π₂ : (Obj.prod B C) ⟶ C) ≫ S)⟩) = ⟨(X ≫ R), (Y ≫ S)⟩ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.pairProdMap.rel X Y R S
 
 @[rel den] theorem pairRecipPair {A B C D : Obj} (X : A ⟶ B) (Y : A ⟶ C) (R : D ⟶ B) (S : D ⟶ C) :
@@ -33,7 +33,7 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.pairRecipPair.rel X Y R S
 
 @[rel den] theorem recipPairPairLe {A B C D E : Obj} (R : A ⟶ B) (S : A ⟶ C) (U : A ⟶ D) (V : A ⟶ E) :
-    ((⟨R, S⟩)° ≫ ⟨U, V⟩) ≤ ⟨((π₁ : (B × C) ⟶ B) ≫ ((R)° ≫ U)), ((π₂ : (B × C) ⟶ C) ≫ ((S)° ≫ V))⟩ :=
+    ((⟨R, S⟩)° ≫ ⟨U, V⟩) ≤ ⟨((π₁ : (Obj.prod B C) ⟶ B) ≫ ((R)° ≫ U)), ((π₂ : (Obj.prod B C) ⟶ C) ≫ ((S)° ≫ V))⟩ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.recipPairPairLe.rel R S U V
 
 @[rel den] theorem compPairLe {A B C D : Obj} (X : A ⟶ B) (R : B ⟶ C) (S : B ⟶ D) :
@@ -45,11 +45,11 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.mapCompPair.rel f R S (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem prodMapOutlLe {A C B D : Obj} (R : A ⟶ C) (S : B ⟶ D) :
-    (⟨((π₁ : (A × B) ⟶ A) ≫ R), ((π₂ : (A × B) ⟶ B) ≫ S)⟩ ≫ (π₁ : (C × D) ⟶ C)) ≤ ((π₁ : (A × B) ⟶ A) ≫ R) :=
+    (⟨((π₁ : (Obj.prod A B) ⟶ A) ≫ R), ((π₂ : (Obj.prod A B) ⟶ B) ≫ S)⟩ ≫ (π₁ : (Obj.prod C D) ⟶ C)) ≤ ((π₁ : (Obj.prod A B) ⟶ A) ≫ R) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.prodMapOutlLe.rel R S
 
 @[rel den] theorem prodMapOutrLe {A C B D : Obj} (R : A ⟶ C) (S : B ⟶ D) :
-    (⟨((π₁ : (A × B) ⟶ A) ≫ R), ((π₂ : (A × B) ⟶ B) ≫ S)⟩ ≫ (π₂ : (C × D) ⟶ D)) ≤ ((π₂ : (A × B) ⟶ B) ≫ S) :=
+    (⟨((π₁ : (Obj.prod A B) ⟶ A) ≫ R), ((π₂ : (Obj.prod A B) ⟶ B) ≫ S)⟩ ≫ (π₂ : (Obj.prod C D) ⟶ D)) ≤ ((π₂ : (Obj.prod A B) ⟶ B) ≫ S) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_2.prodMapOutrLe.rel R S
 
 end Rel.Programs.aopA5_2Lean
