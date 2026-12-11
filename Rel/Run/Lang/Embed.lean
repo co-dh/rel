@@ -2751,7 +2751,7 @@ partial def rel : Expr → String
     | .rdiv => s!"(Core.Rel.rdiv {rel a} {rel b})"
     | .ldiv => s!"(Core.Rel.ldiv {rel a} {rel b})"
     | .prod => s!"({rel a} × {rel b})"
-    | .symDiv => no "÷"
+    | .symDiv => s!"(symDiv {rel a} {rel b})"
   | .inf _ n a b => s!"({id tk n} {rel a} {rel b})"
   | .conv _ a => s!"({rel a})°"
   | .compl _ a => s!"({rel a})ᶜ"
@@ -2777,6 +2777,144 @@ def params (ps : List Param) : String := String.join <| ps.map fun p => match p.
 
 end
 
+/-! A definition printed from its elaborated term `t` (`c.den : ⟦t⟧ρ = c.rel …`), each node at the objects it stands
+    at, so a body reads at the types the elaborator gave it where its source text leaves them open (`𝟙`, `∋` on a
+    set, a literal). -/
+
+/-- The objects `(A, B)` of a `Tm A B`. -/
+def ends (e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
+  match (← Meta.whnfR (← Meta.inferType e)).getAppArgs with
+  | #[a, b] => return (a, b)
+  | _ => throwError "LeanOut: not a Tm: {e}"
+
+def pp (e : Lean.Expr) : MetaM String := return toString (← withOptions (pp.fullNames.set · true) (Meta.ppExpr e))
+
+partial def tobj (e : Lean.Expr) : MetaM String := do
+  if e.isFVar then return (← e.fvarId!.getUserName).toString
+  match e.getAppFn.constName?, e.getAppArgs with
+  | some ``Rel.Obj.arr, #[a] => return s!"({← tobj a}).L"
+  | some ``Rel.Obj.set, #[a] => return s!"({← tobj a}).P"
+  | some ``Rel.Obj.prod, #[a, b] => return s!"({← tobj a} × {← tobj b})"
+  | some ``Rel.Obj.sum, #[a, b] => return s!"({← tobj a} + {← tobj b})"
+  | some ``Rel.Obj.atom, #[t] => if t.isConstOf ``Rel.QAtomicType.i64 then return "Obj.long" else return s!"(Obj.atom {← pp t})"
+  | _, _ => return s!"({← pp e})"
+
+/-- A literal `(Gen.relV A B n keys vals).1` as its pairs `{(k, v), …}`. -/
+def tlit (R : Lean.Expr) : MetaM (Option String) := do
+  let R ← Meta.whnfR R
+  let R := if R.isProj then R.projExpr! else if R.getAppNumArgs > 0 then R.appArg! else R
+  let col (c : Lean.Expr) : MetaM (Option (List String)) := do
+    match c.getAppFn.constName?, c.getAppArgs with
+    | some ``Rel.Lang.Gen.atom, #[_, _, l, _] => match l.listLit? with
+      | some (_, xs) => some <$> xs.mapM pp
+      | none => return none
+    | _, _ => return none
+  match R.getAppFn.constName?, R.getAppArgs with
+  | some ``Rel.Lang.Gen.relV, #[_, _, _, k, v] =>
+    let some vs ← col v | return none
+    let ks ← if k.isAppOf ``Rel.Lang.Gen.oneV then pure (vs.map fun _ => "()") else
+      let some ks ← col k | return none
+      pure ks
+    return some ("{" ++ ", ".intercalate ((ks.zip vs).map fun (a, b) => s!"({a}, {b})") ++ "}")
+  | _, _ => return none
+
+/-- `f x₁ … xₙ` of nested `Tm.arg`s: the head and its arguments. -/
+partial def spine (e : Lean.Expr) (xs : List Lean.Expr) : Lean.Expr × List Lean.Expr :=
+  match e.getAppFn.constName?, e.getAppArgs with
+  | some ``Rel.Lang.Tm.arg, #[_, _, _, _, f, x] => spine f (x :: xs)
+  | _, _ => (e, xs)
+
+/-- The Lean term of the `Tm` `e`, `vs` naming its variables: a builtin row the `Rel.Prog` word `Tm.den` reads it as
+    (`Row.x` first: the row's meaning, where the word `x` takes a universe), a call of a definition of `defs` by its
+    name, any other call its body; a node with no word (`𝟙`, `∋`, a literal) at its objects. -/
+partial def tm (id : String → String) (defs : List Name) (vs : List (Nat × String)) (e : Lean.Expr) : MetaM String := do
+  let go := tm id defs vs
+  let ann (s : String) : MetaM String := do
+    let (a, b) ← ends e
+    return s!"({s} : {← tobj a} ⟶ {← tobj b})"
+  let some c := e.getAppFn.constName? | throwError "LeanOut: not a Tm node: {e}"
+  match c, e.getAppArgs with
+  | ``Rel.Lang.Tm.val, #[_, _, R] => match ← tlit R with
+    | some s => ann s
+    | none => return no s!"value {← pp R}"
+  | ``Rel.Lang.Tm.uni, #[_, _, U] => ann s!"(uni {← withOptions (pp.proofs.set · true) (pp U)})"
+  | ``Rel.Lang.Tm.zero, _ => ann "⊥"
+  | ``Rel.Lang.Tm.id, _ => ann "𝟙"
+  | ``Rel.Lang.Tm.top, #[_, _, V] => return s!"({← ann "⊤"} ≫ {← go V})"
+  | ``Rel.Lang.Tm.outl, _ => ann "π₁"
+  | ``Rel.Lang.Tm.outr, _ => ann "π₂"
+  | ``Rel.Lang.Tm.comp, #[_, _, _, R, S] => return s!"({← go R} ≫ {← go S})"
+  | ``Rel.Lang.Tm.conv, #[_, _, R] => return s!"({← go R})°"
+  | ``Rel.Lang.Tm.meet, #[_, _, R, S] => return s!"({← go R} ⊓ {← go S})"
+  | ``Rel.Lang.Tm.join, #[_, _, R, S] => return s!"({← go R} ⊔ {← go S})"
+  | ``Rel.Lang.Tm.diff, #[_, _, R, S] => return s!"({← go R} \\ {← go S})"
+  | ``Rel.Lang.Tm.rdiv, #[_, _, _, R, S, U, V] => return s!"(Lang.rdivDen {← go R} {← go S} {← go U} {← go V})"
+  | ``Rel.Lang.Tm.ldiv, #[_, _, _, R, S, U, V] => return s!"(Lang.ldivDen {← go R} {← go S} {← go U} {← go V})"
+  | ``Rel.Lang.Tm.pair, #[_, _, _, R, S] => return s!"⟨{← go R}, {← go S}⟩"
+  | ``Rel.Lang.Tm.lam, #[_, _, R] => return s!"(Λ {← go R})"
+  | ``Rel.Lang.Tm.mem, _ => ann "∋"
+  | ``Rel.Lang.Tm.inl, _ => ann "inl"
+  | ``Rel.Lang.Tm.inr, _ => ann "inr"
+  | ``Rel.Lang.Tm.fold, #[_, _, e0, S] => fold "" e0 S
+  | ``Rel.Lang.Tm.foldr, #[_, _, e0, S] => fold "ʳ" e0 S
+  | ``Rel.Lang.Tm.var, #[_, _, k] =>
+    let some k ← Meta.evalNat k | throwError "LeanOut: variable index {k}"
+    return (vs.lookup k).getD (no s!"variable {k}")
+  | ``Rel.Lang.Tm.mu, #[_, _, k, _, _, b] =>
+    let some k ← Meta.evalNat k | throwError "LeanOut: μ index {k}"
+    return s!"(Core.Rel.mu fun Y{k} => {← tm id defs ((k, s!"Y{k}") :: vs) b})"
+  | _, _ =>
+    let (f, xs) := spine e []
+    let args ← xs.mapM fun x => return s!"({← go x})"
+    let head ← match f.getAppFn.constName?, f.getAppArgs with
+      | some ``Rel.Lang.Tm.prim, #[_, _, r] =>
+        let s ← match ← Meta.whnf (mkApp (mkConst ``Rel.Lang.Prim.sym) r) with
+          | .lit (.strVal s) => pure s
+          | s => throwError "LeanOut: row symbol {s}"
+        -- `Rel.Lang.Hom`'s `Row.x`, which the emitting module does not import: a row with no word fails at its use
+        let w := s!"Row.{id s}"
+        if xs.isEmpty then ann w else pure w
+      | some ``Rel.Lang.Tm.call, #[_, _, ks, c, _, _, b] =>
+        let some c := c.name? | throwError "LeanOut: call of {c}"
+        if defs.contains c then pure (id c.componentsRev.head!.toString) else
+          let some (_, ks) := ks.listLit? | throwError "LeanOut: call variables {ks}"
+          let ks ← ks.mapM fun k => do
+            let some k ← Meta.evalNat k | throwError "LeanOut: call variable {k}"
+            pure k
+          return ← tm id defs (ks.zip args) b
+      | _, _ => return no s!"node {f.getAppFn}"
+    return if args.isEmpty then head else s!"({" ".intercalate (head :: args)})"
+where
+  -- `⦇e, S⦈` where the seed is a point `ran(x)` of `1`, as the word reads it; any other seed by its den
+  fold (r : String) (e0 S : Lean.Expr) : MetaM String := do
+    let (f, xs) := spine e0 []
+    if let (some ``Rel.Lang.Tm.prim, #[_, _, p], [x]) := (f.getAppFn.constName?, f.getAppArgs, xs) then
+      if (← Meta.whnf (mkApp (mkConst ``Rel.Lang.Prim.sym) p)) == .lit (.strVal "ran") then
+        if (← Meta.whnfR (← ends x).1).isConstOf ``Rel.Obj.one then
+          return s!"⦇{← tm id defs vs x}, {← tm id defs vs S}⦈{r}"
+    return s!"(Lang.{if r.isEmpty then "foldDen" else "foldrDen"} {← tm id defs vs e0} {← tm id defs vs S})"
+
+/-- The definition `x` printed from `c.den : ∀ {X…} ρ, ⟦t⟧ρ = c.rel (ρ k P Q)…`: each `ρ k P Q` a parameter `Rk : P ⟶ Q`,
+    the object variables those and the ends of `t` read. -/
+def defnTm (id : String → String) (defs : List Name) (c : Name) : MetaM String := do
+  Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
+    let some (_, l, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
+    let ρ := xs.back!
+    let ps := r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ
+    let mut vs := []
+    let mut bs := ""
+    for p in ps do
+      let #[k, a, b] := p.getAppArgs | throwError "LeanOut: {c}: parameter {p}"
+      let some k ← Meta.evalNat k | throwError "LeanOut: {c}: parameter index {k}"
+      vs := vs ++ [(k, s!"R{k}")]
+      bs := bs ++ s!" (R{k} : {← tobj a} ⟶ {← tobj b})"
+    let t := l.appArg!
+    let (a, b) ← ends t
+    let os := xs.pop.filter fun o => (ps.push a |>.push b).any (·.containsFVar o.fvarId!)
+    let os ← os.mapM fun o => return (← o.fvarId!.getUserName).toString
+    let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os.toList} : Obj}"
+    return s!"@[rel] def {id c.componentsRev.head!.toString}{ob}{bs} : {← tobj a} ⟶ {← tobj b} :=\n  {← tm id defs vs t}\n\n"
+
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
 
 /-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
@@ -2786,6 +2924,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   let id := id tk; let obj := obj tk; let rel := rel tk; let objs := objs tk; let params := params tk
   let own := prog.filterMap fun | .defn _ x .. | .«theorem» _ x .. | .obj _ x _ => some x | _ => none
   let hide := own.filter fun x => env.contains (`Rel.Prog ++ .mkSimple x)
+  let defs := prog.filterMap fun | .defn _ x .. => some (Parse.constOf n x) | _ => none
   let opens := os.filterMap fun | .simple ns [] => some s!"open {ns}\n" | _ => none
   let mut out := s!"import Rel.Lang.Hom\nimport {mod}\n\n/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
     s!"namespace {n}Lean\n{String.join opens}open Rel Rel.Prog" ++
@@ -2796,8 +2935,11 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     | .obj _ x (.alias o) => out := out ++ s!"@[rel] abbrev {id x} : Obj := {obj o}\n\n"
     -- an object the printer already names by a builtin (`1` is `Obj.one`) is no declaration of its own
     | .obj _ x _ => unless obj (.name {} x) != id x do out := out ++ s!"@[rel] abbrev {id x} : Obj := {no "object declaration"}\n\n"
+    -- from its elaborated term where it has one (`c.den`), else as written
     | .defn _ x ps (.rel e) (some (a, b)) =>
-      out := out ++ s!"@[rel] def {id x}{objs (pobjs ps ++ [a, b])}{params ps} : {obj a} ⟶ {obj b} :=\n  {rel e}\n\n"
+      let c := Parse.constOf n x
+      out := out ++ (← if env.contains (c ++ `den) then defnTm id defs c else
+        pure s!"@[rel] def {id x}{objs (pobjs ps ++ [a, b])}{params ps} : {obj a} ⟶ {obj b} :=\n  {rel e}\n\n")
     | .defn _ x ps (.test e f) _ =>
       out := out ++ s!"@[rel] def {id x}{objs (pobjs ps)}{params ps} : Prop :=\n  {rel e} ≤ {rel f}\n\n"
     | .defn _ x .. => out := out ++ s!"@[rel] def {id x} := {no "untyped definition"}\n\n"

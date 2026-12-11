@@ -116,7 +116,12 @@ namespace Row
 @[rel law] def setify : A.L ⟶ A.L := lamDen memDen
 @[rel law] def loop (T : A × B ⟶ A) : A × B.L ⟶ A := loopDen T
 @[rel law] def foldI (Te : A ⟶ B × B) (TS : (A × B) × C ⟶ A × B) : A × C.L ⟶ B := foldIDen Te TS
+-- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
+export Rel.Prog (dom ran elems unelems plus minus cons L)
 end Row
+
+/-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/
+@[rel law] def symDiv (R : A ⟶ C) (S : B ⟶ C) : A ⟶ B := Core.Rel.rdiv R S ⊓ (Core.Rel.rdiv S R)°
 
 /-- `⦇e, f⦈` on lists: start at `e`, step by `f` per member. -/
 @[rel law] def foldL (e : Obj.one ⟶ B) (f : B × A ⟶ B) : A.L ⟶ B := foldDen (ran e) f
