@@ -13,7 +13,7 @@ rel_program frameScaleT where
     below(b : 1 ⟶ M) : M ⟶ M ≜ dom(⟨𝟙, ⊤ b⟩div {(0,0)})
     x : M ⟶ M×M ≜ below({(∗,10000)}) ⟨⟨𝟙, ⊤ {(∗,100)}⟩mod, 𝟙⟩
     y : M ⟶ M×M ≜ below({(∗,100)}) ⟨𝟙, succ⟩
-    xf : M ⟶ M×M ≜ filterBy(dom(π₁ below({(∗,50)})), x)
+    xf : M ⟶ M×M ≜ filterBy(pull(π₁, below({(∗,50)})), x)
     test count(xf) = {(∗,5000)}
     -- group `j` is key `j` (keys 0…49 first occur at positions 0…49): `(j, 100j + 495000)`
     test aggregate(π₁, L(xf π₂) sum, xf) = below({(∗,50)}) ⟨𝟙, ⟨𝟙, ⊤ {(∗,100)}⟩times ⟨𝟙, ⊤ {(∗,495000)}⟩plus⟩
@@ -26,7 +26,7 @@ open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Program
 rel_program frameScaleN4 where
     d4 : 1 ⟶ N ≜ ⟨d3, D⟩ ⟨⟨π₁, ⊤ {(∗,10)}⟩times, π₂⟩plus
     x : N ⟶ N×N ≜ ran(d4) ⟨⟨𝟙, ⊤ {(∗,100)}⟩mod, 𝟙⟩
-    xf : N ⟶ N×N ≜ filterBy(dom(π₁ k50), x)
+    xf : N ⟶ N×N ≜ filterBy(pull(π₁, k50), x)
     test count(xf) = {(∗,5000)}
     j : N ⟶ (N×N)×(N×N) ≜ innerJoin(π₁, π₁, xf, y)
     test count(j) = {(∗,5000)}
@@ -55,7 +55,7 @@ rel_program frameScaleN5 where
     d4 : 1 ⟶ N ≜ ⟨d3, D⟩ ⟨⟨π₁, ⊤ {(∗,10)}⟩times, π₂⟩plus
     d5 : 1 ⟶ N ≜ ⟨d4, D⟩ ⟨⟨π₁, ⊤ {(∗,10)}⟩times, π₂⟩plus
     x : N ⟶ N×N ≜ ran(d5) ⟨⟨𝟙, ⊤ {(∗,100)}⟩mod, 𝟙⟩
-    xf : N ⟶ N×N ≜ filterBy(dom(π₁ k50), x)
+    xf : N ⟶ N×N ≜ filterBy(pull(π₁, k50), x)
     test count(xf) = {(∗,50000)}
     j : N ⟶ (N×N)×(N×N) ≜ innerJoin(π₁, π₁, xf, y)
     test count(j) = {(∗,50000)}
