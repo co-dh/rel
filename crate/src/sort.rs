@@ -6,7 +6,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use crate::blocks::{Blocks, Src};
 
-use crate::c::{run_map, Runner};
+use core::ops::Range;
+use crate::c::{map_at, run_map, shared, Runner, Shared};
 use crate::coc::{lanes, Coc};
 use crate::key::{self, Keys, Pass, SK_C8, SK_I8, SK_I16, SK_I32, SK_I64, SK_U8};
 use crate::pod::Elt;
@@ -68,23 +69,20 @@ impl<'a> Ksrc<'a> {
 }
 
 // ---- A20: sort.rs ----
-/// sort.rs:`SK_KSRC_EACH`, a block at a time: `f(i, keys)` for the keys `i ..` of `s` in order. A key array is read in
-/// place; a pack or a dense payload of elements goes through `Ksrc::blk`, so an encoded column's keys never exist whole.
+/// sort.rs:`SK_KSRC_EACH`, a block at a time over the blocks `bs` (one chunk of a pass cut across the pool): `f(i, keys)`
+/// for the keys `i ..` in order. A key array is read in place; a pack or a dense payload of elements goes through
+/// `Ksrc::blk`, so an encoded column's keys never exist whole.
 #[inline(always)]
-pub fn ksrc_blocks(s: &Ksrc, mut f: impl FnMut(usize, &[u64])) {
+pub fn ksrc_part(s: &Ksrc, bs: Range<usize>, mut f: impl FnMut(usize, &[u64])) {
+    let g = s.grid();
     if s.c.is_none() && s.kind == key::SK_KEY {
-        let k = crate::pod::cast::<u64>(s.p).expect("ksrc_blocks: the key array is misaligned");
-        for (b, ch) in k[..s.n].chunks(s.grid().blk()).enumerate() { f(b * s.grid().blk(), ch) }
+        let k = crate::pod::cast::<u64>(s.p).expect("ksrc_part: the key array is misaligned");
+        for b in bs { let (at, cnt) = g.span(b); f(at, &k[at..at + cnt]) }
     } else {
         let mut st = pod::Scr::<u64>::new();
-        let kb = st.uninit(s.grid().blk());
-        for (b, at, _) in s.grid().walk() { let c = s.blk(b, kb); f(at, &kb[..c]) }
+        let kb = st.uninit(g.blk());
+        for b in bs { let c = s.blk(b, kb); f(g.span(b).0, &kb[..c]) }
     }
-}
-/// `f(i, key)` for every key of `s` in order.
-#[inline(always)]
-pub fn ksrc_each(s: &Ksrc, mut f: impl FnMut(usize, u64)) {
-    ksrc_blocks(s, |at, ks| for (j, &v) in ks.iter().enumerate() { f(at + j, v) })
 }
 /// sort.rs `grade_runs`: the grade when the keys are a few ascending runs; false = not that shape. A run in the
 /// asked-for order answers the identity, one strictly the other way the reversed identity (strictly: `2 2 1` is
@@ -99,36 +97,70 @@ pub fn grade_runs(k: &[u64], desc: bool, out: &mut [i64]) -> bool {
 pub const SK_COUNT_MAX: u64 = 1 << 16;
 /// sort.rs:`SK_COUNTABLE`: a table with one bucket per key is affordable (within twice the column and in cache).
 pub fn sk_countable(span: u64, n: usize) -> bool { span < n as u64 * 2 + 1024 && span < SK_COUNT_MAX }
-/// One bucket per value of `d(key)`: a single stable pass, no comparisons. `d` is recomputed from the key, not read
-/// out of an array: the subtraction is one instruction, the array eight bytes an element written once and read twice.
+/// How many chunks a grade's counting passes cut its `n` rows into, whole blocks of `bl`: one a pool thread where the
+/// pool would split a pass over them, each at least four times the `nb` counters it carries. Every pass is stable, so
+/// the grade does not depend on it, only the time does.
+fn chunks(run: Runner, n: usize, bl: usize, nb: usize) -> usize {
+    // the runner's own answer, the slice count of an empty pass of this size: a serial runner or a declined split says 1
+    let w = map_at(run, &mut [0u8; 0][..], n, &|_| 0, QLEAN_COST_ARITH, 8, &|_, _, _: &mut [u8]| {}) as usize;
+    w.min(n / (4 * nb)).min(n.div_ceil(bl)).max(1)
+}
+/// The blocks of chunk `k` of `ch` of `s`.
+fn part(s: &Ksrc, ch: usize, k: usize) -> Range<usize> { let (a, b) = crate::pool::cut(s.grid().nblk(), ch as u32, k as u32); a..b }
+/// Counters `c` (`ch` rows of `len`, chunk `k`'s count of digit `v` at `k * len + v`) turned in place into each chunk's
+/// first slot for each digit, digit-major: chunk `k`'s rows of digit `v` land after every earlier chunk's, which keeps
+/// a pass stable however it is cut. Only the first `nb` digits can be nonzero.
+fn starts<T: Elt>(c: &mut [T], len: usize, nb: usize) {
+    let mut at = 0;
+    for v in 0..nb { for k in 0..c.len() / len { let x = &mut c[k * len + v]; let t = x.bits(); *x = T::wrap(at); at += t } }
+}
+/// `f(k, row)` for each chunk `k` and its own row of `len` counters in `c`, the chunks across the pool (`wide` bytes each).
+fn chunked<T: Elt>(run: Runner, c: &mut [T], len: usize, wide: usize, f: &(impl Fn(usize, &mut [T]) + Sync)) {
+    let ch = c.len() / len;
+    // one chunk runs here, inlined: through the runner's slice it cost 6-27% at one thread
+    if ch == 1 { return f(0, c) }
+    map_at(run, c, ch, &|k| k * len, QLEAN_COST_ARITH, wide, &|lo, hi, o: &mut [T]| for k in lo..hi { f(k, &mut o[(k - lo) * len..][..len]) });
+}
+/// The slot a counter holds, which it then moves past.
+#[inline(always)]
+fn bump<T: Elt>(x: &mut T) -> usize { let r = x.bits() as usize; *x = T::wrap(r as u64 + 1); r }
+/// One bucket per value of `d(key)`: a single stable pass, no comparisons, each chunk of rows (`chunks`) counted and
+/// then written by one worker. `d` is recomputed from the key, not read out of an array: the subtraction is one
+/// instruction, the array eight bytes an element written once and read twice.
 /// `N` is the table length when it is one of the literals `grade_count` picks (0 = `nb`): `d(k) < nb <= N`, so masking
 /// the index with `N - 1` changes nothing and lets the compiler see the index is in range (no bounds check).
-pub fn count<C: Elt, const N: usize>(s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64, out: &mut [i64]) -> Result<(), String> {
-    let (len, m) = if N == 0 { (nb, usize::MAX) } else { (N, N - 1) };
-    let mut cnt = pod::zeros::<C>("asc", "a counting sort's buckets", len)?;
-    ksrc_each(s, |_, k| { let c = &mut cnt[d(k) as usize & m]; *c = C::wrap(c.bits() + 1) });
-    let mut at = 0;
-    for c in cnt[..nb].iter_mut() { let t = c.bits() as usize; *c = C::wrap(at as u64); at += t }
+pub fn count<C: Elt, const N: usize>(run: Runner, s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64 + Sync + Copy, out: &mut [i64]) -> Result<(), String> {
+    // Every closure is `move` and names `N` itself: a pass may run out of line (a pool slice), where a captured
+    // reference is reloaded each element and a captured length is no constant, so the bounds check stays.
+    let len = if N == 0 { nb } else { N };
+    let ix = move |x: u64| d(x) as usize & if N == 0 { usize::MAX } else { N - 1 };
+    let tab = move || if N == 0 { nb } else { N };
+    let ch = chunks(run, s.n, s.grid().blk(), len);
+    let wide = s.n / ch * 8;
+    let mut cnt = pod::zeros::<C>("asc", "a counting sort's buckets", ch * len)?;
+    chunked(run, &mut cnt, len, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |_, ks| for &x in ks { let c = &mut c[ix(x)]; *c = C::wrap(c.bits() + 1) }) });
+    starts(&mut cnt, len, nb);
+    let o = shared(out);
     // the rank is where the grade would have put `i`: the same counter, stored the other way
-    if rank { ksrc_each(s, |i, k| { let c = &mut cnt[d(k) as usize & m]; out[i] = c.bits() as usize as i64; *c = C::wrap(c.bits() + 1) }) }
-    else { ksrc_each(s, |i, k| { let c = &mut cnt[d(k) as usize & m]; out[c.bits() as usize] = i as i64; *c = C::wrap(c.bits() + 1) }) }
+    if rank { chunked(run, &mut cnt, len, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { i64::put(&o[i], bump(&mut c[ix(x)]) as i64) }) }) }
+    else { chunked(run, &mut cnt, len, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { i64::put(&o[bump(&mut c[ix(x)])], i as i64) }) }) }
     Ok(())
 }
 /// `count` at the table length that holds `nb` buckets: 256, 4096 or 65536 (what `sk_countable` allows), else `nb`.
-pub fn count_by<C: Elt>(s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64, out: &mut [i64]) -> Result<(), String> {
-    if nb <= 256 { count::<C, 256>(s, nb, rank, d, out) }
-    else if nb <= 4096 { count::<C, 4096>(s, nb, rank, d, out) }
-    else if nb <= 65536 { count::<C, 65536>(s, nb, rank, d, out) }
-    else { count::<C, 0>(s, nb, rank, d, out) }
+pub fn count_by<C: Elt>(run: Runner, s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64 + Sync + Copy, out: &mut [i64]) -> Result<(), String> {
+    if nb <= 256 { count::<C, 256>(run, s, nb, rank, d, out) }
+    else if nb <= 4096 { count::<C, 4096>(run, s, nb, rank, d, out) }
+    else if nb <= 65536 { count::<C, 65536>(run, s, nb, rank, d, out) }
+    else { count::<C, 0>(run, s, nb, rank, d, out) }
 }
 /// sort.rs `grade_count`: counting sort over the key span `span`; `rank` answers ranks instead of the grade.
-pub fn grade_count(s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, span: u64, out: &mut [i64]) -> Result<(), String> {
+pub fn grade_count(run: Runner, s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, span: u64, out: &mut [i64]) -> Result<(), String> {
     let nb = span as usize + 1;
     match (s.n <= u32::MAX as usize, desc) {
-        (true, true) => count_by::<u32>(s, nb, rank, |k| mx - k, out),
-        (true, false) => count_by::<u32>(s, nb, rank, |k| k - mn, out),
-        (false, true) => count_by::<usize>(s, nb, rank, |k| mx - k, out),
-        (false, false) => count_by::<usize>(s, nb, rank, |k| k - mn, out),
+        (true, true) => count_by::<u32>(run, s, nb, rank, move |k| mx - k, out),
+        (true, false) => count_by::<u32>(run, s, nb, rank, move |k| k - mn, out),
+        (false, true) => count_by::<usize>(run, s, nb, rank, move |k| mx - k, out),
+        (false, false) => count_by::<usize>(run, s, nb, rank, move |k| k - mn, out),
     }
 }
 /// sort.rs `grade_perm`: the keys are a permutation of `mn ..= mx`; false = they are not. Inverting the permutation
@@ -160,35 +192,46 @@ pub fn sk_digit(bits: u32, n: usize) -> u32 {
     let dig = bits.div_ceil(np);
     if dig <= 10 { 10 } else if dig <= 13 { 13 } else { 16 }
 }
-/// sort.rs `grade_radix`: LSD radix grade of keys `xr`-flipped minus `base` (`n >= 2`, `span` their range).
+/// sort.rs `grade_radix`: LSD radix grade of the keys' distances from `base`, `k - base`, or `base - k` when `DESC`
+/// (`n >= 2`, `span` their range); `DESC` a literal, so the distance is one subtraction in every pass.
 /// Every digit's histogram is taken in one read of the keys, which names the surviving passes first: the last writes
 /// only the answer, and once what is left of the key fits beside the index (`ixb` bits) the two travel as one word.
-pub fn grade_radix(s: &Ksrc, span: u64, xr: u64, base: u64, out: &mut [i64]) -> Result<(), String> {
+pub fn grade_radix<const DESC: bool>(run: Runner, s: &Ksrc, span: u64, base: u64, out: &mut [i64]) -> Result<(), String> {
     let (bits, wid) = (64 - span.leading_zeros(), sk_digit(64 - span.leading_zeros(), s.n));
-    if s.n > u32::MAX as usize { return radix::<usize, 0>(s, wid, bits, xr, base, out) }
+    if s.n > u32::MAX as usize { return radix::<usize, 0, DESC>(run, s, wid, bits, base, out) }
     match wid {
-        16 => radix::<u32, 16>(s, wid, bits, xr, base, out),
-        14 => radix::<u32, 14>(s, wid, bits, xr, base, out),
-        13 => radix::<u32, 13>(s, wid, bits, xr, base, out),
-        10 => radix::<u32, 10>(s, wid, bits, xr, base, out),
-        _ => radix::<u32, 0>(s, wid, bits, xr, base, out),
+        16 => radix::<u32, 16, DESC>(run, s, wid, bits, base, out),
+        14 => radix::<u32, 14, DESC>(run, s, wid, bits, base, out),
+        13 => radix::<u32, 13, DESC>(run, s, wid, bits, base, out),
+        10 => radix::<u32, 10, DESC>(run, s, wid, bits, base, out),
+        _ => radix::<u32, 0, DESC>(run, s, wid, bits, base, out),
     }
 }
-/// `D` is the digit width as a literal (0 = run-time `wid`), so the common widths compile to constants.
-pub fn radix<T: Elt, const D: u32>(s: &Ksrc, wid: u32, bits: u32, xr: u64, base: u64, out: &mut [i64]) -> Result<(), String> {
+/// `D` is the digit width as a literal (0 = run-time `wid`), so the common widths compile to constants. Each pass cuts
+/// its rows into `chunks`, each counted and then written in row order by one worker, at the slots `starts` gives it.
+pub fn radix<T: Elt + Shared, const D: u32, const DESC: bool>(run: Runner, s: &Ksrc, wid: u32, bits: u32, base: u64, out: &mut [i64]) -> Result<(), String> {
     let n = s.n;
-    let dig = if D == 0 { wid } else { D };
-    let (nb, mask) = (1usize << dig, (1u64 << dig) - 1);
+    // as in `count`: closures are `move` and read the digit off `D`, so a literal width stays a constant out of line
+    let dig = move || if D == 0 { wid } else { D };
+    let (nb, mask) = (1usize << dig(), (1u64 << dig()) - 1);
+    let tab = move || 1usize << dig();
+    let dg0 = dig;
+    let dig = dig();
     let np = bits.div_ceil(dig) as usize;
     let ixb = 64 - (n as u64 - 1).leading_zeros() as i32; // n >= 2: a run answered above
-    let d = |k: u64| (k ^ xr).wrapping_sub(base);
-    let mut cnt = pod::zeros::<T>("asc", "a radix sort's digit counts", nb * np)?;
+    let d = move |k: u64| if DESC { base.wrapping_sub(k) } else { k.wrapping_sub(base) };
+    let (bl, ch) = (s.grid().blk(), chunks(run, n, s.grid().blk(), nb));
+    let (wide, rows) = (n / ch * 8, move |k: usize| { let b = part(s, ch, k); b.start * bl..(b.end * bl).min(n) });
+    // chunk `k`'s count of digit `p` at `(k * np + p) * nb`
+    let mut cnt = pod::zeros::<T>("asc", "a radix sort's digit counts", ch * np * nb)?;
     let v0 = { let mut st = pod::Scr::<u64>::new(); let kb = st.uninit(s.grid().blk()); s.blk(0, kb); d(kb[0]) };
     // one loop per digit over a block that is in L1, not np updates an element: the shift is a constant of its loop
-    ksrc_blocks(s, |_, ks| for (p, c) in cnt.chunks_exact_mut(nb).enumerate() {
-        for &k in ks { let x = &mut c[((d(k) >> (p as u32 * dig)) & mask) as usize]; *x = T::wrap(x.bits() + 1) }
-    });
-    let act: alloc::vec::Vec<usize> = (0..np).filter(|&p| cnt[p * nb + ((v0 >> (p as u32 * dig)) & mask) as usize].bits() as usize != n).collect();
+    chunked(run, &mut cnt, np * nb, wide, &move |k, cs| ksrc_part(s, part(s, ch, k), |_, ks| for (p, c) in cs.chunks_exact_mut(1 << dg0()).enumerate() {
+        let c = &mut c[..tab()];
+        for &k in ks { let x = &mut c[((d(k) >> (p as u32 * dg0())) & ((1 << dg0()) - 1)) as usize]; *x = T::wrap(x.bits() + 1) }
+    }));
+    let all = |p: usize| (0..ch).map(|k| cnt[(k * np + p) * nb + ((v0 >> (p as u32 * dig)) & mask) as usize].bits()).sum::<u64>();
+    let act: alloc::vec::Vec<usize> = (0..np).filter(|&p| all(p) as usize != n).collect();
     let na = act.len();
     if na == 0 { for (i, o) in out[..n].iter_mut().enumerate() { *o = i as i64 } return Ok(()) }
     let mut jp = (0..na - 1).find(|&j| bits as i32 - act[j + 1] as i32 * dig as i32 + ixb <= 64).unwrap_or(na - 1);
@@ -196,28 +239,35 @@ pub fn radix<T: Elt, const D: u32>(s: &Ksrc, wid: u32, bits: u32, xr: u64, base:
     // Two buffers serve both: a packed word is as wide as the key it replaces.
     let (mut ba, mut bb) = if na >= 2 { (pod::zeros::<u64>("asc", "a radix sort's key buffer", n)?, pod::zeros::<u64>("asc", "a radix sort's key buffer", n)?) } else { Default::default() };
     let (mut ia, mut ib) = if jp > 0 && na >= 2 { (pod::zeros::<T>("asc", "a radix sort's index buffer", n)?, pod::zeros::<T>("asc", "a radix sort's index buffer", n)?) } else { Default::default() };
+    let mut h = pod::zeros::<T>("asc", "a radix pass's chunk counts", ch * nb)?;
     let (mut psh, mut packed) = (0u32, false);
     for j in 0..na {
         let sh = (act[j] as u32 * dig - psh) + if packed { ixb as u32 } else { 0 };
-        let c = &mut cnt[act[j] * nb..][..nb];
-        let mut at = 0;
-        for x in c.iter_mut() { let t = x.bits() as usize; *x = T::wrap(at as u64); at += t }
-        let slot = |c: &mut [T], v: u64| { let x = &mut c[((v >> sh) & mask) as usize]; let r = x.bits() as usize; *x = T::wrap(r as u64 + 1); r };
+        let dg = move |v: u64| ((v >> sh) & ((1 << dg0()) - 1)) as usize;
+        let (a, ix) = (&ba[..], &ia[..]);
+        // this pass's counts by chunk: the first read's while the rows are in key order or one chunk holds them all (a
+        // count does not see the order), else the source's chunks counted again
+        if j == 0 || ch == 1 { for k in 0..ch { h[k * nb..][..nb].copy_from_slice(&cnt[(k * np + act[j]) * nb..][..nb]) } }
+        else { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; c.fill(T::wrap(0)); for &v in &a[rows(k)] { let x = &mut c[dg(v)]; *x = T::wrap(x.bits() + 1) } }) }
+        starts(&mut h, nb, nb);
         if packed {
-            if j + 1 == na { for i in 0..n { let w = ba[i]; out[slot(c, w)] = (w & ixm) as i64 } }
-            else { for i in 0..n { let w = ba[i]; bb[slot(c, w)] = w } core::mem::swap(&mut ba, &mut bb) }
+            if j + 1 == na { let o = shared(out); chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for &w in &a[rows(k)] { i64::put(&o[bump(&mut c[dg(w)])], (w & ixm) as i64) } }) }
+            else { let o = shared(&mut bb); chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for &w in &a[rows(k)] { u64::put(&o[bump(&mut c[dg(w)])], w) } }); core::mem::swap(&mut ba, &mut bb) }
         } else if j + 1 == na {
-            if j > 0 { for i in 0..n { out[slot(c, ba[i])] = ia[i].bits() as usize as i64 } }
-            else { ksrc_each(s, |i, k| out[slot(c, d(k))] = i as i64) }
+            let o = shared(out);
+            if j > 0 { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for i in rows(k) { i64::put(&o[bump(&mut c[dg(a[i])])], ix[i].bits() as usize as i64) } }) }
+            else { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { i64::put(&o[bump(&mut c[dg(d(x))])], i as i64) }) }) }
         } else if j == jp {
-            psh = act[j + 1] as u32 * dig;
-            if j > 0 { for i in 0..n { let v = ba[i]; bb[slot(c, v)] = ((v >> psh) << ixb) | ia[i].bits() as usize as u64 } }
-            else { ksrc_each(s, |i, k| { let v = d(k); bb[slot(c, v)] = ((v >> psh) << ixb) | i as u64 }) }
+            let p = act[j + 1] as u32 * dig;
+            let o = shared(&mut bb);
+            if j > 0 { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for i in rows(k) { let v = a[i]; u64::put(&o[bump(&mut c[dg(v)])], ((v >> p) << ixb) | ix[i].bits() as usize as u64) } }) }
+            else { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { let v = d(x); u64::put(&o[bump(&mut c[dg(v)])], ((v >> p) << ixb) | i as u64) }) }) }
             core::mem::swap(&mut ba, &mut bb);
-            packed = true;
+            (psh, packed) = (p, true);
         } else {
-            if j > 0 { for i in 0..n { let v = ba[i]; let t = slot(c, v); bb[t] = v; ib[t] = ia[i] } }
-            else { ksrc_each(s, |i, k| { let v = d(k); let t = slot(c, v); bb[t] = v; ib[t] = T::wrap(i as u64) }) }
+            let (o, oi) = (shared(&mut bb), shared(&mut ib));
+            if j > 0 { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for i in rows(k) { let v = a[i]; let t = bump(&mut c[dg(v)]); u64::put(&o[t], v); T::put(&oi[t], ix[i]) } }) }
+            else { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { let v = d(x); let t = bump(&mut c[dg(v)]); u64::put(&o[t], v); T::put(&oi[t], T::wrap(i as u64)) }) }) }
             core::mem::swap(&mut ba, &mut bb);
             core::mem::swap(&mut ia, &mut ib);
         }
@@ -227,23 +277,22 @@ pub fn radix<T: Elt, const D: u32>(s: &Ksrc, wid: u32, bits: u32, xr: u64, base:
 /// sort.rs `grade_src`: the grade (or ranks) of a key source whose presorted shapes the caller has ruled out, by the
 /// key range `mn ..= mx` alone (the caller's: whoever built the keys had them in a register): a counting sort where
 /// `sk_countable` says the table is affordable, else the radix. Only the radix's rank needs its grade inverted.
-pub fn grade_src(s: &Ksrc, desc: bool, rank: bool, mn: u64, mx: u64, out: &mut [i64]) -> Result<(), String> {
+pub fn grade_src(run: Runner, s: &Ksrc, desc: bool, rank: bool, mn: u64, mx: u64, out: &mut [i64]) -> Result<(), String> {
     let (n, span) = (s.n, mx - mn);
     if span == 0 { for (i, o) in out[..n].iter_mut().enumerate() { *o = if rank { 0 } else { i as i64 } } return Ok(()) }
     if span == n as u64 - 1 && grade_perm(s, mn, mx, desc, rank, out)? { return Ok(()) }
-    if sk_countable(span, n) { return grade_count(s, mn, mx, desc, rank, span, out) }
+    if sk_countable(span, n) { return grade_count(run, s, mn, mx, desc, rank, span, out) }
     let mut g = if rank { pod::zeros::<i64>("asc", "a rank's grade", n)? } else { Vec::new() };
     let o = if rank { &mut g[..] } else { &mut *out };
-    if desc { grade_radix(s, span, !0, !mx, o)? } else { grade_radix(s, span, 0, mn, o)? }
+    if desc { grade_radix::<true>(run, s, span, mx, o)? } else { grade_radix::<false>(run, s, span, mn, o)? }
     if rank { for (i, &x) in g.iter().enumerate() { out[x as usize] = i as i64 } }
     Ok(())
 }
 /// sort.rs `grade_keys`: `grade_src` over keys already made.
-pub fn grade_keys(k: &[u64], desc: bool, mn: u64, mx: u64, out: &mut [i64]) -> Result<(), String> {
+pub fn grade_keys(run: Runner, k: &[u64], desc: bool, mn: u64, mx: u64, out: &mut [i64]) -> Result<(), String> {
     if k.is_empty() || grade_runs(k, desc, out) { return Ok(()) }
-    grade_src(&Ksrc { kind: key::SK_KEY, p: crate::pod::bytes(k), c: None, n: k.len() }, desc, false, mn, mx, out)
+    grade_src(run, &Ksrc { kind: key::SK_KEY, p: crate::pod::bytes(k), c: None, n: k.len() }, desc, false, mn, mx, out)
 }
-
 
 // ---- A21: sort.rs ----
 
@@ -330,7 +379,7 @@ pub fn order_enc(run: Runner, kind: u8, desc: bool, rank: bool, c: &Coc, out: &m
     if !order_runs(a, !a && ascending_enc(run, kind, !desc, true, c)?, out) {
         let s = Ksrc { kind, p: &[], c: Some(*c), n: c.meta.n };
         let (mn, mx) = s.range();
-        return grade_src(&s, desc, rank, mn, mx, out)
+        return grade_src(run, &s, desc, rank, mn, mx, out)
     }
     Ok(())
 }

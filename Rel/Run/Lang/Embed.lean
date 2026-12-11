@@ -2775,8 +2775,7 @@ partial def rel : Expr → String
   | .fold _ r (.junc _ e s) => s!"⦇{rel e}, {rel s}⦈" ++ (if r then "ʳ" else "")
   | .fold _ r s => if r then no "right fold of one relation" else s!"⦇{rel s}⦈"
   | .lit _ ps _ => "{" ++ ", ".intercalate (ps.map fun (a, v) => s!"({tup tk a}, {tup tk v})") ++ "}"
-  | .fix _ true x b => s!"(Core.Rel.mu fun {id tk x} => {rel b})"
-  | .fix _ false _ _ => no "ν"
+  | .fix _ m x b => s!"(Core.Rel.{if m then "mu" else "nu"} fun {id tk x} => {rel b})"
   | .whr _ x e b => s!"(let {id tk x} := {rel e}; {rel b})"
   | .col .. => no "column"
   | .each .. => no "each"
@@ -2945,9 +2944,9 @@ partial def tm (id : String → String) (call : Name → Option String) (vs : Li
   | ``Rel.Lang.Tm.var, #[_, _, k] =>
     let some k ← Meta.evalNat k | throwError "LeanOut: variable index {k}"
     return (vs.lookup k).getD (no s!"variable {k}")
-  | ``Rel.Lang.Tm.mu, #[_, _, k, _, _, b] =>
-    let some k ← Meta.evalNat k | throwError "LeanOut: μ index {k}"
-    return s!"(Core.Rel.mu fun Y{k} => {← tm id call ((k, s!"Y{k}") :: vs) b})"
+  -- a hylo means its least fixed point, as `μ` (`Tm.den`); `ν` meets each round with its seed `S`
+  | ``Rel.Lang.Tm.mu, #[_, _, k, _, _, b] | ``Rel.Lang.Tm.hylo, #[_, _, k, _, b] => fix "mu" k "" b
+  | ``Rel.Lang.Tm.nu, #[_, _, k, S, b] => fix "nu" k s!"{← go S} ⊓ " b
   | _, _ =>
     let (f, xs) := spine e []
     let args ← xs.mapM fun x => return s!"({← go x})"
@@ -2970,6 +2969,10 @@ partial def tm (id : String → String) (call : Name → Option String) (vs : Li
       | _, _ => return no s!"node {f.getAppFn}"
     return if args.isEmpty then head else s!"({" ".intercalate (head :: args)})"
 where
+  -- `Core.Rel.w fun Yk => s b`, `b` read with the variable `k` bound to `Yk`
+  fix (w : String) (k : Lean.Expr) (s : String) (b : Lean.Expr) : MetaM String := do
+    let some k ← Meta.evalNat k | throwError "LeanOut: {w} index {k}"
+    return s!"(Core.Rel.{w} fun Y{k} => {s}{← tm id call ((k, s!"Y{k}") :: vs) b})"
   -- `⦇e, S⦈` where the seed is a point `ran(x)` of `1`, as the word reads it; any other seed by its den
   fold (r : String) (e0 S : Lean.Expr) : MetaM String := do
     let (f, xs) := spine e0 []

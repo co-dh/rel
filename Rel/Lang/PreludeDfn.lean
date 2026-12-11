@@ -33,8 +33,8 @@ def Tm.domDef {A B : Obj} (R : Tm A B) : Tm A A := .comp (.pair .id R) .outl
 /-- `ran(R) ≜ dom(R°)`. -/
 def Tm.ranDef {A B : Obj} (R : Tm A B) : Tm B B := .dom (.conv R)
 
-/-- `pull(f, Q) ≜ dom(f Q)`. -/
-def Tm.pullDef {A B : Obj} (f : Tm A B) (Q : Tm B B) : Tm A A := .dom (.comp f Q)
+/-- `pull(f, Q) ≜ dom(f Q)`, the row `pullRow` given `f`, `Q`: a program's `pull(…)` elaborates to the row. -/
+def Tm.pullDef {A B : Obj} (f : Tm A B) (Q : Tm B B) : Tm A A := .arg (.arg (.prim pullRow) f) Q
 
 /-- `any(f, P) ≜ ran(P f)`. -/
 def Tm.anyDef {A B : Obj} (f : Tm A B) (P : Tm A A) : Tm B B := .ran (.comp P f)
@@ -173,6 +173,12 @@ theorem Tm.ranDef_row {r : Prim} (hr : r = ranRow) {A B : Obj} (R : _root_.Rel A
   subst r
   rw [Prim.den_ranRow, Prim.den_domRow]
 
+@[rel_unfold Rel.Programs.prelude.pull]
+theorem Tm.pullDef_row {r : Prim} (hr : r = pullRow) {A B : Obj} (f : _root_.Rel A.El B.El) (Q : _root_.Rel B.El B.El) :
+    Prim.den r A A [⟨A, B, f⟩, ⟨B, B, Q⟩] = Prim.den domRow A A [⟨A, B, f ∘r Q⟩] := by
+  subst r
+  rw [Prim.den_pullRow, Prim.den_domRow]
+
 @[rel_unfold Rel.Programs.prelude.nil]
 theorem Tm.nilDef_row {r : Prim} (hr : r = nilRow) {A B : Obj} :
     Prim.den r A B.arr [] = lamDen (A := A) (B := B) ⊥ := by
@@ -303,8 +309,10 @@ theorem Gen.relVZero_rep (ρ : Val) (a : Obj.one.El) (b : Int64) : Rep.rep (Gen.
 /-- `pull(f, Q) ≜ dom(f Q)` is `f*(Q)` for a coreflexive `Q`: `f Q Q° f° = f Q f°` as `Q Q° = Q`. -/
 theorem Tm.pullDef_den (ρ : Val) {A B : Obj} (f : Tm A B) (Q : Tm B B) (hQ : ∀ x y, Q.den ρ x y → x = y) :
     (Tm.pullDef f Q).den ρ = Core.Rel.pull (f.den ρ) (Q.den ρ) := by
-  funext a a'; apply propext
-  simp only [Tm.pullDef, Tm.dom_den, Tm.den, Core.Rel.pull, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def]
+  have e : (Tm.pullDef f Q).den ρ = (Tm.dom (.comp f Q)).den ρ := by
+    simp only [Tm.pullDef, Tm.den, Tm.argDen]; exact (Prim.den_pullRow _ _).trans (Tm.dom_den ρ (.comp f Q)).symm
+  rw [e]; funext a a'; apply propext
+  simp only [Tm.dom_den, Tm.den, Core.Rel.pull, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def]
   constructor
   · rintro ⟨h1, b, ⟨c, hf, hQc⟩, c', hf', hQc'⟩
     subst h1; obtain rfl := hQ _ _ hQc

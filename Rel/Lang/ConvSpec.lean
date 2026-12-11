@@ -85,7 +85,7 @@ theorem Prim.den_conv : ∀ r ∈ prims, ∀ s r', r.conv = some s → Prim.find
   repeat' apply And.intro
   all_goals (try intro _ (_ : _ ∈ _)); intro s r' hs hr'; first | cases hs | simp at hs
   all_goals simp [Prim.find?, prims, consRow, mapRow, lengthRow,
-    sumRow, flatRow, foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow, ascRow, elemsRow, unelemsRow,
+    sumRow, flatRow, foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, ascRow, elemsRow, unelemsRow,
     toListRow, toNonEmptyRow, alphaNonEmpty, alphaNonEmptyConv] at hr'
   all_goals subst hr'
   all_goals
