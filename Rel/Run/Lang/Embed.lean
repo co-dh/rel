@@ -2815,7 +2815,8 @@ partial def tobj (e : Lean.Expr) : MetaM String := do
   | some ``Rel.Obj.arr, #[a] => return s!"({← tobj a}).L"
   | some ``Rel.Obj.set, #[a] => return s!"({← tobj a}).P"
   | some ``Rel.Obj.prod, #[a, b] => return s!"({← tobj a} × {← tobj b})"
-  | some ``Rel.Obj.sum, #[a, b] => return s!"({← tobj a} + {← tobj b})"
+  -- the constructor, not `+`: `Add Obj` is an instance, which `simpa`'s reducible check does not unfold to `Obj.sum`
+  | some ``Rel.Obj.sum, #[a, b] => return s!"(Obj.sum {← tobj a} {← tobj b})"
   | some ``Rel.Obj.atom, #[t] => if t.isConstOf ``Rel.QAtomicType.i64 then return "Obj.long" else return s!"(Obj.atom {← pp t})"
   | _, _ => return s!"({← pp e})"
 

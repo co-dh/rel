@@ -98,6 +98,12 @@ attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
 @[rel law] def uni {m : USize} (U : Vals A m) : A ⟶ A := (Core.Rel.graph U.row)° ≫ Core.Rel.graph U.row
 -- a printed universe is its literal value, built as the elaborator builds it (`Gen.oneV`, `Gen.atom`)
 attribute [rel law] Gen.oneV Gen.atom ValsB USize.ofNat Bool.false Bool.true Bool Prod.fst
+/-- The unit's universe as `Expand.valsE` prints it, one row `()`, is `𝟙`: the guard `Tm.uni_comp_den` drops from a
+    certified side, dropped from a printed one (`1` has one value, so a nonempty universe of it is this one). -/
+@[rel_hom ↓ high] theorem uni_one : (uni (Gen.oneV false (USize.ofNat 1)).1 : Obj.one ⟶ Obj.one) = 𝟙 := by
+  funext a b; apply propext; cases a; cases b
+  simp only [uni, Function.flip_def, Core.Rel.graph]
+  exact ⟨fun _ => trivial, fun _ => ⟨⟨0, by simp⟩, trivial, rfl⟩⟩
 -- the division a `.rel` body's `/`, `\` elaborate to, given the universes of the objects they quantify over
 attribute [rel law] rdivDen ldivDen
 
