@@ -47,7 +47,16 @@ scoped notation "⟨" R ", " S "⟩" => pair R S
 scoped notation "[" R ", " S "]" => junc R S
 scoped infixr:35 " × " => prod
 
+-- N2S
+/-- `{(a, v)}`: the one pair `(a, v)` (note §3, relation literal); the pair's objects come from the expected type. -/
+@[rel law] def lit {α β : Type} (p : α × β) : _root_.Rel α β := fun a b => (a, b) = p
+-- Lean's own `{p, q, …}` reads the literal (`insert p (singleton q)`): several pairs are the join of one-pair literals.
+-- At carriers, not objects: instance search reduces `A ⟶ B` to `Rel A.El B.El`, where `A.El` no longer matches a key.
+scoped instance {α β : Type} : Singleton (α × β) (_root_.Rel α β) := ⟨lit⟩
+scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun p R => lit p ⊔ R⟩
+
 attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Lang.memDen
+  Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
 
 end Prog
 end Rel
