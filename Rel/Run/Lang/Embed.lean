@@ -2830,7 +2830,7 @@ def usize? (e : Lean.Expr) : MetaM (Option Nat) :=
 /-- The `n` words of the text `l` of a `Gen.atom` (`Gen.word`: 64 words to a `Nat` chunk). -/
 def words (n l : Lean.Expr) : MetaM (Option (List UInt64)) := do
   let (some n, some (_, ws)) := (← usize? n, l.listLit?) | return none
-  let some ws := (← ws.mapM Meta.evalNat).allSome | return none
+  let some ws := (← ws.mapM Meta.evalNat).mapM _root_.id | return none
   return (List.range n).map (Rel.Lang.Gen.word ws)
 
 /-- The rows of a rebuilt column `(Gen.x …)` (`ValsB`) as a literal's side writes them: an atom's word read by `litStr`,
@@ -2868,7 +2868,7 @@ def run? (vs : List UInt64) : Option String :=
   let is := vs.map (·.toInt64.toInt)
   let arg (i : Int) := if i < 0 then s!"({i})" else toString i
   match is with
-  | lo :: _ => if is == (List.range is.length).map (lo + ·) then some s!"(range {arg lo} {arg (lo + is.length - 1)})" else none
+  | lo :: _ => if is == (List.range is.length).map fun k : Nat => lo + k then some s!"(range {arg lo} {arg (lo + is.length - 1)})" else none
   | [] => none
 
 /-- The universe `uni U` as the word of its coreflexive: an `i64` column holding a run is `range lo hi` (an object
@@ -2884,7 +2884,7 @@ def univ (U : Lean.Expr) : MetaM (Option String) := do
     unless t.isConstOf ``Rel.QAtomicType.i64 do return none
     let (some ws, some k) := (← words n l, ← usize? n) | return none
     let some (_, nl) := nl.listLit? | return none
-    let some nl := (← nl.mapM Meta.evalNat).allSome | return none
+    let some nl := (← nl.mapM Meta.evalNat).mapM _root_.id | return none
     let nul (i : Nat) := (Rel.Lang.Gen.word nl (i / 64) >>> (i % 64).toUInt64) &&& 1 == 1
     let vs := ((List.range k).zip ws).filterMap fun (i, w) => if nul i then none else some w
     let v := if vs.isEmpty then some "⊥" else run? vs
