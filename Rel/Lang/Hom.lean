@@ -27,7 +27,9 @@ scoped notation "𝟙" => Eq
 scoped infixr:80 " ≫ " => Relation.Comp
 scoped postfix:max "°" => flip
 scoped infixr:35 " × " => Obj.prod
-scoped instance : Add Obj := ⟨Obj.sum⟩
+-- notation, not an `Add Obj` instance: a printed `A + B` is then `Obj.sum A B` itself, the term `X.rel` states, where
+-- `simpa`'s closing check does not unfold an instance
+scoped infixl:65 " + " => Obj.sum
 
 variable {A B C D : Obj}
 

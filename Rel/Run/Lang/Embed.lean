@@ -2795,12 +2795,16 @@ def ends (e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
 
 def pp (e : Lean.Expr) : MetaM String := return toString (← withOptions (pp.fullNames.set · true) (Meta.ppExpr e))
 
-unsafe def litStrImpl (x : Lean.Expr) : MetaM String := do
-  if x.isAppOfArity ``OfNat.ofNat 3 then Meta.evalExpr String (mkConst ``String) (← Meta.mkAppM ``toString #[x]) else pp x
+unsafe def litStrImpl (t x : Lean.Expr) : MetaM String := do
+  let e ← Meta.mkAppM ``Rel.QAtomicType.ofBits #[t, ← Meta.mkAppM ``UInt64.ofNat #[x]]
+  let ty ← Meta.whnfD (← Meta.inferType e)
+  let some i ← Meta.synthInstance? (mkApp (mkConst ``ToString [levelZero]) ty)
+    | throwError "LeanOut: no ToString on {ty}, the carrier of the literal's atom {t}"
+  Meta.evalExpr String (mkConst ``String) (mkApp3 (mkConst ``toString [levelZero]) ty i e)
 
-/-- A literal's element as its carrier reads it: a numeral by its type's `toString` (the `Int64` word `2^64-1` is
-    `-1`, which `Compile.tup` reads back), any other element by `pp`. -/
-@[implemented_by litStrImpl] opaque litStr (x : Lean.Expr) : MetaM String
+/-- A literal's stored word `x` as its atom `t` reads it (`ofBits`, then the carrier's `toString`): the `i64` word
+    `2^64-1` is `-1`, which `Compile.tup` reads back. -/
+@[implemented_by litStrImpl] opaque litStr (t x : Lean.Expr) : MetaM String
 
 /-- The first of `pool` not in `used`: the name of a variable the source does not name. -/
 def freshName (pool used : List String) : String := (pool.find? (!used.contains ·)).getD (no s!"fresh name beyond {pool}")
@@ -2815,8 +2819,7 @@ partial def tobj (e : Lean.Expr) : MetaM String := do
   | some ``Rel.Obj.arr, #[a] => return s!"({← tobj a}).L"
   | some ``Rel.Obj.set, #[a] => return s!"({← tobj a}).P"
   | some ``Rel.Obj.prod, #[a, b] => return s!"({← tobj a} × {← tobj b})"
-  -- the constructor, not `+`: `Add Obj` is an instance, which `simpa`'s reducible check does not unfold to `Obj.sum`
-  | some ``Rel.Obj.sum, #[a, b] => return s!"(Obj.sum {← tobj a} {← tobj b})"
+  | some ``Rel.Obj.sum, #[a, b] => return s!"({← tobj a} + {← tobj b})"
   | some ``Rel.Obj.atom, #[t] => if t.isConstOf ``Rel.QAtomicType.i64 then return "Obj.long" else return s!"(Obj.atom {← pp t})"
   | _, _ => return s!"({← pp e})"
 
@@ -2826,8 +2829,8 @@ def tlit (R : Lean.Expr) : MetaM (Option String) := do
   let R := if R.isProj then R.projExpr! else if R.getAppNumArgs > 0 then R.appArg! else R
   let col (c : Lean.Expr) : MetaM (Option (List String)) := do
     match c.getAppFn.constName?, c.getAppArgs with
-    | some ``Rel.Lang.Gen.atom, #[_, _, l, _] => match l.listLit? with
-      | some (_, xs) => some <$> xs.mapM litStr
+    | some ``Rel.Lang.Gen.atom, #[t, _, l, _] => match l.listLit? with
+      | some (_, xs) => some <$> xs.mapM (litStr t)
       | none => return none
     | _, _ => return none
   match R.getAppFn.constName?, R.getAppArgs with
