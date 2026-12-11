@@ -14,8 +14,9 @@ eh=DW.ref.rust_eh_personality
 # (the group signature and the symbol; the member sections keep their .data.DW.ref.* names, which collide with nothing)
 noeh() { if { readelf -g "$1" | grep -F "[$eh]"; nm "$1" | grep -F " $eh"; } >&2; then echo "build.sh: $1 still has $eh" >&2; exit 1; fi; }
 here=$(cd "$(dirname "$0")" && pwd)
-# one target dir per checkout: parallel worktrees would otherwise take turns on cargo's lock and rebuild each other
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/data/tmp/relk/target/$(basename "$(dirname "$here")")}"
+# one target dir per checkout, keyed on its full path: keyed on the basename, every /data/tmp/*/wt shared one dir and
+# syms read another worktree's librelk.a
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/data/tmp/relk/target$(dirname "$here")}"
 cd "$here"
 
 RUSTFLAGS="-C target-cpu=native -D warnings" cargo build --release --lib

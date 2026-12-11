@@ -7,7 +7,7 @@ SHELL        := /bin/bash
 .SHELLFLAGS  := -eu -o pipefail -c
 .NOTPARALLEL:
 export LC_ALL := C
-export CARGO_TARGET_DIR ?= /data/tmp/relk/target/$(notdir $(CURDIR))
+export CARGO_TARGET_DIR ?= /data/tmp/relk/target$(CURDIR)
 
 CAP     := /home/dh/.local/bin/cap
 LR      := /home/dh/.local/bin/lean-refactor
