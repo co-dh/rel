@@ -43,7 +43,7 @@ export Rel.Prog (toList toNonEmpty zip)
 end Row
 
 -- each word as the den term `X.rel` states, as `Hom`'s rows
-attribute [rel_hom] zip Row.α Row.«α°»
+attribute [rel_hom] zip toList toNonEmpty Row.α Row.«α°»
 
 @[rel law] theorem upDom : dom (Λ (up (A := A)) ≫ unelems) = 𝟙 := by
   rel_step [dom, Λ, unelems, up] (cylinderList.upDom.rel («upDom#0» := A))
