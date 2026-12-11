@@ -94,8 +94,8 @@ attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
 -- the divisions `/` and `\` of a `.rel` body, by name: Lean's `\` is set difference (`−`), the vocabulary's `SDiff`
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
--- `μX : φ` is Lean's `mu fun X => φ`
-attribute [rel law] Core.Rel.mu
+-- `μX : φ` is Lean's `mu fun X => φ`, `νX : φ` its `nu fun X => φ`
+attribute [rel law] Core.Rel.mu Core.Rel.nu
 -- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
 attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int QAtomicType.i64
 
