@@ -1,4 +1,5 @@
 import Rel.Lang.RelCompile
+import Rel.Lang.HomPrelude
 
 /-! Shortest paths on a cylinder (B&dM §7.4) as plain Lean declarations (`doc/rel-lean-subset.zh.typ`): the pilot
     beside `Rel.Programs.CylinderList`. A column is `N A`, the candidate moves of one a set `P (N A)`. -/

@@ -1,5 +1,5 @@
 import Rel.Run.Lang.Embed
-import Rel.Lang.HomPrelude
+import Rel.Lang.Hom
 
 /-! `#rel_compile n`: the module's `@[rel]` declarations read as the Rel program `n` and run by the pipeline a
     `rel_program` runs (`Embed.define`: Expand, TmGen, the den proofs), one share table for the whole program
@@ -7,18 +7,6 @@ import Rel.Lang.HomPrelude
 
 namespace Rel.Lang.Compile
 open Lean Meta Elab Command
-
-/-- The Rel word of each base law a program body cites by name: read as the parser reads that word
-    (`Embed.atomOf`: a builtin of `Op.table`, else a name the program's scope resolves). The laws that are Rel
-    syntax rather than a word (`⟨R, S⟩`, `[R, S]`, `×`, `⦇…⦈`, a literal, `at(i)`) are read by `rel`. -/
-def words : List (Name × String) :=
-  [(``Rel.Prog.dom, "dom"), (``Rel.Prog.ran, "ran"), (``Rel.Prog.elems, "elems"), (``Rel.Prog.Λ, "Λ"),
-   (``Rel.Prog.L, "L"), (``Rel.Prog.π₁, "π₁"), (``Rel.Prog.π₂, "π₂"), (``Rel.Prog.inl, "inl"), (``Rel.Prog.inr, "inr"),
-   (``Rel.Lang.memDen, "∋"), (``Rel.Prog.F, "F"), (``Rel.Prog.P, "P"), (``Rel.Prog.nil, "nil"), (``Rel.Prog.snoc, "snoc"),
-   (``Rel.Prog.setify, "setify"), (``Rel.Prog.τ, "τ"), (``Rel.Prog.union, "union"), (``Rel.Prog.est, "est"),
-   (``Rel.Prog.al, "al"), (``Rel.Prog.zip, "zip"), (``Rel.Prog.toList, "toList"),
-   (``Rel.Prog.toNonEmpty, "toNonEmpty"), (``Rel.Prog.plus, "plus"), (``Rel.Prog.leq, "≤"), (``Rel.Prog.up, "up"),
-   (``Rel.Prog.down, "down")]
 
 /-- A declaration's Rel name: its last component (`O.N` and `M.N` are the object and the relator `N`). -/
 def short : Name → String
@@ -144,6 +132,11 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``Rel.Prog.junc, as) => two as (.junc {})
   | (``Rel.Prog.prod, as) => two as (.bin {} .prod)
   | (``Rel.Prog.foldL, as) => return .fold {} false (← two as (.junc {}))
+  | (``Rel.Prog.foldR, as) => return .fold {} true (← two as (.junc {}))
+  | (``Rel.Core.Rel.mu, as) => match (as.back?.getD default).consumeMData with
+    | Lean.Expr.lam x t b _ => withLocalDeclD x t fun y => do
+      return .fix {} true (short x) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
+    | _ => throwError "#rel_compile: `{d}`: {e} is no `μX : φ` written `mu fun X => φ`"
   | (``Rel.Prog.fold, as) => match ← explicit e.getAppFn as with
     | [s] => return .fold {} false (← go s)
     | _ => throwError "#rel_compile: `{d}`: {e} is not a fold of one relation"
@@ -152,26 +145,27 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``Insert.insert, #[_, _, _, p, r]) => match ← go r with
     | .lit _ rs => return .lit {} ((← row p) :: rs)
     | _ => throwError "#rel_compile: `{d}`: {e} inserts a row into {r}, which is no literal"
-  -- `≤(A,A)` is bounded by `A`'s universe, which the parser reads off `A`, so `U` must be that universe
-  | (``Rel.Prog.leq, #[a, u]) =>
+  -- `≤(A,A)` and `succ` are bounded by `A`'s universe, which the parser reads off `A`, so `U` must be that universe
+  | (``Rel.Prog.leq, #[a, u]) | (``Rel.Prog.succ, #[a, u]) =>
     let a := a.consumeMData
     let ok ← match ps.uni.find? (a.isConstOf ·.1) with
       | some (_, c, _) => pure (u.consumeMData.isConstOf c)
       | none => pure (u.consumeMData.isAppOf ``Eq && (← whnfR a).isAppOf ``Rel.Obj.atom)
     unless ok do
-      throwError "#rel_compile: `{d}`: `≤` at {a} reads {u}, which is neither the universe of {a} nor `𝟙` at a number object"
+      throwError "#rel_compile: `{d}`: {e.getAppFn} at {a} reads {u}, which is neither the universe of {a} nor `𝟙` at a \
+        number object"
     let o ← oexp d vars a
-    return .op {} .leq [o, o] []
+    return if e.isAppOf ``Rel.Prog.succ then word "succ" [] else .op {} .leq [o, o] []
   | (``Rel.Prog.«at», #[_, i]) => return .op {} (.index (← natLit d i)) [] []
   | (c, as) =>
     let rs ← (← explicit e.getAppFn as).mapM go
     let env ← getEnv
     if relKind? env c == some false && (own env).contains c then
       return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
-    match words.lookup c with
-    | some w => return word w rs
-    | none => throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither this program's `@[rel]` \
-        definition nor a law with a Rel word (`Compile.words`)"
+    -- a base law's Rel word is its own name's last component
+    if relKind? env c == some true then return word (short c) rs
+    throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither this program's `@[rel]` definition \
+      nor a `@[rel law]`"
 
 /-- The declaration `d` as the program states it: an object (a value of `Obj`, after its object parameters) or a
     relation, its object variables the `Obj` binders and its parameters the explicit relation binders. -/

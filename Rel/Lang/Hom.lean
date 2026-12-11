@@ -42,7 +42,25 @@ variable {A B C D : Obj}
 @[rel law] def inl : A ⟶ A + B := Core.Rel.inl
 @[rel law] def inr : B ⟶ A + B := Core.Rel.inr
 
-scoped notation "∋" => memDen
+/-- `∋`: a list to each of its members. -/
+@[rel law] def «∋» : A.L ⟶ A := memDen
+/-- `cons`: `(x, xs) ↦ x :: xs`, the row `prim cons`. -/
+@[rel law] def cons : A × A.L ⟶ A.L := Core.Rel.graph fun p => p.1 :: p.2
+/-- `E(R)`: the existential image, `Λ(∋ R)` as a list (`EDen`). -/
+@[rel law] def E (R : A ⟶ B) : A.L ⟶ B.L := EDen R
+/-- `succ` at `A` given its universe `U` (`succOn`), read as `≤` reads its universe. -/
+@[rel law] def succ (U : A ⟶ A) : A ⟶ A := U ≫ succOn A ≫ U
+@[rel law] def plus : A × A ⟶ A := stepOn Kernel.Ew.add A
+/-- `obj X = lo…hi` is the object `Obj.long` (`Expand.objInfo` gives a range no atom of its own) with this universe,
+    the coreflexive on `lo…hi`: what the rows bounded by a universe (`≤(X,X)`) read. -/
+@[rel law] def range (lo hi : Int) : Obj.long ⟶ Obj.long := Core.Rel.corefl fun a => lo ≤ a.toInt ∧ a.toInt ≤ hi
+/-- `≤(A,A)`: the row `cmpRelRow false` given the universe `U` of `A` (`Prim.den_cmpRelRow`); `𝟙` for an unbounded
+    `obj X`. -/
+@[rel law] def leq (U : A ⟶ A) : A ⟶ A := ordRelDen false A U
+/-- `at(i)`: the `i`-th member. -/
+@[rel law] def «at» (i : Nat) : A.L ⟶ A := fun l a => l[i]? = some a
+
+scoped notation "∋" => «∋»
 scoped notation "⟨" R ", " S "⟩" => pair R S
 scoped notation "[" R ", " S "]" => junc R S
 scoped infixr:35 " × " => prod
@@ -55,10 +73,31 @@ scoped infixr:35 " × " => prod
 scoped instance {α β : Type} : Singleton (α × β) (_root_.Rel α β) := ⟨lit⟩
 scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun p R => lit p ⊔ R⟩
 
-attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Lang.memDen
+attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
 -- the divisions `/` and `\` of a `.rel` body, by name: Lean's `\` is set difference (`−`), the vocabulary's `SDiff`
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
+-- `μX : φ` is Lean's `mu fun X => φ`
+attribute [rel law] Core.Rel.mu
+attribute [rel law] OfNat.ofNat List.cons List.nil Int64 Nat Int
+
+/-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
+@[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
+
+/-- `⦇e, f⦈` on lists: start at `e`, step by `f` per member. -/
+@[rel law] def foldL (e : Obj.one ⟶ B) (f : B × A ⟶ B) : A.L ⟶ B := foldDen (ran e) f
+/-- `⦇e, f⦈ʳ`: the right fold, each list read from its end, `f` on `(x, acc)`. -/
+@[rel law] def foldR (e : Obj.one ⟶ B) (f : A × B ⟶ B) : A.L ⟶ B := foldrDen (ran e) f
+/-- `⦇S⦈` on non-empty lists, `S : F(A,B) ⟶ B`: the last member through `inl`, each earlier one through `inr`. -/
+@[rel law] def fold (S : Obj.F A B ⟶ B) : A.nonEmpty ⟶ B :=
+  toListDen ≫ foldrDen (ran (inl : Obj.one ⟶ Obj.one + B))
+    ((⟨π₁, π₂ ≫ inl°⟩ ≫ π₁ ≫ inl ≫ S ⊔ ⟨π₁, π₂ ≫ inr°⟩ ≫ inr ≫ S) ≫ inr) ≫ inr°
+
+scoped notation "⦇" S "⦈" => fold S
+scoped notation "⦇" e ", " f "⦈" => foldL e f
+scoped notation "⦇" e ", " f "⦈" => fold [e, f]
+scoped notation "⦇" e ", " f "⦈ʳ" => foldR e f
+scoped notation "L⁺" => Obj.nonEmpty
 
 end Prog
 end Rel

@@ -9,9 +9,6 @@ open Rel.Lang Rel.Programs
 
 variable {A B C D : Obj}
 
-/-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
-@[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
-
 /-- Its action on relations: `F(R,S) = R + R × S`. -/
 @[rel law] def F (R : A ⟶ B) (S : C ⟶ D) : Obj.F A C ⟶ Obj.F B D := prelude.«⊕».rel R (R × S)
 /-- The power relator: `P(R)` relates sets whose members `R` relates both ways (B&dM 4.6). -/
@@ -29,30 +26,6 @@ variable {A B C D : Obj}
 @[rel law] def zip : A.L × B.L ⟶ (A × B).L := Core.Rel.graph fun p => List.zip p.1 p.2
 @[rel law] def toList : A.nonEmpty ⟶ A.L := toListDen
 @[rel law] def toNonEmpty : A.L ⟶ A.nonEmpty := toListDen°
-@[rel law] def plus : A × A ⟶ A := stepOn Kernel.Ew.add A
--- N2S
-/-- `obj X = lo…hi` is the object `Obj.long` (`Expand.objInfo` gives a range no atom of its own) with this universe,
-    the coreflexive on `lo…hi`: what the rows bounded by a universe (`≤(X,X)`) read. -/
-@[rel law] def range (lo hi : Int) : Obj.long ⟶ Obj.long := Core.Rel.corefl fun a => lo ≤ a.toInt ∧ a.toInt ≤ hi
-/-- `≤(A,A)`: the row `cmpRelRow false` given the universe `U` of `A` (`Prim.den_cmpRelRow`); `𝟙` for an unbounded
-    `obj X`. -/
-@[rel law] def leq (U : A ⟶ A) : A ⟶ A := ordRelDen false A U
-/-- `at(i)`: the `i`-th member. -/
-@[rel law] def «at» (i : Nat) : A.L ⟶ A := fun l a => l[i]? = some a
-
-/-- `⦇e, f⦈` on lists: start at `e`, step by `f` per member. -/
-@[rel law] def foldL (e : Obj.one ⟶ B) (f : B × A ⟶ B) : A.L ⟶ B := foldDen (ran e) f
-/-- `⦇S⦈` on non-empty lists, `S : F(A,B) ⟶ B`: the last member through `inl`, each earlier one through `inr`. -/
-@[rel law] def fold (S : Obj.F A B ⟶ B) : A.nonEmpty ⟶ B :=
-  toListDen ≫ foldrDen (ran (inl : Obj.one ⟶ Obj.one + B))
-    ((⟨π₁, π₂ ≫ inl°⟩ ≫ π₁ ≫ inl ≫ S ⊔ ⟨π₁, π₂ ≫ inr°⟩ ≫ inr ≫ S) ≫ inr) ≫ inr°
-
-scoped notation "⦇" S "⦈" => fold S
-scoped notation "⦇" e ", " f "⦈" => foldL e f
-scoped notation "⦇" e ", " f "⦈" => fold [e, f]
-scoped notation "L⁺" => Obj.nonEmpty
-attribute [rel law] OfNat.ofNat List.cons List.nil Int64 Nat Int
-
 @[rel law] def up : A.L ⟶ A.L := listFix.up.rel
 @[rel law] def down : A.L ⟶ A.L := listFix.down.rel
 
