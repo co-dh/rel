@@ -2138,9 +2138,10 @@ def leanScope (n ns : Name) (os : List OpenDecl) : CommandElabM (Scope → Scope
   return fun sc => { sc with currNamespace := ns, openDecls := opens }
 
 /-- An `open` of `leanOpens` as the command that makes it, its names absolute. -/
-def openText : OpenDecl → String
-  | .simple p ex => s!"open _root_.{p}{if ex.isEmpty then "" else s!" hiding {" ".intercalate (ex.map toString)}"}\n"
-  | .explicit x c => s!"open _root_.{c.getPrefix} renaming {c.componentsRev.head!} → {x}\n"
+def openText (tk : String → Bool) : OpenDecl → String
+  | .simple p ex => s!"open _root_.{s p}{if ex.isEmpty then "" else s!" hiding {" ".intercalate (ex.map s)}"}\n"
+  | .explicit x c => s!"open _root_.{s c.getPrefix} renaming {s (.mkSimple c.componentsRev.head!.toString)} → {s x}\n"
+where s (n : Name) := n.toStringWithToken (isToken := tk)
 
 /-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
     theorem `n.t` in `leanScope`, and returns `n.t`. Declared as `_root_.n.t`, since inside the namespace `n` a name
@@ -3013,7 +3014,7 @@ partial def homType (t : Lean.Expr) (os : Array Lean.Expr := #[]) (tys : Array B
 /-- The `lean theorem` row `c` of `n` (`rows` all of them) as a theorem of `nLean`: its elaborated statement with each
     constant that has an emitted twin replaced (`p.x.rel` by `pLean.x`, `p` this program or one it opens, its objects explicit since `X.El` does not
     determine `X`; a sibling `n.Y'` by `nLean.Y'`), printed by the delaborator; its proof `c` read by `homSimp`. -/
-def leanRow (n : Name) (progs : List Name) (rows : Array Name) (c : Name) : MetaM String := do
+def leanRow (tk : String → Bool) (n : Name) (progs : List Name) (rows : Array Name) (c : Name) : MetaM String := do
   let env ← getEnv
   let reg := Expand.relRegistry.getState env
   let twin (p : Name) := p.getPrefix ++ .mkSimple (p.componentsRev.head!.toString ++ "Lean")
@@ -3028,14 +3029,16 @@ def leanRow (n : Name) (progs : List Name) (rows : Array Name) (c : Name) : Meta
   Meta.withLocalDecls (ks.toArray.map fun (_, t, ty, _) => (t, .default, fun _ => pure ty)) fun fs => do
     let tab := ks.zip fs.toList |>.map fun ((k, _, _, tys), f) => (k, f, tys)
     let explicit := KVMap.empty.insert `pp.explicit (.ofBool true)
-    let ty := ci.type.replace fun e => match e.getAppFn with
-      | .const k _ => (tab.lookup k).bind fun (f, tys) =>
+    -- bottom-up, so a replaced constant's arguments are replaced too (`dom (R ≫ dom S)`)
+    let ty ← Core.transform ci.type (post := fun e => pure <| match e.getAppFn with
+      | .const k _ => ((tab.lookup k).bind fun (f, tys) =>
         let as := e.getAppArgs
         if as.size < tys.size then none else
         let objs := ((as.extract 0 tys.size).zip tys).toList.mapM fun (a, isTy) =>
           if !isTy then some a else if a.isAppOfArity ``Rel.Obj.El 1 then some a.appArg! else none
-        objs.map fun os => mkAppN (.mdata explicit (mkAppN f os.toArray)) (as.extract tys.size as.size)
-      | _ => none
+        objs.map fun os => mkAppN (.mdata explicit (mkAppN f os.toArray)) (as.extract tys.size as.size)).elim
+          (.continue) .done
+      | _ => .continue)
     let pp (e : Lean.Expr) : MetaM String := withOptions (fun o => ((((o.setBool `pp.analyze true).setBool `pp.proofs true).setBool
         `pp.deepTerms true).setBool `pp.fullNames true).set `pp.maxSteps (100000 : Nat)) do
       return (← PrettyPrinter.ppExpr (← markImpObj e)).pretty 100000
@@ -3049,7 +3052,7 @@ def leanRow (n : Name) (progs : List Name) (rows : Array Name) (c : Name) : Meta
       let args ← xs.toList.mapM fun x => do
         let d ← x.fvarId!.getDecl
         return if ← Meta.isProp d.type then s!"(by {homSimp} {d.userName})" else toString d.userName
-      return s!"theorem {c.componentsRev.head!}{String.join bs.toList} :\n    {← pp st} :=\n  by {homSimp} @{c} {" ".intercalate args}\n\n"
+      return s!"theorem {(Name.mkSimple c.componentsRev.head!.toString).toStringWithToken (isToken := tk)}{String.join bs.toList} :\n    {← pp st} :=\n  by {homSimp} @{c} {" ".intercalate args}\n\n"
 
 /-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
 def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : TermElabM String := do
@@ -3125,8 +3128,8 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   -- the `lean` rows in their program's scope (`leanOpens`), outside `Rel.Prog`'s notation, which clashes with Core's
   let rows := leans.filterMap fun s => let c := n ++ s[1][1][1][0].getId; if env.contains c then some c else none
   unless rows.isEmpty do
-    out := out ++ s!"end {n}Lean\n\nnamespace {n}Lean\nopen scoped Rel.Core.Rel\n{String.join ((leanOpens env n os).map openText)}\n"
-    for c in rows do out := out ++ (← leanRow n progs rows c)
+    out := out ++ s!"end {n}Lean\n\nnamespace {n}Lean\nopen scoped Rel.Core.Rel\n{String.join ((leanOpens env n os).map (openText tk))}\n"
+    for c in rows do out := out ++ (← leanRow tk n progs rows c)
   return out ++ s!"end {n}Lean\n"
 
 end LeanOut
