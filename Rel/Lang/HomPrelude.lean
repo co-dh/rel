@@ -9,8 +9,6 @@ open Rel.Lang Rel.Programs
 
 variable {A B C D : Obj}
 
-/-- The 64-bit integer atom: a program's `obj ℕ = 0…40` until ranges are read (§5). -/
-@[rel law] abbrev _root_.Rel.Obj.i64 : Obj := .atom .i64
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
 
@@ -32,10 +30,13 @@ variable {A B C D : Obj}
 @[rel law] def toList : A.nonEmpty ⟶ A.L := toListDen
 @[rel law] def toNonEmpty : A.L ⟶ A.nonEmpty := toListDen°
 @[rel law] def plus : A × A ⟶ A := stepOn Kernel.Ew.add A
-/-- `≤(A,A)`: the order of the atom. -/
-@[rel law] def leq : A ⟶ A := ordRelDen false A 𝟙
-/-- `{(a, v)}`: every source to `v` (§5: a literal's elements are read at the target object). -/
-@[rel law] def lit (v : B.El) : A ⟶ B := fun _ b => b = v
+-- N2S
+/-- `obj X = lo…hi` is the object `Obj.long` (`Expand.objInfo` gives a range no atom of its own) with this universe,
+    the coreflexive on `lo…hi`: what the rows bounded by a universe (`≤(X,X)`) read. -/
+@[rel law] def range (lo hi : Int) : Obj.long ⟶ Obj.long := Core.Rel.corefl fun a => lo ≤ a.toInt ∧ a.toInt ≤ hi
+/-- `≤(A,A)`: the row `cmpRelRow false` given the universe `U` of `A` (`Prim.den_cmpRelRow`); `𝟙` for an unbounded
+    `obj X`. -/
+@[rel law] def leq (U : A ⟶ A) : A ⟶ A := ordRelDen false A U
 /-- `at(i)`: the `i`-th member. -/
 @[rel law] def «at» (i : Nat) : A.L ⟶ A := fun l a => l[i]? = some a
 
@@ -50,7 +51,7 @@ scoped notation "⦇" S "⦈" => fold S
 scoped notation "⦇" e ", " f "⦈" => foldL e f
 scoped notation "⦇" e ", " f "⦈" => fold [e, f]
 scoped notation "L⁺" => Obj.nonEmpty
-attribute [rel law] OfNat.ofNat List.cons List.nil Int64 Nat
+attribute [rel law] OfNat.ofNat List.cons List.nil Int64 Nat Int
 
 @[rel law] def up : A.L ⟶ A.L := listFix.up.rel
 @[rel law] def down : A.L ⟶ A.L := listFix.down.rel

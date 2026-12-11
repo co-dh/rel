@@ -94,7 +94,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   [`R/S`、`R\S`、`R ÷ S`], [`R / S`、`R ⧵ S`、`R ÷ S`], [`rdiv` `ldiv` `symDiv`；`\` 已是 `SDiff`，所以左除法用 `⧵`],
   [`R*`、`μX : φ`], [`star R`、`μ X, φ`], [`Core.Rel.mu (fun X => φ)`],
   [`… where e ≜ t`], [Lean 的 `where e := t`], [一个辅助 `@[rel] def`],
-  [`{(a,1 2 3)}`], [`{(a, [1, 2, 3])}`], [关系字面量；元素的对象由期望类型定],
+  [`{(a,1 2 3)}`], [`{(a, [1, 2, 3])}`], [关系字面量：Lean 自己的 `{p, q}`（`Singleton`、`Insert`），一对是 `lit`，几对是它们的 `⊔`；元素的对象由期望类型定],
   [签名 `moves : N A ⟶ P N A`], [`moves : N A ⟶ P (N A)`], [类型变量是文件头的 `variable {A B : Obj}`],
   [`theorem t if h then s`], [`theorem t (h : …) : s`], [Lean 的假设参数],
   [`φ : G₁ ⇝ G₂`], [`theorem φLax (R : A ⟶ B) : G₁ R ≫ φ ≤ φ ≫ G₂ R`], [直接写它的含义；*与架构 §8.2 不同*：不再有专门的语句形式],
@@ -131,7 +131,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 不加新命令。每条语句写成 Lean 已有的声明，作用由 `@[rel]` 的参数区分（`input`、`output`、`dictionary`、`law`）；词汇 linter 照样管它们。
 
 #tbl(c-syn, (auto, 1fr), ([今天], [Lean]),
-  [`obj Cell = 0…80`], [`@[rel] def Cell : Obj := range 0 80`],
+  [`obj Cell = 0…80`], [`@[rel] abbrev O.Cell : Obj := Obj.long` 与 `@[rel] def M.Cell : Cell ⟶ Cell := range 0 80`（见下）],
   [`obj N(A) = [A]`], [`@[rel] def N (A : Obj) : Obj := A.arr`（P10 已这样写）],
   [`obj F : f64`], [`@[rel] def F : Obj := .atom .f64`],
   [`obj Job = {AxleF, AxleB}`], [`@[rel] def Job : Obj := elems [AxleF, AxleB]`；元素常量见下],
@@ -140,15 +140,25 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   [`input t : A ⟶ B from "dir"`], [`@[rel input "dir"] opaque t : A ⟶ B`：证明时值未知，运行时从磁盘读],
   [`dictionary D : S ⟶ [C]`], [`@[rel dictionary] opaque D : S ⟶ N C`],
   [`output t to "dir"`], [`@[rel output "dir"] def …`],
-  [`test e = f`、`check`], [`#guard`：编译时算两边并比较],
+  [`test e = f`、`check`], [`#guard`：编译时算两边并比较；要等 `@[rel]` 能把定义读成 `Tm` 并运行（见下）],
   [`print e`], [`#eval e`],
   [`rel_program X where`], [`namespace X`],
   [`rel_program X from Y upto n`], [`Y` 里可替换的定义写成参数，变体是以别的实参实例化；pilot 定],
 )
 
-- 有限对象的元素名（`AxleF` 要是常量，字面量 `{(AxleF, 0)}` 才能写）两条路，pilot 定：
-  - `@[rel]` 读 `elems [...]` 的名字，生成 `Job.AxleF`。
-  - Lean `inductive Job | AxleF | AxleB` 加 `deriving` 生成 `Obj` 编码；`Obj.El` 给的是固定类型而非 `Job`，中间要一个双向对应。
+- 区间对象 `obj ℕ = 0…40`：今天的 `Expand.objInfo` 不给它自己的 atom，对象就是 `Obj.long`；区间只活在它的 universe
+  （`ObjInfo.uni`）里，由 `≤(ℕ,ℕ)` 这类受 universe 约束的行读。所以写成两个声明：对象 `O.ℕ := Obj.long`，universe
+  `M.ℕ := range 0 40`（`range lo hi` 是 `lo…hi` 上的 coreflexive，`Rel/Lang/HomPrelude.lean`）。两者同名，像 `O.N`、`M.N`
+  一样按类型选；`ℕ` 是 Mathlib 的记号，所以两条 `local notation`。
+  - 不用 typeclass 把 universe 挂在对象上：`O.ℕ` 是 `abbrev`，实例搜索只看到 `.atom .i64`，每个区间会共用一个实例。
+  - 积与和的 universe 是两边 universe 的 relator（`U × V`、`U + V`），与 `Elab.uniOf` 相同，不另写。
+- `≤(A,A)` 是 `leq U`：行 `cmpRelRow false` 带一个关系参数，即 universe（`ordRelDen false A U`）；无界的 `obj X` 给 `𝟙`。
+- 有限对象的元素名：已建的是一元素的情形。`obj K = {a}` 是 `Obj.one`，元素 `@[rel] abbrev K.a : K.El := ()`，字面量写
+  `{(K.a, …)}`。多元素对象按 `objInfo` 是 `Obj.long`、universe `range 0 (n−1)`、第 i 个元素是码 i；还没有程序用到，未建。
+  原先的两条路（`@[rel]` 读 `elems [...]` 生成名字；`inductive` 加 `deriving`）都没有采用：元素名就是普通的 `@[rel]` 声明。
+- 字面量里的数不经 `settleLit`：区间对象的字面量越界（`{(a, 41)}` 在 `0…40` 上）今天会报错，新写法还没有对应的检查。
+- `test` 还不能写成 `#guard`：新文件的定义是取值为 `Prop` 的关系，`#guard` 判定不了；要等 §4 的步 2–4 把定义读成 `Tm` 并运行。
+  `CylinderListLean` 的 `-- §5 statements` 一节只记下这一点，测试仍在 `CylinderList.lean`。
 
 = 围栏：`@[rel]` 的检查
 
@@ -219,7 +229,10 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - elaboration 时间（同一台机器）：新文件 1 个对象函数、2 个定义、2 个定理，`lake env lean` wall 0.80 s、user+sys 0.83 s；`lake lean` wall 3.61 s、user+sys 4.63 s。
   master 的 `CylinderList.lean` 整个程序（17 个定义、测试、约 28 个定理（lessons Y9 的计数）、运行路径）`lake lean` wall 20.04 s、user+sys 32.43 s。
   两者范围不同（新文件没有运行路径、只有 2 个定理），不能当作对比结论；整个程序迁完后重量。
-- 未量：字面量按 atom 读、`d.den` 能否 `rfl`、有限对象元素名的两条路、`from Y upto n`、`ℕ` 的重载。它们都依赖 `@[rel] def` 的读取步骤（下），pilot 没有建成。
+- N2S：字面量里的数按期望类型读成 atom 的值（`Int64`）；`ℕ` 的对象与 universe 两条 `local notation` 按类型选对。
+  与旧程序的常量比：`moves`、`zipF` 与 `cylinderList.*.rel` `rfl` 相等；`R`、`x` 不是：旧的 universe 是压缩列上的 `Tm.uni`，
+  旧的字面量是 `Tab` 的 `rep`，新写法是 coreflexive 与 `lit`。
+- 未量：`d.den` 能否 `rfl`、`from Y upto n`。它们依赖 `@[rel] def` 的读取步骤（下），pilot 没有建成。
 
 == 没有建成的，与原因
 
@@ -227,7 +240,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   （一个程序一张 share 表、一个 `n.proof.shares`）；逐声明的 `@[rel]` 要么在文件末尾由一条命令把已标记的定义收成一个 `Program` 再走原路，
   要么把 share 表改成可增量的。这是设计上的分叉，需要 owner 定，pilot 没有擅自选。
 - 因此新文件里的定义只是关系（Lean 的 `def`），不运行；原程序的 `test` 没有写成 `#guard`。
-- §5 各行：`obj N(A) = [A]` 已建（`@[rel] abbrev O.N`）；`obj … = 0…40`、`obj F : f64`、有限对象、`schema`、`input`、`dictionary`、`output`、
-  `test`/`#guard`、`print`/`#eval`、`from Y upto n` 均未建。
+- §5 各行：`obj N(A) = [A]`、`obj … = 0…40`、一元素的有限对象已建；`obj F : f64`、多元素有限对象、`schema`、`input`、`dictionary`、
+  `output`、`test`/`#guard`、`print`/`#eval`、`from Y upto n` 未建（`CylinderList` 没有用到前几项）。
 - CylinderList 其余 15 个定义与其余定理（约 26 个）未迁：它们引用的律（`lamLax`、`unionSlides`、`upLax`、`zipLax2`、fold 的律 …）要先按对象重述，
   `⦇e, f⦈`、`est`、`E`、除法、`μ` 的记号也未建。
