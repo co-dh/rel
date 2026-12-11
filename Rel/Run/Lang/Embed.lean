@@ -3026,6 +3026,8 @@ def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t
     MetaM (List String × List String × String × String × List Nat) := do
   Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
     let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
+    -- the certificate's names, read before `withNames` renames the binders for printing
+    let us ← os.mapM (·.fvarId!.getUserName)
     -- an object the source names (`src`) keeps its name, one only the certificate has (`t#i`) a fresh letter
     let mut used := src ++ ps
     let mut names := []
@@ -3038,8 +3040,11 @@ def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t
     -- `σ` by position in the certificate's `vars`: a variable `t.rel` dropped (unread) is the placeholder `genCore` fixed
     let some sig := (Expand.relRegistry.getState (← getEnv)).thms.lookup (n.str t) | throwError "LeanOut: {t} has no signature"
     let gen := mkApp (mkConst ``Rel.Obj.atom) (mkConst ``Rel.QAtomicType.general)
-    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) (← sig.vars.mapM fun (v, _) => return (← os.findM? fun o => return (← o.fvarId!.getUserName) == .mkSimple v).getD gen)
-    let ty ← Meta.instantiateForall (← getConstInfo (n ++ `proof ++ .mkSimple t)).type #[σ]
+    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) (← sig.vars.mapM fun (v, _) => return ((os.zip us).find? (·.2 == .mkSimple v)).elim gen (·.1))
+    -- a certificate with no object variable binds no `σ` (`genCore`'s match): its first binder is then `ρ`
+    let ty ← match (← getConstInfo (n ++ `proof ++ .mkSimple t)).type with
+      | .forallE _ (.app (.const ``List _) _) b _ => pure (b.instantiate1 σ)
+      | ty => pure ty
     Meta.forallTelescope ty fun hs st => do
       -- each object `Obj.inst ph σ o` read at the binders; a `cast` between `Tm`s at equal objects is its term
       let sides (p : Lean.Expr) : MetaM (String × String × String) := do
