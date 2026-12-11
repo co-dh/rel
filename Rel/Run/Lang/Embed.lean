@@ -2125,14 +2125,23 @@ def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read
 /-- `n`'s scope `ns`, `os` as a `lean` theorem reads it: a name of `n` or of a program `os` opens reads as its `rel`
     (`moves` is `moves.rel`, own names shadowing opened ones), and every other constant of those programs (a law, a
     `lean` theorem) by its name. -/
-def leanScope (n ns : Name) (os : List OpenDecl) : CommandElabM (Scope → Scope) := do
-  let reg := Expand.relRegistry.getState (← getEnv)
+def leanOpens (env : Environment) (n : Name) (os : List OpenDecl) : List OpenDecl :=
+  let reg := Expand.relRegistry.getState env
   let progs := scopeProgs reg n os
-  let rels := scopeRels (← getEnv) reg progs
+  let rels := scopeRels env reg progs
   let hidden (p : Name) := (progNames reg p).map (Name.mkSimple ·.1)
   let os' := os.map fun | .simple p ex => .simple p (if progs.contains p then ex ++ hidden p else ex) | o => o
-  let opens := rels.toList.map (fun (x, c) => OpenDecl.explicit (.mkSimple x) c) ++ .simple n (hidden n) :: os'
+  rels.toList.map (fun (x, c) => OpenDecl.explicit (.mkSimple x) c) ++ .simple n (hidden n) :: os'
+
+def leanScope (n ns : Name) (os : List OpenDecl) : CommandElabM (Scope → Scope) := do
+  let opens := leanOpens (← getEnv) n os
   return fun sc => { sc with currNamespace := ns, openDecls := opens }
+
+/-- An `open` of `leanOpens` as the command that makes it, its names absolute. -/
+def openText (tk : String → Bool) : OpenDecl → String
+  | .simple p ex => s!"open _root_.{s p}{if ex.isEmpty then "" else s!" hiding {" ".intercalate (ex.map s)}"}\n"
+  | .explicit x c => s!"open _root_.{s c.getPrefix} renaming {s (.mkSimple c.componentsRev.head!.toString)} → {s x}\n"
+where s (n : Name) := n.toStringWithToken (isToken := tk)
 
 /-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
     theorem `n.t` in `leanScope`, and returns `n.t`. Declared as `_root_.n.t`, since inside the namespace `n` a name
@@ -3047,6 +3056,72 @@ def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t
 
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
 
+/-- The type of the emitted twin of a `.rel` constant of type `t`: its leading implicit `Obj` binders kept, a `Type`
+    binder read as an `Obj`'s carrier `X.El` (`N.rel {α β : Type}` is `N {A B : Obj}`); per binder, whether it was a
+    `Type`. -/
+partial def homType (t : Lean.Expr) (os : Array Lean.Expr := #[]) (tys : Array Bool := #[]) :
+    MetaM (Lean.Expr × Array Bool) := do
+  match t with
+  | .forallE nm d b .implicit =>
+    if !d.isSort && !d.isConstOf ``Rel.Obj then return (← Meta.mkForallFVars os t, tys)
+    Meta.withLocalDecl nm .implicit (mkConst ``Rel.Obj) fun o =>
+      homType (b.instantiate1 (if d.isSort then mkApp (mkConst ``Rel.Obj.El) o else o)) (os.push o) (tys.push d.isSort)
+  | _ => return (← Meta.mkForallFVars os t, tys)
+
+/-- The `lean theorem` row `c` of `n` (`rows` all of them) as a theorem of `nLean`: its elaborated statement with each
+    constant that has an emitted twin replaced (`p.x.rel` by `pLean.x`, `p` this program or one it opens, its objects explicit since `X.El` does not
+    determine `X`; a sibling `n.Y'` by `nLean.Y'`), printed by the delaborator; its proof `c` read by `homSimp`. -/
+def leanRow (tk : String → Bool) (n : Name) (progs : List Name) (rows : Array Name) (c : Name) : MetaM String := do
+  let env ← getEnv
+  let reg := Expand.relRegistry.getState env
+  let twin (p : Name) := p.getPrefix ++ .mkSimple (p.componentsRev.head!.toString ++ "Lean")
+  let ci ← getConstInfo c
+  let ks ← ci.type.getUsedConstants.toList.filterMapM fun k => do
+    let p := k.getPrefix.getPrefix
+    if k.componentsRev.head? == some `rel && reg.progs.any (·.1 == p) then
+      let t := twin p ++ k.getPrefix.componentsRev.head!
+      if p == n || progs.contains p then return some (k, t, ← homType (← getConstInfo k).type) else return none
+    else if rows.contains k && k != c then return some (k, twin n ++ k.componentsRev.head!, ((← getConstInfo k).type, #[]))
+    else return none
+  Meta.withLocalDecls (ks.toArray.map fun (_, t, ty, _) => (t, .default, fun _ => pure ty)) fun fs => do
+    let tab := ks.zip fs.toList |>.map fun ((k, _, _, tys), f) => (k, f, tys)
+    let explicit := KVMap.empty.insert `pp.explicit (.ofBool true)
+    -- bottom-up, so a replaced constant's arguments are replaced too (`dom (R ≫ dom S)`)
+    let ty ← Core.transform ci.type (post := fun e => pure <| match e.getAppFn with
+      | .const k _ => ((tab.lookup k).bind fun (f, tys) =>
+        let as := e.getAppArgs
+        if as.size < tys.size then none else
+        let objs := ((as.extract 0 tys.size).zip tys).toList.mapM fun (a, isTy) =>
+          if !isTy then some a else if a.isAppOfArity ``Rel.Obj.El 1 then some a.appArg! else none
+        objs.map fun os => mkAppN (.mdata explicit (mkAppN f os.toArray)) (as.extract tys.size as.size)).elim
+          (.continue) .done
+      | _ => .continue)
+    let pp (e : Lean.Expr) : MetaM String := withOptions (fun o => ((((o.setBool `pp.analyze true).setBool `pp.proofs true).setBool
+        `pp.deepTerms true).setBool `pp.fullNames true).set `pp.maxSteps (100000 : Nat)) do
+      return (← PrettyPrinter.ppExpr (← markImpObj e)).pretty 100000
+    Meta.forallTelescope ty fun xs st => do
+      let bs ← xs.mapM fun x => do
+        let d ← x.fvarId!.getDecl
+        let (l, r) := match d.binderInfo with
+          | .implicit => ("{", "}") | .instImplicit => ("[", "]") | .strictImplicit => ("⦃", "⦄") | _ => ("(", ")")
+        return s!" {l}{d.userName} : {← pp d.type}{r}"
+      -- a hypothesis names the twins where `c` names the source constants: `homSimp` brings it to `c`'s form
+      let args ← xs.toList.mapM fun x => do
+        let d ← x.fvarId!.getDecl
+        return if ← Meta.isProp d.type then s!"(by {homSimp} {d.userName})" else toString d.userName
+      -- a `.rel` constant with no twin (an inlined form, `cor.form.«1».rel`) is printed as its body: unfold it in `c` too
+      -- reached through the bodies of the replaced constants too, as `est.rel` reaches `cor.form.«1».rel`
+      let isRel (k : Name) := k.componentsRev.head? == some `rel
+      let mut keep : Array Name := #[]
+      let mut todo := ci.type.getUsedConstants.filter isRel
+      while h : todo.size > 0 do
+        let k := todo[todo.size - 1]; todo := todo.pop
+        if (tab.lookup k).isNone then if keep.contains k then continue else keep := keep.push k
+        for k' in (((← getEnv).find? k).bind (·.value?)).map (·.getUsedConstants) |>.getD #[] do
+          if isRel k' && !keep.contains k' && k' != k then todo := todo.push k'
+      let close := if keep.isEmpty then homSimp else s!"simpa only [rel_den, rel_hom, {", ".intercalate (keep.toList.map toString)}] using"
+      return s!"theorem {(Name.mkSimple c.componentsRev.head!.toString).toStringWithToken (isToken := tk)}{String.join bs.toList} :\n    {← pp st} :=\n  by {close} @{c} {" ".intercalate args}\n\n"
+
 /-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
 def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : TermElabM String := do
   let env ← getEnv
@@ -3129,6 +3204,11 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
       out := out ++ s!"attribute [rel_hom] {id c.componentsRev.head!.toString}{if env.contains (c ++ `rel) then s!" {c ++ `rel}" else ""}\n\n"
     | _ => pure ()
     out := out ++ String.join eqs.toList; eqs := #[]
+  -- the `lean` rows in their program's scope (`leanOpens`), outside `Rel.Prog`'s notation, which clashes with Core's
+  let rows := leans.filterMap fun s => let c := n ++ s[1][1][1][0].getId; if env.contains c then some c else none
+  unless rows.isEmpty do
+    out := out ++ s!"end {n}Lean\n\nnamespace {n}Lean\nopen scoped Rel.Core.Rel\n{String.join ((leanOpens env n os).map (openText tk))}\n"
+    for c in rows do out := out ++ (← leanRow tk n progs rows c)
   return out ++ s!"end {n}Lean\n"
 
 end LeanOut
@@ -3442,7 +3522,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
   let pending ← if leans.isEmpty then pure none else some <$> IO.mkRef (#[] : Array Expand.RelatorObligation)
   let r ← withRef stx (readAt n prog homes ns os pending)
-  do
+  let emitTo ← do
     let thms := r.2.2.2.1
     let inScope := reg.thms.filterMap fun (c, sig) =>
       match c with
@@ -3476,11 +3556,11 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     liftTermElabM (genRels n os prog r)
     if let (some e, some dir) := (emit, emitDir) then
       -- the path of the module's file plus `Lean` (`Rel/Programs/Aop/A5_2Lean.lean`): `make gen-lean` copies the tree as is
-      let mod ← getMainModule
-      let path : System.FilePath := (dir / System.mkFilePath (mod.components.map (·.toString))).toString ++ "Lean.lean"
+      let path : System.FilePath := (dir / System.mkFilePath ((← getMainModule).components.map (·.toString))).toString ++ "Lean.lean"
       if let some p := path.parent then IO.FS.createDirAll p
-      IO.FS.writeFile path (← liftTermElabM (LeanOut.module n mod os leans prog))
       emitPatches stx n ns os leans prog (← e.get) dir
+      pure (some path)
+    else pure none
   let obligations ← pending.elim (pure #[]) (·.get)
   if obligations.isEmpty then
     for s in leans do discard <| elabLean n ns os s
@@ -3495,6 +3575,9 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       let missing := Expand.relatorLaws obligation.env prog obligation.name obligation.vars evidence
       unless missing.isEmpty do throwErrorAt stx "{obligation.error missing}"
     modifyEnv (Expand.relatorEvidence.addEntry · (n, evidence))
+  -- after the `lean` rows, which the module prints from their constants
+  if let some path := emitTo then
+    IO.FS.writeFile path (← liftTermElabM (LeanOut.module n (← getMainModule) os leans prog))
 
 /-- `rel_program n where …`, read in the current namespace and `open`s (module design §2.3): no program is in
     scope that is not `open`ed or written qualified. -/

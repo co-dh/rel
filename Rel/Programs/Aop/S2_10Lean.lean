@@ -45,3 +45,153 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopS2_10.eqOfLeEntireSimple.rel X Y (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3)
 
 end Rel.Programs.aopS2_10Lean
+
+namespace Rel.Programs.aopS2_10Lean
+open scoped Rel.Core.Rel
+open _root_.Rel.Programs.prelude.lamUnionDom renaming rel → lamUnionDom
+open _root_.Rel.Programs.prelude.cor renaming rel → cor
+open _root_.Rel.Programs.prelude.«≥» renaming rel → «≥»
+open _root_.Rel.Programs.prelude.absorption renaming rel → absorption
+open _root_.Rel.Programs.prelude.leJoinL renaming rel → leJoinL
+open _root_.Rel.Programs.prelude.positions renaming rel → positions
+open _root_.Rel.Programs.prelude.tails renaming rel → tails
+open _root_.Rel.Programs.prelude.domCompDom renaming rel → domCompDom
+open _root_.Rel.Programs.prelude.«∈» renaming rel → «∈»
+open _root_.Rel.Programs.prelude.mid renaming rel → mid
+open _root_.Rel.Programs.prelude.domLeId renaming rel → domLeId
+open _root_.Rel.Programs.prelude.pEst renaming rel → pEst
+open _root_.Rel.Programs.prelude.all renaming rel → all
+open _root_.Rel.Programs.prelude.thinL renaming rel → thinL
+open _root_.Rel.Programs.prelude.ordered renaming rel → ordered
+open _root_.Rel.Programs.prelude.compMono renaming rel → compMono
+open _root_.Rel.Programs.prelude.cat renaming rel → cat
+open _root_.Rel.Programs.prelude.estUniv renaming rel → estUniv
+open _root_.Rel.Programs.prelude.union renaming rel → union
+open _root_.Rel.Programs.prelude.leJoinR renaming rel → leJoinR
+open _root_.Rel.Programs.prelude.starLinear renaming rel → starLinear
+open _root_.Rel.Programs.prelude.cup renaming rel → cup
+open _root_.Rel.Programs.prelude.idComm renaming rel → idComm
+open _root_.Rel.Programs.prelude.pMap renaming rel → pMap
+open _root_.Rel.Programs.prelude.asc renaming rel → asc
+open _root_.Rel.Programs.prelude.juncMono renaming rel → juncMono
+open _root_.Rel.Programs.prelude.inits renaming rel → inits
+open _root_.Rel.Programs.prelude.loop renaming rel → loop
+open _root_.Rel.Programs.aopS2_10.domInter renaming rel → domInter
+open _root_.Rel.Programs.aopS2_10.domCompLe renaming rel → domCompLe
+open _root_.Rel.Programs.prelude.lt renaming rel → lt
+open _root_.Rel.Programs.prelude.nonEmpty renaming rel → nonEmpty
+open _root_.Rel.Programs.prelude.foldUP renaming rel → foldUP
+open _root_.Rel.Programs.prelude.subseq renaming rel → subseq
+open _root_.Rel.Programs.prelude.perm renaming rel → perm
+open _root_.Rel.Programs.prelude.ran renaming rel → ran
+open _root_.Rel.Programs.aopS2_10.simpleComp renaming rel → simpleComp
+open _root_.Rel.Programs.prelude.star renaming rel → star
+open _root_.Rel.Programs.prelude.lamMemDom renaming rel → lamMemDom
+open _root_.Rel.Programs.prelude.pComp renaming rel → pComp
+open _root_.Rel.Programs.prelude.pConv renaming rel → pConv
+open _root_.Rel.Programs.prelude.leAntisymm renaming rel → leAntisymm
+open _root_.Rel.Programs.prelude.domDef renaming rel → domDef
+open _root_.Rel.Programs.prelude.frac renaming rel → frac
+open _root_.Rel.Programs.prelude.snoc renaming rel → snoc
+open _root_.Rel.Programs.prelude.drop renaming rel → drop
+open _root_.Rel.Programs.prelude.fold1 renaming rel → fold1
+open _root_.Rel.Programs.prelude.Eunion renaming rel → Eunion
+open _root_.Rel.Programs.prelude.setify renaming rel → setify
+open _root_.Rel.Programs.prelude.lamIdDom renaming rel → lamIdDom
+open _root_.Rel.Programs.prelude.rank renaming rel → rank
+open _root_.Rel.Programs.prelude.concat renaming rel → concat
+open _root_.Rel.Programs.prelude.dom renaming rel → dom
+open _root_.Rel.Programs.prelude.length renaming rel → length
+open _root_.Rel.Programs.prelude.filter renaming rel → filter
+open _root_.Rel.Programs.aopS2_10.recipMono renaming rel → recipMono
+open _root_.Rel.Programs.prelude.lamEps renaming rel → lamEps
+open _root_.Rel.Programs.aopS2_10.entireComp renaming rel → entireComp
+open _root_.Rel.Programs.aopS2_10.mapEntireLe renaming rel → mapEntireLe
+open _root_.Rel.Programs.prelude.foldI renaming rel → foldI
+open _root_.Rel.Programs.prelude.«≠» renaming rel → «≠»
+open _root_.Rel.Programs.prelude.τ renaming rel → τ
+open _root_.Rel.Programs.prelude.iasc renaming rel → iasc
+open _root_.Rel.Programs.prelude.unenum renaming rel → unenum
+open _root_.Rel.Programs.prelude.any renaming rel → any
+open _root_.Rel.Programs.prelude.prefix renaming rel → «prefix»
+open _root_.Rel.Programs.prelude.lamLax renaming rel → lamLax
+open _root_.Rel.Programs.prelude.meetComm renaming rel → meetComm
+open _root_.Rel.Programs.prelude.takewhile renaming rel → takewhile
+open _root_.Rel.Programs.prelude.memLax renaming rel → memLax
+open _root_.Rel.Programs.prelude.le renaming rel → le
+open _root_.Rel.Programs.prelude.«>» renaming rel → «>»
+open _root_.Rel.Programs.prelude.entireOfIdLe renaming rel → entireOfIdLe
+open _root_.Rel.Programs.prelude.pMono renaming rel → pMono
+open _root_.Rel.Programs.aopS2_10.entireOfCompEntire renaming rel → entireOfCompEntire
+open _root_.Rel.Programs.prelude.domLeRecip renaming rel → domLeRecip
+open _root_.Rel.Programs.prelude.starLePrefixed renaming rel → starLePrefixed
+open _root_.Rel.Programs.prelude.pId renaming rel → pId
+open _root_.Rel.Programs.prelude.starFix renaming rel → starFix
+open _root_.Rel.Programs.aopS2_10.eqOfLeEntireSimple renaming rel → eqOfLeEntireSimple
+open _root_.Rel.Programs.prelude.«⇒» renaming rel → «⇒»
+open _root_.Rel.Programs.aopS2_10.recipInter renaming rel → recipInter
+open _root_.Rel.Programs.prelude.domComp renaming rel → domComp
+open _root_.Rel.Programs.prelude.est renaming rel → est
+open _root_.Rel.Programs.prelude.lamCompDom renaming rel → lamCompDom
+open _root_.Rel.Programs.prelude.nil renaming rel → nil
+open _root_.Rel.Programs.prelude.Ecomp renaming rel → Ecomp
+open _root_.Rel.Programs.prelude.pull renaming rel → pull
+open _root_.Rel.Programs.prelude.meetLe renaming rel → meetLe
+open _root_.Rel.Programs.prelude.flat renaming rel → flat
+open _root_.Rel.Programs.prelude.suffix renaming rel → suffix
+open _root_.Rel.Programs.prelude.meetOfLe renaming rel → meetOfLe
+open _root_.Rel.Programs.prelude.estMap renaming rel → estMap
+open _root_.Rel.Programs.prelude.memLaxConv renaming rel → memLaxConv
+open _root_.Rel.Programs.prelude.«+» renaming rel → «+»
+open _root_.Rel.Programs.prelude.sum renaming rel → sum
+open _root_.Rel.Programs.prelude.foldrUP renaming rel → foldrUP
+open _root_.Rel.Programs.prelude.«⊕» renaming rel → «⊕»
+open _root_.Rel.Programs.prelude.front renaming rel → front
+open _root_.Rel.Programs.prelude.take renaming rel → take
+open _root_.Rel.Programs.prelude.lamUnion renaming rel → lamUnion
+open _root_.Rel.Programs.prelude.merge renaming rel → merge
+open _root_.Rel.Programs.prelude.sort renaming rel → sort
+open _root_.Rel.Programs.prelude.P renaming rel → P
+open _root_.Rel.Programs.prelude.lamListMemDom renaming rel → lamListMemDom
+open _root_.Rel.Programs.prelude.permConv renaming rel → permConv
+open _root_.Rel.Programs.prelude.lamSumProdDom renaming rel → lamSumProdDom
+open _root_.Rel.Programs.aopS2_10 hiding mapEntireLe eqOfLeEntireSimple recipInter domInter recipMono entireOfCompEntire simpleComp entireComp domCompLe
+open _root_.Rel.Programs.prelude hiding all absorption pMap lamLax tails sum cor lamUnion domLeRecip leAntisymm «≥» cat ran any ordered domCompDom estUniv takewhile «⊕» starLinear leJoinL le domLeId subseq lamMemDom meetOfLe nonEmpty merge «⇒» cup snoc lamListMemDom unenum memLaxConv positions estMap pMono inits fold1 thinL juncMono dom permConv τ lamIdDom perm foldrUP lt pEst meetLe loop suffix «>» frac nil idComm «+» lamUnionDom est flat starLePrefixed entireOfIdLe meetComm lamSumProdDom mid union lamCompDom length star pull concat Ecomp pId sort domComp lamEps foldUP pComp foldI filter «∈» «≠» rank simple «1» front setify drop compMono memLax «prefix» Eunion domDef leJoinR asc pConv P starFix take iasc
+
+theorem recipInter' {α : Type} {β : Type} (R : _root_.Rel α β) (S : _root_.Rel α β) :
+    (R ⊓ S)° = R° ⊓ S° :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.recipInter' α β R S
+
+theorem recipMono' {α : Type} {β : Type} (R : _root_.Rel α β) (S : _root_.Rel α β) (h : R ≤ S) :
+    R° ≤ S° :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.recipMono' α β R S (by simpa only [rel_den, rel_hom] using h)
+
+theorem domInter' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel A.El B.El) :
+    (@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) (R ⊓ S) = Eq ⊓ S ≫ R° :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.domInter' A B R S
+
+theorem domCompLe' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) :
+    LE.le (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A C : _root_.Rel A.El C.El → A.El → A.El → Prop) (R ≫ S)) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.domCompLe' A B C R S
+
+theorem entireComp' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) (hR : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R) Eq) (hS : Eq (α := B.El → B.El → Prop) ((@Rel.Programs.preludeLean.dom B C : _root_.Rel B.El C.El → B.El → B.El → Prop) S) Eq) :
+    Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A C : _root_.Rel A.El C.El → A.El → A.El → Prop) (R ≫ S)) Eq :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.entireComp' A B C R S (by simpa only [rel_den, rel_hom] using hR) (by simpa only [rel_den, rel_hom] using hS)
+
+theorem entireOfCompEntire' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) (h : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A C : _root_.Rel A.El C.El → A.El → A.El → Prop) (R ≫ S)) Eq) :
+    Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R) Eq :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.entireOfCompEntire' A B C R S (by simpa only [rel_den, rel_hom] using h)
+
+theorem simpleComp' {α : Type} {β : Type} {γ : Type} (f : _root_.Rel α β) (g : _root_.Rel β γ) (hf : f° ≫ f ≤ Eq) (hg : g° ≫ g ≤ Eq) :
+    (f ≫ g)° ≫ f ≫ g ≤ Eq :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.simpleComp' α β γ f g (by simpa only [rel_den, rel_hom] using hf) (by simpa only [rel_den, rel_hom] using hg)
+
+theorem mapEntireLe' {A : Rel.Obj} {B : Rel.Obj} (f : _root_.Rel A.El B.El) (h : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) f) Eq) :
+    Eq ≤ f ≫ f° :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.mapEntireLe' A B f (by simpa only [rel_den, rel_hom] using h)
+
+theorem eqOfLeEntireSimple' {A : Rel.Obj} {B : Rel.Obj} (X : _root_.Rel A.El B.El) (Y : _root_.Rel A.El B.El) (hX : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) X) Eq) (hY : Y° ≫ Y ≤ Eq) (h : X ≤ Y) :
+    X = Y :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.aopS2_10.eqOfLeEntireSimple' A B X Y (by simpa only [rel_den, rel_hom] using hX) (by simpa only [rel_den, rel_hom] using hY) (by simpa only [rel_den, rel_hom] using h)
+
+end Rel.Programs.aopS2_10Lean

@@ -645,7 +645,10 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         match calls key, (← get).specs.find? (·.key == key) with
         | some o, _ | none, some o => pure (some o)
         | none, none => do
-          let k := if c.getPrefix == emitter then key else emitter ++ key
+          -- a callee of another program is built in this one under `emitter`, keyed by its name past the root both share
+          -- (`listFix.prelude.fold1.form…`), not its full name, which doubled the root (`listFix.Rel.Programs.prelude…`)
+          let root := (emitter.components.zip key.components).takeWhile (fun (a, b) => a == b) |>.foldl (· ++ ·.1) .anonymous
+          let k := if c.getPrefix == emitter then key else emitter ++ key.replacePrefix root .anonymous
           let vs := vs ++ (List.range ix.size).map idxVar
           -- too few placeholders refuses the definition (an index variable counts), so it is not swallowed below
           let _ ← liftExcept (placeholdersFor env dp n vs.length)
@@ -1491,7 +1494,7 @@ def valsEq : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → (C : O
   | _, _, _, _, _, _, _ => pure false
 
 /-- `t` and `u`, of one constructor, agree in their fields that are not terms; a call's constant compared by its
-    registry key (`key`), since each module names the constant it built `emitter ++ key`; so is its converse
+    registry key (`key`), since each module names the constant it built under its own namespace; so is its converse
     constant `cv` (`convOf`). A row field by field, as
     `ToExpr Prim` rebuilds it, so `emit`'s check of `tmE` sees a field written wrong. -/
 def Tm.fieldsEq (key : Lean.Name → Lean.Name) {A B C D : Obj} (t : Tm A B) (u : Tm C D) : Except String Bool :=
@@ -1557,7 +1560,7 @@ instance : Inhabited Registry := ⟨{}⟩
 
 /-- A key is held once, by the `Once` registered first; one registered again goes to `again`. `callDef` builds a
     key only when the registry lacks it, so it comes again only from two imports, neither importing the other, that
-    each built it under its own constant (`emitter ++ key`). Two constants are kept since Lean refuses to import
+    each built it under its own constant (in its own namespace). Two constants are kept since Lean refuses to import
     one name declared by two modules. `Registry.call?` checks their bodies. -/
 def Registry.add (r : Registry) : RegEntry → Registry
   | .call c o => if (r.calls.lookup c).isSome then { r with again := r.again.push o } else { r with calls := (c, o) :: r.calls }
