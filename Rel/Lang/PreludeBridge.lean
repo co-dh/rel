@@ -4,6 +4,7 @@ public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Elems
 public import Rel.Lang.Laws.Relator
 public import Rel.Lang.PreludeCat
+public import Rel.Lang.HomAttr
 
 @[expose] public section
 
@@ -15,7 +16,7 @@ namespace Rel.Lang
 open scoped Rel.Core.Rel
 
 /-- `⟨𝟙,R⟩π₁ = 𝟙 ⊓ R R°`: the pair form of `dom` is the meet form `rel_norm` writes. -/
-theorem dom_pair {A B : Obj} (R : _root_.Rel A.El B.El) :
+@[rel_hom] theorem dom_pair {A B : Obj} (R : _root_.Rel A.El B.El) :
     Core.Rel.rpair Eq R ∘r Core.Rel.graph Prod.fst = Eq ⊓ R ∘r flip R := by
   funext a b; apply propext
   constructor
@@ -26,7 +27,7 @@ theorem dom_pair {A B : Obj} (R : _root_.Rel A.El B.El) :
     exact ⟨(a, c), ⟨rfl, h2⟩, rfl⟩
 
 /-- `R × S = ⟨π₁R, π₂S⟩`. -/
-theorem prod_pair {A B C D : Type} (R : _root_.Rel A C) (S : _root_.Rel B D) :
+@[rel_hom] theorem prod_pair {A B C D : Type} (R : _root_.Rel A C) (S : _root_.Rel B D) :
     Core.Rel.rprodMap R S = Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r R) (Core.Rel.graph Prod.snd ∘r S) := by
   funext p q; apply propext
   simp only [Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Relation.Comp]
@@ -35,12 +36,12 @@ theorem prod_pair {A B C D : Type} (R : _root_.Rel A C) (S : _root_.Rel B D) :
   · rintro ⟨⟨_, e1, h1⟩, ⟨_, e2, h2⟩⟩; subst e1; subst e2; exact ⟨h1, h2⟩
 
 /-- `Λ(𝟙)` is the singleton `a ↦ [a]`. -/
-theorem lamDen_id_graph {A : Obj} : lamDen (A := A) (B := A) Eq = Core.Rel.graph fun a => [a] := by
+@[rel_hom] theorem lamDen_id_graph {A : Obj} : lamDen (A := A) (B := A) Eq = Core.Rel.graph fun a => [a] := by
   funext a xs; simp only [Core.Rel.graph]
   exact propext (lamDen_id_iff a xs)
 
 /-- `Λ(⊥)` is `nil`: the empty set's list is `[]`. -/
-theorem lamDen_bot {A B : Obj} : lamDen (⊥ : _root_.Rel A.El B.El) = nilDen := by
+@[rel_hom] theorem lamDen_bot {A B : Obj} : lamDen (⊥ : _root_.Rel A.El B.El) = nilDen := by
   funext a ys; apply propext; rw [lamDen_iff]
   simp only [nilDen, Core.Rel.graph]
   constructor
@@ -48,12 +49,12 @@ theorem lamDen_bot {A B : Obj} : lamDen (⊥ : _root_.Rel A.El B.El) = nilDen :=
   · rintro rfl; simp
 
 /-- A fold reads its seed only through its image. -/
-theorem foldDen_seed {E V : Obj} {T T' : _root_.Rel V.El V.El} (S : _root_.Rel (Obj.prod V E).El V.El)
+@[rel_hom] theorem foldDen_seed {E V : Obj} {T T' : _root_.Rel V.El V.El} (S : _root_.Rel (Obj.prod V E).El V.El)
     (h : ∀ v, (∃ a, T a v) ↔ ∃ a, T' a v) : foldDen T S = foldDen T' S := by
   funext xs w; apply propext; rw [foldDen_start, foldDen_start (Te := T')]
   exact exists_congr fun v => and_congr_left' (h v)
 /-- The prelude's `cat` fold is `++`: `Tm.catDef_row` read at the `.rel` the prelude elaborates to. -/
-theorem cat_rel {X0 : Obj} : @Rel.Programs.prelude.cat.rel X0 = Core.Rel.graph fun p => p.1 ++ p.2 := by
+@[rel_hom] theorem cat_rel {X0 : Obj} : @Rel.Programs.prelude.cat.rel X0 = Core.Rel.graph fun p => p.1 ++ p.2 := by
   have hseed : ∀ {B E : Obj} S, foldDen (E := E) (V := B.arr) (Eq ⊓ Relation.Comp (flip (nilDen (A := Obj.one) (B := B))) (nilDen (A := Obj.one))) S = foldDen (nilDen (A := B.arr)) S := by
     intro B E S; funext xs w; apply propext; rw [foldDen_start, foldDen_start (Te := nilDen)]
     refine exists_congr fun v => and_congr_left' ?_

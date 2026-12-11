@@ -1,3 +1,4 @@
+import Rel.Lang.HomAttr
 import Rel.Lang.Laws.Relator
 import Rel.Lang.RelAttr
 import Rel.Run.Lang.Gen
@@ -137,6 +138,13 @@ scoped notation "⦇" e ", " f "⦈" => foldL e f
 scoped notation "⦇" e ", " f "⦈" => fold [e, f]
 scoped notation "⦇" e ", " f "⦈ʳ" => foldR e f
 scoped notation "L⁺" => Obj.nonEmpty
+
+-- each word as its den term, and `denSimp`'s reassociation (`DenMemo.new`): the normal form `X.rel` is stated in
+attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
+  symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
+  Row.loop Row.foldI
+  Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
+  Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
 
 end Prog
 end Rel
