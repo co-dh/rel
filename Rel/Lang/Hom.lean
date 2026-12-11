@@ -147,6 +147,8 @@ namespace Row
 @[rel law] def foldI (Te : A ⟶ B × B) (TS : (A × B) × C ⟶ A × B) : A × C.L ⟶ B := foldIDen Te TS
 -- a printed body names the prim by its symbol `≤`, the program word by `leq`
 @[rel law] abbrev «≤» (U : A ⟶ A) : A ⟶ A := leq U
+/-- `pull(f, Q) ≜ dom(f Q)`, the row `pullRow` (`Prim.den_pullRow`). -/
+@[rel law] def pull (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := dom (f ≫ Q)
 -- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
 export Rel.Prog (dom ran elems unelems plus minus cons L zip toList toNonEmpty «<»)
 -- a row reading its argument as a test (`inDom`) decides it classically, as `rowDens` does
@@ -171,7 +173,6 @@ open Classical in
 @[rel law] def ymd : A.L ⟶ B := ymdDen A.L B
 @[rel law] def front (T : A × A ⟶ A × A) : A.L ⟶ A.L := frontDen T
 @[rel law] def mix : A ⟶ A := mixOn A
-@[rel law] def pull {B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := 𝟙 ⊓ (f ≫ Q) ≫ (f ≫ Q)°
 end Row
 
 /-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/

@@ -3187,7 +3187,8 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
       let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
       let hyps := (hs.zipIdx 1).map fun (h, i) => s!" (h{i} : {h})"
       let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"(by {homSimp} h{i})")
-      out := out ++ s!"@[rel den] theorem {id t}{ob}{params ps}{String.join hyps} :\n    {l} {if eq then "=" else "≤"} {r} :=\n  by {homSimp} {n}.{id t}.rel {args}\n\n"
+      -- the constant `thmTm` read, so the proof cannot cite one absent from the environment
+      out := out ++ s!"@[rel den] theorem {id t}{ob}{params ps}{String.join hyps} :\n    {l} {if eq then "=" else "≤"} {r} :=\n  by {homSimp} {Parse.constOf n t ++ `rel} {args}\n\n"
     | _ => pure ()
     -- a definition read as its body by `homSimp`, as a Hom word is, from the next row on
     match d with
@@ -3197,7 +3198,11 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
       out := out ++ s!"attribute [rel_hom] {id c.componentsRev.head!.toString}{if env.contains (c ++ `rel) then s!" {c ++ `rel}" else ""}\n\n"
     | _ => pure ()
   -- the `lean` rows in their program's scope (`leanOpens`), outside `Rel.Prog`'s notation, which clashes with Core's
-  let rows := leans.filterMap fun s => let c := n ++ s[1][1][1][0].getId; if env.contains c then some c else none
+  -- a row with no constant (its elaboration failed) is an error here, not a row missing from the module
+  let rows ← leans.mapM fun s => do
+    let c := n ++ s[1][1][1][0].getId
+    unless env.contains c do throwErrorAt s "LeanOut: the lean row {c} is not in the environment; the module would omit it"
+    pure c
   unless rows.isEmpty do
     out := out ++ s!"end {n}Lean\n\nnamespace {n}Lean\nopen scoped Rel.Core.Rel\n{String.join ((leanOpens env n os).map (openText tk))}\n"
     for c in rows do out := out ++ (← leanRow tk n progs rows c)
@@ -3546,11 +3551,14 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     modifyEnv (Expand.relRegistry.addEntry · (.chain n homes))
     -- once the registry holds `n`'s names: its theorems read in its scope (`scopeRels`), its own names in it
     liftTermElabM (genRels n os prog r)
-    if let (some e, some dir) := (emit, emitDir) then
+    -- `REL_LEAN_EMIT=<dir>` writes the module alone: its text reads the program, the patches every importer's olean,
+    -- so a stale importer (the generated module itself) cannot block its own regeneration
+    let leanDir ← IO.getEnv "REL_LEAN_EMIT"
+    if let some dir := if stx.getKind == ``relProgram then emitDir <|> leanDir else none then
       -- the path of the module's file plus `Lean` (`Rel/Programs/Aop/A5_2Lean.lean`): `make gen-lean` copies the tree as is
       let path : System.FilePath := (dir / System.mkFilePath ((← getMainModule).components.map (·.toString))).toString ++ "Lean.lean"
       if let some p := path.parent then IO.FS.createDirAll p
-      emitPatches stx n ns os leans prog (← e.get) dir
+      if let some e := emit then emitPatches stx n ns os leans prog (← e.get) dir
       pure (some path)
     else pure none
   let obligations ← pending.elim (pure #[]) (·.get)
