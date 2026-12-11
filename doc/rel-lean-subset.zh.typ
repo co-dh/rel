@@ -207,7 +207,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 = 迁移：生成器，不手写
 
 - 定义、`test`、对象：Expand 已有每个定义的 `Tm`。新写一个打印器 `Tm → Lean` 文本，按 `@[rel]` 那张表反向给名字。
-- 定理：陈述取原来的 Rel 行（它写的是 `dom(Λ(up ∪ 𝟙))`），用同一个打印器打出；证明取 `X'` 行的证明项。
+- 定理：陈述取原来的 Rel 行（它写的是 `dom(Λ(up ∪ 𝟙))`），用同一个打印器打出；证明引用 Rel 行的证书 `X.rel`（`Embed.LeanOut` 的 `homSimp`）：
+  `by simpa only [rel_den, rel_hom] using X.rel <参数> (by simpa only [rel_den, rel_hom] using h₁) …`，定理标 `@[rel den]`。
 - 逐个去掉证明里写出的参数（`(A := …)`），文件仍 elaborate 就保留删除。这一步由 Lean 判定，不靠文本规则。
 - 注释按位置带过去（emitter 已有，e22d1c8）。
 - 顺序：先手做 CylinderList（每种语句都有）并量它的 elaboration 时间对比 master，再在全部程序上跑生成器，最后删除 `Grammar.lean` 与匹配器。

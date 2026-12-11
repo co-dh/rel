@@ -25,10 +25,6 @@ variable {A B C D : Obj}
 @[rel law] def up : A.L ⟶ A.L := listFix.up.rel
 @[rel law] def down : A.L ⟶ A.L := listFix.down.rel
 
--- the generated prelude words this module's users compile (`#rel_compile` reads a foreign word only as a law)
-attribute [rel law] Rel.Programs.preludeLean.snoc Rel.Programs.preludeLean.setify Rel.Programs.preludeLean.τ
-  Rel.Programs.preludeLean.union Rel.Programs.preludeLean.est
-
 namespace Row
 -- the rows a printed body names whose meaning is a word above, as in `Hom`'s `Row`
 export Rel.Prog (toList toNonEmpty zip)
