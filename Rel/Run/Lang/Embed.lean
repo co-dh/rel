@@ -2921,6 +2921,27 @@ def defnTm (id : String → String) (defs : List Name) (c : Name) : MetaM String
     let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os.toList} : Obj}"
     return s!"@[rel] def {id c.componentsRev.head!.toString}{ob}{bs} : {← tobj a} ⟶ {← tobj b} :=\n  {← tm id defs vs t}\n\n"
 
+/-- The sides of the theorem `t` printed from its certificate `proof.t : ∀ σ ρ, ⟦l⟧ρ ~ ⟦r⟧ρ`, `σ` the object binders of
+    `t.rel` and `ps` naming its `Tm.var`s: the binder names and both sides. None when every binder is an object `vs`
+    of the source text, which then gives the objects itself (`𝟙` in `dom(Λ(𝟙)) = 𝟙` gives none). -/
+def thmTm (id : String → String) (defs : List Name) (n : Name) (t : String) (vs ps : List String) :
+    MetaM (Option (List String × String × String)) := do
+  Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
+    let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
+    let names ← os.mapM fun o => return (← o.fvarId!.getUserName).toString
+    if names.all vs.contains then return none
+    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) os
+    let ty ← Meta.instantiateForall (← getConstInfo (n ++ `proof ++ .mkSimple t)).type #[σ]
+    Meta.forallTelescope ty fun _ st => do
+      -- each object `Obj.inst ph σ o` read at the binders; a `cast` between `Tm`s at equal objects is its term
+      let st ← Meta.transform st (post := fun x =>
+        if x.isAppOfArity ``Rel.Obj.inst 3 then return .done (← Meta.reduce x)
+        else if x.isAppOfArity ``cast 4 then return .visit x.appArg! else return .continue)
+      let side (e : Lean.Expr) := tm id defs (ps.zipIdx.map fun (p, k) => (k, id p)) e.appArg!
+      match st.getAppArgs.toList.reverse with
+      | r :: l :: _ => return some (names, ← side l, ← side r)
+      | _ => throwError "LeanOut: {t}'s certificate states no relation: {st}"
+
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
 
 /-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
@@ -2961,7 +2982,10 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
       let x' := Name.mkSimple s!"{t}'"
       let pf := if leans.any (·[1][1][1][0].getId == x') then s!"by first\n    | exact {n ++ x'} {args}\n    | exact {n}.{id t}.rel {args}"
         else s!"{n}.{id t}.rel {args}"
-      out := out ++ s!"@[rel den] theorem {id t}{objs (pobjs ps)}{params ps}{String.join hyps} :\n    {rel e} {rl} {rel f} :=\n  {pf}\n\n"
+      let (ob, l, r) ← match ← thmTm id defs n t ((pobjs ps).flatMap vars) (ps.map (·.name)) with
+        | some (os, l, r) => pure (s!" \{{" ".intercalate os} : Obj}", l, r)
+        | none => pure (objs (pobjs ps), rel e, rel f)
+      out := out ++ s!"@[rel den] theorem {id t}{ob}{params ps}{String.join hyps} :\n    {l} {rl} {r} :=\n  {pf}\n\n"
     | _ => pure ()
   return out ++ s!"end {n}Lean\n"
 
