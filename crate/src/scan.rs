@@ -74,6 +74,25 @@ use alloc::{format, string::String, vec::Vec};
 mod tests {
     use super::*;
     use alloc::{vec, vec::Vec};
+    // `Col::nuls` against HEAD's row reads (`Coc::is_nul`): flagged blocks with some and all rows null and an unflagged
+    // one, windows that start mid-block and cross blocks or the column's end, alone and as a `Cat` segment
+    #[test] fn col_nuls_reads_flagged_blocks() {
+        use crate::testutil::{Hand, mix};
+        for w in [0u8, 1, 3, 7, 8, 13, 16, 31, 32, 33, 63, 64] {
+            let h = Hand::new(10, &[(w, true), (w, false), (w, true)], |_| 0, |b, j| if b == 2 || j % 5 == 1 { 0 } else { mix(b, j) | 1 });
+            let (c, a) = (h.coc(3 * BLK - 7), h.coc(100));
+            let row = |c: &crate::coc::Coc, i: usize| (i < c.meta.n && c.is_nul(i)) as u64;
+            let segs = [(0usize, 100usize, Col::Blk(Blocks::from(a), 8, !0)), (100, 100 + c.meta.n, Col::Blk(Blocks::from(c), 8, !0))];
+            for (lo, len) in [(0, BLK), (3, 70), (BLK - 5, BLK), (2 * BLK + 1, BLK), (3 * BLK, 9)] {
+                let mut out = vec![7u64; len];
+                Col::Blk(Blocks::from(c), 8, !0).nuls(lo, &mut out);
+                assert_eq!(out, (lo..lo + len).map(|i| row(&c, i)).collect::<Vec<_>>(), "w {w} lo {lo}");
+                Col::Cat(&segs).nuls(lo, &mut out);
+                let cat = |i: usize| if i < 100 { row(&a, i) } else { row(&c, i - 100) };
+                assert_eq!(out, (lo..lo + len).map(cat).collect::<Vec<_>>(), "cat w {w} lo {lo}");
+            }
+        }
+    }
 
     // `Op.fto` (Rel/Kernel/Op.lean's `#guard`s): rounding to `f32`, `-0` and an underflow to `-0` as `+0`, NaN as `2^63`
     #[test]
@@ -317,7 +336,7 @@ impl<'a> Col<'a> {
             }
         }
     }
-    /// Rows `lo .. lo + out.len()`'s null flags as words (`foRNuls`): `1` at a null (`Coc::is_nul`, tested on the block,
+    /// Rows `lo .. lo + out.len()`'s null flags as words (`foRNuls`): `1` at a null (residual 0 of a flagged block,
     /// only a flagged block read), `0` elsewhere and in every column that is not a `foR`.
     pub(crate) fn nuls(&self, lo: usize, out: &mut [u64]) {
         out.fill(0);
@@ -328,9 +347,18 @@ impl<'a> Col<'a> {
             },
             Col::Blk(Blocks { src: Src::For(c), .. }, _, _) => {
                 let (lg, hi) = (c.meta.lg, (lo + out.len()).min(c.meta.n));
-                for b in (lo >> lg..hi.div_ceil(1 << lg)).filter(|&b| b < c.meta.mblk && c.meta.nul(b)) {
-                    for i in (b << lg).max(lo)..((b + 1) << lg).min(hi) { out[i - lo] = c.is_nul(i) as u64 }
-                }
+                // each flagged block's null words (`Coc::nul_find`, one residual compare), their set bits in `lo .. hi` written
+                c.nul_find(lo >> lg..hi.div_ceil(1 << lg), |b, w| {
+                    for (k, &x) in w.iter().enumerate() {
+                        let mut x = x;
+                        while x != 0 {
+                            let i = (b << lg) + 64 * k + x.trailing_zeros() as usize;
+                            if (lo..hi).contains(&i) { out[i - lo] = 1 }
+                            x &= x - 1;
+                        }
+                    }
+                    None::<()>
+                });
             }
             _ => {}
         }

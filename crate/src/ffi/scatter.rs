@@ -33,12 +33,12 @@ pub fn for_view<'a>(what: &str, m: usize, e: B<'a>) -> Result<coc::Coc<'a>, Stri
     Err(format!("{what}: foR: {nb} blocks of 2^{lg} and a {}-byte pack are not the layout of {m} elements", pk.len()))
 }
 
-/// `Kernel.noNul what m e`: the first null row of `e`'s `m` as the error, read on its flagged blocks only
-/// (`Coc::nuls`); `pos`, and a `foR` with no flagged block, pass.
+/// `Kernel.noNul what m e`: the first null row of `e`'s `m` as the error, read on its flagged blocks only, in order,
+/// one residual compare each (`Coc::first_nul`); `pos`, and a `foR` with no flagged block, pass.
 #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))]
 pub fn no_nul(what: &str, m: usize, e: B) -> Result<(), String> {
     if e.tag() != FOR { return Ok(()) }
-    match for_view(what, m, e)?.nuls().and_then(|b| (0..m).find(|&i| crate::enc::is_nul(&b, i))) {
+    match for_view(what, m, e)?.first_nul() {
         Some(k) => Err(format!("{what}: row {k} is null, and a null names no row")),
         None => Ok(()),
     }

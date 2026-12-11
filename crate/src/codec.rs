@@ -74,7 +74,7 @@ fn mask_at<const W: u32>(p: &[u8], nb: usize, lo: u64, hi: u64, inv: bool, out: 
 }
 /// coc.rs `res_mask_cmp`: block residuals `p` at width `w` tested against an unsigned range, into the zeroed `out`. `scratch` is
 /// `blk * 8` bytes the caller owns, so a kilobyte is not declared inside the loop over blocks.
-fn res_mask_cmp(p: &[u8], nb: usize, w: u8, lo: u64, hi: u64, inv: bool, out: &mut [u64], scratch: &mut [u8]) {
+pub(crate) fn res_mask_cmp(p: &[u8], nb: usize, w: u8, lo: u64, hi: u64, inv: bool, out: &mut [u64], scratch: &mut [u8]) {
     let max = ((1u128 << w) - 1) as u64;
     let hi = hi.min(max);
     if lo > hi || (lo == 0 && hi == max) {
