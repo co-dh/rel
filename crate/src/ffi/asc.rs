@@ -35,7 +35,9 @@ pub(crate) fn key<'a>(m: usize, el: B<'a>) -> Result<(asc::Col<'a>, asc::Ix<'a>)
     let (n, c) = (k.usize_field(3), k.usize_field(4));
     let x = ix("asc: cells", m, e)?;
     no_nul("asc: cells", m, e)?;
-    if let Some(r) = (0..m).map(|i| x.get(i) as u64).find(|&r| r >= n as u64) { return Err(format!("asc: cells: row word {r} names no cell of {n}")) }
+    // a pos column's word `i` is `i`, so the first word past the cells is `n` itself; a foR one is tested on its blocks' metadata
+    let bad = match x { asc::Ix::Pos => (m > n).then_some(n as u64), asc::Ix::For(c, _) => c.first_ge(n as u64) };
+    if let Some(r) = bad { return Err(format!("asc: cells: row word {r} names no cell of {n}")) }
     let lo = ix("asc: cells lo", n, k.field(0))?;
     let hi = ix("asc: cells hi", n, k.field(1))?;
     let (mut els, mut l) = (Vec::new(), k.field(2));

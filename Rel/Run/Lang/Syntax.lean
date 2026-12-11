@@ -409,6 +409,13 @@ def starRow : Prim :=
 def domRow : Prim :=
   { sym := "dom", sig := ([((.var {} "A", .var {} "B"), some false)], .var {} "A", .var {} "A"), conv := "dom",
     prelude := `Rel.Programs.prelude.dom, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
+/-- `pull(f, Q) = dom(f Q)`, q's adjunction pull (用途 1), the fused form of its definition (`prelude`): `f` run on
+    the keys in demand, `Q` on `f`'s values (`GenK.pull`), a membership bitmap where they are longs (`Tab.pull`). -/
+def pullRow : Prim :=
+  { sym := "pull", sig := ([((.var {} "A", .var {} "B"), some false), ((.var {} "B", .var {} "B"), some false)],
+      .var {} "A", .var {} "A"),
+    prelude := `Rel.Programs.prelude.pull, written := false, dem := .arg,
+    aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `ran(R) = 𝟙 ∩ R° R`, the fused form of its definition `dom(R°)` (`prelude`), one column sorted where the
     definition sorts two (`GenK.ran`); `A` named by its parameter only (`Prim.objs`). -/
 def ranRow : Prim :=
@@ -567,7 +574,7 @@ def prims : List Prim :=
    -- no row where it spells none (`Tab.ymd`)
    { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
      aop := .error "AOP declares no reading of a text as a day" },
-   foldIRow, starRow, domRow, ranRow, nilRow, estRow, frontRow, elemsRow, unelemsRow,
+   foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, elemsRow, unelemsRow,
    toListRow, toNonEmptyRow, alphaNonEmpty, alphaNonEmptyConv] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float
   -- object `F` (`num` its float atoms) to an object `D` of the row's answer atom (`floatOps`), one row per name

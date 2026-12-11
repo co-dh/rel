@@ -98,6 +98,17 @@ impl<'a> Blocks<'a> {
         if let Src::Dense(d) = self.src { return &d[lo * w..(lo + nb) * w] }
         self.load_w(b, nb, w, buf)
     }
+    /// Block `k`'s least and greatest element as words, from its metadata alone: a `foR` block's `base`/`maxv` where
+    /// `base` is not negative (as words they are then the unsigned bounds) and it holds no null, a `Pos` block its own
+    /// rows; `None` where only its elements could tell. `maxv` is the writer's (Value.lean: trusted, not part of `WF`).
+    pub fn bounds(&self, k: usize) -> Option<(u64, u64)> {
+        let (lo, nb) = self.span(k);
+        match self.src {
+            Src::For(c) if !c.meta.nul(k) && c.meta.base[k] >= 0 => Some((c.meta.base[k] as u64, c.meta.maxv[k] as u64)),
+            Src::Pos => Some((lo as u64, (lo + nb).saturating_sub(1) as u64)),
+            Src::For(_) | Src::Dense(_) => None,
+        }
+    }
     /// Elements `at .. at + cnt` at width `w`, as the slice of `buf` they are restored into: one or more of this source's own
     /// blocks, whichever its block size cuts them from.
     pub fn range<'b>(&self, at: usize, cnt: usize, w: usize, buf: &'b mut [u8]) -> &'b [u8] where 'a: 'b {

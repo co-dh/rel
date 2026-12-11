@@ -34,12 +34,12 @@ pub fn pool() -> Runner { crate::pool::run_c }
 #[cfg(any(test, feature = "std"))]
 pub use crate::pool::run_c as qlean_run_c;
 
-pub struct Job<'f, F> { f: &'f F, out: *mut u8, at: &'f (dyn Fn(usize) -> usize + Sync), len: usize }
+pub struct Job<'f, T, F> { f: &'f F, out: *mut T, at: &'f (dyn Fn(usize) -> usize + Sync), len: usize }
 
 /// Safety: `p` is the `CPass` `run_map` built, whose `a` is a live `Job<F>`; `[lo, hi)` is a slice of `[0, n)`
 /// that no other worker of the same pass is given.
-pub unsafe extern "C" fn slice<F: Fn(usize, usize, &mut [u8]) + Sync>(lo: usize, hi: usize, p: *const CPass) {
-    let j = unsafe { &*(*p).a.cast::<Job<F>>() };
+pub unsafe extern "C" fn slice<T: Send, F: Fn(usize, usize, &mut [T]) + Sync>(lo: usize, hi: usize, p: *const CPass) {
+    let j = unsafe { &*(*p).a.cast::<Job<T, F>>() };
     let e = (j.at)(hi).min(j.len);
     let s = (j.at)(lo).min(e);
     let o = unsafe { core::slice::from_raw_parts_mut(j.out.add(s), e - s) };
@@ -57,17 +57,32 @@ pub fn run_map<F: Fn(usize, usize, &mut [u8]) + Sync>(run: Runner, out: &mut [u8
     map_at(run, out, units, &|k| k.saturating_mul(unit), cost, wide, f)
 }
 
+/// A word type and its atomic twin: `shared` views a `&mut` slice as the twin, so the workers of one pass each store to
+/// cells no other touches through `&`, with no `unsafe` in the kernel (std's unstable `Atomic*::from_mut_slice`).
+pub trait Shared: Sized { type A: Sync; fn put(a: &Self::A, v: Self); }
+macro_rules! shared { ($($t:ty: $a:ty),*) => {$(impl Shared for $t {
+    type A = $a;
+    #[inline(always)] fn put(a: &$a, v: $t) { a.store(v, core::sync::atomic::Ordering::Relaxed) }
+})*} }
+shared!(u32: core::sync::atomic::AtomicU32, u64: core::sync::atomic::AtomicU64, i64: core::sync::atomic::AtomicI64, usize: core::sync::atomic::AtomicUsize);
+/// `x` as its atomic twin. A relaxed store is a plain move, so a scatter through it costs what one through `&mut` does.
+pub fn shared<T: Shared>(x: &mut [T]) -> &[T::A] {
+    const { assert!(size_of::<T>() == size_of::<T::A>() && align_of::<T>() == align_of::<T::A>()) }
+    // Safety: the twin has the element's size and alignment (asserted), and the `&mut` borrow the view is made from
+    // keeps it the only access to `x` while it lives
+    unsafe { core::slice::from_raw_parts(x.as_mut_ptr().cast::<T::A>(), x.len()) }
+}
 
 /// The pool call behind `run_map` and `run_map_at`, each of which has checked that `at` is non-decreasing over
 /// `0 ..= units` and starts every unit inside `out`: that is what makes the `&mut` slices disjoint.
-pub fn map_at<F: Fn(usize, usize, &mut [u8]) + Sync>(run: Runner, out: &mut [u8], units: usize,
+pub fn map_at<T: Send, F: Fn(usize, usize, &mut [T]) + Sync>(run: Runner, out: &mut [T], units: usize,
                                                  at: &(dyn Fn(usize) -> usize + Sync), cost: u32, wide: usize, f: &F) -> u32 {
     let o = out.as_mut_ptr();
     let job = Job { f, out: o, at, len: out.len() };
     let p = CPass { a: (&raw const job).cast(), b: null(), c: null(), o: o.cast(), n: units, at: 0,
                     r#priv: 0, nul: 0, op: 0, cls: 0, shape: 0 };
     // the slices partition [0, units), so the `&mut` each worker makes are disjoint; `out` outlives the call
-    unsafe { run(slice::<F>, units, cost, wide, &p) }
+    unsafe { run(slice::<T, F>, units, cost, wide, &p) }
 }
 
 
