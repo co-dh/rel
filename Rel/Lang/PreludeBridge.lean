@@ -5,6 +5,7 @@ public import Rel.Lang.Laws.Elems
 public import Rel.Lang.Laws.Relator
 public import Rel.Lang.PreludeCat
 public import Rel.Lang.HomAttr
+public import Rel.Lang.PreludeOrd
 
 @[expose] public section
 
@@ -71,5 +72,28 @@ open scoped Rel.Core.Rel
     intro α β f; funext a b; simp [Core.Rel.graph]
   simp only [hg, Relation.comp_assoc] at h ⊢
   simp only [mapDen_eq_listRelator] at h; exact h
+
+/-- A coreflexive is its own converse: a printed `Q°` of a `range` meets the certificate's `Q`. -/
+@[rel_hom] theorem corefl_conv {α : Type} (P : α → Prop) : flip (Core.Rel.corefl P) = Core.Rel.corefl P := by
+  funext a b; apply propext
+  exact ⟨fun ⟨h, p⟩ => ⟨h.symm, h ▸ p⟩, fun ⟨h, p⟩ => ⟨h.symm, h ▸ p⟩⟩
+
+/-- **The fused row `≤`/`<` given `U` is the prelude's text** `⟨dom U, ⊤ dom U⟩ ≫ le ≫ π₂` (`lt`) at an integer-stored
+    atom: the rewrite `HomLit.ordRelPrelude` applies where a certificate chose the row and the printed text the prelude. -/
+theorem ordRelDen_prelude {t : QAtomicType} (s : Bool) (hi : t.intOrd = true) (U : _root_.Rel (Obj.atom t).El (Obj.atom t).El) :
+    ordRelDen s (.atom t) U = Relation.Comp (Core.Rel.rpair (Eq ⊓ Relation.Comp U (flip U)) (Relation.Comp ⊤ (Eq ⊓ Relation.Comp U (flip U))))
+      (Relation.Comp (if s then @Rel.Programs.prelude.lt.rel (.atom t) else @Rel.Programs.prelude.le.rel (.atom t)) (Core.Rel.graph Prod.snd)) := by
+  have h : (if s then @Rel.Programs.prelude.lt.rel (.atom t) else @Rel.Programs.prelude.le.rel (.atom t)) = ordDen s (.atom t) := by
+    -- the prelude's `lt`/`le` unfolded to the row's order test (`Tm.ltUnfold`, `Tm.leDef_den`)
+    cases s
+    · exact (Rel.Programs.prelude.le.den Val.empty).symm.trans
+        (((Tm.leDef_den [.general] [.atom t] Val.empty rfl).2 t rfl hi).trans (Prim.den_cmpRow_le ..))
+    · exact (Rel.Programs.prelude.lt.den Val.empty).symm.trans ((Tm.ltUnfold hi).symm.trans (Prim.den_cmpRow_lt ..))
+  rw [h, ordRelDen_eq]
+  funext a b; apply propext
+  simp only [ordDen_iff, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, flip, Pi.inf_apply, inf_Prop_eq, Pi.top_apply, Prop.top_eq_true, true_and]
+  constructor
+  · rintro ⟨⟨v, hv⟩, ⟨w, hw⟩, ho⟩; exact ⟨(a, b), ⟨⟨rfl, v, hv, hv⟩, b, rfl, w, hw, hw⟩, (a, b), ⟨rfl, ho⟩, rfl⟩
+  · rintro ⟨⟨x, y⟩, ⟨⟨rfl, v, hv, -⟩, _, rfl, w, -, hw⟩, _, ⟨rfl, ho⟩, rfl⟩; exact ⟨⟨v, hv⟩, ⟨w, hw⟩, ho⟩
 
 end Rel.Lang
