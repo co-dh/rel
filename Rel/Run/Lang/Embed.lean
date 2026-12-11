@@ -2688,6 +2688,141 @@ private def commentAbove (row : Syntax) : Option (String.Pos.Raw × String.Pos.R
   let block := (ls.drop 1).dropLast.reverse.takeWhile (!·.trim.isEmpty)
   pure ((block.getLast?.getD last).startPos, last.startPos)
 
+/-! ### The program as `@[rel]` Lean declarations (CALC-LEAN PRE3)
+
+`REL_CALC_EMIT=<dir>` also writes `<dir>/<n>Lean.lean`: each declaration as the `@[rel]` Lean declaration
+`#rel_compile` reads back (`doc/rel-lean-subset.zh.typ` §2–§6), a theorem with a hand-written `X'` as `@[rel den]`
+proved by `X'`'s own proof (form B: its statement is `X'`'s up to unfolding), one without by `n.X.rel`. -/
+
+namespace LeanOut
+
+/-- `n` as a Lean identifier, `«»`-quoted where it is no plain one. -/
+def id (n : String) : String := (Name.mkSimple n).toString
+
+/-- A construct with no Lean form yet: an unknown identifier naming it, so the emitted module fails at that row. -/
+def no (what : String) : String := s!"«no Lean form: {what}»"
+
+partial def obj : OExp → String
+  | .name _ "1" => "Obj.one"
+  | .name _ n | .var _ n => id n
+  | .prod a b => s!"({obj a} × {obj b})"
+  | .sum a b => s!"({obj a} + {obj b})"
+  | .list a => s!"({obj a}).L"
+  | .set a => s!"({obj a}).P"
+  | .nonEmpty a => s!"({obj a}).nonEmpty"
+  | .app _ n as => s!"({id n} {" ".intercalate (as.map obj)})"
+  | .each .. => no "each object"
+  | .fix .. => no "fix object"
+
+/-- The object variables of `o`, in order of first use. -/
+partial def vars : OExp → List String
+  | .var _ n => [n]
+  | .prod a b | .sum a b | .each _ a b => vars a ++ vars b
+  | .list a | .set a | .nonEmpty a | .fix _ a => vars a
+  | .app _ _ as => as.flatMap vars
+  | .name .. => []
+
+partial def tup : Tup → String
+  | .leaf "∗" => "()"
+  | .leaf w => if w.toInt?.isSome then w else id w
+  | .pair a b => s!"({tup a}, {tup b})"
+  | .arr ts => s!"[{", ".intercalate (ts.map tup)}]"
+  | .set _ => no "set literal"
+
+/-- The Lean term of `e`: each operator the `Rel.Prog` law named by its word (`Compile.rel` reads it back). -/
+partial def rel : Expr → String
+  | .name _ n => id n
+  | .op _ o _ as =>
+    let w := match o with
+      | .id => "𝟙" | .zero => "⊥" | .top => "⊤" | .mem => "∋" | .lam => "Λ" | .map => "L"
+      | .leq => "(leq 𝟙)" | .succ => "(succ 𝟙)" | .index i => s!"(«at» {i})"
+      | o => id o.sym
+    if as.isEmpty then w else s!"({w} {" ".intercalate (as.map rel)})"
+  | .app _ n as => s!"({id n} {" ".intercalate (as.map rel)})"
+  | .comp a b => s!"({rel a} ≫ {rel b})"
+  | .bin _ o a b => match o with
+    | .meet => s!"({rel a} ⊓ {rel b})"
+    | .join => s!"({rel a} ⊔ {rel b})"
+    | .diff => s!"({rel a} \\ {rel b})"
+    | .rdiv => s!"(Core.Rel.rdiv {rel a} {rel b})"
+    | .ldiv => s!"(Core.Rel.ldiv {rel a} {rel b})"
+    | .prod => s!"({rel a} × {rel b})"
+    | .symDiv => no "÷"
+  | .inf _ n a b => s!"({id n} {rel a} {rel b})"
+  | .conv _ a => s!"({rel a})°"
+  | .compl _ a => s!"({rel a})ᶜ"
+  | .pair _ a b => s!"⟨{rel a}, {rel b}⟩"
+  | .junc _ a b => s!"[{rel a}, {rel b}]"
+  | .fold _ r (.junc _ e s) => s!"⦇{rel e}, {rel s}⦈" ++ (if r then "ʳ" else "")
+  | .fold _ r s => if r then no "right fold of one relation" else s!"⦇{rel s}⦈"
+  | .lit _ ps _ => "{" ++ ", ".intercalate (ps.map fun (a, v) => s!"({tup a}, {tup v})") ++ "}"
+  | .fix _ true x b => s!"(Core.Rel.mu fun {id x} => {rel b})"
+  | .fix _ false _ _ => no "ν"
+  | .whr _ x e b => s!"(let {id x} := {rel e}; {rel b})"
+  | .col .. => no "column"
+  | .each .. => no "each"
+
+/-- `{A B : Obj}` for the object variables of `os`. -/
+def objs (os : List OExp) : String :=
+  let vs := (os.flatMap vars).eraseDups
+  if vs.isEmpty then "" else " {" ++ " ".intercalate (vs.map id) ++ " : Obj}"
+
+def params (ps : List Param) : String := String.join <| ps.map fun p => match p.ty with
+  | some (a, b) => s!" ({id p.name} : {obj a} ⟶ {obj b})"
+  | none => s!" ({id p.name} : {no "untyped parameter"})"
+
+def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
+
+/-- `l` with each identifier naming a declaration of `n` as the emitted module names it: `X'` and `n.X.rel` are `X`. -/
+def rename (n : Name) (own : List String) (l : Syntax) : Syntax :=
+  Id.run <| l.replaceM fun
+    | .ident info _ v pre => pure <|
+      let x? : Option String := match v with
+        | .str (.str p x) "rel" => if p.components.getLast? == n.components.getLast? && own.contains x then some x else none
+        | .str _ x' => own.find? (x' == · ++ "'")
+        | _ => none
+      x?.map fun x => .ident info (id x).toRawSubstring (.mkSimple x) pre
+    | _ => pure none
+
+/-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
+def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : CoreM String := do
+  let env ← getEnv
+  let own := prog.filterMap fun | .defn _ x .. | .«theorem» _ x .. | .obj _ x _ => some x | _ => none
+  let hide := own.filter fun x => env.contains (`Rel.Prog ++ .mkSimple x)
+  let opens := os.filterMap fun | .simple ns [] => some s!"open {ns}\n" | _ => none
+  let mut out := s!"import Rel.Lang.Hom\nimport {mod}\n\n/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
+    s!"namespace {n}Lean\n{String.join opens}open Rel Rel.Prog" ++
+    (if hide.isEmpty then "" else s!" hiding {" ".intercalate (hide.map id)}") ++ "\n\n"
+  for d in prog do
+    match d with
+    | .obj _ x (.num _) => out := out ++ s!"@[rel] abbrev {id x} : Obj := Obj.long\n\n"
+    | .obj _ x (.alias o) => out := out ++ s!"@[rel] abbrev {id x} : Obj := {obj o}\n\n"
+    | .obj _ x _ => out := out ++ s!"@[rel] abbrev {id x} : Obj := {no "object declaration"}\n\n"
+    | .defn _ x ps (.rel e) (some (a, b)) =>
+      out := out ++ s!"@[rel] def {id x}{objs (pobjs ps ++ [a, b])}{params ps} : {obj a} ⟶ {obj b} :=\n  {rel e}\n\n"
+    | .defn _ x ps (.test e f) _ =>
+      out := out ++ s!"@[rel] def {id x}{objs (pobjs ps)}{params ps} : Prop :=\n  {rel e} ≤ {rel f}\n\n"
+    | .defn _ x .. => out := out ++ s!"@[rel] def {id x} := {no "untyped definition"}\n\n"
+    | .«theorem» _ t ps e f eq _ hs _ _ =>
+      let rl := if eq then "=" else "≤"
+      let hyps := (hs.zipIdx 1).map fun ((h, s), i) => match s with
+        | some (q, g) => s!" (h{i} : {rel h} {if q then "=" else "≤"} {rel g})"
+        | none => s!" (h{i} : {rel h})"
+      let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"h{i}")
+      let pf ← match leans.find? (·[1][1][1][0].getId == Name.mkSimple s!"{t}'") with
+        | some l =>
+          let th := rename n own l[1][1]
+          let bs := th[2][0].reprint.getD ""
+          let ty := th[2][1][1].reprint.getD ""
+          let body := th[3][1].reprint.getD ""
+          pure s!"(fun {bs.trimAscii.toString} => (show {ty.trimAscii.toString} from\n    {body.trimAscii.toString})) {args}"
+        | none => pure s!"{n}.{id t}.rel {args}"
+      out := out ++ s!"@[rel den] theorem {id t}{objs (pobjs ps)}{params ps}{String.join hyps} :\n    {rel e} {rl} {rel f} :=\n  {pf}\n\n"
+    | _ => pure ()
+  return out ++ s!"end {n}Lean\n"
+
+end LeanOut
+
 /-- `emitText` for each certified calc theorem of the program `n` (`REL_CALC_EMIT`), each text elaborated by `elabLean` as
     its gate and the state restored; a theorem kept as a Rel row is the reason it was refused (external importer
     citations, `relatorLaws`, and transitive closure over citations and premise siblings). Written to `dir`/`<module>.patch.json`:
@@ -3029,7 +3164,10 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     modifyEnv (Expand.relRegistry.addEntry · (.chain n homes))
     -- once the registry holds `n`'s names: its theorems read in its scope (`scopeRels`), its own names in it
     liftTermElabM (genRels n os prog r)
-    if let (some e, some dir) := (emit, emitDir) then emitPatches stx n ns os leans prog (← e.get) dir
+    if let (some e, some dir) := (emit, emitDir) then
+      let path : System.FilePath := dir / s!"{n.components.getLast?.getD n}Lean.lean"
+      IO.FS.writeFile path (← liftCoreM (LeanOut.module n (← getMainModule) os leans prog))
+      emitPatches stx n ns os leans prog (← e.get) dir
   let obligations ← pending.elim (pure #[]) (·.get)
   if obligations.isEmpty then
     for s in leans do discard <| elabLean n ns os s
