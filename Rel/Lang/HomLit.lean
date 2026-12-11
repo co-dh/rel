@@ -155,7 +155,7 @@ simproc ↓ [rel_hom] relVLit (Rep.rep _) := fun e => do
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 /-- `uni U` unfolded inside a chain, as a den term states it: `(graph U.row)° ≫ (graph U.row ≫ Y)`. -/
-theorem uni_comp {A B : Obj} {m : USize} {U : Vals A m} {R : A ⟶ A} (h : uni U = R) (Y : A ⟶ B) :
+theorem uni_comp {A : Obj} {β : Type} {m : USize} {U : Vals A m} {R : A ⟶ A} (h : uni U = R) (Y : _root_.Rel A.El β) :
     (Core.Rel.graph (ValsB.row U))° ≫ (Core.Rel.graph (ValsB.row U) ≫ Y) = R ≫ Y := by
   rw [← h, uni]; funext a b; apply propext
   exact ⟨fun ⟨c, h1, d, h2, h3⟩ => ⟨d, ⟨c, h1, h2⟩, h3⟩, fun ⟨d, ⟨c, h1, h2⟩, h3⟩ => ⟨c, h1, d, h2, h3⟩⟩
