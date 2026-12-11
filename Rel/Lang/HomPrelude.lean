@@ -28,6 +28,18 @@ variable {A B C D : Obj}
 @[rel law] def toNonEmpty : A.L ⟶ A.nonEmpty := toListDen°
 @[rel law] def up : A.L ⟶ A.L := listFix.up.rel
 @[rel law] def down : A.L ⟶ A.L := listFix.down.rel
+@[rel law] def fold1 (w : A ⟶ B) (S : A × B ⟶ B) : A.L ⟶ B := prelude.fold1.rel w S
+@[rel law] def cat : A.L × A.L ⟶ A.L := prelude.cat.rel
+@[rel law] def concat : A.L.L ⟶ A.L := prelude.concat.rel
+@[rel law] def drop (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := prelude.drop.rel n
+@[rel law] def take (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := prelude.take.rel n
+@[rel law] def nonEmpty : A.L ⟶ A.L := prelude.nonEmpty.rel
+
+namespace Row
+-- the rows a printed body names whose meaning is a word above, as in `Hom`'s `Row`
+export Rel.Prog (toList toNonEmpty)
+@[rel law] def α : Obj.F A A.nonEmpty ⟶ A.nonEmpty := Core.Rel.graph alphaNonEmptyEl
+end Row
 
 @[rel law] theorem upDom : dom (Λ (up (A := A)) ≫ unelems) = 𝟙 := by
   rel_step [dom, Λ, unelems, up] (cylinderList.upDom.rel («upDom#0» := A))
