@@ -15,6 +15,7 @@ public import Rel.Run.Asc
 public import Rel.Run.Cast
 public import Rel.Run.Cata
 public import Rel.Run.TreeMap
+public import Rel.Run.Pull
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -175,6 +176,16 @@ def dom (A B : Obj) (R : Rel A B) : Rel A A :=
   lift1 Tab.dom (fun K => ⟨K.dom <|> K.ran, none, none⟩) R
 def ran (A B : Obj) (R : Rel A B) : Rel B B :=
   lift1 Tab.ran (fun K => ⟨none, K.dom <|> K.ran, none⟩) R
+/-- `pull(f, Q) = dom(f ≫ Q)` (`Tab.pullAt`): `f` on the keys in demand, as `dom` runs its `R`; a lazy `Q` is
+    needed only on `f`'s values, so it runs knowing them (`Tab.ran`), as `diff` runs its `S`; a lazy `f` before a
+    table `Q` runs knowing its range is `Q`'s keys, as `comp` runs it (`compS`), else `dom(π₁ k)` would expand `π₁`. -/
+def pull (A B : Obj) (f : Rel A B) (Q : Rel B B) : Rel A A := match f, Q with
+  | _, .lazy _ => .lazy fun K => .tab do
+      let c ← f.runE ⟨K.dom <|> K.ran, none, none⟩; let d ← Tab.ran c
+      Tab.pullAt c (← Q.runE ⟨some ⟨d.n, d.key⟩, none, none⟩)
+  | .lazy _, .tab _ => .lazy fun K => .tab do
+      let s ← Q.runE {}; Tab.pullAt (← f.runE ⟨K.dom <|> K.ran, some ⟨s.n, s.key⟩, none⟩) s
+  | f, Q => lift2 Tab.pullAt (fun K => ⟨K.dom <|> K.ran, none, none⟩) (fun _ => {}) f Q
 
 /-! ### T3: `⊤ π₁ π₂ ⟨R,S⟩ × \ /`, `ν`, `μ` -/
 
@@ -448,7 +459,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("$", ``Tab.cast),
    ("foldI", ``GenK.foldI),
    ("star", ``Tab.star),
-   ("dom", ``GenK.dom), ("ran", ``GenK.ran), ("nil", ``GenK.nil), ("elems", ``Tab.elems), ("unelems", ``Tab.unelems),
+   ("dom", ``GenK.dom), ("ran", ``GenK.ran), ("pull", ``GenK.pull), ("nil", ``GenK.nil), ("elems", ``Tab.elems), ("unelems", ``Tab.unelems),
    ("toList", ``Tab.nonEmptyToList), ("toNonEmpty", ``Tab.toNonEmpty),
    ("α", ``GenK.alphaNonEmpty), ("α°", ``GenK.alphaNonEmptyConv)].map fun (s, c) => (s, c, [])) ++
   floatOps.map (fun (s, _) => (s, ``Tab.floatOp, [Lean.mkStrLit s])) ++

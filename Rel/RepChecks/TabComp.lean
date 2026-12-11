@@ -28,9 +28,14 @@ private def blockedOk (b : Nat) (ps qs : List (Int64 × Int64)) : Bool :=
   | .ok X, .ok Y => X.toList == Y.toList
   | _, _ => false
 
-/-- The block count `compCuts b` gives `tab ps ≫ tab qs` (`1`: one block). -/
+/-- The block count `compCuts b` gives `tab ps ≫ tab qs` (`1`: within `b` rows, one block). -/
 private def blockCount (b : Nat) (ps qs : List (Int64 × Int64)) : Option Nat :=
-  ((Tab.compGroups (tab ps) (tab qs)).bind (Tab.compCuts b (tab ps))).toOption.map fun o => (o.map (·.1)).getD 1
+  (do
+    let x ← Tab.compGroups (tab ps) (tab qs)
+    if (← Tab.compRows x) ≤ b then pure 1 else
+    let es ← ValsB.cols (tab ps).key
+    let (vk, pk) ← kasc (tab ps).n es
+    pure (← Tab.compCuts b (tab ps) x es vk pk).1).toOption
 
 -- middle values `1 2 3` expand to `6 4 4` rows (duplicates `(1, 10)` …): every bound `0 … 15` cuts between `R`'s key
 -- groups (never inside one), one key group per block when each reaches the bound (`0 … 5`), or not at all (`14`,

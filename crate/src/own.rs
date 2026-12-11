@@ -321,9 +321,10 @@ metadata bytes and a {}-byte pack", n, p[0].len(), p[1].len()));
         if m.step != 1 { why.say(format_args!("part 0: a u1 column of step 1, found step {}", m.step)); return false }
         for b in 0..m.mblk {
             let (base, w) = (m.base[b] as u64, m.w(b));
-            // a flagged block of base -1 is the writer's `{0, 1, null}`: residuals 0 (the null), 1 and 2, so read per row
+            // a flagged block of base -1 is the writer's `{0, 1, null}`: residuals 0 (the null), 1 and 2 on every row of the
+            // block; width 0 or 1 holds no other, a wider block is one residual compare `r > 2` (`Coc::res_find`)
             let nul01 = || m.nul(b) && base == u64::MAX
-                && (b << m.lg..(b + 1) << m.lg).all(|i| (c.get(i) as u64).wrapping_add(1) < 3);
+                && (w <= 1 || c.res_find([b], m.mblk << m.lg, (0, 2, true), |_, x| Some(x.iter().all(|&v| v == 0))) == Some(true));
             if base as u128 + ((1u128 << w.min(64)) - 1) >= 2 && !nul01() {
                 why.say(format_args!("part 0 block {}: a u1 block of values 0 and 1, found base {} and residual \
 width {}", b, base, w));
@@ -331,7 +332,7 @@ width {}", b, base, w));
             }
         }
     }
-    if let Some(b) = (0..m.mblk).find(|&b| m.nul(b) && !(b << m.lg..((b + 1) << m.lg).min(n)).any(|i| c.is_nul(i))) {
+    if let Some(b) = c.nul_find(0..m.mblk, |b, x| x.iter().all(|&v| v == 0).then_some(b)) {
         why.say(format_args!("part 0 block {}: flagged as holding a null, and none of its rows below {} is one", b, n));
         return false;
     }

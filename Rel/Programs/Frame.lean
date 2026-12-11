@@ -25,7 +25,7 @@ rel_program frame where
     Drop(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ (dom(dom(x) ⊤ dom(n ≥ {(∗,0)}°)) (dom(x) dom(≥ pos(n)°) ⟨𝟙, ⊤ pos(n)⟩minus)° x) ∪ (dom(dom(x) ⊤ dom(n < {(∗,0)}°)) dom(dom(x) $ ℤ dom(< cut(n, x)°)) x)
     range(a : 1 ⟶ ℤ, b : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ Take(⟨b, a⟩minus, Drop(a, x))
     -- `dom(x)` before `asc`: a kept row's new position is one of `x`'s, the demand `asc` needs at an unbounded `ν`
-    filterBy(p : B ⟶ B, x : N ⟶ B) : N ⟶ B ≜ dom(x) asc(dom(x p)) x
+    filterBy(p : B ⟶ B, x : N ⟶ B) : N ⟶ B ≜ dom(x) asc(pull(x, p)) x
     -- rolling window: `i = j + d`, `d < w`, written from the `j` side so no position below 0 is formed; the offsets
     -- `d` are `x`'s own positions below `w`, so m·w pairs are built, not the m²/2 of `≥ ∩ (j + w > i)`
     win(w : 1 ⟶ N, x : N ⟶ B) : N ⟶ N ≜ (dom(x) ⟨𝟙, ⊤ (dom(x) < w°)°⟩plus dom(x))°

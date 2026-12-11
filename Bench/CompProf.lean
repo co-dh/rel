@@ -76,32 +76,19 @@ def run : IO Unit := do
       else timeN reps fun _ => do
         let (_, q) ← ioE (kasc X.n [(.atom .i64, X.key.enc), (.atom .i64, X.val.enc)]); pure (encBytes q)
   | "blk" => do
-      -- `comp`'s blocked path step by step, after one warm call: `compGroups`, `compCuts`, per block its mask and
-      -- `compExpand`, then `concats` and the last `canon`
+      -- `comp`'s blocked path step by step, after one warm call: `compGroups`, `kasc` of `R.key` and `compCuts`, then
+      -- `compBlocks` (every block's `compExpand`, `concats` and the last `canon`)
       let _ ← ioE (Tab.compWith bound P Q)
       let t0 ← IO.monoNanosNow
       let x ← ioE (Tab.compGroups P Q)
       let t1 ← IO.monoNanosNow
-      let some (nb, bid) ← ioE (Tab.compCuts bound P x) | throw (IO.userError "blk: one block")
+      let es ← ioE (ValsB.cols P.key)
+      let (vk, pk) ← ioE (kasc P.n es)
+      let (nb, bid) ← ioE (Tab.compCuts bound P x es vk pk)
       let t2 ← IO.monoNanosNow
-      let N := x.1
-      let c ← ioE (bid.clampShift (nb - 1).toUInt64 0)
-      let bq ← ioE (kgather N x.2.1 N (← ioE (kscatter .last P.n .pos c.enc N nb.toUInt64)))
+      let T ← ioE (Tab.compBlocks P Q x pk nb bid)
       let t3 ← IO.monoNanosNow
-      IO.println s!"BLK groups={ms t0 t1} cuts={ms t1 t2} rowblocks={ms t2 t3} blocks={nb}"
-      let mut bs : Array (Tab .long .long) := #[]
-      for j in [0:nb] do
-        let a ← IO.monoNanosNow
-        let Bj ← ioE (Tab.compExpand P Q (← ioE (colMap .first N bq bq .i64 .i64 [] [(.eq, j.toUInt64)])) x)
-        let b ← IO.monoNanosNow
-        bs := bs.push Bj
-        IO.println s!"BLK j={j} expand+canon={ms a b} rows={Bj.n}"
-      let a ← IO.monoNanosNow
-      let U ← ioE (Tab.concats nb bs.toList)
-      let b ← IO.monoNanosNow
-      let T ← ioE U.canon
-      let c ← IO.monoNanosNow
-      IO.println s!"BLK concats={ms a b} canon={ms b c} rows={T.n}"
+      IO.println s!"BLK groups={ms t0 t1} cuts={ms t1 t2} blocks={ms t2 t3} nb={nb} rows={T.n}"
       pure (0, 0, tb T)
   | "catasc" => timeN reps fun _ => do
       let N ← ioE (catRows n n)
