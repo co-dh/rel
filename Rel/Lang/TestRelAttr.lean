@@ -1,7 +1,7 @@
 import Rel.Lang.RelAttr
 
 /-! The `@[rel]` attribute and the program-module linter (`Rel.Lang.RelAttr`, `doc/rel-lean-subset.zh.typ` §6): one
-    accepted program and the six refused forms, each pinned to its exact message. -/
+    accepted program, a `@[rel den]` theorem, and the seven refused forms, each pinned to its exact message. -/
 
 namespace Rel.Lang.TestRelAttr
 open Rel.Lang
@@ -72,6 +72,21 @@ error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 74: `[Rel.Lang.Te
 #guard_msgs in
 @[rel] theorem citesUnmarked : (r : α → α → Prop) = Eq := calc
   r = Eq := rEq'
+
+-- accepted: a theorem marked `@[rel den]`, proved by a plain Lean proof (the old `by Tm.X_den` rows)
+#guard_msgs in
+@[rel den] theorem sEqDen : (s : α → α → Prop) = Eq := by
+  funext a b
+  rfl
+
+-- (7) `@[rel den]` on a definition
+/--
+error: @[rel den] `Rel.Lang.TestRelAttr.denDef`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`
+---
+error: `Rel.Lang.TestRelAttr.denDef` is declared in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
+-/
+#guard_msgs in
+@[rel den] def denDef : α → α → Prop := r
 
 run_cmd Lean.modifyEnv fun e => e.setMainModule (e.mainModule.replacePrefix `Rel.Programs .anonymous)
 
