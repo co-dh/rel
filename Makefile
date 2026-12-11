@@ -236,7 +236,7 @@ externs:
 # A generated module `<M>Lean.lean` is the emitter's output for the program module `<M>` (`Embed.LeanOut`), never edited
 # by hand: `gen-lean` regenerates every one of GEN_PROGS, `gen-lean-check` fails on a tree copy that differs from a
 # fresh emit or a program that emitted none. The emit runs while a program elaborates, so its trace is removed.
-GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.A5_7 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30
+GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.A5_7 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30 Rel.Programs.CylinderList
 GEN_LEAN  := $(foreach m,$(GEN_PROGS),$(subst .,/,$(m))Lean.lean)
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
 GEN_EMIT  := /data/tmp/rel-emit/$(notdir $(CURDIR))
