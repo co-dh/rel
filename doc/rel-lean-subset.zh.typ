@@ -88,7 +88,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   [`𝟙`], [`𝟙`], [`Eq`，对象由类型定],
   [`dom(R)` `Λ(R)` `E(R)` `est(R)`], [`dom R` `Λ R` `E R` `est R`], [prelude 定义或 `Tm` 构造子的含义（`lamDen` …）],
   [`∋`], [`∋`], [`memDen`],
-  [`F(R)` `L(S)` `N(S)` `P(S)`], [`F R` `L S` `N S` `P S`], [relator 的 `map`；同名的对象函数 `N A` 在 `Obj` 名字空间，Lean 按参数类型选],
+  [`F(R)` `L(S)` `N(S)` `P(S)`], [`F R` `L S` `N S` `P S`], [relator 的 `map`；与同名的对象函数 `N A` 都由 `open` 带入时，Lean 按参数类型选（见下）],
   [`⟨R,S⟩`、`[R,S]`], [`⟨R, S⟩`、`[R, S]`], [`pair`、`junc`；与 Lean 的匿名构造子、列表字面量重载，按期望类型选（pilot 测）],
   [`⦇e,f⦈`、`⦇R⦈ʳ`], [同], [`fold`、`foldr` 的含义],
   [`R/S`、`R\S`、`R ÷ S`], [`R / S`、`R ⧵ S`、`R ÷ S`], [`rdiv` `ldiv` `symDiv`；`\` 已是 `SDiff`，所以左除法用 `⧵`],
@@ -101,6 +101,14 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 )
 
 对象名与 Lean 的记号同名（`ℕ`、`[A]`、`×`、`+`）时同样用 `scoped` 重载，按期望类型 `Obj` 或 `Type` 选。
+
+- `+` 在对象上是 scoped `instance : Add Obj`（Lean 按类型选 `HAdd` 的实例），不是记号重载；`×` 是 scoped 记号重载。
+- 对象函数与 relator 同名（`N A` 与 `N S`）：Lean 只在两个名字都来自 `open` 时按参数类型选；当前名字空间里的名字遮住
+  `open` 带入的同名名字（程序写了 `def N (S)` 之后，`N A` 报 `Application type mismatch`）。
+  - 所以程序自己的同名对的写法是：对象函数 `O.N`、relator `M.N`，各在一个子名字空间，再 `open O M`（`Rel/Programs/CylinderListLean.lean`）。
+  - prelude 的 `L`、`P` 本来就分在 `Rel.Obj` 与 `Rel.Prog`，都由 `open` 带入，不受影响。
+- 程序的 scope 不 `open Rel.Core.Rel`（只为名字也不行）：它带出 Core 的 scoped `≫ ° 𝟙 α`，与 `Rel.Prog` 的同形记号成为歧义
+  （`Ambiguous term R°`）。要用 Core 的定义就写全名（`Core.Rel.rpair`）。
 
 = 定义：`@[rel] def`
 
@@ -146,9 +154,12 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 
 - 读每个声明 elaborate 后的陈述与定义体（`Expr`），不读文本。
 - 允许：带 `@[rel]` 的常量（程序与 prelude 的定义、`Tm` 构造子的含义），`≫ ° ⊓ ⊔ ≤ ⊥ ⊤ \ ᶜ Eq`，命题联结词，已通过 linter 的定理。
-- 拒绝：其它常量，例如 `List.map`、`Nat.add`、裸写的 `Lang.lamDen`。报错写出常量名和它在陈述里的位置。
+  `Obj`、它的构造子与 `Obj.El` 也在内（`Rel.Lang.Hom` 里标 `@[rel law]`）：elaborate 后的陈述里处处有它，`𝟙` 就是 `@Eq A.El`。
+- instance 参数不查：按函数的 binder 是 instance-implicit（`[…]`）跳过，不按常量名。实例由类型选，类型本身照查。
+- 拒绝：其它常量，例如 `List.map`、`Nat.add`、裸写的 `Lang.lamDen`、`True`。报错写出常量名，以及它在陈述还是定义体里；
+  不给它在项里的位置：attribute 拿不到 info tree（信息树：elaborator 记下的语法到项的对应）。
 - 程序文件（模块名在 `Rel.Programs` 下）里没有 `@[rel]` 的声明报错：linter 逐个看文件里的声明，不是只看已标的。
-- 定理的证明只许 AOP 的 calc，`@[rel]` 读证明的语法树检查：
+- 定理的证明只许 AOP 的 calc，由 linter 读证明的语法树检查：
   - 证明是一个 `calc`，每步 `_ = e := h` 或 `_ ≤ e := h`。
   - `h` 是带 `@[rel]` 的定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是带 `@[rel]` 的定义（AOP 的 {definition of d}），`h'` 同 `h` 或 `rfl`。
   - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
@@ -156,6 +167,12 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - 基本律（`Rel.Core`、prelude 的律，如 `lamUnionDom`、`upDom_den`）标 `@[rel law]`：证明用任意 Lean tactic，程序文件可以引用，不可以声明。
 - 所有证明的公理照旧只许 `{propext, Quot.sound, Classical.choice}`。
 - calc-only 以后可能放宽。
+- 检查分在两处，因为两者拿到的东西不同（`Rel/Lang/RelAttr.lean`）：
+  - `@[rel]` attribute 只拿到声明名：记名字表，查陈述与定义体的词汇（读 `Expr`），拒绝程序模块里的 `@[rel law]`。
+  - linter 拿到命令的语法树：查程序模块里命令声明的每个常量有没有 `@[rel]`，以及定理证明的写法。
+  - 程序模块由 `env.mainModule` 在 `Rel.Programs` 下判定。
+- `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住六种违例的报错原文（未标记、词汇外常量、程序里声明 `law`、非 calc、
+  别的 tactic、引用未标记的定理）和一个通过的程序；程序模块的部分把 `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。
 
 = 删除与保留
 
@@ -188,6 +205,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 
 = pilot 结果（N1，部分完成）
 
+它对本文的修正已并入 §3、§6；这里只留量到的与仍未建成的。
+
 已建并提交的：`Rel/Lang/Hom.lean`（记号）、`Rel/Lang/RelAttr.lean`（`@[rel]` 名字表、词汇检查、程序模块 linter）、
 `Rel/Lang/HomPrelude.lean`（被引用的 prelude 行与律按对象重述，过渡用）、`Rel/Programs/CylinderListLean.lean`
 （`N`、`moves`、`upIdDom`、`movesTotal`，即 §1 的例子，证明就是 §1 写的 calc，公理 `{propext, Classical.choice, Quot.sound}`）。
@@ -201,18 +220,6 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   master 的 `CylinderList.lean` 整个程序（17 个定义、测试、约 28 个定理（lessons Y9 的计数）、运行路径）`lake lean` wall 20.04 s、user+sys 32.43 s。
   两者范围不同（新文件没有运行路径、只有 2 个定理），不能当作对比结论；整个程序迁完后重量。
 - 未量：字面量按 atom 读、`d.den` 能否 `rfl`、有限对象元素名的两条路、`from Y upto n`、`ℕ` 的重载。它们都依赖 `@[rel] def` 的读取步骤（下），pilot 没有建成。
-
-== 本文要改的地方
-
-- §3「同名的对象函数在 `Obj` 名字空间，Lean 按参数类型选」只在两个名字都来自 `open` 时成立。当前名字空间里的名字遮住
-  `open` 进来的同名名字：程序自己写 `def N (S)` 之后，`N A` 不再找到对象函数（报 `Application type mismatch`）。
-  pilot 的写法：两者各放一个子名字空间（`O.N`、`M.N`），再 `open O M`。prelude 的 `L`、`P` 不受影响（`Rel.Obj.L` 与 `Rel.Prog.L`）。
-- 程序的 scope 不能 `open Rel.Core.Rel`（连只为名字也不行）：它带出 Core 的 `≫ ° 𝟙 α`，与 `Rel.Prog` 的同形记号成为歧义（`Ambiguous term R°`）。
-- `+` 在对象上是 scoped `instance : Add Obj`，不是记号重载；`×` 是记号重载。
-- §6 的词汇表要加 `Obj.El`：它出现在 elaborate 后的陈述里（`𝟙` 即 `@Eq A.El` 的类型参数）。instance 参数按 binder 跳过，不按名字。
-- §6 的两个检查分在两处：`@[rel]` attribute 只拿到声明名，做名字表与词汇检查（读 `Expr`）；证明的写法要语法树，由 linter 做
-  （它同时逐个看模块里的声明有没有 `@[rel]`）。六种违例各有一个被拒的例子（未标记、词汇外常量、程序里声明 `law`、非 calc、别的 tactic、引用未标记的定理）。
-- 词汇检查的报错只给常量名与声明位置，不给常量在陈述里的位置：attribute 拿不到 info tree。
 
 == 没有建成的，与原因
 
