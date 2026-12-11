@@ -2905,6 +2905,16 @@ partial def spine (e : Lean.Expr) (xs : List Lean.Expr) : Lean.Expr × List Lean
   | some ``Rel.Lang.Tm.arg, #[_, _, _, _, f, x] => spine f (x :: xs)
   | _, _ => (e, xs)
 
+/-- The variables `k` of `c.den`'s right side `c.rel (ρ k P Q)…`, in the order the printed `c` (`defnTm`) takes them. -/
+def denKs (c : Name) : MetaM (List Nat) := do
+  Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
+    let some (_, _, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
+    let some ρ := xs.back? | throwError "LeanOut: {c}.den has no ρ"
+    (r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ).toList.mapM fun p => do
+      let #[k, _, _] := p.getAppArgs | throwError "LeanOut: {c}: parameter {p}"
+      let some k ← Meta.evalNat k | throwError "LeanOut: {c}: parameter index {k}"
+      pure k
+
 /-- The Lean term of the `Tm` `e`, `vs` naming its variables: a builtin row the `Rel.Prog` word `Tm.den` reads it as
     (`Row.x` first: the row's meaning, where the word `x` takes a universe), a call of a definition of `defs` by its
     name, any other call its body; a node with no word (`𝟙`, `∋`, a literal) at its objects. -/
@@ -2968,9 +2978,11 @@ partial def tm (id : String → String) (call : Name → Option (String × Name)
         -- the arguments in the printed `k`'s parameter order (`c.den`'s), not the call's: an inlined caller's call
         -- binds the callee's variables in its own order (`nulls` gave `filterBy` its universe last)
         unless (← getEnv).contains (k ++ `den) do return s!"({" ".intercalate (s :: args)})"
-        let as ← (← denKs k).mapM fun j => match (ks.zip args).lookup j with
+        -- `ks` number the called constant `c`'s variables (a specialisation's `Once.binds`), so its own `den` orders them
+        let ds ← denKs (if (← getEnv).contains (c ++ `den) then c else k)
+        let as ← ds.mapM fun j => match (ks.zip args).lookup j with
           | some a => pure a
-          | none => throwError "LeanOut: the call of {k} binds no variable {j} of {ks}"
+          | none => throwError "LeanOut: the call of {c} (printed {k}) binds {ks}, its den takes {ds}"
         return s!"({" ".intercalate (s :: as)})"
       | _, _ => return no s!"node {f.getAppFn}"
     return if args.isEmpty then head else s!"({" ".intercalate (head :: args)})"
@@ -2987,16 +2999,6 @@ where
         if (← Meta.whnfR (← ends x).1).isConstOf ``Rel.Obj.one then
           return s!"⦇{← tm id call vs x}, {← tm id call vs S}⦈{r}"
     return s!"(Lang.{if r.isEmpty then "foldDen" else "foldrDen"} {← tm id call vs e0} {← tm id call vs S})"
-
-/-- The variables `k` of `c.den`'s right side `c.rel (ρ k P Q)…`, in the order the printed `c` (`defnTm`) takes them. -/
-def denKs (c : Name) : MetaM (List Nat) := do
-  Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
-    let some (_, _, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
-    let some ρ := xs.back? | throwError "LeanOut: {c}.den has no ρ"
-    (r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ).toList.mapM fun p => do
-      let #[k, _, _] := p.getAppArgs | throwError "LeanOut: {c}: parameter {p}"
-      let some k ← Meta.evalNat k | throwError "LeanOut: {c}: parameter index {k}"
-      pure k
 
 /-- The definition `x` printed from `c.den : ∀ {X…} ρ, ⟦t⟧ρ = c.rel (ρ k P Q)…`: each `ρ k P Q` a parameter `P ⟶ Q`,
     the object variables those and the ends of `t` read. Each named as the source `os`, `pn` names it: the object
