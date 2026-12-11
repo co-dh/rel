@@ -68,8 +68,8 @@ local notation "ℕ" => M.«ℕ»
 
 -- §5 statements
 -- No `input`, `output` or `dictionary`; the one finite object is `K` above, its element `K.a`. The `test` rows
--- (`Rel/Programs/CylinderList.lean` 45–57) become `#guard`s once `@[rel]` reads a definition into a `Tm` it runs:
--- a definition here is a `Prop`-valued relation, which `#guard` cannot decide (note §5).
+-- (`Rel/Programs/CylinderList.lean` 45–57) are not `#guard`s yet: a definition here is a `Prop`-valued relation;
+-- what runs is `run`, compiled at the end of the file (note §5).
 
 -- group A: lines 72-190 of `Rel.Programs.CylinderList` (upN … setifyLax)
 -- the premises of `unionSlides` below, stated at `N`

@@ -140,7 +140,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   [`input t : A ⟶ B from "dir"`], [`@[rel input "dir"] opaque t : A ⟶ B`：证明时值未知，运行时从磁盘读],
   [`dictionary D : S ⟶ [C]`], [`@[rel dictionary] opaque D : S ⟶ N C`],
   [`output t to "dir"`], [`@[rel output "dir"] def …`],
-  [`test e = f`、`check`], [`#guard`：编译时算两边并比较；要等 `@[rel]` 能把定义读成 `Tm` 并运行（见下）],
+  [`test e = f`、`check`], [`#guard`：编译时算两边并比较；比的是 `#rel_compile` 生成的可运行常量（见下）],
   [`print e`], [`#eval e`],
   [`rel_program X where`], [`namespace X`],
   [`rel_program X from Y upto n`], [`Y` 里可替换的定义写成参数，变体是以别的实参实例化；pilot 定],
@@ -157,8 +157,14 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   `{(K.a, …)}`。多元素对象按 `objInfo` 是 `Obj.long`、universe `range 0 (n−1)`、第 i 个元素是码 i；还没有程序用到，未建。
   原先的两条路（`@[rel]` 读 `elems [...]` 生成名字；`inductive` 加 `deriving`）都没有采用：元素名就是普通的 `@[rel]` 声明。
 - 字面量里的数不经 `settleLit`：区间对象的字面量越界（`{(a, 41)}` 在 `0…40` 上）今天会报错，新写法还没有对应的检查。
-- `test` 还不能写成 `#guard`：新文件的定义是取值为 `Prop` 的关系，`#guard` 判定不了；要等 §4 的步 2–4 把定义读成 `Tm` 并运行。
-  `CylinderListLean` 的 `-- §5 statements` 一节只记下这一点，测试仍在 `CylinderList.lean`。
+- 运行路径：文件末尾一条 `#rel_compile n`（`Rel/Lang/RelCompile.lean`，选项 V）把本模块的 `@[rel]` 定义按声明顺序读回
+  `Lang.Expr`，整体作为程序 `n` 交给 `Embed.define`（`Expand`、`TmGen`、`den` 证明，一张 share 表），生成 `n.d : Except String (Tab A B)`。
+  - 读回规则：universe `M.X := range lo hi` 与元素 `K.a : K.El` 不单独成声明，随对象读：`Obj.long` 带 universe 是 `obj X = lo…hi`，
+    `Obj.one` 带一个元素是 `obj K = {a}`，别的组合报错；`leq U` 读成 `≤(A,A)`，`U` 必须是 `A` 的 universe（数对象上是 `𝟙`）；
+    Lean 的 `{(a, v), …}`（`Singleton`/`Insert`）按书写顺序读成字面量的行，元素常量读成它的名字，`()` 读成 `∗`。
+  - 程序常量 `n` 登记为 law：下一条 `#rel_compile` 不会把它当本程序的定义读回。
+  - `CylinderListLean` 的 `run.x`、`y`、`row`、`c`、`w` 用 `#guard` 与 `cylinderList` 的同名表比较（`Tab.toList` 是 `@[csimp]`），全部相等；
+    集合对象的元素没有 `BEq`，按 `reprStr` 比（集合的列表升序唯一）。原程序的 `test` 行还没有改写成 `#guard`。
 
 = 围栏：`@[rel]` 的检查
 
@@ -236,10 +242,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 
 == 没有建成的，与原因
 
-- §4 的步 2–4（`Expr` → `Lang.Expr`、`Expand`、`d.den`）没有建。`Expand.walk`、`Expand.read` 与 `TmGen` 的 emit 以整个 `Program` 为单位
-  （一个程序一张 share 表、一个 `n.proof.shares`）；逐声明的 `@[rel]` 要么在文件末尾由一条命令把已标记的定义收成一个 `Program` 再走原路，
-  要么把 share 表改成可增量的。这是设计上的分叉，需要 owner 定，pilot 没有擅自选。
-- 因此新文件里的定义只是关系（Lean 的 `def`），不运行；原程序的 `test` 没有写成 `#guard`。
+- §4 的步 2–4 按选项 V 建成（文件末尾一条命令把已标记的定义收成一个 `Program` 再走原路，见 §5 的 `#rel_compile`）；
+  逐声明增量的 share 表没有建。定义本身仍是关系（Lean 的 `def`），运行的是 `#rel_compile` 生成的常量。
 - §5 各行：`obj N(A) = [A]`、`obj … = 0…40`、一元素的有限对象已建；`obj F : f64`、多元素有限对象、`schema`、`input`、`dictionary`、
   `output`、`test`/`#guard`、`print`/`#eval`、`from Y upto n` 未建（`CylinderList` 没有用到前几项）。
 - CylinderList 其余 15 个定义与其余定理（约 26 个）未迁：它们引用的律（`lamLax`、`unionSlides`、`upLax`、`zipLax2`、fold 的律 …）要先按对象重述，
