@@ -1,6 +1,6 @@
 import Rel.Lang.RelCompile
 import Rel.Lang.HomPrelude
-import Rel.Programs.PreludeLean
+import Rel.Programs.Prelude.SourceLean
 import Rel.Programs.Aop.A5_7Lean
 
 /-! Shortest paths on a cylinder (B&dM §7.4) as plain Lean declarations (`doc/rel-lean-subset.zh.typ`): the pilot
@@ -8,7 +8,7 @@ import Rel.Programs.Aop.A5_7Lean
 
 namespace Rel.Programs.cylinderListLean
 open Rel Rel.Prog
--- the prelude words and laws from the generated module, the one source (`make prelude-lean`)
+-- the prelude words and laws from the generated module, the one source (`make gen-lean`)
 open Rel.Programs.preludeLean (snoc setify τ union est lamIdDom lamUnionDom memLax lamListMemDom)
 open Rel.Programs.aopA5_7Lean (unionSlides)
 open Rel.Obj (L P F)

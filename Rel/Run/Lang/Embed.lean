@@ -3388,8 +3388,11 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     -- once the registry holds `n`'s names: its theorems read in its scope (`scopeRels`), its own names in it
     liftTermElabM (genRels n os prog r)
     if let (some e, some dir) := (emit, emitDir) then
-      let path : System.FilePath := dir / s!"{n.components.getLast?.getD n}Lean.lean"
-      IO.FS.writeFile path (← liftTermElabM (LeanOut.module n (← getMainModule) os leans prog))
+      -- the path of the module's file plus `Lean` (`Rel/Programs/Aop/A5_2Lean.lean`): `make gen-lean` copies the tree as is
+      let mod ← getMainModule
+      let path : System.FilePath := (dir / System.mkFilePath (mod.components.map (·.toString))).toString ++ "Lean.lean"
+      if let some p := path.parent then IO.FS.createDirAll p
+      IO.FS.writeFile path (← liftTermElabM (LeanOut.module n mod os leans prog))
       emitPatches stx n ns os leans prog (← e.get) dir
   let obligations ← pending.elim (pure #[]) (·.get)
   if obligations.isEmpty then

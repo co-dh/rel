@@ -1,6 +1,6 @@
 import Rel.Lang.Hom
 import Rel.Programs.CylinderList
-import Rel.Programs.PreludeLean
+import Rel.Programs.Prelude.SourceLean
 
 /-! The prelude rows and laws `Rel.Programs.CylinderListLean` cites, restated at their objects (`A ⟶ B`) from the
     `.rel` programs' constants: the bridge until the prelude itself is written as `@[rel]` declarations. -/

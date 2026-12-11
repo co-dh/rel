@@ -1,4 +1,4 @@
-import Rel.Lang.HomPrelude
+import Rel.Lang.Hom
 import Rel.Lang.PreludeBridge
 import Rel.Programs.Aop.S2_30
 
