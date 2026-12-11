@@ -178,6 +178,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - 拒绝：其它常量，例如 `List.map`、`Nat.add`、裸写的 `Lang.lamDen`、`True`。报错写出常量名，以及它在陈述还是定义体里；
   不给它在项里的位置：attribute 拿不到 info tree（信息树：elaborator 记下的语法到项的对应）。
 - 程序文件（模块名在 `Rel.Programs` 下）里没有 `@[rel]` 的声明报错：linter 逐个看文件里的声明，不是只看已标的。
+  例外是 `rel_program` 定义的常量：它的 elaborator 把常量记进 `Expand.relRegistry`，linter 按这条记录放行，不按类型
+  `Program`，因为手写的 `def : Program` 没有经过 `rel_program` 的检查。
 - 定理的证明只许 AOP 的 calc，由 linter 读证明的语法树检查：
   - 证明是一个 `calc`，每步 `_ = e := h` 或 `_ ≤ e := h`。
   - `h` 是带 `@[rel]` 的定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是带 `@[rel]` 的定义（AOP 的 {definition of d}），`h'` 同 `h` 或 `rfl`。
@@ -191,8 +193,9 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   - `@[rel]` attribute 只拿到声明名：记名字表，查陈述与定义体的词汇（读 `Expr`），拒绝程序模块里的 `@[rel law]`。
   - linter 拿到命令的语法树：查程序模块里命令声明的每个常量有没有 `@[rel]`，以及定理证明的写法。
   - 程序模块由 `env.mainModule` 在 `Rel.Programs` 下判定。
-- `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住七种违例的报错原文（未标记、词汇外常量、程序里声明 `law`、非 calc、
-  别的 tactic、引用未标记的定理、`@[rel den]` 标在定义上）、一个 `@[rel den]` 定理和一个通过的程序；程序模块的部分把 `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。
+- `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住八种违例的报错原文（未标记、词汇外常量、程序里声明 `law`、非 calc、
+  别的 tactic、引用未标记的定理、`@[rel den]` 标在定义上、手写的 `def : Program`）、一个 `@[rel den]` 定理、
+  一个 `rel_program` 和一个通过的程序；程序模块的部分把 `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。
 
 = 删除与保留
 

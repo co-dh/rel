@@ -1,6 +1,7 @@
 import Mathlib.Logic.Relation
 import Mathlib.Order.BooleanAlgebra.Basic
 import Rel.Core.Step
+import Rel.Run.Lang.Expand
 
 /-! `@[rel]`: the one name table of a Rel program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6),
     its vocabulary check on the elaborated statement and body, and the linter of a program module: every
@@ -32,7 +33,7 @@ def coreVocab : List Name :=
 
 /-- The constants of `e` outside `ok`. An instance argument is skipped by its binder, not by its name: it is
     chosen by the type, which is itself read. -/
-partial def offVocab (ok : Name → Bool) (e : Expr) : StateRefT (Array Name) MetaM Unit := do
+partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Name) MetaM Unit := do
   match e with
   | .const n _ => unless ok n do modify (·.push n)
   | .app .. =>
@@ -123,7 +124,8 @@ partial def checkStep (thm : Name) (locals : Array Name) (t : Syntax) : CommandE
 
 /-- A program module (under `Rel.Programs`): each definition a command adds carries `@[rel]` (the obligations
     are the module's declarations, not the marked ones), and a `@[rel] theorem` is proved by one `calc`. An unmarked
-    theorem is plain Lean the kernel checks; the `Program` value `rel_program` defines is its checked AST, no Rel term. -/
+    theorem is plain Lean the kernel checks. A definition `rel_program` made is admitted by the registry entry its
+    elaborator writes (`Expand.relRegistry`), never by its type: a hand `def : Program` has no rel_program check. -/
 def progLinter : Linter where
   run := fun stx => do
     let env ← getEnv
@@ -140,8 +142,9 @@ def progLinter : Linter where
       unless rng.contains (fm.ofPosition dr.range.pos) do continue
       match relKind? env c, info with
       | none, .thmInfo _ => pure ()
-      | none, .defnInfo d => unless d.type.isConstOf `Rel.Lang.Program do
-        logErrorAt stx m!"`{c}` is defined in the program module {env.mainModule} without `@[rel]`"
+      | none, .defnInfo _ => unless (Expand.relRegistry.getState env).progs.any (·.1 == c) do
+        logErrorAt stx m!"`{c}` is defined in the program module {env.mainModule} without `@[rel]`, and no \
+          `rel_program` made it"
       | none, _ => logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule} without `@[rel]`"
       | some false, .thmInfo _ => unless (denExt.getState env).contains c do thms := thms.push c
       | _, _ => pure ()

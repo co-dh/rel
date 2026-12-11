@@ -1,7 +1,10 @@
 import Rel.Lang.RelAttr
+import Rel.Run.Lang.Embed
+import Rel.Lang.GenSound
 
 /-! The `@[rel]` attribute and the program-module linter (`Rel.Lang.RelAttr`, `doc/rel-lean-subset.zh.typ` §6): one
-    accepted program, a `@[rel den]` theorem, and the seven refused forms, each pinned to its exact message. -/
+    accepted program, a `@[rel den]` theorem, a `rel_program`, and the eight refused forms, each pinned to its exact
+    message. -/
 
 namespace Rel.Lang.TestRelAttr
 open Rel.Lang
@@ -36,7 +39,7 @@ run_cmd Lean.modifyEnv fun e => e.setMainModule (`Rel.Programs ++ e.mainModule)
 
 -- (1) an unmarked declaration
 /--
-error: `Rel.Lang.TestRelAttr.unmarked` is defined in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
+error: `Rel.Lang.TestRelAttr.unmarked` is defined in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`, and no `rel_program` made it
 -/
 #guard_msgs in
 def unmarked : α → α → Prop := r
@@ -57,7 +60,7 @@ error: `Rel.Lang.TestRelAttr.notCalc`: a `@[rel] theorem` is proved by one `calc
 
 -- (5) a calc step by another tactic
 /--
-error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 64: a step is a cited `@[rel]` theorem or `by rel_step [d, …] h`; no other tactic
+error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 67: a step is a cited `@[rel]` theorem or `by rel_step [d, …] h`; no other tactic
 -/
 #guard_msgs in
 @[rel] theorem otherTactic : (s : α → α → Prop) = r := calc
@@ -65,7 +68,7 @@ error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 64: a step is a cit
 
 -- (6) a calc step citing an unmarked theorem
 /--
-error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 72: `[Rel.Lang.TestRelAttr.rEq']` is no `@[rel]` declaration
+error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 75: `[Rel.Lang.TestRelAttr.rEq']` is no `@[rel]` declaration
 -/
 #guard_msgs in
 @[rel] theorem citesUnmarked : (r : α → α → Prop) = Eq := calc
@@ -85,10 +88,23 @@ theorem sEqPlain : (s : α → α → Prop) = Eq := rfl
 /--
 error: @[rel den] `Rel.Lang.TestRelAttr.denDef`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`
 ---
-error: `Rel.Lang.TestRelAttr.denDef` is defined in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
+error: `Rel.Lang.TestRelAttr.denDef` is defined in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`, and no `rel_program` made it
 -/
 #guard_msgs in
 @[rel den] def denDef : α → α → Prop := r
+
+-- (8) a hand `def : Program`: its type is no rel_program check
+/--
+error: `Rel.Lang.TestRelAttr.handProg` is defined in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`, and no `rel_program` made it
+-/
+#guard_msgs in
+def handProg : Program := []
+
+-- accepted: the constant `rel_program` defines, admitted by the registry entry its elaborator writes
+#guard_msgs in
+rel_program madeProg where
+    obj N = 0…3
+    r : N ⟶ N ≜ {(1,2)}
 
 run_cmd Lean.modifyEnv fun e => e.setMainModule (e.mainModule.replacePrefix `Rel.Programs .anonymous)
 
