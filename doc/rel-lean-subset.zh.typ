@@ -149,7 +149,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 
 - 区间对象 `obj ℕ = 0…40`：今天的 `Expand.objInfo` 不给它自己的 atom，对象就是 `Obj.long`；区间只活在它的 universe
   （`ObjInfo.uni`）里，由 `≤(ℕ,ℕ)` 这类受 universe 约束的行读。所以写成两个声明：对象 `O.ℕ := Obj.long`，universe
-  `M.ℕ := range 0 40`（`range lo hi` 是 `lo…hi` 上的 coreflexive，`Rel/Lang/HomPrelude.lean`）。两者同名，像 `O.N`、`M.N`
+  `M.ℕ := range 0 40`（`range lo hi` 是 `lo…hi` 上的 coreflexive，`Rel/Lang/Hom.lean`）。两者同名，像 `O.N`、`M.N`
   一样按类型选；`ℕ` 是 Mathlib 的记号，所以两条 `local notation`。
   - 不用 typeclass 把 universe 挂在对象上：`O.ℕ` 是 `abbrev`，实例搜索只看到 `.atom .i64`，每个区间会共用一个实例。
   - 积与和的 universe 是两边 universe 的 relator（`U × V`、`U + V`），与 `Elab.uniOf` 相同，不另写。
@@ -234,8 +234,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 它对本文的修正已并入 §3、§6；这里只留量到的与仍未建成的。
 
 已建并提交的：`Rel/Lang/Hom.lean`（记号）、`Rel/Lang/RelAttr.lean`（`@[rel]` 名字表、词汇检查、程序模块 linter）、
-`Rel/Lang/HomPrelude.lean`（被引用的 prelude 行与律按对象重述，过渡用）、`Rel/Programs/CylinderListLean.lean`
-（`N`、`moves`、`upIdDom`、`movesTotal`，即 §1 的例子，证明就是 §1 写的 calc，公理 `{propext, Classical.choice, Quot.sound}`）。
+`Rel/Programs/CylinderListLean.lean`（由 `make gen-lean` 从 `CylinderList.rel` 生成，替代手写的过渡版本与
+`HomPrelude.lean`；§1 的例子，公理 `{propext, Classical.choice, Quot.sound}`）。
 
 == 量到的
 
