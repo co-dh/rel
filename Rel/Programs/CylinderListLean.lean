@@ -61,6 +61,73 @@ local notation "ℕ" => O.«ℕ»
   _         = 𝟙                          := lamUnionDom (up ⊔ 𝟙) down upIdDom downDom
 
 -- group A: lines 72-190 of `Rel.Programs.CylinderList` (upN … setifyLax)
+-- the premises of `unionSlides` below, stated at `N`
+@[rel] theorem upN (R : A ⟶ B) : N R ≫ up ≤ up ≫ N R := calc
+  N R ≫ up ≤ up ≫ N R := upLax R
+
+@[rel] theorem downN (R : A ⟶ B) : N R ≫ down ≤ down ≫ N R := calc
+  N R ≫ down ≤ down ≫ N R := downLax R
+
+@[rel] theorem idN (R : A ⟶ B) : N R ≫ 𝟙 ≤ 𝟙 ≫ N R := calc
+  N R ≫ 𝟙 ≤ 𝟙 ≫ N R := by rel_step [] (idComm (N R))
+
+@[rel] theorem upIdN (R : A ⟶ B) : N R ≫ (up ⊔ 𝟙) ≤ (up ⊔ 𝟙) ≫ N R := calc
+  N R ≫ (up ⊔ 𝟙) ≤ (up ⊔ 𝟙) ≫ N R := unionSlides (N R) (N R) up 𝟙 up 𝟙 (upN R) (idN R)
+
+@[rel] theorem movesPre (R : A ⟶ B) : N R ≫ (up ⊔ 𝟙 ⊔ down) ≤ (up ⊔ 𝟙 ⊔ down) ≫ N R := calc
+  N R ≫ (up ⊔ 𝟙 ⊔ down) ≤ (up ⊔ 𝟙 ⊔ down) ≫ N R :=
+    unionSlides (N R) (N R) (up ⊔ 𝟙) down (up ⊔ 𝟙) down (upIdN R) (downN R)
+
+@[rel] theorem movesPreC (R : A ⟶ B) : (N R)° ≫ (up ⊔ 𝟙 ⊔ down) ≤ (up ⊔ 𝟙 ⊔ down) ≫ (N R)° := calc
+  (N R)° ≫ (up ⊔ 𝟙 ⊔ down) = N R° ≫ (up ⊔ 𝟙 ⊔ down) := by rel_step [M.N] (Lconv R)
+  _                         ≤ (up ⊔ 𝟙 ⊔ down) ≫ N R° := movesPre R°
+  _                         = (up ⊔ 𝟙 ⊔ down) ≫ (N R)° := by rel_step [M.N] (Lconv R)
+
+-- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`
+@[rel] theorem movesLax (R : A ⟶ B) : N R ≫ moves ≤ moves ≫ P (N R) := calc
+  N R ≫ moves = N R ≫ Λ (up ⊔ 𝟙 ⊔ down) := by rel_step [moves] rfl
+  _           ≤ Λ (up ⊔ 𝟙 ⊔ down) ≫ P (N R) :=
+    lamLax (N R) (up ⊔ 𝟙 ⊔ down) (up ⊔ 𝟙 ⊔ down) (N R) (by rel_step [moves] (movesTotal (A := A))) (movesPre R) (movesPreC R)
+  _           = moves ≫ P (N R) := by rel_step [moves] rfl
+
+-- `zipF` is lax natural in both places: `zip` is, and `F(R,S)` is `inl`, `inr` composed after `R`, `R×S`
+@[rel] theorem sumMapJunc {D E G : Obj} (R : A ⟶ B) (S : D ⟶ E) (T : B ⟶ G) (U : E ⟶ G) :
+    [R ≫ inl, S ≫ inr] ≫ [T, U] = [R ≫ T, S ≫ U] := calc
+  [R ≫ inl, S ≫ inr] ≫ [T, U] = [R ≫ inl ≫ [T, U], S ≫ inr ≫ [T, U]] :=
+    by rel_step [] (juncComp (R ≫ inl) (S ≫ inr) [T, U])
+  _ = [R ≫ T, S ≫ inr ≫ [T, U]] := by rel_step [] (inlJunc T U)
+  _ = [R ≫ T, S ≫ U]            := by rel_step [] (inrJunc T U)
+
+@[rel] theorem zipFLax2 {C D : Obj} (R : A ⟶ B) (S : C ⟶ D) : F (N R) (N S) ≫ zipF ≤ zipF ≫ N (F R S) := calc
+  F (N R) (N S) ≫ zipF = [N R ≫ inl, (N R × N S) ≫ inr] ≫ [N inl, zip ≫ N inr] := by rel_step [zipF] (Fjunc (N R) (N S))
+  _ = [N R ≫ N inl, (N R × N S) ≫ zip ≫ N inr] := sumMapJunc (N R) (N R × N S) (N inl) (zip ≫ N inr)
+  _ ≤ [N R ≫ N inl, zip ≫ N (R × S) ≫ N inr] := by rel_step [M.N, junc] (zipLax2 R S)
+  _ = [N (R ≫ inl), zip ≫ N (R × S) ≫ N inr] := by rel_step [M.N] (Fcomp R (inl (B := B × D)))
+  _ = [N (R ≫ inl), zip ≫ N ((R × S) ≫ inr)] := by rel_step [M.N] (Fcomp (R × S) (inr (A := B)))
+  _ = [N (inl ≫ [R ≫ inl, (R × S) ≫ inr]), zip ≫ N ((R × S) ≫ inr)] :=
+    by rel_step [] (inlJunc (R ≫ inl) ((R × S) ≫ inr))
+  _ = [N (inl ≫ [R ≫ inl, (R × S) ≫ inr]), zip ≫ N (inr ≫ [R ≫ inl, (R × S) ≫ inr])] :=
+    by rel_step [] (inrJunc (R ≫ inl) ((R × S) ≫ inr))
+  _ = [N inl ≫ N [R ≫ inl, (R × S) ≫ inr], zip ≫ N (inr ≫ [R ≫ inl, (R × S) ≫ inr])] :=
+    by rel_step [M.N] (Fcomp inl [R ≫ inl, (R × S) ≫ inr])
+  _ = [N inl ≫ N [R ≫ inl, (R × S) ≫ inr], zip ≫ N inr ≫ N [R ≫ inl, (R × S) ≫ inr]] :=
+    by rel_step [M.N] (Fcomp inr [R ≫ inl, (R × S) ≫ inr])
+  _ = [N inl, zip ≫ N inr] ≫ N [R ≫ inl, (R × S) ≫ inr] :=
+    by rel_step [] (juncComp (N inl) (zip ≫ N inr) (N [R ≫ inl, (R × S) ≫ inr]))
+  _ = zipF ≫ N (F R S) := by rel_step [zipF] (Fjunc R S)
+
+-- `zipFLax2` at `R = 𝟙`: `F(R,S)` reads `R` twice (`R inl`, `(R×S) inr`), so `Lid` rewrites each `𝟙` in its own step
+@[rel] theorem zipFLax {C : Obj} (S : B ⟶ C) : F 𝟙 (N S) ≫ zipF (A := A) ≤ zipF (A := A) ≫ N (F 𝟙 S) := calc
+  F 𝟙 (N S) ≫ zipF = [𝟙 ≫ inl, (𝟙 × N S) ≫ inr] ≫ [N inl, zip ≫ N inr] := by rel_step [zipF] (Fjunc (𝟙 : N A ⟶ N A) (N S))
+  _ = [N 𝟙 ≫ inl, (𝟙 × N S) ≫ inr] ≫ [N inl, zip ≫ N inr]   := by rel_step [M.N] (Lid (A := A))
+  _ = [N 𝟙 ≫ inl, (N 𝟙 × N S) ≫ inr] ≫ [N inl, zip ≫ N inr] := by rel_step [M.N] (Lid (A := A))
+  _ = F (N 𝟙) (N S) ≫ zipF                                     := by rel_step [zipF] (Fjunc (N 𝟙) (N S))
+  _ ≤ zipF ≫ N (F 𝟙 S)                                         := zipFLax2 𝟙 S
+
+@[rel] theorem setifyLax (R : A ⟶ B) : N R ≫ setify ≤ setify ≫ P R := calc
+  N R ≫ setify = N R ≫ Λ ∋ := by rel_step [setify] rfl
+  _            ≤ Λ ∋ ≫ P R := lamLax (N R) ∋ ∋ R lamListMemDom (memLax R) (memLaxConv R)
+  _            = setify ≫ P R := by rel_step [setify] rfl
 
 -- group B: lines 194-256 of `Rel.Programs.CylinderList` (lpComp … pAl)
 
