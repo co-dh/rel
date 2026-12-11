@@ -29,6 +29,31 @@ def short : Name → String
 def own (env : Environment) : List Name :=
   ((relExt.getEntries env).filterMap fun (c, law) => if law then none else some c).reverse
 
+/-- What the own declarations say of the objects beyond their `Obj` value: `uni` each universe `lo…hi`
+    (object, the def `U : X ⟶ X := range lo hi`, `lo`, `hi`), `elems` each element (object, the def `a : X.El`). -/
+structure Parts where
+  uni : List (Name × Name × Int × Int) := []
+  elems : List (Name × Name) := []
+
+/-- The universes and elements among the own declarations (`own`), read off their types. -/
+def parts : MetaM Parts := do
+  let mut ps : Parts := {}
+  for c in own (← getEnv) do
+    let .defnInfo i ← getConstInfo c | continue
+    match i.type.consumeMData.getAppFnArgs with
+    | (``Rel.Prog.Hom, #[a, b]) =>
+      let some x := a.consumeMData.constName? | continue
+      let (``Rel.Prog.range, #[lo, hi]) := i.value.consumeMData.getAppFnArgs | continue
+      unless b.consumeMData.isConstOf x do continue
+      let int (w : String) (k : Lean.Expr) : MetaM Int := match k.consumeMData.int? with
+        | some n => pure n
+        | none => throwError "#rel_compile: `{c}`: the {w} bound {k} of the universe of `{x}` is no integer literal"
+      ps := { ps with uni := ps.uni ++ [(x, c, ← int "lower" lo, ← int "upper" hi)] }
+    | (``Rel.Obj.El, #[a]) =>
+      if let some x := a.consumeMData.constName? then ps := { ps with elems := ps.elems ++ [(x, c)] }
+    | _ => pure ()
+  return ps
+
 /-- The explicit arguments of `f` applied to `as`: a relation or object a Rel term writes, never an inferred one. -/
 def explicit (f : Lean.Expr) (as : Array Lean.Expr) : MetaM (List Lean.Expr) := do
   let info ← getFunInfoNArgs f as.size
@@ -52,18 +77,23 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
     return if as.isEmpty then .name {} (short c) else .app {} (short c) as
 
 /-- The value `v` of a literal, as the parser writes it: a list an array, a pair a pair, a number its word. -/
-partial def tup (d : Name) (v : Lean.Expr) : MetaM Tup := do
+partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   let v := v.consumeMData
   match v.getAppFnArgs with
+  | (c, #[]) =>
+    if ps.elems.any (·.2 == c) then return .leaf (short c)
+    if c == ``Unit.unit then return .leaf "∗"
+    throwError "#rel_compile: `{d}`: no Rel literal reads {v}: `{c}` is no element of a program object"
+  | (``PUnit.unit, #[_]) => return .leaf "∗"
   | (``List.nil, #[_]) => return .arr []
-  | (``List.cons, #[_, h, t]) => match ← tup d t with
-    | .arr ts => return .arr ((← tup d h) :: ts)
+  | (``List.cons, #[_, h, t]) => match ← tup ps d t with
+    | .arr ts => return .arr ((← tup ps d h) :: ts)
     | _ => throwError "#rel_compile: `{d}`: the list {v} has no list tail"
-  | (``Prod.mk, #[_, _, a, b]) => return .pair (← tup d a) (← tup d b)
+  | (``Prod.mk, #[_, _, a, b]) => return .pair (← tup ps d a) (← tup ps d b)
   | (``OfNat.ofNat, #[_, n, _]) => match n.rawNatLit? with
     | some k => return .leaf (toString k)
     | none => throwError "#rel_compile: `{d}`: the number {v} is no literal"
-  | (``Neg.neg, #[_, _, a]) => match ← tup d a with
+  | (``Neg.neg, #[_, _, a]) => match ← tup ps d a with
     | .leaf w => return .leaf ("-" ++ w)
     | _ => throwError "#rel_compile: `{d}`: {v} negates no number"
   | _ => throwError "#rel_compile: `{d}`: no Rel literal reads {v}"
@@ -84,17 +114,22 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
 
 /-- The Rel term of the body `e` of `d`, `vars` its parameters and `let` items by name; a subterm no rule
     reads is an error naming `d` and the subterm. -/
-partial def rel (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM Lang.Expr := do
+partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM Lang.Expr := do
   let e := e.consumeMData
   if let some x := vars.lookup e then return .name {} x
-  let go := rel d vars
+  let go := rel ps d vars
+  -- a literal's row `(a, v)`: its two sides
+  let row (p : Lean.Expr) : MetaM (Tup × Tup) := do
+    match p.consumeMData.getAppFnArgs with
+    | (``Prod.mk, #[_, _, a, v]) => return (← tup ps d a, ← tup ps d v)
+    | _ => throwError "#rel_compile: `{d}`: the literal row {p} is no pair `(a, v)`"
   let two (as : Array Lean.Expr) (k : Lang.Expr → Lang.Expr → Lang.Expr) : MetaM Lang.Expr := do
     match ← explicit e.getAppFn as with
     | [a, b] => return k (← go a) (← go b)
     | _ => throwError "#rel_compile: `{d}`: {e} is not applied to two relations"
   if let .letE x t v b _ := e then
     return ← withLocalDeclD x t fun y => do
-      return .whr {} (short x) (← go v) (← rel d ((y, short x) :: vars) (b.instantiate1 y))
+      return .whr {} (short x) (← go v) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
   match e.getAppFnArgs with
   | (``Eq, #[_]) => return .op {} .id [] []
   | (``Relation.Comp, #[_, _, _, a, b]) => return .comp (← go a) (← go b)
@@ -112,11 +147,21 @@ partial def rel (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) :
   | (``Rel.Prog.fold, as) => match ← explicit e.getAppFn as with
     | [s] => return .fold {} false (← go s)
     | _ => throwError "#rel_compile: `{d}`: {e} is not a fold of one relation"
-  | (``Rel.Prog.lit, #[a, _, v]) =>
-    -- `lit v` relates every element of its source to `v`: a table only from `1`, whose one element is `∗`
-    unless (← whnfR a).isConstOf ``Rel.Obj.one do
-      throwError "#rel_compile: `{d}`: the literal {e} has the source {a}, not `1`: a table has finitely many rows"
-    return .lit {} [(.leaf "∗", ← tup d v)]
+  | (``Rel.Prog.lit, #[_, _, p]) | (``Singleton.singleton, #[_, _, _, p]) => return .lit {} [← row p]
+  -- Lean's `{p, q, …}` is `insert p {q, …}`: the rows in the order written
+  | (``Insert.insert, #[_, _, _, p, r]) => match ← go r with
+    | .lit _ rs => return .lit {} ((← row p) :: rs)
+    | _ => throwError "#rel_compile: `{d}`: {e} inserts a row into {r}, which is no literal"
+  -- `≤(A,A)` is bounded by `A`'s universe, which the parser reads off `A`, so `U` must be that universe
+  | (``Rel.Prog.leq, #[a, u]) =>
+    let a := a.consumeMData
+    let ok ← match ps.uni.find? (a.isConstOf ·.1) with
+      | some (_, c, _) => pure (u.consumeMData.isConstOf c)
+      | none => pure (u.consumeMData.isAppOf ``Eq && (← whnfR a).isAppOf ``Rel.Obj.atom)
+    unless ok do
+      throwError "#rel_compile: `{d}`: `≤` at {a} reads {u}, which is neither the universe of {a} nor `𝟙` at a number object"
+    let o ← oexp d vars a
+    return .op {} .leq [o, o] []
   | (``Rel.Prog.«at», #[_, i]) => return .op {} (.index (← natLit d i)) [] []
   | (c, as) =>
     let rs ← (← explicit e.getAppFn as).mapM go
@@ -130,7 +175,9 @@ partial def rel (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) :
 
 /-- The declaration `d` as the program states it: an object (a value of `Obj`, after its object parameters) or a
     relation, its object variables the `Obj` binders and its parameters the explicit relation binders. -/
-def decl (d : Name) : MetaM (Option Decl) := do
+def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
+  -- a universe or an element is read with its object
+  if pt.uni.any (·.2.1 == d) || pt.elems.any (·.2 == d) then return none
   match ← getConstInfo d with
   | .thmInfo _ => return none
   | .defnInfo i => lambdaTelescope i.value fun xs body => do
@@ -143,11 +190,21 @@ def decl (d : Name) : MetaM (Option Decl) := do
       else throwError "#rel_compile: `{d}`: the binder {ld.userName} is neither an object nor an explicit relation"
     let t ← instantiateForall i.type xs
     if t.isConstOf ``Rel.Obj then
-      let o ← match (← whnfR body).getAppFnArgs with
-        | (``Rel.Obj.atom, #[a]) => match atomNames.lookup (.mkSimple (short a.getAppFn.constName)) with
+      let es := pt.elems.filterMap fun (x, a) => if x == d then some (short a) else none
+      let u := pt.uni.find? (·.1 == d)
+      let o ← match (← whnfR body).getAppFnArgs, u, es with
+        -- `obj X = lo…hi` is `Obj.long` with its universe; `obj K = {a}` is `Obj.one` with its one element
+        | (``Rel.Obj.atom, #[a]), some (_, _, lo, hi), [] =>
+          if a.isConstOf ``Rel.QAtomicType.i64 then pure (ObjDef.range lo hi)
+          else throwError "#rel_compile: `{d}`: a universe `lo…hi` is an object `Obj.long`, not {body}"
+        | (``Rel.Obj.one, #[]), none, [a] => pure (ObjDef.elems [a])
+        | _, some _, _ | _, _, _ :: _ =>
+          throwError "#rel_compile: `{d}`: {body} carries the elements {es} and the universe {u.map (·.2.1)}: only `Obj.long` \
+            with a universe or `Obj.one` with one element is a Rel object"
+        | (``Rel.Obj.atom, #[a]), none, [] => match atomNames.lookup (.mkSimple (short a.getAppFn.constName)) with
           | some q => pure (ObjDef.num q)
           | none => throwError "#rel_compile: `{d}`: {a} is no atom"
-        | _ => do
+        | _, _, _ => do
           let o ← oexp d vars body
           pure (if vars.isEmpty then .alias o else .pf (vars.map (·.2)) o)
       return some (.obj {} (short d) o)
@@ -158,12 +215,13 @@ def decl (d : Name) : MetaM (Option Decl) := do
     let params ← ps.mapM fun p => do
       return ({ name := short (← p.fvarId!.getDecl).userName, ty := some (← hom (← inferType p)) } : Param)
     let names ← ps.mapM fun p => return (p, short (← p.fvarId!.getDecl).userName)
-    return some (.defn {} (short d) params (.rel (← rel d (vars ++ names) body)) (some (← hom t)))
+    return some (.defn {} (short d) params (.rel (← rel pt d (vars ++ names) body)) (some (← hom t)))
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 
 /-- The module's program: each own declaration in order (`own`). -/
 def program : MetaM Program := do
-  (own (← getEnv)).filterMapM decl
+  let ps ← parts
+  (own (← getEnv)).filterMapM (decl ps)
 
 /-- `#rel_compile n`: the program `n` of this module's `@[rel]` declarations, run as `rel_program n` runs, in the
     current namespace and `open`s, the programs they open read. -/
@@ -176,7 +234,8 @@ syntax (name := relCompile) "#rel_compile " ident : command
     | .simple p _ => if reg.progs.any (·.1 == p) then some p else none
     | _ => none
   Embed.define stx stx[1] prog [] (more := opened)
-  -- the program constant is a declaration of the program module, as each definition it compiles is
-  modifyEnv (relExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId, false))
+  -- the program constant is a declaration of the program module (`progLinter`), registered as a law so that `own`
+  -- does not read the generated program back as a definition of the next `#rel_compile`
+  modifyEnv (relExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId, true))
 
 end Rel.Lang.Compile
