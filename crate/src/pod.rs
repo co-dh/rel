@@ -124,7 +124,13 @@ impl<T: Pod, const N: usize> Scr<T, N> {
     /// Not `inline(always)`: unoptimised, a kernel expanded at every op (`by_op!`) would then hold this frame's copy of
     /// the inline array once per op, which overflowed a test thread's stack
     #[inline]
-    pub fn new() -> Self { Scr { inl: core::mem::MaybeUninit::uninit(), heap: alloc::vec::Vec::new() } }
+    pub fn new() -> Self {
+        // built in place, its one initialised field written: the struct literal was a constant, which rustc emits zeroed, so
+        // every `new` was a memset of all `N` elements (32 KiB a block in gather)
+        let mut s = core::mem::MaybeUninit::<Self>::uninit();
+        // Safety: `heap` is written before `assume_init`, and `inl` is a `MaybeUninit`, valid unwritten
+        unsafe { (&raw mut (*s.as_mut_ptr()).heap).write(alloc::vec::Vec::new()); s.assume_init() }
+    }
     /// `len` elements of arbitrary value, as the free `uninit`; a heap block is kept for the next call
     #[inline]
     pub fn uninit(&mut self, len: usize) -> &mut [T] {
