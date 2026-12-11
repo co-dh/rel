@@ -79,6 +79,17 @@ pub fn incongruent(x: &[u8], width: usize, step: u64) -> Option<(usize, i64)> {
     }
     crate::by_width!(int width, go(x, step))
 }
+/// `pack_block` where the elements are 8-byte integers, whose bits are their `Elt::i`: at an odd width the vector pack takes
+/// the base off in the register (`simd::res_pack_less`), so no residual copy of the block is written first. Narrower
+/// elements, which `i` extends, and the lane widths, which `pack_block` reads in place, are `pack_block`'s.
+fn pack_words<T: Elt>(dst: &mut [u8], src: &[T], nb: usize, base: i64, w: u8) {
+    use core::any::TypeId;
+    let word = [TypeId::of::<i64>(), TypeId::of::<u64>(), TypeId::of::<usize>()].contains(&TypeId::of::<T>());
+    match crate::pod::cast::<u64>(crate::pod::bytes(&src[..nb])).filter(|_| word && w & w.wrapping_sub(1) != 0) {
+        Some(v) => crate::simd::res_pack_less(v, base as u64, w, nb, dst),
+        None => pack_block(dst, src, nb, base, w),
+    }
+}
 /// The key whose residual at step 1 is `k`'s at `step`: `pack_block` then packs `(k - base) / step`.
 fn stepped(k: i64, base: i64, step: u64) -> i64 { base.wrapping_add(((k.wrapping_sub(base) as u64) / step) as i64) }
 // ---- A8: coc.rs ----
@@ -102,11 +113,11 @@ pub fn for_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize) {
 pub fn for_pack(p: &mut EncPack, x: &[u8], width: usize) {
     fn go<T: Elt>(p: &mut EncPack, x: &[u8]) {
         let x = elts::<T>(x, "coc_enc_for_pack");
-        if p.step == 1 { return pack_block(p.res, x, p.nb, p.base, p.width) }
+        if p.step == 1 { return pack_words(p.res, x, p.nb, p.base, p.width) }
         let mut st = crate::pod::Scr::<i64>::new();
         let y = st.uninit(p.nb);
         for (o, v) in y.iter_mut().zip(&x[..p.nb]) { *o = stepped(v.i(), p.base, p.step) }
-        pack_block(p.res, y, p.nb, p.base, p.width)
+        pack_words(p.res, y, p.nb, p.base, p.width)
     }
     crate::by_width!(int width, go(p, x))
 }
@@ -151,7 +162,7 @@ pub fn nul_pack(p: &mut EncPack, x: &[u8], width: usize, nul: &[u8], lo: usize) 
         }
         // a null's `base` stays `base`: residual 0
         if p.step != 1 { for o in y.iter_mut() { *o = stepped(*o, base, p.step) } }
-        if d != 0 { pack_block(p.res, y, nb, base, d) }
+        if d != 0 { pack_words(p.res, y, nb, base, d) }
     }
     crate::by_width!(int width, go(p, x, nul, lo))
 }
@@ -444,6 +455,29 @@ mod a7_tests {
         let mut d = [0u8; 20];
         pack_block(&mut d, &x, 10, 5, 16);
         assert_eq!(d, [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0]);
+    }
+    // `pack_words` against `pack_block` over every width, word type, extreme base and short block: the whole buffer
+    #[test] fn pack_words_is_pack_block() {
+        fn go<T: Elt>(x: &[T], base: i64, w: u8, nb: usize) {
+            let n = (crate::BLK * w as usize).div_ceil(8);
+            let (mut a, mut b) = (vec![0xA5u8; n], vec![0xA5u8; n]);
+            pack_block(&mut a[..(nb * w as usize).div_ceil(8)], x, nb, base, w);
+            pack_words(&mut b[..(nb * w as usize).div_ceil(8)], x, nb, base, w);
+            assert_eq!(a, b, "{} w {w} nb {nb} base {base}", core::any::type_name::<T>());
+        }
+        let mut s = 0x9E3779B97F4A7C15u64;
+        let mut rnd = || { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s };
+        for w in 1..=64u8 {
+            for base in [0i64, 1, -1, 12345, i64::MIN, i64::MAX, i64::MIN + 1] {
+                // residuals inside the width, plus words past it, which both mask
+                let x: Vec<i64> = (0..crate::BLK).map(|i| { let r = rnd(); if i % 97 == 5 { r as i64 } else { base.wrapping_add((r & (u64::MAX >> (64 - w as u32))) as i64) } }).collect();
+                let u: Vec<u64> = x.iter().map(|&v| v as u64).collect();
+                for nb in [1, 7, 8, 9, 17, 31, 33, 63, 64, 65, 1023, crate::BLK] {
+                    go(&x, base, w, nb); go(&u, base, w, nb);
+                    go(&x.iter().map(|&v| v as i32).collect::<Vec<_>>(), base, w, nb);
+                }
+            }
+        }
     }
     #[test] fn meta_blk_spans_low_outliers() {
         // 24 zeros under 100000 .. 100255: base 0, width 17

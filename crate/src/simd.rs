@@ -386,20 +386,21 @@ pub mod v {
     /// RES_VPACK: each lane is shifted into the pair of L-bit windows at byte (j * w) >> 3, and the bytes of each of
     /// the `$r` lane classes (`pack_idx`) are gathered by vpermi2b and ORed; the group's ⌈n*w/8⌉ bytes are stored masked.
     macro_rules! vpack {
-        ($v:ident, $w:ident, $nb:ident, $dst:ident, $r:literal, $l:literal, $lg:literal, $set1:ident, $sllv:ident, $srlv:ident,
-         $mullo:ident, $sub:ident, $iota:expr, $load:ident) => {{
+        ($v:ident, $base:ident, $w:ident, $nb:ident, $dst:ident, $r:literal, $l:literal, $lg:literal, $set1:ident, $sllv:ident, $srlv:ident,
+         $mullo:ident, $sub:ident, $movz:ident, $iota:expr, $load:ident) => {{
             let wu = $w as usize;
             let (gn, gb) = (512 / $l, 512 / $l * wu / 8);
             assert!($v.len() >= $nb && $dst.len() >= ($nb * wu + 7) / 8, "res_pack: {} values / {} bytes for nb {}, width {wu}", $v.len(), $dst.len(), $nb);
             let bit = $mullo($iota, $set1($w as _));
             let sh = _mm512_and_si512(bit, $set1(7));
             let rsh = $sub($set1($l), sh);
-            let m = $set1(((1u64 << wu) - 1) as _);
+            let (m, bv) = ($set1(((1u64 << wu) - 1) as _), $set1($base as _));
             let (ix, ok) = pack_idx::<$lg, $r>($w);
             let mut g = 0;
             while g * gn < $nb {
                 let n = ($nb - g * gn).min(gn);
-                let v_ = _mm512_and_si512(m, $load($v, g * gn, n));
+                // the lanes past `n` stay 0 once the base is taken off, as the padding bits of the last byte must
+                let v_ = _mm512_and_si512(m, $movz(((1u64 << n) - 1) as _, $sub($load($v, g * gn, n), bv)));
                 let (lo, hi) = ($sllv(v_, sh), $srlv(v_, rsh));
                 let mut o = _mm512_maskz_permutex2var_epi8(ok[0], lo, ix[0], hi);
                 for c in 1..$r { o = _mm512_or_si512(o, _mm512_maskz_permutex2var_epi8(ok[c], lo, ix[c], hi)); }
@@ -412,26 +413,26 @@ pub mod v {
     }
     /// `res_pack`, `w < 8`: a byte takes up to four lanes (w = 3)
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
-    pub fn pack16_u8(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
-        vpack!(v, w, nb, dst, 4, 16, 1, _mm512_set1_epi16, _mm512_sllv_epi16, _mm512_srlv_epi16, _mm512_mullo_epi16, _mm512_sub_epi16,
+    pub fn pack16_u8(v: &[u64], base: u64, w: u8, nb: usize, dst: &mut [u8]) {
+        vpack!(v, base, w, nb, dst, 4, 16, 1, _mm512_set1_epi16, _mm512_sllv_epi16, _mm512_srlv_epi16, _mm512_mullo_epi16, _mm512_sub_epi16, _mm512_maskz_mov_epi16,
                _mm512_cvtepu8_epi16(_mm512_castsi512_si256(iota8!())), lanes16)
     }
     /// `res_pack`, `8 < w < 16`
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
-    pub fn pack16(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
-        vpack!(v, w, nb, dst, 2, 16, 1, _mm512_set1_epi16, _mm512_sllv_epi16, _mm512_srlv_epi16, _mm512_mullo_epi16, _mm512_sub_epi16,
+    pub fn pack16(v: &[u64], base: u64, w: u8, nb: usize, dst: &mut [u8]) {
+        vpack!(v, base, w, nb, dst, 2, 16, 1, _mm512_set1_epi16, _mm512_sllv_epi16, _mm512_srlv_epi16, _mm512_mullo_epi16, _mm512_sub_epi16, _mm512_maskz_mov_epi16,
                _mm512_cvtepu8_epi16(_mm512_castsi512_si256(iota8!())), lanes16)
     }
     /// `res_pack`, `16 < w < 32`
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
-    pub fn pack32(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
-        vpack!(v, w, nb, dst, 2, 32, 2, _mm512_set1_epi32, _mm512_sllv_epi32, _mm512_srlv_epi32, _mm512_mullo_epi32, _mm512_sub_epi32,
+    pub fn pack32(v: &[u64], base: u64, w: u8, nb: usize, dst: &mut [u8]) {
+        vpack!(v, base, w, nb, dst, 2, 32, 2, _mm512_set1_epi32, _mm512_sllv_epi32, _mm512_srlv_epi32, _mm512_mullo_epi32, _mm512_sub_epi32, _mm512_maskz_mov_epi32,
                _mm512_cvtepu8_epi32(_mm512_castsi512_si128(iota8!())), lanes32)
     }
     /// `res_pack`, `32 < w < 64`
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
-    pub fn pack64(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
-        vpack!(v, w, nb, dst, 2, 64, 3, _mm512_set1_epi64, _mm512_sllv_epi64, _mm512_srlv_epi64, _mm512_mullo_epi64, _mm512_sub_epi64,
+    pub fn pack64(v: &[u64], base: u64, w: u8, nb: usize, dst: &mut [u8]) {
+        vpack!(v, base, w, nb, dst, 2, 64, 3, _mm512_set1_epi64, _mm512_sllv_epi64, _mm512_srlv_epi64, _mm512_mullo_epi64, _mm512_sub_epi64, _mm512_maskz_mov_epi64,
                _mm512_cvtepu8_epi64(_mm512_castsi512_si128(iota8!())), lanes64)
     }
 }
@@ -517,16 +518,23 @@ mod tests {
 
 /// coc.rs `res_pack`: the vector pack at every width `res::res_pack_scalar` takes where the build enables the vector
 /// path (as `res_unpack`), the scalar one otherwise. Writes the first ⌈nb*w/8⌉ bytes of `dst`, no more.
-pub fn res_pack(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) {
+pub fn res_pack(v: &[u64], w: u8, nb: usize, dst: &mut [u8]) { res_pack_less(v, 0, w, nb, dst) }
+/// `res_pack` of `v` less `base` (wrapping): the vector kernels take the base off in the register, so the caller writes
+/// no residual copy of its block first.
+pub fn res_pack_less(v: &[u64], base: u64, w: u8, nb: usize, dst: &mut [u8]) {
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512vbmi", target_feature = "avx512vbmi2",
               target_feature = "avx512bw", target_feature = "avx512dq"))]
     if !(w & w.wrapping_sub(1) == 0 || w > 64) { // a refused width falls through to the scalar, which panics naming it
         // SAFETY: the cfg above is the build enabling every feature the v:: kernels are compiled for
-        unsafe { match w { ..8 => v::pack16_u8(v, w, nb, dst), 8..16 => v::pack16(v, w, nb, dst),
-                           16..32 => v::pack32(v, w, nb, dst), _ => v::pack64(v, w, nb, dst) } }
+        unsafe { match w { ..8 => v::pack16_u8(v, base, w, nb, dst), 8..16 => v::pack16(v, base, w, nb, dst),
+                           16..32 => v::pack32(v, base, w, nb, dst), _ => v::pack64(v, base, w, nb, dst) } }
         return;
     }
-    crate::res::res_pack_scalar(v, w, nb, dst)
+    if base == 0 { return crate::res::res_pack_scalar(v, w, nb, dst) }
+    let mut st = crate::pod::Scr::<u64>::new();
+    let r = st.uninit(nb);
+    for (o, x) in r.iter_mut().zip(&v[..nb]) { *o = x.wrapping_sub(base) }
+    crate::res::res_pack_scalar(r, w, nb, dst)
 }
 /// scan.rs `SCG_*`: whether a 64-byte group holds the kind's null, one `cmp` to a mask. `byte` has none.
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "avx512bw"))]
