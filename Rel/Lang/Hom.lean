@@ -165,6 +165,7 @@ open Classical in
 @[rel law] def ymd : A.L ⟶ B := ymdDen A.L B
 @[rel law] def front (T : A × A ⟶ A × A) : A.L ⟶ A.L := frontDen T
 @[rel law] def mix : A ⟶ A := mixOn A
+@[rel law] def pull {B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := 𝟙 ⊓ (f ≫ Q) ≫ (f ≫ Q)°
 end Row
 
 /-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/
@@ -252,7 +253,7 @@ attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl in
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard
   zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.sum
-  Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix
+  Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
 
