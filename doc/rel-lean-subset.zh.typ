@@ -1,0 +1,187 @@
+#import "tbl.typ": tbl, soft
+
+#let c-syn = rgb("#2f5d9e")
+#let c-sem = rgb("#7a3e9d")
+#let c-run = rgb("#2e7d4f")
+#let c-rs  = rgb("#b5541c")
+#let ink   = rgb("#222831")
+
+#set document(title: "rel_program 是 Lean 的子集")
+#set page(width: 25.2cm, height: 29.7cm, margin: (x: 1.8cm, y: 1.6cm), fill: rgb("#fcfbf8"),
+  footer: context align(center, text(8pt, fill: gray)[#counter(page).display()]))
+#set text(font: ("Libertinus Serif", "Noto Serif CJK SC", "Noto Sans CJK SC"), size: 10pt, fill: ink, lang: "zh", region: "cn")
+#set par(justify: false, leading: 0.75em)
+#show raw: set text(font: ("JuliaMono", "Noto Sans CJK SC"), size: 8.6pt)
+#show raw.where(block: false): it => box(fill: luma(240), inset: (x: 2.5pt), outset: (y: 2.5pt), radius: 2pt, it)
+#show raw.where(block: true): it => block(width: 100%, fill: rgb("#f3f1ea"), inset: 9pt, radius: 4pt,
+  stroke: (left: 2.5pt + c-run), it)
+#set heading(numbering: "1.1")
+#show heading: set text(font: "Noto Sans CJK SC", weight: "bold")
+#show heading.where(level: 1): set text(14pt, fill: c-syn)
+#show heading.where(level: 2): set text(11pt, fill: c-sem)
+#set list(marker: text(fill: c-syn)[▸])
+#let card(color, title, body) = block(width: 100%, fill: soft(color), stroke: (left: 3pt + color),
+  inset: 9pt, radius: (right: 4pt))[#text(weight: "bold", fill: color, font: "Noto Sans CJK SC", title) \ #body]
+
+#align(center)[
+  #text(18pt, weight: "bold", font: "Noto Sans CJK SC")[rel_program 是 Lean 的子集] \
+  #text(9pt, fill: gray)[设计 · 2026-12-11 · master 3f525bb · owner 已定：Lean 写法（G）、整个文件是 Lean 声明（K）]
+]
+
+#card(c-syn, [结论])[
+  - 一个 Rel 程序文件就是一个 Lean 文件：定义是 `@[rel] def`，定理是 `@[rel] theorem`，写法是 Lean 的。
+  - 定理的证明只许 AOP 的 calc：每步由带 `@[rel]` 的律或定义展开给出（§6）。以后可能放宽。
+  - `Grammar.lean` 删除。它的两个职责分开：解析交给 Lean；只许 Rel 词汇由一个 linter 检查，它读 elaborate 后的项（`Expr`），不读文本。
+  - 运行路径不变：`@[rel]` 把定义的 Lean 项读成 `Lang.Expr`，之后由 `Expand` 调 `Elab` 得 `Tm`、调 `Tm.gen` 得代码，与今天相同。
+  - 每个关系的类型写在对象上（`N A ⟶ P (N A)`），不写在 `El` 的 whnf（weak head normal form，把项的头部化简到不能再化简：`Obj.El (N A)` 化成 `List A.El`）上（`List A.El → …`）。于是 Lean 自己推出复合的中间对象，没有 `(β := …)`。
+]
+
+= 例子：CylinderList 的 `upIdDom` 与 `movesTotal`
+
+今天（`Rel/Programs/CylinderList.lean:63`，emitter 打印的 `X'` 行，节选）：
+
+```
+lean theorem upIdDom' {«upIdDom#0» : Obj} : Eq (α := _root_.Rel (List «upIdDom#0».El) (List «upIdDom#0».El))
+  (Eq ⊓ Relation.Comp (β := List (List «upIdDom#0».El)) (@Lang.lamDen «upIdDom#0».arr «upIdDom#0».arr (@up.rel «upIdDom#0» ⊔ Eq)) …
+```
+
+新写法：
+
+```lean
+variable {A B : Obj}
+
+@[rel] def moves : N A ⟶ P (N A) := Λ (up ⊔ 𝟙 ⊔ down)
+
+@[rel] theorem upIdDom : dom (Λ (up (A := A) ⊔ 𝟙)) = 𝟙 := calc
+  dom (Λ (up ⊔ 𝟙)) = 𝟙 := lamUnionDom up 𝟙 upDom (by rel_step [τ] lamIdDom)
+
+@[rel] theorem movesTotal : dom (moves (A := A)) = 𝟙 := calc
+  dom moves = dom (Λ ((up ⊔ 𝟙) ⊔ down)) := by rel_step [moves] rfl
+  _         = 𝟙                          := lamUnionDom (up ⊔ 𝟙) down upIdDom downDom
+```
+
+- 已检查的（`/data/tmp/CALC-LEAN/notation/P11.lean`，公理 `{propext, Classical.choice, Quot.sound}`）：上面的 `variable`、
+  `⟶`、`moves` 定义和两个陈述原样 elaborate；`up ≫ moves` 的中间对象由 Lean 推出。
+- 未检查的：上面写的两个证明。临时文件里的证明借用今天的 `X'` 定理（`upIdDom'`）和按 whnf 陈述的律；律迁移后才能写成上面的形式。
+- `(A := A)` 只出现在陈述里没有别处能定下对象时（Lean 的规则：没有被约束的隐式参数要写出）。
+
+= 对象与类型
+
+- `Obj` 留着：编译器按它分派列与 kernel（架构 §0：「程序用 `Obj`、数学用 `.El`」）。
+- `A ⟶ B` 是 `Core.Rel A.El B.El`（`abbrev`）。每个 `@[rel]` 定义与律都以它陈述。
+- `𝟙` 在程序的 scope 里不带参数（`Eq`，对象由类型定）；`Rel.Core` 的 `𝟙 α` 只在 Core 的证明里打开。
+- 例：`Λ {A B : Obj} (R : A ⟶ B)` 用在 `up` 上，Lean 要推出 `A`、`B`。
+  - 旧写法 `up : Rel (List X.El) (List X.El)`：要倒推「哪个对象的 `.El` 是 `List X.El`」，即 `?A.El =?= List X.El`。
+    `.El` 不是单射，Lean 解不出（P2：`Application type mismatch`），只能手写 `Λ (A := X.arr) (B := X.arr) up`，即 `X'` 行里的 `(β := …)`。
+  - 新写法 `up : N X ⟶ N X`：Lean 直接把 `?A ⟶ ?B` 与 `N X ⟶ N X` 对齐，`?A := N X`，写 `Λ up` 即可。
+- *与 PLAN 不同*：L6「每个 `d.rel` 的类型取对象类型的 whnf」反过来。要用 `List` 的 Mathlib 引理时，证明里 `simp only [Obj.El]` 展开一次。
+
+= 记号
+
+Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.Lang` 里的 `scoped notation` 或普通函数应用。
+
+#tbl(c-syn, (auto, auto, 1fr), ([Rel], [Lean], [展开为]),
+  [`R S`（并列）], [`R ≫ S`], [`Relation.Comp`],
+  [`R°`], [`R°`], [`flip`],
+  [`∩ ∪ ⊑ 𝟘 ⊤`], [`⊓ ⊔ ≤ ⊥ ⊤`], [Mathlib 格运算],
+  [`R − S`、`∼R`], [`R \ S`、`Rᶜ`], [Mathlib `SDiff`、`HasCompl`],
+  [`𝟙`], [`𝟙`], [`Eq`，对象由类型定],
+  [`dom(R)` `Λ(R)` `E(R)` `est(R)`], [`dom R` `Λ R` `E R` `est R`], [prelude 定义或 `Tm` 构造子的含义（`lamDen` …）],
+  [`∋`], [`∋`], [`memDen`],
+  [`F(R)` `L(S)` `N(S)` `P(S)`], [`F R` `L S` `N S` `P S`], [relator 的 `map`；同名的对象函数 `N A` 在 `Obj` 名字空间，Lean 按参数类型选],
+  [`⟨R,S⟩`、`[R,S]`], [`⟨R, S⟩`、`[R, S]`], [`pair`、`junc`；与 Lean 的匿名构造子、列表字面量重载，按期望类型选（pilot 测）],
+  [`⦇e,f⦈`、`⦇R⦈ʳ`], [同], [`fold`、`foldr` 的含义],
+  [`R/S`、`R\S`、`R ÷ S`], [`R / S`、`R ⧵ S`、`R ÷ S`], [`rdiv` `ldiv` `symDiv`；`\` 已是 `SDiff`，所以左除法用 `⧵`],
+  [`R*`、`μX : φ`], [`star R`、`μ X, φ`], [`Core.Rel.mu (fun X => φ)`],
+  [`… where e ≜ t`], [Lean 的 `where e := t`], [一个辅助 `@[rel] def`],
+  [`{(a,1 2 3)}`], [`{(a, [1, 2, 3])}`], [关系字面量；元素的对象由期望类型定],
+  [签名 `moves : N A ⟶ P N A`], [`moves : N A ⟶ P (N A)`], [类型变量是文件头的 `variable {A B : Obj}`],
+  [`theorem t if h then s`], [`theorem t (h : …) : s`], [Lean 的假设参数],
+  [`φ : G₁ ⇝ G₂`], [`theorem φLax (R : A ⟶ B) : G₁ R ≫ φ ≤ φ ≫ G₂ R`], [直接写它的含义；*与架构 §8.2 不同*：不再有专门的语句形式],
+)
+
+对象名与 Lean 的记号同名（`ℕ`、`[A]`、`×`、`+`）时同样用 `scoped` 重载，按期望类型 `Obj` 或 `Type` 选。
+
+= 定义：`@[rel] def`
+
+程序文件里每个声明都带 `@[rel]`。定义上它做下表四步；定理上它查陈述与证明的写法（§6）。两者都把名字记进同一张表，之后的项才能用它。
+
+#tbl(c-run, (auto, 1fr), ([步], [做什么]),
+  [1], [Lean elaborate 定义体，得到 `Expr`。],
+  [2], [`@[rel]` 把 `Expr` 读成 `Lang.Expr`。哪个常量是哪个 Rel 名字，由它自己的 `@[rel]` 记下；这是唯一一张表。],
+  [3], [`Expand` 驱动其余步骤，与今天相同：调 `Elab` 得 `Tm`，调 `Tm.gen` 得代码（编号、`GenK`、`GenSound` 检查），登记常量。],
+  [4], [生成 `d.den : ⟦d.body⟧ρ = d`。今天的 `d.rel` 不再存在：定义本身就是那个关系。],
+)
+
+- 「程序与证明一起」不变：步 3、4 任一步失败，定义就不 elaborate。
+- *与架构 §1 不同*：前端 `Parse` → `Elab` 变成 Lean elaborate → `@[rel]` 读取 → `Elab`。`Elab` 的分析（`settleLit`、`numCheck`、`generalise`、单态化）照旧在 `Lang.Expr` 上运行。
+- `Expr` 读一次就译成 `Tm`，之后编译与证明都在 `Tm` 上：`Tm` 只有几十个带对象类型的构造子，Lean 里能写它的含义 `⟦t⟧` 并证明 `GenSound`；`Expr` 是 Lean 的全部语法，在 Lean 里没有可证明的含义。
+- 遗留的重复：对象现在由 Lean 和 `Elab` 各推一次。第二步让 `Elab` 读 `Expr` 里的类型，删掉它自己的推断。
+
+= 其它语句：也是普通 Lean
+
+不加新命令。每条语句写成 Lean 已有的声明，作用由 `@[rel]` 的参数区分（`input`、`output`、`dictionary`、`law`）；词汇 linter 照样管它们。
+
+#tbl(c-syn, (auto, 1fr), ([今天], [Lean]),
+  [`obj Cell = 0…80`], [`@[rel] def Cell : Obj := range 0 80`],
+  [`obj N(A) = [A]`], [`@[rel] def N (A : Obj) : Obj := A.arr`（P10 已这样写）],
+  [`obj F : f64`], [`@[rel] def F : Obj := .atom .f64`],
+  [`obj Job = {AxleF, AxleB}`], [`@[rel] def Job : Obj := elems [AxleF, AxleB]`；元素常量见下],
+  [`schema S = {k : K, …}`], [`@[rel] def S : Obj := schema [k : K, …]`],
+  [`schema S from "dir"`、`obj V from "dir" c`], [`schema% "dir"`、`values% "dir" c`：term elaborator，编译时读磁盘（同 Lean 的 `include_str%`）],
+  [`input t : A ⟶ B from "dir"`], [`@[rel input "dir"] opaque t : A ⟶ B`：证明时值未知，运行时从磁盘读],
+  [`dictionary D : S ⟶ [C]`], [`@[rel dictionary] opaque D : S ⟶ N C`],
+  [`output t to "dir"`], [`@[rel output "dir"] def …`],
+  [`test e = f`、`check`], [`#guard`：编译时算两边并比较],
+  [`print e`], [`#eval e`],
+  [`rel_program X where`], [`namespace X`],
+  [`rel_program X from Y upto n`], [`Y` 里可替换的定义写成参数，变体是以别的实参实例化；pilot 定],
+)
+
+- 有限对象的元素名（`AxleF` 要是常量，字面量 `{(AxleF, 0)}` 才能写）两条路，pilot 定：
+  - `@[rel]` 读 `elems [...]` 的名字，生成 `Job.AxleF`。
+  - Lean `inductive Job | AxleF | AxleB` 加 `deriving` 生成 `Obj` 编码；`Obj.El` 给的是固定类型而非 `Job`，中间要一个双向对应。
+
+= 围栏：`@[rel]` 的检查
+
+- 读每个声明 elaborate 后的陈述与定义体（`Expr`），不读文本。
+- 允许：带 `@[rel]` 的常量（程序与 prelude 的定义、`Tm` 构造子的含义），`≫ ° ⊓ ⊔ ≤ ⊥ ⊤ \ ᶜ Eq`，命题联结词，已通过 linter 的定理。
+- 拒绝：其它常量，例如 `List.map`、`Nat.add`、裸写的 `Lang.lamDen`。报错写出常量名和它在陈述里的位置。
+- 程序文件（模块名在 `Rel.Programs` 下）里没有 `@[rel]` 的声明报错：linter 逐个看文件里的声明，不是只看已标的。
+- 定理的证明只许 AOP 的 calc，`@[rel]` 读证明的语法树检查：
+  - 证明是一个 `calc`，每步 `_ = e := h` 或 `_ ≤ e := h`。
+  - `h` 是带 `@[rel]` 的定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是带 `@[rel]` 的定义（AOP 的 {definition of d}），`h'` 同 `h` 或 `rfl`。
+  - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
+  - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。
+- 基本律（`Rel.Core`、prelude 的律，如 `lamUnionDom`、`upDom_den`）标 `@[rel law]`：证明用任意 Lean tactic，程序文件可以引用，不可以声明。
+- 所有证明的公理照旧只许 `{propext, Quot.sound, Classical.choice}`。
+- calc-only 以后可能放宽。
+
+= 删除与保留
+
+#tbl(c-run, (auto, auto, 1fr), ([文件], [行数], [结果]),
+  [`Grammar.lean`], [635], [删除],
+  [`Embed.lean`], [3091], [匹配器删除（即 PLAN L8）；emitter 先改成下节的生成器，迁移后删除],
+  [`Parse.lean`], [306], [只剩文本前端用的部分删除，pilot 时逐个查使用处],
+  [`Expand.lean`], [1674], [定理检查（`ThmSig`、`theoremChecks`、`citationArgs`）与 `reread` 删除：定理由 Lean 检查；运行部分保留],
+  [`Syntax` `Elab` `TmGen` `GenK` `Tm`], [—], [保留],
+)
+
+= 迁移：生成器，不手写
+
+- 定义、`test`、对象：Expand 已有每个定义的 `Tm`。新写一个打印器 `Tm → Lean` 文本，按 `@[rel]` 那张表反向给名字。
+- 定理：陈述取原来的 Rel 行（它写的是 `dom(Λ(up ∪ 𝟙))`），用同一个打印器打出；证明取 `X'` 行的证明项。
+- 逐个去掉证明里写出的参数（`(A := …)`），文件仍 elaborate 就保留删除。这一步由 Lean 判定，不靠文本规则。
+- 注释按位置带过去（emitter 已有，e22d1c8）。
+- 顺序：先手做 CylinderList（每种语句都有）并量它的 elaboration 时间对比 master，再在全部程序上跑生成器，最后删除 `Grammar.lean` 与匹配器。
+  PLAN 的 M1–M4、L6–L8 由这一项取代。
+
+= pilot 要量的
+
+- 重载记号（`⟨R, S⟩`、`[R, S]`、`ℕ`）的 elaboration 时间，以及是否都按类型选对。
+- 关系字面量里的数按期望类型读成 atom 的值。
+- `d.den` 能否由 `rfl` 证明。
+- `from Y upto n` 的写法。
+- 有限对象元素名的两条路（§5）。
+
+这些由测量决定，不是待定的设计；哪一项推翻上面的记号，再回来问。
