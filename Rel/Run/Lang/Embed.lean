@@ -2823,23 +2823,72 @@ partial def tobj (e : Lean.Expr) : MetaM String := do
   | some ``Rel.Obj.atom, #[t] => if t.isConstOf ``Rel.QAtomicType.i64 then return "Obj.long" else return s!"(Obj.atom {← pp t})"
   | _, _ => return s!"({← pp e})"
 
+/-- `USize.ofNat k` as `k`: the row count a rebuilt column (`Gen.atom`, …) is written with. -/
+def usize? (e : Lean.Expr) : MetaM (Option Nat) :=
+  if e.isAppOfArity ``USize.ofNat 1 then Meta.evalNat e.appArg! else return none
+
+/-- The `n` words of the text `l` of a `Gen.atom` (`Gen.word`: 64 words to a `Nat` chunk). -/
+def words (n l : Lean.Expr) : MetaM (Option (List UInt64)) := do
+  let (some n, some (_, ws)) := (← usize? n, l.listLit?) | return none
+  let some ws := (← ws.mapM Meta.evalNat).allSome | return none
+  return (List.range n).map (Rel.Lang.Gen.word ws)
+
+/-- The rows of a rebuilt column `(Gen.x …)` (`ValsB`) as a literal's side writes them: an atom's word read by `litStr`,
+    `1`'s `()`, a pair's `(a, b)`, an array's cells `[lo, hi)` of its payload; none for a column of any other kind. -/
+partial def rows (c : Lean.Expr) : MetaM (Option (List String)) := do
+  match c.getAppFn.constName?, c.getAppArgs with
+  | some ``Rel.Lang.Gen.atom, #[t, n, l, _] =>
+    let some ws ← words n l | return none
+    some <$> ws.mapM fun w => litStr t (mkNatLit w.toNat)
+  | some ``Rel.Lang.Gen.oneV, #[_, n] => return (← usize? n).map (List.replicate · "()")
+  | some ``Rel.Lang.Gen.pairV, #[_, _, _, _, x, y] =>
+    let (some xs, some ys) := (← rows x, ← rows y) | return none
+    return (xs.zip ys).map fun (a, b) => s!"({a}, {b})"
+  | some ``Rel.Lang.Gen.arrV, #[_, _, _, _, lo, hi, p] =>
+    let (some lo, some hi, some ps) := (← bounds lo, ← bounds hi, ← rows p) | return none
+    return (lo.zip hi).map fun (a, b) => "[" ++ ", ".intercalate ((ps.drop a).take (b - a)) ++ "]"
+  | _, _ => return none
+where
+  bounds (c : Lean.Expr) : MetaM (Option (List Nat)) := do
+    let #[_, n, l, _] := c.getAppArgs | return none
+    return (← words n l).map (·.map UInt64.toNat)
+
 /-- A literal `(Gen.relV A B n keys vals).1` as its pairs `{(k, v), …}`. -/
 def tlit (R : Lean.Expr) : MetaM (Option String) := do
   let R ← Meta.whnfR R
   let R := if R.isProj then R.projExpr! else if R.getAppNumArgs > 0 then R.appArg! else R
-  let col (c : Lean.Expr) : MetaM (Option (List String)) := do
-    match c.getAppFn.constName?, c.getAppArgs with
-    | some ``Rel.Lang.Gen.atom, #[t, _, l, _] => match l.listLit? with
-      | some (_, xs) => some <$> xs.mapM (litStr t)
-      | none => return none
-    | _, _ => return none
   match R.getAppFn.constName?, R.getAppArgs with
   | some ``Rel.Lang.Gen.relV, #[_, _, _, k, v] =>
-    let some vs ← col v | return none
-    let ks ← if k.isAppOf ``Rel.Lang.Gen.oneV then pure (vs.map fun _ => "()") else
-      let some ks ← col k | return none
-      pure ks
+    let (some ks, some vs) := (← rows k, ← rows v) | return none
     return some ("{" ++ ", ".intercalate ((ks.zip vs).map fun (a, b) => s!"({a}, {b})") ++ "}")
+  | _, _ => return none
+
+/-- `range lo hi` where the `i64` values `vs` are the run `lo, lo + 1, …, hi`: the coreflexive `uni` of them is. -/
+def run? (vs : List UInt64) : Option String :=
+  let is := vs.map (·.toInt64.toInt)
+  let arg (i : Int) := if i < 0 then s!"({i})" else toString i
+  match is with
+  | lo :: _ => if is == (List.range is.length).map (lo + ·) then some s!"(range {arg lo} {arg (lo + is.length - 1)})" else none
+  | [] => none
+
+/-- The universe `uni U` as the word of its coreflexive: an `i64` column holding a run is `range lo hi` (an object
+    `lo…hi` as its source declares it), a band `1 + t` column `[N ≫ inl, V ≫ inr]`, `N` `𝟙` where a row is null and `V`
+    the run of the others; none for any other column (`1`'s one row is `uni_one`'s). -/
+def univ (U : Lean.Expr) : MetaM (Option String) := do
+  let U := if U.isProj then U.projExpr! else if U.isAppOfArity ``Prod.fst 3 then U.appArg! else U
+  match U.getAppFn.constName?, U.getAppArgs with
+  | some ``Rel.Lang.Gen.atom, #[t, n, l, _] =>
+    unless t.isConstOf ``Rel.QAtomicType.i64 do return none
+    return (← words n l).bind run?
+  | some ``Rel.Lang.Gen.optV, #[_, _, _, t, _, n, l, nl, _] =>
+    unless t.isConstOf ``Rel.QAtomicType.i64 do return none
+    let (some ws, some k) := (← words n l, ← usize? n) | return none
+    let some (_, nl) := nl.listLit? | return none
+    let some nl := (← nl.mapM Meta.evalNat).allSome | return none
+    let nul (i : Nat) := (Rel.Lang.Gen.word nl (i / 64) >>> (i % 64).toUInt64) &&& 1 == 1
+    let vs := ((List.range k).zip ws).filterMap fun (i, w) => if nul i then none else some w
+    let v := if vs.isEmpty then some "⊥" else run? vs
+    return v.map fun v => s!"[{if (List.range k).any nul then "𝟙" else "⊥"} ≫ inl, {v} ≫ inr]"
   | _, _ => return none
 
 /-- `f x₁ … xₙ` of nested `Tm.arg`s: the head and its arguments. -/
@@ -2861,7 +2910,9 @@ partial def tm (id : String → String) (defs : List Name) (vs : List (Nat × St
   | ``Rel.Lang.Tm.val, #[_, _, R] => match ← tlit R with
     | some s => ann s
     | none => return no s!"value {← pp R}"
-  | ``Rel.Lang.Tm.uni, #[_, _, U] => ann s!"(uni {← withOptions (pp.proofs.set · true) (pp U)})"
+  | ``Rel.Lang.Tm.uni, #[_, _, U] => match ← univ U with
+    | some s => ann s
+    | none => ann s!"(uni {← withOptions (pp.proofs.set · true) (pp U)})"
   | ``Rel.Lang.Tm.zero, _ => ann "⊥"
   | ``Rel.Lang.Tm.id, _ => ann "𝟙"
   | ``Rel.Lang.Tm.top, #[_, _, V] => return s!"({← ann "⊤"} ≫ {← go V})"
@@ -3010,12 +3061,17 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     (if hide.isEmpty then "" else s!" hiding {" ".intercalate (hide.map id)}") ++ "\n\n"
   for d in prog do
     match d with
-    | .obj _ x (.num _) => out := out ++ s!"@[rel] abbrev {id x} : Obj := Obj.long\n\n"
     | .obj _ x (.alias o) => out := out ++ s!"@[rel] abbrev {id x} : Obj := {obj o}\n\n"
     -- a parametric object is no declaration: `tobj` prints each use as the elaborated object (`F(A,X)` as `A + (A × X)`)
     | .obj _ _ (.pf ..) => pure ()
     -- an object the printer already names by a builtin (`1` is `Obj.one`) is no declaration of its own
-    | .obj _ x _ => unless obj (.name {} x) != id x do out := out ++ s!"@[rel] abbrev {id x} : Obj := {no "object declaration"}\n\n"
+    | .obj _ x (.schema ..) => out := out ++ s!"@[rel] abbrev {id x} : Obj := {no "schema object"}\n\n"
+    -- every other object as the elaborator stores it (`objInfo`: `0…40` is `Obj.long`, one element `Obj.one`)
+    | .obj _ x d => unless obj (.name {} x) != id x do
+      let o ← match ← (Rel.Lang.objInfo {} x d).run with
+        | .ok i => tobj (toExpr i.obj)
+        | .error _ => pure (no s!"object declaration {x}")
+      out := out ++ s!"@[rel] abbrev {id x} : Obj := {o}\n\n"
     -- from its elaborated term where it has one (`c.den`), else as written
     | .defn _ x ps (.rel e) (some (a, b)) =>
       let c := Parse.constOf n x
