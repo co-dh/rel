@@ -98,19 +98,25 @@ impl CEnc {
             EncPack { nb, base, width: w, step: self.step(), res: sl_mut(res, (if whole { 1usize << c.lg() } else { nb } * w as usize).div_ceil(8)) }
         }
     }
-    /// Block `b` packed in the meta pass, into `st`: its full residual room (`Meta::offsets`' share, zeroed, as
-    /// `coc_enc_layout` zeroes a short last block's).
+    /// Block `b` packed in the meta pass, into `st`: its full residual room (`Meta::offsets`' share; the bytes past
+    /// the packed residuals zeroed, as `coc_enc_layout` zeroes a short last block's).
     /// The answer is the `pack` of `move_blk` and `Scatter::write`, which reads the block's width when it is called, so it
     /// is called after block `b`'s meta step.
     /// `None` where the allocator has not got the block's room: the error is left in `st.err` and the block writes nothing.
     unsafe fn stage<'a>(&'a self, b: usize, nb: usize, st: &'a mut Staged) -> impl FnOnce(bool) -> Option<EncPack<'a>> + 'a {
         move |whole| unsafe {
             let w = *self.c.width.add(b) & crate::coc::WIDTH_MASK;
-            *st = match crate::pod::zeros::<u8>("Sink", "a staged block's residuals", (1usize << self.c.lg()) * w as usize / 8) {
+            let room = (1usize << self.c.lg()) * w as usize / 8;
+            *st = match crate::pod::try_uninit::<u8>("Sink", "a staged block's residuals", room) {
                 Ok(res) => Staged { res, err: None },
                 Err(e) => Staged { err: Some(e), ..Staged::default() },
             };
             if st.err.is_some() { return None }
+            // a test build poisons the room, so a byte no packer writes shows in the answer instead of reading as 0
+            #[cfg(test)] st.res.fill(0xA5);
+            // every packer writes the first ⌈nb·w/8⌉ bytes whole (`pack_block`, `res_pack`'s masked stores, `bits_blk`), and
+            // `move_pack` the whole room: only a short block's rest is zeroed, where zeroing every room cost a memset a block
+            st.res[if whole { room } else { (nb * w as usize).div_ceil(8).min(room) }..].fill(0);
             Some(self.pack_at(b, nb, whole, st.res.as_mut_ptr()))
         }
     }
