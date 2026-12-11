@@ -2695,22 +2695,26 @@ private def commentAbove (row : Syntax) : Option (String.Pos.Raw × String.Pos.R
 proved by `X'`'s own proof (form B: its statement is `X'`'s up to unfolding), one without by `n.X.rel`. -/
 
 namespace LeanOut
+section
+variable (tk : String → Bool)
 
 /-- `n` as a Lean identifier, `«»`-quoted where it is no plain one. -/
-def id (n : String) : String := (Name.mkSimple n).toString
+def id (n : String) : String := (Name.mkSimple n).toStringWithToken (isToken := tk)
 
 /-- A construct with no Lean form yet: an unknown identifier naming it, so the emitted module fails at that row. -/
 def no (what : String) : String := s!"«no Lean form: {what}»"
 
 partial def obj : OExp → String
   | .name _ "1" => "Obj.one"
-  | .name _ n | .var _ n => id n
+  | .name _ n | .var _ n => id tk n
   | .prod a b => s!"({obj a} × {obj b})"
   | .sum a b => s!"({obj a} + {obj b})"
   | .list a => s!"({obj a}).L"
   | .set a => s!"({obj a}).P"
   | .nonEmpty a => s!"({obj a}).nonEmpty"
-  | .app _ n as => s!"({id n} {" ".intercalate (as.map obj)})"
+  -- `P(A)` is the power object, as `Elab.oty` reads it; any other head a declared parametric object
+  | .app _ "P" [a] => s!"({obj a}).P"
+  | .app _ n as => s!"({id tk n} {" ".intercalate (as.map obj)})"
   | .each .. => no "each object"
   | .fix .. => no "fix object"
 
@@ -2724,21 +2728,21 @@ partial def vars : OExp → List String
 
 partial def tup : Tup → String
   | .leaf "∗" => "()"
-  | .leaf w => if w.toInt?.isSome then w else id w
+  | .leaf w => if w.toInt?.isSome then w else id tk w
   | .pair a b => s!"({tup a}, {tup b})"
   | .arr ts => s!"[{", ".intercalate (ts.map tup)}]"
   | .set _ => no "set literal"
 
 /-- The Lean term of `e`: each operator the `Rel.Prog` law named by its word (`Compile.rel` reads it back). -/
 partial def rel : Expr → String
-  | .name _ n => id n
+  | .name _ n => id tk n
   | .op _ o _ as =>
     let w := match o with
       | .id => "𝟙" | .zero => "⊥" | .top => "⊤" | .mem => "∋" | .lam => "Λ" | .map => "L"
-      | .leq => "(leq 𝟙)" | .succ => "(succ 𝟙)" | .index i => s!"(«at» {i})"
-      | o => id o.sym
+      | .leq => "(leq 𝟙)" | .lt => "(«<» 𝟙)" | .succ => "(succ 𝟙)" | .index i => s!"(«at» {i})"
+      | o => id tk o.sym
     if as.isEmpty then w else s!"({w} {" ".intercalate (as.map rel)})"
-  | .app _ n as => s!"({id n} {" ".intercalate (as.map rel)})"
+  | .app _ n as => s!"({id tk n} {" ".intercalate (as.map rel)})"
   | .comp a b => s!"({rel a} ≫ {rel b})"
   | .bin _ o a b => match o with
     | .meet => s!"({rel a} ⊓ {rel b})"
@@ -2748,33 +2752,35 @@ partial def rel : Expr → String
     | .ldiv => s!"(Core.Rel.ldiv {rel a} {rel b})"
     | .prod => s!"({rel a} × {rel b})"
     | .symDiv => no "÷"
-  | .inf _ n a b => s!"({id n} {rel a} {rel b})"
+  | .inf _ n a b => s!"({id tk n} {rel a} {rel b})"
   | .conv _ a => s!"({rel a})°"
   | .compl _ a => s!"({rel a})ᶜ"
   | .pair _ a b => s!"⟨{rel a}, {rel b}⟩"
   | .junc _ a b => s!"[{rel a}, {rel b}]"
   | .fold _ r (.junc _ e s) => s!"⦇{rel e}, {rel s}⦈" ++ (if r then "ʳ" else "")
   | .fold _ r s => if r then no "right fold of one relation" else s!"⦇{rel s}⦈"
-  | .lit _ ps _ => "{" ++ ", ".intercalate (ps.map fun (a, v) => s!"({tup a}, {tup v})") ++ "}"
-  | .fix _ true x b => s!"(Core.Rel.mu fun {id x} => {rel b})"
+  | .lit _ ps _ => "{" ++ ", ".intercalate (ps.map fun (a, v) => s!"({tup tk a}, {tup tk v})") ++ "}"
+  | .fix _ true x b => s!"(Core.Rel.mu fun {id tk x} => {rel b})"
   | .fix _ false _ _ => no "ν"
-  | .whr _ x e b => s!"(let {id x} := {rel e}; {rel b})"
+  | .whr _ x e b => s!"(let {id tk x} := {rel e}; {rel b})"
   | .col .. => no "column"
   | .each .. => no "each"
 
 /-- `{A B : Obj}` for the object variables of `os`. -/
 def objs (os : List OExp) : String :=
   let vs := (os.flatMap vars).eraseDups
-  if vs.isEmpty then "" else " {" ++ " ".intercalate (vs.map id) ++ " : Obj}"
+  if vs.isEmpty then "" else " {" ++ " ".intercalate (vs.map (id tk)) ++ " : Obj}"
 
 def params (ps : List Param) : String := String.join <| ps.map fun p => match p.ty with
-  | some (a, b) => s!" ({id p.name} : {obj a} ⟶ {obj b})"
-  | none => s!" ({id p.name} : {no "untyped parameter"})"
+  | some (a, b) => s!" ({id tk p.name} : {obj tk a} ⟶ {obj tk b})"
+  | none => s!" ({id tk p.name} : {no "untyped parameter"})"
+
+end
 
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
 
 /-- `l` with each identifier naming a declaration of `n` as the emitted module names it: `X'` and `n.X.rel` are `X`. -/
-def rename (n : Name) (own : List String) (l : Syntax) : Syntax :=
+def rename (id : String → String) (n : Name) (own : List String) (l : Syntax) : Syntax :=
   Id.run <| l.replaceM fun
     | .ident info _ v pre => pure <|
       let x? : Option String := match v with
@@ -2784,12 +2790,27 @@ def rename (n : Name) (own : List String) (l : Syntax) : Syntax :=
       x?.map fun x => .ident info (id x).toRawSubstring (.mkSimple x) pre
     | _ => pure none
 
+/-- `s` with each notation of a scope in `xs` expanded to its macro, so that it reads where that scope is not open. -/
+partial def expand (xs : List Name) (s : Syntax) : TermElabM Syntax :=
+  s.replaceM fun t => do
+    unless xs.any (·.isPrefixOf t.getKind) do return none
+    match ← liftMacroM (expandMacro? t) with
+    | some t' => some <$> expand xs t'
+    | none => pure none
+
 /-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
-def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : CoreM String := do
+def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : TermElabM String := do
   let env ← getEnv
+  let tk (s : String) := ((Parser.getTokenTable env).find? s).isSome
+  let id := id tk; let obj := obj tk; let rel := rel tk; let objs := objs tk; let params := params tk
   let own := prog.filterMap fun | .defn _ x .. | .«theorem» _ x .. | .obj _ x _ => some x | _ => none
   let hide := own.filter fun x => env.contains (`Rel.Prog ++ .mkSimple x)
   let opens := os.filterMap fun | .simple ns [] => some s!"open {ns}\n" | _ => none
+  -- the `lean theorem` rows were read with the active scopes' notation (`open scoped` leaves no `OpenDecl`); one the
+  -- module does not open (`Rel.Core.Rel`'s `𝟙 α`, clashing with `Rel.Prog`'s) is expanded to its macro
+  let opened := `Rel :: `Rel.Prog :: os.filterMap fun | .simple ns [] => some ns | _ => none
+  let xs := (match (Parser.parserExtension.ext.getState env).stateStack with
+    | top :: _ => top.activeScopes.toList | [] => []).filter (!opened.contains ·)
   let mut out := s!"import Rel.Lang.Hom\nimport {mod}\n\n/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
     s!"namespace {n}Lean\n{String.join opens}open Rel Rel.Prog" ++
     (if hide.isEmpty then "" else s!" hiding {" ".intercalate (hide.map id)}") ++ "\n\n"
@@ -2797,7 +2818,8 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     match d with
     | .obj _ x (.num _) => out := out ++ s!"@[rel] abbrev {id x} : Obj := Obj.long\n\n"
     | .obj _ x (.alias o) => out := out ++ s!"@[rel] abbrev {id x} : Obj := {obj o}\n\n"
-    | .obj _ x _ => out := out ++ s!"@[rel] abbrev {id x} : Obj := {no "object declaration"}\n\n"
+    -- an object the printer already names by a builtin (`1` is `Obj.one`) is no declaration of its own
+    | .obj _ x _ => unless obj (.name {} x) != id x do out := out ++ s!"@[rel] abbrev {id x} : Obj := {no "object declaration"}\n\n"
     | .defn _ x ps (.rel e) (some (a, b)) =>
       out := out ++ s!"@[rel] def {id x}{objs (pobjs ps ++ [a, b])}{params ps} : {obj a} ⟶ {obj b} :=\n  {rel e}\n\n"
     | .defn _ x ps (.test e f) _ =>
@@ -2811,11 +2833,16 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
       let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"h{i}")
       let pf ← match leans.find? (·[1][1][1][0].getId == Name.mkSimple s!"{t}'") with
         | some l =>
-          let th := rename n own l[1][1]
+          -- a macro's identifiers carry its scopes, which no reader of the text resolves
+          let th := Id.run <| (← expand xs (rename id n own l[1][1])).replaceM fun
+            | .ident i r v p => pure <| if v.hasMacroScopes then some (.ident i r v.eraseMacroScopes p) else none
+            | _ => pure none
           let bs := th[2][0].reprint.getD ""
-          let ty := th[2][1][1].reprint.getD ""
-          let body := th[3][1].reprint.getD ""
-          pure s!"(fun {bs.trimAscii.toString} => (show {ty.trimAscii.toString} from\n    {body.trimAscii.toString})) {args}"
+          -- without the source positions the formatter lays a `by` block out itself, not glued to the old columns
+          let pp (s : Syntax) := PrettyPrinter.ppTerm ⟨s.rewriteBottomUp (·.setInfo .none)⟩
+          let ty ← pp th[2][1][1]
+          let body ← pp th[3][1]
+          pure s!"(fun {bs.trimAscii.toString} => (show {ty.pretty} from\n    {(Format.nest 4 body).pretty})) {args}"
         | none => pure s!"{n}.{id t}.rel {args}"
       out := out ++ s!"@[rel den] theorem {id t}{objs (pobjs ps)}{params ps}{String.join hyps} :\n    {rel e} {rl} {rel f} :=\n  {pf}\n\n"
     | _ => pure ()
@@ -3166,7 +3193,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     liftTermElabM (genRels n os prog r)
     if let (some e, some dir) := (emit, emitDir) then
       let path : System.FilePath := dir / s!"{n.components.getLast?.getD n}Lean.lean"
-      IO.FS.writeFile path (← liftCoreM (LeanOut.module n (← getMainModule) os leans prog))
+      IO.FS.writeFile path (← liftTermElabM (LeanOut.module n (← getMainModule) os leans prog))
       emitPatches stx n ns os leans prog (← e.get) dir
   let obligations ← pending.elim (pure #[]) (·.get)
   if obligations.isEmpty then

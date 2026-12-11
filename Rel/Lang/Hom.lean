@@ -51,12 +51,15 @@ variable {A B C D : Obj}
 /-- `succ` at `A` given its universe `U` (`succOn`), read as `≤` reads its universe. -/
 @[rel law] def succ (U : A ⟶ A) : A ⟶ A := U ≫ succOn A ≫ U
 @[rel law] def plus : A × A ⟶ A := stepOn Kernel.Ew.add A
+@[rel law] def minus : A × A ⟶ A := stepOn Kernel.Ew.sub A
 /-- `obj X = lo…hi` is the object `Obj.long` (`Expand.objInfo` gives a range no atom of its own) with this universe,
     the coreflexive on `lo…hi`: what the rows bounded by a universe (`≤(X,X)`) read. -/
 @[rel law] def range (lo hi : Int) : Obj.long ⟶ Obj.long := Core.Rel.corefl fun a => lo ≤ a.toInt ∧ a.toInt ≤ hi
 /-- `≤(A,A)`: the row `cmpRelRow false` given the universe `U` of `A` (`Prim.den_cmpRelRow`); `𝟙` for an unbounded
     `obj X`. -/
 @[rel law] def leq (U : A ⟶ A) : A ⟶ A := ordRelDen false A U
+/-- `<(A,A)`: as `leq`, strict. -/
+@[rel law] def «<» (U : A ⟶ A) : A ⟶ A := ordRelDen true A U
 /-- `at(i)`: the `i`-th member. -/
 @[rel law] def «at» (i : Nat) : A.L ⟶ A := fun l a => l[i]? = some a
 

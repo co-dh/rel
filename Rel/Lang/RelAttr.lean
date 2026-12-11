@@ -28,7 +28,7 @@ initialize denExt : SimplePersistentEnvExtension Name NameSet ←
 /-- The operators and connectives a Rel term uses besides `@[rel]` constants (§6). -/
 def coreVocab : List Name :=
   [``Relation.Comp, ``flip, ``Eq, ``LE.le, ``Min.min, ``Max.max, ``Bot.bot, ``Top.top, ``SDiff.sdiff, ``Compl.compl,
-   ``HAdd.hAdd, ``And, ``Or, ``Not, ``Iff]
+   ``HAdd.hAdd, ``And, ``Or, ``Not, ``Iff, ``_root_.Rel]
 
 /-- The constants of `e` outside `ok`. An instance argument is skipped by its binder, not by its name: it is
     chosen by the type, which is itself read. -/
