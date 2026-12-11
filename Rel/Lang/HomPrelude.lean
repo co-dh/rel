@@ -67,4 +67,30 @@ attribute [rel law] OfNat.ofNat List.cons List.nil Int64 Nat
 @[rel law] theorem lamUnionDom (R S : A ⟶ B) (h1 : dom (Λ R) = 𝟙) (h2 : dom (Λ S) = 𝟙) : dom (Λ (R ⊔ S)) = 𝟙 := by
   rel_step [dom, Λ] (prelude.lamUnionDom.rel (A := A) (B := B) R S (by rel_step [dom, Λ] h1) (by rel_step [dom, Λ] h2))
 
+-- group A laws
+@[rel law] theorem upLax (R : A ⟶ B) : L R ≫ up ≤ up ≫ L R := listFix.upLax.rel R
+@[rel law] theorem downLax (R : A ⟶ B) : L R ≫ down ≤ down ≫ L R := listFix.downLax' R
+@[rel law] theorem idComm (R : A ⟶ B) : R ≫ 𝟙 = 𝟙 ≫ R := by rel_step [] (prelude.idComm.rel R)
+@[rel law] theorem unionSlides {A' B' : Obj} (G : A ⟶ A') (H : B ⟶ B') (φ₁ φ₂ : A' ⟶ B') (ψ₁ ψ₂ : A ⟶ B)
+    (h1 : G ≫ φ₁ ≤ ψ₁ ≫ H) (h2 : G ≫ φ₂ ≤ ψ₂ ≫ H) : G ≫ (φ₁ ⊔ φ₂) ≤ (ψ₁ ⊔ ψ₂) ≫ H :=
+  aopA5_7.unionSlides.rel G H φ₁ φ₂ ψ₁ ψ₂ h1 h2
+@[rel law] theorem Lconv (R : A ⟶ B) : (L R)° = L R° := listFix.Lconv.rel R
+/-- `Λ` is lax natural: `G Λ(φ) ⊑ Λ(ψ) P(H)` when `Λ(ψ)` is total and `G φ ⊑ ψ H`, `G° ψ ⊑ φ H°`. -/
+@[rel law] theorem lamLax {E : Obj} (G : D ⟶ A) (φ : A ⟶ B) (ψ : D ⟶ E) (H : E ⟶ B) (h0 : dom (Λ ψ) = 𝟙)
+    (h1 : G ≫ φ ≤ ψ ≫ H) (h2 : G° ≫ ψ ≤ φ ≫ H°) : G ≫ Λ φ ≤ Λ ψ ≫ P H := by
+  rel_step [Λ, P] (prelude.lamLax.rel G φ ψ H (by rel_step [dom, Λ] h0) h1 h2)
+@[rel law] theorem memLax (R : A ⟶ B) : L R ≫ ∋ ≤ ∋ ≫ R := prelude.memLax.rel R
+@[rel law] theorem memLaxConv (R : A ⟶ B) : (L R)° ≫ ∋ ≤ ∋ ≫ R° := prelude.memLaxConv.rel R
+@[rel law] theorem lamListMemDom : dom (Λ (∋ : A.L ⟶ A)) = 𝟙 := by
+  rel_step [dom, Λ, prelude.setify.rel] (prelude.lamListMemDom.rel («lamListMemDom#0» := A))
+@[rel law] theorem juncComp (R : A ⟶ C) (S : B ⟶ C) (T : C ⟶ D) : [R, S] ≫ T = [R ≫ T, S ≫ T] :=
+  listFix.juncComp.rel R S T
+@[rel law] theorem inlJunc (R : A ⟶ C) (S : B ⟶ C) : inl ≫ [R, S] = R := listFix.inlJunc.rel R S
+@[rel law] theorem inrJunc (R : A ⟶ C) (S : B ⟶ C) : inr ≫ [R, S] = S := listFix.inrJunc.rel R S
+@[rel law] theorem Fcomp (R : A ⟶ B) (S : B ⟶ C) : L R ≫ L S = L (R ≫ S) := listFix.Fcomp.rel R S
+@[rel law] theorem Lid : L (𝟙 : A ⟶ A) = 𝟙 := listFix.Lid.rel
+/-- `F(R,S)` is the sum map `[R inl, (R×S) inr]` -/
+@[rel law] theorem Fjunc (R : A ⟶ B) (S : C ⟶ D) : F R S = [R ≫ inl, (R × S) ≫ inr] := rfl
+@[rel law] theorem zipLax2 (R : A ⟶ B) (S : C ⟶ D) : (L R × L S) ≫ zip ≤ zip ≫ L (R × S) := listFix.zipLax2.rel R S
+
 end Rel.Prog
