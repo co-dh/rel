@@ -758,6 +758,7 @@ def cast : RowCode := ⟨"$", fun σ => (σ₁ σ, σ₂ σ)⟩
 def ymd : RowCode := ⟨"ymd", fun σ => (.arr (σ₁ σ), σ₂ σ)⟩
 def foldI : RowCode := ⟨"foldI", fun σ => (.prod (σ₁ σ) (.arr (σ.getD 2 .long)), σ₂ σ)⟩
 def dom : RowCode := ⟨"dom", fun σ => (σ₁ σ, σ₁ σ)⟩
+def pull : RowCode := ⟨"pull", fun σ => (σ₁ σ, σ₁ σ)⟩
 def ran : RowCode := ⟨"ran", fun σ => (σ₂ σ, σ₂ σ)⟩
 def nil : RowCode := ⟨"nil", fun σ => (σ₁ σ, .arr (σ₂ σ))⟩
 def est : RowCode := ⟨"est", fun σ => (.arr (σ₁ σ), σ₁ σ)⟩
@@ -965,6 +966,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    -- the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`, its body as `Tm.den` reads the definition's `μ`
    ⟨star, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ∘r X⟩,
    ⟨dom, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T ∘r T°⟩,
+   -- `pull(f, Q) = dom(f Q)`
+   ⟨pull, fun σ => Sem.two (X := σ₁ σ) (Y := σ₂ σ) (X₂ := σ₂ σ) (Y₂ := σ₂ σ) fun f Q => 𝟙 _ ⊓ (f ∘r Q) ∘r (f ∘r Q)°⟩,
    ⟨ran, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T° ∘r T°°⟩,
    ⟨nil, fun _ _ => nilDen⟩,
    ⟨est, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) estDen⟩,
@@ -1091,6 +1094,18 @@ theorem Prim.den_domRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
+
+/-- `pullRow` at `A ⟶ A` given `f : A ⟶ B`, `Q : B ⟶ B` means `dom(f Q)`. -/
+theorem Prim.den_pullRow {A B : Obj} (f : _root_.Rel (Obj.El A) (Obj.El B)) (Q : _root_.Rel (Obj.El B) (Obj.El B)) :
+    Prim.den pullRow A A [⟨A, B, f⟩, ⟨B, B, Q⟩] = 𝟙 _ ⊓ (f ∘r Q) ∘r (f ∘r Q)° := by
+  have ho : pullRow.objs A A [(A, B), (B, B)] = some [A, B] := by
+    simp [Prim.objs, Option.orElse, pullRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == pullRow.sym) = some ⟨RowCode.pull, fun σ =>
+      Sem.two (X := σ₁ σ) (Y := σ₂ σ) (X₂ := σ₂ σ) (Y₂ := σ₂ σ) fun f Q => 𝟙 _ ⊓ (f ∘r Q) ∘r (f ∘r Q)°⟩ := rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.two]; exact dif_pos ⟨rfl, rfl, rfl, rfl⟩
 
 /-- `dom(𝟙) = 𝟙`, at the row as a variable equal to `domRow` (a quoted row is a `Prim.mk` literal): with
     `Core.Rel.rpair_fst_snd` and `inl_inr_union` it drops the guard `dom(F(𝟙,…,𝟙))` a call's converse operand reads.
@@ -1679,6 +1694,12 @@ theorem rowDens_mono : ∀ e ∈ rowDens, (Prim.find? e.1.sym).any (·.mono) = t
   · dsimp only; refine Sem.one_mono (fun hT => Core.Rel.mu_mono fun _ => fun _ _ hm => ?_) h
     exact hm.elim .inl fun ⟨b, hb, hx⟩ => .inr ⟨b, hT _ _ hb, hx⟩
   -- `dom`, `ran`: `𝟙 ∩ T T°`, `𝟙 ∩ T° T` grow with `T`; `est`: a larger test refutes fewer elements
+  -- `pull`: `𝟙 ∩ (f Q)(f Q)°` grows with `f` and `Q`
+  all_goals first
+    | (dsimp only; exact Sem.two_mono (fun hT hU _ _ hm => by
+        obtain ⟨he, y, ⟨z, h1, h2⟩, ⟨z', h3, h4⟩⟩ := hm
+        exact ⟨he, y, ⟨z, hT _ _ h1, hU _ _ h2⟩, ⟨z', hT _ _ h3, hU _ _ h4⟩⟩) h)
+    | skip
   all_goals
     dsimp only; refine Sem.one_mono (fun hT => fun _ _ hm => ?_) h
     first

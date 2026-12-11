@@ -19,7 +19,7 @@ fn kseen(n: usize, es: B) -> Result<O, String> {
         ks.push(k);
         (i, l) = (i + 1, l.field(1));
     }
-    let (k, g, f) = seen::blocks(&ks[..pre.unwrap_or(ks.len())], n, pre.is_some())?;
+    let (k, g, f) = seen::blocks(crate::c::pool(), &ks[..pre.unwrap_or(ks.len())], n, pre.is_some())?;
     Ok(ctor(0, [nat(k), ctor(0, [g, f], &[])], &[]))
 }
 

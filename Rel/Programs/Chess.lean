@@ -28,18 +28,18 @@ rel_program chess where
     S₁ : Sq ⟶ Sq ≜ {(6,6),(7,7),(8,8)}           -- black pawn rank
 
     e(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ 𝟙 − dom(on)       -- the empty squares
-    k(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ dom(on{(k,k)})    -- the black king's square
-    f(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ 𝟙 − dom(on{(p,p),(n,n),(b,b),(r,r),(q,q),(k,k)})   -- the squares with no black piece
+    k(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ pull(on, {(k,k)})    -- the black king's square
+    f(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ 𝟙 − pull(on, {(p,p),(n,n),(b,b),(r,r),(q,q),(k,k)})   -- the squares with no black piece
 
     r(s : Sq ⟶ Sq, D : Sq ⟶ Sq, V : Sq ⟶ Sq) : Sq ⟶ Sq ≜ sD (VD)*   -- s's ray along D, on through V to the first square off V
     ρ(s : Sq ⟶ Sq, d : Sq ⟶ Sq, V : Sq ⟶ Sq) : Sq ⟶ Sq ≜ r(s,→,V) ∪ r(s,←,V) ∪ r(s,↑,V) ∪ r(s,↓,V) ∪ r(d,↗,V) ∪ r(d,↖,V) ∪ r(d,↘,V) ∪ r(d,↙,V)   -- the rays of the orthogonal sliders s and the diagonal d
     p(t : Sq ⟶ Sq, S : Sq ⟶ Sq, X : Sq ⟶ Sq, e : Sq ⟶ Sq, c : Sq ⟶ Sq) : Sq ⟶ Sq ≜ te ∪ (Stete) ∪ (Xc)   -- pawn moves: forward onto e, two from S across e, diagonally onto c
-    q(s : Sq ⟶ Sq, D : Sq ⟶ Sq, e : Sq ⟶ Sq, k : Sq ⟶ Sq) : Sq ⟶ Sq ≜ s (De)* D dom((De)* Dk)   -- a slider of s to each square between it and k along D
+    q(s : Sq ⟶ Sq, D : Sq ⟶ Sq, e : Sq ⟶ Sq, k : Sq ⟶ Sq) : Sq ⟶ Sq ≜ s (De)* D pull((De)* D, k)   -- a slider of s to each square between it and k along D
 
-    W(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ ρ(s, d, e(on) ∪ k(on)) ∪ (dom(on{(N,N)})N) ∪ (dom(on{(P,P)})X₀) ∪ (dom(on{(K,K)})K) where s ≜ dom(on{(R,R),(Q,Q)}), d ≜ dom(on{(B,B),(Q,Q)})   -- the squares white attacks
-    B(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ ρ(dom(on{(r,r),(q,q)}), dom(on{(b,b),(q,q)}), ε) ∪ (dom(on{(n,n)})N) f(on) ∪ (dom(on{(p,p)})p(↓,S₁,X₁,ε,dom(on{(P,P),(N,N),(B,B),(R,R),(Q,Q),(K,K)}))) where ε ≜ e(on)   -- black's moves but the king's
-    Pin(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ q(s,→,ε,κ) ∪ q(s,←,ε,κ) ∪ q(s,↑,ε,κ) ∪ q(s,↓,ε,κ) ∪ q(d,↗,ε,κ) ∪ q(d,↖,ε,κ) ∪ q(d,↘,ε,κ) ∪ q(d,↙,ε,κ) where s ≜ dom(on{(R,R),(Q,Q)}), d ≜ dom(on{(B,B),(Q,Q)}), ε ≜ e(on), κ ≜ k(on)   -- the pinned squares
-    M(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ ρ(s, d, ε) ∪ (dom(on{(N,N)})N) ∪ (dom(on{(K,K)})K) (𝟙 − dom(on{(P,P),(N,N),(B,B),(R,R),(Q,Q),(K,K),(k,k)})) ∪ (dom(on{(P,P)})p(↑,S₀,X₀,ε,dom(on{(p,p),(n,n),(b,b),(r,r),(q,q)}))) where s ≜ dom(on{(R,R),(Q,Q)}), d ≜ dom(on{(B,B),(Q,Q)}), ε ≜ e(on)   -- white's moves
+    W(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ ρ(s, d, e(on) ∪ k(on)) ∪ (pull(on, {(N,N)})N) ∪ (pull(on, {(P,P)})X₀) ∪ (pull(on, {(K,K)})K) where s ≜ pull(on, {(R,R),(Q,Q)}), d ≜ pull(on, {(B,B),(Q,Q)})   -- the squares white attacks
+    B(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ ρ(pull(on, {(r,r),(q,q)}), pull(on, {(b,b),(q,q)}), ε) ∪ (pull(on, {(n,n)})N) f(on) ∪ (pull(on, {(p,p)})p(↓,S₁,X₁,ε,pull(on, {(P,P),(N,N),(B,B),(R,R),(Q,Q),(K,K)}))) where ε ≜ e(on)   -- black's moves but the king's
+    Pin(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ q(s,→,ε,κ) ∪ q(s,←,ε,κ) ∪ q(s,↑,ε,κ) ∪ q(s,↓,ε,κ) ∪ q(d,↗,ε,κ) ∪ q(d,↖,ε,κ) ∪ q(d,↘,ε,κ) ∪ q(d,↙,ε,κ) where s ≜ pull(on, {(R,R),(Q,Q)}), d ≜ pull(on, {(B,B),(Q,Q)}), ε ≜ e(on), κ ≜ k(on)   -- the pinned squares
+    M(on : Sq ⟶ Pc) : Sq ⟶ Sq ≜ ρ(s, d, ε) ∪ (pull(on, {(N,N)})N) ∪ (pull(on, {(K,K)})K) (𝟙 − pull(on, {(P,P),(N,N),(B,B),(R,R),(Q,Q),(K,K),(k,k)})) ∪ (pull(on, {(P,P)})p(↑,S₀,X₀,ε,pull(on, {(p,p),(n,n),(b,b),(r,r),(q,q)}))) where s ≜ pull(on, {(R,R),(Q,Q)}), d ≜ pull(on, {(B,B),(Q,Q)}), ε ≜ e(on)   -- white's moves
 
     a(k : Sq ⟶ Sq, f : Sq ⟶ Sq, W : Sq ⟶ Sq) ≜ k (𝟙 ∪ (Kf)) ⊑ ⊤W  -- the king and each of its steps attacked
     i(B : Sq ⟶ Sq, Pin : Sq ⟶ Sq, W : Sq ⟶ Sq, k : Sq ⟶ Sq) ≜ B (𝟙 ∪ Pin°)Wk ⊑ Pin°⊤  -- each capture or interposition pinned

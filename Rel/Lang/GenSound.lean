@@ -16,6 +16,7 @@ public import Rel.Lang.TableIO
 public import Rel.RepCataSound
 public import Rel.RepCataLink
 public import Rel.RepTreeMapSound
+public import Rel.RepPull
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -213,7 +214,7 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
    "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc",
-   "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "ran", "nil", "est", "front", "elems", "unelems",
+   "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems", "unelems",
    "toList", "toNonEmpty", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
 
@@ -1245,6 +1246,106 @@ theorem rowOK_dom : RowOK "dom" := rowOK_args (c := RowCode.dom) rfl rfl fun _ �
     simp only [Sem.one]
     erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.dom_sound hss (hw _ (List.mem_singleton_self _))
+/-- `GenK.pull` keeps `Rel.Wf`: `Tab.pullAt_wf` of `f` run on a side and `Q` run on `f`'s values or closed. -/
+theorem GenK.pull_wf {A B : Obj} {f : Rel A B} {Q : Rel B B} (wf : f.Wf) (wQ : Q.Wf) : (GenK.pull A B f Q).Wf := by
+  unfold GenK.pull; split
+  · exact fun K hK => GenK.tab_wf fun t h => by
+      obtain ⟨c, hc, h⟩ := GenK.bind_ok h
+      obtain ⟨d, hd, h⟩ := GenK.bind_ok h
+      obtain ⟨s, hs, ht⟩ := GenK.bind_ok h
+      have wc := wf.runE (K := ⟨K.dom <|> K.ran, none, none⟩) ⟨hK.side, trivial, trivial⟩ hc
+      exact Tab.pullAt_wf ht wc (wQ.runE (K := ⟨some ⟨d.n, d.key⟩, none, none⟩) ⟨(Tab.ran_wf hd wc).1, trivial, trivial⟩ hs)
+  · exact fun K hK => GenK.tab_wf fun t h => by
+      obtain ⟨s, hs, h⟩ := GenK.bind_ok h
+      obtain ⟨c, hc, ht⟩ := GenK.bind_ok h
+      have ws := wQ.runE Known.wf_empty hs
+      exact Tab.pullAt_wf ht (wf.runE (K := ⟨K.dom <|> K.ran, some ⟨s.n, s.key⟩, none⟩) ⟨hK.side, ws.1, trivial⟩ hc) ws
+  · refine GenK.lift2_wf ?_ (fun _ _ => Known.wf_empty) (fun _ _ _ hr hs h => Tab.pullAt_wf h hr hs) wf wQ
+    exact fun _ h => ⟨h.side, trivial, trivial⟩
+
+/-- **`GenK.pull` represents `dom(f Q)`**: `f` on a side `K` knows, `Q` on `f`'s values (`Tab.ran_holds`), so on
+    every `z` with `f a z` (`Tab.pullAt_holds`). -/
+theorem GenK.pull_sound {A B : Obj} {f : Rel A B} {Q : Rel B B} {X : _root_.Rel A.El B.El} {Y : _root_.Rel B.El B.El}
+    (hf : ∀ K, K.WF → f.Reps K X) (hQ : ∀ K, K.WF → Q.Reps K Y) (wf : f.Wf) (wQ : Q.Wf) :
+    ∀ K, K.WF → (GenK.pull A B f Q).Reps K (𝟙 _ ⊓ (X ∘r Y) ∘r (X ∘r Y)°) := by
+  have key : ∀ a b, (𝟙 _ ⊓ (X ∘r Y) ∘r (X ∘r Y)° : _root_.Rel A.El A.El) a b ↔ a = b ∧ ∃ y, ∃ z, X a z ∧ Y z y :=
+    fun a b => ⟨fun ⟨e, y, h, _⟩ => ⟨e, y, h⟩, fun ⟨e, y, h⟩ => by subst e; exact ⟨rfl, y, h, h⟩⟩
+  unfold GenK.pull; split
+  · intro K hW; rw [GenK.reps_iff]; intro t h
+    obtain ⟨c, hc, h⟩ := GenK.bind_ok h
+    obtain ⟨d, hd, h⟩ := GenK.bind_ok h
+    obtain ⟨s, hs, ht⟩ := GenK.bind_ok h
+    have hK1 : (⟨K.dom <|> K.ran, none, none⟩ : Known A B).WF := ⟨hW.side, trivial, trivial⟩
+    have wc := wf.runE hK1 hc
+    have hK2 : (⟨some ⟨d.n, d.key⟩, none, none⟩ : Known B B).WF := ⟨(Tab.ran_wf hd wc).1, trivial, trivial⟩
+    have ws := wQ.runE hK2 hs
+    have ec := (GenK.reps_iff _ _ _).1 (hf _ hK1) c hc
+    have es := (GenK.reps_iff _ _ _).1 (hQ _ hK2) s hs
+    intro a b ha hb _
+    refine (Tab.pullAt_holds ht wc ws a b).trans (Iff.trans ?_ (key a b).symm)
+    refine and_congr_right fun e => ?_; subst e
+    have ha' := GenK.side_or ha hb
+    have hz : ∀ z, c.Holds a z → (⟨some ⟨d.n, d.key⟩, none, none⟩ : Known B B).den.1 z z := fun z hz =>
+      (GenK.side_some rfl z).2 ((keyRowRep d z).2 ⟨z, (Tab.ran_holds hd wc.2 z z).2 ⟨rfl, a, hz⟩⟩)
+    constructor
+    · rintro ⟨y, z, h1, h2⟩
+      exact ⟨y, z, (ec a z ha' rfl trivial).1 h1, (es z y (hz z h1) rfl trivial).1 h2⟩
+    · rintro ⟨y, z, h1, h2⟩
+      have h1' := (ec a z ha' rfl trivial).2 h1
+      exact ⟨y, z, h1', (es z y (hz z h1') rfl trivial).2 h2⟩
+  · intro K hW; rw [GenK.reps_iff]; intro t h
+    obtain ⟨s, hs, h⟩ := GenK.bind_ok h
+    obtain ⟨c, hc, ht⟩ := GenK.bind_ok h
+    have ws := wQ.runE Known.wf_empty hs
+    have hK1 : (⟨K.dom <|> K.ran, some ⟨s.n, s.key⟩, none⟩ : Known A B).WF := ⟨hW.side, ws.1, trivial⟩
+    have wc := wf.runE hK1 hc
+    have ec := (GenK.reps_iff _ _ _).1 (hf _ hK1) c hc
+    have es := (GenK.reps_iff _ _ _).1 (hQ _ Known.wf_empty) s hs
+    intro a b ha hb _
+    refine (Tab.pullAt_holds ht wc ws a b).trans (Iff.trans ?_ (key a b).symm)
+    refine and_congr_right fun e => ?_; subst e
+    have ha' := GenK.side_or ha hb
+    have hz : ∀ z y, s.Holds z y → (⟨K.dom <|> K.ran, some ⟨s.n, s.key⟩, none⟩ : Known A B).den.2 z z :=
+      fun z y h => (GenK.side_some rfl z).2 ((keyRowRep s z).2 ⟨y, h⟩)
+    constructor
+    · rintro ⟨y, z, h1, h2⟩
+      exact ⟨y, z, (ec a z ha' (hz z y h2) trivial).1 h1, (es z y rfl rfl trivial).1 h2⟩
+    · rintro ⟨y, z, h1, h2⟩
+      have h2' := (es z y rfl rfl trivial).2 h2
+      exact ⟨y, z, (ec a z ha' (hz z y h2') trivial).2 h1, h2'⟩
+  · refine GenK.lift2_sound ?_ (fun _ _ => Known.wf_empty) hf hQ wf wQ ?_
+    · exact fun _ h => ⟨h.side, trivial, trivial⟩
+    intro K r s t ht wr ws hr hs a b ha hb _
+    refine (Tab.pullAt_holds ht wr ws a b).trans (Iff.trans ?_ (key a b).symm)
+    refine and_congr_right fun e => ?_; subst e
+    have ha' := GenK.side_or ha hb
+    exact exists_congr fun y => exists_congr fun z => and_congr (hr a z ha' rfl trivial) (hs z y rfl rfl trivial)
+
+theorem rowOK_pull : RowOK "pull" := rowOK_args (c := RowCode.pull) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
+  have hr : rowArity "pull" = 2 := by decide
+  rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨⟨X₂, Y₂, x₂⟩, _ | ⟨_, _⟩⟩⟩ <;>
+    simp only [List.length_cons, List.length_nil, hr] at hn <;> try omega
+  rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
+  all_goals
+    simp only [Codes.at, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_eq_some_iff,
+      Option.dite_none_right_eq_some, Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, _, ⟨⟨h4, h5⟩, h6⟩, hv⟩ := hv; subst h3 h6; revert hv; subst h1 h2 h4 h5; intro hv
+    cases hv
+    refine ⟨GenK.pull_wf (hw _ List.mem_cons_self) (hw _ (List.mem_cons_of_mem _ List.mem_cons_self)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨⟨X₂', Y₂', U⟩, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [CodesRep, and_true, and_false] at hss
+    obtain ⟨hs1, hs2⟩ := hss
+    split at hs1
+    case isFalse => exact hs1.elim
+    rename_i he; revert hs1; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs1
+    split at hs2
+    case isFalse => exact hs2.elim
+    rename_i he; revert hs2; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs2
+    simp only [Sem.two]
+    erw [dif_pos (show _ ∧ _ ∧ _ ∧ _ from ⟨rfl, rfl, rfl, rfl⟩)]
+    exact GenK.pull_sound hs1 hs2 (hw _ List.mem_cons_self) (hw _ (List.mem_cons_of_mem _ List.mem_cons_self))
 theorem rowOK_ran : RowOK "ran" := rowOK_args (c := RowCode.ran) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "ran" = 1 := by decide
   rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
@@ -1432,6 +1533,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h33 : r.sym = "foldI"; · rw [h33]; exact rowOK_foldI
   by_cases h34 : r.sym = "star"; · rw [h34]; exact rowOK_star
   by_cases h35 : r.sym = "dom"; · rw [h35]; exact rowOK_dom
+  by_cases h46 : r.sym = "pull"; · rw [h46]; exact rowOK_pull
   by_cases h36 : r.sym = "ran"; · rw [h36]; exact rowOK_ran
   by_cases h37 : r.sym = "nil"; · rw [h37]; exact rowOK_nil
   by_cases h38 : r.sym = "est"; · rw [h38]; exact rowOK_est
@@ -1450,7 +1552,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h41, h42, h43, h44, h45,
+    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44, h45,
     hList, hNonEmpty, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/

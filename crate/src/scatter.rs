@@ -5,8 +5,8 @@
 //! it, never dropped; a composition that discards a row sends it to a spare cell and cuts that cell off (WHERE,
 //! doc/finished/rel-kernels.md). Its `foR` arguments are read a block at a time (`blocks`) and its answer written by the encoder's
 //! block step (`ffi::Sink`), so no column is decoded whole.
-use alloc::{format, string::String};
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use alloc::{format, string::String, vec::Vec};
+use core::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use crate::blocks::{Blocks, Grid, Src};
 use crate::enc::Producer;
 use crate::ffi::Sink;
@@ -22,25 +22,13 @@ fn rows<'s>(bl: &'s Blocks, lo: usize, nb: usize, buf: &'s mut [u8]) -> &'s [u64
     pod::cast(bl.block(0, lo, nb, 8, buf)).expect("qlean scatter: a block of words is misaligned")
 }
 
-/// Block `k` of `ix` as the least and the greatest index it holds, from its metadata alone: a `foR` block's `base`/`maxv`
-/// where the least is not negative (as words they are then the unsigned bounds) and it holds no null, a `Pos` block its
-/// own rows; `None` where only its elements could tell.
-fn bounds(ix: &Blocks, k: usize) -> Option<(u64, u64)> {
-    let (lo, nb) = ix.span(k);
-    match ix.src {
-        Src::For(c) if !c.meta.nul(k) && c.meta.base[k] >= 0 => Some((c.meta.base[k] as u64, c.meta.maxv[k] as u64)),
-        Src::Pos => Some((lo as u64, (lo + nb - 1) as u64)),
-        _ => None,
-    }
-}
-
 /// `blocks` in one pass over `ix` and `e` where `ix`'s metadata orders its blocks (each block's greatest index at most the
 /// next block's least): answer block `b` takes its rows from the `ix` blocks whose bounds meet its cells, found by binary
 /// search on the metadata, and cuts them out of each decoded block by binary search. The answer block holding a block's
 /// least index checks that block ascends; `None` where one does not (nothing is answered, the caller's general path runs).
 /// The first error is the least row among the op's failures, which the answer blocks record, and the first index `>= n`.
 fn ordered(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64) -> Option<Result<lean::O, String>> {
-    let sp = (0..ix.nblk()).map(|k| bounds(ix, k)).collect::<Option<alloc::vec::Vec<_>>>()?;
+    let sp = (0..ix.nblk()).map(|k| ix.bounds(k)).collect::<Option<alloc::vec::Vec<_>>>()?;
     if sp.iter().any(|s| s.0 > s.1) || sp.windows(2).any(|w| w[0].1 > w[1].0) { return None }
     let (sc, fails) = (ix.blk().max(e.blk()), op_eval(op, 0, 0).is_err());
     let (bad, err) = (AtomicBool::new(false), AtomicUsize::new(usize::MAX));
@@ -104,34 +92,75 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
     // `ordered` writes no null bits, so a column with nulls takes the general path
     if nul.is_none() { if let Some(r) = ordered(op, ix, e, n, fill) { return r } }
     let g = Grid { n, lg: crate::DEFAULT_LG };
-    // a 2-byte offset in pass V's groups holds a block of at most 2^16
-    let (lg, blk, sc) = (g.lg, g.blk(), ix.blk().max(e.blk()));
-    const { assert!(crate::DEFAULT_LG <= 16) }
-    let (mut buf, mut eb) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new());
+    // a 2-byte offset in pass V's groups holds 2^16 cells, a group of `2^GB` answer blocks
+    const GB: u32 = 16 - crate::DEFAULT_LG;
+    let (lg, blk, nbl, sc) = (g.lg, g.blk(), g.nblk(), ix.blk().max(e.blk()));
     // `Op.eval` fails on the element alone (`div`/`mod` by 0), never on the cell, so pass 1 finds the first failing row
     // from `e` without the cells; `e` is read here only for an op that can fail at all
     let fails = op_eval(op, 0, 0).is_err();
-    // `at[b] .. at[b + 1]`: the rows answer block `b` takes, in row order once grouped
-    let (mut at, mut asc, mut prev) = (pod::zeros::<usize>("scatter", "the answer blocks' row counts", g.nblk() + 1)?, true, 0u64);
-    // `on`: the answer's null bits, `e`'s null bit `nul` scattered as `last` writes it, in row order (a cell keeps the
-    // flag of the row it keeps); none where `e` has no null
-    let mut on = match nul { Some(_) => Some(pod::zeros::<u8>("scatter", "the answer's null bits", n.div_ceil(8))?), None => None };
-    for (_, lo, nb) in ix.walk() {
-        let es: &[u64] = if fails { rows(e, lo, nb, pod::bytes_mut(eb.uninit(sc))) } else { &[] };
-        for (k, &i) in rows(ix, lo, nb, pod::bytes_mut(buf.uninit(sc))).iter().enumerate() {
-            if i >= n as u64 { return Err(format!("scatter: index {i} at row {} is not below n = {n}", lo + k)) }
-            if fails && let Err(s) = op_eval(op, 0, es[k]) { return Err(format!("scatter: {s} at row {}", lo + k)) }
-            (asc, prev) = (asc && prev <= i, i);
-            at[(i >> lg) as usize + 1] += 1;
-            if let (Some(en), Some(on)) = (nul, on.as_mut()) {
-                let (c, bit) = (i as usize, 1u8 << (i & 7));
-                if crate::enc::is_nul(en, lo + k) { on[c >> 3] |= bit } else { on[c >> 3] &= !bit }
+    // passes 1 and V run per chunk of `kc` blocks of `ix` on the pool: 32 chunks feed 24 threads at any row count, and
+    // at least `2^16` rows a chunk keeps the chunks' answer block counts (`nbl + 1` words each) below the rows' bytes
+    let kc = ix.nblk().div_ceil(32).max((1usize << 16) >> ix.lg()).max(1);
+    let (nc, w1) = (ix.nblk().div_ceil(kc), nbl + 1);
+    let row = |c: usize| if c * kc < ix.nblk() { ix.span(c * kc).0 } else { ix.n };
+    let (run, wide) = (crate::c::pool(), 8 * ix.n.div_ceil(nc.max(1)));
+    // pass 1: `pre[c][b]`, chunk `c`'s rows in answer blocks before `b`; the first error row; whether each chunk ascends,
+    // and its first and last index
+    let mut pre = pod::zeros::<u32>("scatter", "the chunks' answer block counts", nc * w1)?;
+    let (err, desc) = (AtomicUsize::new(usize::MAX), AtomicBool::new(false));
+    let ends: Vec<AtomicU64> = (0..2 * nc).map(|_| AtomicU64::new(0)).collect();
+    crate::c::run_map(run, pod::bytes_mut(&mut pre), nc, 4 * w1, crate::QLEAN_COST_ARITH, wide, &|c0, c1, o: &mut [u8]| {
+        let ps = pod::cast_mut::<u32>(o).expect("qlean scatter: the chunk counts are misaligned");
+        let (mut bi, mut be) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new());
+        for (c, p) in (c0..c1).zip(ps.chunks_exact_mut(w1)) {
+            let (mut asc, mut prev) = (true, 0u64);
+            'rows: for k in c * kc..((c + 1) * kc).min(ix.nblk()) {
+                let (lo, nb) = ix.span(k);
+                let es: &[u64] = if fails { rows(e, lo, nb, pod::bytes_mut(be.uninit(sc))) } else { &[] };
+                let is = rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc)));
+                if k == c * kc { ends[2 * c].store(is[0], Relaxed) }
+                for (j, &i) in is.iter().enumerate() {
+                    if i >= n as u64 || fails && op_eval(op, 0, es[j]).is_err() { err.fetch_min(lo + j, Relaxed); break 'rows }
+                    (asc, prev) = (asc && prev <= i, i);
+                    p[(i >> lg) as usize + 1] += 1;
+                }
             }
+            if !asc { desc.store(true, Relaxed) }
+            ends[2 * c + 1].store(prev, Relaxed);
+            for b in 0..nbl { p[b + 1] += p[b] }
+        }
+    });
+    let mut sb = pod::Scr::<u64, 0>::new();
+    match err.into_inner() {
+        usize::MAX => {}
+        r => {
+            let i = rows(ix, r, 1, pod::bytes_mut(sb.uninit(sc)))[0];
+            if i >= n as u64 { return Err(format!("scatter: index {i} at row {r} is not below n = {n}")) }
+            let x = rows(e, r, 1, pod::bytes_mut(sb.uninit(sc)))[0];
+            return Err(format!("scatter: {} at row {r}", op_eval(op, 0, x).expect_err("qlean scatter: a recorded failure fails again")))
         }
     }
-    for b in 0..g.nblk() { at[b + 1] += at[b] }
+    let asc = !desc.into_inner() && (1..nc).all(|c| ends[2 * c - 1].load(Relaxed) <= ends[2 * c].load(Relaxed));
+    // `on`: the answer's null bits, `e`'s null bit `nul` scattered as `last` writes it, in row order (a cell keeps the
+    // flag of the row it keeps); none where `e` has no null
+    let on = match nul {
+        None => None,
+        Some(en) => {
+            let mut on = pod::zeros::<u8>("scatter", "the answer's null bits", n.div_ceil(8))?;
+            for (_, lo, nb) in ix.walk() {
+                for (k, &i) in rows(ix, lo, nb, pod::bytes_mut(sb.uninit(sc))).iter().enumerate() {
+                    let (c, bit) = (i as usize, 1u8 << (i & 7));
+                    if crate::enc::is_nul(en, lo + k) { on[c >> 3] |= bit } else { on[c >> 3] &= !bit }
+                }
+            }
+            Some(on)
+        }
+    };
     let s = Sink::new(n, 8)?.enc();
     if asc {
+        // `at[b] .. at[b + 1]`: the rows answer block `b` takes, the chunks' counts summed
+        let mut at = pod::zeros::<usize>("scatter", "the answer blocks' row starts", w1)?;
+        for p in pre.chunks_exact(w1) { for (a, &x) in at.iter_mut().zip(p) { *a += x as usize } }
         // an ascending index hands answer block `b` the contiguous rows `at[b] .. at[b + 1]`, cut on `ix`'s own grid
         return Ok(s.write_nul(&|o: &mut [i64], i0: usize| {
             o.fill(fill as i64);
@@ -142,22 +171,49 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
             }
         }, false, on.as_deref().unwrap_or(&[]))?.expect("qlean scatter: a write with no size test has an answer"))
     }
-    // V: each row's offset in its answer block and its value, grouped by answer block in row order
-    let (mut pos, mut val) = (pod::try_uninit::<u16>("scatter", "the rows' offsets", ix.n)?, pod::try_uninit::<u64>("scatter", "the rows' values", ix.n)?);
-    let mut cur = pod::zeros::<usize>("scatter", "the answer blocks' cursors", at.len())?;
-    cur.copy_from_slice(&at);
-    let mut eb = pod::Scr::<u64, 0>::new();
-    for (_, lo, nb) in ix.walk() {
-        let (is, es) = (rows(ix, lo, nb, pod::bytes_mut(buf.uninit(sc))), rows(e, lo, nb, pod::bytes_mut(eb.uninit(sc))));
-        for (&i, &x) in is.iter().zip(es) {
-            let c = &mut cur[(i >> lg) as usize];
-            (pos[*c], val[*c], *c) = ((i & (blk as u64 - 1)) as u16, x, *c + 1);
+    // V, per chunk: its rows' values then their offsets, grouped by answer block in row order in the chunk's own place
+    // of `vb`: first by group of `2^16` cells straight into place (few streams), then each group by block through a scratch
+    let mut vb = pod::try_uninit::<u64>("scatter", "the rows' values and offsets", (10 * ix.n).div_ceil(8))?;
+    let ng = nbl.div_ceil(1 << GB);
+    crate::c::map_at(run, &mut pod::bytes_mut(&mut vb)[..10 * ix.n], nc, &|c| 10 * row(c), crate::QLEAN_COST_COPY, wide, &|c0, c1, mut o: &mut [u8]| {
+        let (mut bi, mut be, mut sv, mut sp, mut gc) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new(), pod::Scr::<u16, 0>::new(), alloc::vec![0u32; ng]);        for c in c0..c1 {
+            let len = row(c + 1) - row(c);
+            let (here, rest) = core::mem::take(&mut o).split_at_mut(10 * len);
+            o = rest;
+            let (v, p) = here.split_at_mut(8 * len);
+            let (v, p) = (pod::cast_mut::<u64>(v).expect("qlean scatter: the values are misaligned"), pod::cast_mut::<u16>(p).expect("qlean scatter: the offsets are misaligned"));
+            let pr = &pre[c * w1..(c + 1) * w1];
+            for (k, q) in gc.iter_mut().enumerate() { *q = pr[k << GB] }
+            for k in c * kc..((c + 1) * kc).min(ix.nblk()) {
+                let (lo, nb) = ix.span(k);
+                let (is, es) = (rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc))), rows(e, lo, nb, pod::bytes_mut(be.uninit(sc))));
+                for (&i, &x) in is.iter().zip(es) { let q = &mut gc[(i >> 16) as usize]; (v[*q as usize], p[*q as usize], *q) = (x, i as u16, *q + 1) }
+            }
+            for k in 0..ng {
+                let (b0, b1) = (k << GB, ((k + 1) << GB).min(nbl));
+                let (s0, s1) = (pr[b0] as usize, pr[b1] as usize);
+                if s1 == s0 { continue }
+                let (tv, tp) = (sv.uninit(s1 - s0), sp.uninit(s1 - s0));
+                tv.copy_from_slice(&v[s0..s1]);
+                tp.copy_from_slice(&p[s0..s1]);
+                let mut bc = [0u32; 1 << GB];
+                bc[..b1 - b0].copy_from_slice(&pr[b0..b1]);
+                for (&x, &q) in tv.iter().zip(tp.iter()) { let d = &mut bc[(q >> lg) as usize]; (v[*d as usize], p[*d as usize], *d) = (x, q & (blk - 1) as u16, *d + 1) }
+            }
         }
-    }
+    });
+    let vb = pod::bytes(&vb);
+    let parts: Vec<(&[u64], &[u16])> = (0..nc).map(|c| {
+        let (a, len) = (10 * row(c), row(c + 1) - row(c));
+        let (v, p) = vb[a..a + 10 * len].split_at(8 * len);
+        (pod::cast(v).expect("qlean scatter: the values are misaligned"), pod::cast(p).expect("qlean scatter: the offsets are misaligned"))
+    }).collect();
     Ok(s.write_nul(&|o: &mut [i64], i0: usize| {
         o.fill(fill as i64);
         let b = i0 >> lg;
-        for j in at[b]..at[b + 1] { let c = &mut o[pos[j] as usize]; *c = op_word(op, *c as u64, val[j]) as i64 }
+        for (pr, &(v, p)) in pre.chunks_exact(w1).zip(&parts) {
+            for j in pr[b] as usize..pr[b + 1] as usize { let c = &mut o[p[j] as usize]; *c = op_word(op, *c as u64, v[j]) as i64 }
+        }
     }, false, on.as_deref().unwrap_or(&[]))?.expect("qlean scatter: a write with no size test has an answer"))
 }
 
@@ -290,6 +346,27 @@ mod tests {
         }
     }
     // the first error in row order, the bounds and the op's alike, on an ascending and on an unordered index
+    // several chunks (`kc` blocks of `ix` each): unordered with repeats, ascending across chunk ends, each chunk ascending
+    // but not the whole, widths varying by block; and the first error the least row when chunks fail in either order
+    #[test] fn chunked_is_words() {
+        let (m, n) = (300_000usize, 200_000usize);
+        let mut s = 0x9e3779b97f4a7c15u64;
+        let mut rnd = || { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); s >> 17 };
+        let es: Vec<u64> = (0..m).map(|k| { let r = rnd(); if (k >> 10) % 3 == 0 { r & 0xff } else if (k >> 10) % 3 == 1 { r } else { 7 } }).collect();
+        let un: Vec<u64> = (0..m).map(|_| rnd() % n as u64).collect();
+        let asc: Vec<u64> = (0..m as u64).map(|k| k * 2 / 3).collect();
+        let saw: Vec<u64> = (0..m as u64).map(|k| k % 70_000).collect();
+        for is in [&un, &asc, &saw] {
+            for op in [LAST, 0] { assert_eq!(run(op, is, &es, n, 5), words(op, is, &es, n, 5).map(|w| enc(&w))) }
+            for (bad, zero) in [(250_000usize, 100_000usize), (90_000, 280_000)] {
+                let mut is = is.clone();
+                is[bad] = n as u64;
+                let mut es = es.clone();
+                es[zero] = 0;
+                for op in [LAST, DIV] { assert_eq!(run(op, &is, &es, n, 5), Err(words(op, &is, &es, n, 5).unwrap_err()), "op {op} bad {bad}") }
+            }
+        }
+    }
     #[test] fn blocks_errors_are_words_errors() {
         let n = 5000usize;
         let es: Vec<u64> = (0..3000u64).map(|k| if k == 1500 { 0 } else { k + 1 }).collect();

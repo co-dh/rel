@@ -38,16 +38,60 @@ impl<'a> Coc<'a> {
         self.meta.nul(b) && self.res(b, j) == 0
     }
     /// The null bitmap of rows `0 .. n`, bit `i` (LSB first) row `i`, the form `Sink::write_nul` takes; `None` where no
-    /// block is flagged (Lean `hasNul`). Only flagged blocks are read, one width byte each for the rest.
+    /// block is flagged (Lean `hasNul`). Only flagged blocks are read, one residual compare each (`nul_find`).
     pub fn nuls(&self) -> Option<Vec<u8>> {
-        let (lg, n) = (self.meta.lg, self.meta.n);
-        let fl = |b: &usize| self.meta.nul(*b);
-        if !(0..self.meta.mblk).any(|b| fl(&b)) { return None }
-        let mut o = vec![0u8; n.div_ceil(8)];
-        for b in (0..self.meta.mblk).filter(fl) {
-            for i in (b << lg..((b + 1) << lg).min(n)).filter(|&i| self.is_nul(i)) { o[i >> 3] |= 1 << (i & 7) }
-        }
+        let m = &self.meta;
+        if !(0..m.mblk).any(|b| m.nul(b)) { return None }
+        let mut o = vec![0u8; m.n.div_ceil(8)];
+        // lg >= 6 (`MIN_LG`), so block `b`'s bits start at byte `(b << lg) / 8` and its words are its bytes
+        self.nul_find(0..m.mblk, |b, w| {
+            let at = ((b << m.lg) / 8).min(o.len());
+            for (d, s) in o[at..].iter_mut().zip(w.iter().flat_map(|x| x.to_le_bytes())) { *d = s }
+            None::<()>
+        });
         Some(o)
+    }
+    /// Blocks `bs` (each below `mblk`) in order, each one's residuals below row `rows` tested `lo <= r <= hi` (flipped
+    /// when `inv`) in one compare on the packed block (`res_mask_cmp`), handed to `f` as words (bit `j` of word `j / 64`
+    /// row `(b << lg) + j`) until `f` answers. A block the pack does not hold, which only a view no `std` check passed
+    /// can name, is read a row at a time as `res` reads it, so no bytes past the pack are sliced.
+    pub fn res_find<T>(&self, bs: impl IntoIterator<Item = usize>, rows: usize, (lo, hi, inv): (u64, u64, bool),
+                       mut f: impl FnMut(usize, &[u64]) -> Option<T>) -> Option<T> {
+        let (m, blk) = (&self.meta, self.meta.blk());
+        let (mut ws, mut sc) = (crate::pod::Scr::<u64, { (1 << crate::MAX_LG) / 64 }>::new(), crate::pod::Scr::<u64>::new());
+        let (wd, sc) = (ws.uninit(blk / 64), crate::pod::bytes_mut(sc.uninit(blk)));
+        bs.into_iter().find_map(|b| {
+            let (nb, w, at) = (rows.saturating_sub(b << m.lg).min(blk), m.w(b), m.off[b] as usize);
+            let o = &mut wd[..nb.div_ceil(64)];
+            o.fill(0);
+            match at.checked_add(blk * w as usize / 8).and_then(|e| self.pack.get(at..e)) {
+                Some(p) if w <= 64 && nb != 0 => {
+                    crate::codec::res_mask_cmp(p, nb, w, lo, hi, inv, o, sc);
+                    if nb & 63 != 0 { o[nb >> 6] &= !0 >> (64 - (nb & 63)) }
+                }
+                _ => for j in 0..nb { if (lo <= self.res(b, j) && self.res(b, j) <= hi) ^ inv { o[j >> 6] |= 1 << (j & 63) } },
+            }
+            f(b, o)
+        })
+    }
+    /// `res_find` over the flagged blocks of `bs`, its rows below `n` tested residual 0 (Lean `foRNul`): an
+    /// unflagged block is passed on its width byte, unread.
+    pub fn nul_find<T>(&self, bs: impl IntoIterator<Item = usize>, f: impl FnMut(usize, &[u64]) -> Option<T>) -> Option<T> {
+        let m = &self.meta;
+        self.res_find(bs.into_iter().filter(|&b| b < m.mblk && m.nul(b)), m.n, (0, 0, false), f)
+    }
+    /// The first null row below `n` (Lean `noNul`'s `findIdx?` of `foRNuls`): the flagged blocks in order, going on past
+    /// one with no null below `n`, which only `own::fit` refuses (a writer flags a block only for a null it holds).
+    pub fn first_nul(&self) -> Option<usize> {
+        let lg = self.meta.lg;
+        self.nul_find(0..self.meta.mblk, |b, w| w.iter().position(|&x| x != 0).map(|k| (b << lg) + 64 * k + w[k].trailing_zeros() as usize))
+    }
+    /// The first word of rows `0 .. n`, as `u64`, at least `k` (an index column's bound check): a block whose `[base,
+    /// maxv]` lies in `[0, k)` (`Coc.blockOf`) passes on its metadata, any other is read a row at a time to name the row.
+    pub fn first_ge(&self, k: u64) -> Option<u64> {
+        let m = &self.meta;
+        (0..m.nblk.min(m.mblk)).filter(|&b| m.base[b] < 0 || m.maxv[b] as u64 >= k)
+            .find_map(|b| (b << m.lg..((b + 1) << m.lg).min(m.n)).map(|i| self.get(i) as u64).find(|&r| r >= k))
     }
     /// coc.rs `coc_get_w`: `get` for a column whose every block has residual width `uw` (`one_width`).
     pub fn get_w(&self, uw: u8, i: usize) -> i64 {
@@ -161,6 +205,64 @@ mod tests {
         assert_eq!(read(&[i64::MIN, 5, 0]), (1, alloc::vec![None, Some(5), None]));
         let (a, b) = (-(1i64 << 62), 1i64 << 62);
         assert_eq!(read(&[i64::MIN, a, b, 0]), (64, alloc::vec![None, Some(a), Some(b), None]));
+    }
+    // HEAD's row-by-row readers, the oracle of the block-compare ones: `nuls`, `noNul`, own's two checks, the bound check
+    fn nuls_rows(c: &Coc) -> Option<alloc::vec::Vec<u8>> {
+        let (lg, n) = (c.meta.lg, c.meta.n);
+        if !(0..c.meta.mblk).any(|b| c.meta.nul(b)) { return None }
+        let mut o = alloc::vec![0u8; n.div_ceil(8)];
+        for b in (0..c.meta.mblk).filter(|&b| c.meta.nul(b)) {
+            for i in (b << lg..((b + 1) << lg).min(n)).filter(|&i| c.is_nul(i)) { o[i >> 3] |= 1 << (i & 7) }
+        }
+        Some(o)
+    }
+    // every width 0 ..= 64 at lg 6, 10 and 13, four blocks — flagged with some nulls, unflagged, flagged all null, flagged
+    // with none — read whole, at a partial last block (n % 8 != 0), and as a view of fewer rows than blocks
+    #[test] fn nul_blocks_agree_with_rows() {
+        use crate::testutil::{Hand, mix};
+        for lg in [6u32, 10, 13] {
+            let blk = 1usize << lg;
+            for w in 0..=64u8 {
+                let mask = if w >= 64 { !0 } else { (1u64 << w) - 1 };
+                // mode 0: a null every 7th row, 2: every row, 3: none (residual 0 kept off by setting bit 0)
+                let modes = [(0usize, true), (0, false), (2, true), (3, true), (3, false)];
+                let blocks: alloc::vec::Vec<(u8, bool)> = modes.iter().map(|&(_, f)| (w, f)).collect();
+                let r = |b: usize, j: usize| match modes[b].0 { 0 => if j % 7 == 3 { 0 } else { mix(b, j) }, 2 => 0, _ => mix(b, j) | 1 };
+                let h = Hand::new(lg, &blocks, |b| b as i64 * 3 - 4, r);
+                for n in [5 * blk, 5 * blk - 3, 2 * blk + 5, 3 * blk + 1, 0] {
+                    let c = h.coc(n);
+                    let want = nuls_rows(&c);
+                    assert_eq!(c.nuls(), want, "nuls lg {lg} w {w} n {n}");
+                    let first = want.as_ref().and_then(|o| (0..n).find(|&i| crate::enc::is_nul(o, i)));
+                    assert_eq!(c.first_nul(), first, "first_nul lg {lg} w {w} n {n}");
+                    // own.rs:334: the first flagged block with no null below n
+                    let empty = (0..c.meta.mblk).find(|&b| c.meta.nul(b) && !(b << lg..((b + 1) << lg).min(n)).any(|i| c.is_nul(i)));
+                    assert_eq!(c.nul_find(0..c.meta.mblk, |b, x| x.iter().all(|&v| v == 0).then_some(b)), empty, "flag w/o null lg {lg} w {w} n {n}");
+                }
+                // own.rs:326: residual > 2 anywhere in the block, every row of it
+                let h3 = Hand::new(lg, &[(w, true), (w, true), (w, true)], |_| -1, |b, j| match b { 0 => mix(b, j) % 3, 1 => if j == blk - 1 { 3 } else { 1 }, _ => mix(b, j) });
+                let c = h3.coc(3 * blk - 5);
+                for b in 0..3 {
+                    let rows = (0..blk).all(|j| c.res(b, j) < 3);
+                    assert_eq!(c.res_find([b], 3 * blk, (0, 2, true), |_, x| Some(x.iter().all(|&v| v == 0))), Some(rows), "u1 lg {lg} w {w} b {b}");
+                }
+                // ffi/asc.rs:38: the first word at least k, against every row read
+                let hb = Hand::new(lg, &[(w, false), (w, false), (w, false)], |b| [0, -2, 9][b], |b, j| mix(b, j) % (blk as u64 + 3) & mask);
+                let c = hb.coc(3 * blk - 1);
+                for k in [0u64, 1, 9, blk as u64, blk as u64 + 9, blk as u64 + 12, u64::MAX] {
+                    assert_eq!(c.first_ge(k), (0..c.meta.n).map(|i| c.get(i) as u64).find(|&v| v >= k), "first_ge lg {lg} w {w} k {k}");
+                }
+            }
+        }
+    }
+    // a flagged block whose offset runs past the pack (a view no `std` check passed) is read row by row, never sliced
+    #[test] fn nul_block_past_the_pack_reads_rows() {
+        let h = crate::testutil::Hand::new(6, &[(5, true)], |_| 0, |_, j| (j % 4) as u64);
+        // 16 rows of 5 bits are the first 10 bytes, inside the 20 kept; the block's 40 are not
+        let c = h.coc(16);
+        let short = Coc { pack: &c.pack[..20], ..c };
+        assert_eq!(short.nuls(), nuls_rows(&short));
+        assert_eq!(short.first_nul(), Some(0));
     }
     // every u8 value and a null: residuals 1 ..= 256 under base -1, one bit wider than the element
     #[test] fn encode_nul_widens_past_the_element() {
