@@ -236,7 +236,8 @@ externs:
 # A generated module `<M>Lean.lean` is the emitter's output for the program module `<M>` (`Embed.LeanOut`), never edited
 # by hand: `gen-lean` regenerates every one of GEN_PROGS, `gen-lean-check` fails on a tree copy that differs from a
 # fresh emit or a program that emitted none. The emit runs while a program elaborates, so its trace is removed.
-GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.A5_7 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30
+GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.A5_7 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30 \
+  Rel.Programs.Aop.S2_50 Rel.Programs.Aop.A9_1 Rel.Programs.Prefix Rel.Programs.Aop.A8_3 Rel.Programs.Circuit Rel.Programs.Selsort Rel.Programs.Aop.A7_7_MSS Rel.Programs.Aop.A9_3_Bracket Rel.Programs.Wumpus Rel.Programs.Aop.A6_5 Rel.Programs.Aop.A7_7_Filter Rel.Programs.Aop.A7_2 Rel.Programs.Aop.A6_1_RelSet Rel.Programs.Aop.A7_5_Van Rel.Programs.Aop.A6_6c_ISort Rel.Programs.Aop.A5_7_ListBeads Rel.Programs.Aop.A6_2 Rel.Programs.Aop.A5_1 Rel.Programs.Aop.A4_4 Rel.Programs.Aop.A4_5 Rel.Programs.Aop.A6_6b_SortConcrete Rel.Programs.Aop.A7_3_Party Rel.Programs.Aop.A4_1 Rel.Programs.Aop.A5_5_Leaf Rel.Programs.Aop.A4_2 Rel.Programs.Aop.A10_3_Tardy Rel.Programs.JobShop Rel.Programs.Aop.A1_7_Pointfree Rel.Programs.Aop.A10_4_Tex Rel.Programs.Aop.A10_1 Rel.Programs.Aop.A6_6e_Quicksort Rel.Programs.Aop.A9_4_Code Rel.Programs.Aop.A5_5
 GEN_LEAN  := $(foreach m,$(GEN_PROGS),$(subst .,/,$(m))Lean.lean)
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
 GEN_EMIT  := /data/tmp/rel-emit/$(notdir $(CURDIR))
