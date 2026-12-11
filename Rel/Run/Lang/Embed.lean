@@ -2990,7 +2990,9 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     | _ => pure ()
     -- a definition read as its body by `homSimp`, as a Hom word is, from the next row on
     match d with
-    | .defn _ x _ (.rel _) (some _) | .defn _ x _ (.test ..) _ => out := out ++ s!"attribute [rel_hom] {id x}\n\n"
+    | .defn _ x _ (.rel _) (some _) | .defn _ x _ (.test ..) _ =>
+      -- and `X.rel`, which a theorem's `Y.rel` names where it calls `X`: both sides then read the one body
+      out := out ++ s!"attribute [rel_hom] {id x} {Parse.constOf n x ++ `rel}\n\n"
     | _ => pure ()
   return out ++ s!"end {n}Lean\n"
 

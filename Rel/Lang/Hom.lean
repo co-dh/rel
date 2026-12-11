@@ -112,6 +112,12 @@ namespace Row
 @[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.graph fun p => p.1 ++ p.2
 @[rel law] def uncat : A.L ⟶ A.L × A.L := (Core.Rel.graph fun p => p.1 ++ p.2)°
 @[rel law] def snoc : A.L × A ⟶ A.L := Core.Rel.graph fun p => p.1 ++ [p.2]
+@[rel law] def unsnoc : A.L ⟶ A.L × A := (Core.Rel.graph fun p => p.1 ++ [p.2])°
+@[rel law] def uncons : A.L ⟶ A × A.L := (Core.Rel.graph fun p => p.1 :: p.2)°
+/-- `star(T) ≜ μX : 𝟙 ∪ T X`, the prelude's definition as `rowDens` reads it. -/
+@[rel law] def star (T : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ T ≫ X
+/-- `est(T)`, `T` the pair test (`Prim.den_estRow`). -/
+@[rel law] def est (T : A × A ⟶ A × A) : A.L ⟶ A := estDen T
 @[rel law] def tails : A.L ⟶ A.L.L := Core.Rel.graph fun xs => (List.range (xs.length + 1)).map fun k => xs.drop k
 @[rel law] def «prefix» : A.L ⟶ A.L := splitDen true A.El
 @[rel law] def setify : A.L ⟶ A.L := lamDen memDen
@@ -142,7 +148,7 @@ scoped notation "L⁺" => Obj.nonEmpty
 -- each word as its den term, and `denSimp`'s reassociation (`DenMemo.new`): the normal form `X.rel` is stated in
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
-  Row.loop Row.foldI
+  Row.loop Row.foldI Row.unsnoc Row.uncons Row.star Row.est Core.Rel.junc
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
 
