@@ -92,10 +92,11 @@ theorem uni_range {N : Nat} {ws : List Nat} {hw : QAtomicType.i64.width.isSome =
 /-! ### The rule: a literal's printed text (`Embed.LeanOut`) elaborated, proved by the theorems above -/
 
 open Lean Meta Elab in
-/-- The printed text `s` elaborated at `ty`, in the caller's open namespaces, as the printed statement is. -/
+/-- The printed text `s` elaborated at `ty`, in the caller's open namespaces plus `Rel Rel.Prog`, the scope the emitter
+    prints it for: a `lean` row's section leaves `Rel.Prog` closed (its notation clashes with Core's). -/
 def elabText (s : String) (ty : Lean.Expr) : MetaM Lean.Expr := do
   let stx ← ofExcept (Parser.runParserCategory (← getEnv) `term s)
-  Term.TermElabM.run' do
+  withTheReader Core.Context (fun c => { c with openDecls := .simple `Rel [] :: .simple `Rel.Prog [] :: c.openDecls }) <| Term.TermElabM.run' do
     let e ← Term.elabTermEnsuringType stx ty
     Term.synthesizeSyntheticMVarsNoPostponing
     instantiateMVars e

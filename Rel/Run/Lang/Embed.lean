@@ -3023,7 +3023,7 @@ def homSimp : String := "simpa only [rel_den, rel_hom] using"
     and `ps` naming its `Tm.var`s: the binder names, each hypothesis and the statement, each `Λ`, `∋` and `𝟙` as the
     elaborator resolved it (the text's `Λ(R)` is a set, `∋` a set's or a list's, which the source text cannot tell). -/
 def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t : String) (ps src : List String) :
-    MetaM (List String × List String × String × String) := do
+    MetaM (List String × List String × String × String × List Nat) := do
   Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
     let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
     -- an object the source names (`src`) keeps its name, one only the certificate has (`t#i`) a fresh letter
@@ -3035,7 +3035,10 @@ def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t
       used := used ++ [m]; names := names ++ [m]
     withNames (os.zip names) do
     let names := names.map id
-    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) os
+    -- `σ` by position in the certificate's `vars`: a variable `t.rel` dropped (unread) is the placeholder `genCore` fixed
+    let some sig := (Expand.relRegistry.getState (← getEnv)).thms.lookup (n.str t) | throwError "LeanOut: {t} has no signature"
+    let gen := mkApp (mkConst ``Rel.Obj.atom) (mkConst ``Rel.QAtomicType.general)
+    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) (← sig.vars.mapM fun (v, _) => return (← os.findM? fun o => return (← o.fvarId!.getUserName) == .mkSimple v).getD gen)
     let ty ← Meta.instantiateForall (← getConstInfo (n ++ `proof ++ .mkSimple t)).type #[σ]
     Meta.forallTelescope ty fun hs st => do
       -- each object `Obj.inst ph σ o` read at the binders; a `cast` between `Tm`s at equal objects is its term
@@ -3050,7 +3053,16 @@ def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t
         | _ => throwError "LeanOut: {t}'s certificate states no relation: {p}"
       let hyps ← hs[1:].toArray.toList.mapM fun h => do let (l, rl, r) ← sides (← Meta.inferType h); pure s!"{l} {rl} {r}"
       let (l, _, r) ← sides st
-      return (names, hyps, l, r)
+      -- the parameters `t.rel` binds, in `k` order (`paramReads`): those the certificate reads as `Tm.var k`
+      let ks ← IO.mkRef ([] : List Nat)
+      for e in (← hs.mapM Meta.inferType).push st do
+        Meta.forEachExpr e fun x => do
+          if x.isAppOfArity ``Rel.Lang.Tm.var 3 then
+            if let some k ← Meta.evalNat x.appArg! then if k < ps.length && !(← ks.get).contains k then ks.modify (· ++ [k])
+      let reads := (← ks.get).mergeSort
+      let rels ← xs.toList.filterM fun x => return !(← Meta.inferType x).isConstOf ``Rel.Obj && !(← Meta.isProp (← Meta.inferType x))
+      unless reads.length == rels.length do throwError "LeanOut: {t} reads parameters {reads}, {t}.rel binds {rels.length}"
+      return (names, hyps, l, r, reads)
 
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
 
@@ -3183,7 +3195,9 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     -- from its certificate (`thmTm`); one proof for every row: `X.rel`, each hypothesis and the statement brought to
     -- `X.rel`'s normal form by `homSimp`
     | .«theorem» _ t ps _ _ eq .. =>
-      let (os, hs, l, r) ← thmTm id call n t (ps.map (·.name)) (objs' (pobjs ps))
+      let (os, hs, l, r, ks) ← thmTm id call n t (ps.map (·.name)) (objs' (pobjs ps))
+      -- only the parameters `t.rel` binds: one the statement does not read (`fmapId`'s `R`) is no argument of it
+      let ps := ks.filterMap (ps[·]?)
       let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
       let hyps := (hs.zipIdx 1).map fun (h, i) => s!" (h{i} : {h})"
       let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"(by {homSimp} h{i})")
