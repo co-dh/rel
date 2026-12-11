@@ -9,7 +9,7 @@ namespace Rel.Programs.aopA1_7_PointfreeLean
 open Rel Rel.Prog
 
 @[rel] def cfilter {A C : Obj} (K : A ⟶ C) (D : A ⟶ C) : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((Row.dom (((π₁ : (A × (A).L) ⟶ A) ≫ K))) ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ ((Row.dom (((π₁ : (A × (A).L) ⟶ A) ≫ D))) ≫ (π₂ : (A × (A).L) ⟶ (A).L)))⦈ʳ
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((Row.dom (((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ K))) ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ⊔ ((Row.dom (((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ D))) ≫ (π₂ : (Obj.prod A (A).L) ⟶ (A).L)))⦈ʳ
 
 attribute [rel_hom] cfilter Rel.Programs.aopA1_7_Pointfree.cfilter.rel
 
@@ -23,15 +23,15 @@ attribute [rel_hom] cond Rel.Programs.aopA1_7_Pointfree.cond.rel
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA1_7_Pointfree.conditionalComp.rel K D R S T
 
 @[rel den] theorem pairConditional {A B C E : Obj} (p : A ⟶ B) (K : B ⟶ C) (D : B ⟶ C) (R : A ⟶ E) (S : A ⟶ E) :
-    (⟨(𝟙 : A ⟶ A), p⟩ ≫ (((Row.dom (((π₂ : (A × B) ⟶ B) ≫ K))) ≫ ((π₁ : (A × B) ⟶ A) ≫ R)) ⊔ ((Row.dom (((π₂ : (A × B) ⟶ B) ≫ D))) ≫ ((π₁ : (A × B) ⟶ A) ≫ S)))) = (((Row.dom ((p ≫ K))) ≫ R) ⊔ ((Row.dom ((p ≫ D))) ≫ S)) :=
+    (⟨(𝟙 : A ⟶ A), p⟩ ≫ (((Row.dom (((π₂ : (Obj.prod A B) ⟶ B) ≫ K))) ≫ ((π₁ : (Obj.prod A B) ⟶ A) ≫ R)) ⊔ ((Row.dom (((π₂ : (Obj.prod A B) ⟶ B) ≫ D))) ≫ ((π₁ : (Obj.prod A B) ⟶ A) ≫ S)))) = (((Row.dom ((p ≫ K))) ≫ R) ⊔ ((Row.dom ((p ≫ D))) ≫ S)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA1_7_Pointfree.pairConditional.rel p K D R S
 
 @[rel den] theorem zipNatural {A B C : Obj} (R : A ⟶ B) (S : A ⟶ C) :
-    (⟨(Row.L (R)), (Row.L (S))⟩ ≫ (Row.zip : ((B).L × (C).L) ⟶ ((B × C)).L)) = (Row.L (⟨R, S⟩)) :=
+    (⟨(Row.L (R)), (Row.L (S))⟩ ≫ (Row.zip : (Obj.prod (B).L (C).L) ⟶ ((Obj.prod B C)).L)) = (Row.L (⟨R, S⟩)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA1_7_Pointfree.zipNatural.rel R S
 
 @[rel den] theorem filterPointfree {A B C : Obj} (p : A ⟶ B) (K : B ⟶ C) (D : B ⟶ C) :
-    (((⟨(𝟙 : (A).L ⟶ (A).L), (Row.L (p))⟩ ≫ (Row.zip : ((A).L × (B).L) ⟶ ((A × B)).L)) ≫ (cfilter (((π₂ : (A × B) ⟶ B) ≫ K)) (((π₂ : (A × B) ⟶ B) ≫ D)))) ≫ (Row.L ((π₁ : (A × B) ⟶ A)))) = (cfilter ((p ≫ K)) ((p ≫ D))) :=
+    (((⟨(𝟙 : (A).L ⟶ (A).L), (Row.L (p))⟩ ≫ (Row.zip : (Obj.prod (A).L (B).L) ⟶ ((Obj.prod A B)).L)) ≫ (cfilter (((π₂ : (Obj.prod A B) ⟶ B) ≫ K)) (((π₂ : (Obj.prod A B) ⟶ B) ≫ D)))) ≫ (Row.L ((π₁ : (Obj.prod A B) ⟶ A)))) = (cfilter ((p ≫ K)) ((p ≫ D))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA1_7_Pointfree.filterPointfree.rel p K D
 
 end Rel.Programs.aopA1_7_PointfreeLean

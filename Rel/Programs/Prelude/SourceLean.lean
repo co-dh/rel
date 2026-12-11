@@ -8,7 +8,7 @@ namespace Rel.Programs.preludeLean
 open Rel Rel.Prog
 
 @[rel] def dom {A B : Obj} (R : A ⟶ B) : A ⟶ A :=
-  (⟨(𝟙 : A ⟶ A), R⟩ ≫ (π₁ : (A × B) ⟶ A))
+  (⟨(𝟙 : A ⟶ A), R⟩ ≫ (π₁ : (Obj.prod A B) ⟶ A))
 
 attribute [rel_hom] dom Rel.Programs.prelude.dom.rel
 
@@ -48,52 +48,52 @@ attribute [rel_hom] τ Rel.Programs.prelude.τ.rel
 attribute [rel_hom] front Rel.Programs.prelude.front.rel
 
 @[rel] def flat {I A B : Obj} (R : I ⟶ (A × B)) : (I × A) ⟶ B :=
-  (((⟨((π₁ : (I × A) ⟶ I) ≫ R), (π₂ : (I × A) ⟶ A)⟩ ≫ (Row.dom ((((π₁ : ((A × B) × A) ⟶ (A × B)) ≫ (π₁ : (A × B) ⟶ A)) ⊓ (π₂ : ((A × B) × A) ⟶ A))))) ≫ (π₁ : ((A × B) × A) ⟶ (A × B))) ≫ (π₂ : (A × B) ⟶ B))
+  (((⟨((π₁ : (Obj.prod I A) ⟶ I) ≫ R), (π₂ : (Obj.prod I A) ⟶ A)⟩ ≫ (Row.dom ((((π₁ : (Obj.prod (Obj.prod A B) A) ⟶ (Obj.prod A B)) ≫ (π₁ : (Obj.prod A B) ⟶ A)) ⊓ (π₂ : (Obj.prod (Obj.prod A B) A) ⟶ A))))) ≫ (π₁ : (Obj.prod (Obj.prod A B) A) ⟶ (Obj.prod A B))) ≫ (π₂ : (Obj.prod A B) ⟶ B))
 
 attribute [rel_hom] flat Rel.Programs.prelude.flat.rel
 
 @[rel] def foldI {I B A : Obj} (R : I ⟶ I) (T : B ⟶ B) (e : I ⟶ (B × B)) (S : ((I × B) × A) ⟶ (I × B)) : (I × (A).L) ⟶ B :=
-  ((((π₁ : (I × (A).L) ⟶ I) ≫ (((Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩)) ≫ (π₁ : (I × B) ⟶ I)))°) ⊓ ((π₂ : (I × (A).L) ⟶ (A).L) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (((⊤ : (Rel.Obj.one) ⟶ (I × B)) ≫ (Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩))) ≫ (Row.ran (⟨(𝟙 : I ⟶ I), (e ≫ (π₂ : (B × B) ⟶ B))⟩)))), (S ⊓ (((π₁ : ((I × B) × A) ⟶ (I × B)) ≫ (π₁ : (I × B) ⟶ I)) ≫ (((Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩)) ≫ (π₁ : (I × B) ⟶ I)))°))⦈)) ≫ (π₂ : (I × B) ⟶ B))
+  ((((π₁ : (Obj.prod I (A).L) ⟶ I) ≫ (((Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩)) ≫ (π₁ : (Obj.prod I B) ⟶ I)))°) ⊓ ((π₂ : (Obj.prod I (A).L) ⟶ (A).L) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (((⊤ : (Rel.Obj.one) ⟶ (Obj.prod I B)) ≫ (Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩))) ≫ (Row.ran (⟨(𝟙 : I ⟶ I), (e ≫ (π₂ : (Obj.prod B B) ⟶ B))⟩)))), (S ⊓ (((π₁ : (Obj.prod (Obj.prod I B) A) ⟶ (Obj.prod I B)) ≫ (π₁ : (Obj.prod I B) ⟶ I)) ≫ (((Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩)) ≫ (π₁ : (Obj.prod I B) ⟶ I)))°))⦈)) ≫ (π₂ : (Obj.prod I B) ⟶ B))
 
 attribute [rel_hom] foldI Rel.Programs.prelude.foldI.rel
 
 @[rel] def loop {X U : Obj} (T : (X × U) ⟶ X) : (X × (U).L) ⟶ X :=
-  (Row.foldI (⟨(𝟙 : X ⟶ X), (𝟙 : X ⟶ X)⟩) (⟨((π₁ : ((X × X) × U) ⟶ (X × X)) ≫ (π₁ : (X × X) ⟶ X)), (⟨((π₁ : ((X × X) × U) ⟶ (X × X)) ≫ (π₂ : (X × X) ⟶ X)), (π₂ : ((X × X) × U) ⟶ U)⟩ ≫ T)⟩))
+  (Row.foldI (⟨(𝟙 : X ⟶ X), (𝟙 : X ⟶ X)⟩) (⟨((π₁ : (Obj.prod (Obj.prod X X) U) ⟶ (Obj.prod X X)) ≫ (π₁ : (Obj.prod X X) ⟶ X)), (⟨((π₁ : (Obj.prod (Obj.prod X X) U) ⟶ (Obj.prod X X)) ≫ (π₂ : (Obj.prod X X) ⟶ X)), (π₂ : (Obj.prod (Obj.prod X X) U) ⟶ U)⟩ ≫ T)⟩))
 
 attribute [rel_hom] loop Rel.Programs.prelude.loop.rel
 
 @[rel] def length {A : Obj} (R : Obj.long ⟶ Obj.long) : (A).L ⟶ Obj.long :=
-  ⦇({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), ((π₁ : (Obj.long × A) ⟶ Obj.long) ≫ (R ≫ ((Row.succ : Obj.long ⟶ Obj.long) ≫ R)))⦈
+  ⦇({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), ((π₁ : (Obj.prod Obj.long A) ⟶ Obj.long) ≫ (R ≫ ((Row.succ : Obj.long ⟶ Obj.long) ≫ R)))⦈
 
 attribute [rel_hom] length Rel.Programs.prelude.length.rel
 
 @[rel] def sum (R : Obj.long ⟶ Obj.long) : (Obj.long).L ⟶ Obj.long :=
-  ⦇({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ R), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ R)⟩ ≫ ((Row.plus : (Obj.long × Obj.long) ⟶ Obj.long) ≫ R))⦈
+  ⦇({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R)⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R))⦈
 
 attribute [rel_hom] sum Rel.Programs.prelude.sum.rel
 
 @[rel] def lt {A : Obj} : (A × A) ⟶ (A × A) :=
-  ((Row.dom ((((Λ ((π₁ : (A × A) ⟶ A) ⊔ (π₂ : (A × A) ⟶ A))) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))) ⊓ (π₁ : (A × A) ⟶ A)))) \ (Row.dom (((π₁ : (A × A) ⟶ A) ⊓ (π₂ : (A × A) ⟶ A)))))
+  ((Row.dom ((((Λ ((π₁ : (Obj.prod A A) ⟶ A) ⊔ (π₂ : (Obj.prod A A) ⟶ A))) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))) ⊓ (π₁ : (Obj.prod A A) ⟶ A)))) \ (Row.dom (((π₁ : (Obj.prod A A) ⟶ A) ⊓ (π₂ : (Obj.prod A A) ⟶ A)))))
 
 attribute [rel_hom] lt Rel.Programs.prelude.lt.rel
 
 @[rel] def le {A : Obj} : (A × A) ⟶ (A × A) :=
-  (lt ⊔ (Row.dom (((π₁ : (A × A) ⟶ A) ⊓ (π₂ : (A × A) ⟶ A)))))
+  (lt ⊔ (Row.dom (((π₁ : (Obj.prod A A) ⟶ A) ⊓ (π₂ : (Obj.prod A A) ⟶ A)))))
 
 attribute [rel_hom] le Rel.Programs.prelude.le.rel
 
 @[rel] def «∈» {A : Obj} : (A × (A).L) ⟶ (A × (A).L) :=
-  (⟨(π₂ : (A × (A).L) ⟶ (A).L), (π₁ : (A × (A).L) ⟶ A)⟩ ≫ ((Row.dom (((π₂ : ((A).L × A) ⟶ A) ⊓ ((π₁ : ((A).L × A) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))))) ≫ ⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩))
+  (⟨(π₂ : (Obj.prod A (A).L) ⟶ (A).L), (π₁ : (Obj.prod A (A).L) ⟶ A)⟩ ≫ ((Row.dom (((π₂ : (Obj.prod (A).L A) ⟶ A) ⊓ ((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))))) ≫ ⟨(π₂ : (Obj.prod (A).L A) ⟶ A), (π₁ : (Obj.prod (A).L A) ⟶ (A).L)⟩))
 
 attribute [rel_hom] «∈» Rel.Programs.prelude.«∈».rel
 
 @[rel] def «≥» {A : Obj} (R : A ⟶ A) : A ⟶ A :=
-  ((⟨(Row.dom (R)), ((⊤ : A ⟶ A) ≫ (Row.dom (R)))⟩ ≫ (le ≫ (π₂ : (A × A) ⟶ A))))°
+  ((⟨(Row.dom (R)), ((⊤ : A ⟶ A) ≫ (Row.dom (R)))⟩ ≫ (le ≫ (π₂ : (Obj.prod A A) ⟶ A))))°
 
 attribute [rel_hom] «≥» Rel.Programs.prelude.«≥».rel
 
 @[rel] def «>» {A : Obj} (R : A ⟶ A) : A ⟶ A :=
-  ((⟨(Row.dom (R)), ((⊤ : A ⟶ A) ≫ (Row.dom (R)))⟩ ≫ (lt ≫ (π₂ : (A × A) ⟶ A))))°
+  ((⟨(Row.dom (R)), ((⊤ : A ⟶ A) ≫ (Row.dom (R)))⟩ ≫ (lt ≫ (π₂ : (Obj.prod A A) ⟶ A))))°
 
 attribute [rel_hom] «>» Rel.Programs.prelude.«>».rel
 
@@ -108,12 +108,12 @@ attribute [rel_hom] «≠» Rel.Programs.prelude.«≠».rel
 attribute [rel_hom] «⇒» Rel.Programs.prelude.«⇒».rel
 
 @[rel] def «⊕» {A B C D : Obj} (R : A ⟶ B) (S : C ⟶ D) : (A + C) ⟶ (B + D) :=
-  ((((inl : A ⟶ (A + C)))° ≫ (R ≫ (inl : B ⟶ (B + D)))) ⊔ (((inr : C ⟶ (A + C)))° ≫ (S ≫ (inr : D ⟶ (B + D)))))
+  ((((inl : A ⟶ (Obj.sum A C)))° ≫ (R ≫ (inl : B ⟶ (Obj.sum B D)))) ⊔ (((inr : C ⟶ (Obj.sum A C)))° ≫ (S ≫ (inr : D ⟶ (Obj.sum B D)))))
 
 attribute [rel_hom] «⊕» Rel.Programs.prelude.«⊕».rel
 
 @[rel] def «+» {A : Obj} (T : Obj.long ⟶ Obj.long) (R : A ⟶ Obj.long) (S : A ⟶ Obj.long) : A ⟶ Obj.long :=
-  (⟨R, S⟩ ≫ (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ T), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ T)⟩ ≫ ((Row.plus : (Obj.long × Obj.long) ⟶ Obj.long) ≫ T)))
+  (⟨R, S⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ T), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ T)⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ T)))
 
 attribute [rel_hom] «+» Rel.Programs.prelude.«+».rel
 
@@ -123,7 +123,7 @@ attribute [rel_hom] «+» Rel.Programs.prelude.«+».rel
 attribute [rel_hom] frac Rel.Programs.prelude.frac.rel
 
 @[rel] def cor {A B : Obj} (S : A ⟶ B) : (A × B) ⟶ (A × B) :=
-  (Row.dom ((((π₁ : (A × B) ⟶ A) ≫ S) ⊓ (π₂ : (A × B) ⟶ B))))
+  (Row.dom ((((π₁ : (Obj.prod A B) ⟶ A) ≫ S) ⊓ (π₂ : (Obj.prod A B) ⟶ B))))
 
 attribute [rel_hom] cor Rel.Programs.prelude.cor.rel
 
@@ -133,7 +133,7 @@ attribute [rel_hom] cor Rel.Programs.prelude.cor.rel
 attribute [rel_hom] mid Rel.Programs.prelude.mid.rel
 
 @[rel] def est {B : Obj} (Q : B ⟶ B) : (B).L ⟶ B :=
-  ((∋ : (B).L ⟶ B) \ ((⟨(∋ : (B).L ⟶ B), (∋ : (B).L ⟶ B)⟩ ≫ ((𝟙 : (B × B) ⟶ (B × B)) \ (Row.dom ((((π₁ : (B × B) ⟶ B) ≫ (Q ⊔ (𝟙 : B ⟶ B))) ⊓ (π₂ : (B × B) ⟶ B)))))) ≫ (π₁ : (B × B) ⟶ B)))
+  ((∋ : (B).L ⟶ B) \ ((⟨(∋ : (B).L ⟶ B), (∋ : (B).L ⟶ B)⟩ ≫ ((𝟙 : (Obj.prod B B) ⟶ (Obj.prod B B)) \ (Row.dom ((((π₁ : (Obj.prod B B) ⟶ B) ≫ (Q ⊔ (𝟙 : B ⟶ B))) ⊓ (π₂ : (Obj.prod B B) ⟶ B)))))) ≫ (π₁ : (Obj.prod B B) ⟶ B)))
 
 attribute [rel_hom] est Rel.Programs.prelude.est.rel
 
@@ -143,7 +143,7 @@ attribute [rel_hom] est Rel.Programs.prelude.est.rel
 attribute [rel_hom] asc Rel.Programs.prelude.asc.rel
 
 @[rel] def iasc {A : Obj} (R : Obj.long ⟶ Obj.long) (S : A ⟶ A) (c : Obj.long ⟶ A) : Obj.long ⟶ Obj.long :=
-  ((asc ((Row.ran (⟨S, ((⊤ : A ⟶ Obj.long) ≫ R)⟩))) (R) ((Row.ran (⟨c, (𝟙 : Obj.long ⟶ Obj.long)⟩)))) ≫ (π₂ : (A × Obj.long) ⟶ Obj.long))
+  ((asc ((Row.ran (⟨S, ((⊤ : A ⟶ Obj.long) ≫ R)⟩))) (R) ((Row.ran (⟨c, (𝟙 : Obj.long ⟶ Obj.long)⟩)))) ≫ (π₂ : (Obj.prod A Obj.long) ⟶ Obj.long))
 
 attribute [rel_hom] iasc Rel.Programs.prelude.iasc.rel
 
@@ -163,42 +163,42 @@ attribute [rel_hom] rank Rel.Programs.prelude.rank.rel
 attribute [rel_hom] star Rel.Programs.prelude.star.rel
 
 @[rel] def cat {A : Obj} : ((A).L × (A).L) ⟶ (A).L :=
-  ((⟨((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ (inr : (A).L ⟶ (A + (A).L))), (((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)))⦈)) ≫ (Row.L ((inl : A ⟶ (A + (A).L)))))⟩ ≫ (Row.cons : ((A + (A).L) × ((A + (A).L)).L) ⟶ ((A + (A).L)).L)) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((⟨((π₁ : ((A).L × (A + (A).L)) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : ((A).L × (A + (A).L)) ⟶ (A + (A).L)) ≫ ((inr : (A).L ⟶ (A + (A).L)))°)⟩ ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ⊔ (⟨((π₁ : ((A).L × (A + (A).L)) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : ((A).L × (A + (A).L)) ⟶ (A + (A).L)) ≫ ((inl : A ⟶ (A + (A).L)))°)⟩ ≫ (((⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L))))))⦈)
+  ((⟨((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (inr : (A).L ⟶ (Obj.sum A (A).L))), (((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((⟨(π₂ : (Obj.prod (A).L A) ⟶ A), (π₁ : (Obj.prod (A).L A) ⟶ (A).L)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)))⦈)) ≫ (Row.L ((inl : A ⟶ (Obj.sum A (A).L)))))⟩ ≫ (Row.cons : (Obj.prod (Obj.sum A (A).L) ((Obj.sum A (A).L)).L) ⟶ ((Obj.sum A (A).L)).L)) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((⟨((π₁ : (Obj.prod (A).L (Obj.sum A (A).L)) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : (Obj.prod (A).L (Obj.sum A (A).L)) ⟶ (Obj.sum A (A).L)) ≫ ((inr : (A).L ⟶ (Obj.sum A (A).L)))°)⟩ ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ⊔ (⟨((π₁ : (Obj.prod (A).L (Obj.sum A (A).L)) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : (Obj.prod (A).L (Obj.sum A (A).L)) ⟶ (Obj.sum A (A).L)) ≫ ((inl : A ⟶ (Obj.sum A (A).L)))°)⟩ ≫ (((⟨(π₂ : (Obj.prod (A).L A) ⟶ A), (π₁ : (Obj.prod (A).L A) ⟶ (A).L)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L))))))⦈)
 
 attribute [rel_hom] cat Rel.Programs.prelude.cat.rel
 
 @[rel] def snoc {A : Obj} : ((A).L × A) ⟶ (A).L :=
-  (⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : ((A).L × A) ⟶ A) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L))
+  (⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L))
 
 attribute [rel_hom] snoc Rel.Programs.prelude.snoc.rel
 
 @[rel] def fold1 {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) : (A).L ⟶ B :=
-  (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B))), ((((⟨((π₁ : (A × ((Rel.Obj.one) + B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ (π₁ : (A × (Rel.Obj.one)) ⟶ A)) ≫ w) ⊔ (⟨((π₁ : (A × ((Rel.Obj.one) + B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ S)) ≫ (inr : B ⟶ ((Rel.Obj.one) + B)))⦈ʳ ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°)
+  (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B))), ((((⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ (π₁ : (Obj.prod A (Rel.Obj.one)) ⟶ A)) ≫ w) ⊔ (⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ S)) ≫ (inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))⦈ʳ ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°)
 
 attribute [rel_hom] fold1 Rel.Programs.prelude.fold1.rel
 
 @[rel] def nonEmpty {A : Obj} : (A).L ⟶ (A).L :=
-  (Row.dom ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))))
+  (Row.dom ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))))
 
 attribute [rel_hom] nonEmpty Rel.Programs.prelude.nonEmpty.rel
 
 @[rel] def «prefix» {A : Obj} : (A).L ⟶ (A).L :=
-  ((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L))
+  ((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L))
 
 attribute [rel_hom] «prefix» Rel.Programs.prelude.prefix.rel
 
 @[rel] def suffix {A : Obj} : (A).L ⟶ (A).L :=
-  ((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L))
+  ((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L))
 
 attribute [rel_hom] suffix Rel.Programs.prelude.suffix.rel
 
 @[rel] def take {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (A).L ⟶ (A).L :=
-  ((((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ (n)°)))) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)) ⊔ (((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ ((⟨({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), n⟩ ≫ (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.minus : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)))
+  ((((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ (n)°)))) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ⊔ (((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ ((⟨({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.minus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)))
 
 attribute [rel_hom] take Rel.Programs.prelude.take.rel
 
 @[rel] def drop {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (A).L ⟶ (A).L :=
-  ((((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ (n)°)))) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ⊔ (((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ ((⟨({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), n⟩ ≫ (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.minus : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)))
+  ((((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ (n)°)))) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ⊔ (((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ ((⟨({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.minus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)))
 
 attribute [rel_hom] drop Rel.Programs.prelude.drop.rel
 
@@ -213,7 +213,7 @@ attribute [rel_hom] inits Rel.Programs.prelude.inits.rel
 attribute [rel_hom] setify Rel.Programs.prelude.setify.rel
 
 @[rel] def cup {A : Obj} : ((A).P × (A).P) ⟶ (A).P :=
-  ((⟨((π₁ : ((A).P × (A).P) ⟶ (A).P) ≫ (Row.elems : (A).P ⟶ (A).L)), ((π₂ : ((A).P × (A).P) ⟶ (A).P) ≫ (Row.elems : (A).P ⟶ (A).L))⟩ ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L)) ≫ ((Row.setify : (A).L ⟶ (A).L) ≫ (Row.unelems : (A).L ⟶ (A).P)))
+  ((⟨((π₁ : (Obj.prod (A).P (A).P) ⟶ (A).P) ≫ (Row.elems : (A).P ⟶ (A).L)), ((π₂ : (Obj.prod (A).P (A).P) ⟶ (A).P) ≫ (Row.elems : (A).P ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ ((Row.setify : (A).L ⟶ (A).L) ≫ (Row.unelems : (A).L ⟶ (A).P)))
 
 attribute [rel_hom] cup Rel.Programs.prelude.cup.rel
 
@@ -223,62 +223,62 @@ attribute [rel_hom] cup Rel.Programs.prelude.cup.rel
 attribute [rel_hom] union Rel.Programs.prelude.union.rel
 
 @[rel] def P {A B : Obj} (S : A ⟶ B) : ((A).P × (B).P) ⟶ ((A).P × (B).P) :=
-  (((𝟙 : ((A).P × (B).P) ⟶ ((A).P × (B).P)) \ (Row.dom ((⟨(π₁ : ((A).P × (B).P) ⟶ (A).P), ((π₂ : ((A).P × (B).P) ⟶ (B).P) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)))⟩ ≫ ((𝟙 : ((A).P × B) ⟶ ((A).P × B)) \ (Row.dom (((π₂ : ((A).P × B) ⟶ B) ⊓ ((π₁ : ((A).P × B) ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ S)))))))))) ⊓ (⟨(π₂ : ((A).P × (B).P) ⟶ (B).P), (π₁ : ((A).P × (B).P) ⟶ (A).P)⟩ ≫ (((𝟙 : ((B).P × (A).P) ⟶ ((B).P × (A).P)) \ (Row.dom ((⟨(π₁ : ((B).P × (A).P) ⟶ (B).P), ((π₂ : ((B).P × (A).P) ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)))⟩ ≫ ((𝟙 : ((B).P × A) ⟶ ((B).P × A)) \ (Row.dom (((π₂ : ((B).P × A) ⟶ A) ⊓ ((π₁ : ((B).P × A) ⟶ (B).P) ≫ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ (S)°)))))))))) ≫ ⟨(π₂ : ((B).P × (A).P) ⟶ (A).P), (π₁ : ((B).P × (A).P) ⟶ (B).P)⟩)))
+  (((𝟙 : (Obj.prod (A).P (B).P) ⟶ (Obj.prod (A).P (B).P)) \ (Row.dom ((⟨(π₁ : (Obj.prod (A).P (B).P) ⟶ (A).P), ((π₂ : (Obj.prod (A).P (B).P) ⟶ (B).P) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)))⟩ ≫ ((𝟙 : (Obj.prod (A).P B) ⟶ (Obj.prod (A).P B)) \ (Row.dom (((π₂ : (Obj.prod (A).P B) ⟶ B) ⊓ ((π₁ : (Obj.prod (A).P B) ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ S)))))))))) ⊓ (⟨(π₂ : (Obj.prod (A).P (B).P) ⟶ (B).P), (π₁ : (Obj.prod (A).P (B).P) ⟶ (A).P)⟩ ≫ (((𝟙 : (Obj.prod (B).P (A).P) ⟶ (Obj.prod (B).P (A).P)) \ (Row.dom ((⟨(π₁ : (Obj.prod (B).P (A).P) ⟶ (B).P), ((π₂ : (Obj.prod (B).P (A).P) ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)))⟩ ≫ ((𝟙 : (Obj.prod (B).P A) ⟶ (Obj.prod (B).P A)) \ (Row.dom (((π₂ : (Obj.prod (B).P A) ⟶ A) ⊓ ((π₁ : (Obj.prod (B).P A) ⟶ (B).P) ≫ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ (S)°)))))))))) ≫ ⟨(π₂ : (Obj.prod (B).P (A).P) ⟶ (A).P), (π₁ : (Obj.prod (B).P (A).P) ⟶ (B).P)⟩)))
 
 attribute [rel_hom] P Rel.Programs.prelude.P.rel
 
 @[rel] def concat {A : Obj} : ((A).L).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (Row.cat : ((A).L × (A).L) ⟶ (A).L)⦈
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)⦈
 
 attribute [rel_hom] concat Rel.Programs.prelude.concat.rel
 
 @[rel] def subseq {A : Obj} : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.snoc : ((A).L × A) ⟶ (A).L) ⊔ (π₁ : ((A).L × A) ⟶ (A).L))⦈
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.snoc : (Obj.prod (A).L A) ⟶ (A).L) ⊔ (π₁ : (Obj.prod (A).L A) ⟶ (A).L))⦈
 
 attribute [rel_hom] subseq Rel.Programs.prelude.subseq.rel
 
 @[rel] def tails {A : Obj} : (A).L ⟶ ((A).L).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((Row.nil : (Rel.Obj.one) ⟶ (A).L) ≫ (Row.τ : (A).L ⟶ ((A).L).L))), (⟨(⟨(π₁ : (A × ((A).L).L) ⟶ A), ((π₂ : (A × ((A).L).L) ⟶ ((A).L).L) ≫ (⟨(𝟙 : ((A).L).L ⟶ ((A).L).L), ((⊤ : ((A).L).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (((A).L).L × Obj.long) ⟶ (A).L)))⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)), (π₂ : (A × ((A).L).L) ⟶ ((A).L).L)⟩ ≫ (Row.cons : ((A).L × ((A).L).L) ⟶ ((A).L).L))⦈ʳ
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((Row.nil : (Rel.Obj.one) ⟶ (A).L) ≫ (Row.τ : (A).L ⟶ ((A).L).L))), (⟨(⟨(π₁ : (Obj.prod A ((A).L).L) ⟶ A), ((π₂ : (Obj.prod A ((A).L).L) ⟶ ((A).L).L) ≫ (⟨(𝟙 : ((A).L).L ⟶ ((A).L).L), ((⊤ : ((A).L).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod ((A).L).L Obj.long) ⟶ (A).L)))⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)), (π₂ : (Obj.prod A ((A).L).L) ⟶ ((A).L).L)⟩ ≫ (Row.cons : (Obj.prod (A).L ((A).L).L) ⟶ ((A).L).L))⦈ʳ
 
 attribute [rel_hom] tails Rel.Programs.prelude.tails.rel
 
 @[rel] def filter {A : Obj} (p : A ⟶ A) : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((Row.dom (((π₂ : ((A).L × A) ⟶ A) ≫ p))) ≫ (Row.snoc : ((A).L × A) ⟶ (A).L)) ⊔ (((𝟙 : ((A).L × A) ⟶ ((A).L × A)) \ (Row.dom (((π₂ : ((A).L × A) ⟶ A) ≫ p)))) ≫ (π₁ : ((A).L × A) ⟶ (A).L)))⦈
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((Row.dom (((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ p))) ≫ (Row.snoc : (Obj.prod (A).L A) ⟶ (A).L)) ⊔ (((𝟙 : (Obj.prod (A).L A) ⟶ (Obj.prod (A).L A)) \ (Row.dom (((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ p)))) ≫ (π₁ : (Obj.prod (A).L A) ⟶ (A).L)))⦈
 
 attribute [rel_hom] filter Rel.Programs.prelude.filter.rel
 
 @[rel] def takewhile {A : Obj} (p : A ⟶ A) : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((Row.dom (((π₁ : (A × (A).L) ⟶ A) ≫ p))) ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ (((𝟙 : (A × (A).L) ⟶ (A × (A).L)) \ (Row.dom (((π₁ : (A × (A).L) ⟶ A) ≫ p)))) ≫ (Row.nil : (A × (A).L) ⟶ (A).L)))⦈ʳ
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((Row.dom (((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ p))) ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ⊔ (((𝟙 : (Obj.prod A (A).L) ⟶ (Obj.prod A (A).L)) \ (Row.dom (((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ p)))) ≫ (Row.nil : (Obj.prod A (A).L) ⟶ (A).L)))⦈ʳ
 
 attribute [rel_hom] takewhile Rel.Programs.prelude.takewhile.rel
 
 @[rel] def thinL {A : Obj} (Q : A ⟶ A) : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((((Row.dom (((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))⟩) ≫ (Row.dom ((((π₁ : (A × A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (A × A) ⟶ A))))))) ≫ ⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))))⟩) ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ ((Row.dom ((((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))⟩) ≫ ⟨(π₂ : (A × A) ⟶ A), (π₁ : (A × A) ⟶ A)⟩) ≫ (Row.dom ((((π₁ : (A × A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (A × A) ⟶ A))))))) ≫ (π₂ : (A × (A).L) ⟶ (A).L))) ⊔ ((((𝟙 : (A × (A).L) ⟶ (A × (A).L)) \ (Row.dom (((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))⟩) ≫ (Row.dom ((((π₁ : (A × A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (A × A) ⟶ A)))))))) \ (Row.dom ((((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))⟩) ≫ ⟨(π₂ : (A × A) ⟶ A), (π₁ : (A × A) ⟶ A)⟩) ≫ (Row.dom ((((π₁ : (A × A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (A × A) ⟶ A)))))))) ≫ (Row.cons : (A × (A).L) ⟶ (A).L)))⦈ʳ
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((((Row.dom (((⟨(π₁ : (Obj.prod A (A).L) ⟶ A), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))⟩) ≫ (Row.dom ((((π₁ : (Obj.prod A A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (Obj.prod A A) ⟶ A))))))) ≫ ⟨(π₁ : (Obj.prod A (A).L) ⟶ A), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))))⟩) ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ⊔ ((Row.dom ((((⟨(π₁ : (Obj.prod A (A).L) ⟶ A), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))⟩) ≫ ⟨(π₂ : (Obj.prod A A) ⟶ A), (π₁ : (Obj.prod A A) ⟶ A)⟩) ≫ (Row.dom ((((π₁ : (Obj.prod A A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (Obj.prod A A) ⟶ A))))))) ≫ (π₂ : (Obj.prod A (A).L) ⟶ (A).L))) ⊔ ((((𝟙 : (Obj.prod A (A).L) ⟶ (Obj.prod A (A).L)) \ (Row.dom (((⟨(π₁ : (Obj.prod A (A).L) ⟶ A), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))⟩) ≫ (Row.dom ((((π₁ : (Obj.prod A A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (Obj.prod A A) ⟶ A)))))))) \ (Row.dom ((((⟨(π₁ : (Obj.prod A (A).L) ⟶ A), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))⟩) ≫ ⟨(π₂ : (Obj.prod A A) ⟶ A), (π₁ : (Obj.prod A A) ⟶ A)⟩) ≫ (Row.dom ((((π₁ : (Obj.prod A A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (Obj.prod A A) ⟶ A)))))))) ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)))⦈ʳ
 
 attribute [rel_hom] thinL Rel.Programs.prelude.thinL.rel
 
 @[rel] def positions {A : Obj} (R : Obj.long ⟶ Obj.long) (p : A ⟶ A) : (A).L ⟶ (Obj.long).L :=
-  (((𝟙 : (A).L ⟶ (A).L) \ (Row.dom ((((((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))) ≫ p)))) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L))) ≫ ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((length (R)))))))))) ≫ (Λ (((((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))) ≫ p)))) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L))) ≫ ((length (R))))))
+  (((𝟙 : (A).L ⟶ (A).L) \ (Row.dom ((((((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))) ≫ p)))) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L))) ≫ ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((length (R)))))))))) ≫ (Λ (((((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))) ≫ p)))) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L))) ≫ ((length (R))))))
 
 attribute [rel_hom] positions Rel.Programs.prelude.positions.rel
 
 @[rel] def merge {A : Obj} (Q : A ⟶ A) : ((A).L × (A).L) ⟶ (A).L :=
-  ((⟨⟨(𝟙 : ((A).L × (A).L) ⟶ ((A).L × (A).L)), (Row.nil : ((A).L × (A).L) ⟶ (A).L)⟩, (Row.cat : ((A).L × (A).L) ⟶ (A).L)⟩ ≫ (Row.loop (((π₁ : ((((A).L × (A).L) × (A).L) × A) ⟶ (((A).L × (A).L) × (A).L)) ≫ (((((Row.dom ((⟨((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))), ((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))))⟩ ≫ (Row.dom ((((π₁ : (A × A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (A × A) ⟶ A))))))) ⊔ ((Row.dom (((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))))) \ (Row.dom (((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))))))))) ≫ ⟨⟨(((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)) ≫ (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))), ((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L))⟩, (⟨(π₂ : (((A).L × (A).L) × (A).L) ⟶ (A).L), (((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))))⟩ ≫ (Row.snoc : ((A).L × A) ⟶ (A).L))⟩) ⊔ (((𝟙 : (((A).L × (A).L) × (A).L) ⟶ (((A).L × (A).L) × (A).L)) \ (((Row.dom ((⟨((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))), ((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))))⟩ ≫ (Row.dom ((((π₁ : (A × A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (A × A) ⟶ A))))))) ⊔ ((Row.dom (((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))))) \ (Row.dom (((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))))))))) ≫ ⟨⟨((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)), (((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ≫ (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))))⟩, (⟨(π₂ : (((A).L × (A).L) × (A).L) ⟶ (A).L), (((((π₁ : (((A).L × (A).L) × (A).L) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)))))⟩ ≫ (Row.snoc : ((A).L × A) ⟶ (A).L))⟩)))))) ≫ (π₂ : (((A).L × (A).L) × (A).L) ⟶ (A).L))
+  ((⟨⟨(𝟙 : (Obj.prod (A).L (A).L) ⟶ (Obj.prod (A).L (A).L)), (Row.nil : (Obj.prod (A).L (A).L) ⟶ (A).L)⟩, (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)⟩ ≫ (Row.loop (((π₁ : (Obj.prod (Obj.prod (Obj.prod (A).L (A).L) (A).L) A) ⟶ (Obj.prod (Obj.prod (A).L (A).L) (A).L)) ≫ (((((Row.dom ((⟨((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))), ((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))))⟩ ≫ (Row.dom ((((π₁ : (Obj.prod A A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (Obj.prod A A) ⟶ A))))))) ⊔ ((Row.dom (((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))))) \ (Row.dom (((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))))))))) ≫ ⟨⟨(((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))), ((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L))⟩, (⟨(π₂ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (A).L), (((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))))⟩ ≫ (Row.snoc : (Obj.prod (A).L A) ⟶ (A).L))⟩) ⊔ (((𝟙 : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (Obj.prod (A).L (A).L) (A).L)) \ (((Row.dom ((⟨((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))), ((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))))⟩ ≫ (Row.dom ((((π₁ : (Obj.prod A A) ⟶ A) ≫ (Q)) ⊓ (π₂ : (Obj.prod A A) ⟶ A))))))) ⊔ ((Row.dom (((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))))) \ (Row.dom (((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))))))))) ≫ ⟨⟨((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)), (((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))))⟩, (⟨(π₂ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (A).L), (((((π₁ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)))))⟩ ≫ (Row.snoc : (Obj.prod (A).L A) ⟶ (A).L))⟩)))))) ≫ (π₂ : (Obj.prod (Obj.prod (A).L (A).L) (A).L) ⟶ (A).L))
 
 attribute [rel_hom] merge Rel.Programs.prelude.merge.rel
 
 @[rel] def perm {A : Obj} : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ (Row.uncat : (A).L ⟶ ((A).L × (A).L))), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ ⟨(⟨((π₁ : (((A).L × (A).L) × A) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)), (π₂ : (((A).L × (A).L) × A) ⟶ A)⟩ ≫ (Row.snoc : ((A).L × A) ⟶ (A).L)), ((π₁ : (((A).L × (A).L) × A) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L))⟩) ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L)))⦈
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ (Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L))), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ ⟨(⟨((π₁ : (Obj.prod (Obj.prod (A).L (A).L) A) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)), (π₂ : (Obj.prod (Obj.prod (A).L (A).L) A) ⟶ A)⟩ ≫ (Row.snoc : (Obj.prod (A).L A) ⟶ (A).L)), ((π₁ : (Obj.prod (Obj.prod (A).L (A).L) A) ⟶ (Obj.prod (A).L (A).L)) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L))⟩) ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)))⦈
 
 attribute [rel_hom] perm Rel.Programs.prelude.perm.rel
 
 @[rel] def ordered {A : Obj} (Q : A ⟶ A) : (A).L ⟶ (A).L :=
-  ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((((Row.tails : (A).L ⟶ ((A).L).L) ≫ (∋ : ((A).L).L ⟶ (A).L)) ≫ ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)), (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩) ≫ (⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × A) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × A) ⟶ A)⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ Q)))))))) ≫ (π₂ : ((A × (A).L) × A) ⟶ A)))))))
+  ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((((Row.tails : (A).L ⟶ ((A).L).L) ≫ (∋ : ((A).L).L ⟶ (A).L)) ≫ ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)), (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩) ≫ (⟨(𝟙 : (Obj.prod A (A).L) ⟶ (Obj.prod A (A).L)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((Row.dom ((⟨((π₁ : (Obj.prod (Obj.prod A (A).L) A) ⟶ (Obj.prod A (A).L)) ≫ (π₁ : (Obj.prod A (A).L) ⟶ A)), (π₂ : (Obj.prod (Obj.prod A (A).L) A) ⟶ A)⟩ ≫ ((𝟙 : (Obj.prod A A) ⟶ (Obj.prod A A)) \ (Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ Q)))))))) ≫ (π₂ : (Obj.prod (Obj.prod A (A).L) A) ⟶ A)))))))
 
 attribute [rel_hom] ordered Rel.Programs.prelude.ordered.rel
 
 @[rel] def sort {A : Obj} (Q : A ⟶ A) : (A).L ⟶ (A).L :=
-  (perm ≫ ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((((Row.tails : (A).L ⟶ ((A).L).L) ≫ (∋ : ((A).L).L ⟶ (A).L)) ≫ ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)), (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩) ≫ (⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × A) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × A) ⟶ A)⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ Q)))))))) ≫ (π₂ : ((A × (A).L) × A) ⟶ A))))))))
+  (perm ≫ ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((((Row.tails : (A).L ⟶ ((A).L).L) ≫ (∋ : ((A).L).L ⟶ (A).L)) ≫ ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)), (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩) ≫ (⟨(𝟙 : (Obj.prod A (A).L) ⟶ (Obj.prod A (A).L)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((Row.dom ((⟨((π₁ : (Obj.prod (Obj.prod A (A).L) A) ⟶ (Obj.prod A (A).L)) ≫ (π₁ : (Obj.prod A (A).L) ⟶ A)), (π₂ : (Obj.prod (Obj.prod A (A).L) A) ⟶ A)⟩ ≫ ((𝟙 : (Obj.prod A A) ⟶ (Obj.prod A A)) \ (Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ Q)))))))) ≫ (π₂ : (Obj.prod (Obj.prod A (A).L) A) ⟶ A))))))))
 
 attribute [rel_hom] sort Rel.Programs.prelude.sort.rel
 
@@ -304,7 +304,7 @@ attribute [rel_hom] simple
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.leJoinR.rel R S
 
 @[rel den] theorem juncMono {A C B : Obj} (R : A ⟶ C) (R' : A ⟶ C) (S : B ⟶ C) (S' : B ⟶ C) (h1 : R ≤ R') (h2 : S ≤ S') :
-    ((((inl : A ⟶ (A + B)))° ≫ R) ⊔ (((inr : B ⟶ (A + B)))° ≫ S)) ≤ ((((inl : A ⟶ (A + B)))° ≫ R') ⊔ (((inr : B ⟶ (A + B)))° ≫ S')) :=
+    ((((inl : A ⟶ (Obj.sum A B)))° ≫ R) ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ S)) ≤ ((((inl : A ⟶ (Obj.sum A B)))° ≫ R') ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ S')) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.juncMono.rel R R' S S' (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem compMono {A B D : Obj} (T : A ⟶ B) (R : B ⟶ D) (S : B ⟶ D) (h1 : R ≤ S) :
@@ -364,7 +364,7 @@ attribute [rel_hom] simple
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamCompDom.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem lamUnion {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (h1 : (Row.dom (((Λ R) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom (((Λ S) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) :
-    ((Λ (R ⊔ S)) ≫ (Row.unelems : (B).L ⟶ (B).P)) = (⟨((Λ R) ≫ (Row.unelems : (B).L ⟶ (B).P)), ((Λ S) ≫ (Row.unelems : (B).L ⟶ (B).P))⟩ ≫ ((⟨((π₁ : ((B).P × (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L)), ((π₂ : ((B).P × (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L))⟩ ≫ (Row.cat : ((B).L × (B).L) ⟶ (B).L)) ≫ ((Row.setify : (B).L ⟶ (B).L) ≫ (Row.unelems : (B).L ⟶ (B).P)))) :=
+    ((Λ (R ⊔ S)) ≫ (Row.unelems : (B).L ⟶ (B).P)) = (⟨((Λ R) ≫ (Row.unelems : (B).L ⟶ (B).P)), ((Λ S) ≫ (Row.unelems : (B).L ⟶ (B).P))⟩ ≫ ((⟨((π₁ : (Obj.prod (B).P (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L)), ((π₂ : (Obj.prod (B).P (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L)) ≫ ((Row.setify : (B).L ⟶ (B).L) ≫ (Row.unelems : (B).L ⟶ (B).P)))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamUnion.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem Eunion {A B : Obj} (R : A ⟶ B) (h1 : (Row.dom (((Λ R) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) :
@@ -376,11 +376,11 @@ attribute [rel_hom] simple
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.Ecomp.rel R S (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem estMap {A B : Obj} (f : A ⟶ B) (R : B ⟶ B) (h1 : ((f)° ≫ f) ≤ (𝟙 : B ⟶ B)) :
-    ((Λ f) ≫ (Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ R))))))) = f :=
+    ((Λ f) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ R))))))) = f :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.estMap.rel f R (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem permConv {X : Obj} :
-    (((𝟙 : (X).L ⟶ (X).L) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)), ((⟨((π₁ : ((X).L × X) ⟶ (X).L) ≫ (Row.uncat : (X).L ⟶ ((X).L × (X).L))), ((π₂ : ((X).L × X) ⟶ X) ≫ (𝟙 : X ⟶ X))⟩ ≫ ⟨(⟨((π₁ : (((X).L × (X).L) × X) ⟶ ((X).L × (X).L)) ≫ (π₁ : ((X).L × (X).L) ⟶ (X).L)), (π₂ : (((X).L × (X).L) × X) ⟶ X)⟩ ≫ (Row.snoc : ((X).L × X) ⟶ (X).L)), ((π₁ : (((X).L × (X).L) × X) ⟶ ((X).L × (X).L)) ≫ (π₂ : ((X).L × (X).L) ⟶ (X).L))⟩) ≫ (Row.cat : ((X).L × (X).L) ⟶ (X).L))⦈))° = ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)), (((⟨((π₁ : ((X).L × X) ⟶ (X).L) ≫ (Row.uncat : (X).L ⟶ ((X).L × (X).L))), ((π₂ : ((X).L × X) ⟶ X) ≫ (𝟙 : X ⟶ X))⟩ ≫ ⟨(⟨((π₁ : (((X).L × (X).L) × X) ⟶ ((X).L × (X).L)) ≫ (π₁ : ((X).L × (X).L) ⟶ (X).L)), (π₂ : (((X).L × (X).L) × X) ⟶ X)⟩ ≫ (Row.snoc : ((X).L × X) ⟶ (X).L)), ((π₁ : (((X).L × (X).L) × X) ⟶ ((X).L × (X).L)) ≫ (π₂ : ((X).L × (X).L) ⟶ (X).L))⟩) ≫ (Row.cat : ((X).L × (X).L) ⟶ (X).L)))⦈ :=
+    (((𝟙 : (X).L ⟶ (X).L) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)), ((⟨((π₁ : (Obj.prod (X).L X) ⟶ (X).L) ≫ (Row.uncat : (X).L ⟶ (Obj.prod (X).L (X).L))), ((π₂ : (Obj.prod (X).L X) ⟶ X) ≫ (𝟙 : X ⟶ X))⟩ ≫ ⟨(⟨((π₁ : (Obj.prod (Obj.prod (X).L (X).L) X) ⟶ (Obj.prod (X).L (X).L)) ≫ (π₁ : (Obj.prod (X).L (X).L) ⟶ (X).L)), (π₂ : (Obj.prod (Obj.prod (X).L (X).L) X) ⟶ X)⟩ ≫ (Row.snoc : (Obj.prod (X).L X) ⟶ (X).L)), ((π₁ : (Obj.prod (Obj.prod (X).L (X).L) X) ⟶ (Obj.prod (X).L (X).L)) ≫ (π₂ : (Obj.prod (X).L (X).L) ⟶ (X).L))⟩) ≫ (Row.cat : (Obj.prod (X).L (X).L) ⟶ (X).L))⦈))° = ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)), (((⟨((π₁ : (Obj.prod (X).L X) ⟶ (X).L) ≫ (Row.uncat : (X).L ⟶ (Obj.prod (X).L (X).L))), ((π₂ : (Obj.prod (X).L X) ⟶ X) ≫ (𝟙 : X ⟶ X))⟩ ≫ ⟨(⟨((π₁ : (Obj.prod (Obj.prod (X).L (X).L) X) ⟶ (Obj.prod (X).L (X).L)) ≫ (π₁ : (Obj.prod (X).L (X).L) ⟶ (X).L)), (π₂ : (Obj.prod (Obj.prod (X).L (X).L) X) ⟶ X)⟩ ≫ (Row.snoc : (Obj.prod (X).L X) ⟶ (X).L)), ((π₁ : (Obj.prod (Obj.prod (X).L (X).L) X) ⟶ (Obj.prod (X).L (X).L)) ≫ (π₂ : (Obj.prod (X).L (X).L) ⟶ (X).L))⟩) ≫ (Row.cat : (Obj.prod (X).L (X).L) ⟶ (X).L)))⦈ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.permConv.rel 
 
 @[rel den] theorem starLinear {A B : Obj} (R : A ⟶ A) (S : A ⟶ B) :
@@ -399,11 +399,11 @@ attribute [rel_hom] simple
     R = S :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.leAntisymm.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
-@[rel den] theorem foldUP {B A : Obj} (e : Obj.one ⟶ B) (S : (B × A) ⟶ B) (X : (A).L ⟶ B) (h1 : X = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ ⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ X), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S))) :
+@[rel den] theorem foldUP {B A : Obj} (e : Obj.one ⟶ B) (S : (B × A) ⟶ B) (X : (A).L ⟶ B) (h1 : X = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ (Obj.prod (A).L A)) ≫ ⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ X), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S))) :
     X = ⦇e, S⦈ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.foldUP.rel e S X (by simpa only [rel_den, rel_hom] using h1)
 
-@[rel den] theorem foldrUP {B A : Obj} (e : Obj.one ⟶ B) (S : (A × B) ⟶ B) (X : (A).L ⟶ B) (h1 : X = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.uncons : (A).L ⟶ (A × (A).L)) ≫ ⟨((π₁ : (A × (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ X)⟩) ≫ S))) :
+@[rel den] theorem foldrUP {B A : Obj} (e : Obj.one ⟶ B) (S : (A × B) ⟶ B) (X : (A).L ⟶ B) (h1 : X = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.uncons : (A).L ⟶ (Obj.prod A (A).L)) ≫ ⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ X)⟩) ≫ S))) :
     X = ⦇e, S⦈ʳ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.foldrUP.rel e S X (by simpa only [rel_den, rel_hom] using h1)
 
@@ -444,7 +444,7 @@ attribute [rel_hom] simple
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamUnionDom.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem lamSumProdDom {A B D E : Obj} (R : A ⟶ B) (S : D ⟶ E) (h1 : (Row.dom (((Λ R) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom (((Λ S) ≫ (Row.unelems : (E).L ⟶ (E).P)))) = (𝟙 : D ⟶ D)) :
-    (Row.dom (((Λ ((((inl : A ⟶ (A + (A × D))))° ≫ (R ≫ (inl : B ⟶ (B + (B × E))))) ⊔ (((inr : (A × D) ⟶ (A + (A × D))))° ≫ (⟨((π₁ : (A × D) ⟶ A) ≫ R), ((π₂ : (A × D) ⟶ D) ≫ S)⟩ ≫ (inr : (B × E) ⟶ (B + (B × E))))))) ≫ (Row.unelems : ((B + (B × E))).L ⟶ ((B + (B × E))).P)))) = (𝟙 : (A + (A × D)) ⟶ (A + (A × D))) :=
+    (Row.dom (((Λ ((((inl : A ⟶ (Obj.sum A (Obj.prod A D))))° ≫ (R ≫ (inl : B ⟶ (Obj.sum B (Obj.prod B E))))) ⊔ (((inr : (Obj.prod A D) ⟶ (Obj.sum A (Obj.prod A D))))° ≫ (⟨((π₁ : (Obj.prod A D) ⟶ A) ≫ R), ((π₂ : (Obj.prod A D) ⟶ D) ≫ S)⟩ ≫ (inr : (Obj.prod B E) ⟶ (Obj.sum B (Obj.prod B E))))))) ≫ (Row.unelems : ((Obj.sum B (Obj.prod B E))).L ⟶ ((Obj.sum B (Obj.prod B E))).P)))) = (𝟙 : (Obj.sum A (Obj.prod A D)) ⟶ (Obj.sum A (Obj.prod A D))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamSumProdDom.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem lamLax {D A B E : Obj} (G : D ⟶ A) (φ : A ⟶ B) (ψ : D ⟶ E) (S : E ⟶ B) (h1 : (Row.dom (((Λ ψ) ≫ (Row.unelems : (E).L ⟶ (E).P)))) = (𝟙 : D ⟶ D)) (h2 : (G ≫ φ) ≤ (ψ ≫ S)) (h3 : ((G)° ≫ ψ) ≤ (φ ≫ (S)°)) :
@@ -452,11 +452,11 @@ attribute [rel_hom] simple
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamLax.rel G φ ψ S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3)
 
 @[rel den] theorem pEst {A : Obj} (S : A ⟶ A) (h1 : (S ≫ S) ≤ S) :
-    (((Lang.rdivDen ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ S)))))))))) ((𝟙 : (A).P ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) (𝟙 : ((A).P).P ⟶ ((A).P).P) (𝟙 : (A).P ⟶ (A).P)) ⊓ ((Lang.rdivDen ((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ (((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ S))))))))))°)) ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ ((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P))) (𝟙 : (A).P ⟶ (A).P) (𝟙 : ((A).P).P ⟶ ((A).P).P)))°) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ S)))))))) ≤ (((Λ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)))) ≫ (Row.unelems : (A).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ S)))))))) :=
+    (((Lang.rdivDen ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))))) ((𝟙 : (A).P ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) (𝟙 : ((A).P).P ⟶ ((A).P).P) (𝟙 : (A).P ⟶ (A).P)) ⊓ ((Lang.rdivDen ((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ (((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S))))))))))°)) ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ ((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P))) (𝟙 : (A).P ⟶ (A).P) (𝟙 : ((A).P).P ⟶ ((A).P).P)))°) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))) ≤ (((Λ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)))) ≫ (Row.unelems : (A).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.pEst.rel S (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem estUniv {A B : Obj} (H : A ⟶ B) (S : A ⟶ B) (R : B ⟶ B) (h1 : (Row.dom (((Λ S) ≫ (Row.unelems : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : H ≤ S) (h3 : ((H)° ≫ S) ≤ (R ⊔ (𝟙 : B ⟶ B))) :
-    H ≤ ((Λ S) ≫ (Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ R))))))) :=
+    H ≤ ((Λ S) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ R))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.estUniv.rel H S R (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3)
 
 end Rel.Programs.preludeLean

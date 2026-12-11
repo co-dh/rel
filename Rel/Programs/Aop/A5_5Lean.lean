@@ -10,7 +10,7 @@ namespace Rel.Programs.aopA5_5Lean
 open Rel Rel.Prog
 
 @[rel den] theorem foldCancel {B A : Obj} (e : Obj.one ⟶ B) (S : (B × A) ⟶ B) :
-    ⦇e, S⦈ = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ ⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ ⦇e, S⦈), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S)) :=
+    ⦇e, S⦈ = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ e) ⊔ (((Row.unsnoc : (A).L ⟶ (Obj.prod (A).L A)) ≫ ⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ ⦇e, S⦈), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩) ≫ S)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_5.foldCancel.rel e S
 
 end Rel.Programs.aopA5_5Lean

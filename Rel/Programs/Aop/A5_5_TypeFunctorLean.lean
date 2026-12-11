@@ -22,7 +22,7 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_5_TypeFunctor.fmapRecip.rel R
 
 @[rel den] theorem alphaNatSnoc {A B : Obj} (f : A ⟶ B) :
-    ((Row.snoc : ((A).L × A) ⟶ (A).L) ≫ (Row.L (f))) = (⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ (Row.L (f))), ((π₂ : ((A).L × A) ⟶ A) ≫ f)⟩ ≫ (Row.snoc : ((B).L × B) ⟶ (B).L)) :=
+    ((Row.snoc : (Obj.prod (A).L A) ⟶ (A).L) ≫ (Row.L (f))) = (⟨((π₁ : (Obj.prod (A).L A) ⟶ (A).L) ≫ (Row.L (f))), ((π₂ : (Obj.prod (A).L A) ⟶ A) ≫ f)⟩ ≫ (Row.snoc : (Obj.prod (B).L B) ⟶ (B).L)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA5_5_TypeFunctor.alphaNatSnoc.rel f
 
 end Rel.Programs.aopA5_5_TypeFunctorLean

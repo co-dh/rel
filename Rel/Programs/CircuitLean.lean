@@ -11,42 +11,42 @@ open Rel Rel.Prog
 @[rel] abbrev B : Obj := Obj.long
 
 @[rel] def xor : (Obj.long × Obj.long) ⟶ Obj.long :=
-  ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)
+  ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)
 
 attribute [rel_hom] xor Rel.Programs.circuit.xor.rel
 
 @[rel] def «∧» : (Obj.long × Obj.long) ⟶ Obj.long :=
-  ({((0, 0), 0), ((0, 1), 0), ((1, 0), 0), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long)
+  ({((0, 0), 0), ((0, 1), 0), ((1, 0), 0), ((1, 1), 1)} : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)
 
 attribute [rel_hom] «∧» Rel.Programs.circuit.«∧».rel
 
 @[rel] def «∨» : (Obj.long × Obj.long) ⟶ Obj.long :=
-  ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long)
+  ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 1)} : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)
 
 attribute [rel_hom] «∨» Rel.Programs.circuit.«∨».rel
 
 @[rel] def ins {A : Obj} (R : A ⟶ A) : (A).L ⟶ (A).L :=
-  (⟨((⊤ : (A).L ⟶ A) ≫ R), (𝟙 : (A).L ⟶ (A).L)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L))
+  (⟨((⊤ : (A).L ⟶ A) ≫ R), (𝟙 : (A).L ⟶ (A).L)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L))
 
 attribute [rel_hom] ins Rel.Programs.circuit.ins.rel
 
 @[rel] def I : (Obj.long).L ⟶ (Obj.long).L :=
-  (Row.ran ((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((((Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))))))
+  (Row.ran ((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((((Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.prod Obj.long (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.prod Obj.long (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.prod Obj.long (Obj.long).L) ⟶ (Obj.long).L))))))
 
 attribute [rel_hom] I Rel.Programs.circuit.I.rel
 
 @[rel] def q {A : Obj} : (A).L ⟶ (A × A) :=
-  ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)), (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))⟩
+  ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)), (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))⟩
 
 attribute [rel_hom] q Rel.Programs.circuit.q.rel
 
 @[rel] def x₂ : (Obj.long).L ⟶ (Obj.long × Obj.long) :=
-  ⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(2, 2)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩
+  ⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (Obj.long).L Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (Obj.long).L Obj.long) ⟶ Obj.long))⟩ ≫ xor), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(2, 2)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (Obj.long).L Obj.long) ⟶ Obj.long))⟩
 
 attribute [rel_hom] x₂ Rel.Programs.circuit.x₂.rel
 
 @[rel] def add : (Obj.long).L ⟶ (Obj.long × Obj.long) :=
-  ((Row.ran ((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((((Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)))))) ≫ ⟨(⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(2, 2)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 0), ((1, 0), 0), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(2, 2)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 0), ((1, 0), 0), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long))⟩)
+  (I ≫ ⟨(x₂ ≫ xor), (⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (Obj.long).L Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (Obj.long).L Obj.long) ⟶ Obj.long))⟩ ≫ «∧»), (x₂ ≫ «∧»)⟩ ≫ «∨»)⟩)
 
 attribute [rel_hom] add Rel.Programs.circuit.add.rel
 
@@ -56,7 +56,7 @@ attribute [rel_hom] add Rel.Programs.circuit.add.rel
 attribute [rel_hom] p Rel.Programs.circuit.p.rel
 
 @[rel] def answer : (Obj.long).L ⟶ Obj.long :=
-  (((Row.ran ((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((((Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (⟨((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ((range 0 1) : Obj.long ⟶ Obj.long)), (𝟙 : (Obj.long).L ⟶ (Obj.long).L)⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)))))) ≫ ⟨(⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(2, 2)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 0), ((1, 0), 0), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(⟨(⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)} : (Obj.long × Obj.long) ⟶ Obj.long)), (⟨(𝟙 : (Obj.long).L ⟶ (Obj.long).L), ((⊤ : (Obj.long).L ⟶ Obj.long) ≫ ({(2, 2)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((Obj.long).L × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 0), ((1, 0), 0), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long))⟩ ≫ ({((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 1)} : (Obj.long × Obj.long) ⟶ Obj.long))⟩) ≫ (⟨({(0, 0)} : Obj.long ⟶ Obj.long), ({(0, 1)} : Obj.long ⟶ Obj.long)⟩)°)
+  (add ≫ (p)°)
 
 attribute [rel_hom] answer Rel.Programs.circuit.answer.rel
 

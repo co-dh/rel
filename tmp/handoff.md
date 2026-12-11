@@ -1,3 +1,4 @@
 # GENE handoff
-Done: Embed LeanOut orders a call's args by the called constant's den (denKs); Hom rel_hom laws rpair_graph_fst/snd(_comp), corefl_recip. Merged 42e975a.
-Left: gen-lean Frame/FrameGroup; Chess blowup (nullary/specialised callees inlined, heartbeat timeouts); A8_4 re-emit.
+- Done: Frame (arg order, 7316d3c), Edit (bdaea88), Chess (e9e77e6: closed constants by name + Obj.prod in ascriptions), A8_4 green.
+- Full make gen-lean green at e9e77e6 (/data/tmp/gene-gl4.log).
+- Left: FrameGroup red, printer gaps (times, divide, sqrt, $, sum, count, cor, float literals, Obj.long ⟶ B mismatch) — FIXM area.
