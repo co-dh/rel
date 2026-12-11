@@ -1,4 +1,4 @@
-import Rel.Lang.Hom
+import Rel.Lang.HomLit
 import Rel.Lang.PreludeBridge
 import Rel.Programs.Prelude.Source
 
