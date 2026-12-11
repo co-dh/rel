@@ -65,18 +65,11 @@ theorem relV_lits {A B : Obj} {n : USize} {k : Vals A n × Bool} {v : Vals B n �
     simp only [List.getElem_zip, Prod.mk.injEq] at he
     exact ⟨⟨j, hj'⟩, by simp [hk, he.1], by simp [hv, he.2]⟩
 
-/-- **A universe of a run is its range**: the `i64` words `lo, lo + 1, …, hi` are the coreflexive `range lo hi`. -/
-theorem uni_range {N : Nat} {ws : List Nat} {hw : QAtomicType.i64.width.isSome = true} (lo hi : Int)
-    (hN : N < 4294967296)
-    (h : Gen.fits (64 * N) ws = true ∧ (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words N ws).size), (Gen.words N ws)[i] < 2))
-    (hr : ∀ i : Fin N, Int64.toInt (QAtomicType.i64.ofBits (Gen.word ws i)) = lo + i) (hhi : lo + N - 1 = hi) :
-    (uni (Gen.atom .i64 (USize.ofNat N) ws hw).1 : Obj.long ⟶ Obj.long) = range lo hi := by
-  obtain ⟨hl, hrow⟩ := atom_rowsOf (hw := hw) hN (by decide) h
+/-- **A universe of a run is its range**: a universe whose rows are `lo, lo + 1, …, hi` is the coreflexive `range lo hi`. -/
+theorem uni_run {m : USize} {U : Vals Obj.long m} (lo hi : Int)
+    (hv : ∀ i : Fin m.toNat, Int64.toInt (ValsB.row U i) = lo + i.1) (hhi : lo + m.toNat - 1 = hi) :
+    (uni U : Obj.long ⟶ Obj.long) = range lo hi := by
   funext a b; apply propext
-  have hn : (USize.ofNat N).toNat = N := USize.toNat_ofNat_of_lt_32 hN
-  have hv (i : Fin (USize.ofNat N).toNat) :
-      Int64.toInt (ValsB.row (o := false) (A := Obj.long) (Gen.atom .i64 (USize.ofNat N) ws hw).1 i) = lo + i.1 := by
-    rw [hrow i, List.getElem_map, List.getElem_range]; exact hr ⟨i.1, by have := i.2; omega⟩
   simp only [uni, range, Core.Rel.corefl, Core.Rel.graph, Function.flip_def]
   constructor
   · rintro ⟨i, h1, h2⟩
@@ -84,10 +77,31 @@ theorem uni_range {N : Nat} {ws : List Nat} {hw : QAtomicType.i64.width.isSome =
     have := hv i; have := i.2
     refine ⟨rfl, ?_, ?_⟩ <;> omega
   · rintro ⟨rfl, h1, h2⟩
-    have hk : (a.toInt - lo).toNat < (USize.ofNat N).toNat := by rw [hn]; omega
-    have e : ValsB.row (o := false) (A := Obj.long) (Gen.atom .i64 (USize.ofNat N) ws hw).1 ⟨_, hk⟩ = a := by
+    have hk : (a.toInt - lo).toNat < m.toNat := by omega
+    have e : ValsB.row U ⟨_, hk⟩ = a := by
       apply Int64.toInt_inj.mp; rw [hv]; simp only; omega
     exact ⟨⟨_, hk⟩, e.symm, e.symm⟩
+
+/-- `uni_run` for the `i64` words `lo, lo + 1, …, hi` of a text (`Gen.atom`). -/
+theorem uni_range {N : Nat} {ws : List Nat} {hw : QAtomicType.i64.width.isSome = true} (lo hi : Int)
+    (hN : N < 4294967296)
+    (h : Gen.fits (64 * N) ws = true ∧ (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words N ws).size), (Gen.words N ws)[i] < 2))
+    (hr : ∀ i : Fin N, Int64.toInt (QAtomicType.i64.ofBits (Gen.word ws i)) = lo + i) (hhi : lo + N - 1 = hi) :
+    (uni (Gen.atom .i64 (USize.ofNat N) ws hw).1 : Obj.long ⟶ Obj.long) = range lo hi := by
+  obtain ⟨hl, hrow⟩ := atom_rowsOf (hw := hw) hN (by decide) h
+  have hn : (USize.ofNat N).toNat = N := USize.toNat_ofNat_of_lt_32 hN
+  refine uni_run lo hi (fun i => ?_) (by rw [hn]; exact hhi)
+  rw [hrow i, List.getElem_map, List.getElem_range]; exact hr ⟨i.1, by have := i.2; omega⟩
+
+/-- `uni_run` for a run built as one node (`Gen.range`): its words `lo + i` read as `lo' + i`. -/
+theorem uni_range_run {N : Nat} {lo : UInt64} {hw : QAtomicType.i64.width.isSome = true} (lo' hi : Int)
+    (hN : N < 4294967296) (hr : ∀ i : Fin N, Int64.toInt (QAtomicType.i64.ofBits (lo + i.1.toUInt64)) = lo' + i)
+    (hhi : lo' + N - 1 = hi) :
+    (uni (Gen.range .i64 (USize.ofNat N) lo hw).1 : Obj.long ⟶ Obj.long) = range lo' hi := by
+  have hn : (USize.ofNat N).toNat = N := USize.toNat_ofNat_of_lt_32 hN
+  refine uni_run lo' hi (fun i => ?_) (by rw [hn]; exact hhi)
+  rw [Vals.row_atom, Gen.range_get (fun h => absurd h (by decide)) (by decide)]
+  exact hr ⟨i.1, by have := i.2; omega⟩
 
 /-! ### The rule: a literal's printed text (`Embed.LeanOut`) elaborated, proved by the theorems above -/
 
@@ -151,13 +165,22 @@ open Lean Meta in
     emitter prints; none for any other `U`. -/
 def uniRangeOf (U : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let_expr Prod.fst _ _ c := U | return none
-  let_expr Gen.atom t n l hw := c | return none
-  unless t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do return none
-  let some ws ← Embed.LeanOut.words n l | return none
-  let some s := Embed.LeanOut.run? ws | return none
+  -- the run's text and the theorem that reads it, by how the column was built (a text of words, or one node)
+  let r : Option (String × Lean.Expr) ← match_expr c with
+    | Gen.atom t n l hw => do
+      unless t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do return none
+      let some ws ← Embed.LeanOut.words n l | return none
+      pure ((Embed.LeanOut.run? ws).map (·, mkApp3 (mkConst ``uni_range) n.appArg! l hw))
+    | Gen.range t n lo hw => do
+      unless t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do return none
+      let (some k, some w) := (← Meta.evalNat n.appArg!, ← Meta.getUInt64Value? lo) | return none
+      pure ((Embed.LeanOut.run? ((List.range k).map fun i => w + i.toUInt64)).map
+        (·, mkApp3 (mkConst ``uni_range_run) n.appArg! lo hw))
+    | _ => pure none
+  let some (s, thm) := r | return none
   let rhs ← elabText s (← mkAppM ``Hom #[mkConst ``Obj.long, mkConst ``Obj.long])
   let_expr range lo hi := rhs | throwError "uniRangeOf: {s} elaborated to {rhs}, not `range lo hi`"
-  return some (rhs, ← decideArgs (mkApp5 (mkConst ``uni_range) n.appArg! l hw lo hi))
+  return some (rhs, ← decideArgs (mkApp2 thm lo hi))
 
 open Lean Meta Simp in
 /-- A universe of an `i64` run is the `range lo hi` the emitter prints, as `uni U` or unfolded in a chain. -/

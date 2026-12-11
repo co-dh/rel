@@ -94,6 +94,19 @@ theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List Nat} {hw : t.width
     Array.getElem?_eq_getElem (by simp [Gen.words]), Option.some.injEq, Gen.words_getElem] at ha
   rw [hga, ← ha, ofBits_atomOfBits]
 
+/-- **Row `i` of a generated run** (`Gen.range`) is the word `lo + i` read at `t`, as `atom_get` reads a text's. -/
+theorem Gen.range_get {t : QAtomicType} {n : USize} {lo : UInt64} {hw : t.width.isSome = true}
+    (h : t = .u1 → ∀ i (h : i < ((Array.range n.toNat).map fun k => lo + k.toUInt64).size),
+      ((Array.range n.toNat).map fun k => lo + k.toUInt64)[i] < 2)
+    (hg : t ≠ .general) (i : Fin n.toNat) :
+    (Gen.range t n lo hw).1.get i = t.ofBits (lo + i.1.toUInt64) := by
+  have he : (Gen.range t n lo hw).1.enc = Gen.wordsEnc ((Array.range n.toNat).map fun k => lo + k.toUInt64) := by
+    unfold Gen.range; dsimp only; rw [dif_pos h]; rfl
+  obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom (Gen.range t n lo hw).1 hg i
+  rw [he, (Verify.wordsFoR_closed _ (n := n) (by simp)).2.1, Array.getElem?_eq_getElem (by simp), Option.some.injEq,
+    Array.getElem_map, Array.getElem_range] at ha
+  rw [hga, ← ha, ofBits_atomOfBits]
+
 /-- **The literal `0`** of a body, as `Expand.atomE` writes `zeroCol .i64`, is `zeroCol .i64`: one word `0`, whose
     `Gen.words` is `#[0]`, the array `zeroCol` encodes. -/
 theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64, true) := by

@@ -2888,6 +2888,10 @@ def univ (U : Lean.Expr) : MetaM (Option String) := do
   | some ``Rel.Lang.Gen.atom, #[t, n, l, _] =>
     unless t.isConstOf ``Rel.QAtomicType.i64 do return none
     return (← words n l).bind run?
+  | some ``Rel.Lang.Gen.range, #[t, n, lo, _] =>
+    unless t.isConstOf ``Rel.QAtomicType.i64 do return none
+    let (some k, some lo) := (← usize? n, ← Meta.getUInt64Value? lo) | return none
+    return run? ((List.range k).map fun i => lo + i.toUInt64)
   | some ``Rel.Lang.Gen.optV, #[_, _, _, t, _, n, l, nl, _] =>
     unless t.isConstOf ``Rel.QAtomicType.i64 do return none
     let (some ws, some k) := (← words n l, ← usize? n) | return none
