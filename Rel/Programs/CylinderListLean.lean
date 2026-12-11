@@ -66,6 +66,11 @@ local notation "ℕ" => M.«ℕ»
   dom moves = dom (Λ ((up ⊔ 𝟙) ⊔ down)) := by rel_step [moves] rfl
   _         = 𝟙                          := lamUnionDom (up ⊔ 𝟙) down upIdDom downDom
 
+-- §5 statements
+-- No `input`, `output` or `dictionary`; the one finite object is `K` above, its element `K.a`. The `test` rows
+-- (`Rel/Programs/CylinderList.lean` 45–57) become `#guard`s once `@[rel]` reads a definition into a `Tm` it runs:
+-- a definition here is a `Prop`-valued relation, which `#guard` cannot decide (note §5).
+
 -- group A: lines 72-190 of `Rel.Programs.CylinderList` (upN … setifyLax)
 
 -- group B: lines 194-256 of `Rel.Programs.CylinderList` (lpComp … pAl)
