@@ -123,6 +123,7 @@ namespace Row
 @[rel law] def snoc : A.L × A ⟶ A.L := Core.Rel.graph fun p => p.1 ++ [p.2]
 @[rel law] def unsnoc : A.L ⟶ A.L × A := (Core.Rel.graph fun p => p.1 ++ [p.2])°
 @[rel law] def uncons : A.L ⟶ A × A.L := (Core.Rel.graph fun p => p.1 :: p.2)°
+@[rel law] def concat : A.L.L ⟶ A.L := Core.Rel.graph fun xss => xss.flatten
 /-- `star(T) ≜ μX : 𝟙 ∪ T X`, the prelude's definition as `rowDens` reads it. -/
 @[rel law] def star (T : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ T ≫ X
 /-- `est(T)`, `T` the pair test (`Prim.den_estRow`). -/
@@ -156,10 +157,24 @@ scoped notation "⦇" e ", " f "⦈" => fold [e, f]
 scoped notation "⦇" e ", " f "⦈ʳ" => foldR e f
 scoped notation "L⁺" => Obj.nonEmpty
 
+/-- The guard `ran ⟨dom R, ⊤ dom S⟩` a printed `R × S` puts before `⟨π₁R, π₂S⟩` is redundant (`dom R ≫ R = R` on each
+    side), as `Tm.prodUni_dom_comp_den` drops it from `X.rel`. -/
+theorem prodGuard (R : A ⟶ C) (S : B ⟶ D) :
+    ((𝟙 ⊓ (Core.Rel.rpair (𝟙 ⊓ R ≫ R°) (⊤ ≫ (𝟙 ⊓ S ≫ S°)))° ≫ Core.Rel.rpair (𝟙 ⊓ R ≫ R°) (⊤ ≫ (𝟙 ⊓ S ≫ S°))) ≫
+      Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ S)) =
+    Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ S) := by
+  funext p q; apply propext
+  constructor
+  · rintro ⟨_, ⟨rfl, -⟩, h⟩; exact h
+  · rintro h
+    obtain ⟨⟨a, rfl, ha⟩, ⟨b, rfl, hb⟩⟩ := h
+    have hX : Core.Rel.rpair (𝟙 ⊓ R ≫ R°) (⊤ ≫ (𝟙 ⊓ S ≫ S°)) p.1 p := ⟨⟨rfl, _, ha, ha⟩, p.2, trivial, rfl, _, hb, hb⟩
+    exact ⟨p, ⟨rfl, p.1, hX, hX⟩, ⟨_, rfl, ha⟩, ⟨_, rfl, hb⟩⟩
+
 -- each word as its den term, and `denSimp`'s reassociation (`DenMemo.new`): the normal form `X.rel` is stated in
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
-  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.star Row.est Core.Rel.junc
+  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
 

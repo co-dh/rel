@@ -1,7 +1,6 @@
-# UNI handoff
-Done: prelude 95/99 (before 91/99, probe /data/tmp/uni/p6.lean, log /data/tmp/job/uni-p6.log).
-- permConv foldUP foldrUP: `Prog.uni_one` (@[rel_hom ↓ high], Rel/Lang/Hom.lean) rewrites the printed unit universe
-  `uni (Gen.oneV false (USize.ofNat 1)).1` to 𝟙, the guard Tm.uni_comp_den drops from the certified side.
-- lamSumProdDom: LeanOut.tobj prints a sum object as `Obj.sum A B`, not `A + B` (instance, not reducible to Obj.sum,
-  so simpa's final reducible isDefEq failed).
-Left (PRX's class): pComp pConv pId pEst.
+# CYL2 handoff (checkpoint 40, no code edits yet)
+Done: baselines. listFix probe 21/48 (27 sorryAx: Row.concat/Row.«α°» unknown; rest "After simplification": X.rel names prelude.X.rel not rel_hom in scope).
+Left: decisions 1-5. Plan for 1: Tm.call to a foreign def prints full name <prog>Lean.<x>; emitted module imports <declaring module of opened program>Lean (opened = os ∩ reg.progs); emitted file needs to be under Rel/ to import (preludeLean -> Rel/Programs/Prelude/SourceLean.lean).
+Anchors: Rel/Run/Lang/Embed.lean LeanOut 2703-3045; Tm.call 2901; module 2994; write site 3389. Registry Expand.lean 1547.
+Probe dir /data/tmp/CALC-LEAN/CYL2, emitted base in base/.
+Errors: none.
