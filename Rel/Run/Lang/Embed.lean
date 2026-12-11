@@ -2931,7 +2931,9 @@ partial def tm (id : String → String) (call : Name → Option (String × Name)
   | ``Rel.Lang.Tm.top, #[_, _, V] => return s!"({← ann "⊤"} ≫ {← go V})"
   | ``Rel.Lang.Tm.outl, _ => ann "π₁"
   | ``Rel.Lang.Tm.outr, _ => ann "π₂"
-  | ``Rel.Lang.Tm.comp, #[_, _, _, R, S] => return s!"({← go R} ≫ {← go S})"
+  | ``Rel.Lang.Tm.comp, #[_, _, _, R, S] =>
+    -- the guard `dom A × dom B` before a product `A×B` is dropped, as `denRules` drops it (`Tm.prodUni_dom_comp_den`)
+    if ← prodGuard R S then go S else return s!"({← go R} ≫ {← go S})"
   | ``Rel.Lang.Tm.conv, #[_, _, R] => return s!"({← go R})°"
   | ``Rel.Lang.Tm.meet, #[_, _, R, S] => return s!"({← go R} ⊓ {← go S})"
   | ``Rel.Lang.Tm.join, #[_, _, R, S] => return s!"({← go R} ⊔ {← go S})"
@@ -3007,6 +3009,21 @@ where
     unless f.constName? == e.getAppFn.constName? && ga.size == ea.size do return ← strip
     if f.isConstOf ``Rel.Lang.Tm.call then return m
     try (ga.zip ea).foldlM (init := m) fun m (x, y) => meet k ps x y m catch _ => strip
+  -- whether `R ≫ S` is `ran⟨dom A, ⊤ ≫ dom B⟩ ≫ ⟨π₁ ≫ A, π₂ ≫ B⟩`, the guard `Tm.prodUni_dom_comp_den` drops
+  prodGuard (R S : Lean.Expr) : MetaM Bool := do
+    let last (x : Lean.Expr) (c : Name) (n : Nat) : Option (Array Lean.Expr) :=
+      if x.getAppFn.isConstOf c then some (x.getAppArgs.extract (x.getAppNumArgs - n) x.getAppNumArgs) else none
+    let row (x : Lean.Expr) (s : String) : MetaM (Option Lean.Expr) := do
+      let some #[f, a] := last x ``Rel.Lang.Tm.arg 2 | return none
+      let some #[p] := last f ``Rel.Lang.Tm.prim 1 | return none
+      return if (← Meta.whnf (mkApp (mkConst ``Rel.Lang.Prim.sym) p)) == .lit (.strVal s) then some a else none
+    let some g ← row R "ran" | return false
+    let (some #[da, tb], some #[l, r]) := (last g ``Rel.Lang.Tm.pair 2, last S ``Rel.Lang.Tm.pair 2) | return false
+    let (some #[db], some #[ol, A'], some #[or, B']) :=
+      (last tb ``Rel.Lang.Tm.top 1, last l ``Rel.Lang.Tm.comp 2, last r ``Rel.Lang.Tm.comp 2) | return false
+    let (some A, some B) := (← row da "dom", ← row db "dom") | return false
+    return ol.getAppFn.isConstOf ``Rel.Lang.Tm.outl && or.getAppFn.isConstOf ``Rel.Lang.Tm.outr &&
+      (← Meta.isDefEq A A') && (← Meta.isDefEq B B')
   -- `Core.Rel.w fun Yk => s b`, `b` read with the variable `k` bound to `Yk`
   fix (w : String) (k : Lean.Expr) (s : String) (b : Lean.Expr) : MetaM String := do
     let some k ← Meta.evalNat k | throwError "LeanOut: {w} index {k}"

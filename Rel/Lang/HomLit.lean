@@ -176,6 +176,11 @@ simproc ↓ [rel_hom] relVLit (Rep.rep _) := fun e => do
   let pf := mkAppN (mkConst ``relV_lits) #[A, B, n, k, v, ks, vs, hk, hv, ps, ← mkEqRefl ps]
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
+/-- A coreflexive is its own converse: a printed `(… ≫ range lo hi)°` reads as the den, whose `(uni U)°` is symmetric. -/
+@[rel_hom] theorem corefl_conv {α : Type} (P : α → Prop) : flip (Core.Rel.corefl P) = Core.Rel.corefl P := by
+  funext a b; show (b = a ∧ P b) = (a = b ∧ P a)
+  exact propext ⟨by rintro ⟨rfl, q⟩; exact ⟨rfl, q⟩, by rintro ⟨rfl, q⟩; exact ⟨rfl, q⟩⟩
+
 /-- `uni U` unfolded inside a chain, as a den term states it: `(graph U.row)° ≫ (graph U.row ≫ Y)`. -/
 theorem uni_comp {A : Obj} {β : Type} {m : USize} {U : Vals A m} {R : A ⟶ A} (h : uni U = R) (Y : _root_.Rel A.El β) :
     (Core.Rel.graph (ValsB.row U))° ≫ (Core.Rel.graph (ValsB.row U) ≫ Y) = R ≫ Y := by
