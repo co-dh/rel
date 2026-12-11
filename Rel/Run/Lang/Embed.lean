@@ -3103,7 +3103,18 @@ def leanRow (tk : String → Bool) (n : Name) (progs : List Name) (rows : Array 
       let args ← xs.toList.mapM fun x => do
         let d ← x.fvarId!.getDecl
         return if ← Meta.isProp d.type then s!"(by {homSimp} {d.userName})" else toString d.userName
-      return s!"theorem {(Name.mkSimple c.componentsRev.head!.toString).toStringWithToken (isToken := tk)}{String.join bs.toList} :\n    {← pp st} :=\n  by {homSimp} @{c} {" ".intercalate args}\n\n"
+      -- a `.rel` constant with no twin (an inlined form, `cor.form.«1».rel`) is printed as its body: unfold it in `c` too
+      -- reached through the bodies of the replaced constants too, as `est.rel` reaches `cor.form.«1».rel`
+      let isRel (k : Name) := k.componentsRev.head? == some `rel
+      let mut keep : Array Name := #[]
+      let mut todo := ci.type.getUsedConstants.filter isRel
+      while h : todo.size > 0 do
+        let k := todo[todo.size - 1]; todo := todo.pop
+        if (tab.lookup k).isNone then if keep.contains k then continue else keep := keep.push k
+        for k' in (((← getEnv).find? k).bind (·.value?)).map (·.getUsedConstants) |>.getD #[] do
+          if isRel k' && !keep.contains k' && k' != k then todo := todo.push k'
+      let close := if keep.isEmpty then homSimp else s!"simpa only [rel_den, rel_hom, {", ".intercalate (keep.toList.map toString)}] using"
+      return s!"theorem {(Name.mkSimple c.componentsRev.head!.toString).toStringWithToken (isToken := tk)}{String.join bs.toList} :\n    {← pp st} :=\n  by {close} @{c} {" ".intercalate args}\n\n"
 
 /-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
 def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : TermElabM String := do
