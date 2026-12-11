@@ -787,15 +787,16 @@ theorem kscan_first_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List
   rename_i nl hnl
   simp only [Except.ok.injEq] at hr
   subst hns
-  have ho : r.1 = wordsFoR (out.map fun v => if t = .u1 then v % 2 else v) := by
-    rw [← hr]; first | rfl | simp [wordsFoR]
-  rw [ho]; clear ho hr
+  simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte] at hr
+  have hfit := kscanStep_fits (t := t) (seg := none) hc (out.map fun v => if t = .u1 then v % 2 else v) .empty
+  simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte, ite_self] at hfit
+  rw [← hr]; dsimp only at hfit ⊢; clear hr
   obtain ⟨hos, hrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
   refine ⟨ha, ?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm).2.1]
+  · rw [(wordsFoR_closed _ hW.symm _ hfit).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ hfit).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [List.map_nil, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hr
@@ -837,15 +838,16 @@ theorem kscan_null_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List 
   rename_i nl hnl
   simp only [Except.ok.injEq] at hr
   subst hns
-  have ho : r.1 = wordsFoR (out.map fun v => if t = .u1 then v % 2 else v) := by
-    rw [← hr]; first | rfl | simp [wordsFoR]
-  rw [ho]; clear ho hr
+  simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte] at hr
+  have hfit := kscanStep_fits (t := t) (seg := none) hc (out.map fun v => if t = .u1 then v % 2 else v) .empty
+  simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte, ite_self] at hfit
+  rw [← hr]; dsimp only at hfit ⊢; clear hr
   obtain ⟨hos, hrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
   refine ⟨?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm).2.1]
+  · rw [(wordsFoR_closed _ hW.symm _ hfit).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ hfit).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [↓reduceIte, List.length_cons, List.length_nil, List.drop_succ_cons, List.drop_zero, List.nil_append, List.append_eq, List.map_id', List.map_id,

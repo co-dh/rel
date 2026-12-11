@@ -489,6 +489,26 @@ example : [0x100, 0x10000, 0x100000000].all (fun m => (knegChains m).all fun (p,
   (knegChains m).all fun (p, r) =>
     kread (kscan .first false s .i64 4 none es [p]) == r && kread (kscan .first false s .i64 4 none es [] [p]) == r
 
+-- A `mul` chain scales the answer's block step (`kscanStep`): `3 * x` over `x = 1 … 4` is stored at step 3 and reads
+-- back whole, as a `post` chain too; a negative factor (`neg`, then `mul 3`) keeps step 1; a product past `2 ^ 64`
+-- wraps (`3 * (0x5555555555555556 + i) = 2 + 3 * i`) and keeps step 3
+private def kstep (r : Except String (Enc × Option UInt64)) : Nat := match r with
+  | .ok (.foR md _, _) => (Column.stepAt md).toNat
+  | _ => 0
+private def kx4 (b : Nat) : List (USize × Enc) := ks 4 [Coc.encode 8 (Column.packIds 64 4 (b + ·))]
+example : [1, 2, 3, 4, 0x5555555555555556].map (fun x => (chain [(.mul, 3)] x).toOption) =
+    [some 3, some 6, some 9, some 12, some 2] ∧ (chain [(.neg, 0), (.mul, 3)] 1).toOption = some 0xfffffffffffffffd := by
+  decide
+#guard kread (kscan .first false .i64 .i64 4 none (kx4 1) [(.mul, 3)]) = [3, 6, 9, 12]
+#guard kstep (kscan .first false .i64 .i64 4 none (kx4 1) [(.mul, 3)]) = 3
+#guard kread (kscan .first false .i64 .i64 4 none (kx4 1) [] [(.mul, 3)]) = [3, 6, 9, 12]
+#guard kstep (kscan .first false .i64 .i64 4 none (kx4 1) [] [(.mul, 3)]) = 3
+#guard kread (kscan .first false .i64 .i64 4 none (kx4 1) [(.neg, 0), (.mul, 3)]) =
+  [0xfffffffffffffffd, 0xfffffffffffffffa, 0xfffffffffffffff7, 0xfffffffffffffff4]
+#guard kstep (kscan .first false .i64 .i64 4 none (kx4 1) [(.neg, 0), (.mul, 3)]) = 1
+#guard kread (kscan .first false .i64 .i64 4 none (kx4 0x5555555555555556) [(.mul, 3)]) = [2, 5, 8, 11]
+#guard kstep (kscan .first false .i64 .i64 4 none (kx4 0x5555555555555556) [(.mul, 3)]) = 3
+
 end Rel.Kernel
 
 

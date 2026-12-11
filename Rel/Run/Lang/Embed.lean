@@ -2654,6 +2654,9 @@ def extCitedByImporters (mainMod : Name) (file : System.FilePath) (n : Name) (th
 
 private initialize modulePatches : EnvExtension (Array Json) ← registerEnvExtension (pure #[])
 
+/-- The generated module so far (imports, sections): a module of several programs is one text, each write the whole. -/
+private initialize moduleLean : EnvExtension (List String × String) ← registerEnvExtension (pure ([], ""))
+
 /-- Normalised definitional-equality check (`Meta.isDefEq` after Core simplification and asymmetric `.rel` unfolding)
     for matching a hand-written `X'` against `X.rel`. -/
 private def defEqNorm (normCtx : Meta.Simp.Context) (lhs rhs : Lean.Expr) : MetaM Bool := do
@@ -3087,9 +3090,11 @@ def homSimp : String := "simpa only [rel_den, rel_hom] using"
     and `ps` naming its `Tm.var`s: the binder names, each hypothesis and the statement, each `Λ`, `∋` and `𝟙` as the
     elaborator resolved it (the text's `Λ(R)` is a set, `∋` a set's or a list's, which the source text cannot tell). -/
 def thmTm (id : String → String) (call : Name → Option (String × Name)) (n : Name) (t : String) (ps src : List String) :
-    MetaM (List String × List String × String × String) := do
+    MetaM (List String × List String × String × String × List Nat) := do
   Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
     let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
+    -- the certificate's names, read before `withNames` renames the binders for printing
+    let us ← os.mapM (·.fvarId!.getUserName)
     -- an object the source names (`src`) keeps its name, one only the certificate has (`t#i`) a fresh letter
     let mut used := src ++ ps
     let mut names := []
@@ -3099,8 +3104,14 @@ def thmTm (id : String → String) (call : Name → Option (String × Name)) (n 
       used := used ++ [m]; names := names ++ [m]
     withNames (os.zip names) do
     let names := names.map id
-    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) os
-    let ty ← Meta.instantiateForall (← getConstInfo (n ++ `proof ++ .mkSimple t)).type #[σ]
+    -- `σ` by position in the certificate's `vars`: a variable `t.rel` dropped (unread) is the placeholder `genCore` fixed
+    let some sig := (Expand.relRegistry.getState (← getEnv)).thms.lookup (n.str t) | throwError "LeanOut: {t} has no signature"
+    let gen := mkApp (mkConst ``Rel.Obj.atom) (mkConst ``Rel.QAtomicType.general)
+    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) (← sig.vars.mapM fun (v, _) => return ((os.zip us).find? (·.2 == .mkSimple v)).elim gen (·.1))
+    -- a certificate with no object variable binds no `σ` (`genCore`'s match): its first binder is then `ρ`
+    let ty ← match (← getConstInfo (n ++ `proof ++ .mkSimple t)).type with
+      | .forallE _ (.app (.const ``List _) _) b _ => pure (b.instantiate1 σ)
+      | ty => pure ty
     Meta.forallTelescope ty fun hs st => do
       -- each object `Obj.inst ph σ o` read at the binders; a `cast` between `Tm`s at equal objects is its term
       let sides (p : Lean.Expr) : MetaM (String × String × String) := do
@@ -3114,7 +3125,16 @@ def thmTm (id : String → String) (call : Name → Option (String × Name)) (n 
         | _ => throwError "LeanOut: {t}'s certificate states no relation: {p}"
       let hyps ← hs[1:].toArray.toList.mapM fun h => do let (l, rl, r) ← sides (← Meta.inferType h); pure s!"{l} {rl} {r}"
       let (l, _, r) ← sides st
-      return (names, hyps, l, r)
+      -- the parameters `t.rel` binds, in `k` order (`paramReads`): those the certificate reads as `Tm.var k`
+      let ks ← IO.mkRef ([] : List Nat)
+      for e in (← hs.mapM Meta.inferType).push st do
+        Meta.forEachExpr e fun x => do
+          if x.isAppOfArity ``Rel.Lang.Tm.var 3 then
+            if let some k ← Meta.evalNat x.appArg! then if k < ps.length && !(← ks.get).contains k then ks.modify (· ++ [k])
+      let reads := (← ks.get).mergeSort
+      let rels ← xs.toList.filterM fun x => return !(← Meta.inferType x).isConstOf ``Rel.Obj && !(← Meta.isProp (← Meta.inferType x))
+      unless reads.length == rels.length do throwError "LeanOut: {t} reads parameters {reads}, {t}.rel binds {rels.length}"
+      return (names, hyps, l, r, reads)
 
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
 
@@ -3184,8 +3204,8 @@ def leanRow (tk : String → Bool) (n : Name) (progs : List Name) (rows : Array 
       let close := if keep.isEmpty then homSimp else s!"simpa only [rel_den, rel_hom, {", ".intercalate (keep.toList.map toString)}] using"
       return s!"theorem {(Name.mkSimple c.componentsRev.head!.toString).toStringWithToken (isToken := tk)}{String.join bs.toList} :\n    {← pp st} :=\n  by {close} @{c} {" ".intercalate args}\n\n"
 
-/-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
-def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : TermElabM String := do
+/-- The imports and the section of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
+def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : TermElabM (List String × String) := do
   let env ← getEnv
   let tk (s : String) := ((Parser.getTokenTable env).find? s).isSome
   let id := id tk; let obj := obj tk; let rel := rel tk; let objs := objs tk; let params := params tk
@@ -3217,12 +3237,14 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   -- each opened program's emitted module, beside the module that declares it (`Aop/A5_7` → `Aop/A5_7Lean`)
   let imps ← progs.mapM fun p => do
     let some (k, _) := reg.exts.toList.find? (·.2.2 == p) | throwError "LeanOut: the program {p} declares nothing"
-    let some i := env.getModuleIdxFor? k | throwError "LeanOut: {k} is declared by no imported module"
+    -- a program of this module (`frameStat` opens `frameGroup`) has its section earlier in this module's own text
+    let some i := env.getModuleIdxFor? k | if env.contains k then pure none else throwError "LeanOut: {k} is declared by no module"
     let .str m s := env.header.moduleNames[i.toNat]! | throwError "LeanOut: module of {p}"
-    pure s!"import {Name.str m (s ++ "Lean")}\n"
+    pure (some s!"import {Name.str m (s ++ "Lean")}\n")
   -- `Hom`, not `HomPrelude`: the printed words are `Hom`'s, and `HomPrelude` imports programs, so a generated module
   -- importing it could not be imported by them (the prelude's by `HomPrelude` itself)
-  let mut out := s!"import Rel.Lang.HomLit\nimport Rel.Lang.PreludeBridge\nimport {mod}\n{String.join imps}\n/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
+  let imps := ["import Rel.Lang.HomLit\n", "import Rel.Lang.PreludeBridge\n", s!"import {mod}\n"] ++ imps.filterMap (·)
+  let mut out := s!"/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
     s!"namespace {n}Lean\n{String.join opens}open Rel Rel.Prog" ++
     (if hide.isEmpty then "" else s!" hiding {" ".intercalate (hide.map id)}") ++ "\n\n"
   -- a constant `call` names nothing for (a pair test, a form) prints as its body, so its `X.rel`, which a caller's
@@ -3258,7 +3280,9 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     -- from its certificate (`thmTm`); one proof for every row: `X.rel`, each hypothesis and the statement brought to
     -- `X.rel`'s normal form by `homSimp`
     | .«theorem» _ t ps _ _ eq .. =>
-      let (os, hs, l, r) ← thmTm id call n t (ps.map (·.name)) (objs' (pobjs ps))
+      let (os, hs, l, r, ks) ← thmTm id call n t (ps.map (·.name)) (objs' (pobjs ps))
+      -- only the parameters `t.rel` binds: one the statement does not read (`fmapId`'s `R`) is no argument of it
+      let ps := ks.filterMap (ps[·]?)
       let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
       let hyps := (hs.zipIdx 1).map fun (h, i) => s!" (h{i} : {h})"
       let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"(by {homSimp} h{i})")
@@ -3282,7 +3306,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   unless rows.isEmpty do
     out := out ++ s!"end {n}Lean\n\nnamespace {n}Lean\nopen scoped Rel.Core.Rel\n{String.join ((leanOpens env n os).map (openText tk))}\n"
     for c in rows do out := out ++ (← leanRow tk n progs rows c)
-  return out ++ s!"end {n}Lean\n"
+  return (imps, out ++ s!"end {n}Lean\n")
 
 end LeanOut
 
@@ -3653,7 +3677,11 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     modifyEnv (Expand.relatorEvidence.addEntry · (n, evidence))
   -- after the `lean` rows, which the module prints from their constants
   if let some path := emitTo then
-    IO.FS.writeFile path (← liftTermElabM (LeanOut.module n (← getMainModule) os leans prog))
+    let (is, b) ← liftTermElabM (LeanOut.module n (← getMainModule) os leans prog)
+    let (is₀, b₀) := moduleLean.getState (← getEnv)
+    let is := (is₀ ++ is).eraseDups; let b := if b₀.isEmpty then b else b₀ ++ "\n" ++ b
+    modifyEnv (moduleLean.setState · (is, b))
+    IO.FS.writeFile path (String.join is ++ "\n" ++ b)
 
 /-- `rel_program n where …`, read in the current namespace and `open`s (module design §2.3): no program is in
     scope that is not `open`ed or written qualified. -/
