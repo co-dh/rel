@@ -37,7 +37,7 @@ variable {A B C D : Obj}
 
 namespace Row
 -- the rows a printed body names whose meaning is a word above, as in `Hom`'s `Row`
-export Rel.Prog (toList toNonEmpty)
+export Rel.Prog (toList toNonEmpty zip)
 @[rel law] def α : Obj.F A A.nonEmpty ⟶ A.nonEmpty := Core.Rel.graph alphaNonEmptyEl
 end Row
 
