@@ -106,11 +106,12 @@ theorem uni_range_run {N : Nat} {lo : UInt64} {hw : QAtomicType.i64.width.isSome
 /-! ### The rule: a literal's printed text (`Embed.LeanOut`) elaborated, proved by the theorems above -/
 
 open Lean Meta Elab in
-/-- The printed text `s` elaborated at `ty`, as the emitted module's header reads it. -/
-def elabText (s : String) (ty : Lean.Expr) : MetaM Lean.Expr := do
-  -- under the opens of the emitted module's header, not the caller's: a `lean` row's section does not open
-  -- `Rel.Prog`, whose scoped `Singleton` instance reads `{p}`
-  let stx ← ofExcept (Parser.runParserCategory (← getEnv) `term ("open Rel Rel.Prog in " ++ s))
+/-- The printed text `s` elaborated at `ty` under `open Rel Rel.Prog`, the scope the emitter prints a Hom word in: a
+    `lean` row's section opens only `Rel.Core.Rel`, where `{(k, v)}` (`Rel.Prog`'s scoped `Singleton`) has no reading. -/
+def elabText (s : String) (ty : Lean.Expr) : MetaM Lean.Expr := withoutModifyingEnv do
+  activateScoped `Rel.Prog
+  let stx ← ofExcept (Parser.runParserCategory (← getEnv) `term s)
+  withTheReader Core.Context (fun c => { c with openDecls := .simple `Rel [] :: .simple `Rel.Prog [] :: c.openDecls }) <|
   Term.TermElabM.run' do
     let e ← Term.elabTermEnsuringType stx ty
     Term.synthesizeSyntheticMVarsNoPostponing
