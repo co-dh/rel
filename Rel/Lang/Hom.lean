@@ -88,7 +88,8 @@ attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 -- `μX : φ` is Lean's `mu fun X => φ`
 attribute [rel law] Core.Rel.mu
-attribute [rel law] OfNat.ofNat List.cons List.nil Int64 Nat Int
+-- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
+attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
 
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)

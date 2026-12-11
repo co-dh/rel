@@ -2795,6 +2795,20 @@ def ends (e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
 
 def pp (e : Lean.Expr) : MetaM String := return toString (← withOptions (pp.fullNames.set · true) (Meta.ppExpr e))
 
+unsafe def litStrImpl (x : Lean.Expr) : MetaM String := do
+  if x.isAppOfArity ``OfNat.ofNat 3 then Meta.evalExpr String (mkConst ``String) (← Meta.mkAppM ``toString #[x]) else pp x
+
+/-- A literal's element as its carrier reads it: a numeral by its type's `toString` (the `Int64` word `2^64-1` is
+    `-1`, which `Compile.tup` reads back), any other element by `pp`. -/
+@[implemented_by litStrImpl] opaque litStr (x : Lean.Expr) : MetaM String
+
+/-- The first of `pool` not in `used`: the name of a variable the source does not name. -/
+def freshName (pool used : List String) : String := (pool.find? (!used.contains ·)).getD (no s!"fresh name beyond {pool}")
+
+/-- `k` with each fvar of `xs` shown as its name in `ns`, which `tobj` prints. -/
+def withNames {α : Type} (xs : List (Lean.Expr × String)) (k : MetaM α) : MetaM α := do
+  Meta.withLCtx (xs.foldl (fun l (x, n) => l.setUserName x.fvarId! (.mkSimple n)) (← getLCtx)) (← Meta.getLocalInstances) k
+
 partial def tobj (e : Lean.Expr) : MetaM String := do
   if e.isFVar then return (← e.fvarId!.getUserName).toString
   match e.getAppFn.constName?, e.getAppArgs with
@@ -2812,7 +2826,7 @@ def tlit (R : Lean.Expr) : MetaM (Option String) := do
   let col (c : Lean.Expr) : MetaM (Option (List String)) := do
     match c.getAppFn.constName?, c.getAppArgs with
     | some ``Rel.Lang.Gen.atom, #[_, _, l, _] => match l.listLit? with
-      | some (_, xs) => some <$> xs.mapM pp
+      | some (_, xs) => some <$> xs.mapM litStr
       | none => return none
     | _, _ => return none
   match R.getAppFn.constName?, R.getAppArgs with
@@ -2901,24 +2915,35 @@ where
           return s!"⦇{← tm id defs vs x}, {← tm id defs vs S}⦈{r}"
     return s!"(Lang.{if r.isEmpty then "foldDen" else "foldrDen"} {← tm id defs vs e0} {← tm id defs vs S})"
 
-/-- The definition `x` printed from `c.den : ∀ {X…} ρ, ⟦t⟧ρ = c.rel (ρ k P Q)…`: each `ρ k P Q` a parameter `Rk : P ⟶ Q`,
-    the object variables those and the ends of `t` read. -/
-def defnTm (id : String → String) (defs : List Name) (c : Name) : MetaM String := do
+/-- The definition `x` printed from `c.den : ∀ {X…} ρ, ⟦t⟧ρ = c.rel (ρ k P Q)…`: each `ρ k P Q` a parameter `P ⟶ Q`,
+    the object variables those and the ends of `t` read. Each named as the source `os`, `pn` names it: the object
+    variable `i` is `os`'s `i`-th (`Expand.varsOf`'s order), the variable `k` of `ρ` past them the parameter
+    `pn[k - |os|]`; one below, the universe of an object variable, which the source does not name, a fresh letter. -/
+def defnTm (id : String → String) (defs : List Name) (c : Name) (os pn : List String) : MetaM String := do
   Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
     let some (_, l, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
     let ρ := xs.back!
     let ps := r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ
+    let mut used := os ++ pn
+    let mut ns := []
+    for (o, i) in xs.pop.toList.zipIdx do
+      let n := os[i]?.getD (freshName ["X", "Y", "Z"] used)
+      used := used ++ [n]; ns := ns ++ [(o, n)]
+    withNames ns do
+    let mut used := used
     let mut vs := []
     let mut bs := ""
     for p in ps do
       let #[k, a, b] := p.getAppArgs | throwError "LeanOut: {c}: parameter {p}"
       let some k ← Meta.evalNat k | throwError "LeanOut: {c}: parameter index {k}"
-      vs := vs ++ [(k, s!"R{k}")]
-      bs := bs ++ s!" (R{k} : {← tobj a} ⟶ {← tobj b})"
+      let n := if k < os.length then freshName ["R", "S", "T", "U"] used else pn[k - os.length]?.getD (no s!"parameter {k}")
+      used := used ++ [n]
+      vs := vs ++ [(k, id n)]
+      bs := bs ++ s!" ({id n} : {← tobj a} ⟶ {← tobj b})"
     let t := l.appArg!
     let (a, b) ← ends t
     let os := xs.pop.filter fun o => (ps.push a |>.push b).any (·.containsFVar o.fvarId!)
-    let os ← os.mapM fun o => return (← o.fvarId!.getUserName).toString
+    let os ← os.mapM fun o => return id (ns.lookup o |>.getD "")
     let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os.toList} : Obj}"
     return s!"@[rel] def {id c.componentsRev.head!.toString}{ob}{bs} : {← tobj a} ⟶ {← tobj b} :=\n  {← tm id defs vs t}\n\n"
 
@@ -2929,11 +2954,19 @@ def homSimp : String := "simpa only [rel_den, rel_hom] using"
 /-- The theorem `t` printed from its certificate `proof.t : ∀ σ ρ, h… → ⟦l⟧ρ ~ ⟦r⟧ρ`, `σ` the object binders of `t.rel`
     and `ps` naming its `Tm.var`s: the binder names, each hypothesis and the statement, each `Λ`, `∋` and `𝟙` as the
     elaborator resolved it (the text's `Λ(R)` is a set, `∋` a set's or a list's, which the source text cannot tell). -/
-def thmTm (id : String → String) (defs : List Name) (n : Name) (t : String) (ps : List String) :
+def thmTm (id : String → String) (defs : List Name) (n : Name) (t : String) (ps src : List String) :
     MetaM (List String × List String × String × String) := do
   Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
     let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
-    let names ← os.mapM fun o => return (← o.fvarId!.getUserName).toString
+    -- an object the source names (`src`) keeps its name, one only the certificate has (`t#i`) a fresh letter
+    let mut used := src ++ ps
+    let mut names := []
+    for o in os do
+      let u := (← o.fvarId!.getUserName).toString
+      let m := if src.contains u then u else freshName ["X", "Y", "Z"] used
+      used := used ++ [m]; names := names ++ [m]
+    withNames (os.zip names) do
+    let names := names.map id
     let σ ← Meta.mkListLit (mkConst ``Rel.Obj) os
     let ty ← Meta.instantiateForall (← getConstInfo (n ++ `proof ++ .mkSimple t)).type #[σ]
     Meta.forallTelescope ty fun hs st => do
@@ -2958,11 +2991,15 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   let env ← getEnv
   let tk (s : String) := ((Parser.getTokenTable env).find? s).isSome
   let id := id tk; let obj := obj tk; let rel := rel tk; let objs := objs tk; let params := params tk
+  let objs' (os : List OExp) := (os.flatMap vars).eraseDups
   let own := prog.filterMap fun | .defn _ x .. | .«theorem» _ x .. | .obj _ x _ => some x | _ => none
   let hide := own.filter fun x => env.contains (`Rel.Prog ++ .mkSimple x)
   let defs := prog.filterMap fun | .defn _ x .. => some (Parse.constOf n x) | _ => none
   -- a program's namespace holds its `Lang.Decl` rows, which would shadow the `Rel.Prog` words of the same names
   let reg := Expand.relRegistry.getState env
+  -- a pair test's constant (`Once.tst`, §a) is no relation its calls read (`callDen` leaves them to their bodies), so a
+  -- call of one prints its body, never the name of that constant
+  let named := defs.filter fun c => !reg.calls.any fun (_, o) => o.const == c && o.tst
   let opens := os.filterMap fun | .simple ns [] => if reg.progs.any (·.1 == ns) then none else some s!"open {ns}\n" | _ => none
   let mut out := s!"import Rel.Lang.HomPrelude\nimport Rel.Lang.PreludeBridge\nimport {mod}\n\n/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
     s!"namespace {n}Lean\n{String.join opens}open Rel Rel.Prog" ++
@@ -2978,7 +3015,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     -- from its elaborated term where it has one (`c.den`), else as written
     | .defn _ x ps (.rel e) (some (a, b)) =>
       let c := Parse.constOf n x
-      out := out ++ (← if env.contains (c ++ `den) then defnTm id defs c else
+      out := out ++ (← if env.contains (c ++ `den) then defnTm id named c (objs' (pobjs ps ++ [a, b])) (ps.map (·.name)) else
         pure s!"@[rel] def {id x}{objs (pobjs ps ++ [a, b])}{params ps} : {obj a} ⟶ {obj b} :=\n  {rel e}\n\n")
     | .defn _ x ps (.test e f) _ =>
       out := out ++ s!"@[rel] def {id x}{objs (pobjs ps)}{params ps} : Prop :=\n  {rel e} ≤ {rel f}\n\n"
@@ -2986,7 +3023,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     -- from its certificate (`thmTm`); one proof for every row: `X.rel`, each hypothesis and the statement brought to
     -- `X.rel`'s normal form by `homSimp`
     | .«theorem» _ t ps _ _ eq .. =>
-      let (os, hs, l, r) ← thmTm id defs n t (ps.map (·.name))
+      let (os, hs, l, r) ← thmTm id named n t (ps.map (·.name)) (objs' (pobjs ps))
       let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
       let hyps := (hs.zipIdx 1).map fun (h, i) => s!" (h{i} : {h})"
       let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"(by {homSimp} h{i})")
