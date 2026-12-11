@@ -483,7 +483,10 @@ theorem _root_.Rel.kscan_i64 {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat
   rename_i nl hnl
   simp only [hb, ↓reduceIte, Except.ok.injEq] at h
   subst h
-  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte]; rfl⟩
+  -- `kscanStep` reads `t` only through `t != .u1`
+  have hk : ∀ cs ws, kscanStep op .i64 seg es pre post cs ws = kscanStep op t seg es pre post cs ws := fun _ _ => by
+    unfold kscanStep; simp [hb]
+  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte, hk]; rfl⟩
 
 /-- **A segmented `kscan` over runs is a prefix fold per run, at any read type and chains**: `Kk` names each row's run
 (`hruns`) and the segment marks are `0` exactly off the runs' first rows; every word read at `s` goes through

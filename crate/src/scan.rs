@@ -1032,6 +1032,31 @@ impl Scan<'_> {
         if self.seg_cls[b].0 != SegCls::All { return None }
         self.map_span(i, post, |c| c.coc(b).map(|k| ends(k, b)))
     }
+    /// Operand `i`'s column and the `(c, d)` of a span that answers it as `c·x + d` of that column's words `x`.
+    fn aff_of<'s>(&self, (col, s): (&Col<'s>, Span)) -> Option<(Coc<'s>, i64, i64)> {
+        match s.shape { Shape::Aff(c, d) => Some((col.words()?, c, d)), _ => None }
+    }
+    /// The one word every row of `col` holds after `pre` (`kscanStep`'s `one`; 0 at `n = 0`), `None` where two differ. A
+    /// block's metadata settle it where they are the writer's (`base`, `maxv` words its rows hold); any other block is read.
+    fn one(&self, col: &Col) -> Option<u64> {
+        let (mut sv, mut st) = (pod::Scr::<u64>::new(), pod::Scr::<u64>::new());
+        let (v, tmp) = (sv.uninit(self.n.min(BLK)), st.uninit(self.n.min(BLK)));
+        let mut w = None;
+        for (b, lo, nb) in (Grid { n: self.n, lg: crate::DEFAULT_LG }).walk() {
+            let k = match col.coc(b).and_then(|c| self.pre_span(ends(c, b))) {
+                Some(s) if s.lo == s.hi => s.lo as u64,
+                Some(s) if s.shape != Shape::Env => return None,
+                _ => {
+                    col.load(lo, &mut v[..nb], pod::bytes_mut(tmp));
+                    chain(self.pre, self.pre_divisors, &mut v[..nb]);
+                    if v[1..nb].iter().any(|&x| x != v[0]) { return None }
+                    v[0]
+                }
+            };
+            if *w.get_or_insert(k) != k { return None }
+        }
+        Some(w.unwrap_or(0))
+    }
     /// Operand `i`'s column and the `delta` of a span that answers it as that column `+ delta`.
     fn shift_of<'s>(&self, (col, s): (&Col<'s>, Span)) -> Option<(Coc<'s>, i64)> {
         match s.shape { Shape::Aff(1, d) => Some((col.words()?, d)), _ => None }
@@ -1046,59 +1071,95 @@ fn ends(c: &Coc, b: usize) -> (i64, i64) { (c.meta.base[b], c.meta.maxv[b]) }
 #[cfg(test)]
 static SHARED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
-/// Try to answer a whole-column shift by allocating new metadata and sharing `src_e.field(1)` (`pack`).
+/// Try to answer a whole-column map `c·x + d` by allocating new metadata and sharing `src_e.field(1)` (`pack`): at the
+/// step `want` names (`kscanStep`'s source `i` and step `k = c·step`), or with none a shift (`c = 1`) of a step-1 column.
+/// The residuals are the source's: block `b` reads `c·base + d + c·step·r`, its own words mapped.
 fn try_share_shift<'a>(
     r: &Scan<'a>, es: &[(usize, B<'a>)], post: &[(u8, u64)],
-    n: usize, low: u64, cut: u64, last: usize, has_nul: bool, stream: bool, no_min: bool,
+    n: usize, low: u64, cut: u64, last: usize, has_nul: bool, stream: bool, no_min: bool, want: Option<(usize, u64)>,
 ) -> Option<(O, Option<u64>)> {
     if n == 0 || low != !0 || has_nul || stream { return None }
     let grid = Grid { n, lg: crate::DEFAULT_LG };
     let nblk = grid.nblk();
-    // one operand every block of which is the answer's block shifted
-    let (c, src_e, deltas) = (0..2).find_map(|i| {
-        let shift = |b| r.block_span(i, b, post).and_then(|s| r.shift_of(s));
-        let (c, _) = shift(0)?;
+    let k = want.map_or(1, |w| w.1);
+    // one operand every block of which is the answer's block mapped by one `c`
+    let (c, src_e, mul, deltas) = (0..2).filter(|&i| want.is_none_or(|w| w.0 == i)).find_map(|i| {
+        let aff = |b| r.block_span(i, b, post).and_then(|s| r.aff_of(s));
+        let (c, mul, _) = aff(0)?;
         let src_e = es.get(i)?.1;
-        if src_e.tag() != tag::FOR || c.meta.step != 1 || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end() {
+        // `c·bsum + d·nb` holds only where the source's block sums are its own `n` rows' at 8 bytes
+        if src_e.tag() != tag::FOR || mul < 1 || (mul as u64).checked_mul(c.meta.step) != Some(k) || c.meta.mblk != nblk || c.meta.lg != crate::DEFAULT_LG || c.pack.len() != c.meta.res_end()
+            || (mul != 1 && crate::coc::Meta::sum_info(src_e.field(0).bytes()) != Some((crate::enc::coc_sumnul(8), n as u64))) {
             return None;
         }
         // one derivation on the column's hull where it holds (a step that holds on a range holds on every sub-range), and
         // the hull is a point exactly where the column is one constant; block by block where it does not
         let hull = |c: &Col| (0..nblk).try_fold((i64::MAX, i64::MIN), |h, b| c.coc(b).map(|k| (h.0.min(k.meta.base[b]), h.1.max(k.meta.maxv[b]))));
-        let whole = r.seg_cls.iter().all(|s| s.0 == SegCls::All).then(|| r.map_span(i, post, hull)).flatten().and_then(|s| r.shift_of(s));
+        let whole = r.seg_cls.iter().all(|s| s.0 == SegCls::All).then(|| r.map_span(i, post, hull)).flatten().and_then(|s| r.aff_of(s));
         let mut deltas = Vec::with_capacity(nblk);
         let mut cur_off = 0u64;
         for b in 0..nblk {
-            let d = match whole { Some((_, d)) => d, None => shift(b)?.1 };
-            if !crate::enc::shiftable(&c, b, b, n, 8, d) || c.meta.w(b) > 64 || c.meta.off[b] != cur_off { return None }
+            let (m, d) = match whole { Some((_, m, d)) => (m, d), None => aff(b).map(|a| (a.1, a.2))? };
+            // a span `Aff(c, d)` keeps both ends in `(i64 min, i64 max]`, so `c ≠ 1` needs no overflow test of its own
+            let fits = if m == 1 { crate::enc::shiftable(&c, b, b, n, 8, d) } else { crate::enc::movable(&c, b, b, n, 8) };
+            if m != mul || !fits || c.meta.w(b) > 64 || c.meta.off[b] != cur_off { return None }
             // a block whose minimum is the word goes to the `Sink`, which names the row
-            if no_min && c.meta.base[b].wrapping_add(d) == i64::MIN { return None }
+            if no_min && c.meta.base[b].wrapping_mul(mul).wrapping_add(d) == i64::MIN { return None }
             cur_off += (BLK * c.meta.w(b) as usize / 8) as u64;
             deltas.push(d);
         }
-        (cur_off as usize == c.pack.len()).then_some((c, src_e, deltas))
+        (cur_off as usize == c.pack.len()).then_some((c, src_e, mul, deltas))
     })?;
     let mut meta = crate::lean::SArr::new(1, 33 * nblk + 32);
     let mb = meta.bytes_mut();
     for (b, &d) in deltas.iter().enumerate() {
         let (_, nb) = grid.span(b);
-        mb[8 * b..8 * (b + 1)].copy_from_slice(&c.meta.base[b].wrapping_add(d).to_le_bytes());
-        mb[8 * (nblk + b)..8 * (nblk + b + 1)].copy_from_slice(&c.meta.maxv[b].wrapping_add(d).to_le_bytes());
+        let f = |v: i64| v.wrapping_mul(mul).wrapping_add(d).to_le_bytes();
+        mb[8 * b..8 * (b + 1)].copy_from_slice(&f(c.meta.base[b]));
+        mb[8 * (nblk + b)..8 * (nblk + b + 1)].copy_from_slice(&f(c.meta.maxv[b]));
         mb[8 * (2 * nblk + b)..8 * (2 * nblk + b + 1)].copy_from_slice(&c.meta.off[b].to_le_bytes());
-        mb[8 * (3 * nblk + b)..8 * (3 * nblk + b + 1)].copy_from_slice(&c.meta.bsum[b].wrapping_add(d.wrapping_mul(nb as i64)).to_le_bytes());
+        mb[8 * (3 * nblk + b)..8 * (3 * nblk + b + 1)].copy_from_slice(&c.meta.bsum[b].wrapping_mul(mul).wrapping_add(d.wrapping_mul(nb as i64)).to_le_bytes());
     }
     mb[32 * nblk..32 * nblk + 8].copy_from_slice(&crate::enc::coc_sumnul(8).to_le_bytes());
     mb[32 * nblk + 8..32 * nblk + 16].copy_from_slice(&(n as u64).to_le_bytes());
     mb[32 * nblk + 16..32 * nblk + 24].copy_from_slice(&(crate::DEFAULT_LG as u64).to_le_bytes());
     mb[32 * nblk + 24..33 * nblk + 24].copy_from_slice(&c.meta.width[..nblk]);
-    mb[33 * nblk + 24..33 * nblk + 32].copy_from_slice(&c.meta.step.to_le_bytes());
-    let fin = (c.get(last) as u64).wrapping_add(deltas[last >> crate::DEFAULT_LG] as u64) & cut;
+    mb[33 * nblk + 24..33 * nblk + 32].copy_from_slice(&k.to_le_bytes());
+    let fin = (c.get(last) as u64).wrapping_mul(mul as u64).wrapping_add(deltas[last >> crate::DEFAULT_LG] as u64) & cut;
     #[cfg(test)]
     {
         SHARED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         crate::enc::MOVED.fetch_add(nblk, core::sync::atomic::Ordering::Relaxed);
     }
     Some((crate::lean::ctor(tag::FOR as u8, [meta.into(), src_e.field(1).to_owned()], &[]), Some(fin)))
+}
+
+/// `Op.factor` (Rel/Kernel/Scan.lean): the `c` of a step that is `x ↦ c·x + d` on every word, `acc` as `span`'s.
+fn factor(op: u8, acc: bool, k: u64) -> Option<i128> {
+    match (op, acc) { (0, _) | (1, true) | (18, true) | (19, false) => Some(1), (1, false) | (7, false) => Some(-1), (2, _) => Some(k as i64 as i128), _ => None }
+}
+
+/// `Kernel.kscanStep` up to its divisibility test, which the writer makes (`ScanProd::rows`): the source operand and the
+/// step `c·s` a map `x ↦ c·x + d` of it answers at; `None` where the step is 1.
+fn step_cand(r: &Scan, es: &[(usize, B)], post: &[(u8, u64)], t: u8, stream: bool) -> Option<(usize, u64)> {
+    if r.seg.is_some() || stream || r.fill.is_some() || t == QT_BOOLEAN { return None }
+    // an overflow past `i128` is a factor past `2^63`, which no step admits
+    let chain_f = |c: &[(u8, u64)]| c.iter().try_fold(1i128, |a, &(o, k)| a.checked_mul(factor(o, false, k)?));
+    let (i, f) = match r.xs {
+        [] => (0, 1),
+        [x] => match r.one(x) {
+            Some(k) => (0, factor(r.op, true, k)?),
+            None => (1, factor(r.op, false, r.one(&r.seed)?)?),
+        },
+        _ => return None,
+    };
+    let c = chain_f(r.pre)?.checked_mul(f)?.checked_mul(chain_f(post)?)?;
+    let s = match es.get(i).map(|e| (e.1.tag(), [&r.seed].into_iter().chain(r.xs).nth(i))) {
+        Some((tag::FOR, Some(Col::Blk(Blocks { src: Src::For(c), .. }, _, _)))) => c.meta.step as i128,
+        _ => 1,
+    };
+    let k = c.checked_mul(s)?;
+    (c >= 1 && (2..1i128 << 63).contains(&k)).then_some((i, k as u64))
 }
 
 /// `Kernel.kscan op s t n seg es` (Rel/Kernel/Scan.lean) on the columns' blocks, in its order of failure: `seg`, each of
@@ -1149,10 +1210,12 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     let has_nul = !nul.is_empty() || r.fill.is_some();
     // `ends` with every row its own segment keeps every row, so it is the plain scan
     let ends = ends && r.seg.is_some();
-    if !ends && let Some(ans) = try_share_shift(r, es, post, n, low, cut, last, has_nul, stream, no_min) {
+    // the answer's step (`kscanStep`): where it is not 1 the writer tests each block's words against it (`ScanProd::rows`)
+    let want = step_cand(r, es, post, t, stream);
+    if !ends && let Some(ans) = try_share_shift(r, es, post, n, low, cut, last, has_nul, stream, no_min, want) {
         return Ok(ans);
     }
-    let sink = |m: usize| Sink::new(m, 8).map(|s| if no_min { s.enc().no_min("kscan") } else { s.enc() });
+    let sink = |m: usize, k: u64| Sink::new(m, 8).and_then(|s| s.step(k)).map(|s| if no_min { s.enc().no_min("kscan") } else { s.enc() });
     // A block sum covers the encoded column's own live rows. A view may have a different length.
     let scale: [bool; 2] = core::array::from_fn(|i| low == !0 && !has_nul && es.get(i).is_some_and(|&(_, e)| e.tag() == tag::FOR
         && crate::coc::Meta::sum_info(e.field(0).bytes()) == Some((crate::enc::coc_sumnul(8), n as u64))));
@@ -1167,6 +1230,9 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         has_nul: bool,
         /// operand `i` may be the source of `scale`: its block sums are its own rows'
         scale: [bool; 2],
+        /// the answer's step; a block word off its first word's lattice sets `off`, and the answer is written again at 1
+        step: u64,
+        off: &'b core::sync::atomic::AtomicBool,
     }
     impl ScanProd<'_, '_> {
         /// The answer words of the rows `lo ..` (one block) into `o`, each cut by `low`.
@@ -1181,6 +1247,9 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             // `post` maps the answer words, never the carry `r.block` folds from
             chain(self.post, self.post_divisors, o);
             if self.low != !0 { for v in o.iter_mut() { *v &= self.low } }
+            if self.step != 1 && let Some(&f) = o.first() && o.iter().any(|&v| (v as i64 as i128 - f as i64 as i128) % self.step as i128 != 0) {
+                self.off.store(true, core::sync::atomic::Ordering::Relaxed);
+            }
         }
         /// Block `b`'s one answer word where metadata prove every row holds it.
         fn word(&self, b: usize) -> Option<u64> {
@@ -1255,7 +1324,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         }
     }
     let post_divisors = ChainDivisor::prepare(post);
-    let prod = ScanProd { r, post, post_divisors: &post_divisors, low, cut, last, fin: &fin, has_nul, scale };
+    let off = core::sync::atomic::AtomicBool::new(false);
+    let mut prod = ScanProd { r, post, post_divisors: &post_divisors, low, cut, last, fin: &fin, has_nul, scale, step: want.map_or(1, |w| w.1), off: &off };
     if ends {
         // only the blocks holding a segment's last row are folded (from their carry), and only those rows are kept
         let bs: Vec<(usize, usize, usize)> = Grid { n, lg: crate::DEFAULT_LG }.walk().collect();
@@ -1291,10 +1361,14 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
                 if lo + i == last { fin.store(o[i] & cut, core::sync::atomic::Ordering::Relaxed) }
             }
         }
-        let e = sink(words.len())?.answer_nul(&Blocks::dense(pod::bytes(&words), 8), &nb_bits)?;
+        let e = sink(words.len(), 1)?.answer_nul(&Blocks::dense(pod::bytes(&words), 8), &nb_bits)?;
         return Ok((e, (n > 0).then(|| fin.load(core::sync::atomic::Ordering::Relaxed))));
     }
-    let e = sink(n)?.answer_nul(&prod, &nul)?;
+    let mut e = sink(n, prod.step)?.answer_nul(&prod, &nul)?;
+    if off.load(core::sync::atomic::Ordering::Relaxed) {
+        prod.step = 1;
+        e = sink(n, 1)?.answer_nul(&prod, &nul)?;
+    }
     // every row is written, so at `n > 0` the block holding `last` stored it
     Ok((e, (n > 0).then(|| fin.load(core::sync::atomic::Ordering::Relaxed))))
 }
@@ -1328,7 +1402,7 @@ mod kscan_tests {
     #[test]
     fn kscan_scales_stepped_blocks_byte_for_byte() {
         // `c·x + d` with `c` not 0 or 1, both operand orders: `times` either sign, `k - x`, a load and an answer chain, `neg`
-        const MAPS: [(u8, u64, &[(u8, u64)], &[(u8, u64)]); 6] = [(2, 2, &[], &[]), (2, -3i64 as u64, &[], &[]), (1, 5, &[], &[]),
+        const MAPS: [(u8, u64, &[(u8, u64)], &[(u8, u64)]); 8] = [(2, 2, &[], &[]), (2, 3, &[], &[]), (2, 4, &[], &[]), (2, -3i64 as u64, &[], &[]), (1, 5, &[], &[]),
             (2, 2, &[(2, 3), (0, 7)], &[(0, 11), (2, -2i64 as u64)]), (0, 4, &[(7, 0)], &[]), (0, 0, &[], &[(7, 0)])];
         let mut scaled = [0usize; MAPS.len()];
         let n = BLK + 3;
@@ -1345,18 +1419,18 @@ mod kscan_tests {
                 let enc = Sink::new(n, 8).unwrap().enc().step(step).unwrap()
                     .answer(&Blocks::dense(pod::bytes(&source), 8)).unwrap();
                 for (i, (op, k, pre, post)) in MAPS.into_iter().enumerate() {
-                    let before = crate::enc::SCALED.with(|c| c.get());
+                    let before = crate::enc::SCALED.with(|c| c.get()) + SHARED.load(core::sync::atomic::Ordering::Relaxed);
                     let constant = vec![k; n];
                     let fixed = enc_for(&constant, 8);
                     let args = [(enc.borrow().to_owned(), source.clone()), (fixed, constant)];
                     check1(op, false, 6, 6, n, &seg, None, &args, pre, post);
                     let [a, b] = args;
                     check1(op, true, 6, 6, n, &seg, None, &[b, a], pre, post);
-                    scaled[i] += crate::enc::SCALED.with(|c| c.get()) - before;
+                    scaled[i] += crate::enc::SCALED.with(|c| c.get()) + SHARED.load(core::sync::atomic::Ordering::Relaxed) - before;
                 }
             }
         }
-        assert!(scaled.iter().all(|&s| s > 0), "kscan: a map took no scale path, blocks scaled per map {scaled:?}");
+        assert!(scaled.iter().all(|&s| s > 0), "kscan: a map took neither the scale nor the shared path, blocks scaled per map {scaled:?}");
     }
     /// A column of `n` words: a smooth run, an outlier every 97th row, negatives, a null every 301st, `0n`
     /// every 211th.
@@ -1377,6 +1451,27 @@ mod kscan_tests {
             for (pre, post) in CHAINS { check1(op, rev, s, t, n, seg, Some(&enc_bits(seg)), es, pre, post) }
         }
     }
+    /// `kscanStep` on words, as Rel/Kernel/Scan.lean states it: `map` is `seg = none` and no stream, `xs` the folded
+    /// columns after `pre`, `ws` the answer words.
+    #[allow(clippy::too_many_arguments)]
+    fn model_step(op: u8, s: u8, t: u8, n: usize, map: bool, es: &[(O, Vec<u64>)], xs: &[Vec<u64>], pre: &[(u8, u64)], post: &[(u8, u64)], ws: &[u64]) -> u64 {
+        let fac = |o: u8, acc: bool, k: u64| -> Option<i128> { match (o, acc) { (0, _) | (1, true) | (18, true) | (19, false) => Some(1), (1, false) | (7, false) => Some(-1), (2, _) => Some(k as i64 as i128), _ => None } };
+        let chain_f = |c: &[(u8, u64)]| c.iter().try_fold(1i128, |a, &(o, k)| a.checked_mul(fac(o, false, k)?));
+        let one = |a: &[u64]| a.iter().all(|&v| v == a.first().copied().unwrap_or(0));
+        let first = |a: &[u64]| a.first().copied().unwrap_or(0);
+        let fill = nul_fold(op).is_some() && es.iter().any(|e| raw_all(s, e.1.len(), e.0.borrow()).is_ok_and(|c| c.has_nul()));
+        if !map || fill || t == QT_BOOLEAN { return 1 }
+        let seed = chained(pre, &es[0].1);
+        let src = match xs { [] => Some((0, 1)), [x] => if one(x) { fac(op, true, first(x)).map(|f| (0, f)) } else if one(&seed) { fac(op, false, first(&seed)).map(|f| (1, f)) } else { None }, _ => None };
+        let Some((i, f)) = src else { return 1 };
+        let (Some(p), Some(q)) = (chain_f(pre), chain_f(post)) else { return 1 };
+        let Some(c) = p.checked_mul(f).and_then(|c| c.checked_mul(q)) else { return 1 };
+        let e = es[i].0.borrow();
+        let s = if e.tag() == tag::FOR { crate::coc::Meta::new(e.field(0).bytes(), n).ok().expect("test: a source's metadata").step as i128 } else { 1 };
+        let Some(k) = c.checked_mul(s) else { return 1 };
+        let dc = (0..ws.len()).all(|j| (ws[j] as i64 as i128 - ws[j / BLK * BLK] as i64 as i128) % k.max(1) == 0);
+        if c >= 1 && (2..1i128 << 63).contains(&k) && dc { k as u64 } else { 1 }
+    }
     #[allow(clippy::too_many_arguments)]
     fn check1(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: &[u64], g: Option<&O>, es: &[(O, Vec<u64>)], pre: &[(u8, u64)], post: &[(u8, u64)]) {
         let xs: Vec<Vec<u64>> = es.iter().skip(1).map(|e| chained(pre, &e.1)).collect();
@@ -1391,7 +1486,7 @@ mod kscan_tests {
                     // `wordsOpt`; no row is null here, every source being unflagged
                     match ws.iter().position(|&v| no_min && v == 1 << 63) {
                         Some(i) => Err(format!("kscan: row {i} holds the word 2^63, which a nullable column reads as null")),
-                        None => Ok((parts(&enc_for(&ws, 8)), fin)),
+                        None => Ok((parts(&Sink::new(ws.len(), 8).unwrap().enc().step(model_step(op, s, t, n, g.is_none() && !stream, es, &xs, pre, post, &ws)).unwrap().answer(&Blocks::dense(&bytes(&ws, 8), 8)).unwrap()), fin)),
                     } }
             }),
         };
@@ -1552,9 +1647,9 @@ mod kscan_tests {
             let (zeros, ones) = (vec![0u64; n], vec![1u64; n]);
             let sg = enc_bits(&zeros);
             let dup = |e: &(O, Vec<u64>)| col(&|i| e.1[i as usize] as i64);
-            let direct = |f: &dyn Fn()| { let before = crate::enc::DIRECT.load(Relaxed); f(); crate::enc::DIRECT.load(Relaxed) > before };
-            // one row is its source's block shifted, so the pack is shared (P9) and no sink runs
-            let direct = |f: &dyn Fn()| direct(f) || n == 1;
+            // in place = a sink wrote straight into the answer, or the answer shares its source's pack (P9: a shift, or c·x+d at
+            // the scaled step) and no sink ran; a staged write moves neither counter
+            let direct = |f: &dyn Fn()| { let (d, s) = (crate::enc::DIRECT.load(Relaxed), SHARED.load(Relaxed)); f(); crate::enc::DIRECT.load(Relaxed) > d || SHARED.load(Relaxed) > s };
             for rev in [false, true] {
                 for (op, x) in [(0u8, &up), (0, &down), (1, &up), (1, &down), (6, &up), (5, &up), (15, &bit), (16, &bit), (0, &zero)] {
                     for post in [&[][..], &[(0u8, 5u64)], &[(2, 3)], &[(7, 0)]] {
@@ -1895,6 +1990,34 @@ mod kscan_tests {
             // no-segment-start with rare `pre = [(eq, 999_999)]` under `.add`: `col_konst` settles block to 0
             check1(0, false, 6, 6, n, &seg0, None, &[(enc_for(&zeros, 8), zeros), (ep, pat)], &[(9, 999_999)], &[(0, 5)]);
             assert!(KONST.load(Relaxed) > before);
+        }
+    }
+
+    /// A step-3 answer (`3·x`, `kscanStep`) read back by each reader against the row model: the compare kernel
+    /// (`cmp_blk` → `mask_blk` on the residuals), a compare `pre` whose block counts `summary` takes from `mask_blk`, and a
+    /// running sum whose carry is the block sums; thresholds on and off the step's lattice, negative words.
+    #[test] fn kscan_reads_a_stepped_answer() {
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [5usize, BLK + 3, 3 * BLK] {
+            let x: Vec<u64> = (0..n as u64).map(|i| (i * 37 % 1001).wrapping_sub(500)).collect();
+            let ex = enc_for(&x, 8);
+            let (e3, _) = kscan(18, false, 6, 6, n, None, &[(n, ex.borrow())], &[(2, 3)], &[], false, false).expect("kscan mul 3");
+            assert_eq!(crate::coc::Meta::new(e3.borrow().field(0).bytes(), n).ok().expect("step-3 metadata").step, 3, "n {n}");
+            let y: Vec<u64> = x.iter().map(|v| v.wrapping_mul(3)).collect();
+            let (ones, seg0) = (vec![1u64; n], vec![0u64; n]);
+            for v in [-1500i64, -3, -2, 0, 1, 3, 299, 300, 1500] {
+                let k = vec![v as u64; n];
+                for op in 9u8..=14 {
+                    check(op, 6, QT_BOOLEAN, n, &ones, &[(enc_for(&k, 8), k.clone()), (e3.borrow().to_owned(), y.clone())]);
+                    check(op, 6, QT_BOOLEAN, n, &ones, &[(e3.borrow().to_owned(), y.clone()), (enc_for(&k, 8), k.clone())]);
+                    let before = PRE_SUMMARY.load(Relaxed);
+                    let z = vec![0u64; n];
+                    check1(0, false, 6, 6, n, &seg0, Some(&enc_bits(&seg0)), &[(enc_for(&z, 8), z), (e3.borrow().to_owned(), y.clone())], &[(op, v as u64)], &[]);
+                    assert!(n < 2 * BLK || PRE_SUMMARY.load(Relaxed) > before, "n {n} op {op} v {v}: no block count from mask_blk");
+                }
+            }
+            check(0, 6, 6, n, &seg0, &[(enc_for(&vec![0u64; n], 8), vec![0u64; n]), (e3.borrow().to_owned(), y.clone())]);
+            check(0, 6, 6, n, &ones, &[(e3.borrow().to_owned(), y.clone()), (e3.borrow().to_owned(), y)]);
         }
     }
     #[test] fn kscan_writes_compare_blocks_from_bitmap() {
