@@ -154,6 +154,9 @@ open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopS2_10 Rel.Program
 -- `0…39` makes both fail)
 example : @run.R.rel = @Rel.Programs.cylinderList.R.rel := rfl
 example : @run.cost.rel = @Rel.Programs.cylinderList.cost.rel := rfl
+-- `Q` reads `R` inside `est`, whose den follows the grouping of `cost ≤(ℕ,ℕ) cost°`: `≫` read left-grouped, as the row
+example : @run.Q.rel = @Rel.Programs.cylinderList.Q.rel := rfl
+example : @run.qFold.rel = @Rel.Programs.cylinderList.qFold.rel := rfl
 
 -- `run` computes, without error, the tables the `.rel` program `cylinderList` does (`Tab.toList` is `@[csimp]`, so
 -- `#guard` runs it); by `repr`: a set object's element has no `BEq`, and its list is canonical (ascending)
