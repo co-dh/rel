@@ -149,12 +149,17 @@ open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopS2_10 Rel.Program
   Rel.Programs.aopA5_7 in
 #rel_compile run
 
--- `run` computes the tables the `.rel` program `cylinderList` does (`Tab.toList` is `@[csimp]`, so `#guard` runs it);
--- compared by `repr`: an element of a set object has no `BEq`, and its list is canonical (ascending), so text is value
-#guard reprStr (run.x.map Tab.toList) == reprStr (Rel.Programs.cylinderList.x.map Tab.toList)
-#guard reprStr (run.y.map Tab.toList) == reprStr (Rel.Programs.cylinderList.y.map Tab.toList)
-#guard reprStr (run.row.map Tab.toList) == reprStr (Rel.Programs.cylinderList.row.map Tab.toList)
-#guard reprStr (run.c.map Tab.toList) == reprStr (Rel.Programs.cylinderList.c.map Tab.toList)
-#guard reprStr (run.w.map Tab.toList) == reprStr (Rel.Programs.cylinderList.w.map Tab.toList)
+-- the universe and `≤` read back as the `.rel` program states them: `R` (`cost ≤(ℕ,ℕ) cost°`) is its `R` (a universe
+-- `0…39` makes both fail)
+example : @run.R.rel = @Rel.Programs.cylinderList.R.rel := rfl
+example : @run.cost.rel = @Rel.Programs.cylinderList.cost.rel := rfl
+
+-- `run` computes, without error, the tables the `.rel` program `cylinderList` does (`Tab.toList` is `@[csimp]`, so
+-- `#guard` runs it); by `repr`: a set object's element has no `BEq`, and its list is canonical (ascending)
+#guard run.x.isOk && reprStr (run.x.map Tab.toList) == reprStr (Rel.Programs.cylinderList.x.map Tab.toList)
+#guard run.y.isOk && reprStr (run.y.map Tab.toList) == reprStr (Rel.Programs.cylinderList.y.map Tab.toList)
+#guard run.row.isOk && reprStr (run.row.map Tab.toList) == reprStr (Rel.Programs.cylinderList.row.map Tab.toList)
+#guard run.c.isOk && reprStr (run.c.map Tab.toList) == reprStr (Rel.Programs.cylinderList.c.map Tab.toList)
+#guard run.w.isOk && reprStr (run.w.map Tab.toList) == reprStr (Rel.Programs.cylinderList.w.map Tab.toList)
 
 end Rel.Programs.cylinderListLean

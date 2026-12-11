@@ -32,7 +32,7 @@
   - 一个 Rel 程序文件就是一个 Lean 文件：定义是 `@[rel] def`，定理是 `@[rel] theorem`，写法是 Lean 的。
   - 定理的证明只许 AOP 的 calc：每步由带 `@[rel]` 的律或定义展开给出（§6）。以后可能放宽。
   - `Grammar.lean` 删除。它的两个职责分开：解析交给 Lean；只许 Rel 词汇由一个 linter 检查，它读 elaborate 后的项（`Expr`），不读文本。
-  - 运行路径不变：`@[rel]` 把定义的 Lean 项读成 `Lang.Expr`，之后由 `Expand` 调 `Elab` 得 `Tm`、调 `Tm.gen` 得代码，与今天相同。
+  - 运行路径不变：文件末尾的 `#rel_compile` 把 `@[rel]` 定义的 Lean 项读成 `Lang.Expr`，之后由 `Expand` 调 `Elab` 得 `Tm`、调 `Tm.gen` 得代码，与今天相同。
   - 每个关系的类型写在对象上（`N A ⟶ P (N A)`），不写在 `El` 的 whnf（weak head normal form，把项的头部化简到不能再化简：`Obj.El (N A)` 化成 `List A.El`）上（`List A.El → …`）。于是 Lean 自己推出复合的中间对象，没有 `(β := …)`。
 ]
 
@@ -112,13 +112,14 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 
 = 定义：`@[rel] def`
 
-程序文件里每个声明都带 `@[rel]`。定义上它做下表四步；定理上它查陈述与证明的写法（§6）。两者都把名字记进同一张表，之后的项才能用它。
+程序文件里每个声明都带 `@[rel]`：定义上它查词汇，定理上它查陈述与证明的写法（§6）；两者都把名字记进同一张表，之后的项才能用它。
+运行由文件末尾一条 `#rel_compile n` 做（选项 V）：它对整个模块的定义一次做下表步 2–3，一个 `Program`、一张 share 表。
 
 #tbl(c-run, (auto, 1fr), ([步], [做什么]),
   [1], [Lean elaborate 定义体，得到 `Expr`。],
-  [2], [`@[rel]` 把 `Expr` 读成 `Lang.Expr`。哪个常量是哪个 Rel 名字，由它自己的 `@[rel]` 记下；这是唯一一张表。],
-  [3], [`Expand` 驱动其余步骤，与今天相同：调 `Elab` 得 `Tm`，调 `Tm.gen` 得代码（编号、`GenK`、`GenSound` 检查），登记常量。],
-  [4], [生成 `d.den : ⟦d.body⟧ρ = d`。今天的 `d.rel` 不再存在：定义本身就是那个关系。],
+  [2], [`#rel_compile` 把各定义的 `Expr` 读成 `Lang.Expr`。哪个常量是哪个 Rel 名字，由它自己的 `@[rel]` 记下；这是唯一一张表。],
+  [3], [`Expand` 驱动其余步骤，与今天相同：调 `Elab` 得 `Tm`，调 `Tm.gen` 得代码（编号、`GenK`、`GenSound` 检查），登记 `n.d` 等常量。],
+  [4], [未建：`d.den : ⟦d.body⟧ρ = d`，即生成的 `n.d.rel` 就是 `@[rel] def d` 的定理。现在两者之间只有 `#guard`（值）与 `rfl`（`R`、`cost`）的检查。],
 )
 
 - 「程序与证明一起」不变：步 3、4 任一步失败，定义就不 elaborate。
@@ -163,8 +164,10 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
     `Obj.one` 带一个元素是 `obj K = {a}`，别的组合报错；`leq U` 读成 `≤(A,A)`，`U` 必须是 `A` 的 universe（数对象上是 `𝟙`）；
     Lean 的 `{(a, v), …}`（`Singleton`/`Insert`）按书写顺序读成字面量的行，元素常量读成它的名字，`()` 读成 `∗`。
   - 程序常量 `n` 登记为 law：下一条 `#rel_compile` 不会把它当本程序的定义读回。
-  - `CylinderListLean` 的 `run.x`、`y`、`row`、`c`、`w` 用 `#guard` 与 `cylinderList` 的同名表比较（`Tab.toList` 是 `@[csimp]`），全部相等；
-    集合对象的元素没有 `BEq`，按 `reprStr` 比（集合的列表升序唯一）。原程序的 `test` 行还没有改写成 `#guard`。
+  - `CylinderListLean` 的 `run.x`、`y`、`row`、`c`、`w` 用 `#guard` 与 `cylinderList` 的同名表比较（`Tab.toList` 是 `@[csimp]`），都无错且相等；
+    集合对象的元素没有 `BEq`，按 `reprStr` 比（集合的列表升序唯一）。`run.R.rel`、`run.cost.rel` 与 `cylinderList` 的 `rfl` 相等
+    （把 universe 改成 `0…39` 两者都不再相等，所以它检查了 universe 与 `≤` 的读回）；`Q.rel` 不 `rfl` 相等，原因未查。
+    原程序的 `test` 行还没有改写成 `#guard`。
 
 = 围栏：`@[rel]` 的检查
 
@@ -242,8 +245,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 
 == 没有建成的，与原因
 
-- §4 的步 2–4 按选项 V 建成（文件末尾一条命令把已标记的定义收成一个 `Program` 再走原路，见 §5 的 `#rel_compile`）；
-  逐声明增量的 share 表没有建。定义本身仍是关系（Lean 的 `def`），运行的是 `#rel_compile` 生成的常量。
+- §4 的步 2–3 按选项 V 建成（文件末尾一条命令把已标记的定义收成一个 `Program` 再走原路，见 §5 的 `#rel_compile`）；
+  逐声明增量的 share 表没有建。定义本身仍是关系（Lean 的 `def`），运行的是生成的 `n.d`；步 4（`n.d.rel` 等于 `d` 的定理）未建。
 - §5 各行：`obj N(A) = [A]`、`obj … = 0…40`、一元素的有限对象已建；`obj F : f64`、多元素有限对象、`schema`、`input`、`dictionary`、
   `output`、`test`/`#guard`、`print`/`#eval`、`from Y upto n` 未建（`CylinderList` 没有用到前几项）。
 - CylinderList 其余 15 个定义与其余定理（约 26 个）未迁：它们引用的律（`lamLax`、`unionSlides`、`upLax`、`zipLax2`、fold 的律 …）要先按对象重述，
