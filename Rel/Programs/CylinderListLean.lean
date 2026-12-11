@@ -18,7 +18,7 @@ open O in
 @[rel] def M.N (S : A ⟶ B) : N A ⟶ N B := L S
 open O M
 /-- p.180: the set {up x, x, down x} -/
-@[rel] def moves : N A ⟶ P (N A) := Λ (up ⊔ 𝟙 ⊔ down)
+@[rel] def moves : N A ⟶ P (N A) := Λ (up ⊔ 𝟙 ⊔ down) ≫ unelems
 
 -- the squares and their sums, non-negative: `obj ℕ = 0…40`
 @[rel] abbrev O.«ℕ» : Obj := Obj.long
@@ -35,7 +35,7 @@ local notation "ℕ" => M.«ℕ»
 /-- p.181, `zip = 𝟙 + zip'` -/
 @[rel] def zipF : F (N A) (N B) ⟶ N (F A B) := [N inl, zip ≫ N inr]
 /-- `Λ(F(𝟙,∋))`, p.126, 181 -/
-@[rel] def cp : F A (P B) ⟶ P (F A B) := Λ (F 𝟙 (elems ≫ ∋))
+@[rel] def cp : F A (P B) ⟶ P (F A B) := Λ (F 𝟙 (elems ≫ ∋)) ≫ unelems
 /-- p.181, (7.10); the power relator takes the algebra's image on candidate sets -/
 @[rel] def gen : F (N A) (N (P (L⁺ A))) ⟶ N (P (L⁺ A)) := F 𝟙 (moves ≫ trans ≫ N union) ≫ zipF ≫ N (cp ≫ P al)
 /-- p.182 -/
@@ -60,11 +60,11 @@ local notation "ℕ" => M.«ℕ»
 @[rel] def w : K ⟶ F (N ℕ) (N (P (L⁺ ℕ))) := ⟨x ≫ «at» 0, c⟩ ≫ inr
 
 -- `up`, `down` rotate, so each array has one image: `Λ` of each is total, and so is `Λ` of their union with `𝟙`
-@[rel] theorem upIdDom : dom (Λ (up (A := A) ⊔ 𝟙)) = 𝟙 := calc
-  dom (Λ (up ⊔ 𝟙)) = 𝟙 := lamUnionDom up 𝟙 upDom lamIdDom
+@[rel] theorem upIdDom : dom (Λ (up (A := A) ⊔ 𝟙) ≫ unelems) = 𝟙 := calc
+  dom (Λ (up ⊔ 𝟙) ≫ unelems) = 𝟙 := lamUnionDom up 𝟙 upDom lamIdDom
 
 @[rel] theorem movesTotal : dom (moves (A := A)) = 𝟙 := calc
-  dom moves = dom (Λ ((up ⊔ 𝟙) ⊔ down)) := by rel_step [moves] rfl
+  dom moves = dom (Λ ((up ⊔ 𝟙) ⊔ down) ≫ unelems) := by rel_step [moves] rfl
   _         = 𝟙                          := lamUnionDom (up ⊔ 𝟙) down upIdDom downDom
 
 -- §5 statements
@@ -97,8 +97,8 @@ local notation "ℕ" => M.«ℕ»
 
 -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`
 @[rel] theorem movesLax (R : A ⟶ B) : N R ≫ moves ≤ moves ≫ P (N R) := calc
-  N R ≫ moves = N R ≫ Λ (up ⊔ 𝟙 ⊔ down) := by rel_step [moves] rfl
-  _           ≤ Λ (up ⊔ 𝟙 ⊔ down) ≫ P (N R) :=
+  N R ≫ moves = N R ≫ (Λ (up ⊔ 𝟙 ⊔ down) ≫ unelems) := by rel_step [moves] rfl
+  _           ≤ (Λ (up ⊔ 𝟙 ⊔ down) ≫ unelems) ≫ P (N R) :=
     lamLax (N R) (up ⊔ 𝟙 ⊔ down) (up ⊔ 𝟙 ⊔ down) (N R) (by rel_step [moves] (movesTotal (A := A))) (movesPre R) (movesPreC R)
   _           = moves ≫ P (N R) := by rel_step [moves] rfl
 
@@ -137,9 +137,9 @@ local notation "ℕ" => M.«ℕ»
   _ ≤ zipF ≫ N (F 𝟙 S)                                         := zipFLax2 𝟙 S
 
 @[rel] theorem setifyLax (R : A ⟶ B) : N R ≫ setify ≤ setify ≫ P R := calc
-  N R ≫ setify = N R ≫ Λ ∋ := by rel_step [setify] rfl
-  _            ≤ Λ ∋ ≫ P R := lamLax (N R) ∋ ∋ R lamListMemDom (memLax R) (memLaxConv R)
-  _            = setify ≫ P R := by rel_step [setify] rfl
+  N R ≫ setify = N R ≫ (Λ ∋ ≫ unelems) := by rel_step [setify] rfl
+  _            ≤ (Λ ∋ ≫ unelems) ≫ P R := lamLax (N R) ∋ ∋ R lamListMemDom (memLax R) (memLaxConv R)
+  _            = setify ≫ P R := rfl
 
 -- group B: lines 194-256 of `Rel.Programs.CylinderList` (lpComp … pAl)
 

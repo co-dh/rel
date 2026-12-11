@@ -116,17 +116,33 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     | [a, b] => return k (← go a) (← go b)
     | _ => throwError "#rel_compile: `{d}`: {e} is not applied to two relations"
   -- the operands of a right-nested `≫` chain, left to right
-  let rec spine (b : Lean.Expr) : MetaM (List Lang.Expr) := do
-    match b.consumeMData.getAppFnArgs with
-    | (``Relation.Comp, #[_, _, _, x, y]) => return (← go x) :: (← spine y)
-    | _ => return [← go b]
+  let rec spine (b : Lean.Expr) : List Lean.Expr := match b.consumeMData.getAppFnArgs with
+    | (``Relation.Comp, #[_, _, _, x, y]) => x :: spine y
+    | _ => [b]
+  -- Hom's `Λ R` is the array (`lamDen`), the row's `Λ(R)` the set (`lam ≫ unelems`): so `Λ R ≫ unelems` reads
+  -- `Λ(R)`, a lone `Λ R` reads `Λ(R) elems` (`Pre.compFuse` fuses it back to `lam`)
+  let lam (x : Lean.Expr) : MetaM Lang.Expr := do match ← explicit x.getAppFn x.getAppArgs with
+    | [r] => return word "Λ" [← go r]
+    | _ => throwError "#rel_compile: `{d}`: {x} is not `Λ` of one relation"
+  let rec ops : List Lean.Expr → MetaM (List Lang.Expr)
+    | x :: u :: r => do
+      if x.consumeMData.isAppOf ``Rel.Prog.Λ && u.consumeMData.isAppOf ``Rel.Prog.unelems then
+        return (← lam x.consumeMData) :: (← ops r)
+      return (← go x) :: (← ops (u :: r))
+    | [x] => return [← go x]
+    | [] => return []
   if let .letE x t v b _ := e then
     return ← withLocalDeclD x t fun y => do
       return .whr {} (short x) (← go v) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
   match e.getAppFnArgs with
   | (``Eq, #[_]) => return .op {} .id [] []
   -- `≫` is `infixr` and a row's juxtaposition groups left (`Grammar.seq`): `a ≫ b ≫ c` is the row `a b c`, `(a b) c`
-  | (``Relation.Comp, #[_, _, _, a, b]) => return (← spine b).foldl .comp (← go a)
+  | (``Relation.Comp, #[_, _, _, a, b]) => match ← ops (a :: spine b) with
+    | x :: xs => return xs.foldl .comp x
+    | [] => throwError "#rel_compile: `{d}`: {e} composes no relation"
+  | (``Rel.Prog.Λ, _) => return .comp (← lam e) (word "elems" [])
+  -- `unelems` is no word of a row (`unelemsRow` is not written): its converse `elems`
+  | (``Rel.Prog.unelems, _) => return .conv {} (word "elems" [])
   | (``flip, #[_, _, _, a]) => return .conv {} (← go a)
   | (``Max.max, #[_, _, a, b]) => return .bin {} .join (← go a) (← go b)
   | (``Min.min, #[_, _, a, b]) => return .bin {} .meet (← go a) (← go b)

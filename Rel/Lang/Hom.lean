@@ -32,7 +32,11 @@ variable {A B C D : Obj}
 @[rel law] def dom (R : A ⟶ B) : A ⟶ A := 𝟙 ⊓ R ≫ R°
 @[rel law] def ran (R : A ⟶ B) : B ⟶ B := 𝟙 ⊓ R° ≫ R
 @[rel law] def elems : A.P ⟶ A.L := elemsDen
-@[rel law] def Λ (R : A ⟶ B) : A ⟶ B.P := lamDen R ≫ elemsDen°
+/-- `Λ(R)`: the power transpose as an array (`lamDen`, `doc/rel-architecture.zh.typ` §1: `nil ≜ Λ(𝟘)`); `≫ unelems`
+    reads it as the set. -/
+@[rel law] def Λ (R : A ⟶ B) : A ⟶ B.L := lamDen R
+/-- `unelems`: a sorted array to the set of its members, the row `unelemsRow` (`elemsDen°`). -/
+@[rel law] def unelems : A.L ⟶ A.P := elemsDen°
 @[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := listRelator.map S
 @[rel law] def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
 @[rel law] def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
