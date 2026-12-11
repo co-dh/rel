@@ -176,13 +176,14 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。
 - 基本律（`Rel.Core`、prelude 的律，如 `lamUnionDom`、`upDom_den`）标 `@[rel law]`：证明用任意 Lean tactic，程序文件可以引用，不可以声明。
 - 所有证明的公理照旧只许 `{propext, Quot.sound, Classical.choice}`。
-- calc-only 以后可能放宽。
+- `@[rel den]` 标的定理是叶子：证明可用任意 Lean，linter 不读它的语法；它的陈述照样受词汇检查。
+  prelude 里由 `Tm` 的 den 定理与 `lean theorem X'` 证明的行迁移成它。`@[rel den]` 只许标在定理上。
 - 检查分在两处，因为两者拿到的东西不同（`Rel/Lang/RelAttr.lean`）：
   - `@[rel]` attribute 只拿到声明名：记名字表，查陈述与定义体的词汇（读 `Expr`），拒绝程序模块里的 `@[rel law]`。
   - linter 拿到命令的语法树：查程序模块里命令声明的每个常量有没有 `@[rel]`，以及定理证明的写法。
   - 程序模块由 `env.mainModule` 在 `Rel.Programs` 下判定。
-- `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住六种违例的报错原文（未标记、词汇外常量、程序里声明 `law`、非 calc、
-  别的 tactic、引用未标记的定理）和一个通过的程序；程序模块的部分把 `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。
+- `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住七种违例的报错原文（未标记、词汇外常量、程序里声明 `law`、非 calc、
+  别的 tactic、引用未标记的定理、`@[rel den]` 标在定义上）、一个 `@[rel den]` 定理和一个通过的程序；程序模块的部分把 `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。
 
 = 删除与保留
 
