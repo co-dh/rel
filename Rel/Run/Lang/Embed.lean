@@ -2882,7 +2882,8 @@ partial def tm (id : String → String) (defs : List Name) (vs : List (Nat × St
         if xs.isEmpty then ann w else pure w
       | some ``Rel.Lang.Tm.call, #[_, _, ks, c, _, _, b] =>
         let some c := c.name? | throwError "LeanOut: call of {c}"
-        if defs.contains c then pure (id c.componentsRev.head!.toString) else
+        -- the certificate names a callee as written (`P`), `defs` in full: a relative name resolves to the one it ends
+        if let some c := defs.find? (c.isSuffixOf ·) then pure (id c.componentsRev.head!.toString) else
           let some (_, ks) := ks.listLit? | throwError "LeanOut: call variables {ks}"
           let ks ← ks.mapM fun k => do
             let some k ← Meta.evalNat k | throwError "LeanOut: call variable {k}"
@@ -2925,6 +2926,31 @@ def defnTm (id : String → String) (defs : List Name) (c : Name) : MetaM String
     `rel_hom`'s, which read each Hom word and each printed definition (its bridge `X_rel`) as the den term `X.rel` names. -/
 def homSimp : String := "simpa only [rel_den, rel_hom] using"
 
+/-- The theorem `t` printed from its certificate `proof.t : ∀ σ ρ, h… → ⟦l⟧ρ ~ ⟦r⟧ρ`, `σ` the object binders of `t.rel`
+    and `ps` naming its `Tm.var`s: the binder names, each hypothesis and the statement, each `Λ`, `∋` and `𝟙` as the
+    elaborator resolved it (the text's `Λ(R)` is a set, `∋` a set's or a list's, which the source text cannot tell). -/
+def thmTm (id : String → String) (defs : List Name) (n : Name) (t : String) (ps : List String) :
+    MetaM (List String × List String × String × String) := do
+  Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
+    let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
+    let names ← os.mapM fun o => return (← o.fvarId!.getUserName).toString
+    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) os
+    let ty ← Meta.instantiateForall (← getConstInfo (n ++ `proof ++ .mkSimple t)).type #[σ]
+    Meta.forallTelescope ty fun hs st => do
+      -- each object `Obj.inst ph σ o` read at the binders; a `cast` between `Tm`s at equal objects is its term
+      let sides (p : Lean.Expr) : MetaM (String × String × String) := do
+        let p ← Meta.transform p (post := fun x =>
+          if x.isAppOfArity ``Rel.Obj.inst 3 then return .done (← Meta.reduce x)
+          else if x.isAppOfArity ``cast 4 then return .visit x.appArg! else return .continue)
+        let side (e : Lean.Expr) := tm id defs (ps.zipIdx.map fun (p, k) => (k, id p)) e.appArg!
+        let rl := if p.isAppOf ``Eq then "=" else "≤"
+        match p.getAppArgs.toList.reverse with
+        | r :: l :: _ => return (← side l, rl, ← side r)
+        | _ => throwError "LeanOut: {t}'s certificate states no relation: {p}"
+      let hyps ← hs[1:].toArray.toList.mapM fun h => do let (l, rl, r) ← sides (← Meta.inferType h); pure s!"{l} {rl} {r}"
+      let (l, _, r) ← sides st
+      return (names, hyps, l, r)
+
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
 
 /-- The module text of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
@@ -2953,15 +2979,14 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     | .defn _ x ps (.test e f) _ =>
       out := out ++ s!"@[rel] def {id x}{objs (pobjs ps)}{params ps} : Prop :=\n  {rel e} ≤ {rel f}\n\n"
     | .defn _ x .. => out := out ++ s!"@[rel] def {id x} := {no "untyped definition"}\n\n"
-    | .«theorem» _ t ps e f eq _ hs _ _ =>
-      let rl := if eq then "=" else "≤"
-      let hyps := (hs.zipIdx 1).map fun ((h, s), i) => match s with
-        | some (q, g) => s!" (h{i} : {rel h} {if q then "=" else "≤"} {rel g})"
-        | none => s!" (h{i} : {rel h})"
-      -- one proof for every row: `X.rel`, each hypothesis and the statement brought to `X.rel`'s normal form by `homSimp`
+    -- from its certificate (`thmTm`); one proof for every row: `X.rel`, each hypothesis and the statement brought to
+    -- `X.rel`'s normal form by `homSimp`
+    | .«theorem» _ t ps _ _ eq .. =>
+      let (os, hs, l, r) ← thmTm id defs n t (ps.map (·.name))
+      let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
+      let hyps := (hs.zipIdx 1).map fun (h, i) => s!" (h{i} : {h})"
       let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"(by {homSimp} h{i})")
-      let pf := s!"by {homSimp} {n}.{id t}.rel {args}"
-      out := out ++ s!"@[rel den] theorem {id t}{objs (pobjs ps)}{params ps}{String.join hyps} :\n    {rel e} {rl} {rel f} :=\n  {pf}\n\n"
+      out := out ++ s!"@[rel den] theorem {id t}{ob}{params ps}{String.join hyps} :\n    {l} {if eq then "=" else "≤"} {r} :=\n  by {homSimp} {n}.{id t}.rel {args}\n\n"
     | _ => pure ()
     -- a definition read as its body by `homSimp`, as a Hom word is, from the next row on
     match d with
