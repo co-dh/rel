@@ -2859,8 +2859,9 @@ partial def spine (e : Lean.Expr) (xs : List Lean.Expr) : Lean.Expr × List Lean
 /-- The Lean term of the `Tm` `e`, `vs` naming its variables: a builtin row the `Rel.Prog` word `Tm.den` reads it as
     (`Row.x` first: the row's meaning, where the word `x` takes a universe), a call of a definition of `defs` by its
     name, any other call its body; a node with no word (`𝟙`, `∋`, a literal) at its objects. -/
-partial def tm (id : String → String) (defs : List Name) (vs : List (Nat × String)) (e : Lean.Expr) : MetaM String := do
-  let go := tm id defs vs
+partial def tm (id : String → String) (call : Name → Option String) (vs : List (Nat × String)) (e : Lean.Expr) :
+    MetaM String := do
+  let go := tm id call vs
   let ann (s : String) : MetaM String := do
     let (a, b) ← ends e
     return s!"({s} : {← tobj a} ⟶ {← tobj b})"
@@ -2894,7 +2895,7 @@ partial def tm (id : String → String) (defs : List Name) (vs : List (Nat × St
     return (vs.lookup k).getD (no s!"variable {k}")
   | ``Rel.Lang.Tm.mu, #[_, _, k, _, _, b] =>
     let some k ← Meta.evalNat k | throwError "LeanOut: μ index {k}"
-    return s!"(Core.Rel.mu fun Y{k} => {← tm id defs ((k, s!"Y{k}") :: vs) b})"
+    return s!"(Core.Rel.mu fun Y{k} => {← tm id call ((k, s!"Y{k}") :: vs) b})"
   | _, _ =>
     let (f, xs) := spine e []
     let args ← xs.mapM fun x => return s!"({← go x})"
@@ -2908,13 +2909,12 @@ partial def tm (id : String → String) (defs : List Name) (vs : List (Nat × St
         if xs.isEmpty then ann w else pure w
       | some ``Rel.Lang.Tm.call, #[_, _, ks, c, _, _, b] =>
         let some c := c.name? | throwError "LeanOut: call of {c}"
-        -- the certificate names a callee as written (`P`), `defs` in full: a relative name resolves to the one it ends
-        if let some c := defs.find? (c.isSuffixOf ·) then pure (id c.componentsRev.head!.toString) else
+        if let some s := call c then pure s else
           let some (_, ks) := ks.listLit? | throwError "LeanOut: call variables {ks}"
           let ks ← ks.mapM fun k => do
             let some k ← Meta.evalNat k | throwError "LeanOut: call variable {k}"
             pure k
-          return ← tm id defs (ks.zip args) b
+          return ← tm id call (ks.zip args) b
       | _, _ => return no s!"node {f.getAppFn}"
     return if args.isEmpty then head else s!"({" ".intercalate (head :: args)})"
 where
@@ -2924,14 +2924,14 @@ where
     if let (some ``Rel.Lang.Tm.prim, #[_, _, p], [x]) := (f.getAppFn.constName?, f.getAppArgs, xs) then
       if (← Meta.whnf (mkApp (mkConst ``Rel.Lang.Prim.sym) p)) == .lit (.strVal "ran") then
         if (← Meta.whnfR (← ends x).1).isConstOf ``Rel.Obj.one then
-          return s!"⦇{← tm id defs vs x}, {← tm id defs vs S}⦈{r}"
-    return s!"(Lang.{if r.isEmpty then "foldDen" else "foldrDen"} {← tm id defs vs e0} {← tm id defs vs S})"
+          return s!"⦇{← tm id call vs x}, {← tm id call vs S}⦈{r}"
+    return s!"(Lang.{if r.isEmpty then "foldDen" else "foldrDen"} {← tm id call vs e0} {← tm id call vs S})"
 
 /-- The definition `x` printed from `c.den : ∀ {X…} ρ, ⟦t⟧ρ = c.rel (ρ k P Q)…`: each `ρ k P Q` a parameter `P ⟶ Q`,
     the object variables those and the ends of `t` read. Each named as the source `os`, `pn` names it: the object
     variable `i` is `os`'s `i`-th (`Expand.varsOf`'s order), the variable `k` of `ρ` past them the parameter
     `pn[k - |os|]`; one below, the universe of an object variable, which the source does not name, a fresh letter. -/
-def defnTm (id : String → String) (defs : List Name) (c : Name) (os pn : List String) : MetaM String := do
+def defnTm (id : String → String) (call : Name → Option String) (c : Name) (os pn : List String) : MetaM String := do
   Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
     let some (_, l, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
     let ρ := xs.back!
@@ -2957,7 +2957,7 @@ def defnTm (id : String → String) (defs : List Name) (c : Name) (os pn : List 
     let os := xs.pop.filter fun o => (ps.push a |>.push b).any (·.containsFVar o.fvarId!)
     let os ← os.mapM fun o => return id (ns.lookup o |>.getD "")
     let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os.toList} : Obj}"
-    return s!"@[rel] def {id c.componentsRev.head!.toString}{ob}{bs} : {← tobj a} ⟶ {← tobj b} :=\n  {← tm id defs vs t}\n\n"
+    return s!"@[rel] def {id c.componentsRev.head!.toString}{ob}{bs} : {← tobj a} ⟶ {← tobj b} :=\n  {← tm id call vs t}\n\n"
 
 /-- The simp set a printed theorem and a definition's bridge are proved by: `rel_den`'s laws, which state `X.rel`, and
     `rel_hom`'s, which read each Hom word and each printed definition (its bridge `X_rel`) as the den term `X.rel` names. -/
@@ -2966,7 +2966,7 @@ def homSimp : String := "simpa only [rel_den, rel_hom] using"
 /-- The theorem `t` printed from its certificate `proof.t : ∀ σ ρ, h… → ⟦l⟧ρ ~ ⟦r⟧ρ`, `σ` the object binders of `t.rel`
     and `ps` naming its `Tm.var`s: the binder names, each hypothesis and the statement, each `Λ`, `∋` and `𝟙` as the
     elaborator resolved it (the text's `Λ(R)` is a set, `∋` a set's or a list's, which the source text cannot tell). -/
-def thmTm (id : String → String) (defs : List Name) (n : Name) (t : String) (ps src : List String) :
+def thmTm (id : String → String) (call : Name → Option String) (n : Name) (t : String) (ps src : List String) :
     MetaM (List String × List String × String × String) := do
   Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
     let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
@@ -2987,7 +2987,7 @@ def thmTm (id : String → String) (defs : List Name) (n : Name) (t : String) (p
         let p ← Meta.transform p (post := fun x =>
           if x.isAppOfArity ``Rel.Obj.inst 3 then return .done (← Meta.reduce x)
           else if x.isAppOfArity ``cast 4 then return .visit x.appArg! else return .continue)
-        let side (e : Lean.Expr) := tm id defs (ps.zipIdx.map fun (p, k) => (k, id p)) e.appArg!
+        let side (e : Lean.Expr) := tm id call (ps.zipIdx.map fun (p, k) => (k, id p)) e.appArg!
         let rl := if p.isAppOf ``Eq then "=" else "≤"
         match p.getAppArgs.toList.reverse with
         | r :: l :: _ => return (← side l, rl, ← side r)
@@ -3011,9 +3011,9 @@ partial def homType (t : Lean.Expr) (os : Array Lean.Expr := #[]) (tys : Array B
   | _ => return (← Meta.mkForallFVars os t, tys)
 
 /-- The `lean theorem` row `c` of `n` (`rows` all of them) as a theorem of `nLean`: its elaborated statement with each
-    constant that has an emitted twin replaced (`p.x.rel` by `pLean.x`, its objects explicit since `X.El` does not
+    constant that has an emitted twin replaced (`p.x.rel` by `pLean.x`, `p` this program or one it opens, its objects explicit since `X.El` does not
     determine `X`; a sibling `n.Y'` by `nLean.Y'`), printed by the delaborator; its proof `c` read by `homSimp`. -/
-def leanRow (n : Name) (rows : Array Name) (c : Name) : MetaM String := do
+def leanRow (n : Name) (progs : List Name) (rows : Array Name) (c : Name) : MetaM String := do
   let env ← getEnv
   let reg := Expand.relRegistry.getState env
   let twin (p : Name) := p.getPrefix ++ .mkSimple (p.componentsRev.head!.toString ++ "Lean")
@@ -3022,7 +3022,7 @@ def leanRow (n : Name) (rows : Array Name) (c : Name) : MetaM String := do
     let p := k.getPrefix.getPrefix
     if k.componentsRev.head? == some `rel && reg.progs.any (·.1 == p) then
       let t := twin p ++ k.getPrefix.componentsRev.head!
-      if p == n || env.contains t then return some (k, t, ← homType (← getConstInfo k).type) else return none
+      if p == n || progs.contains p then return some (k, t, ← homType (← getConstInfo k).type) else return none
     else if rows.contains k && k != c then return some (k, twin n ++ k.componentsRev.head!, ((← getConstInfo k).type, #[]))
     else return none
   Meta.withLocalDecls (ks.toArray.map fun (_, t, ty, _) => (t, .default, fun _ => pure ty)) fun fs => do
@@ -3066,7 +3066,28 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   -- call of one prints its body, never the name of that constant
   let named := defs.filter fun c => !reg.calls.any fun (_, o) => o.const == c && o.tst
   let opens := os.filterMap fun | .simple ns [] => if reg.progs.any (·.1 == ns) then none else some s!"open {ns}\n" | _ => none
-  let mut out := s!"import Rel.Lang.HomPrelude\nimport Rel.Lang.PreludeBridge\nimport {mod}\n\n/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
+  -- the programs the source opens: a callee resolves in them as Lean resolves a name under `open`
+  let progs := os.filterMap fun | .simple ns [] => if reg.progs.any (·.1 == ns) then some ns else none | _ => none
+  -- a callee of the program by its name; one of an opened program `p` by its full name in `p`'s emitted module (never
+  -- opened: `Rel.Prog` holds words of the same names), whose `attribute [rel_hom]` reads it and its `X.rel` as one body
+  let call (c : Name) : Option String := do
+    let .str q s := c | none
+    let k ← (n :: progs ++ [Name.anonymous]).findSome? fun p =>
+      let k := Parse.constOf (p ++ q) s; if reg.exts.contains k then some k else none
+    let (e, h) ← reg.exts[k]?
+    if e.obj || e.thm then none
+    let x := id k.componentsRev.head!.toString
+    if h == n then (if named.contains k then some x else none)
+    else if reg.calls.any (fun (_, o) => o.const == k && o.tst) then none else some s!"{h}Lean.{x}"
+  -- each opened program's emitted module, beside the module that declares it (`Aop/A5_7` → `Aop/A5_7Lean`)
+  let imps ← progs.mapM fun p => do
+    let some (k, _) := reg.exts.toList.find? (·.2.2 == p) | throwError "LeanOut: the program {p} declares nothing"
+    let some i := env.getModuleIdxFor? k | throwError "LeanOut: {k} is declared by no imported module"
+    let .str m s := env.header.moduleNames[i.toNat]! | throwError "LeanOut: module of {p}"
+    pure s!"import {Name.str m (s ++ "Lean")}\n"
+  -- `Hom`, not `HomPrelude`: the printed words are `Hom`'s, and `HomPrelude` imports programs, so a generated module
+  -- importing it could not be imported by them (the prelude's by `HomPrelude` itself)
+  let mut out := s!"import Rel.Lang.Hom\nimport Rel.Lang.PreludeBridge\nimport {mod}\n{String.join imps}\n/-! `{n}` as `@[rel]` Lean declarations, generated by `REL_CALC_EMIT` (`Embed.LeanOut`). -/\n\n" ++
     s!"namespace {n}Lean\n{String.join opens}open Rel Rel.Prog" ++
     (if hide.isEmpty then "" else s!" hiding {" ".intercalate (hide.map id)}") ++ "\n\n"
   for d in prog do
@@ -3080,7 +3101,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     -- from its elaborated term where it has one (`c.den`), else as written
     | .defn _ x ps (.rel e) (some (a, b)) =>
       let c := Parse.constOf n x
-      out := out ++ (← if env.contains (c ++ `den) then defnTm id named c (objs' (pobjs ps ++ [a, b])) (ps.map (·.name)) else
+      out := out ++ (← if env.contains (c ++ `den) then defnTm id call c (objs' (pobjs ps ++ [a, b])) (ps.map (·.name)) else
         pure s!"@[rel] def {id x}{objs (pobjs ps ++ [a, b])}{params ps} : {obj a} ⟶ {obj b} :=\n  {rel e}\n\n")
     | .defn _ x ps (.test e f) _ =>
       out := out ++ s!"@[rel] def {id x}{objs (pobjs ps)}{params ps} : Prop :=\n  {rel e} ≤ {rel f}\n\n"
@@ -3088,7 +3109,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     -- from its certificate (`thmTm`); one proof for every row: `X.rel`, each hypothesis and the statement brought to
     -- `X.rel`'s normal form by `homSimp`
     | .«theorem» _ t ps _ _ eq .. =>
-      let (os, hs, l, r) ← thmTm id named n t (ps.map (·.name)) (objs' (pobjs ps))
+      let (os, hs, l, r) ← thmTm id call n t (ps.map (·.name)) (objs' (pobjs ps))
       let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
       let hyps := (hs.zipIdx 1).map fun (h, i) => s!" (h{i} : {h})"
       let args := " ".intercalate (ps.map (id ·.name) ++ (hs.zipIdx 1).map fun (_, i) => s!"(by {homSimp} h{i})")
@@ -3105,7 +3126,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   let rows := leans.filterMap fun s => let c := n ++ s[1][1][1][0].getId; if env.contains c then some c else none
   unless rows.isEmpty do
     out := out ++ s!"end {n}Lean\n\nnamespace {n}Lean\nopen scoped Rel.Core.Rel\n{String.join ((leanOpens env n os).map openText)}\n"
-    for c in rows do out := out ++ (← leanRow n rows c)
+    for c in rows do out := out ++ (← leanRow n progs rows c)
   return out ++ s!"end {n}Lean\n"
 
 end LeanOut
@@ -3452,7 +3473,9 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     -- once the registry holds `n`'s names: its theorems read in its scope (`scopeRels`), its own names in it
     liftTermElabM (genRels n os prog r)
     if let (some e, some dir) := (emit, emitDir) then
-      let path : System.FilePath := dir / s!"{n.components.getLast?.getD n}Lean.lean"
+      -- the path of the module's file plus `Lean` (`Rel/Programs/Aop/A5_2Lean.lean`): `make gen-lean` copies the tree as is
+      let path : System.FilePath := (dir / System.mkFilePath ((← getMainModule).components.map (·.toString))).toString ++ "Lean.lean"
+      if let some p := path.parent then IO.FS.createDirAll p
       emitPatches stx n ns os leans prog (← e.get) dir
       pure (some path)
     else pure none
