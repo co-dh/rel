@@ -15,49 +15,79 @@ open Rel Rel.Prog
 
 attribute [rel_hom] x Rel.Programs.quicksort.x.rel
 
+theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.x.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def y : (Rel.Obj.one) ⟶ (Obj.long).L :=
   ({((), [2, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L)
 
 attribute [rel_hom] y Rel.Programs.quicksort.y.rel
+
+theorem y.eq_rel : (y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.y.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def z : (Rel.Obj.one) ⟶ (Obj.long).L :=
   ({((), [4, 3, 2, 1])} : (Rel.Obj.one) ⟶ (Obj.long).L)
 
 attribute [rel_hom] z Rel.Programs.quicksort.z.rel
 
+theorem z.eq_rel : (z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.z.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def e : (Rel.Obj.one) ⟶ (Obj.long).L :=
   (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L))
 
 attribute [rel_hom] e Rel.Programs.quicksort.e.rel
+
+theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.e.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def join {A : Obj} : (((A).L × A) × (A).L) ⟶ (A).L :=
   (⟨((π₁ : (((A).L × A) × (A).L) ⟶ ((A).L × A)) ≫ (Row.snoc : ((A).L × A) ⟶ (A).L)), ((π₂ : (((A).L × A) × (A).L) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L))⟩ ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L))
 
 attribute [rel_hom] join Rel.Programs.quicksort.join.rel
 
+theorem join.eq_rel {A : Obj} : (join : (((A).L × A) × (A).L) ⟶ (A).L) = @Rel.Programs.quicksort.join.rel (A) := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def check' {A : Obj} (R : A ⟶ A) : (((A).L × A) × (A).L) ⟶ (((A).L × A) × (A).L) :=
   ((Row.dom ((((π₁ : (((A).L × A) × (A).L) ⟶ ((A).L × A)) ≫ ⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩) ≫ (Row.dom ((⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × (A).L) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)⟩ ≫ ((𝟙 : (A × (A).L) ⟶ (A × (A).L)) \ (Row.dom ((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ (Rel.Programs.preludeLean.«≥» (R)))))))))))))) ≫ (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)))))))) ⊓ (Row.dom ((⟨((π₁ : (((A).L × A) × (A).L) ⟶ ((A).L × A)) ≫ (π₂ : ((A).L × A) ⟶ A)), (π₂ : (((A).L × A) × (A).L) ⟶ (A).L)⟩ ≫ (Row.dom ((⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × (A).L) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)⟩ ≫ ((𝟙 : (A × (A).L) ⟶ (A × (A).L)) \ (Row.dom ((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ (⟨(Row.dom (R)), ((⊤ : A ⟶ A) ≫ (Row.dom (R)))⟩ ≫ (Rel.Programs.preludeLean.le ≫ (π₂ : (A × A) ⟶ A))))))))))))))) ≫ (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)))))))))
 
 attribute [rel_hom] check' Rel.Programs.quicksort.check'.rel
+
+theorem check'.eq_rel {A : Obj} (R : A ⟶ A) : (check' R : (((A).L × A) × (A).L) ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.quicksort.check'.rel (A) R := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def split {A : Obj} (R : A ⟶ A) : (A).L ⟶ (((A).L × A) × (A).L) :=
   ((Rel.Programs.preludeLean.perm ≫ ((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ ⟨((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ ((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ (𝟙 : ((A).L × A) ⟶ ((A).L × A)))), ((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ ((𝟙 : (A).L ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)))⟩)) ≫ (check' (R)))
 
 attribute [rel_hom] split Rel.Programs.quicksort.split.rel
 
+theorem split.eq_rel {A : Obj} (R : A ⟶ A) : (split R : (A).L ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.quicksort.split.rel (A) R := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def c : (Obj.long).L ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L)) :=
   ((((Row.ran ((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L)))) ≫ ((⊤ : (Obj.long).L ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L)))) ⊔ (((Rel.Programs.preludeLean.perm ≫ ((Row.uncat : (Obj.long).L ⟶ ((Obj.long).L × (Obj.long).L)) ≫ ⟨((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ ((Row.unsnoc : (Obj.long).L ⟶ ((Obj.long).L × Obj.long)) ≫ (𝟙 : ((Obj.long).L × Obj.long) ⟶ ((Obj.long).L × Obj.long)))), ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ ((𝟙 : (Obj.long).L ⟶ (Obj.long).L) ≫ (𝟙 : (Obj.long).L ⟶ (Obj.long).L)))⟩)) ≫ ((Row.dom ((((π₁ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Obj.long).L × Obj.long)) ≫ ⟨(π₂ : ((Obj.long).L × Obj.long) ⟶ Obj.long), (π₁ : ((Obj.long).L × Obj.long) ⟶ (Obj.long).L)⟩) ≫ (Row.dom ((⟨(𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)), (π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) ≫ (π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long)), (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) \ (Row.dom ((⟨(π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (∋ : (Obj.long).L ⟶ Obj.long))⟩ ≫ ((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom (((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((Row.«≤» (((range 0 9) : Obj.long ⟶ Obj.long))))°)))))))))))) ≫ (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)))))))) ⊓ (Row.dom ((⟨((π₁ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Obj.long).L × Obj.long)) ≫ (π₂ : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (π₂ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ (Row.dom ((⟨(𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)), (π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) ≫ (π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long)), (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) \ (Row.dom ((⟨(π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (∋ : (Obj.long).L ⟶ Obj.long))⟩ ≫ ((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom (((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (Row.«≤» (((range 0 9) : Obj.long ⟶ Obj.long))))))))))))))) ≫ (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)))))))))) ≫ (inr : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L)))))
 
 attribute [rel_hom] c Rel.Programs.quicksort.c.rel
+
+theorem c.eq_rel : (c : (Obj.long).L ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))) = @Rel.Programs.quicksort.c.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def sort' : (Obj.long).L ⟶ (Obj.long).L :=
   (Core.Rel.mu fun Y0 => ((((((Row.ran ((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L)))) ≫ ((⊤ : (Obj.long).L ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L)))) ⊔ (((Rel.Programs.preludeLean.perm ≫ ((Row.uncat : (Obj.long).L ⟶ ((Obj.long).L × (Obj.long).L)) ≫ ⟨((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ ((Row.unsnoc : (Obj.long).L ⟶ ((Obj.long).L × Obj.long)) ≫ (𝟙 : ((Obj.long).L × Obj.long) ⟶ ((Obj.long).L × Obj.long)))), ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ ((𝟙 : (Obj.long).L ⟶ (Obj.long).L) ≫ (𝟙 : (Obj.long).L ⟶ (Obj.long).L)))⟩)) ≫ ((Row.dom ((((π₁ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Obj.long).L × Obj.long)) ≫ ⟨(π₂ : ((Obj.long).L × Obj.long) ⟶ Obj.long), (π₁ : ((Obj.long).L × Obj.long) ⟶ (Obj.long).L)⟩) ≫ (Row.dom ((⟨(𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)), (π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) ≫ (π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long)), (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) \ (Row.dom ((⟨(π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (∋ : (Obj.long).L ⟶ Obj.long))⟩ ≫ ((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom (((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((Row.«≤» (((range 0 9) : Obj.long ⟶ Obj.long))))°)))))))))))) ≫ (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)))))))) ⊓ (Row.dom ((⟨((π₁ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Obj.long).L × Obj.long)) ≫ (π₂ : ((Obj.long).L × Obj.long) ⟶ Obj.long)), (π₂ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ (Row.dom ((⟨(𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)), (π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) ≫ (π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long)), (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) \ (Row.dom ((⟨(π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (∋ : (Obj.long).L ⟶ Obj.long))⟩ ≫ ((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom (((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (Row.«≤» (((range 0 9) : Obj.long ⟶ Obj.long))))))))))))))) ≫ (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)))))))))) ≫ (inr : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))))) ≫ ((((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))))° ≫ ((𝟙 : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))))) ⊔ (((inr : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))))° ≫ (⟨((π₁ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Obj.long).L × Obj.long)) ≫ ⟨((π₁ : ((Obj.long).L × Obj.long) ⟶ (Obj.long).L) ≫ Y0), ((π₂ : ((Obj.long).L × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩), ((π₂ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ (Obj.long).L) ≫ Y0)⟩ ≫ (inr : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))))))) ≫ ((((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L)) ⊔ (((inr : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))))° ≫ (⟨((π₁ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ ((Obj.long).L × Obj.long)) ≫ (Row.snoc : ((Obj.long).L × Obj.long) ⟶ (Obj.long).L)), ((π₂ : (((Obj.long).L × Obj.long) × (Obj.long).L) ⟶ (Obj.long).L) ≫ (𝟙 : (Obj.long).L ⟶ (Obj.long).L))⟩ ≫ (Row.cat : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))))
 
 attribute [rel_hom] sort' Rel.Programs.quicksort.sort'.rel
 
+theorem sort'.eq_rel : (sort' : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.quicksort.sort'.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def C : (Obj.long).L ⟶ (Obj.long).L :=
   (Row.ran (((((({((), [3, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L) ⊔ ({((), [2, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L)) ⊔ ({((), [4, 3, 2, 1])} : (Rel.Obj.one) ⟶ (Obj.long).L)) ⊔ (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L))) ≫ Rel.Programs.preludeLean.perm)))
 
 attribute [rel_hom] C Rel.Programs.quicksort.C.rel
+
+theorem C.eq_rel : (C : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.quicksort.C.rel := by
+  simp only [rel_den, rel_hom]
 
 end Rel.Programs.quicksortLean

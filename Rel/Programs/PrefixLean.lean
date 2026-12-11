@@ -15,15 +15,24 @@ open Rel Rel.Prog
 
 attribute [rel_hom] x Rel.Programs.prefixCata.x.rel
 
+theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCata.x.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def e : (Rel.Obj.one) ⟶ (Obj.long).L :=
   (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L))
 
 attribute [rel_hom] e Rel.Programs.prefixCata.e.rel
 
+theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCata.e.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def prefixC {A : Obj} : (A).L ⟶ (A).L :=
   ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.nil : (A × (A).L) ⟶ (A).L) ⊔ (Row.cons : (A × (A).L) ⟶ (A).L))⦈ʳ
 
 attribute [rel_hom] prefixC Rel.Programs.prefixCata.prefixC.rel
+
+theorem prefixC.eq_rel {A : Obj} : (prefixC : (A).L ⟶ (A).L) = @Rel.Programs.prefixCata.prefixC.rel (A) := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem prefixEq {X : Obj} :
     ((Row.uncat : (X).L ⟶ ((X).L × (X).L)) ≫ (π₁ : ((X).L × (X).L) ⟶ (X).L)) = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)) ⊔ (((Row.uncons : (X).L ⟶ (X × (X).L)) ≫ ⟨((π₁ : (X × (X).L) ⟶ X) ≫ (𝟙 : X ⟶ X)), ((π₂ : (X × (X).L) ⟶ (X).L) ≫ ((Row.uncat : (X).L ⟶ ((X).L × (X).L)) ≫ (π₁ : ((X).L × (X).L) ⟶ (X).L)))⟩) ≫ ((Row.nil : (X × (X).L) ⟶ (X).L) ⊔ (Row.cons : (X × (X).L) ⟶ (X).L)))) :=

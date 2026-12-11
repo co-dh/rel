@@ -1,6 +1,7 @@
 import Rel.Lang.Hom
 import Rel.Lang.DfnLaw
 import Rel.Run.Lang.Embed
+import Rel.RepTree
 
 /-! A literal of a body as the term the emitter prints for it (`Embed.LeanOut`): a table `Gen.relV` whose columns are
     literal words is the join of its one-pair literals `{(k, v), …}`. The rule `relVLit` is a simproc in `rel_hom`,
@@ -47,6 +48,22 @@ theorem pairV_rowsOf {o : Bool} {A B : Obj} {n : USize} {x : ValsB o A n × Bool
   obtain ⟨ha, hx⟩ := hx; obtain ⟨hb, hy⟩ := hy
   refine ⟨by simp [ha, hb], fun i => ?_⟩
   simp only [Gen.pairV, ValsB.row, hx, hy, List.getElem_zip]
+
+/-- An array literal's rows are the slices `[lo, hi)` of its payload's rows (`sliceRows_eq`). -/
+theorem arrV_rowsOf {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n × Bool} {p : Vals B m × Bool}
+    {ls hs : List Int64} {ps : List B.El} (hl : RowsOf (A := .atom .i64) lo.1 ls) (hh : RowsOf (A := .atom .i64) hi.1 hs)
+    (hp : RowsOf p.1 ps) :
+    RowsOf (A := .arr B) (Gen.arrV o B n m lo hi p).1
+      ((ls.zip hs).map fun (a, b) => (ps.drop a.toInt.toNat).take (b.toInt.toNat - a.toInt.toNat)) := by
+  obtain ⟨hla, hl⟩ := hl; obtain ⟨hha, hh⟩ := hh; obtain ⟨hpa, hp⟩ := hp
+  have e : (Array.ofFn (ValsB.row p.1)).toList = ps :=
+    List.ext_getElem (by simp [hpa]) fun j h _ => by simp [hp ⟨j, by simpa using h⟩]
+  refine ⟨by simp [hla, hha], fun i => ?_⟩
+  show sliceRows lo.1 hi.1 i (ValsB.row p.1) = _
+  rw [sliceRows_eq, e]
+  simp only [ColB.rowsImpl_eq, Array.getElem?_ofFn, i.2, ↓reduceDIte, Option.getD_some, List.getElem_map,
+    List.getElem_zip]
+  rw [← hl i, ← hh i]; rfl
 
 /-- **A table literal is its pairs**: `(Gen.relV A B n k v).1` is `{(k₀, v₀), …}` where `ks`, `vs` list its columns. -/
 theorem relV_lits {A B : Obj} {n : USize} {k : Vals A n × Bool} {v : Vals B n × Bool}
@@ -125,7 +142,7 @@ partial def decideArgs (f : Lean.Expr) : MetaM Lean.Expr := do
   | _ => return f
 
 open Lean Meta in
-/-- A proof of `RowsOf c xs` for a rebuilt literal column `c` (`Gen.atom`, `oneV`, `pairV`); none for any other. -/
+/-- A proof of `RowsOf c xs` for a rebuilt literal column `c` (`Gen.atom`, `oneV`, `pairV`, `arrV`); none for any other. -/
 partial def rowsOf (c : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let n? (n : Lean.Expr) := if n.isAppOfArity ``USize.ofNat 1 then some n.appArg! else none
   match c.getAppFn.constName?, c.getAppArgs with
@@ -135,6 +152,10 @@ partial def rowsOf (c : Lean.Expr) : MetaM (Option Lean.Expr) := do
   | some ``Gen.oneV, #[o, n] =>
     let some N := n? n | return none
     some <$> decideArgs (mkApp2 (mkConst ``oneV_rowsOf) o N)
+  | some ``Gen.arrV, #[o, B, n, m, lo, hi, p] =>
+    let (some pl, some ph, some pp) := (← rowsOf lo, ← rowsOf hi, ← rowsOf p) | return none
+    return some (mkAppN (mkConst ``arrV_rowsOf) #[o, B, n, m, lo, hi, p, ← rowsList pl, ← rowsList ph, ← rowsList pp,
+      pl, ph, pp])
   | some ``Gen.pairV, #[o, A, B, n, x, y] =>
     let (some px, some py) := (← rowsOf x, ← rowsOf y) | return none
     return some (mkAppN (mkConst ``pairV_rowsOf) #[o, A, B, n, x, y, ← rowsList px, ← rowsList py, px, py])

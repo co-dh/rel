@@ -15,39 +15,63 @@ open Rel Rel.Prog
 
 attribute [rel_hom] x Rel.Programs.selsort.x.rel
 
+theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.x.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def y : (Rel.Obj.one) ⟶ (Obj.long).L :=
   ({((), [2, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L)
 
 attribute [rel_hom] y Rel.Programs.selsort.y.rel
+
+theorem y.eq_rel : (y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.y.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def z : (Rel.Obj.one) ⟶ (Obj.long).L :=
   ({((), [5, 4, 3, 2, 1])} : (Rel.Obj.one) ⟶ (Obj.long).L)
 
 attribute [rel_hom] z Rel.Programs.selsort.z.rel
 
+theorem z.eq_rel : (z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.z.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def e : (Rel.Obj.one) ⟶ (Obj.long).L :=
   (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L))
 
 attribute [rel_hom] e Rel.Programs.selsort.e.rel
+
+theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.e.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def ok {A : Obj} (R : A ⟶ A) : ((A).L × A) ⟶ ((A).L × A) :=
   ((⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩ ≫ (Row.dom ((⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × (A).L) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)⟩ ≫ ((𝟙 : (A × (A).L) ⟶ (A × (A).L)) \ (Row.dom ((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ (Rel.Programs.preludeLean.«≥» (R)))))))))))))) ≫ (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)))))) ≫ ⟨(π₂ : (A × (A).L) ⟶ (A).L), (π₁ : (A × (A).L) ⟶ A)⟩)
 
 attribute [rel_hom] ok Rel.Programs.selsort.ok.rel
 
+theorem ok.eq_rel {A : Obj} (R : A ⟶ A) : (ok R : ((A).L × A) ⟶ ((A).L × A)) = @Rel.Programs.selsort.ok.rel (A) R := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def select {A : Obj} (R : A ⟶ A) : (A).L ⟶ ((A).L × A) :=
   ((Rel.Programs.preludeLean.perm ≫ (Row.unsnoc : (A).L ⟶ ((A).L × A))) ≫ (ok (R)))
 
 attribute [rel_hom] select Rel.Programs.selsort.select.rel
+
+theorem select.eq_rel {A : Obj} (R : A ⟶ A) : (select R : (A).L ⟶ ((A).L × A)) = @Rel.Programs.selsort.select.rel (A) R := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def C : (Obj.long).L ⟶ (Obj.long).L :=
   (Row.ran (((((({((), [3, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L) ⊔ ({((), [2, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L)) ⊔ ({((), [5, 4, 3, 2, 1])} : (Rel.Obj.one) ⟶ (Obj.long).L)) ⊔ (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L))) ≫ Rel.Programs.preludeLean.perm)))
 
 attribute [rel_hom] C Rel.Programs.selsort.C.rel
 
+theorem C.eq_rel : (C : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.selsort.C.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def X : (Obj.long).L ⟶ (Obj.long).L :=
   (((Row.ran (((((({((), [3, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L) ⊔ ({((), [2, 1, 2])} : (Rel.Obj.one) ⟶ (Obj.long).L)) ⊔ ({((), [5, 4, 3, 2, 1])} : (Rel.Obj.one) ⟶ (Obj.long).L)) ⊔ (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L))) ≫ Rel.Programs.preludeLean.perm))) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (Obj.long).L)), ((⟨((π₂ : ((Obj.long).L × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₁ : ((Obj.long).L × Obj.long) ⟶ (Obj.long).L) ≫ (𝟙 : (Obj.long).L ⟶ (Obj.long).L))⟩ ≫ ((Row.dom ((⟨(𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)), (π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) ≫ (π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long)), (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L)⟩ ≫ ((𝟙 : (Obj.long × (Obj.long).L) ⟶ (Obj.long × (Obj.long).L)) \ (Row.dom ((⟨(π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (∋ : (Obj.long).L ⟶ Obj.long))⟩ ≫ ((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom (((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((Row.«≤» (((range 0 9) : Obj.long ⟶ Obj.long))))°)))))))))))) ≫ (π₂ : ((Obj.long × (Obj.long).L) × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ ⟨((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (𝟙 : (Obj.long).L ⟶ (Obj.long).L)), ((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩)) ≫ ((Row.snoc : ((Obj.long).L × Obj.long) ⟶ (Obj.long).L) ≫ Rel.Programs.preludeLean.perm))⦈))°
 
 attribute [rel_hom] X Rel.Programs.selsort.X.rel
+
+theorem X.eq_rel : (X : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.selsort.X.rel := by
+  simp only [rel_den, rel_hom]
 
 end Rel.Programs.selsortLean
