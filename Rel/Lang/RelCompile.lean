@@ -184,10 +184,9 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let env ← getEnv
     if relKind? env c == some false && (own env).contains c then
       return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
-    -- a base law's Rel word is its own name's last component
-    if relKind? env c == some true then return word (short c) rs
-    throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither this program's `@[rel]` definition \
-      nor a `@[rel law]`"
+    -- a base law's or an imported `@[rel]` definition's Rel word is its own name's last component
+    if (relKind? env c).isSome then return word (short c) rs
+    throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` carries no `@[rel]`"
 
 /-- The declaration `d` as the program states it: an object (a value of `Obj`, after its object parameters) or a
     relation, its object variables the `Obj` binders and its parameters the explicit relation binders. -/
