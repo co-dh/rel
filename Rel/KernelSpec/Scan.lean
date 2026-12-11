@@ -191,12 +191,76 @@ theorem kscanCols_lock {op : Op} {s : QAtomicType} {n : USize} {es : List (USize
         cases h
         exact ⟨hl, rfl, ws', by rw [← mapM_pairs hl]; exact hm, rfl⟩
 
+/-- **What an answer's step owes its words** (`wordsFoR ws nul step`): 1, or a step the layout admits (`Column.stepOk`) at
+a column with no null row that divides the difference of any two words of one `2 ^ lgEnc`-row block, so each reads back
+(`Verify.foROpt_encode`'s `hstep`, `hdvd`). -/
+def StepFits (ws : Array UInt64) (nul : ByteArray) (step : UInt64) : Prop :=
+  step = 1 ∨ (1 ≤ step ∧ step < 0x8000000000000000) ∧ (∀ j < ws.size, Column.bitAt nul j = false) ∧
+    ∀ i j (hi : i < ws.size) (hj : j < ws.size), i / 2 ^ Column.lgEnc = j / 2 ^ Column.lgEnc →
+      (step.toNat : Int) ∣ ws[j].toInt64.toInt - ws[i].toInt64.toInt
+
+/-- **`kscanStep` fits the answer**: it is 1, or the call is no stream and folds no null (`nulFillOf`), so `kscanCols`
+carries no flags and the null bitmap `kscan` writes is empty, and its `dc` test makes it divide every word's difference
+from its block's first, so any two of one block. -/
+theorem kscanStep_fits {op : Op} {s t : QAtomicType} {n : USize} {seg : Option Enc} {es : List (USize × Enc)}
+    {pre post : List (Op × UInt64)} {cs ns : List (Array UInt64)} (hc : kscanCols op s n es pre post = .ok (cs, ns))
+    (ws : Array UInt64) (nul : ByteArray) :
+    StepFits ws (if ns.any (·.any (· != 0)) then nul else .empty) (kscanStep op t seg es pre post cs ws) := by
+  unfold kscanStep
+  extract_lets chainF one src stepOf B dc
+  generalize src = sr; generalize chainF pre = P; generalize chainF post = Q
+  rcases sr with _ | ⟨i, f⟩ <;> rcases P with _ | p <;> rcases Q with _ | q <;> try exact .inl rfl
+  dsimp only
+  generalize p * f * q = c
+  generalize c * stepOf ((es[i]?.map (·.2)).getD (.foR .empty .empty)) = S
+  generalize hg : (seg.isNone && !kscanStream op es pre post && (nulFillOf op es).isNone && t != .u1 && decide (1 ≤ c) &&
+    decide (2 ≤ S) && decide (S < 2 ^ 63) && dc S) = g
+  cases g
+  · exact .inl rfl
+  · rw [if_pos rfl]
+    simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none, Bool.not_eq_true'] at hg
+    obtain ⟨⟨⟨⟨⟨⟨⟨-, hs⟩, hF⟩, -⟩, -⟩, h2⟩, h63⟩, hdc⟩ := hg
+    have hF' : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false := by
+      unfold nulFillOf at hF
+      cases h : op.nulFold with
+      | none => exact .inl rfl
+      | some k => right; simpa [h, Option.filter] using hF
+    obtain ⟨-, rfl, -⟩ := kscanCols_lock hs hF' hc
+    have hSn : ((S.toNat.toUInt64).toNat : Int) = S := by
+      rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]; omega
+    refine .inr ⟨⟨?_, ?_⟩, fun j _ => by simp [Verify.bitAt_empty], fun i j hi hj hij => ?_⟩
+    · rw [UInt64.le_iff_toNat_le]; simp only [UInt64.toNat_one]; omega
+    · rw [UInt64.lt_iff_toNat_lt]; simp only [UInt64.toNat_ofNat]; omega
+    rw [hSn]
+    simp only [dc, B, List.all_eq_true, List.mem_range, beq_iff_eq] at hdc
+    have hdi := Int.dvd_of_emod_eq_zero (hdc i hi)
+    have hdj := Int.dvd_of_emod_eq_zero (hdc j hj)
+    rw [show j / 2 ^ Column.lgEnc * 2 ^ Column.lgEnc = i / 2 ^ Column.lgEnc * 2 ^ Column.lgEnc by rw [hij]] at hdj
+    simp only [ws.getElem?_eq_getElem hi, ws.getElem?_eq_getElem hj, Option.getD_some] at hdi hdj
+    have h := Int.dvd_sub hdj hdi
+    rwa [show ∀ a b c : Int, a - c - (b - c) = a - b from fun a b c => by omega] at h
+
+/-- **A stream or a null-filling map answers at step 1**: `kscanStep`'s guard refuses both. -/
+theorem kscanStep_one {op t seg es pre post cs ws}
+    (h : kscanStream op es pre post = true ∨ (nulFillOf op es).isSome = true) :
+    kscanStep op t seg es pre post cs ws = 1 := by
+  unfold kscanStep
+  extract_lets chainF one src stepOf B dc
+  generalize src = sr; generalize chainF pre = P; generalize chainF post = Q
+  rcases sr with _ | ⟨i, f⟩ <;> rcases P with _ | p <;> rcases Q with _ | q <;> try rfl
+  dsimp only
+  rcases h with h | h
+  · simp [h]
+  · have h' : (nulFillOf op es).isNone = false := by cases hh : nulFillOf op es <;> simp_all
+    simp [h']
+
 /-- **The answer's encoding reads back**: the words `O` of `m` rows, each cut to a boolean's low bit at `u1`, encoded
 whole at 8 bytes with no null (`kscan`'s last step), read at `t` of `w` bytes are `O` cut to `t`'s width. -/
 theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : USize) (O : Array UInt64)
-    (hOs : O.size = m.toNat) :
+    (hOs : O.size = m.toNat) (step : UInt64 := 1)
+    (hS : StepFits (O.map fun v => if t = .u1 then v % 2 else v) .empty step := by exact .inl rfl) :
     (Coc.encode (USize.ofNat32 8 (by decide)) ((O.map fun v => if t = .u1 then v % 2 else v).foldl
-      (init := .empty) fun acc w => Column.pushBits acc w 8)).raw t m =
+      (init := .empty) fun acc w => Column.pushBits acc w 8) .empty step).raw t m =
       O.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
   -- every `foR` is read cut to `t`'s width, a boolean's being one bit
   have hraw : ∀ M P : ByteArray, (Enc.foR M P : Enc).raw t m = (Array.range m.toNat).map fun i =>
@@ -208,7 +272,7 @@ theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : US
   -- the words, encoded whole at 8 bytes, read back exactly (`foRBits_encode`), then cut to `t`'s width
   have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp [h])
-  generalize hW : O.map (fun v => if t = .u1 then v % 2 else v) = W
+  generalize hW : O.map (fun v => if t = .u1 then v % 2 else v) = W at hS
   have hWs : W.size = m.toNat := by subst hW; simp [hOs]
   generalize hX : W.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X
   obtain ⟨hxs, -, hxg⟩ := Verify.foldl_pushBits (fun v => v) 8 (by decide) W.toList ByteArray.empty
@@ -216,18 +280,23 @@ theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : US
   simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
   simp only [Coc.encode]
   rw [hraw]
-  apply Array.ext (by simp [hOs])
-  intro i h1 h2
-  have hi : i < W.size := by simpa [hWs] using h1
-  have hu : (Coc.keyAt 8 X i).toUInt64 = W[i] := by
+  have hkey : ∀ i (hi : i < W.size), (Coc.keyAt 8 X i).toUInt64 = W[i] := fun i hi => by
     have h1 : (Coc.keyAt 8 X i).toUInt64.toNat % 2 ^ (8 * 8) = (Column.bitsAt X (i * 8) 8).toNat :=
       Verify.sext_bits 8 (by decide) (by decide) _ (Verify.bitsAt_lt _ _ _ (by decide))
     rw [Nat.mod_eq_of_lt (UInt64.toNat_lt _), Nat.mul_comm, hxg i (by simpa using hi),
       Verify.ofNat_toNat_mod64, Array.getElem_toList] at h1
     exact UInt64.toNat_inj.mp h1
+  apply Array.ext (by simp [hOs])
+  intro i h1 h2
+  have hi : i < W.size := by simpa [hWs] using h1
+  have hu := hkey i hi
   simp only [Array.getElem_map, Array.getElem_range, h8]
-  rw [Verify.foRBits_encode Column.lgEnc (by decide) 1 8 (by decide) (by decide) X i (by rw [hxs]; omega)
-    (fun _ _ _ => Int.one_dvd _), hu]
+  rw [Verify.foRBits_encode Column.lgEnc (by decide) step 8 (by decide) (by decide) X i (by rw [hxs]; omega)
+    (fun j hj hji => by
+      rcases hS with rfl | ⟨-, -, hd⟩
+      · exact Int.one_dvd _
+      · have hj' : j < W.size := by rw [hxs] at hj; omega
+        simpa [← hkey i hi, ← hkey j hj'] using hd i j hi hj' hji.symm), hu]
   subst hW
   by_cases hb : t = .u1 <;> simp [hb]
 
@@ -293,7 +362,9 @@ theorem raw_kscanChain (op : Op) (rev : Bool) (s t : QAtomicType) (w : Nat) (ht 
   replace hos : out.size = n.toNat := hps.trans hos
   simp only [show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp,
     Bool.false_eq_true, if_false]
-  exact raw_encWords t w ht n _ (by split <;> simp [hos])
+  have hfit := fun ws => kscanStep_fits (t := t) (seg := seg) hc ws .empty
+  simp only [ite_self] at hfit
+  exact raw_encWords t w ht n _ (by split <;> simp [hos]) _ (hfit _)
 
 /-- **`raw_scan` at a column of segment marks and no chain** (`raw_kscanChain`): every column, `seg` included, held `n`
 raw words, and they are the columns the fold reads. -/
@@ -455,7 +526,9 @@ theorem kscan_ends {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.
   simp only [show (([] : List (Array UInt64)).any fun x => x.any fun x : UInt64 => x != 0) = false by simp,
     Bool.false_eq_true, if_false]
   have hsz : (if rev then out.reverse else out).size = n.toNat := by split <;> simp [hps, hos]
-  rw [raw_encWords t w ht n _ hsz]
+  have hfit := fun ws => kscanStep_fits (t := t) (seg := seg) hc ws .empty
+  simp only [ite_self] at hfit
+  rw [raw_encWords t w ht n _ hsz _ (hfit _)]
   refine ⟨trivial, g, hg, ?_⟩
   have key : (if rev then ((if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))).reverse
       else (if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))) =
@@ -469,7 +542,7 @@ theorem kscan_ends {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.
   refine ⟨m, by simpa using hm, ?_⟩
   have hO : (if rev then (endRows (if rev then g.reverse else g) out).reverse
       else endRows (if rev then g.reverse else g) out).size = m.toNat := by cases rev <;> simpa using hm.symm
-  rw [raw_encWords t w ht m _ hO]
+  rw [raw_encWords t w ht m _ hO _ (hfit _)]
   cases rev <;> simp [Array.map_reverse]
 
 /-- **`ends` refuses nothing the plain call answers**: `ends` only cuts the answer's rows (`endRows`), after every step
