@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Prelude.SourceLean
 import Rel.Lang.Laws.AopA7_1
 
 /-! # Laws of AOP `A7_1.lean` (companion `07-optimisation.typ`), in Rel
@@ -30,7 +31,7 @@ rel_program aopA7_1 where
     -- the instance `S = 𝟙` of `lamCompLb'`, as `τ` is `Λ(𝟙)`
     lean theorem singletonMapCompLb' {A C : Obj} (R : _root_.Rel A.El C.El) :
         (τ : _root_.Rel A.El (Obj.set A).El) ≫ Core.Rel.ldiv (Rel.Lang.elemsDen ≫ Rel.Lang.memDen)° R = R :=
-      (lamCompLb' (𝟙 A.El) R prelude.lamIdDom').trans
+      (lamCompLb' (𝟙 A.El) R ((_root_.Rel.Lang.dom_pair _).trans preludeLean.lamIdDom)).trans
         (Core.Rel.ext fun a c => ⟨fun hr => hr a rfl, fun hr x e => e ▸ hr⟩)
     theorem memLeftDivEq(Z : A ⟶ C) if dom(Λ(Z°)) = 𝟙 then ∋°\Z = (∋°\∋°) (Λ(Z°))° by Rel.Lang.Tm.memLeftDivEq_den  -- Freyd.Alg.mem_leftDiv_eq, 00-laws.typ:453
 
@@ -86,7 +87,7 @@ rel_program aopA7_1 where
     -- the instance `S = 𝟙` of `lamCompEst'`, as `τ` is `Λ(𝟙)`
     lean theorem singletonMapCompEst' {A : Obj} (Q : _root_.Rel A.El A.El) :
         (τ : _root_.Rel A.El (Obj.set A).El) ≫ Rel.Lang.elemsDen ≫ est Q = 𝟙 A.El ⊓ (Q ⊔ 𝟙 A.El)° :=
-      (lamCompEst' (𝟙 A.El) Q prelude.lamIdDom').trans (Core.Rel.ext fun a a' => and_congr_right fun e => by
+      (lamCompEst' (𝟙 A.El) Q ((_root_.Rel.Lang.dom_pair _).trans preludeLean.lamIdDom)).trans (Core.Rel.ext fun a a' => and_congr_right fun e => by
         subst e
         exact ⟨fun h => (h a rfl).imp id fun h => h.1, fun h c hc => by
           subst hc; exact h.imp id fun _ => ⟨rfl, _, rfl, rfl⟩⟩)

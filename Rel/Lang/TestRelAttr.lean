@@ -36,7 +36,7 @@ run_cmd Lean.modifyEnv fun e => e.setMainModule (`Rel.Programs ++ e.mainModule)
 
 -- (1) an unmarked declaration
 /--
-error: `Rel.Lang.TestRelAttr.unmarked` is declared in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
+error: `Rel.Lang.TestRelAttr.unmarked` is defined in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
 -/
 #guard_msgs in
 def unmarked : α → α → Prop := r
@@ -44,8 +44,6 @@ def unmarked : α → α → Prop := r
 -- (3) a base law declared in a program
 /--
 error: @[rel law] `Rel.Lang.TestRelAttr.lawHere`: the program module Rel.Programs.Rel.Lang.TestRelAttr cites base laws and declares none; prove it by a calc as `@[rel] theorem`, or move it to a law module outside `Rel.Programs`
----
-error: `Rel.Lang.TestRelAttr.lawHere` is declared in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
 -/
 #guard_msgs in
 @[rel law] theorem lawHere : (s : α → α → Prop) = r := rfl
@@ -59,7 +57,7 @@ error: `Rel.Lang.TestRelAttr.notCalc`: a `@[rel] theorem` is proved by one `calc
 
 -- (5) a calc step by another tactic
 /--
-error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 66: a step is a cited `@[rel]` theorem or `by rel_step [d, …] h`; no other tactic
+error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 64: a step is a cited `@[rel]` theorem or `by rel_step [d, …] h`; no other tactic
 -/
 #guard_msgs in
 @[rel] theorem otherTactic : (s : α → α → Prop) = r := calc
@@ -67,11 +65,15 @@ error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 66: a step is a cit
 
 -- (6) a calc step citing an unmarked theorem
 /--
-error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 74: `[Rel.Lang.TestRelAttr.rEq']` is no `@[rel]` declaration
+error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 72: `[Rel.Lang.TestRelAttr.rEq']` is no `@[rel]` declaration
 -/
 #guard_msgs in
 @[rel] theorem citesUnmarked : (r : α → α → Prop) = Eq := calc
   r = Eq := rEq'
+
+-- accepted: an unmarked theorem, plain Lean the kernel checks
+#guard_msgs in
+theorem sEqPlain : (s : α → α → Prop) = Eq := rfl
 
 -- accepted: a theorem marked `@[rel den]`, proved by a plain Lean proof (the old `by Tm.X_den` rows)
 #guard_msgs in
@@ -83,7 +85,7 @@ error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 74: `[Rel.Lang.Te
 /--
 error: @[rel den] `Rel.Lang.TestRelAttr.denDef`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`
 ---
-error: `Rel.Lang.TestRelAttr.denDef` is declared in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
+error: `Rel.Lang.TestRelAttr.denDef` is defined in the program module Rel.Programs.Rel.Lang.TestRelAttr without `@[rel]`
 -/
 #guard_msgs in
 @[rel den] def denDef : α → α → Prop := r

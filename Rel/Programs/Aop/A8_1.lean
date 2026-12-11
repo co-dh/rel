@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Prelude.SourceLean
 import Rel.Lang.Laws.AopA8_1
 
 /-! # Laws of freyd §8.1 (`AOP/A8_1.lean`), in Rel
@@ -18,7 +19,7 @@ rel_program aopA8_1 where
     theorem singletonMapCompEps : τ ∋ = 𝟙 by Rel.Lang.Tm.singleton_comp_eps_den  -- Freyd.Alg.singletonMap_comp_eps, 00-laws.typ:442
     lean theorem singletonMapCompEps' {A : Obj} :
         (τ : _root_.Rel A.El (Obj.set A).El) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = 𝟙 A.El :=
-      prelude.lamEps' _ prelude.lamIdDom'
+      preludeLean.lamEps _ preludeLean.lamIdDom
     theorem recipCompLamLeRecipEps(T : B ⟶ A) : T° Λ(T) ⊑ ∋° by Rel.Lang.Tm.recip_comp_lam_le_den  -- Freyd.Alg.recip_comp_Λ_le_recip_eps, 00-laws.typ:428
     lean theorem recipCompLamLeRecipEps' {A B : Obj} (T : _root_.Rel B.El A.El) :
         T° ≫ (Rel.Lang.lamDen T ≫ Rel.Lang.elemsDen°) ≤ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen)° :=

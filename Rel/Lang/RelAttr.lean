@@ -121,8 +121,9 @@ partial def checkStep (thm : Name) (locals : Array Name) (t : Syntax) : CommandE
           logErrorAt t m!"`{thm}`, calc step at {← line t}: `{(rs.map (·.1))}` is no `@[rel]` declaration"
     else for s in t.getArgs do checkStep thm locals s
 
-/-- A program module (under `Rel.Programs`): each declaration a command adds carries `@[rel]` (the obligations
-    are the module's declarations, not the marked ones), and a `@[rel] theorem` is proved by one `calc`. -/
+/-- A program module (under `Rel.Programs`): each definition a command adds carries `@[rel]` (the obligations
+    are the module's declarations, not the marked ones), and a `@[rel] theorem` is proved by one `calc`. An unmarked
+    theorem is plain Lean the kernel checks; the `Program` value `rel_program` defines is its checked AST, no Rel term. -/
 def progLinter : Linter where
   run := fun stx => do
     let env ← getEnv
@@ -138,6 +139,9 @@ def progLinter : Linter where
       let some dr ← findDeclarationRanges? c | continue
       unless rng.contains (fm.ofPosition dr.range.pos) do continue
       match relKind? env c, info with
+      | none, .thmInfo _ => pure ()
+      | none, .defnInfo d => unless d.type.isConstOf `Rel.Lang.Program do
+        logErrorAt stx m!"`{c}` is defined in the program module {env.mainModule} without `@[rel]`"
       | none, _ => logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule} without `@[rel]`"
       | some false, .thmInfo _ => unless (denExt.getState env).contains c do thms := thms.push c
       | _, _ => pure ()

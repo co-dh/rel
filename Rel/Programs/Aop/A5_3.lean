@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Prelude.SourceLean
 import Rel.Lang.Laws.AopA5_3
 
 /-! # Sum laws of B&dM §5.3 (`AOP/A5_3.lean`), in Rel
@@ -51,7 +52,10 @@ rel_program aopA5_3 where
         (hS : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 B.El) :
         Core.Rel.junc R S = Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°)
           (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) := by
-      rw [juncComp', lamEps' R hR, lamEps' S hS]
+      have eR := preludeLean.lamEps R ((_root_.Rel.Lang.dom_pair _).symm.trans hR)
+      have eS := preludeLean.lamEps S ((_root_.Rel.Lang.dom_pair _).symm.trans hS)
+      simp only [rel_den, rel_hom] at eR eS
+      rw [juncComp', Relation.comp_assoc, Relation.comp_assoc, eR, eS]
     -- Freyd.Alg.u_junc_Λ_eps (first conjunct), 05-datatypes.typ:222
     theorem u1JuncLamEps(R : A ⟶ C, S : B ⟶ C) if dom(Λ(R)) = 𝟙 then inl [Λ(R), Λ(S)] ∋ = R := calc
       inl [Λ(R), Λ(S)] ∋
@@ -63,7 +67,8 @@ rel_program aopA5_3 where
         (hR : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
         (Core.Rel.inl ≫ Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°))
           ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := by
-      rw [u1Junc', lamEps' R hR]
+      rw [u1Junc']
+      simpa only [rel_den, rel_hom] using preludeLean.lamEps R ((_root_.Rel.Lang.dom_pair _).symm.trans hR)
     -- Freyd.Alg.u_junc_Λ_eps (second conjunct), 05-datatypes.typ:222
     theorem u2JuncLamEps(R : A ⟶ C, S : B ⟶ C) if dom(Λ(S)) = 𝟙 then inr [Λ(R), Λ(S)] ∋ = S := calc
       inr [Λ(R), Λ(S)] ∋
@@ -75,7 +80,8 @@ rel_program aopA5_3 where
         (hS : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 B.El) :
         (Core.Rel.inr ≫ Core.Rel.junc (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°))
           ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = S := by
-      rw [u2Junc', lamEps' S hS]
+      rw [u2Junc']
+      simpa only [rel_den, rel_hom] using preludeLean.lamEps S ((_root_.Rel.Lang.dom_pair _).symm.trans hS)
     theorem sumMapInterJuncRecip(R : A ⟶ B, S : A' ⟶ B', P : A ⟶ C, Q : A' ⟶ C, U : B ⟶ C, V : B' ⟶ C) : [R inl, S inr] ∩ ([P, Q] [U, V]°) = [(R ∩ (P U°)) inl, (S ∩ (Q V°)) inr] by Rel.Lang.Tm.sumMap_inter_junc_recip_den  -- Freyd.Alg.sumMap_inter_junc_recip, 05-datatypes.typ:246
     lean theorem sumMapInterJuncRecip' {α α' β β' δ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β')
         (P : _root_.Rel α δ) (Q : _root_.Rel α' δ) (U : _root_.Rel β δ) (V : _root_.Rel β' δ) :
