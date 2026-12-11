@@ -1,5 +1,6 @@
 import Rel.Lang.Laws.Relator
 import Rel.Lang.RelAttr
+import Rel.Run.Lang.Gen
 
 /-! The notation of a Rel program written as plain Lean declarations (`doc/rel-lean-subset.zh.typ` §2, §3): a
     relation is typed at its objects, `A ⟶ B`, never at the whnf of their `El`, so Lean infers the middle object of
@@ -32,7 +33,11 @@ variable {A B C D : Obj}
 @[rel law] def dom (R : A ⟶ B) : A ⟶ A := 𝟙 ⊓ R ≫ R°
 @[rel law] def ran (R : A ⟶ B) : B ⟶ B := 𝟙 ⊓ R° ≫ R
 @[rel law] def elems : A.P ⟶ A.L := elemsDen
-@[rel law] def Λ (R : A ⟶ B) : A ⟶ B.P := lamDen R ≫ elemsDen°
+/-- `Λ(R)`: the power transpose as an array (`lamDen`, `doc/rel-architecture.zh.typ` §1: `nil ≜ Λ(𝟘)`); `≫ unelems`
+    reads it as the set. -/
+@[rel law] def Λ (R : A ⟶ B) : A ⟶ B.L := lamDen R
+/-- `unelems`: a sorted array to the set of its members, the row `unelemsRow` (`elemsDen°`). -/
+@[rel law] def unelems : A.L ⟶ A.P := elemsDen°
 @[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := listRelator.map S
 @[rel law] def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
 @[rel law] def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
@@ -46,8 +51,8 @@ variable {A B C D : Obj}
 @[rel law] def «∋» : A.L ⟶ A := memDen
 /-- `cons`: `(x, xs) ↦ x :: xs`, the row `prim cons`. -/
 @[rel law] def cons : A × A.L ⟶ A.L := Core.Rel.graph fun p => p.1 :: p.2
-/-- `E(R)`: the existential image, `Λ(∋ R)` as a list (`EDen`). -/
-@[rel law] def E (R : A ⟶ B) : A.L ⟶ B.L := EDen R
+/-- `E(R)`: the existential image on sets, the prelude's `E` (`Λ(elems ∋ R)` read back as a set). -/
+@[rel law] def E (R : A ⟶ B) : A.P ⟶ B.P := lamDen ((elemsDen ≫ memDen) ≫ R) ≫ elemsDen°
 /-- `succ` at `A` given its universe `U` (`succOn`), read as `≤` reads its universe. -/
 @[rel law] def succ (U : A ⟶ A) : A ⟶ A := U ≫ succOn A ≫ U
 @[rel law] def plus : A × A ⟶ A := stepOn Kernel.Ew.add A
@@ -86,6 +91,37 @@ attribute [rel law] OfNat.ofNat List.cons List.nil Int64 Nat Int
 
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
+
+/-- `uni(U)`: the coreflexive on the values `U` lists, the universe a closed term reads (`Tm.uni`). -/
+@[rel law] def uni {m : USize} (U : Vals A m) : A ⟶ A := (Core.Rel.graph U.row)° ≫ Core.Rel.graph U.row
+-- a printed universe is its literal value, built as the elaborator builds it (`Gen.oneV`, `Gen.atom`)
+attribute [rel law] Gen.oneV Gen.atom ValsB USize.ofNat Bool.false Bool.true Bool Prod.fst
+-- the division a `.rel` body's `/`, `\` elaborate to, given the universes of the objects they quantify over
+attribute [rel law] rdivDen ldivDen
+
+/-! The rows of `prims` (`rowDens`) a printed body names, each its row's meaning: `Row.succ`, `Row.at` take no
+    universe or index, unlike the words `succ U`, `at(i)` a program writes. -/
+namespace Row
+@[rel law] def τ : A ⟶ A.L := Core.Rel.graph fun a => [a]
+@[rel law] def nil : A ⟶ B.L := nilDen
+@[rel law] def length : A.L ⟶ Obj.long :=
+  Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ Core.Rel.graph fun xs => Int64.ofNat xs.length
+@[rel law] def succ : A ⟶ A := succOn A
+@[rel law] def «at» : A.L × B ⟶ A := atOn A B
+@[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.graph fun p => p.1 ++ p.2
+@[rel law] def uncat : A.L ⟶ A.L × A.L := (Core.Rel.graph fun p => p.1 ++ p.2)°
+@[rel law] def snoc : A.L × A ⟶ A.L := Core.Rel.graph fun p => p.1 ++ [p.2]
+@[rel law] def tails : A.L ⟶ A.L.L := Core.Rel.graph fun xs => (List.range (xs.length + 1)).map fun k => xs.drop k
+@[rel law] def «prefix» : A.L ⟶ A.L := splitDen true A.El
+@[rel law] def setify : A.L ⟶ A.L := lamDen memDen
+@[rel law] def loop (T : A × B ⟶ A) : A × B.L ⟶ A := loopDen T
+@[rel law] def foldI (Te : A ⟶ B × B) (TS : (A × B) × C ⟶ A × B) : A × C.L ⟶ B := foldIDen Te TS
+-- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
+export Rel.Prog (dom ran elems unelems plus minus cons L)
+end Row
+
+/-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/
+@[rel law] def symDiv (R : A ⟶ C) (S : B ⟶ C) : A ⟶ B := Core.Rel.rdiv R S ⊓ (Core.Rel.rdiv S R)°
 
 /-- `⦇e, f⦈` on lists: start at `e`, step by `f` per member. -/
 @[rel law] def foldL (e : Obj.one ⟶ B) (f : B × A ⟶ B) : A.L ⟶ B := foldDen (ran e) f

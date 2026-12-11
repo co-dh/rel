@@ -7,9 +7,9 @@ open Rel Rel.Prog
 open Rel.Obj (L P)
 variable {A B C : Obj}
 example (R : A ⟶ B) (S : B ⟶ C) : A ⟶ C := R ≫ S
-example (R : A ⟶ B) : dom (Λ R) ≤ 𝟙 := inf_le_left
+example (R : A ⟶ B) : dom (Λ R ≫ unelems) ≤ 𝟙 := inf_le_left
 example (R : A ⟶ B) : L A ⟶ L B := L R
-example (R : A ⟶ B) : L (L A) ⟶ P (L (L B)) := Λ (L (L R)) ≫ elems ≫ ∋ ≫ Λ 𝟙
+example (R : A ⟶ B) : L (L A) ⟶ P (L (L B)) := Λ (L (L R)) ≫ ∋ ≫ (Λ 𝟙 ≫ unelems)
 example (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := ⟨R, S⟩
 example (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := [R, S]
 example (R : A ⟶ C) (S : B ⟶ C) : (A + B) × A ⟶ C × A := [R, S] × 𝟙

@@ -29,17 +29,17 @@ variable {A B C D : Obj}
 @[rel law] def up : A.L ⟶ A.L := listFix.up.rel
 @[rel law] def down : A.L ⟶ A.L := listFix.down.rel
 
-@[rel law] theorem upDom : dom (Λ (up (A := A))) = 𝟙 := by
-  rel_step [dom, Λ, up] (cylinderList.upDom.rel («upDom#0» := A))
-@[rel law] theorem downDom : dom (Λ (down (A := A))) = 𝟙 := by
-  rel_step [dom, Λ, down] (cylinderList.downDom.rel («downDom#0» := A))
-@[rel law] theorem lamIdDom : dom (Λ (𝟙 : A ⟶ A)) = 𝟙 := by
+@[rel law] theorem upDom : dom (Λ (up (A := A)) ≫ unelems) = 𝟙 := by
+  rel_step [dom, Λ, unelems, up] (cylinderList.upDom.rel («upDom#0» := A))
+@[rel law] theorem downDom : dom (Λ (down (A := A)) ≫ unelems) = 𝟙 := by
+  rel_step [dom, Λ, unelems, down] (cylinderList.downDom.rel («downDom#0» := A))
+@[rel law] theorem lamIdDom : dom (Λ (𝟙 : A ⟶ A) ≫ unelems) = 𝟙 := by
   first
-    | rel_step [dom, Λ, prelude.τ.rel] (prelude.lamIdDom.rel («lamIdDom#0» := A))
+    | rel_step [dom, Λ, unelems, prelude.τ.rel] (prelude.lamIdDom.rel («lamIdDom#0» := A))
     | (have h := prelude.lamIdDom.rel («lamIdDom#0» := A)
        simpa only [dom, Λ, prelude.τ.rel, rel_recip, rel_norm] using h)
-@[rel law] theorem lamUnionDom (R S : A ⟶ B) (h1 : dom (Λ R) = 𝟙) (h2 : dom (Λ S) = 𝟙) : dom (Λ (R ⊔ S)) = 𝟙 := by
-  rel_step [dom, Λ] (prelude.lamUnionDom.rel (A := A) (B := B) R S (by rel_step [dom, Λ] h1) (by rel_step [dom, Λ] h2))
+@[rel law] theorem lamUnionDom (R S : A ⟶ B) (h1 : dom (Λ R ≫ unelems) = 𝟙) (h2 : dom (Λ S ≫ unelems) = 𝟙) : dom (Λ (R ⊔ S) ≫ unelems) = 𝟙 := by
+  rel_step [dom, Λ, unelems] (prelude.lamUnionDom.rel (A := A) (B := B) R S (by rel_step [dom, Λ, unelems] h1) (by rel_step [dom, Λ, unelems] h2))
 
 -- group A laws
 @[rel law] theorem upLax (R : A ⟶ B) : L R ≫ up ≤ up ≫ L R := listFix.upLax.rel R
@@ -50,13 +50,13 @@ variable {A B C D : Obj}
   aopA5_7.unionSlides.rel G H φ₁ φ₂ ψ₁ ψ₂ h1 h2
 @[rel law] theorem Lconv (R : A ⟶ B) : (L R)° = L R° := listFix.Lconv.rel R
 /-- `Λ` is lax natural: `G Λ(φ) ⊑ Λ(ψ) P(H)` when `Λ(ψ)` is total and `G φ ⊑ ψ H`, `G° ψ ⊑ φ H°`. -/
-@[rel law] theorem lamLax {E : Obj} (G : D ⟶ A) (φ : A ⟶ B) (ψ : D ⟶ E) (H : E ⟶ B) (h0 : dom (Λ ψ) = 𝟙)
-    (h1 : G ≫ φ ≤ ψ ≫ H) (h2 : G° ≫ ψ ≤ φ ≫ H°) : G ≫ Λ φ ≤ Λ ψ ≫ P H := by
-  rel_step [Λ, P] (prelude.lamLax.rel G φ ψ H (by rel_step [dom, Λ] h0) h1 h2)
+@[rel law] theorem lamLax {E : Obj} (G : D ⟶ A) (φ : A ⟶ B) (ψ : D ⟶ E) (H : E ⟶ B) (h0 : dom (Λ ψ ≫ unelems) = 𝟙)
+    (h1 : G ≫ φ ≤ ψ ≫ H) (h2 : G° ≫ ψ ≤ φ ≫ H°) : G ≫ (Λ φ ≫ unelems) ≤ (Λ ψ ≫ unelems) ≫ P H := by
+  rel_step [Λ, unelems, P] (prelude.lamLax.rel G φ ψ H (by rel_step [dom, Λ, unelems] h0) h1 h2)
 @[rel law] theorem memLax (R : A ⟶ B) : L R ≫ ∋ ≤ ∋ ≫ R := prelude.memLax.rel R
 @[rel law] theorem memLaxConv (R : A ⟶ B) : (L R)° ≫ ∋ ≤ ∋ ≫ R° := prelude.memLaxConv.rel R
-@[rel law] theorem lamListMemDom : dom (Λ (∋ : A.L ⟶ A)) = 𝟙 := by
-  rel_step [dom, Λ, prelude.setify.rel] (prelude.lamListMemDom.rel («lamListMemDom#0» := A))
+@[rel law] theorem lamListMemDom : dom (Λ (∋ : A.L ⟶ A) ≫ unelems) = 𝟙 := by
+  rel_step [dom, Λ, unelems, prelude.setify.rel] (prelude.lamListMemDom.rel («lamListMemDom#0» := A))
 @[rel law] theorem juncComp (R : A ⟶ C) (S : B ⟶ C) (T : C ⟶ D) : [R, S] ≫ T = [R ≫ T, S ≫ T] :=
   listFix.juncComp.rel R S T
 @[rel law] theorem inlJunc (R : A ⟶ C) (S : B ⟶ C) : inl ≫ [R, S] = R := listFix.inlJunc.rel R S
