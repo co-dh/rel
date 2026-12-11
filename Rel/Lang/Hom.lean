@@ -91,7 +91,7 @@ attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 -- `μX : φ` is Lean's `mu fun X => φ`
 attribute [rel law] Core.Rel.mu
 -- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
-attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
+attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int QAtomicType.i64
 
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
@@ -132,6 +132,8 @@ namespace Row
 @[rel law] def setify : A.L ⟶ A.L := lamDen memDen
 @[rel law] def loop (T : A × B ⟶ A) : A × B.L ⟶ A := loopDen T
 @[rel law] def foldI (Te : A ⟶ B × B) (TS : (A × B) × C ⟶ A × B) : A × C.L ⟶ B := foldIDen Te TS
+-- a printed body names the prim by its symbol `≤`, the program word by `leq`
+@[rel law] abbrev «≤» (U : A ⟶ A) : A ⟶ A := leq U
 -- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
 export Rel.Prog (dom ran elems unelems plus minus cons L)
 end Row
@@ -157,7 +159,7 @@ scoped notation "L⁺" => Obj.nonEmpty
 -- each word as its den term, and `denSimp`'s reassociation (`DenMemo.new`): the normal form `X.rel` is stated in
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
-  Row.loop Row.foldI Row.unsnoc Row.uncons Row.star Row.est Core.Rel.junc
+  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.star Row.est Core.Rel.junc
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
 
