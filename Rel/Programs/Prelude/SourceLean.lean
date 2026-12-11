@@ -563,45 +563,9 @@ open _root_.Rel.Programs.prelude.permConv renaming rel → permConv
 open _root_.Rel.Programs.prelude.lamSumProdDom renaming rel → lamSumProdDom
 open _root_.Rel.Programs.prelude hiding all absorption pMap lamLax tails sum cor lamUnion domLeRecip leAntisymm «≥» cat ran any ordered domCompDom estUniv takewhile «⊕» starLinear leJoinL le domLeId subseq lamMemDom meetOfLe nonEmpty merge «⇒» cup snoc lamListMemDom unenum memLaxConv positions estMap pMono inits fold1 thinL juncMono dom permConv τ lamIdDom perm foldrUP lt pEst meetLe loop suffix «>» frac nil idComm «+» lamUnionDom est flat starLePrefixed entireOfIdLe meetComm lamSumProdDom mid union lamCompDom length star pull concat Ecomp pId sort domComp lamEps foldUP pComp foldI filter «∈» «≠» rank simple «1» front setify drop compMono memLax «prefix» Eunion domDef leJoinR asc pConv P starFix take iasc
 
-theorem domLeId' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) :
-    LE.le (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R) Eq :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.domLeId' A B R
-
 theorem domDef' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) :
     (@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R = Eq ⊓ R ≫ R° :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.domDef' A B R
-
-theorem domLeRecip' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) :
-    (@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R ≤ R ≫ R° :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.domLeRecip' A B R
-
-theorem domComp' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) :
-    LE.le (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A C : _root_.Rel A.El C.El → A.El → A.El → Prop) (R ≫ S)) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R) :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.domComp' A B C R S
-
-theorem absorption' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (S : _root_.Rel A.El B.El) (R : _root_.Rel B.El C.El) (h : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B.set : _root_.Rel A.El B.set.El → A.El → A.El → Prop) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B S) (@Rel.Lang.elemsDen B)°)) Eq) :
-    Eq (α := A.El → C.set.El → Prop) (Relation.Comp (β := B.set.El) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B S) (@Rel.Lang.elemsDen B)°) (Relation.Comp (β := C.arr.El) (@Rel.Lang.lamDen B.set C (Relation.Comp (β := B.arr.El) (@Rel.Lang.elemsDen B) (@Rel.Lang.memDen B) ≫ R)) (@Rel.Lang.elemsDen C)°)) (Relation.Comp (β := C.arr.El) (@Rel.Lang.lamDen A C (S ≫ R)) (@Rel.Lang.elemsDen C)°) :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.absorption' A B C S R (by simpa only [rel_den, rel_hom] using h)
-
-theorem lamEps' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) (h : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B.set : _root_.Rel A.El B.set.El → A.El → A.El → Prop) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B R) (@Rel.Lang.elemsDen B)°)) Eq) :
-    Relation.Comp (β := B.set.El) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B R) (@Rel.Lang.elemsDen B)°) (Relation.Comp (β := B.arr.El) (@Rel.Lang.elemsDen B) (@Rel.Lang.memDen B)) = R :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.lamEps' A B R (by simpa only [rel_den, rel_hom] using h)
-
-theorem lamIdDom' {A : Rel.Obj} :
-    Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A A.set : _root_.Rel A.El A.set.El → A.El → A.El → Prop) (Relation.Comp (β := A.arr.El) (@Rel.Lang.lamDen A A Eq) (@Rel.Lang.elemsDen A)°)) Eq :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.lamIdDom' A
-
-theorem lamUnion' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel A.El B.El) (hR : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B.set : _root_.Rel A.El B.set.El → A.El → A.El → Prop) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B R) (@Rel.Lang.elemsDen B)°)) Eq) (hS : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B.set : _root_.Rel A.El B.set.El → A.El → A.El → Prop) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B S) (@Rel.Lang.elemsDen B)°)) Eq) :
-    Eq (α := A.El → B.set.El → Prop) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B (R ⊔ S)) (@Rel.Lang.elemsDen B)°) (Relation.Comp (β := B.set.El × B.set.El) (Rel.Core.Rel.rpair (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B R) (@Rel.Lang.elemsDen B)°) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B S) (@Rel.Lang.elemsDen B)°)) (@Rel.Programs.preludeLean.cup B)) :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.lamUnion' A B R S (by simpa only [rel_den, rel_hom] using hR) (by simpa only [rel_den, rel_hom] using hS)
-
-theorem Eunion' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) (h : Eq (α := A.El → A.El → Prop) ((@Rel.Programs.preludeLean.dom A B.set : _root_.Rel A.El B.set.El → A.El → A.El → Prop) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B R) (@Rel.Lang.elemsDen B)°)) Eq) :
-    Eq (α := A.set.El → B.set.El → Prop) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A.set B (Relation.Comp (β := A.arr.El) (@Rel.Lang.elemsDen A) (@Rel.Lang.memDen A) ≫ R)) (@Rel.Lang.elemsDen B)°) (Relation.Comp (β := B.set.set.El) (Relation.Comp (β := B.set.arr.El) (@Rel.Lang.lamDen A.set B.set (Relation.Comp (β := A.El) (Relation.Comp (β := A.arr.El) (@Rel.Lang.elemsDen A) (@Rel.Lang.memDen A)) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen A B R) (@Rel.Lang.elemsDen B)°))) (@Rel.Lang.elemsDen B.set)°) (Relation.Comp (β := B.arr.El) (@Rel.Lang.lamDen B.set.set B (Relation.Comp (β := B.set.El) (Relation.Comp (β := B.set.arr.El) (@Rel.Lang.elemsDen B.set) (@Rel.Lang.memDen B.set)) (Relation.Comp (β := B.arr.El) (@Rel.Lang.elemsDen B) (@Rel.Lang.memDen B)))) (@Rel.Lang.elemsDen B)°)) :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.Eunion' A B R (by simpa only [rel_den, rel_hom] using h)
-
-theorem starFix' {A : Rel.Obj} (U : _root_.Rel A.El A.El) (R : _root_.Rel A.El A.El) :
-    U ≫ (Eq ⊔ R ≫ (@Rel.Programs.preludeLean.star A : _root_.Rel A.El A.El → _root_.Rel A.El A.El → _root_.Rel A.El A.El) U R) = (@Rel.Programs.preludeLean.star A : _root_.Rel A.El A.El → _root_.Rel A.El A.El → _root_.Rel A.El A.El) U R :=
-  by simpa only [rel_den, rel_hom] using @Rel.Programs.prelude.starFix' A U R
 
 theorem est_rel_iff {B : Rel.Obj} (Q : _root_.Rel B.El B.El) (xs : List B.El) (b : B.El) :
     (@Rel.Programs.preludeLean.est B : _root_.Rel B.El B.El → _root_.Rel (List B.El) B.El) Q xs b ↔ b ∈ xs ∧ ∀ c ∈ xs, (Q ⊔ Eq) b c :=

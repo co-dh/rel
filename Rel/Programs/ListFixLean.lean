@@ -207,3 +207,292 @@ attribute [rel_hom] cata Rel.Programs.listFix.cata.rel
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.nonEmptyLaxF.rel h k T (by simpa only [rel_den, rel_hom] using h1)
 
 end Rel.Programs.listFixLean
+
+namespace Rel.Programs.listFixLean
+open scoped Rel.Core.Rel
+open _root_.Rel.Programs.listFix.Lconv renaming rel → Lconv
+open _root_.Rel.Programs.prelude.lamUnionDom renaming rel → lamUnionDom
+open _root_.Rel.Programs.listFix.Lid renaming rel → Lid
+open _root_.Rel.Programs.listFix.foldrNil renaming rel → foldrNil
+open _root_.Rel.Programs.prelude.cor renaming rel → cor
+open _root_.Rel.Programs.prelude.absorption renaming rel → absorption
+open _root_.Rel.Programs.prelude.«≥» renaming rel → «≥»
+open _root_.Rel.Programs.listFix.takeLastLax renaming rel → takeLastLax
+open _root_.Rel.Programs.listFix.«L⁺» renaming rel → «L⁺»
+open _root_.Rel.Programs.listFix.foldrFusion renaming rel → foldrFusion
+open _root_.Rel.Programs.listFix.juncRecipJunc renaming rel → juncRecipJunc
+open _root_.Rel.Programs.prelude.leJoinL renaming rel → leJoinL
+open _root_.Rel.Programs.prelude.positions renaming rel → positions
+open _root_.Rel.Programs.prelude.tails renaming rel → tails
+open _root_.Rel.Programs.prelude.domCompDom renaming rel → domCompDom
+open _root_.Rel.Programs.prelude.«∈» renaming rel → «∈»
+open _root_.Rel.Programs.prelude.mid renaming rel → mid
+open _root_.Rel.Programs.prelude.domLeId renaming rel → domLeId
+open _root_.Rel.Programs.prelude.all renaming rel → all
+open _root_.Rel.Programs.prelude.pEst renaming rel → pEst
+open _root_.Rel.Programs.listFix.typeFunctor renaming rel → typeFunctor
+open _root_.Rel.Programs.prelude.thinL renaming rel → thinL
+open _root_.Rel.Programs.aopA5_2.recipPairPairLe renaming rel → recipPairPairLe
+open _root_.Rel.Programs.prelude.ordered renaming rel → ordered
+open _root_.Rel.Programs.aopA5_2.pairProdMap renaming rel → pairProdMap
+open _root_.Rel.Programs.listFix.toListToNonEmpty renaming rel → toListToNonEmpty
+open _root_.Rel.Programs.prelude.compMono renaming rel → compMono
+open _root_.Rel.Programs.listFix.toNonEmptyToList renaming rel → toNonEmptyToList
+open _root_.Rel.Programs.listFix.zipLax2 renaming rel → zipLax2
+open _root_.Rel.Programs.listFix.alBridge renaming rel → alBridge
+open _root_.Rel.Programs.listFix.nonEmptyLaxF renaming rel → nonEmptyLaxF
+open _root_.Rel.Programs.prelude.cat renaming rel → cat
+open _root_.Rel.Programs.prelude.estUniv renaming rel → estUniv
+open _root_.Rel.Programs.prelude.union renaming rel → union
+open _root_.Rel.Programs.aopA5_2.pairOutrLe renaming rel → pairOutrLe
+open _root_.Rel.Programs.prelude.leJoinR renaming rel → leJoinR
+open _root_.Rel.Programs.listFix.cata renaming rel → cata
+open _root_.Rel.Programs.prelude.starLinear renaming rel → starLinear
+open _root_.Rel.Programs.listFix.tauEst renaming rel → tauEst
+open _root_.Rel.Programs.prelude.cup renaming rel → cup
+open _root_.Rel.Programs.listFix.tauEstPt renaming rel → tauEstPt
+open _root_.Rel.Programs.prelude.idComm renaming rel → idComm
+open _root_.Rel.Programs.aopA5_2.mapCompPair renaming rel → mapCompPair
+open _root_.Rel.Programs.prelude.asc renaming rel → asc
+open _root_.Rel.Programs.prelude.pMap renaming rel → pMap
+open _root_.Rel.Programs.prelude.inits renaming rel → inits
+open _root_.Rel.Programs.prelude.juncMono renaming rel → juncMono
+open _root_.Rel.Programs.prelude.loop renaming rel → loop
+open _root_.Rel.Programs.prelude.lt renaming rel → lt
+open _root_.Rel.Programs.prelude.nonEmpty renaming rel → nonEmpty
+open _root_.Rel.Programs.prelude.foldUP renaming rel → foldUP
+open _root_.Rel.Programs.listFix.fold1Lax renaming rel → fold1Lax
+open _root_.Rel.Programs.prelude.subseq renaming rel → subseq
+open _root_.Rel.Programs.prelude.perm renaming rel → perm
+open _root_.Rel.Programs.prelude.ran renaming rel → ran
+open _root_.Rel.Programs.listFix.fold1Tau renaming rel → fold1Tau
+open _root_.Rel.Programs.listFix.forkLe renaming rel → forkLe
+open _root_.Rel.Programs.listFix.fmapFusion renaming rel → fmapFusion
+open _root_.Rel.Programs.prelude.star renaming rel → star
+open _root_.Rel.Programs.listFix.fold1Cons renaming rel → fold1Cons
+open _root_.Rel.Programs.prelude.lamMemDom renaming rel → lamMemDom
+open _root_.Rel.Programs.prelude.pComp renaming rel → pComp
+open _root_.Rel.Programs.prelude.pConv renaming rel → pConv
+open _root_.Rel.Programs.listFix.dropLastLax renaming rel → dropLastLax
+open _root_.Rel.Programs.prelude.leAntisymm renaming rel → leAntisymm
+open _root_.Rel.Programs.listFix.tauNat renaming rel → tauNat
+open _root_.Rel.Programs.prelude.domDef renaming rel → domDef
+open _root_.Rel.Programs.prelude.frac renaming rel → frac
+open _root_.Rel.Programs.listFix.juncComp renaming rel → juncComp
+open _root_.Rel.Programs.prelude.snoc renaming rel → snoc
+open _root_.Rel.Programs.prelude.drop renaming rel → drop
+open _root_.Rel.Programs.prelude.Eunion renaming rel → Eunion
+open _root_.Rel.Programs.prelude.fold1 renaming rel → fold1
+open _root_.Rel.Programs.prelude.setify renaming rel → setify
+open _root_.Rel.Programs.listFix.up renaming rel → up
+open _root_.Rel.Programs.prelude.lamIdDom renaming rel → lamIdDom
+open _root_.Rel.Programs.prelude.rank renaming rel → rank
+open _root_.Rel.Programs.prelude.concat renaming rel → concat
+open _root_.Rel.Programs.listFix.prodCross renaming rel → prodCross
+open _root_.Rel.Programs.listFix.foldFusion renaming rel → foldFusion
+open _root_.Rel.Programs.prelude.dom renaming rel → dom
+open _root_.Rel.Programs.listFix.fold1UP renaming rel → fold1UP
+open _root_.Rel.Programs.prelude.length renaming rel → length
+open _root_.Rel.Programs.prelude.filter renaming rel → filter
+open _root_.Rel.Programs.listFix.inlJunc renaming rel → inlJunc
+open _root_.Rel.Programs.prelude.lamEps renaming rel → lamEps
+open _root_.Rel.Programs.prelude.foldI renaming rel → foldI
+open _root_.Rel.Programs.prelude.«≠» renaming rel → «≠»
+open _root_.Rel.Programs.listFix.upLax renaming rel → upLax
+open _root_.Rel.Programs.prelude.τ renaming rel → τ
+open _root_.Rel.Programs.prelude.iasc renaming rel → iasc
+open _root_.Rel.Programs.prelude.unenum renaming rel → unenum
+open _root_.Rel.Programs.prelude.any renaming rel → any
+open _root_.Rel.Programs.prelude.prefix renaming rel → «prefix»
+open _root_.Rel.Programs.prelude.lamLax renaming rel → lamLax
+open _root_.Rel.Programs.listFix.alConvAl renaming rel → alConvAl
+open _root_.Rel.Programs.prelude.meetComm renaming rel → meetComm
+open _root_.Rel.Programs.prelude.takewhile renaming rel → takewhile
+open _root_.Rel.Programs.prelude.memLax renaming rel → memLax
+open _root_.Rel.Programs.prelude.le renaming rel → le
+open _root_.Rel.Programs.prelude.«>» renaming rel → «>»
+open _root_.Rel.Programs.aopA5_2.pairOutl renaming rel → pairOutl
+open _root_.Rel.Programs.prelude.entireOfIdLe renaming rel → entireOfIdLe
+open _root_.Rel.Programs.listFix.Fcomp renaming rel → Fcomp
+open _root_.Rel.Programs.prelude.pMono renaming rel → pMono
+open _root_.Rel.Programs.aopA5_2.prodMapOutrLe renaming rel → prodMapOutrLe
+open _root_.Rel.Programs.listFix.fold1NonEmpty renaming rel → fold1NonEmpty
+open _root_.Rel.Programs.prelude.domLeRecip renaming rel → domLeRecip
+open _root_.Rel.Programs.listFix.fold1Fmap renaming rel → fold1Fmap
+open _root_.Rel.Programs.prelude.starFix renaming rel → starFix
+open _root_.Rel.Programs.prelude.starLePrefixed renaming rel → starLePrefixed
+open _root_.Rel.Programs.prelude.pId renaming rel → pId
+open _root_.Rel.Programs.listFix.inrJunc renaming rel → inrJunc
+open _root_.Rel.Programs.prelude.«⇒» renaming rel → «⇒»
+open _root_.Rel.Programs.prelude.domComp renaming rel → domComp
+open _root_.Rel.Programs.listFix.foldrCons renaming rel → foldrCons
+open _root_.Rel.Programs.listFix.headLax renaming rel → headLax
+open _root_.Rel.Programs.prelude.est renaming rel → est
+open _root_.Rel.Programs.listFix.Lmono renaming rel → Lmono
+open _root_.Rel.Programs.listFix.down renaming rel → down
+open _root_.Rel.Programs.listFix.catFork renaming rel → catFork
+open _root_.Rel.Programs.prelude.lamCompDom renaming rel → lamCompDom
+open _root_.Rel.Programs.prelude.nil renaming rel → nil
+open _root_.Rel.Programs.listFix.fmapNonEmpty renaming rel → fmapNonEmpty
+open _root_.Rel.Programs.prelude.Ecomp renaming rel → Ecomp
+open _root_.Rel.Programs.prelude.pull renaming rel → pull
+open _root_.Rel.Programs.prelude.meetLe renaming rel → meetLe
+open _root_.Rel.Programs.prelude.flat renaming rel → flat
+open _root_.Rel.Programs.listFix.consNat renaming rel → consNat
+open _root_.Rel.Programs.prelude.suffix renaming rel → suffix
+open _root_.Rel.Programs.prelude.meetOfLe renaming rel → meetOfLe
+open _root_.Rel.Programs.aopA5_2.pairRecipPair renaming rel → pairRecipPair
+open _root_.Rel.Programs.prelude.estMap renaming rel → estMap
+open _root_.Rel.Programs.listFix.dropOneLax renaming rel → dropOneLax
+open _root_.Rel.Programs.prelude.memLaxConv renaming rel → memLaxConv
+open _root_.Rel.Programs.prelude.«+» renaming rel → «+»
+open _root_.Rel.Programs.prelude.sum renaming rel → sum
+open _root_.Rel.Programs.prelude.foldrUP renaming rel → foldrUP
+open _root_.Rel.Programs.prelude.«⊕» renaming rel → «⊕»
+open _root_.Rel.Programs.listFix.catNat renaming rel → catNat
+open _root_.Rel.Programs.listFix.concatFold renaming rel → concatFold
+open _root_.Rel.Programs.prelude.take renaming rel → take
+open _root_.Rel.Programs.prelude.front renaming rel → front
+open _root_.Rel.Programs.prelude.lamUnion renaming rel → lamUnion
+open _root_.Rel.Programs.listFix.alAlConv renaming rel → alAlConv
+open _root_.Rel.Programs.aopA5_2.prodMapOutlLe renaming rel → prodMapOutlLe
+open _root_.Rel.Programs.aopA5_2.pairOutlLe renaming rel → pairOutlLe
+open _root_.Rel.Programs.prelude.merge renaming rel → merge
+open _root_.Rel.Programs.prelude.sort renaming rel → sort
+open _root_.Rel.Programs.listFix.al renaming rel → al
+open _root_.Rel.Programs.prelude.P renaming rel → P
+open _root_.Rel.Programs.aopA5_2.compPairLe renaming rel → compPairLe
+open _root_.Rel.Programs.prelude.lamListMemDom renaming rel → lamListMemDom
+open _root_.Rel.Programs.listFix.topNil renaming rel → topNil
+open _root_.Rel.Programs.prelude.permConv renaming rel → permConv
+open _root_.Rel.Programs.prelude.lamSumProdDom renaming rel → lamSumProdDom
+open _root_.Rel.Programs.aopA5_2.pairOutr renaming rel → pairOutr
+open _root_.Rel.Programs.listFix hiding concatFold dropLastLax headLax foldFusion alBridge alConvAl toNonEmptyToList prodCross catNat Lid fold1NonEmpty up Lconv cata juncRecipJunc fmapFusion fold1Lax topNil tauEstPt fold1Cons alAlConv fold1Fmap fold1UP typeFunctor fold1Tau foldrCons forkLe foldrFusion fmapNonEmpty juncComp inlJunc consNat F tauNat al foldrNil inrJunc Fcomp zipLax2 nonEmptyLaxF upLax catFork «L⁺» down tauEst takeLastLax Lmono toListToNonEmpty dropOneLax
+open _root_.Rel.Programs.aopA5_2 hiding pairOutlLe prodMapOutrLe pairOutr pairRecipPair compPairLe pairProdMap mapCompPair pairOutrLe recipPairPairLe prodMapOutlLe pairOutl
+open _root_.Rel.Programs.prelude hiding all absorption pMap lamLax tails sum cor lamUnion domLeRecip leAntisymm «≥» cat ran any ordered domCompDom estUniv takewhile «⊕» starLinear leJoinL le domLeId subseq lamMemDom meetOfLe nonEmpty merge «⇒» cup snoc lamListMemDom unenum memLaxConv positions estMap pMono inits fold1 thinL juncMono dom permConv τ lamIdDom perm foldrUP lt pEst meetLe loop suffix «>» frac nil idComm «+» lamUnionDom est flat starLePrefixed entireOfIdLe meetComm lamSumProdDom mid union lamCompDom length star pull concat Ecomp pId sort domComp lamEps foldUP pComp foldI filter «∈» «≠» rank simple «1» front setify drop compMono memLax «prefix» Eunion domDef leJoinR asc pConv P starFix take iasc
+
+theorem prodCrossR' {C : Rel.Obj} {E : Rel.Obj} {D : Rel.Obj} {G : Rel.Obj} (R0 : _root_.Rel C.El E.El) (R1 : _root_.Rel D.El G.El) :
+    Rel.Core.Rel.rprodMap R0 Eq ≫ Rel.Core.Rel.rprodMap Eq R1 = Rel.Core.Rel.rprodMap R0 R1 :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.prodCrossR' C E D G R0 R1
+
+theorem foldrCons' {A : Rel.Obj} {B : Rel.Obj} (e : _root_.Rel Rel.Obj.one.El B.El) (S : _root_.Rel (A.prod B).El B.El) :
+    Eq (α := (A.prod A.arr).El → B.El → Prop) (Relation.Comp (β := List A.El) (Rel.Core.Rel.graph fun p => p.1 :: p.2) (@Rel.Lang.foldrDen A B (Eq ⊓ e° ≫ e) S)) (Rel.Core.Rel.rprodMap Eq (@Rel.Lang.foldrDen A B (Eq ⊓ e° ≫ e) S) ≫ S) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.foldrCons' A B e S
+
+theorem foldrFusion' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (e : _root_.Rel Rel.Obj.one.El B.El) (S : _root_.Rel (A.prod B).El B.El) (e' : _root_.Rel Rel.Obj.one.El C.El) (S' : _root_.Rel (A.prod C).El C.El) (T : _root_.Rel B.El C.El) (he : e ≫ T = e') (hS : S ≫ T = Rel.Core.Rel.rprodMap Eq T ≫ S') :
+    Eq (α := A.arr.El → C.El → Prop) (@Rel.Lang.foldrDen A B (Eq ⊓ e° ≫ e) S ≫ T) (@Rel.Lang.foldrDen A C (Eq ⊓ e'° ≫ e') S') :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.foldrFusion' A B C e S e' S' T (by simpa only [rel_den, rel_hom] using he) (by simpa only [rel_den, rel_hom] using hS)
+
+theorem typeFunctor' {A : Rel.Obj} {B : Rel.Obj} (S : _root_.Rel A.El B.El) :
+    Eq (α := _root_.Rel (Rel.Lang.listRelator.F A.El) (Rel.Lang.listRelator.F B.El)) (Rel.Lang.listRelator.map S) (@Rel.Lang.foldrDen A B.arr (Eq ⊓ Relation.Comp (β := Rel.Obj.one.El) (@Rel.Lang.nilDen Rel.Obj.one B)° (@Rel.Lang.nilDen Rel.Obj.one B)) (Rel.Core.Rel.rprodMap S Eq ≫ Rel.Core.Rel.graph fun p => p.1 :: p.2)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.typeFunctor' A B S
+
+theorem fold1Fmap' {C : Rel.Obj} {A : Rel.Obj} {B : Rel.Obj} (f : _root_.Rel C.El A.El) (w : _root_.Rel A.El B.El) (S : _root_.Rel (A.prod B).El B.El) :
+    Eq (α := Rel.Lang.listRelator.F C.El → B.El → Prop) (Rel.Lang.listRelator.map f ≫ @Rel.Lang.fold1Den A B w S) (@Rel.Lang.fold1Den C B (f ≫ w) (Rel.Core.Rel.rprodMap f Eq ≫ S)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.fold1Fmap' C A B f w S
+
+theorem fold1Lax' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (A.prod B).El B.El) (w' : _root_.Rel A.El C.El) (S' : _root_.Rel (A.prod C).El C.El) (T : _root_.Rel C.El B.El) (hw : w ≤ w' ≫ T) (hS : Rel.Core.Rel.rprodMap Eq T ≫ S ≤ S' ≫ T) :
+    LE.le (α := _root_.Rel (List A.El) B.El) (@Rel.Lang.fold1Den A B w S) (@Rel.Lang.fold1Den A C w' S' ≫ T) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.fold1Lax' A B C w S w' S' T (by simpa only [rel_den, rel_hom] using hw) (by simpa only [rel_den, rel_hom] using hS)
+
+theorem fold1UP' {A : Rel.Obj} {B : Rel.Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (A.prod B).El B.El) (X : _root_.Rel (List A.El) B.El) (h : X = (Rel.Core.Rel.graph fun a => [a])° ≫ w ⊔ (Rel.Core.Rel.graph fun p => p.1 :: p.2)° ≫ Rel.Core.Rel.rprodMap Eq X ≫ S) :
+    X = @Rel.Lang.fold1Den A B w S :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.fold1UP' A B w S X (by simpa only [rel_den, rel_hom] using h)
+
+theorem fold1NonEmpty' {A : Rel.Obj} {B : Rel.Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (A.prod B).El B.El) :
+    Eq (α := List A.El → B.El → Prop) ((fun xs (ys : List A.El) => ys = xs ∧ 0 < xs.length) ≫ @Rel.Lang.fold1Den A B w S) (@Rel.Lang.fold1Den A B w S) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.fold1NonEmpty' A B w S
+
+theorem fold1Cons' {A : Rel.Obj} {B : Rel.Obj} (w : _root_.Rel A.El B.El) (S : _root_.Rel (A.prod B).El B.El) :
+    Eq (α := A.El × List A.El → B.El → Prop) (Relation.Comp (β := A.El × List A.El) (Rel.Core.Rel.rprodMap Eq fun xs ys => ys = xs ∧ 0 < xs.length) (Relation.Comp (β := List A.El) (Rel.Core.Rel.graph fun p => p.1 :: p.2) (@Rel.Lang.fold1Den A B w S))) (Rel.Core.Rel.rprodMap Eq (@Rel.Lang.fold1Den A B w S) ≫ S) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.fold1Cons' A B w S
+
+theorem prodCross' {C : Rel.Obj} {E : Rel.Obj} {D : Rel.Obj} {G : Rel.Obj} (A : _root_.Rel C.El E.El) (B : _root_.Rel D.El G.El) :
+    Rel.Core.Rel.rprodMap Eq B ≫ Rel.Core.Rel.rprodMap A Eq = Rel.Core.Rel.rprodMap A B :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.prodCross' C E D G A B
+
+theorem upLax' {A : Rel.Obj} {B : Rel.Obj} (S : _root_.Rel A.El B.El) :
+    LE.le (α := Rel.Lang.listRelator.F A.El → List B.El → Prop) (Rel.Lang.listRelator.map S ≫ @Rel.Programs.listFixLean.up B : Rel.Lang.listRelator.F A.El → List B.El → Prop) (@Rel.Programs.listFixLean.up A ≫ Rel.Lang.listRelator.map S : List A.El → Rel.Lang.listRelator.F B.El → Prop) :=
+  by simpa only [rel_den, rel_hom, Rel.Programs.prelude.drop.rel] using @Rel.Programs.listFix.upLax' A B S
+
+theorem nilF' {A : Rel.Obj} {B : Rel.Obj} {«nilF#0» : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
+    Eq (α := _root_.Rel «nilF#0».El (List B.El)) (Relation.Comp (β := List A.El) (@Rel.Lang.nilDen «nilF#0» A) (Rel.Lang.listRelator.map R0) : «nilF#0».El → List B.El → Prop) (@Rel.Lang.nilDen «nilF#0» B : _root_.Rel «nilF#0».El B.arr.El) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.nilF' A B «nilF#0» R0
+
+theorem downLax' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
+    LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (Rel.Lang.listRelator.map R0) (@Rel.Programs.listFixLean.down B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@Rel.Programs.listFixLean.down A) (Rel.Lang.listRelator.map R0) : List A.El → List B.El → Prop) :=
+  by simpa only [rel_den, rel_hom, Rel.Programs.prelude.drop.rel, Rel.Programs.prelude.take.rel] using @Rel.Programs.listFix.downLax' A B R0
+
+theorem catStep' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
+    Eq (α := _root_.Rel (List A.El × List A.El) (List B.El)) (Relation.Comp (β := List A.El) (Rel.Core.Rel.graph fun p => p.1 ++ p.2) (Rel.Lang.listRelator.map R0) : List A.El × List A.El → List B.El → Prop) (Relation.Comp (β := List B.El × List A.El) (Rel.Core.Rel.rprodMap (Rel.Lang.listRelator.map R0) Eq : _root_.Rel (List A.El × List A.El) (List B.El × List A.El)) (Relation.Comp (β := List B.El × List B.El) (Rel.Core.Rel.rprodMap Eq (Rel.Lang.listRelator.map R0)) (Rel.Core.Rel.graph fun p => p.1 ++ p.2) : List B.El × List A.El → List B.El → Prop) : List A.El × List A.El → List B.El → Prop) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.catStep' A B R0
+
+theorem concatNat' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
+    Eq (α := _root_.Rel (List (List A.El)) (List B.El)) (Relation.Comp (β := List A.El) (Rel.Core.Rel.graph fun xss => xss.flatten) (Rel.Lang.listRelator.map R0) : List (List A.El) → List B.El → Prop) (Relation.Comp (β := List (List B.El)) (Rel.Lang.listRelator.map (Rel.Lang.listRelator.map R0)) (Rel.Core.Rel.graph fun xss => xss.flatten) : List (List A.El) → List B.El → Prop) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.concatNat' A B R0
+
+theorem toListNonEmpty' {«toListNonEmpty#0» : Rel.Obj} :
+    Eq (α := _root_.Rel { l : List «toListNonEmpty#0».El // l ≠ [] } (List «toListNonEmpty#0».El)) (Relation.Comp (β := List «toListNonEmpty#0».El) (@Rel.Lang.toListDen «toListNonEmpty#0») (@Rel.Programs.preludeLean.nonEmpty «toListNonEmpty#0»)) (@Rel.Lang.toListDen «toListNonEmpty#0») :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.toListNonEmpty' «toListNonEmpty#0»
+
+theorem lplusToList' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
+    Eq (α := _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) (Relation.Comp (β := { l : List B.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R0) (@Rel.Lang.toListDen B) : { l : List A.El // l ≠ [] } → List B.El → Prop) (Relation.Comp (β := List A.El) (@Rel.Lang.toListDen A) (Rel.Lang.listRelator.map R0) : { l : List A.El // l ≠ [] } → List B.El → Prop) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusToList' A B R0
+
+theorem lplusId' {«lplusId#0» : Rel.Obj} :
+    Eq (α := _root_.Rel { l : List «lplusId#0».El // l ≠ [] } { l : List «lplusId#0».El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» «lplusId#0» «lplusId#0» : _root_.Rel «lplusId#0».El «lplusId#0».El → { l : List «lplusId#0».El // l ≠ [] } → { l : List «lplusId#0».El // l ≠ [] } → Prop) Eq) Eq :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusId' «lplusId#0»
+
+theorem lplusComp' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel B.El C.El) :
+    Eq (α := _root_.Rel { l : List A.El // l ≠ [] } { l : List C.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» A C : _root_.Rel A.El C.El → { l : List A.El // l ≠ [] } → { l : List C.El // l ≠ [] } → Prop) (R0 ≫ R1)) (Relation.Comp (β := { l : List B.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R0) ((@Rel.Programs.listFixLean.«L⁺» B C : _root_.Rel B.El C.El → { l : List B.El // l ≠ [] } → { l : List C.El // l ≠ [] } → Prop) R1)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusComp' A B C R0 R1
+
+theorem lplusMono' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) (h1 : R0 ≤ R1) :
+    LE.le (α := _root_.Rel { l : List A.El // l ≠ [] } { l : List B.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R0) ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R1) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusMono' A B R0 R1 (by simpa only [rel_den, rel_hom] using h1)
+
+theorem lplusConv' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
+    Eq (α := _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» B A : _root_.Rel B.El A.El → { l : List B.El // l ≠ [] } → { l : List A.El // l ≠ [] } → Prop) R0°) (Relation.Comp (β := List B.El) (@Rel.Lang.toListDen B : _root_.Rel B.nonEmpty.El B.arr.El) (Relation.Comp (β := List A.El) (Rel.Lang.listRelator.map R0)° (@Rel.Lang.toListDen A)° : List B.El → { l : List A.El // l ≠ [] } → Prop)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusConv' A B R0
+
+theorem prodComp' {C : Rel.Obj} {D : Rel.Obj} {E : Rel.Obj} {«prodComp#0» : Rel.Obj} (R0 : _root_.Rel C.El D.El) (R1 : _root_.Rel D.El E.El) :
+    Eq (α := _root_.Rel («prodComp#0».El × C.El) («prodComp#0».El × E.El)) (Rel.Core.Rel.rprodMap Eq R0 ≫ Rel.Core.Rel.rprodMap Eq R1) (Rel.Core.Rel.rprodMap Eq (R0 ≫ R1)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.prodComp' C D E «prodComp#0» R0 R1
+
+theorem foldCancel' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel (A.El ⊕ A.El × B.El) B.El) :
+    Eq (α := _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) (Relation.Comp (β := { l : List A.El // l ≠ [] }) (@Rel.Programs.listFixLean.al A) (Relation.Comp (β := List A.El) (@Rel.Lang.toListDen A) ((@Rel.Programs.preludeLean.fold1 A B : _root_.Rel A.El B.El → _root_.Rel (A.El × B.El) B.El → List A.El → B.El → Prop) (Rel.Core.Rel.inl ≫ R0) (Rel.Core.Rel.inr ≫ R0)))) (Rel.Core.Rel.junc Rel.Core.Rel.inl (Rel.Core.Rel.rprodMap Eq (Relation.Comp (β := List A.El) (@Rel.Lang.toListDen A) ((@Rel.Programs.preludeLean.fold1 A B : _root_.Rel A.El B.El → _root_.Rel (A.El × B.El) B.El → List A.El → B.El → Prop) (Rel.Core.Rel.inl ≫ R0) (Rel.Core.Rel.inr ≫ R0))) ≫ Rel.Core.Rel.inr) ≫ R0) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.foldCancel' A B R0
+
+theorem alSolve' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel { l : List A.El // l ≠ [] } B.El) (R1 : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) (h1 : @Rel.Programs.listFixLean.al A ≫ R0 = R1) :
+    R0 = (@Rel.Programs.listFixLean.al A)° ≫ R1 :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.alSolve' A B R0 R1 (by simpa only [rel_den, rel_hom] using h1)
+
+theorem alSplit' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) B.El) :
+    Eq (α := _root_.Rel (List A.El) B.El) (Relation.Comp (β := { l : List A.El // l ≠ [] }) (@Rel.Lang.toListDen A)° ((@Rel.Programs.listFixLean.al A)° ≫ R0)) ((Rel.Core.Rel.graph fun a => [a])° ≫ Rel.Core.Rel.inl ≫ R0 ⊔ Relation.Comp (β := A.El × List A.El) (Rel.Core.Rel.graph fun p => p.1 :: p.2)° (Rel.Core.Rel.rprodMap Eq (@Rel.Lang.toListDen A)° ≫ Rel.Core.Rel.inr ≫ R0)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.alSplit' A B R0
+
+theorem upPremise' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel (A.El ⊕ A.El × B.El) B.El) (R1 : _root_.Rel { l : List A.El // l ≠ [] } B.El) (h1 : @Rel.Programs.listFixLean.al A ≫ R1 = Rel.Core.Rel.junc Rel.Core.Rel.inl (Rel.Core.Rel.rprodMap Eq R1 ≫ Rel.Core.Rel.inr) ≫ R0) :
+    Eq (α := _root_.Rel (List A.El) B.El) ((@Rel.Lang.toListDen A)° ≫ R1) ((Rel.Core.Rel.graph fun a => [a])° ≫ Rel.Core.Rel.inl ≫ R0 ⊔ Relation.Comp (β := A.El × List A.El) (Rel.Core.Rel.graph fun p => p.1 :: p.2)° (Rel.Core.Rel.rprodMap Eq ((@Rel.Lang.toListDen A)° ≫ R1) ≫ Rel.Core.Rel.inr ≫ R0)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.upPremise' A B R0 R1 (by simpa only [rel_den, rel_hom] using h1)
+
+theorem foldUP' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel (A.El ⊕ A.El × B.El) B.El) (R1 : _root_.Rel { l : List A.El // l ≠ [] } B.El) (h1 : @Rel.Programs.listFixLean.al A ≫ R1 = Rel.Core.Rel.junc Rel.Core.Rel.inl (Rel.Core.Rel.rprodMap Eq R1 ≫ Rel.Core.Rel.inr) ≫ R0) :
+    R1 = Relation.Comp (β := List A.El) (@Rel.Lang.toListDen A) ((@Rel.Programs.preludeLean.fold1 A B : _root_.Rel A.El B.El → _root_.Rel (A.El × B.El) B.El → List A.El → B.El → Prop) (Rel.Core.Rel.inl ≫ R0) (Rel.Core.Rel.inr ≫ R0)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.foldUP' A B R0 R1 (by simpa only [rel_den, rel_hom] using h1)
+
+theorem alId' {«alId#0» : Rel.Obj} :
+    Eq (α := _root_.Rel («alId#0».El ⊕ «alId#0».El × { l : List «alId#0».El // l ≠ [] }) { l : List «alId#0».El // l ≠ [] }) (@Rel.Programs.listFixLean.al «alId#0») (@Rel.Programs.listFixLean.al «alId#0») :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.alId' «alId#0»
+
+theorem foldReflect' {«foldReflect#0» : Rel.Obj} :
+    Eq (α := _root_.Rel { l : List «foldReflect#0».El // l ≠ [] } { l : List «foldReflect#0».El // l ≠ [] }) (Relation.Comp (β := List «foldReflect#0».El) (@Rel.Lang.toListDen «foldReflect#0») ((@Rel.Programs.preludeLean.fold1 «foldReflect#0» «foldReflect#0».nonEmpty : _root_.Rel «foldReflect#0».El «foldReflect#0».nonEmpty.El → _root_.Rel («foldReflect#0».El × «foldReflect#0».nonEmpty.El) «foldReflect#0».nonEmpty.El → List «foldReflect#0».El → «foldReflect#0».nonEmpty.El → Prop) (Relation.Comp (β := «foldReflect#0».El ⊕ «foldReflect#0».El × { l : List «foldReflect#0».El // l ≠ [] }) Rel.Core.Rel.inl (@Rel.Programs.listFixLean.al «foldReflect#0»)) (Relation.Comp (β := «foldReflect#0».El ⊕ «foldReflect#0».El × { l : List «foldReflect#0».El // l ≠ [] }) Rel.Core.Rel.inr (@Rel.Programs.listFixLean.al «foldReflect#0»)))) Eq :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.foldReflect' «foldReflect#0»
+
+theorem foldLax' {A : Rel.Obj} {B : Rel.Obj} {D : Rel.Obj} (R0 : _root_.Rel (A.El ⊕ A.El × B.El) B.El) (R1 : _root_.Rel (A.El ⊕ A.El × D.El) D.El) (R2 : _root_.Rel D.El B.El) (h1 : Rel.Core.Rel.junc Rel.Core.Rel.inl (Rel.Core.Rel.rprodMap Eq R2 ≫ Rel.Core.Rel.inr) ≫ R0 ≤ R1 ≫ R2) :
+    LE.le (α := _root_.Rel { l : List A.El // l ≠ [] } B.El) (Relation.Comp (β := List A.El) (@Rel.Lang.toListDen A) ((@Rel.Programs.preludeLean.fold1 A B : _root_.Rel A.El B.El → _root_.Rel (A.El × B.El) B.El → List A.El → B.El → Prop) (Rel.Core.Rel.inl ≫ R0) (Rel.Core.Rel.inr ≫ R0))) (Relation.Comp (β := List A.El) (@Rel.Lang.toListDen A) ((@Rel.Programs.preludeLean.fold1 A D : _root_.Rel A.El D.El → _root_.Rel (A.El × D.El) D.El → List A.El → D.El → Prop) (Rel.Core.Rel.inl ≫ R1) (Rel.Core.Rel.inr ≫ R1) ≫ R2)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.foldLax' A B D R0 R1 R2 (by simpa only [rel_den, rel_hom] using h1)
+
+theorem alNat' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
+    Eq (α := _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) (Relation.Comp (β := B.El ⊕ B.El × { l : List B.El // l ≠ [] }) ((@Rel.Programs.preludeLean.«⊕» A B (A.prod A.nonEmpty) (B.prod B.nonEmpty) : _root_.Rel A.El B.El → _root_.Rel (A.prod A.nonEmpty).El (B.prod B.nonEmpty).El → _root_.Rel (A.El ⊕ (A.prod A.nonEmpty).El) (B.El ⊕ (B.prod B.nonEmpty).El)) R0 (Rel.Core.Rel.rprodMap R0 ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R0))) (@Rel.Programs.listFixLean.al B)) (Relation.Comp (β := { l : List A.El // l ≠ [] }) (@Rel.Programs.listFixLean.al A) ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R0)) :=
+  by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.alNat' A B R0
+
+end Rel.Programs.listFixLean
