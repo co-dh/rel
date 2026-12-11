@@ -4,7 +4,8 @@ import Rel.Core.Step
 
 /-! `@[rel]`: the one name table of a Rel program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6),
     its vocabulary check on the elaborated statement and body, and the linter of a program module: every
-    declaration carries `@[rel]`, and a theorem's proof is one `calc` of cited steps. -/
+    declaration carries `@[rel]`, and a theorem's proof is one `calc` of cited steps, or any Lean proof when the
+    theorem is marked `@[rel den]`. -/
 
 namespace Rel.Lang
 open Lean Meta Elab Command
@@ -16,6 +17,13 @@ initialize relExt : SimplePersistentEnvExtension (Name × Bool) (NameMap Bool) �
     addImportedFn := fun as => as.foldl (fun m a => a.foldl (fun m (n, b) => m.insert n b) m) {} }
 
 def relKind? (env : Environment) (n : Name) : Option Bool := (relExt.getState env).find? n
+
+/-- The theorems marked `@[rel den]`: a program's theorem about its own `@[rel]` definitions proved by a plain Lean
+    proof (the old `by Tm.X_den` rows, a pointwise argument under the denotation); the linter takes it as a leaf. -/
+initialize denExt : SimplePersistentEnvExtension Name NameSet ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun s n => s.insert n
+    addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
 
 /-- The operators and connectives a Rel term uses besides `@[rel]` constants (§6). -/
 def coreVocab : List Name :=
@@ -49,16 +57,21 @@ partial def offVocab (ok : Name → Bool) (e : Expr) : StateRefT (Array Name) Me
   | .proj _ _ b => offVocab ok b
   | _ => pure ()
 
-syntax (name := rel) "rel" (&" law")? : attr
+syntax (name := rel) "rel" (&" law" <|> &" den")? : attr
 
 initialize registerBuiltinAttribute {
   name := `rel
-  descr := "a declaration of a Rel program (`@[rel]`), or a base law a program may cite (`@[rel law]`)"
+  descr := "a declaration of a Rel program (`@[rel]`), a base law a program may cite (`@[rel law]`), or a program \
+    theorem proved by a plain Lean proof (`@[rel den]`)"
   applicationTime := .afterTypeChecking
   add := fun decl stx kind => do
     unless kind == .global do throwError "@[rel] `{decl}`: the name table is global; drop `local`/`scoped`"
-    let law := !stx[1].isNone
+    let law := (stx.find? (·.isToken "law")).isSome
     let env ← getEnv
+    if (stx.find? (·.isToken "den")).isSome then
+      unless (← getConstInfo decl) matches .thmInfo _ do
+        throwError "@[rel den] `{decl}`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`"
+      modifyEnv (denExt.addEntry · decl)
     if law && (`Rel.Programs).isPrefixOf env.mainModule then
       throwError "@[rel law] `{decl}`: the program module {env.mainModule} cites base laws and declares none; \
         prove it by a calc as `@[rel] theorem`, or move it to a law module outside `Rel.Programs`"
@@ -126,7 +139,7 @@ def progLinter : Linter where
       unless rng.contains (fm.ofPosition dr.range.pos) do continue
       match relKind? env c, info with
       | none, _ => logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule} without `@[rel]`"
-      | some false, .thmInfo _ => thms := thms.push c
+      | some false, .thmInfo _ => unless (denExt.getState env).contains c do thms := thms.push c
       | _, _ => pure ()
     for thm in thms do
       let some d := stx.find? (·.isOfKind ``Parser.Command.theorem) | continue

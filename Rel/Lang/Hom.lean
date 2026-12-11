@@ -57,6 +57,8 @@ scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun 
 
 attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Lang.memDen
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
+-- the divisions `/` and `\` of a `.rel` body, by name: Lean's `\` is set difference (`−`), the vocabulary's `SDiff`
+attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 
 end Prog
 end Rel
