@@ -13,10 +13,16 @@ open Rel Rel.Prog
 
 attribute [rel_hom] join Rel.Programs.aopA6_6e_Quicksort.join.rel
 
+theorem join.eq_rel {A : Obj} : (join : (((A).L × A) × (A).L) ⟶ (A).L) = @Rel.Programs.aopA6_6e_Quicksort.join.rel (A) := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def check' {A : Obj} (R : A ⟶ A) : (((A).L × A) × (A).L) ⟶ (((A).L × A) × (A).L) :=
   ((Row.dom ((((π₁ : (((A).L × A) × (A).L) ⟶ ((A).L × A)) ≫ ⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩) ≫ (Row.dom ((⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × (A).L) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)⟩ ≫ ((𝟙 : (A × (A).L) ⟶ (A × (A).L)) \ (Row.dom ((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ (R)°)))))))))))) ≫ (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)))))))) ⊓ (Row.dom ((⟨((π₁ : (((A).L × A) × (A).L) ⟶ ((A).L × A)) ≫ (π₂ : ((A).L × A) ⟶ A)), (π₂ : (((A).L × A) × (A).L) ⟶ (A).L)⟩ ≫ (Row.dom ((⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × (A).L) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)⟩ ≫ ((𝟙 : (A × (A).L) ⟶ (A × (A).L)) \ (Row.dom ((⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ R)))))))))))) ≫ (π₂ : ((A × (A).L) × (A).L) ⟶ (A).L)))))))))
 
 attribute [rel_hom] check' Rel.Programs.aopA6_6e_Quicksort.check'.rel
+
+theorem check'.eq_rel {A : Obj} (R : A ⟶ A) : (check' R : (((A).L × A) × (A).L) ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.aopA6_6e_Quicksort.check'.rel (A) R := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem joinPerm {X : Obj} :
     ((⟨((π₁ : (((X).L × X) × (X).L) ⟶ ((X).L × X)) ≫ (Row.snoc : ((X).L × X) ⟶ (X).L)), ((π₂ : (((X).L × X) × (X).L) ⟶ (X).L) ≫ (𝟙 : (X).L ⟶ (X).L))⟩ ≫ (Row.cat : ((X).L × (X).L) ⟶ (X).L)) ≫ Rel.Programs.preludeLean.perm) = ((⟨((π₁ : (((X).L × X) × (X).L) ⟶ ((X).L × X)) ≫ ⟨((π₁ : ((X).L × X) ⟶ (X).L) ≫ Rel.Programs.preludeLean.perm), ((π₂ : ((X).L × X) ⟶ X) ≫ (𝟙 : X ⟶ X))⟩), ((π₂ : (((X).L × X) × (X).L) ⟶ (X).L) ≫ Rel.Programs.preludeLean.perm)⟩ ≫ (⟨((π₁ : (((X).L × X) × (X).L) ⟶ ((X).L × X)) ≫ (Row.snoc : ((X).L × X) ⟶ (X).L)), ((π₂ : (((X).L × X) × (X).L) ⟶ (X).L) ≫ (𝟙 : (X).L ⟶ (X).L))⟩ ≫ (Row.cat : ((X).L × (X).L) ⟶ (X).L))) ≫ Rel.Programs.preludeLean.perm) :=
@@ -30,6 +36,9 @@ attribute [rel_hom] check' Rel.Programs.aopA6_6e_Quicksort.check'.rel
   ⟨⟨(Row.nil : A ⟶ (A).L), (𝟙 : A ⟶ A)⟩, (Row.nil : A ⟶ (A).L)⟩
 
 attribute [rel_hom] base Rel.Programs.aopA6_6e_Quicksort.base.rel
+
+theorem base.eq_rel {A : Obj} : (base : A ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.aopA6_6e_Quicksort.base.rel (A) := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem splitBase {A : Obj} (R : A ⟶ A) :
     ⟨⟨(Row.nil : A ⟶ (A).L), (𝟙 : A ⟶ A)⟩, (Row.nil : A ⟶ (A).L)⟩ ≤ ((((Row.τ : A ⟶ (A).L) ≫ Rel.Programs.preludeLean.perm) ≫ ((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ ⟨((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ ((Row.unsnoc : (A).L ⟶ ((A).L × A)) ≫ (𝟙 : ((A).L × A) ⟶ ((A).L × A)))), ((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ ((𝟙 : (A).L ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)))⟩)) ≫ ((Row.dom ((((π₁ : (((A).L × A) × (A).L) ⟶ ((A).L × A)) ≫ ⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩) ≫ (Row.dom ((((π₁ : (A × (A).L) ⟶ A) ≫ (Lang.rdivDen (R)° ((𝟙 : (A).L ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) (𝟙 : A ⟶ A) (𝟙 : (A).L ⟶ (A).L))) ⊓ (π₂ : (A × (A).L) ⟶ (A).L))))))) ⊓ (Row.dom ((⟨((π₁ : (((A).L × A) × (A).L) ⟶ ((A).L × A)) ≫ (π₂ : ((A).L × A) ⟶ A)), (π₂ : (((A).L × A) × (A).L) ⟶ (A).L)⟩ ≫ (Row.dom ((((π₁ : (A × (A).L) ⟶ A) ≫ (Lang.rdivDen R ((𝟙 : (A).L ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) (𝟙 : A ⟶ A) (𝟙 : (A).L ⟶ (A).L))) ⊓ (π₂ : (A × (A).L) ⟶ (A).L))))))))) :=

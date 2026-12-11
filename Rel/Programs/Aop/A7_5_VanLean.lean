@@ -13,6 +13,9 @@ open Rel Rel.Prog
 
 attribute [rel_hom] new Rel.Programs.aopA7_5_Van.new.rel
 
+theorem new.eq_rel {A : Obj} : (new : (A × ((A).L).L) ⟶ ((A).L).L) = @Rel.Programs.aopA7_5_Van.new.rel (A) := by
+  simp only [rel_den, rel_hom]
+
 @[rel den] theorem newEqCons {A : Obj} (R : ((A).L).L ⟶ ((A).L).L) :
     (⟨((π₁ : (A × ((A).L).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((A).L).L) ⟶ ((A).L).L) ≫ R)⟩ ≫ (⟨((π₁ : (A × ((A).L).L) ⟶ A) ≫ (Row.τ : A ⟶ (A).L)), ((π₂ : (A × ((A).L).L) ⟶ ((A).L).L) ≫ (𝟙 : ((A).L).L ⟶ ((A).L).L))⟩ ≫ (Row.cons : ((A).L × ((A).L).L) ⟶ ((A).L).L))) = (⟨((π₁ : (A × ((A).L).L) ⟶ A) ≫ (Row.τ : A ⟶ (A).L)), ((π₂ : (A × ((A).L).L) ⟶ ((A).L).L) ≫ R)⟩ ≫ (Row.cons : ((A).L × ((A).L).L) ⟶ ((A).L).L)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_5_Van.newEqCons.rel R

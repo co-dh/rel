@@ -8,6 +8,8 @@ import Rel.Programs.Prelude.SourceLean
 namespace Rel.Programs.aopA4_4Lean
 open Rel Rel.Prog
 
+attribute [rel_hom] Rel.Programs.aopA4_4.prelude.«⇒».form.«0».«1».rel
+
 @[rel den] theorem implInter {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (T : A ⟶ B) :
     ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ R) ⊔ (S ⊓ T)) = (((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ R) ⊔ S) ⊓ ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ R) ⊔ T)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA4_4.implInter.rel R S T

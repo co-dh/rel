@@ -13,10 +13,16 @@ open Rel Rel.Prog
 
 attribute [rel_hom] cfilter Rel.Programs.aopA1_7_Pointfree.cfilter.rel
 
+theorem cfilter.eq_rel {A C : Obj} (K : A ⟶ C) (D : A ⟶ C) : (cfilter K D : (A).L ⟶ (A).L) = @Rel.Programs.aopA1_7_Pointfree.cfilter.rel (A) (C) K D := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def cond {A C B : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S : A ⟶ B) : A ⟶ B :=
   (((Row.dom (K)) ≫ R) ⊔ ((Row.dom (D)) ≫ S))
 
 attribute [rel_hom] cond Rel.Programs.aopA1_7_Pointfree.cond.rel
+
+theorem cond.eq_rel {A C B : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S : A ⟶ B) : (cond K D R S : A ⟶ B) = @Rel.Programs.aopA1_7_Pointfree.cond.rel (A) (C) (B) K D R S := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem conditionalComp {A C B E : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S : A ⟶ B) (T : B ⟶ E) :
     ((((Row.dom (K)) ≫ R) ⊔ ((Row.dom (D)) ≫ S)) ≫ T) = (((Row.dom (K)) ≫ (R ≫ T)) ⊔ ((Row.dom (D)) ≫ (S ≫ T))) :=

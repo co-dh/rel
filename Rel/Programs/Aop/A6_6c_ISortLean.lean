@@ -13,6 +13,9 @@ open Rel Rel.Prog
 
 attribute [rel_hom] add Rel.Programs.aopA6_6c_ISort.add.rel
 
+theorem add.eq_rel {A : Obj} : (add : ((A).L × A) ⟶ (A).L) = @Rel.Programs.aopA6_6c_ISort.add.rel (A) := by
+  simp only [rel_den, rel_hom]
+
 @[rel den] theorem insertionSort {A : Obj} (ins : ((A).L × A) ⟶ (A).L) (O : (A).L ⟶ (A).L) (h1 : (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)) ≤ (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ ((Row.nil : (Rel.Obj.one) ⟶ (A).L) ≫ O))) (h2 : (⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ O), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ ins) ≤ (((⟨((π₁ : ((A).L × A) ⟶ (A).L) ≫ (Row.uncat : (A).L ⟶ ((A).L × (A).L))), ((π₂ : ((A).L × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ ⟨(⟨((π₁ : (((A).L × (A).L) × A) ⟶ ((A).L × (A).L)) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)), (π₂ : (((A).L × (A).L) × A) ⟶ A)⟩ ≫ (Row.snoc : ((A).L × A) ⟶ (A).L)), ((π₁ : (((A).L × (A).L) × A) ⟶ ((A).L × (A).L)) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L))⟩) ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L)) ≫ O)) :
     ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ins⦈ ≤ (Rel.Programs.preludeLean.perm ≫ O) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA6_6c_ISort.insertionSort.rel ins O (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)

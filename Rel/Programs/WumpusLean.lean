@@ -8,6 +8,8 @@ import Rel.Programs.Prelude.SourceLean
 namespace Rel.Programs.wumpusLean
 open Rel Rel.Prog
 
+attribute [rel_hom] Rel.Programs.wumpus.prelude.ran.num.«0».«2».rel Rel.Programs.wumpus.prelude.dom.num.«2».«0».rel Rel.Programs.wumpus.uniq.num.«0».«2».rel Rel.Programs.wumpus.uniq.num.«2».«2».rel Rel.Programs.wumpus.prelude.ran.num.«2».«2».rel Rel.Programs.wumpus.prelude.ran.form.«4».num.«0».«2».rel Rel.Programs.wumpus.prelude.dom.form.«4».num.«2».«0».rel Rel.Programs.wumpus.prelude.ran.form.«3».num.«2».«2».rel Rel.Programs.wumpus.prelude.dom.form.«3».num.«2».«2».rel Rel.Programs.wumpus.prelude.pull.num.«2».«2».rel Rel.Programs.wumpus.prelude.dom.num.«2».«2».rel
+
 @[rel] abbrev C : Obj := Obj.long
 
 @[rel] abbrev N : Obj := Obj.long
@@ -17,124 +19,199 @@ open Rel Rel.Prog
 
 attribute [rel_hom] a Rel.Programs.wumpus.a.rel
 
+theorem a.eq_rel : (a : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.a.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def adj : Obj.long ⟶ Obj.long :=
   (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)
 
 attribute [rel_hom] adj Rel.Programs.wumpus.adj.rel
+
+theorem adj.eq_rel : (adj : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.adj.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def uniq {A D : Obj} (R : A ⟶ D) : A ⟶ D :=
   (⟨(𝟙 : A ⟶ A), R⟩ ≫ (((𝟙 : (A × D) ⟶ (A × D)) \ (Row.dom ((⟨((π₁ : (A × D) ⟶ A) ≫ ((R)°)°), (π₂ : (A × D) ⟶ D)⟩ ≫ ((𝟙 : (D × D) ⟶ (D × D)) \ (Row.dom (((π₂ : (D × D) ⟶ D) ⊓ ((π₁ : (D × D) ⟶ D) ≫ (𝟙 : D ⟶ D)))))))))) ≫ (π₂ : (A × D) ⟶ D)))
 
 attribute [rel_hom] uniq Rel.Programs.wumpus.uniq.rel
 
+theorem uniq.eq_rel {A D : Obj} (R : A ⟶ D) : (uniq R : A ⟶ D) = @Rel.Programs.wumpus.uniq.rel (A) (D) R := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def noB (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ B))
 
 attribute [rel_hom] noB Rel.Programs.wumpus.noB.rel
+
+theorem noB.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (noB V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noB.rel V B := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def noPit (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ B)) ≫ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)))))
 
 attribute [rel_hom] noPit Rel.Programs.wumpus.noPit.rel
 
+theorem noPit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (noPit V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noPit.rel V B := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def cand (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   ((B ≫ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ (noPit (V) (B))))
 
 attribute [rel_hom] cand Rel.Programs.wumpus.cand.rel
+
+theorem cand.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (cand V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.cand.rel V B := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def pit (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (Row.ran ((⟨(𝟙 : Obj.long ⟶ Obj.long), ((cand (V) (B)))⟩ ≫ (((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom ((⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((((cand (V) (B))))°)°), (π₂ : (Obj.long × Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom (((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))))))) ≫ (π₂ : (Obj.long × Obj.long) ⟶ Obj.long)))))
 
 attribute [rel_hom] pit Rel.Programs.wumpus.pit.rel
 
+theorem pit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (pit V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.pit.rel V B := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def noS (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ S))
 
 attribute [rel_hom] noS Rel.Programs.wumpus.noS.rel
+
+theorem noS.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (noS V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noS.rel V S := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def noW (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ S)) ≫ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)))))
 
 attribute [rel_hom] noW Rel.Programs.wumpus.noW.rel
 
+theorem noW.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (noW V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noW.rel V S := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def wmay (S : Obj.long ⟶ Obj.long) : (Rel.Obj.one) ⟶ Obj.long :=
   (Lang.ldivDen (S ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°) ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ((range 0 15) : Obj.long ⟶ Obj.long))
 
 attribute [rel_hom] wmay Rel.Programs.wumpus.wmay.rel
+
+theorem wmay.eq_rel (S : Obj.long ⟶ Obj.long) : (wmay S : (Rel.Obj.one) ⟶ Obj.long) = @Rel.Programs.wumpus.wmay.rel S := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def wcand (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Obj.one) ⟶ Obj.long :=
   ((Lang.ldivDen (S ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°) ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ((range 0 15) : Obj.long ⟶ Obj.long)) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ (noW (V) (S))))
 
 attribute [rel_hom] wcand Rel.Programs.wumpus.wcand.rel
 
+theorem wcand.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (wcand V S : (Rel.Obj.one) ⟶ Obj.long) = @Rel.Programs.wumpus.wcand.rel V S := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def wumpus (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (Row.ran ((⟨(𝟙 : (Rel.Obj.one) ⟶ (Rel.Obj.one)), ((wcand (V) (S)))⟩ ≫ (((𝟙 : ((Rel.Obj.one) × Obj.long) ⟶ ((Rel.Obj.one) × Obj.long)) \ (Row.dom ((⟨((π₁ : ((Rel.Obj.one) × Obj.long) ⟶ (Rel.Obj.one)) ≫ ((((wcand (V) (S))))°)°), (π₂ : ((Rel.Obj.one) × Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) \ (Row.dom (((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))))))) ≫ (π₂ : ((Rel.Obj.one) × Obj.long) ⟶ Obj.long)))))
 
 attribute [rel_hom] wumpus Rel.Programs.wumpus.wumpus.rel
+
+theorem wumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (wumpus V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.wumpus.rel V S := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def noWumpus (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   ((𝟙 : Obj.long ⟶ Obj.long) \ (Row.ran ((wcand (V) (S)))))
 
 attribute [rel_hom] noWumpus Rel.Programs.wumpus.noWumpus.rel
 
+theorem noWumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (noWumpus V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noWumpus.rel V S := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def safe (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   ((noPit (V) (B)) ⊓ ((𝟙 : Obj.long ⟶ Obj.long) \ (Row.ran (((Lang.ldivDen (S ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°) ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ((range 0 15) : Obj.long ⟶ Obj.long)) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ S)) ≫ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)))))))))))
 
 attribute [rel_hom] safe Rel.Programs.wumpus.safe.rel
+
+theorem safe.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (safe V B S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.safe.rel V B S := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def frontier (V : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   ((Row.ran ((V ≫ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)))) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ V))
 
 attribute [rel_hom] frontier Rel.Programs.wumpus.frontier.rel
 
+theorem frontier.eq_rel (V : Obj.long ⟶ Obj.long) : (frontier V : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.frontier.rel V := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def next (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   ((frontier (V)) ⊓ (safe (V) (B) (S)))
 
 attribute [rel_hom] next Rel.Programs.wumpus.next.rel
+
+theorem next.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (next V B S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.next.rel V B S := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def pits : Obj.long ⟶ Obj.long :=
   ({(8, 8), (10, 10), (15, 15)} : Obj.long ⟶ Obj.long)
 
 attribute [rel_hom] pits Rel.Programs.wumpus.pits.rel
 
+theorem pits.eq_rel : (pits : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.pits.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def w : Obj.long ⟶ Obj.long :=
   ({(2, 2)} : Obj.long ⟶ Obj.long)
 
 attribute [rel_hom] w Rel.Programs.wumpus.w.rel
+
+theorem w.eq_rel : (w : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.w.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def g : Obj.long ⟶ Obj.long :=
   ({(6, 6)} : Obj.long ⟶ Obj.long)
 
 attribute [rel_hom] g Rel.Programs.wumpus.g.rel
 
+theorem g.eq_rel : (g : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.g.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def route : Obj.long ⟶ Obj.long :=
   ({(0, 0), (1, 4), (2, 0), (3, 1), (4, 5), (5, 6)} : Obj.long ⟶ Obj.long)
 
 attribute [rel_hom] route Rel.Programs.wumpus.route.rel
+
+theorem route.eq_rel : (route : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.route.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def K {A : Obj} (p : Obj.long ⟶ A) : Obj.long ⟶ (A × A) :=
   (((((({(0, 0), (1, 4), (2, 0), (3, 1), (4, 5), (5, 6)} : Obj.long ⟶ Obj.long) ≫ p))° ≫ (Row.«≤» (((range 0 5) : Obj.long ⟶ Obj.long)))))° ≫ ⟨(𝟙 : A ⟶ A), (𝟙 : A ⟶ A)⟩)
 
 attribute [rel_hom] K Rel.Programs.wumpus.K.rel
 
+theorem K.eq_rel {A : Obj} (p : Obj.long ⟶ A) : (K p : Obj.long ⟶ (A × A)) = @Rel.Programs.wumpus.K.rel (A) p := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def V : Obj.long ⟶ (Obj.long × Obj.long) :=
   (((((({(0, 0), (1, 4), (2, 0), (3, 1), (4, 5), (5, 6)} : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))° ≫ (Row.«≤» (((range 0 5) : Obj.long ⟶ Obj.long)))))° ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), (𝟙 : Obj.long ⟶ Obj.long)⟩)
 
 attribute [rel_hom] V Rel.Programs.wumpus.V.rel
+
+theorem V.eq_rel : (V : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.V.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def B : Obj.long ⟶ (Obj.long × Obj.long) :=
   (((((({(0, 0), (1, 4), (2, 0), (3, 1), (4, 5), (5, 6)} : Obj.long ⟶ Obj.long) ≫ (Row.pull ((({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)) (({(8, 8), (10, 10), (15, 15)} : Obj.long ⟶ Obj.long)))))° ≫ (Row.«≤» (((range 0 5) : Obj.long ⟶ Obj.long)))))° ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), (𝟙 : Obj.long ⟶ Obj.long)⟩)
 
 attribute [rel_hom] B Rel.Programs.wumpus.B.rel
 
+theorem B.eq_rel : (B : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.B.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def S : Obj.long ⟶ (Obj.long × Obj.long) :=
   (((((({(0, 0), (1, 4), (2, 0), (3, 1), (4, 5), (5, 6)} : Obj.long ⟶ Obj.long) ≫ (Row.pull ((({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long) ⊔ (({(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (8, 9), (9, 10), (10, 11), (12, 13), (13, 14), (14, 15), (0, 4), (4, 8), (8, 12), (1, 5), (5, 9), (9, 13), (2, 6), (6, 10), (10, 14), (3, 7), (7, 11), (11, 15)} : Obj.long ⟶ Obj.long))°)) (({(2, 2)} : Obj.long ⟶ Obj.long)))))° ≫ (Row.«≤» (((range 0 5) : Obj.long ⟶ Obj.long)))))° ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), (𝟙 : Obj.long ⟶ Obj.long)⟩)
 
 attribute [rel_hom] S Rel.Programs.wumpus.S.rel
 
+theorem S.eq_rel : (S : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.S.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def G : Obj.long ⟶ (Obj.long × Obj.long) :=
   (((((({(0, 0), (1, 4), (2, 0), (3, 1), (4, 5), (5, 6)} : Obj.long ⟶ Obj.long) ≫ ({(6, 6)} : Obj.long ⟶ Obj.long)))° ≫ (Row.«≤» (((range 0 5) : Obj.long ⟶ Obj.long)))))° ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), (𝟙 : Obj.long ⟶ Obj.long)⟩)
 
 attribute [rel_hom] G Rel.Programs.wumpus.G.rel
+
+theorem G.eq_rel : (G : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.G.rel := by
+  simp only [rel_den, rel_hom]
 
 end Rel.Programs.wumpusLean

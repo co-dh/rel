@@ -13,6 +13,9 @@ open Rel Rel.Prog
 
 attribute [rel_hom] subseqC Rel.Programs.aopA7_7_Filter.subseqC.rel
 
+theorem subseqC.eq_rel {A : Obj} : (subseqC : (A).L ⟶ (A).L) = @Rel.Programs.aopA7_7_Filter.subseqC.rel (A) := by
+  simp only [rel_den, rel_hom]
+
 @[rel den] theorem filterAlgComm {A : Obj} (p : A ⟶ A) :
     (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (A × (A).L) ⟶ (A).L) ⊔ (π₂ : (A × (A).L) ⟶ (A).L))⦈ʳ ≫ (Row.L (p))) = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)) ⊔ (((Row.uncons : (A).L ⟶ (A × (A).L)) ≫ ⟨((π₁ : (A × (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (A × (A).L) ⟶ (A).L) ⊔ (π₂ : (A × (A).L) ⟶ (A).L))⦈ʳ ≫ (Row.L (p))))⟩) ≫ ((⟨((π₁ : (A × (A).L) ⟶ A) ≫ p), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ (π₂ : (A × (A).L) ⟶ (A).L)))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_7_Filter.filterAlgComm.rel p

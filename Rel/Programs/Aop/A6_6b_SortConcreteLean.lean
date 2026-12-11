@@ -13,6 +13,9 @@ open Rel Rel.Prog
 
 attribute [rel_hom] ok Rel.Programs.aopA6_6b_SortConcrete.ok.rel
 
+theorem ok.eq_rel {A : Obj} (Q : A ⟶ A) : (ok Q : ((A).L × A) ⟶ ((A).L × A)) = @Rel.Programs.aopA6_6b_SortConcrete.ok.rel (A) Q := by
+  simp only [rel_den, rel_hom]
+
 @[rel den] theorem orderedCata {A : Obj} (Q : A ⟶ A) :
     ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((((Row.tails : (A).L ⟶ ((A).L).L) ≫ (∋ : ((A).L).L ⟶ (A).L)) ≫ ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)), (Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩) ≫ (((π₁ : (A × (A).L) ⟶ A) ≫ (((⊤ : A ⟶ A) ≫ (𝟙 : A ⟶ A)) \ Q)) ⊓ ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))))))) = ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.dom ((⟨(π₂ : ((A).L × A) ⟶ A), (π₁ : ((A).L × A) ⟶ (A).L)⟩ ≫ (Row.dom ((((π₁ : (A × (A).L) ⟶ A) ≫ (Lang.rdivDen (Q)° ((𝟙 : (A).L ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) (𝟙 : A ⟶ A) (𝟙 : (A).L ⟶ (A).L))) ⊓ (π₂ : (A × (A).L) ⟶ (A).L))))))) ≫ (Row.snoc : ((A).L × A) ⟶ (A).L))⦈ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA6_6b_SortConcrete.orderedCata.rel Q

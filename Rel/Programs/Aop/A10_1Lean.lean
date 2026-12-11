@@ -8,6 +8,8 @@ import Rel.Programs.Prelude.SourceLean
 namespace Rel.Programs.aopA10_1Lean
 open Rel Rel.Prog
 
+attribute [rel_hom] Rel.Programs.aopA10_1.prelude.est.form.«1».rel
+
 @[rel den] theorem greedyDpLower {A B : Obj} (T : (A).L ⟶ A) (h : (B).L ⟶ B) (H : A ⟶ B) (Q : (A).L ⟶ (A).L) (R : B ⟶ B) (h1 : (((T)° ≫ (Row.L (H))) ≫ h) ≤ H) :
     ((((Λ (T)°) ≫ (Row.est ((Row.dom (((π₂ : ((A).L × (A).L) ⟶ (A).L) ⊓ ((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ Q))))))) ≫ (Row.L (((Λ H) ≫ (Row.est ((Row.dom (((π₂ : (B × B) ⟶ B) ⊓ ((π₁ : (B × B) ⟶ B) ≫ R)))))))))) ≫ h) ≤ H :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA10_1.greedyDpLower.rel T h H Q R (by simpa only [rel_den, rel_hom] using h1)
