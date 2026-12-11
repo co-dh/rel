@@ -2991,7 +2991,8 @@ def defnTm (id : String → String) (call : Name → Option String) (c : Name) (
     let mut used := os ++ pn
     let mut ns := []
     for (o, i) in xs.pop.toList.zipIdx do
-      let n := os[i]?.getD (freshName ["X", "Y", "Z"] used)
+      -- an object the source names like a parameter (`steps {A D} (D : A ⟶ D)`) gets a fresh letter: the parameter keeps its name
+      let n := (os[i]?.filter (!pn.contains ·)).getD (freshName ["X", "Y", "Z"] used)
       used := used ++ [n]; ns := ns ++ [(o, n)]
     withNames ns do
     let mut used := used

@@ -174,7 +174,9 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - 读每个声明 elaborate 后的陈述与定义体（`Expr`），不读文本。
 - 允许：带 `@[rel]` 的常量（程序与 prelude 的定义、`Tm` 构造子的含义），`≫ ° ⊓ ⊔ ≤ ⊥ ⊤ \ ᶜ Eq`，命题联结词，已通过 linter 的定理。
   `Obj`、它的构造子与 `Obj.El` 也在内（`Rel.Lang.Hom` 里标 `@[rel law]`）：elaborate 后的陈述里处处有它，`𝟙` 就是 `@Eq A.El`。
-- instance 参数不查：按函数的 binder 是 instance-implicit（`[…]`）跳过，不按常量名。实例由类型选，类型本身照查。
+  `Obj.atom` 所取的 `QAtomicType` 构造子、印出的 universe 字面量所用的 `Gen` 列构造（`Gen.atom`、`Gen.sumV`、`Gen.optV` 等）同样在内。
+- instance 参数与证明参数不查：按函数的 binder 是 instance-implicit（`[…]`）或类型是命题跳过，不按常量名。实例由类型选、证明
+  无关，类型本身照查。
 - 拒绝：其它常量，例如 `List.map`、`Nat.add`、裸写的 `Lang.lamDen`、`True`。报错写出常量名，以及它在陈述还是定义体里；
   不给它在项里的位置：attribute 拿不到 info tree（信息树：elaborator 记下的语法到项的对应）。
 - 程序文件（模块名在 `Rel.Programs` 下）里没有 `@[rel]` 的声明报错：linter 逐个看文件里的声明，不是只看已标的。

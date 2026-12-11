@@ -97,7 +97,10 @@ attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 -- `μX : φ` is Lean's `mu fun X => φ`
 attribute [rel law] Core.Rel.mu
 -- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
-attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int QAtomicType.i64
+attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
+-- the atom types `Obj.atom` takes: an object variable with no universe is printed at the atom the elaborator chose
+attribute [rel law] QAtomicType.i64 QAtomicType.u1 QAtomicType.u8 QAtomicType.i8 QAtomicType.i16 QAtomicType.i32
+  QAtomicType.f32 QAtomicType.f64 QAtomicType.char QAtomicType.sym QAtomicType.date QAtomicType.datetime QAtomicType.general
 
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
@@ -105,7 +108,8 @@ attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int QAtomic
 /-- `uni(U)`: the coreflexive on the values `U` lists, the universe a closed term reads (`Tm.uni`). -/
 @[rel law] def uni {m : USize} (U : Vals A m) : A ⟶ A := (Core.Rel.graph U.row)° ≫ Core.Rel.graph U.row
 -- a printed universe is its literal value, built as the elaborator builds it (`Gen.oneV`, `Gen.atom`)
-attribute [rel law] Gen.oneV Gen.atom ValsB USize.ofNat Bool.false Bool.true Bool Prod.fst
+attribute [rel law] Gen.oneV Gen.atom Gen.opt Gen.optV Gen.sumV Gen.pairV Gen.arrV Gen.setV Gen.nonEmptyV ValsB USize.ofNat
+  Bool.false Bool.true Bool Prod.fst
 /-- The unit's universe as `Expand.valsE` prints it, one row `()`, is `𝟙`: the guard `Tm.uni_comp_den` drops from a
     certified side, dropped from a printed one (`1` has one value, so a nonempty universe of it is this one). -/
 @[rel_hom ↓ high] theorem uni_one : (uni (Gen.oneV false (USize.ofNat 1)).1 : Obj.one ⟶ Obj.one) = 𝟙 := by
@@ -114,6 +118,8 @@ attribute [rel law] Gen.oneV Gen.atom ValsB USize.ofNat Bool.false Bool.true Boo
   exact ⟨fun _ => trivial, fun _ => ⟨⟨0, by simp⟩, trivial, rfl⟩⟩
 -- the division a `.rel` body's `/`, `\` elaborate to, given the universes of the objects they quantify over
 attribute [rel law] rdivDen ldivDen
+-- a fold whose seed is no point `ran(x)` of `1` is printed by its den (`LeanOut.tm`'s `fold`)
+attribute [rel law] foldDen foldrDen
 
 /-! The rows of `prims` (`rowDens`) a printed body names, each its row's meaning: `Row.succ`, `Row.at` take no
     universe or index, unlike the words `succ U`, `at(i)` a program writes. -/
