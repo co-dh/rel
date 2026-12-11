@@ -235,20 +235,25 @@ externs:
 
 # A generated module `<M>Lean.lean` is the emitter's output for the program module `<M>` (`Embed.LeanOut`), never edited
 # by hand: `gen-lean` regenerates every one of GEN_PROGS, `gen-lean-check` fails on a tree copy that differs from a
-# fresh emit or a program that emitted none. The emit runs while a program elaborates, so its trace is removed.
+# fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
+# trace is removed. GEN_PROGS lists a program after every generated module it imports (S2_10 imports SourceLean).
 GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.A5_7 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30
-GEN_LEAN  := $(foreach m,$(GEN_PROGS),$(subst .,/,$(m))Lean.lean)
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
 GEN_EMIT  := /data/tmp/rel-emit/$(notdir $(CURDIR))
-.PHONY: gen-emit gen-lean gen-lean-check
-gen-emit:
+# one program at a time, installed (cp) or compared (cmp) before the next builds: a stale red tree copy then never
+# blocks its own regeneration, and `REL_LEAN_EMIT` writes the module without reading importers' oleans
+define gen_one
+	rm -f $(CURDIR)/.lake/build/lib/lean/$(subst .,/,$(1)).trace
+	REL_LEAN_EMIT=$(GEN_EMIT) CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(1)
+	test -s $(GEN_EMIT)/$(subst .,/,$(1))Lean.lean || { echo "emit wrote no $(GEN_EMIT)/$(subst .,/,$(1))Lean.lean"; exit 1; }
+	$(GEN_DO) $(GEN_EMIT)/$(subst .,/,$(1))Lean.lean $(CURDIR)/$(subst .,/,$(1))Lean.lean || { echo "$(subst .,/,$(1))Lean.lean differs from its emit: make gen-lean"; exit 1; }
+
+endef
+.PHONY: gen-lean gen-lean-check
+gen-lean: GEN_DO = cp
+gen-lean-check: GEN_DO = cmp
+gen-lean gen-lean-check:
 	rm -rf $(GEN_EMIT); mkdir -p $(GEN_EMIT)
-	# the emitter reads every importer's olean for its citations, and a generated module imports its program
-	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(GEN_PROGS) $(GEN_MODS)
-	rm -f $(foreach m,$(GEN_PROGS),$(CURDIR)/.lake/build/lib/lean/$(subst .,/,$(m)).trace)
-	REL_CALC_EMIT=$(GEN_EMIT) CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(GEN_PROGS)
-	for f in $(GEN_LEAN); do test -s $(GEN_EMIT)/$$f || { echo "emit wrote no $(GEN_EMIT)/$$f"; exit 1; }; done
-gen-lean: gen-emit
-	for f in $(GEN_LEAN); do cp $(GEN_EMIT)/$$f $(CURDIR)/$$f; done
-gen-lean-check: gen-emit
-	for f in $(GEN_LEAN); do cmp $(GEN_EMIT)/$$f $(CURDIR)/$$f; done
+	$(foreach m,$(GEN_PROGS),$(call gen_one,$(m)))
+	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(GEN_MODS)
+
