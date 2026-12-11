@@ -10,3 +10,8 @@ Done (branch worktree-agent-a36d1091a7b764110, merged master 01d2448):
   WalkTest Cylinder AllBy built; axiom sweep 653 twin theorems, no sorryAx.
 
 Left: rel_step swallows an unknown unfold ident under try (Rel/Core/Step.lean:74), proposed resolve-before-try.
+
+## After 4807150
+- 4670ca1-ish: LeanOut multi-program modules (FrameGroup emit); gen-lean-check rc=0.
+- rel_step resolves its names (Rel/Core/Step.lean `rel_names`); lake build RelCore RelKernel RelRun Rel rc=0.
+- Open: FrameLean printer gap (nulls, 132:42) before Frame/FrameGroup can join GEN_PROGS.

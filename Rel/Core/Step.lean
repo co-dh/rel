@@ -2,6 +2,7 @@ module
 
 public import Rel.Core.Relator
 public import Rel.Core.StepAttr
+public meta import Lean.Elab.Tactic.BuiltinTactic
 
 @[expose] public section
 
@@ -68,11 +69,22 @@ macro_rules
   | `(tactic| rel_unfold_at_step [$d:ident, $ds:ident,*] $h:ident) =>
     `(tactic| first | delta $d:ident at $h:ident | unfold $d:ident at $h:ident | rel_unfold_at_step [$ds,*] $h)
 
+open Lean Elab Tactic in
+/-- Fail at the first of `[ds,*]` that names no local, constant or simp set: `rel_step` reads them under `try`, where a
+    missing name is skipped and surfaces later as an unrelated mismatch. -/
+elab "rel_names" "[" ds:ident,* "]" : tactic => withMainContext do
+  for d in ds.getElems do
+    let x := d.getId
+    unless ((← getLCtx).findFromUserName? x).isSome || (← resolveGlobalName x).any (·.2.isEmpty) ||
+        (← Meta.getSimpExtension? x).isSome do
+      throwErrorAt d "rel_step: {x} is neither a local, a constant nor a simp set"
+
 /-- Unfold `[ds,*]` (`delta` to a fixpoint for defs, `simp only` for locals/lemmas), normalise with `rel_recip` and
     `rel_norm` on goal and `L`, and try `L` in `rel_step`'s fixed order (`def`/`rfl`, `law`, `conv`, `law·Z`, `conv·Z`,
     `Z·law`, `Z·conv`), each for `=` then `⊑`. -/
 macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
   `(tactic| (
+    rel_names [$ds,*]
     (try repeat rel_unfold_step [$ds,*])
     -- grouped: an empty `$[…]*` beside other items drops the items after it (`rel_step []` then closed nothing)
     ($[try simp only [$ds:ident]]*
