@@ -2908,15 +2908,29 @@ partial def spine (e : Lean.Expr) (xs : List Lean.Expr) : Lean.Expr × List Lean
   | some ``Rel.Lang.Tm.arg, #[_, _, _, _, f, x] => spine f (x :: xs)
   | _, _ => (e, xs)
 
-/-- The variables `k` of `c.den`'s right side `c.rel (ρ k P Q)…`, in the order the printed `c` (`defnTm`) takes them. -/
-def denKs (c : Name) : MetaM (List Nat) := do
+/-- The variables a `Tm` term `e` reads, in the order they occur, a call's body skipped (it numbers its own). -/
+partial def tmVars (e : Lean.Expr) : MetaM (List Nat) := do
+  if e.isAppOfArity ``Rel.Lang.Tm.var 3 then
+    let some k ← Meta.evalNat (e.getArg! 2) | throwError "LeanOut: variable index {e.getArg! 2}"
+    return [k]
+  if e.isAppOfArity ``Rel.Lang.Tm.call 7 then return []
+  match e with
+  | .app f a => return (← tmVars f) ++ (← tmVars a)
+  | .mdata _ b => tmVars b
+  | _ => return []
+
+/-- `c.den : ∀ … ρ, ⟦t⟧ρ = c.rel (ρ k P Q)…`: the variables `t` reads (`tmVars`), and the `k` in the order the printed
+    `c` (`defnTm`) takes them. -/
+def denKs (c : Name) : MetaM (List Nat × List Nat) := do
   Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
-    let some (_, _, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
+    let some (_, l, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
     let some ρ := xs.back? | throwError "LeanOut: {c}.den has no ρ"
-    (r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ).toList.mapM fun p => do
+    let some t := l.getAppArgs.back? | throwError "LeanOut: {c}.den: left side {l}"
+    let ks ← (r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ).toList.mapM fun p => do
       let #[k, _, _] := p.getAppArgs | throwError "LeanOut: {c}: parameter {p}"
       let some k ← Meta.evalNat k | throwError "LeanOut: {c}: parameter index {k}"
       pure k
+    return (← tmVars t, ks)
 
 /-- The Lean term of the `Tm` `e`, `vs` naming its variables: a builtin row the `Rel.Prog` word `Tm.den` reads it as
     (`Row.x` first: the row's meaning, where the word `x` takes a universe), a call of a definition of `defs` by its
@@ -2978,14 +2992,20 @@ partial def tm (id : String → String) (call : Name → Option (String × Name)
           let some k ← Meta.evalNat k | throwError "LeanOut: call variable {k}"
           pure k
         let some (s, k) := call c | return ← tm id call (ks.zip args) b
-        -- the arguments in the printed `k`'s parameter order (`c.den`'s), not the call's: an inlined caller's call
-        -- binds the callee's variables in its own order (`nulls` gave `filterBy` its universe last)
+        -- the arguments in the printed `k`'s parameter order (`k.den`'s), not the call's: a specialisation `c` numbers
+        -- its variables its own way (`nulls` gave `filterBy` its universe last), so its body `b`, read beside `k`'s,
+        -- says which of `k`'s variables each of `ks` is
+        if args.isEmpty then return s
         unless (← getEnv).contains (k ++ `den) do return s!"({" ".intercalate (s :: args)})"
-        -- `ks` number the called constant `c`'s variables (a specialisation's `Once.binds`), so its own `den` orders them
-        let ds ← denKs (if (← getEnv).contains (c ++ `den) then c else k)
-        let as ← ds.mapM fun j => match (ks.zip args).lookup j with
-          | some a => pure a
-          | none => throwError "LeanOut: the call of {c} (printed {k}) binds {ks}, its den takes {ds}"
+        -- first occurrences, as a body built at other objects may read a variable a different number of times (`≥`)
+        let (tv, ds) ← denKs k
+        let (tv, bv) := (tv.eraseDups, (← tmVars b).eraseDups)
+        let ren := bv.zip tv
+        unless bv.length == tv.length do
+          throwError "LeanOut: the call of {c} reads its variables as {bv}, the printed {k} as {tv}"
+        let as ← ds.mapM fun j => match (ks.zip args).find? (fun (x, _) => ren.lookup x == some j) with
+          | some (_, a) => pure a
+          | none => throwError "LeanOut: the call of {c} (printed {k}) binds {ks}, read as {ren}, its den takes {ds}"
         return s!"({" ".intercalate (s :: as)})"
       | _, _ => return no s!"node {f.getAppFn}"
     return if args.isEmpty then head else s!"({" ".intercalate (head :: args)})"
