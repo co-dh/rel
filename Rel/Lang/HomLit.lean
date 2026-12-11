@@ -138,17 +138,41 @@ simproc ↓ [rel_hom] relVLit (Rep.rep _) := fun e => do
   let pf := mkAppN (mkConst ``relV_lits) #[A, B, n, k, v, ks, vs, hk, hv, ps, ← mkEqRefl ps]
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
+/-- `uni U` unfolded inside a chain, as a den term states it: `(graph U.row)° ≫ (graph U.row ≫ Y)`. -/
+theorem uni_comp {A B : Obj} {m : USize} {U : Vals A m} {R : A ⟶ A} (h : uni U = R) (Y : A ⟶ B) :
+    (Core.Rel.graph (ValsB.row U))° ≫ (Core.Rel.graph (ValsB.row U) ≫ Y) = R ≫ Y := by
+  rw [← h, uni]; funext a b; apply propext
+  exact ⟨fun ⟨c, h1, d, h2, h3⟩ => ⟨d, ⟨c, h1, h2⟩, h3⟩, fun ⟨d, ⟨c, h1, h2⟩, h3⟩ => ⟨c, h1, d, h2, h3⟩⟩
+
+open Lean Meta in
+/-- `uni U = range lo hi` for the `i64` run `U = (Gen.atom .i64 n ws _).1` (`uni_range`), `range lo hi` the text the
+    emitter prints; none for any other `U`. -/
+def uniRangeOf (U : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
+  let_expr Prod.fst _ _ c := U | return none
+  let_expr Gen.atom t n l hw := c | return none
+  unless t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do return none
+  let some ws ← Embed.LeanOut.words n l | return none
+  let some s := Embed.LeanOut.run? ws | return none
+  let rhs ← elabText s (← mkAppM ``Hom #[mkConst ``Obj.long, mkConst ``Obj.long])
+  let_expr range lo hi := rhs | throwError "uniRangeOf: {s} elaborated to {rhs}, not `range lo hi`"
+  return some (rhs, ← decideArgs (mkApp5 (mkConst ``uni_range) n.appArg! l hw lo hi))
+
 open Lean Meta Simp in
-/-- A universe of an `i64` run `uni (Gen.atom .i64 n ws _).1` is the `range lo hi` the emitter prints (`uni_range`). -/
+/-- A universe of an `i64` run is the `range lo hi` the emitter prints, as `uni U` or unfolded in a chain. -/
 simproc ↓ [rel_hom] uniRange (uni _) := fun e => do
-  let_expr Prod.fst _ _ c := e.appArg! | return .continue
-  let_expr Gen.atom t n l hw := c | return .continue
-  unless t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do return .continue
-  let some ws ← Embed.LeanOut.words n l | return .continue
-  let some s := Embed.LeanOut.run? ws | return .continue
-  let rhs ← elabText s (← inferType e)
-  let_expr range lo hi := rhs | throwError "uniRange: {s} elaborated to {rhs}, not `range lo hi`"
-  let pf ← decideArgs (mkApp5 (mkConst ``uni_range) n.appArg! l hw lo hi)
+  let some (rhs, pf) ← uniRangeOf e.appArg! | return .continue
   return .done { expr := rhs, proof? := some pf }
+
+open Lean Meta Simp in
+/-- `uniRange` where a den term unfolded `uni U` inside a chain (`uni_comp`). -/
+simproc ↓ [rel_hom] uniRangeComp ((Core.Rel.graph _)° ≫ _) := fun e => do
+  let some (r, p) := (if e.getAppNumArgs ≥ 2 then some (e.getArg! (e.getAppNumArgs - 2), e.appArg!) else none) | return .continue
+  let some U := (do let g ← r.getAppArgs.back?; let f ← g.getAppArgs.back?; f.getAppArgs.back?) | return .continue
+  let some (_, h) ← uniRangeOf U | return .continue
+  let p' := if p.getAppNumArgs ≥ 2 then p.getArg! (p.getAppNumArgs - 2) else p
+  let pf ← if ← isDefEq p (r.appArg!) then pure h else
+    if ← isDefEq p' r.appArg! then mkAppM ``uni_comp #[h, p.appArg!] else return .continue
+  let rhs := (← inferType pf).appArg!
+  return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 end Rel.Prog
