@@ -118,8 +118,6 @@ rel_program prelude where
     theorem idComm(R : A ⟶ B) : R 𝟙 = 𝟙 R by Rel.Lang.Tm.idComm_den
     theorem meetOfLe(R : A ⟶ B, S : A ⟶ B) if R ⊑ S then R ∩ S = R by Rel.Lang.Tm.meet_of_le_den
     theorem domLeId(R : A ⟶ B) : dom(R) ⊑ 𝟙 by Rel.Lang.Tm.dom_le_id_den
-    lean theorem domLeId' {A B : Obj} (R : _root_.Rel A.El B.El) : dom R ≤ 𝟙 A.El :=
-      fun _ _ ⟨_, ⟨h1, _⟩, h2⟩ => h1.trans h2.symm
     theorem domDef(R : A ⟶ B) : dom(R) = 𝟙 ∩ (R R°) by Rel.Lang.Tm.dom_eq_den
     -- kept: `emitPatches` rewrites `prelude.dom.rel` by it while Source elaborates, before `preludeLean` (which imports
     -- Source) exists; the generated `domDef` states `Prog.dom`, which is this meet form by definition
@@ -127,115 +125,22 @@ rel_program prelude where
       Core.Rel.ext fun a b => ⟨fun ⟨⟨_, y⟩, ⟨h1, hr⟩, h2⟩ => by subst h1 h2; exact ⟨rfl, y, hr, hr⟩,
         fun ⟨e, c, hr, _⟩ => ⟨(a, c), ⟨rfl, hr⟩, e.symm⟩⟩
     theorem domLeRecip(R : A ⟶ B) : dom(R) ⊑ R R° by Rel.Lang.Tm.dom_le_recip_den
-    lean theorem domLeRecip' {A B : Obj} (R : _root_.Rel A.El B.El) : dom R ≤ R ≫ R° :=
-      (domDef' R).le.trans inf_le_right
     theorem domComp(R : A ⟶ B, S : B ⟶ C) : dom(R S) ⊑ dom(R) by Rel.Lang.Tm.dom_comp_le_den
-    lean theorem domComp' {A B C : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El C.El) : dom (R ≫ S) ≤ dom R :=
-      fun _ _ ⟨p, ⟨h1, c, hr, _⟩, h2⟩ => ⟨(p.1, c), ⟨h1, hr⟩, h2⟩
     theorem entireOfIdLe(R : A ⟶ A) if 𝟙 ⊑ R then dom(R) = 𝟙 by Rel.Lang.Tm.entire_of_id_le_den
     theorem domCompDom(R : A ⟶ B, S : B ⟶ C) : dom(R S) = dom(R dom(S)) by Rel.Lang.Tm.dom_comp_dom_den
     theorem absorption(S : A ⟶ B, R : B ⟶ C) if dom(Λ(S)) = 𝟙 then (𝟙÷∋)E(S)E(R) = (𝟙÷∋)E(S R) by Rel.Lang.Tm.setAbsorption_den
-    lean theorem absorption' {A B C : Obj} (S : _root_.Rel A.El B.El) (R : _root_.Rel B.El C.El)
-        (h : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
-        (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫
-            (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ R) ≫ Rel.Lang.elemsDen°) =
-          Rel.Lang.lamDen (S ≫ R) ≫ Rel.Lang.elemsDen° := Core.Rel.ext fun a t => by
-      obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) a a := by rw [h]
-      have hs' := (Rel.Lang.lamSet_iff _ _ _).1 hs
-      rw [Rel.Lang.lamSet_iff]
-      constructor
-      · rintro ⟨u, hu, ht⟩ c
-        rw [Rel.Lang.lamSet_iff] at hu ht
-        exact (ht c).trans (exists_congr fun b => and_congr_left fun _ => (Rel.Lang.elemsDen_memDen u b).trans (hu b))
-      · intro ht
-        exact ⟨s, hs, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (ht c).trans (exists_congr fun b => and_congr_left fun _ =>
-          ((Rel.Lang.elemsDen_memDen s b).trans (hs' b)).symm)⟩
     theorem lamEps(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then Λ(R) ∋ = R by Rel.Lang.Tm.lam_eps_eq_den
-    -- `Λ` into sets is `lamDen R ≫ elemsDen°` and `∋` on sets `elemsDen ≫ memDen`, as the generated `.rel` bodies spell them
-    lean theorem lamEps' {A B : Obj} (R : _root_.Rel A.El B.El) (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
-        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R :=
-      Core.Rel.ext fun a b => by
-        constructor
-        · rintro ⟨s, ⟨l, hl, rfl⟩, hm⟩
-          exact (((Rel.Lang.lamDen_iff R a _).1 hl).2 b).1 ((Rel.Lang.elemsDen_memDen s b).1 hm)
-        · intro hr
-          obtain ⟨⟨_, s⟩, ⟨_, l, hl, rfl⟩, _⟩ : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) a a := by rw [h]
-          exact ⟨s, ⟨_, hl, rfl⟩, (Rel.Lang.elemsDen_memDen s b).2 ((((Rel.Lang.lamDen_iff R a _).1 hl).2 b).2 hr)⟩
     theorem lamIdDom : dom(Λ(𝟙)) = 𝟙 by Rel.Lang.Tm.dom_lam_id_den
-    lean theorem lamIdDom' {A : Obj} : dom (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°) = 𝟙 A.El :=
-      le_antisymm (domLeId' _) fun a _ e => ⟨(a, A.setOf [a] (List.pairwise_singleton _ _)),
-        ⟨rfl, _, (Rel.Lang.lamDen_iff _ _ _).2 ⟨Obj.set_sorted _, fun c => by simp [Obj.setOf, eq_comm]⟩, rfl⟩, e.symm⟩
     theorem lamMemDom : dom(Λ(elems ∋)) = 𝟙 by Rel.Lang.Tm.setLamMemDom_den
     theorem lamCompDom(R : A ⟶ B, S : B ⟶ C) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then dom(Λ(R S)) = 𝟙 by Rel.Lang.Tm.setLamTotalComp_den
     theorem lamUnion(R : A ⟶ B, S : A ⟶ B) if dom(Λ(R)) = 𝟙, dom(Λ(S)) = 𝟙 then Λ(R ∪ S) = ⟨Λ(R), Λ(S)⟩ cup by Rel.Lang.Tm.lam_union_den
-    lean theorem lamUnion' {A B : Obj} (R S : _root_.Rel A.El B.El)
-        (hR : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El)
-        (hS : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
-        Rel.Lang.lamDen (R ⊔ S) ≫ Rel.Lang.elemsDen° =
-          Core.Rel.rpair (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫ cup (X0 := B) :=
-      Core.Rel.ext fun a t => by
-        obtain ⟨⟨_, s1⟩, ⟨_, h1⟩, _⟩ : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) a a := by rw [hR]
-        obtain ⟨⟨_, s2⟩, ⟨_, h2⟩, _⟩ : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) a a := by rw [hS]
-        have hc (p : (Obj.set B).El × (Obj.set B).El) (t : (Obj.set B).El) :
-            cup (X0 := B) p t ↔ ∀ b, b ∈ t.1 ↔ b ∈ p.1.1 ++ p.2.1 :=
-          ⟨by rintro ⟨⟨_, _⟩, ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, _, rfl, ht⟩; exact (Rel.Lang.lamSet_iff _ _ _).1 ht,
-           fun h => ⟨(p.1.1, p.2.1), ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, _, rfl, (Rel.Lang.lamSet_iff _ _ _).2 h⟩⟩
-        rw [Rel.Lang.lamSet_iff]
-        constructor
-        · intro ht
-          refine ⟨(s1, s2), ⟨h1, h2⟩, (hc _ _).2 fun b => (ht b).trans ?_⟩
-          rw [List.mem_append, (Rel.Lang.lamSet_iff _ _ _).1 h1, (Rel.Lang.lamSet_iff _ _ _).1 h2]; exact Iff.rfl
-        · rintro ⟨⟨u1, u2⟩, ⟨g1, g2⟩, hu⟩ b
-          rw [(hc _ t).1 hu b, List.mem_append, (Rel.Lang.lamSet_iff _ _ _).1 g1, (Rel.Lang.lamSet_iff _ _ _).1 g2]
-          exact Iff.rfl
     theorem Eunion(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then E(R) = E((𝟙÷∋)E(R))E(∋) by Rel.Lang.Tm.setEunion_den
-    lean theorem Eunion' {A B : Obj} (R : _root_.Rel A.El B.El) (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
-        Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ R) ≫ Rel.Lang.elemsDen° =
-          (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°)) ≫
-              Rel.Lang.elemsDen°) ≫
-            (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen)) ≫
-              Rel.Lang.elemsDen°) :=
-      Core.Rel.ext fun xs t => by
-        have total a : ∃ g, (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) a g := by
-          obtain ⟨⟨_, g⟩, ⟨_, hg⟩, _⟩ : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) a a := by rw [h]
-          exact ⟨g, hg⟩
-        choose image him using total
-        have hm a := (Rel.Lang.lamSet_iff _ _ _).1 (him a)
-        obtain ⟨u, hu⟩ := Rel.Lang.set_of_list (B := .set B) (xs.1.map image)
-        have members (g : (Obj.set B).El) :
-            g ∈ u.1 ↔ ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°)) xs g := by
-          rw [hu, List.mem_map]
-          exact exists_congr fun a => and_congr (Rel.Lang.elemsDen_memDen xs a).symm
-            ⟨fun e => e ▸ him a, fun hg => Rel.Lang.set_ext.2 fun b => (hm a b).trans ((Rel.Lang.lamSet_iff _ _ _).1 hg b).symm⟩
-        rw [Rel.Lang.lamSet_iff]
-        constructor
-        · intro ht
-          refine ⟨u, (Rel.Lang.lamSet_iff _ _ _).2 members, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (ht c).trans ⟨?_, ?_⟩⟩
-          · rintro ⟨a, ha, hr⟩
-            exact ⟨image a, (Rel.Lang.elemsDen_memDen u _).2 ((members _).2 ⟨a, ha, him a⟩),
-              (Rel.Lang.elemsDen_memDen _ c).2 ((hm a c).2 hr)⟩
-          · rintro ⟨g, hg, hc⟩
-            obtain ⟨a, ha, hr⟩ := (members g).1 ((Rel.Lang.elemsDen_memDen u g).1 hg)
-            exact ⟨a, ha, ((Rel.Lang.lamSet_iff _ _ _).1 hr c).1 ((Rel.Lang.elemsDen_memDen g c).1 hc)⟩
-        · rintro ⟨v, hv, ht⟩ c
-          rw [Rel.Lang.lamSet_iff] at hv ht
-          refine (ht c).trans ⟨?_, ?_⟩
-          · rintro ⟨g, hg, hc⟩
-            obtain ⟨a, ha, hr⟩ := (hv g).1 ((Rel.Lang.elemsDen_memDen v g).1 hg)
-            exact ⟨a, ha, ((Rel.Lang.lamSet_iff _ _ _).1 hr c).1 ((Rel.Lang.elemsDen_memDen g c).1 hc)⟩
-          · rintro ⟨a, ha, hr⟩
-            exact ⟨image a, (Rel.Lang.elemsDen_memDen v _).2 ((hv _).2 ⟨a, ha, him a⟩),
-              (Rel.Lang.elemsDen_memDen _ c).2 ((hm a c).2 hr)⟩
     theorem Ecomp(R : A ⟶ B, S : B ⟶ C) if dom(E(R)) = 𝟙 then E(R S) = E(R)E(S) by Rel.Lang.Tm.setEcomp_den
     theorem estMap(f : A ⟶ B, R : B ⟶ B) if f°f ⊑ 𝟙 then (𝟙÷∋)E(f) elems est(R) = f by Rel.Lang.Tm.estMap_den
     theorem permConv : perm° = perm by Rel.Lang.Tm.permConv_den
     theorem starLinear(R : A ⟶ A, S : A ⟶ B) : μX : S ∪ (R X) = star(R) S by Rel.Lang.Tm.starLinear_den  -- a linear recursion is star(R) on S
     theorem starFix(R : A ⟶ A) : 𝟙 ∪ (R star(R)) = star(R) by Rel.Lang.Tm.starFix_den  -- the fixed point of star's body (Core.Rel.mu_fix)
     theorem starLePrefixed(R : A ⟶ A, X : A ⟶ A) if 𝟙 ∪ (R X) ⊑ X then star(R) ⊑ X by Rel.Lang.Tm.starLePrefixed_den  -- least prefixed point (Core.Rel.mu_le)
-    lean theorem starFix' {A : Obj} (U R : _root_.Rel A.El A.El) :
-        U ≫ (𝟙 A.El ⊔ R ≫ prelude.star.rel U R) = prelude.star.rel U R := by
-      delta prelude.star.rel
-      exact Core.Rel.mu_fix fun X Y h => Core.Rel.comp_mono le_rfl (sup_le_sup_left (Core.Rel.comp_mono le_rfl h) _)
     theorem leAntisymm(R : A ⟶ B, S : A ⟶ B) if R ⊑ S, S ⊑ R then R = S by Rel.Lang.Tm.leAntisymm_den  -- an `=` row whose proof is two `⊑` rows
     theorem foldUP(e : 1 ⟶ B, S : B×A ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (snoc°(X×𝟙)S) then X = ⦇e, S⦈ by Rel.Lang.Tm.foldUP_den  -- B&dM (5.12): the left fold's universal property
     theorem foldrUP(e : 1 ⟶ B, S : A×B ⟶ B, X : [A] ⟶ B) if X = nil°e ∪ (cons°(𝟙×X)S) then X = ⦇e, S⦈ʳ by Rel.Lang.Tm.foldrUP_den  -- B&dM (5.12): the right fold's universal property

@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Prelude.SourceLean
 import Rel.Lang.Laws.AopS2_40
 
 /-! # Power-allegory laws of freyd §2.4 (`Freyd/S2_40.lean`), in Rel
@@ -31,7 +32,7 @@ rel_program aopS2_40 where
         ((Rel.Lang.lamSet_iff R a s).1 h1 b).trans ((Rel.Lang.lamSet_iff R a t).1 h2 b).symm
     lean theorem lamEpsEq' {A B : Obj} (R : _root_.Rel A.El B.El)
         (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
-        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := lamEps' R h
+        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := preludeLean.lamEps R ((_root_.Rel.Lang.dom_pair _).symm.trans h)
     lean theorem singletonMapMonic' {A : Obj} :
         (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°)° ≤ 𝟙 A.El :=
       fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm

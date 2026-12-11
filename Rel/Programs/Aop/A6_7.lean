@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Prelude.SourceLean
 import Rel.Programs.Aop.S2_30
 import Rel.Lang.Laws.AopS2_30
 import Rel.Lang.Laws.AopA6_7
@@ -90,10 +91,9 @@ rel_program aopA6_7 where
         Rel.Lang.lamDen (prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen° =
           Core.Rel.rpair (Rel.Lang.lamDen (𝟙 A.El) ≫ Rel.Lang.elemsDen°)
             (Rel.Lang.lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ Rel.Lang.elemsDen°) ≫ prelude.cup.rel (X0 := A) := by
-      have hf := prelude.starFix' (𝟙 A.El) R
-      rw [Relation.eq_comp] at hf
+      have hf : 𝟙 A.El ⊔ R ≫ prelude.star.rel (𝟙 A.El) R = prelude.star.rel (𝟙 A.El) R := by simpa only [rel_den, rel_hom] using preludeLean.starFix R
       conv_lhs => rw [← hf]
-      exact prelude.lamUnion' _ _ ((Rel.Lang.lamSet_dom _).2 fun a => ⟨[a], fun c (e : a = c) => e ▸ List.mem_singleton_self a⟩) h
+      simpa only [rel_den, rel_hom] using preludeLean.lamUnion _ _ ((_root_.Rel.Lang.dom_pair _).symm.trans ((Rel.Lang.lamSet_dom _).2 fun a => ⟨[a], fun c (e : a = c) => e ▸ List.mem_singleton_self a⟩)) ((_root_.Rel.Lang.dom_pair _).symm.trans h)
 -- not ported: star_simulation_by_fusion (Freyd.Alg.star_simulation_by_fusion, 10-appendix.typ:471): the statement is `starSimulation`'s, proved there by fusion instead
 -- not ported: star_div_prefixed (Freyd.Alg.star_div_prefixed, 06-recursive.typ:515): a step of freyd's division proof of `starTrans`; `starTrans` is proved directly
 end Rel.Programs

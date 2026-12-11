@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude
+import Rel.Programs.Prelude.SourceLean
 import Rel.Lang.Laws.AopA4_6
 
 /-! # Laws of freyd §4.6 (`AOP/A4_6.lean`), in Rel (laws: `Rel/Lang/Laws/AopA4_6.lean`)
@@ -18,7 +19,7 @@ rel_program aopA4_6 where
       R
     lean theorem lamCompEps' {A B : Obj} (R : _root_.Rel A.El B.El)
         (h : dom (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
-        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := lamEps' R h
+        (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) = R := preludeLean.lamEps R ((_root_.Rel.Lang.dom_pair _).symm.trans h)
     theorem lamFusion(f : D ⟶ A, R : A ⟶ B) if dom(f) = 𝟙, f°f ⊑ 𝟙 then Λ(f R) = f Λ(R) by Rel.Lang.Tm.lam_fusion_den  -- Freyd.Alg.Λ_fusion, 00-laws.typ:394 / 05-datatypes.typ:512
     lean theorem lamFusion' {A B D : Obj} (f : _root_.Rel D.El A.El) (R : _root_.Rel A.El B.El) (hf : dom f = 𝟙 D.El)
         (hs : f° ≫ f ≤ 𝟙 A.El) :
@@ -44,7 +45,7 @@ rel_program aopA4_6 where
         (h : dom (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) = 𝟙 A.El) :
         (Rel.Lang.lamDen S ≫ Rel.Lang.elemsDen°) ≫
             (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ R) ≫ Rel.Lang.elemsDen°) =
-          Rel.Lang.lamDen (S ≫ R) ≫ Rel.Lang.elemsDen° := absorption' S R h
+          Rel.Lang.lamDen (S ≫ R) ≫ Rel.Lang.elemsDen° := preludeLean.absorption S R ((_root_.Rel.Lang.dom_pair _).symm.trans h)
     -- Freyd.Alg.existsImage_eq_Λ_bigUnion, 00-laws.typ:418 (the prelude's `Eunion`)
     theorem existsImageEqLamBigUnion(R : A ⟶ B) if dom(Λ(R)) = 𝟙 then E(R) = E(Λ(R)) E(∋) := calc
       E(R)
@@ -56,7 +57,7 @@ rel_program aopA4_6 where
           (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ (Rel.Lang.lamDen R ≫ Rel.Lang.elemsDen°)) ≫
               Rel.Lang.elemsDen°) ≫
             (Rel.Lang.lamDen ((Rel.Lang.elemsDen ≫ Rel.Lang.memDen) ≫ (Rel.Lang.elemsDen ≫ Rel.Lang.memDen)) ≫
-              Rel.Lang.elemsDen°) := Eunion' R h
+              Rel.Lang.elemsDen°) := preludeLean.Eunion R ((_root_.Rel.Lang.dom_pair _).symm.trans h)
     theorem singletonMapNatural(f : A ⟶ B) if dom(f) = 𝟙, f°f ⊑ 𝟙 then f Λ(𝟙) = Λ(f) by Rel.Lang.Tm.singleton_natural_den  -- Freyd.Alg.singletonMap_natural, 00-laws.typ:395 (`Λ(𝟙) E(f)` is fused to `Λ(f)` by the elaborator)
     lean theorem singletonMapNatural' {A B : Obj} (f : _root_.Rel A.El B.El) (hf : dom f = 𝟙 A.El)
         (hs : f° ≫ f ≤ 𝟙 B.El) :
