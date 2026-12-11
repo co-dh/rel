@@ -1,4 +1,4 @@
-import Rel.Lang.HomPrelude
+import Rel.Lang.RelCompile
 
 /-! Shortest paths on a cylinder (B&dM §7.4) as plain Lean declarations (`doc/rel-lean-subset.zh.typ`): the pilot
     beside `Rel.Programs.CylinderList`. A column is `N A`, the candidate moves of one a set `P (N A)`. -/
@@ -143,5 +143,10 @@ local notation "ℕ" => M.«ℕ»
 -- group B: lines 194-256 of `Rel.Programs.CylinderList` (lpComp … pAl)
 
 -- group C: lines 259-323 of `Rel.Programs.CylinderList` (stepLax … cylLaws)
+
+-- the program above run as `rel_program` runs (option V), in the scope the `.rel` program read its words in
+open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopS2_10 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2
+  Rel.Programs.aopA5_7 in
+#rel_compile run
 
 end Rel.Programs.cylinderListLean
