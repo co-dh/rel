@@ -17,6 +17,8 @@ public import Rel.Lang.Laws.EstMap
 public import Rel.Lang.Laws.FoldUP
 public import Rel.Lang.Laws.PermConv
 public import Rel.Lang.Laws.StarLinear
+-- `emitPatches` (`REL_CALC_EMIT`) normalises by the `rel_norm` simp set
+import Rel.Core.Step
 @[expose] public section
 /-! # The prelude: definitions every program sees (`rel_program … after prelude`), elaborated before it. A program
     that defines one of these names again gets "already defined … in the prelude". -/
