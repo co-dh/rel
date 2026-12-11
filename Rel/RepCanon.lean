@@ -143,14 +143,14 @@ theorem colConst_u1 {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .ok e
     refine Array.ext (by simp) fun j _ _ => ?_
     simp
   rw [hu, Array.getElem?_map, he, Array.getElem?_replicate, if_pos hi]; rfl
-/-- **`colMap op n a b t s pre post` at any answer type `t`** is `wordsFoR` of its own words, so two calls writing the
-same words answer the same `Enc` (`colMap_const_eq`); both arguments hold `n` words read at `s`, and word `i` of the
+/-- **`colMap op n a b t s pre post` at any answer type `t`** is `wordsFoR` of its own words at a step `S` they fit
+(`kscanStep`); both arguments hold `n` words read at `s`, and word `i` of the
 answer is `chain post` of `op` of `a`'s and `b`'s words `i` through `chain pre`, a boolean answer's cut to its bit. -/
 theorem colMap_enc {op : Op} {t s : QAtomicType} {n : USize} {a b o : Enc} {pre post : List (Op × UInt64)}
     (h : colMap op n a b t s pre post = .ok o)
     (hs : kscanStream op [(n, a), (n, b)] pre post = false := by lockstep) (hn : op ≠ .null := by decide)
     (hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, b)], hasNul p.2 = false := by nulfree) :
-    o = wordsFoR (raw .i64 n o) ∧ (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
+    (∃ S, StepFits (raw .i64 n o) .empty S ∧ o = wordsFoR (raw .i64 n o) .empty S) ∧ (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
       ∃ x y v w, chain pre ((raw s n a)[i]?.getD 0) = .ok x ∧ chain pre ((raw s n b)[i]?.getD 0) = .ok y ∧
         op.eval x y = .ok v ∧ chain post v = .ok w ∧ (raw .i64 n o)[i]? = some (if t = .u1 then w % 2 else w) := by
   unfold colMap at h
@@ -182,15 +182,20 @@ theorem colMap_enc {op : Op} {t s : QAtomicType} {n : USize} {a b o : Enc} {pre 
   rename_i nl hnl
   simp only [Except.ok.injEq] at hr
   subst hns
-  have ho : r.1 = wordsFoR (out.map fun v => if t = .u1 then v % 2 else v) := by
-    rw [← hr]; first | rfl | simp [wordsFoR]
+  have hfit := fun ws => kscanStep_fits (t := t) (seg := none) hc ws .empty
+  simp only [ite_self] at hfit
+  have ho : r.1 = wordsFoR (out.map fun v => if t = .u1 then v % 2 else v) .empty
+      (kscanStep op t none [(n, a), (n, b)] pre post [ca, cb] (out.map fun v => if t = .u1 then v % 2 else v)) := by
+    rw [← hr]; simp
   rw [ho]; clear ho hr
   obtain ⟨hos, hrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
-  refine ⟨by rw [(wordsFoR_closed _ hW.symm).2.1], ha, hb, ?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm).2.1]
+  refine ⟨⟨kscanStep op t none [(n, a), (n, b)] pre post [ca, cb] (out.map fun v => if t = .u1 then v % 2 else v),
+    by rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]; exact hfit _, by rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]⟩,
+    ha, hb, ?_, fun i hi => ?_⟩
+  · rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind,

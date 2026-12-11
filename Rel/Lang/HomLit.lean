@@ -1,6 +1,7 @@
 import Rel.Lang.Hom
 import Rel.Lang.DfnLaw
 import Rel.Run.Lang.Embed
+import Rel.Lang.PreludeBridge
 
 /-! A literal of a body as the term the emitter prints for it (`Embed.LeanOut`): a table `Gen.relV` whose columns are
     literal words is the join of its one-pair literals `{(k, v), …}`. The rule `relVLit` is a simproc in `rel_hom`,
@@ -142,7 +143,8 @@ simproc ↓ [rel_hom] relVLit (Rep.rep _) := fun e => do
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 /-- `uni U` unfolded inside a chain, as a den term states it: `(graph U.row)° ≫ (graph U.row ≫ Y)`. -/
-theorem uni_comp {A B : Obj} {m : USize} {U : Vals A m} {R : A ⟶ A} (h : uni U = R) (Y : A ⟶ B) :
+-- `Y` a plain relation: the den term's codomain is a Lean type, and no `Obj` `B` is read back from `B.El`
+theorem uni_comp {A : Obj} {β : Type} {m : USize} {U : Vals A m} {R : A ⟶ A} (h : uni U = R) (Y : A.El → β → Prop) :
     (Core.Rel.graph (ValsB.row U))° ≫ (Core.Rel.graph (ValsB.row U) ≫ Y) = R ≫ Y := by
   rw [← h, uni]; funext a b; apply propext
   exact ⟨fun ⟨c, h1, d, h2, h3⟩ => ⟨d, ⟨c, h1, h2⟩, h3⟩, fun ⟨d, ⟨c, h1, h2⟩, h3⟩ => ⟨c, h1, d, h2, h3⟩⟩
@@ -177,5 +179,22 @@ simproc ↓ [rel_hom] uniRangeComp ((Core.Rel.graph _)° ≫ _) := fun e => do
     if ← isDefEq p' r.appArg! then mkAppM ``uni_comp #[h, p.appArg!] else return .continue
   let rhs := (← inferType pf).appArg!
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
+
+open Lean Meta Simp in
+/-- `ordRelDen_prelude` where the atom is integer-stored, decided on the atom: a certificate's fused `≤`/`<` row
+    meets the printed prelude text; a float atom keeps the row (its `ltAt` is IEEE's, not the prelude's). -/
+simproc ↓ [rel_hom] ordRelPrelude (Lang.ordRelDen _ _ _) := fun e => do
+  let #[s, A, U] := e.getAppArgs | return .continue
+  -- `whnfR`: a printed row names the atom by its reducible alias (`Obj.long`)
+  let_expr Obj.atom t := (← whnfR A) | return .continue
+  let hi ← mkEq (mkApp (mkConst ``QAtomicType.intOrd) t) (mkConst ``Bool.true)
+  unless (← whnfD (← mkDecide hi)).isConstOf ``Bool.true do return .continue
+  let some b := (if s.isConstOf ``Bool.true then some 3 else if s.isConstOf ``Bool.false then some 4 else none) | return .continue
+  let law := mkApp3 (mkConst ``Lang.ordRelDen_prelude) t s (← mkDecideProof hi)
+  -- the law's `if s` taken at the literal `s` before `U` enters: `simp only` with `rel_hom` does not decide `false = true`
+  let .forallE _ _ ty _ ← inferType law | throwError "ordRelPrelude: {law} is no function of U"
+  let rhs := (ty.replace fun x => if x.isAppOfArity ``ite 5 then x.getAppArgs[b]? else none).instantiate1 U |>.appArg!
+  let pf := mkApp law U
+  return .visit { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 end Rel.Prog

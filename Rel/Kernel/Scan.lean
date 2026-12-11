@@ -108,6 +108,40 @@ def kscanCols (op : Op) (s : QAtomicType) (n : USize) (es : List (USize × Enc))
 noncomputable def endRows (g a : Array UInt64) : Array UInt64 :=
   ((List.range a.size).filter fun i => i + 1 = a.size ∨ g[i + 1]?.getD 0 ≠ 0).toArray.map fun i => a[i]?.getD 0
 
+/-- The factor `c` of a step that is `x ↦ c·x + d` on every word: `x ↦ o.eval k x` (`acc = false`) or
+`a ↦ o.eval a k` (`acc = true`); none where the step is not affine with a factor known from `k` alone. -/
+def Op.factor : Op → Bool → UInt64 → Option Int
+  | .add, _, _ | .sub, true, _ | .first, true, _ | .last, false, _ => some 1
+  | .sub, false, _ | .neg, false, _ => some (-1)
+  | .mul, _, k => some k.toInt64.toInt
+  | _, _, _ => none
+
+/-- **The answer's step** (`doc/for-step-decode`, owner decision N): a map `x ↦ c·x + d` of one source at step `s`,
+`c ≥ 1`, answers at step `c·s`, so its residuals are the source's and only the metadata moves. The source is operand 0
+where operand 1 is one word (after `pre`), else operand 1 where operand 0 is; `c` is the product of `Op.factor` over
+`pre`, the op and `post`. The step holds only where every word of a `2 ^ lgEnc`-row block is the block's first plus a
+multiple of it (what `Coc.encode` reads back whole), no row is null and the answer is no boolean; 1 elsewhere. -/
+def kscanStep (op : Op) (t : QAtomicType) (seg : Option Enc) (es : List (USize × Enc)) (pre post : List (Op × UInt64))
+    (cols : List (Array UInt64)) (ws : Array UInt64) : UInt64 :=
+  let chainF := fun c : List (Op × UInt64) => c.foldlM (fun a p => (a * ·) <$> p.1.factor false p.2) (1 : Int)
+  let one := fun a : Array UInt64 => a.all (· == a[0]?.getD 0)
+  let src : Option (Nat × Int) := match cols with
+    | [_] => some (0, 1)
+    | [a, b] => if one b then (0, ·) <$> op.factor true (b[0]?.getD 0)
+      else if one a then (1, ·) <$> op.factor false (a[0]?.getD 0) else none
+    | _ => none
+  let stepOf := fun e : Enc => match e with | .foR md _ => (Column.stepAt md).toNat | _ => 1
+  let B := 2 ^ Column.lgEnc
+  let dc := fun S : Int => (List.range ws.size).all fun j =>
+    ((ws[j]?.getD 0).toInt64.toInt - (ws[j / B * B]?.getD 0).toInt64.toInt) % S == 0
+  match src, chainF pre, chainF post with
+  | some (i, f), some p, some q =>
+    let c := p * f * q
+    let S := c * stepOf ((es[i]?.map (·.2)).getD (.foR .empty .empty))
+    if seg.isNone && !kscanStream op es pre post && (nulFillOf op es).isNone && t != .u1 && 1 ≤ c && 2 ≤ S &&
+      S < 2 ^ 63 && dc S then S.toNat.toUInt64 else 1
+  | _, _, _ => 1
+
 /-- **The scan primitive** (design §4, `raw_kscan`): the segmented prefix fold of `op` over the `n` rows of `es`, read
 at `s`. Each source is a count `nⱼ` of rows and a column (`kscanCols`: all `n` but in a stream). `seg`, read as booleans, marks the rows that start a segment (`none`: every row does); the first column of
 `es` is the seed a segment starts from and the others are folded into each row. So a map is every row a segment
@@ -150,6 +184,7 @@ def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Op
     | none => .error "kscan: the answer type has no fixed width"
     | some w =>
       let ws := (rv (keep out)).map fun v => if t = .u1 then v % 2 else v
+      let S := kscanStep op t seg es pre post (seed :: xs) ws
       -- the flags go through the fold as the seed's words do, a carried row keeping its flag
       -- and fold as the op orders null (`Op.nulFold`: `and`/`or`), `first` where the op has no order
       let nl ← (List.range n.toNat).foldlM (kscanRow (op.nulFold.elim .first (·.1)) (rv g) (rv (ns.headD #[]))
@@ -159,7 +194,7 @@ def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Op
       let fin := out.back?.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))
       -- a flag, as a nullable answer with no null has the empty `nul` of one that is not nullable
       match noMin with
-      | false => pure (wordsFoR ws nul, fin)
-      | true => (·, fin) <$> wordsOpt "kscan" ws nul
+      | false => pure (wordsFoR ws nul S, fin)
+      | true => (·, fin) <$> wordsOpt "kscan" ws nul S
 
 end Rel.Kernel
