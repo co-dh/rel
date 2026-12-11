@@ -1,4 +1,5 @@
 import Rel.Lang.Laws.Relator
+import Rel.Lang.RelAttr
 
 /-! The notation of a Rel program written as plain Lean declarations (`doc/rel-lean-subset.zh.typ` §2, §3): a
     relation is typed at its objects, `A ⟶ B`, never at the whnf of their `El`, so Lean infers the middle object of
@@ -7,15 +8,15 @@ import Rel.Lang.Laws.Relator
 namespace Rel
 
 /-- The list object `[A]`; the relator `Prog.L` is its action on relations, chosen by the argument's type. -/
-abbrev Obj.L (A : Obj) : Obj := A.arr
+@[rel law] abbrev Obj.L (A : Obj) : Obj := A.arr
 /-- The power object `P(A)`. -/
-abbrev Obj.P (A : Obj) : Obj := A.set
+@[rel law] abbrev Obj.P (A : Obj) : Obj := A.set
 
 namespace Prog
 open Rel.Lang
 
 /-- `A ⟶ B`: a relation between the elements of two objects. -/
-abbrev Hom (A B : Obj) := _root_.Rel A.El B.El
+@[rel law] abbrev Hom (A B : Obj) := _root_.Rel A.El B.El
 
 -- beside Mathlib's `Quiver.Hom`: at `A B : Obj` there is no `Quiver Obj`, so the overload resolves here
 scoped infixr:10 " ⟶ " => Hom
@@ -28,23 +29,25 @@ scoped instance : Add Obj := ⟨Obj.sum⟩
 
 variable {A B C D : Obj}
 
-def dom (R : A ⟶ B) : A ⟶ A := 𝟙 ⊓ R ≫ R°
-def ran (R : A ⟶ B) : B ⟶ B := 𝟙 ⊓ R° ≫ R
-def elems : A.P ⟶ A.L := elemsDen
-def Λ (R : A ⟶ B) : A ⟶ B.P := lamDen R ≫ elemsDen°
-def L (S : A ⟶ B) : A.L ⟶ B.L := listRelator.map S
-def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
-def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
-def prod (R : A ⟶ C) (S : B ⟶ D) : A × B ⟶ C × D := Core.Rel.rprodMap R S
-def π₁ : A × B ⟶ A := Core.Rel.graph Prod.fst
-def π₂ : A × B ⟶ B := Core.Rel.graph Prod.snd
-def inl : A ⟶ A + B := Core.Rel.inl
-def inr : B ⟶ A + B := Core.Rel.inr
+@[rel law] def dom (R : A ⟶ B) : A ⟶ A := 𝟙 ⊓ R ≫ R°
+@[rel law] def ran (R : A ⟶ B) : B ⟶ B := 𝟙 ⊓ R° ≫ R
+@[rel law] def elems : A.P ⟶ A.L := elemsDen
+@[rel law] def Λ (R : A ⟶ B) : A ⟶ B.P := lamDen R ≫ elemsDen°
+@[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := listRelator.map S
+@[rel law] def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
+@[rel law] def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
+@[rel law] def prod (R : A ⟶ C) (S : B ⟶ D) : A × B ⟶ C × D := Core.Rel.rprodMap R S
+@[rel law] def π₁ : A × B ⟶ A := Core.Rel.graph Prod.fst
+@[rel law] def π₂ : A × B ⟶ B := Core.Rel.graph Prod.snd
+@[rel law] def inl : A ⟶ A + B := Core.Rel.inl
+@[rel law] def inr : B ⟶ A + B := Core.Rel.inr
 
 scoped notation "∋" => memDen
 scoped notation "⟨" R ", " S "⟩" => pair R S
 scoped notation "[" R ", " S "]" => junc R S
 scoped infixr:35 " × " => prod
+
+attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Lang.memDen
 
 end Prog
 end Rel

@@ -67,6 +67,8 @@ initialize registerBuiltinAttribute {
       let ok (n : Name) : Bool := n == decl || (relKind? env n).isSome || coreVocab.contains n
       let parts := [("statement", info.type)] ++ (match info with | .defnInfo d => [("body", d.value)] | _ => [])
       for (what, e) in parts do
+        -- an elaboration error is already reported where it is
+        if e.hasSorry then continue
         let (_, bad) ← ((offVocab ok e).run #[]).run'
         unless bad.isEmpty do
           throwError "@[rel] `{decl}`: its {what} uses {bad.toList.eraseDups}, which are not Rel vocabulary: a Rel term \
