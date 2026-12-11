@@ -95,7 +95,7 @@ impl CEnc {
         let c = &self.c;
         unsafe {
             let (base, w) = (*c.base.add(b), *c.width.add(b));
-            EncPack { nb, base, width: w, step: self.step(), res: sl_mut(res, (if whole { 1usize << c.lg() } else { nb } * w as usize).div_ceil(8)) }
+            EncPack { nb, base, width: w, step: self.step(), res: sl_mut(res, (if whole { 1usize << c.lg() } else { nb } * (w & crate::coc::WIDTH_MASK) as usize).div_ceil(8)) }
         }
     }
     /// Block `b` packed in the meta pass, into `st`: its full residual room (`Meta::offsets`' share; the bytes past
@@ -103,32 +103,66 @@ impl CEnc {
     /// The answer is the `pack` of `move_blk` and `Scatter::write`, which reads the block's width when it is called, so it
     /// is called after block `b`'s meta step.
     /// `None` where the allocator has not got the block's room: the error is left in `st.err` and the block writes nothing.
-    unsafe fn stage<'a>(&'a self, b: usize, nb: usize, st: &'a mut Staged) -> impl FnOnce(bool) -> Option<EncPack<'a>> + 'a {
+    unsafe fn stage<'a>(&'a self, b: usize, nb: usize, st: &'a mut Staged<'_>) -> impl FnOnce(bool) -> Option<EncPack<'a>> + 'a {
         move |whole| unsafe {
             let w = *self.c.width.add(b) & crate::coc::WIDTH_MASK;
             let room = (1usize << self.c.lg()) * w as usize / 8;
-            *st = match crate::pod::try_uninit::<u8>("Sink", "a staged block's residuals", room) {
-                Ok(res) => Staged { res, err: None },
-                Err(e) => Staged { err: Some(e), ..Staged::default() },
-            };
-            if st.err.is_some() { return None }
-            // a test build poisons the room, so a byte no packer writes shows in the answer instead of reading as 0
-            #[cfg(test)] st.res.fill(0xA5);
+            let res = st.room(room)?;
+            // a test build poisons the room, so a byte no packer writes shows in the answer instead of the arena's last pass
+            #[cfg(test)] res.fill(0xA5);
             // every packer writes the first ⌈nb·w/8⌉ bytes whole (`pack_block`, `res_pack`'s masked stores, `bits_blk`), and
             // `move_pack` the whole room: only a short block's rest is zeroed, where zeroing every room cost a memset a block
-            st.res[if whole { room } else { (nb * w as usize).div_ceil(8).min(room) }..].fill(0);
-            Some(self.pack_at(b, nb, whole, st.res.as_mut_ptr()))
+            res[if whole { room } else { (nb * w as usize).div_ceil(8).min(room) }..].fill(0);
+            Some(self.pack_at(b, nb, whole, res.as_mut_ptr()))
         }
     }
     /// A `Staged` block copied to where `coc_enc_layout` put block `b`. Safety: after `coc_enc_layout`, `st` block `b`'s.
-    unsafe fn place(&mut self, b: usize, st: &Staged) {
+    unsafe fn place(&mut self, b: usize, st: &Staged<'_>) {
         unsafe { sl_mut(self.c.pack.add(*self.c.off.add(b) as usize), st.res.len()).copy_from_slice(&st.res) }
     }
 }
-/// A block a `Sink`'s meta pass packed, kept until the layout says where it goes, so its producer runs once: its residuals.
-#[derive(Default)]
-/// `err`: the allocation the block's step could not make, or the row it refused (`Sink::no_min`), which fails the pass.
-pub struct Staged { res: alloc::vec::Vec<u8>, err: Option<String> }
+/// A block a `Sink`'s meta pass packed, kept until the layout says where it goes, so its producer runs once: its residuals,
+/// a room of the pass's `Arena`.
+/// `err`: the room the block's step could not get, or the row it refused (`Sink::no_min`), which fails the pass.
+pub struct Staged<'a> { arena: &'a Arena, res: &'a mut [u8], err: Option<String> }
+impl Staged<'_> {
+    /// `n` bytes of the arena as the block's residuals; `None`, the error left in `err`, where the arena has not got them.
+    fn room(&mut self, n: usize) -> Option<&mut [u8]> {
+        match self.arena.room(n) { Ok(r) => { self.res = r; Some(&mut *self.res) } Err(e) => { self.err = Some(e); None } }
+    }
+}
+/// The rooms of one `Sink::staged` pass, cut from one allocation by a bump counter. The allocation is kept for the next
+/// pass (`ARENA`): a malloc and a free a block, and the first touch of fresh pages every pass, cost more than the packing.
+pub struct Arena { buf: alloc::vec::Vec<u8>, at: *mut u8, used: AtomicUsize }
+/// The last pass's arena, taken by the next: one allocation, so a pass running beside it allocates its own.
+static ARENA: core::sync::atomic::AtomicPtr<alloc::vec::Vec<u8>> = core::sync::atomic::AtomicPtr::new(null_mut());
+impl Arena {
+    /// An arena of at least `cap` bytes: the kept one where it is large enough.
+    fn take(cap: usize) -> Result<Arena, String> {
+        let kept = ARENA.swap(null_mut(), core::sync::atomic::Ordering::AcqRel);
+        // Safety: `ARENA` holds null or a `Box` that `drop` leaked into it, and the swap made it this pass's alone
+        let mut buf = match (!kept.is_null()).then(|| unsafe { *alloc::boxed::Box::from_raw(kept) }) {
+            Some(v) if v.len() >= cap => v,
+            _ => crate::pod::try_uninit::<u8>("Sink", "the staged blocks' arena", cap)?,
+        };
+        Ok(Arena { at: buf.as_mut_ptr(), buf, used: AtomicUsize::new(0) })
+    }
+    /// `n` bytes no other room of this pass shares, or the error naming them.
+    fn room<'a>(&'a self, n: usize) -> Result<&'a mut [u8], String> {
+        let k = self.used.fetch_add(n, core::sync::atomic::Ordering::Relaxed);
+        if k + n > self.buf.len() { return Err(format!("Sink: the staged arena of {} bytes has no room of {n} bytes at {k}", self.buf.len())) }
+        // Safety: `k .. k + n` lies in `buf`, and the counter gives each byte to one room
+        Ok(unsafe { sl_mut(self.at.add(k), n) })
+    }
+}
+impl Drop for Arena {
+    fn drop(&mut self) {
+        let old = ARENA.swap(alloc::boxed::Box::into_raw(alloc::boxed::Box::new(core::mem::take(&mut self.buf))), core::sync::atomic::Ordering::AcqRel);
+        // two passes ending together: the last one's is kept
+        // Safety: as `take`'s
+        if !old.is_null() { drop(unsafe { alloc::boxed::Box::from_raw(old) }) }
+    }
+}
 /// A symbol: its bytes and length.
 #[repr(C)]
 pub struct CSym { pub p: *const u8, pub len: usize }
@@ -355,15 +389,17 @@ impl Sink {
         #[cfg(test)] enc::DIRECT.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         Ok(true)
     }
-    /// One `Staged` a block of the grid.
-    fn staging(&self) -> Result<alloc::vec::Vec<Staged>, String> {
-        crate::pod::collect_of("Sink", "the staging table", self.g.nblk(), (0..self.g.nblk()).map(|_| Staged::default()))
+    /// One `Staged` a block of the grid, its rooms cut from `arena`.
+    fn staging<'a>(&self, arena: &'a Arena) -> Result<alloc::vec::Vec<Staged<'a>>, String> {
+        crate::pod::collect_of("Sink", "the staging table", self.g.nblk(), (0..self.g.nblk()).map(|_| Staged { arena, res: &mut [], err: None }))
     }
     /// The one pass of an encoded form: `step` writes block `b`'s metadata and packs it into the `Staged` it is handed, then
     /// `lay`. A block's pack goes at the prefix sum of every earlier block's widths, known only after every meta step, so
     /// staging it while its elements are at hand is what spares a second pass computing them again.
-    pub fn staged(&mut self, cost: u32, below: usize, step: &(dyn Fn(*mut CEnc, usize, usize, usize, &mut [u8], &mut Staged) + Sync)) -> Result<Option<()>, String> {
-        let mut st = self.staging()?;
+    pub fn staged(&mut self, cost: u32, below: usize, step: &(dyn Fn(*mut CEnc, usize, usize, usize, &mut [u8], &mut Staged<'_>) + Sync)) -> Result<Option<()>, String> {
+        // a room is at most a block of 64-bit residuals (`bits::width_for`)
+        let arena = Arena::take(self.g.nblk() * self.g.blk() * 8)?;
+        let mut st = self.staging(&arena)?;
         let sp = st.as_mut_ptr() as usize;
         // each block's `Staged` is that block's alone, as its metadata entries are
         self.each(true, cost, &|s, b, lo, nb, buf| step(s, b, lo, nb, buf, unsafe { &mut *(sp as *mut Staged).add(b) }))?;
@@ -372,7 +408,7 @@ impl Sink {
     }
     /// The layout of a column whose blocks are staged in `st`, each copied to its place; `None`, and nothing laid out, where
     /// the size test fails (`over`, or a size at or past `below`).
-    fn lay(&mut self, st: &[Staged], below: usize) -> Result<Option<()>, String> {
+    fn lay(&mut self, st: &[Staged<'_>], below: usize) -> Result<Option<()>, String> {
         if self.e.over != 0 || unsafe { qrs_coc_enc_plan(&mut self.e) } >= below { return Ok(None) }
         unsafe { qrs_coc_enc_layout(&mut self.e) };
         let sp = st.as_ptr() as usize;
@@ -392,14 +428,15 @@ impl Sink {
         assert!(self.e.width == 1 && unsafe { self.e.step() } == 1, "qlean Sink::bools: a sink of {}-byte elements at step {} is not a u1 Frame of Reference", self.e.width, unsafe { self.e.step() });
         let blk = self.g.blk();
         self.staged(cost, usize::MAX, &|s, b, lo, nb, _, st| {
-            let Ok(mut res) = crate::pod::zeros::<u8>("Sink", "a boolean block's bitmap", blk / 8).map_err(|e| *st = Staged { err: Some(e), ..Staged::default() }) else { return };
+            let Some(res) = st.room(blk / 8) else { return };
+            res.fill(0);
             f(lo, lo + nb, &mut res[..nb.div_ceil(8)]);
             if nb & 7 != 0 { res[nb >> 3] &= (1u8 << (nb & 7)) - 1 }
             let pc = res.iter().map(|x| x.count_ones() as usize).sum::<usize>();
             let mixed = pc != 0 && pc != nb;
             let m = unsafe { (*s).meta_blk(b) };
             (*m.base, *m.maxv, *m.bsum, *m.width) = ((pc == nb) as i64, (pc != 0) as i64, pc as i64, mixed as u8);
-            *st = Staged { res: if mixed { res } else { alloc::vec::Vec::new() }, ..Staged::default() };
+            if !mixed { st.res = &mut [] }
         })?.expect("qlean Sink::bools: a write with no size test has an answer");
         Ok(self.finish())
     }
