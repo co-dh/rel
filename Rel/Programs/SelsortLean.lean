@@ -15,7 +15,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] x Rel.Programs.selsort.x.rel
 
-theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.x.rel := by
+theorem x.eq_rel : (Rel.Programs.selsortLean.x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.x.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def y : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -23,7 +23,7 @@ theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.
 
 attribute [rel_hom] y Rel.Programs.selsort.y.rel
 
-theorem y.eq_rel : (y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.y.rel := by
+theorem y.eq_rel : (Rel.Programs.selsortLean.y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.y.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def z : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -31,7 +31,7 @@ theorem y.eq_rel : (y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.
 
 attribute [rel_hom] z Rel.Programs.selsort.z.rel
 
-theorem z.eq_rel : (z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.z.rel := by
+theorem z.eq_rel : (Rel.Programs.selsortLean.z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.z.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def e : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -39,7 +39,7 @@ theorem z.eq_rel : (z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.
 
 attribute [rel_hom] e Rel.Programs.selsort.e.rel
 
-theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.e.rel := by
+theorem e.eq_rel : (Rel.Programs.selsortLean.e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.e.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def ok {A : Obj} (R : A ⟶ A) : ((A).L × A) ⟶ ((A).L × A) :=
@@ -47,7 +47,7 @@ theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.selsort.
 
 attribute [rel_hom] ok Rel.Programs.selsort.ok.rel
 
-theorem ok.eq_rel {A : Obj} (R : A ⟶ A) : (ok R : ((A).L × A) ⟶ ((A).L × A)) = @Rel.Programs.selsort.ok.rel (A) R := by
+theorem ok.eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.selsortLean.ok R : ((A).L × A) ⟶ ((A).L × A)) = @Rel.Programs.selsort.ok.rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def select {A : Obj} (R : A ⟶ A) : (A).L ⟶ ((A).L × A) :=
@@ -55,7 +55,7 @@ theorem ok.eq_rel {A : Obj} (R : A ⟶ A) : (ok R : ((A).L × A) ⟶ ((A).L × A
 
 attribute [rel_hom] select Rel.Programs.selsort.select.rel
 
-theorem select.eq_rel {A : Obj} (R : A ⟶ A) : (select R : (A).L ⟶ ((A).L × A)) = @Rel.Programs.selsort.select.rel (A) R := by
+theorem select.eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.selsortLean.select R : (A).L ⟶ ((A).L × A)) = @Rel.Programs.selsort.select.rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def C : (Obj.long).L ⟶ (Obj.long).L :=
@@ -63,7 +63,7 @@ theorem select.eq_rel {A : Obj} (R : A ⟶ A) : (select R : (A).L ⟶ ((A).L × 
 
 attribute [rel_hom] C Rel.Programs.selsort.C.rel
 
-theorem C.eq_rel : (C : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.selsort.C.rel := by
+theorem C.eq_rel : (Rel.Programs.selsortLean.C : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.selsort.C.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def X : (Obj.long).L ⟶ (Obj.long).L :=
@@ -71,7 +71,7 @@ theorem C.eq_rel : (C : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.selsort.C
 
 attribute [rel_hom] X Rel.Programs.selsort.X.rel
 
-theorem X.eq_rel : (X : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.selsort.X.rel := by
+theorem X.eq_rel : (Rel.Programs.selsortLean.X : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.selsort.X.rel := by
   simp only [rel_den, rel_hom]
 
 end Rel.Programs.selsortLean

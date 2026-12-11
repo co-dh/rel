@@ -13,7 +13,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] cfilter Rel.Programs.aopA1_7_Pointfree.cfilter.rel
 
-theorem cfilter.eq_rel {A C : Obj} (K : A ⟶ C) (D : A ⟶ C) : (cfilter K D : (A).L ⟶ (A).L) = @Rel.Programs.aopA1_7_Pointfree.cfilter.rel (A) (C) K D := by
+theorem cfilter.eq_rel {A C : Obj} (K : A ⟶ C) (D : A ⟶ C) : (Rel.Programs.aopA1_7_PointfreeLean.cfilter K D : (A).L ⟶ (A).L) = @Rel.Programs.aopA1_7_Pointfree.cfilter.rel (A) (C) K D := by
   simp only [rel_den, rel_hom]
 
 @[rel] def cond {A C B : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S : A ⟶ B) : A ⟶ B :=
@@ -21,7 +21,7 @@ theorem cfilter.eq_rel {A C : Obj} (K : A ⟶ C) (D : A ⟶ C) : (cfilter K D : 
 
 attribute [rel_hom] cond Rel.Programs.aopA1_7_Pointfree.cond.rel
 
-theorem cond.eq_rel {A C B : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S : A ⟶ B) : (cond K D R S : A ⟶ B) = @Rel.Programs.aopA1_7_Pointfree.cond.rel (A) (C) (B) K D R S := by
+theorem cond.eq_rel {A C B : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S : A ⟶ B) : (Rel.Programs.aopA1_7_PointfreeLean.cond K D R S : A ⟶ B) = @Rel.Programs.aopA1_7_Pointfree.cond.rel (A) (C) (B) K D R S := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem conditionalComp {A C B E : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S : A ⟶ B) (T : B ⟶ E) :
@@ -37,7 +37,7 @@ theorem cond.eq_rel {A C B : Obj} (K : A ⟶ C) (D : A ⟶ C) (R : A ⟶ B) (S :
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA1_7_Pointfree.zipNatural.rel R S
 
 @[rel den] theorem filterPointfree {A B C : Obj} (p : A ⟶ B) (K : B ⟶ C) (D : B ⟶ C) :
-    (((⟨(𝟙 : (A).L ⟶ (A).L), (Row.L (p))⟩ ≫ (Row.zip : ((A).L × (B).L) ⟶ ((A × B)).L)) ≫ (cfilter (((π₂ : (A × B) ⟶ B) ≫ K)) (((π₂ : (A × B) ⟶ B) ≫ D)))) ≫ (Row.L ((π₁ : (A × B) ⟶ A)))) = (cfilter ((p ≫ K)) ((p ≫ D))) :=
+    (((⟨(𝟙 : (A).L ⟶ (A).L), (Row.L (p))⟩ ≫ (Row.zip : ((A).L × (B).L) ⟶ ((A × B)).L)) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ ((A × B)).L)), (((Row.dom (((π₁ : ((A × B) × ((A × B)).L) ⟶ (A × B)) ≫ (((π₂ : (A × B) ⟶ B) ≫ K))))) ≫ (Row.cons : ((A × B) × ((A × B)).L) ⟶ ((A × B)).L)) ⊔ ((Row.dom (((π₁ : ((A × B) × ((A × B)).L) ⟶ (A × B)) ≫ (((π₂ : (A × B) ⟶ B) ≫ D))))) ≫ (π₂ : ((A × B) × ((A × B)).L) ⟶ ((A × B)).L)))⦈ʳ) ≫ (Row.L ((π₁ : (A × B) ⟶ A)))) = ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), (((Row.dom (((π₁ : (A × (A).L) ⟶ A) ≫ ((p ≫ K))))) ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ ((Row.dom (((π₁ : (A × (A).L) ⟶ A) ≫ ((p ≫ D))))) ≫ (π₂ : (A × (A).L) ⟶ (A).L)))⦈ʳ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA1_7_Pointfree.filterPointfree.rel p K D
 
 end Rel.Programs.aopA1_7_PointfreeLean

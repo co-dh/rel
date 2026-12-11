@@ -14,7 +14,7 @@ attribute [rel_hom] Rel.Programs.prelude.P.rel Rel.Programs.prelude.cor.form.«1
 
 attribute [rel_hom] dom Rel.Programs.prelude.dom.rel
 
-theorem dom.eq_rel {A B : Obj} (R : A ⟶ B) : (dom R : A ⟶ A) = @Rel.Programs.prelude.dom.rel (A) (B) R := by
+theorem dom.eq_rel {A B : Obj} (R : A ⟶ B) : (Rel.Programs.preludeLean.dom R : A ⟶ A) = @Rel.Programs.prelude.dom.rel (A) (B) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def ran {A B : Obj} (R : A ⟶ B) : B ⟶ B :=
@@ -22,7 +22,7 @@ theorem dom.eq_rel {A B : Obj} (R : A ⟶ B) : (dom R : A ⟶ A) = @Rel.Programs
 
 attribute [rel_hom] ran Rel.Programs.prelude.ran.rel
 
-theorem ran.eq_rel {A B : Obj} (R : A ⟶ B) : (ran R : B ⟶ B) = @Rel.Programs.prelude.ran.rel (A) (B) R := by
+theorem ran.eq_rel {A B : Obj} (R : A ⟶ B) : (Rel.Programs.preludeLean.ran R : B ⟶ B) = @Rel.Programs.prelude.ran.rel (A) (B) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def pull {A B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A :=
@@ -30,7 +30,7 @@ theorem ran.eq_rel {A B : Obj} (R : A ⟶ B) : (ran R : B ⟶ B) = @Rel.Programs
 
 attribute [rel_hom] pull Rel.Programs.prelude.pull.rel
 
-theorem pull.eq_rel {A B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : (pull f Q : A ⟶ A) = @Rel.Programs.prelude.pull.rel (A) (B) f Q := by
+theorem pull.eq_rel {A B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : (Rel.Programs.preludeLean.pull f Q : A ⟶ A) = @Rel.Programs.prelude.pull.rel (A) (B) f Q := by
   simp only [rel_den, rel_hom]
 
 @[rel] def any {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : B ⟶ B :=
@@ -38,7 +38,7 @@ theorem pull.eq_rel {A B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : (pull f Q : A ⟶ 
 
 attribute [rel_hom] any Rel.Programs.prelude.any.rel
 
-theorem any.eq_rel {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : (any f P : B ⟶ B) = @Rel.Programs.prelude.any.rel (A) (B) f P := by
+theorem any.eq_rel {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : (Rel.Programs.preludeLean.any f P : B ⟶ B) = @Rel.Programs.prelude.any.rel (A) (B) f P := by
   simp only [rel_den, rel_hom]
 
 @[rel] def all {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : B ⟶ B :=
@@ -46,7 +46,7 @@ theorem any.eq_rel {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : (any f P : B ⟶ B)
 
 attribute [rel_hom] all Rel.Programs.prelude.all.rel
 
-theorem all.eq_rel {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : (all f P : B ⟶ B) = @Rel.Programs.prelude.all.rel (A) (B) f P := by
+theorem all.eq_rel {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : (Rel.Programs.preludeLean.all f P : B ⟶ B) = @Rel.Programs.prelude.all.rel (A) (B) f P := by
   simp only [rel_den, rel_hom]
 
 @[rel] def nil {A B : Obj} : A ⟶ (B).L :=
@@ -54,7 +54,7 @@ theorem all.eq_rel {A B : Obj} (f : A ⟶ B) (P : A ⟶ A) : (all f P : B ⟶ B)
 
 attribute [rel_hom] nil Rel.Programs.prelude.nil.rel
 
-theorem nil.eq_rel {A B : Obj} : (nil : A ⟶ (B).L) = @Rel.Programs.prelude.nil.rel (A) (B) := by
+theorem nil.eq_rel {A B : Obj} : (Rel.Programs.preludeLean.nil : A ⟶ (B).L) = @Rel.Programs.prelude.nil.rel (A) (B) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def τ {A : Obj} : A ⟶ (A).P :=
@@ -62,7 +62,7 @@ theorem nil.eq_rel {A B : Obj} : (nil : A ⟶ (B).L) = @Rel.Programs.prelude.nil
 
 attribute [rel_hom] τ Rel.Programs.prelude.τ.rel
 
-theorem τ.eq_rel {A : Obj} : (τ : A ⟶ (A).P) = @Rel.Programs.prelude.τ.rel (A) := by
+theorem τ.eq_rel {A : Obj} : (Rel.Programs.preludeLean.τ : A ⟶ (A).P) = @Rel.Programs.prelude.τ.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def front {B : Obj} (Q : B ⟶ B) : (B).L ⟶ (B).L :=
@@ -70,7 +70,7 @@ theorem τ.eq_rel {A : Obj} : (τ : A ⟶ (A).P) = @Rel.Programs.prelude.τ.rel 
 
 attribute [rel_hom] front Rel.Programs.prelude.front.rel
 
-theorem front.eq_rel {B : Obj} (Q : B ⟶ B) : (front Q : (B).L ⟶ (B).L) = @Rel.Programs.prelude.front.rel (B) Q := by
+theorem front.eq_rel {B : Obj} (Q : B ⟶ B) : (Rel.Programs.preludeLean.front Q : (B).L ⟶ (B).L) = @Rel.Programs.prelude.front.rel (B) Q := by
   simp only [rel_den, rel_hom]
 
 @[rel] def flat {I A B : Obj} (R : I ⟶ (A × B)) : (I × A) ⟶ B :=
@@ -78,7 +78,7 @@ theorem front.eq_rel {B : Obj} (Q : B ⟶ B) : (front Q : (B).L ⟶ (B).L) = @Re
 
 attribute [rel_hom] flat Rel.Programs.prelude.flat.rel
 
-theorem flat.eq_rel {I A B : Obj} (R : I ⟶ (A × B)) : (flat R : (I × A) ⟶ B) = @Rel.Programs.prelude.flat.rel (I) (A) (B) R := by
+theorem flat.eq_rel {I A B : Obj} (R : I ⟶ (A × B)) : (Rel.Programs.preludeLean.flat R : (I × A) ⟶ B) = @Rel.Programs.prelude.flat.rel (I) (A) (B) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def foldI {I B A : Obj} (R : I ⟶ I) (T : B ⟶ B) (e : I ⟶ (B × B)) (S : ((I × B) × A) ⟶ (I × B)) : (I × (A).L) ⟶ B :=
@@ -86,7 +86,7 @@ theorem flat.eq_rel {I A B : Obj} (R : I ⟶ (A × B)) : (flat R : (I × A) ⟶ 
 
 attribute [rel_hom] foldI Rel.Programs.prelude.foldI.rel
 
-theorem foldI.eq_rel {I B A : Obj} (R : I ⟶ I) (T : B ⟶ B) (e : I ⟶ (B × B)) (S : ((I × B) × A) ⟶ (I × B)) : (foldI R T e S : (I × (A).L) ⟶ B) = @Rel.Programs.prelude.foldI.rel (I) (B) (A) R T e S := by
+theorem foldI.eq_rel {I B A : Obj} (R : I ⟶ I) (T : B ⟶ B) (e : I ⟶ (B × B)) (S : ((I × B) × A) ⟶ (I × B)) : (Rel.Programs.preludeLean.foldI R T e S : (I × (A).L) ⟶ B) = @Rel.Programs.prelude.foldI.rel (I) (B) (A) R T e S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def loop {X U : Obj} (T : (X × U) ⟶ X) : (X × (U).L) ⟶ X :=
@@ -94,7 +94,7 @@ theorem foldI.eq_rel {I B A : Obj} (R : I ⟶ I) (T : B ⟶ B) (e : I ⟶ (B × 
 
 attribute [rel_hom] loop Rel.Programs.prelude.loop.rel
 
-theorem loop.eq_rel {X U : Obj} (T : (X × U) ⟶ X) : (loop T : (X × (U).L) ⟶ X) = @Rel.Programs.prelude.loop.rel (X) (U) T := by
+theorem loop.eq_rel {X U : Obj} (T : (X × U) ⟶ X) : (Rel.Programs.preludeLean.loop T : (X × (U).L) ⟶ X) = @Rel.Programs.prelude.loop.rel (X) (U) T := by
   simp only [rel_den, rel_hom]
 
 @[rel] def length {A : Obj} (R : Obj.long ⟶ Obj.long) : (A).L ⟶ Obj.long :=
@@ -102,7 +102,7 @@ theorem loop.eq_rel {X U : Obj} (T : (X × U) ⟶ X) : (loop T : (X × (U).L) �
 
 attribute [rel_hom] length Rel.Programs.prelude.length.rel
 
-theorem length.eq_rel {A : Obj} (R : Obj.long ⟶ Obj.long) : (length R : (A).L ⟶ Obj.long) = @Rel.Programs.prelude.length.rel (A) (B) R := by
+theorem length.eq_rel {A B : Obj} (R : Obj.long ⟶ Obj.long) : (Rel.Programs.preludeLean.length R : (A).L ⟶ Obj.long) = @Rel.Programs.prelude.length.rel (A) (B) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def sum (R : Obj.long ⟶ Obj.long) : (Obj.long).L ⟶ Obj.long :=
@@ -110,7 +110,7 @@ theorem length.eq_rel {A : Obj} (R : Obj.long ⟶ Obj.long) : (length R : (A).L 
 
 attribute [rel_hom] sum Rel.Programs.prelude.sum.rel
 
-theorem sum.eq_rel (R : Obj.long ⟶ Obj.long) : (sum R : (Obj.long).L ⟶ Obj.long) = @Rel.Programs.prelude.sum.rel (B) R := by
+theorem sum.eq_rel {B : Obj} (R : Obj.long ⟶ Obj.long) : (Rel.Programs.preludeLean.sum R : (Obj.long).L ⟶ Obj.long) = @Rel.Programs.prelude.sum.rel (B) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def lt {A : Obj} : (A × A) ⟶ (A × A) :=
@@ -118,7 +118,7 @@ theorem sum.eq_rel (R : Obj.long ⟶ Obj.long) : (sum R : (Obj.long).L ⟶ Obj.l
 
 attribute [rel_hom] lt Rel.Programs.prelude.lt.rel
 
-theorem lt.eq_rel {A : Obj} : (lt : (A × A) ⟶ (A × A)) = @Rel.Programs.prelude.lt.rel (A) := by
+theorem lt.eq_rel {A : Obj} : (Rel.Programs.preludeLean.lt : (A × A) ⟶ (A × A)) = @Rel.Programs.prelude.lt.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def le {A : Obj} : (A × A) ⟶ (A × A) :=
@@ -126,7 +126,7 @@ theorem lt.eq_rel {A : Obj} : (lt : (A × A) ⟶ (A × A)) = @Rel.Programs.prelu
 
 attribute [rel_hom] le Rel.Programs.prelude.le.rel
 
-theorem le.eq_rel {A : Obj} : (le : (A × A) ⟶ (A × A)) = @Rel.Programs.prelude.le.rel (A) := by
+theorem le.eq_rel {A : Obj} : (Rel.Programs.preludeLean.le : (A × A) ⟶ (A × A)) = @Rel.Programs.prelude.le.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «∈» {A : Obj} : (A × (A).L) ⟶ (A × (A).L) :=
@@ -134,7 +134,7 @@ theorem le.eq_rel {A : Obj} : (le : (A × A) ⟶ (A × A)) = @Rel.Programs.prelu
 
 attribute [rel_hom] «∈» Rel.Programs.prelude.«∈».rel
 
-theorem «∈».eq_rel {A : Obj} : («∈» : (A × (A).L) ⟶ (A × (A).L)) = @Rel.Programs.prelude.«∈».rel (A) := by
+theorem «∈».eq_rel {A : Obj} : (Rel.Programs.preludeLean.«∈» : (A × (A).L) ⟶ (A × (A).L)) = @Rel.Programs.prelude.«∈».rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «≥» {A : Obj} (R : A ⟶ A) : A ⟶ A :=
@@ -142,7 +142,7 @@ theorem «∈».eq_rel {A : Obj} : («∈» : (A × (A).L) ⟶ (A × (A).L)) = @
 
 attribute [rel_hom] «≥» Rel.Programs.prelude.«≥».rel
 
-theorem «≥».eq_rel {A : Obj} (R : A ⟶ A) : («≥» R : A ⟶ A) = @Rel.Programs.prelude.«≥».rel (A) R := by
+theorem «≥».eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.preludeLean.«≥» R : A ⟶ A) = @Rel.Programs.prelude.«≥».rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «>» {A : Obj} (R : A ⟶ A) : A ⟶ A :=
@@ -150,7 +150,7 @@ theorem «≥».eq_rel {A : Obj} (R : A ⟶ A) : («≥» R : A ⟶ A) = @Rel.Pr
 
 attribute [rel_hom] «>» Rel.Programs.prelude.«>».rel
 
-theorem «>».eq_rel {A : Obj} (R : A ⟶ A) : («>» R : A ⟶ A) = @Rel.Programs.prelude.«>».rel (A) R := by
+theorem «>».eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.preludeLean.«>» R : A ⟶ A) = @Rel.Programs.prelude.«>».rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «≠» {A : Obj} (R : A ⟶ A) : A ⟶ A :=
@@ -158,7 +158,7 @@ theorem «>».eq_rel {A : Obj} (R : A ⟶ A) : («>» R : A ⟶ A) = @Rel.Progra
 
 attribute [rel_hom] «≠» Rel.Programs.prelude.«≠».rel
 
-theorem «≠».eq_rel {A : Obj} (R : A ⟶ A) : («≠» R : A ⟶ A) = @Rel.Programs.prelude.«≠».rel (A) R := by
+theorem «≠».eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.preludeLean.«≠» R : A ⟶ A) = @Rel.Programs.prelude.«≠».rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «⇒» {A B : Obj} (T : B ⟶ B) (R : A ⟶ B) (S : A ⟶ B) : A ⟶ B :=
@@ -166,7 +166,7 @@ theorem «≠».eq_rel {A : Obj} (R : A ⟶ A) : («≠» R : A ⟶ A) = @Rel.Pr
 
 attribute [rel_hom] «⇒» Rel.Programs.prelude.«⇒».rel
 
-theorem «⇒».eq_rel {A B : Obj} (T : B ⟶ B) (R : A ⟶ B) (S : A ⟶ B) : («⇒» T R S : A ⟶ B) = @Rel.Programs.prelude.«⇒».rel (A) (B) T R S := by
+theorem «⇒».eq_rel {A B : Obj} (T : B ⟶ B) (R : A ⟶ B) (S : A ⟶ B) : (Rel.Programs.preludeLean.«⇒» T R S : A ⟶ B) = @Rel.Programs.prelude.«⇒».rel (A) (B) T R S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «⊕» {A B C D : Obj} (R : A ⟶ B) (S : C ⟶ D) : (A + C) ⟶ (B + D) :=
@@ -174,7 +174,7 @@ theorem «⇒».eq_rel {A B : Obj} (T : B ⟶ B) (R : A ⟶ B) (S : A ⟶ B) : (
 
 attribute [rel_hom] «⊕» Rel.Programs.prelude.«⊕».rel
 
-theorem «⊕».eq_rel {A B C D : Obj} (R : A ⟶ B) (S : C ⟶ D) : («⊕» R S : (A + C) ⟶ (B + D)) = @Rel.Programs.prelude.«⊕».rel (A) (B) (C) (D) R S := by
+theorem «⊕».eq_rel {A B C D : Obj} (R : A ⟶ B) (S : C ⟶ D) : (Rel.Programs.preludeLean.«⊕» R S : (A + C) ⟶ (B + D)) = @Rel.Programs.prelude.«⊕».rel (A) (B) (C) (D) R S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «+» {A : Obj} (T : Obj.long ⟶ Obj.long) (R : A ⟶ Obj.long) (S : A ⟶ Obj.long) : A ⟶ Obj.long :=
@@ -182,7 +182,7 @@ theorem «⊕».eq_rel {A B C D : Obj} (R : A ⟶ B) (S : C ⟶ D) : («⊕» R 
 
 attribute [rel_hom] «+» Rel.Programs.prelude.«+».rel
 
-theorem «+».eq_rel {A : Obj} (T : Obj.long ⟶ Obj.long) (R : A ⟶ Obj.long) (S : A ⟶ Obj.long) : («+» T R S : A ⟶ Obj.long) = @Rel.Programs.prelude.«+».rel (A) (B) T R S := by
+theorem «+».eq_rel {A B : Obj} (T : Obj.long ⟶ Obj.long) (R : A ⟶ Obj.long) (S : A ⟶ Obj.long) : (Rel.Programs.preludeLean.«+» T R S : A ⟶ Obj.long) = @Rel.Programs.prelude.«+».rel (A) (B) T R S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def frac {A C B : Obj} (T : A ⟶ A) (U : B ⟶ B) (R : A ⟶ C) (S : B ⟶ C) : A ⟶ B :=
@@ -190,7 +190,7 @@ theorem «+».eq_rel {A : Obj} (T : Obj.long ⟶ Obj.long) (R : A ⟶ Obj.long) 
 
 attribute [rel_hom] frac Rel.Programs.prelude.frac.rel
 
-theorem frac.eq_rel {A C B : Obj} (T : A ⟶ A) (U : B ⟶ B) (R : A ⟶ C) (S : B ⟶ C) : (frac T U R S : A ⟶ B) = @Rel.Programs.prelude.frac.rel (A) (C) (B) T U R S := by
+theorem frac.eq_rel {A C B : Obj} (T : A ⟶ A) (U : B ⟶ B) (R : A ⟶ C) (S : B ⟶ C) : (Rel.Programs.preludeLean.frac T U R S : A ⟶ B) = @Rel.Programs.prelude.frac.rel (A) (C) (B) T U R S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def cor {A B : Obj} (S : A ⟶ B) : (A × B) ⟶ (A × B) :=
@@ -198,7 +198,7 @@ theorem frac.eq_rel {A C B : Obj} (T : A ⟶ A) (U : B ⟶ B) (R : A ⟶ C) (S :
 
 attribute [rel_hom] cor Rel.Programs.prelude.cor.rel
 
-theorem cor.eq_rel {A B : Obj} (S : A ⟶ B) : (cor S : (A × B) ⟶ (A × B)) = @Rel.Programs.prelude.cor.rel (A) (B) S := by
+theorem cor.eq_rel {A B : Obj} (S : A ⟶ B) : (Rel.Programs.preludeLean.cor S : (A × B) ⟶ (A × B)) = @Rel.Programs.prelude.cor.rel (A) (B) S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def mid {A : Obj} (R : A ⟶ A) : A ⟶ (A × A) :=
@@ -206,7 +206,7 @@ theorem cor.eq_rel {A B : Obj} (S : A ⟶ B) : (cor S : (A × B) ⟶ (A × B)) =
 
 attribute [rel_hom] mid Rel.Programs.prelude.mid.rel
 
-theorem mid.eq_rel {A : Obj} (R : A ⟶ A) : (mid R : A ⟶ (A × A)) = @Rel.Programs.prelude.mid.rel (A) R := by
+theorem mid.eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.preludeLean.mid R : A ⟶ (A × A)) = @Rel.Programs.prelude.mid.rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def est {B : Obj} (Q : B ⟶ B) : (B).L ⟶ B :=
@@ -214,7 +214,7 @@ theorem mid.eq_rel {A : Obj} (R : A ⟶ A) : (mid R : A ⟶ (A × A)) = @Rel.Pro
 
 attribute [rel_hom] est Rel.Programs.prelude.est.rel
 
-theorem est.eq_rel {B : Obj} (Q : B ⟶ B) : (est Q : (B).L ⟶ B) = @Rel.Programs.prelude.est.rel (B) Q := by
+theorem est.eq_rel {B : Obj} (Q : B ⟶ B) : (Rel.Programs.preludeLean.est Q : (B).L ⟶ B) = @Rel.Programs.prelude.est.rel (B) Q := by
   simp only [rel_den, rel_hom]
 
 @[rel] def asc {B : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (P : B ⟶ B) : Obj.long ⟶ B :=
@@ -222,7 +222,7 @@ theorem est.eq_rel {B : Obj} (Q : B ⟶ B) : (est Q : (B).L ⟶ B) = @Rel.Progra
 
 attribute [rel_hom] asc Rel.Programs.prelude.asc.rel
 
-theorem asc.eq_rel {B : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (P : B ⟶ B) : (asc R S P : Obj.long ⟶ B) = @Rel.Programs.prelude.asc.rel (B) (N) R S P := by
+theorem asc.eq_rel {B N : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (P : B ⟶ B) : (Rel.Programs.preludeLean.asc R S P : Obj.long ⟶ B) = @Rel.Programs.prelude.asc.rel (B) (N) R S P := by
   simp only [rel_den, rel_hom]
 
 @[rel] def iasc {A : Obj} (R : Obj.long ⟶ Obj.long) (S : A ⟶ A) (c : Obj.long ⟶ A) : Obj.long ⟶ Obj.long :=
@@ -230,7 +230,7 @@ theorem asc.eq_rel {B : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (P : B �
 
 attribute [rel_hom] iasc Rel.Programs.prelude.iasc.rel
 
-theorem iasc.eq_rel {A : Obj} (R : Obj.long ⟶ Obj.long) (S : A ⟶ A) (c : Obj.long ⟶ A) : (iasc R S c : Obj.long ⟶ Obj.long) = @Rel.Programs.prelude.iasc.rel (B) (A) R S c := by
+theorem iasc.eq_rel {B A : Obj} (R : Obj.long ⟶ Obj.long) (S : A ⟶ A) (c : Obj.long ⟶ A) : (Rel.Programs.preludeLean.iasc R S c : Obj.long ⟶ Obj.long) = @Rel.Programs.prelude.iasc.rel (B) (A) R S c := by
   simp only [rel_den, rel_hom]
 
 @[rel] def unenum {A B C : Obj} (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C :=
@@ -238,7 +238,7 @@ theorem iasc.eq_rel {A : Obj} (R : Obj.long ⟶ Obj.long) (S : A ⟶ A) (c : Obj
 
 attribute [rel_hom] unenum Rel.Programs.prelude.unenum.rel
 
-theorem unenum.eq_rel {A B C : Obj} (I : A ⟶ B) (D : B ⟶ C) : (unenum I D : A ⟶ C) = @Rel.Programs.prelude.unenum.rel (A) (B) (C) I D := by
+theorem unenum.eq_rel {A B C : Obj} (I : A ⟶ B) (D : B ⟶ C) : (Rel.Programs.preludeLean.unenum I D : A ⟶ C) = @Rel.Programs.prelude.unenum.rel (A) (B) (C) I D := by
   simp only [rel_den, rel_hom]
 
 @[rel] def rank {A B : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (D : A ⟶ B) : A ⟶ Obj.long :=
@@ -246,7 +246,7 @@ theorem unenum.eq_rel {A B C : Obj} (I : A ⟶ B) (D : B ⟶ C) : (unenum I D : 
 
 attribute [rel_hom] rank Rel.Programs.prelude.rank.rel
 
-theorem rank.eq_rel {A B : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (D : A ⟶ B) : (rank R S D : A ⟶ Obj.long) = @Rel.Programs.prelude.rank.rel (A) (B) (C) R S D := by
+theorem rank.eq_rel {A B C : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (D : A ⟶ B) : (Rel.Programs.preludeLean.rank R S D : A ⟶ Obj.long) = @Rel.Programs.prelude.rank.rel (A) (B) (C) R S D := by
   simp only [rel_den, rel_hom]
 
 @[rel] def star {A : Obj} (S : A ⟶ A) (R : A ⟶ A) : A ⟶ A :=
@@ -254,7 +254,7 @@ theorem rank.eq_rel {A B : Obj} (R : B ⟶ B) (S : Obj.long ⟶ Obj.long) (D : A
 
 attribute [rel_hom] star Rel.Programs.prelude.star.rel
 
-theorem star.eq_rel {A : Obj} (S : A ⟶ A) (R : A ⟶ A) : (star S R : A ⟶ A) = @Rel.Programs.prelude.star.rel (A) S R := by
+theorem star.eq_rel {A : Obj} (S : A ⟶ A) (R : A ⟶ A) : (Rel.Programs.preludeLean.star S R : A ⟶ A) = @Rel.Programs.prelude.star.rel (A) S R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def cat {A : Obj} : ((A).L × (A).L) ⟶ (A).L :=
@@ -262,7 +262,7 @@ theorem star.eq_rel {A : Obj} (S : A ⟶ A) (R : A ⟶ A) : (star S R : A ⟶ A)
 
 attribute [rel_hom] cat Rel.Programs.prelude.cat.rel
 
-theorem cat.eq_rel {A : Obj} : (cat : ((A).L × (A).L) ⟶ (A).L) = @Rel.Programs.prelude.cat.rel (A) := by
+theorem cat.eq_rel {A : Obj} : (Rel.Programs.preludeLean.cat : ((A).L × (A).L) ⟶ (A).L) = @Rel.Programs.prelude.cat.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def snoc {A : Obj} : ((A).L × A) ⟶ (A).L :=
@@ -270,7 +270,7 @@ theorem cat.eq_rel {A : Obj} : (cat : ((A).L × (A).L) ⟶ (A).L) = @Rel.Program
 
 attribute [rel_hom] snoc Rel.Programs.prelude.snoc.rel
 
-theorem snoc.eq_rel {A : Obj} : (snoc : ((A).L × A) ⟶ (A).L) = @Rel.Programs.prelude.snoc.rel (A) := by
+theorem snoc.eq_rel {A : Obj} : (Rel.Programs.preludeLean.snoc : ((A).L × A) ⟶ (A).L) = @Rel.Programs.prelude.snoc.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def fold1 {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) : (A).L ⟶ B :=
@@ -278,7 +278,7 @@ theorem snoc.eq_rel {A : Obj} : (snoc : ((A).L × A) ⟶ (A).L) = @Rel.Programs.
 
 attribute [rel_hom] fold1 Rel.Programs.prelude.fold1.rel
 
-theorem fold1.eq_rel {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) : (fold1 w S : (A).L ⟶ B) = @Rel.Programs.prelude.fold1.rel (A) (B) w S := by
+theorem fold1.eq_rel {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) : (Rel.Programs.preludeLean.fold1 w S : (A).L ⟶ B) = @Rel.Programs.prelude.fold1.rel (A) (B) w S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def nonEmpty {A : Obj} : (A).L ⟶ (A).L :=
@@ -286,7 +286,7 @@ theorem fold1.eq_rel {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) : (fold1 w S
 
 attribute [rel_hom] nonEmpty Rel.Programs.prelude.nonEmpty.rel
 
-theorem nonEmpty.eq_rel {A : Obj} : (nonEmpty : (A).L ⟶ (A).L) = @Rel.Programs.prelude.nonEmpty.rel (A) := by
+theorem nonEmpty.eq_rel {A : Obj} : (Rel.Programs.preludeLean.nonEmpty : (A).L ⟶ (A).L) = @Rel.Programs.prelude.nonEmpty.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «prefix» {A : Obj} : (A).L ⟶ (A).L :=
@@ -294,7 +294,7 @@ theorem nonEmpty.eq_rel {A : Obj} : (nonEmpty : (A).L ⟶ (A).L) = @Rel.Programs
 
 attribute [rel_hom] «prefix» Rel.Programs.prelude.prefix.rel
 
-theorem «prefix».eq_rel {A : Obj} : («prefix» : (A).L ⟶ (A).L) = @Rel.Programs.prelude.prefix.rel (A) := by
+theorem «prefix».eq_rel {A : Obj} : (Rel.Programs.preludeLean.«prefix» : (A).L ⟶ (A).L) = @Rel.Programs.prelude.prefix.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def suffix {A : Obj} : (A).L ⟶ (A).L :=
@@ -302,7 +302,7 @@ theorem «prefix».eq_rel {A : Obj} : («prefix» : (A).L ⟶ (A).L) = @Rel.Prog
 
 attribute [rel_hom] suffix Rel.Programs.prelude.suffix.rel
 
-theorem suffix.eq_rel {A : Obj} : (suffix : (A).L ⟶ (A).L) = @Rel.Programs.prelude.suffix.rel (A) := by
+theorem suffix.eq_rel {A : Obj} : (Rel.Programs.preludeLean.suffix : (A).L ⟶ (A).L) = @Rel.Programs.prelude.suffix.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def take {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (A).L ⟶ (A).L :=
@@ -310,7 +310,7 @@ theorem suffix.eq_rel {A : Obj} : (suffix : (A).L ⟶ (A).L) = @Rel.Programs.pre
 
 attribute [rel_hom] take Rel.Programs.prelude.take.rel
 
-theorem take.eq_rel {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (take n : (A).L ⟶ (A).L) = @Rel.Programs.prelude.take.rel (A) n := by
+theorem take.eq_rel {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (Rel.Programs.preludeLean.take n : (A).L ⟶ (A).L) = @Rel.Programs.prelude.take.rel (A) n := by
   simp only [rel_den, rel_hom]
 
 @[rel] def drop {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (A).L ⟶ (A).L :=
@@ -318,7 +318,7 @@ theorem take.eq_rel {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (take n : (A).L
 
 attribute [rel_hom] drop Rel.Programs.prelude.drop.rel
 
-theorem drop.eq_rel {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (drop n : (A).L ⟶ (A).L) = @Rel.Programs.prelude.drop.rel (A) n := by
+theorem drop.eq_rel {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (Rel.Programs.preludeLean.drop n : (A).L ⟶ (A).L) = @Rel.Programs.prelude.drop.rel (A) n := by
   simp only [rel_den, rel_hom]
 
 @[rel] def inits {A : Obj} : (A).L ⟶ ((A).L).L :=
@@ -326,7 +326,7 @@ theorem drop.eq_rel {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (drop n : (A).L
 
 attribute [rel_hom] inits Rel.Programs.prelude.inits.rel
 
-theorem inits.eq_rel {A : Obj} : (inits : (A).L ⟶ ((A).L).L) = @Rel.Programs.prelude.inits.rel (A) := by
+theorem inits.eq_rel {A : Obj} : (Rel.Programs.preludeLean.inits : (A).L ⟶ ((A).L).L) = @Rel.Programs.prelude.inits.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def setify {A : Obj} : (A).L ⟶ (A).P :=
@@ -334,7 +334,7 @@ theorem inits.eq_rel {A : Obj} : (inits : (A).L ⟶ ((A).L).L) = @Rel.Programs.p
 
 attribute [rel_hom] setify Rel.Programs.prelude.setify.rel
 
-theorem setify.eq_rel {A : Obj} : (setify : (A).L ⟶ (A).P) = @Rel.Programs.prelude.setify.rel (A) := by
+theorem setify.eq_rel {A : Obj} : (Rel.Programs.preludeLean.setify : (A).L ⟶ (A).P) = @Rel.Programs.prelude.setify.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def cup {A : Obj} : ((A).P × (A).P) ⟶ (A).P :=
@@ -342,7 +342,7 @@ theorem setify.eq_rel {A : Obj} : (setify : (A).L ⟶ (A).P) = @Rel.Programs.pre
 
 attribute [rel_hom] cup Rel.Programs.prelude.cup.rel
 
-theorem cup.eq_rel {A : Obj} : (cup : ((A).P × (A).P) ⟶ (A).P) = @Rel.Programs.prelude.cup.rel (A) := by
+theorem cup.eq_rel {A : Obj} : (Rel.Programs.preludeLean.cup : ((A).P × (A).P) ⟶ (A).P) = @Rel.Programs.prelude.cup.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def union {A : Obj} : ((A).P).P ⟶ (A).P :=
@@ -350,7 +350,7 @@ theorem cup.eq_rel {A : Obj} : (cup : ((A).P × (A).P) ⟶ (A).P) = @Rel.Program
 
 attribute [rel_hom] union Rel.Programs.prelude.union.rel
 
-theorem union.eq_rel {A : Obj} : (union : ((A).P).P ⟶ (A).P) = @Rel.Programs.prelude.union.rel (A) := by
+theorem union.eq_rel {A : Obj} : (Rel.Programs.preludeLean.union : ((A).P).P ⟶ (A).P) = @Rel.Programs.prelude.union.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def P {A B : Obj} (S : A ⟶ B) : ((A).P × (B).P) ⟶ ((A).P × (B).P) :=
@@ -358,7 +358,7 @@ theorem union.eq_rel {A : Obj} : (union : ((A).P).P ⟶ (A).P) = @Rel.Programs.p
 
 attribute [rel_hom] P Rel.Programs.prelude.P.rel
 
-theorem P.eq_rel {A B : Obj} (S : A ⟶ B) : (P S : ((A).P × (B).P) ⟶ ((A).P × (B).P)) = @Rel.Programs.prelude.P.rel (A) (B) S := by
+theorem P.eq_rel {A B : Obj} (S : A ⟶ B) : (Rel.Programs.preludeLean.P S : ((A).P × (B).P) ⟶ ((A).P × (B).P)) = @Rel.Programs.prelude.P.rel (A) (B) S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def concat {A : Obj} : ((A).L).L ⟶ (A).L :=
@@ -366,7 +366,7 @@ theorem P.eq_rel {A B : Obj} (S : A ⟶ B) : (P S : ((A).P × (B).P) ⟶ ((A).P 
 
 attribute [rel_hom] concat Rel.Programs.prelude.concat.rel
 
-theorem concat.eq_rel {A : Obj} : (concat : ((A).L).L ⟶ (A).L) = @Rel.Programs.prelude.concat.rel (A) := by
+theorem concat.eq_rel {A : Obj} : (Rel.Programs.preludeLean.concat : ((A).L).L ⟶ (A).L) = @Rel.Programs.prelude.concat.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def subseq {A : Obj} : (A).L ⟶ (A).L :=
@@ -374,7 +374,7 @@ theorem concat.eq_rel {A : Obj} : (concat : ((A).L).L ⟶ (A).L) = @Rel.Programs
 
 attribute [rel_hom] subseq Rel.Programs.prelude.subseq.rel
 
-theorem subseq.eq_rel {A : Obj} : (subseq : (A).L ⟶ (A).L) = @Rel.Programs.prelude.subseq.rel (A) := by
+theorem subseq.eq_rel {A : Obj} : (Rel.Programs.preludeLean.subseq : (A).L ⟶ (A).L) = @Rel.Programs.prelude.subseq.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def tails {A : Obj} : (A).L ⟶ ((A).L).L :=
@@ -382,7 +382,7 @@ theorem subseq.eq_rel {A : Obj} : (subseq : (A).L ⟶ (A).L) = @Rel.Programs.pre
 
 attribute [rel_hom] tails Rel.Programs.prelude.tails.rel
 
-theorem tails.eq_rel {A : Obj} : (tails : (A).L ⟶ ((A).L).L) = @Rel.Programs.prelude.tails.rel (A) := by
+theorem tails.eq_rel {A : Obj} : (Rel.Programs.preludeLean.tails : (A).L ⟶ ((A).L).L) = @Rel.Programs.prelude.tails.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def filter {A : Obj} (p : A ⟶ A) : (A).L ⟶ (A).L :=
@@ -390,7 +390,7 @@ theorem tails.eq_rel {A : Obj} : (tails : (A).L ⟶ ((A).L).L) = @Rel.Programs.p
 
 attribute [rel_hom] filter Rel.Programs.prelude.filter.rel
 
-theorem filter.eq_rel {A : Obj} (p : A ⟶ A) : (filter p : (A).L ⟶ (A).L) = @Rel.Programs.prelude.filter.rel (A) p := by
+theorem filter.eq_rel {A : Obj} (p : A ⟶ A) : (Rel.Programs.preludeLean.filter p : (A).L ⟶ (A).L) = @Rel.Programs.prelude.filter.rel (A) p := by
   simp only [rel_den, rel_hom]
 
 @[rel] def takewhile {A : Obj} (p : A ⟶ A) : (A).L ⟶ (A).L :=
@@ -398,7 +398,7 @@ theorem filter.eq_rel {A : Obj} (p : A ⟶ A) : (filter p : (A).L ⟶ (A).L) = @
 
 attribute [rel_hom] takewhile Rel.Programs.prelude.takewhile.rel
 
-theorem takewhile.eq_rel {A : Obj} (p : A ⟶ A) : (takewhile p : (A).L ⟶ (A).L) = @Rel.Programs.prelude.takewhile.rel (A) p := by
+theorem takewhile.eq_rel {A : Obj} (p : A ⟶ A) : (Rel.Programs.preludeLean.takewhile p : (A).L ⟶ (A).L) = @Rel.Programs.prelude.takewhile.rel (A) p := by
   simp only [rel_den, rel_hom]
 
 @[rel] def thinL {A : Obj} (Q : A ⟶ A) : (A).L ⟶ (A).L :=
@@ -406,7 +406,7 @@ theorem takewhile.eq_rel {A : Obj} (p : A ⟶ A) : (takewhile p : (A).L ⟶ (A).
 
 attribute [rel_hom] thinL Rel.Programs.prelude.thinL.rel
 
-theorem thinL.eq_rel {A : Obj} (Q : A ⟶ A) : (thinL Q : (A).L ⟶ (A).L) = @Rel.Programs.prelude.thinL.rel (A) Q := by
+theorem thinL.eq_rel {A : Obj} (Q : A ⟶ A) : (Rel.Programs.preludeLean.thinL Q : (A).L ⟶ (A).L) = @Rel.Programs.prelude.thinL.rel (A) Q := by
   simp only [rel_den, rel_hom]
 
 @[rel] def positions {A : Obj} (R : Obj.long ⟶ Obj.long) (p : A ⟶ A) : (A).L ⟶ (Obj.long).L :=
@@ -414,7 +414,7 @@ theorem thinL.eq_rel {A : Obj} (Q : A ⟶ A) : (thinL Q : (A).L ⟶ (A).L) = @Re
 
 attribute [rel_hom] positions Rel.Programs.prelude.positions.rel
 
-theorem positions.eq_rel {A : Obj} (R : Obj.long ⟶ Obj.long) (p : A ⟶ A) : (positions R p : (A).L ⟶ (Obj.long).L) = @Rel.Programs.prelude.positions.rel (A) (N) R p := by
+theorem positions.eq_rel {A N : Obj} (R : Obj.long ⟶ Obj.long) (p : A ⟶ A) : (Rel.Programs.preludeLean.positions R p : (A).L ⟶ (Obj.long).L) = @Rel.Programs.prelude.positions.rel (A) (N) R p := by
   simp only [rel_den, rel_hom]
 
 @[rel] def merge {A : Obj} (Q : A ⟶ A) : ((A).L × (A).L) ⟶ (A).L :=
@@ -422,7 +422,7 @@ theorem positions.eq_rel {A : Obj} (R : Obj.long ⟶ Obj.long) (p : A ⟶ A) : (
 
 attribute [rel_hom] merge Rel.Programs.prelude.merge.rel
 
-theorem merge.eq_rel {A : Obj} (Q : A ⟶ A) : (merge Q : ((A).L × (A).L) ⟶ (A).L) = @Rel.Programs.prelude.merge.rel (A) Q := by
+theorem merge.eq_rel {A : Obj} (Q : A ⟶ A) : (Rel.Programs.preludeLean.merge Q : ((A).L × (A).L) ⟶ (A).L) = @Rel.Programs.prelude.merge.rel (A) Q := by
   simp only [rel_den, rel_hom]
 
 @[rel] def perm {A : Obj} : (A).L ⟶ (A).L :=
@@ -430,7 +430,7 @@ theorem merge.eq_rel {A : Obj} (Q : A ⟶ A) : (merge Q : ((A).L × (A).L) ⟶ (
 
 attribute [rel_hom] perm Rel.Programs.prelude.perm.rel
 
-theorem perm.eq_rel {A : Obj} : (perm : (A).L ⟶ (A).L) = @Rel.Programs.prelude.perm.rel (A) := by
+theorem perm.eq_rel {A : Obj} : (Rel.Programs.preludeLean.perm : (A).L ⟶ (A).L) = @Rel.Programs.prelude.perm.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def ordered {A : Obj} (Q : A ⟶ A) : (A).L ⟶ (A).L :=
@@ -438,15 +438,15 @@ theorem perm.eq_rel {A : Obj} : (perm : (A).L ⟶ (A).L) = @Rel.Programs.prelude
 
 attribute [rel_hom] ordered Rel.Programs.prelude.ordered.rel
 
-theorem ordered.eq_rel {A : Obj} (Q : A ⟶ A) : (ordered Q : (A).L ⟶ (A).L) = @Rel.Programs.prelude.ordered.rel (A) Q := by
+theorem ordered.eq_rel {A : Obj} (Q : A ⟶ A) : (Rel.Programs.preludeLean.ordered Q : (A).L ⟶ (A).L) = @Rel.Programs.prelude.ordered.rel (A) Q := by
   simp only [rel_den, rel_hom]
 
 @[rel] def sort {A : Obj} (Q : A ⟶ A) : (A).L ⟶ (A).L :=
-  (perm ≫ ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((((Row.tails : (A).L ⟶ ((A).L).L) ≫ (∋ : ((A).L).L ⟶ (A).L)) ≫ ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)), (drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩) ≫ (⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × A) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × A) ⟶ A)⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ Q)))))))) ≫ (π₂ : ((A × (A).L) × A) ⟶ A))))))))
+  (perm ≫ ((𝟙 : (A).L ⟶ (A).L) \ (Row.dom (((((Row.tails : (A).L ⟶ ((A).L).L) ≫ (∋ : ((A).L).L ⟶ (A).L)) ≫ ⟨(⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)), ((((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ ((({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))°)))) ≫ (π₂ : ((A).L × (A).L) ⟶ (A).L)) ⊔ (((Row.uncat : (A).L ⟶ ((A).L × (A).L)) ≫ (Row.dom ((((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ ((⟨({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))⟩ ≫ (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.minus : (Obj.long × Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))) ≫ (π₁ : ((A).L × (A).L) ⟶ (A).L)))⟩) ≫ (⟨(𝟙 : (A × (A).L) ⟶ (A × (A).L)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))⟩ ≫ ((Row.dom ((⟨((π₁ : ((A × (A).L) × A) ⟶ (A × (A).L)) ≫ (π₁ : (A × (A).L) ⟶ A)), (π₂ : ((A × (A).L) × A) ⟶ A)⟩ ≫ ((𝟙 : (A × A) ⟶ (A × A)) \ (Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ Q)))))))) ≫ (π₂ : ((A × (A).L) × A) ⟶ A))))))))
 
 attribute [rel_hom] sort Rel.Programs.prelude.sort.rel
 
-theorem sort.eq_rel {A : Obj} (Q : A ⟶ A) : (sort Q : (A).L ⟶ (A).L) = @Rel.Programs.prelude.sort.rel (A) Q := by
+theorem sort.eq_rel {A : Obj} (Q : A ⟶ A) : (Rel.Programs.preludeLean.sort Q : (A).L ⟶ (A).L) = @Rel.Programs.prelude.sort.rel (A) Q := by
   simp only [rel_den, rel_hom]
 
 @[rel] def simple {A B : Obj} (f : A ⟶ B) : Prop :=

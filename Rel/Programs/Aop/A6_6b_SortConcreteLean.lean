@@ -13,7 +13,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] ok Rel.Programs.aopA6_6b_SortConcrete.ok.rel
 
-theorem ok.eq_rel {A : Obj} (Q : A ⟶ A) : (ok Q : ((A).L × A) ⟶ ((A).L × A)) = @Rel.Programs.aopA6_6b_SortConcrete.ok.rel (A) Q := by
+theorem ok.eq_rel {A : Obj} (Q : A ⟶ A) : (Rel.Programs.aopA6_6b_SortConcreteLean.ok Q : ((A).L × A) ⟶ ((A).L × A)) = @Rel.Programs.aopA6_6b_SortConcrete.ok.rel (A) Q := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem orderedCata {A : Obj} (Q : A ⟶ A) :

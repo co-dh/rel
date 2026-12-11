@@ -13,7 +13,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] new Rel.Programs.aopA7_5_Van.new.rel
 
-theorem new.eq_rel {A : Obj} : (new : (A × ((A).L).L) ⟶ ((A).L).L) = @Rel.Programs.aopA7_5_Van.new.rel (A) := by
+theorem new.eq_rel {A : Obj} : (Rel.Programs.aopA7_5_VanLean.new : (A × ((A).L).L) ⟶ ((A).L).L) = @Rel.Programs.aopA7_5_Van.new.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem newEqCons {A : Obj} (R : ((A).L).L ⟶ ((A).L).L) :

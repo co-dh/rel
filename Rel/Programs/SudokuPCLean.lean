@@ -22,7 +22,7 @@ attribute [rel_hom] Rel.Programs.sudokupc.prelude.cor.num.«2».«0».rel Rel.Pr
 
 attribute [rel_hom] unit Rel.Programs.sudokupc.unit.rel
 
-theorem unit.eq_rel : (unit : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.unit.rel := by
+theorem unit.eq_rel : (Rel.Programs.sudokupcLean.unit : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.unit.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def g : Obj.long ⟶ Obj.long :=
@@ -30,7 +30,7 @@ theorem unit.eq_rel : (unit : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.un
 
 attribute [rel_hom] g Rel.Programs.sudokupc.g.rel
 
-theorem g.eq_rel : (g : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.g.rel := by
+theorem g.eq_rel : (Rel.Programs.sudokupcLean.g : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.g.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def peer : Obj.long ⟶ Obj.long :=
@@ -38,7 +38,7 @@ theorem g.eq_rel : (g : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.g.rel :=
 
 attribute [rel_hom] peer Rel.Programs.sudokupc.peer.rel
 
-theorem peer.eq_rel : (peer : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.peer.rel := by
+theorem peer.eq_rel : (Rel.Programs.sudokupcLean.peer : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.peer.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def s₀ : Obj.long ⟶ Obj.long :=
@@ -46,7 +46,7 @@ theorem peer.eq_rel : (peer : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.pe
 
 attribute [rel_hom] s₀ Rel.Programs.sudokupc.s₀.rel
 
-theorem s₀.eq_rel : (s₀ : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s₀.rel := by
+theorem s₀.eq_rel : (Rel.Programs.sudokupcLean.s₀ : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s₀.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def s : Obj.long ⟶ Obj.long :=
@@ -54,7 +54,7 @@ theorem s₀.eq_rel : (s₀ : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s�
 
 attribute [rel_hom] s Rel.Programs.sudokupc.s.rel
 
-theorem s.eq_rel : (s : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s.rel := by
+theorem s.eq_rel : (Rel.Programs.sudokupcLean.s : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def K₀ : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long) :=
@@ -62,7 +62,7 @@ theorem s.eq_rel : (s : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s.rel :=
 
 attribute [rel_hom] K₀ Rel.Programs.sudokupc.K₀.rel
 
-theorem K₀.eq_rel : (K₀ : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.sudokupc.K₀.rel := by
+theorem K₀.eq_rel : (Rel.Programs.sudokupcLean.K₀ : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.sudokupc.K₀.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def sup {A B : Obj} (X : (A × B) ⟶ (A × B)) : ((A × B) × A) ⟶ (A × B) :=
@@ -70,7 +70,7 @@ theorem K₀.eq_rel : (K₀ : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long))
 
 attribute [rel_hom] sup Rel.Programs.sudokupc.sup.rel
 
-theorem sup.eq_rel {A B : Obj} (X : (A × B) ⟶ (A × B)) : (sup X : ((A × B) × A) ⟶ (A × B)) = @Rel.Programs.sudokupc.sup.rel (A) (B) X := by
+theorem sup.eq_rel {A B : Obj} (X : (A × B) ⟶ (A × B)) : (Rel.Programs.sudokupcLean.sup X : ((A × B) × A) ⟶ (A × B)) = @Rel.Programs.sudokupc.sup.rel (A) (B) X := by
   simp only [rel_den, rel_hom]
 
 @[rel] def pc {A B : Obj} (R : A ⟶ A) (S : B ⟶ B) (X : (A × B) ⟶ (A × B)) : (A × B) ⟶ (A × B) :=
@@ -78,7 +78,7 @@ theorem sup.eq_rel {A B : Obj} (X : (A × B) ⟶ (A × B)) : (sup X : ((A × B) 
 
 attribute [rel_hom] pc Rel.Programs.sudokupc.pc.rel
 
-theorem pc.eq_rel {A B : Obj} (R : A ⟶ A) (S : B ⟶ B) (X : (A × B) ⟶ (A × B)) : (pc R S X : (A × B) ⟶ (A × B)) = @Rel.Programs.sudokupc.pc.rel (A) (B) R S X := by
+theorem pc.eq_rel {A B : Obj} (R : A ⟶ A) (S : B ⟶ B) (X : (A × B) ⟶ (A × B)) : (Rel.Programs.sudokupcLean.pc R S X : (A × B) ⟶ (A × B)) = @Rel.Programs.sudokupc.pc.rel (A) (B) R S X := by
   simp only [rel_den, rel_hom]
 
 @[rel] def K : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long) :=
@@ -86,7 +86,7 @@ theorem pc.eq_rel {A B : Obj} (R : A ⟶ A) (S : B ⟶ B) (X : (A × B) ⟶ (A �
 
 attribute [rel_hom] K Rel.Programs.sudokupc.K.rel
 
-theorem K.eq_rel : (K : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.sudokupc.K.rel := by
+theorem K.eq_rel : (Rel.Programs.sudokupcLean.K : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.sudokupc.K.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def s' : Obj.long ⟶ Obj.long :=
@@ -94,7 +94,7 @@ theorem K.eq_rel : (K : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Re
 
 attribute [rel_hom] s' Rel.Programs.sudokupc.s'.rel
 
-theorem s'.eq_rel : (s' : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s'.rel := by
+theorem s'.eq_rel : (Rel.Programs.sudokupcLean.s' : Obj.long ⟶ Obj.long) = @Rel.Programs.sudokupc.s'.rel := by
   simp only [rel_den, rel_hom]
 
 end Rel.Programs.sudokupcLean

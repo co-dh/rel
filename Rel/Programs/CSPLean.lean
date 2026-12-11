@@ -13,7 +13,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] AC3 Rel.Programs.csp.AC3.rel
 
-theorem AC3.eq_rel {B D : Obj} (A : B ⟶ B) (C : D ⟶ D) (s : B ⟶ D) : (AC3 A C s : B ⟶ D) = @Rel.Programs.csp.AC3.rel (B) (D) A C s := by
+theorem AC3.eq_rel {B D : Obj} (A : B ⟶ B) (C : D ⟶ D) (s : B ⟶ D) : (Rel.Programs.cspLean.AC3 A C s : B ⟶ D) = @Rel.Programs.csp.AC3.rel (B) (D) A C s := by
   simp only [rel_den, rel_hom]
 
 end Rel.Programs.cspLean

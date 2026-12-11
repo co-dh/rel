@@ -15,7 +15,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] xor Rel.Programs.circuit.xor.rel
 
-theorem xor.eq_rel : (xor : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.circuit.xor.rel := by
+theorem xor.eq_rel : (Rel.Programs.circuitLean.xor : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.circuit.xor.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «∧» : (Obj.long × Obj.long) ⟶ Obj.long :=
@@ -23,7 +23,7 @@ theorem xor.eq_rel : (xor : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs
 
 attribute [rel_hom] «∧» Rel.Programs.circuit.«∧».rel
 
-theorem «∧».eq_rel : («∧» : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.circuit.«∧».rel := by
+theorem «∧».eq_rel : (Rel.Programs.circuitLean.«∧» : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.circuit.«∧».rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «∨» : (Obj.long × Obj.long) ⟶ Obj.long :=
@@ -31,7 +31,7 @@ theorem «∧».eq_rel : («∧» : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.
 
 attribute [rel_hom] «∨» Rel.Programs.circuit.«∨».rel
 
-theorem «∨».eq_rel : («∨» : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.circuit.«∨».rel := by
+theorem «∨».eq_rel : (Rel.Programs.circuitLean.«∨» : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.circuit.«∨».rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def ins {A : Obj} (R : A ⟶ A) : (A).L ⟶ (A).L :=
@@ -39,7 +39,7 @@ theorem «∨».eq_rel : («∨» : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.
 
 attribute [rel_hom] ins Rel.Programs.circuit.ins.rel
 
-theorem ins.eq_rel {A : Obj} (R : A ⟶ A) : (ins R : (A).L ⟶ (A).L) = @Rel.Programs.circuit.ins.rel (A) R := by
+theorem ins.eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.circuitLean.ins R : (A).L ⟶ (A).L) = @Rel.Programs.circuit.ins.rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def I : (Obj.long).L ⟶ (Obj.long).L :=
@@ -47,7 +47,7 @@ theorem ins.eq_rel {A : Obj} (R : A ⟶ A) : (ins R : (A).L ⟶ (A).L) = @Rel.Pr
 
 attribute [rel_hom] I Rel.Programs.circuit.I.rel
 
-theorem I.eq_rel : (I : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.circuit.I.rel := by
+theorem I.eq_rel : (Rel.Programs.circuitLean.I : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.circuit.I.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def q {A : Obj} : (A).L ⟶ (A × A) :=
@@ -55,7 +55,7 @@ theorem I.eq_rel : (I : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.circuit.I
 
 attribute [rel_hom] q Rel.Programs.circuit.q.rel
 
-theorem q.eq_rel {A : Obj} : (q : (A).L ⟶ (A × A)) = @Rel.Programs.circuit.q.rel (A) := by
+theorem q.eq_rel {A : Obj} : (Rel.Programs.circuitLean.q : (A).L ⟶ (A × A)) = @Rel.Programs.circuit.q.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def x₂ : (Obj.long).L ⟶ (Obj.long × Obj.long) :=
@@ -63,7 +63,7 @@ theorem q.eq_rel {A : Obj} : (q : (A).L ⟶ (A × A)) = @Rel.Programs.circuit.q.
 
 attribute [rel_hom] x₂ Rel.Programs.circuit.x₂.rel
 
-theorem x₂.eq_rel : (x₂ : (Obj.long).L ⟶ (Obj.long × Obj.long)) = @Rel.Programs.circuit.x₂.rel := by
+theorem x₂.eq_rel : (Rel.Programs.circuitLean.x₂ : (Obj.long).L ⟶ (Obj.long × Obj.long)) = @Rel.Programs.circuit.x₂.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def add : (Obj.long).L ⟶ (Obj.long × Obj.long) :=
@@ -71,7 +71,7 @@ theorem x₂.eq_rel : (x₂ : (Obj.long).L ⟶ (Obj.long × Obj.long)) = @Rel.Pr
 
 attribute [rel_hom] add Rel.Programs.circuit.add.rel
 
-theorem add.eq_rel : (add : (Obj.long).L ⟶ (Obj.long × Obj.long)) = @Rel.Programs.circuit.add.rel := by
+theorem add.eq_rel : (Rel.Programs.circuitLean.add : (Obj.long).L ⟶ (Obj.long × Obj.long)) = @Rel.Programs.circuit.add.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def p : Obj.long ⟶ (Obj.long × Obj.long) :=
@@ -79,7 +79,7 @@ theorem add.eq_rel : (add : (Obj.long).L ⟶ (Obj.long × Obj.long)) = @Rel.Prog
 
 attribute [rel_hom] p Rel.Programs.circuit.p.rel
 
-theorem p.eq_rel : (p : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.circuit.p.rel := by
+theorem p.eq_rel : (Rel.Programs.circuitLean.p : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.circuit.p.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def answer : (Obj.long).L ⟶ Obj.long :=
@@ -87,7 +87,7 @@ theorem p.eq_rel : (p : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.cir
 
 attribute [rel_hom] answer Rel.Programs.circuit.answer.rel
 
-theorem answer.eq_rel : (answer : (Obj.long).L ⟶ Obj.long) = @Rel.Programs.circuit.answer.rel := by
+theorem answer.eq_rel : (Rel.Programs.circuitLean.answer : (Obj.long).L ⟶ Obj.long) = @Rel.Programs.circuit.answer.rel := by
   simp only [rel_den, rel_hom]
 
 end Rel.Programs.circuitLean

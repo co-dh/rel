@@ -13,7 +13,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] subseqC Rel.Programs.aopA7_7_Filter.subseqC.rel
 
-theorem subseqC.eq_rel {A : Obj} : (subseqC : (A).L ⟶ (A).L) = @Rel.Programs.aopA7_7_Filter.subseqC.rel (A) := by
+theorem subseqC.eq_rel {A : Obj} : (Rel.Programs.aopA7_7_FilterLean.subseqC : (A).L ⟶ (A).L) = @Rel.Programs.aopA7_7_Filter.subseqC.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem filterAlgComm {A : Obj} (p : A ⟶ A) :

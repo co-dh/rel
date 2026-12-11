@@ -8,6 +8,8 @@ import Rel.Programs.Prelude.SourceLean
 namespace Rel.Programs.partyPlanLean
 open Rel Rel.Prog
 
+attribute [rel_hom] Rel.Programs.partyPlan.R.num.«2».«2».rel Rel.Programs.partyPlan.R.rel Rel.Programs.partyPlan.prelude.star.form.«1».num.«2».rel Rel.Programs.partyPlan.prelude.dom.form.«1».num.«2».«2».rel Rel.Programs.partyPlan.prelude.dom.form.«1».num.«0».«2».rel Rel.Programs.partyPlan.prelude.dom.form.«1».num.«2».«0».rel Rel.Programs.partyPlan.prelude.star.num.«2».rel
+
 @[rel] abbrev E : Obj := Obj.long
 
 @[rel] abbrev N : Obj := Obj.long
@@ -17,65 +19,104 @@ open Rel Rel.Prog
 
 attribute [rel_hom] boss Rel.Programs.partyPlan.boss.rel
 
+theorem boss.eq_rel : (Rel.Programs.partyPlanLean.boss : Obj.long ⟶ Obj.long) = @Rel.Programs.partyPlan.boss.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def rating : Obj.long ⟶ Obj.long :=
   ({(0, 3), (1, 7), (2, 2), (3, 5), (4, 1), (5, 8), (6, 4), (7, 5), (8, 4), (9, 2), (10, 2), (11, 0)} : Obj.long ⟶ Obj.long)
 
 attribute [rel_hom] rating Rel.Programs.partyPlan.rating.rel
+
+theorem rating.eq_rel : (Rel.Programs.partyPlanLean.rating : Obj.long ⟶ Obj.long) = @Rel.Programs.partyPlan.rating.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def under (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (Row.star ((B)°))
 
 attribute [rel_hom] under Rel.Programs.partyPlan.under.rel
 
+theorem under.eq_rel (B : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.under B : Obj.long ⟶ Obj.long) = @Rel.Programs.partyPlan.under.rel B := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def kids (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ (Obj.long).L :=
   (Λ (B)°)
 
 attribute [rel_hom] kids Rel.Programs.partyPlan.kids.rel
+
+theorem kids.eq_rel (B : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.kids B : Obj.long ⟶ (Obj.long).L) = @Rel.Programs.partyPlan.kids.rel B := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def cost {A : Obj} (R : Obj.long ⟶ Obj.long) (r : A ⟶ Obj.long) : (A).L ⟶ Obj.long :=
   ((Row.L (r)) ≫ (Rel.Programs.preludeLean.sum (R)))
 
 attribute [rel_hom] cost Rel.Programs.partyPlan.cost.rel
 
+theorem cost.eq_rel {A B : Obj} (R : Obj.long ⟶ Obj.long) (r : A ⟶ Obj.long) : (Rel.Programs.partyPlanLean.cost R r : (A).L ⟶ Obj.long) = @Rel.Programs.partyPlan.cost.rel (A) (B) R r := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def R {A : Obj} (R : Obj.long ⟶ Obj.long) (r : A ⟶ Obj.long) : ((A).L × (A).L) ⟶ ((A).L × (A).L) :=
   (Row.dom ((⟨((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ (((Row.L (r)) ≫ (Rel.Programs.preludeLean.sum (R))) ≫ (Row.«≤» (R)))), (π₂ : ((A).L × (A).L) ⟶ (A).L)⟩ ≫ (⟨(π₂ : (Obj.long × (A).L) ⟶ (A).L), (π₁ : (Obj.long × (A).L) ⟶ Obj.long)⟩ ≫ ((Row.dom (((π₂ : ((A).L × Obj.long) ⟶ Obj.long) ⊓ ((π₁ : ((A).L × Obj.long) ⟶ (A).L) ≫ ((Row.L (r)) ≫ (Rel.Programs.preludeLean.sum (R))))))) ≫ ⟨(π₂ : ((A).L × Obj.long) ⟶ Obj.long), (π₁ : ((A).L × Obj.long) ⟶ (A).L)⟩)))))
 
 attribute [rel_hom] R Rel.Programs.partyPlan.R.rel
+
+theorem R.eq_rel {A B : Obj} (R : Obj.long ⟶ Obj.long) (r : A ⟶ Obj.long) : (Rel.Programs.partyPlanLean.R R r : ((A).L × (A).L) ⟶ ((A).L × (A).L)) = @Rel.Programs.partyPlan.R.rel (A) (B) R r := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def choose : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L :=
   ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))
 
 attribute [rel_hom] choose Rel.Programs.partyPlan.choose.rel
 
+theorem choose.eq_rel : (Rel.Programs.partyPlanLean.choose : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) = @Rel.Programs.partyPlan.choose.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def «include» : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (Obj.long).L :=
   (⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L))
 
 attribute [rel_hom] «include» Rel.Programs.partyPlan.include.rel
+
+theorem «include».eq_rel : (Rel.Programs.partyPlanLean.«include» : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (Obj.long).L) = @Rel.Programs.partyPlan.include.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def exclude : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (Obj.long).L :=
   (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))
 
 attribute [rel_hom] exclude Rel.Programs.partyPlan.exclude.rel
 
+theorem exclude.eq_rel : (Rel.Programs.partyPlanLean.exclude : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (Obj.long).L) = @Rel.Programs.partyPlan.exclude.rel := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def S : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ ((Obj.long).L × (Obj.long).L) :=
   ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩
 
 attribute [rel_hom] S Rel.Programs.partyPlan.S.rel
+
+theorem S.eq_rel : (Rel.Programs.partyPlanLean.S : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ ((Obj.long).L × (Obj.long).L)) = @Rel.Programs.partyPlan.S.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def fold (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ ((Obj.long).L × (Obj.long).L) :=
   (Core.Rel.mu fun Y1 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y1)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩))
 
 attribute [rel_hom] fold Rel.Programs.partyPlan.fold.rel
 
+theorem fold.eq_rel (B : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.fold B : Obj.long ⟶ ((Obj.long).L × (Obj.long).L)) = @Rel.Programs.partyPlan.fold.rel B := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def party (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ (Obj.long).L :=
   ((fold (B)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))
 
 attribute [rel_hom] party Rel.Programs.partyPlan.party.rel
 
+theorem party.eq_rel (B : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.party B : Obj.long ⟶ (Obj.long).L) = @Rel.Programs.partyPlan.party.rel B := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def best (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : Obj.long ⟶ (Obj.long).L :=
   ((Λ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≫ (Row.est ((Row.dom (((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊓ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ ((((((((range 0 40) : Obj.long ⟶ Obj.long)))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L ((((range 0 40) : Obj.long ⟶ Obj.long)))))°)) ≫ ((Row.L ((r))))°))° ≫ (((Row.«≤» ((((range 0 40) : Obj.long ⟶ Obj.long)))))° ≫ ((((((range 0 40) : Obj.long ⟶ Obj.long)))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L ((((range 0 40) : Obj.long ⟶ Obj.long)))))°)) ≫ ((Row.L ((r))))°))))))))))
 
 attribute [rel_hom] best Rel.Programs.partyPlan.best.rel
+
+theorem best.eq_rel (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.best B r : Obj.long ⟶ (Obj.long).L) = @Rel.Programs.partyPlan.best.rel B r := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem partySet (B : E ⟶ E) (h1 : ((B)° ≫ B) ≤ (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h2 : (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (Row.dom (((Core.Rel.mu fun Y1 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y1)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))))) = (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) :
     (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (((Core.Rel.mu fun Y1 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y1)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ ((Row.setify : (Obj.long).L ⟶ (Obj.long).L) ≫ (Row.unelems : (Obj.long).L ⟶ (Obj.long).P)))) = (((range 0 11) : Obj.long ⟶ Obj.long) ≫ ((((Λ (Row.star ((B)°))) ≫ Rel.Programs.preludeLean.subseq) ≫ ((𝟙 : (Obj.long).L ⟶ (Obj.long).L) \ (Row.dom (((∋ : (Obj.long).L ⟶ Obj.long) ⊓ ((∋ : (Obj.long).L ⟶ Obj.long) ≫ B)))))) ≫ ((Row.setify : (Obj.long).L ⟶ (Obj.long).L) ≫ (Row.unelems : (Obj.long).L ⟶ (Obj.long).P)))) :=
@@ -86,10 +127,16 @@ attribute [rel_hom] best Rel.Programs.partyPlan.best.rel
 
 attribute [rel_hom] exclude₁ Rel.Programs.partyPlan.exclude₁.rel
 
+theorem exclude₁.eq_rel (r : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.exclude₁ r : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (Obj.long).L) = @Rel.Programs.partyPlan.exclude₁.rel r := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def gfold (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : Obj.long ⟶ ((Obj.long).L × (Obj.long).L) :=
   (Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((Λ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.est ((Row.dom (((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊓ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ (((((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))° ≫ (((Row.«≤» (((range 0 40) : Obj.long ⟶ Obj.long))))° ≫ (((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))))))))))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩))
 
 attribute [rel_hom] gfold Rel.Programs.partyPlan.gfold.rel
+
+theorem gfold.eq_rel (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.gfold B r : Obj.long ⟶ ((Obj.long).L × (Obj.long).L)) = @Rel.Programs.partyPlan.gfold.rel B r := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem gfoldBest (B : E ⟶ E) (r : E ⟶ N) (h1 : ((r)° ≫ r) ≤ (((range 0 40) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h2 : B ≤ (((range 0 11) : Obj.long ⟶ Obj.long) ≫ ((𝟙 : Obj.long ⟶ Obj.long) ≫ B))) (h3 : (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (Row.dom (((Λ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≫ (Row.unelems : ((Obj.long).L).L ⟶ ((Obj.long).L).P))))) = (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h4 : (((range 0 11) : Obj.long ⟶ Obj.long) ≫ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≤ (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.dom (((Row.L (r)) ≫ (((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))))))) :
     (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((Λ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.est ((Row.dom (((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊓ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ (((((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))° ≫ (((Row.«≤» (((range 0 40) : Obj.long ⟶ Obj.long))))° ≫ (((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))))))))))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ (Λ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≫ (Row.est ((Row.dom (((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊓ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ (((((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))° ≫ (((Row.«≤» (((range 0 40) : Obj.long ⟶ Obj.long))))° ≫ (((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))))))))))) ≤ (((range 0 11) : Obj.long ⟶ Obj.long) ≫ ((Λ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≫ (Row.est ((Row.dom (((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊓ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ (((((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))° ≫ (((Row.«≤» (((range 0 40) : Obj.long ⟶ Obj.long))))° ≫ (((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))))))))))) :=
@@ -100,20 +147,32 @@ attribute [rel_hom] gfold Rel.Programs.partyPlan.gfold.rel
 
 attribute [rel_hom] tally Rel.Programs.partyPlan.tally.rel
 
+theorem tally.eq_rel (r : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.tally r : (Obj.long × ((Obj.long × Obj.long)).L) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.partyPlan.tally.rel r := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def c (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : Obj.long ⟶ (Obj.long × Obj.long) :=
   (Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × ((Obj.long × Obj.long)).L) ⟶ Obj.long) ≫ r), (((π₂ : (Obj.long × ((Obj.long × Obj.long)).L) ⟶ ((Obj.long × Obj.long)).L) ≫ (Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long)))) ≫ (((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))⟩ ≫ (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))), (((π₂ : (Obj.long × ((Obj.long × Obj.long)).L) ⟶ ((Obj.long × Obj.long)).L) ≫ (Row.L ((⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.max : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))))) ≫ (((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))⟩))
 
 attribute [rel_hom] c Rel.Programs.partyPlan.c.rel
+
+theorem c.eq_rel (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.c B r : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.partyPlan.c.rel B r := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def win (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   (Row.dom (((((c (B) (r)) ≫ (π₁ : (Obj.long × Obj.long) ⟶ Obj.long)) ≫ ((Row.«≤» (((range 0 40) : Obj.long ⟶ Obj.long))))°) ⊓ ((c (B) (r)) ≫ (π₂ : (Obj.long × Obj.long) ⟶ Obj.long)))))
 
 attribute [rel_hom] win Rel.Programs.partyPlan.win.rel
 
+theorem win.eq_rel (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.win B r : Obj.long ⟶ Obj.long) = @Rel.Programs.partyPlan.win.rel B r := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def guests (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
   ((Row.star (((((win (B) (r)) ≫ (B)°) ≫ (B)°) ⊔ (((𝟙 : Obj.long ⟶ Obj.long) \ (win (B) (r))) ≫ (B)°)))) ≫ (win (B) (r)))
 
 attribute [rel_hom] guests Rel.Programs.partyPlan.guests.rel
+
+theorem guests.eq_rel (B : Obj.long ⟶ Obj.long) (r : Obj.long ⟶ Obj.long) : (Rel.Programs.partyPlanLean.guests B r : Obj.long ⟶ Obj.long) = @Rel.Programs.partyPlan.guests.rel B r := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem cMax (B : E ⟶ E) (r : E ⟶ N) (h1 : ((r)° ≫ r) ≤ (((range 0 40) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h2 : B ≤ (((range 0 11) : Obj.long ⟶ Obj.long) ≫ ((𝟙 : Obj.long ⟶ Obj.long) ≫ B))) (h3 : (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (Row.dom (((Λ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≫ (Row.unelems : ((Obj.long).L).L ⟶ ((Obj.long).L).P))))) = (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h4 : (((range 0 11) : Obj.long ⟶ Obj.long) ≫ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≤ (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.dom (((Row.L (r)) ≫ (((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))))))) :
     (((range 0 11) : Obj.long ⟶ Obj.long) ≫ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × ((Obj.long × Obj.long)).L) ⟶ Obj.long) ≫ r), (((π₂ : (Obj.long × ((Obj.long × Obj.long)).L) ⟶ ((Obj.long × Obj.long)).L) ≫ (Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long)))) ≫ (((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))⟩ ≫ (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))), (((π₂ : (Obj.long × ((Obj.long × Obj.long)).L) ⟶ ((Obj.long × Obj.long)).L) ≫ (Row.L ((⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.max : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))))) ≫ (((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)))⟩)) ≫ (⟨((π₁ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.max : (Obj.long × Obj.long) ⟶ Obj.long) ≫ ((range 0 40) : Obj.long ⟶ Obj.long))))) = (((range 0 11) : Obj.long ⟶ Obj.long) ≫ (((Λ ((Core.Rel.mu fun Y2 => ((⟨(𝟙 : Obj.long ⟶ Obj.long), (Λ (B)°)⟩ ≫ ⟨((π₁ : (Obj.long × (Obj.long).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L) ≫ (Row.L (Y2)))⟩) ≫ ⟨(⟨((π₁ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ ((Row.L ((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L)))⟩ ≫ (Row.cons : (Obj.long × (Obj.long).L) ⟶ (Obj.long).L)), (((π₂ : (Obj.long × (((Obj.long).L × (Obj.long).L)).L) ⟶ (((Obj.long).L × (Obj.long).L)).L) ≫ (Row.L (((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L))))) ≫ (Row.concat : ((Obj.long).L).L ⟶ (Obj.long).L))⟩)) ≫ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊔ (π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L)))) ≫ (Row.est ((Row.dom (((π₂ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ⊓ ((π₁ : ((Obj.long).L × (Obj.long).L) ⟶ (Obj.long).L) ≫ (((((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°))° ≫ (((Row.«≤» (((range 0 40) : Obj.long ⟶ Obj.long))))° ≫ (((((range 0 40) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L (r)))°)))))))))) ≫ ((Row.L (r)) ≫ (((Row.L (((range 0 40) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 40) : Obj.long ⟶ Obj.long))))) :=
@@ -127,5 +186,8 @@ attribute [rel_hom] guests Rel.Programs.partyPlan.guests.rel
   ({(0, 0)} : Obj.long ⟶ Obj.long)
 
 attribute [rel_hom] root Rel.Programs.partyPlan.root.rel
+
+theorem root.eq_rel : (Rel.Programs.partyPlanLean.root : Obj.long ⟶ Obj.long) = @Rel.Programs.partyPlan.root.rel := by
+  simp only [rel_den, rel_hom]
 
 end Rel.Programs.partyPlanLean

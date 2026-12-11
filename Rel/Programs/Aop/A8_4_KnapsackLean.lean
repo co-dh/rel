@@ -15,20 +15,32 @@ open Rel Rel.Prog
 
 attribute [rel_hom] value Rel.Programs.aopA8_4_Knapsack.value.rel
 
+theorem value.eq_rel {A B : Obj} (R : Obj.long ⟶ Obj.long) : (Rel.Programs.aopA8_4_KnapsackLean.value R : ((Obj.long × B)).L ⟶ Obj.long) = @Rel.Programs.aopA8_4_Knapsack.value.rel (A) (B) R := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def weight {A : Obj} (R : Obj.long ⟶ Obj.long) : ((A × Obj.long)).L ⟶ Obj.long :=
   ((Row.L ((π₂ : (A × Obj.long) ⟶ Obj.long))) ≫ (Rel.Programs.preludeLean.sum (R)))
 
 attribute [rel_hom] weight Rel.Programs.aopA8_4_Knapsack.weight.rel
+
+theorem weight.eq_rel {A B : Obj} (R : Obj.long ⟶ Obj.long) : (Rel.Programs.aopA8_4_KnapsackLean.weight R : ((A × Obj.long)).L ⟶ Obj.long) = @Rel.Programs.aopA8_4_Knapsack.weight.rel (A) (B) R := by
+  simp only [rel_den, rel_hom]
 
 @[rel] def R {A B : Obj} : ((Obj.long × A)).L ⟶ ((Obj.long × B)).L :=
   ((((Row.L ((π₁ : (Obj.long × A) ⟶ Obj.long))) ≫ (((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 60) : Obj.long ⟶ Obj.long))) ≫ ((Row.«≤» (((range 0 60) : Obj.long ⟶ Obj.long))))°) ≫ (((((range 0 60) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L ((π₁ : (Obj.long × B) ⟶ Obj.long))))°))
 
 attribute [rel_hom] R Rel.Programs.aopA8_4_Knapsack.R.rel
 
+theorem R.eq_rel {A B : Obj} : (Rel.Programs.aopA8_4_KnapsackLean.R : ((Obj.long × A)).L ⟶ ((Obj.long × B)).L) = @Rel.Programs.aopA8_4_Knapsack.R.rel (A) (B) := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def Q : ((Obj.long × Obj.long)).L ⟶ ((Obj.long × Obj.long)).L :=
   (((((Row.L ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long))) ≫ (((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 60) : Obj.long ⟶ Obj.long))) ≫ ((Row.«≤» (((range 0 60) : Obj.long ⟶ Obj.long))))°) ≫ (((((range 0 60) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long))))°)) ⊓ ((((Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long))) ≫ (((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.«≤» (((range 0 60) : Obj.long ⟶ Obj.long)))) ≫ (((((range 0 60) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long))))°)))
 
 attribute [rel_hom] Q Rel.Programs.aopA8_4_Knapsack.Q.rel
+
+theorem Q.eq_rel : (Rel.Programs.aopA8_4_KnapsackLean.Q : ((Obj.long × Obj.long)).L ⟶ ((Obj.long × Obj.long)).L) = @Rel.Programs.aopA8_4_Knapsack.Q.rel := by
+  simp only [rel_den, rel_hom]
 
 @[rel den] theorem knapMonoDrop {X : Obj} :
     (⟨((π₁ : (((Obj.long × Obj.long)).L × X) ⟶ ((Obj.long × Obj.long)).L) ≫ (((((Row.L ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long))) ≫ (((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 60) : Obj.long ⟶ Obj.long))) ≫ ((Row.«≤» (((range 0 60) : Obj.long ⟶ Obj.long))))°) ≫ (((((range 0 60) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long))))°)) ⊓ ((((Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long))) ≫ (((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.«≤» (((range 0 60) : Obj.long ⟶ Obj.long)))) ≫ (((((range 0 60) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long))))°)))), (π₂ : (((Obj.long × Obj.long)).L × X) ⟶ X)⟩ ≫ (π₁ : (((Obj.long × Obj.long)).L × X) ⟶ ((Obj.long × Obj.long)).L)) ≤ ((π₁ : (((Obj.long × Obj.long)).L × X) ⟶ ((Obj.long × Obj.long)).L) ≫ (((((Row.L ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long))) ≫ (((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 60) : Obj.long ⟶ Obj.long))) ≫ ((Row.«≤» (((range 0 60) : Obj.long ⟶ Obj.long))))°) ≫ (((((range 0 60) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L ((π₁ : (Obj.long × Obj.long) ⟶ Obj.long))))°)) ⊓ ((((Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long))) ≫ (((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.sum : (Obj.long).L ⟶ Obj.long)) ≫ ((range 0 60) : Obj.long ⟶ Obj.long))) ≫ (Row.«≤» (((range 0 60) : Obj.long ⟶ Obj.long)))) ≫ (((((range 0 60) : Obj.long ⟶ Obj.long))° ≫ (((Row.sum : (Obj.long).L ⟶ Obj.long))° ≫ ((Row.L (((range 0 60) : Obj.long ⟶ Obj.long))))°)) ≫ ((Row.L ((π₂ : (Obj.long × Obj.long) ⟶ Obj.long))))°)))) :=

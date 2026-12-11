@@ -19,7 +19,7 @@ attribute [rel_hom] Rel.Programs.wumpus.prelude.ran.num.«0».«2».rel Rel.Prog
 
 attribute [rel_hom] a Rel.Programs.wumpus.a.rel
 
-theorem a.eq_rel : (a : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.a.rel := by
+theorem a.eq_rel : (Rel.Programs.wumpusLean.a : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.a.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def adj : Obj.long ⟶ Obj.long :=
@@ -27,7 +27,7 @@ theorem a.eq_rel : (a : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.a.rel := b
 
 attribute [rel_hom] adj Rel.Programs.wumpus.adj.rel
 
-theorem adj.eq_rel : (adj : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.adj.rel := by
+theorem adj.eq_rel : (Rel.Programs.wumpusLean.adj : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.adj.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def uniq {A D : Obj} (R : A ⟶ D) : A ⟶ D :=
@@ -35,7 +35,7 @@ theorem adj.eq_rel : (adj : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.adj.re
 
 attribute [rel_hom] uniq Rel.Programs.wumpus.uniq.rel
 
-theorem uniq.eq_rel {A D : Obj} (R : A ⟶ D) : (uniq R : A ⟶ D) = @Rel.Programs.wumpus.uniq.rel (A) (D) R := by
+theorem uniq.eq_rel {A D : Obj} (R : A ⟶ D) : (Rel.Programs.wumpusLean.uniq R : A ⟶ D) = @Rel.Programs.wumpus.uniq.rel (A) (D) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def noB (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -43,7 +43,7 @@ theorem uniq.eq_rel {A D : Obj} (R : A ⟶ D) : (uniq R : A ⟶ D) = @Rel.Progra
 
 attribute [rel_hom] noB Rel.Programs.wumpus.noB.rel
 
-theorem noB.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (noB V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noB.rel V B := by
+theorem noB.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.noB V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noB.rel V B := by
   simp only [rel_den, rel_hom]
 
 @[rel] def noPit (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -51,7 +51,7 @@ theorem noB.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (no
 
 attribute [rel_hom] noPit Rel.Programs.wumpus.noPit.rel
 
-theorem noPit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (noPit V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noPit.rel V B := by
+theorem noPit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.noPit V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noPit.rel V B := by
   simp only [rel_den, rel_hom]
 
 @[rel] def cand (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -59,7 +59,7 @@ theorem noPit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (
 
 attribute [rel_hom] cand Rel.Programs.wumpus.cand.rel
 
-theorem cand.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (cand V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.cand.rel V B := by
+theorem cand.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.cand V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.cand.rel V B := by
   simp only [rel_den, rel_hom]
 
 @[rel] def pit (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -67,7 +67,7 @@ theorem cand.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (c
 
 attribute [rel_hom] pit Rel.Programs.wumpus.pit.rel
 
-theorem pit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (pit V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.pit.rel V B := by
+theorem pit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.pit V B : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.pit.rel V B := by
   simp only [rel_den, rel_hom]
 
 @[rel] def noS (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -75,7 +75,7 @@ theorem pit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (pi
 
 attribute [rel_hom] noS Rel.Programs.wumpus.noS.rel
 
-theorem noS.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (noS V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noS.rel V S := by
+theorem noS.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.noS V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noS.rel V S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def noW (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -83,7 +83,7 @@ theorem noS.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (no
 
 attribute [rel_hom] noW Rel.Programs.wumpus.noW.rel
 
-theorem noW.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (noW V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noW.rel V S := by
+theorem noW.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.noW V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noW.rel V S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def wmay (S : Obj.long ⟶ Obj.long) : (Rel.Obj.one) ⟶ Obj.long :=
@@ -91,7 +91,7 @@ theorem noW.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (no
 
 attribute [rel_hom] wmay Rel.Programs.wumpus.wmay.rel
 
-theorem wmay.eq_rel (S : Obj.long ⟶ Obj.long) : (wmay S : (Rel.Obj.one) ⟶ Obj.long) = @Rel.Programs.wumpus.wmay.rel S := by
+theorem wmay.eq_rel (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.wmay S : (Rel.Obj.one) ⟶ Obj.long) = @Rel.Programs.wumpus.wmay.rel S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def wcand (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Obj.one) ⟶ Obj.long :=
@@ -99,7 +99,7 @@ theorem wmay.eq_rel (S : Obj.long ⟶ Obj.long) : (wmay S : (Rel.Obj.one) ⟶ Ob
 
 attribute [rel_hom] wcand Rel.Programs.wumpus.wcand.rel
 
-theorem wcand.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (wcand V S : (Rel.Obj.one) ⟶ Obj.long) = @Rel.Programs.wumpus.wcand.rel V S := by
+theorem wcand.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.wcand V S : (Rel.Obj.one) ⟶ Obj.long) = @Rel.Programs.wumpus.wcand.rel V S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def wumpus (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -107,7 +107,7 @@ theorem wcand.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (
 
 attribute [rel_hom] wumpus Rel.Programs.wumpus.wumpus.rel
 
-theorem wumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (wumpus V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.wumpus.rel V S := by
+theorem wumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.wumpus V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.wumpus.rel V S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def noWumpus (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -115,7 +115,7 @@ theorem wumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : 
 
 attribute [rel_hom] noWumpus Rel.Programs.wumpus.noWumpus.rel
 
-theorem noWumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (noWumpus V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noWumpus.rel V S := by
+theorem noWumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.noWumpus V S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.noWumpus.rel V S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def safe (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -123,7 +123,7 @@ theorem noWumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) 
 
 attribute [rel_hom] safe Rel.Programs.wumpus.safe.rel
 
-theorem safe.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (safe V B S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.safe.rel V B S := by
+theorem safe.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.safe V B S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.safe.rel V B S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def frontier (V : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -131,7 +131,7 @@ theorem safe.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S :
 
 attribute [rel_hom] frontier Rel.Programs.wumpus.frontier.rel
 
-theorem frontier.eq_rel (V : Obj.long ⟶ Obj.long) : (frontier V : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.frontier.rel V := by
+theorem frontier.eq_rel (V : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.frontier V : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.frontier.rel V := by
   simp only [rel_den, rel_hom]
 
 @[rel] def next (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
@@ -139,7 +139,7 @@ theorem frontier.eq_rel (V : Obj.long ⟶ Obj.long) : (frontier V : Obj.long ⟶
 
 attribute [rel_hom] next Rel.Programs.wumpus.next.rel
 
-theorem next.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (next V B S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.next.rel V B S := by
+theorem next.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.next V B S : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.next.rel V B S := by
   simp only [rel_den, rel_hom]
 
 @[rel] def pits : Obj.long ⟶ Obj.long :=
@@ -147,7 +147,7 @@ theorem next.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S :
 
 attribute [rel_hom] pits Rel.Programs.wumpus.pits.rel
 
-theorem pits.eq_rel : (pits : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.pits.rel := by
+theorem pits.eq_rel : (Rel.Programs.wumpusLean.pits : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.pits.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def w : Obj.long ⟶ Obj.long :=
@@ -155,7 +155,7 @@ theorem pits.eq_rel : (pits : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.pits
 
 attribute [rel_hom] w Rel.Programs.wumpus.w.rel
 
-theorem w.eq_rel : (w : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.w.rel := by
+theorem w.eq_rel : (Rel.Programs.wumpusLean.w : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.w.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def g : Obj.long ⟶ Obj.long :=
@@ -163,7 +163,7 @@ theorem w.eq_rel : (w : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.w.rel := b
 
 attribute [rel_hom] g Rel.Programs.wumpus.g.rel
 
-theorem g.eq_rel : (g : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.g.rel := by
+theorem g.eq_rel : (Rel.Programs.wumpusLean.g : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.g.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def route : Obj.long ⟶ Obj.long :=
@@ -171,7 +171,7 @@ theorem g.eq_rel : (g : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.g.rel := b
 
 attribute [rel_hom] route Rel.Programs.wumpus.route.rel
 
-theorem route.eq_rel : (route : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.route.rel := by
+theorem route.eq_rel : (Rel.Programs.wumpusLean.route : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.route.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def K {A : Obj} (p : Obj.long ⟶ A) : Obj.long ⟶ (A × A) :=
@@ -179,7 +179,7 @@ theorem route.eq_rel : (route : Obj.long ⟶ Obj.long) = @Rel.Programs.wumpus.ro
 
 attribute [rel_hom] K Rel.Programs.wumpus.K.rel
 
-theorem K.eq_rel {A : Obj} (p : Obj.long ⟶ A) : (K p : Obj.long ⟶ (A × A)) = @Rel.Programs.wumpus.K.rel (A) p := by
+theorem K.eq_rel {A : Obj} (p : Obj.long ⟶ A) : (Rel.Programs.wumpusLean.K p : Obj.long ⟶ (A × A)) = @Rel.Programs.wumpus.K.rel (A) p := by
   simp only [rel_den, rel_hom]
 
 @[rel] def V : Obj.long ⟶ (Obj.long × Obj.long) :=
@@ -187,7 +187,7 @@ theorem K.eq_rel {A : Obj} (p : Obj.long ⟶ A) : (K p : Obj.long ⟶ (A × A)) 
 
 attribute [rel_hom] V Rel.Programs.wumpus.V.rel
 
-theorem V.eq_rel : (V : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.V.rel := by
+theorem V.eq_rel : (Rel.Programs.wumpusLean.V : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.V.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def B : Obj.long ⟶ (Obj.long × Obj.long) :=
@@ -195,7 +195,7 @@ theorem V.eq_rel : (V : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wum
 
 attribute [rel_hom] B Rel.Programs.wumpus.B.rel
 
-theorem B.eq_rel : (B : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.B.rel := by
+theorem B.eq_rel : (Rel.Programs.wumpusLean.B : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.B.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def S : Obj.long ⟶ (Obj.long × Obj.long) :=
@@ -203,7 +203,7 @@ theorem B.eq_rel : (B : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wum
 
 attribute [rel_hom] S Rel.Programs.wumpus.S.rel
 
-theorem S.eq_rel : (S : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.S.rel := by
+theorem S.eq_rel : (Rel.Programs.wumpusLean.S : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.S.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def G : Obj.long ⟶ (Obj.long × Obj.long) :=
@@ -211,7 +211,7 @@ theorem S.eq_rel : (S : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wum
 
 attribute [rel_hom] G Rel.Programs.wumpus.G.rel
 
-theorem G.eq_rel : (G : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.G.rel := by
+theorem G.eq_rel : (Rel.Programs.wumpusLean.G : Obj.long ⟶ (Obj.long × Obj.long)) = @Rel.Programs.wumpus.G.rel := by
   simp only [rel_den, rel_hom]
 
 end Rel.Programs.wumpusLean

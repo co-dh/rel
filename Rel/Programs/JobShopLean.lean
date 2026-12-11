@@ -19,7 +19,7 @@ attribute [rel_hom] Rel.Programs.jobshop.prelude.ordered.form.«1».num.«2».re
 
 attribute [rel_hom] dur Rel.Programs.jobshop.dur.rel
 
-theorem dur.eq_rel : (dur : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.dur.rel := by
+theorem dur.eq_rel : (Rel.Programs.jobshopLean.dur : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.dur.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def pre₀ : Obj.long ⟶ Obj.long :=
@@ -27,7 +27,7 @@ theorem dur.eq_rel : (dur : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.dur.r
 
 attribute [rel_hom] pre₀ Rel.Programs.jobshop.pre₀.rel
 
-theorem pre₀.eq_rel : (pre₀ : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.pre₀.rel := by
+theorem pre₀.eq_rel : (Rel.Programs.jobshopLean.pre₀ : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.pre₀.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def pre : Obj.long ⟶ Obj.long :=
@@ -35,7 +35,7 @@ theorem pre₀.eq_rel : (pre₀ : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop
 
 attribute [rel_hom] pre Rel.Programs.jobshop.pre.rel
 
-theorem pre.eq_rel : (pre : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.pre.rel := by
+theorem pre.eq_rel : (Rel.Programs.jobshopLean.pre : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.pre.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def tool : Obj.long ⟶ Obj.long :=
@@ -43,7 +43,7 @@ theorem pre.eq_rel : (pre : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.pre.r
 
 attribute [rel_hom] tool Rel.Programs.jobshop.tool.rel
 
-theorem tool.eq_rel : (tool : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.tool.rel := by
+theorem tool.eq_rel : (Rel.Programs.jobshopLean.tool : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.tool.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def fin : (Obj.long × Obj.long) ⟶ Obj.long :=
@@ -51,7 +51,7 @@ theorem tool.eq_rel : (tool : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.too
 
 attribute [rel_hom] fin Rel.Programs.jobshop.fin.rel
 
-theorem fin.eq_rel : (fin : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.jobshop.fin.rel := by
+theorem fin.eq_rel : (Rel.Programs.jobshopLean.fin : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs.jobshop.fin.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def bef : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long) :=
@@ -59,7 +59,7 @@ theorem fin.eq_rel : (fin : (Obj.long × Obj.long) ⟶ Obj.long) = @Rel.Programs
 
 attribute [rel_hom] bef Rel.Programs.jobshop.bef.rel
 
-theorem bef.eq_rel : (bef : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.jobshop.bef.rel := by
+theorem bef.eq_rel : (Rel.Programs.jobshopLean.bef : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.jobshop.bef.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def bad : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long) :=
@@ -67,7 +67,7 @@ theorem bef.eq_rel : (bef : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) =
 
 attribute [rel_hom] bad Rel.Programs.jobshop.bad.rel
 
-theorem bad.eq_rel : (bad : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.jobshop.bad.rel := by
+theorem bad.eq_rel : (Rel.Programs.jobshopLean.bad : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) = @Rel.Programs.jobshop.bad.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def cand : (((Obj.long × Obj.long)).L × Obj.long) ⟶ Obj.long :=
@@ -75,7 +75,7 @@ theorem bad.eq_rel : (bad : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long)) =
 
 attribute [rel_hom] cand Rel.Programs.jobshop.cand.rel
 
-theorem cand.eq_rel : (cand : (((Obj.long × Obj.long)).L × Obj.long) ⟶ Obj.long) = @Rel.Programs.jobshop.cand.rel := by
+theorem cand.eq_rel : (Rel.Programs.jobshopLean.cand : (((Obj.long × Obj.long)).L × Obj.long) ⟶ Obj.long) = @Rel.Programs.jobshop.cand.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def step : (((Obj.long × Obj.long)).L × Obj.long) ⟶ ((Obj.long × Obj.long)).L :=
@@ -83,7 +83,7 @@ theorem cand.eq_rel : (cand : (((Obj.long × Obj.long)).L × Obj.long) ⟶ Obj.l
 
 attribute [rel_hom] step Rel.Programs.jobshop.step.rel
 
-theorem step.eq_rel : (step : (((Obj.long × Obj.long)).L × Obj.long) ⟶ ((Obj.long × Obj.long)).L) = @Rel.Programs.jobshop.step.rel := by
+theorem step.eq_rel : (Rel.Programs.jobshopLean.step : (((Obj.long × Obj.long)).L × Obj.long) ⟶ ((Obj.long × Obj.long)).L) = @Rel.Programs.jobshop.step.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def jobs : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -91,7 +91,7 @@ theorem step.eq_rel : (step : (((Obj.long × Obj.long)).L × Obj.long) ⟶ ((Obj
 
 attribute [rel_hom] jobs Rel.Programs.jobshop.jobs.rel
 
-theorem jobs.eq_rel : (jobs : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.jobshop.jobs.rel := by
+theorem jobs.eq_rel : (Rel.Programs.jobshopLean.jobs : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.jobshop.jobs.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def sched : (Rel.Obj.one) ⟶ ((Obj.long × Obj.long)).L :=
@@ -99,7 +99,7 @@ theorem jobs.eq_rel : (jobs : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.jo
 
 attribute [rel_hom] sched Rel.Programs.jobshop.sched.rel
 
-theorem sched.eq_rel : (sched : (Rel.Obj.one) ⟶ ((Obj.long × Obj.long)).L) = @Rel.Programs.jobshop.sched.rel := by
+theorem sched.eq_rel : (Rel.Programs.jobshopLean.sched : (Rel.Obj.one) ⟶ ((Obj.long × Obj.long)).L) = @Rel.Programs.jobshop.sched.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def s : Obj.long ⟶ Obj.long :=
@@ -107,7 +107,7 @@ theorem sched.eq_rel : (sched : (Rel.Obj.one) ⟶ ((Obj.long × Obj.long)).L) = 
 
 attribute [rel_hom] s Rel.Programs.jobshop.s.rel
 
-theorem s.eq_rel : (s : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.s.rel := by
+theorem s.eq_rel : (Rel.Programs.jobshopLean.s : Obj.long ⟶ Obj.long) = @Rel.Programs.jobshop.s.rel := by
   simp only [rel_den, rel_hom]
 
 end Rel.Programs.jobshopLean

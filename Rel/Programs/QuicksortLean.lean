@@ -15,7 +15,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] x Rel.Programs.quicksort.x.rel
 
-theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.x.rel := by
+theorem x.eq_rel : (Rel.Programs.quicksortLean.x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.x.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def y : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -23,7 +23,7 @@ theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksor
 
 attribute [rel_hom] y Rel.Programs.quicksort.y.rel
 
-theorem y.eq_rel : (y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.y.rel := by
+theorem y.eq_rel : (Rel.Programs.quicksortLean.y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.y.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def z : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -31,7 +31,7 @@ theorem y.eq_rel : (y : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksor
 
 attribute [rel_hom] z Rel.Programs.quicksort.z.rel
 
-theorem z.eq_rel : (z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.z.rel := by
+theorem z.eq_rel : (Rel.Programs.quicksortLean.z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.z.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def e : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -39,7 +39,7 @@ theorem z.eq_rel : (z : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksor
 
 attribute [rel_hom] e Rel.Programs.quicksort.e.rel
 
-theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.e.rel := by
+theorem e.eq_rel : (Rel.Programs.quicksortLean.e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksort.e.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def join {A : Obj} : (((A).L × A) × (A).L) ⟶ (A).L :=
@@ -47,7 +47,7 @@ theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.quicksor
 
 attribute [rel_hom] join Rel.Programs.quicksort.join.rel
 
-theorem join.eq_rel {A : Obj} : (join : (((A).L × A) × (A).L) ⟶ (A).L) = @Rel.Programs.quicksort.join.rel (A) := by
+theorem join.eq_rel {A : Obj} : (Rel.Programs.quicksortLean.join : (((A).L × A) × (A).L) ⟶ (A).L) = @Rel.Programs.quicksort.join.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def check' {A : Obj} (R : A ⟶ A) : (((A).L × A) × (A).L) ⟶ (((A).L × A) × (A).L) :=
@@ -55,7 +55,7 @@ theorem join.eq_rel {A : Obj} : (join : (((A).L × A) × (A).L) ⟶ (A).L) = @Re
 
 attribute [rel_hom] check' Rel.Programs.quicksort.check'.rel
 
-theorem check'.eq_rel {A : Obj} (R : A ⟶ A) : (check' R : (((A).L × A) × (A).L) ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.quicksort.check'.rel (A) R := by
+theorem check'.eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.quicksortLean.check' R : (((A).L × A) × (A).L) ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.quicksort.check'.rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def split {A : Obj} (R : A ⟶ A) : (A).L ⟶ (((A).L × A) × (A).L) :=
@@ -63,7 +63,7 @@ theorem check'.eq_rel {A : Obj} (R : A ⟶ A) : (check' R : (((A).L × A) × (A)
 
 attribute [rel_hom] split Rel.Programs.quicksort.split.rel
 
-theorem split.eq_rel {A : Obj} (R : A ⟶ A) : (split R : (A).L ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.quicksort.split.rel (A) R := by
+theorem split.eq_rel {A : Obj} (R : A ⟶ A) : (Rel.Programs.quicksortLean.split R : (A).L ⟶ (((A).L × A) × (A).L)) = @Rel.Programs.quicksort.split.rel (A) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def c : (Obj.long).L ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L)) :=
@@ -71,7 +71,7 @@ theorem split.eq_rel {A : Obj} (R : A ⟶ A) : (split R : (A).L ⟶ (((A).L × A
 
 attribute [rel_hom] c Rel.Programs.quicksort.c.rel
 
-theorem c.eq_rel : (c : (Obj.long).L ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))) = @Rel.Programs.quicksort.c.rel := by
+theorem c.eq_rel : (Rel.Programs.quicksortLean.c : (Obj.long).L ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.long) × (Obj.long).L))) = @Rel.Programs.quicksort.c.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def sort' : (Obj.long).L ⟶ (Obj.long).L :=
@@ -79,7 +79,7 @@ theorem c.eq_rel : (c : (Obj.long).L ⟶ ((Rel.Obj.one) + (((Obj.long).L × Obj.
 
 attribute [rel_hom] sort' Rel.Programs.quicksort.sort'.rel
 
-theorem sort'.eq_rel : (sort' : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.quicksort.sort'.rel := by
+theorem sort'.eq_rel : (Rel.Programs.quicksortLean.sort' : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.quicksort.sort'.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def C : (Obj.long).L ⟶ (Obj.long).L :=
@@ -87,7 +87,7 @@ theorem sort'.eq_rel : (sort' : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.q
 
 attribute [rel_hom] C Rel.Programs.quicksort.C.rel
 
-theorem C.eq_rel : (C : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.quicksort.C.rel := by
+theorem C.eq_rel : (Rel.Programs.quicksortLean.C : (Obj.long).L ⟶ (Obj.long).L) = @Rel.Programs.quicksort.C.rel := by
   simp only [rel_den, rel_hom]
 
 end Rel.Programs.quicksortLean

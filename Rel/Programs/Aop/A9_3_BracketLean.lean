@@ -13,7 +13,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] g Rel.Programs.aopA9_3_Bracket.g.rel
 
-theorem g.eq_rel {A C S : Obj} (Z : A ⟶ C) (sz : (A).L ⟶ S) (opb : ((C × S) × (C × S)) ⟶ (C × S)) : (g Z sz opb : (A + ((C × (A).L) × (C × (A).L))) ⟶ C) = @Rel.Programs.aopA9_3_Bracket.g.rel (A) (C) (S) Z sz opb := by
+theorem g.eq_rel {A C S : Obj} (Z : A ⟶ C) (sz : (A).L ⟶ S) (opb : ((C × S) × (C × S)) ⟶ (C × S)) : (Rel.Programs.aopA9_3_BracketLean.g Z sz opb : (A + ((C × (A).L) × (C × (A).L))) ⟶ C) = @Rel.Programs.aopA9_3_Bracket.g.rel (A) (C) (S) Z sz opb := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem gFnInl {A C S : Obj} (Z : A ⟶ C) (sz : (A).L ⟶ S) (opb : ((C × S) × (C × S)) ⟶ (C × S)) :

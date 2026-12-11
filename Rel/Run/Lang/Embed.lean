@@ -2974,6 +2974,7 @@ partial def tm (id : String → String) (call : Name → Option (String × Name)
           let some k ← Meta.evalNat k | throwError "LeanOut: call variable {k}"
           pure k
         let some (s, k) := call c | return ← tm id call (ks.zip args) b
+        unless ← isCall f do return ← tm id call (ks.zip args) b
         let xs ← callArgs k (ks.zip args) b
         return if xs.isEmpty then s else s!"({" ".intercalate (s :: xs)})"
       | _, _ => return no s!"node {f.getAppFn}"
@@ -2994,8 +2995,8 @@ where
         let some x := m[j]? | throwError "LeanOut: the call of {k} reads no node for its parameter {j}"
         tm id call vs x
   -- the nodes of `e` at the variables `ps` of `g`, `e` being `g` at other objects and arguments, where the call may have
-  -- restricted a node to a universe (`U ≫ R` for `R`); an error where a `Tm` node of `e` is no instance of `g`'s. A
-  -- call's body (its own variables) is not read
+  -- an error where a `Tm` node of `e` is no instance of `g`'s (`isCall` decided it is one). A call's body (its own
+  -- variables) is not read
   meet (k : Name) (ps : List Nat) (g e : Lean.Expr) (m : Std.HashMap Nat Lean.Expr) : MetaM (Std.HashMap Nat Lean.Expr) := do
     let isTm (x : Lean.Expr) := x.getAppFn.constName?.any (``Rel.Lang.Tm).isPrefixOf
     if g.isAppOfArity ``Rel.Lang.Tm.var 3 then
@@ -3004,14 +3005,20 @@ where
     unless isTm g && isTm e do return m
     let (f, ga, ea) := (g.getAppFn, g.getAppArgs, e.getAppArgs)
     let err : MetaM _ := throwError "LeanOut: the call of {k}: its body's node{indentExpr e}\nis no instance of {k}'s{indentExpr g}"
-    -- a restriction the call composed on either side (`U ≫ R`, `R ≫ U`, a universe at the call's objects) is stepped
-    -- over, tried after `e` read node for node failed: the call's factor may share `g`'s head (`comp`)
-    let strip : MetaM (Std.HashMap Nat Lean.Expr) := match_expr e with
-      | Rel.Lang.Tm.comp _ _ _ U R => try meet k ps g R m catch _ => try meet k ps g U m catch _ => err
-      | _ => err
-    unless f.constName? == e.getAppFn.constName? && ga.size == ea.size do return ← strip
+    unless f.constName? == e.getAppFn.constName? && ga.size == ea.size do return ← err
     if f.isConstOf ``Rel.Lang.Tm.call then return m
-    try (ga.zip ea).foldlM (init := m) fun m (x, y) => meet k ps x y m catch _ => strip
+    (ga.zip ea).foldlM (init := m) fun m (x, y) => meet k ps x y m
+  -- a call reads as its callee's `X.rel` exactly where `callDen` rewrites it (its body an instance of the callee's at
+  -- the call's objects, not a monomorphised one): elsewhere the den reads the body, and so does the printed side
+  isCall (t : Lean.Expr) : MetaM Bool := do
+    let (`Rel.Lang.Tm.call, #[A, B, ks, c, _, _, b]) := t.getAppFnArgs | return false
+    let some c := c.name? | return false
+    let some d := (← getEnv).find? (c ++ `den) | return false
+    Meta.withNewMCtxDepth do
+      let (_, _, ty) ← Meta.forallMetaTelescope d.type
+      let some (_, l, _) := ty.eq? | return false
+      let ss ← Meta.mkAppOptM ``List.nil #[mkConst `Rel.Lang.Sem]
+      Meta.withReducible (Meta.isDefEq l (mkAppN (mkConst `Rel.Lang.Tm.den) #[← Meta.mkAppM `Rel.Lang.Val.args #[ks, ss], A, B, b]))
   -- whether `R ≫ S` is `ran⟨dom A, ⊤ ≫ dom B⟩ ≫ ⟨π₁ ≫ A, π₂ ≫ B⟩`, the guard `Tm.prodUni_dom_comp_den` drops
   prodGuard (R S : Lean.Expr) : MetaM Bool := do
     let last (x : Lean.Expr) (c : Name) (n : Nat) : Option (Array Lean.Expr) :=
@@ -3070,9 +3077,10 @@ def defnTm (id : String → String) (call : Name → Option (String × Name)) (c
       bs := bs ++ s!" ({id n} : {← tobj a} ⟶ {← tobj b})"
     let t := l.appArg!
     let (a, b) ← ends t
-    let os := xs.pop.filter fun o => (ps.push a |>.push b).any (·.containsFVar o.fvarId!)
-    let os ← os.mapM fun o => return id (ns.lookup o |>.getD "")
-    let ob := if os.isEmpty then "" else s!" \{{" ".intercalate os.toList} : Obj}"
+    -- the def binds the objects its parameters and ends read; its equation also those only `c.rel` reads (a phantom)
+    let obs (es : Array Lean.Expr) : List String := (xs.pop.filter fun o => es.any (·.containsFVar o.fvarId!)).toList.map fun o => id (ns.lookup o |>.getD "")
+    let bind (os : List String) := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
+    let (ob, obE) := (bind (obs (ps.push a |>.push b)), bind (obs ((ps.push a |>.push b) ++ r.getAppArgs)))
     let x := id c.componentsRev.head!.toString
     let args := String.join (vs.map (" " ++ ·.2))
     -- `c.rel` at the den's own arguments: its objects, which no parameter's type need fix, given explicitly
@@ -3080,7 +3088,8 @@ def defnTm (id : String → String) (call : Name → Option (String × Name)) (c
       pure (s ++ " " ++ (← match ps.findIdx? (· == p) with | some i => pure (vs[i]?.map (·.2) |>.getD "") | none => pure s!"({← tobj p})"))
     -- the ascription fixes the objects of both sides, which neither side's arguments may name
     return (s!"@[rel] def {x}{ob}{bs} : {← tobj a} ⟶ {← tobj b} :=\n  {← tm id call vs t}\n\n",
-      s!"theorem {x}.eq_rel{ob}{bs} : ({x}{args} : {← tobj a} ⟶ {← tobj b}) = @{c ++ `rel}{rargs} := by\n  simp only [rel_den, rel_hom]\n\n")
+      -- the def by its full name: a parameter may share its name (`R (R : …)`)
+      s!"theorem {x}.eq_rel{obE}{bs} : ({c.getPrefix}Lean.{x}{args} : {← tobj a} ⟶ {← tobj b}) = @{c ++ `rel}{rargs} := by\n  simp only [rel_den, rel_hom]\n\n")
 
 /-- The simp set a printed theorem and a definition's bridge are proved by: `rel_den`'s laws, which state `X.rel`, and
     `rel_hom`'s, which read each Hom word and each printed definition (its bridge `X_rel`) as the den term `X.rel` names. -/

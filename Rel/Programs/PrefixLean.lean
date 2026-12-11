@@ -15,7 +15,7 @@ open Rel Rel.Prog
 
 attribute [rel_hom] x Rel.Programs.prefixCata.x.rel
 
-theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCata.x.rel := by
+theorem x.eq_rel : (Rel.Programs.prefixCataLean.x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCata.x.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def e : (Rel.Obj.one) ⟶ (Obj.long).L :=
@@ -23,7 +23,7 @@ theorem x.eq_rel : (x : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCa
 
 attribute [rel_hom] e Rel.Programs.prefixCata.e.rel
 
-theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCata.e.rel := by
+theorem e.eq_rel : (Rel.Programs.prefixCataLean.e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCata.e.rel := by
   simp only [rel_den, rel_hom]
 
 @[rel] def prefixC {A : Obj} : (A).L ⟶ (A).L :=
@@ -31,7 +31,7 @@ theorem e.eq_rel : (e : (Rel.Obj.one) ⟶ (Obj.long).L) = @Rel.Programs.prefixCa
 
 attribute [rel_hom] prefixC Rel.Programs.prefixCata.prefixC.rel
 
-theorem prefixC.eq_rel {A : Obj} : (prefixC : (A).L ⟶ (A).L) = @Rel.Programs.prefixCata.prefixC.rel (A) := by
+theorem prefixC.eq_rel {A : Obj} : (Rel.Programs.prefixCataLean.prefixC : (A).L ⟶ (A).L) = @Rel.Programs.prefixCata.prefixC.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem prefixEq {X : Obj} :

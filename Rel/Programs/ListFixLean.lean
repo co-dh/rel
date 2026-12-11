@@ -112,7 +112,7 @@ attribute [rel_hom] Rel.Programs.listFix.«L⁺».rel Rel.Programs.listFix.prelu
 
 attribute [rel_hom] up Rel.Programs.listFix.up.rel
 
-theorem up.eq_rel {A : Obj} : (up : (A).L ⟶ (A).L) = @Rel.Programs.listFix.up.rel (A) := by
+theorem up.eq_rel {A : Obj} : (Rel.Programs.listFixLean.up : (A).L ⟶ (A).L) = @Rel.Programs.listFix.up.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def down {A : Obj} : (A).L ⟶ (A).L :=
@@ -120,7 +120,7 @@ theorem up.eq_rel {A : Obj} : (up : (A).L ⟶ (A).L) = @Rel.Programs.listFix.up.
 
 attribute [rel_hom] down Rel.Programs.listFix.down.rel
 
-theorem down.eq_rel {A : Obj} : (down : (A).L ⟶ (A).L) = @Rel.Programs.listFix.down.rel (A) := by
+theorem down.eq_rel {A : Obj} : (Rel.Programs.listFixLean.down : (A).L ⟶ (A).L) = @Rel.Programs.listFix.down.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem forkLe {A B C D : Obj} (X : A ⟶ B) (R : B ⟶ C) (T : B ⟶ D) :
@@ -160,7 +160,7 @@ theorem down.eq_rel {A : Obj} : (down : (A).L ⟶ (A).L) = @Rel.Programs.listFix
 
 attribute [rel_hom] al Rel.Programs.listFix.al.rel
 
-theorem al.eq_rel {A : Obj} : (al : (A + (A × (A.nonEmpty))) ⟶ (A.nonEmpty)) = @Rel.Programs.listFix.al.rel (A) := by
+theorem al.eq_rel {A : Obj} : (Rel.Programs.listFixLean.al : (A + (A × (A.nonEmpty))) ⟶ (A.nonEmpty)) = @Rel.Programs.listFix.al.rel (A) := by
   simp only [rel_den, rel_hom]
 
 @[rel] def «L⁺» {A B : Obj} (R : A ⟶ B) : (A.nonEmpty) ⟶ (B.nonEmpty) :=
@@ -168,7 +168,7 @@ theorem al.eq_rel {A : Obj} : (al : (A + (A × (A.nonEmpty))) ⟶ (A.nonEmpty)) 
 
 attribute [rel_hom] «L⁺» Rel.Programs.listFix.«L⁺».rel
 
-theorem «L⁺».eq_rel {A B : Obj} (R : A ⟶ B) : («L⁺» R : (A.nonEmpty) ⟶ (B.nonEmpty)) = @Rel.Programs.listFix.«L⁺».rel (A) (B) R := by
+theorem «L⁺».eq_rel {A B : Obj} (R : A ⟶ B) : (Rel.Programs.listFixLean.«L⁺» R : (A.nonEmpty) ⟶ (B.nonEmpty)) = @Rel.Programs.listFix.«L⁺».rel (A) (B) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def cata {A B : Obj} (h : (A + (A × B)) ⟶ B) : (A.nonEmpty) ⟶ B :=
@@ -176,7 +176,7 @@ theorem «L⁺».eq_rel {A B : Obj} (R : A ⟶ B) : («L⁺» R : (A.nonEmpty) �
 
 attribute [rel_hom] cata Rel.Programs.listFix.cata.rel
 
-theorem cata.eq_rel {A B : Obj} (h : (A + (A × B)) ⟶ B) : (cata h : (A.nonEmpty) ⟶ B) = @Rel.Programs.listFix.cata.rel (A) (B) h := by
+theorem cata.eq_rel {A B : Obj} (h : (A + (A × B)) ⟶ B) : (Rel.Programs.listFixLean.cata h : (A.nonEmpty) ⟶ B) = @Rel.Programs.listFix.cata.rel (A) (B) h := by
   simp only [rel_den, rel_hom]
 
 @[rel den] theorem toListToNonEmpty {X : Obj} :
