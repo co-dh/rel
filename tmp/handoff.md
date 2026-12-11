@@ -1,3 +1,12 @@
 # FIXM handoff
-- done: all; gen-lean-check green; GEN_MODS and importers (HomPrelude, A4_6, A5_3, A6_7, A7_1, A8_1, S2_40, CylinderListLean) green; 252 twin theorems, no sorryAx.
-- left: nothing.
+
+Done (branch worktree-agent-a36d1091a7b764110, merged master 01d2448):
+- fee3f32: gen-lean/gen-lean-check emit one program at a time with REL_LEAN_EMIT (module only, no importer olean scan);
+  LeanOut throws on a lean row absent from the env; theorem rows cite the constant thmTm read.
+- 92deede: HomLit.elabText elaborates under open Rel Rel.Prog; SourceLean/ListFixLean regenerated.
+- 7bfef8c: Cylinder.lean:128 and AllBy.lean:62 cite LTH2's callee names.
+- db5d5bd: Hom.lean Row.pull; WumpusLean regenerated.
+- Gates: make gen-lean-check rc=0 (42 programs); make gen-lean GEN_PROGS=Rel.Programs.ListFix rc=0; TestHom RelCompile
+  WalkTest Cylinder AllBy built; axiom sweep 653 twin theorems, no sorryAx.
+
+Left: rel_step swallows an unknown unfold ident under try (Rel/Core/Step.lean:74), proposed resolve-before-try.
