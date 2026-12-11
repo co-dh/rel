@@ -141,6 +141,8 @@ namespace Row
 @[rel law] def foldI (Te : A ⟶ B × B) (TS : (A × B) × C ⟶ A × B) : A × C.L ⟶ B := foldIDen Te TS
 -- a printed body names the prim by its symbol `≤`, the program word by `leq`
 @[rel law] abbrev «≤» (U : A ⟶ A) : A ⟶ A := leq U
+/-- `pull(f, Q) ≜ dom(f Q)`, the row `pullRow` (`Prim.den_pullRow`). -/
+@[rel law] def pull (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := dom (f ≫ Q)
 -- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
 export Rel.Prog (dom ran elems unelems plus minus cons L zip toList toNonEmpty)
 end Row
