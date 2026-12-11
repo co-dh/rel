@@ -185,3 +185,42 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - 有限对象元素名的两条路（§5）。
 
 这些由测量决定，不是待定的设计；哪一项推翻上面的记号，再回来问。
+
+= pilot 结果（N1，部分完成）
+
+已建并提交的：`Rel/Lang/Hom.lean`（记号）、`Rel/Lang/RelAttr.lean`（`@[rel]` 名字表、词汇检查、程序模块 linter）、
+`Rel/Lang/HomPrelude.lean`（被引用的 prelude 行与律按对象重述，过渡用）、`Rel/Programs/CylinderListLean.lean`
+（`N`、`moves`、`upIdDom`、`movesTotal`，即 §1 的例子，证明就是 §1 写的 calc，公理 `{propext, Classical.choice, Quot.sound}`）。
+
+== 量到的
+
+- 重载记号：`⟶`（与 `Quiver.Hom`）、`⟨R, S⟩`、`[R, S]`、`×`（`Type`、`Obj`、关系三种读法）、`+`、不带参数的 `𝟙` 都按期望类型选对；
+  Lean 自己的读法（`⟨1, 2⟩ : ℕ × ℕ`、`[1, 2] : List ℕ`、范畴里的 `X ⟶ Y`）在同一 scope 里照常 elaborate。
+  13 个例子的 elaboration 合计 27.5 ms（`Rel/Lang/TestHom.lean`，profiler）。
+- elaboration 时间（同一台机器）：新文件 1 个对象函数、2 个定义、2 个定理，`lake env lean` wall 0.80 s、user+sys 0.83 s；`lake lean` wall 3.61 s、user+sys 4.63 s。
+  master 的 `CylinderList.lean` 整个程序（17 个定义、测试、约 28 个定理（lessons Y9 的计数）、运行路径）`lake lean` wall 20.04 s、user+sys 32.43 s。
+  两者范围不同（新文件没有运行路径、只有 2 个定理），不能当作对比结论；整个程序迁完后重量。
+- 未量：字面量按 atom 读、`d.den` 能否 `rfl`、有限对象元素名的两条路、`from Y upto n`、`ℕ` 的重载。它们都依赖 `@[rel] def` 的读取步骤（下），pilot 没有建成。
+
+== 本文要改的地方
+
+- §3「同名的对象函数在 `Obj` 名字空间，Lean 按参数类型选」只在两个名字都来自 `open` 时成立。当前名字空间里的名字遮住
+  `open` 进来的同名名字：程序自己写 `def N (S)` 之后，`N A` 不再找到对象函数（报 `Application type mismatch`）。
+  pilot 的写法：两者各放一个子名字空间（`O.N`、`M.N`），再 `open O M`。prelude 的 `L`、`P` 不受影响（`Rel.Obj.L` 与 `Rel.Prog.L`）。
+- 程序的 scope 不能 `open Rel.Core.Rel`（连只为名字也不行）：它带出 Core 的 `≫ ° 𝟙 α`，与 `Rel.Prog` 的同形记号成为歧义（`Ambiguous term R°`）。
+- `+` 在对象上是 scoped `instance : Add Obj`，不是记号重载；`×` 是记号重载。
+- §6 的词汇表要加 `Obj.El`：它出现在 elaborate 后的陈述里（`𝟙` 即 `@Eq A.El` 的类型参数）。instance 参数按 binder 跳过，不按名字。
+- §6 的两个检查分在两处：`@[rel]` attribute 只拿到声明名，做名字表与词汇检查（读 `Expr`）；证明的写法要语法树，由 linter 做
+  （它同时逐个看模块里的声明有没有 `@[rel]`）。六种违例各有一个被拒的例子（未标记、词汇外常量、程序里声明 `law`、非 calc、别的 tactic、引用未标记的定理）。
+- 词汇检查的报错只给常量名与声明位置，不给常量在陈述里的位置：attribute 拿不到 info tree。
+
+== 没有建成的，与原因
+
+- §4 的步 2–4（`Expr` → `Lang.Expr`、`Expand`、`d.den`）没有建。`Expand.walk`、`Expand.read` 与 `TmGen` 的 emit 以整个 `Program` 为单位
+  （一个程序一张 share 表、一个 `n.proof.shares`）；逐声明的 `@[rel]` 要么在文件末尾由一条命令把已标记的定义收成一个 `Program` 再走原路，
+  要么把 share 表改成可增量的。这是设计上的分叉，需要 owner 定，pilot 没有擅自选。
+- 因此新文件里的定义只是关系（Lean 的 `def`），不运行；原程序的 `test` 没有写成 `#guard`。
+- §5 各行：`obj N(A) = [A]` 已建（`@[rel] abbrev O.N`）；`obj … = 0…40`、`obj F : f64`、有限对象、`schema`、`input`、`dictionary`、`output`、
+  `test`/`#guard`、`print`/`#eval`、`from Y upto n` 均未建。
+- CylinderList 其余 15 个定义与其余定理（约 26 个）未迁：它们引用的律（`lamLax`、`unionSlides`、`upLax`、`zipLax2`、fold 的律 …）要先按对象重述，
+  `⦇e, f⦈`、`est`、`E`、除法、`μ` 的记号也未建。
