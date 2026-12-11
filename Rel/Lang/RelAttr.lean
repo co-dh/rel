@@ -31,8 +31,8 @@ def coreVocab : List Name :=
   [``Relation.Comp, ``flip, ``Eq, ``LE.le, ``Min.min, ``Max.max, ``Bot.bot, ``Top.top, ``SDiff.sdiff, ``Compl.compl,
    ``HAdd.hAdd, ``And, ``Or, ``Not, ``Iff, ``_root_.Rel]
 
-/-- The constants of `e` outside `ok`. An instance argument is skipped by its binder, not by its name: it is
-    chosen by the type, which is itself read. -/
+/-- The constants of `e` outside `ok`. An instance or a proof argument is skipped by its binder, not by its name: it
+    is chosen by its type (a proof is irrelevant), which is itself read. -/
 partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Name) MetaM Unit := do
   match e with
   | .const n _ => unless ok n do modify (·.push n)
@@ -43,7 +43,7 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
     let info ← getFunInfoNArgs f args.size
     let mut i := 0
     for a in args do
-      unless (info.paramInfo[i]?.map (·.isInstImplicit)).getD false do offVocab ok a
+      unless (info.paramInfo[i]?.map fun p => p.isInstImplicit || p.isProp).getD false do offVocab ok a
       i := i + 1
   | .lam .. => lambdaTelescope e fun xs b => do
     for x in xs do
