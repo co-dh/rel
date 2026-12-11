@@ -232,3 +232,19 @@ externs:
 	if [ -s $(T)/extern.missing ]; then echo "extern names with no definition in $(RELKA):"; grep -F -f $(T)/extern.missing $(T)/extern.tsv; exit 1; fi
 	objcopy --dump-section .relk_abi=$(T)/abi.tsv $(RELKO) $(T)/relk.copy.o
 	$(LAKE) query RelKernel:modules | xargs $(LAKE) env $(GATES) borrows $(T)/abi.tsv
+
+# The prelude's `@[rel]` Lean module is the emitter's output (`Embed.LeanOut`), never edited by hand: `prelude-lean`
+# regenerates it, `prelude-lean-check` fails when the tree copy differs from a fresh emit. The emit runs while
+# `Prelude.Source` elaborates, so its trace is removed to force that.
+PRELUDE_LEAN := $(CURDIR)/Rel/Programs/PreludeLean.lean
+PRELUDE_EMIT := /data/tmp/rel-emit/$(notdir $(CURDIR))
+.PHONY: prelude-emit prelude-lean prelude-lean-check
+prelude-emit:
+	rm -rf $(PRELUDE_EMIT); mkdir -p $(PRELUDE_EMIT)
+	rm -f $(CURDIR)/.lake/build/lib/lean/Rel/Programs/Prelude/Source.trace
+	REL_CALC_EMIT=$(PRELUDE_EMIT) CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build Rel.Programs.Prelude.Source
+	test -s $(PRELUDE_EMIT)/preludeLean.lean || { echo "emit wrote no $(PRELUDE_EMIT)/preludeLean.lean"; exit 1; }
+prelude-lean: prelude-emit
+	cp $(PRELUDE_EMIT)/preludeLean.lean $(PRELUDE_LEAN)
+prelude-lean-check: prelude-emit
+	cmp $(PRELUDE_EMIT)/preludeLean.lean $(PRELUDE_LEAN)
