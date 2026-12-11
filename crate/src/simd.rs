@@ -12,6 +12,61 @@ pub fn prefetch<T>(r: &T) {
     unsafe { core::arch::x86_64::_mm_prefetch::<{ core::arch::x86_64::_MM_HINT_T0 }>((r as *const T).cast()) }
 }
 
+/// `out`'s running sum from `c` in place, `c - Σ` under `sub`, in the fold's order (backwards under `rev`). AVX-512:
+/// each 8 words' prefix taken in register by shifts of 1, 2, 4, so one add a group sits on the carry's dependency chain.
+pub fn prefix_add(rev: bool, sub: bool, out: &mut [u64], c: u64) {
+    #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
+    {
+        match (rev, sub) { (false, false) => pa::<false, false>(out, c), (false, true) => pa::<false, true>(out, c),
+                           (true, false) => pa::<true, false>(out, c), (true, true) => pa::<true, true>(out, c) }
+    }
+    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx512f")))]
+    prefix_add_scalar(rev, sub, out, c)
+}
+fn prefix_add_scalar(rev: bool, sub: bool, out: &mut [u64], mut c: u64) {
+    let mut step = |o: &mut u64| { c = if sub { c.wrapping_sub(*o) } else { c.wrapping_add(*o) }; *o = c };
+    if rev { out.iter_mut().rev().for_each(&mut step) } else { out.iter_mut().for_each(&mut step) }
+}
+#[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
+#[inline(always)]
+fn pa<const REV: bool, const SUB: bool>(out: &mut [u64], c: u64) {
+    use core::arch::x86_64::*;
+    // SAFETY: the cfg above is the build enabling avx512f; every load and store is one whole chunk of `out` or `a`
+    unsafe {
+    let z = _mm512_setzero_si512();
+    // the group's total, broadcast: its last lane in the fold's order
+    let (last, mut cv) = (_mm512_set1_epi64(if REV { 0 } else { 7 }), _mm512_set1_epi64(c as i64));
+    let group = |k: &mut [u64], cv: &mut __m512i| {
+        let x = _mm512_loadu_si512(k.as_ptr() as *const _);
+        let p = if REV {
+            let p = _mm512_add_epi64(x, _mm512_alignr_epi64::<1>(z, x));
+            let p = _mm512_add_epi64(p, _mm512_alignr_epi64::<2>(z, p));
+            _mm512_add_epi64(p, _mm512_alignr_epi64::<4>(z, p))
+        } else {
+            let p = _mm512_add_epi64(x, _mm512_alignr_epi64::<7>(x, z));
+            let p = _mm512_add_epi64(p, _mm512_alignr_epi64::<6>(p, z));
+            _mm512_add_epi64(p, _mm512_alignr_epi64::<4>(p, z))
+        };
+        let t = _mm512_permutexvar_epi64(last, p);
+        let o = if SUB { _mm512_sub_epi64(*cv, p) } else { _mm512_add_epi64(*cv, p) };
+        _mm512_storeu_si512(k.as_mut_ptr() as *mut _, o);
+        *cv = if SUB { _mm512_sub_epi64(*cv, t) } else { _mm512_add_epi64(*cv, t) };
+    };
+    let mut a = [0u64; 8];
+    if REV {
+        let mut ch = out.rchunks_exact_mut(8);
+        for k in &mut ch { group(k, &mut cv) }
+        _mm512_storeu_si512(a.as_mut_ptr() as *mut _, cv);
+        prefix_add_scalar(true, SUB, ch.into_remainder(), a[0]);
+    } else {
+        let mut ch = out.chunks_exact_mut(8);
+        for k in &mut ch { group(k, &mut cv) }
+        _mm512_storeu_si512(a.as_mut_ptr() as *mut _, cv);
+        prefix_add_scalar(false, SUB, ch.into_remainder(), a[0]);
+    }
+    }
+}
+
 pub fn res_unpack(p: &[u8], w: u8, nb: usize, out: &mut [u8]) {
     // coc.rs's `#if`: the vector path only where the build enables every feature it needs (target-cpu=native)
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512vbmi", target_feature = "avx512vbmi2",
@@ -383,6 +438,18 @@ pub mod v {
 
 #[cfg(test)]
 mod tests {
+    // every length's tail, wrapping words, both directions and both signs against the serial loop
+    #[test] fn prefix_add_matches_scalar() {
+        for n in (0..40).chain([1024, 1023]) {
+            let v: Vec<u64> = (0..n as u64).map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15)).collect();
+            for (rev, sub) in [(false, false), (false, true), (true, false), (true, true)] {
+                let (mut a, mut b) = (v.clone(), v.clone());
+                super::prefix_add(rev, sub, &mut a, 12345);
+                super::prefix_add_scalar(rev, sub, &mut b, 12345);
+                assert_eq!(a, b, "n {n} rev {rev} sub {sub}");
+            }
+        }
+    }
     use crate::{BLK, unpack::res_unpack_scalar};
     // the vector path against B8's scalar port at every odd width, on random blocks (target-cpu=native runs it)
     #[test] fn res_unpack_matches_scalar() {
