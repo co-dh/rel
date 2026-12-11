@@ -148,7 +148,30 @@ namespace Row
 -- a printed body names the prim by its symbol `≤`, the program word by `leq`
 @[rel law] abbrev «≤» (U : A ⟶ A) : A ⟶ A := leq U
 -- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
-export Rel.Prog (dom ran elems unelems plus minus cons L zip toList toNonEmpty)
+export Rel.Prog (dom ran elems unelems plus minus cons L zip toList toNonEmpty «<»)
+-- a row reading its argument as a test (`inDom`) decides it classically, as `rowDens` does
+open Classical in
+@[rel law] def filter (T : A ⟶ A) : A.L ⟶ A.L := Core.Rel.graph fun xs => xs.filter fun x => decide (inDom T x)
+open Classical in
+@[rel law] def takewhile (T : A ⟶ A) : A.L ⟶ A.L := Core.Rel.graph fun xs => xs.takeWhile fun x => decide (inDom T x)
+open Classical in
+@[rel law] def thinL (T : A × A ⟶ A × A) : A.L ⟶ A.L := Rep.thinLDen fun a b => decide (T (a, b) (a, b))
+open Classical in
+@[rel law] def merge (T : A × A ⟶ A × A) : A.L × A.L ⟶ A.L :=
+  Core.Rel.graph fun p => List.merge p.1 p.2 fun a b => decide (T (a, b) (a, b))
+open Classical in
+@[rel law] def positions (T : A ⟶ A) : A.L ⟶ Obj.long.L := Core.Rel.graph (positionsL fun x => decide (inDom T x))
+@[rel law] def asc (T : A ⟶ A) : Obj.long ⟶ A := ascDen A (inDom T)
+@[rel law] def sum : A.L ⟶ A := sumAt A
+@[rel law] def sums {K P V : Obj} (T : K × P ⟶ V) : K × P ⟶ V := sumsAt K P V T
+@[rel law] def inits : A.L ⟶ A.L.L := Core.Rel.graph fun xs => (List.range (xs.length + 1)).map fun k => xs.take k
+@[rel law] def suffix : A.L ⟶ A.L := splitDen false A.El
+@[rel law] def flat {I : Obj} (T : I ⟶ A × B) : I × A ⟶ B := flatDen T
+@[rel law] def «$» : A ⟶ B := castDen A B
+@[rel law] def ymd : A.L ⟶ B := ymdDen A.L B
+@[rel law] def front (T : A × A ⟶ A × A) : A.L ⟶ A.L := frontDen T
+@[rel law] def mix : A ⟶ A := mixOn A
+@[rel law] def pull {B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := 𝟙 ⊓ (f ≫ Q) ≫ (f ≫ Q)°
 end Row
 
 /-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/
@@ -173,7 +196,47 @@ namespace Row
 /-- `α`: the non-empty list algebra `[τ, cons]` (`alphaNonEmptyEl`), and its converse. -/
 @[rel law] def α : Obj.F A A.nonEmpty ⟶ A.nonEmpty := Core.Rel.graph alphaNonEmptyEl
 @[rel law] def «α°» : A.nonEmpty ⟶ Obj.F A A.nonEmpty := (Core.Rel.graph alphaNonEmptyEl)°
+
+/- The rows of the tables `arithOps`, `floatOps`, `cmpOps` (`rowDens`), one word per entry read off the table's own
+   term, so a new entry has its word; an entry whose word exists (`plus`, a program word) keeps it. -/
+open Lean Elab Command in
+run_cmd do
+  let entries (c : Name) : CommandElabM (List Lean.Expr) := do
+    let some (_, es) := (← liftCoreM (getConstInfoDefn c)).value.listLit? | throwError "Hom: {c} is no list literal"
+    return es
+  let comp (e : Lean.Expr) (i : Nat) : CommandElabM Term := do
+    let some x := e.getAppArgs[i]? | throwError "Hom: table entry {e} has no component {i}"
+    liftTermElabM <| withOptions (pp.fullNames.set · true) <| PrettyPrinter.delab x
+  let sym (e : Lean.Expr) : CommandElabM String := do
+    let some (Lean.Expr.lit (.strVal s)) := e.getAppArgs[2]? | throwError "Hom: table entry {e} has no symbol"
+    return s
+  let fresh (s : String) : CommandElabM Bool := do
+    return (← liftTermElabM (observing (realizeGlobalConstNoOverload (mkIdent (.mkStr `Row s))))) matches .error _
+  let (a, b) := (mkIdent `A, mkIdent `B)
+  for e in ← entries ``arithOps do
+    let s ← sym e
+    if ← fresh s then
+      elabCommand (← `(@[rel law, rel_hom] def $(mkIdent (.mkSimple s)) : $a × $a ⟶ $a := stepOn $(← comp e 3) $a))
+  for (e, _, o, _) in (← entries ``floatOps).zip floatOps do
+    let some p := e.getAppArgs[3]? | throwError "Hom: table entry {e} has no verb"
+    let s ← sym e
+    let src ← if o.readsAcc then `($a × $a) else pure a
+    if ← fresh s then
+      elabCommand (← `(@[rel law, rel_hom] def $(mkIdent (.mkSimple s)) : $src ⟶ $b := floatDen $(← comp p 2) $src $b))
+  for e in ← entries ``cmpOps do
+    let s ← sym e
+    if ← fresh s then
+      elabCommand (← `(@[rel law, rel_hom] def $(mkIdent (.mkSimple s)) : $a × $a ⟶ $a × $a := ordDen $(← comp e 3) $a))
 end Row
+
+/- Every row of `prims` has its word `Row.x`: `LeanOut.tm` prints each row by its symbol, so a row without one fails
+   only in the generated module of a program that uses it. -/
+open Lean Elab Command in
+run_cmd do
+  let miss ← Rel.Lang.prims.filterM fun p => do
+    return (← liftTermElabM (observing (realizeGlobalConstNoOverload (mkIdent (.mkStr `Row p.sym))))) matches .error _
+  unless miss.isEmpty do
+    throwError "Hom: rows of `prims` with no word `Row.x`: {miss.map (·.sym)}"
 
 /-- The guard `ran ⟨dom R, ⊤ dom S⟩` a printed `R × S` puts before `⟨π₁R, π₂S⟩` is redundant (`dom R ≫ R = R` on each
     side), as `Tm.prodUni_dom_comp_den` drops it from `X.rel`. -/
@@ -195,7 +258,8 @@ attribute [rel_hom] Core.Rel.rpair_fst_snd Core.Rel.inl_inr_union Prim.den_domRo
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard
-  zip toList toNonEmpty Row.α Row.«α°»
+  zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.sum
+  Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
 
