@@ -76,6 +76,12 @@ scoped notation "⟨" R ", " S "⟩" => pair R S
 scoped notation "[" R ", " S "]" => junc R S
 scoped infixr:35 " × " => prod
 
+/-- `zip`: two lists to the list of their pairs, cut at the shorter. -/
+@[rel law] def zip : A.L × B.L ⟶ (A × B).L := Core.Rel.graph fun p => List.zip p.1 p.2
+/-- `toList`: a non-empty list read as a list; `toNonEmpty` its converse. -/
+@[rel law] def toList : A.nonEmpty ⟶ A.L := toListDen
+@[rel law] def toNonEmpty : A.L ⟶ A.nonEmpty := toListDen°
+
 -- N2S
 /-- `{(a, v)}`: the one pair `(a, v)` (note §3, relation literal); the pair's objects come from the expected type. -/
 @[rel law] def lit {α β : Type} (p : α × β) : _root_.Rel α β := fun a b => (a, b) = p
@@ -136,7 +142,7 @@ namespace Row
 -- a printed body names the prim by its symbol `≤`, the program word by `leq`
 @[rel law] abbrev «≤» (U : A ⟶ A) : A ⟶ A := leq U
 -- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
-export Rel.Prog (dom ran elems unelems plus minus cons L)
+export Rel.Prog (dom ran elems unelems plus minus cons L zip toList toNonEmpty)
 end Row
 
 /-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/
@@ -156,6 +162,12 @@ scoped notation "⦇" e ", " f "⦈" => foldL e f
 scoped notation "⦇" e ", " f "⦈" => fold [e, f]
 scoped notation "⦇" e ", " f "⦈ʳ" => foldR e f
 scoped notation "L⁺" => Obj.nonEmpty
+
+namespace Row
+/-- `α`: the non-empty list algebra `[τ, cons]` (`alphaNonEmptyEl`), and its converse. -/
+@[rel law] def α : Obj.F A A.nonEmpty ⟶ A.nonEmpty := Core.Rel.graph alphaNonEmptyEl
+@[rel law] def «α°» : A.nonEmpty ⟶ Obj.F A A.nonEmpty := (Core.Rel.graph alphaNonEmptyEl)°
+end Row
 
 /-- The guard `ran ⟨dom R, ⊤ dom S⟩` a printed `R × S` puts before `⟨π₁R, π₂S⟩` is redundant (`dom R ≫ R = R` on each
     side), as `Tm.prodUni_dom_comp_den` drops it from `X.rel`. -/
@@ -177,6 +189,7 @@ attribute [rel_hom] Core.Rel.rpair_fst_snd
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard
+  zip toList toNonEmpty Row.α Row.«α°»
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
 
