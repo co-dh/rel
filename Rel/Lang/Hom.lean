@@ -173,7 +173,6 @@ open Classical in
 @[rel law] def ymd : A.L ⟶ B := ymdDen A.L B
 @[rel law] def front (T : A × A ⟶ A × A) : A.L ⟶ A.L := frontDen T
 @[rel law] def mix : A ⟶ A := mixOn A
-@[rel law] def pull {B : Obj} (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := 𝟙 ⊓ (f ≫ Q) ≫ (f ≫ Q)°
 end Row
 
 /-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/
