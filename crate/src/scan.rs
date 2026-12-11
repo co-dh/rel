@@ -5,6 +5,7 @@
 use crate::pod::{self};
 use crate::blocks::{Blocks, Grid, Src, tag};
 use crate::coc::Coc;
+use crate::cocops::{EQ, GE, GT, LE, LT, NE};
 use crate::ffi::Sink;
 
 use crate::lean::{B, O};
@@ -554,6 +555,16 @@ fn chain(c: &[(u8, u64)], divisors: &[ChainDivisor], v: &mut [u64]) {
 #[cfg(test)]
 static PRE_SUMMARY: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
+// For `seed op x` the comparison on x reverses the operand order.
+const CMP_ON_X: [i32; 6] = [EQ, NE, GT, GE, LT, LE];
+const CMP_ON_SEED: [i32; 6] = [EQ, NE, LT, LE, GT, GE];
+
+fn cmp_words(bits: &Seg, out: &mut [u64]) {
+    for (&word, chunk) in bits.iter().zip(out.chunks_mut(64)) {
+        for (j, x) in chunk.iter_mut().enumerate() { *x = (word >> j) & 1 }
+    }
+}
+
 impl Scan<'_> {
     /// `Col::load` of a folded column through `chain pre`, a null row then the word `fill` (`fillNul` after `chainAll pre`).
     fn col(&self, c: &Col, lo: usize, out: &mut [u64], tmp: &mut [u8]) {
@@ -662,7 +673,8 @@ impl Scan<'_> {
         let at = |i: usize| match cls { SegCls::None => false, SegCls::All => true, SegCls::Mixed => g[i >> 6] >> (i & 63) & 1 == 1 };
         let (none, all) = (cls == SegCls::None, cls == SegCls::All);
         let (mut st, mut ss) = (pod::Scr::<u64>::new(), pod::Scr::<u64>::new());
-        let tmp = st.uninit(nb);
+        // A scalar residual unpack can write the last group of eight lanes in full.
+        let tmp = st.uninit(nb.next_multiple_of(8));
         // the seed is read only at a segment start
         let sd = ss.uninit(if none { 0 } else { nb });
         // `null`: the seed is its null flags, read off the block's flag and residual 0, not the words
@@ -698,17 +710,15 @@ impl Scan<'_> {
         match self.op {
             _ if self.xs.is_empty() => Some(c),
             0 | 1 if matches!(self.pre, &[(9..=14, _)]) => {
-                use crate::cocops::{EQ, GE, GT, LE, LT, NE};
                 let (cmp, kv) = self.pre[0];
-                let on_x = [EQ, NE, GT, GE, LT, LE];
-                let cop = on_x[(cmp - 9) as usize];
+                let cop = CMP_ON_X[(cmp - 9) as usize];
                 let r = m(&|a, k| {
                     let cnt = match crate::codec::blk_cmp(cop, k.meta.base[b], k.meta.maxv[b], kv as i64, kv as i64) {
                         0 => 0u64,
                         1 => nb as u64,
                         _ => {
                             let (mut w64, mut scr) = ([0u64; BLK / 64], pod::Scr::<u64>::new());
-                            crate::codec::mask_blk(k, b, nb, cop, kv as i64, &mut w64, pod::bytes_mut(scr.uninit(nb + 8)));
+                            crate::codec::mask_blk(k, b, nb, cop, kv as i64, &mut w64, pod::bytes_mut(scr.uninit(nb.next_multiple_of(8))));
                             (0..nb.div_ceil(64)).map(|i| (w64[i] & crate::bitblk::live(nb, i)).count_ones() as u64).sum()
                         }
                     };
@@ -830,15 +840,12 @@ impl Scan<'_> {
     /// block the metadata make constant: `codec::mask_blk`, which settles the block from `[base, maxv]` when it can and
     /// tests the residuals in place when not. `false` where the block is not of that shape.
     fn cmp_blk(&self, b: usize, nb: usize, w64: &mut [u64], scratch: &mut [u8]) -> bool {
-        use crate::cocops::{EQ, GE, GT, LE, LT, NE};
         let ([x], 9..=14, []) = (self.xs, self.op, self.pre) else { return false };
         if self.seg_cls[b].0 != SegCls::All { return false }
-        // the row is `seed op x`: against a constant seed the column is `x`, the order turned round
-        let (on_x, on_seed) = ([EQ, NE, GT, GE, LT, LE], [EQ, NE, LT, LE, GT, GE]);
         let k = (self.op - 9) as usize;
         let (c, op, v) = match (x.coc(b), self.seed.konst(b), self.seed.coc(b), x.konst(b)) {
-            (Some(c), Some(v), _, _) => (c, on_x[k], v),
-            (_, _, Some(c), Some(v)) => (c, on_seed[k], v),
+            (Some(c), Some(v), _, _) => (c, CMP_ON_X[k], v),
+            (_, _, Some(c), Some(v)) => (c, CMP_ON_SEED[k], v),
             _ => return false,
         };
         crate::codec::mask_blk(c, b, nb, op, v as i64, w64, scratch);
@@ -866,7 +873,6 @@ impl Scan<'_> {
     fn konst_in(&self, e: (i64, i64)) -> Option<u64> { self.pre_span(e).filter(|s| s.lo == s.hi).map(|s| s.lo as u64) }
     /// Block `b`'s constant pre-`post`, pre-`low` answer word when metadata prove every row of block `b` equals it.
     fn konst_blk(&self, b: usize) -> Option<u64> {
-        use crate::cocops::{EQ, GE, GT, LE, LT, NE};
         match self.seg_cls[b].0 {
             SegCls::None => {
                 let c = self.carry[b];
@@ -881,8 +887,7 @@ impl Scan<'_> {
             SegCls::All => {
                 if (9..=14).contains(&self.op) && self.pre.is_empty() && let [x] = self.xs {
                     if let (Some(cs), Some(cx)) = (self.seed.coc(b), x.coc(b)) {
-                        let on_seed = [EQ, NE, LT, LE, GT, GE];
-                        let r = crate::codec::blk_cmp(on_seed[(self.op - 9) as usize], cs.meta.base[b], cs.meta.maxv[b], cx.meta.base[b], cx.meta.maxv[b]);
+                        let r = crate::codec::blk_cmp(CMP_ON_SEED[(self.op - 9) as usize], cs.meta.base[b], cs.meta.maxv[b], cx.meta.base[b], cx.meta.maxv[b]);
                         if r >= 0 { return Some(r as u64) }
                     }
                 }
@@ -1063,8 +1068,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         fn rows(&self, lo: usize, o: &mut [u64]) {
             let (b, mut w64) = (lo >> crate::DEFAULT_LG, [0u64; BLK / 64]);
             // a compare against a constant block: the compare kernel's bits, each a row's word
-            if (9..=14).contains(&self.r.op) && self.r.cmp_blk(b, o.len(), &mut w64, pod::bytes_mut(pod::Scr::<u64>::new().uninit(o.len() + 8))) {
-                for (k, v) in o.iter_mut().enumerate() { *v = w64[k >> 6] >> (k & 63) & 1 }
+            if (9..=14).contains(&self.r.op) && self.r.cmp_blk(b, o.len(), &mut w64, pod::bytes_mut(pod::Scr::<u64>::new().uninit(o.len().next_multiple_of(8)))) {
+                cmp_words(&w64, o);
             } else {
                 self.r.block(lo, self.r.carry[b], o);
             }
@@ -1130,7 +1135,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         }
         fn bits(&self, b: usize, lo: usize, nb: usize, w64: &mut [u64]) -> bool {
             if self.has_nul || !self.post.is_empty() || !(9..=14).contains(&self.r.op) { return false }
-            if !self.r.cmp_blk(b, nb, w64, pod::bytes_mut(pod::Scr::<u64>::new().uninit(nb + 8))) { return false }
+            if !self.r.cmp_blk(b, nb, w64, pod::bytes_mut(pod::Scr::<u64>::new().uninit(nb.next_multiple_of(8)))) { return false }
             if (lo..lo + nb).contains(&self.last) {
                 let j = self.last - lo;
                 let bit = (w64[j >> 6] >> (j & 63)) & 1;
