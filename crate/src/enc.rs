@@ -50,6 +50,8 @@ pub fn pack_block<T: Elt>(dst: &mut [u8], src: &[T], nb: usize, base: i64, w: u8
     }
     // a lane width through `by_width!`; an odd one packed by `simd::res_pack`
     if w & w.wrapping_sub(1) == 0 { return crate::by_width!(w, pack_at::<T>(dst, src, base)) }
+    // words already residuals are packed in place, not copied first
+    if base == 0 && T::W == 8 && let Some(v) = crate::pod::cast::<u64>(crate::pod::bytes(src)) { return crate::simd::res_pack(v, w, nb, dst) }
     let mut st = crate::pod::Scr::<u64>::new();
     let v = st.uninit(nb);
     for (o, x) in v.iter_mut().zip(src) { *o = r(x) }
@@ -210,7 +212,7 @@ pub trait Producer: Sync {
     fn take(&self, _b: usize) -> Option<(Coc<'_>, usize)> { None }
     /// Block `pb` of a column in the writer's own form shifted by `+ delta` that answer block `b` equals.
     fn shift(&self, b: usize) -> Option<(Coc<'_>, usize, i64)> { self.take(b).map(|(c, pb)| (c, pb, 0)) }
-    /// A block of wide words scaled by a constant with exact signed endpoints and valid block sums.
+    /// A block of wide words mapped by `c·x + d` with exact signed endpoints and valid block sums.
     fn scale(&self, _b: usize) -> Option<ScaledBlock<'_>> { None }
     /// Block `b`'s single constant value when every element of answer block `b` is known equal to it from metadata.
     fn konst(&self, _b: usize) -> Option<i64> { None }
@@ -267,6 +269,10 @@ impl<F: Fn(&mut [i64], usize) + Sync> Producer for Moving<'_, F> {
 /// The blocks `move_blk` moved: a test asserts its path moved some (the counter only grows, so a test reads a before and after).
 #[cfg(test)]
 pub static MOVED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// The blocks `move_blk` wrote as a source block's affine image (`scale`).
+// per thread, so a test counts its own blocks and not a parallel test's
+#[cfg(test)]
+std::thread_local! { pub static SCALED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) } }
 /// The blocks `move_blk` wrote as constant from metadata (P3).
 #[cfg(test)]
 pub static KONST: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
@@ -312,28 +318,30 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
     let nbytes = nb.div_ceil(8);
     k.res[..nbytes].copy_from_slice(&crate::pod::bytes(&masked)[..nbytes]);
 }
-/// An unflagged source block on the output grid, scaled without signed overflow or the sum's skipped word.
+/// An unflagged source block on the output grid mapped by `c·x + d`, exact on its rows: no signed overflow, and neither the
+/// source's nor the image's least word is the one the block sum skips; `min`, `max` the image's ends.
 pub struct ScaledBlock<'a> {
     pub src: Coc<'a>,
-    pub factor: i64,
+    pub c: i64,
+    pub d: i64,
     pub min: i64,
     pub max: i64,
 }
 impl ScaledBlock<'_> {
-    fn write<'a>(self, m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'a>>) {
-        let span = (self.max as u64).wrapping_sub(self.min as u64);
+    fn write<'a>(self, m: &mut EncMeta, nb: usize, pack: impl FnOnce(bool) -> Option<EncPack<'a>>) {
+        let (b, c, d) = (m.b, self.c as u64, self.d as u64);
         *m.base = self.min;
         *m.maxv = self.max;
-        *m.bsum = self.src.meta.bsum[m.b].wrapping_mul(self.factor);
-        *m.width = crate::bits::width_for(span);
+        // a wrapping sum is linear: `Σ(c·x + d) = c·Σx + d·nb`
+        *m.bsum = c.wrapping_mul(self.src.meta.bsum[b] as u64).wrapping_add(d.wrapping_mul(nb as u64)) as i64;
+        *m.width = crate::bits::width_for((self.max as u64).wrapping_sub(self.min as u64));
         if *m.width != 0 && let Some(p) = pack(false) {
-            // For a negative factor the old maximum becomes the new base, so residual order reverses.
-            let base = if self.factor < 0 { span } else { 0 };
-            let step = self.src.meta.step.wrapping_mul(self.factor as u64);
+            // a row `base + s·r` maps to `min + off + c·s·r`: the new residuals in the unpack's own pass, as `off + mul·r`
+            let off = c.wrapping_mul(self.src.meta.base[b] as u64).wrapping_add(d).wrapping_sub(self.min as u64);
             let mut scratch = crate::pod::Scr::<u64>::new();
-            let residuals = scratch.uninit(p.nb);
-            self.src.unpack_blk(m.b, p.nb, base, step, residuals);
-            pack_block(p.res, residuals, p.nb, 0, p.width);
+            let r = scratch.uninit(p.nb);
+            self.src.unpack_blk(b, p.nb, off, c.wrapping_mul(self.src.meta.step), r);
+            pack_block(p.res, r, p.nb, 0, p.width);
         }
     }
 }
@@ -356,14 +364,16 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
     // pass over every block of every written column
     let has_nul = (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i));
     if !has_nul {
+        // before `konst`: on a constant block both write the same bytes, and `scale` reads the block's metadata alone
+        if width == 8 && m.step == 1 && let Some(scale) = mv.scale(m.b) {
+            #[cfg(test)] SCALED.with(|c| c.set(c.get() + 1));
+            scale.write(m, nb, pack);
+            return None;
+        }
         if let Some(v) = mv.konst(m.b) {
             #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             konst_meta(m, v, nb, width);
             return (check && *m.base == i64::MIN).then_some(lo);
-        }
-        if width == 8 && m.step == 1 && let Some(scale) = mv.scale(m.b) {
-            scale.write(m, pack);
-            return None;
         }
         if let Some((c, pb, delta)) = mv.shift(m.b).filter(|s| s.0.meta.step == m.step) {
             #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);

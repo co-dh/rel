@@ -1154,9 +1154,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     }
     let sink = |m: usize| Sink::new(m, 8).map(|s| if no_min { s.enc().no_min("kscan") } else { s.enc() });
     // A block sum covers the encoded column's own live rows. A view may have a different length.
-    let scale = op == 2 && r.pre.is_empty() && post.is_empty() && low == !0 && !has_nul
-        && matches!(r.xs, [_]) && es.iter().all(|&(_, e)| e.tag() == tag::FOR
-            && crate::coc::Meta::sum_info(e.field(0).bytes()) == Some((crate::enc::coc_sumnul(8), n as u64)));
+    let scale: [bool; 2] = core::array::from_fn(|i| low == !0 && !has_nul && es.get(i).is_some_and(|&(_, e)| e.tag() == tag::FOR
+        && crate::coc::Meta::sum_info(e.field(0).bytes()) == Some((crate::enc::coc_sumnul(8), n as u64))));
     struct ScanProd<'a, 'b> {
         r: &'b Scan<'a>,
         post: &'b [(u8, u64)],
@@ -1166,7 +1165,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         last: usize,
         fin: &'b core::sync::atomic::AtomicU64,
         has_nul: bool,
-        scale: bool,
+        /// operand `i` may be the source of `scale`: its block sums are its own rows'
+        scale: [bool; 2],
     }
     impl ScanProd<'_, '_> {
         /// The answer words of the rows `lo ..` (one block) into `o`, each cut by `low`.
@@ -1209,27 +1209,18 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             Some((c, b, delta))
         }
         fn scale(&self, b: usize) -> Option<crate::enc::ScaledBlock<'_>> {
-            if !self.scale || self.r.seg_cls[b].0 != SegCls::All { return None }
-            let [x] = self.r.xs else { return None };
-            let seed = &self.r.seed;
-            let scaled = |col: &Col<'a>, fixed: &Col<'a>| {
-                let factor = fixed.konst(b)? as i64;
-                if matches!(factor, 0 | 1) { return None }
-                let src = col.words()?;
-                if !crate::enc::movable(&src, b, b, self.r.n, 8) || src.meta.base[b] == i64::MIN {
-                    return None
-                }
-                let a = src.meta.base[b].checked_mul(factor)?;
-                let z = src.meta.maxv[b].checked_mul(factor)?;
-                let (min, max) = (a.min(z), a.max(z));
-                (min != i64::MIN).then_some(crate::enc::ScaledBlock { src, factor, min, max })
-            };
-            let blk = scaled(x, seed).or_else(|| scaled(seed, x))?;
+            // any map whose span on the block is `c·x + d` (pre, the op against a constant, post), `c = 1` being `shift`'s
+            let (col, c, d, s) = (0..2).filter(|&i| self.scale[i]).find_map(|i| self.r.block_span(i, b, self.post).and_then(|(col, s)| match s.shape {
+                Shape::Aff(c, d) if c != 0 && c != 1 => Some((col, c, d, s)),
+                _ => None,
+            }))?;
+            let src = col.words()?;
+            if !crate::enc::movable(&src, b, b, self.r.n, 8) || src.meta.base[b] == i64::MIN { return None }
             if b == self.last >> crate::DEFAULT_LG {
-                let v = blk.src.get(self.last).wrapping_mul(blk.factor) as u64;
+                let v = (c as u64).wrapping_mul(src.get(self.last) as u64).wrapping_add(d as u64);
                 self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
             }
-            Some(blk)
+            Some(crate::enc::ScaledBlock { src, c, d, min: s.lo, max: s.hi })
         }
         fn konst(&self, b: usize) -> Option<i64> {
             let v = self.word(b)?;
@@ -1250,6 +1241,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         }
         fn ends(&self, b: usize) -> Option<(i64, i64)> {
             if self.has_nul { return None }
+            if let Some(s) = self.scale(b) { return Some((s.min, s.max)) }
             if let Some(v) = self.word(b) { return Some((v as i64, v as i64)) }
             let r = self.r;
             // both operands answer only where both are constant, which `word` took
@@ -1335,6 +1327,10 @@ mod kscan_tests {
     }
     #[test]
     fn kscan_scales_stepped_blocks_byte_for_byte() {
+        // `c·x + d` with `c` not 0 or 1, both operand orders: `times` either sign, `k - x`, a load and an answer chain, `neg`
+        const MAPS: [(u8, u64, &[(u8, u64)], &[(u8, u64)]); 6] = [(2, 2, &[], &[]), (2, -3i64 as u64, &[], &[]), (1, 5, &[], &[]),
+            (2, 2, &[(2, 3), (0, 7)], &[(0, 11), (2, -2i64 as u64)]), (0, 4, &[(7, 0)], &[]), (0, 0, &[], &[(7, 0)])];
+        let mut scaled = [0usize; MAPS.len()];
         let n = BLK + 3;
         let seg = vec![1; n];
         for step in [1u64, 3] {
@@ -1348,16 +1344,19 @@ mod kscan_tests {
                 }).collect();
                 let enc = Sink::new(n, 8).unwrap().enc().step(step).unwrap()
                     .answer(&Blocks::dense(pod::bytes(&source), 8)).unwrap();
-                for factor in [2i64, -3] {
-                    let constant = vec![factor as u64; n];
+                for (i, (op, k, pre, post)) in MAPS.into_iter().enumerate() {
+                    let before = crate::enc::SCALED.with(|c| c.get());
+                    let constant = vec![k; n];
                     let fixed = enc_for(&constant, 8);
                     let args = [(enc.borrow().to_owned(), source.clone()), (fixed, constant)];
-                    check1(2, false, 6, 6, n, &seg, None, &args, &[], &[]);
+                    check1(op, false, 6, 6, n, &seg, None, &args, pre, post);
                     let [a, b] = args;
-                    check1(2, true, 6, 6, n, &seg, None, &[b, a], &[], &[]);
+                    check1(op, true, 6, 6, n, &seg, None, &[b, a], pre, post);
+                    scaled[i] += crate::enc::SCALED.with(|c| c.get()) - before;
                 }
             }
         }
+        assert!(scaled.iter().all(|&s| s > 0), "kscan: a map took no scale path, blocks scaled per map {scaled:?}");
     }
     /// A column of `n` words: a smooth run, an outlier every 97th row, negatives, a null every 301st, `0n`
     /// every 211th.
