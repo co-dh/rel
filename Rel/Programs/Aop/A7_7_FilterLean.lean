@@ -9,16 +9,16 @@ namespace Rel.Programs.aopA7_7_FilterLean
 open Rel Rel.Prog
 
 @[rel] def subseqC {A : Obj} : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (A × (A).L) ⟶ (A).L) ⊔ (π₂ : (A × (A).L) ⟶ (A).L))⦈ʳ
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (Obj.prod A (A).L) ⟶ (A).L) ⊔ (π₂ : (Obj.prod A (A).L) ⟶ (A).L))⦈ʳ
 
 attribute [rel_hom] subseqC Rel.Programs.aopA7_7_Filter.subseqC.rel
 
 @[rel den] theorem filterAlgComm {A : Obj} (p : A ⟶ A) :
-    (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (A × (A).L) ⟶ (A).L) ⊔ (π₂ : (A × (A).L) ⟶ (A).L))⦈ʳ ≫ (Row.L (p))) = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)) ⊔ (((Row.uncons : (A).L ⟶ (A × (A).L)) ≫ ⟨((π₁ : (A × (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (A × (A).L) ⟶ (A).L) ⊔ (π₂ : (A × (A).L) ⟶ (A).L))⦈ʳ ≫ (Row.L (p))))⟩) ≫ ((⟨((π₁ : (A × (A).L) ⟶ A) ≫ p), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ (π₂ : (A × (A).L) ⟶ (A).L)))) :=
+    (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (Obj.prod A (A).L) ⟶ (A).L) ⊔ (π₂ : (Obj.prod A (A).L) ⟶ (A).L))⦈ʳ ≫ (Row.L (p))) = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)) ⊔ (((Row.uncons : (A).L ⟶ (Obj.prod A (A).L)) ≫ ⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.cons : (Obj.prod A (A).L) ⟶ (A).L) ⊔ (π₂ : (Obj.prod A (A).L) ⟶ (A).L))⦈ʳ ≫ (Row.L (p))))⟩) ≫ ((⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ p), (π₂ : (Obj.prod A (A).L) ⟶ (A).L)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ⊔ (π₂ : (Obj.prod A (A).L) ⟶ (A).L)))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_7_Filter.filterAlgComm.rel p
 
-@[rel den] theorem filterMono {A : Obj} (p : A ⟶ A) (Q : (A).L ⟶ (A).L) (h1 : (⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ Q)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ≤ ((Row.cons : (A × (A).L) ⟶ (A).L) ≫ Q)) :
-    (⟨(π₁ : (A × (A).L) ⟶ A), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ Q)⟩ ≫ ((⟨((π₁ : (A × (A).L) ⟶ A) ≫ p), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ (π₂ : (A × (A).L) ⟶ (A).L))) ≤ (((⟨((π₁ : (A × (A).L) ⟶ A) ≫ p), (π₂ : (A × (A).L) ⟶ (A).L)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ⊔ (π₂ : (A × (A).L) ⟶ (A).L)) ≫ Q) :=
+@[rel den] theorem filterMono {A : Obj} (p : A ⟶ A) (Q : (A).L ⟶ (A).L) (h1 : (⟨(π₁ : (Obj.prod A (A).L) ⟶ A), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ Q)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ≤ ((Row.cons : (Obj.prod A (A).L) ⟶ (A).L) ≫ Q)) :
+    (⟨(π₁ : (Obj.prod A (A).L) ⟶ A), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ Q)⟩ ≫ ((⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ p), (π₂ : (Obj.prod A (A).L) ⟶ (A).L)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ⊔ (π₂ : (Obj.prod A (A).L) ⟶ (A).L))) ≤ (((⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ p), (π₂ : (Obj.prod A (A).L) ⟶ (A).L)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ⊔ (π₂ : (Obj.prod A (A).L) ⟶ (A).L)) ≫ Q) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_7_Filter.filterMono.rel p Q (by simpa only [rel_den, rel_hom] using h1)
 
 end Rel.Programs.aopA7_7_FilterLean

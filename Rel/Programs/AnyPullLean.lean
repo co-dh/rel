@@ -23,20 +23,20 @@ attribute [rel_hom] c Rel.Programs.anyPull.c.rel
 attribute [rel_hom] Q Rel.Programs.anyPull.Q.rel
 
 @[rel] def out : Obj.long ⟶ Obj.long :=
-  (Row.ran (((Row.pull (({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)) (({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long))) ≫ ({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))))
+  (Row.ran (((Row.pull (c) (Q)) ≫ c)))
 
 attribute [rel_hom] out Rel.Programs.anyPull.out.rel
 
 @[rel den] theorem qCorefl :
-    ({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
+    Q ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.anyPull.qCorefl.rel 
 
 @[rel den] theorem cSimple :
-    ((({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))° ≫ ({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
+    ((c)° ≫ c) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.anyPull.cSimple.rel 
 
-@[rel den] theorem ranLaw (h1 : ({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h2 : ((({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))° ≫ ({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) :
-    (Row.ran (((Row.pull (({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)) (({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long))) ≫ ({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)))) = ((Row.ran (({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))) ⊓ ({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long)) :=
+@[rel den] theorem ranLaw (h1 : Q ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h2 : ((c)° ≫ c) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) :
+    out = ((Row.ran (c)) ⊓ Q) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.anyPull.ranLaw.rel (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 end Rel.Programs.anyPullLean
@@ -188,20 +188,20 @@ attribute [rel_hom] c Rel.Programs.anyPullRan.c.rel
 attribute [rel_hom] Q Rel.Programs.anyPullRan.Q.rel
 
 @[rel] def out : Obj.long ⟶ Obj.long :=
-  ((Row.ran (({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))) ⊓ ({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long))
+  ((Row.ran (c)) ⊓ Q)
 
 attribute [rel_hom] out Rel.Programs.anyPullRan.out.rel
 
 @[rel den] theorem qCorefl :
-    ({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
+    Q ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.anyPullRan.qCorefl.rel 
 
 @[rel den] theorem cSimple :
-    ((({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))° ≫ ({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
+    ((c)° ≫ c) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.anyPullRan.cSimple.rel 
 
-@[rel den] theorem pullLaw (h1 : ({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h2 : ((({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))° ≫ ({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) :
-    (Row.ran (((Row.pull (({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)) (({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long))) ≫ ({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long)))) = ((Row.ran (({(0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2)} : Obj.long ⟶ Obj.long))) ⊓ ({(0, 0), (2, 2)} : Obj.long ⟶ Obj.long)) :=
+@[rel den] theorem pullLaw (h1 : Q ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) (h2 : ((c)° ≫ c) ≤ (((range 0 2) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))) :
+    (Row.ran (((Row.pull (c) (Q)) ≫ c))) = out :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.anyPullRan.pullLaw.rel (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 end Rel.Programs.anyPullRanLean

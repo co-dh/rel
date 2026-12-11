@@ -18,23 +18,23 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.topNil.rel 
 
 @[rel den] theorem foldrCons {B A : Obj} (e : Obj.one ⟶ B) (S : (A × B) ⟶ B) :
-    ((Row.cons : (A × (A).L) ⟶ (A).L) ≫ ⦇e, S⦈ʳ) = (⟨((π₁ : (A × (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ ⦇e, S⦈ʳ)⟩ ≫ S) :=
+    ((Row.cons : (Obj.prod A (A).L) ⟶ (A).L) ≫ ⦇e, S⦈ʳ) = (⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ ⦇e, S⦈ʳ)⟩ ≫ S) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.foldrCons.rel e S
 
-@[rel den] theorem foldrFusion {B A C : Obj} (e : Obj.one ⟶ B) (S : (A × B) ⟶ B) (e' : Obj.one ⟶ C) (S' : (A × C) ⟶ C) (T : B ⟶ C) (h1 : (e ≫ T) = e') (h2 : (S ≫ T) = (⟨((π₁ : (A × B) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × B) ⟶ B) ≫ T)⟩ ≫ S')) :
+@[rel den] theorem foldrFusion {B A C : Obj} (e : Obj.one ⟶ B) (S : (A × B) ⟶ B) (e' : Obj.one ⟶ C) (S' : (A × C) ⟶ C) (T : B ⟶ C) (h1 : (e ≫ T) = e') (h2 : (S ≫ T) = (⟨((π₁ : (Obj.prod A B) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A B) ⟶ B) ≫ T)⟩ ≫ S')) :
     (⦇e, S⦈ʳ ≫ T) = ⦇e', S'⦈ʳ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.foldrFusion.rel e S e' S' T (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem typeFunctor {A B : Obj} (S : A ⟶ B) :
-    (Row.L (S)) = ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (B).L)), (⟨((π₁ : (A × (B).L) ⟶ A) ≫ S), ((π₂ : (A × (B).L) ⟶ (B).L) ≫ (𝟙 : (B).L ⟶ (B).L))⟩ ≫ (Row.cons : (B × (B).L) ⟶ (B).L))⦈ʳ :=
+    (Row.L (S)) = ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (B).L)), (⟨((π₁ : (Obj.prod A (B).L) ⟶ A) ≫ S), ((π₂ : (Obj.prod A (B).L) ⟶ (B).L) ≫ (𝟙 : (B).L ⟶ (B).L))⟩ ≫ (Row.cons : (Obj.prod B (B).L) ⟶ (B).L))⦈ʳ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.typeFunctor.rel S
 
 @[rel den] theorem prodCross {C E D G : Obj} (A : C ⟶ E) (B : D ⟶ G) :
-    (⟨((π₁ : (C × D) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (C × D) ⟶ D) ≫ B)⟩ ≫ ⟨((π₁ : (C × G) ⟶ C) ≫ A), ((π₂ : (C × G) ⟶ G) ≫ (𝟙 : G ⟶ G))⟩) = ((Row.ran (⟨(Row.dom (A)), ((⊤ : C ⟶ D) ≫ (Row.dom (B)))⟩)) ≫ ⟨((π₁ : (C × D) ⟶ C) ≫ A), ((π₂ : (C × D) ⟶ D) ≫ B)⟩) :=
+    (⟨((π₁ : (Obj.prod C D) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (Obj.prod C D) ⟶ D) ≫ B)⟩ ≫ ⟨((π₁ : (Obj.prod C G) ⟶ C) ≫ A), ((π₂ : (Obj.prod C G) ⟶ G) ≫ (𝟙 : G ⟶ G))⟩) = ((Row.ran (⟨(Row.dom (A)), ((⊤ : C ⟶ D) ≫ (Row.dom (B)))⟩)) ≫ ⟨((π₁ : (Obj.prod C D) ⟶ C) ≫ A), ((π₂ : (Obj.prod C D) ⟶ D) ≫ B)⟩) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.prodCross.rel A B
 
 @[rel den] theorem zipLax2 {A B C D : Obj} (S : A ⟶ B) (T : C ⟶ D) :
-    (⟨((π₁ : ((A).L × (C).L) ⟶ (A).L) ≫ (Row.L (S))), ((π₂ : ((A).L × (C).L) ⟶ (C).L) ≫ (Row.L (T)))⟩ ≫ (Row.zip : ((B).L × (D).L) ⟶ ((B × D)).L)) ≤ ((Row.zip : ((A).L × (C).L) ⟶ ((A × C)).L) ≫ (Row.L (((Row.ran (⟨(Row.dom (S)), ((⊤ : A ⟶ C) ≫ (Row.dom (T)))⟩)) ≫ ⟨((π₁ : (A × C) ⟶ A) ≫ S), ((π₂ : (A × C) ⟶ C) ≫ T)⟩)))) :=
+    (⟨((π₁ : (Obj.prod (A).L (C).L) ⟶ (A).L) ≫ (Row.L (S))), ((π₂ : (Obj.prod (A).L (C).L) ⟶ (C).L) ≫ (Row.L (T)))⟩ ≫ (Row.zip : (Obj.prod (B).L (D).L) ⟶ ((Obj.prod B D)).L)) ≤ ((Row.zip : (Obj.prod (A).L (C).L) ⟶ ((Obj.prod A C)).L) ≫ (Row.L (((Row.ran (⟨(Row.dom (S)), ((⊤ : A ⟶ C) ≫ (Row.dom (T)))⟩)) ≫ ⟨((π₁ : (Obj.prod A C) ⟶ A) ≫ S), ((π₂ : (Obj.prod A C) ⟶ C) ≫ T)⟩)))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.zipLax2.rel S T
 
 @[rel den] theorem tauNat {A B : Obj} (S : A ⟶ B) :
@@ -42,10 +42,10 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.tauNat.rel S
 
 @[rel den] theorem fold1Fmap {C A B : Obj} (f : C ⟶ A) (w : A ⟶ B) (S : (A × B) ⟶ B) :
-    ((Row.L (f)) ≫ (Rel.Programs.preludeLean.fold1 (w) (S))) = (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B))), ((((⟨((π₁ : (C × ((Rel.Obj.one) + B)) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (C × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ (π₁ : (C × (Rel.Obj.one)) ⟶ C)) ≫ ((f ≫ w))) ⊔ (⟨((π₁ : (C × ((Rel.Obj.one) + B)) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (C × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ ((⟨((π₁ : (C × B) ⟶ C) ≫ f), ((π₂ : (C × B) ⟶ B) ≫ (𝟙 : B ⟶ B))⟩ ≫ S)))) ≫ (inr : B ⟶ ((Rel.Obj.one) + B)))⦈ʳ ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°) :=
+    ((Row.L (f)) ≫ (Rel.Programs.preludeLean.fold1 (w) (S))) = (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B))), ((((⟨((π₁ : (Obj.prod C (Obj.sum (Rel.Obj.one) B)) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (Obj.prod C (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ (π₁ : (Obj.prod C (Rel.Obj.one)) ⟶ C)) ≫ ((f ≫ w))) ⊔ (⟨((π₁ : (Obj.prod C (Obj.sum (Rel.Obj.one) B)) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (Obj.prod C (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ ((⟨((π₁ : (Obj.prod C B) ⟶ C) ≫ f), ((π₂ : (Obj.prod C B) ⟶ B) ≫ (𝟙 : B ⟶ B))⟩ ≫ S)))) ≫ (inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))⦈ʳ ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fold1Fmap.rel f w S
 
-@[rel den] theorem fold1Lax {A B C : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) (w' : A ⟶ C) (S' : (A × C) ⟶ C) (T : C ⟶ B) (h1 : w ≤ (w' ≫ T)) (h2 : (⟨((π₁ : (A × C) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × C) ⟶ C) ≫ T)⟩ ≫ S) ≤ (S' ≫ T)) :
+@[rel den] theorem fold1Lax {A B C : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) (w' : A ⟶ C) (S' : (A × C) ⟶ C) (T : C ⟶ B) (h1 : w ≤ (w' ≫ T)) (h2 : (⟨((π₁ : (Obj.prod A C) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A C) ⟶ C) ≫ T)⟩ ≫ S) ≤ (S' ≫ T)) :
     (Rel.Programs.preludeLean.fold1 (w) (S)) ≤ ((Rel.Programs.preludeLean.fold1 (w') (S')) ≫ T) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fold1Lax.rel w S w' S' T (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
@@ -66,14 +66,14 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.Lid.rel 
 
 @[rel den] theorem tauEstPt {A : Obj} (S : (A).L ⟶ (A).L) :
-    (Row.τ : A ⟶ (A).L) ≤ (((Row.τ : A ⟶ (A).L) ≫ (Row.τ : (A).L ⟶ ((A).L).L)) ≫ (Row.est ((Row.dom (((π₂ : ((A).L × (A).L) ⟶ (A).L) ⊓ ((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ S))))))) :=
+    (Row.τ : A ⟶ (A).L) ≤ (((Row.τ : A ⟶ (A).L) ≫ (Row.τ : (A).L ⟶ ((A).L).L)) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ⊓ ((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ S))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.tauEstPt.rel S
 
 @[rel den] theorem tauEst {A : Obj} (S : (A).L ⟶ (A).L) :
-    (Row.L ((Row.τ : A ⟶ (A).L))) ≤ ((Row.L (((Row.τ : A ⟶ (A).L) ≫ (Row.τ : (A).L ⟶ ((A).L).L)))) ≫ (Row.L ((Row.est ((Row.dom (((π₂ : ((A).L × (A).L) ⟶ (A).L) ⊓ ((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ S))))))))) :=
+    (Row.L ((Row.τ : A ⟶ (A).L))) ≤ ((Row.L (((Row.τ : A ⟶ (A).L) ≫ (Row.τ : (A).L ⟶ ((A).L).L)))) ≫ (Row.L ((Row.est ((Row.dom (((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ⊓ ((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ S))))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.tauEst.rel S
 
-@[rel den] theorem fold1UP {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) (X : (A).L ⟶ B) (h1 : X = (((((𝟙 : A ⟶ A) ≫ (Row.τ : A ⟶ (A).L)))° ≫ w) ⊔ (((Row.uncons : (A).L ⟶ (A × (A).L)) ≫ ⟨((π₁ : (A × (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ X)⟩) ≫ S))) :
+@[rel den] theorem fold1UP {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) (X : (A).L ⟶ B) (h1 : X = (((((𝟙 : A ⟶ A) ≫ (Row.τ : A ⟶ (A).L)))° ≫ w) ⊔ (((Row.uncons : (A).L ⟶ (Obj.prod A (A).L)) ≫ ⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ X)⟩) ≫ S))) :
     X = (Rel.Programs.preludeLean.fold1 (w) (S)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fold1UP.rel w S X (by simpa only [rel_den, rel_hom] using h1)
 
@@ -86,32 +86,32 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fold1Tau.rel w S
 
 @[rel den] theorem fold1Cons {A B : Obj} (w : A ⟶ B) (S : (A × B) ⟶ B) :
-    ((⟨((π₁ : (A × (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ Rel.Programs.preludeLean.nonEmpty)⟩ ≫ (Row.cons : (A × (A).L) ⟶ (A).L)) ≫ (Rel.Programs.preludeLean.fold1 (w) (S))) = (⟨((π₁ : (A × (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (Rel.Programs.preludeLean.fold1 (w) (S)))⟩ ≫ S) :=
+    ((⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ Rel.Programs.preludeLean.nonEmpty)⟩ ≫ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L)) ≫ (Rel.Programs.preludeLean.fold1 (w) (S))) = (⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (Rel.Programs.preludeLean.fold1 (w) (S)))⟩ ≫ S) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fold1Cons.rel w S
 
 @[rel den] theorem catNat {A B : Obj} (S : A ⟶ B) :
-    (⟨((π₁ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.L (S))), ((π₂ : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.L (S)))⟩ ≫ (Row.cat : ((B).L × (B).L) ⟶ (B).L)) = ((Row.cat : ((A).L × (A).L) ⟶ (A).L) ≫ (Row.L (S))) :=
+    (⟨((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.L (S))), ((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.L (S)))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L)) = ((Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.L (S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.catNat.rel S
 
 @[rel den] theorem concatFold {X : Obj} :
-    ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)), (Row.cat : ((X).L × (X).L) ⟶ (X).L)⦈ = (Row.concat : ((X).L).L ⟶ (X).L) :=
+    ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)), (Row.cat : (Obj.prod (X).L (X).L) ⟶ (X).L)⦈ = (Row.concat : ((X).L).L ⟶ (X).L) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.concatFold.rel 
 
-@[rel den] theorem foldFusion {B A C : Obj} (e : Obj.one ⟶ B) (f : (B × A) ⟶ B) (e' : Obj.one ⟶ C) (g : (C × A) ⟶ C) (T : B ⟶ C) (h1 : (e ≫ T) = e') (h2 : (f ≫ T) = (⟨((π₁ : (B × A) ⟶ B) ≫ T), ((π₂ : (B × A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ g)) :
+@[rel den] theorem foldFusion {B A C : Obj} (e : Obj.one ⟶ B) (f : (B × A) ⟶ B) (e' : Obj.one ⟶ C) (g : (C × A) ⟶ C) (T : B ⟶ C) (h1 : (e ≫ T) = e') (h2 : (f ≫ T) = (⟨((π₁ : (Obj.prod B A) ⟶ B) ≫ T), ((π₂ : (Obj.prod B A) ⟶ A) ≫ (𝟙 : A ⟶ A))⟩ ≫ g)) :
     (⦇e, f⦈ ≫ T) = ⦇e', g⦈ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.foldFusion.rel e f e' g T (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem fmapFusion {A B C : Obj} (f : A ⟶ B) (e : Obj.one ⟶ C) (S : (C × B) ⟶ C) :
-    ((Row.L (f)) ≫ ⦇e, S⦈) = ⦇e, (⟨((π₁ : (C × A) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (C × A) ⟶ A) ≫ f)⟩ ≫ S)⦈ :=
+    ((Row.L (f)) ≫ ⦇e, S⦈) = ⦇e, (⟨((π₁ : (Obj.prod C A) ⟶ C) ≫ (𝟙 : C ⟶ C)), ((π₂ : (Obj.prod C A) ⟶ A) ≫ f)⟩ ≫ S)⦈ :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fmapFusion.rel f e S
 
 @[rel] def up {A : Obj} : (A).L ⟶ (A).L :=
-  (⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L))
+  (⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L))
 
 attribute [rel_hom] up Rel.Programs.listFix.up.rel
 
 @[rel] def down {A : Obj} : (A).L ⟶ (A).L :=
-  (⟨(((Rel.Programs.preludeLean.take (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A))) ≫ (Row.τ : A ⟶ (A).L)), (Rel.Programs.preludeLean.drop (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩ ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L))
+  (⟨(((Rel.Programs.preludeLean.take (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))) ≫ (Row.τ : A ⟶ (A).L)), (Rel.Programs.preludeLean.drop (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L))
 
 attribute [rel_hom] down Rel.Programs.listFix.down.rel
 
@@ -120,11 +120,11 @@ attribute [rel_hom] down Rel.Programs.listFix.down.rel
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.forkLe.rel X R T
 
 @[rel den] theorem catFork {C A B : Obj} (X : C ⟶ (A).L) (Y : C ⟶ (A).L) (S : A ⟶ B) :
-    (⟨(X ≫ (Row.L (S))), (Y ≫ (Row.L (S)))⟩ ≫ (Row.cat : ((B).L × (B).L) ⟶ (B).L)) = ((⟨X, Y⟩ ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
+    (⟨(X ≫ (Row.L (S))), (Y ≫ (Row.L (S)))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L)) = ((⟨X, Y⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.catFork.rel X Y S
 
 @[rel den] theorem headLax {A B : Obj} (S : A ⟶ B) :
-    ((Row.L (S)) ≫ (⟨(𝟙 : (B).L ⟶ (B).L), ((⊤ : (B).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((B).L × Obj.long) ⟶ B))) ≤ ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)) ≫ S) :=
+    ((Row.L (S)) ≫ (⟨(𝟙 : (B).L ⟶ (B).L), ((⊤ : (B).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (B).L Obj.long) ⟶ B))) ≤ ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)) ≫ S) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.headLax.rel S
 
 @[rel den] theorem dropOneLax {A B : Obj} (S : A ⟶ B) :
@@ -140,15 +140,15 @@ attribute [rel_hom] down Rel.Programs.listFix.down.rel
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.takeLastLax.rel S
 
 @[rel den] theorem upLax {A B : Obj} (S : A ⟶ B) :
-    ((Row.L (S)) ≫ (⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (B).L ⟶ (B).L), ((⊤ : (B).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((B).L × Obj.long) ⟶ B)) ≫ (Row.τ : B ⟶ (B).L))⟩ ≫ (Row.cat : ((B).L × (B).L) ⟶ (B).L))) ≤ ((⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : ((A).L × Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : ((A).L × (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
+    ((Row.L (S)) ≫ (⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (B).L ⟶ (B).L), ((⊤ : (B).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (B).L Obj.long) ⟶ B)) ≫ (Row.τ : B ⟶ (B).L))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L))) ≤ ((⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.upLax.rel S
 
 @[rel den] theorem consNat {A B : Obj} (S : A ⟶ B) :
-    ((Row.cons : (A × (A).L) ⟶ (A).L) ≫ (Row.L (S))) = (⟨((π₁ : (A × (A).L) ⟶ A) ≫ S), ((π₂ : (A × (A).L) ⟶ (A).L) ≫ (Row.L (S)))⟩ ≫ (Row.cons : (B × (B).L) ⟶ (B).L)) :=
+    ((Row.cons : (Obj.prod A (A).L) ⟶ (A).L) ≫ (Row.L (S))) = (⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ S), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (Row.L (S)))⟩ ≫ (Row.cons : (Obj.prod B (B).L) ⟶ (B).L)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.consNat.rel S
 
 @[rel] def al {A : Obj} : (A + (A × (A.nonEmpty))) ⟶ (A.nonEmpty) :=
-  (Row.α : (A + (A × (A.nonEmpty))) ⟶ (A.nonEmpty))
+  (Row.α : (Obj.sum A (Obj.prod A (A.nonEmpty))) ⟶ (A.nonEmpty))
 
 attribute [rel_hom] al Rel.Programs.listFix.al.rel
 
@@ -158,7 +158,7 @@ attribute [rel_hom] al Rel.Programs.listFix.al.rel
 attribute [rel_hom] «L⁺» Rel.Programs.listFix.«L⁺».rel
 
 @[rel] def cata {A B : Obj} (h : (A + (A × B)) ⟶ B) : (A.nonEmpty) ⟶ B :=
-  ((Row.toList : (A.nonEmpty) ⟶ (A).L) ≫ (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B))), ((((⟨((π₁ : (A × ((Rel.Obj.one) + B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ (π₁ : (A × (Rel.Obj.one)) ⟶ A)) ≫ (((inl : A ⟶ (A + (A × B))) ≫ h))) ⊔ (⟨((π₁ : (A × ((Rel.Obj.one) + B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ (((inr : (A × B) ⟶ (A + (A × B))) ≫ h)))) ≫ (inr : B ⟶ ((Rel.Obj.one) + B)))⦈ʳ ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°))
+  ((Row.toList : (A.nonEmpty) ⟶ (A).L) ≫ (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B))), ((((⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ (π₁ : (Obj.prod A (Rel.Obj.one)) ⟶ A)) ≫ (((inl : A ⟶ (Obj.sum A (Obj.prod A B))) ≫ h))) ⊔ (⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ (((inr : (Obj.prod A B) ⟶ (Obj.sum A (Obj.prod A B))) ≫ h)))) ≫ (inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))⦈ʳ ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°))
 
 attribute [rel_hom] cata Rel.Programs.listFix.cata.rel
 
@@ -175,35 +175,35 @@ attribute [rel_hom] cata Rel.Programs.listFix.cata.rel
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fmapNonEmpty.rel R
 
 @[rel den] theorem alConvAl {X : Obj} :
-    ((Row.«α°» : (X.nonEmpty) ⟶ (X + (X × (X.nonEmpty)))) ≫ (Row.α : (X + (X × (X.nonEmpty))) ⟶ (X.nonEmpty))) = (𝟙 : (X.nonEmpty) ⟶ (X.nonEmpty)) :=
+    ((Row.«α°» : (X.nonEmpty) ⟶ (Obj.sum X (Obj.prod X (X.nonEmpty)))) ≫ (Row.α : (Obj.sum X (Obj.prod X (X.nonEmpty))) ⟶ (X.nonEmpty))) = (𝟙 : (X.nonEmpty) ⟶ (X.nonEmpty)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.alConvAl.rel 
 
 @[rel den] theorem alAlConv {X : Obj} :
-    ((Row.α : (X + (X × (X.nonEmpty))) ⟶ (X.nonEmpty)) ≫ (Row.«α°» : (X.nonEmpty) ⟶ (X + (X × (X.nonEmpty))))) = (𝟙 : (X + (X × (X.nonEmpty))) ⟶ (X + (X × (X.nonEmpty)))) :=
+    ((Row.α : (Obj.sum X (Obj.prod X (X.nonEmpty))) ⟶ (X.nonEmpty)) ≫ (Row.«α°» : (X.nonEmpty) ⟶ (Obj.sum X (Obj.prod X (X.nonEmpty))))) = (𝟙 : (Obj.sum X (Obj.prod X (X.nonEmpty))) ⟶ (Obj.sum X (Obj.prod X (X.nonEmpty)))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.alAlConv.rel 
 
 @[rel den] theorem alBridge {X : Obj} :
-    ((Row.α : (X + (X × (X.nonEmpty))) ⟶ (X.nonEmpty)) ≫ (Row.toList : (X.nonEmpty) ⟶ (X).L)) = ((((inl : X ⟶ (X + (X × (X.nonEmpty)))))° ≫ (Row.τ : X ⟶ (X).L)) ⊔ (((inr : (X × (X.nonEmpty)) ⟶ (X + (X × (X.nonEmpty)))))° ≫ (⟨((π₁ : (X × (X.nonEmpty)) ⟶ X) ≫ (𝟙 : X ⟶ X)), ((π₂ : (X × (X.nonEmpty)) ⟶ (X.nonEmpty)) ≫ (Row.toList : (X.nonEmpty) ⟶ (X).L))⟩ ≫ (Row.cons : (X × (X).L) ⟶ (X).L)))) :=
+    ((Row.α : (Obj.sum X (Obj.prod X (X.nonEmpty))) ⟶ (X.nonEmpty)) ≫ (Row.toList : (X.nonEmpty) ⟶ (X).L)) = ((((inl : X ⟶ (Obj.sum X (Obj.prod X (X.nonEmpty)))))° ≫ (Row.τ : X ⟶ (X).L)) ⊔ (((inr : (Obj.prod X (X.nonEmpty)) ⟶ (Obj.sum X (Obj.prod X (X.nonEmpty)))))° ≫ (⟨((π₁ : (Obj.prod X (X.nonEmpty)) ⟶ X) ≫ (𝟙 : X ⟶ X)), ((π₂ : (Obj.prod X (X.nonEmpty)) ⟶ (X.nonEmpty)) ≫ (Row.toList : (X.nonEmpty) ⟶ (X).L))⟩ ≫ (Row.cons : (Obj.prod X (X).L) ⟶ (X).L)))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.alBridge.rel 
 
 @[rel den] theorem juncComp {A G B H : Obj} (R : A ⟶ G) (S : B ⟶ G) (T : G ⟶ H) :
-    (((((inl : A ⟶ (A + B)))° ≫ R) ⊔ (((inr : B ⟶ (A + B)))° ≫ S)) ≫ T) = ((((inl : A ⟶ (A + B)))° ≫ (R ≫ T)) ⊔ (((inr : B ⟶ (A + B)))° ≫ (S ≫ T))) :=
+    (((((inl : A ⟶ (Obj.sum A B)))° ≫ R) ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ S)) ≫ T) = ((((inl : A ⟶ (Obj.sum A B)))° ≫ (R ≫ T)) ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ (S ≫ T))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.juncComp.rel R S T
 
 @[rel den] theorem inlJunc {A G B : Obj} (Z : A ⟶ G) (U : B ⟶ G) :
-    ((inl : A ⟶ (A + B)) ≫ ((((inl : A ⟶ (A + B)))° ≫ Z) ⊔ (((inr : B ⟶ (A + B)))° ≫ U))) = Z :=
+    ((inl : A ⟶ (Obj.sum A B)) ≫ ((((inl : A ⟶ (Obj.sum A B)))° ≫ Z) ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ U))) = Z :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.inlJunc.rel Z U
 
 @[rel den] theorem inrJunc {A G B : Obj} (Z : A ⟶ G) (U : B ⟶ G) :
-    ((inr : B ⟶ (A + B)) ≫ ((((inl : A ⟶ (A + B)))° ≫ Z) ⊔ (((inr : B ⟶ (A + B)))° ≫ U))) = U :=
+    ((inr : B ⟶ (Obj.sum A B)) ≫ ((((inl : A ⟶ (Obj.sum A B)))° ≫ Z) ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ U))) = U :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.inrJunc.rel Z U
 
 @[rel den] theorem juncRecipJunc {A D B C : Obj} (U : A ⟶ D) (V : B ⟶ D) (R : A ⟶ C) (S : B ⟶ C) :
-    ((((U)° ≫ (inl : A ⟶ (A + B))) ⊔ ((V)° ≫ (inr : B ⟶ (A + B)))) ≫ ((((inl : A ⟶ (A + B)))° ≫ R) ⊔ (((inr : B ⟶ (A + B)))° ≫ S))) = (((U)° ≫ R) ⊔ ((V)° ≫ S)) :=
+    ((((U)° ≫ (inl : A ⟶ (Obj.sum A B))) ⊔ ((V)° ≫ (inr : B ⟶ (Obj.sum A B)))) ≫ ((((inl : A ⟶ (Obj.sum A B)))° ≫ R) ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ S))) = (((U)° ≫ R) ⊔ ((V)° ≫ S)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.juncRecipJunc.rel U V R S
 
-@[rel den] theorem nonEmptyLaxF {A B D : Obj} (h : (A + (A × B)) ⟶ B) (k : (A + (A × D)) ⟶ D) (T : D ⟶ B) (h1 : (((((inl : A ⟶ (A + (A × D))))° ≫ ((𝟙 : A ⟶ A) ≫ (inl : A ⟶ (A + (A × B))))) ⊔ (((inr : (A × D) ⟶ (A + (A × D))))° ≫ (⟨((π₁ : (A × D) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × D) ⟶ D) ≫ T)⟩ ≫ (inr : (A × B) ⟶ (A + (A × B)))))) ≫ h) ≤ (k ≫ T)) :
-    (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B))), ((((⟨((π₁ : (A × ((Rel.Obj.one) + B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ (π₁ : (A × (Rel.Obj.one)) ⟶ A)) ≫ (((inl : A ⟶ (A + (A × B))) ≫ h))) ⊔ (⟨((π₁ : (A × ((Rel.Obj.one) + B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + B)) ⟶ ((Rel.Obj.one) + B)) ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°)⟩ ≫ (((inr : (A × B) ⟶ (A + (A × B))) ≫ h)))) ≫ (inr : B ⟶ ((Rel.Obj.one) + B)))⦈ʳ ≫ ((inr : B ⟶ ((Rel.Obj.one) + B)))°) ≤ ((⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + D))), ((((⟨((π₁ : (A × ((Rel.Obj.one) + D)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + D)) ⟶ ((Rel.Obj.one) + D)) ≫ ((inl : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + D)))°)⟩ ≫ (π₁ : (A × (Rel.Obj.one)) ⟶ A)) ≫ (((inl : A ⟶ (A + (A × D))) ≫ k))) ⊔ (⟨((π₁ : (A × ((Rel.Obj.one) + D)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (A × ((Rel.Obj.one) + D)) ⟶ ((Rel.Obj.one) + D)) ≫ ((inr : D ⟶ ((Rel.Obj.one) + D)))°)⟩ ≫ (((inr : (A × D) ⟶ (A + (A × D))) ≫ k)))) ≫ (inr : D ⟶ ((Rel.Obj.one) + D)))⦈ʳ ≫ ((inr : D ⟶ ((Rel.Obj.one) + D)))°) ≫ T) :=
+@[rel den] theorem nonEmptyLaxF {A B D : Obj} (h : (A + (A × B)) ⟶ B) (k : (A + (A × D)) ⟶ D) (T : D ⟶ B) (h1 : (((((inl : A ⟶ (Obj.sum A (Obj.prod A D))))° ≫ ((𝟙 : A ⟶ A) ≫ (inl : A ⟶ (Obj.sum A (Obj.prod A B))))) ⊔ (((inr : (Obj.prod A D) ⟶ (Obj.sum A (Obj.prod A D))))° ≫ (⟨((π₁ : (Obj.prod A D) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A D) ⟶ D) ≫ T)⟩ ≫ (inr : (Obj.prod A B) ⟶ (Obj.sum A (Obj.prod A B)))))) ≫ h) ≤ (k ≫ T)) :
+    (⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B))), ((((⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ (π₁ : (Obj.prod A (Rel.Obj.one)) ⟶ A)) ≫ (((inl : A ⟶ (Obj.sum A (Obj.prod A B))) ≫ h))) ⊔ (⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) B)) ⟶ (Obj.sum (Rel.Obj.one) B)) ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°)⟩ ≫ (((inr : (Obj.prod A B) ⟶ (Obj.sum A (Obj.prod A B))) ≫ h)))) ≫ (inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))⦈ʳ ≫ ((inr : B ⟶ (Obj.sum (Rel.Obj.one) B)))°) ≤ ((⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) D))), ((((⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) D)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) D)) ⟶ (Obj.sum (Rel.Obj.one) D)) ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) D)))°)⟩ ≫ (π₁ : (Obj.prod A (Rel.Obj.one)) ⟶ A)) ≫ (((inl : A ⟶ (Obj.sum A (Obj.prod A D))) ≫ k))) ⊔ (⟨((π₁ : (Obj.prod A (Obj.sum (Rel.Obj.one) D)) ⟶ A) ≫ (𝟙 : A ⟶ A)), ((π₂ : (Obj.prod A (Obj.sum (Rel.Obj.one) D)) ⟶ (Obj.sum (Rel.Obj.one) D)) ≫ ((inr : D ⟶ (Obj.sum (Rel.Obj.one) D)))°)⟩ ≫ (((inr : (Obj.prod A D) ⟶ (Obj.sum A (Obj.prod A D))) ≫ k)))) ≫ (inr : D ⟶ (Obj.sum (Rel.Obj.one) D)))⦈ʳ ≫ ((inr : D ⟶ (Obj.sum (Rel.Obj.one) D)))°) ≫ T) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.nonEmptyLaxF.rel h k T (by simpa only [rel_den, rel_hom] using h1)
 
 end Rel.Programs.listFixLean

@@ -17,23 +17,23 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopS2_20.recipZero.rel 
 
 @[rel den] theorem u1SelfCompRecip {X Y : Obj} :
-    ((inl : X ⟶ (X + Y)) ≫ ((inl : X ⟶ (X + Y)))°) = (𝟙 : X ⟶ X) :=
+    ((inl : X ⟶ (Obj.sum X Y)) ≫ ((inl : X ⟶ (Obj.sum X Y)))°) = (𝟙 : X ⟶ X) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopS2_20.u1SelfCompRecip.rel 
 
 @[rel den] theorem u2SelfCompRecip {X Y : Obj} :
-    ((inr : X ⟶ (Y + X)) ≫ ((inr : X ⟶ (Y + X)))°) = (𝟙 : X ⟶ X) :=
+    ((inr : X ⟶ (Obj.sum Y X)) ≫ ((inr : X ⟶ (Obj.sum Y X)))°) = (𝟙 : X ⟶ X) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopS2_20.u2SelfCompRecip.rel 
 
 @[rel den] theorem u1U2Recip {X Y : Obj} :
-    ((inl : X ⟶ (X + Y)) ≫ ((inr : Y ⟶ (X + Y)))°) = (⊥ : X ⟶ Y) :=
+    ((inl : X ⟶ (Obj.sum X Y)) ≫ ((inr : Y ⟶ (Obj.sum X Y)))°) = (⊥ : X ⟶ Y) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopS2_20.u1U2Recip.rel 
 
 @[rel den] theorem u2U1Recip {X Y : Obj} :
-    ((inr : X ⟶ (Y + X)) ≫ ((inl : Y ⟶ (Y + X)))°) = (⊥ : X ⟶ Y) :=
+    ((inr : X ⟶ (Obj.sum Y X)) ≫ ((inl : Y ⟶ (Obj.sum Y X)))°) = (⊥ : X ⟶ Y) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopS2_20.u2U1Recip.rel 
 
 @[rel den] theorem recipUnionEqId {X Y : Obj} :
-    ((((inl : X ⟶ (X + Y)))° ≫ (inl : X ⟶ (X + Y))) ⊔ (((inr : Y ⟶ (X + Y)))° ≫ (inr : Y ⟶ (X + Y)))) = (𝟙 : (X + Y) ⟶ (X + Y)) :=
+    ((((inl : X ⟶ (Obj.sum X Y)))° ≫ (inl : X ⟶ (Obj.sum X Y))) ⊔ (((inr : Y ⟶ (Obj.sum X Y)))° ≫ (inr : Y ⟶ (Obj.sum X Y)))) = (𝟙 : (Obj.sum X Y) ⟶ (Obj.sum X Y)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopS2_20.recipUnionEqId.rel 
 
 end Rel.Programs.aopS2_20Lean

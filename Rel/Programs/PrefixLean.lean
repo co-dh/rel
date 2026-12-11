@@ -21,12 +21,12 @@ attribute [rel_hom] x Rel.Programs.prefixCata.x.rel
 attribute [rel_hom] e Rel.Programs.prefixCata.e.rel
 
 @[rel] def prefixC {A : Obj} : (A).L ⟶ (A).L :=
-  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.nil : (A × (A).L) ⟶ (A).L) ⊔ (Row.cons : (A × (A).L) ⟶ (A).L))⦈ʳ
+  ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (A).L)), ((Row.nil : (Obj.prod A (A).L) ⟶ (A).L) ⊔ (Row.cons : (Obj.prod A (A).L) ⟶ (A).L))⦈ʳ
 
 attribute [rel_hom] prefixC Rel.Programs.prefixCata.prefixC.rel
 
 @[rel den] theorem prefixEq {X : Obj} :
-    ((Row.uncat : (X).L ⟶ ((X).L × (X).L)) ≫ (π₁ : ((X).L × (X).L) ⟶ (X).L)) = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)) ⊔ (((Row.uncons : (X).L ⟶ (X × (X).L)) ≫ ⟨((π₁ : (X × (X).L) ⟶ X) ≫ (𝟙 : X ⟶ X)), ((π₂ : (X × (X).L) ⟶ (X).L) ≫ ((Row.uncat : (X).L ⟶ ((X).L × (X).L)) ≫ (π₁ : ((X).L × (X).L) ⟶ (X).L)))⟩) ≫ ((Row.nil : (X × (X).L) ⟶ (X).L) ⊔ (Row.cons : (X × (X).L) ⟶ (X).L)))) :=
+    ((Row.uncat : (X).L ⟶ (Obj.prod (X).L (X).L)) ≫ (π₁ : (Obj.prod (X).L (X).L) ⟶ (X).L)) = ((((((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)))° ≫ (Row.nil : (Rel.Obj.one) ⟶ (X).L)) ⊔ (((Row.uncons : (X).L ⟶ (Obj.prod X (X).L)) ≫ ⟨((π₁ : (Obj.prod X (X).L) ⟶ X) ≫ (𝟙 : X ⟶ X)), ((π₂ : (Obj.prod X (X).L) ⟶ (X).L) ≫ ((Row.uncat : (X).L ⟶ (Obj.prod (X).L (X).L)) ≫ (π₁ : (Obj.prod (X).L (X).L) ⟶ (X).L)))⟩) ≫ ((Row.nil : (Obj.prod X (X).L) ⟶ (X).L) ⊔ (Row.cons : (Obj.prod X (X).L) ⟶ (X).L)))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prefixCata.prefixEq.rel 
 
 end Rel.Programs.prefixCataLean

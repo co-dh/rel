@@ -13,7 +13,7 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA10_3_Tardy.pickBranchLe.rel P H Y (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem gInl {A C B : Obj} (Z : A ⟶ C) (P : B ⟶ C) :
-    ((inl : A ⟶ (A + B)) ≫ ((((inl : A ⟶ (A + B)))° ≫ Z) ⊔ (((inr : B ⟶ (A + B)))° ≫ P))) = Z :=
+    ((inl : A ⟶ (Obj.sum A B)) ≫ ((((inl : A ⟶ (Obj.sum A B)))° ≫ Z) ⊔ (((inr : B ⟶ (Obj.sum A B)))° ≫ P))) = Z :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA10_3_Tardy.gInl.rel Z P
 
 end Rel.Programs.aopA10_3_TardyLean

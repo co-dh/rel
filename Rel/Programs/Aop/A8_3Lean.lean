@@ -9,7 +9,7 @@ namespace Rel.Programs.aopA8_3Lean
 open Rel Rel.Prog
 
 @[rel den] theorem sortCompMinLLe {A : Obj} (C : (A).L ⟶ (A).L) (Q : A ⟶ A) (h1 : C ≤ (𝟙 : (A).L ⟶ (A).L)) :
-    ((((((𝟙 : (A).L ⟶ (A).L) ≫ ((Λ (∋ : (A).L ⟶ A)) ≫ (Row.unelems : (A).L ⟶ (A).P))))° ≫ C) ≫ (Λ (∋ : (A).L ⟶ A))) ≫ (Row.est ((Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ Q))))))) ≤ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (A × A) ⟶ A) ⊓ ((π₁ : (A × A) ⟶ A) ≫ Q))))))) :=
+    ((((((𝟙 : (A).L ⟶ (A).L) ≫ ((Λ (∋ : (A).L ⟶ A)) ≫ (Row.unelems : (A).L ⟶ (A).P))))° ≫ C) ≫ (Λ (∋ : (A).L ⟶ A))) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ Q))))))) ≤ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ Q))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA8_3.sortCompMinLLe.rel C Q (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem sortCompThinLLe {B A : Obj} (X : B ⟶ (A).P) (C : (A).L ⟶ (A).L) (S : (A).L ⟶ (A).L) (Q : A ⟶ A) (h1 : C ≤ (𝟙 : (A).L ⟶ (A).L)) (h2 : (C ≫ S) ≤ (S ≫ C)) :
