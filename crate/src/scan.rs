@@ -865,9 +865,31 @@ impl Scan<'_> {
     }
     /// The block the fold walks after block `b`.
     fn next(&self, b: usize) -> Option<usize> { if self.rev { b.checked_sub(1) } else { (b + 1 < self.seg_cls.len()).then_some(b + 1) } }
-    /// Each block's carry in, serially in the fold's order (the blocks walked backwards under `rev`): a block's last row
-    /// in that order is computed only where the next block's row continues it, from the metadata where `summary`
-    /// answers, else by folding the block.
+    /// Block `b`'s last row in the fold's order from `c`, where the next block's row continues it (`None` where `seg`
+    /// starts a segment there, the carry then unread): from the metadata where `summary` answers, else by `reduce` (a
+    /// `MONOID` op's column total), else by folding the block.
+    fn moved(&self, b: usize, lo: usize, nb: usize, c: u64, tmp: &mut [u64]) -> Option<u64> {
+        if self.next(b).is_none_or(|x| self.seg_cls[x].1) { return None }
+        let quiet = self.seg_cls[b].0 == SegCls::None;
+        Some(match quiet.then(|| self.summary(b, nb, c).or_else(|| self.reduce(lo, c, &mut tmp[..nb]))).flatten() {
+            Some(v) => v,
+            None => { self.block(lo, c, &mut tmp[..nb]); tmp[if self.rev { 0 } else { nb - 1 }] }
+        })
+    }
+    /// The carry's monoid `(e, m)` where the fold's step is an action of one: a block no row of which starts a segment
+    /// moves the carry `c` to `m(c, t)`, `t` the block folded from `e` (`-` moves it by `+` of `e - Σx`); any other
+    /// block sets it, whatever `c` was. `None` where the step is no such action (`div`, a compare, a float op).
+    fn monoid(&self) -> Option<(u64, u8)> {
+        if self.xs.is_empty() { return Some((0, 18)) }
+        match self.op {
+            0 | 1 => Some((0, 0)), 2 => Some((1, 2)), 5 => Some((i64::MAX as u64, 5)), 6 => Some((i64::MIN as u64, 6)),
+            15 => Some((!0, 15)), 16 => Some((0, 16)), 18 | NULL => Some((0, 18)),
+            _ => None,
+        }
+    }
+    /// Each block's carry in, in the fold's order (the blocks walked backwards under `rev`). Where the step is a monoid's
+    /// action, every block's move is found on the pool from `e` (`moved`), and the moves are then composed in order, one
+    /// word a block; otherwise each block is moved from the carry before it, one after the other.
     fn carries(&mut self) {
         self.classify_seg();
         let nblk = self.seg_cls.len();
@@ -877,19 +899,35 @@ impl Scan<'_> {
             return;
         }
         let g = Grid { n: self.n, lg: crate::DEFAULT_LG };
-        let mut bs: Vec<(usize, usize, usize)> = g.walk().collect();
-        if self.rev { bs.reverse() }
-        let (mut cs, mut c, mut st) = (alloc::vec![0u64; nblk], 0u64, pod::Scr::<u64>::new());
-        let tmp = st.uninit(self.n.min(BLK));
-        for (b, lo, nb) in bs {
-            cs[b] = c;
-            // the row the fold reaches next, which continues this block unless `seg` starts a segment there
-            if self.next(b).is_none_or(|nb_| self.seg_cls[nb_].1) { continue }
-            let quiet = self.seg_cls[b].0 == SegCls::None;
-            c = match quiet.then(|| self.summary(b, nb, c).or_else(|| self.reduce(lo, c, &mut tmp[..nb]))).flatten() {
-                Some(v) => v,
-                None => { self.block(lo, c, &mut tmp[..nb]); tmp[if self.rev { 0 } else { nb - 1 }] }
-            };
+        // block `at(j)` is the `j`-th the fold walks
+        let at = |j: usize| if self.rev { nblk - 1 - j } else { j };
+        let mut cs = alloc::vec![0u64; nblk];
+        let Some((e, m)) = self.monoid() else {
+            let (mut c, mut st) = (0u64, pod::Scr::<u64>::new());
+            let tmp = st.uninit(self.n.min(BLK));
+            for b in (0..nblk).map(at) {
+                cs[b] = c;
+                let (lo, nb) = g.span(b);
+                c = self.moved(b, lo, nb, c, tmp).unwrap_or(c);
+            }
+            self.carry = cs;
+            return;
+        };
+        // the `j`-th block's move as two words: `(1, v)` sets the carry to `v`, `(0, t)` moves it to `m(c, t)`; `(0, e)` keeps it
+        let mut mv = alloc::vec![0u64; 2 * nblk];
+        crate::c::run_map(crate::c::pool(), pod::bytes_mut(&mut mv), nblk, 16, crate::QLEAN_COST_ARITH, 8 << crate::DEFAULT_LG, &|j0, _, o| {
+            let mut st = pod::Scr::<u64>::new();
+            let tmp = st.uninit(self.n.min(BLK));
+            for (j, w) in (j0..).zip(pod::cast_mut::<u64>(o).expect("kscan: a move is two words").chunks_exact_mut(2)) {
+                let (b, sets) = (at(j), self.seg_cls[at(j)].0 != SegCls::None);
+                let (lo, nb) = g.span(b);
+                w.copy_from_slice(&match self.moved(b, lo, nb, e, tmp) { Some(t) => [sets as u64, t], None => [0, e] });
+            }
+        });
+        let mut c = 0u64;
+        for (j, w) in mv.chunks_exact(2).enumerate() {
+            cs[at(j)] = c;
+            c = if w[0] != 0 { w[1] } else { op_word(m, c, w[1]) };
         }
         self.carry = cs;
     }
@@ -1399,6 +1437,22 @@ mod kscan_tests {
                 check(op, QT_BOOLEAN, 6, n, &segs[1], &[(enc_for(&q, 1), ql.clone()), (enc_bits(&b), b.clone())]);
             }
             check_spans(n);
+        }
+    }
+    /// Blocks of each segment class side by side (none, a start mid-block, a start on a block's first row, every row,
+    /// a short tail), so the carries `carries` composes on the pool meet every kind of move under each op it composes.
+    #[test] fn kscan_carries_across_block_kinds() {
+        let n = 5 * BLK + 5;
+        let seg: Vec<u64> = (0..n).map(|i| (i == BLK + 500 || i == 2 * BLK || (3 * BLK..4 * BLK).contains(&i)) as u64).collect();
+        let (x, y, z) = (column(n, 3), column(n, 5), column(n, 7));
+        // positive words, where a wrong identity for `min` or `and` shows
+        let p: Vec<u64> = (0..n as u64).map(|i| 1000 + i * 7919 % 8000).collect();
+        let col = |v: &Vec<u64>| (enc_for(v, 8), v.clone());
+        for op in [0u8, 1, 2, 5, 6, 15, 16, 18] {
+            check(op, 6, 6, n, &seg, &[col(&p), col(&p)]);
+            check(op, 6, 6, n, &seg, &[col(&x)]);
+            check(op, 6, 6, n, &seg, &[col(&x), col(&y)]);
+            check(op, 6, 6, n, &seg, &[col(&x), col(&y), col(&z)]);
         }
     }
     /// The block-metadata paths (`span`'s table): smooth columns, each in one sign and one period or across them, and at

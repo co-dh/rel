@@ -313,23 +313,25 @@ impl Sink {
         let width_of = move |(mn, mx): (i64, i64)| crate::bits::width_for((mx as u64).wrapping_sub(mn as u64) / step);
         // decided before the allocation and the pass over every block, on blocks spread over the column, its first and last
         // among them: most producers know no block, and a block of constants or a few bits leaves almost nothing to copy
-        let mut probe = [(0usize, (0i64, 0i64)); PROBES];
         let (m, mut bits) = (nblk.min(PROBES), 0);
-        for (i, s) in probe[..m].iter_mut().enumerate() {
-            let b = i * (nblk - 1) / (m - 1).max(1);
-            let Some(k) = known(b) else { return Ok(false) };
-            (*s, bits) = ((b, k), bits + width_of(k) as usize);
+        for i in 0..m {
+            let Some(k) = known(i * (nblk - 1) / (m - 1).max(1)) else { return Ok(false) };
+            bits += width_of(k) as usize;
         }
         let narrow = bits < DIRECT_BITS * m;
         #[cfg(test)] let narrow = narrow && !enc::NARROW.get();
         if narrow { return Ok(false) }
-        let mut ends = crate::pod::vec_of("Sink", "the blocks' ends", nblk, (0i64, 0i64))?;
-        let mut probed = probe[..m].iter().peekable();
-        for (b, e) in ends.iter_mut().enumerate() {
-            match probed.next_if(|s| s.0 == b).map(|s| s.1).or_else(|| known(b)) { Some(k) => *e = k, None => return Ok(false) }
-            // the offsets read the widths alone; a fall back to the staged pass writes every entry again
-            unsafe { *self.e.meta_blk(b).width = width_of(*e) }
-        }
+        // every block's ends on the pool, two words a block; the first block found unknown, `usize::MAX` where none is
+        let (mut ends, unknown) = (crate::pod::zeros::<i64>("Sink", "the blocks' ends", 2 * nblk)?, AtomicUsize::new(usize::MAX));
+        c::run_map(c::pool(), crate::pod::bytes_mut(&mut ends), nblk, 16, crate::QLEAN_COST_ARITH, self.e.width << self.g.lg, &|b0, _, o| {
+            for (b, e) in (b0..).zip(crate::pod::cast_mut::<i64>(o).expect("Sink: an end pair is two words").chunks_exact_mut(2)) {
+                match known(b) { Some(k) => e.copy_from_slice(&[k.0, k.1]), None => { unknown.fetch_min(b, core::sync::atomic::Ordering::Relaxed); return } }
+            }
+        });
+        if unknown.into_inner() != usize::MAX { return Ok(false) }
+        let ends: alloc::vec::Vec<(i64, i64)> = ends.chunks_exact(2).map(|e| (e[0], e[1])).collect();
+        // the offsets read the widths alone; a fall back to the staged pass writes every entry again
+        for (b, &e) in ends.iter().enumerate() { unsafe { *self.e.meta_blk(b).width = width_of(e) } }
         unsafe { qrs_coc_enc_layout(&mut self.e) };
         let (w, wrong) = (self.e.width, AtomicUsize::new(usize::MAX));
         self.each(false, crate::QLEAN_COST_ARITH, &|s, b, lo, nb, buf| unsafe {
