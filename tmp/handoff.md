@@ -1,3 +1,8 @@
-# REL-POWER-AOP handoff (WIP)
-Done: Hom Λ : A ⟶ B.P (lamDen ≫ elemsDen°), Row.setify := Λ «∋»; unelems family deleted (Hom, Den RowCode, Syntax unelemsRow, Elab Pre.unelems->Pre.setify, GenK, Power Tab.unelems); setifyRow [B]->P(B) den lamDen memDen ∘r elemsDen°; laws elemsDen_setify, lamDen_setify (Laws/Elems); Tm.toSet = R ≫ setify, toSet_iff on R.lam; RepTabDiv setify_parts/setify_den; RepWF setify_wf; GenSound/PreludeSetify/ConvSpec/TestHom/RepChecks/TabDiv/GenKSpec fixed; Prelude/Lean.lean τ := Λ 𝟙 etc; RelCompile Λ direct; Embed LeanOut prints Tm.lam as (Λ R ≫ Row.elems).
-Left: build frontier (log /data/tmp/job/powaop.log); expected AopA7_1, MssFused/MssEst/MssScan, AopA8_1, EstPoly, PartySet, PreludeTau, EmbedTest, AopA5_6; make gen-lean; gates pointfree/listban/axioms.
+# REL-POWER-AOP handoff
+- Done: Λ : A ⟶ B.P (Hom), τ = Λ 𝟙, setify = Λ(∋) (Row.setify), unelems removed everywhere; all hand-written modules build.
+- Left: generated Rel/Programs/Prelude/SourceLean.lean (make gen-lean). LeanOut prints Tm.lam as (Λ R ≫ Row.elems);
+  rel_hom unfolds it to lamDen R ≫ elemsDen° ≫ elemsDen, certified side has lamDen R; once rel_den rewrites lamDen ⊥/𝟙
+  nothing cancels elemsDen° ≫ elemsDen. Fix tried: pre-rule @[rel_hom ↓] Λ_elems : Λ R ≫ elems = lamDen R in Hom
+  (import Rel.Lang.Laws.Elems, no cycle). simp only [Λ_elems] makes no progress unless A or B is pinned (open).
+- Lang.lamDen print is refused by the @[rel] vocabulary check.
+- Embed Tm.diff printed \ (ldiv) on master; changed to - (pre-existing defect).

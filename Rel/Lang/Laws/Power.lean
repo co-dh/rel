@@ -162,12 +162,17 @@ def Tm.toSet (R : Tm A (.arr B)) : Tm A (.set B) :=
 def Tm.fromSet (R : Tm (.arr A) B) : Tm (.set A) B :=
   .comp (.prim elemsRow) R
 
-/-- `Λ(R) setify` reads `Λ(R)`'s ascending array as the set (`lamDen_setify`). -/
-theorem Tm.toSet_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
-    (R.lam.toSet).den ρ a s ↔ R.lam.den ρ a s.1 := by
+/-- `R setify` reads an `R` whose arrays ascend as the set (`setify_of_asc`). -/
+theorem Tm.toSet_iff_of_asc (ρ : Val) (R : Tm A (.arr B)) (hR : ∀ a l, R.den ρ a l → l.Pairwise B.lt) (a : A.El)
+    (s : (Obj.set B).El) : R.toSet.den ρ a s ↔ R.den ρ a s.1 := by
   simp only [Tm.toSet, Tm.den]
-  rw [Prim.den_setify, lamDen_setify]
-  exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun h => ⟨_, h, rfl⟩⟩
+  rw [Prim.den_setify]
+  exact ⟨fun ⟨l, h, hx⟩ => (setify_of_asc (hR a l h) s).1 hx ▸ h, fun h => ⟨_, h, (setify_of_asc (hR a _ h) s).2 rfl⟩⟩
+
+/-- `toSet_iff_of_asc` at `Λ(R)`, whose arrays ascend (`lamDen_iff`). -/
+theorem Tm.toSet_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
+    (R.lam.toSet).den ρ a s ↔ R.lam.den ρ a s.1 :=
+  Tm.toSet_iff_of_asc ρ R.lam (fun a l (h : lamDen (R.den ρ) a l) => ((lamDen_iff _ a l).1 h).1) a s
 
 /-- `dom(Λ(R))` is one whether `Λ(R)` gives the set or its ascending list (`lamDen_iff`): what lets a premise
     `dom(Λ(R)) = 𝟙`, now on the set, discharge a list argument. -/

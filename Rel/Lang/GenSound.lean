@@ -1546,7 +1546,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44, h45,
+    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
     hList, hNonEmpty, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/

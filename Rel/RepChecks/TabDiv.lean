@@ -222,10 +222,10 @@ private def ordPs : Tab (.prod .long .long) (.prod .long .long) :=
 
 -- `setify`, `length` against `Λ(∋)` and the length on arrays of longs and of pairs (`at`: `rel_program` guards, Lang/Test/Lists)
 #guard arrXs.all fun T => let X := T.key; let xs : List (List Int64) := Vals.rows X
-  canonOk (Tab.setify X) && cellsOk ((newL (Tab.setify X)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun x => (x, x.eraseDups)) &&
+  canonOk (Tab.setify X) && cellsOk (k := .arr .long) (v := .long) ((newL (Tab.setify X)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun (x : List Int64) => (x, x.eraseDups)) &&
   canonOk (Tab.length X) && specOk (Tab.length X) (xs.map fun x => (x, Int64.ofNat x.length))
 #guard let xs : List (List (Int64 × Int64)) := Vals.rows pairXs
-  canonOk (Tab.setify pairXs) && cellsOk ((newL (Tab.setify pairXs)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun x => (x, x.eraseDups)) &&
+  canonOk (Tab.setify pairXs) && cellsOk (k := .arr (.prod .long .long)) (v := .prod .long .long) ((newL (Tab.setify pairXs)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun (x : List (Int64 × Int64)) => (x, x.eraseDups)) &&
   canonOk (Tab.length pairXs) && specOk (Tab.length pairXs) (xs.map fun x => (x, Int64.ofNat x.length))
 
 -- `τ` against `a ↦ [a]` on longs (a value twice), on no values, and on pairs

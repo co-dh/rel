@@ -133,6 +133,14 @@ theorem elemsDen_setify : elemsDen (B := B) ∘r (lamDen memDen ∘r elemsDen°)
   refine propext ⟨fun ⟨l, e, h⟩ => set_ext.2 fun b => ?_, fun e => e ▸ ⟨s.1, rfl, (lamSet_iff _ _ _).2 fun _ => Iff.rfl⟩⟩
   rw [(lamSet_iff _ _ _).1 h b, ← e]
 
+/-- On an ascending array `setify` is `elems°`: the one set whose array it is (`elemsDen_setify`). -/
+theorem setify_of_asc {l : List B.El} (hp : l.Pairwise B.lt) (s : (Obj.set B).El) :
+    (lamDen memDen ∘r elemsDen°) l s ↔ l = s.1 := by
+  have e := Iff.of_eq (congrFun (congrFun (elemsDen_setify (B := B)) (B.setOf l hp)) s)
+  refine ⟨fun h => congrArg Subtype.val (e.1 ⟨l, rfl, h⟩), fun h => ?_⟩
+  obtain ⟨m, hm, hx⟩ := e.2 (Subtype.ext h)
+  exact (show m = l from hm) ▸ hx
+
 /-- `Λ(T) setify = Λ(T) elems°`: `Λ(T)`'s array ascends, so `setify` after it only reads it as the set
     (`lamDen_elems`, `elemsDen_setify`). -/
 theorem lamDen_setify (T : _root_.Rel (Obj.El A) (Obj.El B)) :

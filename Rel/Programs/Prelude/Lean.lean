@@ -20,7 +20,7 @@ namespace Rel.Prelude
 
 variable {A B C D I X U : Obj}
 
-/-! Definitions. The terminal object `obj 1 = {∗}` is `Obj.one`; `dom`, `ran`, `elems`, `Λ`, `setify`, `L`, `cons`,
+/-! Definitions. The terminal object `obj 1 = {∗}` is `Obj.one`; `dom`, `ran`, `elems`, `Λ`, `L`, `cons`,
     `at`, `succ`, `plus`, `minus`, `leq`, `<` and `frac` (`symDiv`) are `Rel.Prog`'s. A row reading a universe
     (`≤`, `<`, `succ`) takes it as its first arguments, as `Rel.Prog.leq U` does; a count is an `Obj.long`. -/
 
@@ -106,8 +106,10 @@ def drop (N : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L :=
   cat° ≫ dom (π₁ ≫ length N ≫ n°) ≫ π₂ ⊔ cat° ≫ dom (π₂ ≫ length N ≫ (⟨{((), 0)}, n⟩ ≫ minus)°) ≫ π₁
 /-- the prefixes of a list, shortest first -/
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
+/-- the elements of a list as a set: sorted, no repeats -/
+def setify : A.L ⟶ A.P := Λ ∋
 /-- the union of two sets (sorted, no repeats): their join as a set -/
-def cup : A.P × A.P ⟶ A.P := (elems × elems) ≫ cat ≫ Row.setify
+def cup : A.P × A.P ⟶ A.P := (elems × elems) ≫ cat ≫ setify
 /-- PPX ⟶ PX -/
 def union : A.P.P ⟶ A.P := Λ (elems ≫ ∋ ≫ elems ≫ ∋)
 /-- each member of the target has an S-preimage in the source, and each of the source an S-image in the target -/

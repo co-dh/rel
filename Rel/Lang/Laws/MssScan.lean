@@ -175,11 +175,11 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
     (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U)))
       (Tm.outerSetJ (Tm.foldr (Tm.ran (Tm.val T)) (Tm.mssOP T U)) (Tm.mssEst U))).den ρ =
       (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni U))) (Tm.comp (Tm.comp (Tm.comp (Tm.foldr (Tm.ran (Tm.comp (Tm.val T)
-          (.pair .id (Tm.comp (Tm.prim (rowOf "τ") : Tm (.atom .i64) (.arr (.atom .i64))) (Tm.prim unelemsRow)))))
+          (.pair .id (Tm.comp (Tm.prim (rowOf "τ") : Tm (.atom .i64) (.arr (.atom .i64))) (Tm.prim setifyRow)))))
         (.pair (.comp (.pair (.comp .outl .id) (.comp .outr .outl)) (Tm.mssOP T U))
           (Tm.comp (.lam (.join (.comp (.pair (.comp .outl .id) (.comp .outr .outl)) (Tm.mssOP T U))
             (.comp (.comp .outr .outr) (Tm.comp (Tm.prim elemsRow : Tm (.set (.atom .i64)) (.arr (.atom .i64))) .mem))))
-            (Tm.prim unelemsRow))))
+            (Tm.prim setifyRow))))
         .outr) (Tm.prim elemsRow)) (Tm.mssEst U))).den ρ := by
   intro T U
   have h := Tm.toScanMssList_den (hb := hb) (hz0 := hz0) ρ
@@ -201,13 +201,13 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
     (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun _ => List.mem_singleton.trans eq_comm⟩
   refine congrArg (· ∘r _) (foldrDen_graph _ ?he1 ?he2 ?hS1 ?hS2).symm
   case hS1 =>
-    simp only [Prim.den_elemsRow, Prim.den_unelemsRow]
+    simp only [Prim.den_elemsRow, Prim.den_setify, lamDen_setify]
     rintro x w w' ⟨h1, L, hL, e⟩
     subst e
     refine ⟨by simpa [Core.Rel.rpair, graph] using h1, (lamDen_iff _ _ _).2 ⟨((lamDen_iff _ _ _).1 hL).1, fun b => (((lamDen_iff _ _ _).1 hL).2 b).trans ?_⟩⟩
     simp [Core.Rel.rpair, graph, elemsDen]
   case hS2 =>
-    simp only [Prim.den_elemsRow, Prim.den_unelemsRow]
+    simp only [Prim.den_elemsRow, Prim.den_setify, lamDen_setify]
     rintro x w ⟨a, l⟩ ⟨h1, hl⟩
     have hl' := (lamDen_iff _ _ _).1 hl
     refine ⟨(a, (Obj.atom .i64).setOf l hl'.1),
@@ -216,17 +216,19 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
   case he1 =>
     intro w hw
     obtain ⟨t, z, hz, hid, L, hL, e⟩ := (Tm.ran_seed_iff ρ _ w).1 hw
-    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, flip, Function.flip_def, graph, elemsDen] at hL e
+    simp only [Tm.den, Prim.den_tau, graph] at hL
+    simp only [Tm.den, Prim.den_setify] at e
+    subst hL
     refine (Tm.ran_seed_iff ρ _ _).2 ⟨t, z, hz, hid, ?_⟩
     show lamDen _ z w.2.val
-    rw [← e, hL]; exact hz1 z
+    rw [← (setify_of_asc (List.pairwise_singleton _ _) _).1 e]; exact hz1 z
   case he2 =>
     intro v hv
     obtain ⟨t, z, hz, hid, hl⟩ := (Tm.ran_seed_iff ρ _ v).1 hv
     have e : v.2 = [z] := lamDen_unique _ hl (hz1 z)
     refine ⟨(v.1, (Obj.atom .i64).setOf v.2 ((lamDen_iff _ _ _).1 hl).1),
       (Tm.ran_seed_iff ρ _ _).2 ⟨t, z, hz, hid, [z], by simp only [Tm.den, Prim.den_tau], ?_⟩, rfl⟩
-    simp only [Tm.den, Prim.den_unelemsRow, flip, Function.flip_def, graph, elemsDen]
-    exact e.symm
+    simp only [Tm.den, Prim.den_setify]
+    exact (setify_of_asc (List.pairwise_singleton _ _) _).2 e.symm
 
 end Rel.Lang

@@ -19,10 +19,10 @@ abbrev Tm.safeTm {B : Obj} (Sum : Tm B.arr B) : Tm B.arr B.arr :=
     (Tm.comp (Tm.comp (Tm.prim (rowOf "suffix") : Tm B.arr B.arr) (Tm.prim (rowOf "prefix")))
       (Tm.id.diff ((Tm.prim domRow : Tm B.arr B.arr).arg Sum))))
 
-/-- `(𝟙÷∋)E(suffix)E(J) elems est(Q)` as the program elaborates it: `Λ(suffix)` is a set (`lam ≫ unelems`), `E(J)` on it
-    is `Λ(elems ∋ J)`, and `unelems elems` before `est` is dropped; `est(Q)` written `EST`. -/
+/-- `(𝟙÷∋)E(suffix)E(J) elems est(Q)` as the program elaborates it: `Λ(suffix)` is a set (`lam ≫ setify`), `E(J)` on it
+    is `Λ(elems ∋ J)`, and `setify elems` before `est` is dropped; `est(Q)` written `EST`. -/
 abbrev Tm.outerSetJ {B : Obj} (J EST : Tm B.arr B) : Tm B.arr B :=
-  Tm.comp (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr)) (Tm.prim unelemsRow : Tm B.arr.arr B.arr.set))
+  Tm.comp (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr)) (Tm.prim setifyRow : Tm B.arr.arr B.arr.set))
     (Tm.lam (Tm.comp (Tm.comp (Tm.prim elemsRow : Tm B.arr.set B.arr.arr) Tm.mem) J))) EST
 
 /-- `outerSetJ` with the suffixes read as a list, where the proofs below work. -/
@@ -39,12 +39,14 @@ theorem elemsDen_lamDen {B C : Obj} (R : _root_.Rel (Obj.El (.arr B)) (Obj.El C)
   simp only [Relation.Comp, Core.Rel.graph, elemsDen, lamDen_iff, exists_eq_left]
 
 /-- The set of suffixes read by `E(J)` is the list of suffixes read by `L`'s `E(J)`: `Λ(suffix)`'s list ascends, so
-    `unelems elems` after it is the identity (`lamDen_elems`), and `elems Λ(∋ J) = Λ(elems ∋ J)` (`elemsDen_lamDen`). -/
+    `setify elems` after it is the identity (`lamDen_setify`, `lamDen_elems`), and `elems Λ(∋ J) = Λ(elems ∋ J)` (`elemsDen_lamDen`). -/
 theorem Tm.outerSetJ_den (ρ : Val) {B : Obj} (J EST : Tm B.arr B) :
     (Tm.outerSetJ J EST).den ρ = (Tm.outerListJ J EST).den ρ := by
   have h : ∀ {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)), (lamDen T ∘r elemsDen°) ∘r elemsDen = lamDen T :=
     fun T => Relation.comp_assoc.trans (lamDen_elems T)
-  simp only [Tm.den, Prim.den_elemsRow, Prim.den_unelemsRow, Relation.comp_assoc]
+  simp only [Tm.den, Prim.den_elemsRow, Prim.den_setify]
+  rw [lamDen_setify]
+  simp only [Relation.comp_assoc]
   rw [← elemsDen_lamDen]
   simp only [← Relation.comp_assoc, h]
 
