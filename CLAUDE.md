@@ -63,6 +63,10 @@ holds the design history.
   reader who knows q then knows the result.
 - **Write a spec as a composition of relations, point-free (no `∃` in a body)** — because a pointwise body hides the
   composition the laws are about.
+- **A `rel_program` row is a calc chain whose every step `rel_step`s one law, as `doc/rel-lean-subset.zh.typ` defines;
+  never a tactic script (`rintro`/`obtain`/`simp_all`/`funext`); a missing law is its own point-free lemma in the
+  nearest Laws module** — because a tactic script hides the composition the laws are about and the subset cannot check
+  it; every brief that writes or proves a row says so and names the doc.
 - **Write a recursion as a plain fold `⦇e, S⦈`; `loop`/`foldI` only when the step must read an input value no constant
   seed carries (`merge`), with the reason beside it** — because the fold has the laws (`foldUP`, fusion) and `loop`
   must be unfolded by every proof; an input-dependent seed is usually a `nil` seed plus an empty-accumulator branch.
