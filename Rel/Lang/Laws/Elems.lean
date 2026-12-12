@@ -97,6 +97,13 @@ instance (A : Obj) : IsStrictTotalOrder A.El A.lt where
     `Obj.El` is reducible, so at a written `A × B`, `.atom .f64`, … instance search finds the carrier's own order. -/
 instance Obj.instLinearOrder (A : Obj) : LinearOrder A.El := linearOrderOfSTO A.lt
 
+/-- **A pair is ordered as Mathlib's `Prod.Lex`**: `Obj.lt_prod`'s tie of keys is a tie of elements (`Obj.key_inj`). -/
+theorem _root_.Rel.Obj.lt_prod_lex (a b : Obj) : (Obj.prod a b).lt = Prod.Lex a.lt b.lt := by
+  funext ⟨x, y⟩ ⟨x', y'⟩
+  rw [Prod.lex_def]
+  exact propext ((Obj.lt_prod a b x x' y y').trans
+    (or_congr_right (and_congr_left fun _ => ⟨Obj.key_inj a x x', congrArg a.key⟩)))
+
 /-- Two sets with the same members are one: their ascending lists are one list (`pw_eq`). -/
 theorem set_ext {s t : (Obj.set B).El} : s = t ↔ ∀ b, b ∈ s.1 ↔ b ∈ t.1 :=
   ⟨fun h _ => h ▸ Iff.rfl, fun h => Subtype.ext (pw_eq (Obj.set_sorted s) (Obj.set_sorted t) h)⟩
