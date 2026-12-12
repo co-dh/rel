@@ -1129,7 +1129,7 @@ theorem flatMap_eq_iff {α β : Type} {k : Nat} {F G : α → List β} (hF : ∀
 theorem filter_range_window (a b : Int) : ∀ c : Nat,
     (List.range c).filter (fun k : Nat => decide (a ≤ (k : Int) ∧ (k : Int) < b)) =
       List.range' (min (max a 0).toNat c) ((min b (c : Int)).toNat - min (max a 0).toNat c)
-  | 0 => by simp; omega
+  | 0 => by simp
   | c + 1 => by
     rw [List.range_succ, List.filter_append, filter_range_window a b c]
     by_cases h : a ≤ (c : Int) ∧ (c : Int) < b

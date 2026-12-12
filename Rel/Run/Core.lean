@@ -14,6 +14,9 @@ public import Rel.KernelSpec.Gather
 public import Rel.KernelSpec.Closure
 public import Rel.Kernel.Asc
 public import Rel.Kernel.Db.Own
+public import Mathlib.Order.Prod.Lex.Basic
+public import Mathlib.Order.Sum.Order
+public import Mathlib.Data.List.Lex
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -600,6 +603,78 @@ def atomKeyAt : (t : QAtomicType) → Carrier t → List Nat
   | .f64, x => atomKey (.f64 x)
   | .sym, x => atomKey (.sym x)
   | .general, _ => []
+
+/-- A linear order on `α` whose `≤ < min max` and decidability are `α`'s own, read through an injection `f` into a
+    linear order that reflects `≤` and `<`: `LinearOrder.lift'` would build a second `≤` beside core's. -/
+abbrev LinearOrder.liftOwn {α β : Type} [LinearOrder β] [LE α] [LT α] [Min α] [Max α] [DecidableEq α]
+    [DecidableLE α] [DecidableLT α] (f : α → β) (inj : Function.Injective f) (hle : ∀ x y : α, x ≤ y ↔ f x ≤ f y)
+    (hlt : ∀ x y : α, x < y ↔ f x < f y) (hmin : ∀ x y : α, min x y = if x ≤ y then x else y)
+    (hmax : ∀ x y : α, max x y = if x ≤ y then y else x) : LinearOrder α where
+  le_refl x := (hle x x).2 le_rfl
+  le_trans x y z h₁ h₂ := (hle x z).2 (((hle x y).1 h₁).trans ((hle y z).1 h₂))
+  lt_iff_le_not_ge x y := by rw [hlt, hle, hle]; exact lt_iff_le_not_ge
+  le_antisymm x y h₁ h₂ := inj (le_antisymm ((hle x y).1 h₁) ((hle y x).1 h₂))
+  le_total x y := by rw [hle, hle]; exact le_total _ _
+  toDecidableLE := inferInstance
+  toDecidableEq := inferInstance
+  toDecidableLT := inferInstance
+  min_def := hmin
+  max_def := hmax
+
+-- the integer carriers: core's own order (Mathlib has none here), which is their key order (`Obj.lt_atom`)
+instance : LinearOrder Int8 := .liftOwn Int8.toInt (fun _ _ => Int8.toInt_inj.1) (fun _ _ => Int8.le_iff_toInt_le)
+  (fun _ _ => Int8.lt_iff_toInt_lt) (fun _ _ => Int8.min_def) (fun _ _ => Int8.max_def)
+instance : LinearOrder Int16 := .liftOwn Int16.toInt (fun _ _ => Int16.toInt_inj.1) (fun _ _ => Int16.le_iff_toInt_le)
+  (fun _ _ => Int16.lt_iff_toInt_lt) (fun _ _ => Int16.min_def) (fun _ _ => Int16.max_def)
+instance : LinearOrder Int32 := .liftOwn Int32.toInt (fun _ _ => Int32.toInt_inj.1) (fun _ _ => Int32.le_iff_toInt_le)
+  (fun _ _ => Int32.lt_iff_toInt_lt) (fun _ _ => Int32.min_def) (fun _ _ => Int32.max_def)
+instance : LinearOrder Int64 := .liftOwn Int64.toInt (fun _ _ => Int64.toInt_inj.1) (fun _ _ => Int64.le_iff_toInt_le)
+  (fun _ _ => Int64.lt_iff_toInt_lt) (fun _ _ => Int64.min_def) (fun _ _ => Int64.max_def)
+instance : LinearOrder UInt8 := .liftOwn UInt8.toNat (fun _ _ => UInt8.toNat_inj.1) (fun _ _ => UInt8.le_iff_toNat_le)
+  (fun _ _ => UInt8.lt_iff_toNat_lt) (fun _ _ => UInt8.min_def) (fun _ _ => UInt8.max_def)
+
+namespace Lang
+/-- An atom is read back from the bits `bitsOf` gives. -/
+theorem atomOfBits_bitsOf (a : QAtom) {t : QAtomicType} (h : a.type = t) (hg : t ≠ .general) :
+    Column.atomOfBits t (Column.bitsOf a) hg = a := by
+  subst h
+  cases a <;> simp [Column.atomOfBits, Column.bitsOf, QAtom.type]
+  rename_i x; cases x <;> rfl
+
+theorem ascOrd_some (t : QAtomicType) (hg : t ≠ .general) : ∃ f, Kernel.ascOrd t = some f := by
+  cases t <;> first | exact absurd rfl hg | exact ⟨_, rfl⟩
+
+theorem bitsOf_u1 (a : QAtom) (h : a.type = .u1) : Column.bitsOf a < 2 := by
+  cases a <;> simp [QAtom.type] at h <;> simp [Column.bitsOf] <;> split <;> decide
+
+/-- `atomKey` is one to one on the atoms of a type that has an order code. -/
+theorem atomKey_inj {a b : QAtom} {t : QAtomicType} (ha : a.type = t) (hb : b.type = t) (hg : t ≠ .general)
+    (h : atomKey a = atomKey b) : a = b := by
+  obtain ⟨f, hf⟩ := ascOrd_some t hg
+  have key : ∀ x : QAtom, x.type = t → atomKey x = [(f (Column.bitsOf x)).toNat] := fun x hx => by
+    unfold atomKey; rw [hx, hf]
+  rw [key a ha, key b hb] at h
+  have e := UInt64.toNat_inj.1 (List.singleton_inj.1 h)
+  have := (Verify.ascOrd_atom hf hg (a := Column.bitsOf a) (b := Column.bitsOf b) fun ht => by
+    subst ht; exact ⟨bitsOf_u1 a ha, bitsOf_u1 b hb⟩).1 e
+  rwa [atomOfBits_bitsOf a ha hg, atomOfBits_bitsOf b hb hg] at this
+
+end Lang
+
+-- the carriers with no order of their own: their key order
+instance : LinearOrder F32Bits :=
+  .lift' (atomKeyAt .f32) fun x y h => QAtom.f32.inj (Lang.atomKey_inj (t := .f32) (a := .f32 x) (b := .f32 y) rfl rfl (by decide) h)
+instance : LinearOrder F64Bits :=
+  .lift' (atomKeyAt .f64) fun x y h => QAtom.f64.inj (Lang.atomKey_inj (t := .f64) (a := .f64 x) (b := .f64 y) rfl rfl (by decide) h)
+instance : LinearOrder SymId :=
+  .lift' (atomKeyAt .sym) fun x y h => QAtom.sym.inj (Lang.atomKey_inj (t := .sym) (a := .sym x) (b := .sym y) rfl rfl (by decide) h)
+
+example : (inferInstance : LT Int64) = (inferInstance : LinearOrder Int64).toLT := by with_reducible_and_instances rfl
+example : (inferInstance : LE Int8) = (inferInstance : LinearOrder Int8).toLE := by with_reducible_and_instances rfl
+example : (inferInstance : Min UInt8) = (inferInstance : LinearOrder UInt8).toMin := by with_reducible_and_instances rfl
+example : (inferInstance : Ord Int32) = (inferInstance : LinearOrder Int32).toOrd := by rfl
+example : (inferInstance : DecidableEq Int16) = (inferInstance : LinearOrder Int16).toDecidableEq := by
+  with_reducible_and_instances rfl
 
 /-- A carrier with its key. -/
 abbrev KT := (T : Type) × (T → List Nat)
