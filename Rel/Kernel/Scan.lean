@@ -121,7 +121,7 @@ def Op.factor : Op → Bool → UInt64 → Option Int
 where operand 1 is one word (after `pre`), else operand 1 where operand 0 is; `c` is the product of `Op.factor` over
 `pre`, the op and `post`. The step holds only where every word of a `2 ^ lgEnc`-row block is the block's first plus a
 multiple of it (what `Coc.encode` reads back whole), no row is null and the answer is no boolean; 1 elsewhere. -/
-def kscanStep (op : Op) (t : QAtomicType) (seg : Option Enc) (es : List (USize × Enc)) (pre post : List (Op × UInt64))
+noncomputable def kscanStep (op : Op) (t : QAtomicType) (seg : Option Enc) (es : List (USize × Enc)) (pre post : List (Op × UInt64))
     (cols : List (Array UInt64)) (ws : Array UInt64) : UInt64 :=
   let chainF := fun c : List (Op × UInt64) => c.foldlM (fun a p => (a * ·) <$> p.1.factor false p.2) (1 : Int)
   let one := fun a : Array UInt64 => a.all (· == a[0]?.getD 0)
