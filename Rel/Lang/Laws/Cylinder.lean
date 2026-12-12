@@ -216,17 +216,12 @@ theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) :
   · rintro ⟨rfl, hx⟩
     exact ⟨⟨_, List.length_pos_iff.mp hx⟩, rfl, rfl⟩
 
-/-- `F` is a functor on `mapDen`: `F(T) F(U) = F(T U)`. -/
-theorem mapDen_comp {A B C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (U : _root_.Rel (Obj.El B) (Obj.El C)) :
-    mapDen T ∘r mapDen U = mapDen (T ∘r U) := by
-  rw [mapDen_eq_listRelator, mapDen_eq_listRelator, mapDen_eq_listRelator]; exact listRelator.map_comp T U
-
 /-- `F(T) F(U) = F(T U)` as the program elaborates it. -/
 theorem Tm.Fcomp_den {A B C : Obj} (ρ : Val) :
     Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp
       ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 1 : Tm B C))) =
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) := by
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow]; exact mapDen_comp _ _
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, mapDen_eq_listRelator]; exact listRelator.map_comp _ _
 
 /-- `(𝟙×T)(𝟙×U) = (𝟙×(T U))` as the program elaborates it. -/
 theorem Tm.prodComp_den {E A B C : Obj} (ρ : Val) :

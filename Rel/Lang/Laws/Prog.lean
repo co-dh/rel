@@ -158,7 +158,26 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
   · rw [← Relation.comp_assoc, h1, Relation.comp_assoc]
   · have hp : ∀ X : A.L × P ⟶ B, (𝟙 × X) ≫ (𝟙 × k) ≫ g = (𝟙 × (X ≫ k)) ≫ g := fun X => by
       rw [← Relation.comp_assoc]
-      simp only [prod, Core.Rel.rprodMap_comp, Relation.comp_eq]
+      simp only [prod, Core.BiRelator.prod.map_comp, Relation.comp_eq]
     rw [← Relation.comp_assoc, h2, Relation.comp_assoc, Relation.comp_assoc, hk, hp]
+
+-- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
+attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
+  Core.BiRelator.map_recip
+
+/-- The sum relator on `Obj`: `R ⊕ S = [R inl, S inr]`, `Sum.LiftRel R S` on the carriers
+    (`Core.Rel.junc_inl_inr_eq_liftRel`), so its laws are `Core.BiRelator.sum`'s. -/
+@[rel law] def sumRelator : Core.BiRelator Obj.El where
+  F := Obj.sum
+  map R S := junc (R ≫ inl) (S ≫ inr)
+  map_mono h h' := by
+    simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_mono h h'
+  map_id A C := by simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_id A.El C.El
+  map_comp R S R' S' := by
+    simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_comp R S R' S'
+  map_recip R S := by
+    simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_recip R S
+
+@[inherit_doc sumRelator] scoped[Rel.Prelude] infixr:30 " ⊕ " => Rel.Prog.sumRelator.map
 
 end Rel.Prog

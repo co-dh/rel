@@ -1,13 +1,14 @@
 /-
   Relators (B&dM 5.1) on the concrete core (`doc/rel-architecture.zh.typ` §8.4 step 2, P5 = L): a type constructor `F`
-  with an action `map` on relations that keeps identity, composition, order and converse. `×`, `+`, the constant
-  `F(X) = C`, the identity and the composite of two relators are instances; the instances for `PF`, list and the rest
+  with an action `map` on relations that keeps identity, composition, order and converse. the constant `F(X) = C`, the
+  identity and the composite of two relators are instances, and `×`, `+` of the two-argument `BiRelator`; the instances for `PF`, list and the rest
   live in `Rel/Lang/Laws/Relator.lean`, where `Classical` is allowed. Axioms stay within `{propext, Quot.sound}`.
 -/
 module
 
 public import Rel.Core.Rel
 public import Mathlib.Data.Sum.Basic
+public import Rel.Core.StepAttr
 
 -- exposed: the bodies are the interface, unfolded by every importer
 @[expose] public section
@@ -18,22 +19,6 @@ set_option linter.dupNamespace false
 namespace Rel.Core
 
 open scoped Rel.Core.Rel
-
-/-- `R × S` on pairs is functorial in both arguments. -/
-theorem Rel.rprodMap_id (α β : Type) : Rel.rprodMap (@Eq α) (@Eq β) = @Eq (α × β) :=
-  Rel.ext fun _ _ => ⟨fun ⟨h1, h2⟩ => Prod.ext h1 h2, fun h => ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩⟩
-
-theorem Rel.rprodMap_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel β γ) (R' : Rel α' β') (S' : Rel β' γ') :
-    Rel.rprodMap R R' ∘r Rel.rprodMap S S' = Rel.rprodMap (R ∘r S) (R' ∘r S') :=
-  Rel.ext fun _ _ => ⟨fun ⟨r, ⟨h1, h2⟩, h3, h4⟩ => ⟨⟨r.1, h1, h3⟩, ⟨r.2, h2, h4⟩⟩,
-    fun ⟨⟨b, h1, h3⟩, ⟨b', h2, h4⟩⟩ => ⟨(b, b'), ⟨h1, h2⟩, h3, h4⟩⟩
-
-@[gcongr] theorem Rel.rprodMap_mono{α β γ δ : Type} {R R' : Rel α β} {S S' : Rel γ δ} (h : R ≤ R') (h' : S ≤ S') :
-    Rel.rprodMap R S ≤ Rel.rprodMap R' S' :=
-  fun _ _ ⟨a, b⟩ => ⟨h _ _ a, h' _ _ b⟩
-
-theorem Rel.rprodMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
-    (Rel.rprodMap R S)° = Rel.rprodMap R° S° := rfl
 
 /-- `R × S` written as the pair `⟨π₁R, π₂S⟩`, as a product relator elaborates: its converse is `⟨π₁R°, π₂S°⟩`. -/
 theorem Rel.rpair_proj_recip {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
@@ -72,50 +57,10 @@ theorem Rel.rpair_snd_eq_rprodMap {α β γ : Type} (R : Rel α γ) :
     Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph (Prod.snd : α × β → β)) = Rel.rprodMap R (@Eq β) :=
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, h2⟩ => ⟨h1 ▸ r, h2.symm⟩, fun ⟨r, h2⟩ => ⟨⟨_, rfl, r⟩, h2.symm⟩⟩
 
-/-- `R + S` on sums is Mathlib's `Sum.LiftRel R S`. -/
-theorem Rel.liftRel_id (α β : Type) : Sum.LiftRel (@Eq α) (@Eq β) = @Eq (α ⊕ β) :=
-  Rel.ext fun x y => by
-    cases x <;> cases y
-    · exact ⟨fun h => congrArg Sum.inl (Sum.liftRel_inl_inl.1 h), fun h => Sum.liftRel_inl_inl.2 (Sum.inl.inj h)⟩
-    · exact ⟨fun h => (Sum.not_liftRel_inl_inr h).elim, fun h => nomatch h⟩
-    · exact ⟨fun h => (Sum.not_liftRel_inr_inl h).elim, fun h => nomatch h⟩
-    · exact ⟨fun h => congrArg Sum.inr (Sum.liftRel_inr_inr.1 h), fun h => Sum.liftRel_inr_inr.2 (Sum.inr.inj h)⟩
-
-theorem Rel.liftRel_comp {α β γ α' β' γ' : Type} (R : Rel α β) (S : Rel β γ) (R' : Rel α' β') (S' : Rel β' γ') :
-    Sum.LiftRel R R' ∘r Sum.LiftRel S S' = Sum.LiftRel (R ∘r S) (R' ∘r S') :=
-  Rel.ext fun x z => by
-    cases x <;> cases z
-    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => ?_⟩
-      · cases y with
-        | inl b => exact Sum.liftRel_inl_inl.2 ⟨b, Sum.liftRel_inl_inl.1 h1, Sum.liftRel_inl_inl.1 h2⟩
-        | inr b => exact (Sum.not_liftRel_inl_inr h1).elim
-      · obtain ⟨b, h1, h2⟩ := Sum.liftRel_inl_inl.1 h
-        exact ⟨.inl b, Sum.liftRel_inl_inl.2 h1, Sum.liftRel_inl_inl.2 h2⟩
-    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Sum.not_liftRel_inl_inr h).elim⟩
-      cases y with
-      | inl b => exact (Sum.not_liftRel_inl_inr h2).elim
-      | inr b => exact (Sum.not_liftRel_inl_inr h1).elim
-    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Sum.not_liftRel_inr_inl h).elim⟩
-      cases y with
-      | inl b => exact (Sum.not_liftRel_inr_inl h1).elim
-      | inr b => exact (Sum.not_liftRel_inr_inl h2).elim
-    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => ?_⟩
-      · cases y with
-        | inl b => exact (Sum.not_liftRel_inr_inl h1).elim
-        | inr b => exact Sum.liftRel_inr_inr.2 ⟨b, Sum.liftRel_inr_inr.1 h1, Sum.liftRel_inr_inr.1 h2⟩
-      · obtain ⟨b, h1, h2⟩ := Sum.liftRel_inr_inr.1 h
-        exact ⟨.inr b, Sum.liftRel_inr_inr.2 h1, Sum.liftRel_inr_inr.2 h2⟩
-
-theorem Rel.liftRel_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
-    (Sum.LiftRel R S)° = Sum.LiftRel R° S° :=
-  Rel.ext fun y x => by
-    cases x <;> cases y
-    · exact (Sum.liftRel_inl_inl (r := R) (s := S)).trans (Sum.liftRel_inl_inl (r := R°) (s := S°)).symm
-    · exact ⟨fun h => (Sum.not_liftRel_inl_inr (r := R) (s := S) h).elim,
-        fun h => (Sum.not_liftRel_inr_inl (r := R°) (s := S°) h).elim⟩
-    · exact ⟨fun h => (Sum.not_liftRel_inr_inl (r := R) (s := S) h).elim,
-        fun h => (Sum.not_liftRel_inl_inr (r := R°) (s := S°) h).elim⟩
-    · exact (Sum.liftRel_inr_inr (r := R) (s := S)).trans (Sum.liftRel_inr_inr (r := R°) (s := S°)).symm
+/-- `[R inl, S inr]`, the sum map as a program spells it (`Rel.Prog.sumRelator`), is `Sum.LiftRel R S`. -/
+theorem Rel.junc_inl_inr_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    Rel.junc (R ∘r Rel.inl) (S ∘r Rel.inr) = Sum.LiftRel R S :=
+  Rel.ext fun x y => by cases x <;> cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph]
 
 /-! ### Relators -/
 
@@ -169,24 +114,90 @@ def comp (G F : Relator) : Relator where
   map_mono h := G.map_mono (F.map_mono h)
   map_recip R := by rw [F.map_recip, G.map_recip]
 
-/-- `(F × G)(X) = F(X) × G(X)`, `(F × G)(R) = F(R) × G(R)`. -/
-def prod (F G : Relator) : Relator where
-  F X := F.F X × G.F X
-  map R := Rel.rprodMap (F.map R) (G.map R)
-  map_id α := by rw [F.map_id, G.map_id, Rel.rprodMap_id]
-  map_comp R S := by rw [Rel.rprodMap_comp, F.map_comp, G.map_comp]
-  map_mono h := Rel.rprodMap_mono (F.map_mono h) (G.map_mono h)
-  map_recip R := by rw [F.map_recip, G.map_recip, Rel.rprodMap_recip]
-
-/-- `(F + G)(X) = F(X) ⊕ G(X)`, `(F + G)(R) = [F(R) inl, G(R) inr]`. -/
-def sum (F G : Relator) : Relator where
-  F X := F.F X ⊕ G.F X
-  map R := Sum.LiftRel (F.map R) (G.map R)
-  map_id α := by rw [F.map_id, G.map_id, Rel.liftRel_id]
-  map_comp R S := by rw [Rel.liftRel_comp, F.map_comp, G.map_comp]
-  map_mono h := fun _ _ => Sum.LiftRel.mono (fun a b => F.map_mono h a b) (fun a b => G.map_mono h a b)
-  map_recip R := by rw [F.map_recip, G.map_recip, Rel.liftRel_recip]
-
 end Relator
+
+/-- A relator of two arguments (B&dM 5.1 for a bifunctor): an object map `F` of two objects with an action `map` on two
+    relations that keeps identity, composition, order and converse in both at once; over objects `O` read by `El` as
+    `Relator`. `×` (`BiRelator.prod`) and `+` (`BiRelator.sum`) are its instances. -/
+structure BiRelator {O : Type u} (El : O → Type := by exact fun x => x) where
+  F : O → O → O
+  map : {α β γ δ : O} → Rel (El α) (El β) → Rel (El γ) (El δ) → Rel (El (F α γ)) (El (F β δ))
+  map_mono : ∀ {α β γ δ : O} {R R' : Rel (El α) (El β)} {S S' : Rel (El γ) (El δ)}, R ≤ R' → S ≤ S' →
+    map R S ≤ map R' S'
+  map_id : ∀ α γ, map (@Eq (El α)) (@Eq (El γ)) = @Eq (El (F α γ))
+  map_comp : ∀ {α β γ α' β' γ' : O} (R : Rel (El α) (El β)) (S : Rel (El β) (El γ)) (R' : Rel (El α') (El β'))
+    (S' : Rel (El β') (El γ')), map R R' ∘r map S S' = map (R ∘r S) (R' ∘r S')
+  map_recip : ∀ {α β γ δ : O} (R : Rel (El α) (El β)) (S : Rel (El γ) (El δ)), map R° S° = (map R S)°
+
+attribute [gcongr] BiRelator.map_mono
+
+namespace BiRelator
+
+-- reducible, so `rw`/`simp` with a field meet a goal written in `Rel.rprodMap` or `Sum.LiftRel` itself
+/-- `R × S` on pairs, `Rel.rprodMap`. -/
+@[relator] abbrev prod : BiRelator where
+  F := Prod
+  map := Rel.rprodMap
+  map_mono h h' := fun _ _ ⟨a, b⟩ => ⟨h _ _ a, h' _ _ b⟩
+  map_id _ _ := Rel.ext fun _ _ => ⟨fun ⟨h1, h2⟩ => Prod.ext h1 h2, fun h => ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩⟩
+  map_comp _ _ _ _ := Rel.ext fun _ _ => ⟨fun ⟨r, ⟨h1, h2⟩, h3, h4⟩ => ⟨⟨r.1, h1, h3⟩, ⟨r.2, h2, h4⟩⟩,
+    fun ⟨⟨b, h1, h3⟩, ⟨b', h2, h4⟩⟩ => ⟨(b, b'), ⟨h1, h2⟩, h3, h4⟩⟩
+  map_recip _ _ := rfl
+
+/-- `R + S` on sums, Mathlib's `Sum.LiftRel R S`. -/
+@[relator] abbrev sum : BiRelator where
+  F := Sum
+  map := Sum.LiftRel
+  map_mono h h' := fun _ _ => Sum.LiftRel.mono h h'
+  map_id _ _ := Rel.ext fun x y => by
+    cases x <;> cases y
+    · exact ⟨fun h => congrArg Sum.inl (Sum.liftRel_inl_inl.1 h), fun h => Sum.liftRel_inl_inl.2 (Sum.inl.inj h)⟩
+    · exact ⟨fun h => (Sum.not_liftRel_inl_inr h).elim, fun h => nomatch h⟩
+    · exact ⟨fun h => (Sum.not_liftRel_inr_inl h).elim, fun h => nomatch h⟩
+    · exact ⟨fun h => congrArg Sum.inr (Sum.liftRel_inr_inr.1 h), fun h => Sum.liftRel_inr_inr.2 (Sum.inr.inj h)⟩
+  map_comp _ _ _ _ := Rel.ext fun x z => by
+    cases x <;> cases z
+    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => ?_⟩
+      · cases y with
+        | inl b => exact Sum.liftRel_inl_inl.2 ⟨b, Sum.liftRel_inl_inl.1 h1, Sum.liftRel_inl_inl.1 h2⟩
+        | inr b => exact (Sum.not_liftRel_inl_inr h1).elim
+      · obtain ⟨b, h1, h2⟩ := Sum.liftRel_inl_inl.1 h
+        exact ⟨.inl b, Sum.liftRel_inl_inl.2 h1, Sum.liftRel_inl_inl.2 h2⟩
+    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Sum.not_liftRel_inl_inr h).elim⟩
+      cases y with
+      | inl b => exact (Sum.not_liftRel_inl_inr h2).elim
+      | inr b => exact (Sum.not_liftRel_inl_inr h1).elim
+    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => (Sum.not_liftRel_inr_inl h).elim⟩
+      cases y with
+      | inl b => exact (Sum.not_liftRel_inr_inl h1).elim
+      | inr b => exact (Sum.not_liftRel_inr_inl h2).elim
+    · refine ⟨fun ⟨y, h1, h2⟩ => ?_, fun h => ?_⟩
+      · cases y with
+        | inl b => exact (Sum.not_liftRel_inr_inl h1).elim
+        | inr b => exact Sum.liftRel_inr_inr.2 ⟨b, Sum.liftRel_inr_inr.1 h1, Sum.liftRel_inr_inr.1 h2⟩
+      · obtain ⟨b, h1, h2⟩ := Sum.liftRel_inr_inr.1 h
+        exact ⟨.inr b, Sum.liftRel_inr_inr.2 h1, Sum.liftRel_inr_inr.2 h2⟩
+  map_recip R S := Eq.symm <| Rel.ext fun y x => by
+    cases x <;> cases y
+    · exact (Sum.liftRel_inl_inl (r := R) (s := S)).trans (Sum.liftRel_inl_inl (r := R°) (s := S°)).symm
+    · exact ⟨fun h => (Sum.not_liftRel_inl_inr (r := R) (s := S) h).elim,
+        fun h => (Sum.not_liftRel_inr_inl (r := R°) (s := S°) h).elim⟩
+    · exact ⟨fun h => (Sum.not_liftRel_inr_inl (r := R) (s := S) h).elim,
+        fun h => (Sum.not_liftRel_inl_inr (r := R°) (s := S°) h).elim⟩
+    · exact (Sum.liftRel_inr_inr (r := R) (s := S)).trans (Sum.liftRel_inr_inr (r := R°) (s := S°)).symm
+
+variable {O : Type u} {El : O → Type}
+
+/-- `B ∘ ⟨F, G⟩`: `X ↦ B(F(X), G(X))`, `R ↦ B(F(R), G(R))`; each law is `F`'s and `G`'s, then `B`'s
+    (`F × G` is `prod.comp F G`, `F + G` is `sum.comp F G`). -/
+def comp (B : BiRelator El) (F G : Relator El) : Relator El where
+  F X := B.F (F.F X) (G.F X)
+  map R := B.map (F.map R) (G.map R)
+  map_id α := by rw [F.map_id, G.map_id, B.map_id]
+  map_comp R S := by rw [B.map_comp, F.map_comp, G.map_comp]
+  map_mono h := B.map_mono (F.map_mono h) (G.map_mono h)
+  map_recip R := by rw [F.map_recip, G.map_recip, B.map_recip]
+
+end BiRelator
 
 end Rel.Core

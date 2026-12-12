@@ -10,12 +10,12 @@ attribute [rel_norm]
   Relation.comp_assoc Relation.comp_eq Relation.eq_comp
   Rel.Core.Rel.rpair_comp_eq_rprodMap Rel.Core.Rel.rpair_fst_eq_rprodMap
   Rel.Core.Rel.rpair_snd_eq_rprodMap
-  Rel.Core.Rel.rprodMap_id Rel.Core.Rel.inl_inr_union
+  Rel.Core.Rel.inl_inr_union
 
 attribute [rel_recip]
   Relation.flip_comp Rel.Core.Rel.recip_union flip_flip
   Rel.Core.Rel.rpair_proj_recip Rel.Core.Rel.rpair_fst_recip
-  Rel.Core.Rel.rpair_snd_recip Rel.Core.Rel.rprodMap_recip
+  Rel.Core.Rel.rpair_snd_recip
   Std.Symm.flip_eq Rel.Core.Rel.junc_sumMap_recip
 
 attribute [rel_recip low] Rel.Core.Rel.junc_recip

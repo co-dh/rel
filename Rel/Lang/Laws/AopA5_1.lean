@@ -4,7 +4,7 @@ import Rel.Lang.Laws.AopA5_5_TypeFunctor
 /-! # Relator laws of `AOP/A5_1.lean` (B&dM §5.1) at the list relator `F(R)`, on the concrete core
 
 freyd states each row over a relator parameter; here it is the list instance `F(R) = mapDen R`, whose laws
-(`mapDen_id/comp/recip`, `mapDen_mono`) are exactly the relator axioms, so each row is those axioms composed.
+(`listRelator`'s fields through `mapDen_eq_listRelator`) are exactly the relator axioms, so each row is those axioms composed.
 `Rel/Programs/Aop/A5_1.lean` states each as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
 
 namespace Rel.Lang
@@ -28,17 +28,19 @@ theorem mapDen_inter {A B : Obj} (R S : _root_.Rel (Obj.El A) (Obj.El B)) :
 
 theorem mapDen_entire {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : 𝟙 _ ≤ T ∘r T°) :
     𝟙 (Obj.El (.arr A)) ≤ mapDen T ∘r (mapDen T)° := by
-  have := mapDen_mono h
-  rwa [mapDen_id _, ← mapDen_comp, ← mapDen_recip] at this
+  simp only [mapDen_eq_listRelator]
+  have := listRelator.map_mono h
+  rwa [listRelator.map_id, ← listRelator.map_comp, listRelator.map_recip] at this
 
 theorem mapDen_simple {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : T° ∘r T ≤ 𝟙 _) :
     (mapDen T)° ∘r mapDen T ≤ 𝟙 (Obj.El (.arr B)) := by
-  have := mapDen_mono h
-  rwa [mapDen_id _, ← mapDen_comp, ← mapDen_recip] at this
+  simp only [mapDen_eq_listRelator]
+  have := listRelator.map_mono h
+  rwa [listRelator.map_id, ← listRelator.map_comp, listRelator.map_recip] at this
 
 theorem mapDen_dom {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen (𝟙 _ ⊓ T ∘r T°) = 𝟙 (Obj.El (.arr A)) ⊓ mapDen T ∘r (mapDen T)° := by
-  rw [mapDen_inter, mapDen_id, ← mapDen_comp, ← mapDen_recip]
+  rw [mapDen_inter]; simp only [mapDen_eq_listRelator]; rw [listRelator.map_id, ← listRelator.map_comp, listRelator.map_recip]
 
 /-- `map_is_map`, entire half, at `F(R)`: `𝟙 ≤ f f°` gives `𝟙 ≤ F(f) F(f)°`. -/
 theorem Tm.map_is_map_entire_den {A B : Obj} {f : Tm A B} (ρ : Val)

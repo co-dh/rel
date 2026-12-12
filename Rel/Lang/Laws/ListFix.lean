@@ -132,7 +132,7 @@ theorem Tm.prodCross_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Val
   change _ = (A.prod B).den ρ
   rw [Tm.prod_den]
   change (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ ∘r (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ = _
-  rw [pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
+  rw [pairComp_den, pairComp_den, Core.BiRelator.prod.map_comp]
   simp only [Tm.den, Relation.eq_comp, Relation.comp_eq]
 
 /-- `(A×𝟙)(𝟙×B) = A×B`, `Tm.prodCross_den` in the other order. -/
@@ -143,7 +143,7 @@ theorem Tm.prodCrossR_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Va
   change _ = (A.prod B).den ρ
   rw [Tm.prod_den]
   change (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ ∘r (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ = _
-  rw [pairComp_den, pairComp_den, Core.Rel.rprodMap_comp]
+  rw [pairComp_den, pairComp_den, Core.BiRelator.prod.map_comp]
   simp only [Tm.den, Relation.eq_comp, Relation.comp_eq]
 
 /-! ### LF-3b: `zip`, `τ` and `fold1` (§3, §5) -/
@@ -181,7 +181,7 @@ theorem Tm.zipLax_den {A B C : Obj} (ρ : Val) :
   have h := Tm.zipLax2_den (S := (Tm.id : Tm A A)) (T := (Tm.var 0 : Tm B C)) ρ
   simp only [Tm.prodUni, Tm.dom, Tm.ran, Tm.prod] at h ⊢
   simp only [↓Tm.prodUni_dom_comp_den rfl rfl rfl, Tm.den, Tm.argDen, Prim.den_mapRow] at h ⊢
-  rw [mapDen_id A] at h
+  rw [mapDen_eq_listRelator, listRelator.map_id] at h
   exact h
 
 /-- `τ F(S) = S τ` for any relation `S`: the singleton list of an `S`-image is the `F(S)`-image of the singleton. -/
