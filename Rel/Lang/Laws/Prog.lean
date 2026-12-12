@@ -21,7 +21,7 @@ variable {A B : Obj}
 
 /-- The prelude's Egli-Milner relator `P(S)` unfolded (`Rel.Lang.pDen` up to association), so its laws can be stated
 here, below `Rel.Prelude`, which defines `P` by this body. -/
-local notation "𝒫" S:max => Core.Rel.rdiv (elems ≫ «∋» ≫ S) (elems ≫ «∋») ⊓ (Core.Rel.rdiv (elems ≫ «∋» ≫ S°) (elems ≫ «∋»))°
+local notation "𝒫" S:max => (elems ≫ «∋» ≫ S) / (elems ≫ «∋») ⊓ ((elems ≫ «∋» ≫ S°) / (elems ≫ «∋»))°
 
 @[rel law] theorem egliComp {C : Obj} (R : A ⟶ B) (S : B ⟶ C) : 𝒫 (R ≫ S) = 𝒫 R ≫ 𝒫 S := by
   have h := Rel.Lang.pDen_comp R S

@@ -11,11 +11,11 @@ open Rel Rel.Prog
 attribute [rel_hom] Rel.Programs.aopA4_4.prelude.«⇒».form.«0».«1».rel
 
 @[rel den] theorem implInter {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (T : A ⟶ B) :
-    ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ R) ⊔ (S ⊓ T)) = (((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ R) ⊔ S) ⊓ ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ R) ⊔ T)) :=
+    ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) - R) ⊔ (S ⊓ T)) = (((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) - R) ⊔ S) ⊓ ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) - R) ⊔ T)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA4_4.implInter.rel R S T
 
 @[rel den] theorem implCurry {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (T : A ⟶ B) :
-    ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ R) ⊔ ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ S) ⊔ T)) = ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) \ (R ⊓ S)) ⊔ T) :=
+    ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) - R) ⊔ ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) - S) ⊔ T)) = ((((⊤ : A ⟶ B) ≫ (𝟙 : B ⟶ B)) - (R ⊓ S)) ⊔ T) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA4_4.implCurry.rel R S T
 
 @[rel den] theorem mapCompDiv {D A C B : Obj} (f : D ⟶ A) (R : A ⟶ C) (S : B ⟶ C) (h1 : (Row.dom (f)) = (𝟙 : D ⟶ D)) (h2 : ((f)° ≫ f) ≤ (𝟙 : A ⟶ A)) :

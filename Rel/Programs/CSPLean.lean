@@ -9,7 +9,7 @@ namespace Rel.Programs.cspLean
 open Rel Rel.Prog
 
 @[rel] def AC3 {B D : Obj} (A : B ⟶ B) (C : D ⟶ D) (s : B ⟶ D) : B ⟶ D :=
-  (Core.Rel.nu fun Y5 => s ⊓ (⟨(𝟙 : B ⟶ B), s⟩ ≫ (((𝟙 : (Obj.prod B D) ⟶ (Obj.prod B D)) \ (Row.dom ((⟨((π₁ : (Obj.prod B D) ⟶ B) ≫ (A)°), (π₂ : (Obj.prod B D) ⟶ D)⟩ ≫ ((𝟙 : (Obj.prod B D) ⟶ (Obj.prod B D)) \ (Row.dom (((π₂ : (Obj.prod B D) ⟶ D) ⊓ ((π₁ : (Obj.prod B D) ⟶ B) ≫ (Y5 ≫ C)))))))))) ≫ (π₂ : (Obj.prod B D) ⟶ D))))
+  (Core.Rel.nu fun Y5 => s ⊓ (⟨(𝟙 : B ⟶ B), s⟩ ≫ (((𝟙 : (Obj.prod B D) ⟶ (Obj.prod B D)) - (Row.dom ((⟨((π₁ : (Obj.prod B D) ⟶ B) ≫ (A)°), (π₂ : (Obj.prod B D) ⟶ D)⟩ ≫ ((𝟙 : (Obj.prod B D) ⟶ (Obj.prod B D)) - (Row.dom (((π₂ : (Obj.prod B D) ⟶ D) ⊓ ((π₁ : (Obj.prod B D) ⟶ B) ≫ (Y5 ≫ C)))))))))) ≫ (π₂ : (Obj.prod B D) ⟶ D))))
 
 attribute [rel_hom] AC3 Rel.Programs.csp.AC3.rel
 

@@ -2765,9 +2765,9 @@ partial def rel : Expr → String
   | .bin _ o a b => match o with
     | .meet => s!"({rel a} ⊓ {rel b})"
     | .join => s!"({rel a} ⊔ {rel b})"
-    | .diff => s!"({rel a} \\ {rel b})"
-    | .rdiv => s!"(Core.Rel.rdiv {rel a} {rel b})"
-    | .ldiv => s!"(Core.Rel.ldiv {rel a} {rel b})"
+    | .diff => s!"({rel a} - {rel b})"
+    | .rdiv => s!"({rel a} / {rel b})"
+    | .ldiv => s!"({rel a} \\ {rel b})"
     | .prod => s!"({rel a} × {rel b})"
     | .symDiv => s!"(symDiv {rel a} {rel b})"
   | .inf _ n a b => s!"({id tk n} {rel a} {rel b})"

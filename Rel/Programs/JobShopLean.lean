@@ -31,7 +31,7 @@ theorem pre₀.eq_rel : (Rel.Programs.jobshopLean.pre₀ : Obj.long ⟶ Obj.long
   simp only [rel_den, rel_hom]
 
 @[rel] def pre : Obj.long ⟶ Obj.long :=
-  (((range 0 14) : Obj.long ⟶ Obj.long) ≫ (pre₀ ⊔ ((((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 14) : Obj.long ⟶ Obj.long)) ≫ ({(14, 14)} : Obj.long ⟶ Obj.long)) \ (𝟙 : Obj.long ⟶ Obj.long))))
+  (((range 0 14) : Obj.long ⟶ Obj.long) ≫ (pre₀ ⊔ ((((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 14) : Obj.long ⟶ Obj.long)) ≫ ({(14, 14)} : Obj.long ⟶ Obj.long)) - (𝟙 : Obj.long ⟶ Obj.long))))
 
 attribute [rel_hom] pre Rel.Programs.jobshop.pre.rel
 
@@ -63,7 +63,7 @@ theorem bef.eq_rel : (Rel.Programs.jobshopLean.bef : (Obj.long × Obj.long) ⟶ 
   simp only [rel_den, rel_hom]
 
 @[rel] def bad : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long) :=
-  ((Row.ran (⟨((range 0 14) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩)) ≫ (((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ pre) ≫ (((Row.ran (⟨((range 0 14) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩)) ≫ (π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))°) \ bef) ⊔ (((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (tool ⊔ (tool)°)) ≫ (((Row.ran (⟨((range 0 14) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩)) ≫ (π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))°) \ bef) \ (bef)°)))
+  ((Row.ran (⟨((range 0 14) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩)) ≫ (((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ pre) ≫ (((Row.ran (⟨((range 0 14) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩)) ≫ (π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))°) - bef) ⊔ (((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (tool ⊔ (tool)°)) ≫ (((Row.ran (⟨((range 0 14) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩)) ≫ (π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))°) - bef) - (bef)°)))
 
 attribute [rel_hom] bad Rel.Programs.jobshop.bad.rel
 
@@ -71,7 +71,7 @@ theorem bad.eq_rel : (Rel.Programs.jobshopLean.bad : (Obj.long × Obj.long) ⟶ 
   simp only [rel_den, rel_hom]
 
 @[rel] def cand : (((Obj.long × Obj.long)).L × Obj.long) ⟶ Obj.long :=
-  (((((π₂ : (Obj.prod ((Obj.prod Obj.long Obj.long)).L Obj.long) ⟶ Obj.long) ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩) \ (((π₁ : (Obj.prod ((Obj.prod Obj.long Obj.long)).L Obj.long) ⟶ ((Obj.prod Obj.long Obj.long)).L) ≫ (∋ : ((Obj.prod Obj.long Obj.long)).L ⟶ (Obj.prod Obj.long Obj.long))) ≫ bad)) ≫ (Row.dom (fin))) ≫ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long))
+  (((((π₂ : (Obj.prod ((Obj.prod Obj.long Obj.long)).L Obj.long) ⟶ Obj.long) ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 30) : Obj.long ⟶ Obj.long))⟩) - (((π₁ : (Obj.prod ((Obj.prod Obj.long Obj.long)).L Obj.long) ⟶ ((Obj.prod Obj.long Obj.long)).L) ≫ (∋ : ((Obj.prod Obj.long Obj.long)).L ⟶ (Obj.prod Obj.long Obj.long))) ≫ bad)) ≫ (Row.dom (fin))) ≫ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long))
 
 attribute [rel_hom] cand Rel.Programs.jobshop.cand.rel
 
