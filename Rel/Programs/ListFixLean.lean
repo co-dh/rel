@@ -401,7 +401,7 @@ theorem foldrFusion' {A : Rel.Obj} {B : Rel.Obj} {C : Rel.Obj} (e : _root_.Rel R
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.foldrFusion' A B C e S e' S' T (by simpa only [rel_den, rel_hom] using he) (by simpa only [rel_den, rel_hom] using hS)
 
 theorem typeFunctor' {A : Rel.Obj} {B : Rel.Obj} (S : _root_.Rel A.El B.El) :
-    Eq (α := _root_.Rel (Rel.Lang.listRelator.F A.El) (Rel.Lang.listRelator.F B.El)) (Rel.Lang.listRelator.map S) (@Rel.Lang.foldrDen A B.arr (Eq ⊓ Relation.Comp (β := Rel.Obj.one.El) (@Rel.Lang.nilDen Rel.Obj.one B)° (@Rel.Lang.nilDen Rel.Obj.one B)) (Rel.Core.Rel.rprodMap S Eq ≫ Rel.Core.Rel.graph fun p => p.1 :: p.2)) :=
+    Rel.Lang.listRelator.map S = @Rel.Lang.foldrDen A B.arr (Eq ⊓ Relation.Comp (β := Rel.Obj.one.El) (@Rel.Lang.nilDen Rel.Obj.one B)° (@Rel.Lang.nilDen Rel.Obj.one B)) (Rel.Core.Rel.rprodMap S Eq ≫ Rel.Core.Rel.graph fun p => p.1 :: p.2) :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.typeFunctor' A B S
 
 theorem fold1Fmap' {C : Rel.Obj} {A : Rel.Obj} {B : Rel.Obj} (f : _root_.Rel C.El A.El) (w : _root_.Rel A.El B.El) (S : _root_.Rel (A.prod B).El B.El) :
@@ -429,23 +429,23 @@ theorem prodCross' {C : Rel.Obj} {E : Rel.Obj} {D : Rel.Obj} {G : Rel.Obj} (A : 
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.prodCross' C E D G A B
 
 theorem upLax' {A : Rel.Obj} {B : Rel.Obj} (S : _root_.Rel A.El B.El) :
-    LE.le (α := Rel.Lang.listRelator.F A.El → List B.El → Prop) (Rel.Lang.listRelator.map S ≫ @Rel.Programs.listFixLean.up B : Rel.Lang.listRelator.F A.El → List B.El → Prop) (@Rel.Programs.listFixLean.up A ≫ Rel.Lang.listRelator.map S : List A.El → Rel.Lang.listRelator.F B.El → Prop) :=
+    Rel.Lang.listRelator.map S ≫ @Rel.Programs.listFixLean.up B ≤ @Rel.Programs.listFixLean.up A ≫ Rel.Lang.listRelator.map S :=
   by simpa only [rel_den, rel_hom, Rel.Programs.prelude.drop.rel] using @Rel.Programs.listFix.upLax' A B S
 
 theorem nilF' {A : Rel.Obj} {B : Rel.Obj} {«nilF#0» : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
-    Eq (α := _root_.Rel «nilF#0».El (List B.El)) (Relation.Comp (β := List A.El) (@Rel.Lang.nilDen «nilF#0» A) (Rel.Lang.listRelator.map R0) : «nilF#0».El → List B.El → Prop) (@Rel.Lang.nilDen «nilF#0» B : _root_.Rel «nilF#0».El B.arr.El) :=
+    Eq (α := _root_.Rel «nilF#0».El (List B.El)) (@Rel.Lang.nilDen «nilF#0» A ≫ Rel.Lang.listRelator.map R0) (@Rel.Lang.nilDen «nilF#0» B) :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.nilF' A B «nilF#0» R0
 
 theorem downLax' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
-    LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (Rel.Lang.listRelator.map R0) (@Rel.Programs.listFixLean.down B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@Rel.Programs.listFixLean.down A) (Rel.Lang.listRelator.map R0) : List A.El → List B.El → Prop) :=
+    Rel.Lang.listRelator.map R0 ≫ @Rel.Programs.listFixLean.down B ≤ @Rel.Programs.listFixLean.down A ≫ Rel.Lang.listRelator.map R0 :=
   by simpa only [rel_den, rel_hom, Rel.Programs.prelude.drop.rel, Rel.Programs.prelude.take.rel] using @Rel.Programs.listFix.downLax' A B R0
 
 theorem catStep' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
-    Eq (α := _root_.Rel (List A.El × List A.El) (List B.El)) (Relation.Comp (β := List A.El) (Rel.Core.Rel.graph fun p => p.1 ++ p.2) (Rel.Lang.listRelator.map R0) : List A.El × List A.El → List B.El → Prop) (Relation.Comp (β := List B.El × List A.El) (Rel.Core.Rel.rprodMap (Rel.Lang.listRelator.map R0) Eq : _root_.Rel (List A.El × List A.El) (List B.El × List A.El)) (Relation.Comp (β := List B.El × List B.El) (Rel.Core.Rel.rprodMap Eq (Rel.Lang.listRelator.map R0)) (Rel.Core.Rel.graph fun p => p.1 ++ p.2) : List B.El × List A.El → List B.El → Prop) : List A.El × List A.El → List B.El → Prop) :=
+    (Rel.Core.Rel.graph fun p => p.1 ++ p.2) ≫ Rel.Lang.listRelator.map R0 = Rel.Core.Rel.rprodMap (Rel.Lang.listRelator.map R0) Eq ≫ Rel.Core.Rel.rprodMap Eq (Rel.Lang.listRelator.map R0) ≫ Rel.Core.Rel.graph fun p => p.1 ++ p.2 :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.catStep' A B R0
 
 theorem concatNat' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
-    Eq (α := _root_.Rel (List (List A.El)) (List B.El)) (Relation.Comp (β := List A.El) (Rel.Core.Rel.graph fun xss => xss.flatten) (Rel.Lang.listRelator.map R0) : List (List A.El) → List B.El → Prop) (Relation.Comp (β := List (List B.El)) (Rel.Lang.listRelator.map (Rel.Lang.listRelator.map R0)) (Rel.Core.Rel.graph fun xss => xss.flatten) : List (List A.El) → List B.El → Prop) :=
+    (Rel.Core.Rel.graph fun xss => xss.flatten) ≫ Rel.Lang.listRelator.map R0 = Rel.Lang.listRelator.map (Rel.Lang.listRelator.map R0) ≫ Rel.Core.Rel.graph fun xss => xss.flatten :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.concatNat' A B R0
 
 theorem toListNonEmpty' {«toListNonEmpty#0» : Rel.Obj} :
@@ -453,7 +453,7 @@ theorem toListNonEmpty' {«toListNonEmpty#0» : Rel.Obj} :
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.toListNonEmpty' «toListNonEmpty#0»
 
 theorem lplusToList' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
-    Eq (α := _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) (Relation.Comp (β := { l : List B.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R0) (@Rel.Lang.toListDen B) : { l : List A.El // l ≠ [] } → List B.El → Prop) (Relation.Comp (β := List A.El) (@Rel.Lang.toListDen A) (Rel.Lang.listRelator.map R0) : { l : List A.El // l ≠ [] } → List B.El → Prop) :=
+    Eq (α := _root_.Rel { l : List A.El // l ≠ [] } (List B.El)) (Relation.Comp (β := { l : List B.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» A B : _root_.Rel A.El B.El → { l : List A.El // l ≠ [] } → { l : List B.El // l ≠ [] } → Prop) R0) (@Rel.Lang.toListDen B)) (@Rel.Lang.toListDen A ≫ Rel.Lang.listRelator.map R0) :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusToList' A B R0
 
 theorem lplusId' {«lplusId#0» : Rel.Obj} :
@@ -469,7 +469,7 @@ theorem lplusMono' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) (R1 :
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusMono' A B R0 R1 (by simpa only [rel_den, rel_hom] using h1)
 
 theorem lplusConv' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
-    Eq (α := _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» B A : _root_.Rel B.El A.El → { l : List B.El // l ≠ [] } → { l : List A.El // l ≠ [] } → Prop) R0°) (Relation.Comp (β := List B.El) (@Rel.Lang.toListDen B : _root_.Rel B.nonEmpty.El B.arr.El) (Relation.Comp (β := List A.El) (Rel.Lang.listRelator.map R0)° (@Rel.Lang.toListDen A)° : List B.El → { l : List A.El // l ≠ [] } → Prop)) :=
+    Eq (α := _root_.Rel { l : List B.El // l ≠ [] } { l : List A.El // l ≠ [] }) ((@Rel.Programs.listFixLean.«L⁺» B A : _root_.Rel B.El A.El → { l : List B.El // l ≠ [] } → { l : List A.El // l ≠ [] } → Prop) R0°) (@Rel.Lang.toListDen B ≫ (Rel.Lang.listRelator.map R0)° ≫ (@Rel.Lang.toListDen A)°) :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.lplusConv' A B R0
 
 theorem prodComp' {C : Rel.Obj} {D : Rel.Obj} {E : Rel.Obj} {«prodComp#0» : Rel.Obj} (R0 : _root_.Rel C.El D.El) (R1 : _root_.Rel D.El E.El) :

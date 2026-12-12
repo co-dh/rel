@@ -1,5 +1,6 @@
 import Rel.Core.Along
 import Rel.Lang.HomAttr
+import Rel.Lang.Laws.Elems
 import Rel.Lang.Laws.Relator
 import Rel.Lang.RelAttr
 import Rel.Run.Lang.Gen
@@ -320,6 +321,11 @@ attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋�
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
+
+/-- `Λ(R) elems` is `Λ`'s ascending array `lamDen R` (`lamDen_elems`): a pre-rule (`↓`), so it fires before `Λ` unfolds
+    and `rel_den` rewrites `lamDen R`. `no_index`: a goal's `El (P B)`, `El (L B)` reduce to `Subtype`, `List`; the pattern's `El A` does not. -/
+@[rel_hom ↓] theorem Λ_elems (R : A ⟶ B) : @Relation.Comp (no_index A.El) (no_index B.P.El) (no_index B.L.El) (Λ R) elems = lamDen R := by
+  rw [Λ, elems, Relation.comp_assoc]; exact lamDen_elems R
 
 end Prog
 end Rel

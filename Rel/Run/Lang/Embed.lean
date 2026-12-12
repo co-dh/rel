@@ -2957,9 +2957,8 @@ partial def tm (id : String → String) (call : Name → Option (String × Name)
   | ``Rel.Lang.Tm.rdiv, #[_, _, _, R, S, U, V] => return s!"(Lang.rdivDen {← go R} {← go S} {← go U} {← go V})"
   | ``Rel.Lang.Tm.ldiv, #[_, _, _, R, S, U, V] => return s!"(Lang.ldivDen {← go R} {← go S} {← go U} {← go V})"
   | ``Rel.Lang.Tm.pair, #[_, _, _, R, S] => return s!"⟨{← go R}, {← go S}⟩"
-  -- `Tm.lam` is `Λ`'s array, Hom's `Λ R ≫ elems`; printed as its den `lamDen`, the term `X.rel` is stated at, since
-  -- `Λ R ≫ elems` reaches it only through `lamDen_elems`, after `rel_den` has rewritten `lamDen R` itself
-  | ``Rel.Lang.Tm.lam, #[_, _, R] => return s!"(Lang.lamDen {← go R})"
+  -- `Tm.lam` is `Λ`'s array: Hom's `Λ R ≫ elems` (`Λ_elems`)
+  | ``Rel.Lang.Tm.lam, #[_, _, R] => return s!"(Λ {← go R} ≫ Row.elems)"
   | ``Rel.Lang.Tm.mem, _ => ann "∋"
   | ``Rel.Lang.Tm.inl, _ => ann "inl"
   | ``Rel.Lang.Tm.inr, _ => ann "inr"

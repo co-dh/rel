@@ -201,22 +201,22 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
     (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun _ => List.mem_singleton.trans eq_comm⟩
   refine congrArg (· ∘r _) (foldrDen_graph _ ?he1 ?he2 ?hS1 ?hS2).symm
   case hS1 =>
-    simp only [Prim.den_elemsRow, Prim.den_setify, lamDen_setify]
+    simp only [Prim.den_elemsRow, Prim.den_setify]
     rintro x w w' ⟨h1, L, hL, e⟩
-    subst e
+    obtain rfl := (setify_of_asc ((lamDen_iff _ _ _).1 hL).1 _).1 e
     refine ⟨by simpa [Core.Rel.rpair, graph] using h1, (lamDen_iff _ _ _).2 ⟨((lamDen_iff _ _ _).1 hL).1, fun b => (((lamDen_iff _ _ _).1 hL).2 b).trans ?_⟩⟩
     simp [Core.Rel.rpair, graph, elemsDen]
   case hS2 =>
-    simp only [Prim.den_elemsRow, Prim.den_setify, lamDen_setify]
+    simp only [Prim.den_elemsRow, Prim.den_setify]
     rintro x w ⟨a, l⟩ ⟨h1, hl⟩
     have hl' := (lamDen_iff _ _ _).1 hl
     refine ⟨(a, (Obj.atom .i64).setOf l hl'.1),
-      ⟨by simpa [Core.Rel.rpair, graph] using h1, l, (lamDen_iff _ _ _).2 ⟨hl'.1, fun b => (hl'.2 b).trans ?_⟩, rfl⟩, rfl⟩
+      ⟨by simpa [Core.Rel.rpair, graph] using h1, l, (lamDen_iff _ _ _).2 ⟨hl'.1, fun b => (hl'.2 b).trans ?_⟩, (setify_of_asc hl'.1 _).2 rfl⟩, rfl⟩
     simp [Core.Rel.rpair, graph, elemsDen]
   case he1 =>
     intro w hw
     obtain ⟨t, z, hz, hid, L, hL, e⟩ := (Tm.ran_seed_iff ρ _ w).1 hw
-    simp only [Tm.den, Prim.den_tau, graph] at hL
+    simp only [Tm.den, Prim.den_tau] at hL
     simp only [Tm.den, Prim.den_setify] at e
     subst hL
     refine (Tm.ran_seed_iff ρ _ _).2 ⟨t, z, hz, hid, ?_⟩
