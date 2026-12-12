@@ -17,8 +17,6 @@ public import Rel.Lang.Laws.EstMap
 public import Rel.Lang.Laws.FoldUP
 public import Rel.Lang.Laws.PermConv
 public import Rel.Lang.Laws.StarLinear
--- the hand-written Lean prelude: a theorem moved there is cited here by the same name
-public import Rel.Programs.Prelude.Lean
 -- `emitPatches` (`REL_CALC_EMIT`) normalises by the `rel_norm` simp set
 import Rel.Core.Step
 @[expose] public section

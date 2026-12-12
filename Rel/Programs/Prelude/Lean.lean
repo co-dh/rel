@@ -3,10 +3,11 @@ module
 public import Rel.Lang.Laws.Allegory
 @[expose] public section
 
-/-! # The prelude as `@[rel]` Lean declarations, written by hand (owner 12-12, no generator). Its theorems move here
-    one at a time from `rel_program prelude` (`Source.lean`, which imports this module); a row that only restates a
-    Mathlib law is not moved but deleted, and its callers cite the Mathlib name. -/
+/-! # The prelude as `@[rel]` Lean declarations, written by hand (owner 12-12, no generator), standing alone: it
+    imports nothing of `rel_program prelude` (`Source.lean`). Ported programs import this module; the old prelude
+    stays until the last `rel_program` is ported. A row that only restates a Mathlib law is not ported: the law joins
+    by `attribute [rel law]` and callers cite the Mathlib name. -/
 
-namespace Rel.Programs.prelude
+namespace Rel.Prelude
 
-end Rel.Programs.prelude
+end Rel.Prelude
