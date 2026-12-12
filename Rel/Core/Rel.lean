@@ -133,6 +133,29 @@ theorem junc_recip (R : Rel α γ) (S : Rel β γ) :
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ∘r S) ⊓ T ≤ (R ⊓ (T ∘r S°)) ∘r S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
 
+/-! ### The domain `𝓓 R = 𝟙 ∩ R R°` (Freyd §2.13)
+  `𝓓 R ≤ 𝟙` and `𝓓 R ≤ R R°` are `inf_le_left`, `inf_le_right`; monotonicity is `galois_dom_top.monotone_l`. -/
+
+-- notation, not a def: each law then states the body `Rel.Prog.dom` unfolds to, so it applies to `dom R` as it stands
+local notation:max "𝓓" R:max => (𝟙 _ ⊓ R ∘r R°)
+
+/-- `𝓓 (R S) ⊑ 𝓓 R` -/
+theorem dom_comp_le (R : Rel α β) (S : Rel β γ) : 𝓓 (R ∘r S) ≤ 𝓓 R :=
+  by rintro a _ ⟨rfl, _, ⟨b, h, _⟩, _⟩; exact ⟨rfl, b, h, h⟩
+
+/-- `𝓓 R R = R` -/
+theorem dom_comp_self (R : Rel α β) : 𝓓 R ∘r R = R :=
+  ext fun a _ => ⟨fun ⟨_, ⟨e, _⟩, h⟩ => e ▸ h, fun h => ⟨a, ⟨rfl, _, h, h⟩, h⟩⟩
+
+/-- Locality: `𝓓 (R 𝓓 S) = 𝓓 (R S)` -/
+theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ∘r 𝓓 S) = 𝓓 (R ∘r S) :=
+  le_antisymm (by rintro a _ ⟨rfl, _, ⟨b, h, rfl, c, hc, _⟩, _⟩; exact ⟨rfl, c, ⟨b, h, hc⟩, b, h, hc⟩)
+    (by rintro a _ ⟨rfl, c, ⟨b, h, hc⟩, _⟩; exact ⟨rfl, b, ⟨b, h, rfl, c, hc, hc⟩, b, h, rfl, c, hc, hc⟩)
+
+/-- An `R` above `𝟙` is entire: `𝟙 ⊑ R ⟹ 𝓓 R = 𝟙` -/
+theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 α :=
+  inf_of_le_left fun a _ e => e ▸ ⟨a, h a a rfl, h a a rfl⟩
+
 /-! ### Monotonicity: `gcongr`'s rules for `;`, `⟨R,S⟩` and `°`, which Mathlib states only for `SetRel` -/
 
 @[gcongr] theorem comp_mono {R R' : Rel α β} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : R ∘r S ≤ R' ∘r S' :=

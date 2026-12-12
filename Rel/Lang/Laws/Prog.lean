@@ -11,6 +11,9 @@ attribute [rel law] inf_comm inf_le_left inf_le_right le_sup_left le_sup_right i
   sup_le_sup inf_idem le_rfl le_refl le_inf GaloisConnection.monotone_u
 attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
   Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear
+-- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
+attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_comp_self Core.Rel.dom_comp_dom
+  Core.Rel.dom_eq_id_of_id_le
 
 namespace Rel.Prog
 variable {A B : Obj}

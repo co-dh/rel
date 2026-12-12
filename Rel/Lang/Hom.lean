@@ -115,8 +115,6 @@ attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 -- `μX : φ` is Lean's `mu fun X => φ`, `νX : φ` its `nu fun X => φ`
 attribute [rel law] Core.Rel.mu Core.Rel.nu
--- `dom ⊣ (· ≫ ⊤)` on the coreflexives: dom's order laws are its `monotone_l`, `l_bot`, `l_sup` (REL-DOMGC)
-attribute [rel law] Core.Rel.galois_dom_top
 -- `R∗` is Mathlib's Kleene star, `μX : 𝟙 ∪ R X` on the endo-relations (`Rel/Core/Fix.lean`)
 attribute [rel law] KStar.kstar
 -- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
