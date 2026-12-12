@@ -79,6 +79,7 @@ variable {A B : Obj}
 = 记号
 
 Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.Lang` 里的 `scoped notation` 或普通函数应用。
+合成、逆、恒等属于其余：Mathlib 对 `Rel α β = α → β → Prop` 只有 `Relation.Comp`（它的 `∘r` 是 `Logic/Relation.lean` 的 `local` 记号）、`flip`、`Eq`，没有公开记号，所以用 `≫ ° 𝟙`，展开后正是这三个 Mathlib 常量。不换成 `SetRel`（owner 12-12）。
 
 #tbl(c-syn, (auto, auto, 1fr), ([Rel], [Lean], [展开为]),
   [`R S`（并列）], [`R ≫ S`], [`Relation.Comp`],
