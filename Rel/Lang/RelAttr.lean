@@ -123,15 +123,19 @@ partial def checkStep (thm : Name) (locals : Array Name) (t : Syntax) : CommandE
     else for s in t.getArgs do checkStep thm locals s
 
 /-- A program module (under `Rel.Programs`): each definition a command adds carries `@[rel]` (the obligations
-    are the module's declarations, not the marked ones), and a `@[rel] theorem` is proved by one `calc`. An unmarked
-    theorem is plain Lean the kernel checks. A definition `rel_program` made is admitted by the registry entry its
-    elaborator writes (`Expand.relRegistry`), never by its type: a hand `def : Program` has no rel_program check. -/
+    are the module's declarations, not the marked ones), and a `@[rel] theorem` is proved by one `calc`. In a module
+    written against the old `rel_program` prelude (it is, or imports, `Rel.Programs.Prelude.Source`) an unmarked
+    theorem is plain Lean the kernel checks and `@[rel den]` admits any proof; a ported module has neither, and no
+    one-step calc citing one theorem (a restatement: cite that theorem). A definition `rel_program` made is admitted
+    by the registry entry its elaborator writes (`Expand.relRegistry`), never by its type: a hand `def : Program` has no rel_program check. -/
 def progLinter : Linter where
   run := fun stx => do
     let env ← getEnv
     unless (`Rel.Programs).isPrefixOf env.mainModule do return
     let some rng := stx.getRange? | return
     let fm ← getFileMap
+    -- legacy until ported (PLAN M1-M4); the obligation is every module, the exception names what makes it old
+    let old := env.mainModule == `Rel.Programs.Prelude.Source || env.header.moduleNames.contains `Rel.Programs.Prelude.Source
     let mut thms : Array Name := #[]
     for (c, info) in env.constants.map₂.toList do
       if c.isInternalDetail then continue
@@ -141,12 +145,17 @@ def progLinter : Linter where
       let some dr ← findDeclarationRanges? c | continue
       unless rng.contains (fm.ofPosition dr.range.pos) do continue
       match relKind? env c, info with
-      | none, .thmInfo _ => pure ()
+      | none, .thmInfo _ => unless old do
+        logErrorAt stx m!"`{c}`: a theorem of the ported module {env.mainModule} is `@[rel]` and proved by a calc"
       | none, .defnInfo _ => unless (Expand.relRegistry.getState env).progs.any (·.1 == c) do
         logErrorAt stx m!"`{c}` is defined in the program module {env.mainModule} without `@[rel]`, and no \
           `rel_program` made it"
       | none, _ => logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule} without `@[rel]`"
-      | some false, .thmInfo _ => unless (denExt.getState env).contains c do thms := thms.push c
+      | some false, .thmInfo _ =>
+        if !(denExt.getState env).contains c then thms := thms.push c
+        else unless old do
+          logErrorAt stx m!"`{c}`: `@[rel den]` is a migration leaf of a `rel_program` module; in the ported module \
+            {env.mainModule} prove it by a calc"
       | _, _ => pure ()
     for thm in thms do
       let some d := stx.find? (·.isOfKind ``Parser.Command.theorem) | continue
@@ -158,6 +167,12 @@ def progLinter : Linter where
       let steps := v[1][1]
       unless steps[0][1].isNone do checkStep thm locals steps[0][1][1]
       for s in steps[1].getArgs do checkStep thm locals s[2]
+      -- one step that cites one theorem restates it (no one-liner wrappers); a `rel_step` unfolding is a real step
+      if !old && steps[1].getArgs.isEmpty && !steps[0][1].isNone then
+        let t := steps[0][1][1]
+        let hd := if t.isOfKind ``Parser.Term.app then t[0] else t
+        if hd.isIdent && (← resolveGlobalName hd.getId).any (fun (n, fs) => fs.isEmpty && (relKind? env n).isSome) then
+          logErrorAt v m!"`{thm}`: a one-step calc citing `{hd.getId}` restates it; delete `{thm}` and cite `{hd.getId}`"
 
 initialize addLinter progLinter
 

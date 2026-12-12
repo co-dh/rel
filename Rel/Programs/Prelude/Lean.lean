@@ -1,7 +1,7 @@
-module
-
-public import Rel.Lang.Laws.Allegory
-@[expose] public section
+import Rel.Lang.Laws.Allegory
+-- the program-module linter (`progLinter`) runs only where `RelAttr` is imported; `RelAttr` is no `module`, so
+-- neither is this file
+import Rel.Lang.RelAttr
 
 /-! # The prelude as `@[rel]` Lean declarations, written by hand (owner 12-12, no generator), standing alone: it
     imports nothing of `rel_program prelude` (`Source.lean`). Ported programs import this module; the old prelude

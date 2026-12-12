@@ -47,6 +47,8 @@ def unmarked : α → α → Prop := r
 -- (3) a base law declared in a program
 /--
 error: @[rel law] `Rel.Lang.TestRelAttr.lawHere`: the program module Rel.Programs.Rel.Lang.TestRelAttr cites base laws and declares none; prove it by a calc as `@[rel] theorem`, or move it to a law module outside `Rel.Programs`
+---
+error: `Rel.Lang.TestRelAttr.lawHere`: a theorem of the ported module Rel.Programs.Rel.Lang.TestRelAttr is `@[rel]` and proved by a calc
 -/
 #guard_msgs in
 @[rel law] theorem lawHere : (s : α → α → Prop) = r := rfl
@@ -60,7 +62,7 @@ error: `Rel.Lang.TestRelAttr.notCalc`: a `@[rel] theorem` is proved by one `calc
 
 -- (5) a calc step by another tactic
 /--
-error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 67: a step is a cited `@[rel]` theorem or `by rel_step [d, …] h`; no other tactic
+error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 69: a step is a cited `@[rel]` theorem or `by rel_step [d, …] h`; no other tactic
 -/
 #guard_msgs in
 @[rel] theorem otherTactic : (s : α → α → Prop) = r := calc
@@ -68,21 +70,35 @@ error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 67: a step is a cit
 
 -- (6) a calc step citing an unmarked theorem
 /--
-error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 75: `[Rel.Lang.TestRelAttr.rEq']` is no `@[rel]` declaration
+error: `Rel.Lang.TestRelAttr.citesUnmarked`, calc step at line 77: `[Rel.Lang.TestRelAttr.rEq']` is no `@[rel]` declaration
 -/
 #guard_msgs in
 @[rel] theorem citesUnmarked : (r : α → α → Prop) = Eq := calc
   r = Eq := rEq'
 
--- accepted: an unmarked theorem, plain Lean the kernel checks
+-- (9) an unmarked theorem in a ported module (one that does not import the old prelude `Source`)
+/--
+error: `Rel.Lang.TestRelAttr.sEqPlain`: a theorem of the ported module Rel.Programs.Rel.Lang.TestRelAttr is `@[rel]` and proved by a calc
+-/
 #guard_msgs in
 theorem sEqPlain : (s : α → α → Prop) = Eq := rfl
 
--- accepted: a theorem marked `@[rel den]`, proved by a plain Lean proof (the old `by Tm.X_den` rows)
+-- (10) `@[rel den]`, a migration leaf of the old prelude's modules, in a ported module
+/--
+error: `Rel.Lang.TestRelAttr.sEqDen`: `@[rel den]` is a migration leaf of a `rel_program` module; in the ported module Rel.Programs.Rel.Lang.TestRelAttr prove it by a calc
+-/
 #guard_msgs in
 @[rel den] theorem sEqDen : (s : α → α → Prop) = Eq := by
   funext a b
   rfl
+
+-- (11) a one-step calc citing one theorem: a restatement
+/--
+error: `Rel.Lang.TestRelAttr.wrap`: a one-step calc citing `rEq` restates it; delete `Rel.Lang.TestRelAttr.wrap` and cite `rEq`
+-/
+#guard_msgs in
+@[rel] theorem wrap : (r : α → α → Prop) = Eq := calc
+  r = Eq := rEq
 
 -- (7) `@[rel den]` on a definition
 /--
