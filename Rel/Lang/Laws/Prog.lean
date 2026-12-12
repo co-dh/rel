@@ -51,4 +51,114 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
     simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
     exact h
 
+/-- `⦇e, f⦈ʳₚ` pointwise: the fold of `xs` from the seed `e(p)`. -/
+theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (p : P.El) (b : B.El) :
+    ⦇e, f⦈ʳₚ (xs, p) b ↔ xs.foldr (fun x (Q : B.El → Prop) b => ∃ c, Q c ∧ f (x, c) b) (e p) b := by
+  have key : ∀ (xs : List A.El) (w : (P × B).El), foldR (⊤ ≫ ran ⟨𝟙, e⟩) ⟨π₂ ≫ π₁, (𝟙 × π₂) ≫ f⟩ xs w ↔
+      xs.foldr (fun x (Q : B.El → Prop) b => ∃ c, Q c ∧ f (x, c) b) (e w.1) w.2 := by
+    intro xs
+    induction xs with
+    | nil =>
+      intro w
+      refine (Rel.Lang.foldrDen_empty _ _ w).trans ?_
+      simp only [ran, pair, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rpair, List.foldr_nil]
+      constructor
+      · rintro ⟨_, rfl, _, -, _, -, rfl, _, ⟨rfl, h⟩, -⟩
+        exact h
+      · intro h
+        exact ⟨w, rfl, (), ⟨w, trivial, rfl, w.1, ⟨rfl, h⟩, rfl, h⟩, w, trivial, rfl, w.1, ⟨rfl, h⟩, rfl, h⟩
+    | cons x xs ih =>
+      intro w
+      refine (Rel.Lang.foldrDen_cons _ _ x xs w).trans ?_
+      simp only [foldR] at ih
+      simp only [ih]
+      simp only [pair, prod, π₁, π₂, Relation.Comp, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, List.foldr_cons,
+        Prod.exists, exists_eq_left]
+      constructor
+      · rintro ⟨_, c, hc, rfl, _, _, ⟨rfl, rfl⟩, hf⟩
+        exact ⟨_, hc, hf⟩
+      · rintro ⟨c, hc, hf⟩
+        exact ⟨w.1, c, hc, rfl, x, c, ⟨rfl, rfl⟩, hf⟩
+  simp only [foldRP, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip]
+  simp only [key]
+  simp only [π₁, π₂, Core.Rel.graph, Prod.exists, exists_eq_left]
+  constructor
+  · rintro ⟨_, _, ⟨rfl, h⟩, rfl⟩
+    exact h
+  · intro h
+    exact ⟨p, b, ⟨rfl, h⟩, rfl⟩
+
+/-- The universal property of `⦇e, f⦈ʳₚ` (AOP §3.5 Thm 3.1): it is the one `h` with `h([], p) = e(p)` and
+    `h(x :: xs, p) = f(x, h(xs, p))`, the parameter distributed to the tail by `⟨π₁π₁, ⟨π₁π₂, π₂⟩⟩`. -/
+@[rel law] theorem foldRP_up {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (h : A.L × P ⟶ B) :
+    h = ⦇e, f⦈ʳₚ ↔ (Λ (⊥ : Obj.one ⟶ A) × 𝟙) ≫ h = π₂ ≫ e ∧
+      (cons × 𝟙) ≫ h = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × h) ≫ f := by
+  have hnil : ∀ (X : A.L × P ⟶ B) u p b, ((Λ (⊥ : Obj.one ⟶ A) × 𝟙) ≫ X) (u, p) b ↔ X ([], p) b := by
+    intro X u p b
+    have hn : ∀ a, Rel.Lang.lamDen (⊥ : Obj.one ⟶ A) u a ↔ a = [] := fun a => by
+      rw [Rel.Lang.lamDen_iff]
+      constructor
+      · rintro ⟨-, h⟩
+        exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
+      · rintro rfl
+        exact ⟨List.Pairwise.nil, fun b => by simp⟩
+    simp only [prod, Λ, Relation.Comp, Core.Rel.rprodMap, Prod.exists, hn]
+    constructor
+    · rintro ⟨_, _, ⟨rfl, rfl⟩, h⟩
+      exact h
+    · intro h
+      exact ⟨_, _, ⟨rfl, rfl⟩, h⟩
+  have hcons : ∀ (X : A.L × P ⟶ B) x xs p b, ((cons × 𝟙) ≫ X) ((x, xs), p) b ↔ X (x :: xs, p) b := by
+    intro X x xs p b
+    simp only [prod, cons, Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Prod.exists]
+    constructor
+    · rintro ⟨_, _, ⟨rfl, rfl⟩, h⟩
+      exact h
+    · intro h
+      exact ⟨_, _, ⟨rfl, rfl⟩, h⟩
+  have hd : ∀ (X : A.L × P ⟶ B) x xs p b,
+      (⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × X) ≫ f) ((x, xs), p) b ↔ ∃ c, X (xs, p) c ∧ f (x, c) b := by
+    intro X x xs p b
+    simp only [prod, pair, π₁, π₂, Relation.Comp, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Prod.exists]
+    constructor
+    · rintro ⟨_, _, _, ⟨⟨_, _, h1, rfl⟩, ⟨_, _, h2, rfl⟩, rfl⟩, _, c, ⟨rfl, hX⟩, hf⟩
+      simp only [Prod.mk.injEq] at h1 h2
+      obtain ⟨rfl, -⟩ := h1
+      obtain ⟨-, rfl⟩ := h2
+      exact ⟨c, hX, hf⟩
+    · rintro ⟨c, hX, hf⟩
+      exact ⟨x, xs, p, ⟨⟨x, xs, rfl, rfl⟩, ⟨x, xs, rfl, rfl⟩, rfl⟩, x, c, ⟨rfl, hX⟩, hf⟩
+  constructor
+  · rintro rfl
+    refine ⟨funext fun w => funext fun b => propext ?_, funext fun w => funext fun b => propext ?_⟩
+    · obtain ⟨u, p⟩ := w
+      rw [hnil, foldRP_iff]
+      simp only [π₂, Relation.Comp, Core.Rel.graph, exists_eq_left, List.foldr_nil]
+    · obtain ⟨⟨x, xs⟩, p⟩ := w
+      rw [hcons, hd, foldRP_iff]
+      exact exists_congr fun c => and_congr_left' (foldRP_iff e f xs p c).symm
+  · rintro ⟨h1, h2⟩
+    funext w b
+    obtain ⟨xs, p⟩ := w
+    apply propext
+    rw [foldRP_iff]
+    induction xs generalizing b with
+    | nil =>
+      rw [← hnil h () p b, Iff.of_eq (congrFun (congrFun h1 ((), p)) b)]
+      simp only [π₂, Relation.Comp, Core.Rel.graph, exists_eq_left, List.foldr_nil]
+    | cons x xs ih =>
+      rw [← hcons h x xs p b, Iff.of_eq (congrFun (congrFun h2 ((x, xs), p)) b), hd]
+      simp only [ih, List.foldr_cons]
+
+/-- Fusion for `⦇e, f⦈ʳₚ`: `k` after the fold folds into the seed when it commutes with the step. -/
+@[rel law] theorem foldRP_fusion {P C : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (k : B ⟶ C) (g : A × C ⟶ C)
+    (hk : f ≫ k = (𝟙 × k) ≫ g) : ⦇e, f⦈ʳₚ ≫ k = ⦇e ≫ k, g⦈ʳₚ := by
+  obtain ⟨h1, h2⟩ := (foldRP_up e f _).1 rfl
+  refine (foldRP_up _ _ _).2 ⟨?_, ?_⟩
+  · rw [← Relation.comp_assoc, h1, Relation.comp_assoc]
+  · have hp : ∀ X : A.L × P ⟶ B, (𝟙 × X) ≫ (𝟙 × k) ≫ g = (𝟙 × (X ≫ k)) ≫ g := fun X => by
+      rw [← Relation.comp_assoc]
+      simp only [prod, Core.Rel.rprodMap_comp, Relation.comp_eq]
+    rw [← Relation.comp_assoc, h2, Relation.comp_assoc, Relation.comp_assoc, hk, hp]
+
 end Rel.Prog

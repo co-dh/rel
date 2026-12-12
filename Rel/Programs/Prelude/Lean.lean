@@ -76,18 +76,14 @@ def rank (N : Obj.long ⟶ Obj.long) (D : A ⟶ B) : A ⟶ Obj.long := D ≫ (as
 
 -- The list functions of B&dM written as their definitions (diagram order); `ran(nil)` is the fold's seed [].
 
--- `cat` is a plain fold with a constant seed, by `cons` alone (`snoc` is defined from `cat`): `ys` enters as the tagged
--- first element `inr`, the reversed `xs` (`r`, the left fold of `cons`) follows as `inl`s; `s` is `cons` on (acc, x)
+-- `cat` is `foldr cons ys xs`: the right fold of `cons` over `xs` seeded at the parameter `ys` (`snoc` is defined from `cat`)
 /-- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys -/
-def cat : A.L × A.L ⟶ A.L :=
-  let s : A.L × A ⟶ A.L := ⟨π₂, π₁⟩ ≫ cons
-  let r : A.L ⟶ A.L := ⦇nil, s⦈
-  ⟨π₂ ≫ inr, π₁ ≫ r ≫ L inl⟩ ≫ cons ≫ ⦇nil, (𝟙 × inr°) ≫ π₂ ⊔ (𝟙 × inl°) ≫ s⦈
+def cat : A.L × A.L ⟶ A.L := ⦇𝟙, cons⦈ʳₚ
 /-- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x] -/
 def snoc : A.L × A ⟶ A.L := (𝟙 × Λ 𝟙) ≫ cat
 /-- the fold of a non-empty list: `w` on its last element, `S` on each earlier one -/
 def fold1 (w : A ⟶ B) (S : A × B ⟶ B) : A.L ⟶ B :=
-  ⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°
+  snoc° ≫ ⦇w, S⦈ʳₚ
 
 /-- the non-empty lists, as a coreflexive -/
 def nonEmpty : A.L ⟶ A.L := dom («at» 0)
