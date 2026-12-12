@@ -29,8 +29,8 @@
 ]
 
 #card(c-syn, [结论])[
-  - 一个 Rel 程序文件就是一个 Lean 文件：定义是 `@[rel] def`，定理是 `@[rel] theorem`，写法是 Lean 的。
-  - 定理的证明只许 AOP 的 calc：每步由带 `@[rel]` 的律或定义展开给出（§6）。以后可能放宽。
+  - 一个 Rel 程序文件就是一个 Lean 文件：import 之后一条 `rel_module`，之后的定义、定理都是 Rel 声明，不加 attribute，写法是 Lean 的。
+  - 定理的证明只许 AOP 的 calc：每步由 Rel 的律或定义展开给出（§6）。以后可能放宽。
   - `Grammar.lean` 删除。它的两个职责分开：解析交给 Lean；只许 Rel 词汇由一个 linter 检查，它读 elaborate 后的项（`Expr`），不读文本。
   - 运行路径不变：文件末尾的 `#rel_compile` 把 `@[rel]` 定义的 Lean 项读成 `Lang.Expr`，之后由 `Expand` 调 `Elab` 得 `Tm`、调 `Tm.gen` 得代码，与今天相同。
   - 每个关系的类型写在对象上（`N A ⟶ P (N A)`），不写在 `El` 的 whnf（weak head normal form，把项的头部化简到不能再化简：`Obj.El (N A)` 化成 `List A.El`）上（`List A.El → …`）。于是 Lean 自己推出复合的中间对象，没有 `(β := …)`。
@@ -112,9 +112,10 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   （`Ambiguous term R°`）。要用 Core 的定义就写全名（`Core.Rel.rpair`）。
 - 量过（`Rel/Lang/TestHom.lean`，profiler）：重载记号 `⟶`、`⟨R, S⟩`、`[R, S]`、`×`、`+`、无参数的 `𝟙` 都按期望类型选对，Lean 自己的读法在同一 scope 照常；13 个例子合计 27.5 ms。
 
-= 定义：`@[rel] def`
+= 定义：`rel_module` 之后的 `def`
 
-程序文件里每个声明都带 `@[rel]`：定义上它查词汇，定理上它查陈述与证明的写法（§6）；两者都把名字记进同一张表，之后的项才能用它。
+程序文件在 import 之后写一条 `rel_module`（`Rel/Lang/RelAttr.lean`），把本模块记为 Rel 程序；之后每个声明都是 Rel 声明，不加
+attribute：定义查词汇，定理查陈述与证明的写法（§6）。别的模块引用它时，按它所在的模块是否 `rel_module` 认作 Rel 常量。
 运行由文件末尾一条 `#rel_compile n` 做（选项 V）：它对整个模块的定义一次做下表步 2–3，一个 `Program`、一张 share 表。
 
 #tbl(c-run, (auto, 1fr), ([步], [做什么]),
@@ -174,19 +175,24 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 = 围栏：`@[rel]` 的检查
 
 - 读每个声明 elaborate 后的陈述与定义体（`Expr`），不读文本。
-- 允许：带 `@[rel]` 的常量（程序与 prelude 的定义、`Tm` 构造子的含义），`≫ ° ⊓ ⊔ ≤ ⊥ ⊤ \ ᶜ Eq`，命题联结词，已通过 linter 的定理。
+- 允许：Rel 常量，即 `rel_module` 里声明的（程序与 prelude 的定义与定理）或带 `@[rel]` 的（`Tm` 构造子的含义、基本律），
+  `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ Eq`（`/` `\` 是左右除法，`-` 是差集），命题联结词。
   `Obj`、它的构造子与 `Obj.El` 也在内（`Rel.Lang.Hom` 里标 `@[rel law]`）：elaborate 后的陈述里处处有它，`𝟙` 就是 `@Eq A.El`。
   `Obj.atom` 所取的 `QAtomicType` 构造子、印出的 universe 字面量所用的 `Gen` 列构造（`Gen.atom`、`Gen.sumV`、`Gen.optV` 等）同样在内。
 - instance 参数与证明参数不查：按函数的 binder 是 instance-implicit（`[…]`）或类型是命题跳过，不按常量名。实例由类型选、证明
   无关，类型本身照查。
 - 拒绝：其它常量，例如 `List.map`、`Nat.add`、裸写的 `Lang.lamDen`、`True`。报错写出常量名，以及它在陈述还是定义体里；
   不给它在项里的位置：attribute 拿不到 info tree（信息树：elaborator 记下的语法到项的对应）。
-- 程序文件（模块名在 `Rel.Programs` 下）里没有 `@[rel]` 的声明报错：linter 逐个看文件里的声明，不是只看已标的。
-  例外是 `rel_program` 定义的常量：它的 elaborator 把常量记进 `Expand.relRegistry`，linter 按这条记录放行，不按类型
-  `Program`，因为手写的 `def : Program` 没有经过 `rel_program` 的检查。
+- 哪个文件受检，由文件自己的 `rel_module` 声明，不由目录推断；任何目录的文件都可以写它。`Rel.Programs` 下的文件缺这条命令时，
+  它的每个声明报错（旧 prelude `Rel.Programs.Prelude.Source` 与导入它的旧程序除外，见下）。linter 逐个看文件里的声明，不是只看已标的。
+- `rel_module` 必须在所有声明之前：在它之前声明的名字逐个列出并报错，因为它们未受检查。旧程序里写 `rel_module` 报错，先移植。
+- `rel_module` 里写 `@[rel]` 报错：位置已经说明它是 Rel 声明。
+- 旧程序（导入 `Rel.Programs.Prelude.Source`）照旧：定义带 `@[rel]`，或由 `rel_program` 定义——它的 elaborator 把常量记进
+  `Expand.relRegistry`，linter 按这条记录放行，不按类型 `Program`，因为手写的 `def : Program` 没有经过 `rel_program` 的检查。
 - 定理的证明只许 AOP 的 calc，由 linter 读证明的语法树检查：
   - 证明是一个 `calc`，每步 `_ = e := h` 或 `_ ≤ e := h`。
-  - `h` 是带 `@[rel]` 的定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是带 `@[rel]` 的定义（AOP 的 {definition of d}），`h'` 同 `h` 或 `rfl`。
+  - `h` 是 Rel 定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是 Rel 定义（AOP 的 {definition of d}），`h'` 同 `h` 或 `rfl`。
+  - 只有一步、只重述一条定理或一个定义的 calc 报错：它没有内容，直接引用那条定理或定义。
   - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
   - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。
 - 基本律（`Rel.Core`、prelude 的律，如 `lamUnionDom`、`upDom_den`）标 `@[rel law]`：证明用任意 Lean tactic，程序文件可以引用，不可以声明。
@@ -201,12 +207,13 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - `@[rel den]` 标的定理是叶子：证明可用任意 Lean，linter 不读它的语法；它的陈述照样受词汇检查。
   它只是迁移的过渡形式，只许减少（`make relden`）；迁移的目标是下节的 calc 与 `@[rel law]`。`@[rel den]` 只许标在定理上。
 - 检查分在两处，因为两者拿到的东西不同（`Rel/Lang/RelAttr.lean`）：
+  - `rel_module` 命令把当前模块记进一个持久的环境扩展（`relModExt`），导入的模块的记录随 import 带入。
   - `@[rel]` attribute 只拿到声明名：记名字表，查陈述与定义体的词汇（读 `Expr`），拒绝程序模块里的 `@[rel law]`。
-  - linter 拿到命令的语法树：查程序模块里命令声明的每个常量有没有 `@[rel]`，以及定理证明的写法。
-  - 程序模块由 `env.mainModule` 在 `Rel.Programs` 下判定。
-- `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住八种违例的报错原文（未标记、词汇外常量、程序里声明 `law`、非 calc、
-  别的 tactic、引用未标记的定理、`@[rel den]` 标在定义上、手写的 `def : Program`）、一个 `@[rel den]` 定理、
-  一个 `rel_program` 和一个通过的程序；程序模块的部分把 `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。
+  - linter 拿到命令的语法树：查 `rel_module` 里每个声明的词汇与定理证明的写法；查 `Rel.Programs` 下缺 `rel_module` 的文件。
+- `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住各种违例的报错原文（缺 `rel_module`、声明在 `rel_module` 之前、多余的
+  `@[rel]`、词汇外常量、程序里声明 `law`、非 calc、别的 tactic、引用非 Rel 定理、只重述一条的 calc、旧程序里未标记、
+  `@[rel den]` 标在定义上、手写的 `def : Program`）、一个 `rel_program` 和一个通过的程序；程序模块的部分把
+  `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。`Rel/Lang/TestRelModule.lean` 是 `Rel.Programs` 之外的 `rel_module`。
 
 = 删除与保留
 
