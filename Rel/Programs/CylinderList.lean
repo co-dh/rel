@@ -58,11 +58,34 @@ rel_program cylinderList where
 
     theorem transLax(S : A ⟶ B) : moves P(N(S)) trans ⊑ moves trans N(P(S)) by Rel.Lang.Tm.transLax_den
     -- `up`, `down` rotate, so each array has one image: `Λ` of each is total, and so is `Λ` of their union with `𝟙`
-    theorem upDom : dom(Λ(up)) = 𝟙 by Rel.Lang.Tm.upDom_den
+    lean theorem upDom' {X : Obj} :
+        (Eq ⊓ Lang.lamDen (A := X.arr) (B := X.arr) (@up.rel X) ≫ Lang.elemsDen° ≫ Lang.elemsDen ≫
+          (Lang.lamDen (A := X.arr) (B := X.arr) (@up.rel X))° : _root_.Rel X.arr.El X.arr.El) = Eq := by
+      -- `up xs = xs.tail ++ xs.take 1` read off its definition: `drop(1)` and `at(0)` of the literals 1 and 0
+      have one : (Rep.rep (Lang.Gen.relV Obj.one (Obj.atom QAtomicType.i64) (USize.ofNat 1) (Lang.Gen.oneV false (USize.ofNat 1))
+          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1])).1 : _root_.Rel Obj.one.El Int64) = Core.Rel.graph fun _ => 1 := by
+        simp only [rel_hom, Singleton.singleton]
+        funext u n
+        simp [Prog.lit, Core.Rel.graph]
+      have hup : ∀ xs b, @up.rel X xs b → b = xs.tail ++ xs.take 1 := by
+        rintro xs b ⟨⟨d, t⟩, ⟨hd, ht⟩, rfl⟩
+        rw [one, Lang.dropRel_one] at hd
+        obtain ⟨a, rfl⟩ := hd
+        simp only [rel_hom] at ht
+        obtain ⟨⟨xs', n⟩, ⟨rfl, u, -, hn⟩, y, hy, rfl⟩ := ht
+        simp only [Singleton.singleton, Prog.lit] at hn
+        rw [Lang.atOn_iff] at hy
+        simp_all [Core.Rel.graph]
+      funext xs ys
+      refine propext ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
+      subst h
+      obtain ⟨zs, hz⟩ := Lang.lamDen_total (A := X.arr) (B := X.arr) (@up.rel X) xs [xs.tail ++ xs.take 1]
+        (fun b hb => by simpa using hup xs b hb) (fun b c _ _ => Lang.Obj.key_inj _ b c)
+      exact ⟨zs, hz, X.arr.setOf zs ((Lang.lamDen_iff _ _ _).1 hz).1, rfl, zs, rfl, hz⟩
     theorem downDom : dom(Λ(down)) = 𝟙 by Rel.Lang.Tm.downDom_den
     lean theorem upIdDom' {«upIdDom#0» : Obj}  : Eq (α := _root_.Rel (List «upIdDom#0».El) (List «upIdDom#0».El)) (Eq ⊓ Relation.Comp (β := List (List «upIdDom#0».El)) (@Lang.lamDen «upIdDom#0».arr «upIdDom#0».arr (@up.rel «upIdDom#0» ⊔ Eq)) (Relation.Comp (β := { l : List (List «upIdDom#0».El) // List.Pairwise (ordVia «upIdDom#0».arr.ElK (List «upIdDom#0».El)) l }) (@Lang.elemsDen «upIdDom#0».arr)° (Relation.Comp (β := List (List «upIdDom#0».El)) (@Lang.elemsDen «upIdDom#0».arr) (@Lang.lamDen «upIdDom#0».arr «upIdDom#0».arr (@up.rel «upIdDom#0» ⊔ Eq))°))) Eq := calc
         (Eq ⊓ Relation.Comp (β := «upIdDom#0».arr.arr.El) (@Lang.lamDen «upIdDom#0».arr «upIdDom#0».arr (@up.rel «upIdDom#0» ⊔ Eq)) (Relation.Comp (β := «upIdDom#0».arr.set.El) (@Lang.elemsDen «upIdDom#0».arr)° (Relation.Comp (β := «upIdDom#0».arr.arr.El) (@Lang.elemsDen «upIdDom#0».arr) (@Lang.lamDen «upIdDom#0».arr «upIdDom#0».arr (@up.rel «upIdDom#0» ⊔ Eq))°)) : _root_.Rel (List «upIdDom#0».El) (List «upIdDom#0».El))
-        _ = (Eq : _root_.Rel (List «upIdDom#0».El) (List «upIdDom#0».El)) := by rel_step [] (lamUnionDom.rel (A := «upIdDom#0».arr) (B := «upIdDom#0».arr) (@up.rel «upIdDom#0») (Eq) (by rel_step [] (upDom.rel («upDom#0» := «upIdDom#0»))) (by rel_step [τ] (lamIdDom.rel («lamIdDom#0» := «upIdDom#0».arr))))
+        _ = (Eq : _root_.Rel (List «upIdDom#0».El) (List «upIdDom#0».El)) := by rel_step [] (lamUnionDom.rel (A := «upIdDom#0».arr) (B := «upIdDom#0».arr) (@up.rel «upIdDom#0») (Eq) (by rel_step [] (upDom' (X := «upIdDom#0»))) (by rel_step [τ] (lamIdDom.rel («lamIdDom#0» := «upIdDom#0».arr))))
     -- `movesLax` by `lamLax` at `G = N(S)`, `φ = ψ = up ∪ 𝟙 ∪ down`: its premises from `listFix`'s `upLax`, `downLax`
     lean theorem movesTotal' {«movesTotal#0» : Obj}  : Eq (α := _root_.Rel (List «movesTotal#0».El) (List «movesTotal#0».El)) (Eq ⊓ Relation.Comp (β := { l : List (List «movesTotal#0».El) // List.Pairwise (ordVia «movesTotal#0».arr.ElK (List «movesTotal#0».El)) l }) (@moves.rel «movesTotal#0») (Relation.Comp (β := List (List «movesTotal#0».El)) (@Lang.elemsDen «movesTotal#0».arr) (@Lang.lamDen «movesTotal#0».arr «movesTotal#0».arr (@up.rel «movesTotal#0» ⊔ Eq ⊔ @down.rel «movesTotal#0»))°)) Eq := calc
         (Eq ⊓ Relation.Comp (β := «movesTotal#0».arr.set.El) (@moves.rel «movesTotal#0») (Relation.Comp (β := «movesTotal#0».arr.arr.El) (@Lang.elemsDen «movesTotal#0».arr) (@Lang.lamDen «movesTotal#0».arr «movesTotal#0».arr (@up.rel «movesTotal#0» ⊔ Eq ⊔ @down.rel «movesTotal#0»))°) : _root_.Rel (List «movesTotal#0».El) (List «movesTotal#0».El))
@@ -193,7 +216,7 @@ rel_program cylinderList where
     -- `F(R,S) = [R inl, ⟨π₁R, π₂S⟩ inr]`: the junction absorbs `F(T,U)`, then the two pairs compose into one
     lean theorem lpComp' {A B D E G H : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel D.El E.El) (R2 : _root_.Rel B.El G.El) (R3 : _root_.Rel E.El H.El) : Relation.Comp (β := B.El ⊕ B.El × E.El) (@«⊕».rel A B (A.prod D) (B.prod E) R0 (Core.Rel.rprodMap R0 R1)) (@«⊕».rel B G (B.prod E) (G.prod H) R2 (Core.Rel.rprodMap R2 R3)) = Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap (R0 ≫ R2) (R1 ≫ R3) ≫ Core.Rel.inr) := calc
         (Relation.Comp (β := (B.sum (B.prod E)).El) (@«⊕».rel A B (A.prod D) (B.prod E) R0 (Core.Rel.rprodMap R0 R1)) (@«⊕».rel B G (B.prod E) (G.prod H) R2 (Core.Rel.rprodMap R2 R3)) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El))
-        _ = (Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R0 R1 ≫ Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El)) := by rel_step [«⊕»] (sumMapJunc.rel (A := A) (B := B) (D := A.prod D) (E := B.prod E) (G := G.sum (G.prod H)) R0 (Core.Rel.rprodMap R0 R1) (R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr))
+        _ = (Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R0 R1 ≫ Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El)) := by rel_step [«⊕»] (Core.Rel.sumMap_junc R0 (Core.Rel.rprodMap R0 R1) (R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap R2 R3 ≫ Core.Rel.inr))
         _ = (Core.Rel.junc (R0 ≫ R2 ≫ Core.Rel.inl) (Core.Rel.rprodMap (R0 ≫ R2) (R1 ≫ R3) ≫ Core.Rel.inr) : _root_.Rel (A.El ⊕ A.El × D.El) (G.El ⊕ G.El × H.El)) := by rel_step [] (pairProdMap.rel (A := A.prod D) (B := B) (C := E) (D := G) (E := H) (Core.Rel.graph Prod.fst ≫ R0) (Core.Rel.graph Prod.snd ≫ R1) R2 R3)
     -- `C(X)` is `F(𝟙,X)` at `A = N(ℕ)`; the fusion calc cites it, because citing `lpComp(𝟙, …, 𝟙, …)` there
     -- times out at `whnf` (200000 heartbeats, measured)
