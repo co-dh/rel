@@ -66,6 +66,8 @@ fn ordered(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64) -> Option<Resul
         let is = rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc)));
         // none `>= n` here: the block's metadata disagrees with its rows, which the general path reads instead
         let r = is.iter().position(|&i| i >= n as u64)?;
+        // cut by no answer block, so the rows before it were never seen (an op may fail there): the general path reads them
+        if r > 0 && sp[kb].0 >= n as u64 { return None }
         Some((lo + r, is[r]))
     } else { None };
     let r = err.load(Relaxed);
@@ -512,6 +514,48 @@ mod tests {
                 let o = blocks(op, &Blocks::from(ci), &e, n, 5, None).map(|o| answer(&o));
                 assert!(o == words(op, &is, &pos, n, 5).map(|w| enc(&w)), "positions op {op}");
             }
+        }
+    }
+    // block 1's metadata puts its least index at `n`, so no answer block cuts it, while its rows start below `n` (they wrap
+    // under the base at width 64): the zero divisor on its first row precedes its first index `>= n`
+    #[test] fn lying_least_index_keeps_the_earlier_op_error() {
+        use crate::testutil::Hand;
+        let (m, n) = (2048usize, 3000u64);
+        let is: Vec<u64> = (0..m as u64).map(|k| if k < 1024 { k } else if k == 1024 { 5 } else { n + (k - 1025) }).collect();
+        let base = [0i64, n as i64];
+        let h = Hand::new(crate::DEFAULT_LG, &[(10, false), (64, false)], |b| base[b], |b, j| is[b * 1024 + j].wrapping_sub(base[b] as u64));
+        // `Hand`'s own `maxv` of block 1 wraps below its base, which `ordered` refuses before reading a row
+        let mx = [1023i64, n as i64 + 1022];
+        let mut ci = h.coc(m);
+        ci.meta.maxv = &mx;
+        let ix = Blocks::from(ci);
+        assert_eq!(ix.bounds(1), Some((n, n + 1022)));
+        let mut buf = vec![0u8; 8 * m];
+        assert_eq!(ix.range(0, m, 8, &mut buf), pod::bytes(&is));
+        let es: Vec<u64> = (0..m as u64).map(|k| if k == 1024 { 0 } else { k + 1 }).collect();
+        let [me, pe] = enc(&es);
+        let ce = coc::view(&me, &pe, m).unwrap_or_else(|e| panic!("test column does not view: {e}"));
+        for op in [DIV, LAST] {
+            let got = blocks(op, &ix, &Blocks::from(ce), n as usize, 7, None).map(|o| answer(&o));
+            assert_eq!(got, words(op, &is, &es, n as usize, 7).map(|w| enc(&w)), "op {op}");
+        }
+    }
+    #[test] fn empty_input_is_the_fill() {
+        for n in [0usize, 5, 3000] {
+            for op in [LAST, DIV] {
+                let want = Ok(enc(&vec![7; n]));
+                assert_eq!(run(op, &[], &[], n, 7), want, "n {n} op {op}");
+                assert_eq!(blocks(op, &Blocks::pos(0), &Blocks::pos(0), n, 7, None).map(|o| answer(&o)), want, "positions, n {n} op {op}");
+            }
+        }
+    }
+    // one row with an index at `n` and a zero divisor, on an ascending index (`ordered`) and an unordered one
+    #[test] fn index_error_wins_on_its_row() {
+        let (m, n, k) = (3000usize, 5000usize, 2999usize);
+        for mut is in [(0..m as u64).collect::<Vec<_>>(), (0..m as u64).map(|j| j * 7919 % m as u64).collect()] {
+            is[k] = n as u64;
+            let es: Vec<u64> = (0..m).map(|j| if j == k { 0 } else { j as u64 + 1 }).collect();
+            assert_eq!(run(DIV, &is, &es, n, 7), Err(format!("scatter: index {n} at row {k} is not below n = {n}")));
         }
     }
     #[test] fn blocks_errors_are_words_errors() {
