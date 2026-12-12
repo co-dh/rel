@@ -190,7 +190,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - 基本律（`Rel.Core`、prelude 的律，如 `lamUnionDom`、`upDom_den`）标 `@[rel law]`：证明用任意 Lean tactic，程序文件可以引用，不可以声明。
 - 所有证明的公理照旧只许 `{propext, Quot.sound, Classical.choice}`。
 - `@[rel den]` 标的定理是叶子：证明可用任意 Lean，linter 不读它的语法；它的陈述照样受词汇检查。
-  prelude 里由 `Tm` 的 den 定理与 `lean theorem X'` 证明的行迁移成它。`@[rel den]` 只许标在定理上。
+  它只是迁移的过渡形式，只许减少（`make relden`）；迁移的目标是下节的 calc 与 `@[rel law]`。`@[rel den]` 只许标在定理上。
 - 检查分在两处，因为两者拿到的东西不同（`Rel/Lang/RelAttr.lean`）：
   - `@[rel]` attribute 只拿到声明名：记名字表，查陈述与定义体的词汇（读 `Expr`），拒绝程序模块里的 `@[rel law]`。
   - linter 拿到命令的语法树：查程序模块里命令声明的每个常量有没有 `@[rel]`，以及定理证明的写法。
@@ -212,8 +212,10 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 = 迁移：生成器，不手写
 
 - 定义、`test`、对象：Expand 已有每个定义的 `Tm`。新写一个打印器 `Tm → Lean` 文本，按 `@[rel]` 那张表反向给名字。
-- 定理：陈述取原来的 Rel 行（它写的是 `dom(Λ(up ∪ 𝟙))`），用同一个打印器打出；证明引用 Rel 行的证书 `X.rel`（`Embed.LeanOut` 的 `homSimp`）：
-  `by simpa only [rel_den, rel_hom] using X.rel <参数> (by simpa only [rel_den, rel_hom] using h₁) …`，定理标 `@[rel den]`。
+- 定理：陈述取原来的 Rel 行（它写的是 `dom(Λ(up ∪ 𝟙))`），用同一个打印器打出；证明按原行的证明分三种，都由生成器产出：
+  - 原行是 calc（含 `lean theorem X' := calc …`）：打印器把这个 calc 逐步打出，名字换成生成的定义。
+  - 原行是 `by Tm.X_den`：生成器在 Laws 模块生成一条 `@[rel law]`（陈述同一打印器打出，证明 `by simpa [rel_den] using Tm.X_den`），该行打成引用它的一步 calc。
+  - 以上都做不到的行才借 Rel 行的证书 `X.rel`（`by simpa only [rel_den, rel_hom] using X.rel …`），标 `@[rel den]`，列入 `relden-allow.txt`。
 - 逐个去掉证明里写出的参数（`(A := …)`），文件仍 elaborate 就保留删除。这一步由 Lean 判定，不靠文本规则。
 - 注释按位置带过去（emitter 已有，e22d1c8）。
 - 顺序：先手做 CylinderList（每种语句都有）并量它的 elaboration 时间对比 master，再在全部程序上跑生成器，最后删除 `Grammar.lean` 与匹配器。
