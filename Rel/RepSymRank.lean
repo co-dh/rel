@@ -66,7 +66,7 @@ theorem symRanked_holds {w : String} {D : Dict} {n : USize} {K : Vals (.atom .sy
   injection hP0 with e; subst e
   rw [Except.bind_eq_ok'] at h; obtain ⟨Q, hQ, h⟩ := h
   have hQP : Q = P ∧ D.n.toNat < 2 ^ 63 := by
-    by_cases c1 : Q.n = n <;> by_cases c2 : D.n.toNat < 2 ^ 63 <;>
+    by_cases c1 : Q.n = n <;> by_cases c2 : D.n.toNat < 2 ^ 63 <;> simp only [Nat.reducePow] at c2 <;>
       simp [c1, c2, pure, Except.pure, Except.bind] at h <;> exact ⟨h, c2⟩
   obtain ⟨rfl, hb⟩ := hQP
   have wI : (symIds (⟨n, K, K⟩ : Tab (.atom .sym) (.atom .sym))).WF := ⟨trivial, trivial⟩

@@ -91,7 +91,7 @@ theorem Arr.read_ok {t : QAtomicType} {n : USize} (x : Arr t n) (hV : Enc.Valid 
   have hix := wordsFoR_closed #[i.1.toUInt64] (n := 1) (by simp)
   obtain ⟨o, ho⟩ := kgather_ok hix.1 hV (hasNul_wordsFoR _) (fun k hk => by
     have h0 : k = 0 := by simp at hk; omega
-    subst h0; rw [hix.2.1]; simp [Nat.toUInt64, Nat.mod_eq_of_lt h64])
+    simp only [Nat.reducePow] at h64; subst h0; rw [hix.2.1]; simp [Nat.toUInt64, Nat.mod_eq_of_lt h64])
   have e : Coc.encode (USize.ofNat32 8 (by decide)) (Column.pushBits .empty i.1.toUInt64 8) = wordsFoR #[i.1.toUInt64] := rfl
   unfold Arr.read Enc.row
   simp only [e, ho, bind, Except.bind]
@@ -966,6 +966,7 @@ theorem cataStep_TU_cover {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : 
 /-- Node numbers below `2^64` have distinct keys. -/
 theorem keyN_inj {p q : Nat} (hp : p < 2 ^ 64) (hq : q < 2 ^ 64) (h : keyN p = keyN q) : p = q := by
   have := congrArg UInt64.toNat (toInt64_inj h)
+  simp only [Nat.reducePow] at hp hq
   simpa [Nat.toUInt64, UInt64.toNat_ofNat, Nat.mod_eq_of_lt hp, Nat.mod_eq_of_lt hq] using this
 
 /-- **`hLr`/`hLc` of `cataStep_V_holds`** for `TL = ⟨nl, kl, RL⟩`: `cataStep_TL_rows` with the key `keyN q` of `cataStep_TL_key`
@@ -1193,7 +1194,7 @@ theorem cataStep_wU {F : Lang.PF Obj true} {B : Obj} {c nu : USize} {Sl : Lang.P
     have hqc : q.1 < 2 ^ 64 := by
       have := q.2; have := c.toNat_lt_size; rw [USize.size_eq_two_pow, h64] at this; omega
     have : q' = q := Fin.ext (by
-      rw [← hq', hword]; simp [Nat.mod_eq_of_lt hqc])
+      simp only [Nat.reducePow] at hqc; rw [← hq', hword]; simp [Nat.mod_eq_of_lt hqc])
     subst this
     simp only [Lang.PF.cntAt, dif_pos hj']
     rw [hrow]; exact h0

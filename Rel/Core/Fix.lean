@@ -5,6 +5,7 @@
 module
 
 public import Rel.Core.Rel
+public import Mathlib.Algebra.Order.Kleene
 
 -- exposed: `mu`/`nu` are unfolded by `Gen.mu`, `Gen.nu` and the denotation proofs that import them
 @[expose] public section
@@ -46,17 +47,63 @@ theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := by
 @[gcongr] theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
   fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, _root_.le_trans hY (h Y), hy⟩
 
-/-- `starLinear` (the prelude's `star(R) ≜ μX : 𝟙 ∪ R X`): `μX : S ∪ R X = star(R) S`, so a linear recursion runs
-    as the row `star` (`Tab.star`, semi-naive) on `S`. -/
-theorem starLinear (R : Rel α α) (S : Rel α β) :
-    mu (fun X => S ⊔ R ∘r X) = mu (fun X => 𝟙 α ⊔ R ∘r X) ∘r S := by
+/-! ### The Kleene algebra of endo-relations: `+ = ∪`, `* = ≫` (diagram order), `0 = 𝟘`, `1 = 𝟙`,
+`R∗ = μX : 𝟙 ∪ R X`, so Mathlib's Kleene-algebra laws hold of the relations' star. -/
+
+open scoped Computability
+
+instance : Semiring (Rel α α) where
+  add := (· ⊔ ·)
+  add_assoc := sup_assoc
+  zero := ⊥
+  zero_add := bot_sup_eq
+  add_zero := sup_bot_eq
+  add_comm := sup_comm
+  nsmul := @nsmulRec _ ⟨⊥⟩ ⟨(· ⊔ ·)⟩
+  mul := (· ∘r ·)
+  mul_assoc _ _ _ := Relation.comp_assoc
+  one := 𝟙 α
+  one_mul _ := Relation.eq_comp
+  mul_one _ := Relation.comp_eq
+  zero_mul _ := ext fun _ _ => ⟨fun ⟨_, h, _⟩ => h.elim, False.elim⟩
+  mul_zero _ := ext fun _ _ => ⟨fun ⟨_, _, h⟩ => h.elim, False.elim⟩
+  left_distrib _ _ _ := ext fun _ _ => ⟨fun ⟨b, r, h⟩ => h.imp (⟨b, r, ·⟩) (⟨b, r, ·⟩),
+    fun h => h.elim (fun ⟨b, r, s⟩ => ⟨b, r, Or.inl s⟩) fun ⟨b, r, t⟩ => ⟨b, r, Or.inr t⟩⟩
+  right_distrib _ _ _ := ext fun _ _ => ⟨fun ⟨b, h, t⟩ => h.imp (⟨b, ·, t⟩) (⟨b, ·, t⟩),
+    fun h => h.elim (fun ⟨b, r, t⟩ => ⟨b, Or.inl r, t⟩) fun ⟨b, s, t⟩ => ⟨b, Or.inr s, t⟩⟩
+
+instance instKleeneAlgebra : KleeneAlgebra (Rel α α) where
+  __ : SemilatticeSup (Rel α α) := inferInstance
+  __ : OrderBot (Rel α α) := inferInstance
+  add_eq_sup _ _ := rfl
+  kstar R := mu fun X => 𝟙 α ⊔ R ∘r X
+  one_le_kstar _ a _ h _ hY := hY a _ (Or.inl h)
+  mul_kstar_le_kstar _ a _ := fun ⟨b, r, s⟩ Y hY => hY a _ (Or.inr ⟨b, r, s Y hY⟩)
+  -- `R∗ ≤ {(a,b) | ∀c, R b c → R∗ a c}`, a prefixed point of `𝟙 ∪ R X`
+  kstar_mul_le_kstar R _ c := fun ⟨_, s, r⟩ => s (fun a b => ∀ c, R b c → mu (fun X => 𝟙 α ⊔ R ∘r X) a c)
+    (fun a _ h c r Y hY => h.elim (fun e => hY a c (Or.inr ⟨c, e ▸ r, hY c c (Or.inl rfl)⟩))
+      fun ⟨d, rd, hd⟩ => hY a c (Or.inr ⟨d, rd, hd c r Y hY⟩)) c r
+  -- `R∗ ≤ {(a,b) | ∀w, S w a → S w b}`, a prefixed point of `𝟙 ∪ R X` where `S R ≤ S`
+  mul_kstar_le_self _ S h w _ := fun ⟨_, s, r⟩ => r (fun a b => ∀ w, S w a → S w b)
+    (fun a _ hab w sw => hab.elim (· ▸ sw) fun ⟨d, rd, hd⟩ => hd w (h w d ⟨a, sw, rd⟩)) w s
+  -- `R∗ ≤ {(a,b) | ∀c, S b c → S a c}`, a prefixed point of `𝟙 ∪ R X` where `R S ≤ S`
+  kstar_mul_le_self _ S h _ c := fun ⟨_, r, s⟩ => r (fun a b => ∀ c, S b c → S a c)
+    (fun a _ hab c sc => hab.elim (· ▸ sc) fun ⟨d, rd, hd⟩ => h a c ⟨d, rd, hd c sc⟩) c s
+
+/-- The defining equation of `R∗`, so that a `simp` set reads `R∗` as the least fixed point it is. -/
+theorem kstar_def (R : Rel α α) : R∗ = mu fun X => 𝟙 α ⊔ R ∘r X := rfl
+
+/-- `starLinear`: `μX : S ∪ R X = R∗ S`, so a linear recursion runs as the row `star` (`Tab.star`, semi-naive) on
+    `S`. -/
+theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ∘r X) = R∗ ∘r S := by
+  show _ = mu (fun X => 𝟙 α ⊔ R ∘r X) ∘r S
   apply _root_.le_antisymm
-  · -- `star(R) S` is a prefixed point of `S ∪ R X`
+  · -- `R∗ S` is a prefixed point of `S ∪ R X`
     refine mu_le (fun a c h => ?_)
     rcases h with h | ⟨b, hR, d, hs, hS⟩
     · exact ⟨a, fun Y hY => hY a a (Or.inl rfl), h⟩
     · exact ⟨d, fun Y hY => hY a d (Or.inr ⟨b, hR, hs Y hY⟩), hS⟩
-  · -- `star(R)` is below the pairs `(a,b)` with `S b c ⟹ M a c`, `M` the left side: a prefixed point of `𝟙 ∪ R X`
+  · -- `R∗` is below the pairs `(a,b)` with `S b c ⟹ M a c`, `M` the left side: a prefixed point of `𝟙 ∪ R X`
     refine fun a c h => ?_
     obtain ⟨b, hs, hS⟩ := h
     refine hs (fun a b => ∀ c, S b c → mu (fun X => S ⊔ R ∘r X) a c) (fun a b h c hc Z hZ => ?_) c hS
@@ -106,10 +153,9 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
     obtain ⟨i, a⟩ := x; obtain ⟨j, b⟩ := y; cases hy
     exact hx _ (hfib i)
 
-/-- `star` commutes with keying: `star(⟨π₁,Fᴵ⟩) = ⟨π₁,(fun i => star(F i))ᴵ⟩`, since `𝟙`, `∪` and `≫` do
+/-- `∗` commutes with keying: `⟨π₁,Fᴵ⟩∗ = ⟨π₁,(fun i => (F i)∗)ᴵ⟩`, since `𝟙`, `∪` and `≫` do
     (`id_keyOf`, `union_keyOf`, `comp_keyOf`) and so `μ` of their composition does (`mu_keyOf`). -/
-theorem star_keyOf {ι : Type} (F : ι → Rel α α) :
-    mu (fun X => 𝟙 _ ⊔ keyOf F ∘r X) = keyOf fun i => mu fun X => 𝟙 α ⊔ F i ∘r X := by
+theorem star_keyOf {ι : Type} (F : ι → Rel α α) : (keyOf F)∗ = keyOf fun i => (F i)∗ := by
   have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ⊔ R ∘r X := fun R X Y hXY =>
     fun a b hab => by
       rcases hab with h | ⟨c, hR, hX⟩
