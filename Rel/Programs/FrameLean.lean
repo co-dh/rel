@@ -11,7 +11,7 @@ open Rel Rel.Prog
 attribute [rel_hom] Rel.Programs.frame.summarize.form.«1».«0».rel Rel.Programs.frame.tot.form.«1».rel
 
 @[rel] def agg {A N D : Obj} (R : A ⟶ N) (f : (N).L ⟶ D) : A ⟶ D :=
-  (((Row.dom (R)) ≫ (Λ R)) ≫ f)
+  (((Row.dom (R)) ≫ (Λ R ≫ Row.elems)) ≫ f)
 
 attribute [rel_hom] agg Rel.Programs.frame.agg.rel
 
@@ -19,7 +19,7 @@ theorem agg.eq_rel {A N D : Obj} (R : A ⟶ N) (f : (N).L ⟶ D) : (Rel.Programs
   simp only [rel_den, rel_hom]
 
 @[rel] def summarize {N D B : Obj} (f : (N).L ⟶ D) (x : N ⟶ B) : (Rel.Obj.one) ⟶ D :=
-  (((Row.dom (((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (f))
+  (((Row.dom (((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ (f))
 
 attribute [rel_hom] summarize Rel.Programs.frame.summarize.rel
 
@@ -27,7 +27,7 @@ theorem summarize.eq_rel {N D B : Obj} (f : (N).L ⟶ D) (x : N ⟶ B) : (Rel.Pr
   simp only [rel_den, rel_hom]
 
 @[rel] def count {B : Obj} (R : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : (Rel.Obj.one) ⟶ Obj.long :=
-  (((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R))))
+  (((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R))))
 
 attribute [rel_hom] count Rel.Programs.frame.count.rel
 
@@ -51,7 +51,7 @@ theorem pos.eq_rel {N : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (Rel.Programs.fr
   simp only [rel_den, rel_hom]
 
 @[rel] def cut {B : Obj} (R : Obj.long ⟶ Obj.long) (n : (Rel.Obj.one) ⟶ Obj.long) (x : Obj.long ⟶ B) : (Rel.Obj.one) ⟶ Obj.long :=
-  (⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))))
+  (⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))))
 
 attribute [rel_hom] cut Rel.Programs.frame.cut.rel
 
@@ -59,7 +59,7 @@ theorem cut.eq_rel {N B : Obj} (R : Obj.long ⟶ Obj.long) (n : (Rel.Obj.one) �
   simp only [rel_den, rel_hom]
 
 @[rel] def Take {B : Obj} (R : Obj.long ⟶ Obj.long) (n : (Rel.Obj.one) ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
-  ((((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ ((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))°) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (Row.dom (((Row.«<» (R)) ≫ ((n ≫ (Row.«$» : Obj.long ⟶ Obj.long)))°)))) ≫ x) ⊔ ((((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ (Row.«<» ((𝟙 : Obj.long ⟶ Obj.long)))) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (Row.dom (x))) ≫ ((((Row.dom (((Row.dom ((((Row.dom (x)) ≫ (Row.«$» : Obj.long ⟶ Obj.long)) ≫ (Row.dom ((((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))° ≫ ((⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°))))))))) ≫ (Λ (((Row.«<» (((R)))))° ≫ (Row.dom (((Row.dom ((((Row.dom (x)) ≫ (Row.«$» : Obj.long ⟶ Obj.long)) ≫ (Row.dom ((((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))° ≫ ((⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))))))))))) ≫ (Rel.Programs.preludeLean.length ((R)))))°) ≫ x))
+  ((((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ ((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))°) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (Row.dom (((Row.«<» (R)) ≫ ((n ≫ (Row.«$» : Obj.long ⟶ Obj.long)))°)))) ≫ x) ⊔ ((((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ (Row.«<» ((𝟙 : Obj.long ⟶ Obj.long)))) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (Row.dom (x))) ≫ ((((Row.dom (((Row.dom ((((Row.dom (x)) ≫ (Row.«$» : Obj.long ⟶ Obj.long)) ≫ (Row.dom ((((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))° ≫ ((⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°))))))))) ≫ (Λ (((Row.«<» (((R)))))° ≫ (Row.dom (((Row.dom ((((Row.dom (x)) ≫ (Row.«$» : Obj.long ⟶ Obj.long)) ≫ (Row.dom ((((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))° ≫ ((⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))))))))) ≫ Row.elems)) ≫ (Rel.Programs.preludeLean.length ((R)))))°) ≫ x))
 
 attribute [rel_hom] Take Rel.Programs.frame.Take.rel
 
@@ -67,7 +67,7 @@ theorem Take.eq_rel {N B : Obj} (R : Obj.long ⟶ Obj.long) (n : (Rel.Obj.one) �
   simp only [rel_den, rel_hom]
 
 @[rel] def Drop {B : Obj} (R : Obj.long ⟶ Obj.long) (n : (Rel.Obj.one) ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
-  ((((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ ((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))°) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (((((Row.dom (x)) ≫ (Row.dom ((((Row.«≤» ((R))))° ≫ ((n ≫ (Row.«$» : Obj.long ⟶ Obj.long)))°)))) ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), (((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one))) ≫ (n ≫ (Row.«$» : Obj.long ⟶ Obj.long)))⟩) ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R)⟩ ≫ ((Row.minus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R))))°) ≫ x) ⊔ (((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ (Row.«<» ((𝟙 : Obj.long ⟶ Obj.long)))) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (Row.dom ((((Row.dom (x)) ≫ (Row.«$» : Obj.long ⟶ Obj.long)) ≫ (Row.dom (((Row.«<» ((𝟙 : Obj.long ⟶ Obj.long))) ≫ ((⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°))))))) ≫ x))
+  ((((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ ((Row.«≤» ((𝟙 : Obj.long ⟶ Obj.long))))°) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (((((Row.dom (x)) ≫ (Row.dom ((((Row.«≤» ((R))))° ≫ ((n ≫ (Row.«$» : Obj.long ⟶ Obj.long)))°)))) ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), (((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one))) ≫ (n ≫ (Row.«$» : Obj.long ⟶ Obj.long)))⟩) ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R)⟩ ≫ ((Row.minus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ R))))°) ≫ x) ⊔ (((Row.dom ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (Row.dom (((n ≫ (Row.«<» ((𝟙 : Obj.long ⟶ Obj.long)))) ≫ (({((), 0)} : (Rel.Obj.one) ⟶ Obj.long))°)))))) ≫ (Row.dom ((((Row.dom (x)) ≫ (Row.«$» : Obj.long ⟶ Obj.long)) ≫ (Row.dom (((Row.«<» ((𝟙 : Obj.long ⟶ Obj.long))) ≫ ((⟨((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R)))) ≫ (Row.«$» : Obj.long ⟶ Obj.long)), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.plus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°))))))) ≫ x))
 
 attribute [rel_hom] Drop Rel.Programs.frame.Drop.rel
 
@@ -83,7 +83,7 @@ theorem range.eq_rel {N B : Obj} (R : Obj.long ⟶ Obj.long) (a : (Rel.Obj.one) 
   simp only [rel_den, rel_hom]
 
 @[rel] def filterBy {B : Obj} (R : Obj.long ⟶ Obj.long) (p : B ⟶ B) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
-  (((Row.dom (x)) ≫ ((((Row.dom (((Row.pull (x) (p))))) ≫ (Λ (((Row.«<» (((R)))))° ≫ (Row.dom (((Row.pull (x) (p)))))))) ≫ (Rel.Programs.preludeLean.length ((R)))))°) ≫ x)
+  (((Row.dom (x)) ≫ ((((Row.dom (((Row.pull (x) (p))))) ≫ (Λ (((Row.«<» (((R)))))° ≫ (Row.dom (((Row.pull (x) (p)))))) ≫ Row.elems)) ≫ (Rel.Programs.preludeLean.length ((R)))))°) ≫ x)
 
 attribute [rel_hom] filterBy Rel.Programs.frame.filterBy.rel
 
@@ -131,7 +131,7 @@ theorem cumSum.eq_rel {N C : Obj} (c : N ⟶ C) : (Rel.Programs.frameLean.cumSum
   simp only [rel_den, rel_hom]
 
 @[rel] def counts {A : Obj} (S : Obj.long ⟶ Obj.long) (D : A ⟶ A) (R : A ⟶ Obj.long) : A ⟶ Obj.long :=
-  ((((Row.dom ((R))) ≫ (Λ (R))) ≫ ((Rel.Programs.preludeLean.length (S)))) ⊔ (((D - (Row.dom (R))) ≫ ((⊤ : A ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ ({((), 0)} : (Rel.Obj.one) ⟶ Obj.long)))
+  ((((Row.dom ((R))) ≫ (Λ (R) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (S)))) ⊔ (((D - (Row.dom (R))) ≫ ((⊤ : A ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ ({((), 0)} : (Rel.Obj.one) ⟶ Obj.long)))
 
 attribute [rel_hom] counts Rel.Programs.frame.counts.rel
 
@@ -187,7 +187,7 @@ theorem next.eq_rel {N B : Obj} (R : Obj.long ⟶ Obj.long) (n : (Rel.Obj.one) �
   simp only [rel_den, rel_hom]
 
 @[rel] def firstOrNothing {N B : Obj} (x : N ⟶ B) : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B) :=
-  (tot (((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((⟨(𝟙 : (N).L ⟶ (N).L), ((⊤ : (N).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (N).L Obj.long) ⟶ N)))) ≫ x)))
+  (tot (((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((⟨(𝟙 : (N).L ⟶ (N).L), ((⊤ : (N).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (N).L Obj.long) ⟶ N)))) ≫ x)))
 
 attribute [rel_hom] firstOrNothing Rel.Programs.frame.firstOrNothing.rel
 
@@ -195,7 +195,7 @@ theorem firstOrNothing.eq_rel {N B : Obj} (x : N ⟶ B) : (Rel.Programs.frameLea
   simp only [rel_den, rel_hom]
 
 @[rel] def lastOrNothing {N B : Obj} (x : N ⟶ B) : (Rel.Obj.one) ⟶ ((Rel.Obj.one) + B) :=
-  (tot (((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (((Rel.Programs.preludeLean.take (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (⟨(𝟙 : (N).L ⟶ (N).L), ((⊤ : (N).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (N).L Obj.long) ⟶ N))))) ≫ x)))
+  (tot (((((Row.dom (((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : N ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ (((Rel.Programs.preludeLean.take (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (⟨(𝟙 : (N).L ⟶ (N).L), ((⊤ : (N).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (N).L Obj.long) ⟶ N))))) ≫ x)))
 
 attribute [rel_hom] lastOrNothing Rel.Programs.frame.lastOrNothing.rel
 
@@ -203,7 +203,7 @@ theorem lastOrNothing.eq_rel {N B : Obj} (x : N ⟶ B) : (Rel.Programs.frameLean
   simp only [rel_den, rel_hom]
 
 @[rel] def nulls {B C : Obj} (R : Obj.long ⟶ Obj.long) (c : B ⟶ ((Rel.Obj.one) + C)) (x : Obj.long ⟶ B) : (Rel.Obj.one) ⟶ Obj.long :=
-  (((Row.dom (((((Row.dom ((((Row.dom ((x))) ≫ ((((Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°))))))))) ≫ (Λ (((Row.«<» ((((R))))))° ≫ (Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°)))))))))))) ≫ (Rel.Programs.preludeLean.length (((R))))))°) ≫ (x)))) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom ((((Row.dom ((x))) ≫ ((((Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°))))))))) ≫ (Λ (((Row.«<» ((((R))))))° ≫ (Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°)))))))))))) ≫ (Rel.Programs.preludeLean.length (((R))))))°) ≫ (x)))) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R))))
+  (((Row.dom (((((Row.dom ((((Row.dom ((x))) ≫ ((((Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°))))))))) ≫ (Λ (((Row.«<» ((((R))))))° ≫ (Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°)))))))))) ≫ Row.elems)) ≫ (Rel.Programs.preludeLean.length (((R))))))°) ≫ (x)))) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom ((((Row.dom ((x))) ≫ ((((Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°))))))))) ≫ (Λ (((Row.«<» ((((R))))))° ≫ (Row.dom (((Row.pull ((x)) (((Row.dom ((c ≫ ((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) C)))°)))))))))) ≫ Row.elems)) ≫ (Rel.Programs.preludeLean.length (((R))))))°) ≫ (x)))) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R))))
 
 attribute [rel_hom] nulls Rel.Programs.frame.nulls.rel
 
@@ -219,7 +219,7 @@ theorem fills.eq_rel {N C : Obj} (R : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ (
   simp only [rel_den, rel_hom]
 
 @[rel] def hstack {B D : Obj} (R : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) : Obj.long ⟶ (B × D) :=
-  ((Row.dom ((((⟨x, y⟩ ≫ ((⊤ : (Obj.prod B D) ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R))))) ≫ ((((Row.dom (((((Row.dom (y)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (y)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ ((Rel.Programs.preludeLean.length (R)))))°))) ≫ ⟨x, y⟩)
+  ((Row.dom ((((⟨x, y⟩ ≫ ((⊤ : (Obj.prod B D) ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) ≫ (((Row.dom (((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (x)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R))))) ≫ ((((Row.dom (((((Row.dom (y)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°))) ≫ (Λ ((((Row.dom (y)) ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))))°) ≫ Row.elems)) ≫ ((Rel.Programs.preludeLean.length (R)))))°))) ≫ ⟨x, y⟩)
 
 attribute [rel_hom] hstack Rel.Programs.frame.hstack.rel
 

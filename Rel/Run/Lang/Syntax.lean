@@ -352,8 +352,8 @@ structure Prim where
   /-- Its meaning commutes with keying (`Prim.KeyLifts`): given families over `I`, it runs once on them keyed at the
       objects `I×v` (`Elab.appliedRowL`). Set only beside a proof: `Prim.keyLifts_ok` lists every row that sets it. -/
   keyLift : Bool := false
-  /-- Its target array is strictly ascending (`Obj.lt`) wherever it relates, as `Λ`'s is: `elems°` after it only
-      re-reads the array as a set (`Pre.lamList?`). Set only beside a proof: `Prim.sorted_ok` lists every row that sets it. -/
+  /-- Its target array is strictly ascending (`Obj.lt`) wherever it relates, as `lamDen`'s is: `setify` after it only
+      re-reads the array as the set (`lamDen_setify`, `Pre.lamList?`). Set only beside a proof: `Prim.sorted_ok` lists every row that sets it. -/
   sorted : Bool := false
   /-- Its nullary relation is simple and entire at its signature (`Prim.mapAt_den`). -/
   map : Bool := false
@@ -422,15 +422,15 @@ def ranRow : Prim :=
   { sym := "ran", sig := ([((.var {} "A", .var {} "B"), none)], .var {} "B", .var {} "B"), conv := "ran",
     prelude := `Rel.Programs.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
-    that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. -/
+    that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. Its converse is lazy; the set of
+    any array is `setify`. -/
 def elemsRow : Prim :=
-  { sym := "elems", sig := ([], .set (.var {} "B"), .list (.var {} "B")), conv := "unelems",
+  { sym := "elems", sig := ([], .set (.var {} "B"), .list (.var {} "B")),
     aop := .error "AOP's power object is no list: it declares no array of a set's members" }
-/-- `elems° : [B] ⟶ P(B)`, an ascending array to its set (`elemsDen°`, `doc/set-type.zh.typ` §5): `setify`, then the
-    rows whose cell it leaves unchanged, their arrays read at `P(B)` (`Tab.unelems`); written as `elems°`. -/
-def unelemsRow : Prim :=
-  { sym := "unelems", sig := ([], .list (.var {} "B"), .set (.var {} "B")), conv := "elems", written := false,
-    aop := .error "AOP's power object is no list: it declares no array of a set's members" }
+/-- `setify ≜ Λ(∋) : [B] ⟶ P(B)`, a list to the set of its members (`rowDens`: `lamDen memDen ≫ elemsDen°`). -/
+def setifyRow : Prim :=
+  { sym := "setify", sig := ([], .list (.var {} "B"), .set (.var {} "B")),
+    prelude := `Rel.Programs.prelude.setify, aop := .ok `Freyd.Alg.RelSet.ListRel.setify }
 /-- `toList : L⁺(B) ⟶ [B]` reads the same columns as an array. -/
 def toListRow : Prim :=
   { sym := "toList", sig := ([], .nonEmpty (.var {} "B"), .list (.var {} "B")), conv := "toNonEmpty" }
@@ -546,8 +546,7 @@ def prims : List Prim :=
      aop := .error "AOP's `snoc` is on snoc lists (`SL.snoc`), not on the cons lists `[α]` reads as" },
    { sym := "unsnoc", sig := ([], .list (.var {} "B"), .prod (.list (.var {} "B")) (.var {} "B")),
      conv := "snoc", written := false },
-   { sym := "setify", sig := ([], .list (.var {} "B"), .list (.var {} "B")),
-     prelude := `Rel.Programs.prelude.setify, aop := .ok `Freyd.Alg.RelSet.ListRel.setify, sorted := true },
+   setifyRow,
    -- `positions(p)`: dataframe §3.1's `where(dom(xs ≫ p))`, named so because `where` is a keyword (§c). Its `dfn` is
    -- `(𝟙 − dom(s (𝟙 − dom(length)))) Λ(s length)`, `s` the prefixes ending just before a passing element: their lengths
    -- are the positions, `Λ` lists them ascending; the guard keeps `xs` only where every length is in `ℕ`'s universe,
@@ -574,7 +573,7 @@ def prims : List Prim :=
    -- no row where it spells none (`Tab.ymd`)
    { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
      aop := .error "AOP declares no reading of a text as a day" },
-   foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, elemsRow, unelemsRow,
+   foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, elemsRow,
    toListRow, toNonEmptyRow, alphaNonEmpty, alphaNonEmptyConv] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float
   -- object `F` (`num` its float atoms) to an object `D` of the row's answer atom (`floatOps`), one row per name

@@ -562,7 +562,8 @@ example : ∀ K, K.WF → (ofVals B (.sum A B) fun X => Tab.inr X).Reps K Core.R
   ofVals_row_sound fun _ _ _ hX h => Tab.inr_holds h hX
 example : ∀ K, K.WF → (ofVals A (.arr A) fun X => Tab.tau X).Reps K (fun a ys => ys = [a]) :=
   ofVals_row_sound fun _ _ _ hX h => Tab.tau_den h hX
-example : ∀ K, K.WF → (ofVals (.arr B) (.arr B) fun X => Tab.setify X).Reps K (lamDen fun xs b => b ∈ xs) :=
+example : ∀ K, K.WF → (ofVals (.arr B) (.set B) fun X => Tab.setify X).Reps K
+    (Relation.Comp (lamDen fun xs b => b ∈ xs) (flip elemsDen)) :=
   ofVals_row_sound fun _ _ _ hX h => Tab.setify_den h hX
 
 end GenK

@@ -1,5 +1,6 @@
 import Rel.Core.Along
 import Rel.Lang.HomAttr
+import Rel.Lang.Laws.Elems
 import Rel.Lang.Laws.Relator
 import Rel.Lang.RelAttr
 import Rel.Run.Lang.Gen
@@ -55,11 +56,9 @@ variable {A B C D : Obj}
 @[rel law] def dom (R : A ⟶ B) : A ⟶ A := 𝟙 ⊓ R ≫ R°
 @[rel law] def ran (R : A ⟶ B) : B ⟶ B := 𝟙 ⊓ R° ≫ R
 @[rel law] def elems : A.P ⟶ A.L := elemsDen
-/-- `Λ(R)`: the power transpose as an array (`lamDen`, `doc/rel-architecture.zh.typ` §1: `nil ≜ Λ(𝟘)`); `≫ unelems`
-    reads it as the set. -/
-@[rel law] def Λ (R : A ⟶ B) : A ⟶ B.L := lamDen R
-/-- `unelems`: a sorted array to the set of its members, the row `unelemsRow` (`elemsDen°`). -/
-@[rel law] def unelems : A.L ⟶ A.P := elemsDen°
+/-- `Λ(R) : A ⟶ P(B)`, AOP's power transpose (`doc/rel-architecture.zh.typ` §1): `a` to the set of its `R`-images,
+    stored as their ascending array (`lamDen`), read as the set by `elems°`; `≫ elems` gives that array. -/
+@[rel law] def Λ (R : A ⟶ B) : A ⟶ B.P := lamDen R ≫ elemsDen°
 @[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := listRelator.map S
 @[rel law] def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
 @[rel law] def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
@@ -164,7 +163,8 @@ open scoped Computability in
 @[rel law] def est (T : A × A ⟶ A × A) : A.L ⟶ A := estDen T
 @[rel law] def tails : A.L ⟶ A.L.L := Core.Rel.graph fun xs => (List.range (xs.length + 1)).map fun k => xs.drop k
 @[rel law] def «prefix» : A.L ⟶ A.L := splitDen true A.El
-@[rel law] def setify : A.L ⟶ A.L := lamDen memDen
+/-- `setify ≜ Λ(∋)`: a list to the set of its members. -/
+@[rel law] def setify : A.L ⟶ A.P := Λ «∋»
 @[rel law] def loop (T : A × B ⟶ A) : A × B.L ⟶ A := loopDen T
 @[rel law] def foldI (Te : A ⟶ B × B) (TS : (A × B) × C ⟶ A × B) : A × C.L ⟶ B := foldIDen Te TS
 -- a printed body names the prim by its symbol `≤`, the program word by `leq`
@@ -172,7 +172,7 @@ open scoped Computability in
 /-- `pull(f, Q) ≜ dom(f Q)`, the row `pullRow` (`Prim.den_pullRow`). -/
 @[rel law] def pull (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := dom (f ≫ Q)
 -- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
-export Rel.Prog (dom ran elems unelems plus minus cons L zip toList toNonEmpty «<»)
+export Rel.Prog (dom ran elems plus minus cons L zip toList toNonEmpty «<»)
 -- a row reading its argument as a test (`inDom`) decides it classically, as `rowDens` does
 open Classical in
 @[rel law] def filter (T : A ⟶ A) : A.L ⟶ A.L := Core.Rel.graph fun xs => xs.filter fun x => decide (inDom T x)
@@ -320,13 +320,18 @@ end
 -- `⟨π₁, π₂⟩ = 𝟙`: a printed prelude body (`drop`) keeps the pair that the certified side's `denSimp` dropped
 attribute [rel_hom] Core.Rel.rpair_fst_snd Core.Rel.inl_inr_union Prim.den_domRow_id
 attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_graph_snd_comp corefl_recip
-attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
+attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard Core.Rel.kstar_def
   zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.sum
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen
+
+/-- `Λ(R) elems` is `Λ`'s ascending array `lamDen R` (`lamDen_elems`): a pre-rule (`↓`), so it fires before `Λ` unfolds
+    and `rel_den` rewrites `lamDen R`. `no_index`: a goal's `El (P B)`, `El (L B)` reduce to `Subtype`, `List`; the pattern's `El A` does not. -/
+@[rel_hom ↓] theorem Λ_elems (R : A ⟶ B) : @Relation.Comp (no_index A.El) (no_index B.P.El) (no_index B.L.El) (Λ R) elems = lamDen R := by
+  rw [Λ, elems, Relation.comp_assoc]; exact lamDen_elems R
 
 end Prog
 end Rel

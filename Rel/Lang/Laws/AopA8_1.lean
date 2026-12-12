@@ -17,10 +17,10 @@ open Rel.Core.Rel hiding inl inr junc
 theorem Tm.singleton_comp_eps_den {A : Obj} (ρ : Val) :
     (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)).toSet (Tm.setMem A)).den ρ = (Tm.id (A := A)).den ρ := by
   refine Core.Rel.ext fun a b => ⟨fun ⟨s, hs, hb⟩ => ?_, fun h => ⟨A.setOf [a] (List.pairwise_singleton _ _), ?_, ?_⟩⟩
-  · have e : s.1 = [a] := by simpa only [Tm.den, Prim.den_tau] using (Tm.toSet_iff ρ _ a s).1 hs
+  · have e : s.1 = [a] := by simpa only [Tm.den, Prim.den_tau] using (Tm.toSet_iff_of_asc ρ _ (fun a l h => by simp only [Tm.den, Prim.den_tau] at h; exact h ▸ List.pairwise_singleton _ _) a s).1 hs
     have := (Tm.setMem_iff ρ s b).1 hb
     rw [e, List.mem_singleton] at this; exact this.symm
-  · exact (Tm.toSet_iff ρ _ a _).2 (by simp only [Tm.den, Prim.den_tau]; rfl)
+  · exact (Tm.toSet_iff_of_asc ρ _ (fun a l h => by simp only [Tm.den, Prim.den_tau] at h; exact h ▸ List.pairwise_singleton _ _) a _).2 (by simp only [Tm.den, Prim.den_tau]; rfl)
   · exact (Tm.setMem_iff ρ _ b).2 (h ▸ List.mem_singleton_self a)
 
 /-- `T° Λ(T) ≤ ∈`: an image `a` of `c` under `T` is a member of the set `Λ(T) c` of all of them. -/

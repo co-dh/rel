@@ -142,13 +142,13 @@ theorem Tm.zeroIn_den {n : USize} {ws ws0 : List Nat} {hw hw0 : QAtomicType.i64.
   exact ⟨j, hj'.symm, hj'.symm⟩
 
 /-- `sets ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum)) : [N] ⟶ P(P(N))`, as the program elaborates it: a `Λ` read as a set is
-    `lam ≫ unelems`, and `E(X)` on a set is `Λ(elems ∋ X)`. -/
+    `lam ≫ setify`, and `E(X)` on a set is `Λ(elems ∋ X)`. -/
 abbrev Tm.setsSetTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) :
     Tm (.arr (.atom .i64)) (.set (.set (.atom .i64))) :=
-  Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64)))) (Tm.prim unelemsRow))
+  Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64)))) (Tm.prim setifyRow))
     (Tm.comp (Tm.lam (Tm.comp (Tm.comp (Tm.prim elemsRow : Tm (.set (.arr (.atom .i64))) (.arr (.arr (.atom .i64))))
       Tm.mem) (Tm.comp (Tm.lam (Tm.comp (Tm.prim (rowOf "prefix") : Tm (.arr (.atom .i64)) (.arr (.atom .i64)))
-        (Tm.sumTm T (Tm.uni U)))) (Tm.prim unelemsRow : Tm (.arr (.atom .i64)) (.set (.atom .i64)))))) (Tm.prim unelemsRow))
+        (Tm.sumTm T (Tm.uni U)))) (Tm.prim setifyRow : Tm (.arr (.atom .i64)) (.set (.atom .i64)))))) (Tm.prim setifyRow))
 
 /-- `E(X)` read through the members' lists: `{s₁,s₂} {Λ(elems ∋ elems X)} r` iff
     `{s₁,s₂} {elems} [s₁,s₂] {L(elems)} [s₁.1,s₂.1] {E(X)} r`. -/
@@ -213,12 +213,11 @@ theorem Tm.estUnion_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wi
       ∃ s : List (Obj.El (.atom .i64)), ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b := by
     rintro a xss ⟨S, hS, _, rfl, rfl⟩ xs hx
     obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hx
-    simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph, Prim.den_elemsRow, Prim.den_unelemsRow,
-      elemsDen] at hS
+    simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph, Prim.den_elemsRow, Prim.den_setify, elemsDen] at hS
     obtain ⟨s1, -, L2, hL2, e⟩ := hS
-    obtain ⟨y, -, z, hz, hzt⟩ := (((lamDen_iff _ _ _).1 hL2).2 t).1 (by rw [e]; exact ht)
+    obtain ⟨y, -, z, hz, hzt⟩ := (((lamDen_iff _ _ _).1 hL2).2 t).1 (by rw [(setify_of_asc ((lamDen_iff _ _ _).1 hL2).1 S).1 e]; exact ht)
     refine ⟨y, fun b => ?_⟩
-    rw [← show z = t.val from hzt, ((lamDen_iff _ _ _).1 hz).2 b]
+    rw [← (setify_of_asc ((lamDen_iff _ _ _).1 hz).1 t).1 hzt, ((lamDen_iff _ _ _).1 hz).2 b]
     simp [Prim.den_prefix, splitDen_iff]
   have h := estUnionSum_den U (by simp [T, Gen.relV]) (hb U rfl) ρ (Tm.zeroIn_den hz0 ρ) _ hQ
   generalize Tm.setsSetTm T U = S at h ⊢

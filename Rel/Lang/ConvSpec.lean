@@ -58,7 +58,7 @@ theorem Prim.den_iff {r : Prim} {x : (c : RowCode) × RowDen c} (e : rowDens.fin
 /-- `Prim.objs` of a row with a converse, computed: the variables its constant's type names, as `Prim.den_conv` reads them. -/
 local macro "objs_simp" : tactic => `(tactic| simp [Prim.objs, Option.orElse, Prim.vars, OExp.vars, OExp.unify, List.eraseDups,
   List.eraseDupsBy, List.eraseDupsBy.loop, consRow, RowCode.cons,
-  RowCode.uncons, RowCode.cat, RowCode.uncat, RowCode.snoc, RowCode.unsnoc, RowCode.elems, RowCode.unelems, elemsRow, unelemsRow, RowCode.toList, RowCode.toNonEmpty,
+  RowCode.uncons, RowCode.cat, RowCode.uncat, RowCode.snoc, RowCode.unsnoc, RowCode.elems, elemsRow, RowCode.toList, RowCode.toNonEmpty,
   RowCode.alphaNonEmpty, RowCode.alphaNonEmptyConv, toListRow, toNonEmptyRow, alphaNonEmpty, alphaNonEmptyConv, List.lookup, σ₁, σ₂])
 
 /-- A row whose meaning of its one argument is a coreflexive (`dom`, `ran`) relates a value only to itself. -/
@@ -85,7 +85,7 @@ theorem Prim.den_conv : ∀ r ∈ prims, ∀ s r', r.conv = some s → Prim.find
   repeat' apply And.intro
   all_goals (try intro _ (_ : _ ∈ _)); intro s r' hs hr'; first | cases hs | simp at hs
   all_goals simp [Prim.find?, prims, consRow, mapRow, lengthRow,
-    sumRow, flatRow, foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, ascRow, elemsRow, unelemsRow,
+    sumRow, flatRow, foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, ascRow, elemsRow, setifyRow,
     toListRow, toNonEmptyRow, alphaNonEmpty, alphaNonEmptyConv] at hr'
   all_goals subst hr'
   all_goals

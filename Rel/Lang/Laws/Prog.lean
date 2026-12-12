@@ -91,9 +91,9 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
 /-- The universal property of `⦇e, f⦈ʳₚ` (AOP §3.5 Thm 3.1): it is the one `h` with `h([], p) = e(p)` and
     `h(x :: xs, p) = f(x, h(xs, p))`, the parameter distributed to the tail by `⟨π₁π₁, ⟨π₁π₂, π₂⟩⟩`. -/
 @[rel law] theorem foldRP_up {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (h : A.L × P ⟶ B) :
-    h = ⦇e, f⦈ʳₚ ↔ (Λ (⊥ : Obj.one ⟶ A) × 𝟙) ≫ h = π₂ ≫ e ∧
+    h = ⦇e, f⦈ʳₚ ↔ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems) × 𝟙) ≫ h = π₂ ≫ e ∧
       (cons × 𝟙) ≫ h = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × h) ≫ f := by
-  have hnil : ∀ (X : A.L × P ⟶ B) u p b, ((Λ (⊥ : Obj.one ⟶ A) × 𝟙) ≫ X) (u, p) b ↔ X ([], p) b := by
+  have hnil : ∀ (X : A.L × P ⟶ B) u p b, (((Λ (⊥ : Obj.one ⟶ A) ≫ elems) × 𝟙) ≫ X) (u, p) b ↔ X ([], p) b := by
     intro X u p b
     have hn : ∀ a, Rel.Lang.lamDen (⊥ : Obj.one ⟶ A) u a ↔ a = [] := fun a => by
       rw [Rel.Lang.lamDen_iff]
@@ -102,7 +102,8 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
         exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
       · rintro rfl
         exact ⟨List.Pairwise.nil, fun b => by simp⟩
-    simp only [prod, Λ, Relation.Comp, Core.Rel.rprodMap, Prod.exists, hn]
+    simp only [Λ_elems]
+    simp only [prod, Relation.Comp, Core.Rel.rprodMap, Prod.exists, hn]
     constructor
     · rintro ⟨_, _, ⟨rfl, rfl⟩, h⟩
       exact h

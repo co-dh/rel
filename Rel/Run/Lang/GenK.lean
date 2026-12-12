@@ -459,7 +459,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("$", ``Tab.cast),
    ("foldI", ``GenK.foldI),
    ("star", ``Tab.star),
-   ("dom", ``GenK.dom), ("ran", ``GenK.ran), ("pull", ``GenK.pull), ("nil", ``GenK.nil), ("elems", ``Tab.elems), ("unelems", ``Tab.unelems),
+   ("dom", ``GenK.dom), ("ran", ``GenK.ran), ("pull", ``GenK.pull), ("nil", ``GenK.nil), ("elems", ``Tab.elems),
    ("toList", ``Tab.nonEmptyToList), ("toNonEmpty", ``Tab.toNonEmpty),
    ("α", ``GenK.alphaNonEmpty), ("α°", ``GenK.alphaNonEmptyConv)].map fun (s, c) => (s, c, [])) ++
   floatOps.map (fun (s, _) => (s, ``Tab.floatOp, [Lean.mkStrLit s])) ++

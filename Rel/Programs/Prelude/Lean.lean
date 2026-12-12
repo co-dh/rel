@@ -20,7 +20,7 @@ namespace Rel.Prelude
 
 variable {A B C D I X U : Obj}
 
-/-! Definitions. The terminal object `obj 1 = {∗}` is `Obj.one`; `dom`, `ran`, `elems`, `Λ`, `unelems`, `L`, `cons`,
+/-! Definitions. The terminal object `obj 1 = {∗}` is `Obj.one`; `dom`, `ran`, `elems`, `Λ`, `L`, `cons`,
     `at`, `succ`, `plus`, `minus`, `leq`, `<` and `frac` (`symDiv`) are `Rel.Prog`'s. A row reading a universe
     (`≤`, `<`, `succ`) takes it as its first arguments, as `Rel.Prog.leq U` does; a count is an `Obj.long`. -/
 
@@ -31,11 +31,11 @@ def any (f : A ⟶ B) (P : A ⟶ A) : B ⟶ B := ran (P ≫ f)
 /-- ∀_f(P): the b of ran(f) whose f-preimages all lie in P (P ⊑ 𝟙); q's all P by f -/
 def all (f : A ⟶ B) (P : A ⟶ A) : B ⟶ B := ran f - ran ((dom f - P) ≫ f)
 /-- every source to the empty list -/
-def nil : A ⟶ B.L := Λ ⊥
+def nil : A ⟶ B.L := Λ ⊥ ≫ elems
 /-- each value to its singleton set -/
-def τ : A ⟶ A.P := Λ 𝟙 ≫ unelems
+def τ : A ⟶ A.P := Λ 𝟙
 /-- the list's elements with no Q-predecessor in it -/
-def front (Q : B ⟶ B) : B.L ⟶ B.L := Λ (∋ - ∋ ≫ (Q - Q°))
+def front (Q : B ⟶ B) : B.L ⟶ B.L := Λ (∋ - ∋ ≫ (Q - Q°)) ≫ elems
 /-- the family R as one relation of key and source -/
 def flat (R : I ⟶ A × B) : I × A ⟶ B := ⟨π₁ ≫ R, π₂⟩ ≫ dom (π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂
 /-- the fold of a family: one fold per (key, list) -/
@@ -63,7 +63,7 @@ def In (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
 def est (Q : B ⟶ B) : B.L ⟶ B := ∋ - ⟨∋, ∋⟩ ≫ (𝟙 - cor (Q ⊔ 𝟙)) ≫ π₁
 /-- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it -/
 def asc (N : Obj.long ⟶ Obj.long) (P : B ⟶ B) : Obj.long ⟶ B :=
-  (dom P ≫ Λ ((· > ·) ≫ dom P) ≫ length N)°
+  (dom P ≫ Λ ((· > ·) ≫ dom P) ≫ elems ≫ length N)°
 /-- q's iasc: j ↦ the position of c's j-th smallest, ties by position -/
 def iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) : Obj.long ⟶ Obj.long :=
   asc N (ran ⟨c, 𝟙⟩) ≫ π₂
@@ -78,7 +78,7 @@ def rank (N : Obj.long ⟶ Obj.long) (D : A ⟶ B) : A ⟶ Obj.long := D ≫ (as
 /-- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys -/
 def cat : A.L × A.L ⟶ A.L := ⦇𝟙, cons⦈ʳₚ
 /-- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x] -/
-def snoc : A.L × A ⟶ A.L := (𝟙 × Λ 𝟙) ≫ cat
+def snoc : A.L × A ⟶ A.L := (𝟙 × (Λ 𝟙 ≫ elems)) ≫ cat
 /-- the fold of a non-empty list: `w` on its last element, `S` on each earlier one -/
 def fold1 (w : A ⟶ B) (S : A × B ⟶ B) : A.L ⟶ B :=
   snoc° ≫ ⦇w, S⦈ʳₚ
@@ -99,13 +99,13 @@ def take (N : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L :=
 def drop (N : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L :=
   cat° ≫ dom (π₁ ≫ length N ≫ n°) ≫ π₂ ⊔ cat° ≫ dom (π₂ ≫ length N ≫ (⟨{((), 0)}, n⟩ ≫ minus)°) ≫ π₁
 /-- the prefixes of a list, shortest first -/
-def inits : A.L ⟶ A.L.L := Λ «prefix»
+def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
-def setify : A.L ⟶ A.P := Λ ∋ ≫ unelems
+def setify : A.L ⟶ A.P := Λ ∋
 /-- the union of two sets (sorted, no repeats): their join as a set -/
 def cup : A.P × A.P ⟶ A.P := (elems × elems) ≫ cat ≫ setify
 /-- PPX ⟶ PX -/
-def union : A.P.P ⟶ A.P := Λ (elems ≫ ∋ ≫ elems ≫ ∋) ≫ unelems
+def union : A.P.P ⟶ A.P := Λ (elems ≫ ∋ ≫ elems ≫ ∋)
 /-- each member of the target has an S-preimage in the source, and each of the source an S-image in the target -/
 def P (S : A ⟶ B) : A.P ⟶ B.P := powerRelator.map S
 
@@ -114,7 +114,7 @@ def concat : A.L.L ⟶ A.L := ⦇nil, cat⦈
 /-- B&dM p.123, on snoc lists -/
 def subseq : A.L ⟶ A.L := ⦇nil, snoc ⊔ π₁⦈
 /-- B&dM p.127 tails = ⦇wrap nil, extend⦈ -/
-def tails : A.L ⟶ A.L.L := ⦇nil ≫ Λ 𝟙, ⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons⦈ʳ
+def tails : A.L ⟶ A.L.L := ⦇nil ≫ Λ 𝟙 ≫ elems, ⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons⦈ʳ
 /-- B&dM p.66 ⦇[nil, p outl → cons, outr]⦈ -/
 def filter (p : A ⟶ A) : A.L ⟶ A.L := ⦇nil, dom (π₂ ≫ p) ≫ snoc ⊔ (𝟙 - dom (π₂ ≫ p)) ≫ π₁⦈
 /-- B&dM p.174 (7.39) ⦇[nil, p outl → cons, nil]⦈ -/
@@ -128,7 +128,7 @@ def thinL (N : Obj.long ⟶ Obj.long) (Q : A ⟶ A) : A.L ⟶ A.L :=
 /-- q's where of the mask dom(p): the positions of the passing elements, ascending -/
 def positions (N : Obj.long ⟶ Obj.long) (p : A ⟶ A) : A.L ⟶ Obj.long.L :=
   let s : A.L ⟶ A.L := cat° ≫ dom (π₂ ≫ «at» 0 ≫ p) ≫ π₁
-  (𝟙 - dom (s ≫ (𝟙 - dom (length N)))) ≫ Λ (s ≫ length N)
+  (𝟙 - dom (s ≫ (𝟙 - dom (length N)))) ≫ Λ (s ≫ length N) ≫ elems
 /-- merge by a clocked loop: take the head `a` of the first when `a Q b` or the second is empty -/
 def merge (N : Obj.long ⟶ Obj.long) (Q : A ⟶ A) : A.L × A.L ⟶ A.L :=
   let a : (A.L × A.L) × A.L ⟶ A := π₁ ≫ π₁ ≫ «at» 0
