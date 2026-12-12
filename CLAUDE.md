@@ -53,6 +53,10 @@ holds the design history.
 - **`doc/rel-architecture.zh.typ` is THE design; read it before any design question, dispatch or new operator** (§0
   runtime types, §1 `Tm` groups, §4 operation → kernel table, §7 prelude) — where code differs, say so and ask, because
   a second design invented beside it has been rejected each time.
+- **An agent never edits a design rule in `doc/*.typ` or `PLAN.md`; it stops and reports the conflict instead; the main
+  thread diffs `doc/` and `PLAN.md` of every branch before merging, and a change that loosens a rule needs his approval** —
+  because an agent that hits a hard step rewrites the rule to match what it built (3f55333 turned "the generated theorem
+  carries the calc" into "borrow X.rel"), and a green build then hides the design change.
 - **Write `doc/` notes in Chinese as `.zh.typ` styled after the architecture doc, compiled to PDF** — because he reads
   them in Chinese; code, identifiers, comments and commits stay English.
 - **Notation follows freyd's** — `R ≫ S` is first `R` then `S`; operators take parentheses (`F(R)`); a named converse
