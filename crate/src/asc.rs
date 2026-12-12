@@ -73,6 +73,13 @@ impl<'a> Key<'a> {
         if self.linear() { (self.code(self.lo as u64), self.code(self.hi as u64)) }
         else { (0, if self.w == 8 { !0 } else { (1 << (8 * self.w)) - 1 }) }
     }
+    /// The one code rows `at .. at + nb` (`nb > 0`) hold, where they lie in one block whose width byte is 0: no
+    /// residual and no null flag, every word its base.
+    pub(crate) fn konst(&self, at: usize, nb: usize) -> Option<u64> {
+        let m = &self.c.meta;
+        let b = at >> m.lg;
+        (at + nb <= m.n && (at + nb - 1) >> m.lg == b && m.width[b] == 0).then(|| self.code(m.base[b] as u64))
+    }
     /// The codes of rows `at .. at + out.len()`, the blocks they cross decoded into `buf` one at a time (S).
     pub(crate) fn codes(&self, at: usize, out: &mut [u64], buf: &mut [u64]) { words(&self.c, at, out, buf, |v| self.code(v)) }
 }
@@ -389,6 +396,15 @@ fn gather<T: pod::Pod + Send>(run: Runner, what: &str, m: usize, f: impl Fn(usiz
 mod tests {
     use super::*;
     use crate::ffi::Sink;
+    // a column block size other than the walker's: rows that cross two of its blocks are not one constant
+    #[test] fn konst_is_one_block_of_width_0() {
+        let (base, z, off) = ([5i64, 9], [0i64; 2], [0u64; 2]);
+        for (width, second) in [([0u8, 0], Some(9)), ([0, crate::coc::NUL_FLAG], None), ([0, 1], None)] {
+            let meta = crate::coc::Meta { lg: 6, base: &base, maxv: &z, off: &off, bsum: &z, width: &width, step: 1, n: 100, nblk: 2, mblk: 2 };
+            let k = Key::new(Coc { meta, pack: &[0; 8] }, (8, false, false));
+            assert_eq!((k.konst(0, 64), k.konst(64, 36), k.konst(0, 100), k.konst(64, 64)), (Some(5), second, None, None));
+        }
+    }
     #[test] fn codes_order_as_q_does() {
         assert_eq!(ord_key(4, false, true, 5), 0x8000_0005);
         assert_eq!(ord_key(4, false, true, 0xffff_ffff), 0x7fff_ffff);

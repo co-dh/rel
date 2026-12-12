@@ -9,6 +9,7 @@ use crate::asc::{self, Col};
 use crate::pod;
 use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use crate::blocks::{Blocks, Grid};
+use crate::enc::{self, Producer};
 use crate::ffi::Sink;
 use crate::lean;
 
@@ -50,8 +51,17 @@ pub fn blocks(run: crate::c::Runner, ks: &[Col], n: usize, pos: bool) -> Result<
         }).collect();
         for b in b0..b1 {
             let (lo, nb) = g.span(b);
-            st[..nb].fill(0);
+            // a column its block metadata show constant differs from the row before at most at the block's first row, so
+            // where every column is, only that row is looked at
+            let konst = |k: &Option<Result<&asc::Key, &[u64]>>| match k { Some(Ok(k)) => k.konst(lo, nb), _ => None };
+            let m = if src.iter().all(|k| konst(k).is_some()) { 1 } else { nb };
+            st[..m].fill(0);
             for (k, l) in src.iter().zip(last.iter_mut()) {
+                if let Some(v) = konst(k) {
+                    if st[0] == 0 && lo > 0 && v != *l { st[0] = if v > *l { 1 } else { 2 } }
+                    *l = v;
+                    continue
+                }
                 let x: &[u64] = match k {
                     Some(Ok(k)) => { k.codes(lo, &mut x[..nb], &mut buf); &x[..nb] }
                     Some(Err(c)) => &c[lo..lo + nb],
@@ -64,10 +74,10 @@ pub fn blocks(run: crate::c::Runner, ks: &[Col], n: usize, pos: bool) -> Result<
                 }
                 *l = x[nb - 1];
             }
-            if let Some(j) = st[..nb].iter().position(|&s| s == 2) { bad.fetch_min(lo + j - 1, Relaxed); return }
+            if let Some(j) = st[..m].iter().position(|&s| s == 2) { bad.fetch_min(lo + j - 1, Relaxed); return }
             let w = &mut ws[(b - b0) * wb..][..nb.div_ceil(64)];
             if lo == 0 { w[0] |= 1 }
-            for (j, &s) in st[..nb].iter().enumerate() { w[j >> 6] |= ((s == 1) as u64) << (j & 63) }
+            for (j, &s) in st[..m].iter().enumerate() { w[j >> 6] |= ((s == 1) as u64) << (j & 63) }
         }
     });
     if let r @ 0..usize::MAX = bad.into_inner() { return Err(unsorted(r)) }
@@ -75,15 +85,11 @@ pub fn blocks(run: crate::c::Runner, ks: &[Col], n: usize, pos: bool) -> Result<
         let til = || Sink::new(n, 8)?.enc().answer(&Blocks::pos(n));
         return Ok((n, til()?, til()?))
     }
-    let bit = |i: usize| bits[i >> 6] >> (i & 63) & 1 == 1;
     // `at[b]`: the starts before block `b`
     let mut at = pod::zeros::<usize>("seen", "the blocks' start counts", g.nblk() + 1)?;
     for b in 0..g.nblk() { at[b + 1] = at[b] + bits[b * wb..(b * wb + wb).min(bits.len())].iter().map(|w| w.count_ones() as usize).sum::<usize>() }
     let k = at[g.nblk()];
-    let go = Sink::new(n, 8)?.enc().answer(&|o: &mut [i64], i0: usize| {
-        let mut c = at[i0 / blk] + (i0 / blk * blk..i0).filter(|&i| bit(i)).count();
-        for (j, x) in o.iter_mut().enumerate() { c += bit(i0 + j) as usize; *x = c as i64 - 1 }
-    });
+    let go = Sink::new(n, 8)?.enc().answer(&Groups { bits: &bits, at: &at, blk });
     // answer position `p` lies in the first row block whose `at` passes it
     let fo = Sink::new(k, 8)?.enc().answer(&|o: &mut [i64], p0: usize| {
         let (mut b, mut i) = (at.partition_point(|&a| a <= p0) - 1, 0usize);
@@ -100,6 +106,25 @@ pub fn blocks(run: crate::c::Runner, ks: &[Col], n: usize, pos: bool) -> Result<
         }
     });
     Ok((k, go?, fo?))
+}
+
+/// The group column off the run starts' `bits` and the starts before each block `at`. A block with no start past its
+/// first row is one group, written from `at` alone.
+struct Groups<'a> { bits: &'a [u64], at: &'a [usize], blk: usize }
+impl Groups<'_> {
+    fn bit(&self, i: usize) -> usize { (self.bits[i >> 6] >> (i & 63) & 1) as usize }
+}
+impl Producer for Groups<'_> {
+    fn block<'s>(&'s self, _: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
+        enc::filled(|o: &mut [i64], i0: usize| {
+            let mut c = self.at[i0 / self.blk] + (i0 / self.blk * self.blk..i0).map(|i| self.bit(i)).sum::<usize>();
+            for (j, x) in o.iter_mut().enumerate() { c += self.bit(i0 + j); *x = c as i64 - 1 }
+        }, lo, nb, w, buf)
+    }
+    fn konst(&self, b: usize) -> Option<i64> {
+        let first = self.bit(b * self.blk);
+        (self.at[b + 1] - self.at[b] == first).then(|| (self.at[b] + first) as i64 - 1)
+    }
 }
 
 #[cfg(test)]
@@ -123,5 +148,53 @@ mod tests {
         let mut bad = ks.clone();
         (bad[5000], bad[2500]) = (0, 0);
         assert_eq!(run(&bad), Err(unsorted(2499)));
+    }
+
+    // `blocks` on the key columns `ks` (and a `pos` column after them where `til`), against the row-by-row answer
+    fn row_by_row(ks: &[Vec<u64>], til: bool) {
+        let n = ks[0].len();
+        let row = |i: usize| ks.iter().map(|k| k[i]).collect::<Vec<_>>();
+        let words: Vec<_> = ks.iter().map(|k| enc_words(k)).collect();        let mut cols: Vec<Col> = words.iter().map(|[m, p]| {
+            let c = coc::view(m, p, n).unwrap_or_else(|e| panic!("test column does not view: {e}"));
+            Col::Atom(asc::Key::new(c, asc::order(4).expect("test: i64 order")))
+        }).collect();
+        let run = |cols: &[Col], pos| blocks(crate::c::pool(), cols, n, pos).map(|(k, g, f)| (k, parts(&g), parts(&f)));
+        // `ffi/seen.rs` passes the keys before a `pos` column with `pos` set; the column itself splits every row too
+        let ffi = til.then(|| run(&cols, true));
+        if til { cols.push(Col::Pos) }
+        let got = run(&cols, false);
+        let want = match (1..n).find(|&i| row(i) < row(i - 1)) {
+            Some(i) => Err(unsorted(i - 1)),
+            None => {
+                let first: Vec<u64> = (0..n).filter(|&i| til || i == 0 || row(i) != row(i - 1)).map(|i| i as u64).collect();
+                let g: Vec<u64> = (0..n).map(|i| first.partition_point(|&s| s <= i as u64) as u64 - 1).collect();
+                Ok((first.len(), enc_words(&g), enc_words(&first)))
+            }
+        };
+        assert_eq!(got, want, "n {n}, {} columns, til {til}", ks.len());
+        if let Some(ffi) = ffi { assert_eq!(ffi, want, "n {n}, pos set") }
+    }
+
+    // constant (width 0) blocks: equal to the row before, above it, below it (the error), first, at a slice start, before
+    // a partial last block, beside a column that is not constant and under a second key that falls where the first rises
+    #[test] fn constant_blocks() {
+        let col = |n: usize, f: &dyn Fn(usize) -> usize| (0..n).map(|i| f(i) as u64).collect::<Vec<_>>();
+        let n = 10 * 1024 + 100;
+        for f in [&|i| i / 5000 * 3 as usize, &|i| i / 1024 * 7, &|i| i / 2048, &|_| 4, &|i| (i + 1) / 1024, &|i| (i + 1023) / 1024] as [&dyn Fn(usize) -> usize; 6] {
+            for n in [n, 3 * 1024 + 1, 1024, 700] { row_by_row(&[col(n, f)], false) }
+        }
+        let fall = col(n, &|i| if i / 1024 == 4 { 1 } else { i / 1024 + 2 });
+        // the constant path is taken on width-0 blocks: every whole block of `fall`, the descending one among them
+        let [m, p] = enc_words(&fall);
+        assert!(coc::view(&m, &p, n).is_ok_and(|c| c.meta.width[..10].iter().all(|&w| w == 0)));
+        row_by_row(&[fall.clone()], false);
+        let mut early = fall;
+        early[2500] = 0;
+        row_by_row(&[early], false);
+        let k1 = col(n, &|i| i / 4096);
+        row_by_row(&[k1.clone(), col(n, &|i| i % 4096 / 1024)], false);
+        row_by_row(&[k1.clone(), col(n, &|i| i % 4096 / 3)], false);
+        row_by_row(&[col(n, &|_| 1), col(n, &|i| 9 - (i / 1024).min(9))], false);
+        row_by_row(&[k1], true);
     }
 }
