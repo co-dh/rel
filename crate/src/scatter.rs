@@ -119,6 +119,10 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
                 let es: &[u64] = if fails { rows(e, lo, nb, pod::bytes_mut(be.uninit(sc))) } else { &[] };
                 let is = rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc)));
                 if k == c * kc { ends[2 * c].store(is[0], Relaxed) }
+                if !fails && is.iter().fold(0u64, |m, &i| m.max(i)) < n as u64 {
+                    for &i in is { (asc, prev) = (asc && prev <= i, i); p[(i >> lg) as usize + 1] += 1 }
+                    continue
+                }
                 for (j, &i) in is.iter().enumerate() {
                     if i >= n as u64 || fails && op_eval(op, 0, es[j]).is_err() { err.fetch_min(lo + j, Relaxed); break 'rows }
                     (asc, prev) = (asc && prev <= i, i);
@@ -212,7 +216,8 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
         o.fill(fill as i64);
         let b = i0 >> lg;
         for (pr, &(v, p)) in pre.chunks_exact(w1).zip(&parts) {
-            for j in pr[b] as usize..pr[b + 1] as usize { let c = &mut o[p[j] as usize]; *c = op_word(op, *c as u64, v[j]) as i64 }
+            let r = pr[b] as usize..pr[b + 1] as usize;
+            if op == LAST { for j in r { o[p[j] as usize] = v[j] as i64 } } else { for j in r { let c = &mut o[p[j] as usize]; *c = op_word(op, *c as u64, v[j]) as i64 } }
         }
     }, false, on.as_deref().unwrap_or(&[]))?.expect("qlean scatter: a write with no size test has an answer"))
 }
@@ -365,6 +370,50 @@ mod tests {
                 es[zero] = 0;
                 for op in [LAST, DIV] { assert_eq!(run(op, &is, &es, n, 5), Err(words(op, &is, &es, n, 5).unwrap_err()), "op {op} bad {bad}") }
             }
+        }
+    }
+    // pass 1's counting loop (no failing op, every index below `n`) and the final `last` loop write what `words` writes:
+    // empty input, `n = 0`, one block and several, repeated indices (the last write wins), the greatest index at `n - 1`
+    // (counted) and at `n` (an error naming its row, first or last row of a block, first or later block), ops other than `last`
+    #[test] fn counting_and_last_loops_are_words() {
+        let un = |m: usize, n: usize| (0..m as u64).map(|k| k * 7919 % n as u64).collect::<Vec<_>>();
+        let es = |m: usize| (0..m as u64).map(|k| if k % 997 == 5 { 0 } else { k + 1 }).collect::<Vec<_>>();
+        for (m, n) in [(0usize, 0usize), (0, 5), (1, 1), (100, 10), (1024, 700), (1025, 1025), (5000, 3000), (3000, 5000)] {
+            let is = if n == 0 { vec![] } else { un(m, n) };
+            for op in [LAST, 0, DIV] { assert_eq!(run(op, &is, &es(m), n, 7), words(op, &is, &es(m), n, 7).map(|w| enc(&w)), "m {m} n {n} op {op}") }
+        }
+        // the answer's `i`th cell is the last row writing it, and one index at `n` is the error in every position
+        assert_eq!(run(LAST, &[3, 3, 3], &[1, 2, 3], 4, 0), words(LAST, &[3, 3, 3], &[1, 2, 3], 4, 0).map(|w| enc(&w)));
+        assert_eq!(run(LAST, &[0, 0, 0], &[1, 2, 3], 0, 0), Err("scatter: index 0 at row 0 is not below n = 0".into()));
+        let (m, n) = (5000usize, 3000usize);
+        for bad in [0usize, 1023, 1024, 2047, 2048, 4999] {
+            for past in [n as u64, n as u64 + 1, u64::MAX >> 1] {
+                let mut is = un(m, n);
+                is[bad] = past;
+                for op in [LAST, 0, DIV] { assert_eq!(run(op, &is, &es(m), n, 7), Err(words(op, &is, &es(m), n, 7).unwrap_err()), "bad {bad} past {past} op {op}") }
+            }
+        }
+    }
+    // a null of `e` is moved as a value under `last`: the answer's values and null bits are the rows' in row order, on an index
+    // that ascends (pass 1's count, then the ascending write) and on one that does not (the grouped write)
+    #[test] fn nullable_last_is_words() {
+        let (m, n) = (5000usize, 3000usize);
+        let es: Vec<u64> = (0..m as u64).map(|k| k + 1).collect();
+        let is_nul = |k: usize| k % 3 == 1;
+        let en: Vec<u8> = (0..m.div_ceil(8)).map(|b| (0..8).fold(0u8, |a, j| a | ((b * 8 + j < m && is_nul(b * 8 + j)) as u8) << j)).collect();
+        for is in [(0..m as u64).map(|k| k * 3 / 5).collect::<Vec<_>>(), (0..m as u64).map(|k| k * 7919 % n as u64).collect()] {
+            let (mut w, mut on) = (vec![0u64; n], vec![0u8; n.div_ceil(8)]);
+            for (k, (&i, &x)) in is.iter().zip(&es).enumerate() {
+                w[i as usize] = x;
+                if is_nul(k) { on[i as usize >> 3] |= 1 << (i & 7) } else { on[i as usize >> 3] &= !(1 << (i & 7)) }
+            }
+            let want = Sink::new(n, 8).expect("test: Sink allocation").enc().write_nul(&Blocks::dense(pod::bytes(&w), 8), false, &on)
+                .expect("test: write_nul").expect("test: no size test");
+            let ([mi, pi], [me, pe]) = (enc(&is), enc(&es));
+            let ci = coc::view(&mi, &pi, m).unwrap_or_else(|e| panic!("test column does not view: {e}"));
+            let ce = coc::view(&me, &pe, m).unwrap_or_else(|e| panic!("test column does not view: {e}"));
+            let o = blocks(LAST, &Blocks::from(ci), &Blocks::from(ce), n, 0, Some(&en)).expect("nullable scatter");
+            assert_eq!(answer(&o), answer(&want));
         }
     }
     #[test] fn blocks_errors_are_words_errors() {
