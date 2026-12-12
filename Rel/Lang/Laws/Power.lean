@@ -139,20 +139,22 @@ theorem Tm.pConv_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : Lis
   show pDen (Tm.den ρ (Tm.var 0 : Tm A B))° = (Tm.den ρ (Tm.pBody (Tm.var 0 : Tm A B) (Tm.var 0)))°
   rw [Tm.pBody_den _ _ _ rfl]; exact pDen_recip _
 
-theorem Tm.pId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
-    (Tm.pCall k c cv os (Tm.id : Tm A A)).den ρ = Tm.id.den ρ := by
-  rw [Tm.pCall_den]
+/-- `P(𝟙) = 𝟙`: two sets each covering the other through `=` are equal (`set_ext`). -/
+theorem pDen_id : pDen (@Eq (Obj.El A)) = @Eq (Obj.El (.set A)) := by
   apply Core.Rel.ext
   intro s t
-  rw [pDen_iff]
-  change _ ↔ s = t
-  rw [set_ext]
+  rw [pDen_iff, set_ext]
   constructor
   · intro h b
     exact ⟨fun hb => by obtain ⟨c, hc, rfl⟩ := h.2 b hb; exact hc,
       fun hb => by obtain ⟨a, ha, rfl⟩ := h.1 b hb; exact ha⟩
   · intro h
     exact ⟨fun c hc => ⟨c, (h c).2 hc, rfl⟩, fun a ha => ⟨a, (h a).1 ha, rfl⟩⟩
+
+theorem Tm.pId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+    (Tm.pCall k c cv os (Tm.id : Tm A A)).den ρ = Tm.id.den ρ := by
+  rw [Tm.pCall_den]
+  exact pDen_id
 
 def Tm.toSet (R : Tm A (.arr B)) : Tm A (.set B) :=
   .comp R (.prim unelemsRow)

@@ -119,22 +119,26 @@ theorem Rel.liftRel_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
 
 /-! ### Relators -/
 
+universe u
+
 /-- What the hylo laws read of a relator: an object map with a monotone action on relations. The power relator `E`
     (`F(R)` totality-dependent, converse law false) has this much but is not a `Relator`; `Relator` extends it, so its
-    projection `Relator.toMonoRelator` is the one way a relator is used as one. -/
-structure MonoRelator where
-  F : Type → Type
-  map : {α β : Type} → Rel α β → Rel (F α) (F β)
-  map_mono : ∀ {α β : Type} {R S : Rel α β}, R ≤ S → map R ≤ map S
+    projection `Relator.toMonoRelator` is the one way a relator is used as one. The objects are any `O` read as types by
+    `El` (`Obj` with `Obj.El` for the power relator, whose `P(A)` depends on `A`, not only on `A.El`); left out, `El`
+    is the identity on `Type`, the type-constructor relators of B&dM. -/
+structure MonoRelator {O : Type u} (El : O → Type := by exact fun x => x) where
+  F : O → O
+  map : {α β : O} → Rel (El α) (El β) → Rel (El (F α)) (El (F β))
+  map_mono : ∀ {α β : O} {R S : Rel (El α) (El β)}, R ≤ S → map R ≤ map S
 
 attribute [gcongr] MonoRelator.map_mono
 
 /-- A relator (B&dM 5.1): an object map `F` with an action `map` on relations, `F(𝟙) = 𝟙`, `F(R)F(S) = F(RS)`,
-    `R ≤ S ⟹ F(R) ≤ F(S)` and `F(R°) = F(R)°`. -/
-structure Relator extends MonoRelator where
-  map_id : ∀ α, map (@Eq α) = @Eq (F α)
-  map_comp : ∀ {α β γ : Type} (R : Rel α β) (S : Rel β γ), map R ∘r map S = map (R ∘r S)
-  map_recip : ∀ {α β : Type} (R : Rel α β), map R° = (map R)°
+    `R ≤ S ⟹ F(R) ≤ F(S)` and `F(R°) = F(R)°`; over objects `O` read by `El` as `MonoRelator`. -/
+structure Relator {O : Type u} (El : O → Type := by exact fun x => x) extends MonoRelator El where
+  map_id : ∀ α, map (@Eq (El α)) = @Eq (El (F α))
+  map_comp : ∀ {α β γ : O} (R : Rel (El α) (El β)) (S : Rel (El β) (El γ)), map R ∘r map S = map (R ∘r S)
+  map_recip : ∀ {α β : O} (R : Rel (El α) (El β)), map R° = (map R)°
 
 namespace Relator
 

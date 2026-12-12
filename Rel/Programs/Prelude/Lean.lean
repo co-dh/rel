@@ -124,8 +124,7 @@ def cup : A.P × A.P ⟶ A.P := (elems × elems) ≫ cat ≫ setify
 /-- PPX ⟶ PX -/
 def union : A.P.P ⟶ A.P := Λ (elems ≫ ∋ ≫ elems ≫ ∋) ≫ unelems
 /-- each member of the target has an S-preimage in the source, and each of the source an S-image in the target -/
-def P (S : A ⟶ B) : A.P ⟶ B.P :=
-  (elems ≫ ∋ ≫ S) / (elems ≫ ∋) ⊓ ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))°
+def P (S : A ⟶ B) : A.P ⟶ B.P := powerRelator.map S
 
 /-- B&dM p.129 -/
 def concat : A.L.L ⟶ A.L := ⦇nil, cat⦈
@@ -242,16 +241,5 @@ theorem starFix (R : A ⟶ A) : 𝟙 ⊔ R ≫ star R = star R :=
 /-- the least prefixed point (`Core.Rel.mu_le`) -/
 theorem starLePrefixed {R X : A ⟶ A} (h : 𝟙 ⊔ R ≫ X ≤ X) : star R ≤ X :=
   calc star R ≤ X := by rel_step [star] (Core.Rel.mu_le (φ := fun X => 𝟙 ⊔ R ≫ X) h)
-
-/-! ## the power relator -/
-
-theorem pComp (R : A ⟶ B) (S : B ⟶ D) : P (R ≫ S) = P R ≫ P S :=
-  calc P (R ≫ S) = P R ≫ P S := by rel_step [P] (egliComp R S)
-
-theorem pMono {R S : A ⟶ B} (h : R ≤ S) : P R ≤ P S :=
-  calc P R ≤ P S := by rel_step [P] (egliMono h)
-
-theorem pConv (R : A ⟶ B) : P R° = (P R)° :=
-  calc P R° = (P R)° := by rel_step [P] (egliConv R)
 
 end Rel.Prelude

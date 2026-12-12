@@ -1809,7 +1809,7 @@ def elReduce (e : Lean.Expr) : MetaM Lean.Expr := Meta.transform e (post := fun 
 def normRelTy (e : Lean.Expr) : MetaM Lean.Expr := do
   let e ← elReduce e
   Meta.transform e (post := fun s => do
-    if s.isAppOfArity `Rel.Core.MonoRelator.F 2 && !s.hasMVar then
+    if s.isAppOfArity `Rel.Core.MonoRelator.F 4 && !s.hasMVar then
       let s' ← Meta.whnfD s
       return if s' == s then .done s else .visit s'
     return .continue)
@@ -1888,21 +1888,23 @@ def genRel (ρ : Lean.Expr) (m : DenMemo) (c : Name) (atoms : List Lean.Expr) (b
     | some (.ctorInfo v) => v.induct == ``Rel.Lang.Tm || v.induct == ``Rel.Lang.Prim
     | _ => false
   unless left.isEmpty do return some s!"den: syntax stays: {left.toList.eraseDups.take 8}"
-  -- a relator's map `F.map R` alone: `c.rel` is `F.map` itself, over any types, so its functor laws are `F`'s
-  let relator := match e, rs with
-    | .app (.app (.app (.app (.const `Rel.Core.MonoRelator.map _) mr) _) _) R', #[R] => match mr with
-      | .app (.const `Rel.Core.Relator.toMonoRelator _) F => if R' == R && !F.hasFVar then some (mr, F) else none
+  -- a relator's map `F.map R` alone, `F` over types (`O = Type`): `c.rel` is `F.map` itself, over any types, so
+  -- its functor laws are `F`'s
+  let relator := match e.getAppFn, e.getAppArgs, rs with
+    | .const `Rel.Core.MonoRelator.map us, #[O, El, mr, _, _, R'], #[R] => match mr with
+      | .app (.app (.app (.const `Rel.Core.Relator.toMonoRelator _) _) _) F =>
+        if R' == R && !F.hasFVar && O == mkSort Level.one then some (us, O, El, mr, F) else none
       | _ => none
-    | _, _ => none
+    | _, _, _ => none
   let rhs ← match relator with
-    | some (mr, F) => do
+    | some (us, O, El, mr, F) => do
       let ty := mkSort Level.one
       Meta.withLocalDecl `α .implicit ty fun α => Meta.withLocalDecl `β .implicit ty fun β => do
       Meta.withLocalDeclD `S (← Meta.mkAppM `Rel #[α, β]) fun S => do
-        let v ← Meta.mkLambdaFVars #[α, β, S] (mkApp4 (mkConst `Rel.Core.MonoRelator.map) mr α β S)
+        let v ← Meta.mkLambdaFVars #[α, β, S] (mkAppN (mkConst `Rel.Core.MonoRelator.map us) #[O, El, mr, α, β, S])
         -- typed at `F`'s object map reduced (`List α`, not `listRelator.F α`), the type a Lean term beside it has, so
         -- `simp`/`rw` (reducible) meet one type in `N inl ≫ graph zip`
-        let Fo (t : Lean.Expr) := Meta.whnfD (mkApp2 (mkConst `Rel.Core.MonoRelator.F) mr t)
+        let Fo (t : Lean.Expr) := Meta.whnfD (mkAppN (mkConst `Rel.Core.MonoRelator.F us) #[O, El, mr, t])
         let ty ← Meta.mkForallFVars #[α, β, S] (← Meta.mkAppM `Rel #[← Fo α, ← Fo β])
         addRelDef relC v .abbrev (some ty)
         setReducibilityStatus relC .reducible
