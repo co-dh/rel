@@ -9,8 +9,10 @@ up to the commit that removed it).
 Design: `doc/calc-lean.zh.typ`. Measured basis: `/data/tmp/CALC-LEAN/results.md` §11–§13; `L3.lean`, `L4.lean`.
 Every piece goes to opus.
 
-A rel_program theorem is a Lean theorem stated over `Core.Rel` (the `d.rel` names), proved by any Lean proof. The
-program reaches the run path only through each definition's `d.den : ⟦d⟧ρ = d.rel …`; there is no per-theorem link.
+A rel_program theorem is a Lean `calc` over `Core.Rel` (the `d.rel` names) whose every step cites one `@[rel]` law or
+`rel_step`s a definition (`doc/rel-lean-subset.zh.typ` §6); a base law the calc needs is `@[rel law]` in a Laws module,
+proved by any Lean proof, never declared in a program module. `@[rel den]` rows are migration leaves and only shrink.
+The program reaches the run path only through each definition's `d.den : ⟦d⟧ρ = d.rel …`; there is no per-theorem link.
 So a migrated program can cite only migrated theorems, and the migration follows the import graph of `Rel/Programs`.
 
 | id | piece                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | needs  |
