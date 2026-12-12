@@ -49,40 +49,30 @@ def length (N : Obj.long ⟶ Obj.long) : A.L ⟶ Obj.long := ⦇{((), 0)}, π₁
 /-- the sum of a list: the fold from 0 adding each element -/
 def sum : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈
 
--- the order of any object (O2): `Obj.lt`, the sorted pair `Λ(π₁ ∪ π₂)` starting with `x`
-/-- the pairs in order: the sorted pair starts with x, x ≠ y -/
-def lt : A × A ⟶ A × A := dom (Λ (π₁ ⊔ π₂) ≫ «at» 0 ⊓ π₁) - dom (π₁ ⊓ π₂)
-/-- the pairs in order or equal -/
-def le : A × A ⟶ A × A := lt ⊔ dom (π₁ ⊓ π₂)
-
-/-- `≥`, the named converse of ≤ -/
-def geq (U : A ⟶ A) : A ⟶ A := (leq U)°
-/-- `>`, the named converse of < -/
-def gt (U : A ⟶ A) : A ⟶ A := («<» U)°
+-- the order of any object is Lean's `<` `≤` `>` `≥` on `A.El` (`Obj.instLinearOrder`, `Obj.lt`): the pairs in order are
+-- `cor (· < ·)`, in order or equal `cor (· ≤ ·)`; implication `R ⇨ S` is Mathlib's `himp` on `A ⟶ B`
 /-- `≠`, inequality: the complement of equality, 𝟙 -/
 def ne : A ⟶ A := (𝟙 : A ⟶ A)ᶜ
-/-- `R ⇒ S`, implication -/
-def imp (R S : A ⟶ B) : A ⟶ B := Rᶜ ⊔ S
 /-- `R ⊕ S`, the sum of relations, A+B ⟶ C+D -/
 def oplus (R : A ⟶ B) (S : C ⟶ D) : A + C ⟶ B + D := [R ≫ inl, S ≫ inr]
 /-- `R + S`, the sum of two values -/
 def add (R S : A ⟶ B) : A ⟶ B := ⟨R, S⟩ ≫ plus
 /-- the pairs of S, as a coreflexive -/
 def cor (S : A ⟶ B) : A × B ⟶ A × B := dom (π₁ ≫ S ⊓ π₂)
-/-- y ↦ (x,z) with x R y and y R z: mid(<) is x<y<z -/
-def mid (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
+/-- y ↦ (x,z) with x R y and y R z: In(<) is x<y<z -/
+def In (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
 /-- the Q-extreme: an element with no partner outside Q ∪ 𝟙 -/
 def est (Q : B ⟶ B) : B.L ⟶ B := ∋ - ⟨∋, ∋⟩ ≫ (𝟙 - cor (Q ⊔ 𝟙)) ≫ π₁
 /-- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it -/
-def asc (U : B ⟶ B) (N : Obj.long ⟶ Obj.long) (P : B ⟶ B) : Obj.long ⟶ B :=
-  (dom P ≫ Λ (gt U ≫ dom P) ≫ length N)°
+def asc (N : Obj.long ⟶ Obj.long) (P : B ⟶ B) : Obj.long ⟶ B :=
+  (dom P ≫ Λ ((· > ·) ≫ dom P) ≫ length N)°
 /-- q's iasc: j ↦ the position of c's j-th smallest, ties by position -/
-def iasc (U : A ⟶ A) (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) : Obj.long ⟶ Obj.long :=
-  asc (U × N) N (ran ⟨c, 𝟙⟩) ≫ π₂
+def iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) : Obj.long ⟶ Obj.long :=
+  asc N (ran ⟨c, 𝟙⟩) ≫ π₂
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/
-def rank (U : B ⟶ B) (N : Obj.long ⟶ Obj.long) (D : A ⟶ B) : A ⟶ Obj.long := D ≫ (asc U N (ran D))°
+def rank (N : Obj.long ⟶ Obj.long) (D : A ⟶ B) : A ⟶ Obj.long := D ≫ (asc N (ran D))°
 
 -- The list functions of B&dM written as their definitions (diagram order); `ran(nil)` is the fold's seed [].
 

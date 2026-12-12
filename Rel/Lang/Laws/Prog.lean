@@ -9,6 +9,8 @@ open Rel Rel.Prog
 attribute [rel law] inf_comm inf_le_left inf_le_right le_sup_left le_sup_right inf_of_le_left le_antisymm
   Relation.comp_eq Relation.eq_comp Relation.comp_assoc Relation.flip_comp flip_flip inf_le_inf inf_le_inf_left
   sup_le_sup inf_idem le_rfl le_refl le_inf GaloisConnection.monotone_u
+-- the order of an object (`Rel.Lang.Obj.instLinearOrder`) and implication `⇨` are Mathlib's: `cor (· < ·)`, `R ⇨ S`
+attribute [rel law] LT.lt LE.le GT.gt GE.ge HImp.himp
 attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
   Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
