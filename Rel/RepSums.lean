@@ -433,6 +433,17 @@ theorem ordAt_int {t : QAtomicType} (h : t.intOrd = true) : OrdAt t :=
       · exact Int.le_of_lt e
       · exact Int.le_refl _⟩
 
+/-- **An atom's key order is its carrier's `<`** at every atomic type: an integer-stored one through `num`
+(`num_order`), `f32 f64 sym` by definition (their carriers are ordered by the key), `u1` and `general` by cases. -/
+theorem _root_.Rel.Obj.lt_atom (t : QAtomicType) (x y : Dep.Carrier t) : (Obj.atom t).lt x y ↔ x < y := by
+  cases t
+  case general => cases x; cases y; exact iff_of_false (List.lt_irrefl _) (_root_.lt_irrefl ())
+  case u1 => cases x <;> cases y <;> decide
+  case f32 | f64 | sym => exact Iff.rfl
+  all_goals refine (num_order (by decide) x y).1.trans ?_
+  all_goals simp [QAtomicType.num, Int8.lt_iff_toInt_lt, Int16.lt_iff_toInt_lt, Int32.lt_iff_toInt_lt,
+    Int64.lt_iff_toInt_lt, UInt8.lt_iff_toNat_lt]
+
 -- floats are left out: `Obj.lt` orders bits by totalOrder (`-0.0 < 0.0`, NaN last) and `ltAt` is IEEE's (neither holds)
 /-- **The row `lt` is the definition `Tm.ltDef`** at every integer-stored atom (`ordDen` is the row's meaning,
     `Tab.cmpPairs` its code, `Tab.cmpPairs_holds`): `ltAt t` is `Obj.lt` there (`ordAt_int`). -/

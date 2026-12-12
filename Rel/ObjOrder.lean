@@ -151,6 +151,27 @@ theorem Obj.lt_inl (a b : Obj) (x y : a.El) : (Obj.sum a b).lt (.inl x) (.inl y)
 theorem Obj.lt_inr (a b : Obj) (x y : b.El) : (Obj.sum a b).lt (.inr x) (.inr y) ↔ b.lt x y := by
   show 1 :: b.key x < 1 :: b.key y ↔ _; simp [Obj.lt]
 
+/-- **A sum is ordered as Mathlib's `Sum.Lex`**: every `inl` before every `inr`, each side by its own order. -/
+theorem Obj.lt_sum_lex (a b : Obj) : (Obj.sum a b).lt = Sum.Lex a.lt b.lt := by
+  funext x y; apply propext
+  match x, y with
+  | .inl x, .inl y => exact (Obj.lt_inl a b x y).trans Sum.lex_inl_inl.symm
+  | .inr x, .inr y => exact (Obj.lt_inr a b x y).trans Sum.lex_inr_inr.symm
+  | .inl _, .inr _ => exact iff_of_true (List.cons_lt_cons_iff.2 (.inl Nat.zero_lt_one)) (.sep _ _)
+  | .inr _, .inl _ => exact iff_of_false (Obj.lt_asymm _ (List.cons_lt_cons_iff.2 (.inl Nat.zero_lt_one))) Sum.lex_inr_inl
+
+/-- **Every atom's carrier is ordered**, by its own order at a written type (the instance each case names), so an
+atom variable's `<` is the one `Obj.lt_atom` ties to the key order. -/
+instance Dep.Carrier.instLinearOrder : (t : QAtomicType) → LinearOrder (Carrier t)
+  | .general => inferInstanceAs (LinearOrder Unit) | .u1 => inferInstanceAs (LinearOrder Bool)
+  | .u8 | .char => inferInstanceAs (LinearOrder UInt8) | .i16 => inferInstanceAs (LinearOrder Int16)
+  | .i32 | .date => inferInstanceAs (LinearOrder Int32) | .i8 => inferInstanceAs (LinearOrder Int8)
+  | .i64 | .datetime => inferInstanceAs (LinearOrder Int64) | .f32 => inferInstanceAs (LinearOrder F32Bits)
+  | .f64 => inferInstanceAs (LinearOrder F64Bits) | .sym => inferInstanceAs (LinearOrder SymId)
+
+example : (inferInstance : LT (Carrier .i64)) = (Carrier.instLinearOrder .i64).toLT := by
+  with_reducible_and_instances rfl
+
 /-- **An array**, lexicographically: the empty array first, a proper prefix before what extends it. -/
 theorem Obj.lt_nil_cons (b : Obj) (y : b.El) (ys : List b.El) : (Obj.arr b).lt ([] : List b.El) (y :: ys) :=
   List.cons_lt_cons_iff.2 (.inl Nat.zero_lt_one)

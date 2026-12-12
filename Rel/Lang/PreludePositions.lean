@@ -83,7 +83,7 @@ theorem positionsL_sorted {α : Type} (p : α → Bool) (xs : List α) (hx : xs.
   intro a b ha hb hab
   have ha' := List.mem_range.1 (List.mem_filter.1 ha).1
   have hb' := List.mem_range.1 (List.mem_filter.1 hb).1
-  rw [Table.Obj.lt_long, Int64.lt_iff_toInt_lt, Int64.toInt_ofNat_of_lt (by omega), Int64.toInt_ofNat_of_lt (by omega)]
+  rw [Obj.lt_atom .i64, Int64.lt_iff_toInt_lt, Int64.toInt_ofNat_of_lt (by omega), Int64.toInt_ofNat_of_lt (by omega)]
   omega
 
 theorem Prim.den_positions {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :

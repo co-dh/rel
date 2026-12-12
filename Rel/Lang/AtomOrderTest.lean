@@ -1,5 +1,6 @@
 import Rel.Lang.Den
 import Rel.ObjOrder
+import Rel.Lang.Laws.Elems
 
 /-! The two orders on a float atom, checked at `-0.0` (the word `2^63`) and `+0.0` (the word `0`), design
 §3.5 / batch B5's unverified items. IEEE's comparisons (`Op.flt`, `Op.fle`) are `Float` operations, opaque to the
@@ -22,5 +23,9 @@ example : (0x8000000000000000 : UInt64) ≠ 0 := by decide
 
 /-- q's `asc` order puts `-0.0` first. -/
 example : Obj.lt (.atom .f64) (0x8000000000000000 : UInt64) (0 : UInt64) := by decide
+
+/-- An object's order is lexicographic (`Obj.lt_prod_lex`): `(1,5) < (2,0)` at `long × long` through
+`Obj.instLinearOrder`, where the componentwise order of `Int64 × Int64` has no such pair. -/
+example : @LT.lt _ (Obj.instLinearOrder (.prod .long .long)).toLT ((1 : Int64), (5 : Int64)) (2, 0) := by decide
 
 end Rel.Lang
