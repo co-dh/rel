@@ -1,6 +1,7 @@
 module
 
 public import Rel.RepPack
+public import Rel.KernelSpec.KJoin1
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -350,13 +351,6 @@ theorem compFrom_wf {bound : Nat} {R : Tab A B} {S : Tab B C} {x : USize × Enc 
   okSplit
   all_goals first | exact compExpand_wf h hR hS | exact compBlocks_wf h hR hS
 
-/-- **`R ≫ S` keeps `Tab.WF`** (`compOne_wf`, `compFrom_wf`). -/
-theorem comp_wf {R : Tab A B} {S : Tab B C} {t : Tab A C} (h : R.comp S = .ok t) (hR : R.WF) (hS : S.WF) :
-    t.WF := by
-  simp only [Tab.comp, Tab.compWith, bind, Except.bind] at h
-  okSplit
-  all_goals first | exact compOne_wf h hR hS | exact compFrom_wf h hR hS
-
 /-- **`R.compWith bound S` is `canon` of a table denoting `R ≫ S`**, at every `bound`; `Tab.comp` is `bound =
 blockRows`. -/
 theorem compFrom_canon {bound : Nat} {R : Tab A B} {S : Tab B C}
@@ -373,14 +367,77 @@ theorem compFrom_canon {bound : Nat} {R : Tab A B} {S : Tab B C}
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨nb, bid⟩, -, h⟩ := h; try dsimp only at h
     exact compBlocks_canon hx hes hpk h hR hS
 
+/-- **`R.comp1 S` is `canon` of a table denoting `R ≫ S`** where it answers: row `t` pairs `R` row `iR[t]` with `S` row
+`iS[t]`, whose middle values are equal (`raw_kjoin1`, `ValsB.row_of_codes`), and every meeting pair is a row
+(`ValsB.codes_of_row`). -/
+theorem comp1_canon {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : comp1 R S = .ok (some T)) (hR : R.WF)
+    (hS : S.WF) :
+    ∃ U : Tab A C, U.canon = .ok T ∧ U.WF ∧ ∀ a c, U.Holds a c ↔ ∃ b, R.Holds a b ∧ S.Holds b c := by
+  simp only [comp1, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨N, hN, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨es, hes, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
+  rcases o with _ | ⟨k, iR, iS⟩
+  · simp [pure, Except.pure] at h
+  dsimp only at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨X, hX, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨T', hT', h⟩ := h
+  simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h; subst h
+  have hNn := catRows_ok hN
+  have hzw := Vals.concat_wf hNn hz hR.2 hS.1
+  obtain ⟨⟨cs, hcs⟩, hnN, hk, hrow, -, hall⟩ := raw_kjoin1 ho
+  have h64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hNU := N.toNat_lt_size
+  have hkU : k.toUSize.toNat = k := USize.toNat_ofNat_of_lt' (by omega)
+  refine ⟨_, hT', ⟨Vals.gather_wf hX hR.1, Vals.gather_wf hY hS.2⟩, fun a c => ?_⟩
+  have zR : ∀ i (hi : i < R.n.toNat), z.row ⟨i, by omega⟩ = R.val.row ⟨i, hi⟩ := fun i hi => by
+    rw [ValsB.concat_row hNn R.val S.key hz hR.2 hS.1 _ (by split <;> trivial), dif_pos hi]
+  have zS : ∀ j (hj : j < S.n.toNat), z.row ⟨R.n.toNat + j, by omega⟩ = S.key.row ⟨j, hj⟩ := fun j hj => by
+    rw [ValsB.concat_row hNn R.val S.key hz hR.2 hS.1 _ (by split <;> trivial), dif_neg (by simp)]
+    simp only [Nat.add_sub_cancel_left]
+  unfold Tab.Holds
+  constructor
+  · rintro ⟨t, ha, hc⟩
+    obtain ⟨i, j, hi, hj, wR, wS, e⟩ := hrow t.1 (by have := t.2; dsimp only at this; omega)
+    obtain ⟨⟨i', hi'n⟩, hi', hXi⟩ := ValsB.gather_row R.key hX t
+    obtain ⟨⟨j', hj'n⟩, hj', hYj⟩ := ValsB.gather_row S.val hY t
+    rw [wR, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at hi'
+    rw [wS, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at hj'
+    dsimp only at hi' hj'; subst hi' hj'
+    have ez := ValsB.row_of_codes z _ hzw hes hcs ⟨i, by omega⟩ ⟨R.n.toNat + j, by omega⟩ trivial trivial e
+    refine ⟨R.val.row ⟨i, hi'n⟩, ⟨⟨i, hi'n⟩, hXi.symm.trans ha, rfl⟩, ⟨⟨j, hj'n⟩, ?_, hYj.symm.trans hc⟩⟩
+    rw [← zS j hj'n, ← zR i hi'n]; exact ez.symm
+  · rintro ⟨b, ⟨i, hia, hib⟩, ⟨j, hjb, hjc⟩⟩
+    have e := ValsB.codes_of_row z _ hzw hes hcs ⟨i.1, by omega⟩ ⟨R.n.toNat + j.1, by omega⟩ trivial trivial
+      (by rw [zR i.1 i.2, zS j.1 j.2]; exact hib.trans hjb.symm)
+    obtain ⟨t, ht, wR, wS⟩ := hall i.1 i.2 j.1 (by omega) e
+    have htk : t < k.toUSize.toNat := by omega
+    obtain ⟨⟨i', hi'n⟩, hi', hXi⟩ := ValsB.gather_row R.key hX ⟨t, htk⟩
+    obtain ⟨⟨j', hj'n⟩, hj', hYj⟩ := ValsB.gather_row S.val hY ⟨t, htk⟩
+    rw [wR, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at hi'
+    rw [wS, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at hj'
+    dsimp only at hi' hj'; subst hi' hj'
+    exact ⟨⟨t, htk⟩, hXi.trans hia, hYj.trans hjc⟩
+
 theorem comp_canon {bound : Nat} {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : compWith bound R S = .ok T)
     (hR : R.WF) (hS : S.WF) :
     ∃ U : Tab A C, U.canon = .ok T ∧ U.WF ∧ ∀ a c, U.Holds a c ↔ ∃ b, R.Holds a b ∧ S.Holds b c := by
   unfold compWith at h
-  split at h
-  · exact compOne_canon h hR hS
-  · simp only [bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨x, hx, h⟩ := h
-    exact compFrom_canon hx h hR hS
+  simp only [bind] at h; rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
+  rcases o with _ | T'
+  · dsimp only at h
+    split at h
+    · exact compOne_canon h hR hS
+    · rw [Except.bind_eq_ok'] at h; obtain ⟨x, hx, h⟩ := h
+      exact compFrom_canon hx h hR hS
+  · simp only [pure, Except.pure, Except.ok.injEq] at h; subst h; exact comp1_canon ho hR hS
+
+/-- **`R ≫ S` keeps `Tab.WF`**: it is `canon` of a well-formed table (`comp_canon`). -/
+theorem comp_wf {R : Tab A B} {S : Tab B C} {t : Tab A C} (h : R.comp S = .ok t) (hR : R.WF) (hS : S.WF) :
+    t.WF := by
+  obtain ⟨U, hU, hUw, -⟩ := comp_canon h hR hS; exact canon_wf hU hUw
 
 /-- **`R.comp S` denotes `R ≫ S`** (`Rep.rep_comp`'s statement, pointwise). -/
 theorem comp_holds {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : R.comp S = .ok T) (hR : R.WF) (hS : S.WF)

@@ -677,6 +677,15 @@ theorem Tab.toList_eq_of_lt {X Y : Tab A C} (hH : X.Holds = Y.Holds)
     simp only [Tab.toList, List.getElem_ofFn]; exact hT ⟨i, hi⟩ ⟨j, hj⟩ hij
   exact lt_sorted_unique (B := .prod A C) (pw X hX) (pw Y hY) fun p => by rw [mem, mem, hH]
 
+/-- **`comp1` is `compOne`, row for row**: both are `canon` of a table denoting `R ≫ S` (`comp1_canon`,
+`compOne_canon`), so both list it strictly ascending in `Obj.lt` (`canon_lt`). -/
+theorem Tab.comp1_eq {R : Tab A B} {S : Tab B C} {X Y : Tab A C} (h : Tab.comp1 R S = .ok (some X))
+    (h' : R.compOne S = .ok Y) (hR : R.WF) (hS : S.WF) : X.toList = Y.toList := by
+  obtain ⟨U, hU, hUw, hH⟩ := Tab.comp1_canon h hR hS
+  obtain ⟨V, hV, hVw, hH'⟩ := Tab.compOne_canon h' hR hS
+  refine Tab.toList_eq_of_lt (funext fun a => funext fun c => propext ?_) (Tab.canon_lt hU hUw) (Tab.canon_lt hV hVw)
+  rw [Tab.canon_holds hU hUw, Tab.canon_holds hV hVw, hH, hH']
+
 /-- **`compBits` is `comp`, row for row** (the `#guard`s of `Rel/BitsTest.lean`, proved): both list `R ≫ S` strictly
 ascending in `Obj.lt`, `Tab.ofBits_sorted` over `Vals.code`'s numbers (`Vals.code_lt`) one side, `canon` the other. -/
 theorem Tab.compBits_eq {R : Tab A B} {S : Tab B C} {X Y : Tab A C} (h : Tab.compBits R S = .ok X)
@@ -1103,6 +1112,13 @@ theorem Tab.compSel_holds {bits : Nat} {R : Tab A B} {S : Tab B C} {X : Tab A C}
   simp only [Tab.compSel, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨e, he, h⟩ := h
   simp only [Tab.compSelM, bind] at he
+  rw [Except.bind_eq_ok'] at he; obtain ⟨o, ho, he⟩ := he
+  rcases o with _ | Y
+  rotate_left
+  · simp only [pure, Except.pure, Except.ok.injEq] at he; subst he
+    simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+    obtain ⟨U, hU, hUw, hH⟩ := Tab.comp1_canon ho hR hS; rw [Tab.canon_holds hU hUw]; exact hH a c
+  dsimp only at he
   rw [Except.bind_eq_ok'] at he; obtain ⟨x, hx, he⟩ := he
   rw [Except.bind_eq_ok'] at he; obtain ⟨T, -, he⟩ := he
   have hF : ∀ {Y : Tab A C}, Tab.compFrom Tab.blockRows R S x = .ok Y → e = .inl Y →

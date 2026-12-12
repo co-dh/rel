@@ -3,6 +3,7 @@ qlean_coc_encode
 qlean_k_asc
 qlean_k_bitrows
 qlean_k_gather
+qlean_k_join1
 qlean_k_nomin
 qlean_k_scan
 qlean_k_scatter

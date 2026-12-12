@@ -119,12 +119,14 @@ def bitsWinImpl (bits T na g w : Nat) : Bool :=
     cases h : decide (x < 2 ^ 32) <;> simp_all [Nat.shiftRight_eq_div_pow, Nat.div_eq_zero_iff]
   funext bits T na g w; simp only [bitsWin, bitsWinImpl, e]
 
-/-- **`R ≫ S`, on a bit matrix where `bitsWin` holds** (`compBits`, `Tab.compBits_holds`), else `compFrom` on the
-same `compGroups` (`Tab.comp_canon`). `T` is `compGroups`' expansion, the matrix `K` rows (`K` the middle values, as
+/-- **`R ≫ S`**: `comp1` where no two `S` rows share a middle value, so neither code is paid for; else on a bit
+matrix where `bitsWin` holds (`compBits`, `Tab.compBits_holds`), else `compFrom` on the same `compGroups`
+(`Tab.comp_canon`). `T` is `compGroups`' expansion, the matrix `K` rows (`K` the middle values, as
 `compBits`' `kb`) and `ka` rows of `kc` bits. A nonempty expansion has `ka, kc ≥ 1`, so `rowBits · T ≤ K + 1` fails
 `bitsWin` before the two codes are paid for. -/
 def compSelM (bits : Nat) (R : Tab A B) (S : Tab B C) :
     Except String (Tab A C ⊕ (USize × USize × Enc × Enc × Enc)) := do
+  if let some t ← comp1 R S then return .inl t
   let x ← compGroups R S
   let T ← compRows x
   let K := x.2.2.2.2.1.toNat

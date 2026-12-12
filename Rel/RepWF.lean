@@ -43,7 +43,8 @@ theorem compSelM_inl_wf {bits : Nat} {R : Tab A B} {S : Tab B C} {t : Tab A C}
     (h : compSelM bits R S = .ok (.inl t)) (hR : R.WF) (hS : S.WF) : t.WF := by
   simp only [Tab.compSelM, bind, Except.bind, pure, Except.pure] at h
   okSplit
-  all_goals first | (cases h; exact compFrom_wf ‹_› hR hS) | cases h
+  all_goals first | (cases h; exact compFrom_wf ‹_› hR hS) |
+    (cases h; obtain ⟨_, hU, hUw, -⟩ := comp1_canon ‹_› hR hS; exact canon_wf hU hUw) | cases h
 
 /-- **`keepBits` keeps `Tab.WF`**: rows of `T.canon` kept twice (`keep_wf`). -/
 theorem keepBits_wf {T t : Tab A C} {n m : USize} {g w : USize} {o ra rc : Enc} {x : Vals A n} {y : Vals C m}

@@ -3,6 +3,7 @@ module
 public import Rel.Run.Cols
 public import Rel.Run.SetOps
 public import Rel.Run.Pack
+public import Rel.Kernel.Join1
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -163,11 +164,25 @@ def compFrom (bound : Nat) (R : Tab A B) (S : Tab B C)
   let (nb, bid) ← compCuts bound R x es vk pk
   compBlocks R S x pk nb bid
 
-/-- **`R ≫ S` expanding at most about `bound` rows at once**: `compOne` where `R.n · S.n` is within `bound`, else
-`compFrom`. Each block is deduplicated (`canon`) before the blocks are concatenated, so the peak is a block plus the
-result, not the whole expansion. -/
-def compWith (bound : Nat) (R : Tab A B) (S : Tab B C) : Except String (Tab A C) :=
-  if R.n.toNat * S.n.toNat ≤ bound then compOne R S else compGroups R S >>= compFrom bound R S
+/-- **`R ≫ S` where no two `S` rows share a middle value** (owner approval 2026-12-12, KJOIN1): `kjoin1` over the
+middle columns of `R.val` and `S.key` concatenated pairs each `R` row with the one `S` row it meets, so both sides are
+`kgather`ed there and `canon`ed, with no `kasc`, `kseen` or expansion; `none` where two `S` rows share a middle
+value, on which `compWith` takes the general path. -/
+def comp1 (R : Tab A B) (S : Tab B C) : Except String (Option (Tab A C)) := do
+  let N ← catRows R.n S.n
+  match ← kjoin1 N R.n (← ValsB.cols (← ValsB.concat N R.val S.key)) with
+  | none => pure none
+  | some (k, iR, iS) =>
+    let T := k.toUSize
+    pure (some (← Tab.canon ⟨T, ← ValsB.gather T iR R.key, ← ValsB.gather T iS S.val⟩))
+
+/-- **`R ≫ S` expanding at most about `bound` rows at once**: `comp1` where no two `S` rows share a middle value, else
+`compOne` where `R.n · S.n` is within `bound`, else `compFrom`. Each block is deduplicated (`canon`) before the blocks
+are concatenated, so the peak is a block plus the result, not the whole expansion. -/
+def compWith (bound : Nat) (R : Tab A B) (S : Tab B C) : Except String (Tab A C) := do
+  match ← comp1 R S with
+  | some T => pure T
+  | none => if R.n.toNat * S.n.toNat ≤ bound then compOne R S else compGroups R S >>= compFrom bound R S
 
 /-- **`R ≫ S`** (first `R`, then `S`): `compWith blockRows`. -/
 def comp (R : Tab A B) (S : Tab B C) : Except String (Tab A C) := compWith blockRows R S
@@ -180,11 +195,26 @@ theorem compExpand_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)}
   repeat' (split at h <;> try (cases h; done))
   exact canon_val_foR h
 
+/-- `comp1`'s atom value column is `foR`: its last step is `canon`. -/
+theorem comp1_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)} {T : Tab A (.atom t)}
+    (h : comp1 R S = .ok (some T)) : ∃ md pk, Arr.enc T.val = .foR md pk := by
+  simp only [comp1, bind, Except.bind] at h
+  repeat' (split at h <;> try (cases h; done))
+  all_goals (cases h; exact canon_val_foR (by assumption))
+
 /-- **`R ≫ S`'s atom value column is `foR`**, never a frame's `.pos`: every exit of `compWith` is a `canon`. So the
     ids of a composition with a frame serve as a `sym` column (`Table.intern`). -/
 theorem comp_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)} {T : Tab A (.atom t)}
     (h : R.comp S = .ok T) : ∃ md pk, Arr.enc T.val = .foR md pk := by
   unfold comp compWith at h
+  simp only [bind, Except.bind] at h
+  split at h
+  · cases h
+  rename_i ho
+  split at h
+  · simp only [pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    exact comp1_val_foR ho
   split at h
   · simp only [compOne, bind, Except.bind] at h
     repeat' (split at h <;> try (cases h; done))
