@@ -47,28 +47,37 @@ pub fn flat<const W: usize>(c: &Coc, sw: u8, f: [u8; W], ix: &[i64], o: &mut [u8
 // is an eighth of a block long decodes the block once into the scratch (on the source's own grid, whatever its `lg`;
 // never zeroed, so a gather of short runs pays nothing for it), a shorter one is read through `get`.
 pub fn runs<const W: usize>(c: &Coc, f: [u8; W], ix: &[i64], o: &mut [u8]) {
-    let (sn, lg) = (c.meta.n, c.meta.lg);
+    let (sn, lg, k) = (c.meta.n, c.meta.lg, c.meta.blk() / 8);
     let mut buf = crate::pod::Scr::<u64>::new();
     let d = o.as_chunks_mut::<W>().0;
+    let one = |r: usize| {
+        if let Some(&a) = ix.get(r + GATHER_AHEAD) { c.prefetch(a as usize) }
+        let u = ix[r] as u64;
+        if u < sn as u64 { word(c.get(u as usize) as u64) } else { f }
+    };
     let mut j = 0;
     while j < ix.len() {
+        // a run of `blk/8` rows has its `blk/8`-th row in its block: while that row is elsewhere the run at `j` is shorter, and
+        // the row is read alone. This exit is rare where runs are short, so no branch depends on where a short run ends.
+        while let Some(&x) = ix.get(j + k - 1) {
+            if (ix[j] ^ x) as u64 >> lg == 0 { break }
+            d[j] = one(j);
+            j += 1;
+        }
+        if j == ix.len() { break }
         let u0 = ix[j] as u64;
         if u0 >= sn as u64 { d[j] = f; j += 1; continue }
         let (b, blo) = (u0 as usize >> lg, u0 as usize >> lg << lg);
         let mut e = j + 1;
         while e < ix.len() && ix[e] as u64 >> lg == b as u64 { e += 1 }
-        if e - j < c.meta.blk() / 8 {
-            for k in j..e {
-                if let Some(&a) = ix.get(k + GATHER_AHEAD) { c.prefetch(a as usize) }
-                let u = ix[k] as u64;
-                d[k] = if u < sn as u64 { word(c.get(u as usize) as u64) } else { f };
-            }
+        if e - j < k {
+            for r in j..e { d[r] = one(r) }
         } else {
             let s = Blocks::new(crate::blocks::Src::For(*c), sn);
             let bb = s.load_w(b, s.span(b).1, W, crate::pod::bytes_mut(buf.uninit(c.meta.blk() * W.div_ceil(8))));
-            for k in j..e {
-                let u = ix[k] as u64;
-                d[k] = if u < sn as u64 { bb[(u as usize - blo) * W..][..W].try_into().unwrap() } else { f };
+            for r in j..e {
+                let u = ix[r] as u64;
+                d[r] = if u < sn as u64 { bb[(u as usize - blo) * W..][..W].try_into().unwrap() } else { f };
             }
         }
         j = e;
@@ -154,3 +163,48 @@ macro_rules! by_wk {
 // ---- K22: structural.rs `amend_index` ----
 // ---- K23: structural.rs `fsc_*`, `fsx_check`: scatter into an encoded column ----
 // ---- A35: structural.rs, the encoder sources ----
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{coc, testutil::enc_words};
+    // The far-row test of `runs`: a row whose `blk/8`-th row is outside its block starts a run shorter than `blk/8`, so it
+    // is read alone. The bytes must be those of reading every row (a row past `n`, negative or `0N` included, is the fill 0).
+    #[test] fn runs_far_row_test_keeps_the_bytes() {
+        let n = 5000usize;
+        // blocks of unequal widths, so the column has no flat form; the last block is short
+        let es: Vec<u64> = (0..n as u64).map(|i| if (i >> 10) % 2 == 0 { i } else { i * 1_000_003 }).collect();
+        let [m, p] = enc_words(&es);
+        let ce = coc::view(&m, &p, n).unwrap_or_else(|e| panic!("test column does not view: {e}"));
+        assert_eq!(ce.one_width(), 255);
+        let (blk, k) = (ce.meta.blk() as i64, ce.meta.blk() as i64 / 8);
+        assert!(k >= 8 && (n as i64) % blk > k, "the last block holds a run of blk/8");
+        let nn = n as i64;
+        let want = |ix: &[i64]| -> Vec<u8> { ix.iter().flat_map(|&i| if (i as u64) < n as u64 { es[i as usize] } else { 0 }.to_le_bytes()).collect() };
+        let mut s = 0x2545f4914f6cdd1du64;
+        let mut rnd = move |m: i64| { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ((s >> 17) % m as u64) as i64 };
+        let mut cases: Vec<(&str, Vec<i64>)> = vec![
+            ("empty", vec![]), ("one row", vec![0]), ("short ix, k-1 rows", (0..k - 1).collect()),
+            ("exactly k rows, ix ends at the far row", (0..k).collect()),
+            ("k-1 rows then another block", (0..k - 1).chain(2 * blk..2 * blk + k).collect()),
+            ("k rows then k-1 rows of another block", (blk..blk + k).chain(3 * blk..3 * blk + k - 1).collect()),
+            ("k rows ending at the last row", (nn - k..nn).collect()),
+            ("k-1 rows ending at the last row", (nn - k + 1..nn).collect()),
+            ("far row in the block, a middle row not", { let mut v: Vec<i64> = (0..k).collect(); v[3] = 3 * blk + 5; v }),
+            ("descending run of k", (0..k).rev().collect()),
+        ];
+        for (name, far) in [("far row n + 3 in the last block's grid", nn + 3), ("far row n + 7 * blk", nn + 7 * blk), ("far row -1", -1),
+                            ("far row 0N", i64::MIN), ("far row u64::MAX", i64::MAX)] {
+            cases.push((name, (nn - k + 1..nn).chain([far]).collect()));
+            cases.push((name, (0..k - 1).chain([far]).collect()));
+        }
+        // runs of lengths around k at random blocks, ends of ix at every offset from the last run's start
+        let rows: Vec<i64> = (0..400).flat_map(|_| { let (b, l) = (rnd(nn / blk), k - 2 + rnd(5)); let lo = (b * blk + rnd(blk - l)).min(nn - l); lo..lo + l }).collect();
+        for cut in [0, 1, k as usize - 1, k as usize, rows.len() - 1, rows.len()] { cases.push(("random runs", rows[..rows.len() - cut].to_vec())) }
+        for (name, ix) in &cases {
+            let mut o = vec![0xA5u8; ix.len() * 8];
+            enc(8, &ce, 255, 0, ix, &mut o);
+            assert!(o == want(ix), "{name}: ix of {} rows", ix.len());
+        }
+    }
+}
