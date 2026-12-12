@@ -441,19 +441,31 @@ pub mod v {
             let rsh = $sub($set1($l), sh);
             let (m, bv) = ($set1(((1u64 << wu) - 1) as _), $set1($base as _));
             let (ix, ok) = pack_idx::<$lg, $r>($w);
-            let mut g = 0;
-            while g * gn < $nb {
-                let n = ($nb - g * gn).min(gn);
+            // Only the tail needs a runtime lane count. With a constant count
+            // the full groups use unmasked loads and a single store mask per block.
+            let mut pack = |g: usize, n: usize| {
                 // the lanes past `n` stay 0 once the base is taken off, as the padding bits of the last byte must
                 let v_ = _mm512_and_si512(m, $movz(((1u64 << n) - 1) as _, $sub($load($v, g * gn, n), bv)));
-                let (lo, hi) = ($sllv(v_, sh), $srlv(v_, rsh));
-                let mut o = _mm512_maskz_permutex2var_epi8(ok[0], lo, ix[0], hi);
-                for c in 1..$r { o = _mm512_or_si512(o, _mm512_maskz_permutex2var_epi8(ok[c], lo, ix[c], hi)); }
+                let lo = $sllv(v_, sh);
+                // A field starts at most seven bits into its first byte. When
+                // it fits in one lane, all live indices select the low window.
+                let o = if wu + 7 <= $l {
+                    let mut o = _mm512_maskz_permutexvar_epi8(ok[0], ix[0], lo);
+                    for c in 1..$r { o = _mm512_or_si512(o, _mm512_maskz_permutexvar_epi8(ok[c], ix[c], lo)); }
+                    o
+                } else {
+                    let hi = $srlv(v_, rsh);
+                    let mut o = _mm512_maskz_permutex2var_epi8(ok[0], lo, ix[0], hi);
+                    for c in 1..$r { o = _mm512_or_si512(o, _mm512_maskz_permutex2var_epi8(ok[c], lo, ix[c], hi)); }
+                    o
+                };
                 let bytes = (n * wu + 7) / 8;
                 // SAFETY: the mask selects the first `bytes` bytes of dst[g * gb..], inside the length asserted above
                 unsafe { _mm512_mask_storeu_epi8($dst.as_mut_ptr().wrapping_add(g * gb) as *mut i8, span(bytes as isize), o) }
-                g += 1;
-            }
+            };
+            let full = $nb / gn;
+            for g in 0..full { pack(g, gn) }
+            if $nb % gn != 0 { pack(full, $nb % gn) }
         }};
     }
     /// `res_pack`, `w < 8`: a byte takes up to four lanes (w = 3)
@@ -526,6 +538,11 @@ mod tests {
                 assert_eq!(a[..len], b[off..off + len], "w {w} nb {nb}");
                 super::res_pack(&v[at..], w, nb, &mut b[off..]);
                 assert_eq!(a[..len], b[off..off + len], "w {w} nb {nb}, long slices");
+                let base = 0x8000_0000_0000_0123;
+                let shifted: Vec<_> = v[at..at + nb].iter().map(|x| x.wrapping_add(base)).collect();
+                b[off..off + len].fill(0x5A);
+                super::res_pack_less(&shifted, base, w, nb, &mut b[off..off + len]);
+                assert_eq!(a[..len], b[off..off + len], "w {w} nb {nb}, wrapping base");
                 assert!(b[..off].iter().chain(&b[off + len..]).all(|&x| x == 0x5A), "w {w} nb {nb} wrote outside {len}");
             }
         }
