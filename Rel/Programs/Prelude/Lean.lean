@@ -5,7 +5,9 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 
-/-! # The prelude as Lean declarations, Rel by location (no attribute), written by hand (owner 12-12, no generator), standing alone: it
+rel_module
+
+/-! # The prelude as Lean declarations, a `rel_module` (no attribute), written by hand (owner 12-12, no generator), standing alone: it
     imports nothing of `rel_program prelude` (`Source.lean`). Ported programs import this module; the old prelude
     stays until the last `rel_program` is ported. A row that only restates a Mathlib law is not ported: the law joins
     by `attribute [rel law]` and callers cite the Mathlib name. -/
@@ -167,10 +169,6 @@ def sort (N : Obj.long ⟶ Obj.long) (Q : A ⟶ A) : A.L ⟶ A.L := perm ≫ ord
 def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 
 /-! ## Laws of the allegory primitives -/
-
-theorem idComm (R : A ⟶ B) : R ≫ 𝟙 = 𝟙 ≫ R :=
-  calc R ≫ 𝟙 = R := Relation.comp_eq
-    _ = 𝟙 ≫ R := Relation.eq_comp.symm
 
 theorem domLeId (R : A ⟶ B) : dom R ≤ 𝟙 :=
   calc dom R = 𝟙 ⊓ R ≫ R° := by rel_step [dom] rfl

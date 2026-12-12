@@ -23,10 +23,28 @@ error: @[rel] `Rel.Lang.TestRelAttr.offVocab`: its body uses [True], which are n
 #guard_msgs in
 @[rel] def offVocab : α → α → Prop := fun _ _ => True
 
-/-! A ported program module: `RelAttr` decides it by `env.mainModule` under `Rel.Programs` and not importing
-    `Rel.Programs.Prelude.Source`, so the test sets that. Its declarations are Rel by location, unmarked. -/
+/-! A program module: `RelAttr` decides it by `env.mainModule` under `Rel.Programs`, not importing
+    `Rel.Programs.Prelude.Source`, so the test sets that; after `rel_module` its declarations are Rel, unmarked. -/
 
 run_cmd Lean.modifyEnv fun e => e.setMainModule (`Rel.Programs ++ e.mainModule)
+
+-- (0) a declaration of a program module before its `rel_module`
+/--
+error: `Rel.Lang.TestRelAttr.early` is declared in the program module Rel.Programs.Rel.Lang.TestRelAttr, which has no `rel_module`
+-/
+#guard_msgs in
+def early : α → α → Prop := r
+
+-- the declarations above `rel_module` go unchecked: named, and the module is a rel_module all the same
+/--
+error: rel_module: [Rel.Lang.TestRelAttr.early,
+ Rel.Lang.TestRelAttr.offVocab,
+ Rel.Lang.TestRelAttr.r,
+ Rel.Lang.TestRelAttr.rEq,
+ Rel.Lang.TestRelAttr.rEq'] are declared before it and go unchecked; put `rel_module` first
+-/
+#guard_msgs in
+rel_module
 
 -- accepted: unmarked declarations, a calc of a cited law and a `rel_step` unfolding a definition of the module
 #guard_msgs in
@@ -46,7 +64,7 @@ def handProg : Program := []
 
 -- (2) `@[rel]` in a ported module
 /--
-error: @[rel] `Rel.Lang.TestRelAttr.marked`: the declarations of the ported module Rel.Programs.Rel.Lang.TestRelAttr are Rel by location; drop the attribute
+error: @[rel] `Rel.Lang.TestRelAttr.marked`: the declarations of the rel_module Rel.Programs.Rel.Lang.TestRelAttr are Rel without it; drop the attribute
 -/
 #guard_msgs in
 @[rel] def marked : α → α → Prop := r
@@ -69,7 +87,7 @@ theorem notCalc : (s : α → α → Prop) = r := rfl
 
 -- (5) a calc step by another tactic
 /--
-error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 76: a step is a cited Rel theorem or `by rel_step [d, …] h`; no other tactic
+error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 94: a step is a cited Rel theorem or `by rel_step [d, …] h`; no other tactic
 -/
 #guard_msgs in
 theorem otherTactic : (s : α → α → Prop) = r := calc
@@ -77,7 +95,7 @@ theorem otherTactic : (s : α → α → Prop) = r := calc
 
 -- (6) a calc step citing a theorem that is no Rel declaration
 /--
-error: `Rel.Lang.TestRelAttr.citesOther`, calc step at line 84: `[Eq.refl]` is no Rel declaration
+error: `Rel.Lang.TestRelAttr.citesOther`, calc step at line 102: `[Eq.refl]` is no Rel declaration
 -/
 #guard_msgs in
 theorem citesOther : (r : α → α → Prop) = Eq := calc
@@ -86,7 +104,7 @@ theorem citesOther : (r : α → α → Prop) = Eq := calc
 
 -- (7) `@[rel den]` in a ported module
 /--
-error: @[rel] `Rel.Lang.TestRelAttr.sEqDen`: the declarations of the ported module Rel.Programs.Rel.Lang.TestRelAttr are Rel by location; drop the attribute
+error: @[rel] `Rel.Lang.TestRelAttr.sEqDen`: the declarations of the rel_module Rel.Programs.Rel.Lang.TestRelAttr are Rel without it; drop the attribute
 ---
 error: `Rel.Lang.TestRelAttr.sEqDen`: a Rel theorem is proved by one `calc` (`:= calc …`)
 -/
