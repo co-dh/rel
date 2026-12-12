@@ -1,15 +1,3 @@
-# GEN3 handoff
-
-## Done
-- Piece 1: every emitted def X has `X.eq_rel`; all GEN_PROGS green (make gen-lean rc=0, /data/tmp/g3/gl14.log).
-- isCall (Embed.lean): a call prints as its callee only where callDen rewrites it, else its body.
-- CylinderList in GEN_PROGS; CylinderListLean.lean generated, green incl. alpha713 (e1be2be).
-- HomLit: band 1+i64 universe (opt_get, optV_rowsOf, uni_band, corefl_inl_mem/nmem, corefl_inr_none/run, uniBandOf);
-  elabText resolves a choice between Rel.Prog's and another Rel namespace's notation to Rel.Prog's.
-- HomPrelude.lean deleted (nothing imports it).
-
-## Left
-- Piece 2 (uniVar): not implemented; isCall prints CylinderList's fold1 calls inline (den-faithful).
-
-## Errors seen
-- elabText ambiguity: Rel.Core.Rel's scoped `≫` is active (open scoped) where lean rows are proved.
+# REL-POWER-AOP handoff (WIP)
+Done: Hom Λ : A ⟶ B.P (lamDen ≫ elemsDen°), Row.setify := Λ «∋»; unelems family deleted (Hom, Den RowCode, Syntax unelemsRow, Elab Pre.unelems->Pre.setify, GenK, Power Tab.unelems); setifyRow [B]->P(B) den lamDen memDen ∘r elemsDen°; laws elemsDen_setify, lamDen_setify (Laws/Elems); Tm.toSet = R ≫ setify, toSet_iff on R.lam; RepTabDiv setify_parts/setify_den; RepWF setify_wf; GenSound/PreludeSetify/ConvSpec/TestHom/RepChecks/TabDiv/GenKSpec fixed; Prelude/Lean.lean τ := Λ 𝟙 etc; RelCompile Λ direct; Embed LeanOut prints Tm.lam as (Λ R ≫ Row.elems).
+Left: build frontier (log /data/tmp/job/powaop.log); expected AopA7_1, MssFused/MssEst/MssScan, AopA8_1, EstPoly, PartySet, PreludeTau, EmbedTest, AopA5_6; make gen-lean; gates pointfree/listban/axioms.

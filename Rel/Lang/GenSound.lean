@@ -214,7 +214,7 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
    "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc",
-   "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems", "unelems",
+   "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems",
    "toList", "toNonEmpty", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
 
@@ -1376,11 +1376,6 @@ theorem rowOK_elems : RowOK "elems" := rowOK_of (c := RowCode.elems) rfl rfl fun
   cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.elems_wf h hX,
     ⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.elems_holds h hX⟩
 
-theorem rowOK_unelems : RowOK "unelems" := rowOK_of (c := RowCode.unelems) rfl rfl fun _ σ _ _ _ _ hv => by
-  cases hv
-  cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.unelems_wf h hX,
-    ⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.unelems_holds h hX⟩
-
 theorem rowOK_toList : RowOK "toList" := rowOK_of (c := RowCode.toList) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
   cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.nonEmptyToList_wf h hX,
@@ -1539,7 +1534,6 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h38 : r.sym = "est"; · rw [h38]; exact rowOK_est
   by_cases h39 : r.sym = "front"; · rw [h39]; exact rowOK_front
   by_cases h44 : r.sym = "elems"; · rw [h44]; exact rowOK_elems
-  by_cases h45 : r.sym = "unelems"; · rw [h45]; exact rowOK_unelems
   by_cases hList : r.sym = "toList"; · rw [hList]; exact rowOK_toList
   by_cases hNonEmpty : r.sym = "toNonEmpty"; · rw [hNonEmpty]; exact rowOK_toNonEmpty
   by_cases hAlpha : r.sym = "α"; · rw [hAlpha]; exact rowOK_alphaNonEmpty

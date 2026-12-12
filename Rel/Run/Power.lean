@@ -21,22 +21,18 @@ variable {A B : Obj}
 /-- **`τ` on `X`** (`rowDens`: `Y = [a]`): `Λ(𝟙)`, each value to the cell holding it alone (`lam` of `idU`). -/
 def tau {n : USize} (X : Vals A n) : Except String (Tab A (.arr A)) := do lam X (← idU X)
 
-/-- **`setify` on the arrays `X`** (`rowDens`: `Λ(∋)`): each array to the cell of its elements, ascending and each
-once (`Λ` of `mem`, a `canon` answer: `lamOf`). -/
-def setify {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.arr B)) := do lamOf X (← mem X)
+/-- **`setify` on the arrays `X`** (`rowDens`: `Λ(∋)`): each array to the set of its elements, stored as its array,
+ascending and each once (`Λ` of `mem`, a `canon` answer: `lamOf`), read at `P(B)` (`ValsB`'s `.set` row is the `.arr`
+one). -/
+def setify {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.set B)) := do
+  match ← lamOf X (← mem X) with
+  | ⟨n, k, ⟨m, lo, hi, f⟩⟩ => pure ⟨n, k, ⟨m, lo, hi, f⟩⟩
 
 /-- **`elems` on the sets `X`** (`rowDens`: `elemsDen`): each set to its ascending array. A set is stored as that
 array (`ValsB`'s `.set` row is the `.arr` one), so the value side is `X`'s own columns read at `[B]`: no kernel. -/
 def elems {n : USize} (X : Vals (.set B) n) : Except String (Tab (.set B) (.arr B)) :=
   match X with
   | ⟨m, lo, hi, f⟩ => pure ⟨n, ⟨m, lo, hi, f⟩, ⟨m, lo, hi, f⟩⟩
-
-/-- **`elems°` on the arrays `X`** (`rowDens`: `elemsDen°`): the arrays that are a set's, each read as that set.
-`setify` met with `𝟙` keeps the rows whose cell `setify` leaves unchanged, the strictly ascending ones; their value
-side read at `P(B)` (`ValsB`'s `.set` row is the `.arr` one). -/
-def unelems {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.set B)) := do
-  match ← (← setify X).inter (← idU X) with
-  | ⟨n, k, ⟨m, lo, hi, f⟩⟩ => pure ⟨n, k, ⟨m, lo, hi, f⟩⟩
 
 /-- The same cell serves as the non-empty key and the array value. -/
 def nonEmptyToList {n : USize} (X : Vals (.nonEmpty B) n) : Except String (Tab (.nonEmpty B) (.arr B)) :=

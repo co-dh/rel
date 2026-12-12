@@ -78,7 +78,7 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
       | _, .rel q s t, some x =>
         if rels.length == as.length && as.length == x.sig.1.length then
           if let (.set a, .list _) := (zonk (← Lean.getMCtx) t, x.sig.2.2) then
-            return .rel (.comp (.prim x [] s (.arr a) none) (.unelems a)) s t
+            return .rel (.comp (.prim x [] s (.arr a) none) (.setify a)) s t
           pure (.rel (.prim x ((x.sig.1.zip rels).map fun ((_, f), (a, s')) => x.pass p f a s') s t
             -- `build` reads the definition only for a row with `num` variables (O3), so no other keeps (and re-positions) it
             (if x.num.isEmpty then none else some (if imported then q.at p else q))) s t)

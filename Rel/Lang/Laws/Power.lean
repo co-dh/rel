@@ -157,27 +157,16 @@ theorem Tm.pId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List 
   exact pDen_id
 
 def Tm.toSet (R : Tm A (.arr B)) : Tm A (.set B) :=
-  .comp R (.prim unelemsRow)
+  .comp R (.prim setifyRow)
 
 def Tm.fromSet (R : Tm (.arr A) B) : Tm (.set A) B :=
   .comp (.prim elemsRow) R
 
-theorem Prim.den_unelemsRow {B : Obj} : Prim.den unelemsRow (.arr B) (.set B) [] = elemsDen° := by
-  have ho : unelemsRow.objs (.arr B) (.set B) [] = some [B] := by
-    simp [Prim.objs, Option.orElse, unelemsRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == unelemsRow.sym) = some ⟨RowCode.unelems, fun _ _ => elemsDen°⟩ := rfl
-  unfold Prim.den
-  simp only [List.map_nil]
-  rw [hf, ho]
-  dsimp only
-  erw [dif_pos ⟨rfl, rfl⟩]
-  rfl
-
-theorem Tm.toSet_iff (ρ : Val) (R : Tm A (.arr B)) (a : A.El) (s : (Obj.set B).El) :
-    (R.toSet).den ρ a s ↔ R.den ρ a s.1 := by
+/-- `Λ(R) setify` reads `Λ(R)`'s ascending array as the set (`lamDen_setify`). -/
+theorem Tm.toSet_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
+    (R.lam.toSet).den ρ a s ↔ R.lam.den ρ a s.1 := by
   simp only [Tm.toSet, Tm.den]
-  rw [Prim.den_unelemsRow]
+  rw [Prim.den_setify, lamDen_setify]
   exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun h => ⟨_, h, rfl⟩⟩
 
 /-- `dom(Λ(R))` is one whether `Λ(R)` gives the set or its ascending list (`lamDen_iff`): what lets a premise
@@ -219,17 +208,17 @@ theorem Tm.lam_eps_eq_den {A B : Obj} {R : Tm A B} (ρ : Val)
 /-- Union concatenates the two enumerations and takes the set of their members. -/
 def Tm.cupBody (B : Obj) : Tm (.prod (.set B) (.set B)) (.set B) :=
   .comp (.comp (.pair (.comp .outl (.prim elemsRow : Tm (.set B) (.arr B))) (.comp .outr (.prim elemsRow)))
-    (.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) ((Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)).toSet)
+    (.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) (Tm.prim setifyRow : Tm (.arr B) (.set B))
 
 theorem Tm.cupBody_den {B : Obj} (ρ : Val) (p : (Obj.prod (.set B) (.set B)).El) (zs : (Obj.set B).El) :
     (Tm.cupBody B).den ρ p zs ↔ lamDen memDen (p.1.1 ++ p.2.1) zs.1 := by
-  simp only [Tm.cupBody, Tm.den, Relation.Comp, Tm.toSet_iff, Prim.den_elemsRow, Prim.den_cat, Prim.den_setify,
+  simp only [Tm.cupBody, Tm.den, Relation.Comp, Prim.den_elemsRow, Prim.den_cat, Prim.den_setify,
     Core.Rel.rpair, Core.Rel.graph, elemsDen]
   constructor
-  · rintro ⟨_, ⟨⟨l, r⟩, ⟨⟨_, rfl, h1⟩, _, rfl, h2⟩, rfl⟩, h⟩
+  · rintro ⟨_, ⟨⟨l, r⟩, ⟨⟨_, rfl, h1⟩, _, rfl, h2⟩, rfl⟩, _, h, rfl⟩
     simp only at h1 h2; subst h1 h2; exact h
   · intro h
-    exact ⟨_, ⟨(p.1.1, p.2.1), ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, rfl⟩, h⟩
+    exact ⟨_, ⟨(p.1.1, p.2.1), ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, rfl⟩, _, h, rfl⟩
 
 /-- `Λ(A ∪ B) = ⟨Λ(A),Λ(B)⟩ cup` where both sets exist: `cup` is the set of the joined lists. -/
 theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : ∀ a, ∃ s, lamDen A a s)
@@ -514,14 +503,14 @@ theorem Tm.pairTest_den (ρ : Val) {B : Obj} (Q : Tm B B) (a b : B.El) :
   simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
 
 def Tm.collect (B : Obj) : Tm (.arr B) (.set B) :=
-  (Tm.prim (rowOf "setify")).toSet
+  Tm.prim setifyRow
 
 theorem Tm.collect_iff (ρ : Val) (xs : (Obj.arr B).El) (s : (Obj.set B).El) :
     (Tm.collect B).den ρ xs s ↔ ∀ b, b ∈ s.1 ↔ b ∈ xs := by
-  rw [Tm.collect, Tm.toSet_iff]
+  rw [Tm.collect]
   simp only [Tm.den]
   rw [Prim.den_setify]
-  exact (lamDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted s))
+  exact lamSet_iff _ _ _
 
 def Tm.setUnion (B : Obj) : Tm (.set (.set B)) (.set B) :=
   ((Tm.setMem (.set B)).comp (Tm.setMem B)).lam.toSet
