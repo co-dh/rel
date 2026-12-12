@@ -80,6 +80,10 @@ def isLetter (c : Char) : Bool := c.isAlpha || (0x370 ≤ c.val && c.val ≤ 0x3
 /-- The superscript marks a name may end in (`L⁺`, the non-empty list functor); Lean's `ident` stops before one. -/
 def isSup (c : Char) : Bool := c == '⁺'
 def isIdCont (c : Char) : Bool := isLetter c || c.isDigit || isSub c || c == '\'' || isSup c
+/-- An identifier character at `i`: `_` only between two others (`inf_comm`, a Mathlib law), so an infix key `_n_` still
+    reads `_`, `n`, `_`. -/
+def S.idAt (s : S) (i : Nat) : Bool :=
+  s.cs[i]?.any isIdCont || s.cs[i]? == some '_' && i > 0 && s.cs[i - 1]?.any isIdCont && s.cs[i + 1]?.any isIdCont
 /-- The characters of the grammar itself; any other non-letter is a one-character name (`⊤ ≤ ≼ ∋`). -/
 def reserved : List Char :=
   ['(', ')', ',', '⟨', '⟩', '⟦', '⟧', '[', ']', '⦇', '⦈', '{', '}', '°', '*', '∼', '≜', '⊑', '=', ':', '⟶', '…', '-', '|', '.'] ++
@@ -100,8 +104,9 @@ def tok (c : Char) : P Unit := do
 
 /-- The run of identifier characters at the cursor. -/
 partial def run : P (List Char) := do
-  match ← peek with
-  | some c => if isIdCont c then do adv; pure (c :: (← run)) else pure []
+  let s ← get
+  match s.cs[s.i]? with
+  | some c => if s.idAt s.i then do adv; pure (c :: (← run)) else pure []
   | none => pure []
 
 /-- A word, whole: an object name, an element, a number, a defined name at its definition. The sign of `-3` is
@@ -135,7 +140,7 @@ def S.inScope (s : S) (n : String) : Bool :=
 /-- The length of the run of identifier characters at `i`. -/
 def S.runLen (s : S) (i : Nat) : Nat := Id.run do
   let mut k := 0
-  while s.cs[i + k]?.any isIdCont do k := k + 1
+  while s.idAt (i + k) do k := k + 1
   return k
 
 def S.text (s : S) (a b : Nat) : String := (s.cs.extract a b).foldl String.push ""
