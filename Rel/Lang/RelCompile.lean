@@ -155,6 +155,10 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``Rel.Prog.prod, as) => two as (.bin {} .prod)
   | (``Rel.Prog.foldL, as) => return .fold {} false (← two as (.junc {}))
   | (``Rel.Prog.foldR, as) => return .fold {} true (← two as (.junc {}))
+  -- `⦇e, f⦈ʳₚ` has no Rel word: its body, `⦇⦈ʳ` with the parameter as key, is read instead
+  | (``Rel.Prog.foldRP, _) => match ← unfoldDefinition? e with
+    | some b => go b
+    | none => throwError "#rel_compile: `{d}`: {e} does not unfold"
   -- Mathlib's Kleene star `R∗` is the row `star`
   | (``KStar.kstar, #[_, _, a]) => return word "star" [← go a]
   | (``Rel.Core.Rel.mu, as) => match (as.back?.getD default).consumeMData with

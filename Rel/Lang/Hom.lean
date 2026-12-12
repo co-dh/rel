@@ -204,6 +204,11 @@ end Row
 @[rel law] def foldL (e : Obj.one ⟶ B) (f : B × A ⟶ B) : A.L ⟶ B := foldDen (ran e) f
 /-- `⦇e, f⦈ʳ`: the right fold, each list read from its end, `f` on `(x, acc)`. -/
 @[rel law] def foldR (e : Obj.one ⟶ B) (f : A × B ⟶ B) : A.L ⟶ B := foldrDen (ran e) f
+/-- `⦇e, f⦈ʳₚ`: the right fold with a parameter `p` passed down unchanged (AOP §3.5 Thm 3.1): `([], p) ↦ e(p)`,
+    `(x :: xs, p) ↦ f(x, ⦇e, f⦈ʳₚ(xs, p))`. It is `⦇e, f⦈ʳ` on `(p, acc)`, seeded at every `(p, e(p))`, its step keeping
+    `p`, met with the input's `p` — `foldI`'s key, on the right fold. -/
+@[rel law] def foldRP {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) : A.L × P ⟶ B :=
+  (π₂ ≫ π₁° ⊓ π₁ ≫ foldR (⊤ ≫ ran ⟨𝟙, e⟩) ⟨π₂ ≫ π₁, (𝟙 × π₂) ≫ f⟩) ≫ π₂
 /-- `⦇S⦈` on non-empty lists, `S : F(A,B) ⟶ B`: the last member through `inl`, each earlier one through `inr`. -/
 @[rel law] def fold (S : Obj.F A B ⟶ B) : A.nonEmpty ⟶ B :=
   toListDen ≫ foldrDen (ran (inl : Obj.one ⟶ Obj.one + B))
@@ -213,6 +218,7 @@ scoped notation "⦇" S "⦈" => fold S
 scoped notation "⦇" e ", " f "⦈" => foldL e f
 scoped notation "⦇" e ", " f "⦈" => fold [e, f]
 scoped notation "⦇" e ", " f "⦈ʳ" => foldR e f
+scoped notation "⦇" e ", " f "⦈ʳₚ" => foldRP e f
 scoped notation "L⁺" => Obj.nonEmpty
 
 namespace Row
@@ -315,7 +321,7 @@ end
 attribute [rel_hom] Core.Rel.rpair_fst_snd Core.Rel.inl_inr_union Prim.den_domRow_id
 attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_graph_snd_comp corefl_recip
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
-  symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
+  symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard Core.Rel.kstar_def
   zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.sum
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
