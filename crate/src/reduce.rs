@@ -5,7 +5,8 @@ use alloc::vec::Vec;
 use alloc::vec;
 use crate::c::{run_map, Runner};
 use crate::blocks::{Blocks, Src};
-use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use crate::res::res_get;
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use alloc::{format, string::String};
 
 // ---- A12: reduce.rs ----
@@ -73,6 +74,73 @@ fn span(m: &[u8], k0: usize, k1: usize, all: bool) -> bool {
     all
 }
 
+/// The low `run` bits of every `period` bits of a word; `run < 64`, both powers of two.
+const fn every(run: u32, period: u32) -> u64 {
+    let (mut m, mut p) = ((1u64 << run) - 1, period);
+    while p < 64 { m |= m << p; p *= 2 }
+    m
+}
+/// The OR of each `K`-bit field of `x`, field `f` at bit `f` of the answer; `K` a power of two, at most 64.
+fn or_fields<const K: u32>(mut x: u64) -> u64 {
+    if K == 1 { return x }
+    let mut t = 1;
+    while t < K { x |= x >> t; t *= 2 }
+    x &= every(1, K);
+    // close the gaps: runs of `run` answer bits every `run * K` pair up
+    let mut run = 1;
+    while run * K < 64 { x = (x | (x >> (run * (K - 1)))) & every(2 * run, 2 * run * K); run *= 2 }
+    x
+}
+/// The answers of `n` segments of `K` bits each, from bit `s` of `m`, 64 to a word of `o`: `K` input words make one,
+/// AND as the complement of the OR of the complements.
+fn fixed<const K: u32>(m: &[u8], s: usize, n: usize, all: bool, o: &mut [u8]) {
+    let (k, flip) = (K as usize, 0u64.wrapping_sub(all as u64));
+    for (j, o) in o[..n.div_ceil(64) * 8].chunks_exact_mut(8).enumerate() {
+        let (c, at) = ((n - 64 * j).min(64), s + 64 * j * k);
+        let v = (0..(c * k).div_ceil(64)).fold(0, |v, i| v | or_fields::<K>(load64(m, at + 64 * i) ^ flip) << (i as u32 * (64 / K)));
+        o.copy_from_slice(&((v ^ flip) & (!0u64 >> (64 - c))).to_le_bytes());
+    }
+}
+/// `ends` block `b` as `(first, k)`, its element `i` being `first + i * k` (the caller rules out wrapping) with `k` a
+/// power of two at most 64 (`fixed`'s fields): proven by its packed residuals equalling those of `0, d, 2d, …`, built in
+/// `pat` once per `(w, d)`. `None` for any other block, which the caller decodes.
+fn fixed_len(ends: &Blocks, b: usize, pat: &mut (usize, u64, Vec<u8>)) -> Option<(u64, u32)> {
+    let (lo, nb) = ends.span(b);
+    let c = match ends.src { Src::For(c) => c, Src::Pos => return Some((lo as u64, 1)), Src::Dense(_) => return None };
+    let w = c.meta.w(b) as usize;
+    if nb < 2 || !(1..=64).contains(&w) { return None }
+    let (at, len) = (c.meta.off[b] as usize, c.meta.blk() * w / 8);
+    let p = &c.pack[at..at + len];
+    let res = |i| res_get(p, w as u8, i);
+    let d = res(1);
+    let k = c.meta.step.checked_mul(d).filter(|&k| k.is_power_of_two() && k <= 64)?;
+    // the two ends first, so that an irregular block builds and compares nothing
+    if res(0) != 0 || res(nb - 1) != d * (nb - 1) as u64 { return None }
+    if (pat.0, pat.1) != (w, d) {
+        (pat.0, pat.1) = (w, d);
+        pat.2.clear();
+        pat.2.resize(len, 0);
+        for i in 0..c.meta.blk() { store(&mut pat.2, i * w, (i as u64 * d) & (!0u64 >> (64 - w)), w as u32) }
+    }
+    let (whole, rest) = (nb * w / 8, nb * w % 8);
+    let same = p[..whole] == pat.2[..whole] && (rest == 0 || (p[whole] ^ pat.2[whole]) & ((1 << rest) - 1) == 0);
+    same.then_some((c.meta.base[b] as u64, k as u32))
+}
+
+/// The end before segment `r`, `0` before the first; `ends` is `foR` or `pos` (`fixed_len`).
+fn before(ends: &Blocks, r: usize) -> u64 {
+    match (r, ends.src) { (0, _) => 0, (r, Src::For(c)) => c.get(r - 1) as u64, (r, _) => r as u64 - 1 }
+}
+/// The one length of every segment of `ends` block `b`, if `fixed_len` proves the block, its first segment is that long
+/// too and its last ends by `ni` — so no segment of it is in error.
+fn fixed_block(ends: &Blocks, pat: &mut (usize, u64, Vec<u8>), b: usize, ni: usize) -> Option<u32> {
+    let (first, k) = fixed_len(ends, b, pat)?;
+    let (lo, n) = ends.span(b);
+    // the end before the block, unchecked here (its own block proves it), hence the `u128`
+    let (s, k1) = (before(ends, lo) as u128, k as u128);
+    (first as u128 == s + k1 && s + n as u128 * k1 <= ni as u128).then_some(k)
+}
+
 /// The first element of `idx` not below `na` (as a word), with its row: a block whose metadata bounds it below `na`
 /// (`Blocks::bounds`) is passed unread, and only a block the metadata cannot clear is decoded, to find the row.
 fn idx_over(idx: &Blocks, na: usize) -> Option<(usize, u64)> {
@@ -86,6 +154,40 @@ fn idx_over(idx: &Blocks, na: usize) -> Option<(usize, u64)> {
     None
 }
 
+/// `bit_rows` over positions at `w = 1` when every `ends` block is proven (`fixed_block`) to cut segments of one length:
+/// no block is decoded, the answers come from whole words of `m` (`fixed`). All blocks are proven before any answer is
+/// written, so `None`, for any block not proven, has cost the comparisons alone.
+#[inline(never)]
+fn bit_rows_fixed(run: Runner, all: bool, ends: &Blocks, ni: usize, m: &[u8]) -> Option<Vec<u8>> {
+    let (g, units) = (ends.n, ends.n.div_ceil(64));
+    let (mut ks, miss) = (vec![0u8; ends.nblk()], AtomicBool::new(false));
+    run_map(run, &mut ks, ends.nblk(), 1, crate::QLEAN_COST_MATH, 8 * ends.blk(), &|lo: usize, hi: usize, ks: &mut [u8]| {
+        let mut pat = (0, 0, Vec::new());
+        for (b, x) in (lo..hi).zip(ks) {
+            if miss.load(Relaxed) { return }
+            match fixed_block(ends, &mut pat, b, ni) { Some(k) => *x = k as u8, None => miss.store(true, Relaxed) }
+        }
+    });
+    if miss.into_inner() { return None }
+    let mut out = vec![0u8; units * 8];
+    run_map(run, &mut out, units, 8, crate::QLEAN_COST_MATH, 8 * 64, &|lo: usize, hi: usize, o: &mut [u8]| {
+        let (end, mut r) = ((hi * 64).min(g), lo * 64);
+        while r < end {
+            // a block holds a multiple of 64 segments, so `r` starts a unit
+            let (b, next) = (r >> ends.lg(), (((r >> ends.lg()) + 1) << ends.lg()).min(end));
+            let (s, n, o) = (before(ends, r) as usize, next - r, &mut o[r / 8 - lo * 8..]);
+            match ks[b] {
+                1 => fixed::<1>(m, s, n, all, o), 2 => fixed::<2>(m, s, n, all, o), 4 => fixed::<4>(m, s, n, all, o),
+                8 => fixed::<8>(m, s, n, all, o), 16 => fixed::<16>(m, s, n, all, o), 32 => fixed::<32>(m, s, n, all, o),
+                _ => fixed::<64>(m, s, n, all, o),
+            }
+            r = next;
+        }
+    });
+    out.truncate(g.div_ceil(8));
+    Some(out)
+}
+
 /// `kbitrows` past its layout checks (`bitRowsOf`, Rel/Kernel/BitRows.lean) on `ends` (`g` segment ends), `idx` (`ni`
 /// row numbers) and `m`, the `na * w`-bit matrix as `col_bits` reads it: the first segment out of order, then the first
 /// row number `>= na`, is the error; else the `g * w` answer bits, bit `r * w + j` the AND (`all`) or OR of bit
@@ -95,6 +197,14 @@ fn idx_over(idx: &Blocks, na: usize) -> Option<(usize, u64)> {
 /// Owner approval S (PLAN 6.10): one block decoded into an L1 scratch (`BLK` words, 8 KiB) counts as computing on the
 /// block, so `Seq`'s per-block decode of `ends` and `idx` is per-block work, never a whole decoded column.
 pub fn bit_rows(run: Runner, all: bool, w: usize, na: usize, ends: &Blocks, idx: &Blocks, m: &[u8]) -> Result<Vec<u8>, String> {
+    if w == 1 && matches!(idx.src, Src::Pos) && idx_over(idx, na).is_none()
+        && let Some(out) = bit_rows_fixed(run, all, ends, idx.n, m) { return Ok(out) }
+    bit_rows_decoded(run, all, w, na, ends, idx, m)
+}
+
+/// `bit_rows` on any input; its own function so that `bit_rows_fixed` leaves this loop's code generation alone.
+#[inline(never)]
+fn bit_rows_decoded(run: Runner, all: bool, w: usize, na: usize, ends: &Blocks, idx: &Blocks, m: &[u8]) -> Result<Vec<u8>, String> {
     let (g, ni) = (ends.n, idx.n);
     let over = idx_over(idx, na);
     let (nw, units, pos) = (w.div_ceil(64), g.div_ceil(64), matches!(idx.src, Src::Pos));
@@ -326,6 +436,58 @@ mod tests {
     fn bits(n: usize, p: &(dyn Fn(usize) -> bool + Sync)) -> [Vec<u8>; 2] {
         let o = Sink::new(n, 1).expect("test: Sink allocation").bools(crate::QLEAN_COST_COPY, &|lo, hi, out| for i in lo..hi { if p(i) { out[(i - lo) >> 3] |= 1 << (i & 7) } }).expect("test: Sink allocation");
         [0, 1].map(|i| o.borrow().field(i).bytes().to_vec())
+    }
+
+    // the fixed-length path against HEAD's kernel: every field size and two it does not take, AND and OR, partial last
+    // words and blocks, `ends` at step 1, 2 and 3, and each way out of it: one interior end moved (the block's min and max
+    // unchanged), a first end moved, `ends` past `ni`, `ni` past `na`
+    #[test] fn fixed_len_matches_whole_decode() {
+        let mut rng = Rng(0x2545f4914f6cdd1d);
+        let mut proven = 0;
+        for k in [1usize, 2, 3, 4, 8, 16, 32, 64, 128] {
+            for g in [1usize, 2, 63, 64, 65, 1023, 1024, 1025, 2047, 2049, 4200] {
+                for kind in 0..7 {
+                    let mut ev: Vec<i64> = (1..=g).map(|r| (r * k) as i64).collect();
+                    let (mut ni, mut na) = (g * k + rng.below(3), g * k + 3);
+                    match kind {
+                        1 if g > 2 => { let r = 1 + rng.below(g.min(1023) - 1 - (g <= 1024) as usize); ev[r] += if k == 1 || rng.next() & 1 == 0 { -1 } else { 1 } }
+                        2 => ev[0] -= 1,
+                        3 => ni = g * k - 1,
+                        4 => na = ni - 1,
+                        // one longer segment anywhere: every block from its own on fails the proof
+                        5 => { let r = rng.below(g); for e in &mut ev[r..] { *e += 1 } ni += 1; na += 1 }
+                        // one end moved near the last: the block holding it fails, the last one for most `g`
+                        6 if g > 2 => ev[g - 2] -= 1,
+                        _ => {}
+                    }
+                    for step in [1u64, 2, 3] {
+                        // a step that does not divide the differences moves the values, so it is the values that are encoded
+                        if ev.iter().any(|&e| (e - ev[0]) % step as i64 != 0) { continue }
+                        let eb = enc(&ev, step, &[]);
+                        let ends = Blocks::from(coc::view(&eb[0], &eb[1], g).unwrap_or_else(|_| panic!("test: ends view")));
+                        let mut pat = (0, 0, Vec::new());
+                        for (b, lo, nb) in ends.walk() {
+                            let got = fixed_len(&ends, b, &mut pat);
+                            // the block's own difference, which kinds 1 and 2 can make other than `k`
+                            let x = &ev[lo..lo + nb];
+                            let e = if nb > 1 { x[1] - x[0] } else { 0 };
+                            let even = e > 0 && e <= 64 && (e as u64).is_power_of_two() && x.windows(2).all(|x| x[1] - x[0] == e);
+                            assert_eq!(got, even.then(|| (x[0] as u64, e as u32)), "k {k} g {g} kind {kind} step {step} block {b}");
+                            proven += even as usize;
+                        }
+                        for (all, sparse) in [(false, 97), (true, 97), (false, 2), (true, 2)] {
+                            let mb = bits(na, &move |i| (i % sparse == 0) != all);
+                            let mc = coc::view(&mb[0], &mb[1], na).unwrap_or_else(|_| panic!("test: m view"));
+                            let idx = Blocks::pos(ni);
+                            let want = head(all, 1, na, &ends, &idx, &mc, na);
+                            let got = bit_rows(crate::c::qlean_run_c, all, 1, na, &ends, &idx, &col_bits(&mc, na));
+                            assert_eq!(got, want, "k {k} g {g} kind {kind} step {step} all {all} sparse {sparse}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(proven > 300, "proven blocks: {proven}");
     }
 
     // `bit_rows` against HEAD's whole-decode kernel on every source kind (`pos`, `foR` at step 1 and 3, with null blocks,
