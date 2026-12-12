@@ -6,7 +6,7 @@ import Rel.Lang.Laws.AopA5_1
 namespace Rel.Programs
 open scoped Rel.Core.Rel
 
--- the list instance: freyd's relator parameter `F` is the list relator `F(R)`, whose relator axioms are `mapDen_id/comp/recip/mono`
+-- the list instance: freyd's relator parameter `F` is the list relator `F(R)`, whose relator axioms are `listRelator`'s fields
 open Rel.Programs.prelude in
 rel_program aopA5_1 where
     -- Relator.map_is_map (05-datatypes:19) at F(R) = list relator: `Map f` is the two halves, entire and simple

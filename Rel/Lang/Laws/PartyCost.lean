@@ -40,7 +40,7 @@ theorem forestStep_iff (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (
 theorem forestStep_mono (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El) :
     Monotone (forestStep K S) := fun _ _ h => fun _ _ hx => by
   obtain ⟨ks, vs, hk, hm, hs⟩ := (forestStep_iff _ _ _ _ _).1 hx
-  exact (forestStep_iff _ _ _ _ _).2 ⟨ks, vs, hk, (mapDen_mono h) _ _ hm, hs⟩
+  exact (forestStep_iff _ _ _ _ _).2 ⟨ks, vs, hk, (mapDen_all2 _ _ _).2 (listRelator.map_mono h _ _ ((mapDen_all2 _ _ _).1 hm)), hs⟩
 
 theorem forest_unfold (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
     (e : A.El) (v : V.El) :
@@ -381,7 +381,7 @@ theorem tally_best : ∀ e w, mu (forestStep K (ST r uN)) e w → PA r uN K e w 
   apply forest_ind
   intro e ks vs w hk hv hS
   have hv' : mapDen (A := .long) (B := .prod .long .long) (fun k v => PA r uN K k v) ks vs :=
-    (mapDen_mono (fun _ _ h => h.2)) _ _ hv
+    (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun _ _ h => h.2) _ _ ((mapDen_all2 _ _ _).1 hv))
   obtain ⟨⟨y, s, hy, hyu, -, -, hs, hw1u, hw1⟩, ms, hm, hw2u, hw2⟩ := (ST_iff r uN _ _).1 hS
   refine ⟨hw1u, hw2u, fun p hp => ?_, ?_⟩
   · obtain ⟨ks', ps, hk', hps, hS'⟩ := (forest_unfold K SF e p).1 hp; obtain ⟨h1, qs, hq, h2⟩ := (SX_iff _ _ _).1 hS'
@@ -412,7 +412,7 @@ theorem tally_total : ∀ e p, mu (forestStep K SF) e p → uE e → ∃ w, mu (
   obtain ⟨vs, hvs⟩ := mapDen_choice (A := .long) (B := .prod .long .long) (T := mu (forestStep K (ST r uN)))
     (xs := ks) fun k hk' => (mapDen_mem_left hps k hk').elim fun _ h => h.2 (hKE e ks he hk k hk')
   have hv' : mapDen (A := .long) (B := .prod .long .long) (fun k v => PA r uN K k v) ks vs :=
-    (mapDen_mono (fun k v h => tally_best hK hr k v h)) _ _ hvs
+    (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun k v h => tally_best hK hr k v h) _ _ ((mapDen_all2 _ _ _).1 hvs))
   have hvu : ∀ v ∈ vs, uN v.1 ∧ uN v.2 := fun v hv => by
     obtain ⟨k, -, hk⟩ := mapDen_mem hv' v hv; exact ⟨hk.1, hk.2.1⟩
   obtain ⟨ms, hms⟩ := mapDen_choice (A := .prod .long .long) (B := .long) (T := MX uN) (xs := vs)
@@ -421,8 +421,8 @@ theorem tally_total : ∀ e p, mu (forestStep K SF) e p → uE e → ∃ w, mu (
   have hf1 : mu (forestStep K SF) e (e :: (ps'.map Prod.snd).flatten, qs'.flatten) :=
     (forest_unfold K SF e _).2 ⟨ks, ps', hk, hps', (SX_iff _ _ _).2 ⟨rfl, qs', hq', rfl⟩⟩
   have hsnd : mapDen CH ps' (ps'.map Prod.snd) :=
-    (mapDen_mono (T := fun p ys => ys = Prod.snd p) (fun _ _ h => .inr h)) _ _
-      ((mapDen_graph _ _ _).2 rfl)
+    (mapDen_all2 _ _ _).2 (listRelator.map_mono (R := fun p ys => ys = Prod.snd p) (fun _ _ h => .inr h) _ _
+      ((mapDen_all2 _ _ _).1 ((mapDen_graph (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) Prod.snd _ _).2 rfl)))
   have hf2 : mu (forestStep K SF) e (e :: (ps'.map Prod.snd).flatten, (ps'.map Prod.snd).flatten) :=
     (forest_unfold K SF e _).2 ⟨ks, ps', hk, hps', (SX_iff _ _ _).2 ⟨rfl, _, hsnd, rfl⟩⟩
   obtain ⟨n1, hn1u, hn1⟩ := hP _ _ _ he hf1 (.inl rfl)

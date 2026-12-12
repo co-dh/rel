@@ -360,4 +360,15 @@ rel_program listFix where
         _ = (Relation.Comp (β := A.nonEmpty.El) (@al.rel A) (@«L⁺».rel A B R0) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [al, «L⁺»] (alBridge.rel («alBridge#0» := A))
         _ = (Relation.Comp (β := A.nonEmpty.El) (@al.rel A) (@«L⁺».rel A B R0) : _root_.Rel (A.El ⊕ A.El × { l : List A.El // l ≠ [] }) { l : List B.El // l ≠ [] }) := by rel_step [«L⁺»] rfl
 
+/-- `L⁺` (AOP §5.1) is a relator over `Obj` read by `El`, as `P` is; its map is the row `L⁺`, because the rows
+    `lplusId'` `lplusComp'` `lplusMono'` `lplusConv'` above prove the laws of that row. -/
+def lplusRelator : Core.Relator Obj.El where
+  F := Obj.nonEmpty
+  map := listFix.«L⁺».rel
+  map_mono h := listFix.lplusMono' _ _ h
+  map_id _ := listFix.lplusId'
+  map_comp R S := (listFix.lplusComp' R S).symm
+  map_recip R := (listFix.lplusConv' R).trans (by
+    delta listFix.«L⁺».rel; simp only [Relation.flip_comp, flip_flip, Relation.comp_assoc])
+
 end Rel.Programs

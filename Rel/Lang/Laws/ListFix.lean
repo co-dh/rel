@@ -181,7 +181,7 @@ theorem Tm.zipLax_den {A B C : Obj} (ρ : Val) :
   have h := Tm.zipLax2_den (S := (Tm.id : Tm A A)) (T := (Tm.var 0 : Tm B C)) ρ
   simp only [Tm.prodUni, Tm.dom, Tm.ran, Tm.prod] at h ⊢
   simp only [↓Tm.prodUni_dom_comp_den rfl rfl rfl, Tm.den, Tm.argDen, Prim.den_mapRow] at h ⊢
-  rw [mapDen_id A] at h
+  rw [mapDen_eq_listRelator, listRelator.map_id] at h
   exact h
 
 /-- `τ F(S) = S τ` for any relation `S`: the singleton list of an `S`-image is the `F(S)`-image of the singleton. -/

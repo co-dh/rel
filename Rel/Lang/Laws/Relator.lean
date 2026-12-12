@@ -66,9 +66,10 @@ theorem forall₂_comp {α β γ : Type} {R : α → β → Prop} {S : β → γ
   | cons hr _ ih => intro zs h2; cases h2 with | cons hs ht => exact .cons ⟨_, hr, hs⟩ (ih ht)
 
 /-- list is a relator: `F(R)` is `List.Forall₂ R` (equal length, related elementwise; `mapDen_all2` ties it to `mapDen`). The
-    laws are proved on `List.Forall₂` directly, because `mapDen_id` `_comp` `_recip` `_mono` are stated at `Obj.El` and a
-    relator ranges over every `Type`. Not reducible: simp would unfold `listRelator.map` to `List.Forall₂`, and a
-    generated `d.rel` (`Embed.genRel`) would then no longer read as the relator's map. -/
+    laws are proved on `List.Forall₂` directly, because `mapDen` is stated at `Obj.El` and a relator ranges over every
+    `Type`; a `mapDen` law cites a field through `mapDen_eq_listRelator`. Not reducible: simp would unfold
+    `listRelator.map` to `List.Forall₂`, and a generated `d.rel` (`Embed.genRel`) would then no longer read as the
+    relator's map. -/
 def listRelator : Core.Relator where
   F := List
   map R := List.Forall₂ R
