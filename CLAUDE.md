@@ -71,6 +71,16 @@ holds the design history.
   never a tactic script (`rintro`/`obtain`/`simp_all`/`funext`); a missing law is its own point-free lemma in the
   nearest Laws module** — because a tactic script hides the composition the laws are about and the subset cannot check
   it; every brief that writes or proves a row says so and names the doc.
+- **Organise the laws by the category-theory structure they belong to, on Mathlib's: the category and the locally
+  ordered bicategory of relations (`Rel/Core/Cat.lean`, Mathlib's `Bicategory.Strict`: `id_comp`, `comp_id`, `assoc`,
+  whiskering), then the allegory (`°`, `⊓`, modular law), the division and the power allegory, one section each; never a
+  law placed where one program first needed it, nor a law that only combines two others (`idComm`)** — because a
+  reader finds a law by the structure it belongs to, and Mathlib's structures bring their names and lemmas free.
+- **Bundle the laws of a construction into the (bi)categorical or allegorical structure it is an instance of, never
+  scattered theorems: a relator is a `Relator` instance whose fields are its laws (`P`'s `pComp` `pMono` `pConv` are
+  `map_comp` `map_mono` `map_recip`), a functor a Mathlib functor, a lax transformation an `OplaxTrans`; where the
+  structure is missing, define it once and make the construction an instance** — because every law and proof stated on
+  the structure then serves each instance free, where loose theorems are restated per construction and drift.
 - **Write a recursion as a plain fold `⦇e, S⦈`; `loop`/`foldI` only when the step must read an input value no constant
   seed carries (`merge`), with the reason beside it** — because the fold has the laws (`foldUP`, fusion) and `loop`
   must be unfolded by every proof; an input-dependent seed is usually a `nil` seed plus an empty-accumulator branch.
