@@ -169,59 +169,10 @@ def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 
 /-! ## Laws of the allegory primitives -/
 
-theorem domLeId (R : A ⟶ B) : dom R ≤ 𝟙 :=
-  calc dom R = 𝟙 ⊓ R ≫ R° := by rel_step [dom] rfl
-    _ ≤ 𝟙 := inf_le_left
-
-theorem domLeRecip (R : A ⟶ B) : dom R ≤ R ≫ R° :=
-  calc dom R = 𝟙 ⊓ R ≫ R° := by rel_step [dom] rfl
-    _ ≤ R ≫ R° := inf_le_right
-
-/-- `𝟙 ∩ X R° ⊑ R R°`, the modular law (F&S 2.15) at `𝟙` -/
-theorem idMeetComp (X R : A ⟶ B) : 𝟙 ⊓ X ≫ R° ≤ R ≫ R° :=
-  calc 𝟙 ⊓ X ≫ R° = X ≫ R° ⊓ 𝟙 := inf_comm _ _
-    _ ≤ (X ⊓ 𝟙 ≫ R° °) ≫ R° := Core.Rel.modular _ _ _
-    _ = (X ⊓ R° °) ≫ R° := by rel_step [] Relation.eq_comp
-    _ = (X ⊓ R) ≫ R° := by rel_step [] flip_flip
-    _ ≤ R ≫ R° := Core.Rel.comp_mono inf_le_right le_rfl
-
-theorem domComp (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ S) ≤ dom R :=
-  calc dom (R ≫ S) = dom (R ≫ S) ⊓ dom (R ≫ S) := by rel_step [] (inf_idem (dom (R ≫ S)))
-    _ = dom (R ≫ S) ⊓ (𝟙 ⊓ (R ≫ S ≫ S°) ≫ R°) := by rel_step [dom] Relation.flip_comp
-    _ ≤ 𝟙 ⊓ R ≫ R° := inf_le_inf (domLeId _) (idMeetComp (R ≫ S ≫ S°) R)
-    _ = dom R := by rel_step [dom] rfl
-
-/-- `𝟙 ⊑ R ⟹ 𝟙 ⊑ R R°` -/
-theorem idLeRecip {R : A ⟶ A} (h : 𝟙 ≤ R) : 𝟙 ≤ R ≫ R° :=
-  calc (𝟙 : A ⟶ A) = 𝟙 ≫ (𝟙 : A ⟶ A)° := by rel_step [] Relation.eq_comp
-    _ ≤ R ≫ R° := Core.Rel.comp_mono h (Core.Rel.recip_mono h)
-
-theorem entireOfIdLe {R : A ⟶ A} (h : 𝟙 ≤ R) : dom R = 𝟙 :=
-  calc dom R = 𝟙 ⊓ R ≫ R° := by rel_step [dom] rfl
-    _ = 𝟙 := inf_of_le_left (idLeRecip h)
-
 theorem juncMono {R R' : A ⟶ C} {S S' : B ⟶ C} (hR : R ≤ R') (hS : S ≤ S') : [R, S] ≤ [R', S'] :=
   calc [R, S] = inl° ≫ R ⊔ inr° ≫ S := by rel_step [junc] rfl
     _ ≤ inl° ≫ R' ⊔ inr° ≫ S' := sup_le_sup (Core.Rel.comp_mono le_rfl hR) (Core.Rel.comp_mono le_rfl hS)
     _ = [R', S'] := by rel_step [junc] rfl
-
-theorem domCompSelfLe (S : A ⟶ B) : dom S ≫ S ≤ S :=
-  calc dom S ≫ S ≤ 𝟙 ≫ S := Core.Rel.comp_mono (domLeId S) le_rfl
-    _ = S := Relation.eq_comp
-
-theorem domCompSelfGe (S : A ⟶ B) : S ≤ dom S ≫ S :=
-  calc S ≤ (𝟙 ≫ S) ⊓ S := by rel_step [] (le_inf (le_refl S) (le_refl S))
-    _ ≤ (𝟙 ⊓ S ≫ S°) ≫ S := Core.Rel.modular _ _ _
-    _ = dom S ≫ S := by rel_step [dom] rfl
-
-theorem domCompDomLe (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ S) ≤ dom (R ≫ dom S) :=
-  calc dom (R ≫ S) = dom ((R ≫ dom S) ≫ S) := by rel_step [] (le_antisymm (domCompSelfLe S) (domCompSelfGe S))
-    _ ≤ dom (R ≫ dom S) := domComp _ _
-
-theorem domCompDomGe (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ dom S) ≤ dom (R ≫ S) :=
-  calc dom (R ≫ dom S) ≤ dom (R ≫ S ≫ S°) := Core.Rel.galois_dom_top.monotone_l (Core.Rel.comp_mono le_rfl (domLeRecip S))
-    _ = dom ((R ≫ S) ≫ S°) := by rel_step [] Relation.comp_assoc
-    _ ≤ dom (R ≫ S) := domComp _ _
 
 /-! ## star -/
 
