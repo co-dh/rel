@@ -49,7 +49,7 @@ theorem forest_unfold (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (O
 
 /-- The monotone relator `E × T(X)` of the forest step: `A` times lists. -/
 abbrev forestM (A : Obj) : Core.MonoRelator :=
-  (Core.Relator.prod (Core.Relator.const A.El) listRelator).toMonoRelator
+  (Core.BiRelator.prod.comp (Core.Relator.const A.El) listRelator).toMonoRelator
 
 /-- `forestStep K S` is `hyloStep` at `E × T(X)` with `c = ⟨𝟙, K⟩` and `h = S`. -/
 theorem forestStep_eq (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El) :

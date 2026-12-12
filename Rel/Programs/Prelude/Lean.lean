@@ -62,8 +62,6 @@ def gt (U : A ⟶ A) : A ⟶ A := («<» U)°
 def ne : A ⟶ A := (𝟙 : A ⟶ A)ᶜ
 /-- `R ⇒ S`, implication -/
 def imp (R S : A ⟶ B) : A ⟶ B := Rᶜ ⊔ S
-/-- `R ⊕ S`, the sum of relations, A+B ⟶ C+D -/
-def oplus (R : A ⟶ B) (S : C ⟶ D) : A + C ⟶ B + D := [R ≫ inl, S ≫ inr]
 /-- `R + S`, the sum of two values -/
 def add (R S : A ⟶ B) : A ⟶ B := ⟨R, S⟩ ≫ plus
 /-- the pairs of S, as a coreflexive -/
