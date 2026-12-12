@@ -109,6 +109,7 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   - prelude 的 `L`、`P` 本来就分在 `Rel.Obj` 与 `Rel.Prog`，都由 `open` 带入，不受影响。
 - 程序的 scope 不 `open Rel.Core.Rel`（只为名字也不行）：它带出 Core 的 scoped `≫ ° 𝟙 α`，与 `Rel.Prog` 的同形记号成为歧义
   （`Ambiguous term R°`）。要用 Core 的定义就写全名（`Core.Rel.rpair`）。
+- 量过（`Rel/Lang/TestHom.lean`，profiler）：重载记号 `⟶`、`⟨R, S⟩`、`[R, S]`、`×`、`+`、无参数的 `𝟙` 都按期望类型选对，Lean 自己的读法在同一 scope 照常；13 个例子合计 27.5 ms。
 
 = 定义：`@[rel] def`
 
@@ -220,43 +221,3 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 - 注释按位置带过去（emitter 已有，e22d1c8）。
 - 顺序：先手做 CylinderList（每种语句都有）并量它的 elaboration 时间对比 master，再在全部程序上跑生成器，最后删除 `Grammar.lean` 与匹配器。
   PLAN 的 M1–M4、L6–L8 由这一项取代。
-
-= pilot 要量的
-
-- 重载记号（`⟨R, S⟩`、`[R, S]`、`ℕ`）的 elaboration 时间，以及是否都按类型选对。
-- 关系字面量里的数按期望类型读成 atom 的值。
-- `d.den` 能否由 `rfl` 证明。
-- `from Y upto n` 的写法。
-- 有限对象元素名的两条路（§5）。
-
-这些由测量决定，不是待定的设计；哪一项推翻上面的记号，再回来问。
-
-= pilot 结果（N1，部分完成）
-
-它对本文的修正已并入 §3、§6；这里只留量到的与仍未建成的。
-
-已建并提交的：`Rel/Lang/Hom.lean`（记号）、`Rel/Lang/RelAttr.lean`（`@[rel]` 名字表、词汇检查、程序模块 linter）、
-`Rel/Programs/CylinderListLean.lean`（由 `make gen-lean` 从 `CylinderList.rel` 生成，替代手写的过渡版本与
-`HomPrelude.lean`；§1 的例子，公理 `{propext, Classical.choice, Quot.sound}`）。
-
-== 量到的
-
-- 重载记号：`⟶`（与 `Quiver.Hom`）、`⟨R, S⟩`、`[R, S]`、`×`（`Type`、`Obj`、关系三种读法）、`+`、不带参数的 `𝟙` 都按期望类型选对；
-  Lean 自己的读法（`⟨1, 2⟩ : ℕ × ℕ`、`[1, 2] : List ℕ`、范畴里的 `X ⟶ Y`）在同一 scope 里照常 elaborate。
-  13 个例子的 elaboration 合计 27.5 ms（`Rel/Lang/TestHom.lean`，profiler）。
-- elaboration 时间（同一台机器）：新文件 1 个对象函数、2 个定义、2 个定理，`lake env lean` wall 0.80 s、user+sys 0.83 s；`lake lean` wall 3.61 s、user+sys 4.63 s。
-  master 的 `CylinderList.lean` 整个程序（17 个定义、测试、约 28 个定理（lessons Y9 的计数）、运行路径）`lake lean` wall 20.04 s、user+sys 32.43 s。
-  两者范围不同（新文件没有运行路径、只有 2 个定理），不能当作对比结论；整个程序迁完后重量。
-- N2S：字面量里的数按期望类型读成 atom 的值（`Int64`）；`ℕ` 的对象与 universe 两条 `local notation` 按类型选对。
-  与旧程序的常量比：`moves`、`zipF` 与 `cylinderList.*.rel` `rfl` 相等；`R`、`x` 不是：旧的 universe 是压缩列上的 `Tm.uni`，
-  旧的字面量是 `Tab` 的 `rep`，新写法是 coreflexive 与 `lit`。
-- 未量：`d.den` 能否 `rfl`、`from Y upto n`。它们依赖 `@[rel] def` 的读取步骤（下），pilot 没有建成。
-
-== 没有建成的，与原因
-
-- §4 的步 2–3 按选项 V 建成（文件末尾一条命令把已标记的定义收成一个 `Program` 再走原路，见 §5 的 `#rel_compile`）；
-  逐声明增量的 share 表没有建。定义本身仍是关系（Lean 的 `def`），运行的是生成的 `n.d`；步 4（`n.d.rel` 等于 `d` 的定理）未建。
-- §5 各行：`obj N(A) = [A]`、`obj … = 0…40`、一元素的有限对象已建；`obj F : f64`、多元素有限对象、`schema`、`input`、`dictionary`、
-  `output`、`test`/`#guard`、`print`/`#eval`、`from Y upto n` 未建（`CylinderList` 没有用到前几项）。
-- CylinderList 其余 15 个定义与其余定理（约 26 个）未迁：它们引用的律（`lamLax`、`unionSlides`、`upLax`、`zipLax2`、fold 的律 …）要先按对象重述，
-  `⦇e, f⦈`、`est`、`E`、除法、`μ` 的记号也未建。
