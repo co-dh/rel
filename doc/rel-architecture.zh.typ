@@ -468,6 +468,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     `tab ≫ bits` 以左表值在 `bits` 行值中的序号选行，再 `bitrows`（`Tab.compTabMat`，输出 `≤ 2²⁷` 位时）；
     `bits ∩ tab` 以两侧在行值、列值中的序号取位 `o[a·w+c]` 过滤表（`Tab.keepBits`）；`R \ bits`、`bits ≫ S`、`∪`、`−` 先读成行。
     `rdiv` 经 `Tab.ldivSel`（`R/S = (S° \ R°)°`）同样可选位矩阵],[`Tab.compBits_comp`：`compBits R S = .ok X`、`comp R S = .ok Y` ⟹ `X.Holds = Y.Holds`；`Tab.ldivBits_ldiv`：`ldivBits` 对 `ldiv` 同式（由 `raw_kbitrows`、`csr_spec`、`colCat_raw`、`Tab.compBits_holds`、`Tab.ldivBits_holds` 证，`Rel/RepBits.lean`）。输出为 `Canon`（与 `Tab.comp` 的行序相同）：`Tab.compBits_eq`、`Tab.ldivBits_eq` 证 `X.toList = Y.toList`（`Tab.ofBits_sorted`：位按行主序读出，`Vals.code_lt`：编号按 `Obj.lt` 升序；`Tab.toList_eq_of_lt`：同一关系、都严格升序则行表相同），`Rel/BitsTest.lean` 的 `#guard` 保留 ✅ fecfe1b（原：只证所表的关系相同；输出为 `Canon` 未证：仓库中尚无从 `kasc` 秩序到 `Obj.lt` 的桥，现由 `#guard` 对照）], [`Tab.compBits` `Tab.ldivBits`],
+  [`join1`（融合 kernel，owner 2026-12-12 批准；实现中）], [`≫` 在右侧中间列无重复时：输入同 `asc`（中间列 `R.val ++ S.key`），输出递增的行号对 `(iR, iS)`；右侧有重复则返回「不适用」标志（不是错误），走 `≫` 原路径。内部用 `asc` 的稠密排序键（解码的工作键，随本次批准）], [`Tab.comp1_eq`：与 `Tab.comp` 行表相同], [`Tab.comp1`],
 )
 - `AscKey` 的 `cells` ✅ 02baa1b（原：草稿，待审）：一个 `arr` 侧作一个键，列的每个字是格号，格 = `[lo, hi)` 夹到共享 payload
   `[0, c)`；`els` 是 payload 的键列。两格按元素逐个比较序码（字典序），真前缀在前；格长相同且各元素序码相等才相等。
@@ -721,7 +722,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     `coc_encode`、`coc_decode`（`doc/finished/plan-archive.md` 第 5 节 R4）；`RELIO.txt` = IO 导出（`own_map` `own_write` `csv_read` `csv_write`）。
     `syms` gate 读两个文件：二者不相交，并集 = crate 定义的 `qlean_*`。],
   card(c-rs, [融合 kernel])[如 join、intern、group ids：只是优化，每个配一条定理说明它等于上表中的某个复合；
-    在第二个真实需要出现前不加。],
+    在第二个真实需要出现前不加。例外：`join1`（一对一 `≫`，owner 2026-12-12 批准）。],
 )
 // ───────────────────────────── 5
 = 分层（目录 = Lake library）
@@ -785,7 +786,7 @@ pointfree · decode · listban · kernel-tested · externs · compile-diff（`re
   （原：去掉 `Den` `Dem` `CRel`，`Rel k v` 改为 `Rel A B`（`tab` ┃ `lazy`），`Tm` 去掉 `d`：做法是 `d` 移入环境 `δ`（tm-minimal-design §5）；`Fn d A B` 仍在 `GenK` 里使用，本文不处理）。
   余下一处：名字 `Dem` 还在。旧类型 `Dem` 已删（be8198d 的记录），04d6115 把同一个名字用作环境 `δ` 的类型（`abbrev Dem := Nat → Bool`，`Rel/Run/Lang/Tm.lean`，`Tm.dem` 的参数）。
 - kernel 缩到 5 个：原语 `scan` `scatter`，优化 `gather` `asc` `seen`（各配「= 原语复合」的定理）、编码只留 foR（块长 `lg` 每列可选 ✅ a2dca9e（原：未做））、原子 u1 char i8–i64 f32 f64 sym；q 专用 kernel 留在 qlean 的副本（tag `qlean-base`）。
-  - 已做：导出只有 `scan` `scatter` `gather` `asc` `seen`，加融合 kernel `bitrows` 与 `coc_encode` `coc_decode` `stop`（`crate/RELK.txt`）；编码只留 foR（`items.json` 8.3）。
+  - 已做：导出只有 `scan` `scatter` `gather` `asc` `seen`，加融合 kernel `bitrows`（`join1` 已批准，实现中）与 `coc_encode` `coc_decode` `stop`（`crate/RELK.txt`）；编码只留 foR（`items.json` 8.3）。
   - 原子的清单已由 §4.3 取代：`QAtomicType` 是上面八类加 `u8` `date` `datetime`，`general` 只是类型变量的占位（`Rel/Kernel/Value.lean`），不再收窄。
   - 未做：`seen` 的「= 原语复合」定理（§4.4 的表写着它未写成 `scan` / `scatter` 的复合），`gather` `asc` 的这条定理这次没有核到。
 
