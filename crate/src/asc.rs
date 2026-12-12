@@ -134,6 +134,90 @@ pub fn permuted(c: &Ix, p: Option<&[i64]>, m: usize, nb: Option<&[u8]>) -> Resul
     }
 }
 
+/// The word of a raw key: the grade sorts the words as `SK_I64` keys, `word ^ 2^63`, whatever the column's type.
+fn word(key: u64) -> i64 { (key ^ 1 << 63) as i64 }
+/// The writer's span of block `b` over `n` rows.
+fn span(n: usize, b: usize) -> (usize, usize) { crate::blocks::Grid { n, lg: crate::DEFAULT_LG }.span(b) }
+
+/// The sorted key column off the radix's records, no gather: a record's distance above `mn` is its key.
+struct RecordKeys<'a> { w: &'a [u64], ixb: u32, mn: u64 }
+impl RecordKeys<'_> {
+    fn word(&self, w: u64) -> i64 { word((w >> self.ixb).wrapping_add(self.mn)) }
+}
+impl Producer for RecordKeys<'_> {
+    fn block<'s>(&'s self, _: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
+        crate::enc::filled(|o: &mut [i64], i0: usize| for (o, &r) in o.iter_mut().zip(&self.w[i0..]) { *o = self.word(r) }, lo, nb, w, buf)
+    }
+    // sorted: equal ends, one value
+    fn konst(&self, b: usize) -> Option<i64> {
+        let (lo, nb) = span(self.w.len(), b);
+        let v = self.word(self.w[lo]);
+        (v == self.word(self.w[lo + nb - 1])).then_some(v)
+    }
+}
+
+/// The sorted key column off the counting sort's histogram: `n` rows, bucket `v` ending before row `ends[v]`.
+struct CountKeys<'a> { ends: &'a [u64], mn: u64, n: usize }
+impl CountKeys<'_> {
+    /// The bucket row `i` lies in (`i < n`, the last end).
+    fn bucket(&self, i: usize) -> usize { self.ends.partition_point(|&e| e <= i as u64) }
+}
+impl Producer for CountKeys<'_> {
+    fn block<'s>(&'s self, _: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
+        crate::enc::filled(|o: &mut [i64], i0: usize| {
+            let (mut v, mut at) = (self.bucket(i0), 0);
+            while at < o.len() {
+                let end = (self.ends[v] as usize - i0).min(o.len());
+                o[at..end].fill(word(self.mn + v as u64));
+                (v, at) = (v + 1, end);
+            }
+        }, lo, nb, w, buf)
+    }
+    fn konst(&self, b: usize) -> Option<i64> {
+        let (lo, nb) = span(self.n, b);
+        let v = self.bucket(lo);
+        (self.ends[v] >= (lo + nb) as u64).then(|| word(self.mn + v as u64))
+    }
+}
+
+/// `kasc` past its columns: the rows of the keys `ks` graded (a `pos` key, law A1, and every later one decide nothing),
+/// then each of `cs` (`ks[i]`'s column) sorted, written from the last, and the permutation. A lone atom key in code order
+/// has its sorted column off the grade itself where `sort::Keyed` says so.
+pub fn answers(run: Runner, ks: &[Col], cs: &[Ix], m: usize) -> Result<(Vec<crate::lean::O>, crate::lean::O), String> {
+    use crate::ffi::Sink;
+    use sort::Keyed;
+    let nk = ks.iter().position(|k| matches!(k, Col::Pos)).unwrap_or(ks.len());
+    let (mut p, mut keyed) = (None, None);
+    match &ks[..nk] {
+        [] => {}
+        [Col::Atom(k)] if k.linear() => if !sorted(run, &[*k], m)? {
+            // zeroed pages, untouched where the records are the grade
+            let mut o = pod::zeros::<i64>("asc", "a grade", m)?;
+            keyed = sort::order_keyed(run, SK_I64, false, false, &k.c, &mut o, true)?;
+            if !matches!(keyed, Some(Keyed::Records { .. })) { p = Some(o) }
+        },
+        ks => p = grade_cols(run, ks, m)?,
+    }
+    let row = |w: u64, ixb: u32| (w & ((1 << ixb) - 1)) as i64;
+    // a column carried beside the key reads the grade as words
+    if let Some(Keyed::Records { w, ixb, .. }) = &keyed && cs.len() > 1 { p = Some(pod::collect_of("asc", "a grade", m, w.iter().map(|&w| row(w, *ixb)))?) }
+    let mut vs = pod::collect_of("asc", "the sorted columns", cs.len(), core::iter::empty())?;
+    for (i, (c, k)) in cs.iter().zip(ks).enumerate().rev() {
+        let sink = || Sink::new(m, 8).map(Sink::enc);
+        vs.push(match &keyed {
+            Some(Keyed::Records { w, ixb, mn }) if i == 0 => sink()?.answer(&RecordKeys { w, ixb: *ixb, mn: *mn })?,
+            Some(Keyed::Counts { ends, mn }) if i == 0 => sink()?.answer(&CountKeys { ends, mn: *mn, n: m })?,
+            _ => permuted(c, p.as_deref(), m, match k { Col::Nul(_, b) => Some(&b[..]), _ => None })?,
+        });
+    }
+    vs.reverse();
+    let perm = match &keyed {
+        Some(Keyed::Records { w, ixb, .. }) => Sink::new(m, 8)?.enc().answer(&|o: &mut [i64], i0: usize| for (o, &w) in o.iter_mut().zip(&w[i0..]) { *o = row(w, *ixb) })?,
+        _ => permuted(&Ix::Pos, p.as_deref(), m, None)?,
+    };
+    Ok((vs, perm))
+}
+
 /// A `cells` key column (`Kernel.AscKey.cells`): row `i` names the cell `ix[i]`, that cell the payload rows
 /// `lo .. hi`, inside `0 .. c` (`Vals.WF`, checked once by `readVals`), each payload row keyed by `els` (`Kernel.cellFns`).
 pub struct Cells<'a> { pub ix: Ix<'a>, pub c: usize, pub lo: Ix<'a>, pub hi: Ix<'a>, pub els: Vec<Col<'a>> }
@@ -551,6 +635,66 @@ mod tests {
             }
         }
     }
+    /// `answers` against the generic path (`grade_cols`, then `permuted` for each column and the permutation), bytes equal.
+    fn answers_as_generic(ks: &[Col], cs: &[Ix], m: usize, what: &str) {
+        let parts = |o: &crate::lean::O| [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+        let run = crate::c::pool();
+        let (vs, perm) = answers(run, ks, cs, m).expect("answers");
+        let nk = ks.iter().position(|k| matches!(k, Col::Pos)).unwrap_or(ks.len());
+        let p = if nk == 0 { None } else { grade_cols(run, &ks[..nk], m).expect("grade_cols") };
+        assert_eq!(vs.len(), cs.len(), "{what}");
+        for (i, (c, v)) in cs.iter().zip(&vs).enumerate() {
+            assert!(parts(v) == parts(&permuted(c, p.as_deref(), m, None).expect("permuted")), "{what}: column {i}");
+        }
+        assert!(parts(&perm) == parts(&permuted(&Ix::Pos, p.as_deref(), m, None).expect("permuted")), "{what}: permutation");
+    }
+    /// The sorted column and permutation off the radix records, and each shape beside them: spans at the 64-bit record
+    /// bound and one past it, one varying digit, a constant middle digit, negatives, heavy ties (stability), runs longer
+    /// than a block, counting and permutation spans, a `pos` key with a carried column, row counts off the block.
+    #[test] fn answers_are_the_generic_answers() {
+        let mut s = 0x1319_8a2e_0370_7344u64;
+        for n in [2usize, 1000, 70_001, 300_000] {
+            // `n` in (2^16, 2^17] has 17 index bits: 47 key bits make a 64-bit record, 48 do not fit
+            let mut shapes: Vec<(&str, Vec<i64>)> = Vec::new();
+            for (name, hi) in [("47 bits", 1u64 << 46), ("48 bits", 1 << 47), ("45 bits", 1 << 44), ("46 bits", 1 << 45), ("64 bits", 1 << 63)] {
+                let mut x: Vec<i64> = (0..n).map(|_| (xs(&mut s) % hi.saturating_mul(2).max(1)) as i64).collect();
+                (x[0], x[n - 1]) = (hi.saturating_mul(2).wrapping_sub(1) as i64, 0);
+                shapes.push((name, x));
+            }
+            shapes.push(("one digit", (0..n).map(|_| ((xs(&mut s) % 7) << 40) as i64).collect()));
+            shapes.push(("constant middle digit", (0..n).map(|_| ((xs(&mut s) % 5) << 26 | xs(&mut s) % 100) as i64 - 3).collect()));
+            shapes.push(("negative", (0..n).map(|_| (xs(&mut s) % (1 << 33)) as i64 - (1 << 32)).collect()));
+            shapes.push(("ties, constant blocks", (0..n).map(|_| [-(1i64 << 30), 0, 5, 1 << 30][xs(&mut s) as usize % 4]).collect()));
+            shapes.push(("countable", (0..n).map(|_| (xs(&mut s) % 300) as i64 - 100).collect()));
+            shapes.push(("countable, empty buckets", (0..n).map(|_| [-5i64, 0, 900][xs(&mut s) as usize % 3]).collect()));
+            shapes.push(("countable, one large bucket", (0..n).map(|_| if xs(&mut s) % 100 == 0 { (xs(&mut s) % 1000) as i64 } else { 7 }).collect()));
+            shapes.push(("permutation", (0..n).map(|i| ((i * 7919 + 3) % n) as i64).collect()));
+            shapes.push(("span n - 1, repeats", (0..n).map(|i| if i == 0 { n as i64 - 1 } else { (xs(&mut s) % n as u64 / 2) as i64 }).collect()));
+            shapes.push(("sorted", (0..n as i64).map(|i| i / 3 * 100_000).collect()));
+            shapes.push(("reversed", (0..n as i64).rev().map(|i| i * 100_000).collect()));
+            shapes.push(("nearly sorted", (0..n as i64).map(|i| (i ^ 1) * 100_000).collect()));
+            let carried = enc(&(0..n).map(|_| xs(&mut s) as i64 >> 20).collect::<Vec<_>>());
+            for (name, x) in &shapes {
+                let e = enc(x);
+                let k = Key::new(col(&e, n), order(4).expect("order"));
+                if n == 70_001 && name.ends_with("bits") {
+                    let mut o = vec![0i64; n];
+                    let r = sort::order_keyed(crate::c::pool(), SK_I64, false, false, &k.c, &mut o, true).expect("order_keyed");
+                    assert_eq!(r.is_some(), matches!(*name, "45 bits" | "46 bits" | "47 bits"), "{name}: records");
+                }
+                if n == 70_001 && name.starts_with("countable") {
+                    let mut o = vec![0i64; n];
+                    let r = sort::order_keyed(crate::c::pool(), SK_I64, false, false, &k.c, &mut o, true).expect("order_keyed");
+                    assert!(matches!(r, Some(sort::Keyed::Counts { .. })), "{name}: counts");
+                }
+                let kc = Ix::of(Some(col(&e, n)));
+                answers_as_generic(&[Col::Atom(k)], &[kc], n, &format!("n {n} {name}"));
+                answers_as_generic(&[Col::Atom(k), Col::Pos, Col::Atom(Key::new(col(&carried, n), order(4).expect("order")))],
+                    &[kc, Ix::Pos, Ix::of(Some(col(&carried, n)))], n, &format!("n {n} {name}, carried"));
+            }
+        }
+    }
+
     /// `permuted` against the column's definition, row `i` read by `Coc::get` at `p[i]` through the same writer: equal bytes
     /// for one width (odd, a lane, 0), mixed widths (64-bit words among them), flagged null blocks, row counts off the
     /// block, and a permutation of single rows (`runs`' short path) or of whole runs (its decoded-block path).
