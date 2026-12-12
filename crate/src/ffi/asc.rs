@@ -1,6 +1,6 @@
 //! asc.rs's Lean export, `Kernel.kasc` (Rel/Kernel/Asc.lean): each key column taken as its encoded blocks
-//! (`ffi::scatter::for_view`), the grade (`asc::grade_cols`), and every answer column written a block at a time through
-//! a `Sink`, the encoder's own block step, so the bytes are `Coc.encode`'s.
+//! (`ffi::scatter::for_view`), the grade and the answers (`asc::answers`), every answer column written a block at a
+//! time through a `Sink`, the encoder's own block step, so the bytes are `Coc.encode`'s.
 #![deny(unsafe_code)]
 use crate::lean::export;
 #[cfg(all(feature = "ffi", not(any(test, feature = "std"))))]
@@ -52,14 +52,10 @@ pub(crate) fn key<'a>(m: usize, el: B<'a>) -> Result<(asc::Col<'a>, asc::Ix<'a>)
 fn kasc(m: usize, es: B) -> Result<O, String> {
     let (mut ks, mut cs, mut l) = (Vec::new(), Vec::new(), es);
     while !l.is_scalar() { let (k, c) = key(m, l.field(0))?; ks.push(k); cs.push(c); l = l.field(1) }
-    // law A1: a `pos` key (at most 2^63 rows, `pos_rows`) has no ties and is in row order, so it and every later key
-    // decide nothing a stable sort by the keys before it does not
-    let nk = ks.iter().position(|k| matches!(k, asc::Col::Pos)).unwrap_or(ks.len());
-    let p = if nk == 0 { None } else { asc::grade_cols(pool(), &ks[..nk], m)? };
+    let (vs, perm) = asc::answers(pool(), &ks, &cs, m)?;
     // the `List Enc` of sorted columns, built from its end; the permutation is the `pos` column sorted
-    let col = |c: &asc::Ix, nb: Option<&[u8]>| asc::permuted(c, p.as_deref(), m, nb);
-    let vs = cs.iter().zip(&ks).rev().try_fold(boxed(0), |vs, (c, k)| Ok::<_, String>(ctor(1, [col(c, match k { asc::Col::Nul(_, b) => Some(&b[..]), _ => None })?, vs], &[])))?;
-    Ok(ctor(0, [vs, col(&asc::Ix::Pos, None)?], &[]))
+    let vs = vs.into_iter().rev().fold(boxed(0), |vs, c| ctor(1, [c, vs], &[]));
+    Ok(ctor(0, [vs, perm], &[]))
 }
 
 export! {
