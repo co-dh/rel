@@ -129,7 +129,7 @@ fn bump<T: Elt>(x: &mut T) -> usize { let r = x.bits() as usize; *x = T::wrap(r 
 /// instruction, the array eight bytes an element written once and read twice.
 /// `N` is the table length when it is one of the literals `grade_count` picks (0 = `nb`): `d(k) < nb <= N`, so masking
 /// the index with `N - 1` changes nothing and lets the compiler see the index is in range (no bounds check).
-pub fn count<C: Elt, const N: usize>(run: Runner, s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64 + Sync + Copy, out: &mut [i64]) -> Result<(), String> {
+pub fn count<C: Elt, const N: usize>(run: Runner, s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64 + Sync + Copy, out: &mut [i64]) -> Result<Vec<u64>, String> {
     // Every closure is `move` and names `N` itself: a pass may run out of line (a pool slice), where a captured
     // reference is reloaded each element and a captured length is no constant, so the bounds check stays.
     let len = if N == 0 { nb } else { N };
@@ -144,17 +144,19 @@ pub fn count<C: Elt, const N: usize>(run: Runner, s: &Ksrc, nb: usize, rank: boo
     // the rank is where the grade would have put `i`: the same counter, stored the other way
     if rank { chunked(run, &mut cnt, len, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { i64::put(&o[i], bump(&mut c[ix(x)]) as i64) }) }) }
     else { chunked(run, &mut cnt, len, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { i64::put(&o[bump(&mut c[ix(x)])], i as i64) }) }) }
-    Ok(())
+    // the last chunk's counters moved past every row of their bucket and the buckets before
+    pod::collect_of("asc", "a counting sort's bucket ends", nb, cnt[(ch - 1) * len..][..nb].iter().map(|c| c.bits()))
 }
 /// `count` at the table length that holds `nb` buckets: 256, 4096 or 65536 (what `sk_countable` allows), else `nb`.
-pub fn count_by<C: Elt>(run: Runner, s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64 + Sync + Copy, out: &mut [i64]) -> Result<(), String> {
+pub fn count_by<C: Elt>(run: Runner, s: &Ksrc, nb: usize, rank: bool, d: impl Fn(u64) -> u64 + Sync + Copy, out: &mut [i64]) -> Result<Vec<u64>, String> {
     if nb <= 256 { count::<C, 256>(run, s, nb, rank, d, out) }
     else if nb <= 4096 { count::<C, 4096>(run, s, nb, rank, d, out) }
     else if nb <= 65536 { count::<C, 65536>(run, s, nb, rank, d, out) }
     else { count::<C, 0>(run, s, nb, rank, d, out) }
 }
-/// sort.rs `grade_count`: counting sort over the key span `span`; `rank` answers ranks instead of the grade.
-pub fn grade_count(run: Runner, s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, span: u64, out: &mut [i64]) -> Result<(), String> {
+/// sort.rs `grade_count`: counting sort over the key span `span`; `rank` answers ranks instead of the grade. Returns the
+/// histogram as running totals: bucket `v` is the rows of the order before `ends[v]` and at or past `ends[v - 1]`.
+pub fn grade_count(run: Runner, s: &Ksrc, mn: u64, mx: u64, desc: bool, rank: bool, span: u64, out: &mut [i64]) -> Result<Vec<u64>, String> {
     let nb = span as usize + 1;
     match (s.n <= u32::MAX as usize, desc) {
         (true, true) => count_by::<u32>(run, s, nb, rank, move |k| mx - k, out),
@@ -192,24 +194,36 @@ pub fn sk_digit(bits: u32, n: usize) -> u32 {
     let dig = bits.div_ceil(np);
     if dig <= 10 { 10 } else if dig <= 13 { 13 } else { 16 }
 }
+/// What an ascending grade leaves beside (or instead of) `out` that gives the sorted keys with no gather.
+pub enum Keyed {
+    /// The radix's records, answer row `i` in word `i` as `(key - mn) << ixb | row`: the grade too, `out` unwritten.
+    Records { w: Vec<u64>, ixb: u32, mn: u64 },
+    /// The counting sort's running totals (`grade_count`), bucket `v` the key `mn + v`; the grade is in `out`.
+    Counts { ends: Vec<u64>, mn: u64 },
+}
+/// The bits of a row index below `n` (`n >= 2`).
+fn index_bits(n: usize) -> u32 { 64 - (n as u64 - 1).leading_zeros() }
+
 /// sort.rs `grade_radix`: LSD radix grade of the keys' distances from `base`, `k - base`, or `base - k` when `DESC`
 /// (`n >= 2`, `span` their range); `DESC` a literal, so the distance is one subtraction in every pass.
 /// Every digit's histogram is taken in one read of the keys, which names the surviving passes first: the last writes
 /// only the answer, and once what is left of the key fits beside the index (`ixb` bits) the two travel as one word.
-pub fn grade_radix<const DESC: bool>(run: Runner, s: &Ksrc, span: u64, base: u64, out: &mut [i64]) -> Result<(), String> {
+/// `CARRY` (the whole distance beside the index, `span`'s bits + `index_bits(n)` <= 64): every pass moves those words
+/// and they are the answer; `out` is not written. Else the answer is empty.
+pub fn grade_radix<const DESC: bool, const CARRY: bool>(run: Runner, s: &Ksrc, span: u64, base: u64, out: &mut [i64]) -> Result<Vec<u64>, String> {
     let (bits, wid) = (64 - span.leading_zeros(), sk_digit(64 - span.leading_zeros(), s.n));
-    if s.n > u32::MAX as usize { return radix::<usize, 0, DESC>(run, s, wid, bits, base, out) }
+    if s.n > u32::MAX as usize { return radix::<usize, 0, DESC, CARRY>(run, s, wid, bits, base, out) }
     match wid {
-        16 => radix::<u32, 16, DESC>(run, s, wid, bits, base, out),
-        14 => radix::<u32, 14, DESC>(run, s, wid, bits, base, out),
-        13 => radix::<u32, 13, DESC>(run, s, wid, bits, base, out),
-        10 => radix::<u32, 10, DESC>(run, s, wid, bits, base, out),
-        _ => radix::<u32, 0, DESC>(run, s, wid, bits, base, out),
+        16 => radix::<u32, 16, DESC, CARRY>(run, s, wid, bits, base, out),
+        14 => radix::<u32, 14, DESC, CARRY>(run, s, wid, bits, base, out),
+        13 => radix::<u32, 13, DESC, CARRY>(run, s, wid, bits, base, out),
+        10 => radix::<u32, 10, DESC, CARRY>(run, s, wid, bits, base, out),
+        _ => radix::<u32, 0, DESC, CARRY>(run, s, wid, bits, base, out),
     }
 }
 /// `D` is the digit width as a literal (0 = run-time `wid`), so the common widths compile to constants. Each pass cuts
 /// its rows into `chunks`, each counted and then written in row order by one worker, at the slots `starts` gives it.
-pub fn radix<T: Elt + Shared, const D: u32, const DESC: bool>(run: Runner, s: &Ksrc, wid: u32, bits: u32, base: u64, out: &mut [i64]) -> Result<(), String> {
+pub fn radix<T: Elt + Shared, const D: u32, const DESC: bool, const CARRY: bool>(run: Runner, s: &Ksrc, wid: u32, bits: u32, base: u64, out: &mut [i64]) -> Result<Vec<u64>, String> {
     let n = s.n;
     // as in `count`: closures are `move` and read the digit off `D`, so a literal width stays a constant out of line
     let dig = move || if D == 0 { wid } else { D };
@@ -218,7 +232,7 @@ pub fn radix<T: Elt + Shared, const D: u32, const DESC: bool>(run: Runner, s: &K
     let dg0 = dig;
     let dig = dig();
     let np = bits.div_ceil(dig) as usize;
-    let ixb = 64 - (n as u64 - 1).leading_zeros() as i32; // n >= 2: a run answered above
+    let ixb = index_bits(n); // n >= 2: a run answered above
     let d = move |k: u64| if DESC { base.wrapping_sub(k) } else { k.wrapping_sub(base) };
     let (bl, ch) = (s.grid().blk(), chunks(run, n, s.grid().blk(), nb));
     let (wide, rows) = (n / ch * 8, move |k: usize| { let b = part(s, ch, k); b.start * bl..(b.end * bl).min(n) });
@@ -233,16 +247,22 @@ pub fn radix<T: Elt + Shared, const D: u32, const DESC: bool>(run: Runner, s: &K
     let all = |p: usize| (0..ch).map(|k| cnt[(k * np + p) * nb + ((v0 >> (p as u32 * dig)) & mask) as usize].bits()).sum::<u64>();
     let act: alloc::vec::Vec<usize> = (0..np).filter(|&p| all(p) as usize != n).collect();
     let na = act.len();
-    if na == 0 { for (i, o) in out[..n].iter_mut().enumerate() { *o = i as i64 } return Ok(()) }
-    let mut jp = (0..na - 1).find(|&j| bits as i32 - act[j + 1] as i32 * dig as i32 + ixb <= 64).unwrap_or(na - 1);
+    if na == 0 {
+        if CARRY { return pod::collect_of("asc", "a radix sort's records", n, (0..n as u64).map(|i| (v0 << ixb) | i)) }
+        for (i, o) in out[..n].iter_mut().enumerate() { *o = i as i64 }
+        return Ok(Vec::new())
+    }
+    let mut jp = (0..na - 1).find(|&j| bits as i32 - act[j + 1] as i32 * dig as i32 + ixb as i32 <= 64).unwrap_or(na - 1);
     let ixm = if jp + 1 < na { (((1u64 << (ixb - 1)) << 1)) - 1 } else { jp = na; 0 };
     // Two buffers serve both: a packed word is as wide as the key it replaces.
-    let (mut ba, mut bb) = if na >= 2 { (pod::zeros::<u64>("asc", "a radix sort's key buffer", n)?, pod::zeros::<u64>("asc", "a radix sort's key buffer", n)?) } else { Default::default() };
+    let key = |m: usize| pod::zeros::<u64>("asc", "a radix sort's key buffer", m);
+    // one record pass needs its destination alone
+    let (mut ba, mut bb) = if na >= 2 { (key(n)?, key(n)?) } else if CARRY { (Vec::new(), key(n)?) } else { Default::default() };
     let (mut ia, mut ib) = if jp > 0 && na >= 2 { (pod::zeros::<T>("asc", "a radix sort's index buffer", n)?, pod::zeros::<T>("asc", "a radix sort's index buffer", n)?) } else { Default::default() };
     let mut h = pod::zeros::<T>("asc", "a radix pass's chunk counts", ch * nb)?;
     let (mut psh, mut packed) = (0u32, false);
     for j in 0..na {
-        let sh = (act[j] as u32 * dig - psh) + if packed { ixb as u32 } else { 0 };
+        let sh = (act[j] as u32 * dig - psh) + if packed { ixb } else { 0 };
         let dg = move |v: u64| ((v >> sh) & ((1 << dg0()) - 1)) as usize;
         let (a, ix) = (&ba[..], &ia[..]);
         // this pass's counts by chunk: the first read's while the rows are in key order or one chunk holds them all (a
@@ -251,14 +271,15 @@ pub fn radix<T: Elt + Shared, const D: u32, const DESC: bool>(run: Runner, s: &K
         else { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; c.fill(T::wrap(0)); for &v in &a[rows(k)] { let x = &mut c[dg(v)]; *x = T::wrap(x.bits() + 1) } }) }
         starts(&mut h, nb, nb);
         if packed {
-            if j + 1 == na { let o = shared(out); chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for &w in &a[rows(k)] { i64::put(&o[bump(&mut c[dg(w)])], (w & ixm) as i64) } }) }
+            if j + 1 == na && !CARRY { let o = shared(out); chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for &w in &a[rows(k)] { i64::put(&o[bump(&mut c[dg(w)])], (w & ixm) as i64) } }) }
             else { let o = shared(&mut bb); chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for &w in &a[rows(k)] { u64::put(&o[bump(&mut c[dg(w)])], w) } }); core::mem::swap(&mut ba, &mut bb) }
-        } else if j + 1 == na {
+        } else if j + 1 == na && !CARRY {
             let o = shared(out);
             if j > 0 { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for i in rows(k) { i64::put(&o[bump(&mut c[dg(a[i])])], ix[i].bits() as usize as i64) } }) }
             else { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { i64::put(&o[bump(&mut c[dg(d(x))])], i as i64) }) }) }
-        } else if j == jp {
-            let p = act[j + 1] as u32 * dig;
+        } else if CARRY || j == jp {
+            // the key bits below `p` are dropped: none where the records are the answer
+            let p = if CARRY { 0 } else { act[j + 1] as u32 * dig };
             let o = shared(&mut bb);
             if j > 0 { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; for i in rows(k) { let v = a[i]; u64::put(&o[bump(&mut c[dg(v)])], ((v >> p) << ixb) | ix[i].bits() as usize as u64) } }) }
             else { chunked(run, &mut h, nb, wide, &move |k, c| { let c = &mut c[..tab()]; ksrc_part(s, part(s, ch, k), |at, ks| for (i, &x) in (at..).zip(ks) { let v = d(x); u64::put(&o[bump(&mut c[dg(v)])], ((v >> p) << ixb) | i as u64) }) }) }
@@ -272,21 +293,27 @@ pub fn radix<T: Elt + Shared, const D: u32, const DESC: bool>(run: Runner, s: &K
             core::mem::swap(&mut ia, &mut ib);
         }
     }
-    Ok(())
+    Ok(if CARRY { ba } else { Vec::new() })
 }
 /// sort.rs `grade_src`: the grade (or ranks) of a key source whose presorted shapes the caller has ruled out, by the
 /// key range `mn ..= mx` alone (the caller's: whoever built the keys had them in a register): a counting sort where
 /// `sk_countable` says the table is affordable, else the radix. Only the radix's rank needs its grade inverted.
-pub fn grade_src(run: Runner, s: &Ksrc, desc: bool, rank: bool, mn: u64, mx: u64, out: &mut [i64]) -> Result<(), String> {
+pub fn grade_src(run: Runner, s: &Ksrc, desc: bool, rank: bool, mn: u64, mx: u64, out: &mut [i64]) -> Result<(), String> { grade_keyed(run, s, desc, rank, mn, mx, out, false).map(drop) }
+/// `grade_src`; `keyed` (an ascending grade, not ranks) also asks for what `Keyed` holds, where the engine has it: the
+/// counting sort, or the radix when a key's distance and row fit one word.
+fn grade_keyed(run: Runner, s: &Ksrc, desc: bool, rank: bool, mn: u64, mx: u64, out: &mut [i64], keyed: bool) -> Result<Option<Keyed>, String> {
     let (n, span) = (s.n, mx - mn);
-    if span == 0 { for (i, o) in out[..n].iter_mut().enumerate() { *o = if rank { 0 } else { i as i64 } } return Ok(()) }
-    if span == n as u64 - 1 && grade_perm(s, mn, mx, desc, rank, out)? { return Ok(()) }
-    if sk_countable(span, n) { return grade_count(run, s, mn, mx, desc, rank, span, out) }
+    if span == 0 { for (i, o) in out[..n].iter_mut().enumerate() { *o = if rank { 0 } else { i as i64 } } return Ok(None) }
+    if span == n as u64 - 1 && grade_perm(s, mn, mx, desc, rank, out)? { return Ok(None) }
+    if sk_countable(span, n) { return grade_count(run, s, mn, mx, desc, rank, span, out).map(|ends| (keyed && !desc && !rank).then_some(Keyed::Counts { ends, mn })) }
+    if keyed && !desc && !rank && 64 - span.leading_zeros() + index_bits(n) <= 64 {
+        return Ok(Some(Keyed::Records { w: grade_radix::<false, true>(run, s, span, mn, &mut [])?, ixb: index_bits(n), mn }))
+    }
     let mut g = if rank { pod::zeros::<i64>("asc", "a rank's grade", n)? } else { Vec::new() };
     let o = if rank { &mut g[..] } else { &mut *out };
-    if desc { grade_radix::<true>(run, s, span, mx, o)? } else { grade_radix::<false>(run, s, span, mn, o)? }
+    if desc { grade_radix::<true, false>(run, s, span, mx, o)?; } else { grade_radix::<false, false>(run, s, span, mn, o)?; }
     if rank { for (i, &x) in g.iter().enumerate() { out[x as usize] = i as i64 } }
-    Ok(())
+    Ok(None)
 }
 /// sort.rs `grade_keys`: `grade_src` over keys already made.
 pub fn grade_keys(run: Runner, k: &[u64], desc: bool, mn: u64, mx: u64, out: &mut [i64]) -> Result<(), String> {
@@ -377,15 +404,17 @@ pub fn order_runs(asc: bool, desc_strict: bool, out: &mut [i64]) -> bool {
 }
 /// sort.rs `order_foR` past the allocation: `order` off the pack. The range is the block metadata's, so the only
 /// passes over the residuals are the ones the chosen engine makes, each decoding a block at a time into L1.
-pub fn order_enc(run: Runner, kind: u8, desc: bool, rank: bool, c: &Coc, out: &mut [i64]) -> Result<(), String> {
-    if c.meta.n == 0 { return Ok(()) }
+pub fn order_enc(run: Runner, kind: u8, desc: bool, rank: bool, c: &Coc, out: &mut [i64]) -> Result<(), String> { order_keyed(run, kind, desc, rank, c, out, false).map(drop) }
+/// `order_enc`, `keyed` as `grade_keyed`'s.
+pub fn order_keyed(run: Runner, kind: u8, desc: bool, rank: bool, c: &Coc, out: &mut [i64], keyed: bool) -> Result<Option<Keyed>, String> {
+    if c.meta.n == 0 { return Ok(None) }
     let a = ascending_enc(run, kind, desc, false, c)?;
     if !order_runs(a, !a && ascending_enc(run, kind, !desc, true, c)?, out) {
         let s = Ksrc { kind, p: &[], c: Some(*c), n: c.meta.n };
         let (mn, mx) = s.range();
-        return grade_src(run, &s, desc, rank, mn, mx, out)
+        return grade_keyed(run, &s, desc, rank, mn, mx, out, keyed)
     }
-    Ok(())
+    Ok(None)
 }
 
 
