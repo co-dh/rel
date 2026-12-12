@@ -14,6 +14,7 @@ rel_module
 
 
 open Rel Rel.Prog
+open scoped Computability
 
 namespace Rel.Prelude
 
@@ -82,8 +83,6 @@ def iasc (U : A ⟶ A) (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) : Obj.lo
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/
 def rank (U : B ⟶ B) (N : Obj.long ⟶ Obj.long) (D : A ⟶ B) : A ⟶ Obj.long := D ≫ (asc U N (ran D))°
-/-- R*, the reflexive transitive closure -/
-def star (R : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
 
 -- The list functions of B&dM written as their definitions (diagram order); `ran(nil)` is the fold's seed [].
 
@@ -223,18 +222,11 @@ theorem domCompDomGe (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ dom S) ≤ dom (R 
     _ = dom ((R ≫ S) ≫ S°) := by rel_step [] Relation.comp_assoc
     _ ≤ dom (R ≫ S) := domComp _ _
 
-/-! ## star -/
-
-/-- a linear recursion is `star(R)` on `S` -/
-theorem starLinear (R : A ⟶ A) (S : A ⟶ B) : Core.Rel.mu (fun X => S ⊔ R ≫ X) = star R ≫ S :=
-  calc Core.Rel.mu (fun X => S ⊔ R ≫ X) = star R ≫ S := by rel_step [star] (Core.Rel.starLinear R S)
-
-/-- the fixed point of star's body (`Core.Rel.mu_fix`) -/
-theorem starFix (R : A ⟶ A) : 𝟙 ⊔ R ≫ star R = star R :=
-  calc 𝟙 ⊔ R ≫ star R = star R := by rel_step [star] (Core.Rel.mu_fix (linBodyMono R 𝟙))
+/-! ## star: `R∗` is Mathlib's Kleene star of the endo-relations (`Rel.Core.Rel`'s `KleeneAlgebra`); a linear
+    recursion is `Core.Rel.starLinear`, the fixed point of the body Mathlib's `one_add_mul_kstar` -/
 
 /-- the least prefixed point (`Core.Rel.mu_le`) -/
-theorem starLePrefixed {R X : A ⟶ A} (h : 𝟙 ⊔ R ≫ X ≤ X) : star R ≤ X :=
-  calc star R ≤ X := by rel_step [star] (Core.Rel.mu_le (φ := fun X => 𝟙 ⊔ R ≫ X) h)
+theorem starLePrefixed {R X : A ⟶ A} (h : 𝟙 ⊔ R ≫ X ≤ X) : R∗ ≤ X :=
+  calc R∗ ≤ X := by rel_step [] (Core.Rel.mu_le (φ := fun X => 𝟙 ⊔ R ≫ X) h)
 
 end Rel.Prelude

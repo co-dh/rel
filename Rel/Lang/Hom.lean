@@ -117,6 +117,8 @@ attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 attribute [rel law] Core.Rel.mu Core.Rel.nu
 -- `dom ⊣ (· ≫ ⊤)` on the coreflexives: dom's order laws are its `monotone_l`, `l_bot`, `l_sup` (REL-DOMGC)
 attribute [rel law] Core.Rel.galois_dom_top
+-- `R∗` is Mathlib's Kleene star, `μX : 𝟙 ∪ R X` on the endo-relations (`Rel/Core/Fix.lean`)
+attribute [rel law] KStar.kstar
 -- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
 attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
 -- the atom types `Obj.atom` takes: an object variable with no universe is printed at the atom the elaborator chose
@@ -157,8 +159,9 @@ namespace Row
 @[rel law] def unsnoc : A.L ⟶ A.L × A := (Core.Rel.graph fun p => p.1 ++ [p.2])°
 @[rel law] def uncons : A.L ⟶ A × A.L := (Core.Rel.graph fun p => p.1 :: p.2)°
 @[rel law] def concat : A.L.L ⟶ A.L := Core.Rel.graph fun xss => xss.flatten
-/-- `star(T) ≜ μX : 𝟙 ∪ T X`, the prelude's definition as `rowDens` reads it. -/
-@[rel law] def star (T : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ T ≫ X
+open scoped Computability in
+/-- `star(T) ≜ T∗ = μX : 𝟙 ∪ T X`, Mathlib's Kleene star as `rowDens` reads it. -/
+@[rel law] def star (T : A ⟶ A) : A ⟶ A := T∗
 /-- `est(T)`, `T` the pair test (`Prim.den_estRow`). -/
 @[rel law] def est (T : A × A ⟶ A × A) : A.L ⟶ A := estDen T
 @[rel law] def tails : A.L ⟶ A.L.L := Core.Rel.graph fun xs => (List.range (xs.length + 1)).map fun k => xs.drop k
@@ -315,7 +318,7 @@ attribute [rel_hom] Core.Rel.rpair_fst_snd Core.Rel.inl_inr_union Prim.den_domRo
 attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_graph_snd_comp corefl_recip
 attribute [rel_hom] dom ran elems Λ unelems L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
-  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard
+  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard Core.Rel.kstar_def
   zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.sum
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
