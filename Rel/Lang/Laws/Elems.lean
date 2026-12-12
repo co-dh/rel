@@ -87,6 +87,16 @@ theorem PF.shKey_inj : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) →
     | .inr _, .inl _ => simp [Lang.PF.shKey]
 end
 
+instance (A : Obj) : IsStrictTotalOrder A.El A.lt where
+  irrefl := A.lt_irrefl
+  trans _ _ _ := List.lt_trans
+  trichotomous x y h₁ h₂ := Obj.key_inj A x y (((A.lt_trichotomy x y).resolve_left h₁).resolve_right h₂)
+
+/-- **The order of every object** is `Obj.lt`, the key order `El (.set b)` sorts by (`Obj.set_pw`), total since keys
+    are injective; so `(· < ·) : A ⟶ A` is `A.lt` by `rfl` and Mathlib's order lemmas apply. Only at an object variable:
+    `Obj.El` is reducible, so at a written `A × B`, `.atom .f64`, … instance search finds the carrier's own order. -/
+instance Obj.instLinearOrder (A : Obj) : LinearOrder A.El := linearOrderOfSTO A.lt
+
 /-- Two sets with the same members are one: their ascending lists are one list (`pw_eq`). -/
 theorem set_ext {s t : (Obj.set B).El} : s = t ↔ ∀ b, b ∈ s.1 ↔ b ∈ t.1 :=
   ⟨fun h _ => h ▸ Iff.rfl, fun h => Subtype.ext (pw_eq (Obj.set_sorted s) (Obj.set_sorted t) h)⟩
