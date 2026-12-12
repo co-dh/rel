@@ -13,11 +13,11 @@ open Rel Rel.Prog
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_7_MSS.mssMono.rel e P R (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem mssStepPlus {D B : Obj} (P : (D × B) ⟶ B) (Q : B ⟶ B) (h1 : ((P)° ≫ P) ≤ (𝟙 : B ⟶ B)) :
-    ((Λ P) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))) = P :=
+    ((Λ P ≫ Row.elems) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))) = P :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_7_MSS.mssStepPlus.rel P Q (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem mssStep {B D : Obj} (e : Obj.one ⟶ B) (S : (D × B) ⟶ B) (Q : B ⟶ B) (h1 : ((e)° ≫ e) ≤ (𝟙 : B ⟶ B)) :
-    ((Λ ((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ e) ⊔ (((inr : (Obj.prod D B) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ S))) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))) = ((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ e) ⊔ (((inr : (Obj.prod D B) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ ((Λ S) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))))) :=
+    ((Λ ((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ e) ⊔ (((inr : (Obj.prod D B) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ S)) ≫ Row.elems) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))) = ((((inl : (Rel.Obj.one) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ e) ⊔ (((inr : (Obj.prod D B) ⟶ (Obj.sum (Rel.Obj.one) (Obj.prod D B))))° ≫ ((Λ S ≫ Row.elems) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ Q))))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_7_MSS.mssStep.rel e S Q (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem consCompSum {B A : Obj} (e : Obj.one ⟶ B) (P : (A × B) ⟶ B) :

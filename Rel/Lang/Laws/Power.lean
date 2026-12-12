@@ -174,6 +174,26 @@ theorem Tm.toSet_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
     (R.lam.toSet).den ρ a s ↔ R.lam.den ρ a s.1 :=
   Tm.toSet_iff_of_asc ρ R.lam (fun a l (h : lamDen (R.den ρ) a l) => ((lamDen_iff _ a l).1 h).1) a s
 
+/-- `Λ(R)` at the set object, `lam R ≫ setify`, read on the term before `Tm.den` unfolds; `lamDen_setifyRow_assoc`
+    reads it where a hole's context re-brackets the chain `lam R ≫ (setify ≫ …)`. Each alone leaves programs red. -/
+theorem Tm.lam_setify_den {d : Prim} (hd : d = setifyRow) (ρ : Val) (R : Tm A B) :
+    (Tm.comp R.lam (.prim d)).den ρ = lamDen (R.den ρ) ∘r elemsDen° := by
+  subst hd; simp only [Tm.den, Prim.den_setify]; exact lamDen_setify _
+
+/-- `Λ(R)` at the set object, elaborated `lam R ≫ setify`, is Hom's `Λ R` = `lamDen R ≫ elems°` (`lamDen_setify`); `d` is
+    the row as `toExpr` rebuilds it, as in `Prim.den_domRow_id`. Stated on relations, for `denRules`. -/
+theorem lamDen_setifyRow {d : Prim} (hd : d = setifyRow) (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+    @Relation.Comp (no_index A.El) (no_index (Obj.arr B).El) (no_index (Obj.set B).El) (lamDen T) (d.den (.arr B) (.set B) []) =
+      lamDen T ∘r elemsDen° := by
+  subst hd; rw [Prim.den_setify]; exact lamDen_setify T
+
+/-- `lamDen_setifyRow` inside a chain: `denRules` nests every chain rightward (`comp_assoc`), so a step that brackets
+    `Λ(R) ∋` as `lam R ≫ (setify ≫ …)` meets the law's `(lam R ≫ setify) ≫ …` in one form. -/
+theorem lamDen_setifyRow_assoc {d : Prim} (hd : d = setifyRow) (T : _root_.Rel (Obj.El A) (Obj.El B)) {γ : Type}
+    (X : _root_.Rel (Obj.set B).El γ) :
+    @Relation.Comp (no_index A.El) (no_index (Obj.arr B).El) γ (lamDen T)
+      (@Relation.Comp _ (no_index (Obj.set B).El) _ (d.den (.arr B) (.set B) []) X) = lamDen T ∘r (elemsDen° ∘r X) := by
+  rw [← Relation.comp_assoc, lamDen_setifyRow hd, Relation.comp_assoc]
 /-- `dom(Λ(R))` is one whether `Λ(R)` gives the set or its ascending list (`lamDen_iff`): what lets a premise
     `dom(Λ(R)) = 𝟙`, now on the set, discharge a list argument. -/
 theorem Tm.dom_lam_toSet (ρ : Val) (R : Tm A B) : (Tm.dom R.lam.toSet).den ρ = (Tm.dom R.lam).den ρ := by

@@ -518,7 +518,7 @@ theorem Tm.setLam_transfer {X Y Y' C : Obj} {K : Tm X (.arr C)} {P : Tm X Y} {G 
     {G' : Tm Y' C} (ρ : Val) (f : Y'.El → Y.El) (h : (Tm.comp K (Tm.lam Tm.mem)).den ρ = (Tm.comp P G.lam).den ρ)
     (hP : P'.den ρ ∘r Core.Rel.graph f = P.den ρ) (hG : G'.den ρ = Core.Rel.graph f ∘r G.den ρ) :
     (Tm.comp K (Tm.mem (B := C)).setLam).den ρ = (Tm.comp P' G'.setLam).den ρ := by
-  simp only [Tm.setLam, Tm.toSet, Tm.den, Prim.den_setify, lamDen_setify] at h ⊢
+  simp only [Tm.setLam, Tm.toSet, Tm.den, lamDen_setifyRow rfl] at h ⊢
   exact setLamDen_transfer f h hP hG
 
 /-- **`cpr setify = (𝟙×setify) Λ(𝟙×∋)`** on `P(B)`: `setifyCprList`, read through `elems`. -/

@@ -41,7 +41,7 @@ theorem ins.eq_rel : (Rel.Programs.editLean.ins : Obj.long ⟶ (Obj.long + (Obj.
   simp only [rel_den, rel_hom]
 
 @[rel] def r₂ : (Rel.Obj.one) ⟶ (Obj.long).L :=
-  (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Λ (((⊤ : (Rel.Obj.one) ⟶ Obj.long) ≫ ((range 0 6) : Obj.long ⟶ Obj.long)) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))))
+  (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Λ (((⊤ : (Rel.Obj.one) ⟶ Obj.long) ≫ ((range 0 6) : Obj.long ⟶ Obj.long)) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long)) ≫ Row.elems))
 
 attribute [rel_hom] r₂ Rel.Programs.edit.r₂.rel
 
@@ -49,7 +49,7 @@ theorem r₂.eq_rel : (Rel.Programs.editLean.r₂ : (Rel.Obj.one) ⟶ (Obj.long)
   simp only [rel_den, rel_hom]
 
 @[rel] def r₄ : (Rel.Obj.one) ⟶ (Obj.long).L :=
-  (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Λ (((⊤ : (Rel.Obj.one) ⟶ Obj.long) ≫ ((range 0 6) : Obj.long ⟶ Obj.long)) ≫ ({(0, 0), (1, 1)} : Obj.long ⟶ Obj.long))))
+  (((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (Λ (((⊤ : (Rel.Obj.one) ⟶ Obj.long) ≫ ((range 0 6) : Obj.long ⟶ Obj.long)) ≫ ({(0, 0), (1, 1)} : Obj.long ⟶ Obj.long)) ≫ Row.elems))
 
 attribute [rel_hom] r₄ Rel.Programs.edit.r₄.rel
 
@@ -132,7 +132,7 @@ theorem R.eq_rel {B C : Obj} : (Rel.Programs.editLean.R : (B).L ⟶ (C).L) = @Re
   simp only [rel_den, rel_hom]
 
 @[rel] def spec : ((Obj.long).L × (Obj.long).L) ⟶ ((Obj.long + (Obj.long + Obj.long))).L :=
-  ((D ≫ (Λ (edit)°)) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ⟶ ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ⊓ ((π₁ : (Obj.prod ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ⟶ ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ≫ ((((Row.length : ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ⟶ Obj.long) ≫ ((range 0 6) : Obj.long ⟶ Obj.long)) ≫ (Row.«≤» (((range 0 6) : Obj.long ⟶ Obj.long)))) ≫ ((((range 0 6) : Obj.long ⟶ Obj.long))° ≫ ((Row.length : ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ⟶ Obj.long))°)))))))))
+  ((D ≫ (Λ (edit)° ≫ Row.elems)) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ⟶ ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ⊓ ((π₁ : (Obj.prod ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ⟶ ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L) ≫ ((((Row.length : ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ⟶ Obj.long) ≫ ((range 0 6) : Obj.long ⟶ Obj.long)) ≫ (Row.«≤» (((range 0 6) : Obj.long ⟶ Obj.long)))) ≫ ((((range 0 6) : Obj.long ⟶ Obj.long))° ≫ ((Row.length : ((Obj.sum Obj.long (Obj.sum Obj.long Obj.long))).L ⟶ Obj.long))°)))))))))
 
 attribute [rel_hom] spec Rel.Programs.edit.spec.rel
 

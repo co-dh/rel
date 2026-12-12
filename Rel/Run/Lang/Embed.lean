@@ -439,6 +439,12 @@ def denRules : MetaM Meta.SimpTheorems := do
   rules ← rules.addConst `Rel.Lang.Tm.uni_cast_comp_den (post := false)
   -- likewise the guard `dom A × dom B` of a product of two closed operands: a raw `A×B` is the same relation
   rules ← rules.addConst `Rel.Lang.Tm.prodUni_dom_comp_den (post := false)
+  -- `Λ(R)` at the set object (`lam R ≫ setify`) is `lamDen R ≫ elems°`, what LeanOut's `Λ R` unfolds to, in any
+  -- bracketing; a program that does not import `Laws.Power` cannot name `setifyRow`, so it has no such `Λ` to rewrite
+  if (← getEnv).contains `Rel.Lang.lamDen_setifyRow_assoc then
+    rules ← rules.addConst `Rel.Lang.Tm.lam_setify_den (post := false)
+    for n in [`Rel.Lang.lamDen_setifyRow, `Rel.Lang.lamDen_setifyRow_assoc] do
+      rules ← rules.addConst n
   rules ← rules.addConst `Rel.Lang.Val.bind_apply
   rules ← rules.addConst `Rel.Lang.Val.bind_ne
   -- a call is its body read under its arguments (`Tm.den`'s `call` and `argDen`), where a converse's operand
@@ -2948,6 +2954,10 @@ partial def tm (id : String → String) (call : Name → Option (String × Name)
   | ``Rel.Lang.Tm.outl, _ => ann "π₁"
   | ``Rel.Lang.Tm.outr, _ => ann "π₂"
   | ``Rel.Lang.Tm.comp, #[_, _, _, R, S] =>
+    -- `Λ(X)` at the set object is elaborated `lam X ≫ setify` (`Tm.toSet`): printed back as Hom's `Λ X`
+    if R.isAppOfArity ``Rel.Lang.Tm.lam 3 && S.isAppOfArity ``Rel.Lang.Tm.prim 3 then
+      if (← Meta.whnf (mkApp (mkConst ``Rel.Lang.Prim.sym) S.appArg!)) == .lit (.strVal "setify") then
+        return s!"(Λ {← go R.appArg!})"
     -- the guard `dom A × dom B` before a product `A×B` is dropped, as `denRules` drops it (`Tm.prodUni_dom_comp_den`)
     if ← prodGuard R S then go S else return s!"({← go R} ≫ {← go S})"
   | ``Rel.Lang.Tm.conv, #[_, _, R] => return s!"({← go R})°"

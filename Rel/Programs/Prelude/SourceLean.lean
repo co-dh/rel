@@ -58,7 +58,7 @@ theorem nil.eq_rel {A B : Obj} : (Rel.Programs.preludeLean.nil : A ⟶ (B).L) = 
   simp only [rel_den, rel_hom]
 
 @[rel] def τ {A : Obj} : A ⟶ (A).P :=
-  ((Λ (𝟙 : A ⟶ A) ≫ Row.elems) ≫ (Row.setify : (A).L ⟶ (A).P))
+  (Λ (𝟙 : A ⟶ A))
 
 attribute [rel_hom] τ Rel.Programs.prelude.τ.rel
 
@@ -330,7 +330,7 @@ theorem inits.eq_rel {A : Obj} : (Rel.Programs.preludeLean.inits : (A).L ⟶ ((A
   simp only [rel_den, rel_hom]
 
 @[rel] def setify {A : Obj} : (A).L ⟶ (A).P :=
-  ((Λ (∋ : (A).L ⟶ A) ≫ Row.elems) ≫ (Row.setify : (A).L ⟶ (A).P))
+  (Λ (∋ : (A).L ⟶ A))
 
 attribute [rel_hom] setify Rel.Programs.prelude.setify.rel
 
@@ -346,7 +346,7 @@ theorem cup.eq_rel {A : Obj} : (Rel.Programs.preludeLean.cup : ((A).P × (A).P) 
   simp only [rel_den, rel_hom]
 
 @[rel] def union {A : Obj} : ((A).P).P ⟶ (A).P :=
-  ((Λ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) ≫ Row.elems) ≫ (Row.setify : (A).L ⟶ (A).P))
+  (Λ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))))
 
 attribute [rel_hom] union Rel.Programs.prelude.union.rel
 
@@ -510,36 +510,36 @@ attribute [rel_hom] simple
     (Row.dom ((R ≫ S))) = (Row.dom ((R ≫ (Row.dom (S))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.domCompDom.rel R S
 
-@[rel den] theorem absorption {A B C : Obj} (S : A ⟶ B) (R : B ⟶ C) (h1 : (Row.dom (((Λ S ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) :
-    (((Λ S ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)) ≫ ((Λ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ R) ≫ Row.elems) ≫ (Row.setify : (C).L ⟶ (C).P))) = ((Λ (S ≫ R) ≫ Row.elems) ≫ (Row.setify : (C).L ⟶ (C).P)) :=
+@[rel den] theorem absorption {A B C : Obj} (S : A ⟶ B) (R : B ⟶ C) (h1 : (Row.dom ((Λ S))) = (𝟙 : A ⟶ A)) :
+    ((Λ S) ≫ (Λ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ R))) = (Λ (S ≫ R)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.absorption.rel S R (by simpa only [rel_den, rel_hom] using h1)
 
-@[rel den] theorem lamEps {A B : Obj} (R : A ⟶ B) (h1 : (Row.dom (((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) :
-    (((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))) = R :=
+@[rel den] theorem lamEps {A B : Obj} (R : A ⟶ B) (h1 : (Row.dom ((Λ R))) = (𝟙 : A ⟶ A)) :
+    ((Λ R) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))) = R :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamEps.rel R (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem lamIdDom {X : Obj} :
-    (Row.dom (((Λ (𝟙 : X ⟶ X) ≫ Row.elems) ≫ (Row.setify : (X).L ⟶ (X).P)))) = (𝟙 : X ⟶ X) :=
+    (Row.dom ((Λ (𝟙 : X ⟶ X)))) = (𝟙 : X ⟶ X) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamIdDom.rel 
 
 @[rel den] theorem lamMemDom {X : Obj} :
-    (Row.dom (((Λ ((Row.elems : (X).P ⟶ (X).L) ≫ (∋ : (X).L ⟶ X)) ≫ Row.elems) ≫ (Row.setify : (X).L ⟶ (X).P)))) = (𝟙 : (X).P ⟶ (X).P) :=
+    (Row.dom ((Λ ((Row.elems : (X).P ⟶ (X).L) ≫ (∋ : (X).L ⟶ X))))) = (𝟙 : (X).P ⟶ (X).P) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamMemDom.rel 
 
-@[rel den] theorem lamCompDom {A B C : Obj} (R : A ⟶ B) (S : B ⟶ C) (h1 : (Row.dom (((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom (((Λ S ≫ Row.elems) ≫ (Row.setify : (C).L ⟶ (C).P)))) = (𝟙 : B ⟶ B)) :
-    (Row.dom (((Λ (R ≫ S) ≫ Row.elems) ≫ (Row.setify : (C).L ⟶ (C).P)))) = (𝟙 : A ⟶ A) :=
+@[rel den] theorem lamCompDom {A B C : Obj} (R : A ⟶ B) (S : B ⟶ C) (h1 : (Row.dom ((Λ R))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom ((Λ S))) = (𝟙 : B ⟶ B)) :
+    (Row.dom ((Λ (R ≫ S)))) = (𝟙 : A ⟶ A) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamCompDom.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
-@[rel den] theorem lamUnion {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (h1 : (Row.dom (((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom (((Λ S ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) :
-    ((Λ (R ⊔ S) ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)) = (⟨((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)), ((Λ S ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P))⟩ ≫ ((⟨((π₁ : (Obj.prod (B).P (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L)), ((π₂ : (Obj.prod (B).P (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L)) ≫ (Row.setify : (B).L ⟶ (B).P))) :=
+@[rel den] theorem lamUnion {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (h1 : (Row.dom ((Λ R))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom ((Λ S))) = (𝟙 : A ⟶ A)) :
+    (Λ (R ⊔ S)) = (⟨(Λ R), (Λ S)⟩ ≫ ((⟨((π₁ : (Obj.prod (B).P (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L)), ((π₂ : (Obj.prod (B).P (B).P) ⟶ (B).P) ≫ (Row.elems : (B).P ⟶ (B).L))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L)) ≫ (Row.setify : (B).L ⟶ (B).P))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamUnion.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
-@[rel den] theorem Eunion {A B : Obj} (R : A ⟶ B) (h1 : (Row.dom (((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) :
-    ((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ R) ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)) = (((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ ((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P))) ≫ Row.elems) ≫ (Row.setify : ((B).P).L ⟶ ((B).P).P)) ≫ ((Λ (((Row.elems : ((B).P).P ⟶ ((B).P).L) ≫ (∋ : ((B).P).L ⟶ (B).P)) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))) ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P))) :=
+@[rel den] theorem Eunion {A B : Obj} (R : A ⟶ B) (h1 : (Row.dom ((Λ R))) = (𝟙 : A ⟶ A)) :
+    (Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ R)) = ((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ (Λ R))) ≫ (Λ (((Row.elems : ((B).P).P ⟶ ((B).P).L) ≫ (∋ : ((B).P).L ⟶ (B).P)) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.Eunion.rel R (by simpa only [rel_den, rel_hom] using h1)
 
-@[rel den] theorem Ecomp {A B C : Obj} (R : A ⟶ B) (S : B ⟶ C) (h1 : (Row.dom (((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ R) ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : (A).P ⟶ (A).P)) :
-    ((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ (R ≫ S)) ≫ Row.elems) ≫ (Row.setify : (C).L ⟶ (C).P)) = (((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ R) ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)) ≫ ((Λ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ S) ≫ Row.elems) ≫ (Row.setify : (C).L ⟶ (C).P))) :=
+@[rel den] theorem Ecomp {A B C : Obj} (R : A ⟶ B) (S : B ⟶ C) (h1 : (Row.dom ((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ R)))) = (𝟙 : (A).P ⟶ (A).P)) :
+    (Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ (R ≫ S))) = ((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ R)) ≫ (Λ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.Ecomp.rel R S (by simpa only [rel_den, rel_hom] using h1)
 
 @[rel den] theorem estMap {A B : Obj} (f : A ⟶ B) (R : B ⟶ B) (h1 : ((f)° ≫ f) ≤ (𝟙 : B ⟶ B)) :
@@ -587,7 +587,7 @@ attribute [rel_hom] simple
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.pConv.rel R
 
 @[rel den] theorem pMap {A B : Obj} (f : A ⟶ B) (h1 : ((f)° ≫ f) ≤ (𝟙 : B ⟶ B)) (h2 : (𝟙 : A ⟶ A) ≤ (f ≫ (f)°)) :
-    ((Lang.rdivDen ((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ f)) ((𝟙 : (B).P ⟶ (B).P) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))) (𝟙 : (A).P ⟶ (A).P) (𝟙 : (B).P ⟶ (B).P)) ⊓ ((Lang.rdivDen ((𝟙 : (B).P ⟶ (B).P) ≫ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ (f)°)) ((𝟙 : (A).P ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) (𝟙 : (B).P ⟶ (B).P) (𝟙 : (A).P ⟶ (A).P)))°) = ((Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ f) ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)) :=
+    ((Lang.rdivDen ((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ f)) ((𝟙 : (B).P ⟶ (B).P) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))) (𝟙 : (A).P ⟶ (A).P) (𝟙 : (B).P ⟶ (B).P)) ⊓ ((Lang.rdivDen ((𝟙 : (B).P ⟶ (B).P) ≫ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ (f)°)) ((𝟙 : (A).P ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) (𝟙 : (B).P ⟶ (B).P) (𝟙 : (A).P ⟶ (A).P)))°) = (Λ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ f)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.pMap.rel f (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
 @[rel den] theorem pId {X : Obj} :
@@ -595,7 +595,7 @@ attribute [rel_hom] simple
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.pId.rel 
 
 @[rel den] theorem lamListMemDom {X : Obj} :
-    (Row.dom (((Λ (∋ : (X).L ⟶ X) ≫ Row.elems) ≫ (Row.setify : (X).L ⟶ (X).P)))) = (𝟙 : (X).L ⟶ (X).L) :=
+    (Row.dom ((Λ (∋ : (X).L ⟶ X)))) = (𝟙 : (X).L ⟶ (X).L) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamListMemDom.rel 
 
 @[rel den] theorem memLax {A B : Obj} (R : A ⟶ B) :
@@ -606,23 +606,23 @@ attribute [rel_hom] simple
     ((((𝟙 : (A).L ⟶ (A).L) ≫ (Row.L (R))))° ≫ (∋ : (A).L ⟶ A)) ≤ ((∋ : (B).L ⟶ B) ≫ (R)°) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.memLaxConv.rel R
 
-@[rel den] theorem lamUnionDom {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (h1 : (Row.dom (((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom (((Λ S ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) :
-    (Row.dom (((Λ (R ⊔ S) ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A) :=
+@[rel den] theorem lamUnionDom {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (h1 : (Row.dom ((Λ R))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom ((Λ S))) = (𝟙 : A ⟶ A)) :
+    (Row.dom ((Λ (R ⊔ S)))) = (𝟙 : A ⟶ A) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamUnionDom.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
-@[rel den] theorem lamSumProdDom {A B D E : Obj} (R : A ⟶ B) (S : D ⟶ E) (h1 : (Row.dom (((Λ R ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom (((Λ S ≫ Row.elems) ≫ (Row.setify : (E).L ⟶ (E).P)))) = (𝟙 : D ⟶ D)) :
-    (Row.dom (((Λ ((((inl : A ⟶ (Obj.sum A (Obj.prod A D))))° ≫ (R ≫ (inl : B ⟶ (Obj.sum B (Obj.prod B E))))) ⊔ (((inr : (Obj.prod A D) ⟶ (Obj.sum A (Obj.prod A D))))° ≫ (⟨((π₁ : (Obj.prod A D) ⟶ A) ≫ R), ((π₂ : (Obj.prod A D) ⟶ D) ≫ S)⟩ ≫ (inr : (Obj.prod B E) ⟶ (Obj.sum B (Obj.prod B E)))))) ≫ Row.elems) ≫ (Row.setify : ((Obj.sum B (Obj.prod B E))).L ⟶ ((Obj.sum B (Obj.prod B E))).P)))) = (𝟙 : (Obj.sum A (Obj.prod A D)) ⟶ (Obj.sum A (Obj.prod A D))) :=
+@[rel den] theorem lamSumProdDom {A B D E : Obj} (R : A ⟶ B) (S : D ⟶ E) (h1 : (Row.dom ((Λ R))) = (𝟙 : A ⟶ A)) (h2 : (Row.dom ((Λ S))) = (𝟙 : D ⟶ D)) :
+    (Row.dom ((Λ ((((inl : A ⟶ (Obj.sum A (Obj.prod A D))))° ≫ (R ≫ (inl : B ⟶ (Obj.sum B (Obj.prod B E))))) ⊔ (((inr : (Obj.prod A D) ⟶ (Obj.sum A (Obj.prod A D))))° ≫ (⟨((π₁ : (Obj.prod A D) ⟶ A) ≫ R), ((π₂ : (Obj.prod A D) ⟶ D) ≫ S)⟩ ≫ (inr : (Obj.prod B E) ⟶ (Obj.sum B (Obj.prod B E))))))))) = (𝟙 : (Obj.sum A (Obj.prod A D)) ⟶ (Obj.sum A (Obj.prod A D))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamSumProdDom.rel R S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2)
 
-@[rel den] theorem lamLax {D A B E : Obj} (G : D ⟶ A) (φ : A ⟶ B) (ψ : D ⟶ E) (S : E ⟶ B) (h1 : (Row.dom (((Λ ψ ≫ Row.elems) ≫ (Row.setify : (E).L ⟶ (E).P)))) = (𝟙 : D ⟶ D)) (h2 : (G ≫ φ) ≤ (ψ ≫ S)) (h3 : ((G)° ≫ ψ) ≤ (φ ≫ (S)°)) :
-    (G ≫ ((Λ φ ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P))) ≤ (((Λ ψ ≫ Row.elems) ≫ (Row.setify : (E).L ⟶ (E).P)) ≫ ((Lang.rdivDen ((𝟙 : (E).P ⟶ (E).P) ≫ (((Row.elems : (E).P ⟶ (E).L) ≫ (∋ : (E).L ⟶ E)) ≫ S)) ((𝟙 : (B).P ⟶ (B).P) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))) (𝟙 : (E).P ⟶ (E).P) (𝟙 : (B).P ⟶ (B).P)) ⊓ ((Lang.rdivDen ((𝟙 : (B).P ⟶ (B).P) ≫ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ (S)°)) ((𝟙 : (E).P ⟶ (E).P) ≫ ((Row.elems : (E).P ⟶ (E).L) ≫ (∋ : (E).L ⟶ E))) (𝟙 : (B).P ⟶ (B).P) (𝟙 : (E).P ⟶ (E).P)))°)) :=
+@[rel den] theorem lamLax {D A B E : Obj} (G : D ⟶ A) (φ : A ⟶ B) (ψ : D ⟶ E) (S : E ⟶ B) (h1 : (Row.dom ((Λ ψ))) = (𝟙 : D ⟶ D)) (h2 : (G ≫ φ) ≤ (ψ ≫ S)) (h3 : ((G)° ≫ ψ) ≤ (φ ≫ (S)°)) :
+    (G ≫ (Λ φ)) ≤ ((Λ ψ) ≫ ((Lang.rdivDen ((𝟙 : (E).P ⟶ (E).P) ≫ (((Row.elems : (E).P ⟶ (E).L) ≫ (∋ : (E).L ⟶ E)) ≫ S)) ((𝟙 : (B).P ⟶ (B).P) ≫ ((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B))) (𝟙 : (E).P ⟶ (E).P) (𝟙 : (B).P ⟶ (B).P)) ⊓ ((Lang.rdivDen ((𝟙 : (B).P ⟶ (B).P) ≫ (((Row.elems : (B).P ⟶ (B).L) ≫ (∋ : (B).L ⟶ B)) ≫ (S)°)) ((𝟙 : (E).P ⟶ (E).P) ≫ ((Row.elems : (E).P ⟶ (E).L) ≫ (∋ : (E).L ⟶ E))) (𝟙 : (B).P ⟶ (B).P) (𝟙 : (E).P ⟶ (E).P)))°)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.lamLax.rel G φ ψ S (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3)
 
 @[rel den] theorem pEst {A : Obj} (S : A ⟶ A) (h1 : (S ≫ S) ≤ S) :
-    (((Lang.rdivDen ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))))) ((𝟙 : (A).P ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) (𝟙 : ((A).P).P ⟶ ((A).P).P) (𝟙 : (A).P ⟶ (A).P)) ⊓ ((Lang.rdivDen ((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ (((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S))))))))))°)) ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ ((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P))) (𝟙 : (A).P ⟶ (A).P) (𝟙 : ((A).P).P ⟶ ((A).P).P)))°) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))) ≤ (((Λ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) ≫ Row.elems) ≫ (Row.setify : (A).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))) :=
+    (((Lang.rdivDen ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))))) ((𝟙 : (A).P ⟶ (A).P) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A))) (𝟙 : ((A).P).P ⟶ ((A).P).P) (𝟙 : (A).P ⟶ (A).P)) ⊓ ((Lang.rdivDen ((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)) ≫ (((𝟙 : (A).P ⟶ (A).P) ≫ (((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S))))))))))°)) ((𝟙 : ((A).P).P ⟶ ((A).P).P) ≫ ((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P))) (𝟙 : (A).P ⟶ (A).P) (𝟙 : ((A).P).P ⟶ ((A).P).P)))°) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))) ≤ ((Λ (((Row.elems : ((A).P).P ⟶ ((A).P).L) ≫ (∋ : ((A).P).L ⟶ (A).P)) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (∋ : (A).L ⟶ A)))) ≫ ((Row.elems : (A).P ⟶ (A).L) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod A A) ⟶ A) ⊓ ((π₁ : (Obj.prod A A) ⟶ A) ≫ S)))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.pEst.rel S (by simpa only [rel_den, rel_hom] using h1)
 
-@[rel den] theorem estUniv {A B : Obj} (H : A ⟶ B) (S : A ⟶ B) (R : B ⟶ B) (h1 : (Row.dom (((Λ S ≫ Row.elems) ≫ (Row.setify : (B).L ⟶ (B).P)))) = (𝟙 : A ⟶ A)) (h2 : H ≤ S) (h3 : ((H)° ≫ S) ≤ (R ⊔ (𝟙 : B ⟶ B))) :
+@[rel den] theorem estUniv {A B : Obj} (H : A ⟶ B) (S : A ⟶ B) (R : B ⟶ B) (h1 : (Row.dom ((Λ S))) = (𝟙 : A ⟶ A)) (h2 : H ≤ S) (h3 : ((H)° ≫ S) ≤ (R ⊔ (𝟙 : B ⟶ B))) :
     H ≤ ((Λ S ≫ Row.elems) ≫ (Row.est ((Row.dom (((π₂ : (Obj.prod B B) ⟶ B) ⊓ ((π₁ : (Obj.prod B B) ⟶ B) ≫ R))))))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.prelude.estUniv.rel H S R (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3)
 

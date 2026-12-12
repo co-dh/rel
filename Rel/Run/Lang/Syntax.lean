@@ -352,8 +352,8 @@ structure Prim where
   /-- Its meaning commutes with keying (`Prim.KeyLifts`): given families over `I`, it runs once on them keyed at the
       objects `I×v` (`Elab.appliedRowL`). Set only beside a proof: `Prim.keyLifts_ok` lists every row that sets it. -/
   keyLift : Bool := false
-  /-- Its target array is strictly ascending (`Obj.lt`) wherever it relates, as `Λ`'s is: `elems°` after it only
-      re-reads the array as a set (`Pre.lamList?`). Set only beside a proof: `Prim.sorted_ok` lists every row that sets it. -/
+  /-- Its target array is strictly ascending (`Obj.lt`) wherever it relates, as `lamDen`'s is: `setify` after it only
+      re-reads the array as the set (`lamDen_setify`, `Pre.lamList?`). Set only beside a proof: `Prim.sorted_ok` lists every row that sets it. -/
   sorted : Bool := false
   /-- Its nullary relation is simple and entire at its signature (`Prim.mapAt_den`). -/
   map : Bool := false
