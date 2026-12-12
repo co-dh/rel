@@ -9,19 +9,19 @@ namespace Rel.Programs.aopA4_5Lean
 open Rel Rel.Prog
 
 @[rel den] theorem subZero {A B : Obj} (R : A ⟶ B) :
-    (R \ (⊥ : A ⟶ B)) = R :=
+    (R - (⊥ : A ⟶ B)) = R :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA4_5.subZero.rel R
 
 @[rel den] theorem unionSubAbsorb {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) :
-    (R ⊔ (S \ R)) = (R ⊔ S) :=
+    (R ⊔ (S - R)) = (R ⊔ S) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA4_5.unionSubAbsorb.rel R S
 
 @[rel den] theorem subUnion {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (T : A ⟶ B) :
-    (R \ (S ⊔ T)) = ((R \ S) \ T) :=
+    (R - (S ⊔ T)) = ((R - S) - T) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA4_5.subUnion.rel R S T
 
 @[rel den] theorem unionSubDistrib {A B : Obj} (R : A ⟶ B) (S : A ⟶ B) (T : A ⟶ B) :
-    ((R ⊔ S) \ T) = ((R \ T) ⊔ (S \ T)) :=
+    ((R ⊔ S) - T) = ((R - T) ⊔ (S - T)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA4_5.unionSubDistrib.rel R S T
 
 end Rel.Programs.aopA4_5Lean

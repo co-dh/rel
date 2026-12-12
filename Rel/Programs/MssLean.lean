@@ -83,7 +83,7 @@ theorem greedy.eq_rel : (Rel.Programs.mssLean.greedy : (Obj.long).L ⟶ Obj.long
   simp only [rel_den, rel_hom]
 
 @[rel] def safe : (Obj.long).L ⟶ (Obj.long).L :=
-  ((𝟙 : (Obj.long).L ⟶ (Obj.long).L) \ (Row.dom ((((Row.suffix : (Obj.long).L ⟶ (Obj.long).L) ≫ (Row.«prefix» : (Obj.long).L ⟶ (Obj.long).L)) ≫ ((𝟙 : (Obj.long).L ⟶ (Obj.long).L) \ (Row.dom ((Rel.Programs.preludeLean.sum (((range (-10) 20) : Obj.long ⟶ Obj.long))))))))))
+  ((𝟙 : (Obj.long).L ⟶ (Obj.long).L) - (Row.dom ((((Row.suffix : (Obj.long).L ⟶ (Obj.long).L) ≫ (Row.«prefix» : (Obj.long).L ⟶ (Obj.long).L)) ≫ ((𝟙 : (Obj.long).L ⟶ (Obj.long).L) - (Row.dom ((Rel.Programs.preludeLean.sum (((range (-10) 20) : Obj.long ⟶ Obj.long))))))))))
 
 attribute [rel_hom] safe Rel.Programs.mss.safe.rel
 

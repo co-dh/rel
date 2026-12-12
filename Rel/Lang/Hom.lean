@@ -1,3 +1,4 @@
+import Rel.Core.Along
 import Rel.Lang.HomAttr
 import Rel.Lang.Laws.Relator
 import Rel.Lang.RelAttr
@@ -30,6 +31,24 @@ scoped infixr:35 " × " => Obj.prod
 -- notation, not an `Add Obj` instance: a printed `A + B` is then `Obj.sum A B` itself, the term `X.rel` states, where
 -- `simpa`'s closing check does not unfold an instance
 scoped infixl:65 " + " => Obj.sum
+-- the divisions are `/` `\` as in `.rel` and the design doc, set difference `-`; levels as Lean's own `/` `\` `-`.
+-- `\` outranks Lean's `SDiff` `\` in scope (both elaborate at a relation); `/` resolves by type (no `Div` on `Rel`)
+scoped infixl:70 " / " => Rel.Core.Rel.rdiv
+scoped infix:70 (priority := high) " \\ " => Rel.Core.Rel.ldiv
+/-- `a - b`: Lean's subtraction where `a`'s type has one (`n - 1`), else set difference `SDiff` (a relation). One
+    parser, not two overloads: an overload pair is ambiguous wherever the operand types are still open. -/
+scoped syntax:65 (name := diff) (priority := high) term:65 " - " term:66 : term
+
+open Lean Elab Term Meta in
+@[scoped term_elab diff] def elabDiff : TermElab := fun stx ty? => do
+  let a ← elabTerm stx[0] none
+  let t ← instantiateMVars (← inferType a)
+  if t.hasMVar then tryPostpone
+  -- a type still open after postponing is a relation's `?A ⟶ ?B`: no `Sub` holds on a predicate type
+  let sub ← if t.hasMVar then pure false else do pure (← synthInstance? (mkApp (.const ``Sub [← getDecLevel t]) t)).isSome
+  let a' ← exprToSyntax a
+  let b : Term := ⟨stx[2]⟩
+  if sub then elabTerm (← `(binop% HSub.hSub $a' $b)) ty? else elabTerm (← `(SDiff.sdiff $a' $b)) ty?
 
 variable {A B C D : Obj}
 
@@ -92,10 +111,12 @@ scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun 
 
 attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
--- the divisions `/` and `\` of a `.rel` body, by name: Lean's `\` is set difference (`−`), the vocabulary's `SDiff`
+-- the divisions `/` and `\` of a `.rel` body
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 -- `μX : φ` is Lean's `mu fun X => φ`, `νX : φ` its `nu fun X => φ`
 attribute [rel law] Core.Rel.mu Core.Rel.nu
+-- `dom ⊣ (· ≫ ⊤)` on the coreflexives: dom's order laws are its `monotone_l`, `l_bot`, `l_sup` (REL-DOMGC)
+attribute [rel law] Core.Rel.galois_dom_top
 -- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
 attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
 -- the atom types `Obj.atom` takes: an object variable with no universe is printed at the atom the elaborator chose

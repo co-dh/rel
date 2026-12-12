@@ -31,7 +31,7 @@ theorem adj.eq_rel : (Rel.Programs.wumpusLean.adj : Obj.long ⟶ Obj.long) = @Re
   simp only [rel_den, rel_hom]
 
 @[rel] def uniq {A D : Obj} (R : A ⟶ D) : A ⟶ D :=
-  (⟨(𝟙 : A ⟶ A), R⟩ ≫ (((𝟙 : (Obj.prod A D) ⟶ (Obj.prod A D)) \ (Row.dom ((⟨((π₁ : (Obj.prod A D) ⟶ A) ≫ ((R)°)°), (π₂ : (Obj.prod A D) ⟶ D)⟩ ≫ ((𝟙 : (Obj.prod D D) ⟶ (Obj.prod D D)) \ (Row.dom (((π₂ : (Obj.prod D D) ⟶ D) ⊓ ((π₁ : (Obj.prod D D) ⟶ D) ≫ (𝟙 : D ⟶ D)))))))))) ≫ (π₂ : (Obj.prod A D) ⟶ D)))
+  (⟨(𝟙 : A ⟶ A), R⟩ ≫ (((𝟙 : (Obj.prod A D) ⟶ (Obj.prod A D)) - (Row.dom ((⟨((π₁ : (Obj.prod A D) ⟶ A) ≫ ((R)°)°), (π₂ : (Obj.prod A D) ⟶ D)⟩ ≫ ((𝟙 : (Obj.prod D D) ⟶ (Obj.prod D D)) - (Row.dom (((π₂ : (Obj.prod D D) ⟶ D) ⊓ ((π₁ : (Obj.prod D D) ⟶ D) ≫ (𝟙 : D ⟶ D)))))))))) ≫ (π₂ : (Obj.prod A D) ⟶ D)))
 
 attribute [rel_hom] uniq Rel.Programs.wumpus.uniq.rel
 
@@ -39,7 +39,7 @@ theorem uniq.eq_rel {A D : Obj} (R : A ⟶ D) : (Rel.Programs.wumpusLean.uniq R 
   simp only [rel_den, rel_hom]
 
 @[rel] def noB (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  (V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ B))
+  (V ≫ ((𝟙 : Obj.long ⟶ Obj.long) - B))
 
 attribute [rel_hom] noB Rel.Programs.wumpus.noB.rel
 
@@ -47,7 +47,7 @@ theorem noB.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (Re
   simp only [rel_den, rel_hom]
 
 @[rel] def noPit (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ B)) ≫ adj))))
+  (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) - B)) ≫ adj))))
 
 attribute [rel_hom] noPit Rel.Programs.wumpus.noPit.rel
 
@@ -55,7 +55,7 @@ theorem noPit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (
   simp only [rel_den, rel_hom]
 
 @[rel] def cand (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  ((B ≫ adj) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ (noPit (V) (B))))
+  ((B ≫ adj) ≫ ((𝟙 : Obj.long ⟶ Obj.long) - (noPit (V) (B))))
 
 attribute [rel_hom] cand Rel.Programs.wumpus.cand.rel
 
@@ -63,7 +63,7 @@ theorem cand.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (R
   simp only [rel_den, rel_hom]
 
 @[rel] def pit (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  (Row.ran ((⟨(𝟙 : Obj.long ⟶ Obj.long), ((cand (V) (B)))⟩ ≫ (((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) \ (Row.dom ((⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ ((((cand (V) (B))))°)°), (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) \ (Row.dom (((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))))))) ≫ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))))
+  (Row.ran ((⟨(𝟙 : Obj.long ⟶ Obj.long), ((cand (V) (B)))⟩ ≫ (((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) - (Row.dom ((⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ ((((cand (V) (B))))°)°), (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) - (Row.dom (((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))))))) ≫ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))))
 
 attribute [rel_hom] pit Rel.Programs.wumpus.pit.rel
 
@@ -71,7 +71,7 @@ theorem pit.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) : (Re
   simp only [rel_den, rel_hom]
 
 @[rel] def noS (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  (V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ S))
+  (V ≫ ((𝟙 : Obj.long ⟶ Obj.long) - S))
 
 attribute [rel_hom] noS Rel.Programs.wumpus.noS.rel
 
@@ -79,7 +79,7 @@ theorem noS.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Re
   simp only [rel_den, rel_hom]
 
 @[rel] def noW (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ S)) ≫ adj))))
+  (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) - S)) ≫ adj))))
 
 attribute [rel_hom] noW Rel.Programs.wumpus.noW.rel
 
@@ -95,7 +95,7 @@ theorem wmay.eq_rel (S : Obj.long ⟶ Obj.long) : (Rel.Programs.wumpusLean.wmay 
   simp only [rel_den, rel_hom]
 
 @[rel] def wcand (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (Rel.Obj.one) ⟶ Obj.long :=
-  ((Lang.ldivDen (S ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) adj ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ((range 0 15) : Obj.long ⟶ Obj.long)) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ (noW (V) (S))))
+  ((Lang.ldivDen (S ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) adj ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ((range 0 15) : Obj.long ⟶ Obj.long)) ≫ ((𝟙 : Obj.long ⟶ Obj.long) - (noW (V) (S))))
 
 attribute [rel_hom] wcand Rel.Programs.wumpus.wcand.rel
 
@@ -103,7 +103,7 @@ theorem wcand.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : (
   simp only [rel_den, rel_hom]
 
 @[rel] def wumpus (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  (Row.ran ((⟨(𝟙 : (Rel.Obj.one) ⟶ (Rel.Obj.one)), ((wcand (V) (S)))⟩ ≫ (((𝟙 : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ (Obj.prod (Rel.Obj.one) Obj.long)) \ (Row.dom ((⟨((π₁ : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ (Rel.Obj.one)) ≫ ((((wcand (V) (S))))°)°), (π₂ : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) \ (Row.dom (((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))))))) ≫ (π₂ : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ Obj.long)))))
+  (Row.ran ((⟨(𝟙 : (Rel.Obj.one) ⟶ (Rel.Obj.one)), ((wcand (V) (S)))⟩ ≫ (((𝟙 : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ (Obj.prod (Rel.Obj.one) Obj.long)) - (Row.dom ((⟨((π₁ : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ (Rel.Obj.one)) ≫ ((((wcand (V) (S))))°)°), (π₂ : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) - (Row.dom (((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))))))) ≫ (π₂ : (Obj.prod (Rel.Obj.one) Obj.long) ⟶ Obj.long)))))
 
 attribute [rel_hom] wumpus Rel.Programs.wumpus.wumpus.rel
 
@@ -111,7 +111,7 @@ theorem wumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : 
   simp only [rel_den, rel_hom]
 
 @[rel] def noWumpus (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  ((𝟙 : Obj.long ⟶ Obj.long) \ (Row.ran ((wcand (V) (S)))))
+  ((𝟙 : Obj.long ⟶ Obj.long) - (Row.ran ((wcand (V) (S)))))
 
 attribute [rel_hom] noWumpus Rel.Programs.wumpus.noWumpus.rel
 
@@ -119,7 +119,7 @@ theorem noWumpus.eq_rel (V : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) 
   simp only [rel_den, rel_hom]
 
 @[rel] def safe (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  ((noPit (V) (B)) ⊓ ((𝟙 : Obj.long ⟶ Obj.long) \ (Row.ran (((Lang.ldivDen (S ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) adj ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ((range 0 15) : Obj.long ⟶ Obj.long)) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ S)) ≫ adj))))))))))
+  ((noPit (V) (B)) ⊓ ((𝟙 : Obj.long ⟶ Obj.long) - (Row.ran (((Lang.ldivDen (S ≫ ((⊤ : Obj.long ⟶ (Rel.Obj.one)) ≫ ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)))) adj ((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ((range 0 15) : Obj.long ⟶ Obj.long)) ≫ ((𝟙 : Obj.long ⟶ Obj.long) - (V ⊔ (Row.ran (((V ≫ ((𝟙 : Obj.long ⟶ Obj.long) - S)) ≫ adj))))))))))
 
 attribute [rel_hom] safe Rel.Programs.wumpus.safe.rel
 
@@ -127,7 +127,7 @@ theorem safe.eq_rel (V : Obj.long ⟶ Obj.long) (B : Obj.long ⟶ Obj.long) (S :
   simp only [rel_den, rel_hom]
 
 @[rel] def frontier (V : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  ((Row.ran ((V ≫ adj))) ≫ ((𝟙 : Obj.long ⟶ Obj.long) \ V))
+  ((Row.ran ((V ≫ adj))) ≫ ((𝟙 : Obj.long ⟶ Obj.long) - V))
 
 attribute [rel_hom] frontier Rel.Programs.wumpus.frontier.rel
 

@@ -3,10 +3,10 @@ import Mathlib.Order.BooleanAlgebra.Basic
 import Rel.Core.Step
 import Rel.Run.Lang.Expand
 
-/-! `@[rel]`: the one name table of a Rel program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6),
-    its vocabulary check on the elaborated statement and body, and the linter of a program module: every
-    declaration carries `@[rel]`, and a theorem's proof is one `calc` of cited steps, or any Lean proof when the
-    theorem is marked `@[rel den]`. -/
+/-! The Rel constants of a program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6), the vocabulary
+    check on their elaborated statements and bodies, and the linter of a program module. A `rel_module`'s
+    declarations are Rel and carry no attribute; `@[rel law]` marks a base law outside `Rel.Programs`, and
+    `@[rel]`/`@[rel den]` mark the declarations of a module still written against the old `rel_program` prelude. -/
 
 namespace Rel.Lang
 open Lean Meta Elab Command
@@ -25,6 +25,52 @@ initialize denExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun s n => s.insert n
     addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
+
+/-- The program modules written against the old `rel_program` prelude: `Rel.Programs.Prelude.Source` and every
+    module importing it, read off the import headers (a module follows its imports). -/
+def oldMods (env : Environment) : NameSet := Id.run do
+  let src := `Rel.Programs.Prelude.Source
+  let mut s : NameSet := {}
+  for m in env.header.moduleNames, d in env.header.moduleData do
+    if m == src || d.imports.any (s.contains ·.module) then s := s.insert m
+  if env.mainModule == src || env.header.moduleNames.contains src then s := s.insert env.mainModule
+  return s
+
+/-- The modules that declared themselves a Rel program by `rel_module`, in any directory. -/
+initialize relModExt : SimplePersistentEnvExtension Name NameSet ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun s n => s.insert n
+    addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
+
+/-- A Rel constant: marked `@[rel]`, or declared in a `rel_module`. -/
+def isRel (env : Environment) (n : Name) : Bool :=
+  let m := ((env.getModuleIdxFor? n).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+  (relKind? env n).isSome || (relModExt.getState env).contains m
+
+/-- The declarations of the current module a source range holds, auxiliary ones left out. -/
+def declsIn (rng : Lean.Syntax.Range) : CommandElabM (Array (Name × ConstantInfo)) := do
+  let fm ← getFileMap
+  let mut out := #[]
+  for (c, info) in (← getEnv).constants.map₂.toList do
+    if c.isInternalDetail then continue
+    if info matches .ctorInfo _ | .recInfo _ then continue
+    let some dr ← findDeclarationRanges? c | continue
+    if rng.contains (fm.ofPosition dr.range.pos) then out := out.push (c, info)
+  return out
+
+/-- `rel_module`: this module is a Rel program, wherever it lives; every declaration after it is Rel, unmarked, and
+    checked by `progLinter`. It precedes every declaration, since one before it would go unchecked. -/
+syntax (name := relModule) "rel_module" : command
+
+@[command_elab relModule] def elabRelModule : CommandElab := fun stx => do
+  let env ← getEnv
+  if (oldMods env).contains env.mainModule then
+    throwErrorAt stx "rel_module: {env.mainModule} is written against the old `rel_program` prelude \
+      (`Rel.Programs.Prelude.Source`); port it first"
+  let before ← declsIn ⟨0, stx.getPos?.getD 0⟩
+  unless before.isEmpty do
+    logErrorAt stx m!"rel_module: {(before.map (·.1)).qsort Name.lt} are declared before it and go unchecked; put `rel_module` first"
+  modifyEnv (relModExt.addEntry · env.mainModule)
 
 /-- The operators and connectives a Rel term uses besides `@[rel]` constants (§6). -/
 def coreVocab : List Name :=
@@ -58,6 +104,20 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
   | .proj _ _ b => offVocab ok b
   | _ => pure ()
 
+/-- The vocabulary check (§6): the first part of `decl` (its statement, a definition's body) using a constant outside
+    `ok`, as an error. -/
+def vocabError? (decl : Name) (ok : Name → Bool) : MetaM (Option MessageData) := do
+  let info ← getConstInfo decl
+  let parts := [("statement", info.type)] ++ (match info with | .defnInfo d => [("body", d.value)] | _ => [])
+  for (what, e) in parts do
+    -- an elaboration error is already reported where it is
+    if e.hasSorry then continue
+    let (_, bad) ← ((offVocab ok e).run #[]).run'
+    unless bad.isEmpty do
+      return some m!"`{decl}`: its {what} uses {bad.toList.eraseDups}, which are not Rel vocabulary: a Rel term is \
+        built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \\ ᶜ 𝟙` and the connectives"
+  return none
+
 syntax (name := rel) "rel" (&" law" <|> &" den")? : attr
 
 initialize registerBuiltinAttribute {
@@ -77,16 +137,11 @@ initialize registerBuiltinAttribute {
       throwError "@[rel law] `{decl}`: the program module {env.mainModule} cites base laws and declares none; \
         prove it by a calc as `@[rel] theorem`, or move it to a law module outside `Rel.Programs`"
     unless law do
-      let info ← getConstInfo decl
-      let ok (n : Name) : Bool := n == decl || (relKind? env n).isSome || coreVocab.contains n
-      let parts := [("statement", info.type)] ++ (match info with | .defnInfo d => [("body", d.value)] | _ => [])
-      for (what, e) in parts do
-        -- an elaboration error is already reported where it is
-        if e.hasSorry then continue
-        let (_, bad) ← ((offVocab ok e).run #[]).run'
-        unless bad.isEmpty do
-          throwError "@[rel] `{decl}`: its {what} uses {bad.toList.eraseDups}, which are not Rel vocabulary: a Rel term \
-            is built from `@[rel]` constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ \\ ᶜ 𝟙` and the connectives"
+      if (relModExt.getState env).contains env.mainModule then
+        throwError "@[rel] `{decl}`: the declarations of the rel_module {env.mainModule} are Rel without it; drop \
+          the attribute"
+      if let some m ← (vocabError? decl fun n => n == decl || isRel env n || coreVocab.contains n).run' then
+        throwError m!"@[rel] {m}"
     modifyEnv (relExt.addEntry · (decl, law)) }
 
 /-- The names a signature binds: a proof term may cite them as hypotheses. -/
@@ -98,8 +153,7 @@ partial def binderIds (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
 
 /-- A calc step's proof `t` (§6): built from `@[rel]` constants, hypotheses and `rfl`, a tactic only as
     `by rel_step [d, …] h` with each `d` a `@[rel]` constant. -/
-partial def checkStep (thm : Name) (locals : Array Name) (t : Syntax) : CommandElabM Unit := do
-  let env ← getEnv
+partial def checkStep (rel : Name → Bool) (thm : Name) (locals : Array Name) (t : Syntax) : CommandElabM Unit := do
   let fm ← getFileMap
   let line (s : Syntax) : CommandElabM MessageData := pure <| match s.getPos? with
     | some p => m!"line {(fm.toPosition p).line}"
@@ -108,74 +162,75 @@ partial def checkStep (thm : Name) (locals : Array Name) (t : Syntax) : CommandE
   | `(by rel_step [$ds,*] $h) =>
     for d in ds.getElems do
       let rs ← resolveGlobalName d.getId
-      unless rs.any fun (n, fs) => fs.isEmpty && (relKind? env n).isSome do
-        logErrorAt d m!"`{thm}`, calc step at {← line d}: `rel_step` unfolds `{d.getId}`, which is no `@[rel]` definition"
-    checkStep thm locals h
+      unless rs.any fun (n, fs) => fs.isEmpty && rel n do
+        logErrorAt d m!"`{thm}`, calc step at {← line d}: `rel_step` unfolds `{d.getId}`, which is no Rel definition"
+    checkStep rel thm locals h
   | _ =>
     if t.isOfKind ``Parser.Term.byTactic then
-      logErrorAt t m!"`{thm}`, calc step at {← line t}: a step is a cited `@[rel]` theorem or `by rel_step [d, …] h`; \
+      logErrorAt t m!"`{thm}`, calc step at {← line t}: a step is a cited Rel theorem or `by rel_step [d, …] h`; \
         no other tactic"
     else if t.isIdent then
       unless locals.contains t.getId.getRoot do
         let rs ← resolveGlobalName t.getId
-        unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || (relKind? env n).isSome do
-          logErrorAt t m!"`{thm}`, calc step at {← line t}: `{(rs.map (·.1))}` is no `@[rel]` declaration"
-    else for s in t.getArgs do checkStep thm locals s
+        unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || rel n do
+          logErrorAt t m!"`{thm}`, calc step at {← line t}: `{(rs.map (·.1))}` is no Rel declaration"
+    else for s in t.getArgs do checkStep rel thm locals s
 
-/-- A program module (under `Rel.Programs`): each definition a command adds carries `@[rel]` (the obligations
-    are the module's declarations, not the marked ones), and a `@[rel] theorem` is proved by one `calc`. In a module
-    written against the old `rel_program` prelude (it is, or imports, `Rel.Programs.Prelude.Source`) an unmarked
-    theorem is plain Lean the kernel checks and `@[rel den]` admits any proof; a ported module has neither, and no
-    one-step calc citing one theorem (a restatement: cite that theorem). A definition `rel_program` made is admitted
-    by the registry entry its elaborator writes (`Expand.relRegistry`), never by its type: a hand `def : Program` has no rel_program check. -/
+/-- The program-module linter; the obligations are the declarations each command adds, not the marked ones. In a
+    `rel_module` every declaration is Rel: its statement and body pass the vocabulary check, a theorem is proved by one
+    `calc` and is no one-step calc restating one theorem or definition. A module under `Rel.Programs` is a `rel_module`
+    unless it is written against the old `rel_program` prelude (`oldMods`); there a definition carries `@[rel]`, a
+    `@[rel] theorem` is proved by one `calc`, an unmarked theorem is plain Lean the kernel checks and `@[rel den]`
+    admits any proof. A definition `rel_program` made is admitted by the registry entry its elaborator writes
+    (`Expand.relRegistry`), never by its type: a hand `def : Program` has no rel_program check. -/
 def progLinter : Linter where
   run := fun stx => do
     let env ← getEnv
-    unless (`Rel.Programs).isPrefixOf env.mainModule do return
+    let marked := (relModExt.getState env).contains env.mainModule
+    let prog := (`Rel.Programs).isPrefixOf env.mainModule
+    unless marked || prog do return
     let some rng := stx.getRange? | return
-    let fm ← getFileMap
+    let decls ← declsIn rng
     -- legacy until ported (PLAN M1-M4); the obligation is every module, the exception names what makes it old
-    let old := env.mainModule == `Rel.Programs.Prelude.Source || env.header.moduleNames.contains `Rel.Programs.Prelude.Source
+    let old := !marked && (oldMods env).contains env.mainModule
+    if !marked && !old then
+      for (c, _) in decls do
+        logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule}, which has no `rel_module`"
+      return
+    let rel := isRel env
     let mut thms : Array Name := #[]
-    for (c, info) in env.constants.map₂.toList do
-      if c.isInternalDetail then continue
-      match info with
-      | .ctorInfo _ | .recInfo _ => continue
-      | _ => pure ()
-      let some dr ← findDeclarationRanges? c | continue
-      unless rng.contains (fm.ofPosition dr.range.pos) do continue
+    for (c, info) in decls do
+      if marked then
+        if let some m ← liftTermElabM (vocabError? c fun n => rel n || coreVocab.contains n) then logErrorAt stx m
+        if info matches .thmInfo _ then thms := thms.push c
+        continue
       match relKind? env c, info with
-      | none, .thmInfo _ => unless old do
-        logErrorAt stx m!"`{c}`: a theorem of the ported module {env.mainModule} is `@[rel]` and proved by a calc"
+      | none, .thmInfo _ => pure ()
       | none, .defnInfo _ => unless (Expand.relRegistry.getState env).progs.any (·.1 == c) do
         logErrorAt stx m!"`{c}` is defined in the program module {env.mainModule} without `@[rel]`, and no \
           `rel_program` made it"
       | none, _ => logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule} without `@[rel]`"
-      | some false, .thmInfo _ =>
-        if !(denExt.getState env).contains c then thms := thms.push c
-        else unless old do
-          logErrorAt stx m!"`{c}`: `@[rel den]` is a migration leaf of a `rel_program` module; in the ported module \
-            {env.mainModule} prove it by a calc"
+      | some false, .thmInfo _ => unless (denExt.getState env).contains c do thms := thms.push c
       | _, _ => pure ()
     for thm in thms do
       let some d := stx.find? (·.isOfKind ``Parser.Command.theorem) | continue
       let locals := binderIds d[2] ((← getScope).varDecls.foldl (fun a b => binderIds b.raw a) #[])
       let v := d[3]
       unless v.isOfKind ``Parser.Command.declValSimple && v[1].isOfKind ``Lean.calc do
-        logErrorAt v m!"`{thm}`: a `@[rel] theorem` is proved by one `calc` (`:= calc …`)"
+        logErrorAt v m!"`{thm}`: a Rel theorem is proved by one `calc` (`:= calc …`)"
         continue
       let steps := v[1][1]
-      unless steps[0][1].isNone do checkStep thm locals steps[0][1][1]
-      for s in steps[1].getArgs do checkStep thm locals s[2]
+      unless steps[0][1].isNone do checkStep rel thm locals steps[0][1][1]
+      for s in steps[1].getArgs do checkStep rel thm locals s[2]
       -- one step that cites one theorem restates it (no one-liner wrappers); a `rel_step` unfolding is a real step
-      if !old && steps[1].getArgs.isEmpty && !steps[0][1].isNone then
+      if marked && steps[1].getArgs.isEmpty && !steps[0][1].isNone then
         let t := steps[0][1][1]
         -- one step unfolding definitions to `rfl` restates them: the use site unfolds them itself
         if let `(by rel_step [$ds,*] rfl) := t then
           logErrorAt v m!"`{thm}`: a one-step calc `rel_step [{ds.getElems.map (·.getId)}] rfl` holds by definition; \
             delete `{thm}` and unfold at the use (`by rel_step [{ds.getElems.map (·.getId)}] …`)"
         let hd := if t.isOfKind ``Parser.Term.app then t[0] else t
-        if hd.isIdent && (← resolveGlobalName hd.getId).any (fun (n, fs) => fs.isEmpty && (relKind? env n).isSome) then
+        if hd.isIdent && (← resolveGlobalName hd.getId).any (fun (n, fs) => fs.isEmpty && rel n) then
           logErrorAt v m!"`{thm}`: a one-step calc citing `{hd.getId}` restates it; delete `{thm}` and cite `{hd.getId}`"
 
 initialize addLinter progLinter

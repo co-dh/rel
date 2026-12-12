@@ -34,7 +34,7 @@ theorem g.eq_rel : (Rel.Programs.sudokupcLean.g : Obj.long ⟶ Obj.long) = @Rel.
   simp only [rel_den, rel_hom]
 
 @[rel] def peer : Obj.long ⟶ Obj.long :=
-  ((unit ≫ (unit)°) ⊓ (((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 15) : Obj.long ⟶ Obj.long)) \ (𝟙 : Obj.long ⟶ Obj.long)))
+  ((unit ≫ (unit)°) ⊓ (((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 15) : Obj.long ⟶ Obj.long)) - (𝟙 : Obj.long ⟶ Obj.long)))
 
 attribute [rel_hom] peer Rel.Programs.sudokupc.peer.rel
 
@@ -50,7 +50,7 @@ theorem s₀.eq_rel : (Rel.Programs.sudokupcLean.s₀ : Obj.long ⟶ Obj.long) =
   simp only [rel_den, rel_hom]
 
 @[rel] def s : Obj.long ⟶ Obj.long :=
-  (Core.Rel.nu fun Y5 => (s₀) ⊓ (⟨(𝟙 : Obj.long ⟶ Obj.long), (s₀)⟩ ≫ (((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) \ (Row.dom ((⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ ((peer))°), (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) \ (Row.dom (((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (Y5 ≫ ((Rel.Programs.preludeLean.«≠» (((range 1 4) : Obj.long ⟶ Obj.long)))))))))))))) ≫ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long))))
+  (Core.Rel.nu fun Y5 => (s₀) ⊓ (⟨(𝟙 : Obj.long ⟶ Obj.long), (s₀)⟩ ≫ (((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) - (Row.dom ((⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ ((peer))°), (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)⟩ ≫ ((𝟙 : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) - (Row.dom (((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ⊓ ((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (Y5 ≫ ((Rel.Programs.preludeLean.«≠» (((range 1 4) : Obj.long ⟶ Obj.long)))))))))))))) ≫ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long))))
 
 attribute [rel_hom] s Rel.Programs.sudokupc.s.rel
 
@@ -58,7 +58,7 @@ theorem s.eq_rel : (Rel.Programs.sudokupcLean.s : Obj.long ⟶ Obj.long) = @Rel.
   simp only [rel_den, rel_hom]
 
 @[rel] def K₀ : (Obj.long × Obj.long) ⟶ (Obj.long × Obj.long) :=
-  ((Row.ran (⟨((range 0 15) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 1 4) : Obj.long ⟶ Obj.long))⟩)) ≫ (((Row.dom ((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ s₀) ⊓ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))) ≫ (((⊤ : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) ≫ (Row.ran (⟨((range 0 15) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 1 4) : Obj.long ⟶ Obj.long))⟩))) \ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ peer), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (((range 1 4) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))⟩ ⊔ ⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (((range 0 15) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (((range 1 4) : Obj.long ⟶ Obj.long) ≫ (Rel.Programs.preludeLean.«≠» (((range 1 4) : Obj.long ⟶ Obj.long)))))⟩))) ≫ (Row.dom ((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ s₀) ⊓ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long))))))
+  ((Row.ran (⟨((range 0 15) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 1 4) : Obj.long ⟶ Obj.long))⟩)) ≫ (((Row.dom ((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ s₀) ⊓ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long)))) ≫ (((⊤ : (Obj.prod Obj.long Obj.long) ⟶ (Obj.prod Obj.long Obj.long)) ≫ (Row.ran (⟨((range 0 15) : Obj.long ⟶ Obj.long), ((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 1 4) : Obj.long ⟶ Obj.long))⟩))) - (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ peer), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (((range 1 4) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))⟩ ⊔ ⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (((range 0 15) : Obj.long ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (((range 1 4) : Obj.long ⟶ Obj.long) ≫ (Rel.Programs.preludeLean.«≠» (((range 1 4) : Obj.long ⟶ Obj.long)))))⟩))) ≫ (Row.dom ((((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ s₀) ⊓ (π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long))))))
 
 attribute [rel_hom] K₀ Rel.Programs.sudokupc.K₀.rel
 

@@ -25,11 +25,11 @@ theorem new.eq_rel {A : Obj} : (Rel.Programs.aopA7_5_VanLean.new : (A × ((A).L)
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_5_Van.consMonoR.rel ℓ O u (by simpa only [rel_den, rel_hom] using h1) (by simpa only [rel_den, rel_hom] using h2) (by simpa only [rel_den, rel_hom] using h3) (by simpa only [rel_den, rel_hom] using h4) (by simpa only [rel_den, rel_hom] using h5) (by simpa only [rel_den, rel_hom] using h6)
 
 @[rel den] theorem rhLeR {A : Obj} (R : A ⟶ A) (H : A ⟶ A) :
-    (R ⊓ ((((⊤ : A ⟶ A) ≫ (𝟙 : A ⟶ A)) \ (R)°) ⊔ H)) ≤ R :=
+    (R ⊓ ((((⊤ : A ⟶ A) ≫ (𝟙 : A ⟶ A)) - (R)°) ⊔ H)) ≤ R :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_5_Van.rhLeR.rel R H
 
 @[rel den] theorem interLeRH {A : Obj} (R : A ⟶ A) (H : A ⟶ A) :
-    (R ⊓ H) ≤ (R ⊓ ((((⊤ : A ⟶ A) ≫ (𝟙 : A ⟶ A)) \ (R)°) ⊔ H)) :=
+    (R ⊓ H) ≤ (R ⊓ ((((⊤ : A ⟶ A) ≫ (𝟙 : A ⟶ A)) - (R)°) ⊔ H)) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.aopA7_5_Van.interLeRH.rel R H
 
 @[rel den] theorem van718 {A : Obj} (T : ((A).L).L ⟶ ((A).L).L) :

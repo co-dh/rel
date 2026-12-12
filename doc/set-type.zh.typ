@@ -154,7 +154,7 @@ elems° elems = corefl(升序)  // [A] 上的 coreflexive；它就是今天的 r
     `estMap` 成为 `(𝟙÷∋)E(f) elems est(R) = f`（`est` 在 `[B]` 上，见 U4）],
   [`setify`], [`[A] ⟶ P(A) ≜ Λ(∋)`（`∋` 取 `[A]` 上的）], [今天是 `[A] ⟶ [A]` 的幂等元；它分裂为 `setify ≫ elems`（今天的 `setify`）与 `elems ≫ setify = 𝟙`。行与 kernel 路径不变],
   [`union`], [`P(P(A)) ⟶ P(A) ≜ Λ(∋ ∋)`], [文字不变，移入 prelude（今天在 CylinderList 里）。`cup : P(A)×P(A) ⟶ P(A) ≜ (elems×elems) cat setify`],
-  [`P(S)`], [prelude 定义 `P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°`，是内建对象 `P` 的 relator], [文字与今天 CylinderList 25 行相同。它的律在 prelude 里证一次：`pComp` `pMono` `pConv`，以及新的 `pId` 与 `pMap`（下）。
+  [`P(S)`], [prelude 定义 `P(S : A ⟶ B) : P(A) ⟶ P(B) ≜ (∋ S)/∋ ∩ ((∋ S°)/∋)°`，是内建对象 `P` 的 relator], [文字与今天 CylinderList 25 行相同。它的律是 `powerRelator : Relator Obj.El` 的字段 `map_comp` `map_mono` `map_recip` `map_id`（`Rel/Lang/Laws/Prog.lean`），以及新的 `pMap`（下）。
     程序不再自己声明 `obj P(A)`；`P` 是保留的对象名，声明它报错并说明 `P` 是幂对象],
   [`τ`、`nil`], [`τ : A ⟶ P(A) ≜ Λ(𝟙)`（单元素集）；`nil : A ⟶ [B] ≜ Λ(𝟘) elems`], [要单元素 list 时写 `τ elems`],
   [kernel], [不变], [`scan` `scatter` `gather` `asc` `seen` 都不看 `Obj` 是 `.arr` 还是 `.set`；没有运算解码],
@@ -279,7 +279,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
   [72 `transSet`], [`moves P(𝟙) trans = moves trans`], [删除：由 `pId` 与 `𝟙` 的单位律得到],
   [74 `alpha713`], [`NE(𝟙,est(R)) al ⊑ cp E(al) est(R)`], [`… ⊑ cp P(al) elems est(R)`；引理 `Tm.alpha713_den` 的右边经 `pMap` 改写],
   [87–89], [`pCanon` `pEntire` `pClass`], [删除，换成 `theorem pId : P(𝟙) = 𝟙`（prelude 的一行）],
-  [84–86], [`pComp` `pMono` `pConv`], [移到 prelude，文字不变],
+  [84–86], [`pComp` `pMono` `pConv`], [成为 `powerRelator` 的字段 `map_comp` `map_mono` `map_recip`],
   [47, 49, 50], [集合值写作数组], [`{…}`（§7）],
   [68–71, 73, 75–76, 92–143], [`lamLax` `movesLax` `pEst` `transLax` `zipFLax` `nonEmptyLax` `nonEmptyComp` 与三个 calc], [保留；`est(R)` 处加 `elems`，`fusion` 第 12 步的 `E(al)` 成为 `P(al)`],
 )
@@ -303,7 +303,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
 
 + `Obj.set`：`El` `key` `dflt` `setOf` `ValsB` `row` `WF` 与每个 `match` 的一行；`Obj.key_inj` 等对 `Obj` 归纳的定理各补一情形。此步之后没有程序用它，master 的行为不变。
 + 行 `elems`、`elemsDen` 与它的三条律；`set_ext` `set_of_list` `row_set`；消去 `lam ≫ elems° ≫ elems`。
-+ 表层：内建对象 `P(A)`，`Λ` `∋` `E` `setify` `τ` 改类型，prelude 各行加 `elems`（§5 的表），`P(S)` `union` 与 `pComp` `pMono` `pConv` `pId` `pMap` 进 prelude。
++ 表层：内建对象 `P(A)`，`Λ` `∋` `E` `setify` `τ` 改类型，prelude 各行加 `elems`（§5 的表），`P(S)` `union` 与 `pMap` 进 prelude，`P` 的律是 `powerRelator` 的字段。
 + 字面量 `lSet`、`Tup.set`、打印。
 + 程序：CylinderList、EstPoly、`Laws/Cylinder.lean`、TestFixObj；其余（至少 15 个）用到 `Λ` `∋` `setify` `E` 的程序文件由类型错误逐个指出要加 `elems` 的位置。
 + 文档：§9 列出的各处。
