@@ -177,26 +177,29 @@ pub fn blocks(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64, nul: Option<
     }
     // a value and its offset in one word where the value's distance from `base` leaves the offset its bits
     match e.word_span() {
-        Some((base, bits)) if bits <= u64::BITS - OFF => grouped::<()>(op, ix, e, g, fill, &pre, kc, base, on.as_deref()),
-        _ => grouped::<u16>(op, ix, e, g, fill, &pre, kc, 0, on.as_deref()),
+        Some((base, bits)) if bits <= u64::BITS - LARGE => grouped::<(), LARGE>(op, ix, e, g, fill, &pre, kc, base, on.as_deref()),
+        Some((base, bits)) if bits <= u64::BITS - OFF => grouped::<(), OFF>(op, ix, e, g, fill, &pre, kc, base, on.as_deref()),
+        _ => grouped::<u16, OFF>(op, ix, e, g, fill, &pre, kc, 0, on.as_deref()),
     }
 }
 
 /// The bits of pass V's offset, a cell's place in its group of `2^OFF` cells.
 const OFF: u32 = 16;
+// Four times fewer concurrent write streams when the value leaves two more bits free.
+const LARGE: u32 = 18;
 
 /// A row of pass V, a value `x` and its offset: a word and its `Self`, the offset beside the value (`u16`), or both in the
 /// word (`()`), `x - base` above the offset.
-trait Side: Copy + Send + Sync {
+trait Side<const SHIFT: u32>: Copy + Send + Sync {
     /// `len` rows' words and sides in `b`, of `len * (8 + size_of::<Self>())` bytes or more
     fn split(b: &mut [u8], len: usize) -> (&mut [u64], &mut [Self]);
     fn parts(b: &[u8], len: usize) -> (&[u64], &[Self]);
-    fn row(x: u64, off: u16, base: u64) -> (u64, Self);
-    fn off(w: u64, s: Self) -> u16;
+    fn row(x: u64, off: u64, base: u64) -> (u64, Self);
+    fn off(w: u64, s: Self) -> u64;
     fn val(w: u64, s: Self, base: u64) -> u64;
 }
 
-impl Side for u16 {
+impl Side<OFF> for u16 {
     fn split(b: &mut [u8], len: usize) -> (&mut [u64], &mut [u16]) {
         let (v, p) = b[..10 * len].split_at_mut(8 * len);
         (pod::cast_mut(v).expect("qlean scatter: the values are misaligned"), pod::cast_mut(p).expect("qlean scatter: the offsets are misaligned"))
@@ -205,12 +208,12 @@ impl Side for u16 {
         let (v, p) = b[..10 * len].split_at(8 * len);
         (pod::cast(v).expect("qlean scatter: the values are misaligned"), pod::cast(p).expect("qlean scatter: the offsets are misaligned"))
     }
-    #[inline(always)] fn row(x: u64, off: u16, _: u64) -> (u64, u16) { (x, off) }
-    #[inline(always)] fn off(_: u64, s: u16) -> u16 { s }
+    #[inline(always)] fn row(x: u64, off: u64, _: u64) -> (u64, u16) { (x, off as u16) }
+    #[inline(always)] fn off(_: u64, s: u16) -> u64 { s as u64 }
     #[inline(always)] fn val(w: u64, _: u16, _: u64) -> u64 { w }
 }
 
-impl Side for () {
+impl<const SHIFT: u32> Side<SHIFT> for () {
     // a slice of `()` has no storage: the boxed one allocates nothing, so leaking it leaks nothing
     fn split(b: &mut [u8], len: usize) -> (&mut [u64], &mut [()]) {
         (pod::cast_mut(&mut b[..8 * len]).expect("qlean scatter: the rows are misaligned"), Box::leak(alloc::vec![(); len].into_boxed_slice()))
@@ -218,24 +221,24 @@ impl Side for () {
     fn parts(b: &[u8], len: usize) -> (&[u64], &[()]) {
         (pod::cast(&b[..8 * len]).expect("qlean scatter: the rows are misaligned"), &[(); usize::MAX][..len])
     }
-    #[inline(always)] fn row(x: u64, off: u16, base: u64) -> (u64, ()) { (x.wrapping_sub(base) << OFF | off as u64, ()) }
-    #[inline(always)] fn off(w: u64, _: ()) -> u16 { w as u16 }
-    #[inline(always)] fn val(w: u64, _: (), base: u64) -> u64 { (w >> OFF).wrapping_add(base) }
+    #[inline(always)] fn row(x: u64, off: u64, base: u64) -> (u64, ()) { (x.wrapping_sub(base) << SHIFT | (off & ((1 << SHIFT) - 1)), ()) }
+    #[inline(always)] fn off(w: u64, _: ()) -> u64 { w & ((1 << SHIFT) - 1) }
+    #[inline(always)] fn val(w: u64, _: (), base: u64) -> u64 { (w >> SHIFT).wrapping_add(base) }
 }
 
 /// Pass V of `blocks` and its write: `pre` pass 1's counts per chunk of `kc` blocks of `ix`, `on` the answer's null bits.
 #[allow(clippy::too_many_arguments)]
-fn grouped<S: Side>(op: u8, ix: &Blocks, e: &Blocks, g: Grid, fill: u64, pre: &[u32], kc: usize, base: u64, on: Option<&[u8]>) -> Result<lean::O, String> {
-    // a group of `2^GB` answer blocks holds the `2^OFF` cells an offset reaches
-    const GB: u32 = OFF - crate::DEFAULT_LG;
+fn grouped<S: Side<SHIFT>, const SHIFT: u32>(op: u8, ix: &Blocks, e: &Blocks, g: Grid, fill: u64, pre: &[u32], kc: usize, base: u64, on: Option<&[u8]>) -> Result<lean::O, String> {
+    // a group of `2^gb` answer blocks holds the `2^SHIFT` cells an offset reaches
+    let gb = SHIFT - crate::DEFAULT_LG;
     let (lg, blk, nbl, sc) = (g.lg, g.blk(), g.nblk(), ix.blk().max(e.blk()));
     let (nc, w1, w) = (ix.nblk().div_ceil(kc), nbl + 1, 8 + size_of::<S>());
     let row = |c: usize| if c * kc < ix.nblk() { ix.span(c * kc).0 } else { ix.n };
     let (run, wide) = (crate::c::pool(), 8 * ix.n.div_ceil(nc.max(1)));
     // V, per chunk: its rows grouped by answer block in row order in the chunk's own place of `vb`: first by group of
-    // `2^OFF` cells straight into place (few streams), then each group by block through a scratch
+    // `2^SHIFT` cells straight into place (few streams), then each group by block through a scratch
     let mut vb = pod::try_uninit::<u64>("scatter", "the rows' values and offsets", (w * ix.n).div_ceil(8))?;
-    let ng = nbl.div_ceil(1 << GB);
+    let ng = nbl.div_ceil(1 << gb);
     crate::c::map_at(run, &mut pod::bytes_mut(&mut vb)[..w * ix.n], nc, &|c| w * row(c), crate::QLEAN_COST_COPY, wide, &|c0, c1, mut o: &mut [u8]| {
         let (mut bi, mut be, mut st, mut gc) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new(), alloc::vec![0u32; ng]);
         for c in c0..c1 {
@@ -244,20 +247,20 @@ fn grouped<S: Side>(op: u8, ix: &Blocks, e: &Blocks, g: Grid, fill: u64, pre: &[
             o = rest;
             let (v, p) = S::split(here, len);
             let pr = &pre[c * w1..(c + 1) * w1];
-            for (k, q) in gc.iter_mut().enumerate() { *q = pr[k << GB] }
+            for (k, q) in gc.iter_mut().enumerate() { *q = pr[k << gb] }
             for k in c * kc..((c + 1) * kc).min(ix.nblk()) {
                 let (lo, nb) = ix.span(k);
                 let (is, es) = (rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc))), rows(e, lo, nb, pod::bytes_mut(be.uninit(sc))));
-                for (&i, &x) in is.iter().zip(es) { let q = &mut gc[(i >> OFF) as usize]; let (a, s) = S::row(x, i as u16, base); (v[*q as usize], p[*q as usize], *q) = (a, s, *q + 1) }
+                for (&i, &x) in is.iter().zip(es) { let q = &mut gc[(i >> SHIFT) as usize]; let (a, s) = S::row(x, i, base); (v[*q as usize], p[*q as usize], *q) = (a, s, *q + 1) }
             }
             for k in 0..ng {
-                let (b0, b1) = (k << GB, ((k + 1) << GB).min(nbl));
+                let (b0, b1) = (k << gb, ((k + 1) << gb).min(nbl));
                 let (s0, s1) = (pr[b0] as usize, pr[b1] as usize);
                 if s1 == s0 { continue }
                 let (tv, tp) = S::split(pod::bytes_mut(st.uninit((w * (s1 - s0)).div_ceil(8))), s1 - s0);
                 tv.copy_from_slice(&v[s0..s1]);
                 tp.copy_from_slice(&p[s0..s1]);
-                let mut bc = [0u32; 1 << GB];
+                let mut bc = [0u32; 1 << (LARGE - crate::DEFAULT_LG)];
                 bc[..b1 - b0].copy_from_slice(&pr[b0..b1]);
                 for (&a, &s) in tv.iter().zip(tp.iter()) { let d = &mut bc[(S::off(a, s) >> lg) as usize]; (v[*d as usize], p[*d as usize], *d) = (a, s, *d + 1) }
             }
@@ -474,7 +477,7 @@ mod tests {
     // `words` on an unordered index over several groups of `2^OFF` cells, repeated indices, values negative, spanning the
     // `i64` ends, in steps, all one, and positions; a dense source has no metadata and takes the split form
     #[test] fn packed_and_split_rows_are_words() {
-        let (m, n) = (200_000usize, 150_000usize);
+        let (m, n) = (200_000usize, (1usize << LARGE) + 150_000);
         let mut s = 0x9e3779b97f4a7c15u64;
         let mut rnd = |b: u64| { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (s >> 16) % b };
         let is: Vec<u64> = (0..m).map(|_| rnd(n as u64)).collect();
@@ -485,6 +488,7 @@ mod tests {
         }).collect::<Vec<u64>>();
         // name, rows, the encoder's step, whether they pack
         let cases = [
+            ("46 bits", col(0, 1 << 46, 1), 1, true), ("47 bits", col(0, 1 << 47, 1), 1, true),
             ("48 bits", col(0, 1 << 48, 1), 1, true), ("49 bits", col(0, (1 << 48) + 1, 1), 1, false),
             ("48 bits, negative", col(-(1 << 47), 1 << 48, 1), 1, true), ("48 bits to i64::MAX", col(i64::MAX - (1 << 48) + 1, 1 << 48, 1), 1, true),
             ("48 bits from i64::MIN + 1", col(i64::MIN + 1, 1 << 48, 1), 1, true), ("whole words", col(i64::MIN + 1, u64::MAX - 1, 1), 1, false),
