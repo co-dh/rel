@@ -8,6 +8,7 @@ module
 
 public import Rel.Core.Rel
 public import Mathlib.Data.Sum.Basic
+public import Rel.Core.StepAttr
 
 -- exposed: the bodies are the interface, unfolded by every importer
 @[expose] public section
@@ -134,7 +135,7 @@ namespace BiRelator
 
 -- reducible, so `rw`/`simp` with a field meet a goal written in `Rel.rprodMap` or `Sum.LiftRel` itself
 /-- `R × S` on pairs, `Rel.rprodMap`. -/
-abbrev prod : BiRelator where
+@[relator] abbrev prod : BiRelator where
   F := Prod
   map := Rel.rprodMap
   map_mono h h' := fun _ _ ⟨a, b⟩ => ⟨h _ _ a, h' _ _ b⟩
@@ -144,7 +145,7 @@ abbrev prod : BiRelator where
   map_recip _ _ := rfl
 
 /-- `R + S` on sums, Mathlib's `Sum.LiftRel R S`. -/
-abbrev sum : BiRelator where
+@[relator] abbrev sum : BiRelator where
   F := Sum
   map := Sum.LiftRel
   map_mono h h' := fun _ _ => Sum.LiftRel.mono h h'
@@ -198,13 +199,5 @@ def comp (B : BiRelator El) (F G : Relator El) : Relator El where
   map_recip R := by rw [F.map_recip, G.map_recip, B.map_recip]
 
 end BiRelator
-
--- `rel_norm`/`rel_recip` (`Core/Step.lean`) and `gcongr` key on the head `Rel.rprodMap`, which no field of
--- `BiRelator.prod` has, and an attribute cannot sit on a field: these restate three fields to carry the attributes
-@[gcongr] theorem Rel.rprodMap_mono {α β γ δ : Type} {R R' : Rel α β} {S S' : Rel γ δ} (h : R ≤ R') (h' : S ≤ S') :
-    Rel.rprodMap R S ≤ Rel.rprodMap R' S' := BiRelator.prod.map_mono h h'
-theorem Rel.rprodMap_id (α β : Type) : Rel.rprodMap (@Eq α) (@Eq β) = @Eq (α × β) := BiRelator.prod.map_id α β
-theorem Rel.rprodMap_recip {α β γ δ : Type} (R : Rel α β) (S : Rel γ δ) :
-    (Rel.rprodMap R S)° = Rel.rprodMap R° S° := (BiRelator.prod.map_recip R S).symm
 
 end Rel.Core
