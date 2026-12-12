@@ -560,7 +560,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`cat`（`(xs, ys) ↦ xs ++ ys`）], [两 payload 拼接（`scatter` + `scan(add)`）→ 两侧格界 → `scan` 宽 `w₁ + w₂` →
     EXPAND → `gather` `s₁[G]` `s₂[G]` `w₁[G]` → `scan` 选下标（`u < w₁` 取第一段 `s₁[G] + u`，否则
     `m₁ + s₂[G] + u − w₁`）→ `gather` payload → `scan` 前缀和得新格 `lo` `hi`；
-    `n(m₁ + m₂) + n + m₁ + m₂ ≥ 2^63` 拒绝。是 prelude 定义，`Tm.catDef_den`（e6adc7a）：`⟨π₂, π₁ r⟩ loop(s)`，`s ≜ ⟨π₂,π₁⟩cons`，`r ≜ ⟨nil,𝟙⟩ loop(s)` 反转，只用 `cons`；原：融合形式，`⟦cat 行⟧ = ⟦定义⟧` 未证],
+    `n(m₁ + m₂) + n + m₁ + m₂ ≥ 2^63` 拒绝。是 prelude 定义，`Tm.catDef_den`（e6adc7a）：`cat ≜ ⦇𝟙, cons⦈ʳₚ`（带参数的右 fold，AOP §3.5 Thm 3.1，`foldRP`，`foldRP_up`）；原：融合形式，`⟦cat 行⟧ = ⟦定义⟧` 未证],
   [`snoc` `cons`], [`(𝟙 × τ) ≫ cat`、`(τ × 𝟙) ≫ cat`；这里的 `τ` 是逐行单元素格 `[i, i + 1)`（`scan`），
     不经 Λ 行、不 `canon`。`snoc` 是 prelude 定义 `(𝟙 × τ) cat`，`Tm.snocDef_den`（e6adc7a）；原：融合形式，`⟦snoc 行⟧ = ⟦定义⟧` 未证。`cons` 仍是 native 行（CATSNOC-DFN 决定 `nil`/`cons` 保留为 native 行）],
   [`zip`], [两侧格界 → `scan(min)` 宽 → EXPAND → `gather` 两 payload 各在 `s₁[G] + u`、`s₂[G] + u` →
