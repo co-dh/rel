@@ -58,10 +58,26 @@ About 17 functor laws become instances of the existing `Relator` structure inste
 
 ## Kernels
 
-- ADJ-R: a sort-free pullback, only if a measurement shows its sort is slow; tied to the sorted form by a theorem.
-- COMP-RANGE: blocked `≫` reads all rows in each block; read only the block's row range, and cheapen the split's sort.
-- GRADE-PAR: the radix grade in `asc` is single-threaded and about three quarters of its time; parallelise or cut
-  passes.
+Merged 2026-12-11 (da55412, 13092c5): GRADE-PAR KCMP KSUM KC-NUL KC-ENC KC-BITROWS KPAR KMUL KMOVE COMP-RANGE ADJ-R
+KMULSTEP KSTAGE. Single-thread gaps against q: `doc/bench-1t-gap.zh.typ`. Timing rules: 10 threads, q refs read from
+`/data/tmp/KBENCH/logs`, only the changed function, A/B by perf stat instructions (the machine is never idle).
+
+- KGATHER (merged 155c7a1): gather_sorted 1T −18-28% (Scr::new memset removed crate-wide, unsafe approved
+  A 2026-12-11); still 2.8x q. Next: data-block decode (res_unpack_add) and the gather loop (~55%); move_blk copy and
+  min/max in the pack pass (~15%).
+- KGRADE (merged 0e4d2cc): asc F9 load_lanes keys, F10 metadata sorted pre-check; instructions −2.3-3.6%, 1T cycles
+  Bid_Price −8.8%, Bid_Size −8.6%.
+- KSUM-CARRY: ks_sum 1T Time 2.4x q, Bid_Price 1.55x: res_unpack_add 32-42%, res_pack_less 15-23%; summod7 carry as
+  metadata (deferred-carry in ffi.rs staging, ~30% of summod7). KSUM3's word cache dropped (−2% instructions, no wall gain).
+- ADJ-R8: pull never fires in Chess (`on` is an open parameter, expanded to dom(R S) before instantiation);
+  frameScaleT.xf +6% instructions with pull (extra seen/gather). The agent was stopped by an API safeguard; not redone.
+- KENC: asc Time 1T spends 43% in structural::enc re-encoding the sorted answer.
+- KMOVE rest: 1T Bid_Size gather_sorted / scatter and Bid_Price scatter 1.8-2.1x q (T10 beats q).
+- KBENCH-FIX: patchbench asc compares every column against price-sorted (Bid_Price only), so Bid_Size/Time asc abort;
+  then one quiet full rerun for the final rel/q table at 1T and T10 (q10 refs in `logs/*.q.10.log`).
+- COMP-RANGE canon lemma (deferred).
+- AllBy/Cylinder lean rows name callDef's generated constants by hand; LTH2's rename broke them (fixed b05b08d). Belongs
+  to the GEN session: put them in GEN_PROGS so the rows are generated.
 
 ## Tools — on hold (owner 2026-12-08)
 
@@ -73,6 +89,10 @@ About 17 functor laws become instances of the existing `Relator` structure inste
 - CCG-GIT-MASK: the sandbox leaves a 0-byte read-only `.git/config.lock`; cc-guard's mask sweep must cover `.git`.
 - CCG-TEST-HERMETIC: guard-test results depend on `/tmp/.git`.
 - CCG-SEED-BOUND: the seed wait is bounded below the hook timeout and denies on expiry.
+- CCG-RG-INDEX: the index-search refusal fires on `rg` over a non-Lean file (`PLAN.md`) whose pattern holds short
+  words (`ms`, `ns`), refusing the whole command.
+- CCG-SUBAGENT-REPORT: a hook refuses a subagent's Write of `report.md` ("Subagents should return findings as text")
+  even when its brief asks for the file (GRADE-PAR, COMP-RANGE); briefs and the hook disagree.
 - CCG-PARSE-QUOTE: `<name>` inside single quotes is parsed as a redirection.
 - CCG-CAP-MOD: the cap rule (cc-guard `capRule`, `CcGuard/Guard/Text.lean:38`, a PreToolUse refusal of a background
   Bash not under `cap`) becomes a mod in `cc-guard/mods`: it runs the call under `cap` itself and answers it
