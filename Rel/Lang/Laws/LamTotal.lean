@@ -14,31 +14,6 @@ open Rel Rel.Dep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
-/-- An atom is read back from the bits `bitsOf` gives. -/
-theorem atomOfBits_bitsOf (a : QAtom) {t : QAtomicType} (h : a.type = t) (hg : t ≠ .general) :
-    Column.atomOfBits t (Column.bitsOf a) hg = a := by
-  subst h
-  cases a <;> simp [Column.atomOfBits, Column.bitsOf, QAtom.type]
-  rename_i x; cases x <;> rfl
-
-theorem ascOrd_some (t : QAtomicType) (hg : t ≠ .general) : ∃ f, Kernel.ascOrd t = some f := by
-  cases t <;> first | exact absurd rfl hg | exact ⟨_, rfl⟩
-
-theorem bitsOf_u1 (a : QAtom) (h : a.type = .u1) : Column.bitsOf a < 2 := by
-  cases a <;> simp [QAtom.type] at h <;> simp [Column.bitsOf] <;> split <;> decide
-
-/-- `atomKey` is one to one on the atoms of a type that has an order code. -/
-theorem atomKey_inj {a b : QAtom} {t : QAtomicType} (ha : a.type = t) (hb : b.type = t) (hg : t ≠ .general)
-    (h : atomKey a = atomKey b) : a = b := by
-  obtain ⟨f, hf⟩ := ascOrd_some t hg
-  have key : ∀ x : QAtom, x.type = t → atomKey x = [(f (Column.bitsOf x)).toNat] := fun x hx => by
-    unfold atomKey; rw [hx, hf]
-  rw [key a ha, key b hb] at h
-  have e := UInt64.toNat_inj.1 (List.singleton_inj.1 h)
-  have := (Verify.ascOrd_atom hf hg (a := Column.bitsOf a) (b := Column.bitsOf b) fun ht => by
-    subst ht; exact ⟨bitsOf_u1 a ha, bitsOf_u1 b hb⟩).1 e
-  rwa [atomOfBits_bitsOf a ha hg, atomOfBits_bitsOf b hb hg] at this
-
 /-- **Keys tell the elements of a flat object apart.** -/
 theorem Obj.key_inj_of_flat : ∀ (B : Obj), B.flat = true → ∀ b c : B.El, B.key b = B.key c → b = c
   | .atom t, hf, b, c, h => by

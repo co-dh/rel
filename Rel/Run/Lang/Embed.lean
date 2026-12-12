@@ -552,7 +552,7 @@ initialize unfoldRules : SimpleScopedEnvExtension (Name × Name) (NameMap (List 
   registerSimpleScopedEnvExtension {
     name := `relUnfoldRules
     initial := {}
-    addEntry := fun rules (source, lemma) => rules.insert source (lemma :: (rules.find? source).getD []) }
+    addEntry := fun rules (source, thm) => rules.insert source (thm :: (rules.find? source).getD []) }
 
 syntax (name := relUnfoldAttr) "rel_unfold " ident : attr
 
@@ -577,7 +577,7 @@ def unfoldRowLiteral (r : Lean.Expr) : MetaM Lean.Expr := do
     and evaluate the instantiated objects on the right before simp reads its denotation. -/
 def addUnfoldRule (rules : Meta.SimpTheorems) (decl : Name) : MetaM Meta.SimpTheorems := do
   let info ← getConstInfo decl
-  let lemma := mkConst decl (info.levelParams.map Level.param)
+  let thm := mkConst decl (info.levelParams.map Level.param)
   Meta.forallTelescopeReducing info.type fun xs ty => do
     let some (_, lhs, rhs) := ty.eq? | return ← rules.addConst decl
     unless lhs.isAppOfArity `Rel.Lang.Prim.den 4 do return ← rules.addConst decl
@@ -593,7 +593,7 @@ def addUnfoldRule (rules : Meta.SimpTheorems) (decl : Name) : MetaM Meta.SimpThe
         if row != r then return .visit (mkApp4 e.getAppFn row a b xs)
       return .continue)
     let eq ← Meta.mkEq lhs rhs
-    let proof ← Meta.mkExpectedTypeHint (mkAppN lemma xs) eq
+    let proof ← Meta.mkExpectedTypeHint (mkAppN thm xs) eq
     let rules ← rules.add (.other decl) info.levelParams.toArray (← Meta.mkLambdaFVars xs proof)
     -- `convTm` may already have written a named converse as its companion row. Lift the same proof through flip.
     let some (companion, h) ← convRow (← Meta.mkAppM ``flip #[lhs]) | return rules

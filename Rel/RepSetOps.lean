@@ -620,7 +620,7 @@ theorem seenSeg_ok {n : USize} {es : List (AscKey × Enc)} {m : Nat} {g f : Enc}
       (l.map fun _ => (1 : UInt64)).foldl (fun _ y => y) a = if l = [] then a else 1 := by
     intro l; induction l with
     | nil => intro a; rfl
-    | cons y l ih => intro a; simp [ih]
+    | cons y l ih => intro a; simp only [List.map_cons, List.foldl_cons, ih, ite_self, List.cons_ne_nil, if_false]
   have hseg : ∀ i < n.toNat, (Enc.raw .i64 n seg)[i]?.getD 0 = if i ∈ firstsOf Kk n.toNat then 1 else 0 := by
     intro i hi
     have hmap : ((List.range (Enc.raw .i64 m.toUSize f).size).filter fun k =>

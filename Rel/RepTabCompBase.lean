@@ -383,7 +383,7 @@ theorem sum_range_succ' (f : Nat → Nat) (j : Nat) :
 
 theorem sum_range_mono (f : Nat → Nat) {i : Nat} : ∀ {j}, i ≤ j →
     ((List.range i).map f).sum ≤ ((List.range j).map f).sum
-  | 0, h => by rw [Nat.le_zero.1 h]; exact Nat.le_refl _
+  | 0, h => by rw [Nat.le_zero.1 h]
   | j + 1, h => by
     rcases Nat.lt_or_eq_of_le h with h | rfl
     · rw [sum_range_succ']; have := sum_range_mono f (i := i) (j := j) (by omega); omega
