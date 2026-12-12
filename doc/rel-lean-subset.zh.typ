@@ -190,6 +190,13 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
   - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。
 - 基本律（`Rel.Core`、prelude 的律，如 `lamUnionDom`、`upDom_den`）标 `@[rel law]`：证明用任意 Lean tactic，程序文件可以引用，不可以声明。
+- 基本律以 allegory 公理为底（owner 12-12）；其余的律（prelude 的 `domLeId`、`domCompDom`、`Ecomp` 等）由它们 calc 推出：
+  - 每个 hom-set 的格（`⊓ ⊔ ≤ ⊥ ⊤`）、合成（结合、`𝟙` 为单位、单调）、逆（对合、反转合成、单调）、modular law（Freyd 2.15）、
+    power allegory 的 `Λ` 与 `∋`、除法 `÷`、`⦇e,S⦈` 与 `μ` 的泛性质、原语的定义（`domDef`）。
+  - Mathlib 已有的律不重述，在 Laws 模块里写 `attribute [rel law] inf_comm inf_le_left …` 收进名字表（已验证：`relExt` 记为 law）；
+    重述一遍的定理（如 `meetComm := inf_comm`）删除。
+  - 程序只能引用名字表里的定理，不是任意 Lean 定理：关于 `List`、`Nat` 或逐点 `∀ x y` 的引理进不了表，否则 calc 退化为逐点证明。
+  - 集合关系满足的律多于 allegory 公理；一条律（如 `lamEps`、`estMap`）从公理推出太长时留作基本律，旁注原因。
 - 所有证明的公理照旧只许 `{propext, Quot.sound, Classical.choice}`。
 - `@[rel den]` 标的定理是叶子：证明可用任意 Lean，linter 不读它的语法；它的陈述照样受词汇检查。
   它只是迁移的过渡形式，只许减少（`make relden`）；迁移的目标是下节的 calc 与 `@[rel law]`。`@[rel den]` 只许标在定理上。
