@@ -2140,7 +2140,7 @@ def leanScope (n ns : Name) (os : List OpenDecl) : CommandElabM (Scope → Scope
 /-- An `open` of `leanOpens` as the command that makes it, its names absolute. -/
 def openText (tk : String → Bool) : OpenDecl → String
   | .simple p ex => s!"open _root_.{s p}{if ex.isEmpty then "" else s!" hiding {" ".intercalate (ex.map s)}"}\n"
-  | .explicit x c => s!"open _root_.{s c.getPrefix} renaming {s (.mkSimple c.componentsRev.head!.toString)} → {s x}\n"
+  | .explicit x c => s!"open _root_.{s c.getPrefix} renaming {s (.mkSimple (c.updatePrefix .anonymous).toString)} → {s x}\n"
 where s (n : Name) := n.toStringWithToken (isToken := tk)
 
 /-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
@@ -2821,13 +2821,19 @@ unsafe def litStrImpl (t x : Lean.Expr) : MetaM String := do
 def freshName (pool used : List String) : String := (pool.find? (!used.contains ·)).getD (no s!"fresh name beyond {pool}")
 
 /-- `k` with each fvar of `xs` shown as its name in `ns`, which `tobj` prints. -/
-def withNames {α : Type} (xs : List (Lean.Expr × String)) (k : MetaM α) : MetaM α := do
-  Meta.withLCtx (xs.foldl (fun l (x, n) => l.setUserName x.fvarId! (.mkSimple n)) (← getLCtx)) (← Meta.getLocalInstances) k
+def withNames {α : Type} (xs : Array (Lean.Expr × String)) (k : MetaM α) : MetaM α := do
+  let lctx ← xs.foldlM (init := ← getLCtx) fun l (x, n) => do
+    let .fvar f := x | throwError "LeanOut: withNames: {x} is no variable"
+    pure (l.setUserName f (.mkSimple n))
+  Meta.withLCtx lctx (← Meta.getLocalInstances) k
+
+/-- `String.intercalate` over an `Array`: the strings `xs` with `sep` between each two. -/
+def sepBy (sep : String) (xs : Array String) : String := xs.zipIdx.foldl (fun s (x, i) => if i == 0 then x else s ++ sep ++ x) ""
 
 /-- The object `e`; `plain` spells `×`, `+` as `Obj.prod`, `Obj.sum`: `Hom`'s `×` and `+` overload core's, and Lean
     elaborates each reading, so a node's ascription with `×` cost 334 `Hom` unfoldings against 5 (`chess`'s `Pin'`). -/
 partial def tobj (e : Lean.Expr) (plain := false) : MetaM String := do
-  if e.isFVar then return (← e.fvarId!.getUserName).toString
+  if let .fvar f := e then return (← f.getUserName).toString
   let go (e : Lean.Expr) := tobj e plain
   match e.getAppFn.constName?, e.getAppArgs with
   | some ``Rel.Obj.arr, #[a] => return s!"({← go a}).L"
@@ -2839,57 +2845,57 @@ partial def tobj (e : Lean.Expr) (plain := false) : MetaM String := do
 
 /-- `USize.ofNat k` as `k`: the row count a rebuilt column (`Gen.atom`, …) is written with. -/
 def usize? (e : Lean.Expr) : MetaM (Option Nat) :=
-  if e.isAppOfArity ``USize.ofNat 1 then Meta.evalNat e.appArg! else return none
+  match e with | .app (.const ``USize.ofNat _) k => Meta.evalNat k | _ => return none
 
 /-- The `n` words of the text `l` of a `Gen.atom` (`Gen.word`: 64 words to a `Nat` chunk). -/
-def words (n l : Lean.Expr) : MetaM (Option (List UInt64)) := do
+def words (n l : Lean.Expr) : MetaM (Option (Array UInt64)) := do
   let (some n, some (_, ws)) := (← usize? n, l.listLit?) | return none
   let some ws := (← ws.mapM Meta.evalNat).mapM _root_.id | return none
-  return (List.range n).map (Rel.Lang.Gen.word ws)
+  return (Array.range n).map (Rel.Lang.Gen.word ws)
 
 /-- The rows of a rebuilt column `(Gen.x …)` (`ValsB`) as a literal's side writes them: an atom's word read by `litStr`,
     `1`'s `()`, a pair's `(a, b)`, an array's cells `[lo, hi)` of its payload; none for a column of any other kind. -/
-partial def rows (c : Lean.Expr) : MetaM (Option (List String)) := do
+partial def rows (c : Lean.Expr) : MetaM (Option (Array String)) := do
   match c.getAppFn.constName?, c.getAppArgs with
   | some ``Rel.Lang.Gen.atom, #[t, n, l, _] =>
     let some ws ← words n l | return none
     some <$> ws.mapM fun w => litStr t (mkNatLit w.toNat)
-  | some ``Rel.Lang.Gen.oneV, #[_, n] => return (← usize? n).map (List.replicate · "()")
+  | some ``Rel.Lang.Gen.oneV, #[_, n] => return (← usize? n).map (Array.replicate · "()")
   | some ``Rel.Lang.Gen.pairV, #[_, _, _, _, x, y] =>
     let (some xs, some ys) := (← rows x, ← rows y) | return none
     return (xs.zip ys).map fun (a, b) => s!"({a}, {b})"
   | some ``Rel.Lang.Gen.arrV, #[_, _, _, _, lo, hi, p] =>
     let (some lo, some hi, some ps) := (← bounds lo, ← bounds hi, ← rows p) | return none
-    return (lo.zip hi).map fun (a, b) => "[" ++ ", ".intercalate ((ps.drop a).take (b - a)) ++ "]"
+    return (lo.zip hi).map fun (a, b) => "[" ++ sepBy ", " (ps.extract a b) ++ "]"
   | _, _ => return none
 where
-  bounds (c : Lean.Expr) : MetaM (Option (List Nat)) := do
+  bounds (c : Lean.Expr) : MetaM (Option (Array Nat)) := do
     let #[_, n, l, _] := c.getAppArgs | return none
     return (← words n l).map (·.map UInt64.toNat)
 
 /-- A literal `(Gen.relV A B n keys vals).1` as its pairs `{(k, v), …}`. -/
 def tlit (R : Lean.Expr) : MetaM (Option String) := do
   let R ← Meta.whnfR R
-  let R := if R.isProj then R.projExpr! else if R.getAppNumArgs > 0 then R.appArg! else R
+  let R := match R with | .proj _ _ b => b | .app _ a => a | R => R
   match R.getAppFn.constName?, R.getAppArgs with
   | some ``Rel.Lang.Gen.relV, #[_, _, _, k, v] =>
     let (some ks, some vs) := (← rows k, ← rows v) | return none
-    return some ("{" ++ ", ".intercalate ((ks.zip vs).map fun (a, b) => s!"({a}, {b})") ++ "}")
+    return some ("{" ++ sepBy ", " ((ks.zip vs).map fun (a, b) => s!"({a}, {b})") ++ "}")
   | _, _ => return none
 
 /-- `range lo hi` where the `i64` values `vs` are the run `lo, lo + 1, …, hi`: the coreflexive `uni` of them is. -/
-def run? (vs : List UInt64) : Option String :=
-  let is := vs.map (·.toInt64.toInt)
+def run? (vs : Array UInt64) : Option String :=
+  let is : Array Int := vs.map (·.toInt64.toInt)
   let arg (i : Int) := if i < 0 then s!"({i})" else toString i
-  match is with
-  | lo :: _ => if is == (List.range is.length).map fun k : Nat => lo + k then some s!"(range {arg lo} {arg (lo + is.length - 1)})" else none
-  | [] => none
+  match is[0]? with
+  | some lo => if is == (Array.range is.size).map fun k : Nat => lo + (k : Int) then some s!"(range {arg lo} {arg (lo + is.size - 1)})" else none
+  | none => none
 
 /-- The universe `uni U` as the word of its coreflexive: an `i64` column holding a run is `range lo hi` (an object
     `lo…hi` as its source declares it), a band `1 + t` column `[N ≫ inl, V ≫ inr]`, `N` `𝟙` where a row is null and `V`
     the run of the others; none for any other column (`1`'s one row is `uni_one`'s). -/
 def univ (U : Lean.Expr) : MetaM (Option String) := do
-  let U := if U.isProj then U.projExpr! else if U.isAppOfArity ``Prod.fst 3 then U.appArg! else U
+  let U := match U with | .proj _ _ b => b | .app (.app (.app (.const ``Prod.fst _) _) _) a => a | U => U
   match U.getAppFn.constName?, U.getAppArgs with
   | some ``Rel.Lang.Gen.atom, #[t, n, l, _] =>
     unless t.isConstOf ``Rel.QAtomicType.i64 do return none
@@ -2897,16 +2903,16 @@ def univ (U : Lean.Expr) : MetaM (Option String) := do
   | some ``Rel.Lang.Gen.range, #[t, n, lo, _] =>
     unless t.isConstOf ``Rel.QAtomicType.i64 do return none
     let (some k, some lo) := (← usize? n, ← Meta.getUInt64Value? lo) | return none
-    return run? ((List.range k).map fun i => lo + i.toUInt64)
+    return run? ((Array.range k).map fun i => lo + i.toUInt64)
   | some ``Rel.Lang.Gen.optV, #[_, _, _, t, _, n, l, nl, _] =>
     unless t.isConstOf ``Rel.QAtomicType.i64 do return none
     let (some ws, some k) := (← words n l, ← usize? n) | return none
     let some (_, nl) := nl.listLit? | return none
     let some nl := (← nl.mapM Meta.evalNat).mapM _root_.id | return none
     let nul (i : Nat) := (Rel.Lang.Gen.word nl (i / 64) >>> (i % 64).toUInt64) &&& 1 == 1
-    let vs := ((List.range k).zip ws).filterMap fun (i, w) => if nul i then none else some w
+    let vs := ((Array.range k).zip ws).filterMap fun (i, w) => if nul i then none else some w
     let v := if vs.isEmpty then some "⊥" else run? vs
-    return v.map fun v => s!"[{if (List.range k).any nul then "𝟙" else "⊥"} ≫ inl, {v} ≫ inr]"
+    return v.map fun v => s!"[{if (Array.range k).any nul then "𝟙" else "⊥"} ≫ inl, {v} ≫ inr]"
   | _, _ => return none
 
 /-- `f x₁ … xₙ` of nested `Tm.arg`s: the head and its arguments. -/
@@ -3059,8 +3065,9 @@ def closedTm (c : Name) : MetaM (Option Lean.Expr) := do
   if b.isForall then return none
   let some (_, l, r) := b.eq? | return none
   -- a parameter is a `ρ k P Q` on the right, the bound `ρ`'s `.bvar 0` there
-  if r.getAppArgs.any (·.hasLooseBVars) || l.appArg!.hasLooseBVars then return none
-  return some l.appArg!
+  let .app _ t := l | return none
+  if r.getAppArgs.any (·.hasLooseBVars) || t.hasLooseBVars then return none
+  return some t
 
 /-- The definition `x` printed from `c.den : ∀ {X…} ρ, ⟦t⟧ρ = c.rel (ρ k P Q)…`: each `ρ k P Q` a parameter `P ⟶ Q`,
     the object variables those and the ends of `t` read. Each named as the source `os`, `pn` names it: the object
@@ -3072,14 +3079,14 @@ def defnTm (id : String → String) (call : Name → Option (String × Name)) (k
     MetaM (String × String) := do
   Meta.forallTelescope (← getConstInfo (c ++ `den)).type fun xs ty => do
     let some (_, l, r) := ty.eq? | throwError "LeanOut: {c}.den is no equation"
-    let ρ := xs.back!
+    let some ρ := xs.back? | throwError "LeanOut: {c}.den binds no `ρ`"
     let ps := r.getAppArgs.filter fun p => p.isApp && p.getAppFn == ρ
     let mut used := os ++ pn
-    let mut ns := []
-    for (o, i) in xs.pop.toList.zipIdx do
+    let mut ns := #[]
+    for (o, i) in xs.pop.zipIdx do
       -- an object the source names like a parameter (`steps {A D} (D : A ⟶ D)`) gets a fresh letter: the parameter keeps its name
       let n := (os[i]?.filter (!pn.contains ·)).getD (freshName ["X", "Y", "Z"] used)
-      used := used ++ [n]; ns := ns ++ [(o, n)]
+      used := used ++ [n]; ns := ns.push (o, n)
     withNames ns do
     let mut used := used
     let mut vs := []
@@ -3091,13 +3098,13 @@ def defnTm (id : String → String) (call : Name → Option (String × Name)) (k
       used := used ++ [n]
       vs := vs ++ [(k, id n)]
       bs := bs ++ s!" ({id n} : {← tobj a} ⟶ {← tobj b})"
-    let t := l.appArg!
+    let .app _ t := l | throwError "LeanOut: {c}.den's left side {l} is no `⟦t⟧ρ`"
     let (a, b) ← ends t
     -- the def binds the objects its parameters and ends read; its equation also those only `c.rel` reads (a phantom)
-    let obs (es : Array Lean.Expr) : List String := (xs.pop.filter fun o => es.any (·.containsFVar o.fvarId!)).toList.map fun o => id (ns.lookup o |>.getD "")
-    let bind (os : List String) := if os.isEmpty then "" else s!" \{{" ".intercalate os} : Obj}"
+    let obs (es : Array Lean.Expr) : Array String := ns.filterMap fun (o, n) => if es.any (o.occurs ·) then some (id n) else none
+    let bind (os : Array String) := if os.isEmpty then "" else s!" \{{sepBy " " os} : Obj}"
     let (ob, obE) := (bind (obs (ps.push a |>.push b)), bind (obs ((ps.push a |>.push b) ++ r.getAppArgs)))
-    let x := id c.componentsRev.head!.toString
+    let x := id (c.updatePrefix .anonymous).toString
     let args := String.join (vs.map (" " ++ ·.2))
     -- `c.rel` at the den's own arguments: its objects, which no parameter's type need fix, given explicitly
     let rargs ← r.getAppArgs.foldlM (init := "") fun s p => do
@@ -3118,17 +3125,17 @@ def thmTm (id : String → String) (call : Name → Option (String × Name)) (kn
     (t : String) (ps src : List String) :
     MetaM (List String × List String × String × String × List Nat) := do
   Meta.forallTelescope (← getConstInfo (Parse.constOf n t ++ `rel)).type fun xs _ => do
-    let os ← xs.toList.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
+    let os ← xs.filterM fun x => return (← Meta.inferType x).isConstOf ``Rel.Obj
     -- the certificate's names, read before `withNames` renames the binders for printing
-    let us ← os.mapM (·.fvarId!.getUserName)
+    let us ← os.mapM fun o => return (← Meta.getFVarLocalDecl o).userName
     -- an object the source names (`src`) keeps its name, one only the certificate has (`t#i`) a fresh letter
     let mut used := src ++ ps
     let mut names := []
-    for o in os do
-      let u := (← o.fvarId!.getUserName).toString
+    for (o, u) in os.zip us do
+      let u := u.toString
       let m := if src.contains u then u else freshName ["X", "Y", "Z"] used
       used := used ++ [m]; names := names ++ [m]
-    withNames (os.zip names) do
+    withNames (os.zip names.toArray) do
     let names := names.map id
     -- `σ` by position in the certificate's `vars`: a variable `t.rel` dropped (unread) is the placeholder `genCore` fixed
     let some sig := (Expand.relRegistry.getState (← getEnv)).thms.lookup (n.str t) | throwError "LeanOut: {t} has no signature"
@@ -3143,23 +3150,27 @@ def thmTm (id : String → String) (call : Name → Option (String × Name)) (kn
       let sides (p : Lean.Expr) : MetaM (String × String × String) := do
         let p ← Meta.transform p (post := fun x =>
           if x.isAppOfArity ``Rel.Obj.inst 3 then return .done (← Meta.reduce x)
-          else if x.isAppOfArity ``cast 4 then return .visit x.appArg! else return .continue)
-        let side (e : Lean.Expr) := tm id call known (ps.zipIdx.map fun (p, k) => (k, id p)) e.appArg!
+          else match x.getAppFn.constName?, x.getAppArgs with
+            | some ``cast, #[_, _, _, a] => return .visit a
+            | _, _ => return .continue)
+        let side (e : Lean.Expr) := do
+          let .app _ a := e | throwError "LeanOut: {t}'s certificate side {e} is no `⟦t⟧ρ`"
+          tm id call known (ps.zipIdx.map fun (p, k) => (k, id p)) a
         let rl := if p.isAppOf ``Eq then "=" else "≤"
-        match p.getAppArgs.toList.reverse with
-        | r :: l :: _ => return (← side l, rl, ← side r)
-        | _ => throwError "LeanOut: {t}'s certificate states no relation: {p}"
-      let hyps ← hs[1:].toArray.toList.mapM fun h => do let (l, rl, r) ← sides (← Meta.inferType h); pure s!"{l} {rl} {r}"
+        match p.getAppArgs.pop.back?, p.getAppArgs.back? with
+        | some l, some r => return (← side l, rl, ← side r)
+        | _, _ => throwError "LeanOut: {t}'s certificate states no relation: {p}"
+      let hyps ← hs[1:].toArray.foldlM (init := []) fun acc h => do let (l, rl, r) ← sides (← Meta.inferType h); pure (acc ++ [s!"{l} {rl} {r}"])
       let (l, _, r) ← sides st
       -- the parameters `t.rel` binds, in `k` order (`paramReads`): those the certificate reads as `Tm.var k`
       let ks ← IO.mkRef ([] : List Nat)
       for e in (← hs.mapM Meta.inferType).push st do
         Meta.forEachExpr e fun x => do
-          if x.isAppOfArity ``Rel.Lang.Tm.var 3 then
-            if let some k ← Meta.evalNat x.appArg! then if k < ps.length && !(← ks.get).contains k then ks.modify (· ++ [k])
+          if let .app (.app (.app (.const ``Rel.Lang.Tm.var _) _) _) k := x then
+            if let some k ← Meta.evalNat k then if k < ps.length && !(← ks.get).contains k then ks.modify (· ++ [k])
       let reads := (← ks.get).mergeSort
-      let rels ← xs.toList.filterM fun x => return !(← Meta.inferType x).isConstOf ``Rel.Obj && !(← Meta.isProp (← Meta.inferType x))
-      unless reads.length == rels.length do throwError "LeanOut: {t} reads parameters {reads}, {t}.rel binds {rels.length}"
+      let rels ← xs.filterM fun x => return !(← Meta.inferType x).isConstOf ``Rel.Obj && !(← Meta.isProp (← Meta.inferType x))
+      unless reads.length == rels.size do throwError "LeanOut: {t} reads parameters {reads}, {t}.rel binds {rels.size}"
       return (names, hyps, l, r, reads)
 
 def pobjs (ps : List Param) : List OExp := ps.flatMap fun p => match p.ty with | some (a, b) => [a, b] | none => []
@@ -3182,26 +3193,26 @@ partial def homType (t : Lean.Expr) (os : Array Lean.Expr := #[]) (tys : Array B
 def leanRow (tk : String → Bool) (n : Name) (progs : List Name) (rows : Array Name) (c : Name) : MetaM String := do
   let env ← getEnv
   let reg := Expand.relRegistry.getState env
-  let twin (p : Name) := p.getPrefix ++ .mkSimple (p.componentsRev.head!.toString ++ "Lean")
+  let twin (p : Name) := p.getPrefix ++ .mkSimple ((p.updatePrefix .anonymous).toString ++ "Lean")
   let ci ← getConstInfo c
-  let ks ← ci.type.getUsedConstants.toList.filterMapM fun k => do
+  let ks ← ci.type.getUsedConstants.filterMapM fun k => do
     let p := k.getPrefix.getPrefix
     if k.componentsRev.head? == some `rel && reg.progs.any (·.1 == p) then
-      let t := twin p ++ k.getPrefix.componentsRev.head!
+      let t := twin p ++ k.getPrefix.updatePrefix .anonymous
       if p == n || progs.contains p then return some (k, t, ← homType (← getConstInfo k).type) else return none
-    else if rows.contains k && k != c then return some (k, twin n ++ k.componentsRev.head!, ((← getConstInfo k).type, #[]))
+    else if rows.contains k && k != c then return some (k, twin n ++ k.updatePrefix .anonymous, ((← getConstInfo k).type, #[]))
     else return none
-  Meta.withLocalDecls (ks.toArray.map fun (_, t, ty, _) => (t, .default, fun _ => pure ty)) fun fs => do
-    let tab := ks.zip fs.toList |>.map fun ((k, _, _, tys), f) => (k, f, tys)
+  Meta.withLocalDecls (ks.map fun (_, t, ty, _) => (t, .default, fun _ => pure ty)) fun fs => do
+    let tab := ks.zip fs |>.map fun ((k, _, _, tys), f) => (k, f, tys)
     let explicit := KVMap.empty.insert `pp.explicit (.ofBool true)
     -- bottom-up, so a replaced constant's arguments are replaced too (`dom (R ≫ dom S)`)
     let ty ← Core.transform ci.type (post := fun e => pure <| match e.getAppFn with
-      | .const k _ => ((tab.lookup k).bind fun (f, tys) =>
+      | .const k _ => ((tab.find? (·.1 == k)).bind fun (_, f, tys) =>
         let as := e.getAppArgs
         if as.size < tys.size then none else
-        let objs := ((as.extract 0 tys.size).zip tys).toList.mapM fun (a, isTy) =>
-          if !isTy then some a else if a.isAppOfArity ``Rel.Obj.El 1 then some a.appArg! else none
-        objs.map fun os => mkAppN (.mdata explicit (mkAppN f os.toArray)) (as.extract tys.size as.size)).elim
+        let objs := ((as.extract 0 tys.size).zip tys).mapM fun (a, isTy) =>
+          if !isTy then some a else match a with | .app (.const ``Rel.Obj.El _) o => some o | _ => none
+        objs.map fun os => mkAppN (.mdata explicit (mkAppN f os)) (as.extract tys.size as.size)).elim
           (.continue) .done
       | _ => .continue)
     let pp (e : Lean.Expr) : MetaM String := withOptions (fun o => ((((o.setBool `pp.analyze true).setBool `pp.proofs true).setBool
@@ -3209,13 +3220,13 @@ def leanRow (tk : String → Bool) (n : Name) (progs : List Name) (rows : Array 
       return (← PrettyPrinter.ppExpr (← markImpObj e)).pretty 100000
     Meta.forallTelescope ty fun xs st => do
       let bs ← xs.mapM fun x => do
-        let d ← x.fvarId!.getDecl
+        let d ← Meta.getFVarLocalDecl x
         let (l, r) := match d.binderInfo with
           | .implicit => ("{", "}") | .instImplicit => ("[", "]") | .strictImplicit => ("⦃", "⦄") | _ => ("(", ")")
         return s!" {l}{d.userName} : {← pp d.type}{r}"
       -- a hypothesis names the twins where `c` names the source constants: `homSimp` brings it to `c`'s form
-      let args ← xs.toList.mapM fun x => do
-        let d ← x.fvarId!.getDecl
+      let args ← xs.mapM fun x => do
+        let d ← Meta.getFVarLocalDecl x
         return if ← Meta.isProp d.type then s!"(by {homSimp} {d.userName})" else toString d.userName
       -- a `.rel` constant with no twin (an inlined form, `cor.form.«1».rel`) is printed as its body: unfold it in `c` too
       -- reached through the bodies of the replaced constants too, as `est.rel` reaches `cor.form.«1».rel`
@@ -3224,11 +3235,11 @@ def leanRow (tk : String → Bool) (n : Name) (progs : List Name) (rows : Array 
       let mut todo := ci.type.getUsedConstants.filter isRel
       while h : todo.size > 0 do
         let k := todo[todo.size - 1]; todo := todo.pop
-        if (tab.lookup k).isNone then if keep.contains k then continue else keep := keep.push k
+        if (tab.find? (·.1 == k)).isNone then if keep.contains k then continue else keep := keep.push k
         for k' in (((← getEnv).find? k).bind (·.value?)).map (·.getUsedConstants) |>.getD #[] do
           if isRel k' && !keep.contains k' && k' != k then todo := todo.push k'
-      let close := if keep.isEmpty then homSimp else s!"simpa only [rel_den, rel_hom, {", ".intercalate (keep.toList.map toString)}] using"
-      return s!"theorem {(Name.mkSimple c.componentsRev.head!.toString).toStringWithToken (isToken := tk)}{String.join bs.toList} :\n    {← pp st} :=\n  by {close} @{c} {" ".intercalate args}\n\n"
+      let close := if keep.isEmpty then homSimp else s!"simpa only [rel_den, rel_hom, {sepBy ", " (keep.map toString)}] using"
+      return s!"theorem {(Name.mkSimple (c.updatePrefix .anonymous).toString).toStringWithToken (isToken := tk)}{sepBy "" bs} :\n    {← pp st} :=\n  by {close} @{c} {sepBy " " args}\n\n"
 
 /-- The imports and the section of the program `n` of the module `mod`, `leans` its `lean theorem X'` rows. -/
 def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Program) : TermElabM (List String × String) := do
@@ -3238,7 +3249,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   let objs' (os : List OExp) := (os.flatMap vars).eraseDups
   let own := prog.filterMap fun | .defn _ x .. | .«theorem» _ x .. | .obj _ x _ => some x | _ => none
   -- every emitted name is the constant's last component (`Parse.constOf`: the key `_⊕_` is `⊕`), never the row key
-  let nm (x : String) : String := (Parse.constOf n x).componentsRev.head!.toString
+  let nm (x : String) : String := ((Parse.constOf n x).updatePrefix .anonymous).toString
   let hide := own.map nm |>.filter fun x => env.contains (`Rel.Prog ++ .mkSimple x)
   let defs := prog.filterMap fun | .defn _ x .. => some (Parse.constOf n x) | _ => none
   -- a program's namespace holds its `Lang.Decl` rows, which would shadow the `Rel.Prog` words of the same names
@@ -3254,7 +3265,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
   let printed (k : Name) : Option (String × Name) := do
     let (e, h) ← reg.exts[k]?
     if e.obj || e.thm then none
-    let x := id k.componentsRev.head!.toString
+    let x := id (k.updatePrefix .anonymous).toString
     if h == n then (if named.contains k then some (x, k) else none)
     else if reg.calls.any (fun (_, o) => o.const == k && o.tst) then none else some (s!"{h}Lean.{x}", k)
   let call (c : Name) : Option (String × Name) := do
@@ -3272,7 +3283,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     let some (k, _) := reg.exts.toList.find? (·.2.2 == p) | throwError "LeanOut: the program {p} declares nothing"
     -- a program of this module (`frameStat` opens `frameGroup`) has its section earlier in this module's own text
     let some i := env.getModuleIdxFor? k | if env.contains k then pure none else throwError "LeanOut: {k} is declared by no module"
-    let .str m s := env.header.moduleNames[i.toNat]! | throwError "LeanOut: module of {p}"
+    let some (.str m s) := env.header.moduleNames[i.toNat]? | throwError "LeanOut: module of {p}"
     pure (some s!"import {Name.str m (s ++ "Lean")}\n")
   -- the printed words are `Hom`'s (through `HomLit`); a program's rows come from its own generated module
   let imps := ["import Rel.Lang.HomLit\n", "import Rel.Lang.PreludeBridge\n", s!"import {mod}\n"] ++ imps.filterMap (·)
@@ -3327,7 +3338,7 @@ def module (n mod : Name) (os : List OpenDecl) (leans : Array Syntax) (prog : Pr
     | .defn _ x _ (.rel _) (some _) | .defn _ x _ (.test ..) _ =>
       -- and `X.rel`, which a theorem's `Y.rel` names where it calls `X`: both sides then read the one body
       let c := Parse.constOf n x
-      out := out ++ s!"attribute [rel_hom] {id c.componentsRev.head!.toString}{if env.contains (c ++ `rel) then s!" {c ++ `rel}" else ""}\n\n"
+      out := out ++ s!"attribute [rel_hom] {id (c.updatePrefix .anonymous).toString}{if env.contains (c ++ `rel) then s!" {c ++ `rel}" else ""}\n\n"
     | _ => pure ()
     out := out ++ String.join eqs.toList; eqs := #[]
   -- the `lean` rows in their program's scope (`leanOpens`), outside `Rel.Prog`'s notation, which clashes with Core's
