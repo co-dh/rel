@@ -100,6 +100,14 @@ error: `Rel.Lang.TestRelAttr.wrap`: a one-step calc citing `rEq` restates it; de
 @[rel] theorem wrap : (r : α → α → Prop) = Eq := calc
   r = Eq := rEq
 
+-- (12) a one-step calc that only unfolds a definition: true by definition
+/--
+error: `Rel.Lang.TestRelAttr.unfoldOnly`: a one-step calc `rel_step [[s]] rfl` holds by definition; delete `Rel.Lang.TestRelAttr.unfoldOnly` and unfold at the use (`by rel_step [[s]] …`)
+-/
+#guard_msgs in
+@[rel] theorem unfoldOnly : (s : α → α → Prop) = r := calc
+  s = r := by rel_step [s] rfl
+
 -- (7) `@[rel den]` on a definition
 /--
 error: @[rel den] `Rel.Lang.TestRelAttr.denDef`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`

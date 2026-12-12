@@ -170,6 +170,10 @@ def progLinter : Linter where
       -- one step that cites one theorem restates it (no one-liner wrappers); a `rel_step` unfolding is a real step
       if !old && steps[1].getArgs.isEmpty && !steps[0][1].isNone then
         let t := steps[0][1][1]
+        -- one step unfolding definitions to `rfl` restates them: the use site unfolds them itself
+        if let `(by rel_step [$ds,*] rfl) := t then
+          logErrorAt v m!"`{thm}`: a one-step calc `rel_step [{ds.getElems.map (·.getId)}] rfl` holds by definition; \
+            delete `{thm}` and unfold at the use (`by rel_step [{ds.getElems.map (·.getId)}] …`)"
         let hd := if t.isOfKind ``Parser.Term.app then t[0] else t
         if hd.isIdent && (← resolveGlobalName hd.getId).any (fun (n, fs) => fs.isEmpty && (relKind? env n).isSome) then
           logErrorAt v m!"`{thm}`: a one-step calc citing `{hd.getId}` restates it; delete `{thm}` and cite `{hd.getId}`"
