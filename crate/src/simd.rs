@@ -87,7 +87,9 @@ pub fn res_unpack(p: &[u8], w: u8, nb: usize, out: &mut [u8]) {
 }
 /// coc.rs's `res_unpack_add`: block residuals widened to `tw`-byte elements with `base` added, wrapping, the first `nb`
 /// stored and nothing after; false (nothing written) at a power-of-two width, an element narrower than the lane, or
-/// a build without the vector path.
+/// a build without the vector path. Groups wholly inside `nb` and inside `p` take an unmasked load/store loop; the last
+/// groups of a block take the masked one. unsafe approved by the owner 2026-12-12: unmasked loads/stores inside the
+/// proven-in-bounds full groups.
 pub fn res_unpack_add(p: &[u8], w: u8, nb: usize, base: u64, out: &mut [u8], tw: u32) -> bool {
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512vbmi", target_feature = "avx512vbmi2",
               target_feature = "avx512bw", target_feature = "avx512dq"))]
@@ -151,7 +153,8 @@ pub mod v {
     /// Loads are masked to the block's bytes (`p.len()`), so nothing past `p` is read.
     macro_rules! vunpack {
         ($p:ident, $w:ident, $nb:ident, $l:literal, $mullo:ident, $set1:ident, $add:ident, $srli:ident, $shrdv:ident,
-         $iota:expr, $ones:expr, $ramp:expr, |$g:ident, $v:ident| $store:expr) => {{
+         $iota:expr, $ones:expr, $ramp:expr, |$g:ident, $v:ident| $store:expr
+         $(, full $out:ident, $e:literal, |$fg:ident, $fv:ident| $fstore:expr)?) => {{
             let w = $w as usize;
             let (gn, span_) = (512 / $l, $p.len());
             let gb = gn * w / 8;
@@ -161,6 +164,17 @@ pub mod v {
             let hi = _mm512_add_epi8(lo, _mm512_set1_epi8(($l / 8) as i8));
             let m = $set1(((1u64 << w) - 1) as _);
             let mut $g = 0;
+            // Full groups: all gn elements are in nb and the 128-byte load is inside p, so no mask, min or slice.
+            $( assert!($out.len() >= $nb * $e, "res_unpack_add: out holds {} bytes, {} elements need {}", $out.len(), $nb, $nb * $e);
+               while ($g + 1) * gn <= $nb && $g * gb + 128 <= span_ {
+                   let q = $p.as_ptr().wrapping_add($g * gb) as *const __m512i;
+                   // Safety: g * gb + 128 <= p.len() (loop condition), so both 64-byte loads are inside p
+                   let (a, b) = unsafe { (_mm512_loadu_si512(q), _mm512_loadu_si512(q.wrapping_add(1))) };
+                   let $fv = _mm512_and_si512(m, $shrdv(_mm512_permutex2var_epi8(a, lo, b),
+                                                        _mm512_permutex2var_epi8(a, hi, b), sh));
+                   $fstore;
+                   $g += 1;
+               } )?
             while $g * gn < $nb {
                 let (q, r) = ($p.as_ptr().wrapping_add($g * gb) as *const i8, span_ as isize - ($g * gb) as isize);
                 // SAFETY: a masked load touches only the bytes its mask selects, the first r of p[g * gb..span_)
@@ -224,6 +238,14 @@ pub mod v {
             }
         }};
     }
+    /// `res_unpack_add`'s full-group store: `$x` unmasked at byte `$off` of `$out`; the caller's loop condition
+    /// (g + 1) * gn <= nb and the assert on out.len() >= nb * e keep every store inside `$out`.
+    macro_rules! fst {
+        ($out:ident, $off:expr, $store:ident, $x:expr) => {
+            // Safety: off + 64 <= (g + 1) * gn * e <= nb * e <= out.len() (asserted before the loop)
+            unsafe { $store($out.as_mut_ptr().add($off) as *mut _, $x) }
+        };
+    }
     /// `res_unpack_add`, `w < 16`, one-byte elements.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
     pub fn add16_u8(p: &[u8], w: u8, nb: usize, base: u64, out: &mut [u8]) {
@@ -231,7 +253,8 @@ pub mod v {
         vunpack!(p, w, nb, 16, _mm512_mullo_epi16, _mm512_set1_epi16, _mm512_add_epi16, _mm512_srli_epi16,
                  _mm512_shrdv_epi16, _mm512_cvtepu8_epi16(_mm512_castsi512_si256(iota8!())), 0x0101, 0x0100,
                  |g, v| st!(out, g * 32, nb as isize - (g * 32) as isize, 1, 32, __mmask32, _mm256_mask_storeu_epi8,
-                            i8, _mm256_add_epi8(_mm512_cvtepi16_epi8(v), b8)))
+                            i8, _mm256_add_epi8(_mm512_cvtepi16_epi8(v), b8)),
+                 full out, 1, |g, v| fst!(out, g * 32, _mm256_storeu_si256, _mm256_add_epi8(_mm512_cvtepi16_epi8(v), b8)))
     }
     /// `res_unpack_add`, `w < 16`, two-byte elements.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
@@ -240,7 +263,8 @@ pub mod v {
         vunpack!(p, w, nb, 16, _mm512_mullo_epi16, _mm512_set1_epi16, _mm512_add_epi16, _mm512_srli_epi16,
                  _mm512_shrdv_epi16, _mm512_cvtepu8_epi16(_mm512_castsi512_si256(iota8!())), 0x0101, 0x0100,
                  |g, v| st!(out, g * 64, nb as isize - (g * 32) as isize, 2, 32, __mmask32, _mm512_mask_storeu_epi16,
-                            i16, _mm512_add_epi16(v, b16)))
+                            i16, _mm512_add_epi16(v, b16)),
+                 full out, 2, |g, v| fst!(out, g * 64, _mm512_storeu_si512, _mm512_add_epi16(v, b16)))
     }
     /// `res_unpack_add`, `w < 16`, four-byte elements.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
@@ -252,7 +276,12 @@ pub mod v {
                    st!(out, g * 128, n, 4, 16, __mmask16, _mm512_mask_storeu_epi32, i32,
                        _mm512_add_epi32(_mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64::<0>(v)), b32));
                    st!(out, g * 128 + 64, n - 16, 4, 16, __mmask16, _mm512_mask_storeu_epi32, i32,
-                       _mm512_add_epi32(_mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64::<1>(v)), b32)) })
+                       _mm512_add_epi32(_mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64::<1>(v)), b32)) },
+                 full out, 4, |g, v| {
+                   fst!(out, g * 128, _mm512_storeu_si512,
+                        _mm512_add_epi32(_mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64::<0>(v)), b32));
+                   fst!(out, g * 128 + 64, _mm512_storeu_si512,
+                        _mm512_add_epi32(_mm512_cvtepu16_epi32(_mm512_extracti64x4_epi64::<1>(v)), b32)) })
     }
     /// `res_unpack_add`, `w < 16`, eight-byte elements.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
@@ -268,7 +297,16 @@ pub mod v {
                    st!(out, g * 256 + 128, n - 16, 8, 8, __mmask8, _mm512_mask_storeu_epi64, i64,
                        _mm512_add_epi64(_mm512_cvtepu16_epi64(_mm512_extracti32x4_epi32::<2>(v)), b64));
                    st!(out, g * 256 + 192, n - 24, 8, 8, __mmask8, _mm512_mask_storeu_epi64, i64,
-                       _mm512_add_epi64(_mm512_cvtepu16_epi64(_mm512_extracti32x4_epi32::<3>(v)), b64)) })
+                       _mm512_add_epi64(_mm512_cvtepu16_epi64(_mm512_extracti32x4_epi32::<3>(v)), b64)) },
+                 full out, 8, |g, v| {
+                   fst!(out, g * 256, _mm512_storeu_si512,
+                        _mm512_add_epi64(_mm512_cvtepu16_epi64(_mm512_extracti32x4_epi32::<0>(v)), b64));
+                   fst!(out, g * 256 + 64, _mm512_storeu_si512,
+                        _mm512_add_epi64(_mm512_cvtepu16_epi64(_mm512_extracti32x4_epi32::<1>(v)), b64));
+                   fst!(out, g * 256 + 128, _mm512_storeu_si512,
+                        _mm512_add_epi64(_mm512_cvtepu16_epi64(_mm512_extracti32x4_epi32::<2>(v)), b64));
+                   fst!(out, g * 256 + 192, _mm512_storeu_si512,
+                        _mm512_add_epi64(_mm512_cvtepu16_epi64(_mm512_extracti32x4_epi32::<3>(v)), b64)) })
     }
     /// `res_unpack_add`, `16 < w < 32`, four-byte elements.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
@@ -277,7 +315,8 @@ pub mod v {
         vunpack!(p, w, nb, 32, _mm512_mullo_epi32, _mm512_set1_epi32, _mm512_add_epi32, _mm512_srli_epi32,
                  _mm512_shrdv_epi32, _mm512_cvtepu8_epi32(_mm512_castsi512_si128(iota8!())), 0x01010101, 0x03020100,
                  |g, v| st!(out, g * 64, nb as isize - (g * 16) as isize, 4, 16, __mmask16, _mm512_mask_storeu_epi32,
-                            i32, _mm512_add_epi32(v, b32)))
+                            i32, _mm512_add_epi32(v, b32)),
+                 full out, 4, |g, v| fst!(out, g * 64, _mm512_storeu_si512, _mm512_add_epi32(v, b32)))
     }
     /// `res_unpack_add`, `16 < w < 32`, eight-byte elements.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
@@ -289,7 +328,12 @@ pub mod v {
                    st!(out, g * 128, n, 8, 8, __mmask8, _mm512_mask_storeu_epi64, i64,
                        _mm512_add_epi64(_mm512_cvtepu32_epi64(_mm512_extracti64x4_epi64::<0>(v)), b64));
                    st!(out, g * 128 + 64, n - 8, 8, 8, __mmask8, _mm512_mask_storeu_epi64, i64,
-                       _mm512_add_epi64(_mm512_cvtepu32_epi64(_mm512_extracti64x4_epi64::<1>(v)), b64)) })
+                       _mm512_add_epi64(_mm512_cvtepu32_epi64(_mm512_extracti64x4_epi64::<1>(v)), b64)) },
+                 full out, 8, |g, v| {
+                   fst!(out, g * 128, _mm512_storeu_si512,
+                        _mm512_add_epi64(_mm512_cvtepu32_epi64(_mm512_extracti64x4_epi64::<0>(v)), b64));
+                   fst!(out, g * 128 + 64, _mm512_storeu_si512,
+                        _mm512_add_epi64(_mm512_cvtepu32_epi64(_mm512_extracti64x4_epi64::<1>(v)), b64)) })
     }
     /// `res_unpack_add`, `32 < w < 64`, eight-byte elements.
     #[target_feature(enable = "avx512f,avx512bw,avx512dq,avx512vbmi,avx512vbmi2")]
@@ -298,7 +342,8 @@ pub mod v {
         vunpack!(p, w, nb, 64, _mm512_mullo_epi64, _mm512_set1_epi64, _mm512_add_epi64, _mm512_srli_epi64,
                  _mm512_shrdv_epi64, _mm512_cvtepu8_epi64(_mm512_castsi512_si128(iota8!())), 0x0101010101010101, 0x0706050403020100,
                  |g, v| st!(out, g * 64, nb as isize - (g * 8) as isize, 8, 8, __mmask8, _mm512_mask_storeu_epi64,
-                            i64, _mm512_add_epi64(v, b64)))
+                            i64, _mm512_add_epi64(v, b64)),
+                 full out, 8, |g, v| fst!(out, g * 64, _mm512_storeu_si512, _mm512_add_epi64(v, b64)))
     }
 
     /// `res_vcmp`'s RES_VCMP: the group's lanes `r - lo <= span` at the lane's width as a mask, flipped by `flip`, its
@@ -510,6 +555,39 @@ mod tests {
                         assert_eq!(d[i * t..i * t + t], x[..t], "w {w} nb {nb} tw {tw} i {i}");
                     }
                     assert!(d[nb * t..].iter().all(|&x| x == 0xEE), "wrote past nb: w {w} nb {nb} tw {tw}");
+                }
+            }
+        }
+    }
+    // the full-group fast path: p exactly ⌈nb*w/8⌉ bytes (and with slack), nb around every group size, base 0 and not,
+    // out exactly nb * tw bytes between canaries; same bytes as the scalar unpack plus base, no read or write outside
+    #[test] fn res_unpack_add_full_groups_in_bounds() {
+        let mut s = 0xD1B54A32D192ED03u64;
+        for w in 1..64u8 {
+            if w.is_power_of_two() { continue }
+            let full: Vec<u8> = (0..BLK * w as usize / 8 + 128).map(|_| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s as u8 }).collect();
+            let l = if w < 8 { 1 } else { crate::bits::lane_width(w) as usize / 8 };
+            for nb in [1usize, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 1023, 1024] {
+                let mut r = vec![0u8; BLK * 8];
+                res_unpack_scalar(&full, w, nb, &mut r);
+                let need = (nb * w as usize + 7) / 8;
+                for base in [0u64, 0x8000000000000123u64 ^ (w as u64) << 40] {
+                    for tw in [1u32, 2, 4, 8] {
+                        let t = tw as usize;
+                        for slack in [0usize, 1, 64, 128] {
+                            // bytes after p[..need + slack] are poison, so a read past p that reaches the output shows
+                            let mut p = full.clone(); p[need + slack..].fill(0xFF);
+                            let mut d = vec![0xEEu8; 64 + nb * t + 64];
+                            let ok = super::res_unpack_add(&p[..need + slack], w, nb, base, &mut d[64..64 + nb * t], tw);
+                            if !ok { assert!(d.iter().all(|&x| x == 0xEE)); continue }
+                            for i in 0..nb {
+                                let mut v = [0u8; 8]; v[..l].copy_from_slice(&r[i * l..i * l + l]);
+                                let x = base.wrapping_add(u64::from_le_bytes(v)).to_le_bytes();
+                                assert_eq!(d[64 + i * t..64 + i * t + t], x[..t], "w {w} nb {nb} tw {tw} slack {slack} i {i}");
+                            }
+                            assert!(d[..64].iter().chain(&d[64 + nb * t..]).all(|&x| x == 0xEE), "canary hit: w {w} nb {nb} tw {tw}");
+                        }
+                    }
                 }
             }
         }
