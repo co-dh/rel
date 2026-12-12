@@ -164,27 +164,27 @@ theorem forest_inv (hs : SimpleR B) : ∀ e w, FB e w → ForestInv B e w := by
   refine forest_ind (lamDen (A := Obj.long) (B := Obj.long) B°) SF (fun e w => ForestInv B e w) ?_
   intro e ks vs w hk hm hS
   have hA : ¬ PlusR B e e := forest_acyc e w ((forest_unfold _ _ e w).2
-    ⟨ks, vs, hk, (mapDen_mono (fun _ _ h => h.1)) _ _ hm, hS⟩)
+    ⟨ks, vs, hk, (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun _ _ h => h.1) _ _ ((mapDen_all2 _ _ _).1 hm)), hS⟩)
   have hkin : ∀ k ∈ ks, B k e := fun k h => (kids_iff hk k).1 h
   obtain ⟨h1, qs, hq, h2⟩ := (SX_iff _ _ _).1 hS
   have m1 : mapDen (A := .long) (B := .arr .long) (fun k q => (∀ x ∈ q, PlusR B k x) ∧ IndepL B q) ks
       (vs.map Prod.snd) := by
     have : (mapDen (fun a b => FB a b ∧ ForestInv B a b) ∘r mapDen (fun p ys => ys = Prod.snd p)) ks (vs.map Prod.snd) :=
       ⟨vs, hm, (mapDen_graph _ _ _).2 rfl⟩
-    rw [mapDen_comp] at this
-    refine (mapDen_mono (fun k q ⟨v, ⟨_, hv⟩, he⟩ => ?_)) _ _ this
+    simp only [mapDen_eq_listRelator, listRelator.map_comp] at this
+    refine (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun k q ⟨v, ⟨_, hv⟩, he⟩ => ?_) _ _ this)
     obtain rfl : q = v.2 := he
     exact ⟨hv.2.1, hv.2.2.2⟩
   have m2 : mapDen (A := .long) (B := .arr .long) (fun k q => (∀ x ∈ q, UnderR B k x) ∧ IndepL B q) ks qs := by
     have : (mapDen (fun a b => FB a b ∧ ForestInv B a b) ∘r mapDen CH) ks qs := ⟨vs, hm, hq⟩
-    rw [mapDen_comp] at this
-    refine (mapDen_mono (fun k q ⟨v, ⟨_, hv⟩, hc⟩ => ?_)) _ _ this
+    simp only [mapDen_eq_listRelator, listRelator.map_comp] at this
+    refine (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun k q ⟨v, ⟨_, hv⟩, hc⟩ => ?_) _ _ this)
     rcases (hc : q = v.1 ∨ q = v.2) with rfl | rfl
     · exact ⟨hv.1, hv.2.2.1⟩
     · exact ⟨fun x hx => plus_under (hv.2.1 x hx), hv.2.2.2⟩
   have m1' : mapDen (A := .long) (B := .arr .long) (fun k q => (∀ x ∈ q, UnderR B k x) ∧ IndepL B q) ks
       (vs.map Prod.snd) :=
-    (mapDen_mono (fun _ _ h => ⟨fun x hx => plus_under (h.1 x hx), h.2⟩)) _ _ m1
+    (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun _ _ h => ⟨fun x hx => plus_under (h.1 x hx), h.2⟩) _ _ ((mapDen_all2 _ _ _).1 m1))
   have i1 := indep_flatten hs hA (kids_ne hk) hkin m1'
   have i2 := indep_flatten hs hA (kids_ne hk) hkin m2
   have inC : ∀ x ∈ (vs.map Prod.snd).flatten, ∃ k, B k e ∧ PlusR B k x := fun x hx => by
@@ -246,8 +246,8 @@ theorem forest_ofSet : ∀ e w, FB e w → ∀ S : Int64 → Prop, (∀ x, S x �
     · exact absurd h.symm hne
     · exact ⟨k, (kids_iff hk k).2 hb, hu⟩
   have hsnd : ∀ vs' : List (Obj.El (.prod (.arr .long) (.arr .long))), mapDen CH vs' (vs'.map Prod.snd) := fun vs' =>
-    (mapDen_mono (T := fun p ys => ys = Prod.snd p) (fun _ _ h => .inr h)) _ _
-      ((mapDen_graph _ _ _).2 rfl)
+    (mapDen_all2 _ _ _).2 (listRelator.map_mono (R := fun p ys => ys = Prod.snd p) (fun _ _ h => .inr h) _ _
+      ((mapDen_all2 _ _ _).1 ((mapDen_graph (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) Prod.snd _ _).2 rfl)))
   constructor
   · intro he
     obtain ⟨vs', qs, hvs, hq, hmem⟩ := mapDen_build (C := fun p ys => ys = Prod.snd p)

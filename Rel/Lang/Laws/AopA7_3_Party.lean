@@ -61,12 +61,12 @@ theorem branchMonotonic_core (F : Core.Relator) {α β : Type} {R : _root_.Rel �
     (hg : P ∘r g ≤ g ∘r R°) (hh : rprodMap (𝟙 α) R° ∘r h ≤ h ∘r R°) (hC : F.map R° ∘r C ≤ C ∘r R°) :
     rprodMap (𝟙 α) (F.map P) ∘r (rprodMap (𝟙 α) (F.map g ∘r C) ∘r h) ≤ (rprodMap (𝟙 α) (F.map g ∘r C) ∘r h) ∘r R° :=
   calc _ = rprodMap (𝟙 α) (F.map (P ∘r g) ∘r C) ∘r h := by
-          simp only [← Relation.comp_assoc, rprodMap_comp, F.map_comp, Relation.comp_eq]
+          simp only [← Relation.comp_assoc, Core.BiRelator.prod.map_comp, F.map_comp, Relation.comp_eq]
     _ ≤ rprodMap (𝟙 α) (F.map (g ∘r R°) ∘r C) ∘r h := by gcongr
     _ = rprodMap (𝟙 α) (F.map g ∘r (F.map R° ∘r C)) ∘r h := by rw [← F.map_comp, Relation.comp_assoc]
     _ ≤ rprodMap (𝟙 α) (F.map g ∘r (C ∘r R°)) ∘r h := by gcongr
     _ = rprodMap (𝟙 α) (F.map g ∘r C) ∘r (rprodMap (𝟙 α) R° ∘r h) := by
-          simp only [← Relation.comp_assoc, rprodMap_comp, Relation.comp_eq]
+          simp only [← Relation.comp_assoc, Core.BiRelator.prod.map_comp, Relation.comp_eq]
     _ ≤ _ := by rw [Relation.comp_assoc]; gcongr
 
 /-- `(R×R)° π₂ ≤ π₂ R°` on the core, the `g := π₂` row of `include`. -/

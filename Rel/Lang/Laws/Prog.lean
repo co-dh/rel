@@ -51,4 +51,23 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
     simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
     exact h
 
+-- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
+attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
+  Core.BiRelator.map_recip
+
+/-- The sum relator on `Obj`: `R ⊕ S = [R inl, S inr]`, `Sum.LiftRel R S` on the carriers
+    (`Core.Rel.junc_inl_inr_eq_liftRel`), so its laws are `Core.BiRelator.sum`'s. -/
+@[rel law] def sumRelator : Core.BiRelator Obj.El where
+  F := Obj.sum
+  map R S := junc (R ≫ inl) (S ≫ inr)
+  map_mono h h' := by
+    simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_mono h h'
+  map_id A C := by simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_id A.El C.El
+  map_comp R S R' S' := by
+    simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_comp R S R' S'
+  map_recip R S := by
+    simp only [junc, inl, inr, Core.Rel.junc_inl_inr_eq_liftRel]; exact Core.BiRelator.sum.map_recip R S
+
+@[inherit_doc sumRelator] scoped[Rel.Prelude] infixr:30 " ⊕ " => Rel.Prog.sumRelator.map
+
 end Rel.Prog

@@ -1280,7 +1280,7 @@ theorem Tm.prodUni_dom_comp_den {P P' Q Q' : Obj} {d d' r : Prim} (hd : d = domR
   have hc : ∀ {X Y : Obj} (R : Tm X Y) (x v : X.El), (Tm.dom R).den ρ x v → x = v :=
     fun R x v h => by rw [Tm.dom_den] at h; exact h.1
   change (Tm.prodUni (Tm.dom A) (Tm.dom B)).den ρ ∘r (A.prod B).den ρ = (A.prod B).den ρ
-  rw [Tm.prodUni_den ρ _ _ (hc A) (hc B), Tm.prod_den, Core.Rel.rprodMap_comp, hd, hd]
+  rw [Tm.prodUni_den ρ _ _ (hc A) (hc B), Tm.prod_den, Core.BiRelator.prod.map_comp, hd, hd]
 
 /-- `⟦t⟧`, and `t`'s meaning as a row's spine, read `ρ` only at the variables free in `t`. -/
 theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ i ∈ t.fv, ρ i = ρ' i) →

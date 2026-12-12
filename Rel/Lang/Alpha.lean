@@ -19,8 +19,8 @@ def PF.relator : {b : Bool} → PF Obj b → Core.Relator
   | _, .one => .const Unit
   | _, .const C => .const C.El
   | _, .X _ => .idR
-  | _, .sum F G _ => .sum F.relator G.relator
-  | _, .prod F G _ => .prod F.relator G.relator
+  | _, .sum F G _ => Core.BiRelator.sum.comp F.relator G.relator
+  | _, .prod F G _ => Core.BiRelator.prod.comp F.relator G.relator
 
 /-- `F(X)` at a type `X`. -/
 abbrev PF.El {b : Bool} (F : PF Obj b) (X : Type) : Type := F.relator.F X
