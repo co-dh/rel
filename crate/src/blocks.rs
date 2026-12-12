@@ -109,6 +109,25 @@ impl<'a> Blocks<'a> {
             Src::For(_) | Src::Dense(_) => None,
         }
     }
+    /// The column's least word `lo` and the bits of the greatest distance `x.wrapping_sub(lo)` of an element above it, from
+    /// metadata alone: a `foR` block's whole residual range (not `maxv`, which nothing checks), a `Pos`'s rows; `None`
+    /// where there is no metadata or a width is 64.
+    pub fn word_span(&self) -> Option<(u64, u32)> {
+        let (lo, hi) = match self.src {
+            Src::Dense(_) => return None,
+            Src::Pos => (0, self.n.saturating_sub(1) as i128),
+            Src::For(c) => {
+                let (m, mut lo, mut hi) = (&c.meta, i128::MAX, i128::MIN);
+                for b in 0..m.nblk {
+                    if m.w(b) >= 64 { return None }
+                    let base = m.base[b] as i128;
+                    (lo, hi) = (lo.min(base), hi.max(base + m.step as i128 * ((1i128 << m.w(b)) - 1)));
+                }
+                if m.nblk == 0 { (0, 0) } else { (lo, hi) }
+            }
+        };
+        Some((lo as u64, 128 - ((hi - lo) as u128).leading_zeros()))
+    }
     /// Elements `at .. at + cnt` at width `w`, as the slice of `buf` they are restored into: one or more of this source's own
     /// blocks, whichever its block size cuts them from.
     pub fn range<'b>(&self, at: usize, cnt: usize, w: usize, buf: &'b mut [u8]) -> &'b [u8] where 'a: 'b {
