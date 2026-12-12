@@ -19,23 +19,31 @@ variable {A B : Obj}
 @[rel law] theorem linBodyMono (R : A ⟶ A) (S : A ⟶ B) : Monotone fun X : A ⟶ B => S ⊔ R ≫ X :=
   fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono le_rfl h)
 
-/-- The prelude's Egli-Milner relator `P(S)` unfolded (`Rel.Lang.pDen` up to association), so its laws can be stated
-here, below `Rel.Prelude`, which defines `P` by this body. -/
-local notation "𝒫" S:max => (elems ≫ «∋» ≫ S) / (elems ≫ «∋») ⊓ ((elems ≫ «∋» ≫ S°) / (elems ≫ «∋»))°
+-- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` and a body read `powerRelator.map`
+attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
+  Core.Relator.map_comp Core.Relator.map_recip
 
-@[rel law] theorem egliComp {C : Obj} (R : A ⟶ B) (S : B ⟶ C) : 𝒫 (R ≫ S) = 𝒫 R ≫ 𝒫 S := by
-  have h := Rel.Lang.pDen_comp R S
-  simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
-  exact h
-
-@[rel law] theorem egliMono {R S : A ⟶ B} (h : R ≤ S) : 𝒫 R ≤ 𝒫 S := by
-  have h' := Rel.Lang.pDen_mono h
-  simp only [Rel.Lang.pDen, Relation.comp_assoc] at h'
-  exact h'
-
-@[rel law] theorem egliConv (R : A ⟶ B) : 𝒫 R° = (𝒫 R)° := by
-  have h := Rel.Lang.pDen_recip R
-  simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
-  exact h
+/-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
+    `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
+    same body, associated the other way). -/
+@[rel law] def powerRelator : Core.Relator Obj.El where
+  F A := A.P
+  map S := (elems ≫ «∋» ≫ S) / (elems ≫ «∋») ⊓ ((elems ≫ «∋» ≫ S°) / (elems ≫ «∋»))°
+  map_mono h := by
+    have h' := Rel.Lang.pDen_mono h
+    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h'
+    exact h'
+  map_id A := by
+    have h := Rel.Lang.pDen_id (A := A)
+    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
+    exact h
+  map_comp R S := by
+    have h := Rel.Lang.pDen_comp R S
+    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
+    exact h.symm
+  map_recip R := by
+    have h := Rel.Lang.pDen_recip R
+    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
+    exact h
 
 end Rel.Prog
