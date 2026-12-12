@@ -19,6 +19,30 @@ pub fn unsorted(i: usize) -> String {
     format!("seen: row {} sorts before row {i}; kseen takes rows in kasc order, so sort them with kasc first", i + 1)
 }
 
+/// Compare a word of rows with their predecessors. Fixed-size reductions let LLVM
+/// vectorize both tests. Locate the first inversion only on the error path.
+fn starts(x: &[u64], out: &mut [u64]) -> Option<usize> {
+    for (j, w) in out.iter_mut().enumerate() {
+        let a = &x[j * 64..];
+        let mut mask = 0;
+        if let Some(v) = a.first_chunk::<65>() {
+            let mut down = false;
+            for i in 0..64 {
+                down |= v[i + 1] < v[i];
+                mask |= ((v[i + 1] != v[i]) as u64) << i;
+            }
+            if down { return v.windows(2).position(|p| p[1] < p[0]).map(|i| j * 64 + i) }
+        } else {
+            for (i, p) in a.windows(2).enumerate() {
+                if p[1] < p[0] { return Some(j * 64 + i) }
+                mask |= ((p[1] != p[0]) as u64) << i;
+            }
+        }
+        *w = mask;
+    }
+    None
+}
+
 /// `kseen` past its column checks, on the keys `ks` at `n` rows: `(k, g, first)`, `g` and `first` as `Coc.encode 8`
 /// writes them. `pos` says a `pos` column follows `ks` (the columns after it neither order nor split rows): every row
 /// is then its own group, `til n` twice, and `ks` need only be in order with ties. Rows out of `lexLe` order are the
@@ -43,6 +67,26 @@ pub fn blocks(run: crate::c::Runner, ks: &[Col], n: usize, pos: bool) -> Result<
     let bad = AtomicUsize::new(usize::MAX);
     crate::c::run_map(crate::c::pool(), pod::bytes_mut(&mut bits), g.nblk(), 8 * wb, crate::QLEAN_COST_ARITH, 8 * blk * src.len(), &|b0, b1, o: &mut [u8]| {
         let ws = pod::cast_mut::<u64>(o).expect("qlean seen: the run starts' bits are misaligned");
+        // One atom decides every comparison. Keep its predecessor in slot zero,
+        // including across slice boundaries, and write the run bits directly.
+        if let [Some(Ok(key))] = src.as_slice() {
+            let (mut x, mut buf) = (vec![0u64; blk + 1], vec![0u64; 2 * blk]);
+            if b0 > 0 { key.codes((b0 << g.lg) - 1, &mut x[..1], &mut buf) }
+            for (b, w) in (b0..b1).zip(ws.chunks_mut(wb)) {
+                let (lo, nb) = g.span(b);
+                if let Some(v) = key.konst(lo, nb) {
+                    if v < x[0] { bad.fetch_min(lo - 1, Relaxed); return }
+                    w[0] = (lo == 0 || v != x[0]) as u64;
+                    x[0] = v;
+                } else {
+                    key.codes(lo, &mut x[1..=nb], &mut buf);
+                    if let Some(j) = starts(&x[..=nb], w) { bad.fetch_min(lo + j - 1, Relaxed); return }
+                    if lo == 0 { w[0] |= 1 }
+                    x[0] = x[nb];
+                }
+            }
+            return
+        }
         let (mut x, mut buf, mut st) = (vec![0u64; blk], vec![0u64; 2 * blk], vec![0u8; blk]);
         let mut last: Vec<u64> = src.iter().map(|k| match k {
             Some(Ok(k)) if b0 > 0 => { k.codes((b0 << g.lg) - 1, &mut x[..1], &mut buf); x[0] }
@@ -131,6 +175,21 @@ impl Producer for Groups<'_> {
 mod tests {
     use super::*;
     use crate::{coc, testutil::{enc_words, parts}};
+
+    #[test] fn start_masks_and_first_inversion() {
+        for n in [1usize, 63, 64, 65, 127, 128, 129, crate::BLK] {
+            let mut x: Vec<_> = (0..=n).map(|i| (i / 3) as u64 + (1 << 63)).collect();
+            let mut bits = vec![0; n.div_ceil(64)];
+            assert_eq!(starts(&x, &mut bits), None);
+            for i in 0..n {
+                assert_eq!((bits[i / 64] >> (i % 64)) & 1, u64::from(x[i] != x[i + 1]));
+            }
+            for i in (0..n).rev() {
+                x[i + 1] = 0;
+                assert_eq!(starts(&x, &mut bits), Some(i));
+            }
+        }
+    }
 
     // runs of equal keys across block and slice ends (the test pool splits a pass three ways): the group of each row and
     // each group's first row, as `words` encodes them; rows out of order are the least such pair's error
