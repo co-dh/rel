@@ -206,11 +206,6 @@ theorem juncMono {R R' : A ⟶ C} {S S' : B ⟶ C} (hR : R ≤ R') (hS : S ≤ S
     _ ≤ inl° ≫ R' ⊔ inr° ≫ S' := sup_le_sup (Core.Rel.comp_mono le_rfl hR) (Core.Rel.comp_mono le_rfl hS)
     _ = [R', S'] := by rel_step [junc] rfl
 
-theorem domMono {R S : A ⟶ B} (h : R ≤ S) : dom R ≤ dom S :=
-  calc dom R = 𝟙 ⊓ R ≫ R° := by rel_step [dom] rfl
-    _ ≤ 𝟙 ⊓ S ≫ S° := inf_le_inf_left _ (Core.Rel.comp_mono h (Core.Rel.recip_mono h))
-    _ = dom S := by rel_step [dom] rfl
-
 theorem domCompSelfLe (S : A ⟶ B) : dom S ≫ S ≤ S :=
   calc dom S ≫ S ≤ 𝟙 ≫ S := Core.Rel.comp_mono (domLeId S) le_rfl
     _ = S := Relation.eq_comp
@@ -225,7 +220,7 @@ theorem domCompDomLe (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ S) ≤ dom (R ≫ 
     _ ≤ dom (R ≫ dom S) := domComp _ _
 
 theorem domCompDomGe (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ dom S) ≤ dom (R ≫ S) :=
-  calc dom (R ≫ dom S) ≤ dom (R ≫ S ≫ S°) := domMono (Core.Rel.comp_mono le_rfl (domLeRecip S))
+  calc dom (R ≫ dom S) ≤ dom (R ≫ S ≫ S°) := Core.Rel.galois_dom_top.monotone_l (Core.Rel.comp_mono le_rfl (domLeRecip S))
     _ = dom ((R ≫ S) ≫ S°) := by rel_step [] Relation.comp_assoc
     _ ≤ dom (R ≫ S) := domComp _ _
 

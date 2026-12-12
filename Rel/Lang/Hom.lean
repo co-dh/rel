@@ -1,3 +1,4 @@
+import Rel.Core.Along
 import Rel.Lang.HomAttr
 import Rel.Lang.Laws.Relator
 import Rel.Lang.RelAttr
@@ -114,6 +115,8 @@ attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 -- `μX : φ` is Lean's `mu fun X => φ`, `νX : φ` its `nu fun X => φ`
 attribute [rel law] Core.Rel.mu Core.Rel.nu
+-- `dom ⊣ (· ≫ ⊤)` on the coreflexives: dom's order laws are its `monotone_l`, `l_bot`, `l_sup` (REL-DOMGC)
+attribute [rel law] Core.Rel.galois_dom_top
 -- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
 attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
 -- the atom types `Obj.atom` takes: an object variable with no universe is printed at the atom the elaborator chose
