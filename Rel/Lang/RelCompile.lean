@@ -199,7 +199,7 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
     let mut vars : List (Lean.Expr × String) := []
     let mut ps : List Lean.Expr := []
     for x in xs do
-      let ld ← x.fvarId!.getDecl
+      let ld ← getFVarLocalDecl x
       if (← inferType x).isConstOf ``Rel.Obj then vars := vars ++ [(x, short ld.userName)]
       else if ld.binderInfo.isExplicit then ps := ps ++ [x]
       else throwError "#rel_compile: `{d}`: the binder {ld.userName} is neither an object nor an explicit relation"
@@ -228,8 +228,8 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
       | (``Rel.Prog.Hom, #[a, b]) => return (← oexp d vars a, ← oexp d vars b)
       | _ => throwError "#rel_compile: `{d}`: its type {t} is no relation `A ⟶ B`"
     let params ← ps.mapM fun p => do
-      return ({ name := short (← p.fvarId!.getDecl).userName, ty := some (← hom (← inferType p)) } : Param)
-    let names ← ps.mapM fun p => return (p, short (← p.fvarId!.getDecl).userName)
+      return ({ name := short (← getFVarLocalDecl p).userName, ty := some (← hom (← inferType p)) } : Param)
+    let names ← ps.mapM fun p => return (p, short (← getFVarLocalDecl p).userName)
     return some (.defn {} (short d) params (.rel (← rel pt d (vars ++ names) body)) (some (← hom t)))
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 

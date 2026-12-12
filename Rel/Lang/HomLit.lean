@@ -260,7 +260,7 @@ partial def decideArgs (f : Lean.Expr) : MetaM Lean.Expr := do
 open Lean Meta in
 /-- A proof of `RowsOf c xs` for a rebuilt literal column `c` (`Gen.atom`, `oneV`, `pairV`, `arrV`); none for any other. -/
 partial def rowsOf (c : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let n? (n : Lean.Expr) := if n.isAppOfArity ``USize.ofNat 1 then some n.appArg! else none
+  let n? (n : Lean.Expr) := match n with | .app (.const ``USize.ofNat _) k => some k | _ => none
   match c.getAppFn.constName?, c.getAppArgs with
   | some ``Gen.atom, #[t, n, l, hw] =>
     let some N := n? n | return none
@@ -276,18 +276,20 @@ partial def rowsOf (c : Lean.Expr) : MetaM (Option Lean.Expr) := do
     let (some px, some py) := (← rowsOf x, ← rowsOf y) | return none
     return some (mkAppN (mkConst ``pairV_rowsOf) #[o, A, B, n, x, y, ← rowsList px, ← rowsList py, px, py])
   | _, _ => return none
-where rowsList (p : Lean.Expr) : MetaM Lean.Expr := return (← inferType p).appArg!
+where rowsList (p : Lean.Expr) : MetaM Lean.Expr := do
+  let .app _ xs ← inferType p | throwError "rowsOf: the proof {p} states no `RowsOf c xs`"
+  return xs
 
 open Lean Meta Simp in
 /-- A table literal `Rep.rep (Gen.relV A B n k v).1` is the set `{(k₀, v₀), …}` the emitter prints (`relV_lits`). -/
 simproc ↓ [rel_hom] relVLit (Rep.rep _) := fun e => do
-  let R := e.appArg!
+  let .app _ R := e | return .continue
   let_expr Prod.fst _ _ c := R | return .continue
   let some (A, B, n, k, v) := (match c.getAppFn.constName?, c.getAppArgs with
     | some ``Gen.relV, #[A, B, n, k, v] => some (A, B, n, k, v) | _, _ => none) | return .continue
   let (some hk, some hv, some s) := (← rowsOf k, ← rowsOf v, ← Embed.LeanOut.tlit R) | return .continue
   let rhs ← elabText s (← inferType e)
-  let (ks, vs) := ((← inferType hk).appArg!, (← inferType hv).appArg!)
+  let (.app _ ks, .app _ vs) := (← inferType hk, ← inferType hv) | throwError "relVLit: {hk} or {hv} states no `RowsOf c xs`"
   let ps ← mkAppM ``List.zip #[ks, vs]
   let pf := mkAppN (mkConst ``relV_lits) #[A, B, n, k, v, ks, vs, hk, hv, ps, ← mkEqRefl ps]
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
@@ -304,15 +306,15 @@ open Lean Meta in
     text the emitter prints (`Embed.LeanOut.univ`); none for any other band. -/
 def uniBandOf (U c : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let #[o, A, _, t, hb, n, l, nl, hw] := c.getAppArgs | return none
-  unless o.isConstOf ``Bool.false && A.isConstOf ``Obj.one && t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do
-    return none
+  let .app (.const ``USize.ofNat _) k := n | return none
+  unless o.isConstOf ``Bool.false && A.isConstOf ``Obj.one && t.isConstOf ``QAtomicType.i64 do return none
   let some s ← Embed.LeanOut.univ U | return none
   let ty ← mkAppM ``Obj.sum #[mkConst ``Obj.one, mkConst ``Obj.long]
   let rhs ← elabText s (← mkAppM ``Hom #[ty, ty])
   let #[_, _, _, R, S] := rhs.getAppArgs | throwError "uniBandOf: {s} elaborated to {rhs}, not `[N ≫ inl, V ≫ inr]`"
   let (some N, some V) := (R.getAppArgs[3]?, S.getAppArgs[3]?) | throwError "uniBandOf: {s} elaborated to {rhs}, not `[N ≫ inl, V ≫ inr]`"
-  let hU ← decideArgs (mkAppN (mkConst ``optV_rowsOf) #[t, hb, n.appArg!, l, nl, hw])
-  let xs := (← inferType hU).appArg!
+  let hU ← decideArgs (mkAppN (mkConst ``optV_rowsOf) #[t, hb, k, l, nl, hw])
+  let .app _ xs ← inferType hU | throwError "uniBandOf: {hU} states no `RowsOf c xs`"
   let hN ← decideArgs (mkApp (mkConst (if N.isAppOf ``Bot.bot then ``corefl_inl_nmem else ``corefl_inl_mem)) xs)
   let hV ← if V.isAppOf ``Bot.bot then decideArgs (mkApp (mkConst ``corefl_inr_none) xs) else do
     let_expr range lo hi := V | throwError "uniBandOf: {s}'s non-null part {V} is neither `range lo hi` nor `⊥`"
@@ -328,14 +330,16 @@ def uniRangeOf (U : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   -- the run's text and the theorem that reads it, by how the column was built (a text of words, or one node)
   let r : Option (String × Lean.Expr) ← match_expr c with
     | Gen.atom t n l hw => do
-      unless t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do return none
+      let .app (.const ``USize.ofNat _) N := n | return none
+      unless t.isConstOf ``QAtomicType.i64 do return none
       let some ws ← Embed.LeanOut.words n l | return none
-      pure ((Embed.LeanOut.run? ws).map (·, mkApp3 (mkConst ``uni_range) n.appArg! l hw))
+      pure ((Embed.LeanOut.run? ws).map (·, mkApp3 (mkConst ``uni_range) N l hw))
     | Gen.range t n lo hw => do
-      unless t.isConstOf ``QAtomicType.i64 && n.isAppOfArity ``USize.ofNat 1 do return none
-      let (some k, some w) := (← Meta.evalNat n.appArg!, ← Meta.getUInt64Value? lo) | return none
-      pure ((Embed.LeanOut.run? ((List.range k).map fun i => w + i.toUInt64)).map
-        (·, mkApp3 (mkConst ``uni_range_run) n.appArg! lo hw))
+      let .app (.const ``USize.ofNat _) N := n | return none
+      unless t.isConstOf ``QAtomicType.i64 do return none
+      let (some k, some w) := (← Meta.evalNat N, ← Meta.getUInt64Value? lo) | return none
+      pure ((Embed.LeanOut.run? ((Array.range k).map fun i => w + i.toUInt64)).map
+        (·, mkApp3 (mkConst ``uni_range_run) N lo hw))
     | _ => pure none
   let some (s, thm) := r | return none
   let rhs ← elabText s (← mkAppM ``Hom #[mkConst ``Obj.long, mkConst ``Obj.long])
@@ -345,19 +349,22 @@ def uniRangeOf (U : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
 open Lean Meta Simp in
 /-- A universe of an `i64` run is the `range lo hi` the emitter prints, as `uni U` or unfolded in a chain. -/
 simproc ↓ [rel_hom] uniRange (uni _) := fun e => do
-  let some (rhs, pf) ← uniRangeOf e.appArg! | return .continue
+  let .app _ U := e | return .continue
+  let some (rhs, pf) ← uniRangeOf U | return .continue
   return .done { expr := rhs, proof? := some pf }
 
 open Lean Meta Simp in
 /-- `uniRange` where a den term unfolded `uni U` inside a chain (`uni_comp`). -/
 simproc ↓ [rel_hom] uniRangeComp ((Core.Rel.graph _)° ≫ _) := fun e => do
-  let some (r, p) := (if e.getAppNumArgs ≥ 2 then some (e.getArg! (e.getAppNumArgs - 2), e.appArg!) else none) | return .continue
+  let .app (.app _ r) p := e | return .continue
   let some U := (do let g ← r.getAppArgs.back?; let f ← g.getAppArgs.back?; f.getAppArgs.back?) | return .continue
   let some (_, h) ← uniRangeOf U | return .continue
-  let p' := if p.getAppNumArgs ≥ 2 then p.getArg! (p.getAppNumArgs - 2) else p
-  let pf ← if ← isDefEq p (r.appArg!) then pure h else
-    if ← isDefEq p' r.appArg! then mkAppM ``uni_comp #[h, p.appArg!] else return .continue
-  let rhs := (← inferType pf).appArg!
+  let .app _ ra := r | return .continue
+  let p' := match p with | .app (.app _ q) _ => q | _ => p
+  let pf ← if ← isDefEq p ra then pure h else match p with
+    | .app _ pa => if ← isDefEq p' ra then mkAppM ``uni_comp #[h, pa] else return .continue
+    | _ => return .continue
+  let .app _ rhs ← inferType pf | throwError "uniRangeComp: {pf} states no equation"
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 open Lean Meta Simp in
@@ -373,7 +380,8 @@ simproc ↓ [rel_hom] ordRelPrelude (Lang.ordRelDen _ _ _) := fun e => do
   let law := mkApp3 (mkConst ``Lang.ordRelDen_prelude) t s (← mkDecideProof hi)
   -- the law's `if s` taken at the literal `s` before `U` enters: `simp only` with `rel_hom` does not decide `false = true`
   let .forallE _ _ ty _ ← inferType law | throwError "ordRelPrelude: {law} is no function of U"
-  let rhs := (ty.replace fun x => if x.isAppOfArity ``ite 5 then x.getAppArgs[b]? else none).instantiate1 U |>.appArg!
+  let .app _ rhs := (ty.replace fun x => if x.isAppOfArity ``ite 5 then x.getAppArgs[b]? else none).instantiate1 U
+    | throwError "ordRelPrelude: {law} at {U} states no equation"
   let pf := mkApp law U
   return .visit { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
