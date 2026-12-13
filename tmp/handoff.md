@@ -1,7 +1,4 @@
 # REL-TICK-BENCH handoff
-Done: Bench/Tick.lean (7 query rel_programs + load + check, tests green), Bench/TickRun.lean (driver, TICK_Q/TICK_REPS),
-bench/tick/run.sh (one cell under bench.lock + cap). Data: /data/tmp/rel-tick-bench/1e8/{tick.csv,ref.csv,tick/,ref/}
-(export /data/tmp/rel-tick-bench/export.sh; sums match /data/tmp/patch-bench/real-export.log).
-Finding: proj at 1e8 fails: asc cannot allocate 1.57 GB key buffer for 196365682 elements under CAP_MEM_MB=24000
-(peak RSS 14-15 GB); log /data/tmp/job/tick-1e8-proj-hot-10.log.
-Left: matrix script + Makefile target, 1e7 size, q scripts, canon count (gdb), perf sort share, result.md, 1e9.
+Done (1e7 tier): Bench/Tick.lean, Bench/TickRun.lean, bench/tick/{run.sh,matrix.sh,tick.q,export.sh}, make tick-bench.
+Result: /data/tmp/rel-tick-bench/result.md, cells /data/tmp/rel-tick-bench/cells.txt. 1e8/1e9 stopped by owner decision.
+Findings: 1e7 last rc=124 (asc::lex_ranks); 1e8 proj asc key-buffer allocation failure at CAP_MEM_MB=24000.

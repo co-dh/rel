@@ -4,7 +4,7 @@
 # in <data dir> (the programs' paths are relative), under cap (perf profile, memory cap) and /data/tmp/bench.lock held
 # exclusive. cold: the input tables evicted from the page cache, one run; hot: three runs on cached files; once: one run
 # (the load).
-# Prints the TICK lines; the cap log is /data/tmp/job/tick-<size>-<query>-<mode>-<threads>.log.
+# A cell past TICK_TIMEOUT seconds (600) is killed inside cap, so its profile is whole. Prints the TICK lines; the cap log is /data/tmp/job/tick-<size>-<query>-<mode>-<threads>.log.
 set -eu
 W=$(cd "$(dirname "$0")/../.." && pwd)
 D=$1 Q=$2 M=$3 T=$4
@@ -21,5 +21,5 @@ exec 9>/data/tmp/bench.lock
 flock -x 9
 [ "$M" = cold ] && /data/tmp/KBENCH/evict.sh tick/* ref/* > /dev/null
 CAP_JOB=$job CAP_MEM_MB=${CAP_MEM_MB:-24000} LEAN_PATH=$LEAN_PATH TICK_Q=$Q TICK_REPS=$reps QLEAN_THREADS=$T \
-  /home/dh/.local/bin/cap taskset -c $cpus "$LEAN" "$W/Bench/TickRun.lean" --setup "$W/.lake/build/ir/Bench/TickRun.setup.json"
+  /home/dh/.local/bin/cap taskset -c $cpus timeout ${TICK_TIMEOUT:-600} "$LEAN" "$W/Bench/TickRun.lean" --setup "$W/.lake/build/ir/Bench/TickRun.setup.json"
 grep '^TICK ' /data/tmp/job/$job.log

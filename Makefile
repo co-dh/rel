@@ -33,7 +33,7 @@ PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
 GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested externs compile-diff gen-lean-check
-.PHONY: check main-only bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow $(GATES_LIST)
+.PHONY: check main-only bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
 	echo "make check: every gate passed"
@@ -84,6 +84,12 @@ compile-diff: main-only
 bench:
 	$(GATE)
 	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build RelBench
+
+# REL-TICK-BENCH, outside every gate: the tick queries of Bench/Tick.lean against q over the real day (bench/tick/export.sh
+# writes the csv, `TICK_Q=load` the tables); cells into /data/tmp/rel-tick-bench/cells.txt
+tick-bench:
+	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build Bench.TickRun
+	sh bench/tick/matrix.sh /data/tmp/rel-tick-bench
 
 # inputs: every file of crate/ (sources, testdata, Cargo.lock, rust-toolchain.toml) and the toolchain it selects
 crate-test:
