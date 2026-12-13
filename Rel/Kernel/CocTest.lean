@@ -60,9 +60,10 @@ def encU (xs : List UInt64) (ns : List Nat := []) : List UInt8 × List UInt8 :=
   let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) 1 true (-1))
   (r.1.data.toList, r.2.data.toList)
 
--- nat words 2^63 - 1 and 2^63 are neighbours unsigned: width 1 (64 signed); the sum skips 2^63, `sumNul 8`
+-- nat words 2^63 - 1 and 2^63 are neighbours unsigned: width 1 (64 signed); the sum counts 2^63, a value
+-- of a nat column, so it is 2^64 - 1
 def natPair : List UInt8 × List UInt8 :=
-  (md 0x7fffffffffffffff 0x8000000000000000 0x7fffffffffffffff 2 1, [2] ++ List.replicate 127 0)
+  (md 0x7fffffffffffffff 0x8000000000000000 0xffffffffffffffff 2 1, [2] ++ List.replicate 127 0)
 example : encU [0x7fffffffffffffff, 0x8000000000000000] = natPair := by decide +kernel
 #guard encU [0x7fffffffffffffff, 0x8000000000000000] == natPair
 

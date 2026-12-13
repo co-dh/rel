@@ -41,8 +41,6 @@ impl Order {
 }
 
 // ---- A7: coc.rs ----
-/// `COC_NUL` of the element type: `INT16_MIN`, `INT32_MIN`, `INT64_MIN`; `u8` has none, so `INT64_MIN` there never matches.
-pub fn nul<T: Elt>() -> i64 { if size_of::<T>() == 1 { i64::MIN } else { i64::MIN >> (64 - 8 * size_of::<T>()) } }
 /// coc.rs `pack_block`: `nb` elements of `src` minus `base` into `dst` at `w` bits, the first ⌈nb*w/8⌉ bytes of it.
 pub fn pack_block<T: Elt>(dst: &mut [u8], src: &[T], nb: usize, base: i64, w: u8) {
     let r = |v: &T| (v.i() as u64).wrapping_sub(base as u64);
@@ -73,16 +71,13 @@ pub fn pack_block<T: Elt>(dst: &mut [u8], src: &[T], nb: usize, base: i64, w: u8
     crate::simd::res_pack(v, w, nb, dst)
 }
 /// The writer's FoR block, Lean `Coc.blockOf`: base the minimum in `o`'s order, width the bit length of `max - min`, `bsum`
-/// skipping nulls.
+/// the sum of every element: the block holds no null (a null is a flagged block's residual 0, `nul_meta`).
 pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize, o: Order) {
     let x = &x[..nb];
-    // one pass: the sum skipping nulls is the whole sum less `nul` once a null, in wrapping arithmetic, where a second
-    // pass re-read the block
-    let z = nul::<T>();
     // the extremes of the keys `o.key` maps into `i64`'s order, mapped back
-    let (mn, mx, s, k) = x.iter().fold((o.key(x[0].i()), o.key(x[0].i()), 0i64, 0i64), |(a, b, s, k), v| { let v = v.i(); (a.min(o.key(v)), b.max(o.key(v)), s.wrapping_add(v), k + (v == z) as i64) });
+    let (mn, mx, s) = x.iter().fold((o.key(x[0].i()), o.key(x[0].i()), 0i64), |(a, b, s), v| { let v = v.i(); (a.min(o.key(v)), b.max(o.key(v)), s.wrapping_add(v)) });
     let (mn, mx) = (o.key(mn), o.key(mx));
-    *m.base = mn; *m.maxv = mx; *m.bsum = s.wrapping_sub(z.wrapping_mul(k));
+    *m.base = mn; *m.maxv = mx; *m.bsum = s;
     let span = (mx as u64).wrapping_sub(mn as u64);
     *m.width = crate::bits::width_for(if m.step == 1 { span } else { span / m.step });
 }
@@ -141,7 +136,8 @@ pub fn for_pack(p: &mut EncPack, x: &[u8], width: usize) {
     }
     crate::by_width!(int width, go(p, x))
 }
-/// coc.rs `coc_sumnul`: the null the writer's block sums skip, which its trailer records: the element type's own.
+/// coc.rs `coc_sumnul`: the element type's q null word, which the writer's trailer records (Lean `Coc.sumNul`); no
+/// block sum skips it.
 pub fn coc_sumnul(width: usize) -> i64 {
     if width == 1 || width == 8 { i64::MIN } else if width == 2 { i16::MIN as i64 } else { i32::MIN as i64 }
 }
@@ -269,15 +265,12 @@ pub fn movable(c: &Coc, pb: usize, b: usize, n: usize, w: usize) -> bool {
     w == 8 && c.meta.lg == crate::DEFAULT_LG && b < g.nblk() && pb < cg.nblk() && cg.span(pb).1 == g.span(b).1 && !c.meta.nul(pb)
 }
 /// Whether block `pb` of `c` shifted by `+ delta` preserves `planBlock`'s choice and `bsum` identically: `movable`, and for
-/// non-zero `delta` neither `[base, maxv]` nor `[base + delta, maxv + delta]` overflows `i64` or hits `i64::MIN`
-/// (`bsum` skips `i64::MIN`).
+/// non-zero `delta` neither `[base, maxv]` nor `[base + delta, maxv + delta]` overflows `i64`.
 pub fn shiftable(c: &Coc, pb: usize, b: usize, n: usize, w: usize, delta: i64) -> bool {
     if !movable(c, pb, b, n, w) { return false }
     if delta == 0 { return true }
     let (ba, ma) = (c.meta.base[pb], c.meta.maxv[pb]);
-    ba <= ma && ba != i64::MIN
-        && ba.checked_add(delta).is_some_and(|v| v != i64::MIN)
-        && ma.checked_add(delta).is_some_and(|v| v != i64::MIN)
+    ba <= ma && ba.checked_add(delta).is_some() && ma.checked_add(delta).is_some()
 }
 /// A kernel's fill `f` and the blocks it knows from metadata to equal a column block, `t(b)` (`take`): the blocks a plain
 /// write of one row per cell or a map against its op's unit answers unchanged, moved instead of decoded and re-encoded.
@@ -314,12 +307,12 @@ impl Narrow { pub fn set() -> Narrow { Narrow(NARROW.replace(true)) } }
 #[cfg(test)]
 impl Drop for Narrow { fn drop(&mut self) { NARROW.set(self.0) } }
 /// Write a constant block `v` straight into `m` without materialising element words: width 0, `base = maxv = v`,
-/// `bsum = v * nb` (or 0 when `v` is the element type's `coc_sumnul`).
+/// `bsum = v * nb`.
 pub fn konst_meta(m: &mut EncMeta, v: i64, nb: usize, width: usize) {
     let v = match width { 1 => v as u8 as i64, 2 => v as i16 as i64, 4 => v as i32 as i64, _ => v };
     *m.base = v;
     *m.maxv = v;
-    *m.bsum = if v == coc_sumnul(width) { 0 } else { v.wrapping_mul(nb as i64) };
+    *m.bsum = v.wrapping_mul(nb as i64);
     *m.width = 0;
 }
 /// Write a 0/1 block of `nb` rows directly from its bitmap `w64` (`nb <= BLK`) as `for_meta` would: constant (`pc = 0`
@@ -338,8 +331,7 @@ pub fn bits_blk<'b>(m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'
     let nbytes = nb.div_ceil(8);
     k.res[..nbytes].copy_from_slice(&crate::pod::bytes(&masked)[..nbytes]);
 }
-/// An unflagged source block on the output grid mapped by `c·x + d`, exact on its rows: no signed overflow, and neither the
-/// source's nor the image's least word is the one the block sum skips; `min`, `max` the image's ends.
+/// An unflagged source block on the output grid mapped by `c·x + d`, exact on its rows: no signed overflow; `min`, `max` the image's ends.
 pub struct ScaledBlock<'a> {
     pub src: Coc<'a>,
     pub c: i64,
@@ -467,8 +459,8 @@ mod a17_tests {
     }
     #[test] fn blk_meta_at_each_width() {
         let u = [i16::MIN as i64, 3, 9, -2];
-        // the null is the minimum, as in `Coc.blockOf`: the width spans it
-        assert_eq!(meta(&u, 2), (-32768, 9, 10, 16));
+        // q's null word is a value of an unflagged block, as in `Coc.blockOf`: the width spans it and the sum counts it
+        assert_eq!(meta(&u, 2), (-32768, 9, -32758, 16));
         assert_eq!(meta(&[500, 100000, 100003], 4), (500, 100003, 200503, 17));
         assert_eq!(meta(&u, 8), (-32768, 9, -32758, 16));
     }
@@ -538,8 +530,8 @@ mod a7_tests {
         let (mut base, mut maxv, mut width, mut bsum) = (0, 0, 0, 0);
         let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
         encode_meta_blk(&mut m, &x, 4, Order::SIGNED);
-        // the null is the minimum, so the sum skips it
-        assert_eq!((base, maxv, width, bsum), (i16::MIN as i64, 9, 16, 10));
+        // q's null word is a value here (no flag), so the sum counts it
+        assert_eq!((base, maxv, width, bsum), (i16::MIN as i64, 9, 16, -32758));
     }
     #[test] fn nul_pack_lane_widths() {
         // row 2 null, base -1: keys {0} give width 1 (residuals 1 1 0 1), keys {0, 1} width 2 (residuals 1 2 0 1)

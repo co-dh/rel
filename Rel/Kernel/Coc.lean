@@ -15,7 +15,8 @@ it is the `int64_t` a block minimum is stored as. The encoder orders and subtrac
 past a machine word. -/
 def keyAt (w : Nat) (x : ByteArray) (i : Nat) : Int64 := Rel.Column.sext w (Rel.Column.bitsAt x (i * w) w)
 
-/-- The element a block's cached sum skips, as the raw bits `Column.foRBits` answers. q's null is the
+/-- The `w`-byte type's q null word, which the metadata trailer records (`own::fit` checks it); no block sum skips
+it, since a null is a flagged block's residual 0 and nothing else. As the raw bits `Column.foRBits` answers, q's null is the
 bottom of a signed type's range: the `w`-byte pattern with only its top bit set, sign-extended. One byte has none —
 `byte` and `char` are q's unsigned pair — and takes `Int64.minValue`, which no zero-extended byte is; `COC_NUL`
 in `rust/src/coc.rs` is the same choice for the same reason. -/
@@ -29,8 +30,8 @@ def least (u : Bool) (a b : Int64) : Int64 := if u then (if a.toUInt64 ≤ b.toU
 /-- The greater of two keys in `least`'s order. -/
 def most (u : Bool) (a b : Int64) : Int64 := if u then (if a.toUInt64 ≤ b.toUInt64 then b else a) else max a b
 
-/-- Block `b`, of `B` elements, of a payload of `n` `w`-byte elements: its minimum key, in `least u`'s order, its maximum key, the sum of the
-elements that are not `sumNul w`, and the residual width the extremes' difference over the column's `step` needs. The extreme
+/-- Block `b`, of `B` elements, of a payload of `n` `w`-byte elements: its minimum key, in `least u`'s order, its maximum key, the sum of
+all its elements (a block reaching here holds no null, so every element is a value), and the residual width the extremes' difference over the column's `step` needs. The extreme
 folds are seeded with the block's first element rather than with an identity, which is what makes them
 total without a bound on `b` — an out-of-range block reads zeros through `bitsAt` and answers a width
 of 0 instead of an empty minimum; the sum is seeded with `0`, which is what an empty block sums to.
@@ -42,9 +43,7 @@ def blockOf (B : Nat) (step : UInt64) (w n b : Nat) (x : ByteArray) (u : Bool :=
   let ks := (Array.range (min (lo + B) n - lo)).map fun j => keyAt w x (lo + j)
   let mn := ks.foldl (least u) (keyAt w x lo)
   let mx := ks.foldl (most u) (keyAt w x lo)
-  let nul := sumNul w
-  let s := ks.foldl (init := (0 : UInt64)) fun acc k =>
-    if k.toUInt64 == nul then acc else acc + k.toUInt64
+  let s := ks.foldl (init := (0 : UInt64)) fun acc k => acc + k.toUInt64
   (mn, mx, s, Rel.Column.widthFor ((mx - mn).toUInt64.toNat / step.toNat))
 
 /-- One block's residual bytes from the residuals themselves, laid out the way `Column.resAt` reads
@@ -117,7 +116,7 @@ trailer `QLean/Value.lean` lays out. `off` is the prefix sum of `2 ^ lg * width 
 carried over, because that is what `Column.blockStarts` recomputes — copying an argument's offsets
 would let the metadata and the denotation drift. `rust/src/coc.rs`'s `coc_offsets` is the same prefix sum.
 
-`nul`, `sumn` and `lg` are the trailer: the null the sums skipped, the count they were taken at and
+`nul`, `sumn` and `lg` are the trailer: the type's null word (`sumNul`; no sum skips it), the count they were taken at and
 the block size's logarithm, `2 ^ lg` elements a block. No Rust
 reader checks the trailer (`Meta::new` reads only `lg`): the readers trust the writer's `bsum` and `maxv`, and only
 `own::fit` enforces anything of the trailer (`sumn = n`, `sumnul` the type's null). A caller that has no sums to offer

@@ -519,7 +519,7 @@ mod sink_tests {
         }
     }
     // a producer that knows its blocks' ends is written into place: the staged write's bytes at every element width, over
-    // every residual width class, `bsum`'s skipped word in a block, a constant block and a short last one
+    // every residual width class, the type's q null word as a value in a block, a constant block and a short last one
     #[test] fn known_ends_write_the_staged_bytes() {
         struct Known<'a>(&'a [i64], bool);
         impl Producer for Known<'_> {
@@ -540,7 +540,7 @@ mod sink_tests {
                     let cut = |v: i64| match w { 1 => v as u8 as i64, 2 => v as i16 as i64, 4 => v as i32 as i64, _ => v };
                     let x: alloc::vec::Vec<i64> = (0..n as u64).map(|i| {
                         let r = i.wrapping_mul(0x9E37_79B9_7F4A_7C15).checked_shr(64 - k).unwrap_or(0) as i64;
-                        // the type's least word, which `bsum` skips, in the second block
+                        // the type's least word, a value `bsum` counts, in the second block
                         cut(if i == 1500 { crate::enc::coc_sumnul(w) } else { r.wrapping_sub(3) })
                     }).collect();
                     let write = |known| pair(&Sink::new(n, w).expect("test: Sink allocation").answer(&Known(&x, known)).expect("test: Sink allocation"));
