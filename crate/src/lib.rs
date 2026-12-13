@@ -44,6 +44,7 @@ mod exports {
     mod seen;
     mod env;
     mod gather;
+    mod join;
     mod own;
     mod reduce;
     mod scan;
@@ -77,6 +78,8 @@ mod gather;
 mod codec;
 /// cbindgen:ignore
 mod seen;
+/// cbindgen:ignore
+mod join;
 /// cbindgen:ignore
 mod enc;
 /// cbindgen:ignore

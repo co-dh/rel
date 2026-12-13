@@ -17,10 +17,11 @@ open Rel.Kernel Enc
 /-- Row `i`'s key as `kseen` compares it: its order code in every column (`ascKeys`, `kasc`'s codes). -/
 def seenKey (n : USize) (es : List (AscKey × Enc)) (i : Nat) : List UInt64 := (ascKeys n es).map (·[i]?.getD 0)
 
-/-- The columns `kseen` reads are `kasc`'s codes: where its `ascCol` pass over `es` answers `ks`, `ks = ascKeys n es`. -/
-theorem kseen_keys {n : USize} {es : List (AscKey × Enc)} {kss : List (List (Array UInt64))}
-    (heq : es.zipIdx.mapM (fun (c, i) => (fun x : Array UInt64 × List (Array UInt64) => x.2) <$>
-      (ascCol n c).mapError (s!"seen: es[{i}]: " ++ ·)) = .ok kss) :
+/-- The columns `kseen` (or `kjoin1`, whose errors say `pre`) reads are `kasc`'s codes: where its `ascCol` pass over `es`
+answers `ks`, `ks = ascKeys n es`. -/
+theorem kseen_keys {n : USize} {es : List (AscKey × Enc)} {kss : List (List (Array UInt64))} {pre : (AscKey × Enc) × Nat → String}
+    (heq : es.zipIdx.mapM (fun x => (fun x : Array UInt64 × List (Array UInt64) => x.2) <$>
+      (ascCol n x.1).mapError (pre x ++ ·)) = .ok kss) :
     kss.flatten = ascKeys n es := by
   have hflat : ∀ es : List (AscKey × Enc), ascKeys n es = (es.map (ascKey n)).flatten := fun es => by
     induction es with

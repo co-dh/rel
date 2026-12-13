@@ -409,6 +409,10 @@ theorem Tab.compSelM_wf {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : Enc
     (hr : ∀ e, Tab.ofBits g w o r.key ra s.val rc ≠ .error e) (wr : r.WF) (ws : s.WF) :
     BitsWf g w o r.key ra s.val rc := by
   simp only [Tab.compSelM, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨o, -, h⟩ := h
+  rcases o with _ | _
+  rotate_left; · simp [pure, Except.pure] at h
+  dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   split at h
@@ -1675,6 +1679,10 @@ theorem Tab.compSelM_reads {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : 
     ∀ e, Tab.ofBits g w o r.key ra s.val rc ≠ .error e := by
   have hU : 2 ^ 32 ≤ USize.size := by rcases USize.size_eq with h | h <;> omega
   simp only [Tab.compSelM, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨o, -, h⟩ := h
+  rcases o with _ | _
+  rotate_left; · simp [pure, Except.pure] at h
+  dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   split at h
