@@ -191,7 +191,7 @@ theorem lamSuffix_total {B : Obj} (hB : B.flat = true) (xs : List B.El) :
       have hs : b <:+ xs := by simpa [splitDen_iff] using hb
       have h := List.suffix_iff_eq_drop.1 hs
       exact List.mem_map.2 ⟨_, List.mem_range.2 (by omega), h.symm⟩)
-    fun b c _ _ e => arr_key_inj B b c (fun x _ y _ e' => Obj.key_inj_of_flat B hB x y e') e
+    fun b c _ _ e => arr_key_inj B b c (fun x _ y _ e' => Obj.key_inj B x y e') e
 
 /-- `Λ(S) E(F)` is `Λ(S F)` where every `S a` is an array: `E(F) = Λ(∋ F)` reads its argument only by membership. -/
 theorem lamDen_comp_lam_mem {A B C : Obj} (S : _root_.Rel (Obj.El A) (Obj.El B)) (F : _root_.Rel (Obj.El B) (Obj.El C))
