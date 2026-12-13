@@ -24,14 +24,6 @@ theorem lexLe_congr : ∀ {ks ks' : List (Array UInt64)} {i j i' j' : Nat},
     simp only [List.map_cons, List.cons.injEq] at hi hj
     simp only [lexLe, hi.1, hj.1, lexLe_congr hi.2 hj.2]
 
-theorem mapM_ok_of {α β ε : Type} {f : α → Except ε β} :
-    ∀ {l : List α}, (∀ a ∈ l, ∃ b, f a = .ok b) → ∃ r, l.mapM f = .ok r
-  | [], _ => ⟨[], rfl⟩
-  | a :: l, h => by
-    obtain ⟨b, hb⟩ := h a List.mem_cons_self
-    obtain ⟨r, hr⟩ := mapM_ok_of (l := l) fun a ha => h a (List.mem_cons_of_mem _ ha)
-    exact ⟨b :: r, by simp [List.mapM_cons, hb, hr, bind, Except.bind, pure, Except.pure]⟩
-
 /-- **A key column reads again after a sort**: where `ascCol` reads `c`, it reads `c`'s key over words `ws` of its row
 count, each one of `c`'s words, since only a `cells` key reads the words themselves, to check each names a cell. -/
 theorem ascCol_perm (a : QAtomicType) {m : USize} {c : AscKey × Enc} {x : Array UInt64} {k : List (Array UInt64)}

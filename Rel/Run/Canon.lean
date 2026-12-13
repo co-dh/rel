@@ -58,11 +58,11 @@ def Lang.PF.cols : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang
   | _, _, .prod _ _ _, _, x => do pure ((← Lang.PF.cols x.1) ++ (← Lang.PF.cols x.2))
 end
 
-/-- **The side `x` without duplicate rows, ascending**: `kasc` over its atom columns (sorted columns `vs`, permutation
+/-- **`Vals.nub` past its guard**: `kasc` over its atom columns (sorted columns `vs`, permutation
 `p`), `kseen` over the sorted columns (the first row of each run of equal rows, `k` of them, ascending), `kgather` of
 `p` at those rows (each run's first input row), and `x` gathered there. Rows are equal where their order codes are
 (`kasc`'s equality). -/
-def Vals.nub {A : Obj} {n : USize} (x : Vals A n) : Except String ((m : USize) × Vals A m) := do
+def Vals.nubAsc {A : Obj} {n : USize} (x : Vals A n) : Except String ((m : USize) × Vals A m) := do
   -- `kseen`'s groups are compared signed (`kseen_count_max`): from `2^63` rows on the count is not read
   if 2 ^ 63 ≤ n.toNat then throw s!"nub: {n} rows at or past 2^63"
   let es ← ValsB.cols x
@@ -70,6 +70,17 @@ def Vals.nub {A : Obj} {n : USize} (x : Vals A n) : Except String ((m : USize) �
   let (k, _, f) ← kseen n ((es.map (·.1)).zip vs)
   let ix ← kgather k.toUSize f n p
   (⟨k.toUSize, ·⟩) <$> ValsB.gather k.toUSize ix x
+
+/-- **The side `x` without duplicate rows, ascending**: `x` gathered at the first row of each run of equal rows
+(`kseen`'s firsts) when its rows are in `kasc` order already, else `Vals.nubAsc`, which sorts first. -/
+def Vals.nub {A : Obj} {n : USize} (x : Vals A n) : Except String ((m : USize) × Vals A m) := do
+  if 2 ^ 63 ≤ n.toNat then throw s!"nub: {n} rows at or past 2^63"
+  let es ← ValsB.cols x
+  -- `kseen` on the unsorted rows answers exactly when they are in `kasc` order; its error (rows out of order, or an
+  -- unread column) goes to `nubAsc`, whose `ascCol` reads every column again and so re-raises a column error
+  match kseen n es with
+  | .ok (k, _, f) => (⟨k.toUSize, ·⟩) <$> ValsB.gather k.toUSize f x
+  | .error _ => Vals.nubAsc x
 
 namespace Tab
 variable {k v : Obj}
@@ -87,17 +98,19 @@ def Canonical (r : Tab k v) : Prop :=
 /-- **A `canon` answer's atom value column is `foR`**: `kgather`'s answer (`kgather_foR`), never a frame's `.pos`. -/
 theorem canon_val_foR {t : QAtomicType} {R T : Tab k (.atom t)} (h : R.canon = .ok T) :
     ∃ md pk, Arr.enc T.val = .foR md pk := by
-  simp only [Tab.canon, Vals.nub, bind, Except.bind, Functor.map, Except.map, pure, Except.pure] at h
+  simp only [Tab.canon, Vals.nub, Vals.nubAsc, bind, Except.bind, Functor.map, Except.map, pure, Except.pure] at h
   split at h; · cases h
   rename_i hv; cases h
   repeat' (split at hv <;> try (cases hv; done))
-  rename_i hg; cases hv
-  simp only [ValsB.gather, ColB.gather, Arr.gather, bind, Except.bind, pure, Except.pure] at hg
-  repeat' (split at hg <;> try (cases hg; done))
-  cases hg; rename_i ha
-  split at ha
-  · rename_i hk; cases ha; exact kgather_foR hk
-  · cases ha
+  -- both branches end in `ValsB.gather`, whose atom column is `kgather`'s answer
+  all_goals
+    rename_i hg; cases hv
+    simp only [ValsB.gather, ColB.gather, Arr.gather, bind, Except.bind, pure, Except.pure] at hg
+    repeat' (split at hg <;> try (cases hg; done))
+    cases hg; rename_i ha
+    split at ha
+    · rename_i hk; cases ha; exact kgather_foR hk
+    · cases ha
 
 /-- **The range of `R`**, `𝟙 ∩ R° ≫ R°°`: the value side without duplicates (`Vals.nub`), each row paired with
 itself. -/

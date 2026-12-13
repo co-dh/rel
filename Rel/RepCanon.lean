@@ -718,12 +718,12 @@ theorem ValsB.cols_sum {o : Bool} {a b : Obj} {n : USize} {s : ValsB o (.sum a b
     ∃ xs ys, es = (.atom .u1, tag.enc) :: (xs ++ ys) ∧ ValsB.cols x = .ok xs ∧ ValsB.cols y = .ok ys := by
   simp only [ValsB.cols, hv] at hes; exact sumColsOf_gen hes
 
-/-- What `Vals.nub` answers, unfolded: each kernel's answer named, in the order of the composition. -/
-theorem Vals.nub_ok {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r) :
+/-- What `Vals.nubAsc` answers, unfolded: each kernel's answer named, in the order of the composition. -/
+theorem Vals.nubAsc_ok {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nubAsc x = .ok r) :
     ∃ es vs p k g f ix y, ValsB.cols x = .ok es ∧ kasc n es = .ok (vs, p) ∧
       kseen n ((es.map (·.1)).zip vs) = .ok (k, g, f) ∧ kgather k.toUSize f n p = .ok ix ∧
       ValsB.gather k.toUSize ix x = .ok y ∧ r = ⟨k.toUSize, y⟩ := by
-  simp only [Vals.nub, bind, Except.bind] at h
+  simp only [Vals.nubAsc, bind, Except.bind] at h
   repeat (split at h; · cases h)
   rename_i _ _ es hes _ vp hvp _ kgf hkgf _ ix hix
   cases hg : ValsB.gather kgf.1.toUSize ix x with
@@ -746,12 +746,6 @@ theorem Tab.canon_n_lt {k v : Obj} {W T : Tab k v} (h : W.canon = .ok T) : W.n.t
   cases hn : Vals.nub (A := .prod k v) (W.key, W.val) with
   | error e => simp [hn, Functor.map, Except.map] at h
   | ok y => exact Vals.nub_n_lt hn
-
-/-- **Every row of `Vals.nub x` is a row of `x`.** -/
-theorem Vals.nub_sub {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r) :
-    ∀ j : Fin r.1.toNat, ∃ i : Fin n.toNat, ValsB.row r.2 j = ValsB.row x i := by
-  obtain ⟨_, _, _, _, _, _, _, y, _, _, _, _, hy, rfl⟩ := Vals.nub_ok h
-  exact fun j => (ValsB.gather_row x hy j).imp fun _ h => h.2
 
 /-- **`asc_perm`'s permutation is `kasc`'s grade** of the codes (`ascGrade`): both are what `p` reads back as. -/
 theorem Verify.asc_perm_grade {n : USize} {es : List (AscKey × Enc)} {vs : List Enc} {p : Enc} {ps : List Nat}
@@ -962,47 +956,6 @@ theorem Vals.sorted_key {A : Obj} {n : USize} {x : Vals A n} {es : List (AscKey 
     ∀ q (hq : q < ps.length), seenKey n ((es.map (·.1)).zip vs) q = seenKey n es ps[q] := by
   obtain ⟨-, -, -, hk⟩ := kasc_grade ha (ValsB.cols_wf x hes)
   rw [asc_perm_grade ha hp hperm]; exact hk
-
-/-- **Every row of `x` has a row of `Vals.nub x` equal to it in the kernels' order codes** (`seenKey` over the side's
-columns `es`): the first input row of its run among the sorted rows. Where equal codes mean equal rows, the two sides
-hold the same rows (`Vals.nub_rows`). -/
-theorem Vals.nub_cover {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
-    {es : List (AscKey × Enc)} (hes : ValsB.cols x = .ok es) (i : Fin n.toNat) :
-    ∃ j : Fin r.1.toNat, ∃ i' : Fin n.toNat, ValsB.row r.2 j = ValsB.row x i' ∧ seenKey n es i' = seenKey n es i := by
-  obtain ⟨es', vs, p, k, g, f, ix, y, hes', ha, hs, hix, hy, rfl⟩ := Vals.nub_ok h
-  have hee : es = es' := Except.ok.inj (hes.symm.trans hes'); subst hee
-  obtain ⟨ps, hp, hperm, -, -⟩ := asc_perm n es vs p ha
-  obtain ⟨hk, -, hf⟩ := kseen_ok hs
-  have hlen : ps.length = n.toNat := by simpa using hperm.length_eq
-  have hn := n.toNat_lt_size
-  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
-  have hkey := Vals.sorted_key hes ha hp hperm
-  generalize seenKey n ((es.map (·.1)).zip vs) = K at hk hf hkey
-  obtain ⟨q, hq, hqi⟩ := List.getElem_of_mem (hperm.mem_iff.2 (List.mem_range.2 i.2))
-  obtain ⟨hgl, -, hgk, -⟩ := (firsts_spec K n.toNat).2.2.2.2.2 q (by omega)
-  have hq' : (firstsOf K n.toNat)[Verify.groupOf K n.toNat q] < n.toNat := firsts_lt K n.toNat (List.getElem_mem hgl)
-  have hkn : k ≤ n.toNat := by rw [hk]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
-  have hkU : k.toUSize.toNat = k := USize.toNat_ofNat_of_lt' (by omega)
-  obtain ⟨i', e1, r1⟩ := ValsB.gather_row x hy ⟨Verify.groupOf K n.toNat q, by rw [hkU, hk]; exact hgl⟩
-  refine ⟨_, i', r1, ?_⟩
-  -- `ix[G]` is `ps[firsts[G]]`
-  obtain ⟨his, hps, -, hix'⟩ := raw_kgather _ _ _ _ _ hix
-  have hrf : Enc.raw .i64 k.toUSize f = ((firstsOf K n.toNat).map Nat.toUInt64).toArray := by
-    rw [hf]; exact (wordsFoR_closed _ (by rw [hkU, hk]; simp)).2.1
-  have hrp : Enc.raw .i64 n p = (ps.map Nat.toUInt64).toArray := by
-    rw [hp]; exact (wordsFoR_closed _ (by simp [hlen])).2.1
-  have hri : Enc.raw .i64 k.toUSize ix = (((firstsOf K n.toNat).map Nat.toUInt64).toArray.map fun w =>
-      ((ps.map Nat.toUInt64).toArray)[w.toNat]?.getD 0) := by
-    rw [kgather_plain hix (by rw [hp]; exact hasNul_wordsFoR _), (wordsFoR_closed _ (by rw [Array.size_map, his])).2.1,
-      hrf, hrp]
-  have hc64 : ∀ a, a < n.toNat → a.toUInt64.toNat = a := fun a ha => by simp; omega
-  have hfG : (firstsOf K n.toNat)[Verify.groupOf K n.toNat q] < ps.length := by omega
-  have hi' : i'.1 = ps[(firstsOf K n.toNat)[Verify.groupOf K n.toNat q]] := by
-    rw [← e1, hri]
-    simp only [Array.getElem?_map, List.getElem?_toArray, List.getElem?_map, List.getElem?_eq_getElem hgl,
-      Option.map_some, Option.getD_some, hc64 _ hq', List.getElem?_eq_getElem hfG]
-    exact hc64 _ (List.mem_range.1 (hperm.mem_iff.1 (List.getElem_mem hfG)))
-  rw [hi', ← hkey _ hfG, hgk, hkey q hq, hqi]
 
 /-- A column `kasc` reads is one every kernel reads: `ascCol` answers only on `foRWords`' columns. -/
 theorem Verify.ascCol_valid {m : USize} {c : AscKey × Enc} {xk : Array UInt64 × List (Array UInt64)}
@@ -1977,27 +1930,6 @@ theorem Lang.PF.codes_of_row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USi
       (fun y P hw _ hes _ hc i i' hp hp' => Lang.PF.codes_of_unowned y P hw hes hc i i' hp hp') _ P hw hes hc i i' hp hp' hr
 end
 
-/-- **Rows of `x` are equal iff their order codes are** where `Vals.nub x` answers: `kasc` read every column
-(`ValsB.row_of_codes`, `ValsB.codes_of_row`). -/
-theorem Vals.seenKey_iff_row {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m}
-    (h : Vals.nub x = .ok r) (hw : Vals.WF x) {es} (hes : ValsB.cols x = .ok es) (i i' : Fin n.toNat) :
-    seenKey n es i = seenKey n es i' ↔ x.row i = x.row i' := by
-  obtain ⟨es', _, _, _, _, _, _, _, hes', ha, -⟩ := Vals.nub_ok h
-  obtain rfl : es = es' := Except.ok.inj (hes.symm.trans hes')
-  obtain ⟨cs, hc, -⟩ := kasc_ok ha
-  exact ⟨fun hk => ValsB.row_of_codes x _ hw hes hc i i' trivial trivial hk,
-    fun hr => ValsB.codes_of_row x _ hw hes hc i i' trivial trivial hr⟩
-
-/-- **`Vals.nub x` holds exactly `x`'s rows**: `Vals.nub_sub` one way, `Vals.nub_cover` with `Vals.seenKey_iff_row`
-the other. -/
-theorem Vals.nub_rows {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
-    (hw : Vals.WF x) (a : A.El) : (∃ j, ValsB.row r.2 j = a) ↔ ∃ i, ValsB.row x i = a := by
-  obtain ⟨es, _, _, _, _, _, _, _, hes, _⟩ := Vals.nub_ok h
-  constructor
-  · rintro ⟨j, rfl⟩; obtain ⟨i, hi⟩ := Vals.nub_sub h j; exact ⟨i, hi.symm⟩
-  · rintro ⟨i, rfl⟩; obtain ⟨j, i', h1, h2⟩ := Vals.nub_cover h hes i
-    exact ⟨j, h1.trans ((Vals.seenKey_iff_row h hw hes i' i).1 h2)⟩
-
 /-- **`kgather` of `kseen`'s first rows through `kasc`'s permutation `p`** (`Vals.nub`'s and `Vals.code`'s
 representatives): word `j` is input row `ps[F[j]]`, `ps` the grade of the codes, `F` the first rows (`firstsOf`) of
 `K`, the sorted rows' keys. -/
@@ -2038,6 +1970,173 @@ theorem Vals.firsts_rep {A : Obj} {n : USize} {x : Vals A n} {es : List (AscKey 
     Option.map_some, Option.getD_some, hc64 _ hq', List.getElem?_eq_getElem hfG]
   exact congrArg some (hc64 _ (List.mem_range.1 (hperm.mem_iff.1 (List.getElem_mem hfG)))).symm
 
+/-- **Rows in `lexLe` order grade to the identity**: `ascGrade_spec` puts `i` before `j` only when `i ≤ j`, since
+`j < i` makes `j` `lexLe` `i` by the chain of adjacent rows, and a sorted permutation of `range m` is `range m`. -/
+theorem Verify.ascGrade_id {m : Nat} {ks : List (Array UInt64)} (hs : ∀ i, i + 1 < m → lexLe ks i (i + 1) = true) :
+    ascGrade m ks = List.range m := by
+  have up : ∀ d j, j + d < m → lexLe ks j (j + d) = true := by
+    intro d; induction d with
+    | zero => intro j _; exact lexLe_of_keys _ rfl
+    | succ d ih => intro j hj; exact lexLe_trans _ _ _ _ (ih j (by omega)) (hs (j + d) (by omega))
+  obtain ⟨hperm, hsort⟩ := ascGrade_spec m ks
+  refine List.Perm.eq_of_pairwise (le := (· ≤ ·)) (fun a b _ _ h1 h2 => Nat.le_antisymm h1 h2)
+    (hsort.imp_of_mem fun {a b} ha _ h => Nat.le_of_not_lt fun hba => ?_) ((pairwise_range m).imp Nat.le_of_lt) hperm
+  have ha' := List.mem_range.1 (hperm.mem_iff.1 ha)
+  have e := up (a - b) b (by omega)
+  rw [Nat.add_sub_of_le (Nat.le_of_lt hba)] at e
+  exact absurd (h.2 e) (by omega)
+
+/-- What `Vals.nub` answers, on either branch: `x`'s columns `es`, every one read by `ascCol` (`cs`), and `x` gathered
+at `ix`, whose word `j` is input row `ps[F[j]]` (`Vals.firsts_rep`'s form). On the guard branch `ps` is the identity
+(`Verify.ascGrade_id`) and `ix` is `kseen`'s firsts; else `Vals.nubAsc_ok` and `Vals.firsts_rep`. -/
+theorem Vals.nub_ok {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r) :
+    ∃ es cs k ix y, ValsB.cols x = .ok es ∧ es.mapM (ascCol n) = .ok cs ∧ ValsB.gather k.toUSize ix x = .ok y ∧
+      r = ⟨k.toUSize, y⟩ ∧ ∃ (ps : List Nat) (K : Nat → List UInt64), ps = ascGrade n.toNat (ascKeys n es) ∧
+        (∀ q (hq : q < ps.length), K q = seenKey n es ps[q]) ∧ k = (firstsOf K n.toNat).length ∧
+        k.toUSize.toNat = k ∧
+        ∀ j < k, ((firstsOf K n.toNat)[j]?.bind (ps[·]?)) = some ((Enc.raw .i64 k.toUSize ix)[j]?.getD 0).toNat := by
+  simp only [Vals.nub, bind, Except.bind] at h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i es hes
+  cases hks : kseen n es with
+  | error e =>
+    simp only [hks] at h
+    obtain ⟨es', vs, p, k, g, f, ix, y, hes', ha, hs, hix, hy, rfl⟩ := Vals.nubAsc_ok h
+    obtain rfl : es = es' := Except.ok.inj (hes.symm.trans hes')
+    obtain ⟨cs, hc, -⟩ := kasc_ok ha
+    exact ⟨es, cs, k, ix, y, hes, hc, hy, rfl, Vals.firsts_rep hes ha hs hix⟩
+  | ok t =>
+    obtain ⟨k, g, f⟩ := t
+    simp only [hks] at h
+    cases hg : ValsB.gather k.toUSize f x with
+    | error s => simp [hg, Functor.map, Except.map] at h
+    | ok y =>
+      simp only [hg, Functor.map, Except.map, Except.ok.injEq] at h
+      have hid := Verify.ascGrade_id (kseen_sorted hks)
+      obtain ⟨hk, -, hf⟩ := kseen_ok hks
+      have hn := n.toNat_lt_size
+      have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+      have hc64 : ∀ a, a < n.toNat → a.toUInt64.toNat = a := fun a ha => by simp; omega
+      have hkn : k ≤ n.toNat := by rw [hk]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+      have hkU : k.toUSize.toNat = k := USize.toNat_ofNat_of_lt' (by omega)
+      -- `kseen` read every column with `ascCol` before comparing rows
+      obtain ⟨cs, hc⟩ : ∃ cs, es.mapM (ascCol n) = .ok cs := by
+        refine mapM_ok_of fun c hc => ?_
+        unfold kseen at hks; simp only [bind, Except.bind] at hks
+        split at hks; · cases hks
+        rename_i kss heq
+        obtain ⟨hlen, hfk⟩ := mapM_ok heq
+        rw [List.length_zipIdx] at hlen
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc
+        have he := hfk i (es[i], i) (kss[i]'(by omega)) (by simp [List.getElem?_zipIdx, List.getElem?_eq_getElem hi])
+          (List.getElem?_eq_getElem _)
+        cases hce : ascCol n es[i] with
+        | error s => simp [hce, Functor.map, Except.map, Except.mapError] at he
+        | ok b => exact ⟨b, rfl⟩
+      refine ⟨es, cs, k, f, y, hes, hc, hg, h.symm, List.range n.toNat, seenKey n es, hid.symm,
+        fun q hq => by rw [List.getElem_range], hk, hkU, fun j hj => ?_⟩
+      have hgl : j < (firstsOf (seenKey n es) n.toNat).length := by omega
+      have hq' := firsts_lt (seenKey n es) n.toNat (List.getElem_mem hgl)
+      have hrf : Enc.raw .i64 k.toUSize f = ((firstsOf (seenKey n es) n.toNat).map Nat.toUInt64).toArray := by
+        rw [hf]; exact (wordsFoR_closed _ (by rw [hkU, hk]; simp)).2.1
+      rw [hrf]
+      simp only [List.getElem?_toArray, List.getElem?_map, List.getElem?_eq_getElem hgl, Option.map_some,
+        Option.getD_some, Option.bind_some, hc64 _ hq']
+      exact List.getElem?_range hq'
+
+/-- **Where the rows are in `kasc` order already, `Vals.nubAsc` gathers at `kseen`'s firsts**: the grade is the identity
+(`Verify.ascGrade_id`), so `kseen` over the sorted columns finds the same first rows and `kgather` through the grade
+reads them back unchanged. -/
+theorem Vals.kgather_firsts {A : Obj} {n : USize} {x : Vals A n} {es : List (AscKey × Enc)} {vs : List Enc}
+    {p g f iu g' f' : Enc} {k k' : Nat} (hes : ValsB.cols x = .ok es) (ha : kasc n es = .ok (vs, p))
+    (hs : kseen n ((es.map (·.1)).zip vs) = .ok (k, g, f)) (hix : kgather k.toUSize f n p = .ok iu)
+    (hks : kseen n es = .ok (k', g', f')) : k' = k ∧ f' = iu := by
+  obtain ⟨ps, K, hps, hkey, hk, hkU, hsel⟩ := Vals.firsts_rep hes ha hs hix
+  have hid := Verify.ascGrade_id (kseen_sorted hks)
+  obtain ⟨-, -, hrp, -⟩ := kasc_grade ha (ValsB.cols_wf x hes)
+  rw [hid] at hps hrp; subst hps
+  obtain ⟨hk', -, hf'⟩ := kseen_ok hks
+  obtain ⟨hkz, -, hf⟩ := kseen_ok hs
+  have hn := n.toNat_lt_size
+  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hc64 : ∀ a, a < n.toNat → a.toUInt64.toNat = a := fun a ha => by simp; omega
+  have e : ∀ q < n.toNat, K q = seenKey n es q := fun q hq =>
+    (hkey q (by simpa using hq)).trans (by rw [List.getElem_range])
+  have hKF : firstsOf K n.toNat = firstsOf (seenKey n es) n.toNat := by
+    unfold firstsOf
+    refine List.filter_congr fun i hi => ?_
+    have hi := List.mem_range.1 hi
+    rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]
+    exact ⟨fun h j hj => by rw [← e j (by have := List.mem_range.1 hj; omega), ← e i hi]; exact h j hj,
+      fun h j hj => by rw [e j (by have := List.mem_range.1 hj; omega), e i hi]; exact h j hj⟩
+  -- `kgather` reads `kseen`'s firsts through the identity grade: word `j` is first row `j` (`Vals.firsts_rep`)
+  have hiu := kgather_plain hix (kasc_plain ha)
+  generalize hW : (Enc.raw .i64 k.toUSize f).map (fun i => (Enc.raw .i64 n p)[i.toNat]?.getD 0) = W at hiu
+  have hWs : W.size = k := by
+    rw [← hW, Array.size_map, hf, (wordsFoR_closed _ (by rw [hkU, hkz]; simp)).2.1]; simp [hkz]
+  have hrW : Enc.raw .i64 k.toUSize iu = W := by rw [hiu]; exact (wordsFoR_closed W (by rw [hkU, hWs])).2.1
+  have hFk : (firstsOf (seenKey n es) n.toNat).length = k := by rw [hk, hKF]
+  have hWF : W = ((firstsOf (seenKey n es) n.toNat).map Nat.toUInt64).toArray := by
+    refine Array.ext (by simp [hWs, hFk]) fun j h1 _ => ?_
+    have hj : j < (firstsOf (seenKey n es) n.toNat).length := by omega
+    have hlt := firsts_lt (seenKey n es) n.toNat (List.getElem_mem hj)
+    have e := hsel j (by omega)
+    rw [hrW, hKF, List.getElem?_eq_getElem hj, Option.bind_some, List.getElem?_range hlt, Array.getElem?_eq_getElem h1,
+      Option.getD_some] at e
+    simp only [List.getElem_toArray, List.getElem_map]
+    exact UInt64.toNat_inj.1 (by rw [hc64 _ hlt]; exact (Option.some.inj e).symm)
+  exact ⟨by rw [hk', hFk], by rw [hf', hiu, hWF]⟩
+
+/-- **Every row of `Vals.nub x` is a row of `x`.** -/
+theorem Vals.nub_sub {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r) :
+    ∀ j : Fin r.1.toNat, ∃ i : Fin n.toNat, ValsB.row r.2 j = ValsB.row x i := by
+  obtain ⟨_, _, _, _, y, _, _, hy, rfl, _⟩ := Vals.nub_ok h
+  exact fun j => (ValsB.gather_row x hy j).imp fun _ h => h.2
+
+/-- **Every row of `x` has a row of `Vals.nub x` equal to it in the kernels' order codes** (`seenKey` over the side's
+columns `es`): the first input row of its run among the sorted rows. Where equal codes mean equal rows, the two sides
+hold the same rows (`Vals.nub_rows`). -/
+theorem Vals.nub_cover {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
+    {es : List (AscKey × Enc)} (hes : ValsB.cols x = .ok es) (i : Fin n.toNat) :
+    ∃ j : Fin r.1.toNat, ∃ i' : Fin n.toNat, ValsB.row r.2 j = ValsB.row x i' ∧ seenKey n es i' = seenKey n es i := by
+  obtain ⟨es', -, k, ix, y, hes', -, hy, rfl, ps, K, hps, hkey, hk, hkU, hsel⟩ := Vals.nub_ok h
+  have hee : es = es' := Except.ok.inj (hes.symm.trans hes'); subst hee
+  obtain ⟨hperm, -⟩ := ascGrade_spec n.toNat (ascKeys n es)
+  rw [← hps] at hperm
+  have hlen : ps.length = n.toNat := by simpa using hperm.length_eq
+  obtain ⟨q, hq, hqi⟩ := List.getElem_of_mem (hperm.mem_iff.2 (List.mem_range.2 i.2))
+  obtain ⟨hgl, -, hgk, -⟩ := (firsts_spec K n.toNat).2.2.2.2.2 q (by omega)
+  have hq' : (firstsOf K n.toNat)[Verify.groupOf K n.toNat q] < n.toNat := firsts_lt K n.toNat (List.getElem_mem hgl)
+  obtain ⟨i', e1, r1⟩ := ValsB.gather_row x hy ⟨Verify.groupOf K n.toNat q, by rw [hkU, hk]; exact hgl⟩
+  refine ⟨_, i', r1, ?_⟩
+  have hfG : (firstsOf K n.toNat)[Verify.groupOf K n.toNat q] < ps.length := by omega
+  have e := hsel _ (by omega : Verify.groupOf K n.toNat q < k)
+  rw [List.getElem?_eq_getElem hgl, Option.bind_some, List.getElem?_eq_getElem hfG] at e
+  have hi' : i'.1 = ps[(firstsOf K n.toNat)[Verify.groupOf K n.toNat q]] := by
+    rw [← e1]; exact (Option.some.inj e).symm
+  rw [hi', ← hkey _ hfG, hgk, hkey q hq, hqi]
+
+/-- **Rows of `x` are equal iff their order codes are** where `Vals.nub x` answers: `kasc` read every column
+(`ValsB.row_of_codes`, `ValsB.codes_of_row`). -/
+theorem Vals.seenKey_iff_row {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m}
+    (h : Vals.nub x = .ok r) (hw : Vals.WF x) {es} (hes : ValsB.cols x = .ok es) (i i' : Fin n.toNat) :
+    seenKey n es i = seenKey n es i' ↔ x.row i = x.row i' := by
+  obtain ⟨es', cs, -, -, -, hes', hc, -⟩ := Vals.nub_ok h
+  obtain rfl : es = es' := Except.ok.inj (hes.symm.trans hes')
+  exact ⟨fun hk => ValsB.row_of_codes x _ hw hes hc i i' trivial trivial hk,
+    fun hr => ValsB.codes_of_row x _ hw hes hc i i' trivial trivial hr⟩
+
+/-- **`Vals.nub x` holds exactly `x`'s rows**: `Vals.nub_sub` one way, `Vals.nub_cover` with `Vals.seenKey_iff_row`
+the other. -/
+theorem Vals.nub_rows {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
+    (hw : Vals.WF x) (a : A.El) : (∃ j, ValsB.row r.2 j = a) ↔ ∃ i, ValsB.row x i = a := by
+  obtain ⟨es, -, -, -, -, hes, -⟩ := Vals.nub_ok h
+  constructor
+  · rintro ⟨j, rfl⟩; obtain ⟨i, hi⟩ := Vals.nub_sub h j; exact ⟨i, hi.symm⟩
+  · rintro ⟨i, rfl⟩; obtain ⟨j, i', h1, h2⟩ := Vals.nub_cover h hes i
+    exact ⟨j, h1.trans ((Vals.seenKey_iff_row h hw hes i' i).1 h2)⟩
+
 /-- **Which input row each row of `Vals.nub x` is**: `kasc`'s permutation `ps` (its grade by the codes `ascKeys`),
 `K` the sorted rows' keys (`K q` the key of input row `ps[q]`), and row `j` of the answer input row `ps[F[j]]`, `F` the
 first rows of `K` (`firstsOf`, `k` of them). -/
@@ -2047,9 +2146,8 @@ theorem Vals.nub_sel {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Va
       (∀ q (hq : q < ps.length), K q = seenKey n es ps[q]) ∧ r.1.toNat = (firstsOf K n.toNat).length ∧
       ∀ j : Fin r.1.toNat, ∃ i : Fin n.toNat, ValsB.row r.2 j = ValsB.row x i ∧
         ((firstsOf K n.toNat)[j.1]?.bind (ps[·]?)) = some i.1 := by
-  obtain ⟨es', vs, p, k, g, f, ix, y, hes', ha, hs, hix, hy, rfl⟩ := Vals.nub_ok h
+  obtain ⟨es', -, k, ix, y, hes', -, hy, rfl, ps, K, hpsg, hkey, hk, hkU, hsel⟩ := Vals.nub_ok h
   have hee : es = es' := Except.ok.inj (hes.symm.trans hes'); subst hee
-  obtain ⟨ps, K, hpsg, hkey, hk, hkU, hsel⟩ := Vals.firsts_rep hes ha hs hix
   refine ⟨ps, K, hpsg, hkey, by rw [hkU, hk], fun j => ?_⟩
   obtain ⟨i', e1, r1⟩ := ValsB.gather_row x hy j
   exact ⟨i', r1, by rw [hsel j.1 (by have h2 : j.1 < k.toUSize.toNat := j.2; omega), e1]⟩
@@ -2139,7 +2237,7 @@ theorem Vals.nub_first {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × 
 (`Vals.nub_sorted`), so unequal rows (`Vals.seenKey_iff_row`). -/
 theorem Vals.nub_distinct {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
     (hw : Vals.WF x) {j j' : Fin r.1.toNat} (hjj : j ≠ j') : ValsB.row r.2 j ≠ ValsB.row r.2 j' := by
-  obtain ⟨es, _, _, _, _, _, _, _, hes, _⟩ := Vals.nub_ok h
+  obtain ⟨es, -, -, -, -, hes, -⟩ := Vals.nub_ok h
   obtain ⟨sel, hs, hlt⟩ := Vals.nub_sorted h hes
   intro e
   rw [hs, hs] at e

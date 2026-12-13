@@ -1428,10 +1428,8 @@ theorem Vals.cellsOk_wf {A : Obj} {n : USize} {x : Vals A n} (h : ValsB.cellsOk 
 /-- **`Vals.nub` keeps `Vals.WF`**: its rows are `ValsB.gather`ed from `x`. -/
 theorem Vals.nub_wf {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
     (hx : Vals.WF x) : Vals.WF r.2 := by
-  unfold Vals.nub at h
-  simp only [bind, Except.bind, Functor.map, Except.map] at h
-  repeat (split at h; · cases h)
-  rename_i y hg; cases h; exact Vals.gather_wf hg hx
+  obtain ⟨_, _, _, _, y, _, _, hy, rfl, _⟩ := Vals.nub_ok h
+  exact Vals.gather_wf hy hx
 
 /-- **`Tab.canon` keeps `Tab.WF`** (`Vals.nub_wf` of the pair side). -/
 theorem Tab.canon_wf {k v : Obj} {R t : Tab k v} (h : R.canon = .ok t) (hR : Tab.WF R) : Tab.WF t := by

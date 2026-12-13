@@ -323,9 +323,8 @@ theorem Tab.canon_lt {k v : Obj} {R U : Tab k v} (h : R.canon = .ok U) (hR : R.W
   | ok r =>
     simp only [hn, Functor.map, Except.map, Except.ok.injEq] at h
     subst h
-    obtain ⟨es, vs, p, -, -, -, -, -, hes, ha, -⟩ := Vals.nub_ok hn
+    obtain ⟨es, cs, -, -, -, hes, hcs, -⟩ := Vals.nub_ok hn
     obtain ⟨sel, hrow, hsel⟩ := Vals.nub_sorted hn hes
-    obtain ⟨cs, hcs, -⟩ := kasc_ok ha
     obtain ⟨hl, hne⟩ := hsel j j' hjj
     have := ValsB.lt_of_codes (A := .prod k v) (R.key, R.val) (fun _ => True) (show Vals.WF (A := .prod k v) (R.key, R.val) from ⟨hR.1, hR.2⟩) hes hcs
       (sel j) (sel j') trivial trivial (lexLe_lt _ hl hne)

@@ -1106,7 +1106,7 @@ theorem cataStep_T_holds {B : Obj} {N W T : Tab (.atom .i64) B} {a : USize} {kk 
 /-- **`Vals.nub` does not add rows**: `sel` of `nub_sorted` is injective (`nub_distinct`). -/
 theorem Vals.nub_n_le {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
     (hw : Vals.WF x) : r.1.toNat ≤ n.toNat := by
-  obtain ⟨es, -, -, -, -, -, -, -, hes, -⟩ := Vals.nub_ok h
+  obtain ⟨es, -, -, -, -, hes, -⟩ := Vals.nub_ok h
   obtain ⟨sel, hsel, -⟩ := Vals.nub_sorted h hes
   have inj : Function.Injective sel := fun j j' e =>
     Decidable.byContradiction fun hne => Vals.nub_distinct h hw hne (by rw [hsel, hsel, e])
