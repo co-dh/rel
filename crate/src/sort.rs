@@ -9,7 +9,7 @@ use crate::blocks::{Blocks, Src};
 use core::ops::Range;
 use crate::c::{map_at, run_map, shared, Runner, Shared};
 use crate::coc::{lanes, Coc};
-use crate::key::{self, Keys, Pass, SK_C8, SK_I8, SK_I16, SK_I32, SK_I64, SK_U8};
+use crate::key::{self, Keys, Pass, SK_C8, SK_I8, SK_I16, SK_I32, SK_I64, SK_U64, SK_U8};
 use crate::pod::Elt;
 use crate::{kwin, pod, QLEAN_COST_ARITH};
 
@@ -332,10 +332,11 @@ pub struct Ends { pub fst: i64, pub lst: i64, pub ok: bool }
 
 
 
-/// sort.rs `asc_blk_foR`: block `b`'s own order and its ends, read off the residuals without decoding. A block's
-/// base is the same for all of it and the encoder biases a key into unsigned order before subtracting it, so the
-/// residuals ascend exactly when the elements do. `ok` false = out of order (the ends are then 0).
-pub fn asc_blk(c: &Coc, b: usize, desc: bool, strict: bool) -> Ends {
+/// sort.rs `asc_blk_foR`: block `b`'s own order at `kind` and its ends, read off the residuals without decoding. A
+/// block's base is the same for all of it and is its least word in signed order, so the residuals ascend exactly when
+/// the signed words do; an `SK_U64` block holding words on both sides of `2^63` (`kwin::key_ends` None) is walked
+/// over its decoded words instead. `ok` false = out of order (the ends are then 0).
+pub fn asc_blk(kind: u8, c: &Coc, b: usize, desc: bool, strict: bool) -> Ends {
     /// the walk of `cnt` residuals through `rd`, a closure of the index so the width switch stays out of the loop
     fn walk(cnt: usize, desc: bool, strict: bool, rd: impl Fn(usize) -> u64) -> Option<(u64, u64)> {
         let bad = (1..cnt).fold(false, |x, j| x | match (desc, strict) {
@@ -349,15 +350,19 @@ pub fn asc_blk(c: &Coc, b: usize, desc: bool, strict: bool) -> Ends {
     let mut w = c.meta.w(b);
     let mut lb = pod::Scr::<u64>::new();
     let p = lanes(&c.pack[at..at + c.meta.blk() * w as usize / 8], &mut w, cnt, pod::bytes_mut(lb.uninit(c.meta.blk())));
-    fn ends_at<const W: u32>(p: &[u8], cnt: usize, desc: bool, strict: bool) -> Option<(u64, u64)> {
-        walk(cnt, desc, strict, |j| crate::ids::lane::<W>(p, j))
-    }
-    // a zero-width block is its base repeated, which is not a strict order past one element
-    let r = if w == 0 && strict && cnt > 1 { None } else { crate::by_width!(w, ends_at(p, cnt, desc, strict)) };
     let (base, step) = (c.meta.base[b] as u64, c.meta.step);
     let dec = |r: u64| base.wrapping_add(step.wrapping_mul(r));
+    // the walk reads words (`dec`) only where the residual order is not the key order
+    let words = kwin::key_ends(kind, c, b).is_none();
+    fn ends_at<const W: u32>(p: &[u8], cnt: usize, desc: bool, strict: bool, f: impl Fn(u64) -> u64) -> Option<(u64, u64)> {
+        walk(cnt, desc, strict, |j| f(crate::ids::lane::<W>(p, j)))
+    }
+    // a zero-width block is its base repeated, which is not a strict order past one element
+    let r = if w == 0 && strict && cnt > 1 { None }
+        else if words { crate::by_width!(w, ends_at(p, cnt, desc, strict, dec)) }
+        else { crate::by_width!(w, ends_at(p, cnt, desc, strict, |r| r)).map(|(a, z)| (dec(a), dec(z))) };
     match r {
-        Some((r0, rl)) => Ends { fst: dec(r0) as i64, lst: dec(rl) as i64, ok: true },
+        Some((f0, fl)) => Ends { fst: f0 as i64, lst: fl as i64, ok: true },
         None => Ends { fst: 0, lst: 0, ok: false },
     }
 }
@@ -365,15 +370,18 @@ pub fn asc_blk(c: &Coc, b: usize, desc: bool, strict: bool) -> Ends {
 /// block across the pool, and the pairs between them afterwards from their ends; the first block goes alone and first,
 /// so a column that is not sorted still leaves inside it. `kind` is one `ffi::sort::for_kind` admits.
 pub fn ascending_enc(run: Runner, kind: u8, desc: bool, strict: bool, c: &Coc) -> Result<bool, String> {
-    debug_assert!(matches!(kind, SK_U8 | SK_C8 | SK_I8 | SK_I16 | SK_I32 | SK_I64));
+    debug_assert!(matches!(kind, SK_U8 | SK_C8 | SK_I8 | SK_I16 | SK_I32 | SK_I64 | SK_U64));
+    // pairs compare as keys, so an `SK_U64` word past `2^63` is above every word below it
+    let (mask, flip) = (kwin::mask(kind), kwin::key_flip(kind));
+    let key = |w: i64| (w as u64 & mask) ^ flip;
     let nb = c.meta.nblk;
     if c.meta.n == 0 { return Ok(true) }
-    let bad = |pl: i64, nf: i64| match (desc, strict) { (true, true) => pl <= nf, (true, false) => pl < nf, (false, true) => nf <= pl, (false, false) => nf < pl };
-    // the metadata refutes a neighbour pair with no residual read: `maxv` is attained, and a block's least value is at
-    // most its base (+1 in a flagged block of nonzero width: the null is the base, the least non-null base + 1)
-    let lo = |b: usize| c.meta.base[b] + (c.meta.nul(b) && c.meta.w(b) != 0) as i64;
-    if (1..nb).any(|b| if desc { bad(lo(b - 1), c.meta.maxv[b]) } else { bad(c.meta.maxv[b - 1], lo(b)) }) { return Ok(false) }
-    let f = asc_blk(c, 0, desc, strict);
+    let bad = |pl: u64, nf: u64| match (desc, strict) { (true, true) => pl <= nf, (true, false) => pl < nf, (false, true) => nf <= pl, (false, false) => nf < pl };
+    // the metadata refutes a neighbour pair with no residual read: a block's greatest and least keys are attained
+    // (`kwin::key_ends`), where it bounds them
+    let ke = |b: usize| kwin::key_ends(kind, c, b);
+    if (1..nb).any(|b| match (ke(b - 1), ke(b)) { (Some((l0, h0)), Some((l1, h1))) => if desc { bad(l0, h1) } else { bad(h0, l1) }, _ => false }) { return Ok(false) }
+    let f = asc_blk(kind, c, 0, desc, strict);
     if !f.ok || nb == 1 { return Ok(f.ok) }
     // block `b >= 1` lands at words `3(b-1)..3b` as (fst, lst, ok); `ok` is written last, so a block a worker never
     // reached (it stops at its first block out of order) reads as out of order
@@ -382,13 +390,13 @@ pub fn ascending_enc(run: Runner, kind: u8, desc: bool, strict: bool, c: &Coc) -
     run_map(run, pod::bytes_mut(&mut e), nb - 1, 24, QLEAN_COST_ARITH, c.meta.blk() * 8, &|lo, hi, o: &mut [u8]| {
         let o = pod::cast_mut::<u64>(o).expect("ascending_enc: the block ends are misaligned");
         for (k, b) in (lo..hi).enumerate() {
-            let r = asc_blk(&rest, b, desc, strict);
+            let r = asc_blk(kind, &rest, b, desc, strict);
             if !r.ok { return }
             o[3 * k] = r.fst as u64; o[3 * k + 1] = r.lst as u64; o[3 * k + 2] = 1;
         }
     });
     // between each pair of neighbours: the last of one against the first of the next
-    let ends = |b: usize| if b == 0 { (f.fst, f.lst, true) } else { (e[3 * b - 3] as i64, e[3 * b - 2] as i64, e[3 * b - 1] != 0) };
+    let ends = |b: usize| if b == 0 { (key(f.fst), key(f.lst), true) } else { (key(e[3 * b - 3] as i64), key(e[3 * b - 2] as i64), e[3 * b - 1] != 0) };
     Ok((1..nb).all(|b| {
         let ((_, pl, _), (nf, _, ok)) = (ends(b - 1), ends(b));
         ok && !bad(pl, nf)

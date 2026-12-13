@@ -95,9 +95,10 @@ theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.t
         (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul).2
         (Column.blockStarts (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul).1) i =
         if Column.bitAt nul i then none else some ws[i] := fun i hi hm => by
-    rw [foROpt_encode Column.lgEnc hlg step 8 (by decide) (by decide) X nul i (by omega) (fun h => (hm h).imp
+    rw [foROpt_encode Column.lgEnc hlg step 8 (by decide) (by decide) X nul false Int64.minValue rfl i (by omega) (fun h => (hm h).imp
         (fun hne hk => hne (by rw [← hkey i hi, hk]; rfl)) (fun h j _ _ hj => h j (by omega)))
       (hS.imp_right fun h j hj => h.2.1 j (by omega)) (fun j hj hji => by
+        simp only [ordBot, Bool.false_eq_true, ↓reduceIte, rank_min, Int.add_sub_add_right]
         rcases hS with rfl | ⟨-, -, hd⟩
         · exact Int.one_dvd _
         · have hj' : j < ws.size := by omega
@@ -119,7 +120,7 @@ theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.t
   · -- a flagged block holds a row null in `nul` (`nulAt_encodeAt`), which reads back as the null
     obtain ⟨hnb, hbk, -⟩ := nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul) step
     rw [hnb] at hb; rw [hbk]
-    obtain ⟨j, hj, hjn, hjb⟩ := nulAt_encodeAt Column.lgEnc hlg step 8 (by decide) (by decide) X nul b
+    obtain ⟨j, hj, hjn, hjb⟩ := nulAt_encodeAt Column.lgEnc hlg step 8 (by decide) (by decide) X nul false Int64.minValue b
       (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) hf
     refine ⟨j, hj, by omega, ?_⟩
     have h := hopt (b * 2 ^ Column.lgEnc + j) (by omega) fun h => absurd (h.symm.trans hjb) Bool.false_ne_true
@@ -854,7 +855,7 @@ theorem lgAt_encodeAt (lg : Nat) (hlg : lg < 2 ^ 64) (width : USize) (hw : width
   refine (Verify.foRMeta_reads lg hlg _ n _ _ fun b h => ?_).2.1
   simp only [Array.size_map, Array.size_range] at h
   simp only [Array.getElem_map, Array.getElem_range]
-  exact Nat.lt_of_le_of_lt (Verify.planBlock_bounds lg 1 w n x b (Verify.mul_lt_of_lt_cdiv hKp h)).2.1 (by decide)
+  exact Nat.lt_of_le_of_lt (Verify.planBlock_bounds lg 1 w n x b false Int64.minValue (Verify.mul_lt_of_lt_cdiv hKp h)).2.1 (by decide)
 
 /-- `encode`'s metadata passes `Enc.WF`'s `lgOk`: it is `encodeAt` at `Column.lgEnc`. -/
 theorem lgOk_encode (width : USize) (hw : width.toNat ≤ 8) (x : ByteArray) :

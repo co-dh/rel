@@ -28,11 +28,12 @@ pub fn view<'a>(who: &str, meta: B<'a>, pack: B<'a>, n: usize) -> Coc<'a> {
 
 export! {
     /// `(meta, pack)` of the dense column `x` of elements `width` bytes wide (`elt_width`), its null rows the set bits of
-    /// `nul` (empty: none), at the column step `step`; a step outside `1 .. 2^63` stops the run
+    /// `nul` (empty: none), at the column step `step`, in the unsigned order where `u` with `z` the forbidden word
+    /// (`enc::Order`); a step outside `1 .. 2^63` stops the run
     // `nul` is `O`: Lean drops `@&` from a parameter with a default, so it hands over its reference
-    fn qlean_coc_encode(width: usize, x: B, nul: O, step: u64) -> O {
+    fn qlean_coc_encode(width: usize, x: B, nul: O, step: u64, u: u8, z: u64) -> O {
         // this Lean type has no error to answer, so an allocation that fails stops the run, naming the bytes
-        encode(x, elt_width("qlean_coc_encode", width), false, nul.borrow().bytes(), step).unwrap_or_else(|e| die(format_args!("qlean_coc_encode: {e}\n")))
+        encode(x, elt_width("qlean_coc_encode", width), false, nul.borrow().bytes(), step, crate::enc::Order { u: u != 0, z: z as i64 }).unwrap_or_else(|e| die(format_args!("qlean_coc_encode: {e}\n")))
     }
     /// The `Enc` `e` restored: `n` elements of `width` bytes, little-endian; a `pos` column's element `i` is `i`
     fn qlean_coc_decode(width: usize, e: B, n: usize) -> O {
@@ -81,14 +82,14 @@ pub fn pos<T: pod::Elt>(n: usize) -> O {
 
 /// The dense column `x` of `w`-byte elements through a `Sink`: the answer, or with `shrinks` `some` of it, `none`
 /// where the encoded form is not shorter than `x` (the `*_below` exports). `step` is `Sink::step`'s.
-pub fn encode(x: B, w: usize, shrinks: bool, nul: &[u8], step: u64) -> Result<O, String> {
+pub fn encode(x: B, w: usize, shrinks: bool, nul: &[u8], step: u64, o: crate::enc::Order) -> Result<O, String> {
     // a flagged block's base is its minimum less one, which at a step above 1 floors a residual onto the null's code
     if step != 1 && nul.iter().any(|&b| b != 0) { return Err(format!("a column with null rows has step 1 (step {step} asked)")) }
     // a key off its block's step lattice reads back as another, so the write stops naming the row
     if step != 1 && let Some((i, mn)) = crate::enc::incongruent(x.bytes(), w, step) {
         return Err(format!("row {i} is not its block's minimum {mn} plus a multiple of the step {step}"))
     }
-    let (s, p) = (Sink::new(x.bytes().len() / w, w)?.step(step)?, Blocks::dense(x.bytes(), w));
+    let (s, p) = (Sink::new(x.bytes().len() / w, w)?.step(step)?.order(o), Blocks::dense(x.bytes(), w));
     if !shrinks { return s.answer_nul(&p, nul) }
     Ok(s.write_nul(&p, true, nul)?.map_or_else(|| boxed(0), |a| ctor(1, [a], &[])))
 }

@@ -1344,7 +1344,7 @@ theorem extremes_of_monotone (a : Int64) (l : List Int64)
 
 /-- **The image of a block's metadata is the metadata of the block's image**: where `chainSpan` is exact on a block's
 `(base, maxv)`, the `Coc.blockOf` of the chain's output (8-byte words, as `kscan` writes them) has `s`'s ends and
-their width, and its `bsum` is `c·bsum + d·nb`. `bsum` skips `sumNul`, so that formula needs no input element at it. -/
+their width, and its `bsum` is `c·bsum + d·nb`: `bsum` sums every element, and a wrapping sum is linear. -/
 theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray} {s : Span} (hB : 0 < B)
     (hb : b * B < n)
     (hs : chainSpan c ⟨(Coc.blockOf B 1 w n b x).1, (Coc.blockOf B 1 w n b x).2.1, true, some (1, 0)⟩ = some s)
@@ -1353,8 +1353,7 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
       chain c (Coc.keyAt w x i).toUInt64 = .ok (Coc.keyAt 8 y i).toUInt64) :
     (Coc.blockOf B 1 8 n b y).1 = s.lo ∧ (Coc.blockOf B 1 8 n b y).2.1 = s.hi ∧
       (Coc.blockOf B 1 8 n b y).2.2.2 = Rel.Column.widthFor (s.hi - s.lo).toUInt64.toNat ∧
-      ∀ cc d, s.aff = some (cc, d) → s.lo ≠ Int64.minValue →
-        (∀ i, b * B ≤ i → i < min (b * B + B) n → (Coc.keyAt w x i).toUInt64 ≠ Coc.sumNul w) →
+      ∀ cc d, s.aff = some (cc, d) →
         (Coc.blockOf B 1 8 n b y).2.2.1 =
           cc.toUInt64 * (Coc.blockOf B 1 w n b x).2.2.1 + d.toUInt64 * UInt64.ofNat (min (b * B + B) n - b * B) := by
   have hcnt : 0 < min (b * B + B) n - b * B := by omega
@@ -1364,13 +1363,13 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
       Coc.keyAt w x (b * B) ∈ ks ∧
       (Coc.blockOf B 1 w n b x).1 = ks.foldl min (Coc.keyAt w x (b * B)) ∧
       (Coc.blockOf B 1 w n b x).2.1 = ks.foldl max (Coc.keyAt w x (b * B)) ∧
-      (Coc.blockOf B 1 w n b x).2.2.1 = ks.foldl (fun acc k =>
-        if k.toUInt64 == Coc.sumNul w then acc else acc + k.toUInt64) 0 ∧
+      (Coc.blockOf B 1 w n b x).2.2.1 = ks.foldl (fun acc k => acc + k.toUInt64) 0 ∧
       (Coc.blockOf B 1 w n b x).2.2.2 = Rel.Column.widthFor
         ((Coc.blockOf B 1 w n b x).2.1 - (Coc.blockOf B 1 w n b x).1).toUInt64.toNat := by
     intro w x
     refine ⟨_, rfl, List.mem_map.2 ⟨0, List.mem_range.2 hcnt, rfl⟩, ?_, ?_, ?_, ?_⟩ <;>
-      simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range, UInt64.toNat_one, Nat.div_one]
+      simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range, UInt64.toNat_one, Nat.div_one,
+        Rel.Verify.least_false, Rel.Verify.most_false]
   obtain ⟨ks, hks, h0, e1, e2, e3, -⟩ := shape w x
   obtain ⟨ks', hks', h0', f1, f2, f3, f4⟩ := shape 8 y
   have mem : ∀ k, k ∈ Coc.keyAt w x (b * B) :: ks → k ∈ ks := fun k hk =>
@@ -1428,27 +1427,15 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
     rw [f2]
     exact (foldl_extremes (.tail _ occ.2)).2 fun k hk =>
       (range k ((List.mem_cons.1 hk).elim (fun e => e ▸ h0') id)).2
-  refine ⟨o1, o2, by rw [f4, o1, o2], fun cc d haff hlo hnul => ?_⟩
+  refine ⟨o1, o2, by rw [f4, o1, o2], fun cc d haff => ?_⟩
   obtain ⟨c₀, d₀, C, D, h1, rfl, rfl, aff⟩ := sound.aff cc d haff
   cases h1
   simp only [Int64.mul_one, Int64.mul_zero, Int64.zero_add]
-  -- no output key is skipped: all are at least `s.lo`, above the 8-byte null
-  have keep : ∀ k ∈ ks', (k.toUInt64 == Coc.sumNul 8) = false := by
-    intro k hk
-    rw [beq_eq_false_iff_ne]
-    intro e
-    have e8 : Coc.sumNul 8 = Int64.minValue.toUInt64 := by decide
-    have : k = Int64.minValue := by simpa using congrArg UInt64.toInt64 (e.trans e8)
-    have h := (range k hk).1
-    rw [this, Int64.le_iff_toInt_le] at h
-    have := Int64.minValue_le_toInt s.lo
-    exact hlo (Int64.toInt_inj.1 (by omega))
   have sum : ∀ js : List Nat, (∀ j ∈ js, j < min (b * B + B) n - b * B) → ∀ a m : UInt64,
       (js.map fun j => Coc.keyAt 8 y (b * B + j)).foldl
-          (fun acc k => if k.toUInt64 == Coc.sumNul 8 then acc else acc + k.toUInt64)
-          (C.toUInt64 * a + D.toUInt64 * m) =
+          (fun acc k => acc + k.toUInt64) (C.toUInt64 * a + D.toUInt64 * m) =
         C.toUInt64 * (js.map fun j => Coc.keyAt w x (b * B + j)).foldl
-          (fun acc k => if k.toUInt64 == Coc.sumNul w then acc else acc + k.toUInt64) a +
+          (fun acc k => acc + k.toUInt64) a +
         D.toUInt64 * (m + UInt64.ofNat js.length) := by
     intro js
     induction js with
@@ -1457,15 +1444,13 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
       intro hj a m
       have hj0 := hj j List.mem_cons_self
       have hb := bounds _ (inx j hj0)
-      have hx : ((Coc.keyAt w x (b * B + j)).toUInt64 == Coc.sumNul w) = false :=
-        beq_eq_false_iff_ne.2 (hnul _ (by omega) (by omega))
       have step : (Coc.keyAt 8 y (b * B + j)).toUInt64 =
           C.toUInt64 * (Coc.keyAt w x (b * B + j)).toUInt64 + D.toUInt64 := by
         obtain ⟨z, hz, h⟩ := aff (Coc.keyAt w x (b * B + j)).toUInt64 (by simpa using hb.1) (by simpa using hb.2)
         rw [at_ j hj0] at hz; cases hz
         simp only [Int64.toInt64_toUInt64] at h
         rw [h]; rfl
-      simp only [List.map_cons, List.foldl_cons, keep _ (iny j hj0), hx, Bool.false_eq_true, if_false]
+      simp only [List.map_cons, List.foldl_cons]
       have next : C.toUInt64 * a + D.toUInt64 * m + (Coc.keyAt 8 y (b * B + j)).toUInt64 =
           C.toUInt64 * (a + (Coc.keyAt w x (b * B + j)).toUInt64) + D.toUInt64 * (m + 1) := by
         rw [step, UInt64.mul_add, UInt64.mul_add, UInt64.mul_one]; ac_rfl

@@ -470,12 +470,10 @@ fn span(op: u8, acc: bool, k: u64, lo: i64, hi: i64) -> Option<Span> {
     let k = k as i64;
     let f = |x: i64| (if acc { op_word(op, x as u64, k as u64) } else { op_word(op, k as u64, x as u64) }) as i64;
     let keep = Some(Span::of(lo, hi));
-    // an end past `i64`, or at the word `bsum` skips, gives no shape
+    // an end past `i64`, or at `i64::MIN`, gives no shape: `span_bounds_every_word` finds bounds that miss rows there
     let end = |v: i128| i64::try_from(v).ok().filter(|&v| v != i64::MIN);
     let aff = |c: i64, d: i128| {
         if (c, d) == (1, 0) { return keep }
-        // the input's `bsum` skipped a word the output's would count
-        if c != 0 && lo == i64::MIN { return None }
         let at = |x: i64| end(c as i128 * x as i128 + d);
         let (a, b) = (at(lo)?, at(hi)?);
         let shape = i64::try_from(d).map_or(if c < 0 { Down } else { Up }, |d| Aff(c, d));
@@ -778,9 +776,9 @@ impl Scan<'_> {
                 if r.is_some() { PRE_SUMMARY.fetch_add(1, core::sync::atomic::Ordering::Relaxed); }
                 r
             }
-            // `bsum` skips the word `i64::MIN` (then the block's `base`), which the fold adds: such a block is folded by rows
+            // `bsum` is the sum of every row of an unflagged block
             0 | 1 => m(&|a, k| match self.pre_span(ends(k, b))?.shape {
-                Shape::Aff(c, d) if k.meta.base[b] != i64::MIN => {
+                Shape::Aff(c, d) => {
                     let sum = (c as u64).wrapping_mul(k.meta.bsum[b] as u64).wrapping_add((d as u64).wrapping_mul(nb as u64));
                     Some(op_word(self.op, a, sum))
                 }
@@ -1284,7 +1282,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
                 _ => None,
             }))?;
             let src = col.words()?;
-            if !crate::enc::movable(&src, b, b, self.r.n, 8) || src.meta.base[b] == i64::MIN { return None }
+            if !crate::enc::movable(&src, b, b, self.r.n, 8) { return None }
             if b == self.last >> crate::DEFAULT_LG {
                 let v = (c as u64).wrapping_mul(src.get(self.last) as u64).wrapping_add(d as u64);
                 self.fin.store(v & self.cut, core::sync::atomic::Ordering::Relaxed);
@@ -1554,8 +1552,8 @@ mod kscan_tests {
     fn check_spans(n: usize) {
         for (s, w) in [(6u8, 8usize), (3, 4), (2, 2), (8, 1)] { check_spans_at(n, s, w) }
     }
-    /// A narrow column's words are its elements zero-extended while its block metadata is sign-extended, and the sum-null
-    /// sentinel (`w`'s minimum) is left out of `bsum`: both are in every width's columns.
+    /// A narrow column's words are its elements zero-extended while its block metadata is sign-extended, and `w`'s
+    /// minimum (q's null word, a value in an unflagged block) is counted in `bsum`: both are in every width's columns.
     fn check_spans_at(n: usize, s: u8, w: usize) {
         let col = |f: &dyn Fn(i64) -> i64| { let v: Vec<u64> = (0..n as i64).map(|i| f(i) as u64 & (!0u64 >> (64 - 8 * w))).collect(); (enc_for(&v, w), v) };
         let dup = |e: &(O, Vec<u64>)| col(&|i| e.1[i as usize] as i64);
@@ -2281,13 +2279,12 @@ mod kscan_tests {
                 check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
             }
             {
+                // a block holding `i64::MIN` shifts like any other (`bsum` counts every row): only the rows are checked
                 let es = [(emin.borrow().to_owned(), imin.clone())];
-                assert_not_shared(6, None, &es, &[(0, 1)]);
                 check1(18, false, 6, 6, n, &seg1, None, &es, &[], &[(0, 1)]);
             }
             if n > 1 {
                 let es = [(emin, imin), (ec1.borrow().to_owned(), c1.clone())];
-                assert_not_shared(6, None, &es, &[]);
                 check1(0, false, 6, 6, n, &seg1, None, &es, &[], &[]);
             }
             {

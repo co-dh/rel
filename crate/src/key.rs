@@ -13,7 +13,9 @@ pub const SK_F32: u8 = 5;
 pub const SK_F64: u8 = 6;
 pub const SK_C8: u8 = 7;
 pub const SK_I8: u8 = 8;
-pub const SK_KINDS_N: u8 = SK_I8 + 1;
+/// An unsigned 64-bit word (`nat`): the word is its own key.
+pub const SK_U64: u8 = 9;
+pub const SK_KINDS_N: u8 = SK_U64 + 1;
 pub const SK_KEY: u8 = SK_KINDS_N;
 
 /// Element `i`'s key, in the unsigned order q sorts by. `at` takes `&mut self` because a window decodes a block
@@ -55,7 +57,7 @@ dense! {
     /// `SK_F32`: `rank32` of the bits.
     F32(u32, 1) |s, i| rank32(s[i]);
     F64(u64, 1) |s, i| rank64(s[i]);
-    /// `SK_KEY`: the payload is the key.
+    /// `SK_KEY`, `SK_U64`: the payload is the key.
     Key(u64, 1) |s, i| s[i];
 }
 
@@ -79,7 +81,7 @@ pub fn bytes(kind: u8, n: usize) -> Option<usize> {
         SK_U8 | SK_C8 | SK_I8 => Some(n),
         SK_I16 => n.checked_mul(2),
         SK_I32 | SK_F32 => n.checked_mul(4),
-        SK_I64 | SK_F64 | SK_KEY => n.checked_mul(8),
+        SK_I64 | SK_F64 | SK_U64 | SK_KEY => n.checked_mul(8),
         _ => None,
     }
 }
@@ -97,6 +99,7 @@ pub fn each<P: Pass>(kind: u8, p: &[u8], n: usize, pass: P) -> Option<P::Out> {
         SK_I64 => pass.run(I64(cast(p)?), n),
         SK_F32 => pass.run(F32(cast(p)?), n),
         SK_F64 => pass.run(F64(cast(p)?), n),
+        SK_U64 => pass.run(Key(cast(p)?), n),
         _ => pass.run(Key(cast(p)?), n),
     })
 }

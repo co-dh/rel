@@ -175,7 +175,7 @@ theorem get_eq_iff {t : QAtomicType} {n m : USize} (x : Arr t n) (y : Arr t m) (
       Column.atomOfBits t a (QAtomicType.ne_general_of_width hw) =
         Column.atomOfBits t b (QAtomicType.ne_general_of_width hw) := by
     refine ⟨fun h => ?_, fun h => by rw [h]⟩
-    cases t <;> first | exact absurd rfl hg | simp_all [Column.atomOfBits, Dep.Carrier.of?]
+    cases t <;> first | exact absurd rfl hg | simp_all [Column.atomOfBits, Dep.Carrier.of?, UInt64.toNat_inj]
   rw [hof]
   by_cases h1 : t = .u1
   · subst h1

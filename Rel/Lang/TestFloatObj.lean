@@ -38,12 +38,12 @@ rel_program floatT where
 rel_program symT where
     obj S : sym
 
-/-- error: line 44, col 13: an object of general is not declared: no literal of general is stored; the atoms are [u8, i16, i32, i64, f32, f64, char, i8, sym, date, datetime] -/
+/-- error: line 44, col 13: an object of general is not declared: no literal of general is stored; the atoms are [u8, i16, i32, i64, f32, f64, char, i8, sym, date, datetime, nat] -/
 #guard_msgs in
 rel_program generalT where
     obj G : general
 
-/-- error: line 49, col 13: unknown atom 'float'; the atoms are [u8, i16, i32, i64, f32, f64, char, i8, sym, date, datetime] -/
+/-- error: line 49, col 13: unknown atom 'float'; the atoms are [u8, i16, i32, i64, f32, f64, char, i8, sym, date, datetime, nat] -/
 #guard_msgs in
 rel_program unknownT where
     obj U : float
@@ -80,9 +80,9 @@ rel_program ltT where
     x : F ⟶ F ≜ {(2.5,1)}
     l : F ⟶ F ≜ dom(x) < dom(x)
 
--- objects at nine atoms leave three placeholders (`general`, `u1`, `sym`), too few for four object variables: the
+-- objects at ten atoms leave three placeholders (`general`, `u1`, `sym`), too few for four object variables: the
 -- call reports it (`Expand.placeholdersFor`), not the expansion it would otherwise fall back to
-/-- error: line 97, col 5: `g` has 4 object variables, and only 3 atoms no object in scope is stored at stand for them ([general, u1, sym]) -/
+/-- error: line 98, col 5: `g` has 4 object variables, and only 3 atoms no object in scope is stored at stand for them ([general, u1, sym]) -/
 #guard_msgs in
 rel_program fewPlaceholdersT where
     obj A : u8
@@ -94,6 +94,7 @@ rel_program fewPlaceholdersT where
     obj I : i8
     obj J : date
     obj K : datetime
+    obj N : nat
     g(R : E ⟶ L, S : M ⟶ O) : E ⟶ L ≜ R
     x : F ⟶ F ≜ {(2.5,1)}
     y : F ⟶ F ≜ g(x, x)

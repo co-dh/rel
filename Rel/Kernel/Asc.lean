@@ -25,7 +25,7 @@ it is signed, `asc::order` in `crate/src/asc.rs`. `symbol` and `general` have no
 are one exhaustive match, so a new `Kind` has to state its own (a test `k == .i16 || …` left `i8` unsigned). -/
 def ascLayout (t : QAtomicType) : Option (Nat × Bool × Bool) :=
   (orderKind t).map fun k => match k with
-    | .bit | .u8 | .c8 => (k.width, false, false)
+    | .bit | .u8 | .c8 | .u64 => (k.width, false, false)
     | .i8 | .i16 | .i32 | .i64 => (k.width, false, true)
     | .f32 | .f64 => (k.width, true, false)
 

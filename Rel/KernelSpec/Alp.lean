@@ -34,8 +34,10 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg step w n x nul b
-  generalize Kernel.Coc.planBlock lg step w n x nul = blk at hd ⊢
+  have hd := fun b => planBlock_byte lg step w n x nul b false Int64.minValue
+  generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk
+  have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
+  simp only [e] at hd
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
     ((Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg))).map fun x =>
       (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) step (fun b h => by
@@ -51,7 +53,7 @@ theorem nulAt_encodeAt_empty (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat)
   rw [(nblk_encode lg hlg w hw0 hw x (nul := .empty) step).1] at hb
   cases h : Column.nulAt (Kernel.Coc.encodeAt lg step w.toUSize x).1 b
   · rfl
-  · obtain ⟨j, -, -, hj⟩ := nulAt_encodeAt lg hlg step w hw0 hw x .empty b (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) h
+  · obtain ⟨j, -, -, hj⟩ := nulAt_encodeAt lg hlg step w hw0 hw x .empty false Int64.minValue b (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) h
     rw [bitAt_empty] at hj; cases hj
 
 /-- What the writers guarantee of a Frame-of-Reference column of `n` elements: one block per started
@@ -86,8 +88,10 @@ theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw :
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg step w n x nul b
-  generalize Kernel.Coc.planBlock lg step w n x nul = blk at hd ⊢
+  have hd := fun b => planBlock_byte lg step w n x nul b false Int64.minValue
+  generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk
+  have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
+  simp only [e] at hd
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by
