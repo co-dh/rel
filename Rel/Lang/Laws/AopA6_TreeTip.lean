@@ -61,8 +61,8 @@ def PF.mapConv : {b : Bool} → (F : PF Obj b) → {σ τ : Nat → Obj} → ((i
 /-- A summand of `PF.mapConv` is the converse of `F(R) j`, given `c` the converse of `F(R)`. -/
 theorem PF.convIn_den (ρ : Val) {S : Obj} {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i))
     (c : Tm (F.app τ) (F.app σ)) (j : Tm (F.app τ) S) (hc : c.den ρ = ((PF.map PF.tmAlg F R).den ρ)°) :
-    (F.convIn R c j).den ρ = ((PF.map PF.tmAlg F R).den ρ ∘r j.den ρ)° := by
-  cases F <;> first | rfl | (show (j.den ρ)° ∘r c.den ρ = _; rw [hc, Relation.flip_comp])
+    (F.convIn R c j).den ρ = ((PF.map PF.tmAlg F R).den ρ ≫ j.den ρ)° := by
+  cases F <;> first | rfl | (show (j.den ρ)° ≫ c.den ρ = _; rw [hc, Relation.flip_comp])
 
 /-- `PF.mapConv` denotes the converse of `PF.map`. -/
 theorem PF.mapConv_den (ρ : Val) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat → Obj} (R : (i : Nat) → Tm (σ i) (τ i)),
@@ -71,15 +71,15 @@ theorem PF.mapConv_den (ρ : Val) : ∀ {b : Bool} (F : PF Obj b) {σ τ : Nat �
     funext fun _ => funext fun _ => propext ⟨Eq.symm, Eq.symm⟩
   | _, .X _, _, _, _ => rfl
   | _, .prod F G _, _, _, R => by
-    show Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r ((F.mapConv R).den ρ ∘r 𝟙 _))
-        (Core.Rel.graph Prod.snd ∘r ((G.mapConv R).den ρ ∘r 𝟙 _)) =
-      (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r (PF.map PF.tmAlg F R).den ρ)
-        (Core.Rel.graph Prod.snd ∘r (PF.map PF.tmAlg G R).den ρ))°
+    show Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ ((F.mapConv R).den ρ ≫ 𝟙 _))
+        (Core.Rel.graph Prod.snd ≫ ((G.mapConv R).den ρ ≫ 𝟙 _)) =
+      (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ (PF.map PF.tmAlg F R).den ρ)
+        (Core.Rel.graph Prod.snd ≫ (PF.map PF.tmAlg G R).den ρ))°
     rw [F.mapConv_den ρ R, G.mapConv_den ρ R, Relation.comp_eq, Relation.comp_eq]
     funext p q
     refine propext ⟨?_, ?_⟩ <;> rintro ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩ <;> exact ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩
   | _, .sum F G _, _, _, R => by
-    show (_ ∘r _) ⊔ (_ ∘r _) = ((_ ∘r (_ ∘r _)) ⊔ (_ ∘r (_ ∘r _)))°
+    show (_ ≫ _) ⊔ (_ ≫ _) = ((_ ≫ (_ ≫ _)) ⊔ (_ ≫ (_ ≫ _)))°
     erw [F.convIn_den ρ R _ _ (F.mapConv_den ρ R), G.convIn_den ρ R _ _ (G.mapConv_den ρ R)]
     funext x y
     exact propext ⟨fun h => h.elim (fun ⟨z, h, e⟩ => .inl ⟨z, e, h⟩) (fun ⟨z, h, e⟩ => .inr ⟨z, e, h⟩),

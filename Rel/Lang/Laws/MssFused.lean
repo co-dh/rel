@@ -34,7 +34,7 @@ abbrev Tm.outerTm {B : Obj} (IN EST : Tm B.arr B) : Tm B.arr B := Tm.outerSetJ (
 
 /-- `elems Λ(R) = Λ(elems R)`: `{1,2} {elems} [1 2] {Λ(R)} r` iff `{1,2} {Λ(elems R)} r`, `elems` being a map. -/
 theorem elemsDen_lamDen {B C : Obj} (R : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) :
-    (elemsDen : _root_.Rel (Obj.El (.set B)) _) ∘r lamDen R = lamDen (elemsDen ∘r R) := by
+    (elemsDen : _root_.Rel (Obj.El (.set B)) _) ≫ lamDen R = lamDen (elemsDen ≫ R) := by
   funext s r
   simp only [Relation.Comp, Core.Rel.graph, elemsDen, lamDen_iff, exists_eq_left]
 
@@ -42,7 +42,7 @@ theorem elemsDen_lamDen {B C : Obj} (R : _root_.Rel (Obj.El (.arr B)) (Obj.El C)
     `setify elems` after it is the identity (`lamDen_setify`, `lamDen_elems`), and `elems Λ(∋ J) = Λ(elems ∋ J)` (`elemsDen_lamDen`). -/
 theorem Tm.outerSetJ_den (ρ : Val) {B : Obj} (J EST : Tm B.arr B) :
     (Tm.outerSetJ J EST).den ρ = (Tm.outerListJ J EST).den ρ := by
-  have h : ∀ {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)), (lamDen T ∘r elemsDen°) ∘r elemsDen = lamDen T :=
+  have h : ∀ {A C : Obj} (T : _root_.Rel (Obj.El A) (Obj.El C)), (lamDen T ≫ elemsDen°) ≫ elemsDen = lamDen T :=
     fun T => Relation.comp_assoc.trans (lamDen_elems T)
   simp only [Tm.den, Prim.den_elemsRow, Prim.den_setify]
   rw [lamDen_setify]

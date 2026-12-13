@@ -71,7 +71,7 @@ theorem Tm.prefixFold_input {A B : Obj} {X : Tm A B.arr} (ρ : Val) :
     (X.comp (Tm.foldr (Tm.prefixSeed B) (.join .nil (.prim (rowOf "cons"))))).den ρ =
     (X.comp (Tm.prim (rowOf "prefix") : Tm B.arr B.arr)).den ρ := by
   have compDen {C D E : Obj} (R : Tm C D) (S : Tm D E) :
-      (R.comp S).den ρ = R.den ρ ∘r S.den ρ := by
+      (R.comp S).den ρ = R.den ρ ≫ S.den ρ := by
     simp only [Tm.den]
   rw [compDen, compDen]
   rw [Tm.prefixFold_row ρ _ (Tm.prefixFold_seed ρ)]

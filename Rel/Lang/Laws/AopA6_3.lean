@@ -152,14 +152,14 @@ theorem Tm.fold_nil_snoc_den {E : Obj} (ρ : Val) :
 
 /-- The left fold at the seed `ran e` (`𝟙 ⊓ e°e`) starts from an image of `e`. -/
 theorem ranSeed_core_iff {V : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (w : V.El) :
-    (∃ a, (𝟙 _ ⊓ e° ∘r e) a w) ↔ ∃ m, e m w :=
+    (∃ a, (𝟙 _ ⊓ e° ≫ e) a w) ↔ ∃ m, e m w :=
   ⟨fun ⟨_, rfl, m, _, hm⟩ => ⟨m, hm⟩, fun ⟨m, hm⟩ => ⟨w, rfl, m, hm, hm⟩⟩
 
 /-- freyd `hylo_fixed` on the core: `⦇e,S⦈°⦇e',S'⦈` is a fixed point of the body `e°e' ∪ (S°(X×𝟙)S')`. -/
 theorem hylo_fold_fix {E V W : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (S : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
     (e' : _root_.Rel (Obj.El .one) (Obj.El W)) (S' : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)) :
-    e° ∘r e' ⊔ S° ∘r rprodMap ((foldDen (𝟙 _ ⊓ e° ∘r e) S)° ∘r foldDen (𝟙 _ ⊓ e'° ∘r e') S') (𝟙 _) ∘r S' =
-      (foldDen (𝟙 _ ⊓ e° ∘r e) S)° ∘r foldDen (𝟙 _ ⊓ e'° ∘r e') S' := by
+    e° ≫ e' ⊔ S° ≫ rprodMap ((foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ foldDen (𝟙 _ ⊓ e'° ≫ e') S') (𝟙 _) ≫ S' =
+      (foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ foldDen (𝟙 _ ⊓ e'° ≫ e') S' := by
   refine Core.Rel.ext fun a b => ⟨?_, ?_⟩
   · rintro (⟨m, hm, hm'⟩ | ⟨⟨a', x⟩, hS, ⟨b', x'⟩, ⟨⟨xs, h1, h2⟩, hx⟩, hS'⟩)
     · exact ⟨[], (foldDen_empty _ _ _).2 ((ranSeed_core_iff e a).2 ⟨m, hm⟩),
@@ -181,8 +181,8 @@ theorem hylo_fold_fix {E V W : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (S
 /-- freyd `hylo_eq_mu`'s `≤` half on the core: `⦇e,S⦈°⦇e',S'⦈` is below every prefixed point of its body. -/
 theorem hylo_fold_le {E V W : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (S : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
     (e' : _root_.Rel (Obj.El .one) (Obj.El W)) (S' : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)) (X : _root_.Rel V.El W.El)
-    (h : e° ∘r e' ⊔ S° ∘r rprodMap X (𝟙 _) ∘r S' ≤ X) :
-    (foldDen (𝟙 _ ⊓ e° ∘r e) S)° ∘r foldDen (𝟙 _ ⊓ e'° ∘r e') S' ≤ X := by
+    (h : e° ≫ e' ⊔ S° ≫ rprodMap X (𝟙 _) ≫ S' ≤ X) :
+    (foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ foldDen (𝟙 _ ⊓ e'° ≫ e') S' ≤ X := by
   rintro a b ⟨xs, h1, h2⟩
   induction xs using snocInd generalizing a b with
   | nil =>

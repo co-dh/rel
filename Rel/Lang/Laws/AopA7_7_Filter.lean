@@ -46,7 +46,7 @@ theorem filtSubseq_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel
     (hTe : ∀ v, (∃ a, Te a v) ↔ v = []) (hTe' : ∀ v, (∃ a, Te' a v) ↔ v = [])
     (hSub : ∀ x u v, Ssub (x, u) v ↔ v = x :: u ∨ v = u)
     (hS' : ∀ x u w, S' (x, u) w ↔ (∃ a, P x a ∧ w = a :: u) ∨ w = u) :
-    foldrStep Te' S' (foldrDen Te Ssub ∘r mapDen P) = foldrDen Te Ssub ∘r mapDen P := by
+    foldrStep Te' S' (foldrDen Te Ssub ≫ mapDen P) = foldrDen Te Ssub ≫ mapDen P := by
   funext xs w
   refine propext ?_
   cases xs with

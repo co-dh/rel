@@ -20,15 +20,15 @@ abbrev Tm.snocRow (B : Obj) : Tm (.prod (.arr B) B) (.arr B) := .prim (rowOf "sn
 /-- p.153 `select_proviso`: `(P×𝟙) select° ≤ K snoc P` from `select° ≤ K snoc P`, `K (P×𝟙) = (P×𝟙) K` (Ex 6.22) and the
     snoc branch of `P`. -/
 theorem selectProviso_core {X Y : Type} {A K : _root_.Rel X X} {sn : _root_.Rel X Y} {P : _root_.Rel Y Y} {S' : _root_.Rel X Y}
-    (hK : K ∘r A = A ∘r K) (hs : sn ∘r P = (A ∘r sn) ∘r P) (hsel : S' ≤ (K ∘r sn) ∘r P) : A ∘r S' ≤ (K ∘r sn) ∘r P := by
-  have heq : A ∘r ((K ∘r sn) ∘r P) = (K ∘r sn) ∘r P :=
-    calc A ∘r ((K ∘r sn) ∘r P) = A ∘r (K ∘r (sn ∘r P)) := by rw [Relation.comp_assoc (r := K) (p := sn) (q := P)]
-      _ = (A ∘r K) ∘r (sn ∘r P) := Relation.comp_assoc.symm
-      _ = (K ∘r A) ∘r (sn ∘r P) := by rw [hK]
-      _ = K ∘r (A ∘r (sn ∘r P)) := Relation.comp_assoc
-      _ = K ∘r (sn ∘r P) := by rw [← Relation.comp_assoc (r := A) (p := sn) (q := P), ← hs]
-      _ = (K ∘r sn) ∘r P := Relation.comp_assoc.symm
-  have h1 : A ∘r S' ≤ A ∘r ((K ∘r sn) ∘r P) := fun a c ⟨b, hr, hs⟩ => ⟨b, hr, hsel b c hs⟩
+    (hK : K ≫ A = A ≫ K) (hs : sn ≫ P = (A ≫ sn) ≫ P) (hsel : S' ≤ (K ≫ sn) ≫ P) : A ≫ S' ≤ (K ≫ sn) ≫ P := by
+  have heq : A ≫ ((K ≫ sn) ≫ P) = (K ≫ sn) ≫ P :=
+    calc A ≫ ((K ≫ sn) ≫ P) = A ≫ (K ≫ (sn ≫ P)) := by rw [Relation.comp_assoc (r := K) (p := sn) (q := P)]
+      _ = (A ≫ K) ≫ (sn ≫ P) := Relation.comp_assoc.symm
+      _ = (K ≫ A) ≫ (sn ≫ P) := by rw [hK]
+      _ = K ≫ (A ≫ (sn ≫ P)) := Relation.comp_assoc
+      _ = K ≫ (sn ≫ P) := by rw [← Relation.comp_assoc (r := A) (p := sn) (q := P), ← hs]
+      _ = (K ≫ sn) ≫ P := Relation.comp_assoc.symm
+  have h1 : A ≫ S' ≤ A ≫ ((K ≫ sn) ≫ P) := fun a c ⟨b, hr, hs⟩ => ⟨b, hr, hsel b c hs⟩
   rwa [heq] at h1
 
 theorem Tm.selectProviso_den {B : Obj} {P : Tm (.arr B) (.arr B)} {K : Tm (.prod (.arr B) B) (.prod (.arr B) B)}
@@ -58,7 +58,7 @@ theorem Tm.selectionSort_den {B : Obj} {P O : Tm (.arr B) (.arr B)} {K : Tm (.pr
   have hf := Tm.relCata_le_comp_den (e := e) (f := Tm.comp K (Tm.snocRow B)) (e' := e) (g := S.conv) (S := P) ρ he
     (Tm.selectProviso_den ρ hK hs hsel)
   refine fun w xs h => ?_
-  have h' : (𝟙 _ ∘r (Tm.fold (Tm.ran e) S.conv).den ρ) xs w := h
+  have h' : (𝟙 _ ≫ (Tm.fold (Tm.ran e) S.conv).den ρ) xs w := h
   rw [Relation.eq_comp] at h'
   obtain ⟨u, hu, hPu⟩ := hf xs w h'
   rw [← hO] at hu
@@ -133,7 +133,7 @@ def Tm.orderedDef (B : Obj) (os : List Obj) (S : Tm B B) : Tm (.arr B) (.arr B) 
 theorem Tm.orderedDef_iff {B : Obj} (ρ : Val) (S : Tm B B) (Q : _root_.Rel B.El B.El)
     (hv : S.den ρ = Q) (xs ys : List B.El) :
     (Tm.orderedDef B [B] S).den ρ xs ys ↔ xs = ys ∧ xs.Pairwise (fun a b => Q a b) := by
-  have dc : ∀ {X Y Z : Obj} (R : Tm X Y) (S : Tm Y Z), (R.comp S).den ρ = R.den ρ ∘r S.den ρ := fun _ _ => rfl
+  have dc : ∀ {X Y Z : Obj} (R : Tm X Y) (S : Tm Y Z), (R.comp S).den ρ = R.den ρ ≫ S.den ρ := fun _ _ => rfl
   have dp : ∀ {X Y Z : Obj} (R : Tm X Y) (S : Tm X Z), (R.pair S).den ρ = Core.Rel.rpair (R.den ρ) (S.den ρ) :=
     fun _ _ => rfl
   have dd : ∀ {X Y : Obj} (R S : Tm X Y), (R.diff S).den ρ = sdiff (R.den ρ) (S.den ρ) := fun _ _ => rfl

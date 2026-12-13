@@ -180,7 +180,7 @@ theorem stepDen_add_iff (x v w : Int64) : stepDen Ew.add (x, v) w ↔
 theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {P : Int64 → Prop}
     (he : ∀ v, (∃ a, Te a v) ↔ v = 0 ∧ P 0) (hU : ∀ x y, TU x y ↔ x = y ∧ P x)
     (xs : List E.El) (hn : xs.length < 2 ^ 63) (w : Int64) :
-    foldDen (E := E) (V := .long) Te (graph Prod.fst ∘r succDen TU) xs w ↔
+    foldDen (E := E) (V := .long) Te (graph Prod.fst ≫ succDen TU) xs w ↔
       (∀ t ≤ xs.length, P (Int64.ofNat t)) ∧ w = Int64.ofNat xs.length := by
   have hd : ∀ x, (∃ v, TU x v) ↔ P x := fun x =>
     ⟨fun ⟨_, h⟩ => ((hU _ _).1 h).2, fun h => ⟨x, (hU _ _).2 ⟨rfl, h⟩⟩⟩
@@ -191,7 +191,7 @@ theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {
       rw [Int64.toInt_ofNat_of_lt (by omega), show Alg.nul.toInt = -2 ^ 63 by decide] at this
       omega
     rw [Rel.Verify.Ew.intStep_add, if_neg (not_or.2 ⟨hnt, by decide⟩), Int64.ofNat_add]; rfl
-  have hS : ∀ a x b, (graph Prod.fst ∘r succDen TU : _root_.Rel (Obj.El (.prod .long E)) (Obj.El .long)) (a, x) b ↔
+  have hS : ∀ a x b, (graph Prod.fst ≫ succDen TU : _root_.Rel (Obj.El (.prod .long E)) (Obj.El .long)) (a, x) b ↔
       P a ∧ b = Ew.intStep Ew.add Alg.nul a 1 ∧ P b := fun a x b => by
     simp only [Relation.Comp, Core.Rel.graph, hd]
     exact ⟨fun ⟨_, rfl, h⟩ => let ⟨h1, h2, h3⟩ := (succDen_iff _ _ _).1 h; ⟨(hd _).1 h1, h2, (hd _).1 h3⟩,
@@ -280,7 +280,7 @@ theorem Prim.den_lengthRow {E : Obj} :
     simp [Prim.objs, Option.orElse, lengthRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == lengthRow.sym) =
-      some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ∘r
+      some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫
         Core.Rel.graph fun xs => Int64.ofNat xs.length⟩ := rfl
   unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   funext xs w; refine propext ⟨?_, fun ⟨e, hl⟩ => ⟨xs, ⟨rfl, hl⟩, e⟩⟩
@@ -360,7 +360,7 @@ def Prim.KeyLifts (r : Prim) : Prop :=
 theorem Prim.starRow_keyLifts : starRow.KeyLifts := by
   intro I A B fs
   have hf : rowDens.find? (·.1.sym == starRow.sym) = some ⟨RowCode.star, fun σ =>
-      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ∘r X⟩ := rfl
+      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
   have ho : ∀ C D ps, starRow.objs C D ps = if D = C then some [C] else none := fun C D ps => by
     by_cases h : D = C <;> simp [h, Prim.objs, starRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups,
       List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]

@@ -60,7 +60,7 @@ instance : Semiring (Rel α α) where
   add_zero := sup_bot_eq
   add_comm := sup_comm
   nsmul := @nsmulRec _ ⟨⊥⟩ ⟨(· ⊔ ·)⟩
-  mul := (· ∘r ·)
+  mul := (· ≫ ·)
   mul_assoc _ _ _ := Relation.comp_assoc
   one := 𝟙 α
   one_mul _ := Relation.eq_comp
@@ -76,11 +76,11 @@ instance instKleeneAlgebra : KleeneAlgebra (Rel α α) where
   __ : SemilatticeSup (Rel α α) := inferInstance
   __ : OrderBot (Rel α α) := inferInstance
   add_eq_sup _ _ := rfl
-  kstar R := mu fun X => 𝟙 α ⊔ R ∘r X
+  kstar R := mu fun X => 𝟙 α ⊔ R ≫ X
   one_le_kstar _ a _ h _ hY := hY a _ (Or.inl h)
   mul_kstar_le_kstar _ a _ := fun ⟨b, r, s⟩ Y hY => hY a _ (Or.inr ⟨b, r, s Y hY⟩)
   -- `R∗ ≤ {(a,b) | ∀c, R b c → R∗ a c}`, a prefixed point of `𝟙 ∪ R X`
-  kstar_mul_le_kstar R _ c := fun ⟨_, s, r⟩ => s (fun a b => ∀ c, R b c → mu (fun X => 𝟙 α ⊔ R ∘r X) a c)
+  kstar_mul_le_kstar R _ c := fun ⟨_, s, r⟩ => s (fun a b => ∀ c, R b c → mu (fun X => 𝟙 α ⊔ R ≫ X) a c)
     (fun a _ h c r Y hY => h.elim (fun e => hY a c (Or.inr ⟨c, e ▸ r, hY c c (Or.inl rfl)⟩))
       fun ⟨d, rd, hd⟩ => hY a c (Or.inr ⟨d, rd, hd c r Y hY⟩)) c r
   -- `R∗ ≤ {(a,b) | ∀w, S w a → S w b}`, a prefixed point of `𝟙 ∪ R X` where `S R ≤ S`
@@ -91,12 +91,12 @@ instance instKleeneAlgebra : KleeneAlgebra (Rel α α) where
     (fun a _ hab c sc => hab.elim (· ▸ sc) fun ⟨d, rd, hd⟩ => h a c ⟨d, rd, hd c sc⟩) c s
 
 /-- The defining equation of `R∗`, so that a `simp` set reads `R∗` as the least fixed point it is. -/
-theorem kstar_def (R : Rel α α) : R∗ = mu fun X => 𝟙 α ⊔ R ∘r X := rfl
+theorem kstar_def (R : Rel α α) : R∗ = mu fun X => 𝟙 α ⊔ R ≫ X := rfl
 
 /-- `starLinear`: `μX : S ∪ R X = R∗ S`, so a linear recursion runs as the row `star` (`Tab.star`, semi-naive) on
     `S`. -/
-theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ∘r X) = R∗ ∘r S := by
-  show _ = mu (fun X => 𝟙 α ⊔ R ∘r X) ∘r S
+theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ≫ X) = R∗ ≫ S := by
+  show _ = mu (fun X => 𝟙 α ⊔ R ≫ X) ≫ S
   apply _root_.le_antisymm
   · -- `R∗ S` is a prefixed point of `S ∪ R X`
     refine mu_le (fun a c h => ?_)
@@ -106,7 +106,7 @@ theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ∘r X
   · -- `R∗` is below the pairs `(a,b)` with `S b c ⟹ M a c`, `M` the left side: a prefixed point of `𝟙 ∪ R X`
     refine fun a c h => ?_
     obtain ⟨b, hs, hS⟩ := h
-    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ⊔ R ∘r X) a c) (fun a b h c hc Z hZ => ?_) c hS
+    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ⊔ R ≫ X) a c) (fun a b h c hc Z hZ => ?_) c hS
     rcases h with rfl | ⟨d, hR, hd⟩
     · exact hZ a c (Or.inl hc)
     · exact hZ a c (Or.inr ⟨d, hR, hd c hc Z hZ⟩)
@@ -131,7 +131,7 @@ theorem union_keyOf {ι : Type} (F G : ι → Rel α β) : keyOf F ⊔ keyOf G =
     fun ⟨e, h⟩ => h.elim (fun f => Or.inl ⟨e, f⟩) fun g => Or.inr ⟨e, g⟩⟩
 
 theorem comp_keyOf {γ ι : Type} (F : ι → Rel α β) (G : ι → Rel β γ) :
-    keyOf F ∘r keyOf G = keyOf fun i => F i ∘r G i :=
+    keyOf F ≫ keyOf G = keyOf fun i => F i ≫ G i :=
   ext fun x _ => ⟨fun ⟨y, ⟨e1, f⟩, e2, g⟩ => ⟨e2.trans e1, y.2, f, e1 ▸ g⟩,
     fun ⟨e, b, f, g⟩ => ⟨(x.1, b), ⟨rfl, f⟩, e, g⟩⟩
 
@@ -156,7 +156,7 @@ theorem mu_keyOf {ι : Type} {Φ : Rel (ι × α) (ι × β) → Rel (ι × α) 
 /-- `∗` commutes with keying: `⟨π₁,Fᴵ⟩∗ = ⟨π₁,(fun i => (F i)∗)ᴵ⟩`, since `𝟙`, `∪` and `≫` do
     (`id_keyOf`, `union_keyOf`, `comp_keyOf`) and so `μ` of their composition does (`mu_keyOf`). -/
 theorem star_keyOf {ι : Type} (F : ι → Rel α α) : (keyOf F)∗ = keyOf fun i => (F i)∗ := by
-  have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ⊔ R ∘r X := fun R X Y hXY =>
+  have hm : ∀ {γ : Type} (R : Rel γ γ), Monotone fun X => 𝟙 γ ⊔ R ≫ X := fun R X Y hXY =>
     fun a b hab => by
       rcases hab with h | ⟨c, hR, hX⟩
       · exact Or.inl h

@@ -53,7 +53,7 @@ theorem editDrop_core {A : Type} : ∀ es : List (A ⊕ (A ⊕ A)),
     `List.foldr f v₀` where `e` reaches `v₀`: the `.rel` of `⦇⟨nil,nil⟩, S⦈ʳ` and, through `Tm.ran_den`, its `Tm`. -/
 theorem foldrDen_fun {E V : Obj} {X : Type} (e : _root_.Rel X V.El) {S : _root_.Rel (E.prod V).El V.El}
     {f : E.El → V.El → V.El} {v₀ : V.El} (he : ∀ m v, e m v → v = v₀) (hS : ∀ x a w, S (x, a) w ↔ w = f x a)
-    (xs : List E.El) (w : V.El) : foldrDen (𝟙 _ ⊓ e° ∘r e) S xs w ↔ (∃ m, e m v₀) ∧ w = xs.foldr f v₀ := by
+    (xs : List E.El) (w : V.El) : foldrDen (𝟙 _ ⊓ e° ≫ e) S xs w ↔ (∃ m, e m v₀) ∧ w = xs.foldr f v₀ := by
   have hF := foldrDen_foldr (I := fun _ => True) (fun x a _ w => hS x a w) (fun _ _ _ => trivial)
   rw [foldrDen_start]
   constructor
@@ -214,13 +214,13 @@ variable {A : Type} {cE cD cS : Prop} {E : _root_.Rel (List (A ⊕ (A ⊕ A))) (
 
 /-- One step of `Q` along `edit`'s target: from `edit es = (x, a::y)` to some `fs` with `Q es fs`, `edit fs = (x, y)`. -/
 theorem editTgtStep_rel (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], [])) (hc : cD)
-    (hQ : D ∘r Core.Rel.graph Prod.snd ≤ Q) (es : List (A ⊕ (A ⊕ A))) (x y : List A) (a : A)
+    (hQ : D ≫ Core.Rel.graph Prod.snd ≤ Q) (es : List (A ⊕ (A ⊕ A))) (x y : List A) (a : A)
     (h : es.foldr editStep ([], []) = (x, a :: y)) : ∃ fs, Q es fs ∧ fs.foldr editStep ([], []) = (x, y) :=
   ⟨_, hQ es _ ⟨_, (hD es _).2 ⟨hc, rfl⟩, rfl⟩, by simp [editDrop_core, h]⟩
 
 /-- The source twin of `editTgtStep_rel`: from `edit es = (a::x, y)` to some `fs` with `edit fs = (x, y)`. -/
 theorem editSrcStep_rel (hDS : ∀ es w, DS es w ↔ cS ∧ w = es.foldr dropStepS ([], [])) (hc : cS)
-    (hQ : DS ∘r Core.Rel.graph Prod.snd ≤ Q) (es : List (A ⊕ (A ⊕ A))) (x y : List A) (a : A)
+    (hQ : DS ≫ Core.Rel.graph Prod.snd ≤ Q) (es : List (A ⊕ (A ⊕ A))) (x y : List A) (a : A)
     (h : es.foldr editStep ([], []) = (a :: x, y)) : ∃ fs, Q es fs ∧ fs.foldr editStep ([], []) = (x, y) :=
   ⟨_, hQ es _ ⟨_, (hDS es _).2 ⟨hc, rfl⟩, rfl⟩, by simp [editDropS_core, h]⟩
 
@@ -229,8 +229,8 @@ theorem editSrcStep_rel (hDS : ∀ es w, DS es w ↔ cS ∧ w = es.foldr dropSte
 theorem editDropTgt_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], []))
     (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], [])) (hc : cE → cD) {T : _root_.Rel (List A) (List A)}
     (hT : ∀ y y', T y y' → ∃ a, y = a :: y') :
-    E ∘r Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r 𝟙 _) (Core.Rel.graph Prod.snd ∘r T) ≤
-      (D ∘r Core.Rel.graph Prod.snd) ∘r E := by
+    E ≫ Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≤
+      (D ≫ Core.Rel.graph Prod.snd) ≫ E := by
   rintro es ⟨w1, w2⟩ ⟨⟨x, y⟩, he, ⟨_, rfl, rfl⟩, _, rfl, ht⟩
   obtain ⟨hcE, hxy⟩ := (hE es _).1 he
   obtain ⟨a, rfl⟩ := hT _ _ ht
@@ -240,7 +240,7 @@ theorem editDropTgt_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep 
     `drop₂`'s arms — `[] Q []`, `Q` kept under `cons`, a copy `Q`-above its delete, an insert `Q`-above its tail. -/
 theorem dropTgtLe_rel (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], [])) (h0 : cD → Q [] [])
     (h1 : ∀ o es fs, Q es fs → Q (o :: es) (o :: fs)) (h2 : ∀ a es, Q (.inl a :: es) (.inr (.inl a) :: es))
-    (h3 : ∀ a es, Q (.inr (.inr a) :: es) es) : D ∘r Core.Rel.graph Prod.snd ≤ Q := by
+    (h3 : ∀ a es, Q (.inr (.inr a) :: es) es) : D ≫ Core.Rel.graph Prod.snd ≤ Q := by
   rintro es _ ⟨p, hp, rfl⟩
   obtain ⟨hc, rfl⟩ := (hD es p).1 hp
   clear hp
@@ -259,9 +259,9 @@ theorem dropTgtLe_rel (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([
     are `R°`'s reflexivity and transitivity. -/
 theorem editSuffixRight_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], []))
     (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], [])) (hc : cE → cD)
-    (hT : D ∘r Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ∘r Q ≤ Q)
+    (hT : D ≫ Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q)
     {W : _root_.Rel (List A × List A) (List A × List A)} (hW : ∀ p q, W p q → q.1 = p.1 ∧ q.2 <:+ p.2) :
-    E ∘r W ≤ Q ∘r E := by
+    E ≫ W ≤ Q ≫ E := by
   rintro es ⟨w1, w2⟩ ⟨⟨x, y⟩, he, hw⟩
   obtain ⟨rfl, t, rfl⟩ := hW _ _ hw
   obtain ⟨hcE, hxy⟩ := (hE es _).1 he
@@ -274,9 +274,9 @@ theorem editSuffixRight_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editS
     `editSuffixRight_rel` along `dropSrc`. -/
 theorem editSuffixLeft_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], []))
     (hDS : ∀ es w, DS es w ↔ cS ∧ w = es.foldr dropStepS ([], [])) (hc : cE → cS)
-    (hS : DS ∘r Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ∘r Q ≤ Q)
+    (hS : DS ≫ Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q) (h2 : Q ≫ Q ≤ Q)
     {W : _root_.Rel (List A × List A) (List A × List A)} (hW : ∀ p q, W p q → q.1 <:+ p.1 ∧ q.2 = p.2) :
-    E ∘r W ≤ Q ∘r E := by
+    E ≫ W ≤ Q ≫ E := by
   rintro es ⟨w1, w2⟩ ⟨⟨x, y⟩, he, hw⟩
   obtain ⟨⟨t, rfl⟩, rfl⟩ := hW _ _ hw
   obtain ⟨hcE, hxy⟩ := (hE es _).1 he
@@ -290,9 +290,9 @@ theorem editSuffixLeft_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editSt
 theorem editVrecip_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], []))
     (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], []))
     (hDS : ∀ es w, DS es w ↔ cS ∧ w = es.foldr dropStepS ([], [])) (hc : cE → cD) (hcS : cE → cS)
-    (hS : DS ∘r Core.Rel.graph Prod.snd ≤ Q) (hT : D ∘r Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q)
-    (h2 : Q ∘r Q ≤ Q) {W : _root_.Rel (List A × List A) (List A × List A)}
-    (hW : ∀ p q, W p q → q.1 <:+ p.1 ∧ q.2 <:+ p.2) : E ∘r W ≤ Q ∘r E := by
+    (hS : DS ≫ Core.Rel.graph Prod.snd ≤ Q) (hT : D ≫ Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q)
+    (h2 : Q ≫ Q ≤ Q) {W : _root_.Rel (List A × List A) (List A × List A)}
+    (hW : ∀ p q, W p q → q.1 <:+ p.1 ∧ q.2 <:+ p.2) : E ≫ W ≤ Q ≫ E := by
   rintro es ⟨w1, w2⟩ ⟨⟨x, y⟩, he, hw⟩
   obtain ⟨⟨t, rfl⟩, t', rfl⟩ := hW _ _ hw
   obtain ⟨hcE, hxy⟩ := (hE es _).1 he
@@ -309,9 +309,9 @@ theorem editVrecip_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep (
 theorem editV_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], []))
     (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], []))
     (hDS : ∀ es w, DS es w ↔ cS ∧ w = es.foldr dropStepS ([], [])) (hc : cE → cD) (hcS : cE → cS)
-    (hS : DS ∘r Core.Rel.graph Prod.snd ≤ Q) (hT : D ∘r Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q)
-    (h2 : Q ∘r Q ≤ Q) {V : _root_.Rel (List A × List A) (List A × List A)}
-    (hV : ∀ p q, V p q → p.1 <:+ q.1 ∧ p.2 <:+ q.2) : V ∘r E° ≤ E° ∘r Q° := by
+    (hS : DS ≫ Core.Rel.graph Prod.snd ≤ Q) (hT : D ≫ Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q)
+    (h2 : Q ≫ Q ≤ Q) {V : _root_.Rel (List A × List A) (List A × List A)}
+    (hV : ∀ p q, V p q → p.1 <:+ q.1 ∧ p.2 <:+ q.2) : V ≫ E° ≤ E° ≫ Q° := by
   rintro p es ⟨q, hv, he⟩
   obtain ⟨fs, hq, hf⟩ := editVrecip_rel (W := V°) hE hD hDS hc hcS hS hT h1 h2 (fun q p h => hV p q h) es p ⟨q, he, hv⟩
   exact ⟨fs, hf, hq⟩
@@ -322,22 +322,22 @@ theorem editV_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], [
 theorem editThinCondition_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr editStep ([], []))
     (hD : ∀ es w, D es w ↔ cD ∧ w = es.foldr dropStep ([], []))
     (hDS : ∀ es w, DS es w ↔ cS ∧ w = es.foldr dropStepS ([], [])) (hc : cE → cD) (hcS : cE → cS)
-    (hS : DS ∘r Core.Rel.graph Prod.snd ≤ Q) (hT : D ∘r Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q)
-    (h2 : Q ∘r Q ≤ Q) {U : _root_.Rel (A ⊕ (A ⊕ A)) (A ⊕ (A ⊕ A))}
+    (hS : DS ≫ Core.Rel.graph Prod.snd ≤ Q) (hT : D ≫ Core.Rel.graph Prod.snd ≤ Q) (h1 : 𝟙 _ ≤ Q)
+    (h2 : Q ≫ Q ≤ Q) {U : _root_.Rel (A ⊕ (A ⊕ A)) (A ⊕ (A ⊕ A))}
     {V : _root_.Rel (List A × List A) (List A × List A)} (hV : ∀ p q, V p q → p.1 <:+ q.1 ∧ p.2 <:+ q.2)
-    (hC : Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r U) (Core.Rel.graph Prod.snd ∘r Q°) ∘r
+    (hC : Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ U) (Core.Rel.graph Prod.snd ≫ Q°) ≫
         Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2) ≤
-      Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2) ∘r Q°) :
-    (Core.Rel.junc (𝟙 Unit ∘r Core.Rel.inl)
-        (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r U) (Core.Rel.graph Prod.snd ∘r V) ∘r Core.Rel.inr) ∘r
-      Core.Rel.junc (𝟙 Unit ∘r Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r E°)
-        ∘r Core.Rel.inr)) ∘r
+      Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2) ≫ Q°) :
+    (Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl)
+        (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ U) (Core.Rel.graph Prod.snd ≫ V) ≫ Core.Rel.inr) ≫
+      Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°)
+        ≫ Core.Rel.inr)) ≫
       Core.Rel.junc (Core.Rel.graph fun _ : Unit => []) (Core.Rel.graph fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) =>
         p.1 :: p.2) ≤
-    (Core.Rel.junc (𝟙 Unit ∘r Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r E°)
-        ∘r Core.Rel.inr) ∘r
+    (Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°)
+        ≫ Core.Rel.inr) ≫
       Core.Rel.junc (Core.Rel.graph fun _ : Unit => []) (Core.Rel.graph fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) =>
-        p.1 :: p.2)) ∘r Q° := by
+        p.1 :: p.2)) ≫ Q° := by
   have hEV := editV_rel hE hD hDS hc hcS hS hT h1 h2 hV
   have hCp := hC
   have h1p := h1

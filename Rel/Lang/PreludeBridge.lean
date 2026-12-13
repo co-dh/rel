@@ -18,7 +18,7 @@ open scoped Rel.Core.Rel
 
 /-- `⟨𝟙,R⟩π₁ = 𝟙 ⊓ R R°`: the pair form of `dom` is the meet form `rel_norm` writes. -/
 @[rel_hom] theorem dom_pair {A B : Obj} (R : _root_.Rel A.El B.El) :
-    Core.Rel.rpair Eq R ∘r Core.Rel.graph Prod.fst = Eq ⊓ R ∘r flip R := by
+    Core.Rel.rpair Eq R ≫ Core.Rel.graph Prod.fst = Eq ⊓ R ≫ flip R := by
   funext a b; apply propext
   constructor
   · rintro ⟨⟨a', c⟩, ⟨h1, h2⟩, h3⟩
@@ -29,7 +29,7 @@ open scoped Rel.Core.Rel
 
 /-- `R × S = ⟨π₁R, π₂S⟩`. -/
 @[rel_hom] theorem prod_pair {A B C D : Type} (R : _root_.Rel A C) (S : _root_.Rel B D) :
-    Core.Rel.rprodMap R S = Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r R) (Core.Rel.graph Prod.snd ∘r S) := by
+    Core.Rel.rprodMap R S = Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ R) (Core.Rel.graph Prod.snd ≫ S) := by
   funext p q; apply propext
   simp only [Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Relation.Comp]
   constructor
@@ -38,7 +38,7 @@ open scoped Rel.Core.Rel
 
 /-- `R + S = [R inl, S inr]`: the sum fold `foldSet` writes into a `.rel` statement, read back as the `junc` its row prints. -/
 @[rel_hom] theorem sum_junc {A B C D : Type} (R : _root_.Rel A C) (S : _root_.Rel B D) :
-    Sum.LiftRel R S = Core.Rel.junc (R ∘r Core.Rel.inl) (S ∘r Core.Rel.inr) :=
+    Sum.LiftRel R S = Core.Rel.junc (R ≫ Core.Rel.inl) (S ≫ Core.Rel.inr) :=
   (Core.Rel.junc_inl_inr_eq_liftRel R S).symm
 
 /-- `Λ(𝟙)` is the singleton `a ↦ [a]`. -/

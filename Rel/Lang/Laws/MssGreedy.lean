@@ -18,10 +18,10 @@ open Rel.Core.Rel hiding inl inr junc
 theorem Tm.guardLam_den {E V : Obj} (ρ : Val) (G : Tm (.arr E) (.arr E)) (F : Tm (.arr E) V) (EST : Tm (.arr V) V) :
     (Tm.comp (Tm.comp (Tm.comp G (Tm.lam Tm.id)) (Tm.lam (Tm.comp Tm.mem F))) EST).den ρ =
       (Tm.comp G (Tm.comp (Tm.lam F) EST)).den ρ := by
-  have h : lamDen (𝟙 _) ∘r EDen (F.den ρ) = lamDen (F.den ρ) := lamDen_id_EDen _
+  have h : lamDen (𝟙 _) ≫ EDen (F.den ρ) = lamDen (F.den ρ) := lamDen_id_EDen _
   simp only [Tm.den]
   rw [Relation.comp_assoc, Relation.comp_assoc, ← Relation.comp_assoc (r := lamDen _)]
-  exact congrArg (fun R => _ ∘r R ∘r _) h
+  exact congrArg (fun R => _ ≫ R ≫ _) h
 
 
 theorem Tm.uni_iff {B : Obj} {n : USize} (ρ : Val) (U : Vals B n) (a b : B.El) :

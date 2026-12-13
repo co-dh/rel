@@ -75,8 +75,8 @@ theorem estUnionSum_den {A : Obj} {T : Tab .one (.atom .i64)} {n : USize} (U : V
     (Q : _root_.Rel (Obj.El A) (Obj.El (.arr (.arr (.atom .i64)))))
     (hQ : ∀ a xss, Q a xss → ∀ xs ∈ xss, ∃ s : List (Obj.El (.atom .i64)),
       ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b) :
-    Q ∘r EDen memDen ∘r estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ) =
-      Q ∘r EDen (estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ)) ∘r
+    Q ≫ EDen memDen ≫ estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ) =
+      Q ≫ EDen (estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ)) ≫
         estDen ((Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))).den ρ) := by
   have hUb : ∀ a b, (Tm.uni U).den ρ a b → a = b ∧ Bnd a := by
     rintro a b ⟨i, rfl, rfl⟩
@@ -153,8 +153,8 @@ abbrev Tm.setsSetTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) :
 /-- `E(X)` read through the members' lists: `{s₁,s₂} {Λ(elems ∋ elems X)} r` iff
     `{s₁,s₂} {elems} [s₁,s₂] {L(elems)} [s₁.1,s₂.1] {E(X)} r`. -/
 theorem lamDen_elems_mem {C : Obj} (X : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) :
-    lamDen ((elemsDen ∘r memDen) ∘r (elemsDen ∘r X)) =
-      (elemsDen : _root_.Rel (Obj.El (.set (.set B))) _) ∘r graph (List.map Subtype.val) ∘r EDen X := by
+    lamDen ((elemsDen ≫ memDen) ≫ (elemsDen ≫ X)) =
+      (elemsDen : _root_.Rel (Obj.El (.set (.set B))) _) ≫ graph (List.map Subtype.val) ≫ EDen X := by
   funext S r
   simp only [EDen, Core.Rel.graph, Relation.Comp, elemsDen, lamDen_iff, memDen, exists_eq_left, List.mem_map]
   simp [listMem]
@@ -209,7 +209,7 @@ theorem Tm.estUnion_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wi
         (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))))))
       (Tm.est (Tm.dom (Tm.outr.meet (Tm.outl.comp (Tm.geqTm U)))))) := by
   intro T U
-  have hQ : ∀ a xss, ((Tm.setsSetTm T U).den ρ ∘r elemsDen ∘r graph (List.map Subtype.val)) a xss → ∀ xs ∈ xss,
+  have hQ : ∀ a xss, ((Tm.setsSetTm T U).den ρ ≫ elemsDen ≫ graph (List.map Subtype.val)) a xss → ∀ xs ∈ xss,
       ∃ s : List (Obj.El (.atom .i64)), ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b := by
     rintro a xss ⟨S, hS, _, rfl, rfl⟩ xs hx
     obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hx

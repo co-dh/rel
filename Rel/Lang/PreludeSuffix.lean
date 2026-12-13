@@ -27,7 +27,7 @@ theorem Prim.den_suffix_iff {B : Obj} (xs ys : Obj.El (.arr B)) :
 @[rel_unfold Rel.Programs.prelude.suffix]
 theorem Tm.suffixDef_row {r : Prim} (hr : r = rowOf "suffix") {B : Obj} :
     Prim.den r B.arr B.arr [] =
-      Prim.den (rowOf "uncat") B.arr (.prod B.arr B.arr) [] ∘r graph Prod.snd := by
+      Prim.den (rowOf "uncat") B.arr (.prod B.arr B.arr) [] ≫ graph Prod.snd := by
   subst r
   refine (Prim.den_splitRow false (A := B)).trans ?_
   rw [Prim.den_uncat]

@@ -83,7 +83,7 @@ theorem Tm.toScanAt_den {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom
     obtain ⟨-, -, h2⟩ := (hR c b).1 h2
     exact Int64.toInt_inj.1 (by omega)
   have hOP : ∀ p w, (Tm.mssOP T U).den ρ p w ↔
-      (lamDen ((Tm.mssS T U).den ρ) ∘r estDen ((Tm.dom (.meet .outr (.comp .outl (Tm.mssR U)))).den ρ)) p w :=
+      (lamDen ((Tm.mssS T U).den ρ) ≫ estDen ((Tm.dom (.meet .outr (.comp .outl (Tm.mssR U)))).den ρ)) p w :=
     fun p w => by simp only [Tm.mssEst, Tm.den, Tm.est_den]
   refine Tm.toScan_den (by decide) ρ (fun a b h => ((Tm.safeG_den ρ _ a b).1 h).1) ?_
     (fun x y ⟨m, hm⟩ ⟨m', hm'⟩ => Tab.simple_of_one T hn hm hm')
@@ -111,7 +111,7 @@ theorem foldrDen_graph {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {TS
     (he1 : ∀ w, (∃ a, Te' a w) → ∃ a, Te a (f w)) (he2 : ∀ v, (∃ a, Te a v) → ∃ w, (∃ a, Te' a w) ∧ v = f w)
     (hS1 : ∀ x w w', TS' (x, w) w' → TS (x, f w) (f w'))
     (hS2 : ∀ x w v, TS (x, f w) v → ∃ w', TS' (x, w) w' ∧ v = f w') :
-    foldrDen Te' TS' ∘r graph f = foldrDen Te TS := by
+    foldrDen Te' TS' ≫ graph f = foldrDen Te TS := by
   funext xs v
   apply propext
   constructor
@@ -186,12 +186,12 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
   dsimp only at h ⊢
   rw [Tm.den_comp_eq, Tm.outerSetJ_den, ← Tm.den_comp_eq, h]
   simp only [Tm.den_comp_eq]
-  refine congrArg (_ ∘r ·) (congrArg (· ∘r _) ?_)
+  refine congrArg (_ ≫ ·) (congrArg (· ≫ _) ?_)
   generalize Tm.mssOP T U = OP
   generalize Tm.val T = Z
-  have hfo : (Tm.outr.den ρ : _root_.Rel (Obj.El (.prod (.atom .i64) (.set (.atom .i64)))) _) ∘r
+  have hfo : (Tm.outr.den ρ : _root_.Rel (Obj.El (.prod (.atom .i64) (.set (.atom .i64)))) _) ≫
       (Tm.prim elemsRow).den ρ = graph (fun p : Obj.El (.prod (.atom .i64) (.set (.atom .i64))) =>
-        ((p.1, p.2.val) : Obj.El (.prod (.atom .i64) (.arr (.atom .i64))))) ∘r Tm.outr.den ρ := by
+        ((p.1, p.2.val) : Obj.El (.prod (.atom .i64) (.arr (.atom .i64))))) ≫ Tm.outr.den ρ := by
     funext p l
     simp [Tm.den, Prim.den_elemsRow, graph, elemsDen]
   rw [Relation.comp_assoc, hfo, ← Relation.comp_assoc]
@@ -199,7 +199,7 @@ theorem Tm.toScanMss_den {n : USize} {ws ws0 : List Nat}
   -- the seeds: the set `{z}` of `τ` and the list `[z]` of `Λ(𝟙)`, one the other's `elems`
   have hz1 : ∀ z : Obj.El (.atom .i64), lamDen (Tm.id.den ρ) z [z] := fun z =>
     (lamDen_iff _ _ _).2 ⟨List.pairwise_singleton _ _, fun _ => List.mem_singleton.trans eq_comm⟩
-  refine congrArg (· ∘r _) (foldrDen_graph _ ?he1 ?he2 ?hS1 ?hS2).symm
+  refine congrArg (· ≫ _) (foldrDen_graph _ ?he1 ?he2 ?hS1 ?hS2).symm
   case hS1 =>
     simp only [Prim.den_elemsRow, Prim.den_setify]
     rintro x w w' ⟨h1, L, hL, e⟩

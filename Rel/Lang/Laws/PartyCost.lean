@@ -27,7 +27,7 @@ variable {A V : Obj}
 /-- One step of `hylo(⟨𝟙, K⟩, S)`: `⟨𝟙, K⟩ (𝟙 × F(X)) S`, `e` to `v` through the children of `e` and their values. -/
 def forestStep (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
     (X : _root_.Rel A.El V.El) : _root_.Rel A.El V.El :=
-  rpair (𝟙 _) K ∘r rprodMap (𝟙 _) (mapDen X) ∘r S
+  rpair (𝟙 _) K ≫ rprodMap (𝟙 _) (mapDen X) ≫ S
 
 theorem forestStep_iff (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
     (X : _root_.Rel A.El V.El) (e : A.El) (v : V.El) :
@@ -234,8 +234,8 @@ def CH : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .lo
 /-- `⟨(𝟙 × F(π₂) concat) cons, π₂ F(C) concat⟩`: include, and exclude through the choice `C` of each child's pair. -/
 def SX (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long))) :
     _root_.Rel (Obj.El (.prod .long (.arr (.prod (.arr .long) (.arr .long))))) (Obj.El (.prod (.arr .long) (.arr .long))) :=
-  rpair (rprodMap (𝟙 Int64) (graph (List.map Prod.snd) ∘r graph List.flatten) ∘r graph (Function.uncurry List.cons))
-    (graph Prod.snd ∘r mapDen (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) C ∘r graph List.flatten)
+  rpair (rprodMap (𝟙 Int64) (graph (List.map Prod.snd) ≫ graph List.flatten) ≫ graph (Function.uncurry List.cons))
+    (graph Prod.snd ≫ mapDen (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) C ≫ graph List.flatten)
 
 theorem SX_iff (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)))
     (q : Obj.El (.prod .long (.arr (.prod (.arr .long) (.arr .long))))) (w : Obj.El (.prod (.arr .long) (.arr .long))) :
@@ -246,7 +246,7 @@ theorem SX_iff (C : _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.E
 abbrev SF := SX CH
 
 /-- `F(U) sum U` at the integers: a list to the word of `N` its integer sum is. -/
-def sumN : _root_.Rel (List Int64) Int64 := graph ysum ∘r (graph Int64.toInt)° ∘r corefl uN
+def sumN : _root_.Rel (List Int64) Int64 := graph ysum ≫ (graph Int64.toInt)° ≫ corefl uN
 
 theorem sumN_iff (ys : List Int64) (s : Int64) : sumN uN ys s ↔ uN s ∧ s.toInt = ysum ys := by
   simp only [sumN, Core.Rel.comp_apply, Core.Rel.recip_apply, Core.Rel.graph, Core.Rel.corefl]
@@ -256,7 +256,7 @@ theorem sumN_iff (ys : List Int64) (s : Int64) : sumN uN ys s ↔ uN s ∧ s.toI
 
 /-- The binary `max` on `N`, guarded: `(N × N) max`. -/
 def MX : _root_.Rel (Obj.El (.prod .long .long)) (Obj.El .long) :=
-  rprodMap (corefl uN) (corefl uN) ∘r graph fun v : Int64 × Int64 => if v.2 < v.1 then v.1 else v.2
+  rprodMap (corefl uN) (corefl uN) ≫ graph fun v : Int64 × Int64 => if v.2 < v.1 then v.1 else v.2
 
 theorem MX_iff (v : Obj.El (.prod .long .long)) (m : Int64) :
     MX uN v m ↔ uN v.1 ∧ uN v.2 ∧ m = if v.2 < v.1 then v.1 else v.2 := by
@@ -269,11 +269,11 @@ theorem MX_iff (v : Obj.El (.prod .long .long)) (m : Int64) :
 /-- `tally(r) = ⟨⟨π₁ r N, π₂ F(π₂) F(N) sum N⟩ + , π₂ F(max) sum N⟩`, its sums integers (`sumDen_nn`), `+` the sum
     of the two-element list. -/
 def ST : _root_.Rel (Obj.El (.prod .long (.arr (.prod .long .long)))) (Obj.El (.prod .long .long)) :=
-  rpair (rpair (graph Prod.fst ∘r r ∘r corefl uN)
-      (graph Prod.snd ∘r mapDen (A := .prod .long .long) (B := .long) (graph Prod.snd) ∘r
-        mapDen (A := .long) (B := .long) (corefl uN) ∘r sumN uN) ∘r
-      graph (fun v : Int64 × Int64 => [v.1, v.2]) ∘r sumN uN)
-    (graph Prod.snd ∘r mapDen (MX uN) ∘r sumN uN)
+  rpair (rpair (graph Prod.fst ≫ r ≫ corefl uN)
+      (graph Prod.snd ≫ mapDen (A := .prod .long .long) (B := .long) (graph Prod.snd) ≫
+        mapDen (A := .long) (B := .long) (corefl uN) ≫ sumN uN) ≫
+      graph (fun v : Int64 × Int64 => [v.1, v.2]) ≫ sumN uN)
+    (graph Prod.snd ≫ mapDen (MX uN) ≫ sumN uN)
 
 theorem ST_iff (q : Obj.El (.prod .long (.arr (.prod .long .long)))) (w : Obj.El (.prod .long .long)) :
     ST r uN q w ↔ (∃ y s, r q.1 y ∧ uN y ∧ (∀ x ∈ q.2, uN x.2) ∧ uN s ∧ s.toInt = ysum (q.2.map Prod.snd) ∧ uN w.1 ∧
@@ -577,7 +577,7 @@ theorem uni_den' (ρ : Val) : (Tm.uni U).den ρ = fun a b => a = b ∧ InU U a :
   funext a b; apply propext; rw [Tm.uni_iff]
   exact ⟨fun ⟨i, h1, h2⟩ => ⟨h1.trans h2.symm, i, h1⟩, fun ⟨h, i, h1⟩ => ⟨i, h1, h ▸ h1⟩⟩
 
-theorem uni_graph : ((graph U.row)° ∘r graph U.row : _root_.Rel (Obj.El .long) (Obj.El .long)) =
+theorem uni_graph : ((graph U.row)° ≫ graph U.row : _root_.Rel (Obj.El .long) (Obj.El .long)) =
     fun a b => a = b ∧ InU U a := uni_den' U Val.empty
 
 variable (hnn : ∀ i, 0 ≤ (U.row i).toInt)
@@ -690,7 +690,7 @@ theorem uniComp_den {B : Obj} (ρ : Val) (S : Tm .long B) (a : Int64) (b : B.El)
   exact ⟨fun ⟨_, ⟨rfl, h⟩, hs⟩ => ⟨h, hs⟩, fun ⟨h, hs⟩ => ⟨a, ⟨rfl, h⟩, hs⟩⟩
 
 theorem conv4 {α β γ δ ε : Type} (R1 : _root_.Rel α β) (R2 : _root_.Rel β γ) (R3 : _root_.Rel γ δ) (R4 : _root_.Rel δ ε) :
-    ((R4° ∘r (R3° ∘r R2°)) ∘r R1°) = (R1 ∘r ((R2 ∘r R3) ∘r R4))° := by
+    ((R4° ≫ (R3° ≫ R2°)) ≫ R1°) = (R1 ≫ ((R2 ≫ R3) ≫ R4))° := by
   funext a b; apply propext; simp only [Core.Rel.comp_apply, Core.Rel.recip_apply]
   constructor
   · rintro ⟨y, ⟨s, h4, z, h3, h2⟩, h1⟩; exact ⟨y, h1, s, ⟨z, h2, h3⟩, h4⟩
@@ -788,7 +788,7 @@ theorem Tm.cMax_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     Tm.forestHylo_den w8 _ _ ρ hk8 (fun X => by rw [Tm.tallyT_den N hN _, Val.bind_ne hk81])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
-  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ∘r (R.den ρ)° :=
+  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
     ((uniComp_den N ρ _ y y').1 (h1 y y'

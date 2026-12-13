@@ -384,7 +384,10 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
         -- name what the run term's side keeps that the definition's does not, not the whole residue, which is long
         unless s.expr.isTrue do
           let some (_, l, r) := s.expr.eq? | return .error s!"simp leaves {← ppExpr s.expr}"
-          return .error s!"simp leaves the run term's side with {l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList}"
+          let extra := l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList
+          if extra.isEmpty then
+            return .error s!"simp leaves both sides with the same constants, arranged differently"
+          return .error s!"simp leaves the run term's side with {extra}"
         return .ok (← mkForallFVars xs goal, ← mkLambdaFVars xs (← mkOfEqTrue (← s.getProof)))
     match r with
     | .error why => gaps := fail why

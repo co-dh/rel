@@ -15,11 +15,11 @@ open scoped Rel.Core.Rel
 
 /-- `t°` as `Proj` holds it: `Zπ₁°` or `Zπ₂°`. -/
 noncomputable def Proj.den (ρ : Val) {B A₁ A₂ : Obj} : Proj B A₁ A₂ → _root_.Rel (Obj.El B) (Obj.El (.prod A₁ A₂))
-  | .inl z => z.den ρ ∘r (graph Prod.fst)°
-  | .inr z => z.den ρ ∘r (graph Prod.snd)°
+  | .inl z => z.den ρ ≫ (graph Prod.fst)°
+  | .inr z => z.den ρ ≫ (graph Prod.snd)°
 
 theorem Proj.den_pre (ρ : Val) {C B A₁ A₂ : Obj} (p : Tm C B) (x : Proj B A₁ A₂) :
-    (Proj.pre p x).den ρ = p.den ρ ∘r x.den ρ := by
+    (Proj.pre p x).den ρ = p.den ρ ≫ x.den ρ := by
   rcases x with z | z <;> exact Relation.comp_assoc
 
 theorem Proj.den_meet (ρ : Val) {B A₁ A₂ : Obj} (x y : Proj B A₁ A₂) :
@@ -102,10 +102,10 @@ theorem Prim.den_conv : ∀ r ∈ prims, ∀ s r', r.conv = some s → Prim.find
         | exact ⟨[σ₂ σ, σ₁ σ], by objs_simp, ⟨rfl, rfl⟩, h⟩
         | (obtain rfl : b = a := by
              first
-               | exact Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T ∘r T°) (by intro _ _ _ h; exact And.left h) ss _ _ h
-               | exact (Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T ∘r T°) (by intro _ _ _ h; exact And.left h) ss _ _ h).symm
-               | exact Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T° ∘r T°°) (by intro _ _ _ h; exact And.left h) ss _ _ h
-               | exact (Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T° ∘r T°°) (by intro _ _ _ h; exact And.left h) ss _ _ h).symm
+               | exact Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T ≫ T°) (by intro _ _ _ h; exact And.left h) ss _ _ h
+               | exact (Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T ≫ T°) (by intro _ _ _ h; exact And.left h) ss _ _ h).symm
+               | exact Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T° ≫ T°°) (by intro _ _ _ h; exact And.left h) ss _ _ h
+               | exact (Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T° ≫ T°°) (by intro _ _ _ h; exact And.left h) ss _ _ h).symm
            exact ⟨σ, hσ, ⟨rfl, rfl⟩, h⟩)
 
 /-- What `convTm_den` needs of `t` under `ρ` at the nodes whose converse `convTm` takes as given: a variable is
@@ -138,7 +138,7 @@ theorem conv_false_den (ρ : Val) {A B : Obj} {t : Tm A B} {δ ds} (u : Tm B A) 
 
 /-- `⟨X,Y⟩° = π₁X° ∩ π₂Y°`: the converse `convTm` and `convProj` build for a pair. -/
 theorem recip_rpair {α β γ : Type} (X : _root_.Rel γ α) (Y : _root_.Rel γ β) :
-    (graph Prod.fst ∘r X° ⊓ graph Prod.snd ∘r Y°) = (rpair X Y)° :=
+    (graph Prod.fst ≫ X° ⊓ graph Prod.snd ≫ Y°) = (rpair X Y)° :=
   funext fun _ => funext fun _ => propext
     ⟨fun ⟨⟨_, e1, h1⟩, ⟨_, e2, h2⟩⟩ => ⟨e1 ▸ h1, e2 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩⟩
 
@@ -250,7 +250,7 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
           have hs : s.den ρ = (S.den ρ)° := ((ihS ρ δ [] hok.2).1 _ hS).1
           have hr : r.den ρ = (R.den ρ)° := ((ihR ρ δ [] hok.1).1 _ hR).1
           refine ⟨?_, fun _ _ => rfl⟩
-          show s.den ρ ∘r r.den ρ = _; rw [hs, hr]; exact Relation.flip_comp.symm
+          show s.den ρ ≫ r.den ρ = _; rw [hs, hr]; exact Relation.flip_comp.symm
     · cases h; dsimp only at hp ⊢; unfold convProj at hp
       cases hS : convTm δ [] S with
       | error l => simp only [hS] at hp; cases hp
@@ -361,14 +361,14 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
           have hs : s.den ρ = (S.den ρ)° := ((ihS ρ δ [] hok.2).1 _ hS).1
           simp only [hR, hS] at hu; cases hu
           refine ⟨?_, fun _ _ => rfl⟩
-          show graph Prod.fst ∘r r.den ρ ⊓ graph Prod.snd ∘r s.den ρ = _; rw [hr, hs]; exact recip_rpair _ _
+          show graph Prod.fst ≫ r.den ρ ⊓ graph Prod.snd ≫ s.den ρ = _; rw [hr, hs]; exact recip_rpair _ _
         | error l =>
           simp only [hR, hS] at hu; cases hu
           refine ⟨?_, fun _ _ => rfl⟩
           -- `⟨π₁R°,π₂⟩τ(S)π₁`: `(b,c) ↦ (a,c) ↦ a` with `a R b` and `a S c`
           simp only [pairTest, ↓Tm.dom_den, Tm.dom_den, Tm.den]
-          show rpair (graph Prod.fst ∘r r.den ρ) (graph Prod.snd) ∘r
-            ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r S.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r S.den ρ)°) ∘r
+          show rpair (graph Prod.fst ≫ r.den ρ) (graph Prod.snd) ≫
+            ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ≫ S.den ρ) ≫ (graph Prod.snd ⊓ graph Prod.fst ≫ S.den ρ)°) ≫
               graph Prod.fst) = _
           rw [hr]; funext q a; apply propext
           simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
@@ -386,10 +386,10 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
           refine ⟨?_, fun _ _ => rfl⟩
           -- `⟨π₁,π₂S°⟩ swap τ(R) swap π₂`: `(b,c) ↦ (b,a) ↦ (a,b) ↦ (b,a) ↦ a` with `a S c` and `a R b`
           simp only [pairTest, ↓Tm.dom_den, Tm.dom_den, Tm.den]
-          show rpair (graph Prod.fst) (graph Prod.snd ∘r s.den ρ) ∘r
-            (rpair (graph Prod.snd) (graph Prod.fst) ∘r
-              ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r R.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r R.den ρ)°) ∘r
-                (rpair (graph Prod.snd) (graph Prod.fst) ∘r graph Prod.snd))) = _
+          show rpair (graph Prod.fst) (graph Prod.snd ≫ s.den ρ) ≫
+            (rpair (graph Prod.snd) (graph Prod.fst) ≫
+              ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ≫ R.den ρ) ≫ (graph Prod.snd ⊓ graph Prod.fst ≫ R.den ρ)°) ≫
+                (rpair (graph Prod.snd) (graph Prod.fst) ≫ graph Prod.snd))) = _
           rw [hs]; funext q a; apply propext
           simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
             Prod.mk.injEq]
@@ -666,7 +666,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
           have hs : s'.den ρ = (S'.den ρ)° := ((ihS ρ δ [] S' hS' hok.2).1 _ _ hS hs').1
           have hr : r'.den ρ = (R'.den ρ)° := ((ihR ρ δ [] R' hR' hok.1).1 _ _ hR hr').1
           refine ⟨?_, fun _ _ => rfl⟩
-          show s'.den ρ ∘r r'.den ρ = _; rw [hs, hr]; exact Relation.flip_comp.symm
+          show s'.den ρ ≫ r'.den ρ = _; rw [hs, hr]; exact Relation.flip_comp.symm
     · cases h; dsimp only at hp ⊢; unfold convProj at hp
       cases hS : convTm δ [] S with
       | error l => simp only [hS] at hp; cases hp
@@ -801,7 +801,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
           obtain ⟨_, ⟨_, rfl, r', hr, rfl⟩, _, ⟨_, rfl, s', hs', rfl⟩, rfl⟩ := hu'
           have hs : s'.den ρ = (S'.den ρ)° := ((ihS ρ δ [] S' hS' hok.2).1 _ _ hS hs').1
           refine ⟨?_, fun _ _ => rfl⟩
-          show graph Prod.fst ∘r r'.den ρ ⊓ graph Prod.snd ∘r s'.den ρ = _; rw [hr' r' hr, hs]; exact recip_rpair _ _
+          show graph Prod.fst ≫ r'.den ρ ⊓ graph Prod.snd ≫ s'.den ρ = _; rw [hr' r' hr, hs]; exact recip_rpair _ _
         | error l =>
           simp only [hR, hS] at hu; cases hu
           simp only [Tm.instObj, ↓Tm.instObj_dom, pairTest, bind_ok_iff, pure_ok_iff] at hu'
@@ -811,8 +811,8 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
           refine ⟨?_, fun _ _ => rfl⟩
           -- `⟨π₁R°,π₂⟩τ(S)π₁`: `(b,c) ↦ (a,c) ↦ a` with `a R b` and `a S c`
           simp only [↓Tm.dom_den, Tm.dom_den, Tm.den]
-          show rpair (graph Prod.fst ∘r r'.den ρ) (graph Prod.snd) ∘r
-            ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r S'.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r S'.den ρ)°) ∘r
+          show rpair (graph Prod.fst ≫ r'.den ρ) (graph Prod.snd) ≫
+            ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ≫ S'.den ρ) ≫ (graph Prod.snd ⊓ graph Prod.fst ≫ S'.den ρ)°) ≫
               graph Prod.fst) = _
           rw [hr' r' hr]; funext q a; apply propext
           simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
@@ -835,10 +835,10 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
           refine ⟨?_, fun _ _ => rfl⟩
           -- `⟨π₁,π₂S°⟩ swap τ(R) swap π₂`: `(b,c) ↦ (b,a) ↦ (a,b) ↦ (b,a) ↦ a` with `a S c` and `a R b`
           simp only [↓Tm.dom_den, Tm.dom_den, Tm.den]
-          show rpair (graph Prod.fst) (graph Prod.snd ∘r s'.den ρ) ∘r
-            (rpair (graph Prod.snd) (graph Prod.fst) ∘r
-              ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ∘r R'.den ρ) ∘r (graph Prod.snd ⊓ graph Prod.fst ∘r R'.den ρ)°) ∘r
-                (rpair (graph Prod.snd) (graph Prod.fst) ∘r graph Prod.snd))) = _
+          show rpair (graph Prod.fst) (graph Prod.snd ≫ s'.den ρ) ≫
+            (rpair (graph Prod.snd) (graph Prod.fst) ≫
+              ((𝟙 _ ⊓ (graph Prod.snd ⊓ graph Prod.fst ≫ R'.den ρ) ≫ (graph Prod.snd ⊓ graph Prod.fst ≫ R'.den ρ)°) ≫
+                (rpair (graph Prod.snd) (graph Prod.fst) ≫ graph Prod.snd))) = _
           rw [hs s' hs']; funext q a; apply propext
           simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, graph, rpair, Prod.exists,
             Prod.mk.injEq]

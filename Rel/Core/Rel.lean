@@ -26,7 +26,6 @@ variable {α : Type u} {β : Type v} {γ : Type w} {δ : Type x}
 /-! ### Operations -/
 
 
-scoped infixr:80 " ∘r " => Relation.Comp
 -- `R ≫ S`: first `R` then `S`, the `.rel` spelling of `Relation.Comp`; not `CategoryStruct.comp`, so Mathlib's
 -- `Relation` lemmas (`comp_assoc`, `comp_eq`) apply with no unfolding.
 scoped infixr:80 " ≫ " => Relation.Comp
@@ -54,18 +53,18 @@ def inl : Rel α (α ⊕ β) := graph Sum.inl
 def inr : Rel β (α ⊕ β) := graph Sum.inr
 
 /-- `[R,S] = inl° R ∪ inr° S` (B&dM 5.9). -/
-def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ∘r R) ⊔ (inr° ∘r S)
+def junc (R : Rel α γ) (S : Rel β γ) : Rel (α ⊕ β) γ := (inl° ≫ R) ⊔ (inr° ≫ S)
 
 /-! ### Unfolding lemmas -/
 
 theorem ext {R S : Rel α β} (h : ∀ a b, R a b ↔ S a b) : R = S :=
   funext fun a => funext fun b => propext (h a b)
 
-@[simp] theorem comp_apply (R : Rel α β) (S : Rel β γ) (a : α) (c : γ) : (R ∘r S) a c = ∃ b, R a b ∧ S b c := rfl
+@[simp] theorem comp_apply (R : Rel α β) (S : Rel β γ) (a : α) (c : γ) : (R ≫ S) a c = ∃ b, R a b ∧ S b c := rfl
 
 @[simp] theorem recip_apply (R : Rel α β) (b : β) (a : α) : R° b a = R a b := rfl
 
-theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (graph f ∘r (graph g)°) a b ↔ f a = g b :=
+theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (graph f ≫ (graph g)°) a b ↔ f a = g b :=
   ⟨fun ⟨_, h, h'⟩ => h.symm.trans h', fun h => ⟨_, rfl, h⟩⟩
 
 @[simp] theorem diff_apply (R S : Rel α β) (a : α) (b : β) : sdiff R S a b = (R a b ∧ ¬ S a b) := rfl
@@ -81,7 +80,7 @@ theorem rpair_fst_snd : rpair (graph Prod.fst) (graph Prod.snd) = 𝟙 (α × β
   ext fun _ _ => ⟨fun ⟨h1, h2⟩ => (Prod.ext h1 h2).symm, fun h => by subst h; exact ⟨rfl, rfl⟩⟩
 
 /-- `[inl, inr] = 𝟙`: the sum relator at identities. -/
-theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ∘r inl) ⊔ ((inr : Rel β (α ⊕ β))° ∘r inr) = 𝟙 (α ⊕ β) :=
+theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel β (α ⊕ β))° ≫ inr) = 𝟙 (α ⊕ β) :=
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
     fun h => by subst h; cases x with | inl a => exact .inl ⟨a, rfl, rfl⟩ | inr b => exact .inr ⟨b, rfl, rfl⟩⟩
 
@@ -130,25 +129,25 @@ theorem junc_recip (R : Rel α γ) (S : Rel β γ) :
   simp only [recip_union, Relation.flip_comp, flip_flip]
 
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/
-theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ∘r S) ⊓ T ≤ (R ⊓ (T ∘r S°)) ∘r S :=
+theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ T ≤ (R ⊓ (T ≫ S°)) ≫ S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
 
 /-! ### The domain `𝓓 R = 𝟙 ∩ R R°` (Freyd §2.13)
   `𝓓 R ≤ 𝟙` and `𝓓 R ≤ R R°` are `inf_le_left`, `inf_le_right`; monotonicity is `galois_dom_top.monotone_l`. -/
 
 -- notation, not a def: each law then states the body `Rel.Prog.dom` unfolds to, so it applies to `dom R` as it stands
-local notation:max "𝓓" R:max => (𝟙 _ ⊓ R ∘r R°)
+local notation:max "𝓓" R:max => (𝟙 _ ⊓ R ≫ R°)
 
 /-- `𝓓 (R S) ⊑ 𝓓 R` -/
-theorem dom_comp_le (R : Rel α β) (S : Rel β γ) : 𝓓 (R ∘r S) ≤ 𝓓 R :=
+theorem dom_comp_le (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ S) ≤ 𝓓 R :=
   by rintro a _ ⟨rfl, _, ⟨b, h, _⟩, _⟩; exact ⟨rfl, b, h, h⟩
 
 /-- `𝓓 R R = R` -/
-theorem dom_comp_self (R : Rel α β) : 𝓓 R ∘r R = R :=
+theorem dom_comp_self (R : Rel α β) : 𝓓 R ≫ R = R :=
   ext fun a _ => ⟨fun ⟨_, ⟨e, _⟩, h⟩ => e ▸ h, fun h => ⟨a, ⟨rfl, _, h, h⟩, h⟩⟩
 
 /-- Locality: `𝓓 (R 𝓓 S) = 𝓓 (R S)` -/
-theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ∘r 𝓓 S) = 𝓓 (R ∘r S) :=
+theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = 𝓓 (R ≫ S) :=
   le_antisymm (by rintro a _ ⟨rfl, _, ⟨b, h, rfl, c, hc, _⟩, _⟩; exact ⟨rfl, c, ⟨b, h, hc⟩, b, h, hc⟩)
     (by rintro a _ ⟨rfl, c, ⟨b, h, hc⟩, _⟩; exact ⟨rfl, b, ⟨b, h, rfl, c, hc, hc⟩, b, h, rfl, c, hc, hc⟩)
 
@@ -158,7 +157,7 @@ theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 �
 
 /-! ### Monotonicity: `gcongr`'s rules for `;`, `⟨R,S⟩` and `°`, which Mathlib states only for `SetRel` -/
 
-@[gcongr] theorem comp_mono {R R' : Rel α β} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : R ∘r S ≤ R' ∘r S' :=
+@[gcongr] theorem comp_mono {R R' : Rel α β} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : R ≫ S ≤ R' ≫ S' :=
   fun _ _ ⟨b, h, h'⟩ => ⟨b, hR _ _ h, hS _ _ h'⟩
 
 @[gcongr] theorem rpair_mono {R R' : Rel γ α} {S S' : Rel γ β} (hR : R ≤ R') (hS : S ≤ S') :

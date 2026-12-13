@@ -23,11 +23,11 @@ theorem Tm.fold_fusion_den {E V W : Obj} {e : Tm .one V} {f : Tm (.prod V E) V} 
     {g : Tm (.prod W E) W} {T : Tm V W} (ρ : Val) (he : (Tm.comp e T).den ρ = e'.den ρ)
     (hf : (Tm.comp f T).den ρ = (Tm.comp (Tm.pair (.comp .outl T) (.comp .outr .id)) g).den ρ) :
     (Tm.comp (Tm.fold (Tm.ran e) f) T).den ρ = (Tm.fold (Tm.ran e') g).den ρ := by
-  have he' : e.den ρ ∘r T.den ρ = e'.den ρ := he
-  have hf' : f.den ρ ∘r T.den ρ = rprodMap (T.den ρ) (𝟙 _) ∘r g.den ρ := by
-    have h : f.den ρ ∘r T.den ρ = (Tm.pair (.comp .outl T) (.comp .outr .id)).den ρ ∘r g.den ρ := hf
+  have he' : e.den ρ ≫ T.den ρ = e'.den ρ := he
+  have hf' : f.den ρ ≫ T.den ρ = rprodMap (T.den ρ) (𝟙 _) ≫ g.den ρ := by
+    have h : f.den ρ ≫ T.den ρ = (Tm.pair (.comp .outl T) (.comp .outr .id)).den ρ ≫ g.den ρ := hf
     rw [pairComp_den] at h; exact h
-  show foldDen ((Tm.ran e).den ρ) (f.den ρ) ∘r T.den ρ = foldDen ((Tm.ran e').den ρ) (g.den ρ)
+  show foldDen ((Tm.ran e).den ρ) (f.den ρ) ≫ T.den ρ = foldDen ((Tm.ran e').den ρ) (g.den ρ)
   rw [fold_eq_hylo, fold_eq_hylo]
   refine hyloFusion (foldF E).relator (foldC E) _ _ (T.den ρ) ?_ (foldF E).mem
     (fun R S s h t => (foldF E).mapDen_local R S s h t) (foldWf E)

@@ -18,23 +18,23 @@ open Rel.Core.Rel hiding inl inr junc
 theorem toShape_rel {X Y B : Obj} (S : _root_.Rel (Obj.El X) (Obj.El (.arr Y))) (P : _root_.Rel (Obj.El (.arr Y)) (Obj.El B))
     (E : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
     (hS : ∀ a, ∃ ys, lamDen S a ys) (hP : ∀ a, ∃ ys, lamDen P a ys)
-    (hT : ∀ a, ∃ ys, lamDen (S ∘r lamDen P) a ys)
-    (hE : ((lamDen S ∘r lamDen (memDen ∘r lamDen P)) ∘r lamDen (memDen ∘r memDen)) ∘r E =
-      ((lamDen S ∘r lamDen (memDen ∘r lamDen P)) ∘r lamDen (memDen ∘r E)) ∘r E) :
-    lamDen (S ∘r P) ∘r E = lamDen S ∘r lamDen (memDen ∘r (lamDen P ∘r E)) ∘r E := by
+    (hT : ∀ a, ∃ ys, lamDen (S ≫ lamDen P) a ys)
+    (hE : ((lamDen S ≫ lamDen (memDen ≫ lamDen P)) ≫ lamDen (memDen ≫ memDen)) ≫ E =
+      ((lamDen S ≫ lamDen (memDen ≫ lamDen P)) ≫ lamDen (memDen ≫ E)) ≫ E) :
+    lamDen (S ≫ P) ≫ E = lamDen S ≫ lamDen (memDen ≫ (lamDen P ≫ E)) ≫ E := by
   have e1 := lamDen_comp_lam_mem S (lamDen P) hS
-  have e2 : lamDen (S ∘r P) = (lamDen S ∘r lamDen (memDen ∘r lamDen P)) ∘r lamDen (memDen ∘r memDen) := by
+  have e2 : lamDen (S ≫ P) = (lamDen S ≫ lamDen (memDen ≫ lamDen P)) ≫ lamDen (memDen ≫ memDen) := by
     rw [← lamDen_comp_lam_mem S P hS, Relation.comp_assoc]
-    exact congrArg (lamDen S ∘r ·) (EDen_union P hP)
-  have e3 := lamDen_comp_lam_mem (S ∘r lamDen P) E hT
-  have e4 := lamDen_comp_lam_mem S (lamDen P ∘r E) hS
+    exact congrArg (lamDen S ≫ ·) (EDen_union P hP)
+  have e3 := lamDen_comp_lam_mem (S ≫ lamDen P) E hT
+  have e4 := lamDen_comp_lam_mem S (lamDen P ≫ E) hS
   rw [e2, hE, e1, e3, ← Relation.comp_assoc, e4]
   simp only [Relation.comp_assoc]
 
 /-- `Λ(suffix Λ(P))` has an array at every list of a flat object `B`, `P` having a value array at every list. -/
 theorem lamSuffixLam_total {B C : Obj} (hC : C.flat = true)
     (P : _root_.Rel (Obj.El (.arr B)) (Obj.El C)) (hP : ∀ a, ∃ ys, lamDen P a ys) (xs : List B.El) :
-    ∃ ys, lamDen (A := .arr B) (B := .arr C) (splitDen false B.El ∘r lamDen P) xs ys := by
+    ∃ ys, lamDen (A := .arr B) (B := .arr C) (splitDen false B.El ≫ lamDen P) xs ys := by
   classical
   refine lamDen_total (A := .arr B) (B := .arr C) _ xs
     (((List.range (xs.length + 1)).map xs.drop).map fun s => Classical.choose (hP s)) (fun b ⟨s, hs, hb⟩ => ?_)
@@ -72,9 +72,9 @@ theorem Tm.toShape_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wid
   simp only [Tm.den, Prim.den_suffix, Prim.den_prefix] at hE ⊢
   let Sf : _root_.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen false (Obj.atom .i64).El
   let Sp : _root_.Rel (Obj.El (.arr (.atom .i64))) (Obj.El (.arr (.atom .i64))) := splitDen true (Obj.atom .i64).El
-  have hP : ∀ a, ∃ ys, lamDen (Sp ∘r Tm.den ρ (Tm.sumTm T (Tm.uni U))) a ys :=
+  have hP : ∀ a, ∃ ys, lamDen (Sp ≫ Tm.den ρ (Tm.sumTm T (Tm.uni U))) a ys :=
     fun a => lamDen_of_flat (B := .atom .i64) rfl _ a
-  have key := toShape_rel Sf (Sp ∘r Tm.den ρ (Tm.sumTm T (Tm.uni U))) (Tm.den ρ EST)
+  have key := toShape_rel Sf (Sp ≫ Tm.den ρ (Tm.sumTm T (Tm.uni U))) (Tm.den ρ EST)
     (lamSuffix_total (B := .atom .i64) rfl) hP
     (lamSuffixLam_total (B := .atom .i64) (C := .atom .i64) rfl _ hP) hE
   simp only [Relation.comp_assoc] at key ⊢

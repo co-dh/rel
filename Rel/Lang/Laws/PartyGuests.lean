@@ -138,7 +138,7 @@ section Greedy
 
 /-- `R(r)° = cost(r) ≥ cost(r)°` at the costs of `N`. -/
 def QC (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _root_.Rel (List Int64) (List Int64) :=
-  Cost r uN ∘r (GE.ge : _root_.Rel Int64 Int64) ∘r (Cost r uN)°
+  Cost r uN ≫ (GE.ge : _root_.Rel Int64 Int64) ≫ (Cost r uN)°
 
 /-- `est(R(r)°) = ∋° ∩ (∋° ⧹ (R(r)° ∪ 𝟙)°)`: a member of the list no other member outweighs. -/
 def estR (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : _root_.Rel (List (List Int64)) (List Int64) :=
@@ -147,7 +147,7 @@ def estR (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) : 
 /-- `Λ(choose) est(R(r)°)`: the better part of a fold pair. -/
 def PK (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) :
     _root_.Rel (Obj.El (.prod (.arr .long) (.arr .long))) (Obj.El (.arr .long)) :=
-  lamDen CH ∘r estR r uN
+  lamDen CH ≫ estR r uN
 
 /-- `⟨include, exclude₁(r)⟩`: exclude keeps the better part of each child's pair. -/
 abbrev SG (r : _root_.Rel (Obj.El .long) (Obj.El .long)) (uN : Int64 → Prop) := SX (PK r uN)
@@ -376,7 +376,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     Tm.forestHylo_den w _ _ ρ hk (fun X => by rw [Tm.tallyT_den N hN _, Val.bind_ne hk1])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
-  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ∘r (R.den ρ)° :=
+  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
     ((uniComp_den N ρ _ y y').1 (h1 y y'
@@ -535,7 +535,7 @@ theorem Tm.gfoldBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     Tm.forestHylo_den wg _ _ ρ hkg (fun X => by rw [Tm.partyX_den, Tm.pickT_den N hN, Val.bind_ne hkg1])
   have hcost : (Tm.comp (Tm.fmapT (Tm.var 1 : Tm .long .long)) (Tm.sumU N)).den ρ = Cost (ρ 1 .long .long) (InU N) :=
     Tm.costU_den N hN ρ _
-  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ∘r (R.den ρ)° :=
+  have hD : ∀ {A B : Obj} (R : Tm A B), (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° :=
     fun R => Prim.den_domRow _
   have hr : ∀ e y y', ρ 1 .long .long e y → ρ 1 .long .long e y' → y = y' := fun e y y' h h' =>
     ((uniComp_den N ρ _ y y').1 (h1 y y'

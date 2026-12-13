@@ -19,7 +19,7 @@ theorem Tm.lam_fusion_den {A B D : Obj} {f : Tm D A} {R : Tm A B} (ρ : Val)
   have ef := Tm.entire_of_dom hf
   have sf := fun_of_simple hs
   simp only [Tm.den]
-  have key : ∀ a c, f.den ρ a c → ∀ b, (f.den ρ ∘r R.den ρ) a b ↔ R.den ρ c b := fun a c hc b =>
+  have key : ∀ a c, f.den ρ a c → ∀ b, (f.den ρ ≫ R.den ρ) a b ↔ R.den ρ c b := fun a c hc b =>
     ⟨fun ⟨c', hc', hr⟩ => (sf hc' hc) ▸ hr, fun hr => ⟨c, hc, hr⟩⟩
   refine Core.Rel.ext fun a ys => ⟨fun h => ?_, fun ⟨c, hc, hl⟩ => ?_⟩
   · obtain ⟨c, hc⟩ := ef a

@@ -60,7 +60,7 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     {m : Tm (F.app fun _ => S) (F'.app fun _ => S)} {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
     (c : Tm.CMap S F F' m n) (ρ : Val) : ∀ (y : F.El S.El) (v : F'.El S.El),
     m.den ρ (F.toEl y) (F'.toEl v) ↔
-      ((graph (PF.shOf F))° ∘r n.den ρ ∘r graph (PF.shOf F')) (F.split y).1 (F'.split v).1 ∧
+      ((graph (PF.shOf F))° ≫ n.den ρ ≫ graph (PF.shOf F')) (F.split y).1 (F'.split v).1 ∧
         (F.split y).2 = (F'.split v).2 := by
   induction c with
   | one h =>

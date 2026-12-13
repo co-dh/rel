@@ -147,7 +147,7 @@ theorem Tm.foldIDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     exact ⟨fun ⟨_, _, _, h⟩ => h, fun h => ⟨_, ⟨0, by simp [USize.toNat_ofNat]⟩, rfl, h⟩⟩
 @[rel_unfold Rel.Programs.prelude.dom]
 theorem Tm.domDef_row {r : Prim} (hr : r = domRow) {A B : Obj} (R : _root_.Rel A.El B.El) :
-    Prim.den r A A [⟨A, B, R⟩] = rpair (𝟙 A.El) R ∘r graph Prod.fst := by
+    Prim.den r A A [⟨A, B, R⟩] = rpair (𝟙 A.El) R ≫ graph Prod.fst := by
   subst r
   rw [Prim.den_domRow]
   apply Core.Rel.ext
@@ -175,7 +175,7 @@ theorem Tm.ranDef_row {r : Prim} (hr : r = ranRow) {A B : Obj} (R : _root_.Rel A
 
 @[rel_unfold Rel.Programs.prelude.pull]
 theorem Tm.pullDef_row {r : Prim} (hr : r = pullRow) {A B : Obj} (f : _root_.Rel A.El B.El) (Q : _root_.Rel B.El B.El) :
-    Prim.den r A A [⟨A, B, f⟩, ⟨B, B, Q⟩] = Prim.den domRow A A [⟨A, B, f ∘r Q⟩] := by
+    Prim.den r A A [⟨A, B, f⟩, ⟨B, B, Q⟩] = Prim.den domRow A A [⟨A, B, f ≫ Q⟩] := by
   subst r
   rw [Prim.den_pullRow, Prim.den_domRow]
 
@@ -444,13 +444,13 @@ open Rel.Core.Rel in
 @[rel_unfold Rel.Programs.prelude.est]
 theorem Tm.estUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
     Prim.den estRow B.arr B [⟨.prod B B, .prod B B,
-      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩]⟩] =
+      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩]⟩] =
       (rel_body% (Rel.Programs.prelude.est.body.instObj [.general] [B])).den
         (Val.empty.bind 1 (A := B) (B := B) Q) := by
   subst d
   let ρ := Val.empty.bind 1 (A := B) (B := B) Q
   have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
-      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩] := by
+      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩] := by
     simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
   rw [← h]
   exact (Tm.estDef_den [.general] [B] ρ rfl).symm
@@ -459,13 +459,13 @@ open Rel.Core.Rel in
 @[rel_unfold Rel.Programs.prelude.front]
 theorem Tm.frontUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
     Prim.den frontRow B.arr B.arr [⟨.prod B B, .prod B B,
-      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩]⟩] =
+      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩]⟩] =
       (rel_body% (Rel.Programs.prelude.front.body.instObj [.general] [B])).den
         (Val.empty.bind 1 (A := B) (B := B) Q) := by
   subst d
   let ρ := Val.empty.bind 1 (A := B) (B := B) Q
   have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
-      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩] := by
+      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩] := by
     simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
   rw [← h]
   exact Core.Rel.ext fun x y => (Tm.frontDef_den [.general] [B] ρ rfl x y).symm

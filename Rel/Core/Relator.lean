@@ -22,50 +22,50 @@ open scoped Rel.Core.Rel
 
 /-- `R × S` written as the pair `⟨π₁R, π₂S⟩`, as a product relator elaborates: its converse is `⟨π₁R°, π₂S°⟩`. -/
 theorem Rel.rpair_proj_recip {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
-    (Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph Prod.snd ∘r S))° =
-      Rel.rpair (Rel.graph Prod.fst ∘r R°) (Rel.graph Prod.snd ∘r S°) :=
+    (Rel.rpair (Rel.graph Prod.fst ≫ R) (Rel.graph Prod.snd ≫ S))° =
+      Rel.rpair (Rel.graph Prod.fst ≫ R°) (Rel.graph Prod.snd ≫ S°) :=
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩,
     fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨⟨_, rfl, h1 ▸ r⟩, _, rfl, h2 ▸ s⟩⟩
 
 /-- `rpair_proj_recip` at a side already read as `𝟙` (`π₁ 𝟙` is `π₁`; a simp drops it before `°` meets the pair):
     `(𝟙×S)°` is `𝟙×S°`. -/
 theorem Rel.rpair_fst_recip {α β δ : Type} (S : Rel β δ) :
-    (Rel.rpair (Rel.graph (Prod.fst : α × β → α)) (Rel.graph Prod.snd ∘r S))° =
-      Rel.rpair (Rel.graph Prod.fst) (Rel.graph Prod.snd ∘r S°) := by
+    (Rel.rpair (Rel.graph (Prod.fst : α × β → α)) (Rel.graph Prod.snd ≫ S))° =
+      Rel.rpair (Rel.graph Prod.fst) (Rel.graph Prod.snd ≫ S°) := by
   simpa [Relation.comp_eq, show ((@Eq α)° : Rel α α) = Eq from funext fun _ => funext fun _ => propext eq_comm]
     using Rel.rpair_proj_recip (@Eq α) S
 
 /-- `(R×𝟙)°` is `R°×𝟙`, as `rpair_fst_recip`. -/
 theorem Rel.rpair_snd_recip {α β γ : Type} (R : Rel α γ) :
-    (Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph (Prod.snd : α × β → β)))° =
-      Rel.rpair (Rel.graph Prod.fst ∘r R°) (Rel.graph Prod.snd) := by
+    (Rel.rpair (Rel.graph Prod.fst ≫ R) (Rel.graph (Prod.snd : α × β → β)))° =
+      Rel.rpair (Rel.graph Prod.fst ≫ R°) (Rel.graph Prod.snd) := by
   simpa [Relation.comp_eq, show ((@Eq β)° : Rel β β) = Eq from funext fun _ => funext fun _ => propext eq_comm]
     using Rel.rpair_proj_recip R (@Eq β)
 
 /-- `⟨π₁R, π₂S⟩ = R×S`: the product relator as a program names it, not as it elaborates (`Embed.foldSet`). -/
 @[relator_fold] theorem Rel.rpair_comp_eq_rprodMap {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
-    Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph Prod.snd ∘r S) = Rel.rprodMap R S :=
+    Rel.rpair (Rel.graph Prod.fst ≫ R) (Rel.graph Prod.snd ≫ S) = Rel.rprodMap R S :=
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨h1 ▸ r, h2 ▸ s⟩, fun ⟨r, s⟩ => ⟨⟨_, rfl, r⟩, _, rfl, s⟩⟩
 
 /-- `⟨π₁, π₂S⟩ = 𝟙×S`: `rpair_comp_eq_rprodMap` at a side already read as `𝟙` (`π₁ 𝟙` is `π₁`). -/
 @[relator_fold] theorem Rel.rpair_fst_eq_rprodMap {α β δ : Type} (S : Rel β δ) :
-    Rel.rpair (Rel.graph (Prod.fst : α × β → α)) (Rel.graph Prod.snd ∘r S) = Rel.rprodMap (@Eq α) S :=
+    Rel.rpair (Rel.graph (Prod.fst : α × β → α)) (Rel.graph Prod.snd ≫ S) = Rel.rprodMap (@Eq α) S :=
   Rel.ext fun _ _ => ⟨fun ⟨h1, _, h2, s⟩ => ⟨h1.symm, h2 ▸ s⟩, fun ⟨h1, s⟩ => ⟨h1.symm, _, rfl, s⟩⟩
 
 /-- `⟨π₁R, π₂⟩ = R×𝟙`, as `rpair_fst_eq_rprodMap`. -/
 @[relator_fold] theorem Rel.rpair_snd_eq_rprodMap {α β γ : Type} (R : Rel α γ) :
-    Rel.rpair (Rel.graph Prod.fst ∘r R) (Rel.graph (Prod.snd : α × β → β)) = Rel.rprodMap R (@Eq β) :=
+    Rel.rpair (Rel.graph Prod.fst ≫ R) (Rel.graph (Prod.snd : α × β → β)) = Rel.rprodMap R (@Eq β) :=
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, h2⟩ => ⟨h1 ▸ r, h2.symm⟩, fun ⟨r, h2⟩ => ⟨⟨_, rfl, r⟩, h2.symm⟩⟩
 
 /-- `[R inl, S inr]`, the sum map as a program spells it (`Rel.Prog.sumRelator`), is `Sum.LiftRel R S`. -/
 @[relator_fold] theorem Rel.junc_inl_inr_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
-    Rel.junc (R ∘r Rel.inl) (S ∘r Rel.inr) = Sum.LiftRel R S :=
+    Rel.junc (R ≫ Rel.inl) (S ≫ Rel.inr) = Sum.LiftRel R S :=
   Rel.ext fun x y => by cases x <;> cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph]
 
 /-- `inl° R inl ∪ inr° S inr = R+S`: `junc_inl_inr_eq_liftRel` with `junc` unfolded, as a program's `⊕` elaborates and
     `rel_fin` reads it, so both spellings normalise to `Sum.LiftRel`. -/
 theorem Rel.inl_inr_union_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
-    ((Rel.inl : Rel α (α ⊕ β))° ∘r (R ∘r Rel.inl)) ⊔ ((Rel.inr : Rel β (α ⊕ β))° ∘r (S ∘r Rel.inr)) = Sum.LiftRel R S :=
+    ((Rel.inl : Rel α (α ⊕ β))° ≫ (R ≫ Rel.inl)) ⊔ ((Rel.inr : Rel β (α ⊕ β))° ≫ (S ≫ Rel.inr)) = Sum.LiftRel R S :=
   Rel.junc_inl_inr_eq_liftRel R S
 
 /-! ### Relators -/
@@ -88,7 +88,7 @@ attribute [gcongr] MonoRelator.map_mono
     `R ≤ S ⟹ F(R) ≤ F(S)` and `F(R°) = F(R)°`; over objects `O` read by `El` as `MonoRelator`. -/
 structure Relator {O : Type u} (El : O → Type := by exact fun x => x) extends MonoRelator El where
   map_id : ∀ α, map (@Eq (El α)) = @Eq (El (F α))
-  map_comp : ∀ {α β γ : O} (R : Rel (El α) (El β)) (S : Rel (El β) (El γ)), map R ∘r map S = map (R ∘r S)
+  map_comp : ∀ {α β γ : O} (R : Rel (El α) (El β)) (S : Rel (El β) (El γ)), map R ≫ map S = map (R ≫ S)
   map_recip : ∀ {α β : O} (R : Rel (El α) (El β)), map R° = (map R)°
 
 namespace Relator
@@ -132,7 +132,7 @@ structure BiRelator {O : Type u} (El : O → Type := by exact fun x => x) where
     map R S ≤ map R' S'
   map_id : ∀ α γ, map (@Eq (El α)) (@Eq (El γ)) = @Eq (El (F α γ))
   map_comp : ∀ {α β γ α' β' γ' : O} (R : Rel (El α) (El β)) (S : Rel (El β) (El γ)) (R' : Rel (El α') (El β'))
-    (S' : Rel (El β') (El γ')), map R R' ∘r map S S' = map (R ∘r S) (R' ∘r S')
+    (S' : Rel (El β') (El γ')), map R R' ≫ map S S' = map (R ≫ S) (R' ≫ S')
   map_recip : ∀ {α β γ δ : O} (R : Rel (El α) (El β)) (S : Rel (El γ) (El δ)), map R° S° = (map R S)°
 
 attribute [gcongr] BiRelator.map_mono

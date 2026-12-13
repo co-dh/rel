@@ -15,12 +15,12 @@ variable {A B C : Obj}
 
 /-- The Egli-Milner relator on finite sets. -/
 def pDen (S : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.set A)) (Obj.El (.set B)) :=
-  Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r S) (elemsDen ∘r memDen) ⊓
-    (Core.Rel.rdiv ((elemsDen ∘r memDen) ∘r S°) (elemsDen ∘r memDen))°
+  Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S) (elemsDen ≫ memDen) ⊓
+    (Core.Rel.rdiv ((elemsDen ≫ memDen) ≫ S°) (elemsDen ≫ memDen))°
 
 theorem pDen_iff (S : _root_.Rel (Obj.El A) (Obj.El B)) (xs ys) :
     pDen S xs ys ↔ (∀ c ∈ ys.1, ∃ a ∈ xs.1, S a c) ∧ ∀ a ∈ xs.1, ∃ c ∈ ys.1, S a c := by
-  simp only [pDen, Core.Rel.inter_apply, Core.Rel.recip_apply, Core.Rel.rdiv_apply, Core.Rel.comp_apply (elemsDen ∘r memDen),
+  simp only [pDen, Core.Rel.inter_apply, Core.Rel.recip_apply, Core.Rel.rdiv_apply, Core.Rel.comp_apply (elemsDen ≫ memDen),
     elemsDen_memDen xs, elemsDen_memDen ys]
 
 def Tm.setMem (A : Obj) : Tm (.set A) A := .comp (.prim elemsRow) .mem
@@ -71,7 +71,7 @@ theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
   Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Relation.eq_comp]) S
 
 theorem pDen_comp (R : _root_.Rel (Obj.El A) (Obj.El B)) (S : _root_.Rel (Obj.El B) (Obj.El C)) :
-    pDen (R ∘r S) = pDen R ∘r pDen S := by
+    pDen (R ≫ S) = pDen R ≫ pDen S := by
   classical
   funext xs zs
   apply propext
@@ -177,14 +177,14 @@ theorem Tm.toSet_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
 /-- `Λ(R)` at the set object, `lam R ≫ setify`, read on the term before `Tm.den` unfolds; `lamDen_setifyRow_assoc`
     reads it where a hole's context re-brackets the chain `lam R ≫ (setify ≫ …)`. Each alone leaves programs red. -/
 theorem Tm.lam_setify_den {d : Prim} (hd : d = setifyRow) (ρ : Val) (R : Tm A B) :
-    (Tm.comp R.lam (.prim d)).den ρ = lamDen (R.den ρ) ∘r elemsDen° := by
+    (Tm.comp R.lam (.prim d)).den ρ = lamDen (R.den ρ) ≫ elemsDen° := by
   subst hd; simp only [Tm.den, Prim.den_setify]; exact lamDen_setify _
 
 /-- `Λ(R)` at the set object, elaborated `lam R ≫ setify`, is Hom's `Λ R` = `lamDen R ≫ elems°` (`lamDen_setify`); `d` is
     the row as `toExpr` rebuilds it, as in `Prim.den_domRow_id`. Stated on relations, for `denRules`. -/
 theorem lamDen_setifyRow {d : Prim} (hd : d = setifyRow) (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     @Relation.Comp (no_index A.El) (no_index (Obj.arr B).El) (no_index (Obj.set B).El) (lamDen T) (d.den (.arr B) (.set B) []) =
-      lamDen T ∘r elemsDen° := by
+      lamDen T ≫ elemsDen° := by
   subst hd; rw [Prim.den_setify]; exact lamDen_setify T
 
 /-- `lamDen_setifyRow` inside a chain: `denRules` nests every chain rightward (`comp_assoc`), so a step that brackets
@@ -192,7 +192,7 @@ theorem lamDen_setifyRow {d : Prim} (hd : d = setifyRow) (T : _root_.Rel (Obj.El
 theorem lamDen_setifyRow_assoc {d : Prim} (hd : d = setifyRow) (T : _root_.Rel (Obj.El A) (Obj.El B)) {γ : Type}
     (X : _root_.Rel (Obj.set B).El γ) :
     @Relation.Comp (no_index A.El) (no_index (Obj.arr B).El) γ (lamDen T)
-      (@Relation.Comp _ (no_index (Obj.set B).El) _ (d.den (.arr B) (.set B) []) X) = lamDen T ∘r (elemsDen° ∘r X) := by
+      (@Relation.Comp _ (no_index (Obj.set B).El) _ (d.den (.arr B) (.set B) []) X) = lamDen T ≫ (elemsDen° ≫ X) := by
   rw [← Relation.comp_assoc, lamDen_setifyRow hd, Relation.comp_assoc]
 /-- `dom(Λ(R))` is one whether `Λ(R)` gives the set or its ascending list (`lamDen_iff`): what lets a premise
     `dom(Λ(R)) = 𝟙`, now on the set, discharge a list argument. -/
@@ -265,9 +265,9 @@ theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : 
 
 /-- `dom(Λ(T)) = 𝟙`, `Λ` into sets and `dom` spelt `⟨𝟙, −⟩π₁`, holds exactly when every image of `T` lies in a list. -/
 theorem lamSet_dom {X Y : Obj} (T : _root_.Rel X.El Y.El) :
-    rpair (𝟙 _) (lamDen T ∘r elemsDen°) ∘r graph Prod.fst = 𝟙 X.El ↔ ∀ x, ∃ l : List Y.El, ∀ y, T x y → y ∈ l := by
+    rpair (𝟙 _) (lamDen T ≫ elemsDen°) ≫ graph Prod.fst = 𝟙 X.El ↔ ∀ x, ∃ l : List Y.El, ∀ y, T x y → y ∈ l := by
   refine ⟨fun h x => ?_, fun hb => Core.Rel.ext fun x x' => ⟨fun ⟨_, ⟨h1, _⟩, h2⟩ => h1.trans h2.symm, fun e => ?_⟩⟩
-  · obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : (rpair (𝟙 _) (lamDen T ∘r elemsDen°) ∘r graph Prod.fst) x x := by rw [h]
+  · obtain ⟨⟨_, s⟩, ⟨_, hs⟩, _⟩ : (rpair (𝟙 _) (lamDen T ≫ elemsDen°) ≫ graph Prod.fst) x x := by rw [h]
     exact ⟨s.1, fun y hy => ((lamSet_iff T x s).1 hs y).2 hy⟩
   · obtain ⟨l, hl⟩ := hb x
     obtain ⟨ys, hy⟩ := lamDen_total T x l hl fun b c _ _ => Obj.key_inj _ b c
@@ -320,7 +320,7 @@ theorem Tm.setPMap_den {f : Tm A B} (ρ : Val)
   apply Core.Rel.ext
   intro s t
   rw [Tm.setImage_iff]
-  have h : (elemsDen ∘r EDen (f.den ρ) ∘r elemsDen°) s t ↔ EDen (f.den ρ) s.1 t.1 :=
+  have h : (elemsDen ≫ EDen (f.den ρ) ≫ elemsDen°) s t ↔ EDen (f.den ρ) s.1 t.1 :=
     ⟨fun ⟨_, e, _, h, e'⟩ => by cases e; cases e'; exact h, fun h => ⟨_, rfl, _, h, rfl⟩⟩
   exact h.trans ((EDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted t)))
 

@@ -182,7 +182,7 @@ theorem loopDen_foldl {X Y : Obj} {T : _root_.Rel (Obj.El (.prod X Y)) (Obj.El X
 theorem loopNil_foldl {Z W C Y : Obj} {T : _root_.Rel (Obj.El (.prod (.prod W (.arr C)) Y)) (Obj.El (.prod W (.arr C)))}
     {f : W.El × List C.El → Y.El → W.El × List C.El} (hT : ∀ s y w, T (s, y) w ↔ w = f s y)
     (g : Z.El → W.El) (h : Z.El → List Y.El) (z : Z.El) (l : List C.El) :
-    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph g) nilDen) (Core.Rel.graph h) ∘r loopDen T) ∘r
+    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph g) nilDen) (Core.Rel.graph h) ≫ loopDen T) ≫
       Core.Rel.graph Prod.snd) z l ↔ l = ((h z).foldl f (g z, [])).2 := by
   constructor
   · rintro ⟨b, ⟨⟨⟨u, v⟩, ys⟩, ⟨⟨rfl, rfl⟩, rfl⟩, hX⟩, rfl⟩
@@ -195,7 +195,7 @@ theorem cprDen_iff {A B : Obj}
     {T : _root_.Rel (Obj.El (.prod (.prod A (.arr (.prod A B))) B)) (Obj.El (.prod A (.arr (.prod A B))))}
     (hT : ∀ s y w, T (s, y) w ↔ w = (s.1, s.2 ++ [(s.1, y)])) (a : A.El) (ys : List B.El)
     (l : List (Obj.prod A B).El) :
-    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph Prod.fst) (nilDen (A := .prod A (.arr B)) (B := .prod A B))) (Core.Rel.graph Prod.snd) ∘r loopDen T) ∘r
+    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph Prod.fst) (nilDen (A := .prod A (.arr B)) (B := .prod A B))) (Core.Rel.graph Prod.snd) ≫ loopDen T) ≫
       Core.Rel.graph Prod.snd) (a, ys) l ↔ l = ys.map fun b => (a, b) := by
   have hf : ∀ (acc : List (A.prod B).El) (zs : List B.El),
       zs.foldl (fun s y => (s.1, s.2 ++ [(s.1, y)])) (a, acc) = (a, acc ++ zs.map fun b => (a, b)) := by
@@ -212,7 +212,7 @@ theorem cplDen_iff {A B : Obj}
     {T : _root_.Rel (Obj.El (.prod (.prod B (.arr (.prod A B))) A)) (Obj.El (.prod B (.arr (.prod A B))))}
     (hT : ∀ s y w, T (s, y) w ↔ w = (s.1, s.2 ++ [(y, s.1)])) (xs : List A.El) (b : B.El)
     (l : List (Obj.prod A B).El) :
-    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph Prod.snd) (nilDen (A := .prod (.arr A) B) (B := .prod A B))) (Core.Rel.graph Prod.fst) ∘r loopDen T) ∘r
+    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph Prod.snd) (nilDen (A := .prod (.arr A) B) (B := .prod A B))) (Core.Rel.graph Prod.fst) ≫ loopDen T) ≫
       Core.Rel.graph Prod.snd) (xs, b) l ↔ l = xs.map fun a => (a, b) := by
   have hf : ∀ (acc : List (A.prod B).El) (zs : List A.El),
       zs.foldl (fun s y => (s.1, s.2 ++ [(y, s.1)])) (b, acc) = (b, acc ++ zs.map fun a => (a, b)) := by
@@ -229,7 +229,7 @@ theorem cppDen_iff {A B : Obj}
     {T : _root_.Rel (Obj.El (.prod (.prod (.arr B) (.arr (.prod A B))) A)) (Obj.El (.prod (.arr B) (.arr (.prod A B))))}
     (hT : ∀ s y w, T (s, y) w ↔ w = (s.1, s.2 ++ s.1.map fun b => (y, b))) (xs : List A.El) (ys : List B.El)
     (l : List (Obj.prod A B).El) :
-    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph Prod.snd) (nilDen (A := .prod (.arr A) (.arr B)) (B := .prod A B))) (Core.Rel.graph Prod.fst) ∘r loopDen T) ∘r
+    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph Prod.snd) (nilDen (A := .prod (.arr A) (.arr B)) (B := .prod A B))) (Core.Rel.graph Prod.fst) ≫ loopDen T) ≫
       Core.Rel.graph Prod.snd) (xs, ys) l ↔ l = xs.flatMap fun a => ys.map fun b => (a, b) := by
   have hf : ∀ (acc : List (A.prod B).El) (zs : List A.El),
       zs.foldl (fun s y => (s.1, s.2 ++ s.1.map fun b => (y, b))) (ys, acc) =
@@ -267,10 +267,10 @@ theorem Tm.cprTm_iff {A B : Obj} (ρ : Val) (a : A.El) (ys : List B.El) (l : Lis
 /-- **`cpr setify = (𝟙×setify) 𝟙×∋%∋`** at `Λ(∋)`, for any `K` that pairs `a` with each element (`cprDen_iff`). -/
 theorem setifyCprList {A B : Obj} {K : _root_.Rel (Obj.El (.prod A (.arr B))) (Obj.El (.arr (.prod A B)))}
     (hK : ∀ a ys l, K (a, ys) l ↔ l = ys.map fun b => (a, b)) :
-    K ∘r lamDen (memDen (A := .prod A B)) =
-      Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r lamDen (memDen (A := B))) ∘r
+    K ≫ lamDen (memDen (A := .prod A B)) =
+      Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ lamDen (memDen (A := B))) ≫
         lamDen (A := .prod A (.arr B)) (B := .prod A B)
-          (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ∘r memDen (A := B))) := by
+          (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ memDen (A := B))) := by
   refine Core.Rel.ext fun ⟨a, ys⟩ s => ?_
   refine (exists_congr fun l => and_congr_left' (hK a ys l)).trans ?_
   simp only [exists_eq_left]
@@ -355,10 +355,10 @@ theorem Tm.setifyCprList_den {A B : Obj} (ρ : Val) :
 /-- **`cpl setify = (setify×𝟙) ∋×𝟙%∋`** at `Λ(∋)`, for any `K` that pairs each element with `b` (`cplDen_iff`). -/
 theorem setifyCplList {A B : Obj} {K : _root_.Rel (Obj.El (.prod (.arr A) B)) (Obj.El (.arr (.prod A B)))}
     (hK : ∀ xs b l, K (xs, b) l ↔ l = xs.map fun a => (a, b)) :
-    K ∘r lamDen (memDen (A := .prod A B)) =
-      Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r lamDen (memDen (A := A))) (Core.Rel.graph Prod.snd) ∘r
+    K ≫ lamDen (memDen (A := .prod A B)) =
+      Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ lamDen (memDen (A := A))) (Core.Rel.graph Prod.snd) ≫
         lamDen (A := .prod (.arr A) B) (B := .prod A B)
-          (Core.Rel.rpair (Core.Rel.graph Prod.fst ∘r memDen (A := A)) (Core.Rel.graph Prod.snd)) := by
+          (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ memDen (A := A)) (Core.Rel.graph Prod.snd)) := by
   refine Core.Rel.ext fun ⟨xs, b⟩ s => ?_
   refine (exists_congr fun l => and_congr_left' (hK xs b l)).trans ?_
   simp only [exists_eq_left]
@@ -498,7 +498,7 @@ theorem Tm.subseqCata_den {B : Obj} {t' : Tm (.arr B) (.arr B)}
 
 /-- `Λ(graph f ≫ G) = graph f ≫ Λ(G)`: a map in front of a relation moves out of `Λ`. -/
 theorem lamDen_graph_comp {Y Y' C : Obj} (f : Y'.El → Y.El) (G : _root_.Rel Y.El C.El) :
-    lamDen (Core.Rel.graph f ∘r G) = Core.Rel.graph f ∘r lamDen G :=
+    lamDen (Core.Rel.graph f ≫ G) = Core.Rel.graph f ≫ lamDen G :=
   Core.Rel.ext fun y l => by
     simp only [lamDen_iff, Relation.Comp, Core.Rel.graph, exists_eq_left]
 
@@ -506,9 +506,9 @@ theorem lamDen_graph_comp {Y Y' C : Obj} (f : Y'.El → Y.El) (G : _root_.Rel Y.
     `K Λ(∋) elems° = P' Λ(G') elems°`. -/
 theorem setLamDen_transfer {X Y Y' C : Obj} {K : _root_.Rel X.El (Obj.El (.arr C))} {P : _root_.Rel X.El Y.El}
     {G : _root_.Rel Y.El C.El} {P' : _root_.Rel X.El Y'.El} {G' : _root_.Rel Y'.El C.El} (f : Y'.El → Y.El)
-    (h : K ∘r lamDen (memDen (A := C)) = P ∘r lamDen G) (hP : P' ∘r Core.Rel.graph f = P)
-    (hG : G' = Core.Rel.graph f ∘r G) :
-    K ∘r (lamDen (memDen (A := C)) ∘r elemsDen°) = P' ∘r (lamDen G' ∘r elemsDen°) := by
+    (h : K ≫ lamDen (memDen (A := C)) = P ≫ lamDen G) (hP : P' ≫ Core.Rel.graph f = P)
+    (hG : G' = Core.Rel.graph f ≫ G) :
+    K ≫ (lamDen (memDen (A := C)) ≫ elemsDen°) = P' ≫ (lamDen G' ≫ elemsDen°) := by
   rw [← Relation.comp_assoc, h, hG, lamDen_graph_comp, ← hP]
   simp only [Relation.comp_assoc]
 
@@ -516,7 +516,7 @@ theorem setLamDen_transfer {X Y Y' C : Obj} {K : _root_.Rel X.El (Obj.El (.arr C
     `G' = graph f G` (`f` reads a set as its `elems`), `K Λ(∋) elems° = P' Λ(G') elems°`. -/
 theorem Tm.setLam_transfer {X Y Y' C : Obj} {K : Tm X (.arr C)} {P : Tm X Y} {G : Tm Y C} {P' : Tm X Y'}
     {G' : Tm Y' C} (ρ : Val) (f : Y'.El → Y.El) (h : (Tm.comp K (Tm.lam Tm.mem)).den ρ = (Tm.comp P G.lam).den ρ)
-    (hP : P'.den ρ ∘r Core.Rel.graph f = P.den ρ) (hG : G'.den ρ = Core.Rel.graph f ∘r G.den ρ) :
+    (hP : P'.den ρ ≫ Core.Rel.graph f = P.den ρ) (hG : G'.den ρ = Core.Rel.graph f ≫ G.den ρ) :
     (Tm.comp K (Tm.mem (B := C)).setLam).den ρ = (Tm.comp P' G'.setLam).den ρ := by
   simp only [Tm.setLam, Tm.toSet, Tm.den, lamDen_setifyRow rfl] at h ⊢
   exact setLamDen_transfer f h hP hG

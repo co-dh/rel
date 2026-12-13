@@ -13,10 +13,10 @@ open Rel.Core.Rel hiding inl inr junc
     `nilDen`, `×` is `rprodMap`, a pair `rpair`, and the rows `cat`, `snoc` mean `zs = p.1 ++ p.2`, `zs = p.1 ++ [p.2]`. -/
 abbrev permDen {B : Obj} : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B)) :=
   foldDen (E := B) nilDen
-    (rprodMap (graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)° (𝟙 _) ∘r
-      rpair (rpair (graph Prod.fst ∘r graph Prod.fst) (graph Prod.snd) ∘r
+    (rprodMap (graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)° (𝟙 _) ≫
+      rpair (rpair (graph Prod.fst ≫ graph Prod.fst) (graph Prod.snd) ≫
         graph fun p : Obj.El (.prod (.arr B) B) => p.1 ++ [p.2])
-        (graph Prod.fst ∘r graph Prod.snd) ∘r
+        (graph Prod.fst ≫ graph Prod.snd) ≫
       graph fun p : Obj.El (.prod (.arr B) (.arr B)) => p.1 ++ p.2)
 
 /-- `perm` relates an array to exactly its permutations: `add` inserts the new element at any position. -/
@@ -73,7 +73,7 @@ theorem Tm.permFold_den {B : Obj} (ρ : Val) :
 theorem Tm.permConv_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ : Val) :
     ((Tm.comp .id (Tm.fold (Tm.ran (Tm.closedNil B)) (Tm.permStep B))).conv).den ρ =
       (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ := by
-  change (𝟙 _ ∘r foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
+  change (𝟙 _ ≫ foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
   rw [Relation.eq_comp]
   change (foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° =
     foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Val.empty.bind k ((Tm.permStep B).den ρ)) k _ _)
@@ -84,7 +84,7 @@ theorem Tm.permConv_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ 
 theorem Tm.permCall_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ : Val) :
     (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ = permDen := by
   rw [← Tm.permConv_den]
-  change (𝟙 _ ∘r foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
+  change (𝟙 _ ≫ foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
   rw [Relation.eq_comp, Tm.permFold_den]
   exact permDen_conv
 
