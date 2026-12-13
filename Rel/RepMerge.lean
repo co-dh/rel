@@ -816,6 +816,41 @@ theorem Tab.pack_canonical {k v : Obj} {R R' : Tab k v} (h : R.pack = .ok R') (w
   intro i j hij
   rw [e i, e j]; exact hs _ _ hij
 
+/-- **`lamOf` of a canonical table denotes `lamDen`** (decision N: `Λ` of a term known canonical runs no `canon`):
+rows of one key `a` ascend in `B.lt` (`Obj.lt_prod`, `Obj.lt_irrefl`), so `lamOf_canon`'s cell is `lamDen`'s
+list (`pairwise_eq_of_mem`). -/
+theorem Tab.lamOf_den_of_canonical {A B : Obj} {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)}
+    (h : Tab.lamOf D r = .ok T) (wD : Vals.WF D) (wr : r.WF) (hs : r.Canonical) (a : A.El) (ys : List B.El) :
+    T.Holds a ys ↔ (∃ i, D.row i = a) ∧ Lang.lamDen r.Holds a ys := by
+  obtain ⟨U, hU, wU, hH⟩ := Tab.lamOf_canon h wD wr
+  rw [canon_holds hU wU, hH]
+  erw [Lang.lamDen_iff]
+  have hmem : ∀ L : List Nat, (∀ j, j ∈ L ↔ ∃ hj : j < r.n.toNat, r.key.row ⟨j, hj⟩ = a) → ∀ b,
+      b ∈ L.map (fun j => if hj : j < r.n.toNat then r.val.row ⟨j, hj⟩ else B.dflt) ↔ r.Holds a b := fun L hLm b => by
+    rw [List.mem_map]
+    constructor
+    · rintro ⟨j, hj, rfl⟩
+      obtain ⟨hj', e⟩ := (hLm j).1 hj
+      exact ⟨⟨j, hj'⟩, e, by simp [hj']⟩
+    · rintro ⟨j, e1, rfl⟩
+      exact ⟨j.1, (hLm j.1).2 ⟨j.2, e1⟩, by simp⟩
+  have hpw : ∀ L : List Nat, L.Pairwise (· < ·) → (∀ j, j ∈ L ↔ ∃ hj : j < r.n.toNat, r.key.row ⟨j, hj⟩ = a) →
+      (L.map fun j => if hj : j < r.n.toNat then r.val.row ⟨j, hj⟩ else B.dflt).Pairwise B.lt := fun L hLp hLm => by
+    rw [List.pairwise_map]
+    refine hLp.imp_of_mem fun {j j'} hj hj' hlt => ?_
+    obtain ⟨h1, e1⟩ := (hLm j).1 hj; obtain ⟨h2, e2⟩ := (hLm j').1 hj'
+    simp only [h1, h2, dite_true]
+    rcases (Obj.lt_prod A B _ _ _ _).1 (hs ⟨j, h1⟩ ⟨j', h2⟩ hlt) with hk | ⟨-, hv⟩
+    · rw [e1, e2] at hk; exact absurd hk (Obj.lt_irrefl A a)
+    · exact hv
+  constructor
+  · rintro ⟨hD, L, hLp, hLm, rfl⟩
+    exact ⟨hD, hpw L hLp hLm, hmem L hLm⟩
+  · rintro ⟨hD, hp, hm⟩
+    obtain ⟨L, hLp, hLm⟩ := exists_range_filter r.n.toNat fun j hj => r.key.row ⟨j, hj⟩ = a
+    exact ⟨hD, L, hLp, hLm, pairwise_eq_of_mem (fun x => Obj.lt_irrefl B x) (fun _ _ => List.lt_asymm) hp
+      (hpw L hLp hLm) fun b => by rw [hm, hmem L hLm]⟩
+
 /-- **`(X ∪ T, T − X)` by either path** (`Tab.unionDiffSel`): for a strictly ascending `X`, both tables `WF`, the
 answer holds `X ∪ T` and `T − X`, both `WF`, `X ∪ T` strictly ascending — `mergeDiff_holds` on the small-`T` branch,
 `unionDiff_ok` with `union_holds`, `rdiff_holds` and `canon_lt` on the other. -/
