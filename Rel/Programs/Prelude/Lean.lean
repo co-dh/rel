@@ -92,12 +92,15 @@ def nonEmpty : A.L ⟶ A.L := dom («at» 0)
 def «prefix» : A.L ⟶ A.L := cat° ≫ π₁
 /-- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y -/
 def suffix : A.L ⟶ A.L := cat° ≫ π₂
-/-- q's n#x: the first n, or for n < 0 the last −n; no image when |n| > length -/
-def take (N : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L :=
-  cat° ≫ dom (π₁ ≫ length N ≫ n°) ≫ π₁ ⊔ cat° ≫ dom (π₂ ≫ length N ≫ (⟨{((), 0)}, n⟩ ≫ minus)°) ≫ π₂
-/-- q's n_x: all but the first n, or for n < 0 all but the last −n -/
-def drop (N : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L :=
-  cat° ≫ dom (π₁ ≫ length N ≫ n°) ≫ π₂ ⊔ cat° ≫ dom (π₂ ≫ length N ≫ (⟨{((), 0)}, n⟩ ≫ minus)°) ≫ π₁
+/-- all but the first member; `[]` to `[]` -/
+def tail : A.L ⟶ A.L := cons° ≫ π₂ ⊔ (𝟙 - dom cons°)
+/-- Haskell's `drop n`: `tail` `n` times, a fold on `n` with the list as parameter (§8 row 6′); a negative `n` has no image -/
+def drop : Obj.long × A.L ⟶ A.L := ⦇π₂, π₁ ≫ tail⦈ₚ
+/-- Haskell's `take n`: `hylo(c, [nil, cons])`, `c` ending at `n = 0` or `[]` and else reading `(m + 1, x :: xs)` as
+    `(x, (m, xs))`; a negative `n` has no image (`nat` guards both branches) -/
+def take : Obj.long × A.L ⟶ A.L :=
+  hyloL (dom (π₁ ≫ nat) ≫ (dom (π₁ ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°) ⊔ dom (π₂ ≫ (nil : Obj.one ⟶ A.L)°)) ≫ ⊤ ≫ inl ⊔
+    ((succ nat)° × cons°) ≫ ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ ≫ inr) [nil, cons]
 /-- the prefixes of a list, shortest first -/
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
@@ -121,30 +124,30 @@ def filter (p : A ⟶ A) : A.L ⟶ A.L := ⦇nil, dom (π₂ ≫ p) ≫ snoc ⊔
 def takewhile (p : A ⟶ A) : A.L ⟶ A.L := ⦇nil, dom (π₁ ≫ p) ≫ cons ⊔ (𝟙 - dom (π₁ ≫ p)) ≫ nil⦈ʳ
 /-- B&dM thinning `⦇nil, bump(Q)⦈ʳ`, `h = (x, head ys)`: `x Q b` gives `x :: tail ys`; `b Q x` gives `ys`; neither, or
     `ys = []`, gives `x :: ys` -/
-def thinL (N : Obj.long ⟶ Obj.long) (Q : A ⟶ A) : A.L ⟶ A.L :=
+def thinL (Q : A ⟶ A) : A.L ⟶ A.L :=
   let h : A × A.L ⟶ A × A := ⟨π₁, π₂ ≫ «at» 0⟩
-  ⦇nil, dom (h ≫ cor Q) ≫ ⟨π₁, π₂ ≫ drop N {((), 1)}⟩ ≫ cons ⊔ dom (h ≫ ⟨π₂, π₁⟩ ≫ cor Q) ≫ π₂ ⊔
+  ⦇nil, dom (h ≫ cor Q) ≫ ⟨π₁, π₂ ≫ cons° ≫ π₂⟩ ≫ cons ⊔ dom (h ≫ ⟨π₂, π₁⟩ ≫ cor Q) ≫ π₂ ⊔
     ((𝟙 - dom (h ≫ cor Q)) - dom (h ≫ ⟨π₂, π₁⟩ ≫ cor Q)) ≫ cons⦈ʳ
 /-- q's where of the mask dom(p): the positions of the passing elements, ascending -/
 def positions (N : Obj.long ⟶ Obj.long) (p : A ⟶ A) : A.L ⟶ Obj.long.L :=
   let s : A.L ⟶ A.L := cat° ≫ dom (π₂ ≫ «at» 0 ≫ p) ≫ π₁
   (𝟙 - dom (s ≫ (𝟙 - dom (length N)))) ≫ Λ (s ≫ length N) ≫ elems
 /-- merge by a clocked loop: take the head `a` of the first when `a Q b` or the second is empty -/
-def merge (N : Obj.long ⟶ Obj.long) (Q : A ⟶ A) : A.L × A.L ⟶ A.L :=
+def merge (Q : A ⟶ A) : A.L × A.L ⟶ A.L :=
   let a : (A.L × A.L) × A.L ⟶ A := π₁ ≫ π₁ ≫ «at» 0
   let b : (A.L × A.L) × A.L ⟶ A := π₁ ≫ π₂ ≫ «at» 0
   let l := dom (⟨a, b⟩ ≫ cor Q) ⊔ (dom a - dom b)
-  ⟨⟨𝟙, nil⟩, cat⟩ ≫ loop (π₁ ≫ (l ≫ ⟨⟨π₁ ≫ π₁ ≫ drop N {((), 1)}, π₁ ≫ π₂⟩, ⟨π₂, a⟩ ≫ snoc⟩ ⊔
-    (𝟙 - l) ≫ ⟨⟨π₁ ≫ π₁, π₁ ≫ π₂ ≫ drop N {((), 1)}⟩, ⟨π₂, b⟩ ≫ snoc⟩)) ≫ π₂
+  ⟨⟨𝟙, nil⟩, cat⟩ ≫ loop (π₁ ≫ (l ≫ ⟨⟨π₁ ≫ π₁ ≫ cons° ≫ π₂, π₁ ≫ π₂⟩, ⟨π₂, a⟩ ≫ snoc⟩ ⊔
+    (𝟙 - l) ≫ ⟨⟨π₁ ≫ π₁, π₁ ≫ π₂ ≫ cons° ≫ π₂⟩, ⟨π₂, b⟩ ≫ snoc⟩)) ≫ π₂
 
 -- B&dM p.130 `perm ≜ ⦇nil, add⦈`: add puts the new element anywhere in the array so far. Its converse is
 -- itself, stated by the theorem `permConv` below, because `perm° = perm` cannot be derived.
 /-- B&dM p.130 -/
 def perm : A.L ⟶ A.L := ⦇nil, (cat° × 𝟙) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat⦈
 /-- every element is Q-related to each later one -/
-def ordered (N : Obj.long ⟶ Obj.long) (Q : A ⟶ A) : A.L ⟶ A.L :=
-  𝟙 - dom (tails ≫ ∋ ≫ ⟨«at» 0, drop N {((), 1)}⟩ ≫ (π₁ ≫ Qᶜ ⊓ π₂ ≫ ∋))
-def sort (N : Obj.long ⟶ Obj.long) (Q : A ⟶ A) : A.L ⟶ A.L := perm ≫ ordered N Q
+def ordered (Q : A ⟶ A) : A.L ⟶ A.L :=
+  𝟙 - dom (tails ≫ ∋ ≫ cons° ≫ (π₁ ≫ Qᶜ ⊓ π₂ ≫ ∋))
+def sort (Q : A ⟶ A) : A.L ⟶ A.L := perm ≫ ordered Q
 -- Laws of any relation; a map is `dom(f) = 𝟙` and `simple(f)`.
 
 /-- f relates each input to at most one output -/
