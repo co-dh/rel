@@ -90,8 +90,6 @@ import Rel.Programs.Aop.A10_4_Tex
 import Rel.Programs.Aop.A1_7_Pointfree
 import Rel.Programs.Aop.A2_6
 import Rel.Programs.Aop.A4_1
-import Rel.Programs.Aop.A4_2
-import Rel.Programs.Aop.A4_4
 import Rel.Programs.Aop.A4_5
 import Rel.Programs.Aop.A4_6
 import Rel.Programs.Aop.A5_1
