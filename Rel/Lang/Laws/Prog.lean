@@ -181,4 +181,25 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
 
 @[inherit_doc sumRelator] scoped[Rel.Prelude] infixr:30 " ⊕ " => Rel.Prog.sumRelator.map
 
+/-! ### Division (the allegory's, Freyd §2.31): AOP §7.1 `min R = ∈ ∩ (R / ∋)` and its forms -/
+
+/-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
+@[rel law] theorem Row.est_cor (R : B ⟶ B) : Row.est (dom (π₁ ≫ R ⊓ π₂)) = ∋ ⊓ ((R ⊔ 𝟙) / ∋)° := by
+  funext xs b
+  apply propext
+  rw [Row.est, Rel.Lang.estDen_iff]
+  simp only [dom, π₁, π₂, flip, Relation.Comp, Core.Rel.graph, Core.Rel.rdiv_apply, «∋», Pi.inf_apply, inf_Prop_eq,
+    Pi.sup_apply, sup_Prop_eq, Lang.memDen, Lang.listMem, true_and, exists_eq_left, not_exists, not_and]
+  refine and_congr_right fun _ => forall₂_congr fun c _ => Iff.intro ?_ ?_
+  · intro h
+    by_cases e : c = b
+    · exact Or.inr e.symm
+    · refine Or.inl (Classical.byContradiction fun hr => h e ?_)
+      rintro _ ⟨hR, rfl⟩ - -
+      exact hr hR
+  · intro h hne hall
+    rcases h with hR | rfl
+    · exact hall c (And.intro hR rfl) hR rfl
+    · exact hne rfl
+
 end Rel.Prog
