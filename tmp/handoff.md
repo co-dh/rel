@@ -1,15 +1,7 @@
-# GEN3 handoff
-
-## Done
-- Piece 1: every emitted def X has `X.eq_rel`; all GEN_PROGS green (make gen-lean rc=0, /data/tmp/g3/gl14.log).
-- isCall (Embed.lean): a call prints as its callee only where callDen rewrites it, else its body.
-- CylinderList in GEN_PROGS; CylinderListLean.lean generated, green incl. alpha713 (e1be2be).
-- HomLit: band 1+i64 universe (opt_get, optV_rowsOf, uni_band, corefl_inl_mem/nmem, corefl_inr_none/run, uniBandOf);
-  elabText resolves a choice between Rel.Prog's and another Rel namespace's notation to Rel.Prog's.
-- HomPrelude.lean deleted (nothing imports it).
-
-## Left
-- Piece 2 (uniVar): not implemented; isCall prints CylinderList's fold1 calls inline (den-faithful).
-
-## Errors seen
-- elabText ambiguity: Rel.Core.Rel's scoped `≫` is active (open scoped) where lean rows are proved.
+# REL-TICK-BENCH handoff
+Done: Bench/Tick.lean (7 query rel_programs + load + check, tests green), Bench/TickRun.lean (driver, TICK_Q/TICK_REPS),
+bench/tick/run.sh (one cell under bench.lock + cap). Data: /data/tmp/rel-tick-bench/1e8/{tick.csv,ref.csv,tick/,ref/}
+(export /data/tmp/rel-tick-bench/export.sh; sums match /data/tmp/patch-bench/real-export.log).
+Finding: proj at 1e8 fails: asc cannot allocate 1.57 GB key buffer for 196365682 elements under CAP_MEM_MB=24000
+(peak RSS 14-15 GB); log /data/tmp/job/tick-1e8-proj-hot-10.log.
+Left: matrix script + Makefile target, 1e7 size, q scripts, canon count (gdb), perf sort share, result.md, 1e9.
