@@ -305,6 +305,14 @@ attribute [rel_hom] suffix Rel.Programs.prelude.suffix.rel
 theorem suffix.eq_rel {A : Obj} : (Rel.Programs.preludeLean.suffix : (A).L ⟶ (A).L) = @Rel.Programs.prelude.suffix.rel (A) := by
   simp only [rel_den, rel_hom]
 
+@[rel] def last {A : Obj} : (A).L ⟶ A :=
+  ((Row.unsnoc : (A).L ⟶ (Obj.prod (A).L A)) ≫ (π₂ : (Obj.prod (A).L A) ⟶ A))
+
+attribute [rel_hom] last Rel.Programs.prelude.last.rel
+
+theorem last.eq_rel {A : Obj} : (Rel.Programs.preludeLean.last : (A).L ⟶ A) = @Rel.Programs.prelude.last.rel (A) := by
+  simp only [rel_den, rel_hom]
+
 @[rel] def take {A : Obj} (n : (Rel.Obj.one) ⟶ Obj.long) : (A).L ⟶ (A).L :=
   ((((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ (n)°)))) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ⊔ (((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ (Row.dom ((((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.length : (A).L ⟶ Obj.long)) ≫ ((⟨({((), 0)} : (Rel.Obj.one) ⟶ Obj.long), n⟩ ≫ (⟨((π₁ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)), ((π₂ : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long))⟩ ≫ ((Row.minus : (Obj.prod Obj.long Obj.long) ⟶ Obj.long) ≫ (𝟙 : Obj.long ⟶ Obj.long)))))°)))) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)))
 
@@ -641,8 +649,8 @@ open _root_.Rel.Programs.prelude.domCompDom renaming rel → domCompDom
 open _root_.Rel.Programs.prelude.«∈» renaming rel → «∈»
 open _root_.Rel.Programs.prelude.mid renaming rel → mid
 open _root_.Rel.Programs.prelude.domLeId renaming rel → domLeId
-open _root_.Rel.Programs.prelude.pEst renaming rel → pEst
 open _root_.Rel.Programs.prelude.all renaming rel → all
+open _root_.Rel.Programs.prelude.pEst renaming rel → pEst
 open _root_.Rel.Programs.prelude.thinL renaming rel → thinL
 open _root_.Rel.Programs.prelude.ordered renaming rel → ordered
 open _root_.Rel.Programs.prelude.compMono renaming rel → compMono
@@ -680,6 +688,7 @@ open _root_.Rel.Programs.prelude.lamIdDom renaming rel → lamIdDom
 open _root_.Rel.Programs.prelude.rank renaming rel → rank
 open _root_.Rel.Programs.prelude.concat renaming rel → concat
 open _root_.Rel.Programs.prelude.dom renaming rel → dom
+open _root_.Rel.Programs.prelude.last renaming rel → last
 open _root_.Rel.Programs.prelude.length renaming rel → length
 open _root_.Rel.Programs.prelude.filter renaming rel → filter
 open _root_.Rel.Programs.prelude.lamEps renaming rel → lamEps
@@ -719,8 +728,8 @@ open _root_.Rel.Programs.prelude.«+» renaming rel → «+»
 open _root_.Rel.Programs.prelude.sum renaming rel → sum
 open _root_.Rel.Programs.prelude.foldrUP renaming rel → foldrUP
 open _root_.Rel.Programs.prelude.«⊕» renaming rel → «⊕»
-open _root_.Rel.Programs.prelude.front renaming rel → front
 open _root_.Rel.Programs.prelude.take renaming rel → take
+open _root_.Rel.Programs.prelude.front renaming rel → front
 open _root_.Rel.Programs.prelude.lamUnion renaming rel → lamUnion
 open _root_.Rel.Programs.prelude.merge renaming rel → merge
 open _root_.Rel.Programs.prelude.sort renaming rel → sort
@@ -728,7 +737,7 @@ open _root_.Rel.Programs.prelude.P renaming rel → P
 open _root_.Rel.Programs.prelude.lamListMemDom renaming rel → lamListMemDom
 open _root_.Rel.Programs.prelude.permConv renaming rel → permConv
 open _root_.Rel.Programs.prelude.lamSumProdDom renaming rel → lamSumProdDom
-open _root_.Rel.Programs.prelude hiding all absorption pMap lamLax tails sum cor lamUnion domLeRecip leAntisymm «≥» cat ran any ordered domCompDom estUniv takewhile «⊕» starLinear leJoinL le domLeId subseq lamMemDom meetOfLe nonEmpty merge «⇒» cup snoc lamListMemDom unenum memLaxConv positions estMap pMono inits fold1 thinL juncMono dom permConv τ lamIdDom perm foldrUP lt pEst meetLe loop suffix «>» frac nil idComm «+» lamUnionDom est flat starLePrefixed entireOfIdLe meetComm lamSumProdDom mid union lamCompDom length star pull concat Ecomp pId sort domComp lamEps foldUP pComp foldI filter «∈» «≠» rank simple «1» front setify drop compMono memLax «prefix» Eunion domDef leJoinR asc pConv P starFix take iasc
+open _root_.Rel.Programs.prelude hiding all absorption pMap lamLax tails sum cor lamUnion domLeRecip leAntisymm «≥» cat ran any ordered domCompDom estUniv takewhile «⊕» starLinear leJoinL le domLeId subseq lamMemDom last meetOfLe nonEmpty merge «⇒» cup snoc lamListMemDom unenum memLaxConv positions estMap pMono inits fold1 thinL juncMono dom permConv τ lamIdDom perm foldrUP lt pEst meetLe loop suffix «>» frac nil idComm «+» lamUnionDom est flat starLePrefixed entireOfIdLe meetComm lamSumProdDom mid union lamCompDom length star pull concat Ecomp pId sort domComp lamEps foldUP pComp foldI filter «∈» «≠» rank simple «1» front setify drop compMono memLax «prefix» Eunion domDef leJoinR asc pConv P starFix take iasc
 
 theorem domDef' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) :
     (@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R = Eq ⊓ R ≫ R° :=
