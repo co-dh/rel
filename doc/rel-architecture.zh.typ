@@ -536,7 +536,11 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 若 `S` 在每个源点都有数组像，`(S÷∋)E(R)` 按吸收律 `lamDen_absorb` 融合为 `(SR)÷∋`，可直接运行一个 `lam`。
 
 以下各行照 `Rel/Run/Div.lean`（`∋` `E`）、`Rel/Run/Power.lean`、`Rel/Run/List.lean` 现有代码写出。行中的复用部分：
-- `canon` = `asc → seen → gather`：去重、升序（`∪` 行的后半）；每行最后都接它，下面不再写。
+- `canon` = `asc → seen → gather`：去重、升序（`∪` 行的后半）。不再每行最后都接它（2026-12-13 owner 决定 J）：一张 `Tab` 有无重复、
+  是否有序都表示同一个关系，所以只在三处跑 `canon`：程序的结果、读有序输入的 kernel 之前（`seen`、二分、`Λ` 的格、`=`）、
+  下面明写了 `canon` 的行；这三处若调用处已有 `Tab.Canonical` 证明（上文 `…Of` 形式），也跳过。key 不变的行（投影、`where`、
+  逐点运算、`inl` `outl`、`cat` `cons`）输入 canonical 则输出 canonical，由定理给出，不跑 `canon`。理由：十亿行的 tick 表上一次
+  恒等的 `canon` 是秒级，q 除了 `asc`/`distinct`/`group` 从不排序。
 - 格界 `[s, e)`：`scan`（逐行 `max`/`min`）把 `lo` `hi` 夹到 payload `[0, m)`，宽 `e − s` 不为负。
 - EXPAND(`w`)：`scan`（前缀和定各组起点）→ `scatter(max)` 组号到起点 → `scan(max)` 向后填 → `gather`；
   得每个输出行的组 `G` 与组内偏移 `u`（`≫` 行的「组内展开」）。
