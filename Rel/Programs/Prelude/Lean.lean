@@ -94,13 +94,13 @@ def «prefix» : A.L ⟶ A.L := cat° ≫ π₁
 def suffix : A.L ⟶ A.L := cat° ≫ π₂
 /-- all but the first member; `[]` to `[]` -/
 def tail : A.L ⟶ A.L := cons° ≫ π₂ ⊔ (𝟙 - dom cons°)
-/-- Haskell's `drop n`: `tail` `n` times, a fold on `n` with the list as parameter (§8 row 6′); a negative `n` has no image -/
-def drop : Obj.long × A.L ⟶ A.L := ⦇π₂, π₁ ≫ tail⦈ₚ
+/-- Haskell's `drop n`: `tail` `n` times, a fold on `n : ℕ` with the list as parameter (§8 row 6′) -/
+def drop : Obj.nat × A.L ⟶ A.L := ⦇π₂, π₁ ≫ tail⦈ₚ
 /-- Haskell's `take n`: `hylo(c, [nil, cons])`, `c` ending at `n = 0` or `[]` and else reading `(m + 1, x :: xs)` as
-    `(x, (m, xs))`; a negative `n` has no image (`nat` guards both branches) -/
-def take : Obj.long × A.L ⟶ A.L :=
-  hyloL (dom (π₁ ≫ nat) ≫ (dom (π₁ ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°) ⊔ dom (π₂ ≫ (nil : Obj.one ⟶ A.L)°)) ≫ ⊤ ≫ inl ⊔
-    ((succ nat)° × cons°) ≫ ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ ≫ inr) [nil, cons]
+    `(x, (m, xs))` -/
+def take : Obj.nat × A.L ⟶ A.L :=
+  hyloL ((dom (π₁ ≫ ({((), 0)} : Obj.one ⟶ Obj.nat)°) ⊔ dom (π₂ ≫ (nil : Obj.one ⟶ A.L)°)) ≫ ⊤ ≫ inl ⊔
+    ((succ 𝟙)° × cons°) ≫ ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ ≫ inr) [nil, cons]
 /-- the prefixes of a list, shortest first -/
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/

@@ -21,8 +21,8 @@ theorem fin_of_surj {α β : Type} (f : α → β) (hf : ∀ y, ∃ x, f x = y) 
     (∃ l : List α, ∀ x, x ∈ l) → ∃ l : List β, ∀ y, y ∈ l
   | ⟨l, h⟩ => ⟨l.map f, fun y => by obtain ⟨x, rfl⟩ := hf y; exact List.mem_map_of_mem (h x)⟩
 
-/-- Every carrier is finite: a list holds all its elements. -/
-theorem fin_carrier : ∀ t : QAtomicType, ∃ l : List (Carrier t), ∀ x, x ∈ l := by
+/-- Every carrier but `nat`'s is finite: a list holds all its elements. -/
+theorem fin_carrier : ∀ t : QAtomicType, t ≠ .nat → ∃ l : List (Carrier t), ∀ x, x ∈ l := by
   have u8 := fin_of_surj UInt8.ofBitVec (fun y => ⟨y.toBitVec, rfl⟩) (fin_bv 8)
   have u32 := fin_of_surj UInt32.ofBitVec (fun y => ⟨y.toBitVec, rfl⟩) (fin_bv 32)
   have u64 := fin_of_surj UInt64.ofBitVec (fun y => ⟨y.toBitVec, rfl⟩) (fin_bv 64)
@@ -30,15 +30,16 @@ theorem fin_carrier : ∀ t : QAtomicType, ∃ l : List (Carrier t), ∀ x, x �
   have i16 := fin_of_surj Int16.ofBitVec (fun y => ⟨y.toBitVec, rfl⟩) (fin_bv 16)
   have i32 := fin_of_surj Int32.ofBitVec (fun y => ⟨y.toBitVec, rfl⟩) (fin_bv 32)
   have i64 := fin_of_surj Int64.ofBitVec (fun y => ⟨y.toBitVec, rfl⟩) (fin_bv 64)
-  intro t
+  intro t ht
   cases t
+  case nat => exact absurd rfl ht
   case general => exact ⟨[()], fun _ => by simp⟩
   case u1 => exact ⟨[false, true], fun x => by cases x <;> simp⟩
   all_goals first | exact u8 | exact u32 | exact u64 | exact i8 | exact i16 | exact i32 | exact i64
 
 /-- **A flat object is finite**: a list holds all its elements. -/
 theorem Obj.fin_of_flat : ∀ (B : Obj), B.flat = true → ∃ l : List B.El, ∀ b, b ∈ l
-  | .atom t, _ => fin_carrier t
+  | .atom t, hf => fin_carrier t fun e => by subst e; simp [Obj.flat] at hf
   | .prod a b, hf => by
     obtain ⟨ha, hb⟩ := Bool.and_eq_true_iff.1 hf
     obtain ⟨l, hl⟩ := Obj.fin_of_flat a ha

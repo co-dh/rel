@@ -65,7 +65,8 @@ def orderKind : QAtomicType → Option Kind
   | .i64 | .datetime | .sym => some .i64
   | .f32 => some .f32
   | .f64 => some .f64
-  | .general => none
+  -- `nat` has no kernel order yet: `key.rs` has no unsigned 64-bit kind, and `SK_I64` would put `2^63` below `0`
+  | .general | .nat => none
 
 
 end Rel.Kernel

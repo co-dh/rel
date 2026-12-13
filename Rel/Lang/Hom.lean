@@ -122,6 +122,9 @@ attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
 -- the atom types `Obj.atom` takes: an object variable with no universe is printed at the atom the elaborator chose
 attribute [rel law] QAtomicType.i64 QAtomicType.u1 QAtomicType.u8 QAtomicType.i8 QAtomicType.i16 QAtomicType.i32
   QAtomicType.f32 QAtomicType.f64 QAtomicType.char QAtomicType.sym QAtomicType.date QAtomicType.datetime QAtomicType.general
+  QAtomicType.nat
+-- `ℕ` (architecture row 6′) is an object a signature names, as `Obj.long` is
+attribute [rel law] Obj.nat
 
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
@@ -213,17 +216,15 @@ end Row
     `p`, met with the input's `p` — `foldI`'s key, on the right fold. -/
 @[rel law] def foldRP {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) : A.L × P ⟶ B :=
   foldP (foldR (⊤ ≫ ran ⟨𝟙, e⟩) ⟨π₂ ≫ π₁, (𝟙 × π₂) ≫ f⟩)
-/-- `ℕ`, the universe of the non-negative `long`s (`natN`): `succ ℕ` is `ℕ`'s `succ`, no wrap, no null. -/
-@[rel law] def nat : Obj.long ⟶ Obj.long := natN
 /-- `hylo(c, h)` at the list shape `F(X) = 1 + A × X`: the least `X = c F(X) h`; `hyloUP` gives its law where `c ∋ᶠ` is
     well-founded. -/
 @[rel law] def hyloL {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B) ⟶ B) : C ⟶ B :=
   Core.Rel.mu fun (X : C ⟶ B) => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h
-/-- `⦇e, S⦈` on `ℕ = μ(1 + X)`, the non-negative `long`s with `α = [0, succ]` (`natDen`): `0 ↦ e`, `m + 1 ↦ S(⦇e, S⦈ m)`. -/
-@[rel law] def foldN (e : Obj.one ⟶ B) (S : B ⟶ B) : Obj.long ⟶ B := natDen (Core.Rel.junc e S)
+/-- `⦇e, S⦈` on `ℕ = μ(1 + X)`, the atom `Obj.nat` with `α = [0, succ]` (`natDen`): `0 ↦ e`, `m + 1 ↦ S(⦇e, S⦈ m)`. -/
+@[rel law] def foldN (e : Obj.one ⟶ B) (S : B ⟶ B) : Obj.nat ⟶ B := natDen (Core.Rel.junc e S)
 /-- `⦇e, S⦈ₚ` on `ℕ` (AOP §3.5 Thm 3.1, algebra `[e, S] : (1 + B) × P ⟶ B`): `(0, p) ↦ e((), p)`,
     `(m + 1, p) ↦ S(⦇e, S⦈ₚ(m, p), p)`. -/
-@[rel law] def foldNP {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) : Obj.long × P ⟶ B :=
+@[rel law] def foldNP {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) : Obj.nat × P ⟶ B :=
   foldP (foldN (⊤ ≫ ran ⟨𝟙, ⟨⊤, 𝟙⟩ ≫ e⟩) ⟨π₁, ⟨π₂, π₁⟩ ≫ S⟩)
 /-- `⦇S⦈` on non-empty lists, `S : F(A,B) ⟶ B`: the last member through `inl`, each earlier one through `inr`. -/
 @[rel law] def fold (S : Obj.F A B ⟶ B) : A.nonEmpty ⟶ B :=
