@@ -851,6 +851,10 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     数组就是结构列可由位置算出的树的数组布局（§8.7「list、rose tree 与数组」），所以不另存 `d` `p` tag],
     [CLAUDE.md「search before creating a type」；§7 与 tm-minimal-design 决定 E：`fold` `foldr` `hylo` 是 AOP 的标准递归组合子，留作构造子。
     改成「定义 + fused 行」要 owner 撤销决定 E（上一次同样的提议已撤回），本节不提],
+  [6′ 自然数], [`long` 的非负部分是 `1 + X` 的初始代数（`α = [0, succ]`），与数组同理是一个视图，不加 Nat 孪生类型；`alphaView` 为它返回 `[0, succ]`。
+    带参数的 fold `⦇e,S⦈ₚ`（AOP §3.5 Thm 3.1，今天只在 list 上：`cat ≜ ⦇𝟙, cons⦈ʳₚ`）推广到任意 `μ(F)`。例：`drop ≜ ⦇π₂, π₁ ≫ tail⦈ₚ : ℕ × [A] ⟶ [A]`（对 `n` 折叠）。
+    运行是按 `n` 计数的循环，不把数展开成链（2026-12-13 决定 C）],
+    [「extend the existing type, never a twin」；`loop` 会丢 fold 的定律（UP、fusion），对 `n` 递归应是 `ℕ` 上的 catamorphism],
   [7 一个 UP], [`hyloUP`：`c ∋ᶠ` 良基（每个点 `Acc`）时 `X = c F(X) h ⟺ X = μX. c F(X) h`。`⟸` 是 `mu_fix`（relator 单调），`⟹` 对 `Acc` 归纳、每步用局部性。
     特例：`c = [nil,snoc]°`（按长度良基）得 `foldUP`，`[nil,cons]°` 得 `foldrUP`，`c = α°` 得 B&dM 2.10。
     `forest_ind` 不是它的特例：它没有良基前提（`K` 有环也成立），是 `μ` 上的归纳，只用单调；它改为第二条泛型引理 `hyloInd`
