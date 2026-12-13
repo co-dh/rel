@@ -859,9 +859,11 @@ def stepOn (k : UInt8) : (A : Obj) → _root_.Rel (Obj.El (.prod A A)) (Obj.El A
   | .opt .long => nulStep k
   | _ => ⊥
 
-/-- The row `succ` at `A`: at `i64` each value to `Ew.intStep`'s `u + 1` (`succDen` with no universe), `𝟘` elsewhere. -/
+/-- The row `succ` at `A`: at `i64` each value to `Ew.intStep`'s `u + 1` (`succDen` with no universe), at `nat` `Nat.succ`
+    (no wrap), `𝟘` elsewhere. -/
 def succOn : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A)
   | .atom .i64 => graph fun u => Ew.intStep Ew.add Alg.nul u 1
+  | .atom .nat => graph Nat.succ
   | _ => ⊥
 
 /-- The row `mix` at `A`: at `i64` each counter `u` to `Op.mixWord u`, splitmix64 there; `𝟘` elsewhere. -/

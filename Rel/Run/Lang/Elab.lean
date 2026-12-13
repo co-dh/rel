@@ -268,7 +268,8 @@ def floatText (w : Nat) (b : UInt64) : String :=
       else (if s.length == 1 then s else String.ofList (s.toList.take 1) ++ "." ++ String.ofList (s.toList.drop 1)) ++ s!"e{P}"
     (if neg then "-" else "") ++ body
 
-/-- The stored word of an element of the atom `t`, as `Arr.ofFn` takes it (a symbol is its 8-byte id); none at `general`, which has none. -/
+/-- The stored word of an element of the atom `t`, as `Arr.ofFn` takes it (a symbol is its 8-byte id); none at `general`, which has none, and at a
+    natural of `2^64` or more, which no u64 word holds. -/
 def elWord : (t : Rel.QAtomicType) → (Obj.atom t).El → Option UInt64
   | .u1, x => some (if (x : Bool) then 1 else 0)
   | .u8, x | .char, x => some (x : UInt8).toUInt64
@@ -278,6 +279,7 @@ def elWord : (t : Rel.QAtomicType) → (Obj.atom t).El → Option UInt64
   | .i64, x | .datetime, x => some (x : Int64).toUInt64
   | .f32, x => some (x : UInt32).toUInt64
   | .f64, x | .sym, x => some (x : UInt64)
+  | .nat, x => if (x : Nat) < 2 ^ 64 then some (UInt64.ofNat x) else none
   | .general, _ => none
 
 /-- The word `x` of the atom `t` printed as `wordAt` reads it back: a float by `floatText`, a temporal atom as q
@@ -331,7 +333,7 @@ def ObjInfo.words (i : ObjInfo) : Option (List String) :=
 
 /-- The atoms a placeholder may be: every atom but `.long`'s, which the number verbs fix (`Tm.instObj.fixed`). -/
 def varAtoms : List Rel.QAtomicType := [.general, .u1, .u8, .i16, .i32, .f32, .f64, .char, .sym,
-  .i8, .date, .datetime]
+  .i8, .date, .datetime, .nat]
 
 mutual
 /-- The atoms at the leaves of `A`. -/

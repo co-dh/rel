@@ -34,6 +34,7 @@ def nullAtom (t : QAtomicType) (h : t ≠ .general := by first | decide | assump
   | .date => .date Int32.minValue
   | .datetime => .datetime Int64.minValue
   | .i8 => .i8 Int8.minValue
+  | .nat => .nat 0
 
 
 end Rel.Eval

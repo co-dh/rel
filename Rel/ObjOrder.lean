@@ -168,6 +168,7 @@ instance Dep.Carrier.instLinearOrder : (t : QAtomicType) → LinearOrder (Carrie
   | .i32 | .date => inferInstanceAs (LinearOrder Int32) | .i8 => inferInstanceAs (LinearOrder Int8)
   | .i64 | .datetime => inferInstanceAs (LinearOrder Int64) | .f32 => inferInstanceAs (LinearOrder F32Bits)
   | .f64 => inferInstanceAs (LinearOrder F64Bits) | .sym => inferInstanceAs (LinearOrder SymId)
+  | .nat => inferInstanceAs (LinearOrder Nat)
 
 example : (inferInstance : LT (Carrier .i64)) = (Carrier.instLinearOrder .i64).toLT := by
   with_reducible_and_instances rfl
@@ -197,6 +198,10 @@ theorem Obj.key_ordCode {t : QAtomicType} {w : Nat} {f s : Bool} (ht : ascLayout
     Prod.mk.injEq] at ht <;> obtain ⟨rfl, rfl, rfl⟩ := ht <;>
     simp only [Obj.key, atomKey, Column.atomOfBits, Carrier.of?, Option.getD_some, QAtom.type, ascOrd, ascLayout,
       orderKind, Option.map_some, Column.bitsOf, Scan.Kind.width]
+  case nat =>
+    simp [ordCode]
+    rw [show (18446744073709551615 : ℕ) = 2 ^ 64 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    exact (Nat.mod_eq_of_lt a.toBitVec.isLt).symm
   case u1 =>
     have ha : a.toNat < 2 := hu rfl
     rcases (by omega : a.toNat = 0 ∨ a.toNat = 1) with h | h
@@ -240,6 +245,7 @@ theorem _root_.Rel.Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key 
     case f32 => simpa using atomKey_inj (t := .f32) (a := .f32 x) (b := .f32 y) rfl rfl (by decide) h
     case f64 => simpa using atomKey_inj (t := .f64) (a := .f64 x) (b := .f64 y) rfl rfl (by decide) h
     case sym => simpa using atomKey_inj (t := .sym) (a := .sym x) (b := .sym y) rfl rfl (by decide) h
+    case nat => simpa using h
   | .prod a b, (x, y), (x', y'), h => by
     simp only [Obj.key] at h
     have e := Obj.key_prefix a x x' _ _ h
@@ -386,12 +392,13 @@ theorem Obj.lt_atom_num {t : QAtomicType} (h : t.intOrd = true) (a b : (Obj.atom
   omega
 
 /-- **An atom's key order is its carrier's `<`** at every atomic type: an integer-stored one through `num`
-(`Obj.lt_atom_num`), `f32 f64 sym` by definition (their carriers are ordered by the key), `u1` and `general` by cases. -/
+(`Obj.lt_atom_num`), `f32 f64 sym` by definition, `nat` by its key `[x]` (their carriers are ordered by the key), `u1` and `general` by cases. -/
 theorem Obj.lt_atom (t : QAtomicType) (x y : Dep.Carrier t) : (Obj.atom t).lt x y ↔ x < y := by
   cases t
   case general => cases x; cases y; exact iff_of_false (List.lt_irrefl _) (_root_.lt_irrefl ())
   case u1 => cases x <;> cases y <;> decide
   case f32 | f64 | sym => exact Iff.rfl
+  case nat => simp only [Obj.lt, Obj.key, List.cons_lt_cons_iff, List.lt_irrefl, and_false, or_false]
   all_goals refine (Obj.lt_atom_num (by decide) x y).trans ?_
   all_goals simp [QAtomicType.num, Int8.lt_iff_toInt_lt, Int16.lt_iff_toInt_lt, Int32.lt_iff_toInt_lt,
     Int64.lt_iff_toInt_lt, UInt8.lt_iff_toNat_lt]

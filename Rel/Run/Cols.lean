@@ -286,7 +286,7 @@ noncomputable def Opt.fillerOk : (t : QAtomicType) → Option (El t) → Bool
   | .general, some _ => true
   | .general, none => false
   | .u1, v | .u8, v | .i16, v | .i32, v | .i64, v | .f32, v | .f64, v | .char, v | .i8, v | .sym, v | .date, v
-  | .datetime, v => v.isNone
+  | .datetime, v | .nat, v => v.isNone
 
 /-- `ColB.OwnedOn` decided over the rows `P` owns: an `Opt` leaf is no null on `P` and `Opt.fillerOk` off it. -/
 noncomputable def ColB.ownedOk : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → (Fin n.toNat → Bool) → Bool

@@ -23,13 +23,14 @@ instance (priority := high) instDecidableEqSumElim {α β : Type _} [DecidableEq
 
 /-- The element type of a column. The constructor index is the tag the Rust kernels read: the fixed-width
 types come first, so `u1`..`i8` (0..8) are `crate/src/key.rs`'s `SK_*` kinds, then `sym`, `date` (i32 days),
-`datetime` (i64 ns) and `general`. `code` gives q's type code. `general` is only the placeholder of a type
+`datetime` (i64 ns), `general` and `nat` (ℕ as its u64 word, last so no earlier tag moves). `code` gives q's type code. `general` is only the placeholder of a type
 variable (`varAtoms`): it has no atom value and no column (`Enc` has no boxed payload), and a function that
 reads or builds an atom (`atomOfBits`, `Column.ofAtoms`) takes `t ≠ .general`. -/
 inductive QAtomicType
   | u1 | u8 | i16 | i32 | i64 | f32 | f64 | char | i8
   | sym | date | datetime
   | general
+  | nat
   deriving Repr, DecidableEq, Inhabited, Hashable
 
 namespace QAtomicType
@@ -43,7 +44,7 @@ def width : QAtomicType → Option Nat
   | u1 | u8 | char | i8 => some 1
   | i16 => some 2
   | i32 | f32 | date => some 4
-  | i64 | f64 | datetime | sym => some 8
+  | i64 | f64 | datetime | sym | nat => some 8
   | general => none
 
 end QAtomicType
@@ -78,6 +79,8 @@ inductive QAtom
   | sym : UInt64 → QAtom
   | date : Int32 → QAtom
   | datetime : Int64 → QAtom
+  /-- A natural number as its u64 word (architecture row 6′): no sign, no null. -/
+  | nat : UInt64 → QAtom
   deriving Repr, Inhabited
 
 /-- A vector's payload, one constructor per layout. No constructor stores the element count: it is the
@@ -759,7 +762,7 @@ epoch) and `date` type 14 (i32 days); q types 13 and 15 to 19 are not carried. -
 def code : QAtomicType → Int8
   | general => 0
   | u1 => 1 | i8 => 3 | u8 => 4 | i16 => 5 | i32 => 6 | i64 => 7
-  | f32 => 8 | f64 => 9 | char => 10 | sym => 11 | datetime => 12 | date => 14
+  | f32 => 8 | f64 => 9 | char => 10 | sym => 11 | datetime => 12 | date => 14 | nat => 7
 
 /-- A type with a fixed width has atoms: how a reader that has matched `width` reaches a function
 that takes `t ≠ .general`. -/
@@ -778,7 +781,7 @@ def type : QAtom → QAtomicType
   | u1 _ => .u1 | u8 _ => .u8 | i16 _ => .i16
   | i32 _ => .i32 | i64 _ => .i64 | f32 _ => .f32 | f64 _ => .f64
   | char _ => .char | i8 _ => .i8 | sym _ => .sym
-  | date _ => .date | datetime _ => .datetime
+  | date _ => .date | datetime _ => .datetime | nat _ => .nat
 
 
 end QAtom
@@ -801,6 +804,7 @@ def bitsOf : QAtom → UInt64
   | .f32 x => x.toUInt64
   | .f64 x => x
   | .sym x => x
+  | .nat x => x
 
 /-- The atom of type `t` those raw bits denote. Total, and its type is `t` by construction, which is
 what `atoms_type` turns into the invariant `QLean/Verify/` used to assume. `symbol` is
@@ -821,6 +825,7 @@ def atomOfBits (t : QAtomicType) (v : UInt64) (h : t ≠ .general := by first | 
   | .f32 => .f32 v.toUInt32
   | .f64 => .f64 v
   | .sym => .sym v
+  | .nat => .nat v
 
 
 end Column

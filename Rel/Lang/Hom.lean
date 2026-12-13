@@ -1,6 +1,7 @@
 import Rel.Core.Along
 import Rel.Lang.HomAttr
 import Rel.Lang.Laws.Elems
+import Rel.Lang.Laws.NatFold
 import Rel.Lang.Laws.Relator
 import Rel.Lang.RelAttr
 import Rel.Run.Lang.Gen
@@ -121,6 +122,9 @@ attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
 -- the atom types `Obj.atom` takes: an object variable with no universe is printed at the atom the elaborator chose
 attribute [rel law] QAtomicType.i64 QAtomicType.u1 QAtomicType.u8 QAtomicType.i8 QAtomicType.i16 QAtomicType.i32
   QAtomicType.f32 QAtomicType.f64 QAtomicType.char QAtomicType.sym QAtomicType.date QAtomicType.datetime QAtomicType.general
+  QAtomicType.nat
+-- `ℕ` (architecture row 6′) is an object a signature names, as `Obj.long` is
+attribute [rel law] Obj.nat
 
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
@@ -204,11 +208,24 @@ end Row
 @[rel law] def foldL (e : Obj.one ⟶ B) (f : B × A ⟶ B) : A.L ⟶ B := foldDen (ran e) f
 /-- `⦇e, f⦈ʳ`: the right fold, each list read from its end, `f` on `(x, acc)`. -/
 @[rel law] def foldR (e : Obj.one ⟶ B) (f : A × B ⟶ B) : A.L ⟶ B := foldrDen (ran e) f
+/-- The fold with a parameter on any initial algebra `M` (AOP §3.5 Thm 3.1): a fold `C : M ⟶ P × B` whose step keeps
+    the `p` it was seeded with, met with the input's `p`. -/
+@[rel law] def foldP {M P : Obj} (C : M ⟶ P × B) : M × P ⟶ B := (π₂ ≫ π₁° ⊓ π₁ ≫ C) ≫ π₂
 /-- `⦇e, f⦈ʳₚ`: the right fold with a parameter `p` passed down unchanged (AOP §3.5 Thm 3.1): `([], p) ↦ e(p)`,
     `(x :: xs, p) ↦ f(x, ⦇e, f⦈ʳₚ(xs, p))`. It is `⦇e, f⦈ʳ` on `(p, acc)`, seeded at every `(p, e(p))`, its step keeping
     `p`, met with the input's `p` — `foldI`'s key, on the right fold. -/
 @[rel law] def foldRP {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) : A.L × P ⟶ B :=
-  (π₂ ≫ π₁° ⊓ π₁ ≫ foldR (⊤ ≫ ran ⟨𝟙, e⟩) ⟨π₂ ≫ π₁, (𝟙 × π₂) ≫ f⟩) ≫ π₂
+  foldP (foldR (⊤ ≫ ran ⟨𝟙, e⟩) ⟨π₂ ≫ π₁, (𝟙 × π₂) ≫ f⟩)
+/-- `hylo(c, h)` at the list shape `F(X) = 1 + A × X`: the least `X = c F(X) h`; `hyloUP` gives its law where `c ∋ᶠ` is
+    well-founded. -/
+@[rel law] def hyloL {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B) ⟶ B) : C ⟶ B :=
+  Core.Rel.mu fun (X : C ⟶ B) => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h
+/-- `⦇e, S⦈` on `ℕ = μ(1 + X)`, the atom `Obj.nat` with `α = [0, succ]` (`natDen`): `0 ↦ e`, `m + 1 ↦ S(⦇e, S⦈ m)`. -/
+@[rel law] def foldN (e : Obj.one ⟶ B) (S : B ⟶ B) : Obj.nat ⟶ B := natDen (Core.Rel.junc e S)
+/-- `⦇e, S⦈ₚ` on `ℕ` (AOP §3.5 Thm 3.1, algebra `[e, S] : (1 + B) × P ⟶ B`): `(0, p) ↦ e((), p)`,
+    `(m + 1, p) ↦ S(⦇e, S⦈ₚ(m, p), p)`. -/
+@[rel law] def foldNP {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) : Obj.nat × P ⟶ B :=
+  foldP (foldN (⊤ ≫ ran ⟨𝟙, ⟨⊤, 𝟙⟩ ≫ e⟩) ⟨π₁, ⟨π₂, π₁⟩ ≫ S⟩)
 /-- `⦇S⦈` on non-empty lists, `S : F(A,B) ⟶ B`: the last member through `inl`, each earlier one through `inr`. -/
 @[rel law] def fold (S : Obj.F A B ⟶ B) : A.nonEmpty ⟶ B :=
   toListDen ≫ foldrDen (ran (inl : Obj.one ⟶ Obj.one + B))
@@ -219,6 +236,8 @@ scoped notation "⦇" e ", " f "⦈" => foldL e f
 scoped notation "⦇" e ", " f "⦈" => fold [e, f]
 scoped notation "⦇" e ", " f "⦈ʳ" => foldR e f
 scoped notation "⦇" e ", " f "⦈ʳₚ" => foldRP e f
+scoped notation "⦇" e ", " f "⦈" => foldN e f
+scoped notation "⦇" e ", " f "⦈ₚ" => foldNP e f
 scoped notation "L⁺" => Obj.nonEmpty
 
 namespace Row
