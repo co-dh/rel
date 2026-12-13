@@ -221,11 +221,11 @@ def pair (A B C : Obj) (R : Rel A B) (S : Rel A C) : Rel A (.prod B C) := match 
   | .lazy _, _ | _, .lazy _ => .lazy fun K => .tab (pairK K.dom R S)
   | R, S => lift2 Tab.pair (fun K => ⟨K.dom, none, none⟩) (fun K => ⟨K.dom, none, none⟩) R S
 /-- `R/S` and `R\S` read both sides whole, with the universes `UA`, `UB` (`UB`, `UC`); `ldiv` is `Tab.ldivSel`, a bit
-    matrix where `Tab.bitsWin` holds; `rdiv`'s two converses are `canon` answers, so its division is `Tab.ldivOf`. -/
+    matrix where `Tab.bitsWin` holds; `rdiv`'s two converses are no `canon` answers, so each is `canon`ed first. -/
 def rdiv (A B C : Obj) (R : Rel A C) (S : Rel B C) (UA : Rel A A) (UB : Rel B B) :
     Rel A B :=
   lift2 (fun r s => do
-      (← Tab.ldivSel Tab.ldivOf Tab.bitsMax (← s.conv) (← r.conv) (← UB.runE {}) (← UA.runE {})).conv)
+      (← Tab.ldivSel Tab.ldivOf Tab.bitsMax (← (← s.conv).canon) (← (← r.conv).canon) (← UB.runE {}) (← UA.runE {})).conv)
     (fun _ => {}) (fun _ => {}) R S
 /-- `r \ M` within `ub`, `uc`, `M` a bit matrix: divided on its bits (`Tab.ldivTabMat`) and kept a matrix; read back
     and `Tab.ldivSel` only where the answer would pass `Tab.bitsMax`. -/

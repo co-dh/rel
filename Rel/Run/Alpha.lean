@@ -108,10 +108,10 @@ def Vals.alpha {F : Lang.PF Obj true} {n : USize} (X : Vals (F.app fun _ => .fix
     if h : m' = m then pure ⟨m, lo, hi, h ▸ d, Lang.PF.ofV g⟩
     else throw s!"alpha: {m'} depths for {m} shape rows"
 
-/-- **`X ≫ α`** as a table: the graph of `α` on the rows of `X`, then `canon`. -/
+/-- **`X ≫ α`** as a table: the graph of `α` on the rows of `X`, no `canon` (decision J). -/
 def Tab.alpha {F : Lang.PF Obj true} {n : USize} (X : Vals (F.app fun _ => .fix F) n) :
     Except String (Tab (F.app fun _ => .fix F) (.fix F)) := do
-  Tab.canon ⟨n, X, ← Vals.alpha X⟩
+  pure ⟨n, X, ← Vals.alpha X⟩
 
 /-- `fix(1 + X × X)`, the binary trees. -/
 abbrev Bin : Lang.PF Obj true := .sum .one (.prod (.X 0) (.X 0) rfl) rfl

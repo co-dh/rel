@@ -637,7 +637,7 @@ theorem Tab.alphaConv_holds {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F
   simp only [Tab.alphaConv, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
   obtain ⟨wY, rY⟩ := Vals.alphaConv_spec hY hX
-  rw [Tab.canon_holds h ⟨hX, wY⟩]
+  obtain rfl := Except.ok.inj h
   simp only [Tab.Holds, Lang.PF.alphaDen, flip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨i, rfl, rfl⟩
@@ -651,6 +651,6 @@ theorem Tab.alphaConv_wf {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix F) n
     {T : Tab (.fix F) (F.app fun _ => .fix F)} (h : Tab.alphaConv X = .ok T) (hX : Vals.WF X) : Tab.WF T := by
   simp only [Tab.alphaConv, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Y, hY, h⟩ := h
-  exact Tab.canon_wf h ⟨hX, (Vals.alphaConv_spec hY hX).1⟩
+  obtain rfl := Except.ok.inj h; exact ⟨hX, (Vals.alphaConv_spec hY hX).1⟩
 
 end Rel

@@ -62,21 +62,21 @@ def Vals.zip {A B : Obj} {n : USize} (X : Vals (.arr A) n) (Y : Vals (.arr B) n)
 namespace Tab
 variable {K A B : Obj}
 
-/-- **`P ≫ cat`**: `(xs, ys)` to `xs ++ ys` (`Vals.cat`), then `canon`. -/
+/-- **`P ≫ cat`**: `(xs, ys)` to `xs ++ ys` (`Vals.cat`), no `canon` (decision J). -/
 def cat (P : Tab K (.prod (.arr B) (.arr B))) : Except String (Tab K (.arr B)) := do
-  canon ⟨P.n, P.key, ← Vals.cat P.val.1 P.val.2⟩
+  pure ⟨P.n, P.key, ← Vals.cat P.val.1 P.val.2⟩
 
 /-- **`P ≫ snoc`** = `P ≫ (𝟙 × τ) ≫ cat`: `(xs, a)` to `xs ++ [a]`. -/
 def snoc (P : Tab K (.prod (.arr B) B)) : Except String (Tab K (.arr B)) := do
-  canon ⟨P.n, P.key, ← Vals.cat P.val.1 (← Vals.tau P.val.2)⟩
+  pure ⟨P.n, P.key, ← Vals.cat P.val.1 (← Vals.tau P.val.2)⟩
 
 /-- **`P ≫ cons`** = `P ≫ (τ × 𝟙) ≫ cat`: `(a, xs)` to `[a] ++ xs`. -/
 def cons (P : Tab K (.prod B (.arr B))) : Except String (Tab K (.arr B)) := do
-  canon ⟨P.n, P.key, ← Vals.cat (← Vals.tau P.val.1) P.val.2⟩
+  pure ⟨P.n, P.key, ← Vals.cat (← Vals.tau P.val.1) P.val.2⟩
 
-/-- **`P ≫ zip`**: `(xs, ys)` to `xs.zip ys` (`Vals.zip`), then `canon`. -/
+/-- **`P ≫ zip`**: `(xs, ys)` to `xs.zip ys` (`Vals.zip`), no `canon` (decision J). -/
 def zip (P : Tab K (.prod (.arr A) (.arr B))) : Except String (Tab K (.arr (.prod A B))) := do
-  canon ⟨P.n, P.key, ← Vals.zip P.val.1 P.val.2⟩
+  pure ⟨P.n, P.key, ← Vals.zip P.val.1 P.val.2⟩
 
 /-- **`cons°` on the cells `X`**: each non-empty cell `[s, e)` (`whereCol` of `s < e`) to its first element (the
 payload at `s`) and the slice `[s + 1, e)`. -/

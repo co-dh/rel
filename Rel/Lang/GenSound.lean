@@ -100,13 +100,15 @@ theorem GenK.join_wf {A B : Obj} {R S : Rel A B} (wR : R.Wf) (wS : S.Wf) : (GenK
 theorem GenK.rdiv_wf {A B C : Obj} {R : Rel A C} {S : Rel B C} {UA : Rel A A} {UB : Rel B B} (wR : R.Wf) (wS : S.Wf)
     (wA : UA.Wf) (wB : UB.Wf) : (GenK.rdiv A B C R S UA UB).Wf :=
   GenK.lift2_wf (fun _ _ => Known.wf_empty) (fun _ _ => Known.wf_empty) (fun r s t wr ws h => by
+    obtain ⟨sv, hsv, h⟩ := GenK.bind_ok h
     obtain ⟨sc, hs, h⟩ := GenK.bind_ok h
+    obtain ⟨rv, hrv, h⟩ := GenK.bind_ok h
     obtain ⟨rc, hr, h⟩ := GenK.bind_ok h
     obtain ⟨ub, hub, h⟩ := GenK.bind_ok h
     obtain ⟨ua, hua, h⟩ := GenK.bind_ok h
     obtain ⟨q, hq, h⟩ := GenK.bind_ok h
-    have w1 := Tab.conv_wf hs ws
-    have w2 := Tab.conv_wf hr wr
+    have w1 := Tab.canon_wf hs (Tab.conv_wf hsv ws)
+    have w2 := Tab.canon_wf hr (Tab.conv_wf hrv wr)
     have wu := wB.runE Known.wf_empty hub
     have wa := wA.runE Known.wf_empty hua
     exact Tab.conv_wf h (Tab.ldivSel_wf (fun h => Tab.ldivOf_wf h w1 w2 wu wa) hq w1 w2 wu wa)) wR wS

@@ -40,9 +40,9 @@ private def P : Tab .long (.prod .long .long) := ⟨5, col [3, 1, 3, 1, 3], (col
   specOk (Tab.idU P.val) ((Vals.rows P.val).map fun a => (a, a))
 
 
-/-- `top X Y` against `X × Y` as a set. -/
+/-- `top X Y` against `X × Y` as a set (`canon` of the answer: `top` sorts nothing). -/
 private def topOk {A B : Obj} [BEq A.El] [BEq B.El] {n m : USize} (X : Vals A n) (Y : Vals B m) : Bool :=
-    specOk (Tab.top X Y) ((Vals.rows X).flatMap fun a => (Vals.rows Y).map fun b => (a, b))
+    specOk (Tab.top X Y >>= Tab.canon) ((Vals.rows X).flatMap fun a => (Vals.rows Y).map fun b => (a, b))
 
 -- `⊤`: integers (an empty side on either end), a float, a tuple
 #guard ints.all fun ps => ints.all fun qs => topOk (tabW ps).key (tabW qs).val
@@ -50,7 +50,7 @@ private def topOk {A B : Obj} [BEq A.El] [BEq B.El] {n m : USize} (X : Vals A n)
 
 /-- `outl X`, `outr X` against the projections as sets. -/
 private def outOk {A B : Obj} [BEq A.El] [BEq B.El] {n : USize} (X : Vals (.prod A B) n) : Bool :=
-    specOk (Tab.outl X) ((Vals.rows X).map fun p => (p, p.1)) && specOk (Tab.outr X) ((Vals.rows X).map fun p => (p, p.2))
+    specOk (Tab.outl X >>= Tab.canon) ((Vals.rows X).map fun p => (p, p.1)) && specOk (Tab.outr X >>= Tab.canon) ((Vals.rows X).map fun p => (p, p.2))
 
 -- `π₁`, `π₂`: integer pairs with duplicates, none, a float component, a tuple component
 #guard ints.all fun ps => let R := tabW ps; outOk (A := .long) (B := .long) (R.key, R.val)
@@ -78,16 +78,16 @@ private def flatOk {I A B : Obj} [BEq I.El] [BEq A.El] [BEq B.El] {n : USize} (X
 
 /-- `inl X` and `inr X` against the injections as sets. -/
 private def injOk {A B : Obj} [BEq A.El] [BEq B.El] {n : USize} (X : Vals A n) (Y : Vals B n) : Bool :=
-    specOk (Tab.inl (B := B) X) ((Vals.rows X).map fun a => (a, .inl a)) &&
-    specOk (Tab.inr (A := A) Y) ((Vals.rows Y).map fun b => (b, .inr b))
+    specOk (Tab.inl (B := B) X >>= Tab.canon) ((Vals.rows X).map fun a => (a, .inl a)) &&
+    specOk (Tab.inr (A := A) Y >>= Tab.canon) ((Vals.rows Y).map fun b => (b, .inr b))
 
 /-- `inl°`, `inr°` on the sum values `inl X` and `inr Y` give, against the converses as sets: `X`'s values on the
 left ones, none on the right ones (a payload of no value on the other side), and the mirror. -/
 private def injConvOk {A B : Obj} [BEq A.El] [BEq B.El] {n : USize} (X : Vals A n) (Y : Vals B n) : Bool :=
   match Tab.inl (B := B) X, Tab.inr (A := A) Y with
   | .ok L, .ok R =>
-    specOk (Tab.inlConv L.val) ((Vals.rows X).map fun a => (.inl a, a)) && specOk (Tab.inrConv L.val) [] &&
-    specOk (Tab.inrConv R.val) ((Vals.rows Y).map fun b => (.inr b, b)) && specOk (Tab.inlConv R.val) []
+    specOk (Tab.inlConv L.val >>= Tab.canon) ((Vals.rows X).map fun a => (.inl a, a)) && specOk (Tab.inrConv L.val >>= Tab.canon) [] &&
+    specOk (Tab.inrConv R.val >>= Tab.canon) ((Vals.rows Y).map fun b => (.inr b, b)) && specOk (Tab.inlConv R.val >>= Tab.canon) []
   | _, _ => false
 
 /-- `F` with each `-0.0` written `+0.0`: a summand of a sum is a nullable column, which reads `-0.0`'s word `2^63`

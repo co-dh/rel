@@ -49,17 +49,17 @@ def toNonEmpty {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (
     pure ⟨k, ⟨m', lo', hi', f'⟩, ⟨m', lo', hi', f'⟩⟩
 
 /-- **`length` on the arrays `X`** (`rowDens`: `w = xs.length`), the fused form of the fold: each cell to its width
-`hi - lo` (a `colMap .sub`); then `canon`. A payload of `2^63` rows or more, whose width an `Int64` cannot hold, is
+`hi - lo` (a `colMap .sub`); no `canon`. A payload of `2^63` rows or more, whose width an `Int64` cannot hold, is
 the error. -/
 def length {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) .long) :=
   match X with
   | ⟨m, lo, hi, f⟩ => do
     if 2 ^ 63 ≤ m.toNat then throw s!"length: a payload of {m} rows, past an Int64 count"
-    Tab.canon ⟨n, ⟨m, lo, hi, f⟩, ← colArr .sub n hi.enc lo.enc⟩
+    pure ⟨n, ⟨m, lo, hi, f⟩, ← colArr .sub n hi.enc lo.enc⟩
 
 /-- **`at` on the pairs `X = (xs, k)`** (`atOnDen`), positions from `0`: the rows whose
 index is nonneg and below the cell's width (`colMap .and` of `k < hi - lo` and `0 ≤ k`, `whereCol`), each to the
-payload at `lo + k` (`kgather` there); then `canon`. -/
+payload at `lo + k` (`kgather` there); no `canon`. -/
 def atIx {n : USize} (X : Vals (.prod (.arr B) .long) n) : Except String (Tab (.prod (.arr B) .long) B) :=
   match X with
   | (⟨m, lo, hi, f⟩, k) => do
@@ -68,7 +68,7 @@ def atIx {n : USize} (X : Vals (.prod (.arr B) .long) n) : Except String (Tab (.
     let c ← colMap .and n (← colMap .lt n k.enc w) (← colMap .first n k.enc k.enc .i64 .i64 [] [(.le, 0)])
     let (M, sel) ← whereCol n c
     let ix ← kgather M sel n (← colMap .add n lo.enc k.enc)
-    Tab.canon ⟨M, ← ValsB.gather (A := .prod (.arr B) .long) M sel (⟨m, lo, hi, f⟩, k), ← ValsB.gather M ix f⟩
+    pure ⟨M, ← ValsB.gather (A := .prod (.arr B) .long) M sel (⟨m, lo, hi, f⟩, k), ← ValsB.gather M ix f⟩
 
 /-- **The row `at` on the pairs `X`** (`rowDens`: `atOn`): `atIx` where the index object is `i64`, no row elsewhere. -/
 def atRow {N : Obj} {n : USize} (X : Vals (.prod (.arr B) N) n) : Except String (Tab (.prod (.arr B) N) B) :=

@@ -43,11 +43,11 @@ def mem {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) B) :=
     let ix ← colMap .add T (← kgather T G n lo.enc) u
     Tab.canon ⟨T, ← ValsB.gather (A := .arr B) T G ⟨m, lo, hi, f⟩, ← ValsB.gather T ix f⟩
 
-/-- **`nil` on the keys `D`** (`nilDen`): each to the empty cell, `lo = hi = 0` over a payload of no rows; then
-`canon`. -/
+/-- **`nil` on the keys `D`** (`nilDen`): each to the empty cell, `lo = hi = 0` over a payload of no rows; no
+`canon` (decision J). -/
 def nil {n : USize} (D : Vals A n) : Except String (Tab A (.arr B)) := do
   let z ← Arr.zeros .i64 n
-  Tab.canon ⟨n, D, ⟨0, z, z, ← Vals.none B⟩⟩
+  pure ⟨n, D, ⟨0, z, z, ← Vals.none B⟩⟩
 
 /-- **`Λ(r)` on the keys `D`, `r` canonical** (`Tab.Canonical`; `lamDen`): each `a` of `D` to the cell of its values
 in `r`, ascending and each once, `[]` where `r` has none. One GROUP over the keys of `D` then `r` (`ValsB.concat`): `kasc` being stable, a
@@ -119,10 +119,10 @@ calls `ldivOf`. -/
 def ldiv (R : Tab A B) (S : Tab A C) (UB : Tab B B) (UC : Tab C C) : Except String (Tab B C) := do
   ldivOf (← R.canon) (← S.canon) UB UC
 
-/-- **`R / S` within `UA`, `UB`** (`rdivDen`): `(S° \ R°)°` within `UB`, `UA`; the two converses are `canon` answers
-(`Tab.conv`), so `ldivOf`. -/
+/-- **`R / S` within `UA`, `UB`** (`rdivDen`): `(S° \ R°)°` within `UB`, `UA`; `Tab.conv` is no `canon` answer, so
+`ldiv`. -/
 def rdiv (R : Tab A C) (S : Tab B C) (UA : Tab A A) (UB : Tab B B) : Except String (Tab A B) := do
-  (← ldivOf (← S.conv) (← R.conv) UB UA).conv
+  (← ldiv (← S.conv) (← R.conv) UB UA).conv
 
 /-- The order `Op` of the atom `t` (`ltAt`, `leAt`): `<` (`s`) or `≤` on the `wideCol` words, IEEE's at a float
 atom, signed at every other ordered atom (`ordNum`); the error naming an atom with no order. -/

@@ -456,9 +456,10 @@ def intern {n : USize} (what : String) (D : Dict) (x : Vals (.arr (.atom .char))
     Except String (Dict × Arr .sym n) := do
   let R ← frame x
   let N ← (← R.ran).diff (← D.ran)
-  let L ← Tab.lamOf N.key (← (← R.comp N).conv)
+  let L ← Tab.lam N.key (← (← R.comp N).conv)
   let F ← L.comp (← Tab.uncons L.val)
-  let D' ← frame (← D.concat (← (⟨F.n, F.key, F.val.1⟩ : Tab (.arr (.atom .char)) .long).conv)).val
+  -- `canon` puts `F°` in first-row order: `conv` sorts nothing (decision J) and `F` is in text order
+  let D' ← frame (← D.concat (← (← (⟨F.n, F.key, F.val.1⟩ : Tab (.arr (.atom .char)) .long).conv).canon)).val
   match hI : R.comp (← D'.conv) with
   | .error s => .error s
   | .ok I =>
@@ -977,8 +978,8 @@ def writeCsv (ds : Option Dict) (K S : Schema) (cols : Db.CsvCols) (path : Strin
     (es.map fun ⟨_, _, k, y⟩ => (k, ColB.enc y))
 
 /-- The table of the run-time definition `x` (IO design B) as an `Except`: its code run closed, as a closed
-    definition's is (`Expand.emit`), its error the op's message after `x`. `ofRun` is this lifted to `IO`; the
-    theorem `ofRun_runE` (`Rel.Lang.TableIO`) reads this side. -/
+    definition's is (`Expand.emit`), its error the op's message after `x` (not canonical: a program that wants order
+    writes `asc`/`distinct`, decision J). `ofRun` is this lifted to `IO`; the theorem `ofRun_runE` (`Rel.Lang.TableIO`) reads this side. -/
 def ofRunE {A B : Obj} (x : String) (r : Rel.Rel A B) : Except String (Tab A B) :=
   (r.runE {}).mapError (s!"{x}: " ++ ·)
 

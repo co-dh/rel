@@ -481,15 +481,15 @@ theorem ran_wf {R : Tab A B} {t : Tab B B} (h : R.ran = .ok t) (hR : R.WF) : t.W
 theorem idU_wf {n : USize} {X : Vals A n} {t : Tab A A} (h : Tab.idU X = .ok t) (hX : Vals.WF X) : t.WF :=
   dom_wf h ⟨hX, hX⟩
 
-/-- **`R°` keeps `Tab.WF`**: the two sides swapped, `canon`. -/
+/-- **`R°` keeps `Tab.WF`**: the two sides swapped. -/
 theorem conv_wf {R : Tab A B} {t : Tab B A} (h : R.conv = .ok t) (hR : R.WF) : t.WF :=
-  canon_wf h ⟨hR.2, hR.1⟩
+  by obtain rfl := Except.ok.inj h; exact ⟨hR.2, hR.1⟩
 
 theorem outl_wf {n : USize} {X : Vals (.prod A B) n} {t : Tab (.prod A B) A} (h : Tab.outl X = .ok t)
-    (hX : Vals.WF X) : t.WF := canon_wf h ⟨hX, hX.1⟩
+    (hX : Vals.WF X) : t.WF := by obtain rfl := Except.ok.inj h; exact ⟨hX, hX.1⟩
 
 theorem outr_wf {n : USize} {X : Vals (.prod A B) n} {t : Tab (.prod A B) B} (h : Tab.outr X = .ok t)
-    (hX : Vals.WF X) : t.WF := canon_wf h ⟨hX, hX.2⟩
+    (hX : Vals.WF X) : t.WF := by obtain rfl := Except.ok.inj h; exact ⟨hX, hX.2⟩
 
 /-- **`tagged` keeps `Tab.WF`**: its table is the concatenation. -/
 theorem tagged_wf {R S : Tab A B} {p : Tab A B × Enc} (h : R.tagged S = .ok p) (hR : R.WF) (hS : S.WF) :
@@ -549,7 +549,7 @@ theorem cross_wf {n m : USize} {X : Vals A n} {Y : Vals B m} {t : Tab A B} (h : 
   simp only [Tab.cross, bind, Except.bind] at h
   split at h; · cases h
   rename_i r hr
-  exact canon_wf h (Vals.cross_wf hr hX hY)
+  obtain rfl := Except.ok.inj h; exact (Vals.cross_wf hr hX hY)
 
 /-- **`inl X` keeps `Tab.WF`**: `X` on both sides, a right summand of no row. -/
 theorem inl_wf {n : USize} {X : Vals A n} {t : Tab A (.sum A B)} (h : Tab.inl (B := B) X = .ok t)
@@ -558,13 +558,13 @@ theorem inl_wf {n : USize} {X : Vals A n} {t : Tab A (.sum A B)} (h : Tab.inl (B
   split at h
   · simp only [bind, Except.bind] at h
     split at h; · cases h
-    exact canon_wf h ⟨hX, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩
+    obtain rfl := Except.ok.inj h; exact ⟨hX, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩
   · simp only [bind, Except.bind] at h
     split at h; · cases h
     rename_i tg htg; split at h; · cases h
     rename_i L hl; split at h; · cases h
     rename_i z hz
-    exact canon_wf h ⟨hX, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hX hl hz).1 (Vals.inj_wf htg hX hl hz).2⟩
+    obtain rfl := Except.ok.inj h; exact ⟨hX, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hX hl hz).1 (Vals.inj_wf htg hX hl hz).2⟩
 
 theorem inr_wf {n : USize} {Y : Vals B n} {t : Tab B (.sum A B)} (h : Tab.inr (A := A) Y = .ok t)
     (hY : Vals.WF Y) : t.WF := by
@@ -572,14 +572,14 @@ theorem inr_wf {n : USize} {Y : Vals B n} {t : Tab B (.sum A B)} (h : Tab.inr (A
   split at h
   · simp only [bind, Except.bind] at h
     split at h; · cases h
-    exact canon_wf h ⟨hY, by
+    obtain rfl := Except.ok.inj h; exact ⟨hY, by
       simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩
   · simp only [bind, Except.bind] at h
     split at h; · cases h
     rename_i tg htg; split at h; · cases h
     rename_i z hz; split at h; · cases h
     rename_i L hl
-    exact canon_wf h ⟨hY, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hY hl hz).2 (Vals.inj_wf htg hY hl hz).1⟩
+    obtain rfl := Except.ok.inj h; exact ⟨hY, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hY hl hz).2 (Vals.inj_wf htg hY hl hz).1⟩
 
 /-- **`compPairs` keeps `Tab.WF`**: `comp`, or `compFrom` within `crossMax`. -/
 theorem compPairs_wf {R : Tab A B} {S : Tab B C} {t : Tab A C} (h : Tab.compPairs R S = .ok t) (hR : R.WF)
@@ -689,7 +689,7 @@ theorem cross_holds {n m : USize} {X : Vals A n} {Y : Vals B m} {T : Tab A B} (h
   split at h; · cases h
   rename_i r hr
   obtain ⟨T', x, y⟩ := r
-  rw [canon_holds h (Vals.cross_wf hr hX hY)]
+  obtain rfl := Except.ok.inj h
   exact Vals.cross_rows hr a b
 
 /-- **`Tab.zero` denotes `𝟘`** (`Tm.den` at `zero`). -/
@@ -722,13 +722,13 @@ theorem top_val_holds {n : USize} {X : Vals A n} {V : Tab B B} {T : Tab A B} (h 
 /-- **`Tab.outl X` denotes `π₁` on the pairs `X`** (`Tm.den` at `outl`: `idU X ≫ graph Prod.fst`). -/
 theorem outl_holds {n : USize} {X : Vals (.prod A B) n} {T : Tab (.prod A B) A} (h : Tab.outl X = .ok T) (hX : Vals.WF X)
     (p : (Obj.prod A B).El) (a : A.El) : T.Holds p a ↔ (∃ i, X.row i = p) ∧ Core.Rel.graph Prod.fst p a := by
-  rw [canon_holds h ⟨hX, hX.1⟩]
+  obtain rfl := Except.ok.inj h
   exact ⟨fun ⟨i, h1, h2⟩ => ⟨⟨i, h1⟩, by subst h1 h2; rfl⟩, fun ⟨⟨i, h1⟩, h2⟩ => ⟨i, h1, by subst h1 h2; rfl⟩⟩
 
 /-- **`Tab.outr X` denotes `π₂` on the pairs `X`** (`Tm.den` at `outr`: `idU X ≫ graph Prod.snd`). -/
 theorem outr_holds {n : USize} {X : Vals (.prod A B) n} {T : Tab (.prod A B) B} (h : Tab.outr X = .ok T) (hX : Vals.WF X)
     (p : (Obj.prod A B).El) (b : B.El) : T.Holds p b ↔ (∃ i, X.row i = p) ∧ Core.Rel.graph Prod.snd p b := by
-  rw [canon_holds h ⟨hX, hX.2⟩]
+  obtain rfl := Except.ok.inj h
   exact ⟨fun ⟨i, h1, h2⟩ => ⟨⟨i, h1⟩, by subst h1 h2; rfl⟩, fun ⟨⟨i, h1⟩, h2⟩ => ⟨i, h1, by subst h1 h2; rfl⟩⟩
 
 /-- **`compPairs` denotes `R ≫ S`**: `comp`, or `compFrom` of `compGroups` within `crossMax` (`compFrom_canon`). -/
@@ -841,13 +841,13 @@ theorem Arr.u1_mask {n : USize} (tag : Arr .u1 n) (i : Fin n.toNat) :
   rw [ha, Option.getD_some, he]
 
 /-- **The rows `whereCol` selects, gathered from `X` and `g`**: where `b` holds `1` exactly at the rows with `p`, the
-table of `X` beside `g` is `Tab.WF`, and its canonical table has the pairs `(X.row i, g.row i)` of the rows `i` with
+table of `X` beside `g` is `Tab.WF`, and it has the pairs `(X.row i, g.row i)` of the rows `i` with
 `p i`. -/
 theorem selConv_holds {S C : Obj} {n m : USize} {sel b : Enc} {w : String} {X : Vals S n} {g : ValsB true C n}
     {G : Vals S m} {g' : ValsB true C m} {u : Vals C m} {T : Tab S C} {p : Fin n.toNat → Bool}
     (hb : ∀ i : Fin n.toNat, (Enc.raw .i64 n b)[i.1]?.getD 0 = if p i then 1 else 0)
     (hw : whereCol n b = .ok (m, sel)) (hG : ValsB.gather m sel X = .ok G) (hg' : ValsB.gather m sel g = .ok g')
-    (hu : Vals.unlift w g' = .ok u) (hc : Tab.canon ⟨m, G, u⟩ = .ok T) (hX : Vals.WF X)
+    (hu : Vals.unlift w g' = .ok u) (hc : (pure ⟨m, G, u⟩ : Except String (Tab S C)) = .ok T) (hX : Vals.WF X)
     (hg : ValsB.WFOn g fun i => p i = true) :
     Tab.WF (⟨m, G, u⟩ : Tab S C) ∧ ∀ s c, (T.Holds s c ↔ ∃ i, p i = true ∧ X.row i = s ∧ g.row i = c) := by
   have hb2 : ∀ i < n.toNat, (Enc.raw .i64 n b)[i]?.getD 0 < 2 := fun i hi => by
@@ -868,7 +868,7 @@ theorem selConv_holds {S C : Obj} {n m : USize} {sel b : Enc} {w : String} {X : 
   have hur : ∀ j, ValsB.row u j = ValsB.row g' j := fun j => (Vals.unlift_row g' u hu j).symm
   have wT : Tab.WF (⟨m, G, u⟩ : Tab S C) := ⟨Vals.gather_wf hG hX, Vals.wf_of_unlift g' u hu hgw⟩
   refine ⟨wT, fun s c => ?_⟩
-  rw [Tab.canon_holds hc wT]
+  obtain rfl := Except.ok.inj hc
   constructor
   · rintro ⟨j, rfl, rfl⟩
     obtain ⟨i, hi, hr⟩ := ValsB.gather_row X hG j
@@ -897,7 +897,7 @@ theorem inl_holds {n : USize} {X : Vals A n} {T : Tab A (.sum A B)} (h : Tab.inl
     simp only [bind, Except.bind] at h
     split at h; · cases h
     rename_i z hz
-    rw [canon_holds h ⟨hX, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩]
+    obtain rfl := Except.ok.inj h
     refine holds_inl_of_row (fun k => ?_) a s
     obtain ⟨rfl, rfl⟩ := Obj.band_some ht
     simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf, Opt.nuls_get hz k]
@@ -909,7 +909,7 @@ theorem inl_holds {n : USize} {X : Vals A n} {T : Tab A (.sum A B)} (h : Tab.inl
     rename_i L hl
     split at h; · cases h
     rename_i y hy
-    rw [canon_holds h ⟨hX, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hX hl hy).1 (Vals.inj_wf htg hX hl hy).2⟩]
+    obtain rfl := Except.ok.inj h
     refine holds_inl_of_row (fun k => ?_) a s
     simp only [ValsB.row, ValsB.view_ofGen, sumRowOf, tagCol_get htg k, Bool.false_eq_true, if_false,
       Vals.lift_row _ _ hl]
@@ -924,7 +924,7 @@ theorem inr_holds {n : USize} {Y : Vals B n} {T : Tab B (.sum A B)} (h : Tab.inr
     simp only [bind, Except.bind] at h
     split at h; · cases h
     rename_i z hz
-    rw [canon_holds h ⟨hY, by simp only [Vals.WF, ValsB.WFOn, ValsB.view_ofOpt, sumWFOf, not_true_eq_false, false_implies, implies_true]⟩]
+    obtain rfl := Except.ok.inj h
     refine holds_inr_of_row (fun k => ?_) b s
     simp only [ValsB.row, ValsB.view_ofOpt, sumRowOf]
     exact Vals.optInr_get ht Y hz k
@@ -935,7 +935,7 @@ theorem inr_holds {n : USize} {Y : Vals B n} {T : Tab B (.sum A B)} (h : Tab.inr
     rename_i x hx
     split at h; · cases h
     rename_i L hl
-    rw [canon_holds h ⟨hY, Vals.ofGen_wf (h := ‹_›) (Vals.inj_wf htg hY hl hx).2 (Vals.inj_wf htg hY hl hx).1⟩]
+    obtain rfl := Except.ok.inj h
     refine holds_inr_of_row (fun k => ?_) b s
     simp only [ValsB.row, ValsB.view_ofGen, sumRowOf, tagCol_get htg k, if_true, Vals.lift_row _ _ hl]
     all_goals first | rfl | assumption
@@ -1006,7 +1006,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
         let G ← ValsB.gather Ms.1 Ms.2 (ValsB.ofOpt hb x)
         let yo ← Opt.gather Ms.1 Ms.2 x
         let Y ← yo.toArr "inr°"
-        Tab.canon (⟨Ms.1, G, Y⟩ : Tab (.sum .one (.atom t)) (.atom t))) = .ok T := h
+        pure (⟨Ms.1, G, Y⟩ : Tab (.sum .one (.atom t)) (.atom t))) = .ok T := h
     simp only [bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i Fb hFb
@@ -1018,8 +1018,7 @@ theorem inrConv_holds {n : USize} {X : Vals (.sum A B) n} {T : Tab (.sum A B) B}
     rename_i yo hyo
     split at h; · cases h
     rename_i Y hY
-    rw [canon_holds h ⟨Vals.gather_wf hG (by simp only [ValsB.WFOn, ValsB.view_ofOpt]; exact fun _ h => absurd trivial h),
-      trivial⟩]
+    obtain rfl := Except.ok.inj h
     obtain ⟨-, hFw⟩ := kscan_null_chain (by simp [kscanStream]) hFb
     -- the kept word is `1` exactly at a flag `0`, the flags being bits
     have hword : ∀ i < n.toNat, (Enc.raw .i64 n Fb.1)[i]?.getD 0 = if (foRNuls n x.enc)[i]?.getD 0 = 0 then 1 else 0 := by

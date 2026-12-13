@@ -471,13 +471,17 @@ theorem rdiv_sound {R : Rel A C} {S : Rel B C} {UA : Rel A A} {UB : Rel B B} {X 
     (hS : ∀ K, K.WF → S.Reps K Y) (hA : ∀ K, K.WF → UA.Reps K TA) (hB : ∀ K, K.WF → UB.Reps K TB) (wR : R.Wf)
     (wS : S.Wf) (wA : UA.Wf) (wB : UB.Wf) : ∀ K, K.WF → (GenK.rdiv A B C R S UA UB).Reps K (rdivDen X Y TA TB) :=
   lift2_sound (fun _ _ => Known.wf_empty) (fun _ _ => Known.wf_empty) hR hS wR wS fun _ r s _ ht wr ws hr hs => by
+    obtain ⟨sv, hsv, ht⟩ := bind_ok ht
     obtain ⟨sc, hsc, ht⟩ := bind_ok ht
+    obtain ⟨rv, hrv, ht⟩ := bind_ok ht
     obtain ⟨rc, hrc, ht⟩ := bind_ok ht
     obtain ⟨ub, hub, ht⟩ := bind_ok ht
     obtain ⟨ua, hua, ht⟩ := bind_ok ht
     obtain ⟨q, hq, ht⟩ := bind_ok ht
-    have w1 := Tab.conv_wf hsc ws
-    have w2 := Tab.conv_wf hrc wr
+    have v1 := Tab.conv_wf hsv ws
+    have v2 := Tab.conv_wf hrv wr
+    have w1 := Tab.canon_wf hsc v1
+    have w2 := Tab.canon_wf hrc v2
     have wu := wB.runE Known.wf_empty hub
     have wa := wA.runE Known.wf_empty hua
     rw [agrees_empty hr, agrees_empty hs, agrees_empty ((reps_iff _ _ _).1 (hA {} Known.wf_empty) ua hua),
@@ -485,8 +489,9 @@ theorem rdiv_sound {R : Rel A C} {S : Rel B C} {UA : Rel A A} {UB : Rel B B} {X 
     have wq := Tab.ldivSel_wf (fun h => Tab.ldivOf_wf h w1 w2 wu wa) hq w1 w2 wu wa
     intro x y _ _ _
     refine (Tab.conv_holds ht wq x y).trans ((Tab.ldivSel_holdsBy
-      (fun h => Tab.ldivOf_holds ⟨_, hsc, ws.2, ws.1⟩ ⟨_, hrc, wr.2, wr.1⟩ h w1 w2 wu wa) hq w1 w2 wu wa y x).trans ?_)
-    erw [ldivDen_iff]; simp only [rdivDen_iff, rep_apply, Tab.conv_holds hsc ws, Tab.conv_holds hrc wr]
+      (fun h => Tab.ldivOf_holds ⟨_, hsc, v1⟩ ⟨_, hrc, v2⟩ h w1 w2 wu wa) hq w1 w2 wu wa y x).trans ?_)
+    erw [ldivDen_iff]; simp only [rdivDen_iff, rep_apply, Tab.canon_holds hsc v1, Tab.canon_holds hrc v2, Tab.conv_holds hsv ws,
+      Tab.conv_holds hrv wr]
     exact and_congr Iff.rfl (or_congr Iff.rfl and_comm)
 
 theorem lam_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) :
