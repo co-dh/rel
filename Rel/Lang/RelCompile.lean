@@ -54,6 +54,32 @@ def parts (own : List Name) : MetaM Parts := do
     | _ => pure ()
   return ps
 
+/-- The base object the constant `e` names, when no program declares it: `Obj.one` the object `1 = {∗}`, a constant whose
+    value is an atom (`Obj.long`, `Obj.nat`) the unbounded number object of that atom, named as written. A program's
+    own object (`abbrev Num : Obj := Obj.long`) or an opened one's is read by its name instead. -/
+def base? (e : Lean.Expr) : MetaM (Option (String × ObjDef)) := do
+  let some c := e.consumeMData.constName? | return none
+  let env ← getEnv
+  let m := ((env.getModuleIdxFor? c).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+  if (relModExt.getState env).contains m then return none
+  match (← whnfR e).getAppFnArgs with
+  | (``Rel.Obj.one, #[]) => return some ("1", .elems ["∗"])
+  | (``Rel.Obj.atom, #[a]) => return (atomNames.lookup (.mkSimple (short a.getAppFn.constName))).map (short c, .num ·)
+  | _ => return none
+
+/-- The base objects (`base?`) the own declarations `own` name, in their statements or bodies, each declared once:
+    `def total : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈` declares `obj 1 = {∗}` and `obj long`; those named in `known`
+    (an opened program's) are not declared again. -/
+def bases (own : List Name) (known : List String) : MetaM (List Decl) := do
+  let mut out : List (String × ObjDef) := []
+  for c in own do
+    let i ← getConstInfo c
+    for k in i.type.getUsedConstants ++ (i.value?.map (·.getUsedConstants)).getD #[] do
+      unless (← getConstInfo k).type.isConstOf ``Rel.Obj do continue
+      if let some b ← base? (mkConst k) then
+        unless out.any (·.1 == b.1) || known.contains b.1 do out := out ++ [b]
+  return out.map fun (n, o) => .obj {} n o
+
 /-- The explicit arguments of `f` applied to `as`: a relation or object a Rel term writes, never an inferred one. -/
 def explicit (f : Lean.Expr) (as : Array Lean.Expr) : MetaM (List Lean.Expr) := do
   let info ← getFunInfoNArgs f as.size
@@ -70,8 +96,8 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
   | (``Rel.Obj.nonEmpty, #[a]) => return .nonEmpty (← go a)
   | (``Rel.Obj.prod, #[a, b]) => return .prod (← go a) (← go b)
   | (``Rel.Obj.sum, #[a, b]) | (``HAdd.hAdd, #[_, _, _, _, a, b]) => return .sum (← go a) (← go b)
-  | (``Rel.Obj.one, #[]) => return .name {} "1"
   | (c, as) =>
+    if as.isEmpty then if let some (n, _) ← base? e then return .name {} n
     unless isRel (← getEnv) c do throwError "#rel_compile: `{d}`: no Rel object reads {e}"
     let as ← (← explicit e.getAppFn as).mapM go
     return if as.isEmpty then .name {} (short c) else .app {} (short c) as
@@ -237,10 +263,52 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
     return some (.defn {} (short d) params (.rel (← rel pt d (vars ++ names) body)) (some (← hom t)))
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 
-/-- The module's program: each own declaration in order. -/
-def program (own : List Name) : MetaM Program := do
+/-- Whether `e` holds a fold, whose start is `ran(a)` (`Elab.foldParts`). -/
+partial def folds : Lang.Expr → Bool
+  | .fold .. => true
+  | .op _ _ _ as | .app _ _ as => as.any folds
+  | .comp a b | .bin _ _ a b | .pair _ a b | .junc _ a b | .inf _ _ a b | .whr _ _ a b => folds a || folds b
+  | .conv _ a | .compl _ a | .fix _ _ _ a | .each _ _ _ a => folds a
+  | .name .. | .lit .. | .col .. => false
+
+/-- The base laws among the constants `cs` that the declarations `ds` name as words no builtin, no declaration and no
+    name in `known` defines (`dom`, `ran`; `ran` for a fold), each read from its Lean body as a definition and put
+    after the laws it names: the pipeline calls them as a program's definitions. -/
+partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array Name) : MetaM Program := do
+  let es := ds.flatMap fun | .defn _ _ _ (.rel e) _ => [e] | .defn _ _ _ (.test e f) _ => [e, f] | _ => []
+  let fold := es.any folds
+  let ns := (if fold then ["ran"] else []) ++ es.flatMap (·.names)
+  let env ← getEnv
+  let mut known := known ++ ds.filterMap fun | .defn _ n .. | .obj _ n _ => some n | _ => none
+  let mut out : Program := []
+  for c in if fold then cs.push ``Rel.Prog.ran else cs do
+    let n := short c
+    if known.contains n || !ns.contains n || !isRel env c || (Parse.builtin n).isSome then continue
+    -- a `rel_module`'s declaration is its program's, reached by `open`
+    if (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains then
+      continue
+    let .defnInfo i ← getConstInfo c | continue
+    let some d ← decl pt c | continue
+    known := n :: known
+    let deps ← laws pt known [d] i.value.getUsedConstants
+    known := known ++ deps.filterMap fun | .defn _ n .. => some n | _ => none
+    out := out ++ deps ++ [d]
+  return out
+
+/-- The module's program: its base objects, the base laws it names, then each own declaration in order. -/
+def program (own : List Name) (known : List String := []) : MetaM Program := do
   let ps ← parts own
-  own.filterMapM (decl ps)
+  let ds ← own.filterMapM (decl ps)
+  let mut cs ← own.toArray.flatMapM fun c => return ((← getConstInfo c).value?.map (·.getUsedConstants)).getD #[]
+  -- with what the laws' bodies use: the reader unfolds some (`⦇e, f⦈ʳₚ` to `foldP`), whose words then need them
+  let mut i := 0
+  while i < cs.size do
+    let c := cs[i]?.getD .anonymous
+    i := i + 1
+    unless isRel (← getEnv) c do continue
+    for k in ((← getConstInfo c).value?.map (·.getUsedConstants)).getD #[] do
+      unless cs.contains k do cs := cs.push k
+  return (← bases own known) ++ (← laws ps [] ds cs) ++ ds
 
 /-- `c.den : ∀ ρ, Tm.den ρ t = c` for each relation definition `c` of `own` the program `n` compiled, `t` its run term
     (the left side of `n.c.den`), so that with GenSound's `run = Tm.den t` the run computes `c` itself. Proved in
@@ -253,6 +321,7 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
   let some homP ← Simp.getSimprocExtension? `rel_hom | throwError "#rel_compile: no simprocs of `rel_hom`"
   let procs := #[← denP.getSimprocs, ← homP.getSimprocs, ← Simp.getSimprocs]
   let mut done : Array Name := #[]
+  let params (k : Nat) := s!"its run term reads its parameters ({k}) from ρ, which no `d.den` states yet"
   let mut gaps := []
   for dcl in prog do
     let .defn _ x _ (.rel _) _ := dcl | continue
@@ -265,12 +334,12 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
     let some ci := env.find? (gc ++ `den) |
       gaps := fail s!"no run term's den {gc ++ `den}: {((Embed.denGaps.getState env).lookup gc).getD "not recorded"}"
     let r : Except String (Lean.Expr × Lean.Expr) ← forallTelescope ci.type fun xs b => do
-      let #[ρ] := xs | return .error "it takes parameters"
+      let #[ρ] := xs | return .error (params (xs.size - 1))
       let some (_, lhs, _) := b.eq? | return .error s!"{ci.name} states no equation"
       let d := mkConst c
       -- `Hom A B` is a function type to `forallTelescopeReducing`, so the binders are counted unreduced
       let k ← forallTelescope (← inferType d) fun ps _ => pure ps.size
-      if k > 0 then return .error s!"its run term reads its parameters ({k}) from ρ, which no `d.den` states yet"
+      if k > 0 then return .error (params k)
       unless ← isDefEq (← inferType lhs) (← inferType d) do return .error s!"its type is not the run term's"
       -- the Rel definitions `c` names but the ones proved before, unfolded: `leq`, `∋`, a universe `U`
       let unfold := c :: ((← getConstInfo c).value?.map (·.getUsedConstants.toList) |>.getD []).filter fun k =>
@@ -288,7 +357,10 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
       match res with
       | .error e => return .error e
       | .ok (s, _) =>
-        unless s.expr.isTrue do return .error s!"simp leaves {(toString (← ppExpr s.expr)).take 300}"
+        -- name what the run term's side keeps that the definition's does not, not the whole residue, which is long
+        unless s.expr.isTrue do
+          let some (_, l, r) := s.expr.eq? | return .error s!"simp leaves {← ppExpr s.expr}"
+          return .error s!"simp leaves the run term's side with {l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList}"
         return .ok (← mkForallFVars #[ρ] goal, ← mkLambdaFVars #[ρ] (← mkOfEqTrue (← s.getProof)))
     match r with
     | .error why => gaps := fail why
@@ -302,14 +374,44 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
 syntax (name := relCompile) "#rel_compile " ident : command
 
 @[command_elab relCompile] def elabRelCompile : CommandElab := fun stx => do
-  let own ← own stx
-  let prog ← liftTermElabM (program own)
   let reg := Expand.relRegistry.getState (← getEnv)
-  let opened := (← getOpenDecls).filterMap fun
-    | .simple p _ => if reg.progs.any (·.1 == p) then some p else none
-    | _ => none
-  Embed.define stx stx[1] prog [] (more := opened)
-  for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) own prog) do
+  -- `open p` opens the program `p` and the programs compiled in the namespace `p` (`#rel_compile prelude` in
+  -- `Rel.Prelude`), each read as `open` of its own name, so the resolver finds their names
+  let opened := (← getOpenDecls).flatMap fun
+    | .simple p _ => (reg.progs.filter fun (n, ns, _) => n == p || ns == p).toList.map (·.1)
+    | _ => []
+  let scope := some (← getCurrNamespace, (← getOpenDecls) ++ opened.map (.simple · []))
+  -- an opened program's base objects (`bases`) are the ones this program reads, not declared again
+  let known := reg.exts.toList.filterMap fun (c, e, h) => if e.obj && opened.contains h then some (short c) else none
+  let own ← own stx
+  let ps ← liftTermElabM (parts own)
+  -- a declaration the pipeline cannot run is left out with an error naming it and why, and so is each one naming it:
+  -- the rest is the program, so `#guard_msgs` pins the list of what is left out, which may only shrink
+  let mut keep : List Name := []
+  let mut defs : List (String × List String) := []
+  for c in own do
+    let d ← try liftTermElabM (decl ps c) catch e => do logErrorAt stx e.toMessageData; continue
+    let some (.defn _ n _ b _) := d | keep := keep ++ [c]; continue
+    let ns := match b with | .rel e => e.names | .test e f => e.names ++ f.names
+    if let some m := ns.find? fun m => (own.takeWhile (· != c)).any (short · == m) && !defs.any (·.1 == m) && !keep.any (short · == m) then
+      logErrorAt stx m!"#rel_compile: `{c}` names `{m}`, which is left out"; continue
+    -- the definitions `c` reaches, with every object and statement: the program `c` is tried in
+    let rec reach (k : Nat) (seen : List String) : List String := match k with
+      | 0 => seen
+      | k + 1 => reach k (seen ++ (seen.flatMap fun m => (defs.lookup m).getD []).filter (!seen.contains ·)).eraseDups
+    let near := reach defs.length (ns.filter (defs.lookup · |>.isSome))
+    let tried := keep.filter fun k => !defs.any (·.1 == short k) || near.contains (short k)
+    let s ← get
+    let errs ← try
+        Embed.define stx (mkIdent (stx[1].getId ++ `try)) (← liftTermElabM (program (tried ++ [c]) known)) [] (more := opened) (scope := scope)
+        (((← get).messages.toList.drop s.messages.toList.length).filter (·.severity == .error)).mapM (·.data.toString)
+      catch e => pure [← e.toMessageData.toString]
+    set s
+    if errs.isEmpty then keep := keep ++ [c]; defs := defs ++ [(n, ns)]
+    else logErrorAt stx m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
+  let prog ← liftTermElabM (program keep known)
+  Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
+  for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
     logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
 
 end Rel.Lang.Compile

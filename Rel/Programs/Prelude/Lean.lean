@@ -4,6 +4,7 @@ import Rel.Lang.Laws.Allegory
 import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
+import Rel.Lang.RelCompile
 
 rel_module
 
@@ -92,6 +93,8 @@ def nonEmpty : A.L ⟶ A.L := dom («at» 0)
 def «prefix» : A.L ⟶ A.L := cat° ≫ π₁
 /-- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y -/
 def suffix : A.L ⟶ A.L := cat° ≫ π₂
+/-- q's last: xs ⧺ [x] ↦ x; runs as hi-1 of the span, not a split -/
+def last : A.L ⟶ A := snoc° ≫ π₂
 /-- all but the first member; `[]` to `[]` -/
 def tail : A.L ⟶ A.L := cons° ≫ π₂ ⊔ (𝟙 - dom cons°)
 /-- Haskell's `drop n`: `tail` `n` times, a fold on `n : ℕ` with the list as parameter (§8 row 6′) -/
@@ -166,5 +169,106 @@ theorem juncMono {R R' : A ⟶ C} {S S' : B ⟶ C} (hR : R ≤ R') (hS : S ≤ S
 /-- the least prefixed point (`Core.Rel.mu_le`) -/
 theorem starLePrefixed {R X : A ⟶ A} (h : 𝟙 ⊔ R ≫ X ≤ X) : R∗ ≤ X :=
   calc R∗ ≤ X := by rel_step [] (Core.Rel.mu_le (φ := fun X => 𝟙 ⊔ R ≫ X) h)
+
+-- the declarations the pipeline cannot run yet, each with why, and those naming them: the program is the rest, and
+-- this list may only shrink (/data/tmp/e1/gaps.md)
+/--
+error: #rel_compile: `Rel.Prelude.length`: @succ at Obj.long reads N, which is neither the universe of Obj.long nor `𝟙` at a number object
+---
+error: #rel_compile: `Rel.Prelude.est`: #rel_compile: `Rel.Core.Rel.rdiv`: the binder α is neither an object nor an explicit relation
+---
+error: #rel_compile: `Rel.Prelude.asc` names `length`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.iasc` names `asc`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.rank` names `asc`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
+---
+error: #rel_compile: `Rel.Prelude.snoc` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.fold1` names `snoc`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.prefix` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.suffix` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.last` names `snoc`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.drop`: #rel_compile: `Rel.Prog.foldN`: no Rel term reads Rel.Core.Rel.junc e
+  S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
+---
+error: #rel_compile: `Rel.Prelude.take`: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only; with the number checks left to each use: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only
+---
+error: #rel_compile: `Rel.Prelude.inits` names `prefix`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.cup` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.P`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
+---
+error: #rel_compile: `Rel.Prelude.concat` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.subseq` names `snoc`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.filter` names `snoc`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.positions` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.merge` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.perm` names `cat`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.sort` names `perm`, which is left out
+---
+error: #rel_compile: `Rel.Prelude.simple`: its type Prop is no relation `A ⟶ B`
+---
+warning: #rel_compile: no `Rel.Prelude.pull.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.any.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.all.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.nil.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.τ.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.front.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.flat.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.foldI.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.loop.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.sum.den`: simp leaves the run term's side with [Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
+---
+warning: #rel_compile: no `Rel.Prelude.ne.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.add.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.cor.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.In.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.unenum.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.tail.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.setify.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.union.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.tails.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.takewhile.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.thinL.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.ordered.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+-/
+#guard_msgs (whitespace := lax) in
+#rel_compile prelude
 
 end Rel.Prelude
