@@ -347,6 +347,7 @@ def readAtom : QAtomicType → List UInt8 → Option UInt64
   | .f64, f => readFloat 52 11 f
   | .date, f => (ymd f).map (wordOf 4)
   | .datetime, f => stamp f
+  | .nat, f => if f ≠ [] ∧ f.all isDig ∧ natOf f < 2 ^ 64 then some (natOf f).toUInt64 else none
   | .sym, _ | .general, _ => none
   | t, f => do
     let w ← t.width
@@ -367,6 +368,7 @@ def fmtAtom : QAtomicType → UInt64 → Option (List UInt8)
     let (q, r) := if r < 0 then (q - 1, (r + 86400000000000).toUInt64.toNat) else (q, r.toUInt64.toNat)
     some (dayText q.toInt ++ 68 :: pad 2 (r / 3600000000000) ++ 58 ::
       pad 2 (r / 60000000000 % 60) ++ 58 :: pad 2 (r / 1000000000 % 60) ++ 46 :: pad 9 (r % 1000000000))
+  | .nat, w => some (intText w.toNat)
   | .sym, _ | .general, _ => none
   | t, w => t.width.map fun k => intText (signed k w)
 
@@ -396,6 +398,7 @@ def form : QAtomicType → List String → String
   | .f64, [] => "f64: a finite decimal, 0w or -0w"
   | .date, [] => "date: yyyy.mm.dd in years 0001-9999"
   | .datetime, [] => "datetime: yyyy.mm.ddDhh:mm:ss, up to 9 fraction digits, within i64 nanoseconds of 1970-01-01"
+  | .nat, [] => "nat: an integer from 0 to 18446744073709551615"
   | .sym, [] | .general, [] => "no text"
 
 /-! ### Files -/

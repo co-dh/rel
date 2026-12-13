@@ -59,6 +59,7 @@ its q type, which defeats the point of indexing by the q type. -/
   | .f32 => F32Bits
   | .f64 => F64Bits
   | .sym => SymId
+  | .nat => Nat
 
 /-- The payload of an atom already known to be at `t`; `none` at any other type, and at `general`, which no atom
 has. The partiality is the price of reading an *unindexed* atom, and it is paid only at the boundary — inside
@@ -76,6 +77,7 @@ def Carrier.of? : (t : QAtomicType) → QAtom → Option (Carrier t)
   | .f64, .f64 x => some x
   | .datetime, .datetime x => some x
   | .sym, .sym x => some x
+  | .nat, .nat x => some x.toNat
   | _, _ => none
 
 /-- Every atom is readable at its own type: a value that arrived untyped — off the wire, out

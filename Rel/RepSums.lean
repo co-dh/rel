@@ -370,6 +370,8 @@ theorem OrdAt.ascOrd {t : QAtomicType} (h : OrdAt t) : ∃ f, ascOrd t = some f 
     QAtomicType.numFmt?])
   case general => exact absurd ((h.2 default default).2 (.inr rfl)) (by simp [leAt, iordAt, QAtomicType.ordNum,
     QAtomicType.numFmt?])
+  case nat => exact absurd ((h.1 0 1).1 (by decide)) (by simp [ltAt, iordAt, QAtomicType.ordNum,
+    QAtomicType.numFmt?])
   all_goals exact ⟨_, rfl⟩
 
 end Lang

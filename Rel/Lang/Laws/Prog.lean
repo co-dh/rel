@@ -1,6 +1,7 @@
 import Rel.Lang.Hom
 import Rel.Lang.RelAttr
 import Rel.Lang.Laws.Power
+import Rel.Lang.Laws.FoldUP
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -51,6 +52,15 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
     simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
     exact h
 
+/-- `foldP C` pointwise: `(m, p)` to `b` exactly where `C` takes `m` to `(p, b)`. -/
+theorem foldP_iff {M P : Obj} (C : M ⟶ P × B) (m : M.El) (p : P.El) (b : B.El) : foldP C (m, p) b ↔ C m (p, b) := by
+  simp only [foldP, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, π₁, π₂, Core.Rel.graph, Prod.exists, exists_eq_left]
+  constructor
+  · rintro ⟨_, _, ⟨rfl, h⟩, rfl⟩
+    exact h
+  · intro h
+    exact ⟨p, b, ⟨rfl, h⟩, rfl⟩
+
 /-- `⦇e, f⦈ʳₚ` pointwise: the fold of `xs` from the seed `e(p)`. -/
 theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (p : P.El) (b : B.El) :
     ⦇e, f⦈ʳₚ (xs, p) b ↔ xs.foldr (fun x (Q : B.El → Prop) b => ∃ c, Q c ∧ f (x, c) b) (e p) b := by
@@ -79,14 +89,8 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
         exact ⟨_, hc, hf⟩
       · rintro ⟨c, hc, hf⟩
         exact ⟨w.1, c, hc, rfl, x, c, ⟨rfl, rfl⟩, hf⟩
-  simp only [foldRP, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip]
-  simp only [key]
-  simp only [π₁, π₂, Core.Rel.graph, Prod.exists, exists_eq_left]
-  constructor
-  · rintro ⟨_, _, ⟨rfl, h⟩, rfl⟩
-    exact h
-  · intro h
-    exact ⟨p, b, ⟨rfl, h⟩, rfl⟩
+  rw [foldRP, foldP_iff]
+  exact key xs (p, b)
 
 /-- The universal property of `⦇e, f⦈ʳₚ` (AOP §3.5 Thm 3.1): it is the one `h` with `h([], p) = e(p)` and
     `h(x :: xs, p) = f(x, h(xs, p))`, the parameter distributed to the tail by `⟨π₁π₁, ⟨π₁π₂, π₂⟩⟩`. -/
@@ -150,6 +154,90 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
     | cons x xs ih =>
       rw [← hcons h x xs p b, Iff.of_eq (congrFun (congrFun h2 ((x, xs), p)) b), hd]
       simp only [ih, List.foldr_cons]
+
+/-- **The universal property of the parameterised fold** (AOP §3.5 Thm 3.1), on any carrier `M`: `foldP` and
+    `X ↦ π₁° ≫ ⟨π₂, X⟩` are inverse, so `X = foldP C` is `π₁° ≫ ⟨π₂, X⟩ = C`, and `C`'s own law finishes it. -/
+@[rel law] theorem foldP_up {M P : Obj} (C : M ⟶ P × B) (X : M × P ⟶ B) : X = foldP C ↔ π₁° ≫ ⟨π₂, X⟩ = C := by
+  have hΦ : ∀ m p b, (π₁° ≫ ⟨π₂, X⟩) m (p, b) ↔ X (m, p) b := fun m p b => by
+    simp only [pair, π₁, π₂, Relation.Comp, flip, Core.Rel.rpair, Core.Rel.graph, Prod.exists]
+    constructor
+    · rintro ⟨_, _, rfl, rfl, h⟩
+      exact h
+    · intro h
+      exact ⟨m, p, rfl, rfl, h⟩
+  constructor
+  · rintro rfl
+    funext m w
+    exact propext ((hΦ m w.1 w.2).trans (foldP_iff C m w.1 w.2))
+  · intro hC
+    funext w b
+    have hw := hΦ w.1 w.2 b
+    rw [hC] at hw
+    exact propext (hw.symm.trans (foldP_iff C w.1 w.2 b).symm)
+
+/-- `⦇e, S⦈ₚ` pointwise: `(0, p) ↦ e((), p)`, `(m + 1, p) ↦ S(⦇e, S⦈ₚ(m, p), p)`. -/
+theorem foldNP_iff {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) (n : Nat) (p : P.El) (b : B.El) :
+    ⦇e, S⦈ₚ (n, p) b ↔ (n = 0 ∧ e ((), p) b) ∨ ∃ m, n = m + 1 ∧ ∃ c, ⦇e, S⦈ₚ (m, p) c ∧ S (c, p) b := by
+  have hD : ∀ k q c, ⦇e, S⦈ₚ (k, q) c ↔
+      Rel.Lang.natDen (Core.Rel.junc (⊤ ≫ ran ⟨𝟙, ⟨⊤, 𝟙⟩ ≫ e⟩) ⟨π₁, ⟨π₂, π₁⟩ ≫ S⟩) k (q, c) :=
+    fun k q c => foldP_iff _ k q c
+  refine (hD n p b).trans ((Rel.Lang.natDen_iff _ n (p, b)).trans
+    (or_congr (and_congr_right fun _ => ?_) (exists_congr fun m => and_congr_right fun _ => ?_)))
+  · simp [Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, ran, pair, Relation.Comp, Core.Rel.rpair, π₁, π₂, Core.Rel.graph, flip]
+    exact ⟨fun ⟨_, _, h⟩ => h, fun h => ⟨⟨(), rfl⟩, (), h⟩⟩
+  · simp only [hD]
+    simp [Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, pair, Relation.Comp, Core.Rel.rpair, π₁, π₂, Core.Rel.graph, flip]
+    constructor
+    · rintro ⟨a, c, hc, _, h, hp, hs⟩
+      cases h; subst hp
+      exact ⟨c, hc, hs⟩
+    · rintro ⟨c, hc, hs⟩
+      exact ⟨p, c, hc, (p, c), rfl, rfl, hs⟩
+
+/-- The universal property of `⦇e, S⦈ₚ` (AOP §3.5 Thm 3.1): it is the one `h` with `h(0, p) = e((), p)` and
+    `h(m + 1, p) = S(h(m, p), p)`. -/
+@[rel law] theorem foldNP_up {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) (h : Obj.nat × P ⟶ B) :
+    h = ⦇e, S⦈ₚ ↔ (({((), 0)} : Obj.one ⟶ Obj.nat) × 𝟙) ≫ h = e ∧ (succ 𝟙 × 𝟙) ≫ h = ⟨h, π₂⟩ ≫ S := by
+  have h0 : ∀ (X : Obj.nat × P ⟶ B) u p b, ((({((), 0)} : Obj.one ⟶ Obj.nat) × 𝟙) ≫ X) (u, p) b ↔ X (0, p) b := by
+    intro X u p b
+    simp [prod, Relation.Comp, Core.Rel.rprodMap, Singleton.singleton, lit]
+  have hs : ∀ (X : Obj.nat × P ⟶ B) (m : Nat) p b, ((succ 𝟙 × 𝟙) ≫ X) (m, p) b ↔ X (m + 1, p) b := by
+    intro X m p b
+    simp [prod, succ, Rel.Lang.succOn, Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph]
+  have hd : ∀ (X : Obj.nat × P ⟶ B) (m : Nat) p b, (⟨X, π₂⟩ ≫ S) (m, p) b ↔ ∃ c, X (m, p) c ∧ S (c, p) b := by
+    intro X m p b
+    simp [pair, π₂, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
+  constructor
+  · rintro rfl
+    refine ⟨funext fun w => funext fun b => propext ?_, funext fun w => funext fun b => propext ?_⟩
+    · obtain ⟨u, p⟩ := w
+      rw [h0, foldNP_iff]; simp
+    · obtain ⟨m, p⟩ := w
+      rw [hs, hd, foldNP_iff]; simp
+  · rintro ⟨h1, h2⟩
+    funext w b
+    obtain ⟨n, p⟩ := w
+    apply propext
+    induction n using Nat.rec generalizing b with
+    | zero => rw [← h0 h () p b, Iff.of_eq (congrFun (congrFun h1 ((), p)) b), foldNP_iff]; simp
+    | succ m ih => rw [← hs h m p b, Iff.of_eq (congrFun (congrFun h2 (m, p)) b), hd, foldNP_iff]; simp [ih]
+
+/-- **`hyloL`'s universal property**: where `c ∋ᶠ` is well-founded, `hyloL c h` is the one `X = c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h`;
+    the step is `hyloStep` at `F(X) = 1 + A × X` (`foldrF`), so it is `hyloUP`. -/
+theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B) ⟶ B)
+    (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ (Rel.Lang.foldrF A).mem C.El s x) a) (X : C ⟶ B) :
+    X = c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h ↔ X = hyloL c h := by
+  have e : (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) =
+      Rel.Lang.hyloStep (Rel.Lang.foldrF A).relator.toMonoRelator c h := by
+    funext X a b
+    refine propext (exists_congr fun s => and_congr_right fun _ => exists_congr fun t => and_congr_left fun _ => ?_)
+    show _ ↔ Sum.LiftRel (@Eq Unit) (Core.Rel.rprodMap (@Eq A.El) X) s t
+    rcases s with u | ⟨x, y⟩ <;> rcases t with v | ⟨x', b'⟩ <;>
+      simp [junc, inl, inr, prod, Relation.Comp, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.rprodMap,
+        Core.Rel.graph]
+  show X = (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) X ↔ X = Core.Rel.mu (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h)
+  rw [e]
+  exact Rel.Lang.hyloUP _ _ _ (Rel.Lang.foldrF A).mem (fun R S s h t => (Rel.Lang.foldrF A).mapDen_local R S s h t) wf X
 
 /-- Fusion for `⦇e, f⦈ʳₚ`: `k` after the fold folds into the seed when it commutes with the step. -/
 @[rel law] theorem foldRP_fusion {P C : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (k : B ⟶ C) (g : A × C ⟶ C)

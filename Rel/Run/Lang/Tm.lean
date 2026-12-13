@@ -130,11 +130,11 @@ def PF.tmAlg : PF.Alg Obj Tm where
       (.comp (.conv .inr) (.comp (.pair (.comp .outl (.var 0)) (.comp .outr .id)) .inr)) => true
   | _ => false
 
-/-- `A` holds no array and no `general` atom: its elements are finitely many and `Obj.key` tells them apart
+/-- `A` holds no array, no `general` atom and no `nat` (infinitely many): its elements are finitely many and `Obj.key` tells them apart
     (`Obj.key_inj_of_flat`, `Obj.fin_of_flat`), so every relation into `A` has an array image at every point
     (`lamDen_of_flat`). -/
 def _root_.Rel.Obj.flat : Obj → Bool
-  | .atom t => t != .general
+  | .atom t => t != .general && t != .nat
   | .prod a b | .sum a b => a.flat && b.flat
   | .arr _ => false
   | .set _ => false
