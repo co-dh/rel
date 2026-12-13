@@ -19,7 +19,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/data/tmp/relk/target$(dirname "$here")}"
 cd "$here"
 
-RUSTFLAGS="-C target-cpu=native -D warnings" cargo build --release --lib
+# frame pointers let `perf record -g` walk from a relk kernel into the Lean caller that paid for it; measured cost within
+# noise (FrameQuery, MuGrow, canon microbench at 1 and 10 threads: min-of-5 wall -0.8%..+1.6%, 2026-12-13)
+RUSTFLAGS="-C target-cpu=native -C force-frame-pointers=yes -D warnings" cargo build --release --lib
 lib="$CARGO_TARGET_DIR/release/librelk.a"
 
 if [ "${1:-}" = syms ]; then
@@ -37,7 +39,7 @@ if [ "${1:-}" = syms ]; then
     # a crate that links beside the rel package's object (which defines every qlean_*) must define none
     # no export is a root here, so every item is dead: the default build above, with -D warnings, is the dead-code gate.
     # Every other warning (an import or variable only this configuration leaves unused) still fails here.
-    RUSTFLAGS="-C target-cpu=native -D warnings -A dead_code" cargo build --release --lib --no-default-features
+    RUSTFLAGS="-C target-cpu=native -C force-frame-pointers=yes -D warnings -A dead_code" cargo build --release --lib --no-default-features
     nm -g --defined-only --format=just-symbols "$lib" | { grep '^qlean_' || true; } | sort -u > "$CARGO_TARGET_DIR/relk.nofeat"
     [ ! -s "$CARGO_TARGET_DIR/relk.nofeat" ] || { echo "build.sh syms: --no-default-features still defines qlean_*:" >&2; cat "$CARGO_TARGET_DIR/relk.nofeat" >&2; exit 1; }
     echo "build.sh syms: --no-default-features defines 0 qlean_*"
