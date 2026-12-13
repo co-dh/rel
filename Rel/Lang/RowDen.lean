@@ -49,6 +49,15 @@ meta partial def rflAnd? (p : Lean.Expr) : MetaM (Option Lean.Expr) := withTrans
   unless ← isDefEq a b do return none
   return some (← mkExpectedTypeHint (← mkEqRefl a) p)
 
+/-- The object `e` evaluated to constructors and free variables as far as whnf takes it, a part stuck elsewhere
+    kept: `Meta.reduce` would unfold a stuck part's definition into a term no law matches. -/
+meta partial def objEval (e : Lean.Expr) : MetaM Lean.Expr := do
+  let w ← withTransparency .default (whnf e)
+  if w.isFVar then return w
+  unless (← getEnv).isConstructor (w.getAppFn.constName?.getD .anonymous) do return e
+  return mkAppN w.getAppFn (← w.getAppArgs.mapM fun a => do
+    if (← whnfR (← inferType a)).isConstOf ``Obj then objEval a else pure a)
+
 /-- The law `n` (`Prim.den_of_find`, `Sem.one_of`, `Sem.two_of`) at the arguments its left side is `e` at (`fill`
     assigns those the left side does not determine), its last argument `h` by `rflAnd?`: `e = rhs`, `rhs` the right
     side with its casts at `h` dropped. -/
@@ -70,11 +79,14 @@ meta def lawAt? (n : Name) (e : Lean.Expr) (fill : Array Lean.Expr → MetaM Boo
     if let (true, some y) := (x.isAppOfArity ``Eq.rec 6 || x.isAppOfArity ``Eq.ndrec 6, x.getArg? 3) then
       return .visit y
     if let (true, some y) := (x.isAppOfArity ``Eq.mpr 4 || x.isAppOfArity ``cast 4, x.getArg? 3) then return .visit y
-    -- an object the entry computes from `σ` (`σ₁ σ`), evaluated: the meaning then reads `elemsDen (B := A)`
-    if x.hasFVar || x.hasMVar || !x.isApp || (← getEnv).isConstructor (x.getAppFn.constName?.getD .anonymous) then
+    -- an object the entry computes from `σ` (`σ₁ σ`), evaluated: the meaning then reads `elemsDen (B := A)`; one
+    -- holding a variable (`σ₁ [X, i64]`) evaluated as far as whnf takes it (`objEval`), so `Val.bind` meets `X`
+    if x.hasMVar || !x.isApp || (← getEnv).isConstructor (x.getAppFn.constName?.getD .anonymous) then
       return .continue
-    if (← whnfR (← inferType x)).isConstOf ``Obj then return .done (← withTransparency .default (Meta.reduce x))
-    return .continue)
+    unless (← whnfR (← inferType x)).isConstOf ``Obj do return .continue
+    if !x.hasFVar then return .done (← withTransparency .default (Meta.reduce x))
+    let y ← objEval x
+    return if y == x then .continue else .done y)
   let rhs := rhs.headBeta
   return some (rhs, ← mkExpectedTypeHint proof (← mkEq e rhs))
 
@@ -194,5 +206,34 @@ simproc_decl tmDenCast (Tm.den _ (cast _ _)) := fun e => do
   return .visit { expr := rhs, proof? := some p }
 
 attribute [rel_den] tmDenCast
+
+open scoped Rel.Core.Rel
+
+/-- Power allegory: `Λ R ≫ Λ ∋ = Λ R` — the set `Λ R` gives, read back through `∋`, is `Λ R` again. -/
+theorem lamDen_comp_lamDen_mem {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+    lamDen T ≫ lamDen (memDen (A := B)) = lamDen T := by
+  ext a zs; simp only [Relation.Comp, lamDen_iff]
+  exact ⟨fun ⟨ys, ⟨_, h⟩, hp, h'⟩ => ⟨hp, fun b => (h' b).trans (h b)⟩, fun h => ⟨zs, h, h.1, fun _ => Iff.rfl⟩⟩
+
+theorem lamDen_comp_lamDen_mem_comp {A B : Obj} {γ : Type} (T : _root_.Rel (Obj.El A) (Obj.El B))
+    (S : _root_.Rel (Obj.El (.arr B)) γ) : lamDen T ≫ (lamDen (memDen (A := B)) ≫ S) = lamDen T ≫ S := by
+  rw [← Relation.comp_assoc, lamDen_comp_lamDen_mem]
+
+/-- `lamDen_comp_lamDen_mem`, also before a further `≫ S` (`lamDen_comp_lamDen_mem_comp`), at whatever spelling of
+    the objects the run side has (`List X.El` or `X.arr.El`): a simp theorem keys on its implicit types, missing one. -/
+simproc_decl lamMem (Relation.Comp _ _) := fun e => do
+  let_expr Relation.Comp α β γ r s := e | return .continue
+  let isLam (x : Lean.Expr) := x.isAppOfArity ``lamDen 3
+  let isMem (x : Lean.Expr) := isLam x && x.appArg!.isAppOf ``memDen
+  unless isLam r do return .continue
+  if isMem s then
+    return .visit { expr := r, proof? := some (← mkExpectedTypeHint (mkAppN (mkConst ``lamDen_comp_lamDen_mem) r.getAppArgs) (← mkEq e r)) }
+  let_expr Relation.Comp _ _ _ s₁ S := s | return .continue
+  unless isMem s₁ do return .continue
+  let rhs := mkApp5 e.getAppFn α β γ r S
+  let pf := mkAppN (mkConst ``lamDen_comp_lamDen_mem_comp) #[r.getArg! 0, r.getArg! 1, γ, r.appArg!, S]
+  return .visit { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
+
+attribute [rel_den] lamMem
 
 end Rel.Lang

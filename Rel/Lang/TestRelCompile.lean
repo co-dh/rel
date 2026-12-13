@@ -84,8 +84,6 @@ def summed : K ⟶ Obj.long := xs ≫ sum
 /--
 error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
   (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.single.den`: simp leaves the run term's side with [Rel.Lang.memDen]
 -/
 #guard_msgs in
 #rel_compile prog
