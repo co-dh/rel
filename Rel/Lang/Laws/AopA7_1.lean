@@ -21,14 +21,12 @@ theorem Tm.setMemId_iff {A : Obj} (ρ : Val) (s : (Obj.set A).El) (a : A.El) :
 
 /-- `τ (∋°\R) = R`: the singleton `{a}` has the one element `a`. -/
 theorem Tm.singletonMapCompLb_den {A : Obj} {R : Tm A A} (ρ : Val) :
-    (Tm.comp (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim unelemsRow))
+    (Tm.comp (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim setifyRow))
       (Tm.ldiv (Tm.comp Tm.id (Tm.setMem A)).conv R Tm.id Tm.id)).den ρ = R.den ρ := by
   refine Core.Rel.ext fun a c => ?_
   have ht : ∀ s : (Obj.set A).El,
-      (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim unelemsRow)).den ρ a s ↔ s.1 = [a] := fun s => by
-    simp only [Tm.den, Prim.den_tau, Prim.den_unelemsRow, Relation.Comp, flip, Function.flip_def, elemsDen, graph,
-      exists_eq_left]
-    exact eq_comm
+      (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim setifyRow)).den ρ a s ↔ s.1 = [a] := fun s =>
+    (Tm.toSet_iff_of_asc ρ (Tm.prim (rowOf "τ")) (fun a l h => by simp only [Tm.den, Prim.den_tau] at h; exact h ▸ List.pairwise_singleton _ _) a s).trans (by simp only [Tm.den, Prim.den_tau])
   rw [Tm.den_comp_eq]
   refine ⟨fun ⟨s, hs, hd⟩ => ?_, fun h => ?_⟩
   · exact (ldivDen_iff.1 hd).1 a ((Tm.setMemId_iff ρ s a).2 (by rw [(ht s).1 hs]; exact List.mem_singleton_self a))

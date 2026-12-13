@@ -562,15 +562,15 @@ def Pre.rdivWhole (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
 def Pre.symDiv (pos : Pos) (r s : Pre) (a b : OTy) : Pre :=
   .meet (.rdivWhole pos r s a b) (.conv (.rdivWhole pos s r b a))
 
-/-- The partial inverse of the ascending enumeration of a finite set. -/
-def Pre.unelems (b : OTy) : Pre := .prim unelemsRow [] (.arr b) (.set b) none
+/-- `setify = Λ(∋)`: a list to the set of its members. -/
+def Pre.setify (b : OTy) : Pre := .prim setifyRow [] (.arr b) (.set b) none
 
-/-- The composition's last `q elems°` read back as `q`, where `q`'s target array is already ascending: `Λ`'s
+/-- The composition's last `q setify elems` read back as `q`, where `q`'s target array is already ascending: `Λ`'s
     (`Tm.lam_elems_den`) or a `sorted` row's (`Prim.sorted_ok`); the factors before it keep their association. -/
 def Pre.lamList? : Pre → Option Pre
   | .comp q (.prim r [] _ _ none) =>
     let sorted := match q with | .lam _ => true | .prim row [] _ _ _ => row.sorted | _ => false
-    if r.sym == unelemsRow.sym && sorted then some q else none
+    if r.sym == setifyRow.sym && sorted then some q else none
   | .comp q r => (Pre.comp q) <$> r.lamList?
   | _ => none
 
@@ -1737,10 +1737,10 @@ def powerL (I : OTy) (p : Pos) (q : Pre) (s t : OTy) : Arg :=
 /-- `Λ(R)` collects the finite image as a set. In a family only the value
     component is collected, and the key is carried through. -/
 def singletonImage (p : Pos) : Arg → Arg
-  | .rel q s t => .rel (.comp (.lam q) (.unelems t)) s (.set t)
+  | .rel q s t => .rel (.comp (.lam q) (.setify t)) s (.set t)
   | .fam q I s t =>
     let r := keyed I q s t
-    .fam (.comp (.pair (.id I) (.top p I s none)) (.pair (.outr I s) (.comp (.lam r) (.unelems t)))) I s (.set t)
+    .fam (.comp (.pair (.id I) (.top p I s none)) (.pair (.outr I s) (.comp (.lam r) (.setify t)))) I s (.set t)
 
 /-- A builtin applied to relations, every argument one relation. -/
 def applied (env : Env) (p : Pos) (o : Op) (as : List (Pre × OTy × OTy)) : M Arg := do
@@ -1775,7 +1775,7 @@ def appliedL (I : OTy) (p : Pos) (o : Op) (as : List Arg) : M Arg := do
     | .E, [R] => do
       let b := R.2.1
       let (v, a, t) ← lComp I p (liftConst I p (.mem (.set b) b) (.set b) b) R
-      pure (.comp (.pair (.id I) (.comp v (.outl a t))) (.pair (.outr I a) (.comp (.lam (keyed I v a t)) (.unelems t))), a, .set t)
+      pure (.comp (.pair (.id I) (.comp v (.outl a t))) (.pair (.outr I a) (.comp (.lam (keyed I v a t)) (.setify t))), a, .set t)
     | o, _ => notLiftable p s!"{o.sym}( )"
   pure (.fam r.1 I r.2.1 r.2.2)
 
@@ -3271,7 +3271,7 @@ def build (δ : Dem) : Pre → Except Err Res
       if let .ok ⟨A, B, f⟩ := build δ x then
         if f.isMap then
           return ⟨.set A, .set B, .comp (.prim elemsRow : Tm (.set A) (.arr A))
-            (.comp (.lam (.comp .mem f)) (.prim unelemsRow))⟩
+            (.comp (.lam (.comp .mem f)) (.prim setifyRow))⟩
     build δ body
   | .lam p => do let ⟨_, _, t⟩ ← build δ p; pure ⟨_, _, .lam t⟩
   | .nil a b => return ⟨_, _, .nil (A := ← toObj objs mc dp a) (B := ← toObj objs mc dp b)⟩

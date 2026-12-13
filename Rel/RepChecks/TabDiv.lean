@@ -14,13 +14,13 @@ private def newL {k v : Obj} (r : Except String (Tab k v)) : Option (List (k.El 
 
 /-- The answer `r` runs and holds one row per key of `sp`, its cell the elements of `sp`'s cell as a set: an answer's
 cell is in `kasc`'s order (`ordCode`), a spec's in its own. -/
-private def cellsOk {k v : Obj} [BEq k.El] [BEq v.El] (r : Except String (Tab k (.arr v)))
+private def cellsOk {k v : Obj} [BEq k.El] [BEq v.El] (r : Option (List (k.El × List v.El)))
     (sp : List (k.El × List v.El)) : Bool :=
   let sub (x y : List (k.El × List v.El)) := x.all fun (a, ys) => y.any fun (a', ys') =>
     a == a' && ys.length == ys'.length && ys.all ys'.contains && ys'.all ys.contains
   match r with
-  | .ok T => let b := sp.eraseDups; T.toList.length == b.length && sub T.toList b && sub b T.toList
-  | .error _ => false
+  | some l => let b := sp.eraseDups; l.length == b.length && sub l b && sub b l
+  | none => false
 
 /-- The answer is `.ok` and canonical: `canon` of it lists the same rows in the same order. -/
 private def canonOk {k v : Obj} [BEq k.El] [BEq v.El] (r : Except String (Tab k v)) : Bool :=
@@ -123,7 +123,7 @@ private def lamSp {A B : Obj} [BEq A.El] [BEq B.El] (ks : List A.El) (R : Tab A 
   ks.map fun a => (a, ((R.toList.filter (·.1 == a)).map (·.2)).eraseDups)
 
 -- `Λ` on `D` against `lamDen` on `D`, and `nil`
-#guard ts.all fun ps => canonOk (Tab.lam D (tab ps)) && cellsOk (Tab.lam D (tab ps)) (lamSp ds (tab ps))
+#guard ts.all fun ps => canonOk (Tab.lam D (tab ps)) && cellsOk (newL (Tab.lam D (tab ps))) (lamSp ds (tab ps))
 #guard newL (Tab.lam D (tab [(3, 1), (1, 2), (3, 1), (-1, 2), (1, 2), (3, -7)])) ==
   some [(-1, [2]), (1, [2]), (3, [-7, 1]), (4, [])]
 #guard canonOk (Tab.nil (A := .long) (B := .long) D) &&
@@ -145,13 +145,13 @@ private def f64s : List UInt64 := [0x8000000000000000, 0, 0x7ff8000000000001, 0x
   let S : Tab .long .long := tab [(3, 5), (1, 6), (2, 5), (1, 5), (4, 5), (0, 5), (0, 6)]
   let Ux := Arr.ofFn .f64 3 (f64s.getD · 0) ⟨by decide, by decide⟩
   canonOk (R.ldiv S (idT Ux) (idT U)) && specOk (R.ldiv S (idT Ux) (idT U)) (ldivSp R S (idT Ux) (idT U)) &&
-  cellsOk (Tab.lam D R) (lamSp ds R)
+  cellsOk (newL (Tab.lam D R)) (lamSp ds R)
 #guard
   let R : Tab .long (.prod .long .long) := ⟨5, Alg.col [3, 1, 3, 1, 2], (Alg.col [1, 1, 2, 1, 2], Alg.col [5, 6, 5, 6, 5])⟩
   let S : Tab .long .long := tab [(3, 5), (1, 6), (1, 5), (2, 5)]
   let Up : Vals (.prod .long .long) 2 := (Alg.col [9, 9], Alg.col [9, 8])
   canonOk (R.ldiv S (idT Up) (idT U)) && specOk (R.ldiv S (idT Up) (idT U)) (ldivSp R S (idT Up) (idT U)) &&
-  cellsOk (Tab.lam D R) (lamSp ds R)
+  cellsOk (newL (Tab.lam D R)) (lamSp ds R)
 
 /-! `Tab.nu`, `Tab.mu` (`Rel/Run/Fix.lean`) against fixed points worked by hand. -/
 
@@ -222,10 +222,10 @@ private def ordPs : Tab (.prod .long .long) (.prod .long .long) :=
 
 -- `setify`, `length` against `Λ(∋)` and the length on arrays of longs and of pairs (`at`: `rel_program` guards, Lang/Test/Lists)
 #guard arrXs.all fun T => let X := T.key; let xs : List (List Int64) := Vals.rows X
-  canonOk (Tab.setify X) && cellsOk (Tab.setify X) (xs.map fun x => (x, x.eraseDups)) &&
+  canonOk (Tab.setify X) && cellsOk (k := .arr .long) (v := .long) ((newL (Tab.setify X)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun (x : List Int64) => (x, x.eraseDups)) &&
   canonOk (Tab.length X) && specOk (Tab.length X) (xs.map fun x => (x, Int64.ofNat x.length))
 #guard let xs : List (List (Int64 × Int64)) := Vals.rows pairXs
-  canonOk (Tab.setify pairXs) && cellsOk (Tab.setify pairXs) (xs.map fun x => (x, x.eraseDups)) &&
+  canonOk (Tab.setify pairXs) && cellsOk (k := .arr (.prod .long .long)) (v := .prod .long .long) ((newL (Tab.setify pairXs)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun (x : List (Int64 × Int64)) => (x, x.eraseDups)) &&
   canonOk (Tab.length pairXs) && specOk (Tab.length pairXs) (xs.map fun x => (x, Int64.ofNat x.length))
 
 -- `τ` against `a ↦ [a]` on longs (a value twice), on no values, and on pairs
@@ -237,11 +237,11 @@ private def ordPs : Tab (.prod .long .long) (.prod .long .long) :=
 -- `est`, `front` against `estDen`, `frontDen`, each order, on arrays of longs and of pairs
 #guard arrXs.all fun T => let X := T.key; ordLs.all fun Q =>
   canonOk (Tab.est (pairsIn Q) X) && specOk (Tab.est (pairsIn Q) X) (estSp Q (Vals.rows X)) &&
-  canonOk (Tab.front (pairsIn Q) X) && cellsOk (Tab.front (pairsIn Q) X) (frontSp Q (Vals.rows X))
+  canonOk (Tab.front (pairsIn Q) X) && cellsOk (newL (Tab.front (pairsIn Q) X)) (frontSp Q (Vals.rows X))
 #guard canonOk (Tab.est (pairsIn ordPs) pairXs) &&
   specOk (Tab.est (pairsIn ordPs) pairXs) (estSp ordPs (Vals.rows pairXs)) &&
   canonOk (Tab.front (pairsIn ordPs) pairXs) &&
-  cellsOk (Tab.front (pairsIn ordPs) pairXs) (frontSp ordPs (Vals.rows pairXs))
+  cellsOk (newL (Tab.front (pairsIn ordPs) pairXs)) (frontSp ordPs (Vals.rows pairXs))
 
 /-- `arrCells`-style fixtures for the list rows (`Rel/Run/List.lean`): `arrCells` (empty, clamped and repeated cells,
 so repeated rows), a prefix of it, no cells, empty cells over no payload, and cells over `2^63 - 1` and the null whose

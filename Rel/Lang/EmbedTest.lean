@@ -224,15 +224,15 @@ rel_program juxType where
     g : L⁺(N A, N P L A) ⟶ L⁺(N(A), N(P(L(A)))) ≜ 𝟙
 
 /-! `P(A)` is the power object `Obj.set` where the program declares no `P` of its own; a parameter named `P` is no
-    object. `elems : P(B) ⟶ [B]` is a row; `elems°` keeps the strictly ascending arrays (`Tab.unelems`), so
-    `elems° elems` is the coreflexive on them. -/
+    object. `elems : P(B) ⟶ [B]` is a row; `Λ(∋)` (the prelude's `setify`) takes any array to the set of its
+    members, so `Λ(∋) elems` sorts and drops repeats. -/
 rel_program setElems where
     obj N = 0…3
-    s : [N] ⟶ P(N) ≜ elems°
+    s : [N] ⟶ P(N) ≜ Λ(∋)
     e : P(N) ⟶ [N] ≜ elems
     q(P : N ⟶ N) : N ⟶ N ≜ P
-    test {([1 2],[1 2]),([2 1],[2 1]),([1 1],[1 1]),([],[])} elems° elems = {([1 2],[1 2]),([],[])}
-    test {([0 3],[0 3]),([3 0],[3 0])} s e = {([0 3],[0 3])}
+    test {([1 2],[1 2]),([2 1],[2 1]),([1 1],[1 1]),([],[])} Λ(∋) elems = {([1 2],[1 2]),([2 1],[1 2]),([1 1],[1]),([],[])}
+    test {([0 3],[0 3]),([3 0],[3 0])} s e = {([0 3],[0 3]),([3 0],[0 3])}
     test {(1,1)} q({(1,2)}) = {(1,2)}
 
 /-! The set literal `{…}` in a row's side (`lSet`, `doc/set-type.zh.typ` §S8): any order and repeats in, the
@@ -346,7 +346,7 @@ rel_program setSurface where
 
 example : setSurface.enumerate.body = Tm.lam Tm.mem := rfl
 example : setSurface.members.body =
-    Tm.comp (.lam (B := .atom .general) (.comp .mem (.comp (.prim elemsRow) .mem))) (.prim unelemsRow) := rfl
+    Tm.comp (.lam (B := .atom .general) (.comp .mem (.comp (.prim elemsRow) .mem))) (.prim setifyRow) := rfl
 
 -- a step's `by` says how its law is used: the tactic gets the law as `h` and the step as its goal, and nothing is searched
 open Rel.Programs.prelude thm in
@@ -370,3 +370,14 @@ rel_program thmByFails where
       two
 
 end Rel.Lang.EmbedTest
+
+-- push-flip (`isRecipComb`) unfolds a `.rel` def under `°` when its head is a relator map: the heads are read off the
+-- converse laws `@[relator]` generates, so the sum relator counts as the product one does, with no case of its own
+/-- info: [Sum.LiftRel, Rel.Core.Rel.rprodMap] -/
+#guard_msgs in run_meta Lean.logInfo m!"{(← Rel.Lang.Embed.relatorHeads).toList}"
+
+-- `foldSet` reads each relator's spelling fold off the `relator_fold` label, not a list of names
+/--
+info: [Rel.Core.Rel.rpair_comp_eq_rprodMap, Rel.Core.Rel.rpair_fst_eq_rprodMap, Rel.Core.Rel.rpair_snd_eq_rprodMap]
+-/
+#guard_msgs in run_meta Lean.logInfo m!"{← Rel.Lang.Embed.relatorLabelled `relator_fold}"

@@ -157,29 +157,43 @@ theorem Tm.pId_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List 
   exact pDen_id
 
 def Tm.toSet (R : Tm A (.arr B)) : Tm A (.set B) :=
-  .comp R (.prim unelemsRow)
+  .comp R (.prim setifyRow)
 
 def Tm.fromSet (R : Tm (.arr A) B) : Tm (.set A) B :=
   .comp (.prim elemsRow) R
 
-theorem Prim.den_unelemsRow {B : Obj} : Prim.den unelemsRow (.arr B) (.set B) [] = elemsDen° := by
-  have ho : unelemsRow.objs (.arr B) (.set B) [] = some [B] := by
-    simp [Prim.objs, Option.orElse, unelemsRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == unelemsRow.sym) = some ⟨RowCode.unelems, fun _ _ => elemsDen°⟩ := rfl
-  unfold Prim.den
-  simp only [List.map_nil]
-  rw [hf, ho]
-  dsimp only
-  erw [dif_pos ⟨rfl, rfl⟩]
-  rfl
-
-theorem Tm.toSet_iff (ρ : Val) (R : Tm A (.arr B)) (a : A.El) (s : (Obj.set B).El) :
-    (R.toSet).den ρ a s ↔ R.den ρ a s.1 := by
+/-- `R setify` reads an `R` whose arrays ascend as the set (`setify_of_asc`). -/
+theorem Tm.toSet_iff_of_asc (ρ : Val) (R : Tm A (.arr B)) (hR : ∀ a l, R.den ρ a l → l.Pairwise B.lt) (a : A.El)
+    (s : (Obj.set B).El) : R.toSet.den ρ a s ↔ R.den ρ a s.1 := by
   simp only [Tm.toSet, Tm.den]
-  rw [Prim.den_unelemsRow]
-  exact ⟨fun ⟨_, h, e⟩ => e ▸ h, fun h => ⟨_, h, rfl⟩⟩
+  rw [Prim.den_setify]
+  exact ⟨fun ⟨l, h, hx⟩ => (setify_of_asc (hR a l h) s).1 hx ▸ h, fun h => ⟨_, h, (setify_of_asc (hR a _ h) s).2 rfl⟩⟩
 
+/-- `toSet_iff_of_asc` at `Λ(R)`, whose arrays ascend (`lamDen_iff`). -/
+theorem Tm.toSet_iff (ρ : Val) (R : Tm A B) (a : A.El) (s : (Obj.set B).El) :
+    (R.lam.toSet).den ρ a s ↔ R.lam.den ρ a s.1 :=
+  Tm.toSet_iff_of_asc ρ R.lam (fun a l (h : lamDen (R.den ρ) a l) => ((lamDen_iff _ a l).1 h).1) a s
+
+/-- `Λ(R)` at the set object, `lam R ≫ setify`, read on the term before `Tm.den` unfolds; `lamDen_setifyRow_assoc`
+    reads it where a hole's context re-brackets the chain `lam R ≫ (setify ≫ …)`. Each alone leaves programs red. -/
+theorem Tm.lam_setify_den {d : Prim} (hd : d = setifyRow) (ρ : Val) (R : Tm A B) :
+    (Tm.comp R.lam (.prim d)).den ρ = lamDen (R.den ρ) ∘r elemsDen° := by
+  subst hd; simp only [Tm.den, Prim.den_setify]; exact lamDen_setify _
+
+/-- `Λ(R)` at the set object, elaborated `lam R ≫ setify`, is Hom's `Λ R` = `lamDen R ≫ elems°` (`lamDen_setify`); `d` is
+    the row as `toExpr` rebuilds it, as in `Prim.den_domRow_id`. Stated on relations, for `denRules`. -/
+theorem lamDen_setifyRow {d : Prim} (hd : d = setifyRow) (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+    @Relation.Comp (no_index A.El) (no_index (Obj.arr B).El) (no_index (Obj.set B).El) (lamDen T) (d.den (.arr B) (.set B) []) =
+      lamDen T ∘r elemsDen° := by
+  subst hd; rw [Prim.den_setify]; exact lamDen_setify T
+
+/-- `lamDen_setifyRow` inside a chain: `denRules` nests every chain rightward (`comp_assoc`), so a step that brackets
+    `Λ(R) ∋` as `lam R ≫ (setify ≫ …)` meets the law's `(lam R ≫ setify) ≫ …` in one form. -/
+theorem lamDen_setifyRow_assoc {d : Prim} (hd : d = setifyRow) (T : _root_.Rel (Obj.El A) (Obj.El B)) {γ : Type}
+    (X : _root_.Rel (Obj.set B).El γ) :
+    @Relation.Comp (no_index A.El) (no_index (Obj.arr B).El) γ (lamDen T)
+      (@Relation.Comp _ (no_index (Obj.set B).El) _ (d.den (.arr B) (.set B) []) X) = lamDen T ∘r (elemsDen° ∘r X) := by
+  rw [← Relation.comp_assoc, lamDen_setifyRow hd, Relation.comp_assoc]
 /-- `dom(Λ(R))` is one whether `Λ(R)` gives the set or its ascending list (`lamDen_iff`): what lets a premise
     `dom(Λ(R)) = 𝟙`, now on the set, discharge a list argument. -/
 theorem Tm.dom_lam_toSet (ρ : Val) (R : Tm A B) : (Tm.dom R.lam.toSet).den ρ = (Tm.dom R.lam).den ρ := by
@@ -219,17 +233,17 @@ theorem Tm.lam_eps_eq_den {A B : Obj} {R : Tm A B} (ρ : Val)
 /-- Union concatenates the two enumerations and takes the set of their members. -/
 def Tm.cupBody (B : Obj) : Tm (.prod (.set B) (.set B)) (.set B) :=
   .comp (.comp (.pair (.comp .outl (.prim elemsRow : Tm (.set B) (.arr B))) (.comp .outr (.prim elemsRow)))
-    (.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) ((Tm.prim (rowOf "setify") : Tm (.arr B) (.arr B)).toSet)
+    (.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) (Tm.prim setifyRow : Tm (.arr B) (.set B))
 
 theorem Tm.cupBody_den {B : Obj} (ρ : Val) (p : (Obj.prod (.set B) (.set B)).El) (zs : (Obj.set B).El) :
     (Tm.cupBody B).den ρ p zs ↔ lamDen memDen (p.1.1 ++ p.2.1) zs.1 := by
-  simp only [Tm.cupBody, Tm.den, Relation.Comp, Tm.toSet_iff, Prim.den_elemsRow, Prim.den_cat, Prim.den_setify,
+  simp only [Tm.cupBody, Tm.den, Relation.Comp, Prim.den_elemsRow, Prim.den_cat, Prim.den_setify,
     Core.Rel.rpair, Core.Rel.graph, elemsDen]
   constructor
-  · rintro ⟨_, ⟨⟨l, r⟩, ⟨⟨_, rfl, h1⟩, _, rfl, h2⟩, rfl⟩, h⟩
+  · rintro ⟨_, ⟨⟨l, r⟩, ⟨⟨_, rfl, h1⟩, _, rfl, h2⟩, rfl⟩, _, h, rfl⟩
     simp only at h1 h2; subst h1 h2; exact h
   · intro h
-    exact ⟨_, ⟨(p.1.1, p.2.1), ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, rfl⟩, h⟩
+    exact ⟨_, ⟨(p.1.1, p.2.1), ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, rfl⟩, _, h, rfl⟩
 
 /-- `Λ(A ∪ B) = ⟨Λ(A),Λ(B)⟩ cup` where both sets exist: `cup` is the set of the joined lists. -/
 theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : ∀ a, ∃ s, lamDen A a s)
@@ -514,14 +528,14 @@ theorem Tm.pairTest_den (ρ : Val) {B : Obj} (Q : Tm B B) (a b : B.El) :
   simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
 
 def Tm.collect (B : Obj) : Tm (.arr B) (.set B) :=
-  (Tm.prim (rowOf "setify")).toSet
+  Tm.prim setifyRow
 
 theorem Tm.collect_iff (ρ : Val) (xs : (Obj.arr B).El) (s : (Obj.set B).El) :
     (Tm.collect B).den ρ xs s ↔ ∀ b, b ∈ s.1 ↔ b ∈ xs := by
-  rw [Tm.collect, Tm.toSet_iff]
+  rw [Tm.collect]
   simp only [Tm.den]
   rw [Prim.den_setify]
-  exact (lamDen_iff _ _ _).trans (and_iff_right (Obj.set_sorted s))
+  exact lamSet_iff _ _ _
 
 def Tm.setUnion (B : Obj) : Tm (.set (.set B)) (.set B) :=
   ((Tm.setMem (.set B)).comp (Tm.setMem B)).lam.toSet

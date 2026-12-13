@@ -2298,23 +2298,49 @@ theorem mem_canonical {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h 
   rw [Except.bind_eq_ok'] at h; obtain ⟨y, hy, h⟩ := h
   exact ⟨_, h, Vals.gather_wf hx hX, Vals.gather_wf hy hX.2.2.2⟩
 
-/-- **`setify X` denotes `Λ(∋)` on the arrays `X`** (`rowDens`'s `setify`): `lam_den` of `mem_holds`. -/
-theorem setify_den {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.arr B)} (h : Tab.setify X = .ok T)
-    (hw : Vals.WF X)
-    (xs : List B.El) (ys : List B.El) :
-    T.Holds xs ys ↔ (∃ i, X.row i = xs) ∧ Lang.lamDen (fun xs b => b ∈ xs : _root_.Rel (Obj.El (.arr B)) (Obj.El B)) xs ys := by
+/-- `setify X` unfolded: `lamOf` of `mem X`, which denotes `Λ(∋)` on the arrays `X` (`lam_den` of `mem_holds`), its
+cells ascending, read at `P(B)`. -/
+theorem setify_parts {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.set B)} (h : Tab.setify X = .ok T)
+    (hw : Vals.WF X) : ∃ G u k m lo hi f, Tab.mem X = .ok G ∧ Tab.lamOf X G = .ok ⟨u, k, ⟨m, lo, hi, f⟩⟩ ∧
+      T = ⟨u, k, ⟨m, lo, hi, f⟩⟩ ∧
+      (∀ xs ys, (⟨u, k, ⟨m, lo, hi, f⟩⟩ : Tab (.arr B) (.arr B)).Holds xs ys ↔
+        (∃ i, X.row i = xs) ∧ Lang.lamDen (fun xs b => b ∈ xs : _root_.Rel (Obj.El (.arr B)) (Obj.El B)) xs ys) ∧
+      ∀ i, (sliceRows lo hi i (ValsB.row f)).Pairwise B.lt := by
   unfold Tab.setify at h; simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨G, hG, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨u, k, ⟨m, lo, hi, f⟩⟩, hS, h⟩ := h
+  cases h
   obtain ⟨U, hU, wU⟩ := mem_canonical hG hw
-  rw [lamOf_den hU h hw (mem_wf hG hw) wU]
-  erw [Lang.lamDen_iff, Lang.lamDen_iff]
-  have hm' : (∃ i, X.row i = xs) → ∀ b, U.Holds xs b ↔ b ∈ xs := fun hX b =>
-    (canon_holds hU wU xs b).symm.trans ((mem_holds hG hw xs b).trans (and_iff_right hX))
+  have hl : ∀ xs ys, (⟨u, k, ⟨m, lo, hi, f⟩⟩ : Tab (.arr B) (.arr B)).Holds xs ys ↔
+      (∃ i, X.row i = xs) ∧ Lang.lamDen (fun xs b => b ∈ xs : _root_.Rel (Obj.El (.arr B)) (Obj.El B)) xs ys := by
+    intro xs ys
+    rw [lamOf_den hU hS hw (mem_wf hG hw) wU]
+    erw [Lang.lamDen_iff, Lang.lamDen_iff]
+    have hm' : (∃ i, X.row i = xs) → ∀ b, U.Holds xs b ↔ b ∈ xs := fun hX b =>
+      (canon_holds hU wU xs b).symm.trans ((mem_holds hG hw xs b).trans (and_iff_right hX))
+    constructor
+    · rintro ⟨hX, hp, hm⟩
+      exact ⟨hX, hp, fun b => (hm b).trans (hm' hX b)⟩
+    · rintro ⟨hX, hp, hm⟩
+      exact ⟨hX, hp, fun b => (hm b).trans (hm' hX b).symm⟩
+  exact ⟨G, u, k, m, lo, hi, f, hG, hS, rfl, hl, fun i => ((Lang.lamDen_iff _ _ _).1 ((hl _ _).1 ⟨i, rfl, rfl⟩).2).1⟩
+
+/-- **`setify X` denotes `Λ(∋)` on the arrays `X`** (`rowDens`'s `setify`, `lamDen memDen ≫ elemsDen°`): each array
+to the set of its members. -/
+theorem setify_den {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.set B)} (h : Tab.setify X = .ok T)
+    (hw : Vals.WF X) (xs : List B.El) (s : (Obj.set B).El) :
+    T.Holds xs s ↔ (∃ i, X.row i = xs) ∧
+      Relation.Comp (Lang.lamDen (fun xs b => b ∈ xs : _root_.Rel (Obj.El (.arr B)) (Obj.El B))) (flip Lang.elemsDen) xs s := by
+  obtain ⟨G, u, k, m, lo, hi, f, -, -, rfl, hl, hasc⟩ := setify_parts h hw
+  have hr : ∀ i, (Obj.setRd B (sliceRows lo hi i (ValsB.row f))).1 = sliceRows lo hi i (ValsB.row f) := fun i => by
+    unfold Obj.setRd; rw [dif_pos (hasc i)]; rfl
   constructor
-  · rintro ⟨hX, hp, hm⟩
-    exact ⟨hX, hp, fun b => (hm b).trans (hm' hX b)⟩
-  · rintro ⟨hX, hp, hm⟩
-    exact ⟨hX, hp, fun b => (hm b).trans (hm' hX b).symm⟩
+  · rintro ⟨i, rfl, rfl⟩
+    obtain ⟨hX, hL⟩ := (hl _ _).1 ⟨i, rfl, rfl⟩
+    exact ⟨hX, _, hL, (hr i).symm⟩
+  · rintro ⟨hX, l, hL, e⟩
+    obtain ⟨i, e1, e2⟩ := (hl xs l).2 ⟨hX, hL⟩
+    exact ⟨i, e1, Subtype.ext ((hr i).trans (e2.trans e))⟩
 
 /-- **`elems X` keeps `Tab.WF`**: the `.arr` clause of `WFOn` is the first four conjuncts of the `.set` one. -/
 theorem elems_wf {n : USize} {X : Vals (.set B) n} {t : Tab (.set B) (.arr B)} (h : Tab.elems X = .ok t)

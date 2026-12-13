@@ -749,7 +749,7 @@ def star : RowCode := ⟨"star", fun σ => (σ₁ σ, σ₁ σ)⟩
 def zip : RowCode := ⟨"zip", fun σ => (.prod (.arr (σ₁ σ)) (.arr (σ₂ σ)), .arr (.prod (σ₁ σ) (σ₂ σ)))⟩
 def snoc : RowCode := ⟨"snoc", fun σ => (.prod (.arr (σ₁ σ)) (σ₁ σ), .arr (σ₁ σ))⟩
 def unsnoc : RowCode := ⟨"unsnoc", fun σ => (.arr (σ₁ σ), .prod (.arr (σ₁ σ)) (σ₁ σ))⟩
-def setify : RowCode := ⟨"setify", fun σ => (.arr (σ₁ σ), .arr (σ₁ σ))⟩
+def setify : RowCode := ⟨"setify", fun σ => (.arr (σ₁ σ), .set (σ₁ σ))⟩
 def positions : RowCode := ⟨"positions", fun σ => (.arr (σ₁ σ), .arr .long)⟩
 def asc : RowCode := ⟨"asc", fun σ => (.long, σ₁ σ)⟩
 def sums : RowCode := ⟨"sums", fun σ => (.prod (σ₁ σ) (σ₂ σ), σ.getD 2 .long)⟩
@@ -764,7 +764,6 @@ def nil : RowCode := ⟨"nil", fun σ => (σ₁ σ, .arr (σ₂ σ))⟩
 def est : RowCode := ⟨"est", fun σ => (.arr (σ₁ σ), σ₁ σ)⟩
 def front : RowCode := ⟨"front", fun σ => (.arr (σ₁ σ), .arr (σ₁ σ))⟩
 def elems : RowCode := ⟨"elems", fun σ => (.set (σ₁ σ), .arr (σ₁ σ))⟩
-def unelems : RowCode := ⟨"unelems", fun σ => (.arr (σ₁ σ), .set (σ₁ σ))⟩
 end RowCode
 
 /-- `ymd` at `[char] ⟶ date`: the graph of `Db.Csv.ymd` on the text's chars (a partial function, the formula not
@@ -950,7 +949,7 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    ⟨zip, fun _ _ => graph fun p => p.1.zip p.2⟩,
    ⟨snoc, fun _ _ => graph fun p => p.1 ++ [p.2]⟩,
    ⟨unsnoc, fun _ _ => (graph fun p => p.1 ++ [p.2])°⟩,
-   ⟨setify, fun σ _ => lamDen (memDen (A := σ₁ σ))⟩,
+   ⟨setify, fun σ _ => lamDen (memDen (A := σ₁ σ)) ∘r elemsDen°⟩,
    -- dataframe §3.1's `where(dom(xs ≫ p))`: the positions of `xs` whose element is in `dom(p)`, ascending
    ⟨positions, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T =>
       graph (positionsL fun x => decide (inDom T x))⟩,
@@ -973,7 +972,6 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    ⟨est, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) estDen⟩,
    ⟨front, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩,
    ⟨elems, fun _ _ => elemsDen⟩,
-   ⟨unelems, fun _ _ => elemsDen°⟩,
    ⟨toList, fun _ _ => toListDen⟩,
    ⟨toNonEmpty, fun _ _ => toListDen°⟩,
    ⟨RowCode.alphaNonEmpty, fun _ _ => graph alphaNonEmptyEl⟩,

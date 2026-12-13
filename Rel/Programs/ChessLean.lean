@@ -243,7 +243,7 @@ attribute [rel_hom] a
 attribute [rel_hom] i
 
 @[rel] def b : ((Obj.long × Obj.long)).P ⟶ ((Obj.long × Obj.long)).P :=
-  (Row.ran ((((range 0 8) : Obj.long ⟶ Obj.long) ≫ ((Λ (((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 8) : Obj.long ⟶ Obj.long)) ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), on⟩)) ≫ (Row.unelems : ((Obj.prod Obj.long Obj.long)).L ⟶ ((Obj.prod Obj.long Obj.long)).P)))))
+  (Row.ran ((((range 0 8) : Obj.long ⟶ Obj.long) ≫ (Λ (((⊤ : Obj.long ⟶ Obj.long) ≫ ((range 0 8) : Obj.long ⟶ Obj.long)) ≫ ⟨(𝟙 : Obj.long ⟶ Obj.long), on⟩)))))
 
 attribute [rel_hom] b Rel.Programs.chess.b.rel
 

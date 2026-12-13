@@ -339,8 +339,8 @@ asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
 )
 
 待 owner 决定（选项与推荐在 `/data/tmp/hb10c/brief.md`，决定前相关步骤不发）：
-- Q2 `est` 的文本：`∋ ∩ (∈ \ (Q ∪ 𝟙)°)` 在数组对象上建不成常量（`\` 要 universe），prelude 拒绝它；
-  无除法的 `∋ − (⟨∋,∋⟩(𝟙 − cor(Q ∪ 𝟙))π₁)` 建得成，就是 §4 `est(Q)` 行写的复合 `G − ⟨G,G⟩ ≫ Y ≫ π₁`，但定理要重证。
+- Q2 `est` 的文本（已决定，REL-EST-AOP 292b5e7）：规约是 AOP 的 min，`est(Q) ≜ ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°`（右除，不要 universe）；
+  运行仍走 §4 `est(Q)` 行的复合 `G − ⟨G,G⟩ ≫ Y ≫ π₁`，`Row.est_cor` 证二者相等。
 
 // ───────────────────────────── 2
 = 语义映射 `⟦−⟧`：`Tm.den ρ : Core.Rel A.El B.El`
@@ -468,7 +468,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     `tab ≫ bits` 以左表值在 `bits` 行值中的序号选行，再 `bitrows`（`Tab.compTabMat`，输出 `≤ 2²⁷` 位时）；
     `bits ∩ tab` 以两侧在行值、列值中的序号取位 `o[a·w+c]` 过滤表（`Tab.keepBits`）；`R \ bits`、`bits ≫ S`、`∪`、`−` 先读成行。
     `rdiv` 经 `Tab.ldivSel`（`R/S = (S° \ R°)°`）同样可选位矩阵],[`Tab.compBits_comp`：`compBits R S = .ok X`、`comp R S = .ok Y` ⟹ `X.Holds = Y.Holds`；`Tab.ldivBits_ldiv`：`ldivBits` 对 `ldiv` 同式（由 `raw_kbitrows`、`csr_spec`、`colCat_raw`、`Tab.compBits_holds`、`Tab.ldivBits_holds` 证，`Rel/RepBits.lean`）。输出为 `Canon`（与 `Tab.comp` 的行序相同）：`Tab.compBits_eq`、`Tab.ldivBits_eq` 证 `X.toList = Y.toList`（`Tab.ofBits_sorted`：位按行主序读出，`Vals.code_lt`：编号按 `Obj.lt` 升序；`Tab.toList_eq_of_lt`：同一关系、都严格升序则行表相同），`Rel/BitsTest.lean` 的 `#guard` 保留 ✅ fecfe1b（原：只证所表的关系相同；输出为 `Canon` 未证：仓库中尚无从 `kasc` 秩序到 `Obj.lt` 的桥，现由 `#guard` 对照）], [`Tab.compBits` `Tab.ldivBits`],
-  [`join1`（融合 kernel，owner 2026-12-12 批准；实现中）], [`≫` 在右侧中间列无重复时：输入同 `asc`（中间列 `R.val ++ S.key`），输出递增的行号对 `(iR, iS)`；右侧有重复则返回「不适用」标志（不是错误），走 `≫` 原路径。内部用 `asc` 的稠密排序键（解码的工作键，随本次批准）], [`Tab.comp1_eq`：与 `Tab.comp` 行表相同], [`Tab.comp1`],
+  [`join1`（融合 kernel，owner 2026-12-12 批准）], [`≫` 在右侧中间列无重复时：输入同 `asc`（中间列 `R.val ++ S.key`），输出递增的行号对 `(iR, iS)`；右侧有重复则返回「不适用」标志（不是错误），走 `≫` 原路径。内部用 `asc` 的稠密排序键（解码的工作键，随本次批准）], [`Tab.comp1_eq`：与 `Tab.comp` 行表相同], [`Tab.comp1`],
 )
 - `AscKey` 的 `cells` ✅ 02baa1b（原：草稿，待审）：一个 `arr` 侧作一个键，列的每个字是格号，格 = `[lo, hi)` 夹到共享 payload
   `[0, c)`；`els` 是 payload 的键列。两格按元素逐个比较序码（字典序），真前缀在前；格长相同且各元素序码相等才相等。
@@ -536,7 +536,11 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 若 `S` 在每个源点都有数组像，`(S÷∋)E(R)` 按吸收律 `lamDen_absorb` 融合为 `(SR)÷∋`，可直接运行一个 `lam`。
 
 以下各行照 `Rel/Run/Div.lean`（`∋` `E`）、`Rel/Run/Power.lean`、`Rel/Run/List.lean` 现有代码写出。行中的复用部分：
-- `canon` = `asc → seen → gather`：去重、升序（`∪` 行的后半）；每行最后都接它，下面不再写。
+- `canon` = `asc → seen → gather`：去重、升序（`∪` 行的后半）。不再每行最后都接它（2026-12-13 owner 决定 J）：一张 `Tab` 有无重复、
+  是否有序都表示同一个关系，所以只在三处跑 `canon`：程序的结果、读有序输入的 kernel 之前（`seen`、二分、`Λ` 的格、`=`）、
+  下面明写了 `canon` 的行；这三处若调用处已有 `Tab.Canonical` 证明（上文 `…Of` 形式），也跳过。key 不变的行（投影、`where`、
+  逐点运算、`inl` `outl`、`cat` `cons`）输入 canonical 则输出 canonical，由定理给出，不跑 `canon`。理由：十亿行的 tick 表上一次
+  恒等的 `canon` 是秒级，q 除了 `asc`/`distinct`/`group` 从不排序。
 - 格界 `[s, e)`：`scan`（逐行 `max`/`min`）把 `lo` `hi` 夹到 payload `[0, m)`，宽 `e − s` 不为负。
 - EXPAND(`w`)：`scan`（前缀和定各组起点）→ `scatter(max)` 组号到起点 → `scan(max)` 向后填 → `gather`；
   得每个输出行的组 `G` 与组内偏移 `u`（`≫` 行的「组内展开」）。
@@ -553,7 +557,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     `fold`」）的融合形式，定理 `⟦length 行⟧ = ⟦fold 定义⟧` 即 `Tm.lengthDef_den`（已证）],
   [`at(k)`], [格界 → `scan` 测 `k < e − s` → where → `gather`（格，及 payload 第 `s + k` 个）；`m + k ≥ 2^63` 拒绝],
   [`est(Q)`], [`G = ∋`、`D = ran ⟨G, G⟩`、`V = ran G`；`Y = (D − Q(D)) − ran ⟨V, V⟩`（失败的对，去掉对角）；
-    结果 `G − ⟨G, G⟩ ≫ Y ≫ π₁`。只用 `∋` `⟨,⟩` `ran` `−` `≫` `π₁` 各行，`Q` 只在一个数组内的对 `D` 上跑；
+    结果 `G − ⟨G, G⟩ ≫ Y ≫ π₁`；规约 `est(Q) ≜ ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°`，`Row.est_cor` 证此复合等于它。只用 `∋` `⟨,⟩` `ran` `−` `≫` `π₁` 各行，`Q` 只在一个数组内的对 `D` 上跑；
     `D` 是 coreflexive，`D − Q(D)` 只看 `Q p p`，即 `Q` 按对角读（`D − Q(D) = D − (Q(D) ∩ D)`）],
   [`front(Q)`], [`G` `D` 同上；`Q` 按对角读（同 `est`）：`Δ = Q(D) ∩ D`（`D` 中 `Q p p` 的对 `p`）；
     `w = D ≫ ⟨π₂, π₁⟩`，`S = dom (w ≫ Δ)`（交换后也在 `Δ` 中的对；`D` 含每对的交换），`Y = Δ − S`
@@ -786,7 +790,7 @@ pointfree · decode · listban · kernel-tested · externs · compile-diff（`re
   （原：去掉 `Den` `Dem` `CRel`，`Rel k v` 改为 `Rel A B`（`tab` ┃ `lazy`），`Tm` 去掉 `d`：做法是 `d` 移入环境 `δ`（tm-minimal-design §5）；`Fn d A B` 仍在 `GenK` 里使用，本文不处理）。
   余下一处：名字 `Dem` 还在。旧类型 `Dem` 已删（be8198d 的记录），04d6115 把同一个名字用作环境 `δ` 的类型（`abbrev Dem := Nat → Bool`，`Rel/Run/Lang/Tm.lean`，`Tm.dem` 的参数）。
 - kernel 缩到 5 个：原语 `scan` `scatter`，优化 `gather` `asc` `seen`（各配「= 原语复合」的定理）、编码只留 foR（块长 `lg` 每列可选 ✅ a2dca9e（原：未做））、原子 u1 char i8–i64 f32 f64 sym；q 专用 kernel 留在 qlean 的副本（tag `qlean-base`）。
-  - 已做：导出只有 `scan` `scatter` `gather` `asc` `seen`，加融合 kernel `bitrows`（`join1` 已批准，实现中）与 `coc_encode` `coc_decode` `stop`（`crate/RELK.txt`）；编码只留 foR（`items.json` 8.3）。
+  - 已做：导出只有 `scan` `scatter` `gather` `asc` `seen`，加融合 kernel `bitrows`、`join1`，以及 `coc_encode` `coc_decode` `stop`（`crate/RELK.txt`）；编码只留 foR（`items.json` 8.3）。
   - 原子的清单已由 §4.3 取代：`QAtomicType` 是上面八类加 `u8` `date` `datetime`，`general` 只是类型变量的占位（`Rel/Kernel/Value.lean`），不再收窄。
   - 未做：`seen` 的「= 原语复合」定理（§4.4 的表写着它未写成 `scan` / `scatter` 的复合），`gather` `asc` 的这条定理这次没有核到。
 
@@ -851,6 +855,10 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     数组就是结构列可由位置算出的树的数组布局（§8.7「list、rose tree 与数组」），所以不另存 `d` `p` tag],
     [CLAUDE.md「search before creating a type」；§7 与 tm-minimal-design 决定 E：`fold` `foldr` `hylo` 是 AOP 的标准递归组合子，留作构造子。
     改成「定义 + fused 行」要 owner 撤销决定 E（上一次同样的提议已撤回），本节不提],
+  [6′ 自然数], [新原子 `Obj.nat`：`El = ℕ`（Lean 的 `Nat`），存为 `u64` foR 列；写入超过 `2^64 − 1` 的值时报错并指出行，不回绕。`nat` 是 `1 + X` 的初始代数（`α = [0, succ]`），`alphaView` 为它返回 `[0, succ]`。
+    带参数的 fold `⦇e,S⦈ₚ`（AOP §3.5 Thm 3.1，今天只在 list 上：`cat ≜ ⦇𝟙, cons⦈ʳₚ`）推广到任意 `μ(F)`。例：`drop ≜ ⦇π₂, π₁ ≫ tail⦈ₚ : ℕ × [A] ⟶ [A]`（对 `n` 折叠）。
+    运行是按 `n` 计数的循环，不把数展开成链（2026-12-13 决定 C；原子 `nat` 取代「`long` 非负部分的视图」，同日 owner 决定）],
+  [`nat` 的 `El` 就是 Lean 的 `Nat`，证明直接用其归纳与良基性，不必经 `long` 的 coreflexive 与 `toInt.toNat` 转一道；`loop` 会丢 fold 的定律（UP、fusion），对 `n` 递归应是 `ℕ` 上的 catamorphism],
   [7 一个 UP], [`hyloUP`：`c ∋ᶠ` 良基（每个点 `Acc`）时 `X = c F(X) h ⟺ X = μX. c F(X) h`。`⟸` 是 `mu_fix`（relator 单调），`⟹` 对 `Acc` 归纳、每步用局部性。
     特例：`c = [nil,snoc]°`（按长度良基）得 `foldUP`，`[nil,cons]°` 得 `foldrUP`，`c = α°` 得 B&dM 2.10。
     `forest_ind` 不是它的特例：它没有良基前提（`K` 有环也成立），是 `μ` 上的归纳，只用单调；它改为第二条泛型引理 `hyloInd`

@@ -439,6 +439,12 @@ def denRules : MetaM Meta.SimpTheorems := do
   rules ← rules.addConst `Rel.Lang.Tm.uni_cast_comp_den (post := false)
   -- likewise the guard `dom A × dom B` of a product of two closed operands: a raw `A×B` is the same relation
   rules ← rules.addConst `Rel.Lang.Tm.prodUni_dom_comp_den (post := false)
+  -- `Λ(R)` at the set object (`lam R ≫ setify`) is `lamDen R ≫ elems°`, what LeanOut's `Λ R` unfolds to, in any
+  -- bracketing; a program that does not import `Laws.Power` cannot name `setifyRow`, so it has no such `Λ` to rewrite
+  if (← getEnv).contains `Rel.Lang.lamDen_setifyRow_assoc then
+    rules ← rules.addConst `Rel.Lang.Tm.lam_setify_den (post := false)
+    for n in [`Rel.Lang.lamDen_setifyRow, `Rel.Lang.lamDen_setifyRow_assoc] do
+      rules ← rules.addConst n
   rules ← rules.addConst `Rel.Lang.Val.bind_apply
   rules ← rules.addConst `Rel.Lang.Val.bind_ne
   -- a call is its body read under its arguments (`Tm.den`'s `call` and `argDen`), where a converse's operand
@@ -1222,9 +1228,24 @@ def denFold (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   if keep then st.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
   r.mkEqTrans r'
 
+/-- The declarations labelled `a`, a label of `Rel.Core.StepAttr`. Not registered means no module that declares a
+    relator is loaded, so none. -/
+def relatorLabelled (a : Name) : MetaM (Array Name) := do
+  let some ext := (← labelExtensionMapRef.get)[a]? | return #[]
+  return ext.getState (← getEnv)
+
+/-- The heads `F` of the converse laws `flip (F R …) = …` that `@[relator]` labelled `relator_recip`. -/
+def relatorHeads : MetaM NameSet := do
+  (← relatorLabelled `relator_recip).foldlM (init := {}) fun hs n => do
+    Meta.forallTelescope (← getConstInfo n).type fun _ b => do
+      let some (_, l, _) := b.eq? | throwError "relator_recip {n}: {b} is no equation"
+      let some h := (if l.isAppOfArity ``flip 4 then l.appArg!.getAppFn.constName? else none)
+        | throwError "relator_recip {n}: its left side {l} is not `flip (F R …)` at a constant F"
+      return hs.insert h
+
 /-- Whether `c` is a non-reducible `.rel` program definition whose body's head is an operator that `rel_recip` can
-    push `flip` through (`junc`, `rpair`, `rprodMap`, `⊔`, `flip`): unfolding atomic defs like `al.rel` under `flip`
-    hides them from laws stated over `al°`. -/
+    push `flip` through: `junc`, `rpair`, `⊔`, `flip`, or a relator's map that `@[relator]` recorded (`rprodMap`,
+    `Sum.LiftRel`). Not `≫`: unfolding atomic defs like `al.rel` under `flip` hides them from laws stated over `al°`. -/
 def isRecipComb (c : Name) : MetaM Bool := do
   let env ← getEnv
   let .str p "rel" := c | return false
@@ -1233,8 +1254,8 @@ def isRecipComb (c : Name) : MetaM Bool := do
   if (← getReducibilityStatus c) == .reducible then return false
   Meta.lambdaTelescope i.value fun _ b => do
     let .const h _ := b.getAppFn | return false
-    return h == `Rel.Core.Rel.junc || h == `Rel.Core.Rel.rpair ||
-      h == `Rel.Core.Rel.rprodMap || h == `Max.max || h == `flip
+    return h == `Rel.Core.Rel.junc || h == `Rel.Core.Rel.rpair || h == `Max.max || h == `flip ||
+      (← relatorHeads).contains h
 
 /-- Non-reducible `.rel` program definitions occurring in `e`: a program's definitions and its `Once` constants. -/
 def relDefsIn (e : Lean.Expr) : MetaM (Array Name) := do
@@ -1967,13 +1988,12 @@ partial def holdsRel (rs : Array Lean.Expr) (e : Lean.Expr) : MetaM Bool := do
   | _ => pure false
 
 /-- `n`'s fold set (CALC-LEAN K3): what `genCore` derives, read in the program's vocabulary. `≫` right-nested
-    (`denSimp`'s nesting, and most `lean` rows'); `⟨π₁R, π₂S⟩` as `R×S`; each definition `c` of `cs` (`junc`, the
-    `rel` of each name the program reads) folded back over its body at priority `p`, smaller bodies first so a
-    caller's body is read with its callees folded, and also as the head of a longer chain (`body ≫ Z`). -/
+    (`denSimp`'s nesting, and most `lean` rows'); a relator's spelling labelled `relator_fold` as its map (`⟨π₁R, π₂S⟩`
+    as `R×S`); each definition `c` of `cs` (`junc`, the `rel` of each name the program reads) folded back over its
+    body at priority `p`, smaller bodies first so a caller's body is read with its callees folded, and also as the head of a longer chain (`body ≫ Z`). -/
 def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeartbeats do
   let mut s : Meta.SimpTheorems := {}
-  for c in [`Relation.comp_assoc, `Rel.Core.Rel.rpair_comp_eq_rprodMap, `Rel.Core.Rel.rpair_fst_eq_rprodMap,
-      `Rel.Core.Rel.rpair_snd_eq_rprodMap] do
+  for c in #[`Relation.comp_assoc] ++ (← relatorLabelled `relator_fold) do
     s ← s.addConst c
   let assoc ← Meta.Simp.mkContext (simpTheorems := #[← ({} : Meta.SimpTheorems).addConst `Relation.comp_assoc])
   -- a relator's map is a reducible `abbrev` (`genRel`): the same term to a reducible match, nothing to fold
@@ -2948,16 +2968,21 @@ partial def tm (id : String → String) (call : Name → Option (String × Name)
   | ``Rel.Lang.Tm.outl, _ => ann "π₁"
   | ``Rel.Lang.Tm.outr, _ => ann "π₂"
   | ``Rel.Lang.Tm.comp, #[_, _, _, R, S] =>
+    -- `Λ(X)` at the set object is elaborated `lam X ≫ setify` (`Tm.toSet`): printed back as Hom's `Λ X`
+    if R.isAppOfArity ``Rel.Lang.Tm.lam 3 && S.isAppOfArity ``Rel.Lang.Tm.prim 3 then
+      if (← Meta.whnf (mkApp (mkConst ``Rel.Lang.Prim.sym) S.appArg!)) == .lit (.strVal "setify") then
+        return s!"(Λ {← go R.appArg!})"
     -- the guard `dom A × dom B` before a product `A×B` is dropped, as `denRules` drops it (`Tm.prodUni_dom_comp_den`)
     if ← prodGuard R S then go S else return s!"({← go R} ≫ {← go S})"
   | ``Rel.Lang.Tm.conv, #[_, _, R] => return s!"({← go R})°"
   | ``Rel.Lang.Tm.meet, #[_, _, R, S] => return s!"({← go R} ⊓ {← go S})"
   | ``Rel.Lang.Tm.join, #[_, _, R, S] => return s!"({← go R} ⊔ {← go S})"
-  | ``Rel.Lang.Tm.diff, #[_, _, R, S] => return s!"({← go R} \\ {← go S})"
+  | ``Rel.Lang.Tm.diff, #[_, _, R, S] => return s!"({← go R} - {← go S})"
   | ``Rel.Lang.Tm.rdiv, #[_, _, _, R, S, U, V] => return s!"(Lang.rdivDen {← go R} {← go S} {← go U} {← go V})"
   | ``Rel.Lang.Tm.ldiv, #[_, _, _, R, S, U, V] => return s!"(Lang.ldivDen {← go R} {← go S} {← go U} {← go V})"
   | ``Rel.Lang.Tm.pair, #[_, _, _, R, S] => return s!"⟨{← go R}, {← go S}⟩"
-  | ``Rel.Lang.Tm.lam, #[_, _, R] => return s!"(Λ {← go R})"
+  -- `Tm.lam` is `Λ`'s array: Hom's `Λ R ≫ elems` (`Λ_elems`)
+  | ``Rel.Lang.Tm.lam, #[_, _, R] => return s!"(Λ {← go R} ≫ Row.elems)"
   | ``Rel.Lang.Tm.mem, _ => ann "∋"
   | ``Rel.Lang.Tm.inl, _ => ann "inl"
   | ``Rel.Lang.Tm.inr, _ => ann "inr"

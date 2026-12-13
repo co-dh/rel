@@ -139,7 +139,7 @@ open _root_.Rel.Programs.aopA5_1 hiding mapInterLe mapInterCoreflexive mapIsMapS
 open _root_.Rel.Programs.prelude hiding all absorption pMap lamLax tails sum cor lamUnion domLeRecip leAntisymm «≥» cat ran any ordered domCompDom estUniv takewhile «⊕» starLinear leJoinL le domLeId subseq lamMemDom meetOfLe nonEmpty merge «⇒» cup snoc lamListMemDom unenum memLaxConv positions estMap pMono inits fold1 thinL juncMono dom permConv τ lamIdDom perm foldrUP lt pEst meetLe loop suffix «>» frac nil idComm «+» lamUnionDom est flat starLePrefixed entireOfIdLe meetComm lamSumProdDom mid union lamCompDom length star pull concat Ecomp pId sort domComp lamEps foldUP pComp foldI filter «∈» «≠» rank simple «1» front setify drop compMono memLax «prefix» Eunion domDef leJoinR asc pConv P starFix take iasc
 
 theorem mapDom' {A : Rel.Obj} {B : Rel.Obj} (R : _root_.Rel A.El B.El) :
-    Eq (α := _root_.Rel (Rel.Lang.listRelator.F A.El) (Rel.Lang.listRelator.F A.El)) (Rel.Lang.listRelator.map ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R)) ((@Rel.Programs.preludeLean.dom A.arr B.arr : _root_.Rel A.arr.El B.arr.El → A.arr.El → A.arr.El → Prop) (Rel.Lang.listRelator.map R)) :=
+    Eq (α := _root_.Rel (Rel.Lang.listRelator.F A.El) (Rel.Lang.listRelator.F A.El)) (Rel.Lang.listRelator.map (α := A.El) (β := A.El) ((@Rel.Programs.preludeLean.dom A B : _root_.Rel A.El B.El → A.El → A.El → Prop) R)) ((@Rel.Programs.preludeLean.dom A.arr B.arr : _root_.Rel A.arr.El B.arr.El → A.arr.El → A.arr.El → Prop) (Rel.Lang.listRelator.map R)) :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.aopA5_1.mapDom' A B R
 
 end Rel.Programs.aopA5_1Lean

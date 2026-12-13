@@ -112,7 +112,7 @@ theorem Tm.transStep_iff (ρ : Val) (u : List (Obj.set B).El) (y : List B.El) (w
       Core.Rel.graph (fun a => B.setOf [a] (by simp)) := by
     apply Core.Rel.ext
     intro a s
-    rw [Tm.toSet_iff]
+    rw [Tm.toSet_iff_of_asc ρ _ (fun a l h => by simp only [Tm.den, Prim.den_tau] at h; exact h ▸ List.pairwise_singleton _ _)]
     simp only [Tm.den, Prim.den_tau, Core.Rel.graph]
     exact ⟨fun h => Subtype.ext h, fun h => congrArg (fun x : (Obj.set B).El => x.1) h⟩
   have hs : ((((Tm.outl.comp (.prim elemsRow : Tm (.set B) (.arr B))).pair (Tm.outr.comp .id)).comp

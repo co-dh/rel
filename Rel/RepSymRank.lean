@@ -197,23 +197,6 @@ theorem symAsc_holds {D : Dict} {Rk : Tab .long .long} {P : Tab (.atom .sym) (.a
     exact ⟨r, by rw [hAh]; exact hasc,
       (Tab.conv_holds hC wR' r a).2 ((hRh a r).2 ⟨(Tab.dom_key hS wP a).2 hd, hk⟩)⟩
 
-/-- **`Obj.lt` at `long` is `Int64`'s `<`**: the key of `x` is its order code `x ^^^ 2^63` (a signed word's sign bit
-flipped), and a one-element key list orders as its element. -/
-theorem Obj.lt_long (x y : Int64) : Obj.lt .long x y ↔ x < y := by
-  have key : ∀ x : Int64, Obj.key .long x = [(Kernel.ordCode 8 false true x.toUInt64).toNat] := fun _ => rfl
-  have c : ∀ x : Int64, (Kernel.ordCode 8 false true x.toUInt64).toNat = (x.toInt + 2 ^ 63).toNat := fun x => by
-    rw [ordCode_signed (by omega) (by omega)]
-    have h3 := BitVec.toInt_eq_toNat_cond x.toBitVec
-    have h4 := x.toBitVec.isLt
-    have h2 : x.toUInt64.toNat = x.toBitVec.toNat := rfl
-    simp only [Int64.toInt] at *
-    split at h3 <;> omega
-  unfold Obj.lt; rw [key, key, c, c]
-  simp only [List.cons_lt_cons_iff, List.not_lt_nil, and_false, or_false]
-  rw [Int64.lt_iff_toInt_lt]
-  have h1 := Int64.le_toInt x; have h2 := Int64.toInt_lt x; have h3 := Int64.le_toInt y; have h4 := Int64.toInt_lt y
-  omega
-
 /-- **Each ascending list of ranks has an ascending list of texts of its length**: the rank `b` of `ys` is the rank
 of an id `i` of `D`, whose text `z` is the one `rank_lt_iff` orders as `b` is. -/
 theorem rank_texts {D : Dict} {R : Tab .long .long} (h : rank D = .ok R) (wD : D.WF) (hb : D.n.toNat < 2 ^ 63)
@@ -229,7 +212,7 @@ theorem rank_texts {D : Dict} {R : Tab .long .long} (h : rank D = .ok R) (wD : D
     obtain ⟨t, ht, -⟩ := (rank_holds h wD _ _).1 hi
     refine ⟨t :: zs, by simp [hl], List.pairwise_cons.2 ⟨fun z hz' => ?_, hz⟩, fun z hz' => ?_⟩
     · obtain ⟨b, hbm, i', hi', hd⟩ := hq z hz'
-      exact (rank_lt_iff h wD hb hf ht hd hi hi').1 ((Obj.lt_long _ _).1 (hlt b hbm))
+      exact (rank_lt_iff h wD hb hf ht hd hi hi').1 ((Obj.lt_atom .i64 _ _).1 (hlt b hbm))
     · rcases List.mem_cons.1 hz' with rfl | hz'
       · exact ⟨a, List.mem_cons_self .., i, hi, ht⟩
       · obtain ⟨b, hbm, w⟩ := hq z hz'
@@ -258,7 +241,7 @@ theorem symAsc_lt_iff {D : Dict} {Rk : Tab .long .long} {P : Tab (.atom .sym) (.
     have := List.Nodup.length_le_of_subset hnd hsub
     simp only [List.length_ofFn] at this
     omega
-  exact (ascDen_lt hbd as as').trans ((Obj.lt_long r r').trans (rank_lt_iff hR wD hb hf ht ht' hr hr'))
+  exact (ascDen_lt hbd as as').trans ((Obj.lt_atom .i64 r r').trans (rank_lt_iff hR wD hb hf ht ht' hr hr'))
 
 end Rel.Lang.Table
 

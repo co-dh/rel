@@ -359,8 +359,6 @@ theorem Tm.partySet_den {n12 : USize} {ws12 : List Nat} {hw12 : QAtomicType.i64.
     rw [hPC k17 w17 hk17] at hp
     obtain ⟨w, hw, -⟩ := hp
     exact ⟨w, hw⟩
-  have hset : Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] = lamDen (memDen (A := .long)) := by
-    exact Prim.den_setify
   have hstar : (Tm.arg (Tm.prim (rowOf "star") : Tm .long .long) (Tm.conv (Tm.var 0 : Tm .long .long))).den ρ =
       UnderR (ρ 0 .long .long) := by
     show Prim.den (rowOf "star") .long .long [⟨.long, .long, (ρ 0 .long .long)°⟩] = _
@@ -375,10 +373,11 @@ theorem Tm.partySet_den {n12 : USize} {ws12 : List Nat} {hw12 : QAtomicType.i64.
       exact ⟨rfl, fun x hx z hz hb => h ⟨rfl, x, ⟨hx, z, hz, hb⟩, hx, z, hz, hb⟩⟩
     · rintro ⟨rfl, h⟩
       exact ⟨rfl, fun ⟨_, x, ⟨hx, z, hz, hb⟩, _⟩ => h x hx z hz hb⟩
-  -- `setify` reaches `P(E)` through `elems°`: the set `s` is read back as its list `s.1`
-  have hcol : ∀ p (s : (Obj.set .long).El), (Tm.collect .long).den ρ p s ↔
-      Prim.den (rowOf "setify") (.arr .long) (.arr .long) [] p s.1 := fun p s => by
-    rw [Tm.collect, Tm.toSet_iff]; rfl
+  -- `setify` is `Λ(∋) elems°`: the set `s` is read back as its list `s.1`
+  have hcol : ∀ p (s : (Obj.set .long).El), (Tm.collect .long).den ρ p s ↔ lamDen (memDen (A := .long)) p s.1 :=
+    fun p s => by
+      simp only [Tm.collect, Tm.den, Prim.den_setify]
+      exact ⟨fun ⟨_, h, e⟩ => (show _ = s.1 from e) ▸ h, fun h => ⟨_, h, rfl⟩⟩
   funext a s; apply propext
   rw [uniComp_den U ρ, uniComp_den U ρ]
   refine and_congr_right fun he => ?_
@@ -388,7 +387,7 @@ theorem Tm.partySet_den {n12 : USize} {ws12 : List Nat} {hw12 : QAtomicType.i64.
       (Tm.diff Tm.id (Tm.dom (Tm.meet Tm.mem (Tm.comp Tm.mem (Tm.var 0 : Tm .long .long))))).den ρ c b) ∧
       (Tm.collect .long).den ρ b s
   simp only [hcol]
-  rw [hPC k1 w1 hk1, hset, hstar]
+  rw [hPC k1 w1 hk1, hstar]
   simp only [Tm.subseqSnoc_iff, hdiff]
   rw [partySet_sem hs a (hP a he) s.1]
   constructor

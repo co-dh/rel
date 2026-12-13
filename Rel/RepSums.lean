@@ -293,80 +293,6 @@ theorem castWord_int {r : QAtomicType} {s : Bool} {b : Nat} (hr : r.storeFmt? = 
     exact i64_word _ (by omega) (by omega)
   · rfl
 
-/-- The code of a signed `w`-byte word: its low `8w` bits with the top one flipped. -/
-theorem ordCode_signed {w : Nat} (h1 : 1 ≤ w) (h8 : w ≤ 8) (u : UInt64) :
-    (ordCode w false true u).toNat = (u.toNat % 2 ^ (8 * w) + 2 ^ (8 * w - 1)) % 2 ^ (8 * w) := by
-  have hm := Verify.toNat_and_mask h1 h8 u
-  have ht : ((2 ^ (8 * w - 1)).toUInt64 : UInt64).toNat = 2 ^ (8 * w - 1) := by
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by omega) (by omega))]
-  have hx := Nat.mod_lt u.toNat (Nat.two_pow_pos (8 * w))
-  have e : 8 * w = 8 * w - 1 + 1 := by omega
-  simp only [ordCode, Bool.false_eq_true, ↓reduceIte, UInt64.toNat_xor, hm, ht]
-  rw [e] at hx ⊢
-  rw [Nat.add_sub_cancel, Verify.xor_top _ _ hx]
-  have hb : 2 ^ (8 * w - 1 + 1) = 2 * 2 ^ (8 * w - 1) := by rw [Nat.pow_succ, Nat.mul_comm]
-  rw [hb] at hx ⊢
-  generalize u.toNat % (2 * 2 ^ (8 * w - 1)) = m at hx ⊢
-  generalize 2 ^ (8 * w - 1) = d at hx ⊢
-  split
-  · rw [Nat.mod_eq_of_lt (by omega)]
-  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-
-/-- The code of an unsigned `w`-byte word: its low `8w` bits. -/
-theorem ordCode_unsigned {w : Nat} (h1 : 1 ≤ w) (h8 : w ≤ 8) (u : UInt64) :
-    (ordCode w false false u).toNat = u.toNat % 2 ^ (8 * w) := by
-  simp only [ordCode, Bool.false_eq_true, ↓reduceIte]; exact Verify.toNat_and_mask h1 h8 u
-
-/-- What the order proofs read off an integer-stored atom `t`: its storage atom `r`, width `w` bytes and signedness
-`s`, its layout, and the range of `num`. -/
-theorem intOrd_shape {t : QAtomicType} (h : t.intOrd = true) : ∃ r w s, t.ordNum = some r ∧
-    r.storeFmt? = some (.int s (8 * w)) ∧ t.storeFmt? = some (.int s (8 * w)) ∧ ascLayout t = some (w, false, s) ∧
-    (w = 1 ∨ w = 2 ∨ w = 4 ∨ w = 8) ∧ (s = false → w = 1) ∧ (∀ x, r.num (QAtomicType.ofBits r x) = t.num (QAtomicType.ofBits t x)) ∧
-    ∀ v : (Obj.atom t).El, if s then -2 ^ (8 * w - 1) ≤ t.num v ∧ t.num v < 2 ^ (8 * w - 1)
-      else 0 ≤ t.num v ∧ t.num v < 2 ^ (8 * w) := by
-  cases t <;> first | exact absurd h (by decide) | skip
-  case u8 => exact ⟨.u8, 1, false, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := v.toNat_lt; simp [QAtomicType.num]; omega⟩
-  case char => exact ⟨.u8, 1, false, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := v.toNat_lt; simp [QAtomicType.num]; omega⟩
-  case i8 => exact ⟨.i8, 1, true, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := Int8.le_toInt v; have := Int8.toInt_lt v; simp [QAtomicType.num]; omega⟩
-  case i16 => exact ⟨.i16, 2, true, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := Int16.le_toInt v; have := Int16.toInt_lt v; simp [QAtomicType.num]; omega⟩
-  case i32 => exact ⟨.i32, 4, true, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := Int32.le_toInt v; have := Int32.toInt_lt v; simp [QAtomicType.num]; omega⟩
-  case date => exact ⟨.i32, 4, true, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := Int32.le_toInt v; have := Int32.toInt_lt v; simp [QAtomicType.num]; omega⟩
-  case i64 => exact ⟨.i64, 8, true, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := Int64.le_toInt v; have := Int64.toInt_lt v; simp [QAtomicType.num]; omega⟩
-  case datetime => exact ⟨.i64, 8, true, rfl, rfl, rfl, rfl, by omega, by decide, fun _ => rfl, fun v => by
-    have := Int64.le_toInt v; have := Int64.toInt_lt v; simp [QAtomicType.num]; omega⟩
-
-/-- An integer-stored atom's key is its `num` moved up by half its range when signed. -/
-theorem key_num {t : QAtomicType} (h : t.intOrd = true) : ∃ off : Int, ∀ v : (Obj.atom t).El,
-    Obj.key (.atom t) v = [(t.num v + off).toNat] ∧ 0 ≤ t.num v + off := by
-  obtain ⟨r, w, s, -, -, hst, hl, hw, -, -, hb⟩ := intOrd_shape h
-  refine ⟨if s then 2 ^ (8 * w - 1) else 0, fun v => ?_⟩
-  have hs : t.storeFmt?.isSome := by rw [hst]; rfl
-  have hg : t ≠ .general := by rintro rfl; cases hst
-  have k := Obj.key_ordCode hl hg (QAtomicType.word t v) (fun e => by subst e; cases hst)
-  have ho : (Dep.Carrier.of? t (Column.atomOfBits t (QAtomicType.word t v) hg)).getD default =
-      QAtomicType.ofBits t (QAtomicType.word t v) := by
-    cases t <;> first | rfl | exact absurd hs (by decide)
-  rw [ho, QAtomicType.ofBits_word v hs] at k
-  have hv := hb v
-  have hu : (QAtomicType.word t v).toNat = (t.num v % 2 ^ 64).toNat := by
-    simp [QAtomicType.word, UInt64.ofInt]; omega
-  refine ⟨?_, ?_⟩
-  · rw [k, List.cons.injEq]; refine ⟨?_, rfl⟩
-    cases s
-    · rw [ordCode_unsigned (by omega) (by omega), hu]
-      rcases hw with rfl | rfl | rfl | rfl <;> simp at hv ⊢ <;> omega
-    · rw [ordCode_signed (by omega) (by omega), hu]
-      rcases hw with rfl | rfl | rfl | rfl <;> simp at hv ⊢ <;> omega
-  · cases s <;> simp at hv ⊢ <;> omega
-
-
 /-- `iordAt`'s orders at an integer-stored atom are those of `num`. -/
 theorem iord_num {t : QAtomicType} (h : t.intOrd = true) (a b : (Obj.atom t).El) :
     (iordAt .lt t a b ↔ t.num a < t.num b) ∧ (iordAt .le t a b ↔ t.num a ≤ t.num b) := by
@@ -411,11 +337,7 @@ theorem num_order {t : QAtomicType} (h : t.intOrd = true) (a b : (Obj.atom t).El
       (leAt t a b ↔ t.num a ≤ t.num b) ∧ (t.num a = t.num b → a = b) := by
   have hs : t.storeFmt?.isSome := by
     obtain ⟨_, _, _, _, _, hst, _⟩ := intOrd_shape h; rw [hst]; rfl
-  obtain ⟨off, hk⟩ := key_num h
-  refine ⟨?_, ?_, ?_, fun e => ?_⟩
-  · obtain ⟨ka, ha⟩ := hk a; obtain ⟨kb, hb⟩ := hk b
-    simp only [Obj.lt, ka, kb, List.cons_lt_cons_iff, List.lt_irrefl, and_false, or_false]
-    omega
+  refine ⟨Obj.lt_atom_num h a b, ?_, ?_, fun e => ?_⟩
   · cases t <;> first | exact absurd h (by decide) | exact (iord_num h a b).1 | exact Int64.lt_iff_toInt_lt
   · cases t <;> first | exact absurd h (by decide) | exact (iord_num h a b).2 | exact Int64.le_iff_toInt_le
   · rw [← QAtomicType.ofBits_word a hs, ← QAtomicType.ofBits_word b hs]

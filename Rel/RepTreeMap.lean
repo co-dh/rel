@@ -81,7 +81,7 @@ theorem Tab.comp_pos_row {B C : Obj} {m : USize} {P : Arr .i64 m} {v : Vals B m}
   -- positions as numbers: `row P p` orders and separates like `p`
   have hPlt : ∀ p p' : Fin m.toNat, Obj.lt .long (ValsB.row (o := false) (A := .long) P p) (ValsB.row (o := false) (A := .long) P p') ↔ p.1 < p'.1 := by
     intro p p'
-    rw [Lang.Table.Obj.lt_long, Int64.lt_iff_toInt_lt, Arr.pos_row_toInt hP hm63, Arr.pos_row_toInt hP hm63]; omega
+    rw [Obj.lt_atom .i64, Int64.lt_iff_toInt_lt, Arr.pos_row_toInt hP hm63, Arr.pos_row_toInt hP hm63]; omega
   have hPinj : ∀ p p' : Fin m.toNat, ValsB.row (o := false) (A := .long) P p = ValsB.row (o := false) (A := .long) P p' → p = p' := by
     intro p p' e
     have := congrArg Int64.toInt e
