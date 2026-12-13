@@ -52,8 +52,8 @@ def sum : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈
 
 -- the order of any object is Lean's `<` `≤` `>` `≥` on `A.El` (`Obj.instLinearOrder`, `Obj.lt`): the pairs in order are
 -- `cor (· < ·)`, in order or equal `cor (· ≤ ·)`; implication `R ⇨ S` is Mathlib's `himp` on `A ⟶ B`
-/-- `≠`, inequality: the complement of equality, 𝟙 -/
-def ne : A ⟶ A := (𝟙 : A ⟶ A)ᶜ
+/-- inequality: x ≠ y ⟺ x < y or x > y; no complement (Boolean allegory only); `<` reads the universe `U` -/
+def ne (U : A ⟶ A) : A ⟶ A := «<» U ⊔ («<» U)°
 /-- `R + S`, the sum of two values -/
 def add (R S : A ⟶ B) : A ⟶ B := ⟨R, S⟩ ≫ plus
 /-- the pairs of S, as a coreflexive -/
@@ -159,15 +159,9 @@ def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 -- the declarations the pipeline cannot run yet, each with why, and those naming them: the program is the rest, and
 -- this list may only shrink (/data/tmp/e1/gaps.md)
 /--
-error: #rel_compile: `Rel.Prelude.length`: @succ at Obj.long reads N, which is neither the universe of Obj.long nor `𝟙` at a number object
----
 error: #rel_compile: `Rel.Prelude.est`: #rel_compile: `Rel.Core.Rel.rdiv`: the binder α is neither an object nor an explicit relation
 ---
-error: #rel_compile: `Rel.Prelude.asc` names `length`, which is left out
----
-error: #rel_compile: `Rel.Prelude.iasc` names `asc`, which is left out
----
-error: #rel_compile: `Rel.Prelude.rank` names `asc`, which is left out
+error: #rel_compile: `Rel.Prelude.iasc`: < at A×long: the order of an object that is no atom is the prelude's `lt`, which is not defined above this line; with the number checks left to each use: < at A×long: the order of an object that is no atom is the prelude's `lt`, which is not defined above this line
 ---
 error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
 ---
@@ -210,15 +204,15 @@ error: #rel_compile: `Rel.Prelude.simple`: its type Prop is no relation `A ⟶ B
 ---
 warning: #rel_compile: no `Rel.Prelude.flat.den`: simp leaves both sides with the same constants, arranged differently
 ---
-warning: #rel_compile: no `Rel.Prelude.foldI.den`: its run term reads 4 slots of ρ #[ρ 0 X0 X0, ρ 1 X1 X1, ρ 3 X0 (X1 × X1), ρ 4 ((X0 × X1) × X2) (X0 × X1)], where it takes 2 parameters
+warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV]
 ---
-warning: #rel_compile: no `Rel.Prelude.loop.den`: its run term reads 2 slots of ρ #[ρ 0 X0 X0, ρ 2 (X0 × X1) X0], where it takes 1 parameters
----
-warning: #rel_compile: no `Rel.Prelude.ne.den`: its run term reads 1 slots of ρ #[ρ 0 X0 X0], where it takes 0 parameters
----
-warning: #rel_compile: no `Rel.Prelude.add.den`: its run term reads 3 slots of ρ #[ρ 1 (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64), ρ 2 X0 (Obj.atom QAtomicType.i64), ρ 3 X0 (Obj.atom QAtomicType.i64)], where it takes 2 parameters
+warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's side with [Rel.Obj.arr, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV]
 ---
 warning: #rel_compile: no `Rel.Prelude.cor.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
+---
+warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true]
+---
+warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true]
 ---
 warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Obj.prod, Rel.Obj.arr, Rel.Core.Rel.graph, Prod.fst, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, Prod.snd]
 ---

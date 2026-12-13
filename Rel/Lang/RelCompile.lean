@@ -34,6 +34,8 @@ structure Parts where
   own : List Name
   uni : List (Name × Name × Int × Int) := []
   elems : List (Name × Name) := []
+  /-- the universe parameters (`uniPos`) of the definition being read -/
+  ups : List Lean.Expr := []
 
 /-- The universes and elements among the own declarations `own`, read off their types. -/
 def parts (own : List Name) : MetaM Parts := do
@@ -138,6 +140,28 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
+/-- The binder positions of `k` that are universe parameters (arch 268, `ObjInfo.uniVar`): `≤`, `<`, `succ` read their
+    bound at 1; a declaration's explicit relation binder its body reads only there or at a callee's universe parameter.
+    The Rel definition takes none: its call gives the universe with the object. -/
+partial def uniPos (k : Name) : MetaM (List Nat) := do
+  if k == ``Rel.Prog.leq || k == ``Rel.Prog.«<» || k == ``Rel.Prog.succ then return [1]
+  let env ← getEnv
+  let m := ((env.getModuleIdxFor? k).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+  unless isRel env k || (relModExt.getState env).contains m do return []
+  let some (.defnInfo i) := env.find? k | return []
+  lambdaTelescope i.value fun xs body => do
+    -- the body with every universe argument erased: a binder still in it is read as a relation
+    let rest ← Meta.transform body (pre := fun e => do
+      let some f := e.getAppFn.constName? | return .continue
+      let pos ← uniPos f
+      if pos.isEmpty then return .continue
+      return .continue (some (mkAppN e.getAppFn (e.getAppArgs.mapIdx fun j a => if pos.contains j then mkConst ``Unit.unit else a))))
+    let mut out := []
+    for (x, j) in xs.toList.zipIdx do
+      unless (← getFVarLocalDecl x).binderInfo.isExplicit && !(← inferType x).isConstOf ``Rel.Obj do continue
+      if body.containsFVar x.fvarId! && !rest.containsFVar x.fvarId! then out := out ++ [j]
+    return out
+
 /-- The Rel term of the body `e` of `d`, `vars` its parameters and `let` items by name; a subterm no rule
     reads is an error naming `d` and the subterm. -/
 partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM Lang.Expr := do
@@ -157,6 +181,27 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   let rec spine (b : Lean.Expr) : List Lean.Expr := match b.consumeMData.getAppFnArgs with
     | (``Relation.Comp, #[_, _, _, x, y]) => x :: spine y
     | _ => [b]
+  -- `u` is the universe of `a`: the program's `lo…hi`, `𝟙` at a number object, or a universe parameter of `d`
+  let univ (a u : Lean.Expr) : MetaM Bool := do
+    let u := u.consumeMData
+    if ps.ups.contains u then return true
+    match ps.uni.find? (a.consumeMData.isConstOf ·.1) with
+    | some (_, c, _) => pure (u.isConstOf c)
+    | none => pure (u.isAppOf ``Eq && (← whnfR a).isAppOf ``Rel.Obj.atom)
+  let notUniv (f a u : Lean.Expr) : MetaM Lang.Expr :=
+    throwError "#rel_compile: `{d}`: {f} at {a} reads {u}, which is neither the universe of {a}, `𝟙` at a number object \
+      nor a universe parameter"
+  -- Lean's order on an object (`Obj.instLinearOrder`), `(· < ·)` `(· > ·)` `(· ≤ ·)` `(· ≥ ·)`, is `<(A,A)` or `≤(A,A)` at
+  -- the universe the call gives `A` (arch 268), `>` and `≥` their converses
+  if let .lam _ t (.lam _ _ b _) _ := e then
+    if let (``Rel.Obj.El, #[a]) := t.consumeMData.getAppFnArgs then
+      let (c, as) := b.consumeMData.getAppFnArgs
+      if let some (strict, gt) := [(``LT.lt, (true, false)), (``GT.gt, (true, true)), (``LE.le, (false, false)),
+          (``GE.ge, (false, true))].lookup c then
+        if let #[_, _, x, y] := as then
+          if x.isBVar && y.isBVar && x != y then
+            let r := Lang.Expr.op {} (if strict then .lt else .leq) [← oexp d vars a, ← oexp d vars a] []
+            return if gt != (x == .bvar 0) then .conv {} r else r
   if let .letE x t v b _ := e then
     return ← withLocalDeclD x t fun y => do
       return .whr {} (short x) (← go v) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
@@ -199,20 +244,24 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``Insert.insert, #[_, _, _, p, r]) => match ← go r with
     | .lit _ rs => return .lit {} ((← row p) :: rs)
     | _ => throwError "#rel_compile: `{d}`: {e} inserts a row into {r}, which is no literal"
-  -- `≤(A,A)` and `succ` are bounded by `A`'s universe, which the parser reads off `A`, so `U` must be that universe
-  | (``Rel.Prog.leq, #[a, u]) | (``Rel.Prog.succ, #[a, u]) =>
+  -- `≤(A,A)`, `<(A,A)` and `succ` are bounded by `A`'s universe, which the parser reads off `A`, so `U` must be that universe
+  | (``Rel.Prog.leq, #[a, u]) | (``Rel.Prog.«<», #[a, u]) | (``Rel.Prog.succ, #[a, u]) =>
     let a := a.consumeMData
-    let ok ← match ps.uni.find? (a.isConstOf ·.1) with
-      | some (_, c, _) => pure (u.consumeMData.isConstOf c)
-      | none => pure (u.consumeMData.isAppOf ``Eq && (← whnfR a).isAppOf ``Rel.Obj.atom)
-    unless ok do
-      throwError "#rel_compile: `{d}`: {e.getAppFn} at {a} reads {u}, which is neither the universe of {a} nor `𝟙` at a \
-        number object"
+    unless ← univ a u do return ← notUniv e.getAppFn a u
     let o ← oexp d vars a
-    return if e.isAppOf ``Rel.Prog.succ then word "succ" [] else .op {} .leq [o, o] []
+    return if e.isAppOf ``Rel.Prog.succ then word "succ" [] else .op {} (if e.isAppOf ``Rel.Prog.leq then .leq else .lt) [o, o] []
   | (``Rel.Prog.«at», #[_, i]) => return .op {} (.index (← natLit d i)) [] []
   | (c, as) =>
-    let rs ← (← explicit e.getAppFn as).mapM go
+    -- a universe argument is checked and dropped: the callee reads it off the object (`uniPos`)
+    let pos ← uniPos c
+    for j in pos do
+      let some u := as[j]? | continue
+      let (``Rel.Prog.Hom, #[a, _]) := (← instantiateMVars (← inferType u)).consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{d}`: the universe argument {u} of {c} is no relation `A ⟶ A`"
+      unless ← univ a u do return ← notUniv e.getAppFn a u
+    let info ← getFunInfoNArgs e.getAppFn as.size
+    let rs ← ((as.toList.zipIdx.zip info.paramInfo.toList).filterMap fun ((a, j), p) =>
+      if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM go
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then return word (short c) rs
@@ -228,9 +277,12 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
   | .defnInfo i => lambdaTelescope i.value fun xs body => do
     let mut vars : List (Lean.Expr × String) := []
     let mut ps : List Lean.Expr := []
-    for x in xs do
+    let mut ups : List Lean.Expr := []
+    let up ← uniPos d
+    for (x, j) in xs.toList.zipIdx do
       let ld ← getFVarLocalDecl x
       if (← inferType x).isConstOf ``Rel.Obj then vars := vars ++ [(x, short ld.userName)]
+      else if up.contains j then ups := ups ++ [x]
       else if ld.binderInfo.isExplicit then ps := ps ++ [x]
       else throwError "#rel_compile: `{d}`: the binder {ld.userName} is neither an object nor an explicit relation"
     let t ← instantiateForall i.type xs
@@ -260,7 +312,7 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
     let params ← ps.mapM fun p => do
       return ({ name := short (← getFVarLocalDecl p).userName, ty := some (← hom (← inferType p)) } : Param)
     let names ← ps.mapM fun p => return (p, short (← getFVarLocalDecl p).userName)
-    return some (.defn {} (short d) params (.rel (← rel pt d (vars ++ names) body)) (some (← hom t)))
+    return some (.defn {} (short d) params (.rel (← rel { pt with ups } d (vars ++ names) body)) (some (← hom t)))
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 
 /-- Whether `e` holds a fold, whose start is `ran(a)` (`Elab.foldParts`). -/
@@ -320,7 +372,7 @@ initialize gapsWarned : SimplePersistentEnvExtension Name (List Name) ←
 
 /-- `c.den : ∀ ρ, Tm.den ρ t = c p₁ … pₙ` for each relation definition `c` of `own` the program `n` compiled, `t` its
     run term (the left side of `n.c.den`), `pᵢ = ρ kᵢ Aᵢ Bᵢ` the slots of `ρ` its parameters are read at (the arguments
-    of `n.c.rel`), over the object variables `n.c.den` binds; so that with GenSound's `run = Tm.den t` the run computes
+    of `n.c.rel`), over the object variables `n.c.den` binds, under `ρ k X X = 𝟙` for each universe slot `k` it reads; so that with GenSound's `run = Tm.den t` the run computes
     `c` itself. Proved in source order by `simp only [rel_den, rel_hom]` unfolding `Tm.den`, `c` and the Rel definitions
     it reaches, and citing each earlier `c'.den` it reaches before `Tm.den` unfolds it. The definitions with no `den`,
     each with the reason. -/
@@ -356,15 +408,34 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
       let some ρ := xs.back? | return .error s!"{ci.name} binds no valuation"
       let some (_, lhs, rhs) := b.eq? | return .error s!"{ci.name} states no equation"
       -- `c` at the run term's objects, its parameters the slots `ρ k A B` `n.c.rel` is applied to, in order
-      let slots := rhs.getAppArgs.filter (·.getAppFn == ρ)
+      let reads := rhs.getAppArgs.filter (·.getAppFn == ρ)
       let (ms, _, _) ← forallMetaTelescope (← inferType (mkConst c))
-      let ps ← ms.filterM fun m => return !(← inferType m).isConstOf ``Rel.Obj
+      let up ← uniPos c
+      let os ← ms.filterM fun m => return (← inferType m).isConstOf ``Rel.Obj
+      let ps := (ms.toList.zipIdx.filter fun (m, j) => !os.contains m && !up.contains j).map (·.1) |>.toArray
+      -- a slot below the object variables' count is a universe (`ObjInfo.uniVar`, arch 268): the call gives it `𝟙`
+      -- at a theorem's whole object, so `d.den` holds under `ρ k X X = ⟦.id⟧`, one premise per universe read
+      let nObj := os.size
+      let idDen (X : Lean.Expr) : MetaM Lean.Expr := do
+        return (← Meta.unfold (← mkAppM ``Tm.den #[ρ, ← mkAppOptM ``Tm.id #[X]]) ``Tm.den).expr
+      let isUni (s : Lean.Expr) := (s.getAppArgs[0]?.bind (·.nat?)).any (· < nObj)
+      let slots := reads.filter (!isUni ·)
+      let unis := (reads.filter isUni).toList.eraseDups
       unless ps.size == slots.size do
-        return .error s!"its run term reads {slots.size} slots of ρ {← slots.mapM (ppExpr ·)}, where it takes {ps.size} parameters"
+        return .error s!"its run term reads {slots.size} parameter slots of ρ {← slots.mapM (ppExpr ·)}, where it takes {ps.size} parameters"
       for (p, s) in ps.zip slots do
         unless ← isDefEq p s do return .error s!"its parameter {← ppExpr (← inferType p)} is no reading of {← ppExpr s}"
       let d := mkAppN (mkConst c) ms
       unless ← isDefEq (← inferType lhs) (← inferType d) do return .error s!"its type is not the run term's"
+      -- a universe parameter is the universe slot of its object the run term reads, else `⟦.id⟧` (a number object)
+      for (m, j) in ms.toList.zipIdx do
+        unless up.contains j do continue
+        let (``Rel.Prog.Hom, #[a, _]) := (← instantiateMVars (← inferType m)).consumeMData.getAppFnArgs
+          | return .error s!"its universe parameter {← ppExpr (← inferType m)} is no relation `A ⟶ A`"
+        let v ← match ← unis.findM? fun s => isDefEq (s.getAppArgs[1]?.getD s) a with
+          | some s => pure s
+          | none => idDen a
+        unless ← isDefEq m v do return .error s!"its universe parameter {← ppExpr (← inferType m)} is no {← ppExpr v}"
       let d ← instantiateMVars d
       if d.hasExprMVar then return .error s!"the run term fixes no object of {← ppExpr d}"
       let mut th : SimpTheorems := {}
@@ -373,9 +444,15 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
       for e in reach do if done.contains e then th ← th.addConst (e ++ `den) (post := false)
       -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes; `Val.bind_of_ne`'s `j ≠ k` on numerals
       for e in [``eq_self, ``iff_self, ``ne_eq, ``not_false_eq_true] do th ← th.addConst e
+      let goal ← mkEq lhs d
+      let hyps ← unis.mapM fun (s : Lean.Expr) => do
+        let X := s.getAppArgs[1]?.getD s
+        mkEq s (← idDen X)
+      withLocalDeclsDND (hyps.map (`h, ·)).toArray fun hs => do
+      let mut th := th
+      for h in hs do th ← th.add (.fvar h.fvarId!) #[] h
       let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
         (congrTheorems := ← getSimpCongrTheorems)
-      let goal ← mkEq lhs d
       let res ← tryCatchRuntimeEx (Except.ok <$> Meta.simp goal ctx (simprocs := procs))
         fun ex => return .error s!"simp: {(← ex.toMessageData.toString).take 300}"
       match res with
@@ -388,7 +465,7 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
           if extra.isEmpty then
             return .error s!"simp leaves both sides with the same constants, arranged differently"
           return .error s!"simp leaves the run term's side with {extra}"
-        return .ok (← mkForallFVars xs goal, ← mkLambdaFVars xs (← mkOfEqTrue (← s.getProof)))
+        return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkOfEqTrue (← s.getProof)))
     match r with
     | .error why => gaps := fail why
     | .ok (ty, v) =>
