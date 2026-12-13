@@ -181,4 +181,42 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
 
 @[inherit_doc sumRelator] scoped[Rel.Prelude] infixr:30 " ⊕ " => Rel.Prog.sumRelator.map
 
+/-! ### Division (the allegory's, Freyd §2.31): AOP §7.1 `min R = ∈ ∩ (R / ∋)` and its forms -/
+
+/-- `S ∩ (R / S)°`, AOP's `min` with `S` for `∋`: `b` of `S(x)` with `R b c` for every `c` of `S(x)`, is `S` less
+    the `b` that pair with some `c` of `S(x)` outside `R` (`cor(R) = dom(π₁R ∩ π₂)` expanded). -/
+@[rel law] theorem inf_rdiv_eq_diff (R : B ⟶ B) (S : A ⟶ B) :
+    S ⊓ (R / S)° = S - ⟨S, S⟩ ≫ (𝟙 - dom (π₁ ≫ R ⊓ π₂)) ≫ π₁ := by
+  funext x b
+  apply propext
+  simp only [dom, pair, π₁, π₂, flip, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.rdiv_apply,
+    Pi.inf_apply, Pi.sdiff_apply, inf_Prop_eq, sdiff_eq, Pi.compl_apply, compl_iff_not, Prod.exists, Prod.mk.injEq,
+    exists_eq_left, not_exists, not_and]
+  refine and_congr_right fun hb => Iff.intro ?_ ?_
+  · rintro h x₁ x₂ ⟨-, h₂⟩ y z ⟨⟨rfl, rfl⟩, hn⟩ rfl
+    exact hn (And.intro rfl rfl) _ (And.intro (h _ h₂) rfl) (h _ h₂) rfl
+  · intro h c hc
+    refine Classical.byContradiction fun hr => h b c (And.intro hb hc) b c (And.intro (And.intro rfl rfl) ?_) rfl
+    rintro - _ ⟨hR, rfl⟩ - -
+    exact hr hR
+
+/-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
+@[rel law] theorem Row.est_cor (R : B ⟶ B) : Row.est (dom (π₁ ≫ R ⊓ π₂)) = ∋ ⊓ ((R ⊔ 𝟙) / ∋)° := by
+  funext xs b
+  apply propext
+  rw [Row.est, Rel.Lang.estDen_iff]
+  simp only [dom, π₁, π₂, flip, Relation.Comp, Core.Rel.graph, Core.Rel.rdiv_apply, «∋», Pi.inf_apply, inf_Prop_eq,
+    Pi.sup_apply, sup_Prop_eq, Lang.memDen, Lang.listMem, true_and, exists_eq_left, not_exists, not_and]
+  refine and_congr_right fun _ => forall₂_congr fun c _ => Iff.intro ?_ ?_
+  · intro h
+    by_cases e : c = b
+    · exact Or.inr e.symm
+    · refine Or.inl (Classical.byContradiction fun hr => h e ?_)
+      rintro _ ⟨hR, rfl⟩ - -
+      exact hr hR
+  · intro h hne hall
+    rcases h with hR | rfl
+    · exact hall c (And.intro hR rfl) hR rfl
+    · exact hne rfl
+
 end Rel.Prog

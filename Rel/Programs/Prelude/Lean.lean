@@ -59,8 +59,8 @@ def add (R S : A ⟶ B) : A ⟶ B := ⟨R, S⟩ ≫ plus
 def cor (S : A ⟶ B) : A × B ⟶ A × B := dom (π₁ ≫ S ⊓ π₂)
 /-- y ↦ (x,z) with x R y and y R z: In(<) is x<y<z -/
 def In (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
-/-- the Q-extreme: an element with no partner outside Q ∪ 𝟙 -/
-def est (Q : B ⟶ B) : B.L ⟶ B := ∋ - ⟨∋, ∋⟩ ≫ (𝟙 - cor (Q ⊔ 𝟙)) ≫ π₁
+/-- the Q-extreme: an element with no partner outside Q ∪ 𝟙; AOP §7.1 min (Q ∪ 𝟙) = ∋ ∩ ((Q ∪ 𝟙) / ∋)° -/
+def est (Q : B ⟶ B) : B.L ⟶ B := ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°
 /-- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it -/
 def asc (N : Obj.long ⟶ Obj.long) (P : B ⟶ B) : Obj.long ⟶ B :=
   (dom P ≫ Λ ((· > ·) ≫ dom P) ≫ elems ≫ length N)°
