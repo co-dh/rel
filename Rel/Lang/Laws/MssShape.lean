@@ -38,7 +38,7 @@ theorem lamSuffixLam_total {B C : Obj} (hC : C.flat = true)
   classical
   refine lamDen_total (A := .arr B) (B := .arr C) _ xs
     (((List.range (xs.length + 1)).map xs.drop).map fun s => Classical.choose (hP s)) (fun b ⟨s, hs, hb⟩ => ?_)
-    fun b c _ _ e => arr_key_inj C b c (fun x _ y _ e' => Obj.key_inj_of_flat C hC x y e') e
+    fun b c _ _ e => arr_key_inj C b c (fun x _ y _ e' => Obj.key_inj C x y e') e
   have h : s <:+ xs := by simpa [splitDen_iff] using hs
   have h := List.suffix_iff_eq_drop.1 h
   refine List.mem_map.2 ⟨s, List.mem_map.2 ⟨_, List.mem_range.2 (by omega), h.symm⟩, ?_⟩

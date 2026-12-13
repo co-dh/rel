@@ -80,7 +80,7 @@ rel_program cylinderList where
       refine propext ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
       subst h
       obtain ⟨zs, hz⟩ := Lang.lamDen_total (A := X.arr) (B := X.arr) (@up.rel X) xs [xs.tail ++ xs.take 1]
-        (fun b hb => by simpa using hup xs b hb) (fun b c _ _ => Lang.Obj.key_inj _ b c)
+        (fun b hb => by simpa using hup xs b hb) (fun b c _ _ => Rel.Obj.key_inj _ b c)
       exact ⟨zs, hz, X.arr.setOf zs ((Lang.lamDen_iff _ _ _).1 hz).1, rfl, zs, rfl, hz⟩
     theorem downDom : dom(Λ(down)) = 𝟙 by Rel.Lang.Tm.downDom_den
     lean theorem upIdDom' {«upIdDom#0» : Obj}  : Eq (α := _root_.Rel (List «upIdDom#0».El) (List «upIdDom#0».El)) (Eq ⊓ Relation.Comp (β := List (List «upIdDom#0».El)) (@Lang.lamDen «upIdDom#0».arr «upIdDom#0».arr (@up.rel «upIdDom#0» ⊔ Eq)) (Relation.Comp (β := { l : List (List «upIdDom#0».El) // List.Pairwise (ordVia «upIdDom#0».arr.ElK (List «upIdDom#0».El)) l }) (@Lang.elemsDen «upIdDom#0».arr)° (Relation.Comp (β := List (List «upIdDom#0».El)) (@Lang.elemsDen «upIdDom#0».arr) (@Lang.lamDen «upIdDom#0».arr «upIdDom#0».arr (@up.rel «upIdDom#0» ⊔ Eq))°))) Eq := calc

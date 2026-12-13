@@ -14,41 +14,6 @@ open Rel Rel.Dep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
-/-- **Keys tell the elements of a flat object apart.** -/
-theorem Obj.key_inj_of_flat : ∀ (B : Obj), B.flat = true → ∀ b c : B.El, B.key b = B.key c → b = c
-  | .atom t, hf, b, c, h => by
-    have hg : t ≠ .general := by simpa [Obj.flat] using hf
-    cases t <;> first | exact absurd rfl hg | skip
-    all_goals simp only [Obj.key] at h
-    case u1 => simpa using atomKey_inj (a := .u1 b) (b := .u1 c) rfl rfl hg h
-    case u8 => simpa using atomKey_inj (a := .u8 b) (b := .u8 c) rfl rfl hg h
-    case char => simpa using atomKey_inj (a := .char b) (b := .char c) rfl rfl hg h
-    case i8 => simpa using atomKey_inj (a := .i8 b) (b := .i8 c) rfl rfl hg h
-    case i16 => simpa using atomKey_inj (a := .i16 b) (b := .i16 c) rfl rfl hg h
-    case i32 => simpa using atomKey_inj (a := .i32 b) (b := .i32 c) rfl rfl hg h
-    case date => simpa using atomKey_inj (a := .date b) (b := .date c) rfl rfl hg h
-    case i64 => simpa using atomKey_inj (a := .i64 b) (b := .i64 c) rfl rfl hg h
-    case datetime => simpa using atomKey_inj (a := .datetime b) (b := .datetime c) rfl rfl hg h
-    case f32 => simpa using atomKey_inj (a := .f32 b) (b := .f32 c) rfl rfl hg h
-    case f64 => simpa using atomKey_inj (a := .f64 b) (b := .f64 c) rfl rfl hg h
-    case sym => simpa using atomKey_inj (a := .sym b) (b := .sym c) rfl rfl hg h
-  | .prod a b, hf, (x, y), (x', y'), h => by
-    obtain ⟨ha, hb⟩ := Bool.and_eq_true_iff.1 hf
-    simp only [Obj.key] at h
-    have e := Obj.key_prefix a x x' _ _ h
-    rw [e] at h
-    rw [Obj.key_inj_of_flat a ha x x' e, Obj.key_inj_of_flat b hb y y' (List.append_cancel_left h)]
-  | .sum a b, hf, .inl x, .inl x', h => by
-    simp only [Obj.key, List.cons.injEq, true_and] at h
-    rw [Obj.key_inj_of_flat a (Bool.and_eq_true_iff.1 hf).1 x x' h]
-  | .sum a b, hf, .inr y, .inr y', h => by
-    simp only [Obj.key, List.cons.injEq, true_and] at h
-    rw [Obj.key_inj_of_flat b (Bool.and_eq_true_iff.1 hf).2 y y' h]
-  | .sum _ _, _, .inl _, .inr _, h => by simp [Obj.key] at h
-  | .sum _ _, _, .inr _, .inl _, h => by simp [Obj.key] at h
-  | .one, _, (), (), _ => rfl
-  | .arr _, hf, _, _, _ => by simp [Obj.flat] at hf
-
 theorem fin_bv (n : Nat) : ∃ l : List (BitVec n), ∀ b, b ∈ l :=
   ⟨(List.finRange (2 ^ n)).map BitVec.ofFin, fun b => List.mem_map.2 ⟨b.toFin, List.mem_finRange _, by simp⟩⟩
 
@@ -94,7 +59,7 @@ variable {A B C : Obj}
 /-- **`Λ(S)` has an array at every point** where `S`'s target is flat. -/
 theorem lamDen_of_flat (hB : B.flat = true) (S : _root_.Rel (Obj.El A) (Obj.El B)) (a : A.El) : ∃ ys, lamDen S a ys := by
   obtain ⟨l, hl⟩ := Obj.fin_of_flat B hB
-  exact lamDen_total S a l (fun b _ => hl b) fun b c _ _ e => Obj.key_inj_of_flat B hB b c e
+  exact lamDen_total S a l (fun b _ => hl b) fun b c _ _ e => Obj.key_inj B b c e
 
 /-- `Tm.fuseLam` keeps the meaning of the composition it replaces. -/
 theorem Tm.fuseLam_den (t : Tm A B) (u : Tm B C) (ρ : Val) : (Tm.fuseLam t u).den ρ = (Tm.comp t u).den ρ := by
