@@ -18,12 +18,17 @@ rel_program frameGroup where
 
     -- `at(0)` of the ascending image is the first position of each key: no self-join
     firstOcc(c : N ⟶ C) : N ⟶ N ≜ dom(c) asc(ran(agg(c°, at(0))))
-    -- q's group as a relation: group number ↦ the positions holding its key
-    group(c : N ⟶ C) : N ⟶ N ≜ firstOcc(c) c c°
+    -- q's group as a relation: group number ↦ the positions holding its key, given the first occurrences `p`
+    groupOn(p : N ⟶ N, c : N ⟶ C) : N ⟶ N ≜ p c c°
+    group(c : N ⟶ C) : N ⟶ N ≜ groupOn(firstOcc(c), c)
     lastOcc(c : N ⟶ C) : N ⟶ N ≜ agg(group(c), take({(∗,-1)}) at(0))
     distinct(x : N ⟶ B) : N ⟶ B ≜ firstOcc(x) x
 
-    aggregate(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ C×D ≜ ⟨firstOcc(x a) x a, agg(group(x a), f)⟩
+    -- the key column and its first occurrences are call arguments, so each is computed once (a table) and read by
+    -- both the keys and the groups: a call body sees only its parameters, so nothing else shares an open subterm
+    aggregateOn(p : N ⟶ N, c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ ⟨p c, agg(groupOn(p, c), f)⟩
+    aggregateCol(c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ aggregateOn(firstOcc(c), c, f)
+    aggregate(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ C×D ≜ aggregateCol(x a, f)
     collect(a : B ⟶ C, c : B ⟶ D, x : N ⟶ B) : N ⟶ C×[D] ≜ aggregate(a, L(x c), x)
     valueCounts(a : B ⟶ C, x : N ⟶ B) : N ⟶ C×N ≜ aggregate(a, length, x)
     countDistinct(x : N ⟶ B) : 1 ⟶ N ≜ count(distinct(x))
