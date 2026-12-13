@@ -79,7 +79,7 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
         exact ⟨_, hc, hf⟩
       · rintro ⟨c, hc, hf⟩
         exact ⟨w.1, c, hc, rfl, x, c, ⟨rfl, rfl⟩, hf⟩
-  simp only [foldRP, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip]
+  simp only [foldRP, foldP, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip]
   simp only [key]
   simp only [π₁, π₂, Core.Rel.graph, Prod.exists, exists_eq_left]
   constructor
