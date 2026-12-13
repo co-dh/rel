@@ -543,7 +543,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   需要无重复或有序输入之处——折叠与聚合（`sum` `count` `avg`）、`=`、`Λ` 的格、读有序输入的 kernel（`seen`、二分）、
   `μ` 的步骤结果（`mergeDiff` 读它；步骤自己证明或明写 `distinct`）——调用处必须持有 `Tab.Canonical` 证明（上文 `…Of`
   形式）：来自明写的 `asc`/`distinct`/`canon`，或来自保持它的定理；没有则 `rel_program` 不 elaborate，报错指出位置并
-  提示 `distinct`。保持它的行：key 不变或保序单射（投影、`where`、逐点运算、`inl` `outl`、`cons`）；`cat`、`conv` 不保持
+  提示 `distinct`。保持它的行：保序单射与子序列（`where`、`inl`、`cons`）；只改 val 的行（投影、逐点运算、`outl`）只在 key 严格升序时保持（反例：`(1,12),(1,15)` 经 `div 10` 成两行 `(1,1)`），TmGen 同时跟踪"key 严格升序"，不满足处报错提示 `distinct`（owner 决定 N，2026-12-13）；`cat`、`conv` 不保持
   （`([1],[2,0]) < ([1,2],[])` 得 `[1,2,0] > [1,2]`，`([1],[2])` 与 `([1,2],[])` 都得 `[1,2]`）。理由：十亿行的 tick 表上
   一次恒等的 `canon` 是秒级；q 除 `asc`/`distinct`/`group` 从不排序，q 的 `u#` 是运行时检查，这里是编译期证明。
 - 格界 `[s, e)`：`scan`（逐行 `max`/`min`）把 `lo` `hi` 夹到 payload `[0, m)`，宽 `e − s` 不为负。
