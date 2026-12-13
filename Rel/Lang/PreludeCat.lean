@@ -65,7 +65,7 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
   simp only [Tm.catDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, and_self,
     ↓reduceDIte, Tm.nil, Prim.den_nilRow, Prim.den_cons, Prim.den_mapRow]
   have hr : ∀ (l w : List B.El), foldDen (E := B) (V := .arr B) nilDen
-      (Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ∘r fun (p : B.El × List B.El) (ys : List B.El) =>
+      (Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ≫ fun (p : B.El × List B.El) (ys : List B.El) =>
         ys = p.fst :: p.snd) l w ↔ w = l.reverse := fun l w => by
     refine (foldDen_foldl (E := B) (V := .arr B) (f := fun acc x => x :: acc) (fun a x w => ?_) l [] w).trans ?_
     · exact ⟨fun ⟨b, ⟨h1, h2⟩, h⟩ => by rw [h, h1, h2], fun h => ⟨(x, a), ⟨rfl, rfl⟩, h⟩⟩
@@ -85,10 +85,10 @@ theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El)
       | cons h1 h2 => rw [List.map_cons, h1, (ih _).1 ((mapDen_all2 _ _ _).2 h2)]
   let g : List B.El → (B.El ⊕ List B.El) → List B.El := fun a e => Sum.elim (fun x => x :: a) (fun y => y) e
   have hs : ∀ (q : List (B.El ⊕ List B.El)) (w : List B.El), foldDen (E := .sum B (.arr B)) (V := .arr B) nilDen
-      (Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ∘r 𝟙 _)
-          (Core.Rel.graph Prod.snd ∘r Core.Rel.inr°) ∘r Core.Rel.graph Prod.snd ⊔
-        Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ∘r 𝟙 _)
-          (Core.Rel.graph Prod.snd ∘r Core.Rel.inl°) ∘r Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ∘r
+      (Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ≫ 𝟙 _)
+          (Core.Rel.graph Prod.snd ≫ Core.Rel.inr°) ≫ Core.Rel.graph Prod.snd ⊔
+        Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ≫ 𝟙 _)
+          (Core.Rel.graph Prod.snd ≫ Core.Rel.inl°) ≫ Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ≫
             fun (p : B.El × List B.El) (ys : List B.El) => ys = p.fst :: p.snd) q w ↔ w = q.foldl g [] :=
     fun q w => foldDen_foldl (E := .sum B (.arr B)) (V := .arr B) (f := g) (fun a e w => by
       rcases e with x | y

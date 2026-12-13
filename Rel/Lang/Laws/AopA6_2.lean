@@ -26,8 +26,8 @@ theorem foldDen_le_of_prefixed {E V : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V
 /-- The fold body at the seed `ran e` (`𝟙 ⊓ e° e`) is the program's `nil°e ∪ (snoc°(X×𝟙)S)`. -/
 theorem foldStep_ran {E V : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) :
-    foldStep (𝟙 _ ⊓ e° ∘r e) TS X =
-      nilDen° ∘r e ⊔ (graph fun p : List E.El × E.El => p.1 ++ [p.2])° ∘r rprodMap X (𝟙 _) ∘r TS := by
+    foldStep (𝟙 _ ⊓ e° ≫ e) TS X =
+      nilDen° ≫ e ⊔ (graph fun p : List E.El × E.El => p.1 ++ [p.2])° ≫ rprodMap X (𝟙 _) ≫ TS := by
   refine congrArg (· ⊔ _) (Core.Rel.ext fun xs w => ?_)
   simp only [Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Function.flip_def, Core.Rel.graph]
   constructor
@@ -64,7 +64,7 @@ theorem foldDen_comp_prefixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El 
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ w, (∃ a, Te' a w) → ∃ v, (∃ a, Te a v) ∧ S v w)
     (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) :
-    foldStep Te' G (foldDen Te F ∘r S) ≤ foldDen Te F ∘r S := by
+    foldStep Te' G (foldDen Te F ≫ S) ≤ foldDen Te F ≫ S := by
   refine fun xs w h => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap] at h
   rcases h with ⟨z, ⟨h1, h2⟩, _, -, rfl, e, he', -⟩ | ⟨⟨ys, y⟩, hp, ⟨u, z⟩, ⟨⟨v, hv, hSv⟩, hz⟩, hG⟩
@@ -81,7 +81,7 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ v w, (∃ a, Te a v) → S v w → ∃ a, Te' a w)
     (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) :
-    foldDen Te F ∘r S ≤ foldStep Te' G (foldDen Te F ∘r S) := by
+    foldDen Te F ≫ S ≤ foldStep Te' G (foldDen Te F ≫ S) := by
   refine fun xs w ⟨v, hv, hSv⟩ => ?_
   simp only [foldStep, Core.Rel.union_apply, Core.Rel.comp_apply, Core.Rel.corefl, Core.Rel.inter_apply, flip, Function.flip_def, Core.Rel.graph, Core.Rel.rprodMap]
   induction xs using snocInd generalizing v with
@@ -97,14 +97,14 @@ theorem foldDen_comp_postfixed {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El
 theorem foldDen_le_comp {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ w, (∃ a, Te' a w) → ∃ v, (∃ a, Te a v) ∧ S v w)
-    (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) : foldDen Te' G ≤ foldDen Te F ∘r S :=
+    (hS : ∀ v u x w, S v u → G (u, x) w → ∃ v', F (v, x) v' ∧ S v' w) : foldDen Te' G ≤ foldDen Te F ≫ S :=
   foldDen_le_of_prefixed (foldDen_comp_prefixed he hS)
 
 /-- (6.5) on the core: `⦇R⦈ S ≤ ⦇T⦈`, (6.3) at the postfixed point `⦇R⦈ S`. -/
 theorem comp_le_foldDen {E V W : Obj} {Te : _root_.Rel (Obj.El V) (Obj.El V)} {F : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)}
     {Te' : _root_.Rel (Obj.El W) (Obj.El W)} {G : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)} {S : _root_.Rel (Obj.El V) (Obj.El W)}
     (he : ∀ v w, (∃ a, Te a v) → S v w → ∃ a, Te' a w)
-    (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) : foldDen Te F ∘r S ≤ foldDen Te' G :=
+    (hS : ∀ v x v' w, F (v, x) v' → S v' w → ∃ u, S v u ∧ G (u, x) w) : foldDen Te F ≫ S ≤ foldDen Te' G :=
   le_foldDen_of_postfixed (foldDen_comp_postfixed he hS)
 
 /-- The recursion body `α° ≫ F(X) ≫ [e, S]` of `⦇[e,S]⦈`, as the program's `nil°e ∪ (snoc°(X×𝟙)S)` elaborates. -/

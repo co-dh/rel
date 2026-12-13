@@ -20,7 +20,7 @@ theorem twPrefix_fix {E : Obj} {P : _root_.Rel E.El E.El} {Te Te' : _root_.Rel (
     (hTe : ∀ v, (∃ a, Te a v) ↔ v = []) (hTe' : ∀ v, (∃ a, Te' a v) ↔ v = [])
     (hSub : ∀ x u v, Spre (x, u) v ↔ v = [] ∨ v = x :: u)
     (hS' : ∀ x u w, S' (x, u) w ↔ (∃ a, P x a ∧ w = a :: u) ∨ w = []) :
-    foldrStep Te' S' (foldrDen Te Spre ∘r mapDen P) = foldrDen Te Spre ∘r mapDen P := by
+    foldrStep Te' S' (foldrDen Te Spre ≫ mapDen P) = foldrDen Te Spre ≫ mapDen P := by
   have hnil : ∀ xs : List E.El, foldrDen Te Spre xs [] := by
     intro xs
     induction xs with

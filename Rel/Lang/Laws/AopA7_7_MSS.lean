@@ -43,9 +43,9 @@ theorem Tm.mssMono_den {D B : Obj} {e : Tm .one B} {P : Tm (.prod D B) B} {R : T
 /-- `mss_step` at any seed `e` (simple), step `S`, order `R`: `Λ([e,S]) est(R) = [e, Λ(S) est(R)]`. The `inl` arm is
     `estMap` (the extreme of the singleton `Λ(e)`), the `inr` arm is `Λ(S)` itself. -/
 theorem mssStep_core {D B : Obj} (e : _root_.Rel Obj.one.El B.El) (S : _root_.Rel (D.prod B).El B.El)
-    (TQ : _root_.Rel (B.prod B).El (B.prod B).El) (hs : e° ∘r e ≤ 𝟙 _) :
-    lamDen (A := .sum .one (D.prod B)) (Core.Rel.junc e S) ∘r estDen TQ =
-      Core.Rel.junc e (lamDen S ∘r estDen TQ) := by
+    (TQ : _root_.Rel (B.prod B).El (B.prod B).El) (hs : e° ≫ e ≤ 𝟙 _) :
+    lamDen (A := .sum .one (D.prod B)) (Core.Rel.junc e S) ≫ estDen TQ =
+      Core.Rel.junc e (lamDen S ≫ estDen TQ) := by
   rw [lamDen_junc, Core.Rel.junc_comp, ← lamDen_id_EDen e, Relation.comp_assoc, estMap_den e TQ hs]
 
 theorem Tm.mssStep_den {D B : Obj} {e : Tm .one B} {S : Tm (.prod D B) B} {R : Tm B B} (ρ : Val)
@@ -61,10 +61,10 @@ theorem Tm.mssStep_den {D B : Obj} {e : Tm .one B} {S : Tm (.prod D B) B} {R : T
 /-- `[N, ⊤N ∪ C] X = [e, ⟨π₁,π₂X⟩(⊤e ∪ P)]` from `N X = e`, `C X = ⟨π₁,π₂X⟩P` and `X` entire: the `⊤` arm passes
     through `⟨π₁,π₂X⟩` because `X` entire makes that pair entire. -/
 theorem prefAlgCompSum_core {ι β γ ν : Type} (N : _root_.Rel ι γ) (C : _root_.Rel (β × γ) γ) (X : _root_.Rel γ ν)
-    (e : _root_.Rel ι ν) (P : _root_.Rel (β × ν) ν) (hN : N ∘r X = e)
-    (hC : C ∘r X = Core.Rel.rpair (graph Prod.fst) (graph Prod.snd ∘r X) ∘r P) (hX : 𝟙 _ ≤ X ∘r X°) :
-    Core.Rel.junc N ((⊤ : _root_.Rel (β × γ) ι) ∘r N ⊔ C) ∘r X =
-      Core.Rel.junc e (Core.Rel.rpair (graph Prod.fst) (graph Prod.snd ∘r X) ∘r ((⊤ : _root_.Rel (β × ν) ι) ∘r e ⊔ P)) := by
+    (e : _root_.Rel ι ν) (P : _root_.Rel (β × ν) ν) (hN : N ≫ X = e)
+    (hC : C ≫ X = Core.Rel.rpair (graph Prod.fst) (graph Prod.snd ≫ X) ≫ P) (hX : 𝟙 _ ≤ X ≫ X°) :
+    Core.Rel.junc N ((⊤ : _root_.Rel (β × γ) ι) ≫ N ⊔ C) ≫ X =
+      Core.Rel.junc e (Core.Rel.rpair (graph Prod.fst) (graph Prod.snd ≫ X) ≫ ((⊤ : _root_.Rel (β × ν) ι) ≫ e ⊔ P)) := by
   rw [Core.Rel.junc_comp, Core.Rel.union_comp, Relation.comp_assoc, hN, hC]
   congr 1
   refine Core.Rel.ext fun ⟨a, l⟩ v => ⟨?_, ?_⟩
@@ -101,10 +101,10 @@ theorem Tm.prefAlgCompSum_den {B L V : Obj} {N : Tm .one L} {C : Tm (.prod B L) 
     obtain ⟨-, y, hy, -⟩ := h
     exact ⟨y, hy⟩
   have hT : ∀ {A' : Obj} (s : Tm .one A'), (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) s :
-      Tm (.prod B A') A').den ρ = (⊤ : _root_.Rel (B.prod A').El Unit) ∘r s.den ρ := fun s =>
+      Tm (.prod B A') A').den ρ = (⊤ : _root_.Rel (B.prod A').El Unit) ≫ s.den ρ := fun s =>
     (Tm.topSeed_rel ρ s).trans (Core.Rel.ext fun _ _ => ⟨fun ⟨t, h⟩ => ⟨t, trivial, h⟩, fun ⟨t, _, h⟩ => ⟨t, h⟩⟩)
   change Core.Rel.junc (N.den ρ) ((Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) N : Tm (.prod B L) L).den ρ
-      ⊔ C.den ρ) ∘r X.den ρ = Core.Rel.junc (e.den ρ) (Core.Rel.rpair (graph Prod.fst) (graph Prod.snd ∘r X.den ρ) ∘r
+      ⊔ C.den ρ) ≫ X.den ρ = Core.Rel.junc (e.den ρ) (Core.Rel.rpair (graph Prod.fst) (graph Prod.snd ≫ X.den ρ) ≫
       ((Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e : Tm (.prod B V) V).den ρ ⊔ P.den ρ))
   rw [hT N, hT e]
   exact prefAlgCompSum_core _ _ _ _ _ (Core.Rel.ext fun ⟨⟩ v => hNX v) hC

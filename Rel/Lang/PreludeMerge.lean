@@ -175,7 +175,7 @@ theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.ar
   -- the clocked loop from `((x, y), [])` over `x ++ y`, then `π₂`, is `merge x y` for any step that is `mstep`
   have outer : ∀ (T : _root_.Rel (Obj.El (.prod 𝕊 B)) (Obj.El 𝕊)) (le : B.El → B.El → Bool),
       (∀ s e w, T (s, e) w ↔ (s.1.1 ≠ [] ∨ s.1.2 ≠ []) ∧ w = mstep le s) →
-      (((Core.Rel.rpair (Core.Rel.rpair (𝟙 _) nilDen) (fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ∘r loopDen T) ∘r graph Prod.snd) p ys ↔
+      (((Core.Rel.rpair (Core.Rel.rpair (𝟙 _) nilDen) (fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ≫ loopDen T) ≫ graph Prod.snd) p ys ↔
         ys = List.merge p.1 p.2 le) := by
     intro T le hT
     obtain ⟨x, y⟩ := p
@@ -226,13 +226,13 @@ open Rel.Core.Rel in
 @[rel_unfold Rel.Programs.prelude.merge]
 theorem Tm.mergeUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
     Prim.den (rowOf "merge") (.prod B.arr B.arr) B.arr [⟨.prod B B, .prod B B,
-      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩]⟩] =
+      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩]⟩] =
       (rel_body% (Rel.Programs.prelude.merge.body.instObj [.general] [B])).den
         (Val.empty.bind 1 (A := B) (B := B) Q) := by
   subst d
   let ρ := Val.empty.bind 1 (A := B) (B := B) Q
   have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
-      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ∘r Q⟩] := by
+      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩] := by
     simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
   rw [← h]
   exact Core.Rel.ext fun x y => (Tm.mergeDef_den [.general] [B] ρ rfl x y).symm

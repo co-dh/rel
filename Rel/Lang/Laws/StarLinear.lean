@@ -11,13 +11,13 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
 theorem Prim.den_star {B : Obj} (T : _root_.Rel (Obj.El B) (Obj.El B)) :
-    Prim.den (rowOf "star") B B [⟨B, B, T⟩] = Core.Rel.mu fun X => 𝟙 _ ⊔ T ∘r X := by
+    Prim.den (rowOf "star") B B [⟨B, B, T⟩] = Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X := by
   have hs : (rowOf "star").sig = ([((.var {} "B", .var {} "B"), some false)], .var {} "B", .var {} "B") := rfl
   have ho : (rowOf "star").objs B B [(B, B)] = some [B] := by
     simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == (rowOf "star").sym) = some ⟨RowCode.star, fun σ =>
-      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ∘r X⟩ := rfl
+      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
@@ -34,7 +34,7 @@ theorem Tm.starLinear_den {A B : Obj} {what : String} {cap : Nat} (ρ : Val) :
 theorem Tm.starFix_den {A : Obj} {R : Tm A A} (ρ : Val) :
     (Tm.join .id (.comp R (.arg (.prim (rowOf "star") : Tm A A) R))).den ρ = (Tm.arg (.prim (rowOf "star") : Tm A A) R).den ρ := by
   simp only [Tm.den, Tm.argDen, Prim.den_star]
-  refine Core.Rel.mu_fix (φ := fun X => 𝟙 _ ⊔ R.den ρ ∘r X) ?_
+  refine Core.Rel.mu_fix (φ := fun X => 𝟙 _ ⊔ R.den ρ ≫ X) ?_
   intro X Y h a b hx
   exact hx.elim Or.inl fun ⟨c, hR, hX⟩ => Or.inr ⟨c, hR, h c b hX⟩
 

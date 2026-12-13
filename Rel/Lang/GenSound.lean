@@ -1195,7 +1195,7 @@ theorem rowOK_foldI : RowOK "foldI" := rowOK_args (c := RowCode.foldI) rfl rfl f
     `R` run on the frontier each round meets (`compT_sound`, `Tab.star_holds`). -/
 theorem GenK.star_sound {B : Obj} {F : Rel B B} {TF : _root_.Rel (Obj.El B) (Obj.El B)} (hF : ∀ K, K.WF → F.Reps K TF)
     (wF : F.Wf) :
-    ∀ K, K.WF → (GenK.stepAfter B B B B F fun F P => Tab.star F P).Reps K (Core.Rel.mu fun X => 𝟙 _ ⊔ TF ∘r X) := by
+    ∀ K, K.WF → (GenK.stepAfter B B B B F fun F P => Tab.star F P).Reps K (Core.Rel.mu fun X => 𝟙 _ ⊔ TF ≫ X) := by
   have hF' : ∀ (D : Tab B B) T, (GenK.compT (.ok D) F).runE {} = .ok T → D.WF →
       ∀ a c, T.Holds a c ↔ ∃ b, D.Holds a b ∧ TF b c := fun D T hT wD a c =>
     (GenK.reps_iff _ _ _).1 (GenK.compT_sound (r' := .ok D) (K := {}) (X := rep D)
@@ -1269,8 +1269,8 @@ theorem GenK.pull_wf {A B : Obj} {f : Rel A B} {Q : Rel B B} (wf : f.Wf) (wQ : Q
     every `z` with `f a z` (`Tab.pullAt_holds`). -/
 theorem GenK.pull_sound {A B : Obj} {f : Rel A B} {Q : Rel B B} {X : _root_.Rel A.El B.El} {Y : _root_.Rel B.El B.El}
     (hf : ∀ K, K.WF → f.Reps K X) (hQ : ∀ K, K.WF → Q.Reps K Y) (wf : f.Wf) (wQ : Q.Wf) :
-    ∀ K, K.WF → (GenK.pull A B f Q).Reps K (𝟙 _ ⊓ (X ∘r Y) ∘r (X ∘r Y)°) := by
-  have key : ∀ a b, (𝟙 _ ⊓ (X ∘r Y) ∘r (X ∘r Y)° : _root_.Rel A.El A.El) a b ↔ a = b ∧ ∃ y, ∃ z, X a z ∧ Y z y :=
+    ∀ K, K.WF → (GenK.pull A B f Q).Reps K (𝟙 _ ⊓ (X ≫ Y) ≫ (X ≫ Y)°) := by
+  have key : ∀ a b, (𝟙 _ ⊓ (X ≫ Y) ≫ (X ≫ Y)° : _root_.Rel A.El A.El) a b ↔ a = b ∧ ∃ y, ∃ z, X a z ∧ Y z y :=
     fun a b => ⟨fun ⟨e, y, h, _⟩ => ⟨e, y, h⟩, fun ⟨e, y, h⟩ => by subst e; exact ⟨rfl, y, h, h⟩⟩
   unfold GenK.pull; split
   · intro K hW; rw [GenK.reps_iff]; intro t h
@@ -1438,8 +1438,8 @@ private theorem alphaNonEmpty_code {A : Obj} :
   let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
   let singleton : _root_.Rel A.El (Obj.arr A).El := graph fun a => [a]
   let prepend : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
-  let tail : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ∘r toListDen
-  let spec := (left° ∘r singleton ⊔ right° ∘r (rpair (graph Prod.fst) tail ∘r prepend)) ∘r toListDen°
+  let tail : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ≫ toListDen
+  let spec := (left° ≫ singleton ⊔ right° ≫ (rpair (graph Prod.fst) tail ≫ prepend)) ≫ toListDen°
   have e : spec = graph alphaNonEmptyEl := by
     apply Core.Rel.ext
     intro x ys
@@ -1463,9 +1463,9 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
   let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
   let splitList : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
   let head : _root_.Rel (Obj.prod A (.arr A)).El A.El := graph Prod.fst
-  let tail : _root_.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ∘r toListDen°
-  let singleton := sdiff head ((𝟙 _ ⊓ tail ∘r tail°) ∘r head)
-  let spec := (toListDen ∘r splitList°) ∘r (singleton ∘r left ⊔ rpair head tail ∘r right)
+  let tail : _root_.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ≫ toListDen°
+  let singleton := sdiff head ((𝟙 _ ⊓ tail ≫ tail°) ≫ head)
+  let spec := (toListDen ≫ splitList°) ≫ (singleton ≫ left ⊔ rpair head tail ≫ right)
   have e : spec = (graph alphaNonEmptyEl)° := by
     have ht (p : (Obj.prod A (.arr A)).El) (xs : (Obj.nonEmpty A).El) : tail p xs ↔ p.2 = xs.val := by
       simp [tail, Core.Rel.graph, flip, Function.flip_def, eq_comm]
@@ -1650,7 +1650,7 @@ theorem GenK.select_wf {A B C : Obj} {R : Rel A B} {t : Tm B C} {f : (n : USize)
 /-- **`R ≫ t`, `t` a selection, is `R`'s table with its columns selected** (`GenK.select`). -/
 theorem GenK.select_sound {A B C : Obj} {R : Rel A B} {X : _root_.Rel A.El B.El} {t : Tm B C}
     {f : (n : USize) → Vals B n → Vals C n} (h : t.sel? = some f) (ρ : Val) (hR : ∀ K, K.WF → R.Reps K X)
-    (wR : R.Wf) : ∀ K, K.WF → (GenK.select R f).Reps K (X ∘r t.den ρ) :=
+    (wR : R.Wf) : ∀ K, K.WF → (GenK.select R f).Reps K (X ≫ t.den ρ) :=
   GenK.lift1_sound (fun _ hK => hK.dom) hR wR fun _ r _ hu _ hr a c ha _ _ => by
     obtain rfl := Except.ok.inj hu
     have e := fun y => hr a y ha rfl trivial
@@ -1678,7 +1678,7 @@ theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → 
     (hr : ∀ K, K.WF → r.Reps K X) (wr : r.Wf)
     (hc : ∀ {D : Obj} (s : Tm D C) h, P s → (∀ K, K.WF → (code s h).Reps K (s.den ρ)) ∧ (code s h).Wf)
     (hP : P S) (hPT : ∀ {D E : Obj} (S₁ : Tm D E) (T : Tm E C), P (.comp S₁ T) → P T) :
-    ∀ K, K.WF → (Tm.compGen S r code).Reps K (X ∘r S.den ρ) := by
+    ∀ K, K.WF → (Tm.compGen S r code).Reps K (X ≫ S.den ρ) := by
   unfold Tm.compGen; split
   · exact GenK.select_sound ‹_› ρ hr wr
   · split

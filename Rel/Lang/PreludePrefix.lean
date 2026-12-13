@@ -19,7 +19,7 @@ def Tm.prefixDef (B : Obj) : Tm (.arr B) (.arr B) := .comp (B := .prod (.arr B) 
 @[rel_unfold Rel.Programs.prelude.prefix]
 theorem Tm.prefixDef_row {r : Prim} (hr : r = rowOf "prefix") {B : Obj} :
     Prim.den r B.arr B.arr [] =
-      Prim.den (rowOf "uncat") B.arr (.prod B.arr B.arr) [] ∘r graph Prod.fst := by
+      Prim.den (rowOf "uncat") B.arr (.prod B.arr B.arr) [] ≫ graph Prod.fst := by
   subst r
   refine (Prim.den_splitRow true (A := B)).trans ?_
   rw [Prim.den_uncat]

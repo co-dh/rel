@@ -28,7 +28,7 @@ variable {B : Obj}
     `b` of those `m` that no other beats, is a member of `xss.flatten` that no other beats. -/
 theorem estConcat_den (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B)))
     (htr : ∀ b c d, TQ (b, c) (b, c) → TQ (c, d) (c, d) → TQ (b, d) (b, d)) :
-    mapDen (estDen TQ) ∘r estDen TQ ≤ graph (fun xss : List (List B.El) => xss.flatten) ∘r estDen TQ := by
+    mapDen (estDen TQ) ≫ estDen TQ ≤ graph (fun xss : List (List B.El) => xss.flatten) ≫ estDen TQ := by
   refine ?_
   rintro xss b ⟨ys, hmap, hb⟩
   obtain ⟨hl, hT⟩ := (mapDen_iff _ xss ys).1 hmap
@@ -205,7 +205,7 @@ theorem toList_toNonEmpty_den {A : Obj} (ρ : Val) :
 theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) :
     (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)) (.prim toListRow : Tm (.nonEmpty A) (.arr A))).den ρ =
       (Tm.nonEmptyCall A).den ρ := by
-  change (Prim.den toNonEmptyRow (.arr A) (.nonEmpty A) [] ∘r Prim.den toListRow (.nonEmpty A) (.arr A) []) = _
+  change (Prim.den toNonEmptyRow (.arr A) (.nonEmpty A) [] ≫ Prim.den toListRow (.nonEmpty A) (.arr A) []) = _
   rw [Prim.den_toNonEmptyRow, Prim.den_toListRow]
   apply Core.Rel.ext
   intro xs ys

@@ -58,39 +58,39 @@ after them read their terms into these. -/
 /-- **party-mono-branch** on the core: `(𝟙×F(P)) ((𝟙×(F(g) C)) h) ≤ ((𝟙×(F(g) C)) h) R°`. -/
 theorem branchMonotonic_core (F : Core.Relator) {α β : Type} {R : _root_.Rel β β} {P : _root_.Rel (β × β) (β × β)}
     {g : _root_.Rel (β × β) β} {h : _root_.Rel (α × β) β} {C : _root_.Rel (F.F β) β}
-    (hg : P ∘r g ≤ g ∘r R°) (hh : rprodMap (𝟙 α) R° ∘r h ≤ h ∘r R°) (hC : F.map R° ∘r C ≤ C ∘r R°) :
-    rprodMap (𝟙 α) (F.map P) ∘r (rprodMap (𝟙 α) (F.map g ∘r C) ∘r h) ≤ (rprodMap (𝟙 α) (F.map g ∘r C) ∘r h) ∘r R° :=
-  calc _ = rprodMap (𝟙 α) (F.map (P ∘r g) ∘r C) ∘r h := by
+    (hg : P ≫ g ≤ g ≫ R°) (hh : rprodMap (𝟙 α) R° ≫ h ≤ h ≫ R°) (hC : F.map R° ≫ C ≤ C ≫ R°) :
+    rprodMap (𝟙 α) (F.map P) ≫ (rprodMap (𝟙 α) (F.map g ≫ C) ≫ h) ≤ (rprodMap (𝟙 α) (F.map g ≫ C) ≫ h) ≫ R° :=
+  calc _ = rprodMap (𝟙 α) (F.map (P ≫ g) ≫ C) ≫ h := by
           simp only [← Relation.comp_assoc, Core.BiRelator.prod.map_comp, F.map_comp, Relation.comp_eq]
-    _ ≤ rprodMap (𝟙 α) (F.map (g ∘r R°) ∘r C) ∘r h := by gcongr
-    _ = rprodMap (𝟙 α) (F.map g ∘r (F.map R° ∘r C)) ∘r h := by rw [← F.map_comp, Relation.comp_assoc]
-    _ ≤ rprodMap (𝟙 α) (F.map g ∘r (C ∘r R°)) ∘r h := by gcongr
-    _ = rprodMap (𝟙 α) (F.map g ∘r C) ∘r (rprodMap (𝟙 α) R° ∘r h) := by
+    _ ≤ rprodMap (𝟙 α) (F.map (g ≫ R°) ≫ C) ≫ h := by gcongr
+    _ = rprodMap (𝟙 α) (F.map g ≫ (F.map R° ≫ C)) ≫ h := by rw [← F.map_comp, Relation.comp_assoc]
+    _ ≤ rprodMap (𝟙 α) (F.map g ≫ (C ≫ R°)) ≫ h := by gcongr
+    _ = rprodMap (𝟙 α) (F.map g ≫ C) ≫ (rprodMap (𝟙 α) R° ≫ h) := by
           simp only [← Relation.comp_assoc, Core.BiRelator.prod.map_comp, Relation.comp_eq]
     _ ≤ _ := by rw [Relation.comp_assoc]; gcongr
 
 /-- `(R×R)° π₂ ≤ π₂ R°` on the core, the `g := π₂` row of `include`. -/
 theorem prodRConvOutr_core {β : Type} (R : _root_.Rel β β) :
-    (rpair (graph Prod.fst ∘r R) (graph Prod.snd ∘r R))° ∘r graph Prod.snd ≤ graph Prod.snd ∘r R° :=
+    (rpair (graph Prod.fst ≫ R) (graph Prod.snd ≫ R))° ≫ graph Prod.snd ≤ graph Prod.snd ≫ R° :=
   fun p _ ⟨_, ⟨_, ⟨_, rfl, h2⟩⟩, e⟩ => ⟨p.2, rfl, e ▸ h2⟩
 
 /-- **party-mono-branch, `exclude` row** on the core: `(𝟙×F(P)) (π₂ F(g) C) ≤ (π₂ F(g) C) R°`. -/
 theorem excludeMonotonic_core (F : Core.Relator) {α β : Type} {R : _root_.Rel β β} {P : _root_.Rel (β × β) (β × β)}
-    {g : _root_.Rel (β × β) β} {C : _root_.Rel (F.F β) β} (hg : P ∘r g ≤ g ∘r R°) (hC : F.map R° ∘r C ≤ C ∘r R°) :
-    rprodMap (𝟙 α) (F.map P) ∘r (graph Prod.snd ∘r F.map g ∘r C) ≤ (graph Prod.snd ∘r F.map g ∘r C) ∘r R° :=
-  have nat : rprodMap (𝟙 α) (F.map P) ∘r graph Prod.snd = graph Prod.snd ∘r F.map P :=
+    {g : _root_.Rel (β × β) β} {C : _root_.Rel (F.F β) β} (hg : P ≫ g ≤ g ≫ R°) (hC : F.map R° ≫ C ≤ C ≫ R°) :
+    rprodMap (𝟙 α) (F.map P) ≫ (graph Prod.snd ≫ F.map g ≫ C) ≤ (graph Prod.snd ≫ F.map g ≫ C) ≫ R° :=
+  have nat : rprodMap (𝟙 α) (F.map P) ≫ graph Prod.snd = graph Prod.snd ≫ F.map P :=
     Core.Rel.ext fun p z => ⟨fun ⟨_, ⟨_, h⟩, e⟩ => ⟨_, rfl, e ▸ h⟩, fun ⟨_, rfl, h⟩ => ⟨(p.1, z), ⟨rfl, h⟩, rfl⟩⟩
-  calc _ = graph Prod.snd ∘r F.map (P ∘r g) ∘r C := by
+  calc _ = graph Prod.snd ≫ F.map (P ≫ g) ≫ C := by
           rw [← F.map_comp, ← Relation.comp_assoc, nat]; simp only [Relation.comp_assoc]
-    _ ≤ graph Prod.snd ∘r F.map (g ∘r R°) ∘r C := by gcongr
-    _ = graph Prod.snd ∘r F.map g ∘r (F.map R° ∘r C) := by rw [← F.map_comp, Relation.comp_assoc]
-    _ ≤ graph Prod.snd ∘r F.map g ∘r (C ∘r R°) := by gcongr
+    _ ≤ graph Prod.snd ≫ F.map (g ≫ R°) ≫ C := by gcongr
+    _ = graph Prod.snd ≫ F.map g ≫ (F.map R° ≫ C) := by rw [← F.map_comp, Relation.comp_assoc]
+    _ ≤ graph Prod.snd ≫ F.map g ≫ (C ≫ R°) := by gcongr
     _ = _ := by simp only [Relation.comp_assoc]
 
 /-- **party-mono** on the core: `L ⟨X, Y⟩ ≤ ⟨X, Y⟩ (R×R)°` from `L X ≤ X R°` and `L Y ≤ Y R°`. -/
 theorem pairMonotonic_core {δ β : Type} {L : _root_.Rel δ δ} {R : _root_.Rel β β} {X Y : _root_.Rel δ β}
-    (hX : L ∘r X ≤ X ∘r R°) (hY : L ∘r Y ≤ Y ∘r R°) :
-    L ∘r rpair X Y ≤ rpair X Y ∘r (rpair (graph Prod.fst ∘r R) (graph Prod.snd ∘r R))° := fun u q ⟨b, hb, hXb, hYb⟩ => by
+    (hX : L ≫ X ≤ X ≫ R°) (hY : L ≫ Y ≤ Y ≫ R°) :
+    L ≫ rpair X Y ≤ rpair X Y ≫ (rpair (graph Prod.fst ≫ R) (graph Prod.snd ≫ R))° := fun u q ⟨b, hb, hXb, hYb⟩ => by
   obtain ⟨p1, hp1, hq1⟩ := hX u q.1 ⟨b, hb, hXb⟩
   obtain ⟨p2, hp2, hq2⟩ := hY u q.2 ⟨b, hb, hYb⟩
   exact ⟨(p1, p2), ⟨hp1, hp2⟩, ⟨_, rfl, hq1⟩, ⟨_, rfl, hq2⟩⟩
@@ -145,7 +145,7 @@ theorem Tm.pairMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {X Y : Tm (.pr
     (hY : (Tm.comp (Tm.crossId (Tm.fmapT (Tm.prodC R))) Y).den ρ ≤ (Tm.comp Y (Tm.conv R)).den ρ) :
     (Tm.comp (Tm.crossId (Tm.fmapT (Tm.prodC R))) (Tm.pair X Y)).den ρ ≤
       (Tm.comp (Tm.pair X Y) (Tm.prodC R)).den ρ := by
-  show _ ≤ (Tm.pair X Y).den ρ ∘r (Tm.prodC R).den ρ
+  show _ ≤ (Tm.pair X Y).den ρ ≫ (Tm.prodC R).den ρ
   rw [Tm.prodC_den]; exact pairMonotonic_core hX hY
 
 /-- **party-mono**: the book's `S = ⟨include, exclude⟩` with `include = (𝟙×(F(π₂) C)) h` and `exclude = π₂ F(choose) C`,

@@ -16,7 +16,7 @@ open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
 /-- `ran(R)`'s range is `R`'s. -/
-theorem ranRange {A B : Obj} (R : _root_.Rel A.El B.El) (w : B.El) : (∃ a, (𝟙 _ ⊓ R° ∘r R) a w) ↔ ∃ t, R t w :=
+theorem ranRange {A B : Obj} (R : _root_.Rel A.El B.El) (w : B.El) : (∃ a, (𝟙 _ ⊓ R° ≫ R) a w) ↔ ∃ t, R t w :=
   ⟨fun ⟨_, _, t, _, h⟩ => ⟨t, h⟩, fun ⟨t, h⟩ => ⟨w, rfl, t, h, h⟩⟩
 
 /-- The right fold reads its seed only through its range. -/
@@ -27,13 +27,13 @@ theorem foldrDen_seed {E V : Obj} {Z Z' : _root_.Rel V.El V.El} (S : _root_.Rel 
 
 /-- `nil ⦇Z, S⦈ʳ` is the seed's range at any source. -/
 theorem nilDen_foldrDen {X E V : Obj} (Z : _root_.Rel V.El V.El) (S : _root_.Rel (E.prod V).El V.El) :
-    (nilDen : _root_.Rel X.El (List E.El)) ∘r foldrDen Z S = fun _ w => ∃ a, Z a w :=
+    (nilDen : _root_.Rel X.El (List E.El)) ≫ foldrDen Z S = fun _ w => ∃ a, Z a w :=
   funext fun _ => funext fun w => propext ⟨fun ⟨_, h, hf⟩ => by subst h; exact (foldrDen_empty _ _ w).1 hf,
     fun h => ⟨[], rfl, (foldrDen_empty _ _ w).2 h⟩⟩
 
 /-- `cons ⦇Z, S⦈ʳ = (𝟙×⦇Z, S⦈ʳ) S`. -/
 theorem consDen_foldrDen {E V : Obj} (Z : _root_.Rel V.El V.El) (S : _root_.Rel (E.prod V).El V.El) :
-    (graph fun p : (Obj.prod E (.arr E)).El => p.1 :: p.2) ∘r foldrDen Z S = rprodMap (𝟙 _) (foldrDen Z S) ∘r S := by
+    (graph fun p : (Obj.prod E (.arr E)).El => p.1 :: p.2) ≫ foldrDen Z S = rprodMap (𝟙 _) (foldrDen Z S) ≫ S := by
   refine Core.Rel.ext fun ⟨x, xs⟩ w => ⟨?_, ?_⟩
   · rintro ⟨_, rfl, hf⟩
     obtain ⟨u, hu, hs⟩ := (foldrDen_cons _ _ _ _ _).1 hf
@@ -47,7 +47,7 @@ theorem foldrDen_fusion_eq {E V W O : Obj} {Z : _root_.Rel V.El V.El} {S : _root
     {Z' : _root_.Rel W.El W.El} {S' : _root_.Rel (E.prod W).El W.El} {T : _root_.Rel V.El W.El}
     {e : _root_.Rel O.El V.El} {e' : _root_.Rel O.El W.El}
     (hZ : ∀ u, (∃ a, Z a u) ↔ ∃ t, e t u) (hZ' : ∀ u, (∃ a, Z' a u) ↔ ∃ t, e' t u)
-    (he : e ∘r T = e') (hS : S ∘r T = rprodMap (𝟙 _) T ∘r S') : foldrDen Z S ∘r T = foldrDen Z' S' := by
+    (he : e ≫ T = e') (hS : S ≫ T = rprodMap (𝟙 _) T ≫ S') : foldrDen Z S ≫ T = foldrDen Z' S' := by
   refine funext fun (xs : List E.El) => funext fun w => propext ?_
   induction xs generalizing w with
   | nil =>
@@ -78,7 +78,7 @@ theorem Tm.foldrNil_den {X E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ
       (Tm.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) e : Tm X V).den ρ := by
   rw [Tm.topSeed_rel]
   have hn : (Tm.nil : Tm X (.arr E)).den ρ = nilDen := by simp only [Tm.nil, Tm.den, Prim.den_nilRow]
-  show (Tm.nil : Tm X (.arr E)).den ρ ∘r foldrDen _ _ = _
+  show (Tm.nil : Tm X (.arr E)).den ρ ≫ foldrDen _ _ = _
   rw [hn, nilDen_foldrDen]; exact funext fun _ => funext fun w => propext (Tm.ran_seed_iff ρ e w)
 
 /-- `⊤ nil = nil` at any source `X`: `nil` relates every source to `[]`. -/
@@ -95,8 +95,8 @@ theorem Tm.topNil_den {X A : Obj} (ρ : Val) :
 theorem Tm.foldrCons_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} (ρ : Val) :
     (Tm.comp (Tm.prim (rowOf "cons") : Tm (.prod E (.arr E)) (.arr E)) (Tm.foldr (Tm.ran e) S)).den ρ =
       (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.foldr (Tm.ran e) S))) S).den ρ := by
-  show (Tm.prim (rowOf "cons")).den ρ ∘r foldrDen _ _ =
-    (Tm.pair (.comp .outl .id) (.comp .outr (Tm.foldr (Tm.ran e) S))).den ρ ∘r S.den ρ
+  show (Tm.prim (rowOf "cons")).den ρ ≫ foldrDen _ _ =
+    (Tm.pair (.comp .outl .id) (.comp .outr (Tm.foldr (Tm.ran e) S))).den ρ ≫ S.den ρ
   rw [consPrim_den, pairComp_den]; exact consDen_foldrDen _ _
 
 /-- Fusion for the right fold: `⦇[e,S]⦈ʳ T = ⦇[e',S']⦈ʳ` when `e T = e'` and `S T = (𝟙×T) S'`. -/
@@ -104,7 +104,7 @@ theorem Tm.foldr_fusion_den {E V W : Obj} {e : Tm .one V} {S : Tm (.prod E V) V}
     {S' : Tm (.prod E W) W} {T : Tm V W} (ρ : Val) (he : (Tm.comp e T).den ρ = e'.den ρ)
     (hS : (Tm.comp S T).den ρ = (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) S').den ρ) :
     (Tm.comp (Tm.foldr (Tm.ran e) S) T).den ρ = (Tm.foldr (Tm.ran e') S').den ρ := by
-  have hS' : S.den ρ ∘r T.den ρ = (Tm.pair (.comp .outl .id) (.comp .outr T)).den ρ ∘r S'.den ρ := hS
+  have hS' : S.den ρ ≫ T.den ρ = (Tm.pair (.comp .outl .id) (.comp .outr T)).den ρ ≫ S'.den ρ := hS
   rw [pairComp_den] at hS'
   exact foldrDen_fusion_eq (Tm.ran_seed_iff ρ e) (Tm.ran_seed_iff ρ e') he hS'
 
@@ -117,7 +117,7 @@ theorem Tm.typeFunctor_den {A B : Obj} {S : Tm A B} (ρ : Val) :
   have hL : Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S) = mapDen (S.den ρ) := by
     simp only [Tm.den, Tm.argDen, Prim.den_mapRow]
   rw [hL]
-  change mapDen (S.den ρ) = foldrDen _ ((Tm.pair (.comp .outl S) (.comp .outr .id)).den ρ ∘r (Tm.prim (rowOf "cons")).den ρ)
+  change mapDen (S.den ρ) = foldrDen _ ((Tm.pair (.comp .outl S) (.comp .outr .id)).den ρ ≫ (Tm.prim (rowOf "cons")).den ρ)
   rw [pairComp_den, consPrim_den]
   refine foldrDen_seed _ fun u => ?_
   rw [Tm.ran_seed_iff, Tm.uni_one_comp]
@@ -131,7 +131,7 @@ theorem Tm.prodCross_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Val
   erw [Tm.prodUni_dom_comp_den rfl rfl rfl]
   change _ = (A.prod B).den ρ
   rw [Tm.prod_den]
-  change (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ ∘r (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ = _
+  change (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ ≫ (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ = _
   rw [pairComp_den, pairComp_den, Core.BiRelator.prod.map_comp]
   simp only [Tm.den, Relation.eq_comp, Relation.comp_eq]
 
@@ -142,7 +142,7 @@ theorem Tm.prodCrossR_den {P P' Q Q' : Obj} {A : Tm P P'} {B : Tm Q Q'} (ρ : Va
   erw [Tm.prodUni_dom_comp_den rfl rfl rfl]
   change _ = (A.prod B).den ρ
   rw [Tm.prod_den]
-  change (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ ∘r (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ = _
+  change (Tm.pair (.comp .outl A) (.comp .outr .id)).den ρ ≫ (Tm.pair (.comp .outl .id) (.comp .outr B)).den ρ = _
   rw [pairComp_den, pairComp_den, Core.BiRelator.prod.map_comp]
   simp only [Tm.den, Relation.eq_comp, Relation.comp_eq]
 
@@ -402,9 +402,9 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
     {f : Tm C A} {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
     Tm.den ρ (Tm.comp ((Tm.prim mapRow : Tm (.arr C) (.arr A)).arg f) (Tm.fold1Call n nv os w S)) =
       Tm.den ρ (Tm.fold1Call n' nv' os' (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S)) := by
-  change Tm.den ρ _ ∘r (Tm.fold1Call n nv os w S).den ρ = _
+  change Tm.den ρ _ ≫ (Tm.fold1Call n nv os w S).den ρ = _
   rw [Tm.fmap_den, Tm.fold1Call_den, Tm.fold1Call_den, Tm.fold1Of_den, Tm.fold1Of_den, fold1Den_fmap]
-  exact congrArg (fold1Den _ <| · ∘r S.den ρ) (pairComp_den ρ f .id).symm
+  exact congrArg (fold1Den _ <| · ≫ S.den ρ) (pairComp_den ρ f .id).symm
 
 theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'}
@@ -412,8 +412,8 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
     (hw : (Tm.den ρ w) ≤ (Tm.comp w' T).den ρ)
     (hS : (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) S).den ρ ≤ (Tm.comp S' T).den ρ) :
     (Tm.fold1Call n nv os w S).den ρ ≤ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
-  change _ ≤ (Tm.fold1Call n' nv' os' w' S').den ρ ∘r T.den ρ
-  change (Tm.pair _ _).den ρ ∘r _ ≤ _ at hS
+  change _ ≤ (Tm.fold1Call n' nv' os' w' S').den ρ ≫ T.den ρ
+  change (Tm.pair _ _).den ρ ≫ _ ≤ _ at hS
   rw [pairComp_den] at hS
   rw [Tm.fold1Call_den, Tm.fold1Call_den, Tm.fold1Of_den, Tm.fold1Of_den]
   exact fold1Den_lax hw hS
@@ -450,7 +450,7 @@ theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Le
 theorem Tm.fold1NonEmpty_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.nonEmptyCall A osN) (Tm.fold1Call n nv os w S)) = Tm.den ρ (Tm.fold1Call n nv os w S) := by
-  change Tm.den ρ _ ∘r (Tm.fold1Call n nv os w S).den ρ = _
+  change Tm.den ρ _ ≫ (Tm.fold1Call n nv os w S).den ρ = _
   rw [Tm.fold1Call_den, Tm.fold1Of_den, show (Tm.nonEmptyCall A osN).den ρ = fun xs ys => ys = xs ∧ 0 < xs.length
     from funext fun _ => funext fun _ => propext (Tm.nonEmptyCall_den ρ _ _)]
   exact fold1Den_nonEmpty _ _
@@ -458,7 +458,7 @@ theorem Tm.fold1NonEmpty_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : 
 theorem Tm.fold1Tau_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj} {w : Tm A B}
     {S : Tm (.prod A B) B} (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.fold1Call n nv os w S)) = Tm.den ρ w := by
-  change Tm.den ρ (Tm.prim (rowOf "τ") : Tm A (.arr A)) ∘r (Tm.fold1Call n nv os w S).den ρ = _
+  change Tm.den ρ (Tm.prim (rowOf "τ") : Tm A (.arr A)) ≫ (Tm.fold1Call n nv os w S).den ρ = _
   rw [Tm.fold1Call_den, Tm.fold1Of_den,
     show Tm.den ρ (Tm.prim (rowOf "τ") : Tm A (.arr A)) = fun a Y => Y = [a] from Prim.den_tau]
   exact fold1Den_tau _ _
@@ -468,8 +468,8 @@ theorem Tm.fold1Cons_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Opti
     Tm.den ρ (Tm.comp (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.nonEmptyCall A osN)))
       (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))) (Tm.fold1Call n nv os w S)) =
     Tm.den ρ (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Call n nv os w S))) S) := by
-  change (Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.nonEmptyCall A osN))) ∘r _) ∘r _ =
-    Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Call n nv os w S))) ∘r _
+  change (Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.nonEmptyCall A osN))) ≫ _) ≫ _ =
+    Tm.den ρ (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Call n nv os w S))) ≫ _
   rw [pairComp_den, pairComp_den, Tm.fold1Call_den, Tm.fold1Of_den, consPrim_den, Relation.comp_assoc,
     show (Tm.nonEmptyCall A osN).den ρ = fun xs ys => ys = xs ∧ 0 < xs.length
     from funext fun _ => funext fun _ => propext (Tm.nonEmptyCall_den ρ _ _)]

@@ -66,7 +66,7 @@ where
     change foldDen _ (Prim.den (rowOf "cat") _ _ []) xss ys ↔ _
     rw [foldDen_iff, foldDen_iff]
     refine exists_congr fun l => exists_congr fun hl => and_congr_left' ?_
-    change (∃ a, Prim.den ranRow _ _ [⟨Obj.one, .arr ((Obj.atom .general).inst ph σ), Tm.den ρ (Tm.uni (Gen.oneV false 1).fst) ∘r
+    change (∃ a, Prim.den ranRow _ _ [⟨Obj.one, .arr ((Obj.atom .general).inst ph σ), Tm.den ρ (Tm.uni (Gen.oneV false 1).fst) ≫
       Prim.den nilRow Obj.one (.arr ((Obj.atom .general).inst ph σ)) []⟩] a _) ↔ _
     rw [Prim.den_ranRow, Prim.den_nilRow]
     simp only [Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, nilDen]

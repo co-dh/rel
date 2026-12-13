@@ -22,7 +22,7 @@ def Tm.snocDef (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=
 @[rel_unfold Rel.Programs.prelude.snoc]
 theorem Tm.snocDef_row {B : Obj} :
     Prim.den (rowOf "snoc") (.prod B.arr B) B.arr [] =
-      rpair (graph Prod.fst) (graph Prod.snd ∘r Prim.den (rowOf "τ") B B.arr []) ∘r
+      rpair (graph Prod.fst) (graph Prod.snd ≫ Prim.den (rowOf "τ") B B.arr []) ≫
         Prim.den (rowOf "cat") (.prod B.arr B.arr) B.arr [] := by
   rw [Prim.den_snoc, Prim.den_tau, Prim.den_cat]
   apply Core.Rel.ext

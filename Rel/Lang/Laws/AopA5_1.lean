@@ -26,20 +26,20 @@ theorem mapDen_inter {A B : Obj} (R S : _root_.Rel (Obj.El A) (Obj.El B)) :
       obtain ⟨-, h2⟩ := (mapDen_iff _ _ _).1 h2
       exact (mapDen_iff _ _ _).2 ⟨hl, fun t a b => ⟨h1 t a b, h2 t a b⟩⟩
 
-theorem mapDen_entire {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : 𝟙 _ ≤ T ∘r T°) :
-    𝟙 (Obj.El (.arr A)) ≤ mapDen T ∘r (mapDen T)° := by
+theorem mapDen_entire {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : 𝟙 _ ≤ T ≫ T°) :
+    𝟙 (Obj.El (.arr A)) ≤ mapDen T ≫ (mapDen T)° := by
   simp only [mapDen_eq_listRelator]
   have := listRelator.map_mono h
   rwa [listRelator.map_id, ← listRelator.map_comp, listRelator.map_recip] at this
 
-theorem mapDen_simple {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : T° ∘r T ≤ 𝟙 _) :
-    (mapDen T)° ∘r mapDen T ≤ 𝟙 (Obj.El (.arr B)) := by
+theorem mapDen_simple {A B : Obj} {T : _root_.Rel (Obj.El A) (Obj.El B)} (h : T° ≫ T ≤ 𝟙 _) :
+    (mapDen T)° ≫ mapDen T ≤ 𝟙 (Obj.El (.arr B)) := by
   simp only [mapDen_eq_listRelator]
   have := listRelator.map_mono h
   rwa [listRelator.map_id, ← listRelator.map_comp, listRelator.map_recip] at this
 
 theorem mapDen_dom {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
-    mapDen (𝟙 _ ⊓ T ∘r T°) = 𝟙 (Obj.El (.arr A)) ⊓ mapDen T ∘r (mapDen T)° := by
+    mapDen (𝟙 _ ⊓ T ≫ T°) = 𝟙 (Obj.El (.arr A)) ⊓ mapDen T ≫ (mapDen T)° := by
   rw [mapDen_inter]; simp only [mapDen_eq_listRelator]; rw [listRelator.map_id, ← listRelator.map_comp, listRelator.map_recip]
 
 /-- `map_is_map`, entire half, at `F(R)`: `𝟙 ≤ f f°` gives `𝟙 ≤ F(f) F(f)°`. -/

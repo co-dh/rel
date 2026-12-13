@@ -153,8 +153,8 @@ theorem Tm.prefixFuse_den {B : Obj} (ρ : Val) (e : Tm .one B) (S : Tm (.prod B 
   have hTe := Tm.ran_seed_iff ρ e
   have hc : ∀ x w, (∃ u, (∃ a, (Tm.ran e).den ρ a u) ∧ S.den ρ (u, x) w) ↔
       ∃ u, (∃ a, (Tm.ran e).den ρ a u) ∧ S.den ρ (x, u) w := fun x w => by
-    have e1 : ∀ T : Tm B B, (Tm.comp (.pair T .id) S).den ρ = rpair (T.den ρ) (𝟙 _) ∘r S.den ρ := fun _ => rfl
-    have e2 : ∀ T : Tm B B, (Tm.comp (.pair .id T) S).den ρ = rpair (𝟙 _) (T.den ρ) ∘r S.den ρ := fun _ => rfl
+    have e1 : ∀ T : Tm B B, (Tm.comp (.pair T .id) S).den ρ = rpair (T.den ρ) (𝟙 _) ≫ S.den ρ := fun _ => rfl
+    have e2 : ∀ T : Tm B B, (Tm.comp (.pair .id T) S).den ρ = rpair (𝟙 _) (T.den ρ) ≫ S.den ρ := fun _ => rfl
     rw [e1, e2, Tm.topSeed_rel] at h1
     have := Iff.of_eq (congrFun (congrFun h1 x) w)
     simp only [Relation.Comp, rpair, Prod.exists] at this

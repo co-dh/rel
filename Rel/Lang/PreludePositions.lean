@@ -36,7 +36,7 @@ def Tm.positionsDef {B : Obj} (p : Tm B B) (u₀ u : Tm .long .long) : Tm (.arr 
 theorem Tm.positionsBody_den (ρ : Val) {B : Obj} (s : Tm (.arr B) (.arr B)) (L : Tm (.arr B) .long) (xs : List B.El)
     (w : List Int64) :
     (Tm.positionsBody s L).den ρ xs w ↔
-      (∀ pre, s.den ρ xs pre → ∃ n, L.den ρ pre n) ∧ lamDen (s.den ρ ∘r L.den ρ) xs w := by
+      (∀ pre, s.den ρ xs pre → ∃ n, L.den ρ pre n) ∧ lamDen (s.den ρ ≫ L.den ρ) xs w := by
   simp only [Tm.positionsBody, Tm.den, Tm.dom_den,
     flip, Function.flip_def]
   constructor
