@@ -1,43 +1,15 @@
-This repository is the Rel language: a relation-algebra programming language, its Lean model and proofs, and the Rust
-kernels its programs run on. It was split out of freyd's `leetq/` and qlean's `QLean/RelPart` + `rust/relk`; `doc/`
-holds the design history.
+# rel — standing rules
 
-## Layout
-- `Rel/Core/` — the concrete allegory core: `Rel α β` a predicate on pairs, its operators, `mu`/`nu`. Toolchain and Mathlib only.
-- `Rel/Kernel/` — each kernel as one `@[extern "qlean_…"] def` whose body is its specification (`Scan`, `Scatter`,
-  `Gather`, `Asc`, `Seen`, `BitRows`, `Coc`, `Db/ObjectFile` = the exports in `crate/RELK.txt`); `Column`, `QAtom`;
-  the plain Lean the run path reads (`Op`, `Need`, `Db/Own`, `Dep/*`, `Eval/Val`, …); `RunOnly`, the run-only linter.
-  `Rel/KernelSpec/` — their lemmas.
-- `Rel/Run/` — what `rel_program` runs at elaboration time: the expander, `Tm.gen` (`Lang/TmGen.lean`) and the code it
-  emits (`GenK.*`). A program definition's value is `Except String (Tab A B)`. It calls only `@[extern]` kernels:
-  `Arr.get`, `Opt.get` and `Arr.toList` are noncomputable specs, and the run-time read is `Arr.read`.
-- `Rel/` (the rest) — `Rep*` laws and checks, `KernelWF/Read`, `HyloSpec`, `Lang` (denotation),
-  `Programs` (the `.rel` programs), tests.
-- `crate/` — the Rust crate `relk`.
-- Lake libraries: `RelCore`, `RelKernel` (precompiled; `*Test*` modules excluded so a test edit relinks nothing),
-  `RelRun` (precompiled), `Rel` (the rest, read from the directory), `RelGate` (`test/TestCompile.lean`, built by
-  `make compile-diff`), `RelBench` (`Bench/`, built by `make bench`). `extern_lib relk` runs `crate/build.sh`.
-
-## What RelRep is
-- A relation is a pair of typed arrays of one length, `Rel k v = {n, key : Arr k n, val : Arr v n}`; an `Arr` is a
-  `Column` of one `QAtomicType` (`general` only a type-variable placeholder, no boxed column).
+## Representation and notation
 - `Arr` is the implementation, `List` is for proofs only (a statement or a `#guard`: `toList`, `El`, `get`) — because
   Lean has the lemmas for `List`, not arrays; the run path reads an element with `Arr.read`, never `get`. `Obj.arr` is
   a cell holding an array (`lo`, `hi` into a flat payload), not `List`.
-- The algebra: `≫`, `°`, `∩`, `∪`, `⊑`, `𝟘`, `⊤`, `𝟙`, left/right/symmetric division, `Λ`, `∋`, `⟨R,S⟩`, product,
-  `[R,S]`, fold `⦇e,f⦈`, hylo, functors `F(R)`, (lax) natural transformations (`∋`, `est`, `front`), maps on positions,
-  and `where` (q's: positions numbered in position order, the one place row order enters; not `Enc.enum`).
 - In Lean, `Rel.Core` spells them as Mathlib does: `⊑ ∩ ∪ 𝟘 ≫ °` are `≤ ⊓ ⊔ ⊥ ∘r flip`, and `𝟙 α` is `@Eq α`.
   `.rel` text and `doc/` keep the notation above, because Mathlib's lemmas then apply with no bridge.
 
 ## Null (`doc/null-zero.zh.typ`)
-- `1+t` is a band column `Opt t n`: null = residual 0 in a flagged foR block whose base is min−1 (every value ≥ 1); no
-  bitmap, no decoded copy. Null test: flag ∧ residual 0, only in `Column.foRNul` and `Coc.nulBlock`.
 - foR blocks are (min, width) only, no patches. A nullable column never holds a non-null word 2^63 (`Enc.NoMin`): a
   writer meeting one returns an error naming the row, never a silent null.
-- As q: pointwise ops propagate null (`1+0N = 0N`; a two-column op or div masks with `[r≠0]`); folds skip it
-  (`sum ≜ inr° ≫ ⦇0,+⦈`, kernel `base·k + Σr` tied by a theorem); `max(0N,5) = 5`, `min(0N,5) = 0N`; concat is one
-  `kscan .first` stream.
 
 ## Goal
 - A program is a composition of a few executable Rel primitives and runs as written; kdb/q semantics no Rel program
