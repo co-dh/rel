@@ -378,6 +378,9 @@ end Rel.Lang.EmbedTest
 
 -- `foldSet` reads each relator's spelling fold off the `relator_fold` label, not a list of names
 /--
-info: [Rel.Core.Rel.rpair_comp_eq_rprodMap, Rel.Core.Rel.rpair_fst_eq_rprodMap, Rel.Core.Rel.rpair_snd_eq_rprodMap]
+info: [Rel.Core.Rel.rpair_comp_eq_rprodMap,
+ Rel.Core.Rel.rpair_fst_eq_rprodMap,
+ Rel.Core.Rel.rpair_snd_eq_rprodMap,
+ Rel.Core.Rel.junc_inl_inr_eq_liftRel]
 -/
 #guard_msgs in run_meta Lean.logInfo m!"{← Rel.Lang.Embed.relatorLabelled `relator_fold}"

@@ -21,8 +21,8 @@ public meta section
     `Sum.LiftRel`): `Rel.Lang.Embed.isRecipComb` reads `F` off them, so a new relator needs no case there. -/
 register_label_attr relator_recip
 /-- How a program spells a relator's map, folded to it (`⟨π₁R, π₂S⟩ = R×S`): `Rel.Lang.Embed.foldSet` reads them, so a
-    relator needs a tag, not a case there. Tag only a fold `rel_norm` also rewrites: `rel_step` must normalise what
-    `foldSet` emits (the sum's `[R inl, S inr] = R+S` is not, and tagged breaks `CylinderList`'s rows). -/
+    relator needs a tag, not a case there. Tag only a fold `rel_norm` also rewrites, in every spelling
+    the goal can carry (`junc` folded or unfolded, a `𝟙` side): `rel_step` must normalise what `foldSet` emits. -/
 register_label_attr relator_fold
 
 namespace Rel.Core.RelatorLaws
