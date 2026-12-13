@@ -536,13 +536,14 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 若 `S` 在每个源点都有数组像，`(S÷∋)E(R)` 按吸收律 `lamDen_absorb` 融合为 `(SR)÷∋`，可直接运行一个 `lam`。
 
 以下各行照 `Rel/Run/Div.lean`（`∋` `E`）、`Rel/Run/Power.lean`、`Rel/Run/List.lean` 现有代码写出。行中的复用部分：
-- `canon` = `asc → seen → gather`：去重、升序（`∪` 行的后半）。不再每行最后都接它（2026-12-13 owner 决定 J）：一张 `Tab` 有无重复、
-  是否有序都表示同一个关系，所以只在两处跑 `canon`：读有序输入的 kernel 之前（`seen`、二分、`Λ` 的格、`=`）、下面明写了
-  `canon` 的行；程序的结果也不 canon，要有序或去重由程序自己写 `asc`/`distinct`/`canon`（owner 决定，同日，同 q）。
-  这两处若调用处已有 `Tab.Canonical` 证明（上文 `…Of` 形式），也跳过。key 不变或保序单射的行（投影、
-  `where`、逐点运算、`inl` `outl`、`cons`）输入 canonical 则输出 canonical；`cat`、`conv` 不是（`([1],[2,0]) < ([1,2],[])` 得
-  `[1,2,0] > [1,2]`，`([1],[2])` 与 `([1,2],[])` 都得 `[1,2]`），其后读有序输入的 kernel 前仍 canon，由定理给出，不跑 `canon`。理由：十亿行的 tick 表上一次
-  恒等的 `canon` 是秒级，q 除了 `asc`/`distinct`/`group` 从不排序。
+- `canon` = `asc → seen → gather`：去重、升序（`∪` 行的后半）。从不隐式插入（2026-12-13 owner 决定 J 与 P）：语义仍是集合，一张 `Tab` 有无重复、
+  是否有序都表示同一个关系；去重与排序只在程序明写 `asc`/`distinct`/`canon` 处发生，程序的结果也不 canon（同 q）。
+  需要无重复或有序输入之处——折叠与聚合（`sum` `count` `avg`）、`=`、`Λ` 的格、读有序输入的 kernel（`seen`、二分）、
+  `μ` 的步骤结果（`mergeDiff` 读它；步骤自己证明或明写 `distinct`）——调用处必须持有 `Tab.Canonical` 证明（上文 `…Of`
+  形式）：来自明写的 `asc`/`distinct`/`canon`，或来自保持它的定理；没有则 `rel_program` 不 elaborate，报错指出位置并
+  提示 `distinct`。保持它的行：key 不变或保序单射（投影、`where`、逐点运算、`inl` `outl`、`cons`）；`cat`、`conv` 不保持
+  （`([1],[2,0]) < ([1,2],[])` 得 `[1,2,0] > [1,2]`，`([1],[2])` 与 `([1,2],[])` 都得 `[1,2]`）。理由：十亿行的 tick 表上
+  一次恒等的 `canon` 是秒级；q 除 `asc`/`distinct`/`group` 从不排序，q 的 `u#` 是运行时检查，这里是编译期证明。
 - 格界 `[s, e)`：`scan`（逐行 `max`/`min`）把 `lo` `hi` 夹到 payload `[0, m)`，宽 `e − s` 不为负。
 - EXPAND(`w`)：`scan`（前缀和定各组起点）→ `scatter(max)` 组号到起点 → `scan(max)` 向后填 → `gather`；
   得每个输出行的组 `G` 与组内偏移 `u`（`≫` 行的「组内展开」）。
