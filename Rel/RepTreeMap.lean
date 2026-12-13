@@ -39,9 +39,8 @@ theorem id_of_strictMono {m : Nat} {h : Nat → Nat} (hm : ∀ i, i < m → h i 
 (as `Tab.canon_lt` for `canon`). -/
 theorem Vals.nub_lt {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Vals A m} (h : Vals.nub x = .ok r)
     (hx : Vals.WF x) (j j' : Fin r.1.toNat) (hjj : j.1 < j'.1) : A.lt (ValsB.row r.2 j) (ValsB.row r.2 j') := by
-  obtain ⟨es, vs, p, -, -, -, -, -, hes, ha, -⟩ := Vals.nub_ok h
+  obtain ⟨es, cs, -, -, -, hes, hcs, -⟩ := Vals.nub_ok h
   obtain ⟨sel, hrow, hsel⟩ := Vals.nub_sorted h hes
-  obtain ⟨cs, hcs, -⟩ := kasc_ok ha
   obtain ⟨hl, hne⟩ := hsel j j' hjj
   rw [hrow j, hrow j']
   exact ValsB.lt_of_codes x (fun _ => True) hx hes hcs (sel j) (sel j') trivial trivial (lexLe_lt _ hl hne)

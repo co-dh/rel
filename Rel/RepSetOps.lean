@@ -364,8 +364,7 @@ theorem canon_codes {k v : Obj} {R r : Tab k v} (h : R.canon = .ok r) :
   simp only [Tab.canon, Functor.map, Except.map] at h
   split at h; · cases h
   rename_i y hy
-  obtain ⟨es, vs, p, -, -, -, -, -, hes, hasc, -⟩ := Vals.nub_ok hy
-  obtain ⟨cs, hcs, -⟩ := kasc_ok hasc
+  obtain ⟨es, cs, -, -, -, hes, hcs, -⟩ := Vals.nub_ok hy
   exact ⟨es, cs, hes, hcs⟩
 
 
@@ -1249,8 +1248,16 @@ theorem unionDiff_ok {R S V U : Tab k v} (h : R.unionDiff S = .ok (V, U)) : R.un
   obtain ⟨rfl, rfl⟩ := h
   dsimp only at *
   refine ⟨?_, ?_⟩
-  · simp only [Tab.union, (tagged_ok hCt).1, Tab.canon, Vals.nub, bind, Except.bind, hlt, ↓reduceIte, pure, Except.pure, hes, hvp, hr,
-      hiu, hu, Functor.map, Except.map]
+  · -- `Vals.nub`'s guard: where the rows are in order already, its gather is this one (`Vals.kgather_firsts`)
+    cases hks : kseen C.n es with
+    | error e =>
+      simp only [Tab.union, (tagged_ok hCt).1, Tab.canon, Vals.nub, Vals.nubAsc, bind, Except.bind, hlt, ↓reduceIte, pure,
+        Except.pure, hes, hks, hvp, hr, hiu, hu, Functor.map, Except.map]
+    | ok t =>
+      obtain ⟨k', g', f'⟩ := t
+      obtain ⟨rfl, rfl⟩ := Vals.kgather_firsts hes hvp hr hiu hks
+      simp only [Tab.union, (tagged_ok hCt).1, Tab.canon, Vals.nub, bind, Except.bind, hlt, ↓reduceIte, pure, Except.pure,
+        hes, hks, hu, Functor.map, Except.map]
   · simp only [Tab.rdiff, Tab.select, hCt, hes, hvp, hr, hts, hsg, hmn, hmx, hkb, hKs, hix1, hix, hd, bind, Except.bind,
       Functor.map, Except.map, hlt, ↓reduceIte, pure, Except.pure]
 

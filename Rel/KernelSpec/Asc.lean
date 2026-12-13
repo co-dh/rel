@@ -106,6 +106,15 @@ theorem _root_.Rel.Except.bind_eq_ok' {ε α β : Type} {e : Except ε α} {f : 
     e.bind f = .ok b ↔ ∃ a, e = .ok a ∧ f a = .ok b := by
   cases e <;> simp [Except.bind]
 
+/-- `mapM` answers where `f` answers on every element. -/
+theorem _root_.Rel.mapM_ok_of {α β ε : Type} {f : α → Except ε β} :
+    ∀ {l : List α}, (∀ a ∈ l, ∃ b, f a = .ok b) → ∃ r, l.mapM f = .ok r
+  | [], _ => ⟨[], rfl⟩
+  | a :: l, h => by
+    obtain ⟨b, hb⟩ := h a List.mem_cons_self
+    obtain ⟨r, hr⟩ := mapM_ok_of (l := l) fun a ha => h a (List.mem_cons_of_mem _ ha)
+    exact ⟨b :: r, by simp [List.mapM_cons, hb, hr, bind, Except.bind, pure, Except.pure]⟩
+
 theorem mapM_ok {α β ε : Type} {f : α → Except ε β} :
     ∀ {l : List α} {r : List β}, l.mapM f = .ok r →
       r.length = l.length ∧ ∀ (i : Nat) a b, l[i]? = some a → r[i]? = some b → f a = .ok b
