@@ -16,7 +16,7 @@ use crate::blocks::Blocks;
 use crate::c::{map_at, Runner};
 use crate::coc::Coc;
 use crate::enc::Producer;
-use crate::key::SK_I64;
+use crate::key::{SK_I64, SK_U64};
 use crate::{kwin, pod, sort};
 
 /// `Rel.Kernel.ordCode` (Rel/Kernel/Asc.lean): the unsigned code of the `w`-byte word `v`, one to one on that word. A
@@ -30,7 +30,7 @@ pub fn ord_key(w: usize, float: bool, signed: bool, v: u64) -> u64 {
 }
 
 /// `Kernel.ascOrd` at the `QAtomicType` constructor index `t` (Rel/Kernel/Value.lean's order): `ordCode`'s width, float
-/// and signed flags at `orderKind t`; `sym` (9) is its id at `i64`, `None` at `general` (12).
+/// and signed flags at `orderKind t`; `sym` (9) is its id at `i64`, `None` at `general` (12), `nat` (13) unsigned at 8 bytes.
 pub fn order(t: u8) -> Option<(usize, bool, bool)> {
     match t {
         0 | 1 | 7 => Some((1, false, false)),
@@ -40,6 +40,7 @@ pub fn order(t: u8) -> Option<(usize, bool, bool)> {
         4 | 9 | 11 => Some((8, false, true)),
         5 => Some((4, true, false)),
         6 => Some((8, true, false)),
+        13 => Some((8, false, false)),
         _ => None,
     }
 }
@@ -53,17 +54,20 @@ pub fn pos_rows(m: usize) -> Result<(), String> {
 /// One key column of `kasc`: the encoded column, its type's `order`, and the least and greatest word as its block
 /// metadata bounds them (`kwin::range`, no residual read).
 #[derive(Clone, Copy)]
-pub struct Key<'a> { pub c: Coc<'a>, w: usize, float: bool, signed: bool, lo: i64, hi: i64 }
+pub struct Key<'a> { pub c: Coc<'a>, w: usize, float: bool, signed: bool, lo: i64, hi: i64, pub kind: u8 }
 impl<'a> Key<'a> {
     pub fn new(c: Coc<'a>, (w, float, signed): (usize, bool, bool)) -> Self {
-        let (mn, mx) = kwin::range(SK_I64, &c);
-        Key { c, w, float, signed, lo: (mn ^ 1 << 63) as i64, hi: (mx ^ 1 << 63) as i64 }
+        // an unsigned 8-byte word is its own code, so its column is sorted at `SK_U64`, every other at `SK_I64`
+        let kind = if w == 8 && !float && !signed { SK_U64 } else { SK_I64 };
+        let ((mn, mx), flip) = (kwin::range(kind, &c), kwin::key_flip(kind));
+        Key { c, w, float, signed, lo: (mn ^ flip) as i64, hi: (mx ^ flip) as i64, kind }
     }
     pub(crate) fn code(&self, v: u64) -> u64 { ord_key(self.w, self.float, self.signed, v) }
     /// Every word lies where `ord_key` is `v + s` for one `s`: the type's signed range (`s` its sign bit), its unsigned
     /// range (`s = 0`), or for a float every word with the sign bit clear, `+0.0 ..= +NaN` (`s` the sign bit, which
     /// `ord_key` sets there). There the column's own order is its code order.
     fn linear(&self) -> bool {
+        if self.kind == SK_U64 { return true }
         let top = 1i128 << (8 * self.w - 1);
         let (a, b) = if self.float { (0, top - 1) } else if self.signed { (-top, top - 1) } else { (0, 2 * top - 1) };
         a <= self.lo as i128 && self.hi as i128 <= b
@@ -134,15 +138,15 @@ pub fn permuted(c: &Ix, p: Option<&[i64]>, m: usize, nb: Option<&[u8]>) -> Resul
     }
 }
 
-/// The word of a raw key: the grade sorts the words as `SK_I64` keys, `word ^ 2^63`, whatever the column's type.
-fn word(key: u64) -> i64 { (key ^ 1 << 63) as i64 }
+/// The word of a raw key at `kind` (`Key::kind`): `word ^ 2^63` at `SK_I64`, the word at `SK_U64`.
+fn word(kind: u8, key: u64) -> i64 { (key ^ kwin::key_flip(kind)) as i64 }
 /// The writer's span of block `b` over `n` rows.
 fn span(n: usize, b: usize) -> (usize, usize) { crate::blocks::Grid { n, lg: crate::DEFAULT_LG }.span(b) }
 
 /// The sorted key column off the radix's records, no gather: a record's distance above `mn` is its key.
-struct RecordKeys<'a> { w: &'a [u64], ixb: u32, mn: u64 }
+struct RecordKeys<'a> { w: &'a [u64], ixb: u32, mn: u64, kind: u8 }
 impl RecordKeys<'_> {
-    fn word(&self, w: u64) -> i64 { word((w >> self.ixb).wrapping_add(self.mn)) }
+    fn word(&self, w: u64) -> i64 { word(self.kind, (w >> self.ixb).wrapping_add(self.mn)) }
 }
 impl Producer for RecordKeys<'_> {
     fn block<'s>(&'s self, _: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
@@ -157,7 +161,7 @@ impl Producer for RecordKeys<'_> {
 }
 
 /// The sorted key column off the counting sort's histogram: `n` rows, bucket `v` ending before row `ends[v]`.
-struct CountKeys<'a> { ends: &'a [u64], mn: u64, n: usize }
+struct CountKeys<'a> { ends: &'a [u64], mn: u64, n: usize, kind: u8 }
 impl CountKeys<'_> {
     /// The bucket row `i` lies in (`i < n`, the last end).
     fn bucket(&self, i: usize) -> usize { self.ends.partition_point(|&e| e <= i as u64) }
@@ -168,7 +172,7 @@ impl Producer for CountKeys<'_> {
             let (mut v, mut at) = (self.bucket(i0), 0);
             while at < o.len() {
                 let end = (self.ends[v] as usize - i0).min(o.len());
-                o[at..end].fill(word(self.mn + v as u64));
+                o[at..end].fill(word(self.kind, self.mn + v as u64));
                 (v, at) = (v + 1, end);
             }
         }, lo, nb, w, buf)
@@ -176,7 +180,7 @@ impl Producer for CountKeys<'_> {
     fn konst(&self, b: usize) -> Option<i64> {
         let (lo, nb) = span(self.n, b);
         let v = self.bucket(lo);
-        (self.ends[v] >= (lo + nb) as u64).then(|| word(self.mn + v as u64))
+        (self.ends[v] >= (lo + nb) as u64).then(|| word(self.kind, self.mn + v as u64))
     }
 }
 
@@ -193,26 +197,26 @@ pub fn answers(run: Runner, ks: &[Col], cs: &[Ix], m: usize) -> Result<(Vec<crat
         [Col::Atom(k)] if k.linear() => if !sorted(run, &[*k], m)? {
             // zeroed pages, untouched where the records are the grade
             let mut o = pod::zeros::<i64>("asc", "a grade", m)?;
-            keyed = sort::order_keyed(run, SK_I64, false, false, &k.c, &mut o, true)?;
-            if !matches!(keyed, Some(Keyed::Records { .. })) { p = Some(o) }
+            keyed = sort::order_keyed(run, k.kind, false, false, &k.c, &mut o, true)?.map(|r| (r, k.kind));
+            if !matches!(keyed, Some((Keyed::Records { .. }, _))) { p = Some(o) }
         },
         ks => p = grade_cols(run, ks, m)?,
     }
     let row = |w: u64, ixb: u32| (w & ((1 << ixb) - 1)) as i64;
     // a column carried beside the key reads the grade as words
-    if let Some(Keyed::Records { w, ixb, .. }) = &keyed && cs.len() > 1 { p = Some(pod::collect_of("asc", "a grade", m, w.iter().map(|&w| row(w, *ixb)))?) }
+    if let Some((Keyed::Records { w, ixb, .. }, _)) = &keyed && cs.len() > 1 { p = Some(pod::collect_of("asc", "a grade", m, w.iter().map(|&w| row(w, *ixb)))?) }
     let mut vs = pod::collect_of("asc", "the sorted columns", cs.len(), core::iter::empty())?;
     for (i, (c, k)) in cs.iter().zip(ks).enumerate().rev() {
         let sink = || Sink::new(m, 8).map(Sink::enc);
         vs.push(match &keyed {
-            Some(Keyed::Records { w, ixb, mn }) if i == 0 => sink()?.answer(&RecordKeys { w, ixb: *ixb, mn: *mn })?,
-            Some(Keyed::Counts { ends, mn }) if i == 0 => sink()?.answer(&CountKeys { ends, mn: *mn, n: m })?,
+            Some((Keyed::Records { w, ixb, mn }, kind)) if i == 0 => sink()?.answer(&RecordKeys { w, ixb: *ixb, mn: *mn, kind: *kind })?,
+            Some((Keyed::Counts { ends, mn }, kind)) if i == 0 => sink()?.answer(&CountKeys { ends, mn: *mn, n: m, kind: *kind })?,
             _ => permuted(c, p.as_deref(), m, match k { Col::Nul(_, b) => Some(&b[..]), _ => None })?,
         });
     }
     vs.reverse();
     let perm = match &keyed {
-        Some(Keyed::Records { w, ixb, .. }) => Sink::new(m, 8)?.enc().answer(&|o: &mut [i64], i0: usize| for (o, &w) in o.iter_mut().zip(&w[i0..]) { *o = row(w, *ixb) })?,
+        Some((Keyed::Records { w, ixb, .. }, _)) => Sink::new(m, 8)?.enc().answer(&|o: &mut [i64], i0: usize| for (o, &w) in o.iter_mut().zip(&w[i0..]) { *o = row(w, *ixb) })?,
         _ => permuted(&Ix::Pos, p.as_deref(), m, None)?,
     };
     Ok((vs, perm))
@@ -401,7 +405,7 @@ pub fn sorted(run: Runner, ks: &[Key], m: usize) -> Result<bool, String> {
     let Some(k0) = ks.first() else { return Ok(true) };
     if m < 2 { return Ok(true) }
     if k0.linear() {
-        if !sort::ascending_enc(run, SK_I64, false, false, &k0.c)? { return Ok(false) }
+        if !sort::ascending_enc(run, k0.kind, false, false, &k0.c)? { return Ok(false) }
         if ks.len() == 1 { return Ok(true) }
     }
     let (blk, nk) = (Blocks::from(k0.c).g.blk(), ks.len());
@@ -460,7 +464,7 @@ pub fn grade(run: Runner, ks: &[Key], m: usize) -> Result<Option<Vec<i64>>, Stri
     for g in groups(ks).into_iter().rev() {
         let mut o = pod::zeros::<i64>("asc", "a grade", m)?;
         match (&p, &ks[g.clone()]) {
-            (None, [k]) if k.linear() => sort::order_enc(run, SK_I64, false, false, &k.c, &mut o)?,
+            (None, [k]) if k.linear() => sort::order_enc(run, k.kind, false, false, &k.c, &mut o)?,
             (_, ks) => { let (c, mn, mx) = mixed(run, ks, m, p.as_deref())?; sort::grade_keys(run, &c, false, mn, mx, &mut o)? }
         }
         p = Some(match p { None => o, Some(p) => gather(run, "a grade", m, |i| p[o[i] as usize])? });
@@ -568,6 +572,28 @@ mod tests {
             }
             let c = els[0].len();
             T { m, c, ix: (0..m).map(|_| (xs(s) % n as u64) as i64).collect(), lo, hi, els, atoms: Vec::new() }
+        }
+    }
+
+    /// `SK_U64` over words on both sides of `2^63` in one block and across blocks: the order is the unsigned one where
+    /// `SK_I64` puts every word past `2^63` first (the writer's metadata is signed, `kwin::key_ends`).
+    #[test] fn u64_order_spans_the_sign_bit() {
+        let (mut s, n) = (0x9e37_79b9_7f4a_7c15u64, 5_000usize);
+        for shape in 0..3 {
+            let mut x: Vec<u64> = (0..n).map(|_| xs(&mut s) >> (xs(&mut s) % 3)).collect();
+            if shape > 0 { x.sort() }
+            if shape == 2 { x.reverse() }
+            let o = Sink::new(n, 8).and_then(|k| k.answer_nul(&Blocks::dense(pod::bytes(&x), 8), &[])).expect("test: Sink");
+            let e: [Vec<u8>; 2] = [0, 1].map(|i| o.borrow().field(i).bytes().to_vec());
+            let c = col(&e, n);
+            assert_eq!(sort::ascending_enc(crate::c::pool(), SK_U64, false, false, &c), Ok(shape == 1), "ascending_enc shape {shape}");
+            let (mn, mx) = crate::kwin::range(SK_U64, &c);
+            assert!(x.iter().all(|&v| mn <= v && v <= mx), "range shape {shape}");
+            let mut want: Vec<i64> = (0..n as i64).collect();
+            want.sort_by_key(|&i| x[i as usize]);
+            let mut g = vec![0i64; n];
+            sort::order_enc(crate::c::pool(), SK_U64, false, false, &c, &mut g).expect("order_enc");
+            assert_eq!(g, want, "order_enc shape {shape}");
         }
     }
 
