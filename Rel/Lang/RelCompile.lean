@@ -1,7 +1,9 @@
 import Rel.Run.Lang.Embed
 import Rel.Lang.Hom
+-- the den certificates `Embed.define` writes cite its lemmas (`Tm.shareOK_iff`)
+import Rel.Lang.GenSound
 
-/-! `#rel_compile n`: the module's `@[rel]` declarations read as the Rel program `n` and run by the pipeline a
+/-! `#rel_compile n`: the declarations of a `rel_module` read as the Rel program `n` and run by the pipeline a
     `rel_program` runs (`Embed.define`: Expand, TmGen, the den proofs), one share table for the whole program
     (`doc/rel-lean-subset.zh.typ`, run path, option V). Written once, at the end of a program module. -/
 
@@ -13,20 +15,27 @@ def short : Name → String
   | .str _ s => s
   | n => n.toString
 
-/-- The program's own declarations: the `@[rel]` entries of this module, laws excluded, in declaration order. -/
-def own (env : Environment) : List Name :=
-  ((relExt.getEntries env).filterMap fun (c, law) => if law then none else some c).reverse
+/-- The program's own declarations: those of this `rel_module` before `stx`, in source order, without what Lean adds
+    (`declsIn`), instances and the programs an earlier `#rel_compile` made (their registry entry). -/
+def own (stx : Syntax) : CommandElabM (List Name) := do
+  let env ← getEnv
+  unless (relModExt.getState env).contains env.mainModule do
+    throwErrorAt stx "#rel_compile: {env.mainModule} is no `rel_module`; its program is the module's own declarations"
+  let progs := (Expand.relRegistry.getState env).progs
+  return ((← declsIn ⟨0, stx.getPos?.getD 0⟩).toList.map (·.1)).filter fun c =>
+    !isInstanceCore env c && !progs.any (·.1 == c)
 
 /-- What the own declarations say of the objects beyond their `Obj` value: `uni` each universe `lo…hi`
     (object, the def `U : X ⟶ X := range lo hi`, `lo`, `hi`), `elems` each element (object, the def `a : X.El`). -/
 structure Parts where
+  own : List Name
   uni : List (Name × Name × Int × Int) := []
   elems : List (Name × Name) := []
 
-/-- The universes and elements among the own declarations (`own`), read off their types. -/
-def parts : MetaM Parts := do
-  let mut ps : Parts := {}
-  for c in own (← getEnv) do
+/-- The universes and elements among the own declarations `own`, read off their types. -/
+def parts (own : List Name) : MetaM Parts := do
+  let mut ps : Parts := { own }
+  for c in own do
     let .defnInfo i ← getConstInfo c | continue
     match i.type.consumeMData.getAppFnArgs with
     | (``Rel.Prog.Hom, #[a, b]) =>
@@ -60,7 +69,7 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
   | (``Rel.Obj.sum, #[a, b]) | (``HAdd.hAdd, #[_, _, _, _, a, b]) => return .sum (← go a) (← go b)
   | (``Rel.Obj.one, #[]) => return .name {} "1"
   | (c, as) =>
-    unless (relKind? (← getEnv) c).isSome do throwError "#rel_compile: `{d}`: no Rel object reads {e}"
+    unless isRel (← getEnv) c do throwError "#rel_compile: `{d}`: no Rel object reads {e}"
     let as ← (← explicit e.getAppFn as).mapM go
     return if as.isEmpty then .name {} (short c) else .app {} (short c) as
 
@@ -175,12 +184,10 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``Rel.Prog.«at», #[_, i]) => return .op {} (.index (← natLit d i)) [] []
   | (c, as) =>
     let rs ← (← explicit e.getAppFn as).mapM go
-    let env ← getEnv
-    if relKind? env c == some false && (own env).contains c then
-      return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
-    -- a base law's or an imported `@[rel]` definition's Rel word is its own name's last component
-    if (relKind? env c).isSome then return word (short c) rs
-    throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` carries no `@[rel]`"
+    if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
+    -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
+    if isRel (← getEnv) c then return word (short c) rs
+    throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
 
 /-- The declaration `d` as the program states it: an object (a value of `Obj`, after its object parameters) or a
     relation, its object variables the `Obj` binders and its parameters the explicit relation binders. -/
@@ -227,24 +234,21 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
     return some (.defn {} (short d) params (.rel (← rel pt d (vars ++ names) body)) (some (← hom t)))
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 
-/-- The module's program: each own declaration in order (`own`). -/
-def program : MetaM Program := do
-  let ps ← parts
-  (own (← getEnv)).filterMapM (decl ps)
+/-- The module's program: each own declaration in order. -/
+def program (own : List Name) : MetaM Program := do
+  let ps ← parts own
+  own.filterMapM (decl ps)
 
-/-- `#rel_compile n`: the program `n` of this module's `@[rel]` declarations, run as `rel_program n` runs, in the
+/-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it, run as `rel_program n` runs, in the
     current namespace and `open`s, the programs they open read. -/
 syntax (name := relCompile) "#rel_compile " ident : command
 
 @[command_elab relCompile] def elabRelCompile : CommandElab := fun stx => do
-  let prog ← liftTermElabM program
+  let prog ← liftTermElabM (program (← own stx))
   let reg := Expand.relRegistry.getState (← getEnv)
   let opened := (← getOpenDecls).filterMap fun
     | .simple p _ => if reg.progs.any (·.1 == p) then some p else none
     | _ => none
   Embed.define stx stx[1] prog [] (more := opened)
-  -- the program constant is a declaration of the program module (`progLinter`), registered as a law so that `own`
-  -- does not read the generated program back as a definition of the next `#rel_compile`
-  modifyEnv (relExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId, true))
 
 end Rel.Lang.Compile

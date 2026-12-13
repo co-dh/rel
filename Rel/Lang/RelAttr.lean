@@ -47,7 +47,8 @@ def isRel (env : Environment) (n : Name) : Bool :=
   let m := ((env.getModuleIdxFor? n).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
   (relKind? env n).isSome || (relModExt.getState env).contains m
 
-/-- The declarations of the current module a source range holds, auxiliary ones left out. -/
+/-- The declarations of the current module a source range holds, in source order, auxiliary ones left out: internal
+    names (matchers, `_proof`), constructors and recursors, and what has no source range (equation lemmas). -/
 def declsIn (rng : Lean.Syntax.Range) : CommandElabM (Array (Name × ConstantInfo)) := do
   let fm ← getFileMap
   let mut out := #[]
@@ -55,8 +56,10 @@ def declsIn (rng : Lean.Syntax.Range) : CommandElabM (Array (Name × ConstantInf
     if c.isInternalDetail then continue
     if info matches .ctorInfo _ | .recInfo _ then continue
     let some dr ← findDeclarationRanges? c | continue
-    if rng.contains (fm.ofPosition dr.range.pos) then out := out.push (c, info)
-  return out
+    let p := fm.ofPosition dr.range.pos
+    if rng.contains p then out := out.push (p.byteIdx, c, info)
+  -- `map₂` is a hash map: its order is no source order
+  return (out.qsort (·.1 < ·.1)).map (·.2)
 
 /-- `rel_module`: this module is a Rel program, wherever it lives; every declaration after it is Rel, unmarked, and
     checked by `progLinter`. It precedes every declaration, since one before it would go unchecked. -/
@@ -201,6 +204,8 @@ def progLinter : Linter where
     let mut thms : Array Name := #[]
     for (c, info) in decls do
       if marked then
+        -- the program `#rel_compile` made is admitted by its registry entry; a `rel_program` written here is not
+        if stx.isOfKind `Rel.Lang.Compile.relCompile && (Expand.relRegistry.getState env).progs.any (·.1 == c) then continue
         if let some m ← liftTermElabM (vocabError? c fun n => rel n || coreVocab.contains n) then logErrorAt stx m
         if info matches .thmInfo _ then thms := thms.push c
         continue
