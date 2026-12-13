@@ -55,6 +55,22 @@ def encN (xs : List UInt64) (ns : List Nat) (step : UInt64 := 1) : List UInt8 ×
   let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) step)
   (r.1.data.toList, r.2.data.toList)
 
+/-- `xs` at 8 bytes as a `nat` column (`Coc.encode`'s unsigned order, the forbidden word `2^64 - 1`), rows `ns` null. -/
+def encU (xs : List UInt64) (ns : List Nat := []) : List UInt8 × List UInt8 :=
+  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat) 1 true (-1))
+  (r.1.data.toList, r.2.data.toList)
+
+-- nat words 2^63 - 1 and 2^63 are neighbours unsigned: width 1 (64 signed); the sum skips 2^63, `sumNul 8`
+def natPair : List UInt8 × List UInt8 :=
+  (md 0x7fffffffffffffff 0x8000000000000000 0x7fffffffffffffff 2 1, [2] ++ List.replicate 127 0)
+example : encU [0x7fffffffffffffff, 0x8000000000000000] = natPair := by decide +kernel
+#guard encU [0x7fffffffffffffff, 0x8000000000000000] == natPair
+
+-- nullable nat whose least value is 0: base 2^64 - 1, residuals 1 6 0 at width 3, flagged
+def natNul : List UInt8 × List UInt8 := (md 0xffffffffffffffff 5 5 3 131, [49] ++ List.replicate 383 0)
+example : encU [0, 5, 9] [2] = natNul := by decide +kernel
+#guard encU [0, 5, 9] [2] == natNul
+
 -- step 3, words congruent mod 3: residuals 1 0 2 0 at width 2 (a lane width)
 example : enc [11, 8, 14, 8] 3 = (md 8 14 41 4 2 3, [33] ++ List.replicate 255 0) := by decide +kernel
 #guard enc [11, 8, 14, 8] 3 == (md 8 14 41 4 2 3, [33] ++ List.replicate 255 0)

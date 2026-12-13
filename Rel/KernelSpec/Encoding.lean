@@ -459,6 +459,12 @@ theorem frame_add_residual (f k : Int64) (step : UInt64) (h : f.toInt ≤ k.toIn
     rw [UInt64.toNat_mul, UInt64.toNat_div, Nat.mul_div_cancel' hd', Nat.mod_eq_of_lt (UInt64.toNat_lt _)]
   rw [e, Int64.toUInt64_sub, UInt64.add_comm, UInt64.sub_add_cancel]
 
+/-- `least` in the signed order is `min`: the order every non-`nat` column is written in. -/
+@[simp] theorem least_false : Kernel.Coc.least false = min := rfl
+
+/-- `most` in the signed order is `max`. -/
+@[simp] theorem most_false : Kernel.Coc.most false = max := rfl
+
 /-- Element `i` of a block, against that block's extremes and residual width. -/
 theorem blockOf_bounds (B : Nat) (step : UInt64) (w n b : Nat) (x : ByteArray) (i : Nat)
     (h1 : b * B ≤ i) (h2 : i < b * B + B) (h3 : i < n) :
@@ -467,7 +473,7 @@ theorem blockOf_bounds (B : Nat) (step : UInt64) (w n b : Nat) (x : ByteArray) (
       2 ^ (Kernel.Coc.blockOf B step w n b x).2.2.2 ∧
     (Kernel.Coc.blockOf B step w n b x).2.2.2 ≤ 64 := by
   unfold Kernel.Coc.blockOf
-  simp only [← Array.foldl_toList]
+  simp only [← Array.foldl_toList, least_false, most_false]
   have hm : Kernel.Coc.keyAt w x i ∈ ((Array.range (min (b * B + B) n - b * B)).map
       fun j => Kernel.Coc.keyAt w x (b * B + j)).toList := by
     simp only [Array.toList_map, Array.toList_range, List.mem_map, List.mem_range]
@@ -690,7 +696,7 @@ theorem planBlock_nul (lg : Nat) (step : UInt64) (w n : Nat) (x nul : ByteArray)
     simp only [Kernel.Coc.planBlock, h, ↓reduceIte]
   rw [e]; dsimp only
   refine ⟨rfl, ?_⟩
-  simp only [Kernel.Coc.nulBlock]
+  simp only [Kernel.Coc.nulBlock, least_false, most_false]
   generalize hks : (((Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).filter fun j =>
       !Column.bitAt nul (b * 2 ^ lg + j)).map (fun j => Kernel.Coc.keyAt w x (b * 2 ^ lg + j))).filter
       (· != Int64.minValue) = ks
@@ -801,7 +807,9 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
   have hfb : ∀ c, (Kernel.Coc.planBlock lg step w n x nul c).2.2.2.1 =
       (Kernel.Coc.planBlock lg step w n x nul c).1 :=
     fun c => by unfold Kernel.Coc.planBlock; dsimp only; split <;> rfl
-  generalize Kernel.Coc.planBlock lg step w n x nul = blk at hpp hpn hpy hfb ⊢
+  generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk
+  have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
+  simp only [e] at hpp hpn hpy hfb
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by
@@ -930,7 +938,9 @@ theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64)
     have hpb := fun c => planBlock_bounds lg step w n x c
     have hpp := fun c => planBlock_plain lg step w n x nul c
     have hpy := fun c => planBlock_byte lg step w n x nul c
-    generalize Kernel.Coc.planBlock lg step w n x nul = blk at hpp hpy h
+    generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk at h
+    have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
+    simp only [e] at hpp hpy
     generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs at h
     have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
     have hbget : ∀ c (h : c < bs.size), bs[c] = blk c := by

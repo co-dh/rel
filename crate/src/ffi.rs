@@ -272,7 +272,7 @@ const DIRECT_BITS: usize = 4;
 const PROBES: usize = 16;
 /// The writer of one answer column (coc plan §3): its grid and the encoder state its passes fill. Dropped
 /// unfinished (a size test failed), it frees what it allocated.
-pub struct Sink { pub e: CEnc, g: Grid, enc: bool, no_min: Option<String>, fail: AtomicUsize }
+pub struct Sink { pub e: CEnc, g: Grid, enc: bool, no_min: Option<String>, ord: enc::Order, fail: AtomicUsize }
 /// A pass's step: block `b` (elements `lo .. lo + nb`) of the sink `e`, with the worker's block buffer (`16 << lg` bytes).
 pub type Step<'a> = &'a (dyn Fn(*mut CEnc, usize, usize, usize, &mut [u8]) + Sync);
 /// `fail`: the most bytes a worker's buffer asked for and did not get (0: none).
@@ -310,7 +310,7 @@ impl Drop for Sink { fn drop(&mut self) { unsafe { enc_free(&mut self.e) } } }
 impl Sink {
     /// `n` elements of `width` bytes: coc.rs `coc_enc_open`.
     pub fn new(n: usize, width: usize) -> Result<Sink, String> {
-        let mut s = Sink { e: unsafe { core::mem::zeroed() }, g: Grid { n, lg: DEFAULT_LG }, enc: false, no_min: None, fail: AtomicUsize::new(0) };
+        let mut s = Sink { e: unsafe { core::mem::zeroed() }, g: Grid { n, lg: DEFAULT_LG }, enc: false, no_min: None, ord: enc::Order::SIGNED, fail: AtomicUsize::new(0) };
         unsafe { qrs_coc_enc_open(&mut s.e, n, width)? }
         Ok(s)
     }
@@ -335,10 +335,11 @@ impl Sink {
         let no_min = self.no_min.take();
         // the size test stops the pass early, which would leave a block unchecked and answer `None`
         assert!(!shrinks || no_min.is_none(), "qlean Sink: a no_min write ({no_min:?}) with a size test");
-        if !shrinks && nul.is_empty() && self.direct(p, no_min.is_some())? { return Ok(Some(self.finish())) }
+        let o = self.ord;
+        if !shrinks && nul.is_empty() && !o.u && self.direct(p, no_min.is_some())? { return Ok(Some(self.finish())) }
         if self.staged(crate::QLEAN_COST_ARITH, below, &|s, b, lo, nb, buf, st| unsafe {
-            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some());
-            if let (Some(i), Some(what)) = (bad, &no_min) { st.err = Some(format!("{what}: row {i} holds the word 2^63, which a nullable column reads as null")) }
+            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some(), o);
+            if let (Some(i), Some(what)) = (bad, &no_min) { st.err = Some(format!("{what}: row {i} holds the word {}, which a nullable column reads as null", o.word())) }
         })?.is_none() { return Ok(None) }
         Ok(Some(self.finish()))
     }
@@ -379,7 +380,7 @@ impl Sink {
             let (planned, at) = (width_of(known), c.pack.add(*c.off.add(b) as usize));
             // a block of any other width would run into its neighbour's room
             let pack = |whole| (*c.width.add(b) == planned).then(|| (*s).pack_at(b, nb, whole, at));
-            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), pack, || p.block(b, lo, nb, w, buf), nb, w, &[], lo, checked);
+            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), pack, || p.block(b, lo, nb, w, buf), nb, w, &[], lo, checked, enc::Order::SIGNED);
             if bad.is_some() || (*c.base.add(b), *c.maxv.add(b), *c.width.add(b)) != (known.0, known.1, planned) {
                 wrong.fetch_min(b, core::sync::atomic::Ordering::SeqCst);
             }
@@ -458,6 +459,8 @@ impl Sink {
     /// A nullable answer: `write_nul` is `Err`, naming `what` and the first row, where a row not null holds `i64::MIN`,
     /// which the column would read as null. Not with a size test.
     pub fn no_min(mut self, what: &str) -> Sink { self.no_min = Some(what.into()); self }
+    /// The column's order and forbidden word (`enc::Order`, Lean `Coc.encodeAt`'s `u` and `z`); signed by default.
+    pub fn order(mut self, o: enc::Order) -> Sink { self.ord = o; self }
 }
 
 

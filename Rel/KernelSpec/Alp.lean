@@ -35,7 +35,9 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
   have hd := fun b => planBlock_byte lg step w n x nul b
-  generalize Kernel.Coc.planBlock lg step w n x nul = blk at hd ⊢
+  generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk
+  have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
+  simp only [e] at hd
   have hMr := foRMeta_reads lg (Nat.lt_of_le_of_lt hlg.2 (by decide)) (Kernel.Coc.sumNul w) n
     ((Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg))).map fun x =>
       (x.1.toUInt64, x.2.1.toUInt64, x.2.2.1, x.2.2.2.2)) step (fun b h => by
@@ -87,7 +89,9 @@ theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw :
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
   have hd := fun b => planBlock_byte lg step w n x nul b
-  generalize Kernel.Coc.planBlock lg step w n x nul = blk at hd ⊢
+  generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk
+  have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
+  simp only [e] at hd
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
   have hbget : ∀ b (h : b < bs.size), bs[b] = blk b := by

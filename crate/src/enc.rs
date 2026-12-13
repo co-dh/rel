@@ -25,6 +25,21 @@ pub struct EncPack<'a> {
     pub res: &'a mut [u8],
 }
 
+/// A column's order and forbidden word, Lean `Coc.encodeAt`'s `u` and `z`: a `nat` column compares unsigned
+/// (Architecture 6′), and a nullable column holds no non-null `z` (`Enc.NoMin`), which it would read as null.
+#[derive(Clone, Copy, Debug)]
+pub struct Order { pub u: bool, pub z: i64 }
+impl Order {
+    /// Every column but `nat`: signed, the word 2^63 forbidden.
+    pub const SIGNED: Order = Order { u: false, z: i64::MIN };
+    /// `k` where `i64`'s order is the column's: the top bit flipped when unsigned (`x ^ 2^63 = x + 2^63`), its own inverse.
+    pub fn key(self, k: i64) -> i64 { k ^ ((self.u as i64) << 63) }
+    /// Whether `z` lies in `[mn, mx]` in the column's order: a block of those ends may hold it.
+    pub fn holds(self, mn: i64, mx: i64) -> bool { (self.key(mn)..=self.key(mx)).contains(&self.key(self.z)) }
+    /// `z` as an error names it.
+    pub fn word(self) -> alloc::string::String { if self.z == i64::MIN { "2^63".into() } else { alloc::format!("{}", self.z as u64) } }
+}
+
 // ---- A7: coc.rs ----
 /// `COC_NUL` of the element type: `INT16_MIN`, `INT32_MIN`, `INT64_MIN`; `u8` has none, so `INT64_MIN` there never matches.
 pub fn nul<T: Elt>() -> i64 { if size_of::<T>() == 1 { i64::MIN } else { i64::MIN >> (64 - 8 * size_of::<T>()) } }
@@ -57,13 +72,16 @@ pub fn pack_block<T: Elt>(dst: &mut [u8], src: &[T], nb: usize, base: i64, w: u8
     for (o, x) in v.iter_mut().zip(src) { *o = r(x) }
     crate::simd::res_pack(v, w, nb, dst)
 }
-/// The writer's FoR block, Lean `Coc.blockOf`: base the minimum, width the bit length of `max - min`, `bsum` skipping nulls.
-pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize) {
+/// The writer's FoR block, Lean `Coc.blockOf`: base the minimum in `o`'s order, width the bit length of `max - min`, `bsum`
+/// skipping nulls.
+pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize, o: Order) {
     let x = &x[..nb];
     // one pass: the sum skipping nulls is the whole sum less `nul` once a null, in wrapping arithmetic, where a second
     // pass re-read the block
     let z = nul::<T>();
-    let (mn, mx, s, k) = x.iter().fold((x[0].i(), x[0].i(), 0i64, 0i64), |(a, b, s, k), v| { let v = v.i(); (a.min(v), b.max(v), s.wrapping_add(v), k + (v == z) as i64) });
+    // the extremes of the keys `o.key` maps into `i64`'s order, mapped back
+    let (mn, mx, s, k) = x.iter().fold((o.key(x[0].i()), o.key(x[0].i()), 0i64, 0i64), |(a, b, s, k), v| { let v = v.i(); (a.min(o.key(v)), b.max(o.key(v)), s.wrapping_add(v), k + (v == z) as i64) });
+    let (mn, mx) = (o.key(mn), o.key(mx));
     *m.base = mn; *m.maxv = mx; *m.bsum = s.wrapping_sub(z.wrapping_mul(k));
     let span = (mx as u64).wrapping_sub(mn as u64);
     *m.width = crate::bits::width_for(if m.step == 1 { span } else { span / m.step });
@@ -107,9 +125,9 @@ pub fn elts<'b, T: crate::pod::Pod>(x: &'b [u8], what: &str) -> &'b [T] {
     crate::pod::cast::<T>(x).unwrap_or_else(|| panic!("qlean {what}: a block of {} bytes is misaligned for {}-byte elements", x.len(), size_of::<T>()))
 }
 /// coc.rs `coc_enc_for_meta`: the FoR meta step over block `b`'s `nb` elements `x` at `width` bytes each.
-pub fn for_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize) {
-    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize) { encode_meta_blk(m, elts::<T>(x, "coc_enc_for_meta"), nb) }
-    crate::by_width!(int width, go(m, x, nb))
+pub fn for_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, o: Order) {
+    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize, o: Order) { encode_meta_blk(m, elts::<T>(x, "coc_enc_for_meta"), nb, o) }
+    crate::by_width!(int width, go(m, x, nb, o))
 }
 /// coc.rs `coc_enc_for_pack`: the residuals of the block `for_meta` planned.
 pub fn for_pack(p: &mut EncPack, x: &[u8], width: usize) {
@@ -130,43 +148,45 @@ pub fn coc_sumnul(width: usize) -> i64 {
 /// Row `i` of a column is null: bit `i` of the bitmap `nul` (Lean `Column.bitAt`; a bit past `nul` is 0).
 pub fn is_nul(nul: &[u8], i: usize) -> bool { nul.get(i >> 3).is_some_and(|b| b >> (i & 7) & 1 != 0) }
 /// Lean `Coc.nulBlock`, the null branch of the writer's block step `Coc.planBlock`: block `m.b`'s `nb` elements `x`
-/// (rows `lo ..`), some null. Its values are the rows not null less `i64::MIN`, which a checked write (`Sink::no_min`) refuses;
-/// the base is the least value less one (0 with no value), so every residual is at least 1 and the null is residual 0, the
-/// width `width_for(max - base)`, flagged (`coc::NUL_FLAG`). Answers whether a row not null holds `i64::MIN`.
-pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], lo: usize) -> bool {
-    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize, nul: &[u8], lo: usize) -> bool {
+/// (rows `lo ..`), some null. Its values are the rows not null less `o.z`, which a checked write (`Sink::no_min`) refuses;
+/// the base is the least value in `o`'s order less one, wrapping (0 with no value), so every residual is at least 1 and the
+/// null is residual 0, the width `width_for(max - base)`, flagged (`coc::NUL_FLAG`). Answers whether a row not null holds `o.z`.
+pub fn nul_meta(m: &mut EncMeta, x: &[u8], width: usize, nb: usize, nul: &[u8], lo: usize, o: Order) -> bool {
+    fn go<T: Elt>(m: &mut EncMeta, x: &[u8], nb: usize, nul: &[u8], lo: usize, o: Order) -> bool {
         let (mut mn, mut mx, mut s, mut any, mut min) = (0i64, 0i64, 0i64, false, false);
         for (i, v) in elts::<T>(x, "coc_enc_nul_meta")[..nb].iter().enumerate() {
             let k = v.i();
             if is_nul(nul, lo + i) { continue }
-            if k == i64::MIN { min = true; continue }
-            if any { (mn, mx) = (mn.min(k), mx.max(k)) } else { (mn, mx, any) = (k, k, true) }
+            if k == o.z { min = true; continue }
+            let c = o.key(k);
+            if any { (mn, mx) = (mn.min(c), mx.max(c)) } else { (mn, mx, any) = (c, c, true) }
             s = s.wrapping_add(k);
         }
-        let f = if any { mn - 1 } else { 0 };
+        // a nat block whose least value is 0 has the base 2^64 - 1
+        let (f, mx) = if any { (o.key(mn).wrapping_sub(1), o.key(mx)) } else { (0, 0) };
         let d = crate::bits::width_for((mx as u64).wrapping_sub(f as u64) / m.step);
         (*m.base, *m.maxv, *m.bsum, *m.width) = (f, mx, s, d | crate::coc::NUL_FLAG);
         min
     }
-    crate::by_width!(int width, go(m, x, nb, nul, lo))
+    crate::by_width!(int width, go(m, x, nb, nul, lo, o))
 }
-/// The residuals of a block `nul_meta` planned: 0 for a null row and for `i64::MIN`, every other row its key less the
+/// The residuals of a block `nul_meta` planned: 0 for a null row and for `o.z`, every other row its key less the
 /// base, so the null is tested on the block and never decoded.
-pub fn nul_pack(p: &mut EncPack, x: &[u8], width: usize, nul: &[u8], lo: usize) {
-    fn go<T: Elt>(p: &mut EncPack, x: &[u8], nul: &[u8], lo: usize) {
+pub fn nul_pack(p: &mut EncPack, x: &[u8], width: usize, nul: &[u8], lo: usize, o: Order) {
+    fn go<T: Elt>(p: &mut EncPack, x: &[u8], nul: &[u8], lo: usize, ord: Order) {
         let (base, d, nb) = (p.base, p.width & crate::coc::WIDTH_MASK, p.nb);
         // packed from `i64`: the base is below the element type's range where the least value is the type's least
         let mut st = crate::pod::Scr::<i64>::new();
         let y = st.uninit(nb);
         for (i, (o, v)) in y.iter_mut().zip(&elts::<T>(x, "coc_enc_nul_pack")[..nb]).enumerate() {
             let k = v.i();
-            *o = if !is_nul(nul, lo + i) && k != i64::MIN { k } else { base };
+            *o = if !is_nul(nul, lo + i) && k != ord.z { k } else { base };
         }
         // a null's `base` stays `base`: residual 0
         if p.step != 1 { for o in y.iter_mut() { *o = stepped(*o, base, p.step) } }
         if d != 0 { pack_words(p.res, y, nb, base, d) }
     }
-    crate::by_width!(int width, go(p, x, nul, lo))
+    crate::by_width!(int width, go(p, x, nul, lo, o))
 }
 
 // ---- A17: coc.rs ----
@@ -354,18 +374,19 @@ impl ScaledBlock<'_> {
 /// writer's own steps, reading `x`, rows `lo ..` null where `nul` says (Lean `Coc.planBlock`): a block holding a null is
 /// `nul_meta`'s, any other `for_meta`'s.
 ///
-/// With `check`, a block holding `i64::MIN` in a row not null is refused: answers the first such row and packs nothing.
-/// Outside a flagged block the test is the block's base, its minimum in the writer's form, against `i64::MIN`.
+/// With `check`, a block holding `o.z` in a row not null is refused: answers the first such row and packs nothing.
+/// Outside a flagged block the test is the block's ends, in `o`'s order, against `o.z`. Unsigned, only the writer's own steps,
+/// `konst` and `bits` run: `scale`, `shift` and `direct` read ends in the signed order.
 pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: impl FnOnce(bool) -> Option<EncPack<'b>>, x: impl FnOnce() -> &'a [u8],
-                        nb: usize, width: usize, nul: &[u8], lo: usize, check: bool) -> Option<usize> {
+                        nb: usize, width: usize, nul: &[u8], lo: usize, check: bool, o: Order) -> Option<usize> {
     // searched only once the block is suspect, so a clean block is not read again
-    let min_row = |x: &[u8]| elts::<i64>(x, "coc_enc_min_row")[..nb].iter().enumerate().position(|(i, &v)| v == i64::MIN && !is_nul(nul, lo + i)).map(|i| lo + i);
+    let min_row = |x: &[u8]| elts::<i64>(x, "coc_enc_min_row")[..nb].iter().enumerate().position(|(i, &v)| v == o.z && !is_nul(nul, lo + i)).map(|i| lo + i);
     // only the rows `nul` has bits for: a column with no null (`nul` empty) tests no row, where testing each cost a
     // pass over every block of every written column
     let has_nul = (lo..(lo + nb).min(nul.len() * 8)).any(|i| is_nul(nul, i));
     if !has_nul {
         // before `konst`: on a constant block both write the same bytes, and `scale` reads the block's metadata alone
-        if width == 8 && m.step == 1 && let Some(scale) = mv.scale(m.b) {
+        if width == 8 && m.step == 1 && !o.u && let Some(scale) = mv.scale(m.b) {
             #[cfg(test)] SCALED.with(|c| c.set(c.get() + 1));
             scale.write(m, nb, pack);
             return None;
@@ -373,12 +394,12 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
         if let Some(v) = mv.konst(m.b) {
             #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             konst_meta(m, v, nb, width);
-            return (check && *m.base == i64::MIN).then_some(lo);
+            return (check && *m.base == o.z).then_some(lo);
         }
-        if let Some((c, pb, delta)) = mv.shift(m.b).filter(|s| s.0.meta.step == m.step) {
+        if let Some((c, pb, delta)) = mv.shift(m.b).filter(|s| s.0.meta.step == m.step && !o.u) {
             #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             move_meta(m, &c, pb, nb, delta);
-            if check && *m.base == i64::MIN && let Some(i) = min_row(x()) { return Some(i) }
+            if check && o.holds(*m.base, *m.maxv) && let Some(i) = min_row(x()) { return Some(i) }
             if let Some(mut k) = pack(true) { move_pack(&mut k, &c, pb) }
             return None;
         }
@@ -393,12 +414,12 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
     }
     let x = x();
     if has_nul {
-        if nul_meta(m, x, width, nb, nul, lo) && check { return min_row(x) }
-        if let Some(mut k) = pack(false) { nul_pack(&mut k, x, width, nul, lo) }
+        if nul_meta(m, x, width, nb, nul, lo, o) && check { return min_row(x) }
+        if let Some(mut k) = pack(false) { nul_pack(&mut k, x, width, nul, lo, o) }
         return None;
     }
-    for_meta(m, x, width, nb);
-    if check && *m.base == i64::MIN { return min_row(x) }
+    for_meta(m, x, width, nb, o);
+    if check && o.holds(*m.base, *m.maxv) && let Some(i) = min_row(x) { return Some(i) }
     if let Some(mut k) = pack(false) { for_pack(&mut k, x, width) }
     None
 }
@@ -423,11 +444,26 @@ mod a17_tests {
         let (mut base, mut maxv, mut width_, mut bsum) = (0, 0, 0, 0);
         let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum, step: 1 };
         match width {
-            2 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i16).collect::<Vec<_>>(), v.len()),
-            4 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i32).collect::<Vec<_>>(), v.len()),
-            _ => encode_meta_blk(&mut m, v, v.len()),
+            2 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i16).collect::<Vec<_>>(), v.len(), Order::SIGNED),
+            4 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i32).collect::<Vec<_>>(), v.len(), Order::SIGNED),
+            _ => encode_meta_blk(&mut m, v, v.len(), Order::SIGNED),
         }
         (base, maxv, bsum, width_)
+    }
+    #[test] fn blk_meta_unsigned() {
+        let nat = Order { u: true, z: -1 };
+        let (mut base, mut maxv, mut width_, mut bsum) = (0, 0, 0, 0);
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum, step: 1 };
+        // the nat words 2^63 - 1 and 2^63 are neighbours unsigned: width 1, where signed they span 64 bits
+        encode_meta_blk(&mut m, &[i64::MAX, i64::MIN], 2, nat);
+        assert_eq!((*m.base, *m.maxv, *m.width), (i64::MAX, i64::MIN, 1));
+        // nullable, least value 0: the base wraps to 2^64 - 1, residuals 1 and 6 at width 3, flagged
+        assert!(!nul_meta(&mut m, crate::pod::bytes(&[0i64, 5, 9]), 8, 3, &[0b100], 0, nat));
+        assert_eq!((*m.base, *m.maxv, *m.bsum, *m.width), (-1, 5, 5, 3 | crate::coc::NUL_FLAG));
+        // the forbidden word 2^64 - 1 in a row not null is reported; 2^63 is a value
+        assert!(nul_meta(&mut m, crate::pod::bytes(&[-1i64, 5, 9]), 8, 3, &[0b100], 0, nat));
+        assert!(!nul_meta(&mut m, crate::pod::bytes(&[i64::MIN, 5, 9]), 8, 3, &[0b100], 0, nat));
+        assert_eq!((*m.base, *m.maxv), (4, i64::MIN));
     }
     #[test] fn blk_meta_at_each_width() {
         let u = [i16::MIN as i64, 3, 9, -2];
@@ -494,14 +530,14 @@ mod a7_tests {
         let x: [i64; 1000] = core::array::from_fn(|i| if i < 24 { 0 } else { 100000 + (i & 255) as i64 });
         let (mut base, mut maxv, mut width, mut bsum) = (7, 0, 0, 0);
         let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
-        encode_meta_blk(&mut m, &x, 1000);
+        encode_meta_blk(&mut m, &x, 1000, Order::SIGNED);
         assert_eq!((base, width), (0, 17));
     }
     #[test] fn encode_meta_blk_nulls() {
         let x: [i16; 4] = [i16::MIN, 3, 9, -2];
         let (mut base, mut maxv, mut width, mut bsum) = (0, 0, 0, 0);
         let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
-        encode_meta_blk(&mut m, &x, 4);
+        encode_meta_blk(&mut m, &x, 4, Order::SIGNED);
         // the null is the minimum, so the sum skips it
         assert_eq!((base, maxv, width, bsum), (i16::MIN as i64, 9, 16, 10));
     }
@@ -510,7 +546,7 @@ mod a7_tests {
         for (x, d, want) in [([0i64, 0, 0, 0], 1u8, 0b1011u8), ([0, 1, 0, 0], 2, 0b01_00_10_01)] {
             let mut res = [0u8; 8];
             let mut p = EncPack { nb: 4, base: -1, width: d, step: 1, res: &mut res };
-            nul_pack(&mut p, crate::pod::bytes(&x), 8, &[0b0100], 0);
+            nul_pack(&mut p, crate::pod::bytes(&x), 8, &[0b0100], 0, Order::SIGNED);
             assert_eq!(res[0], want, "d {d}");
         }
     }
@@ -526,7 +562,7 @@ mod tests {
         let (mut base, mut maxv, mut bsum, mut width) = (vec![0i64; 2], vec![0i64; 2], vec![0i64; 2], vec![0u8; 2]);
         for b in 0..n.div_ceil(BLK) {
             let mut m = EncMeta { b, base: &mut base[b], maxv: &mut maxv[b], width: &mut width[b], bsum: &mut bsum[b], step: 1 };
-            encode_meta_blk(&mut m, &x[b * BLK..], BLK.min(n - b * BLK));
+            encode_meta_blk(&mut m, &x[b * BLK..], BLK.min(n - b * BLK), Order::SIGNED);
         }
         let (mut off, mut pack, mut at) = (vec![0u64; 2], vec![0u8; 2 * BLK * 8], 0usize);
         for b in 0..n.div_ceil(BLK) {
@@ -559,7 +595,7 @@ mod tests {
         let (mut base, mut maxv, mut width, mut bsum, mut t) = (0, 0, 0, 0, 0u64);
         for _ in 0..reps {
             let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
-            encode_meta_blk(&mut m, core::hint::black_box(x), x.len());
+            encode_meta_blk(&mut m, core::hint::black_box(x), x.len(), Order::SIGNED);
             t += width as u64;
         }
         t
