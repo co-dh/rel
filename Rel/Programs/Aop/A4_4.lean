@@ -16,32 +16,39 @@ namespace Rel.Programs.Aop
 
 variable {A B C D : Obj}
 
-/-- Freyd.Alg.map_comp_div (00-laws.typ:109): `f (R / S) = (f R) / S` for a map `f`. Both sides are right adjoints:
-`≤` by `/ S`'s unit, `≥` through `(f° ≫ ·) ⊣ (f ≫ ·)`. -/
+/-- `⊑` of Freyd.Alg.map_comp_div: through the unit and counit of `(· ≫ S) ⊣ (· / S)`. -/
+theorem mapCompDivLe {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} : f ≫ (R / S) ≤ (f ≫ R) / S :=
+  calc f ≫ (R / S) ≤ ((f ≫ (R / S)) ≫ S) / S := GaloisConnection.le_u_l (Core.Rel.galois_rdiv S) _
+    _ = (f ≫ ((R / S) ≫ S)) / S := by rel_step [] rfl
+    _ ≤ (f ≫ R) / S := GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
+        (Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) R))
+
+/-- `⊒` of Freyd.Alg.map_comp_div: the units of `(f° ≫ ·) ⊣ (f ≫ ·)` and `(· ≫ S) ⊣ (· / S)`, then their counits. -/
+theorem mapCompDivGe {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙) (hs : simple f) :
+    (f ≫ R) / S ≤ f ≫ (R / S) :=
+  calc (f ≫ R) / S ≤ f ≫ (f° ≫ ((f ≫ R) / S)) :=
+        GaloisConnection.le_u_l (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) _
+    _ ≤ f ≫ (((f° ≫ ((f ≫ R) / S)) ≫ S) / S) :=
+        Core.Rel.comp_mono le_rfl (GaloisConnection.le_u_l (Core.Rel.galois_rdiv S) _)
+    _ = f ≫ ((f° ≫ (((f ≫ R) / S) ≫ S)) / S) := by rel_step [] rfl
+    _ ≤ f ≫ ((f° ≫ (f ≫ R)) / S) := Core.Rel.comp_mono le_rfl (GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
+        (Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) (f ≫ R))))
+    _ ≤ f ≫ (R / S) := Core.Rel.comp_mono le_rfl (GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
+        (GaloisConnection.l_u_le (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) R))
+
+/-- Freyd.Alg.map_comp_div (00-laws.typ:109): `f (R / S) = (f R) / S` for a map `f`, the meet of `mapCompDivLe` and
+`mapCompDivGe`. -/
 theorem mapCompDiv {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙) (hs : simple f) :
     f ≫ (R / S) = (f ≫ R) / S :=
-  calc f ≫ (R / S) = (f ≫ R) / S := by
-        rel_step [] (le_antisymm
-          (GaloisConnection.le_u (Core.Rel.galois_rdiv S)
-            (calc (f ≫ (R / S)) ≫ S = f ≫ ((R / S) ≫ S) := Relation.comp_assoc
-              _ ≤ f ≫ R := Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) R)))
-          (GaloisConnection.le_u (Core.Rel.galois_map_comp
-              (calc 𝟙 = dom f := hf.symm
-                _ ≤ f ≫ f° := inf_le_right) hs)
-            (GaloisConnection.le_u (Core.Rel.galois_rdiv S)
-              (calc (f° ≫ ((f ≫ R) / S)) ≫ S = f° ≫ (((f ≫ R) / S) ≫ S) := Relation.comp_assoc
-                _ ≤ f° ≫ (f ≫ R) := Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) (f ≫ R))
-                _ ≤ R := GaloisConnection.l_u_le (Core.Rel.galois_map_comp
-                    (calc 𝟙 = dom f := hf.symm
-                      _ ≤ f ≫ f° := inf_le_right) hs) R))))
+  calc f ≫ (R / S) = f ≫ (R / S) ⊓ (f ≫ R) / S := by
+        rel_step [] (inf_of_le_left (mapCompDivLe (f := f) (R := R) (S := S)))
+    _ = (f ≫ R) / S := inf_of_le_right (mapCompDivGe hf hs)
 
-/-- Freyd.Alg.div_comp_recip_map (00-laws.typ:124): `R / (f S) = (R / S) f°` for a map `f`: `/ f` and `· ≫ f°` are
-both right adjoint to `· ≫ f`. -/
+/-- Freyd.Alg.div_comp_recip_map (00-laws.typ:124): `R / (f S) = (R / S) f°` for a map `f`: division by `f S` is
+division by `S` then by `f`, and `/ f` is `· f°` (`divMap`). -/
 theorem divCompRecipMap {f : D ⟶ B} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙) (hs : simple f) :
     R / (f ≫ S) = (R / S) ≫ f° :=
   calc R / (f ≫ S) = (R / S) / f := Core.Rel.rdiv_comp R f S
-    _ = (R / S) ≫ f° := GaloisConnection.u_unique (Core.Rel.galois_rdiv f) (Core.Rel.galois_comp_map
-        (calc 𝟙 = dom f := hf.symm
-          _ ≤ f ≫ f° := inf_le_right) hs) (fun _ => rfl)
+    _ = (R / S) ≫ f° := divMap hf hs
 
 end Rel.Programs.Aop

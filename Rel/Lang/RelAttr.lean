@@ -169,7 +169,10 @@ partial def checkStep (rel : Name → Bool) (thm : Name) (locals : Array Name) (
         logErrorAt d m!"`{thm}`, calc step at {← line d}: `rel_step` unfolds `{d.getId}`, which is no Rel definition"
     checkStep rel thm locals h
   | _ =>
-    if t.isOfKind ``Parser.Term.byTactic then
+    if t.isOfKind ``Lean.calc then
+      logErrorAt t m!"`{thm}`, calc step at {← line t}: a calc inside a step; flatten it into the chain, or prove \
+        the side fact as its own theorem and cite it"
+    else if t.isOfKind ``Parser.Term.byTactic then
       logErrorAt t m!"`{thm}`, calc step at {← line t}: a step is a cited Rel theorem or `by rel_step [d, …] h`; \
         no other tactic"
     else if t.isIdent then
@@ -177,6 +180,17 @@ partial def checkStep (rel : Name → Bool) (thm : Name) (locals : Array Name) (
         let rs ← resolveGlobalName t.getId
         unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || rel n do
           logErrorAt t m!"`{thm}`, calc step at {← line t}: `{(rs.map (·.1))}` is no Rel declaration"
+    -- the term forms §6 admits: a citation applied to arguments (named ones too), parentheses and `_`; any other
+    -- built-in form (`fun`, `⟨…⟩`, `show`, an ascription) is a bare Lean term, while Rel notation is recursed into
+    else if t.isOfKind ``Parser.Term.app then
+      checkStep rel thm locals t[0]
+      for a in t[1].getArgs do
+        checkStep rel thm locals (if a.isOfKind ``Parser.Term.namedArgument then a[3] else a)
+    else if t.isOfKind ``Parser.Term.paren then checkStep rel thm locals t[1]
+    else if t.isOfKind ``Parser.Term.hole then pure ()
+    else if (`Lean.Parser.Term).isPrefixOf t.getKind then
+      logErrorAt t m!"`{thm}`, calc step at {← line t}: `{t.getKind}` is a bare Lean term; a step is a cited Rel \
+        theorem applied to Rel terms, or `by rel_step [d, …] h`"
     else for s in t.getArgs do checkStep rel thm locals s
 
 /-- The program-module linter; the obligations are the declarations each command adds, not the marked ones. In a
@@ -234,6 +248,8 @@ def progLinter : Linter where
         if let `(by rel_step [$ds,*] rfl) := t then
           logErrorAt v m!"`{thm}`: a one-step calc `rel_step [{ds.getElems.map (·.getId)}] rfl` holds by definition; \
             delete `{thm}` and unfold at the use (`by rel_step [{ds.getElems.map (·.getId)}] …`)"
+        -- `by rel_step [] h` only normalises `h`: it restates `h` as much as citing it does
+        let t : Syntax := match t with | `(by rel_step [] $h) => h | t => t
         let hd := if t.isOfKind ``Parser.Term.app then t[0] else t
         if hd.isIdent && (← resolveGlobalName hd.getId).any (fun (n, fs) => fs.isEmpty && rel n) then
           logErrorAt v m!"`{thm}`: a one-step calc citing `{hd.getId}` restates it; delete `{thm}` and cite `{hd.getId}`"

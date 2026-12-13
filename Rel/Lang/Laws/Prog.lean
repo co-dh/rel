@@ -7,10 +7,10 @@ A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is i
 `Rel.Programs`, because a program module may not declare a law. -/
 open Rel Rel.Prog
 
-attribute [rel law] inf_comm inf_le_left inf_le_right le_sup_left le_sup_right inf_of_le_left le_antisymm ge_of_eq
+attribute [rel law] inf_comm inf_le_left inf_le_right le_sup_left le_sup_right inf_of_le_left inf_of_le_right le_antisymm ge_of_eq
   Relation.comp_eq Relation.eq_comp Relation.comp_assoc Relation.flip_comp flip_flip inf_le_inf inf_le_inf_left
   sup_le_sup inf_idem le_rfl le_refl le_inf GaloisConnection.monotone_u GaloisConnection.le_u GaloisConnection.l_u_le
-  GaloisConnection.u_unique
+  GaloisConnection.le_u_l   GaloisConnection.u_unique
 -- the order of an object (`Rel.Lang.Obj.instLinearOrder`) and implication `⇨` are Mathlib's: `cor (· < ·)`, `R ⇨ S`
 attribute [rel law] LT.lt LE.le GT.gt GE.ge HImp.himp
 -- the Heyting algebra of relations: `R ⇨ ·` is right adjoint to `R ⊓ ·`, so it keeps meets and curries
@@ -29,6 +29,13 @@ variable {A B : Obj}
 /-- The body `X ↦ S ∪ R X` of a linear recursion is monotone, so `Core.Rel.mu_fix` applies to it. -/
 @[rel law] theorem linBodyMono (R : A ⟶ A) (S : A ⟶ B) : Monotone fun X : A ⟶ B => S ⊔ R ≫ X :=
   fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono le_rfl h)
+
+/-- The unit of a map (Freyd §2.13): an entire `f` (`dom(f) = 𝟙`) has `𝟙 ⊑ f f°`, the premise of both its adjunctions. -/
+@[rel law] theorem idLeOfEntire {f : A ⟶ B} (hf : dom f = 𝟙) : 𝟙 ≤ f ≫ f° := hf.symm.trans_le inf_le_right
+
+/-- Division by a map is composition with its converse (Freyd §2.31): `/ f` and `· f°` are both right adjoint to `· f`. -/
+@[rel law] theorem divMap {C : Obj} {f : A ⟶ B} {X : C ⟶ B} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : X / f = X ≫ f° :=
+  (Core.Rel.galois_rdiv f).u_unique (Core.Rel.galois_comp_map (idLeOfEntire hf) hs) fun _ => rfl
 
 -- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` and a body read `powerRelator.map`
 attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
