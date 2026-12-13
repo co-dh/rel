@@ -644,18 +644,16 @@ theorem atomOfBits_bitsOf (a : QAtom) {t : QAtomicType} (h : a.type = t) (hg : t
   cases a <;> simp [Column.atomOfBits, Column.bitsOf, QAtom.type]
   rename_i x; cases x <;> rfl
 
-/-- Every atom but `general` and `nat` (no unsigned kernel kind yet, `orderKind`) has an order code. -/
-theorem ascOrd_some (t : QAtomicType) (hg : t ≠ .general ∧ t ≠ .nat) : ∃ f, Kernel.ascOrd t = some f := by
-  cases t <;> first | exact absurd rfl hg.1 | exact absurd rfl hg.2 | exact ⟨_, rfl⟩
+theorem ascOrd_some (t : QAtomicType) (hg : t ≠ .general) : ∃ f, Kernel.ascOrd t = some f := by
+  cases t <;> first | exact absurd rfl hg | exact ⟨_, rfl⟩
 
 theorem bitsOf_u1 (a : QAtom) (h : a.type = .u1) : Column.bitsOf a < 2 := by
   cases a <;> simp [QAtom.type] at h <;> simp [Column.bitsOf] <;> split <;> decide
 
 /-- `atomKey` is one to one on the atoms of a type that has an order code. -/
-theorem atomKey_inj {a b : QAtom} {t : QAtomicType} (ha : a.type = t) (hb : b.type = t) (ho : t ≠ .general ∧ t ≠ .nat)
+theorem atomKey_inj {a b : QAtom} {t : QAtomicType} (ha : a.type = t) (hb : b.type = t) (hg : t ≠ .general)
     (h : atomKey a = atomKey b) : a = b := by
-  have hg := ho.1
-  obtain ⟨f, hf⟩ := ascOrd_some t ho
+  obtain ⟨f, hf⟩ := ascOrd_some t hg
   have key : ∀ x : QAtom, x.type = t → atomKey x = [(f (Column.bitsOf x)).toNat] := fun x hx => by
     unfold atomKey; rw [hx, hf]
   rw [key a ha, key b hb] at h

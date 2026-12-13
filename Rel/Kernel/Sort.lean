@@ -53,7 +53,7 @@ open Rel.Kernel.Order
 /-- The layout a column of this type is ordered at. Every q type but `general`, which has no key of a
 fixed width is here, at the layout whose tag is its own (`date` and `datetime` aside, read at `i32` and
 `i64`); `char` is at `c8`, whose key is its unsigned byte — the blank is not a null
-to a comparison, which is `Eval.missing`'s split read from the ordering side. A symbol is at `i64`: its id, below `2 ^ 63`.
+to a comparison, which is `Eval.missing`'s split read from the ordering side. A symbol is at `i64`: its id, below `2 ^ 63`; `nat` at `u64`, its word unsigned.
 -/
 def orderKind : QAtomicType → Option Kind
   | .u1 => some .bit
@@ -65,8 +65,8 @@ def orderKind : QAtomicType → Option Kind
   | .i64 | .datetime | .sym => some .i64
   | .f32 => some .f32
   | .f64 => some .f64
-  -- `nat` has no kernel order yet: `key.rs` has no unsigned 64-bit kind, and `SK_I64` would put `2^63` below `0`
-  | .general | .nat => none
+  | .nat => some .u64
+  | .general => none
 
 
 end Rel.Kernel

@@ -198,6 +198,10 @@ theorem Obj.key_ordCode {t : QAtomicType} {w : Nat} {f s : Bool} (ht : ascLayout
     Prod.mk.injEq] at ht <;> obtain ⟨rfl, rfl, rfl⟩ := ht <;>
     simp only [Obj.key, atomKey, Column.atomOfBits, Carrier.of?, Option.getD_some, QAtom.type, ascOrd, ascLayout,
       orderKind, Option.map_some, Column.bitsOf, Scan.Kind.width]
+  case nat =>
+    simp [ordCode]
+    rw [show (18446744073709551615 : ℕ) = 2 ^ 64 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    exact (Nat.mod_eq_of_lt a.toBitVec.isLt).symm
   case u1 =>
     have ha : a.toNat < 2 := hu rfl
     rcases (by omega : a.toNat = 0 ∨ a.toNat = 1) with h | h
