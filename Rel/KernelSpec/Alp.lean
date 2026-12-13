@@ -34,7 +34,7 @@ theorem nblk_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw0 : 0
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg step w n x nul b
+  have hd := fun b => planBlock_byte lg step w n x nul b false Int64.minValue
   generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk
   have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
   simp only [e] at hd
@@ -53,7 +53,7 @@ theorem nulAt_encodeAt_empty (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat)
   rw [(nblk_encode lg hlg w hw0 hw x (nul := .empty) step).1] at hb
   cases h : Column.nulAt (Kernel.Coc.encodeAt lg step w.toUSize x).1 b
   · rfl
-  · obtain ⟨j, -, -, hj⟩ := nulAt_encodeAt lg hlg step w hw0 hw x .empty b (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) h
+  · obtain ⟨j, -, -, hj⟩ := nulAt_encodeAt lg hlg step w hw0 hw x .empty false Int64.minValue b (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) h
     rw [bitAt_empty] at hj; cases hj
 
 /-- What the writers guarantee of a Frame-of-Reference column of `n` elements: one block per started
@@ -88,7 +88,7 @@ theorem foRWF_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (w : Nat) (hw :
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize x.size / w = n
-  have hd := fun b => planBlock_byte lg step w n x nul b
+  have hd := fun b => planBlock_byte lg step w n x nul b false Int64.minValue
   generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b) = blk
   have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c = blk c := fun c => hblk ▸ rfl
   simp only [e] at hd
