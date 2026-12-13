@@ -10,7 +10,7 @@ public import Rel.Lang.PreludeOrd
 @[expose] public section
 
 /-! Bridges from the Hom words a generated `<program>Lean.lean` row is written in to the den words its hand theorem
-    `X'` is stated over: `dom` as `⟨𝟙,R⟩π₁` against `𝟙 ⊓ R R°`, `R × S` against `⟨π₁R, π₂S⟩`, `Λ(𝟙)` the singleton. -/
+    `X'` is stated over: `dom` as `⟨𝟙,R⟩π₁` against `𝟙 ⊓ R R°`, `R × S` against `⟨π₁R, π₂S⟩`, `R + S` against `[R inl, S inr]`, `Λ(𝟙)` the singleton. -/
 
 namespace Rel.Lang
 
@@ -35,6 +35,11 @@ open scoped Rel.Core.Rel
   constructor
   · rintro ⟨h1, h2⟩; exact ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩
   · rintro ⟨⟨_, e1, h1⟩, ⟨_, e2, h2⟩⟩; subst e1; subst e2; exact ⟨h1, h2⟩
+
+/-- `R + S = [R inl, S inr]`: the sum fold `foldSet` writes into a `.rel` statement, read back as the `junc` its row prints. -/
+@[rel_hom] theorem sum_junc {A B C D : Type} (R : _root_.Rel A C) (S : _root_.Rel B D) :
+    Sum.LiftRel R S = Core.Rel.junc (R ∘r Core.Rel.inl) (S ∘r Core.Rel.inr) :=
+  (Core.Rel.junc_inl_inr_eq_liftRel R S).symm
 
 /-- `Λ(𝟙)` is the singleton `a ↦ [a]`. -/
 @[rel_hom] theorem lamDen_id_graph {A : Obj} : lamDen (A := A) (B := A) Eq = Core.Rel.graph fun a => [a] := by

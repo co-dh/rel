@@ -9,7 +9,8 @@ public meta import Lean.Elab.Tactic.BuiltinTactic
 attribute [rel_norm]
   Relation.comp_assoc Relation.comp_eq Relation.eq_comp
   Rel.Core.Rel.rpair_comp_eq_rprodMap Rel.Core.Rel.rpair_fst_eq_rprodMap
-  Rel.Core.Rel.rpair_snd_eq_rprodMap
+  Rel.Core.Rel.rpair_snd_eq_rprodMap Rel.Core.Rel.junc_inl_inr_eq_liftRel
+  Rel.Core.Rel.inl_inr_union_eq_liftRel
   Rel.Core.Rel.inl_inr_union
 
 attribute [rel_recip]

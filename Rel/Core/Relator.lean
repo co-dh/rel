@@ -58,9 +58,15 @@ theorem Rel.rpair_snd_recip {α β γ : Type} (R : Rel α γ) :
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, h2⟩ => ⟨h1 ▸ r, h2.symm⟩, fun ⟨r, h2⟩ => ⟨⟨_, rfl, r⟩, h2.symm⟩⟩
 
 /-- `[R inl, S inr]`, the sum map as a program spells it (`Rel.Prog.sumRelator`), is `Sum.LiftRel R S`. -/
-theorem Rel.junc_inl_inr_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+@[relator_fold] theorem Rel.junc_inl_inr_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
     Rel.junc (R ∘r Rel.inl) (S ∘r Rel.inr) = Sum.LiftRel R S :=
   Rel.ext fun x y => by cases x <;> cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph]
+
+/-- `inl° R inl ∪ inr° S inr = R+S`: `junc_inl_inr_eq_liftRel` with `junc` unfolded, as a program's `⊕` elaborates and
+    `rel_fin` reads it, so both spellings normalise to `Sum.LiftRel`. -/
+theorem Rel.inl_inr_union_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    ((Rel.inl : Rel α (α ⊕ β))° ∘r (R ∘r Rel.inl)) ⊔ ((Rel.inr : Rel β (α ⊕ β))° ∘r (S ∘r Rel.inr)) = Sum.LiftRel R S :=
+  Rel.junc_inl_inr_eq_liftRel R S
 
 /-! ### Relators -/
 
