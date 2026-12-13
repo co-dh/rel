@@ -153,19 +153,10 @@ def oexpOf : Obj → OExp × List Rel.QAtomicType
 /-- The bits of the float of `w` bytes nearest `±m·10^e` (`s` false) or `±m·10^(-e)` (`s` true): `OfScientific`,
     the reader of Lean's own float literals; `neg` its sign, so `-0.0` is the negative zero. -/
 def floatBits (w : Nat) (neg : Bool) (m : Nat) (s : Bool) (e : Nat) : UInt64 :=
-  -- Clinger's fast path: `m` and `10^e` exact in the float, so one rounded `*` or `/`, where `OfScientific` builds
-  -- `m·5^e` or `m·2^k` as a `Nat`, a GMP number past `2^63`. `m` is exact when it converts back to itself (below
-  -- `2^63`, where the rounded value cannot saturate `toUInt64`), not only below `2^53`: `1.5e16` is `15·10^15`
   if w == 4 then
-    let x : Float32 := if m >>> 63 == 0 && m.toUInt64.toFloat32.toUInt64 == m.toUInt64 && e ≤ 10 then
-        let (a, p) := (m.toUInt64.toFloat32, ((10 : UInt64) ^ e).toFloat32); if s then a / p else a * p
-      else OfScientific.ofScientific m s e
-    (if neg then -x else x).toBits.toUInt64
+    let x : Float32 := OfScientific.ofScientific m s e; (if neg then -x else x).toBits.toUInt64
   else
-    let x : Float := if m >>> 63 == 0 && m.toUInt64.toFloat.toUInt64 == m.toUInt64 && e ≤ 22 then
-        let (a, p) := (m.toUInt64.toFloat, ((5 : UInt64) ^ e).toFloat.scaleB e); if s then a / p else a * p
-      else OfScientific.ofScientific m s e
-    (if neg then -x else x).toBits
+    let x : Float := OfScientific.ofScientific m s e; (if neg then -x else x).toBits
 
 /-- The float of `w` bytes with bits `b` as its sign and `M`, `E`, its value `±M·2^E`; none at an infinity or a NaN
     (every exponent bit set). The fields are cut from the word as words: `b.toNat` of a negative float is past `2^63`. -/
@@ -254,7 +245,7 @@ def floatText (w : Nat) (b : UInt64) : String :=
       let (a, c) := if k ≥ 0 then (num, den * 10 ^ k.toNat) else (num * 10 ^ (-k).toNat, den)
       ((2 * a + c) / (2 * c), k)
     let mx := if w == 4 then 9 else 17
-    -- the `mx`-digit one is not read back: it always reads back, and has no exact `floatBits` fast path
+    -- the `mx`-digit one is not read back: it always reads back
     let (D, k) := (((Array.range (mx - 1)).map (near ∘ (· + 1))).find? fun (D, k) => floatBits w neg D (k < 0) k.natAbs == b).getD (near mx)
     let (D, k) := stripZeros 20 D k
     let s := toString D

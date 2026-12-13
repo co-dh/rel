@@ -20,19 +20,22 @@ open Rel
 @[inherit_doc F32Bits, implicit_reducible] def F64Bits := UInt64
 @[inherit_doc F32Bits, implicit_reducible] def SymId := UInt64
 
--- what the word type has but its order: a literal is the word, as a float atom's bits are written
+-- what the word type has but its order; a float literal is the word of the float it denotes (`Float.toBits`), so
+-- `3` and `3.0` are both 0x4008000000000000; a bit pattern is written as one (`UInt64.ofNat 0x…`)
 instance : DecidableEq F32Bits := inferInstanceAs (DecidableEq UInt32)
 instance : Inhabited F32Bits := inferInstanceAs (Inhabited UInt32)
 instance : Hashable F32Bits := inferInstanceAs (Hashable UInt32)
 instance : Repr F32Bits := inferInstanceAs (Repr UInt32)
 instance : ToString F32Bits := inferInstanceAs (ToString UInt32)
-instance {n : Nat} : OfNat F32Bits n := inferInstanceAs (OfNat UInt32 n)
+instance {n : Nat} : OfNat F32Bits n := ⟨(OfNat.ofNat n : Float32).toBits⟩
+instance : OfScientific F32Bits := ⟨fun m s e => (OfScientific.ofScientific m s e : Float32).toBits⟩
 instance : DecidableEq F64Bits := inferInstanceAs (DecidableEq UInt64)
 instance : Inhabited F64Bits := inferInstanceAs (Inhabited UInt64)
 instance : Hashable F64Bits := inferInstanceAs (Hashable UInt64)
 instance : Repr F64Bits := inferInstanceAs (Repr UInt64)
 instance : ToString F64Bits := inferInstanceAs (ToString UInt64)
-instance {n : Nat} : OfNat F64Bits n := inferInstanceAs (OfNat UInt64 n)
+instance {n : Nat} : OfNat F64Bits n := ⟨(OfNat.ofNat n : Float).toBits⟩
+instance : OfScientific F64Bits := ⟨fun m s e => (OfScientific.ofScientific m s e : Float).toBits⟩
 instance : DecidableEq SymId := inferInstanceAs (DecidableEq UInt64)
 instance : Inhabited SymId := inferInstanceAs (Inhabited UInt64)
 instance : Hashable SymId := inferInstanceAs (Hashable UInt64)
@@ -60,6 +63,10 @@ its q type, which defeats the point of indexing by the q type. -/
   | .f64 => F64Bits
   | .sym => SymId
   | .nat => Nat
+
+-- a float literal, whole or decimal, is the word of the float it denotes
+#guard (3 : Carrier .f64) == UInt64.ofNat 0x4008000000000000 && (3.0 : Carrier .f64) == UInt64.ofNat 0x4008000000000000
+#guard (3 : Carrier .f32) == UInt32.ofNat 0x40400000 && (2.5 : Carrier .f32) == UInt32.ofNat 0x40200000
 
 /-- The payload of an atom already known to be at `t`; `none` at any other type, and at `general`, which no atom
 has. The partiality is the price of reading an *unindexed* atom, and it is paid only at the boundary — inside
