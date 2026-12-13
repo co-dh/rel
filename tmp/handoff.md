@@ -11,6 +11,12 @@
 - Not fixed: a column already on disk whose unflagged block held the type's minimum carries the old (skipping) bsum;
   the trailer word is unchanged, so readers cannot tell it apart.
 
+## In progress (checkpoint at call 40)
+- Order lemmas being tested in /data/tmp/rel-nat-fold/T.lean (rank c k := (k - c).toUInt64.toNat, ordBot u, rank_sub,
+  rank_min, rank_neg_one, rank_pos, rank_pred, foldl_pick (generic argmin/argmax fold), least_pick/most_pick (from
+  ordBot u), least_pick_z/most_pick_z (from z, keys ≠ z)). Next: paste into Encoding.lean after sub_toNat (~406) and
+  restate blockOf_bounds/planBlock_bounds/plain/nul/byte/foROpt_encode with explicit (u) (z) args.
+
 ## Left: step 1b (nat writers u=true, z=2^64-1)
 - Plan for the proofs (one mechanism for both orders): with z = if u then -1 else minValue, the u-order on keys is the
   order of d(k) = (k - z).toUInt64.toNat for every key ≠ z (signed: k.toInt + 2^63; unsigned: k+1 mod 2^64), and for a
