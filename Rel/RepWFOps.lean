@@ -437,8 +437,8 @@ theorem muLin_wf {what : String} {cap : Nat} {f : Tab A B → Except String (Tab
     (hf : ∀ X t, f X = .ok t → X.WF → t.WF) {t : Tab A B} (h : muLin what cap f = .ok t) : t.WF := by
   simp only [muLin, bind, pure, Except.pure, Except.bind_eq_ok', Except.ok.injEq] at h
   obtain ⟨Z, hZ, r, hr, rfl⟩ := h
-  have aZ := zero_asc hZ
-  refine (fixOn_wf (fun s : Tab A B × Tab A B => s.1.WF ∧ s.2.WF ∧ s.1.Asc) (fun _ _ h w => Except.ok.inj h ▸ w)
+  have aZ := zero_canonical hZ
+  refine (fixOn_wf (fun s : Tab A B × Tab A B => s.1.WF ∧ s.2.WF ∧ s.1.Canonical) (fun _ _ h w => Except.ok.inj h ▸ w)
     (fun s t hs ⟨w1, w2, a1⟩ => ?_) hr ⟨zero_wf hZ, zero_wf hZ, aZ⟩).1
   simp only [bind, pure, Except.pure, Except.bind_eq_ok', Except.ok.injEq] at hs
   obtain ⟨T, hT, T', hT', p, hp, D, hD, rfl⟩ := hs
@@ -454,12 +454,12 @@ theorem star_wf {K B : Obj} {step : Tab B B → Except String (Tab B B)} (hf : �
   rw [Except.bind_eq_ok'] at h; obtain ⟨P', hP', h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨r, hr, h⟩ := h
   obtain rfl : r.1 = t := Except.ok.inj h
-  refine (fixOn_wf (fun s : Tab K B × Tab K B => s.1.WF ∧ s.2.WF ∧ s.1.Asc) (fun s t hs ws => ?_) (fun s t hs ws => ?_) hr
+  refine (fixOn_wf (fun s : Tab K B × Tab K B => s.1.WF ∧ s.2.WF ∧ s.1.Canonical) (fun s t hs ws => ?_) (fun s t hs ws => ?_) hr
     ⟨canon_wf hP' hP, canon_wf hP' hP, fun i j hij => canon_lt hP' hP i j hij⟩).1
   · rw [Except.bind_eq_ok'] at hs; obtain ⟨U, hU, hs⟩ := hs
     rw [Except.bind_eq_ok'] at hs; obtain ⟨D, hD, hs⟩ := hs
     obtain rfl : (U, D) = t := Except.ok.inj hs
-    exact ⟨pack_wf hU ws.1, pack_wf hD ws.2.1, pack_asc hU ws.1 ws.2.2⟩
+    exact ⟨pack_wf hU ws.1, pack_wf hD ws.2.1, pack_canonical hU ws.1 ws.2.2⟩
   · rw [Except.bind_eq_ok'] at hs; obtain ⟨Dr, hDr, hs⟩ := hs
     rw [Except.bind_eq_ok'] at hs; obtain ⟨T, hT, hs⟩ := hs
     rw [Except.bind_eq_ok'] at hs; obtain ⟨N, hN, hs⟩ := hs
@@ -481,11 +481,11 @@ theorem muLin_holds {A B : Obj} {what : String} {cap : Nat} {f : Tab A B → Exc
   simp only [Tab.muLin, bind, pure, Except.pure, Except.bind_eq_ok', Except.ok.injEq] at h
   obtain ⟨Z, hZ, r, hr, rfl⟩ := h
   -- a round: `T = f(Δ)` packed, `X' = X ∪ T`, `Δ' = T − X` packed (`unionDiff_ok`)
-  have round : ∀ s s' : Tab A B × Tab A B, s.1.WF → s.2.WF → s.1.Asc →
+  have round : ∀ s s' : Tab A B × Tab A B, s.1.WF → s.2.WF → s.1.Canonical →
       (do let p ← s.1.unionDiffSel (← (← f s.2).pack); pure (p.1, ← p.2.pack) : Except String (Tab A B × Tab A B)) =
         .ok s' →
       s'.1.toList.Nodup ∧ s'.1.WF ∧ s'.2.WF ∧ (∀ a b, s'.2.Holds a b ↔ F s.2.Holds a b ∧ ¬s.1.Holds a b) ∧
-        s'.1.Holds = (fun a b => s.1.Holds a b ∨ s'.2.Holds a b) ∧ s'.1.Asc := by
+        s'.1.Holds = (fun a b => s.1.Holds a b ∨ s'.2.Holds a b) ∧ s'.1.Canonical := by
     intro s s' w1 w2 a1 hs
     simp only [bind, pure, Except.pure, Except.bind_eq_ok', Except.ok.injEq] at hs
     obtain ⟨T, hT, T', hT', p, hp, D, hD, rfl⟩ := hs
@@ -498,7 +498,7 @@ theorem muLin_holds {A B : Obj} {what : String} {cap : Nat} {f : Tab A B → Exc
     show p.1.Holds a b ↔ s.1.Holds a b ∨ D.Holds a b
     rw [hV, eD, pack_holds hT' wT, hf _ _ w2 hT]
     by_cases e : s.1.Holds a b <;> simp [e]
-  let I : Tab A B × Tab A B → Prop := fun s => s.1.Asc ∧ s.1.WF ∧ s.2.WF ∧
+  let I : Tab A B × Tab A B → Prop := fun s => s.1.Canonical ∧ s.1.WF ∧ s.2.WF ∧
     (∀ a b, s.1.Holds a b → M a b) ∧ (∀ a b, s.2.Holds a b → M a b) ∧
     ∀ a b, F s.1.Holds a b → s.1.Holds a b ∨ F s.2.Holds a b
   have keep : ∀ s s', I s →
@@ -519,7 +519,7 @@ theorem muLin_holds {A B : Obj} {what : String} {cap : Nat} {f : Tab A B → Exc
       · exact .inr hx
   have eZ : ∀ a b, ¬Z.Holds a b := fun a b hz => (zero_holds hZ a b).1 hz
   obtain ⟨s, s', iS, hs, hp, hn⟩ := fixOn_inv I (fun s s' s'' iS hs hp => (Except.ok.inj hp : s' = s'') ▸ keep s s' iS hs)
-    _ _ _ ⟨zero_asc hZ, zero_wf hZ, zero_wf hZ, fun a b hz => (eZ a b hz).elim,
+    _ _ _ ⟨zero_canonical hZ, zero_wf hZ, zero_wf hZ, fun a b hz => (eZ a b hz).elim,
       fun a b hz => (eZ a b hz).elim, fun a b hz => .inr hz⟩ hr
   obtain rfl : s' = r := Except.ok.inj hp
   obtain ⟨dX, wX, wD, mX, -, cX⟩ := iS
@@ -559,11 +559,11 @@ theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R :
   obtain rfl : r.1 = Y := Except.ok.inj h
   have hP : ∀ k a, P'.Holds k a ↔ P.Holds k a := canon_holds hP' hPw
   -- a round from `s`: `(X', Δ') = (X ∪ N, N − X)` for `N = Δ R`, both packed
-  have round : ∀ (s Z Z' : Tab K B × Tab K B), s.1.WF → s.2.WF → s.1.Asc →
+  have round : ∀ (s Z Z' : Tab K B × Tab K B), s.1.WF → s.2.WF → s.1.Canonical →
       (do s.1.unionDiffSel (← s.2.comp (← step (← s.2.ran))) : Except String (Tab K B × Tab K B)) = .ok Z →
       (do pure (← Z.1.pack, ← Z.2.pack) : Except String (Tab K B × Tab K B)) = .ok Z' →
       Z'.1.toList.Nodup ∧ (∀ k c, Z'.2.Holds k c ↔ (∃ b, s.2.Holds k b ∧ R b c) ∧ ¬s.1.Holds k c) ∧
-        (∀ k c, Z'.1.Holds k c ↔ s.1.Holds k c ∨ Z'.2.Holds k c) ∧ Z'.1.WF ∧ Z'.2.WF ∧ Z'.1.Asc := by
+        (∀ k c, Z'.1.Holds k c ↔ s.1.Holds k c ∨ Z'.2.Holds k c) ∧ Z'.1.WF ∧ Z'.2.WF ∧ Z'.1.Canonical := by
     intro s Z Z' w1 w2 a1 hZ hp
     simp only [bind] at hZ hp
     rw [Except.bind_eq_ok'] at hZ; obtain ⟨Dr, hDr, hZ⟩ := hZ
@@ -581,11 +581,11 @@ theorem star_holds {K B : Obj} {step : Tab B B → Except String (Tab B B)} {R :
         obtain ⟨rfl, -⟩ := (ran_holds hDr w2.2 b b').1 hb'
         exact ⟨b, hb, hbc'⟩
       · exact (hs _ _ hT (ran_wf hDr w2) b c).2 ⟨b, (ran_holds hDr w2.2 b b).2 ⟨rfl, k, hb⟩, hbc⟩
-    refine ⟨(pack_toList hU' wU).2 ▸ aV.nodup, eD, fun k c => ?_, pack_wf hU' wU, pack_wf hD' wD, pack_asc hU' wU aV⟩
+    refine ⟨(pack_toList hU' wU).2 ▸ aV.nodup, eD, fun k c => ?_, pack_wf hU' wU, pack_wf hD' wD, pack_canonical hU' wU aV⟩
     show U'.Holds k c ↔ s.1.Holds k c ∨ D'.Holds k c
     rw [pack_holds hU' wU, hV, pack_holds hD' wD, hD1]
     by_cases e : s.1.Holds k c <;> simp [e]
-  let I : Tab K B × Tab K B → Prop := fun s => s.1.Asc ∧ (∀ k b, s.2.Holds k b → s.1.Holds k b) ∧
+  let I : Tab K B × Tab K B → Prop := fun s => s.1.Canonical ∧ (∀ k b, s.2.Holds k b → s.1.Holds k b) ∧
     (∀ k b, s.1.Holds k b → ∃ a, P'.Holds k a ∧ Core.Rel.mu (fun X => 𝟙 _ ⊔ R ∘r X) a b) ∧
     (∀ k a, P'.Holds k a → s.1.Holds k a) ∧
     (∀ k b c, s.1.Holds k b → R b c → s.1.Holds k c ∨ s.2.Holds k b) ∧ s.1.WF ∧ s.2.WF

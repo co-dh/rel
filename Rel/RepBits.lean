@@ -662,20 +662,13 @@ theorem Tab.ofBits_sorted {n m g w : USize} {o ra rc : Enc} {x : Vals A n} {y : 
 
 /-- **Canonical uniqueness**: two tables of one relation, each strictly ascending in `Obj.lt`, list the same rows
 (`lt_sorted_unique`). -/
-theorem Tab.toList_eq_of_lt {X Y : Tab A C} (hH : X.Holds = Y.Holds)
-    (hX : ∀ t t' : Fin X.n.toNat, t.1 < t'.1 →
-      (Obj.prod A C).lt (X.key.row t, X.val.row t) (X.key.row t', X.val.row t'))
-    (hY : ∀ t t' : Fin Y.n.toNat, t.1 < t'.1 →
-      (Obj.prod A C).lt (Y.key.row t, Y.val.row t) (Y.key.row t', Y.val.row t')) : X.toList = Y.toList := by
+theorem Tab.toList_eq_of_lt {X Y : Tab A C} (hH : X.Holds = Y.Holds) (hX : X.Canonical) (hY : Y.Canonical) :
+    X.toList = Y.toList := by
   have mem : ∀ (T : Tab A C) (p : A.El × C.El), p ∈ T.toList ↔ T.Holds p.1 p.2 := fun T p => by
     simp only [Tab.toList, List.mem_ofFn, Tab.Holds]
     exact ⟨fun ⟨i, e⟩ => ⟨i, by rw [← e], by rw [← e]⟩, fun ⟨i, e1, e2⟩ => ⟨i, by rw [e1, e2]⟩⟩
-  have pw : ∀ T : Tab A C, (∀ t t' : Fin T.n.toNat, t.1 < t'.1 →
-      (Obj.prod A C).lt (T.key.row t, T.val.row t) (T.key.row t', T.val.row t')) →
-      T.toList.Pairwise (Obj.prod A C).lt := fun T hT => List.pairwise_iff_getElem.2 fun i j hi hj hij => by
-    simp only [Tab.toList, List.length_ofFn] at hi hj
-    simp only [Tab.toList, List.getElem_ofFn]; exact hT ⟨i, hi⟩ ⟨j, hj⟩ hij
-  exact lt_sorted_unique (B := .prod A C) (pw X hX) (pw Y hY) fun p => by rw [mem, mem, hH]
+  exact lt_sorted_unique (B := .prod A C) (Tab.canonical_iff.1 hX) (Tab.canonical_iff.1 hY) fun p => by
+    rw [mem, mem, hH]
 
 /-- **`comp1` is `compOne`, row for row**: both are `canon` of a table denoting `R ≫ S` (`comp1_canon`,
 `compOne_canon`), so both list it strictly ascending in `Obj.lt` (`canon_lt`). -/

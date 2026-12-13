@@ -315,9 +315,8 @@ theorem Vals.rank_cut {A : Obj} {n m : USize} {X : Vals A n} {T : Vals A m} (hX 
 
 /-- **`canon` is strictly ascending in `Obj.lt`**: `canon_sorted`'s `lexLe` of two rows with different codes is `Obj.lt`
 (`ValsB.lt_of_codes`). -/
-theorem Tab.canon_lt {k v : Obj} {R U : Tab k v} (h : R.canon = .ok U) (hR : R.WF) (j j' : Fin U.n.toNat)
-    (hjj : j.1 < j'.1) :
-    (Obj.prod k v).lt (U.key.row j, U.val.row j) (U.key.row j', U.val.row j') := by
+theorem Tab.canon_lt {k v : Obj} {R U : Tab k v} (h : R.canon = .ok U) (hR : R.WF) : U.Canonical := by
+  intro j j' hjj
   unfold Tab.canon at h
   cases hn : Vals.nub (A := .prod k v) (R.key, R.val) with
   | error s => simp [hn, Functor.map, Except.map] at h
@@ -769,12 +768,8 @@ theorem Tab.mergeDiff_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.
   obtain rfl := Option.some.inj hy
   exact hl
 
-/-- **`X` strictly ascending in `Obj.lt`** (a `canon`ical table; the hypothesis `mergeDiff_holds` reads). -/
-def Tab.Asc {k v : Obj} (X : Tab k v) : Prop :=
-  ∀ i j : Fin X.n.toNat, i.1 < j.1 → (Obj.prod k v).lt (X.key.row i, X.val.row i) (X.key.row j, X.val.row j)
-
 /-- **`𝟘` is strictly ascending**: it has no rows. -/
-theorem Tab.zero_asc {k v : Obj} {t : Tab k v} (h : (Tab.zero : Except String (Tab k v)) = .ok t) : t.Asc := by
+theorem Tab.zero_canonical {k v : Obj} {t : Tab k v} (h : (Tab.zero : Except String (Tab k v)) = .ok t) : t.Canonical := by
   simp only [Tab.zero, bind, Except.bind, pure, Except.pure] at h
   split at h; · cases h
   split at h; · cases h
@@ -782,14 +777,34 @@ theorem Tab.zero_asc {k v : Obj} {t : Tab k v} (h : (Tab.zero : Except String (T
   exact fun i => absurd i.2 (by simp)
 
 /-- **A strictly ascending table has distinct rows**: `Obj.lt` is irreflexive. -/
-theorem Tab.Asc.nodup {k v : Obj} {R : Tab k v} (hs : R.Asc) : R.toList.Nodup :=
+theorem Tab.Canonical.nodup {k v : Obj} {R : Tab k v} (hs : R.Canonical) : R.toList.Nodup :=
   toList_nodup fun j j' hne e => by
     rcases Nat.lt_or_gt_of_ne (Fin.val_ne_of_ne hne) with h | h
     · have := hs j j' h; rw [e] at this; exact Obj.lt_irrefl _ _ this
     · have := hs j' j h; rw [← e] at this; exact Obj.lt_irrefl _ _ this
 
+/-- **Canonical is `Obj.lt`-pairwise rows**: the list form, where Mathlib's `List.Pairwise` lemmas apply. -/
+theorem Tab.canonical_iff {k v : Obj} {r : Tab k v} : r.Canonical ↔ r.toList.Pairwise (Obj.prod k v).lt := by
+  rw [List.pairwise_iff_getElem]
+  simp only [Tab.toList, List.length_ofFn, List.getElem_ofFn]
+  exact ⟨fun h i j hi hj hij => h ⟨i, hi⟩ ⟨j, hj⟩ hij, fun h j j' hjj => h j.1 j'.1 j.2 j'.2 hjj⟩
+
+/-- **A row map strictly monotone in `Obj.lt` keeps canonical** (decision P's order-preserving injective rows:
+`inl`, `cons`, a `where` that keeps a subsequence): `r'` lists a subsequence of `r`'s rows mapped by `g`. -/
+theorem Tab.Canonical.of_sublist {k v k' v' : Obj} {r : Tab k v} {r' : Tab k' v'} (hr : r.Canonical)
+    (g : k.El × v.El → k'.El × v'.El) (hg : ∀ x y, (Obj.prod k v).lt x y → (Obj.prod k' v').lt (g x) (g y))
+    (h : r'.toList.Sublist (r.toList.map g)) : r'.Canonical :=
+  Tab.canonical_iff.2 ((List.Pairwise.map g hg (Tab.canonical_iff.1 hr)).sublist h)
+
+/-- **Strict keys keep canonical under any value map** (decision P's key-unchanged rows: projection, pointwise ops).
+Strict keys are needed: `(1, 12), (1, 15)` is canonical, but `div 10` on the value makes `(1, 1)` twice. -/
+theorem Tab.Canonical.of_keys {k v v' : Obj} {r : Tab k v} {r' : Tab k v'}
+    (hk : r.toList.Pairwise fun p q => k.lt p.1 q.1) (f : k.El × v.El → v'.El)
+    (h : r'.toList.Sublist (r.toList.map fun p => (p.1, f p))) : r'.Canonical :=
+  Tab.canonical_iff.2 ((List.Pairwise.map _ (fun p q hpq => (Obj.lt_prod k v' _ _ _ _).2 (.inl hpq)) hk).sublist h)
+
 /-- **`pack` keeps the order of the rows** (`pack_toList`: the same rows in the same positions). -/
-theorem Tab.pack_asc {k v : Obj} {R R' : Tab k v} (h : R.pack = .ok R') (wR : R.WF) (hs : R.Asc) : R'.Asc := by
+theorem Tab.pack_canonical {k v : Obj} {R R' : Tab k v} (h : R.pack = .ok R') (wR : R.WF) (hs : R.Canonical) : R'.Canonical := by
   obtain ⟨hn, hl⟩ := pack_toList h wR
   have hk : R'.n.toNat = R.n.toNat := congrArg USize.toNat hn
   have e : ∀ i : Fin R'.n.toNat, (R'.key.row i, R'.val.row i) =
@@ -804,10 +819,10 @@ theorem Tab.pack_asc {k v : Obj} {R R' : Tab k v} (h : R.pack = .ok R') (wR : R.
 /-- **`(X ∪ T, T − X)` by either path** (`Tab.unionDiffSel`): for a strictly ascending `X`, both tables `WF`, the
 answer holds `X ∪ T` and `T − X`, both `WF`, `X ∪ T` strictly ascending — `mergeDiff_holds` on the small-`T` branch,
 `unionDiff_ok` with `union_holds`, `rdiff_holds` and `canon_lt` on the other. -/
-theorem Tab.unionDiffSel_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.WF) (hs : X.Asc)
+theorem Tab.unionDiffSel_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT : T.WF) (hs : X.Canonical)
     (h : X.unionDiffSel T = .ok (V, U)) :
     (∀ a b, V.Holds a b ↔ X.Holds a b ∨ T.Holds a b) ∧ (∀ a b, U.Holds a b ↔ T.Holds a b ∧ ¬ X.Holds a b) ∧
-      V.WF ∧ U.WF ∧ V.Asc := by
+      V.WF ∧ U.WF ∧ V.Canonical := by
   unfold Tab.unionDiffSel at h
   split at h
   · obtain ⟨hV, hU, wV, wU, aV, -⟩ := Tab.mergeDiff_holds hX hT hs h

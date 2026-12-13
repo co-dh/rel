@@ -78,10 +78,11 @@ variable {k v : Obj}
 def canon (R : Tab k v) : Except String (Tab k v) :=
   (fun y => ⟨y.1, y.2.1, y.2.2⟩) <$> Vals.nub (A := .prod k v) (R.key, R.val)
 
-/-- **`r` is canonical**: `canon`'s answer on some table, so sorted and duplicate-free (`canon_sorted`,
-`canon_distinct`). A proof, decided where `r` is produced; a consumer that would `canon` its input has an `…Of` form
-taking such an `r` (`lamOf`), so no kernel runs on a table known canonical. -/
-def Canonical (r : Tab k v) : Prop := ∃ U : Tab k v, U.canon = .ok r
+/-- **`r` is canonical** (decision U): its rows strictly ascend by `(key, val)` in `Obj.lt`, so sorted and
+duplicate-free. A predicate on rows, not on the encoding, so a row map that keeps the order keeps it; a consumer that
+would `canon` its input has an `…Of` form taking such an `r` (`lamOf`), so no kernel runs on a table known canonical. -/
+def Canonical (r : Tab k v) : Prop :=
+  ∀ j j' : Fin r.n.toNat, j.1 < j'.1 → (Obj.prod k v).lt (r.key.row j, r.val.row j) (r.key.row j', r.val.row j')
 
 /-- **A `canon` answer's atom value column is `foR`**: `kgather`'s answer (`kgather_foR`), never a frame's `.pos`. -/
 theorem canon_val_foR {t : QAtomicType} {R T : Tab k (.atom t)} (h : R.canon = .ok T) :
