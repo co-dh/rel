@@ -100,6 +100,7 @@ theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ �
   | _, _, .id, _, _, a => ⟨a, rfl, fun _ h => h.symm⟩
   | _, _, .outl, _, _, a => ⟨a.1, rfl, fun _ h => h⟩
   | _, _, .outr, _, _, a => ⟨a.2, rfl, fun _ h => h⟩
+  | _, _, .pi .., _, _, _ => ⟨_, rfl, fun _ h => h⟩
   | _, _, .inl, _, _, a => ⟨.inl a, rfl, fun _ h => h⟩
   | _, _, .inr, _, _, a => ⟨.inr a, rfl, fun _ h => h⟩
   | _, _, .alpha F h, _, _, a => by

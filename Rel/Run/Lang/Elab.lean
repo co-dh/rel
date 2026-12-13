@@ -397,6 +397,7 @@ def Tm.instObj (ph : List Rel.QAtomicType) (σ : List Obj) : {A B : Obj} → Tm 
   | _, _, .top V => return .top (← V.instObj ph σ)
   | _, _, .outl => pure .outl
   | _, _, .outr => pure .outr
+  | _, _, t@(.pi ..) => fixed t
   | _, _, .comp R S => return .comp (← R.instObj ph σ) (← S.instObj ph σ)
   | _, _, .conv R => return .conv (← R.instObj ph σ)
   | _, _, .meet R S => return .meet (← R.instObj ph σ) (← S.instObj ph σ)
@@ -2840,6 +2841,7 @@ def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String 
   | .top _ => throw "⊤"
   | .outl => throw "π₁"
   | .outr => throw "π₂"
+  | .pi .. => throw "π(k)"
   | .lam _ => throw "Λ( )"
   | .mem => throw "∋"
   | .inl => pure (.conv .inl)

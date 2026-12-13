@@ -38,13 +38,6 @@ def check {α : Type} (S : Schema α) : Except String Unit :=
   | some n => .error s!"column '{n}' appears twice in schema {S.shown}"
   | none => pure ()
 
-/-- The object of `R`, a schema reversed, its columns paired by `prod` (`none` when it has none): its head is the
-    last column. -/
-def objR {α : Type} (none : α) (prod : α → α → α) : List (String × α) → α
-  | [] => none
-  | [f] => f.2
-  | f :: g :: R => prod (objR none prod (g :: R)) f.2
-
 /-- `S`'s object at `α`: the one layout of `obj`, which the elaborator reads at its own objects. -/
 def objAt {α : Type} (none : α) (prod : α → α → α) (S : Schema α) : α := objR none prod S.reverse
 
@@ -52,12 +45,11 @@ def objAt {α : Type} (none : α) (prod : α → α → α) (S : Schema α) : α
 -- has no unit, so the empty schema is refused by `check` and its `none` here is never read.
 def obj (S : Schema) : Obj := objAt .long .prod S
 
-/-- The column `n` of `R` (reversed, as `objR`): `outr` at the last column, `outl` then the column in the rest, `𝟙`
-    where it is the only column. -/
-def colR (n : String) : (R : List (String × Obj)) → Option ((B : Obj) × Tm (objR .long .prod R) B)
-  | [] => none
-  | [f] => if f.1 = n then some ⟨f.2, .id⟩ else none
-  | f :: g :: R => if f.1 = n then some ⟨f.2, .outr⟩ else (colR n (g :: R)).map fun p => ⟨p.1, .comp .outl p.2⟩
+/-- The column `n` of `R` (reversed, as `objR`): `π(k)`, `k` its first position from the head (the last column). -/
+def colR (n : String) (R : List (String × Obj)) : Option ((B : Obj) × Tm (objR .long .prod R) B) :=
+  (R.findIdx? (·.1 == n)).bind fun k => match h : R[k]? with
+    | some f => some ⟨f.2, .pi R k rfl (by rw [h]; rfl)⟩
+    | none => none
 
 /-- The column `n` of `S` with its object, or the error naming `n` and `S`'s columns. -/
 def col? (S : Schema) (n : String) : Except String ((B : Obj) × Tm S.obj B) := do

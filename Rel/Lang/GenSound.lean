@@ -233,7 +233,7 @@ def Tm.GenHyp (P : {A B : Obj} → Nat → Tm A B → Prop) : {A B : Obj} → Tm
   -- the children's term asks no more than the body (`Tm.genHyp_kids`)
   | _, _, .mu k _ _ b | _, _, .hylo k _ b => b.pol true k = true ∧ b.GenHyp P
   -- every other constructor spelled out: a catch-all's equation lemmas time `simp` out
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
   | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. => True
 
 /-- A wrapper read through (`Tm.Peel`) asks no more than the term round it. -/
@@ -269,7 +269,7 @@ def Tm.monoOK : {A B : Obj} → Tm A B → Bool
   | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.monoOK && S.monoOK && U.monoOK && V.monoOK
   | _, _, .nu k S b => b.pol true k && S.monoOK && b.monoOK
   | _, _, .mu k _ _ b | _, _, .hylo k _ b => b.pol true k && b.monoOK
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
   | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. => true
 
 theorem Tm.monoOK_iff {A B : Obj} (t : Tm A B) : t.monoOK = true ↔ t.GenHyp fun _ _ => True := by
@@ -284,7 +284,7 @@ def Tm.shareOK : {A B : Obj} → Tm A B → Bool
   | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.shareOK && S.shareOK && U.shareOK && V.shareOK
   | _, _, .nu k S b => b.pol true k && S.shareOK && b.shareOK
   | _, _, .mu k _ _ b | _, _, .hylo k _ b => b.pol true k && b.shareOK
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
   | _, _, .var .. | _, _, .prim _ | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. => true
 
 theorem Tm.shareOK_iff {A B : Obj} (t : Tm A B) : t.shareOK = true ↔ t.GenHyp fun _ R => R.fv = [] := by
@@ -1611,6 +1611,16 @@ theorem Tm.sel?_spec {A B : Obj} (t : Tm A B) {f : (n : USize) → Vals A n → 
     (Vals.WF x → Vals.WF (f n x)) ∧ ∀ (ρ : Val) i b, t.den ρ (x.row i) b ↔ (f n x).row i = b := by
   induction t generalizing n with
   | id => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx, fun _ _ _ => Iff.rfl⟩
+  | pi R k hA hB =>
+    obtain rfl := Option.some.inj h; subst hA
+    refine ⟨fun hx => ?_, fun ρ i b => ?_⟩
+    · have e := Schema.proj_nat (V := fun X => {y : Vals X n // Vals.WF y}) (W := (Vals · n))
+        (fV := fun y => ⟨y.1.1, y.2.1⟩) (sV := fun y => ⟨y.1.2, y.2.2⟩) (fW := (·.1)) (sW := (·.2)) (fun y => y.1)
+        (fun _ => rfl) (fun _ => rfl) R k hB ⟨x, hx⟩
+      simp only [Schema.projVals, cast_eq]; rw [← e]; exact Subtype.property _
+    · have e := Schema.proj_nat (V := (Vals · n)) (W := Obj.El) (fV := (·.1)) (sV := (·.2)) (fW := Prod.fst)
+        (sW := Prod.snd) (fun y => y.row i) (fun _ => rfl) (fun _ => rfl) R k hB x
+      simp only [Tm.den, Schema.projVals, cast_eq]; rw [e]; exact eq_comm
   | outl => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx.1, fun _ _ _ => eq_comm⟩
   | outr => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx.2, fun _ _ _ => eq_comm⟩
   | comp R S ihR ihS =>
@@ -1741,6 +1751,7 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
   case id => exact GenK.id_wf
   case top => exact GenK.top_wf (w _ (by omega))
   case outl => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.outl_wf h hX
+  case pi R k hA hB => exact GenK.select_wf (t := .pi R k hA hB) rfl GenK.id_wf
   case outr => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.outr_wf h hX
   case mem => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.mem_wf h hX
   case inl => exact GenK.ofVals_wf fun _ _ _ hX h => Tab.inl_wf h hX
@@ -1833,6 +1844,7 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
   case id => exact GenK.id_sound
   case top V ih => exact GenK.top_sound (code_of ((ih (by omega)).1 η ρ hl hs)) (code_wf (gen_wf V η hs.2))
   case outl => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.outl_holds h hX
+  case pi R k hA hB => simpa only [Relation.eq_comp, Tm.den] using GenK.select_sound (t := .pi R k hA hB) rfl ρ GenK.id_sound GenK.id_wf
   case outr => exact GenK.ofVals_row_sound fun _ _ _ hX h => Tab.outr_holds h hX
   case comp R S ihR ihS =>
     exact Tm.compGen_sound ρ (fun s => s.GenHyp η.sh.Shares) S (code_of ((ihR (by omega)).1 η ρ hl.1 hs))

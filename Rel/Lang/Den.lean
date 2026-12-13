@@ -1031,6 +1031,8 @@ noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → _root_.Rel (Obj.El
   | ρ, _, _, .nu k S b => Core.Rel.nu fun X => S.den ρ ⊓ b.den (ρ.bind k X)
   | ρ, _, _, .mu k _ _ b => Core.Rel.mu fun X => b.den (ρ.bind k X)
   | ρ, _, _, .hylo k _ b => Core.Rel.mu fun X => b.den (ρ.bind k X)
+  -- last, so the numbered equations above (`Tm.den.eq_24`, read by `PreludePositions`) keep their numbers
+  | _, _, _, .pi R k hA hB => graph fun a => Schema.proj (V := Obj.El) Prod.fst Prod.snd R k hB (cast (congrArg Obj.El hA) a)
 
 /-- The spine `f` of a row given the meanings `ss` of its later arguments: the row's meaning of all of them, in
     the order `compile` passes their codes; a call's body with them bound at its `ks`; `𝟘` where `f` is neither
@@ -1328,6 +1330,51 @@ theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ i ∈ t
     · rw [Val.bind_ne e, Val.bind_ne e]; exact h i (by simp [Tm.fv, hi, e])
   | _ => intro ρ ρ' _; exact ⟨rfl, fun _ => rfl⟩
 
+/-- `Schema.proj` commutes with a map `φ` that commutes with `fst` and `snd`: a row of a column set's projection is the
+    projection of its row, the projection of a `WF` value is the value's. -/
+theorem Schema.proj_nat {V W : Obj → Type} {fV : ∀ {A B : Obj}, V (.prod A B) → V A} {sV : ∀ {A B : Obj}, V (.prod A B) → V B}
+    {fW : ∀ {A B : Obj}, W (.prod A B) → W A} {sW : ∀ {A B : Obj}, W (.prod A B) → W B} (φ : ∀ {X : Obj}, V X → W X)
+    (hf : ∀ {A B : Obj} (x : V (.prod A B)), φ (fV x) = fW (φ x)) (hs : ∀ {A B : Obj} (x : V (.prod A B)), φ (sV x) = sW (φ x)) :
+    ∀ (R : List (String × Obj)) (k : Nat) {B : Obj} (hB : R[k]?.map Prod.snd = some B) (x : V (Schema.objR .long .prod R)),
+    φ (Schema.proj fV sV R k hB x) = Schema.proj fW sW R k hB (φ x)
+  | [], _, _, h, _ => by simp at h
+  | [_], _ + 1, _, h, _ => by simp at h
+  | [_], 0, _, h, x => by obtain rfl := Option.some.inj h; rfl
+  | _ :: _ :: _, 0, _, h, x => by obtain rfl := Option.some.inj h; exact hs x
+  | _ :: g :: R, k + 1, _, h, x => by
+    show φ (Schema.proj fV sV (g :: R) k h (fV x)) = Schema.proj fW sW (g :: R) k h (fW (φ x))
+    exact (Schema.proj_nat (fV := fV) (sV := sV) (fW := fW) (sW := sW) φ hf hs (g :: R) k h (fV x)).trans
+      (congrArg _ (hf x))
+
+/-- `Schema.proj` on the `outl`/`outr` chain after `x` means `x` then the projection of a row. -/
+theorem Schema.proj_den (ρ : Val) {X : Obj} : ∀ (R : List (String × Obj)) (k : Nat) {B : Obj}
+    (hB : R[k]?.map Prod.snd = some B) (x : Tm X (Schema.objR .long .prod R)),
+    (Schema.proj (V := Tm X) (·.comp .outl) (·.comp .outr) R k hB x).den ρ =
+      x.den ρ ∘r graph (Schema.proj (V := Obj.El) Prod.fst Prod.snd R k hB)
+  | [], _, _, h, _ => by simp at h
+  | [_], _ + 1, _, h, _ => by simp at h
+  | [_], 0, _, h, x => by
+    obtain rfl := Option.some.inj h
+    funext a c; apply propext; constructor
+    · intro hx; exact ⟨c, hx, rfl⟩
+    · rintro ⟨b, hb, rfl⟩; exact hb
+  | _ :: _ :: _, 0, _, h, x => by obtain rfl := Option.some.inj h; rfl
+  | _ :: g :: R, k + 1, _, h, x => by
+    show (Schema.proj (V := Tm X) (·.comp .outl) (·.comp .outr) (g :: R) k h (x.comp .outl)).den ρ =
+      x.den ρ ∘r graph fun y => Schema.proj (V := Obj.El) Prod.fst Prod.snd (g :: R) k h y.1
+    rw [Schema.proj_den ρ (g :: R) k h]
+    funext a c; apply propext; constructor
+    · rintro ⟨b, ⟨d, hd, rfl⟩, rfl⟩; exact ⟨d, hd, rfl⟩
+    · rintro ⟨d, hd, rfl⟩; exact ⟨_, ⟨d, hd, rfl⟩, rfl⟩
+
+/-- **`π(k)` is the `outl`/`outr` chain** to the column `k` of `R` (decision D): one node, the same relation, so every
+    law of the binary product applies to it. -/
+theorem Tm.pi_den (ρ : Val) (R : List (String × Obj)) (k : Nat) {B : Obj} (hB : R[k]?.map Prod.snd = some B) :
+    (Tm.pi R k rfl hB).den ρ = (Schema.proj (V := Tm _) (·.comp .outl) (·.comp .outr) R k hB .id).den ρ := by
+  rw [Schema.proj_den]; funext a c; apply propext; constructor
+  · intro h; exact ⟨a, rfl, h⟩
+  · rintro ⟨b, rfl, h⟩; exact h
+
 /-! ### Substitution -/
 
 /-- A substitution: the term `σ k A B` for the variable `k` read at `A ⟶ B`; `none` keeps the variable. -/
@@ -1364,7 +1411,7 @@ def Tm.bv : {A B : Obj} → Tm A B → List Nat
   | _, _, .mu k _ _ b => k :: b.bv
   | _, _, .hylo k _ b => k :: b.bv
   -- every leaf listed, as `Tm.fv` lists them
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .var _
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .var _
   | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => []
 
 /-- `t` with each variable `k` at `A ⟶ B` replaced by `σ k A B` where that is `some`: a binder keeps its own variable,
@@ -1388,7 +1435,7 @@ def Tm.subst (σ : Subst) (hd : Bool) : {A B : Obj} → Tm A B → Tm A B
   | _, _, .nu k S b => .nu k (S.subst σ false) (b.subst (σ.erase k) false)
   | _, _, .mu k w n b => .mu k w n (b.subst (σ.erase k) false)
   | _, _, .hylo k w b => .hylo k w (b.subst (σ.erase k) false)
-  | _, _, t@(.val _) | _, _, t@(.uni _) | _, _, t@.zero | _, _, t@.id | _, _, t@.outl | _, _, t@.outr
+  | _, _, t@(.val _) | _, _, t@(.uni _) | _, _, t@.zero | _, _, t@.id | _, _, t@.outl | _, _, t@.outr | _, _, t@(.pi ..)
   | _, _, t@.mem | _, _, t@.inl | _, _, t@.inr | _, _, t@(.alpha ..) | _, _, t@(.prim _) | _, _, t@(.call ..) => t
 
 /-- **Substitution**: `t` with `σ` put for its variables means `t` under the valuation `σ` reads, where no term of `σ`
