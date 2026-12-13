@@ -1,36 +1,24 @@
-# REL-NAT-FOLD-3 handoff (worktree agent-a2b4ea769953f2e67)
+# REL-NAT-FOLD-5 handoff
 
-## Done (committed)
-- 7e7168f (Rust): crate/src/key.rs SK_U64=9, SK_KEY=SK_KINDS_N=10; kwin.rs ends/key_ends/range read an SK_U64 block
-  unsigned (key_ends = None when a block's signed metadata straddles 2^63 -> sort.rs asc_blk walks the words,
-  ascending_enc refutes from metadata only when both ends are Some); asc.rs order(13) = (8,false,false), keyed carries
-  the key kind; test u64_order_spans_the_sign_bit. cargo test --release: 139 pass; sh crate/build.sh syms rc=0.
-- ee3a78d (Lean): Scan.Kind | u64 (width 8); Sort.orderKind .nat = some .u64; Asc.ascLayout .u64 = (8,false,false);
-  Run/Core ascOrd_some/atomKey_inj take only t ≠ .general; RepSums nat refutation removed; ObjOrder case nat;
-  AscTest nat #guard/decide pair (words across 2^63). Built green: 32 modules incl. AscTest + 6 test modules.
-- Gates pointfree/listban/axioms NOT run yet (Makefile axioms:124, listban:202, pointfree:207; the last two depend on
-  `index`: run lean-refactor -C <W> index then the gate commands directly).
+## Done
+- 8d75c83 step 0: an unflagged block's sum counts every row. Lean `Coc.blockOf` (Rel/Kernel/Coc.lean ~33) sums all keys;
+  `Coc.sumNul` is only the trailer word now. `blockOf_chain` (Rel/KernelSpec/Scan.lean ~1345) lost its
+  `s.lo ≠ minValue` and no-null-word hypotheses (no callers). CocTest natPair: bsum 0xffffffffffffffff (decide+guard).
+  Rust: encode_meta_blk sums all (enc.rs ~76), konst_meta v*nb, shiftable/scale/kscan sum summary drop MIN guards;
+  scan.rs `span`'s `end` filter at i64::MIN KEPT (span_bounds_every_word fails without it: op 3 acc k=-1 at lo=MIN).
+- Verified: lake build CocTest OwnTest TestTable ScatterTest ScanTest TestNullband AscTest BitRowsTest NoMinTest
+  KernelSpec.Scan/Encoding/Alp green; cargo test --release 141 ok; build.sh syms ok.
+- Not fixed: a column already on disk whose unflagged block held the type's minimum carries the old (skipping) bsum;
+  the trailer word is unchanged, so readers cannot tell it apart.
 
-## Coordinator decision (c), not yet implemented: unsigned writer for nat
-- Nullable block: base = umin − 1 mod 2^64; the forbidden word of a nullable nat column is 2^64−1 (not 2^63);
-  Enc.NoMin generalises to "the word whose residual is 0 under base = min−1"; the writer errors naming the row.
-- Writer is type-blind today: qlean_coc_encode(width,x,nul,step) (crate/src/ffi/coc.rs:33), qlean_k_nomin (coc.rs:49),
-  enc.rs encode_meta_blk:61, for_meta:110, nul_meta:136 (k == i64::MIN), nul_pack:155, encode ~396-400;
-  Sink::no_min ffi.rs:460, answer_nul ffi.rs:421; writers of nat-capable columns: scan.rs 1218/1364-1370 (kscan),
-  ffi/csv.rs:49, coc.rs no_min:164. Lean: Coc.blockOf (Coc.lean:32; 35 uses: KernelSpec.Encoding 11, KernelSpec.Scan 22),
-  Coc.nulBlock (16 uses, Encoding 13), Enc.NoMin (Scatter:81; 18 uses).
-- Plan: unsigned min/max = signed min/max of v ^ 2^63, flipped back (residuals, width, packRes unchanged; only base,
-  maxv, check bsum). Add a signed/unsigned parameter with the signed default so the 35 blockOf uses build unchanged
-  (build Encoding + KernelSpec.Scan first). The banned null word does NOT carry through the flip (flip maps i64::MIN
-  to nat 0): nul_meta/nul_pack/nulBlock/Enc.NoMin/qlean_k_nomin take the banned word explicitly. Update the @[extern]
-  arities and CocTest/NoMinTest pairs; NoMinTest: nullable nat rejects 2^64−1, accepts 2^63.
-- Keep kwin::key_ends' straddle check: correct for both metadata forms and needed until every writer is threaded.
-
-## Left (unchanged from brief)
-2. Run: Env.foldOver field Elab.lean:984; uses Elab 2186-2187 (fixSource), 2224-2229 (.fold), 2713-2714
-   (declaredSource), Expand 1170; alphaView Elab:2051 returns [0, succ] for Obj.nat; GenK counted loop for
-   foldN/foldNP modelled on GenK.foldI (GenK.lean:323) via Tab.foldRounds (Run/Fix.lean:78); proofs beside
-   GenK.foldI_sound (GenKFold.lean:366), foldI_wf (GenSound.lean:629); never GenK.hylo.
-3. Grammar token ⦈ₚ, Source.lean take/drop rows, REL_CALC_EMIT regen.
-4. Long n cast to nat (Kernel/Cast castOK .i64 .nat); negative-n callers rewritten (Edit, Frame, FrameGroup, ListFix,
-   frame tests, TestFrameUnbounded, Test/TakeDrop, PreludeTakeDrop); delete frame Take(-k).
+## Left: step 1b (nat writers u=true, z=2^64-1)
+- Plan for the proofs (one mechanism for both orders): with z = if u then -1 else minValue, the u-order on keys is the
+  order of d(k) = (k - z).toUInt64.toNat for every key ≠ z (signed: k.toInt + 2^63; unsigned: k+1 mod 2^64), and for a
+  plain block the order of (k - (z+1)).toUInt64.toNat on all keys. A flagged block's base = mn - 1 has d = d(mn) - 1 and
+  residual (k - base).toUInt64.toNat = d(k) - d(base). Restate blockOf_bounds / planBlock_bounds / planBlock_nul /
+  foROpt_encode (Encoding.lean 465, 613, 672, 777) over d instead of toInt, with a hypothesis tying z to u.
+- Then: wordsFoR/wordsOpt take the atom type (Scatter.lean 66-78), Enc.NoMin by atom type (Scatter.lean 80: raw .nat and
+  2^64-1), blockMinOk/knoMin with d=(base-z) (NoMin.lean 17), knoMin_sound, wordsOpt_ok / wordsFoR_noMin / kscan_noMin
+  (Closure.lean 572, 1079, 1092), Opt.noMin users (Run/Core 118, 1327; Run/Cols 144; Run/Gather 136; RepCanon 914),
+  csv nat writer, crate/src/scan.rs ~1107 `no_min && base*mul+d == i64::MIN` → o.z, kwin::key_ends.
+- 2-4: unchanged from REL-NAT-FOLD-4's handoff (Elab.lean:984/2051, GenK.lean:323, Run/Fix.lean:78; grammar; castOK).
