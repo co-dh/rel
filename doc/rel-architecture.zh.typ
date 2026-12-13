@@ -339,8 +339,8 @@ asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
 )
 
 待 owner 决定（选项与推荐在 `/data/tmp/hb10c/brief.md`，决定前相关步骤不发）：
-- Q2 `est` 的文本：`∋ ∩ (∈ \ (Q ∪ 𝟙)°)` 在数组对象上建不成常量（`\` 要 universe），prelude 拒绝它；
-  无除法的 `∋ − (⟨∋,∋⟩(𝟙 − cor(Q ∪ 𝟙))π₁)` 建得成，就是 §4 `est(Q)` 行写的复合 `G − ⟨G,G⟩ ≫ Y ≫ π₁`，但定理要重证。
+- Q2 `est` 的文本（已决定，REL-EST-AOP 292b5e7）：规约是 AOP 的 min，`est(Q) ≜ ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°`（右除，不要 universe）；
+  运行仍走 §4 `est(Q)` 行的复合 `G − ⟨G,G⟩ ≫ Y ≫ π₁`，`Row.est_cor` 证二者相等。
 
 // ───────────────────────────── 2
 = 语义映射 `⟦−⟧`：`Tm.den ρ : Core.Rel A.El B.El`
@@ -553,7 +553,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     `fold`」）的融合形式，定理 `⟦length 行⟧ = ⟦fold 定义⟧` 即 `Tm.lengthDef_den`（已证）],
   [`at(k)`], [格界 → `scan` 测 `k < e − s` → where → `gather`（格，及 payload 第 `s + k` 个）；`m + k ≥ 2^63` 拒绝],
   [`est(Q)`], [`G = ∋`、`D = ran ⟨G, G⟩`、`V = ran G`；`Y = (D − Q(D)) − ran ⟨V, V⟩`（失败的对，去掉对角）；
-    结果 `G − ⟨G, G⟩ ≫ Y ≫ π₁`。只用 `∋` `⟨,⟩` `ran` `−` `≫` `π₁` 各行，`Q` 只在一个数组内的对 `D` 上跑；
+    结果 `G − ⟨G, G⟩ ≫ Y ≫ π₁`；规约 `est(Q) ≜ ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°`，`Row.est_cor` 证此复合等于它。只用 `∋` `⟨,⟩` `ran` `−` `≫` `π₁` 各行，`Q` 只在一个数组内的对 `D` 上跑；
     `D` 是 coreflexive，`D − Q(D)` 只看 `Q p p`，即 `Q` 按对角读（`D − Q(D) = D − (Q(D) ∩ D)`）],
   [`front(Q)`], [`G` `D` 同上；`Q` 按对角读（同 `est`）：`Δ = Q(D) ∩ D`（`D` 中 `Q p p` 的对 `p`）；
     `w = D ≫ ⟨π₂, π₁⟩`，`S = dom (w ≫ Δ)`（交换后也在 `Δ` 中的对；`D` 含每对的交换），`Y = Δ − S`
