@@ -260,41 +260,58 @@ impl Cells<'_> {
 /// Below this many cells still tied, a comparison sort of each tied group costs less than another radix round.
 const TIED: usize = 64;
 
-/// The dense ranks of the cells `r[s..e]`, `(s, e)` of `u`, in `lex` order (equal contents one rank). Round `d` grades
-/// only the cells still tied on their first `d` elements, by `(group, element d)` with `lsd`, the grade `asc` is built
-/// on: the work is the sum over cells of the depth at which each separates, where a comparison sort pays `n log n`
-/// compares of whole cells. `ord` holds the cells, a tied group a contiguous block of it; `brk[w]` is set once cell
-/// `ord[w]` is known to differ from `ord[w - 1]`.
+/// The dense ranks of the cells `r[s..e]`, `(s, e)` of `u`, in `lex` order (equal contents one rank). A tied group
+/// shares its first `d` elements; each round reads every tied cell against its group's leader (the longest cell) to
+/// their first difference `l` (`lcp`), and grades all groups at once with `lsd` by `(group, side, element l)`: below
+/// the leader by ascending `l`, the leader's equals, above it by descending `l` (a cell that leaves the leader at `l`
+/// is beside every cell that follows it further). Cells tied on that key go on at depth `l + 1`. A family of
+/// prefixes or of one repeated value settles in one round, where a round per element paid `Σ lcp` radix rounds
+/// (perf, FrameQuery's running frames: 10⁴ rounds, each shedding one cell). `ord` holds the cells, a tied group a
+/// contiguous block of it; `brk[w]` is set once cell `ord[w]` is known to differ from `ord[w - 1]`.
 fn lex_ranks(run: Runner, r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, String> {
     let cell = |k: usize| &r[u[k].0..u[k].1];
-    let n = u.len();
+    let (n, top) = (u.len(), u.iter().map(|&(s, e)| (e - s) as u64).max().unwrap_or(0));
     let (mut ord, mut brk) = (pod::collect_of("asc", "a cells column's span order", n, 0..n)?, pod::vec_of("asc", "a cells column's span breaks", n, false)?);
     let (mut a, mut gid) = (pod::collect_of("asc", "a cells column's tied positions", n, 0..n)?, pod::zeros::<u64>("asc", "a cells column's tied groups", n)?);
-    let mut d = 0;
+    let mut dep = pod::zeros::<usize>("asc", "a cells column's tied depths", n)?;
     while !a.is_empty() {
+        let ends = |s: usize| (s + 1..a.len()).find(|&k| gid[k] != gid[s]).unwrap_or(a.len());
         if a.len() < TIED {
             let mut s = 0;
             while s < a.len() {
-                let e = (s..a.len()).find(|&k| gid[k] != gid[s]).unwrap_or(a.len());
+                let (e, d) = (ends(s), dep[s]);
                 let (w0, w1) = (a[s], a[e - 1] + 1);
-                ord[w0..w1].sort_by(|&x, &y| lex(cell(x), cell(y)));
-                for w in w0 + 1..w1 { brk[w] = lex(cell(ord[w - 1]), cell(ord[w])).is_ne() }
+                ord[w0..w1].sort_by(|&x, &y| lex(&cell(x)[d..], &cell(y)[d..]));
+                for w in w0 + 1..w1 { brk[w] = lex(&cell(ord[w - 1])[d..], &cell(ord[w])[d..]).is_ne() }
                 s = e;
             }
             break;
         }
-        let at_d = |k: usize| cell(ord[a[k]]).get(d).copied();
+        let mut lead = pod::zeros::<usize>("asc", "a cells column's tied leaders", a.len())?;
+        let mut s = 0;
+        while s < a.len() {
+            let e = ends(s);
+            let p = (s..e).map(|k| ord[a[k]]).max_by_key(|&c| u[c].1 - u[c].0).unwrap_or(ord[a[s]]);
+            lead[s..e].fill(p);
+            s = e;
+        }
+        let x = |k: usize| cell(ord[a[k]]);
+        let l = pod::collect_of("asc", "a cells column's tied prefixes", a.len(), (0..a.len()).map(|k| dep[k] + lcp(&x(k)[dep[k]..], &cell(lead[k])[dep[k]..])))?;
+        // below the leader `l`, its equals `top + 1`, above it `2 top + 2 - l` (`l ≤ top`)
+        let side = |k: usize| { let (p, v) = (cell(lead[k]), x(k).get(l[k])); match v { None if p.len() == l[k] => top + 1, Some(v) if p.get(l[k]).is_none_or(|w| v > w) => 2 * top + 2 - l[k] as u64, _ => l[k] as u64 } };
         let vs = vec![core::mem::take(&mut gid),
-                      pod::collect_of("asc", "a cells column's tied present", a.len(), (0..a.len()).map(|k| at_d(k).is_some() as u64))?,
-                      pod::collect_of("asc", "a cells column's tied elements", a.len(), (0..a.len()).map(|k| at_d(k).unwrap_or(0)))?];
+                      pod::collect_of("asc", "a cells column's tied sides", a.len(), (0..a.len()).map(side))?,
+                      pod::collect_of("asc", "a cells column's tied present", a.len(), (0..a.len()).map(|k| x(k).len() > l[k]).map(u64::from))?,
+                      pod::collect_of("asc", "a cells column's tied elements", a.len(), (0..a.len()).map(|k| x(k).get(l[k]).copied().unwrap_or(0)))?];
         let p = lsd(run, &vs, a.len())?;
+        let at = |k: usize| p.as_ref().map_or(k, |p| p[k] as usize);
+        let ls = pod::collect_of("asc", "a cells column's tied prefixes", a.len(), (0..a.len()).map(|k| l[at(k)]))?;
         if let Some(p) = &p {
             let cs = pod::collect_of("asc", "a cells column's tied order", a.len(), p.iter().map(|&j| ord[a[j as usize]]))?;
             for (k, c) in cs.into_iter().enumerate() { ord[a[k]] = c }
         }
-        let at = |k: usize| p.as_ref().map_or(k, |p| p[k] as usize);
         let same = |i: usize, j: usize| vs.iter().all(|v| v[i] == v[j]);
-        let (mut na, mut ngid) = (pod::collect_of("asc", "a cells column's tied positions", a.len(), core::iter::empty())?, pod::collect_of("asc", "a cells column's tied groups", a.len(), core::iter::empty())?);
+        let (mut na, mut ngid, mut nd) = (pod::collect_of("asc", "a cells column's tied positions", a.len(), core::iter::empty())?, pod::collect_of("asc", "a cells column's tied groups", a.len(), core::iter::empty())?, pod::collect_of("asc", "a cells column's tied depths", a.len(), core::iter::empty())?);
         let mut s = 0;
         while s < a.len() {
             let i = at(s);
@@ -302,23 +319,29 @@ fn lex_ranks(run: Runner, r: &[u64], u: &[(usize, usize)]) -> Result<Vec<u64>, S
             // a run's first cell differs from the one before it unless that is of another group (a break already)
             if s > 0 && vs[0][i] == vs[0][at(s - 1)] { brk[a[s]] = true }
             // one cell, or cells past their end (equal), are settled
-            if e - s > 1 && vs[1][i] == 1 { for k in s..e { na.push(a[k]); ngid.push(s as u64) } }
+            if e - s > 1 && vs[2][i] == 1 { for k in s..e { na.push(a[k]); ngid.push(s as u64); nd.push(ls[k] + 1) } }
             s = e;
         }
-        (a, gid, d) = (na, ngid, d + 1);
+        (a, gid, dep) = (na, ngid, nd);
     }
     let mut rk = pod::zeros::<u64>("asc", "a cells column's span ranks", n)?;
     for w in 1..n { rk[ord[w]] = rk[ord[w - 1]] + brk[w] as u64 }
     Ok(rk)
 }
 
-/// `a.cmp(b)` (`lexLe`): the common prefix skipped 64 words at a time by slice `==`, a `memcmp`, where `Ord` on `[u64]`
-/// compares word by word (perf: long equal cells made the sort's compare most of `kasc`).
-fn lex(a: &[u64], b: &[u64]) -> core::cmp::Ordering {
-    let (n, mut i) = (a.len().min(b.len()), 0);
+/// The length of the common prefix of `a` and `b`: nothing read where they are one slice (cells of one start), else
+/// 64 words at a time by slice `==`, a `memcmp`, where a loop compares word by word.
+fn lcp(a: &[u64], b: &[u64]) -> usize {
+    let n = a.len().min(b.len());
+    if a.as_ptr() == b.as_ptr() { return n }
+    let mut i = 0;
     while i + 64 <= n && a[i..i + 64] == b[i..i + 64] { i += 64 }
-    a[i..].cmp(&b[i..])
+    i + a[i..n].iter().zip(&b[i..n]).take_while(|(x, y)| x == y).count()
 }
+
+/// `a.cmp(b)` (`lexLe`): the common prefix skipped by `lcp` (perf: long equal cells made the sort's compare most of
+/// `kasc`).
+fn lex(a: &[u64], b: &[u64]) -> core::cmp::Ordering { let i = lcp(a, b); a[i..].cmp(&b[i..]) }
 
 /// A key column of `kasc` and `kseen`: an atom column, a `pos` atom column (word `i` is `i`), or a `cells` one.
 /// `Nul`: an atom column holding a null (`Coc::nuls`, its bitmap beside it), keyed by Lean `nulCodes`' two columns.
@@ -509,16 +532,26 @@ mod tests {
     /// `lex_ranks` is the dense rank under `lex`, on small and large alphabets, short and long cells, and tied groups both
     /// below and above the `TIED` cutoff (many copies of one prefix).
     #[test] fn lex_ranks_are_dense_lex_ranks() {
-        let mut s = 0x9e37_79b9_7f4a_7c15u64;
-        for (alpha, len, cnt) in [(2u64, 3u64, 40usize), (2, 6, 500), (3, 12, 3000), (1 << 40, 5, 3000), (1, 70, 400), (4, 200, 300)] {
-            let r: Vec<u64> = (0..cnt as u64 * len).map(|_| xs(&mut s) % alpha).collect();
-            let u: Vec<(usize, usize)> = (0..cnt).map(|_| { let a = xs(&mut s) as usize % (r.len() / 2); (a, a + xs(&mut s) as usize % len as usize) }).collect();
-            let got = lex_ranks(crate::c::pool(), &r, &u).expect("lex_ranks");
+        let check = |r: &[u64], u: &[(usize, usize)], what: &str| {
+            let got = lex_ranks(crate::c::pool(), r, u).expect("lex_ranks");
             let mut o: Vec<usize> = (0..u.len()).collect();
             o.sort_by(|&a, &b| r[u[a].0..u[a].1].cmp(&r[u[b].0..u[b].1]));
             let mut want = vec![0u64; u.len()];
             for w in 1..o.len() { want[o[w]] = want[o[w - 1]] + (r[u[o[w - 1]].0..u[o[w - 1]].1] != r[u[o[w]].0..u[o[w]].1]) as u64 }
-            assert_eq!(got, want, "alpha {alpha} len {len} cnt {cnt}");
+            assert_eq!(got, want, "{what}");
+        };
+        let mut s = 0x9e37_79b9_7f4a_7c15u64;
+        for (alpha, len, cnt) in [(2u64, 3u64, 40usize), (2, 6, 500), (3, 12, 3000), (1 << 40, 5, 3000), (1, 70, 400), (4, 200, 300)] {
+            let r: Vec<u64> = (0..cnt as u64 * len).map(|_| xs(&mut s) % alpha).collect();
+            let u: Vec<(usize, usize)> = (0..cnt).map(|_| { let a = xs(&mut s) as usize % (r.len() / 2); (a, a + xs(&mut s) as usize % len as usize) }).collect();
+            check(&r, &u, &format!("alpha {alpha} len {len} cnt {cnt}"));
+        }
+        // running frames (one start, every length) and overlapping windows of few values, each far past `TIED`
+        for alpha in [1u64, 2, 1 << 40] {
+            let r: Vec<u64> = (0..2000).map(|_| xs(&mut s) % alpha).collect();
+            check(&r, &(0..700).map(|i| (0, i)).collect::<Vec<_>>(), &format!("frames alpha {alpha}"));
+            check(&r, &(0..700).map(|i| (i % 13, i % 13 + i)).collect::<Vec<_>>(), &format!("windows alpha {alpha}"));
+            check(&r, &(0..700).map(|i| (i % 5, 1300 - i % 3)).collect::<Vec<_>>(), &format!("suffixes alpha {alpha}"));
         }
     }
     /// The `pos` bound with no rows allocated: `2^63` rows are in order, one more is `ascWords`' error.
