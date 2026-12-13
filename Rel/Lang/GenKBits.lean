@@ -998,7 +998,8 @@ theorem Tab.ldivTabMat_wf {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc : 
 
 /-- **`kgather` answers** on valid columns whose index holds no null and every index is below `n`. -/
 theorem kgather_ok {m n : USize} {ix e : Enc} (hi : Enc.Valid m ix) (he : Enc.Valid n e) (hiN : hasNul ix = false)
-    (hr : ∀ k < m.toNat, ((raw .i64 m ix)[k]?.getD 0).toNat < n.toNat) : ∃ o, kgather m ix n e = .ok o := by
+    (hr : ∀ k < m.toNat, ((raw .i64 m ix)[k]?.getD 0).toNat < n.toNat) (t : QAtomicType := .i64) :
+    ∃ o, kgather m ix n e t = .ok o := by
   have h1 := (foRWords_valid "gather: ix" m ix).1 hi
   have h2 := (foRWords_valid "gather: e" n e).1 he
   have s1 := (foRWords_raw _ _ _ _ h1).2
@@ -1330,7 +1331,7 @@ theorem Arr.valid_of_gather {t : QAtomicType} {n M : USize} {ix : Enc} {x : Arr 
 theorem Opt.gather_ok {t : QAtomicType} {n M : USize} {ix : Enc} (x : Opt t n) (hx : Enc.Valid n x.enc)
     (hi : Enc.Valid M ix) (hiN : hasNul ix = false) (hr : ∀ k < M.toNat, ((raw .i64 M ix)[k]?.getD 0).toNat < n.toNat) :
     ∃ v, Opt.gather M ix x = .ok v := by
-  obtain ⟨o, ho⟩ := kgather_ok hi hx hiN hr
+  obtain ⟨o, ho⟩ := kgather_ok hi hx hiN hr t
   unfold Opt.gather; split
   · exact ⟨_, rfl⟩
   · rename_i h; rw [ho] at h; cases h

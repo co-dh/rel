@@ -65,24 +65,26 @@ def noNul (what : String) (m : USize) (e : Enc) : Except String Unit :=
 /-- Words as a `foR` answer of 8-byte elements, `foRWords`' converse: the extern `Coc.encode` (`Coc.encodeAt` at
 `lgEnc`), which `qlean_coc_encode` writes (`exports::scan::for_words`). `nul` is `encode`'s null bitmap, row `i` null
 where `Column.bitAt nul i` (its word then unread); empty, the default, for a column with none. `step` is `encode`'s. -/
-@[reducible] def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) (step : UInt64 := 1) : Enc :=
+@[reducible] def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) (step : UInt64 := 1)
+    (u : Bool := QAtomicType.i64.unsigned) (z : Int64 := QAtomicType.i64.forbidden) : Enc :=
   -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
-  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul step
+  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul step u z
 
-/-- `wordsFoR` of a nullable column: the first row not null holding the word 2^63, which the column would read as null,
+/-- `wordsFoR` of a nullable column: the first row not null holding the forbidden word, which the column would read as null,
 is the error, naming `what`. -/
-def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) (step : UInt64 := 1) : Except String Enc :=
+def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) (step : UInt64 := 1)
+    (u : Bool := QAtomicType.i64.unsigned) (z : Int64 := QAtomicType.i64.forbidden) : Except String Enc :=
   -- `Array.range`, not `List.range`: `listban` keeps lists off the compiled path
-  match (Array.range ws.size).find? fun i => !Column.bitAt nul i && ws[i]?.getD 0 == 0x8000000000000000 with
-  | some i => throw s!"{what}: row {i} holds the word 2^63, which a nullable column reads as null"
-  | none => pure (wordsFoR ws nul step)
+  match (Array.range ws.size).find? fun i => !Column.bitAt nul i && ws[i]?.getD 0 == z.toUInt64 with
+  | some i => throw s!"{what}: row {i} holds the word {QAtomicType.forbiddenText u}, which a nullable column reads as null"
+  | none => pure (wordsFoR ws nul step u z)
 
-/-- No row of `e` that is no null holds the word `Int64.minValue`, which a writer of a flagged block would turn into
+/-- No row of `e` that is no null holds the forbidden word, which a writer of a flagged block would turn into
     the null (decision M). -/
-def _root_.Rel.Enc.NoMin (n : USize) (e : Enc) : Prop :=
-  ∀ i < n.toNat, (foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? ≠ some 0x8000000000000000
+def _root_.Rel.Enc.NoMin (t : QAtomicType) (n : USize) (e : Enc) : Prop :=
+  ∀ i < n.toNat, (foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? ≠ some t.forbidden.toUInt64
 
-instance (n : USize) (e : Enc) : Decidable (Rel.Enc.NoMin n e) := by unfold Rel.Enc.NoMin; infer_instance
+instance (t : QAtomicType) (n : USize) (e : Enc) : Decidable (Rel.Enc.NoMin t n e) := by unfold Rel.Enc.NoMin; infer_instance
 
 /-- The flag words `ns` (`foRNuls`' form) as `wordsFoR`'s null bitmap, one bit a row, set where the flag is not `0`:
 `packOf`, the one bit packer, so `bitAt_packOf` reads it back. -/
@@ -107,7 +109,8 @@ has no answer at a null and refuses its first null row. An op reading its diviso
 is refused first where a row exists: the kernel finds a failing row from `e` alone. After that, the first error in
 the order `ix`, `e`, a null index, a null under an op other than `.last`, the rows is the answer. -/
 @[extern "qlean_k_scatter"]
-def kscatter (op : @& Op) (m : USize) (ix e : @& Enc) (n : USize) (fill : UInt64) : Except String Enc :=
+def kscatter (op : @& Op) (m : USize) (ix e : @& Enc) (n : USize) (fill : UInt64)
+    (t : QAtomicType := .i64) : Except String Enc :=
   if op.readsDivisor && m != 0 then throw "scatter: rdiv and rmod divide by the cell, which no row test sees" else do
   let is ← foRWords "scatter: ix" m ix
   let es ← foRWords "scatter: e" m e
@@ -116,6 +119,6 @@ def kscatter (op : @& Op) (m : USize) (ix e : @& Enc) (n : USize) (fill : UInt64
   let o ← scatterWords op is es n.toNat fill
   let nul ← if hasNul e then nulMap <$> scatterWords .last is (foRNuls m e) n.toNat 0 else pure .empty
   -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
-  pure (Coc.encode (USize.ofNat32 8 (by decide)) (o.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul)
+  pure (Coc.encode (USize.ofNat32 8 (by decide)) (o.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul 1 t.unsigned t.forbidden)
 
 end Rel.Kernel

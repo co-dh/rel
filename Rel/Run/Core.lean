@@ -51,8 +51,8 @@ abbrev Arr (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e ∧ Kernel.
 
 /-- Row `i` of the payload `e` of `n` rows through the kernels: the one-row column `kgather` takes from it (null flag
     moved with the word), and that row's 64-bit word, decoded from the one-row answer by `Coc.decode`. -/
-def _root_.Rel.Enc.row (n : USize) (e : Enc) (i : Nat) : Except String (Enc × UInt64) := do
-  let g ← Kernel.kgather 1 (Kernel.Coc.encode (USize.ofNat32 8 (by decide)) (Column.pushBits .empty i.toUInt64 8)) n e
+def _root_.Rel.Enc.row (n : USize) (e : Enc) (i : Nat) (a : QAtomicType := .i64) : Except String (Enc × UInt64) := do
+  let g ← Kernel.kgather 1 (Kernel.Coc.encode (USize.ofNat32 8 (by decide)) (Column.pushBits .empty i.toUInt64 8)) n e a
   pure (g, Column.bitsAt (Kernel.Coc.decode (USize.ofNat32 8 (by decide)) g 1) 0 8)
 
 namespace Arr
@@ -104,7 +104,7 @@ def _root_.Rel.Enc.nulMask (n : USize) (e : Enc) : Except String (Arr .u1 n) :=
     "1+atom", decision K), `Arr t n` without its no-null clause. A null row is residual 0 in a flagged block
     (`Column.foRNul`), so a kernel moves and tests it on the encoding. `Enc.NoMin` is beside `Enc.WF`, not in it:
     `Arr` shares `Enc.WF` and may hold `Int64.minValue`. -/
-abbrev Opt (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e ∧ Enc.NoMin n e}
+abbrev Opt (t : QAtomicType) (n : USize) := {e : Enc // Enc.WF t n e ∧ Enc.NoMin t n e}
 
 namespace Opt
 
@@ -115,11 +115,11 @@ def enc (x : Opt t n) : Enc := x.1
 
 theorem wf (x : Opt t n) : Enc.WF t n x.enc := x.2.1
 
-/-- No non-null row holds `Int64.minValue`. -/
-theorem noMin (x : Opt t n) : Enc.NoMin n x.enc := x.2.2
+/-- No non-null row holds the forbidden word. -/
+theorem noMin (x : Opt t n) : Enc.NoMin t n x.enc := x.2.2
 
 /-- `e` under the header `t`, `n`. -/
-def mk (e : Enc) (h : Enc.WF t n e) (hM : Enc.NoMin n e) : Opt t n := ⟨e, h, hM⟩
+def mk (e : Enc) (h : Enc.WF t n e) (hM : Enc.NoMin t n e) : Opt t n := ⟨e, h, hM⟩
 
 /-- What a row `Opt.fill` writes reads as: the null, or at `general`, which has no null, its `default`. -/
 def filler : (t : QAtomicType) → Option (El t)
@@ -145,7 +145,7 @@ theorem get_eq (x : Opt t n) (i : Fin n.toNat) : x.get i = if x.isNul i then non
 
 /-- `get` through the kernels: the gathered row's null flag is its one-row `kscan .null` (`Opt.read_sound`). -/
 def read (x : Opt t n) (i : Fin n.toNat) : Except String (Option (El t)) := do
-  let (g, w) ← x.enc.row n i
+  let (g, w) ← x.enc.row n i t
   let r ← Kernel.kscan .null false .i64 .u1 1 none [(1, g)]
   pure (if r.2 == some 1 then none else some (t.ofBits w))
 
@@ -188,8 +188,8 @@ theorem ofBits_atomOfBits {t : QAtomicType} (a : UInt64) (hg : t ≠ .general) :
   cases t <;> first | exact absurd rfl hg | rfl
 
 /-- `Enc.row` answers row `i`: the one-row column carries row `i`'s null flag, and off a null its word is row `i`'s. -/
-theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt64} (hw : Enc.WF t n e)
-    (hi : i < n.toNat) (h : e.row n i = .ok (g, w)) :
+theorem Enc.row_ok {a t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt64} (hw : Enc.WF t n e)
+    (hi : i < n.toNat) (h : e.row n i a = .ok (g, w)) :
     (foRNuls 1 g)[0]? = (foRNuls n e)[i]? ∧ ((foRNuls n e)[i]? = some 0 → (Enc.raw .i64 n e)[i]? = some w) := by
   simp only [Enc.row, bind, Except.bind, pure, Except.pure] at h
   split at h
@@ -214,7 +214,7 @@ theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt
     obtain rfl : j = 0 := by omega
     exact hb
   have hf : (foRNuls 1 o)[0]? = (foRNuls n e)[i]? := by
-    rw [ho', foRNuls_wordsFoR ws nul (by simp [hs]) 0 (by omega) fun hb => .inr (h1m hb)]
+    rw [ho', foRNuls_wordsFoR a ws nul (by simp [hs]) 0 (by omega) fun hb => .inr (h1m hb)]
     cases hN : hasNul e
     · rw [foRNuls_plain hw hN hi]; simp [← hnul, hN, bitAt_empty]
     · rw [foRNuls_bit n e hi]; simp only [← hnul, hN, if_true]
@@ -223,11 +223,11 @@ theorem Enc.row_ok {t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UInt
       simp
   refine ⟨hf, fun h0 => ?_⟩
   have hbit : Column.bitAt nul 0 = false := by
-    have h1 := foRNuls_wordsFoR ws nul (n := 1) (by simp [hs]) 0 (by omega) fun hb => .inr (h1m hb)
+    have h1 := foRNuls_wordsFoR a ws nul (n := 1) (by simp [hs]) 0 (by omega) fun hb => .inr (h1m hb)
     rw [← ho', hf, h0] at h1
     cases hb' : Column.bitAt nul 0 <;> simp_all
-  have hr := raw_wordsFoR_of_bit ws nul (m := 1) (by simp [hs]) 0 (by omega) hbit (.inr (h1m hbit))
-  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul = .foR md pk := ⟨_, _, rfl⟩
+  have hr := raw_wordsFoR_of_bit a ws nul (m := 1) (by simp [hs]) 0 (by omega) hbit (.inr (h1m hbit))
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul 1 a.unsigned a.forbidden = .foR md pk := ⟨_, _, rfl⟩
   rw [← ho'] at hr hE
   subst hE
   have hd := bitsAt_decode (e := .foR md pk) (m := 1) (k := 0) (by simp)
@@ -359,7 +359,7 @@ theorem Arr.read_sound {t : QAtomicType} {n : USize} (x : Arr t n) (i : Fin n.to
 theorem Opt.read_sound {t : QAtomicType} {n : USize} (x : Opt t n) (i : Fin n.toNat) {v : Option (El t)}
     (h : x.read i = .ok v) : v = x.get i := by
   unfold Opt.read at h
-  cases hr : x.enc.row n i with
+  cases hr : x.enc.row n i t with
   | error s => simp [hr, bind, Except.bind] at h
   | ok gw =>
     obtain ⟨g, w⟩ := gw
@@ -1331,12 +1331,12 @@ macro "wf_lit" : tactic => `(tactic| (unfold Enc.WF; simp only [USize.reduceToNa
 /-- `Enc.NoMin` of a literal long column, through its words (`wordsFoR_closed`): `decide` does not reduce the
     encoder. -/
 theorem Enc.noMin_longs {xs : List Int64} {n : USize} (h : (packLongs xs).size = 8 * n.toNat) (hn : n.toNat = xs.length)
-    (hx : ∀ x ∈ xs, x.toUInt64 ≠ 0x8000000000000000) : Enc.NoMin n (Arr.ofBytes .i64 (packLongs xs) h).enc := by
+    (hx : ∀ x ∈ xs, x.toUInt64 ≠ 0x8000000000000000) : Enc.NoMin .i64 n (Arr.ofBytes .i64 (packLongs xs) h).enc := by
   have h8 : (QAtomicType.i64.width.getD 0).toUSize = USize.ofNat32 8 (by decide) := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp [QAtomicType.width, h])
   have e : (Arr.ofBytes .i64 (packLongs xs) h).enc = Kernel.wordsFoR (xs.map Int64.toUInt64).toArray := by
     show Kernel.Coc.encode _ (packLongs xs) = _
-    rw [h8]; simp [Kernel.wordsFoR, packLongs, List.foldl_map]
+    rw [h8]; simp [Kernel.wordsFoR, packLongs, List.foldl_map]; rfl
   intro i _ _ hr
   rw [e, (Verify.wordsFoR_closed _ (by simpa using hn)).2.1] at hr
   have hm := Array.mem_of_getElem? hr

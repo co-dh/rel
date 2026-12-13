@@ -53,13 +53,13 @@ The Rust (`crate/src/gather.rs`) reads `e` by address on the encoded column, and
 #idx ≥ #src and the source is not flat (approved 2026-11-18: the decode is O(n) ≤ the O(m) output, and a flat column
 already reads in one load). -/
 @[extern "qlean_k_gather"]
-def kgather (m : USize) (ix : @& Enc) (n : USize) (e : @& Enc) : Except String Enc := do
+def kgather (m : USize) (ix : @& Enc) (n : USize) (e : @& Enc) (t : QAtomicType := .i64) : Except String Enc := do
   let is ← foRWords "gather: ix" m ix
   let es ← foRWords "gather: e" n e
   noNul "gather: ix" m ix
   -- a null of `e` is a value: its flag (`foRNuls`) is gathered by the same indices as its word
   let o ← gatherWords is es
   let nul ← if hasNul e then nulMap <$> gatherWords is (foRNuls n e) else pure .empty
-  pure (wordsFoR o nul)
+  pure (wordsFoR o nul 1 t.unsigned t.forbidden)
 
 end Rel.Kernel

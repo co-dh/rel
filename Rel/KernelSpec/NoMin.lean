@@ -21,29 +21,26 @@ theorem foRBits_res (md pk : ByteArray) (st : Array Nat) (i : Nat) :
   simp only [foRNul, hn, Bool.true_and] at hf
   simp [h0] at hf
 
-/-- **The word `base + step * r` is not `2^63`** where its integer value stays inside the open `Int64` range: `bs` the base
-read signed, `r` at least `d` and at most `2^w - 1`. -/
-theorem add_mul_ne {bs st r : UInt64} {w d : Nat} (hw : w < 64) (hr : r.toNat ≤ (ones w).toNat) (hd : d ≤ r.toNat)
-    (hlo : -2 ^ 63 < (if bs.toNat < 2 ^ 63 then (bs.toNat : Int) else bs.toNat - 2 ^ 64) + ((st.toNat * d : Nat) : Int))
-    (hhi : (if bs.toNat < 2 ^ 63 then (bs.toNat : Int) else bs.toNat - 2 ^ 64) + ((st.toNat * (2 ^ w - 1) : Nat) : Int) < 2 ^ 63) :
-    bs + st * r ≠ 0x8000000000000000 := by
+/-- Measured from `z`, the residual range stays positive and does not wrap. -/
+theorem add_mul_ne {bs st r z : UInt64} {w d : Nat} (hw : w < 64) (hr : r.toNat ≤ (ones w).toNat) (hd : d ≤ r.toNat)
+    (hlo : 1 ≤ (bs - z).toNat + st.toNat * d)
+    (hhi : (bs - z).toNat + st.toNat * (2 ^ w - 1) < 2 ^ 64) :
+    bs + st * r ≠ z := by
   intro h
-  have h1 := congrArg UInt64.toNat h
   have h2 : (ones w).toNat = 2 ^ w - 1 := by
     rw [ones_eq, Nat.toUInt64_eq, UInt64.toNat_ofNat']
     exact Nat.mod_eq_of_lt (by have := Nat.two_pow_pos w; have : 2 ^ w ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) (by omega); omega)
   rw [h2] at hr
   have h3 : st.toNat * d ≤ st.toNat * r.toNat := Nat.mul_le_mul_left _ hd
   have h4 : st.toNat * r.toNat ≤ st.toNat * (2 ^ w - 1) := Nat.mul_le_mul_left _ hr
-  rw [UInt64.toNat_add, UInt64.toNat_mul] at h1
-  simp only [show (0x8000000000000000 : UInt64).toNat = 2 ^ 63 from rfl] at h1
-  have := bs.toNat_lt
-  generalize st.toNat * r.toNat = P at *
-  generalize st.toNat * d = D at *
-  generalize st.toNat * (2 ^ w - 1) = M at *
-  split at hlo <;> split at hhi <;> omega
+  have hz : bs - z + st * r = 0 := by
+    rw [UInt64.sub_eq_add_neg, UInt64.add_assoc, UInt64.add_comm (-z), ← UInt64.add_assoc, h, ← UInt64.sub_eq_add_neg, UInt64.sub_self]
+  have he := congrArg UInt64.toNat hz
+  rw [UInt64.toNat_add, UInt64.toNat_mul, UInt64.toNat_zero,
+    Nat.mod_eq_of_lt (show st.toNat * r.toNat < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)] at he
+  omega
 
-theorem knoMin_sound {n : USize} {e : Enc} (h : knoMin n e = true) : Enc.NoMin n e := by
+theorem knoMin_sound {t : QAtomicType} {n : USize} {e : Enc} (h : knoMin t n e = true) : Enc.NoMin t n e := by
   intro i hi hn hr
   cases e with
   | pos =>
@@ -51,7 +48,7 @@ theorem knoMin_sound {n : USize} {e : Enc} (h : knoMin n e = true) : Enc.NoMin n
     simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range, hi, ite_true, Option.map_some, Option.some.injEq] at hr
     have := congrArg UInt64.toNat hr
     rw [UInt64.toNat_ofNat'] at this
-    simp at this; omega
+    have := Nat.mod_le i (2 ^ 64); omega
   | foR md pk =>
     simp only [knoMin, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h
     obtain ⟨⟨⟨-, -⟩, hc, -⟩, hb⟩ := h
@@ -73,14 +70,19 @@ theorem knoMin_sound {n : USize} {e : Enc} (h : knoMin n e = true) : Enc.NoMin n
     simp only [blockMinOk, decide_eq_true_eq] at hbo
     obtain ⟨hw, hlo, hhi⟩ := hbo
     obtain ⟨r, hrb, hrl, hrn⟩ := foRBits_res md pk (blockStarts md) i
-    have hX : foRBits md pk (blockStarts md) i = 0x8000000000000000 := by
+    have hX : foRBits md pk (blockStarts md) i = t.forbidden.toUInt64 := by
       have := UInt64.toNat_lt_size (foRBits md pk (blockStarts md) i)
       rw [Nat.mod_eq_of_lt (by simpa using this), UInt64.ofNat_toNat] at hr
       exact hr
     rw [hrb] at hX
+    have hne := add_mul_ne (z := t.forbidden.toUInt64) (bs := baseAt md (i / blk md)) (st := stepAt md)
+      (d := if nulAt md (i / blk md) then 1 else 0) hw hrl
+    refine hne ?_ hlo hhi hX
     by_cases hnu : nulAt md (i / blk md) = true
-    · simp only [hnu, ite_true] at hlo
-      exact add_mul_ne hw hrl (d := 1) (by have := hrn hf hnu; rw [Ne, ← UInt64.toNat_inj] at this; exact Nat.pos_of_ne_zero this) (by simpa using hlo) hhi hX
-    · simp only [hnu, ite_false] at hlo
-      exact add_mul_ne hw hrl (d := 0) (Nat.zero_le _) (by simpa using hlo) hhi hX
+    · rw [if_pos hnu]
+      have := hrn hf hnu
+      rw [Ne, ← UInt64.toNat_inj] at this
+      exact Nat.pos_of_ne_zero this
+    · rw [if_neg hnu]; exact Nat.zero_le _
+
 end Rel.Kernel

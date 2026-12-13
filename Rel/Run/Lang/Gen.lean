@@ -48,8 +48,8 @@ theorem words_getElem {n : Nat} {ws : List Nat} {i : Nat} (h : i < (words n ws).
 abbrev bytes (ws : Array UInt64) : ByteArray := ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8
 
 /-- `Kernel.wordsFoR ws nul` written out, so run calls the extern encoder and the `wordsFoR` lemmas apply as they are. -/
-abbrev wordsEnc (ws : Array UInt64) (nul : ByteArray := .empty) : Enc :=
-  Coc.encode (USize.ofNat32 8 (by decide)) (bytes ws) nul
+abbrev wordsEnc (ws : Array UInt64) (nul : ByteArray := .empty) (a : QAtomicType := .i64) : Enc :=
+  Coc.encode (USize.ofNat32 8 (by decide)) (bytes ws) nul 1 a.unsigned a.forbidden
 
 /-- The column of `t` holding words `0 … n - 1` of the text `ws`, through the kernel encoder, and its fit as its ok
     bit: the text holds exactly `n` words (`fits`), each `0` or `1` at `u1` (`wordsFoR_closed`), else a blank column
@@ -76,7 +76,7 @@ def range (t : QAtomicType) (n : USize) (lo : UInt64) (hw : t.width.isSome = tru
   else atom.blank t n hw
 
 /-- A nullable column rebuilt as `atom` rebuilds one, row `i` null where bit `i` of the bitmap text `nl` is set
-    (`wordsFoR_nul`), `nl` holding exactly `n` bits; a text that does not fit, or holds `2^63` in a non-null row, is `atom`'s
+    (`wordsFoR_nul`), `nl` holding exactly `n` bits; a text that does not fit, or holds the forbidden word in a non-null row, is `atom`'s
 blank column with bit false. -/
 def opt (t : QAtomicType) (n : USize) (ws nl : List Nat) (hw : t.width.isSome = true := by first | decide | assumption) :
     Opt t n × Bool :=
@@ -84,13 +84,15 @@ def opt (t : QAtomicType) (n : USize) (ws nl : List Nat) (hw : t.width.isSome = 
   if h : fits (64 * n.toNat) ws = true ∧ fits n.toNat nl = true ∧ (t = .u1 → ∀ i (h : i < (words n.toNat ws).size),
       Column.bitAt nul i = false → (words n.toNat ws)[i] < 2) ∧
       (∀ i (h : i < (words n.toNat ws).size), Column.bitAt nul i = false →
-        (words n.toNat ws)[i] ≠ 0x8000000000000000) then
-    (Opt.mk (wordsEnc (words n.toNat ws) nul)
-      ((Verify.wordsFoR_nul (words n.toNat ws) nul (by simp [words])).2.2.2 hw h.2.2.1)
+        (words n.toNat ws)[i] ≠ t.forbidden.toUInt64) then
+    (Opt.mk (wordsEnc (words n.toNat ws) nul t)
+      ((Verify.wordsFoR_nul (a := t) (words n.toNat ws) nul (by simp [words])).2.2.2 hw h.2.2.1)
       (wordsFoR_noMin (words n.toNat ws) nul (by simp [words]) h.2.2.2), true)
-  else (Opt.mk (wordsEnc (Array.replicate n.toNat 0))
-    ((Verify.wordsFoR_closed (Array.replicate n.toNat 0) (by simp)).2.2 hw fun _ _ _ => by simp)
-    (wordsFoR_noMin _ .empty (by simp) fun _ _ _ => by simp), false)
+  else (Opt.mk (wordsEnc (Array.replicate n.toNat 0) .empty t)
+    ((Verify.wordsFoR_closed (a := t) (Array.replicate n.toNat 0) (by simp)).2.2 hw fun _ _ _ => by simp)
+    (wordsFoR_noMin (t := t) _ .empty (by simp) fun _ _ _ => by
+      rw [Array.getElem_replicate]; intro he
+      have hz := t.forbidden_ge; rw [← he] at hz; exact absurd hz (by decide)), false)
 
 /-- A rebuilt column from its rebuilt parts, its bit the `&&` of theirs; at ownership `o`, as `ValsB`. -/
 def pairV (o : Bool) (A B : Obj) (n : USize) (x : ValsB o A n × Bool) (y : ValsB o B n × Bool) :

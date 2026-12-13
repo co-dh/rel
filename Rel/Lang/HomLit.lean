@@ -128,23 +128,23 @@ theorem opt_get {t : QAtomicType} {n : USize} {ws nl : List Nat} {hw : t.width.i
       (t = .u1 → ∀ i (h : i < (Gen.words n.toNat ws).size),
         Column.bitAt (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) i = false → (Gen.words n.toNat ws)[i] < 2) ∧
       (∀ i (h : i < (Gen.words n.toNat ws).size), Column.bitAt (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) i = false →
-        (Gen.words n.toNat ws)[i] ≠ 0x8000000000000000))
+        (Gen.words n.toNat ws)[i] ≠ t.forbidden.toUInt64))
     (hg : t ≠ .general) (i : Fin n.toNat) :
     (Gen.opt t n ws nl hw).1.get i =
       if Column.bitAt (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) i then none else some (t.ofBits (Gen.word ws i)) := by
   have he : (Gen.opt t n ws nl hw).1.enc =
-      Gen.wordsEnc (Gen.words n.toNat ws) (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) := by
+      Gen.wordsEnc (Gen.words n.toNat ws) (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) t := by
     unfold Gen.opt; dsimp only; rw [dif_pos h]; rfl
   have hn : (Gen.words n.toNat ws).size = n.toNat := by simp [Gen.words]
   have hi : i.1 < (Gen.words n.toNat ws).size := by rw [hn]; exact i.2
-  have hf := Verify.foRNuls_wordsFoR (Gen.words n.toNat ws) (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) (n := n)
+  have hf := Verify.foRNuls_wordsFoR t (Gen.words n.toNat ws) (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) (n := n)
     hn.symm i hi fun hb => .inl (h.2.2.2 i hi hb)
   rw [Opt.get_ne _ i hg]
   cases hb : Column.bitAt (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) i
   · have h0 : (foRNuls n (Gen.opt t n ws nl hw).1.enc)[i.1]? = some 0 := by rw [he, hf, hb]; rfl
     rw [(Opt.isNul_eq_false _ i).2 h0]
     obtain ⟨a, ha, -, hga⟩ := Enc.get_raw_atom (Gen.opt t n ws nl hw).1.wf hg i h0
-    rw [he, raw_wordsFoR_of_bit _ _ hn i hi hb (.inl (h.2.2.2 i hi hb)), Option.some.injEq, Gen.words_getElem] at ha
+    rw [he, raw_wordsFoR_of_bit t _ _ hn i hi hb (.inl (h.2.2.2 i hi hb)), Option.some.injEq, Gen.words_getElem] at ha
     simp only [Bool.false_eq_true, if_false, hga, ← ha, ofBits_atomOfBits]
   · have h1 : (Gen.opt t n ws nl hw).1.isNul i = true := by
       cases hc : (Gen.opt t n ws nl hw).1.isNul i
@@ -159,7 +159,7 @@ theorem optV_rowsOf {t : QAtomicType} {hb : Obj.band .one (.atom t) = some t} {N
       (t = .u1 → ∀ i (h : i < (Gen.words N ws).size),
         Column.bitAt (Gen.bytes (Gen.words ((N + 63) / 64) nl)) i = false → (Gen.words N ws)[i] < 2) ∧
       (∀ i (h : i < (Gen.words N ws).size), Column.bitAt (Gen.bytes (Gen.words ((N + 63) / 64) nl)) i = false →
-        (Gen.words N ws)[i] ≠ 0x8000000000000000)) :
+        (Gen.words N ws)[i] ≠ t.forbidden.toUInt64)) :
     RowsOf (o := false) (A := .sum .one (.atom t)) (Gen.optV false .one (.atom t) t hb (USize.ofNat N) ws nl hw).1
       ((List.range N).map fun i => (if Column.bitAt (Gen.bytes (Gen.words ((N + 63) / 64) nl)) i then .inl ()
         else .inr (t.ofBits (Gen.word ws i)) : Unit ⊕ El t)) := by

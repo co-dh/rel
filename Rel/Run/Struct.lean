@@ -28,8 +28,8 @@ def Arr.zeros (t : QAtomicType) (n : USize) : Except String (Arr t n) :=
 every row being null (`bitAt_packOf`). Proved here so the writers below run no `Decidable (Enc.WF …)` instance, which
 decodes the column. -/
 theorem nulWords_wf {t : QAtomicType} {n : USize} (ht : t.width.isSome) :
-    Enc.WF t n (wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true)) :=
-  (wordsFoR_nul _ _ (by simp)).2.2.2 ht fun _ i hi hb => by
+    Enc.WF t n (wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) 1 t.unsigned t.forbidden) :=
+  (wordsFoR_nul (a := t) _ _ (by simp)).2.2.2 ht fun _ i hi hb => by
     simp only [Array.size_replicate] at hi
     rw [bitAt_packOf _ _ _ hi] at hb; cases hb
 
@@ -40,7 +40,7 @@ def Opt.nuls (t : QAtomicType) (n : USize) : Except String (Opt t n) :=
     -- `wordsFoR` written out, so run calls the extern and `nulWords_wf` applies as it is
     .ok ⟨Coc.encode (USize.ofNat32 8 (by decide))
       ((Array.replicate n.toNat (0 : UInt64)).foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
-      (packOf n.toNat fun _ => true), nulWords_wf h,
+      (packOf n.toNat fun _ => true) 1 t.unsigned t.forbidden, nulWords_wf h,
       wordsFoR_noMin _ _ (by simp) fun i hi hb => by
         simp only [Array.size_replicate] at hi
         rw [bitAt_packOf _ _ _ hi] at hb; cases hb⟩

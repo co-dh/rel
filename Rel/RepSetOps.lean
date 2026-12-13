@@ -458,10 +458,11 @@ theorem _root_.Rel.raw_foR_cut {t : QAtomicType} {w : Nat} (ht : t.width = some 
   simp only [Array.getElem_map, Function.comp_apply, UInt64.toNat_ofNat']
   rw [Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by omega : 8 * w ≤ 64)), Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by omega : 8 * w ≤ 8 * 8))]
 
-/-- **`kscan`'s answer does not depend on its type `t` but through the `u1` cut**: at a `t` of a width that is not
-`u1` it is the answer at `i64`, whose read keeps every word whole. -/
+/-- With the same encoding order as `i64` and no boolean cut, the scan writes the same
+column at either type. Reading it at `i64` keeps every word whole. -/
 theorem _root_.Rel.kscan_i64 {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.width = some w) (hb : t ≠ .u1)
     {n : USize} {seg : Option Enc} {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {r : Enc × Option UInt64}
+    (hu : t.unsigned = QAtomicType.i64.unsigned)
     (h : kscan op rev s t n seg es pre post = .ok r) : ∃ v, kscan op rev s .i64 n seg es pre post = .ok (r.1, v) := by
   unfold kscan at h ⊢
   by_cases hd : kscanRefuses op n es pre post = true
@@ -483,10 +484,10 @@ theorem _root_.Rel.kscan_i64 {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat
   rename_i nl hnl
   simp only [hb, ↓reduceIte, Except.ok.injEq] at h
   subst h
-  -- `kscanStep` reads `t` only through `t != .u1`
+  have hz : t.forbidden = QAtomicType.i64.forbidden := congrArg (fun u => if u then (-1 : Int64) else Int64.minValue) hu
   have hk : ∀ cs ws, kscanStep op .i64 seg es pre post cs ws = kscanStep op t seg es pre post cs ws := fun _ _ => by
-    unfold kscanStep; simp [hb]
-  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte, hk]; rfl⟩
+    unfold kscanStep; simp [hb, hu]
+  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte, hk, hu, hz]; rfl⟩
 
 /-- **A segmented `kscan` over runs is a prefix fold per run, at any read type and chains**: `Kk` names each row's run
 (`hruns`) and the segment marks are `0` exactly off the runs' first rows; every word read at `s` goes through

@@ -54,7 +54,7 @@ export! {
     /// `n` cells, each `fill` folded with `Op.eval op` over the rows `k` naming it (`e[k]`), in row order, encoded as
     /// `Coc.encode 8`, a null of `e` moved as a value under `last` and refused under any other op; the first error met
     /// in that order is the answer, a null index, an index `>= n` or a failing step among them.
-    fn qlean_k_scatter(op: B, m: usize, ix: B, e: B, n: usize, fill: u64) -> O {
+    fn qlean_k_scatter(op: B, m: usize, ix: B, e: B, n: usize, fill: u64, _t: u8) -> O {
         let op = crate::scan::op_code(op);
         if crate::scan::reads_divisor(op) && m != 0 { return except(Err("scatter: rdiv and rmod divide by the cell, which no row test sees".into())) }
         except(blocks_view("scatter: ix", m, ix).and_then(|is| blocks_view("scatter: e", m, e).and_then(|es| {

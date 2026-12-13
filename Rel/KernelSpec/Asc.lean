@@ -319,9 +319,9 @@ theorem kasc_ok {m : USize} {es : List (AscKey × Enc)} {vs : List Enc} {p : Enc
     ∃ cs, es.mapM (ascCol m) = .ok cs ∧ ∃ r, scatterWords .last ((ascGrade m.toNat (cs.flatMap (·.2))).map Nat.toUInt64).toArray
       ((List.range m.toNat).map Nat.toUInt64).toArray m.toNat 0 = .ok r ∧
       ∃ wss, cs.mapM (fun c => scatterWords .last r c.1 m.toNat 0) = .ok wss ∧
-      ∃ ns, es.mapM (fun x : AscKey × Enc => if hasNul x.2 = true then
-        nulMap <$> scatterWords .last r (foRNuls m x.2) m.toNat 0 else pure ByteArray.empty) = .ok ns ∧
-        vs = wss.zipWith (fun v n => wordsFoR v n) ns ∧
+      ∃ ns, es.mapM (fun x : AscKey × Enc => (x.1.type, ·) <$> (if hasNul x.2 = true then
+        nulMap <$> scatterWords .last r (foRNuls m x.2) m.toNat 0 else pure ByteArray.empty)) = .ok ns ∧
+        vs = wss.zipWith (fun v n => wordsFoR v n.2 1 n.1.unsigned n.1.forbidden) ns ∧
         p = wordsFoR ((ascGrade m.toNat (cs.flatMap (·.2))).map Nat.toUInt64).toArray := by
   unfold kasc at h
   cases hc : es.mapM (ascCol m) with
@@ -334,8 +334,8 @@ theorem kasc_ok {m : USize} {es : List (AscKey × Enc)} {vs : List Enc} {p : Enc
       cases hw : cs.mapM (fun c => scatterWords .last r c.1 m.toNat 0) with
       | error s => simp [hc, hr, hw, bind, Except.bind] at h
       | ok wss =>
-        cases hn : es.mapM (fun x : AscKey × Enc => if hasNul x.2 = true then
-            nulMap <$> scatterWords .last r (foRNuls m x.2) m.toNat 0 else pure ByteArray.empty) with
+        cases hn : es.mapM (fun x : AscKey × Enc => (x.1.type, ·) <$> (if hasNul x.2 = true then
+            nulMap <$> scatterWords .last r (foRNuls m x.2) m.toNat 0 else pure ByteArray.empty)) with
         | error s => simp [hc, hr, hw, hn, bind, Except.bind] at h
         | ok ns =>
           simp only [hc, hr, hw, bind, Except.bind] at h; rw [hn] at h
@@ -366,7 +366,7 @@ theorem asc_perm (m : USize) (es : List (AscKey × Enc)) (vs : List Enc) (p : En
     (h : kasc m es = .ok (vs, p)) :
     ∃ ps : List Nat, p = wordsFoR (ps.map Nat.toUInt64).toArray ∧ ps.Perm (List.range m.toNat) ∧
       vs.length = es.length ∧ ∀ (c : Nat) e v, es[c]? = some e → vs[c]? = some v →
-        ∃ (ws : Array UInt64) (nul : ByteArray), v = wordsFoR ws nul ∧ ws.size = m.toNat ∧
+        ∃ (ws : Array UInt64) (nul : ByteArray), v = wordsFoR ws nul 1 e.1.type.unsigned e.1.type.forbidden ∧ ws.size = m.toNat ∧
           (∀ k (hk : k < ps.length), ws[k]? = (raw .i64 m e.2)[ps[k]]?) ∧
           (hasNul e.2 = false → nul = .empty) ∧
           (hasNul e.2 = true → ∃ nf : Array UInt64, nul = nulMap nf ∧ nf.size = m.toNat ∧
@@ -395,7 +395,14 @@ theorem asc_perm (m : USize) (es : List (AscKey × Enc)) (vs : List Enc) (p : En
       obtain ⟨hx, hxs, -, -⟩ := ascCol_ok (hf c e cc hec hcc)
       obtain ⟨hvs, hk⟩ := scatter_grade hM hperm hr hxs (wf c cc ws hcc hwc)
       have hne := nf c e nl hec hnc
-      refine ⟨ws, nl, rfl, hvs, fun k hk' => by rw [hk k hk', hx], fun h0 => ?_, fun h1 => ?_⟩
+      obtain ⟨nul, heq, rfl⟩ : ∃ nul, (if hasNul e.2 then nulMap <$> scatterWords .last r (foRNuls m e.2) m.toNat 0
+          else pure ByteArray.empty) = .ok nul ∧ nl = (e.1.type, nul) := by
+        generalize (if hasNul e.2 then nulMap <$> scatterWords .last r (foRNuls m e.2) m.toNat 0
+          else pure ByteArray.empty) = y at hne ⊢
+        cases y <;> cases hne
+        exact ⟨_, rfl, rfl⟩
+      have hne := heq
+      refine ⟨ws, nul, rfl, hvs, fun k hk' => by rw [hk k hk', hx], fun h0 => ?_, fun h1 => ?_⟩
       · simp only [h0, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at hne; exact hne.symm
       · simp only [h1, ↓reduceIte] at hne
         cases hs : scatterWords .last r (foRNuls m e.2) m.toNat 0 with
@@ -477,7 +484,7 @@ theorem kasc_pos_key (m : USize) (ks rest : List (AscKey × Enc)) (vs : List Enc
   obtain ⟨w1, w2, hw1, -, rfl⟩ := mapM_append_ok hw
   obtain ⟨n1, n2, hn1, -, rfl⟩ := mapM_append_ok hn
   have hwn : w1.length = n1.length := by rw [(mapM_ok hw1).1, (mapM_ok hc1).1, (mapM_ok hn1).1]
-  have hl : (w1.zipWith (fun v n => wordsFoR v n) n1).length = ks.length := by
+  have hl : (w1.zipWith (fun v n => wordsFoR v n.2 1 n.1.unsigned n.1.forbidden) n1).length = ks.length := by
     rw [List.length_zipWith, hwn, (mapM_ok hn1).1, Nat.min_self]
   rw [hg, List.zipWith_append hwn, List.take_left' hl]
   unfold kasc
@@ -488,7 +495,8 @@ column and every answer column is its own words. -/
 theorem kasc_pos_first (m : USize) (rest : List (AscKey × Enc)) (vs : List Enc) (p : Enc)
     (h : kasc m ((.atom .i64, .pos) :: rest) = .ok (vs, p)) :
     p = wordsFoR (raw .i64 m (.pos : Enc)) ∧ vs = ((.atom .i64, .pos) :: rest).map fun e =>
-      wordsFoR (raw .i64 m e.2) (if hasNul e.2 then nulMap (foRNuls m e.2) else .empty) := by
+      wordsFoR (raw .i64 m e.2) (if hasNul e.2 then nulMap (foRNuls m e.2) else .empty)
+        1 e.1.type.unsigned e.1.type.forbidden := by
   obtain ⟨cs, hc, r, hr, wss, hw, ns, hn, rfl, rfl⟩ := kasc_ok h
   have hm := ascCol_pos hc
   -- a strictly sorted permutation of `til m` is `til m`
@@ -525,10 +533,9 @@ theorem kasc_pos_first (m : USize) (rest : List (AscKey × Enc)) (vs : List Enc)
   obtain ⟨hx, hxs, -, -⟩ := ascCol_ok (hf c _ _ (List.getElem?_eq_getElem h2) (List.getElem?_eq_getElem hcl))
   have hne := nf c _ _ (List.getElem?_eq_getElem h2) (List.getElem?_eq_getElem hnl)
   rw [hid hxs (wf c _ _ (List.getElem?_eq_getElem hcl) (List.getElem?_eq_getElem hwl)), hx]
-  congr 1
   generalize ((.atom .i64, .pos) :: rest : List (AscKey × Enc))[c] = E at hne ⊢
   cases h0 : hasNul E.2
-  · simp only [h0, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at hne ⊢; exact hne.symm
+  · simp only [h0, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, Functor.map, Except.map, Except.ok.injEq] at hne ⊢; rw [← hne]
   · simp only [h0, ↓reduceIte] at hne ⊢
     cases hs : scatterWords .last r (foRNuls m E.2) m.toNat 0 with
     | error s => simp [hs, Functor.map, Except.map] at hne

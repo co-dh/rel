@@ -69,7 +69,8 @@ theorem zeroCol_row {t : QAtomicType} (h : t.ordNum.isSome) (i : Fin (1 : USize)
   have hi : i.1 = 0 := by have := i.2; simp at this; omega
   rw [Vals.row_atom, Arr.get_word _ h]
   congr 1
-  simp only [zeroCol, Arr.mk, Arr.enc, wordsFoR, Coc.encode] at h0 ⊢
+  simp only [zeroCol, Arr.mk, Arr.enc, wordsFoR, Coc.encode, QAtomicType.forbidden, QAtomicType.unsigned,
+    Bool.false_eq_true, ↓reduceIte] at h0 ⊢
   rw [Rel.Verify.raw_foR .i64 8 rfl (by decide)] at h0
   rw [Rel.Verify.raw_foR t w hw hu]
   generalize Column.foRBits _ _ _ = f at h0 ⊢
@@ -117,7 +118,7 @@ theorem Gen.atom_zero : Gen.atom .i64 (USize.ofNat 1) [0] = (zeroCol .i64, true)
       (QAtomicType.i64 = .u1 → ∀ i (h : i < (Gen.words (USize.ofNat 1).toNat [0]).size),
         (Gen.words (USize.ofNat 1).toNat [0])[i] < 2) := ⟨by rw [h1]; decide +kernel, fun h => nomatch h⟩
   unfold Gen.atom; rw [dif_pos h]
-  exact Prod.ext (Subtype.ext (by simp only [zeroCol, Arr.mk, hw])) rfl
+  exact Prod.ext (Subtype.ext (by simp only [zeroCol, Arr.mk, hw]; rfl)) rfl
 
 /-- A table literal (`Gen.relV`) means its rows (`Tab.Holds`). -/
 theorem Tm.relV_den (ρ : Val) {A B : Obj} {n : USize} (k : Vals A n × Bool) (v : Vals B n × Bool) (x : A.El)

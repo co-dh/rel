@@ -28,15 +28,15 @@ theorem Arr.zeros_get {n : USize} {z : Arr .i64 n} (h : Arr.zeros .i64 n = .ok z
 /-- **Every row of `wordsFoR` of `n` zero words with every row flagged is the null**: what `Opt.nuls` and `Opt.fill`
 write. -/
 theorem Opt.get_nulWords {t : QAtomicType} {n : USize} (x : Opt t n)
-    (hx : x.enc = wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true)) (i : Fin n.toNat) :
+    (hx : x.enc = wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) 1 t.unsigned t.forbidden) (i : Fin n.toNat) :
     x.get i = none := by
   obtain ⟨e, hw, hM⟩ := x
   simp only [Opt.enc] at hx; subst hx
-  have hf := foRNuls_wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) (n := n) (by simp) i.1
+  have hf := foRNuls_wordsFoR t (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) (n := n) (by simp) i.1
     (by simpa using i.2) fun hb => by rw [bitAt_packOf _ _ _ i.2] at hb; cases hb
   rw [bitAt_packOf _ _ _ i.2, if_pos rfl] at hf
-  have hn : Opt.isNul ⟨wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true), hw, hM⟩ i = true := by
-    cases hc : Opt.isNul ⟨wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true), hw, hM⟩ i
+  have hn : Opt.isNul ⟨wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) 1 t.unsigned t.forbidden, hw, hM⟩ i = true := by
+    cases hc : Opt.isNul ⟨wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) 1 t.unsigned t.forbidden, hw, hM⟩ i
     · exact absurd (Option.some.inj (((Opt.isNul_eq_false _ i).1 hc).symm.trans hf)) (by decide)
     · rfl
   simp only [Opt.get_eq, hn, if_true]
@@ -53,7 +53,7 @@ theorem Opt.nuls_get {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.nuls t
 /-- **Off `general`, `Opt.fill` writes `Opt.nuls`'s flagged zero words.** `cases t` runs before `Opt.fill` unfolds:
 on a context holding the `Enc.WF` proof of the match, `cases t` hits Lean's missing `Enc.WF.match_1` splitter. -/
 theorem Opt.fill_enc {t : QAtomicType} {n : USize} {x : Opt t n} (hg : t ≠ .general) (h : Opt.fill t n = .ok x) :
-    x.enc = wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) := by
+    x.enc = wordsFoR (Array.replicate n.toNat 0) (packOf n.toNat fun _ => true) 1 t.unsigned t.forbidden := by
   have hn : Opt.fill t n = Opt.nuls t n := by cases t <;> first | exact absurd rfl hg | rfl
   rw [hn] at h; unfold Opt.nuls at h; split at h <;> cases h; rfl
 

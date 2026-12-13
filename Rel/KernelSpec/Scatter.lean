@@ -92,14 +92,14 @@ theorem foRWords_raw (what : String) (m : USize) (e : Enc) (ws : Array UInt64)
 and, where `e` holds a null, of `n` null flags `fl` (`nulMap`). Against the `m` words `is`, `es` and flags `fs` read
 from `ix` and `e`: every index is below `n`, a cell no row names is `fill` with no null, and a cell named by row `k`
 and no later row holds `es[k]` and `fs[k]`. -/
-theorem kscatter_ok (m : USize) (ix e : Enc) (n : USize) (fill : UInt64) (o : Enc)
-    (h : kscatter .last m ix e n fill = .ok o) :
+theorem kscatter_ok {t : QAtomicType} (m : USize) (ix e : Enc) (n : USize) (fill : UInt64) (o : Enc)
+    (h : kscatter .last m ix e n fill t = .ok o) :
     let is := raw .i64 m ix
     let es := raw .i64 m e
     let fs := foRNuls m e
     ∃ ws fl : Array UInt64,
       o = Coc.encode 8 (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
-          (if hasNul e then nulMap fl else .empty) ∧
+          (if hasNul e then nulMap fl else .empty) 1 t.unsigned t.forbidden ∧
       is.size = m.toNat ∧ es.size = m.toNat ∧ ws.size = n.toNat ∧ fl.size = n.toNat ∧
       (∀ k < m.toNat, (is[k]?.getD 0).toNat < n.toNat) ∧
       (∀ j < n.toNat, (∀ k < m.toNat, (is[k]?.getD 0).toNat ≠ j) → ws[j]? = some fill ∧ fl[j]? = some 0) ∧
@@ -133,7 +133,7 @@ theorem kscatter_ok (m : USize) (ix e : Enc) (n : USize) (fill : UInt64) (o : En
         have h8 : USize.ofNat32 8 (by decide) = 8 := USize.toNat_inj.mp (by simp)
         simp only [hi, he, hn, hw, bind, Except.bind, h8] at h
         have ho : o = Coc.encode 8 (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
-            (if hasNul e then nulMap fl else .empty) := by
+            (if hasNul e then nulMap fl else .empty) 1 t.unsigned t.forbidden := by
           cases hN : hasNul e <;>
             simp [hN, hf, Functor.map, Except.map, pure, Except.pure] at h ⊢ <;> exact h.symm
         refine ⟨ws, fl, ho, hisz, hesz, hs, hfs, fun k hk => hall k (by omega),
@@ -163,6 +163,7 @@ theorem raw_scatter (m : USize) (ix e : Enc) (n : USize) (fill : UInt64) (o : En
   have hraw : ws' = ws := by
     show raw .i64 n o = ws
     have h88 : (8 : USize) = (8 : Nat).toUSize := rfl
+    change o = Coc.encode 8 (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) at ho
     simp only [ho, Coc.encode]
     rw [h88, raw_encodeAt .i64 8 rfl (by decide) Column.lgEnc (by decide) _ n (by rw [hxs]; omega)]
     refine Array.ext (by simp [hs]) fun i h1 _ => ?_
@@ -174,9 +175,9 @@ theorem raw_scatter (m : USize) (ix e : Enc) (n : USize) (fill : UInt64) (o : En
 /-- Law S1 (PLAN 6.13): scattering to the positions `ix = pos` at `m = n` writes every cell once, at its own row, so the
 answer is `e`'s words and null flags encoded again: the identity is a permutation, and a caller holding `pos` skips the
 call. -/
-theorem kscatter_pos_ix {n : USize} {e o : Enc} {fill : UInt64} (h : kscatter .last n .pos e n fill = .ok o) :
+theorem kscatter_pos_ix {t : QAtomicType} {n : USize} {e o : Enc} {fill : UInt64} (h : kscatter .last n .pos e n fill t = .ok o) :
     o = Coc.encode 8 ((raw .i64 n e).foldl (init := .empty) fun acc w => Column.pushBits acc w 8)
-        (if hasNul e then nulMap (foRNuls n e) else .empty) := by
+        (if hasNul e then nulMap (foRNuls n e) else .empty) 1 t.unsigned t.forbidden := by
   obtain ⟨ws, fl, ho, -, hes, hws, hfl, -, -, hlast⟩ := kscatter_ok n .pos e n fill o h
   have hm : n.toNat < 2 ^ 64 := Nat.lt_of_lt_of_le n.toNat_lt_size USize.size_le
   -- row `k` of `pos` is `k`

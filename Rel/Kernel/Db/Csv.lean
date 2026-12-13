@@ -569,9 +569,9 @@ def csvWords (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Na
     written checked (`Kernel.wordsOpt`, naming the column). -/
 def csvEncs (sep : UInt8) (cols : CsvCols) (b : List UInt8) : Except String (Nat × List (USize × Enc)) := do
   let (n, ws) ← csvWords sep cols b
-  let es ← (cols.zip (Csv.groups cols ws)).flatMapM fun ((c, s, _, _), ps) => match s, ps with
+  let es ← (cols.zip (Csv.groups cols ws)).flatMapM fun ((c, s, t, _), ps) => match s, ps with
     -- the in-band nullable: its values under its flags' bitmap, one encoding
-    | .opt, [v, f] => do pure [(v.size.toUSize, ← Kernel.wordsOpt s!"column '{c}'" v (Kernel.nulMap f))]
+    | .opt, [v, f] => do pure [(v.size.toUSize, ← Kernel.wordsOpt s!"column '{c}'" v (Kernel.nulMap f) 1 t.unsigned t.forbidden)]
     | _, ps => pure (ps.map fun a => (a.size.toUSize, Kernel.wordsFoR a))
   return (n, es)
 
@@ -583,7 +583,7 @@ def Csv.types (cols : CsvCols) : List (Bool × QAtomicType) :=
 /-- What `csvRead` promises of an encoding `e` of `n` rows, nullable `o` and atom `t`: `n` well-formed elements of `t`,
     no null unless `o`, and if `o` no non-null row holding the null's word. -/
 def Csv.Typed (o : Bool) (t : QAtomicType) (n : USize) (e : Enc) : Prop :=
-  Enc.WF t n e ∧ (o = false → Kernel.hasNul e = false) ∧ (o = true → Enc.NoMin n e)
+  Enc.WF t n e ∧ (o = false → Kernel.hasNul e = false) ∧ (o = true → Enc.NoMin t n e)
 
 /-- Every encoding of `es` `Typed` at its type in `ts`, one for one. -/
 def Csv.AllTyped : List (Bool × QAtomicType) → List (USize × Enc) → Prop
@@ -600,8 +600,8 @@ def Csv.typed? : (i : Nat) → (ts : List (Bool × QAtomicType)) → (es : List 
     | none => .error s!"part {i}: not {n} well-formed elements of {repr t} (`Enc.wf?` refuses its blocks)"
     | some ⟨h⟩ =>
       if hN : o = false → Kernel.hasNul e = false then
-        if hM : o = true → Enc.NoMin n e then do let ⟨hs⟩ ← typed? (i + 1) ts es; pure ⟨⟨h, hN, hM⟩, hs⟩
-        else .error s!"part {i}: a nullable {repr t} column holding the word 2^63 in a non-null row"
+        if hM : o = true → Enc.NoMin t n e then do let ⟨hs⟩ ← typed? (i + 1) ts es; pure ⟨⟨h, hN, hM⟩, hs⟩
+        else .error s!"part {i}: a nullable {repr t} column holding the word {QAtomicType.forbiddenText t.unsigned} in a non-null row"
       else .error s!"part {i}: a {repr t} column holding a null, and its column is not nullable"
   | i, ts, es => .error s!"{ts.length} parts declared and {es.length} read from part {i} on"
 
