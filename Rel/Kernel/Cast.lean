@@ -146,6 +146,7 @@ def num : (t : QAtomicType) → Carrier t → Int
   | .char, x => x.toNat
   | .date, x => x.toInt
   | .datetime, x => x.toInt
+  | .nat, x => x
   | _, _ => 0
 
 /-- The word of `t` holding the integer `k` (`num`'s inverse on `t`'s range). -/
@@ -162,6 +163,7 @@ def ofNum : (t : QAtomicType) → Int → Carrier t
   | .datetime, k => Int64.ofInt k
   | .u1, _ => default
   | .sym, _ => default
+  | .nat, k => k.toNat
   | .general, _ => default
 
 /-- The value `m·2^e` of the float bits `b`: none at an infinity or a NaN (q's float null). -/
@@ -234,6 +236,7 @@ def ofBits : (t : QAtomicType) → UInt64 → Carrier t
   | .f32, v => v.toUInt32
   | .f64, v => v
   | .sym, v => v
+  | .nat, v => v.toNat
   | .general, _ => default
 
 /-- **`embed` on stored words**, the body of `Op.cast s t`: the word of `t` holding the value of the word `x` read at

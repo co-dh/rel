@@ -16,7 +16,7 @@ namespace Rel.Kernel.Scan
 /-- The element layouts of a dense payload, in the order `crate/src/key.rs`'s `SK_*` names them. A layout, not a
 q type: `int`, `date` and `minute` are one entry here because they are one loop. `c8` stands beside `u8`: both read
 one unsigned byte, and `char`'s null is the blank where `byte` has none. -/
-inductive Kind | bit | u8 | i16 | i32 | i64 | f32 | f64 | c8 | i8
+inductive Kind | bit | u8 | i16 | i32 | i64 | f32 | f64 | c8 | i8 | u64
   deriving DecidableEq, Repr, Inhabited
 
 namespace Kind
@@ -26,7 +26,7 @@ def width : Kind → Nat
   | .bit | .u8 | .c8 | .i8 => 1
   | .i16 => 2
   | .i32 | .f32 => 4
-  | .i64 | .f64 => 8
+  | .i64 | .f64 | .u64 => 8
 
 end Kind
 end Rel.Kernel.Scan

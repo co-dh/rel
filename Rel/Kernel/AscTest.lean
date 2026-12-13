@@ -55,6 +55,13 @@ def fltOut : String ⊕ (List (List UInt64) × List UInt64) :=
 example : pview (u 5) (kasc (u 5) flt) = .inr [3, 2, 4, 0, 1] := by decide +kernel
 #guard view (u 5) (kasc (u 5) flt) == fltOut
 
+-- a `nat` is its word unsigned (`SK_U64`): `2 ^ 63 + 5` and `neg1` sort after `2 ^ 63 - 1`, where a long puts them first
+def nat : List (AscKey × Enc) := [(.atom .nat, col [0x8000000000000005, 3, neg1, 0, 0x7fffffffffffffff])]
+def natOut : String ⊕ (List (List UInt64) × List UInt64) :=
+  .inr ([[0, 3, 0x7fffffffffffffff, 0x8000000000000005, neg1]], [3, 1, 4, 0, 2])
+example : pview (u 5) (kasc (u 5) nat) = .inr [3, 1, 4, 0, 2] := by decide +kernel
+#guard view (u 5) (kasc (u 5) nat) == natOut
+
 -- no key column: the identity permutation
 example : view (u 3) (kasc (u 3) []) = .inr ([], [0, 1, 2]) := by decide +kernel
 #guard view (u 3) (kasc (u 3) []) == .inr ([], [0, 1, 2])

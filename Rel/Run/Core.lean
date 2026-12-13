@@ -501,6 +501,8 @@ instance : Coe QAtomicType Obj := ⟨.atom⟩
 
 /-- The atom the verbs name, so `.long` reads the same at `Obj` as at `QAtomicType`. -/
 @[match_pattern, reducible] def Obj.long : Obj := .atom .i64
+/-- `ℕ` (architecture row 6′): Lean's `Nat`, stored as a u64 word; the initial algebra of `1 + X`. -/
+@[match_pattern, reducible] def Obj.nat : Obj := .atom .nat
 /-- The nullable `1+X` (owner decision 2026-11-22): the null is `inl ()`, so the sum order `inl < inr` puts it first,
     q's order, with no case of its own. Every site that builds or recognises a nullable side names it through this. -/
 @[match_pattern, reducible] def Obj.opt (x : Obj) : Obj := .sum .one x
@@ -602,6 +604,7 @@ def atomKeyAt : (t : QAtomicType) → Carrier t → List Nat
   | .f32, x => atomKey (.f32 x)
   | .f64, x => atomKey (.f64 x)
   | .sym, x => atomKey (.sym x)
+  | .nat, x => [x]
   | .general, _ => []
 
 /-- A linear order on `α` whose `≤ < min max` and decidability are `α`'s own, read through an injection `f` into a
@@ -753,6 +756,7 @@ def Obj.key : (A : Obj) → A.El → List Nat
   | .atom .f32, x => atomKey (.f32 (x : UInt32))
   | .atom .f64, x => atomKey (.f64 (x : UInt64))
   | .atom .sym, x => atomKey (.sym (x : UInt64))
+  | .atom .nat, x => [(x : Nat)]
   | .atom .general, _ => []
   | .prod a b, (x, y) => a.key x ++ b.key y
   | .arr b, xs => (xs : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]

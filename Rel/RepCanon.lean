@@ -1597,7 +1597,7 @@ theorem Arr.atom_of_get_eq {t : QAtomicType} {n m : USize} (x : Arr t n) (y : Ar
   obtain rfl := Option.some.inj (ha.symm.trans ha'); obtain rfl := Option.some.inj (hb.symm.trans hb')
   refine ⟨fun hu => ⟨hua hu, hub hu⟩, fun h => ?_⟩
   rw [ex, ey] at h
-  cases t <;> first | exact absurd rfl hg | simp_all [Column.atomOfBits, Dep.Carrier.of?]
+  cases t <;> first | exact absurd rfl hg | simp_all [Column.atomOfBits, Dep.Carrier.of?, UInt64.toNat_inj]
 
 /-- **Equal elements of one column, equal order codes**, `Arr.eq_of_codes`' converse: equal elements are equal atoms
 (`Arr.atom_of_get_eq`), which have equal codes (`ascOrd_atom`). -/
@@ -1652,7 +1652,7 @@ theorem Opt.codes_of_eq {t : QAtomicType} {n : USize} (x : Opt t n) {cs}
       rw [hw] at ha; rw [hw'] at hb; cases ha; cases hb
       rw [Option.some.injEq, ex, ey] at hr
       refine (ascOrd_atom hof hg fun hu => ⟨hua hu, hub hu⟩).2 ?_
-      cases t <;> first | exact absurd rfl hg | simp_all [Column.atomOfBits, Dep.Carrier.of?]
+      cases t <;> first | exact absurd rfl hg | simp_all [Column.atomOfBits, Dep.Carrier.of?, UInt64.toNat_inj]
     · exact ⟨(hbit i h1).trans (hbit i' h2).symm, fun e => by rw [hbit i h1] at e; cases e⟩
   simp only [seenKey, ascKeys, ascKey, hof, Option.getD_some, List.append_nil]
   rw [← Array.map_id (Array.map f (Enc.raw .i64 n x.enc))]

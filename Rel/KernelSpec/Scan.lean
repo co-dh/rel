@@ -1370,7 +1370,8 @@ theorem blockOf_chain {c : List (Op × UInt64)} {B w n b : Nat} {x y : ByteArray
         ((Coc.blockOf B 1 w n b x).2.1 - (Coc.blockOf B 1 w n b x).1).toUInt64.toNat := by
     intro w x
     refine ⟨_, rfl, List.mem_map.2 ⟨0, List.mem_range.2 hcnt, rfl⟩, ?_, ?_, ?_, ?_⟩ <;>
-      simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range, UInt64.toNat_one, Nat.div_one]
+      simp only [Coc.blockOf, ← Array.foldl_toList, Array.toList_map, Array.toList_range, UInt64.toNat_one, Nat.div_one,
+        Rel.Verify.least_false, Rel.Verify.most_false]
   obtain ⟨ks, hks, h0, e1, e2, e3, -⟩ := shape w x
   obtain ⟨ks', hks', h0', f1, f2, f3, f4⟩ := shape 8 y
   have mem : ∀ k, k ∈ Coc.keyAt w x (b * B) :: ks → k ∈ ks := fun k hk =>

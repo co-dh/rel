@@ -3,7 +3,7 @@
 //! column's key range from its metadata.
 
 use crate::coc::{load_lanes, Coc};
-use crate::key::{SK_C8, SK_I8, SK_F32, SK_F64, SK_I16, SK_I32, SK_I64, SK_U8};
+use crate::key::{SK_C8, SK_I8, SK_F32, SK_F64, SK_I16, SK_I32, SK_I64, SK_U64, SK_U8};
 
 
 /// `sk_dense_width` (coc.rs) in bits; C exits at the kinds with no dense width, which an encoded column never has.
@@ -12,7 +12,7 @@ pub fn dense_bits(kind: u8) -> u32 {
         SK_U8 | SK_C8 | SK_I8 => 8,
         SK_I16 => 16,
         SK_I32 | SK_F32 => 32,
-        SK_I64 | SK_F64 => 64,
+        SK_I64 | SK_F64 | SK_U64 => 64,
         _ => panic!("qlean: element kind {kind} has no dense width (impossible: an encoded column is never a bit or key payload)"),
     }
 }
@@ -39,15 +39,26 @@ pub fn keys_blk(kind: u8, c: &Coc, b: usize, k: &mut [u64]) {
     for x in k.iter_mut() { *x = *x & mask ^ flip }
 }
 
-/// `range_foR` (sort.rs): the least and greatest key, from the bases and the maxima. A flagged block's base
-/// is one below its least value (an all-null block, width 0, has base = max = 0).
+/// Block `b`'s least and greatest word as signed metadata bounds them. A flagged block's base is one below its least
+/// value (an all-null block, width 0, has base = max = 0).
+pub fn ends(c: &Coc, b: usize) -> (i64, i64) {
+    (c.meta.base[b].wrapping_add((c.meta.nul(b) && c.meta.w(b) != 0) as i64), c.meta.maxv[b])
+}
+
+/// Block `b`'s least and greatest key at `kind`, or None where the metadata cannot bound them: the writer's base and
+/// maximum are signed, so an `SK_U64` block holding words on both sides of `2^63` has its unsigned ends elsewhere.
+pub fn key_ends(kind: u8, c: &Coc, b: usize) -> Option<(u64, u64)> {
+    let ((lo, hi), mask, flip) = (ends(c, b), mask(kind), key_flip(kind));
+    (kind != SK_U64 || (lo < 0) == (hi < 0)).then_some(((lo as u64 & mask) ^ flip, (hi as u64 & mask) ^ flip))
+}
+
+/// `range_foR` (sort.rs): the least and greatest key, from the bases and the maxima (`key_ends`; every key of the
+/// width where a block has none).
 pub fn range(kind: u8, c: &Coc) -> (u64, u64) {
-    let (mask, flip) = (mask(kind), key_flip(kind));
     let (mut mn, mut mx) = (!0u64, 0u64);
     for (b, ..) in crate::blocks::Blocks::from(*c).walk() {
-        let lo = c.meta.base[b].wrapping_add((c.meta.nul(b) && c.meta.w(b) != 0) as i64);
-        mn = mn.min((lo as u64 & mask) ^ flip);
-        mx = mx.max((c.meta.maxv[b] as u64 & mask) ^ flip);
+        let (lo, hi) = key_ends(kind, c, b).unwrap_or((0, mask(kind)));
+        (mn, mx) = (mn.min(lo), mx.max(hi));
     }
     (mn, mx)
 }
@@ -56,6 +67,6 @@ pub fn range(kind: u8, c: &Coc) -> (u64, u64) {
 mod tests {
     use super::*;
     #[test] fn flip() {
-        assert_eq!([SK_U8, SK_I8, SK_I16, SK_I32, SK_I64, SK_F32].map(key_flip), [0, 0x80, 0x8000, 0x8000_0000, 1 << 63, 0]);
+        assert_eq!([SK_U8, SK_I8, SK_I16, SK_I32, SK_I64, SK_F32, SK_U64].map(key_flip), [0, 0x80, 0x8000, 0x8000_0000, 1 << 63, 0, 0]);
     }
 }
