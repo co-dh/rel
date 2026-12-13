@@ -92,6 +92,8 @@ def nonEmpty : A.L ⟶ A.L := dom («at» 0)
 def «prefix» : A.L ⟶ A.L := cat° ≫ π₁
 /-- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y -/
 def suffix : A.L ⟶ A.L := cat° ≫ π₂
+/-- q's last: xs ⧺ [x] ↦ x; runs as hi-1 of the span, not a split -/
+def last : A.L ⟶ A := snoc° ≫ π₂
 /-- all but the first member; `[]` to `[]` -/
 def tail : A.L ⟶ A.L := cons° ≫ π₂ ⊔ (𝟙 - dom cons°)
 /-- Haskell's `drop n`: `tail` `n` times, a fold on `n : ℕ` with the list as parameter (§8 row 6′) -/
