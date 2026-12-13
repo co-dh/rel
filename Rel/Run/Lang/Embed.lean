@@ -1228,9 +1228,24 @@ def denFold (m : DenMemo) (e : Lean.Expr) : MetaM Meta.Simp.Result := do
   if keep then st.set { cache := s.cache, congrCache := s.congrCache, dsimpCache := s.dsimpCache }
   r.mkEqTrans r'
 
+/-- The declarations labelled `a`, a label of `Rel.Core.StepAttr`. Not registered means no module that declares a
+    relator is loaded, so none. -/
+def relatorLabelled (a : Name) : MetaM (Array Name) := do
+  let some ext := (← labelExtensionMapRef.get)[a]? | return #[]
+  return ext.getState (← getEnv)
+
+/-- The heads `F` of the converse laws `flip (F R …) = …` that `@[relator]` labelled `relator_recip`. -/
+def relatorHeads : MetaM NameSet := do
+  (← relatorLabelled `relator_recip).foldlM (init := {}) fun hs n => do
+    Meta.forallTelescope (← getConstInfo n).type fun _ b => do
+      let some (_, l, _) := b.eq? | throwError "relator_recip {n}: {b} is no equation"
+      let some h := (if l.isAppOfArity ``flip 4 then l.appArg!.getAppFn.constName? else none)
+        | throwError "relator_recip {n}: its left side {l} is not `flip (F R …)` at a constant F"
+      return hs.insert h
+
 /-- Whether `c` is a non-reducible `.rel` program definition whose body's head is an operator that `rel_recip` can
-    push `flip` through (`junc`, `rpair`, `rprodMap`, `⊔`, `flip`): unfolding atomic defs like `al.rel` under `flip`
-    hides them from laws stated over `al°`. -/
+    push `flip` through: `junc`, `rpair`, `⊔`, `flip`, or a relator's map that `@[relator]` recorded (`rprodMap`,
+    `Sum.LiftRel`). Not `≫`: unfolding atomic defs like `al.rel` under `flip` hides them from laws stated over `al°`. -/
 def isRecipComb (c : Name) : MetaM Bool := do
   let env ← getEnv
   let .str p "rel" := c | return false
@@ -1239,8 +1254,8 @@ def isRecipComb (c : Name) : MetaM Bool := do
   if (← getReducibilityStatus c) == .reducible then return false
   Meta.lambdaTelescope i.value fun _ b => do
     let .const h _ := b.getAppFn | return false
-    return h == `Rel.Core.Rel.junc || h == `Rel.Core.Rel.rpair ||
-      h == `Rel.Core.Rel.rprodMap || h == `Max.max || h == `flip
+    return h == `Rel.Core.Rel.junc || h == `Rel.Core.Rel.rpair || h == `Max.max || h == `flip ||
+      (← relatorHeads).contains h
 
 /-- Non-reducible `.rel` program definitions occurring in `e`: a program's definitions and its `Once` constants. -/
 def relDefsIn (e : Lean.Expr) : MetaM (Array Name) := do
@@ -1973,13 +1988,12 @@ partial def holdsRel (rs : Array Lean.Expr) (e : Lean.Expr) : MetaM Bool := do
   | _ => pure false
 
 /-- `n`'s fold set (CALC-LEAN K3): what `genCore` derives, read in the program's vocabulary. `≫` right-nested
-    (`denSimp`'s nesting, and most `lean` rows'); `⟨π₁R, π₂S⟩` as `R×S`; each definition `c` of `cs` (`junc`, the
-    `rel` of each name the program reads) folded back over its body at priority `p`, smaller bodies first so a
-    caller's body is read with its callees folded, and also as the head of a longer chain (`body ≫ Z`). -/
+    (`denSimp`'s nesting, and most `lean` rows'); a relator's spelling labelled `relator_fold` as its map (`⟨π₁R, π₂S⟩`
+    as `R×S`); each definition `c` of `cs` (`junc`, the `rel` of each name the program reads) folded back over its
+    body at priority `p`, smaller bodies first so a caller's body is read with its callees folded, and also as the head of a longer chain (`body ≫ Z`). -/
 def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeartbeats do
   let mut s : Meta.SimpTheorems := {}
-  for c in [`Relation.comp_assoc, `Rel.Core.Rel.rpair_comp_eq_rprodMap, `Rel.Core.Rel.rpair_fst_eq_rprodMap,
-      `Rel.Core.Rel.rpair_snd_eq_rprodMap] do
+  for c in #[`Relation.comp_assoc] ++ (← relatorLabelled `relator_fold) do
     s ← s.addConst c
   let assoc ← Meta.Simp.mkContext (simpTheorems := #[← ({} : Meta.SimpTheorems).addConst `Relation.comp_assoc])
   -- a relator's map is a reducible `abbrev` (`genRel`): the same term to a reducible match, nothing to fold

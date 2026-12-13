@@ -370,3 +370,14 @@ rel_program thmByFails where
       two
 
 end Rel.Lang.EmbedTest
+
+-- push-flip (`isRecipComb`) unfolds a `.rel` def under `°` when its head is a relator map: the heads are read off the
+-- converse laws `@[relator]` generates, so the sum relator counts as the product one does, with no case of its own
+/-- info: [Sum.LiftRel, Rel.Core.Rel.rprodMap] -/
+#guard_msgs in run_meta Lean.logInfo m!"{(← Rel.Lang.Embed.relatorHeads).toList}"
+
+-- `foldSet` reads each relator's spelling fold off the `relator_fold` label, not a list of names
+/--
+info: [Rel.Core.Rel.rpair_comp_eq_rprodMap, Rel.Core.Rel.rpair_fst_eq_rprodMap, Rel.Core.Rel.rpair_snd_eq_rprodMap]
+-/
+#guard_msgs in run_meta Lean.logInfo m!"{← Rel.Lang.Embed.relatorLabelled `relator_fold}"

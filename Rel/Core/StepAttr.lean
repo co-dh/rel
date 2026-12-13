@@ -17,6 +17,14 @@ end
 
 public meta section
 
+/-- The converse laws `flip (F R …) = F (flip R) …` that `@[relator]` stated at an instance's head `F` (`Rel.rprodMap`,
+    `Sum.LiftRel`): `Rel.Lang.Embed.isRecipComb` reads `F` off them, so a new relator needs no case there. -/
+register_label_attr relator_recip
+/-- How a program spells a relator's map, folded to it (`⟨π₁R, π₂S⟩ = R×S`): `Rel.Lang.Embed.foldSet` reads them, so a
+    relator needs a tag, not a case there. Tag only a fold `rel_norm` also rewrites: `rel_step` must normalise what
+    `foldSet` emits (the sum's `[R inl, S inr] = R+S` is not, and tagged breaks `CylinderList`'s rows). -/
+register_label_attr relator_fold
+
 namespace Rel.Core.RelatorLaws
 open Lean Meta
 
@@ -48,6 +56,7 @@ def add (decl : Name) (kind : AttributeKind) : MetaM Unit := do
       return (ty, p)
     let n := decl.appendAfter s!"_{f}"
     addDecl <| .thmDecl { name := n, levelParams := info.levelParams, type := ty, value := val }
+    if attr == `rel_recip then Attribute.add n `relator_recip mkNullNode kind
     if attr == `gcongrAttr then
       Attribute.add n attr (mkNode `gcongr #[mkAtom "gcongr", mkNullNode, mkNullNode, mkNullNode]) kind
     else
