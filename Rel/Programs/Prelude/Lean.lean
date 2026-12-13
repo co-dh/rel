@@ -207,6 +207,52 @@ error: #rel_compile: `Rel.Prelude.perm` names `cat`, which is left out
 error: #rel_compile: `Rel.Prelude.sort` names `perm`, which is left out
 ---
 error: #rel_compile: `Rel.Prelude.simple`: its type Prop is no relation `A ⟶ B`
+---
+warning: #rel_compile: no `Rel.Prelude.pull.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.any.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.all.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.nil.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.τ.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.front.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.flat.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.foldI.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.loop.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.sum.den`: simp leaves the run term's side with [Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
+---
+warning: #rel_compile: no `Rel.Prelude.ne.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.add.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.cor.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.In.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.unenum.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.tail.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.setify.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.union.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.tails.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.takewhile.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.thinL.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+---
+warning: #rel_compile: no `Rel.Prelude.ordered.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
 -/
 #guard_msgs (whitespace := lax) in
 #rel_compile prelude
