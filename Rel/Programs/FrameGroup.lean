@@ -20,7 +20,7 @@ rel_program frameGroup where
     firstOcc(c : N ⟶ C) : N ⟶ N ≜ dom(c) asc(ran(agg(c°, at(0))))
     -- q's group as a relation: group number ↦ the positions holding its key
     group(c : N ⟶ C) : N ⟶ N ≜ firstOcc(c) c c°
-    lastOcc(c : N ⟶ C) : N ⟶ N ≜ agg(group(c), take({(∗,-1)}) at(0))
+    lastOcc(c : N ⟶ C) : N ⟶ N ≜ agg(group(c), last)
     distinct(x : N ⟶ B) : N ⟶ B ≜ firstOcc(x) x
 
     aggregate(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ C×D ≜ ⟨firstOcc(x a) x a, agg(group(x a), f)⟩

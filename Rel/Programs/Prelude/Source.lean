@@ -82,6 +82,7 @@ rel_program prelude where
 
     prefix : [A] ⟶ [A] ≜ cat° π₁                                  -- B&dM p.126 prefix: x ⧺ y ↦ x
     suffix : [A] ⟶ [A] ≜ cat° π₂                                  -- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y
+    last : [A] ⟶ A ≜ snoc° π₂                                     -- q's last: xs ⧺ [x] ↦ x; runs as hi-1 of the span, not a split
     take(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ (cat° dom(π₁ length n°) π₁) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₂)   -- q's n#x: the first n, or for n < 0 the last −n; no image when |n| > length
     drop(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ (cat° dom(π₁ length n°) π₂) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₁)   -- q's n_x: all but the first n, or for n < 0 all but the last −n
     inits : [A] ⟶ [[A]] ≜ Λ(prefix) elems                                -- the prefixes of a list, shortest first
