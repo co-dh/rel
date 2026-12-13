@@ -24,8 +24,8 @@ open  Rel.Kernel Rel.Verify
 namespace Tab
 variable {A B C : Obj}
 
-/-- **`R°`**: the two sides swapped, then `canon`, as the old converse (`Gen.conv`: `ofC (r.rel°, _)`). -/
-def conv (R : Tab A B) : Except String (Tab B A) := Tab.canon ⟨R.n, R.val, R.key⟩
+/-- **`R°`**: the two sides swapped, no `canon` (decision J). -/
+def conv (R : Tab A B) : Except String (Tab B A) := pure ⟨R.n, R.val, R.key⟩
 
 /-- The groups of `R ≫ S` (first `R`, then `S`): the groups of equal middle values (`kasc` → `kseen` over
 `ValsB.concat` of `R.val` and `S.key`; `N` rows, permutation `p`, group `g` of each sorted row, first sorted row `f`

@@ -31,7 +31,7 @@ theorem nil_holds {n : USize} {D : Vals A n} {T : Tab A (.arr B)} (h : Tab.nil D
   unfold Tab.nil at h; simp only [bind, Except.bind] at h
   split at h; · cases h
   rename_i z hz; split at h; · cases h
-  rw [canon_holds h ⟨hD, trivial, trivial, fun i _ => by simp [ColB.get, Arr.zeros_get hz], Vals.none_wf _ ‹_›⟩]
+  obtain rfl := Except.ok.inj h
   simp only [Tab.Holds, ValsB.row]
   exact ⟨fun ⟨i, h1, h2⟩ => ⟨⟨i, h1⟩, h2.symm⟩, fun ⟨⟨i, h1⟩, h2⟩ => ⟨i, h1, h2.symm⟩⟩
 
@@ -727,7 +727,7 @@ theorem cat_holds {P : Tab K (.prod (.arr B) (.arr B))} {T : Tab K (.arr B)} (h 
     (k : K.El) (zs : List B.El) : T.Holds k zs ↔ ∃ p, P.Holds k p ∧ zs = p.1 ++ p.2 := by
   simp only [Tab.cat, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
-  rw [canon_holds h ⟨hP.1, Vals.cat_wf hZ hP.2.1 hP.2.2⟩]
+  obtain rfl := Except.ok.inj h
   obtain ⟨-, hrow, -⟩ := Vals.cat_row hZ hP.2.1 hP.2.2
   simp only [Tab.Holds]
   constructor
@@ -740,7 +740,7 @@ theorem snoc_holds {P : Tab K (.prod (.arr B) B)} {T : Tab K (.arr B)} (h : Tab.
   simp only [Tab.snoc, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨t, ht, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
-  rw [canon_holds h ⟨hP.1, Vals.cat_wf hZ hP.2.1 (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.2)⟩]
+  obtain rfl := Except.ok.inj h
   obtain ⟨hn, hrow, -⟩ := Vals.cat_row hZ hP.2.1 (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.2)
   simp only [Tab.Holds]
   constructor
@@ -753,7 +753,7 @@ theorem cons_holds {P : Tab K (.prod B (.arr B))} {T : Tab K (.arr B)} (h : Tab.
   simp only [Tab.cons, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨t, ht, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
-  rw [canon_holds h ⟨hP.1, Vals.cat_wf hZ (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.1) hP.2.2⟩]
+  obtain rfl := Except.ok.inj h
   obtain ⟨hn, hrow, -⟩ := Vals.cat_row hZ (Vals.tau_wf ht (Vals.cat_lt hZ) hP.2.1) hP.2.2
   simp only [Tab.Holds]
   constructor
@@ -766,7 +766,7 @@ theorem zip_holds {A : Obj} {P : Tab K (.prod (.arr A) (.arr B))} {T : Tab K (.a
     T.Holds k zs ↔ ∃ p, P.Holds k p ∧ zs = p.1.zip p.2 := by
   simp only [Tab.zip, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
-  rw [canon_holds h ⟨wP.1, Vals.zip_wf hZ wP.2.1 wP.2.2⟩]
+  obtain rfl := Except.ok.inj h
   have hrow := Vals.zip_row hZ wP.2.1 wP.2.2
   simp only [Tab.Holds]
   constructor
@@ -784,7 +784,7 @@ theorem length_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) .long} 
   rename_i hb
   simp only [bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨wd, hwd, h⟩ := h
-  rw [canon_holds h ⟨hX, trivial⟩]
+  obtain rfl := Except.ok.inj h
   have hm63 : m.toNat < 2 ^ 63 := by omega
   obtain ⟨SN, EN, hw1, hb1, hrow⟩ := cellSpan_spec (fun i => hX.2.2.1 i trivial) hm63 f
   have hv : ∀ i : Fin n.toNat,
@@ -2519,7 +2519,7 @@ theorem atIx_holds {B : Obj} {n : USize} {X : Vals (.prod (.arr B) .long) n} {T 
   rw [Except.bind_eq_ok'] at h; obtain ⟨ix, hix, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨K, hK, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨V, hV, h⟩ := h
-  rw [canon_holds h ⟨Vals.gather_wf hK hX, Vals.gather_wf hV hX.1.2.2.2⟩]
+  obtain rfl := Except.ok.inj h
   have hm63 : m.toNat < 2 ^ 63 := by omega
   obtain ⟨SN, EN, hw1, hb1, hrow⟩ := cellSpan_spec (fun i => hX.1.2.2.1 i trivial) hm63 f
   have hwl : ∀ i, EN i - SN i < 2 ^ 63 := fun i => by have := hb1 i; omega

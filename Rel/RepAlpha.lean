@@ -726,7 +726,7 @@ theorem Tab.alpha_holds {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   simp only [Tab.alpha, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
   obtain ⟨wZ, rZ⟩ := Vals.alpha_spec hZ hX
-  rw [Tab.canon_holds h ⟨hX, wZ⟩]
+  obtain rfl := Except.ok.inj h
   simp only [Tab.Holds, Lang.PF.alphaDen, flip, Function.flip_def, Core.Rel.graph]
   constructor
   · rintro ⟨i, rfl, rfl⟩
@@ -740,7 +740,7 @@ theorem Tab.alpha_wf {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun _ =
     {T : Tab (F.app fun _ => .fix F) (.fix F)} (h : Tab.alpha X = .ok T) (hX : Vals.WF X) : Tab.WF T := by
   simp only [Tab.alpha, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨Z, hZ, h⟩ := h
-  exact Tab.canon_wf h ⟨hX, (Vals.alpha_spec hZ hX).1⟩
+  obtain rfl := Except.ok.inj h; exact ⟨hX, (Vals.alpha_spec hZ hX).1⟩
 
 /-- The column `ix` names the rows `Q`: row `i`'s word is `i` on `Q` and `n` off `Q` (`Arr.ownIx`). -/
 def IxOn {n : USize} (ix : Arr .i64 n) (Q : Fin n.toNat → Prop) : Prop :=

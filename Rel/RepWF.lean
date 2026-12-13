@@ -96,7 +96,7 @@ theorem rdiv_wf {R : Tab A C} {S : Tab B C} {UA : Tab A A} {UB : Tab B B} {t : T
     (h : rdiv R S UA UB = .ok t) (hR : R.WF) (hS : S.WF) (hA : UA.WF) (hB : UB.WF) : t.WF := by
   simp only [Tab.rdiv, bind, Except.bind] at h
   okSplit
-  exact conv_wf h (ldivOf_wf ‹_› (conv_wf ‹_› hS) (conv_wf ‹_› hR) hB hA)
+  exact conv_wf h (ldiv_wf ‹_› (conv_wf ‹_› hS) (conv_wf ‹_› hR) hB hA)
 
 /-- **`ldivTabMat`'s two sides keep `Vals.WF`**: each the joined side of a `Vals.code2` (`code2_wf`). -/
 theorem ldivTabMat_sides_wf {R : Tab A B} {UB : Tab B B} {UC : Tab C C} {n m g w : USize} {o ra rc : Enc}
@@ -135,7 +135,7 @@ theorem inlConv_wf {n : USize} {X : Vals (.sum A B) n} {t : Tab (.sum A B) A} (h
   rename_i g hg
   split at h; · cases h
   rename_i u hu
-  exact canon_wf h (selConv_holds (p := fun i => !tag.get i) (Arr.not_mask hbm) hws hG hg hu h hXw
+  obtain rfl := Except.ok.inj h; exact (selConv_holds (p := fun i => !tag.get i) (Arr.not_mask hbm) hws hG hg hu h hXw
     ((ValsB.WFOn_congr x fun i => by simp).1 hX.2.1)).1
 
 theorem inrConv_wf {n : USize} {X : Vals (.sum A B) n} {t : Tab (.sum A B) B} (h : Tab.inrConv X = .ok t)
@@ -146,7 +146,7 @@ theorem inrConv_wf {n : USize} {X : Vals (.sum A B) n} {t : Tab (.sum A B) B} (h
     obtain ⟨rfl, rfl⟩ := Obj.band_some hb
     simp only [bind, Except.bind, pure, Except.pure, cast_eq, eq_mpr_eq_cast] at h
     repeat (split at h; · cases h)
-    exact canon_wf h
+    obtain rfl := Except.ok.inj h; exact
       ⟨Vals.gather_wf ‹_› (by simp only [ValsB.WFOn, ValsB.view_ofOpt]; exact fun _ h => absurd trivial h), trivial⟩
   have hXw := hX
   simp only [Vals.WF, ValsB.WFOn, hv] at hX
@@ -159,7 +159,7 @@ theorem inrConv_wf {n : USize} {X : Vals (.sum A B) n} {t : Tab (.sum A B) B} (h
   rename_i g hg
   split at h; · cases h
   rename_i u hu
-  exact canon_wf h (selConv_holds (p := fun i => tag.get i) (Arr.u1_mask tag) hws hG hg hu h hXw
+  obtain rfl := Except.ok.inj h; exact (selConv_holds (p := fun i => tag.get i) (Arr.u1_mask tag) hws hG hg hu h hXw
     ((ValsB.WFOn_congr y fun i => by simp).1 hX.2.2)).1
 
 /-! ### The power operators that build no cell -/
@@ -169,14 +169,14 @@ theorem length_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) .long} (h 
   obtain ⟨m, lo, hi, f⟩ := X
   simp only [Tab.length, bind, Except.bind] at h
   okSplit
-  exact canon_wf h ⟨hX, trivial⟩
+  obtain rfl := Except.ok.inj h; exact ⟨hX, trivial⟩
 
 theorem atIx_wf {n : USize} {X : Vals (.prod (.arr B) .long) n} {t : Tab (.prod (.arr B) .long) B}
     (h : Tab.atIx X = .ok t) (hX : Vals.WF X) : t.WF := by
   obtain ⟨⟨m, lo, hi, f⟩, k⟩ := X
   simp only [Tab.atIx, bind, Except.bind] at h
   okSplit
-  exact canon_wf h ⟨Vals.gather_wf ‹_› hX, Vals.gather_wf ‹_› hX.1.2.2.2⟩
+  obtain rfl := Except.ok.inj h; exact ⟨Vals.gather_wf ‹_› hX, Vals.gather_wf ‹_› hX.1.2.2.2⟩
 
 /-- **The row `at` keeps `Tab.WF`**: `atIx` at the `i64` index, no table elsewhere. -/
 theorem atRow_wf {N : Obj} {n : USize} {X : Vals (.prod (.arr B) N) n} {t : Tab (.prod (.arr B) N) B}
@@ -255,7 +255,7 @@ theorem nil_wf {n : USize} {D : Vals A n} {t : Tab A (.arr B)} (h : Tab.nil D = 
   unfold Tab.nil at h; simp only [bind, Except.bind] at h
   split at h; · cases h
   rename_i z hz; split at h; · cases h
-  refine canon_wf h ⟨hD, trivial, trivial, fun i _ => ?_, Vals.none_wf _ ‹_›⟩
+  obtain rfl := Except.ok.inj h; refine ⟨hD, trivial, trivial, fun i _ => ?_, Vals.none_wf _ ‹_›⟩
   simp [ColB.get, Arr.zeros_get hz]
 
 /-- **`lamOf` keeps `Tab.WF`**: `lamOf_canon`'s cells, clamped to the payload's rows. -/
@@ -287,7 +287,7 @@ theorem cat_wf {K : Obj} {P : Tab K (.prod (.arr B) (.arr B))} {t : Tab K (.arr 
     (hP : P.WF) : t.WF := by
   simp only [Tab.cat, bind, Except.bind] at h
   split at h; · cases h
-  exact canon_wf h ⟨hP.1, Vals.cat_wf ‹_› hP.2.1 hP.2.2⟩
+  obtain rfl := Except.ok.inj h; exact ⟨hP.1, Vals.cat_wf ‹_› hP.2.1 hP.2.2⟩
 
 /-- **`snoc` keeps `Tab.WF`**: `cat` after `τ`, whose `n < 2^63` is `cat`'s guard (`Vals.cat_lt`). -/
 theorem snoc_wf {K : Obj} {P : Tab K (.prod (.arr B) B)} {t : Tab K (.arr B)} (h : Tab.snoc P = .ok t)
@@ -296,7 +296,7 @@ theorem snoc_wf {K : Obj} {P : Tab K (.prod (.arr B) B)} {t : Tab K (.arr B)} (h
   split at h; · cases h
   rename_i y hy; split at h; · cases h
   rename_i z hz
-  exact canon_wf h ⟨hP.1, Vals.cat_wf hz hP.2.1 (Vals.tau_wf hy (Vals.cat_lt hz) hP.2.2)⟩
+  obtain rfl := Except.ok.inj h; exact ⟨hP.1, Vals.cat_wf hz hP.2.1 (Vals.tau_wf hy (Vals.cat_lt hz) hP.2.2)⟩
 
 theorem cons_wf {K : Obj} {P : Tab K (.prod B (.arr B))} {t : Tab K (.arr B)} (h : Tab.cons P = .ok t)
     (hP : P.WF) : t.WF := by
@@ -304,13 +304,13 @@ theorem cons_wf {K : Obj} {P : Tab K (.prod B (.arr B))} {t : Tab K (.arr B)} (h
   split at h; · cases h
   rename_i y hy; split at h; · cases h
   rename_i z hz
-  exact canon_wf h ⟨hP.1, Vals.cat_wf hz (Vals.tau_wf hy (Vals.cat_lt hz) hP.2.1) hP.2.2⟩
+  obtain rfl := Except.ok.inj h; exact ⟨hP.1, Vals.cat_wf hz (Vals.tau_wf hy (Vals.cat_lt hz) hP.2.1) hP.2.2⟩
 
 theorem zip_wf {K : Obj} {P : Tab K (.prod (.arr A) (.arr B))} {t : Tab K (.arr (.prod A B))}
     (h : Tab.zip P = .ok t) (hP : P.WF) : t.WF := by
   simp only [Tab.zip, bind, Except.bind] at h
   split at h; · cases h
-  exact canon_wf h ⟨hP.1, Vals.zip_wf ‹_› hP.2.1 hP.2.2⟩
+  obtain rfl := Except.ok.inj h; exact ⟨hP.1, Vals.zip_wf ‹_› hP.2.1 hP.2.2⟩
 
 theorem prefix_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.arr B)} (h : Tab.«prefix» X = .ok t)
     (hX : Vals.WF X) : t.WF := by

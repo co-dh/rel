@@ -10,7 +10,7 @@ open  Rel.Kernel Rel.Verify Enc
 section Checks
 
 
-#guard ((tab [(3, 1), (1, 2), (3, 1), (-1, 2)]).conv.toOption.map Tab.toList) == some [(1, 3), (2, -1), (2, 1)]
+#guard (((tab [(3, 1), (1, 2), (3, 1), (-1, 2)]).conv >>= Tab.canon).toOption.map Tab.toList) == some [(1, 3), (2, -1), (2, 1)]
 #guard ((tab [(3, 1), (1, 2), (-1, 2), (1, 2)]).comp (tab [(2, 5), (1, -3), (2, 6), (7, 7)])).toOption.map Tab.toList ==
   some [(-1, 5), (-1, 6), (1, 5), (1, 6), (3, -3)]
 -- the five-kernel `comp` and `conv` against `R ≫ S` and `R°` as sets of pairs, each pair once: duplicates,
@@ -20,7 +20,7 @@ section Checks
     [(2, 5), (1, -3), (2, 6), (7, 7), (9, 0), (2, 5), (-5, 4), (0, 0)], [(-2, 9), (-2, 9), (7, -3)], [(4, 8)], []]
   ts.all fun ps => (ts.all fun qs => specOk ((tab ps).comp (tab qs))
     (ps.flatMap fun (a, b) => qs.filterMap fun (b', c) => if b == b' then some (a, c) else none)) &&
-    specOk (tab ps).conv (ps.map fun (a, b) => (b, a))
+    specOk ((tab ps).conv >>= Tab.canon) (ps.map fun (a, b) => (b, a))
 
 /-- Whether `compWith b` (blocked past `b` rows) and `compOne` (one expansion) give the same rows. -/
 private def blockedOk (b : Nat) (ps qs : List (Int64 × Int64)) : Bool :=
@@ -89,7 +89,7 @@ private def typeOk (t : QAtomicType) [BEq (Obj.atom t).El] (ws : List UInt64) (h
   specOk K.canon k && specOk V.canon v && specOk (K.union K₂) (k ++ k₂) &&
   specOk (K.inter K₂) (k.filter k₂.contains) && specOk (K.diff S) (k.filter (!s.contains ·)) &&
   specOk (S.diff K) (s.filter (!k.contains ·)) && le K K && le K S && le S K &&
-  specOk K.conv (k.map fun (a, b) => (b, a)) && specOk (V.comp K) (comp v k) && specOk (K.comp V) (comp k v)
+  specOk (K.conv >>= Tab.canon) (k.map fun (a, b) => (b, a)) && specOk (V.comp K) (comp v k) && specOk (K.comp V) (comp k v)
 
 -- floats (`-0.0` apart from `+0.0`, two NaN payloads apart, `±inf`), a narrow signed integer and `datetime` as key,
 -- value and middle column

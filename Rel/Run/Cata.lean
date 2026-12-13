@@ -322,10 +322,10 @@ def Vals.alphaConvK {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
     let l := U.toList.map (·.2.1)
     pure (U.n == 2 && l.contains [.inr ((), ()), .inr ((), ()), .inl (), .inl (), .inl ()] &&
       l.contains [.inr ((), ()), .inl (), .inl ()]) : Except String Bool) matches .ok true
--- two leaves: no children (`K = 0`)
+-- two leaves: no children (`K = 0`); `Tab.alpha` keeps both equal rows (no `canon`)
 #guard (do
     let U ← Tab.alpha (← Vals.alphaConvK binK)
-    pure (U.toList.map (·.2.1) == [[.inl ()]]) : Except String Bool) matches .ok true
+    pure (U.toList.map (·.2.1) == [[.inl ()], [.inl ()]]) : Except String Bool) matches .ok true
 -- one place per row: as `Vals.alphaConv` (`natX`, `0, 1, 2`)
 #guard (do
     let U ← Tab.alpha (← Vals.alphaConvK natX)
@@ -340,10 +340,10 @@ def Vals.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
   else if System.Platform.numBits = 64 then Vals.alphaConvK X
   else throw s!"α°: F with {F.places} X places per row needs Vals.alphaConvK, which runs on 64-bit platforms only"
 
-/-- **`X ≫ α°`** as a table: the graph of `α°` on the trees `X`, then `canon`. -/
+/-- **`X ≫ α°`** as a table: the graph of `α°` on the trees `X`, no `canon` (decision J). -/
 def Tab.alphaConv {F : Lang.PF Obj true} {n : USize} (X : Vals (.fix F) n) :
     Except String (Tab (.fix F) (F.app fun _ => .fix F)) := do
-  Tab.canon ⟨n, X, ← Vals.alphaConv X⟩
+  pure ⟨n, X, ← Vals.alphaConv X⟩
 
 -- `α°` of `0, 1, 2` is `inl ()`, `inr 0`, `inr 1`, and `α` takes each back to its tree
 #guard match Tab.alphaConv natX with

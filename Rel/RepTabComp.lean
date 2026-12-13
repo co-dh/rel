@@ -391,7 +391,7 @@ theorem comp_holds {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : R.comp S = .ok
 /-- **`R.conv` denotes `R°`** (`Rep.rep_conv`'s statement, pointwise). -/
 theorem conv_holds {R : Tab A B} {S : Tab B A} (h : R.conv = .ok S) (hR : R.WF) (b : B.El) (a : A.El) :
     S.Holds b a ↔ R.Holds a b := by
-  rw [canon_holds h ⟨hR.2, hR.1⟩]; exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h2, h1⟩, fun ⟨i, h1, h2⟩ => ⟨i, h2, h1⟩⟩
+  obtain rfl := Except.ok.inj h; exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h2, h1⟩, fun ⟨i, h1, h2⟩ => ⟨i, h2, h1⟩⟩
 
 end Tab
 

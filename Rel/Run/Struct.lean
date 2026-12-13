@@ -237,20 +237,20 @@ def zero : Except String (Tab A B) := do pure ⟨0, ← Vals.none A, ← Vals.no
 /-- **`𝟙` on the values `X`**, `idU X`: the domain of `⟨n, X, X⟩` (`Tab.dom`), each value once, paired with itself. -/
 def idU {n : USize} (X : Vals A n) : Except String (Tab A A) := Tab.dom ⟨n, X, X⟩
 
-/-- **`X × Y`**, every pair `(X[i], Y[j])`: `Vals.cross`, canonical. -/
+/-- **`X × Y`**, every pair `(X[i], Y[j])`: `Vals.cross`, no `canon` (decision J). -/
 def cross {n m : USize} (X : Vals A n) (Y : Vals B m) : Except String (Tab A B) := do
   let ⟨T, x, y⟩ ← Vals.cross X Y
-  canon ⟨T, x, y⟩
+  pure ⟨T, x, y⟩
 
 /-- **`⊤` between the known sides `K` and `L`**, `K ≫ ⊤ ≫ L = K × L`: every value of `K` beside every value of `L`
 (`idU X ≫ ⊤ ≫ V` is `top X V.val`). -/
 def top {n m : USize} (K : Vals A n) (L : Vals B m) : Except String (Tab A B) := cross K L
 
-/-- **`π₁` on the pairs `X`**, `idU X ≫ π₁`: each pair beside its first component, canonical. -/
-def outl {n : USize} (X : Vals (.prod A B) n) : Except String (Tab (.prod A B) A) := canon ⟨n, X, X.1⟩
+/-- **`π₁` on the pairs `X`**, `idU X ≫ π₁`: each pair beside its first component, no `canon` (decision J). -/
+def outl {n : USize} (X : Vals (.prod A B) n) : Except String (Tab (.prod A B) A) := pure ⟨n, X, X.1⟩
 
 /-- **`π₂` on the pairs `X`**, `idU X ≫ π₂`. -/
-def outr {n : USize} (X : Vals (.prod A B) n) : Except String (Tab (.prod A B) B) := canon ⟨n, X, X.2⟩
+def outr {n : USize} (X : Vals (.prod A B) n) : Except String (Tab (.prod A B) B) := pure ⟨n, X, X.2⟩
 
 /-- `L ≫ S` for `pair`, whose `L` has distinct rows, so `compGroups`' expansion (`compRows`) is the answer's row
 count: where `L.n · S.n` passes `crossMax` it is counted first and refused past `crossMax`, as `Vals.cross` is, since
@@ -273,32 +273,32 @@ def pair (R : Tab A B) (S : Tab A C) : Except String (Tab A (.prod B C)) :=
     compPairs (⟨R.n, (R.key, R.val), R.key⟩ : Tab (.prod A B) A) S
 
 /-- **`inl` on the values `X`**, `idU X ≫ inl`: row `k` is `X`'s row `k` beside the left summand's row `k`, the sum
-side of tag `0` over `X` itself and a zero right column (`Vals.zeros`), canonical. -/
+side of tag `0` over `X` itself and a zero right column (`Vals.zeros`), no `canon` (decision J). -/
 def inl {n : USize} (X : Vals A n) : Except String (Tab A (.sum A B)) := do
   match h : Obj.band A B with
-  | some t => canon ⟨n, X, ValsB.ofOpt h (← Opt.nuls t n)⟩
-  | none => do canon ⟨n, X, ValsB.ofGen h (← tagCol n false) (← Vals.lift "inl" X) (← Vals.zeros B n)⟩
+  | some t => pure ⟨n, X, ValsB.ofOpt h (← Opt.nuls t n)⟩
+  | none => do pure ⟨n, X, ValsB.ofGen h (← tagCol n false) (← Vals.lift "inl" X) (← Vals.zeros B n)⟩
 
 /-- **`inr` on the values `Y`**, `idU Y ≫ inr`: the mirror of `inl`, tag `1`. -/
 def inr {n : USize} (Y : Vals B n) : Except String (Tab B (.sum A B)) := do
   match h : Obj.band A B with
-  | some _ => do canon ⟨n, Y, ValsB.ofOpt h (← Vals.optInr h Y)⟩
-  | none => do canon ⟨n, Y, ValsB.ofGen h (← tagCol n true) (← Vals.zeros A n) (← Vals.lift "inr" Y)⟩
+  | some _ => do pure ⟨n, Y, ValsB.ofOpt h (← Vals.optInr h Y)⟩
+  | none => do pure ⟨n, Y, ValsB.ofGen h (← tagCol n true) (← Vals.zeros A n) (← Vals.lift "inr" Y)⟩
 
 /-- **`inl°` on the sum values `X`**, `idU X ≫ inl°`: the rows of tag `0` (`whereCol` of the negated tags), each `X` row
-beside its left column's row there, canonical: one `canon` of the selected rows, no `comp`. -/
+beside its left column's row there: the selected rows, no `comp`, no `canon` (decision J). -/
 def inlConv {n : USize} (X : Vals (.sum A B) n) : Except String (Tab (.sum A B) A) := do
   match X.view with
   -- a band column's one left row is the null `inl ()`, so `inl°` is `D ≫ (inl ())°` on `inl`'s one null row
   | .opt h _ => do (← idU X).comp (← (← inl (B := B) (Vals.unit (Obj.band_some h).1)).conv)
   | .gen _ tag x _ =>
     let (m, sel) ← whereCol n (← colMap .not n tag.enc tag.enc)
-    canon ⟨m, ← ValsB.gather m sel X, ← Vals.unlift "inl°" (← ValsB.gather m sel x)⟩
+    pure ⟨m, ← ValsB.gather m sel X, ← Vals.unlift "inl°" (← ValsB.gather m sel x)⟩
 
 /-- **`inr°` on a band column `x`** (`1 + t`, a null row the all-ones residual): `X ≫ inr°` keeps the rows that are no
 null, each beside its value. The null test is a scan comparing with the residual (`kscan .null`, then `not`), `whereCol`
 numbers the kept rows, and the key `X` and the value `x` are gathered there; `Opt.toArr` refuses a null, which none of
-the kept rows is. Canonical, as the dense `inrConv`: a domain read in any order or with repeats gives one table. -/
+the kept rows is. No `canon`, as the dense `inrConv` (decision J). -/
 def inrConvBand {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = some t) (x : Opt t n) :
     Except String (Tab (.sum a b) b) := by
   -- two `Eq` casts, not one `And.rec`: a `rfl` cast reduces, so a proof about a band column unfolds this to the body
@@ -306,7 +306,7 @@ def inrConvBand {a b : Obj} {t : QAtomicType} {n : USize} (h : Obj.band a b = so
   obtain rfl := (Obj.band_some h).2
   exact do
     let (m, sel) ← whereCol n (← kscan .null false t .u1 n none [(n, x.enc)] [] [(.not, 0)]).1
-    canon ⟨m, ← ValsB.gather m sel (ValsB.ofOpt h x), ← (← Opt.gather m sel x).toArr "inr°"⟩
+    pure ⟨m, ← ValsB.gather m sel (ValsB.ofOpt h x), ← (← Opt.gather m sel x).toArr "inr°"⟩
 
 /-- **`inr°` on the sum values `X`**, `idU X ≫ inr°`: the mirror of `inlConv`, the rows of tag `1`. -/
 def inrConv {n : USize} (X : Vals (.sum A B) n) : Except String (Tab (.sum A B) B) := do
@@ -314,7 +314,7 @@ def inrConv {n : USize} (X : Vals (.sum A B) n) : Except String (Tab (.sum A B) 
   | .opt h x => inrConvBand h x
   | .gen _ tag _ y =>
     let (m, sel) ← whereCol n tag.enc
-    canon ⟨m, ← ValsB.gather m sel X, ← Vals.unlift "inr°" (← ValsB.gather m sel y)⟩
+    pure ⟨m, ← ValsB.gather m sel X, ← Vals.unlift "inr°" (← ValsB.gather m sel y)⟩
 
 /-- **`Rᴵ` on the pairs `X`**, `idU X ≫ Rᴵ` = `((π₁ ≫ R) ∩ (π₂ ≫ π₁°)) ≫ π₂` (`flatDen_eq`): the rows `(i, a)` of `X`
 beside `R`'s `(a', b)` at `i`, kept where the equality test `a = a'` holds (`∩` with `π₂ ≫ π₁°` on `R`'s values), then

@@ -60,9 +60,9 @@ private def rdivSp {A B C : Obj} [BEq A.El] [BEq B.El] [BEq C.El] (R : Tab A C) 
 -- `\` and `/` against `ldivDen`, `rdivDen` on every pair of tables, within `U`; each answer canonical
 #guard ts.all fun ps => ts.all fun qs =>
   let R := tab ps; let S := tab qs
-  canonOk (R.ldiv S (idT U) (idT U)) && canonOk (R.rdiv S (idT U) (idT U)) &&
+  canonOk (R.ldiv S (idT U) (idT U)) &&
   specOk (R.ldiv S (idT U) (idT U)) (ldivSp R S (idT U) (idT U)) &&
-  specOk (R.rdiv S (idT U) (idT U)) (rdivSp R S (idT U) (idT U))
+  specOk (R.rdiv S (idT U) (idT U) >>= Tab.canon) (rdivSp R S (idT U) (idT U))
 
 #guard newL ((tab [(1, 2), (1, 5), (2, 2), (2, 5), (3, 2)]).ldiv (tab [(1, 7), (2, 7), (2, 8), (3, 7)])
   (idT (Alg.col [2, 5, 6])) (idT (Alg.col [7, 9]))) == some [(2, 7), (5, 7), (6, 7), (6, 9)]
@@ -71,11 +71,11 @@ private def rdivSp {A B C : Obj} [BEq A.El] [BEq B.El] [BEq C.El] (R : Tab A C) 
 private def whole {A : Obj} (f : ∀ {n m : USize}, Vals A n → Vals A m → Except String (Tab A A)) (U : Tab A A) :
     Except String (Tab A A) := do let d ← U.dom; f d.key d.key
 
-/-- `f K L` is canonical and holds the rows of `K ≫ whole f U ≫ L` (`Tab.comp`), as a set. -/
+/-- `canon` of `f K L` (CROSS and `cmpPairs` sort nothing) holds the rows of `K ≫ whole f U ≫ L` (`Tab.comp`), as a set. -/
 private def sidesOk {A : Obj} [BEq A.El] (f : ∀ {n m : USize}, Vals A n → Vals A m → Except String (Tab A A))
     (U : Tab A A) {n m : USize} (K : Vals A n) (L : Vals A m) : Bool :=
-  canonOk (f K L) && ((do (← (idT K).comp (← whole f U)).comp (idT L) : Except String (Tab A A))).toOption.any
-    fun T => specOk (f K L) T.toList
+  ((do (← (idT K).comp (← whole f U)).comp (idT L) : Except String (Tab A A))).toOption.any
+    fun T => specOk (f K L >>= Tab.canon) T.toList
 
 -- `<`, `≤` on both sides `dom U` against `ltDen`, `leqDen`, on `U` and on no values
 #guard canonOk (whole (Tab.lt .i64) (idT U)) && canonOk (whole (Tab.leq .i64) (idT U)) &&
@@ -126,8 +126,7 @@ private def lamSp {A B : Obj} [BEq A.El] [BEq B.El] (ks : List A.El) (R : Tab A 
 #guard ts.all fun ps => canonOk (Tab.lam D (tab ps)) && cellsOk (newL (Tab.lam D (tab ps))) (lamSp ds (tab ps))
 #guard newL (Tab.lam D (tab [(3, 1), (1, 2), (3, 1), (-1, 2), (1, 2), (3, -7)])) ==
   some [(-1, [2]), (1, [2]), (3, [-7, 1]), (4, [])]
-#guard canonOk (Tab.nil (A := .long) (B := .long) D) &&
-  newL (Tab.nil (A := .long) (B := .long) D) == some [(-1, []), (1, []), (3, []), (4, [])]
+#guard newL (Tab.nil (A := .long) (B := .long) D >>= Tab.canon) == some [(-1, []), (1, []), (3, []), (4, [])]
 
 /-- `-0.0`, `+0.0`, NaN with payloads `1` and `2`, `+inf`, `-inf`, `1.5`, `-0.0` again, as `f64` bits. -/
 private def f64s : List UInt64 := [0x8000000000000000, 0, 0x7ff8000000000001, 0x7ff8000000000002, 0x7ff0000000000000,
@@ -223,10 +222,10 @@ private def ordPs : Tab (.prod .long .long) (.prod .long .long) :=
 -- `setify`, `length` against `Λ(∋)` and the length on arrays of longs and of pairs (`at`: `rel_program` guards, Lang/Test/Lists)
 #guard arrXs.all fun T => let X := T.key; let xs : List (List Int64) := Vals.rows X
   canonOk (Tab.setify X) && cellsOk (k := .arr .long) (v := .long) ((newL (Tab.setify X)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun (x : List Int64) => (x, x.eraseDups)) &&
-  canonOk (Tab.length X) && specOk (Tab.length X) (xs.map fun x => (x, Int64.ofNat x.length))
+  specOk (Tab.length X >>= Tab.canon) (xs.map fun x => (x, Int64.ofNat x.length))
 #guard let xs : List (List (Int64 × Int64)) := Vals.rows pairXs
   canonOk (Tab.setify pairXs) && cellsOk (k := .arr (.prod .long .long)) (v := .prod .long .long) ((newL (Tab.setify pairXs)).map (·.map fun (x, s) => (x, s.1))) (xs.map fun (x : List (Int64 × Int64)) => (x, x.eraseDups)) &&
-  canonOk (Tab.length pairXs) && specOk (Tab.length pairXs) (xs.map fun x => (x, Int64.ofNat x.length))
+  specOk (Tab.length pairXs >>= Tab.canon) (xs.map fun x => (x, Int64.ofNat x.length))
 
 -- `τ` against `a ↦ [a]` on longs (a value twice), on no values, and on pairs
 #guard [tab [(3, 0), (1, 0), (3, 0), (-2, 0)], tab []].all fun T => let X := T.key
@@ -288,7 +287,7 @@ private def sumSp (xs : List (List Int64)) : List (List Int64 × Int64) :=
   let Q₃ : Tab .long (.prod (.prod .long .long) (.arr (.prod .long .long))) := ⟨_, x, ((x, x), Z)⟩
   let ok {A B : Obj} [BEq A.El] [BEq B.El] (r : Except String (Tab A B)) (sp : List (A.El × B.El)) :=
     specOk (r >>= Tab.canon) sp
-  canonOk (Tab.snoc P₁) && canonOk (Tab.uncat X) &&
+  canonOk (Tab.uncat X) &&
   ok (Tab.snoc P₁) (snocSp P₁) && ok (Tab.cat P₂) (catSp P₂) && ok (Tab.cons P₃) (consSp P₃) &&
   ok (Tab.zip P₄) (zipSp P₄) && ok (Tab.sum X) (sumSp (Vals.rows X)) &&
   ok (Tab.uncons X) (unconsSp (Vals.rows X)) && ok (Tab.unsnoc X) (unsnocSp (Vals.rows X)) &&

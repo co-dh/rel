@@ -23,7 +23,7 @@ variable {B : Obj}
 /-- **`positions(p)` on the cells `X`** (`positionsL`): the elements EXPANDed into `(G, u)` (as `map`), each tested
 against `dom P` (`index`, a `0`/`1` word), `whereCol` of the tests listing the kept element rows ascending, whose
 offsets `u` are the new payload, laid out by each cell's count of kept rows (`kscatter .add` at `G`, `Vals.cells`);
-then `canon`. The positions, widths and prefix sums are read signed, so `n · m + n + m` stays below `2^63`. -/
+no `canon` (decision J). The positions, widths and prefix sums are read signed, so `n · m + n + m` stays below `2^63`. -/
 def positions {n : USize} (P : Tab B B) (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.arr .long)) :=
   match X with
   | ⟨m, lo, hi, f⟩ => do
@@ -38,7 +38,7 @@ def positions {n : USize} (P : Tab B B) (X : Vals (.arr B) n) : Except String (T
     let (K, sel) ← whereCol T b
     let uK ← kgather K sel T u
     let pay ← scanArr .first false .i64 .i64 K Option.none [(K, uK)]
-    canon ⟨n, ⟨m, lo, hi, f⟩, ← Vals.cells n (← kscatter .add T G b n 0) (pay : Vals .long K)⟩
+    pure ⟨n, ⟨m, lo, hi, f⟩, ← Vals.cells n (← kscatter .add T G b n 0) (pay : Vals .long K)⟩
 
 end Tab
 

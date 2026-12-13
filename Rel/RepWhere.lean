@@ -165,8 +165,7 @@ theorem positions_spec {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr B) n}
   suffices hY' : ∀ i : Fin n.toNat, ValsB.row Y i =
       positionsL (fun x => decide (∃ y, P.Holds x y)) (ValsB.row (A := .arr B) ⟨m, lo, up, f⟩ i) by
     have wY := Vals.cells_wf hY cN hcn (by rw [hK]) (by omega) trivial
-    refine ⟨fun xs ys => ?_, canon_wf h ⟨wX, wY⟩⟩
-    rw [canon_holds h ⟨wX, wY⟩]
+    obtain rfl := Except.ok.inj h; refine ⟨fun xs ys => ?_, ⟨wX, wY⟩⟩
     simp only [Tab.Holds]
     constructor
     · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, hY' i⟩
