@@ -14,6 +14,8 @@ package rel where
   -- every executable and shared library carries a build-id, so a perf profile resolves against the binary it ran
   -- (cap keeps them by build-id) and not the one rebuilt since; ld.lld writes none unless asked
   moreLinkArgs := #["-Wl,--build-id"]
+  -- Lean's C keeps its frame pointers so perf can walk a stack from relk up through the Lean callers (FRAMEPTR)
+  moreLeancArgs := #["-fno-omit-frame-pointer"]
 
 require mathlib from git "https://github.com/leanprover-community/mathlib4" @ "v4.36.0"
 
