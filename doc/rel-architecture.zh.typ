@@ -239,7 +239,7 @@ runs. See doc/rel-architecture.zh.typ, section run-only.
   [division allegory], [`ldiv` `rdiv`；symmetric division 不是构造子，是定义 `R/S ∩ (S/R)°`（`Pre.symDiv`，含义 `Tm.symDiv_den`），表层写作中缀 `R ÷ S`（`Bin.table`，与 `/` 同一优先级、左结合）],
   [Boolean（有补）], [`diff`：需要补，不属于一般 allegory],
   [product / sum], [`outl` `outr` `pair` `inl` `inr`；n 元积对象 `A₁×…×Aₙ`（schema 的对象）与构造子 `π(k)`（表层按列名写 `.sym`；`col S "sym"` 即 `π(k)`）：取第 k 列是一个节点，不是 `outl`/`outr` 链；含义由定理等于该链，二元积的定律照用；运行时 `π(k)` 取第 k 个值列、`⟨π(a), π(b)⟩` 选列，不读不写数据（owner 决定 D，2026-12-13：`outl ≫ outl ≫ outr` 不可读，且逐节点执行使 tick `proj` 1e7 行 9 s，q 0 ms）；`prod` → 定义；`inl` `inr` 由行升为构造子，行 `inl°` `inr°` 删除；`[R,S]` 已是定义 `Pre.junc`（`inl° ≫ R ∪ inr° ≫ S`）],
-  [power], [`lam`（`R÷∋` 的内部构造子）与 `mem`（`∋`）；表层原语 `Λ(R) : A ⟶ 𝒫B` 表示幂转置（AOP 的 `Λ`），等于 `(𝟙÷∋)E(R)`，`(𝟙÷∋)` 将一个值映为单元素集合；`𝒫B` 是对象（`A.P`），其存储（升序去重数组）只在 kernel 与 `Den` 中可见；`setify ≜ Λ(∋) : [B] ⟶ 𝒫B`，`elems : 𝒫B ⟶ [B]` 取升序数组（P7 改定 R，2026-12-12）；`E` 保留为原语，定义为 `E(R) ≜ (∋R)÷∋`；`nil` `est` `front` 是定义（`Tm.nil` `Tm.est` `Tm.front`）+ fused 行（`nilRow` `estRow` `frontRow`）；`at` 是 native 二元行 `[B]×ℕ ⟶ B`（`indexRow`；写作 `at(k)` 的是 `⟨𝟙, ⊤{k}⟩ at`），不再有构造子 `atPos`],
+  [power], [`lam`（`R÷∋` 的内部构造子）与 `mem`（`∋`）；表层原语 `Λ(R) : A ⟶ 𝒫B` 表示幂转置（AOP 的 `Λ`），等于 `(𝟙÷∋)E(R)`，`(𝟙÷∋)` 将一个值映为单元素集合；`𝒫B` 是对象（`A.P`），其含义是商类型（Mathlib `Finset`），存储是任意次序的去重数组，只在 kernel 与 `Den` 中可见：只在需要序时排序（owner 决定 L2，2026-12-13）；`setify ≜ Λ(∋) : [B] ⟶ 𝒫B`，`elems : 𝒫B ⟶ [B]` 取升序数组，是唯一要排序的地方（P7 改定 R，2026-12-12）；`E` 保留为原语，定义为 `E(R) ≜ (∋R)÷∋`；`nil` `est` `front` 是定义（`Tm.nil` `Tm.est` `Tm.front`）+ fused 行（`nilRow` `estRow` `frontRow`）；`at` 是 native 二元行 `[B]×ℕ ⟶ B`（`indexRow`；写作 `at(k)` 的是 `⟨𝟙, ⊤{k}⟩ at`），不再有构造子 `atPos`],
   [数据], [`val R` `uni U`；`succ` `arith` 等 atom 运算是行（`succRow` `arithRow`；`mix` `$`、浮点运算、`at` 同）；`<` `≤`（带 universe `U`）在有序 atom 上是行 `cmpRelRow`（`dem := bounds`，`GenK.cmpRel`），在其它 object 上是 `Tm.cmpDef c U`（`Tm.cmpDef_den`；`c` 是 prelude 的 `lt` `le`，`Pre.lt` 的 `df` 字段，已定 9），测试行 `le` `lt`（`cmpRow`）是它的定义 `Tm.cmpDef` 里的一块（`Tm.cmpDef_lt_den`），也是 prelude 定义 `lt` `le` 的 fused 行：`num` 是有序 atom，`native := floatAtoms`，整数存储的 atom 上由 `Tm.ltDef_den`、`Tm.leDef_den` 绑定，其余 object 上运行文本（已定 8）；`asc(P)` 是 prelude 定义 `asc ≜ (dom(P) Λ(> dom(P)) length)°`（即 `Tm.ascDef`，含义 `Tm.ascDef_den`），行 `asc`（`ascRow`，`prelude := prelude.asc`）是它的 fused 行],
   [递归], [`mu` `nu` `fold`（`⦇e,S⦈`，代数 `[nil, snoc]` 上的 catamorphism：左折叠，步骤读 `(acc, x)`，从下标 0 向上；尽量从左到右读，程序的含义需要时才用从右到左读的 `foldr`（`⦇e,S⦈ʳ`，步骤读 `(x, acc)`，如 `thinL`）；输出数组只用 `snoc` 在末尾追加构造，从不在前面插入） `fold1`（数组上的非空右折叠；`[A]⁺ = μ(A+A×X)` 上的 `⦇w,S⦈ = ⦇[w,S]⦈` elaborate 为 `toList fold1(w,S)`，`toList` 直接共享数组列，2026-12-02） `hylo`（`μX. c ≫ G(X) ≫ S`；`μ(F)` 上的 `⦇h⦈ ≜ hylo(α°, h)` 按层运行，不适用时走节点路径，§8.7 ✅ 986fbaa、1f3a255）；`foldI` → 定义 + fused 行],
   [绑定 / 复用], [`var` `arg` `call`（带逆常量 `cv : Option Name`，`own` `callCv` 已删；闭部分的共享槽是零元 `call`，`share` 已删）],
@@ -533,7 +533,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 
 == allegory 运算 → kernel：power 与 list（✅ 各行已在代码中，逐行见下；原：草稿，待审）
 
-幂转置的结果用严格升序数组表示。复合 `(𝟙÷∋)E(R)` 先取单元素数组，再取它在 `R` 下的存在像。
+幂转置的结果用去重数组表示，次序任意（L2，2026-12-13；原：严格升序）。复合 `(𝟙÷∋)E(R)` 先取单元素数组，再取它在 `R` 下的存在像。
 若 `S` 在每个源点都有数组像，`(S÷∋)E(R)` 按吸收律 `lamDen_absorb` 融合为 `(SR)÷∋`，可直接运行一个 `lam`。
 
 以下各行照 `Rel/Run/Div.lean`（`∋` `E`）、`Rel/Run/Power.lean`、`Rel/Run/List.lean` 现有代码写出。行中的复用部分：
@@ -1119,7 +1119,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
     #strong[已定：N]（owner，2026-11-28）。改为「列是唯一的存储；表的含义是集合（谓词），数组值的含义是 `List`；集合是数组上的不变量（升序去重），树是数组上的不变量（`μ(F)` 列的 `arr` 布局，§8.7 的 `TreeOK`），图是键关系（`Tab`）」],
     [N 与代码一致，只改 CLAUDE.md 与本文的措辞。未取：M　保留「数组是唯一的数据结构」],
   [P7 集合要不要是 `Obj` 的一种], [
-    #strong[改定：R]（owner，2026-12-12；原 O，2026-11-28）。`𝒫B` 是对象 `A.P`（SET-TYPE bfb551f），`Λ : A ⟶ 𝒫B`、`τ ≜ Λ(𝟙)` 照 AOP；升序去重数组是它的存储，只在 kernel 与 `Den` 中可见；`setify ≜ Λ(∋)` 取代 `unelems`],
+    #strong[改定：R]（owner，2026-12-12；原 O，2026-11-28）。`𝒫B` 是对象 `A.P`（SET-TYPE bfb551f），`Λ : A ⟶ 𝒫B`、`τ ≜ Λ(𝟙)` 照 AOP；升序去重数组是它的存储，只在 kernel 与 `Den` 中可见；`setify ≜ Λ(∋)` 取代 `unelems`。#strong[改定：L2]（owner，2026-12-13）：`𝒫B` 的含义是商类型（`Finset`），格存任意次序的去重数组，只在需要序处（`elems`、`asc`、`<`）排序；格的相等与分组按无序比较（互相包含、与次序无关的 hash），不先排序],
     [零代价，`[B]` 上的集合律仍要带 `setify`。未取：R　加对象 `set B`（`Obj` 多一个构造子，是 `arr` 的孪生布局；撤销 D2 = C）],
   [P8 已排序的事实用不用于 `∪` `−` `≫`], [
     #strong[已定：T]（owner，2026-11-28）。接线：两侧已 `Canonical` 时 `∪` `−` 与 `muLin` 的每轮走 `mergeDiff`（规则 `m·L ≤ n`）；`≫` 的一侧已按中间列 canonical 时用 `bisect`],
