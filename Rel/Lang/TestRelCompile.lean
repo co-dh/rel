@@ -33,17 +33,15 @@ example := x.den
 example := run.den
 example := above.den
 
--- a definition with no `den` is reported, never skipped: `twice` takes a parameter
+-- a parameter is read from the slot of ρ the run term binds it at: `twice.den : Tm.den ρ t = twice (ρ k Num Num)`
 def twice (R : Num ⟶ Num) : Num ⟶ Num := R ≫ R
-/--
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.total.den`: simp leaves the run term's side with [Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.six.den`: simp leaves the run term's side with [Rel.Lang.TestRelCompile.x, Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.twice.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
--/
 #guard_msgs in
 #rel_compile prog1
+
+-- a fold's seed is the call argument `Val.args` binds, read back by `Val.bind_self`
+example := total.den
+example := six.den
+example := @twice.den
 
 -- refused: `Relation.TransGen` is no Rel vocabulary, by the linter and by `#rel_compile`, each naming `bad`
 /--
@@ -56,12 +54,6 @@ def bad : Num ⟶ Num := Relation.TransGen (leq U)
 /--
 error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
   (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.total.den`: simp leaves the run term's side with [Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.six.den`: simp leaves the run term's side with [Rel.Lang.TestRelCompile.x, Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.twice.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
 -/
 #guard_msgs in
 #rel_compile prog2
@@ -93,22 +85,16 @@ def summed : K ⟶ Obj.long := xs ≫ sum
 error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
   (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
 ---
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.total.den`: simp leaves the run term's side with [Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.six.den`: simp leaves the run term's side with [Rel.Lang.TestRelCompile.x, Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.twice.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.xs.den`: simp leaves the run term's side with [Rel.Lang.TestRelCompile.x]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.single.den`: simp leaves the run term's side with [Rel.Lang.TestRelCompile.x, Rel.Lang.memDen]
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.summed.den`: simp leaves the run term's side with [Rel.Lang.TestRelCompile.x, Rel, Rel.Lang.Val.bind, Rel.Lang.Val.empty, Nat, instOfNatNat]
+warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.single.den`: simp leaves the run term's side with [Rel.Lang.memDen]
 -/
 #guard_msgs in
 #rel_compile prog
 
 #guard reprStr (prog.single.map Tab.toList) == reprStr (Except.ok (ε := String) [((), [[(1 : Int), 2, 3]])])
 #guard reprStr (prog.summed.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (6 : Int))])
+
+-- each literal is cited by its own `den`, never another program's same-named `x`
+example := xs.den
+example := summed.den
 
 end Rel.Lang.TestRelCompile.Opened
