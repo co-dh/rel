@@ -129,6 +129,40 @@ error: `Rel.Lang.TestRelAttr.unfoldOnly`: a one-step calc `rel_step [[s]] rfl` h
 theorem unfoldOnly : (s : α → α → Prop) = r := calc
   s = r := by rel_step [s] rfl
 
+-- (13) a calc inside a step: the chain is one flat calc
+/--
+error: `Rel.Lang.TestRelAttr.nested`, calc step at line 139: a calc inside a step; flatten it into the chain, or prove the side fact as its own theorem and cite it
+-/
+#guard_msgs in
+theorem nested : (s : α → α → Prop) = Eq := calc
+  s = r  := by rel_step [s] rfl
+  _ = Eq := by rel_step [] (calc r = Eq := rEq)
+
+-- (14) a step that is a bare Lean term
+/--
+error: `Rel.Lang.TestRelAttr.bare`, calc step at line 148: `Lean.Parser.Term.show` is a bare Lean term; a step is a cited Rel theorem applied to Rel terms, or `by rel_step [d, …] h`
+-/
+#guard_msgs in
+theorem bare : (s : α → α → Prop) = Eq := calc
+  s = r  := by rel_step [s] rfl
+  _ = Eq := show r = Eq from rEq
+
+-- (16) a one-step calc that only normalises: true by definition
+/--
+error: `Rel.Lang.TestRelAttr.normOnly`: a one-step calc `rel_step [[]] rfl` holds by definition; delete `Rel.Lang.TestRelAttr.normOnly` and unfold at the use (`by rel_step [[]] …`)
+-/
+#guard_msgs in
+theorem normOnly : (r : α → α → Prop) = r := calc
+  r = r := by rel_step [] rfl
+
+-- (15) a one-step calc whose `rel_step` only normalises one cited theorem: a restatement
+/--
+error: `Rel.Lang.TestRelAttr.wrapStep`: a one-step calc citing `rEq` restates it; delete `Rel.Lang.TestRelAttr.wrapStep` and cite `rEq`
+-/
+#guard_msgs in
+theorem wrapStep : (r : α → α → Prop) = Eq := calc
+  r = Eq := by rel_step [] rEq
+
 /-! A module of the old `rel_program` prelude: `oldMods` holds `Rel.Programs.Prelude.Source` itself. -/
 
 run_cmd Lean.modifyEnv fun e => e.setMainModule `Rel.Programs.Prelude.Source

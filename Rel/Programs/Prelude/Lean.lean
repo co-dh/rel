@@ -156,20 +156,6 @@ def sort (Q : A ⟶ A) : A.L ⟶ A.L := perm ≫ ordered Q
 /-- f relates each input to at most one output -/
 def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 
-/-! ## Laws of the allegory primitives -/
-
-theorem juncMono {R R' : A ⟶ C} {S S' : B ⟶ C} (hR : R ≤ R') (hS : S ≤ S') : [R, S] ≤ [R', S'] :=
-  calc [R, S] = inl° ≫ R ⊔ inr° ≫ S := by rel_step [junc] rfl
-    _ ≤ inl° ≫ R' ⊔ inr° ≫ S' := sup_le_sup (Core.Rel.comp_mono le_rfl hR) (Core.Rel.comp_mono le_rfl hS)
-    _ = [R', S'] := by rel_step [junc] rfl
-
-/-! ## star: `R∗` is Mathlib's Kleene star of the endo-relations (`Rel.Core.Rel`'s `KleeneAlgebra`); a linear
-    recursion is `Core.Rel.starLinear`, the fixed point of the body Mathlib's `one_add_mul_kstar` -/
-
-/-- the least prefixed point (`Core.Rel.mu_le`) -/
-theorem starLePrefixed {R X : A ⟶ A} (h : 𝟙 ⊔ R ≫ X ≤ X) : R∗ ≤ X :=
-  calc R∗ ≤ X := by rel_step [] (Core.Rel.mu_le (φ := fun X => 𝟙 ⊔ R ≫ X) h)
-
 -- the declarations the pipeline cannot run yet, each with why, and those naming them: the program is the rest, and
 -- this list may only shrink (/data/tmp/e1/gaps.md)
 /--

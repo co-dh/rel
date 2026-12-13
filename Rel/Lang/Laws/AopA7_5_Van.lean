@@ -1,4 +1,4 @@
-import Rel.Lang.Laws.AopA4_4
+import Rel.Lang.Laws.AopS2_10
 import Rel.Lang.Laws.AopA5_7_ListBeads
 import Rel.Lang.PreludeHead
 
@@ -11,6 +11,14 @@ namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
+
+/-- The prelude's `R ⇒ S` as the elaborator emits it: `∼R ∪ S` expanded (rule L), `⊤` onto the universe `𝟙`. -/
+abbrev Tm.implC {A B : Obj} (R S : Tm A B) : Tm A B :=
+  (((Tm.id : Tm B B).top : Tm A B).diff R).join S
+
+theorem Tm.implC_den {A B : Obj} (R S : Tm A B) (ρ : Val)
+    (a : Obj.El A) (b : Obj.El B) : (Tm.implC R S).den ρ a b ↔ (¬ R.den ρ a b ∨ S.den ρ a b) := by
+  simp [Tm.den, Tm.argDen, Val.args, Val.bind, Core.Rel.diff_apply, Core.Rel.union_apply, Core.Rel.comp_apply]
 
 /-- `R;H ≤ R` for `R;H ≜ R ∩ (R° ⇒ H)`. -/
 theorem Tm.rh_le_r_den {A : Obj} {R H : Tm A A} (ρ : Val) :

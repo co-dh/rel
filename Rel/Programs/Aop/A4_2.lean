@@ -1,43 +1,62 @@
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.AopA4_2
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-/-! # Laws of freyd §4.2 (`AOP/A4_2.lean`), in Rel (laws: `Rel/Lang/Laws/AopA4_2.lean`) -/
+rel_module
 
-namespace Rel.Programs
-open scoped Rel.Core.Rel
+/-! # Laws of freyd §4.2 (`AOP/A4_2.lean`) on maps, as Lean declarations
 
-open Rel.Programs.prelude in
-rel_program aopA4_2 where
-    -- `S = R° ∧ Map R` is three theorems: `S = R°`, `dom(R) = 𝟙`, `R°R ⊑ 𝟙`
-    theorem recipOfCompId(R : A ⟶ B, S : B ⟶ A) if 𝟙 ⊑ R S, S R ⊑ 𝟙 then S = R° by Rel.Lang.Tm.recip_of_comp_id_den  -- Freyd.Alg.recip_of_comp_id, 04-relations.typ:16
-    lean theorem recipOfCompId' {α β : Type} (R : _root_.Rel α β) (S : _root_.Rel β α) (h1 : 𝟙 α ≤ R ≫ S)
-        (h2 : S ≫ R ≤ 𝟙 β) : S = R° :=
-      Core.Rel.ext fun b a => ⟨fun hs => let ⟨_, hr, _⟩ := h1 a a rfl; h2 b _ ⟨a, hs, hr⟩ ▸ hr,
-        fun hr => let ⟨_, _, hs'⟩ := h1 a a rfl; (h2 _ b ⟨a, hs', hr⟩) ▸ hs'⟩
-    -- Freyd.Alg.recip_of_comp_id (Map R, entire), 04-relations.typ:16
-    theorem entireOfCompId(R : A ⟶ B, S : B ⟶ A) if 𝟙 ⊑ R S then dom(R) = 𝟙 := calc
-      dom(R)
-        = := meetOfLe(dom(R), 𝟙)
-      dom(R) ∩ 𝟙
-        = := entireOfIdLe(R S)
-      dom(R) ∩ dom(R S)
-        = := meetComm(dom(R), dom(R S))
-      dom(R S) ∩ dom(R)
-        = := meetOfLe(dom(R S), dom(R))
-      dom(R S)
-        = := entireOfIdLe(R S)
-      𝟙
-    lean theorem entireOfCompId' {A B : Obj} (R : _root_.Rel A.El B.El) (S : _root_.Rel B.El A.El)
-        (h : 𝟙 A.El ≤ R ≫ S) : dom R = 𝟙 A.El := by
-      rw [domDef' R]
-      exact Core.Rel.ext fun a b => ⟨fun ⟨e, _⟩ => e, fun e => by subst e; exact ⟨rfl, let ⟨c, hr, _⟩ := h a a rfl; ⟨c, hr, hr⟩⟩⟩
-    -- Freyd.Alg.recip_of_comp_id (Map R, simple), 04-relations.typ:16: `recipOfCompId`, then the second premise
-    lean theorem simpleOfCompId' {α β : Type} (R : _root_.Rel α β) (S : _root_.Rel β α) (h1 : 𝟙 α ≤ R ≫ S)
-        (h : S ≫ R ≤ 𝟙 β) : R° ≫ R ≤ 𝟙 β := recipOfCompId' R S h1 h ▸ h
-    theorem simpleDistInterRecip(g : C ⟶ B, X : A ⟶ B, Y : A ⟶ B) if g°g ⊑ 𝟙 then (X ∩ Y) g° = (X g°) ∩ (Y g°) by Rel.Lang.Tm.simple_dist_inter_recip_den  -- Freyd.Alg.simple_dist_inter_recip, 00-laws.typ:79
-    lean theorem simpleDistInterRecip' {α β γ : Type} (g : _root_.Rel γ β) (X Y : _root_.Rel α β)
-        (hg : g° ≫ g ≤ 𝟙 β) : (X ⊓ Y) ≫ g° = (X ≫ g°) ⊓ (Y ≫ g°) :=
-      Core.Rel.ext fun _ _ => ⟨fun ⟨b, ⟨hx, hy⟩, hc⟩ => ⟨⟨b, hx, hc⟩, ⟨b, hy, hc⟩⟩,
-        fun ⟨⟨b, hx, hc⟩, ⟨_, hy, hc'⟩⟩ => ⟨b, ⟨hx, Rel.Lang.fun_of_simple hg hc' hc ▸ hy⟩, hc⟩⟩
+`simple_of_comp_id` (`R°R ⊑ 𝟙`) is `recipOfCompId` rewritten into its second premise, so it is not restated. -/
 
-end Rel.Programs
+open Rel Rel.Prog Rel.Prelude
+
+namespace Rel.Programs.Aop
+
+variable {A B C : Obj}
+
+/-- The half of Freyd.Alg.recip_of_comp_id (04-relations.typ:16) both directions share: the unit `𝟙 ⊑ R S` and the
+counit `S R ⊑ 𝟙` give `R° ⊑ S`, by the modular law on the unit, then the counit. -/
+theorem recipLeOfCompId {R : A ⟶ B} {S : B ⟶ A} (h1 : 𝟙 ≤ R ≫ S) (h2 : S ≫ R ≤ 𝟙) : R° ≤ S :=
+  calc R° = R° ≫ 𝟙 := by rel_step [] rfl
+    _ ≤ R° ≫ ((R ≫ S) ⊓ 𝟙) := Core.Rel.comp_mono le_rfl (le_inf h1 le_rfl)
+    _ ≤ R° ≫ ((R ⊓ (𝟙 ≫ S°)) ≫ S) := Core.Rel.comp_mono le_rfl (Core.Rel.modular R S 𝟙)
+    _ = R° ≫ ((R ⊓ S°) ≫ S) := by rel_step [] rfl
+    _ ≤ R° ≫ (S° ≫ S) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono inf_le_right le_rfl)
+    _ = (R° ≫ S°) ≫ S := by rel_step [] rfl
+    _ ≤ 𝟙 ≫ S := Core.Rel.comp_mono (by rel_step [] h2) le_rfl
+    _ = S := by rel_step [] rfl
+
+/-- Freyd.Alg.recip_of_comp_id (04-relations.typ:16): `𝟙 ⊑ R S` and `S R ⊑ 𝟙` give `S = R°`: `S` is below `R°` (the
+conversed premises) and above it, so it is their meet. -/
+theorem recipOfCompId {R : A ⟶ B} {S : B ⟶ A} (h1 : 𝟙 ≤ R ≫ S) (h2 : S ≫ R ≤ 𝟙) : S = R° :=
+  calc S = S ⊓ R° := by rel_step [] (inf_of_le_left (recipLeOfCompId (R := S°) (S := R°) (by rel_step [] h1)
+        (by rel_step [] h2)))
+    _ = R° := inf_of_le_right (recipLeOfCompId h1 h2)
+
+/-- `𝟙 ⊑ R S` gives `𝟙 ⊑ dom(R)`: `dom(R S) = 𝟙` and `dom(R S) ⊑ dom(R)`. -/
+theorem idLeDomOfCompId {R : A ⟶ B} {S : B ⟶ A} (h : 𝟙 ≤ R ≫ S) : 𝟙 ≤ dom R :=
+  calc 𝟙 ≤ dom (R ≫ S) := ge_of_eq (Core.Rel.dom_eq_id_of_id_le h)
+    _ ≤ dom R := Core.Rel.dom_comp_le R S
+
+/-- Freyd.Alg.recip_of_comp_id, the entire half: `𝟙 ⊑ R S` gives `dom(R) = 𝟙`, as `dom(R) ⊑ 𝟙` and `𝟙 ⊑ dom(R)`. -/
+theorem entireOfCompId {R : A ⟶ B} {S : B ⟶ A} (h : 𝟙 ≤ R ≫ S) : dom R = 𝟙 :=
+  calc dom R = 𝟙 ⊓ dom R := by rel_step [] (inf_of_le_right (b := dom R) inf_le_left)
+    _ = 𝟙 := inf_of_le_left (idLeDomOfCompId h)
+
+/-- `≥` of Freyd.Alg.simple_dist_inter_recip: the modular law, then `g° g ⊑ 𝟙`. -/
+theorem simpleDistInterRecipGe {g : C ⟶ B} {X Y : A ⟶ B} (hg : simple g) : X ≫ g° ⊓ Y ≫ g° ≤ (X ⊓ Y) ≫ g° :=
+  calc X ≫ g° ⊓ Y ≫ g° ≤ (X ⊓ (Y ≫ g°) ≫ g°°) ≫ g° := Core.Rel.modular X g° (Y ≫ g°)
+    _ = (X ⊓ Y ≫ (g° ≫ g)) ≫ g° := by rel_step [] rfl
+    _ ≤ (X ⊓ Y ≫ 𝟙) ≫ g° := Core.Rel.comp_mono (inf_le_inf le_rfl (Core.Rel.comp_mono le_rfl hg)) le_rfl
+    _ = (X ⊓ Y) ≫ g° := by rel_step [] rfl
+
+/-- Freyd.Alg.simple_dist_inter_recip (00-laws.typ:79): a simple `g` distributes `· g°` over `∩`; `⊑` is monotonicity,
+`⊒` is `simpleDistInterRecipGe`. -/
+theorem simpleDistInterRecip {g : C ⟶ B} {X Y : A ⟶ B} (hg : simple g) : (X ⊓ Y) ≫ g° = X ≫ g° ⊓ Y ≫ g° :=
+  calc (X ⊓ Y) ≫ g° = (X ⊓ Y) ≫ g° ⊓ (X ≫ g° ⊓ Y ≫ g°) := by
+        rel_step [] (inf_of_le_left (a := (X ⊓ Y) ≫ g°) (le_inf (Core.Rel.comp_mono inf_le_left le_rfl)
+          (Core.Rel.comp_mono inf_le_right le_rfl)))
+    _ = X ≫ g° ⊓ Y ≫ g° := inf_of_le_right (simpleDistInterRecipGe hg)
+
+end Rel.Programs.Aop
