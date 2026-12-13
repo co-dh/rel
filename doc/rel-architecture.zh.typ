@@ -112,8 +112,9 @@ Tm.gen_sound : t.GenHyp η.sh.Shares → Sound η ρ → K.WF → (t.gen η).Rep
 - `Tab` 是三字段结构 `{n, key, val}`（原来的 `Rel k v`），内容和 `Σ n, Vals A n × Vals B n` 相同，留名字是因为字段名 `.n .key .val` 被两千多处使用。
 - 新的组合子加 `Known` 的字段，不加 `Rel` 的构造子。
 - 「表已是 canonical」（按 `(key, val)` 升序、无重复）不放进 `Known`（它向下传边界，而这个事实从产生表的一步向上传），
-  也不加成 `Tab` 的第四个字段（`⟨n, key, val⟩` 处处要改）：它是证明 `Tab.Canonical r := ∃ U, U.canon = .ok r`，
-  在调用处静态决定。一个先 `canon` 输入的运算有 `…Of` 形式，直接取已 canonical 的表。例：`E(R)` 的 `mem X ≫ R`
+  也不加成 `Tab` 的第四个字段（`⟨n, key, val⟩` 处处要改）：它是证明 `Tab.Canonical r`：`r` 的行按 `(key, val)` 严格升序（即有序且无重复），是行上的谓词，
+  不是编码上的等式（2026-12-13 owner 决定 U：原定义 `∃ U, U.canon = .ok r` 要求 `canon` 连 foR 分块都复现，
+  保持性定理证不出），在调用处静态决定。一个先 `canon` 输入的运算有 `…Of` 形式，直接取已 canonical 的表。例：`E(R)` 的 `mem X ≫ R`
   是 `≫` 的结果，最后一步已是 `canon`（`comp_canon`），所以 `E` 调 `lamOf` 而不是 `lam`，少一次 `asc → seen → gather`；
   `setify` 的 `mem X` 同理（`mem_canonical`）。
 - 例外 `bits` ✅ f1d2884（原：草稿，待审）：中间结果留作位矩阵，交给下一个选位矩阵的运算，不展开成行。`Known` 只向下传边界，
