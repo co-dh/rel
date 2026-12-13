@@ -307,8 +307,10 @@ theorem kscan_nul_map {o b : Op} {f : UInt64} (hnf : o.nulFold = some (b, f)) {n
     refine ⟨by simp [rdNul, h3 hm'], fun h0 => ?_⟩
     have hbit : Column.bitAt (nulMap nl) i = false := by
       rw [nulMap, Verify.bitAt_packOf _ _ _ (by rw [hns]; exact i.2)]; simp [h0]
-    rw [wd, hre, raw_wordsFoR_of_bit _ _ (by simp [hos]) i (by simp [hos]) hbit
-      ((hm' h0).imp (fun h => by simpa [Array.getElem?_eq_getElem (show i.1 < out.size by rw [hos]; exact i.2)] using h)
+    rw [wd, hre, raw_wordsFoR_of_bit .i64 _ _ (by simp [hos]) i (by simp [hos]) hbit
+      ((hm' h0).imp (fun h => by
+          simpa [Array.getElem?_eq_getElem (show i.1 < out.size by rw [hos]; exact i.2),
+            show QAtomicType.i64.forbidden.toUInt64 = 0x8000000000000000 by decide] using h)
         fun h j hj => by
           have hj' : j < n.toNat := by simpa [hos] using hj
           rw [nulMap, Verify.bitAt_packOf _ _ _ (by rw [hns]; exact hj')]; simp [h j hj'])]

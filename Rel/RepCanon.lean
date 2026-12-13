@@ -109,7 +109,7 @@ theorem kscatter_words {op : Op} {m n : USize} {ix e o : Enc} {fill : UInt64} (h
         have hs := scatterWords_size hw
         -- the `noNul` checks and the op's guard only fail; past them the answer is the words' encoding
         have ho : o = Coc.encode 8 (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) := by
-          revert h; rw [hw, h8]; split <;> (try split) <;> (try split) <;> simp_all
+          revert h; rw [hw, h8]; split <;> (try split) <;> (try split) <;> simp_all <;> exact Eq.symm
         obtain ⟨hxs, -, hxg⟩ := foldl_pushBits (fun v => v) 8 (by decide) ws.toList ByteArray.empty
         rw [Array.foldl_toList] at hxs hxg
         simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
@@ -150,7 +150,7 @@ theorem colMap_enc {op : Op} {t s : QAtomicType} {n : USize} {a b o : Enc} {pre 
     (h : colMap op n a b t s pre post = .ok o)
     (hs : kscanStream op [(n, a), (n, b)] pre post = false := by lockstep) (hn : op ≠ .null := by decide)
     (hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, b)], hasNul p.2 = false := by nulfree) :
-    (∃ S, StepFits (raw .i64 n o) .empty S ∧ o = wordsFoR (raw .i64 n o) .empty S) ∧ (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
+    (∃ S, StepFits (raw .i64 n o) .empty S t.unsigned ∧ o = wordsFoR (raw .i64 n o) .empty S t.unsigned t.forbidden) ∧ (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
       ∃ x y v w, chain pre ((raw s n a)[i]?.getD 0) = .ok x ∧ chain pre ((raw s n b)[i]?.getD 0) = .ok y ∧
         op.eval x y = .ok v ∧ chain post v = .ok w ∧ (raw .i64 n o)[i]? = some (if t = .u1 then w % 2 else w) := by
   unfold colMap at h
@@ -185,17 +185,17 @@ theorem colMap_enc {op : Op} {t s : QAtomicType} {n : USize} {a b o : Enc} {pre 
   have hfit := fun ws => kscanStep_fits (t := t) (seg := none) hc ws .empty
   simp only [ite_self] at hfit
   have ho : r.1 = wordsFoR (out.map fun v => if t = .u1 then v % 2 else v) .empty
-      (kscanStep op t none [(n, a), (n, b)] pre post [ca, cb] (out.map fun v => if t = .u1 then v % 2 else v)) := by
+      (kscanStep op t none [(n, a), (n, b)] pre post [ca, cb] (out.map fun v => if t = .u1 then v % 2 else v)) t.unsigned t.forbidden := by
     rw [← hr]; simp
   rw [ho]; clear ho hr
   obtain ⟨hos, hrow⟩ := foldlM_kscanRow _ _ _ _ _ _ hf
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
   refine ⟨⟨kscanStep op t none [(n, a), (n, b)] pre post [ca, cb] (out.map fun v => if t = .u1 then v % 2 else v),
-    by rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]; exact hfit _, by rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]⟩,
+    by rw [(wordsFoR_closed _ hW.symm _ t (hfit _)).2.1]; exact hfit _, by rw [(wordsFoR_closed _ hW.symm _ t (hfit _)).2.1]⟩,
     ha, hb, ?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm _ (hfit _)).2.1]
+  · rw [(wordsFoR_closed _ hW.symm _ t (hfit _)).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ t (hfit _)).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind,
@@ -315,10 +315,10 @@ theorem Opt.gather_row {t : QAtomicType} {m n : USize} {ix : Enc} (x : Opt t n) 
     have hj : j.1 < (Enc.raw .i64 m ix).size := by rw [his]; exact j.2
     have hjw : j.1 < ws.size := by rw [hwsz]; exact j.2
     have hi := hlt j j.2
-    have hc := wordsFoR_nul ws nul (n := m) hwsz.symm
+    have hc := wordsFoR_nul (a := t) ws nul (n := m) hwsz.symm
     -- the flag of row `j` is source row `ix[j]`'s
-    -- a row `nul` leaves unflagged reads an unflagged source row, so its word is not `2^63` (`x.noMin`)
-    have hne : Column.bitAt nul j = false → ws[j.1]'hjw ≠ 0x8000000000000000 := by
+    -- a row `nul` leaves unflagged reads an unflagged source row, so its word is not forbidden (`x.noMin`)
+    have hne : Column.bitAt nul j = false → ws[j.1]'hjw ≠ t.forbidden.toUInt64 := by
       intro hb hc
       have h0s : (foRNuls n x.enc)[((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat]? = some 0 := by
         cases hN : hasNul x.enc
@@ -336,9 +336,9 @@ theorem Opt.gather_row {t : QAtomicType} {m n : USize} {ix : Enc} (x : Opt t n) 
       simp only [Array.getElem?_eq_getElem hj, Option.getD_some] at hs
       simp [Array.getElem?_eq_getElem hj, Array.getElem?_eq_getElem hs]
     have hm := fun hb => (Or.inl (hne hb) :
-      ws[j.1]'hjw ≠ 0x8000000000000000 ∨ ∀ k < ws.size, Column.bitAt nul k = false)
+      ws[j.1]'hjw ≠ t.forbidden.toUInt64 ∨ ∀ k < ws.size, Column.bitAt nul k = false)
     have hf : (foRNuls m o)[j.1]? = (foRNuls n x.enc)[((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat]? := by
-      rw [ho', foRNuls_wordsFoR ws nul hwsz.symm j hjw hm]
+      rw [ho', foRNuls_wordsFoR t ws nul hwsz.symm j hjw hm]
       cases hN : hasNul x.enc
       · rw [foRNuls_plain x.wf hN hi]; simp [← hnul, hN, bitAt_empty]
       · rw [foRNuls_bit n x.enc hi]; simp only [← hnul, hN, if_true]
@@ -349,10 +349,10 @@ theorem Opt.gather_row {t : QAtomicType} {m n : USize} {ix : Enc} (x : Opt t n) 
     have h0' : (foRNuls m o)[j.1]? = some 0 := h0
     have ha' : (Enc.raw .i64 m o)[j.1]? = some a := ha
     have hbit : Column.bitAt nul j = false := by
-      have h1 := foRNuls_wordsFoR ws nul hwsz.symm j hjw hm
+      have h1 := foRNuls_wordsFoR t ws nul hwsz.symm j hjw hm
       rw [← ho', h0'] at h1
       cases hb' : Column.bitAt nul j <;> simp_all
-    rw [ho', raw_wordsFoR_of_bit ws nul hwsz j hjw hbit (hm hbit)] at ha'
+    rw [ho', raw_wordsFoR_of_bit t ws nul hwsz j hjw hbit (hm hbit)] at ha'
     obtain rfl := Option.some.inj ha'
     subst hws
     simp only [Array.getElem?_eq_getElem hj, Option.getD_some] at hb
@@ -779,9 +779,9 @@ theorem Verify.asc_perm_grade {n : USize} {es : List (AscKey × Enc)} {vs : List
 /-- **A sorted column agrees with its input row by row, nulls included**: `v`, `asc_perm`'s answer for the input
 column `e` through the permutation `ps`, holds at row `q` input row `ps[q]`'s null flag and, off a null, its word; and
 `v` holds a null exactly where `e` does (`hasNul_flags`, `e` being `Enc.WF`). Where `e` holds a null its non-null
-rows are not `2^63` (`hM`), which the writer of a flagged block would turn into a null. -/
-theorem asc_col_row {m : USize} {t : QAtomicType} {e v : Enc} {ws : Array UInt64} {nul : ByteArray} {ps : List Nat}
-    (hw : Enc.WF t m e) (hM : hasNul e = true → Enc.NoMin m e) (hv : v = wordsFoR ws nul) (hws : ws.size = m.toNat)
+rows avoid the forbidden word (`hM`), which the writer of a flagged block would turn into a null. -/
+theorem asc_col_row {m : USize} {a t : QAtomicType} {e v : Enc} {ws : Array UInt64} {nul : ByteArray} {ps : List Nat}
+    (hw : Enc.WF a m e) (hM : hasNul e = true → Enc.NoMin t m e) (hv : v = wordsFoR ws nul 1 t.unsigned t.forbidden) (hws : ws.size = m.toNat)
     (hwq : ∀ k (hk : k < ps.length), ws[k]? = (Enc.raw .i64 m e)[ps[k]]?)
     (h0 : hasNul e = false → nul = .empty)
     (h1 : hasNul e = true → ∃ nf : Array UInt64, nul = nulMap nf ∧ nf.size = m.toNat ∧
@@ -792,9 +792,9 @@ theorem asc_col_row {m : USize} {t : QAtomicType} {e v : Enc} {ws : Array UInt64
   subst hv
   have hlen : ps.length = m.toNat := by simpa using hperm.length_eq
   have hlt : ∀ k (hk : k < ps.length), ps[k] < m.toNat := fun k hk => List.mem_range.1 (hperm.mem_iff.1 (List.getElem_mem hk))
-  -- each written row is not `2^63` where `nul` leaves it unflagged, or `nul` flags no row
+  -- each written row avoids the forbidden word where `nul` leaves it unflagged, or `nul` flags no row
   have hm : ∀ k (hk : k < ps.length), Column.bitAt nul k = false →
-      ws[k]'(by omega) ≠ 0x8000000000000000 ∨ ∀ j < ws.size, Column.bitAt nul j = false := by
+      ws[k]'(by omega) ≠ t.forbidden.toUInt64 ∨ ∀ j < ws.size, Column.bitAt nul j = false := by
     intro k hk hb
     cases hN : hasNul e
     · exact .inr fun j _ => by rw [h0 hN]; exact bitAt_empty j
@@ -806,9 +806,9 @@ theorem asc_col_row {m : USize} {t : QAtomicType} {e v : Enc} {ws : Array UInt64
       refine hM hN _ (hlt k hk) (by rw [Array.getElem?_eq_getElem hs]; simpa using hb) ?_
       rw [← hwq k hk, Array.getElem?_eq_getElem (by omega), hc]
   -- the flags: `nul` is `e`'s flags through `ps`, or empty where `e` has none
-  have hfv : ∀ k (hk : k < ps.length), (foRNuls m (wordsFoR ws nul))[k]? = (foRNuls m e)[ps[k]]? := by
+  have hfv : ∀ k (hk : k < ps.length), (foRNuls m (wordsFoR ws nul 1 t.unsigned t.forbidden))[k]? = (foRNuls m e)[ps[k]]? := by
     intro k hk
-    rw [foRNuls_wordsFoR ws nul hws.symm k (by omega) (hm k hk)]
+    rw [foRNuls_wordsFoR t ws nul hws.symm k (by omega) (hm k hk)]
     rw [foRNuls_bit m e (hlt k hk)]
     cases hN : hasNul e
     · rw [h0 hN, bitAt_empty]
@@ -824,11 +824,11 @@ theorem asc_col_row {m : USize} {t : QAtomicType} {e v : Enc} {ws : Array UInt64
       simp [hz]
     · obtain ⟨nf, rfl, hnf, hnk⟩ := h1 hN
       unfold nulMap; rw [bitAt_packOf _ _ k (by omega), hnk k hk]
-  have hwv : Enc.WF .i64 m (wordsFoR ws nul) := (wordsFoR_nul ws nul hws.symm).2.2.2 rfl fun h => by cases h
-  have hsz : (foRNuls m (wordsFoR ws nul)).size = m.toNat := foRNuls_size m _
+  have hwv : Enc.WF .i64 m (wordsFoR ws nul 1 t.unsigned t.forbidden) := (wordsFoR_nul (a := t) ws nul hws.symm).2.2.2 rfl fun h => by cases h
+  have hsz : (foRNuls m (wordsFoR ws nul 1 t.unsigned t.forbidden)).size = m.toNat := foRNuls_size m _
   have hse : (foRNuls m e).size = m.toNat := foRNuls_size m e
   -- `v` holds a null exactly where `e` does: its flags are `e`'s through the permutation `ps`
-  have hH : hasNul (wordsFoR ws nul) = hasNul e := by
+  have hH : hasNul (wordsFoR ws nul 1 t.unsigned t.forbidden) = hasNul e := by
     rw [hasNul_flags hwv, hasNul_flags hw, Bool.eq_iff_iff, Array.any_eq_true, Array.any_eq_true]
     constructor
     · rintro ⟨k, hk, hf⟩
@@ -845,24 +845,24 @@ theorem asc_col_row {m : USize} {t : QAtomicType} {e v : Enc} {ws : Array UInt64
   unfold nulWords
   rw [hH]
   have hrq : (Enc.raw .i64 m e)[ps[q]]? = ws[q]? := (hwq q hq).symm
-  have hrv : (Enc.raw .i64 m (wordsFoR ws nul)).size = m.toNat := (wordsFoR_nul ws nul hws.symm).2.1
+  have hrv : (Enc.raw .i64 m (wordsFoR ws nul 1 t.unsigned t.forbidden)).size = m.toNat := (wordsFoR_nul (a := t) ws nul hws.symm).2.1
   cases hN : hasNul e
   · obtain rfl := h0 hN
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [raw_wordsFoR_of_bit ws _ hws q (by omega) (bitAt_empty q) (.inr fun j _ => bitAt_empty j), hrq,
+    rw [raw_wordsFoR_of_bit t ws _ hws q (by omega) (bitAt_empty q) (.inr fun j _ => bitAt_empty j), hrq,
       Array.getElem?_eq_getElem (by omega)]
   · simp only [↓reduceIte, Array.getElem?_mapIdx, hfv q hq, hrq, Array.getElem?_eq_getElem (show q < ws.size by omega),
-      Array.getElem?_eq_getElem (show q < (Enc.raw .i64 m (wordsFoR ws nul)).size by omega), Option.map_some]
+      Array.getElem?_eq_getElem (show q < (Enc.raw .i64 m (wordsFoR ws nul 1 t.unsigned t.forbidden)).size by omega), Option.map_some]
     cases hf : (foRNuls m e)[ps[q]]?.getD 0 == 0
     · simp
     · -- a row whose flag is `0` is no null in `nul`, so it reads back its word
       have hnq : Column.bitAt nul q = false := by
-        have h := (foRNuls_wordsFoR ws nul hws.symm q (by omega) (hm q hq)).symm.trans (hfv q hq)
+        have h := (foRNuls_wordsFoR t ws nul hws.symm q (by omega) (hm q hq)).symm.trans (hfv q hq)
         cases hb : Column.bitAt nul q
         · rfl
         · rw [hb] at h; rw [← h] at hf; simp at hf
-      have h := raw_wordsFoR_of_bit ws nul hws q (by omega) hnq (hm q hq hnq)
-      rw [Array.getElem?_eq_getElem (show q < (Enc.raw .i64 m (wordsFoR ws nul)).size by omega)] at h
+      have h := raw_wordsFoR_of_bit t ws nul hws q (by omega) hnq (hm q hq hnq)
+      rw [Array.getElem?_eq_getElem (show q < (Enc.raw .i64 m (wordsFoR ws nul 1 t.unsigned t.forbidden)).size by omega)] at h
       simp [Option.some.inj h]
 
 /-- `kasc`'s grade holds no null: it is `wordsFoR` of the permutation (`asc_perm`). -/
@@ -880,7 +880,7 @@ of sorted row `q` (over the sorted columns `vs`) is input row `ps[q]`'s: every k
 `hasNul` is its rows' flags) and, where it holds a null, `Enc.NoMin` (`asc_col_row`). -/
 theorem kasc_grade {N : USize} {es : List (AscKey × Enc)} {vs : List Enc} {p : Enc}
     (ha : kasc N es = .ok (vs, p))
-    (hwf : ∀ x ∈ es, ∃ t, Enc.WF t N x.2 ∧ (hasNul x.2 = true → Enc.NoMin N x.2)) :
+    (hwf : ∀ x ∈ es, ∃ t, Enc.WF t N x.2 ∧ (hasNul x.2 = true → Enc.NoMin x.1.type N x.2)) :
     ∃ cs, es.mapM (ascCol N) = .ok cs ∧
       Enc.raw .i64 N p = ((ascGrade N.toNat (ascKeys N es)).map Nat.toUInt64).toArray ∧
       ∀ q (hq : q < (ascGrade N.toNat (ascKeys N es)).length),
@@ -912,13 +912,13 @@ theorem ColB.enc_wf {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o t n) : 
   cases o <;> exact x.wf
 
 theorem ColB.enc_noMin {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o t n) :
-    hasNul (ColB.enc x) = true → Enc.NoMin n (ColB.enc x) := by
+    hasNul (ColB.enc x) = true → Enc.NoMin t n (ColB.enc x) := by
   cases o
   · exact fun h => absurd (x.plain.symm.trans h) Bool.false_ne_true
   · exact fun _ => x.noMin
 
 theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) → {es : List (AscKey × Enc)} →
-    ValsB.cols x = .ok es → ∀ c ∈ es, ∃ t, Enc.WF t n c.2 ∧ (hasNul c.2 = true → Enc.NoMin n c.2)
+    ValsB.cols x = .ok es → ∀ c ∈ es, ∃ t, Enc.WF t n c.2 ∧ (hasNul c.2 = true → Enc.NoMin c.1.type n c.2)
   | _, .atom t, _, x, _, h, c, hc => by
     simp only [ValsB.cols, Except.ok.injEq] at h; subst h
     rw [List.mem_singleton.1 hc]; exact ⟨t, ColB.enc_wf x, ColB.enc_noMin x⟩

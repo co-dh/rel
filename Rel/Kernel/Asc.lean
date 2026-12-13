@@ -93,6 +93,11 @@ inductive AscKey where
   | atom (t : QAtomicType)
   | cells (n c : USize) (lo hi : Enc) (els : List (AscKey × Enc))
 
+/-- The carried words of a cells key are row indices. -/
+def AscKey.type : AscKey → QAtomicType
+  | .atom t => t
+  | .cells .. => .i64
+
 /-- The first payload row of cell `r`: its `lo` word as an `Int64`, unclamped, since a side's cells lie in its payload
 (`Vals.WF`, which `readVals` checks once). -/
 def cellStart (lo : Array UInt64) (r : UInt64) : Nat := (lo[r.toNat]?.getD 0).toInt64.toInt.toNat
@@ -164,8 +169,8 @@ def kasc (m : USize) (es : @& List (AscKey × Enc)) : Except String (List Enc ×
   let r ← scatterWords .last p ((List.range m.toNat).map Nat.toUInt64).toArray m.toNat 0
   let vs ← cs.mapM fun c => scatterWords .last r c.1 m.toNat 0
   -- each column's null flags move with its words
-  let ns ← es.mapM fun (_, e) =>
-    if hasNul e then nulMap <$> scatterWords .last r (foRNuls m e) m.toNat 0 else pure .empty
-  pure (vs.zipWith (fun v n => wordsFoR v n) ns, wordsFoR p)
+  let ns ← es.mapM fun (k, e) => (k.type, ·) <$>
+    (if hasNul e then nulMap <$> scatterWords .last r (foRNuls m e) m.toNat 0 else pure .empty)
+  pure (vs.zipWith (fun v n => wordsFoR v n.2 1 n.1.unsigned n.1.forbidden) ns, wordsFoR p)
 
 end Rel.Kernel

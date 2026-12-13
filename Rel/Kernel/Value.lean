@@ -35,6 +35,22 @@ inductive QAtomicType
 
 namespace QAtomicType
 
+/-- The order used to encode a column. All atoms still use signed order. -/
+def unsigned : QAtomicType → Bool
+  | .nat => false
+  | _ => false
+
+/-- The word reserved for null in this order. -/
+def forbidden (t : QAtomicType) : Int64 := if t.unsigned then -1 else Int64.minValue
+
+/-- How an error names the word `forbidden` reserves in order `u`. -/
+def forbiddenText (u : Bool) : String := if u then "2^64-1" else "2^63"
+
+/-- Both orders reserve a word outside every narrower column. -/
+theorem forbidden_ge (t : QAtomicType) : 2 ^ 63 ≤ t.forbidden.toUInt64.toNat := by
+  change 2 ^ 63 ≤ (if t.unsigned then (-1 : Int64) else Int64.minValue).toUInt64.toNat
+  split <;> decide
+
 /-- Bytes per element **in the IPC wire format and in splayed column files** — deliberately not the
 in-memory width. `boolean` is one byte on the wire and one *bit* in memory, so `Column` answers for
 it before ever consulting this; anything reading a `Column` through `width` is a bug. A symbol is

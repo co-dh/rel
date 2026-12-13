@@ -413,11 +413,8 @@ theorem sub_toNat (a b : Int64) (h : a.toInt ≤ b.toInt) : (b - a).toUInt64.toN
   simp only [Int64.toInt] at h ⊢
   split at ha <;> split at hb <;> omega
 
-/-- A key's rank in the order that starts at `c`: its distance up from `c`, read unsigned. The signed order starts at
-`Int64.minValue`, the unsigned (a `nat` column) at `0` (`ordBot`), and a flagged block's at the forbidden word `z`. -/
-def rank (c k : Int64) : Nat := (k - c).toUInt64.toNat
-/-- The bottom of a column's order: `0` unsigned (`u`, a `nat` column), `Int64.minValue` signed. -/
-def ordBot (u : Bool) : Int64 := if u then 0 else Int64.minValue
+-- `rank`, `ordBot` live in `Kernel.Coc` beside `least`/`most`, where the kernels' step check reads them.
+export Rel.Kernel.Coc (rank ordBot)
 
 /-- Between two keys ranked from one `c`, `k - m` read unsigned is the difference of their ranks. -/
 theorem rank_sub (c m k : Int64) (h : rank c m ≤ rank c k) : (k - m).toUInt64.toNat = rank c k - rank c m := by

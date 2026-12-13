@@ -133,7 +133,8 @@ noncomputable def kscanStep (op : Op) (t : QAtomicType) (seg : Option Enc) (es :
   let stepOf := fun e : Enc => match e with | .foR md _ => (Column.stepAt md).toNat | _ => 1
   let B := 2 ^ Column.lgEnc
   let dc := fun S : Int => (List.range ws.size).all fun j =>
-    ((ws[j]?.getD 0).toInt64.toInt - (ws[j / B * B]?.getD 0).toInt64.toInt) % S == 0
+    ((Coc.rank (Coc.ordBot t.unsigned) (ws[j]?.getD 0).toInt64 : Int) -
+      Coc.rank (Coc.ordBot t.unsigned) (ws[j / B * B]?.getD 0).toInt64) % S == 0
   match src, chainF pre, chainF post with
   | some (i, f), some p, some q =>
     let c := p * f * q
@@ -194,7 +195,7 @@ def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Op
       let fin := out.back?.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))
       -- a flag, as a nullable answer with no null has the empty `nul` of one that is not nullable
       match noMin with
-      | false => pure (wordsFoR ws nul S, fin)
-      | true => (·, fin) <$> wordsOpt "kscan" ws nul S
+      | false => pure (wordsFoR ws nul S t.unsigned t.forbidden, fin)
+      | true => (·, fin) <$> wordsOpt "kscan" ws nul S t.unsigned t.forbidden
 
 end Rel.Kernel

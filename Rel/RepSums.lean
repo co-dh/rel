@@ -609,7 +609,7 @@ theorem sumTailF_fold {α : Type} [DecidableEq α] {u : QAtomicType} (hu : u = .
   have hpost : ∀ a, chain [(.fto u, 0)] a = .ok (Op.ftoWord u a) := fun _ => rfl
   have hst : kscanStream .fadd [(n, z), (n, v)] (widen u) [(.fto u, 0)] = false := kscanStream_ne (by decide) _ _ _
   have hU := (runScanChain_ok hop (by decide) hw0 hruns (fun a => (hpw a).1) hpost hsu hz0 hst hk).2
-  obtain ⟨r3, hk64⟩ := kscan_i64 hw0 hu1 hk
+  obtain ⟨r3, hk64⟩ := kscan_i64 hw0 hu1 (by rcases hu with rfl | rfl <;> rfl) hk
   have h64 := (runScanChain_ok (w := 8) hop (by decide) rfl hruns (fun a => (hpw a).1) hpost hsu hz0 hst hk64).2
   simp only [if_neg hu1, if_neg (show QAtomicType.i64 ≠ .u1 by decide)] at hU h64
   have h64' : ∀ q < n.toNat, (Enc.raw .i64 n W0.enc)[q]?.getD 0 = Op.ftoWord u

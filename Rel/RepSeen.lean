@@ -34,16 +34,16 @@ theorem mapM_ok_of {α β ε : Type} {f : α → Except ε β} :
 
 /-- **A key column reads again after a sort**: where `ascCol` reads `c`, it reads `c`'s key over words `ws` of its row
 count, each one of `c`'s words, since only a `cells` key reads the words themselves, to check each names a cell. -/
-theorem ascCol_perm {m : USize} {c : AscKey × Enc} {x : Array UInt64} {k : List (Array UInt64)}
+theorem ascCol_perm (a : QAtomicType) {m : USize} {c : AscKey × Enc} {x : Array UInt64} {k : List (Array UInt64)}
     (h : ascCol m c = .ok (x, k)) {ws : Array UInt64} (hws : m.toNat = ws.size) (hw : ∀ a ∈ ws, a ∈ x) :
-    ∃ r, ascCol m (c.1, wordsFoR ws) = .ok r := by
-  have hfo : ∀ w, foRWords w m (wordsFoR ws) = .ok ws := fun w => by
-    rw [(foRWords_valid w m _).1 (wordsFoR_closed ws hws).1, (wordsFoR_closed ws hws).2.1]
+    ∃ r, ascCol m (c.1, wordsFoR ws .empty 1 a.unsigned a.forbidden) = .ok r := by
+  have hfo : ∀ w, foRWords w m (wordsFoR ws .empty 1 a.unsigned a.forbidden) = .ok ws := fun w => by
+    rw [(foRWords_valid w m _).1 (wordsFoR_closed (a := a) ws hws).1, (wordsFoR_closed (a := a) ws hws).2.1]
   obtain ⟨c, e⟩ := c
   cases c with
   | atom t =>
     obtain ⟨f, hf⟩ := (ascCol_ok h).2.2.2 t rfl
-    have hw' : ascWords m (t, wordsFoR ws) = .ok ws := by
+    have hw' : ascWords m (t, wordsFoR ws .empty 1 a.unsigned a.forbidden) = .ok ws := by
       rw [← hfo "asc"]; cases t <;> rfl
     exact ⟨_, by simp only [ascCol, hf, hw']; rfl⟩
   | cells n c lo hi els =>
@@ -58,7 +58,7 @@ theorem ascCol_perm {m : USize} {c : AscKey × Enc} {x : Array UInt64} {k : List
     rename_i hnone
     have hfind : ws.find? (fun x => decide (n.toNat ≤ x.toNat)) = none :=
       Array.find?_eq_none.2 fun a ha => Array.find?_eq_none.1 hnone a (hx ▸ hw a ha)
-    have hnn : noNul "asc: cells" m (wordsFoR ws) = .ok () := by simp [noNul, hasNul_wordsFoR]
+    have hnn : noNul "asc: cells" m (wordsFoR ws .empty 1 a.unsigned a.forbidden) = .ok () := by simp [noNul, hasNul_wordsFoR (a := a)]
     simp only [hfo, hnn, hfind]
     revert h
     cases foRWords "asc: cells lo" n lo <;> cases noNul "asc: cells lo" n lo <;> cases foRWords "asc: cells hi" n hi <;>
@@ -87,7 +87,7 @@ theorem kasc_kseen {n : USize} {es : List (AscKey × Enc)} {vs : List Enc} {p : 
     have h0 := hf i es[i] cs[i] (List.getElem?_eq_getElem hie) (List.getElem?_eq_getElem hic)
     have hx := (ascCol_ok h0).1
     simp only [List.getElem_zip, List.getElem_map, hv]
-    refine ascCol_perm h0 hws.symm fun a ha => ?_
+    refine ascCol_perm es[i].1.type h0 hws.symm fun a ha => ?_
     obtain ⟨q, hq, rfl⟩ := Array.getElem_of_mem ha
     have e := hwq q (by omega)
     rw [Array.getElem?_eq_getElem hq, ← hx] at e

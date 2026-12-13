@@ -194,10 +194,10 @@ theorem kscanCols_lock {op : Op} {s : QAtomicType} {n : USize} {es : List (USize
 /-- **What an answer's step owes its words** (`wordsFoR ws nul step`): 1, or a step the layout admits (`Column.stepOk`) at
 a column with no null row that divides the difference of any two words of one `2 ^ lgEnc`-row block, so each reads back
 (`Verify.foROpt_encode`'s `hstep`, `hdvd`). -/
-def StepFits (ws : Array UInt64) (nul : ByteArray) (step : UInt64) : Prop :=
+def StepFits (ws : Array UInt64) (nul : ByteArray) (step : UInt64) (u : Bool := false) : Prop :=
   step = 1 ∨ (1 ≤ step ∧ step < 0x8000000000000000) ∧ (∀ j < ws.size, Column.bitAt nul j = false) ∧
     ∀ i j (hi : i < ws.size) (hj : j < ws.size), i / 2 ^ Column.lgEnc = j / 2 ^ Column.lgEnc →
-      (step.toNat : Int) ∣ ws[j].toInt64.toInt - ws[i].toInt64.toInt
+      (step.toNat : Int) ∣ (Coc.rank (Coc.ordBot u) ws[j].toInt64 : Int) - Coc.rank (Coc.ordBot u) ws[i].toInt64
 
 /-- **`kscanStep` fits the answer**: it is 1, or the call is no stream and folds no null (`nulFillOf`), so `kscanCols`
 carries no flags and the null bitmap `kscan` writes is empty, and its `dc` test makes it divide every word's difference
@@ -205,7 +205,7 @@ from its block's first, so any two of one block. -/
 theorem kscanStep_fits {op : Op} {s t : QAtomicType} {n : USize} {seg : Option Enc} {es : List (USize × Enc)}
     {pre post : List (Op × UInt64)} {cs ns : List (Array UInt64)} (hc : kscanCols op s n es pre post = .ok (cs, ns))
     (ws : Array UInt64) (nul : ByteArray) :
-    StepFits ws (if ns.any (·.any (· != 0)) then nul else .empty) (kscanStep op t seg es pre post cs ws) := by
+    StepFits ws (if ns.any (·.any (· != 0)) then nul else .empty) (kscanStep op t seg es pre post cs ws) t.unsigned := by
   unfold kscanStep
   extract_lets chainF one src stepOf B dc
   generalize src = sr; generalize chainF pre = P; generalize chainF post = Q
@@ -258,9 +258,9 @@ theorem kscanStep_one {op t seg es pre post cs ws}
 whole at 8 bytes with no null (`kscan`'s last step), read at `t` of `w` bytes are `O` cut to `t`'s width. -/
 theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : USize) (O : Array UInt64)
     (hOs : O.size = m.toNat) (step : UInt64 := 1)
-    (hS : StepFits (O.map fun v => if t = .u1 then v % 2 else v) .empty step := by exact .inl rfl) :
+    (hS : StepFits (O.map fun v => if t = .u1 then v % 2 else v) .empty step t.unsigned := by exact .inl rfl) :
     (Coc.encode (USize.ofNat32 8 (by decide)) ((O.map fun v => if t = .u1 then v % 2 else v).foldl
-      (init := .empty) fun acc w => Column.pushBits acc w 8) .empty step).raw t m =
+      (init := .empty) fun acc w => Column.pushBits acc w 8) .empty step t.unsigned t.forbidden).raw t m =
       O.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
   -- every `foR` is read cut to `t`'s width, a boolean's being one bit
   have hraw : ∀ M P : ByteArray, (Enc.foR M P : Enc).raw t m = (Array.range m.toNat).map fun i =>
@@ -291,12 +291,17 @@ theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : US
   have hi : i < W.size := by simpa [hWs] using h1
   have hu := hkey i hi
   simp only [Array.getElem_map, Array.getElem_range, h8]
-  rw [Verify.foRBits_encode Column.lgEnc (by decide) step 8 (by decide) (by decide) X i (by rw [hxs]; omega)
+  have hop := Verify.foROpt_encode Column.lgEnc (by decide) step 8 (by decide) (by decide) X .empty
+    t.unsigned t.forbidden rfl i (by rw [hxs]; omega)
+    (fun _ => .inr fun j _ _ _ => Verify.bitAt_empty j) (.inr fun j _ => Verify.bitAt_empty j)
     (fun j hj hji => by
       rcases hS with rfl | ⟨-, -, hd⟩
       · exact Int.one_dvd _
       · have hj' : j < W.size := by rw [hxs] at hj; omega
-        simpa [← hkey i hi, ← hkey j hj'] using hd i j hi hj' hji.symm), hu]
+        simpa [Coc.rank, Coc.ordBot, ← hkey i hi, ← hkey j hj'] using hd i j hi hj' hji.symm)
+  simp only [Column.foROpt, Verify.bitAt_empty, Bool.false_eq_true, ↓reduceIte] at hop
+  split at hop; · cases hop
+  rw [Option.some.inj hop, hu]
   subst hW
   by_cases hb : t = .u1 <;> simp [hb]
 

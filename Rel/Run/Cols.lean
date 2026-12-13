@@ -103,9 +103,12 @@ theorem colArr_ok {op : Op} {n : USize} {a b : Enc} {t s : QAtomicType} {pre pos
   · cases h; rename_i o hc; exact hc
   · cases h
 
-/-- A column's word read at `t` is `2^63` only where its 64-bit word is: a narrower width holds smaller words. -/
+/-- A column's word read at `t` is forbidden only where its 64-bit word is: a narrower width holds smaller words. -/
 theorem raw_minWord {t : QAtomicType} {n : USize} {e : Enc} {k : Nat}
-    (h : (Enc.raw t n e)[k]?.getD 0 = 0x8000000000000000) : (Enc.raw .i64 n e)[k]? = some 0x8000000000000000 := by
+    (h : (Enc.raw t n e)[k]?.getD 0 = t.forbidden.toUInt64) : (Enc.raw .i64 n e)[k]? = some t.forbidden.toUInt64 := by
+  have hz := t.forbidden_ge
+  have hne : (0 : UInt64) ≠ t.forbidden.toUInt64 := by
+    intro he; rw [← he] at hz; exact absurd hz (by decide)
   cases e with
   | foR md pk =>
     by_cases hu : t = .u1
@@ -114,9 +117,9 @@ theorem raw_minWord {t : QAtomicType} {n : USize} {e : Enc} {k : Nat}
       split at h
       · have := congrArg UInt64.toNat h
         simp at this; omega
-      · simp at h
+      · simp [hne] at h
     cases hw : t.width with
-    | none => cases t <;> simp [Enc.raw, hw] at h hu
+    | none => cases t <;> simp [Enc.raw, hw, hne] at h hu
     | some w =>
       rw [raw_foR t w hw hu, Array.getElem?_map, Array.getElem?_range] at h
       rw [raw_foR .i64 8 rfl (by decide), Array.getElem?_map, Array.getElem?_range]
@@ -134,28 +137,29 @@ theorem raw_minWord {t : QAtomicType} {n : USize} {e : Enc} {k : Nat}
         · rw [Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by omega : 64 ≤ 8 * w))] at hN
           apply UInt64.toNat_inj.1
           simpa using hN
-      · simp at h
+      · simp [hne] at h
   | pos =>
     -- `pos` is a column at `i64` only; at every other type `raw` is empty
-    cases t <;> try (simp [Enc.raw] at h; done)
+    cases t <;> try (simp [Enc.raw, hne] at h; done)
     revert h
-    cases (Enc.raw .i64 n .pos)[k]? <;> simp
+    cases (Enc.raw .i64 n .pos)[k]? <;> simp [hne]
 
-/-- A stream of two nullable columns holds no non-null word `2^63`: each of its rows is a source's row, flag and all. -/
+/-- A stream of two nullable columns holds no non-null forbidden word: each of its rows is a source's row, flag and all. -/
 theorem Opt.stream_noMin {t : QAtomicType} {w : Nat} (ht : t.width = some w) {n₁ n₂ n : USize} (x : Opt t n₁)
-    (y : Opt t n₂) (hn : n₁.toNat + n₂.toNat = n.toNat) : Enc.NoMin n (streamEnc t t [(n₁, x.enc), (n₂, y.enc)]) := by
+    (y : Opt t n₂) (hn : n₁.toNat + n₂.toNat = n.toNat) : Enc.NoMin t n (streamEnc t t [(n₁, x.enc), (n₂, y.enc)]) := by
   intro i hi h0 hr
   obtain ⟨md, pk, hE⟩ : ∃ md pk, streamEnc t t [(n₁, x.enc), (n₂, y.enc)] = .foR md pk := ⟨_, _, rfl⟩
   have hW : ∀ p ∈ [(n₁, x.enc), (n₂, y.enc)], Enc.WF t p.1 p.2 := by simp; exact ⟨x.wf, y.wf⟩
-  -- a source row that is no null is not `2^63`, cut to `t` or not
+  -- a source row that is no null is not forbidden, cut to `t` or not
   have src : ∀ {m : USize} (z : Opt t m) (k : Nat), k < m.toNat → (foRNuls m z.enc)[k]?.getD 0 = 0 →
-      cutBit t ((z.enc.raw t m)[k]?.getD 0) ≠ 0x8000000000000000 := by
+      cutBit t ((z.enc.raw t m)[k]?.getD 0) ≠ t.forbidden.toUInt64 := by
     intro m z k hk hf hc
     have hs : k < (foRNuls m z.enc).size := by rw [foRNuls_size]; exact hk
     rw [Array.getElem?_eq_getElem hs, Option.getD_some] at hf
     unfold cutBit at hc
     split at hc
-    · have := congrArg UInt64.toNat hc
+    · have hz := t.forbidden_ge
+      have := congrArg UInt64.toNat hc
       simp at this; omega
     · exact z.noMin k hk (by rw [Array.getElem?_eq_getElem hs, hf]) (raw_minWord hc)
   have row : ∀ (j k : Nat) (hj : j < 2), k < ([(n₁, x.enc), (n₂, y.enc)][j]'hj).1.toNat →
@@ -163,7 +167,7 @@ theorem Opt.stream_noMin {t : QAtomicType} {w : Nat} (ht : t.width = some w) {n�
     intro j k hj hk hik
     have hne : (foRNuls ([(n₁, x.enc), (n₂, y.enc)][j]'hj).1 ([(n₁, x.enc), (n₂, y.enc)][j]'hj).2)[k]?.getD 0 = 0 →
         cutBit t ((([(n₁, x.enc), (n₂, y.enc)][j]'hj).2.raw t ([(n₁, x.enc), (n₂, y.enc)][j]'hj).1)[k]?.getD 0) ≠
-          0x8000000000000000 := by
+          t.forbidden.toUInt64 := by
       match j, hj with
       | 0, _ => exact src x k hk
       | 1, _ => exact src y k hk

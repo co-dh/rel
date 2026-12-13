@@ -219,12 +219,12 @@ theorem gatherWords_error (is es : Array UInt64) (k : Nat) (hk : k < is.size) (h
 
 /-- Design §4's `gather` law (`raw_permute`): an answer of `kgather` is `wordsFoR` of `es[is[i]]` for each of the `m`
 words `is` that `Enc.raw` reads from `ix`, `es` being the `n` words it reads from `e`; every index is below `n`. -/
-theorem raw_kgather (m : USize) (ix : Enc) (n : USize) (e : Enc) (o : Enc) (h : kgather m ix n e = .ok o) :
+theorem raw_kgather {t : QAtomicType} (m : USize) (ix : Enc) (n : USize) (e : Enc) (o : Enc) (h : kgather m ix n e t = .ok o) :
     let is := raw .i64 m ix
     let es := raw .i64 n e
     is.size = m.toNat ∧ es.size = n.toNat ∧ (∀ k < m.toNat, (is[k]?.getD 0).toNat < n.toNat) ∧
       o = wordsFoR (is.map fun i => es[i.toNat]?.getD 0)
-        (if hasNul e then nulMap (is.map fun i => (foRNuls n e)[i.toNat]?.getD 0) else .empty) := by
+        (if hasNul e then nulMap (is.map fun i => (foRNuls n e)[i.toNat]?.getD 0) else .empty) 1 t.unsigned t.forbidden := by
   dsimp only
   unfold kgather at h
   cases hi : foRWords "gather: ix" m ix with
@@ -271,9 +271,9 @@ theorem kgather_pos_e {m n : USize} {ix o : Enc} (h : kgather m ix n .pos = .ok 
 
 /-- Law G1 (PLAN 6.13): gathering at the positions `ix = pos` answers the first `m` words of `e` and their null flags,
 every one of them when `m = n`; so a caller holding `pos` as the index skips the call. -/
-theorem kgather_pos_ix {m n : USize} {e o : Enc} (h : kgather m .pos n e = .ok o) :
+theorem kgather_pos_ix {t : QAtomicType} {m n : USize} {e o : Enc} (h : kgather m .pos n e t = .ok o) :
     m.toNat ≤ n.toNat ∧ o = wordsFoR ((raw .i64 n e).extract 0 m.toNat)
-      (if hasNul e then nulMap ((foRNuls n e).extract 0 m.toNat) else .empty) := by
+      (if hasNul e then nulMap ((foRNuls n e).extract 0 m.toNat) else .empty) 1 t.unsigned t.forbidden := by
   obtain ⟨hs, he, hb, rfl⟩ := raw_kgather m .pos n e o h
   have hm : m.toNat < 2 ^ 64 := Nat.lt_of_lt_of_le m.toNat_lt_size USize.size_le
   -- row `k` of `pos` is `k`, and the last row `m - 1` is below `n`

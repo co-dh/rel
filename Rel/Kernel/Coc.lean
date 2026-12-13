@@ -30,6 +30,12 @@ def least (u : Bool) (a b : Int64) : Int64 := if u then (if a.toUInt64 ≤ b.toU
 /-- The greater of two keys in `least`'s order. -/
 def most (u : Bool) (a b : Int64) : Int64 := if u then (if a.toUInt64 ≤ b.toUInt64 then b else a) else max a b
 
+/-- A key's rank in the order that starts at `c`: its distance up from `c`, read unsigned. The signed order starts at
+`Int64.minValue`, the unsigned (a `nat` column) at `0` (`ordBot`), and a flagged block's at the forbidden word `z`. -/
+def rank (c k : Int64) : Nat := (k - c).toUInt64.toNat
+/-- The bottom of a column's order: `0` unsigned (`u`, a `nat` column), `Int64.minValue` signed. -/
+def ordBot (u : Bool) : Int64 := if u then 0 else Int64.minValue
+
 /-- Block `b`, of `B` elements, of a payload of `n` `w`-byte elements: its minimum key, in `least u`'s order, its maximum key, the sum of
 all its elements (a block reaching here holds no null, so every element is a value), and the residual width the extremes' difference over the column's `step` needs. The extreme
 folds are seeded with the block's first element rather than with an identity, which is what makes them

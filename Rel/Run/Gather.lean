@@ -19,7 +19,7 @@ namespace Rel
 open  Rel.Kernel Rel.Verify
 
 /-- The source column of a successful `kgather` is one every kernel reads (`foRWords` accepted it). -/
-theorem kgather_valid {m n : USize} {ix e o : Enc} (h : kgather m ix n e = .ok o) : Kernel.Enc.Valid n e := by
+theorem kgather_valid {a : QAtomicType} {m n : USize} {ix e o : Enc} (h : kgather m ix n e a = .ok o) : Kernel.Enc.Valid n e := by
   unfold kgather at h
   simp only [bind, Except.bind] at h
   split at h; · cases h
@@ -30,8 +30,8 @@ theorem kgather_valid {m n : USize} {ix e o : Enc} (h : kgather m ix n e = .ok o
 /-- **A gathered column is a column of its type**, nulls included: the source is a valid column under `Enc.WF`, so a
 `foR` one at a type with a width, whose words at `u1` but a null's are below `2`; a gathered row that is no null reads a
 source row that is no null (its flag moves with it, `raw_kgather`), so its word is one of them. -/
-theorem kgather_keeps_wf {t : QAtomicType} {n m : USize} {ix e o : Enc} (hw : Enc.WF t n e)
-    (h : kgather m ix n e = .ok o) : Enc.WF t m o := by
+theorem kgather_keeps_wf {a t : QAtomicType} {n m : USize} {ix e o : Enc} (hw : Enc.WF t n e)
+    (h : kgather m ix n e a = .ok o) : Enc.WF t m o := by
   have hv := kgather_valid h
   obtain ⟨his, -, hlt, rfl⟩ := raw_kgather m ix n e o h
   cases e with
@@ -41,7 +41,7 @@ theorem kgather_keeps_wf {t : QAtomicType} {n m : USize} {ix e o : Enc} (hw : En
         n.toNat ≤ Column.blk md * Column.nblk md := by
       cases t <;> simp only [Enc.WF] at hw <;>
         first | exact ⟨hw.1, hw.2.1, hw.2.2.1⟩ | exact ⟨hw.1, fun _ => hw.2.1 trivial, hw.2.2.1⟩ | exact ⟨hw.1, fun h => absurd h (by decide), hw.2.1⟩
-    refine (wordsFoR_nul _ _ (by rw [Array.size_map, his])).2.2.2 hw'.1 fun hu k hk hk0 => ?_
+    refine (wordsFoR_nul (a := a) _ _ (by rw [Array.size_map, his])).2.2.2 hw'.1 fun hu k hk hk0 => ?_
     rw [Array.size_map] at hk
     have hi := hlt k (by omega)
     rw [Array.getElem?_eq_getElem hk, Option.getD_some] at hi
@@ -61,7 +61,7 @@ theorem kgather_keeps_wf {t : QAtomicType} {n m : USize} {ix e o : Enc} (hw : En
     -- `pos` is a column only at `i64` (`Enc.WF`), where the gathered words need no bound
     cases t <;> simp only [Enc.WF] at hw
     simp only [hasNul, Bool.false_eq_true, if_false]
-    exact (wordsFoR_closed _ (by rw [Array.size_map, his])).2.2 rfl (fun h => absurd h (by decide))
+    exact (wordsFoR_closed (a := a) _ (by rw [Array.size_map, his])).2.2 rfl (fun h => absurd h (by decide))
 
 /-- `n` cells holding the word `w`: `kscatter` of no rows. -/
 def colConst (n : USize) (w : UInt64) : Except String Enc := kscatter .last 0 .pos .pos n w
@@ -133,9 +133,9 @@ def Arr.gather {t : QAtomicType} {n : USize} (m : USize) (ix : Enc) (x : Arr t n
       (by rw [Verify.kgather_plain h x.plain]; exact Verify.hasNul_wordsFoR _))
   | .error s => .error s
 
-/-- A gather of a nullable column holds no non-null word `2^63`: an unflagged row reads an unflagged source row. -/
-theorem Opt.kgather_noMin {t : QAtomicType} {n m : USize} {ix o : Enc} (x : Opt t n) (h : kgather m ix n x.enc = .ok o) :
-    Enc.NoMin m o := by
+/-- A gather of a nullable column holds no non-null forbidden word: an unflagged row reads an unflagged source row. -/
+theorem Opt.kgather_noMin {t : QAtomicType} {n m : USize} {ix o : Enc} (x : Opt t n) (h : kgather m ix n x.enc t = .ok o) :
+    Enc.NoMin t m o := by
   obtain ⟨his, hes, hlt, rfl⟩ := raw_kgather m ix n x.enc o h
   intro k hk h0 hr
   have hki : k < (Enc.raw .i64 m ix).size := by omega
@@ -160,17 +160,17 @@ theorem Opt.kgather_noMin {t : QAtomicType} {n m : USize} {ix o : Enc} (x : Opt 
     have hs : (Enc.raw .i64 m ix)[k].toNat < (Enc.raw .i64 n x.enc).size := by omega
     have hwk : ws[k] = (Enc.raw .i64 n x.enc)[(Enc.raw .i64 m ix)[k].toNat] := by
       simp [← hws, Array.getElem?_eq_getElem hs]
-    have hne : ws[k] ≠ 0x8000000000000000 := fun hc => x.noMin _ hj h0' (by
+    have hne : ws[k] ≠ t.forbidden.toUInt64 := fun hc => x.noMin _ hj h0' (by
       rw [Array.getElem?_eq_getElem hs, ← hwk, hc])
-    rw [raw_wordsFoR_of_bit ws nul hsz k hk' hb (.inl hne)] at hr
+    rw [raw_wordsFoR_of_bit t ws nul hsz k hk' hb (.inl hne)] at hr
     exact hne (Option.some.inj hr)
-  · rw [foRNuls_wordsFoR ws nul hsz.symm k hk' (fun hf => absurd (hb.symm.trans hf) (by decide)), hb] at h0
+  · rw [foRNuls_wordsFoR t ws nul hsz.symm k hk' (fun hf => absurd (hb.symm.trans hf) (by decide)), hb] at h0
     exact absurd (Option.some.inj h0) (by decide)
 
 /-- The rows `ix` (`m` positions) of the nullable column `x`: `kgather`, which moves each row's null flag with its word
 (`raw_kgather`), so a null row gathers to a null row; an `Opt` again (`kgather_keeps_wf`, `Opt.kgather_noMin`). -/
 def Opt.gather {t : QAtomicType} {n : USize} (m : USize) (ix : Enc) (x : Opt t n) : Except String (Opt t m) :=
-  match h : kgather m ix n x.enc with
+  match h : kgather m ix n x.enc t with
   | .ok o => .ok (Opt.mk o (kgather_keeps_wf x.wf h) (x.kgather_noMin h))
   | .error s => .error s
 
@@ -255,42 +255,69 @@ theorem min_eq_minWord (a x : UInt64) :
     rw [(key x).1 hx] at hlt
     exact Int64.le_antisymm (Int64.not_lt.1 hlt) (Int64.minValue_le _)
 
-/-- **The `min` total of a column is the word `2^63` exactly where a non-null row holds it**: a null row reads as
-`min`'s identity, `2^63 - 1` (`Op.nulFold`), and no step leaves the least `Int64` once it is reached. -/
+/-- Translate the forbidden word to the signed minimum before reducing.
+The signed order needs no translation. -/
+def minPre (z : UInt64) : List (Op × UInt64) :=
+  if z == 0x8000000000000000 then [] else [(.add, 0x8000000000000000 - z)]
+
+theorem minPre_eq (z x y : UInt64) (h : chain (minPre z) x = .ok y) :
+    y = 0x8000000000000000 ↔ x = z := by
+  unfold minPre at h
+  split at h
+  · rename_i he
+    rw [beq_iff_eq] at he
+    cases h; rw [he]
+  · change Except.ok (0x8000000000000000 - z + x) = _ at h
+    cases h
+    rw [UInt64.sub_eq_add_neg, UInt64.add_assoc, ← UInt64.add_zero 0x8000000000000000]
+    simp
+    constructor
+    · intro he
+      have := congrArg (z + ·) he
+      simpa [← UInt64.add_assoc, ← UInt64.sub_eq_add_neg, UInt64.sub_self] using this
+    · rintro rfl; rw [UInt64.add_comm, ← UInt64.sub_eq_add_neg, UInt64.sub_self]
+
+/-- The signed minimum is reached exactly at a non-null occurrence of the forbidden word.
+The pre-chain runs before nulls are replaced by the identity of minimum. -/
 theorem kscan_min_total {t : QAtomicType} {n : USize} {e z : Enc} {r : Enc × Option UInt64} (hW : Enc.WF t n e)
     (hz : ∀ i < n.toNat, (Enc.raw .u1 n z)[i]?.getD 0 = 0)
-    (h : kscan .min false .i64 .i64 n (some z) [(n, e), (n, e)] [] [] true = .ok r) :
+    (h : kscan .min false .i64 .i64 n (some z) [(n, e), (n, e)] (minPre t.forbidden.toUInt64) [] true = .ok r) :
     r.2 = some 0x8000000000000000 ↔
-      ∃ i < n.toNat, rdNul n e i = 0 ∧ (Enc.raw .i64 n e)[i]?.getD 0 = 0x8000000000000000 := by
-  have hs : kscanStream .min [(n, e), (n, e)] [] [] = false := rfl
+      ∃ i < n.toNat, rdNul n e i = 0 ∧ (Enc.raw .i64 n e)[i]?.getD 0 = t.forbidden.toUInt64 := by
   unfold kscan at h
-  rw [show kscanRefuses .min n [(n, e), (n, e)] [] [] = false by simp [kscanRefuses, Op.readsDivisor]] at h
-  simp only [Bool.false_eq_true, if_false, bind, Except.bind, segAll, pure, Except.pure] at h
+  by_cases hd : kscanRefuses .min n [(n, e), (n, e)] (minPre t.forbidden.toUInt64) [] = true
+  · simp [hd, bind, Except.bind] at h
+  simp only [hd, Bool.false_eq_true, ↓reduceIte] at h
+  simp only [bind, Except.bind, segAll, pure, Except.pure] at h
   split at h; · cases h
   rename_i g hg
   obtain ⟨rfl, hgs⟩ := rawAll_ok hg
   split at h; · cases h
   rename_i cs hc
-  obtain ⟨c, hc1, hc2, ns, rfl⟩ : ∃ c : Array UInt64, c.size = n.toNat ∧
-      (∀ i < n.toNat, c[i]?.getD 0 = rdFill 0x7fffffffffffffff .i64 n e i) ∧ ∃ ns, cs = ([c, c], ns) := by
-    obtain ⟨ws, ns⟩ := cs
+  obtain ⟨c, hc1, hfill, ns, rfl⟩ : ∃ c : Array UInt64, c.size = n.toNat ∧
+      (∀ i < n.toNat, c[i]?.getD 0 = 0x8000000000000000 ↔
+        rdNul n e i = 0 ∧ (Enc.raw .i64 n e)[i]?.getD 0 = t.forbidden.toUInt64) ∧ ∃ ns, cs = ([c, c], ns) := by
+    simp only [kscanCols, List.mapM_cons, List.mapM_nil, bind, Except.bind, pure, Except.pure] at hc
+    cases ha : rawAll .i64 n e with
+    | error m => simp [ha] at hc
+    | ok a =>
+    obtain ⟨rfl, hs⟩ := rawAll_ok ha
+    rw [ha] at hc
+    cases hw : chainAll (minPre t.forbidden.toUInt64) (Enc.raw .i64 n e) with
+    | error m => simp [hw] at hc
+    | ok w =>
+    simp only [hw] at hc
+    obtain ⟨hsw, he⟩ := chainAll_ok hw
     by_cases hN : hasNul e = true
-    · obtain ⟨-, hsz, rfl, -⟩ := kscanCols_fill (op := .min) hs rfl ⟨(n, e), by simp, hN⟩ hc
-      have hs' : (Enc.raw .i64 n e).size = n.toNat := hsz (n, e) (by simp)
-      refine ⟨fillNul 0x7fffffffffffffff (foRNuls n e) (Enc.raw .i64 n e), by simpa [fillNul] using hs',
-        fun i hi => ?_, ns, by simp⟩
-      rw [fillNul_get (by omega)]; rfl
-    · have hN' : hasNul e = false := Bool.eq_false_iff.2 hN
-      obtain ⟨-, rfl, ws', hm, hw⟩ := kscanCols_lock hs (.inr (by simp [hN'])) hc
-      have hw' : ws = ws' := by simpa using hw
-      subst ws
-      have hm' : [e, e].mapM (rawAll .i64 n) = .ok ws' := by
-        have : (fun e => rawAll .i64 n e >>= chainAll []) = rawAll .i64 n := by
-          funext x; rw [chainAll_nil]; exact bind_pure _
-        simpa [this] using hm
-      obtain ⟨rfl, hsz⟩ := mapM_rawAll hm'
-      refine ⟨Enc.raw .i64 n e, hsz e (by simp), fun i hi => ?_, [], by simp⟩
-      simp [rdFill, rdNul, foRNuls_plain hW hN' hi]
+    · simp [kscanStream, nulFillOf, Op.nulFold, hN, Option.filter, bind, Except.bind, pure, Except.pure] at hc
+      subst cs
+      refine ⟨_, by simp [fillNul, hsw, hs], fun i hi => ?_, _, rfl⟩
+      rw [fillNul_get (by omega)]
+      by_cases hf : (foRNuls n e)[i]?.getD 0 = 0 <;> simp [rdNul, hf, minPre_eq _ _ _ (he i (by omega))]
+    · simp [kscanStream, nulFillOf, Op.nulFold, hN, Option.filter, noNul, bind, Except.bind, pure, Except.pure] at hc
+      subst cs
+      refine ⟨_, hsw.trans hs, fun i hi => ?_, _, rfl⟩
+      simp [rdNul, foRNuls_plain hW (Bool.eq_false_iff.2 hN) hi, minPre_eq _ _ _ (he i (by omega))]
   simp only [Bool.false_eq_true, if_false, chainAll_nil, pure, Except.pure] at h
   split at h; · cases h
   rename_i out' hf
@@ -326,13 +353,6 @@ theorem kscan_min_total {t : QAtomicType} {n : USize} {e z : Enc} {r : Enc × Op
         rcases Nat.lt_or_eq_of_le hj with hj | rfl
         · exact .inr ⟨j, by omega, h1⟩
         · exact .inl h1
-  have hfill : ∀ i < n.toNat, (c[i]?.getD 0 = 0x8000000000000000 ↔
-      rdNul n e i = 0 ∧ (Enc.raw .i64 n e)[i]?.getD 0 = 0x8000000000000000) := by
-    intro i hi
-    rw [hc2 i hi, rdFill]
-    by_cases h0 : rdNul n e i = 0
-    · simp [h0]
-    · simp [h0]
   have hback : out'.back?.map (fun v => UInt64.ofNat (v.toNat % 2 ^ 64)) = out'[n.toNat - 1]? := by
     rw [Array.back?_eq_getElem?, hsz]
     cases out'[n.toNat - 1]? <;> simp [Verify.ofNat_toNat_mod64]
@@ -348,31 +368,32 @@ theorem kscan_min_total {t : QAtomicType} {n : USize} {e z : Enc} {r : Enc × Op
     rw [Array.getElem?_eq_getElem hn] at this ⊢
     exact congrArg some this
 
-/-- The error of `Opt.ofEnc`: the first non-null row holding `2^63`, searched only once the total says one does. -/
-def minRowError (what : String) (n : USize) (e : Enc) : String :=
+/-- The error of `Opt.ofEnc`: the first non-null row holding the forbidden word, searched only once the total says one does. -/
+def minRowError (t : QAtomicType) (what : String) (n : USize) (e : Enc) : String :=
+  let word := QAtomicType.forbiddenText t.unsigned
   match (do
       let nl ← kscan .null false .i64 .u1 n none [(n, e)]
-      -- `max` with `2^63` reads a null row as `2^63` too, so the null rows are masked off after
-      let b ← colMap .max n e (← colConst n 0x8000000000000000) .u1 .i64 [] [(.eq, 0x8000000000000000)]
+      -- Signed minimum is the identity of max. Compare the unchanged words and mask nulls.
+      let b ← colMap .max n e (← colConst n 0x8000000000000000) .u1 .i64 [] [(.eq, t.forbidden.toUInt64)]
       let p ← whereArr n (← colMap .gt n b nl.1)
       if h : 0 < p.1.toNat then
-        pure s!"{what}: row {← p.2.read ⟨0, h⟩} holds the word 2^63, which a nullable column reads as null"
+        pure s!"{what}: row {← p.2.read ⟨0, h⟩} holds the word {word}, which a nullable column reads as null"
       else throw "no row holds the word its min total is" : Except String String) with
   | .ok s => s
-  | .error s => s!"{what}: a row holds the word 2^63, and the search for it failed: {s}"
+  | .error s => s!"{what}: a row holds the word {word}, and the search for it failed: {s}"
 
 /-- `e` as a nullable column. `knoMin` answers from the block metadata alone (`knoMin_sound`); where it is unknown, one
-`kscan .min` pass is an error where its total is `2^63` (`kscan_min_total`), which a nullable column reads as null. `seg`
+`kscan .min` pass is an error where its translated total is `2^63` (`kscan_min_total`). `seg`
 is a zero column, because `seg = none` starts a segment at every row. -/
 def Opt.ofEnc {t : QAtomicType} {n : USize} (e : Enc) (h : Enc.WF t n e) (what : String) : Except String (Opt t n) :=
-  if hk : knoMin n e = true then .ok (Opt.mk e h (knoMin_sound hk)) else
+  if hk : knoMin t n e = true then .ok (Opt.mk e h (knoMin_sound hk)) else
   match hz : colConst n 0 with
   | .error s => .error s
   | .ok z =>
-    match hr : kscan .min false .i64 .i64 n (some z) [(n, e), (n, e)] [] [] true with
+    match hr : kscan .min false .i64 .i64 n (some z) [(n, e), (n, e)] (minPre t.forbidden.toUInt64) [] true with
     | .error s => .error s
     | .ok r =>
-      if hm : r.2 = some 0x8000000000000000 then .error (minRowError what n e)
+      if hm : r.2 = some 0x8000000000000000 then .error (minRowError t what n e)
       else .ok (Opt.mk e h fun i hi h0 hw => hm ((kscan_min_total h (colConst_zero hz) hr).2
         ⟨i, hi, by simp [rdNul, h0], by simp [hw]⟩))
 
