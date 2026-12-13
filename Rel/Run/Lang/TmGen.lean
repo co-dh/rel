@@ -379,6 +379,40 @@ def Tm.treeMapGen (k : Nat) {A B : Obj} (b : Tm A B) (code : {C D : Obj} → (s 
       (cast (by rw [hA, hB]) other))
   | none => other
 
+/-- `π(k)` on a column set: its column `k`, read by `Schema.proj` as on a row; no value is read. -/
+def Schema.projVals {A B : Obj} (R : List (String × Obj)) (k : Nat) (hA : A = Schema.objR .long .prod R)
+    (hB : R[k]?.map Prod.snd = some B) (n : USize) (x : Vals A n) : Vals B n :=
+  Schema.proj (V := (Vals · n)) (·.1) (·.2) R k hB (cast (congrArg (Vals · n) hA) x)
+
+/-- `t` as a selection of its source's columns: `𝟙`, `π₁`, `π₂`, their compositions and pairs, each a map
+    on the columns that reads no row (`GenK.select`); none for any other term. -/
+def Tm.sel? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Vals B n)
+  | _, _, .id => some fun _ x => x
+  | _, _, .outl => some fun _ x => x.1
+  | _, _, .outr => some fun _ x => x.2
+  | _, _, .pi R k hA hB => some (Schema.projVals R k hA hB)
+  | _, _, .comp R S => do let f ← R.sel?; let g ← S.sel?; pure fun n x => g n (f n x)
+  | _, _, .pair R S => do let f ← R.sel?; let g ← S.sel?; pure fun n x => (f n x, g n x)
+  | _, _, _ => none
+
+/-- `R ≫ s`, `s` a selection (`Tm.sel?`): each row of `R` keeps its key and the selected columns of its value, so
+    the table is metadata only (no row read, no sort, no join); `R` runs on the context's domain. -/
+def GenK.select {A B C : Obj} (R : Rel A B) (s : (n : USize) → Vals B n → Vals C n) : Rel A C :=
+  GenK.lift1 (fun r => pure ⟨r.n, r.key, s r.n r.val⟩) (fun K => ⟨K.dom, none, none⟩) R
+
+/-- `R ≫ S` given `R`'s code `r` and the code of each term smaller than `S`: `S` or its head `s` (`S = s ≫ T`) a
+    selection runs as `r`'s columns selected (`GenK.select`), read by `T`; any other `S` as `GenK.comp`. Outside
+    `Tm.gen`, as `Tm.treeMapGen`, so its equations stay plain. -/
+def Tm.compGen {A B C : Obj} (S : Tm B C) (r : Rel A B)
+    (code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ S.size → Rel X Y) : Rel A C :=
+  match S.sel? with
+  | some f => GenK.select r f
+  | none => match S with
+    | .comp S₁ T => match S₁.sel? with
+      | some f => GenK.comp A _ C (GenK.select r f) (code T (by simp only [Tm.size]; omega))
+      | none => GenK.comp A B C r (code (.comp S₁ T) (Nat.le_refl _))
+    | S => GenK.comp A B C r (code S (Nat.le_refl _))
+
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
     (`GenK.memo`), any other its node. -/
@@ -400,7 +434,9 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
   | A, B, .top V => GenK.top A B (V.code η)
   | .prod A B, _, .outl => GenK.outl A B
   | .prod A B, _, .outr => GenK.outr A B
-  | A, C, .comp (B := B) R S => GenK.comp A B C (R.code η) (S.code η)
+  | A, _, .pi R k hA hB => GenK.select (GenK.id A) (Schema.projVals R k hA hB)
+  -- `R ≫ s` and `R ≫ s ≫ T`, `s` a selection: `R`'s table with its columns selected (`GenK.select`), read by `T`
+  | _, _, .comp R S => Tm.compGen S (R.code η) fun s _ => s.code η
   | B, A, .conv R => match R.convInj with
     | some c => c
     | none => GenK.conv A B (R.code η)
@@ -479,7 +515,7 @@ mutual
     `gen` (or `argGen`) returns its error table, where `Tm.gen_sound` holds because the code fails. -/
 def Tm.hasCode {A B : Obj} (t : Tm A B) : Bool :=
   match A, B, t with
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .mem
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .mem
   | _, _, .inl | _, _, .inr | _, _, .alpha ..
   | _, _, .var .. => true
   | _, _, .top R | _, _, .conv R | _, _, .lam R
@@ -569,6 +605,11 @@ def tmE (sh : Array Lean.Expr) : {A B : Obj} → Tm A B → LitM Lean.Expr
   | _, _, .inr (A := A) (B := B) => return g ``Tm.inr #[oE A, oE B]
   | _, _, .alpha (A := A) F _ =>
     return g ``Tm.alpha #[oE A, pfExpr F, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Rel.Obj) (oE A)]
+  -- `objR R` and `R[k]?` reduce on a literal schema, so both indices are `Eq.refl`
+  | _, _, .pi (B := B) R k _ _ =>
+    let A := Schema.objR .long .prod R
+    return g ``Tm.pi #[oE A, oE B, toExpr R, toExpr k, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Rel.Obj) (oE A),
+      mkApp2 (mkConst ``Eq.refl [1]) (mkApp (mkConst ``Option [0]) (mkConst ``Rel.Obj)) (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Rel.Obj) (oE B))]
   | _, _, .prim (A := A) (B := B) r => return g ``Tm.prim #[oE A, oE B, toExpr r]
   | _, _, .foldr (E := E) (V := V) e S => return g ``Tm.foldr #[oE E, oE V, ← tmE sh e, ← tmE sh S]
   | _, _, .fold (E := E) (V := V) e S => return g ``Tm.fold #[oE E, oE V, ← tmE sh e, ← tmE sh S]

@@ -15,6 +15,24 @@ namespace Rel.Lang
 
 open Tab
 
+/-- The object of `R`, a schema reversed, its columns paired by `prod` (`none` when it has none): its head is the
+    last column. -/
+def Schema.objR {α : Type} (none : α) (prod : α → α → α) : List (String × α) → α
+  | [] => none
+  | [f] => f.2
+  | f :: g :: R => prod (objR none prod (g :: R)) f.2
+
+/-- The column `k` of `x`, a value of `R`'s object (`R` reversed, as `objR`: `k = 0` its last column), at the object
+    `B` it has in `R`, read from `x` by `fst` and `snd` alone: one definition for a row (`Obj.El`), a column set
+    (`Vals`) and the `outl`/`outr` chain (`Tm`), so each of them is this projection. -/
+def Schema.proj {V : Obj → Type} (fst : ∀ {A B : Obj}, V (.prod A B) → V A) (snd : ∀ {A B : Obj}, V (.prod A B) → V B) :
+    (R : List (String × Obj)) → (k : Nat) → {B : Obj} → R[k]?.map Prod.snd = some B → V (objR .long .prod R) → V B
+  | [], _, _, h, _ => by simp at h
+  | [_], 0, _, h, x => Option.some.inj h ▸ x
+  | [_], _ + 1, _, h, _ => by simp at h
+  | _ :: _ :: _, 0, _, h, x => Option.some.inj h ▸ snd x
+  | _ :: g :: R, k + 1, _, h, x => proj fst snd (g :: R) k h (fst x)
+
 /-! ### The core term -/
 
 /-- A core term `A ⟶ B` over `Alg`. Whether it runs on DEMAND (§a), its value read only at the keys the
@@ -29,6 +47,10 @@ inductive Tm : Obj → Obj → Type where
   | top {A B : Obj} (V : Tm B B) : Tm A B
   | outl {A B : Obj} : Tm (.prod A B) A
   | outr {A B : Obj} : Tm (.prod A B) B
+  /-- `π(k)`, the column `k` of the schema `R` (reversed, as `Schema.objR`): one node where the `outl`/`outr` chain
+      `Schema.proj` builds is many, equal to it by `Tm.pi_den`. `hA` stands for the index `objR R`, as `alpha`'s `h`. -/
+  | pi {A B : Obj} (R : List (String × Obj)) (k : Nat) (hA : A = Schema.objR .long .prod R)
+      (hB : R[k]?.map Prod.snd = some B) : Tm A B
   | comp {A B C : Obj} (R : Tm A B) (S : Tm B C) : Tm A C
   | conv {A B : Obj} (R : Tm A B) : Tm B A
   | meet {A B : Obj} (R : Tm A B) (S : Tm A B) : Tm A B
@@ -192,7 +214,7 @@ def Prim.mapAt (r : Prim) (A B : Obj) : Bool :=
     `≫`, `⟨,⟩` and calls, and registered map rows at their signatures. This selects `E(f)` for `P(f)`
     (`Tm.pMap_den`, `doc/set-type.zh.typ` U1). -/
 def Tm.isMap : {A B : Obj} → Tm A B → Bool
-  | _, _, .id | _, _, .outl | _, _, .outr | _, _, .inl | _, _, .inr | _, _, .alpha _ _ => true
+  | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .inl | _, _, .inr | _, _, .alpha _ _ => true
   | _, _, .comp R S | _, _, .pair R S => R.isMap && S.isMap
   | A, B, .prim r => r.mapAt A B
   | _, _, .call _ _ _ _ b => b.isMap
@@ -259,7 +281,8 @@ def Tm.dem : {A B : Obj} → Tm A B → Dem → List Bool → optParam Bool fals
   -- every leaf listed, as in `Tm.fv`
   | _, _, .val _, _, _, _ | _, _, .uni _, _, _, _ | _, _, .zero, _, _, _ | _, _, .ldiv .., _, _, _
   | _, _, .rdiv .., _, _, _ | _, _, .nu .., _, _, _ | _, _, .mu .., _, _, _ => false
-  | _, _, .id, _, _, _ | _, _, .top _, _, _, _ | _, _, .outl, _, _, _ | _, _, .outr, _, _, _ | _, _, .lam _, _, _, _
+  | _, _, .id, _, _, _ | _, _, .top _, _, _, _ | _, _, .outl, _, _, _ | _, _, .outr, _, _, _ | _, _, .pi .., _, _, _
+  | _, _, .lam _, _, _, _
   | _, _, .mem, _, _, _ | _, _, .inl, _, _, _ | _, _, .inr, _, _, _ | _, _, .alpha .., _, _, _ | _, _, .prim _, _, _, _
   | _, _, .foldr .., _, _, _ | _, _, .fold .., _, _, _ | _, _, .hylo .., _, _, _ => true
 
@@ -340,7 +363,7 @@ def Tm.size : {A B : Obj} → Tm A B → Nat
   | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S
   | _, _, .nu _ R S => R.size + S.size + 1
   | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.size + S.size + U.size + V.size + 1
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .mem
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .mem
   | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var .. => 1
 
 local macro "lt_size" : term => `(by simp only [Tm.size]; omega)
@@ -404,7 +427,7 @@ def Tm.fv : {A B : Obj} → Tm A B → List Nat
   | _, _, .mu k _ _ b => b.fv.filter (· != k)
   | _, _, .hylo k _ b => b.fv.filter (· != k)
   -- every leaf listed: a wildcard makes the equation lemmas of this 40-constructor family slow to build
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
   | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => []
 
 mutual
@@ -430,7 +453,7 @@ def Tm.pol (s : Bool) (k : Nat) : {A B : Obj} → Tm A B → Bool
   | _, _, .foldr e S | _, _, .fold e S => e.pol s k && S.pol s k
   | _, _, t@(.arg f x) => f.spinePol s k && x.pol s k || !t.fv.contains k
   | _, _, t@(.lam _) => !t.fv.contains k
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
   | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .call .. => true
 
 /-- `t` a `mono` row (`prims`) given relations, each occurring with sign `s` in `k` (`Tm.pol`): the spine
