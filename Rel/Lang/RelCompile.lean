@@ -310,10 +310,20 @@ def program (own : List Name) (known : List String := []) : MetaM Program := do
       unless cs.contains k do cs := cs.push k
   return (← bases own known) ++ (← laws ps [] ds cs) ++ ds
 
-/-- `c.den : ∀ ρ, Tm.den ρ t = c` for each relation definition `c` of `own` the program `n` compiled, `t` its run term
-    (the left side of `n.c.den`), so that with GenSound's `run = Tm.den t` the run computes `c` itself. Proved in
-    source order by `simp only [rel_den, rel_hom]` unfolding `Tm.den`, `c` and the Rel definitions its body names, and
-    citing each earlier `c'.den` before `Tm.den` unfolds it. The definitions with no `den`, each with the reason. -/
+/-- The definitions whose missing `den` this module has reported: a later `#rel_compile` of the module tries them
+    again but does not repeat the warning. -/
+initialize gapsWarned : SimplePersistentEnvExtension Name (List Name) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun l e => e :: l
+    -- per module: an importer reports its own gaps
+    addImportedFn := fun _ => [] }
+
+/-- `c.den : ∀ ρ, Tm.den ρ t = c p₁ … pₙ` for each relation definition `c` of `own` the program `n` compiled, `t` its
+    run term (the left side of `n.c.den`), `pᵢ = ρ kᵢ Aᵢ Bᵢ` the slots of `ρ` its parameters are read at (the arguments
+    of `n.c.rel`), over the object variables `n.c.den` binds; so that with GenSound's `run = Tm.den t` the run computes
+    `c` itself. Proved in source order by `simp only [rel_den, rel_hom]` unfolding `Tm.den`, `c` and the Rel definitions
+    it reaches, and citing each earlier `c'.den` it reaches before `Tm.den` unfolds it. The definitions with no `den`,
+    each with the reason. -/
 def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (Name × String)) := do
   let some den ← getSimpExtension? `rel_den | throwError "#rel_compile: the simp set `rel_den` is not declared"
   let some hom ← getSimpExtension? `rel_hom | throwError "#rel_compile: the simp set `rel_hom` is not declared"
@@ -321,7 +331,6 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
   let some homP ← Simp.getSimprocExtension? `rel_hom | throwError "#rel_compile: no simprocs of `rel_hom`"
   let procs := #[← denP.getSimprocs, ← homP.getSimprocs, ← Simp.getSimprocs]
   let mut done : Array Name := #[]
-  let params (k : Nat) := s!"its run term reads its parameters ({k}) from ρ, which no `d.den` states yet"
   let mut gaps := []
   for dcl in prog do
     let .defn _ x _ (.rel _) _ := dcl | continue
@@ -333,22 +342,37 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
     let fail (why : String) := gaps ++ [(c, why)]
     let some ci := env.find? (gc ++ `den) |
       gaps := fail s!"no run term's den {gc ++ `den}: {((Embed.denGaps.getState env).lookup gc).getD "not recorded"}"
+    -- the Rel definitions `c` reaches through the ones it unfolds; a proved one is cited, not entered: only these, so
+    -- an unrelated `c'.den` (a literal's) never folds a subterm of `t` into `c'`
+    let mut reach := [c]
+    let mut i := 0
+    while h : i < reach.length do
+      let k := reach[i]
+      i := i + 1
+      unless k == c || !done.contains k do continue
+      for u in ((← getConstInfo k).value?.map (·.getUsedConstants.toList)).getD [] do
+        if isRel env u && !reach.contains u && (env.find? u matches some (.defnInfo _)) then reach := reach ++ [u]
     let r : Except String (Lean.Expr × Lean.Expr) ← forallTelescope ci.type fun xs b => do
-      let #[ρ] := xs | return .error (params (xs.size - 1))
-      let some (_, lhs, _) := b.eq? | return .error s!"{ci.name} states no equation"
-      let d := mkConst c
-      -- `Hom A B` is a function type to `forallTelescopeReducing`, so the binders are counted unreduced
-      let k ← forallTelescope (← inferType d) fun ps _ => pure ps.size
-      if k > 0 then return .error (params k)
+      let some ρ := xs.back? | return .error s!"{ci.name} binds no valuation"
+      let some (_, lhs, rhs) := b.eq? | return .error s!"{ci.name} states no equation"
+      -- `c` at the run term's objects, its parameters the slots `ρ k A B` `n.c.rel` is applied to, in order
+      let slots := rhs.getAppArgs.filter (·.getAppFn == ρ)
+      let (ms, _, _) ← forallMetaTelescope (← inferType (mkConst c))
+      let ps ← ms.filterM fun m => return !(← inferType m).isConstOf ``Rel.Obj
+      unless ps.size == slots.size do
+        return .error s!"its run term reads {slots.size} slots of ρ {← slots.mapM (ppExpr ·)}, where it takes {ps.size} parameters"
+      for (p, s) in ps.zip slots do
+        unless ← isDefEq p s do return .error s!"its parameter {← ppExpr (← inferType p)} is no reading of {← ppExpr s}"
+      let d := mkAppN (mkConst c) ms
       unless ← isDefEq (← inferType lhs) (← inferType d) do return .error s!"its type is not the run term's"
-      -- the Rel definitions `c` names but the ones proved before, unfolded: `leq`, `∋`, a universe `U`
-      let unfold := c :: ((← getConstInfo c).value?.map (·.getUsedConstants.toList) |>.getD []).filter fun k =>
-        isRel env k && !done.contains k && (env.find? k matches some (.defnInfo _))
+      let d ← instantiateMVars d
+      if d.hasExprMVar then return .error s!"the run term fixes no object of {← ppExpr d}"
       let mut th : SimpTheorems := {}
-      for u in [``Tm.den, ``Tm.argDen, ``Val.args] ++ unfold do th ← th.addDeclToUnfold u
-      for e in done do th ← th.addConst (e ++ `den) (post := false)
-      -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes
-      for e in [``eq_self, ``iff_self] do th ← th.addConst e
+      for u in [``Tm.den, ``Tm.argDen, ``Val.args, ``Val.empty] ++ reach.filter (!done.contains ·) do
+        th ← th.addDeclToUnfold u
+      for e in reach do if done.contains e then th ← th.addConst (e ++ `den) (post := false)
+      -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes; `Val.bind_of_ne`'s `j ≠ k` on numerals
+      for e in [``eq_self, ``iff_self, ``ne_eq, ``not_false_eq_true] do th ← th.addConst e
       let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
         (congrTheorems := ← getSimpCongrTheorems)
       let goal ← mkEq lhs d
@@ -361,7 +385,7 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
         unless s.expr.isTrue do
           let some (_, l, r) := s.expr.eq? | return .error s!"simp leaves {← ppExpr s.expr}"
           return .error s!"simp leaves the run term's side with {l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList}"
-        return .ok (← mkForallFVars #[ρ] goal, ← mkLambdaFVars #[ρ] (← mkOfEqTrue (← s.getProof)))
+        return .ok (← mkForallFVars xs goal, ← mkLambdaFVars xs (← mkOfEqTrue (← s.getProof)))
     match r with
     | .error why => gaps := fail why
     | .ok (ty, v) =>
@@ -412,6 +436,8 @@ syntax (name := relCompile) "#rel_compile " ident : command
   let prog ← liftTermElabM (program keep known)
   Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
   for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
-    logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
+    unless (gapsWarned.getState (← getEnv)).contains c do
+      logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
+      modifyEnv (gapsWarned.addEntry · c)
 
 end Rel.Lang.Compile

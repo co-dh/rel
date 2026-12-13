@@ -368,3 +368,19 @@ simproc ↓ [rel_hom] uniRangeComp ((Core.Rel.graph _)° ≫ _) := fun e => do
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 end Rel.Prog
+
+namespace Rel.Lang
+
+/-! ### A call's arguments read back: `Val.args` binds them, the body reads each at its own variable -/
+
+/-- The variable `k` read at its own objects is what `ρ.bind k X` bound: a call's argument, a fold's seed. -/
+@[rel_den] theorem Val.bind_self (ρ : Val) (k : Nat) {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) :
+    ρ.bind k X k A B = X := by
+  simp [Val.bind]
+
+/-- Another variable `j` reads through the binder of `k`, `j ≠ k` decided on the numerals. -/
+@[rel_den] theorem Val.bind_of_ne {ρ : Val} {k j : Nat} {A B A' B' : Obj} {X : _root_.Rel (Obj.El A) (Obj.El B)}
+    (h : j ≠ k) : ρ.bind k X j A' B' = ρ j A' B' := by
+  rw [Val.bind_ne h]
+
+end Rel.Lang

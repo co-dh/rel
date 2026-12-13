@@ -208,51 +208,35 @@ error: #rel_compile: `Rel.Prelude.sort` names `perm`, which is left out
 ---
 error: #rel_compile: `Rel.Prelude.simple`: its type Prop is no relation `A ⟶ B`
 ---
-warning: #rel_compile: no `Rel.Prelude.pull.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.τ.den`: simp leaves the run term's side with [Prod.fst, Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.setify, List.cons, List.nil, Rel.Lang.σ₁, Prod.snd, Rel.Lang.memDen]
 ---
-warning: #rel_compile: no `Rel.Prelude.any.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.flat.den`: simp leaves the run term's side with [Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.dom, List.cons, List.nil, Rel.Lang.σ₂]
 ---
-warning: #rel_compile: no `Rel.Prelude.all.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.foldI.den`: its run term reads 4 slots of ρ #[ρ 0 X0 X0, ρ 1 X1 X1, ρ 3 X0 (X1 × X1), ρ 4 ((X0 × X1) × X2) (X0 × X1)], where it takes 2 parameters
 ---
-warning: #rel_compile: no `Rel.Prelude.nil.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.loop.den`: its run term reads 2 slots of ρ #[ρ 0 X0 X0, ρ 2 (X0 × X1) X0], where it takes 1 parameters
 ---
-warning: #rel_compile: no `Rel.Prelude.τ.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.ne.den`: its run term reads 1 slots of ρ #[ρ 0 X0 X0], where it takes 0 parameters
 ---
-warning: #rel_compile: no `Rel.Prelude.front.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.add.den`: its run term reads 3 slots of ρ #[ρ 1 (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64), ρ 2 X0 (Obj.atom QAtomicType.i64), ρ 3 X0 (Obj.atom QAtomicType.i64)], where it takes 2 parameters
 ---
-warning: #rel_compile: no `Rel.Prelude.flat.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.cor.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.dom, List.cons, List.nil, Rel.Lang.σ₂]
 ---
-warning: #rel_compile: no `Rel.Prelude.foldI.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Prod.fst, Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.dom, List.cons, Rel.Obj.prod, Rel.Obj.arr, List.nil, Prod.snd, Rel.Lang.σ₂, Rel.Core.Rel.graph, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, Rel.Lang.σ₁]
 ---
-warning: #rel_compile: no `Rel.Prelude.loop.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.tail.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.uncons, List.nil, Rel.Lang.σ₁, Rel.Core.Rel.rpair, Rel.Lang.RowCode.dom, Rel.Obj.prod, Rel.Lang.σ₂, Rel.Lang.Val.bind, Rel.Lang.Val.empty, OfNat.ofNat, Nat, instOfNatNat]
 ---
-warning: #rel_compile: no `Rel.Prelude.sum.den`: simp leaves the run term's side with [Rel.Lang.Val.bind, Rel.Lang.Val.empty, Rel.Obj.one]
+warning: #rel_compile: no `Rel.Prelude.setify.den`: simp leaves the run term's side with [Prod.fst, Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.setify, List.cons, List.nil, Rel.Lang.σ₁, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Prelude.ne.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.union.den`: simp leaves the run term's side with [Rel.Lang.σ₁, List.cons, Rel.Obj, List.nil, Prod.fst, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.setify, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Prelude.add.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, Rel.Lang.σ₁, Rel.Obj, List.nil, Rel.Lang.σ₂, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.cons]
 ---
-warning: #rel_compile: no `Rel.Prelude.cor.den`: its run term reads its parameters (2) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Core.Rel.rpair, Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.dom, List.nil, Rel.Lang.σ₂, Rel.Lang.RowCode.cons, Rel.Lang.σ₁]
 ---
-warning: #rel_compile: no `Rel.Prelude.In.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.dom, List.nil, Rel.Lang.σ₂, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, Rel.Lang.σ₁, Rel.Lang.RowCode.uncons, Rel.Lang.RowCode.cons]
 ---
-warning: #rel_compile: no `Rel.Prelude.unenum.den`: its run term reads its parameters (3) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.tail.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.setify.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.union.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.tails.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.takewhile.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.thinL.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
----
-warning: #rel_compile: no `Rel.Prelude.ordered.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [Rel.Obj, Rel.Lang.RowCode.ty, Rel.Lang.RowCode.dom, List.nil, Rel.Lang.σ₂, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, Rel.Lang.σ₁, Rel.Lang.RowCode.cons, Rel.Lang.RowCode.uncons]
 -/
 #guard_msgs (whitespace := lax) in
 #rel_compile prelude
