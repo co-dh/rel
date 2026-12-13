@@ -2,6 +2,9 @@ import Rel.Run.Lang.Embed
 import Rel.Lang.Hom
 -- the den certificates `Embed.define` writes cite its lemmas (`Tm.shareOK_iff`)
 import Rel.Lang.GenSound
+-- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
+import Rel.Lang.LitDen
+import Rel.Lang.RowDen
 
 /-! `#rel_compile n`: the declarations of a `rel_module` read as the Rel program `n` and run by the pipeline a
     `rel_program` runs (`Embed.define`: Expand, TmGen, the den proofs), one share table for the whole program
@@ -239,16 +242,74 @@ def program (own : List Name) : MetaM Program := do
   let ps ← parts own
   own.filterMapM (decl ps)
 
+/-- `c.den : ∀ ρ, Tm.den ρ t = c` for each relation definition `c` of `own` the program `n` compiled, `t` its run term
+    (the left side of `n.c.den`), so that with GenSound's `run = Tm.den t` the run computes `c` itself. Proved in
+    source order by `simp only [rel_den, rel_hom]` unfolding `Tm.den`, `c` and the Rel definitions its body names, and
+    citing each earlier `c'.den` before `Tm.den` unfolds it. The definitions with no `den`, each with the reason. -/
+def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (Name × String)) := do
+  let some den ← getSimpExtension? `rel_den | throwError "#rel_compile: the simp set `rel_den` is not declared"
+  let some hom ← getSimpExtension? `rel_hom | throwError "#rel_compile: the simp set `rel_hom` is not declared"
+  let some denP ← Simp.getSimprocExtension? `rel_den | throwError "#rel_compile: no simprocs of `rel_den`"
+  let some homP ← Simp.getSimprocExtension? `rel_hom | throwError "#rel_compile: no simprocs of `rel_hom`"
+  let procs := #[← denP.getSimprocs, ← homP.getSimprocs, ← Simp.getSimprocs]
+  let mut done : Array Name := #[]
+  let mut gaps := []
+  for dcl in prog do
+    let .defn _ x _ (.rel _) _ := dcl | continue
+    let some c := own.find? (short · == x) | continue
+    let env ← getEnv
+    let gc := Parse.constOf n x
+    -- an earlier `#rel_compile` of this module proved it
+    if env.contains (c ++ `den) then done := done.push c; continue
+    let fail (why : String) := gaps ++ [(c, why)]
+    let some ci := env.find? (gc ++ `den) |
+      gaps := fail s!"no run term's den {gc ++ `den}: {((Embed.denGaps.getState env).lookup gc).getD "not recorded"}"
+    let r : Except String (Lean.Expr × Lean.Expr) ← forallTelescope ci.type fun xs b => do
+      let #[ρ] := xs | return .error "it takes parameters"
+      let some (_, lhs, _) := b.eq? | return .error s!"{ci.name} states no equation"
+      let d := mkConst c
+      -- `Hom A B` is a function type to `forallTelescopeReducing`, so the binders are counted unreduced
+      let k ← forallTelescope (← inferType d) fun ps _ => pure ps.size
+      if k > 0 then return .error s!"its run term reads its parameters ({k}) from ρ, which no `d.den` states yet"
+      unless ← isDefEq (← inferType lhs) (← inferType d) do return .error s!"its type is not the run term's"
+      -- the Rel definitions `c` names but the ones proved before, unfolded: `leq`, `∋`, a universe `U`
+      let unfold := c :: ((← getConstInfo c).value?.map (·.getUsedConstants.toList) |>.getD []).filter fun k =>
+        isRel env k && !done.contains k && (env.find? k matches some (.defnInfo _))
+      let mut th : SimpTheorems := {}
+      for u in [``Tm.den, ``Tm.argDen, ``Val.args] ++ unfold do th ← th.addDeclToUnfold u
+      for e in done do th ← th.addConst (e ++ `den) (post := false)
+      -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes
+      for e in [``eq_self, ``iff_self] do th ← th.addConst e
+      let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
+        (congrTheorems := ← getSimpCongrTheorems)
+      let goal ← mkEq lhs d
+      let res ← tryCatchRuntimeEx (Except.ok <$> Meta.simp goal ctx (simprocs := procs))
+        fun ex => return .error s!"simp: {(← ex.toMessageData.toString).take 300}"
+      match res with
+      | .error e => return .error e
+      | .ok (s, _) =>
+        unless s.expr.isTrue do return .error s!"simp leaves {(toString (← ppExpr s.expr)).take 300}"
+        return .ok (← mkForallFVars #[ρ] goal, ← mkLambdaFVars #[ρ] (← mkOfEqTrue (← s.getProof)))
+    match r with
+    | .error why => gaps := fail why
+    | .ok (ty, v) =>
+      addDecl (.thmDecl { name := c ++ `den, levelParams := [], type := ty, value := v })
+      done := done.push c
+  return gaps
+
 /-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it, run as `rel_program n` runs, in the
     current namespace and `open`s, the programs they open read. -/
 syntax (name := relCompile) "#rel_compile " ident : command
 
 @[command_elab relCompile] def elabRelCompile : CommandElab := fun stx => do
-  let prog ← liftTermElabM (program (← own stx))
+  let own ← own stx
+  let prog ← liftTermElabM (program own)
   let reg := Expand.relRegistry.getState (← getEnv)
   let opened := (← getOpenDecls).filterMap fun
     | .simple p _ => if reg.progs.any (·.1 == p) then some p else none
     | _ => none
   Embed.define stx stx[1] prog [] (more := opened)
+  for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) own prog) do
+    logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
 
 end Rel.Lang.Compile

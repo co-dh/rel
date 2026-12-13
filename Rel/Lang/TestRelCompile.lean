@@ -23,6 +23,19 @@ def above : K ⟶ Num := run ≫ leq U
 #guard reprStr (prog.run.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int)), ((), 2), ((), 3)])
 #guard reprStr (prog.above.map Tab.toList) == reprStr (Except.ok (ε := String) ((List.range 9).map fun i => ((), (i + 1 : Int))))
 
+-- each definition is what its run term means: with GenSound's `run = Tm.den t`, the run computes it
+example := x.den
+example := run.den
+example := above.den
+
+-- a definition with no `den` is reported, never skipped: `twice` takes a parameter
+def twice (R : Num ⟶ Num) : Num ⟶ Num := R ≫ R
+/--
+warning: #rel_compile: no `Rel.Lang.TestRelCompile.twice.den`: its run term reads its parameters (1) from ρ, which no `d.den` states yet
+-/
+#guard_msgs in
+#rel_compile prog1
+
 -- refused: `Relation.TransGen` is no Rel vocabulary, by the linter and by `#rel_compile`, each naming `bad`
 /--
 error: `Rel.Lang.TestRelCompile.bad`: its body uses [Relation.TransGen], which are not Rel vocabulary: a Rel term is built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
