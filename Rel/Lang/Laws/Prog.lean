@@ -171,7 +171,7 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
   Core.Relator.map_comp Core.Relator.map_recip
 
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`
-attribute [rel law] Rel.Lang.listRelator
+attribute [rel law] Rel.Lang.listRelator Core.BiRelator.prod
 
 /-- `L` preserves the meet of any two relations (both relate lists elementwise at equal lengths), which subsumes
     freyd's `Relator.map_inter_coreflexive` (05-datatypes:34) and gives `map_inter_le` (:37) as its `≤` half. -/
@@ -185,6 +185,14 @@ attribute [rel law] Rel.Lang.listRelator
     obtain ⟨hl, h1⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h1
     obtain ⟨-, h2⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h2
     exact (Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => ⟨h1 t a b, h2 t a b⟩⟩
+
+/-- `π₂` is lax natural for `×`: `(R × S) π₂ ≤ π₂ S`, an equality when `R` is entire. -/
+@[rel law] theorem prodCompSnd (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₂ ≤ π₂ ≫ S :=
+  by
+    rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
+    simp only [π₂, Core.Rel.graph] at he
+    subst he
+    exact ⟨c, by simp [π₂, Core.Rel.graph], h.2⟩
 
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
     `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the

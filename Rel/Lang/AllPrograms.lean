@@ -107,7 +107,6 @@ import Rel.Programs.Aop.A6_7
 import Rel.Programs.Aop.A7_1
 import Rel.Programs.Aop.A7_2
 import Rel.Programs.Aop.A7_3_Party
-import Rel.Programs.Aop.A7_5_Van
 import Rel.Programs.Aop.A7_7_Filter
 import Rel.Programs.Aop.A7_7_MSS
 import Rel.Programs.Aop.A7_7_TakeWhile
