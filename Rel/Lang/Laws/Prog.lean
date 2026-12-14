@@ -19,7 +19,7 @@ attribute [rel law] himp_inf_distrib himp_himp
 attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
   Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear
 -- division by a composite, and the adjunctions of a map `f` (Freyd §2.31, table 0.1a): `· f ⊣ · f°`, `f° · ⊣ f ·`
-attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_map_comp
+attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_map_comp Core.Rel.galois_ldiv
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
 attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_comp_self Core.Rel.dom_comp_dom
   Core.Rel.dom_eq_id_of_id_le
