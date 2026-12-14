@@ -250,7 +250,7 @@ externs:
 # by hand: `gen-lean` regenerates every one of GEN_PROGS, `gen-lean-check` fails on a tree copy that differs from a
 # fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
 # trace is removed. GEN_PROGS lists a program after every generated module it imports (CylinderList imports ListFixLean).
-GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.S2_30 \
+GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 \
   Rel.Programs.Prefix Rel.Programs.Circuit Rel.Programs.Selsort Rel.Programs.Wumpus Rel.Programs.JobShop \
   Rel.Programs.Quicksort Rel.Programs.CSP Rel.Programs.SudokuPC \
   Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \

@@ -1,80 +1,49 @@
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.AopS2_30
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-/-! # Division laws of freyd §2.30 (`Freyd/S2_30.lean`), in Rel
+rel_module
 
-Each theorem is named after the last component of its freyd declaration, with the declaration and the companion
-position (chapter file : line) beside it. `R/S` and `R\S` read their operands whole, within the identity universes
-(`Rel/Lang/Laws/AopS2_30.lean`: `ldivDen_id`, `rdivDen_id`). -/
+/-! # Division laws of freyd §2.30 (`Freyd/S2_30.lean`) as Lean declarations
 
-namespace Rel.Programs
+Not restated, cited instead:
+`divCompLe` is `GaloisConnection.l_u_le (Core.Rel.galois_rdiv S)`, `leftDivCompLe` the same of
+`Core.Rel.galois_ldiv S`; `divCompAssoc`, `divInterEq`, `divUnion`, `leftDivComp`, `leftDivInter` are
+`Core.Rel.rdiv_comp`, `rdiv_inter`, `rdiv_union`, `ldiv_comp`, `ldiv_inter`; `leftDivDiv` is the law
+`Rel.Prog.ldivRdiv`; `divSelfCompSelfLe` is `divComp X X X` and `divSelfCompSelfGe` a step of `divSelfCompSelf`.
+Not ported: `divOne` (Freyd.Alg.div_one), `R / 𝟙 = R`, needs no universe here but restates `Relation.comp_eq` under
+the adjunction; it is `GaloisConnection.u_unique` of `· 𝟙`. -/
 
-open scoped Rel.Core.Rel
+open Rel Rel.Prog Rel.Prelude
 
-open Rel.Programs.prelude in
-rel_program aopS2_30 where
-    theorem divCompLe(R : A ⟶ C, S : B ⟶ C) : (R / S) S ⊑ R by Rel.Lang.Tm.div_comp_le_den  -- Freyd.Alg.DivisionAllegory.div_comp_le, 00-laws.typ:311
-    theorem divComp(X : A ⟶ D, S : B ⟶ D, W : C ⟶ D) : (X / S) (S / W) ⊑ X / W by Rel.Lang.Tm.div_comp_den  -- Freyd.Alg.div_comp, 00-laws.typ:334
-    theorem divCompAssoc(X : A ⟶ D, S₁ : B ⟶ C, S₂ : C ⟶ D) : X / (S₁ S₂) = (X / S₂) / S₁ by Rel.Lang.Tm.div_comp_assoc_den  -- Freyd.Alg.div_comp_assoc, 00-laws.typ:105
-    theorem divInterEq(R : A ⟶ C, R' : A ⟶ C, S : B ⟶ C) : (R ∩ R') / S = (R / S) ∩ (R' / S) by Rel.Lang.Tm.div_inter_eq_den  -- Freyd.Alg.div_inter_eq, 00-laws.typ:54
-    -- Freyd.Alg.div_self_comp, 00-laws.typ:346
-    theorem divSelfComp(X : A ⟶ B) : (X / X) X = X := calc
-      (X / X) X
-        = := divCompLe(X, X) by simp only [Lang.Tm.den, Lang.Val.bind, reduceIte, ↓reduceDIte, and_self, Lang.rdivDen_id] at h ⊢; exact le_antisymm h fun a c hc => ⟨a, fun _ hd => hd, hc⟩
-      X
-    theorem oneLeDivSelf(X : A ⟶ B) : 𝟙 ⊑ X / X by Rel.Lang.Tm.one_le_div_self_den  -- Freyd.Alg.one_le_div_self, 00-laws.typ:338
-    -- Freyd.Alg.div_self_comp_self, 00-laws.typ:342
-    theorem divSelfCompSelfLe(X : A ⟶ B) : (X / X) (X / X) ⊑ X / X := calc
-      (X / X) (X / X)
-        ⊑ := divComp(X, X, X)
-      X / X
-    theorem divSelfCompSelfGe(X : A ⟶ B) : X / X ⊑ (X / X) (X / X) := calc
-      X / X
-        = := idComm(X / X)
-      𝟙 (X / X)
-        ⊑ := oneLeDivSelf(X)
-      (X / X) (X / X)
-    theorem divSelfCompSelf(X : A ⟶ B) : (X / X) (X / X) = X / X := calc
-      (X / X) (X / X)
-        = := leAntisymm((X / X) (X / X), X / X)
-      X / X
-    theorem divUnion(X : A ⟶ C, S₁ : B ⟶ C, S₂ : B ⟶ C) : X / (S₁ ∪ S₂) = (X / S₁) ∩ (X / S₂) by Rel.Lang.Tm.div_union_den  -- Freyd.Alg.div_union, 00-laws.typ:352
-    theorem leftDivComp(S₁ : A ⟶ B, S₂ : B ⟶ C, X : A ⟶ D) : (S₁ S₂) \ X = S₂ \ (S₁ \ X) by Rel.Lang.Tm.left_div_comp_den  -- Freyd.Alg.leftDiv_comp, 00-laws.typ:117
-    theorem leftDivCompLe(S : A ⟶ B, X : A ⟶ C) : S (S \ X) ⊑ X by Rel.Lang.Tm.left_div_comp_le_den  -- Freyd.Alg.leftDiv_comp_le, 00-laws.typ:314
-    theorem leftDivDiv(S : A ⟶ B, X : A ⟶ D, W : C ⟶ D) : S \ (X / W) = (S \ X) / W by Rel.Lang.Tm.left_div_div_den  -- Freyd.Alg.leftDiv_div, 00-laws.typ:107
-    theorem leftDivInter(S : A ⟶ B, R : A ⟶ C, R' : A ⟶ C) : S \ (R ∩ R') = (S \ R) ∩ (S \ R') by Rel.Lang.Tm.left_div_inter_den  -- Freyd.Alg.leftDiv_inter, 00-laws.typ:61
+namespace Rel.Programs.Aop
 
-    -- `/`, `\` at the whole types are `Core.Rel.rdiv`, `Core.Rel.ldiv`
-    lean theorem divCompLe' {α β γ : Type} (R : _root_.Rel α γ) (S : _root_.Rel β γ) : Core.Rel.rdiv R S ≫ S ≤ R :=
-      (Core.Rel.galois_rdiv S).l_u_le R
-    lean theorem divComp' {α β γ δ : Type} (X : _root_.Rel α δ) (S : _root_.Rel β δ) (W : _root_.Rel γ δ) :
-        Core.Rel.rdiv X S ≫ Core.Rel.rdiv S W ≤ Core.Rel.rdiv X W := fun _ _ ⟨_, h1, h2⟩ d hw => h1 d (h2 d hw)
-    lean theorem divCompAssoc' {α β γ δ : Type} (X : _root_.Rel α δ) (S₁ : _root_.Rel β γ) (S₂ : _root_.Rel γ δ) :
-        Core.Rel.rdiv X (S₁ ≫ S₂) = Core.Rel.rdiv (Core.Rel.rdiv X S₂) S₁ := Core.Rel.rdiv_comp X S₁ S₂
-    lean theorem divInterEq' {α β γ : Type} (R R' : _root_.Rel α γ) (S : _root_.Rel β γ) :
-        Core.Rel.rdiv (R ⊓ R') S = Core.Rel.rdiv R S ⊓ Core.Rel.rdiv R' S := Core.Rel.rdiv_inter R R' S
-    lean theorem divSelfComp' {α β : Type} (X : _root_.Rel α β) : Core.Rel.rdiv X X ≫ X = X :=
-      le_antisymm (divCompLe' X X) fun a _ hc => ⟨a, fun _ hd => hd, hc⟩
-    lean theorem oneLeDivSelf' {α β : Type} (X : _root_.Rel α β) : 𝟙 α ≤ Core.Rel.rdiv X X := fun _ _ e _ h => e ▸ h
-    lean theorem divSelfCompSelfLe' {α β : Type} (X : _root_.Rel α β) :
-        Core.Rel.rdiv X X ≫ Core.Rel.rdiv X X ≤ Core.Rel.rdiv X X := divComp' X X X
-    lean theorem divSelfCompSelfGe' {α β : Type} (X : _root_.Rel α β) :
-        Core.Rel.rdiv X X ≤ Core.Rel.rdiv X X ≫ Core.Rel.rdiv X X := fun a _ h => ⟨a, fun _ hd => hd, h⟩
-    lean theorem divSelfCompSelf' {α β : Type} (X : _root_.Rel α β) :
-        Core.Rel.rdiv X X ≫ Core.Rel.rdiv X X = Core.Rel.rdiv X X :=
-      le_antisymm (divSelfCompSelfLe' X) (divSelfCompSelfGe' X)
-    lean theorem divUnion' {α β γ : Type} (X : _root_.Rel α γ) (S₁ S₂ : _root_.Rel β γ) :
-        Core.Rel.rdiv X (S₁ ⊔ S₂) = Core.Rel.rdiv X S₁ ⊓ Core.Rel.rdiv X S₂ := Core.Rel.rdiv_union X S₁ S₂
-    lean theorem leftDivComp' {α β γ δ : Type} (S₁ : _root_.Rel α β) (S₂ : _root_.Rel β γ) (X : _root_.Rel α δ) :
-        Core.Rel.ldiv (S₁ ≫ S₂) X = Core.Rel.ldiv S₂ (Core.Rel.ldiv S₁ X) := Core.Rel.ldiv_comp S₁ S₂ X
-    lean theorem leftDivCompLe' {α β γ : Type} (S : _root_.Rel α β) (X : _root_.Rel α γ) : S ≫ Core.Rel.ldiv S X ≤ X :=
-      (Core.Rel.galois_ldiv S).l_u_le X
-    lean theorem leftDivDiv' {α β γ δ : Type} (S : _root_.Rel α β) (X : _root_.Rel α δ) (W : _root_.Rel γ δ) :
-        Core.Rel.ldiv S (Core.Rel.rdiv X W) = Core.Rel.rdiv (Core.Rel.ldiv S X) W :=
-      Core.Rel.ext fun _ _ => ⟨fun h d hw a hs => h a hs d hw, fun h a hs d hw => h d hw a hs⟩
-    lean theorem leftDivInter' {α β γ : Type} (S : _root_.Rel α β) (R R' : _root_.Rel α γ) :
-        Core.Rel.ldiv S (R ⊓ R') = Core.Rel.ldiv S R ⊓ Core.Rel.ldiv S R' := Core.Rel.ldiv_inter S R R'
+variable {A B C D : Obj}
 
--- not ported: divOne (Freyd.Alg.div_one): `R / 𝟙` does not elaborate ("a term that needs keys where none are supplied"): the operand `𝟙` of `/` is read whole, which needs a universe the abstract object β has not
+/-- Freyd.Alg.one_le_div_self (00-laws.typ:338): `𝟙 ⊑ X / X`, the unit of `· X ⊣ · / X` at `𝟙`. -/
+theorem oneLeDivSelf (X : A ⟶ B) : 𝟙 ≤ X / X :=
+  calc 𝟙 ≤ (𝟙 ≫ X) / X := GaloisConnection.le_u_l (Core.Rel.galois_rdiv X) _
+    _ = X / X := by rel_step [] rfl
 
-end Rel.Programs
+/-- Freyd.Alg.div_comp (00-laws.typ:334): `(X / S) (S / W) ⊑ X / W`, by the adjunction `· W ⊣ · / W`. -/
+theorem divComp (X : A ⟶ D) (S : B ⟶ D) (W : C ⟶ D) : (X / S) ≫ (S / W) ≤ X / W :=
+  calc (X / S) ≫ (S / W) ≤ (((X / S) ≫ (S / W)) ≫ W) / W := GaloisConnection.le_u_l (Core.Rel.galois_rdiv W) _
+    _ = ((X / S) ≫ ((S / W) ≫ W)) / W := by rel_step [] rfl
+    _ ≤ ((X / S) ≫ S) / W := GaloisConnection.monotone_u (Core.Rel.galois_rdiv W)
+        (Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv W) S))
+    _ ≤ X / W := GaloisConnection.monotone_u (Core.Rel.galois_rdiv W) (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) X)
+
+/-- Freyd.Alg.div_self_comp (00-laws.typ:346): `(X / X) X = X`: the counit below, `oneLeDivSelf` above. -/
+theorem divSelfComp (X : A ⟶ B) : (X / X) ≫ X = X :=
+  calc (X / X) ≫ X = ((X / X) ≫ X) ⊓ X := by
+        rel_step [] (inf_of_le_left (GaloisConnection.l_u_le (Core.Rel.galois_rdiv X) X))
+    _ = X := by rel_step [] (inf_of_le_right (Core.Rel.comp_mono (oneLeDivSelf X) (le_refl X)))
+
+/-- Freyd.Alg.div_self_comp_self (00-laws.typ:342): `(X / X) (X / X) = X / X`: `divComp` below, `oneLeDivSelf`
+above. -/
+theorem divSelfCompSelf (X : A ⟶ B) : (X / X) ≫ (X / X) = X / X :=
+  calc (X / X) ≫ (X / X) = ((X / X) ≫ (X / X)) ⊓ (X / X) := by rel_step [] (inf_of_le_left (divComp X X X))
+    _ = X / X := by rel_step [] (inf_of_le_right (Core.Rel.comp_mono (oneLeDivSelf X) (le_refl (X / X))))
+
+end Rel.Programs.Aop

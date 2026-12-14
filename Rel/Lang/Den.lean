@@ -89,6 +89,14 @@ theorem rdivDen_iff {TR : _root_.Rel (Obj.El A) (Obj.El C)} {TS : _root_.Rel (Ob
     rdivDen TR TS TA TB x y ↔ (∀ c, TS y c → TR x c) ∧ ((∃ c, TS y c) ∨ ((∃ a, TA a x) ∧ ∃ b, TB b y)) :=
   ldivDen_iff.trans (and_congr Iff.rfl (or_congr Iff.rfl and_comm))
 
+/-- The division counit `(R / S) ≫ S ≤ R` at `S = e ≫ m`, `R = e' ≫ m' ≫ R0` with each converse
+distributed over the composition, as `Tm.den` unfolds it. Pointwise, since the distributed converse is not definitionally `(e ≫ m)°` (the `∧` swaps). -/
+theorem ldivDen_recip_comp_le {C Y X : Obj} {β β' α : Type} (e : _root_.Rel (Obj.El Y) β) (m : _root_.Rel β (Obj.El C))
+    (e' : _root_.Rel (Obj.El X) β') (m' : _root_.Rel β' α) (R0 : _root_.Rel α (Obj.El C)) :
+    (ldivDen (m° ≫ e°) (R0° ≫ m'° ≫ e'°) Eq Eq)° ≫ (e ≫ m) ≤ e' ≫ m' ≫ R0 :=
+  fun a c ⟨b, hab, l, hbl, hlc⟩ => by
+    obtain ⟨n, hn, l', hn2, hl'⟩ := (ldivDen_iff.1 hab).1 c ⟨l, hlc, hbl⟩; exact ⟨l', hl', n, hn2, hn⟩
+
 /-- `R÷S = R/S ∩ (S/R)°` within the universes `UA`, `UB`: `x` to `y` when `R x` and `S y` are one image. -/
 abbrev symDivDen (TA : _root_.Rel (Obj.El A) (Obj.El A)) (TB : _root_.Rel (Obj.El B) (Obj.El B)) (TR : _root_.Rel (Obj.El A) (Obj.El C)) (TS : _root_.Rel (Obj.El B) (Obj.El C)) : _root_.Rel (Obj.El A) (Obj.El B) :=
   rdivDen TR TS TA TB ⊓ (rdivDen TS TR TB TA)°
