@@ -3,6 +3,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Laws.Power
 import Rel.Lang.Laws.FoldUP
 import Rel.Lang.Laws.AopA5_3
+import Rel.Lang.Laws.Absorb
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -337,16 +338,17 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
       rw [← hcons h x xs p b, Iff.of_eq (congrFun (congrFun h2 ((x, xs), p)) b), hd]
       simp only [ih, List.foldr_cons]
 
+/-- `⦇𝟙, cons⦈ʳₚ` (the prelude's `cat`) pointwise: `(xs, ys)` to `xs ++ ys`. -/
+theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) (xs, ys) zs ↔ zs = xs ++ ys := by
+  rw [foldRP_iff]
+  induction xs generalizing zs with
+  | nil => exact eq_comm
+  | cons x xs ih =>
+    simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
+    exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
+
 /-- `cat = ⦇𝟙, cons⦈ʳₚ` is lax natural for `L`: an `L S`-image of `xs ++ ys` is an image of `xs` joined to one of `ys`. -/
 @[rel law] theorem catLax (S : A ⟶ B) : ⦇𝟙, cons⦈ʳₚ ≫ L S ≤ (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ := by
-  have hc : ∀ {C : Obj} (xs ys zs : List C.El), (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) (xs, ys) zs ↔ zs = xs ++ ys := by
-    intro C xs ys zs
-    rw [foldRP_iff]
-    induction xs generalizing zs with
-    | nil => exact eq_comm
-    | cons x xs ih =>
-      simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
-      exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
   have hs : ∀ (xs ys : List A.El) ws, List.Forall₂ S (xs ++ ys) ws →
       ∃ w1 w2, ws = w1 ++ w2 ∧ List.Forall₂ S xs w1 ∧ List.Forall₂ S ys w2 := by
     intro xs ys
@@ -358,11 +360,11 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
       obtain ⟨w1, w2, rfl, h1, h2⟩ := ih ws' h'
       exact ⟨y :: w1, w2, rfl, List.Forall₂.cons hx h1, h2⟩
   rintro ⟨xs, ys⟩ ws ⟨zs, hz, hm⟩
-  rw [hc] at hz
+  rw [catRP_iff] at hz
   subst hz
   simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at hm ⊢
   obtain ⟨w1, w2, rfl, h1, h2⟩ := hs xs ys ws hm
-  exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (hc _ _ _).2 rfl⟩
+  exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (catRP_iff _ _ _).2 rfl⟩
 
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
 theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B.El) :
@@ -583,6 +585,63 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
     exact ⟨v', (Rel.Lang.foldDen_snoc _ _ _ x v').2 ⟨v, hv, hf⟩, hS'⟩
 
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
+/-! ### The list rows under `L`: `cat`, `τ` and `at(i)` move positions only, so they commute with `L S` -/
+
+/-- `cat` is natural: `(L S × L S) cat = cat L S`; `catLax` is its `≥`. -/
+@[rel law] theorem catNat (S : A ⟶ B) : (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ = ⦇𝟙, cons⦈ʳₚ ≫ L S := by
+  refine le_antisymm ?_ (catLax S)
+  rintro ⟨xs, ys⟩ ws ⟨⟨w1, w2⟩, ⟨h1, h2⟩, hz⟩
+  rw [catRP_iff] at hz
+  subst hz
+  refine ⟨xs ++ ys, (catRP_iff _ _ _).2 rfl, ?_⟩
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h1 h2 ⊢
+  exact List.rel_append h1 h2
+
+/-- `τ` is natural: `Λ(𝟙) elems L(S) = S Λ(𝟙) elems`, the singleton of an `S`-image is the `L(S)`-image of the
+    singleton. -/
+@[rel law] theorem tauNat (S : A ⟶ B) : (Λ 𝟙 ≫ elems) ≫ L S = S ≫ Λ 𝟙 ≫ elems := by
+  simp only [Λ_elems]
+  refine Core.Rel.ext fun a ys => ?_
+  simp only [Relation.Comp, Lang.lamDen_id_iff, exists_eq_left, L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2]
+  constructor
+  · intro h
+    obtain ⟨b, ys', hb, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+    exact ⟨b, hb, by rw [List.forall₂_nil_left_iff.1 h']⟩
+  · rintro ⟨b, hb, rfl⟩
+    exact List.Forall₂.cons hb List.Forall₂.nil
+
+/-- `at(i)` is lax natural: `L(S) at(i) ⊑ at(i) S`, an equality only where `S` is entire on the other members. -/
+@[rel law] theorem atLax (i : Nat) (S : A ⟶ B) : L S ≫ «at» i ≤ «at» i ≫ S := by
+  rintro xs b ⟨ys, h, hb⟩
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h
+  revert hb
+  induction h generalizing i with
+  | nil => intro hb; simp [«at»] at hb
+  | cons hab _ ih =>
+    intro hb
+    cases i with
+    | zero => simp only [«at», List.getElem?_cons_zero, Option.some.injEq] at hb; exact ⟨_, rfl, hb ▸ hab⟩
+    | succ i =>
+      obtain ⟨a, ha, hs⟩ := ih i hb
+      exact ⟨a, by simpa [«at»] using ha, hs⟩
+
+/-- The prelude's `tail` pointwise: `xs` to `xs.tail`, `[]` to `[]`. -/
+theorem tailRP_iff {C : Obj} (xs ys : List C.El) :
+    (cons° ≫ π₂ ⊔ (𝟙 - dom cons°) : C.L ⟶ C.L) xs ys ↔ ys = xs.tail := by
+  cases xs <;> simp [cons, π₂, dom, Core.Rel.graph, Relation.Comp, flip, eq_comm]
+
+/-- `tail` is lax natural: `L(S) tail ⊑ tail L(S)`. -/
+@[rel law] theorem tailLax (S : A ⟶ B) :
+    L S ≫ (cons° ≫ π₂ ⊔ (𝟙 - dom cons°)) ≤ (cons° ≫ π₂ ⊔ (𝟙 - dom cons°)) ≫ L S := by
+  rintro xs zs ⟨ys, h, ht⟩
+  rw [tailRP_iff] at ht
+  subst ht
+  refine ⟨xs.tail, (tailRP_iff _ _).2 rfl, ?_⟩
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h ⊢
+  cases h with
+  | nil => exact .nil
+  | cons _ h => exact h
+
 attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
   Core.BiRelator.map_recip
 
