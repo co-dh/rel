@@ -103,7 +103,6 @@ import Rel.Programs.Aop.A6_6b_SortConcrete
 import Rel.Programs.Aop.A6_6c_ISort
 import Rel.Programs.Aop.A6_6e_Quicksort
 import Rel.Programs.Aop.A6_7
-import Rel.Programs.Aop.A7_3_Party
 import Rel.Programs.Aop.A7_7_TakeWhile
 import Rel.Programs.Aop.A8_4_Knapsack
 import Rel.Programs.Aop.A9_1

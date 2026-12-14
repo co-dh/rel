@@ -100,10 +100,9 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
     · obtain ⟨b, hb⟩ := h
       refine ⟨[b], (Rel.Lang.lamDen_iff R a [b]).2 ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
       simp only [List.mem_singleton]
-      constructor <;> intro hc <;>
-        first | exact hc ▸ hb | exact hs b c ⟨a, hb, hc⟩ | exact (hs b c ⟨a, hb, hc⟩).symm
+      exact ⟨fun hc => hc ▸ hb, fun hc => (hs b c ⟨a, hb, hc⟩).symm⟩
     · refine ⟨[], (Rel.Lang.lamDen_iff R a []).2 ⟨List.Pairwise.nil, fun c => ?_⟩⟩
-      simp only [List.not_mem_nil, false_iff, iff_false]
+      simp only [List.not_mem_nil, false_iff]
       exact fun hc => h ⟨c, hc⟩
   have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := B)) ys ys := by
     rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, ((Rel.Lang.lamDen_iff R a ys).1 hy).1⟩
