@@ -12,7 +12,17 @@ Ported so far: `up`, `upLax`, `down`, `downLax`, `consNat`. The row laws are law
 `takeLastLax` (as `lastLax`), `zipLax2` (as `zipLax`), `foldrCons` (as `foldRCons`); `forkLe` is `compPairLe`,
 `catFork` is `Core.Rel.rpair_rprodMap` then `catNat`, `prodCross` is `Core.BiRelator.prod.map_comp`, `Fcomp`
 `Lid` `Lmono` `Lconv` are `Rel.Lang.listRelator`'s fields, and `concatFold` is the prelude's definition of
-`concat`. The other rows stay in `Rel/Programs/ListFix.lean` while `Cylinder` and `CylinderList` cite them. -/
+`concat`.
+
+Fold on non-empty lists (`Rel/Lang/Laws/Prog.lean`, section "Fold on non-empty lists"): `foldCancel'`, `foldUP'`,
+`foldReflect'`, `foldLax'`, `alNat'`, `toListToNonEmpty`, `toNonEmptyToList`, `toListNonEmpty'`, `fmapNonEmpty`,
+`alConvAl`, `alAlConv`, `alBridge` are laws of the same name; `lplusRelator` is a `Core.Relator` there (its fields are
+`lplusId'` `lplusComp'` `lplusMono'` `lplusConv'`), `nonEmptyLaxF` is `foldLax`; `alSplit'` `upPremise'` were steps
+of the old `foldUP'` proof, now inside `Prog.foldUP`; `alId'` is `rfl`; `juncComp` `inlJunc` `inrJunc` `juncRecipJunc`
+are `Core.Rel.junc_comp` `inl_junc` `inr_junc` `junc_recip`; `prodComp'` `prodCrossR'` are
+`Core.BiRelator.prod.map_comp`; `pairProdMap` is `Rel.Programs.Aop.pairProdMap`. The other rows (`foldrNil`,
+`topNil`, `foldrFusion`, `foldFusion`, `fmapFusion`, `tauEst`, `nilF'`, `catStep'`, `concatNat'`) stay in
+`Rel/Programs/ListFix.lean` while `Cylinder` and `CylinderList` cite them. -/
 
 open Rel Rel.Prog Rel.Prelude
 
@@ -64,5 +74,18 @@ theorem consNat (S : A ⟶ B) : cons ≫ L S = (S × L S) ≫ cons :=
       rel_step [] (foldRCons nil ((S × 𝟙) ≫ cons))
     _ = (𝟙 × L S) ≫ (S × 𝟙) ≫ cons := by rel_step [nil] (typeFunctor S)
     _ = (S × L S) ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 S (L S) 𝟙)
+
+/-- `L⁺(R) toList = toList L(R)`: `L⁺` is `L` read on the arrays. -/
+theorem lplusToList (R : A ⟶ B) : lplus R ≫ toList = toList ≫ L R :=
+  calc lplus R ≫ toList = toList ≫ L R ≫ toNonEmpty ≫ toList := by rel_step [lplus, lplusRelator] rfl
+    _ = toList ≫ L R ≫ dom («at» 0) := by rel_step [] (toNonEmptyToList (A := B))
+    _ = toList ≫ dom («at» 0) ≫ L R := by rel_step [] (fmapNonEmpty R)
+    _ = toList ≫ L R := by rel_step [] (toListNonEmpty (A := A))
+
+/-- Solving `α X = Y` for `X`: `X = α° Y`, `α` being an isomorphism (`alConvAl`). -/
+theorem alSolve {X : A.nonEmpty ⟶ B} {Y : Obj.F A A.nonEmpty ⟶ B} (h : Row.α ≫ X = Y) : X = Row.α° ≫ Y :=
+  calc X = (Row.α° ≫ Row.α) ≫ X := by rel_step [] (alConvAl (A := A))
+    _ = Row.α° ≫ Row.α ≫ X := by rel_step [] rfl
+    _ = Row.α° ≫ Y := by rel_step [] h
 
 end Rel.Programs.ListFix
