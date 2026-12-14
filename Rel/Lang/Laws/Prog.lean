@@ -5,6 +5,7 @@ import Rel.Lang.Laws.FoldUP
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.Absorb
 import Rel.Lang.Laws.Map
+import Rel.Lang.Laws.EstUnion
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -1517,4 +1518,78 @@ end
     rcases h with hR | rfl
     · exact hall c (And.intro hR rfl) hR rfl
     · exact hne rfl
+/-- \`estConcat\`: with \`S\` transitive, a minimum of the lists' minima is a minimum of their concatenation
+    (\`concat = ⦇nil, cat⦈\`, the min \`est(S) = ∋ ⊓ ((S ⊔ 𝟙) / ∋)°\`). -/
+@[rel law] theorem estConcat {S : B ⟶ B} (h : S ≫ S ≤ S) :
+    L (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≤
+      ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) := by
+  have hc : ∀ xss : List (List B.El), (⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ : B.L.L ⟶ B.L) xss xss.flatten := by
+    intro xss
+    obtain ⟨yss, rfl⟩ : ∃ yss, xss = yss.reverse := ⟨xss.reverse, xss.reverse_reverse.symm⟩
+    induction yss with
+    | nil => exact (Rel.Lang.foldDen_empty _ _ _).2 ⟨[], rfl, (), (lamBotElems_iff _ _).2 rfl, (lamBotElems_iff _ _).2 rfl⟩
+    | cons ys yss ih =>
+      simp only [List.reverse_cons, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil]
+      exact (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨_, ih, (catRP_iff _ _ _).2 rfl⟩
+  have hS : ∀ b c, dom (π₁ ≫ S ⊓ π₂) (b, c) (b, c) ↔ S b c := fun b c => by
+    simp [dom, π₁, π₂, flip, Relation.Comp, Core.Rel.graph]
+  rw [← Row.est_cor, Row.est, L, ← Lang.mapDen_eq_listRelator]
+  rintro xss b ⟨ys, hmap, hb⟩
+  obtain ⟨hl, hT⟩ := (Rel.Lang.mapDen_iff _ xss ys).1 hmap
+  obtain ⟨hby, hbmax⟩ := (Rel.Lang.estDen_iff' _ ys b).1 hb
+  refine ⟨xss.flatten, hc xss, (Rel.Lang.estDen_iff' _ _ _).2 ⟨?_, fun c hc' hcb => ?_⟩⟩
+  · obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hby
+    exact List.mem_flatten.2 ⟨xss[t]'(by omega), List.getElem_mem _,
+      ((Rel.Lang.estDen_iff' _ _ _).1 (hT t (by omega) ht)).1⟩
+  · obtain ⟨xs, hxs, hcx⟩ := List.mem_flatten.1 hc'
+    obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem hxs
+    obtain ⟨hm, hmax⟩ := (Rel.Lang.estDen_iff' _ _ _).1 (hT s hs (by omega))
+    have hmy : ys[s]'(by omega) ∈ ys := List.getElem_mem _
+    by_cases hcm : c = ys[s]'(by omega)
+    · exact hcm ▸ hbmax _ hmy (hcm ▸ hcb)
+    · by_cases hmb : ys[s]'(by omega) = b
+      · exact hmb ▸ hmax c hcx hcm
+      · exact (hS _ _).2 (h _ _ ⟨_, (hS _ _).1 (hbmax _ hmy hmb), (hS _ _).1 (hmax c hcx hcm)⟩)
+
+/-- AOP Lemma 7.13 at \`F(A, X) = A × X\` (B&dM p.126 \`cp ≜ Λ(𝟙 × ∋)\`): with \`R\` monotone for \`cons\`, the minimum under
+    a new head is beaten by the minimum of the candidates, each with that head in front. -/
+@[rel law] theorem cons713 {R : B.L ⟶ B.L} (h : prod (𝟙 : B ⟶ B) R ≤ cons ≫ R ≫ cons°) :
+    prod (𝟙 : B ⟶ B) (∋ ⊓ ((R ⊔ 𝟙) / ∋)° : B.L.L ⟶ B.L) ≫ cons ≤
+      Λ (prod (𝟙 : B ⟶ B) (∋ : B.L.L ⟶ B.L)) ≫ elems ≫ L cons ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)° : B.L.L ⟶ B.L) := by
+  have hR : ∀ m x, dom (π₁ ≫ R ⊓ π₂) (m, x) (m, x) ↔ R m x := fun m x => by
+    simp [dom, π₁, π₂, flip, Relation.Comp, Core.Rel.graph]
+  have hmo : ∀ (a : B.El) (m x : List B.El), R m x → R (a :: m) (a :: x) := fun a m x hx => by
+    obtain ⟨_, h1, _, hr, he⟩ := h (a, m) (a, x) (by simp [prod, Core.Rel.rprodMap, Relation.Comp, hx])
+    simp only [flip, cons, Core.Rel.graph] at h1 he
+    subst h1 he
+    exact hr
+  rw [← Row.est_cor, Row.est, L, ← Lang.mapDen_eq_listRelator, ← Relation.comp_assoc]
+  simp only [Λ_elems]
+  rintro ⟨a, xss⟩ c ⟨⟨a', m⟩, hp, hc⟩
+  simp only [prod, Core.Rel.rprodMap, cons, Core.Rel.graph, Relation.Comp] at hp hc
+  obtain ⟨rfl, hm⟩ := hp
+  subst hc
+  have hT : ∀ p : B.El × List B.El, prod (𝟙 : B ⟶ B) (∋ : B.L.L ⟶ B.L) (a, xss) p ↔ p.1 = a ∧ p.2 ∈ xss := fun p => by
+    simp [prod, Core.Rel.rprodMap, «∋», Lang.memDen, Lang.listMem, eq_comm]
+  obtain ⟨ys, hys⟩ := Rel.Lang.lamDen_total (prod (𝟙 : B ⟶ B) (∋ : B.L.L ⟶ B.L)) (a, xss) (xss.map (a, ·))
+    (fun p hp => List.mem_map.2 ⟨p.2, ((hT p).1 hp).2, Prod.ext ((hT p).1 hp).1.symm rfl⟩)
+    fun p q hp hq e => by
+      obtain ⟨b, x⟩ := p
+      obtain ⟨c, y⟩ := q
+      obtain ⟨h1, -⟩ := (hT _).1 hp
+      obtain ⟨h2, -⟩ := (hT _).1 hq
+      dsimp only at h1 h2
+      subst h1 h2
+      simp only [Obj.key] at e
+      rw [Obj.key_inj _ x y (List.append_cancel_left e)]
+  have hmem : ∀ p, p ∈ ys ↔ p.1 = a ∧ p.2 ∈ xss := fun p => (((Rel.Lang.lamDen_iff _ _ _).1 hys).2 p).trans (hT p)
+  obtain ⟨hmx, hmax⟩ := (Rel.Lang.estDen_iff' _ _ _).1 hm
+  refine ⟨ys, hys, ys.map fun p => p.1 :: p.2, (Rel.Lang.mapDen_iff _ _ _).2 ⟨by simp, fun t ht ht' => by
+    simp [cons, Core.Rel.graph]⟩, (Rel.Lang.estDen_iff' _ _ _).2 ⟨List.mem_map.2 ⟨(a, m), (hmem _).2 ⟨rfl, hmx⟩, rfl⟩, ?_⟩⟩
+  intro d hd hne
+  obtain ⟨⟨a', x⟩, hp, rfl⟩ := List.mem_map.1 hd
+  obtain ⟨ha', hx⟩ := (hmem _).1 hp
+  dsimp only at ha' hx
+  subst a'
+  exact (hR _ _).2 (hmo a m x ((hR _ _).1 (hmax x hx fun e => hne (e ▸ rfl))))
 end Rel.Prog
