@@ -40,10 +40,15 @@ structure Parts where
   /-- the universe parameters (`uniPos`) of the definition being read -/
   ups : List Lean.Expr := []
 
-/-- The universes and elements among the own declarations `own`, read off their types. -/
+/-- The universes and elements among the own declarations `own` and the imported `rel_module` declarations they use
+    (an opened program's `X.U`), read off their types. -/
 def parts (own : List Name) : MetaM Parts := do
+  let env ← getEnv
   let mut ps : Parts := { own }
-  for c in own do
+  let used ← own.flatMapM fun c => return ((← getConstInfo c).getUsedConstantsAsSet.toList)
+  let imported := used.eraseDups.filter fun c => !own.contains c &&
+    (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains
+  for c in own ++ imported do
     let .defnInfo i ← getConstInfo c | continue
     match i.type.consumeMData.getAppFnArgs with
     | (``Rel.Prog.Hom, #[a, b]) =>

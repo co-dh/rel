@@ -25,4 +25,7 @@ def fibIso : (I ⟶ A × B) ≃o (I.El → (A ⟶ B)) where
 /-- A family application is monotone in its fibres. -/
 @[rel law] theorem famMono {G H : I.El → (A ⟶ B)} (h : G ≤ H) : fam G ≤ fam H := fibIso.symm.monotone h
 
+/-- A family application of a meet of fibres is the meet of the families. -/
+@[rel law] theorem famInf (G H : I.El → (A ⟶ B)) : fam (G ⊓ H) = fam G ⊓ fam H := fibIso.symm.map_inf G H
+
 end Rel.Prog

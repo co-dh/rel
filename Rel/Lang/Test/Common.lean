@@ -1,4 +1,4 @@
-import Rel.Programs.Blocks
+import Rel.Programs.Prelude
 import Rel.Programs.SudokuAC
 
 namespace Rel.Lang.Test

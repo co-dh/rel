@@ -1,24 +1,33 @@
-import Rel.Lang.Test.Common
+import Rel.Lang.Laws.Fam
+import Rel.Programs.Blocks
 
-namespace Rel.Lang.Test
+rel_module
 
-open Tab Rel.Lang Rel.Alg Rel
+/-! A family of two indices, `mem` at `St` and `ζ ≫ mem` at `N` (the `k`-th state's pairs), runs at `St×N`: the fibre
+    at `(s,k)` is `s ∩ ζ(k)`. Against the same meet written by hand (`kMeet`), and at `(s₀,0)`, `(s₀,1)` (`z₀`, `z₁`). -/
 
-open Rel.Programs.prelude Programs.blocks in
-/-- A body given families of two indices, `∋` at `St` and `ζ∋` at `N` (the `k`-th state's pairs), runs at
-    `St×N`: the fibre at `(s,k)` is `s ∩ ζ(k)`. Against the same meet written by hand, and at `(s₀,0)`, `(s₀,1)`. -/
-rel_program twoIdx where
-    k(S : X ⟶ X, T : X ⟶ X) : X ⟶ X ≜ S ∩ T
-    test (Q×𝟙(N))k(∋(St),ζ∋) = (Q×𝟙(N))⟨π₁∋,π₂ζ∋⟩cor(𝟙)π₁
-    print (s₀×{(0,0)})k(∋(St),ζ∋)
-    print (s₀×{(1,1)})k(∋(St),ζ∋)
+namespace Rel.Programs.twoIdx
+open Rel Rel.Prog Rel.Prelude Rel.Programs.blocks
 
--- `ζ(0) = S₀`; `ζ(1)` is `S₀` with `C` moved to the table. `∋(St)` fixes the first argument's source: a bare `∋` is
--- still open when the call numbers its indices (`idxClass`), and `defEq` would unify it with `ζ∋`'s index `N`
-#guard twoIdx.prints == [
-  "s₀ × {(0, 0)} k(∋(St), ζ ∋) = {(({(A, A),(B, B),(C, A)}, 0), (A, A)), (({(A, A),(B, B),(C, A)}, 0), (B, B)), " ++
-    "(({(A, A),(B, B),(C, A)}, 0), (C, A))}",
-  "s₀ × {(1, 1)} k(∋(St), ζ ∋) = {(({(A, A),(B, B),(C, A)}, 1), (A, A)), (({(A, A),(B, B),(C, A)}, 1), (B, B))}"]
+def k (S T : X ⟶ X) : X ⟶ X := S ⊓ T
+def z₀ : St ⟶ X × X := ⟨s₀, s₀ ≫ ⊤ ≫ N.U ≫ {(0,0)}⟩ ≫ k⟪π₁ ≫ mem, π₂ ≫ ζ ≫ mem⟫
+def z₁ : St ⟶ X × X := ⟨s₀, s₀ ≫ ⊤ ≫ N.U ≫ {(1,1)}⟩ ≫ k⟪π₁ ≫ mem, π₂ ≫ ζ ≫ mem⟫
 
+/--
+warning: #rel_compile: no `Rel.Programs.twoIdx.z₀.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen]
+---
+warning: #rel_compile: no `Rel.Programs.twoIdx.z₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen] -/
+#guard_msgs in
+#rel_compile prog
 
-end Rel.Lang.Test
+/-- The family of a meet is the meet of the families. -/
+theorem kMeet : k⟪π₁ ≫ mem, π₂ ≫ ζ ≫ mem⟫ = (π₁ ≫ mem) ⊓ (π₂ ≫ ζ ≫ mem) :=
+  calc k⟪π₁ ≫ mem, π₂ ≫ ζ ≫ mem⟫ = fam (fib (π₁ ≫ mem) ⊓ fib (π₂ ≫ ζ ≫ mem)) := by rel_step [k] rfl
+    _ = fam (fib (π₁ ≫ mem)) ⊓ fam (fib (π₂ ≫ ζ ≫ mem)) := by rel_step [] (famInf _ _)
+    _ = (π₁ ≫ mem) ⊓ (π₂ ≫ ζ ≫ mem) := by rel_step [] rfl
+
+-- `ζ(0) = S₀`; `ζ(1)` is `S₀` with `C` moved to the table, so `s₀ ∩ ζ(1)` lacks `(C,A)`
+#guard (prog.z₀.map Tab.toList).toOption.map (·.map (·.2)) == some [(0, 0), (1, 1), (2, 0)]
+#guard (prog.z₁.map Tab.toList).toOption.map (·.map (·.2)) == some [(0, 0), (1, 1)]
+
+end Rel.Programs.twoIdx
