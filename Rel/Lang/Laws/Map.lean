@@ -89,4 +89,54 @@ theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l 
   obtain ⟨j, hj⟩ := hU i
   exact ⟨j, (hj.trans hb).symm, ((hj.trans (hT i i' (ha.trans ha'.symm))).trans hb').symm⟩
 
+theorem mapDen_snoc {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (x : A.El) (zs : List B.El) :
+    mapDen T (xs ++ [x]) zs ↔ ∃ ws y, zs = ws ++ [y] ∧ mapDen T xs ws ∧ T x y := by
+  rw [mapDen_iff]
+  constructor
+  · rintro ⟨hl, hT⟩
+    obtain ⟨ws, y, hz⟩ := (List.eq_nil_or_concat zs).resolve_left (by rintro rfl; simp at hl)
+    rw [List.concat_eq_append] at hz; subst hz
+    simp only [List.length_append, List.length_singleton] at hl
+    refine ⟨ws, y, rfl, (mapDen_iff _ _ _).2 ⟨by omega, fun t ht ht' => ?_⟩, ?_⟩
+    · have := hT t (by simp; omega) (by simp; omega)
+      rwa [List.getElem_append_left ht, List.getElem_append_left ht'] at this
+    · have := hT xs.length (by simp) (by simp; omega)
+      simpa [List.getElem_append_right, show ws.length = xs.length by omega] using this
+  · rintro ⟨ws, y, rfl, hw, hy⟩
+    obtain ⟨hl, hT⟩ := (mapDen_iff _ _ _).1 hw
+    refine ⟨by simp [hl], fun t ht ht' => ?_⟩
+    by_cases h : t < xs.length
+    · simpa [List.getElem_append_left (show t < ws.length by omega), List.getElem_append_left h] using hT t h (by omega)
+    · obtain rfl : t = xs.length := by simp at ht; omega
+      simpa [hl] using hy
+
+/-- Type functor fusion (2.14) on lists: `F(T) ⦇Te,TS⦈ = ⦇Te, ⟨π₁, π₂ T⟩ TS⦈`. -/
+theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te : _root_.Rel (Obj.El V) (Obj.El V))
+    (TS : _root_.Rel (Obj.El (.prod V B)) (Obj.El V)) :
+    mapDen T ≫ foldDen Te TS = foldDen Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS) := by
+  refine Core.Rel.ext fun xs w => ?_
+  induction h : xs.length generalizing xs w with
+  | zero =>
+    obtain rfl := List.length_eq_zero_iff.1 h
+    rw [foldDen_empty]
+    constructor
+    · rintro ⟨ys, h, hf⟩
+      obtain ⟨hl, -⟩ := (mapDen_iff _ _ _).1 h
+      obtain rfl := List.length_eq_zero_iff.1 hl
+      exact (foldDen_empty _ _ _).1 hf
+    · intro h; exact ⟨[], (mapDen_iff _ _ _).2 ⟨rfl, fun t ht => absurd ht (by simp)⟩, (foldDen_empty _ _ _).2 h⟩
+  | succ n ih =>
+    obtain ⟨xs, x, rfl⟩ := List.eq_nil_or_concat xs |>.resolve_left (by rintro rfl; simp at h)
+    rw [List.concat_eq_append] at *
+    have ih := fun w => ih xs w (by simpa using h)
+    rw [foldDen_snoc]
+    constructor
+    · rintro ⟨ys', h, hf⟩
+      obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc _ _ _ _).1 h
+      obtain ⟨u, hu, hs⟩ := (foldDen_snoc _ _ _ _ _).1 hf
+      exact ⟨u, (ih u).1 ⟨ws, hw, hu⟩, (u, y), ⟨⟨u, rfl, rfl⟩, ⟨x, rfl, hy⟩⟩, hs⟩
+    · rintro ⟨u, hu, ⟨a, y⟩, ⟨⟨c, rfl, rfl⟩, ⟨c', rfl, hy⟩⟩, hs⟩
+      obtain ⟨ws, hw, hu'⟩ := (ih _).2 hu
+      exact ⟨ws ++ [y], (mapDen_snoc _ _ _ _).2 ⟨ws, y, rfl, hw, hy⟩, (foldDen_snoc _ _ _ _ _).2 ⟨_, hu', hs⟩⟩
+
 end Rel.Lang

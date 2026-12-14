@@ -4,6 +4,7 @@ import Rel.Lang.Laws.Power
 import Rel.Lang.Laws.FoldUP
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.Absorb
+import Rel.Lang.Laws.Map
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -996,6 +997,44 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
     obtain ⟨v', hf, hS'⟩ := hS (v, x) w ⟨(c, x), ⟨hSv, rfl⟩, hg⟩
     exact ⟨v', (Rel.Lang.foldDen_snoc _ _ _ x v').2 ⟨v, hv, hf⟩, hS'⟩
 
+/-- Fusion of the right fold, the equality (AOP §3.2): `⦇e, f⦈ʳ T = ⦇e', g⦈ʳ` when `e T = e'` and `f T = (𝟙 × T) g`. -/
+@[rel law] theorem foldrFusion {C : Obj} {e : Obj.one ⟶ B} {f : A × B ⟶ B} {e' : Obj.one ⟶ C} {g : A × C ⟶ C}
+    {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (𝟙 × T) ≫ g) : ⦇e, f⦈ʳ ≫ T = ⦇e', g⦈ʳ := by
+  obtain ⟨h1, h2⟩ := (foldrUP e f _).1 rfl
+  have hp : ∀ X : A.L ⟶ B, (𝟙 × X) ≫ (𝟙 × T) ≫ g = (𝟙 × (X ≫ T)) ≫ g := fun X => by
+    rw [← Relation.comp_assoc]
+    simp only [prod, Core.BiRelator.prod.map_comp, Relation.comp_eq]
+  refine (foldrUP e' g _).2 ⟨?_, ?_⟩
+  · rw [← Relation.comp_assoc, h1, he]
+  · rw [← Relation.comp_assoc, h2, Relation.comp_assoc, hS, hp]
+
+/-- Fusion of the left fold, the equality (AOP (6.4)): `⦇e, f⦈ T = ⦇e', g⦈` when `e T = e'` and `f T = (T × 𝟙) g`;
+    `foldLFusion` gives `≥`, the induction on the last element `≤`. -/
+@[rel law] theorem foldFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
+    {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (T × 𝟙) ≫ g) : ⦇e, f⦈ ≫ T = ⦇e', g⦈ := by
+  refine le_antisymm ?_ (foldLFusion he.ge hS.ge)
+  intro xs w hx
+  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
+  obtain ⟨v, h, hT⟩ := hx
+  induction ys generalizing v w with
+  | nil =>
+    obtain ⟨_, -, u, -, hu⟩ := (Rel.Lang.foldDen_empty _ _ v).1 h
+    have h' : e' u w := (Iff.of_eq (congrFun (congrFun he u) w)).1 ⟨v, hu, hT⟩
+    exact (Rel.Lang.foldDen_empty _ _ w).2 ⟨w, rfl, u, h', h'⟩
+  | cons x ys ih =>
+    rw [List.reverse_cons] at h ⊢
+    obtain ⟨c, hc, hf⟩ := (Rel.Lang.foldDen_snoc _ _ _ x v).1 h
+    obtain ⟨⟨c', x'⟩, ⟨hc', rfl⟩, hg⟩ := (Iff.of_eq (congrFun (congrFun hS (c, x)) w)).1 ⟨v, hf, hT⟩
+    exact (Rel.Lang.foldDen_snoc _ _ _ x w).2 ⟨c', ih c' c hc hc', hg⟩
+
+/-- Type functor fusion (AOP (2.14)) on the left fold: `L(f) ⦇e, S⦈ = ⦇e, (𝟙 × f) S⦈`. -/
+@[rel law] theorem fmapFusion {C : Obj} (f : A ⟶ B) (e : Obj.one ⟶ C) (S : C × B ⟶ C) :
+    L f ≫ ⦇e, S⦈ = ⦇e, (𝟙 × f) ≫ S⦈ := by
+  rw [L, foldL, foldL, ← Lang.mapDen_eq_listRelator, Lang.mapDen_foldDen]
+  congr 2
+  funext p q
+  simp [prod, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp, eq_comm]
+
 /-- Freyd.Alg.relCata_cancel (02-categories.typ:42) at the list `[nil, snoc]`: `⦇e, f⦈` satisfies its own defining
     equation, read through the converses of the constructors. -/
 @[rel law] theorem foldLCancel (e : Obj.one ⟶ B) (f : B × A ⟶ B) :
@@ -1105,6 +1144,17 @@ open scoped Computability in
   · rintro ⟨b, hb, rfl⟩
     exact List.Forall₂.cons hb List.Forall₂.nil
 
+/-- A singleton list of a singleton is its own extreme: `τ elems ⊑ τ elems τ elems est(Q)`, `est(Q) = ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°`. -/
+@[rel law] theorem tauEstPt (Q : A.L ⟶ A.L) :
+    Λ 𝟙 ≫ elems ≤ (Λ 𝟙 ≫ elems) ≫ (Λ 𝟙 ≫ elems) ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by
+  simp only [Λ_elems]
+  intro x ys h
+  simp only [Relation.Comp, Lang.lamDen_id_iff, exists_eq_left] at h ⊢
+  subst h
+  simp only [Core.Rel.rdiv_apply, «∋», flip, Lang.memDen, Lang.listMem, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply,
+    sup_Prop_eq]
+  exact ⟨[[x]], (Lang.lamDen_id_iff (A := A.L) [x] [[x]]).2 rfl, by simp, by simp⟩
+
 /-- `at(i)` is lax natural: `L(S) at(i) ⊑ at(i) S`, an equality only where `S` is entire on the other members. -/
 @[rel law] theorem atLax (i : Nat) (S : A ⟶ B) : L S ≫ «at» i ≤ «at» i ≫ S := by
   rintro xs b ⟨ys, h, hb⟩
@@ -1138,13 +1188,61 @@ theorem tailRP_iff {C : Obj} (xs ys : List C.El) :
   | cons _ h => exact h
 
 /-- `Λ(⊥) elems` is the empty list. -/
-theorem lamBotElems_iff {C : Obj} (u : Obj.one.El) (ys : List C.El) : (Λ (⊥ : Obj.one ⟶ C) ≫ elems) u ys ↔ ys = [] := by
+theorem lamBotElems_iff {X C : Obj} (u : X.El) (ys : List C.El) : (Λ (⊥ : X ⟶ C) ≫ elems) u ys ↔ ys = [] := by
   simp only [Λ_elems, Rel.Lang.lamDen_iff]
   constructor
   · rintro ⟨-, h⟩
     exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
   · rintro rfl
     exact ⟨List.Pairwise.nil, fun b => by simp⟩
+
+/-- The right fold of the empty list is its seed: `nil ⦇e, f⦈ʳ = ⊤ e`, `nil` from any source. -/
+@[rel law] theorem foldrNil {X : Obj} (e : Obj.one ⟶ B) (f : A × B ⟶ B) :
+    (Λ (⊥ : X ⟶ A) ≫ elems) ≫ ⦇e, f⦈ʳ = ⊤ ≫ e := by
+  funext u b
+  apply propext
+  constructor
+  · rintro ⟨ys, hy, h⟩
+    rw [lamBotElems_iff] at hy
+    subst hy
+    exact ⟨(), trivial, (foldR_iff e f [] b).1 h⟩
+  · rintro ⟨⟨⟩, -, h⟩
+    exact ⟨[], (lamBotElems_iff u []).2 rfl, (foldR_iff e f [] b).2 h⟩
+
+/-- `nil` from `1` after `⊤` is `nil` from any source: `⊤ nil = nil`. -/
+@[rel law] theorem topNil {X : Obj} : (⊤ : X ⟶ Obj.one) ≫ Λ (⊥ : Obj.one ⟶ A) ≫ elems = Λ (⊥ : X ⟶ A) ≫ elems := by
+  funext u ys
+  apply propext
+  rw [lamBotElems_iff]
+  constructor
+  · rintro ⟨_, -, h⟩
+    exact (lamBotElems_iff _ _).1 h
+  · rintro rfl
+    exact ⟨(), trivial, (lamBotElems_iff _ _).2 rfl⟩
+
+/-- `nil` is natural: `nil L(R) = nil`. -/
+@[rel law] theorem nilNat {X : Obj} (R : A ⟶ B) : (Λ (⊥ : X ⟶ A) ≫ elems) ≫ L R = Λ (⊥ : X ⟶ B) ≫ elems := by
+  funext u ys
+  apply propext
+  rw [lamBotElems_iff]
+  constructor
+  · rintro ⟨xs, hx, h⟩
+    rw [lamBotElems_iff] at hx
+    subst hx
+    simpa only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2, List.forall₂_nil_left_iff] using h
+  · rintro rfl
+    exact ⟨[], (lamBotElems_iff _ _).2 rfl, by simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2]; exact .nil⟩
+
+/-- `concat` is natural: `⦇nil, cat⦈ L(R) = L(L(R)) ⦇nil, cat⦈`, by `foldFusion` (premises `nilNat`, `catNat`) and
+    `fmapFusion`. -/
+@[rel law] theorem concatNat (R : A ⟶ B) :
+    ⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ L R = L (L R) ≫ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ := by
+  have hS : ⦇𝟙, cons⦈ʳₚ ≫ L R = (L R × 𝟙) ≫ (𝟙 × L R) ≫ ⦇𝟙, cons⦈ʳₚ := by
+    rw [← catNat, ← Relation.comp_assoc]
+    congr 1
+    funext p q
+    simp [prod, Core.Rel.rprodMap, Relation.Comp]
+  rw [foldFusion (nilNat R) hS, fmapFusion]
 
 /-- `L` is the type functor of the right fold (AOP §5.5): `L(S) = ⦇nil, (S × 𝟙) cons⦈ʳ`. -/
 @[rel law] theorem typeFunctor (S : A ⟶ B) : L S = ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ := by
