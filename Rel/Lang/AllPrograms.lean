@@ -84,7 +84,6 @@ import Rel.Lang.Test.TakeDrop
 import Rel.Programs.AllBy
 import Rel.Programs.AnyPull
 import Rel.Programs.Aop.A10_2_Detab
-import Rel.Programs.Aop.A2_6
 import Rel.Programs.Aop.A4_6
 import Rel.Programs.Aop.A5_2
 import Rel.Programs.Aop.A5_3

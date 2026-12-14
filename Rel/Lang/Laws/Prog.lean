@@ -214,7 +214,8 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
 
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
     `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
-    same body, associated the other way). -/
+    same body, associated the other way); freyd's `powerRel_mono`, `powerRel_id`, `powerRel_comp` (05-datatypes.typ:339,
+    341, 353) are `map_mono`, `map_id`, `map_comp`. -/
 @[rel law] def powerRelator : Core.Relator Obj.El where
   F A := A.P
   map S := (elems ≫ «∋» ≫ S) / (elems ≫ «∋») ⊓ ((elems ≫ «∋» ≫ S°) / (elems ≫ «∋»))°
@@ -573,6 +574,22 @@ theorem foldNP_iff {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) (n : Na
     induction n using Nat.rec generalizing b with
     | zero => rw [← h0 h () p b, Iff.of_eq (congrFun (congrFun h1 ((), p)) b), foldNP_iff]; simp
     | succ m ih => rw [← hs h m p b, Iff.of_eq (congrFun (congrFun h2 (m, p)) b), hd, foldNP_iff]; simp [ih]
+
+/-- **The cancellation law of `⦇e, S⦈` on `ℕ`** (B&dM §2.6, at `α = [0, succ]`): the fold after a constructor is
+    the algebra after the fold, `[0, succ] ≫ ⦇e, S⦈ = [e, ⦇e, S⦈ ≫ S]`, read off `natDen_iff` on each summand. -/
+@[rel law] theorem foldNCancel (e : Obj.one ⟶ B) (S : B ⟶ B) :
+    [({((), 0)} : Obj.one ⟶ Obj.nat), succ 𝟙] ≫ ⦇e, S⦈ = [e, ⦇e, S⦈ ≫ S] := by
+  have hn : ∀ n b, ⦇e, S⦈ n b ↔ (n = 0 ∧ e () b) ∨ ∃ m, n = m + 1 ∧ ∃ c, ⦇e, S⦈ m c ∧ S c b := fun n b =>
+    (Rel.Lang.natDen_iff _ n b).trans (or_congr (and_congr_right fun _ => Rel.Lang.junc_inl) (exists_congr fun _ =>
+      and_congr_right fun _ => exists_congr fun _ => and_congr_right fun _ => Rel.Lang.junc_inr))
+  funext s b
+  apply propext
+  rcases s with u | m
+  · simp [junc, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Relation.Comp, Singleton.singleton, lit, Core.Rel.graph,
+      flip, hn 0]
+    exact ⟨fun h => ⟨(), h⟩, fun h => h.elim fun _ h => h⟩
+  · simp [junc, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Relation.Comp, succ, Rel.Lang.succOn, Core.Rel.graph,
+      flip, hn (m + 1)]
 
 /-- **`hyloL`'s universal property**: where `c ∋ᶠ` is well-founded, `hyloL c h` is the one `X = c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h`;
     the step is `hyloStep` at `F(X) = 1 + A × X` (`foldrF`), so it is `hyloUP`. -/
