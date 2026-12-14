@@ -590,6 +590,15 @@ attribute [rel law] Core.Rel.comp_union
   le_antisymm (le_inf (Core.Rel.comp_mono le_rfl inf_le_left) (Core.Rel.comp_mono le_rfl inf_le_right))
     (by rintro _ _ ⟨⟨b, hb, hr⟩, ⟨b', hb', ht⟩⟩; exact ⟨b, hb, hr, (hs b' b ⟨_, hb', hb⟩) ▸ ht⟩)
 
+/-- `𝟙` is entire. -/
+@[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
+
+/-- An entire `R` reaches every point, so `R ⊤ S = ⊤ S` (Freyd §2.1, `1 ⊑ RR°` composed with `⊤`); stated with the
+    tail `S` because a calc step compares right-associated composites. -/
+@[rel law] theorem compTopEntire {R : A ⟶ B} (h : dom R = 𝟙) (S : C ⟶ D) : R ≫ (⊤ : B ⟶ C) ≫ S = ⊤ ≫ S :=
+  le_antisymm (fun a d ⟨b, _, c, _, hs⟩ => ⟨c, trivial, hs⟩) fun a d ⟨c, _, hs⟩ => by
+    obtain ⟨b, hb, -⟩ := idLeOfEntire h a a rfl; exact ⟨b, hb, c, trivial, hs⟩
+
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
@@ -612,6 +621,14 @@ variable {C D E : Obj}
   refine Core.Rel.ext fun a b => Iff.intro ?_ ?_
   · rintro ⟨p, ⟨hr, h⟩, e⟩; exact ⟨a, ⟨rfl, p.1, hr, hr⟩, e ▸ h⟩
   · rintro ⟨_, ⟨e, c, hc, -⟩, h⟩; exact ⟨(c, b), ⟨hc, e ▸ h⟩, rfl⟩
+
+/-- The product of entire relations is entire. -/
+@[rel law] theorem prodEntire {R : A ⟶ B} {S : C ⟶ D} (hR : dom R = 𝟙) (hS : dom S = 𝟙) : dom (R × S) = 𝟙 := by
+  refine le_antisymm inf_le_left (le_inf le_rfl ?_)
+  rintro ⟨a, c⟩ _ rfl
+  obtain ⟨b, hb, -⟩ := idLeOfEntire hR a a rfl
+  obtain ⟨d, hd, -⟩ := idLeOfEntire hS c c rfl
+  exact ⟨(b, d), ⟨hb, hd⟩, hb, hd⟩
 
 /-- `π₁` is lax natural for `×`: `(R × S) π₁ ≤ π₁ R`, an equality when `S` is entire. -/
 @[rel law] theorem prodCompFst (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₁ ≤ π₁ ≫ R := by

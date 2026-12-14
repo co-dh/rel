@@ -11,6 +11,7 @@ Not ported:
 - filter_alg_comm (07-optimisation.typ:538): a list induction (`Rel.Lang.filtSubseq_fix`); a point-free proof needs
   fusion of `L(p)` into the subsequence fold, which Laws/Prog does not have.
 - filter_alg (539): `foldrUP` at filter_alg_comm, so it waits on that row.
+- the definition `subseqC ≜ ⦇nil, cons ⊔ π₂⦈ʳ`: only filter_alg_comm and filter_alg used it.
 - filter_cata_le (1000), filter_entire (1014), filter_eq_cata (880), filter_simple (1015), filter_step (955): host
   types List/Nat/Decidable, and `filter` needs `R = length ≤ length°`, which has no universe at `[α]`.
 - filter_mono_cons (946), id_le_pi2_lenLE_cons (919): a Lean function `fun q => q.2` and the length preorder. -/

@@ -11,8 +11,6 @@ rel_module
 Not ported:
 - mss_step_plus (07-optimisation.typ:737): `estMap` of A7_1.
 - cons_comp_sum (732): the `cons` half of `foldrUP` at `h = ⦇e, P⦈ʳ`, the fold's defining equation.
-- prefAlg_comp_sum (748): needs the laws `f ⊤ = ⊤` for an entire `f` and `dom(𝟙 × X) = 𝟙`, not in Laws/Prog yet;
-  its proof is `Rel.Lang.prefAlgCompSum_core` (Laws/AopA7_7_MSS, deleted with this port).
 - mss_shape (699), mss_greedy (833), mss_prefix_sum (756), mss_eq_scan (682), scan_pair_comm (840): proved by
   Rel/Programs/Mss.lean (`mss.proof.*`, `mss.toScan`).
 - mss_mono_fork (794): its step (composition distributes over `⊔`) is inside `mssMono`. -/
@@ -41,5 +39,18 @@ theorem mssStep (e : Obj.one ⟶ B) (S : D × B ⟶ B) (Q : B ⟶ B) (hs : e° �
     _ = [Λ e ≫ elems ≫ est Q, Λ S ≫ elems ≫ est Q] := by
         rel_step [junc] (Core.Rel.junc_comp (Λ e) (Λ S) (elems ≫ est Q))
     _ = [e, Λ S ≫ elems ≫ est Q] := by rel_step [] (estMap e Q hs)
+
+/-- Freyd.Alg.RelSet.MSS.prefAlg_comp_sum (07-optimisation.typ:748): an entire `X` with `nil X = e` and
+`cons X = (𝟙 × X) P` turns the prefix algebra `[nil, ⊤nil ⊔ cons]` into `[e, (𝟙 × X)(⊤e ⊔ P)]`. -/
+theorem prefAlgCompSum (X : D.L ⟶ B) (e : Obj.one ⟶ B) (P : D × B ⟶ B) (h1 : nil (A := Obj.one) ≫ X = e)
+    (h2 : cons ≫ X = ((𝟙 : D ⟶ D) × X) ≫ P) (h3 : dom X = 𝟙) : [nil (A := Obj.one), ⊤ ≫ nil (A := Obj.one) ⊔ cons] ≫ X = [e, ((𝟙 : D ⟶ D) × X) ≫ (⊤ ≫ e ⊔ P)] :=
+  calc [nil (A := Obj.one), ⊤ ≫ nil (A := Obj.one) ⊔ cons] ≫ X = [nil (A := Obj.one) ≫ X, (⊤ ≫ nil (A := Obj.one) ⊔ cons) ≫ X] := by
+        rel_step [junc] (Core.Rel.junc_comp (nil (A := Obj.one)) (⊤ ≫ nil (A := Obj.one) ⊔ cons) X)
+    _ = [nil (A := Obj.one) ≫ X, ⊤ ≫ nil (A := Obj.one) ≫ X ⊔ cons ≫ X] := by rel_step [] (Core.Rel.union_comp (⊤ ≫ nil (A := Obj.one)) cons X)
+    _ = [e, ⊤ ≫ e ⊔ cons ≫ X] := by rel_step [] h1
+    _ = [e, ⊤ ≫ e ⊔ (𝟙 × X) ≫ P] := by rel_step [] h2
+    _ = [e, (𝟙 × X) ≫ ⊤ ≫ e ⊔ (𝟙 × X) ≫ P] := by
+        rel_step [] (compTopEntire (prodEntire (domId (A := D)) h3) e)
+    _ = [e, (𝟙 × X) ≫ (⊤ ≫ e ⊔ P)] := by rel_step [] (Core.Rel.comp_union (𝟙 × X) (⊤ ≫ e) P)
 
 end Rel.Programs.Aop
