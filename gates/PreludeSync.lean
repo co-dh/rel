@@ -23,8 +23,7 @@ def allow : List (String × Name × String) := [
   ("+", ``Rel.Prelude.add, "renamed: + is Mathlib's sup on A ⟶ B"),
   ("⇒", ``himp, "Mathlib's Heyting implication R ⇨ S on A ⟶ B"),
   ("⊕", ``Rel.Prelude.«term_⊕_», "notation for the sum of relations, in Rel.Lang.Laws.Prog"),
-  ("mid", ``Rel.Prelude.In, "renamed In (owner's name in Lean.lean); same body ⟨R°, R⟩"),
-  ("star", ``KStar.kstar, "Mathlib's Kleene star R∗ of the endo-relations")]
+  ("mid", ``Rel.Prelude.In, "renamed In (owner's name in Lean.lean); same body ⟨R°, R⟩")]
 
 #eval show CoreM Unit from do
   let env ← getEnv

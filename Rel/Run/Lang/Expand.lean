@@ -57,7 +57,7 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
   { d with apply := fun p as => do
       let reword (e : Err) : M Arg :=
         throw (if e.pos == p then e else ⟨p, e.msg.map (s!"in `{c}` (its line {e.pos.line}): " ++ ·)⟩)
-      let row := prims.find? (·.prelude == some c)
+      let row := prims.find? (·.isDef c)
       -- given a family, a row whose meaning commutes with keying (`keyLift`) runs once on the keyed families, as
       -- any row applied to one does
       match row, as.find? Arg.isFam with

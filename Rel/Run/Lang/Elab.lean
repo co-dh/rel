@@ -2133,7 +2133,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       -- `asc` is the prelude's definition; at `sym` its set goes through the ranks as the row's did (`.ranked`)
       match env.res n, r with
       | .ext e, .rel q s t =>
-        if m.isNone && some e.const == ascRow.prelude then pure (.rel (.ranked q (← symRank env p)) s t) else pure r
+        if m.isNone && ascRow.isDef e.const then pure (.rel (.ranked q (← symRank env p)) s t) else pure r
       | _, r => pure r
     | none => throw ⟨p, s!"unknown name '{n}'"⟩
   -- `R n S`: the definition declared `_n_`, given `R` and `S` (§c)
@@ -2154,7 +2154,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     -- `G ≜ X∋`, the values of each key (a lifted `Λ` of `front`'s definition would need `[x]`'s universe, which it
     -- has none); a closed `Q` takes the closed row below. `front`, `est` are the prelude's, found by their rows' constants.
     let named (r : Prim) := match b with
-      | .app _ n [_] => match env.res n with | .ext e => some e.const == r.prelude | _ => false
+      | .app _ n [_] => match env.res n with | .ext e => r.isDef e.const | _ => false
       | _ => false
     let front := named frontRow
     let est := named estRow
@@ -3103,7 +3103,7 @@ def paramOf (why : String) : Except Err Cor → Except Err ((B : Obj) × Tm (.pr
 partial def Tm.cmpRows {A B : Obj} (r : Tm A B) : Tm A B :=
   match r with
   | .comp (.pair (@Tm.arg _ _ C D (.prim d) U) (.top _)) (.comp (.call _ n _ _ _) .outr) =>
-    match A, (cmpOps.find? fun (o, _) => (cmpRow o).prelude == some n) with
+    match A, (cmpOps.find? fun (o, _) => (cmpRow o).isDef n) with
     -- at f32/f64 this is the IEEE row, as a number object's `<` is today: whether it is `Obj.lt` there is open (Q2),
     -- so the float semantics stays the row's
     | .atom t, some (_, s) =>

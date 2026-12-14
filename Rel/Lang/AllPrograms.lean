@@ -1,12 +1,9 @@
 import Rel.Run.Lang.Expand
-import Rel.Programs.Blocks
-import Rel.Programs.Chess
 import Rel.Programs.Detab
 import Rel.Programs.Edit
 import Rel.Programs.Frame
 import Rel.Programs.FrameGroup
 import Rel.Programs.FrameJoin
-import Rel.Programs.JobShop
 import Rel.Programs.Knapsack
 import Rel.Programs.Mss
 import Rel.Programs.Party

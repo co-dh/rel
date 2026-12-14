@@ -40,10 +40,15 @@ structure Parts where
   /-- the universe parameters (`uniPos`) of the definition being read -/
   ups : List Lean.Expr := []
 
-/-- The universes and elements among the own declarations `own`, read off their types. -/
+/-- The universes and elements among the own declarations `own` and the imported `rel_module` declarations they use
+    (an opened program's `X.U`), read off their types. -/
 def parts (own : List Name) : MetaM Parts := do
+  let env ← getEnv
   let mut ps : Parts := { own }
-  for c in own do
+  let used ← own.flatMapM fun c => return ((← getConstInfo c).getUsedConstantsAsSet.toList)
+  let imported := used.eraseDups.filter fun c => !own.contains c &&
+    (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains
+  for c in own ++ imported do
     let .defnInfo i ← getConstInfo c | continue
     match i.type.consumeMData.getAppFnArgs with
     | (``Rel.Prog.Hom, #[a, b]) =>
@@ -148,27 +153,43 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
+/-- The row whose definition is `c`, a declaration of a compiled program's namespace (`Rel.Prelude.cat`) that its program
+    left out: its body has no reading (`cat`'s keyed fold seeds at a `⊤` with no universe), but the row runs it. -/
+def leftRow (env : Environment) (c : Name) : Option Prim :=
+  let reg := Expand.relRegistry.getState env
+  match c with
+  | .str ns s => reg.progs.toList.findSome? fun (p, ns', _) =>
+    if ns == ns' && !reg.exts.contains (p.str s) then prims.find? (·.isDef (p.str s)) else none
+  | _ => none
+
 /-- The binder positions of `k` that are universe parameters (arch 268, `ObjInfo.uniVar`): `≤`, `<`, `succ` read their
     bound at 1; a declaration's explicit relation binder its body reads only there or at a callee's universe parameter.
-    The Rel definition takes none: its call gives the universe with the object. -/
-partial def uniPos (k : Name) : MetaM (List Nat) := do
-  if k == ``Rel.Prog.leq || k == ``Rel.Prog.«<» || k == ``Rel.Prog.succ then return [1]
-  let env ← getEnv
-  let m := ((env.getModuleIdxFor? k).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
-  unless isRel env k || (relModExt.getState env).contains m do return []
-  let some (.defnInfo i) := env.find? k | return []
-  lambdaTelescope i.value fun xs body => do
-    -- the body with every universe argument erased: a binder still in it is read as a relation
-    let rest ← Meta.transform body (pre := fun e => do
-      let some f := e.getAppFn.constName? | return .continue
-      let pos ← uniPos f
-      if pos.isEmpty then return .continue
-      return .continue (some (mkAppN e.getAppFn (e.getAppArgs.mapIdx fun j a => if pos.contains j then mkConst ``Unit.unit else a))))
-    let mut out := []
-    for (x, j) in xs.toList.zipIdx do
-      unless (← getFVarLocalDecl x).binderInfo.isExplicit && !(← inferType x).isConstOf ``Rel.Obj do continue
-      if body.containsFVar x.fvarId! && !rest.containsFVar x.fvarId! then out := out ++ [j]
-    return out
+    The Rel definition takes none: its call gives the universe with the object. Each callee is read once (`memo`): a
+    body reaches one callee along many paths (`ρ` calls `r` eight times), and reading it per path is exponential. -/
+partial def uniPos (k : Name) : MetaM (List Nat) := (go k).run' {} where
+  go (k : Name) : StateRefT (Std.HashMap Name (List Nat)) MetaM (List Nat) := do
+    if let some r := (← get)[k]? then return r
+    let r ← body k
+    modify (·.insert k r)
+    return r
+  body (k : Name) : StateRefT (Std.HashMap Name (List Nat)) MetaM (List Nat) := do
+    if k == ``Rel.Prog.leq || k == ``Rel.Prog.«<» || k == ``Rel.Prog.succ then return [1]
+    let env ← getEnv
+    let m := ((env.getModuleIdxFor? k).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+    unless isRel env k || (relModExt.getState env).contains m do return []
+    let some (.defnInfo i) := env.find? k | return []
+    lambdaTelescope i.value fun xs body => do
+      -- the body with every universe argument erased: a binder still in it is read as a relation
+      let rest ← Meta.transform body (pre := fun e => do
+        let some f := e.getAppFn.constName? | return .continue
+        let pos ← go f
+        if pos.isEmpty then return .continue
+        return .continue (some (mkAppN e.getAppFn (e.getAppArgs.mapIdx fun j a => if pos.contains j then mkConst ``Unit.unit else a))))
+      let mut out := []
+      for (x, j) in xs.toList.zipIdx do
+        unless (← getFVarLocalDecl x).binderInfo.isExplicit && !(← inferType x).isConstOf ``Rel.Obj do continue
+        if body.containsFVar x.fvarId! && !rest.containsFVar x.fvarId! then out := out ++ [j]
+      return out
 
 /-- The Rel term of the body `e` of `d`, `vars` its parameters and `let` items by name; a subterm no rule
     reads is an error naming `d` and the subterm. -/
@@ -245,8 +266,9 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     | Lean.Expr.lam x t b _ => withLocalDeclD x t fun y => do
       return .fix {} (e.isAppOf ``Rel.Core.Rel.mu) (short x) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
     | _ => throwError "#rel_compile: `{d}`: {e} is no fixed point written `mu fun X => φ` or `nu fun X => φ`"
-  -- Freyd's left division `R \ S`; `R / S` is the law word `rdiv`
+  -- Freyd's divisions `R \ S` and `R / S`
   | (``Rel.Core.Rel.ldiv, #[_, _, _, a, b]) => return .bin {} .ldiv (← go a) (← go b)
+  | (``Rel.Core.Rel.rdiv, #[_, _, _, a, b]) => return .bin {} .rdiv (← go a) (← go b)
   | (``Rel.Prog.fold, as) => match ← explicit e.getAppFn as with
     | [s] => return .fold {} false (← go s)
     | _ => throwError "#rel_compile: `{d}`: {e} is not a fold of one relation"
@@ -308,6 +330,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
     if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
+    if let some r := leftRow (← getEnv) c then return .op {} (.prim r.sym) [] rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"

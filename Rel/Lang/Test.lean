@@ -1,6 +1,6 @@
 import Rel.Lang.Test.Common
-import Rel.Lang.Test.Blocks
 import Rel.Lang.Test.Orders
+import Rel.Lang.Test.OrdersFam
 import Rel.Lang.Test.TwoIdx
 import Rel.Lang.Test.Folds
 import Rel.Lang.Test.RoundTrip

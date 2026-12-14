@@ -4,8 +4,8 @@ import Rel.Lang.AllPrograms
 import Rel.ObjOrder
 
 /-! `Tm.gen_sound` is not vacuous: each registered program re-read (`Expand.read`, at the homes and scope the
-    registry recorded), the definitions whose code has no error table (`Tm.hasCode`) counted, and four of them, of 8
-    to 431 nodes, required to be among them. -/
+    registry recorded), the definitions whose code has no error table (`Tm.hasCode`) counted, and four of them, from a
+    one-row literal to a definition of several hundred nodes, required to be among them. -/
 
 namespace Rel.Lang.GenSoundTest
 
@@ -46,7 +46,7 @@ run_cmd do
     Tm.monoOK; the largest has {big} nodes, call bodies unfolded"
   logInfo m!"{noCode.length} have an error table at some node (Tm.hasCode): {noCode}"
   logInfo m!"{nonmono.length} with code fail Tm.monoOK (a fixed point's body not positive): {nonmono}"
-  for x in ["Rel.Programs.chess.K", "Rel.Programs.chess.N", "Rel.Programs.blocks.r", "Rel.Programs.edit.ne"] do
+  for x in ["Rel.Programs.blocks.prog.r", "Rel.Programs.blocks.prog.plan", "Rel.Programs.edit.ne", "Rel.Programs.edit.column"] do
     unless ok.contains x do throwError "GenSoundTest: {x} has an error table, fails Tm.monoOK, or is no definition"
 
 mutual

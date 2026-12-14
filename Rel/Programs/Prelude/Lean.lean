@@ -60,6 +60,8 @@ def add (R S : A ⟶ B) : A ⟶ B := ⟨R, S⟩ ≫ plus
 def cor (S : A ⟶ B) : A × B ⟶ A × B := dom (π₁ ≫ S ⊓ π₂)
 /-- y ↦ (x,z) with x R y and y R z: In(<) is x<y<z -/
 def In (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
+/-- R∗, the reflexive transitive closure: the row `star`, which a family lifts as a row (`Prim.keyLift`) -/
+def star (R : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
 /-- the Q-extreme: an element with no partner outside Q ∪ 𝟙; AOP §7.1 min (Q ∪ 𝟙) = ∋ ∩ ((Q ∪ 𝟙) / ∋)° -/
 def est (Q : B ⟶ B) : B.L ⟶ B := ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°
 /-- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it -/
@@ -161,8 +163,6 @@ def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 -- the declarations the pipeline cannot run yet, each with why, and those naming them: the program is the rest, and
 -- this list may only shrink (/data/tmp/e1/gaps.md)
 /--
-error: #rel_compile: `Rel.Prelude.est`: #rel_compile: `Rel.Core.Rel.rdiv`: the binder α is neither an object nor an explicit relation
----
 error: #rel_compile: `Rel.Prelude.iasc`: < at A×long: the order of an object that is no atom is the prelude's `lt`, which is not defined above this line; with the number checks left to each use: < at A×long: the order of an object that is no atom is the prelude's `lt`, which is not defined above this line
 ---
 error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
@@ -204,29 +204,25 @@ error: #rel_compile: `Rel.Prelude.perm` names `cat`, which is left out
 ---
 error: #rel_compile: `Rel.Prelude.sort` names `perm`, which is left out
 ---
-warning: #rel_compile: no `Rel.Prelude.flat.den`: simp leaves both sides with the same constants, arranged differently
----
 warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr]
 ---
-warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's side with [Rel.Obj.arr]
+warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's side with [Rel.Lang.foldIDen]
 ---
-warning: #rel_compile: no `Rel.Prelude.cor.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
+warning: #rel_compile: no `Rel.Prelude.est.den`: simp leaves the run term's side with [Relation.Comp, Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, Rel.Obj.arr, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true]
+warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Rel.Lang.ordRelDen, Bool.true]
 ---
-warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true]
+warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Obj.prod, Rel.Obj.arr, Rel.Core.Rel.graph, Prod.fst, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, Prod.snd]
+warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's side with [Rel.Obj.arr, Prod, Rel.Dep.Carrier, Rel.QAtomicType.i64, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Prelude.tail.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, Rel.Obj.prod]
+warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
-warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
+warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
 -/
 #guard_msgs (whitespace := lax) in
 #rel_compile prelude
