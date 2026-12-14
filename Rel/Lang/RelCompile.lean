@@ -1,5 +1,6 @@
 import Rel.Run.Lang.Embed
 import Rel.Lang.Hom
+import Rel.Lang.RelDisk
 -- the den certificates `Embed.define` writes cite its lemmas (`Tm.shareOK_iff`)
 import Rel.Lang.GenSound
 -- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
@@ -267,11 +268,40 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if isRel (← getEnv) c then return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
 
+/-- `d` when it is a schema, `schema [k : K, …]` or `schema% "dir"` (`Schema.obj` of a list literal): each column `k`
+    at its object. -/
+def schemaDecl? (d : Name) : MetaM (Option Decl) := do
+  let .defnInfo i ← getConstInfo d | return none
+  let (``Rel.Lang.Schema.obj, #[l]) := i.value.consumeMData.getAppFnArgs | return none
+  let some (_, es) := l.consumeMData.listLit?
+    | throwError "#rel_compile: `{d}`: the columns {l} are no list literal `[k : K, …]`"
+  let cs ← es.mapM fun c => do match c.consumeMData.getAppFnArgs with
+    | (``Prod.mk, #[_, _, k, o]) => match k.consumeMData with
+      | .lit (.strVal s) => return (s, ← oexp d [] o)
+      | _ => throwError "#rel_compile: `{d}`: the column name {k} is no string literal"
+    | _ => throwError "#rel_compile: `{d}`: the column {c} is no pair `(k, K)`"
+  if let .error m := Schema.check cs then throwError "#rel_compile: `{d}`: {m}"
+  return some (.obj {} (short d) (.schema cs))
+
+/-- `d`, an `opaque` relation of type `t`, as the input or the dictionary its `@[rel]` makes it (`RelIo`): its value
+    is read at run time. -/
+def ioDecl (d : Name) (t : Lean.Expr) : MetaM Decl := do
+  let (``Rel.Prog.Hom, #[a, b]) := t.consumeMData.getAppFnArgs
+    | throwError "#rel_compile: `{d}`: its type {t} is no relation `A ⟶ B`"
+  let ty := (← oexp d [] a, ← oexp d [] b)
+  match (((relIoExt.getState (← getEnv)).filter (·.1 == d)).map (·.2) : List RelIo) with
+  | [RelIo.input c f] => return .input {} (short d) ty c f
+  | [RelIo.dict] => return .dict {} (short d) ty
+  | [] => throwError "#rel_compile: `{d}` is an `opaque` with no `@[rel input \"dir\"]` or `@[rel dictionary]`: \
+      nothing gives its value"
+  | ks => throwError "#rel_compile: `{d}` is marked {ks.length} times ({repr ks}); an `opaque` is one input or the dictionary"
+
 /-- The declaration `d` as the program states it: an object (a value of `Obj`, after its object parameters) or a
     relation, its object variables the `Obj` binders and its parameters the explicit relation binders. -/
 def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
   -- a universe or an element is read with its object
   if pt.uni.any (·.2.1 == d) || pt.elems.any (·.2 == d) then return none
+  if let some s ← schemaDecl? d then return some s
   match ← getConstInfo d with
   | .thmInfo _ => return none
   | .defnInfo i => lambdaTelescope i.value fun xs body => do
@@ -313,6 +343,7 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
       return ({ name := short (← getFVarLocalDecl p).userName, ty := some (← hom (← inferType p)) } : Param)
     let names ← ps.mapM fun p => return (p, short (← getFVarLocalDecl p).userName)
     return some (.defn {} (short d) params (.rel (← rel { pt with ups } d (vars ++ names) body)) (some (← hom t)))
+  | .opaqueInfo i => return some (← ioDecl d i.type)
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 
 /-- Whether `e` holds a fold, whose start is `ran(a)` (`Elab.foldParts`). -/
@@ -360,7 +391,11 @@ def program (own : List Name) (known : List String := []) : MetaM Program := do
     unless isRel (← getEnv) c do continue
     for k in ((← getConstInfo c).value?.map (·.getUsedConstants)).getD #[] do
       unless cs.contains k do cs := cs.push k
-  return (← bases own known) ++ (← laws ps [] ds cs) ++ ds
+  -- each output after every definition, in source order: `Expand` checks that it names one before it
+  let outs := (relIoExt.getState (← getEnv)).filterMap fun
+    | (c, .output s f) => if own.contains c then some (Decl.output {} (short c) s f) else none
+    | _ => none
+  return (← bases own known) ++ (← laws ps [] ds cs) ++ ds ++ outs
 
 /-- The definitions whose missing `den` this module has reported: a later `#rel_compile` of the module tries them
     again but does not repeat the warning. -/

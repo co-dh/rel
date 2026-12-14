@@ -209,10 +209,7 @@ def stmt (s : Syntax) : C Decl := do
     | some f => pure f
     | none => failAt t "expected the path as a string literal"
   -- `csv` and its optional separator, a one-byte char literal (`,` when none is written)
-  let csvSep (o : Syntax) : C (Option UInt8) := if o.getNumArgs == 0 then pure none else
-    if o[1].getNumArgs == 0 then pure (some 44) else match o[1][0].isCharLit? with
-      | some c => if c.val < 128 then pure (some c.toNat.toUInt8) else failAt o[1] s!"the separator {repr c} is not one byte"
-      | none => failAt o[1] "expected the separator as a char literal"
+  let csvSep (o : Syntax) : C (Option UInt8) := match csvSepOf o with | .ok c => pure c | .error (n, m) => failAt n m
   match s.getKind with
   | ``sElems => objDecl do pure (.elems (← s[4].getSepArgs.toList.mapM wordOf))
   | ``sRange => objDecl do
@@ -310,15 +307,21 @@ def program (fm : FileMap) (s₀ : Parse.S) (ss : Array Syntax) : Except Err (Pr
     let es ← if x.getKind == ``sSchemaFrom then schemaFrom x ds else do pure [← stmt x]
     modify (Parse.after · es); pure (ds ++ es)) |>.run fm).run s₀
 
+/-- The schema of the table directory `f` (`Table.readSchema`), each column at its object as a program writes it, and
+    the atoms the columns are at (`oexpOf`): what `schema S from "dir"` and `schema% "dir"` read. -/
+def diskSchema (f : String) : IO (List (String × OExp) × List Rel.QAtomicType) := do
+  let S ← Table.readSchema f
+  return (S.map fun (c, o) => (c, (oexpOf o).1), (S.flatMap fun c => (oexpOf c.2).2).eraseDups)
+
 /-- The schemas the statements `ss` read (`schema S from "dir"`, F1), each read here, at elaboration, from its `.d`
     and files (`Table.readSchema`): the program is fixed by the data as it is now, and is elaborated again when the
     data changes. A path that is no literal is left to `schemaFrom`, which refuses it at its position. -/
 def diskOf (ss : Array Syntax) (s₀ : Parse.S) : CommandElabM Parse.S := do
   let disk ← ss.toList.filterMapM fun s => do
     let some f := (if s.getKind == ``sSchemaFrom then s[3].isStrLit? else none) | return none
-    match ← (Table.readSchema f).toBaseIO with
+    match ← (diskSchema f).toBaseIO with
     | .error e => throwErrorAt s[3] "{e}"
-    | .ok S => return some (f, S.map (fun (c, o) => (c, (oexpOf o).1)), (S.flatMap fun c => (oexpOf c.2).2).eraseDups)
+    | .ok (cs, ts) => return some (f, cs, ts)
   -- `obj V from "dir" c`: the column at the atom its `.d` names, its distinct words in the atom's order
   -- (`Kernel.ascOrd`, as `asc distinct` gives them); an atom with no literal has no element to name (`litLayout`)
   let diskVals ← ss.toList.filterMapM fun s => do

@@ -125,6 +125,16 @@ attribute [rel law] QAtomicType.i64 QAtomicType.u1 QAtomicType.u8 QAtomicType.i8
   QAtomicType.nat
 -- `ℕ` (architecture row 6′) is an object a signature names, as `Obj.long` is
 attribute [rel law] Obj.nat
+-- `schema [k : K, …]` is `Schema.obj [("k", K), …]`, its column names string literals
+attribute [rel law] Lang.Schema.obj String
+
+/-- `schema [k : K, …]`: the row object of the columns `k : K`, left-nested (`Schema.obj`), as `.rel`'s
+    `schema S = {k : K, …}`. -/
+scoped syntax "schema " "[" (ident " : " term),+ "]" : term
+macro_rules
+  | `(schema [$[$ks : $ts],*]) => do
+    let ps ← (ks.zip ts).mapM fun (k, t) => `(($(Lean.Syntax.mkStrLit (k.getId.toString (escape := false))), $t))
+    `(Rel.Lang.Schema.obj [$ps,*])
 
 /-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
 @[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
