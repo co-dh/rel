@@ -28,13 +28,15 @@ attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_co
 attribute [rel law] sup_comm inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.Rel.rdiv_union
-  Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap
+  Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`
 attribute [rel law] Rel.Lang.listRelator
 -- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
 attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
   mul_kstar_le_self
+-- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
+attribute [rel law] GaloisConnection.l_bot bot_le
 
 namespace Rel.Prog
 variable {A B : Obj}

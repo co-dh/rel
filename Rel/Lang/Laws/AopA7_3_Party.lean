@@ -1,6 +1,5 @@
 import Rel.Lang.Laws.AopA7_1
 import Rel.Lang.Laws.AopA7_2
-import Rel.Lang.Laws.AopA4_6
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
 import Rel.Lang.PreludeDfn
 

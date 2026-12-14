@@ -1,122 +1,68 @@
-import Rel.Core.Step
-import Rel.Programs.Prelude
-import Rel.Programs.Aop.A5_3
-import Rel.Lang.Laws.AopA5_3
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 import Rel.Lang.Laws.AopA7_7_TakeWhile
+import Rel.Programs.Aop.A5_6_ListCombinators
 
-namespace Rel.Programs
+rel_module
 
-open scoped Rel.Core.Rel
+/-! # takewhile as a fold, freyd §7.7 (B&dM Ex 7.39), as Lean declarations
 
-open Rel.Programs.prelude Rel.Programs.aopA5_3 in
-rel_program aopA7_7_TakeWhile where
-    discNil : A×[A] ⟶ [A] ≜ nil   -- freyd's `⊸ nil`, typed so the mono rows state it at `α×[α]`
-    prefC : [A] ⟶ [A] ≜ ⦇nil, nil ∪ cons⦈ʳ   -- freyd's `prefix` on cons lists (the prelude's `prefix` is the same relation, `cat° π₁`)
-    -- Stronger form of takewhile_alg_comm / takewhile_alg: `p` is any relation, not only a coreflexive (`⊸ nil` is `nil` at `α×[α]`)
-    theorem takewhileAlgComm(p : A ⟶ A) : prefC L(p) = nil°nil ∪ (cons°(𝟙×(prefC L(p)))(⟨π₁ p, π₂⟩cons ∪ nil)) by Rel.Lang.Tm.takewhileAlgComm_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_alg_comm, 07-optimisation.typ:534
-    -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_alg, 07-optimisation.typ:528: `takewhileAlgComm` is the premise of `foldrUP`
-    lean theorem takewhileAlg' {A : Obj} (R0 : _root_.Rel A.El A.El) : Eq (α := _root_.Rel (List A.El) (List A.El)) (Relation.Comp (β := List A.El) (@prefC.rel A) (Lang.listRelator.map R0) : List A.El → List A.El → Prop) (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ @discNil.rel A) : _root_.Rel A.arr.El A.arr.El) := calc
-        (Relation.Comp (β := A.arr.El) (@prefC.rel A) (Lang.listRelator.map R0) : _root_.Rel (List A.El) (List A.El))
-        _ = (@Lang.foldrDen A A.arr (@ran.rel Obj.one A.arr (@Lang.nilDen Obj.one A)) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ @discNil.rel A) : _root_.Rel (List A.El) (List A.El)) := by rel_step [prefC, discNil] (foldrUP.rel (B := A.arr) (A := A) (@Lang.nilDen Obj.one A) ((Core.Rel.rprodMap R0 Eq ≫ Core.Rel.graph fun p => p.1 :: p.2) ⊔ @discNil.rel A) (Relation.Comp (β := A.arr.El) (@prefC.rel A) (Lang.listRelator.map R0)) (by rel_step [] (takewhileAlgComm.rel (A := A) R0)))
-    -- takewhile-mono at a generic `Q` for `R°` (stronger form; `Q = R°`, `R = length ≤ length°`, is an instance): premises are what `R°` provides
-    theorem takewhileMonoDisc(Q : [A] ⟶ [A]) : ⟨π₁, π₂ Q⟩ discNil ⊑ discNil by Rel.Lang.Tm.takewhileMonoDisc_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_disc, 07-optimisation.typ:592
-    theorem takewhileMonoFork(p : A ⟶ A, Q : [A] ⟶ [A]) : ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ discNil) = (⟨π₁ p, π₂ Q⟩cons) ∪ (⟨π₁, π₂ Q⟩discNil) by Rel.Lang.Tm.takewhileMonoFork_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_fork, 07-optimisation.typ:585
-    theorem takewhileMonoSlide(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q then ⟨π₁ p, π₂ Q⟩cons ⊑ ⟨π₁ p, π₂⟩cons Q by Rel.Lang.Tm.takewhileMonoSlide_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_slide, 07-optimisation.typ:596
-    -- not ported: takewhile_mono_nil (07-optimisation.typ:470): `nil R° = nil` is the order fact of `R = length ≤ length°` (no universe at `[α]`); at a generic `Q` it is the premise `nil ⊑ nil Q` of takewhileMonoCons
-    theorem takewhileMonoCons(p : A ⟶ A, Q : [A] ⟶ [A]) if ⟨π₁, π₂ Q⟩cons ⊑ cons Q, discNil ⊑ discNil Q then ⟨π₁, π₂ Q⟩(⟨π₁ p, π₂⟩cons ∪ discNil) ⊑ (⟨π₁ p, π₂⟩cons ∪ discNil) Q by Rel.Lang.Tm.takewhileMonoCons_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_mono_cons, 07-optimisation.typ:576
-    -- takewhile_simple at a generic `Q` for `R°`: the prefixes of one list that `Q ∪ 𝟙` orders both ways are equal (`R = length ≤ length°` gives it, no coreflexive `p` needed)
-    theorem takewhileSimple(p : A ⟶ A, Q : [A] ⟶ [A]) if ((prefC L(p))° (prefC L(p))) ∩ ((Q ∪ 𝟙) ∩ (Q ∪ 𝟙)°) ⊑ 𝟙 then (Λ(prefC L(p)) elems est(Q))° (Λ(prefC L(p)) elems est(Q)) ⊑ 𝟙 by Rel.Lang.Tm.takewhileSimple_den  -- Freyd.Alg.RelSet.GCTakeWhile.takewhile_simple, 07-optimisation.typ:672
-    -- the mono rows as a `.rel` spells them: `cons` the graph of `::`, `⟨π₁ p, π₂ Q⟩` an `rpair` of `graph` projections
-    lean theorem takewhileMonoSlide' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (List A.El) (List A.El))
-        (hQ : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≤
-          (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≫ Q) :
-        Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≤
-          (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-            Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≫ Q := by
-      rintro ⟨x, u⟩ w ⟨⟨a, u'⟩, ⟨⟨b, hb, hp⟩, c, hc, hq⟩, rfl⟩
-      subst b c
-      obtain ⟨_, rfl, hv⟩ := hQ (a, u) (a :: u') ⟨(a, u'), ⟨rfl, _, rfl, hq⟩, rfl⟩
-      exact ⟨_, ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩, hv⟩
-    -- F(Q) = [𝟙(1) inl, ⟨π₁𝟙, π₂Q⟩ inr] (A9_4's spelling); `nil°nil ⊑ Q` (Q keeps `[]`) is the nil arm (stronger form of takewhile_mono: `Pres S R°` at any `Q`)
-    -- the two premises of `juncMono` in `takewhileMono'`: the `inl` arm (`Q` keeps `[]`) and the `inr` arm (the cons step with `discNil ⊑ discNil Q` from `Q` keeping `[]`)
-    lean theorem takewhileMonoNilArm' {A : Obj} (Q : _root_.Rel (List A.El) (List A.El))
-        (hNil : (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen ≤ Q) :
-        𝟙 Obj.one.El ≫ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El)) ≤ Rel.Lang.nilDen ≫ Q := by
-      rintro _ _ ⟨_, rfl, rfl⟩; exact ⟨[], rfl, hNil [] [] ⟨(), rfl, rfl⟩⟩
-    lean theorem takewhileMonoConsArm' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (List A.El) (List A.El))
-        (hQ : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≤
-          (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≫ Q)
-        (hNil : (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen ≤ Q) :
-        Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 A.El) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≤
-          (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≫ Q := by
-      rw [Relation.comp_eq]
-      simp only [Core.Rel.rpair_fst_eq_rprodMap, Core.Rel.rpair_snd_eq_rprodMap] at hQ ⊢
-      refine aopA7_7_TakeWhile.takewhileMonoCons.rel p Q hQ fun _ w h => ?_
-      obtain rfl : w = [] := h
-      exact ⟨[], rfl, hNil [] [] ⟨(), rfl, rfl⟩⟩
-    lean theorem takewhileMono' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (List A.El) (List A.El))
-        (hQ : Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ Q) ≫
-            (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≤
-          (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ≫ Q)
-        (hNil : (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen ≤ Q) :
-        Core.Rel.junc (𝟙 Obj.one.El ≫ Core.Rel.inl)
-            (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 A.El) (Core.Rel.graph Prod.snd ≫ Q) ≫ Core.Rel.inr) ≫
-          Core.Rel.junc Rel.Lang.nilDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≤
-        Core.Rel.junc Rel.Lang.nilDen (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-              (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ aopA7_7_TakeWhile.discNil.rel) ≫ Q := by
-      rw [Core.Rel.sumMap_junc, Core.Rel.junc_comp]
-      exact Core.Rel.junc_mono (aopA7_7_TakeWhile.takewhileMonoNilArm' Q hNil)
-        (aopA7_7_TakeWhile.takewhileMonoConsArm' p Q hQ hNil)
-    lean theorem takewhileAlgComm' {A : Obj} (p : _root_.Rel A.El A.El) :
-        aopA7_7_TakeWhile.prefC.rel ≫ Rel.Lang.listRelator.map p =
-          (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen ⊔
-            (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2)° ≫
-              Core.Rel.rprodMap (𝟙 _) (aopA7_7_TakeWhile.prefC.rel ≫ Rel.Lang.listRelator.map p) ≫
-                (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-                  (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ (Rel.Lang.nilDen : _root_.Rel (Obj.prod A (.arr A)).El _)) := by
-      have hT : ∀ v : List A.El, (∃ a, (𝟙 _ ⊓ (Rel.Lang.nilDen : _root_.Rel Obj.one.El (List A.El))° ≫ Rel.Lang.nilDen) a v) ↔ v = [] :=
-        fun v => ⟨fun ⟨_, _, _, _, h⟩ => h, fun h => ⟨v, rfl, (), h, h⟩⟩
-      have h := Rel.Lang.twPrefix_fix (P := p) hT hT (Spre := Rel.Lang.nilDen ⊔ Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2)
-        (S' := Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ p) (Core.Rel.graph Prod.snd) ≫
-                  (Core.Rel.graph fun q : A.El × List A.El => q.1 :: q.2) ⊔ (Rel.Lang.nilDen : _root_.Rel (Obj.prod A (.arr A)).El _))
-        (fun _ _ _ => Iff.rfl)
-        (fun x u w => ⟨by rintro (⟨⟨a, u'⟩, ⟨⟨_, rfl, hp⟩, hu⟩, rfl⟩ | h); exacts [.inl ⟨a, hp, by rw [show u' = u from hu]⟩, .inr h],
-          by rintro (⟨a, hp, rfl⟩ | h); exacts [.inl ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩, .inr h]⟩)
-      simp only [← Rel.Lang.mapDen_eq_listRelator]
-      delta aopA7_7_TakeWhile.prefC.rel
-      conv_lhs => rw [← h]
-      delta Rel.Lang.foldrStep; congr 1
-      refine Core.Rel.ext fun u w => ⟨?_, ?_⟩
-      · rintro ⟨_, ⟨rfl, rfl⟩, c, -, rfl, d, ⟨-, _, -, hc⟩, -⟩
-        exact ⟨(), rfl, hc⟩
-      · rintro ⟨_, rfl, rfl⟩
-        exact ⟨[], ⟨rfl, rfl⟩, [], trivial, rfl, [], ⟨rfl, (), rfl, rfl⟩, trivial⟩
-    lean theorem takewhileSimple' {A : Obj} (p : _root_.Rel A.El A.El) (Q : _root_.Rel (Obj.arr A).El (Obj.arr A).El)
-        (h : (aopA7_7_TakeWhile.prefC.rel (X0 := A) ≫ Rel.Lang.listRelator.map p)° ≫
-              (aopA7_7_TakeWhile.prefC.rel ≫ Rel.Lang.listRelator.map p) ⊓ ((Q ⊔ 𝟙 _) ⊓ (Q ⊔ 𝟙 _)°) ≤ 𝟙 _) :
-        ((Rel.Lang.lamDen (A := .arr A) (B := .arr A) (aopA7_7_TakeWhile.prefC.rel ≫ Rel.Lang.listRelator.map p) ≫ Rel.Lang.elemsDen°) ≫
-            (Rel.Lang.elemsDen ≫ prelude.est.rel Q))° ≫
-          ((Rel.Lang.lamDen (A := .arr A) (B := .arr A) (aopA7_7_TakeWhile.prefC.rel ≫ Rel.Lang.listRelator.map p) ≫ Rel.Lang.elemsDen°) ≫
-            (Rel.Lang.elemsDen ≫ prelude.est.rel Q)) ≤ 𝟙 _ := by
-      rintro ws zs ⟨u, ⟨s, hs, _, rfl, hw⟩, ⟨s', hs', _, rfl, hz⟩⟩
-      have hm := (Rel.Lang.lamSet_iff _ _ _).1 hs
-      have hm' := (Rel.Lang.lamSet_iff _ _ _).1 hs'
-      obtain ⟨hw1, hw2⟩ := (prelude.est_rel_iff Q s.1 ws).1 hw
-      obtain ⟨hz1, hz2⟩ := (prelude.est_rel_iff Q s'.1 zs).1 hz
-      have hz1' : zs ∈ s.1 := (hm zs).2 ((hm' zs).1 hz1)
-      have hw1' : ws ∈ s'.1 := (hm' ws).2 ((hm ws).1 hw1)
-      exact h ws zs ⟨⟨u, (hm ws).1 hw1, (hm zs).1 hz1'⟩, hw2 zs hz1', hz2 ws hw1'⟩
-    -- not ported: discNil_apply (454): host-level pointwise fact about `⊸ nil` on a pair, no relation statement
-    -- not ported: takewhile_cata_le (655): needs `R = length ≤ length°` on `[α]` (no universe at `[α]`)
-    -- not ported: takewhile_entire (675): needs `dom` of the takewhile catamorphism over host list types
-    -- not ported: takewhile_eq_cata (422): host `List.takeWhile` function equality, no relation form
-    -- not ported: takewhile_step (616): needs `R = length ≤ length°` and host list recursion
+Rows of freyd `AOP/A7_7_TakeWhile.lean` (07-optimisation.typ) whose proof is a calc of laws. `prefC` (the prefixes,
+`⦇nil, discNil ⊔ cons⦈ʳ`) and `discNil` (freyd's `⊸ nil`) are defined in `Rel/Lang/Laws/AopA7_7_TakeWhile.lean`, beside
+the laws that read list cells or set members and so are proved pointwise there, for any `p` (freyd assumes `p`
+coreflexive) and any `Q` in place of `R°`:
 
-end Rel.Programs
+- `takewhile_alg` (07:528) is `takewhileAlg`, `foldrUP` at its premise `takewhile_alg_comm` (07:534), which is stated as
+  the premise's two halves `takewhileNil` and `takewhileCons`: citing an iff's direction is no calc step.
+- `takewhile_mono_disc` (07:592) is `takewhileMonoDisc`, `takewhile_mono_slide` (07:596) `takewhileMonoSlide`,
+  `takewhile_simple` (07:672) `takewhileSimple`; `nilKeep` turns `Q` keeping `[]` into `nil ≤ nil Q` at any source.
+- Not ported: `takewhile_mono_nil` (07:470) is the order fact of `R = length ≤ length°` (no universe at `[α]`), here the
+  premise `nil° nil ≤ Q`; `discNil_apply` (07:454) is a pointwise fact with no relation statement (`nil_iff`);
+  `takewhile_cata_le` (07:655) and `takewhile_step` (07:616) need `R = length ≤ length°` and host list recursion;
+  `takewhile_entire` (07:675) needs `dom` of the fold over host list types; `takewhile_eq_cata` (07:422) is
+  `List.takeWhile` equality, no relation form. -/
+
+open Rel Rel.Prog Rel.Prelude
+
+namespace Rel.Programs.Aop
+
+variable {A : Obj}
+
+/-- freyd's `takewhile_mono_fork` (07:585), for any `p` and `Q`. -/
+theorem takewhileMonoFork (p : A ⟶ A) (Q : A.L ⟶ A.L) :
+    ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := calc
+  ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) = ⟨π₁, π₂ ≫ Q⟩ ≫ ⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
+    rel_step [] (Core.Rel.comp_union (pair π₁ (π₂ ≫ Q)) (pair (π₁ ≫ p) π₂ ≫ cons) discNil)
+  _ = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
+    rel_step [pair, π₁, π₂, prod] (Core.Rel.rpair_rprodMap π₁ (π₂ ≫ Q) p 𝟙)
+
+/-- freyd's `takewhile_mono_cons` (07:576), for any `p` and any `Q` that `cons` commutes past and that keeps `[]`. -/
+theorem takewhileMonoCons (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ Q⟩ ≫ cons ≤ cons ≫ Q)
+    (hN : (discNil : A × A.L ⟶ A.L) ≤ discNil ≫ Q) : ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := calc
+  ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
+    rel_step [] (takewhileMonoFork p Q)
+  _ ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q ⊔ discNil := by
+    rel_step [] (sup_le_sup (takewhileMonoSlide p Q hQ) (takewhileMonoDisc Q))
+  _ ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q ⊔ discNil ≫ Q := by
+    rel_step [] (sup_le_sup (le_refl ((pair (π₁ ≫ p) π₂ ≫ cons) ≫ Q)) hN)
+  _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := by
+    rel_step [] (Core.Rel.union_comp (pair (π₁ ≫ p) π₂ ≫ cons) discNil Q)
+
+/-- freyd's `takewhile_mono`: the algebra `[nil, ⟨π₁ p, π₂⟩ cons ∪ ⊸ nil]` is monotone on `Q` (stronger form: any `Q` that
+`cons` commutes past and that keeps `[]`, `R°` for `R = length ≤ length°` an instance). -/
+theorem takewhileMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ Q⟩ ≫ cons ≤ cons ≫ Q)
+    (hNil : (nil : Obj.one ⟶ A.L)° ≫ nil ≤ Q) :
+    [(𝟙 : Obj.one ⟶ Obj.one) ≫ inl, ⟨π₁, π₂ ≫ Q⟩ ≫ inr] ≫ [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] ≤
+      [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] ≫ Q := calc
+  [(𝟙 : Obj.one ⟶ Obj.one) ≫ inl, ⟨π₁, π₂ ≫ Q⟩ ≫ inr] ≫ [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] =
+      [(𝟙 : Obj.one ⟶ Obj.one) ≫ (nil : Obj.one ⟶ A.L), ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] := by
+    rel_step [] (sumMapJunc 𝟙 (pair π₁ (π₂ ≫ Q)) (nil (A := Obj.one) (B := A)) (pair (π₁ ≫ p) π₂ ≫ cons ⊔ discNil))
+  _ ≤ [(nil : Obj.one ⟶ A.L) ≫ Q, (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q] :=
+    Core.Rel.junc_mono (by rel_step [] (nilKeep (A := Obj.one) Q hNil))
+      (takewhileMonoCons p Q hQ (nilKeep (A := A × A.L) Q hNil))
+  _ = [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] ≫ Q := by
+    rel_step [] (Core.Rel.junc_comp (nil (A := Obj.one) (B := A)) (pair (π₁ ≫ p) π₂ ≫ cons ⊔ discNil) Q)
+
+end Rel.Programs.Aop
