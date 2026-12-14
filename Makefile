@@ -251,7 +251,7 @@ externs:
 # fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
 # trace is removed. GEN_PROGS lists a program after every generated module it imports (S2_10 imports SourceLean).
 GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.A5_7 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30 \
-  Rel.Programs.Prefix Rel.Programs.Circuit Rel.Programs.Selsort Rel.Programs.Aop.A7_7_MSS Rel.Programs.Wumpus Rel.Programs.Aop.A7_7_Filter Rel.Programs.Aop.A7_2 Rel.Programs.Aop.A7_5_Van Rel.Programs.Aop.A5_7_ListBeads Rel.Programs.Aop.A5_1 Rel.Programs.Aop.A7_3_Party Rel.Programs.Aop.A5_5_Leaf Rel.Programs.JobShop Rel.Programs.Aop.A5_5 \
+  Rel.Programs.Prefix Rel.Programs.Circuit Rel.Programs.Selsort Rel.Programs.Wumpus Rel.Programs.Aop.A5_5_Leaf Rel.Programs.JobShop Rel.Programs.Aop.A5_5 \
   Rel.Programs.Quicksort Rel.Programs.CSP Rel.Programs.SudokuPC \
   Rel.Programs.Aop.A5_5_TypeFunctor Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
   Rel.Programs.Frame Rel.Programs.Edit Rel.Programs.Chess Rel.Programs.CylinderList
@@ -273,4 +273,3 @@ gen-lean gen-lean-check:
 	rm -rf $(GEN_EMIT); mkdir -p $(GEN_EMIT)
 	$(foreach m,$(GEN_PROGS),$(call gen_one,$(m)))
 	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(GEN_MODS)
-

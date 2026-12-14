@@ -25,9 +25,12 @@ attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_co
   Core.Rel.dom_eq_id_of_id_le
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
 attribute [rel law] sup_comm inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
+attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.Rel.rdiv_union
   Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
+-- the list relator `L`, so a calc step may cite `listRelator.map_comp`
+attribute [rel law] Rel.Lang.listRelator
 
 namespace Rel.Prog
 variable {A B : Obj}
@@ -42,6 +45,11 @@ variable {A B : Obj}
 /-- Division by a map is composition with its converse (Freyd §2.31): `/ f` and `· f°` are both right adjoint to `· f`. -/
 @[rel law] theorem divMap {C : Obj} {f : A ⟶ B} {X : C ⟶ B} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : X / f = X ≫ f° :=
   (Core.Rel.galois_rdiv f).u_unique (Core.Rel.galois_comp_map (idLeOfEntire hf) hs) fun _ => rfl
+
+/-- Left division by a map's converse is composition with the map (Freyd §2.31): `f° \ ·` and `f ·` are both right
+    adjoint to `f° ·`. -/
+@[rel law] theorem ldivMap {C : Obj} {f : A ⟶ B} {X : B ⟶ C} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : f° \ X = f ≫ X :=
+  (Core.Rel.galois_ldiv f°).u_unique (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) fun _ => rfl
 
 /-- Freyd.Alg.leftDiv_div (00-laws.typ:107): `S \ (X / W) = (S \ X) / W`, the two divisions commute. -/
 @[rel law] theorem ldivRdiv {C D : Obj} (S : A ⟶ B) (X : A ⟶ C) (W : D ⟶ C) :
@@ -80,6 +88,26 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
 /-- Freyd.Alg.singletonMap_monic (00-laws.typ:385): `Λ(𝟙) Λ(𝟙)° ⊑ 𝟙`. -/
 @[rel law] theorem lamIdMonic : Λ (𝟙 : A ⟶ A) ≫ (Λ 𝟙)° ≤ 𝟙 :=
   fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
+
+/-- Freyd.Alg.singletonMap_entire, stronger form: `Λ(R)` of a simple `R` has a set at every point, `[]` or the
+    one image `[b]` (`Λ(𝟙)` is the case `R = 𝟙`). -/
+@[rel law] theorem lamSimpleEntire {R : A ⟶ B} (hs : R° ≫ R ≤ 𝟙) : dom (Λ R) = 𝟙 := by
+  unfold dom
+  refine Core.Rel.ext fun a a' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+  subst e
+  obtain ⟨ys, hy⟩ : ∃ ys, Rel.Lang.lamDen R a ys := by
+    by_cases h : ∃ b, R a b
+    · obtain ⟨b, hb⟩ := h
+      refine ⟨[b], (Rel.Lang.lamDen_iff R a [b]).2 ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
+      simp only [List.mem_singleton]
+      exact ⟨fun hc => hc ▸ hb, fun hc => (hs b c ⟨a, hb, hc⟩).symm⟩
+    · refine ⟨[], (Rel.Lang.lamDen_iff R a []).2 ⟨List.Pairwise.nil, fun c => ?_⟩⟩
+      simp only [List.not_mem_nil, false_iff]
+      exact fun hc => h ⟨c, hc⟩
+  have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := B)) ys ys := by
+    rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, ((Rel.Lang.lamDen_iff R a ys).1 hy).1⟩
+  obtain ⟨s, hs', -⟩ := hp
+  exact ⟨s, ⟨ys, hy, hs'⟩, ⟨ys, hy, hs'⟩⟩
 
 /-- Freyd.Alg.Λ_comp_eps: where `Λ(R)` has a set at every point, `Λ(R)∋ = R`. -/
 @[rel law] theorem lamEps (R : A ⟶ B) (h : dom (Λ R) = 𝟙) : Λ R ≫ (elems ≫ «∋») = R := by
@@ -169,6 +197,19 @@ end
 -- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` and a body read `powerRelator.map`
 attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
   Core.Relator.map_comp Core.Relator.map_recip
+
+/-- `L` preserves the meet of any two relations (both relate lists elementwise at equal lengths), which subsumes
+    freyd's `Relator.map_inter_coreflexive` (05-datatypes:34) and gives `map_inter_le` (:37) as its `≤` half. -/
+@[rel law] theorem mapInter (R S : A ⟶ B) : L (R ⊓ S) = L R ⊓ L S := by
+  simp only [L, ← Rel.Lang.mapDen_eq_listRelator]
+  refine Core.Rel.ext fun xs ys => ⟨fun h => ?_, fun h => ?_⟩
+  · obtain ⟨hl, h⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h
+    exact ⟨(Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => (h t a b).1⟩,
+      (Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => (h t a b).2⟩⟩
+  · obtain ⟨h1, h2⟩ := h
+    obtain ⟨hl, h1⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h1
+    obtain ⟨-, h2⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h2
+    exact (Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => ⟨h1 t a b, h2 t a b⟩⟩
 
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
     `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
@@ -295,6 +336,33 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
     | cons x xs ih =>
       rw [← hcons h x xs p b, Iff.of_eq (congrFun (congrFun h2 ((x, xs), p)) b), hd]
       simp only [ih, List.foldr_cons]
+
+/-- `cat = ⦇𝟙, cons⦈ʳₚ` is lax natural for `L`: an `L S`-image of `xs ++ ys` is an image of `xs` joined to one of `ys`. -/
+@[rel law] theorem catLax (S : A ⟶ B) : ⦇𝟙, cons⦈ʳₚ ≫ L S ≤ (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ := by
+  have hc : ∀ {C : Obj} (xs ys zs : List C.El), (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) (xs, ys) zs ↔ zs = xs ++ ys := by
+    intro C xs ys zs
+    rw [foldRP_iff]
+    induction xs generalizing zs with
+    | nil => exact eq_comm
+    | cons x xs ih =>
+      simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
+      exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
+  have hs : ∀ (xs ys : List A.El) ws, List.Forall₂ S (xs ++ ys) ws →
+      ∃ w1 w2, ws = w1 ++ w2 ∧ List.Forall₂ S xs w1 ∧ List.Forall₂ S ys w2 := by
+    intro xs ys
+    induction xs with
+    | nil => exact fun ws h => ⟨[], ws, rfl, List.Forall₂.nil, h⟩
+    | cons x xs ih =>
+      intro ws h
+      obtain ⟨y, ws', hx, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+      obtain ⟨w1, w2, rfl, h1, h2⟩ := ih ws' h'
+      exact ⟨y :: w1, w2, rfl, List.Forall₂.cons hx h1, h2⟩
+  rintro ⟨xs, ys⟩ ws ⟨zs, hz, hm⟩
+  rw [hc] at hz
+  subst hz
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at hm ⊢
+  obtain ⟨w1, w2, rfl, h1, h2⟩ := hs xs ys ws hm
+  exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (hc _ _ _).2 rfl⟩
 
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
 theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B.El) :
@@ -550,6 +618,21 @@ attribute [rel law] Core.Rel.comp_union
   · rintro ⟨b, ⟨-, hs⟩, hr, -⟩; exact ⟨b, hs, hr⟩
   · rintro ⟨b, hs, hr⟩; exact ⟨b, ⟨hr, hs⟩, hr, hs⟩
 
+/-- A simple `f` distributes over meets on its right (Freyd §2.13): both meets read `f`'s one image. -/
+@[rel law] theorem simpleCompInf {C : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (R T : B ⟶ C) :
+    f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
+  le_antisymm (le_inf (Core.Rel.comp_mono le_rfl inf_le_left) (Core.Rel.comp_mono le_rfl inf_le_right))
+    (by rintro _ _ ⟨⟨b, hb, hr⟩, ⟨b', hb', ht⟩⟩; exact ⟨b, hb, hr, (hs b' b ⟨_, hb', hb⟩) ▸ ht⟩)
+
+/-- `𝟙` is entire. -/
+@[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
+
+/-- An entire `R` reaches every point, so `R ⊤ S = ⊤ S` (Freyd §2.1, `1 ⊑ RR°` composed with `⊤`); stated with the
+    tail `S` because a calc step compares right-associated composites. -/
+@[rel law] theorem compTopEntire {R : A ⟶ B} (h : dom R = 𝟙) (S : C ⟶ D) : R ≫ (⊤ : B ⟶ C) ≫ S = ⊤ ≫ S :=
+  le_antisymm (fun a d ⟨b, _, c, _, hs⟩ => ⟨c, trivial, hs⟩) fun a d ⟨c, _, hs⟩ => by
+    obtain ⟨b, hb, -⟩ := idLeOfEntire h a a rfl; exact ⟨b, hb, c, trivial, hs⟩
+
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
@@ -581,6 +664,28 @@ variable {C D E : Obj}
   simp only [pair, dom, π₁, π₂, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq,
     Prod.exists]
   aesop
+
+/-- The product of entire relations is entire. -/
+@[rel law] theorem prodEntire {R : A ⟶ B} {S : C ⟶ D} (hR : dom R = 𝟙) (hS : dom S = 𝟙) : dom (R × S) = 𝟙 := by
+  refine le_antisymm inf_le_left (le_inf le_rfl ?_)
+  rintro ⟨a, c⟩ _ rfl
+  obtain ⟨b, hb, -⟩ := idLeOfEntire hR a a rfl
+  obtain ⟨d, hd, -⟩ := idLeOfEntire hS c c rfl
+  exact ⟨(b, d), ⟨hb, hd⟩, hb, hd⟩
+
+/-- `π₁` is lax natural for `×`: `(R × S) π₁ ≤ π₁ R`, an equality when `S` is entire. -/
+@[rel law] theorem prodCompFst (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₁ ≤ π₁ ≫ R := by
+  rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
+  simp only [π₁, Core.Rel.graph] at he
+  subst he
+  exact ⟨a, by simp [π₁, Core.Rel.graph], h.1⟩
+
+/-- `π₂` is lax natural for `×`: `(R × S) π₂ ≤ π₂ S`, an equality when `R` is entire. -/
+@[rel law] theorem prodCompSnd (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₂ ≤ π₂ ≫ S := by
+  rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
+  simp only [π₂, Core.Rel.graph] at he
+  subst he
+  exact ⟨c, by simp [π₂, Core.Rel.graph], h.2⟩
 
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
@@ -633,6 +738,13 @@ end
 
 
 /-! ### Division (the allegory's, Freyd §2.31): AOP §7.1 `min R = ∈ ∩ (R / ∋)` and its forms -/
+
+/-- The converse of a right division is the left division of the converses, pointwise by definition. -/
+@[rel law] theorem recipRdiv {C : Obj} (X : A ⟶ C) (S : B ⟶ C) : (X / S)° = S° \ X° := rfl
+
+/-- `𝟙` is the unit of left division: `𝟙 \ R = R`. -/
+@[rel law] theorem ldivId (R : A ⟶ B) : 𝟙 \ R = R :=
+  Core.Rel.ext fun b _ => ⟨fun h => h b rfl, fun h _ e => e ▸ h⟩
 
 /-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
 @[rel law] theorem Row.est_cor (R : B ⟶ B) : Row.est (dom (π₁ ≫ R ⊓ π₂)) = ∋ ⊓ ((R ⊔ 𝟙) / ∋)° := by
