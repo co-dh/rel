@@ -43,15 +43,15 @@ def p : B ⟶ B × B := ⟨{(0, 0)}, {(0, 1)}⟩
 def answer : B.L ⟶ B := add ≫ p°
 
 -- the den simp set does not yet reach `at` (`atOn`) and `ran` of a list literal: these five run unproved, pinned here
-/-- warning: #rel_compile: no `Rel.Programs.circuit.I.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+/-- warning: #rel_compile: no `Rel.Programs.circuit.I.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.nilDen]
 ---
 warning: #rel_compile: no `Rel.Programs.circuit.q.den`: simp leaves the run term's side with [Relation.Comp, Prod, Rel.Dep.Carrier, Rel.QAtomicType.i64, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
 warning: #rel_compile: no `Rel.Programs.circuit.x₂.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Programs.circuit.add.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Programs.circuit.add.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.nilDen, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Programs.circuit.answer.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.atOn] -/
+warning: #rel_compile: no `Rel.Programs.circuit.answer.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.nilDen, Rel.Lang.atOn] -/
 #guard_msgs in
 #rel_compile prog
 
