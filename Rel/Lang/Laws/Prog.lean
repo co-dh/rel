@@ -19,7 +19,7 @@ attribute [rel law] himp_inf_distrib himp_himp
 attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
   Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear
 -- division by a composite, and the adjunctions of a map `f` (Freyd §2.31, table 0.1a): `· f ⊣ · f°`, `f° · ⊣ f ·`
-attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_map_comp Core.Rel.galois_ldiv
+attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_map_comp
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
 attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_comp_self Core.Rel.dom_comp_dom
   Core.Rel.dom_eq_id_of_id_le
@@ -28,6 +28,8 @@ attribute [rel law] sup_comm inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdi
   Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.Rel.rdiv_union
   Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
+-- the list relator `L`, so a calc step may cite `listRelator.map_comp`
+attribute [rel law] Rel.Lang.listRelator
 
 namespace Rel.Prog
 variable {A B : Obj}
@@ -170,9 +172,6 @@ end
 attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
   Core.Relator.map_comp Core.Relator.map_recip
 
--- the list relator `L`, so a calc step may cite `listRelator.map_comp`
-attribute [rel law] Rel.Lang.listRelator Core.BiRelator.prod
-
 /-- `L` preserves the meet of any two relations (both relate lists elementwise at equal lengths), which subsumes
     freyd's `Relator.map_inter_coreflexive` (05-datatypes:34) and gives `map_inter_le` (:37) as its `≤` half. -/
 @[rel law] theorem mapInter (R S : A ⟶ B) : L (R ⊓ S) = L R ⊓ L S := by
@@ -185,14 +184,6 @@ attribute [rel law] Rel.Lang.listRelator Core.BiRelator.prod
     obtain ⟨hl, h1⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h1
     obtain ⟨-, h2⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h2
     exact (Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => ⟨h1 t a b, h2 t a b⟩⟩
-
-/-- `π₂` is lax natural for `×`: `(R × S) π₂ ≤ π₂ S`, an equality when `R` is entire. -/
-@[rel law] theorem prodCompSnd (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₂ ≤ π₂ ≫ S :=
-  by
-    rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
-    simp only [π₂, Core.Rel.graph] at he
-    subst he
-    exact ⟨c, by simp [π₂, Core.Rel.graph], h.2⟩
 
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
     `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
@@ -319,6 +310,33 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
     | cons x xs ih =>
       rw [← hcons h x xs p b, Iff.of_eq (congrFun (congrFun h2 ((x, xs), p)) b), hd]
       simp only [ih, List.foldr_cons]
+
+/-- `cat = ⦇𝟙, cons⦈ʳₚ` is lax natural for `L`: an `L S`-image of `xs ++ ys` is an image of `xs` joined to one of `ys`. -/
+@[rel law] theorem catLax (S : A ⟶ B) : ⦇𝟙, cons⦈ʳₚ ≫ L S ≤ (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ := by
+  have hc : ∀ {C : Obj} (xs ys zs : List C.El), (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) (xs, ys) zs ↔ zs = xs ++ ys := by
+    intro C xs ys zs
+    rw [foldRP_iff]
+    induction xs generalizing zs with
+    | nil => exact eq_comm
+    | cons x xs ih =>
+      simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
+      exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
+  have hs : ∀ (xs ys : List A.El) ws, List.Forall₂ S (xs ++ ys) ws →
+      ∃ w1 w2, ws = w1 ++ w2 ∧ List.Forall₂ S xs w1 ∧ List.Forall₂ S ys w2 := by
+    intro xs ys
+    induction xs with
+    | nil => exact fun ws h => ⟨[], ws, rfl, List.Forall₂.nil, h⟩
+    | cons x xs ih =>
+      intro ws h
+      obtain ⟨y, ws', hx, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+      obtain ⟨w1, w2, rfl, h1, h2⟩ := ih ws' h'
+      exact ⟨y :: w1, w2, rfl, List.Forall₂.cons hx h1, h2⟩
+  rintro ⟨xs, ys⟩ ws ⟨zs, hz, hm⟩
+  rw [hc] at hz
+  subst hz
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at hm ⊢
+  obtain ⟨w1, w2, rfl, h1, h2⟩ := hs xs ys ws hm
+  exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (hc _ _ _).2 rfl⟩
 
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
 theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B.El) :
@@ -562,6 +580,20 @@ variable {C D E : Obj}
   refine Core.Rel.ext fun a b => Iff.intro ?_ ?_
   · rintro ⟨p, ⟨hr, h⟩, e⟩; exact ⟨a, ⟨rfl, p.1, hr, hr⟩, e ▸ h⟩
   · rintro ⟨_, ⟨e, c, hc, -⟩, h⟩; exact ⟨(c, b), ⟨hc, e ▸ h⟩, rfl⟩
+
+/-- `π₁` is lax natural for `×`: `(R × S) π₁ ≤ π₁ R`, an equality when `S` is entire. -/
+@[rel law] theorem prodCompFst (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₁ ≤ π₁ ≫ R := by
+  rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
+  simp only [π₁, Core.Rel.graph] at he
+  subst he
+  exact ⟨a, by simp [π₁, Core.Rel.graph], h.1⟩
+
+/-- `π₂` is lax natural for `×`: `(R × S) π₂ ≤ π₂ S`, an equality when `R` is entire. -/
+@[rel law] theorem prodCompSnd (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₂ ≤ π₂ ≫ S := by
+  rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
+  simp only [π₂, Core.Rel.graph] at he
+  subst he
+  exact ⟨c, by simp [π₂, Core.Rel.graph], h.2⟩
 
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
