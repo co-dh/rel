@@ -1,29 +1,41 @@
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.AopA5_1
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-/-! # Rows of freyd `AOP/A5_1.lean` (B&dM §5.1 Relators), in Rel (laws: `Rel/Lang/Laws/AopA5_1.lean`) -/
+rel_module
 
-namespace Rel.Programs
-open scoped Rel.Core.Rel
+/-! # Laws of freyd §5.1 (`AOP/A5_1.lean`, B&dM §5.1 Relators) at the list relator `L`, as Lean declarations
 
--- the list instance: freyd's relator parameter `F` is the list relator `F(R)`, whose relator axioms are `listRelator`'s fields
-open Rel.Programs.prelude in
-rel_program aopA5_1 where
-    -- Relator.map_is_map (05-datatypes:19) at F(R) = list relator: `Map f` is the two halves, entire and simple
-    theorem mapIsMapEntire(f : A ⟶ B) if 𝟙 ⊑ f f° then 𝟙 ⊑ L(f) L(f)° by Rel.Lang.Tm.map_is_map_entire_den
-    theorem mapIsMapSimple(f : A ⟶ B) if f° f ⊑ 𝟙 then L(f)° L(f) ⊑ 𝟙 by Rel.Lang.Tm.map_is_map_simple_den
-    -- Relator.map_inter_le (05-datatypes:37) at the list relator
-    theorem mapInterLe(R : A ⟶ B, S : A ⟶ B) : L(R ∩ S) ⊑ L(R) ∩ L(S) by Rel.Lang.Tm.map_inter_le_den
-    -- Relator.map_inter_coreflexive (05-datatypes:34) at the list relator; stated for any R, S (stronger: no coreflexivity needed)
-    theorem mapInterCoreflexive(R : A ⟶ B, S : A ⟶ B) : L(R ∩ S) = L(R) ∩ L(S) by Rel.Lang.Tm.map_inter_coreflexive_den
-    -- Relator.map_dom (05-datatypes:39) at the list relator
-    theorem mapDom(R : A ⟶ B) : L(dom(R)) = dom(L(R)) by Rel.Lang.Tm.map_dom_den
-    lean theorem mapDom' {A B : Obj} (R : _root_.Rel A.El B.El) :
-        Rel.Lang.listRelator.map (dom R) = dom (X0 := A.arr) (X1 := B.arr) (Rel.Lang.listRelator.map R) := by
-      rw [domDef', domDef']; simp only [← Rel.Lang.mapDen_eq_listRelator]; exact Rel.Lang.mapDen_dom R
+freyd states each row over a relator parameter; here it is `L = Lang.listRelator.map`, whose fields are the relator axioms.
+`map_inter_coreflexive` (05-datatypes:34) holds for any two relations and is the law `mapInter` (Laws/Prog);
+`map_inter_le` (:37) is its `≤` half, so neither is restated. -/
 
--- not ported: Relator.map_recip_map (05-datatypes:19): the converse of a map; at F(R) it is fmapRecip (A5_5_TypeFunctor) for every R, not only maps
--- not ported: Relator.map_recip, Relator.preservesRecip_of_tabular (05-datatypes:29, :26): at F(R) both are fmapRecip (A5_5_TypeFunctor), cited not restated
--- not ported: Relator.map_laxNatural (05-datatypes:808): needs a second relator and a family φ, elements quantified over R (laxNatural_* are not portable)
+open Rel Rel.Prog Rel.Prelude
 
-end Rel.Programs
+namespace Rel.Programs.Aop
+
+variable {A B : Obj}
+
+/-- Relator.map_is_map (05-datatypes:19), entire half: `L` carries `𝟙 ⊑ f f°` through `map_mono`. -/
+theorem mapIsMapEntire {f : A ⟶ B} (h : 𝟙 ≤ f ≫ f°) : 𝟙 ≤ L f ≫ (L f)° :=
+  calc 𝟙 ≤ L 𝟙 := by rel_step [L] (ge_of_eq (Lang.listRelator.map_id A.El))
+    _ ≤ L (f ≫ f°) := by rel_step [L] (Lang.listRelator.map_mono h)
+    _ = L f ≫ L f° := by rel_step [L] (Lang.listRelator.map_comp f f°)
+    _ = L f ≫ (L f)° := by rel_step [L] (Lang.listRelator.map_recip f)
+
+/-- Relator.map_is_map (05-datatypes:19), simple half: `L` carries `f° f ⊑ 𝟙` through `map_mono`. -/
+theorem mapIsMapSimple {f : A ⟶ B} (h : f° ≫ f ≤ 𝟙) : (L f)° ≫ L f ≤ 𝟙 :=
+  calc (L f)° ≫ L f = L f° ≫ L f := by rel_step [L] (Lang.listRelator.map_recip f)
+    _ = L (f° ≫ f) := by rel_step [L] (Lang.listRelator.map_comp f° f)
+    _ ≤ L 𝟙 := by rel_step [L] (Lang.listRelator.map_mono h)
+    _ = 𝟙 := by rel_step [L] (Lang.listRelator.map_id B.El)
+
+/-- Relator.map_dom (05-datatypes:39): `L(dom R) = dom(L R)`, by `mapInter` and the relator axioms. -/
+theorem mapDom (R : A ⟶ B) : L (dom R) = dom (L R) :=
+  calc L (dom R) = L 𝟙 ⊓ L (R ≫ R°) := by rel_step [dom] (mapInter 𝟙 (R ≫ R°))
+    _ = 𝟙 ⊓ L (R ≫ R°) := by rel_step [L] (Lang.listRelator.map_id A.El)
+    _ = 𝟙 ⊓ L R ≫ L R° := by rel_step [L] (Lang.listRelator.map_comp R R°)
+    _ = dom (L R) := by rel_step [dom, L] (Lang.listRelator.map_recip R)
+
+end Rel.Programs.Aop

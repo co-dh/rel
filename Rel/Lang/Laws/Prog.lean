@@ -170,6 +170,22 @@ end
 attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
   Core.Relator.map_comp Core.Relator.map_recip
 
+-- the list relator `L`, so a calc step may cite `listRelator.map_comp`
+attribute [rel law] Rel.Lang.listRelator
+
+/-- `L` preserves the meet of any two relations (both relate lists elementwise at equal lengths), which subsumes
+    freyd's `Relator.map_inter_coreflexive` (05-datatypes:34) and gives `map_inter_le` (:37) as its `≤` half. -/
+@[rel law] theorem mapInter (R S : A ⟶ B) : L (R ⊓ S) = L R ⊓ L S := by
+  simp only [L, ← Rel.Lang.mapDen_eq_listRelator]
+  refine Core.Rel.ext fun xs ys => ⟨fun h => ?_, fun h => ?_⟩
+  · obtain ⟨hl, h⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h
+    exact ⟨(Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => (h t a b).1⟩,
+      (Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => (h t a b).2⟩⟩
+  · obtain ⟨h1, h2⟩ := h
+    obtain ⟨hl, h1⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h1
+    obtain ⟨-, h2⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h2
+    exact (Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => ⟨h1 t a b, h2 t a b⟩⟩
+
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
     `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
     same body, associated the other way). -/
