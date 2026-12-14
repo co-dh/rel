@@ -64,7 +64,11 @@ variable {A B : Obj}
     simp only [Core.Rel.ldiv_apply, Core.Rel.rdiv_apply]
     exact ⟨fun h c hc a ha => h a ha c hc, fun h a ha c hc => h c hc a ha⟩
 
-/-! ### The power allegory (Freyd §2.4): `Λ(R)` the set of the images of `R`, `elems ∋` membership -/
+/-! ### The power allegory (Freyd §2.4): `Λ(R)` the set of the images of `R`, `elems ∋` membership
+
+    The old prelude rows that are cases of these laws are cited, not restated: `lamIdDom` is `lamSimpleEntire` at
+    `𝟙`, `lamMemDom` is `lamCompDom` of `lamSimpleEntire elemsSimple` and `lamListMemDom`, `memLaxConv` is
+    `memLax` at `R°` after `listRelator.map_recip`, `pComp`/`pConv` are `powerRelator.map_comp`/`map_recip`. -/
 
 section
 variable {C D : Obj}
@@ -198,6 +202,40 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
   unfold Λ junc
   rw [Rel.Lang.lamDen_junc, Core.Rel.junc_comp]
 
+/-- `dom(Λ(R)) = 𝟙` where the `R`-images of each point lie in one list: the set of them exists. -/
+theorem lamBoundEntire {R : A ⟶ B} (hb : ∀ a, ∃ l : List B.El, ∀ b, R a b → b ∈ l) : dom (Λ R) = 𝟙 := by
+  unfold dom
+  refine Core.Rel.ext fun a a' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+  subst e
+  obtain ⟨l, hl⟩ := hb a
+  obtain ⟨ys, hy⟩ := Rel.Lang.lamDen_total R a l hl fun b c _ _ => Obj.key_inj _ b c
+  have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := B)) ys ys := by
+    rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, ((Rel.Lang.lamDen_iff R a ys).1 hy).1⟩
+  obtain ⟨s, hs', -⟩ := hp
+  exact ⟨s, ⟨ys, hy, hs'⟩, ⟨ys, hy, hs'⟩⟩
+
+/-- `dom(Λ(R)) = 𝟙` bounds the `R`-images of each point by the array of its set. -/
+theorem lamDomBound {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ l : List B.El, ∀ b, R a b → b ∈ l := by
+  obtain ⟨ys, hy⟩ := lamDen_total h a
+  exact ⟨ys, fun b hb => (((Rel.Lang.lamDen_iff R a ys).1 hy).2 b).2 hb⟩
+
+/-- `dom(Λ(∋)) = 𝟙` at arrays: the members of `xs` are an image. -/
+@[rel law] theorem lamListMemDom : dom (Λ («∋» : A.L ⟶ A)) = 𝟙 := lamBoundEntire fun xs => ⟨xs, fun _ h => h⟩
+
+/-- `dom(Λ(R S)) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `R S` lies in the union of the
+    `S`-images of the members of an `R`-image. -/
+@[rel law] theorem lamCompDom {R : A ⟶ B} {S : B ⟶ C} (hR : dom (Λ R) = 𝟙) (hS : dom (Λ S) = 𝟙) :
+    dom (Λ (R ≫ S)) = 𝟙 := by
+  choose f hf using lamDomBound hS
+  choose g hg using lamDomBound hR
+  exact lamBoundEntire fun a => ⟨(g a).flatMap f, fun c ⟨b, hb, hc⟩ => List.mem_flatMap.2 ⟨b, hg a b hb, hf b c hc⟩⟩
+
+/-- `dom(Λ(R ∪ S)) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `R ∪ S` is in one of the two sets. -/
+@[rel law] theorem lamUnionDom {R S : A ⟶ B} (hR : dom (Λ R) = 𝟙) (hS : dom (Λ S) = 𝟙) : dom (Λ (R ⊔ S)) = 𝟙 := by
+  choose f hf using lamDomBound hR
+  choose g hg using lamDomBound hS
+  exact lamBoundEntire fun a => ⟨f a ++ g a, fun b h => List.mem_append.2 (Or.imp (hf a b) (hg a b) h)⟩
+
 end
 
 -- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` and a body read `powerRelator.map`
@@ -216,6 +254,14 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
     obtain ⟨hl, h1⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h1
     obtain ⟨-, h2⟩ := (Rel.Lang.mapDen_iff _ _ _).1 h2
     exact (Rel.Lang.mapDen_iff _ _ _).2 ⟨hl, fun t a b => ⟨h1 t a b, h2 t a b⟩⟩
+
+/-- `L(R) ∋ ⊑ ∋ R`: a member of the mapped array is the `R`-image of a member of the array. -/
+@[rel law] theorem memLax (R : A ⟶ B) : L R ≫ «∋» ≤ «∋» ≫ R := by
+  simp only [L, ← Rel.Lang.mapDen_eq_listRelator]
+  rintro xs b ⟨ys, hmap, hb⟩
+  obtain ⟨hl, hm⟩ := (Rel.Lang.mapDen_iff _ _ _).1 hmap
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
+  exact ⟨xs[i]'(by omega), List.getElem_mem _, hm i (by omega) hi⟩
 
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
     `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
@@ -240,6 +286,69 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
     have h := Rel.Lang.pDen_recip R
     simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
     exact h
+
+section
+variable {C D : Obj}
+
+/-- `P(S)` pointwise: each member of the target has an `S`-preimage in the source, each of the source an image. -/
+theorem powerMap_iff (S : A ⟶ B) (xs : A.P.El) (ys : B.P.El) : powerRelator.map S xs ys ↔
+    (∀ c ∈ ys.1, ∃ a ∈ xs.1, S a c) ∧ ∀ a ∈ xs.1, ∃ c ∈ ys.1, S a c := by
+  have h := Rel.Lang.pDen_iff S xs ys
+  simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
+  exact h
+
+/-- `Λ` is lax natural for the power relator (B&dM p.181): `G φ ⊑ ψ S` and `G° ψ ⊑ φ S°` give
+    `G Λ(φ) ⊑ Λ(ψ) P(S)` where `Λ(ψ)` is total. -/
+@[rel law] theorem lamLax {G : C ⟶ A} {φ : A ⟶ B} {ψ : C ⟶ D} {S : D ⟶ B} (h : dom (Λ ψ) = 𝟙)
+    (h1 : G ≫ φ ≤ ψ ≫ S) (h2 : G° ≫ ψ ≤ φ ≫ S°) : G ≫ Λ φ ≤ Λ ψ ≫ powerRelator.map S := by
+  refine fun c bs ⟨a, hg, hb⟩ => ?_
+  have hc : dom (Λ ψ) c c := by rw [h]
+  obtain ⟨-, ds, hd, -⟩ := hc
+  have hdm := (Rel.Lang.lamSet_iff ψ c ds).1 hd
+  have hbm := (Rel.Lang.lamSet_iff φ a bs).1 hb
+  refine ⟨ds, hd, (powerMap_iff _ _ _).2 ⟨fun b hmem => ?_, fun d hmem => ?_⟩⟩
+  · obtain ⟨d, hm, hs⟩ := h1 c b ⟨a, hg, (hbm b).1 hmem⟩
+    exact ⟨d, (hdm d).2 hm, hs⟩
+  · obtain ⟨b, hm, hs⟩ := h2 a d ⟨c, hg, (hdm d).1 hmem⟩
+    exact ⟨b, (hbm b).2 hm, hs⟩
+
+/-- B&dM (7.11): with `S` transitive, the `S`-extreme of the extremes of the sets is an extreme of their union
+    `Λ(elems ∋ elems ∋)`; `∋ ⊓ ((S ∪ 𝟙) / ∋)°` is the prelude's `est(S)`. -/
+@[rel law] theorem pEst {S : B ⟶ B} (h : S ≫ S ≤ S) :
+    powerRelator.map (elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°)) ≫ elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°) ≤
+      Λ (elems ≫ «∋» ≫ elems ≫ «∋») ≫ elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°) := by
+  have he : ∀ (s : B.P.El) b, (elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°)) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, S b c ∨ b = c := by
+    intro s b
+    constructor
+    · rintro ⟨l, rfl, hm, hd⟩
+      exact ⟨hm, fun c hc => hd c hc⟩
+    · rintro ⟨hm, hd⟩
+      exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
+  have hu : ∀ (ss : B.P.P.El) b, (elems ≫ «∋» ≫ elems ≫ «∋») ss b ↔ ∃ t ∈ ss.1, b ∈ t.1 := by
+    intro ss b
+    constructor
+    · rintro ⟨l, rfl, t, ht, l', rfl, hb⟩
+      exact ⟨t, ht, hb⟩
+    · rintro ⟨t, ht, hb⟩
+      exact ⟨_, rfl, t, ht, _, rfl, hb⟩
+  refine fun xss b ⟨ys, hP, hb⟩ => ?_
+  obtain ⟨hP1, hP2⟩ := (powerMap_iff _ _ _).1 hP
+  obtain ⟨hby, hbmax⟩ := (he _ _).1 hb
+  obtain ⟨z, hz⟩ := Rel.Lang.set_of_list (B := B) (xss.1.flatMap Subtype.val)
+  have hzm : ∀ b, b ∈ z.1 ↔ ∃ xs ∈ xss.1, b ∈ xs.1 := fun b => (hz b).trans List.mem_flatMap
+  refine ⟨z, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (hzm c).trans (hu _ _).symm, (he _ _).2 ⟨?_, fun c hc => ?_⟩⟩
+  · obtain ⟨xs, hxs, hest⟩ := hP1 b hby
+    exact (hzm b).2 ⟨xs, hxs, ((he _ _).1 hest).1⟩
+  · obtain ⟨xs, hxs, hcx⟩ := (hzm c).1 hc
+    obtain ⟨y, hy, hest⟩ := hP2 xs hxs
+    obtain ⟨-, hymax⟩ := (he _ _).1 hest
+    rcases hbmax y hy with hby' | rfl
+    · rcases hymax c hcx with hyc | rfl
+      · exact Or.inl (h b c ⟨y, hby', hyc⟩)
+      · exact Or.inl hby'
+    · exact hymax c hcx
+
+end
 
 /-- `foldP C` pointwise: `(m, p)` to `b` exactly where `C` takes `m` to `(p, b)`. -/
 theorem foldP_iff {M P : Obj} (C : M ⟶ P × B) (m : M.El) (p : P.El) (b : B.El) : foldP C (m, p) b ↔ C m (p, b) := by
