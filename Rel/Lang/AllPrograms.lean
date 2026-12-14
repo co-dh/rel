@@ -24,7 +24,6 @@ import Rel.Lang.ModuleTest
 import Rel.Lang.Test
 import Rel.Lang.TestArcs
 import Rel.Lang.TestAsc
-import Rel.Lang.TestCircuit
 import Rel.Lang.TestDemand
 import Rel.Lang.TestFloatObj
 import Rel.Lang.TestCast

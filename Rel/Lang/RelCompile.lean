@@ -238,10 +238,13 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     | none => throwError "#rel_compile: `{d}`: {e} does not unfold"
   -- Mathlib's Kleene star `R∗` is the row `star`
   | (``KStar.kstar, #[_, _, a]) => return word "star" [← go a]
-  | (``Rel.Core.Rel.mu, as) => match (as.back?.getD default).consumeMData with
+  -- `μX : φ` and `νX : φ`, written `mu fun X => φ` and `nu fun X => φ`
+  | (``Rel.Core.Rel.mu, as) | (``Rel.Core.Rel.nu, as) => match (as.back?.getD default).consumeMData with
     | Lean.Expr.lam x t b _ => withLocalDeclD x t fun y => do
-      return .fix {} true (short x) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
-    | _ => throwError "#rel_compile: `{d}`: {e} is no `μX : φ` written `mu fun X => φ`"
+      return .fix {} (e.isAppOf ``Rel.Core.Rel.mu) (short x) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
+    | _ => throwError "#rel_compile: `{d}`: {e} is no fixed point written `mu fun X => φ` or `nu fun X => φ`"
+  -- Freyd's left division `R \ S`; `R / S` is the law word `rdiv`
+  | (``Rel.Core.Rel.ldiv, #[_, _, _, a, b]) => return .bin {} .ldiv (← go a) (← go b)
   | (``Rel.Prog.fold, as) => match ← explicit e.getAppFn as with
     | [s] => return .fold {} false (← go s)
     | _ => throwError "#rel_compile: `{d}`: {e} is not a fold of one relation"
