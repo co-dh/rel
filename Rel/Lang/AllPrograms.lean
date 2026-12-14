@@ -6,7 +6,6 @@ import Rel.Programs.Edit
 import Rel.Programs.Frame
 import Rel.Programs.FrameGroup
 import Rel.Programs.FrameJoin
-import Rel.Programs.JobShop
 import Rel.Programs.Knapsack
 import Rel.Programs.Mss
 import Rel.Programs.Party

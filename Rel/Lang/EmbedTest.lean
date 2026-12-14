@@ -1,6 +1,6 @@
 import Rel.Core.Step
 import Rel.Run.Lang.Embed
-import Rel.Programs.JobShop
+import Rel.Programs.Prelude
 /-! The Rel language written inside Lean (`Embed`): the grammar's closedness, a Lean term in a body is an
     error (a keyword in it is a Rel name). The programs written with it are `Rel.Programs`, run by the
     `Test*` modules. -/
@@ -329,13 +329,18 @@ rel_program convLaw where
         (Relation.Comp R2 (Relation.Comp (flip R0) (flip (Core.Rel.graph fun p => p.1 :: p.2))) : _root_.Rel C.El (A.El × List A.El))
         _ = (Relation.Comp R2 (flip R1) : _root_.Rel C.El (A.El × List A.El)) := by rel_step [] h1
 
--- an existing program's bare `∋` on an array (`jobshop.s ≜ π₁° ran(sched ∋) π₂`) keeps its plan: `sched` then the
--- array's `∋`, no `elems`
+-- a bare `∋` on an array (`ran(sched ∋)`) keeps its plan: `sched` then the array's `∋`, no `elems`
+open Rel.Programs.prelude in
+rel_program memArr where
+    obj N = 0…3
+    sched : 1 ⟶ [N] ≜ Λ(⊤(1,N)) elems
+    s : N ⟶ N ≜ ran(sched ∋)
+
 /--
-info: def Rel.Programs.jobshop.c.t27 : Tm Obj.one ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64)) :=
-(Tm.call [] `_slot.26 none [] Programs.jobshop.c.t26).comp Tm.mem
+info: def Rel.Lang.EmbedTest.memArr.c.t3 : Tm Obj.one (Obj.atom QAtomicType.i64) :=
+(Tm.call [] `_slot.2 none [] memArr.c.t2).comp Tm.mem
 -/
-#guard_msgs in #print Rel.Programs.jobshop.c.t27
+#guard_msgs in #print Rel.Lang.EmbedTest.memArr.c.t3
 
 -- The declaration supplies the outer container after the two memberships were composed.
 rel_program setSurface where
@@ -360,7 +365,7 @@ rel_program thmBy where
         ⊑ := unit by exact h.le
       two
 
-/-- error: line 367, col 5: t: step at line 370, col 7: Rel.Lang.EmbedTest.thm.proof.unit, by its tactic: Unknown identifier `nope` -/
+/-- error: line 372, col 5: t: step at line 375, col 7: Rel.Lang.EmbedTest.thm.proof.unit, by its tactic: Unknown identifier `nope` -/
 #guard_msgs in
 open Rel.Programs.prelude thm in
 rel_program thmByFails where

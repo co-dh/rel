@@ -251,7 +251,7 @@ externs:
 # fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
 # trace is removed. GEN_PROGS lists a program after every generated module it imports (CylinderList imports ListFixLean).
 GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix \
-  Rel.Programs.Prefix Rel.Programs.Selsort Rel.Programs.JobShop \
+  Rel.Programs.Prefix Rel.Programs.Selsort \
   Rel.Programs.Quicksort \
   Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
   Rel.Programs.Frame Rel.Programs.Edit Rel.Programs.Chess Rel.Programs.CylinderList
