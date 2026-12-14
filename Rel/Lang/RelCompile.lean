@@ -271,6 +271,8 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let info ← getFunInfoNArgs e.getAppFn as.size
     let rs ← ((as.toList.zipIdx.zip info.paramInfo.toList).filterMap fun ((a, j), p) =>
       if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM go
+    -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
+    if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then return word (short c) rs

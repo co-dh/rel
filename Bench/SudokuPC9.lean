@@ -24,7 +24,7 @@ def unit : Cell ⟶ Unit := {(0,0),(0,9),(0,18),(1,0),(1,10),(1,18),(2,0),(2,11)
 def g : Cell ⟶ D := {(0,4),(6,8),(8,5),(10,3),(21,7),(28,2),(34,6),(40,8),(42,4),(49,1),(57,6),(59,3),(61,7),(63,5),(66,2),(72,1),(74,4)}
 
 def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
-def s₀ : Cell ⟶ D := g° \ 𝟙
+def s₀ : Cell ⟶ D := g° \ D.U
 def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
 /-- Live points, not (a peer with the same digit, or the same cell with another digit). -/
@@ -51,7 +51,7 @@ maximum recursion depth has been reached
 use `set_option maxRecDepth <num>` to increase limit
 use `set_option diagnostics true` to get diagnostic information
 ---
-warning: #rel_compile: no `Rel.Programs.sudokupc9.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+warning: #rel_compile: no `Rel.Programs.sudokupc9.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
 ---
 warning: #rel_compile: no `Rel.Programs.sudokupc9.s.den`: simp: Tactic `simp` failed with a nested error:
 maximum recursion depth has been reached

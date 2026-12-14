@@ -51,7 +51,7 @@ def unit : Cell ⟶ Unit := {(0,0),(0,4),(0,8),(1,0),(1,5),(1,8),(2,0),(2,6),(2,
 def g : Cell ⟶ D := {(0,4),(13,1),(15,4)}
 
 def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
-def s₀ : Cell ⟶ D := g° \ 𝟙
+def s₀ : Cell ⟶ D := g° \ D.U
 def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
 /-- Live points, not (a peer with the same digit, or the same cell with another digit). -/
@@ -68,9 +68,9 @@ def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 -- the den simp set does not close the left division, the complement or the `ν` body: these rows run, their soundness
 -- unproved
 /--
-warning: #rel_compile: no `Rel.Programs.sudokupc.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+warning: #rel_compile: no `Rel.Programs.sudokupc.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
 ---
-warning: #rel_compile: no `Rel.Programs.sudokupc.s.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Prod, Rel.Core.Rel.rpair, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+warning: #rel_compile: no `Rel.Programs.sudokupc.s.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Prod, Rel.Core.Rel.rpair, Eq, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Programs.sudokupc.K₀.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra]
 ---

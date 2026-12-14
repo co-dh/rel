@@ -1,3 +1,4 @@
+import Rel.Lang.Laws.Prog
 import Rel.Programs.CSP
 
 /-! # Sudoku arc consistency (AIMA §6.2.2)
@@ -5,12 +6,12 @@ import Rel.Programs.CSP
 A state is `s : Cell ⟶ D`, each cell related to the digits still possible for it. A cell's peers are the 20
 other cells in its row, column and box.
 
-## The start: `s₀ = g°\𝟙`
+## The start: `s₀ = g°\D.U`
 
-`s₀` is the largest `s` with `g° s ⊑ 𝟙`. Cell 0 is given 5:
+`s₀` is the largest `s` with `g° s ⊑ D.U` (`D.U` is `𝟙(D)`, the digits 1…9). Cell 0 is given 5:
 
 ```
-5 {g°} 0 {s} d     must imply     5 {𝟙} d,  i.e.  d = 5
+5 {g°} 0 {s} d     must imply     5 {D.U} d,  i.e.  d = 5
 ```
 
 Cell 2 is given nothing, so no path starts with `{g°} 2` and `s₀` holds all of 1…9 there, with no complement
@@ -61,7 +62,7 @@ def g : Cell ⟶ D := {(0,5),(1,3),(4,7),(9,6),(12,1),(13,9),(14,5),(19,9),(20,8
 def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
 
 /-- The givens, 1…9 elsewhere; see the module doc. -/
-def s₀ : Cell ⟶ D := g° \ 𝟙
+def s₀ : Cell ⟶ D := g° \ D.U
 def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
 def sol : Cell ⟶ D := {(0,5),(1,3),(2,4),(3,6),(4,7),(5,8),(6,9),(7,1),(8,2),(9,6),(10,7),(11,2),(12,1),(13,9),(14,5),(15,3),(16,4),(17,8),(18,1),(19,9),(20,8),(21,3),(22,4),(23,2),(24,5),(25,6),(26,7),(27,8),(28,5),(29,9),(30,7),(31,6),(32,1),(33,4),(34,2),(35,3),(36,4),(37,2),(38,6),(39,8),(40,5),(41,3),(42,7),(43,9),(44,1),(45,7),(46,1),(47,3),(48,9),(49,2),(50,4),(51,8),(52,5),(53,6),(54,9),(55,6),(56,1),(57,5),(58,3),(59,7),(60,2),(61,8),(62,4),(63,2),(64,8),(65,7),(66,4),(67,1),(68,9),(69,6),(70,3),(71,5),(72,3),(73,4),(74,5),(75,2),(76,8),(77,6),(78,1),(79,7),(80,9)}
@@ -79,7 +80,7 @@ maximum recursion depth has been reached
 use `set_option maxRecDepth <num>` to increase limit
 use `set_option diagnostics true` to get diagnostic information
 ---
-warning: #rel_compile: no `Rel.Programs.sudokuac.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+warning: #rel_compile: no `Rel.Programs.sudokuac.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
 ---
 warning: #rel_compile: no `Rel.Programs.sudokuac.s.den`: simp: Tactic `simp` failed with a nested error:
 maximum recursion depth has been reached

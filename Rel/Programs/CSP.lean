@@ -1,5 +1,4 @@
 import Rel.Lang.RelCompile
-import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
 
 /-! # Constraint propagation (AIMA §6.2), the definitions the Sudoku programs share
@@ -22,10 +21,5 @@ warning: #rel_compile: no `Rel.Programs.csp.AC3.den`: simp leaves the run term's
 -/
 #guard_msgs in
 #rel_compile prog
-
-/-- `AC3 A C s` is a fixed point of its body: every arc of the result is supported by the result. -/
-theorem AC3Fix {B D : Obj} (A : B ⟶ B) (C : D ⟶ D) (s : B ⟶ D) : AC3 A C s = s ⊓ A \ (AC3 A C s ≫ C) := calc
-  AC3 A C s = s ⊓ A \ (AC3 A C s ≫ C) := by
-    rel_step [AC3] (nuLdivFix s A C)
 
 end Rel.Programs.csp
