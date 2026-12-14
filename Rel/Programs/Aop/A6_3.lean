@@ -13,7 +13,7 @@ At the list datatype `α = [nil, snoc]` the algebras are `T = [e, S]` and `h = [
 namespace Rel.Programs
 open scoped Rel.Core.Rel
 
-open Rel.Programs.prelude Rel.Programs.aopA5_3 Rel.Programs.aopA5_5_Leaf Rel.Programs.aopS2_30 in
+open Rel.Programs.prelude Rel.Programs.aopA5_3 Rel.Programs.aopS2_30 in
 rel_program aopA6_3 where
     theorem relCataAlpha : ⦇nil, snoc⦈ = 𝟙 by Rel.Lang.Tm.fold_nil_snoc_den  -- Freyd.Alg.relCata_alpha, 02-categories.typ:84
     -- Freyd.Alg.hylo_fixed, 06-recursive.typ:120, 09-dynamic.typ:88
