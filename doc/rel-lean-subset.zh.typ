@@ -233,3 +233,17 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
 - 逐个去掉证明里写出的参数（`(A := …)`），文件仍 elaborate 就保留删除。这一步由 Lean 判定，不靠文本规则。
 - 顺序：先 prelude（`Rel/Programs/Prelude/Lean.lean`，`prelude-sync` gate 对照旧 prelude 的行），再逐个程序；全部移植后删除
   `rel_program`、`Grammar.lean` 与匹配器。PLAN 的 M1–M4、L6–L8 由这一项取代。
+
+= 测试：`test` 语句的改写（E4，owner 批准 review-5 的 Z）
+
+旧 `rel_program` 里的测试语句按下表改写；一个测试若已被某条定理覆盖，就不留（owner 决定 G）。
+
+#tbl(c-run, (auto, 1fr), ([旧语句], [新写法]),
+  [`test e = 字面值`], [删；每个没有定理描述的 `def` 留一个 `#guard`，作为意图的例子],
+  [`test e₁ = e₂`], [写成 calc 定理；已有同名 law 则删],
+  [语法、解析测试], [删：文本前端随 `rel_program` 删除],
+  [报错文本], [`#guard_msgs` 钉在 `#rel_compile` 的报错上],
+  [`print e`], [`#eval`],
+  [`from Y upto n`], [Lean 的 `for` 或 `List.range` 外循环，调用编译后的常量],
+  [集合比较], [按值比较（无序数组按集合比），不比 `reprStr`],
+)
