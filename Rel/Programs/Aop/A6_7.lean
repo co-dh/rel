@@ -16,6 +16,8 @@ Not ported:
   `Rel.Lang.theta_zero_left`/`theta_zero_right` in `Rel/Lang/Laws/AopA6_7.lean`.
 - Λ_star (540): `Λ` is partial, so the row carries a domain premise read pointwise; proved as `Rel.Lang.lam_star` in
   `Rel/Lang/Laws/AopA6_7.lean`.
+- starCstar (`star(𝟙, R) = R∗`): the row is now defined as the closure, `Rel.Prog.Row.star T ≜ T∗`.
+- Tm.star_den (the den of the row `star`): `Rel.Lang.Prim.den_star` with `Rel.Core.Rel.kstar_def`.
 - star_simulation_by_fusion (10-appendix.typ:471): the statement is `starSimulation`'s.
 - star_div_prefixed (06-recursive.typ:515) and the division premise of the old `starSimulation`: steps of freyd's
   division proofs; `starTrans` is Mathlib's, `starSimulation` is proved below without division. -/
