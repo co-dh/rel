@@ -45,6 +45,11 @@ variable {A B : Obj}
 @[rel law] theorem divMap {C : Obj} {f : A ⟶ B} {X : C ⟶ B} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : X / f = X ≫ f° :=
   (Core.Rel.galois_rdiv f).u_unique (Core.Rel.galois_comp_map (idLeOfEntire hf) hs) fun _ => rfl
 
+/-- Left division by a map's converse is composition with the map (Freyd §2.31): `f° \ ·` and `f ·` are both right
+    adjoint to `f° ·`. -/
+@[rel law] theorem ldivMap {C : Obj} {f : A ⟶ B} {X : B ⟶ C} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : f° \ X = f ≫ X :=
+  (Core.Rel.galois_ldiv f°).u_unique (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) fun _ => rfl
+
 /-- Freyd.Alg.leftDiv_div (00-laws.typ:107): `S \ (X / W) = (S \ X) / W`, the two divisions commute. -/
 @[rel law] theorem ldivRdiv {C D : Obj} (S : A ⟶ B) (X : A ⟶ C) (W : D ⟶ C) :
     Core.Rel.ldiv S (Core.Rel.rdiv X W) = Core.Rel.rdiv (Core.Rel.ldiv S X) W :=
@@ -82,6 +87,18 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
 /-- Freyd.Alg.singletonMap_monic (00-laws.typ:385): `Λ(𝟙) Λ(𝟙)° ⊑ 𝟙`. -/
 @[rel law] theorem lamIdMonic : Λ (𝟙 : A ⟶ A) ≫ (Λ 𝟙)° ≤ 𝟙 :=
   fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
+
+/-- Freyd.Alg.singletonMap_entire: `Λ(𝟙)` has a set at every point, the singleton `[a]`. -/
+@[rel law] theorem lamIdEntire : dom (Λ (𝟙 : A ⟶ A)) = 𝟙 := by
+  unfold dom
+  refine Core.Rel.ext fun a a' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+  subst e
+  have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := A)) [a] [a] := by
+    rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, List.pairwise_singleton _ _⟩
+  obtain ⟨s, hs, -⟩ := hp
+  have hl : Λ (𝟙 : A ⟶ A) a s :=
+    ⟨[a], (Rel.Lang.lamDen_iff _ a [a]).2 ⟨List.pairwise_singleton _ _, fun b => by simp [eq_comm]⟩, hs⟩
+  exact ⟨s, hl, hl⟩
 
 /-- Freyd.Alg.Λ_comp_eps: where `Λ(R)` has a set at every point, `Λ(R)∋ = R`. -/
 @[rel law] theorem lamEps (R : A ⟶ B) (h : dom (Λ R) = 𝟙) : Λ R ≫ (elems ≫ «∋») = R := by
@@ -558,6 +575,12 @@ attribute [rel law] Core.Rel.comp_union
   · rintro ⟨b, ⟨-, hs⟩, hr, -⟩; exact ⟨b, hs, hr⟩
   · rintro ⟨b, hs, hr⟩; exact ⟨b, ⟨hr, hs⟩, hr, hs⟩
 
+/-- A simple `f` distributes over meets on its right (Freyd §2.13): both meets read `f`'s one image. -/
+@[rel law] theorem simpleCompInf {C : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (R T : B ⟶ C) :
+    f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
+  le_antisymm (le_inf (Core.Rel.comp_mono le_rfl inf_le_left) (Core.Rel.comp_mono le_rfl inf_le_right))
+    (by rintro _ _ ⟨⟨b, hb, hr⟩, ⟨b', hb', ht⟩⟩; exact ⟨b, hb, hr, (hs b' b ⟨_, hb', hb⟩) ▸ ht⟩)
+
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
@@ -646,6 +669,13 @@ end
 
 
 /-! ### Division (the allegory's, Freyd §2.31): AOP §7.1 `min R = ∈ ∩ (R / ∋)` and its forms -/
+
+/-- The converse of a right division is the left division of the converses, pointwise by definition. -/
+@[rel law] theorem recipRdiv {C : Obj} (X : A ⟶ C) (S : B ⟶ C) : (X / S)° = S° \ X° := rfl
+
+/-- `𝟙` is the unit of left division: `𝟙 \ R = R`. -/
+@[rel law] theorem ldivId (R : A ⟶ B) : 𝟙 \ R = R :=
+  Core.Rel.ext fun b _ => ⟨fun h => h b rfl, fun h _ e => e ▸ h⟩
 
 /-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
 @[rel law] theorem Row.est_cor (R : B ⟶ B) : Row.est (dom (π₁ ≫ R ⊓ π₂)) = ∋ ⊓ ((R ⊔ 𝟙) / ∋)° := by

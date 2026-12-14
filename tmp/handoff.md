@@ -7,6 +7,16 @@
   prodCompFst, catLax (stated on `⦇𝟙, cons⦈ʳₚ`, since the prelude defining `cat` sits above Prog).
 - Not ported in A8_1: recip_comp_Λ_le_recip_eps (needs a Λ-cancellation law), singletonMap_comp_eps (one citation).
 
+## Step 1 (done, 13a0b0f)
+- Rebased on df48904 (B1+B2); Prog.lean resolved: hooks in the header block, prodCompFst/Snd with products, catLax
+  after foldRP_up. Lesson: `checkout --ours` on a partly conflicted file drops the other side's clean hunks.
+
+## In progress: A7_1 (WIP commit)
+- New laws in Prog.lean: ldivMap (after divMap), lamIdEntire (after lamIdMonic), simpleCompInf (after domInter),
+  recipRdiv and ldivId (Division section, before Row.est_cor).
+- A7_1.lean rewritten as a rel_module: lamCompLb singletonMapCompLb memLeftDivEq lamCompEst singletonMapCompEst
+  bigUnionCompLb; skipped lamCompEstContext, powerRelMapCompEst. Still to do: AllPrograms import (line ~106).
+
 ## Left (not started)
 | File        | Rows                                                                                                                         |
 |-------------|------------------------------------------------------------------------------------------------------------------------------|
