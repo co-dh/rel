@@ -88,7 +88,6 @@ import Rel.Programs.Aop.A2_6
 import Rel.Programs.Aop.A4_6
 import Rel.Programs.Aop.A5_2
 import Rel.Programs.Aop.A5_3
-import Rel.Programs.Aop.A5_6_ListCombinators
 import Rel.Programs.Aop.A6_3
 import Rel.Programs.Aop.A6_TreeTip
 import Rel.Programs.Aop.A6_7

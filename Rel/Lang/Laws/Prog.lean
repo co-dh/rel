@@ -748,6 +748,24 @@ variable {C D E : Obj}
   · rintro ⟨p, ⟨hr, h⟩, e⟩; exact ⟨a, ⟨rfl, p.1, hr, hr⟩, e ▸ h⟩
   · rintro ⟨_, ⟨e, c, hc, -⟩, h⟩; exact ⟨(c, b), ⟨hc, e ▸ h⟩, rfl⟩
 
+/-- `π₁` is entire: every pair has a first component. -/
+@[rel law] theorem outlEntire : dom (π₁ : A × B ⟶ A) = 𝟙 := by
+  unfold dom π₁
+  exact Core.Rel.ext fun p q => ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, p.1, rfl, rfl⟩⟩
+
+/-- `π₂` is entire: every pair has a second component. -/
+@[rel law] theorem outrEntire : dom (π₂ : A × B ⟶ B) = 𝟙 := by
+  unfold dom π₂
+  exact Core.Rel.ext fun p q => ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, p.2, rfl, rfl⟩⟩
+
+/-- `π₂` is simple: a pair has one second component. -/
+@[rel law] theorem outrSimple : (π₂ : A × B ⟶ B)° ≫ π₂ ≤ 𝟙 := by
+  unfold π₂
+  rintro _ _ ⟨_, h1, h2⟩
+  simp only [flip, Core.Rel.graph] at h1 h2
+  subst h1 h2
+  rfl
+
 /-- The step of Freyd.Alg.pair_conditional (01-intro.typ): under `⟨𝟙, p⟩` the test `dom(π₂ K)` on the pair, then `π₁`, is
     the test `dom(p K)`. -/
 @[rel law] theorem pairDomOutl (p : A ⟶ C) (K : C ⟶ D) (R : A ⟶ E) :
