@@ -1,9 +1,10 @@
 import Rel.Lang.Laws.AopA6_2
 
-/-! # Hylomorphisms (freyd §6.3, `AOP/A6_3.lean`) at the list datatype, on the concrete core
+/-! # The relational catamorphism of freyd §6.3 (`AOP/A6_3.lean`) on the concrete core
 
-freyd's `H = ⦇T⦈°⦇h⦈` with `T = [e,S]`, `h = [e',S']` is `⦇[e,S]⦈° ⦇[e',S']⦈ : V ⟶ W`, and its recursion body
-`T°F(X)h` is `e°e' ∪ (S°(X×𝟙)S')`, since `[e,S]° F(X) [e',S'] = e°e' ∪ S°(X×𝟙)S'`. -/
+`Tm.fold_nil_snoc_den` is freyd `relCata_alpha` (`⦇nil, snoc⦈ = 𝟙`): `nil`, `snoc` are prelude rows, which
+`Laws/Prog` cannot import, so the proof stays here on their denotations. The hylomorphism laws are `Rel.Prog.hyloFix`
+and `Rel.Prog.hyloLe`. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
@@ -149,50 +150,5 @@ theorem Tm.fold_nil_snoc_den {E : Obj} (ρ : Val) :
   rw [ranSeed_iff, Tm.closedNil_den]
   simp only [nilDen, Core.Rel.graph]
   exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨(), h⟩⟩
-
-/-- The left fold at the seed `ran e` (`𝟙 ⊓ e°e`) starts from an image of `e`. -/
-theorem ranSeed_core_iff {V : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (w : V.El) :
-    (∃ a, (𝟙 _ ⊓ e° ≫ e) a w) ↔ ∃ m, e m w :=
-  ⟨fun ⟨_, rfl, m, _, hm⟩ => ⟨m, hm⟩, fun ⟨m, hm⟩ => ⟨w, rfl, m, hm, hm⟩⟩
-
-/-- freyd `hylo_fixed` on the core: `⦇e,S⦈°⦇e',S'⦈` is a fixed point of the body `e°e' ∪ (S°(X×𝟙)S')`. -/
-theorem hylo_fold_fix {E V W : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (S : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
-    (e' : _root_.Rel (Obj.El .one) (Obj.El W)) (S' : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)) :
-    e° ≫ e' ⊔ S° ≫ rprodMap ((foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ foldDen (𝟙 _ ⊓ e'° ≫ e') S') (𝟙 _) ≫ S' =
-      (foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ foldDen (𝟙 _ ⊓ e'° ≫ e') S' := by
-  refine Core.Rel.ext fun a b => ⟨?_, ?_⟩
-  · rintro (⟨m, hm, hm'⟩ | ⟨⟨a', x⟩, hS, ⟨b', x'⟩, ⟨⟨xs, h1, h2⟩, hx⟩, hS'⟩)
-    · exact ⟨[], (foldDen_empty _ _ _).2 ((ranSeed_core_iff e a).2 ⟨m, hm⟩),
-        (foldDen_empty _ _ _).2 ((ranSeed_core_iff e' b).2 ⟨m, hm'⟩)⟩
-    · obtain rfl : x = x' := hx
-      exact ⟨xs ++ [x], (foldDen_snoc _ _ _ _ _).2 ⟨a', h1, hS⟩, (foldDen_snoc _ _ _ _ _).2 ⟨b', h2, hS'⟩⟩
-  · rintro ⟨xs, h1, h2⟩
-    induction xs using snocInd with
-    | nil =>
-      obtain ⟨m, hm⟩ := (ranSeed_core_iff e a).1 ((foldDen_empty _ _ _).1 h1)
-      obtain ⟨m', hm'⟩ := (ranSeed_core_iff e' b).1 ((foldDen_empty _ _ _).1 h2)
-      cases m; cases m'
-      exact .inl ⟨_, hm, hm'⟩
-    | snoc L x _ =>
-      obtain ⟨u, hu, hS⟩ := (foldDen_snoc _ _ _ _ _).1 h1
-      obtain ⟨u', hu', hS'⟩ := (foldDen_snoc _ _ _ _ _).1 h2
-      exact .inr ⟨(u, x), hS, (u', x), ⟨⟨L, hu, hu'⟩, rfl⟩, hS'⟩
-
-/-- freyd `hylo_eq_mu`'s `≤` half on the core: `⦇e,S⦈°⦇e',S'⦈` is below every prefixed point of its body. -/
-theorem hylo_fold_le {E V W : Obj} (e : _root_.Rel (Obj.El .one) (Obj.El V)) (S : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
-    (e' : _root_.Rel (Obj.El .one) (Obj.El W)) (S' : _root_.Rel (Obj.El (.prod W E)) (Obj.El W)) (X : _root_.Rel V.El W.El)
-    (h : e° ≫ e' ⊔ S° ≫ rprodMap X (𝟙 _) ≫ S' ≤ X) :
-    (foldDen (𝟙 _ ⊓ e° ≫ e) S)° ≫ foldDen (𝟙 _ ⊓ e'° ≫ e') S' ≤ X := by
-  rintro a b ⟨xs, h1, h2⟩
-  induction xs using snocInd generalizing a b with
-  | nil =>
-    obtain ⟨m, hm⟩ := (ranSeed_core_iff e a).1 ((foldDen_empty _ _ _).1 h1)
-    obtain ⟨m', hm'⟩ := (ranSeed_core_iff e' b).1 ((foldDen_empty _ _ _).1 h2)
-    cases m; cases m'
-    exact h a b (.inl ⟨_, hm, hm'⟩)
-  | snoc L x ih =>
-    obtain ⟨u, hu, hS⟩ := (foldDen_snoc _ _ _ _ _).1 h1
-    obtain ⟨u', hu', hS'⟩ := (foldDen_snoc _ _ _ _ _).1 h2
-    exact h a b (.inr ⟨(u, x), hS, (u', x), ⟨ih u u' hu hu', rfl⟩, hS'⟩)
 
 end Rel.Lang

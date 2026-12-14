@@ -32,6 +32,9 @@ attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`
 attribute [rel law] Rel.Lang.listRelator
+-- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
+attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
+  mul_kstar_le_self
 
 namespace Rel.Prog
 variable {A B : Obj}
@@ -690,6 +693,51 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
       · obtain ⟨rfl, h⟩ := List.append_inj' hab rfl
         obtain rfl := List.singleton_inj.1 h
         exact ⟨u, hu, hf⟩
+/-- freyd `hylo_fixed` (06-recursive.typ:120): at the list datatype `α = [nil, snoc]`, `⦇e,S⦈°⦇e',S'⦈` is a fixed point
+    of the hylomorphism body `e°e' ∪ S°(X×𝟙)S'`; by induction on the last element. -/
+@[rel law] theorem hyloFix {C : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (e' : Obj.one ⟶ C) (S' : C × A ⟶ C) :
+    e° ≫ e' ⊔ S° ≫ (⦇e, S⦈° ≫ ⦇e', S'⦈ × 𝟙) ≫ S' = ⦇e, S⦈° ≫ ⦇e', S'⦈ := by
+  refine le_antisymm ?_ fun a b ⟨xs, h1, h2⟩ => ?_
+  · rintro a b (⟨m, hm, hm'⟩ | ⟨⟨a', x⟩, hS, ⟨b', x'⟩, ⟨⟨xs, h1, h2⟩, hx⟩, hS'⟩)
+    · exact ⟨[], (Rel.Lang.foldDen_empty _ _ _).2 ⟨a, rfl, m, hm, hm⟩, (Rel.Lang.foldDen_empty _ _ _).2 ⟨b, rfl, m, hm', hm'⟩⟩
+    · obtain rfl : x = x' := hx
+      exact ⟨xs ++ [x], (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨a', h1, hS⟩, (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨b', h2, hS'⟩⟩
+  · obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
+    cases ys with
+    | nil =>
+      obtain ⟨_, rfl, m, -, hm⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h1
+      obtain ⟨_, rfl, m', -, hm'⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h2
+      cases m; cases m'
+      exact .inl ⟨_, hm, hm'⟩
+    | cons x ys =>
+      rw [List.reverse_cons] at h1 h2
+      obtain ⟨u, hu, hS⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h1
+      obtain ⟨u', hu', hS'⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h2
+      exact .inr ⟨(u, x), hS, (u', x), ⟨⟨ys.reverse, hu, hu'⟩, rfl⟩, hS'⟩
+
+/-- freyd `hylo_eq_mu`'s `≤` half (06-recursive.typ:123): `⦇e,S⦈°⦇e',S'⦈` is below every prefixed point `X` of the
+    body `e°e' ∪ S°(X×𝟙)S'`; with `hyloFix` it is the least fixed point. -/
+@[rel law] theorem hyloLe {C : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (e' : Obj.one ⟶ C) (S' : C × A ⟶ C) (X : B ⟶ C)
+    (h : e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' ≤ X) : ⦇e, S⦈° ≫ ⦇e', S'⦈ ≤ X := by
+  rintro a b ⟨xs, h1, h2⟩
+  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
+  induction ys generalizing a b with
+  | nil =>
+    obtain ⟨_, rfl, m, -, hm⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h1
+    obtain ⟨_, rfl, m', -, hm'⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h2
+    cases m; cases m'
+    exact h _ _ (.inl ⟨_, hm, hm'⟩)
+  | cons x ys ih =>
+    rw [List.reverse_cons] at h1 h2
+    obtain ⟨u, hu, hS⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h1
+    obtain ⟨u', hu', hS'⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h2
+    exact h a b (.inr ⟨(u, x), hS, (u', x), ⟨ih u u' hu hu', rfl⟩, hS'⟩)
+
+open scoped Computability in
+/-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : D ⟶ A`: the least-fixed-point law of `R∗` (Mathlib's `mul_kstar_le_self`), which needs `S` an endo-relation. -/
+@[rel law] theorem compKstarLe {D : Obj} {R : A ⟶ A} {S : D ⟶ A} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
+  fun w _ ⟨_, s, r⟩ => r (fun a b => ∀ w, S w a → S w b)
+    (fun a _ hab w sw => hab.elim (· ▸ sw) fun ⟨d, rd, hd⟩ => hd w (h w d ⟨a, sw, rd⟩)) w s
 
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
