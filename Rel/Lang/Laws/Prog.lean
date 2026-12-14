@@ -565,27 +565,49 @@ theorem tauRow : (Λ 𝟙 ≫ elems : A ⟶ A.L) = Core.Rel.graph fun a => [a] :
 
 /-- AOP §5.6 (fold1 on non-empty lists): `L(f) fold1(w, S) = fold1(f w, (f × 𝟙) S)`. -/
 @[rel law] theorem fold1Fmap (f : C ⟶ A) (w : A ⟶ B) (S : A × B ⟶ B) :
-    L f ≫ Row.snoc° ≫ ⦇w, S⦈ʳₚ = Row.snoc° ≫ ⦇f ≫ w, (f × 𝟙) ≫ S⦈ʳₚ := by
-  rw [fold1Row, fold1Row, L, ← Rel.Lang.mapDen_eq_listRelator]
+    L f ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : C.L × C ⟶ C.L)° ≫ ⦇f ≫ w, (f × 𝟙) ≫ S⦈ʳₚ := by
+  rw [snocRow, snocRow, fold1Row, fold1Row, L, ← Rel.Lang.mapDen_eq_listRelator]
   exact Rel.Lang.fold1Den_fmap f w S
 
 /-- `fold1(w, S) ⊑ fold1(w', S') T` when `w ⊑ w' T` and `(𝟙 × T) S ⊑ S' T`. -/
 @[rel law] theorem fold1Lax {w : A ⟶ B} {S : A × B ⟶ B} {w' : A ⟶ C} {S' : A × C ⟶ C} {T : C ⟶ B}
-    (hw : w ≤ w' ≫ T) (hS : (𝟙 × T) ≫ S ≤ S' ≫ T) : Row.snoc° ≫ ⦇w, S⦈ʳₚ ≤ (Row.snoc° ≫ ⦇w', S'⦈ʳₚ) ≫ T := by
-  rw [fold1Row, fold1Row]
+    (hw : w ≤ w' ≫ T) (hS : (𝟙 × T) ≫ S ≤ S' ≫ T) : ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w', S'⦈ʳₚ) ≫ T := by
+  rw [snocRow, fold1Row, fold1Row]
   exact Rel.Lang.fold1Den_lax hw hS
 
 /-- `τ elems fold1(w, S) = w`: the singleton has no tail to recurse on. -/
-@[rel law] theorem fold1Tau (w : A ⟶ B) (S : A × B ⟶ B) : (Λ 𝟙 ≫ elems) ≫ Row.snoc° ≫ ⦇w, S⦈ʳₚ = w := by
-  rw [fold1Row, tauRow]
+@[rel law] theorem fold1Tau (w : A ⟶ B) (S : A × B ⟶ B) : (Λ 𝟙 ≫ elems) ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = w := by
+  rw [snocRow, fold1Row, tauRow]
   exact Rel.Lang.fold1Den_tau w S
 
 /-- `fold1(w, S)` is the one solution of `X = (τ elems)° w ∪ cons° (𝟙 × X) S`. -/
 @[rel law] theorem fold1UP {w : A ⟶ B} {S : A × B ⟶ B} {X : A.L ⟶ B}
-    (h : X = (Λ 𝟙 ≫ elems)° ≫ w ⊔ cons° ≫ (𝟙 × X) ≫ S) : X = Row.snoc° ≫ ⦇w, S⦈ʳₚ := by
-  rw [fold1Row]
+    (h : X = (Λ 𝟙 ≫ elems)° ≫ w ⊔ cons° ≫ (𝟙 × X) ≫ S) : X = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ := by
+  rw [snocRow, fold1Row]
   rw [tauRow] at h
   exact Rel.Lang.fold1Den_UP h
+/-- The prelude's `nonEmpty = dom(at(0))` is the coreflexive on the non-empty arrays. -/
+theorem nonEmptyRow : (dom («at» 0) : A.L ⟶ A.L) = fun xs ys => ys = xs ∧ 0 < xs.length := by
+  funext xs ys
+  apply propext
+  simp only [dom, «at», Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+  constructor
+  · rintro ⟨rfl, a, h, -⟩
+    exact ⟨rfl, (List.getElem?_eq_some_iff.1 h).1⟩
+  · rintro ⟨rfl, hl⟩
+    exact ⟨rfl, ys[0], List.getElem?_eq_getElem hl, List.getElem?_eq_getElem hl⟩
+
+/-- `nonEmpty fold1(w, S) = fold1(w, S)`: `fold1` has no image on `[]`. -/
+@[rel law] theorem fold1NonEmpty (w : A ⟶ B) (S : A × B ⟶ B) :
+    dom («at» 0) ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ := by
+  rw [snocRow, fold1Row, nonEmptyRow]
+  exact Rel.Lang.fold1Den_nonEmpty w S
+
+/-- `(𝟙 × nonEmpty) cons fold1(w, S) = (𝟙 × fold1(w, S)) S`: the tail's `fold1` already forces it non-empty. -/
+@[rel law] theorem fold1Cons (w : A ⟶ B) (S : A × B ⟶ B) :
+    (𝟙 × dom («at» 0)) ≫ cons ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = (𝟙 × ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ) ≫ S := by
+  rw [snocRow, fold1Row, nonEmptyRow]
+  exact Rel.Lang.fold1Den_consNE w S
 end
 
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
