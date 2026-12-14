@@ -1,6 +1,5 @@
 import Rel.Lang.Laws.AopS2_10
 import Rel.Lang.Laws.LamTotal
-import Rel.Lang.Laws.AopA4_6
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA7_7_Filter
 import Rel.Programs.Prelude
@@ -14,79 +13,6 @@ namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
-
-/-- `Λ(R S) = Λ(R) E(S)`, `E(S) = Λ(∋ S)`: the image of the set `Λ(R)` under `S`, when `Λ(R)` has a set at every point
-    (`dom(Λ(R)) = 𝟙`). `EDen_comp` is the case `R = ∋ R'`. -/
-theorem Tm.lamE_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val)
-    (h : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ) :
-    (Tm.comp R S).setLam.den ρ = (Tm.comp R.setLam S.setImage).den ρ :=
-  (Tm.setAbsorption_den ρ h).symm
-
-/-- `Λ(nil) = nil Λ(𝟙)`: `nil` is a map at every source, so `Tm.singleton_natural_den` needs no premise. -/
-theorem Tm.lamNilSingleton_den {A B : Obj} (ρ : Val) :
-    (Tm.comp (Tm.nil (A := A) (B := B)) (Tm.id (A := .arr B)).setLam).den ρ = (Tm.nil (A := A) (B := B)).setLam.den ρ :=
-  Tm.singleton_natural_den ρ
-    (Core.Rel.ext fun a b => by
-      rw [Tm.dom_den]
-      simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen]
-      exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, [], rfl, rfl⟩⟩)
-    (fun a b h => by
-      simp only [Tm.den, Tm.nil, Prim.den_nilRow, nilDen, Core.Rel.graph, flip, Function.flip_def] at h ⊢
-      obtain ⟨_, rfl, rfl⟩ := h; rfl)
-
-
-/-- `⟨π₁,S⟩ π₂ = S`: the first component is total. -/
-theorem Tm.pairOutr_den {B C D : Obj} {S : Tm (.prod B C) D} (ρ : Val) :
-    (Tm.comp (Tm.pair Tm.outl S) Tm.outr).den ρ = S.den ρ := by
-  simp only [Tm.den]
-  exact Core.Rel.ext fun a d => ⟨fun ⟨y, ⟨_, hy⟩, hd⟩ => by subst hd; exact hy, fun h => ⟨(a.1, d), ⟨rfl, h⟩, rfl⟩⟩
-
-/-- `Λ(π₂ R) = π₂ Λ(R)`: the second projection is a map, so `Tm.lam_fusion_den` needs no premise. -/
-theorem Tm.lamOutr_den {B C D : Obj} {R : Tm C D} (ρ : Val) :
-    (Tm.comp (Tm.outr (A := B) (B := C)) R).setLam.den ρ = (Tm.comp Tm.outr R.setLam).den ρ :=
-  Tm.lam_fusion_den ρ
-    (Core.Rel.ext fun a b => by
-      simp only [Tm.dom_den, Tm.den]
-      exact ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, a.2, rfl, rfl⟩⟩)
-    (fun a b h => by
-      simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph] at h ⊢
-      obtain ⟨_, rfl, rfl⟩ := h; rfl)
-
-/-- `[R inl, S inr] [P, Q] = [R P, S Q]`: a sum map before a junction is the junction of the branches. -/
-theorem Tm.sumMapJunc_den {A A' B B' C : Obj} {R : Tm A B} {S : Tm A' B'} {P : Tm B C} {Q : Tm B' C} (ρ : Val) :
-    (Tm.comp (Tm.junc (Tm.comp R Tm.inl) (Tm.comp S Tm.inr)) (Tm.junc P Q)).den ρ
-      = (Tm.junc (Tm.comp R P) (Tm.comp S Q)).den ρ := by
-  rw [Tm.junc_comp_den]
-  have h1 := Tm.u1_junc_den (R := P) (S := Q) ρ
-  have h2 := Tm.u2_junc_den (R := P) (S := Q) ρ
-  simp only [Tm.den, Relation.comp_assoc] at h1 h2 ⊢
-  rw [h1, h2]
-
-/-- `Λ([𝟙 inl, X inr] [nil, S]) = [nil Λ(𝟙), Λ(X S)]`: `sumMapJunc`, `Λ` of a junction (`Tm.Λ_junc_den`) and
-    `Λ(nil) = nil Λ(𝟙)` (`Tm.lamNilSingleton_den`). -/
-theorem Tm.subseqAlgLam_den {N C D E : Obj} {X : Tm C D} {S : Tm D (.arr E)} (ρ : Val) :
-    (Tm.comp (Tm.junc (Tm.comp Tm.id Tm.inl) (Tm.comp X Tm.inr))
-        (Tm.junc (Tm.nil (A := N) (B := E)) S)).setLam.den ρ
-      = (Tm.junc (Tm.comp (Tm.nil (A := N) (B := E)) (Tm.id (A := .arr E)).setLam) (Tm.comp X S).setLam).den ρ := by
-  have e := Tm.sumMapJunc_den (R := (Tm.id (A := N))) (S := X) (P := (Tm.nil (A := N) (B := E))) (Q := S) ρ
-  have l := Tm.Λ_junc_den (R := Tm.comp (Tm.id (A := N)) (Tm.nil (A := N) (B := E))) (S := Tm.comp X S) ρ
-  have hn : (Tm.comp (Tm.id (A := N)) (Tm.nil (A := N) (B := E))).setLam.den ρ
-      = (Tm.comp (Tm.nil (A := N) (B := E)) (Tm.id (A := .arr E)).setLam).den ρ := by
-    rw [Tm.lamNilSingleton_den]; simp only [Tm.setLam, Tm.toSet, Tm.den, Relation.eq_comp]
-  have e' : (Tm.comp (Tm.junc (Tm.comp Tm.id Tm.inl) (Tm.comp X Tm.inr)) (Tm.junc (Tm.nil (A := N) (B := E)) S)).setLam.den ρ
-      = (Tm.junc (Tm.comp (Tm.id (A := N)) (Tm.nil (A := N) (B := E))) (Tm.comp X S)).setLam.den ρ := by
-    simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢; rw [e]
-  rw [e', l]
-  change Core.Rel.junc _ _ = Core.Rel.junc _ _
-  rw [hn]
-
-/-- `[Λ(nil), U] = [nil Λ(𝟙), U]`: `Tm.lamNilSingleton_den` in the first arm of a junction. -/
-theorem Tm.lamNilJunc_den {N D E : Obj} {U : Tm D (.set (.arr E))} (ρ : Val) :
-    (Tm.junc (Tm.nil (A := N) (B := E)).setLam U).den ρ
-      = (Tm.junc (Tm.comp (Tm.nil (A := N) (B := E)) (Tm.id (A := .arr E)).setLam) U).den ρ := by
-  have h := Tm.lamNilSingleton_den (A := N) (B := E) ρ
-  change Core.Rel.junc (Tm.den ρ Tm.nil.setLam) _ = Core.Rel.junc (Tm.den ρ (Tm.comp Tm.nil (Tm.id (A := .arr E)).setLam)) _
-  rw [h]
 
 /-- The right fold with step `x :: u ∨ u` from `[]` relates `xs` to its sublists: keep or drop each head. -/
 theorem foldrDen_sublist {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}

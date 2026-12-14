@@ -35,6 +35,8 @@ attribute [rel law] Rel.Lang.listRelator
 -- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
 attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
   mul_kstar_le_self
+-- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
+attribute [rel law] GaloisConnection.l_bot bot_le
 
 namespace Rel.Prog
 variable {A B : Obj}
