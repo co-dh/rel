@@ -213,7 +213,8 @@ attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.
 
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
     `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
-    same body, associated the other way). -/
+    same body, associated the other way); freyd's `powerRel_mono`, `powerRel_id`, `powerRel_comp` (05-datatypes.typ:339,
+    341, 353) are `map_mono`, `map_id`, `map_comp`. -/
 @[rel law] def powerRelator : Core.Relator Obj.El where
   F A := A.P
   map S := (elems ≫ «∋» ≫ S) / (elems ≫ «∋») ⊓ ((elems ≫ «∋» ≫ S°) / (elems ≫ «∋»))°
