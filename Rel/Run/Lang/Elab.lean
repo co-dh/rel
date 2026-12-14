@@ -1612,7 +1612,7 @@ def arithOk (k : UInt8) (t : QAtomicType) : Bool :=
 def Pre.numsAt (mc : Lean.MetavarContext) : Pre → List (OTy × String × (QAtomicType → Bool))
   | .prim r _ s t _ => r.num.filterMap fun (v, ok) =>
     ((r.sig.2.2.varAt v (zonk mc t)).orElse fun _ => r.sig.2.1.varAt v (zonk mc s)).map (·, r.sym, ok.contains)
-  | .succ _ n => [(n, "succ", (· == .i64))]
+  | .succ _ n => succRow.num.map fun (_, ats) => (n, "succ", ats.contains)
   | .arith _ k n => [((nulPayload mc k n).getD n, (Op.arith k).sym, arithOk k)]
   -- an order at `sym` is the order of the texts (`symOrd`), which `build` gives or refuses for want of the dictionary
   -- at any other object `<` computes on no number object of its own: its definition's nodes carry theirs
@@ -1886,9 +1886,14 @@ def settle (m : Option OTy) (p : Pos) (as : List Arg) : Arg → M Arg
 def cmpTest (env : Env) (p : Pos) (o : Op) (a : OTy) : M (Option Pre) := do
   let strict := o == .lt
   let some (n, _) := (if o == .lt || o == .leq then cmpOps.find? (·.2 == strict) else none) | return none
-  -- by the row's constant, not the name in scope: a program's own `lt`/`le` must not stand for the prelude's
-  let some d := (cmpRow n).prelude.bind env.defOf | return none
+  -- by the row's constant in any prelude (`preludeRoots`), else the prelude's own while it is elaborated (`Env.defOf`)
+  let some d := (preludeRoots.findSome? (env.ext.lookup <| ·.str n)).orElse fun _ => env.defs.lookup n | return none
+  let (st, ms) := (← get, ← Lean.Meta.saveState)
   let (q, s, t) := (← settle none p [] (← d.apply p [])).plain
+  -- a test on pairs of pairs (the `rel_module` prelude's `lt`, `Prod.Lex`) is no order at an object that is no pair:
+  -- there the order stays open; `unify` would only record the clash
+  if let .prod (.prod ..) _ := zonk (← Lean.getMCtx) s then
+    unless zonk (← Lean.getMCtx) a matches .prod .. do set st; ms.restore; return none
   unify p s!"the source of the order test `{n}`" s (.prod a a); unify p s!"the target of the order test `{n}`" t (.prod a a)
   pure (some q)
 

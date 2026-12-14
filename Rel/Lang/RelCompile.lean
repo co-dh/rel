@@ -329,6 +329,14 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
       if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM go
     -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
     if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
+    -- a row's Lean word `Row.x` (how `LeanOut` prints the row `x`, `Hom`) is the row `x`
+    if c.getPrefix == `Rel.Prog.Row then if let some r := Prim.find? (short c) then return .op {} (.prim r.sym) [] rs
+    -- a prelude declaration that is a row's constant (`Prim.prelude`) and that no compiled prelude program holds (left
+    -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; an order
+    -- test (`cmpOps`) is no such row: its declaration is the order where the row has none
+    if c.getPrefix == `Rel.Prelude && !(Expand.relRegistry.getState (← getEnv)).exts.toList.any (·.1 == (`Rel.Prelude.prelude).str (short c)) then
+      if let some r := prims.find? (·.prelude.bind preludeName? == some (short c)) then
+        if r.sig.1.length == rs.length && !cmpOps.any (·.1 == r.sym) then return .op {} (.prim r.sym) [] rs
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
     if let some r := leftRow (← getEnv) c then return .op {} (.prim r.sym) [] rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component

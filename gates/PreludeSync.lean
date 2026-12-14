@@ -14,7 +14,6 @@ def allow : List (String × Name × String) := [
   ("dom", ``Rel.Prog.dom, "Rel.Prog's, shared with every program"),
   ("ran", ``Rel.Prog.ran, "Rel.Prog's, shared with every program"),
   ("frac", ``Rel.Prog.symDiv, "Rel.Prog's symmetric division"),
-  ("lt", ``LT.lt, "Lean's < on A.El (Obj.instLinearOrder); the pairs in order are cor (· < ·)"),
   ("le", ``Rel.Prog.leq, "Lean's ≤ on A.El, Rel.Prog.leq as a relation; in order or equal is cor (· ≤ ·)"),
   ("∈", ``Rel.Prog.«∋», "the converse ∋° of Rel.Prog's ∋"),
   ("≥", ``GE.ge, "Lean's ≥ on A.El, the converse of ≤"),

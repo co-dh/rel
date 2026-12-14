@@ -64,6 +64,10 @@ def In (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
 def star (R : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
 /-- the Q-extreme: an element with no partner outside Q ∪ 𝟙; AOP §7.1 min (Q ∪ 𝟙) = ∋ ∩ ((Q ∪ 𝟙) / ∋)° -/
 def est (Q : B ⟶ B) : B.L ⟶ B := ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°
+/-- the order `<` reads at a pair (`Elab.cmpTest`): the lexicographic one, Mathlib's `Prod.Lex` (`Prod.lex_def`),
+    `(a, b) < (c, d)` when `a < c`, or `a = c` and `b < d`; above `asc`, whose order at a pair it is -/
+def lt : (B × C) × (B × C) ⟶ (B × C) × (B × C) :=
+  dom (π₁ ≫ π₁ ≫ (· < ·) ⊓ π₂ ≫ π₁) ⊔ dom (π₁ ≫ π₁ ⊓ π₂ ≫ π₁) ≫ dom (π₁ ≫ π₂ ≫ (· < ·) ⊓ π₂ ≫ π₂)
 /-- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it -/
 def asc (N : Obj.long ⟶ Obj.long) (P : B ⟶ B) : Obj.long ⟶ B :=
   (dom P ≫ Λ ((· > ·) ≫ dom P) ≫ elems ≫ length N)°
@@ -162,47 +166,20 @@ def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 
 -- the declarations the pipeline cannot run yet, each with why, and those naming them: the program is the rest, and
 -- this list may only shrink (/data/tmp/e1/gaps.md)
-/--
-error: #rel_compile: `Rel.Prelude.iasc`: < at A×long: the order of an object that is no atom is the prelude's `lt`, which is not defined above this line; with the number checks left to each use: < at A×long: the order of an object that is no atom is the prelude's `lt`, which is not defined above this line
+/-- error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
 ---
-error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
----
-error: #rel_compile: `Rel.Prelude.snoc` names `cat`, which is left out
----
-error: #rel_compile: `Rel.Prelude.fold1` names `snoc`, which is left out
----
-error: #rel_compile: `Rel.Prelude.prefix` names `cat`, which is left out
----
-error: #rel_compile: `Rel.Prelude.suffix` names `cat`, which is left out
----
-error: #rel_compile: `Rel.Prelude.last` names `snoc`, which is left out
+error: #rel_compile: `Rel.Prelude.fold1`: the converse of a parameter run on demand does not run on demand, so R° reads R whole: 1 has no universe; compose a set of its elements before it (§a); with the number checks left to each use: the converse of a parameter run on demand does not run on demand, so R° reads R whole: 1 has no universe; compose a set of its elements before it (§a)
 ---
 error: #rel_compile: `Rel.Prelude.drop`: #rel_compile: `Rel.Prog.foldN`: no Rel term reads Rel.Core.Rel.junc e
   S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
 ---
 error: #rel_compile: `Rel.Prelude.take`: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only; with the number checks left to each use: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only
 ---
-error: #rel_compile: `Rel.Prelude.inits` names `prefix`, which is left out
----
-error: #rel_compile: `Rel.Prelude.cup` names `cat`, which is left out
----
 error: #rel_compile: `Rel.Prelude.P`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
 ---
 error: #rel_compile: `Rel.Prelude.lplus`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
 ---
-error: #rel_compile: `Rel.Prelude.concat` names `cat`, which is left out
----
-error: #rel_compile: `Rel.Prelude.subseq` names `snoc`, which is left out
----
-error: #rel_compile: `Rel.Prelude.filter` names `snoc`, which is left out
----
-error: #rel_compile: `Rel.Prelude.positions` names `cat`, which is left out
----
-error: #rel_compile: `Rel.Prelude.merge` names `cat`, which is left out
----
-error: #rel_compile: `Rel.Prelude.perm` names `cat`, which is left out
----
-error: #rel_compile: `Rel.Prelude.sort` names `perm`, which is left out
+error: #rel_compile: `Rel.Prelude.positions`: `Rel.Prelude.prelude.try.dom`'s argument runs in no form it takes: closed, on demand or tested on pairs: [A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: `Rel.Prelude.prelude.try.dom`'s argument runs in no form it takes: closed, on demand or tested on pairs: [A] has no universe; compose a set of its elements before it (§a)
 ---
 warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr]
 ---
@@ -210,20 +187,47 @@ warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's sid
 ---
 warning: #rel_compile: no `Rel.Prelude.est.den`: simp leaves the run term's side with [Relation.Comp, Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, Rel.Obj.arr, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
+warning: #rel_compile: no `Rel.Prelude.lt.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true]
+---
 warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Rel.Lang.ordRelDen, Bool.true]
+---
+warning: #rel_compile: no `Rel.Prelude.iasc.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
 warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
+warning: #rel_compile: no `Rel.Prelude.snoc.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
 warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's side with [Rel.Obj.arr, Prod, Rel.Dep.Carrier, Rel.QAtomicType.i64, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
+warning: #rel_compile: no `Rel.Prelude.prefix.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.suffix.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.last.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Prelude.inits.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
+---
+warning: #rel_compile: no `Rel.Prelude.cup.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.concat.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.subseq.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
 warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Prelude.filter.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
 warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
 warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
+warning: #rel_compile: no `Rel.Prelude.merge.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Prod.mk, Rel.Dep.Carrier, Rel.QAtomicType.i64, Rel.Obj.atom, Singleton.singleton, Rel.Prog.instSingletonProd_rel, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, List.nil]
+---
+warning: #rel_compile: no `Rel.Prelude.perm.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
 warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
--/
+---
+warning: #rel_compile: no `Rel.Prelude.sort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length] -/
 #guard_msgs (whitespace := lax) in
 #rel_compile prelude
 
