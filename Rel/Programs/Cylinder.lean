@@ -1,141 +1,151 @@
-import Rel.Programs.Prelude
-import Rel.Programs.ListFix
-import Rel.Lang.Laws.ListFix
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
+import Rel.Programs.ListFixCalc
 
-/-! # Shortest paths on a cylinder
+rel_module
 
-B&dM §7.4 (diag/aop/07-optimisation.typ, "Shortest paths on a cylinder", the `Vec` version): a matrix of `m` columns of
-`n` squares is `[[N]]`, a path is `[N]`, the `p` candidate paths into a row are `[[N]]`; every count is the array's
-length, so `τ elems` and `cons` of the book's sum functor are `τ elems` and `cons` of the prelude. `gen` extends every candidate
-path by one column; `Q` keeps one path per square. `cp` is the book's `Λ(𝟙×∋)`, so a square's candidates are sorted. -/
+/-! # The cylinder of B&dM p.182 (`rel_program cylinder`), as Lean declarations
 
-namespace Rel.Programs
+A path down a cylinder of rows: `moves` the three next squares of a row (rotated up, kept, rotated down), `trans` the
+rows' moves laid side by side, `gen` every path one row longer, `genFold` every path, `Q R` the greedy step that
+keeps only an `R`-cheapest continuation per square, `qFold R` the greedy fold. `cylLaws` is B&dM p.182: the cheapest
+of the greedy paths is a cheapest of all paths.
 
-open Rel.Programs.prelude Rel.Programs.listFix in
-rel_program cylinder where
-    obj N = 0…40                                  -- the squares and their sums, non-negative
-    obj NE(A, X) = A + (A×X)                      -- the non-empty list `μ(NE(A))`: `A` alone, or `A` in front of the rest
+Generalised over any `R : A.L ⟶ A.L` (the old program fixed `R = sum ≤ sum°` on `N = 0…40`), which is the stronger
+theorem; the old value tests (`row`, `x`, `y`, `c`, `w`) are dropped because `#rel_compile` cannot compile `est`,
+`fold1`, `concat` or `cat`, so no `#guard` can run them. The row laws are Prog laws: `estConcat`, `cons713`,
+`tauEstPt`, `fold1Fmap`, `fold1Lax`, `zipLax` (the old `zipLax` is its `S := 𝟙` case); `prodComp` is
+`Core.BiRelator.prod.map_comp`; `transW'` `transS'` are the two premises of `fold1Lax` inside `transNat`. -/
 
-    /- The moves of a row: rotate it up, leave it, rotate it down (`moves(x) = (up(x), x, down(x))`, a 3×n matrix), and
-       the book's transpose `trans : PNX ⟶ NPX` (p.180, `trans{(a,b,c),(x,y,z)} = ({a,x},{b,y},{c,z})`): entry `k`, for
-       each position `k` of the first row, is the set `Λ` of the `k`-th components; `ix` relates a row to each
-       `(k, x)` with `x` at position `k`. `P` is the power relator of B&dM §5.4 (Egli-Milner). -/
+open Rel Rel.Prog Rel.Prelude Rel.Programs.ListFix
 
-    moves : [A] ⟶ [[A]] ≜ ⟦up, 𝟙, down⟧
-    cp : A×[B] ⟶ [A×B] ≜ Λ(𝟙×∋) elems    -- B&dM p.126 cp(F) ≜ Λ(F(𝟙,∋)) at F(A,X) = A×X: the square paired with each candidate
-    trans : [[A]] ⟶ [[A]] ≜ fold1(L(τ elems), zip L(cons))   -- B&dM p.269: the rows laid out as columns, cut at the shortest
+namespace Rel.Programs.Cylinder
 
-    /- `gen` (table `vec-defn-cyl`): the new column's squares each in front of every candidate path of their three
-       neighbours. `⦇gen⦈` and `⦇Q⦈` are folds over the non-empty array of columns, from the last column (one
-       one-square path per square, the base case `L(τ elems τ elems)`, `L(τ elems)`) to the first. -/
+variable {A B : Obj}
 
-    gen : [A]×[[[A]]] ⟶ [[[A]]] ≜ (𝟙×(moves trans L(concat)))zip L(cp L(cons))
-    genFold : [[A]] ⟶ [[[A]]] ≜ fold1(L(τ elems τ elems), gen)
-    paths : [[A]] ⟶ [[A]] ≜ genFold concat
+/-- the three next squares of a row: rotated up, kept, rotated down -/
+def moves : A.L ⟶ A.L.L := ⟨up, ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩ ≫ cons
 
-    R : [N] ⟶ [N] ≜ sum ≤(N,N) sum°                  -- a path is R-below another when its cost is at most the other's
-    Q : [N]×[[N]] ⟶ [[N]] ≜ (𝟙×(moves trans L(est(R))))zip L(cons)
-    qFold : [[N]] ⟶ [[N]] ≜ fold1(L(τ elems), Q)
+/-- `(a, bs) ↦ [(a, b) | b ∈ bs]` -/
+def cp : A × B.L ⟶ (A × B).L := Λ (𝟙 × ∋) ≫ elems
 
-    /- The run of the book on the columns `1 2 3 4` and `5 6 7 8` (m = 2, n = 4, p = 3). -/
+/-- the rows' lists laid side by side: the `i`-th list of the result holds the `i`-th member of each row -/
+def trans : A.L.L ⟶ A.L.L := fold1 (L (Λ 𝟙 ≫ elems)) (zip ≫ L cons)
 
-    obj K = {a}
-    row : K ⟶ [N] ≜ {(a,5 6 7 8)}
-    test row moves = {(a,[6 7 8 5] [5 6 7 8] [8 5 6 7])}
-    test row moves trans ={(a,[6 5 8] [7 6 5] [8 7 6] [5 8 7])}
+/-- every path one row longer: each square of the new row in front of each path ending next to it -/
+def gen : A.L × A.L.L.L ⟶ A.L.L.L := (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L (cp ≫ L cons)
 
-    x : K ⟶ [[N]] ≜ {(a,[1 2 3 4] [5 6 7 8])}
-    y : K ⟶ [[N]] ≜ {(a,[[5 6 7 8]])}
+/-- every path down the rows, grouped by its first square -/
+def genFold : A.L.L ⟶ A.L.L.L := fold1 (L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems)) gen
 
-    /- `vec-fold-step`: the last column alone, each square its own one-square path. -/
+/-- every path down the rows -/
+def paths : A.L.L ⟶ A.L.L := genFold ≫ concat
 
-    test y genFold = {(a,[[5]] [[6]] [[7]] [[8]])}
-    test y qFold = {(a,[5] [6] [7] [8])}
+/-- the greedy step: each square of the new row in front of an `R`-cheapest path ending next to it -/
+def Q (R : A.L ⟶ A.L) : A.L × A.L.L ⟶ A.L.L := (𝟙 × (moves ≫ trans ≫ L (est R))) ≫ zip ≫ L cons
 
-    /- `vec-step`: one `gen` on the column `1 2 3 4` and that fold (`c`), then the whole fold and its paths. -/
+/-- the greedy fold: one path per square -/
+def qFold (R : A.L ⟶ A.L) : A.L.L ⟶ A.L.L := fold1 (L (Λ 𝟙 ≫ elems)) (Q R)
 
-    c : K ⟶ [[[N]]] ≜ y genFold
-    w : K ⟶ [N]×[[[N]]] ≜ ⟨x at(0), c⟩
-    test w gen = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
-    test x genFold = {(a,[[1 5] [1 6] [1 8]] [[2 5] [2 6] [2 7]] [[3 6] [3 7] [3 8]] [[4 5] [4 7] [4 8]])}
-    test x paths = {(a,[1 5] [1 6] [1 8] [2 5] [2 6] [2 7] [3 6] [3 7] [3 8] [4 5] [4 7] [4 8])}
+/-- `moves` is lax natural: `L(S) moves ⊑ moves L(L(S))`. -/
+theorem movesLax (S : A ⟶ B) : L S ≫ moves ≤ moves ≫ L (L S) :=
+  calc L S ≫ moves = (L S ≫ ⟨up, ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩) ≫ cons := by rel_step [moves] rfl
+    _ ≤ ⟨L S ≫ up, L S ≫ ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩ ≫ cons := Core.Rel.comp_mono (compPairLe _ _ _) le_rfl
+    _ = ⟨L S ≫ up, (L S ≫ ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩) ≫ cons⟩ ≫ cons := by rel_step [] rfl
+    _ ≤ ⟨L S ≫ up, ⟨L S ≫ 𝟙, L S ≫ down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩ ≫ cons :=
+      Core.Rel.comp_mono (Core.Rel.rpair_mono le_rfl (Core.Rel.comp_mono (compPairLe _ _ _) le_rfl)) le_rfl
+    _ = ⟨L S ≫ up, ⟨𝟙 ≫ L S, (L S ≫ down) ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩ ≫ cons := by rel_step [] rfl
+    _ ≤ ⟨up ≫ L S, ⟨𝟙 ≫ L S, (down ≫ L S) ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩ ≫ cons :=
+      Core.Rel.comp_mono (Core.Rel.rpair_mono (upLax S)
+        (Core.Rel.comp_mono (Core.Rel.rpair_mono le_rfl (Core.Rel.comp_mono (downLax S) le_rfl)) le_rfl)) le_rfl
+    _ = ⟨up ≫ L S, ⟨𝟙 ≫ L S, down ≫ (Λ 𝟙 ≫ elems) ≫ L (L S)⟩ ≫ cons⟩ ≫ cons := by rel_step [] (tauNat (L S))
+    _ = ⟨up ≫ L S, ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ (L S × L (L S)) ≫ cons⟩ ≫ cons := by
+      rel_step [pair, prod] (Core.Rel.rpair_rprodMap 𝟙 (down ≫ Λ 𝟙 ≫ elems) (L S) (L (L S)))
+    _ = ⟨up ≫ L S, (⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons) ≫ L (L S)⟩ ≫ cons := by rel_step [] (consNat (L S))
+    _ = ⟨up, ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩ ≫ (L S × L (L S)) ≫ cons := by
+      rel_step [pair, prod] (Core.Rel.rpair_rprodMap up (pair 𝟙 (down ≫ Λ 𝟙 ≫ elems) ≫ cons) (L S) (L (L S)))
+    _ = moves ≫ L (L S) := by rel_step [moves] (consNat (L S))
 
-    /- `vec-q-step`: the greedy fold keeps one path per square (`run_kept`), the cheapest of those costs 6 (`run_cyl`). -/
+/-- the seed premise of `transNat`: `L(S) L(τ elems) = L(τ elems) L(L(S))` (the old `transW'`) -/
+theorem transW (S : A ⟶ B) : L S ≫ L (Λ 𝟙 ≫ elems) = L (Λ 𝟙 ≫ elems) ≫ L (L S) :=
+  calc L S ≫ L (Λ 𝟙 ≫ elems) = L (S ≫ Λ 𝟙 ≫ elems) := by rel_step [L] (Lang.listRelator.map_comp S (Λ 𝟙 ≫ elems))
+    _ = L ((Λ 𝟙 ≫ elems) ≫ L S) := by rel_step [] (tauNat S)
+    _ = L (Λ 𝟙 ≫ elems) ≫ L (L S) := by rel_step [L] (Lang.listRelator.map_comp (Λ 𝟙 ≫ elems) (L S))
 
-    test x qFold = {(a,[1 5] [2 5] [3 6] [4 5])}
-    test x qFold est(R) = {(a,1 5)}
-    test x qFold est(R) sum = {(a,6)}
-    test x paths est(R) = {(a,1 5)}
+/-- the step premise of `transNat`: `(𝟙×L(L(S))) (L(S)×𝟙) zip L(cons) ⊑ zip L(cons) L(L(S))` (the old `transS'`) -/
+theorem transS (S : A ⟶ B) : (𝟙 × L (L S)) ≫ (L S × 𝟙) ≫ zip ≫ L cons ≤ (zip ≫ L cons) ≫ L (L S) :=
+  calc (𝟙 × L (L S)) ≫ (L S × 𝟙) ≫ zip ≫ L cons = (L S × L (L S)) ≫ zip ≫ L cons := by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.L.El) 𝟙 (L S) (L (L S)) 𝟙)
+    _ = ((L S × L (L S)) ≫ zip) ≫ L cons := by rel_step [] rfl
+    _ ≤ (zip ≫ L (S × L S)) ≫ L cons := Core.Rel.comp_mono (zipLax S (L S)) le_rfl
+    _ = zip ≫ L ((S × L S) ≫ cons) := by rel_step [L] (Lang.listRelator.map_comp (S × L S) cons)
+    _ = zip ≫ L (cons ≫ L S) := by rel_step [] (consNat S)
+    _ = (zip ≫ L cons) ≫ L (L S) := by rel_step [L] (Lang.listRelator.map_comp cons (L S))
 
-    /- B&dM p.182, the three laws behind `cyl_laws`: the greedy path is among the generated (`Qfold_le_genFold`), and a
-       cheapest of the rows' cheapest is a cheapest of the laid end to end (`est_concat`, `R` transitive). -/
+/-- `trans` is lax natural: `L(L(S)) trans ⊑ trans L(L(S))`, by `fold1Lax` after `fold1Fmap`. -/
+theorem transNat (S : A ⟶ B) : L (L S) ≫ trans ≤ trans ≫ L (L S) :=
+  calc L (L S) ≫ trans = L (L S) ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), zip ≫ L cons⦈ʳₚ := by rel_step [trans, fold1, snoc, cat] rfl
+    _ = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L S ≫ L (Λ 𝟙 ≫ elems), (L S × 𝟙) ≫ zip ≫ L cons⦈ʳₚ := by
+      rel_step [] (fold1Fmap (L S) (L (Λ 𝟙 ≫ elems)) (zip ≫ L cons))
+    _ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), zip ≫ L cons⦈ʳₚ) ≫ L (L S) :=
+      fold1Lax (le_of_eq (transW S)) (transS S)
+    _ = trans ≫ L (L S) := by rel_step [trans, fold1, snoc, cat] rfl
 
-    theorem estConcat(S : A ⟶ A) if S S ⊑ S then L(est(S)) est(S) ⊑ concat est(S) by Rel.Lang.Tm.estConcat_den
-    test x qFold ⊑ x genFold L(est(R))
-    test c L(est(R)) est(R) ⊑ c concat est(R)
+/-- the seed premise of `qfoldLe`: `tauEstPt` under `L` (the old `tauEst`) -/
+theorem tauEst (R : A.L ⟶ A.L) : L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ≫ L (est R) :=
+  calc L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ (Λ 𝟙 ≫ elems) ≫ est R) := Lang.listRelator.map_mono (tauEstPt R)
+    _ = L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ≫ L (est R) := by
+      rel_step [L] (Lang.listRelator.map_comp ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) (est R))
 
-    /- B&dM p.183 (7.13) on `Vec`: the new square in front of each of the candidates and then the cheapest of them is
-       beaten by the cheapest first (`cyl_7_13`); with `zip`, `trans` and `moves` lax natural it is `fusion`. -/
+/-- B&dM p.183 (7.13) fused: the greedy step after the cheapest of each candidate list is beaten by the cheapest of
+    every path one row longer, for `R` transitive with `(𝟙×R) ⊑ cons R cons°`. -/
+theorem fusion (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
+    (𝟙 × L (est R)) ≫ Q R ≤ gen ≫ L (est R) :=
+  calc (𝟙 × L (est R)) ≫ Q R = (𝟙 × L (est R)) ≫ (𝟙 × (moves ≫ trans ≫ L (est R))) ≫ zip ≫ L cons := by rel_step [Q] rfl
+    _ = (𝟙 × ((L (est R) ≫ moves) ≫ trans ≫ L (est R))) ≫ zip ≫ L cons := by
+      rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.L.El) 𝟙 𝟙 (L (est R)) (moves ≫ trans ≫ L (est R)))
+    _ ≤ (𝟙 × ((moves ≫ L (L (est R))) ≫ trans ≫ L (est R))) ≫ zip ≫ L cons :=
+      Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl (Core.Rel.comp_mono (movesLax (est R)) le_rfl)) le_rfl
+    _ = (𝟙 × (moves ≫ (L (L (est R)) ≫ trans) ≫ L (est R))) ≫ zip ≫ L cons := by rel_step [] rfl
+    _ ≤ (𝟙 × (moves ≫ (trans ≫ L (L (est R))) ≫ L (est R))) ≫ zip ≫ L cons :=
+      Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl
+        (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (transNat (est R)) le_rfl))) le_rfl
+    _ = (𝟙 × (moves ≫ trans ≫ L (L (est R) ≫ est R))) ≫ zip ≫ L cons := by
+      rel_step [L] (Lang.listRelator.map_comp (L (est R)) (est R))
+    _ ≤ (𝟙 × (moves ≫ trans ≫ L (concat ≫ est R))) ≫ zip ≫ L cons :=
+      Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl
+        (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Lang.listRelator.map_mono (estConcat h2))))) le_rfl
+    _ = (𝟙 × (moves ≫ trans ≫ L concat ≫ L (est R))) ≫ zip ≫ L cons := by
+      rel_step [L] (Lang.listRelator.map_comp concat (est R))
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ (𝟙 × L (est R)) ≫ zip ≫ L cons := by
+      rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.L.El) 𝟙 𝟙 (moves ≫ trans ≫ L concat) (L (est R)))
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ ((L 𝟙 × L (est R)) ≫ zip) ≫ L cons := by
+      rel_step [L] (Lang.listRelator.map_id A.El)
+    _ ≤ (𝟙 × (moves ≫ trans ≫ L concat)) ≫ (zip ≫ L (𝟙 × est R)) ≫ L cons :=
+      Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (zipLax 𝟙 (est R)) le_rfl)
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L ((𝟙 × est R) ≫ cons) := by
+      rel_step [L] (Lang.listRelator.map_comp (𝟙 × est R) cons)
+    _ ≤ (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L (Λ (𝟙 × ∋) ≫ elems ≫ L cons ≫ est R) :=
+      Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Lang.listRelator.map_mono (cons713 h1)))
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L (cp ≫ L cons) ≫ L (est R) := by
+      rel_step [L, cp] (Lang.listRelator.map_comp (cp ≫ L cons) (est R))
+    _ = gen ≫ L (est R) := by rel_step [gen] rfl
 
-    theorem cons713 if (𝟙×R) ⊑ cons R cons° then (𝟙×est(R))cons ⊑ cp L(cons) est(R) by Rel.Lang.Tm.cons713_den
-    test w (𝟙×L(est(R)))Q ⊑ w gen L(est(R))
+/-- B&dM p.182 `Qfold_le_genFold`: the greedy paths are among the generated, each the cheapest of its square. -/
+theorem qfoldLe (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
+    qFold R ≤ genFold ≫ L (est R) :=
+  calc qFold R = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), Q R⦈ʳₚ := by rel_step [qFold, fold1, snoc, cat] rfl
+    _ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems), gen⦈ʳₚ) ≫ L (est R) :=
+      fold1Lax (tauEst R) (fusion R h1 h2)
+    _ = genFold ≫ L (est R) := by rel_step [genFold, fold1, snoc, cat] rfl
 
-    /- The laws `fusion` cites besides `cons713` and `estConcat`: `×` and `F` are functors, and `moves`, `trans`, `zip`
-       are lax natural (a natural function `η` has `L(S) η ⊑ η G(S)`). -/
+/-- B&dM p.182 `cyl_laws`: the cheapest of the greedy paths is a cheapest of all paths. -/
+theorem cylLaws (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
+    qFold R ≫ est R ≤ paths ≫ est R :=
+  calc qFold R ≫ est R ≤ (genFold ≫ L (est R)) ≫ est R := Core.Rel.comp_mono (qfoldLe R h1 h2) le_rfl
+    _ = genFold ≫ L (est R) ≫ est R := by rel_step [] rfl
+    _ ≤ genFold ≫ concat ≫ est R := Core.Rel.comp_mono le_rfl (estConcat h2)
+    _ = paths ≫ est R := by rel_step [paths] rfl
 
-    theorem prodComp(A : C ⟶ D, B : D ⟶ E) : (𝟙×A)(𝟙×B) = (𝟙×(A B)) by Rel.Lang.Tm.prodComp_den
-    theorem movesLax(S : A ⟶ B) : L(S) moves ⊑ moves L(L(S)) by Rel.Lang.Tm.movesLax_den
-    lean theorem transW' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List (List B.El))) (Relation.Comp (β := List B.El) (Lang.listRelator.map R0) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) : List A.El → List (List B.El) → Prop) (Relation.Comp (β := List (List A.El)) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) (Lang.listRelator.map (Lang.listRelator.map R0)) : List A.El → List (List B.El) → Prop) := le_of_eq (
-      calc
-        (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) : _root_.Rel (List A.El) (List (List B.El)))
-        _ = (Lang.listRelator.map (Relation.Comp R0 (Core.Rel.graph fun a => [a])) : _root_.Rel (List A.El) (List (List B.El))) := by rel_step [] (Fcomp.rel (C := A) (D := B) (E := B.arr) R0 (Core.Rel.graph fun a => [a]))
-        _ = (Lang.listRelator.map (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)) : _root_.Rel (List A.El) (List (List B.El))) := by rel_step [] (tauNat.rel (A := A) (B := B) R0)
-        _ = (Relation.Comp (β := A.arr.arr.El) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) (Lang.listRelator.map (Lang.listRelator.map R0)) : _root_.Rel (List A.El) (List (List B.El))) := by rel_step [] (Fcomp.rel (C := A) (D := A.arr) (E := B.arr) (Core.Rel.graph fun a => [a]) (Lang.listRelator.map R0)))
-    lean theorem transS' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El × List (List A.El)) (List (List B.El))) (Relation.Comp (β := List A.El × List (List B.El)) (Core.Rel.rprodMap Eq (Lang.listRelator.map (Lang.listRelator.map R0))) (Relation.Comp (β := List B.El × List (List B.El)) (Core.Rel.rprodMap (Lang.listRelator.map R0) Eq) (Relation.Comp (β := List (B.El × List B.El)) (Core.Rel.graph fun p => p.1.zip p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)))) : List A.El × List (List A.El) → List (List B.El) → Prop) (Relation.Comp (β := List (A.El × List A.El)) (Core.Rel.graph fun p => p.1.zip p.2) (Relation.Comp (β := List (List A.El)) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) (Lang.listRelator.map (Lang.listRelator.map R0))) : List A.El × List (List A.El) → List (List B.El) → Prop) := calc
-        (Relation.Comp (β := (A.arr.prod B.arr.arr).El) (Core.Rel.rprodMap Eq (Lang.listRelator.map (Lang.listRelator.map R0))) (Relation.Comp (β := (B.arr.prod B.arr.arr).El) (Core.Rel.rprodMap (Lang.listRelator.map R0) Eq) (Relation.Comp (β := (B.prod B.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)))) : _root_.Rel (List A.El × List (List A.El)) (List (List B.El)))
-        _ = (Relation.Comp (β := (B.arr.prod B.arr.arr).El) (Core.Rel.rprodMap (Lang.listRelator.map R0) (Lang.listRelator.map (Lang.listRelator.map R0))) (Relation.Comp (β := (B.prod B.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))) : _root_.Rel (List A.El × List (List A.El)) (List (List B.El))) := by rel_step [] (prodCross.rel (C := A.arr) (E := B.arr) (D := A.arr.arr) (G := B.arr.arr) (Lang.listRelator.map R0) (Lang.listRelator.map (Lang.listRelator.map R0)))
-        _ ≤ (Relation.Comp (β := (A.prod A.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Relation.Comp (β := (B.prod B.arr).arr.El) (Lang.listRelator.map (Core.Rel.rprodMap R0 (Lang.listRelator.map R0))) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))) : _root_.Rel (List A.El × List (List A.El)) (List (List B.El))) := by rel_step [] (zipLax2.rel (A := A) (B := B) (C := A.arr) (D := B.arr) R0 (Lang.listRelator.map R0))
-        _ = (Relation.Comp (β := (A.prod A.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Relation.Comp (β := (B.prod B.arr).El) (Core.Rel.rprodMap R0 (Lang.listRelator.map R0)) (Core.Rel.graph fun p => p.1 :: p.2))) : _root_.Rel (List A.El × List (List A.El)) (List (List B.El))) := by rel_step [] (Fcomp.rel (C := A.prod A.arr) (D := B.prod B.arr) (E := B.arr) (Core.Rel.rprodMap R0 (Lang.listRelator.map R0)) (Core.Rel.graph fun p => p.1 :: p.2))
-        _ = (Relation.Comp (β := (A.prod A.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Relation.Comp (β := A.arr.El) (Core.Rel.graph fun p => p.1 :: p.2) (Lang.listRelator.map R0))) : _root_.Rel (List A.El × List (List A.El)) (List (List B.El))) := by rel_step [] (consNat.rel (A := A) (B := B) R0)
-        _ = (Relation.Comp (β := (A.prod A.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Relation.Comp (β := A.arr.arr.El) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) (Lang.listRelator.map (Lang.listRelator.map R0))) : _root_.Rel (List A.El × List (List A.El)) (List (List B.El))) := by rel_step [] (Fcomp.rel (C := A.prod A.arr) (D := A.arr) (E := B.arr) (Core.Rel.graph fun p => p.1 :: p.2) (Lang.listRelator.map R0))
-    lean theorem transNat' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List (List A.El)) (List (List B.El))) (Relation.Comp (β := List (List B.El)) (Lang.listRelator.map (Lang.listRelator.map R0)) (@trans.rel B) : List (List A.El) → List (List B.El) → Prop) (Relation.Comp (β := List (List A.El)) (@trans.rel A) (Lang.listRelator.map (Lang.listRelator.map R0)) : List (List A.El) → List (List B.El) → Prop) := calc
-        (Relation.Comp (β := B.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map R0)) (@trans.rel B) : _root_.Rel (List (List A.El)) (List (List B.El)))
-        _ = (Relation.Comp (β := B.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map R0)) (@trans.rel B) : _root_.Rel (List (List A.El)) (List (List B.El))) := by rel_step [trans.rel] rfl
-        _ = (@fold1.rel A.arr B.arr.arr (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (Lang.listRelator.map (Core.Rel.graph fun a => [a]))) (Relation.Comp (β := (B.arr.prod B.arr.arr).El) (Core.Rel.rprodMap (Lang.listRelator.map R0) Eq) (Relation.Comp (β := (B.prod B.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)))) : _root_.Rel (List (List A.El)) (List (List B.El))) := by rel_step [trans.rel, fold1] (fold1Fmap.rel (C := A.arr) (A := B.arr) (B := B.arr.arr) (Lang.listRelator.map R0) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) (Relation.Comp (β := (B.prod B.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))))
-        _ ≤ (Relation.Comp (β := A.arr.arr.El) (@trans.rel A) (Lang.listRelator.map (Lang.listRelator.map R0)) : _root_.Rel (List (List A.El)) (List (List B.El))) := by rel_step [trans.rel, fold1] (fold1Lax.rel (A := A.arr) (B := B.arr.arr) (C := A.arr.arr) (Relation.Comp (β := B.arr.El) (Lang.listRelator.map R0) (Lang.listRelator.map (Core.Rel.graph fun a => [a]))) (Relation.Comp (β := (B.arr.prod B.arr.arr).El) (Core.Rel.rprodMap (Lang.listRelator.map R0) Eq) (Relation.Comp (β := (B.prod B.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)))) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) (Relation.Comp (β := (A.prod A.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))) (Lang.listRelator.map (Lang.listRelator.map R0)) (by rel_step [] (transW' (A := A) (B := B) R0)) (by rel_step [] (transS' (A := A) (B := B) R0)))
-        _ = (Relation.Comp (β := A.arr.arr.El) (@trans.rel A) (Lang.listRelator.map (Lang.listRelator.map R0)) : _root_.Rel (List (List A.El)) (List (List B.El))) := by rel_step [trans.rel] rfl
-    theorem zipLax(S : A ⟶ B) : (𝟙×L(S)) zip ⊑ zip L(𝟙×S) by Rel.Lang.Tm.zipLax_den
-
-    lean theorem fusion' (h1 : LE.le (α := _root_.Rel (Int64 × List Int64) (Int64 × List Int64)) (Core.Rel.rprodMap Eq R.rel) (Relation.Comp (Core.Rel.graph fun p => p.1 :: p.2) (Relation.Comp R.rel (flip (Core.Rel.graph fun p => p.1 :: p.2))))) (h2 : Relation.Comp R.rel R.rel ≤ R.rel) : LE.le (α := _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) (Relation.Comp (Core.Rel.rprodMap Eq (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))) Q.rel : List Int64 × List (List (List Int64)) → List (List Int64) → Prop) (Relation.Comp (β := List (List (List Int64))) (@gen.rel (Obj.atom QAtomicType.i64)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) : List Int64 × List (List (List Int64)) → List (List Int64) → Prop) := calc
-        (Relation.Comp (Core.Rel.rprodMap Eq (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))) Q.rel : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64)))
-        _ = (Relation.Comp (Core.Rel.rprodMap Eq (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))) Q.rel : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [Q] rfl
-        _ = (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.El) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))))))) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [Q, moves, trans.rel] (prodComp.rel (C := (Obj.atom QAtomicType.i64).arr.arr.arr) (D := (Obj.atom QAtomicType.i64).arr.arr) (E := (Obj.atom QAtomicType.i64).arr.arr) («prodComp#0» := (Obj.atom QAtomicType.i64).arr) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))))))
-        _ ≤ (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (movesLax.rel (A := (Obj.atom QAtomicType.i64).arr.arr) (B := (Obj.atom QAtomicType.i64).arr) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))
-        _ ≤ (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (transNat' (A := (Obj.atom QAtomicType.i64).arr.arr) (B := (Obj.atom QAtomicType.i64).arr) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))
-        _ = (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Lang.listRelator.map (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.El) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (Fcomp.rel (C := (Obj.atom QAtomicType.i64).arr.arr.arr) (D := (Obj.atom QAtomicType.i64).arr.arr) (E := (Obj.atom QAtomicType.i64).arr) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))
-        _ ≤ (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Lang.listRelator.map (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.El) (Core.Rel.graph fun xss => List.flatten xss) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (estConcat.rel (A := (Obj.atom QAtomicType.i64).arr) (R.rel) (by rel_step [] h2))
-        _ = (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (Lang.listRelator.map (Core.Rel.graph fun xss => List.flatten xss)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (Fcomp.rel (C := (Obj.atom QAtomicType.i64).arr.arr.arr) (D := (Obj.atom QAtomicType.i64).arr.arr) (E := (Obj.atom QAtomicType.i64).arr) (Core.Rel.graph fun xss => List.flatten xss) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))
-        _ = (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Lang.listRelator.map (Core.Rel.graph fun xss => List.flatten xss)))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr).El) (Core.Rel.rprodMap Eq (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (prodComp.rel (C := (Obj.atom QAtomicType.i64).arr.arr.arr) (D := (Obj.atom QAtomicType.i64).arr.arr.arr) (E := (Obj.atom QAtomicType.i64).arr.arr) («prodComp#0» := (Obj.atom QAtomicType.i64).arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Lang.listRelator.map (Core.Rel.graph fun xss => List.flatten xss)))) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))))
-        _ ≤ (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Lang.listRelator.map (Core.Rel.graph fun xss => List.flatten xss)))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (Lang.listRelator.map (Core.Rel.rprodMap Eq (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (zipLax.rel (A := (Obj.atom QAtomicType.i64).arr.arr) (B := (Obj.atom QAtomicType.i64).arr) («zipLax#0» := Obj.atom QAtomicType.i64) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))
-        _ = (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Lang.listRelator.map (Core.Rel.graph fun xss => List.flatten xss)))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).El) (Core.Rel.rprodMap Eq (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (Core.Rel.graph fun p => p.1 :: p.2))) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (Fcomp.rel (C := (Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr.arr) (D := (Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr) (E := (Obj.atom QAtomicType.i64).arr) (Core.Rel.rprodMap Eq (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (Core.Rel.graph fun p => p.1 :: p.2))
-        _ ≤ (Relation.Comp (β := ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El) (Core.Rel.rprodMap Eq (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@moves.rel (Obj.atom QAtomicType.i64).arr.arr) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.arr.El) (@trans.rel (Obj.atom QAtomicType.i64).arr.arr) (Lang.listRelator.map (Core.Rel.graph fun xss => List.flatten xss)))) : _root_.Rel ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El) ((Obj.atom QAtomicType.i64).arr.El × (Obj.atom QAtomicType.i64).arr.arr.arr.El)) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr.arr).arr.El) (Core.Rel.graph fun p => List.zip p.1 p.2) (Lang.listRelator.map (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (@cp.rel (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64).arr : _root_.Rel ((Obj.atom QAtomicType.i64).El × List (Obj.atom QAtomicType.i64).arr.El) (List ((Obj.atom QAtomicType.i64).El × (Obj.atom QAtomicType.i64).arr.El))) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.El) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2)) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))) : ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El → (Obj.atom QAtomicType.i64).arr.El → Prop))) : ((Obj.atom QAtomicType.i64).arr.prod (Obj.atom QAtomicType.i64).arr.arr.arr).El → (Obj.atom QAtomicType.i64).arr.arr.El → Prop) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [] (cons713.rel (by rel_step [] h1))
-        _ = (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@gen.rel (Obj.atom QAtomicType.i64)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [moves, trans.rel, gen] (Fcomp.rel (C := (Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr.arr) (D := (Obj.atom QAtomicType.i64).arr.arr) (E := (Obj.atom QAtomicType.i64).arr) (Relation.Comp (β := ((Obj.atom QAtomicType.i64).prod (Obj.atom QAtomicType.i64).arr).arr.El) (@cp.rel (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64).arr) (Lang.listRelator.map (Core.Rel.graph fun p => p.1 :: p.2))) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))))
-        _ = (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@gen.rel (Obj.atom QAtomicType.i64)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) : _root_.Rel (List Int64 × List (List (List Int64))) (List (List Int64))) := by rel_step [gen] rfl
-
-    lean theorem qfoldLe' (h1 : LE.le (α := _root_.Rel (Int64 × List Int64) (Int64 × List Int64)) (Core.Rel.rprodMap Eq R.rel) (Relation.Comp (Core.Rel.graph fun p => p.1 :: p.2) (Relation.Comp R.rel (flip (Core.Rel.graph fun p => p.1 :: p.2))))) (h2 : Relation.Comp R.rel R.rel ≤ R.rel) : qFold.rel ≤ Relation.Comp (β := List (List (List Int64))) (@genFold.rel (Obj.atom QAtomicType.i64)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) := calc
-        (qFold.rel : _root_.Rel (List (List Int64)) (List (List Int64)))
-        _ = (qFold.rel : _root_.Rel (List (List Int64)) (List (List Int64))) := by rel_step [qFold] rfl
-        _ ≤ (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@genFold.rel (Obj.atom QAtomicType.i64)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) : _root_.Rel (List (List Int64)) (List (List Int64))) := by rel_step [qFold, genFold, fold1, Q, gen, listFix.prelude.fold1.form.«1».«1».rel] (fold1Lax.rel (A := (Obj.atom QAtomicType.i64).arr) (B := (Obj.atom QAtomicType.i64).arr.arr) (C := (Obj.atom QAtomicType.i64).arr.arr.arr) (Lang.listRelator.map (Core.Rel.graph fun a => [a])) (Q.rel) (Lang.listRelator.map (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.El) (Core.Rel.graph fun a => [a]) (Core.Rel.graph fun a => [a]))) (@gen.rel (Obj.atom QAtomicType.i64)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (by rel_step [] (tauEst.rel (A := Obj.atom QAtomicType.i64) (R.rel))) (by rel_step [] (fusion' (by rel_step [] h1) (by rel_step [] h2))))
-        _ = (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@genFold.rel (Obj.atom QAtomicType.i64)) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) : _root_.Rel (List (List Int64)) (List (List Int64))) := by rel_step [genFold] rfl
-
-    -- `qfoldLe`'s premises of `fold1Lax` are listFix's `tauEst` (base case) and `fusion` (step), under the hypotheses `fusion` and `estConcat` take of `R`
-    lean theorem cylLaws' (h1 : LE.le (α := _root_.Rel (Int64 × List Int64) (Int64 × List Int64)) (Core.Rel.rprodMap Eq R.rel) (Relation.Comp (Core.Rel.graph fun p => p.1 :: p.2) (Relation.Comp R.rel (flip (Core.Rel.graph fun p => p.1 :: p.2))))) (h2 : Relation.Comp R.rel R.rel ≤ R.rel) : LE.le (α := _root_.Rel (List (List Int64)) (List Int64)) (Relation.Comp qFold.rel (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (Relation.Comp (β := List (List Int64)) (@paths.rel (Obj.atom QAtomicType.i64)) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) := calc
-        (Relation.Comp qFold.rel (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))) : _root_.Rel (List (List Int64)) (List Int64))
-        _ ≤ (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.arr.El) (@genFold.rel (Obj.atom QAtomicType.i64) : List (List (Obj.atom QAtomicType.i64).El) → List (List (List (Obj.atom QAtomicType.i64).El)) → Prop) (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.El) (Lang.listRelator.map (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel))))) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))) : (Obj.atom QAtomicType.i64).arr.arr.arr.El → (Obj.atom QAtomicType.i64).arr.El → Prop) : _root_.Rel (List (List Int64)) (List Int64)) := by rel_step [] (qfoldLe' (by rel_step [] h1) (by rel_step [] h2))
-        _ ≤ (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.El) (@paths.rel (Obj.atom QAtomicType.i64)) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))) : _root_.Rel (List (List Int64)) (List Int64)) := by rel_step [genFold, paths] (estConcat.rel (A := (Obj.atom QAtomicType.i64).arr) (R.rel) (by rel_step [] h2))
-        _ = (Relation.Comp (β := (Obj.atom QAtomicType.i64).arr.arr.El) (@paths.rel (Obj.atom QAtomicType.i64)) (@Lang.estDen (Obj.atom QAtomicType.i64).arr (Eq ⊓ Relation.Comp (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel) (flip (Core.Rel.graph Prod.snd ⊓ Relation.Comp (Core.Rel.graph Prod.fst) R.rel)))) : _root_.Rel (List (List Int64)) (List Int64)) := by rel_step [paths] rfl
-    test x qFold est(R) ⊑ x paths est(R)
-
-
-
-end Rel.Programs
+end Rel.Programs.Cylinder
