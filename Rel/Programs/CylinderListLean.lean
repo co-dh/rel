@@ -1,7 +1,6 @@
 import Rel.Lang.HomLit
 import Rel.Lang.PreludeBridge
 import Rel.Programs.CylinderList
-import Rel.Programs.Aop.A5_2Lean
 import Rel.Programs.ListFixLean
 import Rel.Programs.Prelude.SourceLean
 
@@ -213,9 +212,8 @@ open _root_.Rel.Programs.prelude.pEst renaming rel → pEst
 open _root_.Rel.Programs.prelude.all renaming rel → all
 open _root_.Rel.Programs.prelude.thinL renaming rel → thinL
 open _root_.Rel.Programs.listFix.typeFunctor renaming rel → typeFunctor
-open _root_.Rel.Programs.aopA5_2.recipPairPairLe renaming rel → recipPairPairLe
 open _root_.Rel.Programs.prelude.ordered renaming rel → ordered
-open _root_.Rel.Programs.aopA5_2.pairProdMap renaming rel → pairProdMap
+open _root_.Rel.Programs.listFix.pairProdMap renaming rel → pairProdMap
 open _root_.Rel.Programs.prelude.compMono renaming rel → compMono
 open _root_.Rel.Programs.listFix.toListToNonEmpty renaming rel → toListToNonEmpty
 open _root_.Rel.Programs.listFix.toNonEmptyToList renaming rel → toNonEmptyToList
@@ -226,7 +224,6 @@ open _root_.Rel.Programs.prelude.cat renaming rel → cat
 open _root_.Rel.Programs.listFix.nonEmptyLaxF renaming rel → nonEmptyLaxF
 open _root_.Rel.Programs.prelude.union renaming rel → union
 open _root_.Rel.Programs.prelude.estUniv renaming rel → estUniv
-open _root_.Rel.Programs.aopA5_2.pairOutrLe renaming rel → pairOutrLe
 open _root_.Rel.Programs.prelude.leJoinR renaming rel → leJoinR
 open _root_.Rel.Programs.cylinderList.row renaming rel → row
 open _root_.Rel.Programs.listFix.cata renaming rel → cata
@@ -235,7 +232,6 @@ open _root_.Rel.Programs.listFix.tauEst renaming rel → tauEst
 open _root_.Rel.Programs.prelude.cup renaming rel → cup
 open _root_.Rel.Programs.listFix.tauEstPt renaming rel → tauEstPt
 open _root_.Rel.Programs.prelude.idComm renaming rel → idComm
-open _root_.Rel.Programs.aopA5_2.mapCompPair renaming rel → mapCompPair
 open _root_.Rel.Programs.prelude.asc renaming rel → asc
 open _root_.Rel.Programs.prelude.pMap renaming rel → pMap
 open _root_.Rel.Programs.prelude.inits renaming rel → inits
@@ -306,14 +302,12 @@ open _root_.Rel.Programs.prelude.takewhile renaming rel → takewhile
 open _root_.Rel.Programs.prelude.memLax renaming rel → memLax
 open _root_.Rel.Programs.prelude.le renaming rel → le
 open _root_.Rel.Programs.prelude.«>» renaming rel → «>»
-open _root_.Rel.Programs.aopA5_2.pairOutl renaming rel → pairOutl
 open _root_.Rel.Programs.prelude.entireOfIdLe renaming rel → entireOfIdLe
 open _root_.Rel.Programs.cylinderList.zipF renaming rel → zipF
 open _root_.Rel.Programs.cylinderList.moves renaming rel → moves
 open _root_.Rel.Programs.prelude.pMono renaming rel → pMono
 open _root_.Rel.Programs.listFix.Fcomp renaming rel → Fcomp
 open _root_.Rel.Programs.cylinderList.cost renaming rel → cost
-open _root_.Rel.Programs.aopA5_2.prodMapOutrLe renaming rel → prodMapOutrLe
 open _root_.Rel.Programs.listFix.fold1NonEmpty renaming rel → fold1NonEmpty
 open _root_.Rel.Programs.prelude.domLeRecip renaming rel → domLeRecip
 open _root_.Rel.Programs.prelude.pId renaming rel → pId
@@ -343,7 +337,6 @@ open _root_.Rel.Programs.prelude.meetLe renaming rel → meetLe
 open _root_.Rel.Programs.prelude.flat renaming rel → flat
 open _root_.Rel.Programs.listFix.consNat renaming rel → consNat
 open _root_.Rel.Programs.prelude.suffix renaming rel → suffix
-open _root_.Rel.Programs.aopA5_2.pairRecipPair renaming rel → pairRecipPair
 open _root_.Rel.Programs.prelude.meetOfLe renaming rel → meetOfLe
 open _root_.Rel.Programs.prelude.estMap renaming rel → estMap
 open _root_.Rel.Programs.prelude.memLaxConv renaming rel → memLaxConv
@@ -358,21 +351,16 @@ open _root_.Rel.Programs.prelude.take renaming rel → take
 open _root_.Rel.Programs.prelude.front renaming rel → front
 open _root_.Rel.Programs.prelude.lamUnion renaming rel → lamUnion
 open _root_.Rel.Programs.listFix.alAlConv renaming rel → alAlConv
-open _root_.Rel.Programs.aopA5_2.prodMapOutlLe renaming rel → prodMapOutlLe
-open _root_.Rel.Programs.aopA5_2.pairOutlLe renaming rel → pairOutlLe
 open _root_.Rel.Programs.prelude.sort renaming rel → sort
 open _root_.Rel.Programs.prelude.merge renaming rel → merge
 open _root_.Rel.Programs.prelude.P renaming rel → P
-open _root_.Rel.Programs.aopA5_2.compPairLe renaming rel → compPairLe
 open _root_.Rel.Programs.listFix.al renaming rel → al
 open _root_.Rel.Programs.prelude.lamListMemDom renaming rel → lamListMemDom
 open _root_.Rel.Programs.prelude.permConv renaming rel → permConv
 open _root_.Rel.Programs.listFix.topNil renaming rel → topNil
 open _root_.Rel.Programs.cylinderList.zipFLax2 renaming rel → zipFLax2
 open _root_.Rel.Programs.prelude.lamSumProdDom renaming rel → lamSumProdDom
-open _root_.Rel.Programs.aopA5_2.pairOutr renaming rel → pairOutr
 open _root_.Rel.Programs.cylinderList hiding x moves N R genFold «ℕ» C zipF cost row c y K sumMapJunc transLax Q zipFLax collectEst zipFLax2 w qFold alpha713 paths cpTotal trans downDom gen cp
-open _root_.Rel.Programs.aopA5_2 hiding pairOutlLe pairRecipPair pairProdMap pairOutrLe prodMapOutlLe prodMapOutrLe pairOutr compPairLe mapCompPair recipPairPairLe pairOutl
 open _root_.Rel.Programs.listFix hiding concatFold headLax alConvAl prodCross Lid fold1NonEmpty up fmapFusion topNil tauEstPt typeFunctor forkLe inlJunc consNat F tauNat foldrNil Fcomp nonEmptyLaxF takeLastLax toListToNonEmpty dropLastLax foldFusion alBridge toNonEmptyToList catNat Lconv cata juncRecipJunc fold1Lax fold1Cons alAlConv fold1Fmap fold1UP foldrCons fold1Tau foldrFusion fmapNonEmpty juncComp al inrJunc zipLax2 catFork upLax «L⁺» down tauEst Lmono dropOneLax
 open _root_.Rel.Programs.prelude hiding all absorption pMap tails sum lamUnion cor domLeRecip «≥» ran domCompDom takewhile «⊕» starLinear le domLeId last meetOfLe merge «⇒» cup snoc lamListMemDom fold1 juncMono τ meetLe loop suffix «>» idComm lamUnionDom «+» est flat starLePrefixed mid lamCompDom star pull concat Ecomp lamEps filter front drop memLax domDef P starFix take lamLax leAntisymm cat any ordered estUniv leJoinL subseq lamMemDom nonEmpty memLaxConv unenum positions pMono estMap inits thinL permConv dom lamIdDom perm foldrUP lt pEst frac nil entireOfIdLe meetComm lamSumProdDom union length pId sort domComp pComp foldUP foldI «∈» «≠» simple rank «1» setify compMono «prefix» Eunion leJoinR asc pConv iasc
 

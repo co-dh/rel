@@ -3,7 +3,7 @@ import Rel.Core.Step
 import Rel.Lang.Laws.ListFix
 import Rel.Lang.Laws.AopA5_5
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
-import Rel.Programs.Aop.A5_2
+import Rel.Lang.Laws.AopA5_2
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA10_3_Tardy
 import Rel.Lang.Laws.EstPoly
@@ -16,13 +16,15 @@ Not in the prelude: `Laws.ListFix → Laws.Cylinder → PreludeConcat → Progra
 namespace Rel.Programs
 open scoped Rel.Core.Rel
 
-open Rel.Programs.prelude Rel.Programs.aopA5_2 in
+open Rel.Programs.prelude in
 rel_program listFix where
     theorem foldrNil(e : 1 ⟶ B, S : A×B ⟶ B) : nil ⦇e, S⦈ʳ = ⊤ e by Rel.Lang.Tm.foldrNil_den
     theorem topNil : ⊤ nil = nil by Rel.Lang.Tm.topNil_den
     theorem foldrCons(e : 1 ⟶ B, S : A×B ⟶ B) : cons ⦇e, S⦈ʳ = (𝟙×⦇e, S⦈ʳ) S by Rel.Lang.Tm.foldrCons_den
     theorem foldrFusion(e : 1 ⟶ B, S : A×B ⟶ B, e' : 1 ⟶ C, S' : A×C ⟶ C, T : B ⟶ C) if e T = e', S T = (𝟙×T) S' then ⦇e, S⦈ʳ T = ⦇e', S'⦈ʳ by Rel.Lang.Tm.foldr_fusion_den
     theorem typeFunctor(S : A ⟶ B) : L(S) = ⦇nil, (S×𝟙)cons⦈ʳ by Rel.Lang.Tm.typeFunctor_den
+    -- restated: `Aop.pairProdMap` is a `rel_module` theorem, which a `rel_program` calc cannot cite
+    theorem pairProdMap(X : A ⟶ B, Y : A ⟶ C, R : B ⟶ D, S : C ⟶ E) : ⟨X,Y⟩⟨π₁R,π₂S⟩ = ⟨X R, Y S⟩ by Rel.Lang.Tm.pair_prodMap_den
     theorem prodCross(A : C ⟶ E, B : D ⟶ G) : (𝟙×B)(A×𝟙) = A×B := calc
       (𝟙×B)(A×𝟙)
         = := pairProdMap(π₁, π₂ B, A, 𝟙)
@@ -274,7 +276,7 @@ rel_program listFix where
     -- `al` read on the arrays: the singleton, or the head in front of the tail
     theorem alBridge : al toList = [τ elems, (𝟙×toList) cons] by Rel.Lang.alBridge_den
 
-    -- `pairProdMap` is aopA5_2's; aopA5_3's `juncComp` is restated, its program being red
+    -- aopA5_3's `juncComp` is restated, its program being red
     theorem juncComp(R : A ⟶ G, S : B ⟶ G, T : G ⟶ H) : [R, S] T = [R T, S T] by Rel.Lang.Tm.junc_comp_den
     theorem inlJunc(Z : A ⟶ G, U : B ⟶ G) : inl [Z, U] = Z by Rel.Lang.Tm.gFnInl_den
     theorem inrJunc(Z : A ⟶ G, U : B ⟶ G) : inr [Z, U] = U by Rel.Lang.Tm.gInr_den
