@@ -610,6 +610,154 @@ theorem nonEmptyRow : (dom («at» 0) : A.L ⟶ A.L) = fun xs ys => ys = xs ∧ 
   exact Rel.Lang.fold1Den_consNE w S
 end
 
+/-! ### Fold on non-empty lists
+
+`L⁺`'s initial algebra `α : A + A × L⁺ A → L⁺ A` and its fold `⦇h⦈`, parallel to `foldrUP`/`foldRCancel` on `L`. -/
+section
+variable {C D : Obj}
+
+/-- `toList toNonEmpty = 𝟙`: a non-empty list survives the round trip through `L`. -/
+@[rel law] theorem toListToNonEmpty : (toList ≫ toNonEmpty : A.nonEmpty ⟶ A.nonEmpty) = 𝟙 :=
+  Core.Rel.ext fun xs ys => ⟨fun ⟨_, hx, hy⟩ => Subtype.ext (hx.symm.trans hy), fun h => by cases h; exact ⟨xs.val, rfl, rfl⟩⟩
+
+/-- `toNonEmpty toList = nonEmpty`: the round trip through `L⁺` keeps exactly the non-empty lists. -/
+@[rel law] theorem toNonEmptyToList : (toNonEmpty ≫ toList : A.L ⟶ A.L) = dom («at» 0) := by
+  rw [nonEmptyRow]
+  refine Core.Rel.ext fun xs ys => ⟨?_, ?_⟩
+  · rintro ⟨⟨zs, hz⟩, rfl, rfl⟩; exact ⟨rfl, List.length_pos_iff.mpr hz⟩
+  · rintro ⟨rfl, hx⟩; exact ⟨⟨_, List.length_pos_iff.mp hx⟩, rfl, rfl⟩
+
+/-- `toList nonEmpty = toList`: a list from `L⁺` is already non-empty. -/
+@[rel law] theorem toListNonEmpty : (toList ≫ dom («at» 0) : A.nonEmpty ⟶ A.L) = toList := by
+  rw [← toNonEmptyToList, ← Relation.comp_assoc, toListToNonEmpty, Relation.eq_comp]
+
+/-- `L(R) nonEmpty = nonEmpty L(R)`: `L(R)` keeps the length. -/
+@[rel law] theorem fmapNonEmpty (R : A ⟶ B) : L R ≫ dom («at» 0) = dom («at» 0) ≫ L R := by
+  rw [nonEmptyRow, nonEmptyRow]
+  refine Core.Rel.ext fun xs ys => ⟨?_, ?_⟩
+  · rintro ⟨zs, hm, rfl, hz⟩
+    exact ⟨xs, ⟨rfl, by rw [List.Forall₂.length_eq hm]; exact hz⟩, hm⟩
+  · rintro ⟨m, ⟨rfl, hx⟩, hm⟩
+    exact ⟨ys, hm, rfl, by rw [← List.Forall₂.length_eq hm]; exact hx⟩
+
+/-- Lambek, one way: `α° α = 𝟙`, `α` onto. -/
+@[rel law] theorem alConvAl : (Row.α° ≫ Row.α : A.nonEmpty ⟶ A.nonEmpty) = 𝟙 := by
+  refine Core.Rel.ext fun y y' => ⟨fun ⟨x, h1, h2⟩ => h1.trans h2.symm, ?_⟩
+  rintro rfl; obtain ⟨x, hx⟩ := Rel.Lang.alphaNonEmptyEl_onto y; exact ⟨x, hx, hx⟩
+
+/-- Lambek, the other way: `α α° = 𝟙`, `α` injective. -/
+@[rel law] theorem alAlConv : (Row.α ≫ Row.α° : Obj.F A A.nonEmpty ⟶ Obj.F A A.nonEmpty) = 𝟙 := by
+  refine Core.Rel.ext fun x x' => ⟨fun ⟨y, h1, h2⟩ => Rel.Lang.alphaNonEmptyEl_inj (h1.symm.trans h2), ?_⟩
+  rintro rfl; exact ⟨_, rfl, rfl⟩
+
+/-- `α toList = [τ, (𝟙 × toList) cons]`: `α` read in `L` is a singleton or a `cons`. -/
+@[rel law] theorem alBridge : (Row.α ≫ toList : Obj.F A A.nonEmpty ⟶ A.L) = [Λ 𝟙 ≫ elems, (𝟙 × toList) ≫ cons] := by
+  rw [tauRow]
+  refine Core.Rel.ext fun x ys => ?_
+  rcases x with a | ⟨a, t⟩ <;>
+    simp [Row.α, toList, junc, prod, cons, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+      Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl, eq_comm]
+
+/-- `⦇h⦈` is by definition `fold1` of the two halves of `h`; not point-free, the proofs below start from it. -/
+theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.nonEmpty ⟶ B) =
+    toList ≫ Rel.Lang.fold1Den ((inl : A ⟶ Obj.F A B) ≫ h) ((inr : A × B ⟶ Obj.F A B) ≫ h) := rfl
+
+/-- `⦇h⦈ = toList fold1(inl h, inr h)`, the prelude's form of the fold. -/
+@[rel law] theorem foldRow (h : Obj.F A B ⟶ B) :
+    ⦇h⦈ = toList ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇inl ≫ h, inr ≫ h⦈ʳₚ := by
+  rw [snocRow, fold1Row]; rfl
+
+/-- Cancellation (AOP §3.2): `α ⦇h⦈ = [inl, (𝟙 × ⦇h⦈) inr] h`. -/
+@[rel law] theorem foldCancel (h : Obj.F A B ⟶ B) : Row.α ≫ ⦇h⦈ = [inl, (𝟙 × ⦇h⦈) ≫ inr] ≫ h := by
+  rw [foldDen]
+  refine Core.Rel.ext fun x b => ?_
+  rcases x with a | ⟨a, ⟨t, ht⟩⟩ <;>
+    simp [Row.α, toList, junc, prod, inl, inr, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+      Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl, Rel.Lang.fold1Den_cons, Rel.Lang.fold1Den_nil]
+  exact fun e => absurd e ht
+
+/-- Universal property: `X = ⦇h⦈ ↔ α X = [inl, (𝟙 × X) inr] h`. -/
+@[rel law] theorem foldUP (h : Obj.F A B ⟶ B) (X : A.nonEmpty ⟶ B) :
+    X = ⦇h⦈ ↔ Row.α ≫ X = [inl, (𝟙 × X) ≫ inr] ≫ h := by
+  refine ⟨fun e => e ▸ foldCancel h, fun H => ?_⟩
+  have hp : toNonEmpty ≫ X = Rel.Lang.fold1Den ((inl : A ⟶ Obj.F A B) ≫ h) ((inr : A × B ⟶ Obj.F A B) ≫ h) := by
+    refine Rel.Lang.fold1Den_unique fun xs b => ?_
+    have H' := fun x => Iff.of_eq (congrFun (congrFun H x) b)
+    match xs with
+    | [] => simp [toNonEmpty]; exact fun x hx e _ => hx e.symm
+    | [a] =>
+      have := H' (.inl a)
+      simp [toNonEmpty, Row.α, junc, prod, inl, inr, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+        Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl] at this ⊢
+      exact this
+    | a :: c :: t =>
+      have := H' (.inr (a, ⟨c :: t, List.cons_ne_nil _ _⟩))
+      simp [toNonEmpty, Row.α, junc, prod, inl, inr, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+        Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl] at this ⊢
+      exact this
+  rw [foldDen, ← hp, ← Relation.comp_assoc, toListToNonEmpty, Relation.eq_comp]
+
+/-- Reflection: `⦇α⦈ = 𝟙`. -/
+@[rel law] theorem foldReflect : (⦇Row.α⦈ : A.nonEmpty ⟶ A.nonEmpty) = 𝟙 := by
+  refine ((foldUP Row.α 𝟙).2 ?_).symm
+  have e : ([inl, (𝟙 × 𝟙) ≫ inr] : Obj.F A A.nonEmpty ⟶ Obj.F A A.nonEmpty) = 𝟙 := by
+    refine Core.Rel.ext fun x y => ?_
+    rcases x with a | ⟨a, ⟨t, ht⟩⟩ <;> simp [junc, Core.Rel.junc, inl, inr, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, prod,
+      Core.Rel.rprodMap, eq_comm]
+    exact ⟨fun h => h.2, fun e => ⟨ht, e⟩⟩
+  rw [e, Relation.comp_eq, Relation.eq_comp]
+
+/-- Lax fusion: `[inl, (𝟙 × T) inr] h ⊑ k T` gives `⦇h⦈ ⊑ ⦇k⦈ T`. -/
+@[rel law] theorem foldLax (h : Obj.F A B ⟶ B) (k : Obj.F A D ⟶ D) (T : D ⟶ B)
+    (hT : [inl, (𝟙 × T) ≫ inr] ≫ h ≤ k ≫ T) : ⦇h⦈ ≤ ⦇k⦈ ≫ T := by
+  rw [foldDen, foldDen, Relation.comp_assoc]
+  have H := Rel.Lang.fold1Den_lax (w := (inl : A ⟶ Obj.F A B) ≫ h) (S := (inr : A × B ⟶ Obj.F A B) ≫ h)
+    (w' := (inl : A ⟶ Obj.F A D) ≫ k) (S' := (inr : A × D ⟶ Obj.F A D) ≫ k) (T := T)
+    (fun a b ⟨z, hz, hh⟩ => by
+      subst hz
+      obtain ⟨d, hk, hTd⟩ := hT _ _ ⟨_, .inl ⟨a, rfl, rfl⟩, hh⟩
+      exact ⟨d, ⟨_, rfl, hk⟩, hTd⟩)
+    (fun p b hp => by
+      obtain ⟨q, ⟨ha, hTc⟩, z, hz, hh⟩ := hp
+      subst hz
+      obtain ⟨d', hk, hTd'⟩ := hT _ _ ⟨_, .inr ⟨p, rfl, q, ⟨ha, hTc⟩, rfl⟩, hh⟩
+      exact ⟨d', ⟨_, rfl, hk⟩, hTd'⟩)
+  exact fun x b ⟨l, h1, h2⟩ => ⟨l, h1, H _ _ h2⟩
+
+/-- The relator `L⁺(R) = toList L(R) toNonEmpty`; its laws come from `listRelator` and the round trips above. -/
+@[rel law] def lplusRelator : Core.Relator Obj.El where
+  F := Obj.nonEmpty
+  map R := toList ≫ L R ≫ toNonEmpty
+  map_mono h := fun _ _ ⟨l, h1, m, h2, h3⟩ => ⟨l, h1, m, Rel.Lang.listRelator.map_mono h _ _ h2, h3⟩
+  map_id A := by
+    show toList ≫ L 𝟙 ≫ toNonEmpty = 𝟙
+    rw [L, Rel.Lang.listRelator.map_id, Relation.eq_comp, toListToNonEmpty]
+  map_comp R S := by
+    show (toList ≫ L R ≫ toNonEmpty) ≫ toList ≫ L S ≫ toNonEmpty = toList ≫ L (R ≫ S) ≫ toNonEmpty
+    simp only [Relation.comp_assoc]
+    rw [← Relation.comp_assoc (r := toNonEmpty) (p := toList), toNonEmptyToList, ← Relation.comp_assoc (r := L R),
+      fmapNonEmpty, Relation.comp_assoc, ← Relation.comp_assoc (r := toList), toListNonEmpty,
+      ← Relation.comp_assoc (r := L R), L, L, L, Rel.Lang.listRelator.map_comp]
+  map_recip R := by
+    show toList ≫ L R° ≫ toNonEmpty = (toList ≫ L R ≫ toNonEmpty)°
+    simp only [L, Rel.Lang.listRelator.map_recip, Relation.flip_comp, Relation.comp_assoc]
+    rfl
+
+/-- `α` is natural: `[R inl, (R × L⁺(R)) inr] α = α L⁺(R)`. -/
+@[rel law] theorem alNat (R : A ⟶ B) :
+    [R ≫ inl, (R × (lplusRelator.map R : A.nonEmpty ⟶ B.nonEmpty)) ≫ inr] ≫ Row.α = Row.α ≫ lplusRelator.map R := by
+  refine Core.Rel.ext fun x z => ?_
+  rcases x with a | ⟨a, ⟨t, ht⟩⟩ <;>
+    simp [lplusRelator, toList, toNonEmpty, L, Row.α, junc, prod, inl, inr, Rel.Lang.junc_inl, Rel.Lang.junc_inr,
+      Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl, Subtype.ext_iff,
+      Rel.Lang.listRelator, List.forall₂_cons_left_iff]
+  constructor
+  · rintro ⟨b, u, ⟨⟨hr, hf⟩, -⟩, -, hz⟩; exact ⟨b, hr, u, hf, hz⟩
+  · rintro ⟨b, hr, u, hf, hz⟩
+    have hu : u ≠ [] := by rintro rfl; exact ht (List.forall₂_nil_right_iff.mp hf)
+    exact ⟨b, u, ⟨⟨hr, hf⟩, hu⟩, hu, hz⟩
+end
+
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
 theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B.El) :
     ⦇e, f⦈ʳ xs b ↔ xs.foldr (fun x (Q : B.El → Prop) b => ∃ c, Q c ∧ f (x, c) b) (e ()) b := by

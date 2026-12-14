@@ -477,25 +477,6 @@ theorem Tm.fmapNonEmpty_den {A B : Obj} {os os' : List Obj} {R : Tm A B} (ρ : V
     subst hmx
     exact ⟨ys, hm, rfl, by rw [hl _ _ hm]; exact hx⟩
 
-/-- `α` is injective: its two cases give lists of different lengths, and each case is read back off its list. -/
-theorem alphaNonEmptyEl_inj {A : Obj} {x x' : (Obj.sum A (.prod A (.nonEmpty A))).El}
-    (h : alphaNonEmptyEl x = alphaNonEmptyEl x') : x = x' := by
-  have h := congrArg Subtype.val h
-  rcases x with a | ⟨a, ⟨t, ht⟩⟩ <;> rcases x' with a' | ⟨a', ⟨t', ht'⟩⟩ <;>
-    simp only [alphaNonEmptyEl] at h
-  · cases h; rfl
-  · cases h; exact absurd rfl ht'
-  · cases h; exact absurd rfl ht
-  · cases h; rfl
-
-/-- `α` is onto: a non-empty list is a singleton or a head in front of a non-empty tail. -/
-theorem alphaNonEmptyEl_onto {A : Obj} (y : (Obj.nonEmpty A).El) :
-    ∃ x : (Obj.sum A (.prod A (.nonEmpty A))).El, y = alphaNonEmptyEl x := by
-  obtain ⟨l, hl⟩ := y
-  match l, hl with
-  | [a], _ => exact ⟨.inl a, rfl⟩
-  | a :: b :: t, _ => exact ⟨.inr (a, ⟨b :: t, List.cons_ne_nil _ _⟩), rfl⟩
-
 /-- Lambek, one way: `α° α = 𝟙`, `α` onto. -/
 theorem alConvAl_den {A : Obj} (ρ : Val) :
     (Tm.comp (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))
