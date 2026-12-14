@@ -26,15 +26,15 @@ def C : Obj := .atom .char
 @[rel dictionary] opaque D : S ⟶ C.L
 @[rel output "/data/tmp/rel-test-rel-disk/old/y"] def y : P ⟶ T := x
 @[rel output csv "/data/tmp/rel-test-rel-disk/old/t.csv"] def texts : P ⟶ C.L := s ≫ D
+/-- a definition reading another run-time definition -/
+def y' : P ⟶ T := y
 
--- an input is read at run time: a definition that reads one has no `den` yet (its slot of ρ is no parameter)
-/--
-warning: #rel_compile: no `Rel.Lang.TestRelDisk.y.den`: its run term reads 1 parameter slots of ρ #[ρ 0 (Obj.atom QAtomicType.i64) ((Obj.atom QAtomicType.i64 × Obj.atom QAtomicType.i32) × (Obj.atom QAtomicType.char).arr)], where it takes 0 parameters
----
-warning: #rel_compile: no `Rel.Lang.TestRelDisk.texts.den`: its run term reads 2 parameter slots of ρ #[ρ 0 (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.sym), ρ 1 (Obj.atom QAtomicType.sym) (Obj.atom QAtomicType.char).arr], where it takes 0 parameters
--/
+-- each definition reading a run-time name has its `den`, under `ρ k A B = x` for the slot `k` of each name `x`
 #guard_msgs in
 #rel_compile prog
+example := @y.den
+example := @texts.den
+example := @y'.den
 
 -- the same inputs and outputs as the text program
 #guard reprStr prog.inputs == reprStr TestSchemaDisk.tradesIO.inputs

@@ -3676,7 +3676,7 @@ def emitPatches (stx : Syntax) (n ns : Name) (os : List OpenDecl) (leans : Array
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
     comment `stx[0]`, when written, is `n`'s; last, its `lean` theorems `leans` (`elabLean`). -/
 def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
-    (scope : Option (Name × List OpenDecl) := none) (leans : Array Syntax := #[]) : CommandElabM Unit := do
+    (scope : Option (Name × List OpenDecl) := none) (leans : Array Syntax := #[]) : CommandElabM (List Expand.Io) := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
@@ -3758,6 +3758,9 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
     let is := (is₀ ++ is).eraseDups; let b := if b₀.isEmpty then b else b₀ ++ "\n" ++ b
     modifyEnv (moduleLean.setState · (is, b))
     IO.FS.writeFile path (String.join is ++ "\n" ++ b)
+  -- the run-time statements, each definition with the run-time names it reads (`#rel_compile`'s `proveDens`)
+  let (_, _, _, _, _, _, io, _) := r
+  return io
 
 /-- `rel_program n where …`, read in the current namespace and `open`s (module design §2.3): no program is in
     scope that is not `open`ed or written qualified. -/
@@ -3765,7 +3768,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let (leans, ss) := stx[4].getArgs.partition (·.getKind == ``sLean)
   match program (← getFileMap) (← diskOf ss (← scopeHere)) ss with
   | .error e => throwErrorAt stx "{e}"
-  | .ok (prog, s) => define stx stx[2] prog s.used (leans := leans)
+  | .ok (prog, s) => discard <| define stx stx[2] prog s.used (leans := leans)
 
 /-- `rel_program n from base upto x where …`: the replacements read in `base`'s scope and objects. -/
 @[command_elab relVariant] def elabRelVariant : CommandElab := fun stx => do
@@ -3792,7 +3795,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
       match kept.findIdx? (named · == some x) with
       | some k => pure (kept.take (k + 1))
       | none => throwErrorAt stx[5] "`{x}` is no definition of `{b}`"
-    define stx stx[2] (kept.map fun d => ((named d).bind fun x => news.find? (named · == some x)).getD d) s'.used
+    discard <| define stx stx[2] (kept.map fun d => ((named d).bind fun x => news.find? (named · == some x)).getD d) s'.used
       ((reg.chains.lookup b).getD []) (some (bns, bos)) leans
 
 /-- `decl_line% c`: the line the declaration `c` is named at, so a test writes a position in `c`'s text as `c`'s line
