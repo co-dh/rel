@@ -490,6 +490,13 @@ def cmpRow (s : String) : Prim :=
   { sym := s, sig := ([], .prod (.var {} "N") (.var {} "N"), .prod (.var {} "N") (.var {} "N")), written := false,
     num := [("N", (atomNames.map (·.2)).filter (·.ordNum.isSome))], native := floatAtoms,
     prelude := some (.str `Rel.Programs.prelude s), aop := .error "AOP declares no order on atoms" }
+/-- The programs a row's prelude constant (`Prim.prelude`) may live in: the `rel_program prelude` and its port, the
+    `rel_module` `Rel.Prelude` (`#rel_compile prelude`), until the first goes with the last `rel_program`. -/
+def preludeRoots : List Lean.Name := [`Rel.Programs.prelude, `Rel.Prelude.prelude]
+/-- The prelude row name of the constant `c`, when `c` is a prelude's (`preludeRoots`). -/
+def preludeName? : Lean.Name → Option String
+  | .str r s => if preludeRoots.contains r then some s else none
+  | _ => none
 -- the row's fused atoms, `num` minus `native`, are the integer-stored ones (`Tm.lt_row_den`'s hypothesis)
 #guard (atomNames.map (·.2)).all fun t => (t.ordNum.isSome && !floatAtoms.contains t) == t.intOrd
 /-- `≤`, `<` on a universe `U : N ⟶ N`, the row `cmpRow` given `U` as `⟨dom U, ⊤(dom U)⟩ cmpRow π₂`
