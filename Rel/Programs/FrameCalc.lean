@@ -6,13 +6,27 @@ import Rel.Lang.RelCompile
 
 rel_module
 
-/-! # The dataframe library, part 1 (`doc/dataframe-design.zh.typ` §2, §3.1), as Lean declarations -/
+/-! # The dataframe library, part 1 (`doc/dataframe-design.zh.typ` §2, §3.1), as Lean declarations
+
+The rows of `Rel.Programs.frame` (`agg` … `match`), ported. What stays in `Rel.Programs.frame`:
+- `contains` `splitOn` `matchAll`: they call the prelude's `cat` `snoc` `prefix` `suffix`, which `#rel_compile prelude`
+  leaves out; `pos` (the identity cast) has no Lean reading apart from `𝟙`.
+- the old `rel_program frame` and `frameLean` with their `eq_rel` theorems: Bench/CmpMeet, Bench/Tick and the tests
+  TestCmpMeet TestDateLit TestGenericN TestIO TestPivotDisk TestNullMaxMin TestGenericNum TestFrame* import them.
+
+`#rel_compile` proves no `.den` for (the warnings below), by cause:
+- the prelude's `asc` (`(· > ·)` against `ordRelDen true`): `Take` `range` `filterBy` `filterJust` `filterNothing` `nulls`;
+- `«at»` (`atOn` under `rpair`): `firstOrNothing`;
+- the fold `⦇q, T⦈` (`graph`, `Prod.fst`, `Prod.snd`): `match`.
+
+The fixtures are `FrameCalcTest`: one `#rel_compile` of the library and its fixtures runs past a declaration's
+heartbeats at the command. -/
 
 open Rel Rel.Prog Rel.Prelude
 
 namespace Rel.Programs.FrameCalc
 
-variable {A B C D N : Obj}
+variable {A B C D E N S : Obj}
 
 def agg (R : A ⟶ N) (f : N.L ⟶ D) : A ⟶ D := Row.dom R ≫ Λ R ≫ Row.elems ≫ f
 def summarize (f : N.L ⟶ D) (x : N ⟶ B) : Obj.one ⟶ D := agg (Row.dom x ≫ (⊤ : N ⟶ Obj.one))° f
@@ -56,25 +70,28 @@ def diff (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ Obj.long) : Obj.long ⟶ O
 def next (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ Obj.one + B :=
   Row.dom x ≫ tot (pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ n) ≫ plus ≫ x)
 
-def x : Obj.long ⟶ Obj.long := {(0, 5), (1, 3), (2, 5), (3, 1)}
-def c : Obj.one ⟶ Obj.long := count (𝟙 : Obj.long ⟶ Obj.long) x
-def t2 : Obj.long ⟶ Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) {((), 2)} x
-def tm1 : Obj.long ⟶ Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) {((), -1)} x
-def d1 : Obj.long ⟶ Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} x
-
-def rg : Obj.long ⟶ Obj.long := range (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} {((), 3)} x
-def fb : Obj.long ⟶ Obj.long := filterBy (𝟙 : Obj.long ⟶ Obj.long) ({(5, 5)} : Obj.long ⟶ Obj.long) x
-def rl : Obj.long ⟶ Obj.long := rolling (𝟙 : Obj.long ⟶ Obj.long) {((), 2)} Rel.Prelude.sum x
-def cs : Obj.long ⟶ Obj.long := cumSum x
-def sh : Obj.long ⟶ Obj.one + Obj.long := shift {((), 1)} x
-def df : Obj.long ⟶ Obj.one + Obj.long := diff {((), 1)} x
-def nx : Obj.long ⟶ Obj.one + Obj.long := next {((), 1)} x
+def firstOrNothing (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.one + B := tot (summarize («at» 0) x ≫ x)
+def lastOrNothing (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.one + B := tot (cut U {((), -1)} x ≫ x)
+def nulls (U : Obj.long ⟶ Obj.long) (c : B ⟶ Obj.one + C) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long :=
+  count U (filterNothing U c x)
+def fills (S : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ Obj.one + C) : Obj.long ⟶ Obj.one + C :=
+  let r := cumSum (counts S (Row.dom c) (Row.dom (c ≫ inr°)))
+  let p := r ≫ (Row.dom (c ≫ inr°) ≫ r)°
+  (p ⊔ (Row.dom c - Row.dom p)) ≫ c
+def hstack (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) : Obj.long ⟶ B × D :=
+  Row.dom (pair x y ≫ (⊤ : B × D ⟶ Obj.one) ≫ count U x ≫ (count U y)°) ≫ pair x y
+def applyWhere (p e : B ⟶ B) : B ⟶ B := p ≫ e ⊔ (𝟙 - p)
+def lift (f : C ⟶ D) (c : B ⟶ C) : B ⟶ D := c ≫ f
+def lift2 (f : C × D ⟶ E) (a : B ⟶ C) (b : B ⟶ D) : B ⟶ E := pair a b ≫ f
+def apply (f : C ⟶ E) (a : B ⟶ C) (b : B ⟶ D) (x : N ⟶ B) : N ⟶ E × D := x ≫ pair (lift f a) b
+def bind (f : C ⟶ Obj.one + D) (c : B ⟶ Obj.one + C) : B ⟶ Obj.one + D := c ≫ [inl, f]
+def nullLift (f : C ⟶ D) (c : B ⟶ Obj.one + C) : B ⟶ Obj.one + D := bind (f ≫ inr) c
+def nullLift2 (f : C × D ⟶ E) (a : B ⟶ Obj.one + C) (b : B ⟶ Obj.one + D) : B ⟶ Obj.one + E :=
+  lift2 f (a ≫ inr°) (b ≫ inr°) ≫ inr ⊔
+    (Row.dom (pair a b) - Row.dom (pair (a ≫ inr°) (b ≫ inr°))) ≫ (⊤ : B ⟶ Obj.one) ≫ inl
+def «match» (T : S × B ⟶ S) (q : Obj.one ⟶ S) (F : S ⟶ S) : B.L ⟶ B.L := Row.dom (⦇q, T⦈ ≫ F)
 
 
 #rel_compile prog
-
-#eval (prog.x.map Tab.toList, prog.c.map Tab.toList, prog.t2.map Tab.toList, prog.tm1.map Tab.toList, prog.d1.map Tab.toList)
-#eval (prog.rg.map Tab.toList, prog.fb.map Tab.toList, prog.rl.map Tab.toList, prog.cs.map Tab.toList)
-#eval (prog.sh.map Tab.toList, prog.df.map Tab.toList, prog.nx.map Tab.toList)
 
 end Rel.Programs.FrameCalc
