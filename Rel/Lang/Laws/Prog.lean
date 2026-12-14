@@ -491,6 +491,10 @@ theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B
   unfold junc
   rw [Core.Rel.junc_comp, h1, h2]
 
+/-- The `cons` half of `foldRCancel` (AOP §3.2 cancellation): `cons ⦇e, f⦈ʳ = (𝟙 × ⦇e, f⦈ʳ) f`. -/
+@[rel law] theorem foldRCons (e : Obj.one ⟶ B) (f : A × B ⟶ B) : cons ≫ ⦇e, f⦈ʳ = (𝟙 × ⦇e, f⦈ʳ) ≫ f :=
+  ((foldrUP e f _).1 rfl).2
+
 /-- Freyd.Alg.pair_relCata_eq_relCata_pair (banana split): two folds of one list are one fold into pairs. -/
 @[rel law] theorem foldRPair {C' : Obj} (e : Obj.one ⟶ B) (f : A × B ⟶ B) (e2 : Obj.one ⟶ C') (f2 : A × C' ⟶ C') :
     ⟨⦇e, f⦈ʳ, ⦇e2, f2⦈ʳ⟩ = ⦇⟨e, e2⟩, ⟨(𝟙 × π₁) ≫ f, (𝟙 × π₂) ≫ f2⟩⦈ʳ := by
@@ -797,6 +801,83 @@ theorem tailRP_iff {C : Obj} (xs ys : List C.El) :
   cases h with
   | nil => exact .nil
   | cons _ h => exact h
+
+/-- `Λ(⊥) elems` is the empty list. -/
+theorem lamBotElems_iff {C : Obj} (u : Obj.one.El) (ys : List C.El) : (Λ (⊥ : Obj.one ⟶ C) ≫ elems) u ys ↔ ys = [] := by
+  simp only [Λ_elems, Rel.Lang.lamDen_iff]
+  constructor
+  · rintro ⟨-, h⟩
+    exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
+  · rintro rfl
+    exact ⟨List.Pairwise.nil, fun b => by simp⟩
+
+/-- `L` is the type functor of the right fold (AOP §5.5): `L(S) = ⦇nil, (S × 𝟙) cons⦈ʳ`. -/
+@[rel law] theorem typeFunctor (S : A ⟶ B) : L S = ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ := by
+  funext xs ys
+  apply propext
+  rw [foldR_iff]
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2]
+  induction xs generalizing ys with
+  | nil => rw [List.forall₂_nil_left_iff, List.foldr_nil, lamBotElems_iff]
+  | cons x xs ih =>
+    rw [List.forall₂_cons_left_iff, List.foldr_cons]
+    simp only [← ih]
+    simp only [prod, cons, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp, Prod.exists]
+    constructor
+    · rintro ⟨b, zs, hb, hz, rfl⟩
+      exact ⟨zs, hz, b, zs, ⟨hb, rfl⟩, rfl⟩
+    · rintro ⟨zs, hz, b, zs', ⟨hb, h1⟩, h2⟩
+      subst h1 h2
+      exact ⟨_, _, hb, hz, rfl⟩
+
+/-- `zip` is lax natural: `(L(S) × L(T)) zip ⊑ zip L(S × T)`, an equality only on lists of one length. -/
+@[rel law] theorem zipLax {C D : Obj} (S : A ⟶ B) (T : C ⟶ D) : (L S × L T) ≫ zip ≤ zip ≫ L (S × T) := by
+  rintro ⟨xs, ys⟩ ws ⟨⟨us, vs⟩, ⟨h1, h2⟩, hw⟩
+  change ws = List.zip us vs at hw
+  subst hw
+  refine ⟨List.zip xs ys, rfl, ?_⟩
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h1 h2 ⊢
+  induction h1 generalizing ys vs with
+  | nil => exact .nil
+  | cons ha _ ih =>
+    cases h2 with
+    | nil => exact .nil
+    | cons hb h2 => exact .cons (by simp only [prod, Core.Rel.rprodMap]; exact ⟨ha, hb⟩) (ih _ _ h2)
+
+/-- A list `L(S)`-related to `zs ++ [c]` is `ws ++ [a]` with `L(S)` on `ws`, `S` on `a`. -/
+theorem unsnocL {S : A ⟶ B} {xs : List A.El} {zs : List B.El} {c : B.El} (h : L S xs (zs ++ [c])) :
+    ∃ ws a, xs = ws ++ [a] ∧ L S ws zs ∧ S a c := by
+  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h ⊢
+  have h' := List.forall₂_reverse_iff.2 h
+  rw [List.reverse_append, List.reverse_singleton, List.singleton_append, List.forall₂_cons_right_iff] at h'
+  obtain ⟨a, us, ha, hu, hx⟩ := h'
+  refine ⟨us.reverse, a, ?_, ?_, ha⟩
+  · rw [← List.reverse_reverse xs, hx, List.reverse_cons]
+  · simpa only [List.reverse_reverse] using List.forall₂_reverse_iff.2 hu
+
+/-- `last = snoc° π₂` is lax natural: `L(S) last ⊑ last S` (`snoc` as the prelude writes it). -/
+@[rel law] theorem lastLax (S : A ⟶ B) :
+    L S ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : B.L × B ⟶ B.L)° ≫ π₂ ≤
+      (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ π₂) ≫ S := by
+  rw [snocRow, snocRow]
+  rintro xs b ⟨ys, h, ⟨zs, c⟩, hy, hc⟩
+  change ys = zs ++ [c] at hy
+  change b = c at hc
+  subst hy hc
+  obtain ⟨ws, a, rfl, -, ha⟩ := unsnocL h
+  exact ⟨a, ⟨(ws, a), rfl, rfl⟩, ha⟩
+
+/-- `init = snoc° π₁` is lax natural: `L(S) init ⊑ init L(S)`. -/
+@[rel law] theorem initLax (S : A ⟶ B) :
+    L S ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : B.L × B ⟶ B.L)° ≫ π₁ ≤
+      (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ π₁) ≫ L S := by
+  rw [snocRow, snocRow]
+  rintro xs zs ⟨ys, h, ⟨zs', c⟩, hy, hc⟩
+  change ys = zs' ++ [c] at hy
+  change zs = zs' at hc
+  subst hy hc
+  obtain ⟨ws, a, rfl, hw, -⟩ := unsnocL h
+  exact ⟨ws, ⟨(ws, a), rfl, rfl⟩, hw⟩
 
 attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
   Core.BiRelator.map_recip
