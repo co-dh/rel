@@ -2,6 +2,7 @@ module
 
 public import Rel.Kernel.Dep.Val
 public meta import Rel.Kernel.Value
+public import Rel.KernelSpec.FloatBits
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -335,13 +336,14 @@ theorem embed_canonical {s t : QAtomicType} {x : Carrier s} {y : Carrier t} (h :
     have hw : (word .f32 (ofNum .f32 (((sg * 2 ^ (8 + 23) + ex * 2 ^ 23 + fr : Nat)) : Int))).toUInt32.toNat =
         sg * 2 ^ 31 + ex * 2 ^ 23 + fr := by
       simp [word, num, ofNum, UInt64.ofInt]; omega
-    simp only [nonCanonical, Bits.f32IsNaN, Bool.or_eq_false_iff, Bool.and_eq_false_iff, beq_eq_false_iff_ne,
-      bne_eq_false_iff_eq, ne_eq]
+    simp only [nonCanonical, FloatBits.isNaN_ofBits32, FloatBits.isNaN_unpack, Bool.or_eq_false_iff,
+      Bool.and_eq_false_iff, beq_eq_false_iff_ne, bne_eq_false_iff_eq, ne_eq]
     refine ⟨.inl fun hx => ?_, fun hx => ?_⟩
-    · have := congrArg UInt32.toNat hx
-      rw [UInt32.toNat_and, UInt32.toNat_shiftRight, hw, Nat.shiftRight_eq_div_pow] at this
-      have := k ((sg * 2 ^ 31 + ex * 2 ^ 23 + fr) / 2 ^ (23 % 32)) 8
-      simp at *
+    · have := congrArg BitVec.toNat hx
+      rw [Float.Model.UnpackedFloat.unpackExponent, BitVec.extractLsb'_toNat, UInt32.toNat_toBitVec, hw,
+        Nat.shiftRight_eq_div_pow] at this
+      change _ / 2 ^ 23 % 2 ^ 8 = (-1#8 : BitVec 8).toNat at this
+      rw [show (-1#8 : BitVec 8).toNat = 255 from rfl] at this
       omega
     · have := congrArg UInt32.toNat hx
       rw [hw] at this
@@ -355,13 +357,14 @@ theorem embed_canonical {s t : QAtomicType} {x : Carrier s} {y : Carrier t} (h :
     have hw : (word .f64 (ofNum .f64 (((sg * 2 ^ (11 + 52) + ex * 2 ^ 52 + fr : Nat)) : Int))).toNat =
         sg * 2 ^ 63 + ex * 2 ^ 52 + fr := by
       simp [word, num, ofNum, UInt64.ofInt]; omega
-    simp only [nonCanonical, Bits.f64IsNaN, Bool.or_eq_false_iff, Bool.and_eq_false_iff, beq_eq_false_iff_ne,
-      bne_eq_false_iff_eq, ne_eq]
+    simp only [nonCanonical, FloatBits.isNaN_ofBits, FloatBits.isNaN_unpack, Bool.or_eq_false_iff,
+      Bool.and_eq_false_iff, beq_eq_false_iff_ne, bne_eq_false_iff_eq, ne_eq]
     refine ⟨.inl fun hx => ?_, by simpa using hnul⟩
-    have := congrArg UInt64.toNat hx
-    rw [UInt64.toNat_and, UInt64.toNat_shiftRight, hw, Nat.shiftRight_eq_div_pow] at this
-    have := k ((sg * 2 ^ 63 + ex * 2 ^ 52 + fr) / 2 ^ (52 % 64)) 11
-    simp at *
+    have := congrArg BitVec.toNat hx
+    rw [Float.Model.UnpackedFloat.unpackExponent, BitVec.extractLsb'_toNat, UInt64.toNat_toBitVec, hw,
+      Nat.shiftRight_eq_div_pow] at this
+    change _ / 2 ^ 52 % 2 ^ 11 = (-1#11 : BitVec 11).toNat at this
+    rw [show (-1#11 : BitVec 11).toNat = 2047 from rfl] at this
     omega
   all_goals rfl
 
@@ -402,19 +405,19 @@ example : embed .i32 .date 19000 = some 19000 := by decide
 #guard (numFmt? .i32).bind (fun f => (numFmt? .f64).map f.exact) == some true
 #guard (numFmt? .i64).bind (fun f => (numFmt? .f64).map f.exact) == some false
 
-example : embed .i64 .f64 0 = some 0 := by decide
-example : embed .i64 .f64 1 = some 0x3ff0000000000000 := by decide
-example : embed .i64 .f64 (-1) = some 0xbff0000000000000 := by decide
-example : embed .i64 .f64 3 = some 0x4008000000000000 := by decide
-example : embed .i64 .f64 (-7) = some 0xc01c000000000000 := by decide
-example : embed .i64 .f64 9007199254740992 = some 0x4340000000000000 := by decide
+example : embed .i64 .f64 0 = some (UInt64.ofNat 0) := by decide
+example : embed .i64 .f64 1 = some (UInt64.ofNat 0x3ff0000000000000) := by decide
+example : embed .i64 .f64 (-1) = some (UInt64.ofNat 0xbff0000000000000) := by decide
+example : embed .i64 .f64 3 = some (UInt64.ofNat 0x4008000000000000) := by decide
+example : embed .i64 .f64 (-7) = some (UInt64.ofNat 0xc01c000000000000) := by decide
+example : embed .i64 .f64 9007199254740992 = some (UInt64.ofNat 0x4340000000000000) := by decide
 example : embed .i64 .f64 9007199254740993 = none := by decide
-example : embed .i64 .f64 4611686018427387904 = some 0x43d0000000000000 := by decide
+example : embed .i64 .f64 4611686018427387904 = some (UInt64.ofNat 0x43d0000000000000) := by decide
 example : embed .i64 .f64 Int64.minValue = none := by decide
 example : embed .i32 .i64 (-5) = some (-5) := by decide
 example : embed .i32 .i64 Int32.minValue = none := by decide
-example : embed .f32 .f64 0x3fc00000 = some 0x3ff8000000000000 := by decide
-example : embed .f32 .f64 0x00000001 = some 0x36a0000000000000 := by decide
-example : embed .f32 .f64 0x7f800000 = none := by decide
+example : embed .f32 .f64 (UInt32.ofNat 0x3fc00000) = some (UInt64.ofNat 0x3ff8000000000000) := by decide
+example : embed .f32 .f64 (UInt32.ofNat 0x00000001) = some (UInt64.ofNat 0x36a0000000000000) := by decide
+example : embed .f32 .f64 (UInt32.ofNat 0x7f800000) = none := by decide
 
 end Rel.QAtomicType

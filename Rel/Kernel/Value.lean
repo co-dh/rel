@@ -65,18 +65,11 @@ def width : QAtomicType → Option Nat
 
 end QAtomicType
 
-namespace Bits
-
-def f64IsNaN (b : UInt64) : Bool := (b >>> 52) &&& 0x7ff == 0x7ff && b &&& 0xfffffffffffff != 0
-def f32IsNaN (b : UInt32) : Bool := (b >>> 23) &&& 0xff == 0xff && b &&& 0x7fffff != 0
-
-end Bits
-
 /-- A word of the atom `t` the language never holds (PLAN R7, decision G): at `f32`, `f64` a NaN or the negative
     zero, none at any other atom. Where a float word is produced it is normalised to one zero; a NaN has no row. -/
 def QAtomicType.nonCanonical : QAtomicType → UInt64 → Bool
-  | .f64, b => Bits.f64IsNaN b || b == 0x8000000000000000
-  | .f32, b => Bits.f32IsNaN b.toUInt32 || b.toUInt32 == 0x80000000
+  | .f64, b => (Float.ofBits b).isNaN || b == 0x8000000000000000
+  | .f32, b => (Float32.ofBits b.toUInt32).isNaN || b.toUInt32 == 0x80000000
   | _, _ => false
 
 /-- A q atom. One constructor per atomic type so that no ill-typed atom is representable;

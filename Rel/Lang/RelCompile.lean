@@ -29,11 +29,11 @@ def own (stx : Syntax) : CommandElabM (List Name) := do
     !isInstanceCore env c && !progs.any (·.1 == c)
 
 /-- What the own declarations say of the objects beyond their `Obj` value: `uni` each universe `lo…hi`
-    (object, the def `U : X ⟶ X := range lo hi`, `lo`, `hi`), `elems` each element (object, the def `a : X.El`). -/
+    (object, the def `U : X ⟶ X := range lo hi`, `lo`, `hi`), `elems` each element (object, the def `a : X.El`, its value). -/
 structure Parts where
   own : List Name
   uni : List (Name × Name × Int × Int) := []
-  elems : List (Name × Name) := []
+  elems : List (Name × Name × Lean.Expr) := []
   /-- the universe parameters (`uniPos`) of the definition being read -/
   ups : List Lean.Expr := []
 
@@ -52,7 +52,7 @@ def parts (own : List Name) : MetaM Parts := do
         | none => throwError "#rel_compile: `{c}`: the {w} bound {k} of the universe of `{x}` is no integer literal"
       ps := { ps with uni := ps.uni ++ [(x, c, ← int "lower" lo, ← int "upper" hi)] }
     | (``Rel.Obj.El, #[a]) =>
-      if let some x := a.consumeMData.constName? then ps := { ps with elems := ps.elems ++ [(x, c)] }
+      if let some x := a.consumeMData.constName? then ps := { ps with elems := ps.elems ++ [(x, c, i.value)] }
     | _ => pure ()
   return ps
 
@@ -109,7 +109,7 @@ partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   let v := v.consumeMData
   match v.getAppFnArgs with
   | (c, #[]) =>
-    if ps.elems.any (·.2 == c) then return .leaf (short c)
+    if ps.elems.any (·.2.1 == c) then return .leaf (short c)
     if c == ``Unit.unit then return .leaf "∗"
     throwError "#rel_compile: `{d}`: no Rel literal reads {v}: `{c}` is no element of a program object"
   | (``PUnit.unit, #[_]) => return .leaf "∗"
@@ -121,6 +121,11 @@ partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   | (``OfNat.ofNat, #[_, n, _]) => match n.rawNatLit? with
     | some k => return .leaf (toString k)
     | none => throwError "#rel_compile: `{d}`: the number {v} is no literal"
+  -- a decimal `2.5` is `OfScientific.ofScientific 25 true 1`: the word `25e-1`, which the run reads as Lean does (`numParts`)
+  | (``OfScientific.ofScientific, #[_, _, m, s, e]) =>
+    match m.rawNatLit? <|> m.nat?, s.constName?, e.rawNatLit? <|> e.nat? with
+    | some m, some s, some e => return .leaf s!"{m}e{if s == ``Bool.true then "-" else ""}{e}"
+    | _, _, _ => throwError "#rel_compile: `{d}`: the decimal {v} is no literal"
   | (``Neg.neg, #[_, _, a]) => match ← tup ps d a with
     | .leaf w => return .leaf ("-" ++ w)
     | _ => throwError "#rel_compile: `{d}`: {v} negates no number"
@@ -271,7 +276,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     relation, its object variables the `Obj` binders and its parameters the explicit relation binders. -/
 def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
   -- a universe or an element is read with its object
-  if pt.uni.any (·.2.1 == d) || pt.elems.any (·.2 == d) then return none
+  if pt.uni.any (·.2.1 == d) || pt.elems.any (·.2.1 == d) then return none
   match ← getConstInfo d with
   | .thmInfo _ => return none
   | .defnInfo i => lambdaTelescope i.value fun xs body => do
@@ -287,20 +292,32 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
       else throwError "#rel_compile: `{d}`: the binder {ld.userName} is neither an object nor an explicit relation"
     let t ← instantiateForall i.type xs
     if t.isConstOf ``Rel.Obj then
-      let es := pt.elems.filterMap fun (x, a) => if x == d then some (short a) else none
+      let es := pt.elems.filter (·.1 == d)
+      let ns := es.map (short ·.2.1)
       let u := pt.uni.find? (·.1 == d)
       let o ← match (← whnfR body).getAppFnArgs, u, es with
-        -- `obj X = lo…hi` is `Obj.long` with its universe; `obj K = {a}` is `Obj.one` with its one element
-        | (``Rel.Obj.atom, #[a]), some (_, _, lo, hi), [] =>
-          if a.isConstOf ``Rel.QAtomicType.i64 then pure (ObjDef.range lo hi)
-          else throwError "#rel_compile: `{d}`: a universe `lo…hi` is an object `Obj.long`, not {body}"
-        | (``Rel.Obj.one, #[]), none, [a] => pure (ObjDef.elems [a])
+        -- `obj X = lo…hi` is `Obj.long` with its universe; `obj K = {a}` is `Obj.one` with its one element; `obj K =
+        -- {a₀, …, aₙ₋₁}` (n ≥ 2) is `Obj.long` with the universe `0…n-1`, `aᵢ` the code `i` (`Expand.objInfo`)
+        | (``Rel.Obj.atom, #[a]), some (_, _, lo, hi), es => do
+          unless a.isConstOf ``Rel.QAtomicType.i64 do
+            throwError "#rel_compile: `{d}`: a universe `lo…hi` is an object `Obj.long`, not {body}"
+          if es.isEmpty then pure (ObjDef.range lo hi) else
+          if es.length == 1 then
+            throwError "#rel_compile: `{d}`: its one element {ns} makes it the object `Obj.one`, the element `()`; \
+              `Obj.long` with a universe has two or more"
+          unless lo == 0 && hi + 1 == es.length do
+            throwError "#rel_compile: `{d}`: its universe {lo}…{hi} is not `0…{es.length - 1}`, the codes of its elements {ns}"
+          for ((_, c, v), i) in es.zipIdx do
+            unless (← instantiateMVars v).consumeMData.int? == some i do
+              throwError "#rel_compile: `{c}`: the element {i} of `{d}` is {v}, not its code {i}"
+          pure (ObjDef.elems ns)
+        | (``Rel.Obj.one, #[]), none, [_] => pure (ObjDef.elems ns)
         | _, some _, _ | _, _, _ :: _ =>
-          throwError "#rel_compile: `{d}`: {body} carries the elements {es} and the universe {u.map (·.2.1)}: only `Obj.long` \
+          throwError "#rel_compile: `{d}`: {body} carries the elements {ns} and the universe {u.map (·.2.1)}: only `Obj.long` \
             with a universe or `Obj.one` with one element is a Rel object"
-        | (``Rel.Obj.atom, #[a]), none, [] => match atomNames.lookup (.mkSimple (short a.getAppFn.constName)) with
-          | some q => pure (ObjDef.num q)
-          | none => throwError "#rel_compile: `{d}`: {a} is no atom"
+        | (``Rel.Obj.atom, #[a]), none, [] => match numAtom (.mkSimple (short a.getAppFn.constName)) with
+          | .ok q => pure (ObjDef.num q)
+          | .error m => throwError "#rel_compile: `{d}`: {m}"
         | _, _, _ => do
           let o ← oexp d vars body
           pure (if vars.isEmpty then .alias o else .pf (vars.map (·.2)) o)
@@ -489,16 +506,21 @@ syntax (name := relCompile) "#rel_compile " ident : command
   let known := reg.exts.toList.filterMap fun (c, e, h) => if e.obj && opened.contains h then some (short c) else none
   let own ← own stx
   let ps ← liftTermElabM (parts own)
+  -- an error of the declaration `c` is shown at `c`, where it is fixed; `#guard_msgs` on `#rel_compile` still pins it
+  let declRef (c : Name) : CommandElabM Syntax := do
+    let some r ← findDeclarationRanges? c | return stx
+    let fm ← getFileMap
+    return Syntax.ofRange ⟨fm.ofPosition r.selectionRange.pos, fm.ofPosition r.selectionRange.endPos⟩
   -- a declaration the pipeline cannot run is left out with an error naming it and why, and so is each one naming it:
   -- the rest is the program, so `#guard_msgs` pins the list of what is left out, which may only shrink
   let mut keep : List Name := []
   let mut defs : List (String × List String) := []
   for c in own do
-    let d ← try liftTermElabM (decl ps c) catch e => do logErrorAt stx e.toMessageData; continue
+    let d ← try liftTermElabM (decl ps c) catch e => do logErrorAt (← declRef c) e.toMessageData; continue
     let some (.defn _ n _ b _) := d | keep := keep ++ [c]; continue
     let ns := match b with | .rel e => e.names | .test e f => e.names ++ f.names
     if let some m := ns.find? fun m => (own.takeWhile (· != c)).any (short · == m) && !defs.any (·.1 == m) && !keep.any (short · == m) then
-      logErrorAt stx m!"#rel_compile: `{c}` names `{m}`, which is left out"; continue
+      logErrorAt (← declRef c) m!"#rel_compile: `{c}` names `{m}`, which is left out"; continue
     -- the definitions `c` reaches, with every object and statement: the program `c` is tried in
     let rec reach (k : Nat) (seen : List String) : List String := match k with
       | 0 => seen
@@ -512,7 +534,7 @@ syntax (name := relCompile) "#rel_compile " ident : command
       catch e => pure [← e.toMessageData.toString]
     set s
     if errs.isEmpty then keep := keep ++ [c]; defs := defs ++ [(n, ns)]
-    else logErrorAt stx m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
+    else logErrorAt (← declRef c) m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
   let prog ← liftTermElabM (program keep known)
   Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
   for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do

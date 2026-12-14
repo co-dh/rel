@@ -294,6 +294,29 @@ simproc ↓ [rel_hom] relVLit (Rep.rep _) := fun e => do
   let pf := mkAppN (mkConst ``relV_lits) #[A, B, n, k, v, ks, vs, hk, hv, ps, ← mkEqRefl ps]
   return .done { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
+open Lean Meta Simp in
+/-- A float literal (`3`, `3.0`, `30e-1` at `F64Bits` or `F32Bits`) as the word it reads to (`floatBits`), so two
+    texts of one float meet: the emitter prints the shortest (`floatText`), a definition any. -/
+def floatLit (e : Lean.Expr) : SimpM Step := do
+  let n? (n : Lean.Expr) := n.rawNatLit? <|> n.nat?
+  let some (i, m, s, k) := (match e.getAppFn.constName?, e.getAppArgs with
+    | some ``OfNat.ofNat, #[_, n, i] => (n? n).map (i, ·, false, 0)
+    | some ``OfScientific.ofScientific, #[_, i, m, s, k] => match n? m, n? k with
+      | some m, some k => some (i, m, s.isConstOf ``Bool.true, k)
+      | _, _ => none
+    | _, _ => none) | return .continue
+  let w ← match i.getAppFn.constName? with
+    | some ``Dep.instOfNatF64Bits | some ``Dep.instOfScientificF64Bits => pure 8
+    | some ``Dep.instOfNatF32Bits | some ``Dep.instOfScientificF32Bits => pure 4
+    | _ => return .continue
+  let b := floatBits w false m s k
+  let r := if w == 8 then toExpr b else toExpr b.toUInt32
+  return .done { expr := r, proof? := some (← mkDecideProof (← mkEq e r)) }
+
+-- pre (`↓`): simp reduces the instance's projection (`(Float.ofNat 3).toBits`) before a post simproc sees the numeral
+simproc ↓ [rel_hom] floatNat (OfNat.ofNat _) := floatLit
+simproc ↓ [rel_hom] floatSci (OfScientific.ofScientific _ _ _) := floatLit
+
 /-- `uni U` unfolded inside a chain, as a den term states it: `(graph U.row)° ≫ (graph U.row ≫ Y)`. -/
 -- `Y` a plain relation: the den term's codomain is a Lean type, and no `Obj` `B` is read back from `B.El`
 theorem uni_comp {A : Obj} {β : Type} {m : USize} {U : Vals A m} {R : A ⟶ A} (h : uni U = R) (Y : A.El → β → Prop) :
