@@ -1,29 +1,29 @@
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.AopA6_6c_ISort
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Programs
-open scoped Rel.Core.Rel
+rel_module
 
-open Rel.Programs.prelude in
-rel_program aopA6_6c_ISort where
-    add : [A]×A ⟶ [A] ≜ (cat°×𝟙)⟨⟨π₁π₁,π₂⟩snoc,π₁π₂⟩cat
-    -- Stronger form of Freyd.Alg.RelSet.ISort.insertion_sort (06-recursive.typ:455): the sorted-ness relation `ordered R` is
-    -- any `O : [α] ⟶ [α]` (`ordered(Q)` is an instance); freyd proves `nil ⊑ nil ordered R` (`wrap_ordered`), here it is a premise.
-    lean theorem insertionSort' {B : Obj} (ins : _root_.Rel (List B.El × B.El) (List B.El))
-        (O : _root_.Rel (List B.El) (List B.El))
-        (h1 : Rel.Lang.nilDen (A := Obj.one) (B := B) ≤ Rel.Lang.nilDen ≫ O)
-        (h2 : Core.Rel.rprodMap O (𝟙 _) ≫ ins ≤ aopA6_6c_ISort.add.rel ≫ O) :
-        Rel.Lang.foldDen (𝟙 _ ⊓ (Rel.Lang.nilDen (A := Obj.one) (B := B))° ≫ Rel.Lang.nilDen) ins ≤
-          perm.rel ≫ O := by
-      unfold perm.rel
-      refine Rel.Lang.foldDen_le_comp ?_ ?_
-      · rintro w ⟨_, -, m, -, hw⟩
-        obtain ⟨v, hv, hO⟩ := h1 m w hw
-        exact ⟨v, ⟨v, rfl, m, hv, hv⟩, hO⟩
-      · intro v u x w hS hG
-        exact h2 (v, x) w ⟨(u, x), ⟨hS, rfl⟩, hG⟩
-    theorem insertionSort(ins : [A]×A ⟶ [A], O : [A] ⟶ [A]) if nil ⊑ nil O, (O×𝟙) ins ⊑ add O then ⦇nil, ins⦈ ⊑ perm O by Rel.Lang.Tm.insertionSort_den
+/-! # B&dM §6.6 insertion sort (`AOP/A6_6c_ISort.lean`) as Lean declarations
 
--- not ported: Freyd.Alg.RelSet.ISort.insert_add (06-recursive.typ:466): about the concrete `insert` of the file (a fold-defined `insertR` on a connected transitive preorder) and the prelude `ordered(Q)`, a call node with no `_den` lemma; needs list-level proofs of `insert` and of `ordered`
+`perm = ⦇nil, addAny⦈`, so `insertionSort` is left-fold fusion `foldLFusion` (AOP (6.4)) at `perm`. `addAny` is the book's
+`add`, renamed because the prelude's `add` is `⟨R, S⟩ plus`. -/
 
-end Rel.Programs
+open Rel Rel.Prog Rel.Prelude
+
+namespace Rel.Programs.Aop
+
+variable {A : Obj}
+
+/-- B&dM p.130 `add`: the new element goes anywhere in the array so far, the step of `perm`. -/
+def addAny : A.L × A ⟶ A.L := (cat° × 𝟙) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat
+
+/-- Freyd.Alg.RelSet.ISort.insertion_sort (06-recursive.typ:455), stronger form: any `O` with the two premises
+    (`ordered(Q)` is an instance; freyd proves `nil ⊑ nil ordered R`, here a premise). -/
+theorem insertionSort (ins : A.L × A ⟶ A.L) (O : A.L ⟶ A.L) (h1 : (nil : Obj.one ⟶ A.L) ≤ nil ≫ O)
+    (h2 : (O × 𝟙) ≫ ins ≤ addAny ≫ O) : ⦇nil, ins⦈ ≤ perm ≫ O :=
+  calc ⦇nil, ins⦈ ≤ ⦇nil, addAny⦈ ≫ O := foldLFusion h1 h2
+    _ = perm ≫ O := by rel_step [perm, addAny] rfl
+
+end Rel.Programs.Aop
