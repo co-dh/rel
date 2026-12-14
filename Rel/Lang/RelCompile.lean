@@ -148,6 +148,15 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
+/-- The row whose definition is `c`, a declaration of a compiled program's namespace (`Rel.Prelude.cat`) that its program
+    left out: its body has no reading (`cat`'s keyed fold seeds at a `⊤` with no universe), but the row runs it. -/
+def leftRow (env : Environment) (c : Name) : Option Prim :=
+  let reg := Expand.relRegistry.getState env
+  match c with
+  | .str ns s => reg.progs.toList.findSome? fun (p, ns', _) =>
+    if ns == ns' && !reg.exts.contains (p.str s) then prims.find? (·.isDef (p.str s)) else none
+  | _ => none
+
 /-- The binder positions of `k` that are universe parameters (arch 268, `ObjInfo.uniVar`): `≤`, `<`, `succ` read their
     bound at 1; a declaration's explicit relation binder its body reads only there or at a callee's universe parameter.
     The Rel definition takes none: its call gives the universe with the object. -/
@@ -309,6 +318,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
     if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
+    if let some r := leftRow (← getEnv) c then return .op {} (.prim r.sym) [] rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
