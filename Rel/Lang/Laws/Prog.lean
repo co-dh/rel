@@ -3,6 +3,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Laws.Power
 import Rel.Lang.Laws.FoldUP
 import Rel.Lang.Laws.AopA5_3
+import Rel.Lang.Laws.Absorb
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -364,6 +365,59 @@ theorem foldRP_iff {P : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (
   obtain ⟨w1, w2, rfl, h1, h2⟩ := hs xs ys ws hm
   exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (hc _ _ _).2 rfl⟩
 
+/-- The prelude's `snoc = (𝟙 × τ) ≫ cat`, written out, is the row `xs, x ↦ xs ++ [x]`, so a law on `Row.snoc` serves it. -/
+@[rel law] theorem snocRow : ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L) = Row.snoc := by
+  have hc : ∀ (xs ys zs : List A.El), (⦇𝟙, cons⦈ʳₚ : A.L × A.L ⟶ A.L) (xs, ys) zs ↔ zs = xs ++ ys := by
+    intro xs ys zs
+    rw [foldRP_iff]
+    induction xs generalizing zs with
+    | nil => exact eq_comm
+    | cons x xs ih =>
+      simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
+      exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
+  have hl : ∀ (x : A.El) b, (∃ c, Λ 𝟙 x c ∧ elems c b) ↔ b = [x] := fun x b => by
+    have h := congrFun (congrFun (Λ_elems (B := A) 𝟙) x) b
+    simp only [Relation.Comp] at h
+    rw [h]
+    exact Rel.Lang.lamDen_id_iff x b
+  funext p zs
+  obtain ⟨xs, x⟩ := p
+  apply propext
+  simp only [prod, Relation.Comp, Core.Rel.rprodMap, Row.snoc, Core.Rel.graph, Prod.exists, hl, hc]
+  constructor
+  · rintro ⟨a, b, ⟨rfl, rfl⟩, h⟩
+    exact h
+  · intro h
+    exact ⟨xs, [x], ⟨rfl, rfl⟩, h⟩
+
+/-- Freyd.Alg.alpha_natural (02-categories:144), snoc component: `snoc` is natural for `L`. -/
+@[rel law] theorem snocNat (S : A ⟶ B) : Row.snoc ≫ L S = (L S × S) ≫ Row.snoc := by
+  have hs : ∀ (x : A.El) (xs : List A.El) zs, List.Forall₂ S (xs ++ [x]) zs →
+      ∃ ws y, List.Forall₂ S xs ws ∧ S x y ∧ zs = ws ++ [y] := by
+    intro x xs
+    induction xs with
+    | nil =>
+      intro zs h
+      obtain ⟨y, ws, hy, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+      obtain rfl := List.forall₂_nil_left_iff.1 h'
+      exact ⟨[], y, List.Forall₂.nil, hy, rfl⟩
+    | cons a xs ih =>
+      intro zs h
+      obtain ⟨b, zs', hb, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+      obtain ⟨ws, y, hw, hy, rfl⟩ := ih zs' h'
+      exact ⟨b :: ws, y, List.Forall₂.cons hb hw, hy, rfl⟩
+  funext p zs
+  obtain ⟨xs, x⟩ := p
+  apply propext
+  simp only [Row.snoc, L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2, prod, Relation.Comp, Core.Rel.graph,
+    Core.Rel.rprodMap, Prod.exists, exists_eq_left]
+  constructor
+  · intro h
+    obtain ⟨ws, y, hw, hy, rfl⟩ := hs x xs zs h
+    exact ⟨ws, y, ⟨hw, hy⟩, rfl⟩
+  · rintro ⟨ws, y, ⟨hw, hy⟩, rfl⟩
+    exact List.rel_append hw (List.Forall₂.cons hy List.Forall₂.nil)
+
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
 theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B.El) :
     ⦇e, f⦈ʳ xs b ↔ xs.foldr (fun x (Q : B.El → Prop) b => ∃ c, Q c ∧ f (x, c) b) (e ()) b := by
@@ -581,6 +635,44 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
     obtain ⟨v, hv, hSv⟩ := ih c hc
     obtain ⟨v', hf, hS'⟩ := hS (v, x) w ⟨(c, x), ⟨hSv, rfl⟩, hg⟩
     exact ⟨v', (Rel.Lang.foldDen_snoc _ _ _ x v').2 ⟨v, hv, hf⟩, hS'⟩
+
+/-- Freyd.Alg.relCata_cancel (02-categories.typ:42) at the list `[nil, snoc]`: `⦇e, f⦈` satisfies its own defining
+    equation, read through the converses of the constructors. -/
+@[rel law] theorem foldLCancel (e : Obj.one ⟶ B) (f : B × A ⟶ B) :
+    ⦇e, f⦈ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f := by
+  have hn : ∀ u (a : List A.El), Rel.Lang.lamDen (⊥ : Obj.one ⟶ A) u a ↔ a = [] := fun u a => by
+    rw [Rel.Lang.lamDen_iff]
+    constructor
+    · rintro ⟨-, h⟩
+      exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
+    · rintro rfl
+      exact ⟨List.Pairwise.nil, fun b => by simp⟩
+  funext xs w
+  apply propext
+  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
+  cases ys with
+  | nil =>
+    rw [List.reverse_nil, foldL, Rel.Lang.foldDen_empty]
+    simp only [Λ_elems, ran, Row.snoc, Relation.Comp, flip, hn, Core.Rel.graph, Pi.sup_apply, sup_Prop_eq,
+      Pi.inf_apply, inf_Prop_eq, true_and]
+    constructor
+    · rintro ⟨a, rfl, u, -, hu⟩
+      exact Or.inl ⟨u, hu⟩
+    · rintro (⟨u, hu⟩ | ⟨b, hb, -⟩)
+      · exact ⟨w, rfl, u, hu, hu⟩
+      · exact absurd hb (by simp)
+  | cons x ys =>
+    rw [List.reverse_cons, foldL, Rel.Lang.foldDen_snoc]
+    simp only [Λ_elems, Row.snoc, prod, Relation.Comp, flip, hn, Core.Rel.graph, Core.Rel.rprodMap, Pi.sup_apply,
+      sup_Prop_eq, Prod.exists]
+    constructor
+    · rintro ⟨u, hu, hf⟩
+      exact Or.inr ⟨_, x, rfl, u, x, ⟨hu, rfl⟩, hf⟩
+    · rintro (⟨b, hb, -⟩ | ⟨a, b, hab, u, _, ⟨hu, rfl⟩, hf⟩)
+      · exact absurd hb (by simp)
+      · obtain ⟨rfl, h⟩ := List.append_inj' hab rfl
+        obtain rfl := List.singleton_inj.1 h
+        exact ⟨u, hu, hf⟩
 
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
