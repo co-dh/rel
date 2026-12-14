@@ -1,17 +1,22 @@
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.AopA6_1_RelSet
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-/-! # Laws of freyd §6.1 (`AOP/A6_1_RelSet.lean`), in Rel (laws: `Rel/Lang/Laws/AopA6_1_RelSet.lean`) -/
+rel_module
 
-namespace Rel.Programs
-open scoped Rel.Core.Rel
+/-! # Laws of freyd §6.1 (`AOP/A6_1_RelSet.lean`) as Lean declarations -/
 
-open Rel.Programs.prelude in
-rel_program aopA6_1_RelSet where
-    -- Freyd.Alg.RelSet.rprodMap_id_snd, 07-optimisation.typ:1319: `(𝟙×Q) π₂ = π₂ Q` for any relation `Q`
-    theorem rprodIdSnd(Q : B ⟶ C) : (𝟙×Q) π₂ = π₂ Q by Rel.Lang.Tm.rprodIdSnd_den
-    lean theorem rprodIdSnd' {α β γ : Type} (Q : _root_.Rel β γ) :
-        Core.Rel.rprodMap (𝟙 α) Q ≫ Core.Rel.graph Prod.snd = Core.Rel.graph Prod.snd ≫ Q :=
-      Core.Rel.ext fun p c => ⟨fun ⟨_, ⟨_, hq⟩, hc⟩ => ⟨_, rfl, hc ▸ hq⟩, fun ⟨_, hv, hq⟩ => ⟨(p.1, c), ⟨rfl, hv ▸ hq⟩, rfl⟩⟩
+open Rel Rel.Prog Rel.Prelude
 
-end Rel.Programs
+namespace Rel.Programs.Aop
+
+variable {A B : Obj}
+
+/-- Freyd.Alg.RelSet.rprodMap_id_snd (07-optimisation.typ:1319): `(𝟙×Q) π₂ = π₂ Q`. -/
+theorem rprodIdSnd (Q : A ⟶ B) : ((𝟙 : C ⟶ C) × Q) ≫ π₂ = π₂ ≫ Q :=
+  calc ((𝟙 : C ⟶ C) × Q) ≫ π₂ = ⟨π₁, π₂ ≫ Q⟩ ≫ π₂ := by
+        rel_step [prod, pair, π₁, π₂] (Core.Rel.rpair_fst_eq_rprodMap Q)
+    _ = π₂ ≫ Q := rpair_graph_snd _ _
+
+end Rel.Programs.Aop

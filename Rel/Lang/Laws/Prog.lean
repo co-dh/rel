@@ -22,6 +22,11 @@ attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
 attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_comp_self Core.Rel.dom_comp_dom
   Core.Rel.dom_eq_id_of_id_le
+-- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
+attribute [rel law] sup_comm inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
+  Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.Rel.rdiv_union
+  Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap
+  Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
 
 namespace Rel.Prog
 variable {A B : Obj}
@@ -281,6 +286,24 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
 
 @[inherit_doc sumRelator] scoped[Rel.Prelude] infixr:30 " ⊕ " => Rel.Prog.sumRelator.map
 
+/-! ### The coproduct `A + B` (Freyd §2.214): `inl`, `inr` are maps with disjoint images -/
+
+/-- Freyd.Alg.Coproduct.u₁_self_comp_recip (05-datatypes.typ:180): `inl` is monic, `inl inl° = 𝟙`. -/
+@[rel law] theorem inlInlRecip : (inl : A ⟶ A + B) ≫ inl° = 𝟙 :=
+  Core.Rel.ext fun _ _ => ⟨fun ⟨_, h1, h2⟩ => Sum.inl_injective (h1.symm.trans h2), fun e => ⟨_, rfl, e ▸ rfl⟩⟩
+
+/-- Freyd.Alg.Coproduct.u₂_self_comp_recip (05-datatypes.typ:180): `inr` is monic, `inr inr° = 𝟙`. -/
+@[rel law] theorem inrInrRecip : (inr : B ⟶ A + B) ≫ inr° = 𝟙 :=
+  Core.Rel.ext fun _ _ => ⟨fun ⟨_, h1, h2⟩ => Sum.inr_injective (h1.symm.trans h2), fun e => ⟨_, rfl, e ▸ rfl⟩⟩
+
+/-- Freyd.Alg.Coproduct.u₁_u₂_recip (05-datatypes.typ:187): the images are disjoint, `inl inr° = 𝟘`. -/
+@[rel law] theorem inlInrRecip : (inl : A ⟶ A + B) ≫ inr° = ⊥ :=
+  Core.Rel.ext fun _ _ => ⟨fun ⟨_, h1, h2⟩ => Sum.inl_ne_inr (h1.symm.trans h2), False.elim⟩
+
+/-- Freyd.Alg.Coproduct.u₂_u₁_recip (05-datatypes.typ:187): `inr inl° = 𝟘`. -/
+@[rel law] theorem inrInlRecip : (inr : B ⟶ A + B) ≫ inl° = ⊥ :=
+  Core.Rel.ext fun _ _ => ⟨fun ⟨_, h1, h2⟩ => Sum.inr_ne_inl (h1.symm.trans h2), False.elim⟩
+
 /-! ### Division (the allegory's, Freyd §2.31): AOP §7.1 `min R = ∈ ∩ (R / ∋)` and its forms -/
 
 /-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
@@ -301,5 +324,12 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
     rcases h with hR | rfl
     · exact hall c (And.intro hR rfl) hR rfl
     · exact hne rfl
+
+/-- Freyd.Alg.leftDiv_div (00-laws.typ:107): `S \ (X / W) = (S \ X) / W`, the two divisions commute. -/
+@[rel law] theorem ldivRdiv {C D : Obj} (S : A ⟶ B) (X : A ⟶ C) (W : D ⟶ C) :
+    Core.Rel.ldiv S (Core.Rel.rdiv X W) = Core.Rel.rdiv (Core.Rel.ldiv S X) W :=
+  Core.Rel.ext fun _ _ => by
+    simp only [Core.Rel.ldiv_apply, Core.Rel.rdiv_apply]
+    exact ⟨fun h c hc a ha => h a ha c hc, fun h a ha c hc => h c hc a ha⟩
 
 end Rel.Prog

@@ -85,12 +85,9 @@ import Rel.Programs.AllBy
 import Rel.Programs.AnyPull
 import Rel.Programs.Aop.A10_1
 import Rel.Programs.Aop.A10_2_Detab
-import Rel.Programs.Aop.A10_3_Tardy
 import Rel.Programs.Aop.A10_4_Tex
 import Rel.Programs.Aop.A1_7_Pointfree
 import Rel.Programs.Aop.A2_6
-import Rel.Programs.Aop.A4_1
-import Rel.Programs.Aop.A4_5
 import Rel.Programs.Aop.A4_6
 import Rel.Programs.Aop.A5_1
 import Rel.Programs.Aop.A5_2
@@ -101,10 +98,8 @@ import Rel.Programs.Aop.A5_5_TypeFunctor
 import Rel.Programs.Aop.A5_6_ListCombinators
 import Rel.Programs.Aop.A5_7
 import Rel.Programs.Aop.A5_7_ListBeads
-import Rel.Programs.Aop.A6_1_RelSet
 import Rel.Programs.Aop.A6_2
 import Rel.Programs.Aop.A6_3
-import Rel.Programs.Aop.A6_5
 import Rel.Programs.Aop.A6_TreeTip
 import Rel.Programs.Aop.A6_6b_SortConcrete
 import Rel.Programs.Aop.A6_6c_ISort
@@ -122,13 +117,9 @@ import Rel.Programs.Aop.A8_3
 import Rel.Programs.Aop.A8_4_Knapsack
 import Rel.Programs.Aop.A9_1
 import Rel.Programs.Aop.A9_2_Edit
-import Rel.Programs.Aop.A9_3_Bracket
-import Rel.Programs.Aop.A9_4_Code
 import Rel.Programs.Aop.S2_10
-import Rel.Programs.Aop.S2_20
 import Rel.Programs.Aop.S2_30
 import Rel.Programs.Aop.S2_40
-import Rel.Programs.Aop.S2_50
 import Rel.Programs.Cylinder
 import Rel.Programs.CylinderList
 import Rel.Programs.ListFix
