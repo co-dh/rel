@@ -97,7 +97,6 @@ import Rel.Programs.Aop.A6_3
 import Rel.Programs.Aop.A6_TreeTip
 import Rel.Programs.Aop.A6_7
 import Rel.Programs.Aop.A7_7_TakeWhile
-import Rel.Programs.Aop.S2_10
 import Rel.Programs.Aop.S2_30
 import Rel.Programs.Cylinder
 import Rel.Programs.CylinderList

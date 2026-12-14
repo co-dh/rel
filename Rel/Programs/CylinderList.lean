@@ -18,7 +18,7 @@ namespace Rel.Programs
 -- the notation of `Core.Rel` (`≫ ° 𝟙`), read by the program's `lean` theorems
 open scoped Rel.Core.Rel
 
-open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_10 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2 in
+open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2 in
 rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     obj N(A) = [A] -- n-tuple of A
