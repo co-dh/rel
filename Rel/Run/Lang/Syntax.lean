@@ -359,6 +359,11 @@ structure Prim where
   map : Bool := false
   deriving Inhabited
 
+/-- Whether `c` is the definition of the row `x`: `x.prelude`, or its twin in the Lean prelude (`#rel_compile prelude` in
+    `Rel.Prelude`), which ports the same definition, so a program on either prelude runs the row. -/
+def Prim.isDef (x : Prim) (c : Lean.Name) : Bool :=
+  x.prelude.any fun p => c == p || c == p.replacePrefix `Rel.Programs.prelude `Rel.Prelude.prelude
+
 def consRow : Prim :=
   { sym := "cons", sig := ([], .prod (.var {} "B") (.list (.var {} "B")), .list (.var {} "B")),
     conv := "uncons", aop := .ok `Freyd.Alg.RelSet.ListRel.cons }

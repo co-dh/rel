@@ -245,8 +245,9 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     | Lean.Expr.lam x t b _ => withLocalDeclD x t fun y => do
       return .fix {} (e.isAppOf ``Rel.Core.Rel.mu) (short x) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
     | _ => throwError "#rel_compile: `{d}`: {e} is no fixed point written `mu fun X => φ` or `nu fun X => φ`"
-  -- Freyd's left division `R \ S`; `R / S` is the law word `rdiv`
+  -- Freyd's divisions `R \ S` and `R / S`
   | (``Rel.Core.Rel.ldiv, #[_, _, _, a, b]) => return .bin {} .ldiv (← go a) (← go b)
+  | (``Rel.Core.Rel.rdiv, #[_, _, _, a, b]) => return .bin {} .rdiv (← go a) (← go b)
   | (``Rel.Prog.fold, as) => match ← explicit e.getAppFn as with
     | [s] => return .fold {} false (← go s)
     | _ => throwError "#rel_compile: `{d}`: {e} is not a fold of one relation"
