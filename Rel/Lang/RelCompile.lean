@@ -463,7 +463,8 @@ def proveDens (n : Name) (own : List Name) (prog : Program) (io : List Expand.Io
       i := i + 1
       for u in ((← getConstInfo k).value?.map (·.getUsedConstants.toList)).getD [] do
         if isRel env u && !reach.contains u && (env.find? u matches some (.defnInfo _)) then reach := reach ++ [u]
-    let r : Except String (Lean.Expr × Lean.Expr) ← forallTelescope ci.type fun xs b => do
+    -- each `c.den` has the heartbeats a declaration of its own has, not a share of one budget for the whole program
+    let r : Except String (Lean.Expr × Lean.Expr) ← withCurrHeartbeats <| forallTelescope ci.type fun xs b => do
       let some ρ := xs.back? | return .error s!"{ci.name} binds no valuation"
       let some (_, lhs, rhs) := b.eq? | return .error s!"{ci.name} states no equation"
       -- `c` at the run term's objects, its parameters the slots `ρ k A B` `n.c.rel` is applied to, in order
