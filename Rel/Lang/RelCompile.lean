@@ -159,25 +159,32 @@ def leftRow (env : Environment) (c : Name) : Option Prim :=
 
 /-- The binder positions of `k` that are universe parameters (arch 268, `ObjInfo.uniVar`): `≤`, `<`, `succ` read their
     bound at 1; a declaration's explicit relation binder its body reads only there or at a callee's universe parameter.
-    The Rel definition takes none: its call gives the universe with the object. -/
-partial def uniPos (k : Name) : MetaM (List Nat) := do
-  if k == ``Rel.Prog.leq || k == ``Rel.Prog.«<» || k == ``Rel.Prog.succ then return [1]
-  let env ← getEnv
-  let m := ((env.getModuleIdxFor? k).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
-  unless isRel env k || (relModExt.getState env).contains m do return []
-  let some (.defnInfo i) := env.find? k | return []
-  lambdaTelescope i.value fun xs body => do
-    -- the body with every universe argument erased: a binder still in it is read as a relation
-    let rest ← Meta.transform body (pre := fun e => do
-      let some f := e.getAppFn.constName? | return .continue
-      let pos ← uniPos f
-      if pos.isEmpty then return .continue
-      return .continue (some (mkAppN e.getAppFn (e.getAppArgs.mapIdx fun j a => if pos.contains j then mkConst ``Unit.unit else a))))
-    let mut out := []
-    for (x, j) in xs.toList.zipIdx do
-      unless (← getFVarLocalDecl x).binderInfo.isExplicit && !(← inferType x).isConstOf ``Rel.Obj do continue
-      if body.containsFVar x.fvarId! && !rest.containsFVar x.fvarId! then out := out ++ [j]
-    return out
+    The Rel definition takes none: its call gives the universe with the object. Each callee is read once (`memo`): a
+    body reaches one callee along many paths (`ρ` calls `r` eight times), and reading it per path is exponential. -/
+partial def uniPos (k : Name) : MetaM (List Nat) := (go k).run' {} where
+  go (k : Name) : StateRefT (Std.HashMap Name (List Nat)) MetaM (List Nat) := do
+    if let some r := (← get)[k]? then return r
+    let r ← body k
+    modify (·.insert k r)
+    return r
+  body (k : Name) : StateRefT (Std.HashMap Name (List Nat)) MetaM (List Nat) := do
+    if k == ``Rel.Prog.leq || k == ``Rel.Prog.«<» || k == ``Rel.Prog.succ then return [1]
+    let env ← getEnv
+    let m := ((env.getModuleIdxFor? k).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+    unless isRel env k || (relModExt.getState env).contains m do return []
+    let some (.defnInfo i) := env.find? k | return []
+    lambdaTelescope i.value fun xs body => do
+      -- the body with every universe argument erased: a binder still in it is read as a relation
+      let rest ← Meta.transform body (pre := fun e => do
+        let some f := e.getAppFn.constName? | return .continue
+        let pos ← go f
+        if pos.isEmpty then return .continue
+        return .continue (some (mkAppN e.getAppFn (e.getAppArgs.mapIdx fun j a => if pos.contains j then mkConst ``Unit.unit else a))))
+      let mut out := []
+      for (x, j) in xs.toList.zipIdx do
+        unless (← getFVarLocalDecl x).binderInfo.isExplicit && !(← inferType x).isConstOf ``Rel.Obj do continue
+        if body.containsFVar x.fvarId! && !rest.containsFVar x.fvarId! then out := out ++ [j]
+      return out
 
 /-- The Rel term of the body `e` of `d`, `vars` its parameters and `let` items by name; a subterm no rule
     reads is an error naming `d` and the subterm. -/

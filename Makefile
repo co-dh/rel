@@ -254,7 +254,7 @@ GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix \
   Rel.Programs.Prefix Rel.Programs.Selsort \
   Rel.Programs.Quicksort \
   Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
-  Rel.Programs.Frame Rel.Programs.Edit Rel.Programs.Chess Rel.Programs.CylinderList
+  Rel.Programs.Frame Rel.Programs.Edit Rel.Programs.CylinderList
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
 GEN_EMIT  := /data/tmp/rel-emit/$(notdir $(CURDIR))
 # one program at a time, installed (cp) or compared (cmp) before the next builds: a stale red tree copy then never

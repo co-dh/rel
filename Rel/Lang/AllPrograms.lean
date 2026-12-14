@@ -1,6 +1,5 @@
 import Rel.Run.Lang.Expand
 import Rel.Programs.Blocks
-import Rel.Programs.Chess
 import Rel.Programs.Detab
 import Rel.Programs.Edit
 import Rel.Programs.Frame
