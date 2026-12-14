@@ -1,7 +1,7 @@
 /-! # Shortest paths on a cylinder, B&dM §7.4 (`AOP/A7_4_Cylinder.lean`), in Rel
 
-The list version, on the book's own carriers (`N` the array, `L = fix(NE(A))`, the Egli-Milner `P`), is the program
-`cylinderList` of `Rel/Programs/CylinderList.lean`; the `Vec` version is `Rel/Programs/Cylinder.lean`. The rows below are
+The program with a list of candidate paths per square is `Rel/Programs/Cylinder.lean`; with a set of them (the
+Egli-Milner `P`, as the book) it is `Rel/Programs/CylinderList.lean`. The rows below are
 stated over an abstract base bifunctor `F`, an `n`-tuple relator `N` and `LaxNatural` hypotheses; Rel has no relator
 parameter (Obj is closed), so they stay unported as such. -/
 

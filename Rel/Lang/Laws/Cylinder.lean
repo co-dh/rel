@@ -9,7 +9,7 @@ import Rel.Lang.Laws.LamTotal
 import Rel.Lang.PreludePositions
 import Rel.Lang.PreludeMerge
 
-/-! Den lemmas behind rows of the list programs (`ListFix`, `CylinderList`, `EstPoly`) on the `Vec` model. The two
+/-! Den lemmas behind rows of the list programs (`ListFix`, `EstPoly`) on the `Vec` model. The two
 laws of B&dM §7.4 (pp.182-183) that lived here, `estConcat` and `cons713`, are point-free laws in
 `Rel/Lang/Laws/Prog.lean` (Division section), cited by `Rel/Programs/Cylinder.lean`. -/
 

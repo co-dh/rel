@@ -221,8 +221,8 @@ rel_program listFix where
         _ = (Relation.Comp (β := B.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map R0)) (@Lang.foldDen B.arr B.arr (@ran.rel Obj.one B.arr (@Lang.nilDen Obj.one B)) (Core.Rel.graph fun p => p.1 ++ p.2)) : _root_.Rel (List (List A.El)) (List B.El)) := by rel_step [] (fmapFusion.rel (A := A.arr) (B := B.arr) (C := B.arr) (Lang.listRelator.map R0) (@Lang.nilDen Obj.one B) (Core.Rel.graph fun p => p.1 ++ p.2))
         _ = (Relation.Comp (β := B.arr.arr.El) (Lang.listRelator.map (Lang.listRelator.map R0)) (Core.Rel.graph fun xss => List.flatten xss) : _root_.Rel (List (List A.El)) (List B.El)) := by rel_step [] (concatFold.rel («concatFold#0» := B))
 
-    /- The non-empty list `L⁺(A) = μ(F(A))`, its constructor `al = [τ, cons]` and its relator: the laws CylinderList
-       cites (B&dM p.179-183). -/
+    /- The non-empty list `L⁺(A) = μ(F(A))`, its constructor `al = [τ, cons]` and its relator
+       (B&dM p.179-183). -/
     obj F(A, X) = A + (A×X)                       -- `A` alone, or `A` in front of the rest
     obj L⁺(A) = μ(F(A))
     al : F(A, L⁺ A) ⟶ L⁺ A ≜ α(F(A,L⁺(A)), L⁺(A))
