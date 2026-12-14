@@ -96,7 +96,6 @@ import Rel.Programs.Aop.A5_5_Leaf
 import Rel.Programs.Aop.A5_5_TypeFunctor
 import Rel.Programs.Aop.A5_6_ListCombinators
 import Rel.Programs.Aop.A5_7
-import Rel.Programs.Aop.A5_7_ListBeads
 import Rel.Programs.Aop.A6_2
 import Rel.Programs.Aop.A6_3
 import Rel.Programs.Aop.A6_TreeTip

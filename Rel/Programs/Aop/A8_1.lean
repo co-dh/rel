@@ -8,7 +8,8 @@ rel_module
 /-! # Laws of freyd §8.1 (`AOP/A8_1.lean`, thinning), as Lean declarations
 
 Not ported: `singletonMap_comp_eps` (00-laws.typ:442, `τ ≫ ∋ = 𝟙`) is the old prelude's `lamEps` at `R = 𝟙`, and
-`recip_comp_Λ_le_recip_eps` (00-laws.typ:428) is pointwise; each is one citation, which a calc row may not be. -/
+one citation, which a calc row may not be; `recip_comp_Λ_le_recip_eps` (00-laws.typ:428) needs a Λ-cancellation law
+Laws/Prog lacks. -/
 
 open Rel Rel.Prog Rel.Prelude
 
