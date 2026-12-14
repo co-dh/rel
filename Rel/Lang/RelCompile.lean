@@ -260,6 +260,35 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let o ← oexp d vars a
     return if e.isAppOf ``Rel.Prog.succ then word "succ" [] else .op {} (if e.isAppOf ``Rel.Prog.leq then .leq else .lt) [o, o] []
   | (``Rel.Prog.«at», #[_, i]) => return .op {} (.index (← natLit d i)) [] []
+  -- `f⟪F₁, …⟫` is `fam fun i => f (fib F₁ i) …` (`famTest` for a test `f`): the call `f(F₁, …)`, which the
+  -- elaborator lifts to the families (§e); `f` takes relations only, a family fixes no object variable
+  | (``Rel.Prog.fam, as) | (``Rel.Prog.famTest, as) => match (as.back?.getD default).consumeMData with
+    | .lam _ _ b _ => do
+      let b := b.consumeMData
+      let some c := b.getAppFn.constName?
+        | throwError "#rel_compile: `{d}`: {e} applies {b.getAppFn}, which is no declaration, to families"
+      forallTelescope (← inferType b.getAppFn) fun ys _ => do
+        for y in ys do
+          if (← inferType y).isConstOf ``Rel.Obj then
+            throwError "#rel_compile: `{d}`: `{c}` is applied to families but has the object variable               {(← getFVarLocalDecl y).userName}; a family application takes relations only"
+      let pos ← uniPos c
+      let as := b.getAppArgs
+      let info ← getFunInfoNArgs b.getAppFn as.size
+      let rs ← ((as.toList.zipIdx.zip info.paramInfo.toList).filterMap fun ((a, j), p) =>
+        if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM fun a => do
+          match a.consumeMData.getAppFnArgs with
+          | (``Rel.Prog.fib, #[_, _, _, F, i]) =>
+            if i.consumeMData == .bvar 0 && !F.hasLooseBVars then go F else
+              throwError "#rel_compile: `{d}`: the argument {a} of `{c}` is no fibre `fib F i` of a family"
+          | _ => throwError "#rel_compile: `{d}`: the argument {a} of `{c}` is no fibre `fib F i` of a family"
+      -- a universe or an object argument is the call's, not the key's
+      for (a, j) in as.toList.zipIdx do
+        if a.hasLooseBVars && (pos.contains j || !(info.paramInfo[j]?.any (·.binderInfo.isExplicit))) then
+          throwError "#rel_compile: `{d}`: the argument {a} of `{c}` depends on the family's key"
+      if ps.own.contains c then return .app {} (short c) rs
+      if isRel (← getEnv) c then return word (short c) rs
+      throwError "#rel_compile: `{d}`: `{c}` is neither a law nor a `rel_module` declaration"
+    | _ => throwError "#rel_compile: `{d}`: {e} is no family application `f⟪F₁, …⟫`"
   | (c, as) =>
     -- a universe argument is checked and dropped: the callee reads it off the object (`uniPos`)
     let pos ← uniPos c
@@ -364,6 +393,12 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
     let params ← ps.mapM fun p => do
       return ({ name := short (← getFVarLocalDecl p).userName, ty := some (← hom (← inferType p)) } : Param)
     let names ← ps.mapM fun p => return (p, short (← getFVarLocalDecl p).userName)
+    -- a test `h(S) ≜ R ⊑ S` (§e) is a `Prop` definition `R ≤ S`
+    if t.isProp then
+      let (``LE.le, #[_, _, a, b]) := body.consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{d}`: a test is `R ≤ S`, not {body}"
+      let r := rel { pt with ups } d (vars ++ names)
+      return some (.defn {} (short d) params (.test (← r a) (← r b)) none)
     return some (.defn {} (short d) params (.rel (← rel { pt with ups } d (vars ++ names) body)) (some (← hom t)))
   | .opaqueInfo i => return some (← ioDecl d i.type)
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"

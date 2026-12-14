@@ -200,8 +200,6 @@ error: #rel_compile: `Rel.Prelude.perm` names `cat`, which is left out
 ---
 error: #rel_compile: `Rel.Prelude.sort` names `perm`, which is left out
 ---
-error: #rel_compile: `Rel.Prelude.simple`: its type Prop is no relation `A ⟶ B`
----
 warning: #rel_compile: no `Rel.Prelude.flat.den`: simp leaves both sides with the same constants, arranged differently
 ---
 warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV]

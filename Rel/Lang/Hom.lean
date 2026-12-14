@@ -90,6 +90,27 @@ variable {A B C D : Obj}
 /-- `at(i)`: the `i`-th member. -/
 @[rel law] def «at» (i : Nat) : A.L ⟶ A := fun l a => l[i]? = some a
 
+/-- `fib F i : A ⟶ B`, the fibre at `i` of the family `F : I ⟶ A×B` (§e): currying under the index, an order
+    isomorphism `Rel(I, A×B) ≃o (I → Rel(A, B))` for Mathlib's Pi order (`Laws/Fam.fibIso`). -/
+@[rel law] def fib {I : Obj} (F : I ⟶ A × B) (i : I.El) : A ⟶ B := fun a b => F i (a, b)
+/-- `fam G : I ⟶ A×B`, the family of the fibres `G i`, `fib`'s inverse: `f⟪F₁, …⟫` is `fam fun i => f (fib F₁ i) …`. -/
+@[rel law] def fam {I : Obj} (G : I.El → (A ⟶ B)) : I ⟶ A × B := fun i p => G i p.1 p.2
+/-- `famTest p : I ⟶ I`, the keys whose test `p i` holds: `h⟪F₁, …⟫` for a test `h` (a `Prop`). -/
+@[rel law] def famTest {I : Obj} (p : I.El → Prop) : I ⟶ I := Core.Rel.corefl p
+
+/-- `f⟪F₁, …, Fₙ⟫`: `f` applied to the families `Fᵢ : I ⟶ Aᵢ×Bᵢ` fibre by fibre (§e), `famRel` for a relation
+    `f`, `famProp` for a test; one parse, the elaborator keeps the expansion that typechecks. -/
+scoped syntax:max (name := famRel) term:max noWs "⟪" term,+ "⟫" : term
+@[inherit_doc famRel] scoped syntax:max (name := famProp) term:max noWs "⟪" term,+ "⟫" : term
+macro_rules (kind := famRel)
+  | `($f⟪$Fs,*⟫) => do
+    let args ← Fs.getElems.mapM fun F => `((fib $F i))
+    `(fam fun i => $f $args*)
+macro_rules (kind := famProp)
+  | `($f⟪$Fs,*⟫) => do
+    let args ← Fs.getElems.mapM fun F => `((fib $F i))
+    `(famTest fun i => $f $args*)
+
 scoped notation "∋" => «∋»
 scoped notation "⟨" R ", " S "⟩" => pair R S
 scoped notation "[" R ", " S "]" => junc R S
