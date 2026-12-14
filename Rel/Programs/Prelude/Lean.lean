@@ -218,7 +218,7 @@ warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's
 ---
 warning: #rel_compile: no `Rel.Prelude.tail.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, Rel.Obj.prod]
 ---
-warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
 warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
 ---

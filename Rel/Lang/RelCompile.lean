@@ -6,6 +6,8 @@ import Rel.Lang.GenSound
 -- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
 import Rel.Lang.LitDen
 import Rel.Lang.RowDen
+-- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
+import Rel.Lang.Laws.Elems
 
 /-! `#rel_compile n`: the declarations of a `rel_module` read as the Rel program `n` and run by the pipeline a
     `rel_program` runs (`Embed.define`: Expand, TmGen, the den proofs), one share table for the whole program
@@ -438,7 +440,7 @@ def proveDens (n : Name) (own : List Name) (prog : Program) (io : List Expand.Io
   let some hom ← getSimpExtension? `rel_hom | throwError "#rel_compile: the simp set `rel_hom` is not declared"
   let some denP ← Simp.getSimprocExtension? `rel_den | throwError "#rel_compile: no simprocs of `rel_den`"
   let some homP ← Simp.getSimprocExtension? `rel_hom | throwError "#rel_compile: no simprocs of `rel_hom`"
-  let procs := #[← denP.getSimprocs, ← homP.getSimprocs, ← Simp.getSimprocs]
+  let procs := #[← denP.getSimprocs, ← homP.getSimprocs, ← Simp.getSimprocs, ← ({} : Simprocs).add ``lamElems true]
   let mut done : Array Name := #[]
   let mut gaps := []
   for dcl in prog do
@@ -451,14 +453,14 @@ def proveDens (n : Name) (own : List Name) (prog : Program) (io : List Expand.Io
     let fail (why : String) := gaps ++ [(c, why)]
     let some ci := env.find? (gc ++ `den) |
       gaps := fail s!"no run term's den {gc ++ `den}: {((Embed.denGaps.getState env).lookup gc).getD "not recorded"}"
-    -- the Rel definitions `c` reaches through the ones it unfolds; a proved one is cited, not entered: only these, so
-    -- an unrelated `c'.den` (a literal's) never folds a subterm of `t` into `c'`
+    -- the Rel definitions `c` reaches, proved ones entered too: the reader inlines a call with a relation argument, so
+    -- its body, not a `Tm.den` of the call, is what the run term's side holds; only these, so an unrelated `c'.den`
+    -- (a literal's) never folds a subterm of `t` into `c'`
     let mut reach := [c]
     let mut i := 0
     while h : i < reach.length do
       let k := reach[i]
       i := i + 1
-      unless k == c || !done.contains k do continue
       for u in ((← getConstInfo k).value?.map (·.getUsedConstants.toList)).getD [] do
         if isRel env u && !reach.contains u && (env.find? u matches some (.defnInfo _)) then reach := reach ++ [u]
     let r : Except String (Lean.Expr × Lean.Expr) ← forallTelescope ci.type fun xs b => do
@@ -511,7 +513,7 @@ def proveDens (n : Name) (own : List Name) (prog : Program) (io : List Expand.Io
       let d ← instantiateMVars d
       if d.hasExprMVar then return .error s!"the run term fixes no object of {← ppExpr d}"
       let mut th : SimpTheorems := {}
-      for u in [``Tm.den, ``Tm.argDen, ``Val.args, ``Val.empty] ++ reach.filter (!done.contains ·) do
+      for u in [``Tm.den, ``Tm.argDen, ``Val.args, ``Val.empty] ++ reach do
         th ← th.addDeclToUnfold u
       for e in reach do if done.contains e then th ← th.addConst (e ++ `den) (post := false)
       -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes; `Val.bind_of_ne`'s `j ≠ k` on numerals
