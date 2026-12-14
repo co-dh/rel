@@ -33,31 +33,61 @@ R_cc ∩ R_ca R_ac = {(1,1),(2,2),(3,3)} ∩ {(3,3)}    -- m = a, R_ac = R_ca° 
 Montanari loops over `m` outside the formula; `pc` puts `m` in the key, `(u,m) {sup(X) X} v`, and `π₁\` meets
 over every `m` at once. -/
 
-namespace Rel.Programs
+rel_module
 
-open Rel.Programs.prelude csp in
-rel_program sudokupc where
-    obj Cell = 0…15                               -- the cell in row r, column k is 4r+k
-    obj Unit = 0…11                               -- rows 0…3, columns 4…7, boxes 8…11
-    obj D = 1…4
+namespace Rel.Programs.sudokupc
+open Rel Rel.Prog Rel.Prelude Rel.Programs.csp
 
-    unit : Cell ⟶ Unit ≜ {(0,0),(0,4),(0,8),(1,0),(1,5),(1,8),(2,0),(2,6),(2,9),(3,0),(3,7),(3,9),(4,1),(4,4),(4,8),(5,1),(5,5),(5,8),(6,1),(6,6),(6,9),(7,1),(7,7),(7,9),(8,2),(8,4),(8,10),(9,2),(9,5),(9,10),(10,2),(10,6),(10,11),(11,2),(11,7),(11,11),(12,3),(12,4),(12,10),(13,3),(13,5),(13,10),(14,3),(14,6),(14,11),(15,3),(15,7),(15,11)}
-    g : Cell ⟶ D ≜ {(0,4),(13,1),(15,4)}          -- "4............1.4"
+/-- The cell in row r, column k is 4r+k. -/
+abbrev Cell : Obj := Obj.long
+def Cell.U : Cell ⟶ Cell := range 0 15
+/-- Rows 0…3, columns 4…7, boxes 8…11. -/
+abbrev Unit : Obj := Obj.long
+abbrev D : Obj := Obj.long
+def D.U : D ⟶ D := range 1 4
 
-    peer : Cell ⟶ Cell ≜ (unit unit°) ∩ ≠
-    s₀ : Cell ⟶ D ≜ g°\𝟙(D)
-    s : Cell ⟶ D ≜ AC3(peer, ≠, s₀)
+def unit : Cell ⟶ Unit := {(0,0),(0,4),(0,8),(1,0),(1,5),(1,8),(2,0),(2,6),(2,9),(3,0),(3,7),(3,9),(4,1),(4,4),(4,8),(5,1),(5,5),(5,8),(6,1),(6,6),(6,9),(7,1),(7,7),(7,9),(8,2),(8,4),(8,10),(9,2),(9,5),(9,10),(10,2),(10,6),(10,11),(11,2),(11,7),(11,11),(12,3),(12,4),(12,10),(13,3),(13,5),(13,10),(14,3),(14,6),(14,11),(15,3),(15,7),(15,11)}
+/-- "4............1.4" -/
+def g : Cell ⟶ D := {(0,4),(13,1),(15,4)}
 
-    K₀ : Cell×D ⟶ Cell×D ≜ cor(s₀) ∼((peer×𝟙) ∪ (𝟙×≠)) cor(s₀)       -- live points, not (a peer with the same digit, or the same cell with another digit)
-    sup(X : A×B ⟶ A×B) : (A×B)×A ⟶ A×B ≜ π₁X ∩ (π₂π₁°)             -- (u,m) ↦ w: u X w and w lies in cell m
-    pc(X : A×B ⟶ A×B) : A×B ⟶ A×B ≜ π₁\(sup(X) X)                  -- u ↦ v: for every m some w in m with u X w X v
-    K : Cell×D ⟶ Cell×D ≜ νX : K₀ ∩ pc(X)                           -- the largest X ⊑ K₀ with every pair witnessed at every cell
-    s' : Cell ⟶ D ≜ π₁°(K ∩ 𝟙)π₂                                    -- the digits left: the diagonal of K
+def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
+def s₀ : Cell ⟶ D := g° \ D.U
+def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
-    test s' ⊑ s                                  -- PC keeps no digit AC drops
-    test s = {(0,4),(1,2),(1,3),(2,1),(2,2),(2,3),(3,1),(3,2),(3,3),(4,1),(4,2),(4,3),(5,2),(5,3),(6,1),(6,2),(6,3),(6,4),(7,1),(7,2),(7,3),(8,2),(8,3),(9,2),(9,3),(9,4),(10,1),(10,2),(10,3),(11,1),(11,2),(11,3),(12,2),(12,3),(13,1),(14,2),(14,3),(15,4)}
-    test s' = {(0,4),(1,2),(1,3),(2,1),(2,2),(2,3),(3,1),(3,2),(3,3),(4,1),(5,2),(5,3),(6,4),(7,2),(7,3),(8,2),(8,3),(9,4),(10,1),(10,2),(10,3),(11,1),(11,2),(11,3),(12,2),(12,3),(13,1),(14,2),(14,3),(15,4)}
+/-- Live points, not (a peer with the same digit, or the same cell with another digit). -/
+def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ ((peer × 𝟙) ⊔ (𝟙 × ne D.U))ᶜ ≫ cor s₀
+/-- `(u,m) ↦ w`: `u X w` and `w` lies in cell `m`. -/
+def sup (X : Cell × D ⟶ Cell × D) : (Cell × D) × Cell ⟶ Cell × D := π₁ ≫ X ⊓ π₂ ≫ π₁°
+/-- `u ↦ v`: for every `m` some `w` in `m` with `u X w X v`. -/
+def pc (X : Cell × D ⟶ Cell × D) : Cell × D ⟶ Cell × D := π₁ \ (sup X ≫ X)
+/-- The largest `X ⊑ K₀` with every pair witnessed at every cell. -/
+def K : Cell × D ⟶ Cell × D := Core.Rel.nu fun X => K₀ ⊓ pc X
+/-- The digits left: the diagonal of `K`. -/
+def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 
+-- the den simp set does not close the left division, the complement or the `ν` body: these rows run, their soundness
+-- unproved
+/--
+warning: #rel_compile: no `Rel.Programs.sudokupc.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Programs.sudokupc.s.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Prod, Rel.Core.Rel.rpair, Eq, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Programs.sudokupc.K₀.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra]
+---
+warning: #rel_compile: no `Rel.Programs.sudokupc.sup.den`: simp leaves the run term's side with [Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Programs.sudokupc.pc.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Programs.sudokupc.K.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra]
+---
+warning: #rel_compile: no `Rel.Programs.sudokupc.s'.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra]
+-/
+#guard_msgs in
+#rel_compile prog
 
+-- PC keeps no digit AC drops
+#guard match prog.s', prog.s with | .ok a, .ok b => a.toList.all b.toList.contains | _, _ => false
+#guard (prog.s.map Tab.toList).toOption.any fun l => l.length == 38 && ([(0,4),(1,2),(1,3),(2,1),(2,2),(2,3),(3,1),(3,2),(3,3),(4,1),(4,2),(4,3),(5,2),(5,3),(6,1),(6,2),(6,3),(6,4),(7,1),(7,2),(7,3),(8,2),(8,3),(9,2),(9,3),(9,4),(10,1),(10,2),(10,3),(11,1),(11,2),(11,3),(12,2),(12,3),(13,1),(14,2),(14,3),(15,4)] : List (Int64 × Int64)).all l.contains
+#guard (prog.s'.map Tab.toList).toOption.any fun l => l.length == 30 && ([(0,4),(1,2),(1,3),(2,1),(2,2),(2,3),(3,1),(3,2),(3,3),(4,1),(5,2),(5,3),(6,4),(7,2),(7,3),(8,2),(8,3),(9,4),(10,1),(10,2),(10,3),(11,1),(11,2),(11,3),(12,2),(12,3),(13,1),(14,2),(14,3),(15,4)] : List (Int64 × Int64)).all l.contains
 
-end Rel.Programs
+end Rel.Programs.sudokupc

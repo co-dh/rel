@@ -238,10 +238,13 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     | none => throwError "#rel_compile: `{d}`: {e} does not unfold"
   -- Mathlib's Kleene star `R∗` is the row `star`
   | (``KStar.kstar, #[_, _, a]) => return word "star" [← go a]
-  | (``Rel.Core.Rel.mu, as) => match (as.back?.getD default).consumeMData with
+  -- `μX : φ` and `νX : φ`, written `mu fun X => φ` and `nu fun X => φ`
+  | (``Rel.Core.Rel.mu, as) | (``Rel.Core.Rel.nu, as) => match (as.back?.getD default).consumeMData with
     | Lean.Expr.lam x t b _ => withLocalDeclD x t fun y => do
-      return .fix {} true (short x) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
-    | _ => throwError "#rel_compile: `{d}`: {e} is no `μX : φ` written `mu fun X => φ`"
+      return .fix {} (e.isAppOf ``Rel.Core.Rel.mu) (short x) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
+    | _ => throwError "#rel_compile: `{d}`: {e} is no fixed point written `mu fun X => φ` or `nu fun X => φ`"
+  -- Freyd's left division `R \ S`; `R / S` is the law word `rdiv`
+  | (``Rel.Core.Rel.ldiv, #[_, _, _, a, b]) => return .bin {} .ldiv (← go a) (← go b)
   | (``Rel.Prog.fold, as) => match ← explicit e.getAppFn as with
     | [s] => return .fold {} false (← go s)
     | _ => throwError "#rel_compile: `{d}`: {e} is not a fold of one relation"
@@ -268,6 +271,8 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let info ← getFunInfoNArgs e.getAppFn as.size
     let rs ← ((as.toList.zipIdx.zip info.paramInfo.toList).filterMap fun ((a, j), p) =>
       if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM go
+    -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
+    if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then return word (short c) rs
