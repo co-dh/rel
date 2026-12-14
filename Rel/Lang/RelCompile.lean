@@ -262,7 +262,10 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let pos ← uniPos c
     for j in pos do
       let some u := as[j]? | continue
-      let (``Rel.Prog.Hom, #[a, _]) := (← instantiateMVars (← inferType u)).consumeMData.getAppFnArgs
+      -- the callee's binder type, not `u`'s: `𝟙` at a number object infers as `@Eq`, no `A ⟶ A`
+      let .forallE _ t _ _ ← whnfR (← inferType (mkAppN e.getAppFn (as.extract 0 j)))
+        | throwError "#rel_compile: `{d}`: {c} takes no argument at {j}"
+      let (``Rel.Prog.Hom, #[a, _]) := (← instantiateMVars t).consumeMData.getAppFnArgs
         | throwError "#rel_compile: `{d}`: the universe argument {u} of {c} is no relation `A ⟶ A`"
       unless ← univ a u do return ← notUniv e.getAppFn a u
     let info ← getFunInfoNArgs e.getAppFn as.size
