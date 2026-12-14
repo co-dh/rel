@@ -1077,8 +1077,8 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
     let b ← oty env vs a
     pure (Schema.objAt b .prod (ws.map (·, b)))
   | .app p n args => do
-    -- `P(A)` is the power object where no program declares its own `P` (CylinderList's `obj P(A) = [A]` until its
-    -- migration, `doc/set-type.zh.typ` §10): read only in object position, so a parameter `P` is untouched
+    -- `P(A)` is the power object where no program declares its own `P` (`doc/set-type.zh.typ` §10): read only in
+    -- object position, so a parameter `P` is untouched
     if let ("P", [a], none) := (n, args, env.pf? n) then return .set (← oty env vs a)
     let some (xs, body) := env.pf? n | throw ⟨p, s!"unknown object '{n}'"⟩
     if args.length != xs.length then throw ⟨p, s!"the object `{n}` takes {xs.length} objects, found {args.length}"⟩

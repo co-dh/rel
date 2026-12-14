@@ -224,6 +224,9 @@ theorem lamDomBound {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ l : L
 /-- `dom(Λ(∋)) = 𝟙` at arrays: the members of `xs` are an image. -/
 @[rel law] theorem lamListMemDom : dom (Λ («∋» : A.L ⟶ A)) = 𝟙 := lamBoundEntire fun xs => ⟨xs, fun _ h => h⟩
 
+/-- `elems Λ(∋) = 𝟙`: the set of the members of a set's array is that set (`setify` undoes `elems`). -/
+@[rel law] theorem elemsSetify : (elems : A.P ⟶ A.L) ≫ Λ «∋» = 𝟙 := Rel.Lang.elemsDen_setify
+
 /-- `dom(Λ(R S)) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `R S` lies in the union of the
     `S`-images of the members of an `R`-image. -/
 @[rel law] theorem lamCompDom {R : A ⟶ B} {S : B ⟶ C} (hR : dom (Λ R) = 𝟙) (hS : dom (Λ S) = 𝟙) :
@@ -1592,4 +1595,19 @@ end
   dsimp only at ha' hx
   subst a'
   exact (hR _ _).2 (hmo a m x ((hR _ _).1 (hmax x hx fun e => hne (e ▸ rfl))))
+
+/-- A minimum of a mapped list is a minimum of the mapped set, `L(S) E ⊑ Λ(∋) P(S) elems E` for
+    `E = ∋ ⊓ (Q / ∋)°`, any `Q`: `E` reads only the members, and `P(S)` relates the members of both sides. -/
+@[rel law] theorem mapEstSetify {C : Obj} {S : A ⟶ C} {Q : C ⟶ C} :
+    L S ≫ («∋» ⊓ (Q / «∋»)°) ≤ Λ «∋» ≫ powerRelator.map S ≫ elems ≫ («∋» ⊓ (Q / «∋»)°) := by
+  rintro xs b ⟨ys, hL, hm, hd⟩
+  obtain ⟨s, hs⟩ := Rel.Lang.set_of_list (B := A) xs
+  obtain ⟨t, ht⟩ := Rel.Lang.set_of_list (B := C) ys
+  obtain ⟨hl, hT⟩ := (Rel.Lang.mapDen_iff S xs ys).1 (by rw [Lang.mapDen_eq_listRelator]; exact hL)
+  refine ⟨s, (Rel.Lang.lamSet_iff _ _ _).2 fun a => hs a, t, (powerMap_iff _ _ _).2 ⟨fun c hc => ?_, fun a ha => ?_⟩,
+    t.1, rfl, (ht b).2 hm, fun c hc => hd c ((ht c).1 hc)⟩
+  · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ((ht c).1 hc)
+    exact ⟨xs[i]'(by omega), (hs _).2 (List.getElem_mem _), hT i (by omega) hi⟩
+  · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ((hs a).1 ha)
+    exact ⟨ys[i]'(by omega), (ht _).2 (List.getElem_mem _), hT i hi (by omega)⟩
 end Rel.Prog
