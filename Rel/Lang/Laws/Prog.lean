@@ -534,6 +534,60 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
   · rintro ⟨ws, y, ⟨hw, hy⟩, rfl⟩
     exact List.rel_append hw (List.Forall₂.cons hy List.Forall₂.nil)
 
+section
+variable {C : Obj}
+
+/-- `fold1(w, S) = snoc° ⦇w, S⦈ʳₚ`, the prelude's `fold1`, is `Rel.Lang.fold1Den`: `[a] ↦ w(a)`,
+    `a :: ys ↦ S(a, fold1(ys))`; the `fold1` laws below are `fold1Den`'s, read through it. -/
+theorem fold1Row (w : A ⟶ B) (S : A × B ⟶ B) : Row.snoc° ≫ ⦇w, S⦈ʳₚ = Rel.Lang.fold1Den w S := by
+  have hX : ∀ xs b, (Row.snoc° ≫ ⦇w, S⦈ʳₚ) xs b ↔
+      ∃ ys x, ys ++ [x] = xs ∧ ys.foldr (fun a (Q : B.El → Prop) b => ∃ c, Q c ∧ S (a, c) b) (w x) b := by
+    intro xs b
+    simp only [Relation.Comp, Row.snoc, Core.Rel.graph, flip, Prod.exists]
+    exact exists_congr fun ys => exists_congr fun x => and_congr eq_comm (foldRP_iff _ _ _ _ _)
+  refine Rel.Lang.fold1Den_unique fun xs b => (hX xs b).trans ⟨?_, ?_⟩
+  · rintro ⟨ys, x, rfl, h⟩
+    cases ys with
+    | nil => exact Or.inl ⟨x, rfl, h⟩
+    | cons a ys =>
+      obtain ⟨c, hc, hS⟩ := h
+      exact Or.inr ⟨a, ys ++ [x], c, rfl, (hX _ _).2 ⟨ys, x, rfl, hc⟩, hS⟩
+  · rintro (⟨a, rfl, hw⟩ | ⟨a, ys, c, rfl, hc, hS⟩)
+    · exact ⟨[], a, rfl, hw⟩
+    · obtain ⟨ys, x, rfl, h⟩ := (hX _ _).1 hc
+      exact ⟨a :: ys, x, rfl, c, h, hS⟩
+
+/-- `τ elems` is the singleton row `a ↦ [a]`. -/
+theorem tauRow : (Λ 𝟙 ≫ elems : A ⟶ A.L) = Core.Rel.graph fun a => [a] := by
+  rw [Λ_elems]
+  funext a b
+  exact propext (Rel.Lang.lamDen_id_iff a b)
+
+/-- AOP §5.6 (fold1 on non-empty lists): `L(f) fold1(w, S) = fold1(f w, (f × 𝟙) S)`. -/
+@[rel law] theorem fold1Fmap (f : C ⟶ A) (w : A ⟶ B) (S : A × B ⟶ B) :
+    L f ≫ Row.snoc° ≫ ⦇w, S⦈ʳₚ = Row.snoc° ≫ ⦇f ≫ w, (f × 𝟙) ≫ S⦈ʳₚ := by
+  rw [fold1Row, fold1Row, L, ← Rel.Lang.mapDen_eq_listRelator]
+  exact Rel.Lang.fold1Den_fmap f w S
+
+/-- `fold1(w, S) ⊑ fold1(w', S') T` when `w ⊑ w' T` and `(𝟙 × T) S ⊑ S' T`. -/
+@[rel law] theorem fold1Lax {w : A ⟶ B} {S : A × B ⟶ B} {w' : A ⟶ C} {S' : A × C ⟶ C} {T : C ⟶ B}
+    (hw : w ≤ w' ≫ T) (hS : (𝟙 × T) ≫ S ≤ S' ≫ T) : Row.snoc° ≫ ⦇w, S⦈ʳₚ ≤ (Row.snoc° ≫ ⦇w', S'⦈ʳₚ) ≫ T := by
+  rw [fold1Row, fold1Row]
+  exact Rel.Lang.fold1Den_lax hw hS
+
+/-- `τ elems fold1(w, S) = w`: the singleton has no tail to recurse on. -/
+@[rel law] theorem fold1Tau (w : A ⟶ B) (S : A × B ⟶ B) : (Λ 𝟙 ≫ elems) ≫ Row.snoc° ≫ ⦇w, S⦈ʳₚ = w := by
+  rw [fold1Row, tauRow]
+  exact Rel.Lang.fold1Den_tau w S
+
+/-- `fold1(w, S)` is the one solution of `X = (τ elems)° w ∪ cons° (𝟙 × X) S`. -/
+@[rel law] theorem fold1UP {w : A ⟶ B} {S : A × B ⟶ B} {X : A.L ⟶ B}
+    (h : X = (Λ 𝟙 ≫ elems)° ≫ w ⊔ cons° ≫ (𝟙 × X) ≫ S) : X = Row.snoc° ≫ ⦇w, S⦈ʳₚ := by
+  rw [fold1Row]
+  rw [tauRow] at h
+  exact Rel.Lang.fold1Den_UP h
+end
+
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
 theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B.El) :
     ⦇e, f⦈ʳ xs b ↔ xs.foldr (fun x (Q : B.El → Prop) b => ∃ c, Q c ∧ f (x, c) b) (e ()) b := by
