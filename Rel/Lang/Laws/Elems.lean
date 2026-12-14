@@ -40,6 +40,26 @@ theorem lamDen_elems (T : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen T ≫ elems
   rw [elemsDen_conv_comp]
   exact ext fun a l => ⟨fun ⟨_, h, e, _⟩ => e ▸ h, fun h => ⟨l, h, rfl, ((lamDen_iff T a l).1 h).1⟩⟩
 
+theorem lamDen_elems_assoc {γ : Type} (T : _root_.Rel (Obj.El A) (Obj.El B)) (X : _root_.Rel (Obj.El (.arr B)) γ) :
+    lamDen T ≫ elemsDen° ≫ elemsDen ≫ X = lamDen T ≫ X := by
+  simpa only [Relation.comp_assoc] using congrArg (· ≫ X) (lamDen_elems T)
+
+open Lean Meta in
+/-- `lamDen_elems` for the den simp, also before a further `≫ X` (`lamDen_elems_assoc`): the run term has no `elems`
+    after `Λ` (a set is its ascending array). A simproc, since a simp theorem keys on the implicit types (`B.P.El`);
+    `#rel_compile` adds it, not `rel_den`, whose old `XLean` proofs keep `elems° ≫ elems`. -/
+simproc_decl lamElems (Relation.Comp _ _) := fun e => do
+  let_expr Relation.Comp α β γ r s := e | return .continue
+  unless r.isAppOfArity ``lamDen 3 do return .continue
+  let_expr Relation.Comp _ _ _ c s₁ := s | return .continue
+  unless c.isAppOfArity ``flip 4 && c.appArg!.isAppOfArity ``elemsDen 1 do return .continue
+  if s₁.isAppOfArity ``elemsDen 1 then
+    return .visit { expr := r, proof? := some (← mkExpectedTypeHint (mkAppN (mkConst ``lamDen_elems) r.getAppArgs) (← mkEq e r)) }
+  let_expr Relation.Comp _ _ _ s₂ X := s₁ | return .continue
+  unless s₂.isAppOfArity ``elemsDen 1 do return .continue
+  let rhs := mkApp5 e.getAppFn α β γ r X
+  let pf := mkAppN (mkConst ``lamDen_elems_assoc) #[r.getArg! 0, r.getArg! 1, γ, r.appArg!, X]
+  return .visit { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 /-- `elems setify = 𝟙`: the members of a set's ascending array are that set (`setify = Λ(∋)` is a retraction of
     `elems`). -/
 theorem elemsDen_setify : elemsDen (B := B) ≫ (lamDen memDen ≫ elemsDen°) = 𝟙 _ := by

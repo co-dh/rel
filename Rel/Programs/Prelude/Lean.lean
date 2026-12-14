@@ -204,9 +204,9 @@ error: #rel_compile: `Rel.Prelude.simple`: its type Prop is no relation `A ⟶ B
 ---
 warning: #rel_compile: no `Rel.Prelude.flat.den`: simp leaves both sides with the same constants, arranged differently
 ---
-warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV]
+warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr]
 ---
-warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's side with [Rel.Obj.arr, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV]
+warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's side with [Rel.Obj.arr]
 ---
 warning: #rel_compile: no `Rel.Prelude.cor.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
 ---
@@ -218,13 +218,13 @@ warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's
 ---
 warning: #rel_compile: no `Rel.Prelude.tail.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, Rel.Obj.prod]
 ---
-warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.tails.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Core.Rel.rpair]
+warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
 ---
-warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.oneV, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 -/
 #guard_msgs (whitespace := lax) in
 #rel_compile prelude

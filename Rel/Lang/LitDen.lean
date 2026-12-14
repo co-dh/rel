@@ -43,6 +43,12 @@ theorem oneV_rowsOf {o : Bool} {N : Nat} (hN : N < 4294967296) :
     RowsOf (A := .one) (Gen.oneV o (USize.ofNat N)).1 (List.replicate N ()) :=
   ⟨by simp [USize.toNat_ofNat_of_lt_32 hN], fun _ => rfl⟩
 
+/-- `Tm.uni_den` at the unit's one-row universe, the one a `⊤ : A ⟶ 1` leaf compiles to, with its side condition
+    decided: `simp` cannot discharge `0 < (USize.ofNat 1).toNat` and would unfold the universe to its rows. -/
+@[rel_den ↓ high] theorem _root_.Rel.Lang.Tm.uni_oneV_den (ρ : Rel.Lang.Val) :
+    Tm.den ρ (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) = @Eq Obj.one.El :=
+  Tm.uni_den _ (by simp) ρ
+
 theorem pairV_rowsOf {o : Bool} {A B : Obj} {n : USize} {x : ValsB o A n × Bool} {y : ValsB o B n × Bool}
     {as : List A.El} {bs : List B.El} (hx : RowsOf x.1 as) (hy : RowsOf y.1 bs) :
     RowsOf (A := .prod A B) (Gen.pairV o A B n x y).1 (as.zip bs) := by
