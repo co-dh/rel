@@ -1,28 +1,29 @@
-import Rel.Programs.Prelude
-import Rel.Programs.ListFix
-import Rel.Lang.Laws.AopA5_5_TypeFunctor
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Programs
+rel_module
 
--- list reading of freyd's generic F: F(R) is the list relator, cata is the left fold, alpha is nil / snoc
-open Rel.Programs.prelude Rel.Programs.listFix in
-rel_program aopA5_5_TypeFunctor where
-    -- typeMap_id (02-categories:177)
-    theorem fmapId(R : A ⟶ B) : L(𝟙) = 𝟙 by Rel.Lang.Tm.fmap_id_den
-    -- typeMap_comp (02-categories:177)
-    theorem fmapComp(R : A ⟶ B, S : B ⟶ C) : L(R) L(S) = L(R S) by Rel.Lang.Tm.fmap_comp_den
-    -- typeMap_recip (05-datatypes:387)
-    theorem fmapRecip(R : A ⟶ B) : L(R)° = L(R°) by Rel.Lang.Tm.fmap_recip_den
-    -- typeMap_fusion (02-categories:163)
-    -- alpha_natural (02-categories:144), snoc component
-    theorem alphaNatSnoc(f : A ⟶ B) : snoc L(f) = (L(f)×f) snoc by Rel.Lang.Tm.fmap_snoc_den
+/-! # The list type functor of freyd §5.5 (`AOP/A5_5_TypeFunctor.lean`), as Lean declarations
 
--- not ported: typeMap_defn: F is the primitive row mapRow in rel; its unfolding is the definition, no law
--- not ported: typeMap_fusion_cancel: conjunction of typeMap_fusion and the cata cancel law (foldCancel, Laws/AopA5_5)
--- not ported: alphaT_natural: same statement as alpha_natural at the list reading
--- not ported: alpha_natural_split: wrapper over alpha_natural (nil/snoc split), already the two theorems above
--- not ported: alpha_natural nil component: the theorem row listFix.nilF (`π₁ nil L(S) = π₁ nil`, by calc)
--- not ported: tri_defn: definitional unfolding of tri, no law
--- not ported: tri_cata_fusion: Horner rule with relational f; not attempted
+freyd's generic `F(R)` read at lists is the list relator `L`, its catamorphism the left fold, `α` the pair `nil`, `snoc`.
+`typeMap_id`, `typeMap_comp` and `typeMap_recip` are the `Core.Relator` fields `map_id`, `map_comp`, `map_recip` of
+`Lang.listRelator`, hooked as laws in `Rel/Lang/Laws/Prog.lean`, so none is restated. Not ported: `typeMap_defn` and
+`tri_defn` (definitions, no law); `typeMap_fusion_cancel` (the conjunction of fusion and `foldLCancel`); `alphaT_natural`
+and `alpha_natural_split` (the same statement as `alphaNatSnoc`); the `nil` component of `alpha_natural` (ListFix's
+`nilF`); `tri_cata_fusion` (Horner's rule with a relational `f`, not attempted). -/
 
-end Rel.Programs
+open Rel Rel.Prog Rel.Prelude
+
+namespace Rel.Programs.Aop
+
+variable {A B : Obj}
+
+/-- Freyd.Alg.alpha_natural (02-categories:144), snoc component: `snoc` is natural for the list relator. -/
+theorem alphaNatSnoc (f : A ⟶ B) : snoc ≫ L f = (L f × f) ≫ snoc := calc
+  snoc ≫ L f = Row.snoc ≫ L f := by rel_step [snoc, cat] (snocRow (A := A))
+  _ = (L f × f) ≫ Row.snoc := snocNat f
+  _ = (L f × f) ≫ snoc := by rel_step [snoc, cat] (snocRow (A := B))
+
+end Rel.Programs.Aop

@@ -4,7 +4,6 @@ import Rel.Programs.CylinderList
 import Rel.Programs.Aop.A5_2Lean
 import Rel.Programs.Aop.S2_30Lean
 import Rel.Programs.Aop.S2_10Lean
-import Rel.Programs.Aop.A5_7Lean
 import Rel.Programs.ListFixLean
 import Rel.Programs.Prelude.SourceLean
 
@@ -291,7 +290,6 @@ open _root_.Rel.Programs.listFix.al renaming rel → al
 open _root_.Rel.Programs.aopA5_2.compPairLe renaming rel → compPairLe
 open _root_.Rel.Programs.prelude.lamListMemDom renaming rel → lamListMemDom
 open _root_.Rel.Programs.listFix.topNil renaming rel → topNil
-open _root_.Rel.Programs.aopA5_7.compSlides renaming rel → compSlides
 open _root_.Rel.Programs.cylinderList.zipFLax2 renaming rel → zipFLax2
 open _root_.Rel.Programs.aopA5_2.pairOutr renaming rel → pairOutr
 open _root_.Rel.Programs.cylinderList.R renaming rel → R
@@ -363,7 +361,6 @@ open _root_.Rel.Programs.prelude.entireOfIdLe renaming rel → entireOfIdLe
 open _root_.Rel.Programs.listFix.Fcomp renaming rel → Fcomp
 open _root_.Rel.Programs.cylinderList.cost renaming rel → cost
 open _root_.Rel.Programs.aopA5_2.prodMapOutrLe renaming rel → prodMapOutrLe
-open _root_.Rel.Programs.aopA5_7.unionSlides renaming rel → unionSlides
 open _root_.Rel.Programs.prelude.domLeRecip renaming rel → domLeRecip
 open _root_.Rel.Programs.listFix.fold1Fmap renaming rel → fold1Fmap
 open _root_.Rel.Programs.prelude.starLePrefixed renaming rel → starLePrefixed
@@ -402,7 +399,6 @@ open _root_.Rel.Programs.cylinderList hiding x moves N R «ℕ» genFold C zipF 
 open _root_.Rel.Programs.aopA5_2 hiding pairOutlLe pairRecipPair pairProdMap pairOutrLe prodMapOutlLe prodMapOutrLe pairOutr compPairLe mapCompPair recipPairPairLe pairOutl
 open _root_.Rel.Programs.aopS2_30 hiding divInterEq divComp divCompLe divSelfCompSelfGe leftDivDiv divSelfCompSelf leftDivCompLe divCompAssoc divSelfCompSelfLe divUnion leftDivInter oneLeDivSelf divSelfComp leftDivComp
 open _root_.Rel.Programs.aopS2_10 hiding eqOfLeEntireSimple recipInter domInter recipMono simpleComp mapEntireLe entireOfCompEntire entireComp domCompLe
-open _root_.Rel.Programs.aopA5_7 hiding compSlides unionSlides
 open _root_.Rel.Programs.listFix hiding concatFold headLax alConvAl prodCross Lid fold1NonEmpty up fmapFusion topNil tauEstPt typeFunctor forkLe inlJunc consNat F tauNat foldrNil Fcomp nonEmptyLaxF takeLastLax toListToNonEmpty dropLastLax foldFusion alBridge toNonEmptyToList catNat Lconv cata juncRecipJunc fold1Lax fold1Cons alAlConv fold1Fmap fold1UP foldrCons fold1Tau foldrFusion fmapNonEmpty juncComp al inrJunc zipLax2 catFork upLax «L⁺» down tauEst Lmono dropOneLax
 open _root_.Rel.Programs.prelude hiding all absorption pMap tails sum lamUnion cor domLeRecip «≥» ran domCompDom takewhile «⊕» starLinear le domLeId meetOfLe merge «⇒» cup snoc lamListMemDom fold1 juncMono τ meetLe loop suffix «>» idComm lamUnionDom «+» est flat starLePrefixed mid lamCompDom star pull concat Ecomp lamEps filter front drop memLax domDef P starFix take lamLax leAntisymm cat any ordered estUniv leJoinL subseq lamMemDom nonEmpty memLaxConv unenum positions pMono estMap inits thinL permConv dom lamIdDom perm foldrUP lt pEst frac nil entireOfIdLe meetComm lamSumProdDom union length pId sort domComp pComp foldUP foldI «∈» «≠» simple rank «1» setify compMono «prefix» Eunion leJoinR asc pConv iasc
 

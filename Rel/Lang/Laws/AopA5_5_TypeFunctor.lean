@@ -24,13 +24,6 @@ theorem Tm.fmap_mono_den {A B : Obj} {R S : Tm A B} (ρ : Val) (h : R.den ρ ≤
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ ≤ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) S).den ρ := by
   simp only [Tm.fmap_den, mapDen_eq_listRelator]; exact listRelator.map_mono h
 
-theorem Tm.fmap_comp_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val) :
-    (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R) (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr C)) S)).den ρ =
-      (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr C)) (Tm.comp R S)).den ρ := by
-  show (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr C)) S).den ρ =
-    (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr C)) (Tm.comp R S)).den ρ
-  simp only [Tm.fmap_den, mapDen_eq_listRelator]; exact listRelator.map_comp _ _
-
 theorem Tm.fmap_recip_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.conv (Tm.comp Tm.id (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R))).den ρ =
       (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ := by
@@ -93,22 +86,5 @@ theorem Tm.fmap_fold_den {A B V : Obj} {f : Tm A B} {e : Tm .one V} {S : Tm (.pr
       (Tm.fold (Tm.ran e) (Tm.comp (Tm.pair (Tm.comp Tm.outl Tm.id) (Tm.comp Tm.outr f)) S)).den ρ := by
   show (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ ≫ foldDen ((Tm.ran e).den ρ) (S.den ρ) = _
   rw [Tm.fmap_den]; exact mapDen_foldDen _ _ _
-
-theorem Tm.fmap_snoc_den {A B : Obj} {f : Tm A B} (ρ : Val) :
-    (Tm.comp (Tm.prim (rowOf "snoc") : Tm (.prod (.arr A) A) (.arr A)) (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)).den ρ =
-      (Tm.comp (Tm.pair (Tm.comp Tm.outl (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f)) (Tm.comp Tm.outr f))
-        (Tm.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))).den ρ := by
-  show Prim.den (rowOf "snoc") (.prod (.arr A) A) (.arr A) [] ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ =
-    Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) f).den ρ)
-      (Core.Rel.graph Prod.snd ≫ f.den ρ) ≫ Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) []
-  rw [Tm.fmap_den, Prim.den_snoc, Prim.den_snoc]
-  refine Core.Rel.ext fun p zs => ?_
-  obtain ⟨xs, x⟩ := p
-  constructor
-  · rintro ⟨ys, rfl, h⟩
-    obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc _ _ _ _).1 h
-    exact ⟨(ws, y), ⟨⟨xs, rfl, hw⟩, ⟨x, rfl, hy⟩⟩, rfl⟩
-  · rintro ⟨⟨ws, y⟩, ⟨⟨c, rfl, hw⟩, ⟨c', rfl, hy⟩⟩, rfl⟩
-    exact ⟨_, rfl, (mapDen_snoc _ _ _ _).2 ⟨ws, y, rfl, hw, hy⟩⟩
 
 end Rel.Lang

@@ -1,18 +1,27 @@
-import Rel.Programs.Prelude
-import Rel.Programs.ListFix
-import Rel.Lang.Laws.AopA5_5
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Programs
+rel_module
 
-open Rel.Programs.prelude Rel.Programs.listFix in
-rel_program aopA5_5 where
-    theorem foldCancel(e : 1 ⟶ B, S : B×A ⟶ B) : ⦇e, S⦈ = nil°e ∪ (snoc°(⦇e, S⦈×𝟙)S) by Rel.Lang.Tm.fold_cancel_den  -- Freyd.Alg.relCata_cancel, 02-categories.typ:42
+/-! # Catamorphism laws of freyd §5.5 (`AOP/A5_5.lean`) at the list datatype, as Lean declarations
 
+freyd's `InitialAlgebra F` is the left-fold list, `α = [nil, snoc]`, its catamorphism `⦇R⦈` the prelude's `⦇e, S⦈`.
+Not ported: `relCata_UP` (an iff; its halves are the prelude's `foldUP` and `foldCancel` below);
+`InitialAlgebra.cata_comm` (a class field, its list instance is `foldCancel`); `relCata_unfold` (`rfl` of freyd's
+definition through `Λ`, which the language's fold does not use); `Λ_relCata` (needs a cata over power objects, no Rel
+term); `recip_alpha_alpha` (`[nil, snoc]°[nil, snoc] = 𝟙` has `nil°nil` at an unconstrained source). -/
 
--- the list instance: `α = [nil, snoc]`, `⦇e,S⦈` the prelude fold; `relCata_UP` (iff) is `foldCancel` (←) with the prelude's `foldUP` (→)
--- not ported: relCata_UP (Freyd.Alg.relCata_UP, 05-datatypes.typ:410): an iff; its two halves are the prelude `foldUP` and `foldCancel` above
--- not ported: InitialAlgebra.cata_comm (02-categories.typ:24): a class field with no statement of its own; its list instance is `foldCancel`
--- not ported: relCata_unfold (05-datatypes.typ:461): `rfl` of freyd's definition `⦇R⦈ = cata(Λ(F∋ R)) ≫ ∋`; the language's fold is not defined through `Λ`
--- not ported: Λ_relCata (05-datatypes.typ:467): Eilenberg-Wright `Λ(⦇R⦈) = cata(Λ(F∋ R))` needs a map-restricted cata over power objects, which has no Rel term
--- not ported: InitialAlgebra.recip_alpha_alpha (06-recursive.typ:127, 05-datatypes.typ:511): `[nil,snoc]°[nil,snoc] = 𝟙` has `nil°nil` at an unconstrained source `α`; `nil°` runs on demand over `α`'s universe, so it is the coreflexive of `[]` only where `α` is inhabited (needs `closedNil`); no equation to cite
-end Rel.Programs
+open Rel Rel.Prog Rel.Prelude
+
+namespace Rel.Programs.Aop
+
+variable {A B : Obj}
+
+/-- Freyd.Alg.relCata_cancel (02-categories.typ:42): the fold satisfies its own defining equation. -/
+theorem foldCancel (e : Obj.one ⟶ B) (S : B × A ⟶ B) : ⦇e, S⦈ = nil° ≫ e ⊔ snoc° ≫ (⦇e, S⦈ × 𝟙) ≫ S := calc
+  ⦇e, S⦈ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, S⦈ × 𝟙) ≫ S := foldLCancel e S
+  _ = nil° ≫ e ⊔ snoc° ≫ (⦇e, S⦈ × 𝟙) ≫ S := by rel_step [nil, snoc, cat] (snocRow (A := A))
+
+end Rel.Programs.Aop

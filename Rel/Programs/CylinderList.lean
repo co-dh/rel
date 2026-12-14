@@ -18,7 +18,7 @@ namespace Rel.Programs
 -- the notation of `Core.Rel` (`≫ ° 𝟙`), read by the program's `lean` theorems
 open scoped Rel.Core.Rel
 
-open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopA5_7 Rel.Programs.aopS2_10 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2 in
+open Rel.Programs.prelude Rel.Programs.listFix Rel.Programs.aopS2_10 Rel.Programs.aopS2_30 Rel.Programs.aopA5_2 in
 rel_program cylinderList where
     obj ℕ = 0…40                                                       -- the squares and their sums, non-negative
     obj N(A) = [A] -- n-tuple of A
@@ -104,10 +104,10 @@ rel_program cylinderList where
         _ = (Lang.listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (idComm.rel (A := A.arr) (B := B.arr) (Lang.listRelator.map R0)))
     lean theorem upIdN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Lang.listRelator.map R0 ≫ (@up.rel B ⊔ Eq) : List A.El → List B.El → Prop) ((@up.rel A ⊔ Eq) ≫ Lang.listRelator.map R0 : List A.El → List B.El → Prop) := calc
         (Lang.listRelator.map R0 ≫ (@up.rel B ⊔ Eq) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ ((@up.rel A ⊔ Eq) ≫ Lang.listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (unionSlides.rel (A := A.arr) (A' := B.arr) (B := A.arr) (B' := B.arr) (Lang.listRelator.map R0) (Lang.listRelator.map R0) (@up.rel B) (Eq) (@up.rel A) (Eq) (by rel_step [] (upN' (A := A) (B := B) R0)) (by rel_step [] (idN' (A := A) (B := B) R0)))
+        _ ≤ ((@up.rel A ⊔ Eq) ≫ Lang.listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (Aop.unionSlides (A := A.arr) (A' := B.arr) (B := A.arr) (B' := B.arr) (Ta := Lang.listRelator.map R0) (Tb := Lang.listRelator.map R0) (X := @up.rel B) (Y := Eq) (X' := @up.rel A) (Y' := Eq) (by rel_step [] (upN' (A := A) (B := B) R0)) (by rel_step [] (idN' (A := A) (B := B) R0)))
     lean theorem movesPre' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Lang.listRelator.map R0 ≫ (@up.rel B ⊔ Eq ⊔ @down.rel B) : List A.El → List B.El → Prop) ((@up.rel A ⊔ Eq ⊔ @down.rel A) ≫ Lang.listRelator.map R0 : List A.El → List B.El → Prop) := calc
         (Lang.listRelator.map R0 ≫ (@up.rel B ⊔ Eq ⊔ @down.rel B) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ ((@up.rel A ⊔ Eq ⊔ @down.rel A) ≫ Lang.listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (unionSlides.rel (A := A.arr) (A' := B.arr) (B := A.arr) (B' := B.arr) (Lang.listRelator.map R0) (Lang.listRelator.map R0) (@up.rel B ⊔ Eq) (@down.rel B) (@up.rel A ⊔ Eq) (@down.rel A) (by rel_step [] (upIdN' (A := A) (B := B) R0)) (by rel_step [] (downN' (A := A) (B := B) R0)))
+        _ ≤ ((@up.rel A ⊔ Eq ⊔ @down.rel A) ≫ Lang.listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (Aop.unionSlides (A := A.arr) (A' := B.arr) (B := A.arr) (B' := B.arr) (Ta := Lang.listRelator.map R0) (Tb := Lang.listRelator.map R0) (X := @up.rel B ⊔ Eq) (Y := @down.rel B) (X' := @up.rel A ⊔ Eq) (Y' := @down.rel A) (by rel_step [] (upIdN' (A := A) (B := B) R0)) (by rel_step [] (downN' (A := A) (B := B) R0)))
     lean theorem movesPreC' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List B.El) (List A.El)) ((Lang.listRelator.map R0)° ≫ (@up.rel A ⊔ Eq ⊔ @down.rel A) : List B.El → List A.El → Prop) ((@up.rel B ⊔ Eq ⊔ @down.rel B) ≫ (Lang.listRelator.map R0)° : List B.El → List A.El → Prop) := calc
         ((Lang.listRelator.map R0)° ≫ (@up.rel A ⊔ Eq ⊔ @down.rel A) : _root_.Rel (List B.El) (List A.El))
         _ = (Lang.listRelator.map R0° ≫ (@up.rel A ⊔ Eq ⊔ @down.rel A) : _root_.Rel (List B.El) (List A.El)) := by rel_step [] (Lconv.rel (A := A) (B := B) R0)

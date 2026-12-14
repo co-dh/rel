@@ -250,10 +250,10 @@ externs:
 # by hand: `gen-lean` regenerates every one of GEN_PROGS, `gen-lean-check` fails on a tree copy that differs from a
 # fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
 # trace is removed. GEN_PROGS lists a program after every generated module it imports (S2_10 imports SourceLean).
-GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.A5_7 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30 \
-  Rel.Programs.Prefix Rel.Programs.Circuit Rel.Programs.Selsort Rel.Programs.Wumpus Rel.Programs.Aop.A5_5_Leaf Rel.Programs.JobShop Rel.Programs.Aop.A5_5 \
+GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 Rel.Programs.Aop.S2_10 Rel.Programs.Aop.S2_30 \
+  Rel.Programs.Prefix Rel.Programs.Circuit Rel.Programs.Selsort Rel.Programs.Wumpus Rel.Programs.JobShop \
   Rel.Programs.Quicksort Rel.Programs.CSP Rel.Programs.SudokuPC \
-  Rel.Programs.Aop.A5_5_TypeFunctor Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
+  Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
   Rel.Programs.Frame Rel.Programs.Edit Rel.Programs.Chess Rel.Programs.CylinderList
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
 GEN_EMIT  := /data/tmp/rel-emit/$(notdir $(CURDIR))
