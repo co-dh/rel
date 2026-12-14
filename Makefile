@@ -252,7 +252,7 @@ externs:
 # trace is removed. GEN_PROGS lists a program after every generated module it imports (CylinderList imports ListFixLean).
 GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix Rel.Programs.Aop.A5_2 \
   Rel.Programs.Prefix Rel.Programs.Selsort Rel.Programs.Wumpus Rel.Programs.JobShop \
-  Rel.Programs.Quicksort Rel.Programs.CSP Rel.Programs.SudokuPC \
+  Rel.Programs.Quicksort \
   Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
   Rel.Programs.Frame Rel.Programs.Edit Rel.Programs.Chess Rel.Programs.CylinderList
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)

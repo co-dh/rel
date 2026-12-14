@@ -1,8 +1,6 @@
 import Rel.Run.Lang.Expand
 import Rel.Programs.Blocks
 import Rel.Programs.Chess
-import Rel.Programs.Circuit
-import Rel.Programs.CSP
 import Rel.Programs.Detab
 import Rel.Programs.Edit
 import Rel.Programs.Frame
@@ -16,8 +14,6 @@ import Rel.Lang.PrefixCata
 import Rel.Programs.Prelude
 import Rel.Programs.Quicksort
 import Rel.Programs.Selsort
-import Rel.Programs.SudokuAC
-import Rel.Programs.SudokuPC
 import Rel.Programs.Wumpus
 import Rel.Lang.EmbedTest
 import Rel.Lang.ModuleTest

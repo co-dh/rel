@@ -1062,6 +1062,12 @@ end
 @[rel law] theorem ldivId (R : A ⟶ B) : 𝟙 \ R = R :=
   Core.Rel.ext fun b _ => ⟨fun h => h b rfl, fun h _ e => e ▸ h⟩
 
+/-- AC-3's `νX : s ∩ A\(X C)` is a fixed point of its body: `X ↦ s ∩ A\(X C)` is monotone, as `A\` is a right adjoint. -/
+@[rel law] theorem nuLdivFix (s : A ⟶ B) (R : A ⟶ A) (S : B ⟶ B) :
+    Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) = s ⊓ R \ (Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) ≫ S) :=
+  (Core.Rel.nu_fix fun _ _ h => inf_le_inf_left s ((Core.Rel.galois_ldiv R).monotone_u
+    (Core.Rel.comp_mono h le_rfl))).symm
+
 /-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
 @[rel law] theorem Row.est_cor (R : B ⟶ B) : Row.est (dom (π₁ ≫ R ⊓ π₂)) = ∋ ⊓ ((R ⊔ 𝟙) / ∋)° := by
   funext xs b
