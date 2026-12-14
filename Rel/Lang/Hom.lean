@@ -117,8 +117,8 @@ attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv
 attribute [rel law] Core.Rel.mu Core.Rel.nu
 -- `R∗` is Mathlib's Kleene star, `μX : 𝟙 ∪ R X` on the endo-relations (`Rel/Core/Fix.lean`)
 attribute [rel law] KStar.kstar
--- a signed literal `-1` is `Neg.neg 1` (`Compile.tup` reads it)
-attribute [rel law] OfNat.ofNat Neg.neg List.cons List.nil Int64 Nat Int
+-- a signed literal `-1` is `Neg.neg 1`, a decimal `2.5` is `OfScientific.ofScientific` (`Compile.tup` reads both)
+attribute [rel law] OfNat.ofNat OfScientific.ofScientific Neg.neg List.cons List.nil Int64 Nat Int
 -- the atom types `Obj.atom` takes: an object variable with no universe is printed at the atom the elaborator chose
 attribute [rel law] QAtomicType.i64 QAtomicType.u1 QAtomicType.u8 QAtomicType.i8 QAtomicType.i16 QAtomicType.i32
   QAtomicType.f32 QAtomicType.f64 QAtomicType.char QAtomicType.sym QAtomicType.date QAtomicType.datetime QAtomicType.general

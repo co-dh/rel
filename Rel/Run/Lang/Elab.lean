@@ -137,6 +137,15 @@ def litLayout (t : Rel.QAtomicType) : Option (Nat × Bool × Bool) := if t == .u
 def atomName (t : Rel.QAtomicType) : String :=
   match atomNames.find? (·.2 == t) with | some (n, _) => n.toString | none => s!"{repr t}"
 
+/-- The atom named `n` (`atomNames`) an object `obj F : t` is declared at: an error where it is none, or one whose
+    literal column is not built (`litLayout`), naming the atoms that are. `Embed.stmt` and `#rel_compile` read it. -/
+def numAtom (n : Lean.Name) : Except String Rel.QAtomicType :=
+  let ok := (atomNames.filter fun (_, t) => (litLayout t).isSome).map (·.1)
+  match atomNames.lookup n with
+  | some t => if (litLayout t).isSome then pure t else
+      throw s!"an object of {atomName t} is not declared: no literal of {atomName t} is stored; the atoms are {ok}"
+  | none => throw s!"unknown atom '{n}'; the atoms are {ok}"
+
 /-- `A` as a program writes it, each atom `t` the object named by it (`atomName`), and the atoms it names: where
     `schema S from` puts a column. -/
 def oexpOf : Obj → OExp × List Rel.QAtomicType

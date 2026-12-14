@@ -232,11 +232,9 @@ def stmt (s : Syntax) : C Decl := do
   | ``sNum => objDecl do pure (.num .i64)
   -- the atom by its constructor's name (`atomNames`), refused where no literal column of it is built (`litLayout`)
   | ``sNumAt => objDecl do
-    let ok := (atomNames.filter fun (_, t) => (litLayout t).isSome).map (·.1)
-    match atomNames.lookup s[3].getId with
-    | some t => if (litLayout t).isSome then pure (.num t) else
-        failAt s[3] s!"an object of {atomName t} is not declared: no literal of {atomName t} is stored; the atoms are {ok}"
-    | none => failAt s[3] s!"unknown atom '{s[3].getId}'; the atoms are {ok}"
+    match numAtom s[3].getId with
+    | .ok t => pure (.num t)
+    | .error m => failAt s[3] m
   | ``sSchema => objDecl do
     let cs ← s[4].getSepArgs.toList.mapM fun f => do pure (← wordOf f[0], ← obj f[2])
     -- a column twice is refused where it is written, by the check every `Schema` function makes
@@ -2829,6 +2827,10 @@ def ends (e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
 def pp (e : Lean.Expr) : MetaM String := return toString (← withOptions (pp.fullNames.set · true) (Meta.ppExpr e))
 
 unsafe def litStrImpl (t x : Lean.Expr) : MetaM String := do
+  -- a float carrier's numeral means the float, not its word (`Dep.F64Bits`'s `OfNat`): print the float itself
+  let w? := if t.isConstOf ``Rel.QAtomicType.f64 then some 8
+    else if t.isConstOf ``Rel.QAtomicType.f32 then some 4 else none
+  if let (some w, some b) := (w?, x.rawNatLit? <|> x.nat?) then return floatText w b.toUInt64
   let e ← Meta.mkAppM ``Rel.QAtomicType.ofBits #[t, ← Meta.mkAppM ``UInt64.ofNat #[x]]
   let ty ← Meta.whnfD (← Meta.inferType e)
   let some i ← Meta.synthInstance? (mkApp (mkConst ``ToString [levelZero]) ty)
@@ -2836,7 +2838,7 @@ unsafe def litStrImpl (t x : Lean.Expr) : MetaM String := do
   Meta.evalExpr String (mkConst ``String) (mkApp3 (mkConst ``toString [levelZero]) ty i e)
 
 /-- A literal's stored word `x` as its atom `t` reads it (`ofBits`, then the carrier's `toString`): the `i64` word
-    `2^64-1` is `-1`, which `Compile.tup` reads back. -/
+    `2^64-1` is `-1`, which `Compile.tup` reads back; a float word is the decimal that reads back to it (`floatText`). -/
 @[implemented_by litStrImpl] opaque litStr (t x : Lean.Expr) : MetaM String
 
 /-- The first of `pool` not in `used`: the name of a variable the source does not name. -/
