@@ -480,6 +480,40 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
       simp only [prod, Core.BiRelator.prod.map_comp, Relation.comp_eq]
     rw [← Relation.comp_assoc, h2, Relation.comp_assoc, Relation.comp_assoc, hk, hp]
 
+/-- Fusion of the right fold (B&dM p.260, `foldrDen_fusion` lifted): `⦇e, f⦈ʳ ≤ ⦇e', g⦈ʳ ≫ R` when the seed and the step
+    of `⦇e, f⦈ʳ` are `R` of those of `⦇e', g⦈ʳ`; by induction on the list through `foldR_iff`. -/
+@[rel law] theorem foldRFusion {C : Obj} {e : Obj.one ⟶ B} {f : A × B ⟶ B} {e' : Obj.one ⟶ C} {g : A × C ⟶ C}
+    {R : C ⟶ B} (he : e ≤ e' ≫ R) (hS : ⟨π₁, π₂ ≫ R⟩ ≫ f ≤ g ≫ R) : ⦇e, f⦈ʳ ≤ ⦇e', g⦈ʳ ≫ R := by
+  intro xs v h
+  rw [foldR_iff] at h
+  induction xs generalizing v with
+  | nil =>
+    obtain ⟨w, hw, hR⟩ := he () v h
+    exact ⟨w, (foldR_iff _ _ _ _).2 hw, hR⟩
+  | cons x xs ih =>
+    obtain ⟨u, hu, hf⟩ := h
+    obtain ⟨w, hw, hR⟩ := ih u hu
+    obtain ⟨w', hg, hR'⟩ := hS (x, w) v ⟨(x, u), ⟨rfl, w, rfl, hR⟩, hf⟩
+    exact ⟨w', (foldR_iff _ _ _ _).2 ⟨w, (foldR_iff _ _ _ _).1 hw, hg⟩, hR'⟩
+
+/-- Fusion of the left fold (AOP (6.4), `foldDen_le_comp` lifted): `⦇e', g⦈ ≤ ⦇e, f⦈ ≫ S` when the seed and the step of
+    `⦇e', g⦈` are below `S` after those of `⦇e, f⦈`; by induction on the last element. -/
+@[rel law] theorem foldLFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
+    {S : B ⟶ C} (he : e' ≤ e ≫ S) (hS : (S × 𝟙) ≫ g ≤ f ≫ S) : ⦇e', g⦈ ≤ ⦇e, f⦈ ≫ S := by
+  intro xs w h
+  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
+  induction ys generalizing w with
+  | nil =>
+    obtain ⟨_, -, u, -, hu⟩ := (Rel.Lang.foldDen_empty _ _ w).1 h
+    obtain ⟨v, hv, hSv⟩ := he u w hu
+    exact ⟨v, (Rel.Lang.foldDen_empty _ _ v).2 ⟨v, rfl, u, hv, hv⟩, hSv⟩
+  | cons x ys ih =>
+    rw [List.reverse_cons] at h ⊢
+    obtain ⟨c, hc, hg⟩ := (Rel.Lang.foldDen_snoc _ _ _ x w).1 h
+    obtain ⟨v, hv, hSv⟩ := ih c hc
+    obtain ⟨v', hf, hS'⟩ := hS (v, x) w ⟨(c, x), ⟨hSv, rfl⟩, hg⟩
+    exact ⟨v', (Rel.Lang.foldDen_snoc _ _ _ x v').2 ⟨v, hv, hf⟩, hS'⟩
+
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
   Core.BiRelator.map_recip
@@ -538,6 +572,15 @@ variable {C D E : Obj}
   refine Core.Rel.ext fun a b => Iff.intro ?_ ?_
   · rintro ⟨p, ⟨hr, h⟩, e⟩; exact ⟨a, ⟨rfl, p.1, hr, hr⟩, e ▸ h⟩
   · rintro ⟨_, ⟨e, c, hc, -⟩, h⟩; exact ⟨(c, b), ⟨hc, e ▸ h⟩, rfl⟩
+
+/-- The step of Freyd.Alg.pair_conditional (01-intro.typ): under `⟨𝟙, p⟩` the test `dom(π₂ K)` on the pair, then `π₁`, is
+    the test `dom(p K)`. -/
+@[rel law] theorem pairDomOutl (p : A ⟶ C) (K : C ⟶ D) (R : A ⟶ E) :
+    ⟨𝟙, p⟩ ≫ dom (π₂ ≫ K) ≫ π₁ ≫ R = dom (p ≫ K) ≫ R := by
+  refine Core.Rel.ext fun a e => ?_
+  simp only [pair, dom, π₁, π₂, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq,
+    Prod.exists]
+  aesop
 
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
