@@ -114,6 +114,8 @@ def cup : A.P × A.P ⟶ A.P := (elems × elems) ≫ cat ≫ setify
 def union : A.P.P ⟶ A.P := Λ (elems ≫ ∋ ≫ elems ≫ ∋)
 /-- each member of the target has an S-preimage in the source, and each of the source an S-image in the target -/
 def P (S : A ⟶ B) : A.P ⟶ B.P := powerRelator.map S
+/-- each member of a non-empty list related by `S` to the one at its index (AOP §5.1) -/
+def lplus (S : A ⟶ B) : A.nonEmpty ⟶ B.nonEmpty := lplusRelator.map S
 
 /-- B&dM p.129 -/
 def concat : A.L.L ⟶ A.L := ⦇nil, cat⦈
@@ -185,6 +187,8 @@ error: #rel_compile: `Rel.Prelude.inits` names `prefix`, which is left out
 error: #rel_compile: `Rel.Prelude.cup` names `cat`, which is left out
 ---
 error: #rel_compile: `Rel.Prelude.P`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
+---
+error: #rel_compile: `Rel.Prelude.lplus`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
 ---
 error: #rel_compile: `Rel.Prelude.concat` names `cat`, which is left out
 ---
