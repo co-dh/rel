@@ -36,7 +36,7 @@ theorem lamCompLb (S : B ⟶ A) (R : A ⟶ C) (h : dom (Λ S) = 𝟙) : Λ S ≫
 /-- Freyd.Alg.singletonMap_comp_lb (07-optimisation.typ:61): `τ (∋° \ R) = R`, `lamCompLb` at `S = 𝟙`. -/
 theorem singletonMapCompLb (R : A ⟶ C) : τ ≫ ((elems ≫ ∋)° \ R) = R :=
   calc τ ≫ ((elems ≫ ∋)° \ R) = Λ 𝟙 ≫ ((elems ≫ ∋)° \ R) := by rel_step [τ] rfl
-    _ = 𝟙° \ R := by rel_step [] (lamCompLb 𝟙 R lamIdEntire)
+    _ = 𝟙° \ R := by rel_step [] (lamCompLb 𝟙 R (lamSimpleEntire (le_of_eq (by rel_step [] rfl))))
     _ = 𝟙 \ R := by rel_step [] rfl
     _ = R := ldivId R
 
@@ -68,11 +68,18 @@ theorem lamCompEst (S : B ⟶ A) (Q : A ⟶ A) (h : dom (Λ S) = 𝟙) : Λ S �
     _ = S ⊓ ((Q ⊔ 𝟙) / S)° := by rel_step [] (lamEps S h)
     _ = S ⊓ S° \ (Q ⊔ 𝟙)° := by rel_step [] (recipRdiv (Q ⊔ 𝟙) S)
 
+/-- The prelude's `estMap` (Freyd.Alg.RelSet.MSS.mss_step_plus, 07-optimisation.typ:737): for a simple `P`,
+`Λ(P) elems est(Q) = P`; its `≤` half is Freyd.Alg.RelSet.graph_le_Λ_est (07-optimisation.typ:1391). -/
+theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ elems ≫ est Q = P :=
+  calc Λ P ≫ elems ≫ est Q = P ⊓ P° \ (Q ⊔ 𝟙)° := lamCompEst P Q (lamSimpleEntire hs)
+    _ = P ⊓ P° \ (Q° ⊔ 𝟙) := by rel_step [] (Core.Rel.recip_union Q 𝟙)
+    _ = P := inf_of_le_left (GaloisConnection.le_u (Core.Rel.galois_ldiv P°) (le_trans hs le_sup_right))
+
 /-- Freyd.Alg.singletonMap_comp_est (07-optimisation.typ:27): `τ elems est(Q) = 𝟙 ∩ (Q ∪ 𝟙)°`, `lamCompEst` at
 `S = 𝟙`. -/
 theorem singletonMapCompEst (Q : A ⟶ A) : τ ≫ elems ≫ est Q = 𝟙 ⊓ (Q ⊔ 𝟙)° :=
   calc τ ≫ elems ≫ est Q = Λ 𝟙 ≫ elems ≫ est Q := by rel_step [τ] rfl
-    _ = 𝟙 ⊓ 𝟙° \ (Q ⊔ 𝟙)° := by rel_step [] (lamCompEst 𝟙 Q lamIdEntire)
+    _ = 𝟙 ⊓ 𝟙° \ (Q ⊔ 𝟙)° := by rel_step [] (lamCompEst 𝟙 Q (lamSimpleEntire (le_of_eq (by rel_step [] rfl))))
     _ = 𝟙 ⊓ 𝟙 \ (Q ⊔ 𝟙)° := by rel_step [] rfl
     _ = 𝟙 ⊓ (Q ⊔ 𝟙)° := by rel_step [] (ldivId (Q ⊔ 𝟙)°)
 

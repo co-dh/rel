@@ -25,6 +25,7 @@ attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_co
   Core.Rel.dom_eq_id_of_id_le
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
 attribute [rel law] sup_comm inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
+attribute [rel law] le_of_eq le_trans GaloisConnection.le_u
   Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.Rel.rdiv_union
   Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
@@ -88,17 +89,26 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
 @[rel law] theorem lamIdMonic : Λ (𝟙 : A ⟶ A) ≫ (Λ 𝟙)° ≤ 𝟙 :=
   fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
 
-/-- Freyd.Alg.singletonMap_entire: `Λ(𝟙)` has a set at every point, the singleton `[a]`. -/
-@[rel law] theorem lamIdEntire : dom (Λ (𝟙 : A ⟶ A)) = 𝟙 := by
+/-- Freyd.Alg.singletonMap_entire, stronger form: `Λ(R)` of a simple `R` has a set at every point, `[]` or the
+    one image `[b]` (`Λ(𝟙)` is the case `R = 𝟙`). -/
+@[rel law] theorem lamSimpleEntire {R : A ⟶ B} (hs : R° ≫ R ≤ 𝟙) : dom (Λ R) = 𝟙 := by
   unfold dom
   refine Core.Rel.ext fun a a' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
   subst e
-  have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := A)) [a] [a] := by
-    rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, List.pairwise_singleton _ _⟩
-  obtain ⟨s, hs, -⟩ := hp
-  have hl : Λ (𝟙 : A ⟶ A) a s :=
-    ⟨[a], (Rel.Lang.lamDen_iff _ a [a]).2 ⟨List.pairwise_singleton _ _, fun b => by simp [eq_comm]⟩, hs⟩
-  exact ⟨s, hl, hl⟩
+  obtain ⟨ys, hy⟩ : ∃ ys, Rel.Lang.lamDen R a ys := by
+    by_cases h : ∃ b, R a b
+    · obtain ⟨b, hb⟩ := h
+      refine ⟨[b], (Rel.Lang.lamDen_iff R a [b]).2 ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
+      simp only [List.mem_singleton]
+      constructor <;> intro hc <;>
+        first | exact hc ▸ hb | exact hs b c ⟨a, hb, hc⟩ | exact (hs b c ⟨a, hb, hc⟩).symm
+    · refine ⟨[], (Rel.Lang.lamDen_iff R a []).2 ⟨List.Pairwise.nil, fun c => ?_⟩⟩
+      simp only [List.not_mem_nil, false_iff, iff_false]
+      exact fun hc => h ⟨c, hc⟩
+  have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := B)) ys ys := by
+    rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, ((Rel.Lang.lamDen_iff R a ys).1 hy).1⟩
+  obtain ⟨s, hs', -⟩ := hp
+  exact ⟨s, ⟨ys, hy, hs'⟩, ⟨ys, hy, hs'⟩⟩
 
 /-- Freyd.Alg.Λ_comp_eps: where `Λ(R)` has a set at every point, `Λ(R)∋ = R`. -/
 @[rel law] theorem lamEps (R : A ⟶ B) (h : dom (Λ R) = 𝟙) : Λ R ≫ (elems ≫ «∋») = R := by
