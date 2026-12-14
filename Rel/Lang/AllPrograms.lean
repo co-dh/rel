@@ -88,11 +88,11 @@ import Rel.Programs.Aop.A5_2
 import Rel.Programs.Aop.A5_3
 import Rel.Programs.Aop.A6_TreeTip
 import Rel.Programs.Aop.A7_7_TakeWhile
-import Rel.Programs.Aop.S2_10
 import Rel.Programs.Aop.S2_30
 import Rel.Programs.Cylinder
 import Rel.Programs.CylinderList
 import Rel.Programs.ListFix
+import Rel.Programs.ListFixCalc
 import Rel.Lang.TestFixFold
 import Rel.Lang.TestLPlus
 import Rel.Lang.TestSetOrder

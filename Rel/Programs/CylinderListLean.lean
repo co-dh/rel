@@ -3,7 +3,6 @@ import Rel.Lang.PreludeBridge
 import Rel.Programs.CylinderList
 import Rel.Programs.Aop.A5_2Lean
 import Rel.Programs.Aop.S2_30Lean
-import Rel.Programs.Aop.S2_10Lean
 import Rel.Programs.ListFixLean
 import Rel.Programs.Prelude.SourceLean
 
@@ -223,15 +222,12 @@ open _root_.Rel.Programs.prelude.asc renaming rel → asc
 open _root_.Rel.Programs.prelude.juncMono renaming rel → juncMono
 open _root_.Rel.Programs.prelude.inits renaming rel → inits
 open _root_.Rel.Programs.prelude.loop renaming rel → loop
-open _root_.Rel.Programs.aopS2_10.domInter renaming rel → domInter
-open _root_.Rel.Programs.aopS2_10.domCompLe renaming rel → domCompLe
 open _root_.Rel.Programs.prelude.nonEmpty renaming rel → nonEmpty
 open _root_.Rel.Programs.prelude.foldUP renaming rel → foldUP
 open _root_.Rel.Programs.prelude.subseq renaming rel → subseq
 open _root_.Rel.Programs.prelude.perm renaming rel → perm
 open _root_.Rel.Programs.prelude.ran renaming rel → ran
 open _root_.Rel.Programs.listFix.fold1Tau renaming rel → fold1Tau
-open _root_.Rel.Programs.aopS2_10.simpleComp renaming rel → simpleComp
 open _root_.Rel.Programs.cylinderList.cp renaming rel → cp
 open _root_.Rel.Programs.prelude.pComp renaming rel → pComp
 open _root_.Rel.Programs.prelude.pConv renaming rel → pConv
@@ -243,11 +239,11 @@ open _root_.Rel.Programs.listFix.up renaming rel → up
 open _root_.Rel.Programs.prelude.lamIdDom renaming rel → lamIdDom
 open _root_.Rel.Programs.listFix.prodCross renaming rel → prodCross
 open _root_.Rel.Programs.prelude.dom renaming rel → dom
+open _root_.Rel.Programs.prelude.last renaming rel → last
 open _root_.Rel.Programs.prelude.length renaming rel → length
-open _root_.Rel.Programs.cylinderList.collectEst renaming rel → collectEst
 open _root_.Rel.Programs.listFix.inlJunc renaming rel → inlJunc
+open _root_.Rel.Programs.cylinderList.collectEst renaming rel → collectEst
 open _root_.Rel.Programs.cylinderList.qFold renaming rel → qFold
-open _root_.Rel.Programs.aopS2_10.mapEntireLe renaming rel → mapEntireLe
 open _root_.Rel.Programs.prelude.«≠» renaming rel → «≠»
 open _root_.Rel.Programs.prelude.τ renaming rel → τ
 open _root_.Rel.Programs.aopS2_30.divCompAssoc renaming rel → divCompAssoc
@@ -262,11 +258,9 @@ open _root_.Rel.Programs.aopA5_2.pairOutl renaming rel → pairOutl
 open _root_.Rel.Programs.cylinderList.moves renaming rel → moves
 open _root_.Rel.Programs.cylinderList.zipF renaming rel → zipF
 open _root_.Rel.Programs.prelude.pMono renaming rel → pMono
-open _root_.Rel.Programs.aopS2_10.entireOfCompEntire renaming rel → entireOfCompEntire
 open _root_.Rel.Programs.listFix.fold1NonEmpty renaming rel → fold1NonEmpty
 open _root_.Rel.Programs.listFix.inrJunc renaming rel → inrJunc
 open _root_.Rel.Programs.prelude.«⇒» renaming rel → «⇒»
-open _root_.Rel.Programs.aopS2_10.recipInter renaming rel → recipInter
 open _root_.Rel.Programs.cylinderList.trans renaming rel → trans
 open _root_.Rel.Programs.listFix.headLax renaming rel → headLax
 open _root_.Rel.Programs.cylinderList.zipFLax renaming rel → zipFLax
@@ -313,8 +307,8 @@ open _root_.Rel.Programs.prelude.union renaming rel → union
 open _root_.Rel.Programs.prelude.leJoinR renaming rel → leJoinR
 open _root_.Rel.Programs.prelude.starLinear renaming rel → starLinear
 open _root_.Rel.Programs.cylinderList.row renaming rel → row
-open _root_.Rel.Programs.listFix.tauEst renaming rel → tauEst
 open _root_.Rel.Programs.prelude.cup renaming rel → cup
+open _root_.Rel.Programs.listFix.tauEst renaming rel → tauEst
 open _root_.Rel.Programs.aopS2_30.divInterEq renaming rel → divInterEq
 open _root_.Rel.Programs.prelude.lt renaming rel → lt
 open _root_.Rel.Programs.cylinderList.x renaming rel → x
@@ -332,8 +326,8 @@ open _root_.Rel.Programs.aopS2_30.divComp renaming rel → divComp
 open _root_.Rel.Programs.prelude.leAntisymm renaming rel → leAntisymm
 open _root_.Rel.Programs.prelude.domDef renaming rel → domDef
 open _root_.Rel.Programs.prelude.frac renaming rel → frac
-open _root_.Rel.Programs.listFix.juncComp renaming rel → juncComp
 open _root_.Rel.Programs.prelude.snoc renaming rel → snoc
+open _root_.Rel.Programs.listFix.juncComp renaming rel → juncComp
 open _root_.Rel.Programs.prelude.drop renaming rel → drop
 open _root_.Rel.Programs.prelude.fold1 renaming rel → fold1
 open _root_.Rel.Programs.prelude.setify renaming rel → setify
@@ -346,10 +340,8 @@ open _root_.Rel.Programs.aopS2_30.oneLeDivSelf renaming rel → oneLeDivSelf
 open _root_.Rel.Programs.cylinderList.gen renaming rel → gen
 open _root_.Rel.Programs.prelude.filter renaming rel → filter
 open _root_.Rel.Programs.cylinderList.w renaming rel → w
-open _root_.Rel.Programs.aopS2_10.recipMono renaming rel → recipMono
 open _root_.Rel.Programs.prelude.lamEps renaming rel → lamEps
 open _root_.Rel.Programs.cylinderList.transLax renaming rel → transLax
-open _root_.Rel.Programs.aopS2_10.entireComp renaming rel → entireComp
 open _root_.Rel.Programs.prelude.foldI renaming rel → foldI
 open _root_.Rel.Programs.listFix.upLax renaming rel → upLax
 open _root_.Rel.Programs.prelude.iasc renaming rel → iasc
@@ -366,7 +358,6 @@ open _root_.Rel.Programs.listFix.fold1Fmap renaming rel → fold1Fmap
 open _root_.Rel.Programs.prelude.starLePrefixed renaming rel → starLePrefixed
 open _root_.Rel.Programs.prelude.starFix renaming rel → starFix
 open _root_.Rel.Programs.prelude.pId renaming rel → pId
-open _root_.Rel.Programs.aopS2_10.eqOfLeEntireSimple renaming rel → eqOfLeEntireSimple
 open _root_.Rel.Programs.cylinderList.genFold renaming rel → genFold
 open _root_.Rel.Programs.cylinderList.y renaming rel → y
 open _root_.Rel.Programs.prelude.domComp renaming rel → domComp
@@ -377,9 +368,9 @@ open _root_.Rel.Programs.prelude.lamCompDom renaming rel → lamCompDom
 open _root_.Rel.Programs.listFix.fmapNonEmpty renaming rel → fmapNonEmpty
 open _root_.Rel.Programs.prelude.Ecomp renaming rel → Ecomp
 open _root_.Rel.Programs.listFix.consNat renaming rel → consNat
+open _root_.Rel.Programs.prelude.meetOfLe renaming rel → meetOfLe
 open _root_.Rel.Programs.aopS2_30.leftDivInter renaming rel → leftDivInter
 open _root_.Rel.Programs.aopA5_2.pairRecipPair renaming rel → pairRecipPair
-open _root_.Rel.Programs.prelude.meetOfLe renaming rel → meetOfLe
 open _root_.Rel.Programs.prelude.estMap renaming rel → estMap
 open _root_.Rel.Programs.prelude.memLaxConv renaming rel → memLaxConv
 open _root_.Rel.Programs.prelude.sum renaming rel → sum
@@ -395,12 +386,11 @@ open _root_.Rel.Programs.prelude.sort renaming rel → sort
 open _root_.Rel.Programs.prelude.P renaming rel → P
 open _root_.Rel.Programs.prelude.permConv renaming rel → permConv
 open _root_.Rel.Programs.prelude.lamSumProdDom renaming rel → lamSumProdDom
-open _root_.Rel.Programs.cylinderList hiding x moves N R «ℕ» genFold C zipF cost row c y K sumMapJunc transLax Q zipFLax collectEst zipFLax2 w qFold alpha713 paths cpTotal trans downDom gen cp
+open _root_.Rel.Programs.cylinderList hiding x moves N R genFold «ℕ» C zipF cost row c y K sumMapJunc transLax Q zipFLax collectEst zipFLax2 w qFold alpha713 paths cpTotal trans downDom gen cp
 open _root_.Rel.Programs.aopA5_2 hiding pairOutlLe pairRecipPair pairProdMap pairOutrLe prodMapOutlLe prodMapOutrLe pairOutr compPairLe mapCompPair recipPairPairLe pairOutl
 open _root_.Rel.Programs.aopS2_30 hiding divInterEq divComp divCompLe divSelfCompSelfGe leftDivDiv divSelfCompSelf leftDivCompLe divCompAssoc divSelfCompSelfLe divUnion leftDivInter oneLeDivSelf divSelfComp leftDivComp
-open _root_.Rel.Programs.aopS2_10 hiding eqOfLeEntireSimple recipInter domInter recipMono simpleComp mapEntireLe entireOfCompEntire entireComp domCompLe
 open _root_.Rel.Programs.listFix hiding concatFold headLax alConvAl prodCross Lid fold1NonEmpty up fmapFusion topNil tauEstPt typeFunctor forkLe inlJunc consNat F tauNat foldrNil Fcomp nonEmptyLaxF takeLastLax toListToNonEmpty dropLastLax foldFusion alBridge toNonEmptyToList catNat Lconv cata juncRecipJunc fold1Lax fold1Cons alAlConv fold1Fmap fold1UP foldrCons fold1Tau foldrFusion fmapNonEmpty juncComp al inrJunc zipLax2 catFork upLax «L⁺» down tauEst Lmono dropOneLax
-open _root_.Rel.Programs.prelude hiding all absorption pMap tails sum lamUnion cor domLeRecip «≥» ran domCompDom takewhile «⊕» starLinear le domLeId meetOfLe merge «⇒» cup snoc lamListMemDom fold1 juncMono τ meetLe loop suffix «>» idComm lamUnionDom «+» est flat starLePrefixed mid lamCompDom star pull concat Ecomp lamEps filter front drop memLax domDef P starFix take lamLax leAntisymm cat any ordered estUniv leJoinL subseq lamMemDom nonEmpty memLaxConv unenum positions pMono estMap inits thinL permConv dom lamIdDom perm foldrUP lt pEst frac nil entireOfIdLe meetComm lamSumProdDom union length pId sort domComp pComp foldUP foldI «∈» «≠» simple rank «1» setify compMono «prefix» Eunion leJoinR asc pConv iasc
+open _root_.Rel.Programs.prelude hiding all absorption pMap tails sum lamUnion cor domLeRecip «≥» ran domCompDom takewhile «⊕» starLinear le domLeId last meetOfLe merge «⇒» cup snoc lamListMemDom fold1 juncMono τ meetLe loop suffix «>» idComm lamUnionDom «+» est flat starLePrefixed mid lamCompDom star pull concat Ecomp lamEps filter front drop memLax domDef P starFix take lamLax leAntisymm cat any ordered estUniv leJoinL subseq lamMemDom nonEmpty memLaxConv unenum positions pMono estMap inits thinL permConv dom lamIdDom perm foldrUP lt pEst frac nil entireOfIdLe meetComm lamSumProdDom union length pId sort domComp pComp foldUP foldI «∈» «≠» simple rank «1» setify compMono «prefix» Eunion leJoinR asc pConv iasc
 
 theorem upDom' {X : Rel.Obj} :
     Eq (α := _root_.Rel X.arr.El X.arr.El) (Eq ⊓ Relation.Comp (β := X.arr.arr.El) (@Rel.Lang.lamDen X.arr X.arr (@Rel.Programs.listFixLean.up X)) (Relation.Comp (β := X.arr.set.El) (@Rel.Lang.elemsDen X.arr)° (Relation.Comp (β := X.arr.arr.El) (@Rel.Lang.elemsDen X.arr) (@Rel.Lang.lamDen X.arr X.arr (@Rel.Programs.listFixLean.up X))°))) Eq :=
