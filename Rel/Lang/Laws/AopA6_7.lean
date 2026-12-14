@@ -1,11 +1,11 @@
 import Rel.Programs.Prelude
 import Rel.Lang.PreludeStar
+import Rel.Programs.Prelude.SourceLean
 
-/-! # Closure laws of freyd §6.7 `AOP/A6_7.lean`, on the concrete core
+/-! # Closure laws of freyd §6.7 `AOP/A6_7.lean` that `Rel/Programs/Aop/A6_7.lean` cannot state point-free
 
-`star T = μX : 𝟙 ∪ T X` is `Core.Rel.mu`; the laws are about any `T`, then `Rel.Lang.Tm.<name>_den` reads each off
-`Tm.den`, where `star(R)` is the row `star` given `R` (`Tm.star_den`), so that `Rel/Programs/Aop/A6_7.lean` states
-it as `theorem <name> … by Rel.Lang.Tm.<name>_den`. -/
+`cstar T` is `T∗` (`Rel.Core.Rel.kstar_def`), unfolded to the `μ` these proofs induct on. `θ` is a `μ` of a Lean
+function, and `Λ(R∗)` needs a domain premise, so the rows stay here. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
@@ -38,40 +38,6 @@ theorem cstar_trans (T : _root_.Rel α α) : cstar T ≫ cstar T ≤ cstar T :=
 theorem cstar_comp_le (T : _root_.Rel α α) : cstar T ≫ T ≤ cstar T :=
   fun a b ⟨c, hs, hT⟩ =>
     (cstar_trans T) a b ⟨c, hs, (le_cstar T) c b hT⟩
-
-theorem preorder_prefixed {T X : _root_.Rel α α} (hr : 𝟙 α ≤ X) (ht : X ≫ X ≤ X) (hT : T ≤ X) :
-    𝟙 α ⊔ T ≫ X ≤ X :=
-  fun a b h => by
-    rcases h with e | ⟨c, h1, h2⟩
-    · exact hr a b e
-    · exact ht a b ⟨c, hT a c h1, h2⟩
-
-theorem cstar_le_of_preorder {T X : _root_.Rel α α} (hr : 𝟙 α ≤ X) (ht : X ≫ X ≤ X) (hT : T ≤ X) : cstar T ≤ X :=
-  mu_le (preorder_prefixed hr ht hT)
-
-theorem cstar_simulation {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ≤ C ≫ B) :
-    B ≫ cstar A ≤ cstar C ≫ B :=
-  fun a b ⟨c, hB, hs⟩ => by
-    refine hs (fun c b => ∀ a, B a c → (cstar C ≫ B) a b) (fun c b h' a hB => ?_) a hB
-    · rcases h' with rfl | ⟨d, hA, hd⟩
-      · exact ⟨a, (id_le_cstar C) a a rfl, hB⟩
-      · obtain ⟨e, hC, hBe⟩ := h a d ⟨c, hB, hA⟩
-        obtain ⟨f, hs, hBf⟩ := hd e hBe
-        exact ⟨f, (comp_cstar_le C) a f ⟨e, hC, hs⟩, hBf⟩
-
-theorem cstar_simulation_step {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ≤ C ≫ B) :
-    (cstar C ≫ B) ≫ A ≤ cstar C ≫ B :=
-  fun a x ⟨d, ⟨c, hs, hB⟩, hA⟩ =>
-    let ⟨e, hC, hBe⟩ := h c x ⟨d, hB, hA⟩
-    ⟨e, (cstar_comp_le C) a e ⟨c, hs, hC⟩, hBe⟩
-
-theorem comp_star_body_le {A : _root_.Rel β β} {B : _root_.Rel α β} {C : _root_.Rel α α} (h : B ≫ A ≤ C ≫ B)
-    (Z : _root_.Rel β β) : B ≫ (𝟙 β ⊔ A ≫ Z) ≤ B ⊔ C ≫ (B ≫ Z) :=
-  fun a b ⟨c, hB, h'⟩ => by
-    rcases h' with rfl | ⟨d, hA, hZ⟩
-    · exact Or.inl hB
-    · obtain ⟨e, hC, hBe⟩ := h a d ⟨c, hB, hA⟩
-      exact Or.inr ⟨e, hC, d, hBe, hZ⟩
 
 /-- `μX : S ∪ X T = S T*`: the linear recursion with the closure on the right. -/
 theorem mu_comp_cstar (T : _root_.Rel α α) (S : _root_.Rel β α) :
@@ -106,11 +72,19 @@ theorem theta_zero_right (T : _root_.Rel α α) (P : _root_.Rel β α) :
 
 end Core
 
-theorem Tm.star_den {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) (ρ : Val) :
-    Tm.argDen ρ (Tm.prim (rowOf "star") : Tm A A) [⟨A, A, T⟩] = cstar T := by
-  simp only [Tm.argDen, Prim.den_star]
-
-/-- `star(R)` as a term. -/
-abbrev Tm.star {A : Obj} (R : Tm A A) : Tm A A := Tm.arg (Tm.prim (rowOf "star") : Tm A A) R
+open Rel.Programs Rel.Programs.prelude in
+/-- freyd `Λ_star` (06-recursive.typ:540): `Λ` is partial (a set must be a finite sorted list), so the sets of `R R∗`
+    are assumed to exist, as freyd's power allegory has `Λ` total. -/
+theorem lam_star {A : Obj} (R : _root_.Rel A.El A.El)
+    (h : preludeLean.dom (lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ elemsDen°) = 𝟙 A.El) :
+    lamDen (prelude.star.rel (𝟙 A.El) R) ≫ elemsDen° =
+      Core.Rel.rpair (lamDen (𝟙 A.El) ≫ elemsDen°)
+        (lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ elemsDen°) ≫ prelude.cup.rel (X0 := A) := by
+  have hf : 𝟙 A.El ⊔ R ≫ prelude.star.rel (𝟙 A.El) R = prelude.star.rel (𝟙 A.El) R := by
+    simpa only [rel_den, rel_hom] using preludeLean.starFix R
+  conv_lhs => rw [← hf]
+  simpa only [rel_den, rel_hom] using preludeLean.lamUnion _ _ ((_root_.Rel.Lang.dom_pair _).symm.trans
+    ((Rel.Lang.lamSet_dom _).2 fun a => ⟨[a], fun c (e : a = c) => e ▸ List.mem_singleton_self a⟩))
+    ((_root_.Rel.Lang.dom_pair _).symm.trans h)
 
 end Rel.Lang

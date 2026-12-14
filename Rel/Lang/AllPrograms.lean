@@ -83,7 +83,6 @@ import Rel.Lang.Test.FoldBase
 import Rel.Lang.Test.TakeDrop
 import Rel.Programs.AllBy
 import Rel.Programs.AnyPull
-import Rel.Programs.Aop.A10_2_Detab
 import Rel.Programs.Aop.A2_6
 import Rel.Programs.Aop.A4_6
 import Rel.Programs.Aop.A5_2
@@ -95,7 +94,6 @@ import Rel.Programs.Aop.A5_6_ListCombinators
 import Rel.Programs.Aop.A5_7
 import Rel.Programs.Aop.A6_3
 import Rel.Programs.Aop.A6_TreeTip
-import Rel.Programs.Aop.A6_7
 import Rel.Programs.Aop.A7_7_TakeWhile
 import Rel.Programs.Aop.S2_10
 import Rel.Programs.Aop.S2_30

@@ -31,9 +31,18 @@ attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`
 attribute [rel law] Rel.Lang.listRelator
+-- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
+attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
+  mul_kstar_le_self
 
 namespace Rel.Prog
 variable {A B : Obj}
+
+open scoped Computability in
+/-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : D ⟶ A`: Mathlib's `mul_kstar_le_self`, which needs `S` an endo-relation. -/
+@[rel law] theorem compKstarLe {D : Obj} {R : A ⟶ A} {S : D ⟶ A} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
+  fun w _ ⟨_, s, r⟩ => r (fun a b => ∀ w, S w a → S w b)
+    (fun a _ hab w sw => hab.elim (· ▸ sw) fun ⟨d, rd, hd⟩ => hd w (h w d ⟨a, sw, rd⟩)) w s
 
 /-- The body `X ↦ S ∪ R X` of a linear recursion is monotone, so `Core.Rel.mu_fix` applies to it. -/
 @[rel law] theorem linBodyMono (R : A ⟶ A) (S : A ⟶ B) : Monotone fun X : A ⟶ B => S ⊔ R ≫ X :=
