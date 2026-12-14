@@ -113,13 +113,11 @@ import Rel.Programs.Aop.A7_7_Filter
 import Rel.Programs.Aop.A7_7_MSS
 import Rel.Programs.Aop.A7_7_TakeWhile
 import Rel.Programs.Aop.A8_1
-import Rel.Programs.Aop.A8_3
 import Rel.Programs.Aop.A8_4_Knapsack
 import Rel.Programs.Aop.A9_1
 import Rel.Programs.Aop.A9_2_Edit
 import Rel.Programs.Aop.S2_10
 import Rel.Programs.Aop.S2_30
-import Rel.Programs.Aop.S2_40
 import Rel.Programs.Cylinder
 import Rel.Programs.CylinderList
 import Rel.Programs.ListFix

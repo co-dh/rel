@@ -42,6 +42,40 @@ variable {A B : Obj}
 @[rel law] theorem divMap {C : Obj} {f : A ⟶ B} {X : C ⟶ B} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : X / f = X ≫ f° :=
   (Core.Rel.galois_rdiv f).u_unique (Core.Rel.galois_comp_map (idLeOfEntire hf) hs) fun _ => rfl
 
+/-- Freyd.Alg.leftDiv_div (00-laws.typ:107): `S \ (X / W) = (S \ X) / W`, the two divisions commute. -/
+@[rel law] theorem ldivRdiv {C D : Obj} (S : A ⟶ B) (X : A ⟶ C) (W : D ⟶ C) :
+    Core.Rel.ldiv S (Core.Rel.rdiv X W) = Core.Rel.rdiv (Core.Rel.ldiv S X) W :=
+  Core.Rel.ext fun _ _ => by
+    simp only [Core.Rel.ldiv_apply, Core.Rel.rdiv_apply]
+    exact ⟨fun h c hc a ha => h a ha c hc, fun h a ha c hc => h c hc a ha⟩
+
+/-! ### The power allegory (Freyd §2.4): `Λ(R)` the set of the images of `R`, `elems ∋` membership -/
+
+/-- Freyd.Alg.Λ_is_map' (00-laws.typ:375), its simple half: one set per point. The entire half `dom(Λ(R)) = 𝟙`
+    holds only for a finite flat target, so a law that needs it takes it as a premise. -/
+@[rel law] theorem lamSimple (R : A ⟶ B) : (Λ R)° ≫ Λ R ≤ 𝟙 :=
+  fun s t ⟨a, h1, h2⟩ => Rel.Lang.set_ext.2 fun b =>
+    ((Rel.Lang.lamSet_iff R a s).1 h1 b).trans ((Rel.Lang.lamSet_iff R a t).1 h2 b).symm
+
+/-- Freyd.Alg.singletonMap_monic (00-laws.typ:385): `Λ(𝟙) Λ(𝟙)° ⊑ 𝟙`. -/
+@[rel law] theorem lamIdMonic : Λ (𝟙 : A ⟶ A) ≫ (Λ 𝟙)° ≤ 𝟙 :=
+  fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
+
+/-- Freyd.Alg.Λ_of_map (00-laws.typ:400): `Λ(f) = f Λ(𝟙)` for a map `f`. -/
+@[rel law] theorem lamOfMap (f : A ⟶ B) (hd : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : Λ f = f ≫ Λ 𝟙 :=
+  Core.Rel.ext fun a s => by
+    obtain ⟨b, hb, -⟩ : (f ≫ f°) a a := (show dom f a a by rw [hd]).2
+    have one (c) (hc : f a c) : c = b := hs _ _ ⟨a, hc, hb⟩
+    simp only [Λ]
+    rw [Rel.Lang.lamSet_iff]
+    constructor
+    · intro h
+      exact ⟨b, hb, (Rel.Lang.lamSet_iff _ b s).2 fun c => ⟨fun hc => (one c ((h c).1 hc)).symm, fun e => (h c).2 (e ▸ hb)⟩⟩
+    · rintro ⟨b', hb', ht⟩ c
+      obtain rfl := one b' hb'
+      have ht' := (Rel.Lang.lamSet_iff _ _ s).1 ht c
+      exact ⟨fun hc => ht'.1 hc ▸ hb', fun hc => ht'.2 (one c hc).symm⟩
+
 -- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` and a body read `powerRelator.map`
 attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
   Core.Relator.map_comp Core.Relator.map_recip
@@ -324,12 +358,4 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
     rcases h with hR | rfl
     · exact hall c (And.intro hR rfl) hR rfl
     · exact hne rfl
-
-/-- Freyd.Alg.leftDiv_div (00-laws.typ:107): `S \ (X / W) = (S \ X) / W`, the two divisions commute. -/
-@[rel law] theorem ldivRdiv {C D : Obj} (S : A ⟶ B) (X : A ⟶ C) (W : D ⟶ C) :
-    Core.Rel.ldiv S (Core.Rel.rdiv X W) = Core.Rel.rdiv (Core.Rel.ldiv S X) W :=
-  Core.Rel.ext fun _ _ => by
-    simp only [Core.Rel.ldiv_apply, Core.Rel.rdiv_apply]
-    exact ⟨fun h c hc a ha => h a ha c hc, fun h a ha c hc => h c hc a ha⟩
-
 end Rel.Prog

@@ -1,38 +1,48 @@
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.AopA8_3
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Programs
+rel_module
 
-open scoped Rel.Core.Rel
+/-! # Laws of freyd §8.3 (`AOP/A8_3.lean`) as Lean declarations -/
 
-open Rel.Programs.prelude in
-rel_program aopA8_3 where
-    theorem sortCompMinLLe(C : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙 then Λ(∋)° C Λ(∋) elems est(Q) ⊑ elems est(Q) by Rel.Lang.Tm.sortCompMinLLe_den
-    theorem sortCompThinLLe(X : B ⟶ P(A),C : [A] ⟶ [A], S : [A] ⟶ [A], Q : A ⟶ A) if C ⊑ 𝟙, C S ⊑ S C then X Λ(∋)° C ((Λ(∋) ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)°) ∩ S) ⊑ X ((∋° \ ∋°)° ∩ (∋° \ (Q° ∋°))) Λ(∋)° C by Rel.Lang.Tm.sortCompThinLLe_den
-    -- `Λ(∋) : [A] ⟶ P(A)` is the list-level `Λ(∋)` then `elems°`; `E` any (`elems est(Q)` fused), `T` any (`thin(Q)`)
-    lean theorem sortCompMinLLe' {A : Obj} (C : _root_.Rel (List A.El) (List A.El)) (E : _root_.Rel (List A.El) A.El)
-        (hC : C ≤ 𝟙 _) :
-        (Rel.Lang.lamDen (A := A.arr) (B := A) Rel.Lang.memDen ≫ (Rel.Lang.elemsDen (B := A))°)° ≫ C ≫
-            Rel.Lang.lamDen (A := A.arr) (B := A) Rel.Lang.memDen ≫ E ≤ Rel.Lang.elemsDen (B := A) ≫ E := by
-      rintro s b ⟨xs, ⟨g, hL, rfl⟩, ys, hc, zs, hL', hE⟩
-      obtain rfl : xs = ys := hC xs ys hc
-      obtain rfl := Rel.Lang.lamDen_unique _ hL hL'
-      exact ⟨_, rfl, hE⟩
-    lean theorem sortCompThinLLe' {B A : Obj} (X : _root_.Rel B.El (Obj.set A).El) (C S : _root_.Rel (List A.El) (List A.El))
-        (T : _root_.Rel (Obj.set A).El (Obj.set A).El) (hC : C ≤ 𝟙 _) (hCS : C ≫ S ≤ S ≫ C) :
-        X ≫ (Rel.Lang.lamDen (A := A.arr) (B := A) Rel.Lang.memDen ≫ (Rel.Lang.elemsDen (B := A))°)° ≫ C ≫
-            (((Rel.Lang.lamDen (A := A.arr) (B := A) Rel.Lang.memDen ≫ (Rel.Lang.elemsDen (B := A))°) ≫ T ≫
-              (Rel.Lang.lamDen (A := A.arr) (B := A) Rel.Lang.memDen ≫ (Rel.Lang.elemsDen (B := A))°)°) ⊓ S) ≤
-          X ≫ T ≫ (Rel.Lang.lamDen (A := A.arr) (B := A) Rel.Lang.memDen ≫ (Rel.Lang.elemsDen (B := A))°)° ≫ C := by
-      rintro x z ⟨w0, hx, v, ⟨g, hL, rfl⟩, w, hc, ⟨t', ⟨g', hL', rfl⟩, t, hT, g'', hL'', rfl⟩, hS⟩
-      obtain rfl : v = w := hC v w hc
-      obtain rfl : w0 = t' := Subtype.ext (Rel.Lang.lamDen_unique _ hL hL')
-      obtain ⟨z', hSz, hCz⟩ := hCS v z ⟨v, hc, hS⟩
-      obtain rfl : z' = z := hC z' z hCz
-      exact ⟨w0, hx, t, hT, z', ⟨_, hL'', rfl⟩, hCz⟩
+open Rel Rel.Prog Rel.Prelude
+
+namespace Rel.Programs.Aop
+
+variable {A B : Obj}
+
+/-- Freyd.Alg.RelSet.sort_comp_minL_le (08-thinning.typ): `Λ(∋)° C Λ(∋) elems est(Q) ⊑ elems est(Q)`, `C` coreflexive
+    (`ordered(≼)`): the list read back from its set is the list itself. -/
+theorem sortCompMinLLe (C : A.L ⟶ A.L) (Q : A ⟶ A) (hC : C ≤ 𝟙) :
+    (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ elems ≫ est Q :=
+  calc (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ (Λ ∋)° ≫ (𝟙 ≫ (Λ ∋ ≫ (elems ≫ est Q))) :=
+        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono hC le_rfl)
+    _ = ((Λ ∋)° ≫ Λ ∋) ≫ (elems ≫ est Q) := by rel_step [] rfl
+    _ ≤ 𝟙 ≫ (elems ≫ est Q) := Core.Rel.comp_mono (lamSimple ∋) le_rfl
+    _ = elems ≫ est Q := by rel_step [] rfl
+
+/-- Freyd.Alg.RelSet.sort_comp_thinL_le (08-thinning.typ): `X Λ(∋)° C ((Λ(∋) T Λ(∋)°) ∩ S) ⊑ X T Λ(∋)° C`, `C`
+    coreflexive (`ordered(≼)`), `C S ⊑ S C` (`subseq`); stated for any `T`, freyd's `thin(Q)` one instance. -/
+theorem sortCompThinLLe (X : B ⟶ A.P) (C S : A.L ⟶ A.L) (T : A.P ⟶ A.P) (hC : C ≤ 𝟙) (hCS : C ≫ S ≤ S ≫ C) :
+    X ≫ ((Λ ∋)° ≫ (C ≫ ((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ⊓ S))) ≤ X ≫ (T ≫ ((Λ ∋)° ≫ C)) :=
+  calc X ≫ ((Λ ∋)° ≫ (C ≫ ((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ⊓ S))) ≤ X ≫ ((Λ ∋)° ≫ ((C ≫ S) ⊓ (C ≫ (Λ ∋ ≫ (T ≫ (Λ ∋)°))))) :=
+        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl
+          (le_inf (Core.Rel.comp_mono le_rfl inf_le_right) (Core.Rel.comp_mono le_rfl inf_le_left)))
+    _ ≤ X ≫ ((Λ ∋)° ≫ ((S ≫ C) ⊓ (𝟙 ≫ (Λ ∋ ≫ (T ≫ (Λ ∋)°))))) :=
+        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (inf_le_inf hCS (Core.Rel.comp_mono hC le_rfl)))
+    _ = X ≫ ((Λ ∋)° ≫ ((S ≫ C) ⊓ (Λ ∋ ≫ (T ≫ (Λ ∋)°)))) := by rel_step [] rfl
+    _ ≤ X ≫ ((Λ ∋)° ≫ ((S ⊓ ((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ≫ C°)) ≫ C)) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.modular _ _ _))
+    _ ≤ X ≫ ((Λ ∋)° ≫ (((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ≫ C°) ≫ C)) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono inf_le_right le_rfl))
+    _ ≤ X ≫ ((Λ ∋)° ≫ (((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ≫ 𝟙°) ≫ C)) :=
+        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (Core.Rel.comp_mono le_rfl (Core.Rel.recip_mono hC)) le_rfl))
+    _ = X ≫ (((Λ ∋)° ≫ Λ ∋) ≫ (T ≫ ((Λ ∋)° ≫ C))) := by rel_step [] rfl
+    _ ≤ X ≫ (𝟙 ≫ (T ≫ ((Λ ∋)° ≫ C))) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (lamSimple ∋) le_rfl)
+    _ = X ≫ (T ≫ ((Λ ∋)° ≫ C)) := by rel_step [] rfl
 
 -- Forms: `sort(≼) = Λ(∋)° ordered(≼)` (`setify` is `Λ(∋) : [A] ⟶ P(A)`), `min(Q) = elems est(Q)`. The prelude has no
--- `ordered`, `subseq`, `minL`, `thinL`: the two ported rows state the stronger form, `ordered(≼)` any coreflexive `C`,
+-- `ordered`, `subseq`, `minL`, `thinL`: the two rows state the stronger form, `ordered(≼)` any coreflexive `C`,
 -- `subseq` any `S` with `C S ⊑ S C` (freyd's `ordered_comp_subseq_le`), `thin(Q)` inline after `X : β ⟶ P(α)` (A8_1).
 -- not ported: bumpFold_eq_singleton_minL (08-thinning.typ:477): `∀`/`∃` over elements, no relation equation
 -- not ported: bumpRel_wrap, bumpRel_cons (08-thinning.typ:440): `bump(Q)` is defined by `match` on the host list; stating it means defining `bump` as a fold of cases, and these two are its defining equations
@@ -42,4 +52,5 @@ rel_program aopA8_3 where
 -- not ported: merge_top, prodMap_sort_comp_merge_le (08-thinning.typ:858,488): `merge(≼)` is an inductive host relation on pairs of lists, a recursion on two arguments that a plain fold `⦇e,S⦈` does not state; `P×P` needs `powerRel`
 -- not ported: Fmap_sort_comp_cpL_le (ListRel and Poly), Fmap_sort_comp_cpL_list_filter_le, sortedAlg_fusion, thinningList (08-thinning.typ:490,492,127,608,574): `cpL` over a polynomial relator `F` (relator-indexed family), `Alg F`, `InitialAlgebra`; rel has no relator parameter
 
-end Rel.Programs
+
+end Rel.Programs.Aop
