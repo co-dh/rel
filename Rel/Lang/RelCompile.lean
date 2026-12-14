@@ -424,11 +424,13 @@ initialize gapsWarned : SimplePersistentEnvExtension Name (List Name) ←
 
 /-- `c.den : ∀ ρ, Tm.den ρ t = c p₁ … pₙ` for each relation definition `c` of `own` the program `n` compiled, `t` its
     run term (the left side of `n.c.den`), `pᵢ = ρ kᵢ Aᵢ Bᵢ` the slots of `ρ` its parameters are read at (the arguments
-    of `n.c.rel`), over the object variables `n.c.den` binds, under `ρ k X X = 𝟙` for each universe slot `k` it reads; so that with GenSound's `run = Tm.den t` the run computes
+    of `n.c.rel`), over the object variables `n.c.den` binds, under `ρ k X X = 𝟙` for each universe slot `k` it reads
+    and `ρ k A B = y` for each slot of a run-time name `y` (an input, the dictionary, an output's definition) it
+    reads, as `io` (`Io.defn`) orders them; so that with GenSound's `run = Tm.den t` the run computes
     `c` itself. Proved in source order by `simp only [rel_den, rel_hom]` unfolding `Tm.den`, `c` and the Rel definitions
     it reaches, and citing each earlier `c'.den` it reaches before `Tm.den` unfolds it. The definitions with no `den`,
     each with the reason. -/
-def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (Name × String)) := do
+def proveDens (n : Name) (own : List Name) (prog : Program) (io : List Expand.Io) : TermElabM (List (Name × String)) := do
   let some den ← getSimpExtension? `rel_den | throwError "#rel_compile: the simp set `rel_den` is not declared"
   let some hom ← getSimpExtension? `rel_hom | throwError "#rel_compile: the simp set `rel_hom` is not declared"
   let some denP ← Simp.getSimprocExtension? `rel_den | throwError "#rel_compile: no simprocs of `rel_den`"
@@ -473,6 +475,21 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
       let isUni (s : Lean.Expr) := (s.getAppArgs[0]?.bind (·.nat?)).any (· < nObj)
       let slots := reads.filter (!isUni ·)
       let unis := (reads.filter isUni).toList.eraseDups
+      -- a definition reading run-time names takes them as its slots after the universes, in `Io.defn`'s order
+      -- (`Expand`, which refuses one that also takes parameters): `d.den` holds under `ρ k A B = y` for each
+      let ys := (io.findSome? fun | .defn _ c' ys => if c' == gc then some ys else none | _ => none).getD []
+      let mut ins : Array Lean.Expr := #[]
+      if !ys.isEmpty then
+        unless ps.isEmpty do return .error s!"it takes {ps.size} parameters and reads the run-time names {ys}"
+        for s in slots.toList.eraseDups do
+          let some y := (s.getAppArgs[0]?.bind (·.nat?)).bind (ys[· - nObj]?)
+            | return .error s!"its run term reads {← ppExpr s}, no slot of its run-time names {ys}"
+          let some yc := own.find? (short · == y) | return .error s!"its slot {← ppExpr s} is `{y}`, not declared here"
+          let v := mkConst yc
+          unless ← isDefEq (← inferType s) (← inferType v) do
+            return .error s!"its slot {← ppExpr s} is `{yc}` : {← ppExpr (← inferType v)}, of another type"
+          ins := ins.push (← mkEq s v)
+      let slots := if ys.isEmpty then slots else #[]
       unless ps.size == slots.size do
         return .error s!"its run term reads {slots.size} parameter slots of ρ {← slots.mapM (ppExpr ·)}, where it takes {ps.size} parameters"
       for (p, s) in ps.zip slots do
@@ -500,7 +517,7 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
       let hyps ← unis.mapM fun (s : Lean.Expr) => do
         let X := s.getAppArgs[1]?.getD s
         mkEq s (← idDen X)
-      withLocalDeclsDND (hyps.map (`h, ·)).toArray fun hs => do
+      withLocalDeclsDND ((hyps.toArray ++ ins).map (`h, ·)) fun hs => do
       let mut th := th
       for h in hs do th ← th.add (.fvar h.fvarId!) #[] h
       let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
@@ -511,13 +528,18 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
       | .error e => return .error e
       | .ok (s, _) =>
         -- name what the run term's side keeps that the definition's does not, not the whole residue, which is long
+        let pf ← s.getProof
         unless s.expr.isTrue do
           let some (_, l, r) := s.expr.eq? | return .error s!"simp leaves {← ppExpr s.expr}"
+          -- `simp only [eq_self]` leaves `x = x` for `x : P ⟶ T` (`T := schema% …`) typed at the run term's objects;
+          -- the kernel checks the `rfl`
+          if l == r then
+            return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkEqMPR pf (← mkEqRefl l)))
           let extra := l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList
           if extra.isEmpty then
             return .error s!"simp leaves both sides with the same constants, arranged differently"
           return .error s!"simp leaves the run term's side with {extra}"
-        return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkOfEqTrue (← s.getProof)))
+        return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkOfEqTrue pf))
     match r with
     | .error why => gaps := fail why
     | .ok (ty, v) =>
@@ -564,15 +586,15 @@ syntax (name := relCompile) "#rel_compile " ident : command
     let tried := keep.filter fun k => !defs.any (·.1 == short k) || near.contains (short k)
     let s ← get
     let errs ← try
-        Embed.define stx (mkIdent (stx[1].getId ++ `try)) (← liftTermElabM (program (tried ++ [c]) known)) [] (more := opened) (scope := scope)
+        discard <| Embed.define stx (mkIdent (stx[1].getId ++ `try)) (← liftTermElabM (program (tried ++ [c]) known)) [] (more := opened) (scope := scope)
         (((← get).messages.toList.drop s.messages.toList.length).filter (·.severity == .error)).mapM (·.data.toString)
       catch e => pure [← e.toMessageData.toString]
     set s
     if errs.isEmpty then keep := keep ++ [c]; defs := defs ++ [(n, ns)]
     else logErrorAt (← declRef c) m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
   let prog ← liftTermElabM (program keep known)
-  Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
-  for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
+  let io ← Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
+  for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog io) do
     unless (gapsWarned.getState (← getEnv)).contains c do
       logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
       modifyEnv (gapsWarned.addEntry · c)
