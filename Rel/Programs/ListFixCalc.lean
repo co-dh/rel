@@ -20,9 +20,10 @@ Fold on non-empty lists (`Rel/Lang/Laws/Prog.lean`, section "Fold on non-empty l
 `lplusId'` `lplusComp'` `lplusMono'` `lplusConv'`), `nonEmptyLaxF` is `foldLax`; `alSplit'` `upPremise'` were steps
 of the old `foldUP'` proof, now inside `Prog.foldUP`; `alId'` is `rfl`; `juncComp` `inlJunc` `inrJunc` `juncRecipJunc`
 are `Core.Rel.junc_comp` `inl_junc` `inr_junc` `junc_recip`; `prodComp'` `prodCrossR'` are
-`Core.BiRelator.prod.map_comp`; `pairProdMap` is `Rel.Programs.Aop.pairProdMap`. The other rows (`foldrNil`,
-`topNil`, `foldrFusion`, `foldFusion`, `fmapFusion`, `tauEst`, `nilF'`, `catStep'`, `concatNat'`) stay in
-`Rel/Programs/ListFix.lean` while `Cylinder` and `CylinderList` cite them. -/
+`Core.BiRelator.prod.map_comp`; `pairProdMap` is `Rel.Programs.Aop.pairProdMap`. `foldrNil`, `topNil`, `foldrFusion`, `foldFusion`, `fmapFusion`,
+`tauEstPt` are Prog laws of the same name (fold and list sections), `nilF'` is `nilNat`, `concatNat'` is `concatNat`;
+`tauEst` is `Core.MonoRelator.map_mono` of `tauEstPt` then `listRelator.map_comp` twice, and `catStep'` is `catNat`
+then `Core.BiRelator.prod.map_comp`, both left as calc steps (a law combining two others is not stated). -/
 
 open Rel Rel.Prog Rel.Prelude
 
