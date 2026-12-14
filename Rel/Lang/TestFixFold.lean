@@ -1,75 +1,25 @@
-import Rel.Programs.Prelude
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
 
-/-! FIXF-6g: the elaboration of `⦇h⦈` on a `fix F` and of `α`. A fold whose left factor ends at `fix F` is
-    `hylo(α°, h)`, `h : F(B) ⟶ B`; on any other source it stays the array's fold; `α` is the array's `[nil, cons]`
-    until its target is a `fix F`. Terms are elaborated directly: no program names a `fix` object before FIXF-8. -/
+/-! LF-6b: the fold's direction, checked by value: with the step `π₂`, the right fold `⦇e, f⦈ʳ` (`f` on `(x, acc)`)
+    keeps the seed, the left fold `⦇e, f⦈` (`f` on `(acc, x)`) the last member. Not ported from the old file: its
+    `run_meta` checks of the text elaborator (`elabE`, `fixSource`) and `fixFoldSugar`'s `⦇e, S⦈ = ⦇[e, S]⦈`,
+    which test the text front end; a Lean fold has one notation per direction. -/
+
+rel_module
 
 namespace Rel.Lang.TestFixFold
+open Rel Rel.Prog
 
-/-- `μ(1 + X)`, the natural numbers, as the elaborator holds it. -/
-def F : PF OTy true := .sum (.const (.base "1")) (.X 0) rfl
+abbrev Num : Obj := Obj.long
+abbrev K : Obj := Obj.one
+def x : K ⟶ Num.L := {((), [1, 2, 3])}
+def sR : K ⟶ Num := x ≫ ⦇{((), 0)}, π₂⦈ʳ
+def sL : K ⟶ Num := x ≫ ⦇{((), 0)}, π₂⦈
 
-/-- `x ⦇h⦈` elaborates to `x ≫ hylo(α°, h)`, `α` at `fix F`, the objects `fix F ⟶ N`. -/
-def isFixFold : Arg → Bool
-  | .rel (.comp _ (.hylo _ _ (.comp (.comp (.conv (.alpha (.fix G) none)) _) (.zero ..)) a b)) s t =>
-    G.beq F && a == .fix F && b == .base "N" && s == .fix F && t == .base "N"
-  | _ => false
+#rel_compile prog
 
-run_meta do
-  let a : OTy := .fix F
-  let s : OTy := .sum (.base "1") (.base "N")
-  let env : Env := { params := [("x", .rel (.id a) a a), ("h", .rel (.zero s (.base "N")) s (.base "N"))] }
-  let r ← ((elabE env none (.comp (.name {} "x") (.fold {} false (.name {} "h")))).run {}).run
-  match r with
-  | .ok (r, _) => unless isFixFold r do throwError "⦇h⦈ on fix F is not hylo(α°, h)"
-  | .error e => throwError "⦇h⦈ on fix F: {e.msg}"
-
--- the fold of an array source is not read as `fix F`'s: `fixSource` finds no `F`, so `elabE` takes its array path
-run_meta do
-  let arr : OTy := .arr (.base "N")
-  let r ← ((fixSource none (.rel (.id arr) arr arr)).run {}).run
-  match r with
-  | .ok (none, _) => pure ()
-  | _ => throwError "an array source is read as a fix F"
-
--- `α` with no explicit objects defaults to the array's: `1 + B×[B] ⟶ [B]`, its `Pre` the `[nil, cons]` of the list
-run_meta do
-  let r ← ((elabE {} none (.op {} .alpha [] [])).run {}).run
-  match r with
-  | .ok (.rel (.alpha _ (some _)) s t, _) =>
-    let mc ← Lean.getMCtx
-    match zonk mc s, zonk mc t with
-    | .sum _ (.prod b (.arr b')), .arr b'' => unless b == b' && b == b'' do throwError "α's element objects differ"
-    | s, t => throwError "α is not 1 + B×[B] ⟶ [B]: {s} ⟶ {t}"
-  | .ok _ => throwError "α elaborated to something but the array's [nil, cons] under Pre.alpha"
-  | .error e => throwError "α: {e.msg}"
-
--- LF-6b: the declared view fixes the direction: the step π₂ (the accumulator) keeps the seed under cons, the last element under snoc
-open Rel.Programs.prelude in
-rel_program fixFoldDir where
-    obj N = 0…9
-    obj K = {a}
-    obj L(A, X) = 1 + (A×X)
-    obj R(A, X) = 1 + (X×A)
-    x : K ⟶ [N] ≜ {(a,1 2 3)}
-    sR : μ(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
-    sL : μ(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
-    test x sR = {(a,0)}
-    test x sL = {(a,3)}
-
--- LISTFIX-SUGAR: `⦇e, S⦈` is `⦇[e, S]⦈` (and `ʳ`), the same node
-open Rel.Programs.prelude in
-rel_program fixFoldSugar where
-    obj N = 0…9
-    obj K = {a}
-    obj L(A, X) = 1 + (A×X)
-    obj R(A, X) = 1 + (X×A)
-    x : K ⟶ [N] ≜ {(a,1 2 3)}
-    sR : μ(L(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
-    sR' : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
-    sL : μ(R(N)) ⟶ N ≜ ⦇[{(∗,0)}, π₂]⦈
-    sL' : μ(R(N)) ⟶ N ≜ ⦇{(∗,0)}, π₂⦈
-    test x sR = x sR'
-    test x sL = x sL'
+#guard reprStr (prog.sR.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (0 : Int))])
+#guard reprStr (prog.sL.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (3 : Int))])
 
 end Rel.Lang.TestFixFold
