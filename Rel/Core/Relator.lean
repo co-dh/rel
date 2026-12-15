@@ -144,6 +144,12 @@ theorem recip_conj_le_of_pres {O : Type u} {El : O → Type} (F : Relator El) {�
     _ ≤ R° ≫ @Eq (El β) := Rel.comp_mono le_rfl hs
     _ = R° := Relation.comp_eq
 
+/-- A **natural transformation** `n : F → G` between relators (B&dM 2.7, strict): a component `n X` per object, natural
+    in every relation, `F(S) n = n G(S)`; one structure, so a natural transformation is passed whole, never as `n`, `hn`. -/
+structure NatTrans {O : Type u} {El : O → Type} (F G : Relator El) where
+  app : ∀ X : O, Rel (El (F.F X)) (El (G.F X))
+  naturality : ∀ {X Y : O} (S : Rel (El X) (El Y)), F.map S ≫ app Y = app X ≫ G.map S
+
 end Relator
 
 /-- A relator of two arguments (B&dM 5.1 for a bifunctor): an object map `F` of two objects with an action `map` on two
