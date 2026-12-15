@@ -28,74 +28,108 @@ theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
     · exact hne h.symm
     · exact hq h
 
-/-- Theorem 10.1 (i), B&dM p.245: the greedy body at `M = Λ(H) est(R)` returns only what `H` returns. `est(Q) ≤ ∋` and
-    `est(R) ≤ ∋` pick members, `Λ(T°) ∋ ≤ T°` and `Λ(H) ∋ ≤ H`, and `T° F(H) h ≤ H`. -/
-theorem greedyDpLower_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
-    (H : _root_.Rel (Obj.El A) (Obj.El B)) (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
-    (hE : ∀ xs c, E xs c → c ∈ xs) (hER : ∀ xs c, ER xs c → c ∈ xs)
-    (hH : ((T° ≫ mapDen H) ≫ h) ≤ H) :
-    ((((lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ≤ H := by
-  refine fun a y ⟨ms, ⟨l, ⟨S, hS, hEl⟩, hF⟩, hy⟩ => ?_
-  have hT : T l a := ((lamDen_iff _ _ _).1 hS).2 l |>.1 (hE _ _ hEl)
-  obtain ⟨hlen, hm⟩ := (mapDen_iff _ _ _).1 hF
-  refine hH a y ⟨ms, ⟨l, hT, (mapDen_iff _ _ _).2 ⟨hlen, fun t h1 h2 => ?_⟩⟩, hy⟩
-  obtain ⟨S', hS', hr⟩ := hm t h1 h2
-  exact ((lamDen_iff _ _ _).1 hS').2 _ |>.1 (hER _ _ hr)
+/-! ### Theorem 10.1 over a relator `F` (freyd `greedy_dp_lower`, `greedy_dp_upper`)
 
-/-- Theorem 10.1 (ii), B&dM p.245, with `Rb = R ∪ 𝟙` and `Qb = Q ∪ 𝟙`: from `H a b'` unfold `H` to `l` with `T l a`, so
-    `l` is a candidate of `Λ(T°)`, and the extreme `l0` is `Qb`-before it. `Qb F(H) h ≤ F(H) h Rb` moves `l0` to `ls0`
-    with `h ls0 b''`, `Rb b'' b'`; `M = Λ(H) est(R)` gives `Rb m_i ls0_i` pointwise, so `F(Rb) ms ls0`, `h` monotone on
-    `Rb` and simple gives `h ms y` with `Rb y b''`, and `Rb` transitive finishes. -/
-theorem greedyDpUpper_core {A B : Obj} (T : _root_.Rel (Obj.El (.arr A)) (Obj.El A)) (h : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
-    (H : _root_.Rel (Obj.El A) (Obj.El B)) (Q : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr A))) (R : _root_.Rel (Obj.El B) (Obj.El B))
-    (E : _root_.Rel (Obj.El (.arr (.arr A))) (Obj.El (.arr A))) (ER : _root_.Rel (Obj.El (.arr B)) (Obj.El B))
-    (hE : ∀ xs c, E xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ Q c a)
-    (hER : ∀ xs c, ER xs c → c ∈ xs ∧ ∀ a ∈ xs, c = a ∨ R c a)
-    (hfix : H ≤ ((T° ≫ mapDen H) ≫ h))
-    (hs : ∀ ms y y', h ms y → h ms y' → y = y')
-    (hp : ∀ ms ls z, mapDen (fun x y => R x y ∨ x = y) ms ls → h ls z → ∃ y, h ms y ∧ (R y z ∨ y = z))
-    (htr : ∀ x y z, (R x y ∨ x = y) → (R y z ∨ y = z) → (R x z ∨ x = z))
-    (hQ : ∀ l0 l z, (Q l0 l ∨ l0 = l) → (mapDen H ≫ h) l z →
-      ∃ ls0 b, mapDen H l0 ls0 ∧ h ls0 b ∧ (R b z ∨ b = z)) :
-    ((((H° ≫ lamDen T°) ≫ E) ≫ mapDen (lamDen H ≫ ER)) ≫ h) ≤ (fun b' y => R y b' ∨ b' = y) := by
-  refine fun b' y ⟨ms, ⟨l0, ⟨S, ⟨a, hHa, hS⟩, hEl⟩, hF⟩, hy⟩ => ?_
-  have hHa : H a b' := hHa
-  obtain ⟨ls, ⟨l, hTl, hFH⟩, hh⟩ := hfix a b' hHa
-  have hl : l ∈ S := (((lamDen_iff _ _ _).1 hS).2 l).2 hTl
-  obtain ⟨hl0, hmin⟩ := hE _ _ hEl
-  obtain ⟨ls0, b'', hFH0, hh0, hRb⟩ := hQ l0 l b' ((hmin l hl).symm) ⟨ls, hFH, hh⟩
-  obtain ⟨hlen, hm⟩ := (mapDen_iff _ _ _).1 hF
-  obtain ⟨hlen0, hm0⟩ := (mapDen_iff _ _ _).1 hFH0
-  have hmap : mapDen (fun x y => R x y ∨ x = y) ms ls0 := (mapDen_iff _ _ _).2 ⟨by omega, fun t h1 h2 => by
-    obtain ⟨S', hS', hr⟩ := hm t (by omega) h1
-    have hmem : ls0[t] ∈ S' := (((lamDen_iff _ _ _).1 hS').2 _).2 (hm0 t (by omega) h2)
-    rcases (hER _ _ hr).2 _ hmem with h | h
-    · exact .inr h
-    · exact .inl h⟩
-  obtain ⟨y', hy', hRy⟩ := hp ms ls0 b'' hmap hh0
-  obtain rfl := hs ms y y' hy hy'
-  exact (htr y b'' b' hRy hRb).imp_right Eq.symm
+`L` stands for `Λ(T°)` and `E` for `est(Q)` over a membership `m`, read only through the laws Theorem 10.1 cites of
+them; `PowerAllegory.lam`/`est` satisfy them with `mem` (`Λ_eps_eq`, `est_le_eps`, `comp_Λ_recip_le_recip_eps`,
+`recip_eps_comp_est_le`, `Λ_comp_est_le`, `recip_comp_Λ_comp_est_le`), and the arrays' `lamDen`/`estDen` with `memDen`
+(below), where `Λ` is partial. `M` is the spec `Λ(H) est(R)`; `Q`, `R` are freyd's reflexive `Q` and `≤`. -/
 
-/-- **Theorem 10.1 (i)** (freyd `greedy_dp_lower`) at the list relator, for any `H` with `T° F(H) h ≤ H` (`H = ⦇h⦈⦇T⦈°`
-    is one). -/
+/-- **Theorem 10.1 (i)** (B&dM p.245): the greedy body `Λ(T°) est(Q) F(M) h` at a spec `M ≤ H` returns only what `H`
+    returns, for any `H` with `T° F(H) h ≤ H` (`⦇h⦈⦇T⦈°` is one). -/
+theorem greedy_dp_lower (F : Core.Relator) {α β π : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
+    {H M : _root_.Rel α β} {L : _root_.Rel α π} {m E : _root_.Rel π (F.F α)}
+    (hE : E ≤ m) (hL : L ≫ m ≤ T°) (hM : M ≤ H) (hH : T° ≫ F.map H ≫ h ≤ H) :
+    L ≫ E ≫ F.map M ≫ h ≤ H :=
+  calc L ≫ E ≫ F.map M ≫ h ≤ L ≫ m ≫ F.map M ≫ h := comp_mono le_rfl (comp_mono hE le_rfl)
+    _ ≤ T° ≫ F.map M ≫ h := by rw [← Relation.comp_assoc]; exact comp_mono hL le_rfl
+    _ ≤ T° ≫ F.map H ≫ h := comp_mono le_rfl (comp_mono (F.map_mono hM) le_rfl)
+    _ ≤ H := hH
+
+/-- **Theorem 10.1 (ii)** (B&dM p.245): from an `H`-output, the greedy body returns a `R`-better one, for `H ≤ T° F(H) h`,
+    `h` simple and monotonic on the transitive `R`, and `Q F(H) h ≤ F(H) h R` (freyd's `ThinCondition`). -/
+theorem greedy_dp_upper (F : Core.Relator) {α β π : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
+    {H M : _root_.Rel α β} {L : _root_.Rel α π} {m E : _root_.Rel π (F.F α)} {Q : _root_.Rel (F.F α) (F.F α)}
+    {R : _root_.Rel β β} (hfix : H ≤ T° ≫ F.map H ≫ h) (hL : T ≫ L ≤ m°) (hE : m° ≫ E ≤ Q°) (hM : H° ≫ M ≤ R°)
+    (hQ : Q ≫ F.map H ≫ h ≤ F.map H ≫ h ≫ R) (hp : F.map R ≫ h ≤ h ≫ R) (hs : h° ≫ h ≤ @Eq β)
+    (htr : R ≫ R ≤ R) :
+    H° ≫ L ≫ E ≫ F.map M ≫ h ≤ R° :=
+  calc H° ≫ L ≫ E ≫ F.map M ≫ h ≤ h° ≫ F.map H° ≫ T ≫ L ≫ E ≫ F.map M ≫ h := by
+        simpa only [Relation.flip_comp, ← F.map_recip, flip_flip, Relation.comp_assoc] using
+          comp_mono (recip_mono hfix) (le_refl (L ≫ E ≫ F.map M ≫ h))
+    _ ≤ h° ≫ F.map H° ≫ m° ≫ E ≫ F.map M ≫ h := by
+        simpa only [Relation.comp_assoc] using comp_mono (le_refl (h° ≫ F.map H°)) (comp_mono hL (le_refl (E ≫ F.map M ≫ h)))
+    _ ≤ h° ≫ F.map H° ≫ Q° ≫ F.map M ≫ h := by
+        simpa only [Relation.comp_assoc] using comp_mono (le_refl (h° ≫ F.map H°)) (comp_mono hE (le_refl (F.map M ≫ h)))
+    _ ≤ R° ≫ h° ≫ F.map H° ≫ F.map M ≫ h := by
+        simpa only [Relation.flip_comp, ← F.map_recip, Relation.comp_assoc] using
+          comp_mono (recip_mono hQ) (le_refl (F.map M ≫ h))
+    _ = R° ≫ h° ≫ F.map (H° ≫ M) ≫ h := by rw [← F.map_comp, Relation.comp_assoc]
+    _ ≤ R° ≫ h° ≫ F.map R° ≫ h := comp_mono le_rfl (comp_mono le_rfl (comp_mono (F.map_mono hM) le_rfl))
+    _ ≤ R° ≫ R° := comp_mono le_rfl (F.recip_conj_le_of_pres hp hs)
+    _ ≤ R° := by rw [← Relation.flip_comp]; exact recip_mono htr
+
+/-! ### Theorem 10.1 in the power allegory of sets: `L = Λ(T°)`, `E = est(Q)`, `m = ∋` -/
+
+open Core.PowerAllegory in
+/-- **Theorem 10.1 (i)** with `Λ`, `est`, `∋` of `PowerAllegory`: `Λ(T°) est(Q) F(Λ(H) est(R)) h ≤ H`. -/
+theorem greedy_dp_lower_set (F : Core.Relator) {α β : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
+    {H : _root_.Rel α β} (Q : _root_.Rel (F.F α) (F.F α)) (R : _root_.Rel β β) (hH : T° ≫ F.map H ≫ h ≤ H) :
+    lam (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) T° ≫ est (C := Core.RelObj) Q ≫
+      F.map (lam (C := Core.RelObj) (X := .of α) (Y := .of β) H ≫ est (C := Core.RelObj) R) ≫ h ≤ H :=
+  greedy_dp_lower F (est_le_eps (C := Core.RelObj) Q) (Λ_eps_eq (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) _).le
+    (Λ_comp_est_le (C := Core.RelObj) (X := .of α) (Y := .of β) H R) hH
+
+open Core.PowerAllegory in
+/-- **Theorem 10.1 (ii)** with `Λ`, `est`, `∋` of `PowerAllegory`, freyd's `Q` and `≤` the reflexive `Q ⊔ 𝟙`, `R ⊔ 𝟙`. -/
+theorem greedy_dp_upper_set (F : Core.Relator) {α β : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
+    {H : _root_.Rel α β} {Q : _root_.Rel (F.F α) (F.F α)} {R : _root_.Rel β β} (hfix : H ≤ T° ≫ F.map H ≫ h)
+    (hQ : (Q ⊔ @Eq _) ≫ F.map H ≫ h ≤ F.map H ≫ h ≫ (R ⊔ @Eq _)) (hp : F.map (R ⊔ @Eq _) ≫ h ≤ h ≫ (R ⊔ @Eq _))
+    (hs : h° ≫ h ≤ @Eq β) (htr : (R ⊔ @Eq _) ≫ (R ⊔ @Eq _) ≤ R ⊔ @Eq _) :
+    H° ≫ lam (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) T° ≫ est (C := Core.RelObj) Q ≫
+      F.map (lam (C := Core.RelObj) (X := .of α) (Y := .of β) H ≫ est (C := Core.RelObj) R) ≫ h ≤ (R ⊔ @Eq _)° :=
+  greedy_dp_upper F hfix
+    (comp_Λ_recip_le_recip_eps (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) T°)
+    (recip_eps_comp_est_le (C := Core.RelObj) Q) (recip_comp_Λ_comp_est_le (C := Core.RelObj) (X := .of α) (Y := .of β) H R)
+    hQ hp hs htr
+
+/-! ### `Λ` and `est` on arrays meet Theorem 10.1's laws: they sit below the transpose and the extremum -/
+
+/-- `Λ(X) ≤ X / ∋ ⊓ (∋ / X)°`: `lamDen` is the transpose cut to its sorted arrays. -/
+theorem lamDen_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) :
+    lamDen X ≤ rdiv X memDen ⊓ (rdiv memDen X)° :=
+  calc lamDen X ≤ (rdiv X memDen ⊓ (rdiv memDen X)°) ≫ @Eq _ := comp_mono le_rfl fun _ _ h => h.1
+    _ = rdiv X memDen ⊓ (rdiv memDen X)° := Relation.comp_eq
+
+/-- `Λ(X) ∋ ≤ X` on arrays. -/
+theorem lamDen_comp_mem_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen X ≫ memDen ≤ X :=
+  (galois_rdiv memDen _ _).2 ((lamDen_le X).trans inf_le_left)
+
+/-- `X° Λ(X) ≤ ∋°` on arrays. -/
+theorem recip_comp_lamDen_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : X° ≫ lamDen X ≤ memDen° :=
+  recip_comp_le_recip ((lamDen_le X).trans inf_le_right)
+
+/-- `∋° est(Q) ≤ (Q ⊔ 𝟙)°` on arrays, `Q` the pair test read back (`qtDen`). -/
+theorem recip_mem_comp_estDen_le {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
+    memDen° ≫ estDen TQ ≤ (qtDen TQ ⊔ @Eq (Obj.El B))° :=
+  calc memDen° ≫ estDen TQ ≤ memDen° ≫ ldiv memDen° (@Eq _ ⊔ (qtDen TQ)°) := comp_mono le_rfl inf_le_right
+    _ ≤ @Eq _ ⊔ (qtDen TQ)° := (galois_ldiv _).l_u_le _
+    _ = (qtDen TQ ⊔ @Eq (Obj.El B))° :=  by
+      rw [recip_union, show (@Eq (Obj.El B))° = @Eq _ from Core.Allegory.recip_id (C := Core.RelObj) (X := .of (Obj.El B)), sup_comm]
+
+/-- **Theorem 10.1 (i)** (freyd `greedy_dp_lower`) at the list relator: `greedy_dp_lower` with `Λ`, `est` on arrays. -/
 theorem Tm.greedyDpLower_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
     (hH : (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ ≤ H.den ρ) :
     (Tm.comp (Tm.comp (Tm.comp (Tm.lam T.conv) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))))
       (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B))
         (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ≤ H.den ρ := by
-  simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den] at hH ⊢
-  refine greedyDpLower_core (T.den ρ) (h.den ρ) (H.den ρ) _ _ (fun xs c hc => ((estP_iff Q ρ xs c).1 hc).1)
-    (fun xs c hc => ((estP_iff R ρ xs c).1 hc).1) ?_
-  simpa only [Tm.den] using hH
+  simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.est_den, mapDen_eq_listRelator, Relation.comp_assoc] at hH ⊢
+  exact greedy_dp_lower listRelator (T := T.den ρ) inf_le_left (lamDen_comp_mem_le _)
+    ((comp_mono le_rfl inf_le_left).trans (lamDen_comp_mem_le _)) hH
 
-theorem Tm.join_id_den {C : Obj} (X : Tm C C) (ρ : Val) :
-    (Tm.join X Tm.id).den ρ = fun x y => X.den ρ x y ∨ x = y := by
-  funext x y
-  exact propext (by simp only [Tm.den, Pi.sup_apply, sup_Prop_eq])
-
-/-- **Theorem 10.1 (ii)** (freyd `greedy_dp_upper`) at the list relator, for any `H ≤ T° F(H) h`, `h` simple,
-    monotone on the transitive `R ∪ 𝟙` (freyd's `≤`), and `(Q ∪ 𝟙) F(H) h ≤ F(H) h (R ∪ 𝟙)` (freyd's `ThinCondition`). -/
+/-- **Theorem 10.1 (ii)** (freyd `greedy_dp_upper`) at the list relator, `Q ∪ 𝟙` and `R ∪ 𝟙` freyd's `Q` and `≤`:
+    `greedy_dp_upper` with `Λ`, `est` on arrays. -/
 theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
     (hfix : H.den ρ ≤ (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ)
@@ -110,20 +144,16 @@ theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
       (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B))
         (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ≤
       (Tm.join R.conv Tm.id).den ρ := by
-  simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.join_id_den] at hfix hp htr hQ ⊢
-  simp only [Tm.den, Core.Rel.comp_apply, flip, Function.flip_def] at hs
-  change _ ≤ (fun b' y => R.den ρ y b' ∨ b' = y)
-  refine greedyDpUpper_core (T.den ρ) (h.den ρ) (H.den ρ) (Q.den ρ) (R.den ρ) _ _
-    (fun xs c hc => (estP_iff Q ρ xs c).1 hc) (fun xs c hc => (estP_iff R ρ xs c).1 hc) ?_
-    (fun ms y y' h1 h2 => hs y y' ⟨ms, h1, h2⟩) (fun ms ls z hm hh => ?_)
-    (fun x y z h1 h2 => ?_) (fun l0 l z hq hh => ?_)
-  · simpa only [Tm.den] using hfix
-  · obtain ⟨y, hy, hr⟩ := hp ms z ⟨ls, hm, hh⟩
-    exact ⟨y, hy, hr⟩
-  · exact htr x z ⟨y, h1, h2⟩
-  · obtain ⟨ls, hFH, hh'⟩ := hh
-    obtain ⟨b, ⟨ls0, hH, hh1⟩, hr⟩ := hQ l0 z ⟨ls, ⟨l, hq, hFH⟩, hh'⟩
-    exact ⟨ls0, b, hH, hh1, hr⟩
+  simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.est_den, mapDen_eq_listRelator,
+    Relation.comp_assoc] at hfix hs hp htr hQ ⊢
+  refine le_trans (greedy_dp_upper listRelator (T := T.den ρ) (Q := (Q.join Tm.id).den ρ) (R := (R.join Tm.id).den ρ) hfix
+    (recip_comp_lamDen_le _) (by
+      have := recip_mem_comp_estDen_le ((Tm.dom (.meet .outr (.comp .outl Q))).den ρ); rwa [qtDen_estQ] at this) ?_ hQ hp hs htr) (le_of_eq ?_)
+  · rw [← Relation.comp_assoc]
+    exact (comp_mono (recip_comp_lamDen_le _) le_rfl).trans (by
+      have := recip_mem_comp_estDen_le ((Tm.dom (.meet .outr (.comp .outl R))).den ρ); rwa [qtDen_estQ] at this)
+  · exact (show (R.den ρ ⊔ @Eq (Obj.El B))° = (R.den ρ)° ⊔ @Eq _ by
+      rw [recip_union, show (@Eq (Obj.El B))° = @Eq _ from Core.Allegory.recip_id (C := Core.RelObj) (X := .of (Obj.El B))])
 
 /-! ### Proposition 10.1: disjoint ranges -/
 

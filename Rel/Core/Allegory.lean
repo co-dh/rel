@@ -307,6 +307,13 @@ open Allegory
 theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : rdiv R f = R ≫ f° :=
   (galois_rdiv f).u_unique (galois_comp_map hE hS) fun _ => rfl
 
+/-- `R° L ≤ S°` for any `L ≤ (S / R)°`: the converse of the counit `(S / R) R ≤ S`. The right halves of `Λ` and of
+    `est` are its instances, so their laws hold for any relation below them (a partial `Λ` on arrays as well). -/
+theorem recip_comp_le_recip {W : C} {R : X ⟶ Y} {S : W ⟶ Y} {L : X ⟶ W} (h : L ≤ (rdiv S R)°) : R° ≫ L ≤ S° :=
+  calc R° ≫ L ≤ R° ≫ (rdiv S R)° := comp_mono le_rfl h
+    _ = (rdiv S R ≫ R)° := (recip_comp _ _).symm
+    _ ≤ S° := recip_mono ((galois_rdiv R).l_u_le _)
+
 end DivisionAllegory
 
 /-! ### Inductive relations (B&dM §6.4, pp.146–147): `R` is inductive when `Z / R ≤ Z` forces `Z = ⊤` -/
@@ -404,6 +411,45 @@ theorem Λ_comp_est (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q = S ⊓ (Divis
     _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (lam S ≫ mem Y))° := by rw [rdiv_comp]
     _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) S)° := by rw [Λ_eps_eq]
 
+/-- `Λ R ≤ (∋ / R)°`: `(Λ R)° R = (Λ R)° Λ R ∋ ≤ ∋`, `Λ R` simple. -/
+theorem lam_le_recip_rdiv (R : X ⟶ Y) : lam R ≤ (DivisionAllegory.rdiv (mem Y) R)° :=
+  calc lam R = (lam R)°° := (recip_recip _).symm
+    _ ≤ (DivisionAllegory.rdiv (mem Y) R)° := recip_mono <| (galois_rdiv R _ _).1 <|
+      calc (lam R)° ≫ R = ((lam R)° ≫ lam R) ≫ mem Y := by rw [Category.assoc, Λ_eps_eq]
+        _ ≤ 𝟙 (P Y) ≫ mem Y := comp_mono (lam_simple R) le_rfl
+        _ = mem Y := Category.id_comp _
+
+/-- `R° Λ R ≤ ∋°` (freyd `comp_Λ_recip_le_recip_eps` at `R°`): an `R`-preimage of `a` is a member of `Λ R a`. -/
+theorem comp_Λ_recip_le_recip_eps (R : X ⟶ Y) : R° ≫ lam R ≤ (mem Y)° :=
+  recip_comp_le_recip (lam_le_recip_rdiv R)
+
+/-- `∋° est(Q) ≤ (Q ⊔ 𝟙)°` (freyd `recip_eps_comp_est_le`): the extremum is `Q ⊔ 𝟙`-below every member. -/
+theorem recip_eps_comp_est_le (Q : Y ⟶ Y) : (mem Y)° ≫ est Q ≤ (Q ⊔ 𝟙 Y)° :=
+  recip_comp_le_recip inf_le_right
+
+/-- `Λ S est(Q) ≤ S`: the extremum of the image of `S` is an `S`-image. -/
+theorem Λ_comp_est_le (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q ≤ S :=
+  calc lam S ≫ est Q ≤ lam S ≫ mem Y := comp_mono le_rfl (est_le_eps Q)
+    _ = S := Λ_eps_eq S
+
+/-- `S° Λ S est(Q) ≤ (Q ⊔ 𝟙)°` (freyd `recip_comp_Λ_comp_est_le`): by (7.5) `Λ S est(Q) ≤ ((Q ⊔ 𝟙) / S)°`. -/
+theorem recip_comp_Λ_comp_est_le (S : X ⟶ Y) (Q : Y ⟶ Y) : S° ≫ lam S ≫ est Q ≤ (Q ⊔ 𝟙 Y)° :=
+  recip_comp_le_recip ((Λ_comp_est S Q).le.trans inf_le_right)
+
+/-- Absorption (B&dM (4.21)): `f Λ(R) = Λ(f R)` for a map `f`, by the universal property at `f Λ(R)`, a map as maps compose. -/
+theorem comp_Λ_of_map {W : C} {f : W ⟶ X} (hE : 𝟙 W ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (R : X ⟶ Y) :
+    f ≫ lam R = lam (f ≫ R) :=
+  (lam_up
+    (calc 𝟙 W ≤ f ≫ f° := hE
+      _ = f ≫ 𝟙 X ≫ f° := by rw [Category.id_comp]
+      _ ≤ f ≫ (lam R ≫ (lam R)°) ≫ f° := comp_mono le_rfl (comp_mono (lam_entire R) le_rfl)
+      _ = (f ≫ lam R) ≫ (f ≫ lam R)° := by rw [recip_comp]; simp only [Category.assoc])
+    (calc (f ≫ lam R)° ≫ f ≫ lam R = (lam R)° ≫ (f° ≫ f) ≫ lam R := by rw [recip_comp]; simp only [Category.assoc]
+      _ ≤ (lam R)° ≫ 𝟙 X ≫ lam R := comp_mono le_rfl (comp_mono hS le_rfl)
+      _ = (lam R)° ≫ lam R := by rw [Category.id_comp]
+      _ ≤ 𝟙 _ := lam_simple R)).2
+    (by rw [Category.assoc, Λ_eps_eq])
+
 end PowerAllegory
 
 /-! ### `Core.Rel` is a distributive, division and power allegory: the fields, proved pointwise -/
@@ -491,6 +537,10 @@ theorem id_le_of_top_le {Q : Rel β β} (hQ : Q ≤ 𝟙 β) (h : (⊤ : Rel β 
 /-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁` -/
 theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X (S₁ ≫ S₂) = rdiv (rdiv X S₂) S₁ :=
   DivisionAllegory.rdiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) X S₁ S₂
+
+/-- `R° L ≤ S°` for any `L ≤ (S / R)°` -/
+theorem recip_comp_le_recip {R : Rel α β} {S : Rel γ β} {L : Rel α γ} (h : L ≤ (rdiv S R)°) : R° ≫ L ≤ S° :=
+  DivisionAllegory.recip_comp_le_recip (C := RelObj) (X := .of α) (Y := .of β) (W := .of γ) h
 
 /-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)` -/
 theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (S₁ ≫ S₂) X = ldiv S₂ (ldiv S₁ X) :=
