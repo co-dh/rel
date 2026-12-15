@@ -448,13 +448,13 @@ theorem Tm.catFork_den {A B C : Obj} {X Y : Tm C (.arr A)} {S : Tm A B} (ρ : Va
 
 /-- `toList° = toNonEmpty`: the two rows are one relation read both ways. -/
 theorem toListConv_den {A : Obj} (ρ : Val) :
-    (Tm.conv (Tm.comp .id (.prim toListRow : Tm (.nonEmpty A) (.arr A)))).den ρ =
-      (Tm.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)).den ρ := by
+    (Tm.conv (Tm.comp .id (.prim toListRow : Tm A.L⁺ (.arr A)))).den ρ =
+      (Tm.prim toNonEmptyRow : Tm (.arr A) A.L⁺).den ρ := by
   simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Relation.eq_comp]
 
 theorem toNonEmptyConv_den {A : Obj} (ρ : Val) :
-    (Tm.conv (Tm.comp .id (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)))).den ρ =
-      (Tm.prim toListRow : Tm (.nonEmpty A) (.arr A)).den ρ := by
+    (Tm.conv (Tm.comp .id (.prim toNonEmptyRow : Tm (.arr A) A.L⁺))).den ρ =
+      (Tm.prim toListRow : Tm A.L⁺ (.arr A)).den ρ := by
   simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Relation.eq_comp, flip_flip]
 
 /-- `L(R) nonEmpty = nonEmpty L(R)`: `L(R)` keeps the length. -/
@@ -479,8 +479,8 @@ theorem Tm.fmapNonEmpty_den {A B : Obj} {os os' : List Obj} {R : Tm A B} (ρ : V
 
 /-- Lambek, one way: `α° α = 𝟙`, `α` onto. -/
 theorem alConvAl_den {A : Obj} (ρ : Val) :
-    (Tm.comp (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))
-      (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))).den ρ = (Tm.id).den ρ := by
+    (Tm.comp (.prim alphaNonEmptyConv : Tm A.L⁺ (.sum A (.prod A A.L⁺)))
+      (.prim alphaNonEmpty : Tm (.sum A (.prod A A.L⁺)) A.L⁺)).den ρ = (Tm.id).den ρ := by
   simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
   funext y y'
   apply propext
@@ -493,8 +493,8 @@ theorem alConvAl_den {A : Obj} (ρ : Val) :
 
 /-- Lambek, the other way: `α α° = 𝟙`, `α` injective. -/
 theorem alAlConv_den {A : Obj} (ρ : Val) :
-    (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))
-      (.prim alphaNonEmptyConv : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))).den ρ = (Tm.id).den ρ := by
+    (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A A.L⁺)) A.L⁺)
+      (.prim alphaNonEmptyConv : Tm A.L⁺ (.sum A (.prod A A.L⁺)))).den ρ = (Tm.id).den ρ := by
   simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_alphaNonEmptyConv]
   funext x x'
   apply propext
@@ -505,10 +505,10 @@ theorem alAlConv_den {A : Obj} (ρ : Val) :
 
 /-- The bridge: `α toList = [τ, (𝟙×toList) cons]`, `α` read on the arrays. -/
 theorem alBridge_den {A : Obj} (ρ : Val) :
-    (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))
-      (.prim toListRow : Tm (.nonEmpty A) (.arr A))).den ρ =
+    (Tm.comp (.prim alphaNonEmpty : Tm (.sum A (.prod A A.L⁺)) A.L⁺)
+      (.prim toListRow : Tm A.L⁺ (.arr A))).den ρ =
     (Tm.join (.comp (.conv .inl) (Tm.prim (rowOf "τ") : Tm A (.arr A)))
-      (.comp (.conv .inr) (.comp (Tm.pair (.comp .outl .id) (.comp .outr (.prim toListRow : Tm (.nonEmpty A) (.arr A))))
+      (.comp (.conv .inr) (.comp (Tm.pair (.comp .outl .id) (.comp .outr (.prim toListRow : Tm A.L⁺ (.arr A))))
         (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))))).den ρ := by
   simp only [Tm.den, Prim.den_alphaNonEmpty, Prim.den_toListRow, Prim.den_tau, Prim.den_cons]
   funext x ys

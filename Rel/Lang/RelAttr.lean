@@ -194,6 +194,13 @@ partial def checkStep (rel : Name → Bool) (thm : Name) (locals : Array Name) (
         theorem applied to Rel terms, or `by rel_step [d, …] h`"
     else for s in t.getArgs do checkStep rel thm locals s
 
+/-- The qualified identifiers of `stx`, each a candidate for a prelude word written with its namespace. A
+    double-backquoted name literal names the declaration itself and is no use of the word, so it is skipped. -/
+partial def qualifiedIds (stx : Syntax) (acc : Array Syntax := #[]) : Array Syntax :=
+  if stx.isOfKind ``Parser.Term.doubleQuotedName then acc
+  else if stx.isIdent && stx.getId.getNumParts > 1 then acc.push stx
+  else stx.getArgs.foldl (fun a s => qualifiedIds s a) acc
+
 /-- The program-module linter; the obligations are the declarations each command adds, not the marked ones. In a
     `rel_module` every declaration is Rel: its statement and body pass the vocabulary check, a theorem is proved by one
     `calc` and is no one-step calc restating one theorem or definition. A module under `Rel.Programs` is a `rel_module`
@@ -204,6 +211,13 @@ partial def checkStep (rel : Name → Bool) (thm : Name) (locals : Array Name) (
 def progLinter : Linter where
   run := fun stx => do
     let env ← getEnv
+    -- in every module: a prelude word is written bare (owner 2026-12-15); the prelude's alias `Rel.w` resolves it
+    for s in qualifiedIds stx do
+      for (n, fs) in ← resolveGlobalName s.getId do
+        let w := n.replacePrefix `Rel.Prelude .anonymous
+        if fs.isEmpty && (`Rel.Prelude).isPrefixOf n && (env.getModuleIdxFor? n).isSome && s.getId.getNumParts > w.getNumParts then
+          logErrorAt s m!"`{s.getId}` is the prelude word `{w}`; write it bare: the prelude is the language's built-in \
+            vocabulary"
     let marked := (relModExt.getState env).contains env.mainModule
     let prog := (`Rel.Programs).isPrefixOf env.mainModule
     unless marked || prog do return

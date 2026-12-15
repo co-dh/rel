@@ -343,7 +343,7 @@ asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
 )
 
 待 owner 决定（选项与推荐在 `/data/tmp/hb10c/brief.md`，决定前相关步骤不发）：
-- Q2 `est` 的文本（已决定，REL-EST-AOP 292b5e7）：规约是 AOP 的 min，`est(Q) ≜ ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°`（右除，不要 universe）；
+- Q2 `est` 的文本（已决定，REL-EST-AOP 292b5e7）：规约是 AOP 的 min，`est(Q) ≜ ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°`（右除，不要 universe）；类型是 `𝒫B ⟶ B`，同书的 `min R` 作用在集合上，列表先经 `setify`（owner 2026-12-15 X）；
   运行仍走 §4 `est(Q)` 行的复合 `G − ⟨G,G⟩ ≫ Y ≫ π₁`，`Row.est_cor` 证二者相等。
 
 // ───────────────────────────── 2

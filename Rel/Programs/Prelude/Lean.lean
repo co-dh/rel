@@ -121,23 +121,23 @@ def union : A.P.P ⟶ A.P := Λ (elems ≫ ∋ ≫ elems ≫ ∋)
 /-- each member of the target has an S-preimage in the source, and each of the source an S-image in the target -/
 def P (S : A ⟶ B) : A.P ⟶ B.P := powerRelator.map S
 /-- each member of a non-empty list related by `S` to the one at its index (AOP §5.1) -/
-def lplus (S : A ⟶ B) : A.nonEmpty ⟶ B.nonEmpty := lplusRelator.map S
+def lplus (S : A ⟶ B) : A.L⁺ ⟶ B.L⁺ := lplusRelator.map S
 
 /-- B&dM's `N` (owner D): each member of an `n`-tuple related by `S` to the one at its index, `L(S)` on the `n`-tuples -/
-def N {n : ℕ} (S : A ⟶ B) : A.vec n ⟶ B.vec n := (vecRelator n).map S
+def N {n : ℕ} (S : A ⟶ B) : A.N n ⟶ B.N n := (vecRelator n).map S
 /-- B&dM p.181 `zip′`: two `n`-tuples to the `n`-tuple of their pairs, the `zip` row on `n`-tuples -/
-def zipN {n : ℕ} : A.vec n × B.vec n ⟶ (A × B).vec n := (toListN × toListN) ≫ zip ≫ toListN°
+def zipN {n : ℕ} : A.N n × B.N n ⟶ (A × B).N n := (toListN × toListN) ≫ zip ≫ toListN°
 /-- B&dM p.181 (A.3.5b) `zip = N(inl) + zip′ N(inr)`: `zip′` lifted to `F(A, X) = A + A×X` -/
-def zipF {n : ℕ} : (A.vec n).sum (A.vec n × B.vec n) ⟶ (A.sum (A × B)).vec n := [N inl, zipN ≫ N inr]
+def zipF {n : ℕ} : (A.N n).sum (A.N n × B.N n) ⟶ (A.sum (A × B)).N n := [N inl, zipN ≫ N inr]
 /-- a member put into a set -/
 def setInsert : A × A.P ⟶ A.P := Λ (π₁ ⊔ π₂ ≫ elems ≫ ∋)
 /-- B&dM p.181 `trans`: a set of `n`-tuples to the `n`-tuple of the sets at each index, a `fold1` over its members
     (owner R: no row of its own) -/
-def trans {n : ℕ} : (A.vec n).P ⟶ (A.P).vec n := elems ≫ fold1 (N τ) (zipN ≫ N setInsert)
+def trans {n : ℕ} : (A.N n).P ⟶ (A.P).N n := elems ≫ fold1 (N τ) (zipN ≫ N setInsert)
 /-- B&dM p.181 `cp = Λ(F(𝟙, ∋))`: a value with a set to the set of the value with each member -/
 def cp : A.sum (A × B.P) ⟶ (A.sum (A × B)).P := Λ [inl, (𝟙 × (elems ≫ ∋)) ≫ inr]
 /-- B&dM p.181 `setify = Λ(∋)` on `n`-tuples: the members of an `n`-tuple as a set -/
-def setifyN {n : ℕ} : A.vec n ⟶ A.P := toListN ≫ setify
+def setifyN {n : ℕ} : A.N n ⟶ A.P := toListN ≫ setify
 
 /-- B&dM p.129 -/
 def concat : A.L.L ⟶ A.L := ⦇nil, cat⦈
@@ -260,3 +260,22 @@ warning: #rel_compile: no `Rel.Prelude.sort.den`: simp leaves the run term's sid
 #rel_compile prelude
 
 end Rel.Prelude
+
+/-! Every prelude word resolves bare, as the language's built-in vocabulary (owner 2026-12-15). A word that a root
+    name or an `export` also answers under `open Rel.Prelude` (Mathlib's `trans`, core's `Trans.trans`, `Star.star`) gets
+    an alias `Rel.w`: Lean resolves under the current namespace and its prefixes first, so in every `Rel.*` namespace `w`
+    is the prelude's (the prelude keeps the name). Only those words: an alias of every word would also shadow a program's
+    own opened name (`wumpus.N`), which a reader means where it is opened. -/
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  for (n, _) in env.constants.map₂.toList do
+    let .str p w := n | continue
+    unless p == `Rel.Prelude && !n.isInternal do continue
+    let rs ← withScope (fun s => { s with currNamespace := .anonymous, openDecls := [.simple `Rel.Prelude []] }) do
+      liftCoreM <| resolveGlobalName (.mkSimple w)
+    if (rs.filter (·.2.isEmpty)).length ≤ 1 then continue
+    let a := Name.str `Rel w
+    if env.contains a then
+      throwError "prelude word `{n}`: `{a}` is declared, so `{w}` cannot resolve to the prelude's word; rename `{a}`"
+    modifyEnv (addAlias · a n)

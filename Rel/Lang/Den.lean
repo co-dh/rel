@@ -6,6 +6,7 @@
 module
 
 public import Rel.Run.Lang.Tm
+public import Rel.Lang.ObjNotation
 public import Rel.Run.Lang.DenAttr
 public import Rel.Run.Where
 public import Rel.AscOrder
@@ -713,10 +714,10 @@ noncomputable def Val.args : List Nat → List Sem → Val
   | _, _ => Val.empty
 
 /-- Forget the proof on a non-empty list. -/
-abbrev toListDen {B : Obj} : _root_.Rel (Obj.El (.nonEmpty B)) (Obj.El (.arr B)) := graph Subtype.val
+abbrev toListDen {B : Obj} : _root_.Rel (Obj.El B.L⁺) (Obj.El (.arr B)) := graph Subtype.val
 
 /-- A singleton or a head prepended to its non-empty tail. -/
-def alphaNonEmptyEl {B : Obj} : (Obj.sum B (.prod B (.nonEmpty B))).El → (Obj.nonEmpty B).El
+def alphaNonEmptyEl {B : Obj} : (Obj.sum B (.prod B B.L⁺)).El → B.L⁺.El
   | .inl a => ⟨[a], List.cons_ne_nil _ _⟩
   | .inr (a, xs) => ⟨a :: xs.1, List.cons_ne_nil _ _⟩
 
@@ -731,10 +732,10 @@ abbrev σ₂ (σ : List Obj) : Obj := σ.getD 1 .long
 
 /-! The rows, each named so its meaning names it. -/
 namespace RowCode
-def toList : RowCode := ⟨"toList", fun σ => (.nonEmpty (σ₁ σ), .arr (σ₁ σ))⟩
-def toNonEmpty : RowCode := ⟨"toNonEmpty", fun σ => (.arr (σ₁ σ), .nonEmpty (σ₁ σ))⟩
-def alphaNonEmpty : RowCode := ⟨"α", fun σ => (.sum (σ₁ σ) (.prod (σ₁ σ) (.nonEmpty (σ₁ σ))), .nonEmpty (σ₁ σ))⟩
-def alphaNonEmptyConv : RowCode := ⟨"α°", fun σ => (.nonEmpty (σ₁ σ), .sum (σ₁ σ) (.prod (σ₁ σ) (.nonEmpty (σ₁ σ))))⟩
+def toList : RowCode := ⟨"toList", fun σ => ((σ₁ σ).L⁺, .arr (σ₁ σ))⟩
+def toNonEmpty : RowCode := ⟨"toNonEmpty", fun σ => (.arr (σ₁ σ), (σ₁ σ).L⁺)⟩
+def alphaNonEmpty : RowCode := ⟨"α", fun σ => (.sum (σ₁ σ) (.prod (σ₁ σ) (σ₁ σ).L⁺), (σ₁ σ).L⁺)⟩
+def alphaNonEmptyConv : RowCode := ⟨"α°", fun σ => ((σ₁ σ).L⁺, .sum (σ₁ σ) (.prod (σ₁ σ) (σ₁ σ).L⁺))⟩
 def tau : RowCode := ⟨"τ", fun σ => (σ₁ σ, .arr (σ₁ σ))⟩
 def cons : RowCode := ⟨"cons", fun σ => (.prod (σ₁ σ) (.arr (σ₁ σ)), .arr (σ₁ σ))⟩
 def map : RowCode := ⟨"L", fun σ => (.arr (σ₁ σ), .arr (σ₂ σ))⟩
