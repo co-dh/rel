@@ -70,55 +70,45 @@ theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name
     (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) :=
   Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Relation.eq_comp]) S
 
+/-- `P(R S) = P(R) P(S)` on finite sets. `≥` is `DivisionAllegory.powerRel_comp_le`; `≤` picks the middle set
+    from finitely many witnesses (`set_of_list`), which `PowerAllegory.powerRel_comp`'s `Λ` of a tabulation cannot: `Obj`'s `P` holds
+    only finite sets. -/
 theorem pDen_comp (R : _root_.Rel (Obj.El A) (Obj.El B)) (S : _root_.Rel (Obj.El B) (Obj.El C)) :
     pDen (R ≫ S) = pDen R ≫ pDen S := by
   classical
-  funext xs zs
-  apply propext
-  constructor
-  · intro h
-    obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 h
-    have f : ∀ a : {a // a ∈ xs}, ∃ b, R a.1 b ∧ ∃ c ∈ zs, S b c := fun ⟨a, ha⟩ => by
-      obtain ⟨c, hc, b, hab, hbc⟩ := h2 a ha; exact ⟨b, hab, c, hc, hbc⟩
-    have g : ∀ c : {c // c ∈ zs}, ∃ b, S b c.1 ∧ ∃ a ∈ xs, R a b := fun ⟨c, hc⟩ => by
-      obtain ⟨a, ha, b, hab, hbc⟩ := h1 c hc; exact ⟨b, hbc, a, ha, hab⟩
-    let ys := xs.attach.toList.map (fun a => Classical.choose (f a)) ++ zs.attach.toList.map (fun c => Classical.choose (g c))
-    have hys : ∀ b ∈ ys, (∃ a ∈ xs, R a b) ∧ ∃ c ∈ zs, S b c := by
-      intro b hb
-      rcases List.mem_append.1 hb with hb | hb
-      · obtain ⟨a, -, rfl⟩ := List.mem_map.1 hb
-        obtain ⟨hab, hc⟩ := Classical.choose_spec (f a)
-        exact ⟨⟨a.1, a.2, hab⟩, hc⟩
-      · obtain ⟨c, -, rfl⟩ := List.mem_map.1 hb
-        obtain ⟨hbc, ha⟩ := Classical.choose_spec (g c)
-        exact ⟨ha, c.1, c.2, hbc⟩
-    obtain ⟨mid, hm⟩ := set_of_list (B := B) ys
-    refine ⟨mid, (pDen_iff _ _ _).2 ⟨fun b hb => (hys b ((hm b).1 hb)).1, fun a ha => ?_⟩,
-      (pDen_iff _ _ _).2 ⟨fun c hc => ?_, fun b hb => (hys b ((hm b).1 hb)).2⟩⟩
-    · exact ⟨_, (hm _).2 (List.mem_append_left _ (List.mem_map.2 ⟨⟨a, ha⟩, Finset.mem_toList.2 (Finset.mem_attach _ _), rfl⟩)),
-        (Classical.choose_spec (f ⟨a, ha⟩)).1⟩
-    · exact ⟨_, (hm _).2 (List.mem_append_right _ (List.mem_map.2 ⟨⟨c, hc⟩, Finset.mem_toList.2 (Finset.mem_attach _ _), rfl⟩)),
-        (Classical.choose_spec (g ⟨c, hc⟩)).1⟩
-  · rintro ⟨ys, hR, hS⟩
-    obtain ⟨r1, r2⟩ := (pDen_iff _ _ _).1 hR
-    obtain ⟨s1, s2⟩ := (pDen_iff _ _ _).1 hS
-    refine (pDen_iff _ _ _).2 ⟨fun c hc => ?_, fun a ha => ?_⟩
-    · obtain ⟨b, hb, hbc⟩ := s1 c hc
-      obtain ⟨a, ha, hab⟩ := r1 b hb
-      exact ⟨a, ha, b, hab, hbc⟩
-    · obtain ⟨b, hb, hab⟩ := r2 a ha
-      obtain ⟨c, hc, hbc⟩ := s2 b hb
-      exact ⟨c, hc, b, hab, hbc⟩
+  refine le_antisymm (fun xs zs h => ?_)
+    (Core.DivisionAllegory.powerRel_comp_le (C := Core.RelObj) (A := .of _) (B := .of _) (D := .of _) (X := .of _)
+      (Y := .of _) (Z := .of _) R S)
+  obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 h
+  have f : ∀ a : {a // a ∈ xs}, ∃ b, R a.1 b ∧ ∃ c ∈ zs, S b c := fun ⟨a, ha⟩ => by
+    obtain ⟨c, hc, b, hab, hbc⟩ := h2 a ha; exact ⟨b, hab, c, hc, hbc⟩
+  have g : ∀ c : {c // c ∈ zs}, ∃ b, S b c.1 ∧ ∃ a ∈ xs, R a b := fun ⟨c, hc⟩ => by
+    obtain ⟨a, ha, b, hab, hbc⟩ := h1 c hc; exact ⟨b, hbc, a, ha, hab⟩
+  let ys := xs.attach.toList.map (fun a => Classical.choose (f a)) ++ zs.attach.toList.map (fun c => Classical.choose (g c))
+  have hys : ∀ b ∈ ys, (∃ a ∈ xs, R a b) ∧ ∃ c ∈ zs, S b c := by
+    intro b hb
+    rcases List.mem_append.1 hb with hb | hb
+    · obtain ⟨a, -, rfl⟩ := List.mem_map.1 hb
+      obtain ⟨hab, hc⟩ := Classical.choose_spec (f a)
+      exact ⟨⟨a.1, a.2, hab⟩, hc⟩
+    · obtain ⟨c, -, rfl⟩ := List.mem_map.1 hb
+      obtain ⟨hbc, ha⟩ := Classical.choose_spec (g c)
+      exact ⟨ha, c.1, c.2, hbc⟩
+  obtain ⟨mid, hm⟩ := set_of_list (B := B) ys
+  refine ⟨mid, (pDen_iff _ _ _).2 ⟨fun b hb => (hys b ((hm b).1 hb)).1, fun a ha => ?_⟩,
+    (pDen_iff _ _ _).2 ⟨fun c hc => ?_, fun b hb => (hys b ((hm b).1 hb)).2⟩⟩
+  · exact ⟨_, (hm _).2 (List.mem_append_left _ (List.mem_map.2 ⟨⟨a, ha⟩, Finset.mem_toList.2 (Finset.mem_attach _ _), rfl⟩)),
+      (Classical.choose_spec (f ⟨a, ha⟩)).1⟩
+  · exact ⟨_, (hm _).2 (List.mem_append_right _ (List.mem_map.2 ⟨⟨c, hc⟩, Finset.mem_toList.2 (Finset.mem_attach _ _), rfl⟩)),
+      (Classical.choose_spec (g ⟨c, hc⟩)).1⟩
 
+/-- `R ≤ S ⟹ P(R) ≤ P(S)`: `DivisionAllegory.powerRel_mono` at `elems ∋`. -/
 theorem pDen_mono {R S : _root_.Rel (Obj.El A) (Obj.El B)} (h : R ≤ S) : pDen R ≤ pDen S :=
-  fun xs ys hp => by
-    obtain ⟨h1, h2⟩ := (pDen_iff _ _ _).1 hp
-    exact (pDen_iff _ _ _).2 ⟨fun c hc => let ⟨a, ha, r⟩ := h1 c hc; ⟨a, ha, h _ _ r⟩,
-      fun a ha => let ⟨c, hc, r⟩ := h2 a ha; ⟨c, hc, h _ _ r⟩⟩
+  Core.DivisionAllegory.powerRel_mono (C := Core.RelObj) (A := .of _) (B := .of _) (X := .of _) (Y := .of _) h
 
-theorem pDen_recip (R : _root_.Rel (Obj.El A) (Obj.El B)) : pDen R° = (pDen R)° := by
-  funext ys xs
-  exact propext ((pDen_iff _ _ _).trans (((pDen_iff _ _ _).trans and_comm)).symm)
+/-- `P(R°) = P(R)°`: `DivisionAllegory.powerRel_recip` at `elems ∋`. -/
+theorem pDen_recip (R : _root_.Rel (Obj.El A) (Obj.El B)) : pDen R° = (pDen R)° :=
+  Core.DivisionAllegory.powerRel_recip (C := Core.RelObj) (A := .of _) (B := .of _) (X := .of _) (Y := .of _) R
 
 theorem Tm.pComp_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
     Tm.den ρ (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm A C) (.var k)))

@@ -410,6 +410,74 @@ theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f
 
 end DivisionAllegory
 
+/-! ### The power relator (B&dM §5.4) over memberships: Egli–Milner -/
+
+namespace DivisionAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [DivisionAllegory C] {A B D X Y Z : C}
+open Allegory
+
+/-- `P(R) = (m R / n) ⊓ (n R° / m)°` (B&dM §5.4, Egli–Milner) for memberships `m : A ⟶ X`, `n : B ⟶ Y`: `s P(R) t`
+    when each member of `t` has an `R`-preimage in `s` and each member of `s` an `R`-image in `t`. Over any
+    membership, because `Obj`'s finite sets (`elems ∋`) are the same construction as `PowerAllegory.mem`'s. -/
+def powerRel (m : A ⟶ X) (n : B ⟶ Y) (R : X ⟶ Y) : A ⟶ B := rdiv (m ≫ R) n ⊓ (rdiv (n ≫ R°) m)°
+
+variable {m : A ⟶ X} {n : B ⟶ Y} {k : D ⟶ Z}
+
+/-- `P(R) n ≤ m R`: a member of the target is an `R`-image of a member of the source (`∋` lax natural, B&dM p.133). -/
+theorem powerRel_comp_le_comp (R : X ⟶ Y) : powerRel m n R ≫ n ≤ m ≫ R :=
+  (comp_mono inf_le_left le_rfl).trans ((galois_rdiv n).l_u_le _)
+
+/-- `m° P(R) ≤ R n°`: a member of the source has an `R`-image in the target. -/
+theorem recip_comp_powerRel_le (R : X ⟶ Y) : m° ≫ powerRel m n R ≤ R ≫ n° :=
+  (recip_comp_le_recip inf_le_right).trans_eq (by rw [recip_comp, recip_recip])
+
+/-- `W ≤ P(R) ⟺ W n ≤ m R ∧ m° W ≤ R n°` (freyd `le_powerRel_iff`): the two divisions read back. -/
+theorem le_powerRel_iff {R : X ⟶ Y} {W : A ⟶ B} : W ≤ powerRel m n R ↔ W ≫ n ≤ m ≫ R ∧ m° ≫ W ≤ R ≫ n° :=
+  ⟨fun h => ⟨(comp_mono h le_rfl).trans (powerRel_comp_le_comp R),
+    (comp_mono le_rfl h).trans (recip_comp_powerRel_le R)⟩,
+   fun ⟨h1, h2⟩ => le_inf ((galois_rdiv n).le_u h1) (le_recip_iff.2 ((galois_rdiv m).le_u
+     (calc W° ≫ m = (m° ≫ W)° := by rw [recip_comp, recip_recip]
+       _ ≤ (R ≫ n°)° := recip_mono h2
+       _ = n ≫ R° := by rw [recip_comp, recip_recip])))⟩
+
+/-- **B&dM §5.4**: `P(R°) = P(R)°`, the converse swaps the two divisions. -/
+theorem powerRel_recip (R : X ⟶ Y) : powerRel n m R° = (powerRel m n R)° := by
+  rw [powerRel, powerRel, recip_inf, recip_recip, recip_recip, inf_comm]
+
+/-- **B&dM §5.4**: `R ≤ S ⟹ P(R) ≤ P(S)`. -/
+theorem powerRel_mono {R S : X ⟶ Y} (h : R ≤ S) : powerRel m n R ≤ powerRel m n S :=
+  le_powerRel_iff.2 ⟨(powerRel_comp_le_comp R).trans (comp_mono le_rfl h),
+    (recip_comp_powerRel_le R).trans (comp_mono h le_rfl)⟩
+
+/-- `𝟙 ≤ P(𝟙)`: a set is related to itself. -/
+theorem id_le_powerRel : 𝟙 A ≤ powerRel m m (𝟙 X) :=
+  le_powerRel_iff.2 ⟨(Category.id_comp m).trans_le (Category.comp_id m).symm.le,
+    (Category.comp_id _).trans_le (Category.id_comp _).symm.le⟩
+
+/-- **B&dM §5.4**, the half of functoriality every membership has: `P(R) P(S) ≤ P(R S)`, by the two cancellations of
+    `P(R)` and `P(S)` (freyd `powerRel_comp_le`). -/
+theorem powerRel_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : powerRel m n R ≫ powerRel n k S ≤ powerRel m k (R ≫ S) :=
+  le_powerRel_iff.2
+    ⟨calc (powerRel m n R ≫ powerRel n k S) ≫ k = powerRel m n R ≫ powerRel n k S ≫ k := Category.assoc ..
+       _ ≤ powerRel m n R ≫ n ≫ S := comp_mono le_rfl (powerRel_comp_le_comp S)
+       _ = (powerRel m n R ≫ n) ≫ S := (Category.assoc ..).symm
+       _ ≤ (m ≫ R) ≫ S := comp_mono (powerRel_comp_le_comp R) le_rfl
+       _ = m ≫ R ≫ S := Category.assoc ..,
+     calc m° ≫ powerRel m n R ≫ powerRel n k S = (m° ≫ powerRel m n R) ≫ powerRel n k S := (Category.assoc ..).symm
+       _ ≤ (R ≫ n°) ≫ powerRel n k S := comp_mono (recip_comp_powerRel_le R) le_rfl
+       _ = R ≫ n° ≫ powerRel n k S := Category.assoc ..
+       _ ≤ R ≫ S ≫ k° := comp_mono le_rfl (recip_comp_powerRel_le S)
+       _ = (R ≫ S) ≫ k° := (Category.assoc ..).symm⟩
+
+end DivisionAllegory
+
+/-- A tabular allegory (Freyd §2.14): every `R` is `f° g` for a jointly monic pair of maps `f`, `g`. A mixin over the
+    allegory a class already carries, so a `PowerAllegory` adds it without a second `Allegory`. -/
+class Tabular (C : Type u) [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [Allegory C] : Prop where
+  tabulate {X Y : C} (R : X ⟶ Y) : ∃ (T : C) (f : T ⟶ X) (g : T ⟶ Y), 𝟙 T ≤ f ≫ Allegory.recip f ∧
+    Allegory.recip f ≫ f ≤ 𝟙 X ∧ 𝟙 T ≤ g ≫ Allegory.recip g ∧ Allegory.recip g ≫ g ≤ 𝟙 Y ∧
+    Allegory.recip f ≫ g = R ∧ f ≫ Allegory.recip f ⊓ g ≫ Allegory.recip g ≤ 𝟙 T
+
 namespace PowerAllegory
 variable {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)] [PowerAllegory C]
   {X Y : C}
@@ -562,6 +630,86 @@ theorem lam_comp_existsImage {W : C} (R : W ⟶ X) (S : X ⟶ Y) : lam R ≫ exi
   calc lam R ≫ existsImage S = lam (lam R ≫ mem X ≫ S) := comp_Λ_of_map (lam_entire R) (lam_simple R) _
     _ = lam (R ≫ S) := by rw [← Category.assoc, Λ_eps_eq]
 
+variable {Z : C}
+
+/-- A leg of `P(R S) ≤ P(R) P(S)` (freyd `powerRel_leg_bound`): for `x` simple, `z` a map and `∋° x° z ≤ R S'° ∋°`, the
+    leg `x° Λ W`, `W = x ∋ R ⊓ z ∋ S'`, is below `P(R)`. Its `∋`-half is `x` simple; its `∋°`-half shunts the maps
+    `Λ W` and `z` and closes by the modular law. -/
+theorem recip_comp_lam_le_powerRel {T : C} {x : T ⟶ P X} {z : T ⟶ P Z} (hxS : x° ≫ x ≤ 𝟙 (P X))
+    (hzE : 𝟙 T ≤ z ≫ z°) (hzS : z° ≫ z ≤ 𝟙 (P Z)) (R : X ⟶ Y) (S' : Z ⟶ Y) {W : T ⟶ Y}
+    (hW : W = x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S') (h : (mem X)° ≫ x° ≫ z ≤ R ≫ S'° ≫ (mem Z)°) :
+    x° ≫ lam W ≤ powerRel (mem X) (mem Y) R :=
+  le_powerRel_iff.2
+    ⟨calc (x° ≫ lam W) ≫ mem Y = x° ≫ W := by rw [Category.assoc, Λ_eps_eq]
+       _ ≤ x° ≫ x ≫ mem X ≫ R := comp_mono le_rfl (hW.trans_le inf_le_left)
+       _ = (x° ≫ x) ≫ mem X ≫ R := (Category.assoc ..).symm
+       _ ≤ 𝟙 (P X) ≫ mem X ≫ R := comp_mono hxS le_rfl
+       _ = mem X ≫ R := Category.id_comp _,
+     calc (mem X)° ≫ x° ≫ lam W = ((mem X)° ≫ x°) ≫ lam W := (Category.assoc ..).symm
+       _ ≤ R ≫ (mem Y)° := (galois_comp_map (lam_entire W) (lam_simple W)).l_le <|
+         calc (mem X)° ≫ x° ≤ (R ≫ S'° ≫ (mem Z)° ≫ z°) ⊓ ((mem X)° ≫ x°) := le_inf
+               (((galois_comp_map hzE hzS).le_u ((Category.assoc ..).le.trans h)).trans_eq
+                 (by simp only [Category.assoc]))
+               le_rfl
+           _ ≤ R ≫ (S'° ≫ (mem Z)° ≫ z° ⊓ R° ≫ (mem X)° ≫ x°) := modular' R _ _
+           _ = R ≫ W° := by rw [inf_comm, hW, recip_inf]; simp only [recip_comp, Category.assoc]
+           _ = (R ≫ (mem Y)°) ≫ (lam W)° := by rw [Category.assoc, ← recip_comp, Λ_eps_eq]⟩
+
+section Tabular
+variable [Tabular C]
+
+/-- **B&dM §5.4**: `P(𝟙) = 𝟙`, the antisymmetry of `⊆`. `≥` is `id_le_powerRel`; `≤` tabulates `P(𝟙) = x° z`:
+    `x ∋ = z ∋` (each below the other, `x`, `z` entire, by the two halves of `P(𝟙)`), so `x = Λ(x ∋) = z` and `x° z = x° x ≤ 𝟙`. -/
+theorem powerRel_id : powerRel (mem X) (mem X) (𝟙 X) = 𝟙 (P X) := by
+  refine le_antisymm ?_ id_le_powerRel
+  obtain ⟨T, x, z, hxE, hxS, hzE, hzS, hxz, -⟩ := Tabular.tabulate (powerRel (mem X) (mem X) (𝟙 X))
+  have hzx : z ≫ mem X ≤ x ≫ mem X :=
+    calc z ≫ mem X = 𝟙 T ≫ z ≫ mem X := (Category.id_comp _).symm
+      _ ≤ (x ≫ x°) ≫ z ≫ mem X := comp_mono hxE le_rfl
+      _ = x ≫ powerRel (mem X) (mem X) (𝟙 X) ≫ mem X := by rw [← hxz]; simp only [Category.assoc]
+      _ ≤ x ≫ mem X ≫ 𝟙 X := comp_mono le_rfl (powerRel_comp_le_comp _)
+      _ = x ≫ mem X := by rw [Category.comp_id]
+  have hxz' : x ≫ mem X ≤ z ≫ mem X :=
+    calc x ≫ mem X = 𝟙 T ≫ x ≫ mem X := (Category.id_comp _).symm
+      _ ≤ (z ≫ z°) ≫ x ≫ mem X := comp_mono hzE le_rfl
+      _ = z ≫ ((mem X)° ≫ powerRel (mem X) (mem X) (𝟙 X))° := by
+        rw [← hxz]; simp only [recip_comp, recip_recip, Category.assoc]
+      _ ≤ z ≫ (𝟙 X ≫ (mem X)°)° := comp_mono le_rfl (recip_mono (recip_comp_powerRel_le _))
+      _ = z ≫ mem X := by rw [recip_comp, recip_recip, recip_id, Category.comp_id]
+  have hx : x = z := ((lam_up hxE hxS).2 rfl).trans ((lam_up hzE hzS).2 (le_antisymm hzx hxz')).symm
+  calc powerRel (mem X) (mem X) (𝟙 X) = x° ≫ z := hxz.symm
+    _ = x° ≫ x := by rw [hx]
+    _ ≤ 𝟙 (P X) := hxS
+
+/-- **B&dM §5.4**: `P(R) P(S) = P(R S)`. `≤` is `powerRel_comp_le`; `≥` tabulates `P(R S) = x° z` and factors it through
+    `h = Λ(x ∋ R ⊓ z ∋ S°)`: `x° z ≤ x° h h° z`, `x° h ≤ P(R)` and `z° h ≤ P(S°) = P(S)°`, the two legs (freyd
+    `powerRel_comp`). -/
+theorem powerRel_comp (R : X ⟶ Y) (S : Y ⟶ Z) :
+    powerRel (mem X) (mem Y) R ≫ powerRel (mem Y) (mem Z) S = powerRel (mem X) (mem Z) (R ≫ S) := by
+  refine le_antisymm (powerRel_comp_le R S) ?_
+  obtain ⟨T, x, z, hxE, hxS, hzE, hzS, hxz, -⟩ := Tabular.tabulate (powerRel (mem X) (mem Z) (R ≫ S))
+  have hx : x° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°) ≤ powerRel (mem X) (mem Y) R :=
+    recip_comp_lam_le_powerRel hxS hzE hzS R S° rfl <|
+      calc (mem X)° ≫ x° ≫ z = (mem X)° ≫ powerRel (mem X) (mem Z) (R ≫ S) := by rw [hxz]
+        _ ≤ (R ≫ S) ≫ (mem Z)° := recip_comp_powerRel_le _
+        _ = R ≫ S°° ≫ (mem Z)° := by rw [recip_recip, Category.assoc]
+  have hz : z° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°) ≤ (powerRel (mem Y) (mem Z) S)° := by
+    rw [inf_comm, ← powerRel_recip]
+    exact recip_comp_lam_le_powerRel hzS hxE hxS S° R rfl <|
+      calc (mem Z)° ≫ z° ≫ x = ((x° ≫ z) ≫ mem Z)° := by simp only [recip_comp, recip_recip, Category.assoc]
+        _ ≤ (mem X ≫ R ≫ S)° := recip_mono (by rw [hxz]; exact powerRel_comp_le_comp _)
+        _ = S° ≫ R° ≫ (mem X)° := by simp only [recip_comp, Category.assoc]
+  calc powerRel (mem X) (mem Z) (R ≫ S) = x° ≫ z := hxz.symm
+    _ = x° ≫ 𝟙 T ≫ z := by rw [Category.id_comp]
+    _ ≤ x° ≫ (lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°) ≫ (lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))°) ≫ z :=
+        comp_mono le_rfl (comp_mono (lam_entire _) le_rfl)
+    _ = (x° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°)) ≫ (z° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))° := by
+        rw [recip_comp, recip_recip]; simp only [Category.assoc]
+    _ ≤ powerRel (mem X) (mem Y) R ≫ (powerRel (mem Y) (mem Z) S)°° := comp_mono hx (recip_mono hz)
+    _ = powerRel (mem X) (mem Y) R ≫ powerRel (mem Y) (mem Z) S := by rw [recip_recip]
+
+end Tabular
+
 end PowerAllegory
 
 /-! ### `Core.Rel` is a distributive, division and power allegory: the fields, proved pointwise -/
@@ -604,6 +752,14 @@ instance : PowerAllegory RelObj.{u} where
           rw [hs, Set.mem_ofPred_eq, ← h]
           exact ⟨fun hb => ⟨s', hf', hb⟩, fun ⟨t, ht, hb⟩ => (hS t s' ⟨a, ht, hf'⟩) ▸ hb⟩
         exact this ▸ hf'
+
+instance : Tabular RelObj.{u} where
+  tabulate {X Y} R := ⟨.of {p : X.carrier × Y.carrier // R p.1 p.2}, Rel.graph (·.1.1), Rel.graph (·.1.2),
+    fun p _ h => ⟨p.1.1, rfl, h ▸ rfl⟩, fun _ _ ⟨_, h1, h2⟩ => h1.trans h2.symm,
+    fun p _ h => ⟨p.1.2, rfl, h ▸ rfl⟩, fun _ _ ⟨_, h1, h2⟩ => h1.trans h2.symm,
+    funext fun a => funext fun b =>
+      propext ⟨fun ⟨p, h1, h2⟩ => by subst h1 h2; exact p.2, fun h => ⟨⟨(a, b), h⟩, rfl, rfl⟩⟩,
+    fun _ _ ⟨⟨_, h1, h2⟩, ⟨_, h3, h4⟩⟩ => Subtype.ext (Prod.ext (h1.symm.trans h2) (h3.symm.trans h4))⟩
 
 /-! ### The derived laws on the root `Rel α β`: the domain `𝓓 R = 𝟙 ∩ R R°` (Freyd §2.13)
   `𝓓 R ≤ 𝟙` and `𝓓 R ≤ R R°` are `inf_le_left`, `inf_le_right`; monotonicity is `galois_dom_top.monotone_l`. -/
