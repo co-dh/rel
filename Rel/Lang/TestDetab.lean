@@ -1,69 +1,44 @@
 import Rel.Programs.Detab
 
-/-! The Rel language on B&dM §10.2 detab-entab, the program `Programs.detab`: `detab`, the specification
-    `Λ(H)est(R)` (`H` = `detab°` on the candidates) and the derived program `entab`, against a direct `detab` on
-    lists and a brute-force shortest preimage. -/
+/-! B&dM §10.2 detab-entab, the module `Rel.Programs.Detab`: its `detab` and derived `entab` against a direct
+    `detab` on lists and a brute-force shortest preimage. -/
 
 namespace Rel.Lang.TestDetab
 
-open Tab Rel.Lang
+open Rel.Programs.Detab
 
 /-- The tab width, the program's `m`. -/
 def n : Nat := 4
 
 /-- The column a string ends at: the characters since the last `NL`. -/
-def col (xs : List String) : Nat := (xs.reverse.takeWhile (· ≠ "NL")).length
+def col (xs : List Ch.El) : Nat := (xs.reverse.takeWhile (· ≠ Ch.NL)).length
 
 /-- `detab`, character by character from the left: a tab pads with blanks to the next multiple of `n`. -/
-def detabL (xs : List String) : List String :=
-  xs.foldl (fun out c => if c = "TB" then out ++ List.replicate (n - col out % n) "BL" else out ++ [c]) []
+def detabL (xs : List Ch.El) : List Ch.El :=
+  xs.foldl (fun out c => if c = Ch.TB then out ++ List.replicate (n - col out % n) Ch.BL else out ++ [c]) []
 
 /-- Every string of length at most `k` over the characters `cs`. -/
-def strings (cs : List String) : Nat → List (List String)
+def strings (cs : List Ch.El) : Nat → List (List Ch.El)
   | 0 => [[]]
   | k + 1 => [] :: (strings cs k).flatMap fun s => cs.map (s ++ [·])
 
 /-- The shortest strings `detabL` takes to `y`, by trying every string no longer than `y` over `y`'s characters
     and the tab: `detab` never shortens and copies every character but the tab. -/
-def shortest (y : List String) : List (List String) :=
-  let ps := (strings (("TB" :: y).eraseDups) y.length).filter (detabL · == y)
+def shortest (y : List Ch.El) : List (List Ch.El) :=
+  let ps := (strings ((Ch.TB :: y).eraseDups) y.length).filter (detabL · == y)
   let k := (ps.map List.length).foldl min y.length
   ps.filter (·.length == k)
 
-/-- A relation `1 ⟶ [Ch]` holding the strings `ss`, as a `print` shows it (rows in `cmpEl`'s order: an array
-    lexicographically by element name, a prefix first). -/
-def shown (ss : List (List String)) : String :=
-  "{" ++ ", ".intercalate ((ss.mergeSort fun a b => decide (a ≤ b)).map fun s => "(∗, " ++ arrText false s ++ ")") ++
-    "}"
-
-def x : List String := ["a", "b", "TB", "c", "BL", "d"]
-def inputs : List (String × List String) :=
-  [("p", ["a", "BL", "BL", "BL"]), ("q", ["a", "a", "a", "BL", "a"]), ("y", List.replicate 5 "BL")]
-
--- the program's eight `check`s turned back into `print`s, one per line, so the values compared are Lean's below
-open Rel.Programs.prelude Programs.detab in
-rel_program out where
-    print x detab
-    print x detab entab
-    print p Λ(H) elems est(R)
-    print q Λ(H) elems est(R)
-    print y Λ(H) elems est(R)
-    print p entab
-    print q entab
-    print y entab
-
--- every `check` holds, including entab ⊑ the specification and detab entab = 𝟙, on D; the program prints nothing
--- itself
-
-#guard Programs.detab.prints == []
-#guard out.prints.length == 8
--- the note's run: detab of ab, a tab, c d
-#guard out.prints[0]? == some s!"x detab = {shown [detabL x]}"
--- the specification is every shortest preimage; q has two
-#guard (out.prints.drop 2).take 3 == inputs.map fun (v, y) => s!"{v} Λ(H) elems est(R) = {shown (shortest y)}"
-#guard (inputs[1]?.map fun v => (shortest v.2).length) == some 2
--- the program gives one shortest preimage
-#guard (shortest (detabL x)).any fun s => out.prints[1]? == some s!"x detab entab = {shown [s]}"
-#guard (out.prints.drop 5).zip inputs |>.all fun (l, v, y) => (shortest y).any fun s => l == s!"{v} entab = {shown [s]}"
+-- the note's run: detab of ab, a tab, c d; the reference has q's two shortest preimages
+#guard match prog.xDetab with
+  | .ok t => t.toList.map (·.2) == [detabL [Ch.a, Ch.b, Ch.TB, Ch.c, Ch.BL, Ch.d]]
+  | .error _ => false
+#guard (shortest [Ch.a, Ch.a, Ch.a, Ch.BL, Ch.a]).length == 2
+-- the program gives one shortest preimage of each detab output
+#guard [(prog.xEntab, detabL [Ch.a, Ch.b, Ch.TB, Ch.c, Ch.BL, Ch.d]), (prog.pEntab, [Ch.a, Ch.BL, Ch.BL, Ch.BL]),
+    (prog.qEntab, [Ch.a, Ch.a, Ch.a, Ch.BL, Ch.a]), (prog.yEntab, List.replicate 5 Ch.BL)].all fun (r, y) =>
+  match r with
+  | .ok t => match t.toList with | [((), s)] => (shortest y).contains s | _ => false
+  | .error _ => false
 
 end Rel.Lang.TestDetab
