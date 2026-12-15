@@ -15,7 +15,7 @@ variable {A B : Obj}
 
 /-- freyd's `⊸ nil`: `nil` at `A × A.L`, the step that ends a prefix. -/
 @[rel law] def discNil : A × A.L ⟶ A.L := nil
-/-- freyd's `prefix` on cons lists (the prelude's `prefix` is the same relation, `cat° ≫ π₁`). -/
+/-- freyd's `prefix` on cons lists (the prelude's `prefix`, `cat° ≫ π₁`, by `prefCPrefix`). -/
 @[rel law] def prefC : A.L ⟶ A.L := ⦇nil, discNil ⊔ cons⦈ʳ
 
 theorem nil_iff (a : A.El) (l : List B.El) : (nil : A ⟶ B.L) a l ↔ l = [] := by
@@ -50,6 +50,52 @@ theorem twStep_iff (p : A ⟶ A) (x : A.El) (u w : List A.El) :
     exact ⟨a, hp, rfl⟩
   · rintro ⟨a, hp, rfl⟩
     exact ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩
+
+/-- The prelude's `prefix = cat° π₁` reads `v <+: xs`. -/
+theorem prefix_iff (xs v : List A.El) : («prefix» : A.L ⟶ A.L) xs v ↔ v <+: xs := by
+  simp only [«prefix», cat, Relation.Comp, flip, catRP_iff]
+  constructor
+  · rintro ⟨⟨a, b⟩, h, hv⟩
+    rw [catRP_iff] at h
+    obtain rfl : v = a := by simpa [π₁, Core.Rel.graph] using hv
+    exact ⟨b, h.symm⟩
+  · rintro ⟨t, rfl⟩
+    exact ⟨(v, t), (catRP_iff _ _ _).2 rfl, rfl⟩
+
+/-- B&dM p.126, the `nil` half of `prefix = ⦇nil, nil ∪ cons⦈`: the one prefix of `[]` is `[]`. -/
+@[rel law] theorem prefixNil : (nil : Obj.one ⟶ A.L) ≫ «prefix» = nil := by
+  funext u w
+  refine propext ⟨?_, fun h => ?_⟩
+  · rintro ⟨v, hv, h⟩
+    rw [nil_iff] at hv
+    subst hv
+    exact (nil_iff _ _).2 (List.prefix_nil.1 ((prefix_iff _ _).1 h))
+  · rw [nil_iff] at h
+    subst h
+    exact ⟨[], (nil_iff _ _).2 rfl, (prefix_iff _ _).2 List.nil_prefix⟩
+
+/-- B&dM p.126, the `cons` half: a prefix of `x :: xs` is `[]` or `x` before a prefix of `xs`. -/
+@[rel law] theorem prefixCons : cons ≫ «prefix» = (𝟙 × «prefix») ≫ (discNil ⊔ cons : A × A.L ⟶ A.L) := by
+  funext q w
+  obtain ⟨x, xs⟩ := q
+  refine propext ⟨?_, ?_⟩
+  · rintro ⟨_, rfl, h⟩
+    rcases List.prefix_cons_iff.1 ((prefix_iff _ _).1 h) with rfl | ⟨t, rfl, ht⟩
+    · exact ⟨(x, []), ⟨rfl, (prefix_iff _ _).2 List.nil_prefix⟩, Or.inl ((nil_iff _ _).2 rfl)⟩
+    · exact ⟨(x, t), ⟨rfl, (prefix_iff _ _).2 ht⟩, Or.inr rfl⟩
+  · rintro ⟨⟨x', u⟩, ⟨hx, hu⟩, h⟩
+    obtain rfl : x' = x := hx.symm
+    refine ⟨x' :: xs, rfl, (prefix_iff _ _).2 ?_⟩
+    rcases h with h | h
+    · rw [show w = [] from (nil_iff _ _).1 h]
+      exact List.nil_prefix
+    · obtain rfl := h
+      exact List.prefix_cons_iff.2 (Or.inr ⟨u, rfl, (prefix_iff _ _).1 hu⟩)
+
+/-- B&dM p.126 `prefix = ⦇nil, nil ∪ cons⦈`: `prefix` meets both equations of the fold, so by `foldrUP` it is the
+fold. -/
+@[rel law] theorem prefCPrefix : (prefC : A.L ⟶ A.L) = «prefix» :=
+  ((foldrUP nil _ _).2 ⟨prefixNil, prefixCons⟩).symm
 
 /-- `prefC ≫ L(p)` at `[]` (freyd's `takewhile_alg_comm`, its `nil` half): the one prefix of `[]` is `[]`. -/
 @[rel law] theorem takewhileNil (p : A ⟶ A) : (nil : Obj.one ⟶ A.L) ≫ prefC ≫ L p = nil := by
