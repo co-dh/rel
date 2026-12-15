@@ -306,7 +306,7 @@ syntax (name := sInput) &"input" relWord relType &" from " (&"csv" (char)?)? str
 -- name as an `input` is, bound to the dictionary the inputs before it grew; `&`, so `dictionary` stays a name
 syntax (name := sDict) &"dictionary" relWord relType : relStmt
 syntax (name := sOutput)&"output" relWord &" to " (&"csv" (char)?)? str : relStmt
-/-- The separator of `(&"csv" (char)?)?` (`sInput`, `sOutput`, `@[rel input|output]`): none without `csv`, `,` when no char
+/-- The separator of `(&"csv" (char)?)?` (`sInput`, `sOutput`): none without `csv`, `,` when no char
     is written, else the char, which is one byte; or the node at fault and why. -/
 def csvSepOf (o : Syntax) : Except (Syntax × String) (Option UInt8) := if o.getNumArgs == 0 then pure none else
   if o[1].getNumArgs == 0 then pure (some 44) else match o[1][0].isCharLit? with

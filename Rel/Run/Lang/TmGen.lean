@@ -793,6 +793,25 @@ def ioOut (inst done d : Lean.Expr) (σ : List (String × Obj × Obj × Lean.Exp
     | none, some (_, _, t) => ioOut inst done d σ os (ws ++ [write t])
     | none, none => throwError "rel_program expansion: internal: the output `{x}` is no run-time name bound before it"
 
+/-- The table of `x`, the `Once` `o` whose body `e` is numbered with the program's terms, run by `Tm.gen` under the
+    share table `sh`, its variables (`Once.binds`) bound to the tables `args` (name, `A`, `B`, table) of its
+    parameters (`Code.args`, as `Sound.inputs` states), and run (`Table.ofRun`): an `IO (Tab A B)`. -/
+def runArgs (sh e : Lean.Expr) (o : Once) (x : String) (args : List (String × Obj × Obj × Lean.Expr)) :
+    MetaM Lean.Expr := do
+  let ⟨A, B, _⟩ := o.res
+  unless o.binds.length == args.length do
+    throwError "rel_program: the constant `{o.const}` of `{x}` binds {o.binds.length} variables, and `{x}` is given \
+      the tables {args.map (·.1)}; a definition run on tables takes no object variable"
+  -- `Code.bind` reads a variable at other objects than it is bound at as `𝟘`: each table at its parameter's
+  for ((d, X, Y, _), (P, Q, _)) in args.zip o.params do
+    unless X == P && Y == Q do
+      throwError "rel_program expansion: internal: `{d}` is a table at {repr X} ⟶ {repr Y}, and `{x}` reads it \
+        at {repr P} ⟶ {repr Q}"
+  let xs ← mkListLit (mkApp2 (mkConst ``Sigma [0, 0]) (mkConst ``Obj) (sigM ``Rel.Rel))
+    (args.map fun (_, X, Y, t) => sigE ``Rel.Rel X Y (tabRel (oE X) (oE Y) t))
+  pure (mkApp4 (mkConst ``Table.ofRun) (oE A) (oE B) (toExpr x)
+    (g ``Tm.gen #[g ``Code.args #[sh, toExpr o.binds, xs, toExpr ([] : List Bool)], oE A, oE B, e]))
+
 /-- The reads and run-time definitions of `n.io` (`ioE`) from `ss` on, each one `reach` holds bound once in statement
     order: an input read from its path (`Table.read`, `readKeyed`, `readCsvDict`); a definition its constant's body
     (`body`, numbered with the program's terms, as an `Expr`) run by `Tm.gen` under the share table `sh`, its
@@ -824,19 +843,9 @@ def ioGo (inst sh : Lean.Expr) (body : Lean.Name → Option (Once × Lean.Expr))
       | throwError "rel_program expansion: internal: `{x}` reaches an output and its constant `{c}` has no body here"
     let ⟨A, B, _⟩ := o.res
     let args ← ds.mapM fun d => match σ.lookup d with
-      | some a => pure a
+      | some a => pure (d, a)
       | none => throwError "rel_program expansion: internal: `{d}` is not bound before `{x}`"
-    unless o.binds.length == args.length do
-      throwError "rel_program: the constant `{c}` of `{x}` binds {o.binds.length} variables, and `{x}` mentions the \
-        run-time names {ds}; a run-time definition takes no object variable"
-    -- `Code.bind` reads a variable at other objects than it is bound at as `𝟘`: each table at its parameter's
-    for (d, (X, Y, _), (P, Q, _)) in ds.zip (args.zip o.params) do
-      unless X == P && Y == Q do
-        throwError "rel_program expansion: internal: `{d}` is a table at {repr X} ⟶ {repr Y}, and `{x}` reads it \
-          at {repr P} ⟶ {repr Q}"
-    let xs ← mkListLit (mkApp2 (mkConst ``Sigma [0, 0]) (mkConst ``Obj) (sigM ``Rel.Rel)) (args.map fun (X, Y, t) => sigE ``Rel.Rel X Y (tabRel (oE X) (oE Y) t))
-    let v := g ``Tm.gen #[g ``Code.args #[sh, toExpr o.binds, xs, toExpr ([] : List Bool)], oE A, oE B, e]
-    bindIO inst (mkApp4 (mkConst ``Table.ofRun) (oE A) (oE B) (toExpr x) v) (mkApp2 (mkConst ``Tab) (oE A) (oE B)) x
+    bindIO inst (← runArgs sh e o x args) (mkApp2 (mkConst ``Tab) (oE A) (oE B)) x
       fun t => ioGo inst sh body reach fin ss ((x, A, B, t) :: σ) d
   | .output .. :: ss, σ, d => ioGo inst sh body reach fin ss σ d
 
@@ -890,6 +899,10 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
       | none => throwError "rel_program: `{x}` reaches an output and its constant `{c}` was elaborated once by no \
           program, so `io` cannot compute it"
     | _ => pure none
+  -- and this program's definitions with parameters that read no universe, each run on tables as `c.run`; numbered
+  -- with the program's terms like the run-time ones, so `n.proof.sound` covers its code too
+  let rts := rts ++ (os.filter fun o => !o.params.isEmpty && !o.tst && o.binds.length == o.params.length &&
+    !rts.any (·.2.const == o.const)).map fun o => (toString o.const, o)
   let terms : List Res := ds.map (·.2) ++ ps.map (·.2.1) ++
     cs.map (fun (_, _, _, _, _, _, ⟨A, B, R, _⟩) => ⟨A, B, R⟩) ++ cs.map fun (_, _, _, _, _, _, ⟨A, B, _, S⟩) => ⟨A, B, S⟩
   -- every node of every term the program runs has code (`Tm.hasCode`)
@@ -900,8 +913,8 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   for (x, o) in rts do
     let off := (noCode ctors o.res.2.2).eraseDups
     unless off.isEmpty do
-      throwError "rel_program: `{x}` reaches an output and these nodes of its body have no kernel body (GenK), so \
-        `io` cannot compute it: {off}"
+      throwError "rel_program: `{x}` is run on tables (`io`, `.run`) and these nodes of its body have no kernel \
+        body (GenK): {off}"
   let (nt, parts) := Code.program (terms ++ rts.map (·.2.res))
   -- the premise of `Code.program_sound`, kernel-checked as `n.proof.shares` (`Tm.shareOK_iff`); `GenSound` imports this
   -- module, so this check only names the import the program module is missing
@@ -1031,6 +1044,14 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   addConst (n ++ `outputs) lty (toExpr (io.filterMap fun | .output x _ _ _ _ c p _ => some (x, c.isSome, p) | _ => none))
   let body (c : Lean.Name) := (rts.zip rE).findSome? fun ((_, o), (_, _, e)) => if o.const == c then some (o, e) else none
   addConst (n ++ `io) (mkApp (mkConst ``IO) (mkConst ``Unit)) (← ioE io reach shC body)
+  -- each definition run on tables as `c.run : Tab P₁ Q₁ → … → IO (Tab A B)`, its parameters in order (`runArgs`):
+  -- how `main` applies a definition to the tables it read, naming no variable slot
+  for ((x, o), (_, _, e)) in rts.zip rE do
+    if o.binds.length == o.params.length && !(← getEnv).contains (o.const ++ `run) then
+      let ts := o.params.toArray.mapIdx fun i (P, Q, _) => (Name.mkSimple s!"t{i}", mkApp2 (mkConst ``Tab) (oE P) (oE Q))
+      let v ← withLocalDeclsDND ts fun fs => do
+        mkLambdaFVars fs (← runArgs shC e o x ((o.params.zip fs.toList).map fun ((P, Q, _), f) => (x, P, Q, f)))
+      addConst (o.const ++ `run) (← inferType v) v
 
 end Expand
 
