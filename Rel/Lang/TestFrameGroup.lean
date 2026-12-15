@@ -33,6 +33,8 @@ def sd2 : Obj.long ⟶ K × Obj.long := sortByDesc (𝟙 : Obj.long ⟶ Obj.long
 def co : Obj.long ⟶ K × Obj.long.L := collect (𝟙 : Obj.long ⟶ Obj.long) π₁ π₂ x
 def cdk : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
 def cdv : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₂)
+/-- rows 2 and 7 repeat rows 0 and 1 -/
+def fox : Obj.long ⟶ Obj.long := firstOcc (𝟙 : Obj.long ⟶ Obj.long) x
 def mk : Obj.one ⟶ K := mode (𝟙 : Obj.long ⟶ Obj.long) π₁ x
 def mv : Obj.one ⟶ Obj.long := mode (𝟙 : Obj.long ⟶ Obj.long) π₂ x
 
@@ -52,6 +54,7 @@ def mv : Obj.one ⟶ Obj.long := mode (𝟙 : Obj.long ⟶ Obj.long) π₂ x
 #guard (prog.co.map Tab.toList).toOption == some [(0, K.B, [5, 5, 1]), (1, K.A, [3, 7, 3]), (2, K.C, [1, 2])]
 #guard (prog.cdk.map Tab.toList).toOption == some [((), 3)]
 #guard (prog.cdv.map Tab.toList).toOption == some [((), 5)]
+#guard (prog.fox.map Tab.toList).toOption == some [(0, 0), (1, 1), (2, 3), (3, 4), (4, 5), (5, 6)]
 #guard (prog.mk.map Tab.toList).toOption == some [((), K.B)]
 #guard (prog.mv.map Tab.toList).toOption == some [((), 5)]
 

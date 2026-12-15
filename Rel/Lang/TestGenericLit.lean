@@ -2,8 +2,8 @@ import Rel.Programs.FrameCalc
 
 rel_module
 
-/-! A numeral literal in the body of a generic definition: Lean elaborates the literal at the object the call puts
-    it at. `quantile` stands in for the frame library's, with its parameter shape. Expected rows by hand: `inc` adds
+/-! A numeral literal in the body of a definition called with other arguments: `inc` and `quantile` (standing in for
+    the frame library's, with its parameter shape) at `Obj.long`. Expected rows by hand: `inc` adds
     1 to 5; `percentile` adds 100 to 5, `a` takes 105 to 7, `s` takes 7 to 3. -/
 
 open Rel Rel.Prog Rel.Prelude

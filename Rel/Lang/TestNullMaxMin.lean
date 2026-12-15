@@ -31,6 +31,9 @@ def mx : Obj.long ⟶ Obj.long := pair nc nd ≫ maxO ≫ [({((), 40)} : Obj.one
 def mn : Obj.long ⟶ Obj.long := pair nc nd ≫ minO ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
 def mx5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ maxO ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
 def mn5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ minO ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+/-- `+ -` propagate the null, as q's `1+0N = 0N` -/
+def vpl : Obj.long ⟶ Obj.long := pair nc nd ≫ plus ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def vmi : Obj.long ⟶ Obj.long := pair nc nd ≫ minus ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
 
 #rel_compile prog
 
@@ -38,5 +41,7 @@ def mn5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ minO ≫ [({((), 40)} : Obj.on
 #guard (prog.mn.map Tab.toList).toOption == some [(0, 2), (1, 40), (2, 40), (3, 40), (4, 1), (5, 40), (6, 40), (7, 40)]
 #guard (prog.mx5.map Tab.toList).toOption == some [(0, 5), (1, 5), (2, 5), (3, 5), (4, 7), (5, 5), (6, 5), (7, 5)]
 #guard (prog.mn5.map Tab.toList).toOption == some [(0, 5), (1, 40), (2, 5), (3, 40), (4, 5), (5, 40), (6, 40), (7, 3)]
+#guard (prog.vpl.map Tab.toList).toOption == some [(0, 7), (1, 40), (2, 40), (3, 40), (4, 8), (5, 40), (6, 40), (7, 40)]
+#guard (prog.vmi.map Tab.toList).toOption == some [(0, 3), (1, 40), (2, 40), (3, 40), (4, 6), (5, 40), (6, 40), (7, 40)]
 
 end Rel.Lang.TestNullMaxMin
