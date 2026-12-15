@@ -122,26 +122,7 @@ def vocabError? (decl : Name) (ok : Name → Bool) : MetaM (Option MessageData) 
         built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \\ ᶜ 𝟙` and the connectives"
   return none
 
-/-- Where the run reads or writes a declaration (`doc/rel-lean-subset.zh.typ` 其它语句): `@[rel input "dir"]` an opaque
-    relation read from `dir`, `@[rel dictionary]` the program's dictionary, `@[rel output "dir"]` a definition written
-    to `dir`; `csv` a CSV file, with its one-byte separator (`Embed.csvSepOf`). -/
-inductive RelIo
-  | input (csv : Option UInt8) (path : String)
-  | dict
-  | output (csv : Option UInt8) (path : String)
-  deriving Inhabited, BEq, Repr
-
-/-- Each declaration's `RelIo`, in the order the attributes were given. -/
-initialize relIoExt : SimplePersistentEnvExtension (Name × RelIo) (List (Name × RelIo)) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := fun s e => s ++ [e]
-    addImportedFn := fun as => as.foldl (fun s a => s ++ a.toList) [] }
-
--- the source of an input or output, as `input … from` and `output … to` write it (`Embed.sInput`)
-syntax relIoSrc := (&"csv" (char)?)? str
-
-syntax (name := rel) "rel" (&" law" <|> &" den" <|> (&" input" relIoSrc) <|> &" dictionary" <|> (&" output" relIoSrc))? :
-  attr
+syntax (name := rel) "rel" (&" law" <|> &" den")? : attr
 
 initialize registerBuiltinAttribute {
   name := `rel
@@ -152,24 +133,6 @@ initialize registerBuiltinAttribute {
     unless kind == .global do throwError "@[rel] `{decl}`: the name table is global; drop `local`/`scoped`"
     let law := (stx.find? (·.isToken "law")).isSome
     let env ← getEnv
-    -- an input, the dictionary or an output is a declaration of the `rel_module`, recorded for `#rel_compile`
-    let src (k : Option UInt8 → String → RelIo) : AttrM RelIo := do
-      let some s := stx.find? (·.isOfKind ``relIoSrc) | throwError "@[rel] `{decl}`: no source `\"dir\"` or `csv \"file\"`"
-      let some f := s[1].isStrLit? | throwErrorAt s[1] "expected the path as a string literal"
-      match Embed.csvSepOf s[0] with | .ok c => pure (k c f) | .error (n, m) => throwErrorAt n m
-    let io? ← if (stx.find? (·.isToken "input")).isSome then some <$> src .input
-      else if (stx.find? (·.isToken "output")).isSome then some <$> src .output
-      else pure (if (stx.find? (·.isToken "dictionary")).isSome then some .dict else none)
-    if let some k := io? then
-      unless (relModExt.getState env).contains env.mainModule do
-        throwError "@[rel] `{decl}`: an input, a dictionary or an output belongs to a program; put it in a `rel_module`"
-      match k, ← getConstInfo decl with
-      | .output .., .defnInfo _ | .input .., .opaqueInfo _ | .dict, .opaqueInfo _ => pure ()
-      | .output .., _ => throwError "@[rel output] `{decl}`: an output is a definition (`def`), whose value the run writes"
-      | _, _ => throwError "@[rel input|dictionary] `{decl}`: an input or the dictionary is an `opaque`: its value is \
-          read at run time, unknown to a proof"
-      modifyEnv (relIoExt.addEntry · (decl, k))
-      return
     if (stx.find? (·.isToken "den")).isSome then
       unless (← getConstInfo decl) matches .thmInfo _ do
         throwError "@[rel den] `{decl}`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`"
