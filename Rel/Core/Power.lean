@@ -2,6 +2,7 @@ module
 
 public import Rel.Core.Relator
 public import Rel.Core.Allegory
+public import Rel.Core.Initial
 
 @[expose] public section
 
@@ -30,20 +31,21 @@ def Relator.powerOf {O : Type u} {El : O → Type} (P : O → O) (m : ∀ X, Rel
   map_comp R S := le_antisymm (DivisionAllegory.powerRel_comp_le (C := RelObj) R S) (comp_le R S)
   map_recip R := DivisionAllegory.powerRel_recip (C := RelObj) R
 
-section
-variable {O : Type u} {El : O → Type} {P : O → O} {m : ∀ X, RelObj.of (El (P X)) ⟶ RelObj.of (El X)} {hid hcomp}
-  {X Y : O} (R : _root_.Rel (El X) (El Y))
-
-/-- `P(R) ∋ ≤ ∋ R`, `∋` lax natural (B&dM p.133): `DivisionAllegory.powerRel_comp_le_comp` on `Rel`. -/
-theorem powerOf_map_comp_le : Relation.Comp ((Relator.powerOf P m hid hcomp).map R) (m Y) ≤ Relation.Comp (m X) R :=
-  DivisionAllegory.powerRel_comp_le_comp (C := RelObj) R
-
-/-- `∋° P(R) ≤ R ∋°`: `DivisionAllegory.recip_comp_powerRel_le` on `Rel`. -/
-theorem recip_comp_powerOf_map_le :
-    Relation.Comp (flip (m X)) ((Relator.powerOf P m hid hcomp).map R) ≤ Relation.Comp R (flip (m Y)) :=
-  DivisionAllegory.recip_comp_powerRel_le (C := RelObj) R
-
-end
+open Allegory in
+/-- `m` is the membership of `powerOf` (B&dM §5.4, p.133): `lax` is `powerRel_comp_le_comp`; `all` is `le_powerRel_iff` at
+    the coreflexive `W = 𝟙 ⊓ (m Q) / m`, `W m ≤ m Q` by division and `m° W = (W m)° ≤ (m Q)° = Q m°`. -/
+def Membership.powerOf {O : Type u} {El : O → Type} {P : O → O} {m : ∀ X, RelObj.of (El (P X)) ⟶ RelObj.of (El X)}
+    {hid hcomp} : Membership (Relator.powerOf P m hid hcomp) where
+  mem X := m X
+  lax R := DivisionAllegory.powerRel_comp_le_comp (C := RelObj) R
+  all {B Q} hQ :=
+    have h1 : (𝟙 _ ⊓ DivisionAllegory.rdiv (m B ≫ Q) (m B)) ≫ m B ≤ m B ≫ Q :=
+      (DivisionAllegory.galois_rdiv (m B) _ _).2 inf_le_right
+    DivisionAllegory.le_powerRel_iff.2 ⟨h1,
+      calc (m B)° ≫ (𝟙 _ ⊓ DivisionAllegory.rdiv (m B ≫ Q) (m B))
+          = ((𝟙 _ ⊓ DivisionAllegory.rdiv (m B ≫ Q) (m B)) ≫ m B)° := by rw [recip_comp, corefl_recip inf_le_left]
+        _ ≤ (m B ≫ Q)° := recip_mono h1
+        _ = Q ≫ (m B)° := by rw [recip_comp, corefl_recip (C := RelObj) (X := .of (El B)) hQ]⟩
 
 /-- The power relator `P` on types (B&dM §5.4): `F(α) = Set α` at `PowerAllegory`'s `∋`, whose `powerRel_id` and
     `powerRel_comp` (through `Tabular`) are the two laws a membership adds. -/
@@ -51,5 +53,9 @@ def Relator.power : Relator (O := Type) :=
   Relator.powerOf (El := fun α => α) Set (fun α => PowerAllegory.mem (C := RelObj) (.of α))
     (fun α => PowerAllegory.powerRel_id (C := RelObj) (X := .of α))
     fun R S => (PowerAllegory.powerRel_comp (C := RelObj) (X := .of _) (Y := .of _) (Z := .of _) R S).ge
+
+/-- `PowerAllegory.mem` is the membership of `P`: `Membership.powerOf` at `∋`, its `mem` the class's by definition. -/
+def Membership.power : Membership Relator.power := Membership.powerOf
+
 
 end Rel.Core

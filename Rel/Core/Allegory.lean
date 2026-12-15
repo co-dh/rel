@@ -796,14 +796,25 @@ theorem comp_Λ_of_map {W : C} {f : W ⟶ X} (hE : 𝟙 W ≤ f ≫ f°) (hS : f
 `Q` is another representation of sets (`Obj`'s sorted arrays, `m = elems ∋`): `Λ R (Λ m)°` sends a point to the `Q`
 holding its image set, simple always, entire where `Q` holds that set. -/
 
-/-- `(Λ R (Λ m)°) m = R` where `Λ R (Λ m)°` is entire (freyd `Λ_comp_eps`): `≤` as `(Λ m)° Λ m ≤ 𝟙`; `≥` as
+/-- `Λ R (Λ m)° ≤ R / m ⊓ (m / R)°` (B&dM 4.6's bound on `Λ`, read in `m`): `(Λ R (Λ m)°) m ≤ Λ R ∋ = R` as `(Λ m)° Λ m ≤ 𝟙`, and
+    `(Λ R (Λ m)°)° R = Λ m (Λ R)° R ≤ Λ m ∋ = m` (`comp_Λ_recip_le_recip_eps`). -/
+theorem lam_comp_recip_lam_le {Q : C} (R : X ⟶ Y) (m : Q ⟶ Y) :
+    lam R ≫ (lam m)° ≤ DivisionAllegory.rdiv R m ⊓ (DivisionAllegory.rdiv m R)° :=
+  le_inf
+    ((galois_rdiv m _ _).1
+      (calc (lam R ≫ (lam m)°) ≫ m = lam R ≫ ((lam m)° ≫ lam m) ≫ mem Y := by rw [Category.assoc, Category.assoc, Λ_eps_eq]
+        _ ≤ lam R ≫ 𝟙 (P Y) ≫ mem Y := comp_mono le_rfl (comp_mono (lam_simple m) le_rfl)
+        _ = R := by rw [Category.id_comp, Λ_eps_eq]))
+    (le_recip_iff.2 ((galois_rdiv R _ _).1
+      (calc (lam R ≫ (lam m)°)° ≫ R = lam m ≫ (R° ≫ lam R)° := by simp only [recip_comp, recip_recip, Category.assoc]
+        _ ≤ lam m ≫ mem Y := comp_mono le_rfl (le_recip_iff.1 (comp_Λ_recip_le_recip_eps R))
+        _ = m := Λ_eps_eq m)))
+
+/-- `(Λ R (Λ m)°) m = R` where `Λ R (Λ m)°` is entire (freyd `Λ_comp_eps`): `≤` by `lam_comp_recip_lam_le`; `≥` as
     `R ≤ (Λ R (Λ m)°)(Λ R (Λ m)°)° R` and `(Λ R)° R ≤ ∋` (`comp_Λ_recip_le_recip_eps`). -/
 theorem lam_comp_recip_lam_comp_eq {Q : C} {R : X ⟶ Y} {m : Q ⟶ Y}
     (h : 𝟙 X ≤ (lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)°) : (lam R ≫ (lam m)°) ≫ m = R :=
-  le_antisymm
-    (calc (lam R ≫ (lam m)°) ≫ m = lam R ≫ ((lam m)° ≫ lam m) ≫ mem Y := by rw [Category.assoc, Category.assoc, Λ_eps_eq]
-      _ ≤ lam R ≫ 𝟙 (P Y) ≫ mem Y := comp_mono le_rfl (comp_mono (lam_simple m) le_rfl)
-      _ = R := by rw [Category.id_comp, Λ_eps_eq])
+  le_antisymm ((galois_rdiv m _ _).2 ((lam_comp_recip_lam_le R m).trans inf_le_left))
     (calc R = 𝟙 X ≫ R := (Category.id_comp _).symm
       _ ≤ ((lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)°) ≫ R := comp_mono h le_rfl
       _ = (lam R ≫ (lam m)°) ≫ lam m ≫ (R° ≫ lam R)° := by simp only [recip_comp, recip_recip, Category.assoc]
@@ -1042,6 +1053,15 @@ theorem RelObj.map_cancel {A X T : RelObj.{u}} {m : A ⟶ X} (hm : ∀ s t, m s 
     · obtain ⟨s'', hf'', hb''⟩ : (f ≫ m) t b := h ▸ ⟨s', hg, hb⟩
       exact (hfS s'' s ⟨t, hf'', hs⟩ : s'' = s) ▸ hb''
   exact le_antisymm (le hfS hgE hgS h) (le hgS hfE hfS h.symm)
+
+/-- `≫`, `°` and `𝟙` at `RelObj` are `Relation.Comp`, `flip` and `Eq` on the root `Rel` by definition: `rel_step`'s `rel_norm`
+    reads a class law at `RelObj` through these, so the law applies as stated, with no restatement on `Relation.Comp`. -/
+theorem RelObj.comp_def {X Y Z : RelObj.{u}} (R : X ⟶ Y) (S : Y ⟶ Z) : R ≫ S = Relation.Comp R S := rfl
+
+open Allegory in
+theorem RelObj.recip_def {X Y : RelObj.{u}} (R : X ⟶ Y) : R° = flip R := rfl
+
+theorem RelObj.id_def (X : RelObj.{u}) : 𝟙 X = @Eq X.carrier := rfl
 
 /-! ### The derived laws on the root `Rel α β`: the domain `𝓓 R = 𝟙 ∩ R R°` (Freyd §2.13)
   `𝓓 R ≤ 𝟙` and `𝓓 R ≤ R R°` are `inf_le_left`, `inf_le_right`; monotonicity is `galois_dom_top.monotone_l`. -/

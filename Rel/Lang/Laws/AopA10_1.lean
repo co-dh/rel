@@ -95,11 +95,16 @@ theorem greedy_dp_upper_set (F : Core.Relator) {α β : Type} {T : _root_.Rel (F
 
 /-! ### `Λ` and `est` on arrays meet Theorem 10.1's laws: they sit below the transpose and the extremum -/
 
-/-- `Λ(X) ≤ X / ∋ ⊓ (∋ / X)°`: `lamDen` is the transpose cut to its sorted arrays. -/
+/-- `lamDen X ≤ Λ X (Λ ∋)°`: the sorted array of `Λ X a` holds the set `Λ X a`, the one bridge from arrays to Core's `Λ`. -/
+theorem lamDen_le_lam {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) :
+    lamDen X ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of _) X ≫
+      (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of _) memDen)° :=
+  fun a _ h => ⟨{b | X a b}, rfl, Set.ext fun b => (((lamDen_iff _ _ _).1 h).2 b).symm⟩
+
+/-- `Λ(X) ≤ X / ∋ ⊓ (∋ / X)°`: Core's bound `lam_comp_recip_lam_le` at `m = memDen`, through `lamDen_le_lam`. -/
 theorem lamDen_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) :
     lamDen X ≤ rdiv X memDen ⊓ (rdiv memDen X)° :=
-  calc lamDen X ≤ (rdiv X memDen ⊓ (rdiv memDen X)°) ≫ @Eq _ := comp_mono le_rfl fun _ _ h => h.1
-    _ = rdiv X memDen ⊓ (rdiv memDen X)° := Relation.comp_eq
+  (lamDen_le_lam X).trans (Core.PowerAllegory.lam_comp_recip_lam_le (C := Core.RelObj) (X := .of _) (Y := .of _) X memDen)
 
 /-- `Λ(X) ∋ ≤ X` on arrays. -/
 theorem lamDen_comp_mem_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : lamDen X ≫ memDen ≤ X :=

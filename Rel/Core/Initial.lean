@@ -38,14 +38,14 @@ set model, because `Relator` maps `_root_.Rel` and is no functor of an abstract 
 /-- **Membership** of a relator (B&dM pp.148–149, Ex 6.18; companion (6.5c)): `∋ : F ⇝ id`, lax natural
     (`F(R) ∋ ≤ ∋ R`), and `all`: `F(Q)` keeps every `s` whose members all pass a coreflexive `Q`. Without `all`, `∋ = ⊥` is
     lax and Theorem 6.3 would make `X = X` have one solution. -/
-structure Membership (F : Relator) where
-  mem (A : Type) : _root_.Rel (F.F A) A
-  lax {A B : Type} (R : _root_.Rel A B) : F.map R ≫ mem B ≤ mem A ≫ R
-  all {B : Type} {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B) : 𝟙 (F.F B) ⊓ rdiv (mem B ≫ Q) (mem B) ≤ F.map Q
+structure Membership {O : Type _} {El : O → Type} (F : Relator El) where
+  mem (A : O) : _root_.Rel (El (F.F A)) (El A)
+  lax {A B : O} (R : _root_.Rel (El A) (El B)) : F.map R ≫ mem B ≤ mem A ≫ R
+  all {B : O} {Q : _root_.Rel (El B) (El B)} (hQ : Q ≤ 𝟙 (El B)) : 𝟙 (El (F.F B)) ⊓ rdiv (mem B ≫ Q) (mem B) ≤ F.map Q
 
 /-- The lax naturality of `∋` is an `OplaxTrans` `F ⇝ id` (`laxNat`). -/
-def Membership.toOplax {F : Relator} (M : Membership F) :
-    CategoryTheory.Oplax.OplaxTrans F.toStrict.toOplax (Relator.idR (El := fun x => x)).toStrict.toOplax :=
+def Membership.toOplax {O : Type _} {El : O → Type} {F : Relator El} (M : Membership F) :
+    CategoryTheory.Oplax.OplaxTrans F.toStrict.toOplax (Relator.idR (El := El)).toStrict.toOplax :=
   laxNat F Relator.idR M.mem M.lax
 
 section Theorem63
@@ -204,39 +204,39 @@ end Theorem63
 /-- **Minimum of minima** (B&dM (7.13) at a membership): with `S` transitive, the `est(S) = ∋ ⊓ ((S ⊔ 𝟙) / ∋)°` of the
     members' `est(S)`s is an `est(S)` of their union `c` (a map with `c ∋ = ∋ ∋`). `c` is entire, so `X ≤ c c° X`; `c° X ≤ ∋`
     by `lax` at `est` and `c` simple; `X° c ∋ = est° F(est)° ∋ ∋ ≤ est° ∋ est° ∋ ≤ (S ⊔ 𝟙)(S ⊔ 𝟙) ≤ S ⊔ 𝟙`, `lax` at `est°`. -/
-theorem Membership.map_est_comp_est_le {F : Relator} (M : Membership F) {B : Type} {S : _root_.Rel B B}
-    (h : S ≫ S ≤ S) {c : _root_.Rel (F.F (F.F B)) (F.F B)} (hE : 𝟙 _ ≤ c ≫ c°) (hS : c° ≫ c ≤ 𝟙 _)
+theorem Membership.map_est_comp_est_le {O : Type _} {El : O → Type} {F : Relator El} (M : Membership F) {B : O}
+    {S : _root_.Rel (El B) (El B)} (h : S ≫ S ≤ S) {c : _root_.Rel (El (F.F (F.F B))) (El (F.F B))} (hE : 𝟙 _ ≤ c ≫ c°) (hS : c° ≫ c ≤ 𝟙 _)
     (hc : c ≫ M.mem B = M.mem (F.F B) ≫ M.mem B) :
-    F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≤
-      c ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) :=
-  have hT : (S ⊔ 𝟙 B) ≫ (S ⊔ 𝟙 B) ≤ S ⊔ 𝟙 B := by
+    F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≤
+      c ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) :=
+  have hT : (S ⊔ 𝟙 (El B)) ≫ (S ⊔ 𝟙 (El B)) ≤ S ⊔ 𝟙 (El B) := by
     rw [union_comp, comp_union, comp_union, Relation.comp_eq, Relation.eq_comp, Relation.comp_eq]
     exact sup_le (sup_le (h.trans le_sup_left) le_sup_left) le_rfl
-  have hm : (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)° ≫ M.mem B ≤ S ⊔ 𝟙 B :=
-    calc (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)° ≫ M.mem B ≤ rdiv (S ⊔ 𝟙 B) (M.mem B) ≫ M.mem B :=
+  have hm : (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)° ≫ M.mem B ≤ S ⊔ 𝟙 (El B) :=
+    calc (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)° ≫ M.mem B ≤ rdiv (S ⊔ 𝟙 (El B)) (M.mem B) ≫ M.mem B :=
           comp_mono (recip_mono inf_le_right) le_rfl
-      _ ≤ S ⊔ 𝟙 B := (galois_rdiv _).l_u_le _
-  calc F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)
-      ≤ (c ≫ c°) ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) :=
+      _ ≤ S ⊔ 𝟙 (El B) := (galois_rdiv _).l_u_le _
+  calc F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)
+      ≤ (c ≫ c°) ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) :=
         (Relation.eq_comp (r := _)).symm.le.trans (comp_mono hE le_rfl)
-    _ = c ≫ c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) :=
+    _ = c ≫ c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) :=
         Relation.comp_assoc ..
-    _ ≤ c ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) := comp_mono le_rfl (le_inf
-      (calc c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≤ c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ M.mem B := comp_mono le_rfl (comp_mono le_rfl inf_le_left)
-        _ ≤ c° ≫ M.mem (F.F B) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) := comp_mono le_rfl (M.lax _)
+    _ ≤ c ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) := comp_mono le_rfl (le_inf
+      (calc c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≤ c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ M.mem B := comp_mono le_rfl (comp_mono le_rfl inf_le_left)
+        _ ≤ c° ≫ M.mem (F.F B) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) := comp_mono le_rfl (M.lax _)
         _ ≤ c° ≫ M.mem (F.F B) ≫ M.mem B := comp_mono le_rfl (comp_mono le_rfl inf_le_left)
         _ = (c° ≫ c) ≫ M.mem B := by rw [← hc, Relation.comp_assoc]
         _ ≤ 𝟙 _ ≫ M.mem B := comp_mono hS le_rfl
         _ = M.mem B := Relation.eq_comp)
-      (calc c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) = ((F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°))° ≫ c)° := by rw [Relation.flip_comp, flip_flip]
-        _ ≤ (rdiv (S ⊔ 𝟙 B) (M.mem B))° := recip_mono <| (galois_rdiv _).le_u <|
-          calc ((F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°))° ≫ c) ≫ M.mem B = (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)° ≫ ((F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°))° ≫ M.mem (F.F B)) ≫ M.mem B := by
+      (calc c° ≫ F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) = ((F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°))° ≫ c)° := by rw [Relation.flip_comp, flip_flip]
+        _ ≤ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))° := recip_mono <| (galois_rdiv _).le_u <|
+          calc ((F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°) ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°))° ≫ c) ≫ M.mem B = (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)° ≫ ((F.map (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°))° ≫ M.mem (F.F B)) ≫ M.mem B := by
                 rw [Relation.comp_assoc, hc, Relation.flip_comp]; simp only [Relation.comp_assoc]
-            _ ≤ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)° ≫ (M.mem B ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)°) ≫ M.mem B := comp_mono le_rfl (comp_mono
+            _ ≤ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)° ≫ (M.mem B ≫ (M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)°) ≫ M.mem B := comp_mono le_rfl (comp_mono
                 ((comp_mono (F.map_recip _).ge le_rfl).trans (M.lax _)) le_rfl)
-            _ = ((M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)° ≫ M.mem B) ≫ ((M.mem B ⊓ (rdiv (S ⊔ 𝟙 B) (M.mem B))°)° ≫ M.mem B) := by simp only [Relation.comp_assoc]
-            _ ≤ (S ⊔ 𝟙 B) ≫ (S ⊔ 𝟙 B) := comp_mono hm hm
-            _ ≤ S ⊔ 𝟙 B := hT))
+            _ = ((M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)° ≫ M.mem B) ≫ ((M.mem B ⊓ (rdiv (S ⊔ 𝟙 (El B)) (M.mem B))°)° ≫ M.mem B) := by simp only [Relation.comp_assoc]
+            _ ≤ (S ⊔ 𝟙 (El B)) ≫ (S ⊔ 𝟙 (El B)) := comp_mono hm hm
+            _ ≤ S ⊔ 𝟙 (El B) := hT))
 
 section Hylo
 variable {A B : Type} (M : MonoRelator) (c : _root_.Rel A (M.F A)) (h : _root_.Rel (M.F B) B)

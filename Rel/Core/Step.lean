@@ -13,6 +13,7 @@ attribute [rel_norm]
   Rel.Core.Rel.rpair_snd_eq_rprodMap Rel.Core.Rel.junc_inl_inr_eq_liftRel
   Rel.Core.Rel.inl_inr_union_eq_liftRel
   Rel.Core.Rel.inl_inr_union
+  Rel.Core.RelObj.comp_def Rel.Core.RelObj.recip_def Rel.Core.RelObj.id_def
 
 attribute [rel_recip]
   Relation.flip_comp Rel.Core.Rel.recip_union flip_flip

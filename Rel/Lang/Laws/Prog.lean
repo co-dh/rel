@@ -316,6 +316,9 @@ attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.m
   Core.Relator.powerOf (·.P) (fun A => (elems ≫ «∋» : A.P ⟶ A)) (fun _ => Rel.Lang.pDen_id)
     fun R S => (Rel.Lang.pDen_comp R S).le
 
+/-- `elems ∋` is the membership of `powerRelator` (`Core.Membership.powerOf`). -/
+def powerMembership : Core.Membership powerRelator := Core.Membership.powerOf
+
 section
 variable {C D : Obj}
 
