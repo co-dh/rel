@@ -240,6 +240,25 @@ theorem lamDomBound {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ l : L
   choose g hg using lamDomBound hR
   exact lamBoundEntire fun a => ⟨(g a).flatMap f, fun c ⟨b, hb, hc⟩ => List.mem_flatMap.2 ⟨b, hg a b hb, hf b c hc⟩⟩
 
+/-- `Λ` of the section `F(A, T)` is entire when `Λ(T)` is: `inl a` has the image `{inl a}`, `inr (a, b)` the image of
+    `b` under `T` tagged `inr (a, -)`. -/
+@[rel law] theorem lamSectDom {B C : Obj} {T : B ⟶ C} (h : dom (Λ T) = 𝟙) :
+    dom (Λ ([inl, (𝟙 × T) ≫ inr] : Obj.F A B ⟶ Obj.F A C)) = 𝟙 := by
+  refine lamBoundEntire fun x => ?_
+  rcases x with a | ⟨a, b⟩
+  · refine ⟨[Sum.inl a], ?_⟩
+    rintro y (⟨a', hx, hy⟩ | ⟨⟨a', b'⟩, hx, -⟩)
+    · change Sum.inl a = Sum.inl a' at hx; cases hx; change y = Sum.inl a at hy; exact List.mem_singleton.2 hy
+    · cases hx
+  · obtain ⟨l, hl⟩ := lamDomBound h b
+    refine ⟨l.map fun c => Sum.inr (a, c), ?_⟩
+    rintro y (⟨a', hx, -⟩ | ⟨⟨a', b'⟩, hx, ⟨a'', c⟩, ⟨h1, h2⟩, hy⟩)
+    · cases hx
+    · change Sum.inr (a, b) = Sum.inr (a', b') at hx; cases hx
+      change a = a'' at h1; subst h1
+      change y = Sum.inr (a, c) at hy; subst hy
+      exact List.mem_map.2 ⟨c, hl c h2, rfl⟩
+
 /-- `dom(Λ(R ∪ S)) = 𝟙` from `dom(Λ(R)) = 𝟙` and `dom(Λ(S)) = 𝟙`: an image of `R ∪ S` is in one of the two sets. -/
 @[rel law] theorem lamUnionDom {R S : A ⟶ B} (hR : dom (Λ R) = 𝟙) (hS : dom (Λ S) = 𝟙) : dom (Λ (R ⊔ S)) = 𝟙 := by
   choose f hf using lamDomBound hR
@@ -322,42 +341,6 @@ theorem powerMap_iff (S : A ⟶ B) (xs : A.P.El) (ys : B.P.El) : powerRelator.ma
     exact ⟨d, (hdm d).2 hm, hs⟩
   · obtain ⟨b, hm, hs⟩ := h2 a d ⟨c, hg, (hdm d).1 hmem⟩
     exact ⟨b, (hbm b).2 hm, hs⟩
-
-/-- B&dM (7.11): with `S` transitive, the `S`-extreme of the extremes of the sets is an extreme of their union
-    `Λ(elems ∋ elems ∋)`; `∋ ⊓ ((S ∪ 𝟙) / ∋)°` is the prelude's `est(S)`. -/
-@[rel law] theorem pEst {S : B ⟶ B} (h : S ≫ S ≤ S) :
-    powerRelator.map (elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°)) ≫ elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°) ≤
-      Λ (elems ≫ «∋» ≫ elems ≫ «∋») ≫ elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°) := by
-  have he : ∀ (s : B.P.El) b, (elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°)) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, S b c ∨ b = c := by
-    intro s b
-    constructor
-    · rintro ⟨l, rfl, hm, hd⟩
-      exact ⟨hm, fun c hc => hd c hc⟩
-    · rintro ⟨hm, hd⟩
-      exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
-  have hu : ∀ (ss : B.P.P.El) b, (elems ≫ «∋» ≫ elems ≫ «∋») ss b ↔ ∃ t ∈ ss.1, b ∈ t.1 := by
-    intro ss b
-    constructor
-    · rintro ⟨l, rfl, t, ht, l', rfl, hb⟩
-      exact ⟨t, ht, hb⟩
-    · rintro ⟨t, ht, hb⟩
-      exact ⟨_, rfl, t, ht, _, rfl, hb⟩
-  refine fun xss b ⟨ys, hP, hb⟩ => ?_
-  obtain ⟨hP1, hP2⟩ := (powerMap_iff _ _ _).1 hP
-  obtain ⟨hby, hbmax⟩ := (he _ _).1 hb
-  obtain ⟨z, hz⟩ := Rel.Lang.set_of_list (B := B) (xss.1.flatMap Subtype.val)
-  have hzm : ∀ b, b ∈ z.1 ↔ ∃ xs ∈ xss.1, b ∈ xs.1 := fun b => (hz b).trans List.mem_flatMap
-  refine ⟨z, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (hzm c).trans (hu _ _).symm, (he _ _).2 ⟨?_, fun c hc => ?_⟩⟩
-  · obtain ⟨xs, hxs, hest⟩ := hP1 b hby
-    exact (hzm b).2 ⟨xs, hxs, ((he _ _).1 hest).1⟩
-  · obtain ⟨xs, hxs, hcx⟩ := (hzm c).1 hc
-    obtain ⟨y, hy, hest⟩ := hP2 xs hxs
-    obtain ⟨-, hymax⟩ := (he _ _).1 hest
-    rcases hbmax y hy with hby' | rfl
-    · rcases hymax c hcx with hyc | rfl
-      · exact Or.inl (h b c ⟨y, hby', hyc⟩)
-      · exact Or.inl hby'
-    · exact hymax c hcx
 
 /-- The pointwise core of Freyd.Alg.powerRel_est_eq_bigUnion (07-optimisation.typ:39): the `R`-greatest of the
     `R`-greatest members of each `S`-image's `P`-set is the `R`-greatest of their union, where every set has one. -/
@@ -1442,6 +1425,15 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
     rw [← Core.BiRelator.sum.map_recip, ← Core.BiRelator.prod.map_recip,
       show ((𝟙 : A ⟶ A))° = 𝟙 from Core.Rel.ext fun _ _ => eq_comm]
 
+/-- `F(A, -)` keeps joins: `F(A, R ∪ S) = F(A, R) ∪ F(A, S)`, from `×` and `[ , ]` keeping them. -/
+@[rel law] theorem sectSup {B C : Obj} (R S : B ⟶ C) :
+    ([inl, (𝟙 × (R ⊔ S)) ≫ inr] : Obj.F A B ⟶ Obj.F A C) = ([inl, (𝟙 × R) ≫ inr] : Obj.F A B ⟶ Obj.F A C) ⊔ [inl, (𝟙 × S) ≫ inr] :=
+  calc ([inl, (𝟙 × (R ⊔ S)) ≫ inr] : Obj.F A B ⟶ Obj.F A C)
+      = ([inl, ((𝟙 × R) ⊔ (𝟙 × S)) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by rel_step [] (Core.Rel.rprodMap_sup (𝟙 : A ⟶ A) R S)
+    _ = ([inl, (𝟙 × R) ≫ inr ⊔ (𝟙 × S) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by rel_step [] (Core.Rel.union_comp (𝟙 × R) (𝟙 × S) (inr : A × C ⟶ Obj.F A C))
+    _ = ([inl ⊔ inl, (𝟙 × R) ≫ inr ⊔ (𝟙 × S) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by rel_step [] (sup_idem (inl : A ⟶ Obj.F A C))
+    _ = ([inl, (𝟙 × R) ≫ inr] : Obj.F A B ⟶ Obj.F A C) ⊔ [inl, (𝟙 × S) ≫ inr] := by rel_step [] (Core.Rel.junc_sup (inl : A ⟶ Obj.F A C) inl ((𝟙 × R) ≫ inr) ((𝟙 × S) ≫ inr))
+
 /-! ### Converse and domain (Freyd §2.1, §2.13): the laws S2_10 states that Core has not -/
 
 -- composition distributes over joins on the left as well as on the right (`Core.Rel.union_comp`)
@@ -1607,6 +1599,31 @@ end
 /-- `𝟙` is the unit of left division: `𝟙 \ R = R`. -/
 @[rel law] theorem ldivId (R : A ⟶ B) : 𝟙 \ R = R :=
   Core.Rel.ext fun b _ => ⟨fun h => h b rfl, fun h _ e => e ▸ h⟩
+
+/-- Left division by `X` is monotone in the dividend, `X \ ·` being the upper adjoint of `X ≫ ·`; registered for
+    `gcongr` so a `rel_step` rewrites under it. -/
+@[gcongr] theorem ldivMono {C : Obj} (X : A ⟶ B) {Y Y' : A ⟶ C} (h : Y ≤ Y') : X \ Y ≤ X \ Y' :=
+  (Core.Rel.galois_ldiv X).monotone_u h
+
+/-- AOP (4.29) cancellation, the counit of `X ≫ · ⊣ X \ ·`: `X (X \ R) ⊑ R`. -/
+@[rel law] theorem ldivCancel {C : Obj} (X : A ⟶ B) (R : A ⟶ C) : X ≫ (X \ R) ≤ R := (Core.Rel.galois_ldiv X).l_u_le R
+
+/-- AOP Ex 7.5: for a transitive `R`, `(X \ R) R ⊑ X \ R`, shunted through the division's Galois connection. -/
+@[rel law] theorem ldivTrans {C : Obj} {R : B ⟶ B} (h : R ≫ R ≤ R) (X : B ⟶ C) : (X \ R) ≫ R ≤ X \ R :=
+  (Core.Rel.galois_ldiv X).le_u
+    (calc (X ≫ (X \ R) ≫ R : B ⟶ B)
+        ≤ R ≫ R := by rel_step [] (ldivCancel X R)
+      _ ≤ R := by rel_step [] h)
+
+/-- The reflexive closure of a transitive `S` is transitive; `min R`'s divisor is `R ⊔ 𝟙`, so Ex 7.5 needs it. -/
+@[rel law] theorem supIdTrans {S : B ⟶ B} (h : S ≫ S ≤ S) : (S ⊔ 𝟙) ≫ (S ⊔ 𝟙) ≤ S ⊔ 𝟙 :=
+  calc ((S ⊔ 𝟙) ≫ (S ⊔ 𝟙) : B ⟶ B)
+      = (S ≫ (S ⊔ 𝟙)) ⊔ (𝟙 ≫ (S ⊔ 𝟙)) := by rel_step [] (Core.Rel.union_comp S 𝟙 (S ⊔ 𝟙))
+    _ = ((S ≫ S) ⊔ S) ⊔ (S ⊔ 𝟙) := by rel_step [] (Core.Rel.comp_union S S 𝟙)
+    _ ≤ (S ⊔ S) ⊔ (S ⊔ 𝟙) := by rel_step [] h
+    _ = S ⊔ (S ⊔ 𝟙) := by rel_step [] (sup_idem S)
+    _ = S ⊔ 𝟙 := by rel_step [] (sup_left_idem S 𝟙)
+
 
 /-! ### Along a map (Freyd §2.1, `doc/rel-architecture.zh.typ` on `f*`, `∃_f`, `∀_f`): the prelude's `pull`, `any`, `all`
     unfold to `dom`, `ran` and `-`; these are `Core.Rel.any_inter_pull` (Frobenius) and `Core.Rel.every` in those words -/

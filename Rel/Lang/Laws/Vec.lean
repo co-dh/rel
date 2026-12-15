@@ -1,4 +1,5 @@
 import Rel.Programs.ListFixCalc
+import Rel.Programs.Aop.A7_1
 
 /-! # Laws of `N` (B&dM's fixed-length vectors, `vecRelator`) on the prelude's vector rows
 
@@ -215,65 +216,112 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
   · rintro ⟨hm, hd⟩
     exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
 
+/-- AOP (7.10)'s two halves: `P(S)` lax natural for membership, `P(S) ∈ ⊑ ∈ S`, from `P`'s first conjunct and division
+    cancellation. -/
+@[rel law] theorem pMemLax (S : A ⟶ B) : P S ≫ elems ≫ ∋ ≤ elems ≫ ∋ ≫ S :=
+  calc (P S ≫ elems ≫ ∋ : A.P ⟶ B)
+      ≤ ((elems ≫ ∋ ≫ S) / (elems ≫ ∋)) ≫ elems ≫ ∋ := by
+        rel_step [P, powerRelator] (inf_le_left (a := (elems ≫ ∋ ≫ S) / (elems ≫ ∋)) (b := ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))°))
+    _ ≤ elems ≫ ∋ ≫ S := by rel_step [] ((Core.Rel.galois_rdiv (elems ≫ ∋)).l_u_le (elems ≫ ∋ ≫ S))
+
+/-- The converse half, `∈° P(S) ⊑ S ∈°`, from `P`'s second conjunct. -/
+@[rel law] theorem pMemLaxRecip (S : A ⟶ B) : ∋° ≫ elems° ≫ P S ≤ S ≫ ∋° ≫ elems° :=
+  calc (∋° ≫ elems° ≫ P S : A ⟶ B.P)
+      ≤ (∋° ≫ elems°) ≫ ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))° := by
+        rel_step [P, powerRelator] (inf_le_right (a := (elems ≫ ∋ ≫ S) / (elems ≫ ∋)) (b := ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))°))
+    _ = (((elems ≫ ∋ ≫ S°) / (elems ≫ ∋)) ≫ elems ≫ ∋)° := by rel_step [] rfl
+    _ ≤ (elems ≫ ∋ ≫ S°)° := by rel_step [] (Core.Rel.recip_mono ((Core.Rel.galois_rdiv (elems ≫ ∋)).l_u_le (elems ≫ ∋ ≫ S°)))
+    _ = S ≫ ∋° ≫ elems° := by rel_step [] rfl
+
+/-- AOP (7.10): `P(S)` carries a minimum `∈ ⊓ ∈° \ R` into `∈ S ⊓ ∈° \ (S R)`, split by `⊓`'s universal property;
+    the second half shunts `∈°` through left division. -/
+@[rel law] theorem pMin (S : A ⟶ B) (R : B ⟶ B) :
+    P S ≫ (elems ≫ ∋ ⊓ ((∋° ≫ elems°) \ R)) ≤ (elems ≫ ∋ ≫ S) ⊓ ((∋° ≫ elems°) \ (S ≫ R)) :=
+  le_inf
+    (calc (P S ≫ (elems ≫ ∋ ⊓ ((∋° ≫ elems°) \ R)) : A.P ⟶ B)
+        ≤ (P S ≫ elems ≫ ∋ : A.P ⟶ B) := by
+            rel_step [] (inf_le_left (a := (elems ≫ ∋ : B.P ⟶ B)) (b := (∋° ≫ elems°) \ R))
+      _ ≤ elems ≫ ∋ ≫ S := by rel_step [] (pMemLax S))
+    ((Core.Rel.galois_ldiv (∋° ≫ elems° : A ⟶ A.P)).le_u
+      (calc ((∋° ≫ elems°) ≫ P S ≫ (elems ≫ ∋ ⊓ ((∋° ≫ elems°) \ R)) : A ⟶ B)
+          ≤ (∋° ≫ elems° ≫ P S ≫ ((∋° ≫ elems°) \ R) : A ⟶ B) := by
+              rel_step [] (inf_le_right (a := (elems ≫ ∋ : B.P ⟶ B)) (b := (∋° ≫ elems°) \ R))
+        _ ≤ S ≫ ∋° ≫ elems° ≫ ((∋° ≫ elems°) \ R) := by rel_step [] (pMemLaxRecip S)
+        _ ≤ S ≫ R := by rel_step [] (ldivCancel (∋° ≫ elems° : B ⟶ B.P) R)))
+
+/-- B&dM (7.11): with `S` transitive, a minimum of the minima of the sets is a minimum of their union,
+    `P(est(S)) est(S) ⊑ union est(S)`: (7.10), `min ⊑ ∈` and `min ⊑ ∈° \ R`, Ex 7.5 on the transitive `(S ⊔ 𝟙)°`, then (7.5)
+    read backwards at `Λ(∈ ∈) = union`. -/
+@[rel law] theorem pEst {S : B ⟶ B} (h : S ≫ S ≤ S) : P (elems ≫ est S) ≫ elems ≫ est S ≤ union ≫ elems ≫ est S :=
+  calc (P (elems ≫ est S) ≫ elems ≫ est S : B.P.P ⟶ B)
+      = P (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)°) ≫ (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)°) := by
+        rel_step [] (Rel.Programs.Aop.elemsEst S)
+    _ ≤ (elems ≫ ∋ ≫ (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)°)) ⊓
+          (∋° ≫ elems°) \ ((elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)°) ≫ (S ⊔ 𝟙)°) := by
+        rel_step [] (pMin (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)°) (S ⊔ 𝟙)°)
+    _ ≤ (elems ≫ ∋ ≫ elems ≫ ∋) ⊓ (∋° ≫ elems°) \ ((elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)°) ≫ (S ⊔ 𝟙)°) := by
+        rel_step [] (inf_le_left (a := (elems ≫ ∋ : B.P ⟶ B)) (b := (∋° ≫ elems°) \ (S ⊔ 𝟙)°))
+    _ ≤ (elems ≫ ∋ ≫ elems ≫ ∋) ⊓ (∋° ≫ elems°) \ (((∋° ≫ elems°) \ (S ⊔ 𝟙)°) ≫ (S ⊔ 𝟙)°) := by
+        rel_step [] (inf_le_right (a := (elems ≫ ∋ : B.P ⟶ B)) (b := (∋° ≫ elems°) \ (S ⊔ 𝟙)°))
+    _ ≤ (elems ≫ ∋ ≫ elems ≫ ∋) ⊓ (∋° ≫ elems°) \ ((∋° ≫ elems°) \ (S ⊔ 𝟙)°) := by
+        rel_step [] (ldivTrans (by rel_step [] (supIdTrans h) : (S ⊔ 𝟙)° ≫ (S ⊔ 𝟙)° ≤ (S ⊔ 𝟙)°) (∋° ≫ elems° : B ⟶ B.P))
+    _ = (elems ≫ ∋ ≫ elems ≫ ∋) ⊓ (elems ≫ ∋ ≫ elems ≫ ∋)° \ (S ⊔ 𝟙)° := by
+        rel_step [] (Core.Rel.ldiv_comp (∋° ≫ elems° : B ⟶ B.P) (∋° ≫ elems° : B.P ⟶ B.P.P) (S ⊔ 𝟙)°)
+    _ = Λ (elems ≫ ∋ ≫ elems ≫ ∋) ≫ elems ≫ est S := by
+        rel_step [] (Rel.Programs.Aop.lamCompEst (elems ≫ ∋ ≫ elems ≫ ∋) S
+          (lamCompDom (lamSimpleEntire elemsSimple) (lamCompDom lamListMemDom
+            (lamCompDom (lamSimpleEntire elemsSimple) lamListMemDom))))
+    _ = union ≫ elems ≫ est S := by rel_step [union] rfl
+
 /-- B&dM (7.13) on `L⁺`: `α` monotone on `R` (`F(𝟙, R) α ⊑ α R`) gives `F(𝟙, min R) α ⊑ cp P(α) min R`. -/
-@[rel law] theorem alpha713 {R : A.L⁺ ⟶ A.L⁺} (h : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) :
-    ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α ≤
-      cp ≫ P Row.α ≫ elems ≫ est R := by
-  rintro x b ⟨y, (⟨a, hx, hy⟩ | ⟨⟨a, s⟩, hx, ⟨a', p⟩, ⟨h1, h2⟩, hy⟩), hb⟩
-  · change x = Sum.inl a at hx
-    change y = Sum.inl a at hy
-    change b = Rel.Lang.alphaNonEmptyEl y at hb
-    subst hx hy hb
-    obtain ⟨s1, hs1⟩ := Rel.Lang.set_of_list (B := Obj.F A A.L⁺) [Sum.inl a]
-    obtain ⟨s2, hs2⟩ := Rel.Lang.set_of_list (B := A.L⁺) [Rel.Lang.alphaNonEmptyEl (Sum.inl a)]
-    refine ⟨s1, (Rel.Lang.lamSet_iff _ _ _).2 fun z => (hs1 z).trans ?_, s2, (powerMap_iff _ _ _).2 ⟨?_, ?_⟩,
-      (estMem _ _ _).2 ⟨(hs2 _).2 (List.mem_singleton.2 rfl), fun c hc => Or.inr ((List.mem_singleton.1 ((hs2 c).1 hc)).symm)⟩⟩
-    · constructor
-      · intro hz; rw [List.mem_singleton.1 hz]; exact Or.inl ⟨a, rfl, rfl⟩
-      · rintro (⟨a', hx, hz⟩ | ⟨_, hx, _⟩)
-        · change Sum.inl a = Sum.inl a' at hx; cases hx; change z = Sum.inl a at hz; exact List.mem_singleton.2 hz
-        · cases hx
-    · intro c hc; exact ⟨Sum.inl a, (hs1 _).2 (List.mem_singleton.2 rfl), List.mem_singleton.1 ((hs2 c).1 hc)⟩
-    · intro z hz; rw [List.mem_singleton.1 ((hs1 z).1 hz)]; exact ⟨_, (hs2 _).2 (List.mem_singleton.2 rfl), rfl⟩
-  · change x = Sum.inr (a, s) at hx
-    change y = Sum.inr (a', p) at hy
-    change a = a' at h1
-    change b = Rel.Lang.alphaNonEmptyEl y at hb
-    subst hx hy h1 hb
-    obtain ⟨hp, hmin⟩ := (estMem _ _ _).1 h2
-    obtain ⟨s1, hs1⟩ := Rel.Lang.set_of_list (B := Obj.F A A.L⁺) (s.1.map fun q => Sum.inr (a, q))
-    obtain ⟨s2, hs2⟩ := Rel.Lang.set_of_list (B := A.L⁺)
-      (s.1.map fun q => Rel.Lang.alphaNonEmptyEl (Sum.inr (a, q)))
-    refine ⟨s1, (Rel.Lang.lamSet_iff _ _ _).2 fun z => (hs1 z).trans ?_, s2, (powerMap_iff _ _ _).2 ⟨?_, ?_⟩,
-      (estMem _ _ _).2 ⟨(hs2 _).2 (List.mem_map.2 ⟨p, hp, rfl⟩), fun c hc => ?_⟩⟩
-    · constructor
-      · intro hz
-        obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hz
-        exact Or.inr ⟨(a, s), rfl, (a, q), ⟨rfl, s.1, rfl, hq⟩, rfl⟩
-      · rintro (⟨_, hx, _⟩ | ⟨⟨a2, s2'⟩, hx, ⟨a3, q⟩, ⟨e1, l, hl, hq⟩, hz⟩)
-        · cases hx
-        · change Sum.inr (a, s) = Sum.inr (a2, s2') at hx
-          cases hx
-          change a = a3 at e1
-          change z = Sum.inr (a3, q) at hz
-          subst e1 hz
-          change l = s.1 at hl
-          subst hl
-          exact List.mem_map.2 ⟨q, hq, rfl⟩
-    · intro c hc
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 ((hs2 c).1 hc)
-      exact ⟨Sum.inr (a, q), (hs1 _).2 (List.mem_map.2 ⟨q, hq, rfl⟩), rfl⟩
-    · intro z hz
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 ((hs1 z).1 hz)
-      exact ⟨_, (hs2 _).2 (List.mem_map.2 ⟨q, hq, rfl⟩), rfl⟩
-    · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 ((hs2 c).1 hc)
-      rcases hmin q hq with hR | rfl
-      · obtain ⟨b', hb', hRb⟩ := h (Sum.inr (a, p)) _
-          ⟨Sum.inr (a, q), Or.inr ⟨(a, p), rfl, (a, q), ⟨rfl, hR⟩, rfl⟩, rfl⟩
-        change b' = Rel.Lang.alphaNonEmptyEl (Sum.inr (a, p)) at hb'
-        subst hb'
-        exact Or.inl hRb
-      · exact Or.inr rfl
+@[rel law] theorem alpha713 {R : A.L⁺ ⟶ A.L⁺} (h : ([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺) ≫ Row.α ≤ Row.α ≫ R) :
+    ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α ≤ cp ≫ P Row.α ≫ elems ≫ est R :=
+  calc (([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α : Obj.F A A.L⁺.P ⟶ A.L⁺)
+      ≤ (([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) ⊓ (Row.α° ≫ ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺)°) \ (R ⊔ 𝟙)° := le_inf
+        (calc (([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α : Obj.F A A.L⁺.P ⟶ A.L⁺)
+            = ([inl, (𝟙 × (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (R ⊔ 𝟙)°)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α := by rel_step [] (Rel.Programs.Aop.elemsEst R)
+          _ ≤ ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α := by
+              rel_step [] (inf_le_left (a := (elems ≫ ∋ : A.L⁺.P ⟶ A.L⁺)) (b := (∋° ≫ elems°) \ (R ⊔ 𝟙)°)))
+        ((Core.Rel.galois_ldiv ((Row.α° ≫ ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺)°) : A.L⁺ ⟶ Obj.F A A.L⁺.P)).le_u
+          (calc ((Row.α° ≫ ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺)°) ≫ ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α : A.L⁺ ⟶ A.L⁺)
+              = Row.α° ≫ ([inl, (𝟙 × (∋° ≫ elems°)) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺.P) ≫ ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α := by
+                  rel_step [] (((sectRelator A).map_recip (elems ≫ ∋) : ([inl, (𝟙 × (elems ≫ ∋)°) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺.P) = ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺)°))
+            _ = Row.α° ≫ ([inl, (𝟙 × ((∋° ≫ elems°) ≫ elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺) ≫ Row.α := by
+                  rel_step [] (((sectRelator A).map_comp (∋° ≫ elems°) (elems ≫ est R) : ([inl, (𝟙 × (∋° ≫ elems°)) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺.P) ≫ ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) = ([inl, (𝟙 × ((∋° ≫ elems°) ≫ elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)))
+            _ ≤ Row.α° ≫ ([inl, (𝟙 × ((R ⊔ 𝟙)°)) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺) ≫ Row.α := by rel_step [] (Rel.Programs.Aop.estLb R)
+            _ = Row.α° ≫ (([inl, (𝟙 × R°) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺) ⊔ [inl, (𝟙 × 𝟙) ≫ inr]) ≫ Row.α := by rel_step [] (sectSup (A := A) R° 𝟙)
+            _ = Row.α° ≫ (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ⊔ [inl, (𝟙 × 𝟙) ≫ inr]) ≫ Row.α := by
+                rel_step [] (((sectRelator A).map_recip R : ([inl, (𝟙 × R°) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺) = ([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)°))
+            _ = Row.α° ≫ (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ⊔ 𝟙) ≫ Row.α := by rel_step [] ((sectRelator A).map_id A.L⁺)
+            _ = Row.α° ≫ ((([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ≫ Row.α) ⊔ Row.α) := by
+                rel_step [] (Core.Rel.union_comp (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)°) 𝟙 Row.α)
+            _ = (Row.α° ≫ ([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ≫ Row.α) ⊔ Row.α° ≫ Row.α := by
+                rel_step [] (Core.Rel.comp_union Row.α° (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ≫ Row.α) Row.α)
+            _ ≤ (R° ≫ Row.α° ≫ Row.α) ⊔ Row.α° ≫ Row.α := by rel_step [] (Core.Rel.recip_mono h)
+            _ = R° ⊔ 𝟙 := by rel_step [] (alConvAl (A := A))
+            _ = (R ⊔ 𝟙)° := by rel_step [] rfl))
+    _ = Λ (([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) ≫ elems ≫ est R := by rel_step [] (Rel.Programs.Aop.lamCompEst (([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) R (lamCompDom (lamSectDom (lamCompDom (lamSimpleEntire elemsSimple) lamListMemDom)) (lamSimpleEntire alConvAl.le)))
+    _ ≤ cp ≫ P Row.α ≫ elems ≫ est R := by
+        rel_step [cp, P, powerRelator] (lamLax (G := (𝟙 : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺.P)) (φ := ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) (ψ := ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺)) (S := Row.α)
+          (lamSectDom (lamCompDom (lamSimpleEntire elemsSimple) lamListMemDom)) (by rel_step [] (le_refl (([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α)))
+          (by rel_step [] (alAlConv (A := A)).ge))
+
+/-- `N` maps an inclusion between composites, `N(S) N(T) ⊑ N(U) N(V)` from `S T ⊑ U V` (`map_comp` on each side,
+    `map_mono` between): stated at `N`'s head, so that a step applies a law under `N` with no `map_comp` step. -/
+@[rel law] theorem nLe {S : A ⟶ B} {T : B ⟶ C} {U : A ⟶ D} {V : D ⟶ C} (h : S ≫ T ≤ U ≫ V) :
+    N (n := n) S ≫ N T ≤ N U ≫ N V := by
+  have e : ∀ {X Y Z : Obj} (R : X ⟶ Y) (S : Y ⟶ Z), N (n := n) R ≫ N S = N (R ≫ S) := (vecRelator n).map_comp
+  rw [e, e]; exact (vecRelator n).toMonoRelator.map_mono h
+
+/-- `zipFLax` whiskered by the section `F(𝟙, X)`: `F(𝟙, X N(T)) zip ⊑ F(𝟙, X) zip N(F(𝟙, T))`, so that a step applies
+    it to `F(𝟙, X N(T))` with no `map_comp` step splitting the section first. -/
+@[rel law] theorem zipFLaxSect (X : D ⟶ B.N n) (T : B ⟶ C) :
+    ([inl, (𝟙 × (X ≫ N T)) ≫ inr] : Obj.F (A.N n) D ⟶ _) ≫ zipF ≤
+      [inl, (𝟙 × X) ≫ inr] ≫ zipF ≫ N ([inl, (𝟙 × T) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by
+  have e : ([inl, (𝟙 × (X ≫ N T)) ≫ inr] : Obj.F (A.N n) D ⟶ _) =
+      [inl, (𝟙 × X) ≫ inr] ≫ [inl, (𝟙 × N (n := n) T) ≫ inr] := by
+    rel_step [sectRelator] (Core.Relator.map_comp (sectRelator (A.N n)) X (N (n := n) T))
+  rw [e, Relation.comp_assoc]; exact Core.Rel.comp_mono le_rfl (zipFLax T)
 
 attribute [rel law] Rel.Core.laxNat_whisker
 
