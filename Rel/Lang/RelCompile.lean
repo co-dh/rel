@@ -39,12 +39,15 @@ structure Parts where
   elems : List (Name × Name × Lean.Expr) := []
   /-- the universe parameters (`uniPos`) of the definition being read -/
   ups : List Lean.Expr := []
+  /-- the constants the reader has read as a word (`word (short c)`): `laws` declares a base law by its constant, never by
+      a word that only shares its last component (`Rel.Prog.range` in `K.U` beside an opened program's `range`) -/
+  words : IO.Ref NameSet
 
 /-- The universes and elements among the own declarations `own` and the imported `rel_module` declarations they use
     (an opened program's `X.U`), read off their types. -/
 def parts (own : List Name) : MetaM Parts := do
   let env ← getEnv
-  let mut ps : Parts := { own }
+  let mut ps : Parts := { own, words := ← IO.mkRef {} }
   let used ← own.flatMapM fun c => return ((← getConstInfo c).getUsedConstantsAsSet.toList)
   let imported := used.eraseDups.filter fun c => !own.contains c &&
     (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains
@@ -310,7 +313,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
         if a.hasLooseBVars && (pos.contains j || !(info.paramInfo[j]?.any (·.binderInfo.isExplicit))) then
           throwError "#rel_compile: `{d}`: the argument {a} of `{c}` depends on the family's key"
       if ps.own.contains c then return .app {} (short c) rs
-      if isRel (← getEnv) c then return word (short c) rs
+      if isRel (← getEnv) c then ps.words.modify (·.insert c); return word (short c) rs
       throwError "#rel_compile: `{d}`: `{c}` is neither a law nor a `rel_module` declaration"
     | _ => throwError "#rel_compile: `{d}`: {e} is no family application `f⟪F₁, …⟫`"
   | (c, as) =>
@@ -329,8 +332,10 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
       if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM go
     -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
     if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
-    -- a row's Lean word `Row.x` (how `LeanOut` prints the row `x`, `Hom`) is the row `x`
-    if c.getPrefix == `Rel.Prog.Row then if let some r := Prim.find? (short c) then return .op {} (.prim r.sym) [] rs
+    -- a row's Lean word `Row.x` (how `LeanOut` prints the row `x`, `Hom`) is the row `x`, read as the word `x` where
+    -- `Op.table` has it (`max` is `.arith`, which runs at `1+N`), the bare row otherwise
+    if c.getPrefix == `Rel.Prog.Row then if let some r := Prim.find? (short c) then
+      return if (Parse.builtin r.sym).isSome then word r.sym rs else .op {} (.prim r.sym) [] rs
     -- a prelude declaration that is a row's constant (`Prim.prelude`) and that no compiled prelude program holds (left
     -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; an order
     -- test (`cmpOps`) is no such row: its declaration is the order where the row has none
@@ -340,7 +345,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
     if let some r := leftRow (← getEnv) c then return .op {} (.prim r.sym) [] rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
-    if isRel (← getEnv) c then return word (short c) rs
+    if isRel (← getEnv) c then ps.words.modify (·.insert c); return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
 
 /-- `d` when it is a schema, `schema [k : K, …]` or `schema% "dir"` (`Schema.obj` of a list literal): each column `k`
@@ -436,19 +441,18 @@ partial def folds : Lang.Expr → Bool
   | .conv _ a | .compl _ a | .fix _ _ _ a | .each _ _ _ a => folds a
   | .name .. | .lit .. | .col .. => false
 
-/-- The base laws among the constants `cs` that the declarations `ds` name as words no builtin, no declaration and no
+/-- The base laws among the constants `cs` that the reader read as words (`Parts.words`) and no builtin, no declaration and no
     name in `known` defines (`dom`, `ran`; `ran` for a fold), each read from its Lean body as a definition and put
     after the laws it names: the pipeline calls them as a program's definitions. -/
 partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array Name) : MetaM Program := do
   let es := ds.flatMap fun | .defn _ _ _ (.rel e) _ => [e] | .defn _ _ _ (.test e f) _ => [e, f] | _ => []
   let fold := es.any folds
-  let ns := (if fold then ["ran"] else []) ++ es.flatMap (·.names)
   let env ← getEnv
   let mut known := known ++ ds.filterMap fun | .defn _ n .. | .obj _ n _ => some n | _ => none
   let mut out : Program := []
   for c in if fold then cs.push ``Rel.Prog.ran else cs do
     let n := short c
-    if known.contains n || !ns.contains n || !isRel env c || (Parse.builtin n).isSome then continue
+    if known.contains n || !(c == ``Rel.Prog.ran && fold || (← pt.words.get).contains c) || !isRel env c || (Parse.builtin n).isSome then continue
     -- a `rel_module`'s declaration is its program's, reached by `open`
     if (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains then
       continue
