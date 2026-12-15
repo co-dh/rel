@@ -160,7 +160,7 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
   - 积与和的 universe 是两边 universe 的 relator（`U × V`、`U + V`），与 `Elab.uniOf` 相同，不另写。
 - `≤(A,A)` 是 `leq U`：行 `cmpRelRow false` 带一个关系参数，即 universe（`ordRelDen false A U`）；无界的 `obj X` 给 `𝟙`。
 - 有限对象的元素名：已建的是一元素的情形。`obj K = {a}` 是 `Obj.one`，元素 `abbrev K.a : K.El := ()`，字面量写
-  `{(K.a, …)}`。多元素对象按 `objInfo` 是 `Obj.long`、universe `range 0 (n−1)`、第 i 个元素是码 i；还没有程序用到，未建。
+  `{(K.a, …)}`。多元素对象按 `objInfo` 是 `Obj.long`、universe `range 0 (n−1)`、第 i 个元素是码 i，元素 `abbrev X.a : X.El := i`；已建（E2 `eb97aef`），`TestCompileObj`、`Test/AC` 用它。
   原先的两条路（`@[rel]` 读 `elems [...]` 生成名字；`inductive` 加 `deriving`）都没有采用：元素名就是 `rel_module` 里的普通声明。
 - 字面量里的数不经 `settleLit`：区间对象的字面量越界（`{(a, 41)}` 在 `0…40` 上）今天会报错，新写法还没有对应的检查。
 - 运行路径：文件末尾一条 `#rel_compile n`（`Rel/Lang/RelCompile.lean`，选项 V）把本模块自己的定义按声明顺序读回
