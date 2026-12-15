@@ -255,6 +255,11 @@ end HyloFusion
 
 -- declares into `Rel.Core.Rel`, beside `graph_recip_graph`: the project namespace `Rel`, then the type's
 set_option linter.dupNamespace false in
+/-- A graph is a map: entire `𝟙 ≤ f f°` and simple `f° f ≤ 𝟙`. -/
+theorem Rel.graph_map {α β : Type} (f : α → β) : 𝟙 α ≤ graph f ≫ (graph f)° ∧ (graph f)° ≫ graph f ≤ 𝟙 β :=
+  ⟨fun a _ h => h ▸ (graph_recip_graph f f a a).2 rfl, fun _ _ ⟨_, h1, h2⟩ => (h1 : _ = _).trans (h2 : _ = _).symm⟩
+
+set_option linter.dupNamespace false in
 /-- `f f° = 𝟙` for an injective `f` (the set model's reading of `f` monic). -/
 theorem Rel.graph_comp_recip_of_injective {α β : Type} {f : α → β} (hf : Function.Injective f) :
     graph f ≫ (graph f)° = 𝟙 α :=
@@ -322,6 +327,30 @@ theorem fold_fusion {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F
       _ = (R.map (I.fold h) ≫ h) ≫ T := by rw [I.fold_cancel]
       _ = R.map (I.fold h) ≫ R.map T ≫ h' := by rw [Relation.comp_assoc, hT]
       _ = R.map (I.fold h ≫ T) ≫ h' := by rw [← Relation.comp_assoc, R.map_comp]
+
+open PowerAllegory in
+/-- **(5.12)** (B&dM p.121, cata-map-calc): `Λ⦇h⦈ = ⦇Λ(F(∋) h)⦈`, by the universal property: absorption turns the
+    cancellation `α ⦇h⦈ = F(⦇h⦈) h` into `α Λ⦇h⦈ = F(Λ⦇h⦈) Λ(F(∋) h)`, `α` and `F(Λ⦇h⦈)` being maps. -/
+theorem lam_fold (h : _root_.Rel (R.F B) B) :
+    (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) : _root_.Rel A (Set B)) =
+      I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ h)) :=
+  ((I.fold_up _ _).1 <|
+    calc graph I.alpha ≫ lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)
+        = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B) (graph I.alpha ≫ I.fold h) :=
+          comp_Λ_of_map (C := RelObj) (W := .of (R.F A)) (X := .of A) (Y := .of B) (Rel.graph_map _).1 (Rel.graph_map _).2 _
+      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B) (R.map (I.fold h) ≫ h) := by rw [I.fold_cancel]
+      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B)
+            (R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) ≫ mem (C := RelObj) (.of B)) ≫ h) := by
+          rw [show (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) ≫ mem (C := RelObj) (.of B) : _root_.Rel A B) =
+            I.fold h from Λ_eps_eq (C := RelObj) (X := .of A) (Y := .of B) _]
+      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B)
+            (R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)) ≫ R.map (mem (C := RelObj) (.of B)) ≫ h) := by
+          rw [← Relation.comp_assoc, R.map_comp]
+      _ = R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)) ≫
+            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ h) :=
+          (comp_Λ_of_map (C := RelObj) (W := .of (R.F A)) (X := .of (R.F (Set B))) (Y := .of B)
+            (R.map_entire (PowerAllegory.lam_entire (C := RelObj) (X := .of A) (Y := .of B) _))
+            (R.map_simple (PowerAllegory.lam_simple (C := RelObj) (X := .of A) (Y := .of B) _)) _).symm)
 
 /-- Lax fusion below the fold (B&dM (6.5), p.150): `h T ≤ F(T) h' ⟹ ⦇h⦈ T ≤ ⦇h'⦈`; `⦇h'⦈ / T` is a prefixed point. -/
 theorem fold_comp_le {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')

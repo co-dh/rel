@@ -120,6 +120,30 @@ def comp {O : Type u} {El : O → Type} (G F : Relator El) : Relator El where
   map_mono h := G.map_mono (F.map_mono h)
   map_recip R := by rw [F.map_recip, G.map_recip]
 
+/-- A relator preserves entire arrows (B&dM 5.1): `𝟙 ≤ f f° ⟹ 𝟙 ≤ F(f) F(f)°`. -/
+theorem map_entire {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {f : Rel (El α) (El β)}
+    (hE : @Eq (El α) ≤ f ≫ f°) : @Eq (El (F.F α)) ≤ F.map f ≫ (F.map f)° :=
+  calc @Eq (El (F.F α)) = F.map (@Eq (El α)) := (F.map_id α).symm
+    _ ≤ F.map (f ≫ f°) := F.map_mono hE
+    _ = F.map f ≫ (F.map f)° := by rw [← F.map_comp, F.map_recip]
+
+/-- A relator preserves simple arrows (B&dM 5.1): `f° f ≤ 𝟙 ⟹ F(f)° F(f) ≤ 𝟙`. -/
+theorem map_simple {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {f : Rel (El α) (El β)}
+    (hS : f° ≫ f ≤ @Eq (El β)) : (F.map f)° ≫ F.map f ≤ @Eq (El (F.F β)) :=
+  calc (F.map f)° ≫ F.map f = F.map (f° ≫ f) := by rw [← F.map_recip, F.map_comp]
+    _ ≤ F.map (@Eq (El β)) := F.map_mono hS
+    _ = @Eq (El (F.F β)) := F.map_id β
+
+/-- `h° F(R°) h ≤ R°` for a simple `h` monotonic on `R` (`F(R) h ≤ h R`): freyd `recip_conj_le_of_pres`, the converse
+    of monotonicity, then `h° h ≤ 𝟙`. -/
+theorem recip_conj_le_of_pres {O : Type u} {El : O → Type} (F : Relator El) {β : O} {h : Rel (El (F.F β)) (El β)}
+    {R : Rel (El β) (El β)} (hp : F.map R ≫ h ≤ h ≫ R) (hs : h° ≫ h ≤ @Eq (El β)) : h° ≫ F.map R° ≫ h ≤ R° :=
+  calc h° ≫ F.map R° ≫ h = (F.map R ≫ h)° ≫ h := by rw [F.map_recip, Relation.flip_comp, Relation.comp_assoc]
+    _ ≤ (h ≫ R)° ≫ h := Rel.comp_mono (Rel.recip_mono hp) le_rfl
+    _ = R° ≫ h° ≫ h := by rw [Relation.flip_comp, Relation.comp_assoc]
+    _ ≤ R° ≫ @Eq (El β) := Rel.comp_mono le_rfl hs
+    _ = R° := Relation.comp_eq
+
 end Relator
 
 /-- A relator of two arguments (B&dM 5.1 for a bifunctor): an object map `F` of two objects with an action `map` on two
