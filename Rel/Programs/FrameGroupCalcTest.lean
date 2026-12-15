@@ -22,7 +22,7 @@ def x : Obj.long ⟶ K × Obj.long :=
 def fo : Obj.long ⟶ Obj.long := firstOcc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
 def gr : Obj.long ⟶ Obj.long := group (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
 def di : Obj.long ⟶ K × Obj.long := distinct (𝟙 : Obj.long ⟶ Obj.long) x
-def ag : Obj.long ⟶ K × Obj.long := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ Rel.Prelude.sum) x
+def ag : Obj.long ⟶ K × Obj.long := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ sum) x
 def vc : Obj.long ⟶ K × Obj.long := valueCounts (𝟙 : Obj.long ⟶ Obj.long) π₁ x
 def cd : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) x
 

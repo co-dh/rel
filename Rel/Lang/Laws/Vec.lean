@@ -84,10 +84,10 @@ theorem transTotal : ∀ (l : List (A.N n).El), l ≠ [] → ∃ t, Rel.Lang.fol
     exact ⟨⟨m, (List.Forall₂.length_eq hm).symm.trans z.2⟩, (Rel.Lang.fold1Den_cons _ _ a _ _).2
       (.inr ⟨c, hc, z, (zipN_iff a c z).2 rfl, (vecMap_iff _ _ _).2 hm⟩)⟩
 
-theorem transDen : (Prelude.trans : (A.N n).P ⟶ A.P.N n) = elems ≫ Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) := by
-  unfold Prelude.trans fold1 snoc cat; rw [snocRow, fold1Row]
+theorem transDen : (trans : (A.N n).P ⟶ A.P.N n) = elems ≫ Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) := by
+  unfold trans fold1 snoc cat; rw [snocRow, fold1Row]
 
-@[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ Prelude.trans ≤ (Prelude.trans : (A.N n).P ⟶ A.P.N n) ≫ N (P S) := by
+@[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ trans ≤ (trans : (A.N n).P ⟶ A.P.N n) ≫ N (P S) := by
   rw [transDen, transDen]
   rintro xs t ⟨ys, hp, l, rfl, hf⟩
   have hne : ys.1 ≠ [] := fun h => Rel.Lang.fold1Den_nil _ _ t (h ▸ hf)

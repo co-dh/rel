@@ -28,14 +28,14 @@ variable {A B : Obj} {n : ℕ}
 
 /-- B&dM p.182: every path one row longer, a set of them per square of the new row -/
 def generate : Obj.F (A.N n) (A.L⁺.P.N n) ⟶ A.L⁺.P.N n :=
-  [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α)
+  [inl, (𝟙 × (moves ≫ trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α)
 
 /-- every path down the rows -/
 def paths : (A.N n).L⁺ ⟶ A.L⁺.P := ⦇generate⦈ ≫ setifyN ≫ union
 
 /-- B&dM p.182: the greedy step, the cheapest path per square (`min R = elems est R`) -/
 def Q (R : A.L⁺ ⟶ A.L⁺) : Obj.F (A.N n) (A.L⁺.N n) ⟶ A.L⁺.N n :=
-  [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α
+  [inl, (𝟙 × (moves ≫ trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α
 
 /-- the union premise of `cylLaws`: `estConcat` read on sets, for `R` transitive -/
 theorem unionEst (R : B ⟶ B) (h2 : R ≫ R ≤ R) :
@@ -51,52 +51,52 @@ theorem fusion (R : A.L⁺ ⟶ A.L⁺) (h1 : [inl, (𝟙 × R) ≫ inr] ≫ Row.
     ([inl, (𝟙 × N (elems ≫ est R)) ≫ inr] : Obj.F (A.N n) (A.L⁺.P.N n) ⟶ Obj.F (A.N n) (A.L⁺.N n)) ≫
       Q R ≤ generate ≫ N (elems ≫ est R) :=
   calc [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ Q R
-        = [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫
+        = [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ [inl, (𝟙 × (moves ≫ trans ≫ N (elems ≫ est R))) ≫ inr] ≫
             zipF ≫ N Row.α := by rel_step [Q] rfl
     -- functors
-    _ = [inl, (𝟙 × (N (elems ≫ est R) ≫ moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+    _ = [inl, (𝟙 × (N (elems ≫ est R) ≫ moves ≫ trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [sectRelator]
         (Core.Relator.map_comp (sectRelator (A.N n)) (N (n := n) (elems ≫ est R))
-          (moves ≫ Prelude.trans ≫ N (elems ≫ est R)))
-    _ = [inl, (𝟙 × ((N (elems ≫ est R) ≫ moves) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+          (moves ≫ trans ≫ N (elems ≫ est R)))
+    _ = [inl, (𝟙 × ((N (elems ≫ est R) ≫ moves) ≫ trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [] rfl
     -- naturality of moves
-    _ ≤ [inl, (𝟙 × ((moves ≫ P (N (elems ≫ est R))) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
+    _ ≤ [inl, (𝟙 × ((moves ≫ P (N (elems ≫ est R))) ≫ trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
       comp_mono (junc_mono le_rfl (comp_mono (map_mono biProd le_rfl (comp_mono (movesLax (elems ≫ est R)) le_rfl))
         le_rfl)) le_rfl
-    _ = [inl, (𝟙 × (moves ≫ P (N (elems ≫ est R)) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+    _ = [inl, (𝟙 × (moves ≫ P (N (elems ≫ est R)) ≫ trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [] rfl
     -- naturality of trans: the lax naturality of `transT` whiskered by `moves` and `N(min R)`
-    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (P (elems ≫ est R)) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
+    _ ≤ [inl, (𝟙 × (moves ≫ trans ≫ N (P (elems ≫ est R)) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
       comp_mono (junc_mono le_rfl (comp_mono (map_mono biProd le_rfl
         (Core.laxNat_whisker (transT n) moves (elems ≫ est R) (N (elems ≫ est R)))) le_rfl)) le_rfl
     -- functors
-    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (P (elems ≫ est R) ≫ elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+    _ = [inl, (𝟙 × (moves ≫ trans ≫ N (P (elems ≫ est R) ≫ elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [N] (Core.Relator.map_comp (vecRelator n) (P (elems ≫ est R)) (elems ≫ est R))
     -- distribution over union (7.11)
-    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (union ≫ elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
+    _ ≤ [inl, (𝟙 × (moves ≫ trans ≫ N (union ≫ elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
       comp_mono (junc_mono le_rfl (comp_mono (map_mono biProd le_rfl
         (comp_mono le_rfl (comp_mono le_rfl (Core.MonoRelator.map_mono (Core.Relator.toMonoRelator (vecRelator n)) (pEst h2))))) le_rfl)) le_rfl
     -- functors
-    _ = [inl, (𝟙 × ((moves ≫ Prelude.trans ≫ N union) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+    _ = [inl, (𝟙 × ((moves ≫ trans ≫ N union) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [N] (Core.Relator.map_comp (vecRelator n) union (elems ≫ est R))
-    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF ≫
+    _ = [inl, (𝟙 × (moves ≫ trans ≫ N union)) ≫ inr] ≫ [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF ≫
           N Row.α := by
       rel_step [sectRelator]
-        (Core.Relator.map_comp (sectRelator (A.N n)) (moves ≫ Prelude.trans ≫ N (n := n) union) (N (elems ≫ est R)))
+        (Core.Relator.map_comp (sectRelator (A.N n)) (moves ≫ trans ≫ N (n := n) union) (N (elems ≫ est R)))
     -- naturality of zip: the lax naturality of `zipFT` whiskered by `F(𝟙, moves trans N(union))` and `N(α)`
-    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫
+    _ ≤ [inl, (𝟙 × (moves ≫ trans ≫ N union)) ≫ inr] ≫ zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫
           N Row.α :=
-      Core.laxNat_whisker (zipFT A n) [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] (elems ≫ est R) (N Row.α)
+      Core.laxNat_whisker (zipFT A n) [inl, (𝟙 × (moves ≫ trans ≫ N union)) ≫ inr] (elems ≫ est R) (N Row.α)
     -- functors
-    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫
+    _ = [inl, (𝟙 × (moves ≫ trans ≫ N union)) ≫ inr] ≫ zipF ≫
           N ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫ Row.α) := by
       rel_step [N] (Core.Relator.map_comp (vecRelator n) [inl, (𝟙 × (elems ≫ est R)) ≫ inr] Row.α)
     -- (7.13)
-    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α ≫ elems ≫ est R) :=
+    _ ≤ [inl, (𝟙 × (moves ≫ trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α ≫ elems ≫ est R) :=
       comp_mono le_rfl (comp_mono le_rfl (Core.MonoRelator.map_mono (Core.Relator.toMonoRelator (vecRelator n)) (alpha713 h1)))
     -- functors
-    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α) ≫ N (elems ≫ est R) := by
+    _ = [inl, (𝟙 × (moves ≫ trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α) ≫ N (elems ≫ est R) := by
       rel_step [N] (Core.Relator.map_comp (vecRelator n) (cp ≫ P Row.α) (elems ≫ est R))
     _ = generate ≫ N (elems ≫ est R) := by rel_step [generate] rfl
 

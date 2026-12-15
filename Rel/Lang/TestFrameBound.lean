@@ -22,7 +22,7 @@ def E : Obj.one ⟶ Obj.long := {((), 0), ((), 1), ((), 2), ((), 3), ((), 4)}
 def x : Obj.long ⟶ Obj.long := ran (pair E d2 ≫ ten {((), 100)})
 def m10 : Obj.long ⟶ Obj.long := x ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 10)} : Obj.one ⟶ Obj.long)) ≫ Row.mod
 def cnt : Obj.one ⟶ Obj.long := count (𝟙 : Obj.long ⟶ Obj.long) x
-def sm : Obj.one ⟶ Obj.long := summarize (L m10 ≫ Rel.Prelude.sum) x
+def sm : Obj.one ⟶ Obj.long := summarize (L m10 ≫ sum) x
 def ag : Obj.long ⟶ Obj.long := agg m10° (length (𝟙 : Obj.long ⟶ Obj.long))
 
 #rel_compile prog
