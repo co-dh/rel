@@ -2005,38 +2005,26 @@ end
     rcases h with hR | rfl
     · exact hall c (And.intro hR rfl) hR rfl
     · exact hne rfl
-/-- \`estConcat\`: with \`S\` transitive, a minimum of the lists' minima is a minimum of their concatenation
-    (\`concat = ⦇nil, cat⦈\`, the min \`est(S) = ∋ ⊓ ((S ⊔ 𝟙) / ∋)°\`). -/
+/-- The `_den` bridge of `concat = ⦇nil, cat⦈`: it relates a list of lists to its flattening (`foldDen_snoc`). -/
+theorem flatten_le_concat : (Core.Rel.graph List.flatten : B.L.L ⟶ B.L) ≤ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ := by
+  rintro xss _ rfl
+  obtain ⟨yss, rfl⟩ : ∃ yss, xss = yss.reverse := ⟨xss.reverse, xss.reverse_reverse.symm⟩
+  induction yss with
+  | nil => exact (Rel.Lang.foldDen_empty _ _ _).2 ⟨[], rfl, (), (lamBotElems_iff _ _).2 rfl, (lamBotElems_iff _ _).2 rfl⟩
+  | cons ys yss ih =>
+    simp only [List.reverse_cons, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil]
+    exact (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨_, ih, (catRP_iff _ _ _).2 rfl⟩
+
+/-- `estConcat`: with `S` transitive, a minimum of the lists' minima is a minimum of their concatenation
+    (`concat = ⦇nil, cat⦈`, the min `est(S) = ∋ ⊓ ((S ⊔ 𝟙) / ∋)°`): `Core.Membership.map_est_comp_est_le` at the list
+    membership and `c = flatten` (`listMem_flatten`), then `flatten ≤ concat`. -/
 @[rel law] theorem estConcat {S : B ⟶ B} (h : S ≫ S ≤ S) :
     L (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≤
-      ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) := by
-  have hc : ∀ xss : List (List B.El), (⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ : B.L.L ⟶ B.L) xss xss.flatten := by
-    intro xss
-    obtain ⟨yss, rfl⟩ : ∃ yss, xss = yss.reverse := ⟨xss.reverse, xss.reverse_reverse.symm⟩
-    induction yss with
-    | nil => exact (Rel.Lang.foldDen_empty _ _ _).2 ⟨[], rfl, (), (lamBotElems_iff _ _).2 rfl, (lamBotElems_iff _ _).2 rfl⟩
-    | cons ys yss ih =>
-      simp only [List.reverse_cons, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil]
-      exact (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨_, ih, (catRP_iff _ _ _).2 rfl⟩
-  have hS : ∀ b c, dom (π₁ ≫ S ⊓ π₂) (b, c) (b, c) ↔ S b c := fun b c => by
-    simp [dom, π₁, π₂, flip, Relation.Comp, Core.Rel.graph]
-  rw [← Row.est_cor, Row.est, L, ← Lang.mapDen_eq_listRelator]
-  rintro xss b ⟨ys, hmap, hb⟩
-  obtain ⟨hl, hT⟩ := (Rel.Lang.mapDen_iff _ xss ys).1 hmap
-  obtain ⟨hby, hbmax⟩ := (Rel.Lang.estDen_iff' _ ys b).1 hb
-  refine ⟨xss.flatten, hc xss, (Rel.Lang.estDen_iff' _ _ _).2 ⟨?_, fun c hc' hcb => ?_⟩⟩
-  · obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hby
-    exact List.mem_flatten.2 ⟨xss[t]'(by omega), List.getElem_mem _,
-      ((Rel.Lang.estDen_iff' _ _ _).1 (hT t (by omega) ht)).1⟩
-  · obtain ⟨xs, hxs, hcx⟩ := List.mem_flatten.1 hc'
-    obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem hxs
-    obtain ⟨hm, hmax⟩ := (Rel.Lang.estDen_iff' _ _ _).1 (hT s hs (by omega))
-    have hmy : ys[s]'(by omega) ∈ ys := List.getElem_mem _
-    by_cases hcm : c = ys[s]'(by omega)
-    · exact hcm ▸ hbmax _ hmy (hcm ▸ hcb)
-    · by_cases hmb : ys[s]'(by omega) = b
-      · exact hmb ▸ hmax c hcx hcm
-      · exact (hS _ _).2 (h _ _ ⟨_, (hS _ _).1 (hbmax _ hmy hmb), (hS _ _).1 (hmax c hcx hcm)⟩)
+      ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) :=
+  calc L (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°)
+      ≤ Core.Rel.graph List.flatten ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)° : B.L ⟶ B) :=
+        Rel.Lang.listMembership.map_est_comp_est_le h (Core.Rel.graph_map _).1 (Core.Rel.graph_map _).2 (Rel.Lang.listMem_flatten _)
+    _ ≤ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) := Core.Rel.comp_mono flatten_le_concat le_rfl
 
 /-- B&dM (7.13), p.182, at \`F(A, X) = A × X\` (B&dM p.126 \`cp ≜ Λ(𝟙 × ∋)\`): with \`R\` monotone for \`cons\`, the minimum under
     a new head is beaten by the minimum of the candidates, each with that head in front. -/
