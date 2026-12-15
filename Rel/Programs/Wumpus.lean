@@ -69,7 +69,7 @@ def nx : N ⟶ C × C := next⟪V, B, S⟫
 ---
 warning: #rel_compile: no `Rel.Programs.wumpus.pit.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.graph, Prod.snd, Rel.Obj.prod, Rel.Core.Rel.rpair, Prod.fst]
 ---
-warning: #rel_compile: no `Rel.Programs.wumpus.wmay.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+warning: #rel_compile: no `Rel.Programs.wumpus.wmay.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel, Eq, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
 warning: #rel_compile: no `Rel.Programs.wumpus.wcand.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
