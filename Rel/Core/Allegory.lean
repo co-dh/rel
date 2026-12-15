@@ -364,6 +364,30 @@ theorem id_le_of_top_le {Q : Y ⟶ Y} (hQ : Q ≤ 𝟙 Y) (h : (⊤ : Y ⟶ Y) �
     _ ≤ (𝟙 Y ≫ Q) ≫ Q := comp_mono (inf_le_right.trans (by rw [corefl_recip hQ])) le_rfl
     _ = Q := by rw [Category.id_comp, corefl_comp_self hQ]
 
+/-- A coreflexive `Q` is the part below `𝟙` of `Q ⊤`: `Q ≤ 𝟙 ⟹ 𝟙 ⊓ Q ⊤ = Q`; `≤` is the modular law and `Q° = Q`
+    below `𝟙`, `≥` is `Q = Q 𝟙 ≤ Q ⊤`. -/
+theorem id_inf_corefl_top {Q : Y ⟶ Y} (hQ : Q ≤ 𝟙 Y) : 𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y) = Q :=
+  le_antisymm
+    (calc 𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y) = (Q ≫ ⊤) ⊓ 𝟙 Y := inf_comm _ _
+      _ ≤ Q ≫ ((⊤ : Y ⟶ Y) ⊓ Q° ≫ 𝟙 Y) := modular' _ _ _
+      _ ≤ Q ≫ (𝟙 Y ≫ 𝟙 Y) := comp_mono le_rfl (inf_le_right.trans (comp_mono ((recip_mono hQ).trans recip_id.le) le_rfl))
+      _ = Q := by rw [Category.id_comp, Category.comp_id])
+    (le_inf hQ
+      (calc Q = Q ≫ 𝟙 Y := (Category.comp_id _).symm
+        _ ≤ Q ≫ ⊤ := comp_mono le_rfl le_top))
+
+/-- Out of a source `U` whose `⊤` is below `𝟙` (the unit), `⊤ ran(e) = e`: `≤` is `⊤ e° ≤ ⊤ ≤ 𝟙`, `≥` the modular
+    law `e = e 𝟙 ⊓ e ≤ e (𝟙 ⊓ e° e)`. -/
+theorem top_comp_ran {U : C} (hU : (⊤ : U ⟶ U) ≤ 𝟙 U) (e : U ⟶ Y) : (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) = e :=
+  le_antisymm
+    (calc (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) ≤ (⊤ : U ⟶ Y) ≫ e° ≫ e := comp_mono le_rfl inf_le_right
+      _ = ((⊤ : U ⟶ Y) ≫ e°) ≫ e := (Category.assoc _ _ _).symm
+      _ ≤ 𝟙 U ≫ e := comp_mono (le_top.trans hU) le_rfl
+      _ = e := Category.id_comp _)
+    (calc e = (e ≫ 𝟙 Y) ⊓ e := by rw [Category.comp_id, inf_idem]
+      _ ≤ e ≫ (𝟙 Y ⊓ e° ≫ e) := modular' _ _ _
+      _ ≤ (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) := comp_mono le_top le_rfl)
+
 end Allegory
 
 namespace DivisionAllegory

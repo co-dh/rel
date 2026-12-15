@@ -1273,15 +1273,17 @@ theorem nilGraph : (Λ (⊥ : Obj.one ⟶ A) ≫ elems : Obj.one ⟶ A.L) = Core
 
 /-- Out of the unit object `⊤ ran(e) = e`: `ran(e)` keeps `e`'s values and the one source sees them all; the leg
     `foldH` (`Lang.foldStep_eq`) puts where the fold's `e` stands. -/
-theorem topRan (e : Obj.one ⟶ B) : (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤) : Obj.one ⟶ B) = e := by
-  funext u w
-  apply propext
-  simp only [ran, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq, Pi.top_apply, Prop.top_eq_true, true_and, and_true]
-  constructor
-  · rintro ⟨w1, rfl, w2, rfl, v, -, hv⟩
-    exact Subsingleton.elim v u ▸ hv
-  · intro h
-    exact ⟨w, rfl, w, rfl, u, h, h⟩
+theorem topRan (e : Obj.one ⟶ B) : (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤) : Obj.one ⟶ B) = e :=
+  -- ran(e) is coreflexive, so it is its own converse
+  calc (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤) : Obj.one ⟶ B) = ⊤ ≫ (𝟙 ⊓ ran e ≫ ⊤) :=
+        congrArg (fun Q => (⊤ : Obj.one ⟶ B) ≫ (𝟙 ⊓ Q ≫ ⊤))
+          (Core.Allegory.corefl_recip (C := Core.RelObj) (X := .of B.El) (show ran e ≤ 𝟙 from inf_le_left))
+    -- 𝟙 ⊓ Q ⊤ = Q for a coreflexive Q
+    _ = ⊤ ≫ ran e :=
+      congrArg ((⊤ : Obj.one ⟶ B) ≫ ·) (Core.Allegory.id_inf_corefl_top (C := Core.RelObj) (Y := .of B.El) (Q := ran e) inf_le_left)
+    -- the unit's ⊤ is below 𝟙
+    _ = e := Core.Allegory.top_comp_ran (C := Core.RelObj) (U := .of Obj.one.El) (Y := .of B.El)
+        (fun u v _ => Subsingleton.elim u v) e
 
 /-- `[nil, snoc]` is the initial algebra `α` of `Lang.listSnoc` (B&dM 6.1), so its laws (`fold_alpha`, Lambek's
     `α α° = 𝟙`) read on the Obj-level constructors. -/
