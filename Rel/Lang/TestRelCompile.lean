@@ -22,8 +22,32 @@ def above : K ⟶ Num := run ≫ leq U
 def total : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈
 def six : K ⟶ Obj.long := ({(K.a, [1, 2, 3])} : K ⟶ Obj.long.L) ≫ total
 
-#rel_compile prog
+/-- the set `{1, 2, 3}`: `est` on it runs the list row on its array (`estSet`) -/
+def nums : K ⟶ Obj.P Num := Λ (x ≫ ∋)
+open Rel.Prelude in
+def least : K ⟶ Num := nums ≫ est (leq U)
+open Rel.Prelude in
+/-- `setify ≫ est` of a list runs the list row on the list, no sorting `setify` (`estList`) -/
+def leastL : K ⟶ Num := x ≫ setify ≫ est (leq U)
 
+section
+set_option trace.rel_compile.fuse true
+/--
+warning: #rel_compile: no `Rel.Lang.TestRelCompile.least.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+---
+warning: #rel_compile: no `Rel.Lang.TestRelCompile.leastL.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+---
+trace: [rel_compile.fuse] Rel.Prelude.estSet runs [Prelude.est (leq U)] as 2 operands
+[rel_compile.fuse] Rel.Prelude.estList runs [Prelude.setify, Prelude.est (leq U)] as 1 operands
+[rel_compile.fuse] Rel.Prelude.estSet runs [Prelude.est (leq U)] as 2 operands
+[rel_compile.fuse] Rel.Prelude.estList runs [Prelude.setify, Prelude.est (leq U)] as 1 operands
+-/
+#guard_msgs in
+#rel_compile prog
+end
+
+#guard reprStr (prog.least.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int))])
+#guard reprStr (prog.leastL.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int))])
 #guard reprStr (prog.run.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int)), ((), 2), ((), 3)])
 #guard reprStr (prog.six.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (6 : Int))])
 #guard reprStr (prog.above.map Tab.toList) == reprStr (Except.ok (ε := String) ((List.range 9).map fun i => ((), (i + 1 : Int))))

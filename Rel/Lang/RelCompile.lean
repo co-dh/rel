@@ -95,6 +95,21 @@ def explicit (f : Lean.Expr) (as : Array Lean.Expr) : MetaM (List Lean.Expr) := 
   let info ← getFunInfoNArgs f as.size
   return (as.toList.zip (info.paramInfo.toList.map (·.binderInfo.isExplicit))).filterMap fun (a, b) => if b then some a else none
 
+/-- The operands of a right-nested `≫` chain, left to right. -/
+partial def compSpine (b : Lean.Expr) : List Lean.Expr := match b.consumeMData.getAppFnArgs with
+  | (``Relation.Comp, #[_, _, _, x, y]) => x :: compSpine y
+  | _ => [b]
+
+/-- The relations `x`'s head is applied to, in order: its explicit arguments of a type `A ⟶ B`. -/
+def relArgs (x : Lean.Expr) : MetaM (List Lean.Expr) := do
+  let x := x.consumeMData
+  (← explicit x.getAppFn x.getAppArgs).filterM fun a => return (← instantiateMVars (← inferType a)).consumeMData.isAppOf ``Rel.Prog.Hom
+
+/-- The rows the constant `c` names: `Row.x` the row `x`, a prelude declaration the rows whose constant it is. -/
+def rowsOf (c : Name) : List Prim :=
+  if c.getPrefix == `Rel.Prog.Row then prims.filter (·.sym == short c)
+  else if c.getPrefix == `Rel.Prelude then prims.filter (·.prelude.bind preludeName? == some (short c)) else []
+
 /-- The object `e`, its object variables `vars`. -/
 partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM OExp := do
   let e := e.consumeMData
@@ -153,6 +168,30 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
+/-- The theorems `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ` (`@[rel_fuse]`) by which `#rel_compile` runs a composite `L₁ ≫ … ≫ Lₖ` as the
+    rows `Rᵢ` (`Row.x` or a prelude word that is a row, as `rel` reads each) given the `Lⱼ`'s relation arguments in order:
+    a fused row tied by its theorem to the composite it computes, never a name the compiler matches. -/
+initialize fuseExt : SimplePersistentEnvExtension Name (List Name) ←
+  registerSimplePersistentEnvExtension { addEntryFn := fun l n => n :: l, addImportedFn := fun as => as.foldl (· ++ ·.toList) [] }
+
+initialize registerTraceClass `rel_compile.fuse
+
+initialize registerBuiltinAttribute {
+  name := `rel_fuse
+  descr := "a theorem `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ` by which #rel_compile runs the composite on the left as the rows on the right"
+  add := fun n _ _ => do
+    let ty := (← getConstInfo n).type
+    -- the counts are checked here, not at the first use: a theorem whose right side takes other relations is refused
+    Meta.MetaM.run' <| Meta.forallTelescope ty fun _ b => do
+      let some (_, l, r) := b.eq? | throwError "@[rel_fuse] {n}: its statement {ty} is no equation `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ`"
+      let k := (← (compSpine l).mapM relArgs).flatten.length
+      let mut m := 0
+      for y in compSpine r do
+        if let some c := y.getAppFn.constName? then if let r :: _ := rowsOf c then m := m + r.sig.1.length
+      unless k == m do
+        throwError "@[rel_fuse] {n}: its left side applies {k} relations, the rows of its right side take {m}"
+    modifyEnv (fuseExt.addEntry · n) }
+
 /-- The rows whose definition is `c`, a declaration of a compiled program's namespace (`Rel.Prelude.cat`) that its program
     left out: its body has no reading (`cat`'s keyed fold seeds at a `⊤` with no universe), but the row runs it. -/
 def leftRows (env : Environment) (c : Name) : List Prim :=
@@ -209,11 +248,11 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   let e := e.consumeMData
   -- of the rows a constant `c` names, the one whose signature `e`'s objects instantiate: a name says which definition,
   -- its objects which row (`est` at `B.P ⟶ B` is not the list row), and a row at other objects is an error, never run
-  let rowAt (c : Name) (rs : List Prim) : MetaM (Option Prim) := do
+  let rowAt (x : Lean.Expr) (c : Name) (rs : List Prim) : MetaM (Option Prim) := do
     if rs.isEmpty then return none
-    let ty ← instantiateMVars (← inferType e)
+    let ty ← instantiateMVars (← inferType x)
     let (``Rel.Prog.Hom, #[a, b]) := ty.consumeMData.getAppFnArgs
-      | throwError "#rel_compile: `{d}`: `{c}` names the rows {rs.map (·.sym)}, but {e} has the type {ty}, no `A ⟶ B`"
+      | throwError "#rel_compile: `{d}`: `{c}` names the rows {rs.map (·.sym)}, but {x} has the type {ty}, no `A ⟶ B`"
     let (A, B) := (← oexp d vars a, ← oexp d vars b)
     match rs.find? fun r => (oinst r.sig.2.1 A [] >>= oinst r.sig.2.2 B).isSome with
     | some r => return r
@@ -230,10 +269,43 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     match ← explicit e.getAppFn as with
     | [a, b] => return k (← go a) (← go b)
     | _ => throwError "#rel_compile: `{d}`: {e} is not applied to two relations"
-  -- the operands of a right-nested `≫` chain, left to right
-  let rec spine (b : Lean.Expr) : List Lean.Expr := match b.consumeMData.getAppFnArgs with
-    | (``Relation.Comp, #[_, _, _, x, y]) => x :: spine y
-    | _ => [b]
+  -- the composite `xs` starts with, where a `@[rel_fuse]` theorem's left side `L₁ ≫ … ≫ Lₖ` is its prefix: `k` and the
+  -- theorem's rows given the `Lⱼ`'s relation arguments in order, the longest left side first
+  let fuse (xs : List Lean.Expr) : MetaM (Option (Nat × Lang.Expr)) := do
+    let mut best : Option (Nat × Lang.Expr) := none
+    for t in fuseExt.getState (← getEnv) do
+      let s ← saveState
+      let (_, _, ty) ← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))
+      let some (_, l, r) := ty.eq? | s.restore; continue
+      let ls := compSpine l
+      let ok ← if ls.length ≤ xs.length && best.all (·.1 < ls.length) then
+          (ls.zip xs).allM fun (a, x) => do
+            if a.getAppFn.constName? != x.consumeMData.getAppFn.constName? then return false
+            isDefEq a x
+        else pure false
+      if ok then
+        let args ← (xs.take ls.length).mapM relArgs
+        let mut q ← args.flatten.mapM go
+        let mut out : List Lang.Expr := []
+        for y in compSpine (← instantiateMVars r) do
+          -- a row takes the left side's relations (`Row.est`'s own argument is the pair test the row builds from `Q`);
+          -- any other operand (`elems`) is read as it is written
+          let some row ← (match y.getAppFn.constName? with | some c => rowAt y c (rowsOf c) | none => pure none)
+            | out := out ++ [← go y]; continue
+          let k := row.sig.1.length
+          if q.length < k then
+            throwError "#rel_compile: `{d}`: @[rel_fuse] `{t}`: the row {row.sym} takes {k} relations, its left side has {q.length} left"
+          out := out ++ [.op {} (.prim row.sym) [] (q.take k)]
+          q := q.drop k
+        unless q.isEmpty do
+          throwError "#rel_compile: `{d}`: @[rel_fuse] `{t}`: {q.length} relation arguments of its left side no row on its right takes"
+        if let x :: rest := out then
+          trace[rel_compile.fuse] "{t} runs {ls} as {out.length} operands"
+          best := some (ls.length, rest.foldl .comp x)
+      s.restore
+    return best
+  if !e.isAppOf ``Relation.Comp then
+    if let some (_, r) ← fuse [e] then return r
   -- `u` is the universe of `a`: the program's `lo…hi`, `𝟙` at a number object, or a universe parameter of `d`
   let univ (a u : Lean.Expr) : MetaM Bool := do
     let u := u.consumeMData
@@ -261,8 +333,17 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   match e.getAppFnArgs with
   | (``Eq, #[_]) => return .op {} .id [] []
   -- `≫` is `infixr` and a row's juxtaposition groups left (`Grammar.seq`): `a ≫ b ≫ c` is the row `a b c`, `(a b) c`
-  | (``Relation.Comp, #[_, _, _, a, b]) => match ← (a :: spine b).mapM go with
-    | x :: xs => return xs.foldl .comp x
+  | (``Relation.Comp, #[_, _, _, a, b]) =>
+    let mut xs := a :: compSpine b
+    let mut out : Array Lang.Expr := #[]
+    repeat
+      match xs with
+      | [] => break
+      | x :: rest => match ← fuse xs with
+        | some (k, r) => out := out.push r; xs := xs.drop k
+        | none => out := out.push (← go x); xs := rest
+    match out.toList with
+    | x :: ys => return ys.foldl .comp x
     | [] => throwError "#rel_compile: `{d}`: {e} composes no relation"
   | (``Rel.Prog.Λ, _) => match ← explicit e.getAppFn e.getAppArgs with
     | [r] => return word "Λ" [← go r]
@@ -354,15 +435,15 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
     if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
     -- a row's Lean word `Row.x` (how `LeanOut` prints the row `x`, `Hom`) is the row `x`
-    if c.getPrefix == `Rel.Prog.Row then if let some r ← rowAt c (prims.filter (·.sym == short c)) then return .op {} (.prim r.sym) [] rs
+    if c.getPrefix == `Rel.Prog.Row then if let some r ← rowAt e c (rowsOf c) then return .op {} (.prim r.sym) [] rs
     -- a prelude declaration that is a row's constant (`Prim.prelude`) and that no compiled prelude program holds (left
     -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; an order
     -- test (`cmpOps`) is no such row: its declaration is the order where the row has none
     if c.getPrefix == `Rel.Prelude && !(Expand.relRegistry.getState (← getEnv)).exts.toList.any (·.1 == (`Rel.Prelude.prelude).str (short c)) then
-      if let some r ← rowAt c (prims.filter (·.prelude.bind preludeName? == some (short c))) then
+      if let some r ← rowAt e c (rowsOf c) then
         if r.sig.1.length == rs.length && !cmpOps.any (·.1 == r.sym) then return .op {} (.prim r.sym) [] rs
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
-    if let some r ← rowAt c (leftRows (← getEnv) c) then return .op {} (.prim r.sym) [] rs
+    if let some r ← rowAt e c (leftRows (← getEnv) c) then return .op {} (.prim r.sym) [] rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
