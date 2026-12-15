@@ -78,13 +78,13 @@ theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] 
     -- functors
     _ = [inl, (𝟙 × ((moves ≫ Prelude.trans ≫ N union) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [N] (Core.Relator.map_comp (vecRelator n) union (elems ≫ est R))
-    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ ([inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF) ≫
+    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF ≫
           N Row.α := by
       rel_step [sectRelator] (Core.Relator.map_comp (sectRelator (A.vec n)) (moves ≫ Prelude.trans ≫ N (n := n) union) (N (elems ≫ est R)))
-    -- naturality of zip
-    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ (zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr]) ≫
+    -- naturality of zip: the lax naturality of `zipFT` whiskered by `F(𝟙, moves trans N(union))` and `N(α)`
+    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫
           N Row.α :=
-      comp_mono le_rfl (comp_mono (zipFLax (elems ≫ est R)) le_rfl)
+      Core.laxNat_whisker (zipFT A n) [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] (elems ≫ est R) (N Row.α)
     -- functors
     _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫
           N ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫ Row.α) := by
