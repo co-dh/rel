@@ -554,6 +554,14 @@ theorem lam_comp_est_comp_singletonMap_le_thin (S : X ⟶ Y) {Q R : Y ⟶ Y} (h 
         _ = (S° ≫ S ⊓ (R ⊔ 𝟙 Y))° ≫ singletonMap Y := by rw [recip_inf, recip_comp, recip_recip]
         _ ≤ Q° ≫ (mem Y)° := comp_mono (recip_mono h) singletonMap_le_recip_mem⟩
 
+/-- The existential image `E(S) = Λ(∋ S) : P X → P Y` (B&dM §5.1): the set of the `S`-images of the members. -/
+def existsImage (S : X ⟶ Y) : P X ⟶ P Y := lam (mem X ≫ S)
+
+/-- `Λ(R) E(S) = Λ(R S)`: absorption of the map `Λ R`, then `Λ(R) ∋ = R`. -/
+theorem lam_comp_existsImage {W : C} (R : W ⟶ X) (S : X ⟶ Y) : lam R ≫ existsImage S = lam (R ≫ S) :=
+  calc lam R ≫ existsImage S = lam (lam R ≫ mem X ≫ S) := comp_Λ_of_map (lam_entire R) (lam_simple R) _
+    _ = lam (R ≫ S) := by rw [← Category.assoc, Λ_eps_eq]
+
 end PowerAllegory
 
 /-! ### `Core.Rel` is a distributive, division and power allegory: the fields, proved pointwise -/
@@ -609,6 +617,16 @@ open scoped Rel.Core.Rel
 
 -- notation, not a def: each law then states the body `Rel.Prog.dom` unfolds to, so it applies to `dom R` as it stands
 local notation:max "𝓓" R:max => (𝟙 _ ⊓ R ≫ R°)
+
+/-- `Λ(R ∪ S) = ⟨ΛR, ΛS⟩ cup` (B&dM p.93, (8.3.2c)), `cup` the union of a pair of sets. -/
+theorem lam_sup (R S : Rel α β) :
+    (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) (R ⊔ S) : Rel α (Set β)) =
+      rpair (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) R)
+        (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) S) ≫ graph (fun p : Set β × Set β => p.1 ∪ p.2) :=
+  ext fun a s => by
+    show s = {b | (R ⊔ S) a b} ↔ ∃ p : Set β × Set β, (p.1 = {b | R a b} ∧ p.2 = {b | S a b}) ∧ s = p.1 ∪ p.2
+    exact ⟨fun h => ⟨({b | R a b}, {b | S a b}), ⟨rfl, rfl⟩, h.trans (Set.ext fun _ => Iff.rfl)⟩,
+      fun ⟨p, ⟨h1, h2⟩, h⟩ => h.trans (by rw [h1, h2]; exact Set.ext fun _ => Iff.rfl)⟩
 
 /-- `𝓓 (R S) ⊑ 𝓓 R` -/
 theorem dom_comp_le (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ S) ≤ 𝓓 R :=
