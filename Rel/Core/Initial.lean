@@ -30,6 +30,36 @@ theorem hyloStep_mu : hyloStep M c h (mu (hyloStep M c h)) = mu (hyloStep M c h)
 
 end Hylo
 
+
+/-- **dp-context-types**, **Proposition 9.3** (companion 09-dynamic, B&dM p.223), monotonicity in context: a map
+    `cost` bundled with a simple context `Hc` (`H°`) by `⟨cost, Hc⟩`, `h cost = F⟨cost, Hc⟩ k`, and `k` monotonic on
+    `S × 𝟙` make `h` monotonic on `cost S cost° ⊓ Hc Hc°` (freyd `pres_in_context`): `cost` entire, the meet as a
+    pair cancellation (5.8), the homomorphism, the pair simple, absorption (5.3), `k` monotonic, the homomorphism back. -/
+theorem Relator.pres_in_context (F : Relator) {α β γ : Type} {h : Rel (F.F α) α} {cost : Rel α γ}
+    {Hc : Rel α β} {k : Rel (F.F (γ × β)) γ} {S : Rel γ γ} (hE : @Eq α ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ @Eq γ)
+    (hH : Hc° ≫ Hc ≤ @Eq β) (hch : h ≫ cost = F.map (rpair cost Hc) ≫ k)
+    (hk : F.map (rprodMap S (@Eq β)) ≫ k ≤ k ≫ S) :
+    F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≤ h ≫ cost ≫ S ≫ cost° :=
+  have hm : rpair (cost ≫ S) Hc ≫ (rpair cost Hc)° = ((cost ≫ S) ≫ cost°) ⊓ (Hc ≫ Hc°) := by
+    rw [rpair_eq_pair, rpair_eq_pair]; exact Allegory.pair_recip_pair (C := RelObj) isProduct isProduct isProduct _ _ _ _
+  calc F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h
+        = F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ @Eq α := by rw [Relation.comp_eq]
+    _ ≤ F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ cost ≫ cost° := comp_mono le_rfl (comp_mono le_rfl hE)
+    _ = F.map (rpair (cost ≫ S) Hc ≫ (rpair cost Hc)°) ≫ h ≫ cost ≫ cost° := by
+        rw [hm, Relation.comp_assoc]
+    _ = F.map (rpair (cost ≫ S) Hc) ≫ ((F.map (rpair cost Hc))° ≫ F.map (rpair cost Hc)) ≫ k ≫ cost° := by
+        rw [show h ≫ cost ≫ cost° = (h ≫ cost) ≫ cost° from (Relation.comp_assoc ..).symm, hch, ← F.map_comp,
+          F.map_recip]
+        simp only [Relation.comp_assoc]
+    _ ≤ F.map (rpair (cost ≫ S) Hc) ≫ @Eq (F.F (γ × β)) ≫ k ≫ cost° :=
+        comp_mono le_rfl (comp_mono (F.map_simple (by
+          rw [rpair_eq_pair]; exact Allegory.pair_simple (C := RelObj) isProduct hS hH)) le_rfl)
+    _ = F.map (rpair cost Hc ≫ rprodMap S (@Eq β)) ≫ k ≫ cost° := by rw [rpair_rprodMap, Relation.comp_eq, Relation.eq_comp]
+    _ = F.map (rpair cost Hc) ≫ (F.map (rprodMap S (@Eq β)) ≫ k) ≫ cost° := by
+        rw [← F.map_comp]; simp only [Relation.comp_assoc]
+    _ ≤ F.map (rpair cost Hc) ≫ (k ≫ S) ≫ cost° := comp_mono le_rfl (comp_mono hk le_rfl)
+    _ = h ≫ cost ≫ S ≫ cost° := by rw [← Relation.comp_assoc, ← Relation.comp_assoc, ← hch]; simp only [Relation.comp_assoc]
+
 /-! ### Membership and Theorem 6.3 (B&dM §6.5, pp.148–149)
 
 `Inductive` (`Rel/Core/Allegory.lean`) is stated on the division allegory; `Membership` and Theorem 6.3 are stated on the

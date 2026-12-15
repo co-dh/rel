@@ -144,6 +144,34 @@ theorem recip_conj_le_of_pres {O : Type u} {El : O → Type} (F : Relator El) {�
     _ ≤ R° ≫ @Eq (El β) := Rel.comp_mono le_rfl hs
     _ = R° := Relation.comp_eq
 
+/-- **dp-thin-cd** (companion 09-dynamic, p.222): `F(cost°) h ≤ k cost°` for a map `cost` with `h cost = F(cost) k`
+    (freyd `recip_lax_hom`): `cost` entire, the homomorphism, then `F(cost)` simple. -/
+theorem recip_lax_hom {O : Type u} {El : O → Type} (F : Relator El) {α γ : O} {h : Rel (El (F.F α)) (El α)}
+    {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)} (hE : @Eq (El α) ≤ cost ≫ cost°)
+    (hS : cost° ≫ cost ≤ @Eq (El γ)) (hch : h ≫ cost = F.map cost ≫ k) : F.map cost° ≫ h ≤ k ≫ cost° :=
+  calc F.map cost° ≫ h = F.map cost° ≫ h ≫ @Eq (El α) := by rw [Relation.comp_eq]
+    _ ≤ F.map cost° ≫ h ≫ cost ≫ cost° := Rel.comp_mono le_rfl (Rel.comp_mono le_rfl hE)
+    _ = ((F.map cost)° ≫ F.map cost) ≫ k ≫ cost° := by
+        rw [show h ≫ cost ≫ cost° = (h ≫ cost) ≫ cost° from (Relation.comp_assoc ..).symm, hch, F.map_recip]
+        simp only [Relation.comp_assoc]
+    _ ≤ @Eq (El (F.F γ)) ≫ k ≫ cost° := Rel.comp_mono (F.map_simple hS) le_rfl
+    _ = k ≫ cost° := Relation.eq_comp
+
+/-- **dp-conditions**, **mle-step**, **Proposition 9.2** (companion 09-dynamic, B&dM p.222): a map `cost` with
+    `h cost = F(cost) k` and `k` monotonic on `S` make `h` monotonic on `cost S cost°`: `F` keeps composition,
+    `recip_lax_hom`, `k` monotonic, the homomorphism read back. -/
+theorem pres_of_cost {O : Type u} {El : O → Type} (F : Relator El) {α γ : O} {h : Rel (El (F.F α)) (El α)}
+    {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)} {S : Rel (El γ) (El γ)} (hE : @Eq (El α) ≤ cost ≫ cost°)
+    (hS : cost° ≫ cost ≤ @Eq (El γ)) (hch : h ≫ cost = F.map cost ≫ k) (hk : F.map S ≫ k ≤ k ≫ S) :
+    F.map (cost ≫ S ≫ cost°) ≫ h ≤ h ≫ cost ≫ S ≫ cost° :=
+  calc F.map (cost ≫ S ≫ cost°) ≫ h = F.map cost ≫ F.map S ≫ F.map cost° ≫ h := by
+        simp only [← F.map_comp, Relation.comp_assoc]
+    _ ≤ F.map cost ≫ F.map S ≫ k ≫ cost° :=
+        Rel.comp_mono le_rfl (Rel.comp_mono le_rfl (F.recip_lax_hom hE hS hch))
+    _ = F.map cost ≫ (F.map S ≫ k) ≫ cost° := by simp only [Relation.comp_assoc]
+    _ ≤ F.map cost ≫ (k ≫ S) ≫ cost° := Rel.comp_mono le_rfl (Rel.comp_mono hk le_rfl)
+    _ = h ≫ cost ≫ S ≫ cost° := by rw [← Relation.comp_assoc, ← Relation.comp_assoc, ← hch]; simp only [Relation.comp_assoc]
+
 /-- A **natural transformation** `n : F → G` between relators (B&dM 2.7, strict): a component `n X` per object, natural
     in every relation, `F(S) n = n G(S)`; one structure, so a natural transformation is passed whole, never as `n`, `hn`. -/
 structure NatTrans {O : Type u} {El : O → Type} (F G : Relator El) where
