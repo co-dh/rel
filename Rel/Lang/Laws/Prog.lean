@@ -1,5 +1,6 @@
 import Rel.Lang.Hom
 import Rel.Core.Allegory
+import Rel.Core.Power
 import Rel.Lang.RelAttr
 import Rel.Lang.Laws.Power
 import Rel.Lang.Laws.FoldUP
@@ -301,40 +302,21 @@ attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.m
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
   exact ⟨xs[i]'(by omega), List.getElem_mem _, hm i (by omega) hi⟩
 
-/-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
-    `S`-preimage in the source, and each of the source an `S`-image in the target. Its map is `Rel.Lang.pDen`, Core's
-    `DivisionAllegory.powerRel` at `elems ∋` (associated the other way): `map_mono`, `map_recip` and `map_comp`'s `≥`
-    are the class laws; `map_id` and `map_comp`'s `≤` read the finite sets, `Obj`'s `P` being no power allegory (B&dM §5.4;
-    `Rel.Core.Relator.power` is the type-level one). -/
-@[rel law] def powerRelator : Core.Relator Obj.El where
-  F A := A.P
-  map S := (elems ≫ «∋» ≫ S) / (elems ≫ «∋») ⊓ ((elems ≫ «∋» ≫ S°) / (elems ≫ «∋»))°
-  map_mono h := by
-    have h' := Rel.Lang.pDen_mono h
-    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h'
-    exact h'
-  map_id A := by
-    have h := Rel.Lang.pDen_id (A := A)
-    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
-    exact h
-  map_comp R S := by
-    have h := Rel.Lang.pDen_comp R S
-    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
-    exact h.symm
-  map_recip R := by
-    have h := Rel.Lang.pDen_recip R
-    simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
-    exact h
+/-- The power relator on `Obj` (Egli–Milner, B&dM §5.4): `P(S)` relates two sets when each member of the target has
+    an `S`-preimage in the source, and each of the source an `S`-image in the target. Core's `Relator.powerOf` at the
+    membership `elems ∋`, its map `Rel.Lang.pDen`: `map_id` is `powerRel_id_of_ext` (`pDen_id`); `map_comp`'s `≤` reads
+    the finite sets (`pDen_comp`), `Obj`'s `P` being no power allegory. -/
+@[rel law] def powerRelator : Core.Relator Obj.El :=
+  Core.Relator.powerOf (·.P) (fun A => (elems ≫ «∋» : A.P ⟶ A)) (fun _ => Rel.Lang.pDen_id)
+    fun R S => (Rel.Lang.pDen_comp R S).le
 
 section
 variable {C D : Obj}
 
 /-- `P(S)` pointwise: each member of the target has an `S`-preimage in the source, each of the source an image. -/
 theorem powerMap_iff (S : A ⟶ B) (xs : A.P.El) (ys : B.P.El) : powerRelator.map S xs ys ↔
-    (∀ c ∈ ys.1, ∃ a ∈ xs.1, S a c) ∧ ∀ a ∈ xs.1, ∃ c ∈ ys.1, S a c := by
-  have h := Rel.Lang.pDen_iff S xs ys
-  simp only [Rel.Lang.pDen, Relation.comp_assoc] at h
-  exact h
+    (∀ c ∈ ys.1, ∃ a ∈ xs.1, S a c) ∧ ∀ a ∈ xs.1, ∃ c ∈ ys.1, S a c :=
+  Rel.Lang.pDen_iff S xs ys
 
 /-- `Λ` is lax natural for the power relator (B&dM p.181): `G φ ⊑ ψ S` and `G° ψ ⊑ φ S°` give
     `G Λ(φ) ⊑ Λ(ψ) P(S)` where `Λ(ψ)` is total. -/

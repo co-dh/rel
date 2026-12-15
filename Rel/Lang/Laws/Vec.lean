@@ -216,21 +216,23 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
   · rintro ⟨hm, hd⟩
     exact ⟨Obj.elems s, rfl, hm, fun c hc => hd c hc⟩
 
-/-- AOP (7.10)'s two halves: `P(S)` lax natural for membership, `P(S) ∈ ⊑ ∈ S`, from `P`'s first conjunct and division
-    cancellation. -/
+/-- AOP (7.10)'s two halves: `P(S)` lax natural for membership, `P(S) ∈ ⊑ ∈ S`: `powerRel_comp_le_comp` at `elems ∋`. -/
 @[rel law] theorem pMemLax (S : A ⟶ B) : P S ≫ elems ≫ ∋ ≤ elems ≫ ∋ ≫ S :=
   calc (P S ≫ elems ≫ ∋ : A.P ⟶ B)
-      ≤ ((elems ≫ ∋ ≫ S) / (elems ≫ ∋)) ≫ elems ≫ ∋ := by
-        rel_step [P, powerRelator] (inf_le_left (a := (elems ≫ ∋ ≫ S) / (elems ≫ ∋)) (b := ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))°))
-    _ ≤ elems ≫ ∋ ≫ S := by rel_step [] ((Core.Rel.galois_rdiv (elems ≫ ∋)).l_u_le (elems ≫ ∋ ≫ S))
+      ≤ (elems ≫ ∋) ≫ S := by
+        rel_step [P, powerRelator] (Core.powerOf_map_comp_le (El := Obj.El) (P := fun A : Obj => A.P)
+          (m := fun A : Obj => (elems ≫ ∋ : A.P ⟶ A)) (hid := fun _ => Rel.Lang.pDen_id)
+          (hcomp := fun R S => (Rel.Lang.pDen_comp R S).le) S)
+    _ = elems ≫ ∋ ≫ S := by rel_step [] (Relation.comp_assoc (elems : A.P ⟶ A.L) ∋ S)
 
-/-- The converse half, `∈° P(S) ⊑ S ∈°`, from `P`'s second conjunct. -/
+/-- The converse half, `∈° P(S) ⊑ S ∈°`: `recip_comp_powerRel_le` at `elems ∋`. -/
 @[rel law] theorem pMemLaxRecip (S : A ⟶ B) : ∋° ≫ elems° ≫ P S ≤ S ≫ ∋° ≫ elems° :=
   calc (∋° ≫ elems° ≫ P S : A ⟶ B.P)
-      ≤ (∋° ≫ elems°) ≫ ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))° := by
-        rel_step [P, powerRelator] (inf_le_right (a := (elems ≫ ∋ ≫ S) / (elems ≫ ∋)) (b := ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))°))
-    _ = (((elems ≫ ∋ ≫ S°) / (elems ≫ ∋)) ≫ elems ≫ ∋)° := by rel_step [] rfl
-    _ ≤ (elems ≫ ∋ ≫ S°)° := by rel_step [] (Core.Rel.recip_mono ((Core.Rel.galois_rdiv (elems ≫ ∋)).l_u_le (elems ≫ ∋ ≫ S°)))
+      = (∋° ≫ elems°) ≫ P S := by rel_step [] (Relation.comp_assoc ∋° (elems : A.P ⟶ A.L)° (P S)).symm
+    _ ≤ S ≫ (elems ≫ ∋)° := by
+        rel_step [P, powerRelator] (Core.recip_comp_powerOf_map_le (El := Obj.El) (P := fun A : Obj => A.P)
+          (m := fun A : Obj => (elems ≫ ∋ : A.P ⟶ A)) (hid := fun _ => Rel.Lang.pDen_id)
+          (hcomp := fun R S => (Rel.Lang.pDen_comp R S).le) S)
     _ = S ≫ ∋° ≫ elems° := by rel_step [] rfl
 
 /-- AOP (7.10): `P(S)` carries a minimum `∈ ⊓ ∈° \ R` into `∈ S ⊓ ∈° \ (S R)`, split by `⊓`'s universal property;
@@ -302,7 +304,8 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
             _ = (R ⊔ 𝟙)° := by rel_step [] rfl))
     _ = Λ (([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) ≫ est R := by rel_step [] (Rel.Programs.Aop.lamCompEst (([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) R (lamCompDom (lamSectDom (lamCompDom (lamSimpleEntire elemsSimple) lamListMemDom)) (lamSimpleEntire alConvAl.le)))
     _ ≤ cp ≫ P Row.α ≫ est R := by
-        rel_step [cp, P, powerRelator] (lamLax (G := (𝟙 : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺.P)) (φ := ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) (ψ := ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺)) (S := Row.α)
+        rel_step [cp, P, powerRelator, Core.Relator.powerOf]
+          (lamLax (G := (𝟙 : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺.P)) (φ := ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α) (ψ := ([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺)) (S := Row.α)
           (lamSectDom (lamCompDom (lamSimpleEntire elemsSimple) lamListMemDom)) (by rel_step [] (le_refl (([inl, (𝟙 × (elems ≫ ∋)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α)))
           (by rel_step [] (alAlConv (A := A)).ge))
 
