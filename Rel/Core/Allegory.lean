@@ -153,6 +153,31 @@ theorem id_inf_corefl_comp {C T : X ⟶ X} (hC : C ≤ 𝟙 X) (hT : 𝟙 X ≤ 
       (calc C = C ≫ 𝟙 X ≫ C := by rw [Category.id_comp, corefl_comp_self hC]
         _ ≤ C ≫ T ≫ C := comp_mono le_rfl (comp_mono hT le_rfl)))
 
+/-- The pair `⟨𝟙, R⟩ = p° ⊓ R q°` through the first projection is `dom R` (B&dM 4.2): `p`, `q` simple and `R ≤ p° q`
+    (the projections of a product). `≤`: below `p° p ≤ 𝟙`, and below `𝟙` the modular law gives `g g° ≤ R q° q R°`;
+    `≥`: `R ≤ g q` (modular law), so `dom R ≤ dom g ≤ g g° ≤ g p`. -/
+theorem meet_recip_comp_eq_dom {W : C} {p : W ⟶ X} {q : W ⟶ Y} (hp : p° ≫ p ≤ 𝟙 X) (hq : q° ≫ q ≤ 𝟙 Y)
+    {R : X ⟶ Y} (hR : R ≤ p° ≫ q) : (p° ⊓ R ≫ q°) ≫ p = dom R :=
+  have hc : (p° ⊓ R ≫ q°) ≫ p ≤ 𝟙 X :=
+    calc (p° ⊓ R ≫ q°) ≫ p ≤ p° ≫ p := comp_mono inf_le_left le_rfl
+      _ ≤ 𝟙 X := hp
+  have hg : R ≤ (p° ⊓ R ≫ q°) ≫ q :=
+    calc R = p° ≫ q ⊓ R := (inf_of_le_right hR).symm
+      _ ≤ (p° ⊓ R ≫ q°) ≫ q := modular _ _ _
+  le_antisymm
+    (le_inf hc <|
+      calc (p° ⊓ R ≫ q°) ≫ p = (p° ⊓ R ≫ q°) ≫ p ⊓ 𝟙 X := (inf_of_le_left hc).symm
+        _ ≤ (p° ⊓ R ≫ q°) ≫ (p ⊓ (p° ⊓ R ≫ q°)° ≫ 𝟙 X) := modular' _ _ _
+        _ ≤ (R ≫ q°) ≫ (R ≫ q°)° :=
+            comp_mono inf_le_right (inf_le_right.trans ((Category.comp_id _).le.trans (recip_mono inf_le_right)))
+        _ = R ≫ (q° ≫ q) ≫ R° := by rw [recip_comp, recip_recip, Category.assoc, Category.assoc]
+        _ ≤ R ≫ 𝟙 Y ≫ R° := comp_mono le_rfl (comp_mono hq le_rfl)
+        _ = R ≫ R° := by rw [Category.id_comp])
+    (calc dom R ≤ 𝟙 X ⊓ ((p° ⊓ R ≫ q°) ≫ q) ≫ ((p° ⊓ R ≫ q°) ≫ q)° := inf_le_inf_left _ (comp_mono hg (recip_mono hg))
+      _ ≤ dom (p° ⊓ R ≫ q°) := dom_comp_le _ _
+      _ ≤ (p° ⊓ R ≫ q°) ≫ (p° ⊓ R ≫ q°)° := inf_le_right
+      _ ≤ (p° ⊓ R ≫ q°) ≫ p := comp_mono le_rfl ((recip_mono inf_le_left).trans (recip_recip p).le))
+
 end Allegory
 
 namespace DistributiveAllegory

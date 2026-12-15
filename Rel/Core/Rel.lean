@@ -79,6 +79,12 @@ theorem graph_recip_graph (f : α → γ) (g : β → γ) (a : α) (b : β) : (g
 theorem rpair_fst_snd : rpair (graph Prod.fst) (graph Prod.snd) = 𝟙 (α × β) :=
   ext fun _ _ => ⟨fun ⟨h1, h2⟩ => (Prod.ext h1 h2).symm, fun h => by subst h; exact ⟨rfl, rfl⟩⟩
 
+/-- `⟨X,Y⟩ = Xπ₁° ∩ Yπ₂°` (B&dM 4.3, the allegory's pairing): the graph bridge of `rpair`; `Proj.meet` reads the
+    converse `(P×Q)° = P°×Q°` through it, and `Allegory.meet_recip_comp_eq_dom` computes `⟨𝟙,R⟩π₁` from it. -/
+theorem rpair_eq_meet_proj (X : Rel γ α) (Y : Rel γ β) :
+    (X ≫ (graph Prod.fst : Rel (α × β) α)° ⊓ Y ≫ (graph Prod.snd : Rel (α × β) β)°) = rpair X Y :=
+  ext fun _ _ => ⟨fun ⟨⟨_, ha, ea⟩, ⟨_, hb, eb⟩⟩ => ⟨ea ▸ ha, eb ▸ hb⟩, fun ⟨ha, hb⟩ => ⟨⟨_, ha, rfl⟩, ⟨_, hb, rfl⟩⟩⟩
+
 /-- `[inl, inr] = 𝟙`: the sum relator at identities. -/
 theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel β (α ⊕ β))° ≫ inr) = 𝟙 (α ⊕ β) :=
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
