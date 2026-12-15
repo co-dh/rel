@@ -11,8 +11,9 @@ levels describe (FIXF-11b). -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
+open Rel.Core (hyloStep hyloStep_mu)
 
-/-- The fold `⦇H⦈ = μY. α° F(Y) H` over `fix F`, read as `Tm.cataUP_den` reads the program's `hylo` (`PF.cataUP_core`). -/
+/-- The fold `⦇H⦈ = μY. α° F(Y) H` over `fix F`, read as `Tm.cataUP_den` reads the program's `hylo` (`PF.initial`). -/
 def foldRel {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) : _root_.Rel (Obj.fix F).El B.El :=
   Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (Relation.Comp (Core.Rel.graph F.toEl) H))
 

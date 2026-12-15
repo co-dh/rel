@@ -1038,7 +1038,7 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
     (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ (Rel.Lang.foldrF A).mem C.El s x) a) (X : C ⟶ B) :
     X = c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h ↔ X = hyloL c h := by
   have e : (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) =
-      Rel.Lang.hyloStep (Rel.Lang.foldrF A).relator.toMonoRelator c h := by
+      Rel.Core.hyloStep (Rel.Lang.foldrF A).relator.toMonoRelator c h := by
     funext X a b
     refine propext (exists_congr fun s => and_congr_right fun _ => exists_congr fun t => and_congr_left fun _ => ?_)
     show _ ↔ Sum.LiftRel (@Eq Unit) (Core.Rel.rprodMap (@Eq A.El) X) s t
@@ -1047,7 +1047,7 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
         Core.Rel.graph]
   show X = (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) X ↔ X = Core.Rel.mu (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h)
   rw [e]
-  exact Rel.Lang.hyloUP _ _ _ (Rel.Lang.foldrF A).mem (fun R S s h t => (Rel.Lang.foldrF A).mapDen_local R S s h t) wf X
+  exact Rel.Core.hyloUP _ _ _ (Rel.Lang.foldrF A).mem (fun R S s h t => (Rel.Lang.foldrF A).mapDen_local R S s h t) wf X
 
 /-- Fusion for `⦇e, f⦈ʳₚ`: `k` after the fold folds into the seed when it commutes with the step. -/
 @[rel law] theorem foldRP_fusion {P C : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (k : B ⟶ C) (g : A × C ⟶ C)

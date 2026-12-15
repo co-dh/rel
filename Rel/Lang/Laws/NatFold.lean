@@ -1,6 +1,7 @@
 module
 
-public import Rel.Lang.Laws.HyloUP
+public import Rel.Core.Initial
+public import Rel.Lang.Laws.Relator
 
 @[expose] public section
 
@@ -12,6 +13,7 @@ descends `n, n−1, …, 0` and `natUP` is `hyloUP`. -/
 namespace Rel.Lang
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
+open Rel.Core (hyloStep hyloUP)
 
 /-- `F(X) = 1 + X`, the shape of `[0, succ]`. -/
 abbrev natF : PF Obj true := .sum .one (.X 0) rfl

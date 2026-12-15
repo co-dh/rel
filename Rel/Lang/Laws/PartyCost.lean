@@ -1,5 +1,6 @@
 import Rel.Lang.Laws.AopA7_3_Party
-import Rel.Lang.Laws.HyloUP
+import Rel.Core.Initial
+import Rel.Lang.Laws.Relator
 import Rel.Lang.Laws.AopA6_2
 import Rel.Lang.Laws.MssFused
 import Rel.Lang.Laws.MssGreedy
@@ -18,6 +19,7 @@ namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
+open Rel.Core (hyloStep hyloInd)
 
 /-! ### The forest hylomorphism `hylo(⟨𝟙, K⟩, S)` read pointwise -/
 

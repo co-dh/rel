@@ -11,6 +11,7 @@ public import Rel.RepAlpha
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
+open Rel.Core (hyloStep)
 
 /-- A wrapper read through (`Tm.Peel`) keeps the meaning: a nullary call means its closed body under no variable,
     which is its meaning under any `ρ` (`Tm.den_congr`). -/
