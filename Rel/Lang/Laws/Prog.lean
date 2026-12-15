@@ -487,6 +487,29 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
     simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
     exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
 
+/-- `cat = ⦇𝟙, cons⦈ʳₚ` is a map: `(xs, ys)` has the one image `xs ++ ys`, its entire half. -/
+@[rel law] theorem catEntire {C : Obj} : dom (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) = 𝟙 := by
+  refine Core.Rel.ext fun p q => Iff.intro (fun h => h.1) fun e => ?_
+  subst e
+  exact ⟨rfl, p.1 ++ p.2, (catRP_iff p.1 p.2 _).2 rfl, (catRP_iff p.1 p.2 _).2 rfl⟩
+
+/-- `cat = ⦇𝟙, cons⦈ʳₚ` is a map, its simple half. -/
+@[rel law] theorem catSimple {C : Obj} : (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L)° ≫ ⦇𝟙, cons⦈ʳₚ ≤ 𝟙 := by
+  rintro z z' ⟨⟨xs, ys⟩, h1, h2⟩
+  exact ((catRP_iff xs ys z).1 h1).trans ((catRP_iff xs ys z').1 h2).symm
+
+/-- A member of `xs ++ ys` is a member of `xs` or of `ys`: `cat ∋ = π₁ ∋ ∪ π₂ ∋` (`List.mem_append`). -/
+@[rel law] theorem catMem {C : Obj} : (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) ≫ «∋» = π₁ ≫ «∋» ⊔ π₂ ≫ «∋» := by
+  refine Core.Rel.ext fun p x => ?_
+  rcases p with ⟨xs, ys⟩
+  constructor
+  · rintro ⟨zs, hz, hx⟩
+    obtain rfl := (catRP_iff xs ys zs).1 hz
+    exact (List.mem_append.1 hx).imp (fun h => ⟨xs, rfl, h⟩) (fun h => ⟨ys, rfl, h⟩)
+  · rintro (⟨_, rfl, h⟩ | ⟨_, rfl, h⟩)
+    · exact ⟨_, (catRP_iff _ _ _).2 rfl, List.mem_append_left _ h⟩
+    · exact ⟨_, (catRP_iff _ _ _).2 rfl, List.mem_append_right _ h⟩
+
 /-- `cat = ⦇𝟙, cons⦈ʳₚ` is lax natural for `L`: an `L S`-image of `xs ++ ys` is an image of `xs` joined to one of `ys`. -/
 @[rel law] theorem catLax (S : A ⟶ B) : ⦇𝟙, cons⦈ʳₚ ≫ L S ≤ (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ := by
   have hs : ∀ (xs ys : List A.El) ws, List.Forall₂ S (xs ++ ys) ws →
@@ -1685,6 +1708,29 @@ variable {C D E : Obj}
   subst he
   exact ⟨c, by simp [π₂, Core.Rel.graph], h.2⟩
 
+/-- `prodCompFst` with `S` entire is an equality, `(R × S) π₁ = π₁ R`: each second component has an `S`-image. -/
+@[rel law] theorem prodCompFstEntire (R : A ⟶ B) {S : C ⟶ D} (hS : dom S = 𝟙) : (R × S) ≫ π₁ = π₁ ≫ R := by
+  refine le_antisymm (prodCompFst R S) ?_
+  rintro ⟨a, c⟩ b ⟨_, he, h⟩
+  simp only [π₁, Core.Rel.graph] at he
+  subst he
+  obtain ⟨d, hd, -⟩ := idLeOfEntire hS c c rfl
+  exact ⟨(b, d), ⟨h, hd⟩, by simp [π₁, Core.Rel.graph]⟩
+
+/-- The product of simple relations is simple. -/
+@[rel law] theorem prodSimple {R : A ⟶ B} {S : C ⟶ D} (hR : R° ≫ R ≤ 𝟙) (hS : S° ≫ S ≤ 𝟙) : (R × S)° ≫ (R × S) ≤ 𝟙 := by
+  rintro ⟨b, d⟩ ⟨b', d'⟩ ⟨⟨a, c⟩, h1, h2⟩
+  exact Prod.ext (hR b b' ⟨a, h1.1, h2.1⟩) (hS d d' ⟨c, h1.2, h2.2⟩)
+
+/-- `prodCompSnd` with `R` entire is an equality, `(R × S) π₂ = π₂ S`: each first component has an `R`-image. -/
+@[rel law] theorem prodCompSndEntire {R : A ⟶ B} (S : C ⟶ D) (hR : dom R = 𝟙) : (R × S) ≫ π₂ = π₂ ≫ S := by
+  refine le_antisymm (prodCompSnd R S) ?_
+  rintro ⟨a, c⟩ d ⟨_, he, h⟩
+  simp only [π₂, Core.Rel.graph] at he
+  subst he
+  obtain ⟨b, hb, -⟩ := idLeOfEntire hR a a rfl
+  exact ⟨(b, d), ⟨hb, h⟩, by simp [π₂, Core.Rel.graph]⟩
+
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
     ⟨X, Y⟩ ≫ ⟨R, S⟩° = X ≫ R° ⊓ Y ≫ S° := by
@@ -1715,6 +1761,13 @@ variable {C D E : Obj}
     T = [R, S] := by
   rw [← h₁, ← h₂]
   exact Rel.Lang.junc_eta T
+
+/-- A junction is its arms: `[R, S] = [P, Q] ↔ R = P ∧ S = Q`, by `inl`/`inr` cancellation one way, congruence the other. -/
+@[rel law] theorem juncEq (R P : A ⟶ C) (S Q : B ⟶ C) : ([R, S] : A + B ⟶ C) = [P, Q] ↔ R = P ∧ S = Q :=
+by
+  refine ⟨fun h => ⟨?_, ?_⟩, fun h => h.1 ▸ h.2 ▸ rfl⟩
+  · simpa only [junc, inl, Core.Rel.inl_junc] using congrArg (fun T => (inl : A ⟶ A + B) ≫ T) h
+  · simpa only [junc, inr, Core.Rel.inr_junc] using congrArg (fun T => (inr : B ⟶ A + B) ≫ T) h
 
 /-- Freyd.Alg.Coproduct.u₁_self_comp_recip (05-datatypes.typ:180): `inl` is monic, `inl inl° = 𝟙`. -/
 @[rel law] theorem inlInlRecip : (inl : A ⟶ A + B) ≫ inl° = 𝟙 :=

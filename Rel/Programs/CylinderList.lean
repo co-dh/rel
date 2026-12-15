@@ -46,7 +46,7 @@ theorem qJunc (R : A.L⁺ ⟶ A.L⁺) :
     _ = [inl, (𝟙 × (moves ≫ trans ≫ N (elems ≫ est R))) ≫ inr] ≫ [N inl, zipN ≫ N inr] ≫ N Row.α := by rel_step [Q, zipF] rfl
     -- F(𝟙, X) = [l, pm r]
     _ = [N inl, (𝟙 × (moves ≫ trans ≫ N (elems ≫ est R))) ≫ zipN ≫ N inr] ≫ N Row.α := by
-      rel_step [] (Aop.sumMapJunc 𝟙 (𝟙 × (moves ≫ trans ≫ N (elems ≫ est R))) (N (n := n) (inl (A := A) (B := A × A.L⁺))) (zipN ≫ N inr))
+      rel_step [] (Core.Rel.sumMap_junc 𝟙 (𝟙 × (moves ≫ trans ≫ N (elems ≫ est R))) (N (n := n) (inl (A := A) (B := A × A.L⁺))) (zipN ≫ N inr))
     -- coproduct fusion
     _ = [N inl ≫ N Row.α, (𝟙 × (moves ≫ trans ≫ N (elems ≫ est R))) ≫ zipN ≫ N inr ≫ N Row.α] := by
       rel_step [junc] (Core.Rel.junc_comp (N (n := n) (inl (A := A) (B := A × A.L⁺)))
