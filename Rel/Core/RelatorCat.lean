@@ -48,5 +48,16 @@ def laxNat {O : Type u} {El : O → Type} (F G : Relator El) (φ : ∀ α : O, _
   naturality_id _ := hom₂_ext (Subsingleton.elim _ _)
   naturality_comp _ _ := hom₂_ext (Subsingleton.elim _ _)
 
+/-- Whiskering of a lax naturality: `X ≫ F(R) ≫ η ≫ Y ≤ X ≫ η ≫ G(R) ≫ Y`, the naturality 2-cell of `η` whiskered by `X`
+    on the left and `Y` on the right (Mathlib's `whiskerLeft` `whiskerRight`, which are `comp_mono` here). -/
+theorem laxNat_whisker {O : Type u} {El : O → Type} {F G : Relator El}
+    (η : Oplax.OplaxTrans F.toStrict.toOplax G.toStrict.toOplax) {U V : Type} {a b : O} (X : _root_.Rel U (El (F.F a)))
+    (R : _root_.Rel (El a) (El b)) (Y : _root_.Rel (El (G.F b)) V) :
+    Relation.Comp X (Relation.Comp (F.map R) (Relation.Comp (η.app b).hom Y)) ≤
+      Relation.Comp X (Relation.Comp (η.app a).hom (Relation.Comp (G.map R) Y)) := by
+  rintro u v ⟨x, hx, y, hy, z, hz, hv⟩
+  obtain ⟨m, hm, hm'⟩ := leOfHom (η.naturality (mkHom R)).hom x z ⟨y, hy, hz⟩
+  exact ⟨x, hx, m, hm, z, hm', hv⟩
+
 end Rel.Core
 end
