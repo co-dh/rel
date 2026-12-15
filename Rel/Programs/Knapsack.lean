@@ -103,7 +103,8 @@ warning: #rel_compile: no `Rel.Programs.knapsack.specSeq.den`: simp leaves the r
 #guard_msgs in
 #rel_compile prog
 
--- (8.4.1a) step 1, by fusion (weights non-negative): no calc, the fusion law needs within(w) commuting with snoc
+-- (8.4.1a) step 1, by fusion (weights non-negative): no calc; fusion needs `snoc within ⊑ (within × 𝟙) snoc within`,
+-- which is `wt(a) ≥ 0` on sum and ≤, a pointwise fact with no point-free law here
 #guard prog.specFold.map Tab.toList == prog.specSeq.map Tab.toList
 -- (8.4.1a) steps 2-3, by the binary thinning theorem (Theorem 8.2) and (8.4.2a): no calc, Theorem 8.2 is not ported
 #guard prog.p.map Tab.toList == prog.s.map Tab.toList

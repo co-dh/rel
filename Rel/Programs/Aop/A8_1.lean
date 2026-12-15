@@ -21,20 +21,20 @@ variable {A : Obj}
 kept one. -/
 def thin (Q : A ⟶ A) : A.L ⟶ A.L := ∋ / ∋ ⊓ ∋° \ (Q° ≫ ∋°)
 
-/-- Freyd.Alg.thinRel_comp_eps_le (08-thinning.typ:35): thinning only shrinks, by the counit of `(· ≫ ∋) ⊣ (· / ∋)`. -/
+/-- Companion (8.1a) row 2 (p.80), Freyd.Alg.thinRel_comp_eps_le (08-thinning.typ:35): thinning only shrinks, by the counit of `(· ≫ ∋) ⊣ (· / ∋)`. -/
 theorem thinRelCompEpsLe (Q : A ⟶ A) : thin Q ≫ ∋ ≤ ∋ :=
   calc thin Q ≫ ∋ = (∋ / ∋ ⊓ ∋° \ (Q° ≫ ∋°)) ≫ ∋ := by rel_step [thin] rfl
     _ ≤ (∋ / ∋) ≫ ∋ := Core.Rel.comp_mono inf_le_left le_rfl
     _ ≤ ∋ := GaloisConnection.l_u_le (Core.Rel.galois_rdiv ∋) ∋
 
-/-- Freyd.Alg.thinRel_mono (08-thinning.typ:41): `∋° \ ·` is monotone, being the right adjoint of `∋° ≫ ·`. -/
+/-- Companion (8.1a) row 4 (p.80), Freyd.Alg.thinRel_mono (08-thinning.typ:41): `∋° \ ·` is monotone, being the right adjoint of `∋° ≫ ·`. -/
 theorem thinRelMono {Q R : A ⟶ A} (h : Q ≤ R) : thin Q ≤ thin R :=
   calc thin Q = ∋ / ∋ ⊓ ∋° \ (Q° ≫ ∋°) := by rel_step [thin] rfl
     _ ≤ ∋ / ∋ ⊓ ∋° \ (R° ≫ ∋°) := inf_le_inf_left (∋ / ∋)
         (GaloisConnection.monotone_u (Core.Rel.galois_ldiv ∋°) (Core.Rel.comp_mono (Core.Rel.recip_mono h) le_rfl))
     _ = thin R := by rel_step [thin] rfl
 
-/-- Freyd.Alg.id_le_thinRel (08-thinning.typ:43): a reflexive `Q` keeps the whole list, by the units of
+/-- Companion (8.1a) row 5 (p.80), Freyd.Alg.id_le_thinRel (08-thinning.typ:43): a reflexive `Q` keeps the whole list, by the units of
 `(· ≫ ∋) ⊣ (· / ∋)` and `(∋° ≫ ·) ⊣ (∋° \ ·)`. -/
 theorem idLeThinRel {Q : A ⟶ A} (h : 𝟙 ≤ Q) : 𝟙 ≤ thin Q :=
   calc 𝟙 ≤ (𝟙 ≫ ∋) / ∋ ⊓ ∋° \ (∋° ≫ 𝟙) :=
