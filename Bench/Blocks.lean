@@ -58,13 +58,13 @@ def H : St ⟶ St := Q - dom h⟪mem⟫
 def C : St × N ⟶ St × N := steps H (Q ≫ t)°
 def W : St ⟶ N := (C ≫ π₁)° ≫ C ≫ π₂
 /-- The distance to the goal. -/
-def δ : St ⟶ N := Λ W ≫ elems ≫ est (leq N.U)
+def δ : St ⟶ N := Λ W ≫ est (leq N.U)
 /-- The moves that take the distance down by one. -/
 def K : St ⟶ St × (X × X) := Q ≫ c ≫ dom ((Λ lead ≫ δ ≫ succ N.U) ⊓ (π₁ ≫ δ))
 /-- Moves in lexicographic order. -/
 def prec : X × X ⟶ X × X := (π₁ ≫ «<» X.U ≫ π₁°) ⊔ ((π₁ ≫ π₁°) ⊓ (π₂ ≫ leq X.U ≫ π₂°))
 /-- The move chosen in each state. -/
-def σ : St ⟶ X × X := Λ (K ≫ π₂) ≫ elems ≫ est prec
+def σ : St ⟶ X × X := Λ (K ≫ π₂) ≫ est prec
 /-- The state it leads to. -/
 def nx : St ⟶ St := ⟨dom σ, σ⟩ ≫ Λ lead
 /-- The chosen path, with each state's step. -/
