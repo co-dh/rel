@@ -1236,6 +1236,21 @@ open scoped Computability in
   fun w _ ⟨_, s, r⟩ => r (fun a b => ∀ w, S w a → S w b)
     (fun a _ hab w sw => hab.elim (· ▸ sw) fun ⟨d, rd, hd⟩ => hd w (h w d ⟨a, sw, rd⟩)) w s
 
+/-- `𝟙 ≤ R` gives `S ≤ R S`: `𝟙 ≤ R` whiskered by `S`. -/
+@[rel law] theorem leIdComp {D : Obj} {R : A ⟶ A} (h : 𝟙 ≤ R) (S : A ⟶ D) : S ≤ R ≫ S :=
+  (Relation.eq_comp (r := S)).symm.le.trans (Core.Rel.comp_mono h le_rfl)
+
+open scoped Computability in
+/-- (6.7.1c) `S R∗ = (μX : S ∪ X R)` at any `S : D ⟶ A`: `R∗` read with `R` on the right; `≤` by `compKstarLe` at the
+    fixed point, `≥` as `S R∗` is a prefixed point. -/
+@[rel law] theorem compKstarEqMu {D : Obj} (R : A ⟶ A) (S : D ⟶ A) : S ≫ R∗ = Core.Rel.mu fun X => S ⊔ X ≫ R :=
+  have hm : Monotone fun X : D ⟶ A => S ⊔ X ≫ R := fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono h le_rfl)
+  have hp : S ⊔ (Core.Rel.mu fun X => S ⊔ X ≫ R) ≫ R ≤ Core.Rel.mu fun X => S ⊔ X ≫ R := Core.Rel.mu_prefixed hm
+  le_antisymm
+    ((Core.Rel.comp_mono (le_sup_left.trans hp) le_rfl).trans (compKstarLe (le_sup_right.trans hp)))
+    (Core.Rel.mu_le (sup_le ((Relation.comp_eq (r := S)).symm.le.trans (Core.Rel.comp_mono le_rfl one_le_kstar))
+      (Relation.comp_assoc.le.trans (Core.Rel.comp_mono le_rfl kstar_mul_le_kstar))))
+
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 /-! ### The list rows under `L`: `cat`, `τ` and `at(i)` move positions only, so they commute with `L S` -/
 

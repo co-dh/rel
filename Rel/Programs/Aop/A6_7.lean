@@ -47,18 +47,22 @@ theorem starLeOfPreorder (R X : A ⟶ A) (h1 : 𝟙 ≤ X) (h2 : X ≫ X ≤ X) 
   calc R∗ ≤ X∗ := kstar_mono h3
     _ ≤ X := kstar_le_of_mul_le_left h1 h2
 
-/-- Freyd.Alg.star_simulation_step (09-dynamic.typ:450). -/
+/-- companion (9.2.1f) `star-step-calc` (p.118), Freyd.Alg.star_simulation_step: one more `A` after `C∗ B` is
+    absorbed. -/
 theorem starSimulationStep (A' : E ⟶ E) (B : D ⟶ E) (C : D ⟶ D) (h : B ≫ A' ≤ C ≫ B) : (C∗ ≫ B) ≫ A' ≤ C∗ ≫ B :=
-  calc (C∗ ≫ B) ≫ A' = C∗ ≫ B ≫ A' := by rel_step [] (Relation.comp_assoc C∗ B A')
-    _ ≤ C∗ ≫ C ≫ B := Core.Rel.comp_mono le_rfl h
-    _ = (C∗ ≫ C) ≫ B := by rel_step [] (Relation.comp_assoc C∗ C B)
+  calc (C∗ ≫ B) ≫ A'
+    -- B A ⊑ C B
+    _ ≤ (C∗ ≫ C) ≫ B := by rel_step [] h
+    -- C∗ C ⊑ C∗
     _ ≤ C∗ ≫ B := Core.Rel.comp_mono kstar_mul_le_kstar le_rfl
 
-/-- Freyd.Alg.star_simulation (09-dynamic.typ:450): `C∗ ≫ B` absorbs `A'`, so it absorbs `A'∗`. -/
+/-- companion (9.2.1g) `comp-star-calc` (p.118), Freyd.Alg.star_simulation: `C∗` simulates `A∗` when `C` simulates
+    `A`; `C∗ B` is a prefixed point of `Z ↦ B ∪ Z A`, whose least fixed point is `B A∗`. -/
 theorem starSimulation (A' : E ⟶ E) (B : D ⟶ E) (C : D ⟶ D) (h : B ≫ A' ≤ C ≫ B) : B ≫ A'∗ ≤ C∗ ≫ B :=
-  calc B ≫ A'∗ = 𝟙 ≫ B ≫ A'∗ := by rel_step [] (Relation.eq_comp (r := B ≫ A'∗))
-    _ ≤ C∗ ≫ B ≫ A'∗ := Core.Rel.comp_mono one_le_kstar le_rfl
-    _ = (C∗ ≫ B) ≫ A'∗ := by rel_step [] (Relation.comp_assoc C∗ B A'∗)
-    _ ≤ C∗ ≫ B := compKstarLe (starSimulationStep A' B C h)
+  calc B ≫ A'∗
+    -- (6.7.1c) B A∗ = (μX : B ∪ X A)
+    _ = Core.Rel.mu (fun Z => B ⊔ Z ≫ A') := compKstarEqMu A' B
+    -- B A ⊑ C B ⟹ B ∪ C∗ B A ⊑ C∗ B
+    _ ≤ C∗ ≫ B := Core.Rel.mu_le (sup_le (leIdComp one_le_kstar B) (starSimulationStep A' B C h))
 
 end Rel.Programs.Aop

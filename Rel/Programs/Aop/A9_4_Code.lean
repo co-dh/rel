@@ -22,14 +22,16 @@ namespace Rel.Programs.Aop
 
 variable {A B C D G : Obj}
 
-/-- Freyd.Alg.RelSet.Code.code_thin_step2 (09-dynamic.typ:1119): `F(U,V) F(W) = F(U,VW)`. -/
+/-- companion (9.4.1a) `code-thin` (p.134), Freyd.Alg.RelSet.Code.code_thin_step2: the second step's reason "the
+    bifunctor `F` preserves composition", `F(U,V) F(W) = F(U,VW)`, one step per relator, `+` then `×`. -/
 theorem codeThinStep2 (V : A ⟶ B) (W : B ⟶ C) (U : D ⟶ G) :
     ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × U)) ≫ (𝟙 ⊕ (W × 𝟙)) = (𝟙 ⊕ ((V ≫ W) × U)) :=
   calc ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × U)) ≫ (𝟙 ⊕ (W × 𝟙)) = ((𝟙 ≫ 𝟙) ⊕ ((V × U) ≫ (W × 𝟙))) := by
         rel_step [] (sumRelator.map_comp (α := Obj.one) (β := Obj.one) (γ := Obj.one) 𝟙 𝟙 (V × U) (W × 𝟙))
     _ = (𝟙 ⊕ ((V ≫ W) × U)) := by rel_step [prod] (Core.BiRelator.prod.map_comp V W U 𝟙)
 
-/-- Freyd.Alg.RelSet.Code.code_thin_step4 (09-dynamic.typ:1131): `F(V) F(U,W) = F(U,VW)`. -/
+/-- companion (9.4.1a) `code-thin` (p.134), Freyd.Alg.RelSet.Code.code_thin_step4: the fourth step's reason "`F`
+    preserves composition", `F(V) F(U,W) = F(U,VW)`, one step per relator, `+` then `×`. -/
 theorem codeThinStep4 (V : A ⟶ B) (W : B ⟶ C) (U : D ⟶ G) :
     ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × 𝟙)) ≫ (𝟙 ⊕ (W × U)) = (𝟙 ⊕ ((V ≫ W) × U)) :=
   calc ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × 𝟙)) ≫ (𝟙 ⊕ (W × U)) = ((𝟙 ≫ 𝟙) ⊕ ((V × 𝟙) ≫ (W × U))) := by
