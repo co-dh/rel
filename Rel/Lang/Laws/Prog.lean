@@ -1753,40 +1753,25 @@ variable {C D E : Obj}
 
 /-- Freyd.Alg.RelProd.pair_outl: `⟨R, S⟩ π₁ = dom(S) R`, the first projection keeps `R` where `S` is defined. -/
 @[rel law] theorem pairOutl (R : C ⟶ A) (S : C ⟶ B) : ⟨R, S⟩ ≫ π₁ = dom S ≫ R := by
-  unfold pair π₁ dom
-  refine Core.Rel.ext fun a b => Iff.intro ?_ ?_
-  · rintro ⟨p, ⟨h, hs⟩, e⟩; exact ⟨a, ⟨rfl, p.2, hs, hs⟩, e ▸ h⟩
-  · rintro ⟨_, ⟨e, c, hc, -⟩, h⟩; exact ⟨(b, c), ⟨e ▸ h, hc⟩, rfl⟩
+  rw [pair, Core.Rel.rpair_eq_pair]; exact Core.Allegory.pair_outl (C := Core.RelObj) Core.Rel.isProduct R S
 
 /-- Freyd.Alg.RelProd.pair_outr: `⟨R, S⟩ π₂ = dom(R) S`. -/
 @[rel law] theorem pairOutr (R : C ⟶ A) (S : C ⟶ B) : ⟨R, S⟩ ≫ π₂ = dom R ≫ S := by
-  unfold pair π₂ dom
-  refine Core.Rel.ext fun a b => Iff.intro ?_ ?_
-  · rintro ⟨p, ⟨hr, h⟩, e⟩; exact ⟨a, ⟨rfl, p.1, hr, hr⟩, e ▸ h⟩
-  · rintro ⟨_, ⟨e, c, hc, -⟩, h⟩; exact ⟨(c, b), ⟨hc, e ▸ h⟩, rfl⟩
+  rw [pair, Core.Rel.rpair_eq_pair]; exact Core.Allegory.pair_outr (C := Core.RelObj) Core.Rel.isProduct R S
 
 /-- `π₁` is entire: every pair has a first component. -/
-@[rel law] theorem outlEntire : dom (π₁ : A × B ⟶ A) = 𝟙 := by
-  unfold dom π₁
-  exact Core.Rel.ext fun p q => ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, p.1, rfl, rfl⟩⟩
+@[rel law] theorem outlEntire : dom (π₁ : A × B ⟶ A) = 𝟙 := Core.Rel.dom_graph _
 
 /-- `π₂` is entire: every pair has a second component. -/
-@[rel law] theorem outrEntire : dom (π₂ : A × B ⟶ B) = 𝟙 := by
-  unfold dom π₂
-  exact Core.Rel.ext fun p q => ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, p.2, rfl, rfl⟩⟩
+@[rel law] theorem outrEntire : dom (π₂ : A × B ⟶ B) = 𝟙 := Core.Rel.dom_graph _
 
 /-- `!` (`⊤` into the unit) is simple: the unit has one element, `!° ! ⊑ 𝟙`. -/
-@[rel law] theorem topOneSimple : (⊤ : A ⟶ Obj.one)° ≫ ⊤ ≤ 𝟙 := by
-  rintro a b -
-  cases a; cases b; rfl
+@[rel law] theorem topOneSimple : (⊤ : A ⟶ Obj.one)° ≫ ⊤ ≤ 𝟙 :=
+  -- `le_top`, then the bridge `⊤ ≤ 𝟙` on the one-element carrier
+  le_top.trans fun a b _ => by cases a; cases b; rfl
 
 /-- `π₂` is simple: a pair has one second component. -/
-@[rel law] theorem outrSimple : (π₂ : A × B ⟶ B)° ≫ π₂ ≤ 𝟙 := by
-  unfold π₂
-  rintro _ _ ⟨_, h1, h2⟩
-  simp only [flip, Core.Rel.graph] at h1 h2
-  subst h1 h2
-  rfl
+@[rel law] theorem outrSimple : (π₂ : A × B ⟶ B)° ≫ π₂ ≤ 𝟙 := Core.Rel.isProduct.g_simple
 
 /-- The step of Freyd.Alg.pair_conditional (01-intro.typ): under `⟨𝟙, p⟩` the test `dom(π₂ K)` on the pair, then `π₁`, is
     the test `dom(p K)`. -/
@@ -1799,48 +1784,27 @@ variable {C D E : Obj}
 
 /-- The product of entire relations is entire. -/
 @[rel law] theorem prodEntire {R : A ⟶ B} {S : C ⟶ D} (hR : dom R = 𝟙) (hS : dom S = 𝟙) : dom (R × S) = 𝟙 := by
-  refine le_antisymm inf_le_left (le_inf le_rfl ?_)
-  rintro ⟨a, c⟩ _ rfl
-  obtain ⟨b, hb, -⟩ := idLeOfEntire hR a a rfl
-  obtain ⟨d, hd, -⟩ := idLeOfEntire hS c c rfl
-  exact ⟨(b, d), ⟨hb, hd⟩, hb, hd⟩
+  rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_entire (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct hR hS
 
 /-- `π₁` is lax natural for `×`: `(R × S) π₁ ≤ π₁ R`, an equality when `S` is entire. -/
 @[rel law] theorem prodCompFst (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₁ ≤ π₁ ≫ R := by
-  rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
-  simp only [π₁, Core.Rel.graph] at he
-  subst he
-  exact ⟨a, by simp [π₁, Core.Rel.graph], h.1⟩
+  rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_outl_le (C := Core.RelObj) Core.Rel.isProduct R S
 
 /-- `π₂` is lax natural for `×`: `(R × S) π₂ ≤ π₂ S`, an equality when `R` is entire. -/
 @[rel law] theorem prodCompSnd (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₂ ≤ π₂ ≫ S := by
-  rintro ⟨a, c⟩ d ⟨⟨b, e⟩, h, he⟩
-  simp only [π₂, Core.Rel.graph] at he
-  subst he
-  exact ⟨c, by simp [π₂, Core.Rel.graph], h.2⟩
+  rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_outr_le (C := Core.RelObj) Core.Rel.isProduct R S
 
 /-- `prodCompFst` with `S` entire is an equality, `(R × S) π₁ = π₁ R`: each second component has an `S`-image. -/
 @[rel law] theorem prodCompFstEntire (R : A ⟶ B) {S : C ⟶ D} (hS : dom S = 𝟙) : (R × S) ≫ π₁ = π₁ ≫ R := by
-  refine le_antisymm (prodCompFst R S) ?_
-  rintro ⟨a, c⟩ b ⟨_, he, h⟩
-  simp only [π₁, Core.Rel.graph] at he
-  subst he
-  obtain ⟨d, hd, -⟩ := idLeOfEntire hS c c rfl
-  exact ⟨(b, d), ⟨h, hd⟩, by simp [π₁, Core.Rel.graph]⟩
+  rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_outl (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct R hS
 
 /-- The product of simple relations is simple. -/
 @[rel law] theorem prodSimple {R : A ⟶ B} {S : C ⟶ D} (hR : R° ≫ R ≤ 𝟙) (hS : S° ≫ S ≤ 𝟙) : (R × S)° ≫ (R × S) ≤ 𝟙 := by
-  rintro ⟨b, d⟩ ⟨b', d'⟩ ⟨⟨a, c⟩, h1, h2⟩
-  exact Prod.ext (hR b b' ⟨a, h1.1, h2.1⟩) (hS d d' ⟨c, h1.2, h2.2⟩)
+  rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_simple (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct hR hS
 
 /-- `prodCompSnd` with `R` entire is an equality, `(R × S) π₂ = π₂ S`: each first component has an `R`-image. -/
 @[rel law] theorem prodCompSndEntire {R : A ⟶ B} (S : C ⟶ D) (hR : dom R = 𝟙) : (R × S) ≫ π₂ = π₂ ≫ S := by
-  refine le_antisymm (prodCompSnd R S) ?_
-  rintro ⟨a, c⟩ d ⟨_, he, h⟩
-  simp only [π₂, Core.Rel.graph] at he
-  subst he
-  obtain ⟨b, hb, -⟩ := idLeOfEntire hR a a rfl
-  exact ⟨(b, d), ⟨hb, h⟩, by simp [π₂, Core.Rel.graph]⟩
+  rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_outr (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct S hR
 
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :

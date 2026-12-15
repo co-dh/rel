@@ -86,12 +86,6 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel �
 
 /-! ### The coproduct `[R,S]` and the product `⟨R,S⟩` -/
 
-/-- `⟨R,S⟩ (T × U) = ⟨R T, S U⟩`, the dual of `sumMap_junc`; `inl_junc`'s dual `⟨R,S⟩ π₁ = R` needs `S` entire. -/
-theorem rpair_rprodMap {ε : Type*} (R : Rel γ α) (S : Rel γ β) (T : Rel α δ) (U : Rel β ε) :
-    rpair R S ≫ rprodMap T U = rpair (R ≫ T) (S ≫ U) :=
-  ext fun _ _ => ⟨fun ⟨_, ⟨hR, hS⟩, hT, hU⟩ => ⟨⟨_, hR, hT⟩, _, hS, hU⟩,
-    fun ⟨⟨b, hR, hT⟩, c, hS, hU⟩ => ⟨(b, c), ⟨hR, hS⟩, hT, hU⟩⟩
-
 /-! ### The allegory axioms (Freyd §2.1) and the distributive laws (§2.21) in `Rel(Set)` -/
 
 /-- The modular law: `R S ∩ T ⊑ (R ∩ T S°) S`. -/

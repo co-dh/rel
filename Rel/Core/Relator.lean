@@ -43,7 +43,7 @@ theorem Rel.rpair_snd_recip {α β γ : Type} (R : Rel α γ) :
     using Rel.rpair_proj_recip R (@Eq β)
 
 /-- `⟨π₁R, π₂S⟩ = R×S`: the product relator as a program names it, not as it elaborates (`Embed.foldSet`). -/
-@[relator_fold] theorem Rel.rpair_comp_eq_rprodMap {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+@[relator_fold] theorem Rel.rpair_comp_eq_rprodMap {α β γ δ : Type*} (R : Rel α γ) (S : Rel β δ) :
     Rel.rpair (Rel.graph Prod.fst ≫ R) (Rel.graph Prod.snd ≫ S) = Rel.rprodMap R S :=
   Rel.ext fun _ _ => ⟨fun ⟨⟨_, h1, r⟩, _, h2, s⟩ => ⟨h1 ▸ r, h2 ▸ s⟩, fun ⟨r, s⟩ => ⟨⟨_, rfl, r⟩, _, rfl, s⟩⟩
 

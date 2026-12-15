@@ -348,19 +348,17 @@ variable {α β γ δ : Type}
 
 /-- `⟨R, g⟩ π₁ = R`: the product's `inl [R,S] = R`, at an entire right side (a function `g`, as `π₂`). -/
 theorem rpair_graph_fst (R : _root_.Rel γ α) (g : γ → β) :
-    Relation.Comp (Core.Rel.rpair R (Core.Rel.graph g)) (Core.Rel.graph Prod.fst) = R :=
-  Core.Rel.ext fun a b => by
-    constructor
-    · rintro ⟨p, ⟨hR, -⟩, rfl⟩; exact hR
-    · intro h; exact Exists.intro (b, g a) (And.intro (And.intro h rfl) rfl)
+    Relation.Comp (Core.Rel.rpair R (Core.Rel.graph g)) (Core.Rel.graph Prod.fst) = R := by
+  rw [Core.Rel.rpair_eq_pair]
+  exact (Core.Allegory.pair_outl (C := Core.RelObj) Core.Rel.isProduct R (Core.Rel.graph g)).trans
+    (by rw [Core.Rel.dom_graph]; exact CategoryTheory.Category.id_comp _)
 
 /-- `⟨f, S⟩ π₂ = S`, at an entire left side. -/
 theorem rpair_graph_snd (f : γ → α) (S : _root_.Rel γ β) :
-    Relation.Comp (Core.Rel.rpair (Core.Rel.graph f) S) (Core.Rel.graph Prod.snd) = S :=
-  Core.Rel.ext fun a b => by
-    constructor
-    · rintro ⟨p, ⟨-, hS⟩, rfl⟩; exact hS
-    · intro h; exact Exists.intro (f a, b) (And.intro (And.intro rfl h) rfl)
+    Relation.Comp (Core.Rel.rpair (Core.Rel.graph f) S) (Core.Rel.graph Prod.snd) = S := by
+  rw [Core.Rel.rpair_eq_pair]
+  exact (Core.Allegory.pair_outr (C := Core.RelObj) Core.Rel.isProduct (Core.Rel.graph f) S).trans
+    (by rw [Core.Rel.dom_graph]; exact CategoryTheory.Category.id_comp _)
 
 -- the reassociated forms: `comp_assoc` leaves the projection under a further `≫ T` in a chain
 theorem rpair_graph_fst_comp (R : _root_.Rel γ α) (g : γ → β) (T : _root_.Rel α δ) :
