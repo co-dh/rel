@@ -142,17 +142,42 @@ at its two halves. -/
 /-- `⟨π₁ p, π₂ Q⟩ cons ≤ ⟨π₁ p, π₂⟩ cons Q` (freyd's `takewhile_mono_slide`), for any `p` and any `Q` that `cons`
 commutes past. -/
 @[rel law] theorem takewhileMonoSlide (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ Q⟩ ≫ cons ≤ cons ≫ Q) :
-    ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q := by
-  rintro ⟨x, u⟩ w ⟨⟨a, u'⟩, ⟨⟨b, hb, hp⟩, c, hc, hq⟩, rfl⟩
-  subst b c
-  obtain ⟨_, rfl, hv⟩ := hQ (a, u) (a :: u') ⟨(a, u'), ⟨rfl, _, rfl, hq⟩, rfl⟩
-  exact ⟨_, ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩, hv⟩
+    ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q :=
+  calc ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons
+    -- ⟨π₁ p, π₂ Q⟩ = p × Q
+    _ = (p × Q) ≫ cons := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_comp_eq_rprodMap p Q)
+    -- the product relator keeps composition: p × Q = (p × 𝟙)(𝟙 × Q)
+    _ = (p × 𝟙) ≫ (𝟙 × Q) ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_comp p (𝟙 : A ⟶ A) (𝟙 : A.L ⟶ A.L) Q)
+    -- 𝟙 × Q = ⟨π₁, π₂ Q⟩
+    _ = (p × 𝟙) ≫ ⟨π₁, π₂ ≫ Q⟩ ≫ cons := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_fst_eq_rprodMap Q)
+    -- the premise
+    _ ≤ (p × 𝟙) ≫ cons ≫ Q := by rel_step [] hQ
+    -- p × 𝟙 = ⟨π₁ p, π₂⟩
+    _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_snd_eq_rprodMap p)
+
+/-- `nil = ⊤ nil₁`: the empty list at any source factors through the unit, by `Λ` fusion at the map `⊤ : A ⟶ 1`. -/
+@[rel law] theorem nilTop : (nil : A ⟶ B.L) = (⊤ : A ⟶ Obj.one) ≫ (nil : Obj.one ⟶ B.L) :=
+  calc (nil : A ⟶ B.L)
+    -- ⊤ ⊥ = ⊥
+    _ = Λ ((⊤ : A ⟶ Obj.one) ≫ ⊥) ≫ elems := by
+        rel_step [nil] (Core.DistributiveAllegory.comp_bot (C := Core.RelObj) (X := .of A.El) (Y := .of Obj.one.El)
+          (Z := .of B.El) ⊤)
+    -- Λ fusion: ⊤ into the unit is a map
+    _ = ((⊤ : A ⟶ Obj.one) ≫ Λ ⊥) ≫ elems := by
+        rel_step [] (lamFusion (⊥ : Obj.one ⟶ B) (Core.Rel.unitObj.top_entire (.of A.El))
+          (le_top.trans (Core.Allegory.UnitObj.top_le_id Core.Rel.unitObj)))
+    _ = (⊤ : A ⟶ Obj.one) ≫ (nil : Obj.one ⟶ B.L) := by rel_step [nil] Relation.comp_assoc
 
 /-- `nil ≤ nil Q` at any source, from `Q` keeping `[]` (`nil° nil ≤ Q` at the terminal object). -/
-@[rel law] theorem nilKeep (Q : B.L ⟶ B.L) (h : (nil : Obj.one ⟶ B.L)° ≫ nil ≤ Q) : (nil : A ⟶ B.L) ≤ nil ≫ Q := by
-  intro a w hw
-  obtain rfl := (nil_iff a w).1 hw
-  exact ⟨[], (nil_iff _ _).2 rfl, h [] [] ⟨(), (nil_iff _ _).2 rfl, (nil_iff _ _).2 rfl⟩⟩
+@[rel law] theorem nilKeep (Q : B.L ⟶ B.L) (h : (nil : Obj.one ⟶ B.L)° ≫ nil ≤ Q) : (nil : A ⟶ B.L) ≤ nil ≫ Q :=
+  calc (nil : A ⟶ B.L)
+    _ = (⊤ : A ⟶ Obj.one) ≫ (nil : Obj.one ⟶ B.L) := nilTop
+    -- nil₁ is entire: a graph
+    _ = (⊤ : A ⟶ Obj.one) ≫ 𝟙 ≫ (nil : Obj.one ⟶ B.L) := by rel_step [] Relation.eq_comp
+    _ ≤ (⊤ : A ⟶ Obj.one) ≫ ((nil : Obj.one ⟶ B.L) ≫ (nil : Obj.one ⟶ B.L)°) ≫ nil :=
+        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (by rw [nil, nilGraph]; exact (Core.Rel.graph_map _).1) le_rfl)
+    _ ≤ (⊤ : A ⟶ Obj.one) ≫ nil ≫ Q := by rel_step [] h
+    _ = (nil : A ⟶ B.L) ≫ Q := by rel_step [] (nilTop (A := A) (B := B))
 
 /-- `Λ(prefC L(p)) est(Q)` is simple (freyd's `takewhile_simple`) for any `Q` such that two mapped prefixes that
 `Q ∪ 𝟙` orders both ways are equal: the extreme of a set is unique. -/
