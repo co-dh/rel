@@ -87,27 +87,27 @@ warning: #rel_compile: no `Rel.Programs.blocks.s₀.den`: simp leaves the run te
 ---
 warning: #rel_compile: no `Rel.Programs.blocks.Q.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.H.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra]
+warning: #rel_compile: no `Rel.Programs.blocks.H.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.C.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra]
+warning: #rel_compile: no `Rel.Programs.blocks.C.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.W.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra]
+warning: #rel_compile: no `Rel.Programs.blocks.W.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.δ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen]
+warning: #rel_compile: no `Rel.Programs.blocks.δ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.K.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen]
+warning: #rel_compile: no `Rel.Programs.blocks.K.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
 ---
 warning: #rel_compile: no `Rel.Programs.blocks.prec.den`: simp leaves the run term's side with [Eq, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.σ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen]
+warning: #rel_compile: no `Rel.Programs.blocks.σ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.nx.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen]
+warning: #rel_compile: no `Rel.Programs.blocks.nx.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.Z.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen]
+warning: #rel_compile: no `Rel.Programs.blocks.Z.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.ζ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen]
+warning: #rel_compile: no `Rel.Programs.blocks.ζ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.plan.den`: simp leaves the run term's side with [Rel.Lang.flatDen, GeneralizedCoheytingAlgebra.toLattice, CoheytingAlgebra.toGeneralizedCoheytingAlgebra, BiheytingAlgebra.toCoheytingAlgebra, BooleanAlgebra.toBiheytingAlgebra, Rel.Lang.estDen] -/
+warning: #rel_compile: no `Rel.Programs.blocks.plan.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen] -/
 #guard_msgs in
 #rel_compile prog
 
