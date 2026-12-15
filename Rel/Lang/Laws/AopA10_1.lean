@@ -212,9 +212,9 @@ theorem greedy_disjoint (F : Core.Relator) {α β γ δ : Type} {L : _root_.Rel 
         rw [Core.Rel.inl_junc]
     _ = (r₁ ≫ L₁ ≫ E₁ ≫ U₁) ⊔ (r₂ ≫ L₂ ≫ E₂ ≫ U₂) := by rw [Core.Rel.inr_junc]
 
-/-- **Proposition 10.1** (B&dM p.245) on relations: with `V₁`, `V₂` of disjoint ranges the sorted list of `Λ([V₁,V₂]°)`
-    at `a` holds only left summands (or only right ones), so the extreme under `Q₁ + Q₂` is the extreme of `Λ(V₁°)` (or
-    `Λ(V₂°)`) under `Q₁`, and `ran(V₁)` (`ran(V₂)`) tells which side `a` is on. -/
+/-- **Proposition 10.1** (B&dM p.245) on arrays: `greedy_disjoint` at the list relator. With `V₁`, `V₂` of disjoint
+    ranges the sorted array of `Λ([V₁,V₂]°)` at `a ∈ ran(Vᵢ)` is that of `Λ(Vᵢ°)` under `inᵢ` (`h₁`, `h₂`), and the
+    `Q₁ + Q₂`-extreme of `inᵢ`-images is the `inᵢ` of the `Qᵢ`-extreme (`e₁`, `e₂`). -/
 theorem greedyDisjoint_core {A B C D : Obj}
     (V1 : _root_.Rel (Obj.El A) (Obj.El C)) (V2 : _root_.Rel (Obj.El B) (Obj.El C))
     (U1 : _root_.Rel (Obj.El A) (Obj.El D)) (U2 : _root_.Rel (Obj.El B) (Obj.El D))
@@ -234,91 +234,129 @@ theorem greedyDisjoint_core {A B C D : Obj}
     (hd : ∀ a x y, V1 x a → V2 y a → False) :
     ((lamDen JV ≫ E) ≫ JU) =
       ((((R1 ≫ lamDen V1°) ≫ E1) ≫ U1) ⊔ (((R2 ≫ lamDen V2°) ≫ E2) ≫ U2)) := by
-  refine Core.Rel.ext fun a z => ?_
-  constructor
-  · rintro ⟨t, ⟨S, hS, hEt⟩, hU⟩
-    obtain ⟨hsort, hmem⟩ := (lamDen_iff _ _ _).1 hS
-    obtain ⟨ht, hmin⟩ := (hE _ _).1 hEt
-    rcases t with x | y
-    · have hx : V1 x a := by
-        rcases (hJV _ _).1 ((hmem _).1 ht) with ⟨x', h', e⟩ | ⟨y, _, e⟩
-        · cases e; exact h'
-        · cases e
-      have hall : ∀ s ∈ S, ∃ x, s = Sum.inl x := fun s hs => by
+  have hF : ∀ {X Y : Type} (f : X → Y) (xs : List X) (ys : List Y),
+      List.Forall₂ (Core.Rel.graph f) xs ys ↔ ys = xs.map f := by
+    intro X Y f xs
+    induction xs with
+    | nil => intro ys; cases ys <;> simp
+    | cons x xs ih => intro ys; cases ys <;> simp [ih, Core.Rel.graph]
+  have hJ : JU = Core.Rel.junc U1 U2 := Core.Rel.ext fun t z => by
+    rw [hJU]
+    constructor
+    · rintro (⟨x, rfl, h⟩ | ⟨y, rfl, h⟩)
+      · exact .inl ⟨x, rfl, h⟩
+      · exact .inr ⟨y, rfl, h⟩
+    · rintro (⟨x, e, h⟩ | ⟨y, e, h⟩)
+      · exact .inl ⟨x, e, h⟩
+      · exact .inr ⟨y, e, h⟩
+  have hs : lamDen JV ≫ E ≫ Core.Rel.junc U1 U2 =
+      (R1 ≫ lamDen JV ≫ E ≫ Core.Rel.junc U1 U2) ⊔ (R2 ≫ lamDen JV ≫ E ≫ Core.Rel.junc U1 U2) :=
+    Core.Rel.ext fun a z => by
+      constructor
+      · intro h
+        obtain ⟨S, hS, t, hEt, -⟩ := id h
+        rcases (hJV _ _).1 ((((lamDen_iff _ _ _).1 hS).2 t).1 ((hE _ _).1 hEt).1) with ⟨x, hx, -⟩ | ⟨y, hy, -⟩
+        · exact .inl ⟨a, (hR1 _ _).2 ⟨rfl, x, hx⟩, h⟩
+        · exact .inr ⟨a, (hR2 _ _).2 ⟨rfl, y, hy⟩, h⟩
+      · rintro (⟨a', hR, h⟩ | ⟨a', hR, h⟩)
+        · obtain ⟨rfl, -⟩ := (hR1 _ _).1 hR; exact h
+        · obtain ⟨rfl, -⟩ := (hR2 _ _).1 hR; exact h
+  have h₁ : R1 ≫ lamDen JV = R1 ≫ lamDen V1° ≫ listRelator.map Core.Rel.inl := Core.Rel.ext fun a S => by
+    show (∃ a', R1 a a' ∧ lamDen JV a' S) ↔
+      ∃ a', R1 a a' ∧ ∃ S1, lamDen V1° a' S1 ∧ List.Forall₂ (Core.Rel.graph Sum.inl) S1 S
+    constructor
+    · rintro ⟨a', hR, hS⟩
+      obtain ⟨rfl, x, hx⟩ := (hR1 _ _).1 hR
+      obtain ⟨hsort, hmem⟩ := (lamDen_iff _ _ _).1 hS
+      obtain ⟨S1, rfl⟩ := exists_map_inl S fun s hs => by
         rcases (hJV _ _).1 ((hmem s).1 hs) with ⟨x', _, e⟩ | ⟨y, hy, e⟩
         · exact ⟨x', e⟩
-        · exact (hd a x y hx hy).elim
-      obtain ⟨S1, rfl⟩ := exists_map_inl S hall
+        · exact (hd _ x y hx hy).elim
       have hin : ∀ b, (Sum.inl b : Obj.El (.sum A B)) ∈ S1.map Sum.inl ↔ b ∈ S1 := fun b => by simp
-      refine Or.inl ⟨x, ⟨S1, ⟨a, (hR1 _ _).2 ⟨rfl, x, hx⟩, (lamDen_iff _ _ _).2 ⟨(map_inl_sorted S1).1 hsort, fun b => ?_⟩⟩,
-        (hE1 _ _).2 ⟨(hin x).1 ht, fun s hs => ?_⟩⟩, ?_⟩
-      · refine ⟨fun hb => ?_, fun hb => (hin b).1 ((hmem _).2 ((hJV _ _).2 (.inl ⟨b, hb, rfl⟩)))⟩
-        rcases (hJV _ _).1 ((hmem _).1 ((hin b).2 hb)) with ⟨x', h', e⟩ | ⟨y, _, e⟩
-        · cases e; exact h'
-        · cases e
-      · rcases hmin (Sum.inl s) ((hin s).2 hs) with e | h
-        · exact .inl (Sum.inl.inj e)
-        · rcases (hQs _ _).1 h with ⟨x1, y1, e1, e2, hq⟩ | ⟨x1, y1, e1, _⟩
-          · cases e1; cases e2; exact .inr hq
-          · cases e1
-      · rcases (hJU _ _).1 hU with ⟨x', e, h⟩ | ⟨y, e, _⟩
-        · cases e; exact h
-        · cases e
-    · have hy : V2 y a := by
-        rcases (hJV _ _).1 ((hmem _).1 ht) with ⟨x', _, e⟩ | ⟨y', h', e⟩
-        · cases e
-        · cases e; exact h'
-      have hall : ∀ s ∈ S, ∃ y, s = Sum.inr y := fun s hs => by
+      refine ⟨_, hR, S1, (lamDen_iff _ _ _).2 ⟨(map_inl_sorted S1).1 hsort, fun b => ?_⟩, (hF _ _ _).2 rfl⟩
+      refine ⟨fun hb => ?_, fun hb => (hin b).1 ((hmem _).2 ((hJV _ _).2 (.inl ⟨b, hb, rfl⟩)))⟩
+      rcases (hJV _ _).1 ((hmem _).1 ((hin b).2 hb)) with ⟨x', h', e⟩ | ⟨y, _, e⟩
+      · cases e; exact h'
+      · cases e
+    · rintro ⟨a', hR, S1, hS1, hF1⟩
+      rw [hF] at hF1; subst hF1
+      obtain ⟨rfl, m, hm⟩ := (hR1 _ _).1 hR
+      obtain ⟨hs1, hmem1⟩ := (lamDen_iff _ _ _).1 hS1
+      refine ⟨_, hR, (lamDen_iff _ _ _).2 ⟨(map_inl_sorted S1).2 hs1, fun s => ⟨fun hs => ?_, fun hs => ?_⟩⟩⟩
+      · obtain ⟨x', hx', rfl⟩ := List.mem_map.1 hs
+        exact (hJV _ _).2 (.inl ⟨x', (hmem1 x').1 hx', rfl⟩)
+      · rcases (hJV _ _).1 hs with ⟨x', h', rfl⟩ | ⟨y, hy, rfl⟩
+        · exact List.mem_map.2 ⟨x', (hmem1 x').2 h', rfl⟩
+        · exact (hd _ m y hm hy).elim
+  have h₂ : R2 ≫ lamDen JV = R2 ≫ lamDen V2° ≫ listRelator.map Core.Rel.inr := Core.Rel.ext fun a S => by
+    show (∃ a', R2 a a' ∧ lamDen JV a' S) ↔
+      ∃ a', R2 a a' ∧ ∃ S1, lamDen V2° a' S1 ∧ List.Forall₂ (Core.Rel.graph Sum.inr) S1 S
+    constructor
+    · rintro ⟨a', hR, hS⟩
+      obtain ⟨rfl, y, hy⟩ := (hR2 _ _).1 hR
+      obtain ⟨hsort, hmem⟩ := (lamDen_iff _ _ _).1 hS
+      obtain ⟨S1, rfl⟩ := exists_map_inr S fun s hs => by
         rcases (hJV _ _).1 ((hmem s).1 hs) with ⟨x', hx', e⟩ | ⟨y', _, e⟩
-        · exact (hd a x' y hx' hy).elim
+        · exact (hd _ x' y hx' hy).elim
         · exact ⟨y', e⟩
-      obtain ⟨S1, rfl⟩ := exists_map_inr S hall
       have hin : ∀ b, (Sum.inr b : Obj.El (.sum A B)) ∈ S1.map Sum.inr ↔ b ∈ S1 := fun b => by simp
-      refine Or.inr ⟨y, ⟨S1, ⟨a, (hR2 _ _).2 ⟨rfl, y, hy⟩, (lamDen_iff _ _ _).2 ⟨(map_inr_sorted S1).1 hsort, fun b => ?_⟩⟩,
-        (hE2 _ _).2 ⟨(hin y).1 ht, fun s hs => ?_⟩⟩, ?_⟩
-      · refine ⟨fun hb => ?_, fun hb => (hin b).1 ((hmem _).2 ((hJV _ _).2 (.inr ⟨b, hb, rfl⟩)))⟩
-        rcases (hJV _ _).1 ((hmem _).1 ((hin b).2 hb)) with ⟨x', _, e⟩ | ⟨y', h', e⟩
-        · cases e
-        · cases e; exact h'
-      · rcases hmin (Sum.inr s) ((hin s).2 hs) with e | h
-        · exact .inl (Sum.inr.inj e)
-        · rcases (hQs _ _).1 h with ⟨x1, y1, e1, _⟩ | ⟨x1, y1, e1, e2, hq⟩
-          · cases e1
-          · cases e1; cases e2; exact .inr hq
-      · rcases (hJU _ _).1 hU with ⟨x', e, _⟩ | ⟨y', e, h⟩
-        · cases e
-        · cases e; exact h
-  · rintro (⟨x, ⟨S1, ⟨a', hR, hS1⟩, hEx⟩, hU⟩ | ⟨y, ⟨S1, ⟨a', hR, hS1⟩, hEx⟩, hU⟩)
-    · obtain ⟨rfl, m, hm⟩ := (hR1 _ _).1 hR
+      refine ⟨_, hR, S1, (lamDen_iff _ _ _).2 ⟨(map_inr_sorted S1).1 hsort, fun b => ?_⟩, (hF _ _ _).2 rfl⟩
+      refine ⟨fun hb => ?_, fun hb => (hin b).1 ((hmem _).2 ((hJV _ _).2 (.inr ⟨b, hb, rfl⟩)))⟩
+      rcases (hJV _ _).1 ((hmem _).1 ((hin b).2 hb)) with ⟨x', _, e⟩ | ⟨y', h', e⟩
+      · cases e
+      · cases e; exact h'
+    · rintro ⟨a', hR, S1, hS1, hF1⟩
+      rw [hF] at hF1; subst hF1
+      obtain ⟨rfl, m, hm⟩ := (hR2 _ _).1 hR
       obtain ⟨hs1, hmem1⟩ := (lamDen_iff _ _ _).1 hS1
+      refine ⟨_, hR, (lamDen_iff _ _ _).2 ⟨(map_inr_sorted S1).2 hs1, fun s => ⟨fun hs => ?_, fun hs => ?_⟩⟩⟩
+      · obtain ⟨y', hy', rfl⟩ := List.mem_map.1 hs
+        exact (hJV _ _).2 (.inr ⟨y', (hmem1 y').1 hy', rfl⟩)
+      · rcases (hJV _ _).1 hs with ⟨x', hx', rfl⟩ | ⟨y', h', rfl⟩
+        · exact (hd _ x' m hx' hm).elim
+        · exact List.mem_map.2 ⟨y', (hmem1 y').2 h', rfl⟩
+  have e₁ : listRelator.map Core.Rel.inl ≫ E = E1 ≫ Core.Rel.inl := Core.Rel.ext fun S t => by
+    show (∃ S', List.Forall₂ (Core.Rel.graph Sum.inl) S S' ∧ E S' t) ↔ ∃ x, E1 S x ∧ t = Sum.inl x
+    constructor
+    · rintro ⟨S', hS, hEt⟩
+      rw [hF] at hS; subst hS
+      obtain ⟨ht, hmin⟩ := (hE _ _).1 hEt
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ht
+      refine ⟨x, (hE1 _ _).2 ⟨hx, fun s hs => ?_⟩, rfl⟩
+      rcases hmin _ (List.mem_map.2 ⟨s, hs, rfl⟩) with e | h
+      · exact .inl (Sum.inl.inj e)
+      · rcases (hQs _ _).1 h with ⟨x1, y1, e1, e2, hq⟩ | ⟨x1, y1, e1, _⟩
+        · cases e1; cases e2; exact .inr hq
+        · cases e1
+    · rintro ⟨x, hEx, rfl⟩
       obtain ⟨hx, hmin⟩ := (hE1 _ _).1 hEx
-      refine ⟨Sum.inl x, ⟨S1.map Sum.inl, (lamDen_iff _ _ _).2 ⟨(map_inl_sorted S1).2 hs1, fun s => ?_⟩,
-        (hE _ _).2 ⟨List.mem_map.2 ⟨x, hx, rfl⟩, fun s hs => ?_⟩⟩, (hJU _ _).2 (.inl ⟨x, rfl, hU⟩)⟩
-      · refine ⟨fun hs => ?_, fun hs => ?_⟩
-        · obtain ⟨x', hx', rfl⟩ := List.mem_map.1 hs
-          exact (hJV _ _).2 (.inl ⟨x', (hmem1 x').1 hx', rfl⟩)
-        · rcases (hJV _ _).1 hs with ⟨x', h', rfl⟩ | ⟨y, hy, rfl⟩
-          · exact List.mem_map.2 ⟨x', (hmem1 x').2 h', rfl⟩
-          · exact (hd _ m y hm hy).elim
-      · obtain ⟨s', hs', rfl⟩ := List.mem_map.1 hs
-        rcases hmin s' hs' with e | h
-        · exact .inl (by rw [e])
-        · exact .inr ((hQs _ _).2 (.inl ⟨x, s', rfl, rfl, h⟩))
-    · obtain ⟨rfl, m, hm⟩ := (hR2 _ _).1 hR
-      obtain ⟨hs1, hmem1⟩ := (lamDen_iff _ _ _).1 hS1
-      obtain ⟨hy, hmin⟩ := (hE2 _ _).1 hEx
-      refine ⟨Sum.inr y, ⟨S1.map Sum.inr, (lamDen_iff _ _ _).2 ⟨(map_inr_sorted S1).2 hs1, fun s => ?_⟩,
-        (hE _ _).2 ⟨List.mem_map.2 ⟨y, hy, rfl⟩, fun s hs => ?_⟩⟩, (hJU _ _).2 (.inr ⟨y, rfl, hU⟩)⟩
-      · refine ⟨fun hs => ?_, fun hs => ?_⟩
-        · obtain ⟨y', hy', rfl⟩ := List.mem_map.1 hs
-          exact (hJV _ _).2 (.inr ⟨y', (hmem1 y').1 hy', rfl⟩)
-        · rcases (hJV _ _).1 hs with ⟨x', hx', rfl⟩ | ⟨y', h', rfl⟩
-          · exact (hd _ x' m hx' hm).elim
-          · exact List.mem_map.2 ⟨y', (hmem1 y').2 h', rfl⟩
-      · obtain ⟨s', hs', rfl⟩ := List.mem_map.1 hs
-        rcases hmin s' hs' with e | h
-        · exact .inl (by rw [e])
-        · exact .inr ((hQs _ _).2 (.inr ⟨y, s', rfl, rfl, h⟩))
+      refine ⟨S.map Sum.inl, (hF _ _ _).2 rfl, (hE _ _).2 ⟨List.mem_map.2 ⟨x, hx, rfl⟩, fun s hs => ?_⟩⟩
+      obtain ⟨s', hs', rfl⟩ := List.mem_map.1 hs
+      rcases hmin s' hs' with e | h
+      · exact .inl (by rw [e])
+      · exact .inr ((hQs _ _).2 (.inl ⟨x, s', rfl, rfl, h⟩))
+  have e₂ : listRelator.map Core.Rel.inr ≫ E = E2 ≫ Core.Rel.inr := Core.Rel.ext fun S t => by
+    show (∃ S', List.Forall₂ (Core.Rel.graph Sum.inr) S S' ∧ E S' t) ↔ ∃ y, E2 S y ∧ t = Sum.inr y
+    constructor
+    · rintro ⟨S', hS, hEt⟩
+      rw [hF] at hS; subst hS
+      obtain ⟨ht, hmin⟩ := (hE _ _).1 hEt
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.1 ht
+      refine ⟨y, (hE2 _ _).2 ⟨hy, fun s hs => ?_⟩, rfl⟩
+      rcases hmin _ (List.mem_map.2 ⟨s, hs, rfl⟩) with e | h
+      · exact .inl (Sum.inr.inj e)
+      · rcases (hQs _ _).1 h with ⟨x1, y1, e1, _⟩ | ⟨x1, y1, e1, e2, hq⟩
+        · cases e1
+        · cases e1; cases e2; exact .inr hq
+    · rintro ⟨y, hEy, rfl⟩
+      obtain ⟨hy, hmin⟩ := (hE2 _ _).1 hEy
+      refine ⟨S.map Sum.inr, (hF _ _ _).2 rfl, (hE _ _).2 ⟨List.mem_map.2 ⟨y, hy, rfl⟩, fun s hs => ?_⟩⟩
+      obtain ⟨s', hs', rfl⟩ := List.mem_map.1 hs
+      rcases hmin s' hs' with e | h
+      · exact .inl (by rw [e])
+      · exact .inr ((hQs _ _).2 (.inr ⟨y, s', rfl, rfl, h⟩))
+  rw [hJ]
+  simpa only [Relation.comp_assoc] using greedy_disjoint listRelator hs h₁ h₂ e₁ e₂
 
 /-- **Proposition 10.1** (freyd `greedy_disjoint_ranges`), `Q₁ + Q₂ = [Q₁ inl, Q₂ inr]`, `V₂ V₁° = 𝟘` read as `V₁`, `V₂`
     having no common image. -/
