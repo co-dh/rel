@@ -23,10 +23,10 @@ namespace Rel.Programs.Aop
 
 variable {B C : Obj}
 
-/-- Freyd.Alg.Fmap_est_comp_le_Fmap_eps_comp (07-optimisation.typ:340): an extreme element is a member, carried
+/-- companion §7.2.2 Theorem 7.1 (p.52), the first conjunct's left side: an extreme element is a member, carried
 through the list relator and postcomposed with `f`. -/
 theorem fmapEstCompLeFmapEpsComp (f : B.L ⟶ C) (Q : B ⟶ B) : L (est Q) ≫ f ≤ L ∋ ≫ f :=
   calc L (est Q) ≫ f = L (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) ≫ f := by rel_step [est] rfl
-    _ ≤ L ∋ ≫ f := Core.Rel.comp_mono (Core.MonoRelator.map_mono _ inf_le_left) le_rfl
+    _ ≤ L ∋ ≫ f := by rel_step [L] (Lang.listRelator.map_mono (inf_le_left (a := ∋) (b := ((Q ⊔ 𝟙) / ∋)°)))
 
 end Rel.Programs.Aop
