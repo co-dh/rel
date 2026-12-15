@@ -116,8 +116,9 @@ def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
 def setify : A.L ⟶ A.P := Λ ∋
 
-/-- `est` on a set runs the list row `est` on its array: a set is stored as its ascending array, so `elems` is free -/
-@[rel_fuse] theorem estSet (Q : B ⟶ B) : est Q = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ π₂)) :=
+/-- `est` on a set is the list row `est` on its array: a set is stored as its ascending array, so `elems` is free;
+    `Expand.useDef` runs the word so -/
+theorem estSet (Q : B ⟶ B) : est Q = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ π₂)) :=
   calc est Q = (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [est] rfl
     _ = (elems ≫ ∋) ⊓ (((Q ⊔ 𝟙) / ∋) / elems)° := by rel_step [] (Core.Rel.rdiv_comp (Q ⊔ 𝟙) elems ∋)
     _ = elems ≫ ∋ ⊓ elems ≫ ((Q ⊔ 𝟙) / ∋)° :=

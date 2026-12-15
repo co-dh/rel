@@ -269,6 +269,9 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     match ← explicit e.getAppFn as with
     | [a, b] => return k (← go a) (← go b)
     | _ => throwError "#rel_compile: `{d}`: {e} is not applied to two relations"
+  -- the prelude word `w` is held by a compiled prelude program, which `Expand.useDef` runs
+  let held (w : String) : MetaM Bool :=
+    return (Expand.relRegistry.getState (← getEnv)).exts.toList.any (·.1 == (`Rel.Prelude.prelude).str w)
   -- the composite `xs` starts with, where a `@[rel_fuse]` theorem's left side `L₁ ≫ … ≫ Lₖ` is its prefix: `k` and the
   -- theorem's rows given the `Lⱼ`'s relation arguments in order, the longest left side first
   let fuse (xs : List Lean.Expr) : MetaM (Option (Nat × Lang.Expr)) := do
@@ -439,7 +442,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     -- a prelude declaration that is a row's constant (`Prim.prelude`) and that no compiled prelude program holds (left
     -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; an order
     -- test (`cmpOps`) is no such row: its declaration is the order where the row has none
-    if c.getPrefix == `Rel.Prelude && !(Expand.relRegistry.getState (← getEnv)).exts.toList.any (·.1 == (`Rel.Prelude.prelude).str (short c)) then
+    if c.getPrefix == `Rel.Prelude && !(← held (short c)) then
       if let some r ← rowAt e c (rowsOf c) then
         if r.sig.1.length == rs.length && !cmpOps.any (·.1 == r.sym) then return .op {} (.prim r.sym) [] rs
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs

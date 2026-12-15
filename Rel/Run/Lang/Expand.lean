@@ -79,7 +79,10 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
         if rels.length == as.length && as.length == x.sig.1.length then
           if let (.set a, .list _) := (zonk (← Lean.getMCtx) t, x.sig.2.2) then
             return .rel (.comp (.prim x [] s (.arr a) none) (.setify a)) s t
-          pure (.rel (.prim x ((x.sig.1.zip rels).map fun ((_, f), (a, s')) => x.pass p f a s') s t
+          -- a word on a set whose row takes the list (`est`, `Rel.Prelude.estSet`) runs the row on the set's array
+          let (e, s₁) := match zonk (← Lean.getMCtx) s, x.sig.2.1 with
+            | .set a, .list _ => (some (Pre.prim elemsRow [] s (.arr a) none), OTy.arr a) | _, _ => (none, s)
+          pure (.rel (e.elim id .comp <| .prim x ((x.sig.1.zip rels).map fun ((_, f), (a, s')) => x.pass p f a s') s₁ t
             -- `build` reads the definition only for a row with `num` variables (O3), so no other keeps (and re-positions) it
             (if x.num.isEmpty then none else some (if imported then q.at p else q))) s t)
         else pure (.rel (if imported then q.at p else q) s t)
