@@ -110,6 +110,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
   - prelude 的 `L`、`P` 本来就分在 `Rel.Obj` 与 `Rel.Prog`，都由 `open` 带入，不受影响。
 - 程序的 scope 不 `open Rel.Core.Rel`（只为名字也不行）：它带出 Core 的 scoped `≫ ° 𝟙 α`，与 `Rel.Prog` 的同形记号成为歧义
   （`Ambiguous term R°`）。要用 Core 的定义就写全名（`Core.Rel.rpair`）。
+- Core 类层的定义（`Rel.Core.DivisionAllegory.thin`、`PowerAllegory.est` 等）是唯一来源：程序的定义直接写它在 `RelObj`
+  上的实例（全名），不在 Rel 词汇里重写一遍；词汇 linter 把 `Rel.Core` 的类定义与 `RelObj` 认作 Rel 常量（owner D，2026-12-15）。
 - 量过（`Rel/Lang/TestHom.lean`，profiler）：重载记号 `⟶`、`⟨R, S⟩`、`[R, S]`、`×`、`+`、无参数的 `𝟙` 都按期望类型选对，Lean 自己的读法在同一 scope 照常；13 个例子合计 27.5 ms。
 
 = 定义：`rel_module` 之后的 `def`
