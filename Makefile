@@ -252,7 +252,6 @@ externs:
 # trace is removed. GEN_PROGS lists a program after every generated module it imports.
 GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix \
   Rel.Programs.Prefix \
-  Rel.Programs.Quicksort \
   Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
   Rel.Programs.Frame Rel.Programs.Edit
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)

@@ -1,45 +1,89 @@
-import Rel.Programs.Prelude
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
 
 /-! # Quicksort
 
 B&dM §6.6 "Quicksort" (p.154–156): the specification `perm ordered(≤)` of sorting by selection, derived through the
-type `tree A ::= null | fork(tree A, A, tree A)` to `flatten ⦇[nil, split°]⦈°`, an unfold then a fold. The tree is
-never built: the program is the least `X` with `X = c (𝟙 + X×𝟙×X) [nil, join]`, on arrays. -/
+type `tree A ::= null | fork(tree A, A, tree A)` to `flatten ⦇nil, split°⦈°`, an unfold then a fold. The tree is
+never built: the program is the least `X` with `X = c (𝟙 + X×𝟙×X) [nil, join]`, on arrays. The instance `make bench` times: `Rel/Programs/Quicksort.lean` with five elements in `z`. -/
 
-namespace Rel.Programs
+rel_module
 
-open Rel.Programs.prelude in
-rel_program quicksort where
-    obj N = 0…9                                   -- the elements
+namespace Rel.Programs.quicksort
+open Rel Rel.Prog Rel.Prelude
 
-    /- The inputs of sorting by selection, each an array `1 ⟶ [N]` written as a literal. -/
+abbrev N : Obj := Obj.long
+def x : Obj.one ⟶ N.L := {((), [3, 1, 2])}
+/-- a repeated element -/
+def y : Obj.one ⟶ N.L := {((), [2, 1, 2])}
+def z : Obj.one ⟶ N.L := {((), [5, 4, 3, 2, 1])}
+/-- the empty array -/
+def e : Obj.one ⟶ N.L := nil
 
-    x : 1 ⟶ [N] ≜ {(∗,3 1 2)}
-    y : 1 ⟶ [N] ≜ {(∗,2 1 2)}                     -- a repeated element
-    z : 1 ⟶ [N] ≜ {(∗,5 4 3 2 1)}
-    e : 1 ⟶ [N] ≜ nil                             -- the empty array
+/-- p.154 join(x,a,y) = x ⧺ [a] ⧺ y -/
+def join : (N.L × N) × N.L ⟶ N.L := (snoc × 𝟙) ≫ cat
+/-- p.155 check': (x,a,y) with b ≤ a for every b in x and a ≤ b for every b in y -/
+def check' : (N.L × N) × N.L ⟶ (N.L × N) × N.L :=
+  dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor ((leq (𝟙 : N ⟶ N))° / ∋)) ⊓ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (leq (𝟙 : N ⟶ N) / ∋))
+/-- p.155 split ⊆ check' join° perm -/
+def split : N.L ⟶ (N.L × N) × N.L := perm ≫ join° ≫ check'
+/-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
+def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split ≫ inr
+/-- p.155 X = (nil nil°) ∪ (join (X×id×X) split°): the hylomorphism of `c` and `[nil, join]`, each round on the
+arrays `D` (`μ`'s body is read whole, so it needs the set it runs on) -/
+def sort' (D : N.L ⟶ N.L) : N.L ⟶ N.L :=
+  Core.Rel.mu fun X => D ≫ c ≫ (inl° ≫ inl ⊔ inr° ≫ ⟨π₁ ≫ ⟨π₁ ≫ X, π₂⟩, π₂ ≫ X⟩ ≫ inr) ≫ (inl° ≫ nil ⊔ inr° ≫ join)
 
-    join : ([A]×A)×[A] ⟶ [A] ≜ (snoc×𝟙)cat        -- p.154 join(x,a,y) = x ⧺ [a] ⧺ y
-    -- p.155 check': (x,a,y) with b ≤ a for every b in x and a ≤ b for every b in y
-    check' : ([A]×A)×[A] ⟶ ([A]×A)×[A] ≜ dom(π₁⟨π₂,π₁⟩cor(≥/∋)) ∩ dom(⟨π₁π₂,π₂⟩cor(≤/∋))
-    -- p.155 split ⊆ check' join° perm
-    split : [A] ⟶ ([A]×A)×[A] ≜ perm join° check'
+/-- The arrays sorted in the check: every rearrangement of an input. -/
+def C : N.L ⟶ N.L := ran ((x ⊔ y ⊔ z ⊔ e) ≫ perm)
+/-- The arrays `sort'` meets: every rearrangement of a part of an input. -/
+def D : N.L ⟶ N.L := ran ((x ⊔ y ⊔ z ⊔ e) ≫ subseq ≫ perm)
 
-    /- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
+def xs : Obj.one ⟶ N.L := x ≫ sort' D
+def ys : Obj.one ⟶ N.L := y ≫ sort' D
+def zs : Obj.one ⟶ N.L := z ≫ sort' D
+def es : Obj.one ⟶ N.L := e ≫ sort' D
+/-- p.154 `C sort' = C perm ordered(≤)`, read on `C`'s arrays: each with its image -/
+def graphSort : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, sort' D⟩
+def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ ordered (leq 𝟙)⟩
 
-    c : [N] ⟶ 1+(([N]×N)×[N]) ≜ (ran(nil)⊤ inl) ∪ (split inr)
-    sort' : [N] ⟶ [N] ≜ hylo(c, [nil, join])    -- p.155 X = (nil nil°) ∪ (join (X×id×X) split°)
+-- the den simp set closes neither the list append nor the left division these rows unfold to
+/--
+warning: #rel_compile: no `Rel.Programs.quicksort.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.join.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.check'.den`: simp leaves the run term's side with [Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.split.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.c.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.sort'.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.C.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.D.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.xs.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.ys.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.zs.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.es.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.graphSort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.graphSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
+-/
+#guard_msgs in
+#rel_compile prog
 
-    /- The arrays sorted in the check: every rearrangement of an input. -/
+#guard prog.xs.map Tab.toList == .ok [((), [1, 2, 3])]
+#guard prog.ys.map Tab.toList == .ok [((), [1, 2, 2])]
+#guard prog.zs.map Tab.toList == .ok [((), [1, 2, 3, 4, 5])]
+#guard prog.es.map Tab.toList == .ok [((), [])]
+#guard prog.graphSort.map Tab.toList == prog.graphSpec.map Tab.toList
 
-    C : [N] ⟶ [N] ≜ ran((x ∪ y ∪ z ∪ e)perm)
-
-    test x sort' = {(∗,1 2 3)}
-    test y sort' = {(∗,1 2 2)}
-    test z sort' = {(∗,1 2 3 4 5)}
-    test e sort' = {(∗,[])}
-    test C sort' ⊑ C perm ordered(≤)             -- p.154 flatten ⦇[nil, split°]⦈° ⊆ ordered · perm
-    test C sort' = C perm ordered(≤)
-
-
-end Rel.Programs
+end Rel.Programs.quicksort
