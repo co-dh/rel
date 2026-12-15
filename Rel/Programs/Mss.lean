@@ -48,6 +48,21 @@ def greedy : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E g ≫ elems ≫ est (· 
 /-- the note's `k` (:844) as the fold's seed and step; the step's set is Lean's own `Λ(w ∪ π₂π₂∋)` (`k`, :756) -/
 def scan : Obj.long.L ⟶ Obj.long := ⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂ ≫ elems ≫ est (· ≥ ·)
 
+/-- Companion Exercise 7.40 p. 61, `mss = ⦇k⦈ π₂ est(≥)`'s last step (3) = (4) (`mss_eq_scan`, 07-optimisation.typ:682):
+    `greedy = scan` with no premise, since `oplus` keeps `0` as a candidate and is a function although `plus` is
+    partial; `safe ≫ greedy = safe ≫ scan` is its specialisation. -/
+theorem greedyScan : greedy = scan := calc
+  greedy = Λ suffix ≫ E g ≫ elems ≫ est (· ≥ ·) := by rel_step [greedy] rfl
+  -- absorption: `Λ(S) E(X) = Λ(S X)`, `Λ suffix` entire
+  _ = Λ (suffix ≫ g) ≫ elems ≫ est (· ≥ ·) := by rel_step [] (absorption suffix g lamSuffixEntire)
+  -- the scan lemma (7.2.5f): `g = ⦇zero, oplus⦈ʳ` is simple and entire, `oplus` being an `est(≥)` of a set holding `0`
+  _ = (⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂) ≫ elems ≫ est (· ≥ ·) := by
+      rel_step [g, w] (scanLemma zero oplus (foldRSimple zero oplus (litOneSimple 0) (lamEstSimple _ _ geqAntisym))
+        (foldREntire zero oplus (litOneEntire 0) (Rel.Programs.Aop.lamEstEntire _ _ (lamLongEntire _)
+          (domSupEntire _ _ (topCompEntire _ (litOneEntire 0))) geqTrans geqTotal)))
+  -- definition of `scan`
+  _ = scan := by rel_step [scan] rfl
+
 /-- Inputs keyed 0…4: [3,1,4,1,5], [2,0,7], [], [3,-4,2,-1,2], [-2,-1,-3] -/
 def x : Obj.long ⟶ Obj.long.L := {(0, [3, 1, 4, 1, 5]), (1, [2, 0, 7]), (2, []), (3, [3, -4, 2, -1, 2]), (4, [-2, -1, -3])}
 -- each step of the derivation on `x`, compared by value
@@ -68,7 +83,28 @@ def small : Obj.long ⟶ Obj.long.L := {(0, []), (1, [-2]), (2, [-1]), (3, [3]),
 def smallMss : Obj.long ⟶ Obj.long := small ≫ mss
 def smallScan : Obj.long ⟶ Obj.long := small ≫ scan
 
+/-- Inputs over `{-9k, 5k, 10k, 15k}`, `k = ⌊2^63/20⌋`, as the old `A9`: a segment of each sums past Int64 (`5k+15k+15k`,
+`10k+15k`, `15k+15k`), so `plus` fails in `scan`, `fused` and `greedy`, while `mss` and `shape` drop the sums that overflow -/
+def y : Obj.long ⟶ Obj.long.L := {(0, [2305843009213693950, 6917529027641081850, 6917529027641081850]), (1, [4611686018427387900, 6917529027641081850, -4150517416584649110]), (2, [6917529027641081850, 6917529027641081850])}
+def yMss : Obj.long ⟶ Obj.long := y ≫ mss
+def yShape : Obj.long ⟶ Obj.long := y ≫ shape
+def yScan : Obj.long ⟶ Obj.long := y ≫ scan
+def yFused : Obj.long ⟶ Obj.long := y ≫ fused
+def yGreedy : Obj.long ⟶ Obj.long := y ≫ greedy
+/-- `safe` inputs over the same values: no segment sum passes Int64, and every step of the derivation agrees -/
+def z : Obj.long ⟶ Obj.long.L := {(0, [4611686018427387900, -4150517416584649110, 6917529027641081850]), (1, [2305843009213693950, 4611686018427387900, -4150517416584649110, 2305843009213693950])}
+def zMss : Obj.long ⟶ Obj.long := z ≫ mss
+def zScan : Obj.long ⟶ Obj.long := z ≫ scan
+def zFused : Obj.long ⟶ Obj.long := z ≫ fused
+def zGreedy : Obj.long ⟶ Obj.long := z ≫ greedy
+
 /--
+error: #rel_compile: `Rel.Programs.Mss.yScan`: rel_program Rel.Programs.Mss.prog.try: yScan: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+---
+error: #rel_compile: `Rel.Programs.Mss.yFused`: rel_program Rel.Programs.Mss.prog.try: yFused: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+---
+error: #rel_compile: `Rel.Programs.Mss.yGreedy`: rel_program Rel.Programs.Mss.prog.try: yGreedy: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+---
 warning: #rel_compile: no `Rel.Programs.Mss.segment.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true]
 ---
 warning: #rel_compile: no `Rel.Programs.Mss.mss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
@@ -100,6 +136,18 @@ warning: #rel_compile: no `Rel.Programs.Mss.xGreedy.den`: simp leaves the run te
 warning: #rel_compile: no `Rel.Programs.Mss.smallMss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
 ---
 warning: #rel_compile: no `Rel.Programs.Mss.smallScan.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+---
+warning: #rel_compile: no `Rel.Programs.Mss.yMss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+---
+warning: #rel_compile: no `Rel.Programs.Mss.yShape.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+---
+warning: #rel_compile: no `Rel.Programs.Mss.zMss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+---
+warning: #rel_compile: no `Rel.Programs.Mss.zScan.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+---
+warning: #rel_compile: no `Rel.Programs.Mss.zFused.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+---
+warning: #rel_compile: no `Rel.Programs.Mss.zGreedy.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
 -/
 #guard_msgs in
 #rel_compile prog
@@ -109,5 +157,14 @@ warning: #rel_compile: no `Rel.Programs.Mss.smallScan.den`: simp leaves the run 
 #guard (prog.xShape.map Tab.toList).toOption == some [(0, 14), (1, 9), (2, 0), (3, 3), (4, 0)]
 #guard (prog.xFused.map Tab.toList).toOption == some [(0, 14), (1, 9), (2, 0), (3, 3), (4, 0)]
 #guard (prog.xGreedy.map Tab.toList).toOption == some [(0, 14), (1, 9), (2, 0), (3, 3), (4, 0)]
+#guard (prog.yMss.map Tab.toList).toOption == some [(0, 9223372036854775800), (1, 6917529027641081850), (2, 6917529027641081850)]
+#guard (prog.yShape.map Tab.toList).toOption == some [(0, 9223372036854775800), (1, 6917529027641081850), (2, 6917529027641081850)]
+#guard (prog.zMss.map Tab.toList).toOption == some [(0, 7378697629483820640), (1, 6917529027641081850)]
+#guard (prog.zScan.map Tab.toList).toOption == some [(0, 7378697629483820640), (1, 6917529027641081850)]
+#guard (prog.zFused.map Tab.toList).toOption == some [(0, 7378697629483820640), (1, 6917529027641081850)]
+#guard (prog.zGreedy.map Tab.toList).toOption == some [(0, 7378697629483820640), (1, 6917529027641081850)]
+
+/-- the lists every segment of which has a sum: `plus` overflows Int64 on none of them (`∀` along `segment°`) -/
+def safe : Obj.long.L ⟶ Obj.long.L := all segment° (dom sum)
 
 end Rel.Programs.Mss
