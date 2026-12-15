@@ -1,6 +1,7 @@
 module
 
 public import Rel.Core.Relator
+public import Rel.Core.Allegory
 public import Rel.Core.StepAttr
 public meta import Lean.Elab.Tactic.BuiltinTactic
 
