@@ -85,16 +85,6 @@ theorem rdiv_inter (R R' : Rel α γ) (S : Rel β γ) : rdiv (R ⊓ R') S = rdiv
 /-- `R \ S` preserves meets in `S`. -/
 theorem ldiv_inter (R : Rel α β) (S S' : Rel α γ) : ldiv R (S ⊓ S') = ldiv R S ⊓ ldiv R S' := (galois_ldiv R).u_inf
 
-/-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁`. -/
-theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X (S₁ ≫ S₂) = rdiv (rdiv X S₂) S₁ := by
-  exact (galois_rdiv (α := α) (S₁ ≫ S₂)).u_unique ((galois_rdiv S₁).compose (galois_rdiv S₂))
-    fun _ => Relation.comp_assoc.symm
-
-/-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)`. -/
-theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (S₁ ≫ S₂) X = ldiv S₂ (ldiv S₁ X) := by
-  exact (galois_ldiv (γ := δ) (S₁ ≫ S₂)).u_unique ((galois_ldiv S₂).compose (galois_ldiv S₁))
-    fun _ => Relation.comp_assoc
-
 /-- `R / S` turns joins in `S` into meets. -/
 theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : rdiv X (S ⊔ S') = rdiv X S ⊓ rdiv X S' :=
   (galois_div_anti X).l_sup

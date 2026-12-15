@@ -111,6 +111,27 @@ theorem dom_comp_dom (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) = dom (R �
 
 end Allegory
 
+namespace DivisionAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [DivisionAllegory C] {V X Y Z : C}
+
+/-- Right adjoints compose: `R / (S₁ S₂) = (R / S₂) / S₁`. -/
+theorem rdiv_comp (R : V ⟶ Z) (S₁ : X ⟶ Y) (S₂ : Y ⟶ Z) : rdiv R (S₁ ≫ S₂) = rdiv (rdiv R S₂) S₁ :=
+  eq_of_forall_le_iff fun T => calc
+    T ≤ rdiv R (S₁ ≫ S₂) ↔ T ≫ S₁ ≫ S₂ ≤ R := (galois_rdiv _ _ _).symm
+    _ ↔ (T ≫ S₁) ≫ S₂ ≤ R := by rw [Category.assoc]
+    _ ↔ T ≫ S₁ ≤ rdiv R S₂ := galois_rdiv _ _ _
+    _ ↔ T ≤ rdiv (rdiv R S₂) S₁ := galois_rdiv _ _ _
+
+/-- `(S₁ S₂) \ R = S₂ \ (S₁ \ R)`. -/
+theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : ldiv (S₁ ≫ S₂) R = ldiv S₂ (ldiv S₁ R) :=
+  eq_of_forall_le_iff fun T => calc
+    T ≤ ldiv (S₁ ≫ S₂) R ↔ (S₁ ≫ S₂) ≫ T ≤ R := (galois_ldiv _ _ _).symm
+    _ ↔ S₁ ≫ S₂ ≫ T ≤ R := by rw [Category.assoc]
+    _ ↔ S₂ ≫ T ≤ ldiv S₁ R := galois_ldiv _ _ _
+    _ ↔ T ≤ ldiv S₂ (ldiv S₁ R) := galois_ldiv _ _ _
+
+end DivisionAllegory
+
 /-! ### `Core.Rel` is a division and power allegory: the fields, proved pointwise -/
 
 instance : Allegory RelObj.{u} where
@@ -153,7 +174,7 @@ instance : PowerAllegory RelObj.{u} where
 set_option linter.dupNamespace false
 
 namespace Rel
-variable {α β γ : Type u}
+variable {α β γ δ : Type u}
 open scoped Rel.Core.Rel
 
 -- notation, not a def: each law then states the body `Rel.Prog.dom` unfolds to, so it applies to `dom R` as it stands
@@ -174,6 +195,14 @@ theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = �
 /-- An `R` above `𝟙` is entire: `𝟙 ⊑ R ⟹ 𝓓 R = 𝟙` -/
 theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 α :=
   Allegory.dom_eq_id_of_id_le (C := RelObj) (X := .of α) h
+
+/-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁` -/
+theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X (S₁ ≫ S₂) = rdiv (rdiv X S₂) S₁ :=
+  DivisionAllegory.rdiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) X S₁ S₂
+
+/-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)` -/
+theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (S₁ ≫ S₂) X = ldiv S₂ (ldiv S₁ X) :=
+  DivisionAllegory.ldiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) S₁ S₂ X
 
 end Rel
 end Rel.Core
