@@ -2,7 +2,7 @@ import Rel.Core.Step
 import Rel.Programs.Prelude
 import Rel.Lang.Laws.AopA2_6
 import Rel.Lang.Laws.AopA6_TreeTip
-import Rel.Programs.Aop.A5_3
+import Rel.Lang.Laws.AopA5_3
 
 /-! # Tree/tip datatype of B&dM §6 (`AOP/A6_TreeTip.lean`), in Rel
 
@@ -15,11 +15,15 @@ namespace Rel.Programs
 
 open scoped Rel.Core.Rel
 
-open Rel.Programs.prelude Rel.Programs.aopA5_3 in
+open Rel.Programs.prelude in
 rel_program aopA6_TreeTip where
     obj N = 0…20
     obj G(X) = N + (X×X)
     obj T = μ(G)
+    -- the sum laws binFold cites (Freyd.Alg.junc_comp, u₁_junc, u₂_junc, 05-datatypes.typ:159,166)
+    theorem juncComp(R : A ⟶ C, S : B ⟶ C, Z : C ⟶ D) : [R, S] Z = [R Z, S Z] by Rel.Lang.Tm.junc_comp_den
+    theorem u1Junc(R : A ⟶ C, S : B ⟶ C) : inl [R, S] = R by Rel.Lang.Tm.u1_junc_den
+    theorem u2Junc(R : A ⟶ C, S : B ⟶ C) : inr [R, S] = S by Rel.Lang.Tm.u2_junc_den
     tip : N ⟶ T ≜ inl α(G(T), T)
     bin : T×T ⟶ T ≜ inr α(G(T), T)
     fold(h : G(N) ⟶ N) : T ⟶ N ≜ ⦇h⦈
