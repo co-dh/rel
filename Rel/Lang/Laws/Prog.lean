@@ -216,6 +216,11 @@ theorem lamBoundEntire {R : A ⟶ B} (hb : ∀ a, ∃ l : List B.El, ∀ b, R a 
   obtain ⟨s, hs', -⟩ := hp
   exact ⟨s, ⟨ys, hy, hs'⟩, ⟨ys, hy, hs'⟩⟩
 
+/-- `dom(Λ(R)) = 𝟙` for every `R` into `Obj.long`: all of `Int64` lies in one list. -/
+@[rel law] theorem lamLongEntire (R : A ⟶ Obj.long) : dom (Λ R) = 𝟙 :=
+  lamBoundEntire fun _ => ⟨(List.range (2 ^ 64)).map fun n => (UInt64.ofNat n).toInt64, fun b _ => List.mem_map.2
+    ⟨b.toUInt64.toNat, List.mem_range.2 (UInt64.toNat_lt_size _), by simp⟩⟩
+
 /-- `dom(Λ(R)) = 𝟙` bounds the `R`-images of each point by the array of its set. -/
 theorem lamDomBound {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ l : List B.El, ∀ b, R a b → b ∈ l := by
   obtain ⟨ys, hy⟩ := lamDen_total h a
@@ -354,6 +359,37 @@ theorem powerMap_iff (S : A ⟶ B) (xs : A.P.El) (ys : B.P.El) : powerRelator.ma
       · exact Or.inl hby'
     · exact hymax c hcx
 
+/-- The pointwise core of Freyd.Alg.powerRel_est_eq_bigUnion (07-optimisation.typ:39): the `R`-greatest of the
+    `R`-greatest members of each `S`-image's `P`-set is the `R`-greatest of their union, where every set has one. -/
+@[rel law] theorem estComp (S : C ⟶ B) (P : B ⟶ A) (R : A ⟶ A) (htr : R ≫ R ≤ R) (hX : dom (P ⊓ P° \ R°) = 𝟙) :
+    (S ≫ (P ⊓ P° \ R°)) ⊓ (S ≫ (P ⊓ P° \ R°))° \ R° = (S ≫ P) ⊓ (S ≫ P)° \ R° := by
+  have ent : ∀ b, ∃ x, (P ⊓ P° \ R°) b x := fun b => by
+    have h : dom (P ⊓ P° \ R°) b b := by rw [hX]
+    obtain ⟨-, x, hx, -⟩ := h
+    exact ⟨x, hx⟩
+  ext c a
+  constructor
+  · rintro ⟨⟨b, hSb, hPb, -⟩, hall⟩
+    refine ⟨⟨b, hSb, hPb⟩, fun z ⟨b', hSb', hPz⟩ => ?_⟩
+    obtain ⟨x, hPx, hxm⟩ := ent b'
+    exact htr _ _ ⟨x, hall x ⟨b', hSb', hPx, hxm⟩, hxm z hPz⟩
+  · rintro ⟨⟨b, hSb, hPb⟩, hall⟩
+    exact ⟨⟨b, hSb, hPb, fun z hPz => hall z ⟨b, hSb, hPz⟩⟩, fun x ⟨b', hSb', hPx, _⟩ => hall x ⟨b', hSb', hPx⟩⟩
+
+/-- A set with a member (`dom P = 𝟙`) and an array (`dom(Λ(P)) = 𝟙`) has an `R`-greatest member when `R` is a
+    connected preorder. -/
+@[rel law] theorem maxEntire (P : B ⟶ A) (R : A ⟶ A) (hΛ : dom (Λ P) = 𝟙) (hP : dom P = 𝟙) (hr : 𝟙 ≤ R) (htr : R ≫ R ≤ R)
+    (ht : ⊤ ≤ R ⊔ R°) : dom (P ⊓ P° \ R°) = 𝟙 := by
+  refine Core.Rel.ext fun b b' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+  subst e
+  obtain ⟨ys, hy⟩ := lamDen_total hΛ b
+  have hm := ((Rel.Lang.lamDen_iff P b ys).1 hy).2
+  have hb : dom P b b := by rw [hP]
+  obtain ⟨-, a, ha, -⟩ := hb
+  obtain ⟨m, hmy, hmax⟩ := Rel.Lang.exists_max (fun x y => R x y) ys (List.ne_nil_of_mem ((hm a).2 ha))
+    (fun x _ => hr x x rfl) (fun x _ y _ => ht x y trivial) (fun x _ y _ z _ hxy hyz => htr x z ⟨y, hxy, hyz⟩)
+  have hx : (P ⊓ P° \ R°) b m := ⟨(hm m).1 hmy, fun z hz => hmax z ((hm z).2 hz)⟩
+  exact ⟨m, hx, hx⟩
 end
 
 /-- `foldP C` pointwise: `(m, p)` to `b` exactly where `C` takes `m` to `(p, b)`. -/

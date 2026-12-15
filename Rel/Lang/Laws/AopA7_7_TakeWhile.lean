@@ -167,4 +167,37 @@ commutes past. -/
   obtain ⟨-, hm⟩ := (Rel.Lang.lamDen_iff _ _ _).1 hy
   exact h ws zs ⟨⟨u, (hm ws).1 he.1, (hm zs).1 he'.1⟩, he.2 zs he'.1, he'.2 ws he.1⟩
 
+/-- The prelude's `suffix = cat° π₂` reads `v <:+ xs`. -/
+@[rel law] theorem suffix_iff (xs v : List A.El) : (suffix : A.L ⟶ A.L) xs v ↔ v <:+ xs := by
+  simp only [suffix, cat, Relation.Comp, flip]
+  constructor
+  · rintro ⟨⟨a, b⟩, h, hv⟩
+    rw [catRP_iff] at h
+    obtain rfl : v = b := by simpa [π₂, Core.Rel.graph] using hv
+    exact ⟨a, h.symm⟩
+  · rintro ⟨t, rfl⟩
+    exact ⟨(t, v), (catRP_iff _ _ _).2 rfl, rfl⟩
+
+/-- `Λ(suffix)` has a set at every list: the suffixes of `xs` are its `drop`s. -/
+@[rel law] theorem lamSuffixEntire : dom (Λ (suffix : A.L ⟶ A.L)) = 𝟙 :=
+  lamBoundEntire fun xs => ⟨(List.range (xs.length + 1)).map xs.drop, fun v h => by
+    obtain ⟨t, rfl⟩ := (suffix_iff _ _).1 h
+    exact List.mem_map.2 ⟨t.length, List.mem_range.2 (by simp; omega), List.drop_left⟩⟩
+
+/-- The sum of `[]` is `0`. -/
+@[rel law] theorem sumNil : (sum : Obj.long.L ⟶ Obj.long) [] 0 :=
+  (Lang.foldDen_iff _ _ _ _).2
+    ⟨[0], rfl, ⟨0, by simp only [ran]; exact ⟨rfl, (), rfl, rfl⟩⟩, fun t ht => absurd ht (Nat.not_lt_zero _), rfl⟩
+
+/-- `≥` on `Int64`, made reflexive, is transitive: `est(≥)`'s premise. -/
+@[rel law] theorem geqTrans : ((· ≥ ·) ⊔ 𝟙 : Obj.long ⟶ Obj.long) ≫ ((· ≥ ·) ⊔ 𝟙) ≤ (· ≥ ·) ⊔ 𝟙 := by
+  rintro a c ⟨b, h1 | rfl, h2 | rfl⟩
+  exacts [Or.inl (le_trans h2 h1), Or.inl h1, Or.inl h2, Or.inr rfl]
+
+/-- Every list has a greatest prefix sum: the sums form a set (`Int64` is finite) holding `0`, the sum of `[]`. -/
+@[rel law] theorem prefixSumMax : dom ((«prefix» ≫ sum) ⊓ («prefix» ≫ sum)° \ ((· ≥ ·) ⊔ 𝟙 : Obj.long ⟶ Obj.long)°) = 𝟙 :=
+  maxEntire _ _ (lamLongEntire _) (Core.Rel.ext fun xs xs' => ⟨fun h => h.1, fun e => ⟨e, by
+    subst e; exact ⟨0, ⟨[], (prefix_iff _ _).2 List.nil_prefix, sumNil⟩, [], (prefix_iff _ _).2 List.nil_prefix, sumNil⟩⟩⟩)
+    le_sup_right geqTrans fun a b _ => (le_total a b).elim (fun h => Or.inr (Or.inl h)) fun h => Or.inl (Or.inl h)
+
 end Rel.Prog

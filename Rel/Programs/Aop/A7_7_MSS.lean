@@ -11,8 +11,12 @@ rel_module
 Not ported:
 - mss_step_plus (07-optimisation.typ:737): `estMap` of A7_1.
 - cons_comp_sum (732): the `cons` half of `foldrUP` at `h = ⦇e, P⦈ʳ`, the fold's defining equation.
-- mss_shape (699), mss_greedy (833), mss_prefix_sum (756), mss_eq_scan (682), scan_pair_comm (840): proved by
-  Rel/Programs/Mss.lean (`mss.proof.*`, `mss.toScan`).
+- mss_shape (699): `Rel.Programs.Mss.mssShape`, its union step `estUnion` of A7_1.
+- mss_greedy (833), mss_eq_scan (682): not restated on Prog. They need `(𝟙 × ≥) ≫ plus ≤ plus ≫ ≥` (mss_mono's
+  premise), false for Prog's `plus`: it has no row where Int64 overflows, so on `[max, 1]` `mss` gives `max` while
+  `greedy` and `scan` fail with `plus: i64 overflow`.
+- mss_prefix_sum (756): its third step needs `sum` entire, false for the same partial `plus`; it feeds only mss_greedy.
+- scan_pair_comm (840): `k`'s recursion, used only by mss_eq_scan.
 - mss_mono_fork (794): its step (composition distributes over `⊔`) is inside `mssMono`. -/
 
 open Rel Rel.Prog Rel.Prelude

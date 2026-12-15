@@ -251,7 +251,7 @@ externs:
 # fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
 # trace is removed. GEN_PROGS lists a program after every generated module it imports.
 GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix \
-  Rel.Programs.Mss Rel.Programs.Party \
+  Rel.Programs.Party \
   Rel.Programs.Frame Rel.Programs.Edit
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
 GEN_EMIT  := /data/tmp/rel-emit/$(notdir $(CURDIR))
