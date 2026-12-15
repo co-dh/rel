@@ -328,6 +328,19 @@ theorem fold_fusion {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F
       _ = R.map (I.fold h) ≫ R.map T ≫ h' := by rw [Relation.comp_assoc, hT]
       _ = R.map (I.fold h ≫ T) ≫ h' := by rw [← Relation.comp_assoc, R.map_comp]
 
+/-- **Type functor fusion (2.14)** (B&dM p.51, companion (2.7c) p.13): `T(f) ⦇h⦈ = ⦇F(f,𝟙) h⦈` with `T(f) = ⦇F(f,𝟙) α'⦈`;
+    `n X = F(f,𝟙)` at the recursive position `X` is natural there (`F(S,𝟙) n = n G(S,𝟙)`, the bifunctor's interchange),
+    so fusion's side condition is cancellation at `J`, then that naturality. -/
+theorem fold_comp_fold_nat {G : Relator} {A' : Type} (J : InitialAlgebra G.toMonoRelator A')
+    (n : ∀ X : Type, _root_.Rel (R.F X) (G.F X)) (hn : ∀ {X Y : Type} (S : _root_.Rel X Y), R.map S ≫ n Y = n X ≫ G.map S)
+    (h : _root_.Rel (G.F B) B) : I.fold (n A' ≫ graph J.alpha) ≫ J.fold h = I.fold (n B ≫ h) :=
+  I.fold_fusion _ _ _ <|
+    calc (n A' ≫ graph J.alpha) ≫ J.fold h = n A' ≫ graph J.alpha ≫ J.fold h := Relation.comp_assoc ..
+      _ = n A' ≫ G.map (J.fold h) ≫ h := by rw [J.fold_cancel]
+      _ = (n A' ≫ G.map (J.fold h)) ≫ h := (Relation.comp_assoc ..).symm
+      _ = (R.map (J.fold h) ≫ n B) ≫ h := by rw [hn]
+      _ = R.map (J.fold h) ≫ n B ≫ h := Relation.comp_assoc ..
+
 open PowerAllegory in
 /-- **(5.12)** (B&dM p.121, cata-map-calc): `Λ⦇h⦈ = ⦇Λ(F(∋) h)⦈`, by the universal property: absorption turns the
     cancellation `α ⦇h⦈ = F(⦇h⦈) h` into `α Λ⦇h⦈ = F(Λ⦇h⦈) Λ(F(∋) h)`, `α` and `F(Λ⦇h⦈)` being maps. -/
