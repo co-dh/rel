@@ -18,10 +18,13 @@ namespace Rel.Programs.Aop
 
 variable {B C D : Obj}
 
-/-- Freyd.Alg.RelSet.Tex.tex_fusion_condition (10-greedy.typ:44): `[e, ⟨π₁,π₂R⟩ S] ⊑ [e', S'] R`. -/
+/-- companion §10.4 (10.4b) (p.150), the fusion condition of `⦇[arb,step]⦈ ⊑ val inrange°` at
+    `F(X) = 𝟙 + D × X`, `R = inrange°`: `F(R) [e, S] ⊑ [e', S'] R`. -/
 theorem texFusionCondition (e : Obj.one ⟶ B) (S : D × B ⟶ B) (e' : Obj.one ⟶ C) (S' : D × C ⟶ C) (R : C ⟶ B)
-    (h1 : e ≤ e' ≫ R) (h2 : ⟨π₁, π₂ ≫ R⟩ ≫ S ≤ S' ≫ R) : junc e (⟨π₁, π₂ ≫ R⟩ ≫ S) ≤ junc e' S' ≫ R :=
-  calc junc e (⟨π₁, π₂ ≫ R⟩ ≫ S) ≤ junc (e' ≫ R) (S' ≫ R) := Core.Rel.junc_mono h1 h2
-    _ = junc e' S' ≫ R := by rel_step [junc] (Core.Rel.junc_comp e' S' R)
+    (h1 : e' ≫ R = e) (h2 : (𝟙 × R) ≫ S ≤ S' ≫ R) : [inl, (𝟙 × R) ≫ inr] ≫ [e, S] ≤ [e', S'] ≫ R :=
+  calc [inl, (𝟙 × R) ≫ inr] ≫ [e, S] = [e, (𝟙 × R) ≫ S] := by rel_step [] (Core.Rel.sumMap_junc 𝟙 (𝟙 × R) e S)
+    _ ≤ [e, S' ≫ R] := by rel_step [] (Core.Rel.junc_mono (le_refl e) h2)
+    _ = [e' ≫ R, S' ≫ R] := by rel_step [] h1.symm
+    _ = [e', S'] ≫ R := by rel_step [] (Core.Rel.junc_comp e' S' R)
 
 end Rel.Programs.Aop

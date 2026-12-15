@@ -1463,6 +1463,9 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
 
 @[inherit_doc sumRelator] scoped[Rel.Prelude] infixr:30 " ⊕ " => Rel.Prog.sumRelator.map
 
+-- the sum relator slides into a case analysis: `[R inl, S inr] [T, U] = [R T, S U]`
+attribute [rel law] Core.Rel.sumMap_junc
+
 /-- `[inl, S inr] = 𝟙 + S`: `Core.Rel.junc_inl_inr_eq_liftRel` at a left side already read as `𝟙` (`𝟙 inl` is `inl`). -/
 @[rel law] theorem junc_inl_eq_liftRel {α β δ : Type} (S : _root_.Rel β δ) :
     Core.Rel.junc (Core.Rel.inl : _root_.Rel α (α ⊕ δ)) (S ≫ Core.Rel.inr) = Sum.LiftRel Eq S := by
