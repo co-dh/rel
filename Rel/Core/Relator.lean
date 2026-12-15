@@ -144,7 +144,7 @@ theorem recip_conj_le_of_pres {O : Type u} {El : O → Type} (F : Relator El) {�
     _ ≤ R° ≫ @Eq (El β) := Rel.comp_mono le_rfl hs
     _ = R° := Relation.comp_eq
 
-/-- **dp-thin-cd** (companion 09-dynamic, p.222): `F(cost°) h ≤ k cost°` for a map `cost` with `h cost = F(cost) k`
+/-- **dp-cost** step (companion 09-dynamic, B&dM p.222): `F(cost°) h ≤ k cost°` for a map `cost` with `h cost = F(cost) k`
     (freyd `recip_lax_hom`): `cost` entire, the homomorphism, then `F(cost)` simple. -/
 theorem recip_lax_hom {O : Type u} {El : O → Type} (F : Relator El) {α γ : O} {h : Rel (El (F.F α)) (El α)}
     {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)} (hE : @Eq (El α) ≤ cost ≫ cost°)
@@ -157,8 +157,8 @@ theorem recip_lax_hom {O : Type u} {El : O → Type} (F : Relator El) {α γ : O
     _ ≤ @Eq (El (F.F γ)) ≫ k ≫ cost° := Rel.comp_mono (F.map_simple hS) le_rfl
     _ = k ≫ cost° := Relation.eq_comp
 
-/-- **dp-conditions**, **mle-step**, **Proposition 9.2** (companion 09-dynamic, B&dM p.222): a map `cost` with
-    `h cost = F(cost) k` and `k` monotonic on `S` make `h` monotonic on `cost S cost°`: `F` keeps composition,
+/-- **dp-cost**, **Proposition 9.2** (companion 09-dynamic, B&dM p.222; instance table **dp-conditions**): a
+    map `cost` with `h cost = F(cost) k` and `k` monotonic on `S` make `h` monotonic on `cost S cost°`: `F` keeps composition,
     `recip_lax_hom`, `k` monotonic, the homomorphism read back. -/
 theorem pres_of_cost {O : Type u} {El : O → Type} (F : Relator El) {α γ : O} {h : Rel (El (F.F α)) (El α)}
     {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)} {S : Rel (El γ) (El γ)} (hE : @Eq (El α) ≤ cost ≫ cost°)
