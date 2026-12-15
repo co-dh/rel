@@ -22,7 +22,7 @@ attribute [rel law] LT.lt LE.le GT.gt GE.ge HImp.himp
 -- the Heyting algebra of relations: `R ⇨ ·` is right adjoint to `R ⊓ ·`, so it keeps meets and curries
 attribute [rel law] himp_inf_distrib himp_himp
 attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
-  Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear
+  Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear Core.Rel.compKstarLe Core.Rel.compKstarEqMu
 -- division by a composite, and the adjunctions of a map `f` (Freyd §2.31, table 0.1a): `· f ⊣ · f°`, `f° · ⊣ f ·`
 attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_map_comp
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
@@ -1425,28 +1425,9 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
     _ ≤ e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' := by rel_step [] ((Core.Rel.galois_ldiv ⦇e, S⦈°).l_u_le X)
     _ ≤ X := h
 
-open scoped Computability in
-/-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : Rel β α`: the least-fixed-point law of `R∗`; pointwise, as Mathlib's
-    `mul_kstar_le_self` needs `S` an endo-relation. -/
-@[rel law] theorem compKstarLe {α β : Type} {R : _root_.Rel α α} {S : _root_.Rel β α} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
-  fun w _ ⟨_, s, r⟩ => r (fun a b => ∀ w, S w a → S w b)
-    (fun a _ hab w sw => hab.elim (· ▸ sw) fun ⟨d, rd, hd⟩ => hd w (h w d ⟨a, sw, rd⟩)) w s
-
 /-- `𝟙 ≤ R` gives `S ≤ R S`: `𝟙 ≤ R` whiskered by `S`. -/
 @[rel law] theorem leIdComp {D : Obj} {R : A ⟶ A} (h : 𝟙 ≤ R) (S : A ⟶ D) : S ≤ R ≫ S :=
   (Relation.eq_comp (r := S)).symm.le.trans (Core.Rel.comp_mono h le_rfl)
-
-open scoped Computability in
-/-- companion (6.7.1c) `comp-star-calc` / `closure-comp` (p.160), Freyd.Alg.comp_star_eq_mu: `S R∗ = (μX : S ∪ X R)` at
-    any `S : Rel β α`: `R∗` read with `R` on the right; `≤` by `compKstarLe` at the
-    fixed point, `≥` as `S R∗` is a prefixed point. -/
-@[rel law] theorem compKstarEqMu {α β : Type} (R : _root_.Rel α α) (S : _root_.Rel β α) : S ≫ R∗ = Core.Rel.mu fun X => S ⊔ X ≫ R :=
-  have hm : Monotone fun X : _root_.Rel β α => S ⊔ X ≫ R := fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono h le_rfl)
-  have hp : S ⊔ (Core.Rel.mu fun X => S ⊔ X ≫ R) ≫ R ≤ Core.Rel.mu fun X => S ⊔ X ≫ R := Core.Rel.mu_prefixed hm
-  le_antisymm
-    ((Core.Rel.comp_mono (le_sup_left.trans hp) le_rfl).trans (compKstarLe (le_sup_right.trans hp)))
-    (Core.Rel.mu_le (sup_le ((Relation.comp_eq (r := S)).symm.le.trans (Core.Rel.comp_mono le_rfl one_le_kstar))
-      (Relation.comp_assoc.le.trans (Core.Rel.comp_mono le_rfl kstar_mul_le_kstar))))
 
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 /-! ### The list rows under `L`: `cat`, `τ` and `at(i)` move positions only, so they commute with `L S` -/
