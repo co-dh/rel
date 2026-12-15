@@ -73,7 +73,7 @@ def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String �
   -- a set is stored as its ascending array: the columns of `arr b`
   | _, .set b, _, ⟨_, lo, hi, f⟩, p =>
     [(p ++ ".lo", .inr ⟨_, _, _, lo⟩), (p ++ ".hi", .inr ⟨_, _, _, hi⟩)] ++ cols b f (p ++ ".e")
-  | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, p =>
+  | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, p | _, .vec _ b, _, ⟨_, lo, hi, f⟩, p =>
     [(p ++ ".lo", .inr ⟨_, _, _, lo⟩), (p ++ ".hi", .inr ⟨_, _, _, hi⟩)] ++ cols b f (p ++ ".e")
 
 /-- The columns of the side `x` (`cols` under the prefix `p`) to `file dir <path>` as they are, whatever the cells: an
@@ -231,6 +231,11 @@ def checkNonEmpty (dir p : String) {o : Bool} {n : USize} (own : Arr .u1 n) (lo 
   failAt (file dir (p ++ ".lo")) (cellsNonEmptyK lo hi own) (fun _ => cellsEmpty lo hi own)
     fun i => s!"{file dir (p ++ ".lo")}: row {i} is an empty list cell [{ColB.text lo i}, {ColB.text hi i})"
 
+/-- Check that every owned `k`-tuple cell holds `k` payload rows (`cellsLenK`). -/
+def checkLen (dir p : String) (k : Nat) {o : Bool} {n : USize} (own : Arr .u1 n) (lo hi : ColB o .i64 n) : IO Unit :=
+  failAt (file dir (p ++ ".lo")) (cellsLenK lo hi own k) (fun _ => cellsLenBad lo hi own k)
+    fun i => s!"{file dir (p ++ ".lo")}: row {i} is the cell [{ColB.text lo i}, {ColB.text hi i}) of a tuple of {k} elements"
+
 mutual
 /-- Every summand of the dense sum (or of one inside a summand) in `x`, over the rows `own` owns, holds the filler off
     the rows it owns (`leafFill`; `ValsB.WFOn`'s `OwnedOn` clauses), the tag `false` off `own`, and a summand owns the
@@ -240,6 +245,7 @@ def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String
   | _, .prod _ _, _, p, own, x => do fillBad dir (p ++ ".1") own x.1; fillBad dir (p ++ ".2") own x.2
   | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
   | _, .set b, _, p, own, ⟨_, lo, hi, e⟩ => do cellsFill dir p own lo hi; checkSet dir p b own lo hi e
+  | _, .vec k _, _, p, own, ⟨_, lo, hi, _⟩ => do cellsFill dir p own lo hi; checkLen dir p k own lo hi
   | _, .nonEmpty _, _, p, own, ⟨_, lo, hi, _⟩ => do cellsFill dir p own lo hi; checkNonEmpty dir p own lo hi
   | _, .one, _, _, _, _ => pure ()
   | _, .fix F, _, p, own, ⟨_, lo, hi, d, f⟩ => do
@@ -322,6 +328,13 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     checkCells dir p (file dir (p ++ ".e")) m lo hi
     -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
     unless o do checkSet dir p b (← IO.ofExcept (tagCol n true)) lo hi e
+    return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
+  | o, .vec k b, dir, p => do
+    let ⟨n, lo, hi⟩ ← readCells o dir p
+    let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
+    checkCells dir p (file dir (p ++ ".e")) m lo hi
+    -- a summand's cells are checked over the rows it owns, from the outermost sum (`fillBad`)
+    unless o do checkLen dir p k (← IO.ofExcept (tagCol n true)) lo hi
     return (file dir (p ++ ".lo"), ⟨n, m, lo, hi, e⟩)
   | o, .nonEmpty b, dir, p => do
     let ⟨n, lo, hi⟩ ← readCells o dir p
@@ -536,7 +549,7 @@ def stored : Obj → Obj
   | .prod a b => .prod (stored a) (stored b)
   | .arr b => .arr (stored b)
   | .set b => .set (stored b)
-  | .nonEmpty b => .arr (stored b)
+  | .nonEmpty b | .vec _ b => .arr (stored b)
   | .sum a b => match Obj.band a b with
     | some t => .atom t
     | none => .sum (stored a) (stored b)
@@ -627,7 +640,7 @@ def symIn : Obj → Bool
   | .atom t => decide (t = .sym)
   | .prod a b | .sum a b => symIn a || symIn b
   | .arr a => symIn a
-  | .set a | .nonEmpty a => symIn a
+  | .set a | .nonEmpty a | .vec _ a => symIn a
   | .one => false
   | .fix F => Lang.PF.symIn F
 /-- `symIn` of the constants of `F`: the shape rows hold a symbol where a constant's side does. -/
@@ -762,7 +775,7 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List Part →
     let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
     pure ⟨n, ⟨k, lo, hi, f⟩, es⟩
-  | o, .nonEmpty b, es => do
+  | o, .nonEmpty b, es | o, .vec _ b, es => do
     let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
     pure ⟨n, ⟨k, lo, hi, f⟩, es⟩

@@ -109,6 +109,10 @@ def setV (o : Bool) (B : Obj) (n m : USize) (lo hi : ColB o .i64 n × Bool) (p :
 def nonEmptyV (o : Bool) (B : Obj) (n m : USize) (lo hi : ColB o .i64 n × Bool) (p : Vals B m × Bool) :
     ValsB o (.nonEmpty B) n × Bool :=
   (⟨m, lo.1, hi.1, p.1⟩, lo.2 && hi.2 && p.2)
+/-- Rebuild an `n`-tuple column from its bounds and payload. -/
+def vecV (o : Bool) (k : Nat) (B : Obj) (n m : USize) (lo hi : ColB o .i64 n × Bool) (p : Vals B m × Bool) :
+    ValsB o (.vec k B) n × Bool :=
+  (⟨m, lo.1, hi.1, p.1⟩, lo.2 && hi.2 && p.2)
 def sumV (o : Bool) (A B : Obj) (h : Obj.band A B = none) (n : USize) (tag : Arr .u1 n × Bool)
     (x : ValsB true A n × Bool) (y : ValsB true B n × Bool) : ValsB o (.sum A B) n × Bool :=
   (ValsB.ofGen h tag.1 x.1 y.1, tag.2 && x.2 && y.2)

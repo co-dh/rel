@@ -54,7 +54,7 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
   -- with `big`, `i64` max where a bound is a value and null where it is null, which keeps the nulls
   | true, .arr _, n, ⟨m, lo, hi, f⟩
   | true, .set _, n, ⟨m, lo, hi, f⟩
-  | true, .nonEmpty _, n, ⟨m, lo, hi, f⟩ => do
+  | true, .nonEmpty _, n, ⟨m, lo, hi, f⟩ | true, .vec _ _, n, ⟨m, lo, hi, f⟩ => do
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"pack: {n} cells over {m} elements past 2^63"
     let z ← colConst n 0
     let s ← colMap .max n lo.enc z
@@ -67,7 +67,7 @@ def ValsB.pack (k : Nat) : {o : Bool} → {A : Obj} → {n : USize} → ValsB o 
     else pure ⟨m, lo, hi, ← ValsB.pack k f⟩
   | false, .arr _, n, ⟨m, lo, hi, f⟩
   | false, .set _, n, ⟨m, lo, hi, f⟩
-  | false, .nonEmpty _, n, ⟨m, lo, hi, f⟩ => do
+  | false, .nonEmpty _, n, ⟨m, lo, hi, f⟩ | false, .vec _ _, n, ⟨m, lo, hi, f⟩ => do
     -- the bounds, widths, their prefix sums and the positions `lo + u` are read signed: each below `n * m + n + m`
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"pack: {n} cells over {m} elements past 2^63"
     let w ← colMap .sub n hi.enc lo.enc
@@ -133,6 +133,17 @@ def cellsEmpty {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) : 
 def cellsNonEmptyK {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) : Except String Unit := do
   (← cellsEmpty lo hi P).noneK "nonEmpty: an owned cell is empty"
 
+/-- `1` at the rows of `P` whose cell `[lo, hi)` does not hold `k` rows: `hi - lo ≠ k` read as `e < P` on bits. -/
+def cellsLenBad {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) (k : Nat) : Except String (Arr .u1 n) :=
+  if 2 ^ 63 ≤ k then throw s!"vec {k}: a tuple of {k} elements past 2^63" else do
+  let w ← colMap .sub n (← ColB.bound 0 hi).enc (← ColB.bound 0 lo).enc
+  let e ← colArr .eq n w (← colConst n k.toUInt64) .u1
+  colArr .lt n e.enc P.enc .u1
+
+/-- The `vec k` clause through the kernels (`cellsLenK_ok`), `P` a boolean column: no row of `cellsLenBad`. -/
+def cellsLenK {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) (k : Nat) : Except String Unit := do
+  (← cellsLenBad lo hi P k).noneK s!"vec {k}: an owned cell does not hold {k} rows"
+
 mutual
 /-- `ValsB.cellsOkOn` through the kernels (`ValsB.cellsOkOnK_ok`), `P` a boolean column: each clause's kernel check, a
 payload checked on the all-`1` mask (`tagCol`). The tree clauses walk the rows, so `P` is read whole once
@@ -154,6 +165,8 @@ def ValsB.cellsOkOnK : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n 
     cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK lo hi f P
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P => do
     cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsNonEmptyK lo hi P
+  | _, .vec k _, _, ⟨m, lo, hi, f⟩, P => do
+    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsLenK lo hi P k
   | _, .sum a b, _, s, P => sumCellsOkK (fun x P => ValsB.cellsOkOnK (o := true) (A := a) x P)
       (fun y P => ValsB.cellsOkOnK (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.cellsOkOnK` of the columns of `F`'s shape rows. -/

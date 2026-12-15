@@ -403,7 +403,7 @@ theorem ValsB.gather_row {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {
     obtain rfl : i1 = i2 := Fin.ext (e1.symm.trans e2)
     exact ⟨i1, e1, by simp only [ValsB.row, r1, r2]⟩
   | _, .arr _, _, ⟨c, lo, hi, f⟩, _, h, j | _, .set _, _, ⟨c, lo, hi, f⟩, _, h, j
-  | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩, _, h, j => by
+  | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩, _, h, j | _, .vec _ _, _, ⟨c, lo, hi, f⟩, _, h, j => by
     simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i lo' h1
@@ -497,6 +497,10 @@ def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (F
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
       ∀ i, P i → (sliceRows lo hi i (ValsB.row f)).Pairwise b.lt
+  | _, .vec k _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+      (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+        (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
+      ∀ i, P i → (sliceRows lo hi i (ValsB.row f)).length = k
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
@@ -555,7 +559,7 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
       (and_congr (forall_congr' fun i => by rw [h i]) Iff.rfl))
   | _, .set _, _, ⟨m, lo, hi, f⟩, _, _, h
-  | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, _, _, h => by
+  | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, _, _, h | _, .vec _ _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
       (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl (forall_congr' fun i => by rw [h i]))))
@@ -613,7 +617,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     obtain rfl : i2 = i1 := Fin.ext (e2.symm.trans e1)
     rw [r1, r2]; exact hb _ hp
   | _, .set _, _, ⟨c, lo, hi, f⟩, y, h, P, hx
-  | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩, y, h, P, hx => by
+  | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩, y, h, P, hx | _, .vec _ _, _, ⟨c, lo, hi, f⟩, y, h, P, hx => by
     simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i L hL; split at h; · cases h
@@ -927,7 +931,7 @@ theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB 
     · exact ValsB.cols_wf _ h1 c hc
     · exact ValsB.cols_wf _ h2 c hc
   | _, .arr _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .set _, _, ⟨_, _, _, _⟩, _, h, c, hc
-  | _, .nonEmpty _, _, ⟨_, _, _, _⟩, _, h, c, hc => by
+  | _, .nonEmpty _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .vec _ _, _, ⟨_, _, _, _⟩, _, h, c, hc => by
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     cases h; rw [List.mem_singleton.1 hc]; exact ⟨.i64, trivial, fun h => by simp [hasNul] at h⟩
@@ -1481,6 +1485,9 @@ theorem ValsB.row_of_codes : {o : Bool} → {A : Obj} → {n : USize} → (x : V
   | _, .set b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
     congrArg b.setRd (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
+  | _, .vec k b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
+    congrArg (Obj.vecRd k b) (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+      (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
   | _, .nonEmpty b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
     congrArg b.nonEmptyRd (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
@@ -1693,7 +1700,8 @@ theorem ValsB.codes_of_unowned : {A : Obj} → {n : USize} → (x : ValsB true A
     exact cells_codes_unowned hw.1 i i' hp hp'
   | .fix _, n, ⟨c, lo, hi, _, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp'
   | .set _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp'
-  | .nonEmpty _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
+  | .nonEmpty _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp'
+  | .vec _ _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
     split at hes; · cases hes
     cases hes
@@ -1857,6 +1865,12 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     have e := congrArg Subtype.val (show b.setRd (sliceRows lo hi i (ValsB.row f)) =
       b.setRd (sliceRows lo hi i' (ValsB.row f)) from hr)
     simp only [Obj.setRd, Obj.setOf, dif_pos (hw.2.2.2.2 i hp), dif_pos (hw.2.2.2.2 i' hp')] at e
+    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+      (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
+  | _, .vec k b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
+    have e := congrArg Subtype.val (show Obj.vecRd k b (sliceRows lo hi i (ValsB.row f)) =
+      Obj.vecRd k b (sliceRows lo hi i' (ValsB.row f)) from hr)
+    simp only [Obj.vecRd, dif_pos (hw.2.2.2.2 i hp), dif_pos (hw.2.2.2.2 i' hp')] at e
     exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
   | _, .nonEmpty b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by

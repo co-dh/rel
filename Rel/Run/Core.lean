@@ -496,6 +496,8 @@ inductive Obj
   | set (b : Obj)
   /-- A non-empty list of `b`, stored in the columns of `arr b`. -/
   | nonEmpty (b : Obj)
+  /-- B&dM's `N`: an `n`-tuple of `b`, a list of length `n` stored in the columns of `arr b`. -/
+  | vec (n : Nat) (b : Obj)
 
 instance : Coe QAtomicType Obj := ⟨.atom⟩
 
@@ -699,6 +701,7 @@ def Obj.ElK : Obj → KT
   | .set b => ⟨{l : List b.ElK.1 // l.Pairwise (ordVia b.ElK b.ElK.1)},
       fun s => s.1.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
   | .nonEmpty b => ⟨{l : List b.ElK.1 // l ≠ []}, fun l => l.1.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
+  | .vec n b => ⟨{l : List b.ElK.1 // l.length = n}, fun l => l.1.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
 
 /-- The scaffold of `Lang.PF.Sh` with the shape key (`Lang.PF.shKey`). -/
 def Lang.PF.ShK : {b : Bool} → Lang.PF Obj b → (S : Type) × (S → Nat) × (S → List Nat)
@@ -724,6 +727,7 @@ mutual
   | .fix F => {l : List F.Sh.1 // TreeOK F.Sh.2 l}
   | .set b => {l : List b.El // l.Pairwise (ordVia b.ElK b.El)}
   | .nonEmpty b => {l : List b.El // l ≠ []}
+  | .vec n b => {l : List b.El // l.length = n}
 
 /-- The shape row type `El(F(1))` of `F` with its count of `X` places: one function, since the count's type names
     the row type. -/
@@ -766,6 +770,7 @@ def Obj.key : (A : Obj) → A.El → List Nat
   | .fix F, l => (l.1 : List F.Sh.1).foldr (fun s k => 1 :: F.shKey s ++ k) [0]
   | .set b, s => (s.1 : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
   | .nonEmpty b, l => (l.1 : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
+  | .vec _ b, l => (l.1 : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
 /-- The key of a shape row of `F`, as `Obj.key` of `F(1)`: a constant by its object's key, a sum's tag first (a band's
 null `inl` first), a product its components' keys side by side, `1` and `X` nothing. -/
 def Lang.PF.shKey : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1 → List Nat
@@ -804,6 +809,7 @@ theorem Obj.bridge : (A : Obj) → A.ElK = ⟨A.El, A.key⟩
   | .fix F => by rw [Obj.ElK, Lang.PF.shBridge F]; rfl
   | .set b => setK b.ElK b.El b.key (Obj.bridge b)
   | .nonEmpty b => by rw [Obj.ElK, Obj.bridge b]; rfl
+  | .vec _ b => by rw [Obj.ElK, Obj.bridge b]; rfl
 /-- `Obj.bridge` for shape rows. -/
 theorem Lang.PF.shBridge : {c : Bool} → (F : Lang.PF Obj c) → F.ShK = ⟨F.Sh.1, F.Sh.2, F.shKey⟩
   | _, .one => rfl
@@ -846,6 +852,7 @@ def Obj.dflt : (A : Obj) → A.El
   | .fix F => ⟨[(F.base rfl).1], by simp [TreeOK, treeNeed, (F.base rfl).2]⟩
   | .set b => b.setOf [] .nil
   | .nonEmpty b => ⟨[b.dflt], by simp⟩
+  | .vec n b => ⟨List.replicate n b.dflt, by simp⟩
 
 /-- A row of `F` with no `X` place (`F` has one: its index), the leaf of the default tree `Obj.dflt (fix F)`. -/
 def Lang.PF.base : {c : Bool} → (F : Lang.PF Obj c) → c = true → {s : F.Sh.1 // F.Sh.2 s = 0}
@@ -875,6 +882,10 @@ def Obj.treeOf (F : Lang.PF Obj true) (l : List F.Sh.1) : (Obj.fix F).El :=
 /-- Read a non-empty list cell, using its singleton default for an empty slice. -/
 def Obj.nonEmptyRd (b : Obj) (l : List b.El) : (Obj.nonEmpty b).El :=
   if h : l ≠ [] then ⟨l, h⟩ else Obj.dflt _
+
+/-- Read an `n`-tuple cell, using its default for a slice of another length. -/
+def Obj.vecRd (n : Nat) (b : Obj) (l : List b.El) : (Obj.vec n b).El :=
+  if h : l.length = n then ⟨l, h⟩ else Obj.dflt _
 
 /-- The objects `PF` is read over: the unit and the two constructors `F(A)` is built with. -/
 class Lang.PF.Ob (O : Type) where
@@ -963,7 +974,7 @@ mutual
   | .fix F, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × Arr .i64 m × Lang.PF.Cols false F m
   -- the columns of `arr b`: a set is stored as its ascending array
   | .set b, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × ValsB false b m
-  | .nonEmpty b, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × ValsB false b m
+  | .nonEmpty b, n | .vec _ b, n => (m : USize) × ColB o .i64 n × ColB o .i64 n × ValsB false b m
 
 /-- The columns of `m` shape rows of `F` (`Lang.PF.Sh`): `X` and `1` hold nothing, a constant its object's side, a sum
     its band or its tag and two summands, a product both. `b` is the index of `F`, so a sum reads `F.app .one`'s band. -/
@@ -1067,6 +1078,7 @@ noncomputable def ValsB.row : {o : Bool} → {A : Obj} → {n : USize} → ValsB
   | _, .fix F, _, ⟨_, lo, hi, _, f⟩, i => Obj.treeOf F (sliceRows lo hi i (Lang.PF.row f))
   | _, .set b, _, ⟨_, lo, hi, f⟩, i => Obj.setRd b (sliceRows lo hi i (ValsB.row f))
   | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩, i => Obj.nonEmptyRd b (sliceRows lo hi i (ValsB.row f))
+  | _, .vec k b, _, ⟨_, lo, hi, f⟩, i => Obj.vecRd k b (sliceRows lo hi i (ValsB.row f))
 /-- The shape row `i` of the columns `x` of `F`, as `ValsB.row` reads a `fix F` payload. -/
 noncomputable def Lang.PF.row : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Fin n.toNat → F.Sh.1
   | _, _, .one, _, _, _ => ()
@@ -1136,6 +1148,7 @@ def ValsB.rowsImpl : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n �
   | _, .fix F, _, ⟨_, lo, hi, _, f⟩ => (sliceRowsImpl (Lang.PF.rowsImpl f) lo hi).map (Obj.treeOf F)
   | _, .set b, _, ⟨_, lo, hi, f⟩ => (sliceRowsImpl (ValsB.rowsImpl f) lo hi).map b.setRd
   | _, .nonEmpty b, _, ⟨_, lo, hi, f⟩ => (sliceRowsImpl (ValsB.rowsImpl f) lo hi).map b.nonEmptyRd
+  | _, .vec k b, _, ⟨_, lo, hi, f⟩ => (sliceRowsImpl (ValsB.rowsImpl f) lo hi).map (Obj.vecRd k b)
 def Lang.PF.rowsImpl : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n → Array F.Sh.1
   | _, _, .one, n, _ => Array.replicate n.toNat ()
   | _, _, .const _, _, x => ValsB.rowsImpl x
@@ -1254,7 +1267,7 @@ theorem ValsB.rowsImpl_eq : {o : Bool} → {A : Obj} → {n : USize} → (x : Va
     rw [ValsB.rowsImpl, Lang.PF.rowsImpl_eq f, sliceRowsImpl_eq]; ext i <;> simp [ValsB.row]
   | _, .set b, _, ⟨m, lo, hi, f⟩ => by
     rw [ValsB.rowsImpl, ValsB.rowsImpl_eq f, sliceRowsImpl_eq]; ext i <;> simp [ValsB.row]
-  | _, .nonEmpty b, _, ⟨m, lo, hi, f⟩ => by
+  | _, .nonEmpty b, _, ⟨m, lo, hi, f⟩ | _, .vec _ b, _, ⟨m, lo, hi, f⟩ => by
     rw [ValsB.rowsImpl, ValsB.rowsImpl_eq f, sliceRowsImpl_eq]; ext i <;> simp [ValsB.row]
 /-- `Lang.PF.rowsImpl` is `Array.ofFn Lang.PF.row`: `ValsB.rowsImpl_eq` for a `fix F` payload. -/
 theorem Lang.PF.rowsImpl_eq : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → (x : Lang.PF.Cols o F n) →

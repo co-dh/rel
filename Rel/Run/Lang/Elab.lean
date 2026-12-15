@@ -157,6 +157,8 @@ def oexpOf : Obj → OExp × List Rel.QAtomicType
   -- no surface syntax for `μ(F)` until FIXF-8 (`μ( )`), and no column until FIXF-7
   | .fix _ => (.name {} "μ", [])
   | .set a => let (x, s) := oexpOf a; (.app {} "P" [x], s)
+  -- no surface syntax for an `n`-tuple: displayed by B&dM's name `N`
+  | .vec _ a => let (x, s) := oexpOf a; (.app {} "N" [x], s)
   | .nonEmpty a => let (x, s) := oexpOf a; (.app {} "L⁺" [x], s)
 
 /-- The bits of the float of `w` bytes nearest `±m·10^e` (`s` false) or `±m·10^(-e)` (`s` true): `OfScientific`,
@@ -343,7 +345,7 @@ def _root_.Rel.Obj.atoms : Obj → List Rel.QAtomicType
   | .arr b => b.atoms
   | .one => []
   | .fix F => F.atoms
-  | .set b | .nonEmpty b => b.atoms
+  | .set b | .nonEmpty b | .vec _ b => b.atoms
 
 /-- The atoms of the constants of `F`. -/
 def PF.atoms : {b : Bool} → PF Obj b → List Rel.QAtomicType
@@ -376,6 +378,7 @@ mutual
   | .one => .one
   | .fix F => .fix (F.inst ph σ)
   | .set b => .set (b.inst ph σ)
+  | .vec n b => .vec n (b.inst ph σ)
   | .nonEmpty b => .nonEmpty (b.inst ph σ)
 
 /-- `F` with `Obj.inst` applied to the objects of its constants. -/

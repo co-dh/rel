@@ -16,6 +16,15 @@ namespace Rel
 @[rel law] abbrev Obj.L (A : Obj) : Obj := A.arr
 /-- The power object `P(A)`. -/
 @[rel law] abbrev Obj.P (A : Obj) : Obj := A.set
+/-- `A.L⁺`, the nonempty lists `Obj.nonEmpty A`: B&dM's `L⁺`, written postfix as the book does. -/
+notation:max x:max ".L⁺" => Obj.nonEmpty x
+/-- `a.L⁺` on an identifier: Lean's lexer reads `a.L` as one dotted identifier, so the notation above never sees it;
+    this one takes the identifier's last component off with the `Name` reader, and refuses any other `x⁺`. -/
+syntax:max ident noWs "⁺" : term
+macro_rules
+  | `($x:ident⁺) => match x.getId with
+    | .str p "L" => if p.isAnonymous then Lean.Macro.throwUnsupported else `(Obj.nonEmpty $(Lean.mkIdentFrom x p))
+    | _ => Lean.Macro.throwUnsupported
 
 namespace Prog
 open Rel.Lang
@@ -130,7 +139,7 @@ scoped infixr:35 " × " => prod
 scoped instance {α β : Type} : Singleton (α × β) (_root_.Rel α β) := ⟨lit⟩
 scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun p R => lit p ⊔ R⟩
 
-attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty
+attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Obj.vec
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
 -- the divisions `/` and `\` of a `.rel` body
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv

@@ -161,6 +161,7 @@ def _root_.Rel.Obj.flat : Obj → Bool
   | .arr _ => false
   | .set _ => false
   | .nonEmpty _ => false
+  | .vec _ _ => false
   | .one => true
   | .fix _ => false
 
