@@ -70,10 +70,8 @@ open scoped Rel.Core.Rel
   simp only [hg, Relation.comp_assoc] at h ⊢
   simp only [mapDen_eq_listRelator] at h; exact h
 
-/-- A coreflexive is its own converse: a printed `Q°` of a `range` meets the certificate's `Q`. -/
-@[rel_hom] theorem corefl_conv {α : Type} (P : α → Prop) : flip (Core.Rel.corefl P) = Core.Rel.corefl P := by
-  funext a b; apply propext
-  exact ⟨fun ⟨h, p⟩ => ⟨h.symm, h ▸ p⟩, fun ⟨h, p⟩ => ⟨h.symm, h ▸ p⟩⟩
+-- a coreflexive is its own converse: a printed `Q°` of a `range` meets the certificate's `Q`
+attribute [rel_hom] Core.Rel.corefl_recip
 
 /-- **The fused row `≤`/`<` given `U` is the prelude's text** `⟨dom U, ⊤ dom U⟩ ≫ le ≫ π₂` (`lt`) at an integer-stored
     atom: the rewrite `HomLit.ordRelPrelude` applies where a certificate chose the row and the printed text the prelude. -/

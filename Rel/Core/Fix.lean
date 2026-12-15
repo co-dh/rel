@@ -6,6 +6,7 @@ module
 
 public import Rel.Core.Rel
 public import Mathlib.Algebra.Order.Kleene
+public import Mathlib.Order.FixedPoints
 
 -- exposed: `mu`/`nu` are unfolded by `Gen.mu`, `Gen.nu` and the denotation proofs that import them
 @[expose] public section
@@ -25,27 +26,30 @@ def mu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∀ Y : Rel α �
 /-- `(νX : φX)`: the pairs in some postfixed point. -/
 def nu (φ : Rel α β → Rel α β) : Rel α β := fun a b => ∃ Y : Rel α β, Y ≤ φ Y ∧ Y a b
 
-theorem mu_le (h : φ Y ≤ Y) : mu φ ≤ Y := fun _ _ hx => hx Y h
+/-- The one pointwise bridge: `μ` is the meet of the prefixed points and `ν` the join of the postfixed points, so
+    Knaster–Tarski (Mathlib's `OrderHom.lfp`, `gfp`) gives their laws. -/
+theorem mu_eq_sInf : mu φ = sInf {Y | φ Y ≤ Y} := by
+  funext a b; simp [mu]
 
-theorem le_nu (h : Y ≤ φ Y) : Y ≤ nu φ := fun _ _ hy => ⟨Y, h, hy⟩
+theorem nu_eq_sSup : nu φ = sSup {Y | Y ≤ φ Y} := by
+  funext a b; simp [nu]
 
-theorem mu_prefixed (hφ : Monotone φ) : φ (mu φ) ≤ mu φ :=
-  fun a b hx _ hY => hY a b ((hφ (mu_le hY)) a b hx)
+theorem mu_le (h : φ Y ≤ Y) : mu φ ≤ Y := mu_eq_sInf.trans_le (sInf_le h)
 
-theorem mu_fix (hφ : Monotone φ) : φ (mu φ) = mu φ :=
-  _root_.le_antisymm (mu_prefixed hφ) (mu_le (hφ (mu_prefixed hφ)))
+theorem le_nu (h : Y ≤ φ Y) : Y ≤ nu φ := (le_sSup h).trans_eq nu_eq_sSup.symm
 
-theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := by
-  have h1 : nu φ ≤ φ (nu φ) :=
-    fun a b ⟨Y, hY, hy⟩ => (hφ (le_nu hY)) a b (hY a b hy)
-  exact _root_.le_antisymm (le_nu (hφ h1)) h1
+theorem mu_fix (hφ : Monotone φ) : φ (mu φ) = mu φ := mu_eq_sInf ▸ OrderHom.map_lfp ⟨φ, hφ⟩
 
-/-- `mu` is monotone in its body, pointwise: no monotonicity of either body is needed. -/
+theorem mu_prefixed (hφ : Monotone φ) : φ (mu φ) ≤ mu φ := (mu_fix hφ).le
+
+theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := nu_eq_sSup ▸ OrderHom.map_gfp ⟨φ, hφ⟩
+
+/-- `mu` is monotone in its body: no monotonicity of either body is needed. -/
 @[gcongr] theorem mu_mono (h : ∀ X, φ X ≤ ψ X) : mu φ ≤ mu ψ :=
-  fun _ _ hx Y hY => hx Y (_root_.le_trans (h Y) hY)
+  mu_eq_sInf.trans_le ((sInf_le_sInf fun Y hY => (h Y).trans hY).trans_eq mu_eq_sInf.symm)
 
 @[gcongr] theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
-  fun _ _ ⟨Y, hY, hy⟩ => ⟨Y, _root_.le_trans hY (h Y), hy⟩
+  nu_eq_sSup.trans_le ((sSup_le_sSup fun Y hY => le_trans (α := Rel α β) hY (h Y)).trans_eq nu_eq_sSup.symm)
 
 /-! ### The Kleene algebra of endo-relations: `+ = ∪`, `* = ≫` (diagram order), `0 = 𝟘`, `1 = 𝟙`,
 `R∗ = μX : 𝟙 ∪ R X`, so Mathlib's Kleene-algebra laws hold of the relations' star. -/
