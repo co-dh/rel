@@ -11,10 +11,11 @@ rel_module
 namespace Rel.Programs.knapsack
 open Rel Rel.Prog Rel.Prelude
 
-/-- values, weights and their totals are `Obj.long`, the object `sum` adds in; this is their universe -/
-def U : Obj.long ⟶ Obj.long := range 0 60
+/-- values, weights and their totals, which `sum` adds -/
+abbrev Num : Obj := Obj.long
+def Num.U : Num ⟶ Num := range 0 60
 /-- an item (value, weight) -/
-abbrev Item : Obj := Obj.long × Obj.long
+abbrev Item : Obj := Num × Num
 /-- the instances, each its own items -/
 abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 0 3
@@ -28,19 +29,19 @@ abbrev K.d : K.El := 3
 def X : K ⟶ Item.L := Λ ({(K.a, (6, 5)), (K.a, (5, 4)), (K.a, (4, 6)), (K.a, (3, 3)), (K.b, (7, 4)), (K.b, (2, 2)),
   (K.b, (9, 8)), (K.c, (1, 9)), (K.d, (5, 5)), (K.d, (5, 6)), (K.d, (5, 4))} : K ⟶ Item) ≫ elems
 /-- the capacity -/
-def w : Obj.long ⟶ Obj.long := {(10, 10)}
+def w : Num ⟶ Num := {(10, 10)}
 
 /-- value ≜ sum L(val): the total value of a packing -/
-def value : Item.L ⟶ Obj.long := L π₁ ≫ sum
+def value : Item.L ⟶ Num := L π₁ ≫ sum
 /-- weight ≜ sum L(wt): its total weight -/
-def weight : Item.L ⟶ Obj.long := L π₂ ≫ sum
+def weight : Item.L ⟶ Num := L π₂ ≫ sum
 /-- within(w): the packing weighs at most w -/
-def within : Item.L ⟶ Item.L := dom (weight ≫ leq U ≫ w°)
+def within : Item.L ⟶ Item.L := dom (weight ≫ leq Num.U ≫ w°)
 
 /-- knap-defn: R, more valuable -/
-def R : Item.L ⟶ Item.L := value ≫ (leq U)° ≫ value°
+def R : Item.L ⟶ Item.L := value ≫ (leq Num.U)° ≫ value°
 /-- knap-defn: Q(val,wt), more valuable and lighter -/
-def Q : Item.L ⟶ Item.L := R ⊓ weight ≫ leq U ≫ weight°
+def Q : Item.L ⟶ Item.L := R ⊓ weight ≫ leq Num.U ≫ weight°
 
 /-- The specification, the right side of companion (8.4.1a) (p.95; B&dM p.206): Λ(subseq within(w)) est(R). -/
 def s : K ⟶ Item.L := Λ (X ≫ subseq ≫ within) ≫ est R
@@ -72,9 +73,9 @@ def specSeq : K ⟶ Item.L := X ≫ subseq ≫ within
 /--
 warning: #rel_compile: no `Rel.Programs.knapsack.X.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Programs.knapsack.value.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+warning: #rel_compile: no `Rel.Programs.knapsack.value.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
 ---
-warning: #rel_compile: no `Rel.Programs.knapsack.weight.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+warning: #rel_compile: no `Rel.Programs.knapsack.weight.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
 ---
 warning: #rel_compile: no `Rel.Programs.knapsack.within.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Obj.prod, Rel.Lang.sumAt]
 ---
