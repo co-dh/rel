@@ -1267,8 +1267,7 @@ theorem topRan (e : Obj.one ⟶ B) : (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤) : Obj
     _ = ⊤ ≫ ran e :=
       congrArg ((⊤ : Obj.one ⟶ B) ≫ ·) (Core.Allegory.id_inf_corefl_top (C := Core.RelObj) (Y := .of B.El) (Q := ran e) inf_le_left)
     -- the unit's ⊤ is below 𝟙
-    _ = e := Core.Allegory.top_comp_ran (C := Core.RelObj) (U := .of Obj.one.El) (Y := .of B.El)
-        (fun u v _ => Subsingleton.elim u v) e
+    _ = e := Core.Allegory.top_comp_ran (C := Core.RelObj) (U := .of Obj.one.El) (Y := .of B.El) Core.Rel.unitObj e
 
 /-- `[nil, snoc]` is the initial algebra `α` of `Lang.listSnoc` (B&dM 6.1), so its laws (`fold_alpha`, Lambek's
     `α α° = 𝟙`) read on the Obj-level constructors. -/
@@ -1752,7 +1751,7 @@ variable {C D E : Obj}
 /-- `!` (`⊤` into the unit) is simple: the unit has one element, `!° ! ⊑ 𝟙`. -/
 @[rel law] theorem topOneSimple : (⊤ : A ⟶ Obj.one)° ≫ ⊤ ≤ 𝟙 :=
   -- `le_top`, then the bridge `⊤ ≤ 𝟙` on the one-element carrier
-  le_top.trans fun a b _ => by cases a; cases b; rfl
+  le_top.trans Core.Rel.unitObj.top_le_id
 
 /-- `π₂` is simple: a pair has one second component. -/
 @[rel law] theorem outrSimple : (π₂ : A × B ⟶ B)° ≫ π₂ ≤ 𝟙 := Core.Rel.isProduct.g_simple
@@ -1793,21 +1792,18 @@ variable {C D E : Obj}
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
     ⟨X, Y⟩ ≫ ⟨R, S⟩° = X ≫ R° ⊓ Y ≫ S° := by
-  unfold pair
-  refine Core.Rel.ext fun _ _ => Iff.intro ?_ ?_
-  · rintro ⟨p, ⟨hx, hy⟩, hr, hs⟩; exact ⟨⟨p.1, hx, hr⟩, ⟨p.2, hy, hs⟩⟩
-  · rintro ⟨⟨b, hx, hr⟩, ⟨c, hy, hs⟩⟩; exact ⟨(b, c), ⟨hx, hy⟩, hr, hs⟩
+  unfold pair; rw [Core.Rel.rpair_eq_pair, Core.Rel.rpair_eq_pair]
+  exact Core.Allegory.pair_recip_pair (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct X Y R S
 
 /-- Freyd.Alg.RelProd.recip_pair_pair_le: `⟨R, S⟩° ⟨U, V⟩ ⊑ ⟨π₁ R° U, π₂ S° V⟩`. -/
 @[rel law] theorem recipPairPairLe (R : C ⟶ A) (S : C ⟶ B) (U : C ⟶ D) (V : C ⟶ E) :
     ⟨R, S⟩° ≫ ⟨U, V⟩ ≤ ⟨π₁ ≫ (R° ≫ U), π₂ ≫ (S° ≫ V)⟩ := by
-  unfold pair π₁ π₂
-  rintro _ _ ⟨c, ⟨hr, hs⟩, hu, hv⟩; exact ⟨⟨_, rfl, c, hr, hu⟩, ⟨_, rfl, c, hs, hv⟩⟩
+  unfold pair; rw [Core.Rel.rpair_eq_pair, Core.Rel.rpair_eq_pair, Core.Rel.rpair_eq_pair]
+  exact Core.Allegory.recip_pair_pair_le (C := Core.RelObj) R S U V
 
 /-- Freyd.Alg.RelProd.comp_pair_le: `X ⟨R, S⟩ ⊑ ⟨X R, X S⟩`. -/
-@[rel law] theorem compPairLe (X : D ⟶ C) (R : C ⟶ A) (S : C ⟶ B) : X ≫ ⟨R, S⟩ ≤ ⟨X ≫ R, X ≫ S⟩ := by
-  unfold pair
-  rintro _ _ ⟨c, hx, hr, hs⟩; exact ⟨⟨c, hx, hr⟩, ⟨c, hx, hs⟩⟩
+@[rel law] theorem compPairLe (X : D ⟶ C) (R : C ⟶ A) (S : C ⟶ B) : X ≫ ⟨R, S⟩ ≤ ⟨X ≫ R, X ≫ S⟩ :=
+  Core.Rel.comp_rpair_le X R S
 
 /-- The `⊒` of Freyd.Alg.RelProd.map_comp_pair: a simple `f` reaches one point, so the two composites meet there. -/
 @[rel law] theorem mapCompPairGe {f : D ⟶ C} (R : C ⟶ A) (S : C ⟶ B) (hs : f° ≫ f ≤ 𝟙) :

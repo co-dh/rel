@@ -108,10 +108,6 @@ theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ 
 
 @[gcongr] theorem recip_mono {R R' : Rel α β} (h : R ≤ R') : R° ≤ R'° := fun b a => h a b
 
-/-- `X ⟨R,S⟩ ⊑ ⟨X R, X S⟩` (B&dM p.93, first step of (8.3.2c)): one witness of `X` serves both components. -/
-theorem comp_rpair_le (X : Rel δ γ) (R : Rel γ α) (S : Rel γ β) : X ≫ rpair R S ≤ rpair (X ≫ R) (X ≫ S) :=
-  fun _ _ ⟨c, hX, hR, hS⟩ => ⟨⟨c, hX, hR⟩, c, hX, hS⟩
-
 /-- `R × (S ∪ S') = R × S ∪ R × S'`: the product of relations keeps joins in each factor. -/
 theorem rprodMap_sup {δ : Type*} (R : Rel α γ) (S S' : Rel β δ) : rprodMap R (S ⊔ S') = rprodMap R S ⊔ rprodMap R S' :=
   ext fun _ _ => and_or_left
