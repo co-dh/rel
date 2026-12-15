@@ -14,8 +14,8 @@ every path one row longer, a set per square; `paths` unions them. The greedy `Q`
 (`N(min R)` with `min R = elems est R`). `fusion` is p.182–183's derivation, `cylLaws` its conclusion: the cheapest of
 the greedy paths is a cheapest of all paths.
 
-`F(𝟙, X)` is written `[inl, (𝟙 × X) ≫ inr]`; `moves` `trans` `setifyN` are the `Core.laxNat` instances `movesT`
-`transT` `setifyT` of `Rel.Lang.Laws.Vec`. The list program on `L` stays in `Rel.Programs.Cylinder`. -/
+`F(𝟙, X)` is written `[inl, (𝟙 × X) ≫ inr]`, the map of the section relator `sectRelator`; `moves` `trans`
+`setifyN` are the `Core.laxNat` instances `movesT` `transT` `setifyT` of `Rel.Lang.Laws.Vec`. The list program on `L` stays in `Rel.Programs.Cylinder`. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.ListFix
 open Core.Rel (comp_mono junc_mono)
@@ -55,7 +55,9 @@ theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] 
             zipF ≫ N Row.α := by rel_step [Q] rfl
     -- functors
     _ = [inl, (𝟙 × (N (elems ≫ est R) ≫ moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
-      rel_step [] (sectComp (A := A.vec n) (N (n := n) (elems ≫ est R)) (moves ≫ Prelude.trans ≫ N (elems ≫ est R)))
+      rel_step [sectRelator]
+        (Core.Relator.map_comp (sectRelator (A.vec n)) (N (n := n) (elems ≫ est R))
+          (moves ≫ Prelude.trans ≫ N (elems ≫ est R)))
     _ = [inl, (𝟙 × ((N (elems ≫ est R) ≫ moves) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [] rfl
     -- naturality of moves
@@ -78,13 +80,14 @@ theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] 
     -- functors
     _ = [inl, (𝟙 × ((moves ≫ Prelude.trans ≫ N union) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [N] (Core.Relator.map_comp (vecRelator n) union (elems ≫ est R))
-    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ ([inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF) ≫
+    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF ≫
           N Row.α := by
-      rel_step [] (sectComp (A := A.vec n) (moves ≫ Prelude.trans ≫ N (n := n) union) (N (elems ≫ est R)))
-    -- naturality of zip
-    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ (zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr]) ≫
+      rel_step [sectRelator]
+        (Core.Relator.map_comp (sectRelator (A.vec n)) (moves ≫ Prelude.trans ≫ N (n := n) union) (N (elems ≫ est R)))
+    -- naturality of zip: the lax naturality of `zipFT` whiskered by `F(𝟙, moves trans N(union))` and `N(α)`
+    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫
           N Row.α :=
-      comp_mono le_rfl (comp_mono (zipFLax (elems ≫ est R)) le_rfl)
+      Core.laxNat_whisker (zipFT A n) [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] (elems ≫ est R) (N Row.α)
     -- functors
     _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫
           N ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫ Row.α) := by

@@ -2,8 +2,8 @@ import Rel.Programs.ListFixCalc
 
 /-! # Laws of `N` (B&dM's fixed-length vectors, `vecRelator`) on the prelude's vector rows
 
-`setifyN`, `trans` and `moves` are lax natural (`Core.laxNat` instances `setifyT`, `transT`, `movesT`), B&dM §7.4
-p.182. Stated on the prelude rows, so they sit above `Rel.Programs.ListFixCalc` instead of in `Laws/Prog.lean`. -/
+`setifyN`, `trans`, `moves` and `zipF` are lax natural (`Core.laxNat` instances `setifyT`, `transT`, `movesT`, `zipFT`),
+B&dM §7.4 p.182. Stated on the prelude rows, so they sit above `Rel.Programs.ListFixCalc` instead of in `Laws/Prog.lean`. -/
 
 open CategoryTheory Rel Rel.Prog Rel.Prelude
 
@@ -180,30 +180,6 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
     (Core.Relator.comp powerRelator (vecRelator n)).toStrict.toOplax :=
   Core.laxNat _ _ (fun _ => moves) fun R => movesLax R
 
-/-- `F(𝟙, -)` is a functor: `F(𝟙, X) F(𝟙, Y) = F(𝟙, X Y)` for `F(𝟙, X) = [inl, (𝟙 × X) inr]`. -/
-@[rel law] theorem sectComp (X : B ⟶ C) (Y : C ⟶ D) :
-    ([inl, (𝟙 × X) ≫ inr] : Obj.F A B ⟶ Obj.F A C) ≫ [inl, (𝟙 × Y) ≫ inr] =
-      ([inl, (𝟙 × (X ≫ Y)) ≫ inr] : Obj.F A B ⟶ Obj.F A D) := by
-  refine Core.Rel.ext fun x z => ⟨?_, ?_⟩
-  · rintro ⟨y, (⟨a, hx, hy⟩ | ⟨⟨a, b⟩, hx, ⟨a', c⟩, ⟨h1, h2⟩, hy⟩), hz⟩
-    · change y = Sum.inl a at hy
-      subst hy
-      obtain (⟨a2, e, hz⟩ | ⟨_, e, _⟩) := hz
-      · change Sum.inl a = Sum.inl a2 at e
-        cases e
-        exact Or.inl ⟨a, hx, hz⟩
-      · cases e
-    · change y = Sum.inr (a', c) at hy
-      subst hy
-      obtain (⟨_, e, _⟩ | ⟨p, e, ⟨a3, d⟩, ⟨h3, h4⟩, hz⟩) := hz
-      · cases e
-      · change Sum.inr (a', c) = Sum.inr p at e
-        cases e
-        exact Or.inr ⟨(a, b), hx, (a3, d), ⟨h1.trans h3, c, h2, h4⟩, hz⟩
-  · rintro (⟨a, hx, hz⟩ | ⟨⟨a, b⟩, hx, ⟨a', d⟩, ⟨h1, c, h2, h3⟩, hz⟩)
-    · exact ⟨Sum.inl a, Or.inl ⟨a, hx, rfl⟩, Or.inl ⟨a, rfl, hz⟩⟩
-    · exact ⟨Sum.inr (a, c), Or.inr ⟨(a, b), hx, (a, c), ⟨rfl, h2⟩, rfl⟩, Or.inr ⟨(a, c), rfl, (a', d), ⟨h1, h3⟩, hz⟩⟩
-
 @[rel law] theorem zipNLax (S : A ⟶ B) (T : C ⟶ D) : (N S × N T) ≫ zipN ≤ (zipN : A.vec n × C.vec n ⟶ _) ≫ N (S × T) := by
   rintro ⟨v1, v2⟩ z ⟨⟨w1, w2⟩, ⟨h1, h2⟩, hz⟩
   have hz' := (zipN_iff _ _ _).1 hz
@@ -217,36 +193,18 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
 /-- the `F(A, -)` section `F(𝟙, T) = [inl, (𝟙 × T) inr]` -/
 @[rel law] theorem zipFLax (T : B ⟶ C) : ([inl, (𝟙 × N T) ≫ inr] : (A.vec n).sum (A.vec n × B.vec n) ⟶ _) ≫ zipF ≤
     zipF ≫ N ([inl, (𝟙 × T) ≫ inr] : A.sum (A × B) ⟶ A.sum (A × C)) := by
-  have hl : N (n := n) (inl : A ⟶ A.sum (A × C)) = N inl ≫ N ([inl, (𝟙 × T) ≫ inr] : A.sum (A × B) ⟶ _) := by
-    exact (congrArg (vecRelator n).map (by exact (Core.Rel.inl_junc _ _).symm :
-      (inl : A ⟶ A.sum (A × C)) = inl ≫ ([inl, (𝟙 × T) ≫ inr] : A.sum (A × B) ⟶ _))).trans ((vecRelator n).map_comp _ _).symm
-  have hr : N (n := n) ((𝟙 × T) ≫ inr : A × B ⟶ A.sum (A × C)) = N inr ≫ N ([inl, (𝟙 × T) ≫ inr] : A.sum (A × B) ⟶ _) := by
-    exact (congrArg (vecRelator n).map (by exact (Core.Rel.inr_junc _ _).symm :
-      ((𝟙 × T) ≫ inr : A × B ⟶ A.sum (A × C)) = inr ≫ ([inl, (𝟙 × T) ≫ inr] : A.sum (A × B) ⟶ _))).trans
-      ((vecRelator n).map_comp _ _).symm
-  rintro x z ⟨y, (⟨v, hx, hy⟩ | ⟨⟨v, w⟩, hx, ⟨v', w'⟩, ⟨h1, h2⟩, hy⟩), hz⟩
-  · change x = Sum.inl v at hx
-    change y = Sum.inl v at hy
-    subst hx hy
-    obtain (⟨v', hv, hz⟩ | ⟨_, hv, _⟩) := hz
-    · change Sum.inl v = Sum.inl v' at hv
-      cases hv
-      obtain ⟨z', hz', hF⟩ := (congrFun (congrFun hl _) z).mp hz
-      exact ⟨z', Or.inl ⟨v, rfl, hz'⟩, hF⟩
-    · cases hv
-  · change x = Sum.inr (v, w) at hx
-    change y = Sum.inr (v', w') at hy
-    change v = v' at h1
-    subst hx hy h1
-    obtain (⟨_, hv, _⟩ | ⟨p, hv, u, hu, hz⟩) := hz
-    · cases hv
-    · change Sum.inr (v, w') = Sum.inr p at hv
-      cases hv
-      have hI : N (𝟙 : A ⟶ A) v v := by rw [N, (vecRelator n).map_id]
-      obtain ⟨u0, hu0, hT⟩ := zipNLax 𝟙 T (v, w) u ⟨(v, w'), ⟨hI, h2⟩, hu⟩
-      obtain ⟨z', hz', hF⟩ := (congrFun (congrFun hr u0) z).mp
-        ((congrFun (congrFun ((vecRelator n).map_comp (𝟙 × T) inr) u0) z).mp ⟨u, hT, hz⟩)
-      exact ⟨z', Or.inr ⟨(v, w), rfl, u0, hu0, hz'⟩, hF⟩
+  have e : ∀ {X Y Z : Obj} (R : X ⟶ Y) (S : Y ⟶ Z), N (n := n) R ≫ N S = N (R ≫ S) := (vecRelator n).map_comp
+  have hI : ((𝟙 : A.vec n ⟶ A.vec n) × N (n := n) T) = (N (𝟙 : A ⟶ A) × N T) :=
+    congrArg (· × N T) ((vecRelator n).map_id A).symm
+  unfold zipF
+  simp only [junc, inl, inr, Core.Rel.junc_comp, Relation.comp_assoc, e, Core.Rel.inl_junc, Core.Rel.inr_junc]
+  rw [← e, ← Relation.comp_assoc, ← Relation.comp_assoc, hI]
+  exact Core.Rel.junc_mono le_rfl (Core.Rel.comp_mono (zipNLax 𝟙 T) le_rfl)
+
+@[rel law] def zipFT (A : Obj) (n : ℕ) :
+    Oplax.OplaxTrans (Core.Relator.comp (sectRelator (A.vec n)) (vecRelator n)).toStrict.toOplax
+      (Core.Relator.comp (vecRelator n) (sectRelator A)).toStrict.toOplax :=
+  Core.laxNat _ _ (fun _ => zipF) fun T => zipFLax T
 
 theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
     (elems ≫ est R) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, R b c ∨ b = c := by

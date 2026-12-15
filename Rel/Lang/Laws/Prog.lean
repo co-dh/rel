@@ -1384,6 +1384,28 @@ attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.ma
 
 @[inherit_doc sumRelator] scoped[Rel.Prelude] infixr:30 " ⊕ " => Rel.Prog.sumRelator.map
 
+/-- `[inl, S inr] = 𝟙 + S`: `Core.Rel.junc_inl_inr_eq_liftRel` at a left side already read as `𝟙` (`𝟙 inl` is `inl`). -/
+@[rel law] theorem junc_inl_eq_liftRel {α β δ : Type} (S : _root_.Rel β δ) :
+    Core.Rel.junc (Core.Rel.inl : _root_.Rel α (α ⊕ δ)) (S ≫ Core.Rel.inr) = Sum.LiftRel Eq S := by
+  simpa only [Relation.eq_comp] using Core.Rel.junc_inl_inr_eq_liftRel Eq S
+
+/-- The section `F(A, -)` of `F(A, X) = A + A × X` (B&dM §7.4, the base functor of `L⁺` at a fixed `A`):
+    `F(A, T) = [inl, (𝟙 × T) inr]` is `sumRelator` at `(𝟙, 𝟙 × T)`, so its laws are `sumRelator`'s and `×`'s. -/
+@[rel law] def sectRelator (A : Obj) : Core.Relator Obj.El where
+  F := Obj.F A
+  map T := [inl, (𝟙 × T) ≫ inr]
+  map_mono h := Core.Rel.junc_mono le_rfl (Core.Rel.comp_mono (Core.BiRelator.prod.map_mono le_rfl h) le_rfl)
+  map_id B := by
+    simp only [junc, inl, inr, prod, junc_inl_eq_liftRel]
+    exact (congrArg (Sum.LiftRel Eq) (Core.BiRelator.prod.map_id A.El B.El)).trans (Core.BiRelator.sum.map_id _ _)
+  map_comp X Y := by
+    simp only [junc, inl, inr, prod, junc_inl_eq_liftRel]
+    rw [Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp, Relation.eq_comp]
+  map_recip T := by
+    simp only [junc, inl, inr, prod, junc_inl_eq_liftRel]
+    rw [← Core.BiRelator.sum.map_recip, ← Core.BiRelator.prod.map_recip,
+      show ((𝟙 : A ⟶ A))° = 𝟙 from Core.Rel.ext fun _ _ => eq_comm]
+
 /-! ### Converse and domain (Freyd §2.1, §2.13): the laws S2_10 states that Core has not -/
 
 -- composition distributes over joins on the left as well as on the right (`Core.Rel.union_comp`)
