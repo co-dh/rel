@@ -1,7 +1,7 @@
 /-! # The cylinder beads on `Vec` of freyd §7.4 (`AOP/A7_4_CylinderVec.lean`), in Rel: no row ported
 
 freyd's `Vec n : X ↦ (Fin n → X)` is a host functor on `Type`, and `moves`, `trans`, `concat`, `zip`, `cp`, `gen`,
-`genFold` are Lean functions on it indexed by `n`, `m`, `3^m`. Rel states the same program on its own `n`-tuple object `Obj.vec n`
+`genFold` are Lean functions on it indexed by `n`, `m`, `3^m`. Rel states the same program on its own `n`-tuple object `A.N n`
 (B&dM's `N`, the relator `vecRelator`): `moves` in `Rel.Programs.ListFixCalc`, `trans` `zipF` `cp` in the prelude, their lax
 naturality in `Rel.Lang.Laws.Vec`, `generate` (`gen`) and its fold (`genFold`) in `Rel.Programs.CylinderList`; the rows
 below are equations or `#eval` checks of freyd's host functions, which have no relation to restate. -/

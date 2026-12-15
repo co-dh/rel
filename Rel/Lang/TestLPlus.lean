@@ -1,7 +1,7 @@
 import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
 
-/-! SET-TYPE step 5: the non-empty lists `L⁺(A)` are `Obj.nonEmpty A`, no array: `toList` and `toNonEmpty` convert,
+/-! SET-TYPE step 5: the non-empty lists `A.L⁺` are `Obj.nonEmpty A`, no array: `toList` and `toNonEmpty` convert,
     and its sum is `toList` then a fold, checked by value. Not ported from the old `rel_program`: the `α`
     rows at `L⁺` (`al`, `L(cp P(al))`) are the prelude's `lplus` relator, whose laws `ListFixCalc` proves
     (`lplusToList`, `alSolve`); `lplusArr`'s refusal of `[A]` where `L⁺(A)` is expected is now Lean's type error. -/

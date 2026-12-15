@@ -81,7 +81,7 @@ theorem alConvTm_iff (ρ : Val) {A : Obj} {os : List Obj} (y : List A.El) (x : (
 
 /-- Forgetting the non-empty proof and recovering it is the identity. -/
 theorem toList_toNonEmpty_den {A : Obj} (ρ : Val) :
-    (Tm.comp (.prim toListRow : Tm (.nonEmpty A) (.arr A)) (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A))).den ρ =
+    (Tm.comp (.prim toListRow : Tm A.L⁺ (.arr A)) (.prim toNonEmptyRow : Tm (.arr A) A.L⁺)).den ρ =
       𝟙 _ := by
   simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow]
   apply Core.Rel.ext
@@ -90,9 +90,9 @@ theorem toList_toNonEmpty_den {A : Obj} (ρ : Val) :
 
 /-- Recovering the non-empty proof and forgetting it keeps precisely the non-empty arrays. -/
 theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) :
-    (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) (.nonEmpty A)) (.prim toListRow : Tm (.nonEmpty A) (.arr A))).den ρ =
+    (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) A.L⁺) (.prim toListRow : Tm A.L⁺ (.arr A))).den ρ =
       (Tm.nonEmptyCall A).den ρ := by
-  change (Prim.den toNonEmptyRow (.arr A) (.nonEmpty A) [] ≫ Prim.den toListRow (.nonEmpty A) (.arr A) []) = _
+  change (Prim.den toNonEmptyRow (.arr A) A.L⁺ [] ≫ Prim.den toListRow A.L⁺ (.arr A) []) = _
   rw [Prim.den_toNonEmptyRow, Prim.den_toListRow]
   apply Core.Rel.ext
   intro xs ys

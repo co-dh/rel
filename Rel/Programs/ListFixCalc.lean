@@ -69,10 +69,10 @@ theorem downLax (S : A ⟶ B) : L S ≫ down ≤ down ≫ L S :=
     _ = down ≫ L S := by rel_step [down, cat] (catNat S)
 
 /-- `up` `down` on `N`: the list rows read through `toListN`. -/
-def upN : A.vec n ⟶ A.vec n := toListN ≫ up ≫ toListN°
-def downN : A.vec n ⟶ A.vec n := toListN ≫ down ≫ toListN°
+def upN : A.N n ⟶ A.N n := toListN ≫ up ≫ toListN°
+def downN : A.N n ⟶ A.N n := toListN ≫ down ≫ toListN°
 /-- B&dM p.182: `moves = Λ(up ∪ 𝟙 ∪ down)`. -/
-def moves : A.vec n ⟶ (A.vec n).P := Λ (upN ⊔ 𝟙 ⊔ downN)
+def moves : A.N n ⟶ (A.N n).P := Λ (upN ⊔ 𝟙 ⊔ downN)
 
 /-- `cons` is natural: `cons L(S) = (S × L(S)) cons`, from `L` as the fold `⦇nil, (S × 𝟙) cons⦈ʳ`. -/
 theorem consNat (S : A ⟶ B) : cons ≫ L S = (S × L S) ≫ cons :=
@@ -90,7 +90,7 @@ theorem lplusToList (R : A ⟶ B) : lplus R ≫ toList = toList ≫ L R :=
     _ = toList ≫ L R := by rel_step [] (toListNonEmpty (A := A))
 
 /-- Solving `α X = Y` for `X`: `X = α° Y`, `α` being an isomorphism (`alConvAl`). -/
-theorem alSolve {X : A.nonEmpty ⟶ B} {Y : Obj.F A A.nonEmpty ⟶ B} (h : Row.α ≫ X = Y) : X = Row.α° ≫ Y :=
+theorem alSolve {X : A.L⁺ ⟶ B} {Y : Obj.F A A.L⁺ ⟶ B} (h : Row.α ≫ X = Y) : X = Row.α° ≫ Y :=
   calc X = (Row.α° ≫ Row.α) ≫ X := by rel_step [] (alConvAl (A := A))
     _ = Row.α° ≫ Row.α ≫ X := by rel_step [] rfl
     _ = Row.α° ≫ Y := by rel_step [] h
