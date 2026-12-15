@@ -2,8 +2,8 @@ import Rel.Programs.ListFixCalc
 
 /-! # Laws of `N` (B&dM's fixed-length vectors, `vecRelator`) on the prelude's vector rows
 
-`setifyN`, `trans` and `moves` are lax natural (`Core.laxNat` instances `setifyT`, `transT`, `movesT`), B&dM §7.4
-p.182. Stated on the prelude rows, so they sit above `Rel.Programs.ListFixCalc` instead of in `Laws/Prog.lean`. -/
+`setifyN`, `trans`, `moves` and `zipF` are lax natural (`Core.laxNat` instances `setifyT`, `transT`, `movesT`, `zipFT`),
+B&dM §7.4 p.182. Stated on the prelude rows, so they sit above `Rel.Programs.ListFixCalc` instead of in `Laws/Prog.lean`. -/
 
 open CategoryTheory Rel Rel.Prog Rel.Prelude
 
@@ -223,6 +223,11 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
       obtain ⟨z', hz', hF⟩ := (congrFun (congrFun hr u0) z).mp
         ((congrFun (congrFun ((vecRelator n).map_comp (𝟙 × T) inr) u0) z).mp ⟨u, hT, hz⟩)
       exact ⟨z', Or.inr ⟨(v, w), rfl, u0, hu0, hz'⟩, hF⟩
+
+@[rel law] def zipFT (A : Obj) (n : ℕ) :
+    Oplax.OplaxTrans (Core.Relator.comp (sectRelator (A.vec n)) (vecRelator n)).toStrict.toOplax
+      (Core.Relator.comp (vecRelator n) (sectRelator A)).toStrict.toOplax :=
+  Core.laxNat _ _ (fun _ => zipF) fun T => zipFLax T
 
 theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
     (elems ≫ est R) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, R b c ∨ b = c := by
