@@ -34,6 +34,16 @@ def mn5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ minO ≫ [({((), 40)} : Obj.on
 /-- `+ -` propagate the null, as q's `1+0N = 0N` -/
 def vpl : Obj.long ⟶ Obj.long := pair nc nd ≫ plus ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
 def vmi : Obj.long ⟶ Obj.long := pair nc nd ≫ minus ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+/-- the verbs themselves at `1+N`: one `kscan` of `nulVerb`'s op, equal to the compositions `maxO`/`minO` -/
+def wmx : Obj.long ⟶ Obj.long := pair nc nd ≫ Row.max ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def wmn : Obj.long ⟶ Obj.long := pair nc nd ≫ Row.min ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def wmx5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ Row.max ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def wmn5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ Row.min ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+/-- `*` propagates the null as `+ -` do -/
+def vti : Obj.long ⟶ Obj.long := pair nc nd ≫ Row.times ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+/-- the column as a list, null among its values, folded by `maxO` from the null -/
+def ls : Obj.one ⟶ (Obj.one + Obj.long).L := Λ ((⊤ : Obj.one ⟶ Obj.long) ≫ nc) ≫ Row.elems
+def lmx : Obj.one ⟶ Obj.long := ls ≫ ⦇inl, maxO⦈ ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
 
 #rel_compile prog
 
@@ -43,5 +53,11 @@ def vmi : Obj.long ⟶ Obj.long := pair nc nd ≫ minus ≫ [({((), 40)} : Obj.o
 #guard (prog.mn5.map Tab.toList).toOption == some [(0, 5), (1, 40), (2, 5), (3, 40), (4, 5), (5, 40), (6, 40), (7, 3)]
 #guard (prog.vpl.map Tab.toList).toOption == some [(0, 7), (1, 40), (2, 40), (3, 40), (4, 8), (5, 40), (6, 40), (7, 40)]
 #guard (prog.vmi.map Tab.toList).toOption == some [(0, 3), (1, 40), (2, 40), (3, 40), (4, 6), (5, 40), (6, 40), (7, 40)]
+#guard (prog.wmx.map Tab.toList).toOption == (prog.mx.map Tab.toList).toOption
+#guard (prog.wmn.map Tab.toList).toOption == (prog.mn.map Tab.toList).toOption
+#guard (prog.wmx5.map Tab.toList).toOption == (prog.mx5.map Tab.toList).toOption
+#guard (prog.wmn5.map Tab.toList).toOption == (prog.mn5.map Tab.toList).toOption
+#guard (prog.vti.map Tab.toList).toOption == some [(0, 10), (1, 40), (2, 40), (3, 40), (4, 7), (5, 40), (6, 40), (7, 40)]
+#guard (prog.lmx.map Tab.toList).toOption == some [((), 7)]
 
 end Rel.Lang.TestNullMaxMin

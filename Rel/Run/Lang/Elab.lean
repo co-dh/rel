@@ -1367,6 +1367,9 @@ def lConv : Pre × OTy × OTy → Pre × OTy × OTy
 def lRan : Pre × OTy × OTy → Pre × OTy × OTy
   | (R, a, b) => (comp R (pair (outr a b) (outr a b)), b, b)
 
+def lDom : Pre × OTy × OTy → Pre × OTy × OTy
+  | (R, a, b) => (comp R (pair (outl a b) (outl a b)), a, a)
+
 /-- `∼R` lifted: `D⊤ − R`, `⊤ : I ⟶ a×b`. -/
 def lCompl : Pre × OTy × OTy → Pre × OTy × OTy
   | (R, a, b) => (diff (topSh p I a b) R, a, b)
@@ -1764,6 +1767,9 @@ def applied (env : Env) (p : Pos) (o : Op) (as : List (Pre × OTy × OTy)) : M A
     key exactly when its meaning commutes with keying, `Prim.KeyLifts`, which `Prim.keyLifts_ok` proves of every
     row with `keyLift`; any other row has no lifting. `Prim.inst` makes its object variables fresh (`{}`). -/
 def appliedRowL (I : OTy) (p : Pos) (r : Prim) (as : List Arg) : M Arg := do
+  -- `ran`, `dom` lifted are compositions of the family's own pairs (`lRan`, `lDom`), which need no `KeyLifts`
+  if let ([x], some l) := (as, [(ranRow.sym, lRan), (domRow.sym, lDom)].lookup r.sym) then
+    let q := l (← famOf I p x); return .fam q.1 I q.2.1 q.2.2
   unless r.keyLift do
     notLiftable p s!"{r.sym}( )" "no theorem proves its meaning commutes with keying (`Prim.KeyLifts`, `keyLift`)"
   let ks := (← as.mapM (famOf I p)).map fun (R, a, b) => (Pre.pair (.outl I a) (keyed I R a b), OTy.prod I a, OTy.prod I b)
@@ -1813,11 +1819,12 @@ where
     | .mv _, _ => unify p "the source of ⦇R⦈'s base inl R" src env.one
     | _, _ => pure ()
     -- `ran(a)` is the prelude's definition, found by its row's constant, so a program that renames it still folds; a
-    -- family `a` takes `lRan`, as the definition's `𝟙` lifted would need `V`'s universe
+    -- family `a` takes `lRan`, as the definition's `𝟙` lifted would need `V`'s universe; with no prelude in scope (a
+    -- `rel_module`, whose `ran` is the row) the row itself
     match m, a, ranRow.prelude.bind env.defOf with
     | some I, .fam .., _ => do let r := lRan (← famOf I p a); pure (.fam r.1 I r.2.1 r.2.2, s)
     | _, _, some d => pure (← d.apply p [a], s)
-    | _, _, none => throw ⟨p, "⦇R⦈'s start is `ran(a)`, and the prelude's `ran` is not in scope"⟩
+    | _, _, none => pure (← appliedRow env p ranRow [a.plain], s)
 
 /-- A binary operator on one relation each side. -/
 def binary (p : Pos) (o : Bin) : Pre × OTy × OTy → Pre × OTy × OTy → M Arg

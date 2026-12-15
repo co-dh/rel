@@ -23,6 +23,7 @@ def x : Obj.long ⟶ K × Obj.long :=
 def big : Obj.long ⟶ Obj.long := Row.dom (pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 3)} : Obj.one ⟶ Obj.long)) ≫ Row.max ⊓ 𝟙)
 def t3 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
 def d3 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
+def rg : Obj.long ⟶ K × Obj.long := range (𝟙 : Obj.long ⟶ Obj.long) ({((), 2)} : Obj.one ⟶ Obj.long) ({((), 5)} : Obj.one ⟶ Obj.long) x
 def pz : Obj.long ⟶ Obj.long := asc (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (x ≫ π₂ ≫ big))
 def fb : Obj.long ⟶ K × Obj.long := filterBy (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (π₂ ≫ big)) x
 def tm3 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), -3)} : Obj.one ⟶ Obj.long) x
@@ -41,6 +42,7 @@ def fe : Obj.one ⟶ Obj.long := firstOrNothing (Take (𝟙 : Obj.long ⟶ Obj.l
 
 #guard (prog.t3.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5)]
 #guard (prog.d3.map Tab.toList).toOption == some [(0, K.C, 1), (1, K.A, 7), (2, K.C, 2), (3, K.B, 1), (4, K.A, 3)]
+#guard (prog.rg.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.C, 1), (2, K.A, 7)]
 #guard (prog.pz.map Tab.toList).toOption == some [(0, 0), (1, 1), (2, 2), (3, 4), (4, 7)]
 #guard (prog.fb.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5), (3, K.A, 7), (4, K.A, 3)]
 #guard (prog.tm3.map Tab.toList).toOption == some [(0, K.C, 2), (1, K.B, 1), (2, K.A, 3)]

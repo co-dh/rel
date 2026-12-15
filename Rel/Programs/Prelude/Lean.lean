@@ -184,7 +184,7 @@ def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 -- this list may only shrink (/data/tmp/e1/gaps.md)
 /-- error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
 ---
-error: #rel_compile: `Rel.Prelude.fold1`: the converse of a parameter run on demand does not run on demand, so R° reads R whole: 1 has no universe; compose a set of its elements before it (§a); with the number checks left to each use: the converse of a parameter run on demand does not run on demand, so R° reads R whole: 1 has no universe; compose a set of its elements before it (§a)
+error: #rel_compile: `Rel.Prelude.fold1`: ran( ) reads its argument whole: 1 has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ran( ) reads its argument whole: 1 has no universe; compose a set of its elements before it (§a)
 ---
 error: #rel_compile: `Rel.Prelude.drop`: #rel_compile: `Rel.Prog.foldN`: no Rel term reads Rel.Core.Rel.junc e
   S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
@@ -204,8 +204,6 @@ error: #rel_compile: `Rel.Prelude.zipF`: the binder n is neither an object nor a
 error: #rel_compile: `Rel.Prelude.trans`: the binder n is neither an object nor an explicit relation
 ---
 error: #rel_compile: `Rel.Prelude.setifyN`: the binder n is neither an object nor an explicit relation
----
-error: #rel_compile: `Rel.Prelude.positions`: `Rel.Prelude.prelude.try.dom`'s argument runs in no form it takes: closed, on demand or tested on pairs: [A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: `Rel.Prelude.prelude.try.dom`'s argument runs in no form it takes: closed, on demand or tested on pairs: [A] has no universe; compose a set of its elements before it (§a)
 ---
 warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr]
 ---
@@ -248,6 +246,8 @@ warning: #rel_compile: no `Rel.Prelude.filter.den`: simp leaves the run term's s
 warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
 warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Prelude.positions.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.atOn, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Prelude.merge.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Prod.mk, Rel.Dep.Carrier, Rel.QAtomicType.i64, Rel.Obj.atom, Singleton.singleton, Rel.Prog.instSingletonProd_rel, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn, List.nil]
 ---
