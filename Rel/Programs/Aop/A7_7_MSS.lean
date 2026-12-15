@@ -52,15 +52,15 @@ theorem mssMono (e : Obj.one ⟶ B) (P : D × B ⟶ B) (R : B ⟶ B) (h1 : e ≤
 /-- companion 7.2.5e (p.61): `Λ([e, S]) est(Q) = [e, Λ(S) est(Q)]` for a simple seed `e`; `S = ⊸zero ∪ plus` gives
 `⊕ = Λ(S) est(≥)`. -/
 theorem mssStep (e : Obj.one ⟶ B) (S : D × B ⟶ B) (Q : B ⟶ B) (hs : e° ≫ e ≤ 𝟙) :
-    Λ [e, S] ≫ elems ≫ est Q = [e, Λ S ≫ elems ≫ est Q] :=
-  calc Λ [e, S] ≫ elems ≫ est Q
+    Λ [e, S] ≫ est Q = [e, Λ S ≫ est Q] :=
+  calc Λ [e, S] ≫ est Q
       -- the fraction of a coproduct of maps is the coproduct of their fractions
-      _ = [Λ e, Λ S] ≫ elems ≫ est Q := by rel_step [] (lamJunc e S)
+      _ = [Λ e, Λ S] ≫ est Q := by rel_step [] (lamJunc e S)
       -- [R, S]Z = [RZ, SZ]
-      _ = [Λ e ≫ elems ≫ est Q, Λ S ≫ elems ≫ est Q] := by
-        rel_step [junc] (Core.Rel.junc_comp (Λ e) (Λ S) (elems ≫ est Q))
+      _ = [Λ e ≫ est Q, Λ S ≫ est Q] := by
+        rel_step [junc] (Core.Rel.junc_comp (Λ e) (Λ S) (est Q))
       -- Λe is the singleton {e}, and est of a singleton is its element (Q reflexive)
-      _ = [e, Λ S ≫ elems ≫ est Q] := by rel_step [] (estMap e Q hs)
+      _ = [e, Λ S ≫ est Q] := by rel_step [] (estMap e Q hs)
 
 /-- companion 7.2.5c (p.60): an entire `X` with `nil X = e` and `cons X = (𝟙 × X) P` turns the prefix algebra
 `[nil, ⊸nil ∪ cons]` into `F(X)[e, ⊸e ∪ P]` (`X = sum`, `e = zero`, `P = plus`). -/

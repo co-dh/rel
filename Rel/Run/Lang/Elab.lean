@@ -2190,8 +2190,10 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       return .fam r.1 I r.2.1 r.2.2
     match m, q? with
     | some I, some q => do
-      let e ← fresh
-      let G ← lThen p (← famOf I p x) (.mem (.arr e) e, .arr e, e)
+      -- `∋` at the object `X` gives each key, `[e]` or `P(e)` (`est` on a set, `Rel.Prelude.estSet`)
+      let F ← famOf I p x; let e ← fresh
+      let c := match zonk (← Lean.getMCtx) F.2.2 with | .set _ => OTy.set e | _ => .arr e
+      let G ← lThen p F (.mem c e, c, e)
       let Q ← famOf I p q
       let r ← if est then do lSame p Pre.meet G (← lLdiv I p (lConv G) (lConv Q))
         else do pure (lLam I none (← lSame p Pre.diff G (← lComp I p G (← lSame p Pre.diff Q (lConv Q)))))

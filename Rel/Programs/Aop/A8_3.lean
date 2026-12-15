@@ -13,12 +13,12 @@ namespace Rel.Programs.Aop
 
 variable {A B : Obj}
 
-/-- Companion (8.3.1a) row 3, (8.7) (p.90), Freyd.Alg.RelSet.sort_comp_minL_le (08-thinning.typ): `Λ(∋)° C Λ(∋) elems est(Q) ⊑ elems est(Q)`, `C` coreflexive
+/-- Companion (8.3.1a) row 3, (8.7) (p.90), Freyd.Alg.RelSet.sort_comp_minL_le (08-thinning.typ): `Λ(∋)° C Λ(∋) est(Q) ⊑ est(Q)`, `C` coreflexive
     (`ordered(≼)`): the list read back from its set is the list itself. -/
 theorem sortCompMinLLe (C : A.L ⟶ A.L) (Q : A ⟶ A) (hC : C ≤ 𝟙) :
-    (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ elems ≫ est Q :=
-  calc (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ (Λ ∋)° ≫ (Λ ∋ ≫ (elems ≫ est Q)) := by rel_step [] hC
-    _ ≤ elems ≫ est Q := by rel_step [] (lamSimple (A := A.L) (B := A) ∋)
+    (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (est Q))) ≤ est Q :=
+  calc (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (est Q))) ≤ (Λ ∋)° ≫ (Λ ∋ ≫ (est Q)) := by rel_step [] hC
+    _ ≤ est Q := by rel_step [] (lamSimple (A := A.L) (B := A) ∋)
 
 /-- Companion (8.3.1a) row 2, (8.6) (p.90; B&dM p.201), Freyd.Alg.RelSet.sort_comp_thinL_le (08-thinning.typ), in freyd's
     form, not the companion's chain (that needs `ordered thinL ⊑ thinL ordered` and `setify° thinL ⊑ thin setify°`): `X Λ(∋)° C ((Λ(∋) T Λ(∋)°) ∩ S) ⊑ X T Λ(∋)° C`, `C`
@@ -34,7 +34,7 @@ theorem sortCompThinLLe (X : B ⟶ A.P) (C S : A.L ⟶ A.L) (T : A.P ⟶ A.P) (h
     _ ≤ X ≫ ((Λ ∋)° ≫ (Λ ∋ ≫ (T ≫ ((Λ ∋)° ≫ C)))) := by rel_step [] (Core.Rel.recip_mono hC)
     _ ≤ X ≫ (T ≫ ((Λ ∋)° ≫ C)) := by rel_step [] (lamSimple (A := A.L) (B := A) ∋)
 
--- Forms: `sort(≼) = Λ(∋)° ordered(≼)` (`setify` is `Λ(∋) : [A] ⟶ P(A)`), `min(Q) = elems est(Q)`. The prelude has no
+-- Forms: `sort(≼) = Λ(∋)° ordered(≼)` (`setify` is `Λ(∋) : [A] ⟶ P(A)`), `min(Q) = est(Q)`. The prelude has no
 -- `ordered`, `subseq`, `minL`, `thinL`: the two rows state the stronger form, `ordered(≼)` any coreflexive `C`,
 -- `subseq` any `S` with `C S ⊑ S C` (freyd's `ordered_comp_subseq_le`), `thin(Q)` inline after `X : β ⟶ P(α)` (A8_1).
 -- not ported: bumpFold_eq_singleton_minL (08-thinning.typ:477): `∀`/`∃` over elements, no relation equation

@@ -154,13 +154,13 @@ commutes past. -/
   obtain rfl := (nil_iff a w).1 hw
   exact ⟨[], (nil_iff _ _).2 rfl, h [] [] ⟨(), (nil_iff _ _).2 rfl, (nil_iff _ _).2 rfl⟩⟩
 
-/-- `Λ(prefC L(p)) elems est(Q)` is simple (freyd's `takewhile_simple`) for any `Q` such that two mapped prefixes that
+/-- `Λ(prefC L(p)) est(Q)` is simple (freyd's `takewhile_simple`) for any `Q` such that two mapped prefixes that
 `Q ∪ 𝟙` orders both ways are equal: the extreme of a set is unique. -/
 @[rel law] theorem takewhileSimple (p : A ⟶ A) (Q : A.L ⟶ A.L)
     (h : (prefC ≫ L p)° ≫ (prefC ≫ L p) ⊓ ((Q ⊔ 𝟙) ⊓ (Q ⊔ 𝟙)°) ≤ 𝟙) :
-    (Λ (prefC ≫ L p) ≫ elems ≫ est Q)° ≫ (Λ (prefC ≫ L p) ≫ elems ≫ est Q) ≤ 𝟙 := by
-  have hl : Λ (prefC ≫ L p) ≫ elems ≫ est Q = Rel.Lang.lamDen (prefC ≫ L p) ≫ est Q := by
-    rw [← Relation.comp_assoc, Λ_elems]
+    (Λ (prefC ≫ L p) ≫ est Q)° ≫ (Λ (prefC ≫ L p) ≫ est Q) ≤ 𝟙 := by
+  have hl : Λ (prefC ≫ L p) ≫ est Q = Rel.Lang.lamDen (prefC ≫ L p) ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by
+    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
   rw [hl]
   rintro ws zs ⟨u, ⟨ys, hy, he⟩, ys', hy', he'⟩
   obtain rfl := Rel.Lang.lamDen_unique _ hy hy'

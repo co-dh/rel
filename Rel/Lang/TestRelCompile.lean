@@ -22,8 +22,23 @@ def above : K ⟶ Num := run ≫ leq U
 def total : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈
 def six : K ⟶ Obj.long := ({(K.a, [1, 2, 3])} : K ⟶ Obj.long.L) ≫ total
 
-#rel_compile prog
+open Rel.Prelude in
+/-- `setify ≫ est` of a list runs the list row on the list, no sorting `setify` (`estList`) -/
+def leastL : K ⟶ Num := x ≫ setify ≫ est (leq U)
 
+section
+set_option trace.rel_compile.fuse true
+/--
+warning: #rel_compile: no `Rel.Lang.TestRelCompile.leastL.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+---
+trace: [rel_compile.fuse] Rel.Prelude.estList runs [Prelude.setify, Prelude.est (leq U)] as 1 operands
+[rel_compile.fuse] Rel.Prelude.estList runs [Prelude.setify, Prelude.est (leq U)] as 1 operands
+-/
+#guard_msgs in
+#rel_compile prog
+end
+
+#guard reprStr (prog.leastL.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int))])
 #guard reprStr (prog.run.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int)), ((), 2), ((), 3)])
 #guard reprStr (prog.six.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (6 : Int))])
 #guard reprStr (prog.above.map Tab.toList) == reprStr (Except.ok (ε := String) ((List.range 9).map fun i => ((), (i + 1 : Int))))
@@ -79,20 +94,40 @@ abbrev K.a : K.El := ()
 def xs : K ⟶ Obj.long.L := {(K.a, [1, 2, 3])}
 def single : K ⟶ Obj.long.L.P := xs ≫ τ
 def summed : K ⟶ Obj.long := xs ≫ sum
+/-- the set `{1, 2, 3}`: `est` is the held prelude word, whose program runs the list row on the set's array (`estSet`) -/
+def least : K ⟶ Num := Λ (x ≫ ∋) ≫ est (leq U)
 
 -- the module's declarations above are this program's too, `bad` left out with its error
 /--
 error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
   (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
+---
+warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.least.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
 -/
 #guard_msgs in
 #rel_compile prog
 
 #guard reprStr (prog.single.map Tab.toList) == reprStr (Except.ok (ε := String) [((), [[(1 : Int), 2, 3]])])
 #guard reprStr (prog.summed.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (6 : Int))])
+#guard reprStr (prog.least.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int))])
 
 -- each literal is cited by its own `den`, never another program's same-named `x`
 example := xs.den
 example := summed.den
+
+-- refused: `Row.elems` is the row `elems : P(B) ⟶ [B]`, which `wrongRow` uses at `Num ⟶ Num`
+def _root_.Rel.Prog.Row.elems : Num ⟶ Num := 𝟙
+def wrongRow : Num ⟶ Num := Row.elems
+
+/--
+error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
+  (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
+---
+error: #rel_compile: `Rel.Lang.TestRelCompile.Opened.wrongRow`: `Rel.Prog.Row.elems` is used at Num ⟶ Num, but its rows [elems : P(B) ⟶ [B]] take other objects
+---
+warning: #rel_compile: no `Rel.Prog.Row.elems.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+-/
+#guard_msgs in
+#rel_compile progRow
 
 end Rel.Lang.TestRelCompile.Opened
