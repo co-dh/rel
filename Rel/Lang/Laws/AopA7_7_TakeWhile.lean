@@ -142,11 +142,18 @@ at its two halves. -/
 /-- `⟨π₁ p, π₂ Q⟩ cons ≤ ⟨π₁ p, π₂⟩ cons Q` (freyd's `takewhile_mono_slide`), for any `p` and any `Q` that `cons`
 commutes past. -/
 @[rel law] theorem takewhileMonoSlide (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ Q⟩ ≫ cons ≤ cons ≫ Q) :
-    ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q := by
-  rintro ⟨x, u⟩ w ⟨⟨a, u'⟩, ⟨⟨b, hb, hp⟩, c, hc, hq⟩, rfl⟩
-  subst b c
-  obtain ⟨_, rfl, hv⟩ := hQ (a, u) (a :: u') ⟨(a, u'), ⟨rfl, _, rfl, hq⟩, rfl⟩
-  exact ⟨_, ⟨(a, u), ⟨⟨x, rfl, hp⟩, rfl⟩, rfl⟩, hv⟩
+    ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q :=
+  calc ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons
+    -- ⟨π₁ p, π₂ Q⟩ = p × Q
+    _ = (p × Q) ≫ cons := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_comp_eq_rprodMap p Q)
+    -- the product relator keeps composition: p × Q = (p × 𝟙)(𝟙 × Q)
+    _ = (p × 𝟙) ≫ (𝟙 × Q) ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_comp p (𝟙 : A ⟶ A) (𝟙 : A.L ⟶ A.L) Q)
+    -- 𝟙 × Q = ⟨π₁, π₂ Q⟩
+    _ = (p × 𝟙) ≫ ⟨π₁, π₂ ≫ Q⟩ ≫ cons := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_fst_eq_rprodMap Q)
+    -- the premise
+    _ ≤ (p × 𝟙) ≫ cons ≫ Q := by rel_step [] hQ
+    -- p × 𝟙 = ⟨π₁ p, π₂⟩
+    _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_snd_eq_rprodMap p)
 
 /-- `nil ≤ nil Q` at any source, from `Q` keeping `[]` (`nil° nil ≤ Q` at the terminal object). -/
 @[rel law] theorem nilKeep (Q : B.L ⟶ B.L) (h : (nil : Obj.one ⟶ B.L)° ≫ nil ≤ Q) : (nil : A ⟶ B.L) ≤ nil ≫ Q := by
