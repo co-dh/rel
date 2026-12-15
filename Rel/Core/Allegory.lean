@@ -1032,6 +1032,10 @@ theorem isProduct :
   eq := ext fun a b => ⟨fun _ => trivial, fun _ => ⟨(a, b), rfl, rfl⟩⟩
   joint _ _ := fun ⟨⟨_, h1, h2⟩, ⟨_, h3, h4⟩⟩ => Prod.ext (h1.symm.trans h2) (h3.symm.trans h4)
 
+/-- A function's graph is entire, `dom f = 𝟙`. -/
+theorem dom_graph (f : α → β) : Allegory.dom (C := RelObj) (X := .of α) (Y := .of β) (graph f) = 𝟙 _ :=
+  inf_of_le_left fun a _ h => ⟨f a, rfl, h ▸ rfl⟩
+
 /-- `⟨R,S⟩` is the allegory's pair at `isProduct`, `R π₁° ⊓ S π₂°`. -/
 theorem rpair_eq_pair (R : Rel γ α) (S : Rel γ β) :
     rpair R S = Allegory.pair (C := RelObj) (X := .of γ) (P := .of (α × β)) (A := .of α) (B := .of β)
