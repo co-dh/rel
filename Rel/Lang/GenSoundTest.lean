@@ -46,7 +46,7 @@ run_cmd do
     Tm.monoOK; the largest has {big} nodes, call bodies unfolded"
   logInfo m!"{noCode.length} have an error table at some node (Tm.hasCode): {noCode}"
   logInfo m!"{nonmono.length} with code fail Tm.monoOK (a fixed point's body not positive): {nonmono}"
-  for x in ["Rel.Programs.blocks.prog.r", "Rel.Programs.blocks.prog.plan", "Rel.Programs.edit.ne", "Rel.Programs.edit.column"] do
+  for x in ["Rel.Programs.blocks.prog.r", "Rel.Programs.blocks.prog.plan", "Rel.Programs.Edit.prog.ne", "Rel.Programs.Edit.prog.column"] do
     unless ok.contains x do throwError "GenSoundTest: {x} has an error table, fails Tm.monoOK, or is no definition"
 
 mutual
