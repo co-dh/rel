@@ -7,7 +7,7 @@ import Rel.Lang.Laws.FoldUP
     (`T°T ≤ 𝟙`) and `Tm.corefl_tab` (`T ≤ 𝟙`) read a literal of any number of rows, its rows decided by the kernel. -/
 
 namespace Rel.Lang
-open Tab Rel.Rep
+open Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 

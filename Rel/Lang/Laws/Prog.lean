@@ -1394,14 +1394,10 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
 
 /-- Reflection (AOP (6.3)) on the left fold: `⦇nil, snoc⦈ = 𝟙`, the fold of the constructors rebuilds its list. -/
 @[rel law] theorem foldLReflect : (⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, Row.snoc⦈ : A.L ⟶ A.L) = 𝟙 :=
-  -- (5.12) the fold is the hylomorphism μX. [nil, snoc]° F(X) [⊤ ran(nil), snoc]
-  (Rel.Lang.fold_eq_hylo _ _).trans <|
+  -- (5.12) the fold is the initial-algebra fold ⦇[⊤ ran(nil), snoc]⦈ of listSnoc
+  (Rel.Lang.foldDen_eq_fold _ _).trans <|
   -- ⊤ ran(nil) = nil out of the unit, and [nil, snoc] is the list algebra α
-  (congrArg (fun h => Core.Rel.mu (Core.hyloStep (Rel.Lang.foldF A).relator.toMonoRelator (Rel.Lang.foldC A) h))
-    ((congrArg (Core.Rel.junc · Row.snoc) (topRan _)).trans juncNilSnoc)).trans <|
-  -- [nil, snoc]° = α°: the fold is ⦇α⦈
-  (congrArg (fun c => Core.Rel.mu (Core.hyloStep (Rel.Lang.foldF A).relator.toMonoRelator c°
-    (Core.Rel.graph (Rel.Lang.listSnoc A).alpha))) (Core.Rel.junc_graph _ _)).trans <|
+  (congrArg (Rel.Lang.listSnoc A).fold ((congrArg (Core.Rel.junc · Row.snoc) (topRan _)).trans juncNilSnoc)).trans <|
   -- reflection ⦇α⦈ = 𝟙 (B&dM 6.1)
   (Rel.Lang.listSnoc A).fold_alpha
 
