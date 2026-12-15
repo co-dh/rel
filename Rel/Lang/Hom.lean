@@ -371,12 +371,21 @@ theorem rpair_graph_snd_comp (f : γ → α) (S : _root_.Rel γ β) (T : _root_.
 /-- A coreflexive is its own converse. -/
 theorem corefl_recip (P : α → Prop) : flip (Core.Rel.corefl P) = Core.Rel.corefl P :=
   Core.Rel.ext fun _ _ => by constructor <;> rintro ⟨rfl, p⟩ <;> exact And.intro rfl p
+
+/-- `Λ(⊥)` is `nil`: the empty set's list is `[]`. Stated at the function space's `⊥` (`Pi.instBotForall`), the
+    instance a program's `⊥ : A ⟶ B` elaborates to, so `rel_hom` matches it there. -/
+theorem lamDen_bot {A B : Obj} : Lang.lamDen (⊥ : A.El → B.El → Prop) = Lang.nilDen := by
+  funext a ys; apply propext; rw [Lang.lamDen_iff]
+  simp only [Lang.nilDen, Core.Rel.graph]
+  constructor
+  · rintro ⟨-, h⟩; exact List.eq_nil_iff_forall_not_mem.2 fun b hb => (h b).1 hb
+  · rintro rfl; simp
 end
 
 -- each word as its den term, and `denSimp`'s reassociation (`DenMemo.new`): the normal form `X.rel` is stated in
 -- `⟨π₁, π₂⟩ = 𝟙`: a printed prelude body (`drop`) keeps the pair that the certified side's `denSimp` dropped
 attribute [rel_hom] Core.Rel.rpair_fst_snd Core.Rel.inl_inr_union Prim.den_domRow_id
-attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_graph_snd_comp corefl_recip
+attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_graph_snd_comp corefl_recip lamDen_bot
 attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard Core.Rel.kstar_def
