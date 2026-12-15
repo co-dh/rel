@@ -180,30 +180,6 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
     (Core.Relator.comp powerRelator (vecRelator n)).toStrict.toOplax :=
   Core.laxNat _ _ (fun _ => moves) fun R => movesLax R
 
-/-- `F(𝟙, -)` is a functor: `F(𝟙, X) F(𝟙, Y) = F(𝟙, X Y)` for `F(𝟙, X) = [inl, (𝟙 × X) inr]`. -/
-@[rel law] theorem sectComp (X : B ⟶ C) (Y : C ⟶ D) :
-    ([inl, (𝟙 × X) ≫ inr] : Obj.F A B ⟶ Obj.F A C) ≫ [inl, (𝟙 × Y) ≫ inr] =
-      ([inl, (𝟙 × (X ≫ Y)) ≫ inr] : Obj.F A B ⟶ Obj.F A D) := by
-  refine Core.Rel.ext fun x z => ⟨?_, ?_⟩
-  · rintro ⟨y, (⟨a, hx, hy⟩ | ⟨⟨a, b⟩, hx, ⟨a', c⟩, ⟨h1, h2⟩, hy⟩), hz⟩
-    · change y = Sum.inl a at hy
-      subst hy
-      obtain (⟨a2, e, hz⟩ | ⟨_, e, _⟩) := hz
-      · change Sum.inl a = Sum.inl a2 at e
-        cases e
-        exact Or.inl ⟨a, hx, hz⟩
-      · cases e
-    · change y = Sum.inr (a', c) at hy
-      subst hy
-      obtain (⟨_, e, _⟩ | ⟨p, e, ⟨a3, d⟩, ⟨h3, h4⟩, hz⟩) := hz
-      · cases e
-      · change Sum.inr (a', c) = Sum.inr p at e
-        cases e
-        exact Or.inr ⟨(a, b), hx, (a3, d), ⟨h1.trans h3, c, h2, h4⟩, hz⟩
-  · rintro (⟨a, hx, hz⟩ | ⟨⟨a, b⟩, hx, ⟨a', d⟩, ⟨h1, c, h2, h3⟩, hz⟩)
-    · exact ⟨Sum.inl a, Or.inl ⟨a, hx, rfl⟩, Or.inl ⟨a, rfl, hz⟩⟩
-    · exact ⟨Sum.inr (a, c), Or.inr ⟨(a, b), hx, (a, c), ⟨rfl, h2⟩, rfl⟩, Or.inr ⟨(a, c), rfl, (a', d), ⟨h1, h3⟩, hz⟩⟩
-
 @[rel law] theorem zipNLax (S : A ⟶ B) (T : C ⟶ D) : (N S × N T) ≫ zipN ≤ (zipN : A.vec n × C.vec n ⟶ _) ≫ N (S × T) := by
   rintro ⟨v1, v2⟩ z ⟨⟨w1, w2⟩, ⟨h1, h2⟩, hz⟩
   have hz' := (zipN_iff _ _ _).1 hz
