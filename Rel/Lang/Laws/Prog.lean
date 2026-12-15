@@ -245,6 +245,7 @@ end
 
 -- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` and a body read `powerRelator.map`
 attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
+  Core.Relator.map_comp
   Core.Relator.map_comp Core.Relator.map_recip
 
 /-- `L` preserves the meet of any two relations (both relate lists elementwise at equal lengths), which subsumes
@@ -776,7 +777,7 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.nonEmpty ⟶ B) =
 @[rel law] def toListN {n : ℕ} : A.vec n ⟶ A.L := Core.Rel.graph Subtype.val
 
 /-- The relator `N(R) = toListN L(R) toListN°` (B&dM's `N`): the array map row on the `n`-tuples. -/
-@[rel law] def vecRelator (n : ℕ) : Core.Relator Obj.El where
+@[rel law, reducible] def vecRelator (n : ℕ) : Core.Relator Obj.El where
   F := Obj.vec n
   map R := toListN ≫ L R ≫ toListN°
   map_mono h := fun _ _ ⟨l, h1, m, h2, h3⟩ => ⟨l, h1, m, Rel.Lang.listRelator.map_mono h _ _ h2, h3⟩

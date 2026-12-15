@@ -2,136 +2,110 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
-import Rel.Programs.ListFixCalc
-import Rel.Programs.Cylinder
+import Rel.Lang.Laws.Vec
 
 rel_module
 
-/-! # The cylinder of B&dM p.182 with sets of candidate paths (`rel_program cylinderList`), as Lean declarations
+/-! # The cylinder of B&dM §7.4 p.180–183 (`rel_program cylinderList`), on `N` and `L⁺`, as Lean declarations
 
-`Rel.Programs.Cylinder` keeps the candidate paths of a square in a list; here they are a set (`P`), as B&dM write it:
-`gen` unions the sets of the next squares (`setify ≫ union`) and puts each square in front of every path of a set
-(`cp ≫ P cons`), `paths` is the union of all of them. The greedy side, `Cylinder.Q` and `Cylinder.qFold`, keeps one
-path per square and is the same program. `cylLaws` is B&dM p.182: the cheapest greedy path is a cheapest path of the set.
+A row of the cylinder is an `n`-tuple of squares (`A.vec n`, B&dM's `N A`); the input is a non-empty list of rows
+(`L⁺`), and a path is a non-empty list of squares. `generate` is B&dM's `F(𝟙, moves trans N(union)) zip N(cp P(α))`:
+every path one row longer, a set per square; `paths` unions them. The greedy `Q` keeps the cheapest path per square
+(`N(min R)` with `min R = elems est R`). `fusion` is p.182–183's derivation, `cylLaws` its conclusion: the cheapest of
+the greedy paths is a cheapest of all paths.
 
-Generalised over any `R : A.L ⟶ A.L` (the old program fixed `R = sum ≤ sum°` on `N = 0…40`); the old value tests are
-dropped because `#rel_compile` cannot compile `est`, `fold1`, `P` or `union`, so no `#guard` can run them.
-
-The old rows and where they went:
-- `moves` `trans` are `Cylinder.moves` `Cylinder.trans` (a list of next squares, not `Λ(up ∪ 𝟙 ∪ down)`), so
-  `transLax`, `movesLax'`, `upN'` `downN'` `idN'` `upIdN'` `movesPre'` `movesPreC'` are `movesLax` and
-  `transNat`; the den proof of the set form (`Rel.Lang.Tm.transLax_den`) stays in `Laws.EstPoly`.
-- `collectEst` and `setifyLax'` `unionLax'` are `Prog.mapEstSetify` then `Prog.pEst`; `alpha713` and `cpLax'` are
-  `cpEst` (`Prog.cons713`, `Prog.mapEstSetify`, `Prog.elemsSetify`); their den proofs stay in `Laws.EstPoly`.
-- `zipLax'` `zipLax2'` `zipFLax'` `zipFLax2'` are `Prog.zipLax`; `sumMapJunc` only served `R = sum ≤ sum°`.
-- `downDom` `cpTotal` `upDom'` `upIdDom'` `movesTotal'` `unionTotal'` (totality) and `lpComp'` `nonEmptyComp'` `pMem'`
-  `pAl'` `unionPre'` `unionPreC'` `cpPre'` `cpPreC'` `stepLax'` `genLaxStep'` `genLax'` were steps of the `L⁺`/`al` fold; the
-  `fold1` form (`Prog.fold1Lax`) needs none of them. `fusion'` `qfoldLe'` `cylLaws'` are `fusion` `qfoldLe` `cylLaws`. -/
+`F(𝟙, X)` is written `[inl, (𝟙 × X) ≫ inr]`; `moves` `trans` `setifyN` are the `Core.laxNat` instances `movesT`
+`transT` `setifyT` of `Rel.Lang.Laws.Vec`. The list program on `L` stays in `Rel.Programs.Cylinder`. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.ListFix
-open Core.Rel (comp_mono)
+open Core.Rel (comp_mono junc_mono)
 open Core.BiRelator (map_mono)
 open Core.BiRelator renaming prod → biProd
-open Lang (listRelator)
-open Programs.Cylinder (moves trans Q qFold movesLax transNat)
 
 namespace Rel.Programs.CylinderList
 
-variable {A B : Obj}
+variable {A B : Obj} {n : ℕ}
 
-/-- `(a, bs) ↦ {(a, b) | b ∈ bs}` -/
-def cp : A × B.P ⟶ (A × B).P := (𝟙 × elems) ≫ Λ (𝟙 × ∋)
-
-/-- every path one row longer: each square of the new row in front of each path of the sets next to it -/
-def gen : A.L × A.L.P.L ⟶ A.L.P.L := (𝟙 × (moves ≫ trans ≫ L (setify ≫ union))) ≫ zip ≫ L (cp ≫ P cons)
-
-/-- the set of every path down the rows, one per first square -/
-def genFold : A.L.L ⟶ A.L.P.L := fold1 (L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙)) gen
+/-- B&dM p.182: every path one row longer, a set of them per square of the new row -/
+def generate : Obj.F (A.vec n) (A.nonEmpty.P.vec n) ⟶ A.nonEmpty.P.vec n :=
+  [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α)
 
 /-- every path down the rows -/
-def paths : A.L.L ⟶ A.L.P := genFold ≫ setify ≫ union
+def paths : (A.vec n).nonEmpty ⟶ A.nonEmpty.P := ⦇generate⦈ ≫ setifyN ≫ union
 
-/-- the candidate premise of `fusion`: `cons713` read on a set of candidates -/
-theorem cpEst (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) :
-    (𝟙 × (elems ≫ est R)) ≫ cons ≤ cp ≫ P cons ≫ elems ≫ est R :=
-  calc (𝟙 × (elems ≫ est R)) ≫ cons = (𝟙 × elems) ≫ (𝟙 × est R) ≫ cons := by
-        rel_step [prod] (biProd.map_comp (α := A.El) 𝟙 𝟙 elems (est R))
-    _ ≤ (𝟙 × elems) ≫ Λ (𝟙 × ∋) ≫ elems ≫ L cons ≫ est R := comp_mono le_rfl (cons713 h1)
-    _ ≤ (𝟙 × elems) ≫ Λ (𝟙 × ∋) ≫ elems ≫ Λ ∋ ≫ P cons ≫ elems ≫ est R :=
-      comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl mapEstSetify))
-    _ = (𝟙 × elems) ≫ Λ (𝟙 × ∋) ≫ (elems ≫ Λ ∋) ≫ P cons ≫ elems ≫ est R := by rel_step [] rfl
-    _ = (𝟙 × elems) ≫ Λ (𝟙 × ∋) ≫ P cons ≫ elems ≫ est R := by rel_step [] (elemsSetify (A := A × A.L))
-    _ = cp ≫ P cons ≫ elems ≫ est R := by rel_step [cp] rfl
+/-- B&dM p.182: the greedy step, the cheapest path per square (`min R = elems est R`) -/
+def Q (R : A.nonEmpty ⟶ A.nonEmpty) : Obj.F (A.vec n) (A.nonEmpty.vec n) ⟶ A.nonEmpty.vec n :=
+  [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α
 
-/-- the union premise of `fusion` and `cylLaws`: `estConcat` read on sets, for `R` transitive -/
-theorem unionEst (R : A.L ⟶ A.L) (h2 : R ≫ R ≤ R) :
+/-- the union premise of `cylLaws`: `estConcat` read on sets, for `R` transitive -/
+theorem unionEst (R : B ⟶ B) (h2 : R ≫ R ≤ R) :
     L (elems ≫ est R) ≫ est R ≤ (setify ≫ union) ≫ elems ≫ est R :=
   calc L (elems ≫ est R) ≫ est R ≤ Λ ∋ ≫ P (elems ≫ est R) ≫ elems ≫ est R := mapEstSetify
     _ ≤ Λ ∋ ≫ Λ (elems ≫ ∋ ≫ elems ≫ ∋) ≫ elems ≫ est R := comp_mono le_rfl (pEst h2)
     _ = (setify ≫ union) ≫ elems ≫ est R := by rel_step [setify, union] rfl
 
-/-- B&dM p.182–183, the fusion condition derived from (7.13): the greedy step after the cheapest of each candidate
-    set is beaten by the cheapest of every path one row longer, for `R` transitive with `(𝟙×R) ⊑ cons R cons°`. -/
-theorem fusion (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
-    (𝟙 × L (elems ≫ est R)) ≫ Q R ≤ gen ≫ L (elems ≫ est R) :=
-  calc (𝟙 × L (elems ≫ est R)) ≫ Q R
-        = (𝟙 × L (elems ≫ est R)) ≫ (𝟙 × (moves ≫ trans ≫ L (est R))) ≫ zip ≫ L cons := by
-          rel_step [Q] rfl
-    _ = (𝟙 × ((L (elems ≫ est R) ≫ moves) ≫ trans ≫ L (est R))) ≫ zip ≫ L cons := by
-      rel_step [prod] (biProd.map_comp (α := A.L.El) 𝟙 𝟙 (L (elems ≫ est R))
-        (moves ≫ trans ≫ L (est R)))
-    _ ≤ (𝟙 × ((moves ≫ L (L (elems ≫ est R))) ≫ trans ≫ L (est R))) ≫ zip ≫ L cons :=
-      comp_mono (map_mono biProd le_rfl
-        (comp_mono (movesLax (elems ≫ est R)) le_rfl)) le_rfl
-    _ = (𝟙 × (moves ≫ (L (L (elems ≫ est R)) ≫ trans) ≫ L (est R))) ≫ zip ≫ L cons := by
+/-- B&dM p.182–183, the fusion condition, read from `Q` up to `generate` (the book goes the other way: (7.13),
+    naturality of zip, functors, distribution over union (7.11), naturality of trans, naturality of moves), for `α`
+    monotone on `R` and `R` transitive. -/
+theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) (h2 : R ≫ R ≤ R) :
+    ([inl, (𝟙 × N (elems ≫ est R)) ≫ inr] : Obj.F (A.vec n) (A.nonEmpty.P.vec n) ⟶ Obj.F (A.vec n) (A.nonEmpty.vec n)) ≫
+      Q R ≤ generate ≫ N (elems ≫ est R) :=
+  calc [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ Q R
+        = [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫
+            zipF ≫ N Row.α := by rel_step [Q] rfl
+    -- functors
+    _ = [inl, (𝟙 × (N (elems ≫ est R) ≫ moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+      rel_step [] (sectComp (A := A.vec n) (N (n := n) (elems ≫ est R)) (moves ≫ Prelude.trans ≫ N (elems ≫ est R)))
+    _ = [inl, (𝟙 × ((N (elems ≫ est R) ≫ moves) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [] rfl
-    _ ≤ (𝟙 × (moves ≫ (trans ≫ L (L (elems ≫ est R))) ≫ L (est R))) ≫ zip ≫ L cons :=
-      comp_mono (map_mono biProd le_rfl
-        (comp_mono le_rfl (comp_mono (transNat (elems ≫ est R)) le_rfl))) le_rfl
-    _ = (𝟙 × (moves ≫ trans ≫ L (L (elems ≫ est R) ≫ est R))) ≫ zip ≫ L cons := by
-      rel_step [L] (listRelator.map_comp (L (elems ≫ est R)) (est R))
-    _ ≤ (𝟙 × (moves ≫ trans ≫ L ((setify ≫ union) ≫ elems ≫ est R))) ≫ zip ≫ L cons :=
-      comp_mono (map_mono biProd le_rfl
-        (comp_mono le_rfl (comp_mono le_rfl (listRelator.map_mono (unionEst R h2))))) le_rfl
-    _ = (𝟙 × (moves ≫ trans ≫ L (setify ≫ union) ≫ L (elems ≫ est R))) ≫ zip ≫ L cons := by
-      rel_step [L] (listRelator.map_comp (setify ≫ union) (elems ≫ est R))
-    _ = (𝟙 × (moves ≫ trans ≫ L (setify ≫ union))) ≫ (𝟙 × L (elems ≫ est R)) ≫ zip ≫ L cons := by
-      rel_step [prod] (biProd.map_comp (α := A.L.El) 𝟙 𝟙
-        (moves ≫ trans ≫ L (setify ≫ union)) (L (elems ≫ est R)))
-    _ = (𝟙 × (moves ≫ trans ≫ L (setify ≫ union))) ≫ ((L 𝟙 × L (elems ≫ est R)) ≫ zip) ≫ L cons := by
-      rel_step [L] (listRelator.map_id A.El)
-    _ ≤ (𝟙 × (moves ≫ trans ≫ L (setify ≫ union))) ≫ (zip ≫ L (𝟙 × (elems ≫ est R))) ≫ L cons :=
-      comp_mono le_rfl (comp_mono (zipLax 𝟙 (elems ≫ est R)) le_rfl)
-    _ = (𝟙 × (moves ≫ trans ≫ L (setify ≫ union))) ≫ zip ≫ L ((𝟙 × (elems ≫ est R)) ≫ cons) := by
-      rel_step [L] (listRelator.map_comp (𝟙 × (elems ≫ est R)) cons)
-    _ ≤ (𝟙 × (moves ≫ trans ≫ L (setify ≫ union))) ≫ zip ≫ L (cp ≫ P cons ≫ elems ≫ est R) :=
-      comp_mono le_rfl (comp_mono le_rfl (listRelator.map_mono (cpEst R h1)))
-    _ = (𝟙 × (moves ≫ trans ≫ L (setify ≫ union))) ≫ zip ≫ L (cp ≫ P cons) ≫ L (elems ≫ est R) := by
-      rel_step [L] (listRelator.map_comp (cp ≫ P cons) (elems ≫ est R))
-    _ = gen ≫ L (elems ≫ est R) := by rel_step [gen] rfl
-
-/-- the seed premise of `qfoldLe`: `tauEstPt` under `L`, the singleton path as a set -/
-theorem tauEst (R : A.L ⟶ A.L) : L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙) ≫ L (elems ≫ est R) :=
-  calc L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ (Λ 𝟙 ≫ elems) ≫ est R) := listRelator.map_mono (tauEstPt R)
-    _ = L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙) ≫ L (elems ≫ est R) := by
-      rel_step [L] (listRelator.map_comp ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙) (elems ≫ est R))
-
-/-- B&dM p.182 `Qfold_le_genFold`: each greedy path is the cheapest of the set of paths from its square. -/
-theorem qfoldLe (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
-    qFold R ≤ genFold ≫ L (elems ≫ est R) :=
-  calc qFold R = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), Q R⦈ʳₚ := by
-        rel_step [qFold, fold1, snoc, cat] rfl
-    _ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙), gen⦈ʳₚ) ≫ L (elems ≫ est R) :=
-      fold1Lax (tauEst R) (fusion R h1 h2)
-    _ = genFold ≫ L (elems ≫ est R) := by rel_step [genFold, fold1, snoc, cat] rfl
+    -- naturality of moves
+    _ ≤ [inl, (𝟙 × ((moves ≫ P (N (elems ≫ est R))) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
+      comp_mono (junc_mono le_rfl (comp_mono (map_mono biProd le_rfl (comp_mono (movesLax (elems ≫ est R)) le_rfl))
+        le_rfl)) le_rfl
+    _ = [inl, (𝟙 × (moves ≫ P (N (elems ≫ est R)) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+      rel_step [] rfl
+    -- naturality of trans: the lax naturality of `transT` whiskered by `moves` and `N(min R)`
+    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (P (elems ≫ est R)) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
+      comp_mono (junc_mono le_rfl (comp_mono (map_mono biProd le_rfl
+        (Core.laxNat_whisker (transT n) moves (elems ≫ est R) (N (elems ≫ est R)))) le_rfl)) le_rfl
+    -- functors
+    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (P (elems ≫ est R) ≫ elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+      rel_step [N] (Core.Relator.map_comp (vecRelator n) (P (elems ≫ est R)) (elems ≫ est R))
+    -- distribution over union (7.11)
+    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (union ≫ elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α :=
+      comp_mono (junc_mono le_rfl (comp_mono (map_mono biProd le_rfl
+        (comp_mono le_rfl (comp_mono le_rfl (Core.MonoRelator.map_mono (Core.Relator.toMonoRelator (vecRelator n)) (pEst h2))))) le_rfl)) le_rfl
+    -- functors
+    _ = [inl, (𝟙 × ((moves ≫ Prelude.trans ≫ N union) ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
+      rel_step [N] (Core.Relator.map_comp (vecRelator n) union (elems ≫ est R))
+    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ ([inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF) ≫
+          N Row.α := by
+      rel_step [] (sectComp (A := A.vec n) (moves ≫ Prelude.trans ≫ N (n := n) union) (N (elems ≫ est R)))
+    -- naturality of zip
+    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ (zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr]) ≫
+          N Row.α :=
+      comp_mono le_rfl (comp_mono (zipFLax (elems ≫ est R)) le_rfl)
+    -- functors
+    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫
+          N ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫ Row.α) := by
+      rel_step [N] (Core.Relator.map_comp (vecRelator n) [inl, (𝟙 × (elems ≫ est R)) ≫ inr] Row.α)
+    -- (7.13)
+    _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α ≫ elems ≫ est R) :=
+      comp_mono le_rfl (comp_mono le_rfl (Core.MonoRelator.map_mono (Core.Relator.toMonoRelator (vecRelator n)) (alpha713 h1)))
+    -- functors
+    _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α) ≫ N (elems ≫ est R) := by
+      rel_step [N] (Core.Relator.map_comp (vecRelator n) (cp ≫ P Row.α) (elems ≫ est R))
+    _ = generate ≫ N (elems ≫ est R) := by rel_step [generate] rfl
 
 /-- B&dM p.182 `cyl_laws`: the cheapest of the greedy paths is a cheapest of all paths. -/
-theorem cylLaws (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
-    qFold R ≫ est R ≤ paths ≫ elems ≫ est R :=
-  calc qFold R ≫ est R ≤ (genFold ≫ L (elems ≫ est R)) ≫ est R :=
-        comp_mono (qfoldLe R h1 h2) le_rfl
-    _ = genFold ≫ L (elems ≫ est R) ≫ est R := by rel_step [] rfl
-    _ ≤ genFold ≫ (setify ≫ union) ≫ elems ≫ est R := comp_mono le_rfl (unionEst R h2)
-    _ = paths ≫ elems ≫ est R := by rel_step [paths] rfl
+theorem cylLaws (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) (h2 : R ≫ R ≤ R) :
+    (⦇Q R⦈ : (A.vec n).nonEmpty ⟶ _) ≫ toListN ≫ est R ≤ paths ≫ elems ≫ est R :=
+  calc (⦇Q R⦈ : (A.vec n).nonEmpty ⟶ _) ≫ toListN ≫ est R
+        ≤ (⦇generate⦈ ≫ N (elems ≫ est R)) ≫ toListN ≫ est R := comp_mono (foldLax (Q R) generate (N (elems ≫ est R)) (fusion R h1 h2)) le_rfl
+    _ = ⦇generate⦈ ≫ (N (elems ≫ est R) ≫ toListN) ≫ est R := by rel_step [] rfl
+    _ = ⦇generate⦈ ≫ (toListN ≫ L (elems ≫ est R)) ≫ est R := by rel_step [N] (toListNNat (n := n) (elems ≫ est R))
+    _ = ⦇generate⦈ ≫ toListN ≫ L (elems ≫ est R) ≫ est R := by rel_step [] rfl
+    _ ≤ ⦇generate⦈ ≫ toListN ≫ (setify ≫ union) ≫ elems ≫ est R := comp_mono le_rfl (comp_mono le_rfl (unionEst R h2))
+    _ = paths ≫ elems ≫ est R := by rel_step [paths, setifyN] rfl
 
 end Rel.Programs.CylinderList
