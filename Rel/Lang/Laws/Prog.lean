@@ -7,6 +7,7 @@ import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.Absorb
 import Rel.Lang.Laws.Map
 import Rel.Lang.Laws.EstUnion
+import Rel.Lang.Laws.Bag
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -862,6 +863,47 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
   · rintro ⟨_, hm, rfl⟩
     exact ⟨⟨l, (List.Forall₂.length_eq (R := R) hm).trans v.2⟩, rfl, _, rfl, _, hm, rfl⟩
   · rintro ⟨w, rfl, _, rfl, _, hm, rfl⟩; exact ⟨_, hm, rfl⟩
+
+/-- `bagify° bagify = 𝟙`: `bagify` is a surjective map (simple and surjective). -/
+@[rel law] theorem bagifyRecipComp : (bagify : A.L ⟶ A.Bag)° ≫ bagify = 𝟙 :=
+  le_antisymm Rel.Lang.bagify_simple Rel.Lang.bagify_surj
+
+/-- `L(R) bagify bagify° = bagify bagify° L(R)`: `L(R)` commutes with `Perm = bagify bagify°`
+    (`List.forall₂_comp_perm_eq_perm_comp_forall₂`). -/
+@[rel law] theorem bagifyPermNat (R : A ⟶ B) : L R ≫ bagify ≫ bagify° = bagify ≫ bagify° ≫ L R := by
+  have h : L R ≫ (bagify ≫ bagify°) = (bagify ≫ bagify°) ≫ L R := by
+    rw [show (bagify : A.L ⟶ A.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm,
+      show (bagify : B.L ⟶ B.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm]; exact List.forall₂_comp_perm_eq_perm_comp_forall₂
+  simpa only [Relation.comp_assoc] using h
+
+/-- B&dM's `Bag` relator (§10.3 p.256): `Bag(R) = bagify° L(R) bagify`, `L(R)` read on any order of a bag. -/
+@[rel law] def bagRelator : Core.Relator Obj.El where
+  F := Obj.bag
+  map R := bagify° ≫ L R ≫ bagify
+  map_mono h := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (arrRelator.map_mono h) le_rfl)
+  map_id A := by
+    show bagify° ≫ L 𝟙 ≫ bagify = 𝟙
+    rw [L, Rel.Lang.listRelator.map_id, Relation.eq_comp, bagifyRecipComp]
+  map_comp R S := by
+    show (bagify° ≫ L R ≫ bagify) ≫ bagify° ≫ L S ≫ bagify = bagify° ≫ arrRelator.map (R ≫ S) ≫ bagify
+    rw [← arrRelator.map_comp]
+    show _ = bagify° ≫ (L R ≫ L S) ≫ bagify
+    simp only [Relation.comp_assoc]
+    rw [← Relation.comp_assoc (r := bagify) (p := bagify°), ← Relation.comp_assoc (r := L R), bagifyPermNat]
+    simp only [← Relation.comp_assoc]; rw [bagifyRecipComp, Relation.eq_comp]
+  map_recip R := by
+    show bagify° ≫ arrRelator.map R° ≫ bagify = (bagify° ≫ L R ≫ bagify)°
+    rw [arrRelator.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc, flip_flip]; rfl
+
+/-- `L(R) bagify = bagify Bag(R)`: `bagify` is natural from `L` to `Bag`. -/
+@[rel law] theorem bagifyNat (R : A ⟶ B) : L R ≫ bagify = bagify ≫ bagRelator.map R := by
+  show L R ≫ bagify = bagify ≫ bagify° ≫ L R ≫ bagify
+  rw [← Relation.comp_assoc (r := bagify°) (p := L R), ← Relation.comp_assoc (r := bagify), ← bagifyPermNat]
+  simp only [Relation.comp_assoc]; rw [bagifyRecipComp, Relation.comp_eq]
+
+/-- `bagify : L ⇒ Bag` as a lax transformation, strict by `bagifyNat`. -/
+def bagifyT : CategoryTheory.Oplax.OplaxTrans arrRelator.toStrict.toOplax bagRelator.toStrict.toOplax :=
+  Core.laxNat arrRelator bagRelator (fun _ => bagify) fun R => le_of_eq (bagifyNat R)
 end
 
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
