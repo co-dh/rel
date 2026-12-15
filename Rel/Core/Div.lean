@@ -71,23 +71,11 @@ theorem galois_map_comp {f : Rel α β} (hE : 𝟙 α ≤ f ≫ f°) (hS : f° �
 theorem galois_recip : GaloisConnection (α := Rel α β) (β := Rel β α) (·°) (·°) := fun _ _ =>
   ⟨fun h a b hR => h b a hR, fun h b a hR => h a b hR⟩
 
-theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) := (galois_ldiv R).l_sup
-
-theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ⊔ S) ≫ T = (R ≫ T) ⊔ (S ≫ T) := (galois_rdiv T).l_sup
-
-theorem comp_zero (R : Rel α β) : R ≫ (⊥ : Rel β γ) = ⊥ := (galois_ldiv R).l_bot
-
-theorem zero_comp (R : Rel β γ) : (⊥ : Rel α β) ≫ R = ⊥ := (galois_rdiv R).l_bot
-
 /-- `R / S` preserves meets in `R`. -/
 theorem rdiv_inter (R R' : Rel α γ) (S : Rel β γ) : rdiv (R ⊓ R') S = rdiv R S ⊓ rdiv R' S := (galois_rdiv S).u_inf
 
 /-- `R \ S` preserves meets in `S`. -/
 theorem ldiv_inter (R : Rel α β) (S S' : Rel α γ) : ldiv R (S ⊓ S') = ldiv R S ⊓ ldiv R S' := (galois_ldiv R).u_inf
-
-/-- `R / S` turns joins in `S` into meets. -/
-theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : rdiv X (S ⊔ S') = rdiv X S ⊓ rdiv X S' :=
-  (galois_div_anti X).l_sup
 
 end Rel.Core.Rel
 

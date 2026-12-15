@@ -84,6 +84,9 @@ def coreVocab : List Name :=
 /-- The constants of `e` outside `ok`. An instance or a proof argument is skipped by its binder, not by its name: it
     is chosen by its type (a proof is irrelevant), which is itself read. -/
 partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Name) MetaM Unit := do
+  -- An `optParam`/`autoParam`/`outParam` wrapper (and an autoParam's tactic syntax) is elaborator data, not vocabulary.
+  let e' := e.consumeTypeAnnotations
+  unless e' == e do return ← offVocab ok e'
   match e with
   | .const n _ => unless ok n do modify (·.push n)
   | .app .. =>

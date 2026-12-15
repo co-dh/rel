@@ -26,6 +26,15 @@ class Allegory (C : Type u) [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶
   comp_mono {X Y Z : C} {R R' : X ⟶ Y} {S S' : Y ⟶ Z} : R ≤ R' → S ≤ S' → R ≫ S ≤ R' ≫ S'
   modular {X Y Z : C} (R : X ⟶ Y) (S : Y ⟶ Z) (T : X ⟶ Z) : (R ≫ S) ⊓ T ≤ (R ⊓ (T ≫ recip S)) ≫ S
 
+/-- A distributive allegory (B&dM 4.1, Freyd §2.2): an allegory whose hom-sets are lattices with a least element `⊥`,
+    where composition distributes over `⊔` on both sides and `⊥` is a zero. -/
+class DistributiveAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
+    extends Allegory C where
+  comp_sup {X Y Z : C} (R : X ⟶ Y) (S T : Y ⟶ Z) : R ≫ (S ⊔ T) = R ≫ S ⊔ R ≫ T
+  sup_comp {X Y Z : C} (R S : X ⟶ Y) (T : Y ⟶ Z) : (R ⊔ S) ≫ T = R ≫ T ⊔ S ≫ T
+  comp_bot {X Y Z : C} (R : X ⟶ Y) : R ≫ (⊥ : Y ⟶ Z) = ⊥
+  bot_comp {X Y Z : C} (S : Y ⟶ Z) : (⊥ : X ⟶ Y) ≫ S = ⊥
+
 /-- A division allegory (B&dM 4.5): `(· ≫ S) ⊣ (· / S)` and `(R ≫ ·) ⊣ (R \\ ·)`. -/
 class DivisionAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] extends Allegory C where
   rdiv {X Y Z : C} : (X ⟶ Z) → (Y ⟶ Z) → (X ⟶ Y)
@@ -34,8 +43,10 @@ class DivisionAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, SemilatticeIn
   galois_ldiv {X Y Z : C} (R : X ⟶ Y) : GaloisConnection (fun S : Y ⟶ Z => R ≫ S) (ldiv R)
 
 /-- A power allegory (B&dM 4.6): a power object `P Y` with membership `∋ : P Y ⟶ Y`, and the power transpose `Λ R`, the
-    one map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) with `f ∋ = R`. -/
-class PowerAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] extends Allegory C where
+    one map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) with `f ∋ = R`. Distributive and division (Freyd §2.4), because
+    `est` reads `⊔` and `/`; the two parents share one `Allegory`. -/
+class PowerAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
+    extends DistributiveAllegory C, DivisionAllegory C where
   P : C → C
   mem (Y : C) : P Y ⟶ Y
   lam {X Y : C} : (X ⟶ Y) → (X ⟶ P Y)
@@ -111,6 +122,78 @@ theorem dom_comp_dom (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) = dom (R �
 
 end Allegory
 
+namespace DistributiveAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
+  [DistributiveAllegory C] {S S' X Y X' Y' Z W : C}
+open Allegory
+
+/-- `(R ⊔ S)° = R° ⊔ S°`, the dual of `recip_inf`. -/
+theorem recip_sup (R S : X ⟶ Y) : (R ⊔ S)° = R° ⊔ S° :=
+  le_antisymm
+    (le_recip_iff.1 (sup_le (by simpa only [recip_recip] using recip_mono (le_sup_left (a := R°) (b := S°)))
+      (by simpa only [recip_recip] using recip_mono (le_sup_right (a := R°) (b := S°)))))
+    (sup_le (recip_mono le_sup_left) (recip_mono le_sup_right))
+
+/-- `⊥° = ⊥`. -/
+theorem recip_bot : (⊥ : X ⟶ Y)° = ⊥ := le_bot_iff.1 (le_recip_iff.1 bot_le)
+
+/-- `i`, `j` inject `X`, `Y` into their coproduct `S` (B&dM 5.9, Freyd §2.215): each is undone by its converse,
+    the two are disjoint, and together they cover `S`. -/
+structure IsCoproduct (i : X ⟶ S) (j : Y ⟶ S) : Prop where
+  inl_recip : i ≫ i° = 𝟙 X
+  inr_recip : j ≫ j° = 𝟙 Y
+  inl_inr : i ≫ j° = ⊥
+  cover : i° ≫ i ⊔ j° ≫ j = 𝟙 S
+
+/-- `j i° = ⊥`: the converse of `inl_inr`. -/
+theorem IsCoproduct.inr_inl {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : j ≫ i° = ⊥ :=
+  calc j ≫ i° = (i ≫ j°)° := by rw [recip_comp, recip_recip]
+    _ = ⊥ := by rw [h.inl_inr, recip_bot]
+
+/-- `[R, T] = i° R ⊔ j° T` (B&dM 5.9), over the injections `i`, `j`. -/
+def junc (i : X ⟶ S) (j : Y ⟶ S) (R : X ⟶ Z) (T : Y ⟶ Z) : S ⟶ Z := i° ≫ R ⊔ j° ≫ T
+
+variable {i : X ⟶ S} {j : Y ⟶ S}
+
+/-- `[R, T] U = [R U, T U]`. -/
+theorem junc_comp (R : X ⟶ Z) (T : Y ⟶ Z) (U : Z ⟶ W) : junc i j R T ≫ U = junc i j (R ≫ U) (T ≫ U) :=
+  calc junc i j R T ≫ U = (i° ≫ R) ≫ U ⊔ (j° ≫ T) ≫ U := sup_comp _ _ _
+    _ = junc i j (R ≫ U) (T ≫ U) := by rw [Category.assoc, Category.assoc]; rfl
+
+/-- `i [R, T] = R`. -/
+theorem inl_junc (h : IsCoproduct i j) (R : X ⟶ Z) (T : Y ⟶ Z) : i ≫ junc i j R T = R :=
+  calc i ≫ junc i j R T = (i ≫ i°) ≫ R ⊔ (i ≫ j°) ≫ T := by rw [junc, comp_sup, Category.assoc, Category.assoc]
+    _ = R := by rw [h.inl_recip, h.inl_inr, Category.id_comp, bot_comp, sup_bot_eq]
+
+/-- `j [R, T] = T`. -/
+theorem inr_junc (h : IsCoproduct i j) (R : X ⟶ Z) (T : Y ⟶ Z) : j ≫ junc i j R T = T :=
+  calc j ≫ junc i j R T = (j ≫ i°) ≫ R ⊔ (j ≫ j°) ≫ T := by rw [junc, comp_sup, Category.assoc, Category.assoc]
+    _ = T := by rw [h.inr_inl, h.inr_recip, Category.id_comp, bot_comp, bot_sup_eq]
+
+/-- `(R + T) [U, V] = [R U, T V]`, `R + T` the sum map `[R i', T j']`. -/
+theorem sumMap_junc {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (h : IsCoproduct i' j') (R : X ⟶ X') (T : Y ⟶ Y') (U : X' ⟶ Z)
+    (V : Y' ⟶ Z) : junc i j (R ≫ i') (T ≫ j') ≫ junc i' j' U V = junc i j (R ≫ U) (T ≫ V) := by
+  rw [junc_comp, Category.assoc, Category.assoc, inl_junc h, inr_junc h]
+
+/-- `[R, T]° = R° i ⊔ T° j`. -/
+theorem junc_recip (R : X ⟶ Z) (T : Y ⟶ Z) : (junc i j R T)° = R° ≫ i ⊔ T° ≫ j := by
+  rw [junc, recip_sup, recip_comp, recip_comp, recip_recip, recip_recip]
+
+/-- `(R + T)° = R° + T°`. -/
+theorem junc_sumMap_recip {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (R : X ⟶ X') (T : Y ⟶ Y') :
+    (junc i j (R ≫ i') (T ≫ j'))° = junc i' j' (R° ≫ i) (T° ≫ j) := by
+  rw [junc_recip, recip_comp, recip_comp, junc, Category.assoc, Category.assoc]
+
+/-- `[R, T]` is monotone in both arguments. -/
+theorem junc_mono {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (hR : R ≤ R') (hT : T ≤ T') : junc i j R T ≤ junc i j R' T' :=
+  sup_le_sup (comp_mono le_rfl hR) (comp_mono le_rfl hT)
+
+/-- `[R ⊔ R', T ⊔ T'] = [R, T] ⊔ [R', T']`. -/
+theorem junc_sup (R R' : X ⟶ Z) (T T' : Y ⟶ Z) : junc i j (R ⊔ R') (T ⊔ T') = junc i j R T ⊔ junc i j R' T' := by
+  rw [junc, junc, junc, comp_sup, comp_sup, sup_sup_sup_comm]
+
+end DistributiveAllegory
+
 namespace DivisionAllegory
 variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [DivisionAllegory C] {V X Y Z : C}
 
@@ -130,9 +213,81 @@ theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : ldiv (S₁ �
     _ ↔ S₂ ≫ T ≤ ldiv S₁ R := galois_ldiv _ _ _
     _ ↔ T ≤ ldiv S₂ (ldiv S₁ R) := galois_ldiv _ _ _
 
+/-- `R / (S ⊔ T) = R / S ⊓ R / T`: `R / ·` turns joins into meets;
+    `U (S ⊔ T) = U S ⊔ U T` is `galois_ldiv`'s `l_sup`. -/
+theorem rdiv_sup {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [DivisionAllegory C] {X Y Z : C}
+    (R : X ⟶ Z) (S T : Y ⟶ Z) : rdiv R (S ⊔ T) = rdiv R S ⊓ rdiv R T :=
+  eq_of_forall_le_iff fun U => calc
+    U ≤ rdiv R (S ⊔ T) ↔ U ≫ (S ⊔ T) ≤ R := (galois_rdiv _ _ _).symm
+    _ ↔ U ≫ S ⊔ U ≫ T ≤ R := by rw [show U ≫ (S ⊔ T) = U ≫ S ⊔ U ≫ T from (galois_ldiv U).l_sup]
+    _ ↔ U ≫ S ≤ R ∧ U ≫ T ≤ R := sup_le_iff
+    _ ↔ U ≤ rdiv R S ∧ U ≤ rdiv R T := and_congr (galois_rdiv _ _ _) (galois_rdiv _ _ _)
+    _ ↔ U ≤ rdiv R S ⊓ rdiv R T := le_inf_iff.symm
+
 end DivisionAllegory
 
-/-! ### `Core.Rel` is a division and power allegory: the fields, proved pointwise -/
+namespace Allegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [Allegory C] {X Y Z : C}
+
+/-- A simple `f` (`f° f ≤ 𝟙`) distributes over meets on its right (Freyd §2.13): `≥` is `modular'` at `f`, `R`,
+    `f T`, then `f° f ≤ 𝟙`. -/
+theorem simple_comp_inf {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R T : Y ⟶ Z) : f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
+  le_antisymm (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right))
+    (calc f ≫ R ⊓ f ≫ T ≤ f ≫ (R ⊓ (f° ≫ f ≫ T)) := modular' _ _ _
+      _ ≤ f ≫ (R ⊓ (𝟙 Y ≫ T)) :=
+        comp_mono le_rfl (inf_le_inf_left _ (by rw [← Category.assoc]; exact comp_mono hS le_rfl))
+      _ = f ≫ (R ⊓ T) := by rw [Category.id_comp])
+
+end Allegory
+
+namespace DivisionAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [DivisionAllegory C] {X Y Z : C}
+open Allegory
+
+/-- Dividing by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is composing with `f°`: `R / f = R f°`, as
+    `(· f) ⊣ (· f°)` and `(· f) ⊣ (· / f)` share their left adjoint. -/
+theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : rdiv R f = R ≫ f° :=
+  eq_of_forall_le_iff fun T => (galois_rdiv _ _ _).symm.trans
+    ⟨fun h => calc T = T ≫ 𝟙 Y := (Category.comp_id _).symm
+        _ ≤ T ≫ f ≫ f° := comp_mono le_rfl hE
+        _ = (T ≫ f) ≫ f° := (Category.assoc _ _ _).symm
+        _ ≤ R ≫ f° := comp_mono h le_rfl,
+     fun h => calc T ≫ f ≤ (R ≫ f°) ≫ f := comp_mono h le_rfl
+        _ = R ≫ f° ≫ f := Category.assoc _ _ _
+        _ ≤ R ≫ 𝟙 Z := comp_mono le_rfl hS
+        _ = R := Category.comp_id _⟩
+
+end DivisionAllegory
+
+namespace PowerAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)] [PowerAllegory C]
+  {X Y : C}
+open Allegory DivisionAllegory
+
+/-- `Λ R ∋ = R` (Freyd §2.41): `Λ R` is a map, so `lam_up` at `f = Λ R` reads it back. -/
+theorem Λ_eps_eq (R : X ⟶ Y) : lam R ≫ mem Y = R := (lam_up (lam_entire R) (lam_simple R)).1 rfl
+
+/-- `est(Q) = ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°` (B&dM 7.1's `max`, `doc/rel-architecture.zh.typ` §1): `s est(Q) b` when `b ∈ s` and
+    `b (Q ⊔ 𝟙) a` for every `a ∈ s`. -/
+def est (Q : Y ⟶ Y) : P Y ⟶ Y := mem Y ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y))°
+
+/-- `est(Q) ≤ ∋`: an extremum is a member. -/
+theorem est_le_eps (Q : Y ⟶ Y) : est Q ≤ mem Y := inf_le_left
+
+/-- **(7.5)**: `Λ S est(Q) = S ⊓ ((Q ⊔ 𝟙) / S)°`: `Λ S` is simple, so it enters both sides of the meet, and a map
+    `Λ S` divides as `(Λ S)°` (`rdiv_map`), so `((Q ⊔ 𝟙) / ∋) (Λ S)° = (Q ⊔ 𝟙) / (Λ S ∋)`. -/
+theorem Λ_comp_est (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) S)° :=
+  calc lam S ≫ est Q = lam S ≫ mem Y ⊓ lam S ≫ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y))° :=
+        simple_comp_inf (lam_simple S) _ _
+    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y) ≫ (lam S)°)° := by rw [Λ_eps_eq, recip_comp, recip_recip]
+    _ = S ⊓ (DivisionAllegory.rdiv (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y)) (lam S))° := by
+      rw [← rdiv_map (lam_entire S) (lam_simple S)]
+    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (lam S ≫ mem Y))° := by rw [rdiv_comp]
+    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) S)° := by rw [Λ_eps_eq]
+
+end PowerAllegory
+
+/-! ### `Core.Rel` is a distributive, division and power allegory: the fields, proved pointwise -/
 
 instance : Allegory RelObj.{u} where
   recip R := flip R
@@ -141,6 +296,12 @@ instance : Allegory RelObj.{u} where
   recip_mono := Rel.recip_mono
   comp_mono := Rel.comp_mono
   modular := Rel.modular
+
+instance : DistributiveAllegory RelObj.{u} where
+  comp_sup R _ _ := (Rel.galois_ldiv R).l_sup
+  sup_comp _ _ T := (Rel.galois_rdiv T).l_sup
+  comp_bot R := (Rel.galois_ldiv R).l_bot
+  bot_comp S := (Rel.galois_rdiv S).l_bot
 
 instance : DivisionAllegory RelObj.{u} where
   rdiv := Rel.rdiv
@@ -203,6 +364,68 @@ theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X
 /-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)` -/
 theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (S₁ ≫ S₂) X = ldiv S₂ (ldiv S₁ X) :=
   DivisionAllegory.ldiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) S₁ S₂ X
+
+/-! ### The distributive laws and the coproduct `[R,S]` on the root `Rel α β` (Freyd §2.2, B&dM 5.9) -/
+
+theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) :=
+  DistributiveAllegory.comp_sup (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
+
+theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ⊔ S) ≫ T = (R ≫ T) ⊔ (S ≫ T) :=
+  DistributiveAllegory.sup_comp (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
+
+theorem comp_zero (R : Rel α β) : R ≫ (⊥ : Rel β γ) = ⊥ :=
+  DistributiveAllegory.comp_bot (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R
+
+theorem zero_comp (R : Rel β γ) : (⊥ : Rel α β) ≫ R = ⊥ :=
+  DistributiveAllegory.bot_comp (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R
+
+theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° :=
+  DistributiveAllegory.recip_sup (C := RelObj) (X := .of α) (Y := .of β) R S
+
+/-- `R / S` turns joins in `S` into meets. -/
+theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : rdiv X (S ⊔ S') = rdiv X S ⊓ rdiv X S' :=
+  DivisionAllegory.rdiv_sup (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) X S S'
+
+/-- `inl`, `inr` are the injections of the coproduct `α ⊕ β`. -/
+theorem isCoproduct :
+    DistributiveAllegory.IsCoproduct (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) inl inr where
+  inl_recip := ext fun _ _ => ⟨fun ⟨_, h, h'⟩ => Sum.inl.inj (h.symm.trans h'), fun h => h ▸ ⟨_, rfl, rfl⟩⟩
+  inr_recip := ext fun _ _ => ⟨fun ⟨_, h, h'⟩ => Sum.inr.inj (h.symm.trans h'), fun h => h ▸ ⟨_, rfl, rfl⟩⟩
+  inl_inr := ext fun _ _ => ⟨fun ⟨_, h, h'⟩ => Sum.inl_ne_inr (h.symm.trans h'), False.elim⟩
+  cover := inl_inr_union
+
+/-- `inl [R,S] = R`. -/
+theorem inl_junc (R : Rel α γ) (S : Rel β γ) : inl ≫ junc R S = R :=
+  DistributiveAllegory.inl_junc (C := RelObj) (Z := .of γ) isCoproduct R S
+
+/-- `inr [R,S] = S`. -/
+theorem inr_junc (R : Rel α γ) (S : Rel β γ) : inr ≫ junc R S = S :=
+  DistributiveAllegory.inr_junc (C := RelObj) (Z := .of γ) isCoproduct R S
+
+/-- `[R,S] T = [R T, S T]`. -/
+theorem junc_comp (R : Rel α γ) (S : Rel β γ) (T : Rel γ δ) : junc R S ≫ T = junc (R ≫ T) (S ≫ T) :=
+  DistributiveAllegory.junc_comp (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (W := .of δ) (i := inl) (j := inr) R S T
+
+/-- `(R + S) [T,U] = [R T, S U]`, `R + S` the sum map `[R inl, S inr]`. -/
+theorem sumMap_junc {ε : Type u} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε) (U : Rel δ ε) :
+    junc (R ≫ inl) (S ≫ inr) ≫ junc T U = junc (R ≫ T) (S ≫ U) :=
+  DistributiveAllegory.sumMap_junc (C := RelObj) (S := .of (α ⊕ β)) (Z := .of ε) (i := inl) (j := inr) isCoproduct
+    R S T U
+
+theorem junc_sumMap_recip (R : Rel α γ) (S : Rel β δ) :
+    (junc (R ≫ inl) (S ≫ inr))° = junc (R° ≫ inl) (S° ≫ inr) :=
+  DistributiveAllegory.junc_sumMap_recip (C := RelObj) (S := .of (α ⊕ β)) (S' := .of (γ ⊕ δ)) (i := inl) (j := inr)
+    (i' := inl) (j' := inr) R S
+
+theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) :=
+  DistributiveAllegory.junc_recip (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R S
+
+@[gcongr] theorem junc_mono {R R' : Rel α γ} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
+  DistributiveAllegory.junc_mono (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) hR hS
+
+/-- `[R ∪ R', S ∪ S'] = [R, S] ∪ [R', S']`: the coproduct of relations keeps joins. -/
+theorem junc_sup (R R' : Rel α γ) (S S' : Rel β γ) : junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' :=
+  DistributiveAllegory.junc_sup (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R R' S S'
 
 end Rel
 end Rel.Core
