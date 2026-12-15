@@ -3,6 +3,7 @@ import Rel.Lang.HomAttr
 import Rel.Lang.Laws.Elems
 import Rel.Lang.Laws.NatFold
 import Rel.Lang.Laws.Relator
+import Rel.Lang.ObjNotation
 import Rel.Lang.RelAttr
 import Rel.Run.Lang.Gen
 
@@ -12,19 +13,7 @@ import Rel.Run.Lang.Gen
 
 namespace Rel
 
-/-- The list object `[A]`; the relator `Prog.L` is its action on relations, chosen by the argument's type. -/
-@[rel law] abbrev Obj.L (A : Obj) : Obj := A.arr
-/-- The power object `P(A)`. -/
-@[rel law] abbrev Obj.P (A : Obj) : Obj := A.set
-/-- `A.L⁺`, the nonempty lists `Obj.nonEmpty A`: B&dM's `L⁺`, written postfix as the book does. -/
-notation:max x:max ".L⁺" => Obj.nonEmpty x
-/-- `a.L⁺` on an identifier: Lean's lexer reads `a.L` as one dotted identifier, so the notation above never sees it;
-    this one takes the identifier's last component off with the `Name` reader, and refuses any other `x⁺`. -/
-syntax:max ident noWs "⁺" : term
-macro_rules
-  | `($x:ident⁺) => match x.getId with
-    | .str p "L" => if p.isAnonymous then Lean.Macro.throwUnsupported else `(Obj.nonEmpty $(Lean.mkIdentFrom x p))
-    | _ => Lean.Macro.throwUnsupported
+attribute [rel law] Obj.L Obj.P Obj.N
 
 namespace Prog
 open Rel.Lang
@@ -128,8 +117,8 @@ scoped infixr:35 " × " => prod
 /-- `zip`: two lists to the list of their pairs, cut at the shorter. -/
 @[rel law] def zip : A.L × B.L ⟶ (A × B).L := Core.Rel.graph fun p => List.zip p.1 p.2
 /-- `toList`: a non-empty list read as a list; `toNonEmpty` its converse. -/
-@[rel law] def toList : A.nonEmpty ⟶ A.L := toListDen
-@[rel law] def toNonEmpty : A.L ⟶ A.nonEmpty := toListDen°
+@[rel law] def toList : A.L⁺ ⟶ A.L := toListDen
+@[rel law] def toNonEmpty : A.L ⟶ A.L⁺ := toListDen°
 
 -- N2S
 /-- `{(a, v)}`: the one pair `(a, v)` (note §3, relation literal); the pair's objects come from the expected type. -/
@@ -267,7 +256,7 @@ end Row
 @[rel law] def foldNP {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) : Obj.nat × P ⟶ B :=
   foldP (foldN (⊤ ≫ ran ⟨𝟙, ⟨⊤, 𝟙⟩ ≫ e⟩) ⟨π₁, ⟨π₂, π₁⟩ ≫ S⟩)
 /-- `⦇S⦈` on non-empty lists, `S : F(A,B) ⟶ B`: the last member through `inl`, each earlier one through `inr`. -/
-@[rel law] def fold (S : Obj.F A B ⟶ B) : A.nonEmpty ⟶ B :=
+@[rel law] def fold (S : Obj.F A B ⟶ B) : A.L⁺ ⟶ B :=
   toListDen ≫ foldrDen (ran (inl : Obj.one ⟶ Obj.one + B))
     ((⟨π₁, π₂ ≫ inl°⟩ ≫ π₁ ≫ inl ≫ S ⊔ ⟨π₁, π₂ ≫ inr°⟩ ≫ inr ≫ S) ≫ inr) ≫ inr°
 
@@ -278,12 +267,14 @@ scoped notation "⦇" e ", " f "⦈ʳ" => foldR e f
 scoped notation "⦇" e ", " f "⦈ʳₚ" => foldRP e f
 scoped notation "⦇" e ", " f "⦈" => foldN e f
 scoped notation "⦇" e ", " f "⦈ₚ" => foldNP e f
-scoped notation "L⁺" => Obj.nonEmpty
+
+/-- info: fun A n => (A.L⁺, A.N n) : Obj → ℕ → Obj × Obj -/
+#guard_msgs in #check fun (A : Obj) (n : Nat) => (A.L⁺, Obj.vec n A)
 
 namespace Row
 /-- `α`: the non-empty list algebra `[τ, cons]` (`alphaNonEmptyEl`), and its converse. -/
-@[rel law] def α : Obj.F A A.nonEmpty ⟶ A.nonEmpty := Core.Rel.graph alphaNonEmptyEl
-@[rel law] def «α°» : A.nonEmpty ⟶ Obj.F A A.nonEmpty := (Core.Rel.graph alphaNonEmptyEl)°
+@[rel law] def α : Obj.F A A.L⁺ ⟶ A.L⁺ := Core.Rel.graph alphaNonEmptyEl
+@[rel law] def «α°» : A.L⁺ ⟶ Obj.F A A.L⁺ := (Core.Rel.graph alphaNonEmptyEl)°
 
 /- The rows of the tables `arithOps`, `floatOps`, `cmpOps` (`rowDens`), one word per entry read off the table's own
    term, so a new entry has its word; an entry whose word exists (`plus`, a program word) keeps it. -/

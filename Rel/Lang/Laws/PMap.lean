@@ -45,7 +45,7 @@ theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ 𝟙 
 /-- The only objects `α`'s signature `A + A×L⁺(A) ⟶ L⁺(A)` unifies with. -/
 private theorem alphaNonEmpty_shape {A B : Obj} {ts}
     (hty : (alphaNonEmpty.sig.2.1.unify A [] >>= alphaNonEmpty.sig.2.2.unify B) = some ts) :
-    ∃ X : Obj, A = .sum X (.prod X (.nonEmpty X)) ∧ B = .nonEmpty X := by
+    ∃ X : Obj, A = .sum X (.prod X X.L⁺) ∧ B = X.L⁺ := by
   cases A <;> simp [alphaNonEmpty, OExp.unify, List.lookup] at hty
   next X Y =>
     cases Y <;> simp [OExp.unify, List.lookup] at hty
@@ -82,7 +82,7 @@ theorem Prim.mapAt_den (r : Prim) {A B : Obj} (h : r.mapAt A B = true) :
       have hd : Prim.den r A B [] = Prim.den alphaNonEmpty A B [] := by
         unfold Prim.den
         simp only [List.map_nil, hs, hr, hσ]
-      have shape : ∃ X : Obj, A = .sum X (.prod X (.nonEmpty X)) ∧ B = .nonEmpty X := by
+      have shape : ∃ X : Obj, A = .sum X (.prod X X.L⁺) ∧ B = X.L⁺ := by
         unfold Prim.objs at hσ
         cases hty : (alphaNonEmpty.sig.2.1.unify A [] >>= alphaNonEmpty.sig.2.2.unify B)
         · rw [hty] at hσ; cases hσ

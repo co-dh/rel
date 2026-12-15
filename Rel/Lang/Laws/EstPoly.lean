@@ -559,20 +559,20 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
     non-emptiness test and `P(α)` has an image for each candidate of the cheapest tail. `α`, `α°` are the calls a
     program opening listFix elaborates its `al`, `al°` to. -/
 theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
-    {ca cc : Lean.Name} {cav ccv : Option Lean.Name} {aos cos : List Obj} {R : Tm (.nonEmpty A) (.nonEmpty A)} (ρ : Val)
+    {ca cc : Lean.Name} {cav ccv : Option Lean.Name} {aos cos : List Obj} {R : Tm A.L⁺ A.L⁺} (ρ : Val)
     (hmono : LE.le (Tm.den ρ (Tm.nonEmptyMap (A := A) R))
-      (Tm.den ρ (((Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).comp R).comp
-        (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A))))))) :
+      (Tm.den ρ (((Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺).comp R).comp
+        (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm A.L⁺ (.sum A (.prod A A.L⁺)))))) :
     LE.le (Tm.den ρ ((Tm.nonEmptyMap (A := A) (Tm.est (pairTest R)).fromSet).comp
-        (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A))))
-      (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).lam.toSet).comp
-        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
+        (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺)))
+      (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem A.L⁺)).lam.toSet).comp
+        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺))).comp
           (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
-  have hal : ∀ x y, (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)).den ρ x y ↔
+  have hal : ∀ x y, (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺).den ρ x y ↔
       y = alphaNonEmptyEl x := fun x y => by simp only [Tm.den, Prim.den_alphaNonEmpty]; rfl
-  have halc : ∀ y x, (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm (.nonEmpty A) (.sum A (.prod A (.nonEmpty A)))).den ρ y x ↔
+  have halc : ∀ y x, (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm A.L⁺ (.sum A (.prod A A.L⁺))).den ρ y x ↔
       y = alphaNonEmptyEl x := fun y x => by simp only [Tm.den, Prim.den_alphaNonEmptyConv]; rfl
-  have hR : ∀ (a : A.El) (m x : (Obj.nonEmpty A).El), R.den ρ m x →
+  have hR : ∀ (a : A.El) (m x : A.L⁺.El), R.den ρ m x →
       R.den ρ (alphaNonEmptyEl (.inr (a, m))) (alphaNonEmptyEl (.inr (a, x))) := by
     intro a m x h
     have h' := hmono (Sum.inr (a, m)) (Sum.inr (a, x))
@@ -584,21 +584,21 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
     exact hRq
   have hid : ∀ (a b : A.El), (Tm.id : Tm A A).den ρ a b ↔ b = a := fun a b => by
     simp [Tm.den, eq_comm]
-  have hest : ∀ (s : (Obj.set (.nonEmpty A)).El) m, ((Tm.est (pairTest R)).fromSet).den ρ s m ↔
+  have hest : ∀ (s : (Obj.set A.L⁺).El) m, ((Tm.est (pairTest R)).fromSet).den ρ s m ↔
       m ∈ s.1 ∧ ∀ d ∈ s.1, d ≠ m → R.den ρ m d := fun s m => by
     rw [Tm.fromSet_iff, Tm.est_den, estDen_iff']
     exact and_congr_right fun _ => forall₂_congr fun d _ => imp_congr_right fun _ => Tm.pairTest_den ρ R m d
   -- `cp` at `x` is the set whose members are `ys`, `P(α)` sends it to the set of the `α`-images `ys.map α`
-  have hgo : ∀ (x : (Obj.sum A (.prod A (.set (.nonEmpty A)))).El)
-      (ys : List (Obj.sum A (.prod A (.nonEmpty A))).El) (w : (Obj.nonEmpty A).El),
-      (∀ y, y ∈ ys ↔ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).den ρ x y) →
+  have hgo : ∀ (x : (Obj.sum A (.prod A (.set A.L⁺))).El)
+      (ys : List (Obj.sum A (.prod A A.L⁺)).El) (w : A.L⁺.El),
+      (∀ y, y ∈ ys ↔ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem A.L⁺)).den ρ x y) →
       w ∈ ys.map alphaNonEmptyEl → (∀ d ∈ ys.map alphaNonEmptyEl, d ≠ w → R.den ρ w d) →
-      Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.nonEmpty A))).lam.toSet).comp
-        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A (.nonEmpty A))) (.nonEmpty A)))).comp
+      Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem A.L⁺)).lam.toSet).comp
+        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺))).comp
           (Tm.prim elemsRow)).comp (Tm.est (pairTest R))) x w := by
     intro x ys w hys hw hmin
-    obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A (.nonEmpty A))) ys
-    obtain ⟨t, ht⟩ := set_of_list (B := .nonEmpty A) (ys.map alphaNonEmptyEl)
+    obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A A.L⁺)) ys
+    obtain ⟨t, ht⟩ := set_of_list (B := A.L⁺) (ys.map alphaNonEmptyEl)
     rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.den_comp_eq, Tm.pCall_den, Relation.comp_assoc]
     refine ⟨t, ⟨u, (Tm.toSet_iff ρ _ _ _).2 ((lamDen_iff _ _ _).2 ⟨Obj.set_sorted u, fun y => (hu y).trans (hys y)⟩),
       (pDen_iff _ _ _).2 ⟨fun z hz => ?_, fun y hy => ?_⟩⟩,

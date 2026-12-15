@@ -8,7 +8,7 @@ rel_module
 
 /-! # The cylinder of B&dM §7.4 p.180–183 (`rel_program cylinderList`), on `N` and `L⁺`, as Lean declarations
 
-A row of the cylinder is an `n`-tuple of squares (`A.vec n`, B&dM's `N A`); the input is a non-empty list of rows
+A row of the cylinder is an `n`-tuple of squares (`A.N n`, B&dM's `N A`); the input is a non-empty list of rows
 (`L⁺`), and a path is a non-empty list of squares. `generate` is B&dM's `F(𝟙, moves trans N(union)) zip N(cp P(α))`:
 every path one row longer, a set per square; `paths` unions them. The greedy `Q` keeps the cheapest path per square
 (`N(min R)` with `min R = elems est R`). `fusion` is p.182–183's derivation, `cylLaws` its conclusion: the cheapest of
@@ -27,14 +27,14 @@ namespace Rel.Programs.CylinderList
 variable {A B : Obj} {n : ℕ}
 
 /-- B&dM p.182: every path one row longer, a set of them per square of the new row -/
-def generate : Obj.F (A.vec n) (A.nonEmpty.P.vec n) ⟶ A.nonEmpty.P.vec n :=
+def generate : Obj.F (A.N n) (A.L⁺.P.N n) ⟶ A.L⁺.P.N n :=
   [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N (cp ≫ P Row.α)
 
 /-- every path down the rows -/
-def paths : (A.vec n).nonEmpty ⟶ A.nonEmpty.P := ⦇generate⦈ ≫ setifyN ≫ union
+def paths : (A.N n).L⁺ ⟶ A.L⁺.P := ⦇generate⦈ ≫ setifyN ≫ union
 
 /-- B&dM p.182: the greedy step, the cheapest path per square (`min R = elems est R`) -/
-def Q (R : A.nonEmpty ⟶ A.nonEmpty) : Obj.F (A.vec n) (A.nonEmpty.vec n) ⟶ A.nonEmpty.vec n :=
+def Q (R : A.L⁺ ⟶ A.L⁺) : Obj.F (A.N n) (A.L⁺.N n) ⟶ A.L⁺.N n :=
   [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α
 
 /-- the union premise of `cylLaws`: `estConcat` read on sets, for `R` transitive -/
@@ -47,8 +47,8 @@ theorem unionEst (R : B ⟶ B) (h2 : R ≫ R ≤ R) :
 /-- B&dM p.182–183, the fusion condition, read from `Q` up to `generate` (the book goes the other way: (7.13),
     naturality of zip, functors, distribution over union (7.11), naturality of trans, naturality of moves), for `α`
     monotone on `R` and `R` transitive. -/
-theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) (h2 : R ≫ R ≤ R) :
-    ([inl, (𝟙 × N (elems ≫ est R)) ≫ inr] : Obj.F (A.vec n) (A.nonEmpty.P.vec n) ⟶ Obj.F (A.vec n) (A.nonEmpty.vec n)) ≫
+theorem fusion (R : A.L⁺ ⟶ A.L⁺) (h1 : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) (h2 : R ≫ R ≤ R) :
+    ([inl, (𝟙 × N (elems ≫ est R)) ≫ inr] : Obj.F (A.N n) (A.L⁺.P.N n) ⟶ Obj.F (A.N n) (A.L⁺.N n)) ≫
       Q R ≤ generate ≫ N (elems ≫ est R) :=
   calc [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ Q R
         = [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫
@@ -56,7 +56,7 @@ theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] 
     -- functors
     _ = [inl, (𝟙 × (N (elems ≫ est R) ≫ moves ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [sectRelator]
-        (Core.Relator.map_comp (sectRelator (A.vec n)) (N (n := n) (elems ≫ est R))
+        (Core.Relator.map_comp (sectRelator (A.N n)) (N (n := n) (elems ≫ est R))
           (moves ≫ Prelude.trans ≫ N (elems ≫ est R)))
     _ = [inl, (𝟙 × ((N (elems ≫ est R) ≫ moves) ≫ Prelude.trans ≫ N (elems ≫ est R))) ≫ inr] ≫ zipF ≫ N Row.α := by
       rel_step [] rfl
@@ -83,7 +83,7 @@ theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] 
     _ = [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ [inl, (𝟙 × N (elems ≫ est R)) ≫ inr] ≫ zipF ≫
           N Row.α := by
       rel_step [sectRelator]
-        (Core.Relator.map_comp (sectRelator (A.vec n)) (moves ≫ Prelude.trans ≫ N (n := n) union) (N (elems ≫ est R)))
+        (Core.Relator.map_comp (sectRelator (A.N n)) (moves ≫ Prelude.trans ≫ N (n := n) union) (N (elems ≫ est R)))
     -- naturality of zip: the lax naturality of `zipFT` whiskered by `F(𝟙, moves trans N(union))` and `N(α)`
     _ ≤ [inl, (𝟙 × (moves ≫ Prelude.trans ≫ N union)) ≫ inr] ≫ zipF ≫ N [inl, (𝟙 × (elems ≫ est R)) ≫ inr] ≫
           N Row.α :=
@@ -101,9 +101,9 @@ theorem fusion (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] 
     _ = generate ≫ N (elems ≫ est R) := by rel_step [generate] rfl
 
 /-- B&dM p.182 `cyl_laws`: the cheapest of the greedy paths is a cheapest of all paths. -/
-theorem cylLaws (R : A.nonEmpty ⟶ A.nonEmpty) (h1 : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) (h2 : R ≫ R ≤ R) :
-    (⦇Q R⦈ : (A.vec n).nonEmpty ⟶ _) ≫ toListN ≫ est R ≤ paths ≫ elems ≫ est R :=
-  calc (⦇Q R⦈ : (A.vec n).nonEmpty ⟶ _) ≫ toListN ≫ est R
+theorem cylLaws (R : A.L⁺ ⟶ A.L⁺) (h1 : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) (h2 : R ≫ R ≤ R) :
+    (⦇Q R⦈ : (A.N n).L⁺ ⟶ _) ≫ toListN ≫ est R ≤ paths ≫ elems ≫ est R :=
+  calc (⦇Q R⦈ : (A.N n).L⁺ ⟶ _) ≫ toListN ≫ est R
         ≤ (⦇generate⦈ ≫ N (elems ≫ est R)) ≫ toListN ≫ est R := comp_mono (foldLax (Q R) generate (N (elems ≫ est R)) (fusion R h1 h2)) le_rfl
     _ = ⦇generate⦈ ≫ (N (elems ≫ est R) ≫ toListN) ≫ est R := by rel_step [] rfl
     _ = ⦇generate⦈ ≫ (toListN ≫ L (elems ≫ est R)) ≫ est R := by rel_step [N] (toListNNat (n := n) (elems ≫ est R))

@@ -1434,11 +1434,11 @@ private theorem alphaNonEmpty_code {A : Obj} :
   constructor
   · unfold GenK.alphaNonEmpty
     alpha_wf
-  let left : _root_.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
-  let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
+  let left : _root_.Rel A.El (Obj.sum A (.prod A A.L⁺)).El := Core.Rel.inl
+  let right : _root_.Rel (Obj.prod A A.L⁺).El (Obj.sum A (.prod A A.L⁺)).El := Core.Rel.inr
   let singleton : _root_.Rel A.El (Obj.arr A).El := graph fun a => [a]
   let prepend : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
-  let tail : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.arr A).El := graph Prod.snd ≫ toListDen
+  let tail : _root_.Rel (Obj.prod A A.L⁺).El (Obj.arr A).El := graph Prod.snd ≫ toListDen
   let spec := (left° ≫ singleton ⊔ right° ≫ (rpair (graph Prod.fst) tail ≫ prepend)) ≫ toListDen°
   have e : spec = graph alphaNonEmptyEl := by
     apply Core.Rel.ext
@@ -1459,15 +1459,15 @@ private theorem alphaNonEmptyConv_code {A : Obj} :
   constructor
   · unfold GenK.alphaNonEmptyConv
     alpha_wf
-  let left : _root_.Rel A.El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inl
-  let right : _root_.Rel (Obj.prod A (.nonEmpty A)).El (Obj.sum A (.prod A (.nonEmpty A))).El := Core.Rel.inr
+  let left : _root_.Rel A.El (Obj.sum A (.prod A A.L⁺)).El := Core.Rel.inl
+  let right : _root_.Rel (Obj.prod A A.L⁺).El (Obj.sum A (.prod A A.L⁺)).El := Core.Rel.inr
   let splitList : _root_.Rel (Obj.prod A (.arr A)).El (Obj.arr A).El := graph fun p => p.1 :: p.2
   let head : _root_.Rel (Obj.prod A (.arr A)).El A.El := graph Prod.fst
-  let tail : _root_.Rel (Obj.prod A (.arr A)).El (Obj.nonEmpty A).El := graph Prod.snd ≫ toListDen°
+  let tail : _root_.Rel (Obj.prod A (.arr A)).El A.L⁺.El := graph Prod.snd ≫ toListDen°
   let singleton := sdiff head ((𝟙 _ ⊓ tail ≫ tail°) ≫ head)
   let spec := (toListDen ≫ splitList°) ≫ (singleton ≫ left ⊔ rpair head tail ≫ right)
   have e : spec = (graph alphaNonEmptyEl)° := by
-    have ht (p : (Obj.prod A (.arr A)).El) (xs : (Obj.nonEmpty A).El) : tail p xs ↔ p.2 = xs.val := by
+    have ht (p : (Obj.prod A (.arr A)).El) (xs : A.L⁺.El) : tail p xs ↔ p.2 = xs.val := by
       simp [tail, Core.Rel.graph, flip, Function.flip_def, eq_comm]
     have hs (p : (Obj.prod A (.arr A)).El) (a : A.El) : singleton p a ↔ a = p.1 ∧ p.2 = [] := by
       constructor

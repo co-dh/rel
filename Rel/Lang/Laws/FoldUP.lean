@@ -362,7 +362,7 @@ theorem fold1Den_lax {A B B' : Obj} {w : _root_.Rel A.El B.El} {S : _root_.Rel (
       exact ⟨b', (fold1Den_cons w' S' a ys b').2 (Or.inr ⟨c', hc', hS'⟩), hT'⟩
 
 /-- `α` is injective: its two cases give lists of different lengths, and each case is read back off its list. -/
-theorem alphaNonEmptyEl_inj {A : Obj} {x x' : (Obj.sum A (.prod A (.nonEmpty A))).El}
+theorem alphaNonEmptyEl_inj {A : Obj} {x x' : (Obj.sum A (.prod A A.L⁺)).El}
     (h : alphaNonEmptyEl x = alphaNonEmptyEl x') : x = x' := by
   have h := congrArg Subtype.val h
   rcases x with a | ⟨a, ⟨t, ht⟩⟩ <;> rcases x' with a' | ⟨a', ⟨t', ht'⟩⟩ <;>
@@ -373,8 +373,8 @@ theorem alphaNonEmptyEl_inj {A : Obj} {x x' : (Obj.sum A (.prod A (.nonEmpty A))
   · cases h; rfl
 
 /-- `α` is onto: a non-empty list is a singleton or a head in front of a non-empty tail. -/
-theorem alphaNonEmptyEl_onto {A : Obj} (y : (Obj.nonEmpty A).El) :
-    ∃ x : (Obj.sum A (.prod A (.nonEmpty A))).El, y = alphaNonEmptyEl x := by
+theorem alphaNonEmptyEl_onto {A : Obj} (y : A.L⁺.El) :
+    ∃ x : (Obj.sum A (.prod A A.L⁺)).El, y = alphaNonEmptyEl x := by
   obtain ⟨l, hl⟩ := y
   match l, hl with
   | [a], _ => exact ⟨.inl a, rfl⟩

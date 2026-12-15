@@ -50,29 +50,29 @@ local macro "list_row_objs" : tactic =>
     List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup, toListRow, toNonEmptyRow,
     alphaNonEmpty, alphaNonEmptyConv])
 
-theorem Prim.den_toListRow {B : Obj} : Prim.den toListRow (.nonEmpty B) (.arr B) [] = toListDen := by
-  have ho : toListRow.objs (.nonEmpty B) (.arr B) [] = some [B] := by list_row_objs
+theorem Prim.den_toListRow {B : Obj} : Prim.den toListRow B.L⁺ (.arr B) [] = toListDen := by
+  have ho : toListRow.objs B.L⁺ (.arr B) [] = some [B] := by list_row_objs
   unfold Prim.den
   rw [show rowDens.find? (·.1.sym == toListRow.sym) = some ⟨RowCode.toList, fun _ _ => toListDen⟩ from rfl]
   simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
 
-theorem Prim.den_toNonEmptyRow {B : Obj} : Prim.den toNonEmptyRow (.arr B) (.nonEmpty B) [] = toListDen° := by
-  have ho : toNonEmptyRow.objs (.arr B) (.nonEmpty B) [] = some [B] := by list_row_objs
+theorem Prim.den_toNonEmptyRow {B : Obj} : Prim.den toNonEmptyRow (.arr B) B.L⁺ [] = toListDen° := by
+  have ho : toNonEmptyRow.objs (.arr B) B.L⁺ [] = some [B] := by list_row_objs
   unfold Prim.den
   rw [show rowDens.find? (·.1.sym == toNonEmptyRow.sym) = some ⟨RowCode.toNonEmpty, fun _ _ => toListDen°⟩ from rfl]
   simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
 
 theorem Prim.den_alphaNonEmpty {B : Obj} :
-    Prim.den alphaNonEmpty (.sum B (.prod B (.nonEmpty B))) (.nonEmpty B) [] = graph alphaNonEmptyEl := by
-  have ho : alphaNonEmpty.objs (.sum B (.prod B (.nonEmpty B))) (.nonEmpty B) [] = some [B] := by list_row_objs
+    Prim.den alphaNonEmpty (.sum B (.prod B B.L⁺)) B.L⁺ [] = graph alphaNonEmptyEl := by
+  have ho : alphaNonEmpty.objs (.sum B (.prod B B.L⁺)) B.L⁺ [] = some [B] := by list_row_objs
   unfold Prim.den
   rw [show rowDens.find? (·.1.sym == alphaNonEmpty.sym) =
     some ⟨RowCode.alphaNonEmpty, fun _ _ => graph alphaNonEmptyEl⟩ from rfl]
   simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
 
 theorem Prim.den_alphaNonEmptyConv {B : Obj} :
-    Prim.den alphaNonEmptyConv (.nonEmpty B) (.sum B (.prod B (.nonEmpty B))) [] = (graph alphaNonEmptyEl)° := by
-  have ho : alphaNonEmptyConv.objs (.nonEmpty B) (.sum B (.prod B (.nonEmpty B))) [] = some [B] := by list_row_objs
+    Prim.den alphaNonEmptyConv B.L⁺ (.sum B (.prod B B.L⁺)) [] = (graph alphaNonEmptyEl)° := by
+  have ho : alphaNonEmptyConv.objs B.L⁺ (.sum B (.prod B B.L⁺)) [] = some [B] := by list_row_objs
   unfold Prim.den
   rw [show rowDens.find? (·.1.sym == alphaNonEmptyConv.sym) =
     some ⟨RowCode.alphaNonEmptyConv, fun _ _ => (graph alphaNonEmptyEl)°⟩ from rfl]

@@ -23,7 +23,7 @@ theorem f2ex {α β : Type} {R : α → β → Prop} : ∀ (xs : List α), (∀ 
     obtain ⟨ys, hys⟩ := f2ex xs fun z hz => h z (by simp [hz])
     exact ⟨y :: ys, .cons hy hys⟩
 
-theorem vecMap_iff (S : A ⟶ B) (v : (A.vec n).El) (w : (B.vec n).El) : N S v w ↔ List.Forall₂ S v.1 w.1 :=
+theorem vecMap_iff (S : A ⟶ B) (v : (A.N n).El) (w : (B.N n).El) : N S v w ↔ List.Forall₂ S v.1 w.1 :=
   ⟨by rintro ⟨_, rfl, m, hm, rfl⟩; exact hm, fun h => ⟨_, rfl, _, h, rfl⟩⟩
 
 theorem tau_iff (a : A.El) (s : A.P.El) : (τ : A ⟶ A.P) a s ↔ ∀ b, b ∈ s.1 ↔ a = b := Rel.Lang.lamSet_iff _ a s
@@ -33,12 +33,12 @@ theorem setInsert_iff (x : A.El) (s s' : A.P.El) : (setInsert : A × A.P ⟶ A.P
   show (b = x ∨ ∃ w, w = s ∧ (elems ≫ «∋») w b) ↔ _
   exact or_congr Iff.rfl (exists_eq_left.trans (Rel.Lang.elemsDen_memDen s b))
 
-theorem zipN_iff (a : (A.vec n).El) (c : (B.vec n).El) (z : ((A × B).vec n).El) : (zipN : A.vec n × B.vec n ⟶ _) (a, c) z ↔ z.1 = a.1.zip c.1 := by
+theorem zipN_iff (a : (A.N n).El) (c : (B.N n).El) (z : ((A × B).N n).El) : (zipN : A.N n × B.N n ⟶ _) (a, c) z ↔ z.1 = a.1.zip c.1 := by
   constructor
   · rintro ⟨⟨_, _⟩, ⟨rfl, rfl⟩, _, rfl, h⟩; exact h.symm
   · intro h; exact ⟨(a.1, c.1), ⟨rfl, rfl⟩, _, rfl, h.symm⟩
 
-@[rel law] theorem setifyNLax (S : A ⟶ B) : N S ≫ setifyN ≤ (setifyN : A.vec n ⟶ A.P) ≫ P S := by
+@[rel law] theorem setifyNLax (S : A ⟶ B) : N S ≫ setifyN ≤ (setifyN : A.N n ⟶ A.P) ≫ P S := by
   have h : L S ≫ setify ≤ setify ≫ P S := lamLax lamListMemDom (memLax S) (by
     have := memLax S°; rw [L, Rel.Lang.listRelator.map_recip] at this; exact this)
   unfold setifyN
@@ -47,10 +47,10 @@ theorem zipN_iff (a : (A.vec n).El) (c : (B.vec n).El) (z : ((A × B).vec n).El)
   exact ⟨t, ⟨v.1, rfl, ht⟩, hp⟩
 
 /-- the sets of `trans(l)`: the one at index `i` holds the members at `i` of the tuples of `l` -/
-abbrev TSpec (l : List (A.vec n).El) (t : (A.P.vec n).El) : Prop :=
+abbrev TSpec (l : List (A.N n).El) (t : (A.P.N n).El) : Prop :=
   ∀ (i : ℕ) (s : A.P.El), t.1[i]? = some s → ∀ b, b ∈ s.1 ↔ ∃ v ∈ l, v.1[i]? = some b
 
-theorem transSpec : ∀ (l : List (A.vec n).El) (t : (A.P.vec n).El),
+theorem transSpec : ∀ (l : List (A.N n).El) (t : (A.P.N n).El),
     Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) l t → TSpec l t
   | [], t, h => absurd h (Rel.Lang.fold1Den_nil _ _ t)
   | a :: ys, t, h => by
@@ -67,7 +67,7 @@ theorem transSpec : ∀ (l : List (A.vec n).El) (t : (A.P.vec n).El),
       rw [(setInsert_iff x s0 s).1 hps b, ih i s0 hs0 b]
       simp [hx, eq_comm]
 
-theorem transTotal : ∀ (l : List (A.vec n).El), l ≠ [] → ∃ t, Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) l t
+theorem transTotal : ∀ (l : List (A.N n).El), l ≠ [] → ∃ t, Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) l t
   | [], h => absurd rfl h
   | [a], _ => by
     obtain ⟨m, hm⟩ := f2ex (R := (τ : A ⟶ A.P)) a.1 fun x _ => by
@@ -77,17 +77,17 @@ theorem transTotal : ∀ (l : List (A.vec n).El), l ≠ [] → ∃ t, Rel.Lang.f
       (Rel.Lang.fold1Den_cons _ _ a [] _).2 (.inl ⟨rfl, (vecMap_iff _ _ _).2 hm⟩)⟩
   | a :: y :: ys, _ => by
     obtain ⟨c, hc⟩ := transTotal (y :: ys) (by simp)
-    let z : ((A × A.P).vec n).El := ⟨a.1.zip c.1, by simp [a.2, c.2]⟩
+    let z : ((A × A.P).N n).El := ⟨a.1.zip c.1, by simp [a.2, c.2]⟩
     obtain ⟨m, hm⟩ := f2ex (R := (setInsert : A × A.P ⟶ A.P)) z.1 fun p _ => by
       obtain ⟨s, hs⟩ := Rel.Lang.set_of_list (p.1 :: p.2.1)
       exact ⟨s, (setInsert_iff p.1 p.2 s).2 fun b => by rw [hs b]; simp⟩
     exact ⟨⟨m, (List.Forall₂.length_eq hm).symm.trans z.2⟩, (Rel.Lang.fold1Den_cons _ _ a _ _).2
       (.inr ⟨c, hc, z, (zipN_iff a c z).2 rfl, (vecMap_iff _ _ _).2 hm⟩)⟩
 
-theorem transDen : (Prelude.trans : (A.vec n).P ⟶ A.P.vec n) = elems ≫ Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) := by
+theorem transDen : (Prelude.trans : (A.N n).P ⟶ A.P.N n) = elems ≫ Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) := by
   unfold Prelude.trans fold1 snoc cat; rw [snocRow, fold1Row]
 
-@[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ Prelude.trans ≤ (Prelude.trans : (A.vec n).P ⟶ A.P.vec n) ≫ N (P S) := by
+@[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ Prelude.trans ≤ (Prelude.trans : (A.N n).P ⟶ A.P.N n) ≫ N (P S) := by
   rw [transDen, transDen]
   rintro xs t ⟨ys, hp, l, rfl, hf⟩
   have hne : ys.1 ≠ [] := fun h => Rel.Lang.fold1Den_nil _ _ t (h ▸ hf)
@@ -120,16 +120,16 @@ def upT : Oplax.OplaxTrans arrRelator.toStrict.toOplax arrRelator.toStrict.toOpl
 def downT : Oplax.OplaxTrans arrRelator.toStrict.toOplax arrRelator.toStrict.toOplax :=
   Core.laxNat arrRelator arrRelator (fun _ => down) fun R => downLax R
 
-@[rel law] theorem upNLax (S : A ⟶ B) : N S ≫ upN ≤ (upN : A.vec n ⟶ A.vec n) ≫ N S :=
+@[rel law] theorem upNLax (S : A ⟶ B) : N S ≫ upN ≤ (upN : A.N n ⟶ A.N n) ≫ N S :=
   leOfHom (((toListNT n).vcomp (upT.vcomp (toListNConvT n))).naturality (a := A) (b := B)
     (Bicategory.InducedBicategory.mkHom S)).hom
-@[rel law] theorem downNLax (S : A ⟶ B) : N S ≫ downN ≤ (downN : A.vec n ⟶ A.vec n) ≫ N S :=
+@[rel law] theorem downNLax (S : A ⟶ B) : N S ≫ downN ≤ (downN : A.N n ⟶ A.N n) ≫ N S :=
   leOfHom (((toListNT n).vcomp (downT.vcomp (toListNConvT n))).naturality (a := A) (b := B)
     (Bicategory.InducedBicategory.mkHom S)).hom
 
 theorem lamIdDom : dom (Λ (𝟙 : A ⟶ A)) = 𝟙 := lamBoundEntire fun a => ⟨[a], fun _ h => List.mem_singleton.2 h.symm⟩
-theorem toListNDom : dom (Λ (toListN : A.vec n ⟶ A.L)) = 𝟙 := lamBoundEntire fun v => ⟨[v.1], fun _ h => List.mem_singleton.2 h⟩
-theorem toListNConvDom : dom (Λ (toListN° : A.L ⟶ A.vec n)) = 𝟙 :=
+theorem toListNDom : dom (Λ (toListN : A.N n ⟶ A.L)) = 𝟙 := lamBoundEntire fun v => ⟨[v.1], fun _ h => List.mem_singleton.2 h⟩
+theorem toListNConvDom : dom (Λ (toListN° : A.L ⟶ A.N n)) = 𝟙 :=
   lamBoundEntire fun l => ⟨if h : l.length = n then [⟨l, h⟩] else [], fun v hv => by
     subst hv; simp [v.2]⟩
 
@@ -158,29 +158,29 @@ theorem downDom : dom (Λ (down : A.L ⟶ A.L)) = 𝟙 := lamBoundEntire fun xs 
   subst hs hqc hqb ha hc'
   simp [e]⟩
 
-theorem movesDom : dom (Λ (upN ⊔ 𝟙 ⊔ downN : A.vec n ⟶ A.vec n)) = 𝟙 :=
+theorem movesDom : dom (Λ (upN ⊔ 𝟙 ⊔ downN : A.N n ⟶ A.N n)) = 𝟙 :=
   lamUnionDom (lamUnionDom (lamCompDom toListNDom (lamCompDom upDom toListNConvDom)) lamIdDom)
     (lamCompDom toListNDom (lamCompDom downDom toListNConvDom))
 
-theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 𝟙 ⊔ downN : A.vec n ⟶ A.vec n) ≫ N S := by
+theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 𝟙 ⊔ downN : A.N n ⟶ A.N n) ≫ N S := by
   rintro v w ⟨u, hu, (h | h) | h⟩
   · obtain ⟨x, hx, hs⟩ := upNLax S v w ⟨u, hu, h⟩; exact ⟨x, Or.inl (Or.inl hx), hs⟩
   · exact ⟨v, Or.inl (Or.inr rfl), h ▸ hu⟩
   · obtain ⟨x, hx, hs⟩ := downNLax S v w ⟨u, hu, h⟩; exact ⟨x, Or.inr hx, hs⟩
 
-@[rel law] theorem movesLax (S : A ⟶ B) : N S ≫ moves ≤ (moves : A.vec n ⟶ (A.vec n).P) ≫ P (N S) :=
+@[rel law] theorem movesLax (S : A ⟶ B) : N S ≫ moves ≤ (moves : A.N n ⟶ (A.N n).P) ≫ P (N S) :=
   lamLax movesDom (movesStep S) (by have h := movesStep (n := n) S°; rw [N, (vecRelator n).map_recip] at h; exact h)
 
 @[rel law] def setifyT (n : ℕ) : Oplax.OplaxTrans (vecRelator n).toStrict.toOplax powerRelator.toStrict.toOplax :=
   Core.laxNat (vecRelator n) powerRelator (fun _ => setifyN) fun R => setifyNLax R
 @[rel law] def transT (n : ℕ) : Oplax.OplaxTrans (Core.Relator.comp powerRelator (vecRelator n)).toStrict.toOplax
     (Core.Relator.comp (vecRelator n) powerRelator).toStrict.toOplax :=
-  Core.laxNat _ _ (fun _ => Prelude.trans) fun R => transLax R
+  Core.laxNat _ _ (fun _ => trans) fun R => transLax R
 @[rel law] def movesT (n : ℕ) : Oplax.OplaxTrans (vecRelator n).toStrict.toOplax
     (Core.Relator.comp powerRelator (vecRelator n)).toStrict.toOplax :=
   Core.laxNat _ _ (fun _ => moves) fun R => movesLax R
 
-@[rel law] theorem zipNLax (S : A ⟶ B) (T : C ⟶ D) : (N S × N T) ≫ zipN ≤ (zipN : A.vec n × C.vec n ⟶ _) ≫ N (S × T) := by
+@[rel law] theorem zipNLax (S : A ⟶ B) (T : C ⟶ D) : (N S × N T) ≫ zipN ≤ (zipN : A.N n × C.N n ⟶ _) ≫ N (S × T) := by
   rintro ⟨v1, v2⟩ z ⟨⟨w1, w2⟩, ⟨h1, h2⟩, hz⟩
   have hz' := (zipN_iff _ _ _).1 hz
   obtain ⟨ws, hws, hL⟩ := zipLax S T (v1.1, v2.1) (w1.1.zip w2.1)
@@ -191,10 +191,10 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
 
 
 /-- the `F(A, -)` section `F(𝟙, T) = [inl, (𝟙 × T) inr]` -/
-@[rel law] theorem zipFLax (T : B ⟶ C) : ([inl, (𝟙 × N T) ≫ inr] : (A.vec n).sum (A.vec n × B.vec n) ⟶ _) ≫ zipF ≤
+@[rel law] theorem zipFLax (T : B ⟶ C) : ([inl, (𝟙 × N T) ≫ inr] : (A.N n).sum (A.N n × B.N n) ⟶ _) ≫ zipF ≤
     zipF ≫ N ([inl, (𝟙 × T) ≫ inr] : A.sum (A × B) ⟶ A.sum (A × C)) := by
   have e : ∀ {X Y Z : Obj} (R : X ⟶ Y) (S : Y ⟶ Z), N (n := n) R ≫ N S = N (R ≫ S) := (vecRelator n).map_comp
-  have hI : ((𝟙 : A.vec n ⟶ A.vec n) × N (n := n) T) = (N (𝟙 : A ⟶ A) × N T) :=
+  have hI : ((𝟙 : A.N n ⟶ A.N n) × N (n := n) T) = (N (𝟙 : A ⟶ A) × N T) :=
     congrArg (· × N T) ((vecRelator n).map_id A).symm
   unfold zipF
   simp only [junc, inl, inr, Core.Rel.junc_comp, Relation.comp_assoc, e, Core.Rel.inl_junc, Core.Rel.inr_junc]
@@ -202,7 +202,7 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
   exact Core.Rel.junc_mono le_rfl (Core.Rel.comp_mono (zipNLax 𝟙 T) le_rfl)
 
 @[rel law] def zipFT (A : Obj) (n : ℕ) :
-    Oplax.OplaxTrans (Core.Relator.comp (sectRelator (A.vec n)) (vecRelator n)).toStrict.toOplax
+    Oplax.OplaxTrans (Core.Relator.comp (sectRelator (A.N n)) (vecRelator n)).toStrict.toOplax
       (Core.Relator.comp (vecRelator n) (sectRelator A)).toStrict.toOplax :=
   Core.laxNat _ _ (fun _ => zipF) fun T => zipFLax T
 
@@ -216,16 +216,16 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
     exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
 
 /-- B&dM (7.13) on `L⁺`: `α` monotone on `R` (`F(𝟙, R) α ⊑ α R`) gives `F(𝟙, min R) α ⊑ cp P(α) min R`. -/
-@[rel law] theorem alpha713 {R : A.nonEmpty ⟶ A.nonEmpty} (h : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) :
-    ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.nonEmpty.P ⟶ Obj.F A A.nonEmpty) ≫ Row.α ≤
+@[rel law] theorem alpha713 {R : A.L⁺ ⟶ A.L⁺} (h : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) :
+    ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α ≤
       cp ≫ P Row.α ≫ elems ≫ est R := by
   rintro x b ⟨y, (⟨a, hx, hy⟩ | ⟨⟨a, s⟩, hx, ⟨a', p⟩, ⟨h1, h2⟩, hy⟩), hb⟩
   · change x = Sum.inl a at hx
     change y = Sum.inl a at hy
     change b = Rel.Lang.alphaNonEmptyEl y at hb
     subst hx hy hb
-    obtain ⟨s1, hs1⟩ := Rel.Lang.set_of_list (B := Obj.F A A.nonEmpty) [Sum.inl a]
-    obtain ⟨s2, hs2⟩ := Rel.Lang.set_of_list (B := A.nonEmpty) [Rel.Lang.alphaNonEmptyEl (Sum.inl a)]
+    obtain ⟨s1, hs1⟩ := Rel.Lang.set_of_list (B := Obj.F A A.L⁺) [Sum.inl a]
+    obtain ⟨s2, hs2⟩ := Rel.Lang.set_of_list (B := A.L⁺) [Rel.Lang.alphaNonEmptyEl (Sum.inl a)]
     refine ⟨s1, (Rel.Lang.lamSet_iff _ _ _).2 fun z => (hs1 z).trans ?_, s2, (powerMap_iff _ _ _).2 ⟨?_, ?_⟩,
       (estMem _ _ _).2 ⟨(hs2 _).2 (List.mem_singleton.2 rfl), fun c hc => Or.inr ((List.mem_singleton.1 ((hs2 c).1 hc)).symm)⟩⟩
     · constructor
@@ -241,8 +241,8 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
     change b = Rel.Lang.alphaNonEmptyEl y at hb
     subst hx hy h1 hb
     obtain ⟨hp, hmin⟩ := (estMem _ _ _).1 h2
-    obtain ⟨s1, hs1⟩ := Rel.Lang.set_of_list (B := Obj.F A A.nonEmpty) (s.1.map fun q => Sum.inr (a, q))
-    obtain ⟨s2, hs2⟩ := Rel.Lang.set_of_list (B := A.nonEmpty)
+    obtain ⟨s1, hs1⟩ := Rel.Lang.set_of_list (B := Obj.F A A.L⁺) (s.1.map fun q => Sum.inr (a, q))
+    obtain ⟨s2, hs2⟩ := Rel.Lang.set_of_list (B := A.L⁺)
       (s.1.map fun q => Rel.Lang.alphaNonEmptyEl (Sum.inr (a, q)))
     refine ⟨s1, (Rel.Lang.lamSet_iff _ _ _).2 fun z => (hs1 z).trans ?_, s2, (powerMap_iff _ _ _).2 ⟨?_, ?_⟩,
       (estMem _ _ _).2 ⟨(hs2 _).2 (List.mem_map.2 ⟨p, hp, rfl⟩), fun c hc => ?_⟩⟩
