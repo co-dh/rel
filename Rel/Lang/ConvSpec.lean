@@ -29,10 +29,10 @@ theorem Proj.den_meet (ρ : Val) {B A₁ A₂ : Obj} (x y : Proj B A₁ A₂) :
   · refine ⟨fun u hu => by simp only [Proj.meet, reduceCtorEq] at hu, fun z hz => ?_⟩
     simp only [Proj.meet, Sum.inr.injEq] at hz; subst hz; exact (Rep.meet_comp_conv_graph _ _ _).symm
   · refine ⟨fun u hu => ?_, fun z hz => by simp only [Proj.meet, reduceCtorEq] at hz⟩
-    simp only [Proj.meet, Sum.inl.injEq] at hu; subst hu; exact (Rep.rpair_eq_meet_proj _ _).symm
+    simp only [Proj.meet, Sum.inl.injEq] at hu; subst hu; exact (Core.Rel.rpair_eq_meet_proj _ _).symm
   · refine ⟨fun u hu => ?_, fun z hz => by simp only [Proj.meet, reduceCtorEq] at hz⟩
     simp only [Proj.meet, Sum.inl.injEq] at hu; subst hu
-    exact (Rep.rpair_eq_meet_proj _ _).symm.trans (funext fun _ => funext fun _ => propext and_comm)
+    exact (Core.Rel.rpair_eq_meet_proj _ _).symm.trans (funext fun _ => funext fun _ => propext and_comm)
   · refine ⟨fun u hu => by simp only [Proj.meet, reduceCtorEq] at hu, fun z hz => ?_⟩
     simp only [Proj.meet, Sum.inr.injEq] at hz; subst hz; exact (Rep.meet_comp_conv_graph _ _ _).symm
 

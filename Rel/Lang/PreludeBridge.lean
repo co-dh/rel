@@ -16,16 +16,14 @@ namespace Rel.Lang
 
 open scoped Rel.Core.Rel
 
-/-- `⟨𝟙,R⟩π₁ = 𝟙 ⊓ R R°`: the pair form of `dom` is the meet form `rel_norm` writes. -/
+/-- `⟨𝟙,R⟩π₁ = 𝟙 ⊓ R R°`: the pair form of `dom` is the meet form `rel_norm` writes; `⟨𝟙,R⟩ = π₁° ⊓ R π₂°`
+    (`Core.Rel.rpair_eq_meet_proj`), then `Core.Allegory.meet_recip_comp_eq_dom` at the two projections. -/
 @[rel_hom] theorem dom_pair {A B : Obj} (R : _root_.Rel A.El B.El) :
     Core.Rel.rpair Eq R ≫ Core.Rel.graph Prod.fst = Eq ⊓ R ≫ flip R := by
-  funext a b; apply propext
-  constructor
-  · rintro ⟨⟨a', c⟩, ⟨h1, h2⟩, h3⟩
-    simp only [Core.Rel.graph] at h3; subst h1; subst h3
-    exact ⟨rfl, c, h2, h2⟩
-  · rintro ⟨rfl, c, h2, -⟩
-    exact ⟨(a, c), ⟨rfl, h2⟩, rfl⟩
+  rw [← Core.Rel.rpair_eq_meet_proj, Relation.eq_comp]
+  exact Core.Allegory.meet_recip_comp_eq_dom (C := Core.RelObj) (W := .of (A.El × B.El)) (X := .of A.El)
+    (Y := .of B.El) (p := Core.Rel.graph Prod.fst) (q := Core.Rel.graph Prod.snd) (Core.Rel.graph_map _).2
+    (Core.Rel.graph_map _).2 fun a b _ => ⟨(a, b), rfl, rfl⟩
 
 /-- `R × S = ⟨π₁R, π₂S⟩`. -/
 @[rel_hom] theorem prod_pair {A B C D : Type} (R : _root_.Rel A C) (S : _root_.Rel B D) :

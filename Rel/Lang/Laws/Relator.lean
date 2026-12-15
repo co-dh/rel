@@ -179,6 +179,12 @@ def listMembership : Core.Membership listRelator where
     obtain rfl := hQ z x hq
     exact hq
 
+/-- `flatten ∋ = ∋ ∋` (`List.mem_flatten`): the list monad's join meets `listMembership`, a member of the flattening is
+    a member of a member. -/
+theorem listMem_flatten (X : Type) :
+    Core.Rel.graph List.flatten ≫ Rel.Lang.listMem X = Rel.Lang.listMem (List X) ≫ Rel.Lang.listMem X :=
+  Core.Rel.ext fun xss x => by simp only [Relation.Comp, Core.Rel.graph, exists_eq_left]; exact List.mem_flatten
+
 open CategoryTheory in
 /-- `∋ : T ⇝ id` as an `OplaxTrans` of the strict pseudofunctors of `listRelator` and `idR`. -/
 def listMemTrans : Oplax.OplaxTrans listRelator.toStrict.toOplax Core.Relator.idR.toStrict.toOplax :=

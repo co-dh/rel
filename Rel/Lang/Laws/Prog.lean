@@ -111,51 +111,57 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
 @[rel law] theorem lamIdMonic : Λ (𝟙 : A ⟶ A) ≫ (Λ 𝟙)° ≤ 𝟙 :=
   fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
 
-/-- Freyd.Alg.singletonMap_entire, stronger form: `Λ(R)` of a simple `R` has a set at every point, `[]` or the
-    one image `[b]` (`Λ(𝟙)` is the case `R = 𝟙`). -/
-@[rel law] theorem lamSimpleEntire {R : A ⟶ B} (hs : R° ≫ R ≤ 𝟙) : dom (Λ R) = 𝟙 := by
-  unfold dom
-  refine Core.Rel.ext fun a a' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+/-- The `_den` bridge of `Λ`: `Λ R = Λᶜ R (Λᶜ m)°`, `Λᶜ` the transpose of the set model `Core.RelObj` and `m = elems ∋`
+    (`lamDen_iff`): `Λ R a s` exactly when `s`'s members are `R`'s images of `a`. -/
+theorem lam_eq (R : A ⟶ B) : Λ R = (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) R : _root_.Rel A.El (Set B.El)) ≫
+    (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋») : _root_.Rel B.P.El (Set B.El))° := by
+  funext a s; apply propext
+  show _ ↔ ∃ t, t = {b | R a b} ∧ t = {b | (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) s b}
+  refine (Rel.Lang.lamSet_iff R a s).trans ⟨fun h => ⟨_, rfl, Set.ext fun b =>
+    ((h b).symm.trans (Rel.Lang.elemsDen_memDen s b).symm)⟩, fun ⟨t, ht, e⟩ b => ?_⟩
+  subst ht
+  exact (Rel.Lang.elemsDen_memDen s b).symm.trans (Set.ext_iff.1 e b).symm
+
+/-- The `_den` bridge of `elems`: an array holds every set of at most one member, the premise of
+    `Core.PowerAllegory.id_le_lam_comp_recip_lam` (`[]` or `[c]`). -/
+theorem lam_elems_subsingleton :
+    (CategoryTheory.CategoryStruct.id _ ⊓ Core.DivisionAllegory.rdiv (Core.DivisionAllegory.ldiv
+      (Core.PowerAllegory.mem (C := Core.RelObj) (.of B.El))° (CategoryTheory.CategoryStruct.id _))
+      (Core.PowerAllegory.mem _) : Core.PowerAllegory.P (C := Core.RelObj) (.of B.El) ⟶ _) ≤
+      (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (elems ≫ «∋»))° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (elems ≫ «∋») := by
+  rintro s s' ⟨e, h⟩
   subst e
-  obtain ⟨ys, hy⟩ : ∃ ys, Rel.Lang.lamDen R a ys := by
-    by_cases h : ∃ b, R a b
-    · obtain ⟨b, hb⟩ := h
-      refine ⟨[b], (Rel.Lang.lamDen_iff R a [b]).2 ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
-      simp only [List.mem_singleton]
-      exact ⟨fun hc => hc ▸ hb, fun hc => (hs b c ⟨a, hb, hc⟩).symm⟩
-    · refine ⟨[], (Rel.Lang.lamDen_iff R a []).2 ⟨List.Pairwise.nil, fun c => ?_⟩⟩
-      simp only [List.not_mem_nil, false_iff]
-      exact fun hc => h ⟨c, hc⟩
-  have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := B)) ys ys := by
-    rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, ((Rel.Lang.lamDen_iff R a ys).1 hy).1⟩
-  obtain ⟨s, hs', -⟩ := hp
-  exact ⟨s, ⟨ys, hy, hs'⟩, ⟨ys, hy, hs'⟩⟩
+  classical
+  change Set B.El at s
+  have h' : ∀ c ∈ s, ∀ b ∈ s, b = c := fun c hc b hb => h c hc b hb
+  have key : ∀ t : B.P.El, (∀ b, b ∈ t ↔ b ∈ s) → ∃ t : B.P.El, {b | (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) t b} = s :=
+    fun t ht => ⟨t, Set.ext fun b => (Rel.Lang.elemsDen_memDen t b).trans (ht b)⟩
+  obtain ⟨t, ht⟩ : ∃ t : B.P.El, {b | (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) t b} = s := by
+    by_cases hc : ∃ c, c ∈ s
+    · obtain ⟨c, hc⟩ := hc
+      exact key {c} fun b => Finset.mem_singleton.trans ⟨fun e => e ▸ hc, fun hb => h' c hc b hb⟩
+    · exact key ∅ fun b => ⟨fun hb => absurd hb (Finset.notMem_empty b), fun hb => absurd ⟨b, hb⟩ hc⟩
+  exact ⟨t, ht.symm, ht.symm⟩
 
-/-- Freyd.Alg.Λ_comp_eps: where `Λ(R)` has a set at every point, `Λ(R)∋ = R`. -/
+/-- Freyd.Alg.singletonMap_entire, stronger form: `Λ(R)` of a simple `R` has a set at every point, `[]` or the
+    one image `[b]` (`Λ(𝟙)` is the case `R = 𝟙`): `Core.PowerAllegory.id_le_lam_comp_recip_lam` at `lam_eq`. -/
+@[rel law] theorem lamSimpleEntire {R : A ⟶ B} (hs : R° ≫ R ≤ 𝟙) : dom (Λ R) = 𝟙 :=
+  inf_eq_left.2 (by rw [lam_eq]; exact Core.PowerAllegory.id_le_lam_comp_recip_lam hs lam_elems_subsingleton)
+
+/-- Freyd.Alg.Λ_comp_eps: where `Λ(R)` has a set at every point, `Λ(R)∋ = R`
+    (`Core.PowerAllegory.lam_comp_recip_lam_comp_eq` at `lam_eq`). -/
 @[rel law] theorem lamEps (R : A ⟶ B) (h : dom (Λ R) = 𝟙) : Λ R ≫ (elems ≫ «∋») = R := by
-  rw [← Relation.comp_assoc, Λ_elems]
-  refine Core.Rel.ext fun a b => Iff.intro ?_ ?_
-  · rintro ⟨ys, hl, hb⟩
-    exact (((Rel.Lang.lamDen_iff R a ys).1 hl).2 b).1 hb
-  · intro hr
-    obtain ⟨ys, hl⟩ := lamDen_total h a
-    exact ⟨ys, hl, (((Rel.Lang.lamDen_iff R a ys).1 hl).2 b).2 hr⟩
+  have h' := inf_eq_left.1 h
+  rw [lam_eq] at h' ⊢
+  exact Core.PowerAllegory.lam_comp_recip_lam_comp_eq (C := Core.RelObj) (X := .of A.El) (Y := .of B.El)
+    (Q := .of B.P.El) (R := R) (m := elems ≫ «∋») h'
 
-/-- Freyd.Alg.Λ_fusion: a map `f` moves out of `Λ`, as `f` picks one point whose image set it keeps. -/
+/-- Freyd.Alg.Λ_fusion: a map `f` moves out of `Λ`, as `f` picks one point whose image set it keeps
+    (`Core.PowerAllegory.comp_Λ_of_map` at `lam_eq`). -/
 @[rel law] theorem lamFusion {f : D ⟶ A} (R : A ⟶ B) (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : Λ (f ≫ R) = f ≫ Λ R := by
-  have key : ∀ a c, f a c → ∀ b, (f ≫ R) a b ↔ R c b := fun a c hc b =>
-    ⟨fun ⟨c', hc', hr⟩ => (hs c' c ⟨a, hc', hc⟩) ▸ hr, fun hr => ⟨c, hc, hr⟩⟩
-  have e : Rel.Lang.lamDen (f ≫ R) = f ≫ Rel.Lang.lamDen R := by
-    refine Core.Rel.ext fun a ys => Iff.intro (fun h => ?_) ?_
-    · have ha : dom f a a := by rw [hf]
-      obtain ⟨-, c, hc, -⟩ := ha
-      obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ a ys).1 h
-      exact ⟨c, hc, (Rel.Lang.lamDen_iff _ c ys).2 ⟨hp, fun b => (hm b).trans (key a c hc b)⟩⟩
-    · rintro ⟨c, hc, hl⟩
-      obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ c ys).1 hl
-      exact (Rel.Lang.lamDen_iff _ a ys).2 ⟨hp, fun b => (hm b).trans (key a c hc b).symm⟩
-  unfold Λ
-  rw [e, Relation.comp_assoc]
+  rw [lam_eq, lam_eq]
+  exact (congrArg (· ≫ _) (Core.PowerAllegory.comp_Λ_of_map (C := Core.RelObj)
+    (W := .of D.El) (X := .of A.El) (Y := .of B.El) (f := f) (inf_eq_left.1 hf) hs R).symm).trans Relation.comp_assoc
 
 /-- Freyd.Alg.Λ_of_map (00-laws.typ:400), also singletonMap_natural (00-laws.typ:395): `Λ(f) = f Λ(𝟙)` for a map
     `f`, `lamFusion` at `R = 𝟙`. -/
@@ -1962,38 +1968,26 @@ end
     rcases h with hR | rfl
     · exact hall c (And.intro hR rfl) hR rfl
     · exact hne rfl
-/-- \`estConcat\`: with \`S\` transitive, a minimum of the lists' minima is a minimum of their concatenation
-    (\`concat = ⦇nil, cat⦈\`, the min \`est(S) = ∋ ⊓ ((S ⊔ 𝟙) / ∋)°\`). -/
+/-- The `_den` bridge of `concat = ⦇nil, cat⦈`: it relates a list of lists to its flattening (`foldDen_snoc`). -/
+theorem flatten_le_concat : (Core.Rel.graph List.flatten : B.L.L ⟶ B.L) ≤ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ := by
+  rintro xss _ rfl
+  obtain ⟨yss, rfl⟩ : ∃ yss, xss = yss.reverse := ⟨xss.reverse, xss.reverse_reverse.symm⟩
+  induction yss with
+  | nil => exact (Rel.Lang.foldDen_empty _ _ _).2 ⟨[], rfl, (), (lamBotElems_iff _ _).2 rfl, (lamBotElems_iff _ _).2 rfl⟩
+  | cons ys yss ih =>
+    simp only [List.reverse_cons, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil]
+    exact (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨_, ih, (catRP_iff _ _ _).2 rfl⟩
+
+/-- `estConcat`: with `S` transitive, a minimum of the lists' minima is a minimum of their concatenation
+    (`concat = ⦇nil, cat⦈`, the min `est(S) = ∋ ⊓ ((S ⊔ 𝟙) / ∋)°`): `Core.Membership.map_est_comp_est_le` at the list
+    membership and `c = flatten` (`listMem_flatten`), then `flatten ≤ concat`. -/
 @[rel law] theorem estConcat {S : B ⟶ B} (h : S ≫ S ≤ S) :
     L (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≤
-      ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) := by
-  have hc : ∀ xss : List (List B.El), (⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ : B.L.L ⟶ B.L) xss xss.flatten := by
-    intro xss
-    obtain ⟨yss, rfl⟩ : ∃ yss, xss = yss.reverse := ⟨xss.reverse, xss.reverse_reverse.symm⟩
-    induction yss with
-    | nil => exact (Rel.Lang.foldDen_empty _ _ _).2 ⟨[], rfl, (), (lamBotElems_iff _ _).2 rfl, (lamBotElems_iff _ _).2 rfl⟩
-    | cons ys yss ih =>
-      simp only [List.reverse_cons, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil]
-      exact (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨_, ih, (catRP_iff _ _ _).2 rfl⟩
-  have hS : ∀ b c, dom (π₁ ≫ S ⊓ π₂) (b, c) (b, c) ↔ S b c := fun b c => by
-    simp [dom, π₁, π₂, flip, Relation.Comp, Core.Rel.graph]
-  rw [← Row.est_cor, Row.est, L, ← Lang.mapDen_eq_listRelator]
-  rintro xss b ⟨ys, hmap, hb⟩
-  obtain ⟨hl, hT⟩ := (Rel.Lang.mapDen_iff _ xss ys).1 hmap
-  obtain ⟨hby, hbmax⟩ := (Rel.Lang.estDen_iff' _ ys b).1 hb
-  refine ⟨xss.flatten, hc xss, (Rel.Lang.estDen_iff' _ _ _).2 ⟨?_, fun c hc' hcb => ?_⟩⟩
-  · obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hby
-    exact List.mem_flatten.2 ⟨xss[t]'(by omega), List.getElem_mem _,
-      ((Rel.Lang.estDen_iff' _ _ _).1 (hT t (by omega) ht)).1⟩
-  · obtain ⟨xs, hxs, hcx⟩ := List.mem_flatten.1 hc'
-    obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem hxs
-    obtain ⟨hm, hmax⟩ := (Rel.Lang.estDen_iff' _ _ _).1 (hT s hs (by omega))
-    have hmy : ys[s]'(by omega) ∈ ys := List.getElem_mem _
-    by_cases hcm : c = ys[s]'(by omega)
-    · exact hcm ▸ hbmax _ hmy (hcm ▸ hcb)
-    · by_cases hmb : ys[s]'(by omega) = b
-      · exact hmb ▸ hmax c hcx hcm
-      · exact (hS _ _).2 (h _ _ ⟨_, (hS _ _).1 (hbmax _ hmy hmb), (hS _ _).1 (hmax c hcx hcm)⟩)
+      ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) :=
+  calc L (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°)
+      ≤ Core.Rel.graph List.flatten ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)° : B.L ⟶ B) :=
+        Rel.Lang.listMembership.map_est_comp_est_le h (Core.Rel.graph_map _).1 (Core.Rel.graph_map _).2 (Rel.Lang.listMem_flatten _)
+    _ ≤ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) := Core.Rel.comp_mono flatten_le_concat le_rfl
 
 /-- B&dM (7.13), p.182, at \`F(A, X) = A × X\` (B&dM p.126 \`cp ≜ Λ(𝟙 × ∋)\`): with \`R\` monotone for \`cons\`, the minimum under
     a new head is beaten by the minimum of the candidates, each with that head in front. -/
