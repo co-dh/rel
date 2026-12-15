@@ -314,6 +314,31 @@ theorem recip_comp_le_recip {W : C} {R : X ⟶ Y} {S : W ⟶ Y} {L : X ⟶ W} (h
     _ = (rdiv S R ≫ R)° := (recip_comp _ _).symm
     _ ≤ S° := recip_mono ((galois_rdiv R).l_u_le _)
 
+/-- **thin-defn** (companion 08-thinning, p.80): `thin(E, Q) = (E / E) ⊓ (E° \ (Q° E°))`, the `E`-subsets each of whose
+    dropped members is `Q`-below a kept one. `E` is any membership relation, so the set model's `∋` and the list
+    model's `∋` both instantiate it. -/
+def thin (E : Y ⟶ X) (Q : X ⟶ X) : Y ⟶ Y := rdiv E E ⊓ ldiv E° (Q° ≫ E°)
+
+/-- **thin-laws** row 2 (p.80): `thin(Q) E ≤ E`, thinning only shrinks, by the counit of `(· E) ⊣ (· / E)`. -/
+theorem thin_comp_le (E : Y ⟶ X) (Q : X ⟶ X) : thin E Q ≫ E ≤ E :=
+  calc thin E Q ≫ E ≤ rdiv E E ≫ E := comp_mono inf_le_left le_rfl
+    _ ≤ E := (galois_rdiv E).l_u_le E
+
+/-- **thin-laws** row 3 (p.80): `E° thin(Q) ≤ Q° E°`, by the counit of `(E° ·) ⊣ (E° \ ·)`. -/
+theorem recip_comp_thin_le (E : Y ⟶ X) (Q : X ⟶ X) : E° ≫ thin E Q ≤ Q° ≫ E° :=
+  calc E° ≫ thin E Q ≤ E° ≫ ldiv E° (Q° ≫ E°) := comp_mono le_rfl inf_le_right
+    _ ≤ Q° ≫ E° := (galois_ldiv E°).l_u_le _
+
+/-- **thin-laws** row 4 (p.80): `thin` is monotone in `Q`, `E° \ ·` being a right adjoint. -/
+theorem thin_mono (E : Y ⟶ X) {Q R : X ⟶ X} (h : Q ≤ R) : thin E Q ≤ thin E R :=
+  inf_le_inf_left _ ((galois_ldiv E°).monotone_u (comp_mono (recip_mono h) le_rfl))
+
+/-- **thin-laws** row 5 (p.80): a reflexive `Q` keeps the whole subset, by the units of both adjunctions. -/
+theorem id_le_thin (E : Y ⟶ X) {Q : X ⟶ X} (h : 𝟙 X ≤ Q) : 𝟙 Y ≤ thin E Q :=
+  calc 𝟙 Y ≤ rdiv (𝟙 Y ≫ E) E ⊓ ldiv E° (E° ≫ 𝟙 Y) := le_inf ((galois_rdiv E).le_u_l _) ((galois_ldiv E°).le_u_l _)
+    _ = rdiv E E ⊓ ldiv E° ((𝟙 X)° ≫ E°) := by rw [Category.id_comp, Category.comp_id, recip_id, Category.id_comp]
+    _ ≤ thin E Q := inf_le_inf_left _ ((galois_ldiv E°).monotone_u (comp_mono (recip_mono h) le_rfl))
+
 end DivisionAllegory
 
 /-! ### Inductive relations (B&dM §6.4, pp.146–147): `R` is inductive when `Z / R ≤ Z` forces `Z = ⊤` -/
@@ -449,6 +474,85 @@ theorem comp_Λ_of_map {W : C} {f : W ⟶ X} (hE : 𝟙 W ≤ f ≫ f°) (hS : f
       _ = (lam R)° ≫ lam R := by rw [Category.id_comp]
       _ ≤ 𝟙 _ := lam_simple R)).2
     (by rw [Category.assoc, Λ_eps_eq])
+
+/-- `τ = Λ 𝟙`, the singleton map (freyd `singletonMap`). -/
+abbrev singletonMap (Y : C) : Y ⟶ P Y := lam (𝟙 Y)
+
+/-- `τ ≤ ∋°`: `τ° = τ° τ ∋ ≤ ∋`, `τ` being simple. -/
+theorem singletonMap_le_recip_mem : singletonMap Y ≤ (mem Y)° := le_recip_iff.2 <|
+  calc (singletonMap Y)° = (singletonMap Y)° ≫ singletonMap Y ≫ mem Y := by rw [Λ_eps_eq, Category.comp_id]
+    _ = ((singletonMap Y)° ≫ singletonMap Y) ≫ mem Y := (Category.assoc ..).symm
+    _ ≤ 𝟙 (P Y) ≫ mem Y := comp_mono (lam_simple _) le_rfl
+    _ = mem Y := Category.id_comp _
+
+/-- **thin-up** (§8.1.1, p.80): `X ≤ Λ S thin(Q) ⟺ X ∋ ≤ S ∧ S° X ≤ Q° ∋°`. `⟸`: `X ≤ Λ S (Λ S)° X` (`Λ S` entire), and
+    `(Λ S)° X` passes both halves of `thin` by `(Λ S)° S ≤ ∋` and `∋° (Λ S)° = S°`. -/
+theorem le_lam_comp_thin_iff (S : X ⟶ Y) (Q : Y ⟶ Y) (W : X ⟶ P Y) :
+    W ≤ lam S ≫ thin (mem Y) Q ↔ W ≫ mem Y ≤ S ∧ S° ≫ W ≤ Q° ≫ (mem Y)° :=
+  ⟨fun h => ⟨calc W ≫ mem Y ≤ lam S ≫ thin (mem Y) Q ≫ mem Y := (comp_mono h le_rfl).trans (Category.assoc ..).le
+        _ ≤ lam S ≫ mem Y := comp_mono le_rfl (thin_comp_le _ _)
+        _ = S := Λ_eps_eq S,
+      calc S° ≫ W ≤ (S° ≫ lam S) ≫ thin (mem Y) Q := (comp_mono le_rfl h).trans (Category.assoc ..).symm.le
+        _ ≤ (mem Y)° ≫ thin (mem Y) Q := comp_mono (comp_Λ_recip_le_recip_eps S) le_rfl
+        _ ≤ Q° ≫ (mem Y)° := recip_comp_thin_le _ _⟩,
+   fun ⟨h1, h2⟩ =>
+    calc W = 𝟙 X ≫ W := (Category.id_comp _).symm
+      _ ≤ (lam S ≫ (lam S)°) ≫ W := comp_mono (lam_entire S) le_rfl
+      _ = lam S ≫ (lam S)° ≫ W := Category.assoc ..
+      _ ≤ lam S ≫ thin (mem Y) Q := comp_mono le_rfl <| le_inf ((galois_rdiv (mem Y) _ _).1 <|
+          calc ((lam S)° ≫ W) ≫ mem Y = (lam S)° ≫ W ≫ mem Y := Category.assoc ..
+            _ ≤ (lam S)° ≫ lam S ≫ mem Y := comp_mono le_rfl (h1.trans (Λ_eps_eq S).symm.le)
+            _ = ((lam S)° ≫ lam S) ≫ mem Y := (Category.assoc ..).symm
+            _ ≤ 𝟙 (P Y) ≫ mem Y := comp_mono (lam_simple S) le_rfl
+            _ = mem Y := Category.id_comp _) ((galois_ldiv (mem Y)° _ _).1 <|
+          calc (mem Y)° ≫ (lam S)° ≫ W = S° ≫ W := by rw [← Category.assoc, ← recip_comp, Λ_eps_eq]
+            _ ≤ Q° ≫ (mem Y)° := h2)⟩
+
+/-- **thin-intro**, **thin-intro-up1**, **thin-intro-up2** (§8.1.2, p.81): `𝟙 ≤ Q ≤ R`, `R R ≤ R` give `est(R) = thin(Q) est(R)`. `≤` is `𝟙 ≤ thin(Q)`
+    (8.1.2a); `≥` takes both halves of `est`: `thin(Q) est(R) ≤ ∋` (8.1.2b), and `(thin(Q) est(R))° ∋ ≤ R ⊔ 𝟙` since
+    `thin(Q)° ∋ ≤ ∋ Q` and `(R ⊔ 𝟙) Q ≤ R` (8.1.2c). -/
+theorem est_eq_thin_comp_est {Q R : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) (hQR : Q ≤ R) (hR : R ≫ R ≤ R) :
+    est R = thin (mem Y) Q ≫ est R :=
+  le_antisymm
+    (calc est R = 𝟙 (P Y) ≫ est R := (Category.id_comp _).symm
+      _ ≤ thin (mem Y) Q ≫ est R := comp_mono (id_le_thin _ hQ) le_rfl)
+    (le_inf ((comp_mono le_rfl (est_le_eps R)).trans (thin_comp_le _ _)) <| le_recip_iff.2 <| (galois_rdiv (mem Y) _ _).1 <|
+      calc (thin (mem Y) Q ≫ est R)° ≫ mem Y = (est R)° ≫ ((mem Y)° ≫ thin (mem Y) Q)° := by
+            simp only [recip_comp, recip_recip, Category.assoc]
+        _ ≤ (est R)° ≫ (Q° ≫ (mem Y)°)° := comp_mono le_rfl (recip_mono (recip_comp_thin_le _ _))
+        _ = ((est R)° ≫ mem Y) ≫ Q := by rw [recip_comp, recip_recip, recip_recip, Category.assoc]
+        _ ≤ (R ⊔ 𝟙 Y) ≫ Q := comp_mono ((galois_rdiv (mem Y) _ _).2 (le_recip_iff.1 inf_le_right)) le_rfl
+        _ = R ≫ Q ⊔ 𝟙 Y ≫ Q := DistributiveAllegory.sup_comp _ _ _
+        _ ≤ R ⊔ 𝟙 Y := sup_le ((comp_mono le_rfl hQR).trans hR |>.trans le_sup_left)
+            (((Category.id_comp Q).le.trans hQR).trans le_sup_left))
+
+/-- **thin-82** (8.2) (§8.1.3, p.82): `est(Q) τ ≤ thin(Q)` for reflexive `Q`: keeping one extremum is a thinning, since
+    `est(Q) τ ∋ = est(Q) ≤ ∋` and `∋° est(Q) τ ≤ Q° τ ≤ Q° ∋°`. -/
+theorem est_comp_singletonMap_le_thin {Q : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) : est Q ≫ singletonMap Y ≤ thin (mem Y) Q :=
+  le_inf ((galois_rdiv (mem Y) _ _).1 <|
+      calc (est Q ≫ singletonMap Y) ≫ mem Y = est Q := by rw [Category.assoc, Λ_eps_eq, Category.comp_id]
+        _ ≤ mem Y := est_le_eps Q)
+    ((galois_ldiv (mem Y)° _ _).1 <|
+      calc (mem Y)° ≫ est Q ≫ singletonMap Y = ((est Q)° ≫ mem Y)° ≫ singletonMap Y := by rw [recip_comp, recip_recip, Category.assoc]
+        _ ≤ (Q ⊔ 𝟙 Y)° ≫ singletonMap Y := comp_mono (recip_mono ((galois_rdiv (mem Y) _ _).2 (le_recip_iff.1 inf_le_right))) le_rfl
+        _ ≤ Q° ≫ (mem Y)° := comp_mono (by rw [sup_eq_left.2 hQ]) singletonMap_le_recip_mem)
+
+/-- **thin-83** (8.3) (§8.1.3, p.83): `S° S ⊓ (R ⊔ 𝟙) ≤ Q` gives `Λ S est(R) τ ≤ Λ S thin(Q)`. By thin-up: `Λ S est(R) τ ∋ =
+    Λ S est(R) ≤ S`, and `S° Λ S est(R) = S° (S ⊓ ((R ⊔ 𝟙) / S)°) ≤ S° S ⊓ (R ⊔ 𝟙)°` (7.5), then `τ ≤ ∋°`. -/
+theorem lam_comp_est_comp_singletonMap_le_thin (S : X ⟶ Y) {Q R : Y ⟶ Y} (h : S° ≫ S ⊓ (R ⊔ 𝟙 Y) ≤ Q) :
+    lam S ≫ est R ≫ singletonMap Y ≤ lam S ≫ thin (mem Y) Q :=
+  (le_lam_comp_thin_iff S Q _).2
+    ⟨calc (lam S ≫ est R ≫ singletonMap Y) ≫ mem Y = lam S ≫ est R := by rw [Category.assoc, Category.assoc, Λ_eps_eq, Category.comp_id]
+        _ ≤ lam S ≫ mem Y := comp_mono le_rfl (est_le_eps R)
+        _ = S := Λ_eps_eq S,
+     calc S° ≫ lam S ≫ est R ≫ singletonMap Y = (S° ≫ (S ⊓ (DivisionAllegory.rdiv (R ⊔ 𝟙 Y) S)°)) ≫ singletonMap Y := by rw [← Category.assoc (lam S), Λ_comp_est, Category.assoc]
+        _ ≤ (S° ≫ S ⊓ S° ≫ (DivisionAllegory.rdiv (R ⊔ 𝟙 Y) S)°) ≫ singletonMap Y :=
+          comp_mono (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)) le_rfl
+        _ = (S° ≫ S ⊓ (DivisionAllegory.rdiv (R ⊔ 𝟙 Y) S ≫ S)°) ≫ singletonMap Y := by rw [recip_comp]
+        _ ≤ (S° ≫ S ⊓ (R ⊔ 𝟙 Y)°) ≫ singletonMap Y :=
+          comp_mono (inf_le_inf_left _ (recip_mono ((galois_rdiv S).l_u_le _))) le_rfl
+        _ = (S° ≫ S ⊓ (R ⊔ 𝟙 Y))° ≫ singletonMap Y := by rw [recip_inf, recip_comp, recip_recip]
+        _ ≤ Q° ≫ (mem Y)° := comp_mono (recip_mono h) singletonMap_le_recip_mem⟩
 
 end PowerAllegory
 
