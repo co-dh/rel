@@ -34,11 +34,11 @@ theorem mssMono (e : Obj.one ⟶ B) (P : D × B ⟶ B) (R : B ⟶ B) (h1 : e ≤
 /-- Freyd.Alg.RelSet.MSS.mss_step (07-optimisation.typ:810): `Λ([e, S]) est(Q) = [e, Λ(S) est(Q)]` for a simple seed
 `e`; `S = ⊤zero ∪ plus` gives `⊕ = Λ(S) est(≥)`. -/
 theorem mssStep (e : Obj.one ⟶ B) (S : D × B ⟶ B) (Q : B ⟶ B) (hs : e° ≫ e ≤ 𝟙) :
-    Λ [e, S] ≫ elems ≫ est Q = [e, Λ S ≫ elems ≫ est Q] :=
-  calc Λ [e, S] ≫ elems ≫ est Q = [Λ e, Λ S] ≫ elems ≫ est Q := by rel_step [] (lamJunc e S)
-    _ = [Λ e ≫ elems ≫ est Q, Λ S ≫ elems ≫ est Q] := by
-        rel_step [junc] (Core.Rel.junc_comp (Λ e) (Λ S) (elems ≫ est Q))
-    _ = [e, Λ S ≫ elems ≫ est Q] := by rel_step [] (estMap e Q hs)
+    Λ [e, S] ≫ est Q = [e, Λ S ≫ est Q] :=
+  calc Λ [e, S] ≫ est Q = [Λ e, Λ S] ≫ est Q := by rel_step [] (lamJunc e S)
+    _ = [Λ e ≫ est Q, Λ S ≫ est Q] := by
+        rel_step [junc] (Core.Rel.junc_comp (Λ e) (Λ S) (est Q))
+    _ = [e, Λ S ≫ est Q] := by rel_step [] (estMap e Q hs)
 
 /-- Freyd.Alg.RelSet.MSS.prefAlg_comp_sum (07-optimisation.typ:748): an entire `X` with `nil X = e` and
 `cons X = (𝟙 × X) P` turns the prefix algebra `[nil, ⊤nil ⊔ cons]` into `[e, (𝟙 × X)(⊤e ⊔ P)]`. -/

@@ -25,8 +25,8 @@ variable {B C : Obj}
 
 /-- Freyd.Alg.Fmap_est_comp_le_Fmap_eps_comp (07-optimisation.typ:340): an extreme element is a member, carried
 through the list relator and postcomposed with `f`. -/
-theorem fmapEstCompLeFmapEpsComp (f : B.L ⟶ C) (Q : B ⟶ B) : L (est Q) ≫ f ≤ L ∋ ≫ f :=
-  calc L (est Q) ≫ f = L (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) ≫ f := by rel_step [est] rfl
-    _ ≤ L ∋ ≫ f := Core.Rel.comp_mono (Core.MonoRelator.map_mono _ inf_le_left) le_rfl
+theorem fmapEstCompLeFmapEpsComp (f : B.L ⟶ C) (Q : B ⟶ B) : L (est Q) ≫ f ≤ L (elems ≫ ∋) ≫ f :=
+  calc L (est Q) ≫ f = L ((elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°) ≫ f := by rel_step [est] rfl
+    _ ≤ L (elems ≫ ∋) ≫ f := Core.Rel.comp_mono (Core.MonoRelator.map_mono _ inf_le_left) le_rfl
 
 end Rel.Programs.Aop

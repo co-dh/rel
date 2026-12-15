@@ -50,35 +50,29 @@ theorem memLeftDivEq (Z : A ⟶ C) (h : dom (Λ Z°) = 𝟙) :
     _ = ((elems ≫ ∋)° \ (elems ≫ ∋)°) ≫ (Λ Z°)° := divMap h (lamSimple Z°)
 
 /-- Freyd.Alg.Λ_comp_est (07-optimisation.typ:29): the least member of `S`'s image, through the maps `Λ(S)` and
-`elems`, each distributing over `est`'s meet and dividing as its converse. -/
-theorem lamCompEst (S : B ⟶ A) (Q : A ⟶ A) (h : dom (Λ S) = 𝟙) : Λ S ≫ elems ≫ est Q = S ⊓ S° \ (Q ⊔ 𝟙)° :=
-  calc Λ S ≫ elems ≫ est Q = Λ S ≫ elems ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by rel_step [est] rfl
-    _ = Λ S ≫ (elems ≫ ∋ ⊓ elems ≫ ((Q ⊔ 𝟙) / ∋)°) := by
-        rel_step [] (simpleCompInf elemsSimple ∋ ((Q ⊔ 𝟙) / ∋)°)
-    _ = Λ S ≫ elems ≫ ∋ ⊓ Λ S ≫ elems ≫ ((Q ⊔ 𝟙) / ∋)° := by
-        rel_step [] (simpleCompInf (lamSimple S) (elems ≫ ∋) (elems ≫ ((Q ⊔ 𝟙) / ∋)°))
-    _ = S ⊓ Λ S ≫ elems ≫ ((Q ⊔ 𝟙) / ∋)° := by rel_step [] (lamEps S h)
-    _ = S ⊓ ((((Q ⊔ 𝟙) / ∋) ≫ elems°) ≫ (Λ S)°)° := by rel_step [] rfl
-    _ = S ⊓ ((((Q ⊔ 𝟙) / ∋) / elems) ≫ (Λ S)°)° := by
-        rel_step [] (divMap (X := (Q ⊔ 𝟙) / ∋) elemsEntire elemsSimple)
-    _ = S ⊓ ((((Q ⊔ 𝟙) / ∋) / elems) / Λ S)° := by
-        rel_step [] (divMap (X := ((Q ⊔ 𝟙) / ∋) / elems) h (lamSimple S))
-    _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ ∋)) / Λ S)° := by rel_step [] (Core.Rel.rdiv_comp (Q ⊔ 𝟙) elems ∋)
+`elems`, distributing over `est`'s meet and dividing as its converse. -/
+theorem lamCompEst (S : B ⟶ A) (Q : A ⟶ A) (h : dom (Λ S) = 𝟙) : Λ S ≫ est Q = S ⊓ S° \ (Q ⊔ 𝟙)° :=
+  calc Λ S ≫ est Q = Λ S ≫ ((elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°) := by rel_step [est] rfl
+    _ = Λ S ≫ elems ≫ ∋ ⊓ Λ S ≫ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by
+        rel_step [] (simpleCompInf (lamSimple S) (elems ≫ ∋) ((Q ⊔ 𝟙) / (elems ≫ ∋))°)
+    _ = S ⊓ Λ S ≫ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [] (lamEps S h)
+    _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ ∋)) / Λ S)° := by
+        rel_step [] (divMap (X := (Q ⊔ 𝟙) / (elems ≫ ∋)) h (lamSimple S))
     _ = S ⊓ ((Q ⊔ 𝟙) / (Λ S ≫ elems ≫ ∋))° := by rel_step [] (Core.Rel.rdiv_comp (Q ⊔ 𝟙) (Λ S) (elems ≫ ∋))
     _ = S ⊓ ((Q ⊔ 𝟙) / S)° := by rel_step [] (lamEps S h)
     _ = S ⊓ S° \ (Q ⊔ 𝟙)° := by rel_step [] (recipRdiv (Q ⊔ 𝟙) S)
 
 /-- The prelude's `estMap` (Freyd.Alg.RelSet.MSS.mss_step_plus, 07-optimisation.typ:737): for a simple `P`,
-`Λ(P) elems est(Q) = P`; its `≤` half is Freyd.Alg.RelSet.graph_le_Λ_est (07-optimisation.typ:1391). -/
-theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ elems ≫ est Q = P :=
-  calc Λ P ≫ elems ≫ est Q = P ⊓ P° \ (Q ⊔ 𝟙)° := lamCompEst P Q (lamSimpleEntire hs)
+`Λ(P) est(Q) = P`; its `≤` half is Freyd.Alg.RelSet.graph_le_Λ_est (07-optimisation.typ:1391). -/
+theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ est Q = P :=
+  calc Λ P ≫ est Q = P ⊓ P° \ (Q ⊔ 𝟙)° := lamCompEst P Q (lamSimpleEntire hs)
     _ = P ⊓ P° \ (Q° ⊔ 𝟙) := by rel_step [] (Core.Rel.recip_union Q 𝟙)
     _ = P := inf_of_le_left (GaloisConnection.le_u (Core.Rel.galois_ldiv P°) (le_trans hs le_sup_right))
 
-/-- Freyd.Alg.singletonMap_comp_est (07-optimisation.typ:27): `τ elems est(Q) = 𝟙 ∩ (Q ∪ 𝟙)°`, `lamCompEst` at
+/-- Freyd.Alg.singletonMap_comp_est (07-optimisation.typ:27): `τ est(Q) = 𝟙 ∩ (Q ∪ 𝟙)°`, `lamCompEst` at
 `S = 𝟙`. -/
-theorem singletonMapCompEst (Q : A ⟶ A) : τ ≫ elems ≫ est Q = 𝟙 ⊓ (Q ⊔ 𝟙)° :=
-  calc τ ≫ elems ≫ est Q = Λ 𝟙 ≫ elems ≫ est Q := by rel_step [τ] rfl
+theorem singletonMapCompEst (Q : A ⟶ A) : τ ≫ est Q = 𝟙 ⊓ (Q ⊔ 𝟙)° :=
+  calc τ ≫ est Q = Λ 𝟙 ≫ est Q := by rel_step [τ] rfl
     _ = 𝟙 ⊓ 𝟙° \ (Q ⊔ 𝟙)° := by rel_step [] (lamCompEst 𝟙 Q (lamSimpleEntire (le_of_eq (by rel_step [] rfl))))
     _ = 𝟙 ⊓ 𝟙 \ (Q ⊔ 𝟙)° := by rel_step [] rfl
     _ = 𝟙 ⊓ (Q ⊔ 𝟙)° := by rel_step [] (ldivId (Q ⊔ 𝟙)°)

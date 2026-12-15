@@ -13,15 +13,15 @@ namespace Rel.Programs.Aop
 
 variable {A B : Obj}
 
-/-- Freyd.Alg.RelSet.sort_comp_minL_le (08-thinning.typ): `Λ(∋)° C Λ(∋) elems est(Q) ⊑ elems est(Q)`, `C` coreflexive
+/-- Freyd.Alg.RelSet.sort_comp_minL_le (08-thinning.typ): `Λ(∋)° C Λ(∋) est(Q) ⊑ est(Q)`, `C` coreflexive
     (`ordered(≼)`): the list read back from its set is the list itself. -/
 theorem sortCompMinLLe (C : A.L ⟶ A.L) (Q : A ⟶ A) (hC : C ≤ 𝟙) :
-    (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ elems ≫ est Q :=
-  calc (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ (Λ ∋)° ≫ (𝟙 ≫ (Λ ∋ ≫ (elems ≫ est Q))) :=
+    (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ est Q)) ≤ est Q :=
+  calc (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ est Q)) ≤ (Λ ∋)° ≫ (𝟙 ≫ (Λ ∋ ≫ est Q)) :=
         Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono hC le_rfl)
-    _ = ((Λ ∋)° ≫ Λ ∋) ≫ (elems ≫ est Q) := by rel_step [] rfl
-    _ ≤ 𝟙 ≫ (elems ≫ est Q) := Core.Rel.comp_mono (lamSimple ∋) le_rfl
-    _ = elems ≫ est Q := by rel_step [] rfl
+    _ = ((Λ ∋)° ≫ Λ ∋) ≫ est Q := by rel_step [] rfl
+    _ ≤ 𝟙 ≫ est Q := Core.Rel.comp_mono (lamSimple ∋) le_rfl
+    _ = est Q := by rel_step [] rfl
 
 /-- Freyd.Alg.RelSet.sort_comp_thinL_le (08-thinning.typ): `X Λ(∋)° C ((Λ(∋) T Λ(∋)°) ∩ S) ⊑ X T Λ(∋)° C`, `C`
     coreflexive (`ordered(≼)`), `C S ⊑ S C` (`subseq`); stated for any `T`, freyd's `thin(Q)` one instance. -/
