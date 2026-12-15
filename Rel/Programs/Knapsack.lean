@@ -43,13 +43,13 @@ def R : Item.L ⟶ Item.L := value ≫ (leq U)° ≫ value°
 def Q : Item.L ⟶ Item.L := R ⊓ weight ≫ leq U ≫ weight°
 
 /-- The specification, the right side of companion (8.4.1a) (p.95; B&dM p.206): Λ(subseq within(w)) est(R). -/
-def s : K ⟶ Item.L := Λ (X ≫ subseq ≫ within) ≫ elems ≫ est R
+def s : K ⟶ Item.L := Λ (X ≫ subseq ≫ within) ≫ est R
 
 /-- At each item, keep it if the packing still fits, or drop it: the algebra [nil,cons] within(w) ∪ [nil,π₂] of
     (8.4.1a)'s first step, on arrays built by snoc. -/
 def S : Item.L × Item ⟶ Item.L := snoc ≫ within ⊔ π₁
 /-- (8.4.1a) step 1 by fusion: the specification as a fold, est(R) after it -/
-def p : K ⟶ Item.L := Λ (X ≫ ⦇nil, S⦈) ≫ elems ≫ est R
+def p : K ⟶ Item.L := Λ (X ≫ ⦇nil, S⦈) ≫ est R
 
 /-- cpr(ps, a) = [(p, a) ∣ p ← ps]. A loop, not a fold: its step reads the item a, which no constant seed carries. -/
 def cpr : Item.L.L × Item ⟶ (Item.L × Item).L :=
@@ -61,8 +61,8 @@ def h₂ : (Item.L × Item).L ⟶ Item.L.L := L π₁
 /-- the fold's step of companion (8.4.2a) (p.95): cpr ⟨h₁,h₂⟩ merge(R) thinL(Q(val,wt)) -/
 def step : Item.L.L × Item ⟶ Item.L.L := cpr ≫ ⟨h₁, h₂⟩ ≫ merge R ≫ thinL Q
 /-- The derived program, the left side of companion (8.4.1a) (p.95; B&dM p.206):
-    ⦇[[] τ, cpr ⟨h₁,h₂⟩ merge(R) thinL(Q(val,wt))]⦈ minL(R); minL(R) is est(R) on the thinned array. -/
-def knap : K ⟶ Item.L := X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ est R
+    ⦇[[] τ, cpr ⟨h₁,h₂⟩ merge(R) thinL(Q(val,wt))]⦈ minL(R); minL(R) is est(R) of the thinned array's set, which `estList` runs on the array. -/
+def knap : K ⟶ Item.L := X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R
 
 /-- the two sides of (8.4.1a) step 1, subseq within(w) = ⦇([nil,cons] within(w)) ∪ [nil,π₂]⦈, on X -/
 def specFold : K ⟶ Item.L := X ≫ ⦇nil, S⦈

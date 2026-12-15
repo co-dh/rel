@@ -42,7 +42,7 @@ def bad : Job × N ⟶ Job × N := (π₁ ≫ pre ≫ π₁° - bef) ⊔ (π₁ 
 /-- The starts of the job that conflict with no placed one. -/
 def cand : (Job × N).L × Job ⟶ N := (π₂ ≫ ⟨𝟙, ⊤⟩ - π₁ ≫ ∋ ≫ bad) ≫ dom fin ≫ π₂
 /-- Place the job at its earliest such start. -/
-def step : (Job × N).L × Job ⟶ (Job × N).L := ⟨π₁, ⟨π₂, Λ cand ≫ elems ≫ est (leq N.U)⟩⟩ ≫ snoc
+def step : (Job × N).L × Job ⟶ (Job × N).L := ⟨π₁, ⟨π₂, Λ cand ≫ est (leq N.U)⟩⟩ ≫ snoc
 /-- The jobs in declaration order. -/
 def jobs : Obj.one ⟶ Job.L := Λ ⊤ ≫ elems
 def sched : Obj.one ⟶ (Job × N).L := jobs ≫ ⦇nil, step⦈

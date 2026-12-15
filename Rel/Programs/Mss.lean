@@ -21,42 +21,42 @@ def zero : Obj.one ⟶ Obj.long := {((), 0)}
 /-- the note's `segment = suffix prefix` -/
 def segment : Obj.long.L ⟶ Obj.long.L := suffix ≫ «prefix»
 /-- the specification, Lean `mss ≜ Λ(segment sum) est(≥)` -/
-def mss : Obj.long.L ⟶ Obj.long := Λ (segment ≫ sum) ≫ elems ≫ est (· ≥ ·)
+def mss : Obj.long.L ⟶ Obj.long := Λ (segment ≫ sum) ≫ est (· ≥ ·)
 
 /-- the larger of 0 and a+b; `⊤ ≫ zero` is the note's `⊸ zero` -/
-def oplus : Obj.long × Obj.long ⟶ Obj.long := Λ (⊤ ≫ zero ⊔ plus) ≫ elems ≫ est (· ≥ ·)
+def oplus : Obj.long × Obj.long ⟶ Obj.long := Λ (⊤ ≫ zero ⊔ plus) ≫ est (· ≥ ·)
 def g : Obj.long.L ⟶ Obj.long := ⦇zero, oplus⦈ʳ
 /-- the head oplus the value the tail carries -/
 def w : Obj.long × (Obj.long × Obj.long.P) ⟶ Obj.long := prod (𝟙 : Obj.long ⟶ Obj.long) π₁ ≫ oplus
 
 /-- the largest over suffixes of the largest prefix sum -/
-def shape : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E (Λ («prefix» ≫ sum) ≫ elems ≫ est (· ≥ ·)) ≫ elems ≫ est (· ≥ ·)
+def shape : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E (Λ («prefix» ≫ sum) ≫ est (· ≥ ·)) ≫ est (· ≥ ·)
 
 /-- Companion (7.2.5b) p. 59, `mss = ⦇k⦈ π₂ est(≥)`'s first step: `segment = suffix prefix`, then the greatest over
 suffixes of the greatest prefix sum (`estUnion`: absorption, union, `est` of `est`). -/
 theorem mssShape : mss = shape := calc
-  mss = Λ (segment ≫ sum) ≫ elems ≫ est (· ≥ ·) := by rel_step [mss] rfl
-  _ = Λ (suffix ≫ «prefix» ≫ sum) ≫ elems ≫ est (· ≥ ·) := by rel_step [segment] rfl
-  _ = Λ suffix ≫ E (Λ («prefix» ≫ sum) ≫ elems ≫ est (· ≥ ·)) ≫ elems ≫ est (· ≥ ·) := by
+  mss = Λ (segment ≫ sum) ≫ est (· ≥ ·) := by rel_step [mss] rfl
+  _ = Λ (suffix ≫ «prefix» ≫ sum) ≫ est (· ≥ ·) := by rel_step [segment] rfl
+  _ = Λ suffix ≫ E (Λ («prefix» ≫ sum) ≫ est (· ≥ ·)) ≫ est (· ≥ ·) := by
       rel_step [] (Rel.Programs.Aop.estUnion suffix («prefix» ≫ sum) _ lamSuffixEntire (lamLongEntire _) (lamLongEntire _)
         (lamLongEntire _) geqTrans prefixSumMax)
   _ = shape := by rel_step [shape] rfl
 /-- `prefix sum` fused into the fold `⦇zero, ⊤zero ∪ plus⦈ʳ` -/
-def fused : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E (Λ ⦇zero, ⊤ ≫ zero ⊔ plus⦈ʳ ≫ elems ≫ est (· ≥ ·)) ≫ elems ≫ est (· ≥ ·)
+def fused : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E (Λ ⦇zero, ⊤ ≫ zero ⊔ plus⦈ʳ ≫ est (· ≥ ·)) ≫ est (· ≥ ·)
 /-- each suffix keeps the one value `g` -/
-def greedy : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E g ≫ elems ≫ est (· ≥ ·)
+def greedy : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E g ≫ est (· ≥ ·)
 /-- the note's `k` (:844) as the fold's seed and step; the step's set is Lean's own `Λ(w ∪ π₂π₂∋)` (`k`, :756) -/
-def scan : Obj.long.L ⟶ Obj.long := ⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂ ≫ elems ≫ est (· ≥ ·)
+def scan : Obj.long.L ⟶ Obj.long := ⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂ ≫ est (· ≥ ·)
 
 /-- Companion Exercise 7.40 p. 61, `mss = ⦇k⦈ π₂ est(≥)`'s last step (3) = (4) (`mss_eq_scan`, 07-optimisation.typ:682):
     `greedy = scan` with no premise, since `oplus` keeps `0` as a candidate and is a function although `plus` is
     partial; `safe ≫ greedy = safe ≫ scan` is its specialisation. -/
 theorem greedyScan : greedy = scan := calc
-  greedy = Λ suffix ≫ E g ≫ elems ≫ est (· ≥ ·) := by rel_step [greedy] rfl
+  greedy = Λ suffix ≫ E g ≫ est (· ≥ ·) := by rel_step [greedy] rfl
   -- absorption: `Λ(S) E(X) = Λ(S X)`, `Λ suffix` entire
-  _ = Λ (suffix ≫ g) ≫ elems ≫ est (· ≥ ·) := by rel_step [] (absorption suffix g lamSuffixEntire)
+  _ = Λ (suffix ≫ g) ≫ est (· ≥ ·) := by rel_step [] (absorption suffix g lamSuffixEntire)
   -- the scan lemma (7.2.5f): `g = ⦇zero, oplus⦈ʳ` is simple and entire, `oplus` being an `est(≥)` of a set holding `0`
-  _ = (⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂) ≫ elems ≫ est (· ≥ ·) := by
+  _ = (⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂) ≫ est (· ≥ ·) := by
       rel_step [g, w] (scanLemma zero oplus (foldRSimple zero oplus (litOneSimple 0) (lamEstSimple _ _ geqAntisym))
         (foldREntire zero oplus (litOneEntire 0) (Rel.Programs.Aop.lamEstEntire _ _ (lamLongEntire _)
           (domSupEntire _ _ (topCompEntire _ (litOneEntire 0))) geqTrans geqTotal)))
@@ -99,11 +99,11 @@ def zFused : Obj.long ⟶ Obj.long := z ≫ fused
 def zGreedy : Obj.long ⟶ Obj.long := z ≫ greedy
 
 /--
-error: #rel_compile: `Rel.Programs.Mss.yScan`: rel_program Rel.Programs.Mss.prog.try: yScan: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+error: #rel_compile: `Rel.Programs.Mss.yScan`: rel_program Rel.Programs.Mss.prog.try: yScan: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
-error: #rel_compile: `Rel.Programs.Mss.yFused`: rel_program Rel.Programs.Mss.prog.try: yFused: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+error: #rel_compile: `Rel.Programs.Mss.yFused`: rel_program Rel.Programs.Mss.prog.try: yFused: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
-error: #rel_compile: `Rel.Programs.Mss.yGreedy`: rel_program Rel.Programs.Mss.prog.try: yGreedy: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+error: #rel_compile: `Rel.Programs.Mss.yGreedy`: rel_program Rel.Programs.Mss.prog.try: yGreedy: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
 warning: #rel_compile: no `Rel.Programs.Mss.segment.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true]
 ---

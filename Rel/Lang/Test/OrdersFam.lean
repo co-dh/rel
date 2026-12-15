@@ -11,8 +11,8 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.blocks
 
 def O : X ⟶ X := {(0,0),(0,1),(0,2),(1,1),(1,2),(2,2)}
 def Of : St ⟶ X × X := Q ≫ ⊤ ≫ X.U ≫ ⟨𝟙, O⟩
-def lc (S : X ⟶ X) : X ⟶ X := Λ S ≫ elems ≫ est O
-def lf (S V : X ⟶ X) : X ⟶ X := Λ S ≫ elems ≫ est V
+def lc (S : X ⟶ X) : X ⟶ X := Λ S ≫ est O
+def lf (S V : X ⟶ X) : X ⟶ X := Λ S ≫ est V
 def tc (S : X ⟶ X) : X ⟶ X.L := Λ S ≫ elems ≫ front O
 def tf (S V : X ⟶ X) : X ⟶ X.L := Λ S ≫ elems ≫ front V
 def Y (S : X ⟶ X) : X ⟶ X := X.U ≫ ⊤ ≫ X.U - S

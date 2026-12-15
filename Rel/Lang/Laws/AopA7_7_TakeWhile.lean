@@ -154,13 +154,13 @@ commutes past. -/
   obtain rfl := (nil_iff a w).1 hw
   exact ⟨[], (nil_iff _ _).2 rfl, h [] [] ⟨(), (nil_iff _ _).2 rfl, (nil_iff _ _).2 rfl⟩⟩
 
-/-- `Λ(prefC L(p)) elems est(Q)` is simple (freyd's `takewhile_simple`) for any `Q` such that two mapped prefixes that
+/-- `Λ(prefC L(p)) est(Q)` is simple (freyd's `takewhile_simple`) for any `Q` such that two mapped prefixes that
 `Q ∪ 𝟙` orders both ways are equal: the extreme of a set is unique. -/
 @[rel law] theorem takewhileSimple (p : A ⟶ A) (Q : A.L ⟶ A.L)
     (h : (prefC ≫ L p)° ≫ (prefC ≫ L p) ⊓ ((Q ⊔ 𝟙) ⊓ (Q ⊔ 𝟙)°) ≤ 𝟙) :
-    (Λ (prefC ≫ L p) ≫ elems ≫ est Q)° ≫ (Λ (prefC ≫ L p) ≫ elems ≫ est Q) ≤ 𝟙 := by
-  have hl : Λ (prefC ≫ L p) ≫ elems ≫ est Q = Rel.Lang.lamDen (prefC ≫ L p) ≫ est Q := by
-    rw [← Relation.comp_assoc, Λ_elems]
+    (Λ (prefC ≫ L p) ≫ est Q)° ≫ (Λ (prefC ≫ L p) ≫ est Q) ≤ 𝟙 := by
+  have hl : Λ (prefC ≫ L p) ≫ est Q = Rel.Lang.lamDen (prefC ≫ L p) ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by
+    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
   rw [hl]
   rintro ws zs ⟨u, ⟨ys, hy, he⟩, ys', hy', he'⟩
   obtain rfl := Rel.Lang.lamDen_unique _ hy hy'
@@ -286,16 +286,15 @@ private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR
   · rintro ⟨p, hp, rfl⟩
     exact ⟨p.2.1, ((scanFold_iff e f hs xs p).1 hp).2, rfl⟩
 
-/-- `Λ(X) elems est(Q)` is simple where `Q` made reflexive is antisymmetric: two extremes of one set are each
+/-- `Λ(X) est(Q)` is simple where `Q` made reflexive is antisymmetric: two extremes of one set are each
     `Q`-above the other. -/
 @[rel law] theorem lamEstSimple {C : Obj} (X : C ⟶ B) (Q : B ⟶ B) (ha : (Q ⊔ 𝟙) ⊓ (Q ⊔ 𝟙)° ≤ 𝟙) :
-    (Λ X ≫ elems ≫ est Q)° ≫ (Λ X ≫ elems ≫ est Q) ≤ 𝟙 := by
-  rintro b b' ⟨a, ⟨S, ⟨k, hk, hS⟩, l, hl, hb⟩, ⟨S', ⟨k', hk', hS'⟩, l', hl', hb'⟩⟩
-  simp only [elems, flip, Rel.Lang.elemsDen, Core.Rel.graph] at hS hS' hl hl'
+    (Λ X ≫ est Q)° ≫ (Λ X ≫ est Q) ≤ 𝟙 := by
+  have hl : Λ X ≫ est Q = Rel.Lang.lamDen X ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by
+    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
+  rw [hl]
+  rintro b b' ⟨a, ⟨l, hk, hb⟩, l', hk', hb'⟩
   obtain rfl := Rel.Lang.lamDen_unique X hk hk'
-  have e1 : l = l' := hl.trans (hS.symm.trans (hS'.trans hl'.symm))
-  subst e1
-  simp only [est, Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rdiv] at hb hb'
   exact ha b b' ⟨hb.2 b' hb'.1, hb'.2 b hb.1⟩
 
 /-- `≥` on `Int64`, made reflexive, is antisymmetric: `est(≥)` has at most one value. -/
