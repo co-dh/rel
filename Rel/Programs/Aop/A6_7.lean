@@ -61,7 +61,7 @@ theorem starSimulationStep (A' : E ⟶ E) (B : D ⟶ E) (C : D ⟶ D) (h : B ≫
 theorem starSimulation (A' : E ⟶ E) (B : D ⟶ E) (C : D ⟶ D) (h : B ≫ A' ≤ C ≫ B) : B ≫ A'∗ ≤ C∗ ≫ B :=
   calc B ≫ A'∗
     -- (6.7.1c) B A∗ = (μX : B ∪ X A)
-    _ = Core.Rel.mu (fun Z => B ⊔ Z ≫ A') := compKstarEqMu A' B
+    _ = Core.Rel.mu (fun Z => B ⊔ Z ≫ A') := Core.Rel.compKstarEqMu A' B
     -- B A ⊑ C B ⟹ B ∪ C∗ B A ⊑ C∗ B
     _ ≤ C∗ ≫ B := Core.Rel.mu_le (sup_le (leIdComp one_le_kstar B) (starSimulationStep A' B C h))
 

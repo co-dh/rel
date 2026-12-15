@@ -5,6 +5,7 @@
 module
 
 public import Rel.Core.Rel
+public import Rel.Core.Div
 public import Mathlib.Algebra.Order.Kleene
 public import Mathlib.Order.FixedPoints
 
@@ -114,6 +115,53 @@ theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ≫ X)
     rcases h with rfl | ⟨d, hR, hd⟩
     · exact hZ a c (Or.inl hc)
     · exact hZ a c (Or.inr ⟨d, hR, hd c hc Z hZ⟩)
+
+/-- companion 6.7f `closure-rolling` (Ex 6.35, p.159), Freyd.Alg.mu_rolling: `(μX : φ(ψ X)) = φ(μY : ψ(φ Y))`,
+    Knaster–Tarski's rolling rule (Mathlib's `OrderHom.map_lfp_comp`) read through `mu = lfp`. -/
+theorem mu_rolling {γ δ : Type} {φ : Rel γ δ → Rel α β} {ψ : Rel α β → Rel γ δ} (hφ : Monotone φ)
+    (hψ : Monotone ψ) : mu (fun X => φ (ψ X)) = φ (mu fun Y => ψ (φ Y)) :=
+  calc mu (fun X => φ (ψ X))
+    -- μ is lfp
+    _ = OrderHom.lfp ((⟨φ, hφ⟩ : Rel γ δ →o Rel α β).comp ⟨ψ, hψ⟩) := mu_eq_sInf
+    -- rolling: f(lfp(g f)) = lfp(f g)
+    _ = φ (OrderHom.lfp ((⟨ψ, hψ⟩ : Rel α β →o Rel γ δ).comp ⟨φ, hφ⟩)) := (OrderHom.map_lfp_comp _ _).symm
+    -- μ is lfp
+    _ = φ (mu fun Y => ψ (φ Y)) := congrArg φ mu_eq_sInf.symm
+
+/-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : Rel β α`: `S\S` is an endo-relation above `𝟙` closed under `R`, so
+    Mathlib's `kstar_le_of_mul_le_left` puts `R∗` below it; the companion's `closure-trans` division step. -/
+theorem compKstarLe {R : Rel α α} {S : Rel β α} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
+  have h1 : (1 : Rel α α) ≤ ldiv S S := (galois_ldiv S).le_u Relation.comp_eq.le
+  have hR : ldiv S S * R ≤ ldiv S S := (galois_ldiv S).le_u <|
+    calc S ≫ ldiv S S ≫ R
+      _ = (S ≫ ldiv S S) ≫ R := Relation.comp_assoc.symm
+      -- S (S\S) ⊑ S
+      _ ≤ S ≫ R := comp_mono ((galois_ldiv S).l_u_le S) le_rfl
+      _ ≤ S := h
+  calc S ≫ R∗
+    -- 𝟙 ⊑ S\S, (S\S) R ⊑ S\S ⟹ R∗ ⊑ S\S
+    _ ≤ S ≫ ldiv S S := comp_mono le_rfl (kstar_le_of_mul_le_left h1 hR)
+    -- S (S\S) ⊑ S
+    _ ≤ S := (galois_ldiv S).l_u_le S
+
+/-- companion (6.7.1c) `comp-star-calc` / `closure-comp` (p.160), Freyd.Alg.comp_star_eq_mu: `S R∗ = (μX : S ∪ X R)`
+    at any `S : Rel β α`: `≤` by `compKstarLe` at the fixed point, `≥` as `S R∗` is a prefixed point. -/
+theorem compKstarEqMu (R : Rel α α) (S : Rel β α) : S ≫ R∗ = mu fun X => S ⊔ X ≫ R :=
+  have hp : S ⊔ (mu fun X => S ⊔ X ≫ R) ≫ R ≤ mu fun X => S ⊔ X ≫ R :=
+    mu_prefixed fun _ _ h => sup_le_sup le_rfl (comp_mono h le_rfl)
+  le_antisymm
+    (calc S ≫ R∗
+      -- S ⊑ μ
+      _ ≤ (mu fun X => S ⊔ X ≫ R) ≫ R∗ := comp_mono (le_sup_left.trans hp) le_rfl
+      -- μ R ⊑ μ ⟹ μ R∗ ⊑ μ
+      _ ≤ mu fun X => S ⊔ X ≫ R := compKstarLe (le_sup_right.trans hp))
+    (mu_le <| sup_le
+      -- S = S 𝟙 ⊑ S R∗
+      (calc S = S ≫ 𝟙 α := Relation.comp_eq.symm
+        _ ≤ S ≫ R∗ := comp_mono le_rfl one_le_kstar)
+      -- S R∗ R ⊑ S R∗
+      (calc (S ≫ R∗) ≫ R = S ≫ R∗ ≫ R := Relation.comp_assoc
+        _ ≤ S ≫ R∗ := comp_mono le_rfl kstar_mul_le_kstar))
 
 /-! ### Keying (§e): a family `F : ι → Rel α β` run once as one relation on (key, source) -/
 

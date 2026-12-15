@@ -22,7 +22,7 @@ attribute [rel law] LT.lt LE.le GT.gt GE.ge HImp.himp
 -- the Heyting algebra of relations: `R ⇨ ·` is right adjoint to `R ⊓ ·`, so it keeps meets and curries
 attribute [rel law] himp_inf_distrib himp_himp
 attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
-  Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear
+  Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear Core.Rel.compKstarLe Core.Rel.compKstarEqMu
 -- division by a composite, and the adjunctions of a map `f` (Freyd §2.31, table 0.1a): `· f ⊣ · f°`, `f° · ⊣ f ·`
 attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_map_comp
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
@@ -1264,21 +1264,59 @@ theorem lamDen_bot_iff (u : Obj.one.El) (a : List A.El) : Rel.Lang.lamDen (⊥ :
   · rintro rfl
     exact ⟨List.Pairwise.nil, fun b => by simp⟩
 
-/-- The body of the left fold, `nil° e ∪ snoc° (X × 𝟙) f`, is `Lang.foldStep`, the body `foldUP` reads as the
-    hylomorphism `[nil, snoc]° F(X) [⊤ ran(e), f]` (`Lang.foldStep_eq`); the `snoc` half is the same term. -/
-theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
-    (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f = Rel.Lang.foldStep (ran e) f X := by
-  congr 1
+/-- `nil = Λ 𝟘 elems` is the constant `[]` out of the unit, the `nil` leg of the list algebra `listSnoc`. -/
+theorem nilGraph : (Λ (⊥ : Obj.one ⟶ A) ≫ elems : Obj.one ⟶ A.L) = Core.Rel.graph fun _ => [] := by
   rw [Λ_elems]
-  funext xs w
+  funext u a
+  simp [Core.Rel.graph, lamDen_bot_iff (A := A)]
+
+/-- Out of the unit object `⊤ ran(e) = e`: `ran(e)` keeps `e`'s values and the one source sees them all; the leg
+    `foldH` (`Lang.foldStep_eq`) puts where the fold's `e` stands. -/
+theorem topRan (e : Obj.one ⟶ B) : (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤) : Obj.one ⟶ B) = e := by
+  funext u w
   apply propext
-  simp only [ran, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.corefl, Pi.inf_apply, inf_Prop_eq,
-    Pi.top_apply, Prop.top_eq_true, true_and, and_true]
+  simp only [ran, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq, Pi.top_apply, Prop.top_eq_true, true_and, and_true]
   constructor
-  · rintro ⟨u, rfl, hu⟩
-    exact ⟨[], ⟨rfl, rfl⟩, w, rfl, w, rfl, u, hu, hu⟩
-  · rintro ⟨_, ⟨rfl, h0⟩, _, rfl, _, rfl, u, hu, -⟩
-    exact ⟨u, h0.symm, hu⟩
+  · rintro ⟨w1, rfl, w2, rfl, v, -, hv⟩
+    exact Subsingleton.elim v u ▸ hv
+  · intro h
+    exact ⟨w, rfl, w, rfl, u, h, h⟩
+
+/-- `[nil, snoc]` is the initial algebra `α` of `Lang.listSnoc` (B&dM 6.1), so its laws (`fold_alpha`, Lambek's
+    `α α° = 𝟙`) read on the Obj-level constructors. -/
+theorem juncNilSnoc :
+    Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc = Core.Rel.graph (Rel.Lang.listSnoc A).alpha :=
+  -- nil is the constant [], then [graph f, graph g] = graph [f, g]
+  (congrArg (Core.Rel.junc · Row.snoc) nilGraph).trans (Core.Rel.junc_graph _ _)
+
+/-- The body of the left fold, `nil° e ∪ snoc° (X × 𝟙) f`, is `Lang.foldStep`, the body `foldUP` reads as the
+    hylomorphism `[nil, snoc]° F(X) [⊤ ran(e), f]` (`Lang.foldStep_eq`), `F(X) = 𝟙 + X × 𝟙` the sum map. -/
+theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
+    (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f = Rel.Lang.foldStep (ran e) f X := Eq.symm <|
+  calc Rel.Lang.foldStep (ran e) f X
+    -- (5.12) the body is the hylomorphism step [nil, snoc]° F(X) [⊤ ran(e), f]
+    _ = (Core.Rel.junc (Core.Rel.graph fun _ => []) Row.snoc)° ≫ Sum.LiftRel (@Eq Obj.one.El) (X × 𝟙) ≫
+          Core.Rel.junc (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤)) f := congrFun (Rel.Lang.foldStep_eq _ _) X
+    -- ⊤ ran(e) = e out of the unit
+    _ = (Core.Rel.junc (Core.Rel.graph fun _ => []) Row.snoc)° ≫ Sum.LiftRel (@Eq Obj.one.El) (X × 𝟙) ≫
+          Core.Rel.junc e f := by rw [topRan e]
+    -- nil is the constant []
+    _ = (Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)° ≫ Sum.LiftRel (@Eq Obj.one.El) (X × 𝟙) ≫
+          Core.Rel.junc e f := by rw [nilGraph]
+    -- F(X) = [𝟙 inl, (X × 𝟙) inr], the sum map
+    _ = (Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)° ≫
+          Core.Rel.junc (𝟙 ≫ Core.Rel.inl) ((X × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc e f := by
+        rw [Core.Rel.junc_inl_inr_eq_liftRel]
+    -- (R + S) [T, U] = [R T, S U]
+    _ = (Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)° ≫ Core.Rel.junc (𝟙 ≫ e) ((X × 𝟙) ≫ f) := by
+        rw [Core.Rel.sumMap_junc]
+    -- [R, S]° = R° inl ∪ S° inr
+    _ = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl ⊔ Row.snoc° ≫ Core.Rel.inr) ≫
+          Core.Rel.junc (𝟙 ≫ e) ((X × 𝟙) ≫ f) := by rw [Core.Rel.junc_recip]
+    -- (R ∪ S) T = R T ∪ S T; inl [R, S] = R, inr [R, S] = S
+    _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ 𝟙 ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f := by
+        rw [Core.Rel.union_comp, Relation.comp_assoc, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc]
+    _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f := by rw [Relation.eq_comp]
 
 /-- Freyd.Alg.relCata_cancel (02-categories.typ:42) at the list `[nil, snoc]`: `⦇e, f⦈` satisfies its own defining
     equation, read through the converses of the constructors; the fixed point of B&dM (5.12) (`Lang.foldUP`). -/
@@ -1313,23 +1351,26 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
 @[rel law] theorem nilSnocRecip {D E C : Obj} (P : D ⟶ Obj.one) (Q : D ⟶ B × A) (Y : B ⟶ A.L) (P' : Obj.one ⟶ C)
     (X : A.L ⟶ E) (Q' : E × A ⟶ C) :
     (P ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ Q ≫ (Y × 𝟙) ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') =
-      P ≫ P' ⊔ Q ≫ (Y ≫ X × 𝟙) ≫ Q' := by
-  funext d c
-  apply propext
-  simp only [Λ_elems, Row.snoc, prod, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.graph, Core.Rel.rprodMap,
-    Pi.sup_apply, sup_Prop_eq, Prod.exists]
-  constructor
-  · rintro ⟨b, (⟨u, hu, rfl⟩ | ⟨a, x, hq, y, x', ⟨hy, rfl⟩, rfl⟩), (⟨u', h0, hp⟩ | ⟨a', x'', hs, z, x''', ⟨hz, rfl⟩, hq'⟩)⟩
-    · obtain rfl : u' = u := Subsingleton.elim _ _
-      exact Or.inl ⟨u', hu, hp⟩
-    · simp at hs
-    · simp at h0
-    · obtain ⟨rfl, h⟩ := List.append_inj' hs rfl
-      obtain rfl := List.singleton_inj.1 h
-      exact Or.inr ⟨a, x, hq, z, x, ⟨⟨y, hy, hz⟩, rfl⟩, hq'⟩
-  · rintro (⟨u, hu, hp⟩ | ⟨a, x, hq, z, _, ⟨⟨y, hy, hz⟩, rfl⟩, hq'⟩)
-    · exact ⟨[], Or.inl ⟨u, hu, rfl⟩, Or.inl ⟨u, rfl, hp⟩⟩
-    · exact ⟨y ++ [x], Or.inr ⟨a, x, hq, y, x, ⟨hy, rfl⟩, rfl⟩, Or.inr ⟨y, x, rfl, z, x, ⟨hz, rfl⟩, hq'⟩⟩
+      P ≫ P' ⊔ Q ≫ (Y ≫ X × 𝟙) ≫ Q' :=
+  calc (P ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ Q ≫ (Y × 𝟙) ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q')
+    -- each factor through the junction [nil, snoc]: inl [R, S] = R, inr [R, S] = S, [R, S]° = R° inl ∪ S° inr
+    _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫
+          ((Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)° ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) :=
+        congrArg₂ (· ≫ ·)
+          (by simp only [Core.Rel.union_comp, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc])
+          (by simp only [Core.Rel.junc_recip, Core.Rel.union_comp, Relation.comp_assoc, Core.Rel.inl_junc,
+            Core.Rel.inr_junc])
+    -- [nil, snoc] is the list algebra α, and α α° = 𝟙 (Lambek, B&dM 6.1)
+    _ = (P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') :=
+        Relation.comp_assoc.trans <| congrArg (_ ≫ ·) <| Relation.comp_assoc.symm.trans <|
+          (congrArg (· ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) <|
+            (congrArg (fun g => g ≫ g°) juncNilSnoc).trans <|
+              le_antisymm (Rel.Lang.listSnoc A).alpha_comp_recip_le (Core.Rel.graph_map _).1).trans Relation.eq_comp
+    -- (R ∪ S) T = R T ∪ S T; inl [R, S] = R, inr [R, S] = S
+    _ = P ≫ P' ⊔ Q ≫ (Y × 𝟙) ≫ (X × 𝟙) ≫ Q' := by
+        simp only [Core.Rel.union_comp, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc]
+    -- (Y × 𝟙)(X × 𝟙) = Y X × 𝟙
+    _ = P ≫ P' ⊔ Q ≫ (Y ≫ X × 𝟙) ≫ Q' := by rel_step [prod] (Core.BiRelator.prod.map_comp Y X (𝟙 : A ⟶ A) 𝟙)
 
 /-- Fusion of the left fold (AOP (6.4)): (6.2) at `X ≜ ⦇e, f⦈ S`, whose prefix-point condition is this chain. -/
 @[rel law] theorem foldLFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
@@ -1364,25 +1405,17 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
   le_antisymm (compLeFold he.le hS.le) (foldLFusion he.ge hS.ge)
 
 /-- Reflection (AOP (6.3)) on the left fold: `⦇nil, snoc⦈ = 𝟙`, the fold of the constructors rebuilds its list. -/
-@[rel law] theorem foldLReflect : (⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, Row.snoc⦈ : A.L ⟶ A.L) = 𝟙 := by
-  funext xs w
-  apply propext
-  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-  induction ys generalizing w with
-  | nil =>
-    rw [List.reverse_nil, foldL, Rel.Lang.foldDen_empty]
-    simp only [Λ_elems, ran, Relation.Comp, flip, lamDen_bot_iff (A := A), Pi.inf_apply, inf_Prop_eq]
-    constructor
-    · rintro ⟨a, h⟩
-      simp_all
-    · rintro rfl
-      simp
-  | cons x ys ih =>
-    rw [List.reverse_cons, foldL, Rel.Lang.foldDen_snoc]
-    simp only [Row.snoc, Core.Rel.graph]
-    constructor
-    · rintro ⟨u, hu, rfl⟩; rw [(ih u).1 hu]
-    · rintro rfl; exact ⟨_, (ih _).2 rfl, rfl⟩
+@[rel law] theorem foldLReflect : (⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, Row.snoc⦈ : A.L ⟶ A.L) = 𝟙 :=
+  -- (5.12) the fold is the hylomorphism μX. [nil, snoc]° F(X) [⊤ ran(nil), snoc]
+  (Rel.Lang.fold_eq_hylo _ _).trans <|
+  -- ⊤ ran(nil) = nil out of the unit, and [nil, snoc] is the list algebra α
+  (congrArg (fun h => Core.Rel.mu (Core.hyloStep (Rel.Lang.foldF A).relator.toMonoRelator (Rel.Lang.foldC A) h))
+    ((congrArg (Core.Rel.junc · Row.snoc) (topRan _)).trans juncNilSnoc)).trans <|
+  -- [nil, snoc]° = α°: the fold is ⦇α⦈
+  (congrArg (fun c => Core.Rel.mu (Core.hyloStep (Rel.Lang.foldF A).relator.toMonoRelator c°
+    (Core.Rel.graph (Rel.Lang.listSnoc A).alpha))) (Core.Rel.junc_graph _ _)).trans <|
+  -- reflection ⦇α⦈ = 𝟙 (B&dM 6.1)
+  (Rel.Lang.listSnoc A).fold_alpha
 
 /-- The empty list is the one list of the empty bag: `nil bagify bagify° = nil`; pointwise because `bagify bagify°` is
     `List.Perm`. -/
@@ -1425,28 +1458,9 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
     _ ≤ e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' := by rel_step [] ((Core.Rel.galois_ldiv ⦇e, S⦈°).l_u_le X)
     _ ≤ X := h
 
-open scoped Computability in
-/-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : Rel β α`: the least-fixed-point law of `R∗`; pointwise, as Mathlib's
-    `mul_kstar_le_self` needs `S` an endo-relation. -/
-@[rel law] theorem compKstarLe {α β : Type} {R : _root_.Rel α α} {S : _root_.Rel β α} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
-  fun w _ ⟨_, s, r⟩ => r (fun a b => ∀ w, S w a → S w b)
-    (fun a _ hab w sw => hab.elim (· ▸ sw) fun ⟨d, rd, hd⟩ => hd w (h w d ⟨a, sw, rd⟩)) w s
-
 /-- `𝟙 ≤ R` gives `S ≤ R S`: `𝟙 ≤ R` whiskered by `S`. -/
 @[rel law] theorem leIdComp {D : Obj} {R : A ⟶ A} (h : 𝟙 ≤ R) (S : A ⟶ D) : S ≤ R ≫ S :=
   (Relation.eq_comp (r := S)).symm.le.trans (Core.Rel.comp_mono h le_rfl)
-
-open scoped Computability in
-/-- companion (6.7.1c) `comp-star-calc` / `closure-comp` (p.160), Freyd.Alg.comp_star_eq_mu: `S R∗ = (μX : S ∪ X R)` at
-    any `S : Rel β α`: `R∗` read with `R` on the right; `≤` by `compKstarLe` at the
-    fixed point, `≥` as `S R∗` is a prefixed point. -/
-@[rel law] theorem compKstarEqMu {α β : Type} (R : _root_.Rel α α) (S : _root_.Rel β α) : S ≫ R∗ = Core.Rel.mu fun X => S ⊔ X ≫ R :=
-  have hm : Monotone fun X : _root_.Rel β α => S ⊔ X ≫ R := fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono h le_rfl)
-  have hp : S ⊔ (Core.Rel.mu fun X => S ⊔ X ≫ R) ≫ R ≤ Core.Rel.mu fun X => S ⊔ X ≫ R := Core.Rel.mu_prefixed hm
-  le_antisymm
-    ((Core.Rel.comp_mono (le_sup_left.trans hp) le_rfl).trans (compKstarLe (le_sup_right.trans hp)))
-    (Core.Rel.mu_le (sup_le ((Relation.comp_eq (r := S)).symm.le.trans (Core.Rel.comp_mono le_rfl one_le_kstar))
-      (Relation.comp_assoc.le.trans (Core.Rel.comp_mono le_rfl kstar_mul_le_kstar))))
 
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 /-! ### The list rows under `L`: `cat`, `τ` and `at(i)` move positions only, so they commute with `L S` -/

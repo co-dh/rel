@@ -26,7 +26,7 @@ theorem theta_zero_left (T : _root_.Rel α α) (S : _root_.Rel β α) :
     -- R − 𝟘 = R
     _ = mu (fun X => S ⊔ X ≫ T) := by simp only [sdiff_bot]
     -- (6.7.1c) S T∗ = (μX : S ∪ X T)
-    _ = S ≫ T∗ := (Rel.Prog.compKstarEqMu T S).symm
+    _ = S ≫ T∗ := (Core.Rel.compKstarEqMu T S).symm
 
 /-- companion (6.7h) `closure-theta-zero-right` (p.160), Freyd.Alg.theta_zero_right: `θ(P,𝟘) = P`; `𝟘` is a prefixed
     point of the body. -/
