@@ -48,6 +48,21 @@ def greedy : Obj.long.L ⟶ Obj.long := Λ suffix ≫ E g ≫ elems ≫ est (· 
 /-- the note's `k` (:844) as the fold's seed and step; the step's set is Lean's own `Λ(w ∪ π₂π₂∋)` (`k`, :756) -/
 def scan : Obj.long.L ⟶ Obj.long := ⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂ ≫ elems ≫ est (· ≥ ·)
 
+/-- Companion Exercise 7.40 p. 61, `mss = ⦇k⦈ π₂ est(≥)`'s last step (3) = (4) (`mss_eq_scan`, 07-optimisation.typ:682):
+    `greedy = scan` with no premise, since `oplus` keeps `0` as a candidate and is a function although `plus` is
+    partial; `safe ≫ greedy = safe ≫ scan` is its specialisation. -/
+theorem greedyScan : greedy = scan := calc
+  greedy = Λ suffix ≫ E g ≫ elems ≫ est (· ≥ ·) := by rel_step [greedy] rfl
+  -- absorption: `Λ(S) E(X) = Λ(S X)`, `Λ suffix` entire
+  _ = Λ (suffix ≫ g) ≫ elems ≫ est (· ≥ ·) := by rel_step [] (absorption suffix g lamSuffixEntire)
+  -- the scan lemma (7.2.5f): `g = ⦇zero, oplus⦈ʳ` is simple and entire, `oplus` being an `est(≥)` of a set holding `0`
+  _ = (⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂) ≫ elems ≫ est (· ≥ ·) := by
+      rel_step [g, w] (scanLemma zero oplus (foldRSimple zero oplus (litOneSimple 0) (lamEstSimple _ _ geqAntisym))
+        (foldREntire zero oplus (litOneEntire 0) (Rel.Programs.Aop.lamEstEntire _ _ (lamLongEntire _)
+          (domSupEntire _ _ (topCompEntire _ (litOneEntire 0))) geqTrans geqTotal)))
+  -- definition of `scan`
+  _ = scan := by rel_step [scan] rfl
+
 /-- Inputs keyed 0…4: [3,1,4,1,5], [2,0,7], [], [3,-4,2,-1,2], [-2,-1,-3] -/
 def x : Obj.long ⟶ Obj.long.L := {(0, [3, 1, 4, 1, 5]), (1, [2, 0, 7]), (2, []), (3, [3, -4, 2, -1, 2]), (4, [-2, -1, -3])}
 -- each step of the derivation on `x`, compared by value

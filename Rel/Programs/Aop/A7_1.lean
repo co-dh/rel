@@ -83,6 +83,13 @@ theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ 
     _ = P ⊓ P° \ (Q° ⊔ 𝟙) := by rel_step [] (Core.Rel.recip_union Q 𝟙)
     _ = P := by rel_step [] (inf_of_le_left (GaloisConnection.le_u (Core.Rel.galois_ldiv P°) (le_trans hs (le_sup_right (a := Q°)))))
 
+/-- `Λ(X) elems est(Q)` is entire where `X` is, `Λ X` is, and `Q` made reflexive is a total preorder: every
+    finite nonempty set has a `Q`-extreme (`maxEntire`). -/
+theorem lamEstEntire (X : C ⟶ B) (Q : B ⟶ B) (hl : dom (Λ X) = 𝟙) (hX : dom X = 𝟙)
+    (ht : (Q ⊔ 𝟙) ≫ (Q ⊔ 𝟙) ≤ Q ⊔ 𝟙) (hc : ⊤ ≤ (Q ⊔ 𝟙) ⊔ (Q ⊔ 𝟙)°) : dom (Λ X ≫ elems ≫ est Q) = 𝟙 :=
+  calc dom (Λ X ≫ elems ≫ est Q) = dom (X ⊓ X° \ (Q ⊔ 𝟙)°) := by rel_step [] (lamCompEst X Q hl)
+    _ = 𝟙 := by rel_step [] (maxEntire X (Q ⊔ 𝟙) hl hX le_sup_right ht hc)
+
 /-- Freyd.Alg.powerRel_est_eq_bigUnion (07-optimisation.typ:39) with Freyd.Alg.Λ_absorption: the greatest over the
 `S`-image of each member's greatest `P`-value is the greatest `(S P)`-value; companion (7.2.5b) p. 59 uses it at
 `S = suffix`, `P = prefix sum`. -/

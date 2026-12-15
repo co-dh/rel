@@ -1052,6 +1052,82 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
     obtain ⟨w', hg, hR'⟩ := hS (x, w) v ⟨(x, u), ⟨rfl, w, rfl, hR⟩, hf⟩
     exact ⟨w', (foldR_iff _ _ _ _).2 ⟨w, (foldR_iff _ _ _ _).1 hw, hg⟩, hR'⟩
 
+/-- A fold of a simple seed and a simple step is simple: one value per list. -/
+@[rel law] theorem foldRSimple (e : Obj.one ⟶ B) (f : A × B ⟶ B) (he : e° ≫ e ≤ 𝟙) (hf : f° ≫ f ≤ 𝟙) :
+    (foldR e f)° ≫ foldR e f ≤ 𝟙 := by
+  have h : ∀ xs : List A.El, ∀ v v', foldR e f xs v → foldR e f xs v' → v = v' := by
+    intro xs
+    induction xs with
+    | nil =>
+      intro v v' h h'
+      obtain ⟨a, rfl, m, -, hm⟩ := (Rel.Lang.foldrDen_empty _ _ _).1 h
+      obtain ⟨a', rfl, m', -, hm'⟩ := (Rel.Lang.foldrDen_empty _ _ _).1 h'
+      cases m; cases m'
+      exact he _ _ ⟨(), hm, hm'⟩
+    | cons x xs ih =>
+      intro v v' h h'
+      obtain ⟨u, hu, hs⟩ := (Rel.Lang.foldrDen_cons _ _ _ _ _).1 h
+      obtain ⟨u', hu', hs'⟩ := (Rel.Lang.foldrDen_cons _ _ _ _ _).1 h'
+      obtain rfl := ih u u' hu hu'
+      exact hf _ _ ⟨_, hs, hs'⟩
+  rintro v v' ⟨xs, hv, hv'⟩
+  exact h xs v v' hv hv'
+
+/-- A fold of an entire seed and an entire step is entire: a value at every list. -/
+@[rel law] theorem foldREntire (e : Obj.one ⟶ B) (f : A × B ⟶ B) (he : dom e = 𝟙) (hf : dom f = 𝟙) :
+    dom (foldR e f) = 𝟙 := by
+  have h : ∀ xs : List A.El, ∃ v, foldR e f xs v := by
+    intro xs
+    induction xs with
+    | nil =>
+      have hd : dom e () () := by rw [he]
+      obtain ⟨-, v, hv, -⟩ := hd
+      exact ⟨v, (Rel.Lang.foldrDen_empty _ _ _).2 ⟨v, rfl, (), hv, hv⟩⟩
+    | cons x xs ih =>
+      obtain ⟨u, hu⟩ := ih
+      have hd : dom f (x, u) (x, u) := by rw [hf]
+      obtain ⟨-, w, hw, -⟩ := hd
+      exact ⟨w, (Rel.Lang.foldrDen_cons _ _ _ _ _).2 ⟨u, hu, hw⟩⟩
+  funext xs ys
+  apply propext
+  refine ⟨fun hd => hd.1, fun e' => ?_⟩
+  subst e'
+  obtain ⟨v, hv⟩ := h xs
+  exact ⟨rfl, v, hv, hv⟩
+
+/-- A one-row relation `{((), v)}` is entire. -/
+@[rel law] theorem litOneEntire (v : B.El) : dom ({((), v)} : Obj.one ⟶ B) = 𝟙 := by
+  funext a b
+  apply propext
+  simp [dom, Relation.Comp, flip]
+  exact ⟨v, rfl⟩
+
+/-- A one-row relation `{((), v)}` is simple. -/
+@[rel law] theorem litOneSimple (v : B.El) : ({((), v)} : Obj.one ⟶ B)° ≫ {((), v)} ≤ 𝟙 := by
+  rintro b b' ⟨m, h, h'⟩
+  simp at h h'
+  exact congrArg Prod.snd (h.trans h'.symm)
+
+/-- `R ⊔ S` is entire where `R` is. -/
+@[rel law] theorem domSupEntire {C : Obj} (R S : C ⟶ B) (h : dom R = 𝟙) : dom (R ⊔ S) = 𝟙 := by
+  funext a b
+  apply propext
+  refine ⟨fun hd => hd.1, fun e' => ?_⟩
+  subst e'
+  have hd : dom R a a := by rw [h]
+  obtain ⟨-, v, hv, -⟩ := hd
+  exact ⟨rfl, v, Or.inl hv, Or.inl hv⟩
+
+/-- `⊤ e` is entire where `e` is: every point reaches `()`. -/
+@[rel law] theorem topCompEntire {C : Obj} (e : Obj.one ⟶ B) (h : dom e = 𝟙) : dom ((⊤ : C ⟶ Obj.one) ≫ e) = 𝟙 := by
+  funext a b
+  apply propext
+  refine ⟨fun hd => hd.1, fun e' => ?_⟩
+  subst e'
+  have hd : dom e () () := by rw [h]
+  obtain ⟨-, v, hv, -⟩ := hd
+  exact ⟨rfl, v, ⟨(), trivial, hv⟩, ⟨(), trivial, hv⟩⟩
+
 /-- Fusion of the right fold, the equality (AOP §3.2): `⦇e, f⦈ʳ T = ⦇e', g⦈ʳ` when `e T = e'` and `f T = (𝟙 × T) g`. -/
 @[rel law] theorem foldrFusion {C : Obj} {e : Obj.one ⟶ B} {f : A × B ⟶ B} {e' : Obj.one ⟶ C} {g : A × C ⟶ C}
     {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (𝟙 × T) ≫ g) : ⦇e, f⦈ʳ ≫ T = ⦇e', g⦈ʳ := by

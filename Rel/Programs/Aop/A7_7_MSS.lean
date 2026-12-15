@@ -12,11 +12,17 @@ Not ported:
 - mss_step_plus (07-optimisation.typ:737): `estMap` of A7_1.
 - cons_comp_sum (732): the `cons` half of `foldrUP` at `h = ⦇e, P⦈ʳ`, the fold's defining equation.
 - mss_shape (699): `Rel.Programs.Mss.mssShape`, its union step `estUnion` of A7_1.
-- mss_greedy (833), mss_eq_scan (682): not restated on Prog. They need `(𝟙 × ≥) ≫ plus ≤ plus ≫ ≥` (mss_mono's
-  premise), false for Prog's `plus`: it has no row where Int64 overflows, so on `[max, 1]` `mss` gives `max` while
-  `greedy` and `scan` fail with `plus: i64 overflow`.
-- mss_prefix_sum (756): its third step needs `sum` entire, false for the same partial `plus`; it feeds only mss_greedy.
-- scan_pair_comm (840): `k`'s recursion, used only by mss_eq_scan.
+- mss_eq_scan (682): its `greedy = scan` half is `Rel.Programs.Mss.greedyScan`, with no premise: `oplus` keeps `0`
+  as a candidate, so it is entire although `plus` is partial; `safe ≫ greedy = safe ≫ scan` is its specialisation.
+- mss_greedy (833), and with it mss_eq_scan's `mss = greedy` half, under `safe`: not restated on Prog. The greedy
+  theorem (7.2.3) has no Prog statement (only `greedyLe_den` on `Tm`), and `mssMono`'s premise
+  `(𝟙 × ≥) ≫ plus ≤ plus ≫ ≥` is false for the partial `plus` (`[max, 1]`); it would be needed only on the sums of
+  `safe` lists, which no premise on `plus` alone can say.
+- mss_prefix_sum (756), `safe ≫ Λ(prefix ≫ sum) ≫ elems ≫ est(≥) = safe ≫ Λ ⦇zero, ⊤zero ⊔ plus⦈ʳ ≫ elems ≫ est(≥)`:
+  not restated. It needs `safe ≫ «prefix» = safe ≫ «prefix» ≫ safe` (`safe` closed under prefixes) and the fusion
+  `«prefix» ≫ sum = ⦇zero, ⊤zero ⊔ plus⦈ʳ` restricted to the lists `safe` keeps (`sum` is partial off them); neither
+  law exists.
+- scan_pair_comm (840): `k`'s recursion is `Rel.Prog.scanLemma` (`AopA7_7_TakeWhile`).
 - mss_mono_fork (794): its step (composition distributes over `⊔`) is inside `mssMono`. -/
 
 open Rel Rel.Prog Rel.Prelude

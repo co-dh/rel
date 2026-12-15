@@ -200,16 +200,9 @@ commutes past. -/
     subst e; exact ⟨0, ⟨[], (prefix_iff _ _).2 List.nil_prefix, sumNil⟩, [], (prefix_iff _ _).2 List.nil_prefix, sumNil⟩⟩⟩)
     le_sup_right geqTrans fun a b _ => (le_total a b).elim (fun h => Or.inr (Or.inl h)) fun h => Or.inl (Or.inl h)
 
-/-- The scan's step `⟨w, Λ(w ⊔ π₂π₂ elems ∋)⟩`, `w = (𝟙 × π₁) f`, at `(x, (u, s))`: `f` at `(x, u)`, and the set of its
-    values and `s`'s. -/
-@[rel law] theorem scanStep_iff (f : A × B ⟶ B) (x : A.El) (u g : B.El) (s t : B.set.El) :
-    pair (prod 𝟙 π₁ ≫ f) (Λ (prod 𝟙 π₁ ≫ f ⊔ π₂ ≫ π₂ ≫ elems ≫ «∋»)) (x, (u, s)) (g, t) ↔
-      f (x, u) g ∧ t.1.Pairwise B.lt ∧ ∀ c, c ∈ t.1 ↔ f (x, u) c ∨ c ∈ s.1 := by
-  simp [pair, prod, Λ, π₁, π₂, elems, «∋», Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp, Rel.Lang.lamDen_iff, Rel.Lang.memDen, flip]
-
 /-- The scan's fold `⦇e⟨𝟙, τ⟩, ⟨w, Λ(w ⊔ π₂π₂ elems ∋)⟩⦈ʳ` relates `xs` to `(g, s)` iff `⦇e, f⦈ʳ` relates `xs` to `g`
     and `s` is the set of `⦇e, f⦈ʳ`'s values on the suffixes of `xs`, `⦇e, f⦈ʳ` simple. -/
-@[rel law] theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR e f)° ≫ foldR e f ≤ 𝟙) :
+private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR e f)° ≫ foldR e f ≤ 𝟙) :
     ∀ (xs : List A.El) (p : B.El × B.set.El),
       foldR (e ≫ pair 𝟙 τ) (pair (prod 𝟙 π₁ ≫ f) (Λ (prod 𝟙 π₁ ≫ f ⊔ π₂ ≫ π₂ ≫ elems ≫ «∋»))) xs p ↔
         foldR e f xs p.1 ∧ Rel.Lang.lamDen (suffix ≫ foldR e f) xs p.2.1
@@ -250,26 +243,32 @@ commutes past. -/
         · rintro (hc | ⟨t, ht, hc⟩)
           · exact ⟨_, .inl rfl, (Rel.Lang.foldrDen_cons _ _ _ _ _).2 ⟨v, hv, hc⟩⟩
           · exact ⟨t, .inr ht, hc⟩
+    -- the step `⟨w, Λ(w ⊔ π₂π₂ elems ∋)⟩` at `(x, (v, t))`: `f` at `(x, v)`, and the set of its values and `t`'s
+    have hstep : ∀ (v g : B.El) (t r : B.set.El),
+        pair (prod 𝟙 π₁ ≫ f) (Λ (prod 𝟙 π₁ ≫ f ⊔ π₂ ≫ π₂ ≫ elems ≫ «∋»)) (x, (v, t)) (g, r) ↔
+          f (x, v) g ∧ r.1.Pairwise B.lt ∧ ∀ c, c ∈ r.1 ↔ f (x, v) c ∨ c ∈ t.1 := fun v g t r => by
+      simp [pair, prod, Λ, π₁, π₂, elems, «∋», Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp,
+        Rel.Lang.lamDen_iff, Rel.Lang.memDen, flip]
     unfold foldR at ih hG hsuf ⊢
     rw [Rel.Lang.foldrDen_cons, Rel.Lang.foldrDen_cons, Rel.Lang.lamDen_iff]
     constructor
     · rintro ⟨⟨v, t⟩, hF, hS⟩
       obtain ⟨hv, ht⟩ := (ih (v, t)).1 hF
-      obtain ⟨hg, hp, hm⟩ := (scanStep_iff f x v u t s).1 hS
+      obtain ⟨hg, hp, hm⟩ := (hstep v u t s).1 hS
       obtain ⟨-, htm⟩ := (Rel.Lang.lamDen_iff _ _ _).1 ht
       exact ⟨⟨v, hv, hg⟩, hp, fun c => (hm c).trans (by rw [hsuf v hv c, htm c])⟩
     · rintro ⟨⟨v, hv, hg⟩, hp, hm⟩
       let P : B.El → Prop := fun c => (suffix ≫ foldR e f) xs c
       have hPm : ∀ c, P c → c ∈ s.1 := fun c h => (hm c).2 ((hsuf v hv c).2 (.inr h))
       refine ⟨(v, ⟨s.1.filter fun c => @decide (P c) (Classical.dec _), ?_⟩), (ih _).2 ⟨hv, (Rel.Lang.lamDen_iff _ _ _).2
-        ⟨hp.filter _, fun c => ?_⟩⟩, (scanStep_iff f x v u _ s).2 ⟨hg, hp, fun c => ?_⟩⟩
+        ⟨hp.filter _, fun c => ?_⟩⟩, (hstep v u _ s).2 ⟨hg, hp, fun c => ?_⟩⟩
       · exact s.2.filter _
       · simp only [List.mem_filter, decide_eq_true_eq]
         exact ⟨fun h => h.2, fun h => ⟨hPm c h, h⟩⟩
       · simp only [List.mem_filter, decide_eq_true_eq]
         exact (hm c).trans ((hsuf v hv c).trans (or_congr_right ⟨fun h => ⟨hPm c h, h⟩, fun h => h.2⟩))
 
-/-- The scan lemma (B&dM §7.2 Ex 7.40, 07-optimisation.typ:840): for a function `⦇e, f⦈ʳ`, the set of its values on the
+/-- Companion (7.2.5f) p. 61, the scan lemma of Exercise 7.40 (07-optimisation.typ:840): for a function `⦇e, f⦈ʳ`, the set of its values on the
     suffixes is the second half of the fold `⦇e⟨𝟙, τ⟩, ⟨w, Λ(w ⊔ π₂π₂ elems ∋)⟩⦈ʳ`, `w = (𝟙 × π₁) f`, which carries
     `⦇e, f⦈ʳ` beside it. -/
 @[rel law] theorem scanLemma (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR e f)° ≫ foldR e f ≤ 𝟙)
@@ -286,5 +285,29 @@ commutes past. -/
     exact ⟨(u, S), (scanFold_iff e f hs xs (u, S)).2 ⟨hu, hl⟩, rfl⟩
   · rintro ⟨p, hp, rfl⟩
     exact ⟨p.2.1, ((scanFold_iff e f hs xs p).1 hp).2, rfl⟩
+
+/-- `Λ(X) elems est(Q)` is simple where `Q` made reflexive is antisymmetric: two extremes of one set are each
+    `Q`-above the other. -/
+@[rel law] theorem lamEstSimple {C : Obj} (X : C ⟶ B) (Q : B ⟶ B) (ha : (Q ⊔ 𝟙) ⊓ (Q ⊔ 𝟙)° ≤ 𝟙) :
+    (Λ X ≫ elems ≫ est Q)° ≫ (Λ X ≫ elems ≫ est Q) ≤ 𝟙 := by
+  rintro b b' ⟨a, ⟨S, ⟨k, hk, hS⟩, l, hl, hb⟩, ⟨S', ⟨k', hk', hS'⟩, l', hl', hb'⟩⟩
+  simp only [elems, flip, Rel.Lang.elemsDen, Core.Rel.graph] at hS hS' hl hl'
+  obtain rfl := Rel.Lang.lamDen_unique X hk hk'
+  have e1 : l = l' := hl.trans (hS.symm.trans (hS'.trans hl'.symm))
+  subst e1
+  simp only [est, Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rdiv] at hb hb'
+  exact ha b b' ⟨hb.2 b' hb'.1, hb'.2 b hb.1⟩
+
+/-- `≥` on `Int64`, made reflexive, is antisymmetric: `est(≥)` has at most one value. -/
+@[rel law] theorem geqAntisym : ((· ≥ ·) ⊔ 𝟙 : Obj.long ⟶ Obj.long) ⊓ ((· ≥ ·) ⊔ 𝟙)° ≤ 𝟙 := by
+  rintro a b ⟨h1 | h1, h2 | h2⟩
+  · exact le_antisymm h2 h1
+  · exact h2.symm
+  · exact h1
+  · exact h1
+
+/-- `≥` on `Int64`, made reflexive, is total: any two are comparable. -/
+@[rel law] theorem geqTotal : (⊤ : Obj.long ⟶ Obj.long) ≤ ((· ≥ ·) ⊔ 𝟙) ⊔ ((· ≥ ·) ⊔ 𝟙)° :=
+  fun a b _ => (le_total a b).elim (fun h => Or.inr (Or.inl h)) fun h => Or.inl (Or.inl h)
 
 end Rel.Prog
