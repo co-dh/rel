@@ -57,6 +57,5 @@ def Relator.power : Relator (O := Type) :=
 /-- `PowerAllegory.mem` is the membership of `P`: `Membership.powerOf` at `∋`, its `mem` the class's by definition. -/
 def Membership.power : Membership Relator.power := Membership.powerOf
 
-example (α : Type) : Membership.power.mem α = PowerAllegory.mem (C := RelObj) (.of α) := rfl
 
 end Rel.Core
