@@ -227,24 +227,6 @@ theorem Tm.cupBody_den {B : Obj} (ρ : Val) (p : (Obj.prod (.set B) (.set B)).El
   · intro h
     exact ⟨_, ⟨(Obj.elems p.1, Obj.elems p.2), ⟨⟨_, rfl, rfl⟩, _, rfl, rfl⟩, rfl⟩, _, h, rfl⟩
 
-/-- `Λ(A ∪ B) = ⟨Λ(A),Λ(B)⟩ cup` where both sets exist: `cup` is the set of the joined lists. -/
-theorem lamDen_union {X Y : Obj} (A B : _root_.Rel (Obj.El X) (Obj.El Y)) (hA : ∀ a, ∃ s, lamDen A a s)
-    (hB : ∀ a, ∃ s, lamDen B a s) (a : Obj.El X) (s : Obj.El (.arr Y)) :
-    lamDen (A ⊔ B) a s ↔ ∃ s1 s2, lamDen A a s1 ∧ lamDen B a s2 ∧ lamDen (memDen (A := Y)) (s1 ++ s2) s := by
-  constructor
-  · intro h
-    obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 h
-    obtain ⟨s1, h1⟩ := hA a
-    obtain ⟨s2, h2⟩ := hB a
-    refine ⟨s1, s2, h1, h2, (lamDen_iff _ _ _).2 ⟨hs, fun b => ?_⟩⟩
-    rw [hm b]; show _ ↔ b ∈ s1 ++ s2; rw [List.mem_append, ((lamDen_iff _ _ _).1 h1).2 b, ((lamDen_iff _ _ _).1 h2).2 b]
-    exact Iff.rfl
-  · rintro ⟨s1, s2, h1, h2, h3⟩
-    obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 h3
-    refine (lamDen_iff _ _ _).2 ⟨hs, fun b => ?_⟩
-    rw [hm b]; show b ∈ s1 ++ s2 ↔ _; rw [List.mem_append, ((lamDen_iff _ _ _).1 h1).2 b, ((lamDen_iff _ _ _).1 h2).2 b]
-    exact Iff.rfl
-
 /-- `dom(Λ(T)) = 𝟙`, `Λ` into sets and `dom` spelt `⟨𝟙, −⟩π₁`, holds exactly when every image of `T` lies in a list. -/
 theorem lamSet_dom {X Y : Obj} (T : _root_.Rel X.El Y.El) :
     rpair (𝟙 _) (lamDen T ≫ elemsDen°) ≫ graph Prod.fst = 𝟙 X.El ↔ ∀ x, ∃ l : List Y.El, ∀ y, T x y → y ∈ l := by
@@ -265,30 +247,102 @@ theorem Tm.dom_lam_id_den {A : Obj} (ρ : Val) :
   exact ⟨And.left, fun e => ⟨e, A.setOf [a] (List.pairwise_singleton _ _),
     fun c => by simp [Obj.setOf, eq_comm], fun c => by simp [Obj.setOf, e, eq_comm]⟩⟩
 
-/-- `Λ(R ∪ S) = ⟨Λ(R), Λ(S)⟩ cup`: `Λ` of a union is the `cup` of the `Λ`s where both sets exist. -/
+/-- The one bridge from arrays to Core's `Λ`: `Λ` into finite sets, `lamDen X ≫ elemsDen°`, is Core's `Λ X` read back
+    through the injection `Finset ↪ Set` (`toSet°`), where the set `Λ X a` is finite; no set where it is not. -/
+theorem lamSet_eq_lam {A B : Obj} (X : _root_.Rel A.El B.El) :
+    lamDen X ≫ elemsDen° = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) X ≫
+      (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))° :=
+  Core.Rel.ext fun a s => (lamSet_iff X a s).trans
+    ⟨fun h => ⟨_, rfl, Set.ext fun b => (h b).symm⟩, fun ⟨_, e, h⟩ b => by subst e; exact (Set.ext_iff.1 h b).symm⟩
+
+
+/-- `Λ X ≫ toSet° ≫ toSet = Λ X` where every set of `X` is finite (`Λ X ≫ toSet°` entire): the finite sets are a
+    retract of `Λ X`'s image, so the bridge `lamSet_eq_lam` loses no point of `Λ X` there. -/
+theorem lam_toSet {A B : Obj} (X : _root_.Rel A.El B.El) (h : Relator.LeftTotal (lamDen X ≫ elemsDen°)) :
+    Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) X ≫
+      (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))° ≫
+        graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)) =
+      Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) X := by
+  rw [lamSet_eq_lam] at h
+  refine le_antisymm (fun a S ⟨S', hS', s, (e1 : S' = (s : Set B.El)), (e2 : S = (s : Set B.El))⟩ =>
+    (e1.trans e2.symm) ▸ hS') fun a S hS => ?_
+  obtain ⟨s, S', hS', (e : S' = (s : Set B.El))⟩ := h a
+  have e' : S' = S := by first | exact (show S' = _ from hS').trans (show S = _ from hS).symm | exact (show _ = S' from hS').symm.trans (show _ = S from hS)
+  exact ⟨S', hS', s, e, e'.symm.trans e⟩
+
+/-- `Λ(X ∪ Y) = ⟨ΛX, ΛY⟩ ∪` on finite sets (B&dM p.93, (8.3.2c)): Core's `lam_sup` read through the bridge
+    `lamSet_eq_lam`; `∪` of finite sets is `∪` of sets under the injection `toSet`. -/
+theorem lamSet_sup {A B : Obj} (X Y : _root_.Rel A.El B.El) (hX : Relator.LeftTotal (lamDen X ≫ elemsDen°))
+    (hY : Relator.LeftTotal (lamDen Y ≫ elemsDen°)) :
+    lamDen (X ⊔ Y) ≫ elemsDen° = rpair (lamDen X ≫ elemsDen°) (lamDen Y ≫ elemsDen°) ≫
+      graph (fun p : (Obj.set B).El × (Obj.set B).El => ((p.1 : Finset B.El) ∪ p.2 : Finset B.El)) :=
+  calc lamDen (X ⊔ Y) ≫ elemsDen°
+    _ = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) (X ⊔ Y) ≫
+          (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))° := lamSet_eq_lam _
+    -- (8.3.2c) Λ(X ∪ Y) = ⟨ΛX, ΛY⟩ ∪
+    _ = (rpair (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) X)
+          (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) Y) ≫
+          graph (fun p : Set B.El × Set B.El => p.1 ∪ p.2)) ≫
+          (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))° := by rw [Core.Rel.lam_sup]
+    -- finite sets are a retract of ΛX's and ΛY's image
+    _ = (rpair (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) X ≫
+            (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))°)
+          (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) Y ≫
+            (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))°) ≫
+          Core.Rel.rprodMap (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))
+            (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El))) ≫
+          graph (fun p : Set B.El × Set B.El => p.1 ∪ p.2)) ≫
+          (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))° := by
+        conv_rhs => rw [← Relation.comp_assoc (r := rpair _ _), Core.Rel.rpair_rprodMap]
+        simp only [Relation.comp_assoc, lam_toSet X hX, lam_toSet Y hY]
+    -- toSet (s ∪ t) = toSet s ∪ toSet t
+    _ = (rpair (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) X ≫
+            (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))°)
+          (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) Y ≫
+            (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))°) ≫
+          graph (fun p : (Obj.set B).El × (Obj.set B).El => ((p.1 : Finset B.El) ∪ p.2 : Finset B.El)) ≫
+          graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El))) ≫
+          (graph (fun s : (Obj.set B).El => ((s : Finset B.El) : Set B.El)))° := by
+        congr 2
+        exact Core.Rel.ext fun p S => ⟨fun ⟨q, ⟨(e1 : q.1 = (p.1 : Set B.El)), (e2 : q.2 = (p.2 : Set B.El))⟩,
+          (e : S = q.1 ∪ q.2)⟩ => ⟨_, rfl, show S = ((p.1 ∪ p.2 : Finset B.El) : Set B.El) by
+            rw [e, e1, e2, Finset.coe_union]⟩,
+          fun ⟨_, rfl, (e : S = ((p.1 ∪ p.2 : Finset B.El) : Set B.El))⟩ =>
+            ⟨((p.1 : Set B.El), (p.2 : Set B.El)), ⟨rfl, rfl⟩, show S = _ ∪ _ by rw [e, Finset.coe_union]⟩⟩
+    -- toSet is injective: toSet ≫ toSet° = 𝟙
+    _ = rpair (lamDen X ≫ elemsDen°) (lamDen Y ≫ elemsDen°) ≫
+          graph (fun p : (Obj.set B).El × (Obj.set B).El => ((p.1 : Finset B.El) ∪ p.2 : Finset B.El)) := by
+        rw [Relation.comp_assoc, Relation.comp_assoc, Core.Rel.graph_comp_recip_of_injective Finset.coe_injective,
+          Relation.comp_eq, lamSet_eq_lam, lamSet_eq_lam]
+
+/-- `Λ` into sets is `Λ` into sorted lists read back as sets: the `Tm` row `setLam` at the den bridge. -/
+theorem Tm.setLam_den {A B : Obj} (ρ : Val) (R : Tm A B) : R.setLam.den ρ = lamDen (R.den ρ) ≫ elemsDen° :=
+  Core.Rel.ext fun a s => (Tm.toSet_iff ρ R a s).trans ⟨fun h => ⟨_, h, rfl⟩, fun ⟨_, h, e⟩ => e ▸ h⟩
+
+/-- `cup` is the graph of `∪` on finite sets: the `cupBody` den bridge, joined lists read back as sets. -/
+theorem Tm.cupBody_eq {B : Obj} (ρ : Val) :
+    (Tm.cupBody B).den ρ = graph (fun p : (Obj.set B).El × (Obj.set B).El => ((p.1 : Finset B.El) ∪ p.2 : Finset B.El)) :=
+  Core.Rel.ext fun p zs => (Tm.cupBody_den ρ p zs).trans <|
+    (show lamDen memDen (Obj.elems p.1 ++ Obj.elems p.2) (Obj.elems zs) ↔
+        (lamDen memDen ≫ elemsDen°) (Obj.elems p.1 ++ Obj.elems p.2) zs from ⟨fun h => ⟨_, h, rfl⟩, fun ⟨_, h, e⟩ => e ▸ h⟩).trans <|
+    (lamSet_iff _ _ zs).trans <| by
+      simp only [memDen, listMem, List.mem_append, Obj.mem_elems]
+      exact ⟨fun h => Finset.ext fun b => (h b).trans Finset.mem_union.symm, fun h b => h ▸ Finset.mem_union⟩
+
+/-- `Λ(R ∪ S) = ⟨Λ(R), Λ(S)⟩ cup` (B&dM (8.3.2c)): `lamSet_sup` at the `Tm` rows, where both sets exist. -/
 theorem Tm.lam_union_den {A B : Obj} {R S : Tm A B} (ρ : Val)
     (hR : (Tm.dom R.setLam).den ρ = (Tm.id (A := A)).den ρ)
     (hS : (Tm.dom S.setLam).den ρ = (Tm.id (A := A)).den ρ) :
     (R.join S).setLam.den ρ =
-      ((Tm.pair R.setLam S.setLam).comp (Tm.cupBody B)).den ρ := by
-  have hA : ∀ a, ∃ l, lamDen (R.den ρ) a l := fun a => by
-    obtain ⟨s, hs⟩ := Tm.entire_of_dom hR a
-    exact ⟨Obj.elems s, (Tm.toSet_iff ρ _ a s).1 hs⟩
-  have hB : ∀ a, ∃ l, lamDen (S.den ρ) a l := fun a => by
-    obtain ⟨s, hs⟩ := Tm.entire_of_dom hS a
-    exact ⟨Obj.elems s, (Tm.toSet_iff ρ _ a s).1 hs⟩
-  apply Core.Rel.ext
-  intro a s
-  have e1 : (R.join S).setLam.den ρ a s ↔ lamDen (R.den ρ ⊔ S.den ρ) a (Obj.elems s) := by
-    rw [Tm.setLam, Tm.toSet_iff]; rfl
-  rw [e1, lamDen_union _ _ hA hB a (Obj.elems s)]
-  simp only [Tm.setLam, Tm.toSet_iff, Tm.den, Relation.Comp, Core.Rel.rpair, Tm.cupBody_den]
-  constructor
-  · rintro ⟨l1, l2, h1, h2, h3⟩
-    exact ⟨(B.setOf l1 ((lamDen_iff _ _ _).1 h1).1, B.setOf l2 ((lamDen_iff _ _ _).1 h2).1),
-      ⟨by rwa [Obj.elems_setOf], by rwa [Obj.elems_setOf]⟩, by rwa [Obj.elems_setOf, Obj.elems_setOf]⟩
-  · rintro ⟨⟨s1, s2⟩, ⟨h1, h2⟩, h3⟩
-    exact ⟨Obj.elems s1, Obj.elems s2, h1, h2, h3⟩
+      ((Tm.pair R.setLam S.setLam).comp (Tm.cupBody B)).den ρ :=
+  calc (R.join S).setLam.den ρ
+    _ = lamDen (R.den ρ ⊔ S.den ρ) ≫ elemsDen° := Tm.setLam_den ρ _
+    -- (8.3.2c) on finite sets
+    _ = rpair (lamDen (R.den ρ) ≫ elemsDen°) (lamDen (S.den ρ) ≫ elemsDen°) ≫
+          graph (fun p : (Obj.set B).El × (Obj.set B).El => ((p.1 : Finset B.El) ∪ p.2 : Finset B.El)) :=
+        lamSet_sup _ _ (Tm.setLam_den ρ R ▸ Tm.entire_of_dom hR) (Tm.setLam_den ρ S ▸ Tm.entire_of_dom hS)
+    _ = ((Tm.pair R.setLam S.setLam).comp (Tm.cupBody B)).den ρ := by
+        rw [Tm.den_comp_eq, Tm.cupBody_eq, ← Tm.setLam_den, ← Tm.setLam_den]; rfl
 
 theorem Tm.setImage_iff (ρ : Val) (R : Tm A B) (s : (Obj.set A).El) (t : (Obj.set B).El) :
     R.setImage.den ρ s t ↔ ∀ b, b ∈ t ↔ ∃ a ∈ s, R.den ρ a b := by
