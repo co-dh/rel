@@ -10,7 +10,9 @@ rel_module
 Not ported: `inductive_of_comp_le` (`Inductive S` quantifies over relations, which a premise cannot state);
 `member_const`, `member_prod`, `member_sum` (a `LaxMembership` on a relator F, which a program has no variable for);
 `thm63_unique`, `thm63_entire`, `cor62`, `cor62_simple`, `cor63`, `thm64`, `thm64_forward`, `thm64_backward`,
-`thm64_claim` (an abstract relator F, `InitialAlgebra F`, `Membership F`, `Inductive`). -/
+`thm64_claim` (an abstract relator F, `InitialAlgebra F`, `Membership F`, `Inductive`). `Rel.Core.hyloUP` and `hyloInd` are the set-model
+analogue of Theorem 6.3 under `Acc` and `loc`, not the book's hypotheses; the book's form needs an `Inductive` predicate
+(`X / R ⊑ X ⟹ ⊤ ⊑ X`) and a `Membership` structure (`mem`, `lax`, `all`) over `Relator`, neither defined yet. -/
 
 open Rel Rel.Prog Rel.Prelude
 
