@@ -22,16 +22,23 @@ namespace Rel.Programs.Aop
 
 variable {A : Obj}
 
-/-- Freyd.Alg.RelSet.Filter.filter_mono (07-optimisation.typ:926), stronger form: `p` is any relation and `Q` any
-relation past which `cons` commutes (the book's `Q = R°`, `R = length ≤ length°`, is an instance). -/
+/-- companion 7.2.6b (p.63): the cons branch of `F(R°)S ⊑ SR°` for filter's algebra `S = (p × 𝟙)cons ∪ π₂`,
+stronger form: `p` is any relation and `Q` any relation past which `cons` commutes (the book's `Q = R°`). -/
 theorem filterMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : (𝟙 × Q) ≫ cons ≤ cons ≫ Q) :
     (𝟙 × Q) ≫ ((p × 𝟙) ≫ cons ⊔ π₂) ≤ ((p × 𝟙) ≫ cons ⊔ π₂) ≫ Q :=
-  calc (𝟙 × Q) ≫ ((p × 𝟙) ≫ cons ⊔ π₂) = (𝟙 × Q) ≫ (p × 𝟙) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by
+  calc (𝟙 × Q) ≫ ((p × 𝟙) ≫ cons ⊔ π₂)
+      -- composition over ∪
+      _ = (𝟙 × Q) ≫ (p × 𝟙) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by
         rel_step [] (Core.Rel.comp_union (𝟙 × Q) ((p × 𝟙) ≫ cons) π₂)
-    _ = (p × Q) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 p Q 𝟙)
-    _ = (p × 𝟙) ≫ (𝟙 × Q) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by
+      -- relator: (𝟙 × Q)(p × 𝟙) = p × Q
+      _ = (p × Q) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 p Q 𝟙)
+      -- (𝟙 × Q)π₂ ⊑ π₂Q
+      _ ≤ (p × Q) ≫ cons ⊔ π₂ ≫ Q := by rel_step [] (prodCompSnd (A := A) 𝟙 Q)
+      -- (p × Q)cons ⊑ (p × 𝟙)cons Q: relator p × Q = (p × 𝟙)(𝟙 × Q), then cons keeps the length
+      _ = (p × 𝟙) ≫ (𝟙 × Q) ≫ cons ⊔ π₂ ≫ Q := by
         rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) p 𝟙 𝟙 Q)
-    _ ≤ (p × 𝟙) ≫ cons ≫ Q ⊔ π₂ ≫ Q := sup_le_sup (Core.Rel.comp_mono le_rfl hQ) (prodCompSnd 𝟙 Q)
-    _ = ((p × 𝟙) ≫ cons ⊔ π₂) ≫ Q := by rel_step [] (Core.Rel.union_comp ((p × 𝟙) ≫ cons) π₂ Q)
+      _ ≤ (p × 𝟙) ≫ cons ≫ Q ⊔ π₂ ≫ Q := by rel_step [] hQ
+      -- composition over ∪
+      _ = ((p × 𝟙) ≫ cons ⊔ π₂) ≫ Q := by rel_step [] (Core.Rel.union_comp ((p × 𝟙) ≫ cons) π₂ Q)
 
 end Rel.Programs.Aop
