@@ -50,7 +50,7 @@ namespace Rel
 #guard_msgs in #print axioms Obj.lt_cons
 /-- info: 'Rel.Lang.Tm.den_pol' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Lang.Tm.den_pol
-/-- info: 'Rel.Core.Rel.mu_fix' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'Rel.Core.Rel.mu_fix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Core.Rel.mu_fix
 
 end Rel

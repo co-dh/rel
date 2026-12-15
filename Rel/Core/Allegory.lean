@@ -130,6 +130,16 @@ theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
       _ ≤ (C ≫ 𝟙 X) ≫ C := comp_mono (comp_mono le_rfl ((recip_mono h).trans recip_id.le)) le_rfl
       _ = C ≫ C := by rw [Category.comp_id])
 
+/-- A coreflexive is its own converse: `C ≤ 𝟙 ⟹ C° = C`; `C ≤ C°` reads `C = dom C C ≤ (C C°) C`, then `C ≤ 𝟙` twice,
+    and `C° ≤ C` is its converse. -/
+theorem corefl_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C° = C :=
+  have hle : C ≤ C° :=
+    calc C = dom C ≫ C := (dom_comp_self C).symm
+      _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
+      _ ≤ (𝟙 X ≫ C°) ≫ 𝟙 X := comp_mono (comp_mono h le_rfl) h
+      _ = C° := by rw [Category.id_comp, Category.comp_id]
+  le_antisymm ((recip_mono hle).trans (recip_recip C).le) hle
+
 /-- A coreflexive guarding an `R` above `𝟙` on both sides keeps only itself below `𝟙`: `C ≤ 𝟙`, `𝟙 ≤ T ⟹
     𝟙 ⊓ C T C = C`; `≤` is the modular law, `≥` is `C = C 𝟙 C` (`ran(⊤ C) = C` at `T = ⊤°⊤`). -/
 theorem id_inf_corefl_comp {C T : X ⟶ X} (hC : C ≤ 𝟙 X) (hT : 𝟙 X ≤ T) : 𝟙 X ⊓ (C ≫ T ≫ C) = C :=
@@ -261,6 +271,31 @@ theorem simple_comp_inf {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R T : Y ⟶ Z
         comp_mono le_rfl (inf_le_inf_left _ (by rw [← Category.assoc]; exact comp_mono hS le_rfl))
       _ = f ≫ (R ⊓ T) := by rw [Category.id_comp])
 
+/-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`): the unit is `𝟙 ≤ f f°` (entire), the counit
+    `f° f ≤ 𝟙` (simple); their cells are `GaloisConnection.le_u_l`, `l_u_le`, `l_sup`, `u_inf`. -/
+theorem galois_comp_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) :
+    GaloisConnection (fun T : X ⟶ Y => T ≫ f) (· ≫ f°) := fun T R =>
+  ⟨fun h => calc T = T ≫ 𝟙 Y := (Category.comp_id _).symm
+        _ ≤ T ≫ f ≫ f° := comp_mono le_rfl hE
+        _ = (T ≫ f) ≫ f° := (Category.assoc _ _ _).symm
+        _ ≤ R ≫ f° := comp_mono h le_rfl,
+   fun h => calc T ≫ f ≤ (R ≫ f°) ≫ f := comp_mono h le_rfl
+        _ = R ≫ f° ≫ f := Category.assoc _ _ _
+        _ ≤ R ≫ 𝟙 Z := comp_mono le_rfl hS
+        _ = R := Category.comp_id _⟩
+
+/-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), the same entire/simple unit and counit. -/
+theorem galois_map_comp {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) :
+    GaloisConnection (fun T : X ⟶ Z => f° ≫ T) (f ≫ ·) := fun T R =>
+  ⟨fun h => calc T = 𝟙 X ≫ T := (Category.id_comp _).symm
+        _ ≤ (f ≫ f°) ≫ T := comp_mono hE le_rfl
+        _ = f ≫ f° ≫ T := Category.assoc _ _ _
+        _ ≤ f ≫ R := comp_mono le_rfl h,
+   fun h => calc f° ≫ T ≤ f° ≫ f ≫ R := comp_mono le_rfl h
+        _ = (f° ≫ f) ≫ R := (Category.assoc _ _ _).symm
+        _ ≤ 𝟙 Y ≫ R := comp_mono hS le_rfl
+        _ = R := Category.id_comp _⟩
+
 end Allegory
 
 namespace DivisionAllegory
@@ -270,15 +305,7 @@ open Allegory
 /-- Dividing by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is composing with `f°`: `R / f = R f°`, as
     `(· f) ⊣ (· f°)` and `(· f) ⊣ (· / f)` share their left adjoint. -/
 theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : rdiv R f = R ≫ f° :=
-  eq_of_forall_le_iff fun T => (galois_rdiv _ _ _).symm.trans
-    ⟨fun h => calc T = T ≫ 𝟙 Y := (Category.comp_id _).symm
-        _ ≤ T ≫ f ≫ f° := comp_mono le_rfl hE
-        _ = (T ≫ f) ≫ f° := (Category.assoc _ _ _).symm
-        _ ≤ R ≫ f° := comp_mono h le_rfl,
-     fun h => calc T ≫ f ≤ (R ≫ f°) ≫ f := comp_mono h le_rfl
-        _ = R ≫ f° ≫ f := Category.assoc _ _ _
-        _ ≤ R ≫ 𝟙 Z := comp_mono le_rfl hS
-        _ = R := Category.comp_id _⟩
+  (galois_rdiv f).u_unique (galois_comp_map hE hS) fun _ => rfl
 
 end DivisionAllegory
 
@@ -449,6 +476,20 @@ theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl
 /-- `[R ∪ R', S ∪ S'] = [R, S] ∪ [R', S']`: the coproduct of relations keeps joins. -/
 theorem junc_sup (R R' : Rel α γ) (S S' : Rel β γ) : junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' :=
   DistributiveAllegory.junc_sup (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R R' S S'
+
+/-- `(· f) ⊣ (· f°)` for a map `f` -/
+theorem galois_comp_map {f : Rel α β} (hE : 𝟙 α ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 β) :
+    GaloisConnection (α := Rel γ α) (β := Rel γ β) (· ≫ f) (· ≫ f°) :=
+  Allegory.galois_comp_map (C := RelObj) (X := .of γ) (Y := .of α) (Z := .of β) hE hS
+
+/-- `(f° ·) ⊣ (f ·)` for a map `f` -/
+theorem galois_map_comp {f : Rel α β} (hE : 𝟙 α ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 β) :
+    GaloisConnection (α := Rel α γ) (β := Rel β γ) (f° ≫ ·) (f ≫ ·) :=
+  Allegory.galois_map_comp (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) hE hS
+
+/-- A coreflexive is its own converse: `C° = C` -/
+theorem corefl_recip (P : α → Prop) : flip (corefl P) = corefl P :=
+  Allegory.corefl_recip (C := RelObj) (X := .of α) fun _ _ h => h.1
 
 /-- A coreflexive is idempotent: `C C = C` -/
 theorem corefl_comp_self (P : α → Prop) : Relation.Comp (corefl P) (corefl P) = corefl P :=

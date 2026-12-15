@@ -26,7 +26,7 @@ theorem hyloStep_mono : Monotone (hyloStep M c h) := fun _ _ hXY => comp_mono le
 
 theorem hyloStep_mu : hyloStep M c h (mu (hyloStep M c h)) = mu (hyloStep M c h) := mu_fix (hyloStep_mono M c h)
 
-/-- **`hyloUP`** (B&dM 2.10 for `c = α°`): if `c ∋ᶠ` is well-founded (`Acc` at every point) and `F(R)` at `s` reads `R`
+/-- **`hyloUP`** (B&dM 2.10 for `c = α°`; set-model analogue of Theorem 6.3, p.149): if `c ∋ᶠ` is well-founded (`Acc` at every point) and `F(R)` at `s` reads `R`
     only at the points `s ∋ᶠ`, then `X = c F(X) h` has the one solution `μX. c F(X) h`. `⟸` is `mu_fix`; `⟹` is
     induction on `Acc`: at `a` the solution `X` agrees with `μ` on every `x` below `a`, so locality swaps them in `F`. -/
 theorem hyloUP (mem : ∀ T, _root_.Rel (M.F T) T)
@@ -43,7 +43,7 @@ theorem hyloUP (mem : ∀ T, _root_.Rel (M.F T) T)
     exact ⟨fun ⟨s, hs, t, ht, hh⟩ => ⟨s, hs, t, (loc _ _ s (fun x hx y => ih x ⟨s, hs, hx⟩ y) t).1 ht, hh⟩,
       fun ⟨s, hs, t, ht, hh⟩ => ⟨s, hs, t, (loc _ _ s (fun x hx y => ih x ⟨s, hs, hx⟩ y) t).2 ht, hh⟩⟩
 
-/-- **`hyloInd`**: induction on `μX. c F(X) h`. `P` holds at `a` once it holds, with the value in `μ`, at every point
+/-- **`hyloInd`** (set-model analogue of Theorem 6.3's induction, p.149): induction on `μX. c F(X) h`. `P` holds at `a` once it holds, with the value in `μ`, at every point
     `F` reaches from `c a`; only monotonicity of `F(R)` is used (no well-foundedness, so cycles are allowed). -/
 theorem hyloInd (P : A → B → Prop)
     (hP : ∀ a s t b, c a s → M.map (fun a b => mu (hyloStep M c h) a b ∧ P a b) s t → h t b → P a b)

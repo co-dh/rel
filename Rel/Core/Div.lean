@@ -36,37 +36,6 @@ theorem galois_rdiv (S : Rel β γ) : GaloisConnection (α := Rel α β) (· ≫
 theorem galois_ldiv (R : Rel α β) : GaloisConnection (α := Rel β γ) (R ≫ ·) (ldiv R) := fun _ _ =>
   ⟨fun h b c hX a hR => h a c ⟨b, hR, hX⟩, fun h a c ⟨b, hR, hX⟩ => h b c hX a hR⟩
 
-/-- `X / S` is contravariant in `S`: `Y ≤ X / S ↔ S ≤ Y \ X`. -/
-theorem galois_div_anti (X : Rel α γ) :
-    GaloisConnection (α := Rel β γ) (β := (Rel α β)ᵒᵈ) (fun S => OrderDual.toDual (rdiv X S))
-      (fun Y => ldiv (OrderDual.ofDual Y) X) :=
-  fun S Y => (galois_rdiv S (OrderDual.ofDual Y) X).symm.trans (galois_ldiv (OrderDual.ofDual Y) S X)
-
-/-- `(· ≫ f) ⊣ (· ≫ f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`): the unit is `𝟙 ≤ f f°` (entire), the counit
-`f° f ≤ 𝟙` (simple); their cells are `GaloisConnection.le_u_l`, `l_u_le`, `l_sup`, `u_inf`, `l_u_l_eq_l`, `u_l_u_eq_u`. -/
-theorem galois_comp_map {f : Rel α β} (hE : 𝟙 α ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 β) :
-    GaloisConnection (α := Rel γ α) (β := Rel γ β) (· ≫ f) (· ≫ f°) := fun X Y =>
-  ⟨fun h => calc X = X ≫ 𝟙 α := Relation.comp_eq.symm
-      _ ≤ X ≫ (f ≫ f°) := comp_mono le_rfl hE
-      _ = (X ≫ f) ≫ f° := Relation.comp_assoc.symm
-      _ ≤ Y ≫ f° := comp_mono h le_rfl,
-   fun h => calc X ≫ f ≤ (Y ≫ f°) ≫ f := comp_mono h le_rfl
-      _ = Y ≫ (f° ≫ f) := Relation.comp_assoc
-      _ ≤ Y ≫ 𝟙 β := comp_mono le_rfl hS
-      _ = Y := Relation.comp_eq⟩
-
-/-- `(f° ≫ ·) ⊣ (f ≫ ·)` for a map `f` (row `f° · ⊣ f ·`), the same entire/simple unit and counit. -/
-theorem galois_map_comp {f : Rel α β} (hE : 𝟙 α ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 β) :
-    GaloisConnection (α := Rel α γ) (β := Rel β γ) (f° ≫ ·) (f ≫ ·) := fun X Y =>
-  ⟨fun h => calc X = 𝟙 α ≫ X := Relation.eq_comp.symm
-      _ ≤ (f ≫ f°) ≫ X := comp_mono hE le_rfl
-      _ = f ≫ (f° ≫ X) := Relation.comp_assoc
-      _ ≤ f ≫ Y := comp_mono le_rfl h,
-   fun h => calc f° ≫ X ≤ f° ≫ (f ≫ Y) := comp_mono le_rfl h
-      _ = (f° ≫ f) ≫ Y := Relation.comp_assoc.symm
-      _ ≤ 𝟙 β ≫ Y := comp_mono hS le_rfl
-      _ = Y := Relation.eq_comp⟩
-
 /-- `(·°) ⊣ (·°)` (row `° ⊣ °`): conversion is its own adjoint, an order isomorphism. -/
 theorem galois_recip : GaloisConnection (α := Rel α β) (β := Rel β α) (·°) (·°) := fun _ _ =>
   ⟨fun h a b hR => h b a hR, fun h b a hR => h a b hR⟩
