@@ -13,7 +13,7 @@ open Rel Rel.Prog
 
 attribute [rel law] inf_comm inf_le_left inf_le_right le_sup_left le_sup_right inf_of_le_left inf_of_le_right le_antisymm ge_of_eq
   Relation.comp_eq Relation.eq_comp Relation.comp_assoc Relation.flip_comp flip_flip inf_le_inf inf_le_inf_left
-  sup_le_sup inf_idem le_rfl le_refl le_inf GaloisConnection.monotone_u GaloisConnection.le_u GaloisConnection.l_u_le
+  sup_le_sup inf_idem sup_idem le_rfl le_refl le_inf GaloisConnection.monotone_u GaloisConnection.le_u GaloisConnection.l_u_le
   GaloisConnection.le_u_l   GaloisConnection.u_unique
 -- the order of an object (`Rel.Lang.Obj.instLinearOrder`) and implication `⇨` are Mathlib's: `cor (· < ·)`, `R ⇨ S`
 attribute [rel law] LT.lt LE.le GT.gt GE.ge HImp.himp
@@ -1565,6 +1565,11 @@ variable {C D E : Obj}
   unfold dom π₂
   exact Core.Rel.ext fun p q => ⟨fun h => h.1, fun h => by subst h; exact ⟨rfl, p.2, rfl, rfl⟩⟩
 
+/-- `!` (`⊤` into the unit) is simple: the unit has one element, `!° ! ⊑ 𝟙`. -/
+@[rel law] theorem topOneSimple : (⊤ : A ⟶ Obj.one)° ≫ ⊤ ≤ 𝟙 := by
+  rintro a b -
+  cases a; cases b; rfl
+
 /-- `π₂` is simple: a pair has one second component. -/
 @[rel law] theorem outrSimple : (π₂ : A × B ⟶ B)° ≫ π₂ ≤ 𝟙 := by
   unfold π₂
@@ -1638,6 +1643,10 @@ variable {C D E : Obj}
 /-- Freyd.Alg.Coproduct.u₁_self_comp_recip (05-datatypes.typ:180): `inl` is monic, `inl inl° = 𝟙`. -/
 @[rel law] theorem inlInlRecip : (inl : A ⟶ A + B) ≫ inl° = 𝟙 :=
   Core.Rel.ext fun _ _ => ⟨fun ⟨_, h1, h2⟩ => Sum.inl_injective (h1.symm.trans h2), fun e => ⟨_, rfl, e ▸ rfl⟩⟩
+
+/-- `inl` is simple: a left summand comes from one value, `inl° inl ⊑ 𝟙` (a part of `Core.Rel.inl_inr_union`). -/
+@[rel law] theorem inlSimple : (inl : A ⟶ A + B)° ≫ inl ≤ 𝟙 :=
+  (le_sup_left (b := (inr : B ⟶ A + B)° ≫ inr)).trans (Core.Rel.inl_inr_union (α := A.El) (β := B.El)).le
 
 /-- Freyd.Alg.Coproduct.u₂_self_comp_recip (05-datatypes.typ:180): `inr` is monic, `inr inr° = 𝟙`. -/
 @[rel law] theorem inrInrRecip : (inr : B ⟶ A + B) ≫ inr° = 𝟙 :=

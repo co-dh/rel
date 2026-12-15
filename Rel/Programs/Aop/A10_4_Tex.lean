@@ -7,9 +7,8 @@ rel_module
 
 /-! # Laws of AOP §10.4 TeX (`AOP/A10_4_Tex.lean`) as Lean declarations
 
-`texFusion` (`⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R`) is the law `foldRFusion` (Prog.lean, folds). `texGreedy` keeps its proof in
-`Rel.Lang.Laws.AopA10_4_Tex` (`Tm.texGreedy_den`, a case split on the sum). Not ported: `round_recip`, `digit_unique`, `f_agree`,
-`tex_extern`, `run_*`, `f_nil`, `f_cons`, `f_eq`, `tex_f`, `tex_laws` (host `Real`/`Int`/`Fin` arithmetic and
+`texFusion` (`⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R`) is the law `foldRFusion` (Prog.lean, folds). Not ported: `round_recip`,
+`digit_unique`, `f_agree`, `tex_extern`, `run_*`, `f_nil`, `f_cons`, `f_eq`, `tex_f`, `tex_laws` (host `Real`/`Int`/`Fin` arithmetic and
 `#eval` runs, no relation statement). -/
 
 open Rel Rel.Prog Rel.Prelude
@@ -26,5 +25,27 @@ theorem texFusionCondition (e : Obj.one ⟶ B) (S : D × B ⟶ B) (e' : Obj.one 
     _ ≤ [e, S' ≫ R] := by rel_step [] (Core.Rel.junc_mono (le_refl e) h2)
     _ = [e' ≫ R, S' ≫ R] := by rel_step [] h1.symm
     _ = [e', S'] ≫ R := by rel_step [] (Core.Rel.junc_comp e' S' R)
+
+/-- companion §10.4 (10.4c) (p.151), the greedy condition: with `l = inl`, `r = inr`, `! = ⊤` into the unit and
+    `F(X) = [l, (𝟙 × X) r]`, choosing by `Q = (l° !° r) ∪ 𝟙` before `F(X) α` gives only `R`-related results. -/
+theorem texGreedy (Q : Obj.one + (D × C) ⟶ Obj.one + (D × C)) (X : C ⟶ B) (α : Obj.one + (D × B) ⟶ B) (R : B ⟶ B)
+    (hQ : Q = ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (inr : D × C ⟶ Obj.one + (D × C))) ⊔ 𝟙) (hR : 𝟙 ≤ R)
+    (hr : (inr : D × C ⟶ Obj.one + (D × C)) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≤ (⊤ : D × C ⟶ Obj.one) ≫ (inl : Obj.one ⟶ Obj.one + (D × B)) ≫ α ≫ R) :
+    Q ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≤ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R :=
+  calc Q ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α
+      = (((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (inr : D × C ⟶ Obj.one + (D × C))) ⊔ 𝟙) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α := by rel_step [] hQ
+    _ = ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (inr : D × C ⟶ Obj.one + (D × C)) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α := by
+        rel_step [] (Core.Rel.union_comp (inl° ≫ ⊤° ≫ inr) 𝟙 (junc inl ((𝟙 × X) ≫ inr) ≫ α))
+    _ ≤ ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (inr : D × C ⟶ Obj.one + (D × C)) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
+        rel_step [] hR
+    _ ≤ ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (⊤ : D × C ⟶ Obj.one) ≫ (inl : Obj.one ⟶ Obj.one + (D × B)) ≫ α ≫ R) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
+        rel_step [] hr
+    _ ≤ ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (inl : Obj.one ⟶ Obj.one + (D × B)) ≫ α ≫ R) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
+        rel_step [] (topOneSimple (A := D × C))
+    _ = ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (inl : Obj.one ⟶ Obj.one + (D × C)) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
+        rel_step [] (Core.Rel.inl_junc (γ := Obj.El (Obj.one + (D × B))) inl ((𝟙 × X) ≫ inr))
+    _ ≤ (([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
+        rel_step [] (inlSimple (A := Obj.one) (B := D × C))
+    _ = ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by rel_step [] (sup_idem (junc inl ((𝟙 × X) ≫ inr) ≫ α ≫ R))
 
 end Rel.Programs.Aop
