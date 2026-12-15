@@ -126,7 +126,7 @@ def listSnoc (E : Obj) : Core.InitialAlgebra (foldF E).relator.toMonoRelator (Li
     (Core.Rel.recip_comp_graph_of_surjective (α := Unit ⊕ (List E.El × E.El)) fun l => by
       rcases List.eq_nil_or_concat l with rfl | ⟨L, b, rfl⟩
       exacts [⟨.inl (), rfl⟩, ⟨.inr (L, b), by simp⟩])
-    (foldF E).mem (fun R S s h t => (foldF E).mapDen_local R S s h t)
+    (foldF E).membership
     fun a => by
       show Acc (fun x a => ∃ s, (graph (α := Unit ⊕ (List E.El × E.El)) (Sum.elim (fun _ => []) fun p => p.1 ++ [p.2]))° a s ∧
         (foldF E).mem (List E.El) s x) a
@@ -141,7 +141,7 @@ def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (L
     (Core.Rel.recip_comp_graph_of_surjective (α := Unit ⊕ (E.El × List E.El)) fun l => by
       rcases l with _ | ⟨b, L⟩
       exacts [⟨.inl (), rfl⟩, ⟨.inr (b, L), rfl⟩])
-    (foldrF E).mem (fun R S s h t => (foldrF E).mapDen_local R S s h t)
+    (foldrF E).membership
     fun a => by
       show Acc (fun x a => ∃ s, (graph (α := Unit ⊕ (E.El × List E.El)) (Sum.elim (fun _ => []) fun p => p.1 :: p.2))° a s ∧
         (foldrF E).mem (List E.El) s x) a
@@ -154,14 +154,14 @@ theorem foldUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldStep Te TS X ↔ X = foldDen Te TS := by
   show X = foldStep Te TS X ↔ X = mu (foldStep Te TS)
   rw [foldStep_eq]
-  exact hyloUP _ _ _ (foldF E).mem (fun R S s h t => (foldF E).mapDen_local R S s h t) (foldWf E) X
+  exact hyloUP (foldF E).membership _ _ (foldWf E) X
 
 /-- Universal property of `fold(e, S)` over `[nil, cons]`: `foldrStep` has the one fixed point `foldrDen`. -/
 theorem foldrUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldrStep Te TS X ↔ X = foldrDen Te TS := by
   show X = foldrStep Te TS X ↔ X = mu (foldrStep Te TS)
   rw [foldrStep_eq]
-  exact hyloUP _ _ _ (foldrF E).mem (fun R S s h t => (foldrF E).mapDen_local R S s h t) (foldrWf E) X
+  exact hyloUP (foldrF E).membership _ _ (foldrWf E) X
 
 /-- `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`: the fold is the least fixed point of `c F(X) h`. -/
 theorem fold_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :

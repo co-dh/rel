@@ -2,6 +2,7 @@ module
 
 public import Rel.Core.Relator
 public import Rel.Core.RelatorCat
+public import Rel.Core.Initial
 public import Rel.Lang.Den
 
 @[expose] public section
@@ -166,10 +167,22 @@ theorem PF.mem_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     · obtain ⟨z, hz, hR⟩ := ihG a y ⟨c, Sum.liftRel_inr_inr.1 hb, junc_inr.1 hy⟩
       exact ⟨z, junc_inr.2 hz, hR⟩
 
+/-- The membership of the list relator (B&dM p.148): `∋` is lax natural, and `T(Q)` keeps a list whose members all
+    pass the coreflexive `Q`. -/
+def listMembership : Core.Membership listRelator where
+  mem := listMem
+  lax := listMem_lax
+  all {_ Q} hQ s t h := by
+    obtain ⟨rfl, hd⟩ := h
+    refine List.forall₂_same.2 fun x hx => ?_
+    obtain ⟨z, _, hq⟩ := hd x hx
+    obtain rfl := hQ z x hq
+    exact hq
+
 open CategoryTheory in
 /-- `∋ : T ⇝ id` as an `OplaxTrans` of the strict pseudofunctors of `listRelator` and `idR`. -/
 def listMemTrans : Oplax.OplaxTrans listRelator.toStrict.toOplax Core.Relator.idR.toStrict.toOplax :=
-  Core.laxNat _ _ (fun X => listMem X) listMem_lax
+  listMembership.toOplax
 
 open CategoryTheory in
 /-- `F(T(R)) ∋ᶠ ∋ ≤ ∋ᶠ ∋ R`: `∋ᶠ` at `T(R)` then `∋`, the `vcomp` of `F ∘ T ⇝ T` and `T ⇝ id`. -/
@@ -204,6 +217,20 @@ theorem PF.memT_local {b : Bool} (F : PF Obj b) {X Y : Type} (R S : _root_.Rel X
     (h : ∀ x, F.memT X a x → ∀ y, R x y ↔ S x y) (b : F.El (List Y)) :
     F.mapDen (listRelator.map R) a b ↔ F.mapDen (listRelator.map S) a b :=
   F.mapDen_local _ _ a (fun l hl _ => List.Forall₂.local_iff fun x hx y => h x ⟨l, hl, hx⟩ y) b
+
+/-- The membership `∋ᶠ` of a polynomial relator (B&dM p.148: the rows for `1`, `const`, `X`, `+`, `×`): lax natural
+    (`PF.mem_lax`), and `F(Q)` keeps an `s` whose members all pass `Q`, since `F(Q)` and `F(𝟙)` agree there
+    (`PF.mapDen_local`). -/
+def PF.membership {b : Bool} (F : PF Obj b) : Core.Membership F.relator where
+  mem := F.mem
+  lax := F.mem_lax
+  all {B Q} hQ s t h := by
+    obtain ⟨rfl, hd⟩ := h
+    have hid : F.relator.map (@Eq B) s s := by rw [F.relator.map_id]
+    refine (F.mapDen_local Q Eq s (fun x hx y => ⟨hQ x y, fun hxy => ?_⟩) s).2 hid
+    obtain ⟨z, _, hq⟩ := hd x hx
+    obtain rfl := hQ z x hq
+    exact hxy ▸ hq
 
 end Rel.Lang
 

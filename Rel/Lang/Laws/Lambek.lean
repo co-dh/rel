@@ -164,8 +164,7 @@ theorem PF.alpha_wf (F : PF Obj true) (t : (Obj.fix F).El) :
 /-- `fix F` is the initial `F`-algebra (B&dM 6.1): `α` is a bijection (Lambek) and `α° ∋ᶠ` is well-founded. -/
 def PF.initial (F : PF Obj true) : Core.InitialAlgebra F.relator.toMonoRelator (Obj.fix F).El :=
   .ofWf F.alpha (Core.Rel.graph_comp_recip_of_injective F.alpha_injective)
-    (Core.Rel.recip_comp_graph_of_surjective F.alpha_surjective) F.mem (fun R S s hl t => F.mapDen_local R S s hl t)
-    F.alpha_wf
+    (Core.Rel.recip_comp_graph_of_surjective F.alpha_surjective) F.membership F.alpha_wf
 
 /-- The body of `⦇h⦈` is one unfolding `hyloStep` with `Y` for the variable `j`. -/
 theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat}

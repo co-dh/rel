@@ -1131,7 +1131,7 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
         Core.Rel.graph]
   show X = (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) X ↔ X = Core.Rel.mu (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h)
   rw [e]
-  exact Rel.Core.hyloUP _ _ _ (Rel.Lang.foldrF A).mem (fun R S s h t => (Rel.Lang.foldrF A).mapDen_local R S s h t) wf X
+  exact Rel.Core.hyloUP (Rel.Lang.foldrF A).membership _ _ wf X
 
 /-- Fusion for `⦇e, f⦈ʳₚ`: `k` after the fold folds into the seed when it commutes with the step. -/
 @[rel law] theorem foldRP_fusion {P C : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (k : B ⟶ C) (g : A × C ⟶ C)
