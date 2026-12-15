@@ -20,12 +20,6 @@ abbrev Tm.junc {A B C : Obj} (R : Tm A C) (S : Tm B C) : Tm (.sum A B) C :=
 section core
 variable {α β γ : Type} {R : _root_.Rel α γ} {S : _root_.Rel β γ}
 
-/-- A relation out of a sum is determined by its two restrictions. -/
-theorem junc_eta (T : _root_.Rel (α ⊕ β) γ) :
-    T = Core.Rel.junc (Core.Rel.inl ≫ T) (Core.Rel.inr ≫ T) :=
-  Core.Rel.ext fun x c => by
-    cases x <;> simp [junc_inl, junc_inr, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
-
 /-- `(R ⊕ S) ∩ ([P,Q] [U,V]°) = (R ∩ P U°) ⊕ (S ∩ Q V°)`, `⊕` the sum of relations `[R inl, S inr]`. -/
 theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : _root_.Rel α β) (S : _root_.Rel α' β') (P : _root_.Rel α δ)
     (Q : _root_.Rel α' δ) (U : _root_.Rel β δ) (V : _root_.Rel β' δ) :
@@ -69,7 +63,7 @@ theorem Tm.junc_unique_den {A B C : Obj} {R : Tm A C} {S : Tm B C} {T : Tm (.sum
     (h₁ : (Tm.comp Tm.inl T).den ρ = R.den ρ) (h₂ : (Tm.comp Tm.inr T).den ρ = S.den ρ) :
     T.den ρ = (Tm.junc R S).den ρ := by
   simp only [Tm.den] at h₁ h₂ ⊢
-  rw [← h₁, ← h₂]; exact junc_eta _
+  rw [← h₁, ← h₂]; exact (Core.Rel.junc_eta _).symm
 
 /-- `[U,V]° = U° inl ∪ V° inr` as the elaborator builds it (it pushes a converse through `∪` and `≫`). -/
 abbrev Tm.juncConv {A B C : Obj} (U : Tm A C) (V : Tm B C) : Tm C (.sum A B) :=

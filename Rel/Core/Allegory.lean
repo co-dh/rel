@@ -269,6 +269,18 @@ theorem junc_mono {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (hR : R ≤ R') (hT : T ≤ 
 theorem junc_sup (R R' : X ⟶ Z) (T T' : Y ⟶ Z) : junc i j (R ⊔ R') (T ⊔ T') = junc i j R T ⊔ junc i j R' T' := by
   rw [junc, junc, junc, comp_sup, comp_sup, sup_sup_sup_comm]
 
+/-- **B&dM 5.9**, reflection fused: `[i T, j T] = T`, a relation out of `S` is the junction of its two arms. -/
+theorem junc_eta (h : IsCoproduct i j) (T : S ⟶ Z) : junc i j (i ≫ T) (j ≫ T) = T :=
+  calc junc i j (i ≫ T) (j ≫ T) = junc i j i j ≫ T := (junc_comp i j T).symm
+    _ = 𝟙 S ≫ T := congrArg (· ≫ T) h.cover
+    _ = T := Category.id_comp T
+
+/-- **B&dM 5.9**, the universal property: `[R, T] = [R', T'] ↔ R = R' ∧ T = T'`, `i`, `j` read the arms back. -/
+theorem junc_inj (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} :
+    junc i j R T = junc i j R' T' ↔ R = R' ∧ T = T' :=
+  ⟨fun e => ⟨(inl_junc h R T).symm.trans ((congrArg (i ≫ ·) e).trans (inl_junc h R' T')),
+    (inr_junc h R T).symm.trans ((congrArg (j ≫ ·) e).trans (inr_junc h R' T'))⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
+
 end DistributiveAllegory
 
 namespace DivisionAllegory
@@ -1090,6 +1102,103 @@ theorem powerRel_comp (R : X ⟶ Y) (S : Y ⟶ Z) :
     _ ≤ powerRel (mem X) (mem Y) R ≫ (powerRel (mem Y) (mem Z) S)°° := comp_mono hx (recip_mono hz)
     _ = powerRel (mem X) (mem Y) R ≫ powerRel (mem Y) (mem Z) S := by rw [recip_recip]
 
+/-- **B&dM §5.4**: `P(f) = E(f)` for a map `f`: `E(f) = Λ(∋ f)` is a map below `P(f)`, and `P(f)` is simple,
+    `P(f)° P(f) = P(f° f) ≤ P(𝟙) = 𝟙`, so the map is all of it. -/
+theorem powerRel_eq_existsImage {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) :
+    powerRel (mem X) (mem Y) f = existsImage f :=
+  have hle : existsImage f ≤ powerRel (mem X) (mem Y) f := le_powerRel_iff.2
+    ⟨(Λ_eps_eq _).le,
+     calc (mem X)° ≫ existsImage f = 𝟙 X ≫ (mem X)° ≫ existsImage f := (Category.id_comp _).symm
+       _ ≤ (f ≫ f°) ≫ (mem X)° ≫ existsImage f := comp_mono hE le_rfl
+       _ = f ≫ (mem X ≫ f)° ≫ lam (mem X ≫ f) := by rw [recip_comp]; simp only [existsImage, Category.assoc]
+       _ ≤ f ≫ (mem Y)° := comp_mono le_rfl (comp_Λ_recip_le_recip_eps _)⟩
+  le_antisymm
+    (calc powerRel (mem X) (mem Y) f = 𝟙 (P X) ≫ powerRel (mem X) (mem Y) f := (Category.id_comp _).symm
+      _ ≤ (existsImage f ≫ (existsImage f)°) ≫ powerRel (mem X) (mem Y) f :=
+          comp_mono (lam_entire (mem X ≫ f)) le_rfl
+      _ ≤ (existsImage f ≫ (powerRel (mem X) (mem Y) f)°) ≫ powerRel (mem X) (mem Y) f :=
+          comp_mono (comp_mono le_rfl (recip_mono hle)) le_rfl
+      _ = existsImage f ≫ powerRel (mem Y) (mem X) f° ≫ powerRel (mem X) (mem Y) f := by
+          rw [powerRel_recip, Category.assoc]
+      _ = existsImage f ≫ powerRel (mem Y) (mem Y) (f° ≫ f) := by rw [powerRel_comp]
+      _ ≤ existsImage f ≫ powerRel (mem Y) (mem Y) (𝟙 Y) := comp_mono le_rfl (powerRel_mono hS)
+      _ = existsImage f := by rw [powerRel_id, Category.comp_id])
+    hle
+
+/-- **B&dM §5.4**: `Λ(R f) = Λ(R) P(f)` for a map `f` (`Λ(R inl) = Λ(R) P(inl)` at a coproduct): `P(f) = E(f)`,
+    then absorption. -/
+theorem lam_comp_map {W : C} {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) (R : W ⟶ X) :
+    lam (R ≫ f) = lam R ≫ powerRel (mem X) (mem Y) f :=
+  calc lam (R ≫ f) = lam R ≫ existsImage f := (lam_comp_existsImage R f).symm
+    _ = lam R ≫ powerRel (mem X) (mem Y) f := by rw [powerRel_eq_existsImage hE hS]
+
+/-- Two simple arrows with the same members agree: `x ∋ = z ∋ ⟹ x° z ≤ 𝟙`, as `x° z ≤ P(𝟙) = 𝟙` by its two halves. -/
+theorem recip_comp_le_id_of_mem {W : C} {x z : W ⟶ P X} (hx : x° ≫ x ≤ 𝟙 (P X)) (hz : z° ≫ z ≤ 𝟙 (P X))
+    (h : x ≫ mem X = z ≫ mem X) : x° ≫ z ≤ 𝟙 (P X) :=
+  ((le_powerRel_iff (m := mem X) (n := mem X) (R := 𝟙 X)).2
+    ⟨calc (x° ≫ z) ≫ mem X = (x° ≫ x) ≫ mem X := by rw [Category.assoc, ← h, Category.assoc]
+       _ ≤ 𝟙 (P X) ≫ mem X := comp_mono hx le_rfl
+       _ = mem X ≫ 𝟙 X := by rw [Category.id_comp, Category.comp_id],
+     calc (mem X)° ≫ x° ≫ z = (x ≫ mem X)° ≫ z := by rw [recip_comp, Category.assoc]
+       _ = (z ≫ mem X)° ≫ z := by rw [h]
+       _ = (mem X)° ≫ z° ≫ z := by rw [recip_comp, Category.assoc]
+       _ ≤ (mem X)° ≫ 𝟙 (P X) := comp_mono le_rfl hz
+       _ = 𝟙 X ≫ (mem X)° := by rw [Category.id_comp, Category.comp_id]⟩).trans_eq powerRel_id
+
+/-- `Λ` is fixed by its restriction to a coreflexive `D`: `D R = D R' ⟹ D Λ(R) = D Λ(R')`. Both sides are simple
+    with the same members, so `x° z ≤ 𝟙`, and `z` is entire on `D`: `x = D x ≤ z z° x ≤ z`. -/
+theorem corefl_comp_lam {W : C} {D : W ⟶ W} (hD : D ≤ 𝟙 W) {R R' : W ⟶ X} (h : D ≫ R = D ≫ R') :
+    D ≫ lam R = D ≫ lam R' :=
+  have hS : ∀ U : W ⟶ X, (D ≫ lam U)° ≫ D ≫ lam U ≤ 𝟙 (P X) := fun U =>
+    calc (D ≫ lam U)° ≫ D ≫ lam U = (lam U)° ≫ (D° ≫ D) ≫ lam U := by rw [recip_comp]; simp only [Category.assoc]
+      _ ≤ (lam U)° ≫ 𝟙 W ≫ lam U :=
+          comp_mono le_rfl (comp_mono (by rw [corefl_recip hD, corefl_comp_self hD]; exact hD) le_rfl)
+      _ ≤ 𝟙 (P X) := by rw [Category.id_comp]; exact lam_simple U
+  have hle : ∀ {U U' : W ⟶ X}, D ≫ U = D ≫ U' → D ≫ lam U ≤ D ≫ lam U' := fun {U U'} e =>
+    calc D ≫ lam U = D ≫ D ≫ D ≫ lam U := by simp only [← Category.assoc, corefl_comp_self hD]
+      _ = D ≫ 𝟙 W ≫ D° ≫ D ≫ lam U := by rw [Category.id_comp, corefl_recip hD]
+      _ ≤ D ≫ (lam U' ≫ (lam U')°) ≫ D° ≫ D ≫ lam U := comp_mono le_rfl (comp_mono (lam_entire U') le_rfl)
+      _ = (D ≫ lam U') ≫ (D ≫ lam U')° ≫ D ≫ lam U := by rw [recip_comp]; simp only [Category.assoc]
+      _ ≤ (D ≫ lam U') ≫ 𝟙 (P X) := comp_mono le_rfl (recip_comp_le_id_of_mem (hS U') (hS U)
+          (by simp only [Category.assoc, Λ_eps_eq]; exact e.symm))
+      _ = D ≫ lam U' := Category.comp_id _
+  le_antisymm (hle h) (hle h.symm)
+
+open DistributiveAllegory in
+/-- freyd `ran_Λ_junc_recip_inl` (B&dM Prop 9.1, companion p.222): on the range of `V₁`, disjoint from that of `V₂`
+    (`V₂ V₁° = ⊥`), `Λ([V₁, V₂]°) = Λ(V₁°) P(i)`: the `V₂` arm is empty there, then `Λ(R i) = Λ(R) P(i)`. -/
+theorem ran_lam_junc_recip_inl {S V : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) {V₁ : X ⟶ V} {V₂ : Y ⟶ V}
+    (hd : V₂ ≫ V₁° = ⊥) :
+    dom V₁° ≫ lam (junc i j V₁ V₂)° = dom V₁° ≫ lam V₁° ≫ powerRel (mem X) (mem S) i :=
+  have hz : dom V₁° ≫ V₂° = ⊥ := le_bot_iff.1 <|
+    calc dom V₁° ≫ V₂° ≤ (V₁° ≫ V₁°°) ≫ V₂° := comp_mono inf_le_right le_rfl
+      _ = V₁° ≫ (V₂ ≫ V₁°)° := by simp only [recip_comp, recip_recip, Category.assoc]
+      _ = ⊥ := by rw [hd, recip_bot, comp_bot]
+  calc dom V₁° ≫ lam (junc i j V₁ V₂)° = dom V₁° ≫ lam (V₁° ≫ i ⊔ V₂° ≫ j) := by rw [junc_recip]
+    _ = dom V₁° ≫ lam (V₁° ≫ i) := corefl_comp_lam inf_le_left <|
+        calc dom V₁° ≫ (V₁° ≫ i ⊔ V₂° ≫ j) = dom V₁° ≫ V₁° ≫ i ⊔ dom V₁° ≫ V₂° ≫ j := comp_sup _ _ _
+          _ = dom V₁° ≫ V₁° ≫ i ⊔ ⊥ := by rw [← Category.assoc (dom V₁°) V₂°, hz, bot_comp]
+          _ = dom V₁° ≫ V₁° ≫ i := sup_bot_eq _
+    _ = dom V₁° ≫ lam V₁° ≫ powerRel (mem X) (mem S) i := by
+        rw [lam_comp_map h.inl_recip.ge (le_sup_left.trans_eq h.cover)]
+
+open DistributiveAllegory in
+/-- freyd `ran_Λ_junc_recip_inr`: the mirror of `ran_lam_junc_recip_inl`, on the range of `V₂`. -/
+theorem ran_lam_junc_recip_inr {S V : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) {V₁ : X ⟶ V} {V₂ : Y ⟶ V}
+    (hd : V₁ ≫ V₂° = ⊥) :
+    dom V₂° ≫ lam (junc i j V₁ V₂)° = dom V₂° ≫ lam V₂° ≫ powerRel (mem Y) (mem S) j :=
+  have hz : dom V₂° ≫ V₁° = ⊥ := le_bot_iff.1 <|
+    calc dom V₂° ≫ V₁° ≤ (V₂° ≫ V₂°°) ≫ V₁° := comp_mono inf_le_right le_rfl
+      _ = V₂° ≫ (V₁ ≫ V₂°)° := by simp only [recip_comp, recip_recip, Category.assoc]
+      _ = ⊥ := by rw [hd, recip_bot, comp_bot]
+  calc dom V₂° ≫ lam (junc i j V₁ V₂)° = dom V₂° ≫ lam (V₁° ≫ i ⊔ V₂° ≫ j) := by rw [junc_recip]
+    _ = dom V₂° ≫ lam (V₂° ≫ j) := corefl_comp_lam inf_le_left <|
+        calc dom V₂° ≫ (V₁° ≫ i ⊔ V₂° ≫ j) = dom V₂° ≫ V₁° ≫ i ⊔ dom V₂° ≫ V₂° ≫ j := comp_sup _ _ _
+          _ = ⊥ ⊔ dom V₂° ≫ V₂° ≫ j := by rw [← Category.assoc (dom V₂°) V₁°, hz, bot_comp]
+          _ = dom V₂° ≫ V₂° ≫ j := bot_sup_eq _
+    _ = dom V₂° ≫ lam V₂° ≫ powerRel (mem Y) (mem S) j := by
+        rw [lam_comp_map h.inr_recip.ge (le_sup_right.trans_eq h.cover)]
+
 end Tabular
 
 end PowerAllegory
@@ -1322,6 +1431,13 @@ theorem junc_sumMap_recip (R : Rel α γ) (S : Rel β δ) :
     (junc (R ≫ inl) (S ≫ inr))° = junc (R° ≫ inl) (S° ≫ inr) :=
   DistributiveAllegory.junc_sumMap_recip (C := RelObj) (S := .of (α ⊕ β)) (S' := .of (γ ⊕ δ)) (i := inl) (j := inr)
     (i' := inl) (j' := inr) R S
+
+theorem junc_eta (T : Rel (α ⊕ β) γ) : junc (inl ≫ T) (inr ≫ T) = T :=
+  DistributiveAllegory.junc_eta (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct T
+
+/-- `[R, S] = [R', S'] ↔ R = R' ∧ S = S'`. -/
+theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' ↔ R = R' ∧ S = S' :=
+  DistributiveAllegory.junc_inj (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct
 
 theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) :=
   DistributiveAllegory.junc_recip (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R S

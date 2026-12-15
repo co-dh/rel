@@ -1320,22 +1320,39 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
     (P ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ Q ≫ (Y × 𝟙) ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') =
       P ≫ P' ⊔ Q ≫ (Y ≫ X × 𝟙) ≫ Q' :=
   calc (P ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ Q ≫ (Y × 𝟙) ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q')
-    -- each factor through the junction [nil, snoc]: inl [R, S] = R, inr [R, S] = S, [R, S]° = R° inl ∪ S° inr
-    _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫
-          ((Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)° ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) :=
-        congrArg₂ (· ≫ ·)
-          (by simp only [Core.Rel.union_comp, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc])
-          (by simp only [Core.Rel.junc_recip, Core.Rel.union_comp, Relation.comp_assoc, Core.Rel.inl_junc,
-            Core.Rel.inr_junc])
+    -- inl [nil, snoc] = nil
+    _ = (P ≫ Core.Rel.inl ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc ⊔ Q ≫ (Y × 𝟙) ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') := by
+        rel_step [] (Core.Rel.inl_junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)
+    -- inr [nil, snoc] = snoc
+    _ = (P ≫ Core.Rel.inl ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') := by
+        rel_step [] (Core.Rel.inr_junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)
+    -- (R ∪ S) T = R T ∪ S T
+    _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') := by
+        rel_step [] (Core.Rel.union_comp (P ≫ Core.Rel.inl) (Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) (Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc))
+    -- inl [P', (X × 𝟙) Q'] = P'
+    _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') := by
+        rel_step [] (Core.Rel.inl_junc P' ((X × 𝟙) ≫ Q'))
+    -- inr [P', (X × 𝟙) Q'] = (X × 𝟙) Q'
+    _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') ⊔ Row.snoc° ≫ Core.Rel.inr ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) := by
+        rel_step [] (Core.Rel.inr_junc P' ((X × 𝟙) ≫ Q'))
+    -- (R ∪ S) T = R T ∪ S T
+    _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ (((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl ⊔ Row.snoc° ≫ Core.Rel.inr) ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) := by
+        rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl) (Row.snoc° ≫ Core.Rel.inr) (Core.Rel.junc P' ((X × 𝟙) ≫ Q')))
+    -- [R, S]° = R° inl ∪ S° inr
+    _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)° ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) := by
+        rel_step [] (Core.Rel.junc_recip (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)
     -- [nil, snoc] is the list algebra α, and α α° = 𝟙 (Lambek, B&dM 6.1)
-    _ = (P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') :=
+    _ = (P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') := 
         Relation.comp_assoc.trans <| congrArg (_ ≫ ·) <| Relation.comp_assoc.symm.trans <|
-          (congrArg (· ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) <|
-            (congrArg (fun g => g ≫ g°) juncNilSnoc).trans <|
-              le_antisymm (Rel.Lang.listSnoc A).alpha_comp_recip_le (Core.Rel.graph_map _).1).trans Relation.eq_comp
-    -- (R ∪ S) T = R T ∪ S T; inl [R, S] = R, inr [R, S] = S
-    _ = P ≫ P' ⊔ Q ≫ (Y × 𝟙) ≫ (X × 𝟙) ≫ Q' := by
-        simp only [Core.Rel.union_comp, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc]
+          (congrArg (· ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) <| (congrArg (fun g => g ≫ g°) juncNilSnoc).trans <|
+            le_antisymm (Rel.Lang.listSnoc A).alpha_comp_recip_le (Core.Rel.graph_map _).1).trans Relation.eq_comp
+    -- (R ∪ S) T = R T ∪ S T
+    _ = P ≫ Core.Rel.inl ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') := by
+        rel_step [] (Core.Rel.union_comp (P ≫ Core.Rel.inl) (Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) (Core.Rel.junc P' ((X × 𝟙) ≫ Q')))
+    -- inl [R, S] = R
+    _ = P ≫ P' ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') := by rel_step [] (Core.Rel.inl_junc P' ((X × 𝟙) ≫ Q'))
+    -- inr [R, S] = S
+    _ = P ≫ P' ⊔ Q ≫ (Y × 𝟙) ≫ (X × 𝟙) ≫ Q' := by rel_step [] (Core.Rel.inr_junc P' ((X × 𝟙) ≫ Q'))
     -- (Y × 𝟙)(X × 𝟙) = Y X × 𝟙
     _ = P ≫ P' ⊔ Q ≫ (Y ≫ X × 𝟙) ≫ Q' := by rel_step [prod] (Core.BiRelator.prod.map_comp Y X (𝟙 : A ⟶ A) 𝟙)
 
@@ -1810,16 +1827,13 @@ variable {C D E : Obj}
 
 /-- Freyd.Alg.junc_unique: `[R, S]` is the one relation out of `A + B` whose arms are `R` and `S`. -/
 @[rel law] theorem juncUnique {R : A ⟶ C} {S : B ⟶ C} {T : A + B ⟶ C} (h₁ : inl ≫ T = R) (h₂ : inr ≫ T = S) :
-    T = [R, S] := by
-  rw [← h₁, ← h₂]
-  exact Rel.Lang.junc_eta T
+    T = [R, S] :=
+  calc T = [inl ≫ T, inr ≫ T] := (Core.Rel.junc_eta T).symm
+    _ = [R, S] := by rw [h₁, h₂]
 
 /-- A junction is its arms: `[R, S] = [P, Q] ↔ R = P ∧ S = Q`, by `inl`/`inr` cancellation one way, congruence the other. -/
 @[rel law] theorem juncEq (R P : A ⟶ C) (S Q : B ⟶ C) : ([R, S] : A + B ⟶ C) = [P, Q] ↔ R = P ∧ S = Q :=
-by
-  refine ⟨fun h => ⟨?_, ?_⟩, fun h => h.1 ▸ h.2 ▸ rfl⟩
-  · simpa only [junc, inl, Core.Rel.inl_junc] using congrArg (fun T => (inl : A ⟶ A + B) ≫ T) h
-  · simpa only [junc, inr, Core.Rel.inr_junc] using congrArg (fun T => (inr : B ⟶ A + B) ≫ T) h
+  Core.Rel.junc_inj
 
 /-- Freyd.Alg.Coproduct.u₁_self_comp_recip (05-datatypes.typ:180): `inl` is monic, `inl inl° = 𝟙`. -/
 @[rel law] theorem inlInlRecip : (inl : A ⟶ A + B) ≫ inl° = 𝟙 :=
