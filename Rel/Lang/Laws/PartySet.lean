@@ -373,11 +373,11 @@ theorem Tm.partySet_den {n12 : USize} {ws12 : List Nat} {hw12 : QAtomicType.i64.
       exact ⟨rfl, fun x hx z hz hb => h ⟨rfl, x, ⟨hx, z, hz, hb⟩, hx, z, hz, hb⟩⟩
     · rintro ⟨rfl, h⟩
       exact ⟨rfl, fun ⟨_, x, ⟨hx, z, hz, hb⟩, _⟩ => h x hx z hz hb⟩
-  -- `setify` is `Λ(∋) elems°`: the set `s` is read back as its list `s.1`
-  have hcol : ∀ p (s : (Obj.set .long).El), (Tm.collect .long).den ρ p s ↔ lamDen (memDen (A := .long)) p s.1 :=
+  -- `setify` is `Λ(∋) elems°`: the set `s` is read back as its list `Obj.elems s`
+  have hcol : ∀ p (s : (Obj.set .long).El), (Tm.collect .long).den ρ p s ↔ lamDen (memDen (A := .long)) p (Obj.elems s) :=
     fun p s => by
       simp only [Tm.collect, Tm.den, Prim.den_setify]
-      exact ⟨fun ⟨_, h, e⟩ => (show _ = s.1 from e) ▸ h, fun h => ⟨_, h, rfl⟩⟩
+      exact ⟨fun ⟨_, h, e⟩ => (show _ = Obj.elems s from e) ▸ h, fun h => ⟨_, h, rfl⟩⟩
   funext a s; apply propext
   rw [uniComp_den U ρ, uniComp_den U ρ]
   refine and_congr_right fun he => ?_
@@ -389,7 +389,7 @@ theorem Tm.partySet_den {n12 : USize} {ws12 : List Nat} {hw12 : QAtomicType.i64.
   simp only [hcol]
   rw [hPC k1 w1 hk1, hstar]
   simp only [Tm.subseqSnoc_iff, hdiff]
-  rw [partySet_sem hs a (hP a he) s.1]
+  rw [partySet_sem hs a (hP a he) (Obj.elems s)]
   constructor
   · rintro ⟨L, hL, c, hsub, hi, hys⟩; exact ⟨c, ⟨c, ⟨L, hL, hsub⟩, rfl, hi⟩, hys⟩
   · rintro ⟨b, ⟨c, ⟨L, hL, hsub⟩, rfl, hi⟩, hys⟩; exact ⟨L, hL, c, hsub, hi, hys⟩

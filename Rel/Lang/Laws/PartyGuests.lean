@@ -465,7 +465,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
   refine fun a s h => ?_
   obtain ⟨he, hX⟩ := (uniComp_den U ρ _ a s).1 h
   have hLam := (Tm.toSet_iff ρ _ a s).1 hX
-  have hLm : ∀ y, y ∈ s.1 ↔ G a y := fun y => (((lamDen_iff _ _ _).1 hLam).2 y).trans (hGd a y)
+  have hLm : ∀ y, y ∈ s ↔ G a y := fun y => (Obj.mem_elems _ _).symm.trans <| (((lamDen_iff _ _ _).1 hLam).2 y).trans (hGd a y)
   have hp0 : ∃ w, Core.Rel.mu (forestStep (lamDen (ρ 0 .long .long)°) SF) a w := by
     have h := (uniComp_den U ρ Tm.id a a).2 ⟨he, show (Tm.id : Tm .long .long).den ρ a a from rfl⟩
     rw [← h2a] at h
