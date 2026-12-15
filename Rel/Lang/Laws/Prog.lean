@@ -520,7 +520,6 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
 
 /-- The prelude's `snoc = (𝟙 × τ) ≫ cat`, written out, is the row `xs, x ↦ xs ++ [x]`, so a law on `Row.snoc` serves it. -/
 @[rel law] theorem snocRow : ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L) = Row.snoc := by
-  have hc : ∀ (xs ys zs : List A.El), (⦇𝟙, cons⦈ʳₚ : A.L × A.L ⟶ A.L) (xs, ys) zs ↔ zs = xs ++ ys := catRP_iff
   have hl : ∀ (x : A.El) b, (∃ c, Λ 𝟙 x c ∧ elems c b) ↔ b = [x] := fun x b => by
     have h := congrFun (congrFun (Λ_elems (B := A) 𝟙) x) b
     simp only [Relation.Comp] at h
@@ -529,7 +528,7 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
   funext p zs
   obtain ⟨xs, x⟩ := p
   apply propext
-  simp only [prod, Relation.Comp, Core.Rel.rprodMap, Row.snoc, Core.Rel.graph, Prod.exists, hl, hc]
+  simp only [prod, Relation.Comp, Core.Rel.rprodMap, Row.snoc, Core.Rel.graph, Prod.exists, hl, catRP_iff (C := A)]
   constructor
   · rintro ⟨a, b, ⟨rfl, rfl⟩, h⟩
     exact h
