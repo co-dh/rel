@@ -1052,24 +1052,6 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
     obtain ⟨w', hg, hR'⟩ := hS (x, w) v ⟨(x, u), ⟨rfl, w, rfl, hR⟩, hf⟩
     exact ⟨w', (foldR_iff _ _ _ _).2 ⟨w, (foldR_iff _ _ _ _).1 hw, hg⟩, hR'⟩
 
-/-- Fusion of the left fold (AOP (6.4), `foldDen_le_comp` lifted): `⦇e', g⦈ ≤ ⦇e, f⦈ ≫ S` when the seed and the step of
-    `⦇e', g⦈` are below `S` after those of `⦇e, f⦈`; by induction on the last element. -/
-@[rel law] theorem foldLFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
-    {S : B ⟶ C} (he : e' ≤ e ≫ S) (hS : (S × 𝟙) ≫ g ≤ f ≫ S) : ⦇e', g⦈ ≤ ⦇e, f⦈ ≫ S := by
-  intro xs w h
-  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-  induction ys generalizing w with
-  | nil =>
-    obtain ⟨_, -, u, -, hu⟩ := (Rel.Lang.foldDen_empty _ _ w).1 h
-    obtain ⟨v, hv, hSv⟩ := he u w hu
-    exact ⟨v, (Rel.Lang.foldDen_empty _ _ v).2 ⟨v, rfl, u, hv, hv⟩, hSv⟩
-  | cons x ys ih =>
-    rw [List.reverse_cons] at h ⊢
-    obtain ⟨c, hc, hg⟩ := (Rel.Lang.foldDen_snoc _ _ _ x w).1 h
-    obtain ⟨v, hv, hSv⟩ := ih c hc
-    obtain ⟨v', hf, hS'⟩ := hS (v, x) w ⟨(c, x), ⟨hSv, rfl⟩, hg⟩
-    exact ⟨v', (Rel.Lang.foldDen_snoc _ _ _ x v').2 ⟨v, hv, hf⟩, hS'⟩
-
 /-- Fusion of the right fold, the equality (AOP §3.2): `⦇e, f⦈ʳ T = ⦇e', g⦈ʳ` when `e T = e'` and `f T = (𝟙 × T) g`. -/
 @[rel law] theorem foldrFusion {C : Obj} {e : Obj.one ⟶ B} {f : A × B ⟶ B} {e' : Obj.one ⟶ C} {g : A × C ⟶ C}
     {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (𝟙 × T) ≫ g) : ⦇e, f⦈ʳ ≫ T = ⦇e', g⦈ʳ := by
@@ -1081,25 +1063,6 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
   · rw [← Relation.comp_assoc, h1, he]
   · rw [← Relation.comp_assoc, h2, Relation.comp_assoc, hS, hp]
 
-/-- Fusion of the left fold, the equality (AOP (6.4)): `⦇e, f⦈ T = ⦇e', g⦈` when `e T = e'` and `f T = (T × 𝟙) g`;
-    `foldLFusion` gives `≥`, the induction on the last element `≤`. -/
-@[rel law] theorem foldFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
-    {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (T × 𝟙) ≫ g) : ⦇e, f⦈ ≫ T = ⦇e', g⦈ := by
-  refine le_antisymm ?_ (foldLFusion he.ge hS.ge)
-  intro xs w hx
-  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-  obtain ⟨v, h, hT⟩ := hx
-  induction ys generalizing v w with
-  | nil =>
-    obtain ⟨_, -, u, -, hu⟩ := (Rel.Lang.foldDen_empty _ _ v).1 h
-    have h' : e' u w := (Iff.of_eq (congrFun (congrFun he u) w)).1 ⟨v, hu, hT⟩
-    exact (Rel.Lang.foldDen_empty _ _ w).2 ⟨w, rfl, u, h', h'⟩
-  | cons x ys ih =>
-    rw [List.reverse_cons] at h ⊢
-    obtain ⟨c, hc, hf⟩ := (Rel.Lang.foldDen_snoc _ _ _ x v).1 h
-    obtain ⟨⟨c', x'⟩, ⟨hc', rfl⟩, hg⟩ := (Iff.of_eq (congrFun (congrFun hS (c, x)) w)).1 ⟨v, hf, hT⟩
-    exact (Rel.Lang.foldDen_snoc _ _ _ x w).2 ⟨c', ih c' c hc hc', hg⟩
-
 /-- Type functor fusion (AOP (2.14)) on the left fold: `L(f) ⦇e, S⦈ = ⦇e, (𝟙 × f) S⦈`. -/
 @[rel law] theorem fmapFusion {C : Obj} (f : A ⟶ B) (e : Obj.one ⟶ C) (S : C × B ⟶ C) :
     L f ≫ ⦇e, S⦈ = ⦇e, (𝟙 × f) ≫ S⦈ := by
@@ -1108,24 +1071,26 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
   funext p q
   simp [prod, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp, eq_comm]
 
+/-- `Λ 𝟘` names the empty list, the `nil` of the left fold's datatype. -/
+theorem lamDen_bot_iff (u : Obj.one.El) (a : List A.El) : Rel.Lang.lamDen (⊥ : Obj.one ⟶ A) u a ↔ a = [] := by
+  rw [Rel.Lang.lamDen_iff]
+  constructor
+  · rintro ⟨-, h⟩
+    exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
+  · rintro rfl
+    exact ⟨List.Pairwise.nil, fun b => by simp⟩
+
 /-- Freyd.Alg.relCata_cancel (02-categories.typ:42) at the list `[nil, snoc]`: `⦇e, f⦈` satisfies its own defining
     equation, read through the converses of the constructors. -/
 @[rel law] theorem foldLCancel (e : Obj.one ⟶ B) (f : B × A ⟶ B) :
     ⦇e, f⦈ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f := by
-  have hn : ∀ u (a : List A.El), Rel.Lang.lamDen (⊥ : Obj.one ⟶ A) u a ↔ a = [] := fun u a => by
-    rw [Rel.Lang.lamDen_iff]
-    constructor
-    · rintro ⟨-, h⟩
-      exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
-    · rintro rfl
-      exact ⟨List.Pairwise.nil, fun b => by simp⟩
   funext xs w
   apply propext
   obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
   cases ys with
   | nil =>
     rw [List.reverse_nil, foldL, Rel.Lang.foldDen_empty]
-    simp only [Λ_elems, ran, Row.snoc, Relation.Comp, flip, hn, Core.Rel.graph, Pi.sup_apply, sup_Prop_eq,
+    simp only [Λ_elems, ran, Row.snoc, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.graph, Pi.sup_apply, sup_Prop_eq,
       Pi.inf_apply, inf_Prop_eq, true_and]
     constructor
     · rintro ⟨a, rfl, u, -, hu⟩
@@ -1135,7 +1100,7 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
       · exact absurd hb (by simp)
   | cons x ys =>
     rw [List.reverse_cons, foldL, Rel.Lang.foldDen_snoc]
-    simp only [Λ_elems, Row.snoc, prod, Relation.Comp, flip, hn, Core.Rel.graph, Core.Rel.rprodMap, Pi.sup_apply,
+    simp only [Λ_elems, Row.snoc, prod, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.graph, Core.Rel.rprodMap, Pi.sup_apply,
       sup_Prop_eq, Prod.exists]
     constructor
     · rintro ⟨u, hu, hf⟩
@@ -1145,45 +1110,125 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
       · obtain ⟨rfl, h⟩ := List.append_inj' hab rfl
         obtain rfl := List.singleton_inj.1 h
         exact ⟨u, hu, hf⟩
-/-- freyd `hylo_fixed` (06-recursive.typ:120): at the list datatype `α = [nil, snoc]`, `⦇e,S⦈°⦇e',S'⦈` is a fixed point
-    of the hylomorphism body `e°e' ∪ S°(X×𝟙)S'`; by induction on the last element. -/
-@[rel law] theorem hyloFix {C : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (e' : Obj.one ⟶ C) (S' : C × A ⟶ C) :
-    e° ≫ e' ⊔ S° ≫ (⦇e, S⦈° ≫ ⦇e', S'⦈ × 𝟙) ≫ S' = ⦇e, S⦈° ≫ ⦇e', S'⦈ := by
-  refine le_antisymm ?_ fun a b ⟨xs, h1, h2⟩ => ?_
-  · rintro a b (⟨m, hm, hm'⟩ | ⟨⟨a', x⟩, hS, ⟨b', x'⟩, ⟨⟨xs, h1, h2⟩, hx⟩, hS'⟩)
-    · exact ⟨[], (Rel.Lang.foldDen_empty _ _ _).2 ⟨a, rfl, m, hm, hm⟩, (Rel.Lang.foldDen_empty _ _ _).2 ⟨b, rfl, m, hm', hm'⟩⟩
-    · obtain rfl : x = x' := hx
-      exact ⟨xs ++ [x], (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨a', h1, hS⟩, (Rel.Lang.foldDen_snoc _ _ _ _ _).2 ⟨b', h2, hS'⟩⟩
-  · obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-    cases ys with
-    | nil =>
-      obtain ⟨_, rfl, m, -, hm⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h1
-      obtain ⟨_, rfl, m', -, hm'⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h2
-      cases m; cases m'
-      exact .inl ⟨_, hm, hm'⟩
-    | cons x ys =>
-      rw [List.reverse_cons] at h1 h2
-      obtain ⟨u, hu, hS⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h1
-      obtain ⟨u', hu', hS'⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h2
-      exact .inr ⟨(u, x), hS, (u', x), ⟨⟨ys.reverse, hu, hu'⟩, rfl⟩, hS'⟩
-
-/-- freyd `hylo_eq_mu`'s `≤` half (06-recursive.typ:123): `⦇e,S⦈°⦇e',S'⦈` is below every prefixed point `X` of the
-    body `e°e' ∪ S°(X×𝟙)S'`; with `hyloFix` it is the least fixed point. -/
-@[rel law] theorem hyloLe {C : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (e' : Obj.one ⟶ C) (S' : C × A ⟶ C) (X : B ⟶ C)
-    (h : e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' ≤ X) : ⦇e, S⦈° ≫ ⦇e', S'⦈ ≤ X := by
-  rintro a b ⟨xs, h1, h2⟩
+/-- AOP (6.2) on the left fold: `⦇e, f⦈` is below every prefixed point `X` of its recursion
+    `X ↦ nil° e ∪ snoc° (X × 𝟙) f` (the leastness of Theorem 6.1); by induction on the last element. -/
+@[rel law] theorem foldLe {e : Obj.one ⟶ B} {f : B × A ⟶ B} {X : A.L ⟶ B}
+    (h : (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f ≤ X) : ⦇e, f⦈ ≤ X := by
+  intro xs w hx
   obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-  induction ys generalizing a b with
+  induction ys generalizing w with
   | nil =>
-    obtain ⟨_, rfl, m, -, hm⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h1
-    obtain ⟨_, rfl, m', -, hm'⟩ := (Rel.Lang.foldDen_empty _ _ _).1 h2
-    cases m; cases m'
-    exact h _ _ (.inl ⟨_, hm, hm'⟩)
+    rw [foldLCancel] at hx
+    rcases hx with hx | ⟨⟨ys', x'⟩, hs, -⟩
+    · exact h _ _ (.inl hx)
+    · simp [Row.snoc, Core.Rel.graph, flip] at hs
   | cons x ys ih =>
-    rw [List.reverse_cons] at h1 h2
-    obtain ⟨u, hu, hS⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h1
-    obtain ⟨u', hu', hS'⟩ := (Rel.Lang.foldDen_snoc _ _ _ _ _).1 h2
-    exact h a b (.inr ⟨(u, x), hS, (u', x), ⟨ih u u' hu hu', rfl⟩, hS'⟩)
+    rw [foldLCancel] at hx
+    rcases hx with hx | ⟨⟨ys', x'⟩, hs, ⟨u, x''⟩, ⟨hu, hx''⟩, hf⟩
+    · exact h _ _ (.inl hx)
+    · obtain ⟨rfl, rfl⟩ : ys.reverse = ys' ∧ x = x' := by simpa [Row.snoc, Core.Rel.graph, flip] using hs
+      exact h _ _ (.inr ⟨_, hs, (u, x''), ⟨ih u hu, hx''⟩, hf⟩)
+
+/-- AOP (6.3) on the left fold: `⦇e, f⦈` is above every postfixed point `X` of its recursion (the fold is also the
+    greatest fixed point); by induction on the last element. -/
+@[rel law] theorem leFold {e : Obj.one ⟶ B} {f : B × A ⟶ B} {X : A.L ⟶ B}
+    (h : X ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f) : X ≤ ⦇e, f⦈ := by
+  intro xs w hx
+  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
+  induction ys generalizing w with
+  | nil =>
+    rw [foldLCancel]
+    rcases h _ _ hx with h0 | ⟨⟨ys', x'⟩, hs, -⟩
+    · exact .inl h0
+    · simp [Row.snoc, Core.Rel.graph, flip] at hs
+  | cons x ys ih =>
+    rw [foldLCancel]
+    rcases h _ _ hx with h0 | ⟨⟨ys', x'⟩, hs, ⟨u, x''⟩, ⟨hu, hx''⟩, hf⟩
+    · exact .inl h0
+    · obtain ⟨rfl, rfl⟩ : ys.reverse = ys' ∧ x = x' := by simpa [Row.snoc, Core.Rel.graph, flip] using hs
+      exact .inr ⟨_, hs, (u, x''), ⟨ih u hu, hx''⟩, hf⟩
+
+/-- The left fold's datatype read through its constructors, `α α° = 𝟙` with `α = [nil, snoc]` (AOP
+    `recip_alpha_alpha`), whiskered by junctions: `nil nil° = 𝟙`, `snoc snoc° = 𝟙`, `nil snoc° = 𝟘`. -/
+@[rel law] theorem nilSnocRecip {D E C : Obj} (P : D ⟶ Obj.one) (Q : D ⟶ B × A) (Y : B ⟶ A.L) (P' : Obj.one ⟶ C)
+    (X : A.L ⟶ E) (Q' : E × A ⟶ C) :
+    (P ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ Q ≫ (Y × 𝟙) ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') =
+      P ≫ P' ⊔ Q ≫ (Y ≫ X × 𝟙) ≫ Q' := by
+  funext d c
+  apply propext
+  simp only [Λ_elems, Row.snoc, prod, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.graph, Core.Rel.rprodMap,
+    Pi.sup_apply, sup_Prop_eq, Prod.exists]
+  constructor
+  · rintro ⟨b, (⟨u, hu, rfl⟩ | ⟨a, x, hq, y, x', ⟨hy, rfl⟩, rfl⟩), (⟨u', h0, hp⟩ | ⟨a', x'', hs, z, x''', ⟨hz, rfl⟩, hq'⟩)⟩
+    · obtain rfl : u' = u := Subsingleton.elim _ _
+      exact Or.inl ⟨u', hu, hp⟩
+    · simp at hs
+    · simp at h0
+    · obtain ⟨rfl, h⟩ := List.append_inj' hs rfl
+      obtain rfl := List.singleton_inj.1 h
+      exact Or.inr ⟨a, x, hq, z, x, ⟨⟨y, hy, hz⟩, rfl⟩, hq'⟩
+  · rintro (⟨u, hu, hp⟩ | ⟨a, x, hq, z, _, ⟨⟨y, hy, hz⟩, rfl⟩, hq'⟩)
+    · exact ⟨[], Or.inl ⟨u, hu, rfl⟩, Or.inl ⟨u, rfl, hp⟩⟩
+    · exact ⟨y ++ [x], Or.inr ⟨a, x, hq, y, x, ⟨hy, rfl⟩, rfl⟩, Or.inr ⟨y, x, rfl, z, x, ⟨hz, rfl⟩, hq'⟩⟩
+
+/-- Fusion of the left fold (AOP (6.4)): (6.2) at `X ≜ ⦇e, f⦈ S`, whose prefix-point condition is this chain. -/
+@[rel law] theorem foldLFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
+    {S : B ⟶ C} (he : e' ≤ e ≫ S) (hS : (S × 𝟙) ≫ g ≤ f ≫ S) : ⦇e', g⦈ ≤ ⦇e, f⦈ ≫ S :=
+  foldLe <|
+  calc (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ ((⦇e, f⦈ ≫ S) × 𝟙) ≫ g
+      = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ (S × 𝟙) ≫ g := by
+        rel_step [prod] (Core.BiRelator.prod.map_comp ⦇e, f⦈ S (𝟙 : A ⟶ A) 𝟙)
+    _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ≫ S ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ (S × 𝟙) ≫ g := by rel_step [] he
+    _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ≫ S ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f ≫ S := by rel_step [] hS
+    _ = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) ≫ S := by
+        rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e) (Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) S)
+    _ = ⦇e, f⦈ ≫ S := by rel_step [] (foldLCancel e f)
+
+/-- Fusion of the left fold, the other inclusion (AOP (6.5)): (6.3) at `X ≜ ⦇e, f⦈ T`. -/
+@[rel law] theorem compLeFold {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
+    {T : B ⟶ C} (he : e ≫ T ≤ e') (hS : f ≫ T ≤ (T × 𝟙) ≫ g) : ⦇e, f⦈ ≫ T ≤ ⦇e', g⦈ :=
+  leFold <|
+  calc ⦇e, f⦈ ≫ T
+      = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) ≫ T := by rel_step [] (foldLCancel e f)
+    _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ≫ T ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f ≫ T := by
+        rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e) (Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) T)
+    _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f ≫ T := by rel_step [] he
+    _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ (T × 𝟙) ≫ g := by rel_step [] hS
+    _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ ((⦇e, f⦈ ≫ T) × 𝟙) ≫ g := by
+        rel_step [prod] (Core.BiRelator.prod.map_comp ⦇e, f⦈ T (𝟙 : A ⟶ A) 𝟙)
+
+/-- Fusion of the left fold, the equality (AOP (6.4), (6.5)): `⦇e, f⦈ T = ⦇e', g⦈` when `e T = e'` and
+    `f T = (T × 𝟙) g`. -/
+@[rel law] theorem foldFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
+    {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (T × 𝟙) ≫ g) : ⦇e, f⦈ ≫ T = ⦇e', g⦈ :=
+  le_antisymm (compLeFold he.le hS.le) (foldLFusion he.ge hS.ge)
+
+/-- freyd `hylo_fixed` (06-recursive.typ:120, companion Theorem 6.2): at the list datatype `α = [nil, snoc]`,
+    `H = ⦇e,S⦈°⦇e',S'⦈` is a fixed point of the hylomorphism body `e°e' ∪ S°(X×𝟙)S'`. -/
+@[rel law] theorem hyloFix {C : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (e' : Obj.one ⟶ C) (S' : C × A ⟶ C) :
+    e° ≫ e' ⊔ S° ≫ (⦇e, S⦈° ≫ ⦇e', S'⦈ × 𝟙) ≫ S' = ⦇e, S⦈° ≫ ⦇e', S'⦈ := Eq.symm <|
+  calc ⦇e, S⦈° ≫ ⦇e', S'⦈
+      = ⦇e, S⦈° ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e', S'⦈ × 𝟙) ≫ S') := by rel_step [] (foldLCancel e' S')
+    _ = (e° ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ S° ≫ (⦇e, S⦈ × 𝟙)° ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e', S'⦈ × 𝟙) ≫ S') := by
+        rel_step [] (foldLCancel e S)
+    _ = (e° ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ S° ≫ (⦇e, S⦈° × 𝟙) ≫ Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e', S'⦈ × 𝟙) ≫ S') := by
+        rel_step [prod] (Core.BiRelator.prod_map_recip ⦇e, S⦈ (𝟙 : A ⟶ A))
+    _ = e° ≫ e' ⊔ S° ≫ (⦇e, S⦈° ≫ ⦇e', S'⦈ × 𝟙) ≫ S' := nilSnocRecip _ _ _ _ _ _
+
+/-- freyd `hylo_le_of_prefixed` (06-recursive.typ:123), the `≤` half of `hylo_eq_mu`: `⦇e,S⦈°⦇e',S'⦈` is below every
+    prefixed point `X` of the body; left division, (6.2), left division. -/
+@[rel law] theorem hyloLe {C : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (e' : Obj.one ⟶ C) (S' : C × A ⟶ C) (X : B ⟶ C)
+    (h : e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' ≤ X) : ⦇e, S⦈° ≫ ⦇e', S'⦈ ≤ X :=
+  (Core.Rel.galois_ldiv ⦇e, S⦈°).l_le <| foldLe <| (Core.Rel.galois_ldiv ⦇e, S⦈°).le_u <|
+  calc ⦇e, S⦈° ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S')
+      = (e° ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ S° ≫ (⦇e, S⦈ × 𝟙)° ≫ Row.snoc) ≫
+          ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S') := by rel_step [] (foldLCancel e S)
+    _ = (e° ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ S° ≫ (⦇e, S⦈° × 𝟙) ≫ Row.snoc) ≫
+          ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S') := by
+        rel_step [prod] (Core.BiRelator.prod_map_recip ⦇e, S⦈ (𝟙 : A ⟶ A))
+    _ = e° ≫ e' ⊔ S° ≫ (⦇e, S⦈° ≫ Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S' := nilSnocRecip _ _ _ _ _ _
+    _ ≤ e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' := by rel_step [] ((Core.Rel.galois_ldiv ⦇e, S⦈°).l_u_le X)
+    _ ≤ X := h
 
 open scoped Computability in
 /-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : D ⟶ A`: the least-fixed-point law of `R∗` (Mathlib's `mul_kstar_le_self`), which needs `S` an endo-relation. -/
