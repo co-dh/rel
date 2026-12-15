@@ -168,6 +168,17 @@ theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 �
 @[gcongr] theorem junc_mono {R R' : Rel α γ} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
   sup_le_sup (comp_mono le_rfl hR) (comp_mono le_rfl hS)
 
+/-- `[R ∪ R', S ∪ S'] = [R, S] ∪ [R', S']`: the coproduct of relations keeps joins. -/
+theorem junc_sup (R R' : Rel α γ) (S S' : Rel β γ) : junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' :=
+  ext fun _ _ => ⟨fun h => h.elim (fun ⟨b, e, h⟩ => h.elim (fun r => .inl (.inl ⟨b, e, r⟩)) (fun r => .inr (.inl ⟨b, e, r⟩)))
+      (fun ⟨b, e, h⟩ => h.elim (fun s => .inl (.inr ⟨b, e, s⟩)) (fun s => .inr (.inr ⟨b, e, s⟩))),
+    fun h => h.elim (fun h => h.elim (fun ⟨b, e, r⟩ => .inl ⟨b, e, .inl r⟩) (fun ⟨b, e, s⟩ => .inr ⟨b, e, .inl s⟩))
+      (fun h => h.elim (fun ⟨b, e, r⟩ => .inl ⟨b, e, .inr r⟩) (fun ⟨b, e, s⟩ => .inr ⟨b, e, .inr s⟩))⟩
+
+/-- `R × (S ∪ S') = R × S ∪ R × S'`: the product of relations keeps joins in each factor. -/
+theorem rprodMap_sup {δ : Type*} (R : Rel α γ) (S S' : Rel β δ) : rprodMap R (S ⊔ S') = rprodMap R S ⊔ rprodMap R S' :=
+  ext fun _ _ => and_or_left
+
 end Rel
 
 end Rel.Core
