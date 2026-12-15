@@ -111,51 +111,57 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
 @[rel law] theorem lamIdMonic : Λ (𝟙 : A ⟶ A) ≫ (Λ 𝟙)° ≤ 𝟙 :=
   fun a a' ⟨s, h1, h2⟩ => (((Rel.Lang.lamSet_iff _ a' s).1 h2 a).1 (((Rel.Lang.lamSet_iff _ a s).1 h1 a).2 rfl)).symm
 
-/-- Freyd.Alg.singletonMap_entire, stronger form: `Λ(R)` of a simple `R` has a set at every point, `[]` or the
-    one image `[b]` (`Λ(𝟙)` is the case `R = 𝟙`). -/
-@[rel law] theorem lamSimpleEntire {R : A ⟶ B} (hs : R° ≫ R ≤ 𝟙) : dom (Λ R) = 𝟙 := by
-  unfold dom
-  refine Core.Rel.ext fun a a' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+/-- The `_den` bridge of `Λ`: `Λ R = Λᶜ R (Λᶜ m)°`, `Λᶜ` the transpose of the set model `Core.RelObj` and `m = elems ∋`
+    (`lamDen_iff`): `Λ R a s` exactly when `s`'s members are `R`'s images of `a`. -/
+theorem lam_eq (R : A ⟶ B) : Λ R = (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) R : _root_.Rel A.El (Set B.El)) ≫
+    (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋») : _root_.Rel B.P.El (Set B.El))° := by
+  funext a s; apply propext
+  show _ ↔ ∃ t, t = {b | R a b} ∧ t = {b | (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) s b}
+  refine (Rel.Lang.lamSet_iff R a s).trans ⟨fun h => ⟨_, rfl, Set.ext fun b =>
+    ((h b).symm.trans (Rel.Lang.elemsDen_memDen s b).symm)⟩, fun ⟨t, ht, e⟩ b => ?_⟩
+  subst ht
+  exact (Rel.Lang.elemsDen_memDen s b).symm.trans (Set.ext_iff.1 e b).symm
+
+/-- The `_den` bridge of `elems`: an array holds every set of at most one member, the premise of
+    `Core.PowerAllegory.id_le_lam_comp_recip_lam` (`[]` or `[c]`). -/
+theorem lam_elems_subsingleton :
+    (CategoryTheory.CategoryStruct.id _ ⊓ Core.DivisionAllegory.rdiv (Core.DivisionAllegory.ldiv
+      (Core.PowerAllegory.mem (C := Core.RelObj) (.of B.El))° (CategoryTheory.CategoryStruct.id _))
+      (Core.PowerAllegory.mem _) : Core.PowerAllegory.P (C := Core.RelObj) (.of B.El) ⟶ _) ≤
+      (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (elems ≫ «∋»))° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (elems ≫ «∋») := by
+  rintro s s' ⟨e, h⟩
   subst e
-  obtain ⟨ys, hy⟩ : ∃ ys, Rel.Lang.lamDen R a ys := by
-    by_cases h : ∃ b, R a b
-    · obtain ⟨b, hb⟩ := h
-      refine ⟨[b], (Rel.Lang.lamDen_iff R a [b]).2 ⟨List.pairwise_singleton _ _, fun c => ?_⟩⟩
-      simp only [List.mem_singleton]
-      exact ⟨fun hc => hc ▸ hb, fun hc => (hs b c ⟨a, hb, hc⟩).symm⟩
-    · refine ⟨[], (Rel.Lang.lamDen_iff R a []).2 ⟨List.Pairwise.nil, fun c => ?_⟩⟩
-      simp only [List.not_mem_nil, false_iff]
-      exact fun hc => h ⟨c, hc⟩
-  have hp : (Rel.Lang.elemsDen° ≫ Rel.Lang.elemsDen (B := B)) ys ys := by
-    rw [Rel.Lang.elemsDen_conv_comp]; exact ⟨rfl, ((Rel.Lang.lamDen_iff R a ys).1 hy).1⟩
-  obtain ⟨s, hs', -⟩ := hp
-  exact ⟨s, ⟨ys, hy, hs'⟩, ⟨ys, hy, hs'⟩⟩
+  classical
+  change Set B.El at s
+  have h' : ∀ c ∈ s, ∀ b ∈ s, b = c := fun c hc b hb => h c hc b hb
+  have key : ∀ t : B.P.El, (∀ b, b ∈ t ↔ b ∈ s) → ∃ t : B.P.El, {b | (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) t b} = s :=
+    fun t ht => ⟨t, Set.ext fun b => (Rel.Lang.elemsDen_memDen t b).trans (ht b)⟩
+  obtain ⟨t, ht⟩ : ∃ t : B.P.El, {b | (Rel.Lang.elemsDen ≫ Rel.Lang.memDen) t b} = s := by
+    by_cases hc : ∃ c, c ∈ s
+    · obtain ⟨c, hc⟩ := hc
+      exact key {c} fun b => Finset.mem_singleton.trans ⟨fun e => e ▸ hc, fun hb => h' c hc b hb⟩
+    · exact key ∅ fun b => ⟨fun hb => absurd hb (Finset.notMem_empty b), fun hb => absurd ⟨b, hb⟩ hc⟩
+  exact ⟨t, ht.symm, ht.symm⟩
 
-/-- Freyd.Alg.Λ_comp_eps: where `Λ(R)` has a set at every point, `Λ(R)∋ = R`. -/
+/-- Freyd.Alg.singletonMap_entire, stronger form: `Λ(R)` of a simple `R` has a set at every point, `[]` or the
+    one image `[b]` (`Λ(𝟙)` is the case `R = 𝟙`): `Core.PowerAllegory.id_le_lam_comp_recip_lam` at `lam_eq`. -/
+@[rel law] theorem lamSimpleEntire {R : A ⟶ B} (hs : R° ≫ R ≤ 𝟙) : dom (Λ R) = 𝟙 :=
+  inf_eq_left.2 (by rw [lam_eq]; exact Core.PowerAllegory.id_le_lam_comp_recip_lam hs lam_elems_subsingleton)
+
+/-- Freyd.Alg.Λ_comp_eps: where `Λ(R)` has a set at every point, `Λ(R)∋ = R`
+    (`Core.PowerAllegory.lam_comp_recip_lam_comp_eq` at `lam_eq`). -/
 @[rel law] theorem lamEps (R : A ⟶ B) (h : dom (Λ R) = 𝟙) : Λ R ≫ (elems ≫ «∋») = R := by
-  rw [← Relation.comp_assoc, Λ_elems]
-  refine Core.Rel.ext fun a b => Iff.intro ?_ ?_
-  · rintro ⟨ys, hl, hb⟩
-    exact (((Rel.Lang.lamDen_iff R a ys).1 hl).2 b).1 hb
-  · intro hr
-    obtain ⟨ys, hl⟩ := lamDen_total h a
-    exact ⟨ys, hl, (((Rel.Lang.lamDen_iff R a ys).1 hl).2 b).2 hr⟩
+  have h' := inf_eq_left.1 h
+  rw [lam_eq] at h' ⊢
+  exact Core.PowerAllegory.lam_comp_recip_lam_comp_eq (C := Core.RelObj) (X := .of A.El) (Y := .of B.El)
+    (Q := .of B.P.El) (R := R) (m := elems ≫ «∋») h'
 
-/-- Freyd.Alg.Λ_fusion: a map `f` moves out of `Λ`, as `f` picks one point whose image set it keeps. -/
+/-- Freyd.Alg.Λ_fusion: a map `f` moves out of `Λ`, as `f` picks one point whose image set it keeps
+    (`Core.PowerAllegory.comp_Λ_of_map` at `lam_eq`). -/
 @[rel law] theorem lamFusion {f : D ⟶ A} (R : A ⟶ B) (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : Λ (f ≫ R) = f ≫ Λ R := by
-  have key : ∀ a c, f a c → ∀ b, (f ≫ R) a b ↔ R c b := fun a c hc b =>
-    ⟨fun ⟨c', hc', hr⟩ => (hs c' c ⟨a, hc', hc⟩) ▸ hr, fun hr => ⟨c, hc, hr⟩⟩
-  have e : Rel.Lang.lamDen (f ≫ R) = f ≫ Rel.Lang.lamDen R := by
-    refine Core.Rel.ext fun a ys => Iff.intro (fun h => ?_) ?_
-    · have ha : dom f a a := by rw [hf]
-      obtain ⟨-, c, hc, -⟩ := ha
-      obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ a ys).1 h
-      exact ⟨c, hc, (Rel.Lang.lamDen_iff _ c ys).2 ⟨hp, fun b => (hm b).trans (key a c hc b)⟩⟩
-    · rintro ⟨c, hc, hl⟩
-      obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ c ys).1 hl
-      exact (Rel.Lang.lamDen_iff _ a ys).2 ⟨hp, fun b => (hm b).trans (key a c hc b).symm⟩
-  unfold Λ
-  rw [e, Relation.comp_assoc]
+  rw [lam_eq, lam_eq]
+  exact (congrArg (· ≫ _) (Core.PowerAllegory.comp_Λ_of_map (C := Core.RelObj)
+    (W := .of D.El) (X := .of A.El) (Y := .of B.El) (f := f) (inf_eq_left.1 hf) hs R).symm).trans Relation.comp_assoc
 
 /-- Freyd.Alg.Λ_of_map (00-laws.typ:400), also singletonMap_natural (00-laws.typ:395): `Λ(f) = f Λ(𝟙)` for a map
     `f`, `lamFusion` at `R = 𝟙`. -/
