@@ -73,7 +73,8 @@ inductive Obj                           -- 类型的代码；A B 都是 Obj
   | prod (a b : Obj)                    -- 积：多列
   | sum  (a b : Obj)                    -- 和：tag 列 + 两个 n 行可空的 summand 列（不拥有的行为 null）；1+atom 是一列，null 在带内（§4 foR）
   | arr  (b : Obj)                      -- 数组：元素是 b 的数组，阶与重数是值的一部分；lo、hi 指向平坦的 payload
-  | nonEmpty   (b : Obj)                      -- 2026-12-02 设计：L⁺(b)，同 arr 的列，El = {l : List b.El // l ≠ []}
+  | nonEmpty   (b : Obj)                      -- 2026-12-02 设计：L⁺(b)，同 arr 的列，El = {l : List b.El // l ≠ []}；写作 `b.L⁺`（owner 2026-12-15 G）
+  | vec  (n : ℕ) (b : Obj)              -- owner 2026-12-15 D：B&dM 的 N，n 元组；同 arr 的列，El = {l : List b.El // l.length = n}
   | one                                 -- 终对象 1（决定 M）：只有一个值，不存任何列；`obj 1 = {∗}` 这类单元素对象都是它
 
 Obj.El : Obj → Type                     -- 解码：atom ↦ 原子的 Lean 类型，prod ↦ ×，arr ↦ List，sum ↦ ⊕，one ↦ Unit
