@@ -74,7 +74,7 @@ inductive Obj                           -- 类型的代码；A B 都是 Obj
   | sum  (a b : Obj)                    -- 和：tag 列 + 两个 n 行可空的 summand 列（不拥有的行为 null）；1+atom 是一列，null 在带内（§4 foR）
   | arr  (b : Obj)                      -- 数组：元素是 b 的数组，阶与重数是值的一部分；lo、hi 指向平坦的 payload
   | nonEmpty   (b : Obj)                      -- 2026-12-02 设计：L⁺(b)，同 arr 的列，El = {l : List b.El // l ≠ []}；写作 `b.L⁺`（owner 2026-12-15 G）
-  | vec  (n : ℕ) (b : Obj)              -- owner 2026-12-15 D：B&dM 的 N，n 元组；同 arr 的列，El = {l : List b.El // l.length = n}
+  | vec  (n : ℕ) (b : Obj)              -- owner 2026-12-15 D：B&dM 的 N，n 元组；同 arr 的列，El = {l : List b.El // l.length = n}；写作 `b.N n`（owner 2026-12-15 U）
                                             -- N 上无新 kernel：`N(R)` 是 arr 的 map 行（Relator 实例 `vecRelator`）；`zip′`（`zipN`，`zip` 行）`setify = Λ(∋)`（`setifyN`）`cp = Λ(F(𝟙,∋))` 为 prelude 定义；程序专用的 `up` `down` `moves = Λ(up ∪ 𝟙 ∪ down)` 在 `ListFixCalc`；
                                             -- `trans : (A.N).P ⟶ (A.P).N ≜ elems ≫ ⦇N(τ), zip′ ≫ N(insert)⦈`（L⁺ 上的 fold1，owner 2026-12-15 R）；moves trans zip setify 是 `laxNat` 实例
   | one                                 -- 终对象 1（决定 M）：只有一个值，不存任何列；`obj 1 = {∗}` 这类单元素对象都是它
