@@ -10,11 +10,12 @@ are `Obj.long`, and a row that counts or numbers takes the position universe `U`
 `Rel.Programs.FrameJoinCalcTest`. The old `rel_program frameJoin` stays while the `TestFrame*` files and the benches
 open it.
 
+The joins number their matching pairs with `asc` on a pair `(i, j)`, in the prelude's `lt` (`Prod.Lex`).
+
 Not ported:
-- `joinOn`, `innerJoin`, `crossJoin`, `leftJoin`, `rightJoin`, `fullOuterJoin`: each numbers its matching pairs
-  with `asc` on a pair `(i, j)`, and `#rel_compile` takes the order of a pair from the prelude's `lt`, which
-  `Rel.Programs.Prelude.Lean` does not define;
-- `aj`: its tie-break is the prelude's `take`, which `#rel_compile` refuses (`succ` on `nat`);
+- `crossJoin`, `rightJoin`, `fullOuterJoin`: no test reads them (`crossJoin`'s `⊤` key reaches `#rel_compile`
+  with no universe);
+- `aj`: its tie-break is the prelude's `take`, which `#rel_compile` refuses (`unknown name 'take'`);
 - `getDummies`: its target `⟨T ↦ 1+1⟩` is a family object, which a Lean def has no form for. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
@@ -31,6 +32,18 @@ def semiJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.lo
 def antiJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
     Obj.long ⟶ B :=
   Row.dom x ≫ asc U (Row.dom x - Row.dom (J a b x y)) ≫ x
+
+/-- The matching pairs `k` numbered in `(i, j)` order, as the rows of both frames. -/
+def joinOn (U : Obj.long ⟶ Obj.long) (k : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
+    Obj.long ⟶ B × D :=
+  asc U (ran (pair 𝟙 k)) ≫ pair (π₁ ≫ x) (π₂ ≫ y)
+def innerJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
+    Obj.long ⟶ B × D :=
+  joinOn U (J a b x y) x y
+/-- Every row of `x`, with its matches in `y` or `inl` where it has none. -/
+def leftJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
+    Obj.long ⟶ B × (Obj.one + D) :=
+  asc U (ran (pair 𝟙 (Row.dom x ≫ tot (J a b x y)))) ≫ pair (π₁ ≫ x) (nullLift y π₂)
 
 /-- `<>`: `y`'s positions shifted past `x`'s, written as `(dom(y) (+n))°` since `(+n)°` reads its whole universe. -/
 def append (U : Obj.long ⟶ Obj.long) (x y : Obj.long ⟶ B) : Obj.long ⟶ B :=

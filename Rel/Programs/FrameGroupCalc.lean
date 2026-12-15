@@ -9,11 +9,7 @@ counts or sorts takes the position universe `U` (`count`, `asc`, `iasc`, `length
 `c : ν ⟶ γ` is the frame composed with a field (`x ≫ a`); a group is numbered by the first occurrence of its key, in
 position order. The old `rel_program frameGroup` stays while the `TestFrame*` files and the benches open it.
 
-Not ported: `lastOcc`, whose `last` has no compiled form (the prelude's `last` is refused through `snoc`/`cat`, and
-`#rel_compile` reads neither `Row.snoc` nor `Row.at` in a body); `idesc`, `sortBy`, `topBy`, `sortByDesc`,
-`topK`, `mode`: each sorts on a pair (value, position)
-(`iasc`, or `asc` of `⟨c, r⟩`), and `#rel_compile` takes the order of a pair from the prelude's `lt`, which
-`Rel.Programs.Prelude.Lean` does not define (its own `iasc` is refused the same way).
+The rows that sort on a pair (value, position) take its order from the prelude's `lt` (`Prod.Lex`).
 The fixtures are `Rel.Lang.TestFrameGroup`: one `#rel_compile` of a library and its fixtures runs past a
 declaration's heartbeats at the command. -/
 
@@ -44,6 +40,26 @@ def collect (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (c : B ⟶ D) (x : Obj.lon
 def valueCounts (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (x : Obj.long ⟶ B) : Obj.long ⟶ C × Obj.long :=
   aggregate U a (length U) x
 def countDistinct (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long := count U (distinct U x)
+/-- The last position of each group, in group order. -/
+def lastOcc (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ Obj.long := agg (group U c) last
+
+/-- q's idesc: `r` reverses the positions (`i ↦ n-1-i`), so the ascending order of `(c, r)` read backwards is
+    descending in `c` with ties in position order. -/
+def idesc (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ Obj.long :=
+  let r := Row.dom c ≫ pair ((⊤ : Obj.long ⟶ Obj.one) ≫ count U c) (succ U) ≫ minus
+  r ≫ asc U (ran (pair c r)) ≫ π₂ ≫ r
+def sortBy (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (x : Obj.long ⟶ B) : Obj.long ⟶ B := Row.dom x ≫ iasc U (x ≫ a) ≫ x
+def topBy (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (a : B ⟶ C) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  Take U n (sortBy U a x)
+def sortByDesc (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  Row.dom x ≫ idesc U (x ≫ a) ≫ x
+def topK (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (a : B ⟶ C) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  Take U n (sortByDesc U a x)
+/-- The most frequent value of `a`, the first to occur among equals. -/
+def mode (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (x : Obj.long ⟶ B) : Obj.one ⟶ C :=
+  let v := valueCounts U a x
+  let s := idesc U (v ≫ π₂) ≫ v ≫ π₁
+  summarize («at» 0) s ≫ s
 #rel_compile prog
 
 end Rel.Programs.FrameGroupCalc
