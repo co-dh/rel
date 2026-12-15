@@ -183,6 +183,35 @@ theorem exists_map_inr {X Y : Type} (S : List (X ⊕ Y)) (h : ∀ s ∈ S, ∃ y
     obtain ⟨S1, rfl⟩ := ih fun s hs => h s (by simp [hs])
     exact ⟨y :: S1, rfl⟩
 
+/-- **Proposition 10.1** (B&dM p.245; companion `greedy-disjoint`, 10-greedy.typ:77, PDF p.138) over a relator `F`:
+    `L` stands for `Λ([V₁,V₂]°)`, `Lᵢ` for `Λ(Vᵢ°)`, `E`, `Eᵢ` for `est(Q₁+Q₂)`, `est(Qᵢ)` and `rᵢ` for `ran(Vᵢ)`, read
+    through the four laws the companion cites: the body splits by range (`hs`), on `ran(Vᵢ)` the decomposition is
+    `Λ(Vᵢ°)` under `F(inᵢ)` (`hᵢ`, disjoint ranges), and `F(inᵢ) est(Q₁+Q₂) = est(Qᵢ) inᵢ` (`eᵢ`). -/
+theorem greedy_disjoint (F : Core.Relator) {α β γ δ : Type} {L : _root_.Rel γ (F.F (α ⊕ β))}
+    {L₁ : _root_.Rel γ (F.F α)} {L₂ : _root_.Rel γ (F.F β)} {E : _root_.Rel (F.F (α ⊕ β)) (α ⊕ β)}
+    {E₁ : _root_.Rel (F.F α) α} {E₂ : _root_.Rel (F.F β) β} {U₁ : _root_.Rel α δ} {U₂ : _root_.Rel β δ}
+    {r₁ r₂ : _root_.Rel γ γ}
+    (hs : L ≫ E ≫ Core.Rel.junc U₁ U₂ = (r₁ ≫ L ≫ E ≫ Core.Rel.junc U₁ U₂) ⊔ (r₂ ≫ L ≫ E ≫ Core.Rel.junc U₁ U₂))
+    (h₁ : r₁ ≫ L = r₁ ≫ L₁ ≫ F.map Core.Rel.inl) (h₂ : r₂ ≫ L = r₂ ≫ L₂ ≫ F.map Core.Rel.inr)
+    (e₁ : F.map Core.Rel.inl ≫ E = E₁ ≫ Core.Rel.inl) (e₂ : F.map Core.Rel.inr ≫ E = E₂ ≫ Core.Rel.inr) :
+    L ≫ E ≫ Core.Rel.junc U₁ U₂ = (r₁ ≫ L₁ ≫ E₁ ≫ U₁) ⊔ (r₂ ≫ L₂ ≫ E₂ ≫ U₂) :=
+  calc L ≫ E ≫ Core.Rel.junc U₁ U₂
+      = (r₁ ≫ L ≫ E ≫ Core.Rel.junc U₁ U₂) ⊔ (r₂ ≫ L ≫ E ≫ Core.Rel.junc U₁ U₂) := hs
+    _ = (r₁ ≫ L₁ ≫ F.map Core.Rel.inl ≫ E ≫ Core.Rel.junc U₁ U₂) ⊔ (r₂ ≫ L ≫ E ≫ Core.Rel.junc U₁ U₂) := by
+        congr 1; rw [← Relation.comp_assoc, h₁]; simp only [Relation.comp_assoc]
+    _ = (r₁ ≫ L₁ ≫ F.map Core.Rel.inl ≫ E ≫ Core.Rel.junc U₁ U₂)
+          ⊔ (r₂ ≫ L₂ ≫ F.map Core.Rel.inr ≫ E ≫ Core.Rel.junc U₁ U₂) := by
+        congr 1; rw [← Relation.comp_assoc, h₂]; simp only [Relation.comp_assoc]
+    _ = (r₁ ≫ L₁ ≫ E₁ ≫ Core.Rel.inl ≫ Core.Rel.junc U₁ U₂)
+          ⊔ (r₂ ≫ L₂ ≫ F.map Core.Rel.inr ≫ E ≫ Core.Rel.junc U₁ U₂) := by
+        congr 1; exact congrArg (r₁ ≫ L₁ ≫ ·) (by rw [← Relation.comp_assoc, e₁, Relation.comp_assoc])
+    _ = (r₁ ≫ L₁ ≫ E₁ ≫ Core.Rel.inl ≫ Core.Rel.junc U₁ U₂)
+          ⊔ (r₂ ≫ L₂ ≫ E₂ ≫ Core.Rel.inr ≫ Core.Rel.junc U₁ U₂) := by
+        congr 1; exact congrArg (r₂ ≫ L₂ ≫ ·) (by rw [← Relation.comp_assoc, e₂, Relation.comp_assoc])
+    _ = (r₁ ≫ L₁ ≫ E₁ ≫ U₁) ⊔ (r₂ ≫ L₂ ≫ E₂ ≫ Core.Rel.inr ≫ Core.Rel.junc U₁ U₂) := by
+        rw [Core.Rel.inl_junc]
+    _ = (r₁ ≫ L₁ ≫ E₁ ≫ U₁) ⊔ (r₂ ≫ L₂ ≫ E₂ ≫ U₂) := by rw [Core.Rel.inr_junc]
+
 /-- **Proposition 10.1** (B&dM p.245) on relations: with `V₁`, `V₂` of disjoint ranges the sorted list of `Λ([V₁,V₂]°)`
     at `a` holds only left summands (or only right ones), so the extreme under `Q₁ + Q₂` is the extreme of `Λ(V₁°)` (or
     `Λ(V₂°)`) under `Q₁`, and `ran(V₁)` (`ran(V₂)`) tells which side `a` is on. -/
