@@ -132,7 +132,9 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
 
 = 其它语句：也是普通 Lean
 
-不加新命令。每条语句写成 Lean 已有的声明，作用由 `@[rel]` 的参数区分（`input`、`output`、`dictionary`、`law`）；词汇 linter 照样管它们。
+不加新命令。每条语句写成 Lean 已有的声明（`law` 由 `@[rel law]` 标出）；词汇 linter 照样管它们。读写磁盘也是普通 Lean：输入是
+定义的参数，读和写是 `main : IO Unit` 里的 IO 调用，不另设 attribute，因为参数的 `den` 对每个输入都成立，不需要
+“ρ 的第 k 个槽位是这个 opaque”的前提。
 
 #tbl(c-syn, (auto, 1fr), ([今天], [Lean]),
   [`obj Cell = 0…80`], [`abbrev O.Cell : Obj := Obj.long` 与 `def M.Cell : Cell ⟶ Cell := range 0 80`（见下）],
@@ -141,9 +143,9 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
   [`obj Job = {AxleF, AxleB}`], [`def Job : Obj := elems [AxleF, AxleB]`；元素常量见下],
   [`schema S = {k : K, …}`], [`def S : Obj := schema [k : K, …]`],
   [`schema S from "dir"`、`obj V from "dir" c`], [`schema% "dir"`、`values% "dir" c`：term elaborator，编译时读磁盘（同 Lean 的 `include_str%`）],
-  [`input t : A ⟶ B from "dir"`], [`@[rel input "dir"] opaque t : A ⟶ B`：证明时值未知，运行时从磁盘读],
-  [`dictionary D : S ⟶ [C]`], [`@[rel dictionary] opaque D : S ⟶ N C`],
-  [`output t to "dir"`], [`@[rel output "dir"] def …`],
+  [`input t : A ⟶ B from "dir"`], [用到它的定义带参数 `(t : A ⟶ B)`；`main` 用 `Table.readCols "dir"` 读出后传入],
+  [`dictionary D : S ⟶ [C]`], [参数 `(D : S ⟶ N C)`；`main` 读出字典后传入],
+  [`output t to "dir"`], [`main` 把定义作用于读出的输入，用写表的 IO 函数（`Table.writeCsv` 等）写出],
   [`test e = f`、`check`], [`#guard`：编译时算两边并比较；比的是 `#rel_compile` 生成的可运行常量（见下）],
   [`print e`], [`#eval e`],
   [`rel_program X where`], [`namespace X`],
