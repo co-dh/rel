@@ -32,14 +32,14 @@ attribute [rel law] sup_comm inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdi
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.Rel.rdiv_union
   Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
-  Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
--- the list relator `L`, so a calc step may cite `listRelator.map_comp`
+  Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod
+-- the list relator `L`, so a calc step may cite `listRelator.map_comp`; `law`: its body is `List.Forall₂`
 attribute [rel law] Rel.Lang.listRelator
 -- a relator, its initial algebra and the fold (B&dM 5.1, 6.1); their laws are the fields and the calcs of `Rel.Core.Initial`
--- `law`, as `Core.BiRelator.F`: the fields' `autoParam` defaults, and `fold`'s `graph α` of a Lean function, are no Rel vocabulary
-attribute [rel law] Core.MonoRelator Core.MonoRelator.F Core.MonoRelator.map Core.Relator Core.Relator.toMonoRelator
-  Core.InitialAlgebra Core.InitialAlgebra.alpha Core.InitialAlgebra.fold
-attribute [rel] Core.hyloStep
+attribute [rel] Core.MonoRelator Core.MonoRelator.F Core.MonoRelator.map Core.Relator Core.Relator.toMonoRelator
+  Core.InitialAlgebra Core.InitialAlgebra.alpha Core.BiRelator Core.BiRelator.F Core.hyloStep
+-- `law`: `fold`'s body reads `graph α`, the graph of a Lean function, which is no Rel vocabulary
+attribute [rel law] Core.InitialAlgebra.fold
 attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.map_comp Core.Relator.map_recip
   Core.InitialAlgebra.fold_up Core.InitialAlgebra.fold_cancel Core.InitialAlgebra.fold_alpha Core.InitialAlgebra.fold_fusion
   Core.hyloStep_mono Core.hyloStep_mu Core.hyloLax Core.hyloFusion
@@ -276,10 +276,8 @@ theorem lamDomBound {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ l : L
 
 end
 
--- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` and a body read `powerRelator.map`
-attribute [rel law] Core.MonoRelator.map Core.MonoRelator.map_mono Core.Relator.toMonoRelator Core.Relator.map_id
-  Core.Relator.map_comp
-  Core.Relator.map_comp Core.Relator.map_recip
+-- the fields of `Core.Relator`, so a calc step may cite `powerRelator.map_comp` (`map` is `[rel]` above)
+attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.map_comp Core.Relator.map_recip
 
 /-- `L` preserves the meet of any two relations (both relate lists elementwise at equal lengths), which subsumes
     freyd's `Relator.map_inter_coreflexive` (05-datatypes:34) and gives `map_inter_le` (:37) as its `≤` half. -/
@@ -1553,8 +1551,8 @@ theorem unsnocL {S : A ⟶ B} {xs : List A.El} {zs : List B.El} {c : B.El} (h : 
   obtain ⟨ws, a, rfl, hw, -⟩ := unsnocL h
   exact ⟨ws, ⟨(ws, a), rfl, rfl⟩, hw⟩
 
-attribute [rel law] Core.BiRelator.map Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp
-  Core.BiRelator.map_recip
+attribute [rel] Core.BiRelator.map
+attribute [rel law] Core.BiRelator.map_mono Core.BiRelator.map_id Core.BiRelator.map_comp Core.BiRelator.map_recip
 
 /-- The sum relator on `Obj`: `R ⊕ S = [R inl, S inr]`, `Sum.LiftRel R S` on the carriers
     (`Core.Rel.junc_inl_inr_eq_liftRel`), so its laws are `Core.BiRelator.sum`'s. -/
