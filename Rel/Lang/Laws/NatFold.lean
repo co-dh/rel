@@ -41,7 +41,7 @@ def natDen {B : Type} (h : _root_.Rel (natF.El B) B) : _root_.Rel (Obj.El .nat) 
 /-- The fold's universal property on `ℕ` (B&dM (5.12)): `X = [0, succ]° F(X) h` has the one solution `natDen h`. -/
 theorem natUP {B : Type} (h : _root_.Rel (natF.El B) B) (X : _root_.Rel (Obj.El .nat) B) :
     X = hyloStep natF.relator.toMonoRelator natC h X ↔ X = natDen h :=
-  hyloUP _ _ _ natF.mem (fun R S s h t => natF.mapDen_local R S s h t) natWf X
+  hyloUP natF.membership _ _ natWf X
 
 /-- `natDen h` pointwise: `0 ↦ h(inl ())`, `m + 1 ↦ h(inr c)` where `m ↦ c`. -/
 theorem natDen_iff {B : Type} (h : _root_.Rel (natF.El B) B) (n : Nat) (w : B) :
