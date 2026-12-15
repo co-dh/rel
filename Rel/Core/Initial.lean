@@ -30,6 +30,36 @@ theorem hyloStep_mu : hyloStep M c h (mu (hyloStep M c h)) = mu (hyloStep M c h)
 
 end Hylo
 
+
+/-- **dp-context-mono**, **Proposition 9.3** (companion 09-dynamic, B&dM p.223; instance table
+    **dp-context-types**), monotonicity in context: a map `cost` bundled with a simple context `Hc` (`H°`) by `⟨cost, Hc⟩`, `h cost = F⟨cost, Hc⟩ k`, and `k` monotonic on
+    `S × 𝟙` make `h` monotonic on `cost S cost° ⊓ Hc Hc°` (freyd `pres_in_context`): `cost` entire, the meet as a
+    pair cancellation (5.8), the homomorphism, the pair simple, absorption (5.3), `k` monotonic, the homomorphism back. -/
+theorem Relator.pres_in_context (F : Relator) {α β γ : Type} {h : Rel (F.F α) α} {cost : Rel α γ}
+    {Hc : Rel α β} {k : Rel (F.F (γ × β)) γ} {S : Rel γ γ} (hE : @Eq α ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ @Eq γ)
+    (hH : Hc° ≫ Hc ≤ @Eq β) (hch : h ≫ cost = F.map (rpair cost Hc) ≫ k)
+    (hk : F.map (rprodMap S (@Eq β)) ≫ k ≤ k ≫ S) :
+    F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≤ h ≫ cost ≫ S ≫ cost° :=
+  have hm : rpair (cost ≫ S) Hc ≫ (rpair cost Hc)° = ((cost ≫ S) ≫ cost°) ⊓ (Hc ≫ Hc°) := by
+    rw [rpair_eq_pair, rpair_eq_pair]; exact Allegory.pair_recip_pair (C := RelObj) isProduct isProduct isProduct _ _ _ _
+  calc F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h
+        = F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ @Eq α := by rw [Relation.comp_eq]
+    _ ≤ F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ cost ≫ cost° := comp_mono le_rfl (comp_mono le_rfl hE)
+    _ = F.map (rpair (cost ≫ S) Hc ≫ (rpair cost Hc)°) ≫ h ≫ cost ≫ cost° := by
+        rw [hm, Relation.comp_assoc]
+    _ = F.map (rpair (cost ≫ S) Hc) ≫ ((F.map (rpair cost Hc))° ≫ F.map (rpair cost Hc)) ≫ k ≫ cost° := by
+        rw [show h ≫ cost ≫ cost° = (h ≫ cost) ≫ cost° from (Relation.comp_assoc ..).symm, hch, ← F.map_comp,
+          F.map_recip]
+        simp only [Relation.comp_assoc]
+    _ ≤ F.map (rpair (cost ≫ S) Hc) ≫ @Eq (F.F (γ × β)) ≫ k ≫ cost° :=
+        comp_mono le_rfl (comp_mono (F.map_simple (by
+          rw [rpair_eq_pair]; exact Allegory.pair_simple (C := RelObj) isProduct hS hH)) le_rfl)
+    _ = F.map (rpair cost Hc ≫ rprodMap S (@Eq β)) ≫ k ≫ cost° := by rw [rpair_rprodMap, Relation.comp_eq, Relation.eq_comp]
+    _ = F.map (rpair cost Hc) ≫ (F.map (rprodMap S (@Eq β)) ≫ k) ≫ cost° := by
+        rw [← F.map_comp]; simp only [Relation.comp_assoc]
+    _ ≤ F.map (rpair cost Hc) ≫ (k ≫ S) ≫ cost° := comp_mono le_rfl (comp_mono hk le_rfl)
+    _ = h ≫ cost ≫ S ≫ cost° := by rw [← Relation.comp_assoc, ← Relation.comp_assoc, ← hch]; simp only [Relation.comp_assoc]
+
 /-! ### Membership and Theorem 6.3 (B&dM §6.5, pp.148–149)
 
 `Inductive` (`Rel/Core/Allegory.lean`) is stated on the division allegory; `Membership` and Theorem 6.3 are stated on the
@@ -585,6 +615,105 @@ theorem thinning_est (S : _root_.Rel (R.F B) B) {Q T : _root_.Rel B B} (hQ1 : �
         rw [Relation.comp_assoc]; exact congrArg _ (est_eq_thin_comp_est (C := RelObj) hQ1 hQT hT).symm
 
 end Thinning
+
+section DynamicProgramming
+open PowerAllegory DivisionAllegory
+variable {R : Relator} {A B : Type} {T : _root_.Rel (R.F A) A} {h : _root_.Rel (R.F B) B} {H : _root_.Rel A B}
+  {Q : _root_.Rel B B}
+-- the book's symbols for the set model's memberships, `Λ(T°)`, `est(Q)` and `M = Λ(H) est(Q)`
+local notation "∋ᶠ" => mem (C := RelObj) (RelObj.of (R.F A))
+local notation "∋ᵇ" => mem (C := RelObj) (RelObj.of B)
+local notation "Λᵀ" => lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°
+local notation "estᵠ" => est (C := RelObj) (Y := RelObj.of B) Q
+local notation "𝕄" => (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H ≫ est (C := RelObj) (Y := RelObj.of B) Q)
+
+/-- **dp-upper-head** (companion 09-dynamic, B&dM p.221), the head of (9.3) shared with its thinning form: for a fixed
+    point `T° F(H) h = H` (**dp-h-fixed**, `hyloStep_mu`) and reflexive `Q`, `H° Λ(T°) Y P(X) est(Q) ≤
+    h° F(H°) ∋° Y (∋° \ X Q°)`: `∋° P(X) ≤ X ∋°` and `∋° est(Q) ≤ Q°`, then `H° = h° F(H°) T` and `T Λ(T°) ≤ ∋°`. -/
+theorem dp_upper_head (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (X : _root_.Rel (R.F A) B)
+    (Y : _root_.Rel (Set (R.F A)) (Set (R.F A))) :
+    H° ≫ Λᵀ ≫ Y ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ ≤
+      h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ldiv (∋ᶠ)° (X ≫ Q°) :=
+  calc _ ≤ H° ≫ Λᵀ ≫ Y ≫ ldiv (∋ᶠ)° (X ≫ Q°) :=
+        comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl ((DivisionAllegory.galois_ldiv (C := RelObj) _ _ _).1 <|
+          calc (∋ᶠ)° ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ
+              = ((∋ᶠ)° ≫ powerRel (∋ᶠ) (∋ᵇ) X) ≫ estᵠ := (Relation.comp_assoc ..).symm
+            _ ≤ (X ≫ (∋ᵇ)°) ≫ estᵠ := comp_mono (recip_comp_powerRel_le (C := RelObj) X) le_rfl
+            _ = X ≫ (∋ᵇ)° ≫ estᵠ := Relation.comp_assoc ..
+            _ ≤ X ≫ (Q ⊔ 𝟙 B)° := comp_mono le_rfl (recip_eps_comp_est_le (C := RelObj) Q)
+            _ ≤ X ≫ Q° := comp_mono le_rfl (recip_mono (sup_le le_rfl hQ1)))))
+    _ = h° ≫ R.map H° ≫ (T ≫ Λᵀ) ≫ Y ≫ ldiv (∋ᶠ)° (X ≫ Q°) := by
+        conv_lhs => rw [← hH]
+        simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]; rfl
+    _ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ldiv (∋ᶠ)° (X ≫ Q°) :=
+        comp_mono le_rfl (comp_mono le_rfl (comp_mono (comp_Λ_recip_le_recip_eps (C := RelObj) T°) le_rfl))
+
+/-- **dp-upper-tail** (companion 09-dynamic, B&dM p.221), the tail of (9.3): for `M = Λ(H) est(Q)`, `h` simple and
+    monotonic on the preorder `Q`, `h° F(H°) ∋° (∋° \ F(M) h Q°) ≤ Q°`: the division's counit, `H° Λ(H) est(Q) ≤ Q°`,
+    then `h° F(Q°) h ≤ Q°` (`Relator.recip_conj_le_of_pres`) and transitivity. -/
+theorem dp_upper_tail (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) :
+    h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ldiv (∋ᶠ)° ((R.map 𝕄 ≫ h) ≫ Q°) ≤ Q° :=
+  calc _ ≤ h° ≫ R.map H° ≫ (R.map 𝕄 ≫ h) ≫ Q° :=
+        comp_mono le_rfl (comp_mono le_rfl ((DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°).l_u_le _))
+    _ = h° ≫ R.map (H° ≫ 𝕄) ≫ h ≫ Q° := by simp only [← R.map_comp, Relation.comp_assoc]
+    _ ≤ h° ≫ R.map Q° ≫ h ≫ Q° := comp_mono le_rfl (comp_mono (R.map_mono
+        ((recip_comp_Λ_comp_est_le (C := RelObj) (X := .of A) (Y := .of B) H Q).trans
+          (recip_mono (sup_le le_rfl hQ1)))) le_rfl)
+    _ = (h° ≫ R.map Q° ≫ h) ≫ Q° := by simp only [Relation.comp_assoc]
+    _ ≤ Q° ≫ Q° := comp_mono (R.recip_conj_le_of_pres hp hs) le_rfl
+    _ = (Q ≫ Q)° := (Relation.flip_comp ..).symm
+    _ ≤ Q° := recip_mono hQ
+
+/-- **dp-laws**, **Theorem 9.2** (companion 09-dynamic, B&dM p.221), thinning dynamic programming: for a fixed point
+    `T° F(H) h = H`, `h` simple and monotonic on the preorder `Q`, and the thinning condition `Q' F(H) h ≤ F(H) h Q`
+    (**dp-thin-cd**), `μX. Λ(T°) thin(Q') P(F(X) h) est(Q) ≤ Λ(H) est(Q)`. Knaster–Tarski at `M = Λ(H) est(Q)`, split by
+    `le_Λ_comp_est_iff` into **dp-laws-92** (9.2), the body below `H`, and **dp-laws-93** (9.3), `H°` body below `Q°`. -/
+theorem dynamic_programming_thin (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    mu (fun X => Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
+  mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
+    ⟨calc Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
+          ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ :=
+            comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (est_le_eps (C := RelObj) Q)))
+        _ ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h :=
+            comp_mono le_rfl (comp_mono le_rfl (powerRel_comp_le_comp (C := RelObj) _))
+        _ = Λᵀ ≫ (thin (∋ᶠ) Q' ≫ ∋ᶠ) ≫ R.map 𝕄 ≫ h := by simp only [Relation.comp_assoc]
+        _ ≤ Λᵀ ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := comp_mono le_rfl (comp_mono (thin_comp_le (C := RelObj) _ _) le_rfl)
+        _ = T° ≫ R.map 𝕄 ≫ h := (Relation.comp_assoc ..).symm.trans (congrArg (· ≫ _) (Λ_eps_eq (C := RelObj) _))
+        _ ≤ T° ≫ R.map H ≫ h := comp_mono le_rfl (comp_mono (R.map_mono (Λ_comp_est_le (C := RelObj) H Q)) le_rfl)
+        _ = H := hH,
+     calc H° ≫ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
+          ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ thin (∋ᶠ) Q' ≫ ldiv (∋ᶠ)° ((R.map 𝕄 ≫ h) ≫ Q°) := dp_upper_head hH hQ1 _ _
+        _ = h° ≫ R.map H° ≫ ((∋ᶠ)° ≫ thin (∋ᶠ) Q') ≫ ldiv (∋ᶠ)° ((R.map 𝕄 ≫ h) ≫ Q°) := by
+            simp only [Relation.comp_assoc]
+        _ ≤ h° ≫ R.map H° ≫ (Q'° ≫ (∋ᶠ)°) ≫ ldiv (∋ᶠ)° ((R.map 𝕄 ≫ h) ≫ Q°) :=
+            comp_mono le_rfl (comp_mono le_rfl (comp_mono (recip_comp_thin_le (C := RelObj) _ _) le_rfl))
+        _ = (Q' ≫ R.map H ≫ h)° ≫ (∋ᶠ)° ≫ ldiv (∋ᶠ)° ((R.map 𝕄 ≫ h) ≫ Q°) := by
+            simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
+        _ ≤ (R.map H ≫ h ≫ Q)° ≫ (∋ᶠ)° ≫ ldiv (∋ᶠ)° ((R.map 𝕄 ≫ h) ≫ Q°) := comp_mono (recip_mono hc) le_rfl
+        _ = Q° ≫ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ldiv (∋ᶠ)° ((R.map 𝕄 ≫ h) ≫ Q°) := by
+            simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
+        _ ≤ Q° ≫ Q° := comp_mono le_rfl (dp_upper_tail hQ1 hQ hp hs)
+        _ = (Q ≫ Q)° := (Relation.flip_comp ..).symm
+        _ ≤ Q° := recip_mono hQ
+        _ ≤ (Q ⊔ 𝟙 B)° := recip_mono le_sup_left⟩
+
+/-- **dp-thm**, **Theorem 9.1** (companion 09-dynamic, B&dM p.220), dynamic programming: for a fixed point
+    `T° F(H) h = H` and `h` simple and monotonic on the preorder `Q`, `μX. Λ(T°) P(F(X) h) est(Q) ≤ Λ(H) est(Q)`.
+    Exercise 9.1: Theorem 9.2 at `Q' = 𝟙`, whose thinning condition is `Q` reflexive and `𝟙 ≤ thin(𝟙)`. -/
+theorem dynamic_programming (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) :
+    mu (fun X => Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
+  calc mu (fun X => Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ)
+      ≤ mu (fun X => Λᵀ ≫ thin (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) := mu_mono fun X =>
+        comp_mono le_rfl ((Relation.eq_comp ..).symm.le.trans (comp_mono (id_le_thin (C := RelObj) _ le_rfl) le_rfl))
+    _ ≤ 𝕄 := dynamic_programming_thin hH hQ1 hQ hp hs <|
+        calc 𝟙 (R.F A) ≫ R.map H ≫ h = (R.map H ≫ h) ≫ 𝟙 B := by rw [Relation.eq_comp, Relation.comp_eq]
+          _ ≤ (R.map H ≫ h) ≫ Q := comp_mono le_rfl hQ1
+          _ = R.map H ≫ h ≫ Q := Relation.comp_assoc ..
+
+end DynamicProgramming
 end InitialAlgebra
 
 /-! ### Thinning on sorted lists over a relator (B&dM §8.3, companion 08-thinning pp.88–93)

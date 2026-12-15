@@ -875,6 +875,14 @@ theorem Λ_comp_est_le (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q ≤ S :=
 theorem recip_comp_Λ_comp_est_le (S : X ⟶ Y) (Q : Y ⟶ Y) : S° ≫ lam S ≫ est Q ≤ (Q ⊔ 𝟙 Y)° :=
   recip_comp_le_recip ((Λ_comp_est S Q).le.trans inf_le_right)
 
+/-- The universal property of `est` (B&dM (7.6), freyd `le_Λ_comp_est_iff`): `W ≤ Λ S est(Q) ⟺ W ≤ S ∧ S° W ≤ (Q ⊔ 𝟙)°`,
+    (7.5) then the division's Galois connection read under converse. -/
+theorem le_Λ_comp_est_iff (S : X ⟶ Y) (Q : Y ⟶ Y) (W : X ⟶ Y) :
+    W ≤ lam S ≫ est Q ↔ W ≤ S ∧ S° ≫ W ≤ (Q ⊔ 𝟙 Y)° := by
+  rw [Λ_comp_est]
+  exact le_inf_iff.trans (and_congr_right' (le_recip_iff.trans ((galois_rdiv S _ _).symm.trans
+    (show W° ≫ S ≤ _ ↔ _ by rw [le_recip_iff (R := S° ≫ W), recip_comp, recip_recip]))))
+
 /-- Absorption (B&dM (4.21)): `f Λ(R) = Λ(f R)` for a map `f`, by the universal property at `f Λ(R)`, a map as maps compose. -/
 theorem comp_Λ_of_map {W : C} {f : W ⟶ X} (hE : 𝟙 W ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (R : X ⟶ Y) :
     f ≫ lam R = lam (f ≫ R) :=

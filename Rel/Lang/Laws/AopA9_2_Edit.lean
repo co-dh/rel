@@ -536,4 +536,28 @@ theorem Tm.editThinCondition_den {B X M : Obj} {P : Tm X M} {Q : Tm (.arr (.sum 
     (by simp only [Tm.den, Prim.den_cons] at hC; exact hC)
   simp only [Tm.den, Relation.eq_comp, Tm.nil, Prim.den_nilRow, nilDen, Prim.den_cons] at this ⊢; exact this
 
+/-- **edit-mono** (companion 09-dynamic, B&dM p.226), "immediate from Proposition 9.2": comparing the tails by length
+    and then putting an operation in front relates only sequences that length also relates once the operation is in
+    front, `F(≼) α ≤ α ≼` for `α = [nil, cons]` (`listCons`) and `≼ = length ≤ length°`. `Relator.pres_of_cost` at
+    `F = foldrF E`, `cost = length`, `k = [0, succ outr]`, `S = ≤`; any element type `E`, edits being `α+(α+α)`. -/
+theorem edit_mono (E : Obj) :
+    (foldrF E).relator.map (Core.Rel.graph List.length ≫ (· ≤ ·) ≫ (Core.Rel.graph List.length)°) ≫
+        Core.Rel.graph (listCons E).alpha ≤
+      Core.Rel.graph (listCons E).alpha ≫ Core.Rel.graph List.length ≫ (· ≤ ·) ≫ (Core.Rel.graph List.length)° :=
+  Core.Relator.pres_of_cost (foldrF E).relator (Core.Rel.graph_map List.length).1 (Core.Rel.graph_map List.length).2
+    (k := Core.Rel.graph (Sum.elim (fun _ : Unit => 0) fun p : E.El × ℕ => p.2 + 1))
+    (by
+      ext x n; constructor
+      · rintro ⟨_, rfl, rfl⟩
+        rcases x with u | ⟨o, os⟩
+        · exact ⟨.inl u, .inl rfl, rfl⟩
+        · exact ⟨.inr (o, os.length), .inr ⟨rfl, rfl⟩, rfl⟩
+      · rintro ⟨_, (⟨h⟩ | ⟨⟨-, h⟩⟩), rfl⟩
+        · cases h; exact ⟨_, rfl, rfl⟩
+        · exact ⟨_, rfl, congrArg Nat.succ h⟩)
+    (by
+      rintro _ _ ⟨_, (⟨h⟩ | ⟨⟨-, h⟩⟩), rfl⟩
+      · cases h; exact ⟨_, rfl, le_rfl⟩
+      · exact ⟨_, rfl, Nat.succ_le_succ h⟩)
+
 end Rel.Lang
