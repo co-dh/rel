@@ -15,20 +15,16 @@ namespace Rel.Programs.Aop
 
 variable {A B C : Obj}
 
-/-- The half of Freyd.Alg.recip_of_comp_id (04-relations.typ:16) both directions share: the unit `𝟙 ⊑ R S` and the
-counit `S R ⊑ 𝟙` give `R° ⊑ S`, by the modular law on the unit, then the counit. -/
+/-- The half of companion Proposition 4.1, p.15 (Freyd.Alg.recip_of_comp_id) both directions share: the unit
+`𝟙 ⊑ R S` and the counit `S R ⊑ 𝟙` give `R° ⊑ S`, by the modular law on the unit, then the counit. -/
 theorem recipLeOfCompId {R : A ⟶ B} {S : B ⟶ A} (h1 : 𝟙 ≤ R ≫ S) (h2 : S ≫ R ≤ 𝟙) : R° ≤ S :=
-  calc R° = R° ≫ 𝟙 := by rel_step [] rfl
-    _ ≤ R° ≫ ((R ≫ S) ⊓ 𝟙) := Core.Rel.comp_mono le_rfl (le_inf h1 le_rfl)
-    _ ≤ R° ≫ ((R ⊓ (𝟙 ≫ S°)) ≫ S) := Core.Rel.comp_mono le_rfl (Core.Rel.modular R S 𝟙)
-    _ = R° ≫ ((R ⊓ S°) ≫ S) := by rel_step [] rfl
+  calc R° ≤ R° ≫ ((R ≫ S) ⊓ 𝟙) := by rel_step [] (Core.Rel.comp_mono (le_refl R°) (le_inf h1 le_rfl))
+    _ ≤ R° ≫ ((R ⊓ S°) ≫ S) := by rel_step [] (Core.Rel.comp_mono (le_refl R°) (Core.Rel.modular R S 𝟙))
     _ ≤ R° ≫ (S° ≫ S) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono inf_le_right le_rfl)
-    _ = (R° ≫ S°) ≫ S := by rel_step [] rfl
-    _ ≤ 𝟙 ≫ S := Core.Rel.comp_mono (by rel_step [] h2) le_rfl
-    _ = S := by rel_step [] rfl
+    _ ≤ S := by rel_step [] (Core.Rel.comp_mono (Core.Rel.recip_mono h2) (le_refl S))
 
-/-- Freyd.Alg.recip_of_comp_id (04-relations.typ:16): `𝟙 ⊑ R S` and `S R ⊑ 𝟙` give `S = R°`: `S` is below `R°` (the
-conversed premises) and above it, so it is their meet. -/
+/-- Companion Proposition 4.1, p.15 (Freyd.Alg.recip_of_comp_id): `𝟙 ⊑ R S` and `S R ⊑ 𝟙` give `S = R°`: `S` is
+below `R°` (the conversed premises) and above it, so it is their meet. -/
 theorem recipOfCompId {R : A ⟶ B} {S : B ⟶ A} (h1 : 𝟙 ≤ R ≫ S) (h2 : S ≫ R ≤ 𝟙) : S = R° :=
   calc S = S ⊓ R° := by rel_step [] (inf_of_le_left (recipLeOfCompId (R := S°) (S := R°) (by rel_step [] h1)
         (by rel_step [] h2)))
@@ -39,7 +35,7 @@ theorem idLeDomOfCompId {R : A ⟶ B} {S : B ⟶ A} (h : 𝟙 ≤ R ≫ S) : �
   calc 𝟙 ≤ dom (R ≫ S) := ge_of_eq (Core.Rel.dom_eq_id_of_id_le h)
     _ ≤ dom R := Core.Rel.dom_comp_le R S
 
-/-- Freyd.Alg.recip_of_comp_id, the entire half: `𝟙 ⊑ R S` gives `dom(R) = 𝟙`, as `dom(R) ⊑ 𝟙` and `𝟙 ⊑ dom(R)`. -/
+/-- Companion Proposition 4.1, p.15 (Freyd.Alg.recip_of_comp_id), the entire half: `𝟙 ⊑ R S` gives `dom(R) = 𝟙`, as `dom(R) ⊑ 𝟙` and `𝟙 ⊑ dom(R)`. -/
 theorem entireOfCompId {R : A ⟶ B} {S : B ⟶ A} (h : 𝟙 ≤ R ≫ S) : dom R = 𝟙 :=
   calc dom R = 𝟙 ⊓ dom R := by rel_step [] (inf_of_le_right (b := dom R) inf_le_left)
     _ = 𝟙 := inf_of_le_left (idLeDomOfCompId h)
@@ -47,11 +43,10 @@ theorem entireOfCompId {R : A ⟶ B} {S : B ⟶ A} (h : 𝟙 ≤ R ≫ S) : dom 
 /-- `≥` of Freyd.Alg.simple_dist_inter_recip: the modular law, then `g° g ⊑ 𝟙`. -/
 theorem simpleDistInterRecipGe {g : C ⟶ B} {X Y : A ⟶ B} (hg : simple g) : X ≫ g° ⊓ Y ≫ g° ≤ (X ⊓ Y) ≫ g° :=
   calc X ≫ g° ⊓ Y ≫ g° ≤ (X ⊓ (Y ≫ g°) ≫ g°°) ≫ g° := Core.Rel.modular X g° (Y ≫ g°)
-    _ = (X ⊓ Y ≫ (g° ≫ g)) ≫ g° := by rel_step [] rfl
-    _ ≤ (X ⊓ Y ≫ 𝟙) ≫ g° := Core.Rel.comp_mono (inf_le_inf le_rfl (Core.Rel.comp_mono le_rfl hg)) le_rfl
-    _ = (X ⊓ Y) ≫ g° := by rel_step [] rfl
+    _ ≤ (X ⊓ Y) ≫ g° := by
+        rel_step [] (Core.Rel.comp_mono (inf_le_inf (le_refl X) (Core.Rel.comp_mono (le_refl Y) hg)) (le_refl g°))
 
-/-- Freyd.Alg.simple_dist_inter_recip (00-laws.typ:79): a simple `g` distributes `· g°` over `∩`; `⊑` is monotonicity,
+/-- Companion (0.1a) row 14, p.2 (Freyd.Alg.simple_dist_inter_recip): a simple `g` distributes `· g°` over `∩`; `⊑` is monotonicity,
 `⊒` is `simpleDistInterRecipGe`. -/
 theorem simpleDistInterRecip {g : C ⟶ B} {X Y : A ⟶ B} (hg : simple g) : (X ⊓ Y) ≫ g° = X ≫ g° ⊓ Y ≫ g° :=
   calc (X ⊓ Y) ≫ g° = (X ⊓ Y) ≫ g° ⊓ (X ≫ g° ⊓ Y ≫ g°) := by
