@@ -309,6 +309,75 @@ theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ �
 
 end DivisionAllegory
 
+/-! ### Inductive relations (B&dM §6.4, pp.146–147): `R` is inductive when `Z / R ≤ Z` forces `Z = ⊤` -/
+
+namespace Allegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [∀ X Y : C, OrderTop (X ⟶ Y)] [Allegory C]
+  {X Y : C}
+
+/-- `⊤° = ⊤`: `°` is an order isomorphism. -/
+theorem recip_top : (⊤ : X ⟶ Y)° = ⊤ := le_antisymm le_top (le_recip_iff.2 le_top)
+
+/-- `W ≤ ⊤ (𝟙 ⊓ ⊤ W)`: `W` factors through the coreflexive of the points it reaches (companion (6.5d), p.149); the
+    modular law at `⊤`, `𝟙`, `W`. -/
+theorem le_top_ran (W : X ⟶ Y) : W ≤ (⊤ : X ⟶ Y) ≫ (𝟙 Y ⊓ (⊤ : Y ⟶ X) ≫ W) :=
+  calc W = ((⊤ : X ⟶ Y) ≫ 𝟙 Y) ⊓ W := by rw [Category.comp_id, top_inf_eq]
+    _ ≤ (⊤ : X ⟶ Y) ≫ (𝟙 Y ⊓ (⊤ : X ⟶ Y)° ≫ W) := modular' _ _ _
+    _ = (⊤ : X ⟶ Y) ≫ (𝟙 Y ⊓ (⊤ : Y ⟶ X) ≫ W) := by rw [recip_top]
+
+/-- A coreflexive `Q` with `⊤ ≤ ⊤ Q` is `𝟙` (companion (6.5d), p.149): the modular law, then `Q° = Q`, `Q Q = Q`. -/
+theorem id_le_of_top_le {Q : Y ⟶ Y} (hQ : Q ≤ 𝟙 Y) (h : (⊤ : Y ⟶ Y) ≤ ⊤ ≫ Q) : 𝟙 Y ≤ Q :=
+  calc 𝟙 Y ≤ ((⊤ : Y ⟶ Y) ≫ Q) ⊓ 𝟙 Y := le_inf (le_top.trans h) le_rfl
+    _ ≤ ((⊤ : Y ⟶ Y) ⊓ 𝟙 Y ≫ Q°) ≫ Q := modular _ _ _
+    _ ≤ (𝟙 Y ≫ Q) ≫ Q := comp_mono (inf_le_right.trans (by rw [corefl_recip hQ])) le_rfl
+    _ = Q := by rw [Category.id_comp, corefl_comp_self hQ]
+
+end Allegory
+
+namespace DivisionAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [∀ X Y : C, OrderTop (X ⟶ Y)]
+  [DivisionAllegory C] {X Y : C}
+open Allegory
+
+/-- **Inductive** (B&dM p.146): `R : X ⟶ X` is inductive when every `Z : W ⟶ X` with `Z / R ≤ Z` is `⊤`. `⊤` is the
+    hom-sets' `OrderTop`, an instance argument beside their lattice, since `DivisionAllegory` names no top. -/
+def Inductive (R : X ⟶ X) : Prop := ∀ {W : C} (Z : W ⟶ X), rdiv Z R ≤ Z → ⊤ ≤ Z
+
+/-- **Ex 6.13** (companion (6.5a), p.147): `S` inductive and `R R ≤ S R` make `R` inductive; `Z / R` passes the test
+    for `S` by the three steps of `divDivCompLe`. -/
+theorem inductive_of_comp_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≫ R ≤ S ≫ R) : Inductive R := fun Z hZ =>
+  le_trans (hS (rdiv Z R) <| (galois_rdiv R _ _).1 <| le_trans ((galois_rdiv R _ _).1 <|
+    calc (rdiv (rdiv Z R) S ≫ R) ≫ R = rdiv (rdiv Z R) S ≫ R ≫ R := Category.assoc _ _ _
+      _ ≤ rdiv (rdiv Z R) S ≫ S ≫ R := comp_mono le_rfl h
+      _ = (rdiv (rdiv Z R) S ≫ S) ≫ R := (Category.assoc _ _ _).symm
+      _ ≤ rdiv Z R ≫ R := comp_mono ((galois_rdiv S).l_u_le _) le_rfl
+      _ ≤ Z := (galois_rdiv R).l_u_le _) hZ) hZ
+
+/-- **Ex 6.13**, corollary (p.147): below an inductive relation is inductive. -/
+theorem inductive_of_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≤ S) : Inductive R :=
+  inductive_of_comp_le hS (comp_mono h le_rfl)
+
+/-- **Ex 6.16** (p.147): conjugating an inductive `W` by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is inductive;
+    the test relation for `W` is `Z / (W f°)`, which is `(Z / f°) / W`. -/
+theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (hW : Inductive W) :
+    Inductive (f ≫ W ≫ f°) := fun {V} Z hZ =>
+  have h : (⊤ : V ⟶ X) ≤ rdiv Z f° := hW _ <| by
+    rw [← rdiv_comp]
+    exact (galois_rdiv f° _ _).1 <| le_trans ((galois_rdiv _ _ _).1 <|
+      calc (rdiv Z (W ≫ f°) ≫ f°) ≫ f ≫ W ≫ f° = rdiv Z (W ≫ f°) ≫ (f° ≫ f) ≫ W ≫ f° := by
+            simp only [Category.assoc]
+        _ ≤ rdiv Z (W ≫ f°) ≫ 𝟙 X ≫ W ≫ f° := comp_mono le_rfl (comp_mono hS le_rfl)
+        _ = rdiv Z (W ≫ f°) ≫ W ≫ f° := by rw [Category.id_comp]
+        _ ≤ Z := (galois_rdiv _).l_u_le _) hZ
+  calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := (Category.comp_id _).symm
+    _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := comp_mono le_rfl hE
+    _ = ((⊤ : V ⟶ Y) ≫ f) ≫ f° := (Category.assoc _ _ _).symm
+    _ ≤ (⊤ : V ⟶ X) ≫ f° := comp_mono le_top le_rfl
+    _ ≤ rdiv Z f° ≫ f° := comp_mono h le_rfl
+    _ ≤ Z := (galois_rdiv _).l_u_le _
+
+end DivisionAllegory
+
 namespace PowerAllegory
 variable {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)] [PowerAllegory C]
   {X Y : C}
@@ -406,6 +475,18 @@ theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = �
 /-- An `R` above `𝟙` is entire: `𝟙 ⊑ R ⟹ 𝓓 R = 𝟙` -/
 theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 α :=
   Allegory.dom_eq_id_of_id_le (C := RelObj) (X := .of α) h
+
+/-- The modular law in its second form: `R S ⊓ T ≤ R (S ⊓ R° T)` -/
+theorem modular' (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ T ≤ R ≫ (S ⊓ (R° ≫ T)) :=
+  Allegory.modular' (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
+
+/-- `W ≤ ⊤ (𝟙 ⊓ ⊤ W)` -/
+theorem le_top_ran (W : Rel α β) : W ≤ (⊤ : Rel α β) ≫ (𝟙 β ⊓ (⊤ : Rel β α) ≫ W) :=
+  Allegory.le_top_ran (C := RelObj) (X := .of α) (Y := .of β) W
+
+/-- A coreflexive `Q` with `⊤ ≤ ⊤ Q` is `𝟙` -/
+theorem id_le_of_top_le {Q : Rel β β} (hQ : Q ≤ 𝟙 β) (h : (⊤ : Rel β β) ≤ ⊤ ≫ Q) : 𝟙 β ≤ Q :=
+  Allegory.id_le_of_top_le (C := RelObj) (Y := .of β) hQ h
 
 /-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁` -/
 theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X (S₁ ≫ S₂) = rdiv (rdiv X S₂) S₁ :=
