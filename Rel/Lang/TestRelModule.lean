@@ -15,7 +15,7 @@ def s {α : Type} : α → α → Prop := r
 -- refused: `List.length` is no Rel vocabulary
 /--
 error: `Rel.Lang.TestRelModule.len`: its statement uses [List,
- Nat], which are not Rel vocabulary: a Rel term is built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+ Nat], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
 -/
 #guard_msgs in
 def len (l : List Nat) : Nat := l.length

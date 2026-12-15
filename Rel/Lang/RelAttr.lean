@@ -48,6 +48,12 @@ def isRel (env : Environment) (n : Name) : Bool :=
   let m := ((env.getModuleIdxFor? n).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
   (relKind? env n).isSome || (relModExt.getState env).contains m
 
+/-- A Core class-level constant: `n` or its namespace is a structure declared under `Rel.Core` (`DivisionAllegory.thin`,
+    `RelObj.of`); read from the declarations, so a new Core structure is vocabulary with no list to extend. -/
+def isCore (env : Environment) (n : Name) : Bool :=
+  [n, n.getPrefix].any fun s => isStructure env s &&
+    ((env.getModuleIdxFor? s).bind (env.header.moduleNames[·.toNat]?)).any (`Rel.Core).isPrefixOf
+
 /-- The declarations of the current module a source range holds, in source order, auxiliary ones left out: internal
     names (matchers, `_proof`), constructors and recursors, and what has no source range (equation lemmas). -/
 def declsIn (rng : Lean.Syntax.Range) : CommandElabM (Array (Name × ConstantInfo)) := do
@@ -122,7 +128,7 @@ def vocabError? (decl : Name) (ok : Name → Bool) : MetaM (Option MessageData) 
     let (_, bad) ← ((offVocab ok e).run #[]).run'
     unless bad.isEmpty do
       return some m!"`{decl}`: its {what} uses {bad.toList.eraseDups}, which are not Rel vocabulary: a Rel term is \
-        built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \\ ᶜ 𝟙` and the connectives"
+        built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \\ ᶜ 𝟙` and the connectives"
   return none
 
 syntax (name := rel) "rel" (&" law" <|> &" den")? : attr
@@ -147,7 +153,7 @@ initialize registerBuiltinAttribute {
       if (relModExt.getState env).contains env.mainModule then
         throwError "@[rel] `{decl}`: the declarations of the rel_module {env.mainModule} are Rel without it; drop \
           the attribute"
-      if let some m ← (vocabError? decl fun n => n == decl || isRel env n || coreVocab.contains n).run' then
+      if let some m ← (vocabError? decl fun n => n == decl || isRel env n || isCore env n || coreVocab.contains n).run' then
         throwError m!"@[rel] {m}"
     modifyEnv (relExt.addEntry · (decl, law)) }
 
@@ -238,7 +244,7 @@ def progLinter : Linter where
       if marked then
         -- the program `#rel_compile` made is admitted by its registry entry; a `rel_program` written here is not
         if stx.isOfKind `Rel.Lang.Compile.relCompile && (Expand.relRegistry.getState env).progs.any (·.1 == c) then continue
-        if let some m ← liftTermElabM (vocabError? c fun n => rel n || coreVocab.contains n) then logErrorAt stx m
+        if let some m ← liftTermElabM (vocabError? c fun n => rel n || isCore env n || coreVocab.contains n) then logErrorAt stx m
         if info matches .thmInfo _ then thms := thms.push c
         continue
       match relKind? env c, info with
