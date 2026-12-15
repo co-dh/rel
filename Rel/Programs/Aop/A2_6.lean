@@ -73,9 +73,10 @@ theorem geqSuc : suc ≫ geq = geq ≫ (𝟙 ⊔ suc) := calc
   _ = inr ≫ [zer, geq ≫ (𝟙 ⊔ suc)] := by rel_step [zer, suc, geq] (foldNCancel zer (𝟙 ⊔ suc))
   _ = geq ≫ (𝟙 ⊔ suc) := by rel_step [] (Core.Rel.inr_junc zer (geq ≫ (𝟙 ⊔ suc)))
 
-/-- Companion (2.6g), p.11: `α h = F(h) [c, f] ⟺ zero h = c ∧ succ h = h f` — `h` is a homomorphism from
-    `α = [zero, succ]` to `[c, f]` exactly when `h` sends `zero` to `c` and `succ h = h f`; `F(h) = 𝟙 + h` is
-    written `[inl, h inr]`. -/
+/-- Companion (2.6g), p.11 (Freyd.Alg.Nat.nat_fold_spec): `α h = F(h) [c, f] ⟺ zero h = c ∧ succ h = h f` — `h` is
+    a homomorphism from `α = [zero, succ]` to `[c, f]` exactly when `h` sends `zero` to `c` and `succ h = h f`.
+    `F(h) = 𝟙 + h` and `α` are written out (`[inl, h inr]`, `[zer, suc]`), so the rows "definition of F" and
+    "since α = [zero,succ]" are the statement; `juncEq` is the two cancellation rows, zero arm and succ arm. -/
 theorem natFoldSpec {A : Obj} (h : Obj.nat ⟶ A) (c : Obj.one ⟶ A) (f : A ⟶ A) :
     ([zer, suc] ≫ h = [inl, h ≫ inr] ≫ [c, f]) ↔ (zer ≫ h = c ∧ suc ≫ h = h ≫ f) := calc
   ([zer, suc] ≫ h = [inl, h ≫ inr] ≫ [c, f]) ↔ ([zer, suc] ≫ h = [c, h ≫ f]) := by
