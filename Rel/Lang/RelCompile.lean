@@ -337,9 +337,10 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if c.getPrefix == `Rel.Prog.Row then if let some r := Prim.find? (short c) then
       return if (Parse.builtin r.sym).isSome then word r.sym rs else .op {} (.prim r.sym) [] rs
     -- a prelude declaration that is a row's constant (`Prim.prelude`) and that no compiled prelude program holds (left
-    -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; an order
-    -- test (`cmpOps`) is no such row: its declaration is the order where the row has none
-    if c.getPrefix == `Rel.Prelude && !(Expand.relRegistry.getState (← getEnv)).exts.toList.any (·.1 == (`Rel.Prelude.prelude).str (short c)) then
+    -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; so does
+    -- a base law of that name (`Rel.Prog.ran`), whose body run as written composes where the row fuses (`ran(d)` as
+    -- `d° ≫ d`, quadratic); an order test (`cmpOps`) is no such row: its declaration is the order where the row has none
+    if c.getPrefix == `Rel.Prog || c.getPrefix == `Rel.Prelude && !(Expand.relRegistry.getState (← getEnv)).exts.toList.any (·.1 == (`Rel.Prelude.prelude).str (short c)) then
       if let some r := prims.find? (·.prelude.bind preludeName? == some (short c)) then
         if r.sig.1.length == rs.length && !cmpOps.any (·.1 == r.sym) then return .op {} (.prim r.sym) [] rs
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
@@ -433,26 +434,16 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
       definition to it (`n.c.run`)"
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 
-/-- Whether `e` holds a fold, whose start is `ran(a)` (`Elab.foldParts`). -/
-partial def folds : Lang.Expr → Bool
-  | .fold .. => true
-  | .op _ _ _ as | .app _ _ as => as.any folds
-  | .comp a b | .bin _ _ a b | .pair _ a b | .junc _ a b | .inf _ _ a b | .whr _ _ a b => folds a || folds b
-  | .conv _ a | .compl _ a | .fix _ _ _ a | .each _ _ _ a => folds a
-  | .name .. | .lit .. | .col .. => false
-
 /-- The base laws among the constants `cs` that the reader read as words (`Parts.words`) and no builtin, no declaration and no
-    name in `known` defines (`dom`, `ran`; `ran` for a fold), each read from its Lean body as a definition and put
-    after the laws it names: the pipeline calls them as a program's definitions. -/
+    name in `known` defines, each read from its Lean body as a definition and put after the laws it names: the pipeline
+    calls them as a program's definitions. -/
 partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array Name) : MetaM Program := do
-  let es := ds.flatMap fun | .defn _ _ _ (.rel e) _ => [e] | .defn _ _ _ (.test e f) _ => [e, f] | _ => []
-  let fold := es.any folds
   let env ← getEnv
   let mut known := known ++ ds.filterMap fun | .defn _ n .. | .obj _ n _ => some n | _ => none
   let mut out : Program := []
-  for c in if fold then cs.push ``Rel.Prog.ran else cs do
+  for c in cs do
     let n := short c
-    if known.contains n || !(c == ``Rel.Prog.ran && fold || (← pt.words.get).contains c) || !isRel env c || (Parse.builtin n).isSome then continue
+    if known.contains n || !(← pt.words.get).contains c || !isRel env c || (Parse.builtin n).isSome then continue
     -- a `rel_module`'s declaration is its program's, reached by `open`
     if (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains then
       continue
