@@ -207,8 +207,7 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
   Core.laxNat _ _ (fun _ => zipF) fun T => zipFLax T
 
 theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
-    (elems ≫ est R) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, R b c ∨ b = c := by
-  unfold est
+    (elems ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, R b c ∨ b = c := by
   constructor
   · rintro ⟨l, rfl, hm, hd⟩
     exact ⟨hm, fun c hc => hd c hc⟩
@@ -217,8 +216,8 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
 
 /-- B&dM (7.13) on `L⁺`: `α` monotone on `R` (`F(𝟙, R) α ⊑ α R`) gives `F(𝟙, min R) α ⊑ cp P(α) min R`. -/
 @[rel law] theorem alpha713 {R : A.L⁺ ⟶ A.L⁺} (h : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) :
-    ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α ≤
-      cp ≫ P Row.α ≫ elems ≫ est R := by
+    ([inl, (𝟙 × (elems ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ inr] : Obj.F A A.L⁺.P ⟶ Obj.F A A.L⁺) ≫ Row.α ≤
+      cp ≫ P Row.α ≫ elems ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by
   rintro x b ⟨y, (⟨a, hx, hy⟩ | ⟨⟨a, s⟩, hx, ⟨a', p⟩, ⟨h1, h2⟩, hy⟩), hb⟩
   · change x = Sum.inl a at hx
     change y = Sum.inl a at hy

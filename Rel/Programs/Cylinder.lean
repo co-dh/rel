@@ -44,7 +44,7 @@ def genFold : A.L.L ⟶ A.L.L.L := fold1 (L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫
 def paths : A.L.L ⟶ A.L.L := genFold ≫ concat
 
 /-- the greedy step: each square of the new row in front of an `R`-cheapest path ending next to it -/
-def Q (R : A.L ⟶ A.L) : A.L × A.L.L ⟶ A.L.L := (𝟙 × (moves ≫ trans ≫ L (est R))) ≫ zip ≫ L cons
+def Q (R : A.L ⟶ A.L) : A.L × A.L.L ⟶ A.L.L := (𝟙 × (moves ≫ trans ≫ L (setify ≫ est R))) ≫ zip ≫ L cons
 
 /-- the greedy fold: one path per square -/
 def qFold (R : A.L ⟶ A.L) : A.L.L ⟶ A.L.L := fold1 (L (Λ 𝟙 ≫ elems)) (Q R)
@@ -93,59 +93,67 @@ theorem transNat (S : A ⟶ B) : L (L S) ≫ trans ≤ trans ≫ L (L S) :=
     _ = trans ≫ L (L S) := by rel_step [trans, fold1, snoc, cat] rfl
 
 /-- the seed premise of `qfoldLe`: `tauEstPt` under `L` (the old `tauEst`) -/
-theorem tauEst (R : A.L ⟶ A.L) : L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ≫ L (est R) :=
-  calc L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ (Λ 𝟙 ≫ elems) ≫ est R) := Lang.listRelator.map_mono (tauEstPt R)
-    _ = L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ≫ L (est R) := by
-      rel_step [L] (Lang.listRelator.map_comp ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) (est R))
+theorem tauEst (R : A.L ⟶ A.L) : L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
+  calc L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ (Λ 𝟙 ≫ elems) ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) := Lang.listRelator.map_mono (tauEstPt R)
+    _ = L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by
+      rel_step [L] (Lang.listRelator.map_comp ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))
 
 /-- B&dM p.183 (7.13) fused: the greedy step after the cheapest of each candidate list is beaten by the cheapest of
     every path one row longer, for `R` transitive with `(𝟙×R) ⊑ cons R cons°`. -/
 theorem fusion (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
-    (𝟙 × L (est R)) ≫ Q R ≤ gen ≫ L (est R) :=
-  calc (𝟙 × L (est R)) ≫ Q R = (𝟙 × L (est R)) ≫ (𝟙 × (moves ≫ trans ≫ L (est R))) ≫ zip ≫ L cons := by rel_step [Q] rfl
-    _ = (𝟙 × ((L (est R) ≫ moves) ≫ trans ≫ L (est R))) ≫ zip ≫ L cons := by
-      rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.L.El) 𝟙 𝟙 (L (est R)) (moves ≫ trans ≫ L (est R)))
-    _ ≤ (𝟙 × ((moves ≫ L (L (est R))) ≫ trans ≫ L (est R))) ≫ zip ≫ L cons :=
-      Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl (Core.Rel.comp_mono (movesLax (est R)) le_rfl)) le_rfl
-    _ = (𝟙 × (moves ≫ (L (L (est R)) ≫ trans) ≫ L (est R))) ≫ zip ≫ L cons := by rel_step [] rfl
-    _ ≤ (𝟙 × (moves ≫ (trans ≫ L (L (est R))) ≫ L (est R))) ≫ zip ≫ L cons :=
+    (𝟙 × L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ Q R ≤ gen ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
+  calc (𝟙 × L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ Q R = (𝟙 × L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ (𝟙 × (moves ≫ trans ≫ L (setify ≫ est R))) ≫ zip ≫ L cons := by
+        rel_step [Q] rfl
+    _ = (𝟙 × L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ (𝟙 × (moves ≫ trans ≫ L (Row.est (dom (π₁ ≫ R ⊓ π₂))))) ≫ zip ≫ L cons := by
+        rel_step [] (estList R)
+    _ = (𝟙 × L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ (𝟙 × (moves ≫ trans ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ zip ≫ L cons := by rel_step [] (Row.est_cor R)
+    _ = (𝟙 × ((L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) ≫ moves) ≫ trans ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ zip ≫ L cons := by
+      rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.L.El) 𝟙 𝟙 (L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) (moves ≫ trans ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)))
+    _ ≤ (𝟙 × ((moves ≫ L (L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ trans ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ zip ≫ L cons :=
+      Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl (Core.Rel.comp_mono (movesLax (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) le_rfl)) le_rfl
+    _ = (𝟙 × (moves ≫ (L (L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ trans) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ zip ≫ L cons := by rel_step [] rfl
+    _ ≤ (𝟙 × (moves ≫ (trans ≫ L (L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ zip ≫ L cons :=
       Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl
-        (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (transNat (est R)) le_rfl))) le_rfl
-    _ = (𝟙 × (moves ≫ trans ≫ L (L (est R) ≫ est R))) ≫ zip ≫ L cons := by
-      rel_step [L] (Lang.listRelator.map_comp (L (est R)) (est R))
-    _ ≤ (𝟙 × (moves ≫ trans ≫ L (concat ≫ est R))) ≫ zip ≫ L cons :=
+        (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (transNat (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) le_rfl))) le_rfl
+    _ = (𝟙 × (moves ≫ trans ≫ L (L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)))) ≫ zip ≫ L cons := by
+      rel_step [L] (Lang.listRelator.map_comp (L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))
+    _ ≤ (𝟙 × (moves ≫ trans ≫ L (concat ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)))) ≫ zip ≫ L cons :=
       Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl
         (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Lang.listRelator.map_mono (estConcat h2))))) le_rfl
-    _ = (𝟙 × (moves ≫ trans ≫ L concat ≫ L (est R))) ≫ zip ≫ L cons := by
-      rel_step [L] (Lang.listRelator.map_comp concat (est R))
-    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ (𝟙 × L (est R)) ≫ zip ≫ L cons := by
-      rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.L.El) 𝟙 𝟙 (moves ≫ trans ≫ L concat) (L (est R)))
-    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ ((L 𝟙 × L (est R)) ≫ zip) ≫ L cons := by
+    _ = (𝟙 × (moves ≫ trans ≫ L concat ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ zip ≫ L cons := by
+      rel_step [L] (Lang.listRelator.map_comp concat (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ (𝟙 × L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ zip ≫ L cons := by
+      rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.L.El) 𝟙 𝟙 (moves ≫ trans ≫ L concat) (L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)))
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ ((L 𝟙 × L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ zip) ≫ L cons := by
       rel_step [L] (Lang.listRelator.map_id A.El)
-    _ ≤ (𝟙 × (moves ≫ trans ≫ L concat)) ≫ (zip ≫ L (𝟙 × est R)) ≫ L cons :=
-      Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (zipLax 𝟙 (est R)) le_rfl)
-    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L ((𝟙 × est R) ≫ cons) := by
-      rel_step [L] (Lang.listRelator.map_comp (𝟙 × est R) cons)
-    _ ≤ (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L (Λ (𝟙 × ∋) ≫ elems ≫ L cons ≫ est R) :=
+    _ ≤ (𝟙 × (moves ≫ trans ≫ L concat)) ≫ (zip ≫ L (𝟙 × (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))) ≫ L cons :=
+      Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (zipLax 𝟙 (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) le_rfl)
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L ((𝟙 × (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ cons) := by
+      rel_step [L] (Lang.listRelator.map_comp (𝟙 × (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) cons)
+    _ ≤ (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L (Λ (𝟙 × ∋) ≫ elems ≫ L cons ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) :=
       Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Lang.listRelator.map_mono (cons713 h1)))
-    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L (cp ≫ L cons) ≫ L (est R) := by
-      rel_step [L, cp] (Lang.listRelator.map_comp (cp ≫ L cons) (est R))
-    _ = gen ≫ L (est R) := by rel_step [gen] rfl
+    _ = (𝟙 × (moves ≫ trans ≫ L concat)) ≫ zip ≫ L (cp ≫ L cons) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by
+      rel_step [L, cp] (Lang.listRelator.map_comp (cp ≫ L cons) (∋ ⊓ ((R ⊔ 𝟙) / ∋)°))
+    _ = gen ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by rel_step [gen] rfl
 
 /-- B&dM p.182 `Qfold_le_genFold`: the greedy paths are among the generated, each the cheapest of its square. -/
 theorem qfoldLe (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
-    qFold R ≤ genFold ≫ L (est R) :=
+    qFold R ≤ genFold ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
   calc qFold R = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), Q R⦈ʳₚ := by rel_step [qFold, fold1, snoc, cat] rfl
-    _ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems), gen⦈ʳₚ) ≫ L (est R) :=
+    _ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems), gen⦈ʳₚ) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
       fold1Lax (tauEst R) (fusion R h1 h2)
-    _ = genFold ≫ L (est R) := by rel_step [genFold, fold1, snoc, cat] rfl
+    _ = genFold ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by rel_step [genFold, fold1, snoc, cat] rfl
 
 /-- B&dM p.182 `cyl_laws`: the cheapest of the greedy paths is a cheapest of all paths. -/
 theorem cylLaws (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
-    qFold R ≫ est R ≤ paths ≫ est R :=
-  calc qFold R ≫ est R ≤ (genFold ≫ L (est R)) ≫ est R := Core.Rel.comp_mono (qfoldLe R h1 h2) le_rfl
-    _ = genFold ≫ L (est R) ≫ est R := by rel_step [] rfl
-    _ ≤ genFold ≫ concat ≫ est R := Core.Rel.comp_mono le_rfl (estConcat h2)
-    _ = paths ≫ est R := by rel_step [paths] rfl
+    qFold R ≫ setify ≫ est R ≤ paths ≫ setify ≫ est R :=
+  calc qFold R ≫ setify ≫ est R = qFold R ≫ Row.est (dom (π₁ ≫ R ⊓ π₂)) := by rel_step [] (estList R)
+    _ = qFold R ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by rel_step [] (Row.est_cor R)
+    _ ≤ (genFold ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := Core.Rel.comp_mono (qfoldLe R h1 h2) le_rfl
+    _ = genFold ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by rel_step [] rfl
+    _ ≤ genFold ≫ concat ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := Core.Rel.comp_mono le_rfl (estConcat h2)
+    _ = paths ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by rel_step [paths] rfl
+    _ = paths ≫ Row.est (dom (π₁ ≫ R ⊓ π₂)) := by rel_step [] (Row.est_cor R)
+    _ = paths ≫ setify ≫ est R := by rel_step [] (estList R)
 
 end Rel.Programs.Cylinder
