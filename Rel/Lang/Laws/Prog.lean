@@ -1432,6 +1432,9 @@ attribute [rel law] Core.Rel.comp_union
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
 
+/-- A domain is coreflexive (Freyd §2.13; companion (5.2a), p.17): `dom R ⊑ 𝟙`. -/
+@[rel law] theorem domLeId (R : A ⟶ B) : dom R ≤ 𝟙 := inf_le_left
+
 /-- An entire `R` reaches every point, so `R ⊤ S = ⊤ S` (Freyd §2.1, `1 ⊑ RR°` composed with `⊤`); stated with the
     tail `S` because a calc step compares right-associated composites. -/
 @[rel law] theorem compTopEntire {R : A ⟶ B} (h : dom R = 𝟙) (S : C ⟶ D) : R ≫ (⊤ : B ⟶ C) ≫ S = ⊤ ≫ S :=

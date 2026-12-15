@@ -15,16 +15,14 @@ namespace Rel.Programs.Aop
 
 variable {A A' B B' C C' : Obj}
 
-/-- Freyd.Alg.comp_slides (05-datatypes.typ:844): two lax squares compose side by side. -/
+/-- Companion (5.7c) row 8, p.30 (Freyd.Alg.comp_slides): `RA X ⊑ X' RB` and `RB Y ⊑ Y' RC` give
+`RA (X Y) ⊑ (X' Y') RC`, one step per square. -/
 theorem compSlides {Ta : A ⟶ A'} {Tb : B ⟶ B'} {Tc : C ⟶ C'} {X : A' ⟶ B'} {X' : A ⟶ B} {Y : B' ⟶ C'}
     {Y' : B ⟶ C} (hX : Ta ≫ X ≤ X' ≫ Tb) (hY : Tb ≫ Y ≤ Y' ≫ Tc) : Ta ≫ (X ≫ Y) ≤ (X' ≫ Y') ≫ Tc :=
-  calc Ta ≫ (X ≫ Y) = (Ta ≫ X) ≫ Y := by rel_step [] rfl
-    _ ≤ (X' ≫ Tb) ≫ Y := Core.Rel.comp_mono hX le_rfl
-    _ = X' ≫ (Tb ≫ Y) := by rel_step [] rfl
-    _ ≤ X' ≫ (Y' ≫ Tc) := Core.Rel.comp_mono le_rfl hY
-    _ = (X' ≫ Y') ≫ Tc := by rel_step [] rfl
+  calc Ta ≫ (X ≫ Y) ≤ X' ≫ (Tb ≫ Y) := by rel_step [] (Core.Rel.comp_mono hX (le_refl Y))
+    _ ≤ (X' ≫ Y') ≫ Tc := by rel_step [] (Core.Rel.comp_mono (le_refl X') hY)
 
-/-- Freyd.Alg.union_slides (05-datatypes.typ:804): lax squares on `X` and `Y` give one on `X ∪ Y`. -/
+/-- Companion (5.7c) row 3, p.30 (Freyd.Alg.union_slides): lax squares on `X` and `Y` give one on `X ∪ Y`. -/
 theorem unionSlides {Ta : A ⟶ A'} {Tb : B ⟶ B'} {X Y : A' ⟶ B'} {X' Y' : A ⟶ B} (hX : Ta ≫ X ≤ X' ≫ Tb)
     (hY : Ta ≫ Y ≤ Y' ≫ Tb) : Ta ≫ (X ⊔ Y) ≤ (X' ⊔ Y') ≫ Tb :=
   calc Ta ≫ (X ⊔ Y) = Ta ≫ X ⊔ Ta ≫ Y := Core.Rel.comp_union Ta X Y

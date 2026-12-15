@@ -18,8 +18,8 @@ variable {A B C D : Obj}
 
 /-- `⊑` of Freyd.Alg.map_comp_div: through the unit and counit of `(· ≫ S) ⊣ (· / S)`. -/
 theorem mapCompDivLe {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} : f ≫ (R / S) ≤ (f ≫ R) / S :=
-  calc f ≫ (R / S) ≤ ((f ≫ (R / S)) ≫ S) / S := GaloisConnection.le_u_l (Core.Rel.galois_rdiv S) _
-    _ = (f ≫ ((R / S) ≫ S)) / S := by rel_step [] rfl
+  calc f ≫ (R / S) ≤ (f ≫ ((R / S) ≫ S)) / S := by
+        rel_step [] (GaloisConnection.le_u_l (Core.Rel.galois_rdiv S) (f ≫ (R / S)))
     _ ≤ (f ≫ R) / S := GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
         (Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) R))
 
@@ -28,15 +28,14 @@ theorem mapCompDivGe {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = �
     (f ≫ R) / S ≤ f ≫ (R / S) :=
   calc (f ≫ R) / S ≤ f ≫ (f° ≫ ((f ≫ R) / S)) :=
         GaloisConnection.le_u_l (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) _
-    _ ≤ f ≫ (((f° ≫ ((f ≫ R) / S)) ≫ S) / S) :=
-        Core.Rel.comp_mono le_rfl (GaloisConnection.le_u_l (Core.Rel.galois_rdiv S) _)
-    _ = f ≫ ((f° ≫ (((f ≫ R) / S) ≫ S)) / S) := by rel_step [] rfl
+    _ ≤ f ≫ ((f° ≫ (((f ≫ R) / S) ≫ S)) / S) := by
+        rel_step [] (Core.Rel.comp_mono (le_refl f) (GaloisConnection.le_u_l (Core.Rel.galois_rdiv S) (f° ≫ ((f ≫ R) / S))))
     _ ≤ f ≫ ((f° ≫ (f ≫ R)) / S) := Core.Rel.comp_mono le_rfl (GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
         (Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) (f ≫ R))))
     _ ≤ f ≫ (R / S) := Core.Rel.comp_mono le_rfl (GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
         (GaloisConnection.l_u_le (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) R))
 
-/-- Freyd.Alg.map_comp_div (00-laws.typ:109): `f (R / S) = (f R) / S` for a map `f`, the meet of `mapCompDivLe` and
+/-- Companion (0.9a) row 7, p.5 (Freyd.Alg.map_comp_div): `f (R / S) = (f R) / S` for a map `f`, the meet of `mapCompDivLe` and
 `mapCompDivGe`. -/
 theorem mapCompDiv {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙) (hs : simple f) :
     f ≫ (R / S) = (f ≫ R) / S :=
@@ -44,7 +43,7 @@ theorem mapCompDiv {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙)
         rel_step [] (inf_of_le_left (mapCompDivLe (f := f) (R := R) (S := S)))
     _ = (f ≫ R) / S := inf_of_le_right (mapCompDivGe hf hs)
 
-/-- Freyd.Alg.div_comp_recip_map (00-laws.typ:124): `R / (f S) = (R / S) f°` for a map `f`: division by `f S` is
+/-- Companion (0.9a) row 8, p.5 (Freyd.Alg.div_comp_recip_map): `R / (f S) = (R / S) f°` for a map `f`: division by `f S` is
 division by `S` then by `f`, and `/ f` is `· f°` (`divMap`). -/
 theorem divCompRecipMap {f : D ⟶ B} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙) (hs : simple f) :
     R / (f ≫ S) = (R / S) ≫ f° :=

@@ -17,13 +17,13 @@ namespace Rel.Programs.Aop
 
 variable {A B C E G : Obj}
 
-/-- Freyd.Alg.conditional_comp (01-intro.typ): `cond(K, J, R, S) T = cond(K, J, R T, S T)`. -/
+/-- Companion §1.7, law (1.11) of (1.7a) step 3, p.8 (Freyd.Alg.conditional_comp): `cond(K, J, R, S) T = cond(K, J, R T, S T)`. -/
 theorem conditionalComp (K : A ⟶ B) (J : A ⟶ C) (R S : A ⟶ E) (T : E ⟶ G) :
     (dom K ≫ R ⊔ dom J ≫ S) ≫ T = dom K ≫ (R ≫ T) ⊔ dom J ≫ (S ≫ T) :=
-  calc (dom K ≫ R ⊔ dom J ≫ S) ≫ T = (dom K ≫ R) ≫ T ⊔ (dom J ≫ S) ≫ T := Core.Rel.union_comp _ _ _
-    _ = dom K ≫ (R ≫ T) ⊔ dom J ≫ (S ≫ T) := by rel_step [] rfl
+  calc (dom K ≫ R ⊔ dom J ≫ S) ≫ T = dom K ≫ (R ≫ T) ⊔ dom J ≫ (S ≫ T) := by
+        rel_step [] (Core.Rel.union_comp (dom K ≫ R) (dom J ≫ S) T)
 
-/-- Freyd.Alg.pair_conditional (01-intro.typ): `⟨𝟙, p⟩ cond(π₂K, π₂D, π₁R, π₁S) = cond(pK, pD, R, S)`. -/
+/-- Companion §1.7, laws (1.10) and (1.1) of (1.7a) step 6, p.8 (Freyd.Alg.pair_conditional): `⟨𝟙, p⟩ cond(π₂K, π₂D, π₁R, π₁S) = cond(pK, pD, R, S)`. -/
 theorem pairConditional (p : A ⟶ C) (K : C ⟶ B) (D : C ⟶ G) (R S : A ⟶ E) :
     ⟨𝟙, p⟩ ≫ (dom (π₂ ≫ K) ≫ π₁ ≫ R ⊔ dom (π₂ ≫ D) ≫ π₁ ≫ S) = dom (p ≫ K) ≫ R ⊔ dom (p ≫ D) ≫ S :=
   calc ⟨𝟙, p⟩ ≫ (dom (π₂ ≫ K) ≫ π₁ ≫ R ⊔ dom (π₂ ≫ D) ≫ π₁ ≫ S)

@@ -18,12 +18,12 @@ namespace Rel.Programs.Aop
 
 variable {A B : Obj}
 
-/-- Freyd.Alg.div_div_comp_le (06-recursive.typ:188): if `R R ⊑ S R` then `((X / R) / S) R R ⊑ X`. -/
+/-- Companion (6.5a), p.37 (Freyd.Alg.div_div_comp_le): if `R R ⊑ S R` then `((X / R) / S) R R ⊑ X`; the book's three
+steps: `R² ⊑ S R`, `((X / R) / S) S ⊑ X / R`, `(X / R) R ⊑ X`. -/
 theorem divDivCompLe (X : B ⟶ A) (R S : A ⟶ A) (h : R ≫ R ≤ S ≫ R) : (((X / R) / S) ≫ R) ≫ R ≤ X :=
-  calc (((X / R) / S) ≫ R) ≫ R = ((X / R) / S) ≫ (R ≫ R) := by rel_step [] rfl
-    _ ≤ ((X / R) / S) ≫ (S ≫ R) := Core.Rel.comp_mono le_rfl h
-    _ = (((X / R) / S) ≫ S) ≫ R := by rel_step [] rfl
-    _ ≤ (X / R) ≫ R := Core.Rel.comp_mono (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) (X / R)) le_rfl
+  calc (((X / R) / S) ≫ R) ≫ R ≤ ((X / R) / S) ≫ (S ≫ R) := by rel_step [] (Core.Rel.comp_mono (le_refl ((X / R) / S)) h)
+    _ ≤ (X / R) ≫ R := by
+        rel_step [] (Core.Rel.comp_mono (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) (X / R)) (le_refl R))
     _ ≤ X := GaloisConnection.l_u_le (Core.Rel.galois_rdiv R) X
 
 end Rel.Programs.Aop
