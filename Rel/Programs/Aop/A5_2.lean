@@ -18,25 +18,26 @@ namespace Rel.Programs.Aop
 
 variable {A B C D E : Obj}
 
-/-- Freyd.Alg.RelProd.pair_outl_le (05-datatypes.typ:63): `⟨R, S⟩ π₁ ⊑ R`. -/
+/-- Companion (5.2a), p.17 (Freyd.Alg.RelProd.pair_outl_le): `⟨R, S⟩ π₁ ⊑ R`: `⟨R, S⟩ π₁ = dom(S) R` (5.6), and a
+domain is coreflexive. -/
 theorem pairOutlLe (R : C ⟶ A) (S : C ⟶ B) : ⟨R, S⟩ ≫ π₁ ≤ R :=
   calc ⟨R, S⟩ ≫ π₁ = dom S ≫ R := pairOutl R S
-    _ ≤ 𝟙 ≫ R := Core.Rel.comp_mono inf_le_left le_rfl
-    _ = R := by rel_step [] rfl
+    _ ≤ R := by rel_step [] (Core.Rel.comp_mono (domLeId S) (le_refl R))
 
-/-- Freyd.Alg.RelProd.pair_outr_le (05-datatypes.typ:63): `⟨R, S⟩ π₂ ⊑ S`. -/
+/-- Companion (5.2a), p.17 (Freyd.Alg.RelProd.pair_outr_le): `⟨R, S⟩ π₂ ⊑ S`: `⟨R, S⟩ π₂ = dom(R) S` (5.7), and a
+domain is coreflexive. -/
 theorem pairOutrLe (R : C ⟶ A) (S : C ⟶ B) : ⟨R, S⟩ ≫ π₂ ≤ S :=
   calc ⟨R, S⟩ ≫ π₂ = dom R ≫ S := pairOutr R S
-    _ ≤ 𝟙 ≫ S := Core.Rel.comp_mono inf_le_left le_rfl
-    _ = S := by rel_step [] rfl
+    _ ≤ S := by rel_step [] (Core.Rel.comp_mono (domLeId R) (le_refl S))
 
-/-- Freyd.Alg.RelProd.pair_prodMap (05-datatypes.typ:100): `⟨X, Y⟩ ⟨π₁ R, π₂ S⟩ = ⟨X R, Y S⟩`. -/
+/-- Companion (5.3), §5.2.2 Absorption, p.17 (Freyd.Alg.RelProd.pair_prodMap): `⟨X, Y⟩ (R × S) = ⟨X R, Y S⟩`, with
+`R × S = ⟨π₁ R, π₂ S⟩` (5.2). -/
 theorem pairProdMap (X : A ⟶ B) (Y : A ⟶ C) (R : B ⟶ D) (S : C ⟶ E) :
     ⟨X, Y⟩ ≫ ⟨π₁ ≫ R, π₂ ≫ S⟩ = ⟨X ≫ R, Y ≫ S⟩ :=
-  calc ⟨X, Y⟩ ≫ ⟨π₁ ≫ R, π₂ ≫ S⟩ = ⟨X, Y⟩ ≫ prod R S := by rel_step [pair, π₁, π₂, prod] rfl
-    _ = ⟨X ≫ R, Y ≫ S⟩ := Core.Rel.rpair_rprodMap X Y R S
+  calc ⟨X, Y⟩ ≫ ⟨π₁ ≫ R, π₂ ≫ S⟩ = ⟨X ≫ R, Y ≫ S⟩ := by
+        rel_step [pair, π₁, π₂, prod] (Core.Rel.rpair_rprodMap X Y R S)
 
-/-- Freyd.Alg.RelProd.map_comp_pair (05-datatypes.typ:124): `f ⟨R, S⟩ = ⟨f R, f S⟩` for a simple `f`, the meet of
+/-- Companion (5.2.2a) row 3, p.18 (Freyd.Alg.RelProd.map_comp_pair): `f ⟨R, S⟩ = ⟨f R, f S⟩` for a simple `f`, the meet of
 `compPairLe` and `mapCompPairGe`. -/
 theorem mapCompPair {f : A ⟶ B} (R : B ⟶ C) (S : B ⟶ D) (hs : f° ≫ f ≤ 𝟙) : f ≫ ⟨R, S⟩ = ⟨f ≫ R, f ≫ S⟩ :=
   calc f ≫ ⟨R, S⟩ = f ≫ ⟨R, S⟩ ⊓ ⟨f ≫ R, f ≫ S⟩ := by rel_step [] (inf_of_le_left (compPairLe f R S))
