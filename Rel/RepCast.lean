@@ -143,7 +143,9 @@ theorem floatOp_den {A B : Obj} {n : USize} {X : Vals A n} {T : Tab A B} {s : St
   | .one, _, _, _, h, _, _ | .prod .one _, _, _, _, h, _, _ | .prod (.atom _) .one, _, _, _, h, _, _
   | .atom _, .one, _, _, h, _, _ | .prod (.atom _) (.atom _), .one, _, _, h, _, _
   | .fix _, _, _, _, h, _, _ | .prod (.fix _) _, _, _, _, h, _, _ | .prod (.atom _) (.fix _), _, _, _, h, _, _
-  | .atom _, .fix _, _, _, h, _, _ | .prod (.atom _) (.atom _), .fix _, _, _, h, _, _ => simp [Tab.floatOp, hs] at h
+  | .atom _, .fix _, _, _, h, _, _ | .prod (.atom _) (.atom _), .fix _, _, _, h, _, _
+  | .bag _, _, _, _, h, _, _ | .prod (.bag _) _, _, _, _, h, _, _ | .prod (.atom _) (.bag _), _, _, _, h, _, _
+  | .atom _, .bag _, _, _, h, _, _ | .prod (.atom _) (.atom _), .bag _, _, _, h, _, _ => simp [Tab.floatOp, hs] at h
 
 /-- `$` at any objects: the graph `castDen A B` on the values `X`, no row where a side is no atom. -/
 theorem cast_den {A B : Obj} {n : USize} {X : Vals A n} {T : Tab A B} (h : Tab.cast X = .ok T) (a : A.El) (b : B.El) :

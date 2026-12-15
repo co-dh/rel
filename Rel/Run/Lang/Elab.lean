@@ -160,6 +160,7 @@ def oexpOf : Obj → OExp × List Rel.QAtomicType
   -- no surface syntax for an `n`-tuple: displayed by B&dM's name `N`
   | .vec _ a => let (x, s) := oexpOf a; (.app {} "N" [x], s)
   | .nonEmpty a => let (x, s) := oexpOf a; (.app {} "L⁺" [x], s)
+  | .bag a => let (x, s) := oexpOf a; (.app {} "Bag" [x], s)
 
 /-- The bits of the float of `w` bytes nearest `±m·10^e` (`s` false) or `±m·10^(-e)` (`s` true): `OfScientific`,
     the reader of Lean's own float literals; `neg` its sign, so `-0.0` is the negative zero. -/
@@ -345,7 +346,7 @@ def _root_.Rel.Obj.atoms : Obj → List Rel.QAtomicType
   | .arr b => b.atoms
   | .one => []
   | .fix F => F.atoms
-  | .set b | .nonEmpty b | .vec _ b => b.atoms
+  | .set b | .nonEmpty b | .vec _ b | .bag b => b.atoms
 
 /-- The atoms of the constants of `F`. -/
 def PF.atoms : {b : Bool} → PF Obj b → List Rel.QAtomicType
@@ -379,6 +380,7 @@ mutual
   | .fix F => .fix (F.inst ph σ)
   | .set b => .set (b.inst ph σ)
   | .vec n b => .vec n (b.inst ph σ)
+  | .bag b => .bag (b.inst ph σ)
   | .nonEmpty b => .nonEmpty (b.inst ph σ)
 
 /-- `F` with `Obj.inst` applied to the objects of its constants. -/

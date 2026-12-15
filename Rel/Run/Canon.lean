@@ -47,6 +47,8 @@ def ValsB.cols : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Ex
   -- no column: every row of `1` is its one value
   | _, .one, _, _ => .ok []
   | _, .fix _, n, ⟨c, lo, hi, _, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← Lang.PF.cols f), .pos)]
+  -- a bag cell is stored in any order, so its cells' codes would tell equal bags apart
+  | _, .bag _, _, _ => .error "cols: a bag side has no order codes (its cells are stored in any order); asc, distinct and group need its cells sorted first"
 /-- The key columns of the shape rows of `F` (`Lang.PF.Cols`). -/
 def Lang.PF.cols : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n →
     Except String (List (AscKey × Enc))

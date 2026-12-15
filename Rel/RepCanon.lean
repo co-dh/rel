@@ -403,7 +403,8 @@ theorem ValsB.gather_row {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {
     obtain rfl : i1 = i2 := Fin.ext (e1.symm.trans e2)
     exact ⟨i1, e1, by simp only [ValsB.row, r1, r2]⟩
   | _, .arr _, _, ⟨c, lo, hi, f⟩, _, h, j | _, .set _, _, ⟨c, lo, hi, f⟩, _, h, j
-  | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩, _, h, j | _, .vec _ _, _, ⟨c, lo, hi, f⟩, _, h, j => by
+  | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩, _, h, j | _, .vec _ _, _, ⟨c, lo, hi, f⟩, _, h, j
+  | _, .bag _, _, ⟨c, lo, hi, f⟩, _, h, j => by
     simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i lo' h1
@@ -489,7 +490,7 @@ def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (F
           (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat)
           ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none
   | _, .prod _ _, _, x, P => ValsB.WFOn x.1 P ∧ ValsB.WFOn x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P | _, .bag _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f fun _ => True
   -- the `arr` clause and each owned cell ascending: `Obj.setRd` reads every other slice as the empty set
@@ -554,7 +555,7 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
       (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl
         (and_congr (forall_congr' fun i => by rw [h i]) (forall_congr' fun i => by rw [h i])))))
   | _, .prod _ _, _, x, _, _, h => and_congr (ValsB.WFOn_congr x.1 h) (ValsB.WFOn_congr x.2 h)
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h => by
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h | _, .bag _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
       (and_congr (forall_congr' fun i => by rw [h i]) Iff.rfl))
@@ -604,7 +605,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     rename_i a ha; split at h; · cases h
     rename_i b hb; cases h
     exact ⟨ValsB.gather_wf ha P hx.1, ValsB.gather_wf hb P hx.2⟩
-  | _, .arr _, _, ⟨c, lo, hi, f⟩, y, h, P, hx => by
+  | _, .arr _, _, ⟨c, lo, hi, f⟩, y, h, P, hx | _, .bag _, _, ⟨c, lo, hi, f⟩, y, h, P, hx => by
     simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i L hL; split at h; · cases h
@@ -930,6 +931,7 @@ theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB 
     rcases List.mem_append.1 hc with hc | hc
     · exact ValsB.cols_wf _ h1 c hc
     · exact ValsB.cols_wf _ h2 c hc
+  | _, .bag _, _, _, _, h, _, _ => by simp [ValsB.cols] at h
   | _, .arr _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .set _, _, ⟨_, _, _, _⟩, _, h, c, hc
   | _, .nonEmpty _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .vec _ _, _, ⟨_, _, _, _⟩, _, h, c, hc => by
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
@@ -1479,6 +1481,7 @@ theorem ValsB.row_of_codes : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     obtain ⟨k1, k2⟩ := List.append_inj hk (by simp [seenKey])
     show (ValsB.row x.1 i, ValsB.row x.2 i) = (ValsB.row x.1 i', ValsB.row x.2 i')
     rw [ValsB.row_of_codes x.1 P hw.1 h1 hc1 i i' hp hp' k1, ValsB.row_of_codes x.2 P hw.2 h2 hc2 i i' hp hp' k2]
+  | _, .bag _, _, _, _, _, _, hes, _, _, _, _, _, _, _ => by simp [ValsB.cols] at hes
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
     ValsB.row_of_codes_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' k k'
       trivial trivial) i i' hp hp' hk
@@ -1693,6 +1696,7 @@ theorem ValsB.codes_of_unowned : {A : Obj} → {n : USize} → (x : ValsB true A
     have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
       simp [seenKey, ascKeys_append]
     rw [hs, hs, ValsB.codes_of_unowned x.1 P hw.1 h1 hc1 i i' hp hp', ValsB.codes_of_unowned x.2 P hw.2 h2 hc2 i i' hp hp']
+  | .bag _, _, _, _, _, _, hes, _, _, _, _, _, _ => by simp [ValsB.cols] at hes
   | .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
     obtain ⟨-, fs, hfs, -⟩ := ValsB.cols_arr hw hes hc
     obtain rfl : es = [(.cells n c lo.enc hi.enc fs, .pos)] := by
@@ -1857,6 +1861,7 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
       simp [seenKey, ascKeys_append]
     rw [hs, hs, ValsB.codes_of_row x.1 P hw.1 h1 hc1 i i' hp hp' r1, ValsB.codes_of_row x.2 P hw.2 h2 hc2 i i' hp hp' r2]
+  | _, .bag _, _, _, _, _, _, hes, _, _, _, _, _, _, _ => by simp [ValsB.cols] at hes
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr =>
     ValsB.codes_of_row_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2 hfs hcs' k k'
       trivial trivial) i i' hp hp' hr

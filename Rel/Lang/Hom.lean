@@ -135,7 +135,7 @@ scoped infixr:35 " × " => prod
 scoped instance {α β : Type} : Singleton (α × β) (_root_.Rel α β) := ⟨lit⟩
 scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun p R => lit p ⊔ R⟩
 
-attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Obj.vec
+attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Obj.vec Obj.bag
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
 -- the divisions `/` and `\` of a `.rel` body
 attribute [rel law] Core.Rel.rdiv Core.Rel.ldiv

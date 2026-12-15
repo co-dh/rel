@@ -22,7 +22,7 @@ def Obj.ascBad : Obj → Option QAtomicType
   | .prod a b | .sum a b => a.ascBad <|> b.ascBad
   | .arr b => b.ascBad
   | .set b => b.ascBad
-  | .nonEmpty b | .vec _ b => b.ascBad
+  | .nonEmpty b | .vec _ b | .bag b => b.ascBad
   | .one => none
   | .fix _ => none
 

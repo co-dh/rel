@@ -554,7 +554,7 @@ theorem DepthCell.forest {S : Type} {ar : S → Nat} {l : List (Int × S)} (h : 
   rcases h.1 with rfl | ht
   · exact ⟨[], rfl, rfl⟩
   have e : ((l.map (·.2)).toArray.toList.drop 0).take l.length = l.map (·.2) := by
-    simp; exact List.take_of_length_le (by simp)
+    simp
   have hf := DepthForest.of_cell (by rw [e]; exact ht) h.2
   rwa [e, depthRows_eq ar _ _ l 0 fun k hk => by simp [hk]] at hf
 
@@ -601,7 +601,7 @@ theorem DepthCell.root {S : Type} (ar : S → Nat) (s : S) (ls : List (List (Int
     simpa [Function.comp_def] using ht
   · rw [hW0]
     have e : ((W.map (·.2)).toArray.toList.drop 0).take W.length = W.map (·.2) := by
-      simp; exact List.take_of_length_le (by simp)
+      simp
     refine depthBadAt_of_run ar _ _ 0 W.length 0 [] (st' ++ [c']) (fun i _ h2 h3 => ?_) ?_
     · have hi : i < W.length := by simpa using h3
       simpa [hi] using hWpos _ (List.getElem_mem hi)

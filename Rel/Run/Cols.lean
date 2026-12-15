@@ -355,7 +355,7 @@ noncomputable def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} →
   | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => cellsBoundsOk m lo hi P && (cellTreeBad F lo hi f P).isNone &&
       (cellDepthBad F lo hi d f P).isNone && Lang.PF.cellsOkOn f fun _ => true
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P | _, .bag _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
   -- the `arr` clause and each owned cell ascending (`ValsB.WFOn`)
   | _, .set b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
       (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise b.lt)
@@ -486,7 +486,8 @@ def ValsB.concat : {o : Bool} → {A : Obj} → {n₁ n₂ : USize} → (n : USi
   | _, .set b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
     catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
   | _, .nonEmpty b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
-  | _, .vec _ b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+  | _, .vec _ b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
+  | _, .bag b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
     catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
   | _, .sum a b, _, _, n, s₁, s₂ => sumCatOf n (fun x y => ValsB.concat (o := true) (A := a) n x y)
       (fun x y => ValsB.concat (o := true) (A := b) n x y) (ValsB.view s₁) (ValsB.view s₂)
