@@ -24,7 +24,8 @@ variable {A B C D : Obj}
 def g (Z : A ⟶ C) (sz : A.L ⟶ D) (opb : (C × D) × (C × D) ⟶ C × D) : A + ((C × A.L) × (C × A.L)) ⟶ C :=
   [Z, (((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁]
 
-/-- Freyd.Alg.RelSet.Bracket.gFn_inl (09-dynamic.typ:669): `inl g = Z`, the β-law of `[Z, _]`. -/
+/-- companion (9.5) `mct-cost` (p.123), Freyd.Alg.RelSet.Bracket.gFn_inl: the first step's reason "definition of `g`;
+    coproducts" at a tip, `inl g = Z`, the β-law of `[Z, _]`. -/
 theorem gFnInl (Z : A ⟶ C) (sz : A.L ⟶ D) (opb : (C × D) × (C × D) ⟶ C × D) : inl ≫ g Z sz opb = Z :=
   calc inl ≫ g Z sz opb = Z := by rel_step [g, inl, junc] (Core.Rel.inl_junc Z ((((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁))
 

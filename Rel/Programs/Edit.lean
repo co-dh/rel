@@ -1,90 +1,145 @@
-import Rel.Programs.Prelude
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
 
-/-! # String edit -/
+rel_module
 
-namespace Rel.Programs
+/-! # String edit (B&dM §9.2)
 
-open Rel.Programs.prelude in
-rel_program edit where
-    obj A = {a,b}                                 -- the alphabet
-    obj Op = A+(A+A)                              -- Op ::= cpy A ∣ del A ∣ ins A
-    obj N = 0…6                                   -- lengths, and the fold rounds
+The specification `Λ(edit°) est(R)` of a shortest edit sequence (companion `edit-defn`, p.115) and its tabulation
+(companion `edit-tabulation`, pp.119-121), on every pair of strings of length ≤ 1 over `{a,b}`. -/
 
-    cpy : A ⟶ A+(A+A) ≜ inl
-    del : A ⟶ A+(A+A) ≜ inl inr
-    ins : A ⟶ A+(A+A) ≜ inr inr
+namespace Rel.Programs.Edit
+open Rel Rel.Prog Rel.Prelude
 
-    /- The universe: the strings of length ≤ 1, and every edit sequence of length ≤ 2, which holds all the edit sequences
-       of a pair of them (each operation consumes a character of one string). -/
+/-- The alphabet {a,b}. -/
+abbrev A : Obj := Obj.long
+def A.U : A ⟶ A := range 0 1
+/-- `Op ::= cpy A ∣ del A ∣ ins A`. -/
+abbrev Op : Obj := A + (A + A)
+/-- Lengths, and the fold rounds. -/
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 6
 
-    r₂ : 1 ⟶ [N] ≜ Λ(⊤{(0,0)}) elems              -- the array 0, one fold round
-    r₄ : 1 ⟶ [N] ≜ Λ(⊤{(0,0),(1,1)}) elems        -- the array 0…1
-    Ss : [A] ⟶ [A] ≜ ran(r₂⦇nil, π₁ ∪ (⟨π₁,π₁⊤⟩snoc)⦈)    -- the strings
-    Es : [A+(A+A)] ⟶ [A+(A+A)] ≜ ran(r₄⦇nil, π₁ ∪ (⟨π₁,π₁⊤⟩snoc)⦈)   -- the edit sequences
-    D : [A]×[A] ⟶ [A]×[A] ≜ Ss×Ss                 -- the pairs of strings
+def cpy : A ⟶ Op := inl
+def del : A ⟶ Op := inl ≫ inr
+def ins : A ⟶ Op := inr ≫ inr
 
-    /- The specification (09:485, edit-defn). -/
+/- The universe: the strings of length ≤ 1, and every edit sequence of length ≤ 2, which holds all the edit sequences of
+   a pair of them (each operation consumes a character of one string). -/
 
-    base : 1 ⟶ [A]×[A] ≜ ⟨nil,nil⟩                -- ([],[])
-    step : ([A]×[A])×(A+(A+A)) ⟶ [A]×[A] ≜ ⟨⟨π₁π₁,π₂cpy°⟩snoc,⟨π₁π₂,π₂cpy°⟩snoc⟩ ∪ ⟨⟨π₁π₁,π₂del°⟩snoc,π₁π₂⟩ ∪ ⟨π₁π₁,⟨π₁π₂,π₂ins°⟩snoc⟩
-    edit : [A+(A+A)] ⟶ [A]×[A] ≜ Es⦇base, step⦈   -- edit ≜ ⦇base,step⦈, on the sequences Es
-    R : [B] ⟶ [C] ≜ length ≤(N,N) length°         -- R ≜ length ≤ length°, run on the pairs est compares
-    spec : [A]×[A] ⟶ [A+(A+A)] ≜ DΛ(edit°) elems est(R)  -- Λ(edit°) est(R): a shortest sequence of each pair
+/-- The array 0, one fold round. -/
+def r₂ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0)}) ≫ elems
+/-- The array 0…1. -/
+def r₄ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0),(1,1)}) ≫ elems
+/-- The strings. -/
+def Ss : A.L ⟶ A.L := ran (r₂ ≫ ⦇nil, π₁ ⊔ ⟨π₁, π₁ ≫ ⊤ ≫ A.U⟩ ≫ snoc⦈)
+/-- The edit sequences. -/
+def Es : Op.L ⟶ Op.L := ran (r₄ ≫ ⦇nil, π₁ ⊔ ⟨π₁, π₁ ≫ ⊤ ≫ A.U ≫ (cpy ⊔ del ⊔ ins)⟩ ≫ snoc⦈)
+/-- The pairs of strings. -/
+def D : A.L × A.L ⟶ A.L × A.L := Ss × Ss
 
-    /- The tabulation (09:596-610) read left to right: the book's columns hold the edits of the suffixes of `x` and
-       fold `y` from its end; here each column holds the edits of the prefixes of `x` (entry `i` for `x[:i]`), `y` is
-       folded from its start and every array is built by snoc, so `mle (x,y)` is `last (column x y)`. Each definition
-       names the book's, of which it is the mirror image. A `'` marks a name the book also uses for the specification.
+/-- `([], [])`. -/
+def base : Obj.one ⟶ A.L × A.L := ⟨nil, nil⟩
+/-- companion `edit-defn` (p.115): a copy extends both strings, a deletion the first, an insertion the second. -/
+def step : (A.L × A.L) × Op ⟶ A.L × A.L :=
+  ⟨⟨π₁ ≫ π₁, π₂ ≫ cpy°⟩ ≫ snoc, ⟨π₁ ≫ π₂, π₂ ≫ cpy°⟩ ≫ snoc⟩ ⊔ ⟨⟨π₁ ≫ π₁, π₂ ≫ del°⟩ ≫ snoc, π₁ ≫ π₂⟩ ⊔
+    ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂ ≫ ins°⟩ ≫ snoc⟩
+/-- companion `edit-defn` (p.115): `edit ≜ ⦇base, step⦈`, on the sequences `Es`. -/
+def edit : Op.L ⟶ A.L × A.L := Es ≫ ⦇base, step⦈
+/-- `R ≜ length ≤ length°`. -/
+def R {B C : Obj} : B.L ⟶ C.L := Row.length ≫ (leq N.U : N ⟶ N) ≫ Row.length°
+/-- companion `edit-defn` (p.115): `Λ(edit°) est(R)`, a shortest sequence of each pair. -/
+def spec : A.L × A.L ⟶ Op.L := D ≫ Λ edit° ≫ elems ≫ est R
 
-       `fstcol` is the first column, the edit sequences that delete a prefix of `x` (p.228 `fstcol = tails · list del`). -/
+/- The tabulation (companion `edit-tabulation`, pp.119-121) read left to right: the book's columns hold the edits of
+   the suffixes of `x` and fold `y` from its end; here each column holds the edits of the prefixes of `x` (entry `i`
+   for `x[:i]`), `y` is folded from its start and every array is built by snoc, so `mle (x,y)` is
+   `last (column x y)`. Each definition names the book's, of which it is the mirror image. A `'` marks a name the
+   book also uses for the specification. -/
 
-    fstcol(x : 1 ⟶ [A]) : 1 ⟶ [[A+(A+A)]] ≜ x L(del) ⦇nil τ elems,⟨π₁,⟨π₁ take({(∗,-1)}) at(0),π₂⟩snoc⟩snoc⦈   -- the prefixes of L(del) x
+/-- companion `edit-tabulation` (p.121): The first column, the edit sequences that delete a prefix of `x` (`fstcol = tails · list del`): the prefixes of
+    `L(del) x`. -/
+def fstcol (x : Obj.one ⟶ A.L) : Obj.one ⟶ Op.L.L := x ≫ L del ≫ ⦇nil ≫ τ ≫ elems, ⟨π₁, ⟨π₁ ≫ last, π₂⟩ ≫ snoc⟩ ≫ snoc⦈
+/-- companion `edit-tabulation` (p.121): The one-element array holding `u` then the insertion of `b` (`base(b,u) = [[ins(b)]⧺u]`). -/
+def base' (b : Obj.one ⟶ A) (u : Obj.one ⟶ Op.L) : Obj.one ⟶ Op.L.L := ⟨u, b ≫ ins⟩ ≫ snoc ≫ τ ≫ elems
+/-- companion `edit-tabulation` (p.121): The pairs `(p,q)` with `p` no longer than `q`, `bmin`'s `where` item (`#rel_compile` reads no object in a
+    Lean `where` item). -/
+def shorter {B : Obj} : B.L × B.L ⟶ B.L × B.L :=
+  dom (⟨π₁ ≫ Row.length, π₂ ≫ Row.length⟩ ≫ ((N.U × N.U) ⊓ (π₁ ≫ leq N.U ≫ π₂°) : N × N ⟶ N × N))
+/-- companion `edit-tabulation` (p.121): `bmin(R)(p,q)`: `p` when `p` is no longer than `q`, else `q` (`bmin r = cond r (outl, outr)`). -/
+def bmin {B : Obj} : B.L × B.L ⟶ B.L := shorter ≫ π₁ ⊔ (π₂ - shorter ≫ π₂)
+/-- companion `edit-tabulation` (p.121): The test "otherwise" of `step` (`a ≠ b`); the book has no name for it. -/
+def ne : A × A ⟶ A × A := (A.U × A.U) - dom (π₁ ⊓ π₂)
+/-- companion `edit-tabulation` (p.121): `step'(b)` takes `(ws,(a,(u,v)))`: `u` with `a` copied when `a = b`, else the shorter of the last entry of `ws`
+    then `del a`, and `v` then `ins b`. -/
+def step' (b : Obj.one ⟶ A) : Op.L.L × (A × (Op.L × Op.L)) ⟶ Op.L.L :=
+  dom ((π₂ ≫ π₁) ⊓ (⊤ ≫ b)) ≫ ⟨π₁, ⟨π₂ ≫ π₂ ≫ π₁, π₂ ≫ π₁ ≫ cpy⟩ ≫ snoc⟩ ≫ snoc ⊔
+    dom (⟨π₂ ≫ π₁, ⊤ ≫ b⟩ ≫ ne) ≫
+      ⟨π₁, ⟨⟨π₁ ≫ last, π₂ ≫ π₁ ≫ del⟩ ≫ snoc, ⟨π₂ ≫ π₂ ≫ π₂, ⊤ ≫ b ≫ ins⟩ ≫ snoc⟩ ≫ bmin⟩ ≫ snoc
+/-- companion `edit-tabulation` (p.121): Each character of `x` with the entries of `us` for the prefix before it and the prefix ending at it
+    (`xus = zip (x, zip (init us, tail us))`); `us` is never empty, so `init` is `snoc° ≫ π₁`. The book's `where`
+    item: `#rel_compile` reads no object in a Lean `where` item ("unknown object"). -/
+def xus (x : Obj.one ⟶ A.L) (us : Obj.one ⟶ Op.L.L) : Obj.one ⟶ (A × (Op.L × Op.L)).L :=
+  ⟨x, ⟨us ≫ snoc° ≫ π₁, us ≫ tail⟩ ≫ zip⟩ ≫ zip
+/-- companion `edit-tabulation` (p.121): The next column, a fold over `xus` from `base'(b, us at(0))` by `step'(b)`
+    (`nextcol x (b, us) = ([base (b, last us), step b]) xus`). -/
+def nextcol (x : Obj.one ⟶ A.L) (b : Obj.one ⟶ A) (us : Obj.one ⟶ Op.L.L) : Obj.one ⟶ Op.L.L :=
+  xus x us ≫ ⦇base' b (us ≫ «at» 0), step' b⦈
+/-- companion `edit-tabulation` (p.121): The fold over `y` from `fstcol(x)` by `nextcol x` (`column x = ([fstcol x, nextcol x])`): the step takes
+    `(us,b)` to `nextcol(x,b,us)`, applied to the families of `(x,(b,us))`. -/
+def column (x y : Obj.one ⟶ A.L) : Obj.one ⟶ Op.L.L :=
+  y ≫ ⦇fstcol x, ⟨⊤ ≫ x, ⟨π₂, π₁⟩⟩ ≫ nextcol⟪⟨⊤, π₁⟩, ⟨⊤, π₂ ≫ π₁⟩, ⟨⊤, π₂ ≫ π₂⟩⟫ ≫ π₂⦈
+/-- companion `edit-tabulation` (p.121): The last entry of the column, a minimal edit sequence (`mle (x,y) = outl (head (column x y))`). -/
+def mle : A.L × A.L ⟶ Op.L := column⟪⟨⊤, π₁⟩, ⟨⊤, π₂⟩⟫ ≫ π₂ ≫ last
+/-- `mle` on the pairs `D`, the run the tests read. -/
+def Dmle : A.L × A.L ⟶ Op.L := D ≫ mle
 
-    /- `base'(b,u)` is the one-element array holding `u` then the insertion of `b` (p.229, `base(b,u) = [[ins(b)]⧺u]`). -/
+/--
+warning: #rel_compile: no `Rel.Programs.Edit.cpy.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.del.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.ins.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.Ss.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.Es.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.D.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.base.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.step.den`: simp leaves the run term's side with [Rel.Obj.sum, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.edit.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.R.den`: its type is not the run term's
+---
+warning: #rel_compile: no `Rel.Programs.Edit.spec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.estDen]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.fstcol.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.base'.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.shorter.den`: simp leaves the run term's side with [Rel.Obj.arr, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.bmin.den`: simp leaves the run term's side with [Rel.Obj.arr, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.ne.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.step'.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.xus.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.nextcol.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.column.den`: simp leaves the run term's side with [List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.foldIDen, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn, Rel.Lang.flatDen]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.mle.den`: simp leaves the run term's side with [Rel.Lang.foldIDen, List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.flatDen, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Programs.Edit.Dmle.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.foldIDen, Rel.Lang.flatDen, Rel.Lang.atOn]
+-/
+#guard_msgs in
+#rel_compile prog
 
-    base'(b : 1 ⟶ A, u : 1 ⟶ [Op]) : 1 ⟶ [[A+(A+A)]] ≜ ⟨u,b ins⟩snoc τ elems
-
-    /- `bmin(R)(p,q)` is `p` when `p` is shorter than or equal to `q`, else `q`; `R` is `length ≤ length°` (p.267,
-       `bmin r = cond r (outl, outr)`). -/
-
-    bmin : [B]×[B] ⟶ [B] ≜ q π₁ ∪ (π₂ − (q π₂)) where q ≜ dom(⟨π₁length,π₂length⟩(𝟙(N×N) ∩ (π₁ ≤ π₂°)))   -- bmin(R)(p,q): p if p R q, else q
-
-    /- `ne` is the test "otherwise" of `step` (p.229, `a ≠ b`); the book has no name for it. -/
-
-    ne : A×A ⟶ A×A ≜ 𝟙 − dom(π₁ ∩ π₂)
-
-    /- `step'(b)` takes `(ws,(a,(u,v)))`: `u` with `a` copied when `a = b`, else the shorter of the last entry of `ws`
-       then `del a`, and `v` then `ins b` (p.229). Here `π₁` is `ws`, `π₂π₁` is `a`, `π₂π₂π₁` is `u`, `π₂π₂π₂` is `v`, `⊤b` is `b`. -/
-
-    step'(b : 1 ⟶ A) : [[Op]]×(A×([Op]×[Op])) ⟶ [[Op]] ≜ dom(π₂π₁ ∩ (⊤b))⟨π₁,⟨π₂π₂π₁,π₂π₁cpy⟩snoc⟩snoc ∪ (dom(⟨π₂π₁,⊤b⟩ne)⟨π₁,⟨⟨π₁ take({(∗,-1)}) at(0),π₂π₁del⟩snoc,⟨π₂π₂π₂,⊤b ins⟩snoc⟩bmin⟩snoc)
-
-
-    /- `nextcol(x,b,us)` is the next column, a fold over `xus` from `base'(b,us at(0))` by `step'(b)` (p.228,
-       `nextcol x (b, us) = ([base (b, last us), step b]) xus`); its seed depends on `(b,us)`, a family over the key of
-       the fold's own left (§e), so the fold is the left one. `xus` pairs each character of `x` with the entries of `us`
-       for the prefix before it and the prefix ending at it (p.229, `xus = zip (x, zip (init us, tail us))`). -/
-
-    nextcol(x : 1 ⟶ [A], b : 1 ⟶ A, us : 1 ⟶ [[Op]]) : 1 ⟶ [[Op]] ≜ xus⦇base'(b,us at(0)), step'(b)⦈ where xus ≜ ⟨x,⟨us drop({(∗,-1)}),us drop({(∗,1)})⟩zip⟩zip
-
-    /- `column(x,y)` is the fold over `y` from `fstcol(x)` by `nextcol x` (p.228, `column x = ([fstcol x, nextcol x])`):
-       the step takes `(us,b)` to `nextcol(x,b,us)`, applied to the closed families of `(x,(b,us))`. -/
-
-    column(x : 1 ⟶ [A], y : 1 ⟶ [A]) : 1 ⟶ [[Op]] ≜ y⦇fstcol(x), ⟨⊤x,⟨π₂,π₁⟩⟩(nextcol(⟨⊤,π₁⟩,⟨⊤,π₂π₁⟩,⟨⊤,π₂π₂⟩)π₂)⦈
-
-    /- `mle` is the last entry of the column, a minimal edit sequence (p.229, `mle (x,y) = outl (head (column x y))`). -/
-
-    mle : [A]×[A] ⟶ [Op] ≜ column(⟨⊤,π₁⟩,⟨⊤,π₂⟩)π₂ take({(∗,-1)}) at(0)
-
-    /- The tabulation gives a shortest edit sequence of every pair of `D`, of the specification's length. -/
-
-    test D mle ⊑ spec
-    test D mle length 𝟙(N) = (spec length 𝟙(N))
-
-    /- The specification's own values are not written out, being too many rows; `TestEdit.lean` checks the first print. -/
-
-    print spec length 𝟙(N)
-    print Ddom(⟨π₁length,π₂length⟩{((1,1),(1,1))})spec
-
-
-
-end Rel.Programs
+end Rel.Programs.Edit
