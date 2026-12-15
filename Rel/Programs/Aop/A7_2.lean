@@ -25,8 +25,9 @@ variable {B C : Obj}
 
 /-- companion §7.2.2 Theorem 7.1 (p.52), the first conjunct's left side: an extreme element is a member, carried
 through the list relator and postcomposed with `f`. -/
-theorem fmapEstCompLeFmapEpsComp (f : B.L ⟶ C) (Q : B ⟶ B) : L (est Q) ≫ f ≤ L ∋ ≫ f :=
-  calc L (est Q) ≫ f = L (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) ≫ f := by rel_step [est] rfl
-    _ ≤ L ∋ ≫ f := by rel_step [L] (Lang.listRelator.map_mono (inf_le_left (a := ∋) (b := ((Q ⊔ 𝟙) / ∋)°)))
+theorem fmapEstCompLeFmapEpsComp (f : B.L ⟶ C) (Q : B ⟶ B) : L (est Q) ≫ f ≤ L (elems ≫ ∋) ≫ f :=
+  calc L (est Q) ≫ f = L ((elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°) ≫ f := by rel_step [est] rfl
+    _ ≤ L (elems ≫ ∋) ≫ f := by
+        rel_step [L] (Lang.listRelator.map_mono (inf_le_left (a := elems ≫ ∋) (b := ((Q ⊔ 𝟙) / (elems ≫ ∋))°)))
 
 end Rel.Programs.Aop

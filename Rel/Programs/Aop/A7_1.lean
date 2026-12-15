@@ -47,39 +47,34 @@ theorem memLeftDivEq (Z : A ⟶ C) (h : dom (Λ Z°) = 𝟙) :
     _ = ((elems ≫ ∋)° \ (elems ≫ ∋)°) / Λ Z° := ldivRdiv (elems ≫ ∋)° (elems ≫ ∋)° (Λ Z°)
     _ = ((elems ≫ ∋)° \ (elems ≫ ∋)°) ≫ (Λ Z°)° := divMap h (lamSimple Z°)
 
-/-- AOP §7.1 `min R = ∈ ∩ (R / ∋)°` read through `elems`: `elems est(S) = ∈ ⊓ ∈° \ (S ⊔ 𝟙)°`, as `elems` is a map; the one
-    place that reads `est`'s body, so a change of `est` changes this proof only. -/
-theorem elemsEst (S : B ⟶ B) : elems ≫ est S = elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)° :=
-  calc (elems ≫ est S : B.P ⟶ B)
-      = elems ≫ (∋ ⊓ ((S ⊔ 𝟙) / ∋)°) := by rel_step [est] rfl
-    _ = elems ≫ ∋ ⊓ elems ≫ ((S ⊔ 𝟙) / ∋)° := by rel_step [] (simpleCompInf elemsSimple ∋ ((S ⊔ 𝟙) / ∋)°)
-    _ = elems ≫ ∋ ⊓ (((S ⊔ 𝟙) / ∋) ≫ elems°)° := by rel_step [] rfl
-    _ = elems ≫ ∋ ⊓ (((S ⊔ 𝟙) / ∋) / elems)° := by
-        rel_step [] (divMap (X := (S ⊔ 𝟙) / ∋) elemsEntire elemsSimple)
-    _ = elems ≫ ∋ ⊓ ((S ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [] (Core.Rel.rdiv_comp (S ⊔ 𝟙) elems ∋)
+/-- AOP §7.1 `min R = ∈ ∩ (R / ∋)°`, `∈` of a set being `elems ≫ ∋`: `est(S) = ∈ ⊓ ∈° \ (S ⊔ 𝟙)°`; the one place
+    that reads `est`'s body, so a change of `est` changes this proof only. -/
+theorem estLdiv (S : B ⟶ B) : est S = elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)° :=
+  calc (est S : B.P ⟶ B)
+      = elems ≫ ∋ ⊓ ((S ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [est] rfl
     _ = elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (S ⊔ 𝟙)° := by rel_step [] (recipRdiv (S ⊔ 𝟙) (elems ≫ ∋))
 
 /-- AOP §7.1 `min R ⊆ R / ∋` read through `elems`: a member below the least one is `R`-related or equal to it. -/
-theorem estLb (R : B ⟶ B) : (∋° ≫ elems°) ≫ elems ≫ est R ≤ (R ⊔ 𝟙)° :=
-  calc ((∋° ≫ elems°) ≫ elems ≫ est R : B ⟶ B)
-      = (∋° ≫ elems°) ≫ (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (R ⊔ 𝟙)°) := by rel_step [] (elemsEst R)
+theorem estLb (R : B ⟶ B) : (∋° ≫ elems°) ≫ est R ≤ (R ⊔ 𝟙)° :=
+  calc ((∋° ≫ elems°) ≫ est R : B ⟶ B)
+      = (∋° ≫ elems°) ≫ (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (R ⊔ 𝟙)°) := by rel_step [] (estLdiv R)
     _ ≤ (∋° ≫ elems°) ≫ ((∋° ≫ elems°) \ (R ⊔ 𝟙)°) := by rel_step [] (inf_le_right (a := elems ≫ ∋) (b := (∋° ≫ elems°) \ (R ⊔ 𝟙)°))
     _ ≤ (R ⊔ 𝟙)° := by rel_step [] (ldivCancel (∋° ≫ elems°) (R ⊔ 𝟙)°)
 
-/-- companion §7.1.5 (7.5) (p.50): the least member of `S`'s image, `elemsEst` through the map `Λ(S)`,
+/-- companion §7.1.5 (7.5) (p.50): the least member of `S`'s image, `estLdiv` through the map `Λ(S)`,
     which distributes over the meet and divides as its converse (`lamCompLb`). -/
-theorem lamCompEst (S : B ⟶ A) (Q : A ⟶ A) (h : dom (Λ S) = 𝟙) : Λ S ≫ elems ≫ est Q = S ⊓ S° \ (Q ⊔ 𝟙)° :=
-  calc (Λ S ≫ elems ≫ est Q : B ⟶ A)
-      = Λ S ≫ (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (Q ⊔ 𝟙)°) := by rel_step [] (elemsEst Q)
+theorem lamCompEst (S : B ⟶ A) (Q : A ⟶ A) (h : dom (Λ S) = 𝟙) : Λ S ≫ est Q = S ⊓ S° \ (Q ⊔ 𝟙)° :=
+  calc (Λ S ≫ est Q : B ⟶ A)
+      = Λ S ≫ (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (Q ⊔ 𝟙)°) := by rel_step [] (estLdiv Q)
     _ = Λ S ≫ elems ≫ ∋ ⊓ Λ S ≫ ((∋° ≫ elems°) \ (Q ⊔ 𝟙)°) := by
         rel_step [] (simpleCompInf (lamSimple S) (elems ≫ ∋) ((∋° ≫ elems°) \ (Q ⊔ 𝟙)°))
     _ = S ⊓ Λ S ≫ ((∋° ≫ elems°) \ (Q ⊔ 𝟙)°) := by rel_step [] (lamEps S h)
     _ = S ⊓ S° \ (Q ⊔ 𝟙)° := by rel_step [] (lamCompLb S (Q ⊔ 𝟙)° h)
 
 /-- companion 7.2.5e (p.61), its reason "est of a singleton is its element": for a simple `P`,
-`Λ(P) elems est(Q) = P`. -/
-theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ elems ≫ est Q = P :=
-  calc Λ P ≫ elems ≫ est Q = P ⊓ P° \ (Q ⊔ 𝟙)° := lamCompEst P Q (lamSimpleEntire hs)
+`Λ(P) est(Q) = P`. -/
+theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ est Q = P :=
+  calc Λ P ≫ est Q = P ⊓ P° \ (Q ⊔ 𝟙)° := lamCompEst P Q (lamSimpleEntire hs)
     _ = P ⊓ P° \ (Q° ⊔ 𝟙) := by rel_step [] (Core.Rel.recip_union Q 𝟙)
     _ = P := by rel_step [] (inf_of_le_left (GaloisConnection.le_u (Core.Rel.galois_ldiv P°) (le_trans hs (le_sup_right (a := Q°)))))
 
@@ -87,21 +82,21 @@ theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ 
 `S`-image of each member's greatest `P`-value is the greatest `(S P)`-value; companion (7.2.5b) p. 59 uses it at
 `S = suffix`, `P = prefix sum`. -/
 theorem estUnion (S : C ⟶ B) (P : B ⟶ A) (Q : A ⟶ A) (hS : dom (Λ S) = 𝟙) (hP : dom (Λ P) = 𝟙)
-    (hSX : dom (Λ (S ≫ Λ P ≫ elems ≫ est Q)) = 𝟙) (hSP : dom (Λ (S ≫ P)) = 𝟙)
+    (hSX : dom (Λ (S ≫ Λ P ≫ est Q)) = 𝟙) (hSP : dom (Λ (S ≫ P)) = 𝟙)
     (htr : (Q ⊔ 𝟙) ≫ (Q ⊔ 𝟙) ≤ Q ⊔ 𝟙) (hX : dom (P ⊓ P° \ (Q ⊔ 𝟙)°) = 𝟙) :
-    Λ S ≫ E (Λ P ≫ elems ≫ est Q) ≫ elems ≫ est Q = Λ (S ≫ P) ≫ elems ≫ est Q :=
-  calc Λ S ≫ E (Λ P ≫ elems ≫ est Q) ≫ elems ≫ est Q
-        = Λ (S ≫ Λ P ≫ elems ≫ est Q) ≫ elems ≫ est Q := by rel_step [] (absorption S (Λ P ≫ elems ≫ est Q) hS)
-    _ = (S ≫ Λ P ≫ elems ≫ est Q) ⊓ (S ≫ Λ P ≫ elems ≫ est Q)° \ (Q ⊔ 𝟙)° := by
+    Λ S ≫ E (Λ P ≫ est Q) ≫ est Q = Λ (S ≫ P) ≫ est Q :=
+  calc Λ S ≫ E (Λ P ≫ est Q) ≫ est Q
+        = Λ (S ≫ Λ P ≫ est Q) ≫ est Q := by rel_step [] (absorption S (Λ P ≫ est Q) hS)
+    _ = (S ≫ Λ P ≫ est Q) ⊓ (S ≫ Λ P ≫ est Q)° \ (Q ⊔ 𝟙)° := by
         rel_step [] (lamCompEst _ Q hSX)
     _ = (S ≫ (P ⊓ P° \ (Q ⊔ 𝟙)°)) ⊓ (S ≫ (P ⊓ P° \ (Q ⊔ 𝟙)°))° \ (Q ⊔ 𝟙)° := by
         rel_step [] (lamCompEst P Q hP)
     _ = (S ≫ P) ⊓ (S ≫ P)° \ (Q ⊔ 𝟙)° := by rel_step [] (estComp S P (Q ⊔ 𝟙) htr hX)
-    _ = Λ (S ≫ P) ≫ elems ≫ est Q := by rel_step [] (lamCompEst (S ≫ P) Q hSP)
+    _ = Λ (S ≫ P) ≫ est Q := by rel_step [] (lamCompEst (S ≫ P) Q hSP)
 
-/-- companion §7.1.5 (7.5) (p.50) at `S = 𝟙`: `τ elems est(Q) = 𝟙 ∩ (Q ∪ 𝟙)°`. -/
-theorem singletonMapCompEst (Q : A ⟶ A) : τ ≫ elems ≫ est Q = 𝟙 ⊓ (Q ⊔ 𝟙)° :=
-  calc τ ≫ elems ≫ est Q = Λ 𝟙 ≫ elems ≫ est Q := by rel_step [τ] rfl
+/-- companion §7.1.5 (7.5) (p.50) at `S = 𝟙`: `τ est(Q) = 𝟙 ∩ (Q ∪ 𝟙)°`. -/
+theorem singletonMapCompEst (Q : A ⟶ A) : τ ≫ est Q = 𝟙 ⊓ (Q ⊔ 𝟙)° :=
+  calc τ ≫ est Q = Λ 𝟙 ≫ est Q := by rel_step [τ] rfl
     _ = 𝟙 ⊓ 𝟙° \ (Q ⊔ 𝟙)° := by rel_step [] (lamCompEst 𝟙 Q (lamSimpleEntire (le_of_eq (by rel_step [] rfl))))
     _ = 𝟙 ⊓ (Q ⊔ 𝟙)° := by rel_step [] (ldivId (Q ⊔ 𝟙)°)
 

@@ -62,8 +62,9 @@ def cor (S : A ⟶ B) : A × B ⟶ A × B := dom (π₁ ≫ S ⊓ π₂)
 def In (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
 /-- R∗, the reflexive transitive closure: the row `star`, which a family lifts as a row (`Prim.keyLift`) -/
 def star (R : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
-/-- the Q-extreme: an element with no partner outside Q ∪ 𝟙; AOP §7.1 min (Q ∪ 𝟙) = ∋ ∩ ((Q ∪ 𝟙) / ∋)° -/
-def est (Q : B ⟶ B) : B.L ⟶ B := ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°
+/-- the Q-extreme of a set: a member with no partner outside Q ∪ 𝟙; AOP §7.1 p.166 (companion `07-optimisation.typ`)
+    min (Q ∪ 𝟙) = ∈ ∩ ((Q ∪ 𝟙) / ∋)°, `∈` of a set being `elems ≫ ∋`; it runs as `estSet`, a list one as `estList` -/
+def est (Q : B ⟶ B) : B.P ⟶ B := (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°
 /-- the order `<` reads at a pair (`Elab.cmpTest`): the lexicographic one, Mathlib's `Prod.Lex` (`Prod.lex_def`),
     `(a, b) < (c, d)` when `a < c`, or `a = c` and `b < d`; above `asc`, whose order at a pair it is -/
 def lt : (B × C) × (B × C) ⟶ (B × C) × (B × C) :=
@@ -114,6 +115,29 @@ def take : Obj.nat × A.L ⟶ A.L :=
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
 def setify : A.L ⟶ A.P := Λ ∋
+
+/-- `est` on a set is the list row `est` on its array: a set is stored as its ascending array, so `elems` is free;
+    `Expand.useDef` runs the word so -/
+theorem estSet (Q : B ⟶ B) : est Q = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ π₂)) :=
+  calc est Q = (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [est] rfl
+    _ = (elems ≫ ∋) ⊓ (((Q ⊔ 𝟙) / ∋) / elems)° := by rel_step [] (Core.Rel.rdiv_comp (Q ⊔ 𝟙) elems ∋)
+    _ = elems ≫ ∋ ⊓ elems ≫ ((Q ⊔ 𝟙) / ∋)° :=
+      by rel_step [] (divMap (X := (Q ⊔ 𝟙) / ∋) (elemsEntire (A := B)) elemsSimple)
+    _ = elems ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by rel_step [] (simpleCompInf elemsSimple ∋ ((Q ⊔ 𝟙) / ∋)°)
+    _ = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ π₂)) := by rel_step [] (Row.est_cor Q)
+
+/-- `est` of a list's set runs the list row `est` on the list itself, never a sorting `setify`: `Λ ∋ ≫ elems ≫ ∋ = ∋` -/
+@[rel_fuse] theorem estList (Q : B ⟶ B) : setify ≫ est Q = Row.est (dom (π₁ ≫ Q ⊓ π₂)) :=
+  calc setify ≫ est Q = Λ ∋ ≫ ((elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°) := by rel_step [setify, est] rfl
+    _ = Λ ∋ ≫ elems ≫ ∋ ⊓ Λ ∋ ≫ ((Q ⊔ 𝟙) / (elems ≫ ∋))° :=
+      by rel_step [] (simpleCompInf (lamSimple ∋) (elems ≫ ∋) ((Q ⊔ 𝟙) / (elems ≫ ∋))°)
+    _ = ∋ ⊓ Λ ∋ ≫ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [] (lamEps (B := B) ∋ lamListMemDom)
+    _ = ∋ ⊓ (((Q ⊔ 𝟙) / (elems ≫ ∋)) / Λ ∋)° :=
+      by rel_step [] (divMap (X := (Q ⊔ 𝟙) / (elems ≫ ∋)) lamListMemDom (lamSimple ∋))
+    _ = ∋ ⊓ ((Q ⊔ 𝟙) / (Λ ∋ ≫ elems ≫ ∋))° := by rel_step [] (Core.Rel.rdiv_comp (Q ⊔ 𝟙) (Λ ∋) (elems ≫ ∋))
+    _ = ∋ ⊓ ((Q ⊔ 𝟙) / ∋)° := by rel_step [] (lamEps (B := B) ∋ lamListMemDom)
+    _ = Row.est (dom (π₁ ≫ Q ⊓ π₂)) := by rel_step [] (Row.est_cor Q)
+
 /-- the union of two sets (sorted, no repeats): their join as a set -/
 def cup : A.P × A.P ⟶ A.P := (elems × elems) ≫ cat ≫ setify
 /-- PPX ⟶ PX -/
@@ -209,7 +233,7 @@ warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's si
 ---
 warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's side with [Rel.Lang.foldIDen]
 ---
-warning: #rel_compile: no `Rel.Prelude.est.den`: simp leaves the run term's side with [Relation.Comp, Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, Rel.Obj.arr, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Prelude.est.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, Rel.Obj.set, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Prelude.lt.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true]
 ---
