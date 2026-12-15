@@ -98,23 +98,40 @@ instance instKleeneAlgebra : KleeneAlgebra (Rel α α) where
 /-- The defining equation of `R∗`, so that a `simp` set reads `R∗` as the least fixed point it is. -/
 theorem kstar_def (R : Rel α α) : R∗ = mu fun X => 𝟙 α ⊔ R ≫ X := rfl
 
+/-- `R S ≤ S` gives `R∗ S ≤ S` at any `S : Rel α β`, the mirror of `compKstarLe`: `S/S` is an endo-relation above `𝟙`
+    closed under `R`, so Mathlib's `kstar_le_of_mul_le_right` puts `R∗` below it. -/
+theorem kstarCompLe {R : Rel α α} {S : Rel α β} (h : R ≫ S ≤ S) : R∗ ≫ S ≤ S :=
+  have h1 : (1 : Rel α α) ≤ rdiv S S := (galois_rdiv S).le_u Relation.eq_comp.le
+  have hR : R * rdiv S S ≤ rdiv S S := (galois_rdiv S).le_u <|
+    calc (R ≫ rdiv S S) ≫ S
+      _ = R ≫ rdiv S S ≫ S := Relation.comp_assoc
+      -- (S/S) S ⊑ S
+      _ ≤ R ≫ S := comp_mono le_rfl ((galois_rdiv S).l_u_le S)
+      _ ≤ S := h
+  calc R∗ ≫ S
+    -- 𝟙 ⊑ S/S, R (S/S) ⊑ S/S ⟹ R∗ ⊑ S/S
+    _ ≤ rdiv S S ≫ S := comp_mono (kstar_le_of_mul_le_right h1 hR) le_rfl
+    -- (S/S) S ⊑ S
+    _ ≤ S := (galois_rdiv S).l_u_le S
+
 /-- `starLinear`: `μX : S ∪ R X = R∗ S`, so a linear recursion runs as the row `star` (`Tab.star`, semi-naive) on
     `S`. -/
-theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ≫ X) = R∗ ≫ S := by
-  show _ = mu (fun X => 𝟙 α ⊔ R ≫ X) ≫ S
-  apply _root_.le_antisymm
-  · -- `R∗ S` is a prefixed point of `S ∪ R X`
-    refine mu_le (fun a c h => ?_)
-    rcases h with h | ⟨b, hR, d, hs, hS⟩
-    · exact ⟨a, fun Y hY => hY a a (Or.inl rfl), h⟩
-    · exact ⟨d, fun Y hY => hY a d (Or.inr ⟨b, hR, hs Y hY⟩), hS⟩
-  · -- `R∗` is below the pairs `(a,b)` with `S b c ⟹ M a c`, `M` the left side: a prefixed point of `𝟙 ∪ R X`
-    refine fun a c h => ?_
-    obtain ⟨b, hs, hS⟩ := h
-    refine hs (fun a b => ∀ c, S b c → mu (fun X => S ⊔ R ≫ X) a c) (fun a b h c hc Z hZ => ?_) c hS
-    rcases h with rfl | ⟨d, hR, hd⟩
-    · exact hZ a c (Or.inl hc)
-    · exact hZ a c (Or.inr ⟨d, hR, hd c hc Z hZ⟩)
+theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ≫ X) = R∗ ≫ S :=
+  have hp : S ⊔ R ≫ (mu fun X => S ⊔ R ≫ X) ≤ mu fun X => S ⊔ R ≫ X :=
+    mu_prefixed fun _ _ h => sup_le_sup le_rfl (comp_mono le_rfl h)
+  le_antisymm
+    (mu_le <| sup_le
+      -- S = 𝟙 S ⊑ R∗ S
+      (calc S = 𝟙 α ≫ S := Relation.eq_comp.symm
+        _ ≤ R∗ ≫ S := comp_mono one_le_kstar le_rfl)
+      -- R R∗ S ⊑ R∗ S
+      (calc R ≫ R∗ ≫ S = (R ≫ R∗) ≫ S := Relation.comp_assoc.symm
+        _ ≤ R∗ ≫ S := comp_mono mul_kstar_le_kstar le_rfl))
+    (calc R∗ ≫ S
+      -- S ⊑ μ
+      _ ≤ R∗ ≫ mu (fun X => S ⊔ R ≫ X) := comp_mono le_rfl (le_sup_left.trans hp)
+      -- R μ ⊑ μ ⟹ R∗ μ ⊑ μ
+      _ ≤ mu fun X => S ⊔ R ≫ X := kstarCompLe (le_sup_right.trans hp))
 
 /-- companion 6.7f `closure-rolling` (Ex 6.35, p.159), Freyd.Alg.mu_rolling: `(μX : φ(ψ X)) = φ(μY : ψ(φ Y))`,
     Knaster–Tarski's rolling rule (Mathlib's `OrderHom.map_lfp_comp`) read through `mu = lfp`. -/
@@ -162,6 +179,38 @@ theorem compKstarEqMu (R : Rel α α) (S : Rel β α) : S ≫ R∗ = mu fun X =>
       -- S R∗ R ⊑ S R∗
       (calc (S ≫ R∗) ≫ R = S ≫ R∗ ≫ R := Relation.comp_assoc
         _ ≤ S ≫ R∗ := comp_mono le_rfl kstar_mul_le_kstar))
+
+/-- companion (6.9) `θ` (p.160), Freyd.Alg.theta: `θ(P,Q) = P ∪ (μX : Q ∪ (X T − P))`, mirrored; `P` is found,
+    `Q` still to explore. -/
+def theta (T : Rel α α) (P Q : Rel β α) : Rel β α := P ⊔ mu fun X => Q ⊔ sdiff (X ≫ T) P
+
+/-- companion (6.9) `closure-theta-zero-left` (p.160), Freyd.Alg.theta_zero_left: `θ(𝟘,S) = S T∗`. -/
+theorem theta_zero_left (T : Rel α α) (S : Rel β α) : theta T ⊥ S = S ≫ T∗ :=
+  calc theta T ⊥ S
+    -- 𝟘 ∪ R = R
+    _ = mu (fun X => S ⊔ sdiff (X ≫ T) ⊥) := bot_sup_eq _
+    -- R − 𝟘 = R
+    _ = mu (fun X => S ⊔ X ≫ T) := congrArg mu (funext fun X => congrArg (S ⊔ ·) (sdiff_bot (a := X ≫ T)))
+    -- (6.7.1c) S T∗ = (μX : S ∪ X T)
+    _ = S ≫ T∗ := (compKstarEqMu T S).symm
+
+/-- companion (6.7h) `closure-theta-zero-right` (p.160), Freyd.Alg.theta_zero_right: `θ(P,𝟘) = P`; `𝟘` is a prefixed
+    point of the body. -/
+theorem theta_zero_right (T : Rel α α) (P : Rel β α) : theta T P ⊥ = P :=
+  le_antisymm
+    (calc theta T P ⊥
+      -- 𝟘 ∪ (𝟘 T − P) = 𝟘, so μ ⊑ 𝟘
+      _ ≤ P ⊔ ⊥ := sup_le_sup le_rfl (mu_le <|
+          calc ⊥ ⊔ sdiff ((⊥ : Rel β α) ≫ T) P
+            -- 𝟘 T = 𝟘: `(· T)` is a left adjoint
+            _ = ⊥ ⊔ sdiff ⊥ P := congrArg (fun Y => ⊥ ⊔ sdiff Y P) (galois_rdiv T).l_bot
+            -- 𝟘 − P = 𝟘
+            _ = ⊥ ⊔ ⊥ := congrArg (⊥ ⊔ ·) (bot_sdiff (a := P))
+            -- 𝟘 ∪ 𝟘 = 𝟘
+            _ ≤ ⊥ := (bot_sup_eq _).le)
+      -- R ∪ 𝟘 = R
+      _ = P := sup_bot_eq _)
+    le_sup_left
 
 /-! ### Keying (§e): a family `F : ι → Rel α β` run once as one relation on (key, source) -/
 

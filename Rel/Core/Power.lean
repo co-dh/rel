@@ -58,4 +58,25 @@ def Relator.power : Relator (O := Type) :=
 def Membership.power : Membership Relator.power := Membership.powerOf
 
 
+
+namespace Rel
+open Rel.Core.Rel
+open scoped Computability
+
+/-- companion `closure-tails` (p.158), freyd `Λ_star`: `Λ(R∗) = ⟨Λ𝟙, Λ(R R∗)⟩ ∪`, the unfolding (6.7) under `Λ`.
+    `PowerAllegory` carries no star, so the law is stated at `RelObj`, where `R∗` is Mathlib's `kstar`. -/
+theorem lam_kstar {α : Type} (R : _root_.Rel α α) :
+    (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of α) (R∗ : _root_.Rel α α) : _root_.Rel α (Set α)) =
+      rpair (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of α) (𝟙 α))
+        (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of α) (R ≫ R∗ : _root_.Rel α α)) ≫
+          graph (fun p : Set α × Set α => p.1 ∪ p.2) :=
+  calc (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of α) (R∗ : _root_.Rel α α) : _root_.Rel α (Set α))
+    -- (6.7) R∗ = 𝟙 ∪ R R∗
+    _ = PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of α) (𝟙 α ⊔ R ≫ R∗ : _root_.Rel α α) :=
+        congrArg _ one_add_mul_kstar.symm
+    -- (8.3.2c) Λ(P ∪ Q) = ⟨ΛP, ΛQ⟩ ∪
+    _ = _ := lam_sup _ _
+
+end Rel
+
 end Rel.Core

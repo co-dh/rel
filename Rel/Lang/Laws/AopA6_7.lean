@@ -6,48 +6,13 @@ import Rel.Lang.Laws.Prog
 /-! # Closure rows of freyd §6.7 (`AOP/A6_7.lean`) on plain relations: `θ` and `Λ(R∗)`
 
 `R∗` is Mathlib's `kstar` (`Rel.Core.Rel.kstar_def`); its laws (6.7a–d) are Mathlib's, cited in
-`Rel/Programs/Aop/A6_7.lean`. `θ(P,Q) = P ∪ (μX : Q ∪ (X T − P))` (B&dM (6.9)) is stated on `_root_.Rel`, since `−` is
-not in the `rel_module` vocabulary, and `Λ(R∗)` carries a domain premise because `Λ` is partial. -/
+`Rel/Programs/Aop/A6_7.lean`; `θ` (B&dM (6.9)) and its laws are `Rel.Core.Rel.theta` in `Rel/Core/Fix.lean`. `Λ(R∗)`
+carries a domain premise because `Λ` is partial; the total law on sets is `Rel.Core.Rel.lam_kstar`. -/
 
 namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel Computability
 open Rel.Core.Rel hiding inl inr junc
-
-section Core
-variable {α β : Type}
-
-/-- companion (6.9) `closure-theta-zero-left` (p.160), Freyd.Alg.theta_zero_left: `θ(𝟘,S) = S T∗`. -/
-theorem theta_zero_left (T : _root_.Rel α α) (S : _root_.Rel β α) :
-    ⊥ ⊔ mu (fun X => S ⊔ sdiff (X ≫ T) ⊥) = S ≫ T∗ :=
-  calc ⊥ ⊔ mu (fun X => S ⊔ sdiff (X ≫ T) ⊥)
-    -- 𝟘 ∪ R = R
-    _ = mu (fun X => S ⊔ sdiff (X ≫ T) ⊥) := bot_sup_eq _
-    -- R − 𝟘 = R
-    _ = mu (fun X => S ⊔ X ≫ T) := by simp only [sdiff_bot]
-    -- (6.7.1c) S T∗ = (μX : S ∪ X T)
-    _ = S ≫ T∗ := (Core.Rel.compKstarEqMu T S).symm
-
-/-- companion (6.7h) `closure-theta-zero-right` (p.160), Freyd.Alg.theta_zero_right: `θ(P,𝟘) = P`; `𝟘` is a prefixed
-    point of the body. -/
-theorem theta_zero_right (T : _root_.Rel α α) (P : _root_.Rel β α) :
-    P ⊔ mu (fun X => ⊥ ⊔ sdiff (X ≫ T) P) = P :=
-  le_antisymm
-    (calc P ⊔ mu (fun X => ⊥ ⊔ sdiff (X ≫ T) P)
-      -- 𝟘 ∪ (𝟘 T − P) = 𝟘, so μ ⊑ 𝟘
-      _ ≤ P ⊔ ⊥ := sup_le_sup le_rfl (mu_le <|
-          calc ⊥ ⊔ sdiff ((⊥ : _root_.Rel β α) ≫ T) P
-            -- 𝟘 T = 𝟘
-            _ = ⊥ ⊔ sdiff ⊥ P := by rw [zero_comp]
-            -- 𝟘 − P = 𝟘
-            _ = ⊥ ⊔ ⊥ := by rw [bot_sdiff]
-            -- 𝟘 ∪ 𝟘 = 𝟘
-            _ ≤ ⊥ := (bot_sup_eq _).le)
-      -- R ∪ 𝟘 = R
-      _ = P := sup_bot_eq _)
-    le_sup_left
-
-end Core
 
 open Rel.Programs Rel.Programs.prelude in
 /-- companion `closure-tails` (p.158), freyd `Λ_star` (06-recursive.typ:540): `Λ(R∗) = ⟨Λ𝟙, Λ(R R∗)⟩ ∪`. `Λ` is
