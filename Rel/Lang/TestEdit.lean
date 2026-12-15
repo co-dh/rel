@@ -1,12 +1,12 @@
 import Rel.Programs.Edit
 
 /-! The Rel language on B&dM's string edit (§9.2), the program `Programs.edit`: the specification
-    `Λ(edit°) est(R)` on every pair of strings of length ≤ 1 over `{a,b}`, its least lengths against the
-    edit-distance recursion on `List` below. -/
+    `Λ(edit°) est(R)` on every pair of strings of length ≤ 1 over `{a,b}`, and the tabulation `mle`, their lengths
+    against the edit-distance recursion on `List` below. -/
 
 namespace Rel.Lang.TestEdit
 
-open Tab Rel.Lang
+open Rel.Programs.Edit
 
 /-- The least length of an edit sequence of `(xs, ys)`, each of `cpy`, `del`, `ins` costing one: every
     operation that applies at the heads, the cheapest rest taken. A copy is one choice among three, not
@@ -18,30 +18,27 @@ def cost : List Char → List Char → Nat
     let d := 1 + min (cost xs (b :: ys)) (cost (a :: xs) ys)
     if a = b then min d (1 + cost xs ys) else d
 
-/-- The strings of length ≤ 1 over `{a,b}`. -/
-def strs : List (List Char) := [[]] ++ [['a'], ['b']]
+/-- A string of `A` (`a = 0`, `b = 1`) as characters. -/
+def chars (s : List A.El) : List Char := s.map fun c => if c == 0 then 'a' else 'b'
 
-def word (s : List Char) : String := arrText false (s.map toString)
+/-- The pairs `D` holds, the strings of length ≤ 1 over `{a,b}`. -/
+def pairs : List (List A.El × List A.El) :=
+  let s : List (List A.El) := [[], [0], [1]]
+  s.flatMap fun x => s.map (x, ·)
 
-/-- `spec length 𝟙(N)` as the printer writes it, its rows in the printer's order: by element (`cmpEl`),
-    an array lexicographically with a prefix first, which on strings is the order of `String`. -/
-def expected (term : String) : String :=
-  let key (p : List Char × List Char) := (String.ofList p.1, String.ofList p.2)
-  let ps := (strs.flatMap fun x => strs.map (x, ·)).mergeSort fun p q =>
-    (key p).1 < (key q).1 || ((key p).1 == (key q).1 && (key p).2 ≤ (key q).2)
-  s!"{term} = \{" ++ ", ".intercalate (ps.map fun (x, y) => s!"(({word x}, {word y}), {cost x y})") ++ "}"
+-- `mle` on `D`: one sequence per pair, of the recursion's length
+#guard match prog.Dmle with
+  | .ok t => pairs.all (fun p => (t.toList.filter (·.1 == p)).length == 1) &&
+      t.toList.all fun ((x, y), e) => e.length == cost (chars x) (chars y)
+  | .error _ => false
+-- the program's `test D mle ⊑ spec` and `test D mle length 𝟙(N) = (spec length 𝟙(N))`, and its `print spec length 𝟙(N)`:
+-- every pair has shortest sequences, each of the recursion's length, and `mle`'s is one of them
+#guard match prog.Dmle, prog.spec with
+  | .ok m, .ok s => pairs.all (fun p => s.toList.any (·.1 == p)) &&
+      s.toList.all (fun ((x, y), e) => e.length == cost (chars x) (chars y)) && m.toList.all s.toList.contains
+  | _, _ => false
 
--- `mle`'s lengths, printed after the program
-open Rel.Programs.prelude Programs.edit in
-rel_program mleLength where
-    print D mle length 𝟙(N)
-
-
-#guard Programs.edit.prints.head? == some (expected "spec length 𝟙(N)")
--- the second `print`, the shortest sequences of the pairs of one-letter strings, is for reading only
-#guard Programs.edit.prints.length == 2
--- the tabulation: the program's `check D mle ⊑ spec` and `check D mle length 𝟙(N) = (spec length 𝟙(N))` hold (`ok`),
--- and `mle`'s lengths printed here are the edit-distance recursion's, on the same 9 pairs
-#guard mleLength.prints == [expected "D mle length 𝟙(N)"]
+-- the program's second `print`: the shortest sequences of the pairs of one-letter strings
+#eval (prog.spec.map fun t => t.toList.filter fun ((x, y), _) => x.length == 1 && y.length == 1).toOption
 
 end Rel.Lang.TestEdit
