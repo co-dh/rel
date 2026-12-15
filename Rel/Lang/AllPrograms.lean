@@ -61,7 +61,6 @@ import Rel.Lang.TestPivotDiskImport
 import Rel.Lang.TestPositions
 import Rel.Lang.TestSchema
 import Rel.Lang.TestSchemaDisk
-import Rel.Lang.TestSelsort
 import Rel.Lang.TestSum
 import Rel.Lang.TestSums
 import Rel.Lang.TestLiftDiv
