@@ -2332,15 +2332,15 @@ theorem setify_den {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.set B)}
     T.Holds xs s ↔ (∃ i, X.row i = xs) ∧
       Relation.Comp (Lang.lamDen (fun xs b => b ∈ xs : _root_.Rel (Obj.El (.arr B)) (Obj.El B))) (flip Lang.elemsDen) xs s := by
   obtain ⟨G, u, k, m, lo, hi, f, -, -, rfl, hl, hasc⟩ := setify_parts h hw
-  have hr : ∀ i, (Obj.setRd B (sliceRows lo hi i (ValsB.row f))).1 = sliceRows lo hi i (ValsB.row f) := fun i => by
-    unfold Obj.setRd; rw [dif_pos (hasc i)]; rfl
+  have hr : ∀ i, Obj.elems (Obj.setRd B (sliceRows lo hi i (ValsB.row f))) = sliceRows lo hi i (ValsB.row f) :=
+    fun i => by rw [Obj.setRd_of_pairwise (hasc i), Obj.elems_setOf]
   constructor
   · rintro ⟨i, rfl, rfl⟩
     obtain ⟨hX, hL⟩ := (hl _ _).1 ⟨i, rfl, rfl⟩
     exact ⟨hX, _, hL, (hr i).symm⟩
   · rintro ⟨hX, l, hL, e⟩
     obtain ⟨i, e1, e2⟩ := (hl xs l).2 ⟨hX, hL⟩
-    exact ⟨i, e1, Subtype.ext ((hr i).trans (e2.trans e))⟩
+    exact ⟨i, e1, Obj.elems_inj ((hr i).trans (e2.trans e))⟩
 
 /-- **`elems X` keeps `Tab.WF`**: the `.arr` clause of `WFOn` is the first four conjuncts of the `.set` one. -/
 theorem elems_wf {n : USize} {X : Vals (.set B) n} {t : Tab (.set B) (.arr B)} (h : Tab.elems X = .ok t)
@@ -2352,11 +2352,11 @@ theorem elems_wf {n : USize} {X : Vals (.set B) n} {t : Tab (.set B) (.arr B)} (
 /-- **`elems X` denotes `elemsDen` on `X`** (`rowDens`): on a `Vals.WF` set column a row's set is `Obj.setOf` of its
 slice (the ascending clause of `WFOn`), whose list is the slice the `.arr` reading gives (`row_set`). -/
 theorem elems_holds {n : USize} {X : Vals (.set B) n} {T : Tab (.set B) (.arr B)} (h : Tab.elems X = .ok T)
-    (hX : Vals.WF X) (s : (Obj.set B).El) (l : List B.El) : T.Holds s l ↔ (∃ i, X.row i = s) ∧ l = s.1 := by
+    (hX : Vals.WF X) (s : (Obj.set B).El) (l : List B.El) : T.Holds s l ↔ (∃ i, X.row i = s) ∧ l = Obj.elems s := by
   obtain ⟨m, lo, hi, f⟩ := X
   cases h
-  have hr : ∀ i, (Obj.setRd B (sliceRows lo hi i (ValsB.row f))).1 = sliceRows lo hi i (ValsB.row f) := fun i => by
-    unfold Obj.setRd; rw [dif_pos (hX.2.2.2.2 i trivial)]; rfl
+  have hr : ∀ i, Obj.elems (Obj.setRd B (sliceRows lo hi i (ValsB.row f))) = sliceRows lo hi i (ValsB.row f) :=
+    fun i => by rw [Obj.setRd_of_pairwise (hX.2.2.2.2 i trivial), Obj.elems_setOf]
   simp only [Tab.Holds, ValsB.row]
   constructor
   · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, (hr i).symm⟩

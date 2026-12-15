@@ -94,7 +94,7 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
 @[rel law] theorem elemsEntire : dom (elems : A.P ⟶ A.L) = 𝟙 := by
   refine Core.Rel.ext fun s t => Iff.intro (fun h => h.1) fun e => ?_
   subst e
-  exact ⟨rfl, s.1, rfl, rfl⟩
+  exact ⟨rfl, Obj.elems s, rfl, rfl⟩
 
 @[rel law] theorem elemsSimple : (elems : A.P ⟶ A.L)° ≫ elems ≤ 𝟙 := by
   rintro l l' ⟨s, h1, h2⟩
@@ -182,14 +182,14 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
     exact ⟨s, hs⟩
   let image a := Classical.choose (total a)
   have him a := (Rel.Lang.lamSet_iff R a _).1 (Classical.choose_spec (total a))
-  have eIff {X Y : Obj} (T : X ⟶ Y) s t : E T s t ↔ ∀ c, c ∈ t.1 ↔ ∃ a ∈ s.1, T a c := by
+  have eIff {X Y : Obj} (T : X ⟶ Y) s t : E T s t ↔ ∀ c, c ∈ t ↔ ∃ a ∈ s, T a c := by
     unfold E
     exact (Rel.Lang.lamSet_iff _ s t).trans
       (forall_congr' fun c => iff_congr Iff.rfl (exists_congr fun a => and_congr_left fun _ => Rel.Lang.elemsDen_memDen s a))
   refine Core.Rel.ext fun xs t => (eIff R xs t).trans ?_
-  obtain ⟨u, hu⟩ := Rel.Lang.set_of_list (B := .set B) (xs.1.map image)
-  have members g : g ∈ u.1 ↔ ∃ a ∈ xs.1, Λ R a g := by
-    rw [hu, List.mem_map]
+  obtain ⟨u, hu⟩ := Rel.Lang.set_of_list (B := .set B) ((Obj.elems xs).map image)
+  have members g : g ∈ u ↔ ∃ a ∈ xs, Λ R a g := by
+    rw [hu, List.mem_map]; simp only [Obj.mem_elems]
     refine exists_congr fun a => and_congr_right fun _ => Rel.Lang.set_ext.trans (Iff.trans ?_ (Rel.Lang.lamSet_iff R a g).symm)
     exact ⟨fun eq b => (eq b).symm.trans (him a b), fun hg b => (him a b).trans (hg b).symm⟩
   refine Iff.intro (fun ht => ?_) ?_
@@ -1980,7 +1980,7 @@ end
   obtain ⟨t, ht⟩ := Rel.Lang.set_of_list (B := C) ys
   obtain ⟨hl, hT⟩ := (Rel.Lang.mapDen_iff S xs ys).1 (by rw [Lang.mapDen_eq_listRelator]; exact hL)
   refine ⟨s, (Rel.Lang.lamSet_iff _ _ _).2 fun a => hs a, t, (powerMap_iff _ _ _).2 ⟨fun c hc => ?_, fun a ha => ?_⟩,
-    t.1, rfl, (ht b).2 hm, fun c hc => hd c ((ht c).1 hc)⟩
+    Obj.elems t, rfl, (Obj.mem_elems _ _).2 ((ht b).2 hm), fun c hc => hd c ((ht c).1 ((Obj.mem_elems _ _).1 hc))⟩
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ((ht c).1 hc)
     exact ⟨xs[i]'(by omega), (hs _).2 (List.getElem_mem _), hT i (by omega) hi⟩
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ((hs a).1 ha)

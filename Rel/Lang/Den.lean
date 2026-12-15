@@ -530,8 +530,8 @@ theorem estDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (
       · exact .inl e
       · exact .inr (Classical.byContradiction fun hq => h ⟨c, hc, e, hq⟩)⟩
 
-/-- `elems : P(B) ⟶ [B]`: a set to its ascending list, the graph of `Subtype.val` (`doc/set-type.zh.typ` §4). -/
-abbrev elemsDen : _root_.Rel (Obj.El (.set B)) (Obj.El (.arr B)) := graph Subtype.val
+/-- `elems : P(B) ⟶ [B]`: a set to its ascending list, the graph of `Obj.elems` (`doc/set-type.zh.typ` §4). -/
+abbrev elemsDen : _root_.Rel (Obj.El (.set B)) (Obj.El (.arr B)) := graph Obj.elems
 
 /-- `Λ(T)` with `𝒫B` held as `[B]` (D2 = C): `a` to the one list of its image strictly ascending by `Obj.lt`, the
     order `Rel.Canon` puts a table's rows in; no list where that image has no such list. -/
@@ -545,9 +545,9 @@ theorem lamDen_iff (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : Obj.El A) (ys : O
 
 /-- `Λ(T)` into sets, `lamDen T ≫ elemsDen°`: `a` to the one set whose members are the `T`-images of `a`. -/
 theorem lamSet_iff (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : Obj.El A) (s : Obj.El (.set B)) :
-    (lamDen T ≫ elemsDen°) a s ↔ ∀ b, b ∈ s.1 ↔ T a b :=
-  ⟨by rintro ⟨_, hl, rfl⟩; exact ((lamDen_iff T a _).1 hl).2,
-   fun h => ⟨_, (lamDen_iff T a _).2 ⟨Obj.set_sorted s, h⟩, rfl⟩⟩
+    (lamDen T ≫ elemsDen°) a s ↔ ∀ b, b ∈ (s : Finset B.El) ↔ T a b :=
+  ⟨by rintro ⟨_, hl, rfl⟩; exact fun b => (Obj.mem_elems s b).symm.trans (((lamDen_iff T a _).1 hl).2 b),
+   fun h => ⟨_, (lamDen_iff T a _).2 ⟨Obj.set_sorted s, fun b => (Obj.mem_elems s b).trans (h b)⟩, rfl⟩⟩
 
 /-- `Λ(T)` is `T ÷ ∋` within the universes everything and the sorted arrays (companion 0.10a row 3, freyd `Λ R := R /ₛ ∋`). -/
 theorem lamDen_symDiv (T : _root_.Rel (Obj.El A) (Obj.El B)) :

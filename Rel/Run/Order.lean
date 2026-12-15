@@ -232,5 +232,15 @@ theorem Obj.setOf_elems {b : Obj} (s : (Obj.set b).El) : b.setOf (Obj.elems s) (
 theorem Obj.elems_inj {b : Obj} {s t : (Obj.set b).El} (h : Obj.elems s = Obj.elems t) : s = t := by
   rw [← Obj.setOf_elems s, ← Obj.setOf_elems t]; simp only [h]
 
+/-- An ascending list is read as the set it lists (`Obj.setRd` checks only that the keys are distinct). -/
+theorem Obj.setRd_of_pairwise {b : Obj} {l : List b.El} (h : l.Pairwise b.lt) : b.setRd l = b.setOf l h := by
+  rw [Obj.setRd, dif_pos (show (l.map b.key).Nodup from List.Pairwise.map b.key (fun _ _ h => ne_of_lt h) h)]; rfl
+
+
+/-- An ascending list's set is keyed as the list: its member keys already ascend, so `msetKey`'s sort keeps them. -/
+theorem Obj.key_setOf (b : Obj) (l : List b.El) (h : l.Pairwise b.lt) :
+    (Obj.set b).key (b.setOf l h) = l.foldr (fun x t => 1 :: b.key x ++ t) [0] := by
+  simp only [Obj.key, Obj.setOf, msetKey, Multiset.map_coe, Multiset.coe_sort]
+  rw [List.mergeSort_eq_self _ ((h.map b.key fun _ _ h => le_of_lt h).imp fun h => by simpa using h), List.foldr_map]
 
 end Rel

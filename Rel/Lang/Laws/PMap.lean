@@ -24,9 +24,9 @@ theorem pSimpleDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ �
   rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply] at h; obtain ⟨h1, h2⟩ := h
   rw [EDen_iff]
   refine ⟨Obj.set_sorted t, fun c => ⟨fun hc => ?_, fun ⟨x, hx, hT⟩ => ?_⟩⟩
-  · obtain ⟨b, hb, hT⟩ := h1 c ((elemsDen_memDen t c).2 hc); exact ⟨b, (elemsDen_memDen s b).1 hb, hT⟩
-  · obtain ⟨c', hc', hT'⟩ := h2 x ((elemsDen_memDen s x).2 hx)
-    exact (hs' c' c ⟨x, hT', hT⟩ : c' = c) ▸ (elemsDen_memDen t c').1 hc'
+  · obtain ⟨b, hb, hT⟩ := h1 c ((elemsDen_memDen t c).2 ((Obj.mem_elems _ _).1 hc)); exact ⟨b, (Obj.mem_elems _ _).2 ((elemsDen_memDen s b).1 hb), hT⟩
+  · obtain ⟨c', hc', hT'⟩ := h2 x ((elemsDen_memDen s x).2 ((Obj.mem_elems _ _).1 hx))
+    exact (hs' c' c ⟨x, hT', hT⟩ : c' = c) ▸ (Obj.mem_elems _ _).2 ((elemsDen_memDen t c').1 hc')
 
 /-- `pMap`: `f° f ≤ 𝟙`, `𝟙 ≤ f f°` give `P(f) = E(f)` on sets. `{0,1} {P(f)} t` says every member of `t` is an
     `f`-image of `{0,1}` and every member of `{0,1}` has its `f`-image in `t`: with `f` a map, `t = {f 0, f 1}`. -/
@@ -38,9 +38,9 @@ theorem pMapDen (T : _root_.Rel (Obj.El A) (Obj.El B)) (hs : T° ≫ T ≤ 𝟙 
   cases e1; cases e2; rw [EDen_iff] at h; obtain ⟨_, hmem⟩ := h
   rw [inter_apply, recip_apply, rdiv_apply, rdiv_apply]
   refine ⟨fun c hc => ?_, fun a ha => ?_⟩
-  · obtain ⟨x, hx, hT⟩ := (hmem c).1 ((elemsDen_memDen t c).1 hc); exact ⟨x, (elemsDen_memDen s x).2 hx, hT⟩
+  · obtain ⟨x, hx, hT⟩ := (hmem c).1 ((Obj.mem_elems _ _).2 ((elemsDen_memDen t c).1 hc)); exact ⟨x, (elemsDen_memDen s x).2 ((Obj.mem_elems _ _).1 hx), hT⟩
   · obtain ⟨c, hT, -⟩ := he' a a rfl
-    exact ⟨c, (elemsDen_memDen t c).2 ((hmem c).2 ⟨a, (elemsDen_memDen s a).1 ha, hT⟩), hT⟩
+    exact ⟨c, (elemsDen_memDen t c).2 ((Obj.mem_elems _ _).1 ((hmem c).2 ⟨a, (Obj.mem_elems _ _).2 ((elemsDen_memDen s a).1 ha), hT⟩)), hT⟩
 
 /-- The only objects `α`'s signature `A + A×L⁺(A) ⟶ L⁺(A)` unifies with. -/
 private theorem alphaNonEmpty_shape {A B : Obj} {ts}

@@ -638,7 +638,7 @@ theorem crossIx_ok {n m T : USize} {iR iS : Enc} (h : crossIx n m = .ok (T, iR, 
       ((raw .i64 T iR)[t]?.getD 0).toNat = t / m.toNat ∧ ((raw .i64 T iS)[t]?.getD 0).toNat = t % m.toNat := by
   unfold crossIx at h
   by_cases hb : 2 ^ 63 ≤ n.toNat * m.toNat + m.toNat ∨ USize.size ≤ n.toNat * m.toNat
-  · simp [hb, bind, Except.bind] at h
+  · rw [if_pos hb] at h; simp [bind, Except.bind] at h
   simp only [hb, if_false, bind, Except.bind, pure, Except.pure] at h
   split at h; · cases h
   rename_i d hd
