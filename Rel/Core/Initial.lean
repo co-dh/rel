@@ -336,6 +336,20 @@ theorem fold_comp_le {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.
           comp_mono le_rfl (comp_mono (R.map_mono ((galois_rdiv T).l_u_le _)) le_rfl)
       _ = I.fold h' := hyloStep_mu _ _ _
 
+/-- The hylomorphism bound (B&dM §6.3, `⦇S⦈° ⦇T⦈ = μX. S° F(X) T`, its `≤` half): a prefixed point `S° F(X) T ≤ X` bounds
+    `⦇S⦈° ⦇T⦈`; `⦇S⦈° \ X` is a prefixed point of `⦇T⦈`'s step, as `⦇S⦈° α° = S° F(⦇S⦈°)`. -/
+theorem recip_fold_comp_fold_le {B' : Type} (S : _root_.Rel (R.F B) B) (T : _root_.Rel (R.F B') B') (X : _root_.Rel B B')
+    (hX : S° ≫ R.map X ≫ T ≤ X) : (I.fold S)° ≫ I.fold T ≤ X :=
+  (galois_ldiv (I.fold S)° _ _).2 <| mu_le <| (galois_ldiv (I.fold S)° _ _).1 <|
+    calc (I.fold S)° ≫ hyloStep R.toMonoRelator (graph I.alpha)° T (ldiv (I.fold S)° X)
+        = (graph I.alpha ≫ I.fold S)° ≫ R.map (ldiv (I.fold S)° X) ≫ T := by
+          simp only [hyloStep, Relation.flip_comp, Relation.comp_assoc]
+      _ = S° ≫ R.map (I.fold S)° ≫ R.map (ldiv (I.fold S)° X) ≫ T := by
+          rw [I.fold_cancel]; simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
+      _ = S° ≫ R.map ((I.fold S)° ≫ ldiv (I.fold S)° X) ≫ T := by rw [← R.map_comp]; simp only [Relation.comp_assoc]
+      _ ≤ S° ≫ R.map X ≫ T := comp_mono le_rfl (comp_mono (R.map_mono ((galois_ldiv (I.fold S)°).l_u_le X)) le_rfl)
+      _ ≤ X := hX
+
 /-- Lambek's lemma, its injective half: `α α° ≤ 𝟙`, since `α ⦇F(α)⦈ = F(⦇F(α)⦈ α) = F(⦇α⦈) = 𝟙` and `α° ≤ ⦇F(α)⦈`. -/
 theorem alpha_comp_recip_le : graph I.alpha ≫ (graph I.alpha)° ≤ 𝟙 (R.F A) :=
   have hg : I.fold (R.map (graph I.alpha)) ≫ graph I.alpha = 𝟙 A := (I.fold_fusion _ _ _ rfl).trans I.fold_alpha
@@ -436,6 +450,63 @@ theorem thm64 (N : Membership R) (hE : 𝟙 B ≤ f ≫ f°) (hS : f° ≫ f ≤
       (I.thm64_claim N hE hcomm)) hR) (I.fold_comp_le_id hcomm))
     (I.thm64_forward hE hcomm)
 
+end InitialAlgebra
+
+/-! ### Thinning over a relator (B&dM §8.1, companion 08-thinning): `Λ`, `∋`, `est`, `thin` are the set model's
+`PowerAllegory RelObj`, the relator `F` any `Relator` with an initial algebra. -/
+
+namespace InitialAlgebra
+section Thinning
+open PowerAllegory DivisionAllegory
+variable {R : Relator} {A B : Type} (I : InitialAlgebra R.toMonoRelator A)
+
+/-- **thin-thm81-steps**, **Theorem 8.1** (§8.1.3, p.84): `Q` transitive and `S` preserving it (`F(Q) S ≤ S Q`) give
+    `⦇Λ(F(∋) S) thin(Q)⦈ ≤ Λ⦇S⦈ thin(Q)`. By thin-up: `⦇..⦈ ∋ ≤ ⦇S⦈` by lax fusion against `thin(Q) ∋ ≤ ∋` (8.1.3a), and
+    `⦇S⦈° ⦇..⦈ ≤ Q° ∋°` by the hylomorphism bound, `Q° ∋°` being a prefixed point (8.1.3b). -/
+theorem thinning (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q ≤ Q) (hS : R.map Q ≫ S ≤ S ≫ Q) :
+    I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
+        thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≤
+      lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
+  (le_lam_comp_thin_iff (C := RelObj) _ _ _).2
+    ⟨I.fold_comp_le _ _ _ <|
+      calc (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
+            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫ mem (C := RelObj) (.of B)
+          ≤ lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
+            mem (C := RelObj) (.of B) := (Relation.comp_assoc ..).le.trans (comp_mono le_rfl (thin_comp_le (C := RelObj) (mem (C := RelObj) (.of B)) Q))
+        _ = R.map (mem (C := RelObj) (.of B)) ≫ S := Λ_eps_eq (C := RelObj) _,
+     I.recip_fold_comp_fold_le _ _ _ <|
+      calc S° ≫ R.map (Q° ≫ (mem (C := RelObj) (.of B))°) ≫
+            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
+            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q
+          = (R.map Q ≫ S)° ≫ (R.map (mem (C := RelObj) (.of B)))° ≫
+            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
+            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := by
+            rw [← R.map_comp]; simp only [R.map_recip, Relation.flip_comp, Relation.comp_assoc]
+        _ ≤ (S ≫ Q)° ≫ (R.map (mem (C := RelObj) (.of B)))° ≫
+            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
+            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := comp_mono (recip_mono hS) le_rfl
+        _ = Q° ≫ ((R.map (mem (C := RelObj) (.of B)) ≫ S)° ≫
+            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S)) ≫
+            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := by simp only [Relation.flip_comp, Relation.comp_assoc]
+        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
+            comp_mono le_rfl (comp_mono (recip_comp_lam_le (C := RelObj) _) le_rfl)
+        _ ≤ Q° ≫ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono le_rfl (recip_comp_thin_le (C := RelObj) _ _)
+        _ = (Q ≫ Q)° ≫ (mem (C := RelObj) (.of B))° := by simp only [Relation.flip_comp, Relation.comp_assoc]
+        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono (recip_mono hQ) le_rfl⟩
+
+/-- **thin-cor**, **Corollary 8.1** (§8.1.3, p.85): with `𝟙 ≤ Q ≤ R` and `R` transitive, the thinned fold followed by
+    `est(R)` is below `Λ⦇S⦈ est(R)`: Theorem 8.1, then thin-intro `thin(Q) est(R) = est(R)`. -/
+theorem thinning_est (S : _root_.Rel (R.F B) B) {Q T : _root_.Rel B B} (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hQT : Q ≤ T)
+    (hT : T ≫ T ≤ T) (hS : R.map Q ≫ S ≤ S ≫ Q) :
+    I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
+        thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫ est (C := RelObj) (Y := .of B) T ≤
+      lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ est (C := RelObj) (Y := .of B) T :=
+  calc _ ≤ (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫
+        est (C := RelObj) (Y := .of B) T := comp_mono (I.thinning S Q hQ hS) le_rfl
+    _ = lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ est (C := RelObj) (Y := .of B) T := by
+        rw [Relation.comp_assoc]; exact congrArg _ (est_eq_thin_comp_est (C := RelObj) hQ1 hQT hT).symm
+
+end Thinning
 end InitialAlgebra
 
 end Rel.Core
