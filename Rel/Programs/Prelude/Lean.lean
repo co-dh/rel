@@ -45,10 +45,11 @@ def foldI (e : I ⟶ B × B) (S : (I × B) × A ⟶ I × B) : I × A.L ⟶ B :=
 /-- the left fold of T from the pair's own first component -/
 def loop (T : X × U ⟶ X) : X × U.L ⟶ X := foldI ⟨𝟙, 𝟙⟩ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩ ≫ T⟩
 
+-- a count or a sum is at any number object `B` (one holding 0), its universe `N` read by `succ`
 /-- the count of a list: the fold from 0 adding 1 per element -/
-def length (N : Obj.long ⟶ Obj.long) : A.L ⟶ Obj.long := ⦇{((), 0)}, π₁ ≫ succ N⦈
+def length [OfNat B.El 0] (N : B ⟶ B) : A.L ⟶ B := ⦇{((), 0)}, π₁ ≫ succ N⦈
 /-- the sum of a list: the fold from 0 adding each element -/
-def sum : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈
+def sum [OfNat B.El 0] : B.L ⟶ B := ⦇{((), 0)}, plus⦈
 
 -- the order of any object is Lean's `<` `≤` `>` `≥` on `A.El` (`Obj.instLinearOrder`, `Obj.lt`): the pairs in order are
 -- `cor (· < ·)`, in order or equal `cor (· ≤ ·)`; implication `R ⇨ S` is Mathlib's `himp` on `A ⟶ B`
@@ -70,15 +71,15 @@ def est (Q : B ⟶ B) : B.P ⟶ B := (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems 
 def lt : (B × C) × (B × C) ⟶ (B × C) × (B × C) :=
   dom (π₁ ≫ π₁ ≫ (· < ·) ⊓ π₂ ≫ π₁) ⊔ dom (π₁ ≫ π₁ ⊓ π₂ ≫ π₁) ≫ dom (π₁ ≫ π₂ ≫ (· < ·) ⊓ π₂ ≫ π₂)
 /-- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it -/
-def asc (N : Obj.long ⟶ Obj.long) (P : B ⟶ B) : Obj.long ⟶ B :=
+def asc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (P : B ⟶ B) : V ⟶ B :=
   (dom P ≫ Λ ((· > ·) ≫ dom P) ≫ elems ≫ length N)°
 /-- q's iasc: j ↦ the position of c's j-th smallest, ties by position -/
-def iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) : Obj.long ⟶ Obj.long :=
+def iasc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ I :=
   asc N (ran ⟨c, 𝟙⟩) ≫ π₂
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/
-def rank (N : Obj.long ⟶ Obj.long) (D : A ⟶ B) : A ⟶ Obj.long := D ≫ (asc N (ran D))°
+def rank {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (D : A ⟶ B) : A ⟶ V := D ≫ (asc N (ran D))°
 
 -- The list functions of B&dM written as their definitions (diagram order); `ran(nil)` is the fold's seed [].
 
