@@ -75,6 +75,8 @@ inductive Obj                           -- 类型的代码；A B 都是 Obj
   | arr  (b : Obj)                      -- 数组：元素是 b 的数组，阶与重数是值的一部分；lo、hi 指向平坦的 payload
   | nonEmpty   (b : Obj)                      -- 2026-12-02 设计：L⁺(b)，同 arr 的列，El = {l : List b.El // l ≠ []}；写作 `b.L⁺`（owner 2026-12-15 G）
   | vec  (n : ℕ) (b : Obj)              -- owner 2026-12-15 D：B&dM 的 N，n 元组；同 arr 的列，El = {l : List b.El // l.length = n}
+                                            -- N 上无新 kernel：`N(R)` 是 arr 的 map 行（Relator 实例）；`up` `down` `moves = Λ(up ∪ 𝟙 ∪ down)` `zip′`（`zip` 行）`setify = Λ(∋)` `cp = Λ(F(𝟙,∋))` 为 prelude 定义；
+                                            -- `trans : (A.N).P ⟶ (A.P).N ≜ elems ≫ ⦇N(τ), zip′ ≫ N(insert)⦈`（L⁺ 上的 fold1，owner 2026-12-15 R）；moves trans zip setify 是 `laxNat` 实例
   | one                                 -- 终对象 1（决定 M）：只有一个值，不存任何列；`obj 1 = {∗}` 这类单元素对象都是它
 
 Obj.El : Obj → Type                     -- 解码：atom ↦ 原子的 Lean 类型，prod ↦ ×，arr ↦ List，sum ↦ ⊕，one ↦ Unit
