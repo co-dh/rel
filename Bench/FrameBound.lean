@@ -1,22 +1,34 @@
-import Rel.Programs.FrameJoin
+import Rel.Programs.FrameCalc
 
-/-! The aggregates `count`, `summarize`, `agg` at a large DECLARED object `M = 0…499999` on a frame of few rows: each
-    reads `length` or `sum` of a list, whose definition (a fold, one round per element, each round on all of `M`)
-    `build` runs as the row cut to `M` (`Prim.cut`, the `.prim` rule), one pass. When the definition ran instead,
-    `count` of 1000 rows took 6.3 s at |M| = 5·10⁴ and 35 s at 5·10⁵ (measured); of the 5000 rows here, minutes.
-    Expected rows by hand: `x` is `0…4999`, `i mod 10` sums to `500·45 = 22500`, and each residue holds 500
-    positions. -/
+rel_module
 
-namespace Rel.Lang.TestFrameBound
+/-! The aggregates `count`, `summarize`, `agg` on a frame of 5000 rows: each reads `length` or `sum` of a list, which
+    runs as one pass. Expected rows by hand: `x` is `0…4999`, `i mod 10` sums to `500·45 = 22500`, and each
+    residue holds 500 positions. `Rel.Lang.TestFrameBound` at ten times the rows. -/
 
-open Rel.Programs.prelude Rel.Programs.frame in
-rel_program frameBoundT where
-    obj M = 0…499999
-    below(b : 1 ⟶ M) : M ⟶ M ≜ dom(⟨𝟙, ⊤ b⟩div {(0,0)})
-    x : M ⟶ M ≜ below({(∗,5000)})
-    test count(x) = {(∗,5000)}
-    test summarize(L(x ⟨𝟙, ⊤ {(∗,10)}⟩mod) sum, x) = {(∗,22500)}
-    test agg((x ⟨𝟙, ⊤ {(∗,10)}⟩mod)°, length) = below({(∗,10)}) ⊤ {(∗,500)}
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
 
+namespace Bench.FrameBound
 
-end Rel.Lang.TestFrameBound
+/-- the digits `0…9` -/
+def D : Obj.one ⟶ Obj.long := {((), 0), ((), 1), ((), 2), ((), 3), ((), 4), ((), 5), ((), 6), ((), 7), ((), 8), ((), 9)}
+/-- `(a, b) ↦ a·k + b` -/
+def ten (k : Obj.one ⟶ Obj.long) : Obj.long × Obj.long ⟶ Obj.long :=
+  pair (pair π₁ ((⊤ : Obj.long × Obj.long ⟶ Obj.one) ≫ k) ≫ Row.times) π₂ ≫ plus
+def d2 : Obj.one ⟶ Obj.long := pair D D ≫ ten {((), 10)}
+/-- the leading digits `0…49` -/
+def E : Obj.one ⟶ Obj.long := pair ({((), 0), ((), 1), ((), 2), ((), 3), ((), 4)} : Obj.one ⟶ Obj.long) D ≫ ten {((), 10)}
+/-- the frame `0…4999`, each position its own value -/
+def x : Obj.long ⟶ Obj.long := ran (pair E d2 ≫ ten {((), 100)})
+def m10 : Obj.long ⟶ Obj.long := x ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 10)} : Obj.one ⟶ Obj.long)) ≫ Row.mod
+def cnt : Obj.one ⟶ Obj.long := count (𝟙 : Obj.long ⟶ Obj.long) x
+def sm : Obj.one ⟶ Obj.long := summarize (L m10 ≫ Rel.Prelude.sum) x
+def ag : Obj.long ⟶ Obj.long := agg m10° (length (𝟙 : Obj.long ⟶ Obj.long))
+
+#rel_compile prog
+
+#guard (prog.cnt.map Tab.toList).toOption == some [((), 5000)]
+#guard (prog.sm.map Tab.toList).toOption == some [((), 22500)]
+#guard (prog.ag.map Tab.toList).toOption == some [(0, 500), (1, 500), (2, 500), (3, 500), (4, 500), (5, 500), (6, 500), (7, 500), (8, 500), (9, 500)]
+
+end Bench.FrameBound
