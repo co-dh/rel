@@ -49,7 +49,7 @@ def edit : Op.L ⟶ A.L × A.L := Es ≫ ⦇base, step⦈
 /-- `R ≜ length ≤ length°`. -/
 def R {B C : Obj} : B.L ⟶ C.L := Row.length ≫ (leq N.U : N ⟶ N) ≫ Row.length°
 /-- companion `edit-defn` (p.115): `Λ(edit°) est(R)`, a shortest sequence of each pair. -/
-def spec : A.L × A.L ⟶ Op.L := D ≫ Λ edit° ≫ elems ≫ est R
+def spec : A.L × A.L ⟶ Op.L := D ≫ Λ edit° ≫ est R
 
 /- The tabulation (companion `edit-tabulation`, pp.119-121) read left to right: the book's columns hold the edits of
    the suffixes of `x` and fold `y` from its end; here each column holds the edits of the prefixes of `x` (entry `i`

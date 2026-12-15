@@ -18,7 +18,7 @@ Not ported:
   theorem (7.2.3) has no Prog statement (only `greedyLe_den` on `Tm`), and `mssMono`'s premise
   `(𝟙 × ≥) ≫ plus ≤ plus ≫ ≥` is false for the partial `plus` (`[max, 1]`); it would be needed only on the sums of
   `safe` lists, which no premise on `plus` alone can say.
-- mss_prefix_sum (756), `safe ≫ Λ(prefix ≫ sum) ≫ elems ≫ est(≥) = safe ≫ Λ ⦇zero, ⊤zero ⊔ plus⦈ʳ ≫ elems ≫ est(≥)`:
+- mss_prefix_sum (756), `safe ≫ Λ(prefix ≫ sum) ≫ est(≥) = safe ≫ Λ ⦇zero, ⊤zero ⊔ plus⦈ʳ ≫ est(≥)`:
   not restated. It needs `safe ≫ «prefix» = safe ≫ «prefix» ≫ safe` (`safe` closed under prefixes) and the fusion
   `«prefix» ≫ sum = ⦇zero, ⊤zero ⊔ plus⦈ʳ` restricted to the lists `safe` keeps (`sum` is partial off them); neither
   law exists.

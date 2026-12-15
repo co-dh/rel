@@ -52,11 +52,11 @@ def scan : Obj.long.L ⟶ Obj.long := ⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w �
     `greedy = scan` with no premise, since `oplus` keeps `0` as a candidate and is a function although `plus` is
     partial; `safe ≫ greedy = safe ≫ scan` is its specialisation. -/
 theorem greedyScan : greedy = scan := calc
-  greedy = Λ suffix ≫ E g ≫ elems ≫ est (· ≥ ·) := by rel_step [greedy] rfl
+  greedy = Λ suffix ≫ E g ≫ est (· ≥ ·) := by rel_step [greedy] rfl
   -- absorption: `Λ(S) E(X) = Λ(S X)`, `Λ suffix` entire
-  _ = Λ (suffix ≫ g) ≫ elems ≫ est (· ≥ ·) := by rel_step [] (absorption suffix g lamSuffixEntire)
+  _ = Λ (suffix ≫ g) ≫ est (· ≥ ·) := by rel_step [] (absorption suffix g lamSuffixEntire)
   -- the scan lemma (7.2.5f): `g = ⦇zero, oplus⦈ʳ` is simple and entire, `oplus` being an `est(≥)` of a set holding `0`
-  _ = (⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂) ≫ elems ≫ est (· ≥ ·) := by
+  _ = (⦇zero ≫ ⟨𝟙, τ⟩, ⟨w, Λ (w ⊔ π₂ ≫ π₂ ≫ elems ≫ ∋)⟩⦈ʳ ≫ π₂) ≫ est (· ≥ ·) := by
       rel_step [g, w] (scanLemma zero oplus (foldRSimple zero oplus (litOneSimple 0) (lamEstSimple _ _ geqAntisym))
         (foldREntire zero oplus (litOneEntire 0) (Rel.Programs.Aop.lamEstEntire _ _ (lamLongEntire _)
           (domSupEntire _ _ (topCompEntire _ (litOneEntire 0))) geqTrans geqTotal)))
@@ -99,11 +99,11 @@ def zFused : Obj.long ⟶ Obj.long := z ≫ fused
 def zGreedy : Obj.long ⟶ Obj.long := z ≫ greedy
 
 /--
-error: #rel_compile: `Rel.Programs.Mss.yScan`: rel_program Rel.Programs.Mss.prog.try: yScan: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+error: #rel_compile: `Rel.Programs.Mss.yScan`: rel_program Rel.Programs.Mss.prog.try: yScan: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
-error: #rel_compile: `Rel.Programs.Mss.yFused`: rel_program Rel.Programs.Mss.prog.try: yFused: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+error: #rel_compile: `Rel.Programs.Mss.yFused`: rel_program Rel.Programs.Mss.prog.try: yFused: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
-error: #rel_compile: `Rel.Programs.Mss.yGreedy`: rel_program Rel.Programs.Mss.prog.try: yGreedy: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+error: #rel_compile: `Rel.Programs.Mss.yGreedy`: rel_program Rel.Programs.Mss.prog.try: yGreedy: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
 warning: #rel_compile: no `Rel.Programs.Mss.segment.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true]
 ---

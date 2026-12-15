@@ -286,16 +286,15 @@ private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR
   · rintro ⟨p, hp, rfl⟩
     exact ⟨p.2.1, ((scanFold_iff e f hs xs p).1 hp).2, rfl⟩
 
-/-- `Λ(X) elems est(Q)` is simple where `Q` made reflexive is antisymmetric: two extremes of one set are each
+/-- `Λ(X) est(Q)` is simple where `Q` made reflexive is antisymmetric: two extremes of one set are each
     `Q`-above the other. -/
 @[rel law] theorem lamEstSimple {C : Obj} (X : C ⟶ B) (Q : B ⟶ B) (ha : (Q ⊔ 𝟙) ⊓ (Q ⊔ 𝟙)° ≤ 𝟙) :
-    (Λ X ≫ elems ≫ est Q)° ≫ (Λ X ≫ elems ≫ est Q) ≤ 𝟙 := by
-  rintro b b' ⟨a, ⟨S, ⟨k, hk, hS⟩, l, hl, hb⟩, ⟨S', ⟨k', hk', hS'⟩, l', hl', hb'⟩⟩
-  simp only [elems, flip, Rel.Lang.elemsDen, Core.Rel.graph] at hS hS' hl hl'
+    (Λ X ≫ est Q)° ≫ (Λ X ≫ est Q) ≤ 𝟙 := by
+  have hl : Λ X ≫ est Q = Rel.Lang.lamDen X ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by
+    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
+  rw [hl]
+  rintro b b' ⟨a, ⟨l, hk, hb⟩, l', hk', hb'⟩
   obtain rfl := Rel.Lang.lamDen_unique X hk hk'
-  have e1 : l = l' := hl.trans (hS.symm.trans (hS'.trans hl'.symm))
-  subst e1
-  simp only [est, Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rdiv] at hb hb'
   exact ha b b' ⟨hb.2 b' hb'.1, hb'.2 b hb.1⟩
 
 /-- `≥` on `Int64`, made reflexive, is antisymmetric: `est(≥)` has at most one value. -/

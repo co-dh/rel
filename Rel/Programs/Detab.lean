@@ -64,7 +64,7 @@ def cs : Ch ⟶ Ch := {(Ch.a, Ch.a), (Ch.BL, Ch.BL), (Ch.TB, Ch.TB)}
     length ≤ 5 over {a,BL,TB}. detab never shortens, so C holds every preimage of a string of D. H ≜ detab° is
     restricted to C: the converse of a fold does not run on demand; R runs on the pairs est compares. -/
 def C : Ch.L ⟶ Ch.L := ran (S (Λ ((⊤ : Obj.one ⟶ K) ≫ K.U) ≫ elems) cs)
--- the rows `p ≫ Λ H ≫ elems ≫ est R` and `D ≫ entab ⊑ D ≫ Λ H ≫ elems ≫ est R` are not run: est's division runs R
+-- the rows `p ≫ Λ H ≫ est R` and `D ≫ entab ⊑ D ≫ Λ H ≫ est R` are not run: est's division runs R
 -- with its right side unbounded (`≤ on an unbounded object`), the same with `leq cols` placed on either side
 def H : Ch.L ⟶ Ch.L := (C ≫ detab)°
 def R : Ch.L ⟶ Ch.L := Row.length ≫ leq cols ≫ Row.length°
