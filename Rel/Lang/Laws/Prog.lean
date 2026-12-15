@@ -1569,6 +1569,43 @@ end
 @[rel law] theorem ldivId (R : A ⟶ B) : 𝟙 \ R = R :=
   Core.Rel.ext fun b _ => ⟨fun h => h b rfl, fun h _ e => e ▸ h⟩
 
+/-! ### Along a map (Freyd §2.1, `doc/rel-architecture.zh.typ` on `f*`, `∃_f`, `∀_f`): the prelude's `pull`, `any`, `all`
+    unfold to `dom`, `ran` and `-`; these are `Core.Rel.any_inter_pull` (Frobenius) and `Core.Rel.every` in those words -/
+
+/-- A one-pair literal on the diagonal is coreflexive; `sup_le` extends it to a literal set `{(a,a), (b,b), …}`. -/
+@[rel law] theorem litDiagLe (a : A.El) : (lit (a, a) : A ⟶ A) ≤ 𝟙 := fun _ _ h => by
+  cases h; rfl
+
+/-- Frobenius T3′ at `P = dom(f)`: `∃_f(f*(Q)) = ran(f) ∩ Q` for a simple `f` and a coreflexive `Q`. -/
+@[rel law] theorem ranDomComp {f : A ⟶ B} {Q : B ⟶ B} (hQ : Q ≤ 𝟙) (hf : f° ≫ f ≤ 𝟙) :
+    ran (dom (f ≫ Q) ≫ f) = ran f ⊓ Q :=
+  Core.Rel.ext fun b b' => by
+    constructor
+    · rintro ⟨rfl, a, ⟨a', ⟨rfl, c, ⟨d, hd, hQd⟩, -⟩, h₁⟩, -⟩
+      obtain rfl := hQ d c hQd
+      obtain rfl : d = b := hf d b ⟨a, hd, h₁⟩
+      exact ⟨⟨rfl, a, h₁, h₁⟩, hQd⟩
+    · rintro ⟨⟨rfl, a, h₁, -⟩, hQ'⟩
+      have w : (dom (f ≫ Q) ≫ f) a b := ⟨a, ⟨rfl, b, ⟨b, h₁, hQ'⟩, ⟨b, h₁, hQ'⟩⟩, h₁⟩
+      exact ⟨rfl, a, w, w⟩
+
+/-- `∀_f` by left division (T5's corollary): for a coreflexive `P`, the `b` of `ran(f)` all of whose preimages lie
+    in `P` are those with no preimage in `dom(f) - P`. -/
+@[rel law] theorem ranLdivSdiff {f : A ⟶ B} {P : A ⟶ A} (hP : P ≤ 𝟙) :
+    ran f ⊓ f \ (P ≫ f) = ran f - ran ((dom f - P) ≫ f) :=
+  Core.Rel.ext fun b b' => by
+    constructor
+    · rintro ⟨⟨rfl, a, ha, -⟩, hd⟩
+      refine ⟨⟨rfl, a, ha, ha⟩, ?_⟩
+      rintro ⟨-, a', ⟨x, ⟨⟨rfl, -⟩, hnP⟩, hx⟩, -⟩
+      obtain ⟨y, hPxy, -⟩ := hd _ hx
+      obtain rfl := hP _ y hPxy
+      exact hnP hPxy
+    · rintro ⟨⟨rfl, a, ha, -⟩, hn⟩
+      refine ⟨⟨rfl, a, ha, ha⟩, fun x hx => ⟨x, Classical.byContradiction fun hnP => ?_, hx⟩⟩
+      have w : ((dom f - P) ≫ f) x b := ⟨x, ⟨⟨rfl, b, hx, hx⟩, hnP⟩, hx⟩
+      exact hn ⟨rfl, x, w, w⟩
+
 /-- AC-3's `νX : s ∩ A\(X C)` is a fixed point of its body: `X ↦ s ∩ A\(X C)` is monotone, as `A\` is a right adjoint. -/
 @[rel law] theorem nuLdivFix (s : A ⟶ B) (R : A ⟶ A) (S : B ⟶ B) :
     Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) = s ⊓ R \ (Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) ≫ S) :=

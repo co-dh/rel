@@ -1,69 +1,52 @@
-import Rel.Core.Step
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.Along
-import Rel.Lang.Laws.Map
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
 
 /-! # q's `any … by` on a pulled-back predicate: Frobenius T3′ (`doc/rel-architecture.zh.typ`, use 1 of `∃_f`)
 
 `c : N ⟶ K` sends a row position to its group, `Q ⊑ 𝟙_K` is a set of groups. `pull(c, Q)` keeps the rows whose group is
-in `Q`, and `any(c, …)` takes their groups back: for a simple `c` that is `ran(c) ∩ Q` (T3′). `anyPullRan` writes the
-same set as `ran(c) ∩ Q`. Rows 0 1 | 2 3 | 4 5 fall in groups A B C and `Q = {A, C}`, so A and C remain. -/
+in `Q`, and `any(c, …)` takes their groups back: for a simple `c` that is `ran(c) ∩ Q` (T3′), the program `outRan`.
+Rows 0 1 | 2 3 | 4 5 fall in groups A B C and `Q = {A, C}`, so A and C remain. -/
 
-namespace Rel.Programs
+rel_module
 
-open scoped Rel.Core.Rel
+namespace Rel.Programs.anyPull
 
-open Rel.Programs.prelude in
-rel_program anyPull where
-    obj K = {A,B,C}                               -- the groups
-    obj N = 0…5                                   -- the row positions
+open Rel Rel.Prog Rel.Prelude
 
-    c : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}   -- the group of each row
-    Q : K ⟶ K ≜ {(A,A),(C,C)}                           -- the groups kept
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 2
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 5
 
-    out : K ⟶ K ≜ any(c, pull(c, Q))
-    test out = {(A,A),(C,C)}
-    theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
-    theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
-    -- the rows of a literal are its listed pairs (`Tab.mem_of_rep`), decided by the kernel
-    lean theorem qCorefl' : Q ≤ 𝟙 _ := fun a b h => by
-      delta Q.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
-    lean theorem cSimple' : c° ≫ c ≤ 𝟙 _ := fun b b' ⟨a, h, h'⟩ => by
-      delta c.rel at h h'; refine (show ∀ p ∈ _, ∀ q ∈ _, Prod.fst p = Prod.fst q → p.2 = q.2 from ?_)
-        _ (Rel.Lang.Tab.mem_of_rep h) _ (Rel.Lang.Tab.mem_of_rep h') rfl; rows_decide
-    theorem ranLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then out = ran(c) ∩ Q by Rel.Lang.Tm.anyCall_pullCall_den
-    -- `X0`, `X1` named: the rows are typed at `Int64`, which `Obj.El ?X` does not unify with
-    lean theorem ranLaw' (hQ : Q ≤ 𝟙 _) (hc : c° ≫ c ≤ 𝟙 _) : out = ran (X0 := .atom .i64) (X1 := .atom .i64) c ⊓ Q :=
-      Rel.Lang.any_pull_rel hQ hc
-    -- `ranLaw`'s `if`s are `qCorefl` and `cSimple`
-    lean theorem ranMeet'  : Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel = Eq ⊓ c.rel° ≫ c.rel ⊓ Q.rel := calc
-        (Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel : _root_.Rel Int64 Int64)
-        _ = (Eq ⊓ c.rel° ≫ c.rel ⊓ Q.rel : _root_.Rel Int64 Int64) := by rel_step [] (ranLaw.rel (by rel_step [] (qCorefl.rel)) (by rel_step [] (cSimple.rel)))
+/-- the group of each row -/
+def c : N ⟶ K := {(0, K.A), (1, K.A), (2, K.B), (3, K.B), (4, K.C), (5, K.C)}
+/-- the groups kept -/
+def Q : K ⟶ K := {(K.A, K.A), (K.C, K.C)}
+def out : K ⟶ K := any c (pull c Q)
+def outRan : K ⟶ K := ran c ⊓ Q
 
-open Rel.Programs.prelude in
-rel_program anyPullRan where
-    obj K = {A,B,C}
-    obj N = 0…5
+theorem qCorefl : Q ≤ 𝟙 := calc
+  Q ≤ 𝟙 := by rel_step [Q] (sup_le (litDiagLe K.A) (litDiagLe K.C))
 
-    c : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}
-    Q : K ⟶ K ≜ {(A,A),(C,C)}
+-- `c` simple is a hypothesis: no law decides it for a literal of several pairs
+theorem ranLaw (hc : c° ≫ c ≤ 𝟙) : out = outRan := calc
+  out = ran (dom (c ≫ Q) ≫ c) := by rel_step [out, any, pull] rfl
+  _   = ran c ⊓ Q              := ranDomComp qCorefl hc
+  _   = outRan                 := by rel_step [outRan] rfl
 
-    out : K ⟶ K ≜ ran(c) ∩ Q
-    test out = {(A,A),(C,C)}
-    theorem qCorefl : Q ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
-    theorem cSimple : c° c ⊑ 𝟙 by Rel.Lang.Tm.simple_tab
-    lean theorem qCorefl' : Q ≤ 𝟙 _ := fun a b h => by
-      delta Q.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
-    lean theorem cSimple' : c° ≫ c ≤ 𝟙 _ := fun b b' ⟨a, h, h'⟩ => by
-      delta c.rel at h h'; refine (show ∀ p ∈ _, ∀ q ∈ _, Prod.fst p = Prod.fst q → p.2 = q.2 from ?_)
-        _ (Rel.Lang.Tab.mem_of_rep h) _ (Rel.Lang.Tab.mem_of_rep h') rfl; rows_decide
-    theorem pullLaw if Q ⊑ 𝟙, c° c ⊑ 𝟙 then any(c, pull(c, Q)) = out by Rel.Lang.Tm.anyCall_pullCall_den
-    lean theorem pullLaw' (hQ : Q ≤ 𝟙 _) (hc : c° ≫ c ≤ 𝟙 _) :
-        any (X0 := .atom .i64) (X1 := .atom .i64) c (pull (X0 := .atom .i64) (X1 := .atom .i64) c Q) = out :=
-      Rel.Lang.any_pull_rel hQ hc
-    -- `pullLaw`'s `if`s are `qCorefl` and `cSimple`
-    lean theorem anyPull'  : Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel = out.rel := calc
-        (Eq ⊓ c.rel° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°)° ≫ (Eq ⊓ c.rel ≫ Q.rel ≫ Q.rel° ≫ c.rel°) ≫ c.rel : _root_.Rel Int64 Int64)
-        _ = (out.rel : _root_.Rel Int64 Int64) := by rel_step [out] (pullLaw.rel (by rel_step [] (qCorefl.rel)) (by rel_step [] (cSimple.rel)))
+#rel_compile prog
 
-end Rel.Programs
+#guard match prog.out with
+  | .ok t => let e : List (K.El × K.El) := [(K.A, K.A), (K.C, K.C)]
+    t.toList.all e.contains && e.all t.toList.contains
+  | .error _ => false
+
+#guard match prog.outRan with
+  | .ok t => let e : List (K.El × K.El) := [(K.A, K.A), (K.C, K.C)]
+    t.toList.all e.contains && e.all t.toList.contains
+  | .error _ => false
+
+end Rel.Programs.anyPull
