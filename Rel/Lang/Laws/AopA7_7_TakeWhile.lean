@@ -205,7 +205,7 @@ commutes past. -/
 private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR e f)° ≫ foldR e f ≤ 𝟙) :
     ∀ (xs : List A.El) (p : B.El × B.set.El),
       foldR (e ≫ pair 𝟙 τ) (pair (prod 𝟙 π₁ ≫ f) (Λ (prod 𝟙 π₁ ≫ f ⊔ π₂ ≫ π₂ ≫ elems ≫ «∋»))) xs p ↔
-        foldR e f xs p.1 ∧ Rel.Lang.lamDen (suffix ≫ foldR e f) xs p.2.1
+        foldR e f xs p.1 ∧ Rel.Lang.lamDen (suffix ≫ foldR e f) xs (Obj.elems p.2)
   | [], (u, s) => by
     have h0 : ∀ c, foldR e f [] c ↔ ∃ m, e m c := fun c => by
       unfold foldR; rw [Rel.Lang.foldrDen_empty]
@@ -226,8 +226,8 @@ private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR
     · rintro ⟨a, rfl, m, -, v, hv, rfl, l, ⟨hp, hl⟩, rfl⟩
       exact ⟨⟨m, hv⟩, hp, fun b => (hl b).trans ⟨fun h => h ▸ ⟨m, hv⟩, fun hb => hE _ _ ⟨m, hv⟩ hb⟩⟩
     · rintro ⟨⟨m, hm⟩, hp, hl⟩
-      have h1 : ∀ b, b ∈ s.1 ↔ u = b := fun b => (hl b).trans ⟨fun hb => hE _ _ ⟨m, hm⟩ hb, fun h => h ▸ ⟨m, hm⟩⟩
-      exact ⟨(u, s), rfl, m, ⟨u, hm, rfl, s.1, ⟨hp, h1⟩, rfl⟩, u, hm, rfl, s.1, ⟨hp, h1⟩, rfl⟩
+      have h1 : ∀ b, b ∈ Obj.elems s ↔ u = b := fun b => (hl b).trans ⟨fun hb => hE _ _ ⟨m, hm⟩ hb, fun h => h ▸ ⟨m, hm⟩⟩
+      exact ⟨(u, s), rfl, m, ⟨u, hm, rfl, Obj.elems s, ⟨hp, h1⟩, rfl⟩, u, hm, rfl, Obj.elems s, ⟨hp, h1⟩, rfl⟩
   | x :: xs, (u, s) => by
     have ih := scanFold_iff e f hs xs
     have hG : ∀ ys v v', foldR e f ys v → foldR e f ys v' → v = v' := fun ys v v' h h' => hs v v' ⟨ys, h, h'⟩
@@ -246,7 +246,7 @@ private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR
     -- the step `⟨w, Λ(w ⊔ π₂π₂ elems ∋)⟩` at `(x, (v, t))`: `f` at `(x, v)`, and the set of its values and `t`'s
     have hstep : ∀ (v g : B.El) (t r : B.set.El),
         pair (prod 𝟙 π₁ ≫ f) (Λ (prod 𝟙 π₁ ≫ f ⊔ π₂ ≫ π₂ ≫ elems ≫ «∋»)) (x, (v, t)) (g, r) ↔
-          f (x, v) g ∧ r.1.Pairwise B.lt ∧ ∀ c, c ∈ r.1 ↔ f (x, v) c ∨ c ∈ t.1 := fun v g t r => by
+          f (x, v) g ∧ (Obj.elems r).Pairwise B.lt ∧ ∀ c, c ∈ Obj.elems r ↔ f (x, v) c ∨ c ∈ Obj.elems t := fun v g t r => by
       simp [pair, prod, Λ, π₁, π₂, elems, «∋», Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp,
         Rel.Lang.lamDen_iff, Rel.Lang.memDen, flip]
     unfold foldR at ih hG hsuf ⊢
@@ -259,13 +259,14 @@ private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR
       exact ⟨⟨v, hv, hg⟩, hp, fun c => (hm c).trans (by rw [hsuf v hv c, htm c])⟩
     · rintro ⟨⟨v, hv, hg⟩, hp, hm⟩
       let P : B.El → Prop := fun c => (suffix ≫ foldR e f) xs c
-      have hPm : ∀ c, P c → c ∈ s.1 := fun c h => (hm c).2 ((hsuf v hv c).2 (.inr h))
-      refine ⟨(v, ⟨s.1.filter fun c => @decide (P c) (Classical.dec _), ?_⟩), (ih _).2 ⟨hv, (Rel.Lang.lamDen_iff _ _ _).2
-        ⟨hp.filter _, fun c => ?_⟩⟩, (hstep v u _ s).2 ⟨hg, hp, fun c => ?_⟩⟩
-      · exact s.2.filter _
-      · simp only [List.mem_filter, decide_eq_true_eq]
+      have hPm : ∀ c, P c → c ∈ Obj.elems s := fun c h => (hm c).2 ((hsuf v hv c).2 (.inr h))
+      have hpf := hp.filter fun c => @decide (P c) (Classical.dec _)
+      refine ⟨(v, B.setOf _ hpf), (ih _).2 ⟨hv, ?_⟩, (hstep v u _ s).2 ⟨hg, hp, fun c => ?_⟩⟩
+      · rw [Obj.elems_setOf]
+        refine (Rel.Lang.lamDen_iff _ _ _).2 ⟨hpf, fun c => ?_⟩
+        simp only [List.mem_filter, decide_eq_true_eq]
         exact ⟨fun h => h.2, fun h => ⟨hPm c h, h⟩⟩
-      · simp only [List.mem_filter, decide_eq_true_eq]
+      · rw [Obj.elems_setOf]; simp only [List.mem_filter, decide_eq_true_eq]
         exact (hm c).trans ((hsuf v hv c).trans (or_congr_right ⟨fun h => ⟨hPm c h, h⟩, fun h => h.2⟩))
 
 /-- Companion (7.2.5f) p. 61, the scan lemma of Exercise 7.40 (07-optimisation.typ:840): for a function `⦇e, f⦈ʳ`, the set of its values on the
@@ -284,7 +285,7 @@ private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR
     obtain ⟨-, u, hu, -⟩ := hd
     exact ⟨(u, S), (scanFold_iff e f hs xs (u, S)).2 ⟨hu, hl⟩, rfl⟩
   · rintro ⟨p, hp, rfl⟩
-    exact ⟨p.2.1, ((scanFold_iff e f hs xs p).1 hp).2, rfl⟩
+    exact ⟨Obj.elems p.2, ((scanFold_iff e f hs xs p).1 hp).2, rfl⟩
 
 /-- `Λ(X) est(Q)` is simple where `Q` made reflexive is antisymmetric: two extremes of one set are each
     `Q`-above the other. -/

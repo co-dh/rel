@@ -123,7 +123,7 @@ theorem compBlocks_wf {R : Tab A B} {S : Tab B C} {x : USize × Enc × Enc × En
   obtain ⟨N, p, g, f, K, cR, cS, w⟩ := x
   unfold compBlocks at h
   by_cases hnb : 2 ^ 63 ≤ nb
-  · simp [hnb] at h; cases h
+  · simp [show (9223372036854775808 : Nat) ≤ nb from hnb] at h; cases h
   simp only [hnb, if_false, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨c, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨one, -, h⟩ := h
@@ -187,7 +187,7 @@ theorem compBlocks_canon {R : Tab A B} {S : Tab B C} {x : USize × Enc × Enc ×
     rw [List.getElem?_eq_getElem hl, Option.getD_some, List.getElem_idxOf]
   unfold compBlocks at h
   by_cases hnb : 2 ^ 63 ≤ nb
-  · simp [hnb] at h; cases h
+  · simp [show (9223372036854775808 : Nat) ≤ nb from hnb] at h; cases h
   simp only [hnb, if_false, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨one, hone, h⟩ := h

@@ -27,9 +27,9 @@ theorem f2ex {α β : Type} {R : α → β → Prop} : ∀ (xs : List α), (∀ 
 theorem vecMap_iff (S : A ⟶ B) (v : (A.N n).El) (w : (B.N n).El) : N S v w ↔ List.Forall₂ S v.1 w.1 :=
   ⟨by rintro ⟨_, rfl, m, hm, rfl⟩; exact hm, fun h => ⟨_, rfl, _, h, rfl⟩⟩
 
-theorem tau_iff (a : A.El) (s : A.P.El) : (τ : A ⟶ A.P) a s ↔ ∀ b, b ∈ s.1 ↔ a = b := Rel.Lang.lamSet_iff _ a s
+theorem tau_iff (a : A.El) (s : A.P.El) : (τ : A ⟶ A.P) a s ↔ ∀ b, b ∈ s ↔ a = b := Rel.Lang.lamSet_iff _ a s
 
-theorem setInsert_iff (x : A.El) (s s' : A.P.El) : (setInsert : A × A.P ⟶ A.P) (x, s) s' ↔ ∀ b, b ∈ s'.1 ↔ b = x ∨ b ∈ s.1 := by
+theorem setInsert_iff (x : A.El) (s s' : A.P.El) : (setInsert : A × A.P ⟶ A.P) (x, s) s' ↔ ∀ b, b ∈ s' ↔ b = x ∨ b ∈ s := by
   refine (Rel.Lang.lamSet_iff _ _ _).trans (forall_congr' fun b => iff_congr Iff.rfl ?_)
   show (b = x ∨ ∃ w, w = s ∧ (elems ≫ «∋») w b) ↔ _
   exact or_congr Iff.rfl (exists_eq_left.trans (Rel.Lang.elemsDen_memDen s b))
@@ -49,7 +49,7 @@ theorem zipN_iff (a : (A.N n).El) (c : (B.N n).El) (z : ((A × B).N n).El) : (zi
 
 /-- the sets of `trans(l)`: the one at index `i` holds the members at `i` of the tuples of `l` -/
 abbrev TSpec (l : List (A.N n).El) (t : (A.P.N n).El) : Prop :=
-  ∀ (i : ℕ) (s : A.P.El), t.1[i]? = some s → ∀ b, b ∈ s.1 ↔ ∃ v ∈ l, v.1[i]? = some b
+  ∀ (i : ℕ) (s : A.P.El), t.1[i]? = some s → ∀ b, b ∈ s ↔ ∃ v ∈ l, v.1[i]? = some b
 
 theorem transSpec : ∀ (l : List (A.N n).El) (t : (A.P.N n).El),
     Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) l t → TSpec l t
@@ -80,8 +80,8 @@ theorem transTotal : ∀ (l : List (A.N n).El), l ≠ [] → ∃ t, Rel.Lang.fol
     obtain ⟨c, hc⟩ := transTotal (y :: ys) (by simp)
     let z : ((A × A.P).N n).El := ⟨a.1.zip c.1, by simp [a.2, c.2]⟩
     obtain ⟨m, hm⟩ := f2ex (R := (setInsert : A × A.P ⟶ A.P)) z.1 fun p _ => by
-      obtain ⟨s, hs⟩ := Rel.Lang.set_of_list (p.1 :: p.2.1)
-      exact ⟨s, (setInsert_iff p.1 p.2 s).2 fun b => by rw [hs b]; simp⟩
+      obtain ⟨s, hs⟩ := Rel.Lang.set_of_list (p.1 :: Obj.elems p.2)
+      exact ⟨s, (setInsert_iff p.1 p.2 s).2 fun b => by rw [hs b]; simp [Obj.mem_elems]⟩
     exact ⟨⟨m, (List.Forall₂.length_eq hm).symm.trans z.2⟩, (Rel.Lang.fold1Den_cons _ _ a _ _).2
       (.inr ⟨c, hc, z, (zipN_iff a c z).2 rfl, (vecMap_iff _ _ _).2 hm⟩)⟩
 
@@ -91,24 +91,25 @@ theorem transDen : (trans : (A.N n).P ⟶ A.P.N n) = elems ≫ Rel.Lang.fold1Den
 @[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ trans ≤ (trans : (A.N n).P ⟶ A.P.N n) ≫ N (P S) := by
   rw [transDen, transDen]
   rintro xs t ⟨ys, hp, l, rfl, hf⟩
-  have hne : ys.1 ≠ [] := fun h => Rel.Lang.fold1Den_nil _ _ t (h ▸ hf)
+  have hne : Obj.elems ys ≠ [] := fun h => Rel.Lang.fold1Den_nil _ _ t (h ▸ hf)
   obtain ⟨y, hy⟩ := List.exists_mem_of_ne_nil _ hne
+  replace hy := (Obj.mem_elems _ _).1 hy
   have hpm := (powerMap_iff _ _ _).1 hp
   obtain ⟨v, hv, -⟩ := hpm.1 y hy
-  obtain ⟨u, hu⟩ := transTotal xs.1 (List.ne_nil_of_mem hv)
-  refine ⟨u, ⟨xs.1, rfl, hu⟩, (vecMap_iff _ _ _).2 ?_⟩
+  obtain ⟨u, hu⟩ := transTotal (Obj.elems xs) (List.ne_nil_of_mem ((Obj.mem_elems _ _).2 hv))
+  refine ⟨u, ⟨Obj.elems xs, rfl, hu⟩, (vecMap_iff _ _ _).2 ?_⟩
   have su := transSpec _ _ hu
   have st := transSpec _ _ hf
   rw [← Rel.Lang.mapDen_all2, Rel.Lang.mapDen_iff]
   refine ⟨by rw [u.2, t.2], fun i h1 h2 => (powerMap_iff _ _ _).2 ⟨fun c hc => ?_, fun a ha => ?_⟩⟩
   · obtain ⟨w, hw, hwi⟩ := (st i _ (List.getElem?_eq_getElem h2) c).1 hc
-    obtain ⟨v, hv, hvw⟩ := hpm.1 w hw
+    obtain ⟨v, hv, hvw⟩ := hpm.1 w ((Obj.mem_elems _ _).1 hw)
     obtain ⟨a, hva, hs⟩ := f2get ((vecMap_iff _ _ _).1 hvw).flip hwi
-    exact ⟨a, (su i _ (List.getElem?_eq_getElem h1) a).2 ⟨v, hv, hva⟩, hs⟩
+    exact ⟨a, (su i _ (List.getElem?_eq_getElem h1) a).2 ⟨v, (Obj.mem_elems _ _).2 hv, hva⟩, hs⟩
   · obtain ⟨v, hv, hvi⟩ := (su i _ (List.getElem?_eq_getElem h1) a).1 ha
-    obtain ⟨w, hw, hvw⟩ := hpm.2 v hv
+    obtain ⟨w, hw, hvw⟩ := hpm.2 v ((Obj.mem_elems _ _).1 hv)
     obtain ⟨c, hwc, hs⟩ := f2get ((vecMap_iff _ _ _).1 hvw) hvi
-    exact ⟨c, (st i _ (List.getElem?_eq_getElem h2) c).2 ⟨w, hw, hwc⟩, hs⟩
+    exact ⟨c, (st i _ (List.getElem?_eq_getElem h2) c).2 ⟨w, (Obj.mem_elems _ _).2 hw, hwc⟩, hs⟩
 
 
 
@@ -208,12 +209,12 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
   Core.laxNat _ _ (fun _ => zipF) fun T => zipFLax T
 
 theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
-    (elems ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, R b c ∨ b = c := by
+    (elems ≫ (∋ ⊓ ((R ⊔ 𝟙) / ∋)°)) s b ↔ b ∈ Obj.elems s ∧ ∀ c ∈ Obj.elems s, R b c ∨ b = c := by
   constructor
   · rintro ⟨l, rfl, hm, hd⟩
     exact ⟨hm, fun c hc => hd c hc⟩
   · rintro ⟨hm, hd⟩
-    exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
+    exact ⟨Obj.elems s, rfl, hm, fun c hc => hd c hc⟩
 
 /-- AOP (7.10)'s two halves: `P(S)` lax natural for membership, `P(S) ∈ ⊑ ∈ S`, from `P`'s first conjunct and division
     cancellation. -/

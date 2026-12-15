@@ -25,14 +25,16 @@ theorem Tm.singletonMapCompLb_den {A : Obj} {R : Tm A A} (ρ : Val) :
       (Tm.ldiv (Tm.comp Tm.id (Tm.setMem A)).conv R Tm.id Tm.id)).den ρ = R.den ρ := by
   refine Core.Rel.ext fun a c => ?_
   have ht : ∀ s : (Obj.set A).El,
-      (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim setifyRow)).den ρ a s ↔ s.1 = [a] := fun s =>
+      (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.prim setifyRow)).den ρ a s ↔ Obj.elems s = [a] := fun s =>
     (Tm.toSet_iff_of_asc ρ (Tm.prim (rowOf "τ")) (fun a l h => by simp only [Tm.den, Prim.den_tau] at h; exact h ▸ List.pairwise_singleton _ _) a s).trans (by simp only [Tm.den, Prim.den_tau])
   rw [Tm.den_comp_eq]
   refine ⟨fun ⟨s, hs, hd⟩ => ?_, fun h => ?_⟩
-  · exact (ldivDen_iff.1 hd).1 a ((Tm.setMemId_iff ρ s a).2 (by rw [(ht s).1 hs]; exact List.mem_singleton_self a))
-  · refine ⟨A.setOf [a] (List.pairwise_singleton _ _), (ht _).2 rfl,
-      ldivDen_iff.2 ⟨fun a' ha' => ?_, .inl ⟨a, (Tm.setMemId_iff ρ _ a).2 (List.mem_singleton_self a)⟩⟩⟩
-    obtain rfl := List.mem_singleton.1 ((Tm.setMemId_iff ρ _ a').1 ha')
+  · exact (ldivDen_iff.1 hd).1 a ((Tm.setMemId_iff ρ s a).2 ((Obj.mem_elems _ _).1 (by rw [(ht s).1 hs]; exact List.mem_singleton_self a)))
+  · refine ⟨A.setOf [a] (List.pairwise_singleton _ _), (ht _).2 (Obj.elems_setOf _ _ _),
+      ldivDen_iff.2 ⟨fun a' ha' => ?_, .inl ⟨a, (Tm.setMemId_iff ρ _ a).2 ((Obj.mem_elems _ _).1 (by rw [Obj.elems_setOf _ _ (List.pairwise_singleton _ _)]; exact List.mem_singleton_self a))⟩⟩⟩
+    have hm := (Obj.mem_elems _ _).2 ((Tm.setMemId_iff ρ _ a').1 ha')
+    rw [Obj.elems_setOf] at hm
+    obtain rfl := List.mem_singleton.1 hm
     exact h
 
 /-- `Λ(S) (∋°\R) = S°\R`, where `Λ(S)` has a set at every point. -/
@@ -131,7 +133,7 @@ theorem Tm.lamCompEst_den {A B : Obj} {S : Tm B A} {Q : Tm A A} (ρ : Val)
   · obtain ⟨t, ht⟩ := e b
     have hl := (Tm.toSet_iff ρ _ b t).1 ht
     obtain ⟨-, hy⟩ := (lamDen_iff _ _ _).1 hl
-    refine ⟨t.1, hl, (hy c).2 hs, fun a ha => ?_⟩
+    refine ⟨Obj.elems t, hl, (hy c).2 hs, fun a ha => ?_⟩
     rcases (ldivDen_iff.1 hd).1 a ((hy a).1 ha) with hq | ⟨heq, -⟩
     · exact .inl hq
     · exact .inr heq.symm
@@ -199,15 +201,15 @@ theorem Tm.powerRelMapCompEst_den {A B : Obj} {f : Tm A B} {Q : Tm B B} (ρ : Va
   refine ⟨fun ⟨ys, hy, hm, hn⟩ => ?_, fun ⟨a, ⟨ha, hl⟩, hF⟩ => ?_⟩
   · obtain ⟨-, hys⟩ := (lamDen_iff _ _ _).1 hy
     obtain ⟨a, ha, hF⟩ := (hys d).1 hm
-    refine ⟨a, ⟨(Tm.setMem_iff ρ xs a).1 ha, fun a' ha' => ?_⟩, hF⟩
+    refine ⟨a, ⟨(Obj.mem_elems _ _).2 ((Tm.setMem_iff ρ xs a).1 ha), fun a' ha' => ?_⟩, hF⟩
     obtain ⟨c', hc'⟩ := e1 a'
-    rcases hn c' ((hys c').2 ⟨a', (Tm.setMem_iff ρ xs a').2 ha', hc'⟩) with hq | heq
+    rcases hn c' ((hys c').2 ⟨a', (Tm.setMem_iff ρ xs a').2 ((Obj.mem_elems _ _).1 ha'), hc'⟩) with hq | heq
     · exact .inl ⟨c', ⟨d, hF, .inl hq⟩, hc'⟩
     · exact .inl ⟨c', ⟨d, hF, .inr heq⟩, hc'⟩
   · obtain ⟨-, hys⟩ := (lamDen_iff _ _ _).1 hy
-    refine ⟨t.1, hy, (hys d).2 ⟨a, (Tm.setMem_iff ρ xs a).2 ha, hF⟩, fun c' hc' => ?_⟩
+    refine ⟨Obj.elems t, hy, (hys d).2 ⟨a, (Tm.setMem_iff ρ xs a).2 ((Obj.mem_elems _ _).1 ha), hF⟩, fun c' hc' => ?_⟩
     obtain ⟨a', ha', hc'F⟩ := (hys c').1 hc'
-    rcases hl a' ((Tm.setMem_iff ρ xs a').1 ha') with ⟨b', ⟨b, hb, hq⟩, hb'⟩ | heq
+    rcases hl a' ((Obj.mem_elems _ _).2 ((Tm.setMem_iff ρ xs a').1 ha')) with ⟨b', ⟨b, hb, hq⟩, hb'⟩ | heq
     · obtain rfl := hs _ _ _ hF hb
       obtain rfl := hs _ _ _ hc'F hb'
       exact hq

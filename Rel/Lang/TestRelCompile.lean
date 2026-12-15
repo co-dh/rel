@@ -107,7 +107,7 @@ warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.least.den`: simp leave
 #guard_msgs in
 #rel_compile prog
 
-#guard reprStr (prog.single.map Tab.toList) == reprStr (Except.ok (ε := String) [((), [[(1 : Int), 2, 3]])])
+#guard reprStr (prog.single.map fun t => t.toList.map fun (u, s) => (u, Obj.elems s)) == reprStr (Except.ok (ε := String) [((), [[(1 : Int), 2, 3]])])
 #guard reprStr (prog.summed.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (6 : Int))])
 #guard reprStr (prog.least.map Tab.toList) == reprStr (Except.ok (ε := String) [((), (1 : Int))])
 

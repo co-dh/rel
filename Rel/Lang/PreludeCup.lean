@@ -17,7 +17,7 @@ theorem Tm.cupDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     {t' : Tm (.prod ((Obj.atom .general).set.inst ph σ) ((Obj.atom .general).set.inst ph σ))
       ((Obj.atom .general).set.inst ph σ)}
     (ht : Rel.Programs.prelude.cup.body.instObj ph σ = .ok t') (p zs) :
-    t'.den ρ p zs ↔ lamDen memDen (p.1.1 ++ p.2.1) zs.1 := by
+    t'.den ρ p zs ↔ lamDen memDen (Obj.elems p.1 ++ Obj.elems p.2) (Obj.elems zs) := by
   obtain rfl : Tm.cupBody ((Obj.atom .general).inst ph σ) = t' := Except.ok.inj ht
   exact Tm.cupBody_den ρ p zs
 

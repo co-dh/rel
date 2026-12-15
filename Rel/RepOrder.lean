@@ -392,10 +392,10 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
     split at hes; · cases hes
     rename_i fs hfs
     cases hes
-    -- an owned cell ascends, which `Obj.setRd` reads as it is: the set's key is its array's
+    -- an owned cell ascends, so the set's key is its array's (`Obj.key_setOf`)
     show (Obj.set b).key (b.setRd (sliceRows lo hi i (ValsB.row f))) <
       (Obj.set b).key (b.setRd (sliceRows lo hi i' (ValsB.row f)))
-    simp only [Obj.setRd, Obj.setOf, dif_pos (ha i hPi), dif_pos (ha i' hPi'), Obj.key]
+    rw [Obj.setRd_of_pairwise (ha i hPi), Obj.setRd_of_pairwise (ha i' hPi'), Obj.key_setOf, Obj.key_setOf]
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h

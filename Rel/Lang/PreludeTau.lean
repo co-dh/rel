@@ -24,9 +24,9 @@ theorem Tm.tauDef_row {r : Prim} (hr : r = rowOf "τ") {B : Obj} :
 theorem Tm.τDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     {t' : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .general).set.inst ph σ)}
     (ht : Rel.Programs.prelude.τ.body.instObj ph σ = .ok t') (a s) :
-    t'.den ρ a s ↔ Prim.den (rowOf "τ") _ (.arr ((Obj.atom .general).inst ph σ)) [] a s.1 := by
+    t'.den ρ a s ↔ Prim.den (rowOf "τ") _ (.arr ((Obj.atom .general).inst ph σ)) [] a (Obj.elems s) := by
   obtain rfl : Tm.setLam (Tm.id (A := (Obj.atom .general).inst ph σ)) = t' := Except.ok.inj ht
   rw [Tm.setLam, Tm.toSet_iff]
-  exact iff_of_eq (congrFun (congrFun (Tm.tauDef_row rfl).symm a) s.1)
+  exact iff_of_eq (congrFun (congrFun (Tm.tauDef_row rfl).symm a) (Obj.elems s))
 
 end Rel.Lang

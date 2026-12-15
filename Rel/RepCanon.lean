@@ -3,6 +3,7 @@ module
 public import Rel.Run.Canon
 public import Rel.KernelSpec.KSeen
 public import Rel.Run.Tree
+public import Rel.Run.Order
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -1866,10 +1867,11 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     ValsB.codes_of_row_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2 hfs hcs' k k'
       trivial trivial) i i' hp hp' hr
   | _, .set b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
-    -- two owned cells ascend, which `Obj.setRd` reads as they are: equal rows are equal cells
-    have e := congrArg Subtype.val (show b.setRd (sliceRows lo hi i (ValsB.row f)) =
+    -- two owned cells ascend, so each is the ascending list of its set (`Obj.elems`): equal rows are equal cells
+    have e := congrArg Obj.elems (show b.setRd (sliceRows lo hi i (ValsB.row f)) =
       b.setRd (sliceRows lo hi i' (ValsB.row f)) from hr)
-    simp only [Obj.setRd, Obj.setOf, dif_pos (hw.2.2.2.2 i hp), dif_pos (hw.2.2.2.2 i' hp')] at e
+    rw [Obj.setRd_of_pairwise (hw.2.2.2.2 i hp), Obj.setRd_of_pairwise (hw.2.2.2.2 i' hp'), Obj.elems_setOf,
+      Obj.elems_setOf] at e
     exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
   | _, .vec k b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
