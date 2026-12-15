@@ -309,7 +309,7 @@ sonnet 调查未核实的 6 行：`isGLB_pair`、`IsGLB.unique` 不再需要；`
 
 - 只改这 4 条定理的逐点侧；`simple`、`entire` 的包含式假设（`f° ≫ f ≤ 𝟙`）保持，因为多数定理只用一半。
 - 名字冲突：rel 有自己的 `Rel.Core.Relator`，在 `Rel.Core` 内写 Mathlib 的要用 `_root_.Relator.RightUnique`。
-- 调用点不在 index 列表里的（`MssScan`、`MssShape`、`MssEst`）只在构建时暴露。
+- 调用点不在 index 列表里的（`MssShape`、`MssEst`）只在构建时暴露。
 
 == C5：三条 lax 定理即 `OplaxTrans`
 

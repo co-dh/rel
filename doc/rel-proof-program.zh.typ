@@ -49,7 +49,7 @@ Lean kernel 检查的是两侧实际 elaboration 后的 `Tm.den` 的等式或包
 
 = 9.3–9.6 语法与认证
 
-下面是 `Rel/Programs/Mss.lean` 的 `toGreedy`，逐字：
+下面是 `Rel/Programs/Mss.lean` 改为 rel_module 之前（50a3441）的 `toGreedy`，逐字：
 
 ```text
 theorem toGreedy : fused = greedy := calc     -- note `mss-mono`, `mss-step`, the greedy row
@@ -68,7 +68,7 @@ theorem toGreedy : fused = greedy := calc     -- note `mss-mono`, `mss-step`, th
   greedy
 ```
 
-从 `Rel/Lang/PrefixCata.lean` 取一条带假设的 `theorem … if … by …`（`hypThm`）：
+从 `Rel/Lang/PrefixCata.lean`（93a7461 删除前）取一条带假设的 `theorem … if … by …`（`hypThm`）：
 
 ```text
 private theorem hypId {A B : Obj} {R S : Tm A B} (ρ : Val) (h : R.den ρ = S.den ρ) : R.den ρ = S.den ρ := h
@@ -121,6 +121,6 @@ rel_program hypThm where
 
 = 验收
 
-- 已有：`n.proof.shares`、`n.proof.sound`、`n.proof.check<i>`、`n.proof.<t>`、`n.proof.unproved` 的 `#check` 在 `Rel/Lang/PrefixCata.lean`；负例 `badPrefix` 用 `#guard_msgs` 断言并检查没有导出可执行代码。
+- 已有：`n.proof.shares`、`n.proof.sound`、`n.proof.check<i>`、`n.proof.<t>`、`n.proof.unproved` 的 `#check` 在 `Rel/Lang/PrefixCata.lean`（93a7461 删除前）；负例 `badPrefix` 用 `#guard_msgs` 断言并检查没有导出可执行代码。
 - 门：`lake build RelCore RelKernel RelRun Rel` 全绿；`foldUP`、`foldrUP`、`Tm.foldUP_den` 的 `#print axioms` 不含 `sorryAx`。
 - 待做：去掉 `using prefixEq` 之类前提后错误落在该行；包含步用于等式、错误中间式、局部引理越界、variant 修改后复用旧证书；`make allcov`、`make compile-diff`、`make pc9-time` 与既有 pointfree、decode、listban、axioms 门，在同一 checkout 布局和资源限制下比较迁移前后的 `AllPrograms` 时间。
