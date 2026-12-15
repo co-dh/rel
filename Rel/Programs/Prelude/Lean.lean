@@ -260,3 +260,22 @@ warning: #rel_compile: no `Rel.Prelude.sort.den`: simp leaves the run term's sid
 #rel_compile prelude
 
 end Rel.Prelude
+
+/-! Every prelude word resolves bare, as the language's built-in vocabulary (owner 2026-12-15). A word that a root
+    name or an `export` also answers under `open Rel.Prelude` (Mathlib's `trans`, core's `Trans.trans`, `Star.star`) gets
+    an alias `Rel.w`: Lean resolves under the current namespace and its prefixes first, so in every `Rel.*` namespace `w`
+    is the prelude's (the prelude keeps the name). Only those words: an alias of every word would also shadow a program's
+    own opened name (`wumpus.N`), which a reader means where it is opened. -/
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  for (n, _) in env.constants.map₂.toList do
+    let .str p w := n | continue
+    unless p == `Rel.Prelude && !n.isInternal do continue
+    let rs ← withScope (fun s => { s with currNamespace := .anonymous, openDecls := [.simple `Rel.Prelude []] }) do
+      liftCoreM <| resolveGlobalName (.mkSimple w)
+    if (rs.filter (·.2.isEmpty)).length ≤ 1 then continue
+    let a := Name.str `Rel w
+    if env.contains a then
+      throwError "prelude word `{n}`: `{a}` is declared, so `{w}` cannot resolve to the prelude's word; rename `{a}`"
+    modifyEnv (addAlias · a n)

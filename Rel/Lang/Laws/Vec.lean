@@ -84,10 +84,10 @@ theorem transTotal : ∀ (l : List (A.vec n).El), l ≠ [] → ∃ t, Rel.Lang.f
     exact ⟨⟨m, (List.Forall₂.length_eq hm).symm.trans z.2⟩, (Rel.Lang.fold1Den_cons _ _ a _ _).2
       (.inr ⟨c, hc, z, (zipN_iff a c z).2 rfl, (vecMap_iff _ _ _).2 hm⟩)⟩
 
-theorem transDen : (Prelude.trans : (A.vec n).P ⟶ A.P.vec n) = elems ≫ Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) := by
-  unfold Prelude.trans fold1 snoc cat; rw [snocRow, fold1Row]
+theorem transDen : (trans : (A.vec n).P ⟶ A.P.vec n) = elems ≫ Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) := by
+  unfold trans fold1 snoc cat; rw [snocRow, fold1Row]
 
-@[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ Prelude.trans ≤ (Prelude.trans : (A.vec n).P ⟶ A.P.vec n) ≫ N (P S) := by
+@[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ trans ≤ (trans : (A.vec n).P ⟶ A.P.vec n) ≫ N (P S) := by
   rw [transDen, transDen]
   rintro xs t ⟨ys, hp, l, rfl, hf⟩
   have hne : ys.1 ≠ [] := fun h => Rel.Lang.fold1Den_nil _ _ t (h ▸ hf)
@@ -175,7 +175,7 @@ theorem movesStep (S : A ⟶ B) : N S ≫ (upN ⊔ 𝟙 ⊔ downN) ≤ (upN ⊔ 
   Core.laxNat (vecRelator n) powerRelator (fun _ => setifyN) fun R => setifyNLax R
 @[rel law] def transT (n : ℕ) : Oplax.OplaxTrans (Core.Relator.comp powerRelator (vecRelator n)).toStrict.toOplax
     (Core.Relator.comp (vecRelator n) powerRelator).toStrict.toOplax :=
-  Core.laxNat _ _ (fun _ => Prelude.trans) fun R => transLax R
+  Core.laxNat _ _ (fun _ => trans) fun R => transLax R
 @[rel law] def movesT (n : ℕ) : Oplax.OplaxTrans (vecRelator n).toStrict.toOplax
     (Core.Relator.comp powerRelator (vecRelator n)).toStrict.toOplax :=
   Core.laxNat _ _ (fun _ => moves) fun R => movesLax R
