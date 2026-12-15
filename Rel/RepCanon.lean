@@ -491,9 +491,14 @@ def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (F
           (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat)
           ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none
   | _, .prod _ _, _, x, P => ValsB.WFOn x.1 P ∧ ValsB.WFOn x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P | _, .bag _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f fun _ => True
+  -- the `arr` clause and each owned cell's keys non-decreasing (decision Z): a bag is stored sorted, as a set is
+  | _, .bag b, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+      (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+        (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
+      ∀ i, P i → (sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y
   -- the `arr` clause and each owned cell ascending: `Obj.setRd` reads every other slice as the empty set
   | _, .set b, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
@@ -556,11 +561,11 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
       (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl
         (and_congr (forall_congr' fun i => by rw [h i]) (forall_congr' fun i => by rw [h i])))))
   | _, .prod _ _, _, x, _, _, h => and_congr (ValsB.WFOn_congr x.1 h) (ValsB.WFOn_congr x.2 h)
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h | _, .bag _, _, ⟨m, lo, hi, f⟩, _, _, h => by
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
       (and_congr (forall_congr' fun i => by rw [h i]) Iff.rfl))
-  | _, .set _, _, ⟨m, lo, hi, f⟩, _, _, h
+  | _, .set _, _, ⟨m, lo, hi, f⟩, _, _, h | _, .bag _, _, ⟨m, lo, hi, f⟩, _, _, h
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, _, _, h | _, .vec _ _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
@@ -606,7 +611,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     rename_i a ha; split at h; · cases h
     rename_i b hb; cases h
     exact ⟨ValsB.gather_wf ha P hx.1, ValsB.gather_wf hb P hx.2⟩
-  | _, .arr _, _, ⟨c, lo, hi, f⟩, y, h, P, hx | _, .bag _, _, ⟨c, lo, hi, f⟩, y, h, P, hx => by
+  | _, .arr _, _, ⟨c, lo, hi, f⟩, y, h, P, hx => by
     simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i L hL; split at h; · cases h
@@ -618,7 +623,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     obtain rfl : i1 = i := Fin.ext (e1.symm.trans e)
     obtain rfl : i2 = i1 := Fin.ext (e2.symm.trans e1)
     rw [r1, r2]; exact hb _ hp
-  | _, .set _, _, ⟨c, lo, hi, f⟩, y, h, P, hx
+  | _, .set _, _, ⟨c, lo, hi, f⟩, y, h, P, hx | _, .bag _, _, ⟨c, lo, hi, f⟩, y, h, P, hx
   | _, .nonEmpty _, _, ⟨c, lo, hi, f⟩, y, h, P, hx | _, .vec _ _, _, ⟨c, lo, hi, f⟩, y, h, P, hx => by
     simp only [ValsB.gather, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h

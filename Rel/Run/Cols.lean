@@ -355,10 +355,13 @@ noncomputable def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} →
   | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => cellsBoundsOk m lo hi P && (cellTreeBad F lo hi f P).isNone &&
       (cellDepthBad F lo hi d f P).isNone && Lang.PF.cellsOkOn f fun _ => true
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P | _, .bag _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
-  -- the `arr` clause and each owned cell ascending (`ValsB.WFOn`)
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
+  -- the `arr` clause and each owned cell ascending (`ValsB.WFOn`): strictly in a set, by key in a bag
   | _, .set b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
       (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise b.lt)
+  | _, .bag b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
+      (List.finRange n.toNat).all fun i =>
+        !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y)
   | _, .vec k _, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
       (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).length = k)
   | _, .nonEmpty _, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&

@@ -101,11 +101,6 @@ theorem Lang.PF.ofV_wf : {o b : Bool} → {G : Lang.PF Obj b} → {n : USize} �
       exact ⟨hc.1, Lang.PF.ofV_wf x _ hc.2.1, Lang.PF.ofV_wf y _ hc.2.2⟩
   | _, _, .prod _ _ _, _, x, P, hc => ⟨Lang.PF.ofV_wf x.1 P hc.1, Lang.PF.ofV_wf x.2 P hc.2⟩
 
-theorem sliceRows_map {α β : Type} {o : Bool} {n m : USize} (lo hi : ColB o .i64 n) (i : Fin n.toNat)
-    (r : Fin m.toNat → α) (h : α → β) : (sliceRows lo hi i r).map h = sliceRows lo hi i (fun j => h (r j)) := by
-  simp only [sliceRows, List.map_filterMap]
-  congr; funext j; split <;> rfl
-
 theorem sliceRows_congr {α : Type} {o o' : Bool} {n n' m : USize} {lo hi : ColB o .i64 n} {lo' hi' : ColB o' .i64 n'}
     {i : Fin n.toNat} {i' : Fin n'.toNat} (r : Fin m.toNat → α) (h₁ : (ColB.get lo i).toInt = (ColB.get lo' i').toInt)
     (h₂ : (ColB.get hi i).toInt = (ColB.get hi' i').toInt) : sliceRows lo hi i r = sliceRows lo' hi' i' r := by

@@ -30,18 +30,25 @@ theorem constArr_ok {n : USize} {w : UInt64} {a : Arr .i64 n} (h : constArr n w 
 namespace Tab
 variable {A B C : Obj}
 
-/-- **`∋` on the arrays `X`** (the step `EDen` composes, `(fun xs a => a ∈ xs) ≫ T`): each cell to each of its
-elements. A cell is the slice `[lo, hi)` of the payload (`Vals.WF`, which every table keeps: `0 ≤ lo ≤ hi ≤ m`), so
-its width `hi - lo` is never negative; EXPAND of the widths, the key the cell `X[G]`, the value the payload at
-`lo[G] + u`; then `canon`. -/
-def mem {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) B) :=
+/-- **`∋` on the arrays `X`, each element with its offset in its cell**: cell `xs` to each `(xs[u], u)`. A cell is
+the slice `[lo, hi)` of the payload (`Vals.WF`, which every table keeps: `0 ≤ lo ≤ hi ≤ m`), so its width
+`hi - lo` is never negative; EXPAND of the widths, the key the cell `X[G]`, the value the payload at `lo[G] + u` and
+`u`. No `canon`: `mem` drops `u`, `bagify` keeps it so that `canon` merges equal cells but no two equal members. -/
+def memAt {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.prod B .long)) :=
   match X with
   | ⟨m, lo, hi, f⟩ => do
     -- `.sub`, `.add` read the widths and positions signed: every one is below `n * m + n + m`
     if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"mem: {n} cells × {m} elements past 2^63"
     let (T, G, u) ← expand n (← colMap .sub n hi.enc lo.enc)
-    let ix ← colMap .add T (← kgather T G n lo.enc) u
-    Tab.canon ⟨T, ← ValsB.gather (A := .arr B) T G ⟨m, lo, hi, f⟩, ← ValsB.gather T ix f⟩
+    let g ← kgather T G n lo.enc
+    let ix ← colArr .add T g u
+    pure ⟨T, ← ValsB.gather (A := .arr B) T G ⟨m, lo, hi, f⟩, (← ValsB.gather T ix.enc f, ← colArr .sub T ix.enc g)⟩
+
+/-- **`∋` on the arrays `X`** (the step `EDen` composes, `(fun xs a => a ∈ xs) ≫ T`): each cell to each of its
+elements, `memAt` without the offset, then `canon`. -/
+def mem {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) B) := do
+  let t ← memAt X
+  Tab.canon ⟨t.n, t.key, t.val.1⟩
 
 /-- **`nil` on the keys `D`** (`nilDen`): each to the empty cell, `lo = hi = 0` over a payload of no rows; no
 `canon` (decision J). -/

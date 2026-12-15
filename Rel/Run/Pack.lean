@@ -104,9 +104,10 @@ def Vals.cmpRows {A : Obj} {m : USize} (P T : Vals A m) : Except String (Enc × 
 
 /-- The pairs `cellsAscK` decides, with each pair's cell `G` and `1` where it does not ascend (returned so a reader can
 name the failing cell). A cell's `hi - lo - 1` adjacent pairs (`0` off `P`) are EXPANDed to one row each, the rows
-`lo + u` and `lo + u + 1` of pair `u` gathered and compared by `Vals.cmpRows`; adjacent `<` is the whole `Pairwise`
-by transitivity, so no other pair is read. -/
-def cellsAscPairs {o : Bool} {B : Obj} {n m : USize} (lo hi : ColB o .i64 n) (f : Vals B m) (P : Arr .u1 n) :
+`lo + u` and `lo + u + 1` of pair `u` gathered and compared by `Vals.cmpRows`; adjacent `<` (`strict`, a set) or
+`<` or `=` (a bag, its `lt + eq`) is the whole `Pairwise` by transitivity, so no other pair is read. -/
+def cellsAscPairs {o : Bool} {B : Obj} {n m : USize} (strict : Bool) (lo hi : ColB o .i64 n) (f : Vals B m)
+    (P : Arr .u1 n) :
     Except String ((T : USize) × Enc × Arr .u1 T) := do
   if 2 ^ 63 ≤ n.toNat * m.toNat + n.toNat + m.toNat then throw s!"set: {n} cells over {m} elements past 2^63"
   let L ← ColB.bound 0 lo
@@ -116,13 +117,15 @@ def cellsAscPairs {o : Bool} {B : Obj} {n m : USize} (lo hi : ColB o .i64 n) (f 
   let s ← kgather T G n L.enc
   let ce ← Vals.cmpRows (← ValsB.gather T (← colMap .add T s u) f)
     (← ValsB.gather T (← colMap .add T s u .i64 .i64 [] [(.add, 1)]) f)
-  pure ⟨T, G, ← colArr .first T ce.1 ce.1 .u1 .i64 [] [(.ne, 1)]⟩
+  -- `c + c` in a set, `c + e` (`<` or `=`) in a bag: each word `0`/`1`, so the sum is `0` iff the pair fails
+  pure ⟨T, G, ← colArr .add T ce.1 (if strict then ce.1 else ce.2) .u1 .i64 [] [(.eq, 0)]⟩
 
-/-- The set clause through the kernels (`cellsAscK_ok`), `P` a boolean column: each owned cell `[lo, hi)` of `f`'s rows
-ascending in `Obj.lt` (`cellsAscPairs`). -/
-def cellsAscK {o : Bool} {B : Obj} {n m : USize} (lo hi : ColB o .i64 n) (f : Vals B m) (P : Arr .u1 n) :
-    Except String Unit := do
-  (← cellsAscPairs lo hi f P).2.2.noneK "set: an owned cell is not ascending"
+/-- The set (`strict`) and bag clauses through the kernels (`cellsAscK_ok`), `P` a boolean column: each owned cell
+`[lo, hi)` of `f`'s rows ascending in `Obj.lt`, strictly in a set (`cellsAscPairs`). -/
+def cellsAscK {o : Bool} {B : Obj} {n m : USize} (strict : Bool) (lo hi : ColB o .i64 n) (f : Vals B m)
+    (P : Arr .u1 n) : Except String Unit := do
+  (← cellsAscPairs strict lo hi f P).2.2.noneK
+    s!"{if strict then "set" else "bag"}: an owned cell is not ascending"
 
 /-- `1` at the rows of `P` with `hi ≤ lo`. -/
 def cellsEmpty {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) : Except String (Arr .u1 n) := do
@@ -160,9 +163,11 @@ def ValsB.cellsOkOnK : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n 
       throw s!"fix: owned cell {i} has a node whose d is not its depth"
     Lang.PF.cellsOkOnK f (← tagCol m true)
   | _, .prod _ _, _, x, P => do ValsB.cellsOkOnK x.1 P; ValsB.cellsOkOnK x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P | _, .bag _, _, ⟨m, lo, hi, f⟩, P => do cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true)
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => do cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true)
   | _, .set _, _, ⟨m, lo, hi, f⟩, P => do
-    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK lo hi f P
+    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK true lo hi f P
+  | _, .bag _, _, ⟨m, lo, hi, f⟩, P => do
+    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK false lo hi f P
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P => do
     cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsNonEmptyK lo hi P
   | _, .vec k _, _, ⟨m, lo, hi, f⟩, P => do
