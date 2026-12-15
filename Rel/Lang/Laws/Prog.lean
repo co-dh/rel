@@ -93,14 +93,11 @@ theorem lamDen_total {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ ys, 
   exact ⟨ys, hl⟩
 
 /-- `elems` is a map: every set has its array, and only one. -/
-@[rel law] theorem elemsEntire : dom (elems : A.P ⟶ A.L) = 𝟙 := by
-  refine Core.Rel.ext fun s t => Iff.intro (fun h => h.1) fun e => ?_
-  subst e
-  exact ⟨rfl, Obj.elems s, rfl, rfl⟩
+-- `elems` is by definition the graph of `Obj.elems` (its `_den` bridge is `rfl`), so the graph laws apply
+@[rel law] theorem elemsEntire : dom (elems : A.P ⟶ A.L) = 𝟙 := Core.Rel.dom_graph Obj.elems
 
-@[rel law] theorem elemsSimple : (elems : A.P ⟶ A.L)° ≫ elems ≤ 𝟙 := by
-  rintro l l' ⟨s, h1, h2⟩
-  cases h1; cases h2; rfl
+/-- `elems` is simple: one array per set. -/
+@[rel law] theorem elemsSimple : (elems : A.P ⟶ A.L)° ≫ elems ≤ 𝟙 := (Core.Rel.graph_map Obj.elems).2
 
 /-- Freyd.Alg.Λ_is_map' (00-laws.typ:375), its simple half: one set per point. The entire half `dom(Λ(R)) = 𝟙`
     holds only for a finite flat target, so a law that needs it takes it as a premise. -/
@@ -492,15 +489,20 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
   Core.Rel.ext fun p zs => by rw [catRP_iff]; simp only [Row.cat, Core.Rel.graph]
 
 /-- `cat = ⦇𝟙, cons⦈ʳₚ` is a map: `(xs, ys)` has the one image `xs ++ ys`, its entire half. -/
-@[rel law] theorem catEntire {C : Obj} : dom (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) = 𝟙 := by
-  refine Core.Rel.ext fun p q => Iff.intro (fun h => h.1) fun e => ?_
-  subst e
-  exact ⟨rfl, p.1 ++ p.2, (catRP_iff p.1 p.2 _).2 rfl, (catRP_iff p.1 p.2 _).2 rfl⟩
+@[rel law] theorem catEntire {C : Obj} : dom (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) = 𝟙 :=
+  calc dom (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L)
+    -- the bridge: cat is the graph of `++`
+    _ = dom Row.cat := by rel_step [] (catRow (C := C))
+    -- a graph is entire
+    _ = 𝟙 := Core.Rel.dom_graph _
 
 /-- `cat = ⦇𝟙, cons⦈ʳₚ` is a map, its simple half. -/
-@[rel law] theorem catSimple {C : Obj} : (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L)° ≫ ⦇𝟙, cons⦈ʳₚ ≤ 𝟙 := by
-  rintro z z' ⟨⟨xs, ys⟩, h1, h2⟩
-  exact ((catRP_iff xs ys z).1 h1).trans ((catRP_iff xs ys z').1 h2).symm
+@[rel law] theorem catSimple {C : Obj} : (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L)° ≫ ⦇𝟙, cons⦈ʳₚ ≤ 𝟙 :=
+  calc (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L)° ≫ ⦇𝟙, cons⦈ʳₚ
+    -- the bridge: cat is the graph of `++`
+    _ = Row.cat° ≫ Row.cat := by rel_step [] (catRow (C := C))
+    -- a graph is simple
+    _ ≤ 𝟙 := (Core.Rel.graph_map _).2
 
 /-- A member of `xs ++ ys` is a member of `xs` or of `ys`: `cat ∋ = π₁ ∋ ∪ π₂ ∋` (`List.mem_append`). -/
 @[rel law] theorem catMem {C : Obj} : (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) ≫ «∋» = π₁ ≫ «∋» ⊔ π₂ ≫ «∋» := by
@@ -514,35 +516,11 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
     · exact ⟨_, (catRP_iff _ _ _).2 rfl, List.mem_append_left _ h⟩
     · exact ⟨_, (catRP_iff _ _ _).2 rfl, List.mem_append_right _ h⟩
 
-/-- `cat = ⦇𝟙, cons⦈ʳₚ` is lax natural for `L`: an `L S`-image of `xs ++ ys` is an image of `xs` joined to one of `ys`. -/
-@[rel law] theorem catLax (S : A ⟶ B) : ⦇𝟙, cons⦈ʳₚ ≫ L S ≤ (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ := by
-  have hs : ∀ (xs ys : List A.El) ws, List.Forall₂ S (xs ++ ys) ws →
-      ∃ w1 w2, ws = w1 ++ w2 ∧ List.Forall₂ S xs w1 ∧ List.Forall₂ S ys w2 := by
-    intro xs ys
-    induction xs with
-    | nil => exact fun ws h => ⟨[], ws, rfl, List.Forall₂.nil, h⟩
-    | cons x xs ih =>
-      intro ws h
-      obtain ⟨y, ws', hx, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
-      obtain ⟨w1, w2, rfl, h1, h2⟩ := ih ws' h'
-      exact ⟨y :: w1, w2, rfl, List.Forall₂.cons hx h1, h2⟩
-  rintro ⟨xs, ys⟩ ws ⟨zs, hz, hm⟩
-  rw [catRP_iff] at hz
-  subst hz
-  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at hm ⊢
-  obtain ⟨w1, w2, rfl, h1, h2⟩ := hs xs ys ws hm
-  exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (catRP_iff _ _ _).2 rfl⟩
+
 
 /-- The prelude's `snoc = (𝟙 × τ) ≫ cat`, written out, is the row `xs, x ↦ xs ++ [x]`, so a law on `Row.snoc` serves it. -/
 @[rel law] theorem snocRow : ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L) = Row.snoc := by
-  have hc : ∀ (xs ys zs : List A.El), (⦇𝟙, cons⦈ʳₚ : A.L × A.L ⟶ A.L) (xs, ys) zs ↔ zs = xs ++ ys := by
-    intro xs ys zs
-    rw [foldRP_iff]
-    induction xs generalizing zs with
-    | nil => exact eq_comm
-    | cons x xs ih =>
-      simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
-      exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
+  have hc : ∀ (xs ys zs : List A.El), (⦇𝟙, cons⦈ʳₚ : A.L × A.L ⟶ A.L) (xs, ys) zs ↔ zs = xs ++ ys := catRP_iff
   have hl : ∀ (x : A.El) b, (∃ c, Λ 𝟙 x c ∧ elems c b) ↔ b = [x] := fun x b => by
     have h := congrFun (congrFun (Λ_elems (B := A) 𝟙) x) b
     simp only [Relation.Comp] at h
@@ -1451,15 +1429,32 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 /-! ### The list rows under `L`: `cat`, `τ` and `at(i)` move positions only, so they commute with `L S` -/
 
-/-- `cat` is natural: `(L S × L S) cat = cat L S`; `catLax` is its `≥`. -/
+/-- `cat` is natural: `(L S × L S) cat = cat L S`; pointwise, because `List.Forall₂ S` splits at `++`
+    (`List.rel_append` and its converse). -/
 @[rel law] theorem catNat (S : A ⟶ B) : (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ = ⦇𝟙, cons⦈ʳₚ ≫ L S := by
-  refine le_antisymm ?_ (catLax S)
-  rintro ⟨xs, ys⟩ ws ⟨⟨w1, w2⟩, ⟨h1, h2⟩, hz⟩
-  rw [catRP_iff] at hz
-  subst hz
-  refine ⟨xs ++ ys, (catRP_iff _ _ _).2 rfl, ?_⟩
-  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h1 h2 ⊢
-  exact List.rel_append h1 h2
+  refine le_antisymm ?_ ?_
+  · rintro ⟨xs, ys⟩ ws ⟨⟨w1, w2⟩, ⟨h1, h2⟩, hz⟩
+    rw [catRP_iff] at hz
+    subst hz
+    refine ⟨xs ++ ys, (catRP_iff _ _ _).2 rfl, ?_⟩
+    simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h1 h2 ⊢
+    exact List.rel_append h1 h2
+  · have hs : ∀ (xs ys : List A.El) ws, List.Forall₂ S (xs ++ ys) ws →
+        ∃ w1 w2, ws = w1 ++ w2 ∧ List.Forall₂ S xs w1 ∧ List.Forall₂ S ys w2 := by
+      intro xs ys
+      induction xs with
+      | nil => exact fun ws h => ⟨[], ws, rfl, List.Forall₂.nil, h⟩
+      | cons x xs ih =>
+        intro ws h
+        obtain ⟨y, ws', hx, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+        obtain ⟨w1, w2, rfl, h1, h2⟩ := ih ws' h'
+        exact ⟨y :: w1, w2, rfl, List.Forall₂.cons hx h1, h2⟩
+    rintro ⟨xs, ys⟩ ws ⟨zs, hz, hm⟩
+    rw [catRP_iff] at hz
+    subst hz
+    simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at hm ⊢
+    obtain ⟨w1, w2, rfl, h1, h2⟩ := hs xs ys ws hm
+    exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (catRP_iff _ _ _).2 rfl⟩
 
 /-- `τ` is natural: `Λ(𝟙) elems L(S) = S Λ(𝟙) elems`, the singleton of an `S`-image is the `L(S)`-image of the
     singleton. -/
