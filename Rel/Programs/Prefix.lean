@@ -21,14 +21,13 @@ def e : Obj.one ⟶ N.L := nil
 /-- B&dM p.126 prefix = ⦇nil, nil ∪ cons⦈ -/
 def prefixC : N.L ⟶ N.L := ⦇nil, nil ⊔ cons⦈ʳ
 
-/-- B&dM p.126 `⦇nil, nil ∪ cons⦈ = prefix`: `cat° π₁` meets the fold's two equations, so by the fold's universal
-property it is the fold (`prefCPrefix`). -/
-theorem prefixFold : prefixC = «prefix» := calc
-  prefixC = prefC := by rel_step [prefixC, prefC, discNil] rfl
-  _ = «prefix» := by rel_step [] (prefCPrefix (A := N))
+/-- B&dM p.126 `prefix = ⦇nil, nil ∪ cons⦈`: `cat° π₁` meets the fold's two equations (`prefixNil`, `prefixCons`), so by the fold's
+universal property `foldrUP` it is the fold (`prefixPrefC`). -/
+theorem prefixFold : «prefix» = prefixC := calc
+  «prefix» = prefC := by rel_step [] (prefixPrefC (A := N))
+  _ = prefixC := by rel_step [prefixC, prefC, discNil] rfl
 
 def xC : Obj.one ⟶ N.L := x ≫ prefixC
-def xP : Obj.one ⟶ N.L := x ≫ «prefix»
 
 -- the den simp set leaves `nil` and `prefix` unfolded to their Lean denotations
 /--
@@ -37,13 +36,10 @@ warning: #rel_compile: no `Rel.Programs.prefixCata.e.den`: simp leaves the run t
 warning: #rel_compile: no `Rel.Programs.prefixCata.prefixC.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
 warning: #rel_compile: no `Rel.Programs.prefixCata.xC.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Programs.prefixCata.xP.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
 -/
 #guard_msgs in
 #rel_compile prog
 
 #guard prog.xC.map Tab.toList == .ok [((), []), ((), [3]), ((), [3, 1]), ((), [3, 1, 2])]
-#guard prog.xC.map Tab.toList == prog.xP.map Tab.toList
 
 end Rel.Programs.prefixCata

@@ -15,7 +15,7 @@ variable {A B : Obj}
 
 /-- freyd's `⊸ nil`: `nil` at `A × A.L`, the step that ends a prefix. -/
 @[rel law] def discNil : A × A.L ⟶ A.L := nil
-/-- freyd's `prefix` on cons lists (the prelude's `prefix`, `cat° ≫ π₁`, by `prefCPrefix`). -/
+/-- freyd's `prefix` on cons lists (the prelude's `prefix`, `cat° ≫ π₁`, by `prefixPrefC`). -/
 @[rel law] def prefC : A.L ⟶ A.L := ⦇nil, discNil ⊔ cons⦈ʳ
 
 theorem nil_iff (a : A.El) (l : List B.El) : (nil : A ⟶ B.L) a l ↔ l = [] := by
@@ -93,9 +93,9 @@ theorem prefix_iff (xs v : List A.El) : («prefix» : A.L ⟶ A.L) xs v ↔ v <+
       exact List.prefix_cons_iff.2 (Or.inr ⟨u, rfl, (prefix_iff _ _).1 hu⟩)
 
 /-- B&dM p.126 `prefix = ⦇nil, nil ∪ cons⦈`: `prefix` meets both equations of the fold, so by `foldrUP` it is the
-fold. -/
-@[rel law] theorem prefCPrefix : (prefC : A.L ⟶ A.L) = «prefix» :=
-  ((foldrUP nil _ _).2 ⟨prefixNil, prefixCons⟩).symm
+fold. A law of its own because a calc step cites a law applied to Rel terms, never `(foldrUP …).2 ⟨…⟩`. -/
+@[rel law] theorem prefixPrefC : «prefix» = (prefC : A.L ⟶ A.L) :=
+  (foldrUP nil _ _).2 ⟨prefixNil, prefixCons⟩
 
 /-- `prefC ≫ L(p)` at `[]` (freyd's `takewhile_alg_comm`, its `nil` half): the one prefix of `[]` is `[]`. -/
 @[rel law] theorem takewhileNil (p : A ⟶ A) : (nil : Obj.one ⟶ A.L) ≫ prefC ≫ L p = nil := by

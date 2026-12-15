@@ -22,8 +22,8 @@ def e : Obj.one ⟶ N.L := nil
 
 /-- (xs, a) with every element of xs ≤ a (Lean `ok`, read from the end) -/
 def ok : N.L × N ⟶ N.L × N := ⟨π₂, π₁⟩ ≫ cor ((leq (𝟙 : N ⟶ N))° / ∋) ≫ ⟨π₂, π₁⟩
-/-- B&dM's `perm snoc° ok`, written as the converse of the insertion it undoes: `perm° = perm`, and the converse
-of `perm` does not run on demand -/
+/-- B&dM's `perm snoc° ok`, written as the converse of the insertion it undoes because the converse of `perm` does
+not run; the two agree by `perm° = perm` and `ok° = ok`, which no calc here proves yet -/
 def select : N.L ⟶ N.L × N := (ok ≫ snoc ≫ perm)°
 
 /-- The converse of a fold needs the arrays it folds: every rearrangement of an input. -/
