@@ -37,15 +37,15 @@
 共 23 步，都是 CylinderList 里现有的证明改写成 Lean calc。今天的写法每一步只写依据、不写结果是哪里来的：
 
 ```
-theorem fusion if F(𝟙,R) ⊑ al R al°, R R ⊑ R then F(𝟙, N(elems est(R))) Q ⊑ gen N(elems est(R)) := calc
-  F(𝟙, N(elems est(R))) Q
+theorem fusion if F(𝟙,R) ⊑ al R al°, R R ⊑ R then F(𝟙, N(est(R))) Q ⊑ gen N(est(R)) := calc
+  F(𝟙, N(est(R))) Q
     := ≜ Q
-  F(𝟙, N(elems est(R))) F(𝟙, moves trans N(elems est(R))) zipF N(al)
-    = := nonEmptyComp(N(elems est(R)), moves trans N(elems est(R)))
+  F(𝟙, N(est(R))) F(𝟙, moves trans N(est(R))) zipF N(al)
+    = := nonEmptyComp(N(est(R)), moves trans N(est(R)))
   …
 ```
 
-排版用的简写（不是 Lean 定义）：`E` 是 `elems ≫ est R`，`G` 是 `junc (R ≫ inl) (rprodMap R S ≫ inr)`，即 `F R S` 展开后的形状。
+排版用的简写（不是 Lean 定义）：`E` 是 `est R`，`G` 是 `junc (R ≫ inl) (rprodMap R S ≫ inr)`，即 `F R S` 展开后的形状。
 
 ```lean
 theorem zipFLax2 (R : Rel α β) (S : Rel γ δ) : F (N R) (N S) ≫ zipF ≤ zipF ≫ N (F R S) := calc

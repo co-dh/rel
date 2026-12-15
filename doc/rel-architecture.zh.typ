@@ -888,7 +888,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     `Λ` 把 lax natural `∋ᶠ : F ⇝ id` 变成 `Λ(∋ᶠ) : F ⇝ E`（`T` 上即 `setify = Λ(∋)`），对函数 `f` 严格自然：`F(f) Λ(∋ᶠ) = Λ(∋ᶠ) E(f)`；`τ = Λ(𝟙) : id ⇝ E` 同理],
     [已有的认证定理（索引中名字含 lax、natural）：`prefixLaxNatural` `movesLax` `zipLax` `fold1Lax` `zipNatural`
     `singleton_natural`（`τ`，前提 `f` 是函数）；`E` 的 relator 律 `EDen_comp` `EDen_union` `EDen_absorb`；`∋` `est` `front` 有含义与若干律
-    （`Tm.mem_den` `Tm.est_den` `Tm.front_den` `estMap_den` `fmapEstCompLeFmapEpsComp`）。对函子泛型的陈述现在有两条：`hyloLax`、`hyloFusion`（`Rel/Lang/Laws/HyloUP.lean`；`hyloFusion` 带 `hyloUP` 的前提 mem/loc/wf）；list 的 `mapDen_id` `mapDen_comp` `mapDen_recip` `mapDen_mono` 是 `listRelator` 的实例，`foldrDen_fusion` `Tm.foldr_fusion_den` `Tm.fold_fusion_den` 是 `hyloFusion` 的实例。仍写死在 list 上的三条各有原因：`Tm.prodComp_den`（`prodComp` 对常量 `E` 泛型，`gmapComp_den` 固定了 `E`，两者不是同一陈述）、`transW` 与 `tauEstR`（`fold1Lax` 的前提在同一程序内按陈述原文查找，不改前提查找就不能换成泛型版）。
+    （`Tm.mem_den` `Tm.est_den` `Tm.front_den` `estMap_den` `fmapEstCompLeFmapEpsComp`）。对函子泛型的陈述现在有两条：`hyloLax`、`hyloFusion`（`Rel/Core/Initial.lean`；`hyloFusion` 带 `hyloUP` 的前提 mem/loc/wf）；list 的 `mapDen_id` `mapDen_comp` `mapDen_recip` `mapDen_mono` 是 `listRelator` 的实例，`foldrDen_fusion` `Tm.foldr_fusion_den` `Tm.fold_fusion_den` 是 `hyloFusion` 的实例。仍写死在 list 上的三条各有原因：`Tm.prodComp_den`（`prodComp` 对常量 `E` 泛型，`gmapComp_den` 固定了 `E`，两者不是同一陈述）、`transW` 与 `tauEstR`（`fold1Lax` 的前提在同一程序内按陈述原文查找，不改前提查找就不能换成泛型版）。
     未逐条读：`∋` `est` `front` 是否已有形如 `F(R) φ ⊑ φ G(R)` 的定理（索引里没有以 lax 命名的），步骤 3 先核对],
 )
 
@@ -991,7 +991,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
   [1], [✅ 5858ed8。`PF`（`const (A : Obj)`，暂不互归纳；步 6 改为互归纳）、`PF.app`、`PF.map : Tm A B → Tm F(A) F(B)`；`hyloG` 的 `X` `×` `+` 规则改为读出 `PF` 再调 `PF.map`，`[ ]` 规则（`mapRow`，与 `T` 的复合）不变], [`Rel/Run/Lang/Tm.lean`、`Elab.lean`], [—],
   [2], [✅ a45d46d。`PF.mapDen`、`PF.map_den`；结构 `Relator` 与 `×` `+` 恒等、复合的实例（在 `Rel/Core`，构造性；P5 = L）；`PF`、list 的实例（在 Lang；`E` 是 lax，不是实例；list 的四律已证，依赖 `Classical.choice`）], [新 `Rel/Core/Relator.lean`、新 `Rel/Lang/Laws/Relator.lean`；`Den.lean`], [1],
   [3], [✅ c36ceae。`∋ᶠ`、`F(R) ∋ᶠ ⊑ ∋ᶠ R`、局部性；`Tm.kids` `Tm.den_local` 按它重述], [`Relator.lean`、`Tm.lean`、`Den.lean`], [2],
-  [4], [✅ fac3a23。`hyloUP`、`hyloInd`（陈述在 `Relator` 上）；引理 `foldStep = [nil,snoc]° F(X) [⊤ ran(e), S]`（与 `ʳ` 的一条）；`foldUP` `foldrUP` 改为 `hyloUP` 的特例、`forest_ind` 改为 `hyloInd` 的特例（三条的陈述不变）], [新 `Rel/Lang/Laws/HyloUP.lean`；`FoldUP.lean`、`PartyCost.lean`], [3],
+  [4], [✅ fac3a23。`hyloUP`、`hyloInd`（陈述在 `Relator` 上）；引理 `foldStep = [nil,snoc]° F(X) [⊤ ran(e), S]`（与 `ʳ` 的一条）；`foldUP` `foldrUP` 改为 `hyloUP` 的特例、`forest_ind` 改为 `hyloInd` 的特例（三条的陈述不变）], [新 `Rel/Lang/Laws/HyloUP.lean`（GEN-F3 并入 `Rel/Core/Initial.lean`）；`FoldUP.lean`、`PartyCost.lean`], [3],
   [5], [✅ dcc6737。`⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])` 与 `ʳ` 的一条：构造子与定义的绑定定理], [`Rel/Lang/Laws/FoldUP.lean`], [4],
   [6], [✅ 3cc0a32、3f80c85（叶子 `α`）、6f19ec2（elaboration）。`Obj.fix`（`Obj` 与 `PF` 互归纳）、`PF.Sh`（行类型与子节点数 `m`）、`El(μ(F))` = 行表加 `TreeOK`（P1 = U，§8.2）、叶子 `α` 及其 `den`、Lambek 同构；`⦇h⦈` 在源为 `μ(F)` 时 elaborate 为 `hylo(α°, h)`], [`Rel/Run/Core.lean`、`Tm.lean`、`Den.lean`、`Elab.lean`], [1],
   [7], [`μ(F)` 的列 = `arr` 布局，`els` = preorder 节点行（§8.7）：`Schema` 把 `μ(F)` 布局为格 `lo` `hi` 加节点行 `d`、`F(1)` 的列（P9 = V：存 `d`，不存 `p`）；`α`（`cat` 加一行）、`α°`（一遍 `scan` → where，共享节点行）；
