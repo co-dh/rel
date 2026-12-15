@@ -164,7 +164,7 @@ warning: #rel_compile: no `Rel.Programs.chess.Wb.den`: simp leaves the run term'
 warning: #rel_compile: no `Rel.Programs.chess.Pinb.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
 ---
 warning: #rel_compile: no `Rel.Programs.chess.Ω.den`: simp: Tactic `simp` failed with a nested error:
-(deterministic) timeout at `simp`, maximum number of heartbeats (200000) has been reached
+(deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached
 
 Note: Use `set_option maxHeartbeats <num>` to set the limit.
 
@@ -187,12 +187,11 @@ warning: #rel_compile: no `Rel.Programs.chess.W₁.den`: simp leaves the run ter
 warning: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
 ---
 warning: #rel_compile: no `Rel.Programs.chess.mate.den`: simp: Tactic `simp` failed with a nested error:
-Tactic `simp` failed with a nested error:
 (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached
 
 Note: Use `set_option maxHeartbeats <num>` to set the limit.
 
-Hint: Additional diagnostic information may be available using 
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
 ---
 warning: #rel_compile: no `Rel.Programs.chess.m.den`: simp: Tactic `simp` failed with a nested error:
 (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached
