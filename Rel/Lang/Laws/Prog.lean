@@ -1554,7 +1554,7 @@ end
       · exact hmb ▸ hmax c hcx hcm
       · exact (hS _ _).2 (h _ _ ⟨_, (hS _ _).1 (hbmax _ hmy hmb), (hS _ _).1 (hmax c hcx hcm)⟩)
 
-/-- AOP Lemma 7.13 at \`F(A, X) = A × X\` (B&dM p.126 \`cp ≜ Λ(𝟙 × ∋)\`): with \`R\` monotone for \`cons\`, the minimum under
+/-- B&dM (7.13), p.182, at \`F(A, X) = A × X\` (B&dM p.126 \`cp ≜ Λ(𝟙 × ∋)\`): with \`R\` monotone for \`cons\`, the minimum under
     a new head is beaten by the minimum of the candidates, each with that head in front. -/
 @[rel law] theorem cons713 {R : B.L ⟶ B.L} (h : prod (𝟙 : B ⟶ B) R ≤ cons ≫ R ≫ cons°) :
     prod (𝟙 : B ⟶ B) (∋ ⊓ ((R ⊔ 𝟙) / ∋)° : B.L.L ⟶ B.L) ≫ cons ≤
