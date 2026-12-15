@@ -16,8 +16,8 @@ Not ported:
   argument no allegory law states.
 - powerRelMapCompEst (07-optimisation.typ:33): moving `E(f)` through `est` needs `f`'s image of a set, which has
   no point-free law here.
-- powerRel_comp_est_le (07-optimisation.typ:196), powerRel_est_eq_bigUnion (:39), powerRel_est_le_bigUnion (:212):
-  `powerRel` has no closed Rel term. -/
+- powerRel_comp_est_le (07-optimisation.typ:196), powerRel_est_le_bigUnion (:212): `powerRel` has no closed Rel
+  term; powerRel_est_eq_bigUnion (:39) is `estUnion`, stated on `Λ(S) E(…)` in its place. -/
 
 open Rel Rel.Prog Rel.Prelude
 
@@ -74,6 +74,22 @@ theorem estMap (P : B ⟶ A) (Q : A ⟶ A) (hs : P° ≫ P ≤ 𝟙) : Λ P ≫ 
   calc Λ P ≫ elems ≫ est Q = P ⊓ P° \ (Q ⊔ 𝟙)° := lamCompEst P Q (lamSimpleEntire hs)
     _ = P ⊓ P° \ (Q° ⊔ 𝟙) := by rel_step [] (Core.Rel.recip_union Q 𝟙)
     _ = P := inf_of_le_left (GaloisConnection.le_u (Core.Rel.galois_ldiv P°) (le_trans hs le_sup_right))
+
+/-- Freyd.Alg.powerRel_est_eq_bigUnion (07-optimisation.typ:39) with Freyd.Alg.Λ_absorption: the greatest over the
+`S`-image of each member's greatest `P`-value is the greatest `(S P)`-value; companion (7.2.5b) p. 59 uses it at
+`S = suffix`, `P = prefix sum`. -/
+theorem estUnion (S : C ⟶ B) (P : B ⟶ A) (Q : A ⟶ A) (hS : dom (Λ S) = 𝟙) (hP : dom (Λ P) = 𝟙)
+    (hSX : dom (Λ (S ≫ Λ P ≫ elems ≫ est Q)) = 𝟙) (hSP : dom (Λ (S ≫ P)) = 𝟙)
+    (htr : (Q ⊔ 𝟙) ≫ (Q ⊔ 𝟙) ≤ Q ⊔ 𝟙) (hX : dom (P ⊓ P° \ (Q ⊔ 𝟙)°) = 𝟙) :
+    Λ S ≫ E (Λ P ≫ elems ≫ est Q) ≫ elems ≫ est Q = Λ (S ≫ P) ≫ elems ≫ est Q :=
+  calc Λ S ≫ E (Λ P ≫ elems ≫ est Q) ≫ elems ≫ est Q
+        = Λ (S ≫ Λ P ≫ elems ≫ est Q) ≫ elems ≫ est Q := by rel_step [] (absorption S (Λ P ≫ elems ≫ est Q) hS)
+    _ = (S ≫ Λ P ≫ elems ≫ est Q) ⊓ (S ≫ Λ P ≫ elems ≫ est Q)° \ (Q ⊔ 𝟙)° := by
+        rel_step [] (lamCompEst _ Q hSX)
+    _ = (S ≫ (P ⊓ P° \ (Q ⊔ 𝟙)°)) ⊓ (S ≫ (P ⊓ P° \ (Q ⊔ 𝟙)°))° \ (Q ⊔ 𝟙)° := by
+        rel_step [] (lamCompEst P Q hP)
+    _ = (S ≫ P) ⊓ (S ≫ P)° \ (Q ⊔ 𝟙)° := by rel_step [] (estComp S P (Q ⊔ 𝟙) htr hX)
+    _ = Λ (S ≫ P) ≫ elems ≫ est Q := by rel_step [] (lamCompEst (S ≫ P) Q hSP)
 
 /-- Freyd.Alg.singletonMap_comp_est (07-optimisation.typ:27): `τ elems est(Q) = 𝟙 ∩ (Q ∪ 𝟙)°`, `lamCompEst` at
 `S = 𝟙`. -/
