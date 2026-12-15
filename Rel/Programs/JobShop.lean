@@ -49,9 +49,7 @@ def sched : Obj.one ⟶ (Job × N).L := jobs ≫ ⦇nil, step⦈
 def s : Job ⟶ N := π₁° ≫ ran (sched ≫ ∋) ≫ π₂
 
 -- the den simp set closes no `est`, `nil`, `plus` or literal bounded by `≤`: these run unproved
-/-- warning: #rel_compile: no `Rel.Programs.jobshop.pre.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.fin.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+/-- warning: #rel_compile: no `Rel.Programs.jobshop.fin.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Programs.jobshop.bef.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---

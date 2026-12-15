@@ -123,11 +123,7 @@ warning: #rel_compile: no `Rel.Programs.chess.rt.den`: simp leaves both sides wi
 ---
 warning: #rel_compile: no `Rel.Programs.chess.lf.den`: simp leaves both sides with the same constants, arranged differently
 ---
-warning: #rel_compile: no `Rel.Programs.chess.ur.den`: simp leaves both sides with the same constants, arranged differently
----
 warning: #rel_compile: no `Rel.Programs.chess.ul.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.dr.den`: simp leaves both sides with the same constants, arranged differently
 ---
 warning: #rel_compile: no `Rel.Programs.chess.dl.den`: simp leaves both sides with the same constants, arranged differently
 ---

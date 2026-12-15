@@ -46,14 +46,6 @@ open scoped Rel.Core.Rel
   funext a xs; simp only [Core.Rel.graph]
   exact propext (lamDen_id_iff a xs)
 
-/-- `Λ(⊥)` is `nil`: the empty set's list is `[]`. -/
-@[rel_hom] theorem lamDen_bot {A B : Obj} : lamDen (⊥ : _root_.Rel A.El B.El) = nilDen := by
-  funext a ys; apply propext; rw [lamDen_iff]
-  simp only [nilDen, Core.Rel.graph]
-  constructor
-  · rintro ⟨-, h⟩; exact List.eq_nil_iff_forall_not_mem.2 fun b hb => (h b).1 hb
-  · rintro rfl; simp
-
 /-- A fold reads its seed only through its image. -/
 @[rel_hom] theorem foldDen_seed {E V : Obj} {T T' : _root_.Rel V.El V.El} (S : _root_.Rel (Obj.prod V E).El V.El)
     (h : ∀ v, (∃ a, T a v) ↔ ∃ a, T' a v) : foldDen T S = foldDen T' S := by
