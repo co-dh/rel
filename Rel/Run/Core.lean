@@ -722,8 +722,8 @@ end
 
 mutual
 /-- An element of a side: a tuple of its atoms' elements; of `fix F`, the preorder shape rows of one tree
-    (`TreeOK`), the `d` column of the stored layout being determined by them; of `set b`, Mathlib's `Finset`
-    (architecture L2: a cell stores its members in any order). -/
+    (`TreeOK`), the `d` column of the stored layout being determined by them; of `set b` and `bag b`, Mathlib's
+    `Finset` and `Multiset`, a cell storing its members ascending by key so cells compare itemwise. -/
 @[reducible] def Obj.El : Obj → Type
   | .atom t => Carrier t
   | .prod a b => a.El × b.El

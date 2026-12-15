@@ -937,8 +937,7 @@ theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB 
     rcases List.mem_append.1 hc with hc | hc
     · exact ValsB.cols_wf _ h1 c hc
     · exact ValsB.cols_wf _ h2 c hc
-  | _, .bag _, _, _, _, h, _, _ => by simp [ValsB.cols] at h
-  | _, .arr _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .set _, _, ⟨_, _, _, _⟩, _, h, c, hc
+  | _, .arr _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .set _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .bag _, _, ⟨_, _, _, _⟩, _, h, c, hc
   | _, .nonEmpty _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .vec _ _, _, ⟨_, _, _, _⟩, _, h, c, hc => by
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -1487,7 +1486,9 @@ theorem ValsB.row_of_codes : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     obtain ⟨k1, k2⟩ := List.append_inj hk (by simp [seenKey])
     show (ValsB.row x.1 i, ValsB.row x.2 i) = (ValsB.row x.1 i', ValsB.row x.2 i')
     rw [ValsB.row_of_codes x.1 P hw.1 h1 hc1 i i' hp hp' k1, ValsB.row_of_codes x.2 P hw.2 h2 hc2 i i' hp hp' k2]
-  | _, .bag _, _, _, _, _, _, hes, _, _, _, _, _, _, _ => by simp [ValsB.cols] at hes
+  | _, .bag b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
+    congrArg Multiset.ofList (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+      (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
     ValsB.row_of_codes_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' k k'
       trivial trivial) i i' hp hp' hk
@@ -1702,7 +1703,6 @@ theorem ValsB.codes_of_unowned : {A : Obj} → {n : USize} → (x : ValsB true A
     have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
       simp [seenKey, ascKeys_append]
     rw [hs, hs, ValsB.codes_of_unowned x.1 P hw.1 h1 hc1 i i' hp hp', ValsB.codes_of_unowned x.2 P hw.2 h2 hc2 i i' hp hp']
-  | .bag _, _, _, _, _, _, hes, _, _, _, _, _, _ => by simp [ValsB.cols] at hes
   | .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
     obtain ⟨-, fs, hfs, -⟩ := ValsB.cols_arr hw hes hc
     obtain rfl : es = [(.cells n c lo.enc hi.enc fs, .pos)] := by
@@ -1710,6 +1710,7 @@ theorem ValsB.codes_of_unowned : {A : Obj} → {n : USize} → (x : ValsB true A
     exact cells_codes_unowned hw.1 i i' hp hp'
   | .fix _, n, ⟨c, lo, hi, _, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp'
   | .set _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp'
+  | .bag _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp'
   | .nonEmpty _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp'
   | .vec _ _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp' => by
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
@@ -1867,7 +1868,12 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     have hs : ∀ q, seenKey n (es1 ++ es2) q = seenKey n es1 q ++ seenKey n es2 q := fun q => by
       simp [seenKey, ascKeys_append]
     rw [hs, hs, ValsB.codes_of_row x.1 P hw.1 h1 hc1 i i' hp hp' r1, ValsB.codes_of_row x.2 P hw.2 h2 hc2 i i' hp hp' r2]
-  | _, .bag _, _, _, _, _, _, hes, _, _, _, _, _, _, _ => by simp [ValsB.cols] at hes
+  | _, .bag b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
+    -- two owned cells are non-decreasing by key, an injective one, so equal bags are equal cells
+    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+      (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp'
+      ((Multiset.coe_eq_coe.1 hr).eq_of_pairwise (fun x y _ _ h1 h2 => Obj.key_inj b x y (le_antisymm h1 h2))
+        (hw.2.2.2.2 i hp) (hw.2.2.2.2 i' hp'))
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr =>
     ValsB.codes_of_row_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2 hfs hcs' k k'
       trivial trivial) i i' hp hp' hr
