@@ -25,6 +25,10 @@ def Three.U : Three ⟶ Three := range 0 2
 abbrev Three.a : Three.El := 0
 abbrev Three.b : Three.El := 1
 abbrev Three.c : Three.El := 5
+abbrev Dup : Obj := Obj.long
+def Dup.U : Dup ⟶ Dup := range 0 1
+abbrev Dup.a : Dup.El := 0
+abbrev Dup.b : Dup.El := 0
 abbrev One : Obj := Obj.long
 def One.U : One ⟶ One := range 0 0
 abbrev One.a : One.El := 0
@@ -43,6 +47,8 @@ error: #rel_compile: `Rel.Lang.TestCompileObjErr.Job.AxleF`: the element 0 of `R
 error: #rel_compile: `Rel.Lang.TestCompileObjErr.Two`: its universe 0…2 is not `0…1`, the codes of its elements [a, b]
 ---
 error: #rel_compile: `Rel.Lang.TestCompileObjErr.Three.c`: the element 2 of `Rel.Lang.TestCompileObjErr.Three` is 5, not its code 2
+---
+error: #rel_compile: `Rel.Lang.TestCompileObjErr.Dup.b`: the element 1 of `Rel.Lang.TestCompileObjErr.Dup` is 0, not its code 1
 ---
 error: #rel_compile: `Rel.Lang.TestCompileObjErr.One`: its one element [a] makes it the object `Obj.one`, the element `()`; `Obj.long` with a universe has two or more
 ---

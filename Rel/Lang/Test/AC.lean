@@ -1,24 +1,39 @@
-import Rel.Lang.Test.Common
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Lang.Test
+/-! Arc consistency on `y = x²` with both arcs, `x → y` by `sq` and `y → x` by `sq°`: a two-element object
+    `V = {x, y}` (element `i` is the code `i`) end to end. -/
 
-open Tab Rel.Lang Rel.Alg Rel
+rel_module
 
--- arc consistency on `y = x²` with both arcs, `x → y` by `sq` and `y → x` by `sq°`
-open Rel.Programs.prelude in
-rel_program square where
-    obj V = {x,y}
-    obj D = 0…9
-    A : V ⟶ V ≜ {(x,y)}
-    Ac : V ⟶ V ≜ A°
-    sq : D ⟶ D ≜ {(0,0),(1,1),(2,4),(3,9)}
-    sqc : D ⟶ D ≜ sq°
-    uV : V ⟶ V ≜ 𝟙(V)
-    uD : D ⟶ D ≜ 𝟙(D)
-    s : V ⟶ D ≜ ⊤(V,D)
-    z : V ⟶ D ≜ νZ : s ∩ (A\(Z sq)) ∩ (A°\(Z sq°))
-    test z = {(x,0),(x,1),(x,2),(x,3),(y,0),(y,1),(y,4),(y,9)}
+namespace Rel.Lang.Test.square
 
+open Rel Rel.Prog
 
+abbrev V : Obj := Obj.long
+def V.U : V ⟶ V := range 0 1
+abbrev V.x : V.El := 0
+abbrev V.y : V.El := 1
+abbrev D : Obj := Obj.long
+def D.U : D ⟶ D := range 0 9
 
-end Rel.Lang.Test
+def A : V ⟶ V := {(V.x, V.y)}
+def Ac : V ⟶ V := A°
+def sq : D ⟶ D := {(0,0),(1,1),(2,4),(3,9)}
+def sqc : D ⟶ D := sq°
+def s : V ⟶ D := V.U ≫ ⊤ ≫ D.U
+def z : V ⟶ D := Core.Rel.nu fun Z => s ⊓ A \ (Z ≫ sq) ⊓ Ac \ (Z ≫ sqc)
+
+-- the den simp set does not close the left division (`A \ (Z ≫ sq)`, as SudokuAC's `s₀`): `z` runs, its soundness unproved
+/--
+warning: #rel_compile: no `Rel.Lang.Test.square.z.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen]
+-/
+#guard_msgs in
+#rel_compile prog
+
+#guard match prog.z with
+  | .ok t => let e : List (V.El × D.El) := [(V.x,0),(V.x,1),(V.x,2),(V.x,3),(V.y,0),(V.y,1),(V.y,4),(V.y,9)]
+    t.toList.all e.contains && e.all t.toList.contains
+  | .error _ => false
+
+end Rel.Lang.Test.square
