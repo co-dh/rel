@@ -44,18 +44,19 @@ theorem Obj.lt_trichotomy (A : Obj) (x y : A.El) : A.lt x y ∨ A.key x = A.key 
 
 /-- **A list keyed element by element is self-delimiting** where each element's key `k` is: the key of an `arr` or a
 `fix F` element. -/
-theorem listKey_prefix {β : Type} (k : β → List Nat) (hk : ∀ x y r s, k x ++ r = k y ++ s → k x = k y) :
-    (xs ys : List β) → (r s : List Nat) → xs.foldr (fun x t => 1 :: k x ++ t) [0] ++ r =
+theorem listKey_prefix {β : Type} (k : β → List Nat) : (xs ys : List β) →
+    (∀ x ∈ xs, ∀ y ∈ ys, ∀ r s, k x ++ r = k y ++ s → k x = k y) → (r s : List Nat) → xs.foldr (fun x t => 1 :: k x ++ t) [0] ++ r =
       ys.foldr (fun x t => 1 :: k x ++ t) [0] ++ s →
       xs.foldr (fun x t => 1 :: k x ++ t) [0] = ys.foldr (fun x t => 1 :: k x ++ t) [0]
-  | [], [], _, _, _ => rfl
-  | [], _ :: _, _, _, h => by simp at h
-  | _ :: _, [], _, _, h => by simp at h
-  | x :: xs, y :: ys, r, s, h => by
+  | [], [], _, _, _, _ => rfl
+  | [], _ :: _, _, _, _, h => by simp at h
+  | _ :: _, [], _, _, _, h => by simp at h
+  | x :: xs, y :: ys, hk, r, s, h => by
     simp only [List.foldr_cons, List.cons_append, List.cons.injEq, true_and, List.append_assoc] at h ⊢
-    have e := hk x y _ _ h
+    have e := hk x (.head _) y (.head _) _ _ h
     rw [e, List.append_cancel_left_eq] at h
-    rw [e]; exact congrArg (k y ++ ·) (listKey_prefix k hk xs ys r s h)
+    rw [e]; exact congrArg (k y ++ ·)
+      (listKey_prefix k xs ys (fun x hx y hy => hk x (.tail _ hx) y (.tail _ hy)) r s h)
 
 mutual
 /-- **Keys are self-delimiting**: a key that a key extends is that key. -/
@@ -68,7 +69,7 @@ theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
     have e := Obj.key_prefix a x x' _ _ h
     rw [e, List.append_cancel_left_eq] at h
     rw [e, Obj.key_prefix b y y' _ _ h]
-  | .arr b, xs, ys, r, s, h => listKey_prefix b.key (fun x y r s h => Obj.key_prefix b x y r s h) xs ys r s h
+  | .arr b, xs, ys, r, s, h => listKey_prefix b.key xs ys (fun x _ y _ r s h => Obj.key_prefix b x y r s h) r s h
   | .sum a b, .inl x, .inl y, r, s, h => by
     simp only [Obj.key, List.cons_append, List.cons.injEq, true_and] at h ⊢; exact Obj.key_prefix a x y _ _ h
   | .sum a b, .inr x, .inr y, r, s, h => by
@@ -76,11 +77,15 @@ theorem Obj.key_prefix : (A : Obj) → (x y : A.El) → (r s : List Nat) →
   | .sum _ _, .inl _, .inr _, _, _, h => by simp [Obj.key] at h
   | .sum _ _, .inr _, .inl _, _, _, h => by simp [Obj.key] at h
   | .one, (), (), _, _, _ => rfl
-  | .set b, x, y, r, s, h => listKey_prefix b.key (fun x y r s h => Obj.key_prefix b x y r s h) x.1 y.1 r s h
-  | .vec _ b, x, y, r, s, h => listKey_prefix b.key (fun x y r s h => Obj.key_prefix b x y r s h) x.1 y.1 r s h
-  | .nonEmpty b, x, y, r, s, h => listKey_prefix b.key (fun x y r s h => Obj.key_prefix b x y r s h) x.1 y.1 r s h
+  | .set b, x, y, r, s, h => listKey_prefix b.key x.1 y.1 (fun x _ y _ r s h => Obj.key_prefix b x y r s h) r s h
+  | .vec _ b, x, y, r, s, h => listKey_prefix b.key x.1 y.1 (fun x _ y _ r s h => Obj.key_prefix b x y r s h) r s h
+  | .nonEmpty b, x, y, r, s, h => listKey_prefix b.key x.1 y.1 (fun x _ y _ r s h => Obj.key_prefix b x y r s h) r s h
+  | .bag b, x, y, r, s, h => listKey_prefix id _ _ (fun _ hx _ hy r s h => by
+      obtain ⟨x, -, rfl⟩ := Multiset.mem_map.1 ((Multiset.mem_sort _).1 hx)
+      obtain ⟨y, -, rfl⟩ := Multiset.mem_map.1 ((Multiset.mem_sort _).1 hy)
+      exact Obj.key_prefix b x y r s h) r s h
   | .fix F, x, y, r, s, h =>
-    listKey_prefix F.shKey (fun x y r s h => Lang.PF.shKey_prefix F x y r s h) x.1 y.1 r s h
+    listKey_prefix F.shKey x.1 y.1 (fun x _ y _ r s h => Lang.PF.shKey_prefix F x y r s h) r s h
 /-- **Shape-row keys are self-delimiting**, `Obj.key_prefix` of `F(1)`. -/
 theorem Lang.PF.shKey_prefix : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → (r s : List Nat) →
     F.shKey x ++ r = F.shKey y ++ s → F.shKey x = F.shKey y
@@ -214,17 +219,16 @@ namespace Lang
 
 /-- The list key `1 :: k x₁ ++ … ++ 1 :: k xₙ ++ [0]` is injective when the element key `k` is injective (`hk`) and
 prefix-free (`hp`): `1`/`0` mark "another element"/"end", and `hp` says where each `k xᵢ` stops. -/
-theorem listKey_inj {β : Type} (k : β → List Nat) (hp : ∀ x y r s, k x ++ r = k y ++ s → k x = k y)
-    (hk : ∀ x y, k x = k y → x = y) : ∀ xs ys : List β,
-    xs.foldr (fun x t => 1 :: k x ++ t) [0] = ys.foldr (fun x t => 1 :: k x ++ t) [0] → xs = ys
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp at h
-  | _ :: _, [], h => by simp at h
-  | x :: xs, y :: ys, h => by
+theorem listKey_inj {β : Type} (k : β → List Nat) (hk : ∀ x y, k x = k y → x = y) : ∀ xs ys : List β,
+    (∀ x ∈ xs, ∀ y ∈ ys, ∀ r s, k x ++ r = k y ++ s → k x = k y) → xs.foldr (fun x t => 1 :: k x ++ t) [0] = ys.foldr (fun x t => 1 :: k x ++ t) [0] → xs = ys
+  | [], [], _, _ => rfl
+  | [], _ :: _, _, h => by simp at h
+  | _ :: _, [], _, h => by simp at h
+  | x :: xs, y :: ys, hp, h => by
     simp only [List.foldr_cons, List.cons_append, List.cons.injEq, true_and] at h
-    have e := hp x y _ _ h
+    have e := hp x (.head _) y (.head _) _ _ h
     rw [e, List.append_cancel_left_eq] at h
-    rw [hk x y e, listKey_inj k hp hk xs ys h]
+    rw [hk x y e, listKey_inj k hk xs ys (fun x hx y hy => hp x (.tail _ hx) y (.tail _ hy)) h]
 
 mutual
 /-- **`A.key` is injective at every object `A`**: `A.key x = A.key y → x = y` (a `general` atom has one element); so `Λ`
@@ -252,8 +256,7 @@ theorem _root_.Rel.Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key 
     have e := Obj.key_prefix a x x' _ _ h
     rw [e, List.append_cancel_left_eq] at h
     rw [Obj.key_inj a x x' e, Obj.key_inj b y y' h]
-  | .arr b, xs, ys, h => listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
-      (fun x y h => Obj.key_inj b x y h) xs ys h
+  | .arr b, xs, ys, h => listKey_inj b.key (fun x y h => Obj.key_inj b x y h) xs ys (fun x _ y _ r s h => Obj.key_prefix b x y r s h) h
   | .sum a b, .inl x, .inl x', h => by
     simp only [Obj.key, List.cons.injEq, true_and] at h
     rw [Obj.key_inj a x x' h]
@@ -263,14 +266,20 @@ theorem _root_.Rel.Obj.key_inj : (A : Obj) → (x y : A.El) → A.key x = A.key 
   | .sum _ _, .inl _, .inr _, h => by simp [Obj.key] at h
   | .sum _ _, .inr _, .inl _, h => by simp [Obj.key] at h
   | .one, (), (), _ => rfl
-  | .fix F, x, y, h => Subtype.ext (listKey_inj F.shKey (fun x y r s h => Lang.PF.shKey_prefix F x y r s h)
-      (fun x y h => PF.shKey_inj F x y h) x.1 y.1 h)
-  | .set b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
-      (fun x y h => Obj.key_inj b x y h) x.1 y.1 h)
-  | .vec _ b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
-      (fun x y h => Obj.key_inj b x y h) x.1 y.1 h)
-  | .nonEmpty b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y r s h => Obj.key_prefix b x y r s h)
-      (fun x y h => Obj.key_inj b x y h) x.1 y.1 h)
+  | .fix F, x, y, h => Subtype.ext (listKey_inj F.shKey (fun x y h => PF.shKey_inj F x y h) x.1 y.1
+      (fun x _ y _ r s h => Lang.PF.shKey_prefix F x y r s h) h)
+  | .set b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y h => Obj.key_inj b x y h) x.1 y.1 (fun x _ y _ r s h => Obj.key_prefix b x y r s h) h)
+  | .vec _ b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y h => Obj.key_inj b x y h) x.1 y.1 (fun x _ y _ r s h => Obj.key_prefix b x y r s h) h)
+  | .nonEmpty b, x, y, h => Subtype.ext (listKey_inj b.key (fun x y h => Obj.key_inj b x y h) x.1 y.1 (fun x _ y _ r s h => Obj.key_prefix b x y r s h) h)
+  | .bag b, x, y, h => by
+    -- equal keys give equal sorted member keys (`listKey_inj` at `id`), hence equal key multisets
+    have e := congrArg ((↑) : List (List Nat) → Multiset (List Nat)) (listKey_inj id (fun _ _ h => h) _ _
+      (fun _ hx _ hy r s h => by
+        obtain ⟨x, -, rfl⟩ := Multiset.mem_map.1 ((Multiset.mem_sort _).1 hx)
+        obtain ⟨y, -, rfl⟩ := Multiset.mem_map.1 ((Multiset.mem_sort _).1 hy)
+        exact Obj.key_prefix b x y r s h) h)
+    simp only [Multiset.sort_eq] at e
+    exact Multiset.map_injective (fun x y e => Obj.key_inj b x y e) e
 /-- **`F.shKey` is injective on the shapes of `F`**: `F.shKey x = F.shKey y → x = y`, by `Obj.key_inj` at each constant. -/
 theorem PF.shKey_inj : {b : Bool} → (F : Lang.PF Obj b) → (x y : F.Sh.1) → F.shKey x = F.shKey y → x = y
   | _, .one, _, _, _ => rfl

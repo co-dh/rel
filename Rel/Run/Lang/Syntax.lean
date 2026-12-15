@@ -46,6 +46,9 @@ def Obj.decEq : (a b : Obj) → Decidable (a = b)
       | isTrue h1 => isTrue (by subst h0 h1; rfl)
       | isFalse h => isFalse fun e => h (by injection e)
     else isFalse fun e => h0 (by injection e)
+  | .bag a, .bag c => match Obj.decEq a c with
+    | isTrue h1 => isTrue (by subst h1; rfl)
+    | isFalse h => isFalse fun e => h (by injection e)
   | .atom _, .prod .. | .atom _, .arr _ | .atom _, .sum .. | .atom _, .one | .atom _, .fix _ | .atom _, .set _ | .atom _, .nonEmpty _
   | .prod .., .atom _ | .prod .., .arr _ | .prod .., .sum .. | .prod .., .one | .prod .., .fix _ | .prod .., .set _ | .prod .., .nonEmpty _
   | .arr _, .atom _ | .arr _, .prod .. | .arr _, .sum .. | .arr _, .one | .arr _, .fix _ | .arr _, .set _ | .arr _, .nonEmpty _
@@ -57,7 +60,10 @@ def Obj.decEq : (a b : Obj) → Decidable (a = b)
   | .nonEmpty _, .one | .nonEmpty _, .fix _ | .nonEmpty _, .set _ | .nonEmpty _, .vec ..
   | .atom _, .vec .. | .prod .., .vec .. | .arr _, .vec .. | .sum .., .vec .. | .one, .vec .. | .fix _, .vec .. | .set _, .vec ..
   | .vec .., .atom _ | .vec .., .prod .. | .vec .., .arr _ | .vec .., .sum .. | .vec .., .one | .vec .., .fix _
-  | .vec .., .set _ | .vec .., .nonEmpty _ =>
+  | .vec .., .set _ | .vec .., .nonEmpty _
+  | .atom _, .bag _ | .prod .., .bag _ | .arr _, .bag _ | .sum .., .bag _ | .one, .bag _ | .fix _, .bag _ | .set _, .bag _
+  | .nonEmpty _, .bag _ | .vec .., .bag _ | .bag _, .atom _ | .bag _, .prod .. | .bag _, .arr _ | .bag _, .sum .. | .bag _, .one
+  | .bag _, .fix _ | .bag _, .set _ | .bag _, .nonEmpty _ | .bag _, .vec .. =>
     isFalse (by intro e; cases e)
 def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
   | _, .one, .one => isTrue rfl

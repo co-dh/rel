@@ -358,7 +358,7 @@ theorem sum_wf : {V : Obj} → {n : USize} → {X : Vals (.arr V) n} → {t : Ta
     Vals.WF X → t.WF
   | .atom _, _, _, _, h, hX => sumOn_wf h hX
   | .prod _ _, _, _, _, h, _ | .arr _, _, _, _, h, _ | .set _, _, _, _, h, _ | .nonEmpty _, _, _, _, h, _ | .vec _ _, _, _, _, h, _ | .sum _ _, _, _, _, h, _
-  | .fix _, _, _, _, h, _ => by
+  | .fix _, _, _, _, h, _ | .bag _, _, _, _, h, _ => by
     simp [Tab.sum, throw, throwThe, MonadExceptOf.throw] at h
 
 /-- **`setify X` keeps `Tab.WF`**: `lamOf`'s clauses, and its cells ascend (`setify_parts`). -/

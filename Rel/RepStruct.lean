@@ -77,7 +77,7 @@ theorem Vals.lift_row {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Val
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     simp only [ValsB.row, Vals.lift_row (A := a) _ _ hp i, Vals.lift_row (A := b) _ _ hq i]
-  | .arr _ | .set _ | .nonEmpty _ | .vec _ _ =>
+  | .arr _ | .set _ | .nonEmpty _ | .vec _ _ | .bag _ =>
     obtain ⟨m, lo, hi, f⟩ := x
     simp only [Vals.lift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -115,7 +115,7 @@ theorem Vals.lift_wf {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Vals
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     exact ⟨Vals.lift_wf (A := a) _ _ hp hx.1, Vals.lift_wf (A := b) _ _ hq hx.2⟩
-  | .arr _ =>
+  | .arr _ | .bag _ =>
     obtain ⟨m, lo, hi, f⟩ := x
     simp only [Vals.lift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -172,7 +172,7 @@ theorem Vals.unlift_row {w : String} {A : Obj} {n : USize} (x : ValsB true A n) 
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     simp only [ValsB.row, Vals.unlift_row (A := a) _ _ hp i, Vals.unlift_row (A := b) _ _ hq i]
-  | .arr _ | .set _ | .nonEmpty _ | .vec _ _ | .fix _ =>
+  | .arr _ | .set _ | .nonEmpty _ | .vec _ _ | .fix _ | .bag _ =>
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i a ha; split at h; · cases h
@@ -194,7 +194,7 @@ theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     exact ⟨Vals.wf_of_unlift (A := a) _ _ hp hx.1, Vals.wf_of_unlift (A := b) _ _ hq hx.2⟩
-  | .arr _ =>
+  | .arr _ | .bag _ =>
     obtain ⟨m, lo, hi, f⟩ := x
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -286,7 +286,8 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     exact ⟨Vals.none_wf a hp, Vals.none_wf b hq⟩
-  | .arr b, x, h => by
+  | .arr b, x, h
+  | .bag b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     split at h; · cases h
@@ -377,7 +378,7 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     exact ⟨Vals.zeros_ok a _ _ hp, Vals.zeros_ok b _ _ hq⟩
-  | .arr b =>
+  | .arr b | .bag b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i lo hlo; split at h; · cases h

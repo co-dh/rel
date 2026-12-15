@@ -62,7 +62,7 @@ def ColB.toArr : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n
 def cols : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → String → List (String × SideCol)
   | _, .atom _, _, x, p => [(p, .inr ⟨_, _, _, x⟩)]
   | _, .prod a b, _, x, p => cols a x.1 (p ++ ".1") ++ cols b x.2 (p ++ ".2")
-  | _, .arr b, _, ⟨_, lo, hi, f⟩, p =>
+  | _, .arr b, _, ⟨_, lo, hi, f⟩, p | _, .bag b, _, ⟨_, lo, hi, f⟩, p =>
     [(p ++ ".lo", .inr ⟨_, _, _, lo⟩), (p ++ ".hi", .inr ⟨_, _, _, hi⟩)] ++ cols b f (p ++ ".e")
   | _, .sum a b, _, s, p => match s.view with
     | .opt _ x => [(p, .inr ⟨true, _, _, x⟩)]
@@ -243,7 +243,7 @@ mutual
 def fillBad (dir : String) : {o : Bool} → {A : Obj} → {n : USize} → String → Arr .u1 n → ValsB o A n → IO Unit
   | _, .atom _, _, p, own, x => colFill (file dir p) own x
   | _, .prod _ _, _, p, own, x => do fillBad dir (p ++ ".1") own x.1; fillBad dir (p ++ ".2") own x.2
-  | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
+  | _, .arr _, _, p, own, ⟨_, lo, hi, _⟩ | _, .bag _, _, p, own, ⟨_, lo, hi, _⟩ => cellsFill dir p own lo hi
   | _, .set b, _, p, own, ⟨_, lo, hi, e⟩ => do cellsFill dir p own lo hi; checkSet dir p b own lo hi e
   | _, .vec k _, _, p, own, ⟨_, lo, hi, _⟩ => do cellsFill dir p own lo hi; checkLen dir p k own lo hi
   | _, .nonEmpty _, _, p, own, ⟨_, lo, hi, _⟩ => do cellsFill dir p own lo hi; checkNonEmpty dir p own lo hi
@@ -317,7 +317,7 @@ def readValsB : (o : Bool) → (A : Obj) → (dir p : String) → IO (String × 
     let (fx, ⟨n, x⟩) ← readValsB o a dir (p ++ ".1")
     let (fy, y) ← readValsB o b dir (p ++ ".2")
     return (fx, ⟨n, x, ← same (F := ValsB o b) fx n fy y⟩)
-  | o, .arr b, dir, p => do
+  | o, .arr b, dir, p | o, .bag b, dir, p => do
     let ⟨n, lo, hi⟩ ← readCells o dir p
     let (_, ⟨m, e⟩) ← readValsB false b dir (p ++ ".e")
     checkCells dir p (file dir (p ++ ".e")) m lo hi
@@ -549,7 +549,7 @@ def stored : Obj → Obj
   | .prod a b => .prod (stored a) (stored b)
   | .arr b => .arr (stored b)
   | .set b => .set (stored b)
-  | .nonEmpty b | .vec _ b => .arr (stored b)
+  | .nonEmpty b | .vec _ b | .bag b => .arr (stored b)
   | .sum a b => match Obj.band a b with
     | some t => .atom t
     | none => .sum (stored a) (stored b)
@@ -640,7 +640,7 @@ def symIn : Obj → Bool
   | .atom t => decide (t = .sym)
   | .prod a b | .sum a b => symIn a || symIn b
   | .arr a => symIn a
-  | .set a | .nonEmpty a | .vec _ a => symIn a
+  | .set a | .nonEmpty a | .vec _ a | .bag a => symIn a
   | .one => false
   | .fix F => Lang.PF.symIn F
 /-- `symIn` of the constants of `F`: the shape rows hold a symbol where a constant's side does. -/
@@ -775,7 +775,7 @@ def encValsB (path : String) : (o : Bool) → (A : Obj) → List Part →
     let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
     pure ⟨n, ⟨k, lo, hi, f⟩, es⟩
-  | o, .nonEmpty b, es | o, .vec _ b, es => do
+  | o, .nonEmpty b, es | o, .vec _ b, es | o, .bag b, es => do
     let ⟨n, lo, hi, es⟩ ← encCells o path es
     let ⟨k, f, es⟩ ← encValsB path false b es
     pure ⟨n, ⟨k, lo, hi, f⟩, es⟩

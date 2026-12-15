@@ -116,7 +116,7 @@ def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB 
       Lang.PF.WFOn f fun _ => True
   | _, .prod _ _, _, x => ValsB.Shape x.1 ∧ ValsB.Shape x.2
   | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩
-  | _, .vec _ _, _, ⟨m, lo, hi, f⟩ => (∀ i,
+  | _, .vec _ _, _, ⟨m, lo, hi, f⟩ | _, .bag _, _, ⟨m, lo, hi, f⟩ => (∀ i,
       0 ≤ (ColB.cellBound lo i).toInt ∧ (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧
       (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) ∧
       ValsB.WFOn f fun _ => True
@@ -281,7 +281,8 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     exact ⟨fillBad_wf dir a (p ++ ".1") own x.1 hS.1 h1 P hP, fillBad_wf dir b (p ++ ".2") own x.2 hS.2 h P hP⟩
-  | _, .arr b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
+  | _, .arr b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP
+  | _, .bag b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨hl, hh⟩ := cellsFill_ok h hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2⟩
@@ -415,7 +416,8 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     have h1' := readValsB_wf o a h1
     have h2' := readValsB_wf o b h2
     exact ⟨⟨h1'.1, h2'.1⟩, fun ho => ⟨h1'.2 ho, h2'.2 ho⟩⟩
-  | o, .arr b, dir, p, s, s', r, h => by
+  | o, .arr b, dir, p, s, s', r, h
+  | o, .bag b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h

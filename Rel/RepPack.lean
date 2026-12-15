@@ -542,11 +542,15 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       cases o <;> simpa only [ValsB.pack] using h
     have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
     exact congrArg (Obj.nonEmptyRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
+  | o, .bag B, _, x, y, h, _, wx, hall, i, hi => by
+    have ha : ValsB.pack (A := .arr B) k x = .ok y := by
+      cases o <;> simpa only [ValsB.pack] using h
+    exact congrArg Multiset.ofList (ValsB.pack_row (A := .arr B) x ha wx hall i hi)
   | _, .one, _, _, _, _, _, _, _, _, _ => rfl
-termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ | .vec _ _ then 1 else 0)
+termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ | .vec _ _ | .bag _ then 1 else 0)
 decreasing_by
   all_goals simp_wf
-  all_goals (try split) <;> (try simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec, Obj.vec.sizeOf_spec]) <;> omega
+  all_goals (try split) <;> (try simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec, Obj.vec.sizeOf_spec, Obj.bag.sizeOf_spec]) <;> omega
 
 /-- **`ValsB.pack` keeps `ValsB.WFOn`**: a cut payload (`o = false`, every row owned) is the input's gathered and
 packed, laid out by `Vals.cells` over the EXPAND of the cells' own widths, each at most `m` (`cellSpan_width`,
@@ -577,7 +581,8 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     simp only [ValsB.WFOn, hv] at hx
     simp only [ValsB.WFOn, ValsB.view_ofGen]
     exact ⟨hx.1, ValsB.pack_wf h1 hx.2.1 (fun h => nomatch h), ValsB.pack_wf h2 hx.2.2 (fun h => nomatch h)⟩
-  | true, .arr B, n, ⟨m, lo, up, f⟩, y, h, P, hx, _ => by
+  | true, .arr B, n, ⟨m, lo, up, f⟩, y, h, P, hx, _
+  | true, .bag B, n, ⟨m, lo, up, f⟩, y, h, P, hx, _ => by
     simp only [ValsB.pack] at h
     split at h; · cases h
     rename_i hb
@@ -624,7 +629,8 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     have e3 : ColB.get (o := true) y1 j = ColB.get (o := false) lo' j := (m1 j).2 hb0
     have e4 : ColB.get (o := true) y2 j = ColB.get (o := false) hi' j := (m2 j).2 hb0
     rw [e3, e4]; exact hY'.2.2.1 j trivial
-  | false, .arr B, n, ⟨m, lo, up, f⟩, y, h, P, hx, hall => by
+  | false, .arr B, n, ⟨m, lo, up, f⟩, y, h, P, hx, hall
+  | false, .bag B, n, ⟨m, lo, up, f⟩, y, h, P, hx, hall => by
     have hse := fun i => hx.2.2.1 i (hall rfl i)
     simp only [ValsB.pack] at h
     split at h; · cases h
@@ -1217,7 +1223,8 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, h₁, h₂⟩ := h
     simp only [ValsB.cellsOkOn, ValsB.cellsOkOnK_ok x.1 h₁, ValsB.cellsOkOnK_ok x.2 h₂, Bool.and_self]
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, _, h => by
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, _, h
+  | _, .bag _, _, ⟨m, lo, hi, f⟩, _, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h

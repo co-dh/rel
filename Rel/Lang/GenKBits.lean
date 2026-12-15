@@ -1371,7 +1371,7 @@ theorem Vals.gather_ok_of_ok {M M' : USize} {ix ix' : Enc} (hi : Enc.Valid M' ix
     obtain ⟨b', hb'⟩ := Vals.gather_ok_of_ok hi hiN x.2 hb hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
   | _, .arr _, _, ⟨c, lo, hi', f⟩, _, h, hr | _, .set _, _, ⟨c, lo, hi', f⟩, _, h, hr | _, .nonEmpty _, _, ⟨c, lo, hi', f⟩, _, h, hr
-  | _, .vec _ _, _, ⟨c, lo, hi', f⟩, _, h, hr => by
+  | _, .vec _ _, _, ⟨c, lo, hi', f⟩, _, h, hr | _, .bag _, _, ⟨c, lo, hi', f⟩, _, h, hr => by
     simp only [ValsB.gather, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨a, ha, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨b, hb, -⟩ := h

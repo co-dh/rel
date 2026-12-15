@@ -378,6 +378,7 @@ def objExpr : Obj → Lean.Expr
   | .set b => mkApp (mkConst ``Rel.Obj.set) (objExpr b)
   | .nonEmpty b => mkApp (mkConst ``Rel.Obj.nonEmpty) (objExpr b)
   | .vec n b => mkApp2 (mkConst ``Rel.Obj.vec) (mkNatLit n) (objExpr b)
+  | .bag b => mkApp (mkConst ``Rel.Obj.bag) (objExpr b)
 def pfExpr : {c : Bool} → Rel.Lang.PF Obj c → Lean.Expr
   | _, .one => mkApp (mkConst ``Rel.Lang.PF.one) (mkConst ``Rel.Obj)
   | _, .const A => mkApp2 (mkConst ``Rel.Lang.PF.const) (mkConst ``Rel.Obj) (objExpr A)
@@ -1474,6 +1475,8 @@ def valsE : (o : Bool) → (A : Obj) → (n : USize) → ValsB o A n → LitM Le
     pure (g ``Gen.nonEmptyV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
   | o, .vec k b, n, ⟨m, lo, hi, p⟩ => do
     pure (g ``Gen.vecV #[toExpr o, toExpr k, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
+  | o, .bag b, n, ⟨m, lo, hi, p⟩ => do
+    pure (g ``Gen.bagV #[toExpr o, oE b, uE n, uE m, ← colE o .i64 n lo, ← colE o .i64 n hi, ← valsE false b m p])
 
 def relE {A B : Obj} (R : Tab A B) : LitM Lean.Expr := do
   pure (g ``Gen.relV #[oE A, oE B, uE R.n, ← valsE false A R.n R.key, ← valsE false B R.n R.val])
@@ -1488,7 +1491,8 @@ def valsEq : {o : Bool} → (A : Obj) → {n : USize} → ValsB o A n → (C : O
   | _, .set b, _, ⟨_, lo, hi, p⟩, .set d, _, ⟨_, lo', hi', q⟩ =>
     return (← ColB.eqK lo lo') && (← ColB.eqK hi hi') && (← valsEq b p d q)
   | _, .nonEmpty b, _, ⟨_, lo, hi, p⟩, .nonEmpty d, _, ⟨_, lo', hi', q⟩
-  | _, .vec _ b, _, ⟨_, lo, hi, p⟩, .vec _ d, _, ⟨_, lo', hi', q⟩ =>
+  | _, .vec _ b, _, ⟨_, lo, hi, p⟩, .vec _ d, _, ⟨_, lo', hi', q⟩
+  | _, .bag b, _, ⟨_, lo, hi, p⟩, .bag d, _, ⟨_, lo', hi', q⟩ =>
     return (← ColB.eqK lo lo') && (← ColB.eqK hi hi') && (← valsEq b p d q)
   | _, .sum a b, _, s, .sum c d, _, s' => match s.view, s'.view with
     | .opt _ x, .opt _ y => ColB.eqK (o := true) x y
