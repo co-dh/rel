@@ -313,6 +313,27 @@ private def bigCell : Except String (Vals (.arr .long) 1) := do
   | .ok _, .error e => e == "pack: 1 cells over 9223372036854775808 elements past 2^63"
   | _, _ => false
 
+/-- Arrays over `3 1 3 1 3 3 2 3 3 1 1 2`: one bag in three orders (`[3,1,3]`, `[1,3,3]`, `[3,3,1]`), `[2]`, `[1,2]`,
+and `[]`. -/
+private def bagT : Tab (.arr .long) .long :=
+  arrTab [(0, 3, 0), (3, 6, 0), (6, 7, 0), (7, 10, 0), (10, 12, 0), (7, 7, 0)] [3, 1, 3, 1, 3, 3, 2, 3, 3, 1, 1, 2]
+
+/-- The distinct bags of `bagT`, ascending by `Obj.key`. -/
+private def bagsAsc : List (Multiset Int64) := [(([] : List Int64) : Multiset Int64), ([1, 2] : List Int64),
+  ([1, 3, 3] : List Int64), ([2] : List Int64)]
+
+-- `bagify` against `x ↦ bag x`, each cell stored ascending (read back at `arr`); its bag column through `asc`,
+-- `canon` (distinct) and `Λ` (group by bag), compared by value
+#guard (Tab.bagify bagT.key).toOption.any fun T =>
+  match T with
+  | ⟨n, ks, ⟨m, lo, hi, f⟩⟩ =>
+    ((Tab.mk (k := .arr .long) (v := .arr .long) n ks ⟨m, lo, hi, f⟩).toList.all fun (x, c) => c == x.mergeSort) &&
+    (T.toList.all fun (x, b) => b == (x : Multiset Int64)) &&
+    ((Tab.asc ⟨T.n, T.val, T.val⟩).toOption.map fun A => A.toList.map (·.2)) == some bagsAsc &&
+    ((Tab.canon ⟨T.n, T.val, T.val⟩).toOption.map fun D => D.toList.map (·.1)) == some bagsAsc &&
+    ((do Tab.canon (← Tab.lamOf T.val (← Tab.canon ⟨T.n, T.val, T.key⟩))).toOption.map Tab.toList) ==
+      some (bagsAsc.zip ([[[]], [[1, 2]], [[1, 3, 3], [3, 1, 3], [3, 3, 1]], [[2]]] : List (List (List Int64))))
+
 end Checks
 
 end Rel
