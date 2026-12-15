@@ -1,5 +1,6 @@
 import Rel.Lang.Laws.AopA6_2
 import Rel.Lang.Laws.AopA6_6e_Quicksort
+import Rel.Lang.Laws.Prog
 import Rel.Lang.PreludeMerge
 import Rel.Lang.PreludeTails
 
@@ -55,8 +56,12 @@ theorem Tm.selectionSort_den {B : Obj} {P O : Tm (.arr B) (.arr B)} {K : Tm (.pr
     (he : e.den ρ ≤ (Tm.comp e P).den ρ)
     (hsel : S.conv.den ρ ≤ (Tm.comp (Tm.comp K (Tm.snocRow B)) P).den ρ) :
     (Tm.comp Tm.id (Tm.fold (Tm.ran e) S.conv)).conv.den ρ ≤ (Tm.comp P O).den ρ := by
-  have hf := Tm.relCata_le_comp_den (e := e) (f := Tm.comp K (Tm.snocRow B)) (e' := e) (g := S.conv) (S := P) ρ he
-    (Tm.selectProviso_den ρ hK hs hsel)
+  -- (6.4) `Prog.foldLFusion` under the proviso, read through the denotation
+  have hS := Tm.selectProviso_den ρ hK hs hsel
+  rw [Tm.den, pairComp_den] at hS
+  simp only [Tm.den, Tm.ran_den] at he
+  have hf : (Tm.fold (Tm.ran e) S.conv).den ρ ≤ (Tm.comp (Tm.fold (Tm.ran e) (Tm.comp K (Tm.snocRow B))) P).den ρ := by
+    simp only [Tm.den, Tm.ran_den]; exact Rel.Prog.foldLFusion he hS
   refine fun w xs h => ?_
   have h' : (𝟙 _ ≫ (Tm.fold (Tm.ran e) S.conv).den ρ) xs w := h
   rw [Relation.eq_comp] at h'
