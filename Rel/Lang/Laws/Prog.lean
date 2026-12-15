@@ -761,6 +761,55 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.nonEmpty ⟶ B) =
   · rintro ⟨b, hr, u, hf, hz⟩
     have hu : u ≠ [] := by rintro rfl; exact ht (List.forall₂_nil_right_iff.mp hf)
     exact ⟨b, u, ⟨⟨hr, hf⟩, hu⟩, hu, hz⟩
+
+/-- The array relator `L` on `Obj`: `listRelator` read on the arrays, so that the relators of `Obj` (`L⁺`, `N`) and their
+    lax transformations live in one bicategory `Core.RelOver Obj.El`. -/
+@[rel law] def arrRelator : Core.Relator Obj.El where
+  F := Obj.arr
+  map R := L R
+  map_mono h := Rel.Lang.listRelator.map_mono h
+  map_id A := Rel.Lang.listRelator.map_id A.El
+  map_comp R S := Rel.Lang.listRelator.map_comp R S
+  map_recip R := Rel.Lang.listRelator.map_recip R
+
+/-- `toListN`: an `n`-tuple read as an array (the same column, B&dM's `N` stored as `arr`); `toListN°` its converse. -/
+@[rel law] def toListN {n : ℕ} : A.vec n ⟶ A.L := Core.Rel.graph Subtype.val
+
+/-- The relator `N(R) = toListN L(R) toListN°` (B&dM's `N`): the array map row on the `n`-tuples. -/
+@[rel law] def vecRelator (n : ℕ) : Core.Relator Obj.El where
+  F := Obj.vec n
+  map R := toListN ≫ L R ≫ toListN°
+  map_mono h := fun _ _ ⟨l, h1, m, h2, h3⟩ => ⟨l, h1, m, Rel.Lang.listRelator.map_mono h _ _ h2, h3⟩
+  map_id A := by
+    show toListN ≫ L 𝟙 ≫ toListN° = 𝟙
+    rw [L, Rel.Lang.listRelator.map_id, Relation.eq_comp]
+    exact Core.Rel.ext fun v w => ⟨fun ⟨_, h1, h2⟩ => Subtype.ext (h1.symm.trans h2), fun h => ⟨v.1, rfl, h ▸ rfl⟩⟩
+  map_comp R S := by
+    show (toListN ≫ L R ≫ toListN°) ≫ toListN ≫ L S ≫ toListN° = toListN ≫ L (R ≫ S) ≫ toListN°
+    rw [L, L, L, ← Rel.Lang.listRelator.map_comp]
+    refine Core.Rel.ext fun v u => ⟨?_, ?_⟩
+    · rintro ⟨w, ⟨_, rfl, m, hm, rfl⟩, _, rfl, _, hk, rfl⟩
+      exact ⟨_, rfl, _, ⟨_, hm, hk⟩, rfl⟩
+    · rintro ⟨_, rfl, _, ⟨m, hm, hk⟩, rfl⟩
+      exact ⟨⟨m, (List.Forall₂.length_eq hm).symm.trans v.2⟩, ⟨_, rfl, m, hm, rfl⟩, _, rfl, _, hk, rfl⟩
+  map_recip R := by
+    show toListN ≫ L R° ≫ toListN° = (toListN ≫ L R ≫ toListN°)°
+    simp only [L, Rel.Lang.listRelator.map_recip, Relation.flip_comp, Relation.comp_assoc]
+    rfl
+
+/-- `N(R) toListN = toListN L(R)`: `N` is `L` read on the `n`-tuples. -/
+@[rel law] theorem toListNNat {n : ℕ} (R : A ⟶ B) : (vecRelator n).map R ≫ toListN = toListN ≫ L R := by
+  refine Core.Rel.ext fun v l => ⟨?_, ?_⟩
+  · rintro ⟨w, ⟨_, rfl, m, hm, rfl⟩, rfl⟩; exact ⟨_, rfl, hm⟩
+  · rintro ⟨_, rfl, hm⟩
+    exact ⟨⟨l, (List.Forall₂.length_eq (R := R) hm).symm.trans v.2⟩, ⟨_, rfl, l, hm, rfl⟩, rfl⟩
+
+/-- `L(R) toListN° = toListN° N(R)`: an array `L(R)`-related to an `n`-tuple is one. -/
+@[rel law] theorem toListNConvNat {n : ℕ} (R : A ⟶ B) : L R ≫ toListN° = toListN° ≫ (vecRelator n).map R := by
+  refine Core.Rel.ext fun l v => ⟨?_, ?_⟩
+  · rintro ⟨_, hm, rfl⟩
+    exact ⟨⟨l, (List.Forall₂.length_eq (R := R) hm).trans v.2⟩, rfl, _, rfl, _, hm, rfl⟩
+  · rintro ⟨w, rfl, _, rfl, _, hm, rfl⟩; exact ⟨_, hm, rfl⟩
 end
 
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/

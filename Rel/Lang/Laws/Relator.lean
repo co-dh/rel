@@ -176,7 +176,7 @@ open CategoryTheory in
 theorem PF.memT_lax {b : Bool} (F : PF Obj b) {X Y : Type} (R : _root_.Rel X Y) :
     Relation.Comp (F.mapDen (listRelator.map R)) (F.memT Y) ≤ Relation.Comp (F.memT X) R :=
   leOfHom (((Core.laxNat (F.relator.comp listRelator) listRelator (fun X => F.mem (List X)) (fun R => F.mem_lax (listRelator.map R))).vcomp
-    listMemTrans).naturality (a := .of X) (b := .of Y) R)
+    listMemTrans).naturality (a := X) (b := Y) (Bicategory.InducedBicategory.mkHom R)).hom
 
 /-! ### locality: `F(R)` at `a` reads `R` only at the points `a ∋ᶠ` -/
 
