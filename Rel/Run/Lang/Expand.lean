@@ -1324,6 +1324,7 @@ def _root_.Rel.Lang.OExp.qual (q : String → String) : OExp → OExp
   | .list a => .list (a.qual q)
   | .set a => .set (a.qual q)
   | .nonEmpty a => .nonEmpty (a.qual q)
+  | .bag a => .bag (a.qual q)
   | .each p o a => .each p (o.qual q) (a.qual q)
   | .app p n as => .app p (q n) (as.attach.map fun ⟨a, _⟩ => a.qual q)
   | .fix p o => .fix p (o.qual q)

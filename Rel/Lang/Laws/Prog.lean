@@ -7,6 +7,7 @@ import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.Absorb
 import Rel.Lang.Laws.Map
 import Rel.Lang.Laws.EstUnion
+import Rel.Lang.Laws.Bag
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -494,6 +495,10 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
     simp only [List.foldr_cons, cons, Core.Rel.graph, List.cons_append]
     exact ⟨fun ⟨c, hc, h⟩ => h.trans (congrArg _ ((ih c).1 hc)), fun h => ⟨_, (ih _).2 rfl, h⟩⟩
 
+/-- The prelude's `cat = ⦇𝟙, cons⦈ʳₚ` is the row `xs, ys ↦ xs ++ ys`, so a law on `Row.cat` serves it. -/
+@[rel law] theorem catRow {C : Obj} : (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) = Row.cat :=
+  Core.Rel.ext fun p zs => by rw [catRP_iff]; simp only [Row.cat, Core.Rel.graph]
+
 /-- `cat = ⦇𝟙, cons⦈ʳₚ` is a map: `(xs, ys)` has the one image `xs ++ ys`, its entire half. -/
 @[rel law] theorem catEntire {C : Obj} : dom (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) = 𝟙 := by
   refine Core.Rel.ext fun p q => Iff.intro (fun h => h.1) fun e => ?_
@@ -860,6 +865,79 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
   · rintro ⟨_, hm, rfl⟩
     exact ⟨⟨l, (List.Forall₂.length_eq (R := R) hm).trans v.2⟩, rfl, _, rfl, _, hm, rfl⟩
   · rintro ⟨w, rfl, _, rfl, _, hm, rfl⟩; exact ⟨_, hm, rfl⟩
+
+/-- `bagify° bagify = 𝟙`: `bagify` is a surjective map (simple and surjective). -/
+@[rel law] theorem bagifyRecipComp : (bagify : A.L ⟶ A.Bag)° ≫ bagify = 𝟙 :=
+  le_antisymm Rel.Lang.bagify_simple Rel.Lang.bagify_surj
+
+/-- `L(R) bagify bagify° = bagify bagify° L(R)`: `L(R)` commutes with `Perm = bagify bagify°`
+    (`List.forall₂_comp_perm_eq_perm_comp_forall₂`). -/
+@[rel law] theorem bagifyPermNat (R : A ⟶ B) : L R ≫ bagify ≫ bagify° = bagify ≫ bagify° ≫ L R := by
+  have h : L R ≫ (bagify ≫ bagify°) = (bagify ≫ bagify°) ≫ L R := by
+    rw [show (bagify : A.L ⟶ A.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm,
+      show (bagify : B.L ⟶ B.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm]; exact List.forall₂_comp_perm_eq_perm_comp_forall₂
+  simpa only [Relation.comp_assoc] using h
+
+/-- B&dM's `Bag` relator (§10.3 p.256): `Bag(R) = bagify° L(R) bagify`, `L(R)` read on any order of a bag. -/
+@[rel law] def bagRelator : Core.Relator Obj.El where
+  F := Obj.bag
+  map R := bagify° ≫ L R ≫ bagify
+  map_mono h := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (arrRelator.map_mono h) le_rfl)
+  map_id A := by
+    show bagify° ≫ L 𝟙 ≫ bagify = 𝟙
+    rw [L, Rel.Lang.listRelator.map_id, Relation.eq_comp, bagifyRecipComp]
+  map_comp R S := by
+    show (bagify° ≫ L R ≫ bagify) ≫ bagify° ≫ L S ≫ bagify = bagify° ≫ arrRelator.map (R ≫ S) ≫ bagify
+    rw [← arrRelator.map_comp]
+    show _ = bagify° ≫ (L R ≫ L S) ≫ bagify
+    simp only [Relation.comp_assoc]
+    rw [← Relation.comp_assoc (r := bagify) (p := bagify°), ← Relation.comp_assoc (r := L R), bagifyPermNat]
+    simp only [← Relation.comp_assoc]; rw [bagifyRecipComp, Relation.eq_comp]
+  map_recip R := by
+    show bagify° ≫ arrRelator.map R° ≫ bagify = (bagify° ≫ L R ≫ bagify)°
+    rw [arrRelator.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc, flip_flip]; rfl
+
+/-- `L(R) bagify = bagify Bag(R)`: `bagify` is natural from `L` to `Bag`. -/
+@[rel law] theorem bagifyNat (R : A ⟶ B) : L R ≫ bagify = bagify ≫ bagRelator.map R := by
+  show L R ≫ bagify = bagify ≫ bagify° ≫ L R ≫ bagify
+  rw [← Relation.comp_assoc (r := bagify°) (p := L R), ← Relation.comp_assoc (r := bagify), ← bagifyPermNat]
+  simp only [Relation.comp_assoc]; rw [bagifyRecipComp, Relation.comp_eq]
+
+/-- `bagify : L ⇒ Bag` as a lax transformation, strict by `bagifyNat`. -/
+def bagifyT : CategoryTheory.Oplax.OplaxTrans arrRelator.toStrict.toOplax bagRelator.toStrict.toOplax :=
+  Core.laxNat arrRelator bagRelator (fun _ => bagify) fun R => le_of_eq (bagifyNat R)
+
+/-- The step of B&dM (10.3c): bagging an appended list adds the last element to the bag of its front, whatever list
+    represents that bag; pointwise because the bag forgets the order (`Multiset.coe_eq_coe`). -/
+@[rel law] theorem snocBagify :
+    (Row.snoc ≫ bagify : A.L × A ⟶ A.Bag) = (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ Row.snoc ≫ bagify := by
+  refine Core.Rel.ext fun p m => ⟨?_, ?_⟩
+  · simp only [Row.snoc, bagify, Rel.Lang.bagifyDen, prod, Core.Rel.rprodMap, Relation.Comp, Core.Rel.graph, flip]
+    rintro ⟨_, rfl, rfl⟩
+    exact ⟨(_, p.2), ⟨rfl, rfl⟩, (p.1, p.2), ⟨rfl, rfl⟩, _, rfl, rfl⟩
+  · simp only [Row.snoc, bagify, Rel.Lang.bagifyDen, prod, Core.Rel.rprodMap, Relation.Comp, Core.Rel.graph, flip]
+    rintro ⟨b, ⟨h1, h2⟩, c, ⟨h3, h4⟩, _, rfl, rfl⟩
+    refine ⟨_, rfl, Multiset.coe_eq_coe.2 ?_⟩
+    rw [← h4, ← h2]
+    exact (Multiset.coe_eq_coe.1 (h3.symm.trans h1)).append_right _
+
+/-- B&dM Exercise 10.8, its step: a list of the bag of `x` with `a` added is `a` inserted anywhere into a list of the
+    bag of `x`; pointwise because `bagify bagify°` is `List.Perm` and a permutation moves `a` anywhere. -/
+@[rel law] theorem bagifyRecipSnoc :
+    ((bagify : A.L ⟶ A.Bag)° × 𝟙) ≫ Row.snoc ≫ bagify ≫ bagify° =
+      (bagify° × 𝟙) ≫ (Row.cat° × 𝟙) ≫ ⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩ ≫ cons⟩ ≫ Row.cat := by
+  rw [show (bagify : A.L ⟶ A.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm]
+  refine Core.Rel.ext fun p w => ⟨?_, ?_⟩
+  all_goals simp only [Row.snoc, Row.cat, bagify, Rel.Lang.bagifyDen, prod, Core.Rel.rprodMap, Relation.Comp,
+    Core.Rel.graph, flip, cons, Rel.Prog.pair, π₁, π₂, Core.Rel.rpair, Prod.exists]
+  all_goals simp only [Prod.mk.injEq, exists_eq_left, exists_and_left, and_assoc]
+  · rintro ⟨l, h1, a, h2, hp⟩
+    obtain ⟨u, v, rfl⟩ := List.append_of_mem (hp.subset (List.mem_append_right l (List.mem_singleton_self a)))
+    exact ⟨u ++ v,
+      h1.trans (Multiset.coe_eq_coe.2 ((List.perm_append_singleton a l).symm.trans (hp.trans List.perm_middle)).cons_inv),
+      a, h2, u, v, rfl, a, rfl, rfl⟩
+  · rintro ⟨_, h1, a, h2, u, v, rfl, _, rfl, rfl⟩
+    exact ⟨u ++ v, h1, a, h2, (List.perm_append_singleton a _).trans List.perm_middle.symm⟩
 end
 
 /-- `⦇e, f⦈ʳ` pointwise: the right fold of `xs` from the seed `e(())`. -/
@@ -1308,6 +1386,41 @@ theorem lamDen_bot_iff (u : Obj.one.El) (a : List A.El) : Rel.Lang.lamDen (⊥ :
 @[rel law] theorem foldFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
     {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (T × 𝟙) ≫ g) : ⦇e, f⦈ ≫ T = ⦇e', g⦈ :=
   le_antisymm (compLeFold he.le hS.le) (foldLFusion he.ge hS.ge)
+
+/-- Reflection (AOP (6.3)) on the left fold: `⦇nil, snoc⦈ = 𝟙`, the fold of the constructors rebuilds its list. -/
+@[rel law] theorem foldLReflect : (⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, Row.snoc⦈ : A.L ⟶ A.L) = 𝟙 := by
+  funext xs w
+  apply propext
+  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
+  induction ys generalizing w with
+  | nil =>
+    rw [List.reverse_nil, foldL, Rel.Lang.foldDen_empty]
+    simp only [Λ_elems, ran, Relation.Comp, flip, lamDen_bot_iff (A := A), Pi.inf_apply, inf_Prop_eq]
+    constructor
+    · rintro ⟨a, h⟩
+      simp_all
+    · rintro rfl
+      simp
+  | cons x ys ih =>
+    rw [List.reverse_cons, foldL, Rel.Lang.foldDen_snoc]
+    simp only [Row.snoc, Core.Rel.graph]
+    constructor
+    · rintro ⟨u, hu, rfl⟩; rw [(ih u).1 hu]
+    · rintro rfl; exact ⟨_, (ih _).2 rfl, rfl⟩
+
+/-- The empty list is the one list of the empty bag: `nil bagify bagify° = nil`; pointwise because `bagify bagify°` is
+    `List.Perm`. -/
+@[rel law] theorem nilBagifyRecip :
+    ((Λ (⊥ : Obj.one ⟶ A) ≫ elems) ≫ bagify ≫ bagify° : Obj.one ⟶ A.L) = Λ ⊥ ≫ elems := by
+  rw [show (bagify : A.L ⟶ A.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm]
+  rw [Λ_elems]
+  refine Core.Rel.ext fun u l => ⟨?_, ?_⟩
+  · simp only [Relation.Comp, lamDen_bot_iff (A := A)]
+    rintro ⟨_, rfl, h⟩
+    exact List.nil_perm.1 h
+  · simp only [Relation.Comp, lamDen_bot_iff (A := A)]
+    rintro rfl
+    exact ⟨_, rfl, List.Perm.refl _⟩
 
 /-- freyd `hylo_fixed` (06-recursive.typ:120, companion Theorem 6.2): at the list datatype `α = [nil, snoc]`,
     `H = ⦇e,S⦈°⦇e',S'⦈` is a fixed point of the hylomorphism body `e°e' ∪ S°(X×𝟙)S'`. -/

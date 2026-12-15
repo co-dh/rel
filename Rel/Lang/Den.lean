@@ -778,6 +778,7 @@ def nil : RowCode := ⟨"nil", fun σ => (σ₁ σ, .arr (σ₂ σ))⟩
 def est : RowCode := ⟨"est", fun σ => (.arr (σ₁ σ), σ₁ σ)⟩
 def front : RowCode := ⟨"front", fun σ => (.arr (σ₁ σ), .arr (σ₁ σ))⟩
 def elems : RowCode := ⟨"elems", fun σ => (.set (σ₁ σ), .arr (σ₁ σ))⟩
+def bagify : RowCode := ⟨"bagify", fun σ => (.arr (σ₁ σ), .bag (σ₁ σ))⟩
 end RowCode
 
 /-- `ymd` at `[char] ⟶ date`: the graph of `Db.Csv.ymd` on the text's chars (a partial function, the formula not
@@ -990,6 +991,7 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    ⟨elems, fun _ _ => elemsDen⟩,
    ⟨toList, fun _ _ => toListDen⟩,
    ⟨toNonEmpty, fun _ _ => toListDen°⟩,
+   ⟨bagify, fun _ _ => bagifyDen⟩,
    ⟨RowCode.alphaNonEmpty, fun _ _ => graph alphaNonEmptyEl⟩,
    ⟨RowCode.alphaNonEmptyConv, fun _ _ => (graph alphaNonEmptyEl)°⟩] ++
   floatOps.map (fun (s, o, _) =>

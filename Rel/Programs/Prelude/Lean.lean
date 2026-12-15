@@ -115,6 +115,8 @@ def take : Obj.nat × A.L ⟶ A.L :=
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
 def setify : A.L ⟶ A.P := Λ ∋
+/-- B&dM p.256 snag: (u, a) ↦ the bag `u` with `a` put in, through any list of `u` -/
+def snag : A.Bag × A ⟶ A.Bag := (bagify° × 𝟙) ≫ snoc ≫ bagify
 
 /-- `est` on a set is the list row `est` on its array: a set is stored as its ascending array, so `elems` is free;
     `Expand.useDef` runs the word so -/
@@ -214,6 +216,8 @@ error: #rel_compile: `Rel.Prelude.drop`: #rel_compile: `Rel.Prog.foldN`: no Rel 
   S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
 ---
 error: #rel_compile: `Rel.Prelude.take`: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only; with the number checks left to each use: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only
+---
+error: #rel_compile: `Rel.Prelude.snag`: Bag(B) has no object in a rel_program; write the program as a rel_module; with the number checks left to each use: Bag(B) has no object in a rel_program; write the program as a rel_module
 ---
 error: #rel_compile: `Rel.Prelude.P`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
 ---
