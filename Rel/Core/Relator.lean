@@ -94,7 +94,7 @@ structure Relator {O : Type u} (El : O → Type := by exact fun x => x) extends 
 namespace Relator
 
 /-- `F(X) = X`. -/
-def idR : Relator where
+def idR {O : Type u} {El : O → Type} : Relator El where
   F X := X
   map R := R
   map_id _ := rfl
@@ -103,16 +103,16 @@ def idR : Relator where
   map_recip _ := rfl
 
 /-- `F(X) = C`, `F(R) = 𝟙`. -/
-def const (C : Type) : Relator where
+def const {O : Type u} {El : O → Type} (C : O) : Relator El where
   F _ := C
-  map _ := @Eq C
+  map _ := @Eq (El C)
   map_id _ := rfl
   map_comp _ _ := Relation.eq_comp
   map_mono _ := _root_.le_refl _
   map_recip _ := Rel.ext fun _ _ => eq_comm
 
 /-- `(G ∘ F)(X) = G(F(X))`: each law of the composite is the same law of `F`, then of `G`. -/
-def comp (G F : Relator) : Relator where
+def comp {O : Type u} {El : O → Type} (G F : Relator El) : Relator El where
   F X := G.F (F.F X)
   map R := G.map (F.map R)
   map_id α := by rw [F.map_id, G.map_id]

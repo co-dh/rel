@@ -123,6 +123,22 @@ def P (S : A ⟶ B) : A.P ⟶ B.P := powerRelator.map S
 /-- each member of a non-empty list related by `S` to the one at its index (AOP §5.1) -/
 def lplus (S : A ⟶ B) : A.nonEmpty ⟶ B.nonEmpty := lplusRelator.map S
 
+/-- B&dM's `N` (owner D): each member of an `n`-tuple related by `S` to the one at its index, `L(S)` on the `n`-tuples -/
+def N {n : ℕ} (S : A ⟶ B) : A.vec n ⟶ B.vec n := (vecRelator n).map S
+/-- B&dM p.181 `zip′`: two `n`-tuples to the `n`-tuple of their pairs, the `zip` row on `n`-tuples -/
+def zipN {n : ℕ} : A.vec n × B.vec n ⟶ (A × B).vec n := (toListN × toListN) ≫ zip ≫ toListN°
+/-- B&dM p.181 (A.3.5b) `zip = N(inl) + zip′ N(inr)`: `zip′` lifted to `F(A, X) = A + A×X` -/
+def zipF {n : ℕ} : (A.vec n).sum (A.vec n × B.vec n) ⟶ (A.sum (A × B)).vec n := [N inl, zipN ≫ N inr]
+/-- a member put into a set -/
+def setInsert : A × A.P ⟶ A.P := Λ (π₁ ⊔ π₂ ≫ elems ≫ ∋)
+/-- B&dM p.181 `trans`: a set of `n`-tuples to the `n`-tuple of the sets at each index, a `fold1` over its members
+    (owner R: no row of its own) -/
+def trans {n : ℕ} : (A.vec n).P ⟶ (A.P).vec n := elems ≫ fold1 (N τ) (zipN ≫ N setInsert)
+/-- B&dM p.181 `cp = Λ(F(𝟙, ∋))`: a value with a set to the set of the value with each member -/
+def cp : A.sum (A × B.P) ⟶ (A.sum (A × B)).P := Λ [inl, (𝟙 × (elems ≫ ∋)) ≫ inr]
+/-- B&dM p.181 `setify = Λ(∋)` on `n`-tuples: the members of an `n`-tuple as a set -/
+def setifyN {n : ℕ} : A.vec n ⟶ A.P := toListN ≫ setify
+
 /-- B&dM p.129 -/
 def concat : A.L.L ⟶ A.L := ⦇nil, cat⦈
 /-- B&dM p.123, on snoc lists -/
@@ -179,6 +195,16 @@ error: #rel_compile: `Rel.Prelude.P`: #rel_compile: `Rel.Core.MonoRelator.map`: 
 ---
 error: #rel_compile: `Rel.Prelude.lplus`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
 ---
+error: #rel_compile: `Rel.Prelude.N`: the binder n is neither an object nor an explicit relation
+---
+error: #rel_compile: `Rel.Prelude.zipN`: the binder n is neither an object nor an explicit relation
+---
+error: #rel_compile: `Rel.Prelude.zipF`: the binder n is neither an object nor an explicit relation
+---
+error: #rel_compile: `Rel.Prelude.trans`: the binder n is neither an object nor an explicit relation
+---
+error: #rel_compile: `Rel.Prelude.setifyN`: the binder n is neither an object nor an explicit relation
+---
 error: #rel_compile: `Rel.Prelude.positions`: `Rel.Prelude.prelude.try.dom`'s argument runs in no form it takes: closed, on demand or tested on pairs: [A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: `Rel.Prelude.prelude.try.dom`'s argument runs in no form it takes: closed, on demand or tested on pairs: [A] has no universe; compose a set of its elements before it (§a)
 ---
 warning: #rel_compile: no `Rel.Prelude.foldI.den`: simp leaves the run term's side with [Rel.Obj.arr]
@@ -208,6 +234,8 @@ warning: #rel_compile: no `Rel.Prelude.last.den`: simp leaves the run term's sid
 warning: #rel_compile: no `Rel.Prelude.inits.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
 ---
 warning: #rel_compile: no `Rel.Prelude.cup.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.cp.den`: simp leaves the run term's side with [CompleteLattice.toLattice, Prop.instCompleteLattice, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Prelude.concat.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---

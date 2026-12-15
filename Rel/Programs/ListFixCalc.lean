@@ -68,6 +68,12 @@ theorem downLax (S : A ⟶ B) : L S ≫ down ≤ down ≫ L S :=
       rel_step [pair, prod] (Core.Rel.rpair_rprodMap (last ≫ Λ 𝟙 ≫ elems) init (L S) (L S))
     _ = down ≫ L S := by rel_step [down, cat] (catNat S)
 
+/-- `up` `down` on `N`: the list rows read through `toListN`. -/
+def upN : A.vec n ⟶ A.vec n := toListN ≫ up ≫ toListN°
+def downN : A.vec n ⟶ A.vec n := toListN ≫ down ≫ toListN°
+/-- B&dM p.182: `moves = Λ(up ∪ 𝟙 ∪ down)`. -/
+def moves : A.vec n ⟶ (A.vec n).P := Λ (upN ⊔ 𝟙 ⊔ downN)
+
 /-- `cons` is natural: `cons L(S) = (S × L(S)) cons`, from `L` as the fold `⦇nil, (S × 𝟙) cons⦈ʳ`. -/
 theorem consNat (S : A ⟶ B) : cons ≫ L S = (S × L S) ≫ cons :=
   calc cons ≫ L S = cons ≫ ⦇nil, (S × 𝟙) ≫ cons⦈ʳ := by rel_step [nil] (typeFunctor S)
