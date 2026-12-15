@@ -323,6 +323,119 @@ theorem fold_fusion {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F
       _ = R.map (I.fold h) ≫ R.map T ≫ h' := by rw [Relation.comp_assoc, hT]
       _ = R.map (I.fold h ≫ T) ≫ h' := by rw [← Relation.comp_assoc, R.map_comp]
 
+/-- Lax fusion below the fold (B&dM (6.5), p.150): `h T ≤ F(T) h' ⟹ ⦇h⦈ T ≤ ⦇h'⦈`; `⦇h'⦈ / T` is a prefixed point. -/
+theorem fold_comp_le {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')
+    (hT : h ≫ T ≤ R.map T ≫ h') : I.fold h ≫ T ≤ I.fold h' :=
+  (galois_rdiv T _ _).2 <| mu_le <| (galois_rdiv T _ _).1 <|
+    calc hyloStep R.toMonoRelator (graph I.alpha)° h (rdiv (I.fold h') T) ≫ T
+        = (graph I.alpha)° ≫ R.map (rdiv (I.fold h') T) ≫ h ≫ T := by simp only [hyloStep, Relation.comp_assoc]
+      _ ≤ (graph I.alpha)° ≫ R.map (rdiv (I.fold h') T) ≫ R.map T ≫ h' := comp_mono le_rfl (comp_mono le_rfl hT)
+      _ = (graph I.alpha)° ≫ R.map (rdiv (I.fold h') T ≫ T) ≫ h' := by
+          rw [← R.map_comp]; simp only [Relation.comp_assoc]
+      _ ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h' :=
+          comp_mono le_rfl (comp_mono (R.map_mono ((galois_rdiv T).l_u_le _)) le_rfl)
+      _ = I.fold h' := hyloStep_mu _ _ _
+
+/-- Lambek's lemma, its injective half: `α α° ≤ 𝟙`, since `α ⦇F(α)⦈ = F(⦇F(α)⦈ α) = F(⦇α⦈) = 𝟙` and `α° ≤ ⦇F(α)⦈`. -/
+theorem alpha_comp_recip_le : graph I.alpha ≫ (graph I.alpha)° ≤ 𝟙 (R.F A) :=
+  have hg : I.fold (R.map (graph I.alpha)) ≫ graph I.alpha = 𝟙 A := (I.fold_fusion _ _ _ rfl).trans I.fold_alpha
+  have hag : graph I.alpha ≫ I.fold (R.map (graph I.alpha)) = 𝟙 (R.F A) :=
+    calc graph I.alpha ≫ I.fold (R.map (graph I.alpha))
+        = R.map (I.fold (R.map (graph I.alpha))) ≫ R.map (graph I.alpha) := I.fold_cancel _
+      _ = R.map (I.fold (R.map (graph I.alpha)) ≫ graph I.alpha) := R.map_comp _ _
+      _ = 𝟙 (R.F A) := by rw [hg, R.map_id]
+  have hS : (graph I.alpha)° ≫ graph I.alpha ≤ 𝟙 A := fun _ _ ⟨_, h1, h2⟩ => (h1 : _ = _).trans (h2 : _ = _).symm
+  calc graph I.alpha ≫ (graph I.alpha)° ≤ graph I.alpha ≫ I.fold (R.map (graph I.alpha)) := comp_mono le_rfl <|
+        calc (graph I.alpha)° = (graph I.alpha)° ≫ 𝟙 (R.F A) := Relation.comp_eq.symm
+          _ = (graph I.alpha)° ≫ graph I.alpha ≫ I.fold (R.map (graph I.alpha)) := by rw [hag]
+          _ = ((graph I.alpha)° ≫ graph I.alpha) ≫ I.fold (R.map (graph I.alpha)) := (Relation.comp_assoc ..).symm
+          _ ≤ 𝟙 A ≫ I.fold (R.map (graph I.alpha)) := comp_mono hS le_rfl
+          _ = I.fold (R.map (graph I.alpha)) := Relation.eq_comp
+    _ = 𝟙 (R.F A) := hag
+
+/-- **B&dM p.148**, "the central result": `α° ∋` is inductive. Given `Z / (α° ∋) ≤ Z`, the largest `V` with `⊤ V ≤ Z`
+    (`V = ⊤ \ Z`) has `α° F(V) α ≤ V` by lax naturality of `∋`, so `𝟙 = ⦇α⦈ ≤ V`; only `lax` is used. -/
+theorem alpha_member_inductive (N : Membership R) :
+    DivisionAllegory.Inductive (C := RelObj) (X := .of A) ((graph I.alpha)° ≫ N.mem A) := fun {W} Z hZ =>
+  have hV : (⊤ : _root_.Rel W.carrier A) ≫ ldiv (⊤ : _root_.Rel W.carrier A) Z ≤ Z := (galois_ldiv _).l_u_le _
+  have hid : 𝟙 A ≤ ldiv (⊤ : _root_.Rel W.carrier A) Z :=
+    calc 𝟙 A = I.fold (graph I.alpha) := I.fold_alpha.symm
+      _ ≤ ldiv (⊤ : _root_.Rel W.carrier A) Z := mu_le <| (galois_ldiv _ _ _).1 <| le_trans ((galois_rdiv ((graph I.alpha)° ≫ N.mem A) _ Z).1 <|
+          calc ((⊤ : _root_.Rel W.carrier A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) (ldiv (⊤ : _root_.Rel W.carrier A) Z)) ≫ (graph I.alpha)° ≫ N.mem A
+              = (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ R.map (ldiv (⊤ : _root_.Rel W.carrier A) Z) ≫ (graph I.alpha ≫ (graph I.alpha)°) ≫ N.mem A := by
+                simp only [hyloStep, Relation.comp_assoc]
+            _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ R.map (ldiv (⊤ : _root_.Rel W.carrier A) Z) ≫ 𝟙 (R.F A) ≫ N.mem A :=
+                comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (comp_mono I.alpha_comp_recip_le le_rfl)))
+            _ = (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ R.map (ldiv (⊤ : _root_.Rel W.carrier A) Z) ≫ N.mem A := by rw [Relation.eq_comp]
+            _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ldiv (⊤ : _root_.Rel W.carrier A) Z := comp_mono le_rfl (comp_mono le_rfl (N.lax _))
+            _ = ((⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ N.mem A) ≫ ldiv (⊤ : _root_.Rel W.carrier A) Z := by simp only [Relation.comp_assoc]
+            _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ ldiv (⊤ : _root_.Rel W.carrier A) Z := comp_mono le_top le_rfl
+            _ ≤ Z := hV) hZ
+  calc (⊤ : _root_.Rel W.carrier A) = ⊤ ≫ 𝟙 A := Relation.comp_eq.symm
+    _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ ldiv (⊤ : _root_.Rel W.carrier A) Z := comp_mono le_rfl hid
+    _ ≤ Z := hV
+
+variable {B : Type} {h : _root_.Rel (R.F B) B} {f : _root_.Rel B A}
+
+/-- Corollary 6.3 (B&dM p.149): if `h° ∋` is inductive and `h` is surjective, so is `⦇h⦈`: `⦇h⦈°` solves
+    `X = h° F(X) α`, which is entire by `thm63_entire`. -/
+theorem cor63 (N : Membership R) (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (h° ≫ N.mem B))
+    (hR : 𝟙 B ≤ h° ≫ h) : 𝟙 B ≤ (I.fold h)° ≫ I.fold h :=
+  thm63_entire N h° hind (R := graph I.alpha) hR (fun s _ hst => ⟨I.alpha s, rfl, hst ▸ rfl⟩) <| le_of_eq <|
+    calc h° ≫ R.map (I.fold h)° ≫ graph I.alpha = ((graph I.alpha)° ≫ R.map (I.fold h) ≫ h)° := by
+          rw [R.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc]; rfl
+      _ = (I.fold h)° := congrArg flip (hyloStep_mu _ _ _)
+
+/-- `⦇h⦈ f ≤ 𝟙` when `h f ≤ F(f) α`: `fold_comp_le` against `⦇α⦈ = 𝟙`. -/
+theorem fold_comp_le_id (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≫ f ≤ 𝟙 A :=
+  (I.fold_comp_le h (graph I.alpha) f hcomm).trans I.fold_alpha.le
+
+/-- Theorem 6.4, its forward half (B&dM p.150): `h f ≤ F(f) α` and `f` entire give `⦇h⦈ ≤ f°`. -/
+theorem thm64_forward (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≤ f° :=
+  calc I.fold h = I.fold h ≫ 𝟙 B := Relation.comp_eq.symm
+    _ ≤ I.fold h ≫ f ≫ f° := comp_mono le_rfl hE
+    _ = (I.fold h ≫ f) ≫ f° := (Relation.comp_assoc ..).symm
+    _ ≤ 𝟙 A ≫ f° := comp_mono (I.fold_comp_le_id hcomm) le_rfl
+    _ = f° := Relation.eq_comp
+
+/-- Theorem 6.4, its backward half (B&dM p.150): `⦇h⦈` surjective and `⦇h⦈ f ≤ 𝟙` give `f° ≤ ⦇h⦈`. -/
+theorem thm64_backward (hsur : 𝟙 B ≤ (I.fold h)° ≫ I.fold h) (hcancel : I.fold h ≫ f ≤ 𝟙 A) : f° ≤ I.fold h :=
+  calc f° = f° ≫ 𝟙 B := Relation.comp_eq.symm
+    _ ≤ f° ≫ (I.fold h)° ≫ I.fold h := comp_mono le_rfl hsur
+    _ = (I.fold h ≫ f)° ≫ I.fold h := by rw [Relation.flip_comp, Relation.comp_assoc]
+    _ ≤ 𝟙 A ≫ I.fold h := comp_mono (fun a b hab => (hcancel b a hab).symm) le_rfl
+    _ = I.fold h := Relation.eq_comp
+
+/-- Theorem 6.4, the shunting step (B&dM p.150): `h f ≤ F(f) α` with `f` entire gives `h° ≤ f α° F(f°)`. -/
+theorem thm64_recip_le (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) :
+    h° ≤ f ≫ (graph I.alpha)° ≫ R.map f° :=
+  calc h° ≤ (R.map f ≫ graph I.alpha ≫ f°)° := recip_mono <|
+        calc h = h ≫ 𝟙 B := Relation.comp_eq.symm
+          _ ≤ h ≫ f ≫ f° := comp_mono le_rfl hE
+          _ = (h ≫ f) ≫ f° := (Relation.comp_assoc ..).symm
+          _ ≤ (R.map f ≫ graph I.alpha) ≫ f° := comp_mono hcomm le_rfl
+          _ = R.map f ≫ graph I.alpha ≫ f° := Relation.comp_assoc ..
+    _ = f ≫ (graph I.alpha)° ≫ R.map f° := by
+        rw [R.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc]; rfl
+
+/-- The claim of Theorem 6.4 (B&dM p.150): `h° ∋ ≤ f (α° ∋) f°`, by `thm64_recip_le` and `∋` lax natural. -/
+theorem thm64_claim (N : Membership R) (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) :
+    h° ≫ N.mem B ≤ f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° :=
+  calc h° ≫ N.mem B ≤ (f ≫ (graph I.alpha)° ≫ R.map f°) ≫ N.mem B := comp_mono (I.thm64_recip_le hE hcomm) le_rfl
+    _ = f ≫ (graph I.alpha)° ≫ R.map f° ≫ N.mem B := by simp only [Relation.comp_assoc]
+    _ ≤ f ≫ (graph I.alpha)° ≫ N.mem A ≫ f° := comp_mono le_rfl (comp_mono le_rfl (N.lax f°))
+    _ = f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° := by simp only [Relation.comp_assoc]
+
+/-- **Theorem 6.4** (B&dM p.150): if `h` is surjective, `f` a map and `h f ≤ F(f) α`, then `f° = ⦇h⦈`. `h° ∋` is
+    inductive below the conjugate of `α° ∋` (Ex 6.16, p.147), so `⦇h⦈` is surjective (Cor 6.3). -/
+theorem thm64 (N : Membership R) (hE : 𝟙 B ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 A) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha)
+    (hR : 𝟙 B ≤ h° ≫ h) : f° = I.fold h :=
+  le_antisymm
+    (I.thm64_backward (I.cor63 N (DivisionAllegory.inductive_of_le
+      (DivisionAllegory.inductive_conjugate (C := RelObj) (X := .of A) (Y := .of B) hE hS (I.alpha_member_inductive N))
+      (I.thm64_claim N hE hcomm)) hR) (I.fold_comp_le_id hcomm))
+    (I.thm64_forward hE hcomm)
+
 end InitialAlgebra
 
 end Rel.Core
