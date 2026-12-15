@@ -16,7 +16,7 @@ namespace Rel.Programs.Aop
 
 variable {A B : Obj}
 
-/-- Freyd.Alg.RelSet.Knapsack.knap_mono_drop (08-thinning.typ): `⟨π₁ Q, π₂⟩ π₁ ⊑ π₁ Q`. -/
+/-- Companion (8.4b) rows 2-3, the `[nil,π₂]` half (p.94), Freyd.Alg.RelSet.Knapsack.knap_mono_drop (08-thinning.typ): `⟨π₁ Q, π₂⟩ π₁ ⊑ π₁ Q`. -/
 theorem knapMonoDrop (Q : A ⟶ A) : ⟨π₁ ≫ Q, π₂ (A := A) (B := B)⟩ ≫ π₁ ≤ π₁ ≫ Q :=
   calc ⟨π₁ ≫ Q, π₂ (A := A) (B := B)⟩ ≫ π₁ = dom (π₂ (A := A) (B := B)) ≫ (π₁ ≫ Q) := pairOutl _ _
     _ ≤ 𝟙 ≫ (π₁ ≫ Q) := Core.Rel.comp_mono inf_le_left le_rfl

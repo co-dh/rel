@@ -13,33 +13,26 @@ namespace Rel.Programs.Aop
 
 variable {A B : Obj}
 
-/-- Freyd.Alg.RelSet.sort_comp_minL_le (08-thinning.typ): `Λ(∋)° C Λ(∋) elems est(Q) ⊑ elems est(Q)`, `C` coreflexive
+/-- Companion (8.3.1a) row 3, (8.7) (p.90), Freyd.Alg.RelSet.sort_comp_minL_le (08-thinning.typ): `Λ(∋)° C Λ(∋) elems est(Q) ⊑ elems est(Q)`, `C` coreflexive
     (`ordered(≼)`): the list read back from its set is the list itself. -/
 theorem sortCompMinLLe (C : A.L ⟶ A.L) (Q : A ⟶ A) (hC : C ≤ 𝟙) :
     (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ elems ≫ est Q :=
-  calc (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ (Λ ∋)° ≫ (𝟙 ≫ (Λ ∋ ≫ (elems ≫ est Q))) :=
-        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono hC le_rfl)
-    _ = ((Λ ∋)° ≫ Λ ∋) ≫ (elems ≫ est Q) := by rel_step [] rfl
-    _ ≤ 𝟙 ≫ (elems ≫ est Q) := Core.Rel.comp_mono (lamSimple ∋) le_rfl
-    _ = elems ≫ est Q := by rel_step [] rfl
+  calc (Λ ∋)° ≫ (C ≫ (Λ ∋ ≫ (elems ≫ est Q))) ≤ (Λ ∋)° ≫ (Λ ∋ ≫ (elems ≫ est Q)) := by rel_step [] hC
+    _ ≤ elems ≫ est Q := by rel_step [] (lamSimple (A := A.L) (B := A) ∋)
 
-/-- Freyd.Alg.RelSet.sort_comp_thinL_le (08-thinning.typ): `X Λ(∋)° C ((Λ(∋) T Λ(∋)°) ∩ S) ⊑ X T Λ(∋)° C`, `C`
+/-- Companion (8.3.1a) row 2, (8.6) (p.90; B&dM p.201), Freyd.Alg.RelSet.sort_comp_thinL_le (08-thinning.typ), in freyd's
+    form, not the companion's chain (that needs `ordered thinL ⊑ thinL ordered` and `setify° thinL ⊑ thin setify°`): `X Λ(∋)° C ((Λ(∋) T Λ(∋)°) ∩ S) ⊑ X T Λ(∋)° C`, `C`
     coreflexive (`ordered(≼)`), `C S ⊑ S C` (`subseq`); stated for any `T`, freyd's `thin(Q)` one instance. -/
 theorem sortCompThinLLe (X : B ⟶ A.P) (C S : A.L ⟶ A.L) (T : A.P ⟶ A.P) (hC : C ≤ 𝟙) (hCS : C ≫ S ≤ S ≫ C) :
     X ≫ ((Λ ∋)° ≫ (C ≫ ((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ⊓ S))) ≤ X ≫ (T ≫ ((Λ ∋)° ≫ C)) :=
   calc X ≫ ((Λ ∋)° ≫ (C ≫ ((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ⊓ S))) ≤ X ≫ ((Λ ∋)° ≫ ((C ≫ S) ⊓ (C ≫ (Λ ∋ ≫ (T ≫ (Λ ∋)°))))) :=
         Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl
           (le_inf (Core.Rel.comp_mono le_rfl inf_le_right) (Core.Rel.comp_mono le_rfl inf_le_left)))
-    _ ≤ X ≫ ((Λ ∋)° ≫ ((S ≫ C) ⊓ (𝟙 ≫ (Λ ∋ ≫ (T ≫ (Λ ∋)°))))) :=
-        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (inf_le_inf hCS (Core.Rel.comp_mono hC le_rfl)))
-    _ = X ≫ ((Λ ∋)° ≫ ((S ≫ C) ⊓ (Λ ∋ ≫ (T ≫ (Λ ∋)°)))) := by rel_step [] rfl
+    _ ≤ X ≫ ((Λ ∋)° ≫ ((S ≫ C) ⊓ (Λ ∋ ≫ (T ≫ (Λ ∋)°)))) := by rel_step [] (inf_le_inf hCS (Core.Rel.comp_mono hC (le_refl (Λ ∋ ≫ (T ≫ (Λ ∋)°)))))
     _ ≤ X ≫ ((Λ ∋)° ≫ ((S ⊓ ((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ≫ C°)) ≫ C)) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.modular _ _ _))
     _ ≤ X ≫ ((Λ ∋)° ≫ (((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ≫ C°) ≫ C)) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono inf_le_right le_rfl))
-    _ ≤ X ≫ ((Λ ∋)° ≫ (((Λ ∋ ≫ (T ≫ (Λ ∋)°)) ≫ 𝟙°) ≫ C)) :=
-        Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (Core.Rel.comp_mono le_rfl (Core.Rel.recip_mono hC)) le_rfl))
-    _ = X ≫ (((Λ ∋)° ≫ Λ ∋) ≫ (T ≫ ((Λ ∋)° ≫ C))) := by rel_step [] rfl
-    _ ≤ X ≫ (𝟙 ≫ (T ≫ ((Λ ∋)° ≫ C))) := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (lamSimple ∋) le_rfl)
-    _ = X ≫ (T ≫ ((Λ ∋)° ≫ C)) := by rel_step [] rfl
+    _ ≤ X ≫ ((Λ ∋)° ≫ (Λ ∋ ≫ (T ≫ ((Λ ∋)° ≫ C)))) := by rel_step [] (Core.Rel.recip_mono hC)
+    _ ≤ X ≫ (T ≫ ((Λ ∋)° ≫ C)) := by rel_step [] (lamSimple (A := A.L) (B := A) ∋)
 
 -- Forms: `sort(≼) = Λ(∋)° ordered(≼)` (`setify` is `Λ(∋) : [A] ⟶ P(A)`), `min(Q) = elems est(Q)`. The prelude has no
 -- `ordered`, `subseq`, `minL`, `thinL`: the two rows state the stronger form, `ordered(≼)` any coreflexive `C`,
