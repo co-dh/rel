@@ -1,4 +1,5 @@
 import Rel.Lang.Hom
+import Rel.Core.Allegory
 import Rel.Lang.RelAttr
 import Rel.Lang.Laws.Power
 import Rel.Lang.Laws.FoldUP
