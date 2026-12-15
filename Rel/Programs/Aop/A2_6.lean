@@ -12,12 +12,12 @@ rel_module
 `m ≥ k`). The old rows `addAlg`, `evenAlg`, `geqAlg` are the fold's defining equation, the law `foldNCancel` of
 `Rel/Lang/Laws/Prog.lean` at each algebra, so they are not restated; each row below is that law on one summand. -/
 
--- not ported: nat_fold_spec (Freyd.Alg.Nat.nat_fold_spec, 02-categories.typ:49): an `↔` over an arbitrary initial
--- algebra `I` of `1 + X`; Rel has the one `ℕ`, whose two halves are `foldNCancel` and `Rel.Lang.natUP`
 
 open Rel Rel.Prog Rel.Prelude
 
 namespace Rel.Programs.Aop
+
+-- companion (2.6f), p.10: the algebras `[zero, succ]`, `[m, succ]`, `[true, not]` and the folds they give
 
 /-- The book's `zero`. -/
 def zer : Obj.one ⟶ Obj.nat := {((), 0)}
@@ -72,5 +72,15 @@ theorem geqSuc : suc ≫ geq = geq ≫ (𝟙 ⊔ suc) := calc
   suc ≫ geq = inr ≫ [zer, suc] ≫ geq := by rel_step [] (Core.Rel.inr_junc zer suc)
   _ = inr ≫ [zer, geq ≫ (𝟙 ⊔ suc)] := by rel_step [zer, suc, geq] (foldNCancel zer (𝟙 ⊔ suc))
   _ = geq ≫ (𝟙 ⊔ suc) := by rel_step [] (Core.Rel.inr_junc zer (geq ≫ (𝟙 ⊔ suc)))
+
+/-- Companion (2.6g), p.11: `α h = F(h) [c, f] ⟺ zero h = c ∧ succ h = h f` — `h` is a homomorphism from
+    `α = [zero, succ]` to `[c, f]` exactly when `h` sends `zero` to `c` and `succ h = h f`; `F(h) = 𝟙 + h` is
+    written `[inl, h inr]`. -/
+theorem natFoldSpec {A : Obj} (h : Obj.nat ⟶ A) (c : Obj.one ⟶ A) (f : A ⟶ A) :
+    ([zer, suc] ≫ h = [inl, h ≫ inr] ≫ [c, f]) ↔ (zer ≫ h = c ∧ suc ≫ h = h ≫ f) := calc
+  ([zer, suc] ≫ h = [inl, h ≫ inr] ≫ [c, f]) ↔ ([zer, suc] ≫ h = [c, h ≫ f]) := by
+    rel_step [] (Core.Rel.sumMap_junc 𝟙 h c f)
+  _ ↔ ([zer ≫ h, suc ≫ h] = [c, h ≫ f]) := by rel_step [junc] (Core.Rel.junc_comp zer suc h)
+  _ ↔ (zer ≫ h = c ∧ suc ≫ h = h ≫ f) := by rel_step [] (juncEq (zer ≫ h) c (suc ≫ h) (h ≫ f))
 
 end Rel.Programs.Aop

@@ -60,7 +60,7 @@ theorem takewhileMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ 
   [(𝟙 : Obj.one ⟶ Obj.one) ≫ inl, ⟨π₁, π₂ ≫ Q⟩ ≫ inr] ≫ [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)]
   -- coproduct of maps: (R + S)[T, U] = [RT, SU]
   _ = [(𝟙 : Obj.one ⟶ Obj.one) ≫ (nil : Obj.one ⟶ A.L), ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] := by
-    rel_step [] (sumMapJunc 𝟙 (pair π₁ (π₂ ≫ Q)) (nil (A := Obj.one) (B := A)) (pair (π₁ ≫ p) π₂ ≫ cons ⊔ discNil))
+    rel_step [] (Core.Rel.sumMap_junc 𝟙 (pair π₁ (π₂ ≫ Q)) (nil (A := Obj.one) (B := A)) (pair (π₁ ≫ p) π₂ ≫ cons ⊔ discNil))
   -- the nil branch: nil ⊑ nil Q
   _ ≤ [(nil : Obj.one ⟶ A.L) ≫ Q, ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] := by rel_step [] (nilKeep (A := Obj.one) Q hNil)
   -- the cons branch

@@ -1609,6 +1609,15 @@ variable {C D E : Obj}
   subst he
   exact ⟨c, by simp [π₂, Core.Rel.graph], h.2⟩
 
+/-- `prodCompSnd` with `R` entire is an equality, `(R × S) π₂ = π₂ S`: each first component has an `R`-image. -/
+@[rel law] theorem prodCompSndEntire {R : A ⟶ B} (S : C ⟶ D) (hR : dom R = 𝟙) : (R × S) ≫ π₂ = π₂ ≫ S := by
+  refine le_antisymm (prodCompSnd R S) ?_
+  rintro ⟨a, c⟩ d ⟨_, he, h⟩
+  simp only [π₂, Core.Rel.graph] at he
+  subst he
+  obtain ⟨b, hb, -⟩ := idLeOfEntire hR a a rfl
+  exact ⟨(b, d), ⟨hb, h⟩, by simp [π₂, Core.Rel.graph]⟩
+
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
     ⟨X, Y⟩ ≫ ⟨R, S⟩° = X ≫ R° ⊓ Y ≫ S° := by
@@ -1639,6 +1648,13 @@ variable {C D E : Obj}
     T = [R, S] := by
   rw [← h₁, ← h₂]
   exact Rel.Lang.junc_eta T
+
+/-- A junction is its arms: `[R, S] = [P, Q] ↔ R = P ∧ S = Q`, by `inl`/`inr` cancellation one way, congruence the other. -/
+@[rel law] theorem juncEq (R P : A ⟶ C) (S Q : B ⟶ C) : ([R, S] : A + B ⟶ C) = [P, Q] ↔ R = P ∧ S = Q :=
+by
+  refine ⟨fun h => ⟨?_, ?_⟩, fun h => h.1 ▸ h.2 ▸ rfl⟩
+  · simpa only [junc, inl, Core.Rel.inl_junc] using congrArg (fun T => (inl : A ⟶ A + B) ≫ T) h
+  · simpa only [junc, inr, Core.Rel.inr_junc] using congrArg (fun T => (inr : B ⟶ A + B) ≫ T) h
 
 /-- Freyd.Alg.Coproduct.u₁_self_comp_recip (05-datatypes.typ:180): `inl` is monic, `inl inl° = 𝟙`. -/
 @[rel law] theorem inlInlRecip : (inl : A ⟶ A + B) ≫ inl° = 𝟙 :=
