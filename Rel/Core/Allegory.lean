@@ -109,6 +109,29 @@ theorem dom_comp_dom (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) = dom (R �
     (calc dom (R ≫ S) = dom ((R ≫ dom S) ≫ S) := by rw [Category.assoc, dom_comp_self]
       _ ≤ dom (R ≫ dom S) := dom_comp_le _ _)
 
+/-- A coreflexive is idempotent: `C ≤ 𝟙 ⟹ C C = C`; `≥` reads `C = dom C C` with `dom C ≤ C C° ≤ C`. -/
+theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
+  le_antisymm
+    (calc C ≫ C ≤ C ≫ 𝟙 X := comp_mono le_rfl h
+      _ = C := Category.comp_id _)
+    (calc C = dom C ≫ C := (dom_comp_self C).symm
+      _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
+      _ ≤ (C ≫ 𝟙 X) ≫ C := comp_mono (comp_mono le_rfl ((recip_mono h).trans recip_id.le)) le_rfl
+      _ = C ≫ C := by rw [Category.comp_id])
+
+/-- A coreflexive guarding an `R` above `𝟙` on both sides keeps only itself below `𝟙`: `C ≤ 𝟙`, `𝟙 ≤ T ⟹
+    𝟙 ⊓ C T C = C`; `≤` is the modular law, `≥` is `C = C 𝟙 C` (`ran(⊤ C) = C` at `T = ⊤°⊤`). -/
+theorem id_inf_corefl_comp {C T : X ⟶ X} (hC : C ≤ 𝟙 X) (hT : 𝟙 X ≤ T) : 𝟙 X ⊓ (C ≫ T ≫ C) = C :=
+  le_antisymm
+    (calc 𝟙 X ⊓ (C ≫ T ≫ C) = (C ≫ T ≫ C) ⊓ 𝟙 X := inf_comm _ _
+      _ ≤ C ≫ ((T ≫ C) ⊓ (C° ≫ 𝟙 X)) := modular' _ _ _
+      _ ≤ C ≫ (C° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
+      _ ≤ C ≫ (𝟙 X ≫ 𝟙 X) := comp_mono le_rfl (comp_mono ((recip_mono hC).trans recip_id.le) le_rfl)
+      _ = C := by rw [Category.id_comp, Category.comp_id])
+    (le_inf hC
+      (calc C = C ≫ 𝟙 X ≫ C := by rw [Category.id_comp, corefl_comp_self hC]
+        _ ≤ C ≫ T ≫ C := comp_mono le_rfl (comp_mono hT le_rfl)))
+
 end Allegory
 
 namespace DivisionAllegory
@@ -203,6 +226,25 @@ theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X
 /-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)` -/
 theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (S₁ ≫ S₂) X = ldiv S₂ (ldiv S₁ X) :=
   DivisionAllegory.ldiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) S₁ S₂ X
+
+/-- A coreflexive is idempotent: `C C = C` -/
+theorem corefl_comp_self (P : α → Prop) : Relation.Comp (corefl P) (corefl P) = corefl P :=
+  Allegory.corefl_comp_self (C := RelObj) (X := .of α) fun _ _ h => h.1
+
+/-- `C (C R) = C R`, the idempotence a right-associated chain meets (`⊤(A,X) X.U` reads `X`'s universe twice) -/
+theorem corefl_comp_self_assoc (P : α → Prop) (R : Rel α β) :
+    Relation.Comp (corefl P) (Relation.Comp (corefl P) R) = Relation.Comp (corefl P) R :=
+  calc _ = Relation.Comp (Relation.Comp (corefl P) (corefl P)) R := Relation.comp_assoc.symm
+    _ = Relation.Comp (corefl P) R := by rw [corefl_comp_self]
+
+/-- `ran(⊤ C) = C` from an inhabited `γ`: an object's universe def `X.U`, read as `ran(⊤(1,X))`, means `X.U` -/
+theorem ran_top_corefl [Nonempty γ] (P : α → Prop) :
+    (@Eq α ⊓ Relation.Comp (corefl P) (Relation.Comp (flip (⊤ : Rel γ α)) (Relation.Comp (⊤ : Rel γ α) (corefl P)))) =
+      corefl P :=
+  calc _ = @Eq α ⊓ Relation.Comp (corefl P) (Relation.Comp (Relation.Comp (flip (⊤ : Rel γ α)) ⊤) (corefl P)) := by
+        rw [Relation.comp_assoc]
+    _ = corefl P := Allegory.id_inf_corefl_comp (C := RelObj) (X := .of α) (fun _ _ h => h.1)
+        fun _ _ h => h ▸ ⟨Classical.arbitrary γ, trivial, trivial⟩
 
 end Rel
 end Rel.Core
