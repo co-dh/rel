@@ -18,7 +18,7 @@ theorem rEq' : (r : α → α → Prop) = Eq := rfl
 
 -- (2) the vocabulary is checked by the attribute, in any module
 /--
-error: @[rel] `Rel.Lang.TestRelAttr.offVocab`: its body uses [True], which are not Rel vocabulary: a Rel term is built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+error: @[rel] `Rel.Lang.TestRelAttr.offVocab`: its body uses [True], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
 -/
 #guard_msgs in
 @[rel] def offVocab : α → α → Prop := fun _ _ => True
@@ -57,7 +57,7 @@ theorem sEq : (s : α → α → Prop) = Eq := calc
 
 -- (1) a declaration outside the vocabulary: the linter checks every declaration, marked or not
 /--
-error: `Rel.Lang.TestRelAttr.handProg`: its statement uses [Rel.Lang.Program], which are not Rel vocabulary: a Rel term is built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+error: `Rel.Lang.TestRelAttr.handProg`: its statement uses [Rel.Lang.Program], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
 -/
 #guard_msgs in
 def handProg : Program := []

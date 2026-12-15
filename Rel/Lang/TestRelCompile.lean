@@ -60,7 +60,7 @@ example := @twice.den
 
 -- refused: `Relation.TransGen` is no Rel vocabulary, by the linter and by `#rel_compile`, each naming `bad`
 /--
-error: `Rel.Lang.TestRelCompile.bad`: its body uses [Relation.TransGen], which are not Rel vocabulary: a Rel term is built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+error: `Rel.Lang.TestRelCompile.bad`: its body uses [Relation.TransGen], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
 -/
 #guard_msgs in
 def bad : Num ⟶ Num := Relation.TransGen (leq U)
@@ -75,7 +75,7 @@ error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.T
 
 -- refused: a `rel_program` is no declaration of a `rel_module`
 /--
-error: `Rel.Lang.TestRelCompile.madeProg`: its statement uses [Rel.Lang.Program], which are not Rel vocabulary: a Rel term is built from Rel constants, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+error: `Rel.Lang.TestRelCompile.madeProg`: its statement uses [Rel.Lang.Program], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
 -/
 #guard_msgs in
 rel_program madeProg where
