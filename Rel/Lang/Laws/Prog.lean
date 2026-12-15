@@ -318,42 +318,6 @@ theorem powerMap_iff (S : A ⟶ B) (xs : A.P.El) (ys : B.P.El) : powerRelator.ma
   · obtain ⟨b, hm, hs⟩ := h2 a d ⟨c, hg, (hdm d).1 hmem⟩
     exact ⟨b, (hbm b).2 hm, hs⟩
 
-/-- B&dM (7.11): with `S` transitive, the `S`-extreme of the extremes of the sets is an extreme of their union
-    `Λ(elems ∋ elems ∋)`; `∋ ⊓ ((S ∪ 𝟙) / ∋)°` is the prelude's `est(S)`. -/
-@[rel law] theorem pEst {S : B ⟶ B} (h : S ≫ S ≤ S) :
-    powerRelator.map (elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°)) ≫ elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°) ≤
-      Λ (elems ≫ «∋» ≫ elems ≫ «∋») ≫ elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°) := by
-  have he : ∀ (s : B.P.El) b, (elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°)) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, S b c ∨ b = c := by
-    intro s b
-    constructor
-    · rintro ⟨l, rfl, hm, hd⟩
-      exact ⟨hm, fun c hc => hd c hc⟩
-    · rintro ⟨hm, hd⟩
-      exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
-  have hu : ∀ (ss : B.P.P.El) b, (elems ≫ «∋» ≫ elems ≫ «∋») ss b ↔ ∃ t ∈ ss.1, b ∈ t.1 := by
-    intro ss b
-    constructor
-    · rintro ⟨l, rfl, t, ht, l', rfl, hb⟩
-      exact ⟨t, ht, hb⟩
-    · rintro ⟨t, ht, hb⟩
-      exact ⟨_, rfl, t, ht, _, rfl, hb⟩
-  refine fun xss b ⟨ys, hP, hb⟩ => ?_
-  obtain ⟨hP1, hP2⟩ := (powerMap_iff _ _ _).1 hP
-  obtain ⟨hby, hbmax⟩ := (he _ _).1 hb
-  obtain ⟨z, hz⟩ := Rel.Lang.set_of_list (B := B) (xss.1.flatMap Subtype.val)
-  have hzm : ∀ b, b ∈ z.1 ↔ ∃ xs ∈ xss.1, b ∈ xs.1 := fun b => (hz b).trans List.mem_flatMap
-  refine ⟨z, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (hzm c).trans (hu _ _).symm, (he _ _).2 ⟨?_, fun c hc => ?_⟩⟩
-  · obtain ⟨xs, hxs, hest⟩ := hP1 b hby
-    exact (hzm b).2 ⟨xs, hxs, ((he _ _).1 hest).1⟩
-  · obtain ⟨xs, hxs, hcx⟩ := (hzm c).1 hc
-    obtain ⟨y, hy, hest⟩ := hP2 xs hxs
-    obtain ⟨-, hymax⟩ := (he _ _).1 hest
-    rcases hbmax y hy with hby' | rfl
-    · rcases hymax c hcx with hyc | rfl
-      · exact Or.inl (h b c ⟨y, hby', hyc⟩)
-      · exact Or.inl hby'
-    · exact hymax c hcx
-
 end
 
 /-- `foldP C` pointwise: `(m, p)` to `b` exactly where `C` takes `m` to `(p, b)`. -/

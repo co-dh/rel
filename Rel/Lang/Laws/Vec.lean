@@ -215,6 +215,41 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
   · rintro ⟨hm, hd⟩
     exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
 
+/-- B&dM (7.11): with `S` transitive, a minimum of the minima of the sets is a minimum of their union,
+    `P(est(S)) est(S) ⊑ union est(S)`. -/
+@[rel law] theorem pEst {S : B ⟶ B} (h : S ≫ S ≤ S) : P (elems ≫ est S) ≫ elems ≫ est S ≤ union ≫ elems ≫ est S := by
+  unfold P est union
+  have he : ∀ (s : B.P.El) b, (elems ≫ («∋» ⊓ ((S ⊔ 𝟙) / «∋»)°)) s b ↔ b ∈ s.1 ∧ ∀ c ∈ s.1, S b c ∨ b = c := by
+    intro s b
+    constructor
+    · rintro ⟨l, rfl, hm, hd⟩
+      exact ⟨hm, fun c hc => hd c hc⟩
+    · rintro ⟨hm, hd⟩
+      exact ⟨s.1, rfl, hm, fun c hc => hd c hc⟩
+  have hu : ∀ (ss : B.P.P.El) b, (elems ≫ «∋» ≫ elems ≫ «∋») ss b ↔ ∃ t ∈ ss.1, b ∈ t.1 := by
+    intro ss b
+    constructor
+    · rintro ⟨l, rfl, t, ht, l', rfl, hb⟩
+      exact ⟨t, ht, hb⟩
+    · rintro ⟨t, ht, hb⟩
+      exact ⟨_, rfl, t, ht, _, rfl, hb⟩
+  refine fun xss b ⟨ys, hP, hb⟩ => ?_
+  obtain ⟨hP1, hP2⟩ := (powerMap_iff _ _ _).1 hP
+  obtain ⟨hby, hbmax⟩ := (he _ _).1 hb
+  obtain ⟨z, hz⟩ := Rel.Lang.set_of_list (B := B) (xss.1.flatMap Subtype.val)
+  have hzm : ∀ b, b ∈ z.1 ↔ ∃ xs ∈ xss.1, b ∈ xs.1 := fun b => (hz b).trans List.mem_flatMap
+  refine ⟨z, (Rel.Lang.lamSet_iff _ _ _).2 fun c => (hzm c).trans (hu _ _).symm, (he _ _).2 ⟨?_, fun c hc => ?_⟩⟩
+  · obtain ⟨xs, hxs, hest⟩ := hP1 b hby
+    exact (hzm b).2 ⟨xs, hxs, ((he _ _).1 hest).1⟩
+  · obtain ⟨xs, hxs, hcx⟩ := (hzm c).1 hc
+    obtain ⟨y, hy, hest⟩ := hP2 xs hxs
+    obtain ⟨-, hymax⟩ := (he _ _).1 hest
+    rcases hbmax y hy with hby' | rfl
+    · rcases hymax c hcx with hyc | rfl
+      · exact Or.inl (h b c ⟨y, hby', hyc⟩)
+      · exact Or.inl hby'
+    · exact hymax c hcx
+
 /-- B&dM (7.13) on `L⁺`: `α` monotone on `R` (`F(𝟙, R) α ⊑ α R`) gives `F(𝟙, min R) α ⊑ cp P(α) min R`. -/
 @[rel law] theorem alpha713 {R : A.nonEmpty ⟶ A.nonEmpty} (h : [inl, (𝟙 × R) ≫ inr] ≫ Row.α ≤ Row.α ≫ R) :
     ([inl, (𝟙 × (elems ≫ est R)) ≫ inr] : Obj.F A A.nonEmpty.P ⟶ Obj.F A A.nonEmpty) ≫ Row.α ≤
@@ -274,6 +309,23 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
         subst hb'
         exact Or.inl hRb
       · exact Or.inr rfl
+
+/-- `N` maps an inclusion between composites, `N(S) N(T) ⊑ N(U) N(V)` from `S T ⊑ U V` (`map_comp` on each side,
+    `map_mono` between): stated at `N`'s head, so that a step applies a law under `N` with no `map_comp` step. -/
+@[rel law] theorem nLe {S : A ⟶ B} {T : B ⟶ C} {U : A ⟶ D} {V : D ⟶ C} (h : S ≫ T ≤ U ≫ V) :
+    N (n := n) S ≫ N T ≤ N U ≫ N V := by
+  have e : ∀ {X Y Z : Obj} (R : X ⟶ Y) (S : Y ⟶ Z), N (n := n) R ≫ N S = N (R ≫ S) := (vecRelator n).map_comp
+  rw [e, e]; exact (vecRelator n).toMonoRelator.map_mono h
+
+/-- `zipFLax` whiskered by the section `F(𝟙, X)`: `F(𝟙, X N(T)) zip ⊑ F(𝟙, X) zip N(F(𝟙, T))`, so that a step applies
+    it to `F(𝟙, X N(T))` with no `map_comp` step splitting the section first. -/
+@[rel law] theorem zipFLaxSect (X : D ⟶ B.vec n) (T : B ⟶ C) :
+    ([inl, (𝟙 × (X ≫ N T)) ≫ inr] : Obj.F (A.vec n) D ⟶ _) ≫ zipF ≤
+      [inl, (𝟙 × X) ≫ inr] ≫ zipF ≫ N ([inl, (𝟙 × T) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by
+  have e : ([inl, (𝟙 × (X ≫ N T)) ≫ inr] : Obj.F (A.vec n) D ⟶ _) =
+      [inl, (𝟙 × X) ≫ inr] ≫ [inl, (𝟙 × N (n := n) T) ≫ inr] := by
+    rel_step [sectRelator] (Core.Relator.map_comp (sectRelator (A.vec n)) X (N (n := n) T))
+  rw [e, Relation.comp_assoc]; exact Core.Rel.comp_mono le_rfl (zipFLax T)
 
 attribute [rel law] Rel.Core.laxNat_whisker
 

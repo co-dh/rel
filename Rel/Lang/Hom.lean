@@ -77,6 +77,13 @@ variable {A B C D : Obj}
 @[rel law] def π₂ : A × B ⟶ B := Core.Rel.graph Prod.snd
 @[rel law] def inl : A ⟶ A + B := Core.Rel.inl
 @[rel law] def inr : B ⟶ A + B := Core.Rel.inr
+-- `gcongr` lemmas, so that `rel_step`'s `grw` applies an inclusion inside a junction, a pair or a product
+@[gcongr] theorem junc_mono {R R' : A ⟶ C} {S S' : B ⟶ C} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
+  Core.Rel.junc_mono hR hS
+@[gcongr] theorem pair_mono {R R' : C ⟶ A} {S S' : C ⟶ B} (hR : R ≤ R') (hS : S ≤ S') : pair R S ≤ pair R' S' :=
+  Core.Rel.rpair_mono hR hS
+@[gcongr] theorem prod_mono {R R' : A ⟶ C} {S S' : B ⟶ D} (hR : R ≤ R') (hS : S ≤ S') : prod R S ≤ prod R' S' :=
+  fun _ _ h => ⟨hR _ _ h.1, hS _ _ h.2⟩
 
 /-- `∋`: a list to each of its members. -/
 @[rel law] def «∋» : A.L ⟶ A := memDen
