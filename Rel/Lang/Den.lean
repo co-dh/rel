@@ -716,6 +716,9 @@ noncomputable def Val.args : List Nat → List Sem → Val
 /-- Forget the proof on a non-empty list. -/
 abbrev toListDen {B : Obj} : _root_.Rel (Obj.El B.L⁺) (Obj.El (.arr B)) := graph Subtype.val
 
+/-- `bagify : [B] ⟶ Bag B` (B&dM p.256), a list to the bag of its members: `Quot.mk`, the identity on storage. -/
+abbrev bagifyDen {B : Obj} : _root_.Rel (Obj.El (.arr B)) (Obj.El (.bag B)) := graph fun l => (l : Multiset B.El)
+
 /-- A singleton or a head prepended to its non-empty tail. -/
 def alphaNonEmptyEl {B : Obj} : (Obj.sum B (.prod B B.L⁺)).El → B.L⁺.El
   | .inl a => ⟨[a], List.cons_ne_nil _ _⟩
