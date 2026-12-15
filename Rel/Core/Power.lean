@@ -30,21 +30,6 @@ def Relator.powerOf {O : Type u} {El : O → Type} (P : O → O) (m : ∀ X, Rel
   map_comp R S := le_antisymm (DivisionAllegory.powerRel_comp_le (C := RelObj) R S) (comp_le R S)
   map_recip R := DivisionAllegory.powerRel_recip (C := RelObj) R
 
-section
-variable {O : Type u} {El : O → Type} {P : O → O} {m : ∀ X, RelObj.of (El (P X)) ⟶ RelObj.of (El X)} {hid hcomp}
-  {X Y : O} (R : _root_.Rel (El X) (El Y))
-
-/-- `P(R) ∋ ≤ ∋ R`, `∋` lax natural (B&dM p.133): `DivisionAllegory.powerRel_comp_le_comp` on `Rel`. -/
-theorem powerOf_map_comp_le : Relation.Comp ((Relator.powerOf P m hid hcomp).map R) (m Y) ≤ Relation.Comp (m X) R :=
-  DivisionAllegory.powerRel_comp_le_comp (C := RelObj) R
-
-/-- `∋° P(R) ≤ R ∋°`: `DivisionAllegory.recip_comp_powerRel_le` on `Rel`. -/
-theorem recip_comp_powerOf_map_le :
-    Relation.Comp (flip (m X)) ((Relator.powerOf P m hid hcomp).map R) ≤ Relation.Comp R (flip (m Y)) :=
-  DivisionAllegory.recip_comp_powerRel_le (C := RelObj) R
-
-end
-
 /-- The power relator `P` on types (B&dM §5.4): `F(α) = Set α` at `PowerAllegory`'s `∋`, whose `powerRel_id` and
     `powerRel_comp` (through `Tabular`) are the two laws a membership adds. -/
 def Relator.power : Relator (O := Type) :=

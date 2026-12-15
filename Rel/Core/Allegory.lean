@@ -1043,6 +1043,15 @@ theorem RelObj.map_cancel {A X T : RelObj.{u}} {m : A ⟶ X} (hm : ∀ s t, m s 
       exact (hfS s'' s ⟨t, hf'', hs⟩ : s'' = s) ▸ hb''
   exact le_antisymm (le hfS hgE hgS h) (le hgS hfE hfS h.symm)
 
+/-- `≫`, `°` and `𝟙` at `RelObj` are `Relation.Comp`, `flip` and `Eq` on the root `Rel` by definition: `rel_step`'s `rel_norm`
+    reads a class law at `RelObj` through these, so the law applies as stated, with no restatement on `Relation.Comp`. -/
+theorem RelObj.comp_def {X Y Z : RelObj.{u}} (R : X ⟶ Y) (S : Y ⟶ Z) : R ≫ S = Relation.Comp R S := rfl
+
+open Allegory in
+theorem RelObj.recip_def {X Y : RelObj.{u}} (R : X ⟶ Y) : R° = flip R := rfl
+
+theorem RelObj.id_def (X : RelObj.{u}) : 𝟙 X = @Eq X.carrier := rfl
+
 /-! ### The derived laws on the root `Rel α β`: the domain `𝓓 R = 𝟙 ∩ R R°` (Freyd §2.13)
   `𝓓 R ≤ 𝟙` and `𝓓 R ≤ R R°` are `inf_le_left`, `inf_le_right`; monotonicity is `galois_dom_top.monotone_l`. -/
 

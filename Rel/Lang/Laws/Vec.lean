@@ -220,9 +220,9 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
 @[rel law] theorem pMemLax (S : A ⟶ B) : P S ≫ elems ≫ ∋ ≤ elems ≫ ∋ ≫ S :=
   calc (P S ≫ elems ≫ ∋ : A.P ⟶ B)
       ≤ (elems ≫ ∋) ≫ S := by
-        rel_step [P, powerRelator] (Core.powerOf_map_comp_le (El := Obj.El) (P := fun A : Obj => A.P)
-          (m := fun A : Obj => (elems ≫ ∋ : A.P ⟶ A)) (hid := fun _ => Rel.Lang.pDen_id)
-          (hcomp := fun R S => (Rel.Lang.pDen_comp R S).le) S)
+        rel_step [P, powerRelator, Core.Relator.powerOf]
+          (Core.DivisionAllegory.powerRel_comp_le_comp (C := Core.RelObj) (A := .of A.P.El) (X := .of A.El) (B := .of B.P.El)
+            (Y := .of B.El) (m := (elems ≫ ∋ : A.P ⟶ A)) (n := (elems ≫ ∋ : B.P ⟶ B)) S)
     _ = elems ≫ ∋ ≫ S := by rel_step [] (Relation.comp_assoc (elems : A.P ⟶ A.L) ∋ S)
 
 /-- The converse half, `∈° P(S) ⊑ S ∈°`: `recip_comp_powerRel_le` at `elems ∋`. -/
@@ -230,9 +230,9 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
   calc (∋° ≫ elems° ≫ P S : A ⟶ B.P)
       = (∋° ≫ elems°) ≫ P S := by rel_step [] (Relation.comp_assoc ∋° (elems : A.P ⟶ A.L)° (P S)).symm
     _ ≤ S ≫ (elems ≫ ∋)° := by
-        rel_step [P, powerRelator] (Core.recip_comp_powerOf_map_le (El := Obj.El) (P := fun A : Obj => A.P)
-          (m := fun A : Obj => (elems ≫ ∋ : A.P ⟶ A)) (hid := fun _ => Rel.Lang.pDen_id)
-          (hcomp := fun R S => (Rel.Lang.pDen_comp R S).le) S)
+        rel_step [P, powerRelator, Core.Relator.powerOf]
+          (Core.DivisionAllegory.recip_comp_powerRel_le (C := Core.RelObj) (A := .of A.P.El) (X := .of A.El) (B := .of B.P.El)
+            (Y := .of B.El) (m := (elems ≫ ∋ : A.P ⟶ A)) (n := (elems ≫ ∋ : B.P ⟶ B)) S)
     _ = S ≫ ∋° ≫ elems° := by rel_step [] rfl
 
 /-- AOP (7.10): `P(S)` carries a minimum `∈ ⊓ ∈° \ R` into `∈ S ⊓ ∈° \ (S R)`, split by `⊓`'s universal property;
