@@ -12,8 +12,9 @@ rel_module
 Not ported:
 - id_le_star (06-recursive.typ:495), le_star (504), star_trans (519): Mathlib's `one_le_kstar`, `le_kstar`,
   `kstar_mul_kstar`, hooked in Laws/Prog.
-- theta_zero_left (586), theta_zero_right (595): `θ` is a `μ` of a Lean function `fun X => …`; proved as
-  `Rel.Lang.theta_zero_left`/`theta_zero_right` in `Rel/Lang/Laws/AopA6_7.lean`.
+- theta_zero_left (586), theta_zero_right (595): `θ` is a `μ` of a Lean function `fun X => …`, with `−` outside the
+  `rel_module` vocabulary; defined and proved as `Rel.Core.Rel.theta`, `theta_zero_left`, `theta_zero_right` in
+  `Rel/Core/Fix.lean`.
 - Λ_star (540): `Λ` is partial, so the row carries a domain premise read pointwise; proved as `Rel.Lang.lam_star` in
   `Rel/Lang/Laws/AopA6_7.lean`.
 - starCstar (`star(𝟙, R) = R∗`): the row is now defined as the closure, `Rel.Prog.Row.star T ≜ T∗`.
