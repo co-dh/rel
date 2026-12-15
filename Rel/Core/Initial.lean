@@ -2,15 +2,17 @@ module
 
 public import Rel.Core.Relator
 public import Rel.Core.Fix
+public import Rel.Core.Allegory
+public import Rel.Core.RelatorCat
 
 @[expose] public section
 
 /-! # Hylomorphisms `μX. c F(X) h` and the initial algebra of a relator (B&dM 6.1–6.2, architecture §8.4 step 4)
 
-The set model's facts are `hyloUP` (the one solution of `X = c F(X) h` when `c ∋ᶠ` is well-founded and `F(R)` is local
-at `∋ᶠ`) and `hyloInd` (induction on `μ`); both read points, as `Rel.modular` does for the allegory. An
-`InitialAlgebra` states the fold's universal property (B&dM 6.1) as its field; `InitialAlgebra.ofWf` proves it from
-`hyloUP` for the set model, and the laws of the fold (cancellation, reflection, fusion) are calcs over that field. -/
+Theorem 6.3 (B&dM §6.5: `X = S F(X) R` has one solution when `S ∋` is inductive) is a calc over the allegory laws and a
+relator's `Membership`; `hyloUP` is its case for `Acc`, and `hyloInd` is induction on `μ`. An `InitialAlgebra` states
+the fold's universal property (B&dM 6.1) as its field; `InitialAlgebra.ofWf` proves it from `hyloUP` for the set model,
+and the laws of the fold (cancellation, reflection, fusion) are calcs over that field. -/
 
 namespace Rel.Core
 open scoped Rel.Core.Rel
@@ -26,24 +28,184 @@ theorem hyloStep_mono : Monotone (hyloStep M c h) := fun _ _ hXY => comp_mono le
 
 theorem hyloStep_mu : hyloStep M c h (mu (hyloStep M c h)) = mu (hyloStep M c h) := mu_fix (hyloStep_mono M c h)
 
-/-- **`hyloUP`** (B&dM 2.10 for `c = α°`; set-model analogue of Theorem 6.3, p.149): if `c ∋ᶠ` is well-founded (`Acc` at every point) and `F(R)` at `s` reads `R`
-    only at the points `s ∋ᶠ`, then `X = c F(X) h` has the one solution `μX. c F(X) h`. `⟸` is `mu_fix`; `⟹` is
-    induction on `Acc`: at `a` the solution `X` agrees with `μ` on every `x` below `a`, so locality swaps them in `F`. -/
-theorem hyloUP (mem : ∀ T, _root_.Rel (M.F T) T)
-    (loc : ∀ {X Y : Type} (R S : _root_.Rel X Y) (s : M.F X), (∀ x, mem X s x → ∀ y, R x y ↔ S x y) →
-      ∀ t, M.map R s t ↔ M.map S s t)
-    (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ mem A s x) a) (X : _root_.Rel A B) :
-    X = hyloStep M c h X ↔ X = mu (hyloStep M c h) := by
-  refine ⟨fun hX => ?_, fun hX => hX ▸ (hyloStep_mu M c h).symm⟩
-  funext a b
-  refine propext ?_
-  induction wf a generalizing b with
-  | intro a _ ih =>
-    refine (Iff.of_eq (congrFun (congrFun hX a) b)).trans (Iff.trans ?_ (Iff.of_eq (congrFun (congrFun (hyloStep_mu M c h) a) b)))
-    exact ⟨fun ⟨s, hs, t, ht, hh⟩ => ⟨s, hs, t, (loc _ _ s (fun x hx y => ih x ⟨s, hs, hx⟩ y) t).1 ht, hh⟩,
-      fun ⟨s, hs, t, ht, hh⟩ => ⟨s, hs, t, (loc _ _ s (fun x hx y => ih x ⟨s, hs, hx⟩ y) t).2 ht, hh⟩⟩
+end Hylo
 
-/-- **`hyloInd`** (set-model analogue of Theorem 6.3's induction, p.149): induction on `μX. c F(X) h`. `P` holds at `a` once it holds, with the value in `μ`, at every point
+/-! ### Membership and Theorem 6.3 (B&dM §6.5, pp.148–149)
+
+`Inductive` (`Rel/Core/Allegory.lean`) is stated on the division allegory; `Membership` and Theorem 6.3 are stated on the
+set model, because `Relator` maps `_root_.Rel` and is no functor of an abstract allegory. -/
+
+/-- **Membership** of a relator (B&dM pp.148–149, Ex 6.18; companion (6.5c)): `∋ : F ⇝ id`, lax natural
+    (`F(R) ∋ ≤ ∋ R`), and `all`: `F(Q)` keeps every `s` whose members all pass a coreflexive `Q`. Without `all`, `∋ = ⊥` is
+    lax and Theorem 6.3 would make `X = X` have one solution. -/
+structure Membership (F : Relator) where
+  mem (A : Type) : _root_.Rel (F.F A) A
+  lax {A B : Type} (R : _root_.Rel A B) : F.map R ≫ mem B ≤ mem A ≫ R
+  all {B : Type} {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B) : 𝟙 (F.F B) ⊓ rdiv (mem B ≫ Q) (mem B) ≤ F.map Q
+
+/-- The lax naturality of `∋` is an `OplaxTrans` `F ⇝ id` (`laxNat`). -/
+def Membership.toOplax {F : Relator} (M : Membership F) :
+    CategoryTheory.Oplax.OplaxTrans F.toStrict.toOplax (Relator.idR (El := fun x => x)).toStrict.toOplax :=
+  laxNat F Relator.idR M.mem M.lax
+
+section Theorem63
+variable {A B C : Type} {F : Relator} (M : Membership F)
+
+/-- The induction step of Theorem 6.3 (companion (6.5d), p.149): where `W S ∋ ≤ ⊤ Q`, the points `𝟙 ⊓ ⊤ W` that `W`
+    reaches go through `S` into `F(Q)`: for `U ≤ S` with `U ∋ ≤ ⊤ Q`, `U ≤ U (𝟙 ⊓ U° U)` (modular law), and `𝟙 ⊓ U° U`
+    keeps only the `s` whose members pass `Q`, which `all` sends into `F(Q)`. -/
+theorem membership_step (S : _root_.Rel B (F.F B)) {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B) (W : _root_.Rel C B)
+    (hW : W ≫ S ≫ M.mem B ≤ (⊤ : _root_.Rel C B) ≫ Q) : (𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S ≤ S ≫ F.map Q :=
+  have hQQ : Q° ≫ Q ≤ Q :=
+    calc Q° ≫ Q ≤ 𝟙 B ≫ Q := comp_mono (fun a b h => (hQ b a h).symm) le_rfl
+      _ = Q := Relation.eq_comp
+  have key : ∀ U : _root_.Rel B (F.F B), U ≤ S → U ≫ M.mem B ≤ (⊤ : _root_.Rel B B) ≫ Q → U ≤ S ≫ F.map Q :=
+    fun U hUS hUm =>
+    have hG : 𝟙 (F.F B) ⊓ U° ≫ U ≤ rdiv (M.mem B ≫ Q) (M.mem B) := (galois_rdiv _ _ _).1 <|
+      calc (𝟙 (F.F B) ⊓ U° ≫ U) ≫ M.mem B ≤ (U° ≫ (⊤ : _root_.Rel B B) ≫ Q) ⊓ M.mem B :=
+            le_inf ((comp_mono inf_le_right le_rfl).trans (by rw [Relation.comp_assoc]; exact comp_mono le_rfl hUm))
+              ((comp_mono inf_le_left le_rfl).trans Relation.eq_comp.le)
+        _ = ((U° ≫ (⊤ : _root_.Rel B B)) ≫ Q) ⊓ M.mem B := by rw [Relation.comp_assoc]
+        _ ≤ ((U° ≫ (⊤ : _root_.Rel B B)) ⊓ M.mem B ≫ Q°) ≫ Q := modular _ _ _
+        _ ≤ (M.mem B ≫ Q°) ≫ Q := comp_mono inf_le_right le_rfl
+        _ = M.mem B ≫ Q° ≫ Q := Relation.comp_assoc ..
+        _ ≤ M.mem B ≫ Q := comp_mono le_rfl hQQ
+    calc U = (U ≫ 𝟙 (F.F B)) ⊓ U := by rw [Relation.comp_eq, inf_idem]
+      _ ≤ U ≫ (𝟙 (F.F B) ⊓ U° ≫ U) := modular' _ _ _
+      _ ≤ S ≫ (𝟙 (F.F B) ⊓ rdiv (M.mem B ≫ Q) (M.mem B)) := comp_mono hUS (le_inf inf_le_left hG)
+      _ ≤ S ≫ F.map Q := comp_mono le_rfl (M.all hQ)
+  key _ (calc (𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S ≤ 𝟙 B ≫ S := comp_mono inf_le_left le_rfl
+      _ = S := Relation.eq_comp)
+    (calc ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ M.mem B ≤ (((⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ M.mem B :=
+          comp_mono (comp_mono inf_le_right le_rfl) le_rfl
+      _ = (⊤ : _root_.Rel B C) ≫ W ≫ S ≫ M.mem B := by simp only [Relation.comp_assoc]
+      _ ≤ (⊤ : _root_.Rel B C) ≫ (⊤ : _root_.Rel C B) ≫ Q := comp_mono le_rfl hW
+      _ = ((⊤ : _root_.Rel B C) ≫ (⊤ : _root_.Rel C B)) ≫ Q := (Relation.comp_assoc ..).symm
+      _ ≤ (⊤ : _root_.Rel B B) ≫ Q := comp_mono le_top le_rfl)
+
+/-- **Theorem 6.3**, its induction principle (companion (6.5d), p.149): when `S ∋` is inductive, a coreflexive `Q` that
+    holds wherever `S` sends every member into `Q` holds everywhere; the test relation is `⊤ Q / (S ∋)`. -/
+theorem thm63_induction (S : _root_.Rel B (F.F B))
+    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B)
+    (hclosed : ∀ P : _root_.Rel B B, P ≤ 𝟙 B → P ≫ S ≤ S ≫ F.map Q → P ≤ Q) : 𝟙 B ≤ Q :=
+  id_le_of_top_le hQ <| hind (W := .of B) ((⊤ : _root_.Rel B B) ≫ Q) <|
+    calc rdiv ((⊤ : _root_.Rel B B) ≫ Q) (S ≫ M.mem B)
+        ≤ (⊤ : _root_.Rel B B) ≫ (𝟙 B ⊓ (⊤ : _root_.Rel B B) ≫ rdiv ((⊤ : _root_.Rel B B) ≫ Q) (S ≫ M.mem B)) :=
+          le_top_ran _
+      _ ≤ (⊤ : _root_.Rel B B) ≫ Q :=
+          comp_mono le_rfl (hclosed _ inf_le_left (membership_step M S hQ _ ((galois_rdiv _).l_u_le _)))
+
+/-- **Theorem 6.3**, uniqueness as an inequality (p.149): when `S ∋` is inductive, a solution of `X = S F(X) R` lies
+    below every `Y` with `S F(Y) R ≤ Y`; induction on `Q = 𝟙 ⊓ Y / X`. -/
+theorem thm63_le (S : _root_.Rel B (F.F B))
+    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {R : _root_.Rel (F.F A) A}
+    {X Y : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator S R X) (hY : hyloStep F.toMonoRelator S R Y ≤ Y) :
+    X ≤ Y :=
+  have hQX : (𝟙 B ⊓ rdiv Y X) ≫ X ≤ Y := (comp_mono inf_le_right le_rfl).trans ((galois_rdiv X).l_u_le Y)
+  have h := thm63_induction M S hind (Q := 𝟙 B ⊓ rdiv Y X) inf_le_left fun P hP hPS => le_inf hP <|
+    (galois_rdiv X _ _).1 <|
+    calc P ≫ X = P ≫ S ≫ F.map X ≫ R := congrArg (P ≫ ·) hX
+      _ = (P ≫ S) ≫ F.map X ≫ R := (Relation.comp_assoc ..).symm
+      _ ≤ (S ≫ F.map (𝟙 B ⊓ rdiv Y X)) ≫ F.map X ≫ R := comp_mono hPS le_rfl
+      _ = S ≫ F.map ((𝟙 B ⊓ rdiv Y X) ≫ X) ≫ R := by rw [← F.map_comp]; simp only [Relation.comp_assoc]
+      _ ≤ S ≫ F.map Y ≫ R := comp_mono le_rfl (comp_mono (F.map_mono hQX) le_rfl)
+      _ ≤ Y := hY
+  calc X = 𝟙 B ≫ X := Relation.eq_comp.symm
+    _ ≤ rdiv Y X ≫ X := comp_mono (h.trans inf_le_right) le_rfl
+    _ ≤ Y := (galois_rdiv X).l_u_le Y
+
+/-- **Theorem 6.3** (B&dM p.149): if `S ∋` is inductive, `X = S F(X) R` has at most one solution. -/
+theorem thm63_unique (S : _root_.Rel B (F.F B))
+    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {R : _root_.Rel (F.F A) A}
+    {X Y : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator S R X) (hY : Y = hyloStep F.toMonoRelator S R Y) :
+    X = Y :=
+  le_antisymm (thm63_le M S hind hX hY.ge) (thm63_le M S hind hY hX.ge)
+
+/-- **Theorem 6.3**, entire half (p.149): if `S ∋` is inductive and `S`, `R` are entire, every `X` with `S F(X) R ≤ X` is
+    entire; induction on `Q = 𝟙 ⊓ X ⊤`, then the modular law turns `𝟙 ≤ X ⊤` into `𝟙 ≤ X X°`. -/
+theorem thm63_entire (S : _root_.Rel B (F.F B))
+    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {R : _root_.Rel (F.F A) A}
+    (hS : 𝟙 B ≤ S ≫ S°) (hR : 𝟙 (F.F A) ≤ R ≫ R°) {X : _root_.Rel B A} (hX : hyloStep F.toMonoRelator S R X ≤ X) :
+    𝟙 B ≤ X ≫ X° :=
+  have hRtop : (⊤ : _root_.Rel (F.F A) B) ≤ R ≫ (⊤ : _root_.Rel A B) :=
+    calc (⊤ : _root_.Rel (F.F A) B) = 𝟙 (F.F A) ≫ ⊤ := Relation.eq_comp.symm
+      _ ≤ (R ≫ R°) ≫ ⊤ := comp_mono hR le_rfl
+      _ = R ≫ R° ≫ ⊤ := Relation.comp_assoc ..
+      _ ≤ R ≫ (⊤ : _root_.Rel A B) := comp_mono le_rfl le_top
+  have h := thm63_induction M S hind (Q := 𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B)) inf_le_left fun P hP hPS => le_inf hP <|
+    calc P = P ≫ 𝟙 B := Relation.comp_eq.symm
+      _ ≤ P ≫ S ≫ S° := comp_mono le_rfl hS
+      _ = (P ≫ S) ≫ S° := (Relation.comp_assoc ..).symm
+      _ ≤ (S ≫ F.map (𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B))) ≫ S° := comp_mono hPS le_rfl
+      _ ≤ (S ≫ F.map (X ≫ (⊤ : _root_.Rel A B))) ≫ S° := comp_mono (comp_mono le_rfl (F.map_mono inf_le_right)) le_rfl
+      _ = S ≫ F.map X ≫ F.map (⊤ : _root_.Rel A B) ≫ S° := by rw [← F.map_comp]; simp only [Relation.comp_assoc]
+      _ ≤ S ≫ F.map X ≫ (⊤ : _root_.Rel (F.F A) B) := comp_mono le_rfl (comp_mono le_rfl le_top)
+      _ ≤ S ≫ F.map X ≫ R ≫ (⊤ : _root_.Rel A B) := comp_mono le_rfl (comp_mono le_rfl hRtop)
+      _ = hyloStep F.toMonoRelator S R X ≫ (⊤ : _root_.Rel A B) := by simp only [hyloStep, Relation.comp_assoc]
+      _ ≤ X ≫ (⊤ : _root_.Rel A B) := comp_mono hX le_rfl
+  calc 𝟙 B ≤ (X ≫ (⊤ : _root_.Rel A B)) ⊓ 𝟙 B := le_inf (h.trans inf_le_right) le_rfl
+    _ ≤ X ≫ ((⊤ : _root_.Rel A B) ⊓ X° ≫ 𝟙 B) := modular' _ _ _
+    _ ≤ X ≫ X° := comp_mono le_rfl (inf_le_right.trans Relation.comp_eq.le)
+
+/-- **Theorem 6.3** (B&dM p.149): if `S ∋` is inductive, `X = S F(X) R` has the one solution `μX. S F(X) R`
+    (Knaster–Tarski for existence, `thm63_unique`), entire when `S` and `R` are (`thm63_entire`). -/
+theorem thm63 (S : _root_.Rel B (F.F B))
+    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) (R : _root_.Rel (F.F A) A) :
+    (∀ Y, Y = hyloStep F.toMonoRelator S R Y ↔ Y = mu (hyloStep F.toMonoRelator S R)) ∧
+      (𝟙 B ≤ S ≫ S° → 𝟙 (F.F A) ≤ R ≫ R° →
+        𝟙 B ≤ mu (hyloStep F.toMonoRelator S R) ≫ (mu (hyloStep F.toMonoRelator S R))°) :=
+  ⟨fun _ => ⟨fun hY => thm63_unique M S hind hY (hyloStep_mu _ S R).symm,
+      fun hY => hY ▸ (hyloStep_mu _ S R).symm⟩,
+    fun hS hR => thm63_entire M S hind hS hR (hyloStep_mu _ S R).le⟩
+
+/-- Corollary 6.2, simple half (companion (6.5e), p.149): when `X = g F(X) f`, `g` and `f` are simple and `Y° X ≤ 𝟙`,
+    then `(g F(Y) f)° X ≤ 𝟙`. -/
+theorem cor62_simple {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A} {X Y : _root_.Rel B A}
+    (hX : X = hyloStep F.toMonoRelator g f X) (hg : g° ≫ g ≤ 𝟙 (F.F B)) (hf : f° ≫ f ≤ 𝟙 A) (hY : Y° ≫ X ≤ 𝟙 A) :
+    (hyloStep F.toMonoRelator g f Y)° ≫ X ≤ 𝟙 A :=
+  calc (hyloStep F.toMonoRelator g f Y)° ≫ X = (g ≫ F.map Y ≫ f)° ≫ g ≫ F.map X ≫ f := congrArg (_ ≫ ·) hX
+    _ = f° ≫ (F.map Y)° ≫ (g° ≫ g) ≫ F.map X ≫ f := by simp only [Relation.flip_comp, Relation.comp_assoc]
+    _ ≤ f° ≫ (F.map Y)° ≫ 𝟙 (F.F B) ≫ F.map X ≫ f := comp_mono le_rfl (comp_mono le_rfl (comp_mono hg le_rfl))
+    _ = f° ≫ F.map Y° ≫ F.map X ≫ f := by rw [Relation.eq_comp, F.map_recip]
+    _ = f° ≫ F.map (Y° ≫ X) ≫ f := by rw [← F.map_comp, Relation.comp_assoc]
+    _ ≤ f° ≫ F.map (𝟙 A) ≫ f := comp_mono le_rfl (comp_mono (F.map_mono hY) le_rfl)
+    _ = f° ≫ f := by rw [F.map_id, Relation.eq_comp]
+    _ ≤ 𝟙 A := hf
+
+/-- **Corollary 6.2** (B&dM p.149): if `g ∋` is inductive and `g`, `f` are maps, a solution of `X = g F(X) f` is a map:
+    entire by `thm63_entire`, simple by `thm63_le` against `Y = X ⊓ (𝟙 / X)°` (Ex 6.10). -/
+theorem cor62 {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
+    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (g ≫ M.mem B))
+    (hgE : 𝟙 B ≤ g ≫ g°) (hgS : g° ≫ g ≤ 𝟙 (F.F B)) (hfE : 𝟙 (F.F A) ≤ f ≫ f°) (hfS : f° ≫ f ≤ 𝟙 A)
+    {X : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator g f X) : 𝟙 B ≤ X ≫ X° ∧ X° ≫ X ≤ 𝟙 A :=
+  have hYX : (X ⊓ (rdiv (𝟙 A) X)°)° ≫ X ≤ 𝟙 A :=
+    (comp_mono (recip_mono inf_le_right) le_rfl).trans ((galois_rdiv X).l_u_le _)
+  have hY : hyloStep F.toMonoRelator g f (X ⊓ (rdiv (𝟙 A) X)°) ≤ X ⊓ (rdiv (𝟙 A) X)° :=
+    le_inf ((comp_mono le_rfl (comp_mono (F.map_mono inf_le_left) le_rfl)).trans hX.ge)
+      (recip_mono ((galois_rdiv X _ _).1 (cor62_simple hX hgS hfS hYX)))
+  ⟨thm63_entire M g hind hgE hfE hX.ge,
+    (galois_rdiv X _ _).2 (recip_mono ((thm63_le M g hind hX hY).trans inf_le_right))⟩
+
+/-- The set model's bridge from Lean's well-foundedness to `Inductive`: with `Acc` at every point, `Z / R ≤ Z` gives
+    `Z` at `a` from `Z` at every `x` with `R a x`, so `Z = ⊤` by induction on `Acc`. -/
+theorem inductive_of_acc {R : _root_.Rel B B} (wf : ∀ a, Acc (fun x a => R a x) a) :
+    DivisionAllegory.Inductive (C := RelObj) (X := .of B) R := fun Z hZ w a _ =>
+  Acc.rec (motive := fun a _ => Z w a) (fun a _ ih => hZ w a fun x hx => ih x hx) (wf a)
+
+/-- **`hyloUP`** (B&dM 2.10 for `c = α°`): Theorem 6.3 when `c ∋` has no infinite descent (`Acc` at every point),
+    through `inductive_of_acc`. -/
+theorem hyloUP (c : _root_.Rel A (F.F A)) (h : _root_.Rel (F.F B) B)
+    (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ M.mem A s x) a) (X : _root_.Rel A B) :
+    X = hyloStep F.toMonoRelator c h X ↔ X = mu (hyloStep F.toMonoRelator c h) :=
+  (thm63 M c (inductive_of_acc wf) h).1 X
+
+end Theorem63
+
+section Hylo
+variable {A B : Type} (M : MonoRelator) (c : _root_.Rel A (M.F A)) (h : _root_.Rel (M.F B) B)
+
+/-- **`hyloInd`**: induction on `μX. c F(X) h` itself (Knaster–Tarski), not Theorem 6.3's induction: it needs no
+    well-foundedness and reaches only the points of `μ`. `P` holds at `a` once it holds, with the value in `μ`, at every point
     `F` reaches from `c a`; only monotonicity of `F(R)` is used (no well-foundedness, so cycles are allowed). -/
 theorem hyloInd (P : A → B → Prop)
     (hP : ∀ a s t b, c a s → M.map (fun a b => mu (hyloStep M c h) a b ∧ P a b) s t → h t b → P a b)
@@ -76,12 +238,9 @@ theorem hyloLax (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _r
     `hyloUP` (it is the uniqueness of the solution that gives `⊒`). `(μ T)` is a fixed point of `X ↦ c F(X) h'` by
     `F(μ T) = F(μ) F(T)` and `hyloStep_mu`. -/
 theorem hyloFusion (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B B') (hT : h ≫ T = M.map T ≫ h')
-    (mem : ∀ T, _root_.Rel (M.F T) T)
-    (loc : ∀ {X Y : Type} (R S : _root_.Rel X Y) (s : M.F X), (∀ x, mem X s x → ∀ y, R x y ↔ S x y) →
-      ∀ t, M.map R s t ↔ M.map S s t)
-    (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ mem A s x) a) :
+    (N : Membership M) (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ N.mem A s x) a) :
     mu (hyloStep M.toMonoRelator c h) ≫ T = mu (hyloStep M.toMonoRelator c h') :=
-  (hyloUP M.toMonoRelator c h' mem loc wf _).1 <| Eq.symm <|
+  (hyloUP N c h' wf _).1 <| Eq.symm <|
     calc hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h) ≫ T)
         = c ≫ M.map (mu (hyloStep M.toMonoRelator c h)) ≫ M.map T ≫ h' := by
           rw [hyloStep, ← M.map_comp, Relation.comp_assoc]
@@ -126,22 +285,20 @@ namespace InitialAlgebra
 abbrev fold {M : MonoRelator} {A B : Type} (I : InitialAlgebra M A) (h : _root_.Rel (M.F B) B) : _root_.Rel A B :=
   mu (hyloStep M (graph I.alpha)° h)
 
-/-- The set model's initial algebra: `α` a bijection (`α α° = 𝟙`, `α° α = 𝟙`) with `α° ∋ᶠ` well-founded and `F(R)`
-    local at `∋ᶠ`. `α X = F(X) h` is `X = α° F(X) h` because `α` is an isomorphism, and that is `hyloUP`. -/
-def ofWf {M : MonoRelator} {A : Type} (alpha : M.F A → A) (inj : graph alpha ≫ (graph alpha)° = 𝟙 _)
-    (surj : (graph alpha)° ≫ graph alpha = 𝟙 _) (mem : ∀ T, _root_.Rel (M.F T) T)
-    (loc : ∀ {X Y : Type} (R S : _root_.Rel X Y) (s : M.F X), (∀ x, mem X s x → ∀ y, R x y ↔ S x y) →
-      ∀ t, M.map R s t ↔ M.map S s t)
-    (wf : ∀ a, Acc (fun x a => ∃ s, (graph alpha)° a s ∧ mem A s x) a) : InitialAlgebra M A where
+/-- The set model's initial algebra: `α` a bijection (`α α° = 𝟙`, `α° α = 𝟙`) with `α° ∋` well-founded. `α X = F(X) h`
+    is `X = α° F(X) h` because `α` is an isomorphism, and that is `hyloUP`. -/
+def ofWf {M : Relator} {A : Type} (alpha : M.F A → A) (inj : graph alpha ≫ (graph alpha)° = 𝟙 _)
+    (surj : (graph alpha)° ≫ graph alpha = 𝟙 _) (N : Membership M)
+    (wf : ∀ a, Acc (fun x a => ∃ s, (graph alpha)° a s ∧ N.mem A s x) a) : InitialAlgebra M.toMonoRelator A where
   alpha := alpha
   fold_up h X := Iff.trans
     ⟨fun e => calc X = ((graph alpha)° ≫ graph alpha) ≫ X := by rw [surj, Relation.eq_comp]
         _ = (graph alpha)° ≫ M.map X ≫ h := by rw [Relation.comp_assoc, e]
-        _ = hyloStep M (graph alpha)° h X := rfl,
-     fun e => calc graph alpha ≫ X = graph alpha ≫ hyloStep M (graph alpha)° h X := congrArg (graph alpha ≫ ·) e
+        _ = hyloStep M.toMonoRelator (graph alpha)° h X := rfl,
+     fun e => calc graph alpha ≫ X = graph alpha ≫ hyloStep _ (graph alpha)° h X := congrArg (graph alpha ≫ ·) e
         _ = (graph alpha ≫ (graph alpha)°) ≫ M.map X ≫ h := (Relation.comp_assoc ..).symm
         _ = M.map X ≫ h := by rw [inj, Relation.eq_comp]⟩
-    (hyloUP M (graph alpha)° h mem loc wf X)
+    (hyloUP N (graph alpha)° h wf X)
 
 variable {M : MonoRelator} {A B : Type} (I : InitialAlgebra M A)
 
