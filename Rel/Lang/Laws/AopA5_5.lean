@@ -9,6 +9,7 @@ namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
+open Rel.Core (hyloFusion)
 
 /-- Fusion (B&dM 2.x, (5.14) at lists): `⦇[e,f]⦈ T = ⦇[e',g]⦈` when `[e,f] T = (𝟙+T×𝟙) [e',g]`. -/
 theorem Tm.fold_fusion_den {E V W : Obj} {e : Tm .one V} {f : Tm (.prod V E) V} {e' : Tm .one W}

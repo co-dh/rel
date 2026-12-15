@@ -2,7 +2,8 @@ module
 
 public import Rel.Lang.Den
 public import Rel.Lang.PreludeRows
-public import Rel.Lang.Laws.HyloUP
+public import Rel.Core.Initial
+public import Rel.Lang.Laws.Relator
 
 public section
 
@@ -10,6 +11,7 @@ namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
+open Rel.Core (hyloStep hyloUP)
 
 /-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
 
@@ -115,6 +117,36 @@ theorem foldrWf (E : Obj) (xs : List E.El) :
       · obtain rfl : c = ys := hc
         obtain rfl : c = y := hcy
         exact ih c.length (by rw [← h, hxs]; exact Nat.lt_succ_self _) c rfl
+
+/-- `[nil, snoc]`, the initial algebra of `F(X) = 1 + X × E` on arrays (B&dM 6.1): a bijection, with `foldWf`. -/
+def listSnoc (E : Obj) : Core.InitialAlgebra (foldF E).relator.toMonoRelator (List E.El) :=
+  .ofWf (Sum.elim (fun _ => []) (fun p => p.1 ++ [p.2]) : Unit ⊕ (List E.El × E.El) → List E.El)
+    (Core.Rel.graph_comp_recip_of_injective (α := Unit ⊕ (List E.El × E.El)) fun s t h => by
+      rcases s with ⟨⟩ | ⟨xs, x⟩ <;> rcases t with ⟨⟩ | ⟨ys, y⟩ <;> simp_all)
+    (Core.Rel.recip_comp_graph_of_surjective (α := Unit ⊕ (List E.El × E.El)) fun l => by
+      rcases List.eq_nil_or_concat l with rfl | ⟨L, b, rfl⟩
+      exacts [⟨.inl (), rfl⟩, ⟨.inr (L, b), by simp⟩])
+    (foldF E).mem (fun R S s h t => (foldF E).mapDen_local R S s h t)
+    fun a => by
+      show Acc (fun x a => ∃ s, (graph (α := Unit ⊕ (List E.El × E.El)) (Sum.elim (fun _ => []) fun p => p.1 ++ [p.2]))° a s ∧
+        (foldF E).mem (List E.El) s x) a
+      rw [← Core.Rel.junc_graph]
+      exact foldWf E a
+
+/-- `[nil, cons]`, the initial algebra of `F(X) = 1 + E × X` on arrays, with `foldrWf`. -/
+def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (List E.El) :=
+  .ofWf (Sum.elim (fun _ => []) (fun p => p.1 :: p.2) : Unit ⊕ (E.El × List E.El) → List E.El)
+    (Core.Rel.graph_comp_recip_of_injective (α := Unit ⊕ (E.El × List E.El)) fun s t h => by
+      rcases s with ⟨⟩ | ⟨x, xs⟩ <;> rcases t with ⟨⟩ | ⟨y, ys⟩ <;> simp_all)
+    (Core.Rel.recip_comp_graph_of_surjective (α := Unit ⊕ (E.El × List E.El)) fun l => by
+      rcases l with _ | ⟨b, L⟩
+      exacts [⟨.inl (), rfl⟩, ⟨.inr (b, L), rfl⟩])
+    (foldrF E).mem (fun R S s h t => (foldrF E).mapDen_local R S s h t)
+    fun a => by
+      show Acc (fun x a => ∃ s, (graph (α := Unit ⊕ (E.El × List E.El)) (Sum.elim (fun _ => []) fun p => p.1 :: p.2))° a s ∧
+        (foldrF E).mem (List E.El) s x) a
+      rw [← Core.Rel.junc_graph]
+      exact foldrWf E a
 
 /-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is `hyloUP`
     at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/

@@ -1,6 +1,7 @@
 module
 
-public import Rel.Lang.Laws.HyloUP
+public import Rel.Core.Initial
+public import Rel.Lang.Laws.Relator
 
 @[expose] public section
 
@@ -13,6 +14,7 @@ are a prefix of no other tree) and `treeNeed_split` (rows that clear `k` owed tr
 
 namespace Rel.Lang
 open Tab
+open Rel.Core (hyloStep)
 
 /-- The converse of `PF.split`: the element of `G(X)` of shape `s` whose `X` places hold `ts`. -/
 def PF.join : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.Sh.1) → (ts : List X) → ts.length = G.Sh.2 s →
@@ -159,22 +161,11 @@ theorem PF.alpha_wf (F : PF Obj true) (t : (Obj.fix F).El) :
     simp only [PF.alpha, List.length_cons] at hm ⊢
     omega
 
-/-- `⦇h⦈ = μY. α° F(Y) h`, Core: the `X` with `X (α s) b ↔ ∃ y, F(X) s y ∧ H y b` is the `mu` (`hyloUP` at `c = α°`,
-    well-founded by `alpha_wf`; `α` is a bijection, so `α X = F(X) H` is `X = α° F(X) H`). -/
-theorem PF.cataUP_core {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.El B.El) B.El) (X : _root_.Rel (Obj.fix F).El B.El)
-    (hX : ∀ s b, X (F.alpha s) b ↔ ∃ y, F.mapDen X s y ∧ H y b) :
-    X = Core.Rel.mu (hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H) := by
-  have hstep : X = hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H X := by
-    funext t b
-    refine propext ⟨fun hx => ?_, fun ⟨s, hs, y, hm, hh⟩ => ?_⟩
-    · obtain ⟨s, rfl⟩ := F.alpha_surjective t
-      obtain ⟨y, hm, hh⟩ := (hX s b).1 hx
-      exact ⟨s, rfl, y, hm, hh⟩
-    · have hs : t = F.alpha s := hs
-      subst hs
-      exact (hX s b).2 ⟨y, hm, hh⟩
-  exact (hyloUP F.relator.toMonoRelator (Core.Rel.graph F.alpha)° H F.mem
-    (fun R S s hl t => F.mapDen_local R S s hl t) F.alpha_wf X).1 hstep
+/-- `fix F` is the initial `F`-algebra (B&dM 6.1): `α` is a bijection (Lambek) and `α° ∋ᶠ` is well-founded. -/
+def PF.initial (F : PF Obj true) : Core.InitialAlgebra F.relator.toMonoRelator (Obj.fix F).El :=
+  .ofWf F.alpha (Core.Rel.graph_comp_recip_of_injective F.alpha_injective)
+    (Core.Rel.recip_comp_graph_of_surjective F.alpha_surjective) F.mem (fun R S s hl t => F.mapDen_local R S s hl t)
+    F.alpha_wf
 
 /-- The body of `⦇h⦈` is one unfolding `hyloStep` with `Y` for the variable `j`. -/
 theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat}
@@ -200,8 +191,8 @@ theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B
     exact ⟨F.toEl y, ⟨F.toEl s, ⟨s, rfl, hs⟩, (mapIff _ _ s _).2 ⟨y, rfl, hm⟩⟩, (congrFun (congrFun hh _) b).mpr hb⟩
 
 /-- **B&dM 2.10, the unique fold over `fix F`**: `α X = F(X) h` has the one solution `⦇h⦈ = μY. α° F(Y) h`, read as
-    the program elaborates both (`F(−)` the term `PF.map`, the fold `hylo j` with `j` not free in `h`): `cataUP_core`
-    for the relation, `cataBody_den` for the body. -/
+    the program elaborates both (`F(−)` the term `PF.map`, the fold `hylo j` with `j` not free in `h`): `PF.initial`'s
+    `fold_up` for the relation, `cataBody_den` for the body. -/
 theorem Tm.cataUP_den {F : PF Obj true} {B : Obj} {X : Tm (.fix F) B} {h : Tm (F.app fun _ => B) B} {j : Nat}
     {what : String} (hj : h.fv.contains j = false := by decide) (ρ : Val)
     (hX : (Tm.comp (Tm.alpha (A := F.app fun _ => .fix F) F rfl) X).den ρ =
@@ -224,9 +215,13 @@ theorem Tm.cataUP_den {F : PF Obj true} {B : Obj} {X : Tm (.fix F) B} {h : Tm (F
       obtain ⟨u, ⟨s', hs', hu⟩, hx⟩ := hr
       obtain rfl := F.toEl_injective hs'
       exact hu ▸ hx
-  refine (PF.cataUP_core (fun y b => h.den ρ (F.toEl y) b) (X.den ρ) hX').trans ?_
+  have hX'' : Core.Rel.graph F.alpha ≫ X.den ρ = F.relator.map (X.den ρ) ≫ fun y b => h.den ρ (F.toEl y) b :=
+    funext fun s => funext fun b => propext ⟨fun ⟨_, hs, hx⟩ => (hX' s b).1 ((hs : _ = F.alpha s) ▸ hx),
+      fun hy => ⟨_, rfl, (hX' s b).2 hy⟩⟩
+  refine (((PF.initial F).fold_up _ _).1 hX'').trans ?_
   show _ = Core.Rel.mu fun Y => _
   simp only [Tm.cataBody_den hj ρ]
+  rfl
 
 end Cata
 

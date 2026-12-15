@@ -35,6 +35,14 @@ attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod Core.BiRelator.F
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`
 attribute [rel law] Rel.Lang.listRelator
+-- a relator, its initial algebra and the fold (B&dM 5.1, 6.1); their laws are the fields and the calcs of `Rel.Core.Initial`
+-- `law`, as `Core.BiRelator.F`: the fields' `autoParam` defaults, and `fold`'s `graph α` of a Lean function, are no Rel vocabulary
+attribute [rel law] Core.MonoRelator Core.MonoRelator.F Core.MonoRelator.map Core.Relator Core.Relator.toMonoRelator
+  Core.InitialAlgebra Core.InitialAlgebra.alpha Core.InitialAlgebra.fold
+attribute [rel] Core.hyloStep
+attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.map_comp Core.Relator.map_recip
+  Core.InitialAlgebra.fold_up Core.InitialAlgebra.fold_cancel Core.InitialAlgebra.fold_alpha Core.InitialAlgebra.fold_fusion
+  Core.hyloStep_mono Core.hyloStep_mu Core.hyloLax Core.hyloFusion
 -- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
 attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
   mul_kstar_le_self
@@ -1038,7 +1046,7 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
     (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ (Rel.Lang.foldrF A).mem C.El s x) a) (X : C ⟶ B) :
     X = c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h ↔ X = hyloL c h := by
   have e : (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) =
-      Rel.Lang.hyloStep (Rel.Lang.foldrF A).relator.toMonoRelator c h := by
+      Rel.Core.hyloStep (Rel.Lang.foldrF A).relator.toMonoRelator c h := by
     funext X a b
     refine propext (exists_congr fun s => and_congr_right fun _ => exists_congr fun t => and_congr_left fun _ => ?_)
     show _ ↔ Sum.LiftRel (@Eq Unit) (Core.Rel.rprodMap (@Eq A.El) X) s t
@@ -1047,7 +1055,7 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
         Core.Rel.graph]
   show X = (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) X ↔ X = Core.Rel.mu (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h)
   rw [e]
-  exact Rel.Lang.hyloUP _ _ _ (Rel.Lang.foldrF A).mem (fun R S s h t => (Rel.Lang.foldrF A).mapDen_local R S s h t) wf X
+  exact Rel.Core.hyloUP _ _ _ (Rel.Lang.foldrF A).mem (fun R S s h t => (Rel.Lang.foldrF A).mapDen_local R S s h t) wf X
 
 /-- Fusion for `⦇e, f⦈ʳₚ`: `k` after the fold folds into the seed when it commutes with the step. -/
 @[rel law] theorem foldRP_fusion {P C : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (k : B ⟶ C) (g : A × C ⟶ C)
