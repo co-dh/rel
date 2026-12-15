@@ -302,9 +302,10 @@ attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.m
   exact ⟨xs[i]'(by omega), List.getElem_mem _, hm i (by omega) hi⟩
 
 /-- The power relator on `Obj` (Egli–Milner): `P(S)` relates two sets when each member of the target has an
-    `S`-preimage in the source, and each of the source an `S`-image in the target. Its laws are `Rel.Lang.pDen`'s (the
-    same body, associated the other way); freyd's `powerRel_mono`, `powerRel_id`, `powerRel_comp` (05-datatypes.typ:339,
-    341, 353) are `map_mono`, `map_id`, `map_comp`. -/
+    `S`-preimage in the source, and each of the source an `S`-image in the target. Its map is `Rel.Lang.pDen`, Core's
+    `DivisionAllegory.powerRel` at `elems ∋` (associated the other way): `map_mono`, `map_recip` and `map_comp`'s `≥`
+    are the class laws; `map_id` and `map_comp`'s `≤` read the finite sets, `Obj`'s `P` being no power allegory (B&dM §5.4;
+    `Rel.Core.Relator.power` is the type-level one). -/
 @[rel law] def powerRelator : Core.Relator Obj.El where
   F A := A.P
   map S := (elems ≫ «∋» ≫ S) / (elems ≫ «∋») ⊓ ((elems ≫ «∋» ≫ S°) / (elems ≫ «∋»))°
