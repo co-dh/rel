@@ -95,4 +95,19 @@ error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.T
 example := xs.den
 example := summed.den
 
+-- refused: `Row.elems` is the row `elems : P(B) ⟶ [B]`, which `wrongRow` uses at `Num ⟶ Num`
+def _root_.Rel.Prog.Row.elems : Num ⟶ Num := 𝟙
+def wrongRow : Num ⟶ Num := Row.elems
+
+/--
+error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
+  (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
+---
+error: #rel_compile: `Rel.Lang.TestRelCompile.Opened.wrongRow`: `Rel.Prog.Row.elems` is used at Num ⟶ Num, but its rows [elems : P(B) ⟶ [B]] take other objects
+---
+warning: #rel_compile: no `Rel.Prog.Row.elems.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+-/
+#guard_msgs in
+#rel_compile progRow
+
 end Rel.Lang.TestRelCompile.Opened

@@ -153,14 +153,26 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
-/-- The row whose definition is `c`, a declaration of a compiled program's namespace (`Rel.Prelude.cat`) that its program
+/-- The rows whose definition is `c`, a declaration of a compiled program's namespace (`Rel.Prelude.cat`) that its program
     left out: its body has no reading (`cat`'s keyed fold seeds at a `⊤` with no universe), but the row runs it. -/
-def leftRow (env : Environment) (c : Name) : Option Prim :=
+def leftRows (env : Environment) (c : Name) : List Prim :=
   let reg := Expand.relRegistry.getState env
   match c with
-  | .str ns s => reg.progs.toList.findSome? fun (p, ns', _) =>
-    if ns == ns' && !reg.exts.contains (p.str s) then prims.find? (·.isDef (p.str s)) else none
-  | _ => none
+  | .str ns s => (reg.progs.toList.findSome? fun (p, ns', _) =>
+    if ns == ns' && !reg.exts.contains (p.str s) then some (prims.filter (·.isDef (p.str s))) else none).getD []
+  | _ => []
+
+/-- The variables `σ` of the row pattern `p` that make it the object `o`, extending `σ` (`OExp.unify` on a written
+    object, whose own variables stay rigid). -/
+def oinst : OExp → OExp → List (String × OExp) → Option (List (String × OExp))
+  | .var _ n, o, σ => match σ.lookup n with
+    | some o' => if o' == o then some σ else none
+    | none => some ((n, o) :: σ)
+  | .prod a b, .prod c d, σ | .sum a b, .sum c d, σ => oinst a c σ >>= oinst b d
+  | .list a, .list c, σ | .set a, .set c, σ | .nonEmpty a, .nonEmpty c, σ => oinst a c σ
+  -- a named object is matched by its shape only: a program renames objects (`abbrev Num : Obj := Obj.long`)
+  | .name .., .name .., σ | .name .., .app .., σ | .app .., .name .., σ | .app .., .app .., σ | .each .., _, σ => some σ
+  | _, _, _ => none
 
 /-- The binder positions of `k` that are universe parameters (arch 268, `ObjInfo.uniVar`): `≤`, `<`, `succ` read their
     bound at 1; a declaration's explicit relation binder its body reads only there or at a callee's universe parameter.
@@ -195,6 +207,18 @@ partial def uniPos (k : Name) : MetaM (List Nat) := (go k).run' {} where
     reads is an error naming `d` and the subterm. -/
 partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM Lang.Expr := do
   let e := e.consumeMData
+  -- of the rows a constant `c` names, the one whose signature `e`'s objects instantiate: a name says which definition,
+  -- its objects which row (`est` at `B.P ⟶ B` is not the list row), and a row at other objects is an error, never run
+  let rowAt (c : Name) (rs : List Prim) : MetaM (Option Prim) := do
+    if rs.isEmpty then return none
+    let ty ← instantiateMVars (← inferType e)
+    let (``Rel.Prog.Hom, #[a, b]) := ty.consumeMData.getAppFnArgs
+      | throwError "#rel_compile: `{d}`: `{c}` names the rows {rs.map (·.sym)}, but {e} has the type {ty}, no `A ⟶ B`"
+    let (A, B) := (← oexp d vars a, ← oexp d vars b)
+    match rs.find? fun r => (oinst r.sig.2.1 A [] >>= oinst r.sig.2.2 B).isSome with
+    | some r => return r
+    | none => throwError "#rel_compile: `{d}`: `{c}` is used at {A.show} ⟶ {B.show}, but its rows {rs.map fun r =>
+        s!"{r.sym} : {r.sig.2.1.show} ⟶ {r.sig.2.2.show}"} take other objects"
   if let some x := vars.lookup e then return .name {} x
   let go := rel ps d vars
   -- a literal's row `(a, v)`: its two sides
@@ -330,15 +354,15 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
     if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
     -- a row's Lean word `Row.x` (how `LeanOut` prints the row `x`, `Hom`) is the row `x`
-    if c.getPrefix == `Rel.Prog.Row then if let some r := Prim.find? (short c) then return .op {} (.prim r.sym) [] rs
+    if c.getPrefix == `Rel.Prog.Row then if let some r ← rowAt c (prims.filter (·.sym == short c)) then return .op {} (.prim r.sym) [] rs
     -- a prelude declaration that is a row's constant (`Prim.prelude`) and that no compiled prelude program holds (left
     -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; an order
     -- test (`cmpOps`) is no such row: its declaration is the order where the row has none
     if c.getPrefix == `Rel.Prelude && !(Expand.relRegistry.getState (← getEnv)).exts.toList.any (·.1 == (`Rel.Prelude.prelude).str (short c)) then
-      if let some r := prims.find? (·.prelude.bind preludeName? == some (short c)) then
+      if let some r ← rowAt c (prims.filter (·.prelude.bind preludeName? == some (short c))) then
         if r.sig.1.length == rs.length && !cmpOps.any (·.1 == r.sym) then return .op {} (.prim r.sym) [] rs
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
-    if let some r := leftRow (← getEnv) c then return .op {} (.prim r.sym) [] rs
+    if let some r ← rowAt c (leftRows (← getEnv) c) then return .op {} (.prim r.sym) [] rs
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
