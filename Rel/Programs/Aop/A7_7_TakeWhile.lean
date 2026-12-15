@@ -30,38 +30,43 @@ namespace Rel.Programs.Aop
 
 variable {A : Obj}
 
-/-- freyd's `takewhile_mono_fork` (07:585), for any `p` and `Q`. -/
-theorem takewhileMonoFork (p : A ⟶ A) (Q : A.L ⟶ A.L) :
-    ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := calc
-  ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) = ⟨π₁, π₂ ≫ Q⟩ ≫ ⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
+/-- companion 7.2.4d (p.56), the cons branch of `F(R°)S ⊑ SR°` for takewhile's algebra, for any `p` and any `Q` that
+`cons` commutes past and that keeps `[]` (the book's `Q = R°`). -/
+theorem takewhileMonoCons (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ Q⟩ ≫ cons ≤ cons ≫ Q)
+    (hN : (discNil : A × A.L ⟶ A.L) ≤ discNil ≫ Q) :
+    ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := calc
+  ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)
+  -- composition over ∪
+  _ = ⟨π₁, π₂ ≫ Q⟩ ≫ ⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
     rel_step [] (Core.Rel.comp_union (pair π₁ (π₂ ≫ Q)) (pair (π₁ ≫ p) π₂ ≫ cons) discNil)
+  -- relator: (𝟙 × Q)(p × 𝟙) = p × Q
   _ = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
     rel_step [pair, π₁, π₂, prod] (Core.Rel.rpair_rprodMap π₁ (π₂ ≫ Q) p 𝟙)
+  -- ⊸ nil is greatest
+  _ ≤ ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ discNil := by rel_step [] (takewhileMonoDisc Q)
+  -- cons keeps the length: (p × Q)cons ⊑ (p × 𝟙)cons Q
+  _ ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q ⊔ discNil := by rel_step [] (takewhileMonoSlide p Q hQ)
+  -- nil Q = nil
+  _ ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q ⊔ discNil ≫ Q := by rel_step [] hN
+  -- composition over ∪
+  _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := by rel_step [] (Core.Rel.union_comp (pair (π₁ ≫ p) π₂ ≫ cons) discNil Q)
 
-/-- freyd's `takewhile_mono_cons` (07:576), for any `p` and any `Q` that `cons` commutes past and that keeps `[]`. -/
-theorem takewhileMonoCons (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ Q⟩ ≫ cons ≤ cons ≫ Q)
-    (hN : (discNil : A × A.L ⟶ A.L) ≤ discNil ≫ Q) : ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := calc
-  ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
-    rel_step [] (takewhileMonoFork p Q)
-  _ ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q ⊔ discNil := by
-    rel_step [] (sup_le_sup (takewhileMonoSlide p Q hQ) (takewhileMonoDisc Q))
-  _ ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q ⊔ discNil ≫ Q := by
-    rel_step [] (sup_le_sup (le_refl ((pair (π₁ ≫ p) π₂ ≫ cons) ≫ Q)) hN)
-  _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := by
-    rel_step [] (Core.Rel.union_comp (pair (π₁ ≫ p) π₂ ≫ cons) discNil Q)
-
-/-- freyd's `takewhile_mono`: the algebra `[nil, ⟨π₁ p, π₂⟩ cons ∪ ⊸ nil]` is monotone on `Q` (stronger form: any `Q` that
-`cons` commutes past and that keeps `[]`, `R°` for `R = length ≤ length°` an instance). -/
+/-- companion 7.2.4d (p.56), both branches: takewhile's algebra `[nil, (p × 𝟙)cons ∪ ⊸nil]` is monotone on `Q`
+(stronger form: any `Q` that `cons` commutes past and that keeps `[]`, `R°` for `R = length ≤ length°` an instance). -/
 theorem takewhileMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ Q⟩ ≫ cons ≤ cons ≫ Q)
     (hNil : (nil : Obj.one ⟶ A.L)° ≫ nil ≤ Q) :
     [(𝟙 : Obj.one ⟶ Obj.one) ≫ inl, ⟨π₁, π₂ ≫ Q⟩ ≫ inr] ≫ [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] ≤
       [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] ≫ Q := calc
-  [(𝟙 : Obj.one ⟶ Obj.one) ≫ inl, ⟨π₁, π₂ ≫ Q⟩ ≫ inr] ≫ [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] =
-      [(𝟙 : Obj.one ⟶ Obj.one) ≫ (nil : Obj.one ⟶ A.L), ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] := by
+  [(𝟙 : Obj.one ⟶ Obj.one) ≫ inl, ⟨π₁, π₂ ≫ Q⟩ ≫ inr] ≫ [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)]
+  -- coproduct of maps: (R + S)[T, U] = [RT, SU]
+  _ = [(𝟙 : Obj.one ⟶ Obj.one) ≫ (nil : Obj.one ⟶ A.L), ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] := by
     rel_step [] (sumMapJunc 𝟙 (pair π₁ (π₂ ≫ Q)) (nil (A := Obj.one) (B := A)) (pair (π₁ ≫ p) π₂ ≫ cons ⊔ discNil))
-  _ ≤ [(nil : Obj.one ⟶ A.L) ≫ Q, (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q] :=
-    Core.Rel.junc_mono (by rel_step [] (nilKeep (A := Obj.one) Q hNil))
-      (takewhileMonoCons p Q hQ (nilKeep (A := A × A.L) Q hNil))
+  -- the nil branch: nil ⊑ nil Q
+  _ ≤ [(nil : Obj.one ⟶ A.L) ≫ Q, ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] := by rel_step [] (nilKeep (A := Obj.one) Q hNil)
+  -- the cons branch
+  _ ≤ [(nil : Obj.one ⟶ A.L) ≫ Q, (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q] := by
+    rel_step [] (takewhileMonoCons p Q hQ (nilKeep (A := A × A.L) Q hNil))
+  -- [R, S]Z = [RZ, SZ]
   _ = [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] ≫ Q := by
     rel_step [] (Core.Rel.junc_comp (nil (A := Obj.one) (B := A)) (pair (π₁ ≫ p) π₂ ≫ cons ⊔ discNil) Q)
 
