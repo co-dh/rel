@@ -18,6 +18,7 @@ public import Mathlib.Order.Prod.Lex.Basic
 public import Mathlib.Order.Sum.Order
 public import Mathlib.Data.List.Lex
 public import Mathlib.Data.Multiset.Sort
+public import Mathlib.Data.Finset.Sort
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -205,7 +206,7 @@ theorem Enc.row_ok {a t : QAtomicType} {n : USize} {e g : Enc} {i : Nat} {w : UI
   have h64 : i < 2 ^ 64 := by
     have := USize.toNat_lt_two_pow_numBits n
     rcases System.Platform.numBits_eq with h | h <;> rw [h] at this <;> omega
-  have hit : i.toUInt64.toNat = i := by simp [Nat.toUInt64, Nat.mod_eq_of_lt h64]
+  have hit : i.toUInt64.toNat = i := by simp [Nat.toUInt64, Nat.mod_eq_of_lt h64, Nat.mod_eq_of_lt (show i < 18446744073709551616 by omega)]
   simp only [List.map_toArray, List.map_cons, List.map_nil, hit] at ho'
   generalize hws : #[(Enc.raw .i64 n e)[i]?.getD 0] = ws at ho'
   generalize hnul : (if hasNul e then nulMap #[(foRNuls n e)[i]?.getD 0] else .empty) = nul at ho'
@@ -688,13 +689,14 @@ example : (inferInstance : DecidableEq Int16) = (inferInstance : LinearOrder Int
 /-- A carrier with its key. -/
 abbrev KT := (T : Type) × (T → List Nat)
 
-/-- The order of the keyed carrier `p`, read at a type `T` that is `p`'s carrier: how `Obj.El (.set b)` names `b`'s
-    order before `Obj.key` exists (`Obj.ordVia_iff`). -/
-def ordVia (p : KT) (T : Type) (x y : T) : Prop := ∃ h : T = p.1, p.2 (cast h x) < p.2 (cast h y)
+/-- The key of a finite multiset whose members are keyed by `k`: the members' keys in ascending order, keyed as an
+    array of keys, so it does not depend on the order the members are stored in (a `set` and a `bag` cell). -/
+def msetKey {β : Type} (k : β → List Nat) (m : Multiset β) : List Nat :=
+  ((m.map k).sort (· ≤ ·)).foldr (fun x t => 1 :: x ++ t) [0]
 
 mutual
 /-- The El-free scaffold: each object's carrier with its key in one recursion (no type here names `Obj.El`), only the
-    source of the order `Obj.El (.set b)` stores; `Obj.bridge` ties it to `Obj.El` and `Obj.key`. -/
+    `Obj.bridge` ties it to `Obj.El` and `Obj.key`. -/
 def Obj.ElK : Obj → KT
   | .atom t => ⟨Carrier t, atomKeyAt t⟩
   | .prod a b => ⟨a.ElK.1 × b.ElK.1, fun p => a.ElK.2 p.1 ++ b.ElK.2 p.2⟩
@@ -702,11 +704,10 @@ def Obj.ElK : Obj → KT
   | .sum a b => ⟨Sum a.ElK.1 b.ElK.1, Sum.elim (fun x => 0 :: a.ElK.2 x) (fun y => 1 :: b.ElK.2 y)⟩
   | .one => ⟨Unit, fun _ => []⟩
   | .fix F => ⟨{l : List F.ShK.1 // TreeOK F.ShK.2.1 l}, fun l => l.1.foldr (fun s k => 1 :: F.ShK.2.2 s ++ k) [0]⟩
-  | .set b => ⟨{l : List b.ElK.1 // l.Pairwise (ordVia b.ElK b.ElK.1)},
-      fun s => s.1.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
+  | .set b => ⟨Finset b.ElK.1, fun s => msetKey b.ElK.2 s.val⟩
   | .nonEmpty b => ⟨{l : List b.ElK.1 // l ≠ []}, fun l => l.1.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
   | .vec n b => ⟨{l : List b.ElK.1 // l.length = n}, fun l => l.1.foldr (fun x k => 1 :: b.ElK.2 x ++ k) [0]⟩
-  | .bag b => ⟨Multiset b.ElK.1, fun m => ((m.map b.ElK.2).sort (· ≤ ·)).foldr (fun x k => 1 :: x ++ k) [0]⟩
+  | .bag b => ⟨Multiset b.ElK.1, msetKey b.ElK.2⟩
 
 /-- The scaffold of `Lang.PF.Sh` with the shape key (`Lang.PF.shKey`). -/
 def Lang.PF.ShK : {b : Bool} → Lang.PF Obj b → (S : Type) × (S → Nat) × (S → List Nat)
@@ -721,8 +722,8 @@ end
 
 mutual
 /-- An element of a side: a tuple of its atoms' elements; of `fix F`, the preorder shape rows of one tree
-    (`TreeOK`), the `d` column of the stored layout being determined by them; of `set b`, the strictly ascending
-    list of its members (`Obj.set_pw`: the order is `Obj.lt`), one list per finite set. -/
+    (`TreeOK`), the `d` column of the stored layout being determined by them; of `set b`, Mathlib's `Finset`
+    (architecture L2: a cell stores its members in any order). -/
 @[reducible] def Obj.El : Obj → Type
   | .atom t => Carrier t
   | .prod a b => a.El × b.El
@@ -730,7 +731,7 @@ mutual
   | .sum a b => Sum a.El b.El
   | .one => Unit
   | .fix F => {l : List F.Sh.1 // TreeOK F.Sh.2 l}
-  | .set b => {l : List b.El // l.Pairwise (ordVia b.ElK b.El)}
+  | .set b => Finset b.El
   | .nonEmpty b => {l : List b.El // l ≠ []}
   | .vec n b => {l : List b.El // l.length = n}
   | .bag b => Multiset b.El
@@ -774,11 +775,11 @@ def Obj.key : (A : Obj) → A.El → List Nat
   | .sum _ b, .inr y => 1 :: b.key y
   | .one, () => []
   | .fix F, l => (l.1 : List F.Sh.1).foldr (fun s k => 1 :: F.shKey s ++ k) [0]
-  | .set b, s => (s.1 : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
+  -- one key per set or bag: its members' keys in ascending order (`msetKey`), whatever order a cell stores them in
+  | .set b, s => msetKey b.key (s : Finset b.El).val
   | .nonEmpty b, l => (l.1 : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
   | .vec _ b, l => (l.1 : List b.El).foldr (fun x k => 1 :: b.key x ++ k) [0]
-  -- one key per bag: its members' keys in ascending order, keyed as an array of keys
-  | .bag b, m => (((m : Multiset b.El).map b.key).sort (· ≤ ·)).foldr (fun x k => 1 :: x ++ k) [0]
+  | .bag b, m => msetKey b.key (m : Multiset b.El)
 /-- The key of a shape row of `F`, as `Obj.key` of `F(1)`: a constant by its object's key, a sum's tag first (a band's
 null `inl` first), a product its components' keys side by side, `1` and `X` nothing. -/
 def Lang.PF.shKey : {b : Bool} → (F : Lang.PF Obj b) → F.Sh.1 → List Nat
@@ -796,13 +797,6 @@ def Obj.lt (A : Obj) (x y : A.El) : Prop := A.key x < A.key y
 
 instance (A : Obj) (x y : A.El) : Decidable (A.lt x y) := inferInstanceAs (Decidable (A.key x < A.key y))
 
-/-- The `.set` case of `Obj.bridge`, over any keyed carrier `p` that is `⟨T, k⟩` (a `rw` cannot abstract `b.ElK` under
-    `(set b).key`). -/
-theorem setK (p : KT) (T : Type) (k : T → List Nat) (e : p = ⟨T, k⟩) :
-    (⟨{l : List p.1 // l.Pairwise (ordVia p p.1)}, fun s => s.1.foldr (fun x acc => 1 :: p.2 x ++ acc) [0]⟩ : KT)
-      = ⟨{l : List T // l.Pairwise (ordVia p T)}, fun s => s.1.foldr (fun x acc => 1 :: k x ++ acc) [0]⟩ := by
-  subst e; rfl
-
 mutual
 /-- **The scaffold is `El` with `key`**: the one theorem that ties `Obj.ElK`'s repeated clauses to `Obj.El`,
     `Obj.key`. -/
@@ -815,7 +809,7 @@ theorem Obj.bridge : (A : Obj) → A.ElK = ⟨A.El, A.key⟩
     rw [Obj.ElK, Obj.bridge a, Obj.bridge b]; exact congrArg (Sigma.mk _) (funext fun x => by cases x <;> rfl)
   | .one => congrArg (Sigma.mk _) (funext fun ⟨⟩ => rfl)
   | .fix F => by rw [Obj.ElK, Lang.PF.shBridge F]; rfl
-  | .set b => setK b.ElK b.El b.key (Obj.bridge b)
+  | .set b => by rw [Obj.ElK, Obj.bridge b]; rfl
   | .nonEmpty b => by rw [Obj.ElK, Obj.bridge b]; rfl
   | .vec _ b => by rw [Obj.ElK, Obj.bridge b]; rfl
   | .bag b => by rw [Obj.ElK, Obj.bridge b]; rfl
@@ -830,23 +824,14 @@ theorem Lang.PF.shBridge : {c : Bool} → (F : Lang.PF Obj c) → F.ShK = ⟨F.S
   | _, .prod f g _ => by rw [Lang.PF.ShK, Lang.PF.shBridge f, Lang.PF.shBridge g]; rfl
 end
 
-/-- The set carrier's order is `Obj.lt`. -/
-theorem Obj.ordVia_iff (b : Obj) (x y : b.El) : ordVia b.ElK b.El x y ↔ b.lt x y := by
-  rw [Obj.bridge b]; exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨rfl, h⟩⟩
+/-- The set whose members are the strictly ascending `l` (`Obj.elems` reads it back). -/
+def Obj.setOf (b : Obj) (l : List b.El) (h : l.Pairwise b.lt) : (Obj.set b).El :=
+  ⟨l, Multiset.coe_nodup.2 (h.imp fun {x y} (h : b.lt x y) (e : x = y) => List.lt_irrefl (b.key x) (by subst e; exact h))⟩
 
-theorem Obj.set_pw (b : Obj) (l : List b.El) : l.Pairwise (ordVia b.ElK b.El) ↔ l.Pairwise b.lt :=
-  ⟨fun h => h.imp fun h => (b.ordVia_iff _ _).1 h, fun h => h.imp fun h => (b.ordVia_iff _ _).2 h⟩
-
-/-- The set whose ascending list is `l`: with `Obj.set_sorted` and `Obj.setRd`, the only places the scaffold's order is
-    seen. -/
-def Obj.setOf (b : Obj) (l : List b.El) (h : l.Pairwise b.lt) : (Obj.set b).El := ⟨l, (b.set_pw l).2 h⟩
-
-theorem Obj.set_sorted {b : Obj} (s : (Obj.set b).El) : s.1.Pairwise b.lt := (b.set_pw s.1).1 s.2
-
-/-- The set whose members are the rows `l`, the empty set where they do not ascend: the one reading of a `set b` cell,
-    as `Obj.treeOf` reads a `fix F` cell. -/
+/-- The set whose members are the rows `l` in any order, the empty set where two rows tie (equal keys, `Obj.key_inj`):
+    the one reading of a `set b` cell, as `Obj.treeOf` reads a `fix F` cell. -/
 def Obj.setRd (b : Obj) (l : List b.El) : (Obj.set b).El :=
-  if h : l.Pairwise b.lt then b.setOf l h else b.setOf [] .nil
+  if h : (l.map b.key).Nodup then ⟨l, Multiset.coe_nodup.2 (h.of_map _)⟩ else ∅
 
 mutual
 /-- The element a row reads where its side holds no value at all (a side of `0` values), the one position no
@@ -859,7 +844,7 @@ def Obj.dflt : (A : Obj) → A.El
   | .sum a _ => .inl a.dflt
   | .one => ()
   | .fix F => ⟨[(F.base rfl).1], by simp [TreeOK, treeNeed, (F.base rfl).2]⟩
-  | .set b => b.setOf [] .nil
+  | .set _ => ∅
   | .nonEmpty b => ⟨[b.dflt], by simp⟩
   | .vec n b => ⟨List.replicate n b.dflt, by simp⟩
   | .bag _ => 0

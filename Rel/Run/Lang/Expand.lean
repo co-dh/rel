@@ -6,6 +6,7 @@ public import Rel.Run.Lang.Elab
 public import Rel.Run.Lang.Parse
 public import Rel.Run.ValEq
 public import Rel.Run.Table
+public import Rel.Run.Order
 -- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
 public meta import Rel.Run.Lang.Tm
 
@@ -123,8 +124,8 @@ def showEl (objs : Objs) (item : Bool) : OTy → (A : Obj) → A.El → String
   | .sum a _, .sum A _, .inl x => s!"inl {showEl objs true a A x}"
   | .sum _ b, .sum _ B, .inr y => s!"inr {showEl objs true b B y}"
   | .arr a, .arr A, xs => arrText item (xs.map (showEl objs true a A))
-  -- in its stored order, the canonical one `lSet` reads back (`Tup.render`)
-  | .set a, .set A, s => Tup.render item (.set (s.1.map fun x => .leaf (showEl objs true a A x)))
+  -- in ascending order (`Obj.elems`), the canonical one `lSet` reads back (`Tup.render`)
+  | .set a, .set A, s => Tup.render item (.set ((Obj.elems s).map fun x => .leaf (showEl objs true a A x)))
   | .fix f, .fix F, ⟨l, _⟩ => (showTree F.Sh.2 (fun r ks => showSh objs item f F r ks) l.length l).1
   | .fix f, .arr A, xs => showList objs f A xs
   | .fix f, .nonEmpty A, xs => showList objs f A xs.1
