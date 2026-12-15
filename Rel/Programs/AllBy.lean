@@ -1,66 +1,57 @@
-import Rel.Core.Step
-import Rel.Programs.Prelude
-import Rel.Lang.Laws.Along
-import Rel.Lang.Laws.Map
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
 
 /-! # q's `all … by`: every row of a group satisfies `P` (`doc/rel-architecture.zh.typ`, use 2 of `∀_f`)
 
 `f : N ⟶ K` sends a row position to its group, `P ⊑ 𝟙_N` is the set of passing rows. `all(f, P)` is the set of groups
-of `ran f` all of whose rows pass; it is written with `−` (`¬∃¬`, prelude), `allByDiv` writes the same set with `\`.
-Each program's theorem ties its form to the other's by T5's `\` corollary, `Tm.allCall_ldiv_den`.
+of `ran f` all of whose rows pass; it is written with `-` (`¬∃¬`, prelude), `outDiv` writes the same set with `\`.
 Rows 0 1 | 2 3 | 4 5 fall in groups A B C, and row 5 fails, so only A and B pass. -/
 
-namespace Rel.Programs
+rel_module
 
-open scoped Rel.Core.Rel
+namespace Rel.Programs.allBy
 
-open Rel.Programs.prelude in
-rel_program allBy where
-    obj K = {A,B,C}                               -- the groups
-    obj N = 0…5                                   -- the row positions
+open Rel Rel.Prog Rel.Prelude
 
-    f : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}   -- the group of each row
-    P : N ⟶ N ≜ {(0,0),(1,1),(2,2),(3,3),(4,4)}         -- the rows that pass
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 2
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 5
 
-    out : K ⟶ K ≜ all(f, P)
-    test out = {(A,A),(B,B)}
-    theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
-    -- the rows of a literal are its listed pairs (`Tab.mem_of_rep`), decided by the kernel
-    lean theorem pCorefl' : P ≤ 𝟙 _ := fun a b h => by
-      delta allBy.P.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
-    theorem divLaw if P ⊑ 𝟙 then ran(f) ∩ (f \ (P f)) = out by Rel.Lang.Tm.allCall_ldiv_den
-    lean theorem divLaw' (hP : P ≤ 𝟙 _) : ran (X0 := .atom .i64) (X1 := .atom .i64) f ⊓ Core.Rel.ldiv f (P ≫ f) = out :=
-      ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left]; rfl)).symm
-    -- `divLaw`'s `if` is `pCorefl`
-    theorem divForm : ran(f) ∩ (f \ (P f)) = out := calc
-      ran(f) ∩ (f \ (P f))
-        = := divLaw
-      out
-    lean theorem divForm' : ran (X0 := .atom .i64) (X1 := .atom .i64) f ⊓ Core.Rel.ldiv f (P ≫ f) = out :=
-      divLaw' pCorefl'
+/-- the group of each row -/
+def f : N ⟶ K := {(0, K.A), (1, K.A), (2, K.B), (3, K.B), (4, K.C), (5, K.C)}
+/-- the rows that pass -/
+def P : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4)}
+def out : K ⟶ K := all f P
+def outDiv : K ⟶ K := ran f ⊓ f \ (P ≫ f)
 
-open Rel.Programs.prelude in
-rel_program allByDiv where
-    obj K = {A,B,C}
-    obj N = 0…5
+theorem pCorefl : P ≤ 𝟙 := calc
+  P ≤ 𝟙 := by rel_step [P] (sup_le (litDiagLe (A := N) 0) (sup_le (litDiagLe (A := N) 1)
+    (sup_le (litDiagLe (A := N) 2) (sup_le (litDiagLe (A := N) 3) (litDiagLe (A := N) 4)))))
 
-    f : N ⟶ K ≜ {(0,A),(1,A),(2,B),(3,B),(4,C),(5,C)}
-    P : N ⟶ N ≜ {(0,0),(1,1),(2,2),(3,3),(4,4)}
+theorem divLaw : outDiv = out := calc
+  outDiv = ran f ⊓ f \ (P ≫ f)         := by rel_step [outDiv] rfl
+  _      = ran f - ran ((dom f - P) ≫ f) := ranLdivSdiff pCorefl
+  _      = out                          := by rel_step [out, all] rfl
 
-    out : K ⟶ K ≜ ran(f) ∩ (f \ (P f))
-    test out = {(A,A),(B,B)}
-    theorem pCorefl : P ⊑ 𝟙 by Rel.Lang.Tm.corefl_tab
-    -- the rows of a literal are its listed pairs (`Tab.mem_of_rep`), decided by the kernel
-    lean theorem pCorefl' : P ≤ 𝟙 _ := fun a b h => by
-      delta allByDiv.P.rel at h; refine (show ∀ p ∈ _, Prod.fst p = p.2 from ?_) _ (Rel.Lang.Tab.mem_of_rep h); rows_decide
-    theorem allLaw if P ⊑ 𝟙 then out = all(f, P) by Rel.Lang.Tm.allCall_ldiv_den
-    -- `out`'s `\` is bounded by `K`'s universe; `ran_inf_ldivDen` drops the bound
-    lean theorem allLaw' (hP : P ≤ 𝟙 _) : out = all (X0 := .atom .i64) (X1 := .atom .i64) f P :=
-      Rel.Lang.ran_inf_ldivDen.trans
-        ((Rel.Lang.all_rel hP).trans (by rw [Core.Rel.every, ← inf_assoc, inf_of_le_left inf_le_left])).symm
-    -- `allLaw`'s `if` is `pCorefl`
-    lean theorem allForm'  : out.rel = @allBy.prelude.all.num.«2».«2».rel (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) f.rel allByDiv.P.rel := calc
-        (out.rel : _root_.Rel Int64 Int64)
-        _ = (@allBy.prelude.all.num.«2».«2».rel (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) f.rel allByDiv.P.rel : _root_.Rel Int64 Int64) := by rel_step [] (allLaw.rel (by rel_step [] (pCorefl.rel)))
+-- the den simp set does not close the left division (`f \ (P ≫ f)`, as Test/AC's `z`): `outDiv` runs, its den is `divLaw`
+/--
+warning: #rel_compile: no `Rel.Programs.allBy.outDiv.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+-/
+#guard_msgs in
+#rel_compile prog
 
-end Rel.Programs
+#guard match prog.out with
+  | .ok t => let e : List (K.El × K.El) := [(K.A, K.A), (K.B, K.B)]
+    t.toList.all e.contains && e.all t.toList.contains
+  | .error _ => false
+
+#guard match prog.outDiv with
+  | .ok t => let e : List (K.El × K.El) := [(K.A, K.A), (K.B, K.B)]
+    t.toList.all e.contains && e.all t.toList.contains
+  | .error _ => false
+
+end Rel.Programs.allBy
