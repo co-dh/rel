@@ -137,6 +137,8 @@ theorem floatOp_den {A B : Obj} {n : USize} {X : Vals A n} {T : Tab A B} {s : St
   | .arr _, _, _, _, h, _, _ | .sum .., _, _, _, h, _, _
   | .atom _, .set _, _, _, h, _, _ | .atom _, .nonEmpty _, _, _, h, _, _ | .prod (.atom _) (.atom _), .set _, _, _, h, _, _ | .prod (.atom _) (.atom _), .nonEmpty _, _, _, h, _, _
   | .prod (.atom _) (.set _), _, _, _, h, _, _ | .prod (.atom _) (.nonEmpty _), _, _, _, h, _, _ | .prod (.set _) _, _, _, _, h, _, _ | .prod (.nonEmpty _) _, _, _, _, h, _, _
+  | .atom _, .vec .., _, _, h, _, _ | .prod (.atom _) (.atom _), .vec .., _, _, h, _, _
+  | .prod (.atom _) (.vec ..), _, _, _, h, _, _ | .prod (.vec ..) _, _, _, _, h, _, _ | .vec .., _, _, _, h, _, _
   | .set _, _, _, _, h, _, _ | .nonEmpty _, _, _, _, h, _, _ => simp [Tab.floatOp, hs] at h
   | .one, _, _, _, h, _, _ | .prod .one _, _, _, _, h, _, _ | .prod (.atom _) .one, _, _, _, h, _, _
   | .atom _, .one, _, _, h, _, _ | .prod (.atom _) (.atom _), .one, _, _, h, _, _
@@ -569,7 +571,7 @@ theorem arithOp_den {B : Obj} {n : USize} {X : Vals (.prod B B) n} {T : Tab (.pr
     exact keep_map_holds hU (fun i => stepColsAt_spec hm i) a b
   case sum c d =>
     cases c <;> cases d <;> first
-      | (rename_i t; cases t <;> first | exact arithOp_opt_den hs h a b | simp [Tab.arithOp, hs] at h)
+      | (cases ‹QAtomicType› <;> first | exact arithOp_opt_den hs h a b | simp [Tab.arithOp, hs] at h)
       | simp [Tab.arithOp, hs] at h
   all_goals simp [Tab.arithOp, hs] at h
 
@@ -586,7 +588,7 @@ theorem arithOp_wf {s : String} {B : Obj} {n : USize} {X : Vals (.prod B B) n} {
     exact keep_wf h ⟨hX, trivial⟩
   case sum c d =>
     cases c <;> cases d <;> first
-      | (rename_i t; cases t <;> first
+      | (cases ‹QAtomicType› <;> first
           | (obtain ⟨-, -, -, -, -, -, rfl⟩ := arithOp_opt hl h; exact ⟨hX, fun _ h => absurd trivial h⟩)
           | simp [Tab.arithOp, hl] at h)
       | simp [Tab.arithOp, hl] at h

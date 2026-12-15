@@ -42,6 +42,10 @@ def Obj.decEq : (a b : Obj) → Decidable (a = b)
   | .nonEmpty a, .nonEmpty c => match Obj.decEq a c with
     | isTrue h1 => isTrue (by subst h1; rfl)
     | isFalse h => isFalse fun e => h (by injection e)
+  | .vec n a, .vec m c => if h0 : n = m then match Obj.decEq a c with
+      | isTrue h1 => isTrue (by subst h0 h1; rfl)
+      | isFalse h => isFalse fun e => h (by injection e)
+    else isFalse fun e => h0 (by injection e)
   | .atom _, .prod .. | .atom _, .arr _ | .atom _, .sum .. | .atom _, .one | .atom _, .fix _ | .atom _, .set _ | .atom _, .nonEmpty _
   | .prod .., .atom _ | .prod .., .arr _ | .prod .., .sum .. | .prod .., .one | .prod .., .fix _ | .prod .., .set _ | .prod .., .nonEmpty _
   | .arr _, .atom _ | .arr _, .prod .. | .arr _, .sum .. | .arr _, .one | .arr _, .fix _ | .arr _, .set _ | .arr _, .nonEmpty _
@@ -50,7 +54,10 @@ def Obj.decEq : (a b : Obj) → Decidable (a = b)
   | .fix _, .atom _ | .fix _, .prod .. | .fix _, .arr _ | .fix _, .sum .. | .fix _, .one | .fix _, .set _ | .fix _, .nonEmpty _
   | .set _, .atom _ | .set _, .prod .. | .set _, .arr _ | .set _, .sum .. | .set _, .one | .set _, .fix _ | .set _, .nonEmpty _
   | .nonEmpty _, .atom _ | .nonEmpty _, .prod .. | .nonEmpty _, .arr _ | .nonEmpty _, .sum ..
-  | .nonEmpty _, .one | .nonEmpty _, .fix _ | .nonEmpty _, .set _ =>
+  | .nonEmpty _, .one | .nonEmpty _, .fix _ | .nonEmpty _, .set _ | .nonEmpty _, .vec ..
+  | .atom _, .vec .. | .prod .., .vec .. | .arr _, .vec .. | .sum .., .vec .. | .one, .vec .. | .fix _, .vec .. | .set _, .vec ..
+  | .vec .., .atom _ | .vec .., .prod .. | .vec .., .arr _ | .vec .., .sum .. | .vec .., .one | .vec .., .fix _
+  | .vec .., .set _ | .vec .., .nonEmpty _ =>
     isFalse (by intro e; cases e)
 def PF.decEq : {c : Bool} → (x y : PF Obj c) → Decidable (x = y)
   | _, .one, .one => isTrue rfl

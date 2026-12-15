@@ -77,7 +77,7 @@ theorem Vals.lift_row {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Val
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     simp only [ValsB.row, Vals.lift_row (A := a) _ _ hp i, Vals.lift_row (A := b) _ _ hq i]
-  | .arr _ | .set _ | .nonEmpty _ =>
+  | .arr _ | .set _ | .nonEmpty _ | .vec _ _ =>
     obtain ⟨m, lo, hi, f⟩ := x
     simp only [Vals.lift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -126,7 +126,7 @@ theorem Vals.lift_wf {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Vals
     have := hb i hp
     simp only [ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some] at this ⊢
     exact this
-  | .set _ | .nonEmpty _ =>
+  | .set _ | .nonEmpty _ | .vec _ _ =>
     obtain ⟨m, lo, hi, f⟩ := x
     simp only [Vals.lift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -172,7 +172,7 @@ theorem Vals.unlift_row {w : String} {A : Obj} {n : USize} (x : ValsB true A n) 
     rename_i p hp; split at h; · cases h
     rename_i q hq; cases h
     simp only [ValsB.row, Vals.unlift_row (A := a) _ _ hp i, Vals.unlift_row (A := b) _ _ hq i]
-  | .arr _ | .set _ | .nonEmpty _ | .fix _ =>
+  | .arr _ | .set _ | .nonEmpty _ | .vec _ _ | .fix _ =>
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i a ha; split at h; · cases h
@@ -206,7 +206,7 @@ theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n
     simp only [ColB.get, Opt.get_of_enc (Opt.toArr_enc ha).symm, Opt.get_of_enc (Opt.toArr_enc hc).symm,
       Option.getD_some] at this ⊢
     exact this
-  | .set _ | .nonEmpty _ =>
+  | .set _ | .nonEmpty _ | .vec _ _ =>
     obtain ⟨m, lo, hi, f⟩ := x
     simp only [Vals.unlift, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -300,6 +300,13 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
     split at h; · cases h
     rename_i f hf; cases h
     exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, fun i _ => absurd i.2 (by simp)⟩
+  | .vec _ b, x, h => by
+    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    split at h; · cases h
+    split at h; · cases h
+    rename_i f hf; cases h
+    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, fun i _ => absurd i.2 (by simp)⟩
   | .nonEmpty b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -383,6 +390,13 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     split at h; · cases h
     rename_i lo hlo; split at h; · cases h
     -- the second `Opt.fill .i64 n` splits as the first: `hhi : .ok lo = .ok hi`
+    rename_i hi hhi; split at h; · cases h
+    rename_i f hf; cases h; cases hhi
+    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, fun _ h => h.elim⟩
+  | .vec _ b =>
+    simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i lo hlo; split at h; · cases h
     rename_i hi hhi; split at h; · cases h
     rename_i f hf; cases h; cases hhi
     exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, fun _ h => h.elim⟩

@@ -532,16 +532,21 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       cases o <;> simpa only [ValsB.pack] using h
     have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
     exact congrArg (Obj.setRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
+  | o, .vec j B, _, x, y, h, _, wx, hall, i, hi => by
+    have ha : ValsB.pack (A := .arr B) k x = .ok y := by
+      cases o <;> simpa only [ValsB.pack] using h
+    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
+    exact congrArg (Obj.vecRd j B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
   | o, .nonEmpty B, _, x, y, h, _, wx, hall, i, hi => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
     have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
     exact congrArg (Obj.nonEmptyRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
   | _, .one, _, _, _, _, _, _, _, _, _ => rfl
-termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ then 1 else 0)
+termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ | .vec _ _ then 1 else 0)
 decreasing_by
   all_goals simp_wf
-  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec] <;> omega
+  all_goals (try split) <;> (try simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec, Obj.vec.sizeOf_spec]) <;> omega
 
 /-- **`ValsB.pack` keeps `ValsB.WFOn`**: a cut payload (`o = false`, every row owned) is the input's gathered and
 packed, laid out by `Vals.cells` over the EXPAND of the cells' own widths, each at most `m` (`cellSpan_width`,
@@ -656,7 +661,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     simp only [ValsB.row] at hr
     rw [hr]
     exact hx.2.2.2.2 i hi
-  | o, .nonEmpty B, _, x, y, h, _, hx, hall => by
+  | o, .nonEmpty B, _, x, y, h, _, hx, hall | o, .vec _ B, _, x, y, h, _, hx, hall => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
     have wx : ValsB.WFOn (A := .arr B) x _ := ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩
@@ -668,10 +673,10 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     simp only [ValsB.row] at hr
     rw [hr]
     exact hx.2.2.2.2 i hi
-termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ then 1 else 0)
+termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ | .vec _ _ then 1 else 0)
 decreasing_by
   all_goals simp_wf
-  all_goals (try split) <;> simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec] <;> omega
+  all_goals (try split) <;> (try simp only [Bool.false_eq_true, ↓reduceIte, Obj.set.sizeOf_spec, Obj.nonEmpty.sizeOf_spec, Obj.vec.sizeOf_spec]) <;> omega
 
 /-- **`Tab.pack` keeps `Tab.WF`** (`ValsB.pack_wf` on both sides). -/
 theorem Tab.pack_wf {R t : Tab A B} (h : R.pack = .ok t) (hR : R.WF) : t.WF := by
@@ -1056,6 +1061,84 @@ theorem cellsAscK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} 
   have e : (⟨p + (q - p - 1) + 1, by omega⟩ : Fin m.toNat) = ⟨q, hq⟩ := Fin.ext (show p + (q - p - 1) + 1 = q by omega)
   rwa [e] at this
 
+/-- The naturals below `M` in `[L, H)`, for `0 ≤ L ≤ H`: `min H M - min L M` of them. -/
+theorem countP_range_Ico (L H : Int) (h0 : 0 ≤ L) (h1 : L ≤ H) : ∀ M : Nat,
+    (List.range M).countP (fun x : Nat => decide (L ≤ (x : Int) ∧ (x : Int) < H)) = (min H M - min L M).toNat
+  | 0 => by simp; omega
+  | M + 1 => by
+    rw [List.range_succ, List.countP_append, countP_range_Ico L H h0 h1 M]
+    simp only [List.countP_cons, List.countP_nil, Nat.zero_add, decide_eq_true_eq]
+    split <;> omega
+
+/-- A cell whose bounds lie in `[0, m]` holds `hi - lo` payload rows. -/
+theorem sliceRows_length {α : Type} {o : Bool} {n m : USize} (lo hi : ColB o .i64 n) (i : Fin n.toNat)
+    (r : Fin m.toNat → α) (hb : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (m.toNat : Int)) :
+    (sliceRows lo hi i r).length = ((ColB.get hi i).toInt - (ColB.get lo i).toInt).toNat := by
+  have hm : (List.finRange m.toNat).map Fin.val = List.range m.toNat := by
+    first | exact List.map_coe_finRange m.toNat | exact List.map_val_finRange m.toNat | simp
+  have hc := List.countP_map (p := fun x : Nat => decide ((ColB.get lo i).toInt ≤ (x : Int) ∧
+    (x : Int) < (ColB.get hi i).toInt)) (f := Fin.val) (l := List.finRange m.toNat)
+  rw [hm, countP_range_Ico _ _ hb.1 hb.2.1] at hc
+  simp only [sliceRows, List.length_filterMap_eq_countP]
+  simp only [show ∀ j : Fin m.toNat, (if (ColB.get lo i).toInt ≤ (j.1 : Int) ∧ (j.1 : Int) < (ColB.get hi i).toInt then
+      some (r j) else none).isSome = decide ((ColB.get lo i).toInt ≤ (j.1 : Int) ∧ (j.1 : Int) < (ColB.get hi i).toInt)
+      from fun j => by split <;> simp_all]
+  exact hc.symm.trans (by omega)
+
+/-- **`cellsLenK` accepts ⇒ each owned cell holds `k` rows**: on a row of `P` whose bounds lie in `[0, m]`, its
+`hi - lo` word is `k`'s (`k < 2^63`), so no wrap-around. -/
+theorem cellsLenK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} {f : Vals B m} {P : Arr .u1 n}
+    {k : Nat} (h : cellsLenK lo hi P k = .ok ())
+    (hb : ∀ i, P.get i = true → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (m.toNat : Int)) (i : Fin n.toNat) (hP : P.get i = true) :
+    (sliceRows lo hi i (ValsB.row f)).length = k := by
+  unfold cellsLenK at h
+  simp only [Bind.bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
+  unfold cellsLenBad at hc
+  split at hc; · cases hc
+  rename_i hk
+  simp only [Bind.bind] at hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨H, hH, hc⟩ := hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨L, hL, hc⟩ := hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨W, hW, hc⟩ := hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨K, hK, hc⟩ := hc
+  rw [Except.bind_eq_ok'] at hc; obtain ⟨e, he, hc⟩ := hc
+  have hbi := hb i hP
+  have l := ColB.bound_zero_word hL i hbi.1
+  have r := ColB.bound_zero_word hH i (by omega)
+  -- row `i` of `c` is `e < P` and `0`, with `P`'s `1`: `e`'s is `1`
+  have hei : e.get i = true := by
+    obtain ⟨v, w, hv, hw, hcw⟩ := colArr_u1_get hc (by decide) i
+    rw [Arr.noneK_get h i] at hcw; rw [hP] at hv
+    simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hw; subst hw
+    revert hv hcw; cases e.get i <;> simp [Op.eval, Op.w] <;> (intro h; subst h; decide)
+  obtain ⟨q, hq, eq⟩ := Arr.get_u1 e i
+  obtain ⟨x, y, v, w, hx, hy, hv, hw, hdi⟩ := (colMap_chain (colArr_ok he)).2.2.2 i.1 i.2
+  obtain ⟨x', y', v', w', hx', hy', hv', hw', hdi'⟩ := (colMap_chain hW).2.2.2 i.1 i.2
+  simp only [chain, List.foldlM_nil, pure, Except.pure, Except.ok.injEq, l.1, r.1] at hx hy hw hx' hy' hw'
+  subst hx hy hw hx' hy' hw'
+  rw [hq] at hdi; rw [hei] at eq; subst eq
+  rw [hdi', Option.getD_some, colConst_raw hK, Array.getElem?_replicate, if_pos i.2, Option.getD_some] at hv
+  simp only [Op.eval, Op.w, Op.i, Except.ok.injEq] at hv hv'
+  subst hv'
+  have hs : (ColB.get hi i).toInt.toNat.toUInt64 - (ColB.get lo i).toInt.toNat.toUInt64 = k.toUInt64 := by
+    rw [if_neg (show QAtomicType.i64 ≠ .u1 by decide)] at hv
+    simp only [↓reduceIte, Option.some.injEq] at hdi
+    rcases hX : ((ColB.get hi i).toInt.toNat.toUInt64 - (ColB.get lo i).toInt.toNat.toUInt64 == k.toUInt64) with _ | _
+    · rw [hX] at hv; simp at hv; subst hv; simp at hdi
+    · exact eq_of_beq hX
+  have e1 := congrArg UInt64.toNat hs
+  have t1 : k.toUInt64.toNat = k := UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
+  have t2 : (ColB.get hi i).toInt.toNat.toUInt64.toNat = (ColB.get hi i).toInt.toNat :=
+    UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
+  have t3 : (ColB.get lo i).toInt.toNat.toUInt64.toNat = (ColB.get lo i).toInt.toNat :=
+    UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
+  simp only [UInt64.toNat_sub] at e1
+  rw [sliceRows_length lo hi i _ hbi]
+  omega
+
 /-- **`cellsNonEmptyK` accepts ⇒ each owned cell is nonempty**: on a row of `P` whose bounds lie in `[0, m]`. -/
 theorem cellsNonEmptyK_ok {o : Bool} {B : Obj} {n m : USize} {lo hi : ColB o .i64 n} {f : Vals B m} {P : Arr .u1 n}
     (h : cellsNonEmptyK lo hi P = .ok ())
@@ -1154,6 +1237,19 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
     cases hP : P.get i
     · rfl
     · simp [cellsAscK_ok h (Vals.cellsOk_wf hf) (cellsBoundsOk_row hB) i hP]
+  | _, .vec k _, _, ⟨m, lo, hi, f⟩, P, h => by
+    simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
+    have hf := ValsB.cellsOkOnK_ok f hf
+    rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
+    have hB := cellsBoundsOkK_ok hb
+    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    intro i
+    cases hP : P.get i
+    · rfl
+    · simp [cellsLenK_ok (f := f) h (cellsBoundsOk_row hB) i hP]
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h

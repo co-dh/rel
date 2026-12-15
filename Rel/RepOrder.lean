@@ -399,6 +399,18 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
+  | .vec k b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
+    obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i fs hfs
+    cases hes
+    show (Obj.vec k b).key (Obj.vecRd k b (sliceRows lo hi i (ValsB.row f))) <
+      (Obj.vec k b).key (Obj.vecRd k b (sliceRows lo hi i' (ValsB.row f)))
+    simp only [Obj.vecRd, dif_pos (ha i hPi), dif_pos (ha i' hPi'), Obj.key]
+    exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
+      (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
+      (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .nonEmpty b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes

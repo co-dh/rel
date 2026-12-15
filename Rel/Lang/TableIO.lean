@@ -115,7 +115,8 @@ def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB 
       (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧ (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) ∧
       Lang.PF.WFOn f fun _ => True
   | _, .prod _ _, _, x => ValsB.Shape x.1 ∧ ValsB.Shape x.2
-  | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩ => (∀ i,
+  | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩
+  | _, .vec _ _, _, ⟨m, lo, hi, f⟩ => (∀ i,
       0 ≤ (ColB.cellBound lo i).toInt ∧ (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧
       (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) ∧
       ValsB.WFOn f fun _ => True
@@ -186,6 +187,16 @@ theorem checkNonEmpty_ok {dir p : String} {b : Obj} {o : Bool} {n m : USize} {ow
       (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) (i : Fin n.toNat) (hi' : P i) :
     sliceRows lo hi i (ValsB.row e) ≠ [] :=
   cellsNonEmptyK_ok (failAt_ok h) (ownBounds hl hh hP hb) i ((hP i).1 hi')
+
+/-- `checkLen` that returned found every cell `own` owns of `k` rows. -/
+theorem checkLen_ok {dir p : String} {k : Nat} {b : Obj} {o : Bool} {n m : USize} {own : Arr .u1 n}
+    {lo hi : ColB o .i64 n} {e : ValsB false b m} {u : PUnit} {s s' : Void IO.RealWorld}
+    (h : checkLen dir p k own lo hi s = .ok u s') {P : Fin n.toNat → Prop} (hl : ColB.OwnedOn lo P)
+    (hh : ColB.OwnedOn hi P) (hP : ∀ i, P i ↔ own.get i = true)
+    (hb : ∀ i, 0 ≤ (ColB.cellBound lo i).toInt ∧ (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧
+      (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) (i : Fin n.toNat) (hi' : P i) :
+    (sliceRows lo hi i (ValsB.row e)).length = k :=
+  cellsLenK_ok (failAt_ok h) (ownBounds hl hh hP hb) i ((hP i).1 hi')
 
 /-- `sumFill` that returned gives `sumWFOf` over the rows `own` owns, where each summand's filler (`fx`, `fy`) gives
 its clause (`wx`, `wy`) of a summand `Shape`d by `sx`, `sy`. -/
@@ -280,6 +291,12 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
       fun i hp => checkSet_ok h hS.2 hl hh hP hS.1 i hp⟩
+  | _, .vec k b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
+    rw [fillBad] at h
+    obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
+      fun i hp => checkLen_ok h hl hh hP hS.1 i hp⟩
   | _, .nonEmpty b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
@@ -420,6 +437,23 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkSet_ok h5 h2'
+        (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial⟩⟩
+    · simp only [↓reduceIte] at h
+      have := io_pure_ok h; subst this
+      exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
+  | o, .vec k b, dir, p, s, s', r, h => by
+    rw [readValsB] at h
+    obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
+    obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
+    have hb := checkCells_ok h3
+    have h2' := (readValsB_wf false b h2).2 rfl
+    cases o
+    · simp only [Bool.false_eq_true, ↓reduceIte] at h
+      obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
+      obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
+      have := io_pure_ok h; subst this
+      exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkLen_ok h5
         (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial⟩⟩
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this

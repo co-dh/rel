@@ -56,7 +56,7 @@ def Vals.lift (what : String) : {A : Obj} → {n : USize} → Vals A n → Excep
   | .prod _ _, _, x => do pure (← Vals.lift what x.1, ← Vals.lift what x.2)
   | .arr _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, f⟩
   | .set _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, f⟩
-  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, f⟩
+  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ | .vec _ _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
   | .fix _, _, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Opt.ofArr lo what, ← Opt.ofArr hi what, d, f⟩
@@ -82,7 +82,7 @@ rows (its summands `Vals.lift`ed). -/
 def Vals.none : (A : Obj) → Except String (Vals A 0)
   | .atom t => Arr.zeros t 0
   | .prod a b => do pure (← Vals.none a, ← Vals.none b)
-  | .arr b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
+  | .arr b | .vec _ b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
   | .set b => do pure ⟨0, ← Arr.zeros .i64 0, ← Arr.zeros .i64 0, ← Vals.none b⟩
   | .nonEmpty b => do
     let f ← Vals.defaultRow b
@@ -112,7 +112,7 @@ tag `0` over two such summands. -/
 def Vals.zeros : (A : Obj) → (n : USize) → Except String (ValsB true A n)
   | .atom t, n => Opt.fill t n
   | .prod a b, n => do pure (← Vals.zeros a n, ← Vals.zeros b n)
-  | .arr b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
+  | .arr b, n | .vec _ b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
   | .set b, n => do pure ⟨0, ← Opt.fill .i64 n, ← Opt.fill .i64 n, ← Vals.none b⟩
   | .nonEmpty b, n => do
     let f ← Vals.defaultRow b
@@ -139,6 +139,10 @@ def Vals.defaultRow : (A : Obj) → Except String (Vals A 1)
   | .prod a b => do pure (← Vals.defaultRow a, ← Vals.defaultRow b)
   | .arr b => do pure ⟨0, ← Arr.zeros .i64 1, ← Arr.zeros .i64 1, ← Vals.none b⟩
   | .set b => do pure ⟨0, ← Arr.zeros .i64 1, ← Arr.zeros .i64 1, ← Vals.none b⟩
+  | .vec k b => do
+    if 2 ^ 63 ≤ k then throw s!"default row: a tuple of {k} elements past 2^63"
+    pure ⟨k.toUSize, ← Arr.zeros .i64 1, Arr.ofFn .i64 1 (fun _ => k.toUInt64),
+      ← ValsB.gather k.toUSize (← colConst k.toUSize 0) (← Vals.defaultRow b)⟩
   | .nonEmpty b => do pure ⟨1, ← Arr.zeros .i64 1, Arr.ofFn .i64 1 (fun _ => 1), ← Vals.defaultRow b⟩
   | .sum a b => match h : Obj.band a b with
     | some t => do pure (ValsB.ofOpt h (← Opt.nuls t 1))
@@ -188,7 +192,7 @@ def Vals.unlift (what : String) : {A : Obj} → {n : USize} → ValsB true A n �
   | .prod _ _, _, x => do pure (← Vals.unlift what x.1, ← Vals.unlift what x.2)
   | .arr _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, f⟩
   | .set _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, f⟩
-  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, f⟩
+  | .nonEmpty _, _, ⟨m, lo, hi, f⟩ | .vec _ _, _, ⟨m, lo, hi, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, f⟩
   | .sum _ _, _, x => pure x
   | .one, _, _ => pure ()
   | .fix _, _, ⟨m, lo, hi, d, f⟩ => do pure ⟨m, ← Opt.toArr lo what, ← Opt.toArr hi what, d, f⟩
