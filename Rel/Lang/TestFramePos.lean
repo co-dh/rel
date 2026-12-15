@@ -1,38 +1,58 @@
-import Rel.Lang.TestFrameCols
+import Rel.Programs.FrameCalc
 
-/-! The position rows of `Rel.Programs.frame` (plan M1) on the fixture of `TestFrameCols`, against rows worked by
-    hand. -/
+rel_module
+
+/-! The position rows of `Rel.Programs.FrameCalc` on the fixture of `TestFrameCols`, against rows worked by hand:
+    `v > 2` holds at 0 1 2 4 7; the last 3 rows are 5 6 7; a running sum of `v` per key B 5 10 11, A 3 10 13, C 1 3; an
+    empty frame's first value is the null, read as 40. -/
+
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
 
 namespace Rel.Lang.TestFramePos
 
-open Rel.Programs.prelude Rel.Programs.frame Rel.Lang.TestFrameCols.frameData in
-rel_program framePos where
-    test Take({(∗,3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5))}
-    test Drop({(∗,3)}, x) = {(0,(C,1)),(1,(A,7)),(2,(C,2)),(3,(B,1)),(4,(A,3))}
-    test range({(∗,2)}, {(∗,5)}, x) = {(0,(B,5)),(1,(C,1)),(2,(A,7))}
-    -- `v > 2` holds at positions 0 1 2 4 7: `asc` numbers them, `filterBy` reads the rows
-    pz : I ⟶ I ≜ asc(dom(x π₂ big))
-    test pz = {(0,0),(1,1),(2,2),(3,4),(4,7)}
-    test filterBy(dom(π₂ big), x) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(A,7)),(4,(A,3))}
-    -- the last 3 rows are 5 6 7; asking for more rows than there are keeps all (Take) or none (Drop)
-    test Take({(∗,-3)}, x) = {(0,(C,2)),(1,(B,1)),(2,(A,3))}
-    test Take({(∗,-10)}, x) = x
-    test Drop({(∗,-3)}, x) = {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7))}
-    test Drop({(∗,-10)}, x) = 𝟘
-    -- sum of `v` over positions i−2…i: 5, 5+3, 5+3+5, 3+5+1, 5+1+7, 1+7+2, 7+2+1, 2+1+3
-    test rolling({(∗,3)}, L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,9),(4,13),(5,10),(6,10),(7,6)}
-    -- running sum and running max of `v = 5 3 5 1 7 2 1 3`
-    test cumAgg(L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
-    test cumAgg(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
-    -- the running sum as above, in `v`'s object `N` apart from the positions `I`; per key: B at 0 2 6 is 5 10 11,
-    -- A at 1 4 7 is 3 10 13, C at 3 5 is 1 3
-    test cumSum(x π₂) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
-    test sumsBy(x π₁, x π₂) = {(0,5),(1,3),(2,10),(3,1),(4,10),(5,3),(6,11),(7,13)}
-    -- first and last `v`; an empty frame gives the null, read here as 40
-    test firstOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,5)}
-    test lastOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,3)}
-    test firstOrNothing(Take({(∗,0)}, x π₂)) [{(∗,40)}, 𝟙] = {(∗,40)}
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 2
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
 
+/-- `k = B A B C A C B A`, `v = 5 3 5 1 7 2 1 3`. -/
+def x : Obj.long ⟶ K × Obj.long :=
+  {(0, (K.B, 5)), (1, (K.A, 3)), (2, (K.B, 5)), (3, (K.C, 1)), (4, (K.A, 7)), (5, (K.C, 2)), (6, (K.B, 1)), (7, (K.A, 3))}
+/-- `v > 2`: `max(v, 3) = v` -/
+def big : Obj.long ⟶ Obj.long := Row.dom (pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 3)} : Obj.one ⟶ Obj.long)) ≫ Row.max ⊓ 𝟙)
+def t3 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
+def d3 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
+def pz : Obj.long ⟶ Obj.long := asc (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (x ≫ π₂ ≫ big))
+def fb : Obj.long ⟶ K × Obj.long := filterBy (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (π₂ ≫ big)) x
+def tm3 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), -3)} : Obj.one ⟶ Obj.long) x
+def tm10 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), -10)} : Obj.one ⟶ Obj.long) x
+def dm3 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({((), -3)} : Obj.one ⟶ Obj.long) x
+def dm10 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({((), -10)} : Obj.one ⟶ Obj.long) x
+def ro : Obj.long ⟶ Obj.long := rolling (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) (L (x ≫ π₂) ≫ Rel.Prelude.sum) x
+def ca : Obj.long ⟶ Obj.long := cumAgg (𝟙 : Obj.long ⟶ Obj.long) (L (x ≫ π₂) ≫ Rel.Prelude.sum) x
+def cs : Obj.long ⟶ Obj.long := cumSum (x ≫ π₂)
+def sbk : Obj.long ⟶ Obj.long := sumsBy (x ≫ π₁) (x ≫ π₂)
+def fn : Obj.one ⟶ Obj.long := firstOrNothing (x ≫ π₂) ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def ln : Obj.one ⟶ Obj.long := lastOrNothing (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₂) ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def fe : Obj.one ⟶ Obj.long := firstOrNothing (Take (𝟙 : Obj.long ⟶ Obj.long) ({((), 0)} : Obj.one ⟶ Obj.long) (x ≫ π₂)) ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
 
+#rel_compile prog
+
+#guard (prog.t3.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5)]
+#guard (prog.d3.map Tab.toList).toOption == some [(0, K.C, 1), (1, K.A, 7), (2, K.C, 2), (3, K.B, 1), (4, K.A, 3)]
+#guard (prog.pz.map Tab.toList).toOption == some [(0, 0), (1, 1), (2, 2), (3, 4), (4, 7)]
+#guard (prog.fb.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5), (3, K.A, 7), (4, K.A, 3)]
+#guard (prog.tm3.map Tab.toList).toOption == some [(0, K.C, 2), (1, K.B, 1), (2, K.A, 3)]
+#guard (prog.tm10.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5), (3, K.C, 1), (4, K.A, 7), (5, K.C, 2), (6, K.B, 1), (7, K.A, 3)]
+#guard (prog.dm3.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5), (3, K.C, 1), (4, K.A, 7)]
+#guard (prog.dm10.map Tab.toList).toOption == some []
+#guard (prog.ro.map Tab.toList).toOption == some [(0, 5), (1, 8), (2, 13), (3, 9), (4, 13), (5, 10), (6, 10), (7, 6)]
+#guard (prog.ca.map Tab.toList).toOption == some [(0, 5), (1, 8), (2, 13), (3, 14), (4, 21), (5, 23), (6, 24), (7, 27)]
+#guard (prog.cs.map Tab.toList).toOption == some [(0, 5), (1, 8), (2, 13), (3, 14), (4, 21), (5, 23), (6, 24), (7, 27)]
+#guard (prog.sbk.map Tab.toList).toOption == some [(0, 5), (1, 3), (2, 10), (3, 1), (4, 10), (5, 3), (6, 11), (7, 13)]
+#guard (prog.fn.map Tab.toList).toOption == some [((), 5)]
+#guard (prog.ln.map Tab.toList).toOption == some [((), 3)]
+#guard (prog.fe.map Tab.toList).toOption == some [((), 40)]
 
 end Rel.Lang.TestFramePos

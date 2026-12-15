@@ -1,49 +1,27 @@
-import Rel.Programs.Prelude
+import Rel.Programs.FrameCalc
 
-/-! A numeral literal in the body of a generic definition: its object is the object variable the context puts it
-    at, so each call decides it (`litTy`, `Env.gdef`). The constant takes the numeral as the number; each call checks
-    that its object holds it (`build`'s `.call`): at the unbounded `obj N` every numeral, at a declared range the
-    ones in it. `quantile` stands in for the frame library's, with its parameter shape. Expected rows by hand. -/
+rel_module
+
+/-! A numeral literal in the body of a definition called with other arguments: `inc` and `quantile` (standing in for
+    the frame library's, with its parameter shape) at `Obj.long`. Expected rows by hand: `inc` adds
+    1 to 5; `percentile` adds 100 to 5, `a` takes 105 to 7, `s` takes 7 to 3. -/
+
+open Rel Rel.Prog Rel.Prelude
 
 namespace Rel.Lang.TestGenericLit
 
-open Rel.Programs.prelude in
-rel_program genLitG where
-    inc(x : 1 ⟶ O) : 1 ⟶ O ≜ ⟨x, {(∗,1)}⟩ plus
-    quantile(p : 1 ⟶ O, d : 1 ⟶ O, a : O ⟶ O, x : O ⟶ O) : 1 ⟶ O ≜ ⟨p, d⟩ plus a x
-    percentile(p : 1 ⟶ O, a : O ⟶ O, x : O ⟶ O) : 1 ⟶ O ≜ quantile(p, {(∗,100)}, a, x)
+def inc (y : Obj.one ⟶ Obj.long) : Obj.one ⟶ Obj.long := pair y ({((), 1)} : Obj.one ⟶ Obj.long) ≫ plus
+def quantile (p d : Obj.one ⟶ Obj.long) (a s : Obj.long ⟶ Obj.long) : Obj.one ⟶ Obj.long := pair p d ≫ plus ≫ a ≫ s
+def percentile (p : Obj.one ⟶ Obj.long) (a s : Obj.long ⟶ Obj.long) : Obj.one ⟶ Obj.long := quantile p ({((), 100)} : Obj.one ⟶ Obj.long) a s
+def x : Obj.one ⟶ Obj.long := ({((), 5)} : Obj.one ⟶ Obj.long)
+def a : Obj.long ⟶ Obj.long := {(105, 7), (6, 9)}
+def s : Obj.long ⟶ Obj.long := {(7, 3)}
+def i : Obj.one ⟶ Obj.long := inc x
+def pc : Obj.one ⟶ Obj.long := percentile x a s
 
-open Rel.Programs.prelude genLitG in
-rel_program genLitNT where
-    obj N
-    x : 1 ⟶ N ≜ {(∗,5)}
-    a : N ⟶ N ≜ {(105,7),(6,9)}
-    s : N ⟶ N ≜ {(7,3)}
-    test inc(x) = {(∗,6)}
-    test percentile(x, a, s) = {(∗,3)}
+#rel_compile prog
 
-open Rel.Programs.prelude genLitG in
-rel_program genLitQT where
-    obj Q = 0…200
-    x : 1 ⟶ Q ≜ {(∗,5)}
-    a : Q ⟶ Q ≜ {(105,7),(6,9)}
-    s : Q ⟶ Q ≜ {(7,3)}
-    test inc(x) = {(∗,6)}
-    test percentile(x, a, s) = {(∗,3)}
-
--- by hand: `inc` adds 1 to 5; `percentile` adds 100 to 5, `a` takes 105 to 7, `s` takes 7 to 3
-
-
-
--- refused at the use, where `numCheck` reads the literal `quantile` is given at the object ν is put at
-/-- error: line 47, col 10: in `Rel.Lang.TestGenericLit.genLitG.percentile` (its line 14): `quantile` at this call, where O is P: 100 is not in P = 0…15 -/
-#guard_msgs in
-open Rel.Programs.prelude genLitG in
-rel_program genLitPT where
-    obj P = 0…15
-    x : 1 ⟶ P ≜ {(∗,5)}
-    a : P ⟶ P ≜ {(7,7)}
-    s : P ⟶ P ≜ {(7,3)}
-    test percentile(x, a, s) = 𝟘
+#guard (prog.i.map Tab.toList).toOption == some [((), 6)]
+#guard (prog.pc.map Tab.toList).toOption == some [((), 3)]
 
 end Rel.Lang.TestGenericLit

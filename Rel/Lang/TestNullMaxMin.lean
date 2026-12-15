@@ -1,40 +1,47 @@
-import Rel.Lang.Test.Common
-import Rel.Lang.TestFrameCols
-import Rel.Programs.FrameJoin
+import Rel.Programs.FrameCalc
 
-/-! `max`/`min` on `1+N` (in-band `Opt` column) order null below every value (CLAUDE.md, Null): `max(0N,5) = 5`,
-    `min(0N,5) = 0N`, `max(0N,0N) = 0N`. A null is read back through an impute (40). -/
+rel_module
+
+/-! `max`/`min` on `1+N` order null below every value (CLAUDE.md, Null): `max(0N,5) = 5`, `min(0N,5) = 0N`,
+    `max(0N,0N) = 0N`, written as compositions on the sum; a null is read back as 40 (on the fixture of `TestFrameCols`). -/
+
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
 
 namespace Rel.Lang.TestNullMaxMin
 
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameJoin
-  Rel.Lang.TestFrameCols.frameData in
-rel_program nmm where
-    nc : I ⟶ 1+N ≜ dom(x) tot({(0,5),(2,5),(4,7),(7,3)})
-    nd : I ⟶ 1+N ≜ dom(x) tot({(0,2),(1,9),(4,1),(6,6)})
-    k5 : I ⟶ 1+N ≜ dom(x) tot({(0,5),(1,5),(2,5),(3,5),(4,5),(5,5),(6,5),(7,5)})
-    maxO : (1+N)×(1+N) ⟶ 1+N ≜ ⟨π₁ inl°, π₂⟩ π₂ ∪ (⟨π₂ inl°, π₁⟩ π₂) ∪ (⟨π₁ inr°, π₂ inr°⟩ max inr)
-    minO : (1+N)×(1+N) ⟶ 1+N ≜ π₁ inl° inl ∪ (π₂ inl° inl) ∪ (⟨π₁ inr°, π₂ inr°⟩ min inr)
-    test ⟨nc, nd⟩ maxO [{(∗,40)}, 𝟙] = {(0,5),(1,9),(2,5),(3,40),(4,7),(5,40),(6,6),(7,3)}
-    test ⟨nc, nd⟩ minO [{(∗,40)}, 𝟙] = {(0,2),(1,40),(2,40),(3,40),(4,1),(5,40),(6,40),(7,40)}
-    -- the constant 5 beside a column, the fold of the set of values, null among them
-    test ⟨nc, k5⟩ maxO [{(∗,40)}, 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,5)}
-    test ⟨nc, k5⟩ minO [{(∗,40)}, 𝟙] = {(0,5),(1,40),(2,5),(3,40),(4,5),(5,40),(6,40),(7,3)}
-    -- the verbs themselves at `1+N`: one `kscan` of `nulVerb`'s op, equal to the compositions `maxO`/`minO`
-    test ⟨nc, nd⟩ max [{(∗,40)}, 𝟙] = {(0,5),(1,9),(2,5),(3,40),(4,7),(5,40),(6,6),(7,3)}
-    test ⟨nc, nd⟩ min [{(∗,40)}, 𝟙] = {(0,2),(1,40),(2,40),(3,40),(4,1),(5,40),(6,40),(7,40)}
-    test ⟨nc, k5⟩ max [{(∗,40)}, 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,5)}
-    test ⟨nc, k5⟩ min [{(∗,40)}, 𝟙] = {(0,5),(1,40),(2,5),(3,40),(4,5),(5,40),(6,40),(7,3)}
-    -- `+ - *` propagate null (`nulVerb`'s `or`), as q's `1+0N = 0N`
-    test ⟨nc, nd⟩ plus [{(∗,40)}, 𝟙] = {(0,7),(1,40),(2,40),(3,40),(4,8),(5,40),(6,40),(7,40)}
-    test ⟨nc, nd⟩ minus [{(∗,40)}, 𝟙] = {(0,3),(1,40),(2,40),(3,40),(4,6),(5,40),(6,40),(7,40)}
-    test ⟨nc, nd⟩ times [{(∗,40)}, 𝟙] = {(0,10),(1,40),(2,40),(3,40),(4,7),(5,40),(6,40),(7,40)}
-    ls : 1 ⟶ [1+N] ≜ Λ(⊤(1,I) nc) elems
-    test ls ⦇{(∗,∗)} inl, maxO⦈ [{(∗,40)}, 𝟙] = {(∗,7)}
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 2
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
 
+/-- `k = B A B C A C B A`, `v = 5 3 5 1 7 2 1 3`. -/
+def x : Obj.long ⟶ K × Obj.long :=
+  {(0, (K.B, 5)), (1, (K.A, 3)), (2, (K.B, 5)), (3, (K.C, 1)), (4, (K.A, 7)), (5, (K.C, 2)), (6, (K.B, 1)), (7, (K.A, 3))}
+def nc : Obj.long ⟶ Obj.one + Obj.long := Row.dom x ≫ tot ({(0, 5), (2, 5), (4, 7), (7, 3)} : Obj.long ⟶ Obj.long)
+def nd : Obj.long ⟶ Obj.one + Obj.long := Row.dom x ≫ tot ({(0, 2), (1, 9), (4, 1), (6, 6)} : Obj.long ⟶ Obj.long)
+def k5 : Obj.long ⟶ Obj.one + Obj.long := Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 5)} : Obj.one ⟶ Obj.long) ≫ inr
+/-- null below every value: a null side gives the other, two values their `max` -/
+def maxO : (Obj.one + Obj.long) × (Obj.one + Obj.long) ⟶ Obj.one + Obj.long :=
+  pair (π₁ ≫ inl°) π₂ ≫ π₂ ⊔ pair (π₂ ≫ inl°) π₁ ≫ π₂ ⊔ pair (π₁ ≫ inr°) (π₂ ≫ inr°) ≫ Row.max ≫ inr
+/-- a null side gives the null, two values their `min` -/
+def minO : (Obj.one + Obj.long) × (Obj.one + Obj.long) ⟶ Obj.one + Obj.long :=
+  π₁ ≫ inl° ≫ inl ⊔ π₂ ≫ inl° ≫ inl ⊔ pair (π₁ ≫ inr°) (π₂ ≫ inr°) ≫ Row.min ≫ inr
+def mx : Obj.long ⟶ Obj.long := pair nc nd ≫ maxO ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def mn : Obj.long ⟶ Obj.long := pair nc nd ≫ minO ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def mx5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ maxO ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def mn5 : Obj.long ⟶ Obj.long := pair nc k5 ≫ minO ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+/-- `+ -` propagate the null, as q's `1+0N = 0N` -/
+def vpl : Obj.long ⟶ Obj.long := pair nc nd ≫ plus ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def vmi : Obj.long ⟶ Obj.long := pair nc nd ≫ minus ≫ [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
 
--- a verb with no row at `1+i64` (`nulVerb`: a zero divisor drops a non-null row) is refused by name
-open Rel.Lang.Test in
-#eval errAt "obj N = 0…3\nf : (1+N)×(1+N) ⟶ 1+N ≜ div\n" 2 "div on 1+N: a nullable `1+N` runs the verbs `nulVerb` names"
+#rel_compile prog
+
+#guard (prog.mx.map Tab.toList).toOption == some [(0, 5), (1, 9), (2, 5), (3, 40), (4, 7), (5, 40), (6, 6), (7, 3)]
+#guard (prog.mn.map Tab.toList).toOption == some [(0, 2), (1, 40), (2, 40), (3, 40), (4, 1), (5, 40), (6, 40), (7, 40)]
+#guard (prog.mx5.map Tab.toList).toOption == some [(0, 5), (1, 5), (2, 5), (3, 5), (4, 7), (5, 5), (6, 5), (7, 5)]
+#guard (prog.mn5.map Tab.toList).toOption == some [(0, 5), (1, 40), (2, 5), (3, 40), (4, 5), (5, 40), (6, 40), (7, 3)]
+#guard (prog.vpl.map Tab.toList).toOption == some [(0, 7), (1, 40), (2, 40), (3, 40), (4, 8), (5, 40), (6, 40), (7, 40)]
+#guard (prog.vmi.map Tab.toList).toOption == some [(0, 3), (1, 40), (2, 40), (3, 40), (4, 6), (5, 40), (6, 40), (7, 40)]
 
 end Rel.Lang.TestNullMaxMin

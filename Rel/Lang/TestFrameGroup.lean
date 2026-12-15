@@ -1,56 +1,61 @@
-import Rel.Lang.TestFrameCols
-import Rel.Programs.FrameGroup
+import Rel.Programs.FrameGroupCalc
 
-/-! The sort and group rows of `Rel.Programs.frameGroup` (plan M1) on the fixture of `TestFrameCols`, against rows
-    worked by hand. -/
+rel_module
+
+/-! The sort and group rows of `Rel.Programs.FrameGroupCalc` beyond `FrameGroupCalcTest`, on the fixture of
+    `TestFrameCols` (keys `A B C` coded `0 1 2`), against rows worked by hand: by key A at 1 4 7, B at 0 2 6, C at 3 5;
+    descending C B A, ties in position order; by `v` then key (B,1)6 (C,1)3 (C,2)5 (A,3)1 (A,3)7 (B,5)0 (B,5)2 (A,7)4. -/
+
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 
 namespace Rel.Lang.TestFrameGroup
 
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Lang.TestFrameCols.frameData in
-rel_program frameGroupT where
-    -- by key: A at 1 4 7, B at 0 2 6, C at 3 5; descending C B A, ties in position order
-    test iasc(x π₁) = {(0,1),(1,4),(2,7),(3,0),(4,2),(5,6),(6,3),(7,5)}
-    test idesc(x π₁) = {(0,3),(1,5),(2,0),(3,2),(4,6),(5,1),(6,4),(7,7)}
-    test sortBy(π₁, x) = {(0,(A,3)),(1,(A,7)),(2,(A,3)),(3,(B,5)),(4,(B,5)),(5,(B,1)),(6,(C,1)),(7,(C,2))}
-    test topBy({(∗,2)}, π₁, x) = {(0,(A,3)),(1,(A,7))}
-    test sortByDesc(π₁, x) = {(0,(C,1)),(1,(C,2)),(2,(B,5)),(3,(B,5)),(4,(B,1)),(5,(A,3)),(6,(A,7)),(7,(A,3))}
-    -- `v` descending, ties by position: 7 at 4, 5 at 0 and 2
-    test topK({(∗,3)}, π₂, x) = {(0,(A,7)),(1,(B,5)),(2,(B,5))}
-    -- groups numbered by first occurrence: B 0, A 1, C 2
-    test firstOcc(x π₁) = {(0,0),(1,1),(2,3)}
-    test group(x π₁)° = {(0,0),(1,1),(2,0),(3,2),(4,1),(5,2),(6,0),(7,1)}
-    test lastOcc(x π₁) = {(0,6),(1,7),(2,5)}
-    -- rows 2 and 7 repeat rows 0 and 1
-    test firstOcc(x) = {(0,0),(1,1),(2,3),(3,4),(4,5),(5,6)}
-    test distinct(x) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1))}
-    -- sum, max, min, count per group: B 5 5 1, A 3 7 3, C 1 2
-    test aggregate(π₁, L(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
-    test aggregate(π₁, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
-    test aggregate(π₁, L(x π₂) Λ(∋) elems at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
-    -- several aggregates in one call: sum, count, max per group
-    ag3 : I ⟶ K×(N×(I×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0)⟩⟩, x)
-    test ag3 = {(0,(B,(11,(3,5)))),(1,(A,(13,(3,7)))),(2,(C,(3,(2,2))))}
-    -- a pair of columns as the key: (B,5) at 0 2, (A,3) at 1 7, the others once
-    vc2 : I ⟶ (K×N)×I ≜ aggregate(⟨π₁, π₂⟩, length, x)
-    test vc2 = {(0,((B,5),2)),(1,((A,3),2)),(2,((C,1),1)),(3,((A,7),1)),(4,((C,2),1)),
-      (5,((B,1),1))}
-    -- by `v`, then key: (B,1)6 (C,1)3 (C,2)5 (A,3)1 (A,3)7 (B,5)0 (B,5)2 (A,7)4; descending, ties in position order
-    test iasc(x ⟨π₂, π₁⟩) = {(0,6),(1,3),(2,5),(3,1),(4,7),(5,0),(6,2),(7,4)}
-    test sortByDesc(⟨π₂, π₁⟩, x) = {(0,(A,7)),(1,(B,5)),(2,(B,5)),(3,(A,3)),(4,(A,3)),(5,(C,2)),(6,(C,1)),(7,(B,1))}
-    vc : I ⟶ K×I ≜ valueCounts(π₁, x)
-    test vc = {(0,(B,3)),(1,(A,3)),(2,(C,2))}
-    test collect(π₁, π₂, x) = {(0,(B,5 5 1)),(1,(A,3 7 3)),(2,(C,1 2))}
-    -- first and last `v` per group, in position order
-    test aggregate(π₁, L(x π₂) at(0), x) = {(0,(B,5)),(1,(A,3)),(2,(C,1))}
-    test aggregate(π₁, L(x π₂) take({(∗,-1)}) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,2))}
-    -- keys A B C; values 5 3 1 7 2; rows: 8 less the repeats 2 and 7
-    test countDistinct(x π₁) = {(∗,3)}
-    test countDistinct(x π₂) = {(∗,5)}
-    test countDistinct(x) = {(∗,6)}
-    -- B and A both occur 3 times, B first; 5, 3 and 1 occur twice, 5 first
-    test mode(π₁, x) = {(∗,B)}
-    test mode(π₂, x) = {(∗,5)}
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 2
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
 
+/-- `k = B A B C A C B A`, `v = 5 3 5 1 7 2 1 3`. -/
+def x : Obj.long ⟶ K × Obj.long :=
+  {(0, (K.B, 5)), (1, (K.A, 3)), (2, (K.B, 5)), (3, (K.C, 1)), (4, (K.A, 7)), (5, (K.C, 2)), (6, (K.B, 1)), (7, (K.A, 3))}
+def ia : Obj.long ⟶ Obj.long := iasc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
+def ids : Obj.long ⟶ Obj.long := idesc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
+def sb : Obj.long ⟶ K × Obj.long := sortBy (𝟙 : Obj.long ⟶ Obj.long) π₁ x
+def tb : Obj.long ⟶ K × Obj.long := topBy (𝟙 : Obj.long ⟶ Obj.long) ({((), 2)} : Obj.one ⟶ Obj.long) π₁ x
+def sd : Obj.long ⟶ K × Obj.long := sortByDesc (𝟙 : Obj.long ⟶ Obj.long) π₁ x
+def tk : Obj.long ⟶ K × Obj.long := topK (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) π₂ x
+def lo : Obj.long ⟶ Obj.long := lastOcc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
+def fa : Obj.long ⟶ K × Obj.long := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ «at» 0) x
+def vc2 : Obj.long ⟶ (K × Obj.long) × Obj.long := aggregate (𝟙 : Obj.long ⟶ Obj.long) (pair π₁ π₂) (length (𝟙 : Obj.long ⟶ Obj.long)) x
+def ia2 : Obj.long ⟶ Obj.long := iasc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ pair π₂ π₁)
+def sd2 : Obj.long ⟶ K × Obj.long := sortByDesc (𝟙 : Obj.long ⟶ Obj.long) (pair π₂ π₁) x
+def co : Obj.long ⟶ K × Obj.long.L := collect (𝟙 : Obj.long ⟶ Obj.long) π₁ π₂ x
+def cdk : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
+def cdv : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₂)
+/-- rows 2 and 7 repeat rows 0 and 1 -/
+def fox : Obj.long ⟶ Obj.long := firstOcc (𝟙 : Obj.long ⟶ Obj.long) x
+def mk : Obj.one ⟶ K := mode (𝟙 : Obj.long ⟶ Obj.long) π₁ x
+def mv : Obj.one ⟶ Obj.long := mode (𝟙 : Obj.long ⟶ Obj.long) π₂ x
 
+#rel_compile prog
+
+#guard (prog.ia.map Tab.toList).toOption == some [(0, 1), (1, 4), (2, 7), (3, 0), (4, 2), (5, 6), (6, 3), (7, 5)]
+#guard (prog.ids.map Tab.toList).toOption == some [(0, 3), (1, 5), (2, 0), (3, 2), (4, 6), (5, 1), (6, 4), (7, 7)]
+#guard (prog.sb.map Tab.toList).toOption == some [(0, K.A, 3), (1, K.A, 7), (2, K.A, 3), (3, K.B, 5), (4, K.B, 5), (5, K.B, 1), (6, K.C, 1), (7, K.C, 2)]
+#guard (prog.tb.map Tab.toList).toOption == some [(0, K.A, 3), (1, K.A, 7)]
+#guard (prog.sd.map Tab.toList).toOption == some [(0, K.C, 1), (1, K.C, 2), (2, K.B, 5), (3, K.B, 5), (4, K.B, 1), (5, K.A, 3), (6, K.A, 7), (7, K.A, 3)]
+#guard (prog.tk.map Tab.toList).toOption == some [(0, K.A, 7), (1, K.B, 5), (2, K.B, 5)]
+#guard (prog.lo.map Tab.toList).toOption == some [(0, 6), (1, 7), (2, 5)]
+#guard (prog.fa.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.C, 1)]
+#guard (prog.vc2.map Tab.toList).toOption == some [(0, (K.B, 5), 2), (1, (K.A, 3), 2), (2, (K.C, 1), 1), (3, (K.A, 7), 1), (4, (K.C, 2), 1), (5, (K.B, 1), 1)]
+#guard (prog.ia2.map Tab.toList).toOption == some [(0, 6), (1, 3), (2, 5), (3, 1), (4, 7), (5, 0), (6, 2), (7, 4)]
+#guard (prog.sd2.map Tab.toList).toOption == some [(0, K.A, 7), (1, K.B, 5), (2, K.B, 5), (3, K.A, 3), (4, K.A, 3), (5, K.C, 2), (6, K.C, 1), (7, K.B, 1)]
+#guard (prog.co.map Tab.toList).toOption == some [(0, K.B, [5, 5, 1]), (1, K.A, [3, 7, 3]), (2, K.C, [1, 2])]
+#guard (prog.cdk.map Tab.toList).toOption == some [((), 3)]
+#guard (prog.cdv.map Tab.toList).toOption == some [((), 5)]
+#guard (prog.fox.map Tab.toList).toOption == some [(0, 0), (1, 1), (2, 3), (3, 4), (4, 5), (5, 6)]
+#guard (prog.mk.map Tab.toList).toOption == some [((), K.B)]
+#guard (prog.mv.map Tab.toList).toOption == some [((), 5)]
 
 end Rel.Lang.TestFrameGroup
