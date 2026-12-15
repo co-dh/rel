@@ -7,7 +7,7 @@ import Rel.Lang.Laws.FoldUP
     (`T°T ≤ 𝟙`) and `Tm.corefl_tab` (`T ≤ 𝟙`) read a literal of any number of rows, its rows decided by the kernel. -/
 
 namespace Rel.Lang
-open Tab Rel.Rep
+open Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
@@ -154,13 +154,13 @@ theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te 
           (listSnoc B).fold (foldH Te TS) := by rw [mapDen_eq_fold, foldDen_eq_fold]
     -- (2.14): F(𝟙,T) is natural in the recursive position, by interchange in × and +
     _ = (listSnoc A).fold (Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 V.El) T) ≫ foldH Te TS) :=
-        (listSnoc A).fold_comp_fold_nat (listSnoc B) (fun X => Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 X) T))
-          (fun {X Y} S => by
+        (listSnoc A).fold_comp_fold_nat (listSnoc B) ⟨fun X => Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 X) T),
+          fun {X Y} S => by
             show Sum.LiftRel (𝟙 Unit) (rprodMap S (𝟙 A.El)) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 Y) T) =
               Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 X) T) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap S (𝟙 B.El))
             rw [Core.BiRelator.sum.map_comp, Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp,
               Core.BiRelator.prod.map_comp]
-            simp only [Relation.comp_eq, Relation.eq_comp])
+            simp only [Relation.comp_eq, Relation.eq_comp]⟩
           (foldH Te TS)
     -- [a, b] after 𝟙 + (𝟙 × T) is [a, (𝟙 × T) b]
     _ = (listSnoc A).fold (foldH Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS)) := by
