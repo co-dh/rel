@@ -169,14 +169,15 @@ theorem ownBounds {o : Bool} {n m : USize} {lo hi : ColB o .i64 n} {own : Arr .u
       (ColB.get hi i).toInt ≤ (m.toNat : Int) := by
   rw [ColB.get_cellBound hl ((hP i).2 hi'), ColB.get_cellBound hh ((hP i).2 hi')]; exact hb i
 
-/-- `checkSet` that returned found every cell `own` owns ascending. -/
-theorem checkSet_ok {dir p : String} {b : Obj} {o : Bool} {n m : USize} {own : Arr .u1 n} {lo hi : ColB o .i64 n}
-    {e : ValsB false b m} {u : PUnit} {s s' : Void IO.RealWorld} (h : checkSet dir p b own lo hi e s = .ok u s')
+/-- `checkAsc` that returned found every cell `own` owns ascending, strictly when `strict`. -/
+theorem checkAsc_ok {dir p : String} {strict : Bool} {b : Obj} {o : Bool} {n m : USize} {own : Arr .u1 n}
+    {lo hi : ColB o .i64 n} {e : ValsB false b m} {u : PUnit} {s s' : Void IO.RealWorld}
+    (h : checkAsc dir p strict b own lo hi e s = .ok u s')
     (he : Vals.WF e) {P : Fin n.toNat → Prop} (hl : ColB.OwnedOn lo P) (hh : ColB.OwnedOn hi P)
     (hP : ∀ i, P i ↔ own.get i = true)
     (hb : ∀ i, 0 ≤ (ColB.cellBound lo i).toInt ∧ (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧
       (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) (i : Fin n.toNat) (hi' : P i) :
-    (sliceRows lo hi i (ValsB.row e)).Pairwise b.lt :=
+    (sliceRows lo hi i (ValsB.row e)).Pairwise fun x y => b.lt x y ∨ (strict = false ∧ x = y) :=
   cellsAscK_ok (failAt_ok h) he (ownBounds hl hh hP hb) i ((hP i).1 hi')
 
 /-- `checkNonEmpty` that returned found every cell `own` owns non-empty. -/
@@ -281,17 +282,22 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     exact ⟨fillBad_wf dir a (p ++ ".1") own x.1 hS.1 h1 P hP, fillBad_wf dir b (p ++ ".2") own x.2 hS.2 h P hP⟩
-  | _, .arr b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP
-  | _, .bag b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
+  | _, .arr b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨hl, hh⟩ := cellsFill_ok h hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2⟩
+  | _, .bag b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
+    rw [fillBad] at h
+    obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
+    obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
+      fun i hp => (checkAsc_ok h hS.2 hl hh hP hS.1 i hp).imp fun h => h.elim le_of_lt fun h => h.2 ▸ le_rfl⟩
   | _, .set b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => checkSet_ok h hS.2 hl hh hP hS.1 i hp⟩
+      fun i hp => (checkAsc_ok h hS.2 hl hh hP hS.1 i hp).imp fun h => h.resolve_right fun h => Bool.noConfusion h.1⟩
   | _, .vec k b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
@@ -416,8 +422,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     have h1' := readValsB_wf o a h1
     have h2' := readValsB_wf o b h2
     exact ⟨⟨h1'.1, h2'.1⟩, fun ho => ⟨h1'.2 ho, h2'.2 ho⟩⟩
-  | o, .arr b, dir, p, s, s', r, h
-  | o, .bag b, dir, p, s, s', r, h => by
+  | o, .arr b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
@@ -426,7 +431,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
     exact ⟨⟨hb, h2'⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h2'⟩⟩
-  | o, .set b, dir, p, s, s', r, h => by
+  | o, .set b, dir, p, s, s', r, h | o, .bag b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨⟨fe, m, e⟩, s2, h2, h⟩ := io_bind_ok h
@@ -438,8 +443,10 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkSet_ok h5 h2'
-        (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial⟩⟩
+      have ha := fun i => checkAsc_ok h5 h2' (P := fun _ => True) trivial trivial
+        (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial
+      refine ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => (ha i).imp fun h => ?_⟩⟩
+      first | exact h.resolve_right fun h => Bool.noConfusion h.1 | exact h.elim le_of_lt fun h => h.2 ▸ le_rfl
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩

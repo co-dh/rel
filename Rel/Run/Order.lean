@@ -237,10 +237,15 @@ theorem Obj.setRd_of_pairwise {b : Obj} {l : List b.El} (h : l.Pairwise b.lt) : 
   rw [Obj.setRd, dif_pos (show (l.map b.key).Nodup from List.Pairwise.map b.key (fun _ _ h => ne_of_lt h) h)]; rfl
 
 
-/-- An ascending list's set is keyed as the list: its member keys already ascend, so `msetKey`'s sort keeps them. -/
+/-- A list non-decreasing by key is keyed as its bag: its member keys already ascend, so `msetKey`'s sort keeps them. -/
+theorem Obj.key_bag (b : Obj) (l : List b.El) (h : l.Pairwise fun x y => b.key x ≤ b.key y) :
+    (Obj.bag b).key (l : Multiset b.El) = l.foldr (fun x t => 1 :: b.key x ++ t) [0] := by
+  simp only [Obj.key, msetKey, Multiset.map_coe, Multiset.coe_sort]
+  rw [List.mergeSort_eq_self _ ((h.map b.key fun _ _ h => h).imp fun h => by simpa using h), List.foldr_map]
+
+/-- An ascending list's set is keyed as the list, as its bag is (`Obj.key_bag`). -/
 theorem Obj.key_setOf (b : Obj) (l : List b.El) (h : l.Pairwise b.lt) :
-    (Obj.set b).key (b.setOf l h) = l.foldr (fun x t => 1 :: b.key x ++ t) [0] := by
-  simp only [Obj.key, Obj.setOf, msetKey, Multiset.map_coe, Multiset.coe_sort]
-  rw [List.mergeSort_eq_self _ ((h.map b.key fun _ _ h => le_of_lt h).imp fun h => by simpa using h), List.foldr_map]
+    (Obj.set b).key (b.setOf l h) = l.foldr (fun x t => 1 :: b.key x ++ t) [0] :=
+  Obj.key_bag b l (h.imp fun {x y} (h : b.lt x y) => le_of_lt (show b.key x < b.key y from h))
 
 end Rel

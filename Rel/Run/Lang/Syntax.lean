@@ -459,8 +459,8 @@ def toListRow : Prim :=
 def toNonEmptyRow : Prim :=
   { sym := "toNonEmpty", sig := ([], .list (.var {} "B"), .nonEmpty (.var {} "B")), conv := "toList" }
 
-/-- `bagify : [B] ⟶ Bag(B)` (B&dM p.256), a list to the bag of its members: a bag is stored as any of its lists, so
-    the row reads the same columns at `Bag(B)` (`Tab.bagify`), no kernel. No converse row: `bagify°` is every order. -/
+/-- `bagify : [B] ⟶ Bag(B)` (B&dM p.256), a list to the bag of its members: a bag is stored as its list ascending by
+    key, so the row sorts each cell as `setify` does, keeping equal members (`Tab.bagify`). No converse row: `bagify°` is every order. -/
 def bagifyRow : Prim :=
   { sym := "bagify", sig := ([], .list (.var {} "B"), .bag (.var {} "B")), aop := .ok `Freyd.Alg.RelSet.Tardy.bagify }
 

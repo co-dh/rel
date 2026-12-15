@@ -367,6 +367,24 @@ theorem setify_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.set B)} 
   obtain ⟨G, u, k, m, lo, hi, f, hG, hS, rfl, -, hasc⟩ := setify_parts h hX
   have wU := lamOf_wf hS hX (mem_wf hG hX)
   exact ⟨wU.1, wU.2.1, wU.2.2.1, wU.2.2.2.1, wU.2.2.2.2, fun i _ => hasc i⟩
+
+/-- **`bagify X` keeps `Tab.WF`**: `lamOf`'s clauses, and each cell's keys non-decreasing, its `(element, offset)`
+cell being strictly ascending (`lamOf_den`) and a pair ordered first by its element (`Obj.lt_prod`). -/
+theorem bagify_wf {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.bag B)}
+    (h : Tab.bagify X = .ok T) (hX : Vals.WF X) : T.WF := by
+  obtain ⟨t, r, u, k, m, lo, hi, f, ht, hr, hS, rfl⟩ := bagify_parts h
+  have wt := memAt_wf ht hX
+  have wU := lamOf_wf hS hX (canon_wf hr wt)
+  have hl := lamOf_den hr hS hX (canon_wf hr wt) wt
+  refine ⟨wU.1, wU.2.1, wU.2.2.1, wU.2.2.2.1, wU.2.2.2.2.1, fun i _ => ?_⟩
+  have hp := ((Lang.lamDen_iff _ _ _).1 ((hl _ _).1 ⟨i, rfl, rfl⟩).2).1
+  rw [show sliceRows lo hi i (ValsB.row f.1) = (sliceRows lo hi i (ValsB.row f)).map Prod.fst by
+    rw [sliceRows_map]; rfl, List.pairwise_map]
+  exact hp.imp fun {p q} hpq => by
+    obtain ⟨x, y⟩ := p; obtain ⟨x', y'⟩ := q
+    rcases (Obj.lt_prod B .long x x' y y').1 hpq with h | ⟨e, -⟩
+    · exact le_of_lt h
+    · exact le_of_eq e
 end Tab
 
 end Rel

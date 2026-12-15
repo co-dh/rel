@@ -40,15 +40,14 @@ def ValsB.cols : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Ex
   | _, .atom t, _, x => .ok [(.atom t, ColB.enc x)]
   | _, .prod _ _, _, x => do pure ((← ValsB.cols x.1) ++ (← ValsB.cols x.2))
   | _, .arr _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
-  | _, .set _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
+  -- a set or bag cell is stored ascending by key, so equal codes are equal cells and code order is key order
+  | _, .set _, n, ⟨c, lo, hi, f⟩ | _, .bag _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
   | _, .nonEmpty _, n, ⟨c, lo, hi, f⟩ | _, .vec _ _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
   | _, .sum a b, _, s => sumColsOf (fun x => ValsB.cols (o := true) (A := a) x)
       (fun y => ValsB.cols (o := true) (A := b) y) (ValsB.view s)
   -- no column: every row of `1` is its one value
   | _, .one, _, _ => .ok []
   | _, .fix _, n, ⟨c, lo, hi, _, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← Lang.PF.cols f), .pos)]
-  -- a bag cell is stored in any order, so its cells' codes would tell equal bags apart
-  | _, .bag _, _, _ => .error "cols: a bag side has no order codes (its cells are stored in any order); asc, distinct and group need its cells sorted first"
 /-- The key columns of the shape rows of `F` (`Lang.PF.Cols`). -/
 def Lang.PF.cols : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize} → Lang.PF.Cols o F n →
     Except String (List (AscKey × Enc))

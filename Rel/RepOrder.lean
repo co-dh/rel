@@ -399,6 +399,19 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
+  | .bag b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
+    obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
+    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    split at hes; · cases hes
+    rename_i fs hfs
+    cases hes
+    -- an owned cell is non-decreasing by key, so the bag's key is its array's (`Obj.key_bag`)
+    show (Obj.bag b).key (sliceRows lo hi i (ValsB.row f) : Multiset b.El) <
+      (Obj.bag b).key (sliceRows lo hi i' (ValsB.row f) : Multiset b.El)
+    rw [Obj.key_bag _ _ (ha i hPi), Obj.key_bag _ _ (ha i' hPi')]
+    exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
+      (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
+      (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .vec k b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
