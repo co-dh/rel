@@ -501,7 +501,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [原语], [`scan`], [—：唯一做计算的], [—],
   [原语], [`scatter`], [—：唯一把数据写到计算出的位置的], [—],
   [优化], [`seen`], [Lean body 的 foR 形式：`Order.firstsBy` 取每组第一行，行的组号 `Order.groupIn` = 其键在其中的下标；未写成 `scan` / `scatter` 的复合], [行须已按 `asc` 序：一遍扫描做游程检测；`∩ ∪ − ≫ dom ran` 都以它结尾],
-  [优化], [`hgroup`（计划，owner 决定 M2，2026-12-13）], [与 `seen` 同一输出 `(k, g, first)`，组号按首次出现编号；相等是键的相等：原子列为存储位相等，集合格为成员相等（格内升序，即逐项相等）], [不要求行有序：每行一个对升序格的位置 hash，按 hash 分组，碰撞时逐项比较确认（Z，2026-12-15：位置 hash 比字典序排序快 4.0–5.7 倍，`doc/set-unsorted.zh.md`）；取代集合或数组键上 `asc`（`cells` 键，`lex_ranks`）+ `seen` 的分组、去重与 `≫` 的取组],
+  [优化], [`hgroup`（不建，M2 实测后撤销，2026-12-15）], [与 `seen` 同一输出 `(k, g, first)`，组号按首次出现编号；相等是键的相等：原子列为存储位相等，集合格为成员相等（格内升序，即逐项相等）], [不建（HGROUP、HGROUP-A 实测：真实调用点上省不到 1.5 倍——格值分组上限 53 ms，占 tick-check 0.4%；原子键 `compGroups` 上 hash 分组 + scatter 在 10 线程只有 `kasc`+`kseen` 的 0.65–0.85 倍，`/data/tmp/set-unsorted/lessons.md`）；分组、去重与 `≫` 的取组仍用 `asc`（集合或数组键为 `lex_ranks`）+ `seen`],
   [优化], [`asc`], [radix sort：每一位 `scan`（直方图、前缀偏移）→ `scatter`；`arr char` 用 MSD], [比较排序常数小],
   [优化], [`gather`], [`(ix[i], i)` 与 `(j, e[j])` 拼接 → `asc` → `scan` 向后填 `e` → `scatter` 回 `i`], [O(n)，不必排序],
 )
@@ -1123,7 +1123,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
     #strong[已定：N]（owner，2026-11-28）。改为「列是唯一的存储；表的含义是集合（谓词），数组值的含义是 `List`；集合是数组上的不变量（升序去重），树是数组上的不变量（`μ(F)` 列的 `arr` 布局，§8.7 的 `TreeOK`），图是键关系（`Tab`）」],
     [N 与代码一致，只改 CLAUDE.md 与本文的措辞。未取：M　保留「数组是唯一的数据结构」],
   [P7 集合要不要是 `Obj` 的一种], [
-    #strong[改定：R]（owner，2026-12-12；原 O，2026-11-28）。`𝒫B` 是对象 `A.P`（SET-TYPE bfb551f），`Λ : A ⟶ 𝒫B`、`τ ≜ Λ(𝟙)` 照 AOP；升序去重数组是它的存储，只在 kernel 与 `Den` 中可见；`setify ≜ Λ(∋)` 取代 `unelems`。#strong[改定：Z = L3 + M2]（owner，2026-12-15；原 L2，2026-12-13）：`𝒫B` 的含义是商类型（`Finset`）；set 与 bag 的格存升序数组，只在建立格时（`setify`、`bagify`）排序一次；格的相等是逐项比较（遇第一个不同即停）；跨行按格值分组、去重用 `hgroup` 的位置 hash（新 kernel，owner 批准 2026-12-15）。此外 Rel 不隐式排序，要序处写显式 `asc`],
+    #strong[改定：R]（owner，2026-12-12；原 O，2026-11-28）。`𝒫B` 是对象 `A.P`（SET-TYPE bfb551f），`Λ : A ⟶ 𝒫B`、`τ ≜ Λ(𝟙)` 照 AOP；升序去重数组是它的存储，只在 kernel 与 `Den` 中可见；`setify ≜ Λ(∋)` 取代 `unelems`。#strong[改定：Z = L3 + M2]（owner，2026-12-15；原 L2，2026-12-13）：`𝒫B` 的含义是商类型（`Finset`）；set 与 bag 的格存升序数组，只在建立格时（`setify`、`bagify`）排序一次；格的相等是逐项比较（遇第一个不同即停）；跨行按格值分组、去重仍用 `asc` + `seen`：M2 的 `hgroup` 实测后不建（HGROUP、HGROUP-A 实测：真实调用点上省不到 1.5 倍——格值分组上限 53 ms，占 tick-check 0.4%；原子键 `compGroups` 上 hash 分组 + scatter 在 10 线程只有 `kasc`+`kseen` 的 0.65–0.85 倍，`/data/tmp/set-unsorted/lessons.md`）。此外 Rel 不隐式排序，要序处写显式 `asc`],
     [零代价，`[B]` 上的集合律仍要带 `setify`。未取：R　加对象 `set B`（`Obj` 多一个构造子，是 `arr` 的孪生布局；撤销 D2 = C）],
   [P8 已排序的事实用不用于 `∪` `−` `≫`], [
     #strong[已定：T]（owner，2026-11-28）。接线：两侧已 `Canonical` 时 `∪` `−` 与 `muLin` 的每轮走 `mergeDiff`（规则 `m·L ≤ n`）；`≫` 的一侧已按中间列 canonical 时用 `bisect`],
