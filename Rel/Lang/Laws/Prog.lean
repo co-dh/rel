@@ -1248,13 +1248,10 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
   · rw [← Relation.comp_assoc, h1, he]
   · rw [← Relation.comp_assoc, h2, Relation.comp_assoc, hS, hp]
 
-/-- Type functor fusion (AOP (2.14)) on the left fold: `L(f) ⦇e, S⦈ = ⦇e, (𝟙 × f) S⦈`. -/
+/-- Type functor fusion (AOP (2.14)) on the left fold: `L(f) ⦇e, S⦈ = ⦇e, (𝟙 × f) S⦈`; companion (2.7c) tfun-fusion, p.13. -/
 @[rel law] theorem fmapFusion {C : Obj} (f : A ⟶ B) (e : Obj.one ⟶ C) (S : C × B ⟶ C) :
     L f ≫ ⦇e, S⦈ = ⦇e, (𝟙 × f) ≫ S⦈ := by
-  rw [L, foldL, foldL, ← Lang.mapDen_eq_listRelator, Lang.mapDen_foldDen]
-  congr 2
-  funext p q
-  simp [prod, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp, eq_comm]
+  rw [L, foldL, foldL, ← Lang.mapDen_eq_listRelator, Lang.mapDen_foldDen, Core.Rel.rpair_comp_eq_rprodMap]; rfl
 
 /-- `Λ 𝟘` names the empty list, the `nil` of the left fold's datatype. -/
 theorem lamDen_bot_iff (u : Obj.one.El) (a : List A.El) : Rel.Lang.lamDen (⊥ : Obj.one ⟶ A) u a ↔ a = [] := by
@@ -1272,7 +1269,7 @@ theorem nilGraph : (Λ (⊥ : Obj.one ⟶ A) ≫ elems : Obj.one ⟶ A.L) = Core
   simp [Core.Rel.graph, lamDen_bot_iff (A := A)]
 
 /-- Out of the unit object `⊤ ran(e) = e`: `ran(e)` keeps `e`'s values and the one source sees them all; the leg
-    `foldH` (`Lang.foldStep_eq`) puts where the fold's `e` stands. -/
+    `foldH` (`Lang.foldStep_eq`) puts where the fold's `e` stands; companion (5.12) fold body, p.23. -/
 theorem topRan (e : Obj.one ⟶ B) : (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤) : Obj.one ⟶ B) = e :=
   -- ran(e) is coreflexive, so it is its own converse
   calc (⊤ ≫ (𝟙 ⊓ (ran e)° ≫ ⊤) : Obj.one ⟶ B) = ⊤ ≫ (𝟙 ⊓ ran e ≫ ⊤) :=

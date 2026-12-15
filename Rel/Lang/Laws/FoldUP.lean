@@ -169,6 +169,12 @@ theorem fold_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _
   show mu (foldStep Te TS) = _
   rw [foldStep_eq]
 
+/-- `⦇e,S⦈` is the fold of the initial algebra `listSnoc` at `[⊤ ran(e), S]`: `fold_eq_hylo`, then `[nil, snoc] = α`. -/
+theorem foldDen_eq_fold {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
+    foldDen Te TS = (listSnoc E).fold (foldH Te TS) :=
+  (fold_eq_hylo Te TS).trans
+    (congrArg (fun c => mu (hyloStep (foldF E).relator.toMonoRelator c° (foldH Te TS))) (Core.Rel.junc_graph _ _))
+
 /-- `⦇e,S⦈ʳ = hylo([nil,cons]°, [⊤ ran(e), S])`. -/
 theorem foldr_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) :
     foldrDen Te TS = mu (hyloStep (foldrF E).relator.toMonoRelator (foldrC E) (foldrH Te TS)) := by

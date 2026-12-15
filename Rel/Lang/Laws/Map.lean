@@ -1,4 +1,5 @@
 import Rel.Lang.Den
+import Rel.Lang.Laws.FoldUP
 
 /-! A literal with one row is a map: `dom(T) = 𝟙` and `T°T ≤ 𝟙`. The two laws are about any relation `T` (`dom_of_entire`,
     `simple_of_fun`); `Tm.dom_single` reads the first off a `Tm.val` table of one row, the form a `{(∗,0)}` literal
@@ -110,33 +111,66 @@ theorem mapDen_snoc {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : Lis
     · obtain rfl : t = xs.length := by simp at ht; omega
       simpa [hl] using hy
 
-/-- Type functor fusion (2.14) on lists: `F(T) ⦇Te,TS⦈ = ⦇Te, ⟨π₁, π₂ T⟩ TS⦈`. -/
+/-- Naturality of `α = [nil, snoc]` under the type functor (2.7b): `α F(T) = F(F(T),𝟙) F(𝟙,T) α`, the list model's fact
+    that a related pair of arrays is two related prefixes and two related last elements (`mapDen_snoc`). -/
+theorem alpha_mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+    graph (listSnoc A).alpha ≫ mapDen T = (foldF A).relator.map (mapDen T) ≫
+      Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha := by
+  refine Core.Rel.ext fun s zs => ?_
+  rcases s with u | ⟨xs, x⟩
+  · cases u
+    constructor
+    · rintro ⟨m, hm, h⟩
+      have hz : zs = [] := by subst hm; exact List.eq_nil_of_length_eq_zero ((mapDen_iff T [] zs).1 h).1
+      exact ⟨Sum.inl (), Sum.LiftRel.inl rfl, Sum.inl (), Sum.LiftRel.inl rfl, by subst hz; rfl⟩
+    · rintro ⟨_, ⟨⟩, _, ⟨⟩, hz⟩
+      subst hz
+      exact ⟨[], rfl, (mapDen_iff _ _ _).2 ⟨rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩⟩
+  · constructor
+    · rintro ⟨m, hm, h⟩
+      subst hm
+      obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc T xs x zs).1 h
+      exact ⟨Sum.inr (ws, x), Sum.LiftRel.inr ⟨hw, rfl⟩, Sum.inr (ws, y), Sum.LiftRel.inr ⟨rfl, hy⟩, rfl⟩
+    · rintro ⟨_, h1, _, h2, h3⟩
+      cases h1 with | inr h1 => ?_
+      cases h2 with | inr h2 => ?_
+      obtain ⟨hw, hx⟩ := h1
+      obtain ⟨hw', hy⟩ := h2
+      cases h3
+      exact ⟨_, rfl, (mapDen_snoc T _ _ _).2 ⟨_, _, rfl, hw'.symm ▸ hw, (show (x : A.El) = _ from hx) ▸ hy⟩⟩
+
+/-- The type functor on arrays is a fold of `listSnoc`: `F(T) = ⦇F(𝟙,T) α⦈` (2.13), by `fold_up` at `alpha_mapDen`. -/
+theorem mapDen_eq_fold {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+    mapDen T = (listSnoc A).fold (Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha) :=
+  ((listSnoc A).fold_up _ _).1 (alpha_mapDen T)
+
+/-- Type functor fusion (2.14) on lists (companion (2.7c) p.13): `F(T) ⦇Te,TS⦈ = ⦇Te, ⟨π₁, π₂ T⟩ TS⦈`, the generic
+    `fold_comp_fold_nat` at `n = F(𝟙,T)`, natural by `×` and `+` being bifunctors. -/
 theorem mapDen_foldDen {A B V : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (Te : _root_.Rel (Obj.El V) (Obj.El V))
     (TS : _root_.Rel (Obj.El (.prod V B)) (Obj.El V)) :
-    mapDen T ≫ foldDen Te TS = foldDen Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS) := by
-  refine Core.Rel.ext fun xs w => ?_
-  induction h : xs.length generalizing xs w with
-  | zero =>
-    obtain rfl := List.length_eq_zero_iff.1 h
-    rw [foldDen_empty]
-    constructor
-    · rintro ⟨ys, h, hf⟩
-      obtain ⟨hl, -⟩ := (mapDen_iff _ _ _).1 h
-      obtain rfl := List.length_eq_zero_iff.1 hl
-      exact (foldDen_empty _ _ _).1 hf
-    · intro h; exact ⟨[], (mapDen_iff _ _ _).2 ⟨rfl, fun t ht => absurd ht (by simp)⟩, (foldDen_empty _ _ _).2 h⟩
-  | succ n ih =>
-    obtain ⟨xs, x, rfl⟩ := List.eq_nil_or_concat xs |>.resolve_left (by rintro rfl; simp at h)
-    rw [List.concat_eq_append] at *
-    have ih := fun w => ih xs w (by simpa using h)
-    rw [foldDen_snoc]
-    constructor
-    · rintro ⟨ys', h, hf⟩
-      obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc _ _ _ _).1 h
-      obtain ⟨u, hu, hs⟩ := (foldDen_snoc _ _ _ _ _).1 hf
-      exact ⟨u, (ih u).1 ⟨ws, hw, hu⟩, (u, y), ⟨⟨u, rfl, rfl⟩, ⟨x, rfl, hy⟩⟩, hs⟩
-    · rintro ⟨u, hu, ⟨a, y⟩, ⟨⟨c, rfl, rfl⟩, ⟨c', rfl, hy⟩⟩, hs⟩
-      obtain ⟨ws, hw, hu'⟩ := (ih _).2 hu
-      exact ⟨ws ++ [y], (mapDen_snoc _ _ _ _).2 ⟨ws, y, rfl, hw, hy⟩, (foldDen_snoc _ _ _ _ _).2 ⟨_, hu', hs⟩⟩
+    mapDen T ≫ foldDen Te TS = foldDen Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS) :=
+  calc mapDen T ≫ foldDen Te TS
+      = (listSnoc A).fold (Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha) ≫
+          (listSnoc B).fold (foldH Te TS) := by rw [mapDen_eq_fold, foldDen_eq_fold]
+    -- (2.14): F(𝟙,T) is natural in the recursive position, by interchange in × and +
+    _ = (listSnoc A).fold (Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 V.El) T) ≫ foldH Te TS) :=
+        (listSnoc A).fold_comp_fold_nat (listSnoc B) (fun X => Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 X) T))
+          (fun {X Y} S => by
+            show Sum.LiftRel (𝟙 Unit) (rprodMap S (𝟙 A.El)) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 Y) T) =
+              Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 X) T) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap S (𝟙 B.El))
+            rw [Core.BiRelator.sum.map_comp, Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp,
+              Core.BiRelator.prod.map_comp]
+            simp only [Relation.comp_eq, Relation.eq_comp])
+          (foldH Te TS)
+    -- [a, b] after 𝟙 + (𝟙 × T) is [a, (𝟙 × T) b]
+    _ = (listSnoc A).fold (foldH Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS)) := by
+        rw [Core.Rel.rpair_comp_eq_rprodMap]
+        refine congrArg (listSnoc A).fold ?_
+        calc Sum.LiftRel (@Eq Unit) (rprodMap (@Eq V.El) T) ≫ Core.Rel.junc (⊤ ≫ (Eq ⊓ Te° ≫ ⊤) : _root_.Rel Unit V.El) TS
+            = Core.Rel.junc (@Eq Unit ≫ Core.Rel.inl) (rprodMap (@Eq V.El) T ≫ Core.Rel.inr) ≫ Core.Rel.junc (⊤ ≫ (Eq ⊓ Te° ≫ ⊤) : _root_.Rel Unit V.El) TS := by rw [Core.Rel.junc_inl_inr_eq_liftRel]
+          _ = Core.Rel.junc (@Eq Unit ≫ (⊤ ≫ (Eq ⊓ Te° ≫ ⊤) : _root_.Rel Unit V.El)) (rprodMap (@Eq V.El) T ≫ TS) := Core.Rel.sumMap_junc ..
+          _ = _ := by rw [Relation.eq_comp]; rfl
+    _ = foldDen Te (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ 𝟙 _) (Core.Rel.graph Prod.snd ≫ T) ≫ TS) :=
+        (foldDen_eq_fold _ _).symm
 
 end Rel.Lang
