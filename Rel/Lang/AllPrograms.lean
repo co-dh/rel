@@ -7,8 +7,8 @@ import Rel.Programs.FrameJoin
 import Rel.Programs.Knapsack
 import Rel.Programs.Mss
 import Rel.Programs.Party
-import Rel.Lang.PrefixCata
 import Rel.Programs.Prelude
+import Rel.Programs.Prefix
 import Rel.Programs.Quicksort
 import Rel.Programs.Selsort
 import Rel.Programs.Wumpus
@@ -61,7 +61,6 @@ import Rel.Lang.TestPivotDiskImport
 import Rel.Lang.TestPositions
 import Rel.Lang.TestSchema
 import Rel.Lang.TestSchemaDisk
-import Rel.Lang.TestSelsort
 import Rel.Lang.TestSum
 import Rel.Lang.TestSums
 import Rel.Lang.TestLiftDiv

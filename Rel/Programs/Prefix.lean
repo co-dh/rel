@@ -1,44 +1,45 @@
-import Rel.Core.Step
-import Rel.Lang.PrefixFold
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
+import Rel.Lang.Laws.AopA7_7_TakeWhile
 
 /-! # `prefix` as a catamorphism
 
 B&dM p.126: `prefix = ⦇nil, nil ∪ cons⦈`, the fold on cons lists whose step, at each element `x` and the prefix
 `acc` of the rest, either stops (`nil`) or keeps `x` (`cons`). B&dM's lists are cons lists, so it is the right fold
-`⦇…⦈ʳ` here, whose step reads `(x, acc)`. The prelude's `prefix ≜ cat° π₁` is the same relation
-(`Rel/Lang/PrefixCata.lean`). -/
+`⦇…⦈ʳ` here, whose step reads `(x, acc)`. The prelude's `prefix = cat° π₁` is the same relation (`prefixFold`). -/
 
-namespace Rel.Programs
+rel_module
 
-open Rel.Programs.prelude in
-rel_program prefixCata where
-    obj N = 0…9                                   -- the elements
+namespace Rel.Programs.prefixCata
+open Rel Rel.Prog Rel.Prelude
 
-    x : 1 ⟶ [N] ≜ {(∗,3 1 2)}
-    e : 1 ⟶ [N] ≜ nil                             -- the empty array
+abbrev N : Obj := Obj.long
+def x : Obj.one ⟶ N.L := {((), [3, 1, 2])}
+/-- the empty array -/
+def e : Obj.one ⟶ N.L := nil
 
-    prefixC : [A] ⟶ [A] ≜ ⦇nil, nil ∪ cons⦈ʳ    -- B&dM p.126 prefix = ⦇nil, nil ∪ cons⦈
+/-- B&dM p.126 prefix = ⦇nil, nil ∪ cons⦈ -/
+def prefixC : N.L ⟶ N.L := ⦇nil, nil ⊔ cons⦈ʳ
 
-    /- B&dM p.126 `⦇nil, nil ∪ cons⦈ʳ = prefix`: `cat° π₁` satisfies the fixed-point equation of the fold, so by the
-       fold's universal property it is the fold. -/
+/-- B&dM p.126 `prefix = ⦇nil, nil ∪ cons⦈`: `cat° π₁` meets the fold's two equations (`prefixNil`, `prefixCons`), so by the fold's
+universal property `foldrUP` it is the fold (`prefixPrefC`). -/
+theorem prefixFold : «prefix» = prefixC := calc
+  «prefix» = prefC := by rel_step [] (prefixPrefC (A := N))
+  _ = prefixC := by rel_step [prefixC, prefC, discNil] rfl
 
-    theorem prefixEq : cat° π₁ = nil°nil ∪ (cons°(𝟙×(cat° π₁))(nil ∪ cons)) by Rel.Lang.Tm.prefixEq_den  -- `prefix` satisfies the equation
+def xC : Obj.one ⟶ N.L := x ≫ prefixC
 
-    lean theorem prefixRow' {«prefixRow#0» : Obj}  : Eq (α := _root_.Rel (List «prefixRow#0».El) (List «prefixRow#0».El)) (@«prefix».rel «prefixRow#0») (Lang.splitDen true «prefixRow#0».El) := calc
-        (@«prefix».rel «prefixRow#0» : _root_.Rel (List «prefixRow#0».El) (List «prefixRow#0».El))
-        _ = (Lang.splitDen true «prefixRow#0».El : _root_.Rel (List «prefixRow#0».El) (List «prefixRow#0».El)) := by rel_step [«prefix»] rfl
+-- the den simp set leaves `nil` and `prefix` unfolded to their Lean denotations
+/--
+warning: #rel_compile: no `Rel.Programs.prefixCata.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Programs.prefixCata.prefixC.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Programs.prefixCata.xC.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+-/
+#guard_msgs in
+#rel_compile prog
 
-    lean theorem prefixFold' {«prefixFold#0» : Obj}  : Eq (α := _root_.Rel (List «prefixFold#0».El) (List «prefixFold#0».El)) (@prefixC.rel «prefixFold#0») (Lang.splitDen true «prefixFold#0».El) := calc
-        (@prefixC.rel «prefixFold#0» : _root_.Rel (List «prefixFold#0».El) (List «prefixFold#0».El))
-        _ = (@prefixC.rel «prefixFold#0» : _root_.Rel (List «prefixFold#0».El) (List «prefixFold#0».El)) := by rel_step [prefixC] rfl
-        _ = (@«prefix».rel «prefixFold#0» : _root_.Rel (List «prefixFold#0».El) (List «prefixFold#0».El)) := by rel_step [prefixC, «prefix», ran] (foldrUP.rel (B := «prefixFold#0».arr) (A := «prefixFold#0») (@Lang.nilDen Obj.one «prefixFold#0») (@Lang.nilDen («prefixFold#0».prod «prefixFold#0».arr) «prefixFold#0» ⊔ Core.Rel.graph fun p => p.1 :: p.2) (@«prefix».rel «prefixFold#0») (by rel_step [] (prefixEq.rel («prefixEq#0» := «prefixFold#0»))))
-        _ = (Lang.splitDen true «prefixFold#0».El : _root_.Rel (List «prefixFold#0».El) (List «prefixFold#0».El)) := by rel_step [] (prefixRow' («prefixRow#0» := «prefixFold#0»))
+#guard prog.xC.map Tab.toList == .ok [((), []), ((), [3]), ((), [3, 1]), ((), [3, 1, 2])]
 
-    check x prefixC = x prefix by Rel.Lang.Tm.prefixFold_input
-    test e prefixC = e prefix
-    test {(∗,3 1)} ⊑ x prefixC
-
-
-
-end Rel.Programs
-
+end Rel.Programs.prefixCata

@@ -59,16 +59,16 @@ allcov: build
 	$(GATE)
 	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) lean $(CURDIR)/test/AllCovered.lean
 
-# sudokupc9 (test/Pc9Time.lean) runs within PC9_MS: it went 3 s → 35 s → 12 s through two silent expansions, each
+# sudokupc9 (Bench/SudokuPC9.lean) runs within PC9_MS: it went 3 s → 35 s → 12 s through two silent expansions, each
 # found only by an investigation. It reads the library `build` made; a `rel: warning: … expanded` line names an expansion.
 PC9_MS  := 7000
 pc9-time: build
 	$(GATE)
 	t0=$$(date +%s%N)
-	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) lean $(CURDIR)/test/Pc9Time.lean
+	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) lean $(CURDIR)/Bench/SudokuPC9.lean
 	ms=$$(( ($$(date +%s%N) - t0) / 1000000 ))
 	echo "pc9-time: sudokupc9 took $$ms ms (budget $(PC9_MS) ms)"
-	if [ $$ms -gt $(PC9_MS) ]; then echo "sudokupc9 took $$((ms / 1000)).$$((ms % 1000 / 100)) s > $$(($(PC9_MS) / 1000)) s budget; profile with perf record -g -- $(LAKE) lean $(CURDIR)/test/Pc9Time.lean" >&2; exit 1; fi
+	if [ $$ms -gt $(PC9_MS) ]; then echo "sudokupc9 took $$((ms / 1000)).$$((ms % 1000 / 100)) s > $$(($(PC9_MS) / 1000)) s budget; profile with perf record -g -- $(LAKE) lean $(CURDIR)/Bench/SudokuPC9.lean" >&2; exit 1; fi
 
 # The differential test: each closed definition of every registered program, as the constant rel_program generated
 # computes it (`expanded`), is compared with `Tm.code` run on the re-read `Tm` (which `Tm.gen_sound` is about); a
@@ -251,8 +251,6 @@ externs:
 # fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
 # trace is removed. GEN_PROGS lists a program after every generated module it imports.
 GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix \
-  Rel.Programs.Prefix Rel.Programs.Selsort \
-  Rel.Programs.Quicksort \
   Rel.Programs.Mss Rel.Programs.AnyPull Rel.Programs.Party \
   Rel.Programs.Frame Rel.Programs.Edit
 GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
