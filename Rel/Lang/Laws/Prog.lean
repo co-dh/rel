@@ -1264,73 +1264,49 @@ theorem lamDen_bot_iff (u : Obj.one.El) (a : List A.El) : Rel.Lang.lamDen (⊥ :
   · rintro rfl
     exact ⟨List.Pairwise.nil, fun b => by simp⟩
 
-/-- Freyd.Alg.relCata_cancel (02-categories.typ:42) at the list `[nil, snoc]`: `⦇e, f⦈` satisfies its own defining
-    equation, read through the converses of the constructors. -/
-@[rel law] theorem foldLCancel (e : Obj.one ⟶ B) (f : B × A ⟶ B) :
-    ⦇e, f⦈ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f := by
+/-- The body of the left fold, `nil° e ∪ snoc° (X × 𝟙) f`, is `Lang.foldStep`, the body `foldUP` reads as the
+    hylomorphism `[nil, snoc]° F(X) [⊤ ran(e), f]` (`Lang.foldStep_eq`); the `snoc` half is the same term. -/
+theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
+    (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f = Rel.Lang.foldStep (ran e) f X := by
+  congr 1
+  rw [Λ_elems]
   funext xs w
   apply propext
-  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-  cases ys with
-  | nil =>
-    rw [List.reverse_nil, foldL, Rel.Lang.foldDen_empty]
-    simp only [Λ_elems, ran, Row.snoc, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.graph, Pi.sup_apply, sup_Prop_eq,
-      Pi.inf_apply, inf_Prop_eq, true_and]
-    constructor
-    · rintro ⟨a, rfl, u, -, hu⟩
-      exact Or.inl ⟨u, hu⟩
-    · rintro (⟨u, hu⟩ | ⟨b, hb, -⟩)
-      · exact ⟨w, rfl, u, hu, hu⟩
-      · exact absurd hb (by simp)
-  | cons x ys =>
-    rw [List.reverse_cons, foldL, Rel.Lang.foldDen_snoc]
-    simp only [Λ_elems, Row.snoc, prod, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.graph, Core.Rel.rprodMap, Pi.sup_apply,
-      sup_Prop_eq, Prod.exists]
-    constructor
-    · rintro ⟨u, hu, hf⟩
-      exact Or.inr ⟨_, x, rfl, u, x, ⟨hu, rfl⟩, hf⟩
-    · rintro (⟨b, hb, -⟩ | ⟨a, b, hab, u, _, ⟨hu, rfl⟩, hf⟩)
-      · exact absurd hb (by simp)
-      · obtain ⟨rfl, h⟩ := List.append_inj' hab rfl
-        obtain rfl := List.singleton_inj.1 h
-        exact ⟨u, hu, hf⟩
-/-- AOP (6.2) on the left fold: `⦇e, f⦈` is below every prefixed point `X` of its recursion
-    `X ↦ nil° e ∪ snoc° (X × 𝟙) f` (the leastness of Theorem 6.1); by induction on the last element. -/
-@[rel law] theorem foldLe {e : Obj.one ⟶ B} {f : B × A ⟶ B} {X : A.L ⟶ B}
-    (h : (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f ≤ X) : ⦇e, f⦈ ≤ X := by
-  intro xs w hx
-  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-  induction ys generalizing w with
-  | nil =>
-    rw [foldLCancel] at hx
-    rcases hx with hx | ⟨⟨ys', x'⟩, hs, -⟩
-    · exact h _ _ (.inl hx)
-    · simp [Row.snoc, Core.Rel.graph, flip] at hs
-  | cons x ys ih =>
-    rw [foldLCancel] at hx
-    rcases hx with hx | ⟨⟨ys', x'⟩, hs, ⟨u, x''⟩, ⟨hu, hx''⟩, hf⟩
-    · exact h _ _ (.inl hx)
-    · obtain ⟨rfl, rfl⟩ : ys.reverse = ys' ∧ x = x' := by simpa [Row.snoc, Core.Rel.graph, flip] using hs
-      exact h _ _ (.inr ⟨_, hs, (u, x''), ⟨ih u hu, hx''⟩, hf⟩)
+  simp only [ran, Relation.Comp, flip, lamDen_bot_iff (A := A), Core.Rel.corefl, Pi.inf_apply, inf_Prop_eq,
+    Pi.top_apply, Prop.top_eq_true, true_and, and_true]
+  constructor
+  · rintro ⟨u, rfl, hu⟩
+    exact ⟨[], ⟨rfl, rfl⟩, w, rfl, w, rfl, u, hu, hu⟩
+  · rintro ⟨_, ⟨rfl, h0⟩, _, rfl, _, rfl, u, hu, -⟩
+    exact ⟨u, h0.symm, hu⟩
 
-/-- AOP (6.3) on the left fold: `⦇e, f⦈` is above every postfixed point `X` of its recursion (the fold is also the
-    greatest fixed point); by induction on the last element. -/
+/-- Freyd.Alg.relCata_cancel (02-categories.typ:42) at the list `[nil, snoc]`: `⦇e, f⦈` satisfies its own defining
+    equation, read through the converses of the constructors; the fixed point of B&dM (5.12) (`Lang.foldUP`). -/
+@[rel law] theorem foldLCancel (e : Obj.one ⟶ B) (f : B × A ⟶ B) :
+    ⦇e, f⦈ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f :=
+  calc ⦇e, f⦈
+    -- (5.12) ⦇e, f⦈ is the fixed point of its body
+    _ = Rel.Lang.foldStep (ran e) f ⦇e, f⦈ := (Rel.Lang.foldUP (ran e) f _).2 rfl
+    _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f := (foldBody e f _).symm
+
+/-- companion (6.2) `relCata_le_of_prefixed` (p.146): `⦇e, f⦈` is below every prefixed point `X` of its body
+    `nil° e ∪ snoc° (X × 𝟙) f`, as it is the body's least fixed point (Knaster–Tarski, `mu_le`). -/
+@[rel law] theorem foldLe {e : Obj.one ⟶ B} {f : B × A ⟶ B} {X : A.L ⟶ B}
+    (h : (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f ≤ X) : ⦇e, f⦈ ≤ X :=
+  Core.Rel.mu_le <|
+  calc Rel.Lang.foldStep (ran e) f X = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f := (foldBody e f X).symm
+    _ ≤ X := h
+
+/-- companion (6.3) `le_relCata_of_postfixed` (p.146): `⦇e, f⦈` is above every postfixed point `X` of its body: `X`
+    is below the greatest fixed point `ν`, and `ν = ⦇e, f⦈` as the body has one fixed point (Theorem 6.3, `foldUP`). -/
 @[rel law] theorem leFold {e : Obj.one ⟶ B} {f : B × A ⟶ B} {X : A.L ⟶ B}
-    (h : X ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f) : X ≤ ⦇e, f⦈ := by
-  intro xs w hx
-  obtain ⟨ys, rfl⟩ : ∃ ys, xs = ys.reverse := ⟨xs.reverse, xs.reverse_reverse.symm⟩
-  induction ys generalizing w with
-  | nil =>
-    rw [foldLCancel]
-    rcases h _ _ hx with h0 | ⟨⟨ys', x'⟩, hs, -⟩
-    · exact .inl h0
-    · simp [Row.snoc, Core.Rel.graph, flip] at hs
-  | cons x ys ih =>
-    rw [foldLCancel]
-    rcases h _ _ hx with h0 | ⟨⟨ys', x'⟩, hs, ⟨u, x''⟩, ⟨hu, hx''⟩, hf⟩
-    · exact .inl h0
-    · obtain ⟨rfl, rfl⟩ : ys.reverse = ys' ∧ x = x' := by simpa [Row.snoc, Core.Rel.graph, flip] using hs
-      exact .inr ⟨_, hs, (u, x''), ⟨ih u hu, hx''⟩, hf⟩
+    (h : X ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f) : X ≤ ⦇e, f⦈ :=
+  calc X
+    -- X ⊑ φ X ⟹ X ⊑ νφ, φ the body read as `Lang.foldStep`
+    _ ≤ Core.Rel.nu (Rel.Lang.foldStep (ran e) f) := Core.Rel.le_nu (h.trans (foldBody e f X).le)
+    -- Theorem 6.3: νφ is a fixed point, so it is ⦇e, f⦈
+    _ = ⦇e, f⦈ := (Rel.Lang.foldUP (ran e) f _).1 (Core.Rel.nu_fix (by
+        rw [Rel.Lang.foldStep_eq]; exact Core.hyloStep_mono _ _ _)).symm
 
 /-- The left fold's datatype read through its constructors, `α α° = 𝟙` with `α = [nil, snoc]` (AOP
     `recip_alpha_alpha`), whiskered by junctions: `nil nil° = 𝟙`, `snoc snoc° = 𝟙`, `nil snoc° = 𝟘`. -/
@@ -1450,8 +1426,9 @@ theorem lamDen_bot_iff (u : Obj.one.El) (a : List A.El) : Rel.Lang.lamDen (⊥ :
     _ ≤ X := h
 
 open scoped Computability in
-/-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : D ⟶ A`: the least-fixed-point law of `R∗` (Mathlib's `mul_kstar_le_self`), which needs `S` an endo-relation. -/
-@[rel law] theorem compKstarLe {D : Obj} {R : A ⟶ A} {S : D ⟶ A} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
+/-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : Rel β α`: the least-fixed-point law of `R∗`; pointwise, as Mathlib's
+    `mul_kstar_le_self` needs `S` an endo-relation. -/
+@[rel law] theorem compKstarLe {α β : Type} {R : _root_.Rel α α} {S : _root_.Rel β α} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
   fun w _ ⟨_, s, r⟩ => r (fun a b => ∀ w, S w a → S w b)
     (fun a _ hab w sw => hab.elim (· ▸ sw) fun ⟨d, rd, hd⟩ => hd w (h w d ⟨a, sw, rd⟩)) w s
 
@@ -1460,10 +1437,11 @@ open scoped Computability in
   (Relation.eq_comp (r := S)).symm.le.trans (Core.Rel.comp_mono h le_rfl)
 
 open scoped Computability in
-/-- (6.7.1c) `S R∗ = (μX : S ∪ X R)` at any `S : D ⟶ A`: `R∗` read with `R` on the right; `≤` by `compKstarLe` at the
+/-- companion (6.7.1c) `comp-star-calc` / `closure-comp` (p.160), Freyd.Alg.comp_star_eq_mu: `S R∗ = (μX : S ∪ X R)` at
+    any `S : Rel β α`: `R∗` read with `R` on the right; `≤` by `compKstarLe` at the
     fixed point, `≥` as `S R∗` is a prefixed point. -/
-@[rel law] theorem compKstarEqMu {D : Obj} (R : A ⟶ A) (S : D ⟶ A) : S ≫ R∗ = Core.Rel.mu fun X => S ⊔ X ≫ R :=
-  have hm : Monotone fun X : D ⟶ A => S ⊔ X ≫ R := fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono h le_rfl)
+@[rel law] theorem compKstarEqMu {α β : Type} (R : _root_.Rel α α) (S : _root_.Rel β α) : S ≫ R∗ = Core.Rel.mu fun X => S ⊔ X ≫ R :=
+  have hm : Monotone fun X : _root_.Rel β α => S ⊔ X ≫ R := fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono h le_rfl)
   have hp : S ⊔ (Core.Rel.mu fun X => S ⊔ X ≫ R) ≫ R ≤ Core.Rel.mu fun X => S ⊔ X ≫ R := Core.Rel.mu_prefixed hm
   le_antisymm
     ((Core.Rel.comp_mono (le_sup_left.trans hp) le_rfl).trans (compKstarLe (le_sup_right.trans hp)))
