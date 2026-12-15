@@ -372,6 +372,31 @@ theorem rpair_graph_snd_comp (f : γ → α) (S : _root_.Rel γ β) (T : _root_.
 theorem corefl_recip (P : α → Prop) : flip (Core.Rel.corefl P) = Core.Rel.corefl P :=
   Core.Rel.ext fun _ _ => by constructor <;> rintro ⟨rfl, p⟩ <;> exact And.intro rfl p
 
+/-- `ran(⊤ ≫ C) = C` for a coreflexive `C` from an inhabited object: an object's universe def `X.U`, read as
+    `ran(⊤(1,X))` (`RelCompile.decl`), means `X.U` itself. -/
+theorem ran_top_corefl {γ : Type _} [Nonempty γ] (P : α → Prop) :
+    (@Eq α ⊓ Relation.Comp (Core.Rel.corefl P) (Relation.Comp (flip (⊤ : _root_.Rel γ α))
+      (Relation.Comp (⊤ : _root_.Rel γ α) (Core.Rel.corefl P)))) = Core.Rel.corefl P :=
+  Core.Rel.ext fun a b => by
+    constructor
+    · rintro ⟨h, _, ⟨rfl, p⟩, -⟩; exact ⟨h, p⟩
+    · rintro ⟨h, p⟩; exact ⟨h, a, ⟨rfl, p⟩, Classical.arbitrary γ, trivial, b, trivial, rfl, h ▸ p⟩
+
+/-- A coreflexive is idempotent, stated in a chain as `denSimp` reassociates it: `⊤(A,X) ≫ X.U` reads `X`'s universe
+    twice, once as `⊤`'s target (`uniTm`), once as `X.U`. -/
+theorem corefl_idem_comp (P : α → Prop) (R : _root_.Rel α β) :
+    Relation.Comp (Core.Rel.corefl P) (Relation.Comp (Core.Rel.corefl P) R) = Relation.Comp (Core.Rel.corefl P) R :=
+  Core.Rel.ext fun _ _ => by
+    constructor
+    · rintro ⟨_, ⟨rfl, -⟩, _, ⟨rfl, p⟩, r⟩; exact ⟨_, ⟨rfl, p⟩, r⟩
+    · rintro ⟨_, ⟨rfl, p⟩, r⟩; exact ⟨_, ⟨rfl, p⟩, _, ⟨rfl, p⟩, r⟩
+
+theorem corefl_idem (P : α → Prop) : Relation.Comp (Core.Rel.corefl P) (Core.Rel.corefl P) = Core.Rel.corefl P :=
+  Core.Rel.ext fun _ _ => by
+    constructor
+    · rintro ⟨_, ⟨rfl, -⟩, ⟨rfl, p⟩⟩; exact ⟨rfl, p⟩
+    · rintro ⟨rfl, p⟩; exact ⟨_, ⟨rfl, p⟩, ⟨rfl, p⟩⟩
+
 /-- `Λ(⊥)` is `nil`: the empty set's list is `[]`. Stated at the function space's `⊥` (`Pi.instBotForall`), the
     instance a program's `⊥ : A ⟶ B` elaborates to, so `rel_hom` matches it there. -/
 theorem lamDen_bot {A B : Obj} : Lang.lamDen (⊥ : A.El → B.El → Prop) = Lang.nilDen := by
@@ -386,6 +411,7 @@ end
 -- `⟨π₁, π₂⟩ = 𝟙`: a printed prelude body (`drop`) keeps the pair that the certified side's `denSimp` dropped
 attribute [rel_hom] Core.Rel.rpair_fst_snd Core.Rel.inl_inr_union Prim.den_domRow_id
 attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_graph_snd_comp corefl_recip lamDen_bot
+  ran_top_corefl corefl_idem corefl_idem_comp
 attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard Core.Rel.kstar_def

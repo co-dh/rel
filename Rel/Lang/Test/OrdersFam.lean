@@ -40,8 +40,6 @@ warning: #rel_compile: no `Rel.Programs.ordersFam.tc.den`: simp leaves the run t
 ---
 warning: #rel_compile: no `Rel.Programs.ordersFam.tf.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Min.min, Prod, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
 ---
-warning: #rel_compile: no `Rel.Programs.ordersFam.Y.den`: simp leaves the run term's side with [Rel]
----
 warning: #rel_compile: no `Rel.Programs.ordersFam.lcm.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
 ---
 warning: #rel_compile: no `Rel.Programs.ordersFam.qm.den`: simp leaves the run term's side with [Rel.Lang.flatDen]

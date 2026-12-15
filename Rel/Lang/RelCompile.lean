@@ -43,6 +43,19 @@ structure Parts where
       a word that only shares its last component (`Rel.Prog.range` in `K.U` beside an opened program's `range`) -/
   words : IO.Ref NameSet
 
+/-- The base object the constant `e` names, when no program declares it: `Obj.one` the object `1 = {∗}`, a constant whose
+    value is an atom (`Obj.long`, `Obj.nat`) the unbounded number object of that atom, named as written. A program's
+    own object (`abbrev Num : Obj := Obj.long`) or an opened one's is read by its name instead. -/
+def base? (e : Lean.Expr) : MetaM (Option (String × ObjDef)) := do
+  let some c := e.consumeMData.constName? | return none
+  let env ← getEnv
+  let m := ((env.getModuleIdxFor? c).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+  if (relModExt.getState env).contains m then return none
+  match (← whnfR e).getAppFnArgs with
+  | (``Rel.Obj.one, #[]) => return some ("1", .elems ["∗"])
+  | (``Rel.Obj.atom, #[a]) => return (atomNames.lookup (.mkSimple (short a.getAppFn.constName))).map (short c, .num ·)
+  | _ => return none
+
 /-- The universes and elements among the own declarations `own` and the imported `rel_module` declarations they use
     (an opened program's `X.U`), read off their types. -/
 def parts (own : List Name) : MetaM Parts := do
@@ -67,29 +80,19 @@ def parts (own : List Name) : MetaM Parts := do
     | _ => pure ()
   return ps
 
-/-- The base object the constant `e` names, when no program declares it: `Obj.one` the object `1 = {∗}`, a constant whose
-    value is an atom (`Obj.long`, `Obj.nat`) the unbounded number object of that atom, named as written. A program's
-    own object (`abbrev Num : Obj := Obj.long`) or an opened one's is read by its name instead. -/
-def base? (e : Lean.Expr) : MetaM (Option (String × ObjDef)) := do
-  let some c := e.consumeMData.constName? | return none
-  let env ← getEnv
-  let m := ((env.getModuleIdxFor? c).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
-  if (relModExt.getState env).contains m then return none
-  match (← whnfR e).getAppFnArgs with
-  | (``Rel.Obj.one, #[]) => return some ("1", .elems ["∗"])
-  | (``Rel.Obj.atom, #[a]) => return (atomNames.lookup (.mkSimple (short a.getAppFn.constName))).map (short c, .num ·)
-  | _ => return none
-
 /-- The base objects (`base?`) the own declarations `own` name, in their statements or bodies, each declared once:
     `def total : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈` declares `obj 1 = {∗}` and `obj long`; those named in `known`
-    (an opened program's) are not declared again. -/
-def bases (own : List Name) (known : List String) : MetaM (List Decl) := do
+    (an opened program's) are not declared again. A universe def `X.U` (`ps.uni`) names `1`: it reads as `ran(⊤(1,X))`. -/
+def bases (ps : Parts) (own : List Name) (known : List String) : MetaM (List Decl) := do
   let mut out : List (String × ObjDef) := []
   for c in own do
     let i ← getConstInfo c
     for k in i.type.getUsedConstants ++ (i.value?.map (·.getUsedConstants)).getD #[] do
-      unless (← getConstInfo k).type.isConstOf ``Rel.Obj do continue
-      if let some b ← base? (mkConst k) then
+      let o ← match ps.uni.find? (·.2.1 == k) with
+        | some (x, _) => pure (if (← base? (mkConst x)).isSome then x else ``Rel.Obj.one)
+        | none => pure k
+      unless o == ``Rel.Obj.one || (← getConstInfo k).type.isConstOf ``Rel.Obj do continue
+      if let some b ← base? (mkConst o) then
         unless out.any (·.1 == b.1) || known.contains b.1 do out := out ++ [b]
   return out.map fun (n, o) => .obj {} n o
 
@@ -330,8 +333,11 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let info ← getFunInfoNArgs e.getAppFn as.size
     let rs ← ((as.toList.zipIdx.zip info.paramInfo.toList).filterMap fun ((a, j), p) =>
       if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM go
-    -- an object's universe def `X.U := range lo hi` names no program definition: it is `𝟙(X)`
-    if let some (x, _) := ps.uni.find? (·.2.1 == c) then return .op {} .id [← oexp d vars (.const x [])] []
+    -- an object's universe def `X.U := range lo hi` is the coreflexive on X's universe, `ran(⊤(1,X))` (`⊤`'s target reads
+    -- it, `uniTm`), never `𝟙(X)`; a base object's (`Obj.long`) has no universe of its own, so it stays `𝟙` (RELC-DEN3 fork)
+    if let some (x, _) := ps.uni.find? (·.2.1 == c) then
+      if (← base? (mkConst x)).isSome then return .op {} .id [← oexp d vars (.const x [])] []
+      return .op {} (.prim "ran") [] [.op {} .top [← oexp d vars (.const ``Rel.Obj.one []), ← oexp d vars (.const x [])] []]
     -- a row's Lean word `Row.x` (how `LeanOut` prints the row `x`, `Hom`) is the row `x`, read as the word `x` where
     -- `Op.table` has it (`max` is `.arith`, which runs at `1+N`), the bare row otherwise
     if c.getPrefix == `Rel.Prog.Row then if let some r := Prim.find? (short c) then
@@ -468,7 +474,7 @@ def program (own : List Name) (known : List String := []) : MetaM Program := do
     unless isRel (← getEnv) c do continue
     for k in ((← getConstInfo c).value?.map (·.getUsedConstants)).getD #[] do
       unless cs.contains k do cs := cs.push k
-  return (← bases own known) ++ (← laws ps [] ds cs) ++ ds
+  return (← bases ps own known) ++ (← laws ps [] ds cs) ++ ds
 
 /-- The definitions whose missing `den` this module has reported: a later `#rel_compile` of the module tries them
     again but does not repeat the warning. -/
