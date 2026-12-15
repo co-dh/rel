@@ -213,7 +213,8 @@ theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : ldiv (S₁ �
     _ ↔ S₂ ≫ T ≤ ldiv S₁ R := galois_ldiv _ _ _
     _ ↔ T ≤ ldiv S₂ (ldiv S₁ R) := galois_ldiv _ _ _
 
-/-- `R / (S ⊔ T) = R / S ⊓ R / T`: `R / ·` turns joins into meets; `U (S ⊔ T) = U S ⊔ U T` is `galois_ldiv`'s `l_sup`. -/
+/-- `R / (S ⊔ T) = R / S ⊓ R / T`: `R / ·` turns joins into meets;
+    `U (S ⊔ T) = U S ⊔ U T` is `galois_ldiv`'s `l_sup`. -/
 theorem rdiv_sup {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [DivisionAllegory C] {X Y Z : C}
     (R : X ⟶ Z) (S T : Y ⟶ Z) : rdiv R (S ⊔ T) = rdiv R S ⊓ rdiv R T :=
   eq_of_forall_le_iff fun U => calc
@@ -224,6 +225,67 @@ theorem rdiv_sup {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] 
     _ ↔ U ≤ rdiv R S ⊓ rdiv R T := le_inf_iff.symm
 
 end DivisionAllegory
+
+namespace Allegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [Allegory C] {X Y Z : C}
+
+/-- A simple `f` (`f° f ≤ 𝟙`) distributes over meets on its right (Freyd §2.13): `≥` is `modular'` at `f`, `R`,
+    `f T`, then `f° f ≤ 𝟙`. -/
+theorem simple_comp_inf {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R T : Y ⟶ Z) : f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
+  le_antisymm (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right))
+    (calc f ≫ R ⊓ f ≫ T ≤ f ≫ (R ⊓ (f° ≫ f ≫ T)) := modular' _ _ _
+      _ ≤ f ≫ (R ⊓ (𝟙 Y ≫ T)) :=
+        comp_mono le_rfl (inf_le_inf_left _ (by rw [← Category.assoc]; exact comp_mono hS le_rfl))
+      _ = f ≫ (R ⊓ T) := by rw [Category.id_comp])
+
+end Allegory
+
+namespace DivisionAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [DivisionAllegory C] {X Y Z : C}
+open Allegory
+
+/-- Dividing by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is composing with `f°`: `R / f = R f°`, as
+    `(· f) ⊣ (· f°)` and `(· f) ⊣ (· / f)` share their left adjoint. -/
+theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : rdiv R f = R ≫ f° :=
+  eq_of_forall_le_iff fun T => (galois_rdiv _ _ _).symm.trans
+    ⟨fun h => calc T = T ≫ 𝟙 Y := (Category.comp_id _).symm
+        _ ≤ T ≫ f ≫ f° := comp_mono le_rfl hE
+        _ = (T ≫ f) ≫ f° := (Category.assoc _ _ _).symm
+        _ ≤ R ≫ f° := comp_mono h le_rfl,
+     fun h => calc T ≫ f ≤ (R ≫ f°) ≫ f := comp_mono h le_rfl
+        _ = R ≫ f° ≫ f := Category.assoc _ _ _
+        _ ≤ R ≫ 𝟙 Z := comp_mono le_rfl hS
+        _ = R := Category.comp_id _⟩
+
+end DivisionAllegory
+
+namespace PowerAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)] [PowerAllegory C]
+  {X Y : C}
+open Allegory DivisionAllegory
+
+/-- `Λ R ∋ = R` (Freyd §2.41): `Λ R` is a map, so `lam_up` at `f = Λ R` reads it back. -/
+theorem Λ_eps_eq (R : X ⟶ Y) : lam R ≫ mem Y = R := (lam_up (lam_entire R) (lam_simple R)).1 rfl
+
+/-- `est(Q) = ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°` (B&dM 7.1's `max`, `doc/rel-architecture.zh.typ` §1): `s est(Q) b` when `b ∈ s` and
+    `b (Q ⊔ 𝟙) a` for every `a ∈ s`. -/
+def est (Q : Y ⟶ Y) : P Y ⟶ Y := mem Y ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y))°
+
+/-- `est(Q) ≤ ∋`: an extremum is a member. -/
+theorem est_le_eps (Q : Y ⟶ Y) : est Q ≤ mem Y := inf_le_left
+
+/-- **(7.5)**: `Λ S est(Q) = S ⊓ ((Q ⊔ 𝟙) / S)°`: `Λ S` is simple, so it enters both sides of the meet, and a map
+    `Λ S` divides as `(Λ S)°` (`rdiv_map`), so `((Q ⊔ 𝟙) / ∋) (Λ S)° = (Q ⊔ 𝟙) / (Λ S ∋)`. -/
+theorem Λ_comp_est (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) S)° :=
+  calc lam S ≫ est Q = lam S ≫ mem Y ⊓ lam S ≫ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y))° :=
+        simple_comp_inf (lam_simple S) _ _
+    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y) ≫ (lam S)°)° := by rw [Λ_eps_eq, recip_comp, recip_recip]
+    _ = S ⊓ (DivisionAllegory.rdiv (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y)) (lam S))° := by
+      rw [← rdiv_map (lam_entire S) (lam_simple S)]
+    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (lam S ≫ mem Y))° := by rw [rdiv_comp]
+    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) S)° := by rw [Λ_eps_eq]
+
+end PowerAllegory
 
 /-! ### `Core.Rel` is a distributive, division and power allegory: the fields, proved pointwise -/
 
@@ -347,7 +409,8 @@ theorem junc_comp (R : Rel α γ) (S : Rel β γ) (T : Rel γ δ) : junc R S ≫
 /-- `(R + S) [T,U] = [R T, S U]`, `R + S` the sum map `[R inl, S inr]`. -/
 theorem sumMap_junc {ε : Type u} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε) (U : Rel δ ε) :
     junc (R ≫ inl) (S ≫ inr) ≫ junc T U = junc (R ≫ T) (S ≫ U) :=
-  DistributiveAllegory.sumMap_junc (C := RelObj) (S := .of (α ⊕ β)) (Z := .of ε) (i := inl) (j := inr) isCoproduct R S T U
+  DistributiveAllegory.sumMap_junc (C := RelObj) (S := .of (α ⊕ β)) (Z := .of ε) (i := inl) (j := inr) isCoproduct
+    R S T U
 
 theorem junc_sumMap_recip (R : Rel α γ) (S : Rel β δ) :
     (junc (R ≫ inl) (S ≫ inr))° = junc (R° ≫ inl) (S° ≫ inr) :=

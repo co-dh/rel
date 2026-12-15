@@ -1625,8 +1625,7 @@ attribute [rel law] Core.Rel.comp_union
 /-- A simple `f` distributes over meets on its right (Freyd §2.13): both meets read `f`'s one image. -/
 @[rel law] theorem simpleCompInf {C : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (R T : B ⟶ C) :
     f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
-  le_antisymm (le_inf (Core.Rel.comp_mono le_rfl inf_le_left) (Core.Rel.comp_mono le_rfl inf_le_right))
-    (by rintro _ _ ⟨⟨b, hb, hr⟩, ⟨b', hb', ht⟩⟩; exact ⟨b, hb, hr, (hs b' b ⟨_, hb', hb⟩) ▸ ht⟩)
+  Core.Allegory.simple_comp_inf (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) (Z := .of C.El) hs R T
 
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
