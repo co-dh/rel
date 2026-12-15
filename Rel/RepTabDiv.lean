@@ -2384,6 +2384,23 @@ theorem nonEmptyToList_holds {n : USize} {X : Vals (.nonEmpty B) n} {T : Tab (.n
   · rintro ⟨⟨i, rfl⟩, rfl⟩
     exact ⟨i, rfl, (hr i).symm⟩
 
+theorem bagify_wf {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.bag B)}
+    (h : Tab.bagify X = .ok T) (hX : Vals.WF X) : T.WF := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  cases h
+  exact ⟨hX, hX⟩
+
+/-- **`bagify X` denotes `bagifyDen` on `X`**: the bag row reads the array row's slice as `Multiset.ofList`. -/
+theorem bagify_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.bag B)}
+    (h : Tab.bagify X = .ok T) (_hX : Vals.WF X) (xs : List B.El) (b : (Obj.bag B).El) :
+    T.Holds xs b ↔ (∃ i, X.row i = xs) ∧ b = (xs : Multiset B.El) := by
+  obtain ⟨m, lo, hi, f⟩ := X
+  cases h
+  simp only [Tab.Holds, ValsB.row]
+  constructor
+  · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, rfl⟩
+  · rintro ⟨⟨i, rfl⟩, rfl⟩; exact ⟨i, rfl, rfl⟩
+
 /-- The selected array column consists exactly of the source's non-empty cells. -/
 private theorem toNonEmpty_parts {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.nonEmpty B)}
     (h : Tab.toNonEmpty X = .ok T) (hX : Vals.WF X) :

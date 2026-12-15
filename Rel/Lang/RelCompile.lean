@@ -122,6 +122,7 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
   | (``Rel.Obj.L, #[a]) | (``Rel.Obj.arr, #[a]) => return .list (← go a)
   | (``Rel.Obj.P, #[a]) | (``Rel.Obj.set, #[a]) => return .set (← go a)
   | (``Rel.Obj.nonEmpty, #[a]) => return .nonEmpty (← go a)
+  | (``Rel.Obj.Bag, #[a]) | (``Rel.Obj.bag, #[a]) => return .bag (← go a)
   | (``Rel.Obj.prod, #[a, b]) => return .prod (← go a) (← go b)
   | (``Rel.Obj.sum, #[a, b]) | (``HAdd.hAdd, #[_, _, _, _, a, b]) => return .sum (← go a) (← go b)
   | (c, as) =>
@@ -211,7 +212,7 @@ def oinst : OExp → OExp → List (String × OExp) → Option (List (String × 
     | some o' => if o' == o then some σ else none
     | none => some ((n, o) :: σ)
   | .prod a b, .prod c d, σ | .sum a b, .sum c d, σ => oinst a c σ >>= oinst b d
-  | .list a, .list c, σ | .set a, .set c, σ | .nonEmpty a, .nonEmpty c, σ => oinst a c σ
+  | .list a, .list c, σ | .set a, .set c, σ | .nonEmpty a, .nonEmpty c, σ | .bag a, .bag c, σ => oinst a c σ
   -- a named object is matched by its shape only: a program renames objects (`abbrev Num : Obj := Obj.long`)
   | .name .., .name .., σ | .name .., .app .., σ | .app .., .name .., σ | .app .., .app .., σ | .each .., _, σ => some σ
   | _, _, _ => none

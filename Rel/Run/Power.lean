@@ -39,6 +39,12 @@ def nonEmptyToList {n : USize} (X : Vals (.nonEmpty B) n) : Except String (Tab (
   match X with
   | ⟨m, lo, hi, f⟩ => pure ⟨n, ⟨m, lo, hi, f⟩, ⟨m, lo, hi, f⟩⟩
 
+/-- **`bagify` on the arrays `X`** (`rowDens`: `bagifyDen`): a bag is stored as any of its lists, so the value side is
+    `X`'s own columns read at `Bag(B)`: no kernel, no sort. -/
+def bagify {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.bag B)) :=
+  match X with
+  | ⟨m, lo, hi, f⟩ => pure ⟨n, ⟨m, lo, hi, f⟩, ⟨m, lo, hi, f⟩⟩
+
 /-- Keep the cells with `lo < hi`, then read their columns at the non-empty object. -/
 def toNonEmpty {n : USize} (X : Vals (.arr B) n) : Except String (Tab (.arr B) (.nonEmpty B)) :=
   match X with

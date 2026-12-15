@@ -20,4 +20,17 @@ theorem bagify_simple : bagifyDen° ≫ bagifyDen ≤ 𝟙 (Obj.El (.bag B)) := 
 theorem bagify_surj : 𝟙 (Obj.El (.bag B)) ≤ bagifyDen° ≫ bagifyDen := fun m _ h => by
   subst h; obtain ⟨l, rfl⟩ := Quot.exists_rep m; exact ⟨l, rfl, rfl⟩
 
+/-- `bagify ≫ bagify°` is `List.Perm`: two lists have one bag iff one permutes the other (`Multiset.coe_eq_coe`). -/
+theorem bagify_perm : bagifyDen ≫ bagifyDen° = (List.Perm : List B.El → List B.El → Prop) :=
+  Rel.Core.Rel.ext fun _ _ => (graph_recip_graph _ _ _ _).trans Multiset.coe_eq_coe
+
+/-- `(bagify° × 𝟙) ≫ snoc ≫ bagify` (B&dM p.256 `snag`) puts the element into the bag: `(m, a) ↦ a ::ₘ m`. -/
+theorem snag_den : (rprodMap bagifyDen° (𝟙 B.El) ≫ graph fun p : List B.El × B.El => p.1 ++ [p.2]) ≫ bagifyDen =
+    graph fun p : Multiset B.El × B.El => p.2 ::ₘ p.1 := by
+  refine Rel.Core.Rel.ext fun ⟨m, a⟩ n => ⟨?_, ?_⟩
+  · rintro ⟨_, ⟨⟨l, b⟩, ⟨hl, rfl⟩, rfl⟩, rfl⟩; simp only at hl; subst hl
+    simpa [graph, bagifyDen] using (List.perm_append_singleton a l).symm
+  · rintro rfl; obtain ⟨l, rfl⟩ := Quot.exists_rep m
+    exact ⟨_, ⟨(l, a), ⟨rfl, rfl⟩, rfl⟩, by simpa [graph, bagifyDen] using (List.perm_append_singleton a l).symm⟩
+
 end Rel.Lang

@@ -13,7 +13,7 @@ import Rel.Run.Lang.Gen
 
 namespace Rel
 
-attribute [rel law] Obj.L Obj.P Obj.N
+attribute [rel law] Obj.L Obj.P Obj.N Obj.Bag
 
 namespace Prog
 open Rel.Lang
@@ -126,6 +126,8 @@ scoped infixr:35 " × " => prod
 /-- `toList`: a non-empty list read as a list; `toNonEmpty` its converse. -/
 @[rel law] def toList : A.L⁺ ⟶ A.L := toListDen
 @[rel law] def toNonEmpty : A.L ⟶ A.L⁺ := toListDen°
+/-- `bagify` (B&dM p.256): a list to the bag of its members; `bagify°` gives every order of a bag. -/
+@[rel law] def bagify : A.L ⟶ A.Bag := bagifyDen
 
 -- N2S
 /-- `{(a, v)}`: the one pair `(a, v)` (note §3, relation literal); the pair's objects come from the expected type. -/
@@ -212,7 +214,7 @@ open scoped Computability in
 /-- `pull(f, Q) ≜ dom(f Q)`, the row `pullRow` (`Prim.den_pullRow`). -/
 @[rel law] def pull (f : A ⟶ B) (Q : B ⟶ B) : A ⟶ A := dom (f ≫ Q)
 -- the rows whose `Rel.Prog` word already is the row's meaning, so a printed body names every row `Row.x`
-export Rel.Prog (dom ran elems plus minus cons L zip toList toNonEmpty «<»)
+export Rel.Prog (dom ran elems plus minus cons L zip toList toNonEmpty bagify «<»)
 -- a row reading its argument as a test (`inDom`) decides it classically, as `rowDens` does
 open Classical in
 @[rel law] def filter (T : A ⟶ A) : A.L ⟶ A.L := Core.Rel.graph fun xs => xs.filter fun x => decide (inDom T x)

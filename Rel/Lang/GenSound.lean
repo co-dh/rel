@@ -217,7 +217,7 @@ def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
    "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc",
    "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems",
-   "toList", "toNonEmpty", "α", "α°"] ++
+   "toList", "toNonEmpty", "bagify", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
 
 /-- What `Tm.gen_sound` asks of `t`: the body of each fixed point positive in its variable (`Tm.pol`, which
@@ -1383,6 +1383,11 @@ theorem rowOK_toList : RowOK "toList" := rowOK_of (c := RowCode.toList) rfl rfl 
   cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.nonEmptyToList_wf h hX,
     ⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.nonEmptyToList_holds h hX⟩
 
+theorem rowOK_bagify : RowOK "bagify" := rowOK_of (c := RowCode.bagify) rfl rfl fun _ σ _ _ _ _ hv => by
+  cases hv
+  cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.bagify_wf h hX,
+    ⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.bagify_holds h hX⟩
+
 theorem rowOK_toNonEmpty : RowOK "toNonEmpty" := rowOK_of (c := RowCode.toNonEmpty) rfl rfl fun _ σ _ _ _ _ hv => by
   cases hv
   cases σ <;> exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.toNonEmpty_wf h hX,
@@ -1538,6 +1543,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h44 : r.sym = "elems"; · rw [h44]; exact rowOK_elems
   by_cases hList : r.sym = "toList"; · rw [hList]; exact rowOK_toList
   by_cases hNonEmpty : r.sym = "toNonEmpty"; · rw [hNonEmpty]; exact rowOK_toNonEmpty
+  by_cases hBag : r.sym = "bagify"; · rw [hBag]; exact rowOK_bagify
   by_cases hAlpha : r.sym = "α"; · rw [hAlpha]; exact rowOK_alphaNonEmpty
   by_cases hAlphaConv : r.sym = "α°"; · rw [hAlphaConv]; exact rowOK_alphaNonEmptyConv
   by_cases hu : r.sym ∈ floatOps.map (·.1); · exact rowOK_float hu
@@ -1549,7 +1555,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
     h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
-    hList, hNonEmpty, hAlpha, hAlphaConv] at h
+    hList, hNonEmpty, hBag, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/
 theorem rowGens_proved {s : String} {f : List Obj → Codes → Option ((A : Obj) × (B : Obj) × Rel A B)}

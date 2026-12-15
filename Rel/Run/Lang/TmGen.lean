@@ -70,6 +70,7 @@ def OExp.at (vs : List String) (σ : List Obj) : OExp → Obj
   | .list a => .arr (a.at vs σ)
   | .set a => .set (a.at vs σ)
   | .nonEmpty a => .nonEmpty (a.at vs σ)
+  | .bag a => .bag (a.at vs σ)
   -- no row's signature has a `⟨θ ↦ A⟩` (the `#guard` below), so no row is read at one
   | .each .. | .app .. | .fix .. => .long
 

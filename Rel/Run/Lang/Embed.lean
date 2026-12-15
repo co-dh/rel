@@ -2753,6 +2753,7 @@ partial def obj : OExp → String
   | .list a => s!"({obj a}).L"
   | .set a => s!"({obj a}).P"
   | .nonEmpty a => s!"({obj a}).nonEmpty"
+  | .bag a => s!"({obj a}).Bag"
   -- `P(A)` is the power object, as `Elab.oty` reads it; any other head a declared parametric object
   | .app _ "P" [a] => s!"({obj a}).P"
   | .app _ n as => s!"({id tk n} {" ".intercalate (as.map obj)})"
@@ -2763,7 +2764,7 @@ partial def obj : OExp → String
 partial def vars : OExp → List String
   | .var _ n => [n]
   | .prod a b | .sum a b | .each _ a b => vars a ++ vars b
-  | .list a | .set a | .nonEmpty a | .fix _ a => vars a
+  | .list a | .set a | .nonEmpty a | .bag a | .fix _ a => vars a
   | .app _ _ as => as.flatMap vars
   | .name .. => []
 

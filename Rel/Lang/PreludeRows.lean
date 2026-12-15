@@ -48,12 +48,18 @@ private abbrev B1 : OExp := .var {} "B"
 local macro "list_row_objs" : tactic =>
   `(tactic| simp [Prim.objs, Option.orElse, Prim.vars, OExp.vars, OExp.unify, List.eraseDups,
     List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup, toListRow, toNonEmptyRow,
-    alphaNonEmpty, alphaNonEmptyConv])
+    alphaNonEmpty, alphaNonEmptyConv, bagifyRow])
 
 theorem Prim.den_toListRow {B : Obj} : Prim.den toListRow B.L⁺ (.arr B) [] = toListDen := by
   have ho : toListRow.objs B.L⁺ (.arr B) [] = some [B] := by list_row_objs
   unfold Prim.den
   rw [show rowDens.find? (·.1.sym == toListRow.sym) = some ⟨RowCode.toList, fun _ _ => toListDen⟩ from rfl]
+  simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
+
+theorem Prim.den_bagifyRow {B : Obj} : Prim.den bagifyRow (.arr B) (.bag B) [] = bagifyDen := by
+  have ho : bagifyRow.objs (.arr B) (.bag B) [] = some [B] := by list_row_objs
+  unfold Prim.den
+  rw [show rowDens.find? (·.1.sym == bagifyRow.sym) = some ⟨RowCode.bagify, fun _ _ => bagifyDen⟩ from rfl]
   simp only [List.map_nil, ho]; exact dif_pos ⟨rfl, rfl⟩
 
 theorem Prim.den_toNonEmptyRow {B : Obj} : Prim.den toNonEmptyRow (.arr B) B.L⁺ [] = toListDen° := by
