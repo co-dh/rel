@@ -30,7 +30,7 @@ attribute [rel law] Core.DivisionAllegory.rdiv_comp Core.Allegory.galois_comp_ma
 attribute [rel law] Core.Rel.galois_dom_top Core.Allegory.dom_comp_le Core.Allegory.dom_comp_self Core.Allegory.dom_comp_dom
   Core.Allegory.dom_eq_id_of_id_le
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
-attribute [rel law] sup_comm sup_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
+attribute [rel law] sup_comm sup_assoc inf_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.DivisionAllegory.rdiv_inf Core.DivisionAllegory.rdiv_sup
   Core.DivisionAllegory.ldiv_comp Core.DivisionAllegory.ldiv_inf Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap

@@ -197,6 +197,12 @@ theorem corefl_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C° = C :=
   calc C° = C° ⊓ C := by rel_step [] (inf_of_le_left (recip_mono (corefl_le_recip h)))
     _ = C := inf_of_le_right (corefl_le_recip h)
 
+/-- The domain through a coreflexive: `C ≤ 𝟙 ⟹ dom (R C) = 𝟙 ⊓ R C R°`; `(R C)° = C° R° = C R°`, then `C C = C`. -/
+theorem dom_comp_corefl (R : X ⟶ Y) {C : Y ⟶ Y} (h : C ≤ 𝟙 Y) : dom (R ≫ C) = 𝟙 X ⊓ R ≫ C ≫ R° :=
+  calc dom (R ≫ C) = 𝟙 X ⊓ R ≫ C ≫ C° ≫ R° := by rel_step [dom] (recip_comp R C)
+    _ = 𝟙 X ⊓ R ≫ C ≫ C ≫ R° := by rel_step [] (corefl_recip h)
+    _ = 𝟙 X ⊓ R ≫ C ≫ R° := by rel_step [] (corefl_comp_self h)
+
 /-- The converse of a commutation `P S ≤ S P` with `P` coreflexive and `S° = S`: `S P = S° P° = (P S)° ≤ (S P)° = P S`. -/
 theorem corefl_comp_ge_of_le {P S : X ⟶ X} (hP : P ≤ 𝟙 X) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : S ≫ P ≤ P ≫ S :=
   calc S ≫ P = S° ≫ P := by rel_step [] hS
@@ -649,6 +655,21 @@ theorem inf_comp_simple_le {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ 
 theorem inf_comp_simple {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Y) (T : X ⟶ Z) : (R ⊓ T ≫ f°) ≫ f = R ≫ f ⊓ T :=
   calc (R ⊓ T ≫ f°) ≫ f = ((R ⊓ T ≫ f°) ≫ f) ⊓ (R ≫ f ⊓ T) := by rel_step [] (inf_of_le_left (inf_comp_simple_le hS R T))
     _ = R ≫ f ⊓ T := inf_of_le_right (modular R f T)
+
+/-- `f° (R ⊓ f T) ≤ f° R ⊓ T` for a simple `f`: each meetand through `f°`, then `f° f ≤ 𝟙`. -/
+theorem recip_comp_inf_simple_le {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R : X ⟶ Z) (T : Y ⟶ Z) :
+    f° ≫ (R ⊓ f ≫ T) ≤ f° ≫ R ⊓ T :=
+  calc f° ≫ (R ⊓ f ≫ T) ≤ f° ≫ R ⊓ f° ≫ f ≫ T := by rel_step [] (comp_inf_le f° R (f ≫ T))
+    _ ≤ f° ≫ R ⊓ T := by rel_step [] hS
+
+/-- A simple `f` cancels a meet on the right of `f°`: `f° (R ⊓ f T) = f° R ⊓ T` (the converse of `inf_comp_simple`);
+    `≤` is `recip_comp_inf_simple_le`, `≥` the modular law at `f°`. -/
+theorem recip_comp_inf_simple {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R : X ⟶ Z) (T : Y ⟶ Z) :
+    f° ≫ (R ⊓ f ≫ T) = f° ≫ R ⊓ T :=
+  calc f° ≫ (R ⊓ f ≫ T) = f° ≫ (R ⊓ f ≫ T) ⊓ (f° ≫ R ⊓ T) := by
+        rel_step [] (inf_of_le_left (recip_comp_inf_simple_le hS R T))
+    _ = f° ≫ (R ⊓ f°° ≫ T) ⊓ (f° ≫ R ⊓ T) := by rel_step [] (recip_recip f)
+    _ = f° ≫ R ⊓ T := by rel_step [] (inf_of_le_right (modular' f° R T))
 
 /-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`): the unit is `𝟙 ≤ f f°` (entire), the counit
     `f° f ≤ 𝟙` (simple); their cells are `GaloisConnection.le_u_l`, `l_u_le`, `l_sup`, `u_inf`. -/

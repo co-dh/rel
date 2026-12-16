@@ -5,7 +5,7 @@
 -/
 module
 
-public import Rel.Core.Div
+public import Rel.Core.Allegory
 
 -- exposed: the bodies are unfolded by the denotation proofs
 @[expose] public section
@@ -77,47 +77,38 @@ theorem galois_any_pull {f : Rel α β} (hf : f° ≫ f ≤ 𝟙 β) :
     exact hQ⟩
 
 -- `P ≤ 𝟙` is needed: for `a ≠ a'` with `a f b`, `a' f b`, `P a a'` puts `b` in the right side only; `Q ≤ 𝟙` is not.
-/-- Frobenius: `∃_f(P ∩ f*(Q)) = ∃_f(P) ∩ Q` for simple `f` and a coreflexive `P`. -/
-theorem any_inter_pull {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f° ≫ f ≤ 𝟙 β) (hP : P ≤ 𝟙 α) :
+/-- Frobenius: `∃_f(P ∩ f*(Q)) = ∃_f(P) ∩ Q` for simple `f` and a coreflexive `P`: `P ∩ 𝟙 = P`, then `f` cancels the
+meet on its left (`inf_comp_simple`) and `f°` on its right (`recip_comp_inf_simple`). -/
+theorem any_inter_pull {α β : Type u} {f : Rel α β} {P : Rel α α} {Q : Rel β β} (hf : f° ≫ f ≤ 𝟙 β) (hP : P ≤ 𝟙 α) :
     any f (P ⊓ pull f Q) = any f P ⊓ Q :=
-  have s : ∀ {a b c}, f a b → f a c → b = c := fun h₁ h₂ => hf _ _ ⟨_, h₁, h₂⟩
-  ext fun b b' => ⟨fun ⟨e, a, h₁, a', ⟨hP', _, c, hc, d, hQ, hd⟩, h₂⟩ => by
-      obtain rfl : a = a' := hP _ _ hP'
-      obtain rfl : c = d := s hc hd
-      obtain rfl : b = b' := e
-      obtain rfl : c = b := s hc h₂
-      exact ⟨⟨rfl, a, h₁, a, hP', h₂⟩, hQ⟩,
-    fun ⟨⟨e, a, h₁, a', hP', h₂⟩, hQ⟩ => by
-      obtain rfl : a = a' := hP _ _ hP'
-      obtain rfl : b = b' := e
-      exact ⟨rfl, a, h₁, a, ⟨hP', rfl, b, h₁, b, hQ, h₁⟩, h₂⟩⟩
+  calc any f (P ⊓ pull f Q) = 𝟙 β ⊓ f° ≫ ((P ⊓ 𝟙 α) ⊓ f ≫ Q ≫ f°) ≫ f := by
+        rel_step [any, pull] (inf_assoc P (𝟙 α) (f ≫ Q ≫ f°))
+    _ = 𝟙 β ⊓ f° ≫ ((P ⊓ (f ≫ Q) ≫ f°) ≫ f) := by rel_step [] (inf_of_le_left hP)
+    _ = 𝟙 β ⊓ f° ≫ (P ≫ f ⊓ f ≫ Q) := by rel_step [] (Allegory.inf_comp_simple (C := RelObj) (f := f) hf P (f ≫ Q))
+    _ = 𝟙 β ⊓ (f° ≫ P ≫ f ⊓ Q) := by rel_step [] (Allegory.recip_comp_inf_simple (C := RelObj) (f := f) hf (P ≫ f) Q)
+    _ = any f P ⊓ Q := by rel_step [any] (inf_assoc (𝟙 β) (f° ≫ P ≫ f) Q)
 
 /-! ### Composition (ADJ-C4)
-  `any_comp` and `pull_comp` need no coreflexivity hypothesis. Beck–Chevalley is `any_comp` at `g := g°`, since
-  `pull g X = any g° X` by `recip_recip`. -/
+  `any_comp` and `pull_comp` need no coreflexivity hypothesis on the maps. `f*(Q) = dom(f Q)` for a coreflexive `Q`
+  (`dom_comp_corefl`), so `pull_comp` is locality (`dom_comp_dom`); `any f = pull f°`, so `any_comp` is `pull_comp`
+  at `g°`, `f°` (Beck–Chevalley). -/
+
+theorem pull_comp {α β γ : Type u} (f : Rel α β) (g : Rel β γ) (Q : Rel γ γ) (hQ : Q ≤ 𝟙 γ) :
+    pull (f ≫ g) Q = pull f (pull g Q) :=
+  calc pull (f ≫ g) Q = 𝟙 α ⊓ (f ≫ g ≫ Q) ≫ (f ≫ g ≫ Q)° := by
+        rel_step [pull, Allegory.dom] (Allegory.dom_comp_corefl (C := RelObj) (f ≫ g) hQ)
+    _ = 𝟙 α ⊓ (f ≫ (𝟙 β ⊓ (g ≫ Q) ≫ (g ≫ Q)°)) ≫ (f ≫ (𝟙 β ⊓ (g ≫ Q) ≫ (g ≫ Q)°))° := by
+        rel_step [Allegory.dom] (Allegory.dom_comp_dom (C := RelObj) (X := RelObj.of α) (Y := RelObj.of β) (Z := RelObj.of γ) f (g ≫ Q))
+    _ = 𝟙 α ⊓ f ≫ (𝟙 β ⊓ (g ≫ Q) ≫ (g ≫ Q)°) ≫ f° := by
+        rel_step [Allegory.dom] (Allegory.dom_comp_corefl (C := RelObj) f (inf_le_left (a := 𝟙 β) (b := (g ≫ Q) ≫ (g ≫ Q)°)))
+    _ = pull f (pull g Q) := by rel_step [pull, Allegory.dom] (Allegory.dom_comp_corefl (C := RelObj) g hQ)
 
 -- `P ≤ 𝟙` is needed: for `P x z` with `x ≠ z`, `f x y`, `f z w`, `g y c`, `g w c`, `y ≠ w`, the left side holds, the right not
-theorem any_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (P : Rel α α) (hP : P ≤ 𝟙 α) :
-    any (f ≫ g) P = any g (any f P) := by
-  apply Rel.ext; intro a c
-  simp only [any, inter_apply, comp_apply, recip_apply]
-  constructor
-  · rintro ⟨rfl, x, ⟨y, hxy, hya⟩, z, hxz, w, hzw, hwa⟩
-    obtain rfl : x = z := hP _ _ hxz
-    exact ⟨rfl, y, hya, y, ⟨rfl, x, hxy, x, hxz, hxy⟩, hya⟩
-  · rintro ⟨rfl, y, hya, z, ⟨rfl, u, hu, v, huv, hvz⟩, hzc⟩
-    exact ⟨rfl, u, ⟨y, hu, hya⟩, v, huv, y, hvz, hzc⟩
-
-theorem pull_comp (f : Rel α β) {γ : Type _} (g : Rel β γ) (Q : Rel γ γ) (hQ : Q ≤ 𝟙 γ) :
-    pull (f ≫ g) Q = pull f (pull g Q) := by
-  apply Rel.ext; intro a c
-  simp only [pull, inter_apply, comp_apply, recip_apply]
-  constructor
-  · rintro ⟨rfl, y, ⟨x, hax, hxy⟩, z, hyz, w, hcw, hwz⟩
-    obtain rfl : y = z := hQ _ _ hyz
-    exact ⟨rfl, x, hax, x, ⟨rfl, y, hxy, y, hyz, hxy⟩, hax⟩
-  · rintro ⟨rfl, b, hab, b', ⟨rfl, d, hbd, e, hde, heb⟩, -⟩
-    exact ⟨rfl, d, ⟨b, hab, hbd⟩, e, hde, b, hab, heb⟩
+theorem any_comp {α β γ : Type u} (f : Rel α β) (g : Rel β γ) (P : Rel α α) (hP : P ≤ 𝟙 α) :
+    any (f ≫ g) P = any g (any f P) :=
+  calc any (f ≫ g) P = pull (g° ≫ f°) P := by rel_step [any, pull] (Allegory.recip_comp (C := RelObj) f g)
+    _ = pull g° (pull f° P) := by rel_step [] (pull_comp g° f° P hP)
+    _ = any g (any f P) := by rel_step [any, pull] rfl
 
 /-- `𝓓 ⊣ (· ≫ ⊤)` (table 0.1a row `𝓓 ⊣ ·⊤`), `𝓓 R = 𝟙 ∩ R R°` the domain coreflexive: `𝓓 R ≤ A ↔ R ≤ A ⊤`. -/
 theorem galois_dom_top :
