@@ -101,16 +101,16 @@ theorem kstar_def (R : Rel α α) : R∗ = mu fun X => 𝟙 α ⊔ R ≫ X := rf
 /-- `R S ≤ S` gives `R∗ S ≤ S` at any `S : Rel α β`, the mirror of `compKstarLe`: `S/S` is an endo-relation above `𝟙`
     closed under `R`, so Mathlib's `kstar_le_of_mul_le_right` puts `R∗` below it. -/
 theorem kstarCompLe {R : Rel α α} {S : Rel α β} (h : R ≫ S ≤ S) : R∗ ≫ S ≤ S :=
-  have h1 : (1 : Rel α α) ≤ rdiv S S := (galois_rdiv S).le_u Relation.eq_comp.le
-  have hR : R * rdiv S S ≤ rdiv S S := (galois_rdiv S).le_u <|
-    calc (R ≫ rdiv S S) ≫ S
-      _ = R ≫ rdiv S S ≫ S := Relation.comp_assoc
+  have h1 : (1 : Rel α α) ≤ S / S := (galois_rdiv S).le_u Relation.eq_comp.le
+  have hR : R * (S / S) ≤ S / S := (galois_rdiv S).le_u <|
+    calc (R ≫ (S / S)) ≫ S
+      _ = R ≫ (S / S) ≫ S := Relation.comp_assoc
       -- (S/S) S ⊑ S
       _ ≤ R ≫ S := comp_mono le_rfl ((galois_rdiv S).l_u_le S)
       _ ≤ S := h
   calc R∗ ≫ S
     -- 𝟙 ⊑ S/S, R (S/S) ⊑ S/S ⟹ R∗ ⊑ S/S
-    _ ≤ rdiv S S ≫ S := comp_mono (kstar_le_of_mul_le_right h1 hR) le_rfl
+    _ ≤ (S / S) ≫ S := comp_mono (kstar_le_of_mul_le_right h1 hR) le_rfl
     -- (S/S) S ⊑ S
     _ ≤ S := (galois_rdiv S).l_u_le S
 
@@ -148,16 +148,16 @@ theorem mu_rolling {γ δ : Type} {φ : Rel γ δ → Rel α β} {ψ : Rel α β
 /-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : Rel β α`: `S\S` is an endo-relation above `𝟙` closed under `R`, so
     Mathlib's `kstar_le_of_mul_le_left` puts `R∗` below it; the companion's `closure-trans` division step. -/
 theorem compKstarLe {R : Rel α α} {S : Rel β α} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
-  have h1 : (1 : Rel α α) ≤ ldiv S S := (galois_ldiv S).le_u Relation.comp_eq.le
-  have hR : ldiv S S * R ≤ ldiv S S := (galois_ldiv S).le_u <|
-    calc S ≫ ldiv S S ≫ R
-      _ = (S ≫ ldiv S S) ≫ R := Relation.comp_assoc.symm
+  have h1 : (1 : Rel α α) ≤ S \ S := (galois_ldiv S).le_u Relation.comp_eq.le
+  have hR : S \ S * R ≤ S \ S := (galois_ldiv S).le_u <|
+    calc S ≫ (S \ S) ≫ R
+      _ = (S ≫ (S \ S)) ≫ R := Relation.comp_assoc.symm
       -- S (S\S) ⊑ S
       _ ≤ S ≫ R := comp_mono ((galois_ldiv S).l_u_le S) le_rfl
       _ ≤ S := h
   calc S ≫ R∗
     -- 𝟙 ⊑ S\S, (S\S) R ⊑ S\S ⟹ R∗ ⊑ S\S
-    _ ≤ S ≫ ldiv S S := comp_mono le_rfl (kstar_le_of_mul_le_left h1 hR)
+    _ ≤ S ≫ (S \ S) := comp_mono le_rfl (kstar_le_of_mul_le_left h1 hR)
     -- S (S\S) ⊑ S
     _ ≤ S := (galois_ldiv S).l_u_le S
 

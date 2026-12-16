@@ -187,7 +187,7 @@ theorem pull_rel {α β : Type*} {f : _root_.Rel α β} {Q : _root_.Rel β β} (
 /-- `all(f, P)`'s body `ran(f) − ran((dom(f) − P) f)` is `ran(f) ∩ ∀_f(P)` for a coreflexive `P` (classical: "no
     failing preimage" to "every preimage in `P`"). -/
 theorem all_rel {α β : Type*} {f : _root_.Rel α β} {P : _root_.Rel α α} (hP : P ≤ 𝟙 α) :
-    (𝟙 β ⊓ f° ≫ f) \ (𝟙 β ⊓ f° ≫ ((𝟙 α ⊓ f ≫ f°) \ P)° ≫ ((𝟙 α ⊓ f ≫ f°) \ P) ≫ f) =
+    sdiff (𝟙 β ⊓ f° ≫ f) (𝟙 β ⊓ f° ≫ (sdiff (𝟙 α ⊓ f ≫ f°) P)° ≫ sdiff (𝟙 α ⊓ f ≫ f°) P ≫ f) =
       (𝟙 β ⊓ f° ≫ f) ⊓ Core.Rel.every f P := by
   refine Core.Rel.ext fun b b' => and_congr_right fun h => ?_
   obtain rfl : b = b' := h.1
@@ -198,10 +198,10 @@ theorem all_rel {α β : Type*} {f : _root_.Rel α β} {P : _root_.Rel α α} (h
   obtain rfl := hP _ _ hc
   exact hnP hc
 
-/-- Within `ran(f)` the program's `f \ S` (`ldivDen`: `ldiv` bounded by the universes `UB`, `UC`) is `ldiv f S`, as
+/-- Within `ran(f)` the program's `f \ S` (`ldivDen`: `ldiv` bounded by the universes `UB`, `UC`) is `f \ S`, as
     `ran(f)` gives every point a column of `f`. -/
 theorem ran_inf_ldivDen {α β : Type*} {f : _root_.Rel α β} {S : _root_.Rel α β} {UB UC : _root_.Rel β β} :
-    (𝟙 β ⊓ f° ≫ f) ⊓ (Core.Rel.ldiv f S ⊓ (f° ≫ ⊤ ⊔ UB° ≫ ⊤ ≫ UC)) = (𝟙 β ⊓ f° ≫ f) ⊓ Core.Rel.ldiv f S := by
+    (𝟙 β ⊓ f° ≫ f) ⊓ (f \ S ⊓ (f° ≫ ⊤ ⊔ UB° ≫ ⊤ ≫ UC)) = (𝟙 β ⊓ f° ≫ f) ⊓ f \ S := by
   rw [← inf_assoc, inf_eq_left]
   exact fun _ _ ⟨⟨_, a, h, _⟩, _⟩ => Or.inl ⟨a, h, trivial⟩
 

@@ -19,12 +19,12 @@ partial `lamDen`/`estDen` with `memDen` instantiate them as `Λ`, `est`, `∋` o
 
 /-- `Λ(X) ≤ X / ∋ ⊓ (∋ / X)°`: Core's bound `lam_comp_recip_lam_le` at `m = memDen`, through `lamDen_eq_lam`. -/
 theorem lamDen_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) :
-    lamDen X ≤ rdiv X memDen ⊓ (rdiv memDen X)° :=
+    lamDen X ≤ X / memDen ⊓ (memDen / X)° :=
   calc lamDen X = _ := lamDen_eq_lam X
     _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of _) X ≫
           (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of _) memDen)° ≫ @Eq _ :=
         comp_mono le_rfl (comp_mono le_rfl fun _ _ h => h.1)
-    _ ≤ rdiv X memDen ⊓ (rdiv memDen X)° := by
+    _ ≤ X / memDen ⊓ (memDen / X)° := by
         rw [Relation.comp_eq]
         exact Core.PowerAllegory.lam_comp_recip_lam_le (C := Core.RelObj) (X := .of _) (Y := .of _) X memDen
 
@@ -39,7 +39,7 @@ theorem recip_comp_lamDen_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) 
 /-- `∋° est(Q) ≤ (Q ⊔ 𝟙)°` on arrays, `Q` the pair test read back (`qtDen`). -/
 theorem recip_mem_comp_estDen_le {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
     memDen° ≫ estDen TQ ≤ (qtDen TQ ⊔ @Eq (Obj.El B))° :=
-  calc memDen° ≫ estDen TQ ≤ memDen° ≫ ldiv memDen° (@Eq _ ⊔ (qtDen TQ)°) := comp_mono le_rfl inf_le_right
+  calc memDen° ≫ estDen TQ ≤ memDen° ≫ (memDen° \ (@Eq _ ⊔ (qtDen TQ)°)) := comp_mono le_rfl inf_le_right
     _ ≤ @Eq _ ⊔ (qtDen TQ)° := (galois_ldiv _).l_u_le _
     _ = (qtDen TQ ⊔ @Eq (Obj.El B))° :=  by
       rw [recip_union, show (@Eq (Obj.El B))° = @Eq _ from Core.Allegory.recip_id (C := Core.RelObj) (X := .of (Obj.El B)), sup_comm]

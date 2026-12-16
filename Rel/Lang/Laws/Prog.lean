@@ -73,7 +73,7 @@ variable {A B : Obj}
 
 /-- Freyd.Alg.leftDiv_div (00-laws.typ:107): `S \ (X / W) = (S \ X) / W`, the two divisions commute. -/
 @[rel law] theorem ldivRdiv {C D : Obj} (S : A ⟶ B) (X : A ⟶ C) (W : D ⟶ C) :
-    Core.Rel.ldiv S (Core.Rel.rdiv X W) = Core.Rel.rdiv (Core.Rel.ldiv S X) W :=
+    S \ (X / W) = S \ X / W :=
   Core.Rel.ext fun _ _ => by
     simp only [Core.Rel.ldiv_apply, Core.Rel.rdiv_apply]
     exact ⟨fun h c hc a ha => h a ha c hc, fun h a ha c hc => h c hc a ha⟩
@@ -121,12 +121,11 @@ theorem lam_eq (R : A ⟶ B) : Λ R = (Core.PowerAllegory.lam (C := Core.RelObj)
   subst ht
   exact (Rel.Lang.elemsDen_memDen s b).symm.trans (Set.ext_iff.1 e b).symm
 
+open Core.DivisionAllegory in
 /-- The `_den` bridge of `elems`: an array holds every set of at most one member, the premise of
     `Core.PowerAllegory.id_le_lam_comp_recip_lam` (`[]` or `[c]`). -/
 theorem lam_elems_subsingleton :
-    (CategoryTheory.CategoryStruct.id _ ⊓ Core.DivisionAllegory.rdiv (Core.DivisionAllegory.ldiv
-      (Core.PowerAllegory.mem (C := Core.RelObj) (.of B.El))° (CategoryTheory.CategoryStruct.id _))
-      (Core.PowerAllegory.mem _) : Core.PowerAllegory.P (C := Core.RelObj) (.of B.El) ⟶ _) ≤
+    (CategoryTheory.CategoryStruct.id _ ⊓ (Core.PowerAllegory.mem (C := Core.RelObj) (.of B.El))° \ CategoryTheory.CategoryStruct.id _ / Core.PowerAllegory.mem _ : Core.PowerAllegory.P (C := Core.RelObj) (.of B.El) ⟶ _) ≤
       (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (elems ≫ «∋»))° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of B.P.El) (elems ≫ «∋») := by
   rintro s s' ⟨e, h⟩
   subst e
@@ -1421,13 +1420,13 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
 @[rel law] theorem hyloLe {C : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (e' : Obj.one ⟶ C) (S' : C × A ⟶ C) (X : B ⟶ C)
     (h : e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' ≤ X) : ⦇e, S⦈° ≫ ⦇e', S'⦈ ≤ X :=
   (Core.Rel.galois_ldiv ⦇e, S⦈°).l_le <| foldLe <| (Core.Rel.galois_ldiv ⦇e, S⦈°).le_u <|
-  calc ⦇e, S⦈° ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S')
+  calc ⦇e, S⦈° ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, S⦈° \ X × 𝟙) ≫ S')
       = (e° ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ S° ≫ (⦇e, S⦈ × 𝟙)° ≫ Row.snoc) ≫
-          ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S') := by rel_step [] (foldLCancel e S)
+          ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, S⦈° \ X × 𝟙) ≫ S') := by rel_step [] (foldLCancel e S)
     _ = (e° ≫ (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ⊔ S° ≫ (⦇e, S⦈° × 𝟙) ≫ Row.snoc) ≫
-          ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S') := by
+          ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, S⦈° \ X × 𝟙) ≫ S') := by
         rel_step [prod] (Core.BiRelator.prod_map_recip ⦇e, S⦈ (𝟙 : A ⟶ A))
-    _ = e° ≫ e' ⊔ S° ≫ (⦇e, S⦈° ≫ Core.Rel.ldiv ⦇e, S⦈° X × 𝟙) ≫ S' := nilSnocRecip _ _ _ _ _ _
+    _ = e° ≫ e' ⊔ S° ≫ (⦇e, S⦈° ≫ (⦇e, S⦈° \ X) × 𝟙) ≫ S' := nilSnocRecip _ _ _ _ _ _
     _ ≤ e° ≫ e' ⊔ S° ≫ (X × 𝟙) ≫ S' := by rel_step [] ((Core.Rel.galois_ldiv ⦇e, S⦈°).l_u_le X)
     _ ≤ X := h
 
