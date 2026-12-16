@@ -255,6 +255,26 @@ theorem lamSet_eq_lam {A B : Obj} (X : _root_.Rel A.El B.El) :
   Core.Rel.ext fun a s => (lamSet_iff X a s).trans
     ⟨fun h => ⟨_, rfl, Set.ext fun b => (h b).symm⟩, fun ⟨_, e, h⟩ b => by subst e; exact (Set.ext_iff.1 h b).symm⟩
 
+/-- `Λ` on arrays is Core's `Λ X` enumerated: the sorted array of `Λ X a` is the one sorted array whose members are
+    the set `Λ X a`, `lamDen X = Λ X (Λ ∋)° ⌈sorted⌉`. -/
+theorem lamDen_eq_lam {A B : Obj} (X : _root_.Rel A.El B.El) :
+    lamDen X = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) X ≫
+      (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of B.El) memDen)° ≫
+        corefl (List.Pairwise B.lt) :=
+  Core.Rel.ext fun a ys => (lamDen_iff X a ys).trans
+    ⟨fun ⟨hs, h⟩ => ⟨_, rfl, ys, Set.ext fun b => (h b).symm, rfl, hs⟩,
+     fun ⟨_, e, _, h, e', hs⟩ => by subst e e'; exact ⟨hs, fun b => (Set.ext_iff.1 h b).symm⟩⟩
+
+/-- `est` on arrays is Core's `est` after `Λ(∋)`, the pair test `TQ` read back as `qtDen TQ`: both are
+    `∋ ⊓ ((Q ⊔ 𝟙) / ∋)°` (`Λ_comp_est`), `estDen` writing the division on the left of `∋°`. -/
+theorem estDen_eq_est {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
+    estDen TQ = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of B.El) memDen ≫
+      Core.PowerAllegory.est (C := Core.RelObj) (qtDen TQ) := by
+  refine Eq.trans ?_
+    (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of B.El) memDen (qtDen TQ)).symm
+  exact Core.Rel.ext fun _ _ => and_congr Iff.rfl (forall_congr' fun _ => imp_congr_right fun _ =>
+    Or.comm.trans (or_congr Iff.rfl eq_comm))
+
 
 /-- `Λ X ≫ toSet° ≫ toSet = Λ X` where every set of `X` is finite (`Λ X ≫ toSet°` entire): the finite sets are a
     retract of `Λ X`'s image, so the bridge `lamSet_eq_lam` loses no point of `Λ X` there. -/
