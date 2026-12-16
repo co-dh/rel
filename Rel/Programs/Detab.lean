@@ -81,6 +81,13 @@ def tc : (Col × Col) × Ch ⟶ Col × Col :=
   h ≫ ⟨π₁ ≫ π₁ ≫ succ Col.U, k⟩ ⊔ (dom (π₂ ≫ bl) - h) ≫ ⟨z, k⟩ ⊔ dom (π₂ ≫ nl) ≫ ⟨z, z⟩ ⊔
   dom (π₂ ≫ (Ch.U - bl - nl)) ≫ ⟨z, k⟩
 
+/-- count(c,a) = (a=NL → 0, c+1): the step of col ≜ ⦇[zero,count]⦈ (entab-defn, B&dM p.247) -/
+def count : Col × Ch ⟶ Col := dom (π₂ ≫ nl) ≫ z ⊔ dom (π₂ ≫ (Ch.U - nl)) ≫ π₁ ≫ succ Col.U
+/-- col: the column the string ends at, 0…24 only (owner decision M: `Col` stays bounded) -/
+def col : Ch.L ⟶ Col := ⦇z, count⦈
+/-- tbc: the trailing blanks held back, the first of ⟨tbc,col⟩ = ⦇⟨z,z⟩,tc⦈ (B&dM p.251) -/
+def tbc : Ch.L ⟶ Col := ⦇⟨z, z⟩, tc⦈ ≫ π₁
+
 /-- op((x,(t,c)),a): hold the blank, or emit a tab on a tab stop, or cash the t held blanks in and append a. -/
 def g : (Ch.L × (Col × Col)) × Ch ⟶ (Ch.L × (Col × Col)) × Ch := dom (⟨π₁ ≫ π₂, π₂⟩ ≫ h)
 def op : (Ch.L × (Col × Col)) × Ch ⟶ Ch.L × (Col × Col) :=
@@ -132,6 +139,12 @@ warning: #rel_compile: no `Rel.Programs.Detab.h.den`: simp leaves both sides wit
 warning: #rel_compile: no `Rel.Programs.Detab.k.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Programs.Detab.tc.den`: simp leaves both sides with the same constants, arranged differently
+---
+warning: #rel_compile: no `Rel.Programs.Detab.count.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
+---
+warning: #rel_compile: no `Rel.Programs.Detab.col.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
+---
+warning: #rel_compile: no `Rel.Programs.Detab.tbc.den`: simp leaves both sides with the same constants, arranged differently
 ---
 warning: #rel_compile: no `Rel.Programs.Detab.g.den`: simp leaves the run term's side with [Rel.Obj.arr]
 ---
