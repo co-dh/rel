@@ -43,6 +43,14 @@ def corefl (P : α → Prop) : Rel α α := fun a b => a = b ∧ P a
 /-- `⟨R,S⟩`: `a` to `(b,c)` when `R a b` and `S a c`. -/
 def rpair (R : Rel γ α) (S : Rel γ β) : Rel γ (α × β) := fun c p => R c p.1 ∧ S c p.2
 
+-- protected: `Rel.Prog.π₁` is the Obj-typed shell over it, and both namespaces are opened together; reducible, so a
+-- `graph` lemma still matches it
+/-- `π₁ : α × β ⟶ α`, the first projection, tabulating `⊤` with `π₂` (`isProduct`). -/
+@[reducible] protected def π₁ : Rel (α × β) α := graph Prod.fst
+
+/-- `π₂ : α × β ⟶ β`, the second projection. -/
+@[reducible] protected def π₂ : Rel (α × β) β := graph Prod.snd
+
 /-- `R × S` on pairs. -/
 def rprodMap (R : Rel α γ) (S : Rel β δ) : Rel (α × β) (γ × δ) := fun p q => R p.1 q.1 ∧ S p.2 q.2
 

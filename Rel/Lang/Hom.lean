@@ -63,8 +63,10 @@ variable {A B C D : Obj}
 @[rel law] def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
 @[rel law] def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
 @[rel law] def prod (R : A ⟶ C) (S : B ⟶ D) : A × B ⟶ C × D := Core.Rel.rprodMap R S
-@[rel law] def π₁ : A × B ⟶ A := Core.Rel.graph Prod.fst
-@[rel law] def π₂ : A × B ⟶ B := Core.Rel.graph Prod.snd
+@[rel law] def π₁ : A × B ⟶ A := Core.Rel.π₁
+@[rel law] def π₂ : A × B ⟶ B := Core.Rel.π₂
+-- a run term's projection denotes `graph Prod.fst`: `#rel_compile`'s simp unfolds the core projection to meet it
+attribute [rel_hom] Core.Rel.π₁ Core.Rel.π₂
 @[rel law] def inl : A ⟶ A + B := Core.Rel.inl
 @[rel law] def inr : B ⟶ A + B := Core.Rel.inr
 -- `gcongr` lemmas, so that `rel_step`'s `grw` applies an inclusion inside a junction, a pair or a product

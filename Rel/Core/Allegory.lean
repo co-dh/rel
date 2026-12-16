@@ -2135,7 +2135,7 @@ theorem isCoproduct :
 
 /-- `π₁`, `π₂` tabulate `⊤ : α ⟶ β`: `α × β` is their product. -/
 theorem isProduct :
-    Allegory.Tabulates (C := RelObj) (X := .of α) (Y := .of β) (T := .of (α × β)) (graph Prod.fst) (graph Prod.snd) ⊤ where
+    Allegory.Tabulates (C := RelObj) (X := .of α) (Y := .of β) (T := .of (α × β)) Rel.π₁ Rel.π₂ ⊤ where
   f_entire p _ h := ⟨p.1, rfl, h ▸ rfl⟩
   f_simple _ _ := fun ⟨_, h1, h2⟩ => h1.trans h2.symm
   g_entire p _ h := ⟨p.2, rfl, h ▸ rfl⟩
@@ -2150,17 +2150,19 @@ theorem dom_graph (f : α → β) : Allegory.dom (C := RelObj) (X := .of α) (Y 
 /-- `⟨R,S⟩` is the allegory's pair at `isProduct`, `R π₁° ⊓ S π₂°`. -/
 theorem rpair_eq_pair (R : Rel γ α) (S : Rel γ β) :
     rpair R S = Allegory.pair (C := RelObj) (X := .of γ) (P := .of (α × β)) (A := .of α) (B := .of β)
-      (graph Prod.fst) (graph Prod.snd) R S :=
+      Rel.π₁ Rel.π₂ R S :=
   ext fun _ _ => ⟨fun ⟨r, s⟩ => ⟨⟨_, r, rfl⟩, _, s, rfl⟩, fun ⟨⟨_, r, h1⟩, _, s, h2⟩ => ⟨h1 ▸ r, h2 ▸ s⟩⟩
 
 /-- `X ⟨R,S⟩ ⊑ ⟨X R, X S⟩` (B&dM p.93, first step of (8.3.2c)): `comp_pair_le` at `isProduct`. -/
-theorem comp_rpair_le (X : Rel δ γ) (R : Rel γ α) (S : Rel γ β) : X ≫ rpair R S ≤ rpair (X ≫ R) (X ≫ S) := by
-  rw [rpair_eq_pair, rpair_eq_pair]; exact Allegory.comp_pair_le (C := RelObj) X R S
+theorem comp_rpair_le (X : Rel δ γ) (R : Rel γ α) (S : Rel γ β) : X ≫ rpair R S ≤ rpair (X ≫ R) (X ≫ S) :=
+  calc X ≫ rpair R S ≤ rpair (X ≫ R) (X ≫ S) := by
+        rel_step [rpair_eq_pair] (Allegory.comp_pair_le (C := RelObj) (p := Rel.π₁) (q := Rel.π₂) X R S)
 
 /-- A simple `X` distributes over `⟨R,S⟩`: `simple_comp_pair` at `isProduct`. -/
 theorem simple_comp_rpair {X : Rel δ γ} (hX : X° ≫ X ≤ 𝟙 γ) (R : Rel γ α) (S : Rel γ β) :
-    X ≫ rpair R S = rpair (X ≫ R) (X ≫ S) := by
-  rw [rpair_eq_pair, rpair_eq_pair]; exact Allegory.simple_comp_pair (C := RelObj) hX R S
+    X ≫ rpair R S = rpair (X ≫ R) (X ≫ S) :=
+  calc X ≫ rpair R S = rpair (X ≫ R) (X ≫ S) := by
+        rel_step [rpair_eq_pair] (Allegory.simple_comp_pair (C := RelObj) (p := Rel.π₁) (q := Rel.π₂) hX R S)
 
 /-- `⟨R,S⟩` of simple `R`, `S` is simple: `pair_simple` at `isProduct`. -/
 theorem rpair_simple {R : Rel γ α} {S : Rel γ β} (hR : R° ≫ R ≤ 𝟙 α) (hS : S° ≫ S ≤ 𝟙 β) :
@@ -2169,14 +2171,16 @@ theorem rpair_simple {R : Rel γ α} {S : Rel γ β} (hR : R° ≫ R ≤ 𝟙 α
         rel_step [rpair_eq_pair] (Allegory.pair_simple (C := RelObj) isProduct hR hS)
 
 /-- `⟨R,S⟩ π₁ = R` for an entire `S`: `pair_outl` at `isProduct`, where `dom S = 𝟙`. -/
-theorem rpair_fst {R : Rel γ α} {S : Rel γ β} (hS : 𝟙 γ ≤ S ≫ S°) : rpair R S ≫ graph Prod.fst = R := by
-  rw [rpair_eq_pair]
-  exact (Allegory.pair_outl (C := RelObj) isProduct R S).trans ((congrArg (Relation.Comp · R) (inf_of_le_left hS)).trans Relation.eq_comp)
+theorem rpair_fst {R : Rel γ α} {S : Rel γ β} (hS : 𝟙 γ ≤ S ≫ S°) : rpair R S ≫ Rel.π₁ = R :=
+  calc rpair R S ≫ Rel.π₁ = (𝟙 γ ⊓ S ≫ S°) ≫ R := by
+        rel_step [rpair_eq_pair] (Allegory.pair_outl (C := RelObj) isProduct R S)
+    _ = R := by rel_step [] (inf_of_le_left hS)
 
 /-- `⟨R,S⟩ π₂ = S` for an entire `R`: `pair_outr` at `isProduct`, where `dom R = 𝟙`. -/
-theorem rpair_snd {R : Rel γ α} {S : Rel γ β} (hR : 𝟙 γ ≤ R ≫ R°) : rpair R S ≫ graph Prod.snd = S := by
-  rw [rpair_eq_pair]
-  exact (Allegory.pair_outr (C := RelObj) isProduct R S).trans ((congrArg (Relation.Comp · S) (inf_of_le_left hR)).trans Relation.eq_comp)
+theorem rpair_snd {R : Rel γ α} {S : Rel γ β} (hR : 𝟙 γ ≤ R ≫ R°) : rpair R S ≫ Rel.π₂ = S :=
+  calc rpair R S ≫ Rel.π₂ = (𝟙 γ ⊓ R ≫ R°) ≫ S := by
+        rel_step [rpair_eq_pair] (Allegory.pair_outr (C := RelObj) isProduct R S)
+    _ = S := by rel_step [] (inf_of_le_left hR)
 
 /-- `Λ(R ∪ S) = ⟨ΛR, ΛS⟩ cup` (B&dM p.93, (8.3.2c)): `PowerAllegory.lam_sup` at `isProduct`, through the bridge
     `graph(∪) = Λ(π₁ ∋ ⊔ π₂ ∋)`. -/
@@ -2201,9 +2205,11 @@ theorem unitObj : Allegory.UnitObj (C := RelObj) (.of PUnit) where
 /-- `⟨R,S⟩ (T × U) = ⟨R T, S U⟩` (B&dM (5.3)), the dual of `sumMap_junc`: absorption at `isProduct`, through the
     middle product `δ × β`. -/
 theorem rpair_rprodMap {ε : Type u} (R : Rel γ α) (S : Rel γ β) (T : Rel α δ) (U : Rel β ε) :
-    rpair R S ≫ rprodMap T U = rpair (R ≫ T) (S ≫ U) := by
-  rw [← rpair_comp_eq_rprodMap, rpair_eq_pair, rpair_eq_pair, rpair_eq_pair]
-  exact Allegory.pair_comp_prod (C := RelObj) isProduct isProduct (isProduct (α := δ) (β := β)) R S T U
+    rpair R S ≫ rprodMap T U = rpair (R ≫ T) (S ≫ U) :=
+  calc rpair R S ≫ rprodMap T U = rpair R S ≫ rpair (Rel.π₁ ≫ T) (Rel.π₂ ≫ U) := by
+        rel_step [] (rpair_comp_eq_rprodMap T U)
+    _ = rpair (R ≫ T) (S ≫ U) := by
+        rel_step [rpair_eq_pair] (Allegory.pair_comp_prod (C := RelObj) isProduct isProduct (isProduct (α := δ) (β := β)) R S T U)
 
 /-- `inl [R,S] = R`. -/
 theorem inl_junc (R : Rel α γ) (S : Rel β γ) : inl ≫ junc R S = R :=
