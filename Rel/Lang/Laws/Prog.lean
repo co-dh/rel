@@ -1667,6 +1667,20 @@ attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Co
     f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
   Core.Allegory.simple_comp_inf (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) (Z := .of C.El) hs R T
 
+/-- (7.5) on arrays, the bridge to Core's `est`: where `Λ(S)` has a set at every point, the extremum of `Λ(S)`'s set is
+    Core's `Λ(S) est(Q)`, both being `S ⊓ ((Q ⊔ 𝟙) / S)°` (`Core.PowerAllegory.Λ_comp_est`). -/
+@[rel law] theorem lamEst (S : A ⟶ B) (Q : B ⟶ B) (h : dom (Λ S) = 𝟙) :
+    Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) =
+      Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S ≫
+        Core.PowerAllegory.est (C := Core.RelObj) Q :=
+  calc Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°)
+      = Λ S ≫ (elems ≫ «∋») ⊓ Λ S ≫ ((Q ⊔ 𝟙) / (elems ≫ «∋»))° := simpleCompInf (lamSimple S) _ _
+    _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) ≫ (Λ S)°)° := by rw [lamEps S h, Relation.flip_comp, flip_flip]
+    _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) / Λ S)° := by rw [divMap h (lamSimple S)]
+    _ = S ⊓ ((Q ⊔ 𝟙) / (Λ S ≫ (elems ≫ «∋»)))° := by rw [← Core.Rel.rdiv_comp]
+    _ = S ⊓ ((Q ⊔ 𝟙) / S)° := by rw [lamEps S h]
+    _ = _ := (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S Q).symm
+
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
 

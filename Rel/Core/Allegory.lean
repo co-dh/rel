@@ -1990,6 +1990,14 @@ theorem lam_sup (R S : Rel α β) :
       exact iff_of_eq (congrArg (s = ·) (Set.ext fun b => ⟨fun h => h.elim (fun h => Or.inl ⟨_, rfl, h⟩) (fun h => Or.inr ⟨_, rfl, h⟩), fun h => h.elim (fun ⟨_, e, m⟩ => Or.inl (e ▸ m)) (fun ⟨_, e, m⟩ => Or.inr (e ▸ m))⟩))]
   exact PowerAllegory.lam_sup (C := RelObj) isProduct R S
 
+
+/-- `Λ(U R ⊔ S) est(Q) = U R ⊔ V S` over a coreflexive partition: `PowerAllegory.lam_sup_comp_est` at `RelObj`. -/
+theorem lam_sup_comp_est {R S : Rel α β} {U V : Rel α α} (Q : Rel β β) (hR : R° ≫ R ≤ 𝟙 β) (hS : S° ≫ S ≤ 𝟙 β)
+    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 β)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 β) = ⊥) (hU : U ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 α)
+    (hUV' : U ⊓ V = ⊥) :
+    Relation.Comp (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) (Relation.Comp U R ⊔ S))
+      (PowerAllegory.est (C := RelObj) (Y := .of β) Q) = Relation.Comp U R ⊔ Relation.Comp V S :=
+  PowerAllegory.lam_sup_comp_est (C := RelObj) Q hR hS hb hs hU hUV hUV'
 /-- A one-point type is the unit: `⊤ ≤ 𝟙` as its points are equal, `⊤` entire as it has one. -/
 theorem unitObj : Allegory.UnitObj (C := RelObj) (.of PUnit) where
   top_le_id a b _ := Subsingleton.elim a b
