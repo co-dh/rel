@@ -9,10 +9,10 @@ rel_module
 
 Not restated: `pickBranchLe` (if `P ⊑ H` then `P Y ⊑ H Y`) is `Core.Rel.comp_mono h le_rfl`; `gFn_inl` (10.3a,
 p.144, `g ≜ [zero, penalty]`: `inl [Z, P] = Z`) is `Core.Rel.inl_junc`.
-Ported over parameters: `k_mono` as `kMono`, with `zero`, `penalty`, `bmax` and `≥` parameters and `bmax`'s monotonicity
+Ported over parameters: `k_mono` as `kMono` and `cost_alg_k` as `costAlgK` (`cost`'s equations hypotheses), with `zero`, `penalty`, `bmax` and `≥` parameters and `bmax`'s monotonicity
 a hypothesis, since the penalty `ct − due` is signed and rel has no signed object.
 Not ported: `R_eq` (a syntactic identity, and `cost` needs signed arithmetic); `penalty_eq_bagPenalty`
-(`penalty` needs signed arithmetic); `cost_alg_bmax`, `cost_alg_k`,
+(`penalty` needs signed arithmetic); `cost_alg_bmax`,
 `tardy_mono`, `tardy_tail` (subtraction, multiplication and maximum on signed integers, `F.map` of a relator);
 `tardy_branch` (`est_arm₂_le` over `F Unit Job` with `Bag Job`); `run_cands`, `run_chosen`, `run_sched`,
 `run_cost` (negative penalties no unsigned `obj` holds). -/
@@ -87,6 +87,27 @@ theorem kMono (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N �
     _ ≤ [zero ≫ ge, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax ≫ ge] := by rel_step [] hr
     _ = kStep zero penalty bmax ≫ ge := by
         rel_step [kStep] (Core.Rel.junc_comp zero (pair (π₁ ≫ π₁) (pair (π₁ ≫ π₂) π₂) ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax) ge)
+
+/-- companion (10.3b) tardy-cost-k (PDF p.144), B&amp;dM p.256: `α cost = F⟨cost, bagify⟩ k` — the cost of a schedule is got
+    from the cost and the bag of the schedule before its last job, and that job. `cost`'s two equations (`hnil`,
+    `hsnoc`: `cost (xs ⧺ [j]) = bmax (cost xs, penalty (xs, j))`) and `penalty` reading only the bag (`hpen`) are
+    hypotheses over the parameters, as in `kMono`. -/
+theorem costAlgK (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N)
+    (hnil : nil ≫ cost = zero) (hsnoc : Row.snoc ≫ cost = ⟨π₁ ≫ cost, penalty⟩ ≫ bmax)
+    (hpen : (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ penalty = penalty) :
+    ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost
+      = [inl, (⟨cost, bagify⟩ × 𝟙) ≫ inr] ≫ kStep zero penalty bmax :=
+  calc ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost = ([nil ≫ cost, Row.snoc ≫ cost] : Obj.one + (A.L × A) ⟶ N) := by
+        rel_step [] (Core.Rel.junc_comp (nil (A := Obj.one)) Row.snoc cost)
+    _ = [zero, Row.snoc ≫ cost] := by rel_step [] hnil
+    _ = [zero, ⟨π₁ ≫ cost, penalty⟩ ≫ bmax] := by rel_step [] hsnoc
+    _ = [zero, ⟨π₁ ≫ cost, (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ penalty⟩ ≫ bmax] := by rel_step [] hpen.symm
+    _ = [zero, ⟨π₁ ≫ cost, bagify × 𝟙⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax] := by
+        rel_step [] (pairProd (π₁ ≫ cost) (prod bagify 𝟙) 𝟙 ((bagify° × 𝟙) ≫ penalty))
+    _ = [zero, (⟨cost, bagify⟩ × 𝟙) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax] := by
+        rel_step [] (pairProdAssocr (P := A) cost bagify)
+    _ = [inl, (⟨cost, bagify⟩ × 𝟙) ≫ inr] ≫ kStep zero penalty bmax := by
+        rel_step [kStep] (Core.Rel.sumMap_junc 𝟙 (prod (pair cost bagify) 𝟙) zero (pair (π₁ ≫ π₁) (pair (π₁ ≫ π₂) π₂) ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax))
 
 end Cost
 
