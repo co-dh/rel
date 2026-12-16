@@ -199,7 +199,8 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
   - 只有一步、只重述一条定理或一个定义的 calc 报错：它没有内容，直接引用那条定理或定义。
   - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
   - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。
-- 基本律（`Rel.Core`、prelude 的律，如 `lamUnionDom`、`upDom_den`）标 `@[rel law]`：证明用任意 Lean tactic，程序文件可以引用，不可以声明。
+- 基本律是 `Allegory`、`DivisionAllegory`、`PowerAllegory`、`InitialAlgebra` 的字段及 `Core.Rel` 实例对它们的证明：证明用任意 Lean tactic。
+  `Rel.Core` 的其它定理同样只许 calc，由 `make relcore` 用本节的 linter 检查（owner 12-16，X）。律标 `@[rel law]`，程序文件可以引用，不可以声明。
 - 基本律以 allegory 公理为底（owner 12-12）；其余的律（prelude 的 `domLeId`、`domCompDom`、`Ecomp` 等）由它们 calc 推出：
   - 每个 hom-set 的格（`⊓ ⊔ ≤ ⊥ ⊤`）、合成（结合、`𝟙` 为单位、单调）、逆（对合、反转合成、单调）、modular law（Freyd 2.15）、
     power allegory 的 `Λ` 与 `∋`、除法 `÷`、`⦇e,S⦈` 与 `μ` 的泛性质、原语的定义（`domDef`）。
