@@ -68,38 +68,40 @@ attribute [gcongr] comp_mono recip_mono
 
 /-- `𝟙° = 𝟙`. -/
 @[rel_recip] theorem recip_id : (𝟙 X)° = 𝟙 X :=
-  calc (𝟙 X)° = (𝟙 X)° ≫ 𝟙 X := (Category.comp_id _).symm
-    _ = (𝟙 X)° ≫ (𝟙 X)°° := congrArg ((𝟙 X)° ≫ ·) (recip_recip _).symm
-    _ = ((𝟙 X)° ≫ 𝟙 X)° := (recip_comp _ _).symm
-    _ = (𝟙 X)°° := congrArg recip (Category.comp_id _)
-    _ = 𝟙 X := recip_recip _
+  calc (𝟙 X)° = ((𝟙 X)° ≫ 𝟙 X)° := by rel_step [] (recip_comp (𝟙 X)° (𝟙 X))
+    _ = 𝟙 X := by rel_step [] rfl
 
 /-- `R ≤ S°` iff `R° ≤ S`: `°` is its own adjoint. -/
 theorem le_recip_iff {R : X ⟶ Y} {S : Y ⟶ X} : R ≤ S° ↔ R° ≤ S :=
   ⟨fun h => recip_recip S ▸ recip_mono h, fun h => recip_recip R ▸ recip_mono h⟩
 
-/-- `(R ⊓ S)° = R° ⊓ S°`. -/
+/-- `R° ⊓ S° ≤ (R ⊓ S)°`: `R° ⊓ S° = (R° ⊓ S°)°°`, and `(R° ⊓ S°)° ≤ R°° ⊓ S°°` as `°` is monotone. -/
+theorem recip_inf_ge (R S : X ⟶ Y) : R° ⊓ S° ≤ (R ⊓ S)° :=
+  calc R° ⊓ S° = (R° ⊓ S°)°° := by rel_step [] rfl
+    _ ≤ (R°° ⊓ S°°)° := recip_mono (le_inf (recip_mono inf_le_left) (recip_mono inf_le_right))
+    _ = (R ⊓ S)° := by rel_step [] rfl
+
+/-- `(R ⊓ S)° = R° ⊓ S°`: `≤` as `°` is monotone, `≥` is `recip_inf_ge`. -/
 theorem recip_inf (R S : X ⟶ Y) : (R ⊓ S)° = R° ⊓ S° :=
-  le_antisymm (le_inf (recip_mono inf_le_left) (recip_mono inf_le_right))
-    (le_recip_iff.2 (le_inf (by simpa only [recip_recip] using recip_mono (inf_le_left (a := R°) (b := S°)))
-      (by simpa only [recip_recip] using recip_mono (inf_le_right (a := R°) (b := S°)))))
+  calc (R ⊓ S)° = (R ⊓ S)° ⊓ (R° ⊓ S°) :=
+        by rel_step [] (inf_of_le_left (le_inf (recip_mono (inf_le_left (a := R) (b := S)))
+          (recip_mono (inf_le_right (a := R) (b := S)))))
+    _ = R° ⊓ S° := inf_of_le_right (recip_inf_ge R S)
 
 /-- The modular law, mirrored: `R S ⊓ T ≤ R (S ⊓ R° T)` (the converse of `modular` at `S°`, `R°`, `T°`). -/
 theorem modular' (R : X ⟶ Y) (S : Y ⟶ Z) (T : X ⟶ Z) : (R ≫ S) ⊓ T ≤ R ≫ (S ⊓ (R° ≫ T)) :=
-  calc (R ≫ S) ⊓ T = ((S° ≫ R°) ⊓ T°)° := by rw [recip_inf, recip_comp, recip_recip, recip_recip, recip_recip]
-    _ ≤ ((S° ⊓ (T° ≫ R°°)) ≫ R°)° := recip_mono (modular _ _ _)
-    _ = R ≫ (S ⊓ (R° ≫ T)) := by rw [recip_comp, recip_inf, recip_comp, recip_recip, recip_recip, recip_recip]
+  calc (R ≫ S) ⊓ T = ((S° ≫ R°) ⊓ T°)° := by rel_step [] (recip_inf (S° ≫ R°) T°)
+    _ ≤ ((S° ⊓ (T° ≫ R°°)) ≫ R°)° := recip_mono (modular S° R° T°)
+    _ = R ≫ (S ⊓ (R° ≫ T)) := by rel_step [] (recip_inf S° (T° ≫ R°°))
 
 /-- The domain `dom R = 𝟙 ⊓ R R°` (B&dM 4.2, Freyd §2.13). -/
 def dom (R : X ⟶ Y) : X ⟶ X := 𝟙 X ⊓ (R ≫ R°)
 
 /-- `𝟙 ⊓ R T ≤ dom R` for any `T`: below `𝟙`, and by `modular'` below `R R°`. -/
 theorem id_inf_comp_le_dom (R : X ⟶ Y) (T : Y ⟶ X) : 𝟙 X ⊓ (R ≫ T) ≤ dom R :=
-  le_inf inf_le_left <|
-    calc 𝟙 X ⊓ (R ≫ T) = (R ≫ T) ⊓ 𝟙 X := inf_comm _ _
-      _ ≤ R ≫ (T ⊓ (R° ≫ 𝟙 X)) := modular' _ _ _
-      _ ≤ R ≫ (R° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
-      _ = R ≫ R° := by rw [Category.comp_id]
+  calc 𝟙 X ⊓ (R ≫ T) ≤ 𝟙 X ⊓ ((R ≫ T) ⊓ 𝟙 X) := le_inf inf_le_left (le_of_eq (inf_comm _ _))
+    _ ≤ 𝟙 X ⊓ (R ≫ (T ⊓ (R° ≫ 𝟙 X))) := inf_le_inf_left _ (modular' _ _ _)
+    _ ≤ dom R := by rel_step [dom] (inf_le_right (a := T) (b := R°))
 
 /-- `dom (R S) ≤ dom R`: `id_inf_comp_le_dom` at `T = S (R S)°`. -/
 theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
@@ -108,45 +110,51 @@ theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
 
 /-- Composition subdistributes over meets: `R (S ⊓ T) ≤ R S ⊓ R T`, as composition is monotone. -/
 theorem comp_inf_le (R : X ⟶ Y) (S T : Y ⟶ Z) : R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ T) :=
-  le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)
+  calc R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ (S ⊓ T)) := le_inf (comp_mono le_rfl inf_le_left) le_rfl
+    _ ≤ (R ≫ S) ⊓ (R ≫ T) := inf_le_inf_left _ (comp_mono le_rfl inf_le_right)
 
 /-- `dom` is monotone: `R ≤ S ⟹ dom R ≤ dom S`, as `R R°` is monotone in `R`. -/
 theorem dom_mono {R S : X ⟶ Y} (h : R ≤ S) : dom R ≤ dom S :=
-  inf_le_inf_left _ (comp_mono h (recip_mono h))
+  calc dom R ≤ 𝟙 X ⊓ (S ≫ R°) := inf_le_inf_left _ (comp_mono h le_rfl)
+    _ ≤ dom S := inf_le_inf_left _ (comp_mono le_rfl (recip_mono h))
 
 /-- `dom R R = R`: `≤` is `dom R ≤ 𝟙`, `≥` the modular law at `𝟙`, `R`, `R`. -/
 theorem dom_comp_self (R : X ⟶ Y) : dom R ≫ R = R :=
-  le_antisymm
-    (calc dom R ≫ R ≤ 𝟙 X ≫ R := comp_mono inf_le_left le_rfl
-      _ = R := Category.id_comp _)
-    (calc R = (𝟙 X ≫ R) ⊓ R := by rw [Category.id_comp, inf_idem]
-      _ ≤ (𝟙 X ⊓ (R ≫ R°)) ≫ R := modular _ _ _
-      _ = dom R ≫ R := rfl)
+  calc dom R ≫ R = (dom R ≫ R) ⊓ R :=
+        by rel_step [dom] (inf_of_le_left (comp_mono (inf_le_left (a := 𝟙 X) (b := R ≫ R°)) (le_refl R)))
+    _ = (dom R ≫ R) ⊓ ((𝟙 X ≫ R) ⊓ R) := by rel_step [] (inf_idem R)
+    _ = (𝟙 X ≫ R) ⊓ R := inf_of_le_right (modular (𝟙 X) R R)
+    _ = R := by rel_step [] (inf_idem R)
 
 /-- An `R` above `𝟙` is entire: `𝟙 ≤ R ⟹ dom R = 𝟙`. -/
 theorem dom_eq_id_of_id_le {R : X ⟶ X} (h : 𝟙 X ≤ R) : dom R = 𝟙 X :=
-  inf_of_le_left <|
-    calc 𝟙 X = 𝟙 X ≫ (𝟙 X)° := by rw [recip_id, Category.comp_id]
-      _ ≤ R ≫ R° := comp_mono h (recip_mono h)
+  calc dom R = 𝟙 X ⊓ (R ≫ R°) := by rel_step [dom] rfl
+    _ = 𝟙 X := by rel_step [] (inf_of_le_left (comp_mono h (recip_mono h)))
+
+/-- `dom (R dom S) ≤ dom (R S)`: `dom S ≤ S S°` and `(dom S)° ≤ 𝟙`. -/
+theorem dom_comp_dom_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) ≤ dom (R ≫ S) :=
+  calc dom (R ≫ dom S) = 𝟙 X ⊓ (R ≫ dom S ≫ (dom S)° ≫ R°) := by rel_step [dom] rfl
+    _ ≤ 𝟙 X ⊓ (R ≫ (S ≫ S°) ≫ 𝟙 Y ≫ R°) := inf_le_inf_left _ (comp_mono le_rfl (comp_mono inf_le_right
+        (comp_mono (le_trans (recip_mono inf_le_left) (le_of_eq recip_id)) le_rfl)))
+    _ = dom (R ≫ S) := by rel_step [dom] rfl
+
+/-- `dom (R S) ≤ dom (R dom S)`: `S = dom S S`, then `dom_comp_le`. -/
+theorem dom_comp_dom_ge (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom (R ≫ dom S) :=
+  calc dom (R ≫ S) = dom ((R ≫ dom S) ≫ S) := by rel_step [] (dom_comp_self S)
+    _ ≤ dom (R ≫ dom S) := dom_comp_le _ _
 
 /-- Locality: `dom (R dom S) = dom (R S)`; `≥` is `dom_comp_le` at `R dom S`, `S`, `≤` bounds `dom S` by `S S°` and `𝟙`. -/
 theorem dom_comp_dom (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) = dom (R ≫ S) :=
-  le_antisymm
-    (calc dom (R ≫ dom S) = 𝟙 X ⊓ (R ≫ dom S ≫ (dom S)° ≫ R°) := by rw [dom, recip_comp, Category.assoc]
-      _ ≤ 𝟙 X ⊓ (R ≫ (S ≫ S°) ≫ 𝟙 Y ≫ R°) :=
-        inf_le_inf_left _ (comp_mono le_rfl (comp_mono inf_le_right (comp_mono ((recip_mono inf_le_left).trans recip_id.le) le_rfl)))
-      _ = dom (R ≫ S) := by rw [dom, recip_comp, Category.id_comp, Category.assoc, Category.assoc])
-    (calc dom (R ≫ S) = dom ((R ≫ dom S) ≫ S) := by rw [Category.assoc, dom_comp_self]
-      _ ≤ dom (R ≫ dom S) := dom_comp_le _ _)
+  calc dom (R ≫ dom S) = dom (R ≫ dom S) ⊓ dom (R ≫ S) := by rel_step [] (inf_of_le_left (dom_comp_dom_le R S))
+    _ = dom (R ≫ S) := inf_of_le_right (dom_comp_dom_ge R S)
 
 /-- A domain moves past `S` as the domain of `S° R`: `dom R S ≤ S dom (S° R)`; `dom R ≤ 𝟙 ⊓ R R°` under `S`,
     then the modular law at `S`, `𝟙`, `R R° S`. -/
 theorem dom_comp_le_comp_dom (R : X ⟶ Y) (S : X ⟶ Z) : dom R ≫ S ≤ S ≫ dom (S° ≫ R) :=
-  calc dom R ≫ S ≤ (S ≫ 𝟙 Z) ⊓ (R ≫ R° ≫ S) := le_inf
-        ((comp_mono inf_le_left le_rfl).trans (by rw [Category.id_comp, Category.comp_id]))
-        ((comp_mono inf_le_right le_rfl).trans (Category.assoc _ _ _).le)
+  calc dom R ≫ S ≤ (𝟙 X ≫ S) ⊓ ((R ≫ R°) ≫ S) := le_inf (comp_mono inf_le_left le_rfl) (comp_mono inf_le_right le_rfl)
+    _ = (S ≫ 𝟙 Z) ⊓ (R ≫ R° ≫ S) := by rel_step [] rfl
     _ ≤ S ≫ (𝟙 Z ⊓ (S° ≫ R ≫ R° ≫ S)) := modular' _ _ _
-    _ = S ≫ dom (S° ≫ R) := by rw [dom, recip_comp, recip_recip, Category.assoc]
+    _ = S ≫ dom (S° ≫ R) := by rel_step [dom] rfl
 
 /-- `dom R` commutes with `S` when `S° R ⊑ R T`: the domain law, then `dom (S° R) ⊑ dom (R T) ⊑ dom R`. -/
 theorem dom_comp_le_comp_dom_of {R : X ⟶ Y} {S : X ⟶ X} {T : Y ⟶ Y} (h : S° ≫ R ≤ R ≫ T) : dom R ≫ S ≤ S ≫ dom R :=
@@ -155,40 +163,52 @@ theorem dom_comp_le_comp_dom_of {R : X ⟶ Y} {S : X ⟶ X} {T : Y ⟶ Y} (h : S
     _ ≤ S ≫ dom R := comp_mono le_rfl (dom_comp_le R T)
 
 /-- An entire `S` (`dom S = 𝟙`) keeps the domain: `dom (R S) = dom R`, locality at `dom S = 𝟙`. -/
-theorem dom_comp_entire (R : X ⟶ Y) {S : Y ⟶ Z} (hS : dom S = 𝟙 Y) : dom (R ≫ S) = dom R := by
-  rw [← dom_comp_dom, hS, Category.comp_id]
+theorem dom_comp_entire (R : X ⟶ Y) {S : Y ⟶ Z} (hS : dom S = 𝟙 Y) : dom (R ≫ S) = dom R :=
+  calc dom (R ≫ S) = dom (R ≫ dom S) := by rel_step [] (dom_comp_dom R S)
+    _ = dom R := by rel_step [] hS
 
 /-- A simple `R` whose composite `R S` is entire lands in `dom S`: `R ⊑ R dom(S)` (Freyd §2.13); the domain moves past
     `R` as `dom (R° R S)` (`dom_comp_le_comp_dom`), and `R° R ⊑ 𝟙`. -/
 theorem le_comp_dom {R : X ⟶ Y} (S : Y ⟶ Z) (hs : R° ≫ R ≤ 𝟙 Y) (h : dom (R ≫ S) = 𝟙 X) : R ≤ R ≫ dom S :=
-  calc R = dom (R ≫ S) ≫ R := by rw [h, Category.id_comp]
+  calc R = dom (R ≫ S) ≫ R := by rel_step [] h
     _ ≤ R ≫ dom (R° ≫ R ≫ S) := dom_comp_le_comp_dom _ _
-    _ ≤ R ≫ dom (𝟙 Y ≫ S) := comp_mono le_rfl (dom_mono (by rw [← Category.assoc]; exact comp_mono hs le_rfl))
-    _ = R ≫ dom S := by rw [Category.id_comp]
+    _ ≤ R ≫ dom S := by rel_step [] (dom_mono (comp_mono hs (le_refl S)))
 
-/-- A coreflexive is idempotent: `C ≤ 𝟙 ⟹ C C = C`; `≥` reads `C = dom C C` with `dom C ≤ C C° ≤ C`. -/
+/-- A coreflexive is below its square: `C ≤ 𝟙 ⟹ C ≤ C C`; `C = dom C C` with `dom C ≤ C C° ≤ C`. -/
+theorem corefl_le_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≤ C ≫ C :=
+  calc C = dom C ≫ C := by rel_step [] (dom_comp_self C)
+    _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
+    _ ≤ C ≫ C := by rel_step [] (recip_mono h)
+
+/-- A coreflexive is idempotent: `C ≤ 𝟙 ⟹ C C = C`; `≤` is `C ≤ 𝟙`, `≥` is `corefl_le_comp_self`. -/
 theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
-  le_antisymm
-    (calc C ≫ C ≤ C ≫ 𝟙 X := comp_mono le_rfl h
-      _ = C := Category.comp_id _)
-    (calc C = dom C ≫ C := (dom_comp_self C).symm
-      _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
-      _ ≤ (C ≫ 𝟙 X) ≫ C := comp_mono (comp_mono le_rfl ((recip_mono h).trans recip_id.le)) le_rfl
-      _ = C ≫ C := by rw [Category.comp_id])
+  calc C ≫ C = (C ≫ C) ⊓ C := by rel_step [] (inf_of_le_left (comp_mono (le_refl C) h))
+    _ = C := inf_of_le_right (corefl_le_comp_self h)
 
-/-- A coreflexive is its own converse: `C ≤ 𝟙 ⟹ C° = C`; `C ≤ C°` reads `C = dom C C ≤ (C C°) C`, then `C ≤ 𝟙` twice,
-    and `C° ≤ C` is its converse. -/
+/-- A coreflexive is below its converse: `C ≤ 𝟙 ⟹ C ≤ C°`; `C = dom C C ≤ (C C°) C`, then `C ≤ 𝟙` twice. -/
+theorem corefl_le_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≤ C° :=
+  calc C = dom C ≫ C := by rel_step [] (dom_comp_self C)
+    _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
+    _ ≤ (𝟙 X ≫ C°) ≫ 𝟙 X := comp_mono (comp_mono h le_rfl) h
+    _ = C° := by rel_step [] rfl
+
+/-- A coreflexive is its own converse: `C ≤ 𝟙 ⟹ C° = C`; `C ≤ C°` is `corefl_le_recip`, `C° ≤ C` its converse. -/
 theorem corefl_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C° = C :=
-  have hle : C ≤ C° :=
-    calc C = dom C ≫ C := (dom_comp_self C).symm
-      _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
-      _ ≤ (𝟙 X ≫ C°) ≫ 𝟙 X := comp_mono (comp_mono h le_rfl) h
-      _ = C° := by rw [Category.id_comp, Category.comp_id]
-  le_antisymm ((recip_mono hle).trans (recip_recip C).le) hle
+  calc C° = C° ⊓ C := by rel_step [] (inf_of_le_left (recip_mono (corefl_le_recip h)))
+    _ = C := inf_of_le_right (corefl_le_recip h)
+
+/-- The converse of a commutation `P S ≤ S P` with `P` coreflexive and `S° = S`: `S P = S° P° = (P S)° ≤ (S P)° = P S`. -/
+theorem corefl_comp_ge_of_le {P S : X ⟶ X} (hP : P ≤ 𝟙 X) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : S ≫ P ≤ P ≫ S :=
+  calc S ≫ P = S° ≫ P := by rel_step [] hS
+    _ = S° ≫ P° := by rel_step [] (corefl_recip hP)
+    _ ≤ P° ≫ S° := by rel_step [] (recip_mono h)
+    _ = P ≫ S° := by rel_step [] (corefl_recip hP)
+    _ = P ≫ S := by rel_step [] hS
 
 /-- A coreflexive `P` below a self-converse `S`'s commutation commutes with it: `(P S)° = S P`. -/
 theorem corefl_comp_eq_of_le {P S : X ⟶ X} (hP : P ≤ 𝟙 X) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : P ≫ S = S ≫ P :=
-  le_antisymm h (by simpa only [recip_comp, hS, corefl_recip hP] using recip_mono h)
+  calc P ≫ S = (P ≫ S) ⊓ (S ≫ P) := by rel_step [] (inf_of_le_left h)
+    _ = S ≫ P := inf_of_le_right (corefl_comp_ge_of_le hP hS h)
 
 /-- Two coreflexives that commute with `S` commute as their meet: `A ⊓ B = (A ⊓ B)(A ⊓ B) ⊑ A B ⊑ A ⊓ B`. -/
 theorem corefl_inf_comp_le {A B : X ⟶ X} {S : X ⟶ X} (hA : A ≤ 𝟙 X) (hB : B ≤ 𝟙 X) (hAS : A ≫ S ≤ S ≫ A)
@@ -202,18 +222,24 @@ theorem corefl_inf_comp_le {A B : X ⟶ X} {S : X ⟶ X} (hA : A ≤ 𝟙 X) (hB
     _ = S ≫ (A ⊓ B) := by rel_step [] rfl
 
 
+/-- Below `𝟙`, `C T C` is at most the coreflexive `C`: `C ≤ 𝟙 ⟹ 𝟙 ⊓ C T C ≤ C`, by the modular law. -/
+theorem id_inf_corefl_comp_le {C : X ⟶ X} (hC : C ≤ 𝟙 X) (T : X ⟶ X) : 𝟙 X ⊓ (C ≫ T ≫ C) ≤ C :=
+  calc 𝟙 X ⊓ (C ≫ T ≫ C) ≤ (C ≫ T ≫ C) ⊓ 𝟙 X := le_of_eq (inf_comm _ _)
+    _ ≤ C ≫ ((T ≫ C) ⊓ (C° ≫ 𝟙 X)) := modular' _ _ _
+    _ ≤ C ≫ (C° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
+    _ ≤ C := by rel_step [] (recip_mono hC)
+
+/-- A coreflexive `C` is below `𝟙 ⊓ C T C` for `𝟙 ≤ T`: `C ≤ C C = C 𝟙 C ≤ C T C`. -/
+theorem le_id_inf_corefl_comp {C T : X ⟶ X} (hC : C ≤ 𝟙 X) (hT : 𝟙 X ≤ T) : C ≤ 𝟙 X ⊓ (C ≫ T ≫ C) :=
+  calc C ≤ 𝟙 X ⊓ (C ≫ C) := le_inf hC (corefl_le_comp_self hC)
+    _ = 𝟙 X ⊓ (C ≫ 𝟙 X ≫ C) := by rel_step [] rfl
+    _ ≤ 𝟙 X ⊓ (C ≫ T ≫ C) := inf_le_inf_left _ (comp_mono le_rfl (comp_mono hT le_rfl))
+
 /-- A coreflexive guarding an `R` above `𝟙` on both sides keeps only itself below `𝟙`: `C ≤ 𝟙`, `𝟙 ≤ T ⟹
     𝟙 ⊓ C T C = C`; `≤` is the modular law, `≥` is `C = C 𝟙 C` (`ran(⊤ C) = C` at `T = ⊤°⊤`). -/
 theorem id_inf_corefl_comp {C T : X ⟶ X} (hC : C ≤ 𝟙 X) (hT : 𝟙 X ≤ T) : 𝟙 X ⊓ (C ≫ T ≫ C) = C :=
-  le_antisymm
-    (calc 𝟙 X ⊓ (C ≫ T ≫ C) = (C ≫ T ≫ C) ⊓ 𝟙 X := inf_comm _ _
-      _ ≤ C ≫ ((T ≫ C) ⊓ (C° ≫ 𝟙 X)) := modular' _ _ _
-      _ ≤ C ≫ (C° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
-      _ ≤ C ≫ (𝟙 X ≫ 𝟙 X) := comp_mono le_rfl (comp_mono ((recip_mono hC).trans recip_id.le) le_rfl)
-      _ = C := by rw [Category.id_comp, Category.comp_id])
-    (le_inf hC
-      (calc C = C ≫ 𝟙 X ≫ C := by rw [Category.id_comp, corefl_comp_self hC]
-        _ ≤ C ≫ T ≫ C := comp_mono le_rfl (comp_mono hT le_rfl)))
+  calc 𝟙 X ⊓ (C ≫ T ≫ C) = (𝟙 X ⊓ (C ≫ T ≫ C)) ⊓ C := by rel_step [] (inf_of_le_left (id_inf_corefl_comp_le hC T))
+    _ = C := inf_of_le_right (le_id_inf_corefl_comp hC hT)
 
 /-- `(f, g)` tabulates `R` (Freyd §2.14): `f`, `g` are maps (entire, simple), jointly monic, and `f° g = R`. A product
     of `X`, `Y` is a tabulation of `⊤ : X ⟶ Y` (B&dM 5.1, Freyd §2.15); `Tabular` asks one for every `R`. -/
