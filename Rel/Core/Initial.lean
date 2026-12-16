@@ -401,7 +401,7 @@ def ofWf {M : Relator} {A : Type} (alpha : M.F A → A) (inj : graph alpha ≫ (
   fold_cancel h :=
     calc graph alpha ≫ mu (hyloStep M.toMonoRelator (graph alpha)° h)
         = graph alpha ≫ hyloStep M.toMonoRelator (graph alpha)° h (mu (hyloStep M.toMonoRelator (graph alpha)° h)) := by
-          rw [hyloStep_mu]
+          rw [mu_fix (hyloStep_mono M.toMonoRelator (graph alpha)° h)]
       _ = (graph alpha ≫ (graph alpha)°) ≫ M.map (mu (hyloStep M.toMonoRelator (graph alpha)° h)) ≫ h :=
           (Relation.comp_assoc ..).symm
       _ = M.map (mu (hyloStep M.toMonoRelator (graph alpha)° h)) ≫ h := by rw [inj, Relation.eq_comp]
@@ -533,7 +533,7 @@ theorem fold_comp_le_step {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Re
     _ = (graph I.alpha)° ≫ R.map ((I.fold h' / T) ≫ T) ≫ h' := by rel_step [] (R.map_comp (I.fold h' / T) T)
     _ ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h' := by
         rel_step [] (R.map_mono (GaloisConnection.l_u_le (galois_rdiv T) (I.fold h')))
-    _ = I.fold h' := by rel_step [hyloStep] (hyloStep_mu R.toMonoRelator (graph I.alpha)° h')
+    _ = I.fold h' := by rel_step [hyloStep] (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° h'))
 
 /-- Lax fusion below the fold (B&dM (6.5), p.150): `h T ≤ F(T) h' ⟹ ⦇h⦈ T ≤ ⦇h'⦈`; `⦇h'⦈ / T` is a prefixed point. -/
 theorem fold_comp_le {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')
@@ -634,7 +634,7 @@ theorem cor63_step (h : _root_.Rel (R.F B) B) :
   calc hyloStep R.toMonoRelator h° (graph I.alpha) (I.fold h)° = h° ≫ R.map (I.fold h)° ≫ graph I.alpha := by
         rel_step [hyloStep] rfl
     _ = ((graph I.alpha)° ≫ R.map (I.fold h) ≫ h)° := by rel_step [] (R.map_recip (I.fold h))
-    _ ≤ (I.fold h)° := by rel_step [hyloStep] (le_of_eq (hyloStep_mu R.toMonoRelator (graph I.alpha)° h))
+    _ ≤ (I.fold h)° := by rel_step [hyloStep] (le_of_eq (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° h)))
 
 /-- Corollary 6.3 (B&dM p.149): if `h° ∋` is inductive and `h` is surjective, so is `⦇h⦈`: `⦇h⦈°` solves
     `X = h° F(X) α`, which is entire by `thm63_entire`. -/
@@ -1161,6 +1161,7 @@ theorem Membership.map_comp_lam {O : Type _} {El : O → Type} {F : Relator El} 
     _ = _ := PowerAllegory.lam_comp_map hE hS _
 
 end Rel.Core
+
 
 
 
