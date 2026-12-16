@@ -688,28 +688,6 @@ variable {C D : Obj}
     simp [Row.α, toList, junc, prod, cons, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl, eq_comm]
 
-/-- `α = [τ, snoc]`, the snoc algebra `listSnocNe` of `L⁺` (B&dM 6.1 at `F(X) = 𝟙 + X × 𝟙`). -/
-@[rel law] def αSnoc : A + (A.L⁺ × A) ⟶ A.L⁺ := Core.Rel.graph (Rel.Lang.listSnocNe A).alpha
-
-/-- `⦇h⦈` on `L⁺` folded from its end: the fold of `listSnocNe`, `[a] ↦ inl a`, `xs ++ [a] ↦ inr (⦇h⦈ xs, a)`. -/
-@[rel law] def foldNe (h : A + (B × A) ⟶ B) : A.L⁺ ⟶ B := (Rel.Lang.listSnocNe A).fold h
-
-/-- `⦇h⦈` is the least prefixed point (`InitialAlgebra.fold_le` at `listSnocNe`): `[inl, (X × 𝟙) inr] h ⊑ α X ⟹
-    ⦇h⦈ ⊑ X`, `F(X)` being the sum map `𝟙 + (X × 𝟙)`, `[R inl, S inr]` as `Sum.LiftRel`. -/
-@[rel law] theorem foldNeLe {h : A + (B × A) ⟶ B} {X : A.L⁺ ⟶ B} (hX : [inl, (X × 𝟙) ≫ inr] ≫ h ≤ αSnoc ≫ X) :
-    foldNe h ≤ X :=
-  (Rel.Lang.listSnocNe A).fold_le h X <|
-    ((congrArg (· ≫ h) (Core.Rel.junc_inl_inr_eq_liftRel (@Eq A.El) (Core.Rel.rprodMap X (@Eq A.El))).symm).trans
-      (congrArg (fun T => Core.Rel.junc T _ ≫ h) Relation.eq_comp)).le.trans hX
-
-/-- `α toList = [τ, (toList × 𝟙) snoc]` for `αSnoc`: a singleton or a `snoc`. -/
-@[rel law] theorem alSnocBridge : (αSnoc ≫ toList : A + (A.L⁺ × A) ⟶ A.L) = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ Row.snoc] := by
-  rw [tauRow]
-  refine Core.Rel.ext fun x ys => ?_
-  rcases x with a | ⟨⟨t, ht⟩, a⟩ <;>
-    simp [αSnoc, toList, junc, prod, Row.snoc, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-      Core.Rel.rprodMap, Rel.Lang.listSnocNe, Core.InitialAlgebra.ofWf, eq_comm]
-
 /-- `⦇h⦈` is by definition `fold1` of the two halves of `h`; not point-free, the proofs below start from it. -/
 theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
     toList ≫ Rel.Lang.fold1Den ((inl : A ⟶ Obj.F A B) ≫ h) ((inr : A × B ⟶ Obj.F A B) ≫ h) := rfl
@@ -912,6 +890,20 @@ def bagifyT : CategoryTheory.Oplax.OplaxTrans arrRelator.toStrict.toOplax bagRel
     refine ⟨_, rfl, Multiset.coe_eq_coe.2 ?_⟩
     rw [← h4, ← h2]
     exact (Multiset.coe_eq_coe.1 (h3.symm.trans h1)).append_right _
+
+/-- Bagging `a :: xs` reads only the bag of `xs`: the `cons` sibling of `snocBagify`; pointwise because the bag
+    forgets the order (`Multiset.coe_eq_coe`). -/
+@[rel law] theorem consBagify :
+    (cons ≫ bagify : A × A.L ⟶ A.Bag) = (𝟙 × bagify) ≫ (𝟙 × bagify°) ≫ cons ≫ bagify := by
+  refine Core.Rel.ext fun p m => ⟨?_, ?_⟩
+  · simp only [cons, bagify, Rel.Lang.bagifyDen, prod, Core.Rel.rprodMap, Relation.Comp, Core.Rel.graph, flip]
+    rintro ⟨_, rfl, rfl⟩
+    exact ⟨(p.1, _), ⟨rfl, rfl⟩, (p.1, p.2), ⟨rfl, rfl⟩, _, rfl, rfl⟩
+  · simp only [cons, bagify, Rel.Lang.bagifyDen, prod, Core.Rel.rprodMap, Relation.Comp, Core.Rel.graph, flip]
+    rintro ⟨b, ⟨h1, h2⟩, c, ⟨h3, h4⟩, _, rfl, rfl⟩
+    refine ⟨_, rfl, Multiset.coe_eq_coe.2 ?_⟩
+    rw [← h3, ← h1]
+    exact (Multiset.coe_eq_coe.1 (h4.symm.trans h2)).cons _
 
 /-- B&dM Exercise 10.8, its step: a list of the bag of `x` with `a` added is `a` inserted anywhere into a list of the
     bag of `x`; pointwise because `bagify bagify°` is `List.Perm` and a permutation moves `a` anywhere. -/
@@ -1879,6 +1871,14 @@ attribute [rel law] Core.Rel.lam_sup_comp_est
     _ = π₁ ≫ «∋» ⊔ π₂ ≫ (Λ 𝟙 ≫ elems) ≫ «∋» := by
         rel_step [] (prodCompSndEntire (R := (𝟙 : A.L ⟶ A.L)) (Λ 𝟙 ≫ elems : A ⟶ A.L) domId)
     _ = π₁ ≫ «∋» ⊔ π₂ := by rel_step [] (wrapMem (A := A))
+
+/-- `cons ∋ = π₁ ∪ π₂ ∋`: a member of `a :: xs` is `a` or a member of `xs` (`List.mem_cons`); the `cons` sibling of
+    `snocMem`. -/
+@[rel law] theorem consMem : (cons : A × A.L ⟶ A.L) ≫ «∋» = π₁ ⊔ π₂ ≫ «∋» := by
+  refine Core.Rel.ext fun p x => ?_
+  rcases p with ⟨a, xs⟩
+  simp only [cons, π₁, π₂, Core.Rel.graph, Relation.Comp, Pi.sup_apply, sup_Prop_eq, exists_eq_left]
+  exact List.mem_cons
 
 
 /-- The reassociation `⟨π₁π₁, ⟨π₁π₂, π₂⟩⟩ : (A × C) × P ⟶ A × (C × P)` is natural for `×`:

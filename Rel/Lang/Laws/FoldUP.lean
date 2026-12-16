@@ -133,42 +133,6 @@ def listSnoc (E : Obj) : Core.InitialAlgebra (foldF E).relator.toMonoRelator (Li
       rw [← Core.Rel.junc_graph]
       exact foldWf E a
 
-/-- `F(X) = E + X × E`, the shape of `[τ, snoc]` on non-empty arrays. -/
-abbrev foldNeF (E : Obj) : PF Obj true := .sum (.const E) (.prod (.X 0) (.const E) rfl) rfl
-
-/-- `[τ, snoc]`, the initial algebra of `F(X) = E + X × E` on the non-empty arrays `E.L⁺` (B&dM p.155, the snoc
-    mirror of the book's non-empty cons lists): a bijection, `α° ∋` well-founded by length as for `listSnoc`. -/
-def listSnocNe (E : Obj) : Core.InitialAlgebra (foldNeF E).relator.toMonoRelator (Obj.nonEmpty E).El :=
-  .ofWf (Sum.elim (fun a => ⟨[a], List.cons_ne_nil _ _⟩) fun p => ⟨p.1.1 ++ [p.2], List.concat_ne_nil _ _⟩ :
-      E.El ⊕ ((Obj.nonEmpty E).El × E.El) → (Obj.nonEmpty E).El)
-    (Core.Rel.graph_comp_recip_of_injective (α := E.El ⊕ ((Obj.nonEmpty E).El × E.El)) fun s t h => by
-      rcases s with a | ⟨⟨xs, hx⟩, x⟩ <;> rcases t with b | ⟨⟨ys, hy⟩, y⟩ <;>
-        simp only [Sum.elim_inl, Sum.elim_inr, Subtype.mk.injEq] at h
-      · rw [List.singleton_inj.1 h]
-      · exact absurd (by simpa using congrArg List.length h : ys = []) hy
-      · exact absurd (by simpa using congrArg List.length h : xs = []) hx
-      · obtain ⟨rfl, hxy⟩ := List.append_inj' h rfl
-        obtain rfl := List.singleton_inj.1 hxy
-        rfl)
-    (Core.Rel.recip_comp_graph_of_surjective (α := E.El ⊕ ((Obj.nonEmpty E).El × E.El)) fun ⟨l, hl⟩ => by
-      rcases List.eq_nil_or_concat l with rfl | ⟨L, b, rfl⟩
-      · exact absurd rfl hl
-      rcases L with _ | ⟨c, L⟩
-      exacts [⟨.inl b, rfl⟩, ⟨.inr (⟨c :: L, List.cons_ne_nil _ _⟩, b), Subtype.ext List.concat_eq_append.symm⟩])
-    (foldNeF E).membership
-    fun ⟨l, hl⟩ => by
-      induction h : l.length using Nat.strongRecOn generalizing l with
-      | _ n ih =>
-        refine Acc.intro _ fun y ⟨s, hs, hy⟩ => ?_
-        rcases s with u | ⟨⟨ys, hys⟩, x⟩
-        · exact (junc_inl.1 hy).elim
-        · have hl' : l = ys ++ [(show E.El from x)] := congrArg Subtype.val (show _ = _ from hs)
-          rcases junc_inr.1 hy with ⟨c, hc, hcy⟩ | ⟨c, hc, hz⟩
-          · have e : y = ⟨ys, hys⟩ := hcy.symm.trans hc
-            subst e
-            exact ih ys.length (by rw [← h, hl', List.length_append]; exact Nat.lt_succ_self _) ys hys rfl
-          · exact hz.elim
-
 /-- `cpL` of `F(X) = 1 + X × E` (B&dM §8.3, Ex 8.19): `inl` is `[inl]`, `inr (xs, e)` pairs each element of `xs` with
     `e`, so (8.11) holds of the specification `Sorting` and `listSnoc` meets Theorem 8.2's `ListCp`. -/
 def listSnocCp (E : Obj) : Core.ListCp (foldF E).relator Core.Sorting.spec where
