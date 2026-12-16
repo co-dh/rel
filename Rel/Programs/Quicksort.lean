@@ -1,5 +1,6 @@
 import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.PreludeLeanDen
 
 /-! # Quicksort
 
@@ -27,6 +28,15 @@ def check' {A : Obj} (R : A ⟶ A) : (A.L × A) × A.L ⟶ (A.L × A) × A.L :=
   dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋))
 /-- p.155 split ⊆ check' join° perm -/
 def split : N.L ⟶ (N.L × N) × N.L := perm ≫ join° ≫ check' (leq (𝟙 : N ⟶ N))
+/-- B&dM p.155 **`check'_perm`** (companion 6.6e): `check'(R) F = F check'(R)` with `F = (perm×𝟙)×perm`, permuting the
+    parts keeps the pivot between them, as `b inlist x ⟺ b inlist perm(x)`: each `dom` conjunct commutes with `F` by the
+    domain law (`permCorFst`, `permCorSnd`), so their meet does, and `F° = F` turns `⊑` into `=`. -/
+theorem checkPerm {A : Obj} (R : A ⟶ A) : check' R ≫ ((perm × 𝟙) × perm) = ((perm × 𝟙) × perm) ≫ check' R :=
+  calc check' R ≫ ((perm × 𝟙) × perm)
+      = (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) ≫ ((perm × 𝟙) × perm) := rfl
+    _ = ((perm × 𝟙) × perm) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) := checkPermLaw R
+    _ = ((perm × 𝟙) × perm) ≫ check' R := rfl
+
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split ≫ inr
 /-- p.155 X = (nil nil°) ∪ (join (X×id×X) split°): the hylomorphism of `c` and `[nil, join]`, each round on the

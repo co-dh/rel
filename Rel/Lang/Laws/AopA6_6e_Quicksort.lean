@@ -117,39 +117,6 @@ theorem Tm.checkT_den {A : Obj} (ρ : Val) (p q) :
     exact ⟨⟨rfl, (a, x), ⟨(a, x), ⟨(x, a), rfl, rfl, rfl⟩, rfl, h1⟩, (a, x), ⟨(x, a), rfl, rfl, rfl⟩, rfl, h1⟩,
       rfl, (a, y), ⟨(a, y), ⟨⟨(x, a), rfl, rfl⟩, rfl⟩, rfl, h2⟩, (a, y), ⟨⟨(x, a), rfl, rfl⟩, rfl⟩, rfl, h2⟩
 
-/-- `(P×𝟙)×P` on the left-nested triple, as the program elaborates it, `P` a node `t'`. -/
-abbrev Tm.triple {A : Obj} (P : Tm (.arr A) (.arr A)) : Tm (.prod (.prod (.arr A) A) (.arr A)) (.prod (.prod (.arr A) A) (.arr A)) :=
-  (Tm.outl.comp ((Tm.outl.comp P).pair (Tm.outr.comp Tm.id))).pair (Tm.outr.comp P)
-
-theorem Tm.triple_den {A : Obj} (P : Tm (.arr A) (.arr A)) (ρ : Val) (p q) :
-    (Tm.triple P).den ρ p q ↔ P.den ρ p.1.1 q.1.1 ∧ p.1.2 = q.1.2 ∧ P.den ρ p.2 q.2 := by
-  obtain ⟨⟨x, a⟩, y⟩ := p
-  obtain ⟨⟨x', a'⟩, y'⟩ := q
-  simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph]
-  constructor
-  · rintro ⟨⟨_, rfl, ⟨_, rfl, h1⟩, _, rfl, h2⟩, _, rfl, h3⟩; exact ⟨h1, h2, h3⟩
-  · rintro ⟨h1, rfl, h3⟩; exact ⟨⟨_, rfl, ⟨_, rfl, h1⟩, _, rfl, rfl⟩, _, rfl, h3⟩
-
-/-- B&dM p.155 **`check'_perm`**: `check'(R) ((perm×𝟙)×perm) = ((perm×𝟙)×perm) check'(R)`, permuting the parts keeps
-    the pivot between them; `cor`, `perm` calls of the prelude at the one object `A`. -/
-theorem Tm.checkPerm_den {A : Obj} {tp : Tm (.arr A) (.arr A)}
-    (hp : Rel.Programs.prelude.perm.body.instObj [.general] [A] = .ok tp := by rfl) (ρ : Val) :
-    Tm.den ρ ((Tm.checkT).comp
-      (Tm.triple (Tm.call [] `Rel.Programs.prelude.perm (some `Rel.Programs.prelude.perm) [A] tp))) =
-    Tm.den ρ ((Tm.triple (Tm.call [] `Rel.Programs.prelude.perm (some `Rel.Programs.prelude.perm) [A] tp)).comp
-      (Tm.checkT)) := by
-  have hP : ∀ xs ys, (Tm.call [] `Rel.Programs.prelude.perm (some `Rel.Programs.prelude.perm) [A] tp).den ρ xs ys ↔
-      xs.Perm ys := fun xs ys => Tm.permDef_den [.general] [A] _ hp xs ys
-  apply Core.Rel.ext
-  intro p q
-  show Relation.Comp _ _ p q ↔ Relation.Comp _ _ p q
-  simp only [Core.Rel.comp_apply, Tm.checkT_den, Tm.triple_den, hP]
-  constructor
-  · rintro ⟨_, ⟨rfl, h1, h2⟩, hx, ha, hy⟩
-    exact ⟨q, ⟨hx, ha, hy⟩, rfl, fun c hc => ha ▸ h1 c (hx.mem_iff.2 hc), fun c hc => ha ▸ h2 c (hy.mem_iff.2 hc)⟩
-  · rintro ⟨_, ⟨hx, ha, hy⟩, rfl, h1, h2⟩
-    exact ⟨p, ⟨rfl, fun c hc => ha ▸ h1 c (hx.mem_iff.1 hc), fun c hc => ha ▸ h2 c (hy.mem_iff.1 hc)⟩, hx, ha, hy⟩
-
 /-- `join° = cat° ⟨π₁ snoc°, π₂⟩` on the left-nested triple, as the program elaborates the converse of `join`. -/
 abbrev Tm.joinConvT (A : Obj) : Tm (.arr A) (.prod (.prod (.arr A) A) (.arr A)) :=
   (Tm.prim (rowOf "uncat") : Tm (.arr A) (.prod (.arr A) (.arr A))).comp
