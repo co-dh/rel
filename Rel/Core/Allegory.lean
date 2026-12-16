@@ -2143,8 +2143,9 @@ theorem simple_comp_rpair {X : Rel δ γ} (hX : X° ≫ X ≤ 𝟙 γ) (R : Rel 
 
 /-- `⟨R,S⟩` of simple `R`, `S` is simple: `pair_simple` at `isProduct`. -/
 theorem rpair_simple {R : Rel γ α} {S : Rel γ β} (hR : R° ≫ R ≤ 𝟙 α) (hS : S° ≫ S ≤ 𝟙 β) :
-    (rpair R S)° ≫ rpair R S ≤ 𝟙 (α × β) := by
-  rw [rpair_eq_pair]; exact Allegory.pair_simple (C := RelObj) isProduct hR hS
+    (rpair R S)° ≫ rpair R S ≤ 𝟙 (α × β) :=
+  calc (rpair R S)° ≫ rpair R S ≤ 𝟙 (α × β) := by
+        rel_step [rpair_eq_pair] (Allegory.pair_simple (C := RelObj) isProduct hR hS)
 
 /-- `⟨R,S⟩ π₁ = R` for an entire `S`: `pair_outl` at `isProduct`, where `dom S = 𝟙`. -/
 theorem rpair_fst {R : Rel γ α} {S : Rel γ β} (hS : 𝟙 γ ≤ S ≫ S°) : rpair R S ≫ graph Prod.fst = R := by

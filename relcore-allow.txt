@@ -149,7 +149,6 @@ Rel.Core.Rel.rpair_graph|not proved by one calc
 Rel.Core.Rel.rpair_mono|not proved by one calc
 Rel.Core.Rel.rpair_proj_recip|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rpair_rprodMap|not proved by one calc
-Rel.Core.Rel.rpair_simple|not proved by one calc
 Rel.Core.Rel.rpair_snd_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rpair_snd_recip|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rpair_snd|its statement uses [Prod.snd]; not proved by one calc
