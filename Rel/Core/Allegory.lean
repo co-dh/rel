@@ -400,6 +400,14 @@ theorem eq_dom_comp_sup_of_le {A B : X ⟶ Y} {K : Y ⟶ Z} {V : X ⟶ Z} (h : V
         rel_step [dom] (inf_of_le_right (sup_le (comp_mono (inf_le_left (a := 𝟙 X) (b := A ≫ A°)) (le_refl V))
           (comp_mono (inf_le_left (a := 𝟙 X) (b := B ≫ B°)) (le_refl V))))
 
+/-- **pres-union** (B&dM §8.3, p.203, proof of Theorem 8.2; freyd `pres_union`): `R` preserved by `U₁` and `U₂` is
+    preserved by `U₁ ⊔ U₂`, `R (U₁ ⊔ U₂) ≤ (U₁ ⊔ U₂) Q`: composition distributes over `⊔` on both sides. -/
+theorem pres_sup {R : X ⟶ X} {U₁ U₂ : X ⟶ Y} {Q : Y ⟶ Y} (h₁ : R ≫ U₁ ≤ U₁ ≫ Q) (h₂ : R ≫ U₂ ≤ U₂ ≫ Q) :
+    R ≫ (U₁ ⊔ U₂) ≤ (U₁ ⊔ U₂) ≫ Q :=
+  calc R ≫ (U₁ ⊔ U₂) = R ≫ U₁ ⊔ R ≫ U₂ := by rel_step [] (comp_sup R U₁ U₂)
+    _ ≤ U₁ ≫ Q ⊔ U₂ ≫ Q := by rel_step [] (sup_le_sup h₁ h₂)
+    _ = (U₁ ⊔ U₂) ≫ Q := by rel_step [] (sup_comp U₁ U₂ Q)
+
 /-- `[R, T] = i° R ⊔ j° T` (B&dM 5.9), over the injections `i`, `j`. -/
 def junc (i : X ⟶ S) (j : Y ⟶ S) (R : X ⟶ Z) (T : Y ⟶ Z) : S ⟶ Z := i° ≫ R ⊔ j° ≫ T
 

@@ -3,7 +3,7 @@ Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not pro
 Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
-Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; not proved by one calc
+Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; cites [List.Forall₂], which is no Rel declaration; cites [Set], which is no Rel declaration
 Rel.Core.Membership.map_est_comp_est_le|not proved by one calc
 Rel.Core.PowerAllegory.corefl_comp_lam|not proved by one calc
 Rel.Core.PowerAllegory.dp_disjoint_branch|a tactic other than rel_step
@@ -99,6 +99,6 @@ Rel.Core.Sorting.spec_thinL_dup|not proved by one calc
 Rel.Core.dup_cat_le_merge|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
 Rel.Core.inductive_of_acc|its statement uses [Acc]; not proved by one calc
 Rel.Core.laxNat_whisker|its statement uses [CategoryTheory.Oplax.OplaxTrans, CategoryTheory.Pseudofunctor.toOplax, CategoryTheory.StrictlyUnitaryPseudofunctor.toPseudofunctor, CategoryTheory.StrictPseudofunctor.toStrictlyUnitaryPseudofunctor, Prefunctor.obj, CategoryTheory.PrelaxFunctorStruct.toPrefunctor, CategoryTheory.PrelaxFunctor.toPrelaxFunctorStruct, CategoryTheory.OplaxFunctor.toPrelaxFunctor, CategoryTheory.Bicategory.InducedBicategory.Hom.hom, CategoryTheory.Oplax.OplaxTrans.app]; not proved by one calc
-Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
-Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
+Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; cites [Set], which is no Rel declaration
+Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; cites [List.Forall₂], which is no Rel declaration; cites [Set], which is no Rel declaration
 Rel.Core.tau_le_dup_cat_thinL|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
