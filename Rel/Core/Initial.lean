@@ -880,7 +880,7 @@ theorem dp_upper_tail (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hp : R.map Q �
 theorem dp_thin_lower (hH : T° ≫ R.map H ≫ h = H) (Q' : _root_.Rel (R.F A) (R.F A)) :
     Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ H :=
   calc Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ := by
-        rel_step [est] (inf_le_left (a := ∋ᵇ) (b := (DivisionAllegory.rdiv (C := RelObj) (Q ⊔ 𝟙 B) (∋ᵇ))°))
+        rel_step [] (est_le_mem (C := RelObj) (Y := RelObj.of B) Q)
     _ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := by
         rel_step [] (powerRel_comp_le_comp (C := RelObj) (m := ∋ᶠ) (n := ∋ᵇ) (R.map 𝕄 ≫ h))
     _ ≤ Λᵀ ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := by rel_step [] (thin_comp_le (C := RelObj) (∋ᶠ) Q')
@@ -993,7 +993,7 @@ theorem greedy_upper_est (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (
   calc H° ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ Q° := by
         rel_step [] (greedy_upper (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (M := 𝕄) (ge_of_eq hH)
           (recip_comp_le_recip (C := RelObj) (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
-          (recip_comp_le_recip (C := RelObj) (inf_le_right (a := ∋ᶠ) (b := (DivisionAllegory.rdiv (C := RelObj) (Q' ⊔ 𝟙 (R.F A)) ∋ᶠ)°)))
+          (recip_mem_comp_est_le (C := RelObj) (Y := RelObj.of (R.F A)) Q')
           (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H) hc hp hs hQ)
     _ ≤ (Q ⊔ 𝟙 B)° := by rel_step [] (le_sup_left (a := Q) (b := 𝟙 B))
 
@@ -1006,7 +1006,7 @@ theorem greedy_prefixed (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (h
   calc Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h
     _ ≤ 𝕄 := by
         rel_step [] (le_Λ_comp_est (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B)
-          (greedy_lower (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (inf_le_left (a := ∋ᶠ) (b := (DivisionAllegory.rdiv (C := RelObj) (Q' ⊔ 𝟙 (R.F A)) ∋ᶠ)°))
+          (greedy_lower (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (est_le_mem (C := RelObj) (Y := RelObj.of (R.F A)) Q')
             (le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
             (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q) (le_of_eq hH))
           (greedy_upper_est hH hQ1 hQ hp hs hc))
