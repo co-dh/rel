@@ -197,6 +197,7 @@ theorem corefl_le_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≤ C ≫ C :=
     _ ≤ C ≫ C := by rel_step [] (recip_mono h)
 
 /-- A coreflexive is idempotent: `C ≤ 𝟙 ⟹ C C = C`; `≤` is `C ≤ 𝟙`, `≥` is `corefl_le_comp_self`. -/
+@[reassoc]
 theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
   calc C ≫ C = (C ≫ C) ⊓ C := by rel_step [] (inf_of_le_left (comp_mono (le_refl C) h))
     _ = C := inf_of_le_right (corefl_le_comp_self h)
@@ -345,6 +346,25 @@ theorem IsCoproduct.inr_inl {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : 
 /-- `(j, i)` is a coproduct when `(i, j)` is: the axioms are symmetric, `cover` up to `sup_comm`. -/
 theorem IsCoproduct.swap {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : IsCoproduct j i :=
   ⟨h.inr_recip, h.inl_recip, h.inr_inl, (sup_comm _ _).trans h.cover⟩
+
+/-- `i° i ≤ 𝟙`: a coproduct injection is simple, one arm of `cover`. -/
+theorem IsCoproduct.inl_simple {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : i° ≫ i ≤ 𝟙 S :=
+  calc i° ≫ i ≤ i° ≫ i ⊔ j° ≫ j := by rel_step [] (le_sup_left (a := i° ≫ i) (b := j° ≫ j))
+    _ = 𝟙 S := by rel_step [] (IsCoproduct.cover h)
+
+/-- On the range of `R`, disjoint from that of `S` (`S R° = ⊥`), the `S` arm of `R° f ⊔ S° g` is empty:
+    `dom R° (R° f ⊔ S° g) = dom R° R° f ⊔ dom R° S° g ≤ dom R° R° f ⊔ R° (S R°)° g = dom R° R° f`. -/
+theorem dom_recip_comp_sup_le {V Z : C} {R : X ⟶ V} {S : Y ⟶ V} {f : X ⟶ Z} {g : Y ⟶ Z} (hd : S ≫ R° = ⊥) :
+    dom R° ≫ (R° ≫ f ⊔ S° ≫ g) ≤ dom R° ≫ R° ≫ f :=
+  calc dom R° ≫ (R° ≫ f ⊔ S° ≫ g) = dom R° ≫ R° ≫ f ⊔ dom R° ≫ S° ≫ g := by
+        rel_step [] (comp_sup (dom R°) (R° ≫ f) (S° ≫ g))
+    _ ≤ dom R° ≫ R° ≫ f ⊔ (R° ≫ R) ≫ S° ≫ g := by rel_step [dom] (inf_le_right (a := 𝟙 V) (b := R° ≫ R°°))
+    _ = dom R° ≫ R° ≫ f ⊔ R° ≫ (S ≫ R°)° ≫ g := by rel_step [] rfl
+    _ = dom R° ≫ R° ≫ f ⊔ R° ≫ (⊥ : Y ⟶ X)° ≫ g := by rel_step [] hd
+    _ = dom R° ≫ R° ≫ f ⊔ R° ≫ ⊥ ≫ g := by rel_step [] (recip_bot (X := Y) (Y := X))
+    _ = dom R° ≫ R° ≫ f ⊔ R° ≫ ⊥ := by rel_step [] (bot_comp (X := X) g)
+    _ = dom R° ≫ R° ≫ f ⊔ ⊥ := by rel_step [] (comp_bot (Z := Z) R°)
+    _ = dom R° ≫ R° ≫ f := by rel_step [] (sup_bot_eq (dom R° ≫ R° ≫ f))
 
 /-- `dom (A ⊔ B) ≤ dom A ⊔ dom B` (Freyd §2.2): `𝟙 ⊓ ·` distributes over `A (A ⊔ B)° ⊔ B (A ⊔ B)°`, each meet
     bounded by `id_inf_comp_le_dom`. -/
@@ -1780,6 +1800,22 @@ theorem existsImage_le_powerRel {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) : exis
     _ ≤ (mem X ≫ f) / mem Y ⊓ ((mem Y ≫ f°) / mem X)° := by rel_step [] (recip_mem_comp_existsImage_le hE)
     _ = powerRel (mem X) (mem Y) f := by rel_step [powerRel] rfl
 
+/-- Whiskered `Λ R ∋ = R`: `D R ≤ D R'` gives `D Λ(R) ∋ ≤ D Λ(R') ∋`. -/
+theorem comp_lam_comp_mem_le {W : C} {D : W ⟶ W} {R R' : W ⟶ X} (h : D ≫ R ≤ D ≫ R') :
+    (D ≫ lam R) ≫ mem X ≤ (D ≫ lam R') ≫ mem X :=
+  calc (D ≫ lam R) ≫ mem X = D ≫ R := by rel_step [] (Λ_eps_eq R)
+    _ ≤ D ≫ R' := by rel_step [] h
+    _ = (D ≫ lam R') ≫ mem X := by rel_step [] (Λ_eps_eq R')
+
+/-- `D Λ(U)` is simple for a coreflexive `D`: `(Λ U)° D° D Λ U = (Λ U)° D Λ U ≤ (Λ U)° Λ U ≤ 𝟙`. -/
+theorem corefl_comp_lam_simple {W : C} {D : W ⟶ W} (hD : D ≤ 𝟙 W) (U : W ⟶ X) :
+    (D ≫ lam U)° ≫ D ≫ lam U ≤ 𝟙 (P X) :=
+  calc (D ≫ lam U)° ≫ D ≫ lam U = (lam U)° ≫ (D° ≫ D) ≫ lam U := by rel_step [] rfl
+    _ = (lam U)° ≫ (D ≫ D) ≫ lam U := by rel_step [] (corefl_recip hD)
+    _ = (lam U)° ≫ D ≫ lam U := by rel_step [] (corefl_comp_self_assoc hD (lam U))
+    _ ≤ (lam U)° ≫ 𝟙 W ≫ lam U := by rel_step [] hD
+    _ ≤ 𝟙 (P X) := by rel_step [] (lam_simple U)
+
 section Tabular
 variable [Tabular C]
 
@@ -1842,57 +1878,59 @@ theorem lam_comp_map {W : C} {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f°
   calc lam (R ≫ f) = lam R ≫ existsImage f := by rel_step [] (lam_comp_existsImage R f)
     _ = lam R ≫ powerRel (mem X) (mem Y) f := by rel_step [] (powerRel_eq_existsImage hE hS)
 
-/-- Two simple arrows with the same members agree: `x ∋ = z ∋ ⟹ x° z ≤ 𝟙`, as `x° z ≤ P(𝟙) = 𝟙` by its two divisions:
-    `x° z ∋ = x° x ∋ ≤ ∋` and `(x° z)° ∋ = z° x ∋ = z° z ∋ ≤ ∋`. -/
+/-- Two simple arrows with the same members agree: `z ∋ ≤ x ∋`, `x ∋ ≤ z ∋ ⟹ x° z ≤ 𝟙`, as `x° z ≤ P(𝟙) = 𝟙` by its two divisions:
+    `x° z ∋ ≤ x° x ∋ ≤ ∋` and `(x° z)° ∋ = z° x ∋ ≤ z° z ∋ ≤ ∋`. -/
 theorem recip_comp_le_id_of_mem {W : C} {x z : W ⟶ P X} (hx : x° ≫ x ≤ 𝟙 (P X)) (hz : z° ≫ z ≤ 𝟙 (P X))
-    (h : x ≫ mem X = z ≫ mem X) : x° ≫ z ≤ 𝟙 (P X) :=
+    (h1 : z ≫ mem X ≤ x ≫ mem X) (h2 : x ≫ mem X ≤ z ≫ mem X) : x° ≫ z ≤ 𝟙 (P X) :=
   calc x° ≫ z = x° ≫ z ⊓ x° ≫ z := by rel_step [] (inf_idem (x° ≫ z))
     _ ≤ ((x° ≫ z) ≫ mem X) / mem X ⊓ x° ≫ z := by rel_step [] (GaloisConnection.le_u_l (galois_rdiv (mem X)) (x° ≫ z))
-    _ = ((x° ≫ x) ≫ mem X) / mem X ⊓ x° ≫ z := by rel_step [] h
+    _ ≤ ((x° ≫ x) ≫ mem X) / mem X ⊓ x° ≫ z := by rel_step [] h1
     _ ≤ (𝟙 (P X) ≫ mem X) / mem X ⊓ x° ≫ z := by rel_step [] hx
     _ ≤ (𝟙 (P X) ≫ mem X) / mem X ⊓ (((x° ≫ z)° ≫ mem X) / mem X)° := by
         rel_step [] (GaloisConnection.le_u_l (galois_rdiv (mem X)) (x° ≫ z)°)
-    _ = (𝟙 (P X) ≫ mem X) / mem X ⊓ (((z° ≫ z) ≫ mem X) / mem X)° := by rel_step [] h
+    _ ≤ (𝟙 (P X) ≫ mem X) / mem X ⊓ (((z° ≫ z) ≫ mem X) / mem X)° := by rel_step [] h2
     _ ≤ (𝟙 (P X) ≫ mem X) / mem X ⊓ ((𝟙 (P X) ≫ mem X) / mem X)° := by rel_step [] hz
     _ = powerRel (mem X) (mem X) (𝟙 X) := by rel_step [powerRel] rfl
     _ = 𝟙 (P X) := by rel_step [] (powerRel_id (X := X))
 
-/-- `Λ` is fixed by its restriction to a coreflexive `D`: `D R = D R' ⟹ D Λ(R) = D Λ(R')`. Both sides are simple
-    with the same members, so `x° z ≤ 𝟙`, and `z` is entire on `D`: `x = D x ≤ z z° x ≤ z`. -/
-theorem corefl_comp_lam {W : C} {D : W ⟶ W} (hD : D ≤ 𝟙 W) {R R' : W ⟶ X} (h : D ≫ R = D ≫ R') :
+/-- One half of `corefl_comp_lam`: `D Λ(R) = D D Λ(R) ≤ D Λ(R') (Λ R')° D D Λ(R) = D Λ(R') (D Λ R')° D Λ(R) ≤ D Λ(R')`, `Λ(R')` entire and
+    `(D Λ R')° D Λ R ≤ 𝟙` as the two arrows have the same members on `D`. -/
+theorem corefl_comp_lam_le {W : C} {D : W ⟶ W} (hD : D ≤ 𝟙 W) {R R' : W ⟶ X} (h1 : D ≫ R ≤ D ≫ R')
+    (h2 : D ≫ R' ≤ D ≫ R) : D ≫ lam R ≤ D ≫ lam R' :=
+  calc D ≫ lam R = D ≫ D ≫ lam R := by rel_step [] (corefl_comp_self hD)
+    _ = D ≫ 𝟙 W ≫ D ≫ lam R := by rel_step [] rfl
+    _ ≤ D ≫ (lam R' ≫ (lam R')°) ≫ D ≫ lam R := by rel_step [] (lam_entire R')
+    _ = D ≫ lam R' ≫ (lam R')° ≫ D ≫ D ≫ lam R := by rel_step [] (corefl_comp_self_assoc hD (lam R))
+    _ = D ≫ lam R' ≫ (lam R')° ≫ D° ≫ D ≫ lam R := by rel_step [] (corefl_recip hD)
+    _ = (D ≫ lam R') ≫ (D ≫ lam R')° ≫ D ≫ lam R := by rel_step [] rfl
+    _ ≤ (D ≫ lam R') ≫ 𝟙 (P X) := by
+        rel_step [] (recip_comp_le_id_of_mem (corefl_comp_lam_simple hD R') (corefl_comp_lam_simple hD R)
+          (comp_lam_comp_mem_le h1) (comp_lam_comp_mem_le h2))
+    _ = D ≫ lam R' := by rel_step [] rfl
+
+/-- `Λ` is fixed by its restriction to a coreflexive `D`: `D R ≤ D R'`, `D R' ≤ D R ⟹ D Λ(R) = D Λ(R')`, `corefl_comp_lam_le` both
+    ways as the two sides of a meet. -/
+theorem corefl_comp_lam {W : C} {D : W ⟶ W} (hD : D ≤ 𝟙 W) {R R' : W ⟶ X} (h1 : D ≫ R ≤ D ≫ R')
+    (h2 : D ≫ R' ≤ D ≫ R) :
     D ≫ lam R = D ≫ lam R' :=
-  have hS : ∀ U : W ⟶ X, (D ≫ lam U)° ≫ D ≫ lam U ≤ 𝟙 (P X) := fun U =>
-    calc (D ≫ lam U)° ≫ D ≫ lam U = (lam U)° ≫ (D° ≫ D) ≫ lam U := by rw [recip_comp]; simp only [Category.assoc]
-      _ ≤ (lam U)° ≫ 𝟙 W ≫ lam U :=
-          comp_mono le_rfl (comp_mono (by rw [corefl_recip hD, corefl_comp_self hD]; exact hD) le_rfl)
-      _ ≤ 𝟙 (P X) := by rw [Category.id_comp]; exact lam_simple U
-  have hle : ∀ {U U' : W ⟶ X}, D ≫ U = D ≫ U' → D ≫ lam U ≤ D ≫ lam U' := fun {U U'} e =>
-    calc D ≫ lam U = D ≫ D ≫ D ≫ lam U := by simp only [← Category.assoc, corefl_comp_self hD]
-      _ = D ≫ 𝟙 W ≫ D° ≫ D ≫ lam U := by rw [Category.id_comp, corefl_recip hD]
-      _ ≤ D ≫ (lam U' ≫ (lam U')°) ≫ D° ≫ D ≫ lam U := comp_mono le_rfl (comp_mono (lam_entire U') le_rfl)
-      _ = (D ≫ lam U') ≫ (D ≫ lam U')° ≫ D ≫ lam U := by rw [recip_comp]; simp only [Category.assoc]
-      _ ≤ (D ≫ lam U') ≫ 𝟙 (P X) := comp_mono le_rfl (recip_comp_le_id_of_mem (hS U') (hS U)
-          (by simp only [Category.assoc, Λ_eps_eq]; exact e.symm))
-      _ = D ≫ lam U' := Category.comp_id _
-  le_antisymm (hle h) (hle h.symm)
+  calc D ≫ lam R = D ≫ lam R ⊓ D ≫ lam R' := by
+        rel_step [] (inf_of_le_left (corefl_comp_lam_le hD h1 h2))
+    _ = D ≫ lam R' := by rel_step [] (inf_of_le_right (corefl_comp_lam_le hD h2 h1))
 
 open DistributiveAllegory in
 /-- freyd `ran_Λ_junc_recip_inl` (B&dM Prop 9.1, companion p.222): on the range of `V₁`, disjoint from that of `V₂`
-    (`V₂ V₁° = ⊥`), `Λ([V₁, V₂]°) = Λ(V₁°) P(i)`: the `V₂` arm is empty there, then `Λ(R i) = Λ(R) P(i)`. -/
+    (`V₂ V₁° = ⊥`), `Λ([V₁, V₂]°) = Λ(V₁°) P(i)`: the `V₂` arm is empty there (`dom_recip_comp_sup_le`), then
+    `Λ(R i) = Λ(R) P(i)`. -/
 theorem ran_lam_junc_recip_inl {S V : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) {V₁ : X ⟶ V} {V₂ : Y ⟶ V}
     (hd : V₂ ≫ V₁° = ⊥) :
     dom V₁° ≫ lam (junc i j V₁ V₂)° = dom V₁° ≫ lam V₁° ≫ powerRel (mem X) (mem S) i :=
-  have hz : dom V₁° ≫ V₂° = ⊥ := le_bot_iff.1 <|
-    calc dom V₁° ≫ V₂° ≤ (V₁° ≫ V₁°°) ≫ V₂° := comp_mono inf_le_right le_rfl
-      _ = V₁° ≫ (V₂ ≫ V₁°)° := by simp only [recip_comp, recip_recip, Category.assoc]
-      _ = ⊥ := by rw [hd, recip_bot, comp_bot]
-  calc dom V₁° ≫ lam (junc i j V₁ V₂)° = dom V₁° ≫ lam (V₁° ≫ i ⊔ V₂° ≫ j) := by rw [junc_recip]
-    _ = dom V₁° ≫ lam (V₁° ≫ i) := corefl_comp_lam inf_le_left <|
-        calc dom V₁° ≫ (V₁° ≫ i ⊔ V₂° ≫ j) = dom V₁° ≫ V₁° ≫ i ⊔ dom V₁° ≫ V₂° ≫ j := comp_sup _ _ _
-          _ = dom V₁° ≫ V₁° ≫ i ⊔ ⊥ := by rw [← Category.assoc (dom V₁°) V₂°, hz, bot_comp]
-          _ = dom V₁° ≫ V₁° ≫ i := sup_bot_eq _
+  calc dom V₁° ≫ lam (junc i j V₁ V₂)° = dom V₁° ≫ lam (V₁° ≫ i ⊔ V₂° ≫ j) := by
+        rel_step [] (junc_recip (i := i) (j := j) V₁ V₂)
+    _ = dom V₁° ≫ lam (V₁° ≫ i) := by
+        rel_step [dom] (corefl_comp_lam (inf_le_left (a := 𝟙 V) (b := V₁° ≫ V₁°°)) (dom_recip_comp_sup_le hd)
+          (comp_mono (le_refl (dom V₁°)) (le_sup_left (a := V₁° ≫ i) (b := V₂° ≫ j))))
     _ = dom V₁° ≫ lam V₁° ≫ powerRel (mem X) (mem S) i := by
-        rw [lam_comp_map h.inl_recip.ge (le_sup_left.trans_eq h.cover)]
+        rel_step [] (lam_comp_map (ge_of_eq (IsCoproduct.inl_recip h)) (IsCoproduct.inl_simple h) V₁°)
 
 open DistributiveAllegory in
 /-- freyd `ran_Λ_junc_recip_inr`: `ran_lam_junc_recip_inl` at the swapped coproduct `(j, i)` (`junc_swap`). -/
