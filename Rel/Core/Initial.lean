@@ -577,53 +577,41 @@ theorem cor63 (N : Membership R) (hind : DivisionAllegory.Inductive (C := RelObj
 
 /-- `⦇h⦈ f ≤ 𝟙` when `h f ≤ F(f) α`: `fold_comp_le` against `⦇α⦈ = 𝟙`. -/
 theorem fold_comp_le_id (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≫ f ≤ 𝟙 A :=
-  (I.fold_comp_le h (graph I.alpha) f hcomm).trans I.fold_alpha.le
+  calc I.fold h ≫ f ≤ I.fold (graph I.alpha) := I.fold_comp_le h (graph I.alpha) f hcomm
+    _ = 𝟙 A := I.fold_alpha
 
 /-- Theorem 6.4, its forward half (B&dM p.150): `h f ≤ F(f) α` and `f` entire give `⦇h⦈ ≤ f°`. -/
 theorem thm64_forward (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≤ f° :=
-  calc I.fold h = I.fold h ≫ 𝟙 B := Relation.comp_eq.symm
-    _ ≤ I.fold h ≫ f ≫ f° := comp_mono le_rfl hE
-    _ = (I.fold h ≫ f) ≫ f° := (Relation.comp_assoc ..).symm
-    _ ≤ 𝟙 A ≫ f° := comp_mono (I.fold_comp_le_id hcomm) le_rfl
-    _ = f° := Relation.eq_comp
+  calc I.fold h ≤ I.fold h ≫ f ≫ f° := by rel_step [] hE
+    _ ≤ f° := by rel_step [] (I.fold_comp_le_id hcomm)
 
 /-- Theorem 6.4, its backward half (B&dM p.150): `⦇h⦈` surjective and `⦇h⦈ f ≤ 𝟙` give `f° ≤ ⦇h⦈`. -/
 theorem thm64_backward (hsur : 𝟙 B ≤ (I.fold h)° ≫ I.fold h) (hcancel : I.fold h ≫ f ≤ 𝟙 A) : f° ≤ I.fold h :=
-  calc f° = f° ≫ 𝟙 B := Relation.comp_eq.symm
-    _ ≤ f° ≫ (I.fold h)° ≫ I.fold h := comp_mono le_rfl hsur
-    _ = (I.fold h ≫ f)° ≫ I.fold h := by rw [Relation.flip_comp, Relation.comp_assoc]
-    _ ≤ 𝟙 A ≫ I.fold h := comp_mono (fun a b hab => (hcancel b a hab).symm) le_rfl
-    _ = I.fold h := Relation.eq_comp
+  calc f° ≤ f° ≫ (I.fold h)° ≫ I.fold h := by rel_step [] hsur
+    _ ≤ I.fold h := by rel_step [] hcancel
 
 /-- Theorem 6.4, the shunting step (B&dM p.150): `h f ≤ F(f) α` with `f` entire gives `h° ≤ f α° F(f°)`. -/
 theorem thm64_recip_le (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) :
     h° ≤ f ≫ (graph I.alpha)° ≫ R.map f° :=
-  calc h° ≤ (R.map f ≫ graph I.alpha ≫ f°)° := recip_mono <|
-        calc h = h ≫ 𝟙 B := Relation.comp_eq.symm
-          _ ≤ h ≫ f ≫ f° := comp_mono le_rfl hE
-          _ = (h ≫ f) ≫ f° := (Relation.comp_assoc ..).symm
-          _ ≤ (R.map f ≫ graph I.alpha) ≫ f° := comp_mono hcomm le_rfl
-          _ = R.map f ≫ graph I.alpha ≫ f° := Relation.comp_assoc ..
-    _ = f ≫ (graph I.alpha)° ≫ R.map f° := by
-        rw [R.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc]; rfl
+  calc h° ≤ f ≫ f° ≫ h° := by rel_step [] hE
+    _ ≤ f ≫ (graph I.alpha)° ≫ (R.map f)° := by rel_step [] hcomm
+    _ = f ≫ (graph I.alpha)° ≫ R.map f° := by rel_step [] (R.map_recip f)
 
 /-- The claim of Theorem 6.4 (B&dM p.150): `h° ∋ ≤ f (α° ∋) f°`, by `thm64_recip_le` and `∋` lax natural. -/
 theorem thm64_claim (N : Membership R) (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) :
     h° ≫ N.mem B ≤ f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° :=
-  calc h° ≫ N.mem B ≤ (f ≫ (graph I.alpha)° ≫ R.map f°) ≫ N.mem B := comp_mono (I.thm64_recip_le hE hcomm) le_rfl
-    _ = f ≫ (graph I.alpha)° ≫ R.map f° ≫ N.mem B := by simp only [Relation.comp_assoc]
-    _ ≤ f ≫ (graph I.alpha)° ≫ N.mem A ≫ f° := comp_mono le_rfl (comp_mono le_rfl (N.lax f°))
-    _ = f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° := by simp only [Relation.comp_assoc]
+  calc h° ≫ N.mem B ≤ (f ≫ (graph I.alpha)° ≫ R.map f°) ≫ N.mem B := by rel_step [] (I.thm64_recip_le hE hcomm)
+    _ ≤ f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° := by rel_step [] (N.lax f°)
 
 /-- **Theorem 6.4** (B&dM p.150): if `h` is surjective, `f` a map and `h f ≤ F(f) α`, then `f° = ⦇h⦈`. `h° ∋` is
     inductive below the conjugate of `α° ∋` (Ex 6.16, p.147), so `⦇h⦈` is surjective (Cor 6.3). -/
 theorem thm64 (N : Membership R) (hE : 𝟙 B ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 A) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha)
     (hR : 𝟙 B ≤ h° ≫ h) : f° = I.fold h :=
-  le_antisymm
-    (I.thm64_backward (I.cor63 N (DivisionAllegory.inductive_of_le
-      (DivisionAllegory.inductive_conjugate (C := RelObj) (X := .of A) (Y := .of B) hE hS (I.alpha_member_inductive N))
-      (I.thm64_claim N hE hcomm)) hR) (I.fold_comp_le_id hcomm))
-    (I.thm64_forward hE hcomm)
+  calc f° = f° ⊓ I.fold h := by
+        rel_step [] (inf_of_le_left (I.thm64_backward (I.cor63 N (DivisionAllegory.inductive_of_le
+          (DivisionAllegory.inductive_conjugate (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hE hS
+            (I.alpha_member_inductive N)) (I.thm64_claim N hE hcomm)) hR) (I.fold_comp_le_id hcomm)))
+    _ = I.fold h := by rel_step [] (inf_of_le_right (I.thm64_forward hE hcomm))
 
 end InitialAlgebra
 
@@ -786,9 +774,9 @@ theorem dynamic_programming (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q
 theorem greedy_lower {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
     (hE : E ≤ m) (hL : L ≫ m ≤ T°) (hM : M ≤ H) (hH : T° ≫ R.map H ≫ h ≤ H) :
     L ≫ E ≫ R.map M ≫ h ≤ H :=
-  calc L ≫ E ≫ R.map M ≫ h ≤ L ≫ m ≫ R.map M ≫ h := comp_mono le_rfl (comp_mono hE le_rfl)
-    _ ≤ T° ≫ R.map M ≫ h := (Relation.comp_assoc ..).symm.le.trans (comp_mono hL le_rfl)
-    _ ≤ T° ≫ R.map H ≫ h := comp_mono le_rfl (comp_mono (R.map_mono hM) le_rfl)
+  calc L ≫ E ≫ R.map M ≫ h ≤ L ≫ m ≫ R.map M ≫ h := by rel_step [] hE
+    _ ≤ T° ≫ R.map M ≫ h := by rel_step [] hL
+    _ ≤ T° ≫ R.map H ≫ h := by rel_step [] (R.map_mono hM)
     _ ≤ H := hH
 
 /-- **greedy-upper**, **Theorem 10.1 (ii)** (companion 10-greedy p.137, B&dM p.245): `H°` then the greedy body at `M` is
@@ -799,16 +787,15 @@ theorem greedy_upper {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E
     (hM : H° ≫ M ≤ Q°) (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) (hp : R.map Q ≫ h ≤ h ≫ Q)
     (hs : h° ≫ h ≤ @Eq B) (hQ : Q ≫ Q ≤ Q) :
     H° ≫ L ≫ E ≫ R.map M ≫ h ≤ Q° :=
-  calc H° ≫ L ≫ E ≫ R.map M ≫ h ≤ h° ≫ R.map H° ≫ T ≫ L ≫ E ≫ R.map M ≫ h := R.recip_of_fixed hfix _
-    _ ≤ h° ≫ R.map H° ≫ m° ≫ E ≫ R.map M ≫ h :=
-        comp_mono le_rfl (comp_mono le_rfl ((Relation.comp_assoc ..).symm.le.trans (comp_mono hL le_rfl)))
-    _ ≤ h° ≫ R.map H° ≫ Q'° ≫ R.map M ≫ h :=
-        comp_mono le_rfl (comp_mono le_rfl ((Relation.comp_assoc ..).symm.le.trans (comp_mono hE le_rfl)))
-    _ ≤ Q° ≫ h° ≫ R.map H° ≫ R.map M ≫ h := R.recip_thin_condition hc _
-    _ ≤ Q° ≫ h° ≫ R.map Q° ≫ h := comp_mono le_rfl (comp_mono le_rfl
-        ((Relation.comp_assoc ..).symm.le.trans (comp_mono ((R.map_comp ..).le.trans (R.map_mono hM)) le_rfl)))
-    _ ≤ Q° ≫ Q° := comp_mono le_rfl (R.recip_conj_le_of_pres hp hs)
-    _ ≤ Q° := (Relation.flip_comp ..).symm.le.trans (recip_mono hQ)
+  calc H° ≫ L ≫ E ≫ R.map M ≫ h ≤ h° ≫ R.map H° ≫ T ≫ L ≫ E ≫ R.map M ≫ h :=
+        R.recip_of_fixed hfix (L ≫ E ≫ R.map M ≫ h)
+    _ ≤ h° ≫ R.map H° ≫ m° ≫ E ≫ R.map M ≫ h := by rel_step [] hL
+    _ ≤ h° ≫ R.map H° ≫ Q'° ≫ R.map M ≫ h := by rel_step [] hE
+    _ ≤ Q° ≫ h° ≫ R.map H° ≫ R.map M ≫ h := R.recip_thin_condition hc (R.map M ≫ h)
+    _ = Q° ≫ h° ≫ R.map (H° ≫ M) ≫ h := by rel_step [] (R.map_comp H° M)
+    _ ≤ Q° ≫ h° ≫ R.map Q° ≫ h := by rel_step [] (R.map_mono hM)
+    _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
+    _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
 /-- **greedy-laws**, **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245), the greedy theorem: Theorem 9.2's
     hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`. Knaster–Tarski at
@@ -1105,4 +1092,5 @@ theorem Membership.map_comp_lam {O : Type _} {El : O → Type} {F : Relator El} 
     _ = _ := PowerAllegory.lam_comp_map hE hS _
 
 end Rel.Core
+
 
