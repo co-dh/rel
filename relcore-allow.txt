@@ -2,12 +2,6 @@ Rel.Core.Allegory.Tabulates.swap|not proved by one calc
 Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.le_recip_iff|not proved by one calc
-Rel.Core.BiRelator.prod_map_id|unchecked: no relcore run checked it
-Rel.Core.BiRelator.prod_map_mono|unchecked: no relcore run checked it
-Rel.Core.BiRelator.prod_map_recip|unchecked: no relcore run checked it
-Rel.Core.BiRelator.sum_map_id|unchecked: no relcore run checked it
-Rel.Core.BiRelator.sum_map_mono|unchecked: no relcore run checked it
-Rel.Core.BiRelator.sum_map_recip|unchecked: no relcore run checked it
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
 Rel.Core.DistributiveAllegory.junc_inj|not proved by one calc
 Rel.Core.DivisionAllegory.inductive_conjugate|not proved by one calc
@@ -151,14 +145,6 @@ Rel.Core.RelObj.comp_def|not proved by one calc
 Rel.Core.RelObj.id_def|not proved by one calc
 Rel.Core.RelObj.map_cancel|not proved by one calc
 Rel.Core.RelObj.recip_def|not proved by one calc
-Rel.Core.Relator.map_entire|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.Relator.map_simple|a tactic other than rel_step
-Rel.Core.Relator.pres_in_context|not proved by one calc
-Rel.Core.Relator.pres_of_cost|a tactic other than rel_step
-Rel.Core.Relator.recip_conj_le_of_pres|a tactic other than rel_step
-Rel.Core.Relator.recip_lax_hom|a tactic other than rel_step
-Rel.Core.Relator.recip_of_fixed|a tactic other than rel_step
-Rel.Core.Relator.recip_thin_condition|a tactic other than rel_step
 Rel.Core.Sorting.spec_merge_dup|not proved by one calc
 Rel.Core.Sorting.spec_thinL_dup|not proved by one calc
 Rel.Core.cor62_simple_sol|not proved by one calc

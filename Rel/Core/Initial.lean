@@ -51,9 +51,9 @@ theorem Relator.pres_in_context (F : Relator) {α β γ : Type} {h : Rel (F.F α
         rel_step [] (Relator.map_recip F (rpair cost Hc))
     _ ≤ F.map (rpair (cost ≫ S) Hc) ≫ @Eq (F.F (γ × β)) ≫ k ≫ cost° := by
         rel_step [] (Relator.map_simple F (rpair_simple hS hH))
-    _ = F.map (rpair cost Hc ≫ rprodMap S (@Eq β)) ≫ k ≫ cost° := by rel_step [] (rpair_rprodMap cost Hc S (@Eq β))
+    _ = F.map (rpair cost Hc ≫ rprodMap S (@Eq β)) ≫ k ≫ cost° := by rel_step [] (rpair_rprodMap cost Hc S (𝟙 β))
     _ = F.map (rpair cost Hc) ≫ F.map (rprodMap S (@Eq β)) ≫ k ≫ cost° := by
-        rel_step [] (Relator.map_comp F (rpair cost Hc) (rprodMap S (@Eq β)))
+        rel_step [] (Relator.map_comp F (rpair cost Hc) (rprodMap S (𝟙 β)))
     _ ≤ F.map (rpair cost Hc) ≫ k ≫ S ≫ cost° := by rel_step [] hk
     _ = h ≫ cost ≫ S ≫ cost° := by rel_step [] hch
 
