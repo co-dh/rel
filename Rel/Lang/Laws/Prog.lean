@@ -1510,13 +1510,11 @@ theorem lamBotElems_iff {X C : Obj} (u : X.El) (ys : List C.El) : (Λ (⊥ : X �
   · rintro rfl
     exact ⟨(), trivial, (lamBotElems_iff _ _).2 rfl⟩
 
-/-- `nil` from any source is the constant `[]`: the `_den` bridge of `Λ ⊥ elems` (`lamBotElems_iff`). -/
-theorem lamBotElems_eq {X C : Obj} : (Λ (⊥ : X ⟶ C) ≫ elems) = Core.Rel.graph fun _ => [] :=
-  Core.Rel.ext fun u ys => by rw [lamBotElems_iff]; simp only [Core.Rel.graph]
-
 /-- Companion (2.7b) p.13, the `nil` leg of `α` natural: `nil L(R) = nil`, the `_den` bridge `Lang.nilNat_den`. -/
 @[rel law] theorem nilNat {X : Obj} (R : A ⟶ B) : (Λ (⊥ : X ⟶ A) ≫ elems) ≫ L R = Λ (⊥ : X ⟶ B) ≫ elems := by
-  rw [lamBotElems_eq, lamBotElems_eq, L]; exact Lang.nilNat_den R
+  have h : ∀ C : Obj, (Λ (⊥ : X ⟶ C) ≫ elems) = Core.Rel.graph fun _ => [] :=
+    fun C => Core.Rel.ext fun u ys => by rw [lamBotElems_iff]; simp only [Core.Rel.graph]
+  rw [h, h, L]; exact Lang.nilNat_den R
 
 /-- Companion (2.7b) p.13, the `cons` leg of `α` natural: `cons L(S) = (S × L(S)) cons`, the `_den` bridge
     `Lang.consNat_den` (`L(S)` is `List.Forall₂ S`, defined by `cons`). -/

@@ -4,6 +4,7 @@ import Rel.Lang.Laws.MssShape
 import Rel.Lang.Laws.Cylinder
 import Rel.Lang.Laws.AopA5_5_TypeFunctor
 import Rel.Lang.PreludeRows
+import Rel.Lang.Laws.Prog
 
 /-! # List as the initial algebra of `1 + E × X`: the right fold's laws (`doc/list-as-fix.zh.typ` §4, LF-2)
 
@@ -342,21 +343,17 @@ theorem _root_.List.Forall₂.split_append {α β : Type} {R : α → β → Pro
       obtain ⟨w₁, w₂, rfl, h3, h4⟩ := ih h2
       exact ⟨_ :: w₁, w₂, rfl, .cons h1 h3, h4⟩
 
-/-- `(F(S)×F(S)) cat = cat F(S)`: `cat` is natural. -/
+open Rel.Prog in
+/-- `(F(S)×F(S)) cat = cat F(S)`: `cat` is natural, `Rel.Prog.catNat` read through the rows' denotations (`cat` is
+    `⦇𝟙, cons⦈ʳₚ` by `catRP_iff`). -/
 theorem Tm.catNat_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     Tm.den ρ (Tm.comp (Tm.pair (.comp .outl ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))
         (.comp .outr ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) (Tm.prim (rowOf "cat") : Tm (.prod (.arr B) (.arr B)) (.arr B))) =
       Tm.den ρ (Tm.comp (Tm.prim (rowOf "cat") : Tm (.prod (.arr A) (.arr A)) (.arr A)) ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S)) := by
-  funext p w
-  apply propext
-  obtain ⟨xs, ys⟩ := p
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_cat, Core.Rel.rpair, Core.Rel.graph]
-  constructor
-  · rintro ⟨⟨a, b⟩, ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩, rfl⟩
-    exact ⟨_, rfl, (mapDen_all2 _ _ _).2 (List.rel_append ((mapDen_all2 _ _ _).1 h1) ((mapDen_all2 _ _ _).1 h2))⟩
-  · rintro ⟨_, rfl, h⟩
-    obtain ⟨w₁, w₂, rfl, h1, h2⟩ := List.Forall₂.split_append ((mapDen_all2 _ _ _).1 h)
-    exact ⟨(w₁, w₂), ⟨⟨_, rfl, (mapDen_all2 _ _ _).2 h1⟩, ⟨_, rfl, (mapDen_all2 _ _ _).2 h2⟩⟩, rfl⟩
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, Prim.den_cat]
+  have hc : ∀ C : Obj, (fun (p : List C.El × List C.El) zs => zs = p.1 ++ p.2) = (⦇𝟙, cons⦈ʳₚ : C.L × C.L ⟶ C.L) := fun C => funext fun p => funext fun zs => propext (catRP_iff p.1 p.2 zs).symm
+  rw [hc, hc, Core.Rel.rpair_comp_eq_rprodMap, mapDen_eq_listRelator]
+  exact catNat (Tm.den ρ S)
 
 /-- `concat = ⦇[nil, cat]⦈`: the row `concat` is the left fold of the row `cat` from the seed `ran(nil)` the prelude
     elaborates (a coreflexive on `[]`); `foldDen` asks only that the seed have a source, so it agrees with `nil`. -/
