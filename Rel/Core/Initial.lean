@@ -787,14 +787,14 @@ theorem thinning (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q �
     I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
         thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≤
       lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
-  (le_lam_comp_thin_iff (C := RelObj) _ _ _).2
-    ⟨I.fold_comp_le _ _ _ <|
+  le_lam_comp_thin (C := RelObj)
+    (I.fold_comp_le _ _ _ <|
       calc (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
             thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫ mem (C := RelObj) (.of B)
           ≤ lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
             mem (C := RelObj) (.of B) := (Relation.comp_assoc ..).le.trans (comp_mono le_rfl (thin_comp_le (C := RelObj) (mem (C := RelObj) (.of B)) Q))
-        _ = R.map (mem (C := RelObj) (.of B)) ≫ S := Λ_eps_eq (C := RelObj) _,
-     I.recip_fold_comp_fold_le _ _ _ <|
+        _ = R.map (mem (C := RelObj) (.of B)) ≫ S := Λ_eps_eq (C := RelObj) _)
+     (I.recip_fold_comp_fold_le _ _ _ <|
       calc S° ≫ R.map (Q° ≫ (mem (C := RelObj) (.of B))°) ≫
             lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
             thin (C := RelObj) (mem (C := RelObj) (.of B)) Q
@@ -812,7 +812,7 @@ theorem thinning (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q �
             comp_mono le_rfl (comp_mono (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) _)) le_rfl)
         _ ≤ Q° ≫ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono le_rfl (recip_comp_thin_le (C := RelObj) _ _)
         _ = (Q ≫ Q)° ≫ (mem (C := RelObj) (.of B))° := by simp only [Relation.flip_comp, Relation.comp_assoc]
-        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono (recip_mono hQ) le_rfl⟩
+        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono (recip_mono hQ) le_rfl)
 
 /-- **thin-cor**, **Corollary 8.1** (§8.1.3, p.85): with `𝟙 ≤ Q ≤ R` and `R` transitive, the thinned fold followed by
     `est(R)` is below `Λ⦇S⦈ est(R)`: Theorem 8.1, then thin-intro `thin(Q) est(R) = est(R)`. -/
@@ -884,8 +884,8 @@ theorem dynamic_programming_thin (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B 
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
     (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     mu (fun X => Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
-  mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
-    ⟨calc Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
+  mu_le <| le_Λ_comp_est (C := RelObj)
+    (calc Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
           ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ :=
             comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (inf_le_left : est (C := RelObj) Q ≤ _)))
         _ ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h :=
@@ -894,8 +894,8 @@ theorem dynamic_programming_thin (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B 
         _ ≤ Λᵀ ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := comp_mono le_rfl (comp_mono (thin_comp_le (C := RelObj) _ _) le_rfl)
         _ = T° ≫ R.map 𝕄 ≫ h := (Relation.comp_assoc ..).symm.trans (congrArg (· ≫ _) (Λ_eps_eq (C := RelObj) _))
         _ ≤ T° ≫ R.map H ≫ h := comp_mono le_rfl (comp_mono (R.map_mono (Λ_comp_est_le (C := RelObj) H Q)) le_rfl)
-        _ = H := hH,
-     calc H° ≫ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
+        _ = H := hH)
+     (calc H° ≫ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
           ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ thin (∋ᶠ) Q' ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := dp_upper_head hH hQ1 _ _
         _ = h° ≫ R.map H° ≫ ((∋ᶠ)° ≫ thin (∋ᶠ) Q') ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
             simp only [Relation.comp_assoc]
@@ -909,7 +909,7 @@ theorem dynamic_programming_thin (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B 
         _ ≤ Q° ≫ Q° := comp_mono le_rfl (dp_upper_tail hQ1 hQ hp hs)
         _ = (Q ≫ Q)° := (Relation.flip_comp ..).symm
         _ ≤ Q° := recip_mono hQ
-        _ ≤ (Q ⊔ 𝟙 B)° := recip_mono le_sup_left⟩
+        _ ≤ (Q ⊔ 𝟙 B)° := recip_mono le_sup_left)
 
 /-- **dp-thm**, **Theorem 9.1** (companion 09-dynamic, B&dM p.220), dynamic programming: for a fixed point
     `T° F(H) h = H` and `h` simple and monotonic on the preorder `Q`, `μX. Λ(T°) P(F(X) h) est(Q) ≤ Λ(H) est(Q)`.
@@ -962,12 +962,12 @@ theorem greedy (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
     (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h) ≤ 𝕄 :=
-  mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
-    ⟨greedy_lower (inf_le_left : est (C := RelObj) Q' ≤ _) (Λ_eps_eq (C := RelObj) _).le (Λ_comp_est_le (C := RelObj) H Q) hH.le,
-     (greedy_upper hH.ge (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°))
+  mu_le <| le_Λ_comp_est (C := RelObj)
+    (greedy_lower (inf_le_left : est (C := RelObj) Q' ≤ _) (Λ_eps_eq (C := RelObj) _).le (Λ_comp_est_le (C := RelObj) H Q) hH.le)
+     ((greedy_upper hH.ge (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°))
         (DivisionAllegory.recip_comp_le_recip (inf_le_right : est (C := RelObj) Q' ≤ _))
         ((DivisionAllegory.recip_comp_le_recip ((Λ_comp_est (C := RelObj) (X := .of A) (Y := .of B) H Q).le.trans inf_le_right)).trans (recip_mono (sup_le le_rfl hQ1)))
-        hc hp hs hQ).trans (recip_mono le_sup_left)⟩
+        hc hp hs hQ).trans (recip_mono le_sup_left))
 
 end DynamicProgramming
 end InitialAlgebra
