@@ -1310,6 +1310,176 @@ theorem powerRel_inr_est {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i 
       = powerRel (mem Y) (mem S) j ≫ est (junc j i (Q₂ ≫ j) (Q₁ ≫ i)) := by rw [junc_swap]
     _ = est Q₂ ≫ j := powerRel_inl_est h.swap Q₂ Q₁
 
+open DistributiveAllegory DivisionAllegory in
+/-- freyd `powerRel_inl_thinRel` (B&dM Ex 9.5, companion `dp-disjoint`, p.222): `P(i) thin(Q₁ + Q₂) = thin(Q₁) P(i)`.
+    `P(i) = Λ(∋ i)` is a map with `P(i) ∋ = ∋ i`. `≥`: `P(i)° thin(Q₁) P(i) ≤ thin(Q₁ + Q₂)` by the counits of the two
+    divisions of `thin` and `i° Q₁° i ≤ (Q₁ + Q₂)°`. `≤`: `X = P(i) thin(Q₁ + Q₂)` is `X dom X°` with `dom X° ≤ P(i° i) =
+    P(i°) P(i)` (modular law), and `X P(i°) ≤ thin(Q₁)`, as `i (Q₁ + Q₂)° i° = Q₁°`. -/
+theorem powerRel_inl_thin {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
+    powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) =
+      thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i :=
+  have hf : powerRel (mem X) (mem S) i = lam (mem X ≫ i) :=
+    powerRel_eq_existsImage h.inl_recip.ge (le_sup_left.trans_eq h.cover)
+  have hfE : 𝟙 (P X) ≤ powerRel (mem X) (mem S) i ≫ (powerRel (mem X) (mem S) i)° := by rw [hf]; exact lam_entire _
+  have hfS : (powerRel (mem X) (mem S) i)° ≫ powerRel (mem X) (mem S) i ≤ 𝟙 (P S) := by rw [hf]; exact lam_simple _
+  have hfn : powerRel (mem X) (mem S) i ≫ mem S = mem X ≫ i := by rw [hf]; exact Λ_eps_eq _
+  have hQ : i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° = Q₁° :=
+    calc i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° = i ≫ ((i° ≫ Q₁°) ≫ i ⊔ (j° ≫ Q₂°) ≫ j) ≫ i° := by
+          rw [junc_recip, recip_comp, recip_comp]
+      _ = (i ≫ i°) ≫ Q₁° ≫ (i ≫ i°) ⊔ (i ≫ j°) ≫ Q₂° ≫ (j ≫ i°) := by simp only [sup_comp, comp_sup, Category.assoc]
+      _ = Q₁° := by rw [h.inl_recip, h.inl_inr, h.inr_inl, Category.id_comp, Category.comp_id, bot_comp, sup_bot_eq]
+  have hge : thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i ≤
+      powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) :=
+    (galois_map_comp hfE hfS).le_u <| le_inf ((galois_rdiv (mem S)).le_u <|
+      calc ((powerRel (mem X) (mem S) i)° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i) ≫ mem S
+          = (powerRel (mem X) (mem S) i)° ≫ (thin (mem X) Q₁ ≫ mem X) ≫ i := by simp only [Category.assoc, hfn]
+        _ ≤ (powerRel (mem X) (mem S) i)° ≫ mem X ≫ i := comp_mono le_rfl (comp_mono (thin_comp_le _ _) le_rfl)
+        _ = ((powerRel (mem X) (mem S) i)° ≫ powerRel (mem X) (mem S) i) ≫ mem S := by rw [Category.assoc, hfn]
+        _ ≤ 𝟙 (P S) ≫ mem S := comp_mono hfS le_rfl
+        _ = mem S := Category.id_comp _)
+      ((galois_ldiv (mem S)°).le_u <|
+      calc (mem S)° ≫ (powerRel (mem X) (mem S) i)° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i
+          = i° ≫ ((mem X)° ≫ thin (mem X) Q₁) ≫ powerRel (mem X) (mem S) i := by
+            rw [← Category.assoc, ← recip_comp, hfn, recip_comp]; simp only [Category.assoc]
+        _ ≤ i° ≫ (Q₁° ≫ (mem X)°) ≫ powerRel (mem X) (mem S) i :=
+            comp_mono le_rfl (comp_mono (recip_comp_thin_le _ _) le_rfl)
+        _ = (i° ≫ Q₁°) ≫ (mem X)° ≫ powerRel (mem X) (mem S) i := by simp only [Category.assoc]
+        _ ≤ (i° ≫ Q₁°) ≫ i ≫ (mem S)° := comp_mono le_rfl (recip_comp_powerRel_le _)
+        _ = ((i° ≫ Q₁°) ≫ i) ≫ (mem S)° := (Category.assoc _ _ _).symm
+        _ ≤ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)° := comp_mono (by rw [junc_recip, recip_comp]; exact le_sup_left) le_rfl)
+  have hX : powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) =
+      (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
+        dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° :=
+    calc powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
+        = (dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
+            (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°)° := by
+          rw [dom_comp_self, recip_recip]
+      _ = _ := by rw [recip_comp, recip_recip, corefl_recip (show dom _ ≤ 𝟙 _ from inf_le_left)]
+  have hTn : dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem S ≤
+      mem S ≫ i° ≫ i :=
+    calc dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem S
+        ≤ ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem X) ≫ i ⊓ mem S :=
+          le_inf (calc _ ≤ ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
+                  (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°°) ≫ mem S :=
+                comp_mono inf_le_right le_rfl
+              _ = (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
+                  powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ mem S := by
+                simp only [recip_recip, Category.assoc]
+              _ ≤ (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
+                  powerRel (mem X) (mem S) i ≫ mem S := comp_mono le_rfl (comp_mono le_rfl (thin_comp_le _ _))
+              _ = _ := by rw [hfn, Category.assoc])
+            ((comp_mono inf_le_left le_rfl).trans (Category.id_comp _).le)
+      _ ≤ ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem X ⊓ mem S ≫ i°) ≫ i :=
+          modular _ _ _
+      _ ≤ (mem S ≫ i°) ≫ i := comp_mono inf_le_right le_rfl
+      _ = mem S ≫ i° ≫ i := Category.assoc _ _ _
+  have hT : dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≤
+      powerRel (mem S) (mem X) i° ≫ powerRel (mem X) (mem S) i := by
+    rw [powerRel_comp]
+    exact le_powerRel_iff.2 ⟨hTn, calc
+      (mem S)° ≫ dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°
+          = (dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem S)° := by
+            rw [recip_comp _ (mem S), corefl_recip (show dom _ ≤ 𝟙 _ from inf_le_left)]
+        _ ≤ (mem S ≫ i° ≫ i)° := recip_mono hTn
+        _ = (i° ≫ i) ≫ (mem S)° := by rw [recip_comp, recip_comp, recip_recip]⟩
+  have hXG : (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
+      powerRel (mem S) (mem X) i° ≤ thin (mem X) Q₁ :=
+    le_inf ((galois_rdiv (mem X)).le_u <|
+      calc ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
+            powerRel (mem S) (mem X) i°) ≫ mem X
+          = powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+            powerRel (mem S) (mem X) i° ≫ mem X := by simp only [Category.assoc]
+        _ ≤ powerRel (mem X) (mem S) i ≫ (thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ mem S) ≫ i° := by
+            simpa only [Category.assoc] using comp_mono (le_refl (powerRel (mem X) (mem S) i))
+              (comp_mono (le_refl (thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))) (powerRel_comp_le_comp i°))
+        _ ≤ powerRel (mem X) (mem S) i ≫ mem S ≫ i° := comp_mono le_rfl (comp_mono (thin_comp_le _ _) le_rfl)
+        _ = mem X ≫ i ≫ i° := by rw [← Category.assoc, hfn, Category.assoc]
+        _ = mem X := by rw [h.inl_recip, Category.comp_id])
+    ((galois_ldiv (mem X)°).le_u <|
+      calc (mem X)° ≫ (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
+            powerRel (mem S) (mem X) i°
+          = ((mem X)° ≫ powerRel (mem X) (mem S) i) ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+            powerRel (mem S) (mem X) i° := by simp only [Category.assoc]
+        _ ≤ (i ≫ (mem S)°) ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° :=
+            comp_mono (recip_comp_powerRel_le _) le_rfl
+        _ = i ≫ ((mem S)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ powerRel (mem S) (mem X) i° := by
+            simp only [Category.assoc]
+        _ ≤ i ≫ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)°) ≫ powerRel (mem S) (mem X) i° :=
+            comp_mono le_rfl (comp_mono (recip_comp_thin_le _ _) le_rfl)
+        _ = i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)° ≫ powerRel (mem S) (mem X) i° := by simp only [Category.assoc]
+        _ ≤ i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° ≫ (mem X)° :=
+            comp_mono le_rfl (comp_mono le_rfl (recip_comp_powerRel_le _))
+        _ = Q₁° ≫ (mem X)° := by rw [← Category.assoc, ← Category.assoc, Category.assoc i, hQ])
+  le_antisymm
+    (calc powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
+        = (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
+            dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° := hX
+      _ ≤ (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
+            powerRel (mem S) (mem X) i° ≫ powerRel (mem X) (mem S) i := comp_mono le_rfl hT
+      _ = ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
+            powerRel (mem S) (mem X) i°) ≫ powerRel (mem X) (mem S) i := (Category.assoc _ _ _).symm
+      _ ≤ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i := comp_mono hXG le_rfl)
+    hge
+
+open DistributiveAllegory in
+/-- freyd `dp_disjoint_branch` (B&dM Ex 9.5, companion `dp-disjoint`, p.222): on `ran V₁`, disjoint from `ran V₂`,
+    the body over `[V₁, V₂]` thinned by `Q₁ + Q₂` is the `V₁` problem `Λ(V₁°) thin(Q₁) P(U₁) est(R)`. -/
+theorem dp_disjoint_branch {S V B : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) {V₁ : X ⟶ V} {V₂ : Y ⟶ V}
+    (U₁ : X ⟶ B) (U₂ : Y ⟶ B) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) (R : B ⟶ B) (hd : V₂ ≫ V₁° = ⊥) :
+    dom V₁° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R =
+      dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R :=
+  calc dom V₁° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R
+      = dom V₁° ≫ lam V₁° ≫ powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by
+        rw [← Category.assoc (dom V₁°), ran_lam_junc_recip_inl h hd]; simp only [Category.assoc]
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i ≫
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by
+        rw [← Category.assoc (powerRel (mem X) (mem S) i), powerRel_inl_thin h, Category.assoc]
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) (i ≫ junc i j U₁ U₂) ≫ est R := by
+        rw [← Category.assoc (powerRel (mem X) (mem S) i), powerRel_comp]
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R := by rw [inl_junc h]
+
+open DistributiveAllegory in
+/-- **B&dM Prop 9.1** (companion `dp-disjoint`, p.222), freyd `dp_disjoint_ranges`: when `V₁` and `V₂` have disjoint
+    ranges, thinning by `Q₁ + Q₂` over `[V₁, V₂]°` runs the `V₁` problem on `ran V₁` and the `V₂` one on `ran V₂`. -/
+theorem dp_disjoint {S V B : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) {V₁ : X ⟶ V} {V₂ : Y ⟶ V}
+    (U₁ : X ⟶ B) (U₂ : Y ⟶ B) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) (R : B ⟶ B)
+    (hd : V₂ ≫ V₁° = ⊥) (hd' : V₁ ≫ V₂° = ⊥) :
+    lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R =
+      dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
+        dom V₂° ≫ lam V₂° ≫ thin (mem Y) Q₂ ≫ powerRel (mem Y) (mem B) U₂ ≫ est R :=
+  calc lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R
+      = dom V₁° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R ⊔
+        dom V₂° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R :=
+        eq_dom_comp_junc_of_le h (K := junc i j U₁ U₂) <|
+          calc lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+                powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R
+              ≤ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+                powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ mem B :=
+                comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (est_le_eps R)))
+            _ ≤ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ mem S ≫ junc i j U₁ U₂ :=
+                comp_mono le_rfl (comp_mono le_rfl (powerRel_comp_le_comp _))
+            _ ≤ lam (junc i j V₁ V₂)° ≫ mem S ≫ junc i j U₁ U₂ := by
+                simpa only [Category.assoc] using comp_mono (le_refl (lam (junc i j V₁ V₂)°))
+                  (comp_mono (thin_comp_le (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) (le_refl (junc i j U₁ U₂)))
+            _ = (junc i j V₁ V₂)° ≫ junc i j U₁ U₂ := by rw [← Category.assoc, Λ_eps_eq]
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
+        dom V₂° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by rw [dp_disjoint_branch h U₁ U₂ Q₁ Q₂ R hd]
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
+        dom V₂° ≫ lam (junc j i V₂ V₁)° ≫ thin (mem S) (junc j i (Q₂ ≫ j) (Q₁ ≫ i)) ≫
+          powerRel (mem S) (mem B) (junc j i U₂ U₁) ≫ est R := by
+        rw [junc_swap V₂ V₁, junc_swap (Q₂ ≫ j) (Q₁ ≫ i), junc_swap U₂ U₁]
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
+        dom V₂° ≫ lam V₂° ≫ thin (mem Y) Q₂ ≫ powerRel (mem Y) (mem B) U₂ ≫ est R := by
+        rw [dp_disjoint_branch h.swap U₂ U₁ Q₂ Q₁ R hd']
+
 end Tabular
 
 end PowerAllegory
