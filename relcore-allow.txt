@@ -16,7 +16,6 @@ Rel.Core.InitialAlgebra.dynamic_programming_thin|not proved by one calc
 Rel.Core.InitialAlgebra.dynamic_programming|Lean.Parser.Term.fun is a bare Lean term; a calc inside a step
 Rel.Core.InitialAlgebra.fold_simple|not proved by one calc
 Rel.Core.InitialAlgebra.greedy|not proved by one calc
-Rel.Core.InitialAlgebra.lam_fold|its statement uses [Set]; not proved by one calc
 Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; not proved by one calc
 Rel.Core.InitialAlgebra.thinning_est|its statement uses [Set]; a tactic other than rel_step
 Rel.Core.InitialAlgebra.thinning|its statement uses [Set]; not proved by one calc

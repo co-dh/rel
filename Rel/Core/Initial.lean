@@ -585,28 +585,31 @@ theorem fold_comp_fold_nat {G : Relator} {A' : Type} (J : InitialAlgebra G.toMon
 
 section
 open PowerAllegory
-/-- **(5.12)** (B&dM p.121, cata-map-calc): `Λ⦇h⦈ = ⦇Λ(F(∋) h)⦈`, by the universal property: absorption turns the
-    cancellation `α ⦇h⦈ = F(⦇h⦈) h` into `α Λ⦇h⦈ = F(Λ⦇h⦈) Λ(F(∋) h)`, `α` and `F(Λ⦇h⦈)` being maps. -/
+/-- The cancellation of (5.12) (B&dM p.121, cata-map-calc): `α Λ⦇h⦈ = F(Λ⦇h⦈) Λ(F(∋) h)`: absorption of the map `α`,
+    cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `⦇h⦈ = Λ⦇h⦈ ∋`, `F` keeping composition, absorption of the map `F(Λ⦇h⦈)`. -/
+theorem lam_fold_cancel (h : _root_.Rel (R.F B) B) :
+    graph I.alpha ≫ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) = R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h) :=
+  calc graph I.alpha ≫ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)
+      = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (graph I.alpha ≫ I.fold h) := by
+        rel_step [] (comp_Λ_of_map (C := RelObj) (W := RelObj.of (R.F A)) (X := RelObj.of A) (Y := RelObj.of B)
+          (Rel.graph_entire I.alpha) (Rel.graph_simple I.alpha) (I.fold h))
+    _ = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (R.map (I.fold h) ≫ h) := by
+        rel_step [] (I.fold_cancel h)
+    _ = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) ≫ mem (C := RelObj) (RelObj.of B)) ≫ h) := by
+        rel_step [] (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h))
+    _ = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) ≫ R.map (mem (C := RelObj) (RelObj.of B)) ≫ h) := by
+        rel_step [] (R.map_comp (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) (mem (C := RelObj) (RelObj.of B)))
+    _ = R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h) := by
+        rel_step [] (comp_Λ_of_map (C := RelObj) (W := RelObj.of (R.F A)) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B)
+          (R.map_entire (lam_entire (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)))
+          (R.map_simple (lam_simple (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h))) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h))
+
+/-- **(5.12)** (B&dM p.121, cata-map-calc): `Λ⦇h⦈ = ⦇Λ(F(∋) h)⦈`, by the universal property of the fold at
+    `lam_fold_cancel`. -/
 theorem lam_fold (h : _root_.Rel (R.F B) B) :
-    (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) : _root_.Rel A (Set B)) =
-      I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ h)) :=
-  (I.fold_unique _ <|
-    calc graph I.alpha ≫ lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)
-        = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B) (graph I.alpha ≫ I.fold h) :=
-          comp_Λ_of_map (C := RelObj) (W := .of (R.F A)) (X := .of A) (Y := .of B) (Rel.graph_map _).1 (Rel.graph_map _).2 _
-      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B) (R.map (I.fold h) ≫ h) := by rw [I.fold_cancel]
-      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B)
-            (R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) ≫ mem (C := RelObj) (.of B)) ≫ h) := by
-          rw [show (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) ≫ mem (C := RelObj) (.of B) : _root_.Rel A B) =
-            I.fold h from Λ_eps_eq (C := RelObj) (X := .of A) (Y := .of B) _]
-      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B)
-            (R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)) ≫ R.map (mem (C := RelObj) (.of B)) ≫ h) := by
-          rw [← Relation.comp_assoc, R.map_comp]
-      _ = R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)) ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ h) :=
-          (comp_Λ_of_map (C := RelObj) (W := .of (R.F A)) (X := .of (R.F (Set B))) (Y := .of B)
-            (R.map_entire (PowerAllegory.lam_entire (C := RelObj) (X := .of A) (Y := .of B) _))
-            (R.map_simple (PowerAllegory.lam_simple (C := RelObj) (X := .of A) (Y := .of B) _)) _).symm)
+    (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) : RelObj.of A ⟶ P (C := RelObj) (RelObj.of B)) = I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h)) :=
+  calc (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) : RelObj.of A ⟶ P (C := RelObj) (RelObj.of B))
+    _ = I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h)) := by rel_step [] (I.fold_unique (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h)) (I.lam_fold_cancel h))
 
 end
 
