@@ -1730,10 +1730,10 @@ variable {C D E : Obj}
     `((R × S) × T) assocr = assocr (R × (S × T))`. -/
 @[rel law] theorem prodAssocNat {C E P Q : Obj} (R : A ⟶ B) (S : C ⟶ E) (T : P ⟶ Q) :
     ((R × S) × T) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (R × (S × T)) := by
-  funext w v
-  apply propext
-  simp only [prod, pair, π₁, π₂, Relation.Comp, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Prod.exists]
-  aesop
+  simp only [prod, pair, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]
+  exact Core.Allegory.assocr_nat (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct
+    Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct
+    Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct R S T
 
 /-- Companion (2.7c) p.13, type functor fusion `T(f) ⦇h⦈ = ⦇F(f,𝟙) h⦈` on the right fold with a parameter:
     `(L(S) × k) ⦇e, f⦈ʳₚ = ⦇k e, (S × 𝟙) f⦈ʳₚ`, by `foldRP_up` with `L(S)` moved past `nil` (`nilNat`) and `cons`
