@@ -254,18 +254,24 @@ theorem greedyDisjoint_core {A B C D : Obj}
     · rintro (⟨x, e, h⟩ | ⟨y, e, h⟩)
       · exact .inl ⟨x, e, h⟩
       · exact .inr ⟨y, e, h⟩
+  -- `hs` is the range split `eq_dom_comp_junc_of_le`; `hJV`, `hRᵢ` read as `JV = [V1, V2]°`, `Rᵢ = dom Vᵢ°`
+  have hjv : JV = (Core.Rel.junc V1 V2)° := Core.Rel.ext fun a t => by
+    rw [hJV]; cases t <;> simp [junc_inl, junc_inr, flip]
+  have hr : ∀ {X : Obj} (V : _root_.Rel (Obj.El X) (Obj.El C)) (R : _root_.Rel (Obj.El C) (Obj.El C)),
+      (∀ a w, R a w ↔ a = w ∧ ∃ m, V m a) → R = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V° :=
+    fun V R hR => Core.Rel.ext fun a w => (hR a w).trans
+      ⟨fun ⟨e, m, hm⟩ => ⟨e, m, hm, e ▸ hm⟩, fun ⟨e, m, hm, _⟩ => ⟨e, m, hm⟩⟩
   have hs : lamDen JV ≫ E ≫ Core.Rel.junc U1 U2 =
-      (R1 ≫ lamDen JV ≫ E ≫ Core.Rel.junc U1 U2) ⊔ (R2 ≫ lamDen JV ≫ E ≫ Core.Rel.junc U1 U2) :=
-    Core.Rel.ext fun a z => by
-      constructor
-      · intro h
-        obtain ⟨S, hS, t, hEt, -⟩ := id h
-        rcases (hJV _ _).1 ((((lamDen_iff _ _ _).1 hS).2 t).1 ((hE _ _).1 hEt).1) with ⟨x, hx, -⟩ | ⟨y, hy, -⟩
-        · exact .inl ⟨a, (hR1 _ _).2 ⟨rfl, x, hx⟩, h⟩
-        · exact .inr ⟨a, (hR2 _ _).2 ⟨rfl, y, hy⟩, h⟩
-      · rintro (⟨a', hR, h⟩ | ⟨a', hR, h⟩)
-        · obtain ⟨rfl, -⟩ := (hR1 _ _).1 hR; exact h
-        · obtain ⟨rfl, -⟩ := (hR2 _ _).1 hR; exact h
+      (R1 ≫ lamDen JV ≫ E ≫ Core.Rel.junc U1 U2) ⊔ (R2 ≫ lamDen JV ≫ E ≫ Core.Rel.junc U1 U2) := by
+    rw [hr V1 R1 hR1, hr V2 R2 hR2]
+    exact Core.DistributiveAllegory.eq_dom_comp_junc_of_le (C := Core.RelObj) (S := .of _) (Z := .of (Obj.El C))
+      (W := .of (Obj.El D)) (K := Core.Rel.junc U1 U2) Core.Rel.isCoproduct <|
+        calc lamDen JV ≫ E ≫ Core.Rel.junc U1 U2 = (lamDen JV ≫ E) ≫ Core.Rel.junc U1 U2 := by
+              rw [Relation.comp_assoc]
+          _ ≤ JV ≫ Core.Rel.junc U1 U2 := Core.Allegory.comp_mono (C := Core.RelObj)
+              ((Core.Allegory.comp_mono (C := Core.RelObj) le_rfl fun S t h => ((hE S t).1 h).1).trans
+                (lamDen_comp_mem_le JV)) le_rfl
+          _ = (Core.Rel.junc V1 V2)° ≫ Core.Rel.junc U1 U2 := by rw [hjv]
   have h₁ : R1 ≫ lamDen JV = R1 ≫ lamDen V1° ≫ listRelator.map Core.Rel.inl := Core.Rel.ext fun a S => by
     show (∃ a', R1 a a' ∧ lamDen JV a' S) ↔
       ∃ a', R1 a a' ∧ ∃ S1, lamDen V1° a' S1 ∧ List.Forall₂ (Core.Rel.graph Sum.inl) S1 S

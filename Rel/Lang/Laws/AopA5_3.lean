@@ -25,9 +25,8 @@ theorem sumMap_inter_junc_recip {α α' β β' δ : Type} (R : _root_.Rel α β)
     (Q : _root_.Rel α' δ) (U : _root_.Rel β δ) (V : _root_.Rel β' δ) :
     Core.Rel.junc (R ≫ Core.Rel.inl) (S ≫ Core.Rel.inr) ⊓ (Core.Rel.junc P Q ≫ (Core.Rel.junc U V)°) =
       Core.Rel.junc ((R ⊓ P ≫ U°) ≫ Core.Rel.inl) ((S ⊓ Q ≫ V°) ≫ Core.Rel.inr) :=
-  Core.Rel.ext fun x y => by
-    cases x <;> cases y <;>
-      simp [junc_inl, junc_inr, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph]
+  Core.DistributiveAllegory.sumMap_inf_junc_recip (C := Core.RelObj) (S := .of (α ⊕ α')) (S' := .of (β ⊕ β'))
+    (Z := .of δ) Core.Rel.isCoproduct Core.Rel.isCoproduct R S P Q U V
 
 end core
 
