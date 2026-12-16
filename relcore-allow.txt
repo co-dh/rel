@@ -161,24 +161,12 @@ Rel.Core.Relator.recip_of_fixed|a tactic other than rel_step
 Rel.Core.Relator.recip_thin_condition|a tactic other than rel_step
 Rel.Core.Sorting.spec_merge_dup|not proved by one calc
 Rel.Core.Sorting.spec_thinL_dup|not proved by one calc
-Rel.Core.cor62_simple_sol|not proved by one calc
-Rel.Core.cor62_simple|cites [congrArg], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term; a tactic other than rel_step
 Rel.Core.cor62|not proved by one calc
 Rel.Core.dup_cat_le_merge|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
-Rel.Core.hyloFusion|its statement uses [Acc, Exists]; not proved by one calc
-Rel.Core.hyloInd|not proved by one calc
-Rel.Core.hyloLax|not proved by one calc
-Rel.Core.hyloStep_mono|its statement uses [Monotone]; not proved by one calc
-Rel.Core.hyloStep_mu|not proved by one calc
 Rel.Core.hyloUP|its statement uses [Acc, Exists]; not proved by one calc
 Rel.Core.inductive_of_acc|its statement uses [Acc]; not proved by one calc
 Rel.Core.laxNat_whisker|its statement uses [CategoryTheory.Oplax.OplaxTrans, CategoryTheory.Pseudofunctor.toOplax, CategoryTheory.StrictlyUnitaryPseudofunctor.toPseudofunctor, CategoryTheory.StrictPseudofunctor.toStrictlyUnitaryPseudofunctor, Prefunctor.obj, CategoryTheory.PrelaxFunctorStruct.toPrefunctor, CategoryTheory.PrelaxFunctor.toPrelaxFunctorStruct, CategoryTheory.OplaxFunctor.toPrelaxFunctor, CategoryTheory.Bicategory.InducedBicategory.Hom.hom, CategoryTheory.Oplax.OplaxTrans.app]; not proved by one calc
 Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
-Rel.Core.membership_step|not proved by one calc
 Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
 Rel.Core.tau_le_dup_cat_thinL|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
-Rel.Core.thm63_entire|not proved by one calc
-Rel.Core.thm63_induction|not proved by one calc
-Rel.Core.thm63_le|not proved by one calc
-Rel.Core.thm63_unique|not proved by one calc
 Rel.Core.thm63|not proved by one calc
