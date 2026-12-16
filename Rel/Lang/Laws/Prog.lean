@@ -1653,6 +1653,29 @@ attribute [rel law] Core.Rel.sumMap_junc
     Core.Rel.junc (Core.Rel.inl : _root_.Rel α (α ⊕ δ)) (S ≫ Core.Rel.inr) = Sum.LiftRel Eq S := by
   simpa only [Relation.eq_comp] using Core.Rel.junc_inl_inr_eq_liftRel Eq S
 
+/-- The base functor `X ↦ 1 + X × A` of snoc lists over `A` (B&dM (10.2) p.256, the `F` of `α = [nil, snoc]`):
+    `F(T) = [inl, (T × 𝟙) inr]` is `BiRelator.sum` at `(𝟙, T × 𝟙)` (`junc_inl_eq_liftRel`), so its laws are `+`'s and
+    `×`'s. On carriers, not `Obj` as `sectRelator`, because `Relator.pres_in_context` is stated on the set model. -/
+-- `map` spelled as a program writes `F`, not `BiRelator.comp`'s `Sum.LiftRel`: a law stated in program terms (`costAlgK`)
+-- is then a hypothesis of `pres_in_context` by unfolding, where `Sum.LiftRel` needs a rewrite no argument can make
+@[rel law] def snocBase (A : Type) : Core.Relator where
+  F X := Unit ⊕ (X × A)
+  map T := Core.Rel.junc Core.Rel.inl (Core.Rel.rprodMap T (@Eq A) ≫ Core.Rel.inr)
+  map_mono h := Core.Rel.junc_mono le_rfl (Core.Rel.comp_mono (Core.BiRelator.prod.map_mono h le_rfl) le_rfl)
+  map_id X := by
+    simp only [junc_inl_eq_liftRel]
+    exact (congrArg (Sum.LiftRel Eq) (Core.BiRelator.prod.map_id X A)).trans (Core.BiRelator.sum.map_id _ _)
+  map_comp R S := by
+    simp only [junc_inl_eq_liftRel]
+    rw [Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp, Relation.eq_comp, Relation.eq_comp]
+  map_recip T := by
+    simp only [junc_inl_eq_liftRel]
+    rw [← Core.BiRelator.sum.map_recip, ← Core.BiRelator.prod.map_recip,
+      show (@Eq A)° = @Eq A from Core.Rel.ext fun _ _ => eq_comm, show (@Eq Unit)° = @Eq Unit from Core.Rel.ext fun _ _ => eq_comm]
+
+-- Proposition 9.3, cited at `snocBase` by B&dM (10.2)
+attribute [rel law] Core.Relator.pres_in_context
+
 /-- The section `F(A, -)` of `F(A, X) = A + A × X` (B&dM §7.4, the base functor of `L⁺` at a fixed `A`):
     `F(A, T) = [inl, (𝟙 × T) inr]` is `sumRelator` at `(𝟙, 𝟙 × T)`, so its laws are `sumRelator`'s and `×`'s. -/
 @[rel law] def sectRelator (A : Obj) : Core.Relator Obj.El where
@@ -1837,10 +1860,38 @@ variable {C D E : Obj}
 
 /-- Pairing then reassociating: `(⟨R, S⟩ × 𝟙) assocr = ⟨π₁ R, S × 𝟙⟩`, both relate `(a, j)` to `(r, (s, j))`. -/
 @[rel law] theorem pairProdAssocr {C P : Obj} (R : A ⟶ B) (S : A ⟶ C) :
-    (⟨R, S⟩ × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ = ⟨π₁ ≫ R, S × (𝟙 : P ⟶ P)⟩ := by
-  refine Core.Rel.ext fun x y => ?_
-  simp only [prod, pair, π₁, π₂, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp, Prod.exists]
-  aesop
+    (⟨R, S⟩ × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ = ⟨π₁ ≫ R, S × (𝟙 : P ⟶ P)⟩ :=
+  have hI : ∀ {X : Obj}, (𝟙 : X ⟶ X)° ≫ 𝟙 ≤ 𝟙 := le_of_eq (by simp only [rel_recip, rel_norm])
+  have hE : ∀ {X : Obj}, (𝟙 : X ⟶ X) ≤ 𝟙 ≫ 𝟙° := ge_of_eq (by simp only [rel_recip, rel_norm])
+  have hD : dom (⟨𝟙, 𝟙⟩ : A ⟶ A × A) = 𝟙 := by
+    rw [pair, Core.Rel.rpair_eq_pair]; exact Core.Allegory.pair_entire (C := Core.RelObj) Core.Rel.isProduct domId domId
+  calc (⟨R, S⟩ × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩
+      = ((⟨𝟙, 𝟙⟩ ≫ (R × S) : A ⟶ B × C) × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ := by
+        rel_step [] (pairProd (𝟙 : A ⟶ A) 𝟙 R S)
+    _ = ((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ ((R × S) × 𝟙) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ := by
+        rel_step [] (prodComp (⟨𝟙, 𝟙⟩ : A ⟶ A × A) (R × S) (𝟙 : P ⟶ P) 𝟙)
+    _ = ((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (R × (S × 𝟙)) := by
+        rel_step [] (prodAssocNat R S (𝟙 : P ⟶ P))
+    _ = ⟨((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ π₁ ≫ π₁, ((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₂, π₂⟩⟩
+          ≫ (R × (S × 𝟙)) := by
+        rel_step [] (Core.Rel.simple_comp_rpair (prodSimple (Core.Rel.rpair_simple hI hI) hI) (π₁ ≫ π₁ : (A × A) × P ⟶ A)
+          (⟨π₁ ≫ π₂, π₂⟩ : (A × A) × P ⟶ A × P))
+    _ = ⟨π₁ ≫ (⟨𝟙, 𝟙⟩ : A ⟶ A × A) ≫ π₁, ((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (R × (S × 𝟙)) := by
+        rel_step [] (prodCompFstEntire (⟨𝟙, 𝟙⟩ : A ⟶ A × A) (domId (A := P)))
+    _ = ⟨π₁, ((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (R × (S × 𝟙)) := by
+        rel_step [] (Core.Rel.rpair_fst (R := (𝟙 : A ⟶ A)) (S := (𝟙 : A ⟶ A)) hE)
+    _ = ⟨π₁, ⟨((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ π₁ ≫ π₂, ((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ π₂⟩⟩
+          ≫ (R × (S × 𝟙)) := by
+        rel_step [] (Core.Rel.simple_comp_rpair (prodSimple (Core.Rel.rpair_simple hI hI) hI) (π₁ ≫ π₂ : (A × A) × P ⟶ A)
+          (π₂ : (A × A) × P ⟶ P))
+    _ = ⟨π₁, ⟨π₁ ≫ (⟨𝟙, 𝟙⟩ : A ⟶ A × A) ≫ π₂, ((⟨𝟙, 𝟙⟩ : A ⟶ A × A) × (𝟙 : P ⟶ P)) ≫ π₂⟩⟩ ≫ (R × (S × 𝟙)) := by
+        rel_step [] (prodCompFstEntire (⟨𝟙, 𝟙⟩ : A ⟶ A × A) (domId (A := P)))
+    _ = ⟨π₁, ⟨π₁ ≫ (⟨𝟙, 𝟙⟩ : A ⟶ A × A) ≫ π₂, π₂⟩⟩ ≫ (R × (S × 𝟙)) := by
+        rel_step [] (prodCompSndEntire (𝟙 : P ⟶ P) hD)
+    _ = ⟨π₁, ⟨π₁, π₂⟩⟩ ≫ (R × (S × 𝟙)) := by
+        rel_step [] (Core.Rel.rpair_snd (R := (𝟙 : A ⟶ A)) (S := (𝟙 : A ⟶ A)) hE)
+    _ = ⟨π₁, 𝟙⟩ ≫ (R × (S × 𝟙)) := by rel_step [] (Core.Rel.rpair_fst_snd (α := A.El) (β := P.El))
+    _ = ⟨π₁ ≫ R, S × (𝟙 : P ⟶ P)⟩ := by rel_step [] (pairProd π₁ 𝟙 R (S × (𝟙 : P ⟶ P)))
 
 /-- The interchange law of the bifunctor `×`: `(R × 𝟙)(𝟙 × S) = (𝟙 × S)(R × 𝟙)`, both `R × S`. -/
 @[rel law] theorem prodInterchange {C D : Obj} (R : A ⟶ B) (S : C ⟶ D) :
