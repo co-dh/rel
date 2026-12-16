@@ -2,7 +2,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
-import Rel.Lang.Laws.AopA9_3_Tabulate
+import Rel.Lang.PreludeLeanDen
 
 rel_module
 

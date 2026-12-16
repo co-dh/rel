@@ -2,7 +2,8 @@ import Rel.Programs.Prelude.Lean
 
 /-! The meanings of the rows a Lean-prelude definition runs as (`Prim.isDef`), stated as that definition, in the
     simp set `rel_den`: a program's `den` then meets the definition where its run term holds the row. Not in the
-    prelude module itself, whose declarations are Rel only (`progLinter`). -/
+    prelude module itself, whose declarations are Rel only (`progLinter`). Also the pointwise laws of a prelude word
+    that a calc cites (`tails` is `List.tails`, and its unfold on a non-empty list). -/
 
 namespace Rel.Prelude
 open Rel Rel.Prog
@@ -40,5 +41,42 @@ simproc [rel_den] tauDen (Relation.Comp _ _) :=
     let some (_, lhs, rhs) := (← Lean.Meta.inferType pf).eq? | return .continue
     unless ← Lean.Meta.isDefEq lhs e do return .continue
     return .visit { expr := rhs, proof? := pf }
+
+/-- `tails` is Mathlib's `List.tails`. -/
+theorem tails_iff (xs : List A.El) (ys : List (List A.El)) : (tails : A.L ⟶ A.L.L) xs ys ↔ ys = xs.tails := by
+  rw [tails, foldR_iff]
+  induction xs generalizing ys with
+  | nil =>
+    rw [List.foldr_nil, tauRow]
+    simp only [Relation.Comp, Core.Rel.graph, List.tails]
+    rw [nil, Λ_elems]
+    simp only [Rel.Lang.lamDen_iff]
+    constructor
+    · rintro ⟨b, ⟨-, h⟩, rfl⟩
+      rw [List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)]
+    · rintro rfl
+      exact ⟨[], ⟨List.Pairwise.nil, fun b => by simp⟩, rfl⟩
+  | cons x xs ih =>
+    rw [List.foldr_cons]
+    simp only [ih, exists_eq_left]
+    cases xs <;> simp [Relation.Comp, Core.Rel.graph, Prog.pair, Core.Rel.rpair, cons, π₁, π₂, «at», List.tails]
+
+/-- B&dM p.127 (`row-rec`'s first reason): on a non-empty list, `tails = ⟨𝟙, tail tails⟩ cons`. -/
+@[rel law] theorem tailsUnfold : (dom («at» 0) ≫ tails : A.L ⟶ A.L.L) = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ cons := by
+  have htl : ∀ (x : A.El) (xs b : List A.El), (tail : A.L ⟶ A.L) (x :: xs) b ↔ b = xs := fun x xs b => by
+    simp only [tail, cons, π₂, dom]
+    simp [Relation.Comp, Core.Rel.graph, flip, sdiff]
+    constructor
+    · rintro (rfl | ⟨h, h'⟩)
+      · rfl
+      · exact absurd h.symm (h' h)
+    · rintro rfl
+      exact Or.inl rfl
+  rw [nonEmptyRow]
+  funext xs ys
+  simp only [Relation.Comp, tails_iff]
+  rcases xs with _ | ⟨x, xs⟩
+  · simp
+  · simp [Prog.pair, Core.Rel.rpair, Relation.Comp, tails_iff, cons, Core.Rel.graph, htl, List.tails]
 
 end Rel.Prelude
