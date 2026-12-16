@@ -29,8 +29,8 @@ class Allegory (C : Type u) [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶
 
 /-- A distributive allegory (B&dM 4.1, Freyd §2.2): an allegory whose hom-sets are lattices with a least element `⊥`,
     where composition distributes over `⊔` on both sides and `⊥` is a zero. -/
-class DistributiveAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
-    extends Allegory C where
+class DistributiveAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, DistribLattice (X ⟶ Y)]
+    [∀ X Y : C, OrderBot (X ⟶ Y)] extends Allegory C where
   comp_sup {X Y Z : C} (R : X ⟶ Y) (S T : Y ⟶ Z) : R ≫ (S ⊔ T) = R ≫ S ⊔ R ≫ T
   sup_comp {X Y Z : C} (R S : X ⟶ Y) (T : Y ⟶ Z) : (R ⊔ S) ≫ T = R ≫ T ⊔ S ≫ T
   comp_bot {X Y Z : C} (R : X ⟶ Y) : R ≫ (⊥ : Y ⟶ Z) = ⊥
@@ -46,8 +46,8 @@ class DivisionAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, SemilatticeIn
 /-- A power allegory (B&dM 4.6): a power object `P Y` with membership `∋ : P Y ⟶ Y`, and the power transpose `Λ R`, the
     one map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) with `f ∋ = R`. Distributive and division (Freyd §2.4), because
     `est` reads `⊔` and `/`; the two parents share one `Allegory`. -/
-class PowerAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
-    extends DistributiveAllegory C, DivisionAllegory C where
+class PowerAllegory (C : Type u) [Category.{v} C] [∀ X Y : C, DistribLattice (X ⟶ Y)]
+    [∀ X Y : C, OrderBot (X ⟶ Y)] extends DistributiveAllegory C, DivisionAllegory C where
   P : C → C
   mem (Y : C) : P Y ⟶ Y
   lam {X Y : C} : (X ⟶ Y) → (X ⟶ P Y)
@@ -88,13 +88,18 @@ theorem modular' (R : X ⟶ Y) (S : Y ⟶ Z) (T : X ⟶ Z) : (R ≫ S) ⊓ T ≤
 /-- The domain `dom R = 𝟙 ⊓ R R°` (B&dM 4.2, Freyd §2.13). -/
 def dom (R : X ⟶ Y) : X ⟶ X := 𝟙 X ⊓ (R ≫ R°)
 
-/-- `dom (R S) ≤ dom R`: below `𝟙`, and by `modular'` below `R R°`. -/
-theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
+/-- `𝟙 ⊓ R T ≤ dom R` for any `T`: below `𝟙`, and by `modular'` below `R R°`. -/
+theorem id_inf_comp_le_dom (R : X ⟶ Y) (T : Y ⟶ X) : 𝟙 X ⊓ (R ≫ T) ≤ dom R :=
   le_inf inf_le_left <|
-    calc dom (R ≫ S) = (R ≫ (S ≫ (R ≫ S)°)) ⊓ 𝟙 X := by rw [dom, inf_comm, Category.assoc]
-      _ ≤ R ≫ ((S ≫ (R ≫ S)°) ⊓ (R° ≫ 𝟙 X)) := modular' _ _ _
+    calc 𝟙 X ⊓ (R ≫ T) = (R ≫ T) ⊓ 𝟙 X := inf_comm _ _
+      _ ≤ R ≫ (T ⊓ (R° ≫ 𝟙 X)) := modular' _ _ _
       _ ≤ R ≫ (R° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
       _ = R ≫ R° := by rw [Category.comp_id]
+
+/-- `dom (R S) ≤ dom R`: `id_inf_comp_le_dom` at `T = S (R S)°`. -/
+theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
+  calc dom (R ≫ S) = 𝟙 X ⊓ (R ≫ (S ≫ (R ≫ S)°)) := by rw [dom, Category.assoc]
+    _ ≤ dom R := id_inf_comp_le_dom _ _
 
 /-- `dom R R = R`: `≤` is `dom R ≤ 𝟙`, `≥` the modular law at `𝟙`, `R`, `R`. -/
 theorem dom_comp_self (R : X ⟶ Y) : dom R ≫ R = R :=
@@ -200,7 +205,7 @@ theorem meet_recip_comp_eq_dom {W : C} {p : W ⟶ X} {q : W ⟶ Y} (hp : p° ≫
 end Allegory
 
 namespace DistributiveAllegory
-variable {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, DistribLattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
   [DistributiveAllegory C] {S S' X Y X' Y' Z W : C}
 open Allegory
 
@@ -226,6 +231,32 @@ structure IsCoproduct (i : X ⟶ S) (j : Y ⟶ S) : Prop where
 theorem IsCoproduct.inr_inl {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : j ≫ i° = ⊥ :=
   calc j ≫ i° = (i ≫ j°)° := by rw [recip_comp, recip_recip]
     _ = ⊥ := by rw [h.inl_inr, recip_bot]
+
+/-- `(j, i)` is a coproduct when `(i, j)` is: the axioms are symmetric, `cover` up to `sup_comm`. -/
+theorem IsCoproduct.swap {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : IsCoproduct j i :=
+  ⟨h.inr_recip, h.inl_recip, h.inr_inl, (sup_comm _ _).trans h.cover⟩
+
+/-- `dom (A ⊔ B) = dom A ⊔ dom B` (Freyd §2.2): `≤` distributes `𝟙 ⊓ ·` over `A (A ⊔ B)° ⊔ B (A ⊔ B)°`, each
+    meet bounded by `id_inf_comp_le_dom`; `≥` is `dom` monotone. -/
+theorem dom_sup (A B : X ⟶ Y) : dom (A ⊔ B) = dom A ⊔ dom B :=
+  le_antisymm
+    (calc dom (A ⊔ B) = 𝟙 X ⊓ (A ≫ (A ⊔ B)° ⊔ B ≫ (A ⊔ B)°) := by rw [dom, sup_comp]
+      _ = 𝟙 X ⊓ (A ≫ (A ⊔ B)°) ⊔ 𝟙 X ⊓ (B ≫ (A ⊔ B)°) := inf_sup_left _ _ _
+      _ ≤ dom A ⊔ dom B := sup_le_sup (id_inf_comp_le_dom _ _) (id_inf_comp_le_dom _ _))
+    (sup_le (inf_le_inf_left _ (comp_mono le_sup_left (recip_mono le_sup_left)))
+      (inf_le_inf_left _ (comp_mono le_sup_right (recip_mono le_sup_right))))
+
+/-- A relation below `(A ⊔ B) K` splits by the domains of `A` and `B`: `V = dom A V ⊔ dom B V`; `≤` is
+    `V = dom V V` with `dom V ≤ dom (A ⊔ B)` and `dom_sup`, `≥` holds as a domain is below `𝟙`. -/
+theorem eq_dom_comp_sup_of_le {A B : X ⟶ Y} {K : Y ⟶ Z} {V : X ⟶ Z} (h : V ≤ (A ⊔ B) ≫ K) :
+    V = dom A ≫ V ⊔ dom B ≫ V :=
+  le_antisymm
+    (calc V = dom V ≫ V := (dom_comp_self V).symm
+      _ ≤ dom ((A ⊔ B) ≫ K) ≫ V := comp_mono (inf_le_inf_left _ (comp_mono h (recip_mono h))) le_rfl
+      _ ≤ dom (A ⊔ B) ≫ V := comp_mono (dom_comp_le _ _) le_rfl
+      _ = dom A ≫ V ⊔ dom B ≫ V := by rw [dom_sup, sup_comp])
+    (sup_le ((comp_mono inf_le_left le_rfl).trans (Category.id_comp V).le)
+      ((comp_mono inf_le_left le_rfl).trans (Category.id_comp V).le))
 
 /-- `[R, T] = i° R ⊔ j° T` (B&dM 5.9), over the injections `i`, `j`. -/
 def junc (i : X ⟶ S) (j : Y ⟶ S) (R : X ⟶ Z) (T : Y ⟶ Z) : S ⟶ Z := i° ≫ R ⊔ j° ≫ T
@@ -261,6 +292,18 @@ theorem junc_sumMap_recip {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (R : X ⟶ X') (T : 
     (junc i j (R ≫ i') (T ≫ j'))° = junc i' j' (R° ≫ i) (T° ≫ j) := by
   rw [junc_recip, recip_comp, recip_comp, junc, Category.assoc, Category.assoc]
 
+/-- `[T, R]` over `(j, i)` is `[R, T]` over `(i, j)`: `⊔` commutes, so naming the summands the other way round
+    changes nothing (freyd `thin_est_junc_swap`). -/
+theorem junc_swap (R : X ⟶ Z) (T : Y ⟶ Z) : junc j i T R = junc i j R T := sup_comm _ _
+
+/-- A relation below `[V₁, V₂]° K` splits by the ranges of `V₁` and `V₂`: `U = dom V₁° U ⊔ dom V₂° U`
+    (freyd `est_ran_split`, `thin_est_ran_split`); `[V₁, V₂]° = V₁° i ⊔ V₂° j`, and `i`, `j` are entire. -/
+theorem eq_dom_comp_junc_of_le (h : IsCoproduct i j) {V₁ : X ⟶ Z} {V₂ : Y ⟶ Z} {K : S ⟶ W} {U : Z ⟶ W}
+    (hU : U ≤ (junc i j V₁ V₂)° ≫ K) : U = dom V₁° ≫ U ⊔ dom V₂° ≫ U :=
+  calc U = dom (V₁° ≫ i) ≫ U ⊔ dom (V₂° ≫ j) ≫ U := eq_dom_comp_sup_of_le (hU.trans_eq (by rw [junc_recip]))
+    _ = dom V₁° ≫ U ⊔ dom V₂° ≫ U := by
+      rw [dom_comp_entire _ (by rw [dom, h.inl_recip, inf_idem]), dom_comp_entire _ (by rw [dom, h.inr_recip, inf_idem])]
+
 /-- `[R, T]` is monotone in both arguments. -/
 theorem junc_mono {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (hR : R ≤ R') (hT : T ≤ T') : junc i j R T ≤ junc i j R' T' :=
   sup_le_sup (comp_mono le_rfl hR) (comp_mono le_rfl hT)
@@ -274,6 +317,42 @@ theorem junc_eta (h : IsCoproduct i j) (T : S ⟶ Z) : junc i j (i ≫ T) (j ≫
   calc junc i j (i ≫ T) (j ≫ T) = junc i j i j ≫ T := (junc_comp i j T).symm
     _ = 𝟙 S ≫ T := congrArg (· ≫ T) h.cover
     _ = T := Category.id_comp T
+
+/-- `[A, B] ⊓ [A', B'] = [A ⊓ A', B ⊓ B']`: `≥` is `junc_mono`; `≤` reads the meet back through `junc_eta`, and
+    `i`, `j` pick each arm of both junctions (`inl_junc`, `inr_junc`). -/
+theorem junc_inf (h : IsCoproduct i j) (A A' : X ⟶ Z) (B B' : Y ⟶ Z) :
+    junc i j A B ⊓ junc i j A' B' = junc i j (A ⊓ A') (B ⊓ B') :=
+  le_antisymm
+    (calc junc i j A B ⊓ junc i j A' B' = junc i j (i ≫ (junc i j A B ⊓ junc i j A' B'))
+            (j ≫ (junc i j A B ⊓ junc i j A' B')) := (junc_eta h _).symm
+      _ ≤ junc i j (i ≫ junc i j A B ⊓ i ≫ junc i j A' B') (j ≫ junc i j A B ⊓ j ≫ junc i j A' B') :=
+        junc_mono (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right))
+          (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right))
+      _ = junc i j (A ⊓ A') (B ⊓ B') := by rw [inl_junc h, inl_junc h, inr_junc h, inr_junc h])
+    (le_inf (junc_mono inf_le_left inf_le_left) (junc_mono inf_le_right inf_le_right))
+
+/-- `R i ⊓ (P i ⊔ Q j) = (R ⊓ P) i`: distribute; by the modular law `R i ⊓ P i ≤ (R ⊓ P i i°) i = (R ⊓ P) i` and
+    `R i ⊓ Q j ≤ (R ⊓ Q j i°) i = ⊥`, as `i i° = 𝟙` and `j i° = ⊥`. -/
+theorem comp_inl_inf (h : IsCoproduct i j) (R P : W ⟶ X) (Q : W ⟶ Y) : R ≫ i ⊓ (P ≫ i ⊔ Q ≫ j) = (R ⊓ P) ≫ i :=
+  calc R ≫ i ⊓ (P ≫ i ⊔ Q ≫ j) = R ≫ i ⊓ P ≫ i ⊔ R ≫ i ⊓ Q ≫ j := inf_sup_left _ _ _
+    _ = (R ⊓ P) ≫ i ⊔ ⊥ := congrArg₂ (· ⊔ ·)
+      (le_antisymm ((modular _ _ _).trans (by rw [Category.assoc, h.inl_recip, Category.comp_id]))
+        (le_inf (comp_mono inf_le_left le_rfl) (comp_mono inf_le_right le_rfl)))
+      (le_bot_iff.1 ((modular _ _ _).trans (by rw [Category.assoc, h.inr_inl, comp_bot, inf_bot_eq, bot_comp])))
+    _ = (R ⊓ P) ≫ i := sup_bot_eq _
+
+/-- `(R + T) ⊓ [P, Q] [U, V]° = (R ⊓ P U°) + (T ⊓ Q V°)`, `+` the sum map `[R i', T j']`: `junc_comp`,
+    `junc_inf`, then each arm by `comp_inl_inf` (at `(j', i')` for the right arm). -/
+theorem sumMap_inf_junc_recip {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (h : IsCoproduct i j) (h' : IsCoproduct i' j')
+    (R : X ⟶ X') (T : Y ⟶ Y') (P : X ⟶ Z) (Q : Y ⟶ Z) (U : X' ⟶ Z) (V : Y' ⟶ Z) :
+    junc i j (R ≫ i') (T ≫ j') ⊓ (junc i j P Q ≫ (junc i' j' U V)°) =
+      junc i j ((R ⊓ P ≫ U°) ≫ i') ((T ⊓ Q ≫ V°) ≫ j') :=
+  calc junc i j (R ≫ i') (T ≫ j') ⊓ (junc i j P Q ≫ (junc i' j' U V)°)
+      = junc i j (R ≫ i' ⊓ (P ≫ U° ≫ i' ⊔ P ≫ V° ≫ j')) (T ≫ j' ⊓ (Q ≫ V° ≫ j' ⊔ Q ≫ U° ≫ i')) := by
+        rw [junc_comp, junc_inf h, junc_recip, comp_sup, comp_sup, sup_comm (Q ≫ U° ≫ i')]
+    _ = junc i j ((R ⊓ P ≫ U°) ≫ i') ((T ⊓ Q ≫ V°) ≫ j') := by
+      rw [← Category.assoc P, ← Category.assoc P, ← Category.assoc Q, ← Category.assoc Q, comp_inl_inf h',
+        comp_inl_inf h'.swap]
 
 /-- **B&dM 5.9**, the universal property: `[R, T] = [R', T'] ↔ R = R' ∧ T = T'`, `i`, `j` read the arms back. -/
 theorem junc_inj (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} :
@@ -293,6 +372,12 @@ theorem rdiv_comp (R : V ⟶ Z) (S₁ : X ⟶ Y) (S₂ : Y ⟶ Z) : rdiv R (S₁
     _ ↔ (T ≫ S₁) ≫ S₂ ≤ R := by rw [Category.assoc]
     _ ↔ T ≫ S₁ ≤ rdiv R S₂ := galois_rdiv _ _ _
     _ ↔ T ≤ rdiv (rdiv R S₂) S₁ := galois_rdiv _ _ _
+
+/-- `R (A / m) ≤ (R A) / m`: by `(· m) ⊣ (· / m)`, as `R (A / m) m ≤ R A` is the counit under `R`. -/
+theorem comp_rdiv_le (R : V ⟶ X) (A : X ⟶ Z) (m : Y ⟶ Z) : R ≫ rdiv A m ≤ rdiv (R ≫ A) m :=
+  (galois_rdiv m).le_u <|
+    calc (R ≫ rdiv A m) ≫ m = R ≫ rdiv A m ≫ m := Category.assoc _ _ _
+      _ ≤ R ≫ A := Allegory.comp_mono le_rfl ((galois_rdiv m).l_u_le A)
 
 /-- `(S₁ S₂) \ R = S₂ \ (S₁ \ R)`. -/
 theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : ldiv (S₁ ≫ S₂) R = ldiv S₂ (ldiv S₁ R) :=
@@ -817,7 +902,8 @@ theorem powerRel_id_of_ext {m : A ⟶ X} (ext : ∀ {T : C} {f g : T ⟶ A}, �
 end DivisionAllegory
 
 namespace PowerAllegory
-variable {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)] [PowerAllegory C]
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, DistribLattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
+  [PowerAllegory C]
   {X Y : C}
 open Allegory DivisionAllegory
 
@@ -1183,21 +1269,46 @@ theorem ran_lam_junc_recip_inl {S V : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCopr
         rw [lam_comp_map h.inl_recip.ge (le_sup_left.trans_eq h.cover)]
 
 open DistributiveAllegory in
-/-- freyd `ran_Λ_junc_recip_inr`: the mirror of `ran_lam_junc_recip_inl`, on the range of `V₂`. -/
+/-- freyd `ran_Λ_junc_recip_inr`: `ran_lam_junc_recip_inl` at the swapped coproduct `(j, i)` (`junc_swap`). -/
 theorem ran_lam_junc_recip_inr {S V : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) {V₁ : X ⟶ V} {V₂ : Y ⟶ V}
     (hd : V₁ ≫ V₂° = ⊥) :
     dom V₂° ≫ lam (junc i j V₁ V₂)° = dom V₂° ≫ lam V₂° ≫ powerRel (mem Y) (mem S) j :=
-  have hz : dom V₂° ≫ V₁° = ⊥ := le_bot_iff.1 <|
-    calc dom V₂° ≫ V₁° ≤ (V₂° ≫ V₂°°) ≫ V₁° := comp_mono inf_le_right le_rfl
-      _ = V₂° ≫ (V₁ ≫ V₂°)° := by simp only [recip_comp, recip_recip, Category.assoc]
-      _ = ⊥ := by rw [hd, recip_bot, comp_bot]
-  calc dom V₂° ≫ lam (junc i j V₁ V₂)° = dom V₂° ≫ lam (V₁° ≫ i ⊔ V₂° ≫ j) := by rw [junc_recip]
-    _ = dom V₂° ≫ lam (V₂° ≫ j) := corefl_comp_lam inf_le_left <|
-        calc dom V₂° ≫ (V₁° ≫ i ⊔ V₂° ≫ j) = dom V₂° ≫ V₁° ≫ i ⊔ dom V₂° ≫ V₂° ≫ j := comp_sup _ _ _
-          _ = ⊥ ⊔ dom V₂° ≫ V₂° ≫ j := by rw [← Category.assoc (dom V₂°) V₁°, hz, bot_comp]
-          _ = dom V₂° ≫ V₂° ≫ j := bot_sup_eq _
-    _ = dom V₂° ≫ lam V₂° ≫ powerRel (mem Y) (mem S) j := by
-        rw [lam_comp_map h.inr_recip.ge (le_sup_right.trans_eq h.cover)]
+  calc dom V₂° ≫ lam (junc i j V₁ V₂)° = dom V₂° ≫ lam (junc j i V₂ V₁)° := by rw [junc_swap]
+    _ = dom V₂° ≫ lam V₂° ≫ powerRel (mem Y) (mem S) j := ran_lam_junc_recip_inl h.swap hd
+
+open DistributiveAllegory in
+/-- freyd `powerRel_inl_est` (B&dM Prop 10.1, p.245): `P(i) est(Q₁ + Q₂) = est(Q₁) i`, an extremum of a set of left
+    summands is a left summand. `P(i) = Λ(∋ i)` (7.5), dividing by the map `i` composes `i°`, `(Q₁ + Q₂ ⊔ 𝟙) i° =
+    i° (Q₁ ⊔ 𝟙)` on the coproduct, then `i` simple takes the meet out and `i (i° A / ∋) = A / ∋` as `i i° = 𝟙`. -/
+theorem powerRel_inl_est {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
+    powerRel (mem X) (mem S) i ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) = est Q₁ ≫ i :=
+  have hE : 𝟙 X ≤ i ≫ i° := h.inl_recip.ge
+  have hS : i° ≫ i ≤ 𝟙 S := le_sup_left.trans_eq h.cover
+  calc powerRel (mem X) (mem S) i ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
+      = lam (mem X ≫ i) ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) := by rw [powerRel_eq_existsImage hE hS]; rfl
+    _ = mem X ≫ i ⊓ (DivisionAllegory.rdiv (junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) (mem X ≫ i))° := Λ_comp_est _ _
+    _ = mem X ≫ i ⊓ (DivisionAllegory.rdiv ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) ≫ i°) (mem X))° := by
+        rw [DivisionAllegory.rdiv_comp, DivisionAllegory.rdiv_map hE hS]
+    _ = mem X ≫ i ⊓ (DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X))° := by
+        rw [sup_comp, junc_comp, Category.assoc, Category.assoc, h.inl_recip, h.inr_inl, Category.comp_id, comp_bot,
+          junc, comp_bot, sup_bot_eq, Category.id_comp, comp_sup, Category.comp_id]
+    _ = (mem X ⊓ (DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X))° ≫ i°) ≫ i := (inf_comp_simple hS _ _).symm
+    _ = (mem X ⊓ (i ≫ DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X))°) ≫ i := by rw [recip_comp]
+    _ = (mem X ⊓ (DivisionAllegory.rdiv (Q₁ ⊔ 𝟙 X) (mem X))°) ≫ i := by
+        rw [le_antisymm ((DivisionAllegory.comp_rdiv_le _ _ _).trans_eq (by rw [← Category.assoc, h.inl_recip,
+          Category.id_comp])) (calc DivisionAllegory.rdiv (Q₁ ⊔ 𝟙 X) (mem X)
+              = i ≫ i° ≫ DivisionAllegory.rdiv (Q₁ ⊔ 𝟙 X) (mem X) := by rw [← Category.assoc, h.inl_recip, Category.id_comp]
+            _ ≤ i ≫ DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X) :=
+              comp_mono le_rfl (DivisionAllegory.comp_rdiv_le _ _ _))]
+    _ = est Q₁ ≫ i := rfl
+
+open DistributiveAllegory in
+/-- freyd `powerRel_inr_est`: `powerRel_inl_est` at the swapped coproduct `(j, i)` (`junc_swap`). -/
+theorem powerRel_inr_est {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
+    powerRel (mem Y) (mem S) j ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) = est Q₂ ≫ j :=
+  calc powerRel (mem Y) (mem S) j ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
+      = powerRel (mem Y) (mem S) j ≫ est (junc j i (Q₂ ≫ j) (Q₁ ≫ i)) := by rw [junc_swap]
+    _ = est Q₂ ≫ j := powerRel_inl_est h.swap Q₂ Q₁
 
 end Tabular
 
