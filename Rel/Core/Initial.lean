@@ -418,7 +418,7 @@ variable {R : Relator} (I : InitialAlgebra R.toMonoRelator A)
 theorem fold_alpha : I.fold (graph I.alpha) = 𝟙 A :=
   calc I.fold (graph I.alpha) = 𝟙 A := by rel_step [Relator.map_id] (I.fold_unique (graph I.alpha) (X := 𝟙 A))
 
-/-- The side condition of fusion (B&dM 6.1): `h T = F(T) h'` makes `⦇h⦈ T` solve `α X = F(X) h'`: cancellation,
+/-- The side condition of fusion (B&dM (2.12), p.46; freyd `relCata_fusion`): `h T = F(T) h'` makes `⦇h⦈ T` solve `α X = F(X) h'`: cancellation,
     the premise, `F` keeping composition. -/
 theorem fold_fusion_cond {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')
     (hT : h ≫ T = R.map T ≫ h') : graph I.alpha ≫ I.fold h ≫ T = R.map (I.fold h ≫ T) ≫ h' :=
@@ -431,7 +431,7 @@ theorem fold_fusion {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F
     (hT : h ≫ T = R.map T ≫ h') : I.fold h ≫ T = I.fold h' :=
   calc I.fold h ≫ T = I.fold h' := I.fold_unique h' (I.fold_fusion_cond h h' T hT)
 
-/-- The side condition of mutual recursion (B&dM Exercise 3.8, p.58): `⟨f,g⟩` solves `α X = F(X) ⟨h,k⟩`; `α` is simple,
+/-- The side condition of mutual recursion (aop p.29, Fokkinga's mutual recursion theorem): `⟨f,g⟩` solves `α X = F(X) ⟨h,k⟩`; `α` is simple,
     so it enters the pair; the two equations; `F⟨f,g⟩` is simple, so it leaves. -/
 theorem fold_mutual_cond {C : Type} (h : _root_.Rel (R.F (B × C)) B) (k : _root_.Rel (R.F (B × C)) C)
     {f : _root_.Rel A B} {g : _root_.Rel A C} (hfs : f° ≫ f ≤ 𝟙 B) (hgs : g° ≫ g ≤ 𝟙 C)
@@ -452,7 +452,7 @@ theorem fold_mutual {C : Type} (h : _root_.Rel (R.F (B × C)) B) (k : _root_.Rel
     rpair f g = I.fold (rpair h k) :=
   calc rpair f g = I.fold (rpair h k) := I.fold_unique (rpair h k) (I.fold_mutual_cond h k hfs hgs hf hg)
 
-/-- The first side condition of banana split (B&dM Exercise 3.6, p.57): cancellation, `⟨⦇h⦈,⦇k⦈⟩ π₁ = ⦇h⦈` (`⦇k⦈`
+/-- The first side condition of banana split (aop p.28, the banana-split law): cancellation, `⟨⦇h⦈,⦇k⦈⟩ π₁ = ⦇h⦈` (`⦇k⦈`
     entire), `F` keeping composition. -/
 theorem fold_split_fst {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C) (ke : 𝟙 A ≤ I.fold k ≫ (I.fold k)°) :
     graph I.alpha ≫ I.fold h = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₁ ≫ h :=
@@ -479,7 +479,7 @@ theorem fold_split {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C)
   calc rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k)) :=
         I.fold_mutual (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k) hs ks (I.fold_split_fst h k ke) (I.fold_split_snd h k he)
 
-/-- The side condition of type functor fusion (2.14) (B&dM p.51): `n α' ⦇h⦈ = F(⦇h⦈) n h`; cancellation at `J`, then the
+/-- The side condition of type functor fusion (2.14) (aop p.27): `n α' ⦇h⦈ = F(⦇h⦈) n h`; cancellation at `J`, then the
     naturality of `n`. -/
 theorem fold_comp_fold_nat_cond {G : Relator} {A' : Type} (J : InitialAlgebra G.toMonoRelator A')
     (n : R.NatTrans G) (h : _root_.Rel (G.F B) B) :
@@ -556,7 +556,7 @@ theorem fold_le (h : _root_.Rel (R.F B) B) (X : _root_.Rel A B) (hX : R.map X �
     I.fold h ≤ X :=
   calc I.fold h ≤ X := by rel_step [fold] (mu_le (I.fold_le_step h X hX))
 
-/-- The step of the hylomorphism bound (B&dM §6.3): `⦇S⦈° \ X` is a prefixed point of `⦇T⦈`'s step, read through
+/-- The step of the hylomorphism bound (B&dM Theorem 6.2 step B, p.142; freyd `hylo_le_of_prefixed_chain`): `⦇S⦈° \ X` is a prefixed point of `⦇T⦈`'s step, read through
     `⦇S⦈° · ⊣ ⦇S⦈° \ ·`: cancellation `α ⦇S⦈ = F(⦇S⦈) S`, `F` keeping converse and composition, the counit, the premise. -/
 theorem recip_fold_comp_fold_step {B' : Type} (S : _root_.Rel (R.F B) B) (T : _root_.Rel (R.F B') B') (X : _root_.Rel B B')
     (hX : S° ≫ R.map X ≫ T ≤ X) :
