@@ -688,28 +688,6 @@ variable {C D : Obj}
     simp [Row.α, toList, junc, prod, cons, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl, eq_comm]
 
-/-- `α = [τ, snoc]`, the snoc algebra `listSnocNe` of `L⁺` (B&dM 6.1 at `F(X) = 𝟙 + X × 𝟙`). -/
-@[rel law] def αSnoc : A + (A.L⁺ × A) ⟶ A.L⁺ := Core.Rel.graph (Rel.Lang.listSnocNe A).alpha
-
-/-- `⦇h⦈` on `L⁺` folded from its end: the fold of `listSnocNe`, `[a] ↦ inl a`, `xs ++ [a] ↦ inr (⦇h⦈ xs, a)`. -/
-@[rel law] def foldNe (h : A + (B × A) ⟶ B) : A.L⁺ ⟶ B := (Rel.Lang.listSnocNe A).fold h
-
-/-- `⦇h⦈` is the least prefixed point (`InitialAlgebra.fold_le` at `listSnocNe`): `[inl, (X × 𝟙) inr] h ⊑ α X ⟹
-    ⦇h⦈ ⊑ X`, `F(X)` being the sum map `𝟙 + (X × 𝟙)`, `[R inl, S inr]` as `Sum.LiftRel`. -/
-@[rel law] theorem foldNeLe {h : A + (B × A) ⟶ B} {X : A.L⁺ ⟶ B} (hX : [inl, (X × 𝟙) ≫ inr] ≫ h ≤ αSnoc ≫ X) :
-    foldNe h ≤ X :=
-  (Rel.Lang.listSnocNe A).fold_le h X <|
-    ((congrArg (· ≫ h) (Core.Rel.junc_inl_inr_eq_liftRel (@Eq A.El) (Core.Rel.rprodMap X (@Eq A.El))).symm).trans
-      (congrArg (fun T => Core.Rel.junc T _ ≫ h) Relation.eq_comp)).le.trans hX
-
-/-- `α toList = [τ, (toList × 𝟙) snoc]` for `αSnoc`: a singleton or a `snoc`. -/
-@[rel law] theorem alSnocBridge : (αSnoc ≫ toList : A + (A.L⁺ × A) ⟶ A.L) = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ Row.snoc] := by
-  rw [tauRow]
-  refine Core.Rel.ext fun x ys => ?_
-  rcases x with a | ⟨⟨t, ht⟩, a⟩ <;>
-    simp [αSnoc, toList, junc, prod, Row.snoc, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
-      Core.Rel.rprodMap, Rel.Lang.listSnocNe, Core.InitialAlgebra.ofWf, eq_comm]
-
 /-- `⦇h⦈` is by definition `fold1` of the two halves of `h`; not point-free, the proofs below start from it. -/
 theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
     toList ≫ Rel.Lang.fold1Den ((inl : A ⟶ Obj.F A B) ≫ h) ((inr : A × B ⟶ Obj.F A B) ≫ h) := rfl

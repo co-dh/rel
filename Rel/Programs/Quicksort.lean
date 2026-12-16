@@ -57,7 +57,7 @@ theorem baseJoinEntire {A : Obj} : dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L
 
 /-- B&dM p.155 **`split_base`**, the first fusion condition (companion (6.6.3h), p.45): `base ⊑ τ perm join° check'(R)`
     with `base(a) = ([], a, [])` and `τ = Λ 𝟙 elems`: `check'` holds on the empty parts (`baseCorFst`, `baseCorSnd`
-    through `leCompDom`), `join` is entire on `base`, `[] ⧺ [a] ⧺ [] = [a]` (`baseJoin`), and `𝟙 ⊑ perm`. -/
+    through `Core.Rel.le_comp_dom`), `join` is entire on `base`, `[] ⧺ [a] ⧺ [] = [a]` (`baseJoin`), and `𝟙 ⊑ perm`. -/
 theorem splitBase {A : Obj} (R : A ⟶ A) : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R :=
   calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) :=
         le_inf (Core.Rel.le_comp_dom _ baseSimple (baseCorFst R°)) (Core.Rel.le_comp_dom _ baseSimple (baseCorSnd R))
@@ -71,30 +71,31 @@ theorem splitBase {A : Obj} (R : A ⟶ A) : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ 
     _ ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R := by rel_step [] (idLePerm (A := A))
 
 /-- B&dM p.155, the fold's prefixed-point condition behind `split_cata` (companion (6.6.3g), p.45, step 2's reason):
-    `bs ⊑ τ perm join° check'(R)` and `(perm join° check'(R) × 𝟙) st ⊑ snoc perm join° check'(R)` make
+    `bs ⊑ τ perm join° check'(R)` and `(𝟙 × perm join° check'(R)) st ⊑ cons perm join° check'(R)` make
     `embed° perm join° check'(R)` a prefixed point of `⦇[bs, st]⦈`, `embed° = toList`. -/
-theorem splitFold {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : ((A.L × A) × A.L) × A ⟶ ((A.L × A) × A.L)}
-    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st ≤ snoc ≫ perm ≫ join° ≫ check' R) :
-    [inl, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr] ≫ [bs, st] ≤ αSnoc ≫ toList ≫ perm ≫ join° ≫ check' R :=
-  calc [inl, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr] ≫ [bs, st]
-      = [inl ≫ [bs, st], (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.junc_comp inl (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) [bs, st])
-    _ = [bs, (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.inl_junc bs st)
-    _ = [bs, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by rel_step [] (Core.Rel.inr_junc bs st)
-    _ = [bs, (toList × 𝟙) ≫ ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by
-        rel_step [prod] (prodComp (E := A) (P := A) (Q := A) toList (perm ≫ join° ≫ check' R) 𝟙 𝟙)
-    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (toList × 𝟙) ≫ ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by rel_step [] hb
-    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (toList × 𝟙) ≫ snoc ≫ perm ≫ join° ≫ check' R] := by rel_step [] hs
-    _ = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ snoc] ≫ perm ≫ join° ≫ check' R := by rel_step [] (Core.Rel.junc_comp (Λ 𝟙 ≫ elems) ((toList × 𝟙) ≫ snoc) (perm ≫ join° ≫ check' R))
-    _ = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ Row.snoc] ≫ perm ≫ join° ≫ check' R := by rel_step [snoc, cat] (snocRow (A := A))
-    _ = αSnoc ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (alSnocBridge (A := A))
+theorem splitFold {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : A × ((A.L × A) × A.L) ⟶ ((A.L × A) × A.L)}
+    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st ≤ cons ≫ perm ≫ join° ≫ check' R) :
+    [inl, (𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr] ≫ [bs, st] ≤ Row.α ≫ toList ≫ perm ≫ join° ≫ check' R :=
+  calc [inl, (𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr] ≫ [bs, st]
+      = [inl ≫ [bs, st], ((𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.junc_comp inl ((𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr) [bs, st])
+    _ = [bs, ((𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.inl_junc bs st)
+    _ = [bs, (𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ st] := by rel_step [] (Core.Rel.inr_junc bs st)
+    _ = [bs, (𝟙 × toList) ≫ (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st] := by
+        rel_step [prod] (prodComp (A := A) (B := A) (C := A) (E := A.L⁺) (P := A.L) 𝟙 𝟙 toList (perm ≫ join° ≫ check' R))
+    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (𝟙 × toList) ≫ (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st] := by rel_step [] hb
+    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (𝟙 × toList) ≫ cons ≫ perm ≫ join° ≫ check' R] := by rel_step [] hs
+    _ = [Λ 𝟙 ≫ elems, (𝟙 × toList) ≫ cons] ≫ perm ≫ join° ≫ check' R := by rel_step [] (Core.Rel.junc_comp (Λ 𝟙 ≫ elems) ((𝟙 × toList) ≫ cons) (perm ≫ join° ≫ check' R))
+    _ = Row.α ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (alBridge (A := A))
 
-/-- B&dM p.155 **`split_cata`** (companion (6.6.3g), p.45), on `L⁺` folded from its end (`foldNe`, the snoc mirror of
-    the book's cons form): `embed ⦇[bs, st]⦈ ⊑ perm join° check'(R)` under the two fusion conditions, `embed = toNonEmpty`:
-    the fold is below `embed° perm join° check'(R)` as its least prefixed point (`splitFold`), and `embed embed° ⊑ 𝟙`. -/
-theorem splitCata {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : ((A.L × A) × A.L) × A ⟶ ((A.L × A) × A.L)}
-    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st ≤ snoc ≫ perm ≫ join° ≫ check' R) :
-    toNonEmpty ≫ foldNe [bs, st] ≤ perm ≫ join° ≫ check' R :=
-  calc toNonEmpty ≫ foldNe [bs, st] ≤ toNonEmpty ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (foldNeLe (splitFold R hb hs))
+/-- B&dM p.155 **`split_cata`** (companion (6.6.3g), p.45), on the book's cons form of `L⁺`: `embed ⦇[bs, st]⦈ ⊑
+    perm join° check'(R)` under the two fusion conditions, `embed = toNonEmpty`: the fold is below `embed° perm join°
+    check'(R)` as `splitFold` makes it a prefixed point (lax fusion into `⦇α⦈ = 𝟙`), and `embed embed° ⊑ 𝟙`. -/
+theorem splitCata {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : A × ((A.L × A) × A.L) ⟶ ((A.L × A) × A.L)}
+    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st ≤ cons ≫ perm ≫ join° ≫ check' R) :
+    toNonEmpty ≫ ⦇[bs, st]⦈ ≤ perm ≫ join° ≫ check' R :=
+  calc toNonEmpty ≫ ⦇[bs, st]⦈ ≤ toNonEmpty ≫ ⦇Row.α⦈ ≫ toList ≫ perm ≫ join° ≫ check' R := by
+        rel_step [] (foldLax [bs, st] Row.α (toList ≫ perm ≫ join° ≫ check' R) (splitFold R hb hs))
+    _ = toNonEmpty ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (foldReflect (A := A))
     _ = dom («at» 0) ≫ perm ≫ join° ≫ check' R := by rel_step [] (toNonEmptyToList (A := A))
     _ ≤ perm ≫ join° ≫ check' R := by rel_step [] (domLeId (B := A) («at» 0))
 
