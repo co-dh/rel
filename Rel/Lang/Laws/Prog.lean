@@ -1825,6 +1825,9 @@ variable {C D E : Obj}
 @[rel law] theorem compPairLe (X : D ⟶ C) (R : C ⟶ A) (S : C ⟶ B) : X ≫ ⟨R, S⟩ ≤ ⟨X ≫ R, X ≫ S⟩ :=
   Core.Rel.comp_rpair_le X R S
 
+/-- The pair of the projections is the identity (Freyd.Alg.RelProd.pair_fst_snd): `⟨π₁, π₂⟩ = 𝟙`. -/
+@[rel law] theorem pairFstSnd : (⟨π₁, π₂⟩ : A × B ⟶ A × B) = 𝟙 := Core.Rel.rpair_fst_snd
+
 /-- The `⊒` of Freyd.Alg.RelProd.map_comp_pair: a simple `f` reaches one point, so the two composites meet there. -/
 @[rel law] theorem mapCompPairGe {f : D ⟶ C} (R : C ⟶ A) (S : C ⟶ B) (hs : f° ≫ f ≤ 𝟙) :
     ⟨f ≫ R, f ≫ S⟩ ≤ f ≫ ⟨R, S⟩ := by
