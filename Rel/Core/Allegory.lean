@@ -1826,6 +1826,17 @@ theorem corefl_comp_lam_simple {W : C} {D : W ⟶ W} (hD : D ≤ 𝟙 W) (U : W 
     _ ≤ (lam U)° ≫ 𝟙 W ≫ lam U := by rel_step [] hD
     _ ≤ 𝟙 (P X) := by rel_step [] (lam_simple U)
 
+/-- The body of a dynamic program lies in its relational core (B&dM Prop 9.1, companion `dp-disjoint`, p.222):
+    `Λ(W) thin(Q) P(K) est(R) ≤ W K`, as `est(R) ≤ ∋`, `P(K) ∋ ≤ ∋ K`, `thin(Q) ∋ ≤ ∋` and `Λ(W) ∋ = W`. -/
+theorem lam_comp_thin_comp_powerRel_comp_est_le {S B : C} (W : X ⟶ S) (Q : S ⟶ S) (K : S ⟶ B) (R : B ⟶ B) :
+    lam W ≫ thin (mem S) Q ≫ powerRel (mem S) (mem B) K ≫ est R ≤ W ≫ K :=
+  calc lam W ≫ thin (mem S) Q ≫ powerRel (mem S) (mem B) K ≫ est R
+      ≤ lam W ≫ thin (mem S) Q ≫ powerRel (mem S) (mem B) K ≫ mem B := by
+        rel_step [est] (inf_le_left (a := mem B) (b := ((R ⊔ 𝟙 B) / mem B)°))
+    _ ≤ lam W ≫ thin (mem S) Q ≫ mem S ≫ K := by rel_step [] (powerRel_comp_le_comp (m := mem S) (n := mem B) K)
+    _ ≤ lam W ≫ mem S ≫ K := by rel_step [] (thin_comp_le (mem S) Q)
+    _ = W ≫ K := by rel_step [] (Λ_eps_eq W)
+
 section Tabular
 variable [Tabular C]
 
@@ -2106,14 +2117,12 @@ theorem dp_disjoint_branch {S V B : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoprod
   calc dom V₁° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
         powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R
       = dom V₁° ≫ lam V₁° ≫ powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
-        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by
-        rw [← Category.assoc (dom V₁°), ran_lam_junc_recip_inl h hd]; simp only [Category.assoc]
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by rel_step [] (ran_lam_junc_recip_inl h hd)
     _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i ≫
-        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by
-        rw [← Category.assoc (powerRel (mem X) (mem S) i), powerRel_inl_thin h, Category.assoc]
+        powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by rel_step [] (powerRel_inl_thin h Q₁ Q₂)
     _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) (i ≫ junc i j U₁ U₂) ≫ est R := by
-        rw [← Category.assoc (powerRel (mem X) (mem S) i), powerRel_comp]
-    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R := by rw [inl_junc h]
+        rel_step [] (powerRel_comp i (junc i j U₁ U₂))
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R := by rel_step [] (inl_junc h U₁ U₂)
 
 open DistributiveAllegory in
 /-- **B&dM Prop 9.1** (companion `dp-disjoint`, p.222), freyd `dp_disjoint_ranges`: when `V₁` and `V₂` have disjoint
@@ -2130,29 +2139,25 @@ theorem dp_disjoint {S V B : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j
       = dom V₁° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
           powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R ⊔
         dom V₂° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
-          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R :=
-        eq_dom_comp_junc_of_le h (K := junc i j U₁ U₂) <|
-          calc lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
-                powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R
-              ≤ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
-                powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ mem B :=
-                comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (inf_le_left : est R ≤ mem B)))
-            _ ≤ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ mem S ≫ junc i j U₁ U₂ :=
-                comp_mono le_rfl (comp_mono le_rfl (powerRel_comp_le_comp _))
-            _ ≤ lam (junc i j V₁ V₂)° ≫ mem S ≫ junc i j U₁ U₂ := by
-                simpa only [Category.assoc] using comp_mono (le_refl (lam (junc i j V₁ V₂)°))
-                  (comp_mono (thin_comp_le (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) (le_refl (junc i j U₁ U₂)))
-            _ = (junc i j V₁ V₂)° ≫ junc i j U₁ U₂ := by rw [← Category.assoc, Λ_eps_eq]
+          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by
+        rel_step [] (eq_dom_comp_junc_of_le h (lam_comp_thin_comp_powerRel_comp_est_le (junc i j V₁ V₂)°
+          (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) (junc i j U₁ U₂) R))
     _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
         dom V₂° ≫ lam (junc i j V₁ V₂)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
-          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by rw [dp_disjoint_branch h U₁ U₂ Q₁ Q₂ R hd]
+          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by rel_step [] (dp_disjoint_branch h U₁ U₂ Q₁ Q₂ R hd)
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
+        dom V₂° ≫ lam (junc j i V₂ V₁)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
+          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by rel_step [] (junc_swap (i := i) (j := j) V₁ V₂)
     _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
         dom V₂° ≫ lam (junc j i V₂ V₁)° ≫ thin (mem S) (junc j i (Q₂ ≫ j) (Q₁ ≫ i)) ≫
-          powerRel (mem S) (mem B) (junc j i U₂ U₁) ≫ est R := by
-        rw [junc_swap V₂ V₁, junc_swap (Q₂ ≫ j) (Q₁ ≫ i), junc_swap U₂ U₁]
+          powerRel (mem S) (mem B) (junc i j U₁ U₂) ≫ est R := by
+        rel_step [] (junc_swap (i := i) (j := j) (Q₁ ≫ i) (Q₂ ≫ j))
+    _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
+        dom V₂° ≫ lam (junc j i V₂ V₁)° ≫ thin (mem S) (junc j i (Q₂ ≫ j) (Q₁ ≫ i)) ≫
+          powerRel (mem S) (mem B) (junc j i U₂ U₁) ≫ est R := by rel_step [] (junc_swap (i := i) (j := j) U₁ U₂)
     _ = dom V₁° ≫ lam V₁° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem B) U₁ ≫ est R ⊔
         dom V₂° ≫ lam V₂° ≫ thin (mem Y) Q₂ ≫ powerRel (mem Y) (mem B) U₂ ≫ est R := by
-        rw [dp_disjoint_branch h.swap U₂ U₁ Q₂ Q₁ R hd']
+        rel_step [] (dp_disjoint_branch h.swap U₂ U₁ Q₂ Q₁ R hd')
 
 end Tabular
 
