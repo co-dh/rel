@@ -3,6 +3,7 @@ module
 public import Rel.Core.Cat
 public import Rel.Core.Div
 public import Rel.Core.Relator
+public import Rel.Core.Step
 
 @[expose] public section
 
@@ -61,8 +62,12 @@ variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [
 
 scoped postfix:max "°" => Allegory.recip
 
+-- the converse pushed inward and `≫`, `°` as congruences, as `rel_step` reads them on the root `Rel`
+attribute [rel_recip] recip_comp recip_recip
+attribute [gcongr] comp_mono recip_mono
+
 /-- `𝟙° = 𝟙`. -/
-theorem recip_id : (𝟙 X)° = 𝟙 X :=
+@[rel_recip] theorem recip_id : (𝟙 X)° = 𝟙 X :=
   calc (𝟙 X)° = (𝟙 X)° ≫ 𝟙 X := (Category.comp_id _).symm
     _ = (𝟙 X)° ≫ (𝟙 X)°° := congrArg ((𝟙 X)° ≫ ·) (recip_recip _).symm
     _ = ((𝟙 X)° ≫ 𝟙 X)° := (recip_comp _ _).symm
@@ -98,7 +103,7 @@ theorem id_inf_comp_le_dom (R : X ⟶ Y) (T : Y ⟶ X) : 𝟙 X ⊓ (R ≫ T) �
 
 /-- `dom (R S) ≤ dom R`: `id_inf_comp_le_dom` at `T = S (R S)°`. -/
 theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
-  calc dom (R ≫ S) = 𝟙 X ⊓ (R ≫ (S ≫ (R ≫ S)°)) := by rw [dom, Category.assoc]
+  calc dom (R ≫ S) = 𝟙 X ⊓ (R ≫ (S ≫ (R ≫ S)°)) := by rel_step [dom] rfl
     _ ≤ dom R := id_inf_comp_le_dom _ _
 
 /-- Composition subdistributes over meets: `R (S ⊓ T) ≤ R S ⊓ R T`, as composition is monotone. -/
@@ -188,15 +193,14 @@ theorem corefl_comp_eq_of_le {P S : X ⟶ X} (hP : P ≤ 𝟙 X) (hS : S° = S) 
 /-- Two coreflexives that commute with `S` commute as their meet: `A ⊓ B = (A ⊓ B)(A ⊓ B) ⊑ A B ⊑ A ⊓ B`. -/
 theorem corefl_inf_comp_le {A B : X ⟶ X} {S : X ⟶ X} (hA : A ≤ 𝟙 X) (hB : B ≤ 𝟙 X) (hAS : A ≫ S ≤ S ≫ A)
     (hBS : B ≫ S ≤ S ≫ B) : (A ⊓ B) ≫ S ≤ S ≫ (A ⊓ B) :=
-  calc (A ⊓ B) ≫ S = ((A ⊓ B) ≫ (A ⊓ B)) ≫ S := by rw [corefl_comp_self (inf_le_left.trans hA)]
+  calc (A ⊓ B) ≫ S = ((A ⊓ B) ≫ (A ⊓ B)) ≫ S := by rel_step [] (corefl_comp_self (le_trans (inf_le_left (a := A) (b := B)) hA))
     _ ≤ (A ≫ B) ≫ S := comp_mono (comp_mono inf_le_left inf_le_right) le_rfl
-    _ = A ≫ B ≫ S := Category.assoc _ _ _
-    _ ≤ A ≫ S ≫ B := comp_mono le_rfl hBS
-    _ = (A ≫ S) ≫ B := (Category.assoc _ _ _).symm
-    _ ≤ (S ≫ A) ≫ B := comp_mono hAS le_rfl
-    _ = S ≫ A ≫ B := Category.assoc _ _ _
-    _ ≤ S ≫ (A ⊓ B) := comp_mono le_rfl (le_inf ((comp_mono le_rfl hB).trans (Category.comp_id A).le)
-        ((comp_mono hA le_rfl).trans (Category.id_comp B).le))
+    _ ≤ A ≫ S ≫ B := by rel_step [] hBS
+    _ ≤ S ≫ A ≫ B := by rel_step [] hAS
+    _ = S ≫ (A ≫ B ⊓ A ≫ B) := by rel_step [] (inf_idem (A ≫ B))
+    _ ≤ S ≫ (A ≫ 𝟙 X ⊓ 𝟙 X ≫ B) := comp_mono le_rfl (inf_le_inf (comp_mono le_rfl hB) (comp_mono hA le_rfl))
+    _ = S ≫ (A ⊓ B) := by rel_step [] rfl
+
 
 /-- A coreflexive guarding an `R` above `𝟙` on both sides keeps only itself below `𝟙`: `C ≤ 𝟙`, `𝟙 ≤ T ⟹
     𝟙 ⊓ C T C = C`; `≤` is the modular law, `≥` is `C = C 𝟙 C` (`ran(⊤ C) = C` at `T = ⊤°⊤`). -/
@@ -362,9 +366,8 @@ theorem junc_sup (R R' : X ⟶ Z) (T T' : Y ⟶ Z) : junc i j (R ⊔ R') (T ⊔ 
 
 /-- **B&dM 5.9**, reflection fused: `[i T, j T] = T`, a relation out of `S` is the junction of its two arms. -/
 theorem junc_eta (h : IsCoproduct i j) (T : S ⟶ Z) : junc i j (i ≫ T) (j ≫ T) = T :=
-  calc junc i j (i ≫ T) (j ≫ T) = junc i j i j ≫ T := (junc_comp i j T).symm
-    _ = 𝟙 S ≫ T := congrArg (· ≫ T) h.cover
-    _ = T := Category.id_comp T
+  calc junc i j (i ≫ T) (j ≫ T) = junc i j i j ≫ T := by rel_step [] (junc_comp (i := i) (j := j) i j T)
+    _ = T := by rel_step [] (IsCoproduct.cover h)
 
 /-- `[A, B] ⊓ [A', B'] = [A ⊓ A', B ⊓ B']`: `≥` is `junc_mono`; `≤` reads the meet back through `junc_eta`, and
     `i`, `j` pick each arm of both junctions (`inl_junc`, `inr_junc`). -/
@@ -545,9 +548,10 @@ theorem thin_mono (E : Y ⟶ X) {Q R : X ⟶ X} (h : Q ≤ R) : thin E Q ≤ thi
 
 /-- **thin-laws** row 5 (p.80): a reflexive `Q` keeps the whole subset, by the units of both adjunctions. -/
 theorem id_le_thin (E : Y ⟶ X) {Q : X ⟶ X} (h : 𝟙 X ≤ Q) : 𝟙 Y ≤ thin E Q :=
-  calc 𝟙 Y ≤ 𝟙 Y ≫ E / E ⊓ E° \ E° ≫ 𝟙 Y := le_inf ((galois_rdiv E).le_u_l _) ((galois_ldiv E°).le_u_l _)
-    _ = E / E ⊓ E° \ (𝟙 X)° ≫ E° := by rw [Category.id_comp, Category.comp_id, recip_id, Category.id_comp]
-    _ ≤ thin E Q := inf_le_inf_left _ ((galois_ldiv E°).monotone_u (comp_mono (recip_mono h) le_rfl))
+  calc 𝟙 Y ≤ 𝟙 Y ≫ E / E ⊓ E° \ E° ≫ 𝟙 Y :=
+        le_inf (GaloisConnection.le_u_l (galois_rdiv E) _) (GaloisConnection.le_u_l (galois_ldiv E°) _)
+    _ = E / E ⊓ E° \ (𝟙 X)° ≫ E° := by rel_step [] rfl
+    _ ≤ thin E Q := inf_le_inf_left _ (GaloisConnection.monotone_u (galois_ldiv E°) (comp_mono (recip_mono h) le_rfl))
 
 end DivisionAllegory
 
@@ -661,9 +665,11 @@ theorem pair_outr (h : Tabulates p q ⊤) (R : X ⟶ A) (S : X ⟶ B) : pair p q
 /-- A pair of entire relations is entire: `dom ⟨R, S⟩ = dom (⟨R, S⟩ p) = dom (dom S R) = 𝟙`. -/
 theorem pair_entire (h : Tabulates p q ⊤) {R : X ⟶ A} {S : X ⟶ B} (hR : dom R = 𝟙 X) (hS : dom S = 𝟙 X) :
     dom (pair p q R S) = 𝟙 X :=
-  calc dom (pair p q R S) = dom (pair p q R S ≫ p) := (dom_comp_entire _ (inf_of_le_left h.f_entire)).symm
-    _ = dom (dom S ≫ R) := by rw [pair_outl h]
-    _ = 𝟙 X := by rw [hS, Category.id_comp, hR]
+  calc dom (pair p q R S) = dom (pair p q R S ≫ p) :=
+        by rel_step [] (dom_comp_entire (pair p q R S) (inf_of_le_left (Tabulates.f_entire h)))
+    _ = dom (dom S ≫ R) := by rel_step [] (pair_outl h R S)
+    _ = dom R := by rel_step [] hS
+    _ = 𝟙 X := hR
 
 /-- A pair of simple relations is simple: `⟨R, S⟩° ⟨R, S⟩ ≤ p R° R p° ⊓ q S° S q° ≤ p p° ⊓ q q° ≤ 𝟙`; with
     `pair_entire`, a pair of maps is a map. -/
@@ -809,7 +815,7 @@ def assocl (l₁ : L₁ ⟶ A₁) (l₂ : L₁ ⟶ A₂) (u : L ⟶ L₁) (v : L
 /-- `assocr` at the swapped tabulations is `assocl`: the same two pairs, each meet taken in the other order. -/
 theorem assocr_swap : assocr r₂ r₁ t s l₂ l₁ v u = assocl l₁ l₂ u v r₁ r₂ s t :=
   calc assocr r₂ r₁ t s l₂ l₁ v u = pair u v (pair l₂ l₁ (t ≫ r₁) s) (t ≫ r₂) := inf_comm _ _
-    _ = assocl l₁ l₂ u v r₁ r₂ s t := congrArg (pair u v · (t ≫ r₂)) (inf_comm _ _)
+    _ = assocl l₁ l₂ u v r₁ r₂ s t := by rel_step [assocl, pair] (inf_comm ((t ≫ r₁) ≫ l₂°) (s ≫ l₁°))
 
 /-- `assocr assocl = 𝟙`: `assocr` is simple, so it distributes over `assocl`'s pairs (`simple_comp_pair`); `pair_outl`,
     `pair_outr` at entire legs read `⟨u l₁, u l₂⟩` and `v`; then `u` out of the inner pair and `pair_self` twice. -/
@@ -1020,8 +1026,9 @@ theorem le_powerRel_iff {R : X ⟶ Y} {W : A ⟶ B} : W ≤ powerRel m n R ↔ W
        _ = n ≫ R° := by rw [recip_comp, recip_recip])))⟩
 
 /-- **B&dM §5.4**: `P(R°) = P(R)°`, the converse swaps the two divisions. -/
-theorem powerRel_recip (R : X ⟶ Y) : powerRel n m R° = (powerRel m n R)° := by
-  rw [powerRel, powerRel, recip_inf, recip_recip, recip_recip, inf_comm]
+theorem powerRel_recip (R : X ⟶ Y) : powerRel n m R° = (powerRel m n R)° :=
+  calc powerRel n m R° = (m ≫ R / n)° ⊓ n ≫ R° / m := by rel_step [powerRel] (inf_comm (n ≫ R° / m) ((m ≫ R / n)°))
+    _ = (powerRel m n R)° := by rel_step [powerRel] (recip_inf (m ≫ R / n) ((n ≫ R° / m)°))
 
 /-- **B&dM §5.4**: `R ≤ S ⟹ P(R) ≤ P(S)`. -/
 theorem powerRel_mono {R S : X ⟶ Y} (h : R ≤ S) : powerRel m n R ≤ powerRel m n S :=
@@ -1807,12 +1814,12 @@ theorem RelObj.map_cancel {A X T : RelObj.{u}} {m : A ⟶ X} (hm : ∀ s t, m s 
 
 /-- `≫`, `°` and `𝟙` at `RelObj` are `Relation.Comp`, `flip` and `Eq` on the root `Rel` by definition: `rel_step`'s `rel_norm`
     reads a class law at `RelObj` through these, so the law applies as stated, with no restatement on `Relation.Comp`. -/
-theorem RelObj.comp_def {X Y Z : RelObj.{u}} (R : X ⟶ Y) (S : Y ⟶ Z) : R ≫ S = Relation.Comp R S := rfl
+@[rel_norm] theorem RelObj.comp_def {X Y Z : RelObj.{u}} (R : X ⟶ Y) (S : Y ⟶ Z) : R ≫ S = Relation.Comp R S := rfl
 
 open Allegory in
-theorem RelObj.recip_def {X Y : RelObj.{u}} (R : X ⟶ Y) : R° = flip R := rfl
+@[rel_norm] theorem RelObj.recip_def {X Y : RelObj.{u}} (R : X ⟶ Y) : R° = flip R := rfl
 
-theorem RelObj.id_def (X : RelObj.{u}) : 𝟙 X = @Eq X.carrier := rfl
+@[rel_norm] theorem RelObj.id_def (X : RelObj.{u}) : 𝟙 X = @Eq X.carrier := rfl
 
 /-! ### The derived laws on the root `Rel α β`: the domain `𝓓 R = 𝟙 ∩ R R°` (Freyd §2.13)
   `𝓓 R ≤ 𝟙` and `𝓓 R ≤ R R°` are `inf_le_left`, `inf_le_right`; monotonicity is `galois_dom_top.monotone_l`. -/
@@ -1915,7 +1922,7 @@ theorem comp_zero (R : Rel α β) : R ≫ (⊥ : Rel β γ) = ⊥ :=
 theorem zero_comp (R : Rel β γ) : (⊥ : Rel α β) ≫ R = ⊥ :=
   DistributiveAllegory.bot_comp (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R
 
-theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° :=
+@[rel_recip] theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° :=
   DistributiveAllegory.recip_sup (C := RelObj) (X := .of α) (Y := .of β) R S
 
 /-- `R / S` turns joins in `S` into meets. -/
@@ -2026,7 +2033,7 @@ theorem sumMap_junc {ε : Type u} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε
   DistributiveAllegory.sumMap_junc (C := RelObj) (S := .of (α ⊕ β)) (Z := .of ε) (i := inl) (j := inr) isCoproduct
     R S T U
 
-theorem junc_sumMap_recip (R : Rel α γ) (S : Rel β δ) :
+@[rel_recip] theorem junc_sumMap_recip (R : Rel α γ) (S : Rel β δ) :
     (junc (R ≫ inl) (S ≫ inr))° = junc (R° ≫ inl) (S° ≫ inr) :=
   DistributiveAllegory.junc_sumMap_recip (C := RelObj) (S := .of (α ⊕ β)) (S' := .of (γ ⊕ δ)) (i := inl) (j := inr)
     (i' := inl) (j' := inr) R S
@@ -2038,7 +2045,7 @@ theorem junc_eta (T : Rel (α ⊕ β) γ) : junc (inl ≫ T) (inr ≫ T) = T :=
 theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' ↔ R = R' ∧ S = S' :=
   DistributiveAllegory.junc_inj (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct
 
-theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) :=
+@[rel_recip low] theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) :=
   DistributiveAllegory.junc_recip (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R S
 
 @[gcongr] theorem junc_mono {R R' : Rel α γ} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
