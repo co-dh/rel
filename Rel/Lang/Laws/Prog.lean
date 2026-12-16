@@ -48,7 +48,9 @@ attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.m
   Core.hyloStep_mono Core.hyloStep_mu Core.hyloLax Core.hyloFusion
 -- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
 attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
-  mul_kstar_le_self
+  mul_kstar_le_self kstar_le_of_mul_le_right mul_kstar_le_kstar
+-- a body `X ↦ S ∪ R X` is monotone as a join of a constant and a left adjoint (`Core.Rel.mu_prefixed` needs it)
+attribute [rel law] Monotone.sup monotone_const GaloisConnection.monotone_l sdiff_le
 -- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
 attribute [rel law] GaloisConnection.l_bot bot_le
 attribute [rel law] Core.DistributiveAllegory.comp_bot Core.Allegory.comp_inf_le Core.DivisionAllegory.rdiv_comp_le GaloisConnection.u_inf

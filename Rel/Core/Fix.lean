@@ -6,6 +6,7 @@ module
 
 public import Rel.Core.Rel
 public import Rel.Core.Div
+public import Rel.Core.Step
 public import Mathlib.Algebra.Order.Kleene
 public import Mathlib.Order.FixedPoints
 
@@ -95,43 +96,39 @@ instance instKleeneAlgebra : KleeneAlgebra (Rel α α) where
   kstar_mul_le_self _ S h _ c := fun ⟨_, r, s⟩ => r (fun a b => ∀ c, S b c → S a c)
     (fun a _ hab c sc => hab.elim (· ▸ sc) fun ⟨d, rd, hd⟩ => h a c ⟨d, rd, hd c sc⟩) c s
 
-/-- The defining equation of `R∗`, so that a `simp` set reads `R∗` as the least fixed point it is. -/
-theorem kstar_def (R : Rel α α) : R∗ = mu fun X => 𝟙 α ⊔ R ≫ X := rfl
-
 /-- `R S ≤ S` gives `R∗ S ≤ S` at any `S : Rel α β`, the mirror of `compKstarLe`: `S/S` is an endo-relation above `𝟙`
     closed under `R`, so Mathlib's `kstar_le_of_mul_le_right` puts `R∗` below it. -/
 theorem kstarCompLe {R : Rel α α} {S : Rel α β} (h : R ≫ S ≤ S) : R∗ ≫ S ≤ S :=
-  have h1 : (1 : Rel α α) ≤ S / S := (galois_rdiv S).le_u Relation.eq_comp.le
-  have hR : R * (S / S) ≤ S / S := (galois_rdiv S).le_u <|
-    calc (R ≫ (S / S)) ≫ S
-      _ = R ≫ (S / S) ≫ S := Relation.comp_assoc
-      -- (S/S) S ⊑ S
-      _ ≤ R ≫ S := comp_mono le_rfl ((galois_rdiv S).l_u_le S)
-      _ ≤ S := h
   calc R∗ ≫ S
-    -- 𝟙 ⊑ S/S, R (S/S) ⊑ S/S ⟹ R∗ ⊑ S/S
-    _ ≤ (S / S) ≫ S := comp_mono (kstar_le_of_mul_le_right h1 hR) le_rfl
+    -- 𝟙 ⊑ S/S as 𝟙 S ⊑ S; R (S/S) ⊑ S/S as R (S/S) S ⊑ R S ⊑ S; so R∗ ⊑ S/S
+    _ ≤ (S / S) ≫ S := comp_mono (kstar_le_of_mul_le_right
+          (GaloisConnection.le_u (galois_rdiv S) (le_of_eq Relation.eq_comp))
+          (GaloisConnection.le_u (galois_rdiv S) (le_trans (le_of_eq Relation.comp_assoc)
+            (le_trans (comp_mono le_rfl (GaloisConnection.l_u_le (galois_rdiv S) S)) h)))) le_rfl
     -- (S/S) S ⊑ S
-    _ ≤ S := (galois_rdiv S).l_u_le S
+    _ ≤ S := GaloisConnection.l_u_le (galois_rdiv S) S
+
+/-- The `≥` half of `starLinear`: `R∗ S ⊑ (μX : S ∪ R X)`, as `S ⊑ μ` and `R μ ⊑ μ` (`μ` is prefixed, its body
+    monotone), so `kstarCompLe` gives `R∗ μ ⊑ μ`. -/
+theorem kstarCompLeMu (R : Rel α α) (S : Rel α β) : R∗ ≫ S ≤ mu fun X => S ⊔ R ≫ X :=
+  calc R∗ ≫ S
+    -- S ⊑ S ∪ R μ ⊑ μ
+    _ ≤ R∗ ≫ mu (fun X => S ⊔ R ≫ X) := comp_mono le_rfl (le_trans le_sup_left
+          (mu_prefixed (Monotone.sup monotone_const (GaloisConnection.monotone_l (galois_ldiv R)))))
+    -- R μ ⊑ S ∪ R μ ⊑ μ, so R∗ μ ⊑ μ
+    _ ≤ mu fun X => S ⊔ R ≫ X := kstarCompLe (le_trans le_sup_right
+          (mu_prefixed (Monotone.sup monotone_const (GaloisConnection.monotone_l (galois_ldiv R)))))
 
 /-- `starLinear`: `μX : S ∪ R X = R∗ S`, so a linear recursion runs as the row `star` (`Tab.star`, semi-naive) on
     `S`. -/
 theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ≫ X) = R∗ ≫ S :=
-  have hp : S ⊔ R ≫ (mu fun X => S ⊔ R ≫ X) ≤ mu fun X => S ⊔ R ≫ X :=
-    mu_prefixed fun _ _ h => sup_le_sup le_rfl (comp_mono le_rfl h)
-  le_antisymm
-    (mu_le <| sup_le
-      -- S = 𝟙 S ⊑ R∗ S
-      (calc S = 𝟙 α ≫ S := Relation.eq_comp.symm
-        _ ≤ R∗ ≫ S := comp_mono one_le_kstar le_rfl)
-      -- R R∗ S ⊑ R∗ S
-      (calc R ≫ R∗ ≫ S = (R ≫ R∗) ≫ S := Relation.comp_assoc.symm
-        _ ≤ R∗ ≫ S := comp_mono mul_kstar_le_kstar le_rfl))
-    (calc R∗ ≫ S
-      -- S ⊑ μ
-      _ ≤ R∗ ≫ mu (fun X => S ⊔ R ≫ X) := comp_mono le_rfl (le_sup_left.trans hp)
-      -- R μ ⊑ μ ⟹ R∗ μ ⊑ μ
-      _ ≤ mu fun X => S ⊔ R ≫ X := kstarCompLe (le_sup_right.trans hp))
+  calc mu (fun X => S ⊔ R ≫ X)
+    -- μ ⊑ R∗ S: R∗ S is a prefixed point, S = 𝟙 S ⊑ R∗ S and R R∗ S ⊑ R∗ S
+    _ = (mu fun X => S ⊔ R ≫ X) ⊓ (R∗ ≫ S) := le_antisymm (le_inf le_rfl (mu_le (sup_le
+          (le_trans (ge_of_eq Relation.eq_comp) (comp_mono one_le_kstar le_rfl))
+          (le_trans (ge_of_eq Relation.comp_assoc) (comp_mono mul_kstar_le_kstar le_rfl))))) inf_le_left
+    -- R∗ S ⊑ μ
+    _ = R∗ ≫ S := inf_of_le_right (kstarCompLeMu R S)
 
 /-- companion 6.7f `closure-rolling` (Ex 6.35, p.159), Freyd.Alg.mu_rolling: `(μX : φ(ψ X)) = φ(μY : ψ(φ Y))`,
     Knaster–Tarski's rolling rule (Mathlib's `OrderHom.map_lfp_comp`) read through `mu = lfp`. -/
@@ -148,37 +145,36 @@ theorem mu_rolling {γ δ : Type} {φ : Rel γ δ → Rel α β} {ψ : Rel α β
 /-- `S R ≤ S` gives `S R∗ ≤ S` at any `S : Rel β α`: `S\S` is an endo-relation above `𝟙` closed under `R`, so
     Mathlib's `kstar_le_of_mul_le_left` puts `R∗` below it; the companion's `closure-trans` division step. -/
 theorem compKstarLe {R : Rel α α} {S : Rel β α} (h : S ≫ R ≤ S) : S ≫ R∗ ≤ S :=
-  have h1 : (1 : Rel α α) ≤ S \ S := (galois_ldiv S).le_u Relation.comp_eq.le
-  have hR : S \ S * R ≤ S \ S := (galois_ldiv S).le_u <|
-    calc S ≫ (S \ S) ≫ R
-      _ = (S ≫ (S \ S)) ≫ R := Relation.comp_assoc.symm
-      -- S (S\S) ⊑ S
-      _ ≤ S ≫ R := comp_mono ((galois_ldiv S).l_u_le S) le_rfl
-      _ ≤ S := h
   calc S ≫ R∗
-    -- 𝟙 ⊑ S\S, (S\S) R ⊑ S\S ⟹ R∗ ⊑ S\S
-    _ ≤ S ≫ (S \ S) := comp_mono le_rfl (kstar_le_of_mul_le_left h1 hR)
+    -- 𝟙 ⊑ S\S as S 𝟙 ⊑ S; (S\S) R ⊑ S\S as S (S\S) R ⊑ S R ⊑ S; so R∗ ⊑ S\S
+    _ ≤ S ≫ (S \ S) := comp_mono le_rfl (kstar_le_of_mul_le_left
+          (GaloisConnection.le_u (galois_ldiv S) (le_of_eq Relation.comp_eq))
+          (GaloisConnection.le_u (galois_ldiv S) (le_trans (ge_of_eq Relation.comp_assoc)
+            (le_trans (comp_mono (GaloisConnection.l_u_le (galois_ldiv S) S) le_rfl) h))))
     -- S (S\S) ⊑ S
-    _ ≤ S := (galois_ldiv S).l_u_le S
+    _ ≤ S := GaloisConnection.l_u_le (galois_ldiv S) S
+
+/-- The `≤` half of `compKstarEqMu`: `S R∗ ⊑ (μX : S ∪ X R)`, as `S ⊑ μ` and `μ R ⊑ μ` (`μ` is prefixed, its body
+    monotone), so `compKstarLe` gives `μ R∗ ⊑ μ`. -/
+theorem compKstarLeMu (R : Rel α α) (S : Rel β α) : S ≫ R∗ ≤ mu fun X => S ⊔ X ≫ R :=
+  calc S ≫ R∗
+    -- S ⊑ S ∪ μ R ⊑ μ
+    _ ≤ (mu fun X => S ⊔ X ≫ R) ≫ R∗ := comp_mono (le_trans le_sup_left
+          (mu_prefixed (Monotone.sup monotone_const (GaloisConnection.monotone_l (galois_rdiv R))))) le_rfl
+    -- μ R ⊑ S ∪ μ R ⊑ μ, so μ R∗ ⊑ μ
+    _ ≤ mu fun X => S ⊔ X ≫ R := compKstarLe (le_trans le_sup_right
+          (mu_prefixed (Monotone.sup monotone_const (GaloisConnection.monotone_l (galois_rdiv R)))))
 
 /-- companion (6.7.1c) `comp-star-calc` / `closure-comp` (p.160), Freyd.Alg.comp_star_eq_mu: `S R∗ = (μX : S ∪ X R)`
     at any `S : Rel β α`: `≤` by `compKstarLe` at the fixed point, `≥` as `S R∗` is a prefixed point. -/
 theorem compKstarEqMu (R : Rel α α) (S : Rel β α) : S ≫ R∗ = mu fun X => S ⊔ X ≫ R :=
-  have hp : S ⊔ (mu fun X => S ⊔ X ≫ R) ≫ R ≤ mu fun X => S ⊔ X ≫ R :=
-    mu_prefixed fun _ _ h => sup_le_sup le_rfl (comp_mono h le_rfl)
-  le_antisymm
-    (calc S ≫ R∗
-      -- S ⊑ μ
-      _ ≤ (mu fun X => S ⊔ X ≫ R) ≫ R∗ := comp_mono (le_sup_left.trans hp) le_rfl
-      -- μ R ⊑ μ ⟹ μ R∗ ⊑ μ
-      _ ≤ mu fun X => S ⊔ X ≫ R := compKstarLe (le_sup_right.trans hp))
-    (mu_le <| sup_le
-      -- S = S 𝟙 ⊑ S R∗
-      (calc S = S ≫ 𝟙 α := Relation.comp_eq.symm
-        _ ≤ S ≫ R∗ := comp_mono le_rfl one_le_kstar)
-      -- S R∗ R ⊑ S R∗
-      (calc (S ≫ R∗) ≫ R = S ≫ R∗ ≫ R := Relation.comp_assoc
-        _ ≤ S ≫ R∗ := comp_mono le_rfl kstar_mul_le_kstar))
+  calc S ≫ R∗
+    -- S R∗ ⊑ μ
+    _ = (S ≫ R∗) ⊓ (mu fun X => S ⊔ X ≫ R) := le_antisymm (le_inf le_rfl (compKstarLeMu R S)) inf_le_left
+    -- μ ⊑ S R∗: S R∗ is a prefixed point, S = S 𝟙 ⊑ S R∗ and S R∗ R ⊑ S R∗
+    _ = mu fun X => S ⊔ X ≫ R := inf_of_le_right (mu_le (sup_le
+          (le_trans (ge_of_eq Relation.comp_eq) (comp_mono le_rfl one_le_kstar))
+          (le_trans (le_of_eq Relation.comp_assoc) (comp_mono le_rfl kstar_mul_le_kstar))))
 
 /-- companion (6.9) `θ` (p.160), Freyd.Alg.theta: `θ(P,Q) = P ∪ (μX : Q ∪ (X T − P))`, mirrored; `P` is found,
     `Q` still to explore. -/
@@ -187,30 +183,20 @@ def theta (T : Rel α α) (P Q : Rel β α) : Rel β α := P ⊔ mu fun X => Q �
 /-- companion (6.9) `closure-theta-zero-left` (p.160), Freyd.Alg.theta_zero_left: `θ(𝟘,S) = S T∗`. -/
 theorem theta_zero_left (T : Rel α α) (S : Rel β α) : theta T ⊥ S = S ≫ T∗ :=
   calc theta T ⊥ S
-    -- 𝟘 ∪ R = R
-    _ = mu (fun X => S ⊔ sdiff (X ≫ T) ⊥) := bot_sup_eq _
-    -- R − 𝟘 = R
-    _ = mu (fun X => S ⊔ X ≫ T) := congrArg mu (funext fun X => congrArg (S ⊔ ·) (sdiff_bot (a := X ≫ T)))
+    -- 𝟘 ∪ R = R, R − 𝟘 = R
+    _ = mu (fun X => S ⊔ X ≫ T) := by rel_step [theta, bot_sup_eq, sdiff_bot] rfl
     -- (6.7.1c) S T∗ = (μX : S ∪ X T)
-    _ = S ≫ T∗ := (compKstarEqMu T S).symm
+    _ = S ≫ T∗ := by rel_step [] (compKstarEqMu T S)
 
 /-- companion (6.7h) `closure-theta-zero-right` (p.160), Freyd.Alg.theta_zero_right: `θ(P,𝟘) = P`; `𝟘` is a prefixed
     point of the body. -/
 theorem theta_zero_right (T : Rel α α) (P : Rel β α) : theta T P ⊥ = P :=
-  le_antisymm
-    (calc theta T P ⊥
-      -- 𝟘 ∪ (𝟘 T − P) = 𝟘, so μ ⊑ 𝟘
-      _ ≤ P ⊔ ⊥ := sup_le_sup le_rfl (mu_le <|
-          calc ⊥ ⊔ sdiff ((⊥ : Rel β α) ≫ T) P
-            -- 𝟘 T = 𝟘: `(· T)` is a left adjoint
-            _ = ⊥ ⊔ sdiff ⊥ P := congrArg (fun Y => ⊥ ⊔ sdiff Y P) (galois_rdiv T).l_bot
-            -- 𝟘 − P = 𝟘
-            _ = ⊥ ⊔ ⊥ := congrArg (⊥ ⊔ ·) (bot_sdiff (a := P))
-            -- 𝟘 ∪ 𝟘 = 𝟘
-            _ ≤ ⊥ := (bot_sup_eq _).le)
-      -- R ∪ 𝟘 = R
-      _ = P := sup_bot_eq _)
-    le_sup_left
+  calc theta T P ⊥
+    -- θ(P,𝟘) ⊑ P: 𝟘 ∪ (𝟘 T − P) ⊑ 𝟘 as 𝟘 T = 𝟘 (`(· T)` is a left adjoint), so μ ⊑ 𝟘 ⊑ P
+    _ = theta T P ⊥ ⊓ P := le_antisymm (le_inf le_rfl (sup_le le_rfl (le_trans (mu_le (Y := ⊥) (sup_le bot_le
+          (le_trans sdiff_le (le_of_eq (GaloisConnection.l_bot (galois_rdiv T)))))) bot_le))) inf_le_left
+    -- P ⊑ P ∪ μ = θ(P,𝟘)
+    _ = P := inf_of_le_right le_sup_left
 
 /-! ### Keying (§e): a family `F : ι → Rel α β` run once as one relation on (key, source) -/
 

@@ -81,8 +81,6 @@ Rel.Core.PowerAllegory.Λ_comp_est|a tactic other than rel_step
 Rel.Core.PowerAllegory.Λ_eps_eq|not proved by one calc
 Rel.Core.Rel.any_comp|not proved by one calc
 Rel.Core.Rel.any_inter_pull|not proved by one calc
-Rel.Core.Rel.compKstarEqMu|not proved by one calc
-Rel.Core.Rel.compKstarLe|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
 Rel.Core.Rel.comp_keyOf|not proved by one calc
 Rel.Core.Rel.comp_rpair_le|not proved by one calc
@@ -118,8 +116,6 @@ Rel.Core.Rel.junc_sumMap_recip|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_sup|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.keyOf_mono|not proved by one calc
 Rel.Core.Rel.keyOf_zero|not proved by one calc
-Rel.Core.Rel.kstarCompLe|not proved by one calc
-Rel.Core.Rel.kstar_def|not proved by one calc
 Rel.Core.Rel.lam_kstar|its statement uses [Set, Prod.snd]; cites [congrArg], which is no Rel declaration; cites [one_add_mul_kstar], which is no Rel declaration
 Rel.Core.Rel.lam_sup|its statement uses [Set, Prod.snd]; not proved by one calc
 Rel.Core.Rel.ldiv_apply|not proved by one calc
@@ -154,11 +150,8 @@ Rel.Core.Rel.rpair_snd_recip|its statement uses [Prod.snd]; not proved by one ca
 Rel.Core.Rel.rpair_snd|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rprodMap_sup|not proved by one calc
 Rel.Core.Rel.simple_comp_rpair|not proved by one calc
-Rel.Core.Rel.starLinear|not proved by one calc
 Rel.Core.Rel.star_keyOf|not proved by one calc
 Rel.Core.Rel.sumMap_junc|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.theta_zero_left|cites [congrArg], which is no Rel declaration; cites [funext], which is no Rel declaration; Lean.Parser.Term.fun is a bare Lean term; Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.Rel.theta_zero_right|not proved by one calc
 Rel.Core.Rel.union_apply|not proved by one calc
 Rel.Core.Rel.union_keyOf|not proved by one calc
 Rel.Core.Rel.unitObj|not proved by one calc
