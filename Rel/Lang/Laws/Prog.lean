@@ -51,6 +51,8 @@ attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono ksta
   mul_kstar_le_self
 -- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
 attribute [rel law] GaloisConnection.l_bot bot_le
+-- the distributive lattice of a distributive allegory's hom-sets, and `R ≫ ·` keeping `⊔` (a left adjoint)
+attribute [rel law] sup_bot_eq bot_sup_eq inf_sup_left sup_sup_sup_comm bot_unique GaloisConnection.l_sup
 
 namespace Rel.Prog
 variable {A B : Obj}
