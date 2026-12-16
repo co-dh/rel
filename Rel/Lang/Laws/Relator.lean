@@ -105,6 +105,66 @@ unif_hint (α : Type) where
 @[rel_den] theorem mapDen_eq_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen T = listRelator.map T := Core.Rel.ext (mapDen_all2 T)
 
+/-! ### `α = [nil, snoc]` is natural -/
+
+/-- Companion (2.7b) p.13, `F(A, TA)` of the snoc list: `X ↦ 1 + (L X × X)`, the source of `α = [nil, snoc]`
+    read as a functor of the element type: `+` of the constant relator `1` and `×` of `L` and the identity, so its
+    four laws are theirs. -/
+def snocRelator : Core.Relator :=
+  Core.BiRelator.sum.comp (Core.Relator.const Unit) (Core.BiRelator.prod.comp listRelator Core.Relator.idR)
+
+/-- Companion (2.7b) p.13, `nil` leg: `nil L(S) = nil`: `L(S)` relates `[]` to `[]` only, the `nil` clause of
+    `List.Forall₂`. -/
+@[rel_den] theorem nilNat_den {α β : Type} (S : _root_.Rel α β) :
+    Core.Rel.graph (fun _ : Unit => ([] : List α)) ≫ listRelator.map S = Core.Rel.graph fun _ => [] :=
+  Core.Rel.ext fun _ ys => by
+    simp only [Relation.Comp, Core.Rel.graph, exists_eq_left]
+    exact List.forall₂_nil_left_iff
+
+/-- Companion (2.7b) p.13, `snoc` leg: `snoc L(S) = (L(S) × S) snoc`: `L(S)` splits a list at its last
+    element, the one pointwise step of `α`'s naturality, since `List.Forall₂` is defined by `cons`. -/
+@[rel_den] theorem snocNat_den {α β : Type} (S : _root_.Rel α β) :
+    Core.Rel.graph (fun p : List α × α => p.1 ++ [p.2]) ≫ listRelator.map S =
+      Core.Rel.rprodMap (listRelator.map S) S ≫ Core.Rel.graph fun p : List β × β => p.1 ++ [p.2] := by
+  have hs : ∀ (x : α) (xs : List α) zs, List.Forall₂ S (xs ++ [x]) zs →
+      ∃ ws y, List.Forall₂ S xs ws ∧ S x y ∧ zs = ws ++ [y] := by
+    intro x xs
+    induction xs with
+    | nil =>
+      intro zs h
+      obtain ⟨y, ws, hy, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+      obtain rfl := List.forall₂_nil_left_iff.1 h'
+      exact ⟨[], y, List.Forall₂.nil, hy, rfl⟩
+    | cons a xs ih =>
+      intro zs h
+      obtain ⟨b, zs', hb, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
+      obtain ⟨ws, y, hw, hy, rfl⟩ := ih zs' h'
+      exact ⟨b :: ws, y, List.Forall₂.cons hb hw, hy, rfl⟩
+  refine Core.Rel.ext fun ⟨xs, x⟩ zs => ?_
+  simp only [Relation.Comp, Core.Rel.graph, Core.Rel.rprodMap, exists_eq_left, Prod.exists]
+  exact ⟨fun h => let ⟨ws, y, hw, hy, e⟩ := hs x xs zs h; ⟨ws, y, ⟨hw, hy⟩, e⟩,
+    fun ⟨ws, y, ⟨hw, hy⟩, e⟩ => e ▸ List.rel_append hw (List.Forall₂.cons hy List.Forall₂.nil)⟩
+
+/-- `α = [nil, snoc] : 1 + (L X × X) ⟶ L X` is natural (AOP 2.7, companion (2.7b) p.13):
+    `(𝟙 + (L(S) × S)) α = α L(S)`, `+` distributing over the junction and each leg natural. -/
+def alphaNat : Core.Relator.NatTrans snocRelator listRelator where
+  app X := Core.Rel.graph (Sum.elim (fun _ => []) fun p : List X × X => p.1 ++ [p.2])
+  naturality {X Y} S := calc
+    Sum.LiftRel (𝟙 Unit) (Core.Rel.rprodMap (listRelator.map S) S) ≫
+        Core.Rel.graph (Sum.elim (fun _ => []) fun p : List Y × Y => p.1 ++ [p.2])
+      = Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rprodMap (listRelator.map S) S ≫ Core.Rel.inr) ≫
+          Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List Y))
+            (Core.Rel.graph fun p : List Y × Y => p.1 ++ [p.2]) := by
+        rw [Core.Rel.junc_inl_inr_eq_liftRel, Core.Rel.junc_graph]
+    _ = Core.Rel.junc (𝟙 Unit ≫ Core.Rel.graph fun _ : Unit => ([] : List Y))
+          (Core.Rel.rprodMap (listRelator.map S) S ≫ Core.Rel.graph fun p : List Y × Y => p.1 ++ [p.2]) :=
+        Core.Rel.sumMap_junc ..
+    _ = Core.Rel.junc ((Core.Rel.graph fun _ : Unit => ([] : List X)) ≫ listRelator.map S)
+          ((Core.Rel.graph fun p : List X × X => p.1 ++ [p.2]) ≫ listRelator.map S) := by
+        rw [Relation.eq_comp, nilNat_den, snocNat_den]
+    _ = Core.Rel.graph (Sum.elim (fun _ => []) fun p : List X × X => p.1 ++ [p.2]) ≫ listRelator.map S := by
+        rw [← Core.Rel.junc_comp, Core.Rel.junc_graph]
+
 /-! ### membership `∋ᶠ` (architecture §8.4 step 3) -/
 
 theorem junc_inl {α β γ : Type} {R : _root_.Rel α γ} {S : _root_.Rel β γ} {a : α} {c : γ} :

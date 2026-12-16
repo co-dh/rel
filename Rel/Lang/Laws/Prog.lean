@@ -535,33 +535,9 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
   · intro h
     exact ⟨xs, [x], ⟨rfl, rfl⟩, h⟩
 
-/-- Freyd.Alg.alpha_natural (02-categories:144), snoc component: `snoc` is natural for `L`. -/
-@[rel law] theorem snocNat (S : A ⟶ B) : Row.snoc ≫ L S = (L S × S) ≫ Row.snoc := by
-  have hs : ∀ (x : A.El) (xs : List A.El) zs, List.Forall₂ S (xs ++ [x]) zs →
-      ∃ ws y, List.Forall₂ S xs ws ∧ S x y ∧ zs = ws ++ [y] := by
-    intro x xs
-    induction xs with
-    | nil =>
-      intro zs h
-      obtain ⟨y, ws, hy, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
-      obtain rfl := List.forall₂_nil_left_iff.1 h'
-      exact ⟨[], y, List.Forall₂.nil, hy, rfl⟩
-    | cons a xs ih =>
-      intro zs h
-      obtain ⟨b, zs', hb, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
-      obtain ⟨ws, y, hw, hy, rfl⟩ := ih zs' h'
-      exact ⟨b :: ws, y, List.Forall₂.cons hb hw, hy, rfl⟩
-  funext p zs
-  obtain ⟨xs, x⟩ := p
-  apply propext
-  simp only [Row.snoc, L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2, prod, Relation.Comp, Core.Rel.graph,
-    Core.Rel.rprodMap, Prod.exists, exists_eq_left]
-  constructor
-  · intro h
-    obtain ⟨ws, y, hw, hy, rfl⟩ := hs x xs zs h
-    exact ⟨ws, y, ⟨hw, hy⟩, rfl⟩
-  · rintro ⟨ws, y, ⟨hw, hy⟩, rfl⟩
-    exact List.rel_append hw (List.Forall₂.cons hy List.Forall₂.nil)
+/-- Freyd.Alg.alpha_natural (02-categories:144), snoc component: `snoc` is natural for `L`, the snoc leg of
+    `Lang.alphaNat` read at `A ⟶ B`. -/
+@[rel law] theorem snocNat (S : A ⟶ B) : Row.snoc ≫ L S = (L S × S) ≫ Row.snoc := Lang.snocNat_den S
 
 section
 variable {C : Obj}
@@ -1445,33 +1421,6 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
 -- the fields of `Core.BiRelator`, so a calc step may cite `sumRelator.map_comp` and a body read `sumRelator.map`
 /-! ### The list rows under `L`: `cat`, `τ` and `at(i)` move positions only, so they commute with `L S` -/
 
-/-- `cat` is natural: `(L S × L S) cat = cat L S`; pointwise, because `List.Forall₂ S` splits at `++`
-    (`List.rel_append` and its converse). -/
-@[rel law] theorem catNat (S : A ⟶ B) : (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ = ⦇𝟙, cons⦈ʳₚ ≫ L S := by
-  refine le_antisymm ?_ ?_
-  · rintro ⟨xs, ys⟩ ws ⟨⟨w1, w2⟩, ⟨h1, h2⟩, hz⟩
-    rw [catRP_iff] at hz
-    subst hz
-    refine ⟨xs ++ ys, (catRP_iff _ _ _).2 rfl, ?_⟩
-    simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at h1 h2 ⊢
-    exact List.rel_append h1 h2
-  · have hs : ∀ (xs ys : List A.El) ws, List.Forall₂ S (xs ++ ys) ws →
-        ∃ w1 w2, ws = w1 ++ w2 ∧ List.Forall₂ S xs w1 ∧ List.Forall₂ S ys w2 := by
-      intro xs ys
-      induction xs with
-      | nil => exact fun ws h => ⟨[], ws, rfl, List.Forall₂.nil, h⟩
-      | cons x xs ih =>
-        intro ws h
-        obtain ⟨y, ws', hx, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
-        obtain ⟨w1, w2, rfl, h1, h2⟩ := ih ws' h'
-        exact ⟨y :: w1, w2, rfl, List.Forall₂.cons hx h1, h2⟩
-    rintro ⟨xs, ys⟩ ws ⟨zs, hz, hm⟩
-    rw [catRP_iff] at hz
-    subst hz
-    simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2] at hm ⊢
-    obtain ⟨w1, w2, rfl, h1, h2⟩ := hs xs ys ws hm
-    exact ⟨(w1, w2), And.intro ((Lang.mapDen_all2 S _ _).2 h1) ((Lang.mapDen_all2 S _ _).2 h2), (catRP_iff _ _ _).2 rfl⟩
-
 /-- `τ` is natural: `Λ(𝟙) elems L(S) = S Λ(𝟙) elems`, the singleton of an `S`-image is the `L(S)`-image of the
     singleton. -/
 @[rel law] theorem tauNat (S : A ⟶ B) : (Λ 𝟙 ≫ elems) ≫ L S = S ≫ Λ 𝟙 ≫ elems := by
@@ -1573,17 +1522,6 @@ theorem lamBotElems_iff {X C : Obj} (u : X.El) (ys : List C.El) : (Λ (⊥ : X �
     simpa only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2, List.forall₂_nil_left_iff] using h
   · rintro rfl
     exact ⟨[], (lamBotElems_iff _ _).2 rfl, by simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2]; exact .nil⟩
-
-/-- `concat` is natural: `⦇nil, cat⦈ L(R) = L(L(R)) ⦇nil, cat⦈`, by `foldFusion` (premises `nilNat`, `catNat`) and
-    `fmapFusion`. -/
-@[rel law] theorem concatNat (R : A ⟶ B) :
-    ⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ L R = L (L R) ≫ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ := by
-  have hS : ⦇𝟙, cons⦈ʳₚ ≫ L R = (L R × 𝟙) ≫ (𝟙 × L R) ≫ ⦇𝟙, cons⦈ʳₚ := by
-    rw [← catNat, ← Relation.comp_assoc]
-    congr 1
-    funext p q
-    simp [prod, Core.Rel.rprodMap, Relation.Comp]
-  rw [foldFusion (nilNat R) hS, fmapFusion]
 
 /-- `L` is the type functor of the right fold (AOP §5.5): `L(S) = ⦇nil, (S × 𝟙) cons⦈ʳ`. -/
 @[rel law] theorem typeFunctor (S : A ⟶ B) : L S = ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ := by
@@ -1802,6 +1740,70 @@ variable {C D E : Obj}
 /-- `prodCompSnd` with `R` entire is an equality, `(R × S) π₂ = π₂ S`: each first component has an `R`-image. -/
 @[rel law] theorem prodCompSndEntire {R : A ⟶ B} (S : C ⟶ D) (hR : dom R = 𝟙) : (R × S) ≫ π₂ = π₂ ≫ S := by
   rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_outr (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct S hR
+
+
+/-- The reassociation `⟨π₁π₁, ⟨π₁π₂, π₂⟩⟩ : (A × C) × P ⟶ A × (C × P)` is natural for `×`:
+    `((R × S) × T) assocr = assocr (R × (S × T))`. -/
+@[rel law] theorem prodAssocNat {C E P Q : Obj} (R : A ⟶ B) (S : C ⟶ E) (T : P ⟶ Q) :
+    ((R × S) × T) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (R × (S × T)) := by
+  funext w v
+  apply propext
+  simp only [prod, pair, π₁, π₂, Relation.Comp, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Prod.exists]
+  aesop
+
+/-- Companion (2.7b) p.13, the `cons` leg of `α` natural: `cons L(S) = (𝟙 × L(S)) (S × 𝟙) cons`, the `cons`
+    cancellation (`foldRCons`) of `L(S)` read as the fold `⦇nil, (S × 𝟙) cons⦈ʳ` (`typeFunctor`). -/
+@[rel law] theorem consNat (S : A ⟶ B) : cons ≫ L S = (𝟙 × L S) ≫ (S × 𝟙) ≫ cons :=
+  calc cons ≫ L S
+      = cons ≫ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ := by rw [typeFunctor]
+    _ = (𝟙 × ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ) ≫ (S × 𝟙) ≫ cons := foldRCons ..
+    _ = (𝟙 × L S) ≫ (S × 𝟙) ≫ cons := by rw [← typeFunctor]
+
+/-- Companion (2.7c) p.13, type functor fusion `T(f) ⦇h⦈ = ⦇F(f,𝟙) h⦈` on the right fold with a parameter:
+    `(L(S) × k) ⦇e, f⦈ʳₚ = ⦇k e, (S × 𝟙) f⦈ʳₚ`, by `foldRP_up` with `L(S)` moved past `nil` (`nilNat`) and `cons`
+    (`consNat`). -/
+@[rel law] theorem foldRP_fmapFusion {D P Q : Obj} (S : A ⟶ D) (k : P ⟶ Q) (e : Q ⟶ B) (f : D × B ⟶ B) :
+    (L S × k) ≫ ⦇e, f⦈ʳₚ = ⦇k ≫ e, (S × 𝟙) ≫ f⦈ʳₚ := by
+  obtain ⟨h1, h2⟩ := (foldRP_up e f _).1 rfl
+  refine (foldRP_up _ _ _).2 ⟨?_, ?_⟩
+  · calc ((Λ (⊥ : Obj.one ⟶ A) ≫ elems) × 𝟙) ≫ (L S × k) ≫ ⦇e, f⦈ʳₚ
+        = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems) ≫ L S × 𝟙 ≫ k) ≫ ⦇e, f⦈ʳₚ := by
+          rw [← Relation.comp_assoc]; simp only [prod, Core.BiRelator.prod.map_comp]
+      _ = ((𝟙 × k) ≫ ((Λ (⊥ : Obj.one ⟶ D) ≫ elems) × 𝟙)) ≫ ⦇e, f⦈ʳₚ := by
+          rw [nilNat]; simp only [prod, Core.BiRelator.prod.map_comp, Relation.comp_eq, Relation.eq_comp]
+      _ = (𝟙 × k) ≫ π₂ ≫ e := by rw [Relation.comp_assoc, h1]
+      _ = π₂ ≫ k ≫ e := by rw [← Relation.comp_assoc, prodCompSndEntire k domId, Relation.comp_assoc]
+  · calc (cons × 𝟙) ≫ (L S × k) ≫ ⦇e, f⦈ʳₚ
+        = (cons ≫ L S × 𝟙 ≫ k) ≫ ⦇e, f⦈ʳₚ := by
+          rw [← Relation.comp_assoc]; simp only [prod, Core.BiRelator.prod.map_comp]
+      _ = (((S × L S) × k) ≫ (cons × 𝟙)) ≫ ⦇e, f⦈ʳₚ := by
+          rw [consNat]
+          simp only [← Relation.comp_assoc, prod, Core.BiRelator.prod.map_comp, Relation.comp_eq, Relation.eq_comp]
+      _ = ((S × L S) × k) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ⦇e, f⦈ʳₚ) ≫ f := by rw [Relation.comp_assoc, h2]
+      _ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (S × (L S × k)) ≫ (𝟙 × ⦇e, f⦈ʳₚ) ≫ f := by
+          rw [← Relation.comp_assoc, prodAssocNat, Relation.comp_assoc]
+      _ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × (L S × k) ≫ ⦇e, f⦈ʳₚ) ≫ (S × 𝟙) ≫ f := by
+          simp only [← Relation.comp_assoc, prod, Core.BiRelator.prod.map_comp, Relation.comp_eq, Relation.eq_comp]
+
+/-- `cat` is natural (companion (2.7c) p.13): `(L S × L S) cat = cat L S`, both sides the fold
+    `⦇L(S), (S × 𝟙) cons⦈ʳₚ`: the left by type functor fusion (`foldRP_fmapFusion`), the right by fusion
+    (`foldRP_fusion`) at `consNat`. -/
+@[rel law] theorem catNat (S : A ⟶ B) : (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ = ⦇𝟙, cons⦈ʳₚ ≫ L S :=
+  calc (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ
+      = ⦇L S ≫ 𝟙, (S × 𝟙) ≫ cons⦈ʳₚ := foldRP_fmapFusion S (L S) 𝟙 cons
+    _ = ⦇𝟙 ≫ L S, (S × 𝟙) ≫ cons⦈ʳₚ := by rw [Relation.comp_eq, Relation.eq_comp]
+    _ = ⦇𝟙, cons⦈ʳₚ ≫ L S := (foldRP_fusion 𝟙 cons (L S) _ (consNat S)).symm
+
+/-- `concat` is natural: `⦇nil, cat⦈ L(R) = L(L(R)) ⦇nil, cat⦈`, by `foldFusion` (premises `nilNat`, `catNat`) and
+    `fmapFusion`. -/
+@[rel law] theorem concatNat (R : A ⟶ B) :
+    ⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ ≫ L R = L (L R) ≫ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (⦇𝟙, cons⦈ʳₚ)⦈ := by
+  have hS : ⦇𝟙, cons⦈ʳₚ ≫ L R = (L R × 𝟙) ≫ (𝟙 × L R) ≫ ⦇𝟙, cons⦈ʳₚ := by
+    rw [← catNat, ← Relation.comp_assoc]
+    congr 1
+    funext p q
+    simp [prod, Core.Rel.rprodMap, Relation.Comp]
+  rw [foldFusion (nilNat R) hS, fmapFusion]
 
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
