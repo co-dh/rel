@@ -1215,19 +1215,26 @@ namespace Rel.Core
 section
 open Rel.Core.Rel
 
+/-- The `≥` half of `map_comp_mem` (B&dM Ex 6.18): `lax` at `f°` between `F(f) F(f)°` (`f` entire) and `f° f ≤ 𝟙`
+    (`f` simple). -/
+theorem Membership.le_map_comp_mem {O : Type _} {El : O → Type} {F : Relator El} (M : Membership F) {A B : O}
+    {f : _root_.Rel (El A) (El B)} (hE : @Eq (El A) ≤ f ≫ f°) (hS : f° ≫ f ≤ @Eq (El B)) :
+    M.mem A ≫ f ≤ F.map f ≫ M.mem B :=
+  calc M.mem A ≫ f = @Eq _ ≫ M.mem A ≫ f := by rel_step [] rfl
+    _ ≤ (F.map f ≫ (F.map f)°) ≫ M.mem A ≫ f := Rel.comp_mono (F.map_entire hE) (le_refl (M.mem A ≫ f))
+    _ = F.map f ≫ (F.map f° ≫ M.mem A) ≫ f := by rel_step [] (F.map_recip f)
+    _ ≤ F.map f ≫ (M.mem B ≫ f°) ≫ f := by rel_step [] (M.lax f°)
+    _ = F.map f ≫ M.mem B ≫ f° ≫ f := by rel_step [] rfl
+    _ ≤ F.map f ≫ M.mem B ≫ @Eq _ := Rel.comp_mono (le_refl (F.map f)) (Rel.comp_mono (le_refl (M.mem B)) hS)
+    _ = F.map f ≫ M.mem B := by rel_step [] rfl
+
 /-- `∋` is natural on maps (B&dM §6.5, Ex 6.18): `F(f) ∋ = ∋ f` for `f` entire and simple. `≤` is `lax`; `≥` runs `lax`
     at `f°` between `F(f) F(f)°` (`f` entire) and `f° f ≤ 𝟙` (`f` simple). -/
 theorem Membership.map_comp_mem {O : Type _} {El : O → Type} {F : Relator El} (M : Membership F) {A B : O}
     {f : _root_.Rel (El A) (El B)} (hE : @Eq (El A) ≤ f ≫ f°) (hS : f° ≫ f ≤ @Eq (El B)) :
     F.map f ≫ M.mem B = M.mem A ≫ f :=
-  le_antisymm (M.lax f) <|
-    calc M.mem A ≫ f = @Eq _ ≫ M.mem A ≫ f := Relation.eq_comp.symm
-      _ ≤ (F.map f ≫ (F.map f)°) ≫ M.mem A ≫ f := Rel.comp_mono (F.map_entire hE) le_rfl
-      _ = F.map f ≫ (F.map f° ≫ M.mem A) ≫ f := by rw [F.map_recip]; simp only [Relation.comp_assoc]
-      _ ≤ F.map f ≫ (M.mem B ≫ f°) ≫ f := Rel.comp_mono le_rfl (Rel.comp_mono (M.lax f°) le_rfl)
-      _ = F.map f ≫ M.mem B ≫ f° ≫ f := by simp only [Relation.comp_assoc]
-      _ ≤ F.map f ≫ M.mem B ≫ @Eq _ := Rel.comp_mono le_rfl (Rel.comp_mono le_rfl hS)
-      _ = F.map f ≫ M.mem B := by rw [Relation.comp_eq]
+  calc F.map f ≫ M.mem B = F.map f ≫ M.mem B ⊓ M.mem A ≫ f := by rel_step [] (inf_of_le_left (M.lax f))
+    _ = M.mem A ≫ f := by rel_step [] (inf_of_le_right (M.le_map_comp_mem hE hS))
 
 end
 
@@ -1245,7 +1252,7 @@ theorem Membership.map_comp_lam {O : Type _} {El : O → Type} {F : Relator El} 
           (M.mem B : RelObj.of (El (F.F B)) ⟶ .of (El B))) :=
         PowerAllegory.comp_Λ_of_map (F.map_entire hE) (F.map_simple hS) _
     _ = PowerAllegory.lam ((M.mem A : RelObj.of (El (F.F A)) ⟶ .of (El A)) ≫ f) :=
-        congrArg PowerAllegory.lam (M.map_comp_mem hE hS)
+        by rel_step [] (M.map_comp_mem hE hS)
     _ = _ := PowerAllegory.lam_comp_map hE hS _
 
 end Rel.Core

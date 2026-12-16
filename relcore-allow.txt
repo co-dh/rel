@@ -20,22 +20,13 @@ Rel.Core.InitialAlgebra.lam_fold|its statement uses [Set]; not proved by one cal
 Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; not proved by one calc
 Rel.Core.InitialAlgebra.thinning_est|its statement uses [Set]; a tactic other than rel_step
 Rel.Core.InitialAlgebra.thinning|its statement uses [Set]; not proved by one calc
-Rel.Core.Membership.map_comp_lam|cites [congrArg], which is no Rel declaration
-Rel.Core.Membership.map_comp_mem|not proved by one calc
 Rel.Core.Membership.map_est_comp_est_le|not proved by one calc
-Rel.Core.PowerAllegory.comp_Λ_of_map|not proved by one calc
 Rel.Core.PowerAllegory.corefl_comp_lam|not proved by one calc
 Rel.Core.PowerAllegory.dp_disjoint_branch|a tactic other than rel_step
 Rel.Core.PowerAllegory.dp_disjoint|a calc inside a step; a tactic other than rel_step
-Rel.Core.PowerAllegory.est_comp_singletonMap_le_thin|not proved by one calc
 Rel.Core.PowerAllegory.est_eq_thin_comp_est|not proved by one calc
 Rel.Core.PowerAllegory.id_le_lam_comp_recip_lam|not proved by one calc
 Rel.Core.PowerAllegory.lam_comp_est_comp_singletonMap_le_thin|not proved by one calc
-Rel.Core.PowerAllegory.lam_comp_existsImage|a tactic other than rel_step
-Rel.Core.PowerAllegory.lam_comp_map|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.PowerAllegory.lam_comp_recip_lam_comp_eq|not proved by one calc
-Rel.Core.PowerAllegory.lam_comp_recip_lam_le|not proved by one calc
-Rel.Core.PowerAllegory.lam_le_recip_rdiv|Lean.Parser.Term.proj is a bare Lean term; a calc inside a step
 Rel.Core.PowerAllegory.lam_sup_comp_est|not proved by one calc
 Rel.Core.PowerAllegory.lam_sup|not proved by one calc
 Rel.Core.PowerAllegory.le_lam_comp_thin_iff|not proved by one calc
@@ -45,15 +36,10 @@ Rel.Core.PowerAllegory.powerRel_eq_existsImage|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_id|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_inl_est|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_inl_thin|not proved by one calc
-Rel.Core.PowerAllegory.powerRel_inr_est|a tactic other than rel_step
 Rel.Core.PowerAllegory.powerRel_thin_comp_existsImage_le|not proved by one calc
 Rel.Core.PowerAllegory.ran_lam_junc_recip_inl|not proved by one calc
-Rel.Core.PowerAllegory.ran_lam_junc_recip_inr|a tactic other than rel_step
 Rel.Core.PowerAllegory.recip_comp_lam_le_powerRel|not proved by one calc
 Rel.Core.PowerAllegory.recip_comp_le_id_of_mem|not proved by one calc
-Rel.Core.PowerAllegory.singletonMap_le_recip_mem|not proved by one calc
-Rel.Core.PowerAllegory.Λ_comp_est|a tactic other than rel_step
-Rel.Core.PowerAllegory.Λ_eps_eq|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
 Rel.Core.Rel.comp_keyOf|not proved by one calc
 Rel.Core.Rel.corefl_le_id|not proved by one calc
