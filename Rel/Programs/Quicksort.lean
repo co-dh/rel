@@ -33,9 +33,9 @@ def split : N.L ⟶ (N.L × N) × N.L := perm ≫ join° ≫ check' (leq (𝟙 :
     domain law (`permCorFst`, `permCorSnd`), so their meet does, and `F° = F` turns `⊑` into `=`. -/
 theorem checkPerm {A : Obj} (R : A ⟶ A) : check' R ≫ ((perm × 𝟙) × perm) = ((perm × 𝟙) × perm) ≫ check' R :=
   calc check' R ≫ ((perm × 𝟙) × perm)
-      = (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) ≫ ((perm × 𝟙) × perm) := rfl
+      = (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) ≫ ((perm × 𝟙) × perm) := by rel_step [check'] rfl
     _ = ((perm × 𝟙) × perm) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) := checkPermLaw R
-    _ = ((perm × 𝟙) × perm) ≫ check' R := rfl
+    _ = ((perm × 𝟙) × perm) ≫ check' R := by rel_step [check'] rfl
 
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split ≫ inr

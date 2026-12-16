@@ -33,8 +33,22 @@ variable {A : Obj}
   rw [Lang.bagify_perm]
   exact Core.Rel.ext fun xs a => ⟨fun ⟨_, hp, h⟩ => (hp.mem_iff (a := a)).2 h, fun h => ⟨xs, List.Perm.refl _, h⟩⟩
 
+/-- `nil ∋ = ⊥`: the empty list has no member; `nil = Λ ⊥ elems`, then `Λ R (elems ∋) = R` where `Λ ⊥` is entire (`⊥`
+    is simple). -/
+@[rel law] theorem nilMem {X : Obj} : (nil : X ⟶ A.L) ≫ «∋» = ⊥ :=
+  calc (nil : X ⟶ A.L) ≫ «∋» = Λ ⊥ ≫ (elems ≫ «∋») := Relation.comp_assoc ..
+    _ = ⊥ := lamEps ⊥ (lamSimpleEntire fun _ _ ⟨_, _, h⟩ => False.elim h)
+
+/-- `𝟙 ≤ perm`: every array is a permutation of itself, as the map `bagify` is entire. -/
+@[rel law] theorem idLePerm : 𝟙 ≤ (perm : A.L ⟶ A.L) :=
+  calc 𝟙 ≤ bagify ≫ bagify° := Rel.Lang.bagify_entire
+    _ = perm := permBag.symm
+
 /-- `perm° = perm`: `perm = bagify bagify°` is its own converse. -/
-@[rel law] theorem permRecip : (perm : A.L ⟶ A.L)° = perm := by rw [permBag]; exact Relation.flip_comp
+@[rel law] theorem permRecip : (perm : A.L ⟶ A.L)° = perm :=
+  calc (perm : A.L ⟶ A.L)° = (bagify ≫ bagify°)° := congrArg flip permBag
+    _ = bagify ≫ bagify° := Relation.flip_comp
+    _ = perm := permBag.symm
 
 /-- `cor C (𝟙 × T) ⊑ (𝟙 × T) cor C` when `C T ⊑ C`: moving `T` over the second component keeps the pairs of `C`
     (B&dM p.155 `check'_perm`, one `cor` at a time); the domain law, then the modular law at `π₂`, `T°`, `π₁ C`. -/
@@ -62,12 +76,15 @@ variable {A : Obj}
   have hc : (cor (Q / ∋))° = cor (Q / ∋) := Core.Allegory.corefl_recip (C := Core.RelObj) (domLeId _)
   have hp : ((𝟙 : B ⟶ B) × (perm : A.L ⟶ A.L))° = (𝟙 × perm) := by
     show ((𝟙 : B ⟶ B)° × (perm : A.L ⟶ A.L)°) = _; rw [Std.Symm.flip_eq, permRecip]
-  have h := Core.Rel.recip_mono (corProdComm (C := Q / ∋) (T := perm) (Core.Rel.rdiv_comp_le permMem.le))
-  rwa [Relation.flip_comp, Relation.flip_comp, hc, hp] at h
+  exact calc ((𝟙 : B ⟶ B) × perm) ≫ cor (Q / ∋) = (cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm))° := by rw [Relation.flip_comp, hc, hp]
+    _ ≤ (((𝟙 : B ⟶ B) × perm) ≫ cor (Q / ∋))° :=
+      Core.Rel.recip_mono (corProdComm (C := Q / ∋) (T := perm) (Core.Rel.rdiv_comp_le permMem.le))
+    _ = cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm) := by rw [Relation.flip_comp, hc, hp]
 
 /-- `((perm × 𝟙) × perm)° = (perm × 𝟙) × perm`: `perm° = perm` in each part. -/
-@[rel law] theorem permTripleRecip : (((perm × 𝟙) × perm : (A.L × A) × A.L ⟶ (A.L × A) × A.L))° = ((perm × 𝟙) × perm) := by
-  show ((perm° × 𝟙°) × perm°) = _; rw [permRecip, Std.Symm.flip_eq]
+@[rel law] theorem permTripleRecip : (((perm × 𝟙) × perm : (A.L × A) × A.L ⟶ (A.L × A) × A.L))° = ((perm × 𝟙) × perm) :=
+  calc (((perm × 𝟙) × perm : (A.L × A) × A.L ⟶ (A.L × A) × A.L))° = ((perm° × 𝟙°) × perm°) := rfl
+    _ = ((perm × 𝟙) × perm) := by rw [permRecip, Std.Symm.flip_eq]
 
 /-- B&dM p.155 `check'_perm`, the `x` conjunct: permuting the parts moves through `π₁ ⟨π₂, π₁⟩ cor (R° / ∋)` into
     `(𝟙 × perm)`; `π` naturality, `⟨X, Y⟩ (R × S) = ⟨X R, Y S⟩`, then `corPerm`. -/
