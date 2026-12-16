@@ -119,16 +119,22 @@ theorem kstarCompLeMu (R : Rel α α) (S : Rel α β) : R∗ ≫ S ≤ mu fun X 
     _ ≤ mu fun X => S ⊔ R ≫ X := kstarCompLe (le_trans le_sup_right
           (mu_prefixed (Monotone.sup monotone_const (GaloisConnection.monotone_l (galois_ldiv R)))))
 
+/-- The `≤` half of `starLinear`: `(μX : S ∪ R X) ⊑ R∗ S`, as `R∗ S` is a prefixed point. -/
+theorem muLeKstarComp (R : Rel α α) (S : Rel α β) : (mu fun X => S ⊔ R ≫ X) ≤ R∗ ≫ S :=
+  calc mu (fun X => S ⊔ R ≫ X)
+    -- S = 𝟙 S ⊑ R∗ S and R R∗ S ⊑ R∗ S
+    _ ≤ R∗ ≫ S := mu_le (sup_le
+          (le_trans (ge_of_eq Relation.eq_comp) (comp_mono one_le_kstar le_rfl))
+          (le_trans (ge_of_eq Relation.comp_assoc) (comp_mono mul_kstar_le_kstar le_rfl)))
+
 /-- `starLinear`: `μX : S ∪ R X = R∗ S`, so a linear recursion runs as the row `star` (`Tab.star`, semi-naive) on
     `S`. -/
 theorem starLinear (R : Rel α α) (S : Rel α β) : mu (fun X => S ⊔ R ≫ X) = R∗ ≫ S :=
   calc mu (fun X => S ⊔ R ≫ X)
-    -- μ ⊑ R∗ S: R∗ S is a prefixed point, S = 𝟙 S ⊑ R∗ S and R R∗ S ⊑ R∗ S
-    _ = (mu fun X => S ⊔ R ≫ X) ⊓ (R∗ ≫ S) := le_antisymm (le_inf le_rfl (mu_le (sup_le
-          (le_trans (ge_of_eq Relation.eq_comp) (comp_mono one_le_kstar le_rfl))
-          (le_trans (ge_of_eq Relation.comp_assoc) (comp_mono mul_kstar_le_kstar le_rfl))))) inf_le_left
+    -- μ ⊑ R∗ S
+    _ = (mu fun X => S ⊔ R ≫ X) ⊓ (R∗ ≫ S) := by rel_step [] (inf_of_le_left (muLeKstarComp R S))
     -- R∗ S ⊑ μ
-    _ = R∗ ≫ S := inf_of_le_right (kstarCompLeMu R S)
+    _ = R∗ ≫ S := by rel_step [] (inf_of_le_right (kstarCompLeMu R S))
 
 /-- companion 6.7f `closure-rolling` (Ex 6.35, p.159), Freyd.Alg.mu_rolling: `(μX : φ(ψ X)) = φ(μY : ψ(φ Y))`,
     Knaster–Tarski's rolling rule (Mathlib's `OrderHom.map_lfp_comp`) read through `mu = lfp`. -/
@@ -170,7 +176,7 @@ theorem compKstarLeMu (R : Rel α α) (S : Rel β α) : S ≫ R∗ ≤ mu fun X 
 theorem compKstarEqMu (R : Rel α α) (S : Rel β α) : S ≫ R∗ = mu fun X => S ⊔ X ≫ R :=
   calc S ≫ R∗
     -- S R∗ ⊑ μ
-    _ = (S ≫ R∗) ⊓ (mu fun X => S ⊔ X ≫ R) := le_antisymm (le_inf le_rfl (compKstarLeMu R S)) inf_le_left
+    _ = (S ≫ R∗) ⊓ (mu fun X => S ⊔ X ≫ R) := by rel_step [] (inf_of_le_left (compKstarLeMu R S))
     -- μ ⊑ S R∗: S R∗ is a prefixed point, S = S 𝟙 ⊑ S R∗ and S R∗ R ⊑ S R∗
     _ = mu fun X => S ⊔ X ≫ R := inf_of_le_right (mu_le (sup_le
           (le_trans (ge_of_eq Relation.comp_eq) (comp_mono le_rfl one_le_kstar))
