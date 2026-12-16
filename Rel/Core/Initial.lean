@@ -10,8 +10,8 @@ public import Rel.Core.RelatorCat
 /-! # Hylomorphisms `μX. c F(X) h` and the initial algebra of a relator (B&dM 6.1–6.2, architecture §8.4 step 4)
 
 Theorem 6.3 (B&dM §6.5: `X = S F(X) R` has one solution when `S ∋` is inductive) is a calc over the allegory laws and a
-relator's `Membership`; `hyloUP` is its case for `Acc`, and `hyloInd` is induction on `μ`. An `InitialAlgebra` states
-the fold's universal property (B&dM 6.1) as its field; `InitialAlgebra.ofWf` proves it from `hyloUP` for the set model,
+relator's `Membership`; `inductive_of_acc` bridges from `Acc`, and `hyloInd` is induction on `μ`. An `InitialAlgebra` states
+the fold's universal property (B&dM 6.1) as its field; `InitialAlgebra.ofWf` proves it from `thm63_unique` for the set model,
 and the laws of the fold (cancellation, reflection, fusion) are calcs over that field. -/
 
 namespace Rel.Core
@@ -176,8 +176,8 @@ theorem thm63_le (S : _root_.Rel B (F.F B))
     _ ≤ (Y / X) ≫ X := comp_mono inf_le_right le_rfl
     _ ≤ Y := GaloisConnection.l_u_le (galois_rdiv X) Y
 
-/-- **Theorem 6.3** (B&dM p.149, companion (6.5.2a); freyd A6_5 `thm63_unique`): if `S ∋` is inductive, `X = S F(X) R` has at most one
-    solution: `X ≤ Y` and `Y ≤ X` by `thm63_le`. -/
+/-- **Theorem 6.3 (a)** (B&dM p.149, companion (6.5.2a); freyd A6_5 `thm63_unique`): if `S ∋` is inductive, `X = S F(X) R` has at
+    most one solution: `X ≤ Y` and `Y ≤ X` by `thm63_le`; at `Y = μX. S F(X) R` (`mu_fix`) it is the fold's uniqueness. -/
 theorem thm63_unique (S : _root_.Rel B (F.F B))
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {R : _root_.Rel (F.F A) A}
     {X Y : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator S R X) (hY : Y = hyloStep F.toMonoRelator S R Y) :
@@ -219,7 +219,7 @@ theorem thm63_entire_closed (S : _root_.Rel B (F.F B)) {R : _root_.Rel (F.F A) A
   calc P
     _ ≤ 𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B) := le_inf hP (thm63_entire_step S hS hR hX P hPS)
 
-/-- **Theorem 6.3**, entire half (B&dM Theorem 6.3, p.149, companion (6.5.2b); freyd A6_5 `thm63_entire`): if `S ∋` is inductive and `S`,
+/-- **Theorem 6.3 (b)** and **Corollary 6.2 (a)** (B&dM p.149, companion (6.5.2b); freyd A6_5 `thm63_entire`): if `S ∋` is inductive and `S`,
     `R` are entire, every `X` with `S F(X) R ≤ X` is entire; induction on `Q = 𝟙 ⊓ X ⊤`, then the modular law turns
     `𝟙 ≤ X ⊤` into `𝟙 ≤ X X°`. -/
 theorem thm63_entire (S : _root_.Rel B (F.F B))
@@ -231,17 +231,6 @@ theorem thm63_entire (S : _root_.Rel B (F.F B))
     _ ≤ X ≫ ((⊤ : _root_.Rel A B) ⊓ X° ≫ 𝟙 B) := Allegory.modular' (C := RelObj) _ _ _
     _ ≤ X ≫ X° ≫ 𝟙 B := comp_mono le_rfl inf_le_right
     _ = X ≫ X° := by rel_step [] rfl
-
-/-- **Theorem 6.3** (B&dM p.149): if `S ∋` is inductive, `X = S F(X) R` has the one solution `μX. S F(X) R`
-    (Knaster–Tarski for existence, `thm63_unique`), entire when `S` and `R` are (`thm63_entire`). -/
-theorem thm63 (S : _root_.Rel B (F.F B))
-    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) (R : _root_.Rel (F.F A) A) :
-    (∀ Y, Y = hyloStep F.toMonoRelator S R Y ↔ Y = mu (hyloStep F.toMonoRelator S R)) ∧
-      (𝟙 B ≤ S ≫ S° → 𝟙 (F.F A) ≤ R ≫ R° →
-        𝟙 B ≤ mu (hyloStep F.toMonoRelator S R) ≫ (mu (hyloStep F.toMonoRelator S R))°) :=
-  ⟨fun _ => ⟨fun hY => thm63_unique M S hind hY (mu_fix (hyloStep_mono _ S R)).symm,
-      fun hY => hY ▸ (mu_fix (hyloStep_mono _ S R)).symm⟩,
-    fun hS hR => thm63_entire M S hind hS hR (mu_fix (hyloStep_mono _ S R)).le⟩
 
 /-- Corollary 6.2, simple half (B&dM Corollary 6.2, p.149; freyd A6_5 `cor62_simple`): when `X = g F(X) f`, `g` and
     `f` are simple and `Y° X ≤ 𝟙`, then `(g F(Y) f)° X ≤ 𝟙`; one law per step. -/
@@ -279,7 +268,7 @@ theorem cor62_prefixed {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A} (hg
     _ ≤ X ⊓ (𝟙 A / X)° := le_inf (cor62_prefixed_le hX _)
           (recip_mono (GaloisConnection.le_u (galois_rdiv X) (cor62_simple hX hgS hfS (inf_rdiv_recip_comp_le X))))
 
-/-- **Corollary 6.2**, simple half (B&dM p.149; freyd A6_5 `cor62`): if `g ∋` is inductive and `g`, `f` are simple, a
+/-- **Corollary 6.2 (b)** (B&dM p.149; freyd A6_5 `cor62`): if `g ∋` is inductive and `g`, `f` are simple, a
     solution of `X = g F(X) f` is simple: `thm63_le` against `Y = X ⊓ (𝟙 / X)°` (Ex 6.10, `cor62_prefixed`) gives
     `X ≤ (𝟙 / X)°`, so `X° X ≤ (𝟙 / X) X ≤ 𝟙`. -/
 theorem cor62_simple_sol {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
@@ -291,26 +280,11 @@ theorem cor62_simple_sol {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
     _ = (𝟙 A / X) ≫ X := by rel_step [] rfl
     _ ≤ 𝟙 A := GaloisConnection.l_u_le (galois_rdiv X) (𝟙 A)
 
-/-- **Corollary 6.2** (B&dM p.149): if `g ∋` is inductive and `g`, `f` are maps, a solution of `X = g F(X) f` is a map:
-    entire by `thm63_entire`, simple by `cor62_simple_sol`. -/
-theorem cor62 {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
-    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (g ≫ M.mem B))
-    (hgE : 𝟙 B ≤ g ≫ g°) (hgS : g° ≫ g ≤ 𝟙 (F.F B)) (hfE : 𝟙 (F.F A) ≤ f ≫ f°) (hfS : f° ≫ f ≤ 𝟙 A)
-    {X : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator g f X) : 𝟙 B ≤ X ≫ X° ∧ X° ≫ X ≤ 𝟙 A :=
-  ⟨thm63_entire M g hind hgE hfE hX.ge, cor62_simple_sol M hind hgS hfS hX⟩
-
 /-- The set model's bridge from Lean's well-foundedness to `Inductive`: with `Acc` at every point, `Z / R ≤ Z` gives
     `Z` at `a` from `Z` at every `x` with `R a x`, so `Z = ⊤` by induction on `Acc`. -/
 theorem inductive_of_acc {R : _root_.Rel B B} (wf : ∀ a, Acc (fun x a => R a x) a) :
     DivisionAllegory.Inductive (C := RelObj) (X := .of B) R := fun Z hZ w a _ =>
   Acc.rec (motive := fun a _ => Z w a) (fun a _ ih => hZ w a fun x hx => ih x hx) (wf a)
-
-/-- **`hyloUP`** (B&dM 2.10 for `c = α°`): Theorem 6.3 when `c ∋` has no infinite descent (`Acc` at every point),
-    through `inductive_of_acc`. -/
-theorem hyloUP (c : _root_.Rel A (F.F A)) (h : _root_.Rel (F.F B) B)
-    (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ M.mem A s x) a) (X : _root_.Rel A B) :
-    X = hyloStep F.toMonoRelator c h X ↔ X = mu (hyloStep F.toMonoRelator c h) :=
-  (thm63 M c (inductive_of_acc wf) h).1 X
 
 end Theorem63
 
@@ -493,9 +467,10 @@ def ofWf {M : Relator} {A : Type} (alpha : M.F A → A) (inj : graph alpha ≫ (
       _ = (graph alpha ≫ (graph alpha)°) ≫ M.map (mu (hyloStep M.toMonoRelator (graph alpha)° h)) ≫ h :=
           (Relation.comp_assoc ..).symm
       _ = M.map (mu (hyloStep M.toMonoRelator (graph alpha)° h)) ≫ h := by rw [inj, Relation.eq_comp]
-  fold_unique h X e := (hyloUP N (graph alpha)° h wf X).1 <|
-    calc X = ((graph alpha)° ≫ graph alpha) ≫ X := by rw [surj, Relation.eq_comp]
-      _ = (graph alpha)° ≫ M.map X ≫ h := by rw [Relation.comp_assoc, e]
+  fold_unique h X e := thm63_unique N (graph alpha)° (inductive_of_acc wf)
+    (calc X = ((graph alpha)° ≫ graph alpha) ≫ X := by rw [surj, Relation.eq_comp]
+      _ = (graph alpha)° ≫ M.map X ≫ h := by rw [Relation.comp_assoc, e])
+    (mu_fix (hyloStep_mono M.toMonoRelator (graph alpha)° h)).symm
 
 variable {M : MonoRelator} {A B : Type} (I : InitialAlgebra M A)
 
@@ -688,27 +663,43 @@ theorem alpha_comp_recip_le : graph I.alpha ≫ (graph I.alpha)° ≤ 𝟙 (R.F 
         rel_step [] (comp_mono (Rel.graph_simple I.alpha) (le_refl (I.fold (R.map (graph I.alpha)))))
     _ = 𝟙 (R.F A) := I.alpha_comp_fold_map
 
-/-- **B&dM p.148**, "the central result": `α° ∋` is inductive. Given `Z / (α° ∋) ≤ Z`, the largest `V` with `⊤ V ≤ Z`
-    (`V = ⊤ \ Z`) has `α° F(V) α ≤ V` by lax naturality of `∋`, so `𝟙 = ⦇α⦈ ≤ V`; only `lax` is used. -/
-theorem alpha_member_inductive (N : Membership R) :
-    DivisionAllegory.Inductive (C := RelObj) (X := .of A) ((graph I.alpha)° ≫ N.mem A) := fun {W} Z hZ =>
-  have hV : (⊤ : _root_.Rel W.carrier A) ≫ ((⊤ : _root_.Rel W.carrier A) \ Z) ≤ Z := (galois_ldiv _).l_u_le _
-  have hid : 𝟙 A ≤ (⊤ : _root_.Rel W.carrier A) \ Z :=
-    calc 𝟙 A = I.fold (graph I.alpha) := I.fold_alpha.symm
-      _ ≤ (⊤ : _root_.Rel W.carrier A) \ Z := mu_le <| (galois_ldiv _ _ _).1 <| le_trans ((galois_rdiv ((graph I.alpha)° ≫ N.mem A) _ Z).1 <|
-          calc ((⊤ : _root_.Rel W.carrier A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : _root_.Rel W.carrier A) \ Z)) ≫ (graph I.alpha)° ≫ N.mem A
-              = (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : _root_.Rel W.carrier A) \ Z) ≫ (graph I.alpha ≫ (graph I.alpha)°) ≫ N.mem A := by
-                simp only [hyloStep, Relation.comp_assoc]
-            _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : _root_.Rel W.carrier A) \ Z) ≫ 𝟙 (R.F A) ≫ N.mem A :=
-                comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (comp_mono I.alpha_comp_recip_le le_rfl)))
-            _ = (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : _root_.Rel W.carrier A) \ Z) ≫ N.mem A := by rw [Relation.eq_comp]
-            _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : _root_.Rel W.carrier A) \ Z) := comp_mono le_rfl (comp_mono le_rfl (N.lax _))
-            _ = ((⊤ : _root_.Rel W.carrier A) ≫ (graph I.alpha)° ≫ N.mem A) ≫ ((⊤ : _root_.Rel W.carrier A) \ Z) := by simp only [Relation.comp_assoc]
-            _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ ((⊤ : _root_.Rel W.carrier A) \ Z) := comp_mono le_top le_rfl
-            _ ≤ Z := hV) hZ
-  calc (⊤ : _root_.Rel W.carrier A) = ⊤ ≫ 𝟙 A := Relation.comp_eq.symm
-    _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ ((⊤ : _root_.Rel W.carrier A) \ Z) := comp_mono le_rfl hid
-    _ ≤ Z := hV
+/-- **B&dM p.148**, "the central result", its computation: with `V = ⊤ \ Z`, `(⊤ α° F(V) α) α° ∋ ≤ Z`: `α α° ≤ 𝟙`
+    (`alpha_comp_recip_le`), `∋` lax natural, `⊤ α° ∋ ≤ ⊤`, then the counit of `(⊤ ·) ⊣ (⊤ \ ·)`. -/
+theorem alpha_member_test (N : Membership R) {W : RelObj} (Z : W ⟶ RelObj.of A) :
+    ((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) ≫ (graph I.alpha)° ≫ N.mem A ≤ Z :=
+  calc ((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) ≫ (graph I.alpha)° ≫ N.mem A
+      = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ (graph I.alpha ≫ (graph I.alpha)°) ≫ N.mem A := by rel_step [hyloStep] rfl
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ 𝟙 (R.F A) ≫ N.mem A := by rel_step [] I.alpha_comp_recip_le
+    _ = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ N.mem A := by rel_step [] rfl
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_rfl (comp_mono le_rfl (N.lax _))
+    _ = ((⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by rel_step [] rfl
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_top le_rfl
+    _ ≤ Z := GaloisConnection.l_u_le (galois_ldiv _) Z
+
+/-- **B&dM p.148**, "the central result", the test of `α° ∋` read at `V = ⊤ \ Z`: `Z / (α° ∋) ≤ Z` gives
+    `⊤ α° F(V) α ≤ Z`: the unit of `(· α° ∋) ⊣ (· / α° ∋)`, `alpha_member_test`, then `hZ`. -/
+theorem alpha_member_le (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} (hZ : Z / ((graph I.alpha)° ≫ N.mem A) ≤ Z) :
+    (⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ Z :=
+  calc (⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ (((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) ≫ (graph I.alpha)° ≫ N.mem A) / ((graph I.alpha)° ≫ N.mem A) :=
+        GaloisConnection.le_u_l (galois_rdiv _) _
+    _ ≤ Z / ((graph I.alpha)° ≫ N.mem A) := GaloisConnection.monotone_u (galois_rdiv ((graph I.alpha)° ≫ N.mem A)) (I.alpha_member_test N Z)
+    _ ≤ Z := hZ
+
+/-- **B&dM p.148**, "the central result", its prefixed point: `Z / (α° ∋) ≤ Z` makes `V = ⊤ \ Z` a prefixed point of
+    `X ↦ α° F(X) α`: the unit of `(⊤ ·) ⊣ (⊤ \ ·)`, then `alpha_member_le` under `⊤ \ ·`. -/
+theorem alpha_member_prefixed (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} (hZ : Z / ((graph I.alpha)° ≫ N.mem A) ≤ Z) :
+    hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) :=
+  calc hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ (⊤ : W ⟶ RelObj.of A) \ ((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) := GaloisConnection.le_u_l (galois_ldiv _) _
+    _ ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) := GaloisConnection.monotone_u (galois_ldiv _) (I.alpha_member_le N hZ)
+
+/-- **B&dM p.148**, "the central result": `α° ∋` is inductive, `Inductive (α° ∋)` unfolded. Given `Z / (α° ∋) ≤ Z`,
+    `V = ⊤ \ Z` is a prefixed point of `X ↦ α° F(X) α` (`alpha_member_prefixed`), so `𝟙 = ⦇α⦈ ≤ V` and `⊤ ≤ ⊤ V ≤ Z`. -/
+theorem alpha_member_inductive (N : Membership R) {W : RelObj} (Z : W ⟶ RelObj.of A) (hZ : Z / ((graph I.alpha)° ≫ N.mem A) ≤ Z) :
+    ⊤ ≤ Z :=
+  calc (⊤ : W ⟶ RelObj.of A) = (⊤ : W ⟶ RelObj.of A) ≫ 𝟙 A := by rel_step [] rfl
+    _ = (⊤ : W ⟶ RelObj.of A) ≫ I.fold (graph I.alpha) := by rel_step [] I.fold_alpha
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by rel_step [] (mu_le (I.alpha_member_prefixed N hZ))
+    _ ≤ Z := GaloisConnection.l_u_le (galois_ldiv _) Z
 
 /-- **The fold of a simple algebra is simple** (B&dM Corollary 6.2's simple half at `g = α°`, p.149):
     `S° S ≤ 𝟙 ⟹ ⦇S⦈° ⦇S⦈ ≤ 𝟙`; `α° ∋` is inductive (`alpha_member_inductive`) and `α°` simple (`alpha_comp_recip_le`). -/

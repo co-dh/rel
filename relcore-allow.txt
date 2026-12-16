@@ -1,15 +1,8 @@
 Rel.Core.Allegory.Tabulates.swap|not proved by one calc
 Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
-Rel.Core.Allegory.le_recip_iff|not proved by one calc
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
-Rel.Core.DistributiveAllegory.junc_inj|not proved by one calc
-Rel.Core.DivisionAllegory.inductive_conjugate|not proved by one calc
-Rel.Core.DivisionAllegory.inductive_of_comp_le|not proved by one calc
-Rel.Core.DivisionAllegory.inductive_of_le|not proved by one calc
-Rel.Core.DivisionAllegory.le_powerRel_iff|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
-Rel.Core.InitialAlgebra.alpha_member_inductive|not proved by one calc
 Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; not proved by one calc
 Rel.Core.Membership.map_est_comp_est_le|not proved by one calc
 Rel.Core.PowerAllegory.corefl_comp_lam|not proved by one calc
@@ -103,12 +96,9 @@ Rel.Core.RelObj.map_cancel|not proved by one calc
 Rel.Core.RelObj.recip_def|not proved by one calc
 Rel.Core.Sorting.spec_merge_dup|not proved by one calc
 Rel.Core.Sorting.spec_thinL_dup|not proved by one calc
-Rel.Core.cor62|not proved by one calc
 Rel.Core.dup_cat_le_merge|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
-Rel.Core.hyloUP|its statement uses [Acc, Exists]; not proved by one calc
 Rel.Core.inductive_of_acc|its statement uses [Acc]; not proved by one calc
 Rel.Core.laxNat_whisker|its statement uses [CategoryTheory.Oplax.OplaxTrans, CategoryTheory.Pseudofunctor.toOplax, CategoryTheory.StrictlyUnitaryPseudofunctor.toPseudofunctor, CategoryTheory.StrictPseudofunctor.toStrictlyUnitaryPseudofunctor, Prefunctor.obj, CategoryTheory.PrelaxFunctorStruct.toPrefunctor, CategoryTheory.PrelaxFunctor.toPrelaxFunctorStruct, CategoryTheory.OplaxFunctor.toPrelaxFunctor, CategoryTheory.Bicategory.InducedBicategory.Hom.hom, CategoryTheory.Oplax.OplaxTrans.app]; not proved by one calc
 Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
 Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
 Rel.Core.tau_le_dup_cat_thinL|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
-Rel.Core.thm63|not proved by one calc
