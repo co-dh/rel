@@ -22,12 +22,12 @@ def z : Obj.one ⟶ N.L := {((), [4, 3, 2, 1])}
 def e : Obj.one ⟶ N.L := nil
 
 /-- p.154 join(x,a,y) = x ⧺ [a] ⧺ y -/
-def join : (N.L × N) × N.L ⟶ N.L := (snoc × 𝟙) ≫ cat
+def join {A : Obj} : (A.L × A) × A.L ⟶ A.L := (snoc × 𝟙) ≫ cat
 /-- p.155 check'(R): (x,a,y) with b R a for every b in x and a R b for every b in y -/
 def check' {A : Obj} (R : A ⟶ A) : (A.L × A) × A.L ⟶ (A.L × A) × A.L :=
   dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋))
 /-- p.155 split ⊆ check' join° perm -/
-def split : N.L ⟶ (N.L × N) × N.L := perm ≫ join° ≫ check' (leq (𝟙 : N ⟶ N))
+def split {A : Obj} (R : A ⟶ A) : A.L ⟶ (A.L × A) × A.L := perm ≫ join° ≫ check' R
 /-- B&dM p.155 **`check'_perm`** (companion (6.6.3e), p.43): `check'(R) F = F check'(R)` with `F = (perm×𝟙)×perm`, permuting the
     parts keeps the pivot between them, as `b inlist x ⟺ b inlist perm(x)`: each `dom` conjunct commutes with `F` by the
     domain law (`permCorFst`, `permCorSnd`), so their meet does, and `F° = F` turns `⊑` into `=`. -/
@@ -40,8 +40,38 @@ theorem checkPerm {A : Obj} (R : A ⟶ A) : check' R ≫ ((perm × 𝟙) × perm
           (Core.Rel.dom_comp_le_comp_dom_of (permCorSnd R)))
     _ = ((perm × 𝟙) × perm) ≫ check' R := by rel_step [check'] rfl
 
+/-- B&dM p.155 `base join = τ` (companion (6.6.3h), p.45): `[] ⧺ [a] ⧺ [] = [a]`, `base(a) = ([], a, [])` and `τ` the
+    one-element array `Λ 𝟙 elems`; `nil` is the unit of `cat` on both sides. -/
+theorem baseJoin {A : Obj} : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join = Λ 𝟙 ≫ elems :=
+  calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join = ⟨(⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ snoc, nil ≫ 𝟙⟩ ≫ cat := by
+        rel_step [join, pair, prod] (Core.Rel.rpair_rprodMap (pair (nil (A := A) (B := A)) 𝟙) (nil (A := A) (B := A)) snoc 𝟙)
+    _ = (⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ snoc := by rel_step [] (catNilR (pair (nil (A := A) (B := A)) 𝟙 ≫ snoc))
+    _ = ⟨nil ≫ 𝟙, 𝟙 ≫ Λ 𝟙 ≫ elems⟩ ≫ cat := by
+        rel_step [snoc, pair, prod] (Core.Rel.rpair_rprodMap (nil (A := A) (B := A)) 𝟙 𝟙 (Λ 𝟙 ≫ elems))
+    _ = Λ 𝟙 ≫ elems := by rel_step [] (catNilL (X := A) (Λ 𝟙 ≫ elems))
+
+/-- `base` lies in the domain of `join`: `[] ⧺ [a] ⧺ []` is defined. -/
+theorem baseJoinEntire {A : Obj} : dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join) = 𝟙 :=
+  calc dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join) = dom (Λ (𝟙 : A ⟶ A) ≫ elems) := by rel_step [] (baseJoin (A := A))
+    _ = 𝟙 := tauEntire
+
+/-- B&dM p.155 **`split_base`**, the first fusion condition (companion (6.6.3h), p.45): `base ⊑ τ perm join° check'(R)`
+    with `base(a) = ([], a, [])` and `τ = Λ 𝟙 elems`: `check'` holds on the empty parts (`baseCorFst`, `baseCorSnd`
+    through `leCompDom`), `join` is entire on `base`, `[] ⧺ [a] ⧺ [] = [a]` (`baseJoin`), and `𝟙 ⊑ perm`. -/
+theorem splitBase {A : Obj} (R : A ⟶ A) : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R :=
+  calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) :=
+        le_inf (leCompDom _ baseSimple (baseCorFst R°)) (leCompDom _ baseSimple (baseCorSnd R))
+    _ = (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ check' R := by
+        rel_step [check'] (simpleCompInf (baseSimple (A := A)) (dom (π₁ ≫ pair π₂ π₁ ≫ cor (R° / ∋)))
+          (dom (pair (π₁ ≫ π₂) π₂ ≫ cor (R / ∋))))
+    _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom join) ≫ check' R := by rel_step [] (leCompDom join (baseSimple (A := A)) (baseJoinEntire (A := A)))
+    _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join ≫ join°) ≫ check' R := by
+        rel_step [dom] (inf_le_right (a := 𝟙) (b := join (A := A) ≫ (join (A := A))°))
+    _ = (Λ 𝟙 ≫ elems) ≫ join° ≫ check' R := by rel_step [] (baseJoin (A := A))
+    _ ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R := by rel_step [] (idLePerm (A := A))
+
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
-def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split ≫ inr
+def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split (leq (𝟙 : N ⟶ N)) ≫ inr
 /-- p.155 X = (nil nil°) ∪ (join (X×id×X) split°): the hylomorphism of `c` and `[nil, join]`, each round on the
 arrays `D` (`μ`'s body is read whole, so it needs the set it runs on) -/
 def sort' (D : N.L ⟶ N.L) : N.L ⟶ N.L :=

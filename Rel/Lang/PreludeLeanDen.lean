@@ -69,6 +69,48 @@ variable {A : Obj}
     _ = dom (nil : X ⟶ A.L) := by rel_step [] (inf_eq_right.2 (nilRdivMem Q))
     _ = 𝟙 := nilEntire
 
+/-- `τ = Λ 𝟙 elems`, the one-element array, is entire: `Λ 𝟙` is (`lamIdEntire`) and `elems` is. -/
+@[rel law] theorem tauEntire : dom (Λ (𝟙 : A ⟶ A) ≫ elems) = 𝟙 :=
+  calc dom (Λ (𝟙 : A ⟶ A) ≫ elems) = dom (Λ (𝟙 : A ⟶ A)) :=
+        Core.Allegory.dom_comp_entire (C := Core.RelObj) (Λ 𝟙) elemsEntire
+    _ = 𝟙 := lamIdEntire
+
+/-- `base = ⟨⟨nil, 𝟙⟩, nil⟩`, `a ↦ ([], a, [])`, is simple: each component is. -/
+@[rel law] theorem baseSimple : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L)° ≫ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ 𝟙 :=
+  Core.Rel.rpair_simple (Core.Rel.rpair_simple nilSimple (le_of_eq (by rel_step [] (Relation.comp_eq (r := (𝟙 : A ⟶ A)°)))))
+    nilSimple
+
+/-- `base` meets the left conjunct of `check'` everywhere: `[]` has no member, so `(a, []) ∈ cor(Q / ∋)`. -/
+@[rel law] theorem baseCorFst (Q : A ⟶ A) : dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (Q / «∋»)) = 𝟙 :=
+  have hs : (⟨nil, 𝟙⟩ : A ⟶ A.L × A)° ≫ (⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≤ 𝟙 :=
+    Core.Rel.rpair_simple nilSimple (le_of_eq (by rel_step [] (Relation.comp_eq (r := (𝟙 : A ⟶ A)°))))
+  le_antisymm (domLeId _)
+    (calc 𝟙 = dom ((⟨𝟙, nil⟩ : A ⟶ A × A.L) ≫ cor (Q / «∋»)) := (pairNilCorEntire Q).symm
+      _ = dom (⟨dom (nil : A ⟶ A.L), nil⟩ ≫ cor (Q / «∋»)) := by rel_step [] (nilEntire (A := A) (X := A))
+      _ = dom (⟨dom (nil : A ⟶ A.L), dom (𝟙 : A ⟶ A) ≫ nil⟩ ≫ cor (Q / «∋»)) := by rel_step [] (domId (A := A))
+      _ = dom (⟨(⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ π₂, dom (𝟙 : A ⟶ A) ≫ nil⟩ ≫ cor (Q / «∋»)) := by
+          rel_step [] (pairOutr (nil : A ⟶ A.L) (𝟙 : A ⟶ A))
+      _ = dom (⟨(⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ π₂, (⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ π₁⟩ ≫ cor (Q / «∋»)) := by rel_step [] (pairOutl (nil : A ⟶ A.L) (𝟙 : A ⟶ A))
+      _ ≤ dom (((⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ ⟨π₂, π₁⟩) ≫ cor (Q / «∋»)) := by rel_step [] (mapCompPairGe (π₂ : A.L × A ⟶ A) π₁ hs)
+      _ = dom ((dom (nil : A ⟶ A.L) ≫ (⟨nil, 𝟙⟩ : A ⟶ A.L × A)) ≫ ⟨π₂, π₁⟩ ≫ cor (Q / «∋»)) := by rel_step [] (nilEntire (A := A) (X := A))
+      _ = dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (Q / «∋»)) := by rel_step [] (pairOutl (⟨nil, 𝟙⟩ : A ⟶ A.L × A) (nil : A ⟶ A.L)))
+
+/-- `base` meets the right conjunct of `check'` everywhere: `(a, []) ∈ cor(Q / ∋)`. -/
+@[rel law] theorem baseCorSnd (Q : A ⟶ A) : dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ ⟨π₁ ≫ π₂, π₂⟩ ≫ cor (Q / «∋»)) = 𝟙 :=
+  have hn : dom (⟨nil, 𝟙⟩ : A ⟶ A.L × A) = 𝟙 := by
+    rw [pair, Core.Rel.rpair_eq_pair]; exact Core.Allegory.pair_entire (C := Core.RelObj) Core.Rel.isProduct nilEntire domId
+  le_antisymm (domLeId _)
+    (calc 𝟙 = dom ((⟨𝟙, nil⟩ : A ⟶ A × A.L) ≫ cor (Q / «∋»)) := (pairNilCorEntire Q).symm
+      _ = dom (⟨dom (nil : A ⟶ A.L), nil⟩ ≫ cor (Q / «∋»)) := by rel_step [] (nilEntire (A := A) (X := A))
+      _ = dom (⟨(⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ π₂, nil⟩ ≫ cor (Q / «∋»)) := by rel_step [] (pairOutr (nil : A ⟶ A.L) (𝟙 : A ⟶ A))
+      _ = dom (⟨(dom (nil : A ⟶ A.L) ≫ (⟨nil, 𝟙⟩ : A ⟶ A.L × A)) ≫ π₂, nil⟩ ≫ cor (Q / «∋»)) := by rel_step [] (nilEntire (A := A) (X := A))
+      _ = dom (⟨((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ π₁) ≫ π₂, nil⟩ ≫ cor (Q / «∋»)) := by rel_step [] (pairOutl (⟨nil, 𝟙⟩ : A ⟶ A.L × A) (nil : A ⟶ A.L))
+      _ = dom (⟨((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ π₁) ≫ π₂, dom (⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ nil⟩ ≫ cor (Q / «∋»)) := by rel_step [] hn
+      _ = dom (⟨(⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ π₁ ≫ π₂, (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ π₂⟩ ≫ cor (Q / «∋»)) := by rel_step [] (pairOutr (⟨nil, 𝟙⟩ : A ⟶ A.L × A) (nil : A ⟶ A.L))
+      _ ≤ dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ ⟨π₁ ≫ π₂, π₂⟩ ≫ cor (Q / «∋»)) := by
+          rel_step [] (mapCompPairGe (π₁ ≫ π₂ : (A.L × A) × A.L ⟶ A) π₂ baseSimple))
+
+
 /-- `[] ⧺ ys = ys`: `nil` is a left unit of `cat` (`catRP_iff`). -/
 @[rel law] theorem catNilL {X : Obj} (R : X ⟶ A.L) : ⟨nil, R⟩ ≫ cat = R := by
   refine Core.Rel.ext fun x zs => ?_
