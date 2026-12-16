@@ -706,7 +706,7 @@ theorem recip_comp_inf_simple {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R : X �
     then `h`. -/
 theorem le_comp_recip_of_comp_le {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) {T : X ⟶ Y} {R : X ⟶ Z} (h : T ≫ f ≤ R) :
     T ≤ R ≫ f° :=
-  calc T = T ≫ 𝟙 Y := by rel_step [] (Category.comp_id T)
+  calc T = T ≫ 𝟙 Y := by rel_step [] rfl
     _ ≤ T ≫ f ≫ f° := by rel_step [] hE
     _ ≤ R ≫ f° := by rel_step [] h
 
@@ -715,7 +715,7 @@ theorem comp_le_of_le_comp_recip {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) {T : 
     T ≫ f ≤ R :=
   calc T ≫ f ≤ R ≫ f° ≫ f := by rel_step [] h
     _ ≤ R ≫ 𝟙 Z := by rel_step [] hS
-    _ = R := by rel_step [] (Category.comp_id R)
+    _ = R := by rel_step [] rfl
 
 /-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`), as Mathlib's `GaloisConnection` for `u_unique` and the
     `l_sup` `u_inf` cells: the halves `le_comp_recip_of_comp_le` (entire) and `comp_le_of_le_comp_recip` (simple). -/
@@ -726,7 +726,7 @@ theorem galois_comp_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ 
 /-- The unit half of `(f° ·) ⊣ (f ·)` (row `f° · ⊣ f ·`): `f` entire, `f° T ≤ R ⟹ T ≤ f R`: `T ≤ f f° T`, then `h`. -/
 theorem le_comp_of_recip_comp_le {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) {T : X ⟶ Z} {R : Y ⟶ Z} (h : f° ≫ T ≤ R) :
     T ≤ f ≫ R :=
-  calc T = 𝟙 X ≫ T := by rel_step [] (Category.id_comp T)
+  calc T = 𝟙 X ≫ T := by rel_step [] rfl
     _ ≤ (f ≫ f°) ≫ T := by rel_step [] hE
     _ ≤ f ≫ R := by rel_step [] h
 
@@ -735,7 +735,7 @@ theorem recip_comp_le_of_le_comp {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) {T : 
     f° ≫ T ≤ R :=
   calc f° ≫ T ≤ f° ≫ f ≫ R := by rel_step [] h
     _ ≤ 𝟙 Y ≫ R := by rel_step [] hS
-    _ = R := by rel_step [] (Category.id_comp R)
+    _ = R := by rel_step [] rfl
 
 /-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), as Mathlib's `GaloisConnection`: the halves
     `le_comp_of_recip_comp_le` (entire) and `recip_comp_le_of_le_comp` (simple). -/
@@ -1327,7 +1327,7 @@ theorem rdiv_rdiv_conjugate_le {W : X ⟶ X} {f : Y ⟶ X} (hS : f° ≫ f ≤ �
     _ ≤ (((Z / (W ≫ f°)) ≫ f°) ≫ f ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by
         rel_step [] (GaloisConnection.le_u_l (galois_rdiv (f ≫ W ≫ f°)) ((Z / (W ≫ f°)) ≫ f°))
     _ ≤ ((Z / (W ≫ f°)) ≫ 𝟙 X ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by rel_step [] hS
-    _ = ((Z / (W ≫ f°)) ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by rel_step [] (Category.id_comp (W ≫ f°))
+    _ = ((Z / (W ≫ f°)) ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by rel_step [] rfl
     _ ≤ Z / (f ≫ W ≫ f°) / f° := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv (W ≫ f°)) Z)
     _ ≤ Z / f° := by rel_step [] hZ
 
@@ -1335,9 +1335,10 @@ theorem rdiv_rdiv_conjugate_le {W : X ⟶ X} {f : Y ⟶ X} (hS : f° ≫ f ≤ �
     `Inductive (f W f°)` unfolded: `⊤ ≤ ⊤ f f° ≤ ⊤ f°`, and `⊤ ≤ Z / f°` as `Z / f°` passes the test for `W`. -/
 theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (hW : Inductive W)
     {V : C} (Z : V ⟶ Y) (hZ : Z / (f ≫ W ≫ f°) ≤ Z) : ⊤ ≤ Z :=
-  calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := by rel_step [] (Category.comp_id (⊤ : V ⟶ Y))
+  calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := by rel_step [] rfl
     _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := by rel_step [] hE
-    _ ≤ (⊤ : V ⟶ X) ≫ f° := by rel_step [] (le_top (a := (⊤ : V ⟶ Y) ≫ f))
+    _ = ((⊤ : V ⟶ Y) ≫ f) ≫ f° := by rel_step [] rfl
+    _ ≤ (⊤ : V ⟶ X) ≫ f° := comp_mono le_top le_rfl
     _ ≤ (Z / f°) ≫ f° := by rel_step [] (hW (Z / f°) (rdiv_rdiv_conjugate_le hS hZ))
     _ ≤ Z := GaloisConnection.l_u_le (galois_rdiv f°) Z
 
