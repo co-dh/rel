@@ -602,6 +602,31 @@ theorem nonEmptyRow : (dom («at» 0) : A.L ⟶ A.L) = fun xs ys => ys = xs ∧ 
   · rintro ⟨rfl, hl⟩
     exact ⟨rfl, ys[0], List.getElem?_eq_getElem hl, List.getElem?_eq_getElem hl⟩
 
+/-- `cons at(0) = π₁`: the head of `x :: xs` is `x`. -/
+@[rel law] theorem consAt : (cons : A × A.L ⟶ A.L) ≫ «at» 0 = π₁ := by
+  funext p a
+  apply propext
+  simp [Relation.Comp, cons, «at», π₁, Core.Rel.graph, eq_comm]
+
+/-- `τ elems at(0) = 𝟙`: the head of `[a]` is `a`. -/
+@[rel law] theorem wrapAt : (Λ (𝟙 : A ⟶ A) ≫ elems) ≫ «at» 0 = 𝟙 := by
+  rw [tauRow]
+  funext a b
+  apply propext
+  simp [Relation.Comp, «at», Core.Rel.graph]
+
+/-- `at(i)` is simple: a list has at most one member at `i`. -/
+@[rel law] theorem atSimple (i : Nat) : («at» i : A.L ⟶ A)° ≫ «at» i ≤ 𝟙 := by
+  rintro a b ⟨l, h1, h2⟩
+  exact Option.some.inj (h1.symm.trans h2)
+
+/-- `cons° cons = nonEmpty`: the lists `cons` reaches are the non-empty ones. -/
+@[rel law] theorem consRecipCons : (cons° ≫ cons : A.L ⟶ A.L) = dom («at» 0) := by
+  rw [nonEmptyRow]
+  funext xs ys
+  apply propext
+  rcases xs with _ | ⟨x, xs⟩ <;> simp [Relation.Comp, cons, flip, Core.Rel.graph, eq_comm]
+
 /-- `nonEmpty fold1(w, S) = fold1(w, S)`: `fold1` has no image on `[]`. -/
 @[rel law] theorem fold1NonEmpty (w : A ⟶ B) (S : A × B ⟶ B) :
     dom («at» 0) ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ := by
@@ -956,6 +981,17 @@ theorem foldR_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (xs : List A.El) (b : B
 /-- The `cons` half of `foldRCancel` (AOP §3.2 cancellation): `cons ⦇e, f⦈ʳ = (𝟙 × ⦇e, f⦈ʳ) f`. -/
 @[rel law] theorem foldRCons (e : Obj.one ⟶ B) (f : A × B ⟶ B) : cons ≫ ⦇e, f⦈ʳ = (𝟙 × ⦇e, f⦈ʳ) ≫ f :=
   ((foldrUP e f _).1 rfl).2
+
+/-- The `nil` half of `foldRCancel` (AOP §3.2 cancellation): `nil ⦇e, f⦈ʳ = e`. -/
+@[rel law] theorem foldRNil (e : Obj.one ⟶ B) (f : A × B ⟶ B) : (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ≫ ⦇e, f⦈ʳ = e :=
+  ((foldrUP e f _).1 rfl).1
+
+/-- Reflection (AOP §3.2): the fold of the list constructors is `𝟙`, by the universal property at `h = 𝟙`. -/
+@[rel law] theorem foldRId : ⦇Λ (⊥ : Obj.one ⟶ A) ≫ elems, cons⦈ʳ = (𝟙 : A.L ⟶ A.L) :=
+  ((foldrUP _ _ 𝟙).2 ⟨Relation.comp_eq,
+    calc (cons : A × A.L ⟶ A.L) ≫ 𝟙 = cons := by rel_step [] (Relation.comp_eq (r := (cons : A × A.L ⟶ A.L)))
+      _ = 𝟙 ≫ cons := by rel_step [] (Relation.eq_comp (r := (cons : A × A.L ⟶ A.L))).symm
+      _ = (𝟙 × 𝟙) ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_id A.El A.L.El).symm⟩).symm
 
 /-- Freyd.Alg.pair_relCata_eq_relCata_pair (banana split): two folds of one list are one fold into pairs. -/
 @[rel law] theorem foldRPair {C' : Obj} (e : Obj.one ⟶ B) (f : A × B ⟶ B) (e2 : Obj.one ⟶ C') (f2 : A × C' ⟶ C') :
