@@ -128,6 +128,34 @@ variable {A : Obj}
   rw [(catRP_iff p.1 p.2 zs).1 hc, (lamBotElems_iff x p.2).1 hp.2, List.append_nil]
   exact hp.1
 
+/-- `(a :: s) ⧺ t = a :: (s ⧺ t)`: `cat` is the right fold of `cons` (`catRP_iff`). -/
+@[rel law] theorem consCat {X : Obj} (R : X ⟶ A) (S T : X ⟶ A.L) : ⟨⟨R, S⟩ ≫ cons, T⟩ ≫ cat = ⟨R, ⟨S, T⟩ ≫ cat⟩ ≫ cons := by
+  refine Core.Rel.ext fun x zs => ?_
+  simp only [cat, pair, cons, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph]
+  constructor
+  · rintro ⟨⟨l, t⟩, ⟨⟨⟨a, s⟩, ⟨ha, hs⟩, hl⟩, ht⟩, hc⟩
+    replace hc := (catRP_iff _ _ _).1 hc
+    refine ⟨(a, s ++ t), ⟨ha, (s, t), ⟨hs, ht⟩, (catRP_iff _ _ _).2 rfl⟩, ?_⟩
+    simp_all
+  · rintro ⟨⟨a, l⟩, ⟨ha, ⟨s, t⟩, ⟨hs, ht⟩, hl⟩, hz⟩
+    replace hl := (catRP_iff _ _ _).1 hl
+    refine ⟨(a :: s, t), ⟨⟨(a, s), ⟨ha, hs⟩, rfl⟩, ht⟩, (catRP_iff _ _ _).2 ?_⟩
+    simp_all
+
+/-- `r ⧺ (a :: t)` is a permutation of `a :: (r ⧺ t)` (`List.perm_middle`): B&dM p.155, split-step's second case puts
+    `a` in front of `y`. -/
+@[rel law] theorem catConsPerm {X : Obj} (R : X ⟶ A.L) (S : X ⟶ A) (T : X ⟶ A.L) :
+    ⟨R, ⟨S, T⟩ ≫ cons⟩ ≫ cat ≤ ⟨S, ⟨R, T⟩ ≫ cat⟩ ≫ cons ≫ perm := by
+  rw [permBag, show (bagify : A.L ⟶ A.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm]
+  intro x zs h
+  simp only [cat, pair, cons, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph] at h ⊢
+  obtain ⟨⟨r, l⟩, ⟨hr, ⟨a, t⟩, ⟨ha, ht⟩, hl⟩, hc⟩ := h
+  replace hc := (catRP_iff _ _ _).1 hc
+  refine ⟨(a, r ++ t), ⟨ha, (r, t), ⟨hr, ht⟩, (catRP_iff _ _ _).2 rfl⟩, a :: (r ++ t), rfl, ?_⟩
+  simp only at hl hc
+  rw [hc, hl]
+  exact List.perm_middle.symm
+
 /-- `perm ∋ = ∋`: a permutation has the members of the array (B&dM p.155 `b inlist x ⟺ b inlist perm(x)`, companion
     (6.6.3e) p.43). `⊒` is `𝟙 ⊑ perm`; `⊑` by fold induction: `perm ⊑ ∋ / ∋` (`galois_rdiv`) as `∋ / ∋` is a prefixed
     point of `perm`'s body (`foldLe`): `nil ∋ = ⊥`, and `add` keeps the members (`catMem`, `snocMem`, `cat` simple). -/
@@ -205,6 +233,13 @@ variable {A : Obj}
   calc (perm : A.L ⟶ A.L)° = (bagify ≫ bagify°)° := congrArg flip permBag
     _ = bagify ≫ bagify° := Relation.flip_comp
     _ = perm := permBag.symm
+
+/-- `perm perm = perm`: a permutation of a permutation is one; `perm = bagify bagify°` and `bagify° bagify = 𝟙`
+    (B&dM p.155, split-step's second case). -/
+@[rel law] theorem permTrans : (perm : A.L ⟶ A.L) ≫ perm = perm :=
+  calc (perm : A.L ⟶ A.L) ≫ perm = bagify ≫ (bagify° ≫ bagify) ≫ bagify° := by rel_step [] (permBag (A := A))
+    _ = bagify ≫ bagify° := by rel_step [] (bagifyRecipComp (A := A))
+    _ = perm := by rel_step [] (permBag (A := A))
 
 /-- `cor C (𝟙 × T) ⊑ (𝟙 × T) cor C` when `C T ⊑ C`: moving `T` over the second component keeps the pairs of `C`
     (companion (6.6.3e) p.43, B&dM p.155 `check'_perm`, one `cor` at a time); the domain law, `(𝟙 × T)°` into the meet,
