@@ -195,7 +195,7 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
   `Expand.relRegistry`，linter 按这条记录放行，不按类型 `Program`，因为手写的 `def : Program` 没有经过 `rel_program` 的检查。
 - 定理的证明只许 AOP 的 calc，由 linter 读证明的语法树检查：
   - 证明是一个 `calc`，每步 `_ = e := h` 或 `_ ≤ e := h`。
-  - `h` 是 Rel 定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是 Rel 定义（AOP 的 {definition of d}），`h'` 同 `h` 或 `rfl`。
+  - `h` 是 Rel 定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是 Rel 定义（AOP 的 {definition of d}）或 Rel 定理，一步可用多条（owner 12-16），`h'` 同 `h` 或 `rfl`。
   - 只有一步、只重述一条定理或一个定义的 calc 报错：它没有内容，直接引用那条定理或定义。
   - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
   - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。
