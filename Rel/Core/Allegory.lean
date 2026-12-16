@@ -747,6 +747,11 @@ def assocr (l₁ : L₁ ⟶ A₁) (l₂ : L₁ ⟶ A₂) (u : L ⟶ L₁) (v : L
 def assocl (l₁ : L₁ ⟶ A₁) (l₂ : L₁ ⟶ A₂) (u : L ⟶ L₁) (v : L ⟶ A₃) (r₁ : R₁ ⟶ A₂) (r₂ : R₁ ⟶ A₃) (s : R ⟶ A₁)
     (t : R ⟶ R₁) : R ⟶ L := pair u v (pair l₁ l₂ s (t ≫ r₁)) (t ≫ r₂)
 
+/-- `assocr` at the swapped tabulations is `assocl`: the same two pairs, each meet taken in the other order. -/
+theorem assocr_swap : assocr r₂ r₁ t s l₂ l₁ v u = assocl l₁ l₂ u v r₁ r₂ s t :=
+  calc assocr r₂ r₁ t s l₂ l₁ v u = pair u v (pair l₂ l₁ (t ≫ r₁) s) (t ≫ r₂) := inf_comm _ _
+    _ = assocl l₁ l₂ u v r₁ r₂ s t := congrArg (pair u v · (t ≫ r₂)) (inf_comm _ _)
+
 /-- `assocr assocl = 𝟙`: `assocr` is simple, so it distributes over `assocl`'s pairs (`simple_comp_pair`); `pair_outl`,
     `pair_outr` at entire legs read `⟨u l₁, u l₂⟩` and `v`; then `u` out of the inner pair and `pair_self` twice. -/
 theorem assocr_assocl (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤) (hR₁ : Tabulates r₁ r₂ ⊤)
@@ -780,8 +785,7 @@ theorem assocr_assocl (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤)
 theorem assocl_assocr (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤) (hR₁ : Tabulates r₁ r₂ ⊤)
     (hR : Tabulates s t ⊤) : assocl l₁ l₂ u v r₁ r₂ s t ≫ assocr l₁ l₂ u v r₁ r₂ s t = 𝟙 R :=
   calc assocl l₁ l₂ u v r₁ r₂ s t ≫ assocr l₁ l₂ u v r₁ r₂ s t
-      = assocr r₂ r₁ t s l₂ l₁ v u ≫ assocl r₂ r₁ t s l₂ l₁ v u := by
-        simp only [assocl, assocr, pair]; ac_rfl
+      = assocr r₂ r₁ t s l₂ l₁ v u ≫ assocl r₂ r₁ t s l₂ l₁ v u := congrArg₂ (· ≫ ·) assocr_swap.symm assocr_swap
     _ = 𝟙 R := assocr_assocl (by simpa only [recip_top] using hR₁.swap) (by simpa only [recip_top] using hR.swap)
         (by simpa only [recip_top] using hL₁.swap) (by simpa only [recip_top] using hL.swap)
 /-- `assocr` is lax natural for `×`: `((F × G) × H) assocr ≤ assocr (F × (G × H))`. `comp_pair_le` twice, `prod_outl_le`
@@ -839,11 +843,8 @@ theorem assocr_nat {K K₁ K₂ K₃ : C} {k₁ : K ⟶ B₁} {k₂ : K ⟶ R₁
           comp_mono le_rfl (comp_mono (assocr_nat_le (sw hL₁) (sw hL) (sw hR₁') (sw hR') (sw hL₁') (sw hL') hK₂ hK₃
             H G F) le_rfl)
       _ = pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' := by
-              have e : assocr r₂ r₁ t s l₂ l₁ v u = assocl l₁ l₂ u v r₁ r₂ s t := by
-                simp only [assocl, assocr, pair]; ac_rfl
-              have e' : assocl r₂' r₁' t' s' l₂' l₁' v' u' = assocr l₁' l₂' u' v' r₁' r₂' s' t' := by
-                simp only [assocl, assocr, pair]; ac_rfl
-              rw [e, e', ← Category.assoc, ← Category.assoc, assocr_assocl hL₁ hL hR₁ hR, Category.id_comp]
+              rw [show assocr r₂ r₁ t s l₂ l₁ v u = _ from assocr_swap,
+                show assocl r₂' r₁' t' s' l₂' l₁' v' u' = _ from assocr_swap.symm, ← Category.assoc, ← Category.assoc, assocr_assocl hL₁ hL hR₁ hR, Category.id_comp]
               simp only [pair]; ac_rfl)
 
 end Assoc
@@ -1788,6 +1789,26 @@ theorem rpair_eq_pair (R : Rel γ α) (S : Rel γ β) :
 /-- `X ⟨R,S⟩ ⊑ ⟨X R, X S⟩` (B&dM p.93, first step of (8.3.2c)): `comp_pair_le` at `isProduct`. -/
 theorem comp_rpair_le (X : Rel δ γ) (R : Rel γ α) (S : Rel γ β) : X ≫ rpair R S ≤ rpair (X ≫ R) (X ≫ S) := by
   rw [rpair_eq_pair, rpair_eq_pair]; exact Allegory.comp_pair_le (C := RelObj) X R S
+
+/-- A simple `X` distributes over `⟨R,S⟩`: `simple_comp_pair` at `isProduct`. -/
+theorem simple_comp_rpair {X : Rel δ γ} (hX : X° ≫ X ≤ 𝟙 γ) (R : Rel γ α) (S : Rel γ β) :
+    X ≫ rpair R S = rpair (X ≫ R) (X ≫ S) := by
+  rw [rpair_eq_pair, rpair_eq_pair]; exact Allegory.simple_comp_pair (C := RelObj) hX R S
+
+/-- `⟨R,S⟩` of simple `R`, `S` is simple: `pair_simple` at `isProduct`. -/
+theorem rpair_simple {R : Rel γ α} {S : Rel γ β} (hR : R° ≫ R ≤ 𝟙 α) (hS : S° ≫ S ≤ 𝟙 β) :
+    (rpair R S)° ≫ rpair R S ≤ 𝟙 (α × β) := by
+  rw [rpair_eq_pair]; exact Allegory.pair_simple (C := RelObj) isProduct hR hS
+
+/-- `⟨R,S⟩ π₁ = R` for an entire `S`: `pair_outl` at `isProduct`, where `dom S = 𝟙`. -/
+theorem rpair_fst {R : Rel γ α} {S : Rel γ β} (hS : 𝟙 γ ≤ S ≫ S°) : rpair R S ≫ graph Prod.fst = R := by
+  rw [rpair_eq_pair]
+  exact (Allegory.pair_outl (C := RelObj) isProduct R S).trans ((congrArg (Relation.Comp · R) (inf_of_le_left hS)).trans Relation.eq_comp)
+
+/-- `⟨R,S⟩ π₂ = S` for an entire `R`: `pair_outr` at `isProduct`, where `dom R = 𝟙`. -/
+theorem rpair_snd {R : Rel γ α} {S : Rel γ β} (hR : 𝟙 γ ≤ R ≫ R°) : rpair R S ≫ graph Prod.snd = S := by
+  rw [rpair_eq_pair]
+  exact (Allegory.pair_outr (C := RelObj) isProduct R S).trans ((congrArg (Relation.Comp · S) (inf_of_le_left hR)).trans Relation.eq_comp)
 
 /-- `Λ(R ∪ S) = ⟨ΛR, ΛS⟩ cup` (B&dM p.93, (8.3.2c)): `PowerAllegory.lam_sup` at `isProduct`, through the bridge
     `graph(∪) = Λ(π₁ ∋ ⊔ π₂ ∋)`. -/

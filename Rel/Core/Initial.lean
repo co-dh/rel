@@ -395,6 +395,35 @@ theorem fold_fusion {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F
       _ = R.map (I.fold h) ≫ R.map T ≫ h' := by rw [Relation.comp_assoc, hT]
       _ = R.map (I.fold h ≫ T) ≫ h' := by rw [← Relation.comp_assoc, R.map_comp]
 
+/-- **Mutual recursion** (B&amp;dM Exercise 3.8, p.58; used at p.247, `detab` tupled with `col`, pp.251–252 `⟨tbc,col⟩`): simple `f`, `g` whose
+    steps read the pair, `α f = F⟨f,g⟩ h` and `α g = F⟨f,g⟩ k`, pair to one fold `⟨f,g⟩ = ⦇⟨h,k⟩⦈`. The universal
+    property at `⟨f,g⟩`: `α` is simple, so it enters the pair; the two equations; `F⟨f,g⟩` is simple, so it leaves. -/
+theorem fold_mutual {C : Type} (h : _root_.Rel (R.F (B × C)) B) (k : _root_.Rel (R.F (B × C)) C)
+    {f : _root_.Rel A B} {g : _root_.Rel A C} (hfs : f° ≫ f ≤ 𝟙 B) (hgs : g° ≫ g ≤ 𝟙 C)
+    (hf : graph I.alpha ≫ f = R.map (rpair f g) ≫ h) (hg : graph I.alpha ≫ g = R.map (rpair f g) ≫ k) :
+    rpair f g = I.fold (rpair h k) :=
+  (I.fold_up _ _).1 <|
+    calc graph I.alpha ≫ rpair f g = rpair (graph I.alpha ≫ f) (graph I.alpha ≫ g) :=
+          simple_comp_rpair (Rel.graph_map _).2 f g
+      _ = rpair (R.map (rpair f g) ≫ h) (R.map (rpair f g) ≫ k) := by rw [hf, hg]
+      _ = R.map (rpair f g) ≫ rpair h k := (simple_comp_rpair (R.map_simple (rpair_simple hfs hgs)) h k).symm
+
+/-- **Banana split** (tupling, B&amp;dM Exercise 3.6, p.57; the `⦇⟨nil,z⟩,step⦈` form of `detab`): two folds that are maps pair
+    to one, `⟨⦇h⦈,⦇k⦈⟩ = ⦇⟨F(π₁) h, F(π₂) k⟩⦈`; `fold_mutual` with cancellation and `⟨f,g⟩ π₁ = f` (`g` entire). -/
+theorem fold_split {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C)
+    (hs : (I.fold h)° ≫ I.fold h ≤ 𝟙 B) (ks : (I.fold k)° ≫ I.fold k ≤ 𝟙 C)
+    (he : 𝟙 A ≤ I.fold h ≫ (I.fold h)°) (ke : 𝟙 A ≤ I.fold k ≫ (I.fold k)°) :
+    rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map (graph Prod.fst) ≫ h) (R.map (graph Prod.snd) ≫ k)) :=
+  I.fold_mutual _ _ hs ks
+    (calc graph I.alpha ≫ I.fold h = R.map (I.fold h) ≫ h := I.fold_cancel h
+      _ = R.map (rpair (I.fold h) (I.fold k) ≫ graph Prod.fst) ≫ h := by rw [rpair_fst ke]
+      _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map (graph Prod.fst) ≫ h := by
+        rw [← R.map_comp, Relation.comp_assoc])
+    (calc graph I.alpha ≫ I.fold k = R.map (I.fold k) ≫ k := I.fold_cancel k
+      _ = R.map (rpair (I.fold h) (I.fold k) ≫ graph Prod.snd) ≫ k := by rw [rpair_snd he]
+      _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map (graph Prod.snd) ≫ k := by
+        rw [← R.map_comp, Relation.comp_assoc])
+
 /-- **Type functor fusion (2.14)** (B&dM p.51, companion (2.7c) p.13): `T(f) ⦇h⦈ = ⦇F(f,𝟙) h⦈` with `T(f) = ⦇F(f,𝟙) α'⦈`;
     `n X = F(f,𝟙)` at the recursive position `X` is natural there (`F(S,𝟙) n = n G(S,𝟙)`, the bifunctor's interchange),
     so fusion's side condition is cancellation at `J`, then that naturality. -/
