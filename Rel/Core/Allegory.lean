@@ -71,9 +71,18 @@ attribute [gcongr] comp_mono recip_mono
   calc (𝟙 X)° = ((𝟙 X)° ≫ 𝟙 X)° := by rel_step [] (recip_comp (𝟙 X)° (𝟙 X))
     _ = 𝟙 X := by rel_step [] rfl
 
-/-- `R ≤ S°` iff `R° ≤ S`: `°` is its own adjoint. -/
-theorem le_recip_iff {R : X ⟶ Y} {S : Y ⟶ X} : R ≤ S° ↔ R° ≤ S :=
-  ⟨fun h => recip_recip S ▸ recip_mono h, fun h => recip_recip R ▸ recip_mono h⟩
+/-- `R ≤ S° ⟹ R° ≤ S` (Freyd §2.1, `°` monotone and an involution): `°` applied to `h`, then `S°° = S`. -/
+theorem recip_le_of_le_recip {R : X ⟶ Y} {S : Y ⟶ X} (h : R ≤ S°) : R° ≤ S :=
+  calc R° ≤ S°° := by rel_step [] h
+    _ = S := by rel_step [] (recip_recip S)
+
+/-- `R° ≤ S ⟹ R ≤ S°` (Freyd §2.1): `R = R°°`, then `°` applied to `h`. -/
+theorem le_recip_of_recip_le {R : X ⟶ Y} {S : Y ⟶ X} (h : R° ≤ S) : R ≤ S° :=
+  calc R = R°° := by rel_step [] (recip_recip R)
+    _ ≤ S° := by rel_step [] h
+
+/-- `R ≤ S°` iff `R° ≤ S`: `°` is its own adjoint; the halves are `recip_le_of_le_recip`, `le_recip_of_recip_le`. -/
+theorem le_recip_iff {R : X ⟶ Y} {S : Y ⟶ X} : R ≤ S° ↔ R° ≤ S := ⟨recip_le_of_le_recip, le_recip_of_recip_le⟩
 
 /-- `R° ⊓ S° ≤ (R ⊓ S)°`: `R° ⊓ S° = (R° ⊓ S°)°°`, and `(R° ⊓ S°)° ≤ R°° ⊓ S°°` as `°` is monotone. -/
 theorem recip_inf_ge (R S : X ⟶ Y) : R° ⊓ S° ≤ (R ⊓ S)° :=
@@ -515,11 +524,24 @@ theorem sumMap_inf_junc_recip {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (h : IsCoproduct
     _ = junc i j ((R ⊓ P ≫ U°) ≫ i') ((T ⊓ Q ≫ V°) ≫ j') := by
           rel_step [] (comp_inl_inf (IsCoproduct.swap h') T (Q ≫ V°) (Q ≫ U°))
 
-/-- **B&dM 5.9**, the universal property: `[R, T] = [R', T'] ↔ R = R' ∧ T = T'`, `i`, `j` read the arms back. -/
+/-- **B&dM 5.9**, the universal property read back by `i`: `[R, T] = [R', T'] ⟹ R = R'`, `inl_junc` on both sides. -/
+theorem junc_inj_left (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (e : junc i j R T = junc i j R' T') :
+    R = R' :=
+  calc R = i ≫ junc i j R T := by rel_step [] (inl_junc h R T)
+    _ = i ≫ junc i j R' T' := by rel_step [] e
+    _ = R' := by rel_step [] (inl_junc h R' T')
+
+/-- **B&dM 5.9** read back by `j`: `[R, T] = [R', T'] ⟹ T = T'`, `inr_junc` on both sides. -/
+theorem junc_inj_right (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (e : junc i j R T = junc i j R' T') :
+    T = T' :=
+  calc T = j ≫ junc i j R T := by rel_step [] (inr_junc h R T)
+    _ = j ≫ junc i j R' T' := by rel_step [] e
+    _ = T' := by rel_step [] (inr_junc h R' T')
+
+/-- **B&dM 5.9**, the universal property: `[R, T] = [R', T'] ↔ R = R' ∧ T = T'`, the halves `junc_inj_left`, `_right`. -/
 theorem junc_inj (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} :
     junc i j R T = junc i j R' T' ↔ R = R' ∧ T = T' :=
-  ⟨fun e => ⟨(inl_junc h R T).symm.trans ((congrArg (i ≫ ·) e).trans (inl_junc h R' T')),
-    (inr_junc h R T).symm.trans ((congrArg (j ≫ ·) e).trans (inr_junc h R' T'))⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
+  ⟨fun e => ⟨junc_inj_left h e, junc_inj_right h e⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
 
 end DistributiveAllegory
 
@@ -1298,14 +1320,23 @@ theorem recip_comp_powerRel_le (R : X ⟶ Y) : m° ≫ powerRel m n R ≤ R ≫ 
   calc m° ≫ powerRel m n R ≤ (n ≫ R°)° := recip_comp_le_recip (inf_le_right (a := m ≫ R / n) (b := (n ≫ R° / m)°))
     _ = R ≫ n° := by rel_step [] (recip_comp n R°)
 
-/-- `W ≤ P(R) ⟺ W n ≤ m R ∧ m° W ≤ R n°` (freyd `le_powerRel_iff`): the two divisions read back. -/
+/-- `W n ≤ m R ∧ m° W ≤ R n° ⟹ W ≤ P(R)` (B&dM §5.4; freyd `le_powerRel_iff`, right to left): the units of
+    `(· n) ⊣ (· / n)` and `(· m) ⊣ (· / m)` on the two halves, then `h1`, `h2` under the divisions. -/
+theorem le_powerRel {R : X ⟶ Y} {W : A ⟶ B} (h1 : W ≫ n ≤ m ≫ R) (h2 : m° ≫ W ≤ R ≫ n°) : W ≤ powerRel m n R :=
+  calc W = W ⊓ W°° := by rel_step [] (inf_idem W)
+    _ ≤ (W ≫ n) / n ⊓ ((W° ≫ m) / m)° := by
+        rel_step [] (inf_le_inf (GaloisConnection.le_u_l (galois_rdiv n) W)
+          (recip_mono (GaloisConnection.le_u_l (galois_rdiv m) W°)))
+    _ ≤ (m ≫ R) / n ⊓ ((W° ≫ m) / m)° := by rel_step [] h1
+    _ = (m ≫ R) / n ⊓ ((m° ≫ W)° / m)° := by rel_step [] rfl
+    _ ≤ (m ≫ R) / n ⊓ ((R ≫ n°)° / m)° := by rel_step [] h2
+    _ = powerRel m n R := by rel_step [powerRel] rfl
+
+/-- `W ≤ P(R) ⟺ W n ≤ m R ∧ m° W ≤ R n°` (freyd `le_powerRel_iff`): the two divisions read back; `.2` is `le_powerRel`. -/
 theorem le_powerRel_iff {R : X ⟶ Y} {W : A ⟶ B} : W ≤ powerRel m n R ↔ W ≫ n ≤ m ≫ R ∧ m° ≫ W ≤ R ≫ n° :=
   ⟨fun h => ⟨(comp_mono h le_rfl).trans (powerRel_comp_le_comp R),
     (comp_mono le_rfl h).trans (recip_comp_powerRel_le R)⟩,
-   fun ⟨h1, h2⟩ => le_inf ((galois_rdiv n).le_u h1) (le_recip_iff.2 ((galois_rdiv m).le_u
-     (calc W° ≫ m = (m° ≫ W)° := by rw [recip_comp, recip_recip]
-       _ ≤ (R ≫ n°)° := recip_mono h2
-       _ = n ≫ R° := by rw [recip_comp, recip_recip])))⟩
+   fun ⟨h1, h2⟩ => le_powerRel h1 h2⟩
 
 /-- **B&dM §5.4**: `P(R°) = P(R)°`, the converse swaps the two divisions. -/
 theorem powerRel_recip (R : X ⟶ Y) : powerRel n m R° = (powerRel m n R)° :=
