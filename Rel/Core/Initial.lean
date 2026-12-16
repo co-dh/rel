@@ -343,6 +343,13 @@ theorem Rel.graph_comp {α β γ : Type} (f : α → β) (g : β → γ) : graph
   funext fun _ => funext fun _ => propext ⟨fun ⟨_, h1, h2⟩ => h2.trans (congrArg g h1), fun h => ⟨_, rfl, h⟩⟩
 
 set_option linter.dupNamespace false in
+/-- `graph` preserves the pair: `⟨graph f, graph g⟩ = graph (a ↦ (f a, g a))`, the pair of two maps is a map. -/
+theorem Rel.rpair_graph {α β γ : Type} (f : α → β) (g : α → γ) :
+    rpair (graph f) (graph g) = graph fun a => (f a, g a) :=
+  funext fun _ => funext fun _ => propext
+    ⟨fun ⟨h1, h2⟩ => Prod.ext h1 h2, fun h => ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩⟩
+
+set_option linter.dupNamespace false in
 /-- `f° f = 𝟙` for a surjective `f` (the set model's reading of `f` split epi). -/
 theorem Rel.recip_comp_graph_of_surjective {α β : Type} {f : α → β} (hf : Function.Surjective f) :
     (graph f)° ≫ graph f = 𝟙 β :=
@@ -872,6 +879,19 @@ def Sorting.spec : Sorting where
     rintro ⟨s₁, s₂⟩ m ⟨⟨l₁, l₂⟩, ⟨⟨rfl, h₁⟩, rfl, h₂⟩, hp, hm⟩
     exact ⟨_, rfl, Set.ext fun x => by simp [hp.mem_iff], hm h₁ h₂⟩
 
+/-- An instance law of `spec.thinL`: of two equal copies a reflexive `Q` keeps one, `τ ≤ dup thinL(Q)`, `dup = a ↦ [a,a]`. -/
+theorem Sorting.spec_thinL_dup {A : Type} {Q : _root_.Rel A A} (hQ : 𝟙 A ≤ Q) :
+    graph (fun a : A => [a]) ≤ graph (fun a : A => [a, a]) ≫ Sorting.spec.thinL Q := by
+  rintro a _ rfl
+  exact ⟨[a, a], rfl, List.sublist_cons_self a [a], fun x hx => ⟨a, List.mem_singleton_self a,
+    hQ _ _ (by simp only [List.mem_cons, List.not_mem_nil, or_false, or_self] at hx; exact hx.symm)⟩⟩
+
+/-- An instance law of `spec.merge`: `[a,a]` merges `([a],[a])` for a reflexive `≼`, `dup ≤ ⟨τ,τ⟩ merge(≼)`. -/
+theorem Sorting.spec_merge_dup {A : Type} {le : _root_.Rel A A} (h : 𝟙 A ≤ le) :
+    graph (fun a : A => [a, a]) ≤ graph (fun a : A => ([a], [a])) ≫ Sorting.spec.merge le := by
+  rintro a _ rfl
+  exact ⟨([a], [a]), rfl, List.Perm.refl _, fun _ _ => List.pairwise_pair.2 (h a a rfl)⟩
+
 section SortedThinning
 variable {F : Relator} {A : Type} (S : Sorting) (C : ListCp F S)
 
@@ -999,18 +1019,21 @@ theorem InitialAlgebra.thinningList {T : Type} (I : InitialAlgebra F.toMonoRelat
 theorem tau_le_dup_cat_thinL {A : Type} {Q : _root_.Rel A A} (hQ : 𝟙 A ≤ Q) :
     graph (fun a : A => [a]) ≤
       rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≫
-        Sorting.spec.thinL Q := by
-  rintro a _ rfl
-  exact ⟨([a], [a]), ⟨rfl, rfl⟩, [a, a], rfl, (List.sublist_cons_self a [a]),
-    fun x hx => ⟨a, List.mem_singleton_self a, hQ _ _ (by simp only [List.mem_cons, List.not_mem_nil, or_false, or_self] at hx; exact hx.symm)⟩⟩
+        Sorting.spec.thinL Q :=
+  calc graph (fun a : A => [a])
+      ≤ graph (fun a : A => [a, a]) ≫ Sorting.spec.thinL Q := Sorting.spec_thinL_dup hQ
+    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≫
+          Sorting.spec.thinL Q := by rw [← Relation.comp_assoc, Rel.rpair_graph, Rel.graph_comp]; rfl
 
 /-- **dup-cat-le-merge** (A8_3, companion (8.4.2a) step 3, p.95): `[x] ++ [x]` is a merge of `([x],[x])` for a
     reflexive `≼`: `⟨τ,τ⟩ cat ≤ ⟨τ,τ⟩ merge(≼)`. -/
 theorem dup_cat_le_merge {A : Type} {le : _root_.Rel A A} (h : 𝟙 A ≤ le) :
     rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≤
-      rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le := by
-  rintro a _ ⟨⟨_, _⟩, ⟨rfl, rfl⟩, rfl⟩
-  exact ⟨([a], [a]), ⟨rfl, rfl⟩, List.Perm.refl _, fun _ _ => List.pairwise_pair.2 (h a a rfl)⟩
+      rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le :=
+  calc rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2)
+      = graph (fun a : A => [a, a]) := by rw [Rel.rpair_graph, Rel.graph_comp]; rfl
+    _ ≤ graph (fun a : A => ([a], [a])) ≫ Sorting.spec.merge le := Sorting.spec_merge_dup h
+    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le := by rw [Rel.rpair_graph]
 
 end SortedThinning
 
