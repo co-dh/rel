@@ -1,28 +1,12 @@
 Rel.Core.Allegory.Tabulates.swap|not proved by one calc
-Rel.Core.Allegory.assocl_assocr|cites [congrArg₂], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term; a tactic other than rel_step
+Rel.Core.Allegory.assocl_assocr|cites [congrArg₂], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term
 Rel.Core.Allegory.assocr_assocl|not proved by one calc
 Rel.Core.Allegory.assocr_nat_le|Lean.Parser.Term.proj is a bare Lean term; a calc inside a step; a tactic other than rel_step
 Rel.Core.Allegory.assocr_nat|not proved by one calc
-Rel.Core.Allegory.comp_pair_le|a tactic other than rel_step
 Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.le_recip_iff|not proved by one calc
-Rel.Core.Allegory.pair_comp_prod_le|a tactic other than rel_step
-Rel.Core.Allegory.pair_comp_prod|not proved by one calc
-Rel.Core.Allegory.pair_outl|a tactic other than rel_step
-Rel.Core.Allegory.pair_outr|a tactic other than rel_step
-Rel.Core.Allegory.pair_prod_fst_ge|not proved by one calc
 Rel.Core.Allegory.pair_recip_pair|not proved by one calc
-Rel.Core.Allegory.pair_self|not proved by one calc
-Rel.Core.Allegory.pair_simple|not proved by one calc
-Rel.Core.Allegory.prod_entire|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.Allegory.prod_outl_le|cites [CategoryTheory.Category.id_comp], which is no Rel declaration
-Rel.Core.Allegory.prod_outl|a tactic other than rel_step
-Rel.Core.Allegory.prod_outr_le|cites [CategoryTheory.Category.id_comp], which is no Rel declaration
-Rel.Core.Allegory.prod_outr|a tactic other than rel_step
-Rel.Core.Allegory.prod_simple|not proved by one calc
-Rel.Core.Allegory.recip_pair_pair_le|a tactic other than rel_step
-Rel.Core.Allegory.simple_comp_pair|a tactic other than rel_step
 Rel.Core.BiRelator.prod_map_id|unchecked: no relcore run checked it
 Rel.Core.BiRelator.prod_map_mono|unchecked: no relcore run checked it
 Rel.Core.BiRelator.prod_map_recip|unchecked: no relcore run checked it
