@@ -338,6 +338,11 @@ theorem Rel.junc_graph {α β γ : Type} (f : α → γ) (g : β → γ) : junc 
   funext fun s => funext fun c => propext <| by cases s <;> simp [junc, inl, inr, graph, union_apply, comp_apply]
 
 set_option linter.dupNamespace false in
+/-- `graph` is a functor from functions to relations: `graph f ≫ graph g = graph (g ∘ f)`. -/
+theorem Rel.graph_comp {α β γ : Type} (f : α → β) (g : β → γ) : graph f ≫ graph g = graph (g ∘ f) :=
+  funext fun _ => funext fun _ => propext ⟨fun ⟨_, h1, h2⟩ => h2.trans (congrArg g h1), fun h => ⟨_, rfl, h⟩⟩
+
+set_option linter.dupNamespace false in
 /-- `f° f = 𝟙` for a surjective `f` (the set model's reading of `f` split epi). -/
 theorem Rel.recip_comp_graph_of_surjective {α β : Type} {f : α → β} (hf : Function.Surjective f) :
     (graph f)° ≫ graph f = 𝟙 β :=
