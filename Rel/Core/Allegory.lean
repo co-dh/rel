@@ -220,6 +220,17 @@ theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
   calc C ≫ C = (C ≫ C) ⊓ C := by rel_step [] (inf_of_le_left (comp_mono (le_refl C) h))
     _ = C := inf_of_le_right (corefl_le_comp_self h)
 
+/-- A coreflexive shrinks what it precedes: `C ≤ 𝟙 ⟹ C T ≤ 𝟙 T = T`. -/
+theorem corefl_comp_le {C : X ⟶ X} (h : C ≤ 𝟙 X) (T : X ⟶ Z) : C ≫ T ≤ T :=
+  calc C ≫ T ≤ 𝟙 X ≫ T := by rel_step [] h
+    _ = T := by rel_step [] rfl
+
+/-- Two coreflexives compose below their meet: `C D ≤ C 𝟙 ⊓ C D ≤ C ⊓ 𝟙 D`. -/
+theorem corefl_comp_corefl_le_inf {C D : X ⟶ X} (hC : C ≤ 𝟙 X) (hD : D ≤ 𝟙 X) : C ≫ D ≤ C ⊓ D :=
+  calc C ≫ D = C ≫ D ⊓ C ≫ D := by rel_step [] (inf_idem (C ≫ D))
+    _ ≤ C ⊓ C ≫ D := by rel_step [] (inf_le_inf_right (C ≫ D) (comp_mono (le_refl C) hD))
+    _ ≤ C ⊓ D := by rel_step [] (corefl_comp_le hC D)
+
 /-- A coreflexive is below its converse: `C ≤ 𝟙 ⟹ C ≤ C°`; `C = dom C C ≤ (C C°) C`, then `C ≤ 𝟙` twice. -/
 theorem corefl_le_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≤ C° :=
   calc C = dom C ≫ C := by rel_step [] (dom_comp_self C)
@@ -457,6 +468,11 @@ theorem sup_id_comp_sup_id_le {S : X ⟶ X} (h : S ≫ S ≤ S) : (S ⊔ 𝟙 X)
     _ ≤ (S ⊔ S) ⊔ (S ⊔ 𝟙 X) := by rel_step [] h
     _ = S ⊔ (S ⊔ 𝟙 X) := by rel_step [] (sup_idem S)
     _ = S ⊔ 𝟙 X := by rel_step [] (sup_left_idem S (𝟙 X))
+
+/-- `𝟙 = 𝟙° ≤ (Q ⊔ 𝟙)°`: the reflexive closure's converse is reflexive. -/
+theorem id_le_recip_sup_id (Q : X ⟶ X) : 𝟙 X ≤ (Q ⊔ 𝟙 X)° :=
+  calc 𝟙 X = (𝟙 X)° := by rel_step [] rfl
+    _ ≤ (Q ⊔ 𝟙 X)° := by rel_step [] (recip_mono (le_sup_right (a := Q) (b := 𝟙 X)))
 
 /-- `i [R, T] = R`. -/
 theorem inl_junc (h : IsCoproduct i j) (R : X ⟶ Z) (T : Y ⟶ Z) : i ≫ junc i j R T = R :=
@@ -1886,60 +1902,96 @@ theorem powerRel_thin_comp_existsImage_le (Q : Y ⟶ Y) : powerRel (mem (P Y)) (
         rel_step [] (recip_comp_thin_le (mem Y) Q)
     _ ≤ existsImage (mem Y) ≫ thin (mem Y) Q := by rel_step [thin, existsImage] (recip_lam_comp_le (mem (P Y) ≫ mem Y))
 
+/-- The `S` branch loses under `U` (B&dM Ex 7.41; companion p.63): `U ≤ U R R° U` (`R` entire), then the modular
+    split `(U R)° (S ⊓ T°) ≤ R° S ⊓ (T U R)°` meets strictness `S° R ⊓ (Q ⊔ 𝟙) = ⊥` when `T U R ≤ Q ⊔ 𝟙`. -/
+theorem corefl_comp_inf_recip_le_bot {R S : X ⟶ Y} {U : X ⟶ X} {Q : Y ⟶ Y} {T : Y ⟶ X} (hU1 : U ≤ 𝟙 X)
+    (hRe : 𝟙 X ≤ R ≫ R°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 Y) = ⊥) (hT : T ≫ U ≫ R ≤ (Q ⊔ 𝟙 Y)) : U ≫ (S ⊓ T°) ≤ ⊥ :=
+  calc U ≫ (S ⊓ T°) = U ≫ U ≫ (S ⊓ T°) := by rel_step [] (corefl_comp_self hU1)
+    _ ≤ U ≫ R ≫ R° ≫ U ≫ (S ⊓ T°) := by
+        rel_step [] (comp_mono (comp_mono (le_refl U) hRe) (le_refl (U ≫ (S ⊓ T°))))
+    _ ≤ U ≫ R ≫ (R° ≫ U ≫ S ⊓ R° ≫ U ≫ T°) := by rel_step [] (comp_inf_le (R° ≫ U) S T°)
+    _ ≤ U ≫ R ≫ (R° ≫ S ⊓ R° ≫ U ≫ T°) := by rel_step [] (corefl_comp_le hU1 S)
+    _ = U ≫ R ≫ (R° ≫ S ⊓ R° ≫ U° ≫ T°) := by rel_step [] (corefl_recip hU1)
+    _ ≤ U ≫ R ≫ (R° ≫ S ⊓ (Q ⊔ 𝟙 Y)°) := by rel_step [] (recip_mono hT)
+    _ = U ≫ R ≫ (S° ≫ R ⊓ (Q ⊔ 𝟙 Y))° := by rel_step [] (recip_inf (S° ≫ R) (Q ⊔ 𝟙 Y))
+    _ = U ≫ R ≫ (⊥ : Y ⟶ Y)° := by rel_step [] hs
+    _ = U ≫ R ≫ (⊥ : Y ⟶ Y) := by rel_step [] (DistributiveAllegory.recip_bot (X := Y) (Y := Y))
+    _ = U ≫ (⊥ : X ⟶ Y) := by rel_step [] (DistributiveAllegory.comp_bot (Z := Y) R)
+    _ = ⊥ := by rel_step [] (DistributiveAllegory.comp_bot (Z := Y) U)
+
+/-- The `≤` half of `lam_sup_comp_est` (B&dM Ex 7.41, 7.39): (7.5) gives `W ⊓ T°`, `W = U R ⊔ S`, `T = (Q ⊔ 𝟙) / W`;
+    split by `U ⊔ V = 𝟙`; under `U` the `S` branch loses (`corefl_comp_inf_recip_le_bot`), under `V` the `R` branch
+    vanishes (`U ⊓ V = ⊥`). -/
+theorem lam_sup_comp_est_le {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 Y) = ⊥)
+    (hRe : 𝟙 X ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 X) (hUV' : U ⊓ V = ⊥) (hU1 : U ≤ 𝟙 X) (hV1 : V ≤ 𝟙 X) :
+    lam (U ≫ R ⊔ S) ≫ est Q ≤ U ≫ R ⊔ V ≫ S :=
+  calc lam (U ≫ R ⊔ S) ≫ est Q = (U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° := by rel_step [] (Λ_comp_est (U ≫ R ⊔ S) Q)
+    _ = (U ⊔ V) ≫ ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by rel_step [] hUV
+    _ = U ≫ ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ V ≫ ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by rel_step [] (DistributiveAllegory.sup_comp U V ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°))
+    _ = U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by
+        rel_step [] (inf_sup_right (U ≫ R) S ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)
+    _ = (U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ U ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)) ⊔ V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by
+        rel_step [] (DistributiveAllegory.comp_sup U (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°))
+    _ = (U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ U ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)) ⊔ (V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ V ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)) := by
+        rel_step [] (DistributiveAllegory.comp_sup V (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°))
+    _ = (U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R) ⊓ (Q ⊔ 𝟙 Y) / S)°) ⊔ U ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R) ⊓ (Q ⊔ 𝟙 Y) / S)°)) ⊔ (V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R) ⊓ (Q ⊔ 𝟙 Y) / S)°) ⊔ V ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R) ⊓ (Q ⊔ 𝟙 Y) / S)°)) := by
+        rel_step [] (rdiv_sup (Q ⊔ 𝟙 Y) (U ≫ R) S)
+    _ ≤ (U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°) ⊔ U ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°)) ⊔ (V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°) ⊔ V ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°)) := by
+        rel_step [] (inf_le_left (a := (Q ⊔ 𝟙 Y) / (U ≫ R)) (b := (Q ⊔ 𝟙 Y) / S))
+    _ ≤ (U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°) ⊔ ⊥) ⊔ (V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°) ⊔ V ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°)) := by
+        rel_step [] (corefl_comp_inf_recip_le_bot hU1 hRe hs (GaloisConnection.l_u_le (galois_rdiv (U ≫ R)) (Q ⊔ 𝟙 Y)))
+    _ ≤ (U ≫ U ≫ R ⊔ ⊥) ⊔ (V ≫ U ≫ R ⊔ V ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R))°)) := by rel_step [] (inf_le_left (a := U ≫ R) (b := ((Q ⊔ 𝟙 Y) / (U ≫ R))°))
+    _ ≤ (U ≫ U ≫ R ⊔ ⊥) ⊔ (V ≫ U ≫ R ⊔ V ≫ S) := by rel_step [] (inf_le_left (a := S) (b := ((Q ⊔ 𝟙 Y) / (U ≫ R))°))
+    _ = (U ≫ R ⊔ ⊥) ⊔ (V ≫ U ≫ R ⊔ V ≫ S) := by rel_step [] (corefl_comp_self hU1)
+    _ ≤ (U ≫ R ⊔ ⊥) ⊔ ((V ⊓ U) ≫ R ⊔ V ≫ S) := by rel_step [] (corefl_comp_corefl_le_inf hV1 hU1)
+    _ = (U ≫ R ⊔ ⊥) ⊔ ((U ⊓ V) ≫ R ⊔ V ≫ S) := by rel_step [] (inf_comm V U)
+    _ = (U ≫ R ⊔ ⊥) ⊔ ((⊥ : X ⟶ X) ≫ R ⊔ V ≫ S) := by rel_step [] hUV'
+    _ = (U ≫ R ⊔ ⊥) ⊔ (⊥ ⊔ V ≫ S) := by rel_step [] (DistributiveAllegory.bot_comp (X := X) R)
+    _ = U ≫ R ⊔ (⊥ ⊔ V ≫ S) := by rel_step [] (sup_bot_eq (U ≫ R))
+    _ = U ≫ R ⊔ V ≫ S := by rel_step [] (bot_sup_eq (V ≫ S))
+
+/-- The `≥` premise of `lam_sup_comp_est` (B&dM Ex 7.41, 7.39): `(U R ⊔ S)° (U R ⊔ V S) ≤ (Q ⊔ 𝟙)°` branch by branch:
+    `R`, `S` simple, `U V = ⊥`, and the beat premise `S° R ≤ (Q ⊔ 𝟙)°`. -/
+theorem recip_sup_comp_sup_le {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hR : R° ≫ R ≤ 𝟙 Y) (hS : S° ≫ S ≤ 𝟙 Y)
+    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 Y)°) (hUV' : U ⊓ V = ⊥) (hU1 : U ≤ 𝟙 X) (hV1 : V ≤ 𝟙 X) :
+    (U ≫ R ⊔ S)° ≫ (U ≫ R ⊔ V ≫ S) ≤ (Q ⊔ 𝟙 Y)° :=
+  calc (U ≫ R ⊔ S)° ≫ (U ≫ R ⊔ V ≫ S) = (R° ≫ U° ⊔ S°) ≫ (U ≫ R ⊔ V ≫ S) := by
+        rel_step [] (DistributiveAllegory.recip_sup (U ≫ R) S)
+    _ = (R° ≫ U ⊔ S°) ≫ (U ≫ R ⊔ V ≫ S) := by rel_step [] (corefl_recip hU1)
+    _ = R° ≫ U ≫ (U ≫ R ⊔ V ≫ S) ⊔ S° ≫ (U ≫ R ⊔ V ≫ S) := by rel_step [] (DistributiveAllegory.sup_comp (R° ≫ U) S° (U ≫ R ⊔ V ≫ S))
+    _ = (R° ≫ U ≫ U ≫ R ⊔ R° ≫ U ≫ V ≫ S) ⊔ S° ≫ (U ≫ R ⊔ V ≫ S) := by
+        rel_step [] (DistributiveAllegory.comp_sup (R° ≫ U) (U ≫ R) (V ≫ S))
+    _ = (R° ≫ U ≫ U ≫ R ⊔ R° ≫ U ≫ V ≫ S) ⊔ (S° ≫ U ≫ R ⊔ S° ≫ V ≫ S) := by
+        rel_step [] (DistributiveAllegory.comp_sup S° (U ≫ R) (V ≫ S))
+    _ = (R° ≫ U ≫ R ⊔ R° ≫ U ≫ V ≫ S) ⊔ (S° ≫ U ≫ R ⊔ S° ≫ V ≫ S) := by rel_step [] (corefl_comp_self hU1)
+    _ ≤ (R° ≫ U ≫ R ⊔ R° ≫ (U ⊓ V) ≫ S) ⊔ (S° ≫ U ≫ R ⊔ S° ≫ V ≫ S) := by
+        rel_step [] (corefl_comp_corefl_le_inf hU1 hV1)
+    _ = (R° ≫ U ≫ R ⊔ R° ≫ (⊥ : X ⟶ X) ≫ S) ⊔ (S° ≫ U ≫ R ⊔ S° ≫ V ≫ S) := by rel_step [] hUV'
+    _ = (R° ≫ U ≫ R ⊔ R° ≫ (⊥ : X ⟶ Y)) ⊔ (S° ≫ U ≫ R ⊔ S° ≫ V ≫ S) := by
+        rel_step [] (DistributiveAllegory.bot_comp (X := X) S)
+    _ = (R° ≫ U ≫ R ⊔ ⊥) ⊔ (S° ≫ U ≫ R ⊔ S° ≫ V ≫ S) := by rel_step [] (DistributiveAllegory.comp_bot (Z := Y) R°)
+    _ = R° ≫ U ≫ R ⊔ (S° ≫ U ≫ R ⊔ S° ≫ V ≫ S) := by rel_step [] (sup_bot_eq (R° ≫ U ≫ R))
+    _ ≤ R° ≫ R ⊔ (S° ≫ R ⊔ S° ≫ V ≫ S) := by rel_step [] (corefl_comp_le hU1 R)
+    _ ≤ R° ≫ R ⊔ (S° ≫ R ⊔ S° ≫ S) := by rel_step [] (corefl_comp_le hV1 S)
+    _ ≤ 𝟙 Y ⊔ (S° ≫ R ⊔ S° ≫ S) := by rel_step [] hR
+    _ ≤ 𝟙 Y ⊔ (S° ≫ R ⊔ 𝟙 Y) := by rel_step [] hS
+    _ ≤ (Q ⊔ 𝟙 Y)° ⊔ (S° ≫ R ⊔ (Q ⊔ 𝟙 Y)°) := by rel_step [] (DistributiveAllegory.id_le_recip_sup_id Q)
+    _ ≤ (Q ⊔ 𝟙 Y)° ⊔ ((Q ⊔ 𝟙 Y)° ⊔ (Q ⊔ 𝟙 Y)°) := by rel_step [] hb
+    _ = (Q ⊔ 𝟙 Y)° ⊔ (Q ⊔ 𝟙 Y)° := by rel_step [] (sup_idem (Q ⊔ 𝟙 Y)°)
+    _ = (Q ⊔ 𝟙 Y)° := by rel_step [] (sup_idem (Q ⊔ 𝟙 Y)°)
+
 /-- **filter-step**, **takewhile-step** (B&dM Ex 7.41, 7.39; companion p.63, p.56): the extremum of a two-branch join over
     a coreflexive partition `U ⊔ V = 𝟙`, `U ⊓ V = ⊥`, `R` a map: `Λ(U R ⊔ S) est(Q) = U R ⊔ V S`, where the `R` branch
     beats the `S` one (`S° R ≤ (Q ⊔ 𝟙)°`) strictly (`S° R ⊓ (Q ⊔ 𝟙) = ⊥`). (7.5), then each side by the partition. -/
 theorem lam_sup_comp_est {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hR : R° ≫ R ≤ 𝟙 Y) (hS : S° ≫ S ≤ 𝟙 Y)
     (hb : S° ≫ R ≤ (Q ⊔ 𝟙 Y)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 Y) = ⊥) (hRe : 𝟙 X ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 X)
     (hUV' : U ⊓ V = ⊥) : lam (U ≫ R ⊔ S) ≫ est Q = U ≫ R ⊔ V ≫ S :=
-  have hU1 : U ≤ 𝟙 X := le_sup_left.trans hUV.le
-  have hV1 : V ≤ 𝟙 X := le_sup_right.trans hUV.le
-  have hU : U ≤ R ≫ R° := hU1.trans hRe
-  have cl : ∀ {W : X ⟶ X} {Z : C} (T : X ⟶ Z), W ≤ 𝟙 X → W ≫ T ≤ T :=
-    fun T h => (comp_mono h le_rfl).trans (Category.id_comp T).le
-  have hUV0 : U ≫ V = ⊥ :=
-    le_bot_iff.1 ((le_inf ((comp_mono le_rfl hV1).trans (Category.comp_id U).le) (cl V hU1)).trans hUV'.le)
-  have hVU0 : V ≫ U = ⊥ :=
-    le_bot_iff.1 ((le_inf (cl U hV1) ((comp_mono le_rfl hU1).trans (Category.comp_id V).le)).trans hUV'.le)
-  have hid : 𝟙 Y ≤ (Q ⊔ 𝟙 Y)° := recip_id.symm.le.trans (recip_mono le_sup_right)
-  have hX : (U ≫ R)° = R° ≫ U := by rw [recip_comp, corefl_recip hU1]
-  le_antisymm
-    (by
-      have hT : ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S)) ≫ (U ≫ R ⊔ S) ≤ Q ⊔ 𝟙 Y := (galois_rdiv _ _ _).2 le_rfl
-      rw [Λ_comp_est]
-      generalize (Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S) = T at hT ⊢
-      -- under `U` the `S` branch loses: `U ≤ (U R)(U R)°`, then the modular law and strictness
-      have hUS : U ≫ (S ⊓ T°) ≤ ⊥ :=
-        calc U ≫ (S ⊓ T°) = (U ≫ U ≫ U) ≫ (S ⊓ T°) := by rw [corefl_comp_self hU1, corefl_comp_self hU1]
-          _ ≤ (U ≫ (R ≫ R°) ≫ U) ≫ (S ⊓ T°) := comp_mono (comp_mono le_rfl (comp_mono hU le_rfl)) le_rfl
-          _ = (U ≫ R) ≫ (U ≫ R)° ≫ (S ⊓ T°) := by rw [hX]; simp only [Category.assoc]
-          _ ≤ (U ≫ R) ≫ ((U ≫ R)° ≫ S ⊓ (U ≫ R)° ≫ T°) := comp_mono le_rfl (comp_inf_le _ _ _)
-          _ ≤ (U ≫ R) ≫ ((S° ≫ R)° ⊓ (Q ⊔ 𝟙 Y)°) := comp_mono le_rfl (inf_le_inf
-              (by rw [hX, Category.assoc, recip_comp, recip_recip]; exact comp_mono le_rfl (cl S hU1))
-              (by rw [← recip_comp]; exact recip_mono ((comp_mono le_rfl le_sup_left).trans hT)))
-          _ = ⊥ := by rw [← recip_inf, hs, DistributiveAllegory.recip_bot, DistributiveAllegory.comp_bot]
-      calc (U ≫ R ⊔ S) ⊓ T° = (U ⊔ V) ≫ ((U ≫ R ⊔ S) ⊓ T°) := by rw [hUV, Category.id_comp]
-        _ = (U ≫ ((U ≫ R) ⊓ T°) ⊔ U ≫ (S ⊓ T°)) ⊔ V ≫ ((U ≫ R ⊔ S) ⊓ T°) := by
-            rw [DistributiveAllegory.sup_comp, inf_sup_right, DistributiveAllegory.comp_sup]
-        _ ≤ (U ≫ R ⊔ ⊥) ⊔ V ≫ S := sup_le_sup (sup_le_sup ((comp_mono le_rfl inf_le_left).trans
-              (by rw [← Category.assoc, corefl_comp_self hU1])) hUS)
-            ((comp_mono le_rfl inf_le_left).trans (by
-              rw [DistributiveAllegory.comp_sup, ← Category.assoc, hVU0, DistributiveAllegory.bot_comp, bot_sup_eq]))
-        _ = U ≫ R ⊔ V ≫ S := by rw [sup_bot_eq])
-    (le_Λ_comp_est (sup_le_sup le_rfl (cl S hV1)) (by
-      rw [DistributiveAllegory.recip_sup, hX, DistributiveAllegory.sup_comp, DistributiveAllegory.comp_sup, DistributiveAllegory.comp_sup]
-      refine sup_le (sup_le ?_ ?_) (sup_le ?_ ?_)
-      · -- the kept branch against itself: `R` simple
-        calc (R° ≫ U) ≫ U ≫ R = R° ≫ U ≫ R := by rw [Category.assoc, ← Category.assoc U, corefl_comp_self hU1]
-          _ ≤ R° ≫ R := comp_mono le_rfl (cl R hU1)
-          _ ≤ (Q ⊔ 𝟙 Y)° := hR.trans hid
-      · -- `U V = ⊥`
-        rw [Category.assoc, ← Category.assoc U, hUV0, DistributiveAllegory.bot_comp, DistributiveAllegory.comp_bot]
-        exact bot_le
-      · -- the beat premise
-        exact (comp_mono le_rfl (cl R hU1)).trans hb
-      · -- `S` simple
-        exact (comp_mono le_rfl (cl S hV1)).trans (hS.trans hid)))
+  calc lam (U ≫ R ⊔ S) ≫ est Q = lam (U ≫ R ⊔ S) ≫ est Q ⊓ (U ≫ R ⊔ V ≫ S) := by
+        rel_step [] (inf_of_le_left (lam_sup_comp_est_le Q hs hRe hUV hUV' (le_of_le_of_eq le_sup_left hUV)
+          (le_of_le_of_eq le_sup_right hUV)))
+    _ = U ≫ R ⊔ V ≫ S := by
+        rel_step [] (inf_of_le_right (le_Λ_comp_est (sup_le_sup_left (corefl_comp_le (le_of_le_of_eq le_sup_right hUV) S)
+          (U ≫ R)) (recip_sup_comp_sup_le Q hR hS hb hUV' (le_of_le_of_eq le_sup_left hUV) (le_of_le_of_eq le_sup_right hUV))))
 
 variable {Z : C}
 

@@ -4,7 +4,6 @@ Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not pro
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
 Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; cites [List.Forall₂], which is no Rel declaration; cites [Set], which is no Rel declaration
-Rel.Core.PowerAllegory.lam_sup_comp_est|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_comp|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_id|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
