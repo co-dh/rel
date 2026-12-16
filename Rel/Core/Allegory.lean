@@ -1254,38 +1254,59 @@ open Allegory
     hom-sets' `OrderTop`, an instance argument beside their lattice, since `DivisionAllegory` names no top. -/
 def Inductive (R : X ⟶ X) : Prop := ∀ {W : C} (Z : W ⟶ X), Z / R ≤ Z → ⊤ ≤ Z
 
-/-- **Ex 6.13** (companion (6.5a), p.147): `S` inductive and `R R ≤ S R` make `R` inductive; `Z / R` passes the test
-    for `S` by the three steps of `divDivCompLe`. -/
-theorem inductive_of_comp_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≫ R ≤ S ≫ R) : Inductive R := fun Z hZ =>
-  le_trans (hS (Z / R) <| (galois_rdiv R _ _).1 <| le_trans ((galois_rdiv R _ _).1 <|
-    calc ((Z / R / S) ≫ R) ≫ R = (Z / R / S) ≫ R ≫ R := Category.assoc _ _ _
-      _ ≤ (Z / R / S) ≫ S ≫ R := comp_mono le_rfl h
-      _ = ((Z / R / S) ≫ S) ≫ R := (Category.assoc _ _ _).symm
-      _ ≤ (Z / R) ≫ R := comp_mono ((galois_rdiv S).l_u_le _) le_rfl
-      _ ≤ Z := (galois_rdiv R).l_u_le _) hZ) hZ
+/-- **Ex 6.13** (companion (6.5a), p.147), the test step: `R R ≤ S R` and `Z / R ≤ Z` make `Z / R` pass the test for
+    `S`: two units of `(· R) ⊣ (· / R)`, `h`, the counits of `· / S` and `· / R`, then `hZ`. -/
+theorem rdiv_rdiv_le_of_comp_le {R S : X ⟶ X} (h : R ≫ R ≤ S ≫ R) {W : C} {Z : W ⟶ X} (hZ : Z / R ≤ Z) :
+    Z / R / S ≤ Z / R :=
+  calc Z / R / S ≤ ((Z / R / S) ≫ R) / R := GaloisConnection.le_u_l (galois_rdiv R) (Z / R / S)
+    _ ≤ (((Z / R / S) ≫ R) ≫ R) / R / R := by rel_step [] (GaloisConnection.le_u_l (galois_rdiv R) ((Z / R / S) ≫ R))
+    _ ≤ ((Z / R / S) ≫ S ≫ R) / R / R := by rel_step [] h
+    _ ≤ ((Z / R) ≫ R) / R / R := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv S) (Z / R))
+    _ ≤ Z / R / R := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv R) Z)
+    _ ≤ Z / R := by rel_step [] hZ
 
-/-- **Ex 6.13**, corollary (p.147): below an inductive relation is inductive. -/
-theorem inductive_of_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≤ S) : Inductive R :=
-  inductive_of_comp_le hS (comp_mono h le_rfl)
+/-- **Ex 6.13** (companion (6.5a), p.147): `S` inductive and `R R ≤ S R` make `R` inductive, `Inductive R` unfolded:
+    `Z / R` passes the test for `S` (`rdiv_rdiv_le_of_comp_le`), then `hZ`. -/
+theorem inductive_of_comp_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≫ R ≤ S ≫ R) {W : C} (Z : W ⟶ X)
+    (hZ : Z / R ≤ Z) : ⊤ ≤ Z :=
+  calc ⊤ ≤ Z / R := hS (Z / R) (rdiv_rdiv_le_of_comp_le h hZ)
+    _ ≤ Z := hZ
 
-/-- **Ex 6.16** (p.147): conjugating an inductive `W` by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is inductive;
-    the test relation for `W` is `Z / (W f°)`, which is `(Z / f°) / W`. -/
-theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (hW : Inductive W) :
-    Inductive (f ≫ W ≫ f°) := fun {V} Z hZ =>
-  have h : (⊤ : V ⟶ X) ≤ Z / f° := hW _ <| by
-    rw [← rdiv_comp]
-    exact (galois_rdiv f° _ _).1 <| le_trans ((galois_rdiv _ _ _).1 <|
-      calc ((Z / W ≫ f°) ≫ f°) ≫ f ≫ W ≫ f° = (Z / W ≫ f°) ≫ (f° ≫ f) ≫ W ≫ f° := by
-            simp only [Category.assoc]
-        _ ≤ (Z / W ≫ f°) ≫ 𝟙 X ≫ W ≫ f° := comp_mono le_rfl (comp_mono hS le_rfl)
-        _ = (Z / W ≫ f°) ≫ W ≫ f° := by rw [Category.id_comp]
-        _ ≤ Z := (galois_rdiv _).l_u_le _) hZ
-  calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := (Category.comp_id _).symm
-    _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := comp_mono le_rfl hE
-    _ = ((⊤ : V ⟶ Y) ≫ f) ≫ f° := (Category.assoc _ _ _).symm
-    _ ≤ (⊤ : V ⟶ X) ≫ f° := comp_mono le_top le_rfl
-    _ ≤ (Z / f°) ≫ f° := comp_mono h le_rfl
-    _ ≤ Z := (galois_rdiv _).l_u_le _
+/-- **Ex 6.13**, corollary (p.147), the test step: `R ≤ S` and `Z / R ≤ Z` give `Z / S ≤ Z`: the unit of
+    `(· R) ⊣ (· / R)`, `h`, the counit of `· / S`, then `hZ`. -/
+theorem rdiv_le_of_le {R S : X ⟶ X} (h : R ≤ S) {W : C} {Z : W ⟶ X} (hZ : Z / R ≤ Z) : Z / S ≤ Z :=
+  calc Z / S ≤ ((Z / S) ≫ R) / R := GaloisConnection.le_u_l (galois_rdiv R) (Z / S)
+    _ ≤ ((Z / S) ≫ S) / R := by rel_step [] h
+    _ ≤ Z / R := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv S) Z)
+    _ ≤ Z := hZ
+
+/-- **Ex 6.13**, corollary (p.147): below an inductive relation is inductive, `Inductive R` unfolded: `Z` passes the
+    test for `S` (`rdiv_le_of_le`). -/
+theorem inductive_of_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≤ S) {W : C} (Z : W ⟶ X) (hZ : Z / R ≤ Z) : ⊤ ≤ Z :=
+  calc ⊤ ≤ Z := hS Z (rdiv_le_of_le h hZ)
+
+/-- **Ex 6.16** (p.147), the test step: for `f` simple, `Z / f°` passes the test for `W` when `Z` passes it for
+    `f W f°`: `Z / f° / W = Z / (W f°)`, two units, `f° f ≤ 𝟙`, the counit of `· / (W f°)`, then `hZ`. -/
+theorem rdiv_rdiv_conjugate_le {W : X ⟶ X} {f : Y ⟶ X} (hS : f° ≫ f ≤ 𝟙 X) {V : C} {Z : V ⟶ Y}
+    (hZ : Z / (f ≫ W ≫ f°) ≤ Z) : Z / f° / W ≤ Z / f° :=
+  calc Z / f° / W = Z / (W ≫ f°) := by rel_step [] (rdiv_comp Z W f°)
+    _ ≤ ((Z / (W ≫ f°)) ≫ f°) / f° := GaloisConnection.le_u_l (galois_rdiv f°) (Z / (W ≫ f°))
+    _ ≤ (((Z / (W ≫ f°)) ≫ f°) ≫ f ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv (f ≫ W ≫ f°)) ((Z / (W ≫ f°)) ≫ f°))
+    _ ≤ ((Z / (W ≫ f°)) ≫ 𝟙 X ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by rel_step [] hS
+    _ = ((Z / (W ≫ f°)) ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by rel_step [] (Category.id_comp (W ≫ f°))
+    _ ≤ Z / (f ≫ W ≫ f°) / f° := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv (W ≫ f°)) Z)
+    _ ≤ Z / f° := by rel_step [] hZ
+
+/-- **Ex 6.16** (p.147): conjugating an inductive `W` by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is inductive,
+    `Inductive (f W f°)` unfolded: `⊤ ≤ ⊤ f f° ≤ ⊤ f°`, and `⊤ ≤ Z / f°` as `Z / f°` passes the test for `W`. -/
+theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (hW : Inductive W)
+    {V : C} (Z : V ⟶ Y) (hZ : Z / (f ≫ W ≫ f°) ≤ Z) : ⊤ ≤ Z :=
+  calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := by rel_step [] (Category.comp_id (⊤ : V ⟶ Y))
+    _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := by rel_step [] hE
+    _ ≤ (⊤ : V ⟶ X) ≫ f° := by rel_step [] (le_top (a := (⊤ : V ⟶ Y) ≫ f))
+    _ ≤ (Z / f°) ≫ f° := by rel_step [] (hW (Z / f°) (rdiv_rdiv_conjugate_le hS hZ))
+    _ ≤ Z := GaloisConnection.l_u_le (galois_rdiv f°) Z
 
 end DivisionAllegory
 

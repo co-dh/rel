@@ -11,9 +11,9 @@ namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
-open Rel.Core (hyloStep hyloUP)
+open Rel.Core (hyloStep)
 
-/-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
+/-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are Theorem 6.3 (a) -/
 
 /-- `F(X) = 1 + X × E`, the shape of `[nil, snoc]`. -/
 abbrev foldF (E : Obj) : PF Obj true := .sum .one (.prod (.X 0) (.const E) rfl) rfl
@@ -207,20 +207,22 @@ def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (L
       rw [← Core.Rel.junc_graph]
       exact foldrWf E a
 
-/-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is `hyloUP`
-    at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/
+/-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is Theorem 6.3 (a)
+    (`thm63_unique`) at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/
 theorem foldUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldStep Te TS X ↔ X = foldDen Te TS := by
   show X = foldStep Te TS X ↔ X = mu (foldStep Te TS)
   rw [foldStep_eq]
-  exact hyloUP (foldF E).membership _ _ (foldWf E) X
+  exact ⟨fun hX => Rel.Core.thm63_unique (foldF E).membership _ (Rel.Core.inductive_of_acc (foldWf E)) hX
+    (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
 
 /-- Universal property of `fold(e, S)` over `[nil, cons]`: `foldrStep` has the one fixed point `foldrDen`. -/
 theorem foldrUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldrStep Te TS X ↔ X = foldrDen Te TS := by
   show X = foldrStep Te TS X ↔ X = mu (foldrStep Te TS)
   rw [foldrStep_eq]
-  exact hyloUP (foldrF E).membership _ _ (foldrWf E) X
+  exact ⟨fun hX => Rel.Core.thm63_unique (foldrF E).membership _ (Rel.Core.inductive_of_acc (foldrWf E)) hX
+    (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
 
 /-- `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`: the fold is the least fixed point of `c F(X) h`. -/
 theorem fold_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
