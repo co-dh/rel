@@ -1782,6 +1782,16 @@ variable {C D E : Obj}
     simp [prod, Core.Rel.rprodMap, Relation.Comp]
   rw [foldFusion (nilNat R) hS, fmapFusion]
 
+/-- Fusion into a left fold whose step may drop the element (AOP (6.4)):
+    `⦇e, f ∪ π₁⦈ T = ⦇e', g ∪ π₁⦈` when `e T = e'` and `f T = (T × 𝟙) g`; the drop branch fuses by `π₁`'s naturality. -/
+@[rel law] theorem foldDropFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
+    {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (T × 𝟙) ≫ g) : ⦇e, f ⊔ π₁⦈ ≫ T = ⦇e', g ⊔ π₁⦈ :=
+  foldFusion he <|
+  calc (f ⊔ π₁) ≫ T = f ≫ T ⊔ π₁ ≫ T := by rel_step [] (Core.Rel.union_comp f π₁ T)
+    _ = (T × 𝟙) ≫ g ⊔ π₁ ≫ T := by rel_step [] hS
+    _ = (T × 𝟙) ≫ g ⊔ (T × 𝟙) ≫ π₁ := by rel_step [] (prodCompFstEntire T (domId (A := A))).symm
+    _ = (T × 𝟙) ≫ (g ⊔ π₁) := by rel_step [] (Core.Rel.comp_union (T × 𝟙) g π₁).symm
+
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
     ⟨X, Y⟩ ≫ ⟨R, S⟩° = X ≫ R° ⊓ Y ≫ S° := by
