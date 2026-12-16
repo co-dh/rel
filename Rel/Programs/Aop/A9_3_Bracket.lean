@@ -2,6 +2,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.Laws.AopA9_3_Tabulate
 
 rel_module
 
@@ -56,5 +57,22 @@ theorem mctGMono (Z : A ⟶ C) (sz : A.L ⟶ D) (opb : (C × D) × (C × D) ⟶ 
     _ ≤ [Z ≫ le, ((𝟙 × sz) × (𝟙 × sz)) ≫ opb ≫ π₁ ≫ le] := by rel_step [] hrefl
     -- [R, S] T = [R T, S T], at g's definition
     _ = g Z sz opb ≫ le := by rel_step [g, junc] (Core.Rel.junc_comp Z ((((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁) le)
+
+/-- companion (9.10) `row-rec` (p.128), Freyd AOP.A9_3_Bracket.row_rec: `row = ⟨mct, tail row⟩ cons` for
+    `row ≜ tails mct′`, at any `mct`. The prelude's `tails` keeps the empty suffix, so the law holds on every non-empty
+    list (`dom (at 0)`), the book's `nonsingle` being its restriction. -/
+theorem rowRec (mct : A.L ⟶ B) :
+    (dom («at» 0) ≫ tails ≫ L mct : A.L ⟶ B.L) = dom («at» 0) ≫ ⟨mct, tail ≫ tails ≫ L mct⟩ ≫ cons :=
+  calc (dom («at» 0) ≫ tails ≫ L mct : A.L ⟶ B.L)
+    -- tails = ⟨𝟙, tail tails⟩ cons on a non-empty list
+    _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ cons ≫ L mct := by rel_step [] (tailsUnfold (A := A))
+    -- cons mct′ = (𝟙 × mct′)(mct × 𝟙) cons, cons natural
+    _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ (𝟙 × L mct) ≫ (mct × 𝟙) ≫ cons := by rel_step [] (consNat mct)
+    -- × preserves composition: (𝟙 × mct′)(mct × 𝟙) = mct × mct′
+    _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ (mct × L mct) ≫ cons := by
+        rel_step [prod] (Core.BiRelator.prod.map_comp 𝟙 mct (L mct) 𝟙)
+    -- ⟨R, S⟩(mct × V) = ⟨R mct, S V⟩
+    _ = dom («at» 0) ≫ ⟨mct, tail ≫ tails ≫ L mct⟩ ≫ cons := by
+        rel_step [pair, prod] (Core.Rel.rpair_rprodMap 𝟙 (tail ≫ tails) mct (L mct))
 
 end Rel.Programs.Aop
