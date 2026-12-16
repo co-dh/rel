@@ -28,13 +28,16 @@ def check' {A : Obj} (R : A ⟶ A) : (A.L × A) × A.L ⟶ (A.L × A) × A.L :=
   dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋))
 /-- p.155 split ⊆ check' join° perm -/
 def split : N.L ⟶ (N.L × N) × N.L := perm ≫ join° ≫ check' (leq (𝟙 : N ⟶ N))
-/-- B&dM p.155 **`check'_perm`** (companion 6.6e): `check'(R) F = F check'(R)` with `F = (perm×𝟙)×perm`, permuting the
+/-- B&dM p.155 **`check'_perm`** (companion (6.6.3e), p.43): `check'(R) F = F check'(R)` with `F = (perm×𝟙)×perm`, permuting the
     parts keeps the pivot between them, as `b inlist x ⟺ b inlist perm(x)`: each `dom` conjunct commutes with `F` by the
     domain law (`permCorFst`, `permCorSnd`), so their meet does, and `F° = F` turns `⊑` into `=`. -/
 theorem checkPerm {A : Obj} (R : A ⟶ A) : check' R ≫ ((perm × 𝟙) × perm) = ((perm × 𝟙) × perm) ≫ check' R :=
   calc check' R ≫ ((perm × 𝟙) × perm)
       = (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) ≫ ((perm × 𝟙) × perm) := by rel_step [check'] rfl
-    _ = ((perm × 𝟙) × perm) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) := checkPermLaw R
+    _ = ((perm × 𝟙) × perm) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) :=
+      Core.Rel.corefl_comp_eq_of_le (inf_le_left.trans (domLeId _)) permTripleRecip
+        (Core.Rel.corefl_inf_comp_le (domLeId _) (domLeId _) (Core.Rel.dom_comp_le_comp_dom_of (permCorFst R))
+          (Core.Rel.dom_comp_le_comp_dom_of (permCorSnd R)))
     _ = ((perm × 𝟙) × perm) ≫ check' R := by rel_step [check'] rfl
 
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/

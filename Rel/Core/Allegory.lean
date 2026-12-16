@@ -101,6 +101,14 @@ theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
   calc dom (R ≫ S) = 𝟙 X ⊓ (R ≫ (S ≫ (R ≫ S)°)) := by rw [dom, Category.assoc]
     _ ≤ dom R := id_inf_comp_le_dom _ _
 
+/-- Composition subdistributes over meets: `R (S ⊓ T) ≤ R S ⊓ R T`, as composition is monotone. -/
+theorem comp_inf_le (R : X ⟶ Y) (S T : Y ⟶ Z) : R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ T) :=
+  le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)
+
+/-- `dom` is monotone: `R ≤ S ⟹ dom R ≤ dom S`, as `R R°` is monotone in `R`. -/
+theorem dom_mono {R S : X ⟶ Y} (h : R ≤ S) : dom R ≤ dom S :=
+  inf_le_inf_left _ (comp_mono h (recip_mono h))
+
 /-- `dom R R = R`: `≤` is `dom R ≤ 𝟙`, `≥` the modular law at `𝟙`, `R`, `R`. -/
 theorem dom_comp_self (R : X ⟶ Y) : dom R ≫ R = R :=
   le_antisymm
@@ -138,7 +146,7 @@ theorem dom_comp_le_comp_dom (R : X ⟶ Y) (S : X ⟶ Z) : dom R ≫ S ≤ S ≫
 /-- `dom R` commutes with `S` when `S° R ⊑ R T`: the domain law, then `dom (S° R) ⊑ dom (R T) ⊑ dom R`. -/
 theorem dom_comp_le_comp_dom_of {R : X ⟶ Y} {S : X ⟶ X} {T : Y ⟶ Y} (h : S° ≫ R ≤ R ≫ T) : dom R ≫ S ≤ S ≫ dom R :=
   calc dom R ≫ S ≤ S ≫ dom (S° ≫ R) := dom_comp_le_comp_dom R S
-    _ ≤ S ≫ dom (R ≫ T) := comp_mono le_rfl (inf_le_inf_left _ (comp_mono h (recip_mono h)))
+    _ ≤ S ≫ dom (R ≫ T) := comp_mono le_rfl (dom_mono h)
     _ ≤ S ≫ dom R := comp_mono le_rfl (dom_comp_le R T)
 
 /-- An entire `S` (`dom S = 𝟙`) keeps the domain: `dom (R S) = dom R`, locality at `dom S = 𝟙`. -/
@@ -1743,6 +1751,14 @@ theorem dom_comp_le (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ S) ≤ 𝓓 R 
 /-- `𝓓 R R = R` -/
 theorem dom_comp_self (R : Rel α β) : 𝓓 R ≫ R = R :=
   Allegory.dom_comp_self (C := RelObj) (X := .of α) (Y := .of β) R
+
+/-- `R (S ⊓ T) ⊑ R S ⊓ R T` -/
+theorem comp_inf_le (R : Rel α β) (S T : Rel β γ) : R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ T) :=
+  Allegory.comp_inf_le (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
+
+/-- `R ⊑ S ⟹ 𝓓 R ⊑ 𝓓 S` -/
+theorem dom_mono {R S : Rel α β} (h : R ≤ S) : 𝓓 R ≤ 𝓓 S :=
+  Allegory.dom_mono (C := RelObj) (X := .of α) (Y := .of β) h
 
 /-- Locality: `𝓓 (R 𝓓 S) = 𝓓 (R S)` -/
 theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = 𝓓 (R ≫ S) :=
