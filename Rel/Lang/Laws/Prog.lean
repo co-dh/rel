@@ -1715,6 +1715,14 @@ attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Co
   le_antisymm (fun a d ⟨b, _, c, _, hs⟩ => ⟨c, trivial, hs⟩) fun a d ⟨c, _, hs⟩ => by
     obtain ⟨b, hb, -⟩ := idLeOfEntire h a a rfl; exact ⟨b, hb, c, trivial, hs⟩
 
+/-- A simple `R` whose composite `R S` is entire lands in `dom S`: `R ⊑ R dom(S)`; the domain moves past `R` as
+    `dom (R° R S)` (Freyd §2.13), and `R° R ⊑ 𝟙`. -/
+@[rel law] theorem leCompDom {R : A ⟶ B} (S : B ⟶ C) (hs : R° ≫ R ≤ 𝟙) (h : dom (R ≫ S) = 𝟙) : R ≤ R ≫ dom S :=
+  calc R = dom (R ≫ S) ≫ R := by rel_step [] h
+    _ ≤ R ≫ dom (R° ≫ R ≫ S) := Core.Rel.dom_comp_le_comp_dom (R ≫ S) R
+    _ ≤ R ≫ dom (𝟙 ≫ S) := by rel_step [] hs
+    _ = R ≫ dom S := by rel_step [] rfl
+
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
