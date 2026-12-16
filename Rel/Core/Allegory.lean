@@ -1974,39 +1974,57 @@ theorem existsImage_comp_thin_comp_powerRel_le {S : C} {i : X ⟶ S} {j : Y ⟶ 
         rel_step [] (IsCoproduct.inl_comp_junc_recip_comp_inl_recip h Q₁ Q₂)
     _ = thin (mem X) Q₁ := by rel_step [thin] rfl
 
+/-- Maps into `P Y` are told apart by `∋` (B&dM 4.6, reflection): `f = Λ(f ∋) = Λ(g ∋) = g`. -/
+theorem eq_of_comp_mem_eq {T : C} {f g : T ⟶ P Y} (hfE : 𝟙 T ≤ f ≫ f°) (hfS : f° ≫ f ≤ 𝟙 (P Y))
+    (hgE : 𝟙 T ≤ g ≫ g°) (hgS : g° ≫ g ≤ 𝟙 (P Y)) (h : f ≫ mem Y = g ≫ mem Y) : f = g :=
+  calc f = lam (f ≫ mem Y) := by rel_step [] (eq_lam hfE hfS)
+    _ = lam (g ≫ mem Y) := by rel_step [] h
+    _ = g := by rel_step [] (eq_lam hgE hgS)
+
 section Tabular
 variable [Tabular C]
 
+/-- The `x` leg of `powerRel_comp` (B&dM §5.4): `∋° x° z = ∋° P(R S) ≤ R S ∋°` at a tabulation `x° z` of `P(R S)`. -/
+theorem recip_comp_tab_le {T : C} {x : T ⟶ P X} {z : T ⟶ P Z} (R : X ⟶ Y) (S : Y ⟶ Z) (hxz : x° ≫ z = powerRel (mem X) (mem Z) (R ≫ S)) :
+    (mem X)° ≫ x° ≫ z ≤ R ≫ S°° ≫ (mem Z)° :=
+  calc (mem X)° ≫ x° ≫ z = (mem X)° ≫ powerRel (mem X) (mem Z) (R ≫ S) := by rel_step [] hxz
+    _ ≤ (R ≫ S) ≫ (mem Z)° := by rel_step [] (recip_comp_powerRel_le (m := mem X) (n := mem Z) (R ≫ S))
+    _ = R ≫ S°° ≫ (mem Z)° := by rel_step [] (recip_recip S)
+
+/-- The `z` leg of `powerRel_comp` (B&dM §5.4): `∋° z° x = (x° z ∋)° = (P(R S) ∋)° ≤ (∋ R S)°`. -/
+theorem recip_comp_tab_recip_le {T : C} {x : T ⟶ P X} {z : T ⟶ P Z} (R : X ⟶ Y) (S : Y ⟶ Z)
+    (hxz : x° ≫ z = powerRel (mem X) (mem Z) (R ≫ S)) : (mem Z)° ≫ z° ≫ x ≤ S° ≫ R° ≫ (mem X)° :=
+  calc (mem Z)° ≫ z° ≫ x = ((x° ≫ z) ≫ mem Z)° := by rel_step [] rfl
+    _ = (powerRel (mem X) (mem Z) (R ≫ S) ≫ mem Z)° := by rel_step [] hxz
+    _ ≤ (mem X ≫ R ≫ S)° := by rel_step [] (powerRel_comp_le_comp (m := mem X) (n := mem Z) (R ≫ S))
+    _ = S° ≫ R° ≫ (mem X)° := by rel_step [] rfl
+
+/-- **B&dM §5.4**, the `≥` half of `powerRel_comp` at a tabulation `P(R S) = x° z` (freyd `powerRel_comp`): factor it
+    through `h = Λ(x ∋ R ⊓ z ∋ S°)`: `x° z ≤ x° h h° z`, `x° h ≤ P(R)` and `z° h ≤ P(S°) = P(S)°`. -/
+theorem powerRel_comp_ge {T : C} {x : T ⟶ P X} {z : T ⟶ P Z} (hxE : 𝟙 T ≤ x ≫ x°) (hxS : x° ≫ x ≤ 𝟙 (P X))
+    (hzE : 𝟙 T ≤ z ≫ z°) (hzS : z° ≫ z ≤ 𝟙 (P Z)) (R : X ⟶ Y) (S : Y ⟶ Z) (hxz : x° ≫ z = powerRel (mem X) (mem Z) (R ≫ S)) :
+    powerRel (mem X) (mem Z) (R ≫ S) ≤ powerRel (mem X) (mem Y) R ≫ powerRel (mem Y) (mem Z) S :=
+  calc powerRel (mem X) (mem Z) (R ≫ S) = x° ≫ 𝟙 T ≫ z := by rel_step [] hxz
+    _ ≤ x° ≫ (lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°) ≫ (lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))°) ≫ z := by rel_step [] (lam_entire (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))
+    _ = (x° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°)) ≫ (z° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))° := by rel_step [] rfl
+    _ ≤ powerRel (mem X) (mem Y) R ≫ (z° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))° := by
+        rel_step [] (recip_comp_lam_le_powerRel hxS hzE R S° (recip_comp_tab_le R S hxz))
+    _ = powerRel (mem X) (mem Y) R ≫ (z° ≫ lam (z ≫ mem Z ≫ S° ⊓ x ≫ mem X ≫ R))° := by rel_step [] (inf_comm (x ≫ mem X ≫ R) (z ≫ mem Z ≫ S°))
+    _ ≤ powerRel (mem X) (mem Y) R ≫ (powerRel (mem Z) (mem Y) S°)° := by
+        rel_step [] (recip_comp_lam_le_powerRel hzS hxE S° R (recip_comp_tab_recip_le R S hxz))
+    _ = powerRel (mem X) (mem Y) R ≫ powerRel (mem Y) (mem Z) S := by rel_step [] (powerRel_recip (m := mem Y) (n := mem Z) S)
+
 /-- **B&dM §5.4**: `P(𝟙) = 𝟙` at `∋`, whose maps `Λ` tells apart: `f = Λ(f ∋) = Λ(g ∋) = g` (`lam_up`). -/
 theorem powerRel_id : powerRel (mem X) (mem X) (𝟙 X) = 𝟙 (P X) :=
-  powerRel_id_of_ext fun hfE hfS hgE hgS h => (eq_lam hfE hfS).trans ((congrArg lam h).trans (eq_lam hgE hgS).symm)
+  powerRel_id_of_ext eq_of_comp_mem_eq
 
 /-- **B&dM §5.4**: `P(R) P(S) = P(R S)`. `≤` is `powerRel_comp_le`; `≥` tabulates `P(R S) = x° z` and factors it through
     `h = Λ(x ∋ R ⊓ z ∋ S°)`: `x° z ≤ x° h h° z`, `x° h ≤ P(R)` and `z° h ≤ P(S°) = P(S)°`, the two legs (freyd
     `powerRel_comp`). -/
 theorem powerRel_comp (R : X ⟶ Y) (S : Y ⟶ Z) :
     powerRel (mem X) (mem Y) R ≫ powerRel (mem Y) (mem Z) S = powerRel (mem X) (mem Z) (R ≫ S) := by
-  refine le_antisymm (powerRel_comp_le R S) ?_
   obtain ⟨T, x, z, hxE, hxS, hzE, hzS, hxz, -⟩ := Tabular.tabulate (powerRel (mem X) (mem Z) (R ≫ S))
-  have hx : x° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°) ≤ powerRel (mem X) (mem Y) R :=
-    recip_comp_lam_le_powerRel hxS hzE R S° <|
-      calc (mem X)° ≫ x° ≫ z = (mem X)° ≫ powerRel (mem X) (mem Z) (R ≫ S) := by rw [hxz]
-        _ ≤ (R ≫ S) ≫ (mem Z)° := recip_comp_powerRel_le _
-        _ = R ≫ S°° ≫ (mem Z)° := by rw [recip_recip, Category.assoc]
-  have hz : z° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°) ≤ (powerRel (mem Y) (mem Z) S)° := by
-    rw [inf_comm, ← powerRel_recip]
-    exact recip_comp_lam_le_powerRel hzS hxE S° R <|
-      calc (mem Z)° ≫ z° ≫ x = ((x° ≫ z) ≫ mem Z)° := by simp only [recip_comp, recip_recip, Category.assoc]
-        _ ≤ (mem X ≫ R ≫ S)° := recip_mono (by rw [hxz]; exact powerRel_comp_le_comp _)
-        _ = S° ≫ R° ≫ (mem X)° := by simp only [recip_comp, Category.assoc]
-  calc powerRel (mem X) (mem Z) (R ≫ S) = x° ≫ z := hxz.symm
-    _ = x° ≫ 𝟙 T ≫ z := by rw [Category.id_comp]
-    _ ≤ x° ≫ (lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°) ≫ (lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))°) ≫ z :=
-        comp_mono le_rfl (comp_mono (lam_entire _) le_rfl)
-    _ = (x° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°)) ≫ (z° ≫ lam (x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S°))° := by
-        rw [recip_comp, recip_recip]; simp only [Category.assoc]
-    _ ≤ powerRel (mem X) (mem Y) R ≫ (powerRel (mem Y) (mem Z) S)°° := comp_mono hx (recip_mono hz)
-    _ = powerRel (mem X) (mem Y) R ≫ powerRel (mem Y) (mem Z) S := by rw [recip_recip]
+  exact le_antisymm (powerRel_comp_le R S) (powerRel_comp_ge hxE hxS hzE hzS R S hxz)
 
 /-- `P(f) ≤ E(f)` for a map `f`: `P(f) ≤ E(f) E(f)° P(f) ≤ E(f) P(f)° P(f) = E(f) P(f° f) ≤ E(f) P(𝟙) = E(f)`. -/
 theorem powerRel_le_existsImage {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) :
