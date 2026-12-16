@@ -189,6 +189,17 @@ variable {A : Obj}
     (calc «∋» = 𝟙 ≫ «∋» := by rel_step [] (Relation.eq_comp (r := («∋» : A.L ⟶ A))).symm
       _ ≤ perm ≫ «∋» := by rel_step [] (idLePerm (A := A)))
 
+/-- `(𝟙 × perm) cons ⊑ cons perm`: permuting the tail permutes the whole list (B&dM p.155, split-step's `perm` through
+    `cons`); through `perm = bagify bagify°`, bagging `a :: xs` reads only the bag of `xs` (`consBagify`). -/
+@[rel law] theorem consPerm : ((𝟙 : A ⟶ A) × perm) ≫ cons ≤ cons ≫ perm :=
+  calc ((𝟙 : A ⟶ A) × perm) ≫ cons = ((𝟙 : A ⟶ A) × (bagify ≫ bagify°)) ≫ cons := by rel_step [] (permBag (A := A))
+    _ = ((𝟙 : A ⟶ A) × bagify) ≫ ((𝟙 : A ⟶ A) × bagify°) ≫ cons := by
+        rel_step [prod] (prodComp (𝟙 : A ⟶ A) 𝟙 (bagify : A.L ⟶ A.Bag) bagify°)
+    _ ≤ ((𝟙 : A ⟶ A) × bagify) ≫ ((𝟙 : A ⟶ A) × bagify°) ≫ cons ≫ bagify ≫ bagify° := by
+        rel_step [] (Rel.Lang.bagify_entire (B := A))
+    _ = cons ≫ bagify ≫ bagify° := by rel_step [] (consBagify (A := A))
+    _ = cons ≫ perm := by rel_step [] (permBag (A := A))
+
 /-- `perm° = perm`: `perm = bagify bagify°` is its own converse. -/
 @[rel law] theorem permRecip : (perm : A.L ⟶ A.L)° = perm :=
   calc (perm : A.L ⟶ A.L)° = (bagify ≫ bagify°)° := congrArg flip permBag
