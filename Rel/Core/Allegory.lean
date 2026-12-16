@@ -142,6 +142,18 @@ theorem dom_comp_self (R : X ⟶ Y) : dom R ≫ R = R :=
     _ = (𝟙 X ≫ R) ⊓ R := inf_of_le_right (modular (𝟙 X) R R)
     _ = R := by rel_step [] (inf_idem R)
 
+
+/-- `W n ≤ m R ⟹ dom(W°) n ≤ n R° R` (freyd `powerRel_inl_thinRel`, B&dM Ex 9.5): `dom(W°) n ≤ W° W n ⊓ n ≤ W° m R ⊓ n`, then
+    the modular law. -/
+theorem dom_recip_comp_le {A B X' Y' : C} {W : A ⟶ B} {m : A ⟶ X'} {n : B ⟶ Y'} {R : X' ⟶ Y'} (h : W ≫ n ≤ m ≫ R) :
+    dom W° ≫ n ≤ n ≫ R° ≫ R :=
+  calc dom W° ≫ n = dom W° ≫ n ⊓ n := by
+        rel_step [dom] (inf_of_le_left (comp_mono (inf_le_left (a := 𝟙 B) (b := W° ≫ W°°)) (le_refl n)))
+    _ ≤ (W° ≫ W) ≫ n ⊓ n := by rel_step [dom] (inf_le_right (a := 𝟙 B) (b := W° ≫ W°°))
+    _ ≤ W° ≫ m ≫ R ⊓ n := by rel_step [] h
+    _ ≤ (W° ≫ m ⊓ n ≫ R°) ≫ R := by rel_step [] (modular (W° ≫ m) R n)
+    _ ≤ n ≫ R° ≫ R := by rel_step [] (inf_le_right (a := W° ≫ m) (b := n ≫ R°))
+
 /-- An `R` above `𝟙` is entire: `𝟙 ≤ R ⟹ dom R = 𝟙`. -/
 theorem dom_eq_id_of_id_le {R : X ⟶ X} (h : 𝟙 X ≤ R) : dom R = 𝟙 X :=
   calc dom R = 𝟙 X ⊓ (R ≫ R°) := by rel_step [dom] rfl
@@ -446,6 +458,22 @@ theorem sumMap_junc {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (h : IsCoproduct i' j') (R
 /-- `[R, T]° = R° i ⊔ T° j`. -/
 theorem junc_recip (R : X ⟶ Z) (T : Y ⟶ Z) : (junc i j R T)° = R° ≫ i ⊔ T° ≫ j :=
   calc (junc i j R T)° = R° ≫ i ⊔ T° ≫ j := by rel_step [junc] (recip_sup (i° ≫ R) (j° ≫ T))
+
+/-- `i [Q₁ i, Q₂ j]° i° = Q₁°` (B&dM Ex 9.5, `Q₁ + Q₂` restricted to the left summand): the converse arms meet
+    `i` in `i i° = 𝟙` on the left and `i j° = ⊥` on the right. -/
+theorem IsCoproduct.inl_comp_junc_recip_comp_inl_recip {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X)
+    (Q₂ : Y ⟶ Y) : i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° = Q₁° :=
+  calc i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° = i ≫ (i° ≫ Q₁° ≫ i ⊔ j° ≫ Q₂° ≫ j) ≫ i° := by
+        rel_step [] (junc_recip (i := i) (j := j) (Q₁ ≫ i) (Q₂ ≫ j))
+    _ = i ≫ (i° ≫ Q₁° ≫ i ≫ i° ⊔ j° ≫ Q₂° ≫ j ≫ i°) := by
+        rel_step [] (sup_comp (i° ≫ Q₁° ≫ i) (j° ≫ Q₂° ≫ j) i°)
+    _ = i ≫ i° ≫ Q₁° ≫ i ≫ i° ⊔ i ≫ j° ≫ Q₂° ≫ j ≫ i° := by
+        rel_step [] (comp_sup i (i° ≫ Q₁° ≫ i ≫ i°) (j° ≫ Q₂° ≫ j ≫ i°))
+    _ = i ≫ i° ≫ Q₁° ⊔ i ≫ j° ≫ Q₂° ≫ j ≫ i° := by rel_step [] (IsCoproduct.inl_recip h)
+    _ = Q₁° ⊔ i ≫ j° ≫ Q₂° ≫ j ≫ i° := by rel_step [] (IsCoproduct.inl_recip h)
+    _ = Q₁° ⊔ ⊥ ≫ Q₂° ≫ j ≫ i° := by rel_step [] (IsCoproduct.inl_inr h)
+    _ = Q₁° ⊔ ⊥ := by rel_step [] (bot_comp (X := X) (Q₂° ≫ j ≫ i°))
+    _ = Q₁° := by rel_step [] (sup_bot_eq Q₁°)
 
 /-- `(R + T)° = R° + T°`. -/
 theorem junc_sumMap_recip {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (R : X ⟶ X') (T : Y ⟶ Y') :
@@ -1398,6 +1426,20 @@ theorem powerRel_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : powerRel m n R ≫ powerR
         rel_step [] (recip_mono (recip_comp_powerRel_le (m := n) (n := k) S))
     _ = powerRel m k (R ≫ S) := by rel_step [powerRel] rfl
 
+/-- `W n ≤ m R ⟹ dom(W°) ≤ P(R° R)` (freyd `powerRel_inl_thinRel`'s `dom X° ≤ P(i° i)`, B&dM Ex 9.5): both divisions of
+    `P(R° R)` hold at `dom(W°)` by `dom_recip_comp_le`, `dom(W°)` its own converse. -/
+theorem dom_recip_le_powerRel {A B X' Y' : C} {W : A ⟶ B} {m : A ⟶ X'} {n : B ⟶ Y'} {R : X' ⟶ Y'}
+    (h : W ≫ n ≤ m ≫ R) : dom W° ≤ powerRel n n (R° ≫ R) :=
+  calc dom W° = dom W° ⊓ dom W° := by rel_step [] (inf_idem (dom W°))
+    _ ≤ (dom W° ≫ n) / n ⊓ dom W° := by rel_step [] (GaloisConnection.le_u_l (galois_rdiv n) (dom W°))
+    _ ≤ (n ≫ R° ≫ R) / n ⊓ dom W° := by rel_step [] (dom_recip_comp_le h)
+    _ ≤ (n ≫ R° ≫ R) / n ⊓ (((dom W°)° ≫ n) / n)° := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv n) (dom W°)°)
+    _ = (n ≫ R° ≫ R) / n ⊓ ((dom W° ≫ n) / n)° := by
+        rel_step [dom] (corefl_recip (inf_le_left (a := 𝟙 B) (b := W° ≫ W°°) : dom W° ≤ 𝟙 B))
+    _ ≤ (n ≫ R° ≫ R) / n ⊓ ((n ≫ R° ≫ R) / n)° := by rel_step [] (dom_recip_comp_le h)
+    _ = powerRel n n (R° ≫ R) := by rel_step [powerRel] rfl
+
 end DivisionAllegory
 
 /-- A tabular allegory (Freyd §2.14): every `R` is `f° g` for a jointly monic pair of maps `f`, `g`. A mixin over the
@@ -1862,6 +1904,67 @@ theorem lam_comp_thin_comp_powerRel_comp_est_le {S B : C} (W : X ⟶ S) (Q : S �
     _ ≤ lam W ≫ mem S ≫ K := by rel_step [] (thin_comp_le (mem S) Q)
     _ = W ≫ K := by rel_step [] (Λ_eps_eq W)
 
+/-- `thin(Q) E(f) ∋ ≤ ∋ f` (freyd `powerRel_inl_thinRel`, B&dM Ex 9.5): `E(f) ∋ = ∋ f`, then thinning shrinks. -/
+theorem thin_comp_existsImage_comp_mem_le (f : X ⟶ Y) (Q : X ⟶ X) :
+    (thin (mem X) Q ≫ existsImage f) ≫ mem Y ≤ mem X ≫ f :=
+  calc (thin (mem X) Q ≫ existsImage f) ≫ mem Y = thin (mem X) Q ≫ mem X ≫ f := by
+        rel_step [existsImage] (Λ_eps_eq (mem X ≫ f))
+    _ ≤ mem X ≫ f := by rel_step [] (thin_comp_le (mem X) Q)
+
+/-- `E(f) thin(Q) ∋ ≤ ∋ f` (freyd `powerRel_inl_thinRel`, B&dM Ex 9.5): thinning shrinks, then `E(f) ∋ = ∋ f`. -/
+theorem existsImage_comp_thin_comp_mem_le (f : X ⟶ Y) (Q : Y ⟶ Y) :
+    (existsImage f ≫ thin (mem Y) Q) ≫ mem Y ≤ mem X ≫ f :=
+  calc (existsImage f ≫ thin (mem Y) Q) ≫ mem Y ≤ existsImage f ≫ mem Y := by rel_step [] (thin_comp_le (mem Y) Q)
+    _ = mem X ≫ f := by rel_step [existsImage] (Λ_eps_eq (mem X ≫ f))
+
+open DistributiveAllegory in
+/-- The `∋°` half of `thin(Q₁) P(i) ≤ P(i) thin(Q₁ + Q₂)` (freyd `powerRel_inl_thinRel`, B&dM Ex 9.5):
+    `i° ∋° thin(Q₁) E(i) ≤ i° Q₁° ∋° E(i) ≤ i° Q₁° i ∋° ≤ (Q₁ + Q₂)° ∋°`. -/
+theorem recip_comp_thin_comp_existsImage_le {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X)
+    (Q₂ : Y ⟶ Y) : (mem X ≫ i)° ≫ thin (mem X) Q₁ ≫ existsImage i ≤ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)° :=
+  calc (mem X ≫ i)° ≫ thin (mem X) Q₁ ≫ existsImage i ≤ i° ≫ Q₁° ≫ (mem X)° ≫ existsImage i := by
+        rel_step [] (recip_comp_thin_le (mem X) Q₁)
+    _ ≤ i° ≫ Q₁° ≫ i ≫ (mem S)° := by rel_step [] (recip_mem_comp_existsImage_le (ge_of_eq (IsCoproduct.inl_recip h)))
+    _ ≤ (i° ≫ Q₁° ≫ i ⊔ j° ≫ Q₂° ≫ j) ≫ (mem S)° := by
+        rel_step [] (le_sup_left (a := i° ≫ Q₁° ≫ i) (b := j° ≫ Q₂° ≫ j))
+    _ = (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)° := by rel_step [] (junc_recip (i := i) (j := j) (Q₁ ≫ i) (Q₂ ≫ j))
+
+open DistributiveAllegory in
+/-- `E(i) thin(Q₁ + Q₂) P(i°) ≤ thin(Q₁)` (freyd `powerRel_inl_thinRel`'s `X P(i°) ≤ thin(Q₁)`, B&dM Ex 9.5), by the two
+    divisions of `thin(Q₁)`: `… ∋ ≤ E(i) ∋ i° = ∋ i i° = ∋` and `∋° … ≤ i (Q₁ + Q₂)° i° ∋° = Q₁° ∋°`. -/
+theorem existsImage_comp_thin_comp_powerRel_le {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X)
+    (Q₂ : Y ⟶ Y) : existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° ≤ thin (mem X) Q₁ :=
+  calc existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i°
+      = existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° ⊓
+          existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° := by
+        rel_step [] (inf_idem (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i°))
+    _ ≤ ((existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i°) ≫ mem X) / mem X ⊓
+          existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv (mem X))
+          (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i°))
+    _ ≤ (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ mem S ≫ i°) / mem X ⊓
+          existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° := by
+        rel_step [] (powerRel_comp_le_comp (m := mem S) (n := mem X) i°)
+    _ ≤ (existsImage i ≫ mem S ≫ i°) / mem X ⊓
+          existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° := by
+        rel_step [] (thin_comp_le (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))
+    _ = (mem X ≫ i ≫ i°) / mem X ⊓ existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° := by
+        rel_step [existsImage] (Λ_eps_eq (mem X ≫ i))
+    _ = mem X / mem X ⊓ existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° := by
+        rel_step [] (IsCoproduct.inl_recip h)
+    _ ≤ mem X / mem X ⊓ (mem X)° \ ((mem X)° ≫ existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i°) := by
+        rel_step [] (GaloisConnection.le_u_l (galois_ldiv (mem X)°)
+          (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i°))
+    _ ≤ mem X / mem X ⊓ (mem X)° \ (i ≫ (mem S)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i°) := by
+        rel_step [] (recip_mem_comp_existsImage_le (ge_of_eq (IsCoproduct.inl_recip h)))
+    _ ≤ mem X / mem X ⊓ (mem X)° \ (i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)° ≫ powerRel (mem S) (mem X) i°) := by
+        rel_step [] (recip_comp_thin_le (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))
+    _ ≤ mem X / mem X ⊓ (mem X)° \ (i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° ≫ (mem X)°) := by
+        rel_step [] (recip_comp_powerRel_le (m := mem S) (n := mem X) i°)
+    _ = mem X / mem X ⊓ (mem X)° \ (Q₁° ≫ (mem X)°) := by
+        rel_step [] (IsCoproduct.inl_comp_junc_recip_comp_inl_recip h Q₁ Q₂)
+    _ = thin (mem X) Q₁ := by rel_step [thin] rfl
+
 section Tabular
 variable [Tabular C]
 
@@ -2018,6 +2121,26 @@ theorem powerRel_inr_est {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i 
       = powerRel (mem Y) (mem S) j ≫ est (junc j i (Q₂ ≫ j) (Q₁ ≫ i)) := by rel_step [] (junc_swap (i := i) (j := j) (Q₁ ≫ i) (Q₂ ≫ j))
     _ = est Q₂ ≫ j := powerRel_inl_est h.swap Q₂ Q₁
 
+open DistributiveAllegory in
+/-- The `≤` half of `powerRel_inl_thin` (freyd `powerRel_inl_thinRel`, B&dM Ex 9.5): `X = E(i) thin(Q₁ + Q₂)` is
+    `X dom X°`, `dom X° ≤ P(i° i) = P(i°) P(i)` and `X P(i°) ≤ thin(Q₁)`. -/
+theorem existsImage_comp_thin_le {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
+    existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≤ thin (mem X) Q₁ ≫ existsImage i :=
+  calc existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
+      = (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ (dom (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°)° := by
+        rel_step [] (dom_comp_self (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°)
+    _ = (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ dom (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° := by
+        rel_step [dom] (corefl_recip (inf_le_left (a := 𝟙 (P S)) (b := (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°°) :
+          dom (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≤ 𝟙 (P S)))
+    _ ≤ (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ powerRel (mem S) (mem S) (i° ≫ i) := by
+        rel_step [] (dom_recip_le_powerRel (existsImage_comp_thin_comp_mem_le i (junc i j (Q₁ ≫ i) (Q₂ ≫ j))))
+    _ = (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ powerRel (mem S) (mem X) i° ≫ powerRel (mem X) (mem S) i := by
+        rel_step [] (powerRel_comp i° i)
+    _ ≤ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i := by
+        rel_step [] (existsImage_comp_thin_comp_powerRel_le h Q₁ Q₂)
+    _ = thin (mem X) Q₁ ≫ existsImage i := by
+        rel_step [] (powerRel_eq_existsImage (ge_of_eq (IsCoproduct.inl_recip h)) (IsCoproduct.inl_simple h))
+
 open DistributiveAllegory DivisionAllegory in
 /-- freyd `powerRel_inl_thinRel` (B&dM Ex 9.5, companion `dp-disjoint`, p.222): `P(i) thin(Q₁ + Q₂) = thin(Q₁) P(i)`.
     `P(i) = Λ(∋ i)` is a map with `P(i) ∋ = ∋ i`. `≥`: `P(i)° thin(Q₁) P(i) ≤ thin(Q₁ + Q₂)` by the counits of the two
@@ -2026,108 +2149,15 @@ open DistributiveAllegory DivisionAllegory in
 theorem powerRel_inl_thin {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
     powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) =
       thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i :=
-  have hf : powerRel (mem X) (mem S) i = lam (mem X ≫ i) :=
-    powerRel_eq_existsImage h.inl_recip.ge (le_sup_left.trans_eq h.cover)
-  have hfE : 𝟙 (P X) ≤ powerRel (mem X) (mem S) i ≫ (powerRel (mem X) (mem S) i)° := by rw [hf]; exact lam_entire _
-  have hfS : (powerRel (mem X) (mem S) i)° ≫ powerRel (mem X) (mem S) i ≤ 𝟙 (P S) := by rw [hf]; exact lam_simple _
-  have hfn : powerRel (mem X) (mem S) i ≫ mem S = mem X ≫ i := by rw [hf]; exact Λ_eps_eq _
-  have hQ : i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° = Q₁° :=
-    calc i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° = i ≫ ((i° ≫ Q₁°) ≫ i ⊔ (j° ≫ Q₂°) ≫ j) ≫ i° := by
-          rw [junc_recip, recip_comp, recip_comp]
-      _ = (i ≫ i°) ≫ Q₁° ≫ (i ≫ i°) ⊔ (i ≫ j°) ≫ Q₂° ≫ (j ≫ i°) := by simp only [sup_comp, comp_sup, Category.assoc]
-      _ = Q₁° := by rw [h.inl_recip, h.inl_inr, h.inr_inl, Category.id_comp, Category.comp_id, bot_comp, sup_bot_eq]
-  have hge : thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i ≤
-      powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) :=
-    (galois_map_comp hfE hfS).le_u <| le_inf ((galois_rdiv (mem S)).le_u <|
-      calc ((powerRel (mem X) (mem S) i)° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i) ≫ mem S
-          = (powerRel (mem X) (mem S) i)° ≫ (thin (mem X) Q₁ ≫ mem X) ≫ i := by simp only [Category.assoc, hfn]
-        _ ≤ (powerRel (mem X) (mem S) i)° ≫ mem X ≫ i := comp_mono le_rfl (comp_mono (thin_comp_le _ _) le_rfl)
-        _ = ((powerRel (mem X) (mem S) i)° ≫ powerRel (mem X) (mem S) i) ≫ mem S := by rw [Category.assoc, hfn]
-        _ ≤ 𝟙 (P S) ≫ mem S := comp_mono hfS le_rfl
-        _ = mem S := Category.id_comp _)
-      ((galois_ldiv (mem S)°).le_u <|
-      calc (mem S)° ≫ (powerRel (mem X) (mem S) i)° ≫ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i
-          = i° ≫ ((mem X)° ≫ thin (mem X) Q₁) ≫ powerRel (mem X) (mem S) i := by
-            rw [← Category.assoc, ← recip_comp, hfn, recip_comp]; simp only [Category.assoc]
-        _ ≤ i° ≫ (Q₁° ≫ (mem X)°) ≫ powerRel (mem X) (mem S) i :=
-            comp_mono le_rfl (comp_mono (recip_comp_thin_le _ _) le_rfl)
-        _ = (i° ≫ Q₁°) ≫ (mem X)° ≫ powerRel (mem X) (mem S) i := by simp only [Category.assoc]
-        _ ≤ (i° ≫ Q₁°) ≫ i ≫ (mem S)° := comp_mono le_rfl (recip_comp_powerRel_le _)
-        _ = ((i° ≫ Q₁°) ≫ i) ≫ (mem S)° := (Category.assoc _ _ _).symm
-        _ ≤ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)° := comp_mono (by rw [junc_recip, recip_comp]; exact le_sup_left) le_rfl)
-  have hX : powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) =
-      (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
-        dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° :=
-    calc powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
-        = (dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
-            (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°)° := by
-          rw [dom_comp_self, recip_recip]
-      _ = _ := by rw [recip_comp, recip_recip, corefl_recip (show dom _ ≤ 𝟙 _ from inf_le_left)]
-  have hTn : dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem S ≤
-      mem S ≫ i° ≫ i :=
-    calc dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem S
-        ≤ ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem X) ≫ i ⊓ mem S :=
-          le_inf (calc _ ≤ ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
-                  (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°°) ≫ mem S :=
-                comp_mono inf_le_right le_rfl
-              _ = (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
-                  powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ mem S := by
-                simp only [recip_recip, Category.assoc]
-              _ ≤ (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫
-                  powerRel (mem X) (mem S) i ≫ mem S := comp_mono le_rfl (comp_mono le_rfl (thin_comp_le _ _))
-              _ = _ := by rw [hfn, Category.assoc])
-            ((comp_mono inf_le_left le_rfl).trans (Category.id_comp _).le)
-      _ ≤ ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem X ⊓ mem S ≫ i°) ≫ i :=
-          modular _ _ _
-      _ ≤ (mem S ≫ i°) ≫ i := comp_mono inf_le_right le_rfl
-      _ = mem S ≫ i° ≫ i := Category.assoc _ _ _
-  have hT : dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≤
-      powerRel (mem S) (mem X) i° ≫ powerRel (mem X) (mem S) i := by
-    rw [powerRel_comp]
-    exact le_powerRel_iff.2 ⟨hTn, calc
-      (mem S)° ≫ dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°
-          = (dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem S)° := by
-            rw [recip_comp _ (mem S), corefl_recip (show dom _ ≤ 𝟙 _ from inf_le_left)]
-        _ ≤ (mem S ≫ i° ≫ i)° := recip_mono hTn
-        _ = (i° ≫ i) ≫ (mem S)° := by rw [recip_comp, recip_comp, recip_recip]⟩
-  have hXG : (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
-      powerRel (mem S) (mem X) i° ≤ thin (mem X) Q₁ :=
-    le_inf ((galois_rdiv (mem X)).le_u <|
-      calc ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
-            powerRel (mem S) (mem X) i°) ≫ mem X
-          = powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
-            powerRel (mem S) (mem X) i° ≫ mem X := by simp only [Category.assoc]
-        _ ≤ powerRel (mem X) (mem S) i ≫ (thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ mem S) ≫ i° := by
-            simpa only [Category.assoc] using comp_mono (le_refl (powerRel (mem X) (mem S) i))
-              (comp_mono (le_refl (thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))) (powerRel_comp_le_comp i°))
-        _ ≤ powerRel (mem X) (mem S) i ≫ mem S ≫ i° := comp_mono le_rfl (comp_mono (thin_comp_le _ _) le_rfl)
-        _ = mem X ≫ i ≫ i° := by rw [← Category.assoc, hfn, Category.assoc]
-        _ = mem X := by rw [h.inl_recip, Category.comp_id])
-    ((galois_ldiv (mem X)°).le_u <|
-      calc (mem X)° ≫ (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
-            powerRel (mem S) (mem X) i°
-          = ((mem X)° ≫ powerRel (mem X) (mem S) i) ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫
-            powerRel (mem S) (mem X) i° := by simp only [Category.assoc]
-        _ ≤ (i ≫ (mem S)°) ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ≫ powerRel (mem S) (mem X) i° :=
-            comp_mono (recip_comp_powerRel_le _) le_rfl
-        _ = i ≫ ((mem S)° ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ powerRel (mem S) (mem X) i° := by
-            simp only [Category.assoc]
-        _ ≤ i ≫ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)°) ≫ powerRel (mem S) (mem X) i° :=
-            comp_mono le_rfl (comp_mono (recip_comp_thin_le _ _) le_rfl)
-        _ = i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ (mem S)° ≫ powerRel (mem S) (mem X) i° := by simp only [Category.assoc]
-        _ ≤ i ≫ (junc i j (Q₁ ≫ i) (Q₂ ≫ j))° ≫ i° ≫ (mem X)° :=
-            comp_mono le_rfl (comp_mono le_rfl (recip_comp_powerRel_le _))
-        _ = Q₁° ≫ (mem X)° := by rw [← Category.assoc, ← Category.assoc, Category.assoc i, hQ])
-  le_antisymm
-    (calc powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
-        = (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
-            dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° := hX
-      _ ≤ (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
-            powerRel (mem S) (mem X) i° ≫ powerRel (mem X) (mem S) i := comp_mono le_rfl hT
-      _ = ((powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
-            powerRel (mem S) (mem X) i°) ≫ powerRel (mem X) (mem S) i := (Category.assoc _ _ _).symm
-      _ ≤ thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i := comp_mono hXG le_rfl)
-    hge
+  calc powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) = existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) := by
+        rel_step [] (powerRel_eq_existsImage (ge_of_eq (IsCoproduct.inl_recip h)) (IsCoproduct.inl_simple h))
+    _ = existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) ⊓ thin (mem X) Q₁ ≫ existsImage i := by
+        rel_step [] (inf_of_le_left (existsImage_comp_thin_le h Q₁ Q₂))
+    _ = thin (mem X) Q₁ ≫ existsImage i := by
+        rel_step [existsImage] (inf_of_le_right (le_lam_comp_thin (thin_comp_existsImage_comp_mem_le i Q₁)
+          (recip_comp_thin_comp_existsImage_le h Q₁ Q₂)))
+    _ = thin (mem X) Q₁ ≫ powerRel (mem X) (mem S) i := by
+        rel_step [] (powerRel_eq_existsImage (ge_of_eq (IsCoproduct.inl_recip h)) (IsCoproduct.inl_simple h))
 
 open DistributiveAllegory in
 /-- freyd `dp_disjoint_branch` (B&dM Ex 9.5, companion `dp-disjoint`, p.222): on `ran V₁`, disjoint from `ran V₂`,
