@@ -81,101 +81,157 @@ def Membership.toOplax {O : Type _} {El : O → Type} {F : Relator El} (M : Memb
 section Theorem63
 variable {A B C : Type} {F : Relator} (M : Membership F)
 
-/-- The induction step of Theorem 6.3 (companion (6.5d), p.149): where `W S ∋ ≤ ⊤ Q`, the points `𝟙 ⊓ ⊤ W` that `W`
-    reaches go through `S` into `F(Q)`: for `U ≤ S` with `U ∋ ≤ ⊤ Q`, `U ≤ U (𝟙 ⊓ U° U)` (modular law), and `𝟙 ⊓ U° U`
-    keeps only the `s` whose members pass `Q`, which `all` sends into `F(Q)`. -/
+/-- `(𝟙 ⊓ U° U) ∋ ≤ ∋ Q` when `U ∋ ≤ ⊤ Q` (companion (6.5d), p.149; freyd A6_5 `membership_step`, its `hG`): `⊓`
+    under `≫`, `U ∋ ≤ ⊤ Q`, the modular law, `Q° = Q` and `Q Q = Q` (`Q` coreflexive). -/
+theorem membership_dom_le (U : _root_.Rel B (F.F B)) {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B)
+    (hU : U ≫ M.mem B ≤ (⊤ : _root_.Rel B B) ≫ Q) : (𝟙 (F.F B) ⊓ U° ≫ U) ≫ M.mem B ≤ M.mem B ≫ Q :=
+  calc (𝟙 (F.F B) ⊓ U° ≫ U) ≫ M.mem B ≤ (𝟙 (F.F B) ≫ M.mem B) ⊓ ((U° ≫ U) ≫ M.mem B) :=
+        le_inf (comp_mono inf_le_left le_rfl) (comp_mono inf_le_right le_rfl)
+    _ = M.mem B ⊓ U° ≫ U ≫ M.mem B := by rel_step [] rfl
+    _ ≤ M.mem B ⊓ U° ≫ (⊤ : _root_.Rel B B) ≫ Q := inf_le_inf_left _ (comp_mono le_rfl hU)
+    _ = ((U° ≫ (⊤ : _root_.Rel B B)) ≫ Q) ⊓ M.mem B := by rel_step [] (inf_comm (M.mem B) (U° ≫ ⊤ ≫ Q))
+    _ ≤ ((U° ≫ (⊤ : _root_.Rel B B)) ⊓ M.mem B ≫ Q°) ≫ Q := modular _ _ _
+    _ ≤ (M.mem B ≫ Q°) ≫ Q := comp_mono inf_le_right le_rfl
+    _ = (M.mem B ≫ Q) ≫ Q := by rel_step [] (Allegory.corefl_recip (C := RelObj) hQ)
+    _ = M.mem B ≫ Q := by rel_step [] (Allegory.corefl_comp_self (C := RelObj) hQ)
+
+/-- The points `W` reaches, then `S ∋`, land in `⊤ Q` (companion (6.5d), p.149; freyd A6_5 `membership_step`, its
+    `hUm`): drop `𝟙`, then `W S ∋ ≤ ⊤ Q`, then `⊤ ⊤ ≤ ⊤`. -/
+theorem membership_reach (S : _root_.Rel B (F.F B)) {Q : _root_.Rel B B} (W : _root_.Rel C B)
+    (hW : W ≫ S ≫ M.mem B ≤ (⊤ : _root_.Rel C B) ≫ Q) :
+    ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ M.mem B ≤ (⊤ : _root_.Rel B B) ≫ Q :=
+  calc ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ M.mem B ≤ (((⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ M.mem B :=
+        comp_mono (comp_mono inf_le_right le_rfl) le_rfl
+    _ = (⊤ : _root_.Rel B C) ≫ W ≫ S ≫ M.mem B := by rel_step [] rfl
+    _ ≤ (⊤ : _root_.Rel B C) ≫ (⊤ : _root_.Rel C B) ≫ Q := comp_mono le_rfl hW
+    _ = ((⊤ : _root_.Rel B C) ≫ (⊤ : _root_.Rel C B)) ≫ Q := by rel_step [] rfl
+    _ ≤ (⊤ : _root_.Rel B B) ≫ Q := comp_mono le_top le_rfl
+
+/-- The induction step of Theorem 6.3 (companion (6.5d), p.149; freyd A6_5 `membership_step`): where `W S ∋ ≤ ⊤ Q`,
+    the points `𝟙 ⊓ ⊤ W` that `W` reaches go through `S` into `F(Q)`: for `U = (𝟙 ⊓ ⊤ W) S`, `U ≤ U (𝟙 ⊓ U° U)`
+    (modular law), `U ≤ S`, and `𝟙 ⊓ U° U` keeps only the `s` whose members pass `Q` (`membership_dom_le`), which
+    `all` sends into `F(Q)`. -/
 theorem membership_step (S : _root_.Rel B (F.F B)) {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B) (W : _root_.Rel C B)
     (hW : W ≫ S ≫ M.mem B ≤ (⊤ : _root_.Rel C B) ≫ Q) : (𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S ≤ S ≫ F.map Q :=
-  have hQQ : Q° ≫ Q ≤ Q :=
-    calc Q° ≫ Q ≤ 𝟙 B ≫ Q := comp_mono (fun a b h => (hQ b a h).symm) le_rfl
-      _ = Q := Relation.eq_comp
-  have key : ∀ U : _root_.Rel B (F.F B), U ≤ S → U ≫ M.mem B ≤ (⊤ : _root_.Rel B B) ≫ Q → U ≤ S ≫ F.map Q :=
-    fun U hUS hUm =>
-    have hG : 𝟙 (F.F B) ⊓ U° ≫ U ≤ M.mem B ≫ Q / M.mem B := (galois_rdiv _ _ _).1 <|
-      calc (𝟙 (F.F B) ⊓ U° ≫ U) ≫ M.mem B ≤ (U° ≫ (⊤ : _root_.Rel B B) ≫ Q) ⊓ M.mem B :=
-            le_inf ((comp_mono inf_le_right le_rfl).trans (by rw [Relation.comp_assoc]; exact comp_mono le_rfl hUm))
-              ((comp_mono inf_le_left le_rfl).trans Relation.eq_comp.le)
-        _ = ((U° ≫ (⊤ : _root_.Rel B B)) ≫ Q) ⊓ M.mem B := by rw [Relation.comp_assoc]
-        _ ≤ ((U° ≫ (⊤ : _root_.Rel B B)) ⊓ M.mem B ≫ Q°) ≫ Q := modular _ _ _
-        _ ≤ (M.mem B ≫ Q°) ≫ Q := comp_mono inf_le_right le_rfl
-        _ = M.mem B ≫ Q° ≫ Q := Relation.comp_assoc ..
-        _ ≤ M.mem B ≫ Q := comp_mono le_rfl hQQ
-    calc U = (U ≫ 𝟙 (F.F B)) ⊓ U := by rw [Relation.comp_eq, inf_idem]
-      _ ≤ U ≫ (𝟙 (F.F B) ⊓ U° ≫ U) := Allegory.modular' (C := RelObj) _ _ _
-      _ ≤ S ≫ (𝟙 (F.F B) ⊓ M.mem B ≫ Q / M.mem B) := comp_mono hUS (le_inf inf_le_left hG)
-      _ ≤ S ≫ F.map Q := comp_mono le_rfl (M.all hQ)
-  key _ (calc (𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S ≤ 𝟙 B ≫ S := comp_mono inf_le_left le_rfl
-      _ = S := Relation.eq_comp)
-    (calc ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ M.mem B ≤ (((⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ M.mem B :=
-          comp_mono (comp_mono inf_le_right le_rfl) le_rfl
-      _ = (⊤ : _root_.Rel B C) ≫ W ≫ S ≫ M.mem B := by simp only [Relation.comp_assoc]
-      _ ≤ (⊤ : _root_.Rel B C) ≫ (⊤ : _root_.Rel C B) ≫ Q := comp_mono le_rfl hW
-      _ = ((⊤ : _root_.Rel B C) ≫ (⊤ : _root_.Rel C B)) ≫ Q := (Relation.comp_assoc ..).symm
-      _ ≤ (⊤ : _root_.Rel B B) ≫ Q := comp_mono le_top le_rfl)
+  calc (𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S
+      = (((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫ 𝟙 (F.F B)) ⊓ ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S) :=
+        by rel_step [] (inf_idem ((𝟙 B ⊓ ⊤ ≫ W) ≫ S))
+    _ ≤ ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S) ≫
+          (𝟙 (F.F B) ⊓ ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S)° ≫ ((𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S)) :=
+        Allegory.modular' (C := RelObj) _ _ _
+    _ ≤ (𝟙 B ≫ S) ≫ (𝟙 (F.F B) ⊓ M.mem B ≫ Q / M.mem B) :=
+        comp_mono (comp_mono inf_le_left le_rfl) (le_inf inf_le_left (GaloisConnection.le_u (galois_rdiv (M.mem B))
+          (membership_dom_le M _ hQ (membership_reach M S W hW))))
+    _ = S ≫ (𝟙 (F.F B) ⊓ M.mem B ≫ Q / M.mem B) := by rel_step [] rfl
+    _ ≤ S ≫ F.map Q := comp_mono le_rfl (M.all hQ)
 
-/-- **Theorem 6.3**, its induction principle (companion (6.5d), p.149): when `S ∋` is inductive, a coreflexive `Q` that
-    holds wherever `S` sends every member into `Q` holds everywhere; the test relation is `⊤ Q / (S ∋)`. -/
+/-- The test of Theorem 6.3's induction (companion (6.5d), p.149; freyd A6_5 `thm63_induction`): `Z = ⊤ Q` passes
+    `Z / (S ∋) ≤ Z`, as `Z / (S ∋)` factors through the points it reaches (`le_top_ran`), which `membership_step` at
+    `Z / (S ∋)` and `hclosed` put in `Q`. -/
+theorem thm63_closed (S : _root_.Rel B (F.F B)) {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B)
+    (hclosed : ∀ P : _root_.Rel B B, P ≤ 𝟙 B → P ≫ S ≤ S ≫ F.map Q → P ≤ Q) :
+    (⊤ : _root_.Rel B B) ≫ Q / S ≫ M.mem B ≤ (⊤ : _root_.Rel B B) ≫ Q :=
+  calc (⊤ : _root_.Rel B B) ≫ Q / S ≫ M.mem B
+      ≤ (⊤ : _root_.Rel B B) ≫ (𝟙 B ⊓ (⊤ : _root_.Rel B B) ≫ ((⊤ : _root_.Rel B B) ≫ Q / S ≫ M.mem B)) := Allegory.le_top_ran (C := RelObj) _
+    _ ≤ (⊤ : _root_.Rel B B) ≫ Q := comp_mono le_rfl (hclosed _ inf_le_left
+          (membership_step M S hQ _ (GaloisConnection.l_u_le (galois_rdiv (S ≫ M.mem B)) _)))
+
+/-- **Theorem 6.3**, its induction principle (companion (6.5d), p.149; freyd A6_5 `thm63_induction`): when `S ∋` is
+    inductive, a coreflexive `Q` that holds wherever `S` sends every member into `Q` holds everywhere: `⊤ Q` passes
+    the test (`thm63_closed`), so `⊤ ≤ ⊤ Q`, and a coreflexive below which `⊤` factors is `𝟙`. -/
 theorem thm63_induction (S : _root_.Rel B (F.F B))
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B)
     (hclosed : ∀ P : _root_.Rel B B, P ≤ 𝟙 B → P ≫ S ≤ S ≫ F.map Q → P ≤ Q) : 𝟙 B ≤ Q :=
-  Allegory.id_le_of_top_le (C := RelObj) hQ <| hind (W := .of B) ((⊤ : _root_.Rel B B) ≫ Q) <|
-    calc (⊤ : _root_.Rel B B) ≫ Q / S ≫ M.mem B
-        ≤ (⊤ : _root_.Rel B B) ≫ (𝟙 B ⊓ (⊤ : _root_.Rel B B) ≫ ((⊤ : _root_.Rel B B) ≫ Q / S ≫ M.mem B)) :=
-          Allegory.le_top_ran (C := RelObj) _
-      _ ≤ (⊤ : _root_.Rel B B) ≫ Q :=
-          comp_mono le_rfl (hclosed _ inf_le_left (membership_step M S hQ _ ((galois_rdiv _).l_u_le _)))
+  calc 𝟙 B
+    _ ≤ Q := Allegory.id_le_of_top_le (C := RelObj) hQ (hind (W := RelObj.of B) _ (thm63_closed M S hQ hclosed))
 
-/-- **Theorem 6.3**, uniqueness as an inequality (p.149): when `S ∋` is inductive, a solution of `X = S F(X) R` lies
-    below every `Y` with `S F(Y) R ≤ Y`; induction on `Q = 𝟙 ⊓ Y / X`. -/
+/-- The step of Theorem 6.3's uniqueness (companion (6.5d), p.149; freyd A6_5 `thm63_le`): a `P` sending `S` into
+    `F(𝟙 ⊓ Y / X)` has `P X ≤ Y`: `X = S F(X) R`, `hPS`, `F` keeps composition, `(𝟙 ⊓ Y / X) X ≤ Y`, `hY`. -/
+theorem thm63_le_step (S : _root_.Rel B (F.F B)) {R : _root_.Rel (F.F A) A} {X Y : _root_.Rel B A}
+    (hX : X = hyloStep F.toMonoRelator S R X) (hY : hyloStep F.toMonoRelator S R Y ≤ Y) (P : _root_.Rel B B)
+    (hPS : P ≫ S ≤ S ≫ F.map (𝟙 B ⊓ Y / X)) : P ≫ X ≤ Y :=
+  calc P ≫ X = (P ≫ S) ≫ F.map X ≫ R := by rel_step [hyloStep] hX
+    _ ≤ (S ≫ F.map (𝟙 B ⊓ Y / X)) ≫ F.map X ≫ R := comp_mono hPS le_rfl
+    _ = S ≫ F.map ((𝟙 B ⊓ Y / X) ≫ X) ≫ R := by rel_step [] (F.map_comp (𝟙 B ⊓ Y / X) X)
+    _ ≤ S ≫ F.map Y ≫ R := comp_mono le_rfl (comp_mono (F.map_mono
+          (le_trans (comp_mono inf_le_right le_rfl) (GaloisConnection.l_u_le (galois_rdiv X) Y))) le_rfl)
+    _ ≤ Y := hY
+
+/-- The closure premise of Theorem 6.3's uniqueness at `Q = 𝟙 ⊓ Y / X` (companion (6.5d), p.149; freyd A6_5
+    `thm63_le`): `P ≤ (P X) / X` (the unit of `· X ⊣ · / X`), then `P X ≤ Y` (`thm63_le_step`). -/
+theorem thm63_le_closed (S : _root_.Rel B (F.F B)) {R : _root_.Rel (F.F A) A} {X Y : _root_.Rel B A}
+    (hX : X = hyloStep F.toMonoRelator S R X) (hY : hyloStep F.toMonoRelator S R Y ≤ Y) (P : _root_.Rel B B)
+    (hP : P ≤ 𝟙 B) (hPS : P ≫ S ≤ S ≫ F.map (𝟙 B ⊓ Y / X)) : P ≤ 𝟙 B ⊓ Y / X :=
+  calc P ≤ 𝟙 B ⊓ (P ≫ X) / X := le_inf hP (GaloisConnection.le_u_l (galois_rdiv X) P)
+    _ ≤ 𝟙 B ⊓ Y / X := inf_le_inf_left _ (GaloisConnection.monotone_u (galois_rdiv X) (thm63_le_step S hX hY P hPS))
+
+/-- **Theorem 6.3**, uniqueness as an inequality (companion (6.5d), p.149; freyd A6_5 `thm63_le`): when `S ∋` is
+    inductive, a solution of `X = S F(X) R` lies below every `Y` with `S F(Y) R ≤ Y`; induction on
+    `Q = 𝟙 ⊓ Y / X` gives `𝟙 ≤ Y / X`. -/
 theorem thm63_le (S : _root_.Rel B (F.F B))
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {R : _root_.Rel (F.F A) A}
     {X Y : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator S R X) (hY : hyloStep F.toMonoRelator S R Y ≤ Y) :
     X ≤ Y :=
-  have hQX : (𝟙 B ⊓ Y / X) ≫ X ≤ Y := (comp_mono inf_le_right le_rfl).trans ((galois_rdiv X).l_u_le Y)
-  have h := thm63_induction M S hind (Q := 𝟙 B ⊓ Y / X) inf_le_left fun P hP hPS => le_inf hP <|
-    (galois_rdiv X _ _).1 <|
-    calc P ≫ X = P ≫ S ≫ F.map X ≫ R := congrArg (P ≫ ·) hX
-      _ = (P ≫ S) ≫ F.map X ≫ R := (Relation.comp_assoc ..).symm
-      _ ≤ (S ≫ F.map (𝟙 B ⊓ Y / X)) ≫ F.map X ≫ R := comp_mono hPS le_rfl
-      _ = S ≫ F.map ((𝟙 B ⊓ Y / X) ≫ X) ≫ R := by rw [← F.map_comp]; simp only [Relation.comp_assoc]
-      _ ≤ S ≫ F.map Y ≫ R := comp_mono le_rfl (comp_mono (F.map_mono hQX) le_rfl)
-      _ ≤ Y := hY
-  calc X = 𝟙 B ≫ X := Relation.eq_comp.symm
-    _ ≤ (Y / X) ≫ X := comp_mono (h.trans inf_le_right) le_rfl
-    _ ≤ Y := (galois_rdiv X).l_u_le Y
+  calc X = 𝟙 B ≫ X := by rel_step [] rfl
+    _ ≤ (Y / X) ≫ X := comp_mono (le_trans (thm63_induction M S hind inf_le_left (thm63_le_closed S hX hY))
+          inf_le_right) le_rfl
+    _ ≤ Y := GaloisConnection.l_u_le (galois_rdiv X) Y
 
-/-- **Theorem 6.3** (B&dM p.149): if `S ∋` is inductive, `X = S F(X) R` has at most one solution. -/
+/-- **Theorem 6.3** (B&dM p.149; freyd A6_5 `thm63_unique`): if `S ∋` is inductive, `X = S F(X) R` has at most one
+    solution: `X ≤ Y` and `Y ≤ X` by `thm63_le`. -/
 theorem thm63_unique (S : _root_.Rel B (F.F B))
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {R : _root_.Rel (F.F A) A}
     {X Y : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator S R X) (hY : Y = hyloStep F.toMonoRelator S R Y) :
     X = Y :=
-  le_antisymm (thm63_le M S hind hX hY.ge) (thm63_le M S hind hY hX.ge)
+  calc X = X ⊓ Y := by rel_step [] (inf_of_le_left (thm63_le M S hind hX (ge_of_eq hY)))
+    _ = Y := inf_of_le_right (thm63_le M S hind hY (ge_of_eq hX))
 
-/-- **Theorem 6.3**, entire half (p.149): if `S ∋` is inductive and `S`, `R` are entire, every `X` with `S F(X) R ≤ X` is
-    entire; induction on `Q = 𝟙 ⊓ X ⊤`, then the modular law turns `𝟙 ≤ X ⊤` into `𝟙 ≤ X X°`. -/
+/-- An entire `R` reaches everything: `⊤ ≤ R ⊤` (freyd A6_5 `thm63_entire`, its `hRtop`): `𝟙 ≤ R R°`, then
+    `R° ⊤ ≤ ⊤`. -/
+theorem top_le_comp_top_of_entire {D E G : Type} {R : _root_.Rel D E} (hR : 𝟙 D ≤ R ≫ R°) :
+    (⊤ : _root_.Rel D G) ≤ R ≫ (⊤ : _root_.Rel E G) :=
+  calc (⊤ : _root_.Rel D G) = 𝟙 D ≫ (⊤ : _root_.Rel D G) := by rel_step [] rfl
+    _ ≤ (R ≫ R°) ≫ (⊤ : _root_.Rel D G) := comp_mono hR le_rfl
+    _ = R ≫ R° ≫ (⊤ : _root_.Rel D G) := by rel_step [] rfl
+    _ ≤ R ≫ (⊤ : _root_.Rel E G) := comp_mono le_rfl le_top
+
+/-- The step of Theorem 6.3's entire half (companion (6.5d), p.149; freyd A6_5 `thm63_entire`): a `P` sending `S`
+    into `F(𝟙 ⊓ X ⊤)` reaches through `X`: `S` entire, `hPS`, `F(X ⊤) = F(X) F(⊤)`, `F(⊤) S° ≤ ⊤ ≤ R ⊤`, `hX`. -/
+theorem thm63_entire_step (S : _root_.Rel B (F.F B)) {R : _root_.Rel (F.F A) A} (hS : 𝟙 B ≤ S ≫ S°)
+    (hR : 𝟙 (F.F A) ≤ R ≫ R°) {X : _root_.Rel B A} (hX : hyloStep F.toMonoRelator S R X ≤ X) (P : _root_.Rel B B)
+    (hPS : P ≫ S ≤ S ≫ F.map (𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B))) : P ≤ X ≫ (⊤ : _root_.Rel A B) :=
+  calc P = P ≫ 𝟙 B := by rel_step [] rfl
+    _ ≤ P ≫ S ≫ S° := comp_mono le_rfl hS
+    _ = (P ≫ S) ≫ S° := by rel_step [] rfl
+    _ ≤ (S ≫ F.map (𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B))) ≫ S° := comp_mono hPS le_rfl
+    _ ≤ (S ≫ F.map (X ≫ (⊤ : _root_.Rel A B))) ≫ S° := comp_mono (comp_mono le_rfl (F.map_mono inf_le_right)) le_rfl
+    _ = (S ≫ F.map X ≫ F.map (⊤ : _root_.Rel A B)) ≫ S° := by rel_step [Relator.map_comp] rfl
+    _ = (S ≫ F.map X) ≫ F.map (⊤ : _root_.Rel A B) ≫ S° := by rel_step [] rfl
+    _ ≤ (S ≫ F.map X) ≫ (⊤ : _root_.Rel (F.F A) B) := comp_mono le_rfl le_top
+    _ ≤ (S ≫ F.map X) ≫ R ≫ (⊤ : _root_.Rel A B) := comp_mono le_rfl (top_le_comp_top_of_entire hR)
+    _ = hyloStep F.toMonoRelator S R X ≫ (⊤ : _root_.Rel A B) := by rel_step [hyloStep] rfl
+    _ ≤ X ≫ (⊤ : _root_.Rel A B) := comp_mono hX le_rfl
+
+/-- The closure premise of Theorem 6.3's entire half at `Q = 𝟙 ⊓ X ⊤` (freyd A6_5 `thm63_entire`): `P` coreflexive and
+    `P ≤ X ⊤` (`thm63_entire_step`). -/
+theorem thm63_entire_closed (S : _root_.Rel B (F.F B)) {R : _root_.Rel (F.F A) A} (hS : 𝟙 B ≤ S ≫ S°)
+    (hR : 𝟙 (F.F A) ≤ R ≫ R°) {X : _root_.Rel B A} (hX : hyloStep F.toMonoRelator S R X ≤ X) (P : _root_.Rel B B)
+    (hP : P ≤ 𝟙 B) (hPS : P ≫ S ≤ S ≫ F.map (𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B))) : P ≤ 𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B) :=
+  calc P
+    _ ≤ 𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B) := le_inf hP (thm63_entire_step S hS hR hX P hPS)
+
+/-- **Theorem 6.3**, entire half (companion (6.5d), p.149; freyd A6_5 `thm63_entire`): if `S ∋` is inductive and `S`,
+    `R` are entire, every `X` with `S F(X) R ≤ X` is entire; induction on `Q = 𝟙 ⊓ X ⊤`, then the modular law turns
+    `𝟙 ≤ X ⊤` into `𝟙 ≤ X X°`. -/
 theorem thm63_entire (S : _root_.Rel B (F.F B))
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {R : _root_.Rel (F.F A) A}
     (hS : 𝟙 B ≤ S ≫ S°) (hR : 𝟙 (F.F A) ≤ R ≫ R°) {X : _root_.Rel B A} (hX : hyloStep F.toMonoRelator S R X ≤ X) :
     𝟙 B ≤ X ≫ X° :=
-  have hRtop : (⊤ : _root_.Rel (F.F A) B) ≤ R ≫ (⊤ : _root_.Rel A B) :=
-    calc (⊤ : _root_.Rel (F.F A) B) = 𝟙 (F.F A) ≫ ⊤ := Relation.eq_comp.symm
-      _ ≤ (R ≫ R°) ≫ ⊤ := comp_mono hR le_rfl
-      _ = R ≫ R° ≫ ⊤ := Relation.comp_assoc ..
-      _ ≤ R ≫ (⊤ : _root_.Rel A B) := comp_mono le_rfl le_top
-  have h := thm63_induction M S hind (Q := 𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B)) inf_le_left fun P hP hPS => le_inf hP <|
-    calc P = P ≫ 𝟙 B := Relation.comp_eq.symm
-      _ ≤ P ≫ S ≫ S° := comp_mono le_rfl hS
-      _ = (P ≫ S) ≫ S° := (Relation.comp_assoc ..).symm
-      _ ≤ (S ≫ F.map (𝟙 B ⊓ X ≫ (⊤ : _root_.Rel A B))) ≫ S° := comp_mono hPS le_rfl
-      _ ≤ (S ≫ F.map (X ≫ (⊤ : _root_.Rel A B))) ≫ S° := comp_mono (comp_mono le_rfl (F.map_mono inf_le_right)) le_rfl
-      _ = S ≫ F.map X ≫ F.map (⊤ : _root_.Rel A B) ≫ S° := by rw [← F.map_comp]; simp only [Relation.comp_assoc]
-      _ ≤ S ≫ F.map X ≫ (⊤ : _root_.Rel (F.F A) B) := comp_mono le_rfl (comp_mono le_rfl le_top)
-      _ ≤ S ≫ F.map X ≫ R ≫ (⊤ : _root_.Rel A B) := comp_mono le_rfl (comp_mono le_rfl hRtop)
-      _ = hyloStep F.toMonoRelator S R X ≫ (⊤ : _root_.Rel A B) := by simp only [hyloStep, Relation.comp_assoc]
-      _ ≤ X ≫ (⊤ : _root_.Rel A B) := comp_mono hX le_rfl
-  calc 𝟙 B ≤ (X ≫ (⊤ : _root_.Rel A B)) ⊓ 𝟙 B := le_inf (h.trans inf_le_right) le_rfl
+  calc 𝟙 B ≤ (X ≫ (⊤ : _root_.Rel A B)) ⊓ 𝟙 B :=
+        le_inf (le_trans (thm63_induction M S hind inf_le_left (thm63_entire_closed S hS hR hX)) inf_le_right) le_rfl
     _ ≤ X ≫ ((⊤ : _root_.Rel A B) ⊓ X° ≫ 𝟙 B) := Allegory.modular' (C := RelObj) _ _ _
-    _ ≤ X ≫ X° := comp_mono le_rfl (inf_le_right.trans Relation.comp_eq.le)
+    _ ≤ X ≫ X° ≫ 𝟙 B := comp_mono le_rfl inf_le_right
+    _ = X ≫ X° := by rel_step [] rfl
 
 /-- **Theorem 6.3** (B&dM p.149): if `S ∋` is inductive, `X = S F(X) R` has the one solution `μX. S F(X) R`
     (Knaster–Tarski for existence, `thm63_unique`), entire when `S` and `R` are (`thm63_entire`). -/
@@ -188,32 +244,47 @@ theorem thm63 (S : _root_.Rel B (F.F B))
       fun hY => hY ▸ (hyloStep_mu _ S R).symm⟩,
     fun hS hR => thm63_entire M S hind hS hR (hyloStep_mu _ S R).le⟩
 
-/-- Corollary 6.2, simple half (companion (6.5e), p.149): when `X = g F(X) f`, `g` and `f` are simple and `Y° X ≤ 𝟙`,
-    then `(g F(Y) f)° X ≤ 𝟙`. -/
+/-- Corollary 6.2, simple half (companion (6.5e), p.149; freyd A6_5 `cor62_simple`): when `X = g F(X) f`, `g` and
+    `f` are simple and `Y° X ≤ 𝟙`, then `(g F(Y) f)° X ≤ 𝟙`; one law per step. -/
 theorem cor62_simple {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A} {X Y : _root_.Rel B A}
     (hX : X = hyloStep F.toMonoRelator g f X) (hg : g° ≫ g ≤ 𝟙 (F.F B)) (hf : f° ≫ f ≤ 𝟙 A) (hY : Y° ≫ X ≤ 𝟙 A) :
     (hyloStep F.toMonoRelator g f Y)° ≫ X ≤ 𝟙 A :=
-  calc (hyloStep F.toMonoRelator g f Y)° ≫ X = (g ≫ F.map Y ≫ f)° ≫ g ≫ F.map X ≫ f := congrArg (_ ≫ ·) hX
-    _ = f° ≫ (F.map Y)° ≫ (g° ≫ g) ≫ F.map X ≫ f := by simp only [Relation.flip_comp, Relation.comp_assoc]
+  calc (hyloStep F.toMonoRelator g f Y)° ≫ X = (g ≫ F.map Y ≫ f)° ≫ g ≫ F.map X ≫ f := by rel_step [hyloStep] hX
+    _ = f° ≫ (F.map Y)° ≫ (g° ≫ g) ≫ F.map X ≫ f := by rel_step [] rfl
     _ ≤ f° ≫ (F.map Y)° ≫ 𝟙 (F.F B) ≫ F.map X ≫ f := comp_mono le_rfl (comp_mono le_rfl (comp_mono hg le_rfl))
-    _ = f° ≫ F.map Y° ≫ F.map X ≫ f := by rw [Relation.eq_comp, F.map_recip]
-    _ = f° ≫ F.map (Y° ≫ X) ≫ f := by rw [← F.map_comp, Relation.comp_assoc]
+    _ = f° ≫ F.map Y° ≫ F.map X ≫ f := by rel_step [] (F.map_recip Y)
+    _ = f° ≫ F.map (Y° ≫ X) ≫ f := by rel_step [] (F.map_comp Y° X)
     _ ≤ f° ≫ F.map (𝟙 A) ≫ f := comp_mono le_rfl (comp_mono (F.map_mono hY) le_rfl)
-    _ = f° ≫ f := by rw [F.map_id, Relation.eq_comp]
+    _ = f° ≫ f := by rel_step [] (F.map_id A)
     _ ≤ 𝟙 A := hf
 
-/-- **Corollary 6.2**, simple half (B&dM p.149): if `g ∋` is inductive and `g`, `f` are simple, a solution of
-    `X = g F(X) f` is simple: `thm63_le` against `Y = X ⊓ (𝟙 / X)°` (Ex 6.10), whose step is `cor62_simple`. -/
+/-- `X ⊓ (𝟙 / X)°` is a `Y` with `Y° X ≤ 𝟙` (B&dM Ex 6.10; freyd A6_5 `cor62`, its `hYX`): drop `X`, then the
+    counit of `· X ⊣ · / X`. -/
+theorem inf_rdiv_recip_comp_le (X : _root_.Rel B A) : (X ⊓ (𝟙 A / X)°)° ≫ X ≤ 𝟙 A :=
+  calc (X ⊓ (𝟙 A / X)°)° ≫ X ≤ (𝟙 A / X)°° ≫ X := comp_mono (recip_mono inf_le_right) le_rfl
+    _ = (𝟙 A / X) ≫ X := by rel_step [] rfl
+    _ ≤ 𝟙 A := GaloisConnection.l_u_le (galois_rdiv X) (𝟙 A)
+
+/-- `X ⊓ (𝟙 / X)°` is a prefixed point of `Y ↦ g F(Y) f` (freyd A6_5 `cor62`, its `hY`): below `X` as `F` is
+    monotone and `X = g F(X) f`, below `(𝟙 / X)°` by `cor62_simple` and `· X ⊣ · / X`. -/
+theorem cor62_prefixed {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A} (hgS : g° ≫ g ≤ 𝟙 (F.F B))
+    (hfS : f° ≫ f ≤ 𝟙 A) {X : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator g f X) :
+    hyloStep F.toMonoRelator g f (X ⊓ (𝟙 A / X)°) ≤ X ⊓ (𝟙 A / X)° :=
+  calc hyloStep F.toMonoRelator g f (X ⊓ (𝟙 A / X)°)
+    _ ≤ X ⊓ (𝟙 A / X)° := le_inf (le_trans (comp_mono le_rfl (comp_mono (F.map_mono inf_le_left) le_rfl)) (ge_of_eq hX))
+          (recip_mono (GaloisConnection.le_u (galois_rdiv X) (cor62_simple hX hgS hfS (inf_rdiv_recip_comp_le X))))
+
+/-- **Corollary 6.2**, simple half (B&dM p.149; freyd A6_5 `cor62`): if `g ∋` is inductive and `g`, `f` are simple, a
+    solution of `X = g F(X) f` is simple: `thm63_le` against `Y = X ⊓ (𝟙 / X)°` (Ex 6.10, `cor62_prefixed`) gives
+    `X ≤ (𝟙 / X)°`, so `X° X ≤ (𝟙 / X) X ≤ 𝟙`. -/
 theorem cor62_simple_sol {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (g ≫ M.mem B))
     (hgS : g° ≫ g ≤ 𝟙 (F.F B)) (hfS : f° ≫ f ≤ 𝟙 A)
     {X : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator g f X) : X° ≫ X ≤ 𝟙 A :=
-  have hYX : (X ⊓ (𝟙 A / X)°)° ≫ X ≤ 𝟙 A :=
-    (comp_mono (recip_mono inf_le_right) le_rfl).trans ((galois_rdiv X).l_u_le _)
-  have hY : hyloStep F.toMonoRelator g f (X ⊓ (𝟙 A / X)°) ≤ X ⊓ (𝟙 A / X)° :=
-    le_inf ((comp_mono le_rfl (comp_mono (F.map_mono inf_le_left) le_rfl)).trans hX.ge)
-      (recip_mono ((galois_rdiv X _ _).1 (cor62_simple hX hgS hfS hYX)))
-  (galois_rdiv X _ _).2 (recip_mono ((thm63_le M g hind hX hY).trans inf_le_right))
+  calc X° ≫ X ≤ (𝟙 A / X)°° ≫ X :=
+        comp_mono (recip_mono (le_trans (thm63_le M g hind hX (cor62_prefixed hgS hfS hX)) inf_le_right)) le_rfl
+    _ = (𝟙 A / X) ≫ X := by rel_step [] rfl
+    _ ≤ 𝟙 A := GaloisConnection.l_u_le (galois_rdiv X) (𝟙 A)
 
 /-- **Corollary 6.2** (B&dM p.149): if `g ∋` is inductive and `g`, `f` are maps, a solution of `X = g F(X) f` is a map:
     entire by `thm63_entire`, simple by `cor62_simple_sol`. -/
