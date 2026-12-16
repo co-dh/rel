@@ -268,6 +268,49 @@ variable {A : Obj}
       _ ≤ Q ⊔ Q := by rel_step [] ((Core.Rel.galois_rdiv («∋» : A.L ⟶ A)).l_u_le Q)
       _ = Q := sup_idem Q)
 
+/-- `(snoc × 𝟙) cat`, `(x, b, y) ↦ x ⧺ [b] ⧺ y` (B&dM p.154 `join`), is entire: `cat`, `τ` and `snoc` are. -/
+@[rel law] theorem snocCatEntire : dom ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L) = 𝟙 :=
+  calc dom ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L) = dom (snoc × 𝟙 : (A.L × A) × A.L ⟶ A.L × A.L) :=
+        Core.Allegory.dom_comp_entire (C := Core.RelObj) _ catEntire
+    _ = 𝟙 := prodEntire ((Core.Allegory.dom_comp_entire (C := Core.RelObj) (𝟙 × (Λ 𝟙 ≫ elems) : A.L × A ⟶ A.L × A.L)
+        catEntire).trans (prodEntire domId tauEntire)) domId
+
+/-- `(snoc × 𝟙) cat` is simple: `cat`, `τ` and `snoc` are. -/
+@[rel law] theorem snocCatSimple : ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° ≫ ((snoc × 𝟙) ≫ cat) ≤ 𝟙 :=
+  have hτ : (Λ (𝟙 : A ⟶ A) ≫ elems)° ≫ (Λ (𝟙 : A ⟶ A) ≫ elems) ≤ 𝟙 :=
+    calc (Λ (𝟙 : A ⟶ A) ≫ elems)° ≫ (Λ (𝟙 : A ⟶ A) ≫ elems) = elems° ≫ ((Λ (𝟙 : A ⟶ A))° ≫ Λ 𝟙) ≫ elems := by rel_step [] rfl
+      _ ≤ elems° ≫ 𝟙 ≫ elems := by rel_step [] (lamSimple (𝟙 : A ⟶ A))
+      _ ≤ 𝟙 := by rel_step [] (elemsSimple (A := A))
+  have hL : (𝟙 : A.L ⟶ A.L)° ≫ 𝟙 ≤ 𝟙 := by rel_step [] (le_refl (𝟙 : A.L ⟶ A.L))
+  have hs : (snoc : A.L × A ⟶ A.L)° ≫ snoc ≤ 𝟙 :=
+    calc (snoc : A.L × A ⟶ A.L)° ≫ snoc = cat° ≫ ((𝟙 × (Λ (𝟙 : A ⟶ A) ≫ elems))° ≫ (𝟙 × (Λ (𝟙 : A ⟶ A) ≫ elems))) ≫ cat := by rel_step [snoc] rfl
+      _ ≤ cat° ≫ 𝟙 ≫ cat := by rel_step [] (prodSimple hL hτ)
+      _ ≤ 𝟙 := by rel_step [cat] (catSimple (C := A))
+  calc ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° ≫ ((snoc × 𝟙) ≫ cat) = cat° ≫ ((snoc × 𝟙)° ≫ (snoc × 𝟙)) ≫ cat := by rel_step [] rfl
+    _ ≤ cat° ≫ 𝟙 ≫ cat := by rel_step [] (prodSimple hs hL)
+    _ ≤ 𝟙 := by rel_step [cat] (catSimple (C := A))
+
+/-- `(a :: x) ⧺ [b] ⧺ y = a :: (x ⧺ [b] ⧺ y)`: B&dM p.155, split-step's first case; `consCat` twice. -/
+@[rel law] theorem consSnocCat {X : Obj} (R : X ⟶ A) (S : X ⟶ A.L) (B : X ⟶ A) (Y : X ⟶ A.L) :
+    ⟨⟨⟨R, S⟩ ≫ cons, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat = ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons :=
+  calc ⟨⟨⟨R, S⟩ ≫ cons, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat = ⟨⟨⟨R, S⟩ ≫ cons, B⟩ ≫ snoc, Y ≫ 𝟙⟩ ≫ cat := by
+        rel_step [] (pairProd ⟨⟨R, S⟩ ≫ cons, B⟩ Y snoc (𝟙 : A.L ⟶ A.L))
+    _ = ⟨⟨⟨R, S⟩ ≫ cons ≫ 𝟙, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat, Y ≫ 𝟙⟩ ≫ cat := by rel_step [snoc] (pairProd (⟨R, S⟩ ≫ cons) B (𝟙 : A.L ⟶ A.L) (Λ (𝟙 : A ⟶ A) ≫ elems))
+    _ = ⟨⟨R, ⟨S, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat⟩ ≫ cons, Y⟩ ≫ cat := by rel_step [] (consCat R S (B ≫ Λ (𝟙 : A ⟶ A) ≫ elems))
+    _ = ⟨R, ⟨⟨S, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat, Y⟩ ≫ cat⟩ ≫ cons := by rel_step [] (consCat R (⟨S, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat) Y)
+    _ = ⟨R, ⟨⟨S ≫ 𝟙, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat, Y ≫ 𝟙⟩ ≫ cat⟩ ≫ cons := by rel_step [] rfl
+    _ = ⟨R, ⟨⟨S, B⟩ ≫ snoc, Y ≫ 𝟙⟩ ≫ cat⟩ ≫ cons := by rel_step [snoc] (pairProd S B (𝟙 : A.L ⟶ A.L) (Λ (𝟙 : A ⟶ A) ≫ elems))
+    _ = ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons := by rel_step [] (pairProd ⟨S, B⟩ Y snoc (𝟙 : A.L ⟶ A.L))
+
+/-- `x ⧺ [b] ⧺ (a :: y)` is a permutation of `a :: (x ⧺ [b] ⧺ y)`: B&dM p.155, split-step's second case; `catConsPerm`. -/
+@[rel law] theorem snocCatCons {X : Obj} (R : X ⟶ A) (S : X ⟶ A.L) (B : X ⟶ A) (Y : X ⟶ A.L) :
+    ⟨⟨S, B⟩, ⟨R, Y⟩ ≫ cons⟩ ≫ (snoc × 𝟙) ≫ cat ≤ ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons ≫ perm :=
+  calc ⟨⟨S, B⟩, ⟨R, Y⟩ ≫ cons⟩ ≫ (snoc × 𝟙) ≫ cat = ⟨⟨S, B⟩ ≫ snoc, ⟨R, Y⟩ ≫ cons ≫ 𝟙⟩ ≫ cat := by
+        rel_step [] (pairProd ⟨S, B⟩ (⟨R, Y⟩ ≫ cons) snoc (𝟙 : A.L ⟶ A.L))
+    _ ≤ ⟨R, ⟨⟨S, B⟩ ≫ snoc, Y⟩ ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] (catConsPerm (⟨S, B⟩ ≫ snoc) R Y)
+    _ = ⟨R, ⟨⟨S, B⟩ ≫ snoc, Y ≫ 𝟙⟩ ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] rfl
+    _ = ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] (pairProd ⟨S, B⟩ Y snoc (𝟙 : A.L ⟶ A.L))
+
 /-- `(𝟙 × perm) cor (Q / ∋) ⊑ cor (Q / ∋) (𝟙 × perm)`: `corProdComm` read backwards, as `perm° = perm`, `cor` is
     coreflexive and `(Q / ∋) perm ⊑ Q / ∋` by `perm ∋ = ∋`. -/
 @[rel law] theorem corPerm {B : Obj} (Q : B ⟶ A) : ((𝟙 : B ⟶ B) × perm) ≫ cor (Q / ∋) ≤ cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm) :=
