@@ -46,12 +46,9 @@ Rel.Core.InitialAlgebra.thm64_forward|Lean.Parser.Term.proj is a bare Lean term
 Rel.Core.InitialAlgebra.thm64_recip_le|a calc inside a step; a tactic other than rel_step
 Rel.Core.InitialAlgebra.thm64|not proved by one calc
 Rel.Core.Membership.map_est_comp_est_le|not proved by one calc
-Rel.Core.PowerAllegory.dp_disjoint_branch|a tactic other than rel_step
-Rel.Core.PowerAllegory.dp_disjoint|a calc inside a step; a tactic other than rel_step
 Rel.Core.PowerAllegory.lam_sup_comp_est|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_comp|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_id|not proved by one calc
-Rel.Core.PowerAllegory.powerRel_inl_est|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_inl_thin|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
 Rel.Core.Rel.comp_keyOf|not proved by one calc

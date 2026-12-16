@@ -414,6 +414,18 @@ theorem inl_junc (h : IsCoproduct i j) (R : X ⟶ Z) (T : Y ⟶ Z) : i ≫ junc 
     _ = R ⊔ ⊥ := by rel_step [] (bot_comp (X := X) T)
     _ = R := by rel_step [] (sup_bot_eq R)
 
+/-- `[Q₁ i, Q₂ j] i° = i° Q₁`: the left arm meets `i°` in `i i° = 𝟙`, the right one in `j i° = ⊥`. -/
+theorem IsCoproduct.junc_comp_inl_recip {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
+    junc i j (Q₁ ≫ i) (Q₂ ≫ j) ≫ i° = i° ≫ Q₁ :=
+  calc junc i j (Q₁ ≫ i) (Q₂ ≫ j) ≫ i° = junc i j (Q₁ ≫ i ≫ i°) (Q₂ ≫ j ≫ i°) := by
+        rel_step [] (junc_comp (i := i) (j := j) (Q₁ ≫ i) (Q₂ ≫ j) i°)
+    _ = junc i j Q₁ (Q₂ ≫ j ≫ i°) := by rel_step [] (IsCoproduct.inl_recip h)
+    _ = junc i j Q₁ (Q₂ ≫ ⊥) := by rel_step [] (IsCoproduct.inr_inl h)
+    _ = junc i j Q₁ ⊥ := by rel_step [] (comp_bot (Z := X) Q₂)
+    _ = i° ≫ Q₁ ⊔ j° ≫ ⊥ := by rel_step [junc] rfl
+    _ = i° ≫ Q₁ ⊔ ⊥ := by rel_step [] (comp_bot (Z := X) j°)
+    _ = i° ≫ Q₁ := by rel_step [] (sup_bot_eq (i° ≫ Q₁))
+
 /-- `j [R, T] = T`. -/
 theorem inr_junc (h : IsCoproduct i j) (R : X ⟶ Z) (T : Y ⟶ Z) : j ≫ junc i j R T = T :=
   calc j ≫ junc i j R T = (j ≫ i°) ≫ R ⊔ (j ≫ j°) ≫ T := by rel_step [junc] (comp_sup j (i° ≫ R) (j° ≫ T))
@@ -753,6 +765,19 @@ theorem le_rdiv_map {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : R 
 theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : R / f = R ≫ f° :=
   calc R / f = R / f ⊓ R ≫ f° := by rel_step [] (inf_of_le_left (rdiv_map_le hE R))
     _ = R ≫ f° := by rel_step [] (inf_of_le_right (le_rdiv_map hS R))
+
+/-- `A / m ≤ f (f° A / m)` for `f f° = 𝟙`: `A / m = f f° (A / m)`, then `comp_rdiv_le` under `f`. -/
+theorem rdiv_le_comp_rdiv {V : C} {f : V ⟶ X} (hf : f ≫ f° = 𝟙 V) (A : V ⟶ Z) (m : Y ⟶ Z) : A / m ≤ f ≫ (f° ≫ A / m) :=
+  calc A / m = f ≫ f° ≫ (A / m) := by rel_step [] hf
+    _ ≤ f ≫ (f° ≫ A / m) := by rel_step [] (comp_rdiv_le f° A m)
+
+/-- `f (f° A / m) = A / m` for `f f° = 𝟙` (a coproduct injection): `comp_rdiv_le` and `rdiv_le_comp_rdiv` as the two
+    sides of a meet. -/
+theorem comp_rdiv_eq_rdiv {V : C} {f : V ⟶ X} (hf : f ≫ f° = 𝟙 V) (A : V ⟶ Z) (m : Y ⟶ Z) : f ≫ (f° ≫ A / m) = A / m :=
+  calc f ≫ (f° ≫ A / m) = f ≫ (f° ≫ A / m) ⊓ f ≫ f° ≫ A / m := by
+        rel_step [] (inf_of_le_left (comp_rdiv_le f (f° ≫ A) m))
+    _ = f ≫ (f° ≫ A / m) ⊓ A / m := by rel_step [] hf
+    _ = A / m := by rel_step [] (inf_of_le_right (rdiv_le_comp_rdiv hf A m))
 
 /-- `R° L ≤ S°` for any `L ≤ (S / R)°`: the converse of the counit `(S / R) R ≤ S`. The right halves of `Λ` and of
     `est` are its instances, so their laws hold for any relation below them (a partial `Λ` on arrays as well). -/
@@ -1967,25 +1992,23 @@ open DistributiveAllegory in
     i° (Q₁ ⊔ 𝟙)` on the coproduct, then `i` simple takes the meet out and `i (i° A / ∋) = A / ∋` as `i i° = 𝟙`. -/
 theorem powerRel_inl_est {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
     powerRel (mem X) (mem S) i ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) = est Q₁ ≫ i :=
-  have hE : 𝟙 X ≤ i ≫ i° := h.inl_recip.ge
-  have hS : i° ≫ i ≤ 𝟙 S := le_sup_left.trans_eq h.cover
-  calc powerRel (mem X) (mem S) i ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
-      = lam (mem X ≫ i) ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) := by rw [powerRel_eq_existsImage hE hS]; rfl
-    _ = mem X ≫ i ⊓ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) / mem X ≫ i)° := Λ_comp_est _ _
+  calc powerRel (mem X) (mem S) i ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) = existsImage i ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) := by
+        rel_step [] (powerRel_eq_existsImage (ge_of_eq (IsCoproduct.inl_recip h)) (IsCoproduct.inl_simple h))
+    _ = mem X ≫ i ⊓ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) / (mem X ≫ i))° := by
+        rel_step [existsImage] (Λ_comp_est (mem X ≫ i) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))
+    _ = mem X ≫ i ⊓ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) / i / mem X)° := by
+        rel_step [] (rdiv_comp (junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) (mem X) i)
     _ = mem X ≫ i ⊓ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) ≫ i° / mem X)° := by
-        rw [DivisionAllegory.rdiv_comp, DivisionAllegory.rdiv_map hE hS]
-    _ = mem X ≫ i ⊓ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X)° := by
-        rw [sup_comp, junc_comp, Category.assoc, Category.assoc, h.inl_recip, h.inr_inl, Category.comp_id, comp_bot,
-          junc, comp_bot, sup_bot_eq, Category.id_comp, comp_sup, Category.comp_id]
-    _ = (mem X ⊓ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X)° ≫ i°) ≫ i := (inf_comp_simple hS _ _).symm
-    _ = (mem X ⊓ (i ≫ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X))°) ≫ i := by rw [recip_comp]
+        rel_step [] (rdiv_map (ge_of_eq (IsCoproduct.inl_recip h)) (IsCoproduct.inl_simple h) (junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S))
+    _ = mem X ≫ i ⊓ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ≫ i° ⊔ i°) / mem X)° := by rel_step [] (sup_comp (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) (𝟙 S) i°)
+    _ = mem X ≫ i ⊓ ((i° ≫ Q₁ ⊔ i°) / mem X)° := by rel_step [] (IsCoproduct.junc_comp_inl_recip h Q₁ Q₂)
+    _ = mem X ≫ i ⊓ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X)° := by rel_step [] (comp_sup i° Q₁ (𝟙 X))
+    _ = (mem X ⊓ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X)° ≫ i°) ≫ i := by
+        rel_step [] (inf_comp_simple (IsCoproduct.inl_simple h) (mem X) (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X)°)
+    _ = (mem X ⊓ (i ≫ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X))°) ≫ i := by rel_step [] rfl
     _ = (mem X ⊓ ((Q₁ ⊔ 𝟙 X) / mem X)°) ≫ i := by
-        rw [le_antisymm ((DivisionAllegory.comp_rdiv_le _ _ _).trans_eq (by rw [← Category.assoc, h.inl_recip,
-          Category.id_comp])) (calc (Q₁ ⊔ 𝟙 X) / mem X
-              = i ≫ i° ≫ ((Q₁ ⊔ 𝟙 X) / mem X) := by rw [← Category.assoc, h.inl_recip, Category.id_comp]
-            _ ≤ i ≫ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X) :=
-              comp_mono le_rfl (DivisionAllegory.comp_rdiv_le _ _ _))]
-    _ = est Q₁ ≫ i := rfl
+        rel_step [] (comp_rdiv_eq_rdiv (IsCoproduct.inl_recip h) (Q₁ ⊔ 𝟙 X) (mem X))
+    _ = est Q₁ ≫ i := by rel_step [est] rfl
 
 open DistributiveAllegory in
 /-- freyd `powerRel_inr_est`: `powerRel_inl_est` at the swapped coproduct `(j, i)` (`junc_swap`). -/
