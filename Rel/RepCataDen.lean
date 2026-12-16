@@ -11,7 +11,7 @@ levels describe (FIXF-11b). -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
-open Rel.Core (hyloStep hyloStep_mu)
+open Rel.Core (hyloStep hyloStep_mono)
 
 /-- The fold `⦇H⦈ = μY. α° F(Y) H` over `fix F`, read as `Tm.cataUP_den` reads the program's `hylo` (`PF.initial`). -/
 def foldRel {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) : _root_.Rel (Obj.fix F).El B.El :=
@@ -30,7 +30,7 @@ theorem foldRel_iff {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => 
 /-- The fold equation `α X = F(X) H` of `foldRel`, at the tree `α s`. -/
 theorem foldRel_alpha {F : PF Obj true} {B : Obj} (H : _root_.Rel (F.app fun _ => B).El B.El) (s : F.El (Obj.fix F).El)
     (w : B.El) : foldRel H (F.alpha s) w ↔ ∃ y, F.mapDen (foldRel H) s y ∧ H (F.toEl y) w := by
-  have e := congrFun (congrFun (hyloStep_mu F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b))
+  have e := congrFun (congrFun (Core.Rel.mu_fix (hyloStep_mono F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => H (F.toEl y) b)))
     (F.alpha s)) w
   rw [← foldRel_iff] at e
   refine (Iff.of_eq e).symm.trans ⟨fun ⟨s', hs', y, hm, hh⟩ => ?_, fun ⟨y, hm, hh⟩ => ⟨s, rfl, y, hm, hh⟩⟩

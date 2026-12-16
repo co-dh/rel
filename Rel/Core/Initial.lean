@@ -24,9 +24,11 @@ variable {A B : Type} (M : MonoRelator) (c : _root_.Rel A (M.F A)) (h : _root_.R
 /-- One unfolding `c F(X) h` of the hylomorphism `μX. c F(X) h`. -/
 def hyloStep (X : _root_.Rel A B) : _root_.Rel A B := c ≫ M.map X ≫ h
 
-theorem hyloStep_mono : Monotone (hyloStep M c h) := fun _ _ hXY => comp_mono le_rfl (comp_mono (M.map_mono hXY) le_rfl)
-
-theorem hyloStep_mu : hyloStep M c h (mu (hyloStep M c h)) = mu (hyloStep M c h) := mu_fix (hyloStep_mono M c h)
+/-- `X ↦ c F(X) h` is monotone (B&dM 6.2, companion (6.2) p.146: `F` a relator, `≫` monotone): `F(X) ≤ F(Y)` under
+    `c` and `h`. Its binders are `Monotone`'s, so `mu_fix (hyloStep_mono M c h)` is the fixed point. -/
+theorem hyloStep_mono ⦃X Y : _root_.Rel A B⦄ (hXY : X ≤ Y) : hyloStep M c h X ≤ hyloStep M c h Y :=
+  calc hyloStep M c h X
+    _ ≤ hyloStep M c h Y := by rel_step [hyloStep] (M.map_mono hXY)
 
 end Hylo
 
@@ -240,9 +242,9 @@ theorem thm63 (S : _root_.Rel B (F.F B))
     (∀ Y, Y = hyloStep F.toMonoRelator S R Y ↔ Y = mu (hyloStep F.toMonoRelator S R)) ∧
       (𝟙 B ≤ S ≫ S° → 𝟙 (F.F A) ≤ R ≫ R° →
         𝟙 B ≤ mu (hyloStep F.toMonoRelator S R) ≫ (mu (hyloStep F.toMonoRelator S R))°) :=
-  ⟨fun _ => ⟨fun hY => thm63_unique M S hind hY (hyloStep_mu _ S R).symm,
-      fun hY => hY ▸ (hyloStep_mu _ S R).symm⟩,
-    fun hS hR => thm63_entire M S hind hS hR (hyloStep_mu _ S R).le⟩
+  ⟨fun _ => ⟨fun hY => thm63_unique M S hind hY (mu_fix (hyloStep_mono _ S R)).symm,
+      fun hY => hY ▸ (mu_fix (hyloStep_mono _ S R)).symm⟩,
+    fun hS hR => thm63_entire M S hind hS hR (mu_fix (hyloStep_mono _ S R)).le⟩
 
 /-- Corollary 6.2, simple half (companion (6.5e), p.149; freyd A6_5 `cor62_simple`): when `X = g F(X) f`, `g` and
     `f` are simple and `Y° X ≤ 𝟙`, then `(g F(Y) f)° X ≤ 𝟙`; one law per step. -/
@@ -351,50 +353,57 @@ theorem Membership.map_est_comp_est_le {O : Type _} {El : O → Type} {F : Relat
 section Hylo
 variable {A B : Type} (M : MonoRelator) (c : _root_.Rel A (M.F A)) (h : _root_.Rel (M.F B) B)
 
-/-- **`hyloInd`**: induction on `μX. c F(X) h` itself (Knaster–Tarski), not Theorem 6.3's induction: it needs no
-    well-foundedness and reaches only the points of `μ`. `P` holds at `a` once it holds, with the value in `μ`, at every point
-    `F` reaches from `c a`; only monotonicity of `F(R)` is used (no well-foundedness, so cycles are allowed). -/
-theorem hyloInd (P : A → B → Prop)
-    (hP : ∀ a s t b, c a s → M.map (fun a b => mu (hyloStep M c h) a b ∧ P a b) s t → h t b → P a b)
-    {a : A} {b : B} (hv : mu (hyloStep M c h) a b) : P a b :=
-  have hY : hyloStep M c h (fun a b => mu (hyloStep M c h) a b ∧ P a b) ≤ fun a b => mu (hyloStep M c h) a b ∧ P a b :=
-    fun a b ⟨s, hs, t, ht, hh⟩ =>
-      ⟨(Iff.of_eq (congrFun (congrFun (hyloStep_mu M c h) a) b)).1
-        ⟨s, hs, t, (M.map_mono (fun _ _ h => h.1)) _ _ ht, hh⟩, hP a s t b hs ht hh⟩
-  ((mu_le hY) a b hv).2
+/-- **`hyloInd`**: induction on `μX. c F(X) h` itself (Knaster–Tarski, B&dM (6.2), companion (6.2) p.146), not
+    Theorem 6.3's induction: it needs no well-foundedness and reaches only the points of `μ`. A relation `P` holds on `μ`
+    once `c F(μ ⊓ P) h ≤ P`: `μ ⊓ P` is a prefixed point (`μ` is a fixed point, `X ↦ c F(X) h` monotone), so
+    `μ ≤ μ ⊓ P ≤ P`. -/
+theorem hyloInd (P : _root_.Rel A B) (hP : hyloStep M c h (mu (hyloStep M c h) ⊓ P) ≤ P) : mu (hyloStep M c h) ≤ P :=
+  calc mu (hyloStep M c h) ≤ mu (hyloStep M c h) ⊓ P :=
+        mu_le (le_inf (le_trans (hyloStep_mono M c h inf_le_left) (le_of_eq (mu_fix (hyloStep_mono M c h)))) hP)
+    _ ≤ P := inf_le_right
 
 end Hylo
 
 section HyloFusion
 variable {A B B' : Type} (M : Relator) (c : _root_.Rel A (M.F A))
 
-/-- **`hyloLax`** (lax fusion, B&dM p.260): `F(T) h ≤ h' T ⟹ μX. c F(X) h ≤ (μX. c F(X) h') T`, for `T : B' → B`. The right
-    side is a prefixed point of `X ↦ c F(X) h`: `c F(μ' T) h = c F(μ') F(T) h ≤ c F(μ') h' T = μ' T`. -/
+/-- The prefixed point of lax fusion (B&dM p.260): `F(T) h ≤ h' T` makes `μ' T` a prefixed point of `X ↦ c F(X) h`:
+    `c F(μ' T) h = c F(μ') F(T) h ≤ c F(μ') h' T = μ' T`. -/
+theorem hyloLax_prefixed (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B' B)
+    (hT : M.map T ≫ h ≤ h' ≫ T) : hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h') ≫ T) ≤ mu (hyloStep M.toMonoRelator c h') ≫ T :=
+  calc hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h') ≫ T) = c ≫ M.map (mu (hyloStep M.toMonoRelator c h')) ≫ M.map T ≫ h :=
+        by rel_step [hyloStep] (M.map_comp (mu (hyloStep M.toMonoRelator c h')) T)
+    _ ≤ c ≫ M.map (mu (hyloStep M.toMonoRelator c h')) ≫ h' ≫ T := comp_mono le_rfl (comp_mono le_rfl hT)
+    _ = hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h')) ≫ T := by rel_step [hyloStep] rfl
+    _ = mu (hyloStep M.toMonoRelator c h') ≫ T := by rel_step [] (mu_fix (hyloStep_mono M.toMonoRelator c h'))
+
+/-- **`hyloLax`** (lax fusion, B&dM p.260): `F(T) h ≤ h' T ⟹ μX. c F(X) h ≤ (μX. c F(X) h') T`, for `T : B' → B`: the
+    right side is a prefixed point (`hyloLax_prefixed`). -/
 theorem hyloLax (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B' B) (hT : M.map T ≫ h ≤ h' ≫ T) :
     mu (hyloStep M.toMonoRelator c h) ≤ mu (hyloStep M.toMonoRelator c h') ≫ T :=
-  mu_le <|
-    calc hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h') ≫ T)
-        = c ≫ M.map (mu (hyloStep M.toMonoRelator c h')) ≫ M.map T ≫ h := by
-          rw [hyloStep, ← M.map_comp, Relation.comp_assoc]
-      _ ≤ c ≫ M.map (mu (hyloStep M.toMonoRelator c h')) ≫ h' ≫ T := comp_mono le_rfl (comp_mono le_rfl hT)
-      _ = hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h')) ≫ T := by
-          simp only [hyloStep, Relation.comp_assoc]
-      _ = mu (hyloStep M.toMonoRelator c h') ≫ T := by rw [hyloStep_mu]
+  calc mu (hyloStep M.toMonoRelator c h)
+    _ ≤ mu (hyloStep M.toMonoRelator c h') ≫ T := mu_le (hyloLax_prefixed M c h h' T hT)
 
-/-- **`hyloFusion`**: `h T = F(T) h' ⟹ (μX. c F(X) h) T = μX. c F(X) h'`, for `T : B → B'`, under the premises of
-    `hyloUP` (it is the uniqueness of the solution that gives `⊒`). `(μ T)` is a fixed point of `X ↦ c F(X) h'` by
-    `F(μ T) = F(μ) F(T)` and `hyloStep_mu`. -/
+/-- The fixed point of fusion (B&dM p.260): `h T = F(T) h'` makes `μ T` a fixed point of `X ↦ c F(X) h'`:
+    `μ T = c F(μ) h T = c F(μ) F(T) h' = c F(μ T) h'`. -/
+theorem hyloFusion_fix (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B B')
+    (hT : h ≫ T = M.map T ≫ h') : mu (hyloStep M.toMonoRelator c h) ≫ T = hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h) ≫ T) :=
+  calc mu (hyloStep M.toMonoRelator c h) ≫ T = hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h)) ≫ T :=
+        by rel_step [] (mu_fix (hyloStep_mono M.toMonoRelator c h))
+    _ = c ≫ M.map (mu (hyloStep M.toMonoRelator c h)) ≫ h ≫ T := by rel_step [hyloStep] rfl
+    _ = c ≫ M.map (mu (hyloStep M.toMonoRelator c h)) ≫ M.map T ≫ h' := by rel_step [] hT
+    _ = hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h) ≫ T) := by rel_step [hyloStep] (M.map_comp (mu (hyloStep M.toMonoRelator c h)) T)
+
+/-- **`hyloFusion`**: `h T = F(T) h' ⟹ (μX. c F(X) h) T = μX. c F(X) h'`, for `T : B → B'`, when `c ∋` is inductive
+    (B&dM p.260; Theorem 6.3): `μ T` is a fixed point of `X ↦ c F(X) h'` (`hyloFusion_fix`), so `μ T ≤ μ'` by
+    `thm63_le` (uniqueness) and `μ' ≤ μ T` by `mu_le`. -/
 theorem hyloFusion (h : _root_.Rel (M.F B) B) (h' : _root_.Rel (M.F B') B') (T : _root_.Rel B B') (hT : h ≫ T = M.map T ≫ h')
-    (N : Membership M) (wf : ∀ a, Acc (fun x a => ∃ s, c a s ∧ N.mem A s x) a) :
+    (N : Membership M) (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of A) (c ≫ N.mem A)) :
     mu (hyloStep M.toMonoRelator c h) ≫ T = mu (hyloStep M.toMonoRelator c h') :=
-  (hyloUP N c h' wf _).1 <| Eq.symm <|
-    calc hyloStep M.toMonoRelator c h' (mu (hyloStep M.toMonoRelator c h) ≫ T)
-        = c ≫ M.map (mu (hyloStep M.toMonoRelator c h)) ≫ M.map T ≫ h' := by
-          rw [hyloStep, ← M.map_comp, Relation.comp_assoc]
-      _ = c ≫ M.map (mu (hyloStep M.toMonoRelator c h)) ≫ h ≫ T := by rw [hT]
-      _ = hyloStep M.toMonoRelator c h (mu (hyloStep M.toMonoRelator c h)) ≫ T := by
-          simp only [hyloStep, Relation.comp_assoc]
-      _ = mu (hyloStep M.toMonoRelator c h) ≫ T := by rw [hyloStep_mu]
+  calc mu (hyloStep M.toMonoRelator c h) ≫ T = (mu (hyloStep M.toMonoRelator c h) ≫ T) ⊓ mu (hyloStep M.toMonoRelator c h') :=
+        by rel_step [] (inf_of_le_left (thm63_le N c hind (hyloFusion_fix M c h h' T hT)
+          (le_of_eq (mu_fix (hyloStep_mono M.toMonoRelator c h')))))
+    _ = mu (hyloStep M.toMonoRelator c h') := inf_of_le_right (mu_le (ge_of_eq (hyloFusion_fix M c h h' T hT)))
 
 end HyloFusion
 
@@ -563,7 +572,7 @@ theorem fold_comp_le {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.
           rw [← R.map_comp]; simp only [Relation.comp_assoc]
       _ ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h' :=
           comp_mono le_rfl (comp_mono (R.map_mono ((galois_rdiv T).l_u_le _)) le_rfl)
-      _ = I.fold h' := hyloStep_mu _ _ _
+      _ = I.fold h' := mu_fix (hyloStep_mono _ _ _)
 
 /-- The fold is the least prefixed point (B&dM (6.2) read through `α`, companion (6.2) p.146): `F(X) h ⊑ α X ⟹
     ⦇h⦈ ⊑ X`, since `α° α ⊑ 𝟙` (`α` a graph). -/
@@ -633,7 +642,7 @@ theorem alpha_member_inductive (N : Membership R) :
     `S° S ≤ 𝟙 ⟹ ⦇S⦈° ⦇S⦈ ≤ 𝟙`; `α° ∋` is inductive (`alpha_member_inductive`) and `α°` simple (`alpha_comp_recip_le`). -/
 theorem fold_simple (N : Membership R) {S : _root_.Rel (R.F B) B} (hS : S° ≫ S ≤ 𝟙 B) :
     (I.fold S)° ≫ I.fold S ≤ 𝟙 B :=
-  cor62_simple_sol N (I.alpha_member_inductive N) I.alpha_comp_recip_le hS (hyloStep_mu _ _ S).symm
+  cor62_simple_sol N (I.alpha_member_inductive N) I.alpha_comp_recip_le hS (mu_fix (hyloStep_mono _ _ S)).symm
 
 variable {B : Type} {h : _root_.Rel (R.F B) B} {f : _root_.Rel B A}
 
@@ -644,7 +653,7 @@ theorem cor63 (N : Membership R) (hind : DivisionAllegory.Inductive (C := RelObj
   thm63_entire N h° hind (R := graph I.alpha) hR (fun s _ hst => ⟨I.alpha s, rfl, hst ▸ rfl⟩) <| le_of_eq <|
     calc h° ≫ R.map (I.fold h)° ≫ graph I.alpha = ((graph I.alpha)° ≫ R.map (I.fold h) ≫ h)° := by
           rw [R.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc]; rfl
-      _ = (I.fold h)° := congrArg flip (hyloStep_mu _ _ _)
+      _ = (I.fold h)° := congrArg flip (mu_fix (hyloStep_mono _ _ _))
 
 /-- `⦇h⦈ f ≤ 𝟙` when `h f ≤ F(f) α`: `fold_comp_le` against `⦇α⦈ = 𝟙`. -/
 theorem fold_comp_le_id (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≫ f ≤ 𝟙 A :=
@@ -766,7 +775,7 @@ local notation "estᵠ" => est (C := RelObj) (Y := RelObj.of B) Q
 local notation "𝕄" => (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H ≫ est (C := RelObj) (Y := RelObj.of B) Q)
 
 /-- **dp-upper-head** (companion 09-dynamic, B&dM p.221), the head of (9.3) shared with its thinning form: for a fixed
-    point `T° F(H) h = H` (**dp-h-fixed**, `hyloStep_mu`) and reflexive `Q`, `H° Λ(T°) Y P(X) est(Q) ≤
+    point `T° F(H) h = H` (**dp-h-fixed**, `mu_fix`) and reflexive `Q`, `H° Λ(T°) Y P(X) est(Q) ≤
     h° F(H°) ∋° Y (∋° \ X Q°)`: `∋° P(X) ≤ X ∋°` and `∋° est(Q) ≤ Q°`, then `H° = h° F(H°) T` and `T Λ(T°) ≤ ∋°`. -/
 theorem dp_upper_head (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (X : _root_.Rel (R.F A) B)
     (Y : _root_.Rel (Set (R.F A)) (Set (R.F A))) :
