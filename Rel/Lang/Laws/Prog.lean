@@ -535,33 +535,9 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
   · intro h
     exact ⟨xs, [x], ⟨rfl, rfl⟩, h⟩
 
-/-- Freyd.Alg.alpha_natural (02-categories:144), snoc component: `snoc` is natural for `L`. -/
-@[rel law] theorem snocNat (S : A ⟶ B) : Row.snoc ≫ L S = (L S × S) ≫ Row.snoc := by
-  have hs : ∀ (x : A.El) (xs : List A.El) zs, List.Forall₂ S (xs ++ [x]) zs →
-      ∃ ws y, List.Forall₂ S xs ws ∧ S x y ∧ zs = ws ++ [y] := by
-    intro x xs
-    induction xs with
-    | nil =>
-      intro zs h
-      obtain ⟨y, ws, hy, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
-      obtain rfl := List.forall₂_nil_left_iff.1 h'
-      exact ⟨[], y, List.Forall₂.nil, hy, rfl⟩
-    | cons a xs ih =>
-      intro zs h
-      obtain ⟨b, zs', hb, h', rfl⟩ := List.forall₂_cons_left_iff.1 h
-      obtain ⟨ws, y, hw, hy, rfl⟩ := ih zs' h'
-      exact ⟨b :: ws, y, List.Forall₂.cons hb hw, hy, rfl⟩
-  funext p zs
-  obtain ⟨xs, x⟩ := p
-  apply propext
-  simp only [Row.snoc, L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2, prod, Relation.Comp, Core.Rel.graph,
-    Core.Rel.rprodMap, Prod.exists, exists_eq_left]
-  constructor
-  · intro h
-    obtain ⟨ws, y, hw, hy, rfl⟩ := hs x xs zs h
-    exact ⟨ws, y, ⟨hw, hy⟩, rfl⟩
-  · rintro ⟨ws, y, ⟨hw, hy⟩, rfl⟩
-    exact List.rel_append hw (List.Forall₂.cons hy List.Forall₂.nil)
+/-- Freyd.Alg.alpha_natural (02-categories:144), snoc component: `snoc` is natural for `L`, the snoc leg of
+    `Lang.alphaNat` read at `A ⟶ B`. -/
+@[rel law] theorem snocNat (S : A ⟶ B) : Row.snoc ≫ L S = (L S × S) ≫ Row.snoc := Lang.snocNat_den S
 
 section
 variable {C : Obj}

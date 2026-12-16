@@ -90,54 +90,24 @@ theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l 
   obtain ⟨j, hj⟩ := hU i
   exact ⟨j, (hj.trans hb).symm, ((hj.trans (hT i i' (ha.trans ha'.symm))).trans hb').symm⟩
 
-theorem mapDen_snoc {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) (xs : List A.El) (x : A.El) (zs : List B.El) :
-    mapDen T (xs ++ [x]) zs ↔ ∃ ws y, zs = ws ++ [y] ∧ mapDen T xs ws ∧ T x y := by
-  rw [mapDen_iff]
-  constructor
-  · rintro ⟨hl, hT⟩
-    obtain ⟨ws, y, hz⟩ := (List.eq_nil_or_concat zs).resolve_left (by rintro rfl; simp at hl)
-    rw [List.concat_eq_append] at hz; subst hz
-    simp only [List.length_append, List.length_singleton] at hl
-    refine ⟨ws, y, rfl, (mapDen_iff _ _ _).2 ⟨by omega, fun t ht ht' => ?_⟩, ?_⟩
-    · have := hT t (by simp; omega) (by simp; omega)
-      rwa [List.getElem_append_left ht, List.getElem_append_left ht'] at this
-    · have := hT xs.length (by simp) (by simp; omega)
-      simpa [List.getElem_append_right, show ws.length = xs.length by omega] using this
-  · rintro ⟨ws, y, rfl, hw, hy⟩
-    obtain ⟨hl, hT⟩ := (mapDen_iff _ _ _).1 hw
-    refine ⟨by simp [hl], fun t ht ht' => ?_⟩
-    by_cases h : t < xs.length
-    · simpa [List.getElem_append_left (show t < ws.length by omega), List.getElem_append_left h] using hT t h (by omega)
-    · obtain rfl : t = xs.length := by simp at ht; omega
-      simpa [hl] using hy
-
-/-- Naturality of `α = [nil, snoc]` under the type functor (2.7b): `α F(T) = F(F(T),𝟙) F(𝟙,T) α`, the list model's fact
-    that a related pair of arrays is two related prefixes and two related last elements (`mapDen_snoc`). -/
+/-- Naturality of `α = [nil, snoc]` under the type functor (2.7b), at `Obj`: `α F(T) = F(F(T),𝟙) F(𝟙,T) α`, `alphaNat`
+    at `T` with `L(T) × T` split as `(L(T) × 𝟙)(𝟙 × T)`, `+` and `×` being bifunctors. -/
 theorem alpha_mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     graph (listSnoc A).alpha ≫ mapDen T = (foldF A).relator.map (mapDen T) ≫
-      Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha := by
-  refine Core.Rel.ext fun s zs => ?_
-  rcases s with u | ⟨xs, x⟩
-  · cases u
-    constructor
-    · rintro ⟨m, hm, h⟩
-      have hz : zs = [] := by subst hm; exact List.eq_nil_of_length_eq_zero ((mapDen_iff T [] zs).1 h).1
-      exact ⟨Sum.inl (), Sum.LiftRel.inl rfl, Sum.inl (), Sum.LiftRel.inl rfl, by subst hz; rfl⟩
-    · rintro ⟨_, ⟨⟩, _, ⟨⟩, hz⟩
-      subst hz
-      exact ⟨[], rfl, (mapDen_iff _ _ _).2 ⟨rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩⟩
-  · constructor
-    · rintro ⟨m, hm, h⟩
-      subst hm
-      obtain ⟨ws, y, rfl, hw, hy⟩ := (mapDen_snoc T xs x zs).1 h
-      exact ⟨Sum.inr (ws, x), Sum.LiftRel.inr ⟨hw, rfl⟩, Sum.inr (ws, y), Sum.LiftRel.inr ⟨rfl, hy⟩, rfl⟩
-    · rintro ⟨_, h1, _, h2, h3⟩
-      cases h1 with | inr h1 => ?_
-      cases h2 with | inr h2 => ?_
-      obtain ⟨hw, hx⟩ := h1
-      obtain ⟨hw', hy⟩ := h2
-      cases h3
-      exact ⟨_, rfl, (mapDen_snoc T _ _ _).2 ⟨_, _, rfl, hw'.symm ▸ hw, (show (x : A.El) = _ from hx) ▸ hy⟩⟩
+      Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha :=
+  calc (graph (listSnoc A).alpha ≫ mapDen T : _root_.Rel ((foldF A).relator.F (List A.El)) (List B.El))
+      = (Sum.LiftRel (𝟙 Unit) (rprodMap (listRelator.map T) T) ≫ graph (listSnoc B).alpha :
+          _root_.Rel ((foldF A).relator.F (List A.El)) (List B.El)) := by
+        rw [mapDen_eq_listRelator]; exact (alphaNat.naturality T).symm
+    -- `L(T) × T = (L(T) × 𝟙)(𝟙 × T)`: `+` and `×` are bifunctors
+    _ = ((foldF A).relator.map (mapDen T) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)) ≫
+          graph (listSnoc B).alpha := by
+        congr 1
+        show _ = Sum.LiftRel (𝟙 Unit) (rprodMap (mapDen T) (𝟙 A.El)) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)
+        rw [Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp]
+        simp only [Relation.comp_eq, Relation.eq_comp, mapDen_eq_listRelator]
+        rfl
+    _ = _ := Relation.comp_assoc ..
 
 /-- The type functor on arrays is a fold of `listSnoc`: `F(T) = ⦇F(𝟙,T) α⦈` (2.13), by `fold_up` at `alpha_mapDen`. -/
 theorem mapDen_eq_fold {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
