@@ -1683,6 +1683,8 @@ attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Co
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
 attribute [rel law] Core.Rel.inr_junc Core.Rel.junc_comp Core.Rel.junc_recip Core.Rel.junc_mono Core.Rel.rpair_mono
+-- the pair of simple arrows is simple; a projection of a pair whose other side is entire
+attribute [rel law] Core.Rel.rpair_simple Core.Rel.rpair_fst Core.Rel.rpair_snd
   Rel.Lang.sumMap_inter_junc_recip
 
 section
