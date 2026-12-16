@@ -786,51 +786,51 @@ section Thinning
 open PowerAllegory DivisionAllegory
 variable {R : Relator} {A B : Type} (I : InitialAlgebra R.toMonoRelator A)
 
+/-- **thin-thm81-steps** (8.1.3a) (§8.1.3, p.84): the fusion premise of Theorem 8.1's first half, `thin(Q) ∋ ≤ ∋`, then
+    `Λ(F(∋) S) ∋ = F(∋) S` (freyd `thinning_fusion`). -/
+theorem thinning_fusion (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) :
+    (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ mem (C := RelObj) (RelObj.of B) ≤ R.map (mem (C := RelObj) (RelObj.of B)) ≫ S :=
+  calc (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ mem (C := RelObj) (RelObj.of B) ≤ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ mem (C := RelObj) (RelObj.of B) := by rel_step [] (thin_comp_le (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q)
+    _ = R.map (mem (C := RelObj) (RelObj.of B)) ≫ S := by
+        rel_step [] (Λ_eps_eq (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S))
+
+/-- **thin-thm81-steps** (8.1.3b) (§8.1.3, p.84): `Q° ∋°` is a prefixed point of the hylomorphism bound: `F` keeping
+    composition and converse, `S` monotonic on `Q` conversed, `(F(∋) S)° Λ(F(∋) S) ≤ ∋°`, `∋° thin(Q) ≤ Q° ∋°`, `Q`
+    transitive (freyd `thinning_prefixed`). -/
+theorem thinning_prefixed (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q ≤ Q) (hS : R.map Q ≫ S ≤ S ≫ Q) :
+    S° ≫ R.map (Q° ≫ (mem (C := RelObj) (RelObj.of B))°) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q ≤ Q° ≫ (mem (C := RelObj) (RelObj.of B))° :=
+  calc S° ≫ R.map (Q° ≫ (mem (C := RelObj) (RelObj.of B))°) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q
+      = S° ≫ R.map Q° ≫ R.map (mem (C := RelObj) (RelObj.of B))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] (R.map_comp Q° (mem (C := RelObj) (RelObj.of B))°)
+    _ = S° ≫ (R.map Q)° ≫ R.map (mem (C := RelObj) (RelObj.of B))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] (R.map_recip Q)
+    _ = (R.map Q ≫ S)° ≫ (R.map (mem (C := RelObj) (RelObj.of B)))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] (R.map_recip (mem (C := RelObj) (RelObj.of B)))
+    _ ≤ (S ≫ Q)° ≫ (R.map (mem (C := RelObj) (RelObj.of B)))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] hS
+    _ ≤ Q° ≫ (mem (C := RelObj) (RelObj.of B))° ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by
+        rel_step [] (recip_comp_le_recip (C := RelObj)
+          (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S)))
+    _ ≤ Q° ≫ Q° ≫ (mem (C := RelObj) (RelObj.of B))° := by rel_step [] (recip_comp_thin_le (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q)
+    _ ≤ Q° ≫ (mem (C := RelObj) (RelObj.of B))° := by rel_step [] (recip_mono hQ)
+
 /-- **thin-thm81-steps**, **Theorem 8.1** (§8.1.3, p.84): `Q` transitive and `S` preserving it (`F(Q) S ≤ S Q`) give
-    `⦇Λ(F(∋) S) thin(Q)⦈ ≤ Λ⦇S⦈ thin(Q)`. By thin-up: `⦇..⦈ ∋ ≤ ⦇S⦈` by lax fusion against `thin(Q) ∋ ≤ ∋` (8.1.3a), and
-    `⦇S⦈° ⦇..⦈ ≤ Q° ∋°` by the hylomorphism bound, `Q° ∋°` being a prefixed point (8.1.3b). -/
+    `⦇Λ(F(∋) S) thin(Q)⦈ ≤ Λ⦇S⦈ thin(Q)`, by thin-up (`le_lam_comp_thin`): `⦇..⦈ ∋ ≤ ⦇S⦈` by lax fusion at
+    `thinning_fusion` (8.1.3a), `⦇S⦈° ⦇..⦈ ≤ Q° ∋°` by the hylomorphism bound at `thinning_prefixed` (8.1.3b). -/
 theorem thinning (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q ≤ Q) (hS : R.map Q ≫ S ≤ S ≫ Q) :
-    I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-        thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≤
-      lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
-  le_lam_comp_thin (C := RelObj)
-    (I.fold_comp_le _ _ _ <|
-      calc (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫ mem (C := RelObj) (.of B)
-          ≤ lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            mem (C := RelObj) (.of B) := (Relation.comp_assoc ..).le.trans (comp_mono le_rfl (thin_comp_le (C := RelObj) (mem (C := RelObj) (.of B)) Q))
-        _ = R.map (mem (C := RelObj) (.of B)) ≫ S := Λ_eps_eq (C := RelObj) _)
-     (I.recip_fold_comp_fold_le _ _ _ <|
-      calc S° ≫ R.map (Q° ≫ (mem (C := RelObj) (.of B))°) ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q
-          = (R.map Q ≫ S)° ≫ (R.map (mem (C := RelObj) (.of B)))° ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := by
-            rw [← R.map_comp]; simp only [R.map_recip, Relation.flip_comp, Relation.comp_assoc]
-        _ ≤ (S ≫ Q)° ≫ (R.map (mem (C := RelObj) (.of B)))° ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := comp_mono (recip_mono hS) le_rfl
-        _ = Q° ≫ ((R.map (mem (C := RelObj) (.of B)) ≫ S)° ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S)) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := by simp only [Relation.flip_comp, Relation.comp_assoc]
-        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
-            comp_mono le_rfl (comp_mono (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) _)) le_rfl)
-        _ ≤ Q° ≫ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono le_rfl (recip_comp_thin_le (C := RelObj) _ _)
-        _ = (Q ≫ Q)° ≫ (mem (C := RelObj) (.of B))° := by simp only [Relation.flip_comp, Relation.comp_assoc]
-        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono (recip_mono hQ) le_rfl)
+    I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≤ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q :=
+  calc I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q)
+    _ ≤ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by
+        rel_step [] (le_lam_comp_thin (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B)
+          (I.fold_comp_le (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) S (mem (C := RelObj) (RelObj.of B)) (thinning_fusion S Q))
+          (I.recip_fold_comp_fold_le S (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) (Q° ≫ (mem (C := RelObj) (RelObj.of B))°) (thinning_prefixed S Q hQ hS)))
 
 /-- **thin-cor**, **Corollary 8.1** (§8.1.3, p.85): with `𝟙 ≤ Q ≤ R` and `R` transitive, the thinned fold followed by
     `est(R)` is below `Λ⦇S⦈ est(R)`: Theorem 8.1, then thin-intro `thin(Q) est(R) = est(R)`. -/
 theorem thinning_est (S : _root_.Rel (R.F B) B) {Q T : _root_.Rel B B} (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hQT : Q ≤ T)
     (hT : T ≫ T ≤ T) (hS : R.map Q ≫ S ≤ S ≫ Q) :
-    I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-        thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫ est (C := RelObj) (Y := .of B) T ≤
-      lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ est (C := RelObj) (Y := .of B) T :=
-  calc _ ≤ (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫
-        est (C := RelObj) (Y := .of B) T := comp_mono (I.thinning S Q hQ hS) le_rfl
-    _ = lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ est (C := RelObj) (Y := .of B) T := by
-        rw [Relation.comp_assoc]; exact congrArg _ (est_eq_thin_comp_est (C := RelObj) hQ1 hQT hT).symm
+    I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ est (C := RelObj) (Y := RelObj.of B) T ≤
+      lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ est (C := RelObj) (Y := RelObj.of B) T :=
+  calc I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ est (C := RelObj) (Y := RelObj.of B) T
+      ≤ (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ est (C := RelObj) (Y := RelObj.of B) T := by rel_step [] (I.thinning S Q hQ hS)
+    _ = lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ est (C := RelObj) (Y := RelObj.of B) T := by
+        rel_step [] (est_eq_thin_comp_est (C := RelObj) (Y := RelObj.of B) hQ1 hQT hT)
 
 end Thinning
 
