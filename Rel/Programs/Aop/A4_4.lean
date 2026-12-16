@@ -27,13 +27,13 @@ theorem mapCompDivLe {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} : f ≫ (R / S) �
 theorem mapCompDivGe {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙) (hs : simple f) :
     (f ≫ R) / S ≤ f ≫ (R / S) :=
   calc (f ≫ R) / S ≤ f ≫ (f° ≫ ((f ≫ R) / S)) :=
-        GaloisConnection.le_u_l (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) _
+        GaloisConnection.le_u_l (Core.Allegory.galois_map_comp (C := Core.RelObj) (idLeOfEntire hf) hs) _
     _ ≤ f ≫ ((f° ≫ (((f ≫ R) / S) ≫ S)) / S) := by
         rel_step [] (Core.Rel.comp_mono (le_refl f) (GaloisConnection.le_u_l (Core.Rel.galois_rdiv S) (f° ≫ ((f ≫ R) / S))))
     _ ≤ f ≫ ((f° ≫ (f ≫ R)) / S) := Core.Rel.comp_mono le_rfl (GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
         (Core.Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Core.Rel.galois_rdiv S) (f ≫ R))))
     _ ≤ f ≫ (R / S) := Core.Rel.comp_mono le_rfl (GaloisConnection.monotone_u (Core.Rel.galois_rdiv S)
-        (GaloisConnection.l_u_le (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) R))
+        (GaloisConnection.l_u_le (Core.Allegory.galois_map_comp (C := Core.RelObj) (idLeOfEntire hf) hs) R))
 
 /-- Companion (0.9a) row 7, p.5 (Freyd.Alg.map_comp_div): `f (R / S) = (f R) / S` for a map `f`, the meet of `mapCompDivLe` and
 `mapCompDivGe`. -/

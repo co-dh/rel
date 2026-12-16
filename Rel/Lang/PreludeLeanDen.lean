@@ -167,7 +167,7 @@ variable {A : Obj}
       _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ ⊥ ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
           rel_step [] (nilMem (A := A) (X := Obj.one))
       _ = ⊥ ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
-          rel_step [] (Core.Rel.comp_zero (γ := A.El) (Λ (⊥ : Obj.one ⟶ A) ≫ elems)°)
+          rel_step [] (Core.DistributiveAllegory.comp_bot (C := Core.RelObj) (Z := .of A.El) (Λ (⊥ : Obj.one ⟶ A) ≫ elems)°)
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
           rel_step [] (bot_sup_eq (Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ («∋» : A.L ⟶ A)))
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋») := by
@@ -245,9 +245,9 @@ variable {A : Obj}
     (companion (6.6.3e) p.43, B&dM p.155 `check'_perm`, one `cor` at a time); the domain law, `(𝟙 × T)°` into the meet,
     then the modular law at `π₂`, `T°`, `π₁ C`. -/
 @[rel law] theorem corProdComm {B B' : Obj} {C : A ⟶ B} {C' : A ⟶ B'} {T : B ⟶ B'} (h : C ≫ T ≤ C') : cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ cor C' :=
-  calc cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ dom ((𝟙 × T)° ≫ (π₁ ≫ C ⊓ π₂)) := Core.Rel.dom_comp_le_comp_dom _ _
+  calc cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ dom ((𝟙 × T)° ≫ (π₁ ≫ C ⊓ π₂)) := Core.Allegory.dom_comp_le_comp_dom (C := Core.RelObj) _ _
     _ = (𝟙 × T) ≫ dom ((𝟙 × T°) ≫ (π₁ ≫ C ⊓ π₂)) := by rel_step [] (prodRecip (𝟙 : A ⟶ A) T)
-    _ ≤ (𝟙 × T) ≫ dom ((𝟙 × T°) ≫ π₁ ≫ C ⊓ (𝟙 × T°) ≫ π₂) := by rel_step [] (Core.Rel.comp_inf_le (𝟙 × T°) (π₁ ≫ C) π₂)
+    _ ≤ (𝟙 × T) ≫ dom ((𝟙 × T°) ≫ π₁ ≫ C ⊓ (𝟙 × T°) ≫ π₂) := by rel_step [] (Core.Allegory.comp_inf_le (C := Core.RelObj) (𝟙 × T°) (π₁ ≫ C) π₂)
     _ ≤ (𝟙 × T) ≫ dom (π₁ ≫ C ⊓ (𝟙 × T°) ≫ π₂) := by rel_step [] (prodCompFst (𝟙 : A ⟶ A) T°)
     _ ≤ (𝟙 × T) ≫ dom (π₁ ≫ C ⊓ π₂ ≫ T°) := by rel_step [] (prodCompSnd (𝟙 : A ⟶ A) T°)
     _ ≤ (𝟙 × T) ≫ dom ((π₂ ⊓ (π₁ ≫ C) ≫ T) ≫ T°) := by
@@ -417,7 +417,7 @@ variable {A : Obj}
     _ = (cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm))° := by
         rel_step [] (Core.Allegory.corefl_recip (C := Core.RelObj) (domLeId _) : (cor (Q / ∋))° = cor (Q / ∋))
     _ ≤ (((𝟙 : B ⟶ B) × perm) ≫ cor (Q / ∋))° := by
-        rel_step [] (corProdComm (C := Q / ∋) (T := perm) (Core.Rel.rdiv_comp_le permMem.le))
+        rel_step [] (corProdComm (C := Q / ∋) (T := perm) (Core.DivisionAllegory.rdiv_comp_le (C := Core.RelObj) permMem.le))
     _ = cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm)° := by
         rel_step [] (Core.Allegory.corefl_recip (C := Core.RelObj) (domLeId _) : (cor (Q / ∋))° = cor (Q / ∋))
     _ = cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm°) := by rel_step [] (prodRecip (𝟙 : B ⟶ B) (perm : A.L ⟶ A.L))

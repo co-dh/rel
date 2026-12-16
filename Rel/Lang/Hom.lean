@@ -74,7 +74,7 @@ variable {A B C D : Obj}
   Core.Rel.rpair_mono hR hS
 @[gcongr] theorem prod_mono {R R' : A ⟶ C} {S S' : B ⟶ D} (hR : R ≤ R') (hS : S ≤ S') : prod R S ≤ prod R' S' :=
   fun _ _ h => ⟨hR _ _ h.1, hS _ _ h.2⟩
-@[gcongr] theorem domMono {R S : A ⟶ B} (h : R ≤ S) : dom R ≤ dom S := Core.Rel.dom_mono h
+@[gcongr] theorem domMono {R S : A ⟶ B} (h : R ≤ S) : dom R ≤ dom S := Core.Allegory.dom_mono (C := Core.RelObj) h
 
 /-- `∋`: a list to each of its members. -/
 @[rel law] def «∋» : A.L ⟶ A := memDen

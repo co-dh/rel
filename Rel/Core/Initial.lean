@@ -101,7 +101,7 @@ theorem membership_step (S : _root_.Rel B (F.F B)) {Q : _root_.Rel B B} (hQ : Q 
         _ = M.mem B ≫ Q° ≫ Q := Relation.comp_assoc ..
         _ ≤ M.mem B ≫ Q := comp_mono le_rfl hQQ
     calc U = (U ≫ 𝟙 (F.F B)) ⊓ U := by rw [Relation.comp_eq, inf_idem]
-      _ ≤ U ≫ (𝟙 (F.F B) ⊓ U° ≫ U) := modular' _ _ _
+      _ ≤ U ≫ (𝟙 (F.F B) ⊓ U° ≫ U) := Allegory.modular' (C := RelObj) _ _ _
       _ ≤ S ≫ (𝟙 (F.F B) ⊓ M.mem B ≫ Q / M.mem B) := comp_mono hUS (le_inf inf_le_left hG)
       _ ≤ S ≫ F.map Q := comp_mono le_rfl (M.all hQ)
   key _ (calc (𝟙 B ⊓ (⊤ : _root_.Rel B C) ≫ W) ≫ S ≤ 𝟙 B ≫ S := comp_mono inf_le_left le_rfl
@@ -118,10 +118,10 @@ theorem membership_step (S : _root_.Rel B (F.F B)) {Q : _root_.Rel B B} (hQ : Q 
 theorem thm63_induction (S : _root_.Rel B (F.F B))
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (S ≫ M.mem B)) {Q : _root_.Rel B B} (hQ : Q ≤ 𝟙 B)
     (hclosed : ∀ P : _root_.Rel B B, P ≤ 𝟙 B → P ≫ S ≤ S ≫ F.map Q → P ≤ Q) : 𝟙 B ≤ Q :=
-  id_le_of_top_le hQ <| hind (W := .of B) ((⊤ : _root_.Rel B B) ≫ Q) <|
+  Allegory.id_le_of_top_le (C := RelObj) hQ <| hind (W := .of B) ((⊤ : _root_.Rel B B) ≫ Q) <|
     calc (⊤ : _root_.Rel B B) ≫ Q / S ≫ M.mem B
         ≤ (⊤ : _root_.Rel B B) ≫ (𝟙 B ⊓ (⊤ : _root_.Rel B B) ≫ ((⊤ : _root_.Rel B B) ≫ Q / S ≫ M.mem B)) :=
-          le_top_ran _
+          Allegory.le_top_ran (C := RelObj) _
       _ ≤ (⊤ : _root_.Rel B B) ≫ Q :=
           comp_mono le_rfl (hclosed _ inf_le_left (membership_step M S hQ _ ((galois_rdiv _).l_u_le _)))
 
@@ -174,7 +174,7 @@ theorem thm63_entire (S : _root_.Rel B (F.F B))
       _ = hyloStep F.toMonoRelator S R X ≫ (⊤ : _root_.Rel A B) := by simp only [hyloStep, Relation.comp_assoc]
       _ ≤ X ≫ (⊤ : _root_.Rel A B) := comp_mono hX le_rfl
   calc 𝟙 B ≤ (X ≫ (⊤ : _root_.Rel A B)) ⊓ 𝟙 B := le_inf (h.trans inf_le_right) le_rfl
-    _ ≤ X ≫ ((⊤ : _root_.Rel A B) ⊓ X° ≫ 𝟙 B) := modular' _ _ _
+    _ ≤ X ≫ ((⊤ : _root_.Rel A B) ⊓ X° ≫ 𝟙 B) := Allegory.modular' (C := RelObj) _ _ _
     _ ≤ X ≫ X° := comp_mono le_rfl (inf_le_right.trans Relation.comp_eq.le)
 
 /-- **Theorem 6.3** (B&dM p.149): if `S ∋` is inductive, `X = S F(X) R` has the one solution `μX. S F(X) R`

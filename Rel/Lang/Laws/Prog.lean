@@ -25,14 +25,14 @@ attribute [rel law] himp_inf_distrib himp_himp
 attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
   Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear Core.Rel.compKstarLe Core.Rel.compKstarEqMu
 -- division by a composite, and the adjunctions of a map `f` (Freyd §2.31, table 0.1a): `· f ⊣ · f°`, `f° · ⊣ f ·`
-attribute [rel law] Core.Rel.rdiv_comp Core.Rel.galois_comp_map Core.Rel.galois_map_comp
+attribute [rel law] Core.Rel.rdiv_comp Core.Allegory.galois_comp_map Core.Allegory.galois_map_comp
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
-attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Rel.dom_comp_self Core.Rel.dom_comp_dom
+attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Allegory.dom_comp_self Core.Rel.dom_comp_dom
   Core.Rel.dom_eq_id_of_id_le
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
 attribute [rel law] sup_comm sup_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
-  Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.Rel.rdiv_union
+  Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.DivisionAllegory.rdiv_sup
   Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`; `law`: its body is `List.Forall₂`
@@ -51,6 +51,7 @@ attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono ksta
   mul_kstar_le_self
 -- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
 attribute [rel law] GaloisConnection.l_bot bot_le
+attribute [rel law] Core.DistributiveAllegory.comp_bot Core.Allegory.comp_inf_le Core.DivisionAllegory.rdiv_comp_le GaloisConnection.u_inf
 -- the distributive lattice of a distributive allegory's hom-sets, and `R ≫ ·` keeping `⊔` (a left adjoint)
 attribute [rel law] sup_bot_eq bot_sup_eq inf_sup_left sup_sup_sup_comm bot_unique GaloisConnection.l_sup
 
@@ -66,12 +67,12 @@ variable {A B : Obj}
 
 /-- Division by a map is composition with its converse (Freyd §2.31): `/ f` and `· f°` are both right adjoint to `· f`. -/
 @[rel law] theorem divMap {C : Obj} {f : A ⟶ B} {X : C ⟶ B} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : X / f = X ≫ f° :=
-  (Core.Rel.galois_rdiv f).u_unique (Core.Rel.galois_comp_map (idLeOfEntire hf) hs) fun _ => rfl
+  (Core.Rel.galois_rdiv f).u_unique (Core.Allegory.galois_comp_map (C := Core.RelObj) (idLeOfEntire hf) hs) fun _ => rfl
 
 /-- Left division by a map's converse is composition with the map (Freyd §2.31): `f° \ ·` and `f ·` are both right
     adjoint to `f° ·`. -/
 @[rel law] theorem ldivMap {C : Obj} {f : A ⟶ B} {X : B ⟶ C} (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : f° \ X = f ≫ X :=
-  (Core.Rel.galois_ldiv f°).u_unique (Core.Rel.galois_map_comp (idLeOfEntire hf) hs) fun _ => rfl
+  (Core.Rel.galois_ldiv f°).u_unique (Core.Allegory.galois_map_comp (C := Core.RelObj) (idLeOfEntire hf) hs) fun _ => rfl
 
 /-- Freyd.Alg.leftDiv_div (00-laws.typ:107): `S \ (X / W) = (S \ X) / W`, the two divisions commute. -/
 @[rel law] theorem ldivRdiv {C D : Obj} (S : A ⟶ B) (X : A ⟶ C) (W : D ⟶ C) :
