@@ -387,7 +387,7 @@ attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_g
   Core.Rel.ran_top_corefl Core.Rel.corefl_comp_self Core.Rel.corefl_comp_self_assoc
 attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
-  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard Core.Rel.kstar_def
+  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard KStar.kstar
   zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.sum
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
