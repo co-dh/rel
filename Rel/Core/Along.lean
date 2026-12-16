@@ -27,8 +27,8 @@ def pull (f : Rel α β) (Q : Rel β β) : Rel α α := 𝟙 α ⊓ f ≫ Q ≫ 
 /-- `∃_f(P) = 𝟙 ∩ f° ≫ P ≫ f`: the `b` with some `a` in `P` mapped to it. -/
 def any (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ⊓ f° ≫ P ≫ f
 
-/-- `∀_f(P) = 𝟙 ∩ ldiv f (P ≫ f)`: the `b` all of whose `f`-preimages lie in `P` (every `b ∉ ran f` too). -/
-def every (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ⊓ ldiv f (P ≫ f)
+/-- `∀_f(P) = 𝟙 ∩ f \ (P ≫ f)`: the `b` all of whose `f`-preimages lie in `P` (every `b ∉ ran f` too). -/
+def every (f : Rel α β) (P : Rel α α) : Rel β β := 𝟙 β ⊓ f \ P ≫ f
 
 /-- The coreflexives of `β` (sets), the carrier of the adjunctions along a map. -/
 abbrev Cor (β : Type v) : Type v := {X : Rel β β // X ≤ 𝟙 β}

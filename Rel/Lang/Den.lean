@@ -75,7 +75,7 @@ variable {A B C : Obj} {Φ Ψ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel 
 /-- `R\S` within the universes `UB`, `UC`: the book's left division where `R` has a column (`R° ≫ ⊤`), every pair
     of the universes where it has none (`UB° ≫ ⊤ ≫ UC`). -/
 abbrev ldivDen (TR : _root_.Rel (Obj.El A) (Obj.El B)) (TS : _root_.Rel (Obj.El A) (Obj.El C)) (TB : _root_.Rel (Obj.El B) (Obj.El B)) (TC : _root_.Rel (Obj.El C) (Obj.El C)) : _root_.Rel (Obj.El B) (Obj.El C) :=
-  ldiv TR TS ⊓ ((TR° ≫ Top.top) ⊔ (TB° ≫ Top.top ≫ TC))
+  TR \ TS ⊓ ((TR° ≫ Top.top) ⊔ (TB° ≫ Top.top ≫ TC))
 
 /-- `R/S = (S° \ R°)°` within the universes `UA`, `UB`. -/
 abbrev rdivDen (TR : _root_.Rel (Obj.El A) (Obj.El C)) (TS : _root_.Rel (Obj.El B) (Obj.El C)) (TA : _root_.Rel (Obj.El A) (Obj.El A)) (TB : _root_.Rel (Obj.El B) (Obj.El B)) : _root_.Rel (Obj.El A) (Obj.El B) :=
@@ -521,7 +521,7 @@ theorem qtDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (b
 
 /-- `est(Q)` keeps `b` of `xs` unless some other `c` of `xs` fails `Q` at `(b, c)`: `∋ ∩ (∋° \ (𝟙 ∪ Qt°))`. -/
 abbrev estDen (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) : _root_.Rel (Obj.El (.arr B)) (Obj.El B) :=
-  memDen ⊓ (ldiv memDen° (𝟙 _ ⊔ (qtDen TQ)°))
+  memDen ⊓ memDen° \ (𝟙 _ ⊔ (qtDen TQ)°)
 
 theorem estDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs : Obj.El (.arr B)) (b : Obj.El B) :
     estDen TQ xs b ↔ b ∈ xs ∧ ¬ ∃ c, c ∈ xs ∧ c ≠ b ∧ ¬ TQ (b, c) (b, c) :=
@@ -538,7 +538,7 @@ abbrev elemsDen : _root_.Rel (Obj.El (.set B)) (Obj.El (.arr B)) := graph Obj.el
 /-- `Λ(T)` with `𝒫B` held as `[B]` (D2 = C): `a` to the one list of its image strictly ascending by `Obj.lt`, the
     order `Rel.Canon` puts a table's rows in; no list where that image has no such list. -/
 def lamDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El A) (Obj.El (.arr B)) :=
-  (rdiv T memDen ⊓ (rdiv memDen T)°) ≫ corefl (List.Pairwise B.lt)
+  (T / memDen ⊓ (memDen / T)°) ≫ corefl (List.Pairwise B.lt)
 
 theorem lamDen_iff (T : _root_.Rel (Obj.El A) (Obj.El B)) (a : Obj.El A) (ys : Obj.El (.arr B)) :
     lamDen T a ys ↔ ys.Pairwise B.lt ∧ ∀ b, b ∈ ys ↔ T a b :=
@@ -684,7 +684,7 @@ abbrev EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.arr A)
 /-- `front(Q)`: the canonical list of the `c` of `xs` that no `b` of `xs` beats
     strictly, `Q` read as its pair test as in `estDen`. -/
 abbrev frontDen (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) : _root_.Rel (Obj.El (.arr B)) (Obj.El (.arr B)) :=
-  lamDen (memDen ⊓ ldiv memDen° (sdiff Top.top (sdiff (qtDen TQ) (qtDen TQ)°)))
+  lamDen (memDen ⊓ memDen° \ sdiff Top.top (sdiff (qtDen TQ) (qtDen TQ)°))
 
 theorem frontDen_iff (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) (xs ys : Obj.El (.arr B)) :
     frontDen TQ xs ys ↔ ys.Pairwise B.lt ∧ ∀ c, c ∈ ys ↔ c ∈ xs ∧ ¬ ∃ b, b ∈ xs ∧ TQ (b, c) (b, c) ∧ ¬ TQ (c, b) (c, b) := by

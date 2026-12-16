@@ -174,10 +174,19 @@ define bang_NOW
 $(LAKE) build gates
 $(MODS) | xargs $(LAKE) env $(GATES) bang | sort -u > $(T)/bang.txt
 endef
+# no division by name: `R / S` and `R \ S` are the one spelling (Rel/Core/Div.lean, the `DivisionAllegory` scope); a use of
+# the four division constants is refused unless it defines them: the def, its class, a notation, an instance of the class,
+# an `attribute` list, or a metaprogram (`Lean.*` result) matching the constant by its quoted name
+define divname_NOW
+$(SQL) "select m.source || ':' || (u.l1 + 1) || ': ' || u.parent || ' applies ' || u.name || ' by name; write R / S or R \\ S (open scoped Rel.Core.Rel, or open DivisionAllegory)' from use_site u join module m on m.name = u.use_module left join decl_info p on p.name = u.parent where u.name in ('Rel.Core.Rel.rdiv', 'Rel.Core.Rel.ldiv', 'Rel.Core.DivisionAllegory.rdiv', 'Rel.Core.DivisionAllegory.ldiv') and u.is_definition = 0 and u.parent <> '' and u.parent not like '%«%' and u.name not like u.parent || '.%' and coalesce(p.conc_head, '') <> 'Rel.Core.DivisionAllegory' and coalesce(p.conc_head, '') not like 'Lean.%'" | sort -u > $(T)/divname.txt
+if [ -s $(T)/divname.txt ]; then cat $(T)/divname.txt; exit 1; fi
+endef
 # no points in the body of a relation: a written def whose result type, unfolding reducible abbreviations only, is headed by
 # a relation type (gates/Gates.lean `relTypes`) or built from one, and whose body is written over points (a `fun` returning a
-# proposition or a `∀`/`→` proposition: gates/Gates.lean `pointwise`, so `∃`, `∀`, `¬`, `∧` of points); theorems are exempt
+# proposition or a `∀`/`→` proposition: gates/Gates.lean `pointwise`, so `∃`, `∀`, `¬`, `∧` of points); theorems are exempt;
+# divname runs first, a cheap index query
 define pointfree_NOW
+$(divname_NOW)
 $(LAKE) build gates
 $(MODS) | xargs $(LAKE) env $(GATES) pointfree | sort -u > $(T)/pointfree.txt
 endef

@@ -241,7 +241,7 @@ open Classical in
 end Row
 
 /-- `R÷S`, symmetric division: its definition `R/S ∩ (S/R)°` (`Pre.symDiv`, architecture §1). -/
-@[rel law] def symDiv (R : A ⟶ C) (S : B ⟶ C) : A ⟶ B := Core.Rel.rdiv R S ⊓ (Core.Rel.rdiv S R)°
+@[rel law] def symDiv (R : A ⟶ C) (S : B ⟶ C) : A ⟶ B := R / S ⊓ (S / R)°
 
 /-- `⦇e, f⦈` on lists: start at `e`, step by `f` per member. -/
 @[rel law] def foldL (e : Obj.one ⟶ B) (f : B × A ⟶ B) : A.L ⟶ B := foldDen (ran e) f

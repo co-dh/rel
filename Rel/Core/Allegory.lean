@@ -397,45 +397,49 @@ end DistributiveAllegory
 namespace DivisionAllegory
 variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [DivisionAllegory C] {V X Y Z : C}
 
+-- the divisions' one spelling, as on `Core.Rel` (`Rel/Core/Div.lean`); in scope beside `Allegory`'s `°`
+scoped infixl:70 " / " => DivisionAllegory.rdiv
+@[inherit_doc DivisionAllegory.ldiv] scoped infix:70 (priority := high) " \\ " => DivisionAllegory.ldiv
+
 /-- Right adjoints compose: `R / (S₁ S₂) = (R / S₂) / S₁`. -/
-theorem rdiv_comp (R : V ⟶ Z) (S₁ : X ⟶ Y) (S₂ : Y ⟶ Z) : rdiv R (S₁ ≫ S₂) = rdiv (rdiv R S₂) S₁ :=
+theorem rdiv_comp (R : V ⟶ Z) (S₁ : X ⟶ Y) (S₂ : Y ⟶ Z) : R / S₁ ≫ S₂ = R / S₂ / S₁ :=
   eq_of_forall_le_iff fun T => calc
-    T ≤ rdiv R (S₁ ≫ S₂) ↔ T ≫ S₁ ≫ S₂ ≤ R := (galois_rdiv _ _ _).symm
+    T ≤ R / S₁ ≫ S₂ ↔ T ≫ S₁ ≫ S₂ ≤ R := (galois_rdiv _ _ _).symm
     _ ↔ (T ≫ S₁) ≫ S₂ ≤ R := by rw [Category.assoc]
-    _ ↔ T ≫ S₁ ≤ rdiv R S₂ := galois_rdiv _ _ _
-    _ ↔ T ≤ rdiv (rdiv R S₂) S₁ := galois_rdiv _ _ _
+    _ ↔ T ≫ S₁ ≤ R / S₂ := galois_rdiv _ _ _
+    _ ↔ T ≤ R / S₂ / S₁ := galois_rdiv _ _ _
 
 /-- `R (A / m) ≤ (R A) / m`: by `(· m) ⊣ (· / m)`, as `R (A / m) m ≤ R A` is the counit under `R`. -/
-theorem comp_rdiv_le (R : V ⟶ X) (A : X ⟶ Z) (m : Y ⟶ Z) : R ≫ rdiv A m ≤ rdiv (R ≫ A) m :=
+theorem comp_rdiv_le (R : V ⟶ X) (A : X ⟶ Z) (m : Y ⟶ Z) : R ≫ (A / m) ≤ R ≫ A / m :=
   (galois_rdiv m).le_u <|
-    calc (R ≫ rdiv A m) ≫ m = R ≫ rdiv A m ≫ m := Category.assoc _ _ _
+    calc (R ≫ (A / m)) ≫ m = R ≫ (A / m) ≫ m := Category.assoc _ _ _
       _ ≤ R ≫ A := Allegory.comp_mono le_rfl ((galois_rdiv m).l_u_le A)
 
 /-- `T m ≤ m ⟹ (A / m) T ≤ A / m`: by `(· m) ⊣ (· / m)`, as `(A / m) T m ≤ (A / m) m ≤ A`. -/
-theorem rdiv_comp_le {A : V ⟶ Z} {m : Y ⟶ Z} {T : Y ⟶ Y} (h : T ≫ m ≤ m) : rdiv A m ≫ T ≤ rdiv A m :=
+theorem rdiv_comp_le {A : V ⟶ Z} {m : Y ⟶ Z} {T : Y ⟶ Y} (h : T ≫ m ≤ m) : (A / m) ≫ T ≤ A / m :=
   (galois_rdiv m).le_u <|
-    calc (rdiv A m ≫ T) ≫ m = rdiv A m ≫ T ≫ m := Category.assoc _ _ _
-      _ ≤ rdiv A m ≫ m := Allegory.comp_mono le_rfl h
+    calc ((A / m) ≫ T) ≫ m = (A / m) ≫ T ≫ m := Category.assoc _ _ _
+      _ ≤ (A / m) ≫ m := Allegory.comp_mono le_rfl h
       _ ≤ A := (galois_rdiv m).l_u_le A
 
 /-- `(S₁ S₂) \ R = S₂ \ (S₁ \ R)`. -/
-theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : ldiv (S₁ ≫ S₂) R = ldiv S₂ (ldiv S₁ R) :=
+theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : S₁ ≫ S₂ \ R = (S₂) \ (S₁ \ R) :=
   eq_of_forall_le_iff fun T => calc
-    T ≤ ldiv (S₁ ≫ S₂) R ↔ (S₁ ≫ S₂) ≫ T ≤ R := (galois_ldiv _ _ _).symm
+    T ≤ S₁ ≫ S₂ \ R ↔ (S₁ ≫ S₂) ≫ T ≤ R := (galois_ldiv _ _ _).symm
     _ ↔ S₁ ≫ S₂ ≫ T ≤ R := by rw [Category.assoc]
-    _ ↔ S₂ ≫ T ≤ ldiv S₁ R := galois_ldiv _ _ _
-    _ ↔ T ≤ ldiv S₂ (ldiv S₁ R) := galois_ldiv _ _ _
+    _ ↔ S₂ ≫ T ≤ S₁ \ R := galois_ldiv _ _ _
+    _ ↔ T ≤ (S₂) \ (S₁ \ R) := galois_ldiv _ _ _
 
 /-- `R / (S ⊔ T) = R / S ⊓ R / T`: `R / ·` turns joins into meets;
     `U (S ⊔ T) = U S ⊔ U T` is `galois_ldiv`'s `l_sup`. -/
 theorem rdiv_sup {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [DivisionAllegory C] {X Y Z : C}
-    (R : X ⟶ Z) (S T : Y ⟶ Z) : rdiv R (S ⊔ T) = rdiv R S ⊓ rdiv R T :=
+    (R : X ⟶ Z) (S T : Y ⟶ Z) : R / (S ⊔ T) = R / S ⊓ R / T :=
   eq_of_forall_le_iff fun U => calc
-    U ≤ rdiv R (S ⊔ T) ↔ U ≫ (S ⊔ T) ≤ R := (galois_rdiv _ _ _).symm
+    U ≤ R / (S ⊔ T) ↔ U ≫ (S ⊔ T) ≤ R := (galois_rdiv _ _ _).symm
     _ ↔ U ≫ S ⊔ U ≫ T ≤ R := by rw [show U ≫ (S ⊔ T) = U ≫ S ⊔ U ≫ T from (galois_ldiv U).l_sup]
     _ ↔ U ≫ S ≤ R ∧ U ≫ T ≤ R := sup_le_iff
-    _ ↔ U ≤ rdiv R S ∧ U ≤ rdiv R T := and_congr (galois_rdiv _ _ _) (galois_rdiv _ _ _)
-    _ ↔ U ≤ rdiv R S ⊓ rdiv R T := le_inf_iff.symm
+    _ ↔ U ≤ R / S ∧ U ≤ R / T := and_congr (galois_rdiv _ _ _) (galois_rdiv _ _ _)
+    _ ↔ U ≤ R / S ⊓ R / T := le_inf_iff.symm
 
 end DivisionAllegory
 
@@ -494,29 +498,29 @@ open Allegory
 
 /-- Dividing by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is composing with `f°`: `R / f = R f°`, as
     `(· f) ⊣ (· f°)` and `(· f) ⊣ (· / f)` share their left adjoint. -/
-theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : rdiv R f = R ≫ f° :=
+theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Z) : R / f = R ≫ f° :=
   (galois_rdiv f).u_unique (galois_comp_map hE hS) fun _ => rfl
 
 /-- `R° L ≤ S°` for any `L ≤ (S / R)°`: the converse of the counit `(S / R) R ≤ S`. The right halves of `Λ` and of
     `est` are its instances, so their laws hold for any relation below them (a partial `Λ` on arrays as well). -/
-theorem recip_comp_le_recip {W : C} {R : X ⟶ Y} {S : W ⟶ Y} {L : X ⟶ W} (h : L ≤ (rdiv S R)°) : R° ≫ L ≤ S° :=
-  calc R° ≫ L ≤ R° ≫ (rdiv S R)° := comp_mono le_rfl h
-    _ = (rdiv S R ≫ R)° := (recip_comp _ _).symm
+theorem recip_comp_le_recip {W : C} {R : X ⟶ Y} {S : W ⟶ Y} {L : X ⟶ W} (h : L ≤ (S / R)°) : R° ≫ L ≤ S° :=
+  calc R° ≫ L ≤ R° ≫ (S / R)° := comp_mono le_rfl h
+    _ = ((S / R) ≫ R)° := (recip_comp _ _).symm
     _ ≤ S° := recip_mono ((galois_rdiv R).l_u_le _)
 
 /-- **thin-defn** (companion 08-thinning, p.80): `thin(E, Q) = (E / E) ⊓ (E° \ (Q° E°))`, the `E`-subsets each of whose
     dropped members is `Q`-below a kept one. `E` is any membership relation, so the set model's `∋` and the list
     model's `∋` both instantiate it. -/
-def thin (E : Y ⟶ X) (Q : X ⟶ X) : Y ⟶ Y := rdiv E E ⊓ ldiv E° (Q° ≫ E°)
+def thin (E : Y ⟶ X) (Q : X ⟶ X) : Y ⟶ Y := E / E ⊓ E° \ Q° ≫ E°
 
 /-- **thin-laws** row 2 (p.80): `thin(Q) E ≤ E`, thinning only shrinks, by the counit of `(· E) ⊣ (· / E)`. -/
 theorem thin_comp_le (E : Y ⟶ X) (Q : X ⟶ X) : thin E Q ≫ E ≤ E :=
-  calc thin E Q ≫ E ≤ rdiv E E ≫ E := comp_mono inf_le_left le_rfl
+  calc thin E Q ≫ E ≤ (E / E) ≫ E := comp_mono inf_le_left le_rfl
     _ ≤ E := (galois_rdiv E).l_u_le E
 
 /-- **thin-laws** row 3 (p.80): `E° thin(Q) ≤ Q° E°`, by the counit of `(E° ·) ⊣ (E° \ ·)`. -/
 theorem recip_comp_thin_le (E : Y ⟶ X) (Q : X ⟶ X) : E° ≫ thin E Q ≤ Q° ≫ E° :=
-  calc E° ≫ thin E Q ≤ E° ≫ ldiv E° (Q° ≫ E°) := comp_mono le_rfl inf_le_right
+  calc E° ≫ thin E Q ≤ E° ≫ (E° \ Q° ≫ E°) := comp_mono le_rfl inf_le_right
     _ ≤ Q° ≫ E° := (galois_ldiv E°).l_u_le _
 
 /-- **thin-laws** row 4 (p.80): `thin` is monotone in `Q`, `E° \ ·` being a right adjoint. -/
@@ -525,8 +529,8 @@ theorem thin_mono (E : Y ⟶ X) {Q R : X ⟶ X} (h : Q ≤ R) : thin E Q ≤ thi
 
 /-- **thin-laws** row 5 (p.80): a reflexive `Q` keeps the whole subset, by the units of both adjunctions. -/
 theorem id_le_thin (E : Y ⟶ X) {Q : X ⟶ X} (h : 𝟙 X ≤ Q) : 𝟙 Y ≤ thin E Q :=
-  calc 𝟙 Y ≤ rdiv (𝟙 Y ≫ E) E ⊓ ldiv E° (E° ≫ 𝟙 Y) := le_inf ((galois_rdiv E).le_u_l _) ((galois_ldiv E°).le_u_l _)
-    _ = rdiv E E ⊓ ldiv E° ((𝟙 X)° ≫ E°) := by rw [Category.id_comp, Category.comp_id, recip_id, Category.id_comp]
+  calc 𝟙 Y ≤ 𝟙 Y ≫ E / E ⊓ E° \ E° ≫ 𝟙 Y := le_inf ((galois_rdiv E).le_u_l _) ((galois_ldiv E°).le_u_l _)
+    _ = E / E ⊓ E° \ (𝟙 X)° ≫ E° := by rw [Category.id_comp, Category.comp_id, recip_id, Category.id_comp]
     _ ≤ thin E Q := inf_le_inf_left _ ((galois_ldiv E°).monotone_u (comp_mono (recip_mono h) le_rfl))
 
 end DivisionAllegory
@@ -932,16 +936,16 @@ open Allegory
 
 /-- **Inductive** (B&dM p.146): `R : X ⟶ X` is inductive when every `Z : W ⟶ X` with `Z / R ≤ Z` is `⊤`. `⊤` is the
     hom-sets' `OrderTop`, an instance argument beside their lattice, since `DivisionAllegory` names no top. -/
-def Inductive (R : X ⟶ X) : Prop := ∀ {W : C} (Z : W ⟶ X), rdiv Z R ≤ Z → ⊤ ≤ Z
+def Inductive (R : X ⟶ X) : Prop := ∀ {W : C} (Z : W ⟶ X), Z / R ≤ Z → ⊤ ≤ Z
 
 /-- **Ex 6.13** (companion (6.5a), p.147): `S` inductive and `R R ≤ S R` make `R` inductive; `Z / R` passes the test
     for `S` by the three steps of `divDivCompLe`. -/
 theorem inductive_of_comp_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≫ R ≤ S ≫ R) : Inductive R := fun Z hZ =>
-  le_trans (hS (rdiv Z R) <| (galois_rdiv R _ _).1 <| le_trans ((galois_rdiv R _ _).1 <|
-    calc (rdiv (rdiv Z R) S ≫ R) ≫ R = rdiv (rdiv Z R) S ≫ R ≫ R := Category.assoc _ _ _
-      _ ≤ rdiv (rdiv Z R) S ≫ S ≫ R := comp_mono le_rfl h
-      _ = (rdiv (rdiv Z R) S ≫ S) ≫ R := (Category.assoc _ _ _).symm
-      _ ≤ rdiv Z R ≫ R := comp_mono ((galois_rdiv S).l_u_le _) le_rfl
+  le_trans (hS (Z / R) <| (galois_rdiv R _ _).1 <| le_trans ((galois_rdiv R _ _).1 <|
+    calc ((Z / R / S) ≫ R) ≫ R = (Z / R / S) ≫ R ≫ R := Category.assoc _ _ _
+      _ ≤ (Z / R / S) ≫ S ≫ R := comp_mono le_rfl h
+      _ = ((Z / R / S) ≫ S) ≫ R := (Category.assoc _ _ _).symm
+      _ ≤ (Z / R) ≫ R := comp_mono ((galois_rdiv S).l_u_le _) le_rfl
       _ ≤ Z := (galois_rdiv R).l_u_le _) hZ) hZ
 
 /-- **Ex 6.13**, corollary (p.147): below an inductive relation is inductive. -/
@@ -952,19 +956,19 @@ theorem inductive_of_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≤ S) : Induc
     the test relation for `W` is `Z / (W f°)`, which is `(Z / f°) / W`. -/
 theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (hW : Inductive W) :
     Inductive (f ≫ W ≫ f°) := fun {V} Z hZ =>
-  have h : (⊤ : V ⟶ X) ≤ rdiv Z f° := hW _ <| by
+  have h : (⊤ : V ⟶ X) ≤ Z / f° := hW _ <| by
     rw [← rdiv_comp]
     exact (galois_rdiv f° _ _).1 <| le_trans ((galois_rdiv _ _ _).1 <|
-      calc (rdiv Z (W ≫ f°) ≫ f°) ≫ f ≫ W ≫ f° = rdiv Z (W ≫ f°) ≫ (f° ≫ f) ≫ W ≫ f° := by
+      calc ((Z / W ≫ f°) ≫ f°) ≫ f ≫ W ≫ f° = (Z / W ≫ f°) ≫ (f° ≫ f) ≫ W ≫ f° := by
             simp only [Category.assoc]
-        _ ≤ rdiv Z (W ≫ f°) ≫ 𝟙 X ≫ W ≫ f° := comp_mono le_rfl (comp_mono hS le_rfl)
-        _ = rdiv Z (W ≫ f°) ≫ W ≫ f° := by rw [Category.id_comp]
+        _ ≤ (Z / W ≫ f°) ≫ 𝟙 X ≫ W ≫ f° := comp_mono le_rfl (comp_mono hS le_rfl)
+        _ = (Z / W ≫ f°) ≫ W ≫ f° := by rw [Category.id_comp]
         _ ≤ Z := (galois_rdiv _).l_u_le _) hZ
   calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := (Category.comp_id _).symm
     _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := comp_mono le_rfl hE
     _ = ((⊤ : V ⟶ Y) ≫ f) ≫ f° := (Category.assoc _ _ _).symm
     _ ≤ (⊤ : V ⟶ X) ≫ f° := comp_mono le_top le_rfl
-    _ ≤ rdiv Z f° ≫ f° := comp_mono h le_rfl
+    _ ≤ (Z / f°) ≫ f° := comp_mono h le_rfl
     _ ≤ Z := (galois_rdiv _).l_u_le _
 
 end DivisionAllegory
@@ -978,7 +982,7 @@ open Allegory
 /-- `P(R) = (m R / n) ⊓ (n R° / m)°` (B&dM §5.4, Egli–Milner) for memberships `m : A ⟶ X`, `n : B ⟶ Y`: `s P(R) t`
     when each member of `t` has an `R`-preimage in `s` and each member of `s` an `R`-image in `t`. Over any
     membership, because `Obj`'s finite sets (`elems ∋`) are the same construction as `PowerAllegory.mem`'s. -/
-def powerRel (m : A ⟶ X) (n : B ⟶ Y) (R : X ⟶ Y) : A ⟶ B := rdiv (m ≫ R) n ⊓ (rdiv (n ≫ R°) m)°
+def powerRel (m : A ⟶ X) (n : B ⟶ Y) (R : X ⟶ Y) : A ⟶ B := m ≫ R / n ⊓ (n ≫ R° / m)°
 
 variable {m : A ⟶ X} {n : B ⟶ Y} {k : D ⟶ Z}
 
@@ -1097,26 +1101,26 @@ theorem lam_sup [∀ X Y : C, OrderTop (X ⟶ Y)] {T : C} {p q : T ⟶ P Y} (h :
 
 /-- `est(Q) = ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°` (B&dM 7.1's `max`, `doc/rel-architecture.zh.typ` §1): `s est(Q) b` when `b ∈ s` and
     `b (Q ⊔ 𝟙) a` for every `a ∈ s`. -/
-def est (Q : Y ⟶ Y) : P Y ⟶ Y := mem Y ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y))°
+def est (Q : Y ⟶ Y) : P Y ⟶ Y := mem Y ⊓ ((Q ⊔ 𝟙 Y) / mem Y)°
 
 /-- `est(Q) ≤ ∋`: an extremum is a member. -/
 theorem est_le_eps (Q : Y ⟶ Y) : est Q ≤ mem Y := inf_le_left
 
 /-- **(7.5)**: `Λ S est(Q) = S ⊓ ((Q ⊔ 𝟙) / S)°`: `Λ S` is simple, so it enters both sides of the meet, and a map
     `Λ S` divides as `(Λ S)°` (`rdiv_map`), so `((Q ⊔ 𝟙) / ∋) (Λ S)° = (Q ⊔ 𝟙) / (Λ S ∋)`. -/
-theorem Λ_comp_est (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) S)° :=
-  calc lam S ≫ est Q = lam S ≫ mem Y ⊓ lam S ≫ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y))° :=
+theorem Λ_comp_est (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q = S ⊓ ((Q ⊔ 𝟙 Y) / S)° :=
+  calc lam S ≫ est Q = lam S ≫ mem Y ⊓ lam S ≫ ((Q ⊔ 𝟙 Y) / mem Y)° :=
         simple_comp_inf (lam_simple S) _ _
-    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y) ≫ (lam S)°)° := by rw [Λ_eps_eq, recip_comp, recip_recip]
-    _ = S ⊓ (DivisionAllegory.rdiv (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (mem Y)) (lam S))° := by
+    _ = S ⊓ (((Q ⊔ 𝟙 Y) / mem Y) ≫ (lam S)°)° := by rw [Λ_eps_eq, recip_comp, recip_recip]
+    _ = S ⊓ ((Q ⊔ 𝟙 Y) / mem Y / lam S)° := by
       rw [← rdiv_map (lam_entire S) (lam_simple S)]
-    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) (lam S ≫ mem Y))° := by rw [rdiv_comp]
-    _ = S ⊓ (DivisionAllegory.rdiv (Q ⊔ 𝟙 Y) S)° := by rw [Λ_eps_eq]
+    _ = S ⊓ ((Q ⊔ 𝟙 Y) / lam S ≫ mem Y)° := by rw [rdiv_comp]
+    _ = S ⊓ ((Q ⊔ 𝟙 Y) / S)° := by rw [Λ_eps_eq]
 
 /-- `Λ R ≤ (∋ / R)°`: `(Λ R)° R = (Λ R)° Λ R ∋ ≤ ∋`, `Λ R` simple. -/
-theorem lam_le_recip_rdiv (R : X ⟶ Y) : lam R ≤ (DivisionAllegory.rdiv (mem Y) R)° :=
+theorem lam_le_recip_rdiv (R : X ⟶ Y) : lam R ≤ (mem Y / R)° :=
   calc lam R = (lam R)°° := (recip_recip _).symm
-    _ ≤ (DivisionAllegory.rdiv (mem Y) R)° := recip_mono <| (galois_rdiv R _ _).1 <|
+    _ ≤ (mem Y / R)° := recip_mono <| (galois_rdiv R _ _).1 <|
       calc (lam R)° ≫ R = ((lam R)° ≫ lam R) ≫ mem Y := by rw [Category.assoc, Λ_eps_eq]
         _ ≤ 𝟙 (P Y) ≫ mem Y := comp_mono (lam_simple R) le_rfl
         _ = mem Y := Category.id_comp _
@@ -1167,7 +1171,7 @@ holding its image set, simple always, entire where `Q` holds that set. -/
 /-- `Λ R (Λ m)° ≤ R / m ⊓ (m / R)°` (B&dM 4.6's bound on `Λ`, read in `m`): `(Λ R (Λ m)°) m ≤ Λ R ∋ = R` as `(Λ m)° Λ m ≤ 𝟙`, and
     `(Λ R (Λ m)°)° R = Λ m (Λ R)° R ≤ Λ m ∋ = m` (`comp_Λ_recip_le_recip_eps`). -/
 theorem lam_comp_recip_lam_le {Q : C} (R : X ⟶ Y) (m : Q ⟶ Y) :
-    lam R ≫ (lam m)° ≤ DivisionAllegory.rdiv R m ⊓ (DivisionAllegory.rdiv m R)° :=
+    lam R ≫ (lam m)° ≤ R / m ⊓ (m / R)° :=
   le_inf
     ((galois_rdiv m _ _).1
       (calc (lam R ≫ (lam m)°) ≫ m = lam R ≫ ((lam m)° ≫ lam m) ≫ mem Y := by rw [Category.assoc, Category.assoc, Λ_eps_eq]
@@ -1193,7 +1197,7 @@ theorem lam_comp_recip_lam_comp_eq {Q : C} {R : X ⟶ Y} {m : Q ⟶ Y}
 /-- `Λ R (Λ m)°` is entire for a simple `R` when `Q` holds every set of at most one member, the coreflexive
     `𝟙 ⊓ (∋° \ 𝟙) / ∋`: `𝟙 ≤ Λ R (𝟙 ⊓ (Λ R)° Λ R) (Λ R)°` (modular law), and `∋° (Λ R)° Λ R ∋ = R° R ≤ 𝟙`. -/
 theorem id_le_lam_comp_recip_lam {Q : C} {R : X ⟶ Y} (hR : R° ≫ R ≤ 𝟙 Y) {m : Q ⟶ Y}
-    (hm : 𝟙 (P Y) ⊓ DivisionAllegory.rdiv (DivisionAllegory.ldiv (mem Y)° (𝟙 Y)) (mem Y) ≤ (lam m)° ≫ lam m) :
+    (hm : 𝟙 (P Y) ⊓ (mem Y)° \ 𝟙 Y / mem Y ≤ (lam m)° ≫ lam m) :
     𝟙 X ≤ (lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)° :=
   have hs : (mem Y)° ≫ ((lam R)° ≫ lam R) ≫ mem Y ≤ 𝟙 Y :=
     calc (mem Y)° ≫ ((lam R)° ≫ lam R) ≫ mem Y = (lam R ≫ mem Y)° ≫ lam R ≫ mem Y := by
@@ -1277,10 +1281,10 @@ theorem lam_comp_est_comp_singletonMap_le_thin (S : X ⟶ Y) {Q R : Y ⟶ Y} (h 
     ⟨calc (lam S ≫ est R ≫ singletonMap Y) ≫ mem Y = lam S ≫ est R := by rw [Category.assoc, Category.assoc, Λ_eps_eq, Category.comp_id]
         _ ≤ lam S ≫ mem Y := comp_mono le_rfl (est_le_eps R)
         _ = S := Λ_eps_eq S,
-     calc S° ≫ lam S ≫ est R ≫ singletonMap Y = (S° ≫ (S ⊓ (DivisionAllegory.rdiv (R ⊔ 𝟙 Y) S)°)) ≫ singletonMap Y := by rw [← Category.assoc (lam S), Λ_comp_est, Category.assoc]
-        _ ≤ (S° ≫ S ⊓ S° ≫ (DivisionAllegory.rdiv (R ⊔ 𝟙 Y) S)°) ≫ singletonMap Y :=
+     calc S° ≫ lam S ≫ est R ≫ singletonMap Y = (S° ≫ (S ⊓ ((R ⊔ 𝟙 Y) / S)°)) ≫ singletonMap Y := by rw [← Category.assoc (lam S), Λ_comp_est, Category.assoc]
+        _ ≤ (S° ≫ S ⊓ S° ≫ ((R ⊔ 𝟙 Y) / S)°) ≫ singletonMap Y :=
           comp_mono (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)) le_rfl
-        _ = (S° ≫ S ⊓ (DivisionAllegory.rdiv (R ⊔ 𝟙 Y) S ≫ S)°) ≫ singletonMap Y := by rw [recip_comp]
+        _ = (S° ≫ S ⊓ (((R ⊔ 𝟙 Y) / S) ≫ S)°) ≫ singletonMap Y := by rw [recip_comp]
         _ ≤ (S° ≫ S ⊓ (R ⊔ 𝟙 Y)°) ≫ singletonMap Y :=
           comp_mono (inf_le_inf_left _ (recip_mono ((galois_rdiv S).l_u_le _))) le_rfl
         _ = (S° ≫ S ⊓ (R ⊔ 𝟙 Y))° ≫ singletonMap Y := by rw [recip_inf, recip_comp, recip_recip]
@@ -1451,19 +1455,19 @@ theorem powerRel_inl_est {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i 
   have hS : i° ≫ i ≤ 𝟙 S := le_sup_left.trans_eq h.cover
   calc powerRel (mem X) (mem S) i ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j))
       = lam (mem X ≫ i) ≫ est (junc i j (Q₁ ≫ i) (Q₂ ≫ j)) := by rw [powerRel_eq_existsImage hE hS]; rfl
-    _ = mem X ≫ i ⊓ (DivisionAllegory.rdiv (junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) (mem X ≫ i))° := Λ_comp_est _ _
-    _ = mem X ≫ i ⊓ (DivisionAllegory.rdiv ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) ≫ i°) (mem X))° := by
+    _ = mem X ≫ i ⊓ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) / mem X ≫ i)° := Λ_comp_est _ _
+    _ = mem X ≫ i ⊓ ((junc i j (Q₁ ≫ i) (Q₂ ≫ j) ⊔ 𝟙 S) ≫ i° / mem X)° := by
         rw [DivisionAllegory.rdiv_comp, DivisionAllegory.rdiv_map hE hS]
-    _ = mem X ≫ i ⊓ (DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X))° := by
+    _ = mem X ≫ i ⊓ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X)° := by
         rw [sup_comp, junc_comp, Category.assoc, Category.assoc, h.inl_recip, h.inr_inl, Category.comp_id, comp_bot,
           junc, comp_bot, sup_bot_eq, Category.id_comp, comp_sup, Category.comp_id]
-    _ = (mem X ⊓ (DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X))° ≫ i°) ≫ i := (inf_comp_simple hS _ _).symm
-    _ = (mem X ⊓ (i ≫ DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X))°) ≫ i := by rw [recip_comp]
-    _ = (mem X ⊓ (DivisionAllegory.rdiv (Q₁ ⊔ 𝟙 X) (mem X))°) ≫ i := by
+    _ = (mem X ⊓ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X)° ≫ i°) ≫ i := (inf_comp_simple hS _ _).symm
+    _ = (mem X ⊓ (i ≫ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X))°) ≫ i := by rw [recip_comp]
+    _ = (mem X ⊓ ((Q₁ ⊔ 𝟙 X) / mem X)°) ≫ i := by
         rw [le_antisymm ((DivisionAllegory.comp_rdiv_le _ _ _).trans_eq (by rw [← Category.assoc, h.inl_recip,
-          Category.id_comp])) (calc DivisionAllegory.rdiv (Q₁ ⊔ 𝟙 X) (mem X)
-              = i ≫ i° ≫ DivisionAllegory.rdiv (Q₁ ⊔ 𝟙 X) (mem X) := by rw [← Category.assoc, h.inl_recip, Category.id_comp]
-            _ ≤ i ≫ DivisionAllegory.rdiv (i° ≫ (Q₁ ⊔ 𝟙 X)) (mem X) :=
+          Category.id_comp])) (calc (Q₁ ⊔ 𝟙 X) / mem X
+              = i ≫ i° ≫ ((Q₁ ⊔ 𝟙 X) / mem X) := by rw [← Category.assoc, h.inl_recip, Category.id_comp]
+            _ ≤ i ≫ (i° ≫ (Q₁ ⊔ 𝟙 X) / mem X) :=
               comp_mono le_rfl (DivisionAllegory.comp_rdiv_le _ _ _))]
     _ = est Q₁ ≫ i := rfl
 
@@ -1767,7 +1771,7 @@ theorem corefl_inf_comp_le {A B : Rel α α} {S : Rel α α} (hA : A ≤ 𝟙 _)
   Allegory.corefl_inf_comp_le (C := RelObj) (X := .of α) hA hB hAS hBS
 
 /-- `T m ⊑ m ⟹ (A / m) T ⊑ A / m` -/
-theorem rdiv_comp_le {A : Rel α γ} {m : Rel β γ} {T : Rel β β} (h : T ≫ m ≤ m) : rdiv A m ≫ T ≤ rdiv A m :=
+theorem rdiv_comp_le {A : Rel α γ} {m : Rel β γ} {T : Rel β β} (h : T ≫ m ≤ m) : (A / m) ≫ T ≤ A / m :=
   DivisionAllegory.rdiv_comp_le (C := RelObj) (V := .of α) (Y := .of β) (Z := .of γ) h
 
 /-- An `R` above `𝟙` is entire: `𝟙 ⊑ R ⟹ 𝓓 R = 𝟙` -/
@@ -1787,15 +1791,15 @@ theorem id_le_of_top_le {Q : Rel β β} (hQ : Q ≤ 𝟙 β) (h : (⊤ : Rel β 
   Allegory.id_le_of_top_le (C := RelObj) (Y := .of β) hQ h
 
 /-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁` -/
-theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : rdiv X (S₁ ≫ S₂) = rdiv (rdiv X S₂) S₁ :=
+theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : X / S₁ ≫ S₂ = X / S₂ / S₁ :=
   DivisionAllegory.rdiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) X S₁ S₂
 
 /-- `R° L ≤ S°` for any `L ≤ (S / R)°` -/
-theorem recip_comp_le_recip {R : Rel α β} {S : Rel γ β} {L : Rel α γ} (h : L ≤ (rdiv S R)°) : R° ≫ L ≤ S° :=
+theorem recip_comp_le_recip {R : Rel α β} {S : Rel γ β} {L : Rel α γ} (h : L ≤ (S / R)°) : R° ≫ L ≤ S° :=
   DivisionAllegory.recip_comp_le_recip (C := RelObj) (X := .of α) (Y := .of β) (W := .of γ) h
 
 /-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)` -/
-theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : ldiv (S₁ ≫ S₂) X = ldiv S₂ (ldiv S₁ X) :=
+theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : S₁ ≫ S₂ \ X = (S₂) \ (S₁ \ X) :=
   DivisionAllegory.ldiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) S₁ S₂ X
 
 /-! ### The distributive laws and the coproduct `[R,S]` on the root `Rel α β` (Freyd §2.2, B&dM 5.9) -/
@@ -1816,7 +1820,7 @@ theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° :=
   DistributiveAllegory.recip_sup (C := RelObj) (X := .of α) (Y := .of β) R S
 
 /-- `R / S` turns joins in `S` into meets. -/
-theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : rdiv X (S ⊔ S') = rdiv X S ⊓ rdiv X S' :=
+theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : X / (S ⊔ S') = X / S ⊓ X / S' :=
   DivisionAllegory.rdiv_sup (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) X S S'
 
 /-- `inl`, `inr` are the injections of the coproduct `α ⊕ β`. -/
