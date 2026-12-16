@@ -25,14 +25,6 @@ variable {A : Obj}
   rw [Lang.foldDen_iff, Lang.foldDen_iff]
   simp [Lang.nilDen, Core.Rel.graph, Function.flip_def]
 
-/-- `perm ∋ = ∋`: a permutation has the members of the array (B&dM p.155 `b inlist x ⟺ b inlist perm(x)`); pointwise
-    as `snocBagify`, since the list `∋` does not factor through `bagify` (`List.Perm.mem_iff`). -/
-@[rel law] theorem permMem : (perm : A.L ⟶ A.L) ≫ «∋» = «∋» := by
-  rw [permBag]
-  change (Lang.bagifyDen ≫ Lang.bagifyDen°) ≫ _ = _
-  rw [Lang.bagify_perm]
-  exact Core.Rel.ext fun xs a => ⟨fun ⟨_, hp, h⟩ => (hp.mem_iff (a := a)).2 h, fun h => ⟨xs, List.Perm.refl _, h⟩⟩
-
 /-- `nil ∋ = ⊥`: the empty list has no member; `nil = Λ ⊥ elems`, then `Λ R (elems ∋) = R` where `Λ ⊥` is entire (`⊥`
     is simple). -/
 @[rel law] theorem nilMem {X : Obj} : (nil : X ⟶ A.L) ≫ «∋» = ⊥ :=
@@ -43,6 +35,67 @@ variable {A : Obj}
 @[rel law] theorem idLePerm : 𝟙 ≤ (perm : A.L ⟶ A.L) :=
   calc 𝟙 ≤ bagify ≫ bagify° := Rel.Lang.bagify_entire
     _ = perm := permBag.symm
+
+/-- `perm ∋ = ∋`: a permutation has the members of the array (B&dM p.155 `b inlist x ⟺ b inlist perm(x)`, companion
+    (6.6.3e) p.43). `⊒` is `𝟙 ⊑ perm`; `⊑` by fold induction: `perm ⊑ ∋ / ∋` (`galois_rdiv`) as `∋ / ∋` is a prefixed
+    point of `perm`'s body (`foldLe`): `nil ∋ = ⊥`, and `add` keeps the members (`catMem`, `snocMem`, `cat` simple). -/
+@[rel law] theorem permMem : (perm : A.L ⟶ A.L) ≫ «∋» = «∋» :=
+  le_antisymm ((Core.Rel.galois_rdiv «∋»).l_le (foldLe ((Core.Rel.galois_rdiv «∋»).le_u
+    (calc ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ nil ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat) ≫ «∋»
+      _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ nil ≫ «∋» ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
+          rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ (nil : Obj.one ⟶ A.L)) (Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat) («∋» : A.L ⟶ A))
+      _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ ⊥ ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
+          rel_step [] (nilMem (A := A) (X := Obj.one))
+      _ = ⊥ ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
+          rel_step [] (Core.Rel.comp_zero (γ := A.El) (Λ (⊥ : Obj.one ⟶ A) ≫ elems)°)
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
+          rel_step [] (bot_sup_eq (Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ («∋» : A.L ⟶ A)))
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋») := by
+          rel_step [cat] (catMem (C := A))
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁ ≫ «∋» ⊔ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₂ ≫ «∋») := by
+          rel_step [] (Core.Rel.comp_union (⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ : (A.L × A.L) × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»))
+      _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((⟨π₁ ≫ π₁, π₂⟩ ≫ snoc) ≫ «∋» ⊔ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₂ ≫ «∋») := by
+          rel_step [] (pairFstLe (⟨π₁ ≫ π₁, π₂⟩ ≫ snoc : (A.L × A.L) × A ⟶ A.L) (π₁ ≫ π₂))
+      _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((⟨π₁ ≫ π₁, π₂⟩ ≫ snoc) ≫ «∋» ⊔ (π₁ ≫ π₂) ≫ «∋») := by
+          rel_step [] (pairSndLe (⟨π₁ ≫ π₁, π₂⟩ ≫ snoc : (A.L × A.L) × A ⟶ A.L) (π₁ ≫ π₂))
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (⟨π₁ ≫ π₁, π₂⟩ ≫ (π₁ ≫ «∋» ⊔ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
+          rel_step [snoc, cat] (snocMem (A := A))
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((⟨π₁ ≫ π₁, π₂⟩ ≫ π₁ ≫ «∋» ⊔ ⟨π₁ ≫ π₁, π₂⟩ ≫ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
+          rel_step [] (Core.Rel.comp_union (⟨π₁ ≫ π₁, π₂⟩ : (A.L × A.L) × A ⟶ A.L × A) (π₁ ≫ «∋») π₂)
+      _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (((π₁ ≫ π₁) ≫ «∋» ⊔ ⟨π₁ ≫ π₁, π₂⟩ ≫ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
+          rel_step [] (pairFstLe (π₁ ≫ π₁ : (A.L × A.L) × A ⟶ A.L) π₂)
+      _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((π₁ ≫ π₁ ≫ «∋» ⊔ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
+          rel_step [] (pairSndLe (π₁ ≫ π₁ : (A.L × A.L) × A ⟶ A.L) π₂)
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((π₁ ≫ π₁ ≫ «∋» ⊔ π₁ ≫ π₂ ≫ «∋») ⊔ π₂) := by
+          rel_step [] (sup_right_comm (π₁ ≫ π₁ ≫ «∋» : (A.L × A.L) × A ⟶ A) π₂ (π₁ ≫ π₂ ≫ «∋»))
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋») ⊔ π₂) := by
+          rel_step [] (Core.Rel.comp_union (π₁ : (A.L × A.L) × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»)).symm
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ cat ≫ «∋» ⊔ π₂) := by
+          rel_step [cat] (catMem (C := A)).symm
+      _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ ((cat° × (𝟙 : A ⟶ A)) ≫ π₁ ≫ cat ≫ «∋» ⊔ (cat° × (𝟙 : A ⟶ A)) ≫ π₂) := by
+          rel_step [] (Core.Rel.comp_union (cat° × (𝟙 : A ⟶ A)) (π₁ ≫ cat ≫ «∋») π₂)
+      _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ cat° ≫ cat ≫ «∋» ⊔ (cat° × (𝟙 : A ⟶ A)) ≫ π₂) := by
+          rel_step [] (prodCompFst (cat° : A.L ⟶ A.L × A.L) (𝟙 : A ⟶ A))
+      _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ cat° ≫ cat ≫ «∋» ⊔ π₂ ≫ 𝟙) := by
+          rel_step [] (prodCompSnd (cat° : A.L ⟶ A.L × A.L) (𝟙 : A ⟶ A))
+      _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ «∋» ⊔ π₂) := by
+          rel_step [cat] (catSimple (C := A))
+      _ = Row.snoc° ≫ ((((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ π₁ ≫ «∋» ⊔ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ π₂) := by
+          rel_step [] (Core.Rel.comp_union (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) (π₁ ≫ «∋») π₂)
+      _ ≤ Row.snoc° ≫ (π₁ ≫ ((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) ≫ «∋» ⊔ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ π₂) := by
+          rel_step [] (prodCompFst ((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) (𝟙 : A ⟶ A))
+      _ ≤ Row.snoc° ≫ (π₁ ≫ ((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) ≫ «∋» ⊔ π₂ ≫ 𝟙) := by
+          rel_step [] (prodCompSnd ((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) (𝟙 : A ⟶ A))
+      _ ≤ Row.snoc° ≫ (π₁ ≫ «∋» ⊔ π₂) := by
+          rel_step [] ((Core.Rel.galois_rdiv («∋» : A.L ⟶ A)).l_u_le «∋»)
+      _ = Row.snoc° ≫ snoc ≫ «∋» := by
+          rel_step [snoc, cat] (snocMem (A := A)).symm
+      _ = Row.snoc° ≫ Row.snoc ≫ «∋» := by
+          rel_step [snoc, cat] (snocRow (A := A))
+      _ ≤ «∋» := by
+          rel_step [] ((Core.Rel.graph_map _).2 : (Row.snoc : A.L × A ⟶ A.L)° ≫ Row.snoc ≤ 𝟙)))))
+    (calc «∋» = 𝟙 ≫ «∋» := by rel_step [] (Relation.eq_comp (r := («∋» : A.L ⟶ A))).symm
+      _ ≤ perm ≫ «∋» := by rel_step [] (idLePerm (A := A)))
 
 /-- `perm° = perm`: `perm = bagify bagify°` is its own converse. -/
 @[rel law] theorem permRecip : (perm : A.L ⟶ A.L)° = perm :=
