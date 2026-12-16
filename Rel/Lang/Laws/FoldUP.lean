@@ -162,6 +162,27 @@ def listSnocCp (E : Obj) : Core.ListCp (foldF E).relator Core.Sorting.spec where
           · obtain ⟨ha, rfl⟩ := Sum.liftRel_inr_inr.1 h'
             exact List.mem_map.2 ⟨a, ha, rfl⟩
 
+/-- **inl-cpL** (A8_3, companion (8.4.2a) step 10, p.96): `inl cpL = inl τ`, the base shape's one candidate. -/
+theorem inl_cpL (E : Obj) {A : Type} :
+    (Core.Rel.inl : _root_.Rel Unit (Unit ⊕ (List A × E.El))) ≫ (listSnocCp E).cpL =
+      Core.Rel.inl ≫ Core.Rel.graph fun x => [x] :=
+  Core.Rel.ext fun _ _ => ⟨fun ⟨_, h, h'⟩ => by subst h; subst h'; exact ⟨_, rfl, rfl⟩,
+    fun ⟨_, h, h'⟩ => by subst h; subst h'; exact ⟨_, rfl, rfl⟩⟩
+
+/-- **inr-cpL** (A8_3, companion (8.4.2a) step 13, p.96): `inr cpL = cpr list(inr)`, each kept list's elements paired
+    with the item. -/
+theorem inr_cpL (E : Obj) {A : Type} :
+    (Core.Rel.inr : _root_.Rel (List A × E.El) (Unit ⊕ (List A × E.El))) ≫ (listSnocCp E).cpL =
+      Core.Rel.graph (fun p : List A × E.El => p.1.map fun a => (a, p.2)) ≫ List.Forall₂ (Core.Rel.graph Sum.inr) :=
+  Core.Rel.ext fun p m => ⟨fun ⟨_, h, h'⟩ => by
+      subst h; subst h'
+      exact ⟨_, rfl, List.forall₂_map_left_iff.2 (List.forall₂_map_right_iff.2 (List.forall₂_same.2 fun _ _ => rfl))⟩,
+    fun ⟨_, h, h'⟩ => by
+      subst h
+      have e := List.forall₂_map_left_iff.2 (h'.imp fun _ _ e => e.symm)
+      rw [List.forall₂_eq_eq_eq] at e
+      exact ⟨_, rfl, e.symm.trans (List.map_map ..)⟩⟩
+
 /-- `[nil, cons]`, the initial algebra of `F(X) = 1 + E × X` on arrays, with `foldrWf`. -/
 def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (List E.El) :=
   .ofWf (Sum.elim (fun _ => []) (fun p => p.1 :: p.2) : Unit ⊕ (E.El × List E.El) → List E.El)
@@ -448,3 +469,4 @@ theorem alphaNonEmptyEl_onto {A : Obj} (y : A.L⁺.El) :
   | a :: b :: t, _ => exact ⟨.inr (a, ⟨b :: t, List.cons_ne_nil _ _⟩), rfl⟩
 
 end Rel.Lang
+

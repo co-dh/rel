@@ -179,4 +179,52 @@ theorem tails_iff (xs : List A.El) (ys : List (List A.El)) : (tails : A.L ⟶ A.
   · simp
   · simp [Prog.pair, Core.Rel.rpair, Relation.Comp, tails_iff, cons, Core.Rel.graph, htl, List.tails]
 
+/-- **filter-le-spec** (knap_laws_step2, companion (8.4.2a) step 6, p.96): the prelude `filter p` of a coreflexive `p`
+    refines the specification word `Sorting.spec.filter p` (the sublist of the `p`-elements), so Theorem 8.2's laws
+    (8.9) hold of it; the spec is a prefixed point of the fold's step (`mu_le`). -/
+theorem filterSpec {p : A ⟶ A} (hp : p ≤ 𝟙) : (filter p : A.L ⟶ A.L) ≤ Core.Sorting.spec.filter p := by
+  unfold filter snoc cat nil
+  rw [Prog.snocRow, Prog.nilGraph]
+  simp only [rel_den, rel_hom]
+  show Lang.foldDen _ _ ≤ _
+  rw [Lang.foldDen_eq_fold]
+  refine Core.Rel.mu_le ?_
+  rintro l m ⟨s, hs, t, ht, hm⟩
+  rcases s with ⟨⟩ | ⟨(xs : List A.El), (a : A.El)⟩ <;> rcases t with ⟨⟩ | ⟨(ys : List A.El), (b : A.El)⟩ <;>
+    simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
+      Core.Relator.idR] at ht
+  · have hs : l = [] := hs
+    subst hs
+    simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, flip] at hm
+    obtain rfl | ⟨_, hq, _⟩ := hm
+    · exact ⟨List.Sublist.slnil, fun x => by simp⟩
+    · exact (Sum.inl_ne_inr hq).elim
+  · exact (Sum.not_liftRel_inl_inr ht).elim
+  · exact (Sum.not_liftRel_inr_inl ht).elim
+  · obtain ⟨hX, hab⟩ := Sum.liftRel_inr_inr.1 ht
+    have hab : b = a := hab.symm
+    subst hab
+    have hX : ys.Sublist xs ∧ ∀ x, x ∈ ys ↔ x ∈ xs ∧ p x x := hX
+    have hs : l = xs ++ [b] := hs
+    subst hs
+    simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, flip] at hm
+    obtain ⟨q, hq, h⟩ := hm
+    obtain rfl : q = (ys, b) := (Sum.inr_injective hq).symm
+    have hpa : ∀ {c}, p b c → p b b := fun hc => (hp _ _ hc).symm ▸ hc
+    rcases h with ⟨r, ⟨rfl, ⟨_, rfl, c, hc, _⟩⟩, rfl⟩ | ⟨r, ⟨rfl, hn⟩, rfl⟩
+    · refine ⟨hX.1.append (List.Sublist.refl _), fun x => ?_⟩
+      simp only [List.mem_append, List.mem_singleton, hX.2 x]
+      constructor
+      · rintro (h | rfl)
+        exacts [⟨Or.inl h.1, h.2⟩, ⟨Or.inr rfl, hpa hc⟩]
+      · rintro ⟨h | rfl, hx⟩
+        exacts [Or.inl ⟨h, hx⟩, Or.inr rfl]
+    · refine ⟨hX.1.trans (List.sublist_append_left _ _), fun x => ?_⟩
+      simp only [List.mem_append, List.mem_singleton, hX.2 x]
+      constructor
+      · rintro ⟨h, hx⟩
+        exact ⟨Or.inl h, hx⟩
+      · rintro ⟨h | rfl, hx⟩
+        exacts [⟨h, hx⟩, absurd ⟨_, rfl, _, hx, _, hx, rfl⟩ hn]
+
 end Rel.Prelude
