@@ -1064,7 +1064,8 @@ theorem foldNP_iff {P : Obj} (e : Obj.one × P ⟶ B) (S : B × P ⟶ B) (n : Na
   · simp [Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, ran, pair, Relation.Comp, Core.Rel.rpair, π₁, π₂, Core.Rel.graph, flip]
     exact ⟨fun ⟨_, _, h⟩ => h, fun h => ⟨⟨(), rfl⟩, (), h⟩⟩
   · simp only [hD]
-    simp [Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, pair, Relation.Comp, Core.Rel.rpair, π₁, π₂, Core.Rel.graph, flip]
+    simp [Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, pair, Relation.Comp, Core.Rel.rpair, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂,
+      Core.Rel.graph, flip]
     constructor
     · rintro ⟨a, c, hc, _, h, hp, hs⟩
       cases h; subst hp

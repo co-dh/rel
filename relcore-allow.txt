@@ -81,7 +81,6 @@ Rel.Core.PowerAllegory.Λ_comp_est|a tactic other than rel_step
 Rel.Core.PowerAllegory.Λ_eps_eq|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
 Rel.Core.Rel.comp_keyOf|not proved by one calc
-Rel.Core.Rel.comp_rpair_le|not proved by one calc
 Rel.Core.Rel.corefl_le_id|not proved by one calc
 Rel.Core.Rel.diff_apply|not proved by one calc
 Rel.Core.Rel.dom_graph|not proved by one calc
@@ -102,7 +101,7 @@ Rel.Core.Rel.inl_junc|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.inr_junc|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.inter_apply|not proved by one calc
 Rel.Core.Rel.isCoproduct|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.isProduct|its statement uses [Prod.snd]; not proved by one calc
+Rel.Core.Rel.isProduct|not proved by one calc
 Rel.Core.Rel.junc_comp|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_eta|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_graph|its statement uses [Sum, Sum.elim]; not proved by one calc
@@ -133,20 +132,16 @@ Rel.Core.Rel.recip_apply|not proved by one calc
 Rel.Core.Rel.recip_comp_graph_of_surjective|its statement uses [Function.Surjective]; not proved by one calc
 Rel.Core.Rel.rpair_comp_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rpair_eq_meet_proj|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_eq_pair|its statement uses [Prod.snd]; not proved by one calc
+Rel.Core.Rel.rpair_eq_pair|not proved by one calc
 Rel.Core.Rel.rpair_fst_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rpair_fst_recip|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rpair_fst_snd|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_fst|not proved by one calc
 Rel.Core.Rel.rpair_graph|not proved by one calc
 Rel.Core.Rel.rpair_mono|not proved by one calc
 Rel.Core.Rel.rpair_proj_recip|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_rprodMap|not proved by one calc
 Rel.Core.Rel.rpair_snd_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rpair_snd_recip|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_snd|its statement uses [Prod.snd]; not proved by one calc
 Rel.Core.Rel.rprodMap_sup|not proved by one calc
-Rel.Core.Rel.simple_comp_rpair|not proved by one calc
 Rel.Core.Rel.star_keyOf|not proved by one calc
 Rel.Core.Rel.sumMap_junc|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.union_apply|not proved by one calc
