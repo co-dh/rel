@@ -1,12 +1,7 @@
 Rel.Core.Allegory.Tabulates.swap|not proved by one calc
-Rel.Core.Allegory.assocl_assocr|cites [congrArg₂], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term
-Rel.Core.Allegory.assocr_assocl|not proved by one calc
-Rel.Core.Allegory.assocr_nat_le|Lean.Parser.Term.proj is a bare Lean term; a calc inside a step; a tactic other than rel_step
-Rel.Core.Allegory.assocr_nat|not proved by one calc
 Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.le_recip_iff|not proved by one calc
-Rel.Core.Allegory.pair_recip_pair|not proved by one calc
 Rel.Core.BiRelator.prod_map_id|unchecked: no relcore run checked it
 Rel.Core.BiRelator.prod_map_mono|unchecked: no relcore run checked it
 Rel.Core.BiRelator.prod_map_recip|unchecked: no relcore run checked it
