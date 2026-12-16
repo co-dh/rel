@@ -1758,6 +1758,18 @@ variable {C D E : Obj}
     Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct
     Core.Rel.isProduct Core.Rel.isProduct Core.Rel.isProduct R S T
 
+/-- `×` is a functor in both arguments (`Core.BiRelator.prod`): `(R × T) (S × U) = RS × TU`. -/
+@[rel law] theorem prodComp {C E P Q : Obj} (R : A ⟶ B) (S : B ⟶ C) (T : E ⟶ P) (U : P ⟶ Q) :
+    (R × T) ≫ (S × U) = prod (R ≫ S) (T ≫ U) := Core.BiRelator.prod.map_comp R S T U
+
+/-- `×` preserves identities (`Core.BiRelator.prod`): `𝟙 × 𝟙 = 𝟙`. -/
+@[rel law] theorem prodId : ((𝟙 : A ⟶ A) × (𝟙 : B ⟶ B)) = 𝟙 := Core.BiRelator.prod.map_id A.El B.El
+
+/-- The interchange law of the bifunctor `×`: `(R × 𝟙)(𝟙 × S) = (𝟙 × S)(R × 𝟙)`, both `R × S`. -/
+@[rel law] theorem prodInterchange {C D : Obj} (R : A ⟶ B) (S : C ⟶ D) :
+    (R × (𝟙 : C ⟶ C)) ≫ ((𝟙 : B ⟶ B) × S) = ((𝟙 : A ⟶ A) × S) ≫ (R × (𝟙 : D ⟶ D)) := by
+  rw [prodComp, prodComp, Relation.comp_eq, Relation.eq_comp, Relation.eq_comp, Relation.comp_eq]
+
 /-- Companion (2.7c) p.13, type functor fusion `T(f) ⦇h⦈ = ⦇F(f,𝟙) h⦈` on the right fold with a parameter:
     `(L(S) × k) ⦇e, f⦈ʳₚ = ⦇k e, (S × 𝟙) f⦈ʳₚ`, by `foldRP_up` with `L(S)` moved past `nil` (`nilNat`) and `cons`
     (`consNat`). -/
