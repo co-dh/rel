@@ -43,9 +43,9 @@ attribute [rel] Core.MonoRelator Core.MonoRelator.F Core.MonoRelator.map Core.Re
 -- `law`: `fold`'s body reads `graph α`, the graph of a Lean function, which is no Rel vocabulary
 attribute [rel law] Core.InitialAlgebra.fold
 attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.map_comp Core.Relator.map_recip
-  Core.InitialAlgebra.fold_up Core.InitialAlgebra.fold_cancel Core.InitialAlgebra.fold_alpha Core.InitialAlgebra.fold_fusion
+  Core.InitialAlgebra.fold_cancel Core.InitialAlgebra.fold_unique Core.InitialAlgebra.fold_alpha Core.InitialAlgebra.fold_fusion
   Core.InitialAlgebra.fold_mutual Core.InitialAlgebra.fold_split
-  Core.hyloStep_mono Core.hyloStep_mu Core.hyloLax Core.hyloFusion
+  Core.hyloStep_mono Core.hyloLax Core.hyloFusion
 -- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
 attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
   mul_kstar_le_self kstar_le_of_mul_le_right mul_kstar_le_kstar
@@ -1132,7 +1132,8 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
         Core.Rel.graph]
   show X = (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h) X ↔ X = Core.Rel.mu (fun X : C ⟶ B => c ≫ [inl, (𝟙 × X) ≫ inr] ≫ h)
   rw [e]
-  exact Rel.Core.hyloUP (Rel.Lang.foldrF A).membership _ _ wf X
+  exact ⟨fun hX => Rel.Core.thm63_unique (Rel.Lang.foldrF A).membership _ (Rel.Core.inductive_of_acc wf) hX
+    (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
 
 /-- Fusion for `⦇e, f⦈ʳₚ`: `k` after the fold folds into the seed when it commutes with the step. -/
 @[rel law] theorem foldRP_fusion {P C : Obj} (e : P ⟶ B) (f : A × B ⟶ B) (k : B ⟶ C) (g : A × C ⟶ C)

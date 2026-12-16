@@ -22,7 +22,7 @@ theorem Tm.fold_fusion_den {E V W : Obj} {e : Tm .one V} {f : Tm (.prod V E) V} 
     rw [pairComp_den] at h; exact h
   show foldDen ((Tm.ran e).den ρ) (f.den ρ) ≫ T.den ρ = foldDen ((Tm.ran e').den ρ) (g.den ρ)
   rw [fold_eq_hylo, fold_eq_hylo]
-  refine hyloFusion (foldF E).relator (foldC E) _ _ (T.den ρ) ?_ (foldF E).membership (foldWf E)
+  refine hyloFusion (foldF E).relator (foldC E) _ _ (T.den ρ) ?_ (foldF E).membership (Rel.Core.inductive_of_acc (foldWf E))
   refine Core.Rel.ext fun s w => ?_
   rcases s with u | ⟨v, x⟩
   · constructor

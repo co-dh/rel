@@ -38,6 +38,11 @@ partial def fieldThms (env : Environment) (v : Lean.Expr) : Array Name :=
     | _ => #[]
   | _ => #[]
 
+/-- The body under the leading lambdas of a theorem value. -/
+partial def lamBody : Lean.Expr → Lean.Expr
+  | .lam _ _ b _ => lamBody b
+  | e => e
+
 #eval show CommandElabM Unit from do
   let laws ← readNames "REL_LAWS"
   if laws.isEmpty then throwError "relcore: REL_LAWS lists no @[rel] name; gates/RelLaws.lean wrote none"
@@ -66,10 +71,22 @@ partial def fieldThms (env : Environment) (v : Lean.Expr) : Array Name :=
   -- the obligations are the theorems written in the source, as `declsIn` takes them: a range, no internal name
   let thms := env.constants.map₂.toList.filterMap fun (c, i) =>
     if i matches .thmInfo _ && !(privateToUserName c).isInternalDetail then some c else none
-  let thms ← liftCoreM do
+  let (thms, gen) ← liftCoreM do
     let e ← getEnv; setEnv env
     let r ← thms.filterM fun c => return (← findDeclarationRanges? c).isSome
-    setEnv e; return r
+    setEnv e; return (r, thms.filter (!r.contains ·))
+  -- a theorem with no source a law attribute generated (`@[relator]`'s `BiRelator.prod_map_id`) is a structure field
+  -- restated at the instance's head, its value the field itself (or its `Eq.symm`): an axiom of its class as the field is
+  let fieldOf (v : Lean.Expr) : Bool :=
+    let v := lamBody v.consumeMData
+    let v := if v.isAppOf ``Eq.symm then v.appArg! else v
+    match v.getAppFn.consumeMData with
+    | .const c _ => env.isProjectionFn c
+    | .proj .. => true
+    | _ => false
+  let base := base ++ gen.filter fun c => match env.find? c with
+    | some (.thmInfo t) => fieldOf t.value
+    | _ => false
   let (exempt, obl) := thms.partition base.contains
   let mut out : Array String := #[]
   for c in obl do

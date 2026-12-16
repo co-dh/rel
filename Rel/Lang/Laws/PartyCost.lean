@@ -65,8 +65,8 @@ theorem forest_ind (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.
     (h : ∀ e ks vs v, K e ks → mapDen (fun a b => mu (forestStep K S) a b ∧ P a b) ks vs → S (e, vs) v → P e v)
     (e : A.El) (v : V.El) (hv : mu (forestStep K S) e v) : P e v := by
   rw [forestStep_eq] at hv
-  refine hyloInd (forestM A) (rpair (𝟙 _) K) S P ?_ hv
-  rintro a ⟨_, ks⟩ ⟨_, vs⟩ b ⟨rfl, hk⟩ ⟨rfl, hm⟩ hh
+  refine hyloInd (forestM A) (rpair (𝟙 _) K) S P ?_ e v hv
+  rintro a b ⟨⟨_, ks⟩, ⟨rfl, hk⟩, ⟨_, vs⟩, ⟨rfl, hm⟩, hh⟩
   rw [← forestStep_eq, ← mapDen_eq_listRelator] at hm
   exact h a ks vs b hk hm hh
 

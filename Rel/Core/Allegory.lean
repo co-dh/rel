@@ -73,6 +73,16 @@ attribute [gcongr] comp_mono recip_mono
   calc (𝟙 X)° = ((𝟙 X)° ≫ 𝟙 X)° := by rel_step [] (recip_comp (𝟙 X)° (𝟙 X))
     _ = 𝟙 X := by rel_step [] rfl
 
+/-- `R ≤ S° ⟹ R° ≤ S` (Freyd §2.1, `°` monotone and an involution): `°` applied to `h`, then `S°° = S`. -/
+theorem recip_le_of_le_recip {R : X ⟶ Y} {S : Y ⟶ X} (h : R ≤ S°) : R° ≤ S :=
+  calc R° ≤ S°° := by rel_step [] h
+    _ = S := by rel_step [] (recip_recip S)
+
+/-- `R° ≤ S ⟹ R ≤ S°` (Freyd §2.1): `R = R°°`, then `°` applied to `h`. -/
+theorem le_recip_of_recip_le {R : X ⟶ Y} {S : Y ⟶ X} (h : R° ≤ S) : R ≤ S° :=
+  calc R = R°° := by rel_step [] (recip_recip R)
+    _ ≤ S° := by rel_step [] h
+
 /-- Entire relations compose: `𝟙 ≤ f f° = f 𝟙 f° ≤ f (g g°) f°`. -/
 theorem entire_comp {Z : C} {f : X ⟶ Y} {g : Y ⟶ Z} (hf : 𝟙 X ≤ f ≫ f°) (hg : 𝟙 Y ≤ g ≫ g°) :
     𝟙 X ≤ (f ≫ g) ≫ (f ≫ g)° :=
@@ -86,10 +96,6 @@ theorem simple_comp {Z : C} {f : X ⟶ Y} {g : Y ⟶ Z} (hf : f° ≫ f ≤ 𝟙
   calc (f ≫ g)° ≫ f ≫ g = g° ≫ (f° ≫ f) ≫ g := by rel_step [] rfl
     _ ≤ g° ≫ g := by rel_step [] hf
     _ ≤ 𝟙 Z := hg
-
-/-- `R ≤ S°` iff `R° ≤ S`: `°` is its own adjoint. -/
-theorem le_recip_iff {R : X ⟶ Y} {S : Y ⟶ X} : R ≤ S° ↔ R° ≤ S :=
-  ⟨fun h => recip_recip S ▸ recip_mono h, fun h => recip_recip R ▸ recip_mono h⟩
 
 /-- `R° ⊓ S° ≤ (R ⊓ S)°`: `R° ⊓ S° = (R° ⊓ S°)°°`, and `(R° ⊓ S°)° ≤ R°° ⊓ S°°` as `°` is monotone. -/
 theorem recip_inf_ge (R S : X ⟶ Y) : R° ⊓ S° ≤ (R ⊓ S)° :=
@@ -286,11 +292,23 @@ structure Tabulates {T : C} (f : T ⟶ X) (g : T ⟶ Y) (R : X ⟶ Y) : Prop whe
   eq : f° ≫ g = R
   joint : f ≫ f° ⊓ g ≫ g° ≤ 𝟙 T
 
+/-- The `eq` field of the swapped tabulation: `g° f = (f° g)° = R° = S`. -/
+theorem Tabulates.swap_eq {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} {S : Y ⟶ X} (h : Tabulates f g R) (hR : R° = S) :
+    g° ≫ f = S :=
+  calc g° ≫ f = (f° ≫ g)° := by rel_step [] (recip_comp f° g)
+    _ = R° := by rel_step [] h.eq
+    _ = S := by rel_step [] hR
+
+/-- The `joint` field of the swapped tabulation: `g g° ⊓ f f° = f f° ⊓ g g° ≤ 𝟙`. -/
+theorem Tabulates.swap_joint {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} (h : Tabulates f g R) :
+    g ≫ g° ⊓ f ≫ f° ≤ 𝟙 T :=
+  calc g ≫ g° ⊓ f ≫ f° = f ≫ f° ⊓ g ≫ g° := by rel_step [] (inf_comm (g ≫ g°) (f ≫ f°))
+    _ ≤ 𝟙 T := h.joint
+
 /-- `(g, f)` tabulates `S = R°` when `(f, g)` tabulates `R`; `S` given, so a `⊤` tabulation swaps by `recip_top`. -/
 theorem Tabulates.swap {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} {S : Y ⟶ X} (h : Tabulates f g R) (hR : R° = S) :
     Tabulates g f S :=
-  ⟨h.g_entire, h.g_simple, h.f_entire, h.f_simple, by rw [← hR, ← h.eq, recip_comp, recip_recip],
-    (inf_comm (g ≫ g°) (f ≫ f°)).trans_le h.joint⟩
+  ⟨h.g_entire, h.g_simple, h.f_entire, h.f_simple, Tabulates.swap_eq h hR, Tabulates.swap_joint h⟩
 
 /-- Below the projections' simplicity, `⟨𝟙, R⟩ p ≤ R R°` (B&dM 4.2): `⟨𝟙, R⟩ p ≤ 𝟙` by `p° p ≤ 𝟙`, then the modular
     law gives `⟨𝟙, R⟩ ⟨𝟙, R⟩° ≤ R q° q R° ≤ R R°`. -/
@@ -355,9 +373,14 @@ theorem IsCoproduct.inr_inl {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : 
     _ = (⊥ : X ⟶ Y)° := by rel_step [] (IsCoproduct.inl_inr h)
     _ = ⊥ := by rel_step [] (recip_bot (X := X) (Y := Y))
 
+/-- The `cover` field of the swapped coproduct: `j° j ⊔ i° i = i° i ⊔ j° j = 𝟙`. -/
+theorem IsCoproduct.swap_cover {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : j° ≫ j ⊔ i° ≫ i = 𝟙 S :=
+  calc j° ≫ j ⊔ i° ≫ i = i° ≫ i ⊔ j° ≫ j := by rel_step [] (sup_comm (j° ≫ j) (i° ≫ i))
+    _ = 𝟙 S := by rel_step [] h.cover
+
 /-- `(j, i)` is a coproduct when `(i, j)` is: the axioms are symmetric, `cover` up to `sup_comm`. -/
 theorem IsCoproduct.swap {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : IsCoproduct j i :=
-  ⟨h.inr_recip, h.inl_recip, h.inr_inl, (sup_comm _ _).trans h.cover⟩
+  ⟨h.inr_recip, h.inl_recip, h.inr_inl, h.swap_cover⟩
 
 /-- `i° i ≤ 𝟙`: a coproduct injection is simple, one arm of `cover`. -/
 theorem IsCoproduct.inl_simple {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : i° ≫ i ≤ 𝟙 S :=
@@ -408,6 +431,14 @@ theorem eq_dom_comp_sup_of_le {A B : X ⟶ Y} {K : Y ⟶ Z} {V : X ⟶ Z} (h : V
     _ = dom A ≫ V ⊔ dom B ≫ V := by
         rel_step [dom] (inf_of_le_right (sup_le (comp_mono (inf_le_left (a := 𝟙 X) (b := A ≫ A°)) (le_refl V))
           (comp_mono (inf_le_left (a := 𝟙 X) (b := B ≫ B°)) (le_refl V))))
+
+/-- **pres-union** (B&dM §8.3, p.203, proof of Theorem 8.2; freyd `pres_union`): `R` preserved by `U₁` and `U₂` is
+    preserved by `U₁ ⊔ U₂`, `R (U₁ ⊔ U₂) ≤ (U₁ ⊔ U₂) Q`: composition distributes over `⊔` on both sides. -/
+theorem pres_sup {R : X ⟶ X} {U₁ U₂ : X ⟶ Y} {Q : Y ⟶ Y} (h₁ : R ≫ U₁ ≤ U₁ ≫ Q) (h₂ : R ≫ U₂ ≤ U₂ ≫ Q) :
+    R ≫ (U₁ ⊔ U₂) ≤ (U₁ ⊔ U₂) ≫ Q :=
+  calc R ≫ (U₁ ⊔ U₂) = R ≫ U₁ ⊔ R ≫ U₂ := by rel_step [] (comp_sup R U₁ U₂)
+    _ ≤ U₁ ≫ Q ⊔ U₂ ≫ Q := by rel_step [] (sup_le_sup h₁ h₂)
+    _ = (U₁ ⊔ U₂) ≫ Q := by rel_step [] (sup_comp U₁ U₂ Q)
 
 /-- `[R, T] = i° R ⊔ j° T` (B&dM 5.9), over the injections `i`, `j`. -/
 def junc (i : X ⟶ S) (j : Y ⟶ S) (R : X ⟶ Z) (T : Y ⟶ Z) : S ⟶ Z := i° ≫ R ⊔ j° ≫ T
@@ -600,11 +631,19 @@ theorem sumMap_inf_junc_recip {i' : X' ⟶ S'} {j' : Y' ⟶ S'} (h : IsCoproduct
     _ = junc i j ((R ⊓ P ≫ U°) ≫ i') ((T ⊓ Q ≫ V°) ≫ j') := by
           rel_step [] (comp_inl_inf (IsCoproduct.swap h') T (Q ≫ V°) (Q ≫ U°))
 
-/-- **B&dM 5.9**, the universal property: `[R, T] = [R', T'] ↔ R = R' ∧ T = T'`, `i`, `j` read the arms back. -/
-theorem junc_inj (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} :
-    junc i j R T = junc i j R' T' ↔ R = R' ∧ T = T' :=
-  ⟨fun e => ⟨(inl_junc h R T).symm.trans ((congrArg (i ≫ ·) e).trans (inl_junc h R' T')),
-    (inr_junc h R T).symm.trans ((congrArg (j ≫ ·) e).trans (inr_junc h R' T'))⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
+/-- **B&dM 5.9**, the universal property read back by `i`: `[R, T] = [R', T'] ⟹ R = R'`, `inl_junc` on both sides. -/
+theorem junc_inj_left (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (e : junc i j R T = junc i j R' T') :
+    R = R' :=
+  calc R = i ≫ junc i j R T := by rel_step [] (inl_junc h R T)
+    _ = i ≫ junc i j R' T' := by rel_step [] e
+    _ = R' := by rel_step [] (inl_junc h R' T')
+
+/-- **B&dM 5.9** read back by `j`: `[R, T] = [R', T'] ⟹ T = T'`, `inr_junc` on both sides. -/
+theorem junc_inj_right (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (e : junc i j R T = junc i j R' T') :
+    T = T' :=
+  calc T = j ≫ junc i j R T := by rel_step [] (inr_junc h R T)
+    _ = j ≫ junc i j R' T' := by rel_step [] e
+    _ = T' := by rel_step [] (inr_junc h R' T')
 
 end DistributiveAllegory
 
@@ -756,30 +795,46 @@ theorem recip_comp_inf_simple {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R : X �
     _ = f° ≫ (R ⊓ f°° ≫ T) ⊓ (f° ≫ R ⊓ T) := by rel_step [] (recip_recip f)
     _ = f° ≫ R ⊓ T := by rel_step [] (inf_of_le_right (modular' f° R T))
 
-/-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`): the unit is `𝟙 ≤ f f°` (entire), the counit
-    `f° f ≤ 𝟙` (simple); their cells are `GaloisConnection.le_u_l`, `l_u_le`, `l_sup`, `u_inf`. -/
-theorem galois_comp_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) :
-    GaloisConnection (fun T : X ⟶ Y => T ≫ f) (· ≫ f°) := fun T R =>
-  ⟨fun h => calc T = T ≫ 𝟙 Y := (Category.comp_id _).symm
-        _ ≤ T ≫ f ≫ f° := comp_mono le_rfl hE
-        _ = (T ≫ f) ≫ f° := (Category.assoc _ _ _).symm
-        _ ≤ R ≫ f° := comp_mono h le_rfl,
-   fun h => calc T ≫ f ≤ (R ≫ f°) ≫ f := comp_mono h le_rfl
-        _ = R ≫ f° ≫ f := Category.assoc _ _ _
-        _ ≤ R ≫ 𝟙 Z := comp_mono le_rfl hS
-        _ = R := Category.comp_id _⟩
+/-- The unit half of `(· f) ⊣ (· f°)` (table 0.1a row `·f ⊣ ·f°`): `f` entire, `T f ≤ R ⟹ T ≤ R f°`: `T ≤ T f f°`,
+    then `h`. -/
+theorem le_comp_recip_of_comp_le {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) {T : X ⟶ Y} {R : X ⟶ Z} (h : T ≫ f ≤ R) :
+    T ≤ R ≫ f° :=
+  calc T = T ≫ 𝟙 Y := by rel_step [] rfl
+    _ ≤ T ≫ f ≫ f° := by rel_step [] hE
+    _ ≤ R ≫ f° := by rel_step [] h
 
-/-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), the same entire/simple unit and counit. -/
+/-- The counit half of `(· f) ⊣ (· f°)`: `f` simple, `T ≤ R f° ⟹ T f ≤ R`: `h`, then `f° f ≤ 𝟙`. -/
+theorem comp_le_of_le_comp_recip {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) {T : X ⟶ Y} {R : X ⟶ Z} (h : T ≤ R ≫ f°) :
+    T ≫ f ≤ R :=
+  calc T ≫ f ≤ R ≫ f° ≫ f := by rel_step [] h
+    _ ≤ R ≫ 𝟙 Z := by rel_step [] hS
+    _ = R := by rel_step [] rfl
+
+/-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`), as Mathlib's `GaloisConnection` for `u_unique` and the
+    `l_sup` `u_inf` cells: the halves `le_comp_recip_of_comp_le` (entire) and `comp_le_of_le_comp_recip` (simple). -/
+theorem galois_comp_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) :
+    GaloisConnection (fun T : X ⟶ Y => T ≫ f) (· ≫ f°) := fun _ _ =>
+  ⟨le_comp_recip_of_comp_le hE, comp_le_of_le_comp_recip hS⟩
+
+/-- The unit half of `(f° ·) ⊣ (f ·)` (row `f° · ⊣ f ·`): `f` entire, `f° T ≤ R ⟹ T ≤ f R`: `T ≤ f f° T`, then `h`. -/
+theorem le_comp_of_recip_comp_le {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) {T : X ⟶ Z} {R : Y ⟶ Z} (h : f° ≫ T ≤ R) :
+    T ≤ f ≫ R :=
+  calc T = 𝟙 X ≫ T := by rel_step [] rfl
+    _ ≤ (f ≫ f°) ≫ T := by rel_step [] hE
+    _ ≤ f ≫ R := by rel_step [] h
+
+/-- The counit half of `(f° ·) ⊣ (f ·)`: `f` simple, `T ≤ f R ⟹ f° T ≤ R`: `h`, then `f° f ≤ 𝟙`. -/
+theorem recip_comp_le_of_le_comp {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) {T : X ⟶ Z} {R : Y ⟶ Z} (h : T ≤ f ≫ R) :
+    f° ≫ T ≤ R :=
+  calc f° ≫ T ≤ f° ≫ f ≫ R := by rel_step [] h
+    _ ≤ 𝟙 Y ≫ R := by rel_step [] hS
+    _ = R := by rel_step [] rfl
+
+/-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), as Mathlib's `GaloisConnection`: the halves
+    `le_comp_of_recip_comp_le` (entire) and `recip_comp_le_of_le_comp` (simple). -/
 theorem galois_map_comp {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) :
-    GaloisConnection (fun T : X ⟶ Z => f° ≫ T) (f ≫ ·) := fun T R =>
-  ⟨fun h => calc T = 𝟙 X ≫ T := (Category.id_comp _).symm
-        _ ≤ (f ≫ f°) ≫ T := comp_mono hE le_rfl
-        _ = f ≫ f° ≫ T := Category.assoc _ _ _
-        _ ≤ f ≫ R := comp_mono le_rfl h,
-   fun h => calc f° ≫ T ≤ f° ≫ f ≫ R := comp_mono le_rfl h
-        _ = (f° ≫ f) ≫ R := (Category.assoc _ _ _).symm
-        _ ≤ 𝟙 Y ≫ R := comp_mono hS le_rfl
-        _ = R := Category.id_comp _⟩
+    GaloisConnection (fun T : X ⟶ Z => f° ≫ T) (f ≫ ·) := fun _ _ =>
+  ⟨le_comp_of_recip_comp_le hE, recip_comp_le_of_le_comp hS⟩
 
 end Allegory
 
@@ -1332,38 +1387,60 @@ open Allegory
     hom-sets' `OrderTop`, an instance argument beside their lattice, since `DivisionAllegory` names no top. -/
 def Inductive (R : X ⟶ X) : Prop := ∀ {W : C} (Z : W ⟶ X), Z / R ≤ Z → ⊤ ≤ Z
 
-/-- **Ex 6.13** (companion (6.5a), p.147): `S` inductive and `R R ≤ S R` make `R` inductive; `Z / R` passes the test
-    for `S` by the three steps of `divDivCompLe`. -/
-theorem inductive_of_comp_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≫ R ≤ S ≫ R) : Inductive R := fun Z hZ =>
-  le_trans (hS (Z / R) <| (galois_rdiv R _ _).1 <| le_trans ((galois_rdiv R _ _).1 <|
-    calc ((Z / R / S) ≫ R) ≫ R = (Z / R / S) ≫ R ≫ R := Category.assoc _ _ _
-      _ ≤ (Z / R / S) ≫ S ≫ R := comp_mono le_rfl h
-      _ = ((Z / R / S) ≫ S) ≫ R := (Category.assoc _ _ _).symm
-      _ ≤ (Z / R) ≫ R := comp_mono ((galois_rdiv S).l_u_le _) le_rfl
-      _ ≤ Z := (galois_rdiv R).l_u_le _) hZ) hZ
+/-- **Ex 6.13** (companion (6.5a), p.147), the test step: `R R ≤ S R` and `Z / R ≤ Z` make `Z / R` pass the test for
+    `S`: two units of `(· R) ⊣ (· / R)`, `h`, the counits of `· / S` and `· / R`, then `hZ`. -/
+theorem rdiv_rdiv_le_of_comp_le {R S : X ⟶ X} (h : R ≫ R ≤ S ≫ R) {W : C} {Z : W ⟶ X} (hZ : Z / R ≤ Z) :
+    Z / R / S ≤ Z / R :=
+  calc Z / R / S ≤ ((Z / R / S) ≫ R) / R := GaloisConnection.le_u_l (galois_rdiv R) (Z / R / S)
+    _ ≤ (((Z / R / S) ≫ R) ≫ R) / R / R := by rel_step [] (GaloisConnection.le_u_l (galois_rdiv R) ((Z / R / S) ≫ R))
+    _ ≤ ((Z / R / S) ≫ S ≫ R) / R / R := by rel_step [] h
+    _ ≤ ((Z / R) ≫ R) / R / R := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv S) (Z / R))
+    _ ≤ Z / R / R := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv R) Z)
+    _ ≤ Z / R := by rel_step [] hZ
 
-/-- **Ex 6.13**, corollary (p.147): below an inductive relation is inductive. -/
-theorem inductive_of_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≤ S) : Inductive R :=
-  inductive_of_comp_le hS (comp_mono h le_rfl)
+/-- **Ex 6.13** (companion (6.5a), p.147): `S` inductive and `R R ≤ S R` make `R` inductive, `Inductive R` unfolded:
+    `Z / R` passes the test for `S` (`rdiv_rdiv_le_of_comp_le`), then `hZ`. -/
+theorem inductive_of_comp_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≫ R ≤ S ≫ R) {W : C} (Z : W ⟶ X)
+    (hZ : Z / R ≤ Z) : ⊤ ≤ Z :=
+  calc ⊤ ≤ Z / R := hS (Z / R) (rdiv_rdiv_le_of_comp_le h hZ)
+    _ ≤ Z := hZ
 
-/-- **Ex 6.16** (p.147): conjugating an inductive `W` by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is inductive;
-    the test relation for `W` is `Z / (W f°)`, which is `(Z / f°) / W`. -/
-theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (hW : Inductive W) :
-    Inductive (f ≫ W ≫ f°) := fun {V} Z hZ =>
-  have h : (⊤ : V ⟶ X) ≤ Z / f° := hW _ <| by
-    rw [← rdiv_comp]
-    exact (galois_rdiv f° _ _).1 <| le_trans ((galois_rdiv _ _ _).1 <|
-      calc ((Z / W ≫ f°) ≫ f°) ≫ f ≫ W ≫ f° = (Z / W ≫ f°) ≫ (f° ≫ f) ≫ W ≫ f° := by
-            simp only [Category.assoc]
-        _ ≤ (Z / W ≫ f°) ≫ 𝟙 X ≫ W ≫ f° := comp_mono le_rfl (comp_mono hS le_rfl)
-        _ = (Z / W ≫ f°) ≫ W ≫ f° := by rw [Category.id_comp]
-        _ ≤ Z := (galois_rdiv _).l_u_le _) hZ
-  calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := (Category.comp_id _).symm
-    _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := comp_mono le_rfl hE
-    _ = ((⊤ : V ⟶ Y) ≫ f) ≫ f° := (Category.assoc _ _ _).symm
+/-- **Ex 6.13**, corollary (p.147), the test step: `R ≤ S` and `Z / R ≤ Z` give `Z / S ≤ Z`: the unit of
+    `(· R) ⊣ (· / R)`, `h`, the counit of `· / S`, then `hZ`. -/
+theorem rdiv_le_of_le {R S : X ⟶ X} (h : R ≤ S) {W : C} {Z : W ⟶ X} (hZ : Z / R ≤ Z) : Z / S ≤ Z :=
+  calc Z / S ≤ ((Z / S) ≫ R) / R := GaloisConnection.le_u_l (galois_rdiv R) (Z / S)
+    _ ≤ ((Z / S) ≫ S) / R := by rel_step [] h
+    _ ≤ Z / R := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv S) Z)
+    _ ≤ Z := hZ
+
+/-- **Ex 6.13**, corollary (p.147): below an inductive relation is inductive, `Inductive R` unfolded: `Z` passes the
+    test for `S` (`rdiv_le_of_le`). -/
+theorem inductive_of_le {R S : X ⟶ X} (hS : Inductive S) (h : R ≤ S) {W : C} (Z : W ⟶ X) (hZ : Z / R ≤ Z) : ⊤ ≤ Z :=
+  calc ⊤ ≤ Z := hS Z (rdiv_le_of_le h hZ)
+
+/-- **Ex 6.16** (p.147), the test step: for `f` simple, `Z / f°` passes the test for `W` when `Z` passes it for
+    `f W f°`: `Z / f° / W = Z / (W f°)`, two units, `f° f ≤ 𝟙`, the counit of `· / (W f°)`, then `hZ`. -/
+theorem rdiv_rdiv_conjugate_le {W : X ⟶ X} {f : Y ⟶ X} (hS : f° ≫ f ≤ 𝟙 X) {V : C} {Z : V ⟶ Y}
+    (hZ : Z / (f ≫ W ≫ f°) ≤ Z) : Z / f° / W ≤ Z / f° :=
+  calc Z / f° / W = Z / (W ≫ f°) := by rel_step [] (rdiv_comp Z W f°)
+    _ ≤ ((Z / (W ≫ f°)) ≫ f°) / f° := GaloisConnection.le_u_l (galois_rdiv f°) (Z / (W ≫ f°))
+    _ ≤ (((Z / (W ≫ f°)) ≫ f°) ≫ f ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv (f ≫ W ≫ f°)) ((Z / (W ≫ f°)) ≫ f°))
+    _ ≤ ((Z / (W ≫ f°)) ≫ 𝟙 X ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by rel_step [] hS
+    _ = ((Z / (W ≫ f°)) ≫ W ≫ f°) / (f ≫ W ≫ f°) / f° := by rel_step [] rfl
+    _ ≤ Z / (f ≫ W ≫ f°) / f° := by rel_step [] (GaloisConnection.l_u_le (galois_rdiv (W ≫ f°)) Z)
+    _ ≤ Z / f° := by rel_step [] hZ
+
+/-- **Ex 6.16** (p.147): conjugating an inductive `W` by a map `f` (entire `𝟙 ≤ f f°`, simple `f° f ≤ 𝟙`) is inductive,
+    `Inductive (f W f°)` unfolded: `⊤ ≤ ⊤ f f° ≤ ⊤ f°`, and `⊤ ≤ Z / f°` as `Z / f°` passes the test for `W`. -/
+theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (hW : Inductive W)
+    {V : C} (Z : V ⟶ Y) (hZ : Z / (f ≫ W ≫ f°) ≤ Z) : ⊤ ≤ Z :=
+  calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := by rel_step [] rfl
+    _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := by rel_step [] hE
+    _ = ((⊤ : V ⟶ Y) ≫ f) ≫ f° := by rel_step [] rfl
     _ ≤ (⊤ : V ⟶ X) ≫ f° := comp_mono le_top le_rfl
-    _ ≤ (Z / f°) ≫ f° := comp_mono h le_rfl
-    _ ≤ Z := (galois_rdiv _).l_u_le _
+    _ ≤ (Z / f°) ≫ f° := by rel_step [] (hW (Z / f°) (rdiv_rdiv_conjugate_le hS hZ))
+    _ ≤ Z := GaloisConnection.l_u_le (galois_rdiv f°) Z
 
 end DivisionAllegory
 
@@ -1390,14 +1467,17 @@ theorem recip_comp_powerRel_le (R : X ⟶ Y) : m° ≫ powerRel m n R ≤ R ≫ 
   calc m° ≫ powerRel m n R ≤ (n ≫ R°)° := recip_comp_le_recip (inf_le_right (a := m ≫ R / n) (b := (n ≫ R° / m)°))
     _ = R ≫ n° := by rel_step [] (recip_comp n R°)
 
-/-- `W ≤ P(R) ⟺ W n ≤ m R ∧ m° W ≤ R n°` (freyd `le_powerRel_iff`): the two divisions read back. -/
-theorem le_powerRel_iff {R : X ⟶ Y} {W : A ⟶ B} : W ≤ powerRel m n R ↔ W ≫ n ≤ m ≫ R ∧ m° ≫ W ≤ R ≫ n° :=
-  ⟨fun h => ⟨(comp_mono h le_rfl).trans (powerRel_comp_le_comp R),
-    (comp_mono le_rfl h).trans (recip_comp_powerRel_le R)⟩,
-   fun ⟨h1, h2⟩ => le_inf ((galois_rdiv n).le_u h1) (le_recip_iff.2 ((galois_rdiv m).le_u
-     (calc W° ≫ m = (m° ≫ W)° := by rw [recip_comp, recip_recip]
-       _ ≤ (R ≫ n°)° := recip_mono h2
-       _ = n ≫ R° := by rw [recip_comp, recip_recip])))⟩
+/-- `W n ≤ m R ∧ m° W ≤ R n° ⟹ W ≤ P(R)` (B&dM §5.4; freyd `le_powerRel_iff`, right to left): the units of
+    `(· n) ⊣ (· / n)` and `(· m) ⊣ (· / m)` on the two halves, then `h1`, `h2` under the divisions. -/
+theorem le_powerRel {R : X ⟶ Y} {W : A ⟶ B} (h1 : W ≫ n ≤ m ≫ R) (h2 : m° ≫ W ≤ R ≫ n°) : W ≤ powerRel m n R :=
+  calc W = W ⊓ W°° := by rel_step [] (inf_idem W)
+    _ ≤ (W ≫ n) / n ⊓ ((W° ≫ m) / m)° := by
+        rel_step [] (inf_le_inf (GaloisConnection.le_u_l (galois_rdiv n) W)
+          (recip_mono (GaloisConnection.le_u_l (galois_rdiv m) W°)))
+    _ ≤ (m ≫ R) / n ⊓ ((W° ≫ m) / m)° := by rel_step [] h1
+    _ = (m ≫ R) / n ⊓ ((m° ≫ W)° / m)° := by rel_step [] rfl
+    _ ≤ (m ≫ R) / n ⊓ ((R ≫ n°)° / m)° := by rel_step [] h2
+    _ = powerRel m n R := by rel_step [powerRel] rfl
 
 /-- **B&dM §5.4**: `P(R°) = P(R)°`, the converse swaps the two divisions. -/
 theorem powerRel_recip (R : X ⟶ Y) : powerRel n m R° = (powerRel m n R)° :=
@@ -1548,6 +1628,33 @@ theorem lam_le_recip_rdiv (R : X ⟶ Y) : lam R ≤ (mem Y / R)° :=
 theorem Λ_comp_est_le (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q ≤ S :=
   calc lam S ≫ est Q ≤ lam S ≫ mem Y := comp_mono le_rfl inf_le_left
     _ = S := Λ_eps_eq S
+
+/-- `S° Λ S est(Q) ≤ Q°` for a reflexive `Q` (B&dM (7.6)'s `⟹` half; freyd `recip_comp_Λ_comp_est_le`): (7.5), the
+    converse of the counit `((Q ⊔ 𝟙) / S) S ≤ Q ⊔ 𝟙`, then `Q ⊔ 𝟙 ≤ Q`. -/
+theorem recip_comp_Λ_comp_est_le {Q : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) (S : X ⟶ Y) : S° ≫ lam S ≫ est Q ≤ Q° :=
+  calc S° ≫ lam S ≫ est Q = S° ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / S)°) := by rel_step [] (Λ_comp_est S Q)
+    _ ≤ (Q ⊔ 𝟙 Y)° := by rel_step [] (recip_comp_le_recip (inf_le_right (a := S) (b := ((Q ⊔ 𝟙 Y) / S)°)))
+    _ ≤ Q° := by rel_step [] (sup_le (le_refl Q) hQ)
+
+/-- `est(Q) ≤ ∋` (B&dM 7.1): a greatest element is a member. -/
+theorem est_le_mem (Q : Y ⟶ Y) : est Q ≤ mem Y :=
+  calc est Q
+    _ ≤ mem Y := by rel_step [est] (inf_le_left (a := mem Y) (b := ((Q ⊔ 𝟙 Y) / mem Y)°))
+
+/-- `∋° est(Q) ≤ (Q ⊔ 𝟙)°` (B&dM 7.1): a greatest element is `Q ⊔ 𝟙`-above every member, the counit of `· ∋ ⊣ · / ∋`. -/
+theorem recip_mem_comp_est_le (Q : Y ⟶ Y) : (mem Y)° ≫ est Q ≤ (Q ⊔ 𝟙 Y)° :=
+  calc (mem Y)° ≫ est Q
+    _ ≤ (Q ⊔ 𝟙 Y)° := by
+        rel_step [est] (recip_comp_le_recip (inf_le_right (a := mem Y) (b := ((Q ⊔ 𝟙 Y) / mem Y)°)))
+
+/-- `∋° P(R) est(Q) ≤ R Q°` for a reflexive `Q` (B&dM p.221, the head of (9.3); freyd `powerRel_comp_est_le_div` before the
+    division): a member of the source has an `R`-image in the target, which `est(Q)` keeps below `Q°`. -/
+theorem recip_mem_comp_powerRel_comp_est_le {Q : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) (R : X ⟶ Y) :
+    (mem X)° ≫ powerRel (mem X) (mem Y) R ≫ est Q ≤ R ≫ Q° :=
+  calc (mem X)° ≫ powerRel (mem X) (mem Y) R ≫ est Q ≤ R ≫ (mem Y)° ≫ est Q := by
+        rel_step [] (recip_comp_powerRel_le (m := mem X) (n := mem Y) R)
+    _ ≤ R ≫ (Q ⊔ 𝟙 Y)° := by rel_step [] (recip_mem_comp_est_le Q)
+    _ ≤ R ≫ Q° := by rel_step [] (sup_le (le_refl Q) hQ)
 
 /-- The universal property of `est` (B&dM (7.6), freyd `le_Λ_comp_est_iff`), its `⟸` half: `W ≤ S` and
     `S° W ≤ (Q ⊔ 𝟙)°` give `W ≤ Λ S est(Q)`, the unit of the division under converse, then (7.5). The `⟹` half is
@@ -2444,9 +2551,11 @@ theorem sumMap_junc {ε : Type u} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε
 theorem junc_eta (T : Rel (α ⊕ β) γ) : junc (inl ≫ T) (inr ≫ T) = T :=
   DistributiveAllegory.junc_eta (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct T
 
-/-- `[R, S] = [R', S'] ↔ R = R' ∧ S = S'`. -/
+/-- `[R, S] = [R', S'] ↔ R = R' ∧ S = S'` (B&dM 5.9): `⟹` is `junc_inj_left`, `_right`; an Iff as `juncEq` is. -/
 theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' ↔ R = R' ∧ S = S' :=
-  DistributiveAllegory.junc_inj (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct
+  ⟨fun e => ⟨DistributiveAllegory.junc_inj_left (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ)
+      isCoproduct e, DistributiveAllegory.junc_inj_right (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β))
+      (Z := .of γ) isCoproduct e⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
 
 @[rel_recip low] theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) :=
   DistributiveAllegory.junc_recip (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R S
