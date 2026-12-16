@@ -1460,31 +1460,54 @@ theorem comp_Λ_of_map {W : C} {f : W ⟶ X} (hE : 𝟙 W ≤ f ≫ f°) (hS : f
 `Q` is another representation of sets (`Obj`'s sorted arrays, `m = elems ∋`): `Λ R (Λ m)°` sends a point to the `Q`
 holding its image set, simple always, entire where `Q` holds that set. -/
 
+/-- `(Λ R)° R ≤ ∋` (B&dM 4.6's bound on `Λ`, freyd `comp_Λ_recip_le_recip_eps`): the converse of `R° Λ R ≤ ∋°`, the
+    counit of `(· R) ⊣ (· / R)` below `Λ R ≤ (∋ / R)°`. -/
+theorem recip_lam_comp_le (R : X ⟶ Y) : (lam R)° ≫ R ≤ mem Y :=
+  calc (lam R)° ≫ R = (R° ≫ lam R)° := by rel_step [] rfl
+    _ ≤ (mem Y)°° := recip_mono (recip_comp_le_recip (lam_le_recip_rdiv R))
+    _ = mem Y := by rel_step [] rfl
+
+/-- `(Λ R (Λ m)°) m ≤ R`: `(Λ m)° Λ m ≤ 𝟙` (`Λ m` simple), then `Λ R ∋ = R`. -/
+theorem lam_comp_recip_lam_comp_le {Q : C} (R : X ⟶ Y) (m : Q ⟶ Y) : (lam R ≫ (lam m)°) ≫ m ≤ R :=
+  calc (lam R ≫ (lam m)°) ≫ m = lam R ≫ ((lam m)° ≫ lam m) ≫ mem Y := by rel_step [] (Λ_eps_eq m)
+    _ ≤ lam R ≫ 𝟙 (P Y) ≫ mem Y := comp_mono (le_refl (lam R)) (comp_mono (lam_simple m) (le_refl (mem Y)))
+    _ = R := by rel_step [] (Λ_eps_eq R)
+
+/-- `(Λ R (Λ m)°)° R ≤ m`: `(Λ R)° R ≤ ∋` (`recip_lam_comp_le`), then `Λ m ∋ = m`. -/
+theorem recip_lam_comp_recip_lam_comp_le {Q : C} (R : X ⟶ Y) (m : Q ⟶ Y) : (lam R ≫ (lam m)°)° ≫ R ≤ m :=
+  calc (lam R ≫ (lam m)°)° ≫ R = lam m ≫ (lam R)° ≫ R := by rel_step [] rfl
+    _ ≤ lam m ≫ mem Y := comp_mono (le_refl (lam m)) (recip_lam_comp_le R)
+    _ = m := Λ_eps_eq m
+
+/-- `R ≤ (Λ R (Λ m)°) m` where `Λ R (Λ m)°` is entire: `R ≤ (Λ R (Λ m)°)(Λ R (Λ m)°)° R`, and `(Λ R)° R ≤ ∋`. -/
+theorem le_lam_comp_recip_lam_comp {Q : C} {R : X ⟶ Y} {m : Q ⟶ Y}
+    (h : 𝟙 X ≤ (lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)°) : R ≤ (lam R ≫ (lam m)°) ≫ m :=
+  calc R = 𝟙 X ≫ R := by rel_step [] rfl
+    _ ≤ ((lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)°) ≫ R := comp_mono h (le_refl R)
+    _ = (lam R ≫ (lam m)°) ≫ lam m ≫ (lam R)° ≫ R := by rel_step [] rfl
+    _ ≤ (lam R ≫ (lam m)°) ≫ lam m ≫ mem Y :=
+        comp_mono (le_refl (lam R ≫ (lam m)°)) (comp_mono (le_refl (lam m)) (recip_lam_comp_le R))
+    _ = (lam R ≫ (lam m)°) ≫ m := by rel_step [] (Λ_eps_eq m)
+
 /-- `Λ R (Λ m)° ≤ R / m ⊓ (m / R)°` (B&dM 4.6's bound on `Λ`, read in `m`): `(Λ R (Λ m)°) m ≤ Λ R ∋ = R` as `(Λ m)° Λ m ≤ 𝟙`, and
     `(Λ R (Λ m)°)° R = Λ m (Λ R)° R ≤ Λ m ∋ = m` (`comp_Λ_recip_le_recip_eps`). -/
 theorem lam_comp_recip_lam_le {Q : C} (R : X ⟶ Y) (m : Q ⟶ Y) :
     lam R ≫ (lam m)° ≤ R / m ⊓ (m / R)° :=
-  le_inf
-    ((galois_rdiv m _ _).1
-      (calc (lam R ≫ (lam m)°) ≫ m = lam R ≫ ((lam m)° ≫ lam m) ≫ mem Y := by rw [Category.assoc, Category.assoc, Λ_eps_eq]
-        _ ≤ lam R ≫ 𝟙 (P Y) ≫ mem Y := comp_mono le_rfl (comp_mono (lam_simple m) le_rfl)
-        _ = R := by rw [Category.id_comp, Λ_eps_eq]))
-    (le_recip_iff.2 ((galois_rdiv R _ _).1
-      (calc (lam R ≫ (lam m)°)° ≫ R = lam m ≫ (R° ≫ lam R)° := by simp only [recip_comp, recip_recip, Category.assoc]
-        _ ≤ lam m ≫ mem Y := comp_mono le_rfl (le_recip_iff.1 (recip_comp_le_recip (lam_le_recip_rdiv R)))
-        _ = m := Λ_eps_eq m)))
+  calc lam R ≫ (lam m)° = lam R ≫ (lam m)° ⊓ lam R ≫ (lam m)° := by rel_step [] (inf_idem (lam R ≫ (lam m)°))
+    _ ≤ ((lam R ≫ (lam m)°) ≫ m) / m ⊓ lam R ≫ (lam m)° := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv m) (lam R ≫ (lam m)°))
+    _ ≤ ((lam R ≫ (lam m)°) ≫ m) / m ⊓ (((lam R ≫ (lam m)°)° ≫ R) / R)° := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv R) (lam R ≫ (lam m)°)°)
+    _ ≤ R / m ⊓ (((lam R ≫ (lam m)°)° ≫ R) / R)° := by rel_step [] (lam_comp_recip_lam_comp_le R m)
+    _ ≤ R / m ⊓ (m / R)° := by rel_step [] (recip_lam_comp_recip_lam_comp_le R m)
 
 /-- `(Λ R (Λ m)°) m = R` where `Λ R (Λ m)°` is entire (freyd `Λ_comp_eps`): `≤` by `lam_comp_recip_lam_le`; `≥` as
     `R ≤ (Λ R (Λ m)°)(Λ R (Λ m)°)° R` and `(Λ R)° R ≤ ∋` (`comp_Λ_recip_le_recip_eps`). -/
 theorem lam_comp_recip_lam_comp_eq {Q : C} {R : X ⟶ Y} {m : Q ⟶ Y}
     (h : 𝟙 X ≤ (lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)°) : (lam R ≫ (lam m)°) ≫ m = R :=
-  le_antisymm ((galois_rdiv m _ _).2 ((lam_comp_recip_lam_le R m).trans inf_le_left))
-    (calc R = 𝟙 X ≫ R := (Category.id_comp _).symm
-      _ ≤ ((lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)°) ≫ R := comp_mono h le_rfl
-      _ = (lam R ≫ (lam m)°) ≫ lam m ≫ (R° ≫ lam R)° := by simp only [recip_comp, recip_recip, Category.assoc]
-      _ ≤ (lam R ≫ (lam m)°) ≫ lam m ≫ mem Y :=
-          comp_mono le_rfl (comp_mono le_rfl (le_recip_iff.1 (recip_comp_le_recip (lam_le_recip_rdiv R))))
-      _ = (lam R ≫ (lam m)°) ≫ m := by rw [Λ_eps_eq])
+  calc (lam R ≫ (lam m)°) ≫ m = (lam R ≫ (lam m)°) ≫ m ⊓ R := by
+        rel_step [] (inf_of_le_left (lam_comp_recip_lam_comp_le R m))
+    _ = R := by rel_step [] (inf_of_le_right (le_lam_comp_recip_lam_comp h))
 
 /-- `Λ R (Λ m)°` is entire for a simple `R` when `Q` holds every set of at most one member, the coreflexive
     `𝟙 ⊓ (∋° \ 𝟙) / ∋`: `𝟙 ≤ Λ R (𝟙 ⊓ (Λ R)° Λ R) (Λ R)°` (modular law), and `∋° (Λ R)° Λ R ∋ = R° R ≤ 𝟙`. -/
