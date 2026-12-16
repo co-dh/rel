@@ -4,7 +4,7 @@ import Rel.Lang.Laws.PermConv
 /-! The meanings of the rows a Lean-prelude definition runs as (`Prim.isDef`), stated as that definition, in the
     simp set `rel_den`: a program's `den` then meets the definition where its run term holds the row. Not in the
     prelude module itself, whose declarations are Rel only (`progLinter`). Also the pointwise laws of a prelude word
-    that a calc cites (`tails` is `List.tails`, and its unfold on a non-empty list). -/
+    that a calc cites (`tails` is simple, and its unfold on a non-empty list). -/
 
 namespace Rel.Prelude
 open Rel Rel.Prog
@@ -290,25 +290,6 @@ simproc [rel_den] tauDen (Relation.Comp _ _) :=
     unless ← Lean.Meta.isDefEq lhs e do return .continue
     return .visit { expr := rhs, proof? := pf }
 
-/-- `tails` is Mathlib's `List.tails`. -/
-theorem tails_iff (xs : List A.El) (ys : List (List A.El)) : (tails : A.L ⟶ A.L.L) xs ys ↔ ys = xs.tails := by
-  rw [tails, foldR_iff]
-  induction xs generalizing ys with
-  | nil =>
-    rw [List.foldr_nil, tauRow]
-    simp only [Relation.Comp, Core.Rel.graph, List.tails]
-    rw [nil, Λ_elems]
-    simp only [Rel.Lang.lamDen_iff]
-    constructor
-    · rintro ⟨b, ⟨-, h⟩, rfl⟩
-      rw [List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)]
-    · rintro rfl
-      exact ⟨[], ⟨List.Pairwise.nil, fun b => by simp⟩, rfl⟩
-  | cons x xs ih =>
-    rw [List.foldr_cons]
-    simp only [ih, exists_eq_left]
-    cases xs <;> simp [Relation.Comp, Core.Rel.graph, Prog.pair, Core.Rel.rpair, cons, π₁, π₂, «at», List.tails]
-
 /-- `cons tail = π₂`: the tail of `x :: xs` is `xs`. -/
 @[rel law] theorem consTail : (cons : A × A.L ⟶ A.L) ≫ tail = π₂ := by
   funext p b
@@ -319,10 +300,31 @@ theorem tails_iff (xs : List A.El) (ys : List (List A.El)) : (tails : A.L ⟶ A.
   rintro rfl h
   exact (h ⟨rfl, p, rfl, rfl⟩).elim
 
-/-- `tails` is simple: one list of suffixes per list. -/
-@[rel law] theorem tailsSimple : (tails : A.L ⟶ A.L.L)° ≫ tails ≤ 𝟙 := by
-  rintro a b ⟨xs, h1, h2⟩
-  exact ((tails_iff xs a).1 h1).trans ((tails_iff xs b).1 h2).symm
+/-- `tails` is simple: one list of suffixes per list. A fold of a simple seed and a simple step is simple
+    (`foldRSimple`); the seed `nil τ elems` and the step `⟨⟨π₁, π₂ at(0)⟩ cons, π₂⟩ cons` compose simple arrows. -/
+@[rel law] theorem tailsSimple : (tails : A.L ⟶ A.L.L)° ≫ tails ≤ 𝟙 :=
+  have hAt : (π₂ ≫ «at» 0 : A × A.L.L ⟶ A.L)° ≫ (π₂ ≫ «at» 0) ≤ 𝟙 :=
+    calc (π₂ ≫ «at» 0 : A × A.L.L ⟶ A.L)° ≫ (π₂ ≫ «at» 0) ≤ («at» 0)° ≫ «at» 0 := by
+          rel_step [] (Core.Rel.comp_mono (le_refl («at» 0 : A.L.L ⟶ A.L)°) (Core.Rel.comp_mono (outrSimple (A := A) (B := A.L.L)) (le_refl («at» 0 : A.L.L ⟶ A.L))))
+      _ ≤ 𝟙 := atSimple 0
+  have hHead : (⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons : A × A.L.L ⟶ A.L)° ≫ (⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons) ≤ 𝟙 :=
+    calc (⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons : A × A.L.L ⟶ A.L)° ≫ (⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons) ≤ cons° ≫ cons := by
+          rel_step [pair] (Core.Rel.comp_mono (le_refl (cons : A × A.L ⟶ A.L)°) (Core.Rel.comp_mono (Core.Rel.rpair_simple
+            Core.Rel.isProduct.f_simple hAt)
+            (le_refl (cons : A × A.L ⟶ A.L))))
+      _ ≤ 𝟙 := (Core.Rel.graph_map _).2
+  foldRSimple _ _
+    (calc (nil ≫ Λ 𝟙 ≫ elems : Obj.one ⟶ A.L.L)° ≫ (nil ≫ Λ 𝟙 ≫ elems) ≤ (elems ≫ Λ 𝟙 ≫ elems)° ≫ (elems ≫ Λ 𝟙 ≫ elems) := by
+              rel_step [nil] (Core.Rel.comp_mono (le_refl (elems ≫ Λ 𝟙 ≫ elems : A.P ⟶ A.L.L)°) (Core.Rel.comp_mono (lamSimple (⊥ : Obj.one ⟶ A)) (le_refl (elems ≫ Λ 𝟙 ≫ elems : A.P ⟶ A.L.L))))
+          _ ≤ (Λ 𝟙 ≫ elems)° ≫ (Λ 𝟙 ≫ elems) := by
+              rel_step [] (Core.Rel.comp_mono (le_refl (Λ 𝟙 ≫ elems : A.L ⟶ A.L.L)°) (Core.Rel.comp_mono (elemsSimple (A := A)) (le_refl (Λ 𝟙 ≫ elems : A.L ⟶ A.L.L))))
+          _ ≤ elems° ≫ elems := by
+              rel_step [] (Core.Rel.comp_mono (le_refl (elems : A.L.P ⟶ A.L.L)°) (Core.Rel.comp_mono (lamSimple (𝟙 : A.L ⟶ A.L)) (le_refl (elems : A.L.P ⟶ A.L.L))))
+          _ ≤ 𝟙 := elemsSimple)
+    (calc (⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons : A × A.L.L ⟶ A.L.L)° ≫ (⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons) ≤ cons° ≫ cons := by
+              rel_step [pair] (Core.Rel.comp_mono (le_refl (cons : A.L × A.L.L ⟶ A.L.L)°) (Core.Rel.comp_mono
+                (Core.Rel.rpair_simple hHead (outrSimple (A := A) (B := A.L.L))) (le_refl (cons : A.L × A.L.L ⟶ A.L.L))))
+          _ ≤ 𝟙 := (Core.Rel.graph_map _).2)
 
 /-- `tails at(0) = 𝟙`: the first suffix is the list itself; `tails at(0)` meets the universal property of the fold of
     the list constructors (`foldrUP`), which is `𝟙` (`foldRId`). -/
