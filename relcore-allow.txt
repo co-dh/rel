@@ -10,7 +10,6 @@ Rel.Core.DivisionAllegory.inductive_of_le|not proved by one calc
 Rel.Core.DivisionAllegory.le_powerRel_iff|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
 Rel.Core.InitialAlgebra.alpha_member_inductive|not proved by one calc
-Rel.Core.InitialAlgebra.dp_upper_head|its statement uses [Set]; Lean.Parser.Term.proj is a bare Lean term; a calc inside a step; a tactic other than rel_step
 Rel.Core.InitialAlgebra.dynamic_programming_thin|not proved by one calc
 Rel.Core.InitialAlgebra.dynamic_programming|Lean.Parser.Term.fun is a bare Lean term; a calc inside a step
 Rel.Core.InitialAlgebra.fold_simple|not proved by one calc

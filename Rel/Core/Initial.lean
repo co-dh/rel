@@ -849,22 +849,17 @@ local notation "𝕄" => (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B
     point `T° F(H) h = H` (**dp-h-fixed**, `mu_fix`) and reflexive `Q`, `H° Λ(T°) Y P(X) est(Q) ≤
     h° F(H°) ∋° Y (∋° \ X Q°)`: `∋° P(X) ≤ X ∋°` and `∋° est(Q) ≤ Q°`, then `H° = h° F(H°) T` and `T Λ(T°) ≤ ∋°`. -/
 theorem dp_upper_head (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (X : _root_.Rel (R.F A) B)
-    (Y : _root_.Rel (Set (R.F A)) (Set (R.F A))) :
+    (Y : P (C := RelObj) (RelObj.of (R.F A)) ⟶ P (C := RelObj) (RelObj.of (R.F A))) :
     H° ≫ Λᵀ ≫ Y ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ ≤
       h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) :=
-  calc _ ≤ H° ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) :=
-        comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl ((DivisionAllegory.galois_ldiv (C := RelObj) _ _ _).1 <|
-          calc (∋ᶠ)° ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ
-              = ((∋ᶠ)° ≫ powerRel (∋ᶠ) (∋ᵇ) X) ≫ estᵠ := (Relation.comp_assoc ..).symm
-            _ ≤ (X ≫ (∋ᵇ)°) ≫ estᵠ := comp_mono (recip_comp_powerRel_le (C := RelObj) X) le_rfl
-            _ = X ≫ (∋ᵇ)° ≫ estᵠ := Relation.comp_assoc ..
-            _ ≤ X ≫ (Q ⊔ 𝟙 B)° := comp_mono le_rfl (DivisionAllegory.recip_comp_le_recip (inf_le_right : est (C := RelObj) Q ≤ _))
-            _ ≤ X ≫ Q° := comp_mono le_rfl (recip_mono (sup_le le_rfl hQ1)))))
-    _ = h° ≫ R.map H° ≫ (T ≫ Λᵀ) ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by
-        conv_lhs => rw [← hH]
-        simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]; rfl
-    _ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) :=
-        comp_mono le_rfl (comp_mono le_rfl (comp_mono (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°)) le_rfl))
+  calc H° ≫ Λᵀ ≫ Y ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ ≤ H° ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by
+        rel_step [] (GaloisConnection.le_u (DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°)
+          (recip_mem_comp_powerRel_comp_est_le (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) hQ1 X))
+    _ = h° ≫ (R.map H)° ≫ T ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by rel_step [] hH
+    _ = h° ≫ R.map H° ≫ T ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by rel_step [] (R.map_recip H)
+    _ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by
+        rel_step [] (recip_comp_le_recip (C := RelObj)
+          (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
 
 /-- **dp-upper-tail** (companion 09-dynamic, B&dM p.221), the tail of (9.3): for `M = Λ(H) est(Q)`, `h` simple and
     monotonic on the preorder `Q`, `h° F(H°) ∋° (∋° \ F(M) h Q°) ≤ Q°`: the division's counit, `H° Λ(H) est(Q) ≤ Q°`,

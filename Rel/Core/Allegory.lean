@@ -1481,6 +1481,16 @@ theorem recip_comp_Λ_comp_est_le {Q : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) (S : X ⟶ Y
     _ ≤ (Q ⊔ 𝟙 Y)° := by rel_step [] (recip_comp_le_recip (inf_le_right (a := S) (b := ((Q ⊔ 𝟙 Y) / S)°)))
     _ ≤ Q° := by rel_step [] (sup_le (le_refl Q) hQ)
 
+/-- `∋° P(R) est(Q) ≤ R Q°` for a reflexive `Q` (B&dM p.221, the head of (9.3); freyd `powerRel_comp_est_le_div` before the
+    division): a member of the source has an `R`-image in the target, which `est(Q)` keeps below `Q°`. -/
+theorem recip_mem_comp_powerRel_comp_est_le {Q : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) (R : X ⟶ Y) :
+    (mem X)° ≫ powerRel (mem X) (mem Y) R ≫ est Q ≤ R ≫ Q° :=
+  calc (mem X)° ≫ powerRel (mem X) (mem Y) R ≫ est Q ≤ R ≫ (mem Y)° ≫ est Q := by
+        rel_step [] (recip_comp_powerRel_le (m := mem X) (n := mem Y) R)
+    _ ≤ R ≫ (Q ⊔ 𝟙 Y)° := by
+        rel_step [] (recip_comp_le_recip (inf_le_right (a := mem Y) (b := ((Q ⊔ 𝟙 Y) / mem Y)°)))
+    _ ≤ R ≫ Q° := by rel_step [] (sup_le (le_refl Q) hQ)
+
 /-- The universal property of `est` (B&dM (7.6), freyd `le_Λ_comp_est_iff`), its `⟸` half: `W ≤ S` and
     `S° W ≤ (Q ⊔ 𝟙)°` give `W ≤ Λ S est(Q)`, the unit of the division under converse, then (7.5). The `⟹` half is
     `Λ_comp_est_le` and the counit `((Q ⊔ 𝟙) / S) S ≤ Q ⊔ 𝟙`. -/
