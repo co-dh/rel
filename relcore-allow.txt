@@ -79,8 +79,6 @@ Rel.Core.PowerAllegory.recip_comp_le_id_of_mem|not proved by one calc
 Rel.Core.PowerAllegory.singletonMap_le_recip_mem|not proved by one calc
 Rel.Core.PowerAllegory.Λ_comp_est|a tactic other than rel_step
 Rel.Core.PowerAllegory.Λ_eps_eq|not proved by one calc
-Rel.Core.Rel.any_comp|not proved by one calc
-Rel.Core.Rel.any_inter_pull|not proved by one calc
 Rel.Core.Rel.compKstarEqMu|not proved by one calc
 Rel.Core.Rel.compKstarLe|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
@@ -124,7 +122,6 @@ Rel.Core.Rel.kstar_def|not proved by one calc
 Rel.Core.Rel.lam_kstar|its statement uses [Set, Prod.snd]; cites [congrArg], which is no Rel declaration; cites [one_add_mul_kstar], which is no Rel declaration
 Rel.Core.Rel.lam_sup|its statement uses [Set, Prod.snd]; not proved by one calc
 Rel.Core.Rel.ldiv_apply|not proved by one calc
-Rel.Core.Rel.ldiv_inter|not proved by one calc
 Rel.Core.Rel.le_nu|not proved by one calc
 Rel.Core.Rel.mu_eq_sInf|its statement uses [InfSet.sInf, Set.ofPred]; not proved by one calc
 Rel.Core.Rel.mu_fix|its statement uses [Monotone]; not proved by one calc
@@ -136,10 +133,8 @@ Rel.Core.Rel.mu_rolling|its statement uses [Monotone]; Lean.Parser.Term.proj is 
 Rel.Core.Rel.nu_eq_sSup|its statement uses [SupSet.sSup, Set.ofPred]; not proved by one calc
 Rel.Core.Rel.nu_fix|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.nu_mono|not proved by one calc
-Rel.Core.Rel.pull_comp|not proved by one calc
 Rel.Core.Rel.ran_top_corefl|a tactic other than rel_step; Lean.Parser.Term.dotIdent is a bare Lean term; Lean.Parser.Term.fun is a bare Lean term
 Rel.Core.Rel.rdiv_apply|not proved by one calc
-Rel.Core.Rel.rdiv_inter|not proved by one calc
 Rel.Core.Rel.recip_apply|not proved by one calc
 Rel.Core.Rel.recip_comp_graph_of_surjective|its statement uses [Function.Surjective]; not proved by one calc
 Rel.Core.Rel.rpair_comp_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc

@@ -46,12 +46,6 @@ theorem galois_ldiv (R : Rel α β) : GaloisConnection (α := Rel β γ) (R ≫ 
 theorem galois_recip : GaloisConnection (α := Rel α β) (β := Rel β α) (·°) (·°) := fun _ _ =>
   ⟨fun h a b hR => h b a hR, fun h b a hR => h a b hR⟩
 
-/-- `R / S` preserves meets in `R`. -/
-theorem rdiv_inter (R R' : Rel α γ) (S : Rel β γ) : (R ⊓ R') / S = R / S ⊓ R' / S := (galois_rdiv S).u_inf
-
-/-- `R \ S` preserves meets in `S`. -/
-theorem ldiv_inter (R : Rel α β) (S S' : Rel α γ) : R \ (S ⊓ S') = R \ S ⊓ R \ S' := (galois_ldiv R).u_inf
-
 end Rel.Core.Rel
 
 end
