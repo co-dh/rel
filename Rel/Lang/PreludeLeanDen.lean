@@ -33,6 +33,17 @@ variable {A : Obj}
   rw [Lang.bagify_perm]
   exact Core.Rel.ext fun xs a => ⟨fun ⟨_, hp, h⟩ => (hp.mem_iff (a := a)).2 h, fun h => ⟨xs, List.Perm.refl _, h⟩⟩
 
+/-- `nil ∋ = ⊥`: the empty list has no member; `nil = Λ ⊥ elems`, then `Λ R (elems ∋) = R` where `Λ ⊥` is entire (`⊥`
+    is simple). -/
+@[rel law] theorem nilMem {X : Obj} : (nil : X ⟶ A.L) ≫ «∋» = ⊥ :=
+  calc (nil : X ⟶ A.L) ≫ «∋» = Λ ⊥ ≫ (elems ≫ «∋») := Relation.comp_assoc ..
+    _ = ⊥ := lamEps ⊥ (lamSimpleEntire fun _ _ ⟨_, _, h⟩ => False.elim h)
+
+/-- `𝟙 ≤ perm`: every array is a permutation of itself, as the map `bagify` is entire. -/
+@[rel law] theorem idLePerm : 𝟙 ≤ (perm : A.L ⟶ A.L) :=
+  calc 𝟙 ≤ bagify ≫ bagify° := Rel.Lang.bagify_entire
+    _ = perm := permBag.symm
+
 /-- `perm° = perm`: `perm = bagify bagify°` is its own converse. -/
 @[rel law] theorem permRecip : (perm : A.L ⟶ A.L)° = perm :=
   calc (perm : A.L ⟶ A.L)° = (bagify ≫ bagify°)° := congrArg flip permBag
