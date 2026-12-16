@@ -1,11 +1,17 @@
 module
 
+public import Rel.Core.Cat
+public import Rel.Core.Div
 public import Rel.Core.Relator
-public import Rel.Core.Allegory
 public import Rel.Core.StepAttr
+public import Mathlib.Tactic.GRewrite
+public import Mathlib.Tactic.CongrExclamation
 public meta import Lean.Elab.Tactic.BuiltinTactic
 
 @[expose] public section
+
+/-! `rel_step` and the simp sets it normalises with, below `Rel.Core.Allegory` so a class-level calc there uses it too; a
+    law `Allegory.lean` declares is tagged at its declaration, so every importer of it normalises alike. -/
 
 attribute [rel_norm]
   Relation.comp_assoc Relation.comp_eq Relation.eq_comp
@@ -13,15 +19,14 @@ attribute [rel_norm]
   Rel.Core.Rel.rpair_snd_eq_rprodMap Rel.Core.Rel.junc_inl_inr_eq_liftRel
   Rel.Core.Rel.inl_inr_union_eq_liftRel
   Rel.Core.Rel.inl_inr_union
-  Rel.Core.RelObj.comp_def Rel.Core.RelObj.recip_def Rel.Core.RelObj.id_def
+  -- the class level, as `Relation.comp_assoc`/`comp_eq`/`eq_comp` are the root's: a law over `[Allegory C]` normalises too
+  CategoryTheory.Category.assoc CategoryTheory.Category.id_comp CategoryTheory.Category.comp_id
 
 attribute [rel_recip]
-  Relation.flip_comp Rel.Core.Rel.recip_union flip_flip
+  Relation.flip_comp flip_flip
   Rel.Core.Rel.rpair_proj_recip Rel.Core.Rel.rpair_fst_recip
   Rel.Core.Rel.rpair_snd_recip
-  Std.Symm.flip_eq Rel.Core.Rel.junc_sumMap_recip
-
-attribute [rel_recip low] Rel.Core.Rel.junc_recip
+  Std.Symm.flip_eq
 
 /-- Close a solved or reflexive (`=`/`⊑`) goal. -/
 macro "rel_done" : tactic =>
@@ -114,6 +119,14 @@ macro "rel_step" "[" ds:ident,* "]" L:term : tactic =>
            | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel δ _) => congrArg (Relation.Comp Z ·) (congrArg flip h)
            | rel_try [rel_recip, rel_norm] fun {δ} (Z : _root_.Rel δ _) =>
                Rel.Core.Rel.comp_mono (le_refl Z) (Rel.Core.Rel.recip_mono h)
+           -- the class level: `Category.assoc` normalises `h`'s side `A ≫ B` away from `A ≫ B ≫ Z`, so whisker it first
+           | rel_try [rel_norm] fun {W} (Z : _ ⟶ W) => CategoryTheory.eq_whisker h Z
+           | rel_try [rel_norm] fun {W} (Z : W ⟶ _) => CategoryTheory.whisker_eq Z h
+           -- `Allegory` imports this module: its laws are named unhygienically, resolved where `rel_step` runs
+           | rel_try [rel_norm] fun {W} (Z : _ ⟶ W) => $(Lean.mkIdent `Rel.Core.Allegory.comp_mono) h (le_refl Z)
+           | rel_try [rel_norm] fun {W} (Z : W ⟶ _) => $(Lean.mkIdent `Rel.Core.Allegory.comp_mono) (le_refl Z) h
+           | rel_try [rel_recip, rel_norm] congrArg $(Lean.mkIdent `Rel.Core.Allegory.recip) h
+           | rel_try [rel_recip, rel_norm] $(Lean.mkIdent `Rel.Core.Allegory.recip_mono) h
            | (have hf := congrArg flip h
               (try simp only [rel_recip, rel_norm] at hf)
               have hZ := fun {δ : Type} (Z : _root_.Rel _ δ) => congrArg (Relation.Comp · Z) h

@@ -32,4 +32,18 @@ example (A : _root_.Rel α β) (Z : _root_.Rel β γ) (B : _root_.Rel γ δ) (P 
     A ≫ Z ≫ B ≤ P ≫ B := by
   simpa only [Relation.comp_assoc] using Rel.comp_mono h (le_refl B)
 
+section Class
+open CategoryTheory Allegory
+variable {C : Type} [Category C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [Allegory C] {X Y Z W : C}
+
+/-- `rel_step` at the class level: `Category.assoc` splits `h`'s `R ≫ S` inside `R ≫ S ≫ U`, so `h` is whiskered. -/
+example (R : X ⟶ Y) (S : Y ⟶ Z) (T : X ⟶ Z) (U : Z ⟶ W) (h : R ≫ S ≤ T) : R ≫ S ≫ U ≤ T ≫ U := by
+  rel_step [] h
+
+/-- … and under `°`, which `rel_recip` pushes inward before `h` is tried. -/
+example (R : X ⟶ Y) (S : Y ⟶ Z) (T : X ⟶ Z) (U : Z ⟶ W) (h : R ≫ S ≤ T) : (R ≫ S ≫ U)° ≤ (T ≫ U)° := by
+  rel_step [] h
+
+end Class
+
 end Rel.CoreCalcTest

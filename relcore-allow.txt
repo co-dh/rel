@@ -3,17 +3,14 @@ Rel.Core.Allegory.assocl_assocr|cites [congrArg₂], which is no Rel declaration
 Rel.Core.Allegory.assocr_assocl|not proved by one calc
 Rel.Core.Allegory.assocr_nat_le|Lean.Parser.Term.proj is a bare Lean term; a calc inside a step; a tactic other than rel_step
 Rel.Core.Allegory.assocr_nat|not proved by one calc
-Rel.Core.Allegory.assocr_swap|cites [congrArg], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term
 Rel.Core.Allegory.comp_inf_le|not proved by one calc
 Rel.Core.Allegory.comp_pair_le|a tactic other than rel_step
 Rel.Core.Allegory.corefl_comp_eq_of_le|not proved by one calc
 Rel.Core.Allegory.corefl_comp_self|not proved by one calc
-Rel.Core.Allegory.corefl_inf_comp_le|a tactic other than rel_step; cites [CategoryTheory.Category.assoc], which is no Rel declaration; Lean.Parser.Term.proj is a bare Lean term
 Rel.Core.Allegory.corefl_recip|not proved by one calc
 Rel.Core.Allegory.dom_comp_dom|not proved by one calc
 Rel.Core.Allegory.dom_comp_entire|not proved by one calc
 Rel.Core.Allegory.dom_comp_le_comp_dom|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.Allegory.dom_comp_le|a tactic other than rel_step
 Rel.Core.Allegory.dom_comp_self|not proved by one calc
 Rel.Core.Allegory.dom_eq_id_of_id_le|not proved by one calc
 Rel.Core.Allegory.dom_mono|not proved by one calc
@@ -32,7 +29,6 @@ Rel.Core.Allegory.meet_recip_comp_eq_dom|not proved by one calc
 Rel.Core.Allegory.modular'|a tactic other than rel_step
 Rel.Core.Allegory.pair_comp_prod_le|a tactic other than rel_step
 Rel.Core.Allegory.pair_comp_prod|not proved by one calc
-Rel.Core.Allegory.pair_entire|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
 Rel.Core.Allegory.pair_outl|a tactic other than rel_step
 Rel.Core.Allegory.pair_outr|a tactic other than rel_step
 Rel.Core.Allegory.pair_prod_fst_ge|not proved by one calc
@@ -67,7 +63,6 @@ Rel.Core.DistributiveAllegory.eq_dom_comp_sup_of_le|not proved by one calc
 Rel.Core.DistributiveAllegory.inl_junc|a tactic other than rel_step
 Rel.Core.DistributiveAllegory.inr_junc|a tactic other than rel_step
 Rel.Core.DistributiveAllegory.junc_comp|a tactic other than rel_step
-Rel.Core.DistributiveAllegory.junc_eta|Lean.Parser.Term.proj is a bare Lean term; cites [congrArg], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term; cites [CategoryTheory.Category.id_comp], which is no Rel declaration
 Rel.Core.DistributiveAllegory.junc_inf|not proved by one calc
 Rel.Core.DistributiveAllegory.junc_inj|not proved by one calc
 Rel.Core.DistributiveAllegory.junc_mono|not proved by one calc
@@ -81,7 +76,6 @@ Rel.Core.DistributiveAllegory.sumMap_inf_junc_recip|a tactic other than rel_step
 Rel.Core.DistributiveAllegory.sumMap_junc|not proved by one calc
 Rel.Core.DivisionAllegory.comp_rdiv_le|not proved by one calc
 Rel.Core.DivisionAllegory.id_le_powerRel|not proved by one calc
-Rel.Core.DivisionAllegory.id_le_thin|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
 Rel.Core.DivisionAllegory.inductive_conjugate|not proved by one calc
 Rel.Core.DivisionAllegory.inductive_of_comp_le|not proved by one calc
 Rel.Core.DivisionAllegory.inductive_of_le|not proved by one calc
@@ -91,7 +85,6 @@ Rel.Core.DivisionAllegory.powerRel_comp_le_comp|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_comp_le|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_mono|not proved by one calc
-Rel.Core.DivisionAllegory.powerRel_recip|not proved by one calc
 Rel.Core.DivisionAllegory.rdiv_comp_le|not proved by one calc
 Rel.Core.DivisionAllegory.rdiv_comp|not proved by one calc
 Rel.Core.DivisionAllegory.rdiv_map|not proved by one calc
