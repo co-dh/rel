@@ -311,6 +311,59 @@ variable {A : Obj}
     _ = ⟨R, ⟨⟨S, B⟩ ≫ snoc, Y ≫ 𝟙⟩ ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] rfl
     _ = ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] (pairProd ⟨S, B⟩ Y snoc (𝟙 : A.L ⟶ A.L))
 
+/-- B&dM p.155 `split_step`, the first case (companion (6.6.3i) p.45): if `b Q₁ a` and `check'` holds on `(x, b, y)`, it holds on
+    `(a :: x, b, y)`; `cons ∋ = π₁ ∪ π₂ ∋` (`consMem`). With `Q₁ = R°`, `Q₂ = R` the conjuncts are `check'(R)`'s. -/
+@[rel law] theorem consCheckFst (Q₁ Q₂ : A ⟶ A) :
+    ((𝟙 : A ⟶ A) × (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»)))) ≫ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor Q₁) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»))) := by
+  have hm : ∀ (a : A.El) (x : A.L.El) c, («∋» : A.L ⟶ A) (a :: x) c ↔ c = a ∨ («∋» : A.L ⟶ A) x c := fun a x c => by
+    have := congrArg (fun r => r (a, x) c) (consMem (A := A))
+    refine Iff.symm ?_
+    simpa [cons, π₁, π₂, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.union_apply] using this.symm
+  rintro ⟨a, ⟨x, b⟩, y⟩ q ⟨p', ⟨⟨a', t'⟩, ⟨h1, h2⟩, hp'⟩, p'', hg, hv⟩
+  simp only [cor, pair, cons, π₁, π₂, Rel.Prog.dom, Core.Rel.rpair, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.inter_apply,
+    Core.Rel.recip_apply, Core.Rel.rdiv_apply] at *
+  simp at *
+  obtain ⟨rfl, hQ, -, -⟩ := hg
+  rcases p' with ⟨a, t⟩
+  obtain rfl := h1
+  dsimp only at *
+  obtain ⟨⟨hq1, hq2⟩, hq3⟩ := hv
+  refine ⟨⟨⟨hq1, hq2⟩, hq3⟩, fun c hc => ?_, fun c hc => ?_⟩
+  · rw [hq1, hm] at hc
+    rw [hq2]
+    rcases hc with rfl | hc
+    · exact hQ
+    · exact h2.1 c hc
+  · rw [hq3] at hc
+    rw [hq2]
+    exact hp'.2.1 c hc
+
+/-- B&dM p.155 `split_step`, the second case (companion (6.6.3i) p.45): if `b Q₂ a` and `check'` holds on `(x, b, y)`, it holds
+    on `(x, b, a :: y)`; `cons ∋ = π₁ ∪ π₂ ∋` (`consMem`). -/
+@[rel law] theorem consCheckSnd (Q₁ Q₂ : A ⟶ A) :
+    ((𝟙 : A ⟶ A) × (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»)))) ≫ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor Q₂) ≫ (⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ (⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»))) := by
+  have hm : ∀ (a : A.El) (x : A.L.El) c, («∋» : A.L ⟶ A) (a :: x) c ↔ c = a ∨ («∋» : A.L ⟶ A) x c := fun a x c => by
+    have := congrArg (fun r => r (a, x) c) (consMem (A := A))
+    refine Iff.symm ?_
+    simpa [cons, π₁, π₂, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.union_apply] using this.symm
+  rintro ⟨a, ⟨x, b⟩, y⟩ q ⟨p', ⟨⟨a', t'⟩, ⟨h1, h2⟩, hp'⟩, p'', hg, hv⟩
+  simp only [cor, pair, cons, π₁, π₂, Rel.Prog.dom, Core.Rel.rpair, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.inter_apply,
+    Core.Rel.recip_apply, Core.Rel.rdiv_apply] at *
+  simp at *
+  obtain ⟨rfl, hQ, -, -⟩ := hg
+  rcases p' with ⟨a, t⟩
+  obtain rfl := h1
+  dsimp only at *
+  obtain ⟨hq1, hq2⟩ := hv
+  refine ⟨⟨hq1, hq2⟩, fun c hc => ?_, fun c hc => ?_⟩
+  · rw [hq1] at hc ⊢
+    exact h2.1 c hc
+  · rw [hq2, hm] at hc
+    rw [hq1]
+    rcases hc with rfl | hc
+    · exact hQ
+    · exact hp'.2.1 c hc
+
 /-- `(𝟙 × perm) cor (Q / ∋) ⊑ cor (Q / ∋) (𝟙 × perm)`: `corProdComm` read backwards, as `perm° = perm`, `cor` is
     coreflexive and `(Q / ∋) perm ⊑ Q / ∋` by `perm ∋ = ∋`. -/
 @[rel law] theorem corPerm {B : Obj} (Q : B ⟶ A) : ((𝟙 : B ⟶ B) × perm) ≫ cor (Q / ∋) ≤ cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm) :=
