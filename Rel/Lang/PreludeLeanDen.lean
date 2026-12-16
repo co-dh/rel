@@ -24,6 +24,14 @@ variable {A : Obj}
   rw [Lang.foldDen_iff, Lang.foldDen_iff]
   simp [Lang.nilDen, Core.Rel.graph, Function.flip_def]
 
+/-- `perm ∋ = ∋`: a permutation has the members of the array (B&dM p.155 `b inlist x ⟺ b inlist perm(x)`); pointwise
+    as `snocBagify`, since the list `∋` does not factor through `bagify` (`List.Perm.mem_iff`). -/
+@[rel law] theorem permMem : (perm : A.L ⟶ A.L) ≫ «∋» = «∋» := by
+  rw [permBag]
+  change (Lang.bagifyDen ≫ Lang.bagifyDen°) ≫ _ = _
+  rw [Lang.bagify_perm]
+  exact Core.Rel.ext fun xs a => ⟨fun ⟨_, hp, h⟩ => (hp.mem_iff (a := a)).2 h, fun h => ⟨xs, List.Perm.refl _, h⟩⟩
+
 /-- The row `sum` at `long` is the fold `sum`: a call to `sum` runs as the row, so its `den` meets `sumAt`. -/
 @[rel_den] theorem sumAt_long : Lang.sumAt Obj.long = sum := by
   rw [Lang.sumAt, Lang.sumDen_fold (by decide)]; unfold sum; simp only [rel_den, rel_hom]
