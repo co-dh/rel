@@ -97,6 +97,13 @@ def listRelator : Core.Relator where
     | cons hr _ ih => exact .cons (h _ _ hr) ih
   map_recip R := Core.Rel.ext fun ys xs => ⟨fun h => List.Forall₂.flip h, fun h => List.Forall₂.flip h⟩
 
+/-- The list relator takes a map to a map: `list(graph f) = graph (map f)`. -/
+theorem forall₂_graph {α β : Type} (f : α → β) : List.Forall₂ (Core.Rel.graph f) = Core.Rel.graph (List.map f) :=
+  Core.Rel.ext fun xs ys => by
+    induction xs generalizing ys with
+    | nil => cases ys <;> simp [Core.Rel.graph]
+    | cons x xs ih => cases ys <;> simp [Core.Rel.graph, ih]
+
 -- `gcongr` unifies at reducible transparency, where `listRelator.F α` (not reducible, above) would not meet a `d.rel`'s
 -- `(Obj.arr A).El = List A.El`; the hint lets the relator's `map_mono` key the goal without unfolding `listRelator`
 unif_hint (α : Type) where

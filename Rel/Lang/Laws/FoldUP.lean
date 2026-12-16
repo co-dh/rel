@@ -162,26 +162,35 @@ def listSnocCp (E : Obj) : Core.ListCp (foldF E).relator Core.Sorting.spec where
           · obtain ⟨ha, rfl⟩ := Sum.liftRel_inr_inr.1 h'
             exact List.mem_map.2 ⟨a, ha, rfl⟩
 
-/-- **inl-cpL** (A8_3, companion (8.4.2a) step 10, p.96): `inl cpL = inl τ`, the base shape's one candidate. -/
+/-- **inl-cpL** (A8_3, companion (8.4.2a) step 10, p.96): `inl cpL = inl τ`, the base shape's one candidate: both
+    sides are graphs, composed by `graph_comp`. -/
 theorem inl_cpL (E : Obj) {A : Type} :
     (Core.Rel.inl : _root_.Rel Unit (Unit ⊕ (List A × E.El))) ≫ (listSnocCp E).cpL =
       Core.Rel.inl ≫ Core.Rel.graph fun x => [x] :=
-  Core.Rel.ext fun _ _ => ⟨fun ⟨_, h, h'⟩ => by subst h; subst h'; exact ⟨_, rfl, rfl⟩,
-    fun ⟨_, h, h'⟩ => by subst h; subst h'; exact ⟨_, rfl, rfl⟩⟩
+  calc ((Core.Rel.inl : _root_.Rel Unit (Unit ⊕ (List A × E.El))) ≫ (listSnocCp E).cpL :
+        _root_.Rel Unit (List (Unit ⊕ (A × E.El))))
+      = Core.Rel.graph fun u : Unit => [(Sum.inl u : Unit ⊕ (A × E.El))] := Core.Rel.graph_comp _ _
+    _ = (Core.Rel.inl : _root_.Rel Unit (Unit ⊕ (A × E.El))) ≫ Core.Rel.graph fun x => [x] :=
+        (Core.Rel.graph_comp Sum.inl fun x : Unit ⊕ (A × E.El) => [x]).symm
 
 /-- **inr-cpL** (A8_3, companion (8.4.2a) step 13, p.96): `inr cpL = cpr list(inr)`, each kept list's elements paired
-    with the item. -/
+    with the item: `graph_comp`, `map` of a composite, `graph_comp` back, and `list(graph inr) = graph (map inr)`. -/
 theorem inr_cpL (E : Obj) {A : Type} :
     (Core.Rel.inr : _root_.Rel (List A × E.El) (Unit ⊕ (List A × E.El))) ≫ (listSnocCp E).cpL =
       Core.Rel.graph (fun p : List A × E.El => p.1.map fun a => (a, p.2)) ≫ List.Forall₂ (Core.Rel.graph Sum.inr) :=
-  Core.Rel.ext fun p m => ⟨fun ⟨_, h, h'⟩ => by
-      subst h; subst h'
-      exact ⟨_, rfl, List.forall₂_map_left_iff.2 (List.forall₂_map_right_iff.2 (List.forall₂_same.2 fun _ _ => rfl))⟩,
-    fun ⟨_, h, h'⟩ => by
-      subst h
-      have e := List.forall₂_map_left_iff.2 (h'.imp fun _ _ e => e.symm)
-      rw [List.forall₂_eq_eq_eq] at e
-      exact ⟨_, rfl, e.symm.trans (List.map_map ..)⟩⟩
+  calc ((Core.Rel.inr : _root_.Rel (List A × E.El) (Unit ⊕ (List A × E.El))) ≫ (listSnocCp E).cpL :
+        _root_.Rel (List A × E.El) (List (Unit ⊕ (A × E.El))))
+      = Core.Rel.graph fun p : List A × E.El => p.1.map fun a => (Sum.inr (a, p.2) : Unit ⊕ (A × E.El)) :=
+        Core.Rel.graph_comp _ _
+    _ = Core.Rel.graph fun p : List A × E.El =>
+          (p.1.map fun a => (a, p.2)).map (Sum.inr : A × E.El → Unit ⊕ (A × E.El)) :=
+        congrArg Core.Rel.graph (funext fun p => (List.map_map (g := Sum.inr) (f := fun a => (a, p.2)) (l := p.1)).symm)
+    _ = Core.Rel.graph (fun p : List A × E.El => p.1.map fun a => (a, p.2)) ≫
+          Core.Rel.graph (List.map (Sum.inr : A × E.El → Unit ⊕ (A × E.El))) :=
+        (Core.Rel.graph_comp _ _).symm
+    _ = Core.Rel.graph (fun p : List A × E.El => p.1.map fun a => (a, p.2)) ≫
+          List.Forall₂ (Core.Rel.graph (Sum.inr : A × E.El → Unit ⊕ (A × E.El))) :=
+        congrArg _ (forall₂_graph _).symm
 
 /-- `[nil, cons]`, the initial algebra of `F(X) = 1 + E × X` on arrays, with `foldrWf`. -/
 def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (List E.El) :=
@@ -230,6 +239,12 @@ theorem foldr_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : 
     foldrDen Te TS = mu (hyloStep (foldrF E).relator.toMonoRelator (foldrC E) (foldrH Te TS)) := by
   show mu (foldrStep Te TS) = _
   rw [foldrStep_eq]
+
+/-- `⦇e,S⦈ʳ` is the fold of the initial algebra `listCons` at `[⊤ ran(e), S]`: `foldr_eq_hylo`, then `[nil, cons] = α`. -/
+theorem foldrDen_eq_fold {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) :
+    foldrDen Te TS = (listCons E).fold (foldrH Te TS) :=
+  (foldr_eq_hylo Te TS).trans
+    (congrArg (fun c => mu (hyloStep (foldrF E).relator.toMonoRelator c° (foldrH Te TS))) (Core.Rel.junc_graph _ _))
 
 /-- `nil` closed over the singleton source universe, as built before taking its converse. -/
 abbrev Tm.closedNil (E : Obj) : Tm .one (.arr E) :=
