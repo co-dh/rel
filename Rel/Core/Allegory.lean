@@ -263,11 +263,23 @@ structure Tabulates {T : C} (f : T ⟶ X) (g : T ⟶ Y) (R : X ⟶ Y) : Prop whe
   eq : f° ≫ g = R
   joint : f ≫ f° ⊓ g ≫ g° ≤ 𝟙 T
 
+/-- The `eq` field of the swapped tabulation: `g° f = (f° g)° = R° = S`. -/
+theorem Tabulates.swap_eq {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} {S : Y ⟶ X} (h : Tabulates f g R) (hR : R° = S) :
+    g° ≫ f = S :=
+  calc g° ≫ f = (f° ≫ g)° := by rel_step [] (recip_comp f° g)
+    _ = R° := by rel_step [] h.eq
+    _ = S := by rel_step [] hR
+
+/-- The `joint` field of the swapped tabulation: `g g° ⊓ f f° = f f° ⊓ g g° ≤ 𝟙`. -/
+theorem Tabulates.swap_joint {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} (h : Tabulates f g R) :
+    g ≫ g° ⊓ f ≫ f° ≤ 𝟙 T :=
+  calc g ≫ g° ⊓ f ≫ f° = f ≫ f° ⊓ g ≫ g° := by rel_step [] (inf_comm (g ≫ g°) (f ≫ f°))
+    _ ≤ 𝟙 T := h.joint
+
 /-- `(g, f)` tabulates `S = R°` when `(f, g)` tabulates `R`; `S` given, so a `⊤` tabulation swaps by `recip_top`. -/
 theorem Tabulates.swap {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} {S : Y ⟶ X} (h : Tabulates f g R) (hR : R° = S) :
     Tabulates g f S :=
-  ⟨h.g_entire, h.g_simple, h.f_entire, h.f_simple, by rw [← hR, ← h.eq, recip_comp, recip_recip],
-    (inf_comm (g ≫ g°) (f ≫ f°)).trans_le h.joint⟩
+  ⟨h.g_entire, h.g_simple, h.f_entire, h.f_simple, Tabulates.swap_eq h hR, Tabulates.swap_joint h⟩
 
 /-- Below the projections' simplicity, `⟨𝟙, R⟩ p ≤ R R°` (B&dM 4.2): `⟨𝟙, R⟩ p ≤ 𝟙` by `p° p ≤ 𝟙`, then the modular
     law gives `⟨𝟙, R⟩ ⟨𝟙, R⟩° ≤ R q° q R° ≤ R R°`. -/
@@ -332,9 +344,14 @@ theorem IsCoproduct.inr_inl {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : 
     _ = (⊥ : X ⟶ Y)° := by rel_step [] (IsCoproduct.inl_inr h)
     _ = ⊥ := by rel_step [] (recip_bot (X := X) (Y := Y))
 
+/-- The `cover` field of the swapped coproduct: `j° j ⊔ i° i = i° i ⊔ j° j = 𝟙`. -/
+theorem IsCoproduct.swap_cover {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : j° ≫ j ⊔ i° ≫ i = 𝟙 S :=
+  calc j° ≫ j ⊔ i° ≫ i = i° ≫ i ⊔ j° ≫ j := by rel_step [] (sup_comm (j° ≫ j) (i° ≫ i))
+    _ = 𝟙 S := by rel_step [] h.cover
+
 /-- `(j, i)` is a coproduct when `(i, j)` is: the axioms are symmetric, `cover` up to `sup_comm`. -/
 theorem IsCoproduct.swap {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) : IsCoproduct j i :=
-  ⟨h.inr_recip, h.inl_recip, h.inr_inl, (sup_comm _ _).trans h.cover⟩
+  ⟨h.inr_recip, h.inl_recip, h.inr_inl, h.swap_cover⟩
 
 /-- `dom (A ⊔ B) ≤ dom A ⊔ dom B` (Freyd §2.2): `𝟙 ⊓ ·` distributes over `A (A ⊔ B)° ⊔ B (A ⊔ B)°`, each meet
     bounded by `id_inf_comp_le_dom`. -/
@@ -685,30 +702,46 @@ theorem recip_comp_inf_simple {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R : X �
     _ = f° ≫ (R ⊓ f°° ≫ T) ⊓ (f° ≫ R ⊓ T) := by rel_step [] (recip_recip f)
     _ = f° ≫ R ⊓ T := by rel_step [] (inf_of_le_right (modular' f° R T))
 
-/-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`): the unit is `𝟙 ≤ f f°` (entire), the counit
-    `f° f ≤ 𝟙` (simple); their cells are `GaloisConnection.le_u_l`, `l_u_le`, `l_sup`, `u_inf`. -/
-theorem galois_comp_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) :
-    GaloisConnection (fun T : X ⟶ Y => T ≫ f) (· ≫ f°) := fun T R =>
-  ⟨fun h => calc T = T ≫ 𝟙 Y := (Category.comp_id _).symm
-        _ ≤ T ≫ f ≫ f° := comp_mono le_rfl hE
-        _ = (T ≫ f) ≫ f° := (Category.assoc _ _ _).symm
-        _ ≤ R ≫ f° := comp_mono h le_rfl,
-   fun h => calc T ≫ f ≤ (R ≫ f°) ≫ f := comp_mono h le_rfl
-        _ = R ≫ f° ≫ f := Category.assoc _ _ _
-        _ ≤ R ≫ 𝟙 Z := comp_mono le_rfl hS
-        _ = R := Category.comp_id _⟩
+/-- The unit half of `(· f) ⊣ (· f°)` (table 0.1a row `·f ⊣ ·f°`): `f` entire, `T f ≤ R ⟹ T ≤ R f°`: `T ≤ T f f°`,
+    then `h`. -/
+theorem le_comp_recip_of_comp_le {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) {T : X ⟶ Y} {R : X ⟶ Z} (h : T ≫ f ≤ R) :
+    T ≤ R ≫ f° :=
+  calc T = T ≫ 𝟙 Y := by rel_step [] (Category.comp_id T)
+    _ ≤ T ≫ f ≫ f° := by rel_step [] hE
+    _ ≤ R ≫ f° := by rel_step [] h
 
-/-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), the same entire/simple unit and counit. -/
+/-- The counit half of `(· f) ⊣ (· f°)`: `f` simple, `T ≤ R f° ⟹ T f ≤ R`: `h`, then `f° f ≤ 𝟙`. -/
+theorem comp_le_of_le_comp_recip {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) {T : X ⟶ Y} {R : X ⟶ Z} (h : T ≤ R ≫ f°) :
+    T ≫ f ≤ R :=
+  calc T ≫ f ≤ R ≫ f° ≫ f := by rel_step [] h
+    _ ≤ R ≫ 𝟙 Z := by rel_step [] hS
+    _ = R := by rel_step [] (Category.comp_id R)
+
+/-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`), as Mathlib's `GaloisConnection` for `u_unique` and the
+    `l_sup` `u_inf` cells: the halves `le_comp_recip_of_comp_le` (entire) and `comp_le_of_le_comp_recip` (simple). -/
+theorem galois_comp_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) :
+    GaloisConnection (fun T : X ⟶ Y => T ≫ f) (· ≫ f°) := fun _ _ =>
+  ⟨le_comp_recip_of_comp_le hE, comp_le_of_le_comp_recip hS⟩
+
+/-- The unit half of `(f° ·) ⊣ (f ·)` (row `f° · ⊣ f ·`): `f` entire, `f° T ≤ R ⟹ T ≤ f R`: `T ≤ f f° T`, then `h`. -/
+theorem le_comp_of_recip_comp_le {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) {T : X ⟶ Z} {R : Y ⟶ Z} (h : f° ≫ T ≤ R) :
+    T ≤ f ≫ R :=
+  calc T = 𝟙 X ≫ T := by rel_step [] (Category.id_comp T)
+    _ ≤ (f ≫ f°) ≫ T := by rel_step [] hE
+    _ ≤ f ≫ R := by rel_step [] h
+
+/-- The counit half of `(f° ·) ⊣ (f ·)`: `f` simple, `T ≤ f R ⟹ f° T ≤ R`: `h`, then `f° f ≤ 𝟙`. -/
+theorem recip_comp_le_of_le_comp {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) {T : X ⟶ Z} {R : Y ⟶ Z} (h : T ≤ f ≫ R) :
+    f° ≫ T ≤ R :=
+  calc f° ≫ T ≤ f° ≫ f ≫ R := by rel_step [] h
+    _ ≤ 𝟙 Y ≫ R := by rel_step [] hS
+    _ = R := by rel_step [] (Category.id_comp R)
+
+/-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), as Mathlib's `GaloisConnection`: the halves
+    `le_comp_of_recip_comp_le` (entire) and `recip_comp_le_of_le_comp` (simple). -/
 theorem galois_map_comp {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) :
-    GaloisConnection (fun T : X ⟶ Z => f° ≫ T) (f ≫ ·) := fun T R =>
-  ⟨fun h => calc T = 𝟙 X ≫ T := (Category.id_comp _).symm
-        _ ≤ (f ≫ f°) ≫ T := comp_mono hE le_rfl
-        _ = f ≫ f° ≫ T := Category.assoc _ _ _
-        _ ≤ f ≫ R := comp_mono le_rfl h,
-   fun h => calc f° ≫ T ≤ f° ≫ f ≫ R := comp_mono le_rfl h
-        _ = (f° ≫ f) ≫ R := (Category.assoc _ _ _).symm
-        _ ≤ 𝟙 Y ≫ R := comp_mono hS le_rfl
-        _ = R := Category.id_comp _⟩
+    GaloisConnection (fun T : X ⟶ Z => f° ≫ T) (f ≫ ·) := fun _ _ =>
+  ⟨le_comp_of_recip_comp_le hE, recip_comp_le_of_le_comp hS⟩
 
 end Allegory
 
@@ -1734,9 +1767,9 @@ theorem recip_comp_lam_le_powerRel {T : C} {x : T ⟶ P X} {z : T ⟶ P Z} (hxS 
        _ ≤ 𝟙 (P X) ≫ mem X ≫ R := comp_mono hxS le_rfl
        _ = mem X ≫ R := Category.id_comp _)
      (calc (mem X)° ≫ x° ≫ lam W = ((mem X)° ≫ x°) ≫ lam W := (Category.assoc ..).symm
-       _ ≤ R ≫ (mem Y)° := (galois_comp_map (lam_entire W) (lam_simple W)).l_le <|
+       _ ≤ R ≫ (mem Y)° := comp_le_of_le_comp_recip (lam_simple W) <|
          calc (mem X)° ≫ x° ≤ (R ≫ S'° ≫ (mem Z)° ≫ z°) ⊓ ((mem X)° ≫ x°) := le_inf
-               (((galois_comp_map hzE hzS).le_u ((Category.assoc ..).le.trans h)).trans_eq
+               ((le_comp_recip_of_comp_le hzE ((Category.assoc ..).le.trans h)).trans_eq
                  (by simp only [Category.assoc]))
                le_rfl
            _ ≤ R ≫ (S'° ≫ (mem Z)° ≫ z° ⊓ R° ≫ (mem X)° ≫ x°) := modular' R _ _
