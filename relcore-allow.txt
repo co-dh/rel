@@ -6,13 +6,7 @@ Rel.Core.Allegory.assocr_nat|not proved by one calc
 Rel.Core.Allegory.comp_pair_le|a tactic other than rel_step
 Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
-Rel.Core.Allegory.id_inf_corefl_top|not proved by one calc
-Rel.Core.Allegory.id_le_of_top_le|a tactic other than rel_step
-Rel.Core.Allegory.inf_comp_simple|not proved by one calc
-Rel.Core.Allegory.inf_comp_top|not proved by one calc
 Rel.Core.Allegory.le_recip_iff|not proved by one calc
-Rel.Core.Allegory.le_top_ran|a tactic other than rel_step
-Rel.Core.Allegory.meet_recip_comp_eq_dom|not proved by one calc
 Rel.Core.Allegory.pair_comp_prod_le|a tactic other than rel_step
 Rel.Core.Allegory.pair_comp_prod|not proved by one calc
 Rel.Core.Allegory.pair_outl|a tactic other than rel_step
@@ -28,10 +22,7 @@ Rel.Core.Allegory.prod_outr_le|cites [CategoryTheory.Category.id_comp], which is
 Rel.Core.Allegory.prod_outr|a tactic other than rel_step
 Rel.Core.Allegory.prod_simple|not proved by one calc
 Rel.Core.Allegory.recip_pair_pair_le|a tactic other than rel_step
-Rel.Core.Allegory.recip_top|not proved by one calc
-Rel.Core.Allegory.simple_comp_inf|not proved by one calc
 Rel.Core.Allegory.simple_comp_pair|a tactic other than rel_step
-Rel.Core.Allegory.top_comp_ran|not proved by one calc
 Rel.Core.BiRelator.prod_map_id|unchecked: no relcore run checked it
 Rel.Core.BiRelator.prod_map_mono|unchecked: no relcore run checked it
 Rel.Core.BiRelator.prod_map_recip|unchecked: no relcore run checked it
