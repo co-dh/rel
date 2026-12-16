@@ -81,9 +81,6 @@ theorem le_recip_of_recip_le {R : X ⟶ Y} {S : Y ⟶ X} (h : R° ≤ S) : R ≤
   calc R = R°° := by rel_step [] (recip_recip R)
     _ ≤ S° := by rel_step [] h
 
-/-- `R ≤ S°` iff `R° ≤ S`: `°` is its own adjoint; the halves are `recip_le_of_le_recip`, `le_recip_of_recip_le`. -/
-theorem le_recip_iff {R : X ⟶ Y} {S : Y ⟶ X} : R ≤ S° ↔ R° ≤ S := ⟨recip_le_of_le_recip, le_recip_of_recip_le⟩
-
 /-- `R° ⊓ S° ≤ (R ⊓ S)°`: `R° ⊓ S° = (R° ⊓ S°)°°`, and `(R° ⊓ S°)° ≤ R°° ⊓ S°°` as `°` is monotone. -/
 theorem recip_inf_ge (R S : X ⟶ Y) : R° ⊓ S° ≤ (R ⊓ S)° :=
   calc R° ⊓ S° = (R° ⊓ S°)°° := by rel_step [] rfl
@@ -537,11 +534,6 @@ theorem junc_inj_right (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} (
   calc T = j ≫ junc i j R T := by rel_step [] (inr_junc h R T)
     _ = j ≫ junc i j R' T' := by rel_step [] e
     _ = T' := by rel_step [] (inr_junc h R' T')
-
-/-- **B&dM 5.9**, the universal property: `[R, T] = [R', T'] ↔ R = R' ∧ T = T'`, the halves `junc_inj_left`, `_right`. -/
-theorem junc_inj (h : IsCoproduct i j) {R R' : X ⟶ Z} {T T' : Y ⟶ Z} :
-    junc i j R T = junc i j R' T' ↔ R = R' ∧ T = T' :=
-  ⟨fun e => ⟨junc_inj_left h e, junc_inj_right h e⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
 
 end DistributiveAllegory
 
@@ -1332,12 +1324,6 @@ theorem le_powerRel {R : X ⟶ Y} {W : A ⟶ B} (h1 : W ≫ n ≤ m ≫ R) (h2 :
     _ ≤ (m ≫ R) / n ⊓ ((R ≫ n°)° / m)° := by rel_step [] h2
     _ = powerRel m n R := by rel_step [powerRel] rfl
 
-/-- `W ≤ P(R) ⟺ W n ≤ m R ∧ m° W ≤ R n°` (freyd `le_powerRel_iff`): the two divisions read back; `.2` is `le_powerRel`. -/
-theorem le_powerRel_iff {R : X ⟶ Y} {W : A ⟶ B} : W ≤ powerRel m n R ↔ W ≫ n ≤ m ≫ R ∧ m° ≫ W ≤ R ≫ n° :=
-  ⟨fun h => ⟨(comp_mono h le_rfl).trans (powerRel_comp_le_comp R),
-    (comp_mono le_rfl h).trans (recip_comp_powerRel_le R)⟩,
-   fun ⟨h1, h2⟩ => le_powerRel h1 h2⟩
-
 /-- **B&dM §5.4**: `P(R°) = P(R)°`, the converse swaps the two divisions. -/
 theorem powerRel_recip (R : X ⟶ Y) : powerRel n m R° = (powerRel m n R)° :=
   calc powerRel n m R° = (m ≫ R / n)° ⊓ n ≫ R° / m := by rel_step [powerRel] (inf_comm (n ≫ R° / m) ((m ≫ R / n)°))
@@ -1474,8 +1460,8 @@ theorem Λ_comp_est_le (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q ≤ S :=
 theorem le_Λ_comp_est_iff (S : X ⟶ Y) (Q : Y ⟶ Y) (W : X ⟶ Y) :
     W ≤ lam S ≫ est Q ↔ W ≤ S ∧ S° ≫ W ≤ (Q ⊔ 𝟙 Y)° := by
   rw [Λ_comp_est]
-  exact le_inf_iff.trans (and_congr_right' (le_recip_iff.trans ((galois_rdiv S _ _).symm.trans
-    (show W° ≫ S ≤ _ ↔ _ by rw [le_recip_iff (R := S° ≫ W), recip_comp, recip_recip]))))
+  exact le_inf_iff.trans (and_congr_right' ((Iff.intro recip_le_of_le_recip le_recip_of_recip_le).trans ((galois_rdiv S _ _).symm.trans
+    (show W° ≫ S ≤ _ ↔ _ by rw [show S° ≫ W ≤ _ ↔ _ from ⟨recip_le_of_le_recip, le_recip_of_recip_le⟩, recip_comp, recip_recip]))))
 
 /-- Absorption (B&dM (4.21)): `f Λ(R) = Λ(f R)` for a map `f`, by the universal property at `f Λ(R)`, a map as maps compose. -/
 theorem comp_Λ_of_map {W : C} {f : W ⟶ X} (hE : 𝟙 W ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (R : X ⟶ Y) :
@@ -1504,9 +1490,9 @@ theorem lam_comp_recip_lam_le {Q : C} (R : X ⟶ Y) (m : Q ⟶ Y) :
       (calc (lam R ≫ (lam m)°) ≫ m = lam R ≫ ((lam m)° ≫ lam m) ≫ mem Y := by rw [Category.assoc, Category.assoc, Λ_eps_eq]
         _ ≤ lam R ≫ 𝟙 (P Y) ≫ mem Y := comp_mono le_rfl (comp_mono (lam_simple m) le_rfl)
         _ = R := by rw [Category.id_comp, Λ_eps_eq]))
-    (le_recip_iff.2 ((galois_rdiv R _ _).1
+    (le_recip_of_recip_le ((galois_rdiv R _ _).1
       (calc (lam R ≫ (lam m)°)° ≫ R = lam m ≫ (R° ≫ lam R)° := by simp only [recip_comp, recip_recip, Category.assoc]
-        _ ≤ lam m ≫ mem Y := comp_mono le_rfl (le_recip_iff.1 (recip_comp_le_recip (lam_le_recip_rdiv R)))
+        _ ≤ lam m ≫ mem Y := comp_mono le_rfl (recip_le_of_le_recip (recip_comp_le_recip (lam_le_recip_rdiv R)))
         _ = m := Λ_eps_eq m)))
 
 /-- `(Λ R (Λ m)°) m = R` where `Λ R (Λ m)°` is entire (freyd `Λ_comp_eps`): `≤` by `lam_comp_recip_lam_le`; `≥` as
@@ -1518,7 +1504,7 @@ theorem lam_comp_recip_lam_comp_eq {Q : C} {R : X ⟶ Y} {m : Q ⟶ Y}
       _ ≤ ((lam R ≫ (lam m)°) ≫ (lam R ≫ (lam m)°)°) ≫ R := comp_mono h le_rfl
       _ = (lam R ≫ (lam m)°) ≫ lam m ≫ (R° ≫ lam R)° := by simp only [recip_comp, recip_recip, Category.assoc]
       _ ≤ (lam R ≫ (lam m)°) ≫ lam m ≫ mem Y :=
-          comp_mono le_rfl (comp_mono le_rfl (le_recip_iff.1 (recip_comp_le_recip (lam_le_recip_rdiv R))))
+          comp_mono le_rfl (comp_mono le_rfl (recip_le_of_le_recip (recip_comp_le_recip (lam_le_recip_rdiv R))))
       _ = (lam R ≫ (lam m)°) ≫ m := by rw [Λ_eps_eq])
 
 /-- `Λ R (Λ m)°` is entire for a simple `R` when `Q` holds every set of at most one member, the coreflexive
@@ -1542,7 +1528,7 @@ theorem id_le_lam_comp_recip_lam {Q : C} {R : X ⟶ Y} (hR : R° ≫ R ≤ 𝟙 
 abbrev singletonMap (Y : C) : Y ⟶ P Y := lam (𝟙 Y)
 
 /-- `τ ≤ ∋°`: `τ° = τ° τ ∋ ≤ ∋`, `τ` being simple. -/
-theorem singletonMap_le_recip_mem : singletonMap Y ≤ (mem Y)° := le_recip_iff.2 <|
+theorem singletonMap_le_recip_mem : singletonMap Y ≤ (mem Y)° := le_recip_of_recip_le <|
   calc (singletonMap Y)° = (singletonMap Y)° ≫ singletonMap Y ≫ mem Y := by rw [Λ_eps_eq, Category.comp_id]
     _ = ((singletonMap Y)° ≫ singletonMap Y) ≫ mem Y := (Category.assoc ..).symm
     _ ≤ 𝟙 (P Y) ≫ mem Y := comp_mono (lam_simple _) le_rfl
@@ -1579,12 +1565,12 @@ theorem est_eq_thin_comp_est {Q R : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) (hQR : Q ≤ R)
   le_antisymm
     (calc est R = 𝟙 (P Y) ≫ est R := (Category.id_comp _).symm
       _ ≤ thin (mem Y) Q ≫ est R := comp_mono (id_le_thin _ hQ) le_rfl)
-    (le_inf ((comp_mono le_rfl (inf_le_left : est R ≤ mem Y)).trans (thin_comp_le _ _)) <| le_recip_iff.2 <| (galois_rdiv (mem Y) _ _).1 <|
+    (le_inf ((comp_mono le_rfl (inf_le_left : est R ≤ mem Y)).trans (thin_comp_le _ _)) <| le_recip_of_recip_le <| (galois_rdiv (mem Y) _ _).1 <|
       calc (thin (mem Y) Q ≫ est R)° ≫ mem Y = (est R)° ≫ ((mem Y)° ≫ thin (mem Y) Q)° := by
             simp only [recip_comp, recip_recip, Category.assoc]
         _ ≤ (est R)° ≫ (Q° ≫ (mem Y)°)° := comp_mono le_rfl (recip_mono (recip_comp_thin_le _ _))
         _ = ((est R)° ≫ mem Y) ≫ Q := by rw [recip_comp, recip_recip, recip_recip, Category.assoc]
-        _ ≤ (R ⊔ 𝟙 Y) ≫ Q := comp_mono ((galois_rdiv (mem Y) _ _).2 (le_recip_iff.1 inf_le_right)) le_rfl
+        _ ≤ (R ⊔ 𝟙 Y) ≫ Q := comp_mono ((galois_rdiv (mem Y) _ _).2 (recip_le_of_le_recip inf_le_right)) le_rfl
         _ = R ≫ Q ⊔ 𝟙 Y ≫ Q := DistributiveAllegory.sup_comp _ _ _
         _ ≤ R ⊔ 𝟙 Y := sup_le ((comp_mono le_rfl hQR).trans hR |>.trans le_sup_left)
             (((Category.id_comp Q).le.trans hQR).trans le_sup_left))
@@ -1597,7 +1583,7 @@ theorem est_comp_singletonMap_le_thin {Q : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) : est Q 
         _ ≤ mem Y := inf_le_left)
     ((galois_ldiv (mem Y)° _ _).1 <|
       calc (mem Y)° ≫ est Q ≫ singletonMap Y = ((est Q)° ≫ mem Y)° ≫ singletonMap Y := by rw [recip_comp, recip_recip, Category.assoc]
-        _ ≤ (Q ⊔ 𝟙 Y)° ≫ singletonMap Y := comp_mono (recip_mono ((galois_rdiv (mem Y) _ _).2 (le_recip_iff.1 inf_le_right))) le_rfl
+        _ ≤ (Q ⊔ 𝟙 Y)° ≫ singletonMap Y := comp_mono (recip_mono ((galois_rdiv (mem Y) _ _).2 (recip_le_of_le_recip inf_le_right))) le_rfl
         _ ≤ Q° ≫ (mem Y)° := comp_mono (by rw [sup_eq_left.2 hQ]) singletonMap_le_recip_mem)
 
 /-- **thin-83** (8.3) (§8.1.3, p.83): `S° S ⊓ (R ⊔ 𝟙) ≤ Q` gives `Λ S est(R) τ ≤ Λ S thin(Q)`. By thin-up: `Λ S est(R) τ ∋ =
@@ -1720,13 +1706,13 @@ theorem recip_comp_lam_le_powerRel {T : C} {x : T ⟶ P X} {z : T ⟶ P Z} (hxS 
     (hzE : 𝟙 T ≤ z ≫ z°) (hzS : z° ≫ z ≤ 𝟙 (P Z)) (R : X ⟶ Y) (S' : Z ⟶ Y) {W : T ⟶ Y}
     (hW : W = x ≫ mem X ≫ R ⊓ z ≫ mem Z ≫ S') (h : (mem X)° ≫ x° ≫ z ≤ R ≫ S'° ≫ (mem Z)°) :
     x° ≫ lam W ≤ powerRel (mem X) (mem Y) R :=
-  le_powerRel_iff.2
-    ⟨calc (x° ≫ lam W) ≫ mem Y = x° ≫ W := by rw [Category.assoc, Λ_eps_eq]
+  le_powerRel
+    (calc (x° ≫ lam W) ≫ mem Y = x° ≫ W := by rw [Category.assoc, Λ_eps_eq]
        _ ≤ x° ≫ x ≫ mem X ≫ R := comp_mono le_rfl (hW.trans_le inf_le_left)
        _ = (x° ≫ x) ≫ mem X ≫ R := (Category.assoc ..).symm
        _ ≤ 𝟙 (P X) ≫ mem X ≫ R := comp_mono hxS le_rfl
-       _ = mem X ≫ R := Category.id_comp _,
-     calc (mem X)° ≫ x° ≫ lam W = ((mem X)° ≫ x°) ≫ lam W := (Category.assoc ..).symm
+       _ = mem X ≫ R := Category.id_comp _)
+     (calc (mem X)° ≫ x° ≫ lam W = ((mem X)° ≫ x°) ≫ lam W := (Category.assoc ..).symm
        _ ≤ R ≫ (mem Y)° := (galois_comp_map (lam_entire W) (lam_simple W)).l_le <|
          calc (mem X)° ≫ x° ≤ (R ≫ S'° ≫ (mem Z)° ≫ z°) ⊓ ((mem X)° ≫ x°) := le_inf
                (((galois_comp_map hzE hzS).le_u ((Category.assoc ..).le.trans h)).trans_eq
@@ -1734,7 +1720,7 @@ theorem recip_comp_lam_le_powerRel {T : C} {x : T ⟶ P X} {z : T ⟶ P Z} (hxS 
                le_rfl
            _ ≤ R ≫ (S'° ≫ (mem Z)° ≫ z° ⊓ R° ≫ (mem X)° ≫ x°) := modular' R _ _
            _ = R ≫ W° := by rw [inf_comm, hW, recip_inf]; simp only [recip_comp, Category.assoc]
-           _ = (R ≫ (mem Y)°) ≫ (lam W)° := by rw [Category.assoc, ← recip_comp, Λ_eps_eq]⟩
+           _ = (R ≫ (mem Y)°) ≫ (lam W)° := by rw [Category.assoc, ← recip_comp, Λ_eps_eq])
 
 section Tabular
 variable [Tabular C]
@@ -1774,12 +1760,11 @@ theorem powerRel_comp (R : X ⟶ Y) (S : Y ⟶ Z) :
     `P(f)° P(f) = P(f° f) ≤ P(𝟙) = 𝟙`, so the map is all of it. -/
 theorem powerRel_eq_existsImage {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) :
     powerRel (mem X) (mem Y) f = existsImage f :=
-  have hle : existsImage f ≤ powerRel (mem X) (mem Y) f := le_powerRel_iff.2
-    ⟨(Λ_eps_eq _).le,
-     calc (mem X)° ≫ existsImage f = 𝟙 X ≫ (mem X)° ≫ existsImage f := (Category.id_comp _).symm
+  have hle : existsImage f ≤ powerRel (mem X) (mem Y) f := le_powerRel (Λ_eps_eq _).le
+     (calc (mem X)° ≫ existsImage f = 𝟙 X ≫ (mem X)° ≫ existsImage f := (Category.id_comp _).symm
        _ ≤ (f ≫ f°) ≫ (mem X)° ≫ existsImage f := comp_mono hE le_rfl
        _ = f ≫ (mem X ≫ f)° ≫ lam (mem X ≫ f) := by rw [recip_comp]; simp only [existsImage, Category.assoc]
-       _ ≤ f ≫ (mem Y)° := comp_mono le_rfl (recip_comp_le_recip (lam_le_recip_rdiv _))⟩
+       _ ≤ f ≫ (mem Y)° := comp_mono le_rfl (recip_comp_le_recip (lam_le_recip_rdiv _)))
   le_antisymm
     (calc powerRel (mem X) (mem Y) f = 𝟙 (P X) ≫ powerRel (mem X) (mem Y) f := (Category.id_comp _).symm
       _ ≤ (existsImage f ≫ (existsImage f)°) ≫ powerRel (mem X) (mem Y) f :=
@@ -1803,15 +1788,15 @@ theorem lam_comp_map {W : C} {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f°
 /-- Two simple arrows with the same members agree: `x ∋ = z ∋ ⟹ x° z ≤ 𝟙`, as `x° z ≤ P(𝟙) = 𝟙` by its two halves. -/
 theorem recip_comp_le_id_of_mem {W : C} {x z : W ⟶ P X} (hx : x° ≫ x ≤ 𝟙 (P X)) (hz : z° ≫ z ≤ 𝟙 (P X))
     (h : x ≫ mem X = z ≫ mem X) : x° ≫ z ≤ 𝟙 (P X) :=
-  ((le_powerRel_iff (m := mem X) (n := mem X) (R := 𝟙 X)).2
-    ⟨calc (x° ≫ z) ≫ mem X = (x° ≫ x) ≫ mem X := by rw [Category.assoc, ← h, Category.assoc]
+  (le_powerRel (m := mem X) (n := mem X) (R := 𝟙 X)
+    (calc (x° ≫ z) ≫ mem X = (x° ≫ x) ≫ mem X := by rw [Category.assoc, ← h, Category.assoc]
        _ ≤ 𝟙 (P X) ≫ mem X := comp_mono hx le_rfl
-       _ = mem X ≫ 𝟙 X := by rw [Category.id_comp, Category.comp_id],
-     calc (mem X)° ≫ x° ≫ z = (x ≫ mem X)° ≫ z := by rw [recip_comp, Category.assoc]
+       _ = mem X ≫ 𝟙 X := by rw [Category.id_comp, Category.comp_id])
+     (calc (mem X)° ≫ x° ≫ z = (x ≫ mem X)° ≫ z := by rw [recip_comp, Category.assoc]
        _ = (z ≫ mem X)° ≫ z := by rw [h]
        _ = (mem X)° ≫ z° ≫ z := by rw [recip_comp, Category.assoc]
        _ ≤ (mem X)° ≫ 𝟙 (P X) := comp_mono le_rfl hz
-       _ = 𝟙 X ≫ (mem X)° := by rw [Category.id_comp, Category.comp_id]⟩).trans_eq powerRel_id
+       _ = 𝟙 X ≫ (mem X)° := by rw [Category.id_comp, Category.comp_id])).trans_eq powerRel_id
 
 /-- `Λ` is fixed by its restriction to a coreflexive `D`: `D R = D R' ⟹ D Λ(R) = D Λ(R')`. Both sides are simple
     with the same members, so `x° z ≤ 𝟙`, and `z` is entire on `D`: `x = D x ≤ z z° x ≤ z`. -/
@@ -1958,12 +1943,12 @@ theorem powerRel_inl_thin {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i
   have hT : dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≤
       powerRel (mem S) (mem X) i° ≫ powerRel (mem X) (mem S) i := by
     rw [powerRel_comp]
-    exact le_powerRel_iff.2 ⟨hTn, calc
+    exact le_powerRel hTn (calc
       (mem S)° ≫ dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°
           = (dom (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ mem S)° := by
             rw [recip_comp _ (mem S), corefl_recip (show dom _ ≤ 𝟙 _ from inf_le_left)]
         _ ≤ (mem S ≫ i° ≫ i)° := recip_mono hTn
-        _ = (i° ≫ i) ≫ (mem S)° := by rw [recip_comp, recip_comp, recip_recip]⟩
+        _ = (i° ≫ i) ≫ (mem S)° := by rw [recip_comp, recip_comp, recip_recip])
   have hXG : (powerRel (mem X) (mem S) i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫
       powerRel (mem S) (mem X) i° ≤ thin (mem X) Q₁ :=
     le_inf ((galois_rdiv (mem X)).le_u <|
@@ -2268,9 +2253,11 @@ theorem sumMap_junc {ε : Type u} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε
 theorem junc_eta (T : Rel (α ⊕ β) γ) : junc (inl ≫ T) (inr ≫ T) = T :=
   DistributiveAllegory.junc_eta (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct T
 
-/-- `[R, S] = [R', S'] ↔ R = R' ∧ S = S'`. -/
+/-- `[R, S] = [R', S'] ↔ R = R' ∧ S = S'` (B&dM 5.9): `⟹` is `junc_inj_left`, `_right`; an Iff as `juncEq` is. -/
 theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' ↔ R = R' ∧ S = S' :=
-  DistributiveAllegory.junc_inj (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct
+  ⟨fun e => ⟨DistributiveAllegory.junc_inj_left (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ)
+      isCoproduct e, DistributiveAllegory.junc_inj_right (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β))
+      (Z := .of γ) isCoproduct e⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
 
 @[rel_recip low] theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) :=
   DistributiveAllegory.junc_recip (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R S
