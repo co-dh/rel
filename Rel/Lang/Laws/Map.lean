@@ -103,7 +103,8 @@ theorem alpha_mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     _ = ((foldF A).relator.map (mapDen T) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)) ≫
           graph (listSnoc B).alpha := by
         congr 1
-        show _ = Sum.LiftRel (𝟙 Unit) (rprodMap (mapDen T) (𝟙 A.El)) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)
+        show _ = Sum.LiftRel (𝟙 Unit) (rprodMap (mapDen T) (𝟙 A.El)) ≫
+          Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)
         rw [Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp]
         simp only [Relation.comp_eq, Relation.eq_comp, mapDen_eq_listRelator]
         rfl

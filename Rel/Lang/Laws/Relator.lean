@@ -107,20 +107,22 @@ unif_hint (α : Type) where
 
 /-! ### `α = [nil, snoc]` is natural -/
 
-/-- `X ↦ 1 + (L X × X)`, the source of `α = [nil, snoc]` read as a functor of the element type: `+` of the constant
-    relator `1` and `×` of `L` and the identity, so its four laws are theirs. -/
+/-- Companion (2.7b) p.13, `F(A, TA)` of the snoc list: `X ↦ 1 + (L X × X)`, the source of `α = [nil, snoc]`
+    read as a functor of the element type: `+` of the constant relator `1` and `×` of `L` and the identity, so its
+    four laws are theirs. -/
 def snocRelator : Core.Relator :=
   Core.BiRelator.sum.comp (Core.Relator.const Unit) (Core.BiRelator.prod.comp listRelator Core.Relator.idR)
 
-/-- `nil L(S) = nil`: `L(S)` relates `[]` to `[]` only, the `nil` clause of `List.Forall₂`. -/
+/-- Companion (2.7b) p.13, `nil` leg: `nil L(S) = nil`: `L(S)` relates `[]` to `[]` only, the `nil` clause of
+    `List.Forall₂`. -/
 @[rel_den] theorem nilNat_den {α β : Type} (S : _root_.Rel α β) :
     Core.Rel.graph (fun _ : Unit => ([] : List α)) ≫ listRelator.map S = Core.Rel.graph fun _ => [] :=
   Core.Rel.ext fun _ ys => by
     simp only [Relation.Comp, Core.Rel.graph, exists_eq_left]
     exact List.forall₂_nil_left_iff
 
-/-- `snoc L(S) = (L(S) × S) snoc`: `L(S)` splits a list at its last element, the one pointwise step of `α`'s
-    naturality, since `List.Forall₂` is defined by `cons`. -/
+/-- Companion (2.7b) p.13, `snoc` leg: `snoc L(S) = (L(S) × S) snoc`: `L(S)` splits a list at its last
+    element, the one pointwise step of `α`'s naturality, since `List.Forall₂` is defined by `cons`. -/
 @[rel_den] theorem snocNat_den {α β : Type} (S : _root_.Rel α β) :
     Core.Rel.graph (fun p : List α × α => p.1 ++ [p.2]) ≫ listRelator.map S =
       Core.Rel.rprodMap (listRelator.map S) S ≫ Core.Rel.graph fun p : List β × β => p.1 ++ [p.2] := by
