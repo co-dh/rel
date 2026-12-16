@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.Laws.PermConv
 
 /-! The meanings of the rows a Lean-prelude definition runs as (`Prim.isDef`), stated as that definition, in the
     simp set `rel_den`: a program's `den` then meets the definition where its run term holds the row. Not in the
@@ -8,6 +9,20 @@ namespace Rel.Prelude
 open Rel Rel.Prog
 
 variable {A : Obj}
+
+/-- `perm = bagify bagify°`: the arrays `perm` relates are those with one bag (`permDen_iff`, `bagify_perm`); the
+    bridge by which a `perm` step of B&dM §6.6 is a law of the surjective map `bagify`. -/
+@[rel law] theorem permBag : (perm : A.L ⟶ A.L) = bagify ≫ bagify° := by
+  unfold perm snoc cat
+  rw [Prog.snocRow, Prog.catRow]
+  unfold nil
+  rw [Prog.nilGraph]
+  simp only [rel_den, rel_hom]
+  refine Eq.trans ?_ ((Core.Rel.ext fun xs ys => Lang.permDen_iff xs ys).trans Lang.bagify_perm.symm)
+  refine Core.Rel.ext fun xs ys => ?_
+  unfold Lang.permDen
+  rw [Lang.foldDen_iff, Lang.foldDen_iff]
+  simp [Lang.nilDen, Core.Rel.graph, Function.flip_def]
 
 /-- The row `sum` at `long` is the fold `sum`: a call to `sum` runs as the row, so its `den` meets `sumAt`. -/
 @[rel_den] theorem sumAt_long : Lang.sumAt Obj.long = sum := by
