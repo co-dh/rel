@@ -60,15 +60,43 @@ theorem baseJoinEntire {A : Obj} : dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L
     through `leCompDom`), `join` is entire on `base`, `[] ⧺ [a] ⧺ [] = [a]` (`baseJoin`), and `𝟙 ⊑ perm`. -/
 theorem splitBase {A : Obj} (R : A ⟶ A) : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R :=
   calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) :=
-        le_inf (leCompDom _ baseSimple (baseCorFst R°)) (leCompDom _ baseSimple (baseCorSnd R))
+        le_inf (Core.Rel.le_comp_dom _ baseSimple (baseCorFst R°)) (Core.Rel.le_comp_dom _ baseSimple (baseCorSnd R))
     _ = (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ check' R := by
         rel_step [check'] (simpleCompInf (baseSimple (A := A)) (dom (π₁ ≫ pair π₂ π₁ ≫ cor (R° / ∋)))
           (dom (pair (π₁ ≫ π₂) π₂ ≫ cor (R / ∋))))
-    _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom join) ≫ check' R := by rel_step [] (leCompDom join (baseSimple (A := A)) (baseJoinEntire (A := A)))
+    _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom join) ≫ check' R := by rel_step [] (Core.Rel.le_comp_dom join (baseSimple (A := A)) (baseJoinEntire (A := A)))
     _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join ≫ join°) ≫ check' R := by
         rel_step [dom] (inf_le_right (a := 𝟙) (b := join (A := A) ≫ (join (A := A))°))
     _ = (Λ 𝟙 ≫ elems) ≫ join° ≫ check' R := by rel_step [] (baseJoin (A := A))
     _ ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R := by rel_step [] (idLePerm (A := A))
+
+/-- B&dM p.155, the fold's prefixed-point condition behind `split_cata` (companion (6.6.3g), p.45, step 2's reason):
+    `bs ⊑ τ perm join° check'(R)` and `(perm join° check'(R) × 𝟙) st ⊑ snoc perm join° check'(R)` make
+    `embed° perm join° check'(R)` a prefixed point of `⦇[bs, st]⦈`, `embed° = toList`. -/
+theorem splitFold {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : ((A.L × A) × A.L) × A ⟶ ((A.L × A) × A.L)}
+    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st ≤ snoc ≫ perm ≫ join° ≫ check' R) :
+    [inl, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr] ≫ [bs, st] ≤ αSnoc ≫ toList ≫ perm ≫ join° ≫ check' R :=
+  calc [inl, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr] ≫ [bs, st]
+      = [inl ≫ [bs, st], (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.junc_comp inl (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) [bs, st])
+    _ = [bs, (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.inl_junc bs st)
+    _ = [bs, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by rel_step [] (Core.Rel.inr_junc bs st)
+    _ = [bs, (toList × 𝟙) ≫ ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by
+        rel_step [prod] (prodComp (E := A) (P := A) (Q := A) toList (perm ≫ join° ≫ check' R) 𝟙 𝟙)
+    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (toList × 𝟙) ≫ ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by rel_step [] hb
+    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (toList × 𝟙) ≫ snoc ≫ perm ≫ join° ≫ check' R] := by rel_step [] hs
+    _ = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ snoc] ≫ perm ≫ join° ≫ check' R := by rel_step [] (Core.Rel.junc_comp (Λ 𝟙 ≫ elems) ((toList × 𝟙) ≫ snoc) (perm ≫ join° ≫ check' R))
+    _ = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ Row.snoc] ≫ perm ≫ join° ≫ check' R := by rel_step [snoc, cat] (snocRow (A := A))
+    _ = αSnoc ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (alSnocBridge (A := A))
+
+/-- B&dM p.155 **`split_cata`** (companion (6.6.3g), p.45), on `L⁺` folded from its end (`foldNe`, the snoc mirror of
+    the book's cons form): `embed ⦇[bs, st]⦈ ⊑ perm join° check'(R)` under the two fusion conditions, `embed = toNonEmpty`:
+    the fold is below `embed° perm join° check'(R)` as its least prefixed point (`splitFold`), and `embed embed° ⊑ 𝟙`. -/
+theorem splitCata {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : ((A.L × A) × A.L) × A ⟶ ((A.L × A) × A.L)}
+    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st ≤ snoc ≫ perm ≫ join° ≫ check' R) :
+    toNonEmpty ≫ foldNe [bs, st] ≤ perm ≫ join° ≫ check' R :=
+  calc toNonEmpty ≫ foldNe [bs, st] ≤ toNonEmpty ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (foldNeLe (splitFold R hb hs))
+    _ = dom («at» 0) ≫ perm ≫ join° ≫ check' R := by rel_step [] (toNonEmptyToList (A := A))
+    _ ≤ perm ≫ join° ≫ check' R := by rel_step [] (domLeId (B := A) («at» 0))
 
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split (leq (𝟙 : N ⟶ N)) ≫ inr

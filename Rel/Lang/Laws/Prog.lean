@@ -688,6 +688,28 @@ variable {C D : Obj}
     simp [Row.α, toList, junc, prod, cons, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
       Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl, eq_comm]
 
+/-- `α = [τ, snoc]`, the snoc algebra `listSnocNe` of `L⁺` (B&dM 6.1 at `F(X) = 𝟙 + X × 𝟙`). -/
+@[rel law] def αSnoc : A + (A.L⁺ × A) ⟶ A.L⁺ := Core.Rel.graph (Rel.Lang.listSnocNe A).alpha
+
+/-- `⦇h⦈` on `L⁺` folded from its end: the fold of `listSnocNe`, `[a] ↦ inl a`, `xs ++ [a] ↦ inr (⦇h⦈ xs, a)`. -/
+@[rel law] def foldNe (h : A + (B × A) ⟶ B) : A.L⁺ ⟶ B := (Rel.Lang.listSnocNe A).fold h
+
+/-- `⦇h⦈` is the least prefixed point (`InitialAlgebra.fold_le` at `listSnocNe`): `[inl, (X × 𝟙) inr] h ⊑ α X ⟹
+    ⦇h⦈ ⊑ X`, `F(X)` being the sum map `𝟙 + (X × 𝟙)`, `[R inl, S inr]` as `Sum.LiftRel`. -/
+@[rel law] theorem foldNeLe {h : A + (B × A) ⟶ B} {X : A.L⁺ ⟶ B} (hX : [inl, (X × 𝟙) ≫ inr] ≫ h ≤ αSnoc ≫ X) :
+    foldNe h ≤ X :=
+  (Rel.Lang.listSnocNe A).fold_le h X <|
+    ((congrArg (· ≫ h) (Core.Rel.junc_inl_inr_eq_liftRel (@Eq A.El) (Core.Rel.rprodMap X (@Eq A.El))).symm).trans
+      (congrArg (fun T => Core.Rel.junc T _ ≫ h) Relation.eq_comp)).le.trans hX
+
+/-- `α toList = [τ, (toList × 𝟙) snoc]` for `αSnoc`: a singleton or a `snoc`. -/
+@[rel law] theorem alSnocBridge : (αSnoc ≫ toList : A + (A.L⁺ × A) ⟶ A.L) = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ Row.snoc] := by
+  rw [tauRow]
+  refine Core.Rel.ext fun x ys => ?_
+  rcases x with a | ⟨⟨t, ht⟩, a⟩ <;>
+    simp [αSnoc, toList, junc, prod, Row.snoc, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph,
+      Core.Rel.rprodMap, Rel.Lang.listSnocNe, Core.InitialAlgebra.ofWf, eq_comm]
+
 /-- `⦇h⦈` is by definition `fold1` of the two halves of `h`; not point-free, the proofs below start from it. -/
 theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
     toList ≫ Rel.Lang.fold1Den ((inl : A ⟶ Obj.F A B) ≫ h) ((inr : A × B ⟶ Obj.F A B) ≫ h) := rfl
@@ -1752,15 +1774,10 @@ attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Co
   le_antisymm (fun a d ⟨b, _, c, _, hs⟩ => ⟨c, trivial, hs⟩) fun a d ⟨c, _, hs⟩ => by
     obtain ⟨b, hb, -⟩ := idLeOfEntire h a a rfl; exact ⟨b, hb, c, trivial, hs⟩
 
-/-- A simple `R` whose composite `R S` is entire lands in `dom S`: `R ⊑ R dom(S)`; the domain moves past `R` as
-    `dom (R° R S)` (Freyd §2.13), and `R° R ⊑ 𝟙`. -/
-@[rel law] theorem leCompDom {R : A ⟶ B} (S : B ⟶ C) (hs : R° ≫ R ≤ 𝟙) (h : dom (R ≫ S) = 𝟙) : R ≤ R ≫ dom S :=
-  calc R = dom (R ≫ S) ≫ R := by rel_step [] h
-    _ ≤ R ≫ dom (R° ≫ R ≫ S) := Core.Rel.dom_comp_le_comp_dom (R ≫ S) R
-    _ ≤ R ≫ dom (𝟙 ≫ S) := by rel_step [] hs
-    _ = R ≫ dom S := by rel_step [] rfl
-
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
+
+-- the class laws Quicksort's calcs read at the root `Rel`
+attribute [rel law] Core.Rel.le_comp_dom
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
 attribute [rel law] Core.Rel.inr_junc Core.Rel.junc_comp Core.Rel.junc_recip Core.Rel.junc_mono Core.Rel.rpair_mono
