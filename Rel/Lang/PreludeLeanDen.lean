@@ -128,6 +128,34 @@ variable {A : Obj}
   rw [(catRP_iff p.1 p.2 zs).1 hc, (lamBotElems_iff x p.2).1 hp.2, List.append_nil]
   exact hp.1
 
+/-- `(a :: s) ⧺ t = a :: (s ⧺ t)`: `cat` is the right fold of `cons` (`catRP_iff`). -/
+@[rel law] theorem consCat {X : Obj} (R : X ⟶ A) (S T : X ⟶ A.L) : ⟨⟨R, S⟩ ≫ cons, T⟩ ≫ cat = ⟨R, ⟨S, T⟩ ≫ cat⟩ ≫ cons := by
+  refine Core.Rel.ext fun x zs => ?_
+  simp only [cat, pair, cons, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph]
+  constructor
+  · rintro ⟨⟨l, t⟩, ⟨⟨⟨a, s⟩, ⟨ha, hs⟩, hl⟩, ht⟩, hc⟩
+    replace hc := (catRP_iff _ _ _).1 hc
+    refine ⟨(a, s ++ t), ⟨ha, (s, t), ⟨hs, ht⟩, (catRP_iff _ _ _).2 rfl⟩, ?_⟩
+    simp_all
+  · rintro ⟨⟨a, l⟩, ⟨ha, ⟨s, t⟩, ⟨hs, ht⟩, hl⟩, hz⟩
+    replace hl := (catRP_iff _ _ _).1 hl
+    refine ⟨(a :: s, t), ⟨⟨(a, s), ⟨ha, hs⟩, rfl⟩, ht⟩, (catRP_iff _ _ _).2 ?_⟩
+    simp_all
+
+/-- `r ⧺ (a :: t)` is a permutation of `a :: (r ⧺ t)` (`List.perm_middle`): B&dM p.155, split-step's second case puts
+    `a` in front of `y`. -/
+@[rel law] theorem catConsPerm {X : Obj} (R : X ⟶ A.L) (S : X ⟶ A) (T : X ⟶ A.L) :
+    ⟨R, ⟨S, T⟩ ≫ cons⟩ ≫ cat ≤ ⟨S, ⟨R, T⟩ ≫ cat⟩ ≫ cons ≫ perm := by
+  rw [permBag, show (bagify : A.L ⟶ A.Bag) ≫ bagify° = List.Perm from Rel.Lang.bagify_perm]
+  intro x zs h
+  simp only [cat, pair, cons, Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph] at h ⊢
+  obtain ⟨⟨r, l⟩, ⟨hr, ⟨a, t⟩, ⟨ha, ht⟩, hl⟩, hc⟩ := h
+  replace hc := (catRP_iff _ _ _).1 hc
+  refine ⟨(a, r ++ t), ⟨ha, (r, t), ⟨hr, ht⟩, (catRP_iff _ _ _).2 rfl⟩, a :: (r ++ t), rfl, ?_⟩
+  simp only at hl hc
+  rw [hc, hl]
+  exact List.perm_middle.symm
+
 /-- `perm ∋ = ∋`: a permutation has the members of the array (B&dM p.155 `b inlist x ⟺ b inlist perm(x)`, companion
     (6.6.3e) p.43). `⊒` is `𝟙 ⊑ perm`; `⊑` by fold induction: `perm ⊑ ∋ / ∋` (`galois_rdiv`) as `∋ / ∋` is a prefixed
     point of `perm`'s body (`foldLe`): `nil ∋ = ⊥`, and `add` keeps the members (`catMem`, `snocMem`, `cat` simple). -/
@@ -206,10 +234,17 @@ variable {A : Obj}
     _ = bagify ≫ bagify° := Relation.flip_comp
     _ = perm := permBag.symm
 
-/-- `cor C (𝟙 × T) ⊑ (𝟙 × T) cor C` when `C T ⊑ C`: moving `T` over the second component keeps the pairs of `C`
+/-- `perm perm = perm`: a permutation of a permutation is one; `perm = bagify bagify°` and `bagify° bagify = 𝟙`
+    (B&dM p.155, split-step's second case). -/
+@[rel law] theorem permTrans : (perm : A.L ⟶ A.L) ≫ perm = perm :=
+  calc (perm : A.L ⟶ A.L) ≫ perm = bagify ≫ (bagify° ≫ bagify) ≫ bagify° := by rel_step [] (permBag (A := A))
+    _ = bagify ≫ bagify° := by rel_step [] (bagifyRecipComp (A := A))
+    _ = perm := by rel_step [] (permBag (A := A))
+
+/-- `cor C (𝟙 × T) ⊑ (𝟙 × T) cor C'` when `C T ⊑ C'`: moving `T` over the second component keeps the pairs of `C`
     (companion (6.6.3e) p.43, B&dM p.155 `check'_perm`, one `cor` at a time); the domain law, `(𝟙 × T)°` into the meet,
     then the modular law at `π₂`, `T°`, `π₁ C`. -/
-@[rel law] theorem corProdComm {B : Obj} {C : A ⟶ B} {T : B ⟶ B} (h : C ≫ T ≤ C) : cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ cor C :=
+@[rel law] theorem corProdComm {B B' : Obj} {C : A ⟶ B} {C' : A ⟶ B'} {T : B ⟶ B'} (h : C ≫ T ≤ C') : cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ cor C' :=
   calc cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ dom ((𝟙 × T)° ≫ (π₁ ≫ C ⊓ π₂)) := Core.Rel.dom_comp_le_comp_dom _ _
     _ = (𝟙 × T) ≫ dom ((𝟙 × T°) ≫ (π₁ ≫ C ⊓ π₂)) := by rel_step [] (prodRecip (𝟙 : A ⟶ A) T)
     _ ≤ (𝟙 × T) ≫ dom ((𝟙 × T°) ≫ π₁ ≫ C ⊓ (𝟙 × T°) ≫ π₂) := by rel_step [] (Core.Rel.comp_inf_le (𝟙 × T°) (π₁ ≫ C) π₂)
@@ -217,9 +252,162 @@ variable {A : Obj}
     _ ≤ (𝟙 × T) ≫ dom (π₁ ≫ C ⊓ π₂ ≫ T°) := by rel_step [] (prodCompSnd (𝟙 : A ⟶ A) T°)
     _ ≤ (𝟙 × T) ≫ dom ((π₂ ⊓ (π₁ ≫ C) ≫ T) ≫ T°) := by
         rel_step [] ((inf_comm (π₁ ≫ C) (π₂ ≫ T°)).le.trans (Core.Rel.modular π₂ T° (π₁ ≫ C)))
-    _ ≤ (𝟙 × T) ≫ dom ((π₁ ≫ C ⊓ π₂) ≫ T°) := by
-        rel_step [] ((inf_le_inf_left π₂ (Core.Rel.comp_mono (le_refl π₁) h)).trans (inf_comm π₂ (π₁ ≫ C)).le)
-    _ ≤ (𝟙 × T) ≫ cor C := Core.Rel.comp_mono le_rfl (Core.Rel.dom_comp_le _ _)
+    _ ≤ (𝟙 × T) ≫ dom ((π₁ ≫ C' ⊓ π₂) ≫ T°) := by
+        rel_step [] ((inf_le_inf_left π₂ (Core.Rel.comp_mono (le_refl π₁) h)).trans (inf_comm π₂ (π₁ ≫ C')).le)
+    _ ≤ (𝟙 × T) ≫ cor C' := Core.Rel.comp_mono le_rfl (Core.Rel.dom_comp_le _ _)
+
+/-- `⟨Q, Q / ∋⟩ cons ⊑ Q / ∋`: if `b Q a` and `b` is `Q`-related to every member of `x`, it is to every member of `a :: x`
+    (B&dM p.155, split-step's `check'`); `cons ∋ = π₁ ∪ π₂ ∋` (`consMem`), then the division's counit (`galois_rdiv`). -/
+@[rel law] theorem consRdiv {B : Obj} (Q : B ⟶ A) : ⟨Q, Q / «∋»⟩ ≫ (cons : A × A.L ⟶ A.L) ≤ Q / «∋» :=
+  (Core.Rel.galois_rdiv «∋»).le_u
+    (calc (⟨Q, Q / «∋»⟩ ≫ (cons : A × A.L ⟶ A.L)) ≫ «∋» = ⟨Q, Q / «∋»⟩ ≫ (π₁ ⊔ π₂ ≫ «∋») := by rel_step [] (consMem (A := A))
+      _ = ⟨Q, Q / «∋»⟩ ≫ π₁ ⊔ ⟨Q, Q / «∋»⟩ ≫ π₂ ≫ «∋» := by
+          rel_step [] (Core.Rel.comp_union (⟨Q, Q / «∋»⟩ : B ⟶ A × A.L) π₁ (π₂ ≫ «∋»))
+      _ ≤ Q ⊔ ⟨Q, Q / «∋»⟩ ≫ π₂ ≫ «∋» := by rel_step [] (pairFstLe Q (Q / «∋»))
+      _ ≤ Q ⊔ (Q / «∋») ≫ «∋» := by rel_step [] (pairSndLe Q (Q / «∋»))
+      _ ≤ Q ⊔ Q := by rel_step [] ((Core.Rel.galois_rdiv («∋» : A.L ⟶ A)).l_u_le Q)
+      _ = Q := sup_idem Q)
+
+/-- `(snoc × 𝟙) cat`, `(x, b, y) ↦ x ⧺ [b] ⧺ y` (B&dM p.154 `join`), is entire: `cat`, `τ` and `snoc` are. -/
+@[rel law] theorem snocCatEntire : dom ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L) = 𝟙 :=
+  calc dom ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L) = dom (snoc × 𝟙 : (A.L × A) × A.L ⟶ A.L × A.L) :=
+        Core.Allegory.dom_comp_entire (C := Core.RelObj) _ catEntire
+    _ = 𝟙 := prodEntire ((Core.Allegory.dom_comp_entire (C := Core.RelObj) (𝟙 × (Λ 𝟙 ≫ elems) : A.L × A ⟶ A.L × A.L)
+        catEntire).trans (prodEntire domId tauEntire)) domId
+
+/-- `(snoc × 𝟙) cat` is simple: `cat`, `τ` and `snoc` are. -/
+@[rel law] theorem snocCatSimple : ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° ≫ ((snoc × 𝟙) ≫ cat) ≤ 𝟙 :=
+  have hτ : (Λ (𝟙 : A ⟶ A) ≫ elems)° ≫ (Λ (𝟙 : A ⟶ A) ≫ elems) ≤ 𝟙 :=
+    calc (Λ (𝟙 : A ⟶ A) ≫ elems)° ≫ (Λ (𝟙 : A ⟶ A) ≫ elems) = elems° ≫ ((Λ (𝟙 : A ⟶ A))° ≫ Λ 𝟙) ≫ elems := by rel_step [] rfl
+      _ ≤ elems° ≫ 𝟙 ≫ elems := by rel_step [] (lamSimple (𝟙 : A ⟶ A))
+      _ ≤ 𝟙 := by rel_step [] (elemsSimple (A := A))
+  have hL : (𝟙 : A.L ⟶ A.L)° ≫ 𝟙 ≤ 𝟙 := by rel_step [] (le_refl (𝟙 : A.L ⟶ A.L))
+  have hs : (snoc : A.L × A ⟶ A.L)° ≫ snoc ≤ 𝟙 :=
+    calc (snoc : A.L × A ⟶ A.L)° ≫ snoc = cat° ≫ ((𝟙 × (Λ (𝟙 : A ⟶ A) ≫ elems))° ≫ (𝟙 × (Λ (𝟙 : A ⟶ A) ≫ elems))) ≫ cat := by rel_step [snoc] rfl
+      _ ≤ cat° ≫ 𝟙 ≫ cat := by rel_step [] (prodSimple hL hτ)
+      _ ≤ 𝟙 := by rel_step [cat] (catSimple (C := A))
+  calc ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° ≫ ((snoc × 𝟙) ≫ cat) = cat° ≫ ((snoc × 𝟙)° ≫ (snoc × 𝟙)) ≫ cat := by rel_step [] rfl
+    _ ≤ cat° ≫ 𝟙 ≫ cat := by rel_step [] (prodSimple hs hL)
+    _ ≤ 𝟙 := by rel_step [cat] (catSimple (C := A))
+
+/-- `(a :: x) ⧺ [b] ⧺ y = a :: (x ⧺ [b] ⧺ y)`: B&dM p.155, split-step's first case; `consCat` twice. -/
+@[rel law] theorem consSnocCat {X : Obj} (R : X ⟶ A) (S : X ⟶ A.L) (B : X ⟶ A) (Y : X ⟶ A.L) :
+    ⟨⟨⟨R, S⟩ ≫ cons, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat = ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons :=
+  calc ⟨⟨⟨R, S⟩ ≫ cons, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat = ⟨⟨⟨R, S⟩ ≫ cons, B⟩ ≫ snoc, Y ≫ 𝟙⟩ ≫ cat := by
+        rel_step [] (pairProd ⟨⟨R, S⟩ ≫ cons, B⟩ Y snoc (𝟙 : A.L ⟶ A.L))
+    _ = ⟨⟨⟨R, S⟩ ≫ cons ≫ 𝟙, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat, Y ≫ 𝟙⟩ ≫ cat := by rel_step [snoc] (pairProd (⟨R, S⟩ ≫ cons) B (𝟙 : A.L ⟶ A.L) (Λ (𝟙 : A ⟶ A) ≫ elems))
+    _ = ⟨⟨R, ⟨S, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat⟩ ≫ cons, Y⟩ ≫ cat := by rel_step [] (consCat R S (B ≫ Λ (𝟙 : A ⟶ A) ≫ elems))
+    _ = ⟨R, ⟨⟨S, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat, Y⟩ ≫ cat⟩ ≫ cons := by rel_step [] (consCat R (⟨S, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat) Y)
+    _ = ⟨R, ⟨⟨S ≫ 𝟙, B ≫ Λ (𝟙 : A ⟶ A) ≫ elems⟩ ≫ cat, Y ≫ 𝟙⟩ ≫ cat⟩ ≫ cons := by rel_step [] rfl
+    _ = ⟨R, ⟨⟨S, B⟩ ≫ snoc, Y ≫ 𝟙⟩ ≫ cat⟩ ≫ cons := by rel_step [snoc] (pairProd S B (𝟙 : A.L ⟶ A.L) (Λ (𝟙 : A ⟶ A) ≫ elems))
+    _ = ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons := by rel_step [] (pairProd ⟨S, B⟩ Y snoc (𝟙 : A.L ⟶ A.L))
+
+/-- `x ⧺ [b] ⧺ (a :: y)` is a permutation of `a :: (x ⧺ [b] ⧺ y)`: B&dM p.155, split-step's second case; `catConsPerm`. -/
+@[rel law] theorem snocCatCons {X : Obj} (R : X ⟶ A) (S : X ⟶ A.L) (B : X ⟶ A) (Y : X ⟶ A.L) :
+    ⟨⟨S, B⟩, ⟨R, Y⟩ ≫ cons⟩ ≫ (snoc × 𝟙) ≫ cat ≤ ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons ≫ perm :=
+  calc ⟨⟨S, B⟩, ⟨R, Y⟩ ≫ cons⟩ ≫ (snoc × 𝟙) ≫ cat = ⟨⟨S, B⟩ ≫ snoc, ⟨R, Y⟩ ≫ cons ≫ 𝟙⟩ ≫ cat := by
+        rel_step [] (pairProd ⟨S, B⟩ (⟨R, Y⟩ ≫ cons) snoc (𝟙 : A.L ⟶ A.L))
+    _ ≤ ⟨R, ⟨⟨S, B⟩ ≫ snoc, Y⟩ ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] (catConsPerm (⟨S, B⟩ ≫ snoc) R Y)
+    _ = ⟨R, ⟨⟨S, B⟩ ≫ snoc, Y ≫ 𝟙⟩ ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] rfl
+    _ = ⟨R, ⟨⟨S, B⟩, Y⟩ ≫ (snoc × 𝟙) ≫ cat⟩ ≫ cons ≫ perm := by rel_step [] (pairProd ⟨S, B⟩ Y snoc (𝟙 : A.L ⟶ A.L))
+
+/-- B&dM p.155 `split_step`, the first case (companion (6.6.3i) p.45): if `b Q₁ a` and `check'` holds on `(x, b, y)`, it holds on
+    `(a :: x, b, y)`; `cons ∋ = π₁ ∪ π₂ ∋` (`consMem`). With `Q₁ = R°`, `Q₂ = R` the conjuncts are `check'(R)`'s. -/
+@[rel law] theorem consCheckFst (Q₁ Q₂ : A ⟶ A) :
+    ((𝟙 : A ⟶ A) × (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»)))) ≫ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor Q₁) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»))) := by
+  have hm : ∀ (a : A.El) (x : A.L.El) c, («∋» : A.L ⟶ A) (a :: x) c ↔ c = a ∨ («∋» : A.L ⟶ A) x c := fun a x c => by
+    have := congrArg (fun r => r (a, x) c) (consMem (A := A))
+    refine Iff.symm ?_
+    simpa [cons, π₁, π₂, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.union_apply] using this.symm
+  rintro ⟨a, ⟨x, b⟩, y⟩ q ⟨p', ⟨⟨a', t'⟩, ⟨h1, h2⟩, hp'⟩, p'', hg, hv⟩
+  simp only [cor, pair, cons, π₁, π₂, Rel.Prog.dom, Core.Rel.rpair, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.inter_apply,
+    Core.Rel.recip_apply, Core.Rel.rdiv_apply] at *
+  simp at *
+  obtain ⟨rfl, hQ, -, -⟩ := hg
+  rcases p' with ⟨a, t⟩
+  obtain rfl := h1
+  dsimp only at *
+  obtain ⟨⟨hq1, hq2⟩, hq3⟩ := hv
+  refine ⟨⟨⟨hq1, hq2⟩, hq3⟩, fun c hc => ?_, fun c hc => ?_⟩
+  · rw [hq1, hm] at hc
+    rw [hq2]
+    rcases hc with rfl | hc
+    · exact hQ
+    · exact h2.1 c hc
+  · rw [hq3] at hc
+    rw [hq2]
+    exact hp'.2.1 c hc
+
+/-- B&dM p.155 `split_step`, the second case (companion (6.6.3i) p.45): if `b Q₂ a` and `check'` holds on `(x, b, y)`, it holds
+    on `(x, b, a :: y)`; `cons ∋ = π₁ ∪ π₂ ∋` (`consMem`). -/
+@[rel law] theorem consCheckSnd (Q₁ Q₂ : A ⟶ A) :
+    ((𝟙 : A ⟶ A) × (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»)))) ≫ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor Q₂) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (Q₁ / «∋»)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (Q₂ / «∋»))) := by
+  have hm : ∀ (a : A.El) (x : A.L.El) c, («∋» : A.L ⟶ A) (a :: x) c ↔ c = a ∨ («∋» : A.L ⟶ A) x c := fun a x c => by
+    have := congrArg (fun r => r (a, x) c) (consMem (A := A))
+    refine Iff.symm ?_
+    simpa [cons, π₁, π₂, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.union_apply] using this.symm
+  rintro ⟨a, ⟨x, b⟩, y⟩ q ⟨p', ⟨⟨a', t'⟩, ⟨h1, h2⟩, hp'⟩, p'', hg, hv⟩
+  simp only [cor, pair, cons, π₁, π₂, Rel.Prog.dom, Core.Rel.rpair, Core.Rel.graph, Core.Rel.comp_apply, Core.Rel.inter_apply,
+    Core.Rel.recip_apply, Core.Rel.rdiv_apply] at *
+  simp at *
+  obtain ⟨rfl, hQ, -, -⟩ := hg
+  rcases p' with ⟨a, t⟩
+  obtain rfl := h1
+  dsimp only at *
+  obtain ⟨⟨hx, hb⟩, hq2⟩ := hv
+  refine ⟨⟨⟨hx, hb⟩, hq2⟩, fun c hc => ?_, fun c hc => ?_⟩
+  · rw [hx] at hc
+    rw [hb]
+    exact h2.1 c hc
+  · rw [hq2, hm] at hc
+    rw [hb]
+    rcases hc with rfl | hc
+    · exact hQ
+    · exact hp'.2.1 c hc
+
+/-- `⟨⟨π₂ π₁ π₁, π₂ π₁ π₂⟩, π₂ π₂⟩ = π₂`: rebuilding the second component from its parts (`pairFstSnd` twice, `π₂`, `π₁`
+    simple). -/
+@[rel law] theorem sndPairEta {B C D : Obj} : (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × ((B × C) × D) ⟶ (B × C) × D) = π₂ :=
+  calc (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × ((B × C) × D) ⟶ (B × C) × D) = ⟨π₂ ≫ ⟨π₁ ≫ π₁, π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ := by
+        rel_step [] (Core.Rel.simple_comp_rpair (outrSimple (A := A) (B := (B × C) × D)) (π₁ ≫ π₁ : (B × C) × D ⟶ B) (π₁ ≫ π₂ : (B × C) × D ⟶ C))
+    _ = π₂ ≫ ⟨⟨π₁ ≫ π₁, π₁ ≫ π₂⟩, π₂⟩ := by
+        rel_step [] (Core.Rel.simple_comp_rpair (outrSimple (A := A) (B := (B × C) × D)) (⟨π₁ ≫ π₁, π₁ ≫ π₂⟩ : (B × C) × D ⟶ B × C) (π₂ : (B × C) × D ⟶ D))
+    _ = π₂ ≫ ⟨π₁ ≫ ⟨π₁, π₂⟩, π₂⟩ := by
+        rel_step [] (Core.Rel.simple_comp_rpair (outlSimple (A := B × C) (B := D)) (π₁ : B × C ⟶ B) (π₂ : B × C ⟶ C))
+    _ = π₂ ≫ ⟨π₁, π₂⟩ := by rel_step [] (pairFstSnd (A := B) (B := C))
+    _ = π₂ := by rel_step [] (pairFstSnd (A := B × C) (B := D))
+
+/-- `(𝟙 × join°) v₁ ⊑ cons join°` with `join = (snoc × 𝟙) cat` and `v₁ (a, x, b, y) = (a :: x, b, y)`: B&dM p.155, split-step's first
+    case; `join` is entire and simple, and `(a :: x) ⧺ [b] ⧺ y = a :: (x ⧺ [b] ⧺ y)` (`consSnocCat`). -/
+@[rel law] theorem consJoinRecip : ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° :=
+  calc ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L) ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (idLeOfEntire (snocCatEntire (A := A)))
+    _ = ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ⟨π₁, ⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)⟩ ≫ cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (consSnocCat (π₁ : A × (A.L × A) × A.L ⟶ A) (π₂ ≫ π₁ ≫ π₁) (π₂ ≫ π₁ ≫ π₂) (π₂ ≫ π₂))
+    _ = ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ⟨π₁, π₂ ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)⟩ ≫ cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (sndPairEta (A := A) (B := A.L) (C := A) (D := A.L))
+    _ = ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ⟨π₁, π₂⟩ ≫ ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)) ≫ cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (pairProd (π₁ : A × (A.L × A) × A.L ⟶ A) π₂ (𝟙 : A ⟶ A) ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L))
+    _ = ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)) ≫ cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (pairFstSnd (A := A) (B := (A.L × A) × A.L))
+    _ = ((𝟙 : A ⟶ A) × (((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L))) ≫ cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (prodComp (𝟙 : A ⟶ A) (𝟙 : A ⟶ A) (((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L))
+    _ ≤ ((𝟙 : A ⟶ A) × (𝟙 : A.L ⟶ A.L)) ≫ cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (snocCatSimple (A := A))
+    _ = cons ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (prodId (A := A) (B := A.L))
+
+/-- `(𝟙 × join°) v₂ ⊑ cons perm join°` with `v₂ (a, x, b, y) = (x, b, a :: y)`: B&dM p.155, split-step's second case;
+    `x ⧺ [b] ⧺ (a :: y)` is a permutation of `a :: (x ⧺ [b] ⧺ y)` (`snocCatCons`). -/
+@[rel law] theorem consJoinRecipPerm : ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° :=
+  calc ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≤ ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L) ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (idLeOfEntire (snocCatEntire (A := A)))
+    _ ≤ ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ⟨π₁, ⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)⟩ ≫ cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (snocCatCons (π₁ : A × (A.L × A) × A.L ⟶ A) (π₂ ≫ π₁ ≫ π₁) (π₂ ≫ π₁ ≫ π₂) (π₂ ≫ π₂))
+    _ = ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ⟨π₁, π₂ ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)⟩ ≫ cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (sndPairEta (A := A) (B := A.L) (C := A) (D := A.L))
+    _ = ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ⟨π₁, π₂⟩ ≫ ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)) ≫ cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (pairProd (π₁ : A × (A.L × A) × A.L ⟶ A) π₂ (𝟙 : A ⟶ A) ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L))
+    _ = ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ≫ ((𝟙 : A ⟶ A) × ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)) ≫ cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (pairFstSnd (A := A) (B := (A.L × A) × A.L))
+    _ = ((𝟙 : A ⟶ A) × (((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L))) ≫ cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by
+        rel_step [] (prodComp (𝟙 : A ⟶ A) (𝟙 : A ⟶ A) (((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)°) ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L))
+    _ ≤ ((𝟙 : A ⟶ A) × (𝟙 : A.L ⟶ A.L)) ≫ cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (snocCatSimple (A := A))
+    _ = cons ≫ perm ≫ ((snoc × 𝟙) ≫ cat : (A.L × A) × A.L ⟶ A.L)° := by rel_step [] (prodId (A := A) (B := A.L))
 
 /-- `(𝟙 × perm) cor (Q / ∋) ⊑ cor (Q / ∋) (𝟙 × perm)`: `corProdComm` read backwards, as `perm° = perm`, `cor` is
     coreflexive and `(Q / ∋) perm ⊑ Q / ∋` by `perm ∋ = ∋`. -/
