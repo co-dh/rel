@@ -351,6 +351,12 @@ theorem snoc_iff (xs : List A.El) (a : A.El) (zs : List A.El) :
 @[rel law] theorem snocEntire : dom (snoc : A.L × A ⟶ A.L) = 𝟙 :=
   inf_eq_left.2 fun p _ e => e ▸ ⟨p.1 ++ [p.2], (snoc_iff p.1 p.2 _).2 rfl, (snoc_iff p.1 p.2 _).2 rfl⟩
 
+/-- `cons` is entire: every element and list have their `x :: xs`. -/
+@[rel law] theorem consEntire : dom (cons : A × A.L ⟶ A.L) = 𝟙 := Core.Rel.dom_graph _
+
+/-- `cons` is simple: one `x :: xs`. -/
+@[rel law] theorem consSimple : (cons : A × A.L ⟶ A.L)° ≫ cons ≤ 𝟙 := fun _ _ ⟨_, h1, h2⟩ => h1.trans h2.symm
+
 /-- `snoc` is simple: one `xs ++ [a]`. -/
 @[rel law] theorem snocSimple : (snoc : A.L × A ⟶ A.L)° ≫ snoc ≤ 𝟙 :=
   fun _ _ ⟨p, h1, h2⟩ => ((snoc_iff p.1 p.2 _).1 h1).trans ((snoc_iff p.1 p.2 _).1 h2).symm
