@@ -585,28 +585,31 @@ theorem fold_comp_fold_nat {G : Relator} {A' : Type} (J : InitialAlgebra G.toMon
 
 section
 open PowerAllegory
-/-- **(5.12)** (B&dM p.121, cata-map-calc): `Λ⦇h⦈ = ⦇Λ(F(∋) h)⦈`, by the universal property: absorption turns the
-    cancellation `α ⦇h⦈ = F(⦇h⦈) h` into `α Λ⦇h⦈ = F(Λ⦇h⦈) Λ(F(∋) h)`, `α` and `F(Λ⦇h⦈)` being maps. -/
+/-- The cancellation of (5.12) (B&dM p.121, cata-map-calc): `α Λ⦇h⦈ = F(Λ⦇h⦈) Λ(F(∋) h)`: absorption of the map `α`,
+    cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `⦇h⦈ = Λ⦇h⦈ ∋`, `F` keeping composition, absorption of the map `F(Λ⦇h⦈)`. -/
+theorem lam_fold_cancel (h : _root_.Rel (R.F B) B) :
+    graph I.alpha ≫ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) = R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h) :=
+  calc graph I.alpha ≫ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)
+      = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (graph I.alpha ≫ I.fold h) := by
+        rel_step [] (comp_Λ_of_map (C := RelObj) (W := RelObj.of (R.F A)) (X := RelObj.of A) (Y := RelObj.of B)
+          (Rel.graph_entire I.alpha) (Rel.graph_simple I.alpha) (I.fold h))
+    _ = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (R.map (I.fold h) ≫ h) := by
+        rel_step [] (I.fold_cancel h)
+    _ = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) ≫ mem (C := RelObj) (RelObj.of B)) ≫ h) := by
+        rel_step [] (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h))
+    _ = lam (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) (R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) ≫ R.map (mem (C := RelObj) (RelObj.of B)) ≫ h) := by
+        rel_step [] (R.map_comp (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) (mem (C := RelObj) (RelObj.of B)))
+    _ = R.map (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h) := by
+        rel_step [] (comp_Λ_of_map (C := RelObj) (W := RelObj.of (R.F A)) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B)
+          (R.map_entire (lam_entire (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h)))
+          (R.map_simple (lam_simple (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h))) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h))
+
+/-- **(5.12)** (B&dM p.121, cata-map-calc): `Λ⦇h⦈ = ⦇Λ(F(∋) h)⦈`, by the universal property of the fold at
+    `lam_fold_cancel`. -/
 theorem lam_fold (h : _root_.Rel (R.F B) B) :
-    (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) : _root_.Rel A (Set B)) =
-      I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ h)) :=
-  (I.fold_unique _ <|
-    calc graph I.alpha ≫ lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)
-        = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B) (graph I.alpha ≫ I.fold h) :=
-          comp_Λ_of_map (C := RelObj) (W := .of (R.F A)) (X := .of A) (Y := .of B) (Rel.graph_map _).1 (Rel.graph_map _).2 _
-      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B) (R.map (I.fold h) ≫ h) := by rw [I.fold_cancel]
-      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B)
-            (R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) ≫ mem (C := RelObj) (.of B)) ≫ h) := by
-          rw [show (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) ≫ mem (C := RelObj) (.of B) : _root_.Rel A B) =
-            I.fold h from Λ_eps_eq (C := RelObj) (X := .of A) (Y := .of B) _]
-      _ = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B)
-            (R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)) ≫ R.map (mem (C := RelObj) (.of B)) ≫ h) := by
-          rw [← Relation.comp_assoc, R.map_comp]
-      _ = R.map (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)) ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ h) :=
-          (comp_Λ_of_map (C := RelObj) (W := .of (R.F A)) (X := .of (R.F (Set B))) (Y := .of B)
-            (R.map_entire (PowerAllegory.lam_entire (C := RelObj) (X := .of A) (Y := .of B) _))
-            (R.map_simple (PowerAllegory.lam_simple (C := RelObj) (X := .of A) (Y := .of B) _)) _).symm)
+    (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) : RelObj.of A ⟶ P (C := RelObj) (RelObj.of B)) = I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h)) :=
+  calc (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold h) : RelObj.of A ⟶ P (C := RelObj) (RelObj.of B))
+    _ = I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h)) := by rel_step [] (I.fold_unique (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ h)) (I.lam_fold_cancel h))
 
 end
 
@@ -711,7 +714,10 @@ theorem alpha_member_inductive (N : Membership R) :
     `S° S ≤ 𝟙 ⟹ ⦇S⦈° ⦇S⦈ ≤ 𝟙`; `α° ∋` is inductive (`alpha_member_inductive`) and `α°` simple (`alpha_comp_recip_le`). -/
 theorem fold_simple (N : Membership R) {S : _root_.Rel (R.F B) B} (hS : S° ≫ S ≤ 𝟙 B) :
     (I.fold S)° ≫ I.fold S ≤ 𝟙 B :=
-  cor62_simple_sol N (I.alpha_member_inductive N) I.alpha_comp_recip_le hS (mu_fix (hyloStep_mono _ _ S)).symm
+  calc (I.fold S)° ≫ I.fold S
+    _ ≤ 𝟙 B := by
+        rel_step [] (cor62_simple_sol N (I.alpha_member_inductive N) I.alpha_comp_recip_le hS (X := I.fold S)
+          (by rel_step [] (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° S))))
 
 variable {B : Type} {h : _root_.Rel (R.F B) B} {f : _root_.Rel B A}
 
@@ -780,51 +786,51 @@ section Thinning
 open PowerAllegory DivisionAllegory
 variable {R : Relator} {A B : Type} (I : InitialAlgebra R.toMonoRelator A)
 
+/-- **thin-thm81-steps** (8.1.3a) (§8.1.3, p.84): the fusion premise of Theorem 8.1's first half, `thin(Q) ∋ ≤ ∋`, then
+    `Λ(F(∋) S) ∋ = F(∋) S` (freyd `thinning_fusion`). -/
+theorem thinning_fusion (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) :
+    (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ mem (C := RelObj) (RelObj.of B) ≤ R.map (mem (C := RelObj) (RelObj.of B)) ≫ S :=
+  calc (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ mem (C := RelObj) (RelObj.of B) ≤ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ mem (C := RelObj) (RelObj.of B) := by rel_step [] (thin_comp_le (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q)
+    _ = R.map (mem (C := RelObj) (RelObj.of B)) ≫ S := by
+        rel_step [] (Λ_eps_eq (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S))
+
+/-- **thin-thm81-steps** (8.1.3b) (§8.1.3, p.84): `Q° ∋°` is a prefixed point of the hylomorphism bound: `F` keeping
+    composition and converse, `S` monotonic on `Q` conversed, `(F(∋) S)° Λ(F(∋) S) ≤ ∋°`, `∋° thin(Q) ≤ Q° ∋°`, `Q`
+    transitive (freyd `thinning_prefixed`). -/
+theorem thinning_prefixed (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q ≤ Q) (hS : R.map Q ≫ S ≤ S ≫ Q) :
+    S° ≫ R.map (Q° ≫ (mem (C := RelObj) (RelObj.of B))°) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q ≤ Q° ≫ (mem (C := RelObj) (RelObj.of B))° :=
+  calc S° ≫ R.map (Q° ≫ (mem (C := RelObj) (RelObj.of B))°) ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q
+      = S° ≫ R.map Q° ≫ R.map (mem (C := RelObj) (RelObj.of B))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] (R.map_comp Q° (mem (C := RelObj) (RelObj.of B))°)
+    _ = S° ≫ (R.map Q)° ≫ R.map (mem (C := RelObj) (RelObj.of B))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] (R.map_recip Q)
+    _ = (R.map Q ≫ S)° ≫ (R.map (mem (C := RelObj) (RelObj.of B)))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] (R.map_recip (mem (C := RelObj) (RelObj.of B)))
+    _ ≤ (S ≫ Q)° ≫ (R.map (mem (C := RelObj) (RelObj.of B)))° ≫ lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by rel_step [] hS
+    _ ≤ Q° ≫ (mem (C := RelObj) (RelObj.of B))° ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by
+        rel_step [] (recip_comp_le_recip (C := RelObj)
+          (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S)))
+    _ ≤ Q° ≫ Q° ≫ (mem (C := RelObj) (RelObj.of B))° := by rel_step [] (recip_comp_thin_le (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q)
+    _ ≤ Q° ≫ (mem (C := RelObj) (RelObj.of B))° := by rel_step [] (recip_mono hQ)
+
 /-- **thin-thm81-steps**, **Theorem 8.1** (§8.1.3, p.84): `Q` transitive and `S` preserving it (`F(Q) S ≤ S Q`) give
-    `⦇Λ(F(∋) S) thin(Q)⦈ ≤ Λ⦇S⦈ thin(Q)`. By thin-up: `⦇..⦈ ∋ ≤ ⦇S⦈` by lax fusion against `thin(Q) ∋ ≤ ∋` (8.1.3a), and
-    `⦇S⦈° ⦇..⦈ ≤ Q° ∋°` by the hylomorphism bound, `Q° ∋°` being a prefixed point (8.1.3b). -/
+    `⦇Λ(F(∋) S) thin(Q)⦈ ≤ Λ⦇S⦈ thin(Q)`, by thin-up (`le_lam_comp_thin`): `⦇..⦈ ∋ ≤ ⦇S⦈` by lax fusion at
+    `thinning_fusion` (8.1.3a), `⦇S⦈° ⦇..⦈ ≤ Q° ∋°` by the hylomorphism bound at `thinning_prefixed` (8.1.3b). -/
 theorem thinning (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q ≤ Q) (hS : R.map Q ≫ S ≤ S ≫ Q) :
-    I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-        thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≤
-      lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
-  (le_lam_comp_thin_iff (C := RelObj) _ _ _).2
-    ⟨I.fold_comp_le _ _ _ <|
-      calc (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫ mem (C := RelObj) (.of B)
-          ≤ lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            mem (C := RelObj) (.of B) := (Relation.comp_assoc ..).le.trans (comp_mono le_rfl (thin_comp_le (C := RelObj) (mem (C := RelObj) (.of B)) Q))
-        _ = R.map (mem (C := RelObj) (.of B)) ≫ S := Λ_eps_eq (C := RelObj) _,
-     I.recip_fold_comp_fold_le _ _ _ <|
-      calc S° ≫ R.map (Q° ≫ (mem (C := RelObj) (.of B))°) ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q
-          = (R.map Q ≫ S)° ≫ (R.map (mem (C := RelObj) (.of B)))° ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := by
-            rw [← R.map_comp]; simp only [R.map_recip, Relation.flip_comp, Relation.comp_assoc]
-        _ ≤ (S ≫ Q)° ≫ (R.map (mem (C := RelObj) (.of B)))° ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := comp_mono (recip_mono hS) le_rfl
-        _ = Q° ≫ ((R.map (mem (C := RelObj) (.of B)) ≫ S)° ≫
-            lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S)) ≫
-            thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := by simp only [Relation.flip_comp, Relation.comp_assoc]
-        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
-            comp_mono le_rfl (comp_mono (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) _)) le_rfl)
-        _ ≤ Q° ≫ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono le_rfl (recip_comp_thin_le (C := RelObj) _ _)
-        _ = (Q ≫ Q)° ≫ (mem (C := RelObj) (.of B))° := by simp only [Relation.flip_comp, Relation.comp_assoc]
-        _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono (recip_mono hQ) le_rfl⟩
+    I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≤ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q :=
+  calc I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q)
+    _ ≤ lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q := by
+        rel_step [] (le_lam_comp_thin (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B)
+          (I.fold_comp_le (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) S (mem (C := RelObj) (RelObj.of B)) (thinning_fusion S Q))
+          (I.recip_fold_comp_fold_le S (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) (Q° ≫ (mem (C := RelObj) (RelObj.of B))°) (thinning_prefixed S Q hQ hS)))
 
 /-- **thin-cor**, **Corollary 8.1** (§8.1.3, p.85): with `𝟙 ≤ Q ≤ R` and `R` transitive, the thinned fold followed by
     `est(R)` is below `Λ⦇S⦈ est(R)`: Theorem 8.1, then thin-intro `thin(Q) est(R) = est(R)`. -/
 theorem thinning_est (S : _root_.Rel (R.F B) B) {Q T : _root_.Rel B B} (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hQT : Q ≤ T)
     (hT : T ≫ T ≤ T) (hS : R.map Q ≫ S ≤ S ≫ Q) :
-    I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S) ≫
-        thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫ est (C := RelObj) (Y := .of B) T ≤
-      lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ est (C := RelObj) (Y := .of B) T :=
-  calc _ ≤ (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q) ≫
-        est (C := RelObj) (Y := .of B) T := comp_mono (I.thinning S Q hQ hS) le_rfl
-    _ = lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold S) ≫ est (C := RelObj) (Y := .of B) T := by
-        rw [Relation.comp_assoc]; exact congrArg _ (est_eq_thin_comp_est (C := RelObj) hQ1 hQT hT).symm
+    I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ est (C := RelObj) (Y := RelObj.of B) T ≤
+      lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ est (C := RelObj) (Y := RelObj.of B) T :=
+  calc I.fold (B := RelObj.carrier (P (C := RelObj) (RelObj.of B))) (lam (C := RelObj) (X := RelObj.of (R.F (RelObj.carrier (P (C := RelObj) (RelObj.of B))))) (Y := RelObj.of B) (R.map (mem (C := RelObj) (RelObj.of B)) ≫ S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ est (C := RelObj) (Y := RelObj.of B) T
+      ≤ (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of B)) Q) ≫ est (C := RelObj) (Y := RelObj.of B) T := by rel_step [] (I.thinning S Q hQ hS)
+    _ = lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (I.fold S) ≫ est (C := RelObj) (Y := RelObj.of B) T := by
+        rel_step [] (est_eq_thin_comp_est (C := RelObj) (Y := RelObj.of B) hQ1 hQT hT)
 
 end Thinning
 
@@ -843,87 +849,111 @@ local notation "𝕄" => (lam (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B
     point `T° F(H) h = H` (**dp-h-fixed**, `mu_fix`) and reflexive `Q`, `H° Λ(T°) Y P(X) est(Q) ≤
     h° F(H°) ∋° Y (∋° \ X Q°)`: `∋° P(X) ≤ X ∋°` and `∋° est(Q) ≤ Q°`, then `H° = h° F(H°) T` and `T Λ(T°) ≤ ∋°`. -/
 theorem dp_upper_head (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (X : _root_.Rel (R.F A) B)
-    (Y : _root_.Rel (Set (R.F A)) (Set (R.F A))) :
+    (Y : P (C := RelObj) (RelObj.of (R.F A)) ⟶ P (C := RelObj) (RelObj.of (R.F A))) :
     H° ≫ Λᵀ ≫ Y ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ ≤
       h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) :=
-  calc _ ≤ H° ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) :=
-        comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl ((DivisionAllegory.galois_ldiv (C := RelObj) _ _ _).1 <|
-          calc (∋ᶠ)° ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ
-              = ((∋ᶠ)° ≫ powerRel (∋ᶠ) (∋ᵇ) X) ≫ estᵠ := (Relation.comp_assoc ..).symm
-            _ ≤ (X ≫ (∋ᵇ)°) ≫ estᵠ := comp_mono (recip_comp_powerRel_le (C := RelObj) X) le_rfl
-            _ = X ≫ (∋ᵇ)° ≫ estᵠ := Relation.comp_assoc ..
-            _ ≤ X ≫ (Q ⊔ 𝟙 B)° := comp_mono le_rfl (DivisionAllegory.recip_comp_le_recip (inf_le_right : est (C := RelObj) Q ≤ _))
-            _ ≤ X ≫ Q° := comp_mono le_rfl (recip_mono (sup_le le_rfl hQ1)))))
-    _ = h° ≫ R.map H° ≫ (T ≫ Λᵀ) ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by
-        conv_lhs => rw [← hH]
-        simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]; rfl
-    _ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) :=
-        comp_mono le_rfl (comp_mono le_rfl (comp_mono (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°)) le_rfl))
+  calc H° ≫ Λᵀ ≫ Y ≫ powerRel (∋ᶠ) (∋ᵇ) X ≫ estᵠ ≤ H° ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by
+        rel_step [] (GaloisConnection.le_u (DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°)
+          (recip_mem_comp_powerRel_comp_est_le (C := RelObj) (X := RelObj.of (R.F A)) (Y := RelObj.of B) hQ1 X))
+    _ = h° ≫ (R.map H)° ≫ T ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by rel_step [] hH
+    _ = h° ≫ R.map H° ≫ T ≫ Λᵀ ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by rel_step [] (R.map_recip H)
+    _ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by
+        rel_step [] (recip_comp_le_recip (C := RelObj)
+          (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
 
 /-- **dp-upper-tail** (companion 09-dynamic, B&dM p.221), the tail of (9.3): for `M = Λ(H) est(Q)`, `h` simple and
     monotonic on the preorder `Q`, `h° F(H°) ∋° (∋° \ F(M) h Q°) ≤ Q°`: the division's counit, `H° Λ(H) est(Q) ≤ Q°`,
     then `h° F(Q°) h ≤ Q°` (`Relator.recip_conj_le_of_pres`) and transitivity. -/
 theorem dp_upper_tail (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) :
     h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) ≤ Q° :=
-  calc _ ≤ h° ≫ R.map H° ≫ (R.map 𝕄 ≫ h) ≫ Q° :=
-        comp_mono le_rfl (comp_mono le_rfl ((DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°).l_u_le _))
-    _ = h° ≫ R.map (H° ≫ 𝕄) ≫ h ≫ Q° := by simp only [← R.map_comp, Relation.comp_assoc]
-    _ ≤ h° ≫ R.map Q° ≫ h ≫ Q° := comp_mono le_rfl (comp_mono (R.map_mono
-        ((DivisionAllegory.recip_comp_le_recip ((Λ_comp_est (C := RelObj) (X := .of A) (Y := .of B) H Q).le.trans inf_le_right)).trans
-          (recip_mono (sup_le le_rfl hQ1)))) le_rfl)
-    _ = (h° ≫ R.map Q° ≫ h) ≫ Q° := by simp only [Relation.comp_assoc]
-    _ ≤ Q° ≫ Q° := comp_mono (R.recip_conj_le_of_pres hp hs) le_rfl
-    _ = (Q ≫ Q)° := (Relation.flip_comp ..).symm
-    _ ≤ Q° := recip_mono hQ
+  calc h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°)
+      ≤ h° ≫ R.map H° ≫ (R.map 𝕄 ≫ h) ≫ Q° := by
+        rel_step [] (GaloisConnection.l_u_le (DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°) ((R.map 𝕄 ≫ h) ≫ Q°))
+    _ = h° ≫ R.map (H° ≫ 𝕄) ≫ h ≫ Q° := by rel_step [] (R.map_comp H° 𝕄)
+    _ ≤ h° ≫ R.map Q° ≫ h ≫ Q° := by
+        rel_step [] (R.map_mono (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H))
+    _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
+    _ ≤ Q° := by rel_step [] (recip_mono hQ)
+
+/-- **dp-laws-92**, **(9.2)** (companion 09-dynamic, B&dM p.220) with thinning: the thinned body at `M = Λ(H) est(Q)`
+    stays inside `H`: `est(Q) ≤ ∋`, `P(R) ∋ ≤ ∋ R`, `thin(Q') ∋ ≤ ∋`, `Λ(T°) ∋ = T°`, `M ≤ H`, `T° F(H) h = H`. -/
+theorem dp_thin_lower (hH : T° ≫ R.map H ≫ h = H) (Q' : _root_.Rel (R.F A) (R.F A)) :
+    Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ H :=
+  calc Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ := by
+        rel_step [] (est_le_mem (C := RelObj) (Y := RelObj.of B) Q)
+    _ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := by
+        rel_step [] (powerRel_comp_le_comp (C := RelObj) (m := ∋ᶠ) (n := ∋ᵇ) (R.map 𝕄 ≫ h))
+    _ ≤ Λᵀ ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := by rel_step [] (thin_comp_le (C := RelObj) (∋ᶠ) Q')
+    _ = T° ≫ R.map 𝕄 ≫ h := by rel_step [] (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°)
+    _ ≤ T° ≫ R.map H ≫ h := by
+        rel_step [] (R.map_mono (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q))
+    _ = H := by rel_step [] hH
+
+/-- **dp-laws-93**, **(9.3)** (companion 09-dynamic, B&dM p.221) with thinning: `H°` then the thinned body at `M` is
+    below `(Q ⊔ 𝟙)°`: **dp-upper-head** at `Y = thin(Q')`, `∋° thin(Q') ≤ Q'° ∋°`, the thinning condition (**dp-thin-cd**)
+    conversed, **dp-upper-tail**, `Q` transitive. -/
+theorem dp_thin_upper (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    H° ≫ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ (Q ⊔ 𝟙 B)° :=
+  calc H° ≫ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
+        rel_step [] (dp_upper_head hH hQ1 (R.map 𝕄 ≫ h) (thin (C := RelObj) (∋ᶠ) Q'))
+    _ ≤ h° ≫ R.map H° ≫ Q'° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] (recip_comp_thin_le (C := RelObj) (∋ᶠ) Q')
+    _ = (Q' ≫ R.map H ≫ h)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] (R.map_recip H)
+    _ ≤ (R.map H ≫ h ≫ Q)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] hc
+    _ = Q° ≫ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] (R.map_recip H)
+    _ ≤ Q° ≫ Q° := by rel_step [] (dp_upper_tail (A := A) (H := H) hQ1 hQ hp hs)
+    _ ≤ Q° := by rel_step [] (recip_mono hQ)
+    _ ≤ (Q ⊔ 𝟙 B)° := by rel_step [] (le_sup_left (a := Q) (b := 𝟙 B))
+
+/-- **dp-laws**' prefixed point (companion 09-dynamic, B&dM p.221): `M = Λ(H) est(Q)` is a prefixed point of the thinned
+    body, by `est`'s universal property (`le_Λ_comp_est`, B&dM (7.6)) from (9.2) and (9.3). -/
+theorem dp_thin_prefixed (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ 𝕄 :=
+  calc Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
+    _ ≤ 𝕄 := by
+        rel_step [] (le_Λ_comp_est (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (dp_thin_lower hH Q')
+          (dp_thin_upper hH hQ1 hQ hp hs hc))
 
 /-- **dp-laws**, **Theorem 9.2** (companion 09-dynamic, B&dM p.221), thinning dynamic programming: for a fixed point
     `T° F(H) h = H`, `h` simple and monotonic on the preorder `Q`, and the thinning condition `Q' F(H) h ≤ F(H) h Q`
-    (**dp-thin-cd**), `μX. Λ(T°) thin(Q') P(F(X) h) est(Q) ≤ Λ(H) est(Q)`. Knaster–Tarski at `M = Λ(H) est(Q)`, split by
-    `le_Λ_comp_est_iff` into **dp-laws-92** (9.2), the body below `H`, and **dp-laws-93** (9.3), `H°` body below `Q°`. -/
+    (**dp-thin-cd**), `μX. Λ(T°) thin(Q') P(F(X) h) est(Q) ≤ Λ(H) est(Q)`: Knaster–Tarski at the prefixed point
+    `M = Λ(H) est(Q)` (`dp_thin_prefixed`). -/
 theorem dynamic_programming_thin (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
     (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
-    mu (fun X => Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
-  mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
-    ⟨calc Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
-          ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ :=
-            comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (inf_le_left : est (C := RelObj) Q ≤ _)))
-        _ ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h :=
-            comp_mono le_rfl (comp_mono le_rfl (powerRel_comp_le_comp (C := RelObj) _))
-        _ = Λᵀ ≫ (thin (∋ᶠ) Q' ≫ ∋ᶠ) ≫ R.map 𝕄 ≫ h := by simp only [Relation.comp_assoc]
-        _ ≤ Λᵀ ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := comp_mono le_rfl (comp_mono (thin_comp_le (C := RelObj) _ _) le_rfl)
-        _ = T° ≫ R.map 𝕄 ≫ h := (Relation.comp_assoc ..).symm.trans (congrArg (· ≫ _) (Λ_eps_eq (C := RelObj) _))
-        _ ≤ T° ≫ R.map H ≫ h := comp_mono le_rfl (comp_mono (R.map_mono (Λ_comp_est_le (C := RelObj) H Q)) le_rfl)
-        _ = H := hH,
-     calc H° ≫ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
-          ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ thin (∋ᶠ) Q' ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := dp_upper_head hH hQ1 _ _
-        _ = h° ≫ R.map H° ≫ ((∋ᶠ)° ≫ thin (∋ᶠ) Q') ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
-            simp only [Relation.comp_assoc]
-        _ ≤ h° ≫ R.map H° ≫ (Q'° ≫ (∋ᶠ)°) ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) :=
-            comp_mono le_rfl (comp_mono le_rfl (comp_mono (recip_comp_thin_le (C := RelObj) _ _) le_rfl))
-        _ = (Q' ≫ R.map H ≫ h)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
-            simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
-        _ ≤ (R.map H ≫ h ≫ Q)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := comp_mono (recip_mono hc) le_rfl
-        _ = Q° ≫ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
-            simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
-        _ ≤ Q° ≫ Q° := comp_mono le_rfl (dp_upper_tail hQ1 hQ hp hs)
-        _ = (Q ≫ Q)° := (Relation.flip_comp ..).symm
-        _ ≤ Q° := recip_mono hQ
-        _ ≤ (Q ⊔ 𝟙 B)° := recip_mono le_sup_left⟩
+    mu (fun X => Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
+  calc mu (fun X => Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ)
+    _ ≤ 𝕄 := mu_le (dp_thin_prefixed hH hQ1 hQ hp hs hc)
+
+/-- Exercise 9.1's body (companion 09-dynamic, B&dM p.220): the body of Theorem 9.1 is below the thinned one at
+    `Q' = 𝟙`, as `𝟙 ≤ thin(𝟙)` (**thin-laws** row 5). -/
+theorem dp_body_le_thin (X : _root_.Rel A B) :
+    Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ ≤
+      Λᵀ ≫ thin (C := RelObj) (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ :=
+  calc Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ
+    _ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ := by
+        rel_step [] (Rel.comp_mono (id_le_thin (C := RelObj) (∋ᶠ) (le_refl (𝟙 (R.F A))))
+          (le_refl (powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ)))
+
+/-- Exercise 9.1's thinning condition (companion 09-dynamic, B&dM p.220): at `Q' = 𝟙` it is `Q` reflexive. -/
+theorem dp_thin_cond_id (hQ1 : 𝟙 B ≤ Q) : 𝟙 (R.F A) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q :=
+  calc 𝟙 (R.F A) ≫ R.map H ≫ h = R.map H ≫ h ≫ 𝟙 B := by rel_step [] rfl
+    _ ≤ R.map H ≫ h ≫ Q := by rel_step [] hQ1
 
 /-- **dp-thm**, **Theorem 9.1** (companion 09-dynamic, B&dM p.220), dynamic programming: for a fixed point
     `T° F(H) h = H` and `h` simple and monotonic on the preorder `Q`, `μX. Λ(T°) P(F(X) h) est(Q) ≤ Λ(H) est(Q)`.
-    Exercise 9.1: Theorem 9.2 at `Q' = 𝟙`, whose thinning condition is `Q` reflexive and `𝟙 ≤ thin(𝟙)`. -/
+    Exercise 9.1: Theorem 9.2 at `Q' = 𝟙`, whose body is above (`dp_body_le_thin`) and whose thinning condition is `Q`
+    reflexive (`dp_thin_cond_id`). -/
 theorem dynamic_programming (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) :
     mu (fun X => Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
   calc mu (fun X => Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ)
-      ≤ mu (fun X => Λᵀ ≫ thin (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) := mu_mono fun X =>
-        comp_mono le_rfl ((Relation.eq_comp ..).symm.le.trans (comp_mono (id_le_thin (C := RelObj) _ le_rfl) le_rfl))
-    _ ≤ 𝕄 := dynamic_programming_thin hH hQ1 hQ hp hs <|
-        calc 𝟙 (R.F A) ≫ R.map H ≫ h = (R.map H ≫ h) ≫ 𝟙 B := by rw [Relation.eq_comp, Relation.comp_eq]
-          _ ≤ (R.map H ≫ h) ≫ Q := comp_mono le_rfl hQ1
-          _ = R.map H ≫ h ≫ Q := Relation.comp_assoc ..
+      ≤ mu (fun X => Λᵀ ≫ thin (C := RelObj) (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) :=
+        mu_mono dp_body_le_thin
+    _ ≤ 𝕄 := dynamic_programming_thin hH hQ1 hQ hp hs (dp_thin_cond_id hQ1)
 
 /-- **greedy-lower**, **Theorem 10.1 (i)** (companion 10-greedy p.136, B&dM p.245): the greedy body at a spec `M ≤ H`
     returns only what `H` returns, for any `H` with `T° F(H) h ≤ H`. `L`, `m`, `E` stand for `Λ(T°)`, `∋`, `est(Q')`, read
@@ -954,20 +984,43 @@ theorem greedy_upper {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E
     _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
     _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
+/-- **greedy-upper** read into `est`'s universal property (companion 10-greedy p.137, B&dM p.245): Theorem 10.1 (ii) at
+    `Λ(T°)`, `∋`, `est(Q')` (`est(Q')`'s converse below `(Q' ⊔ 𝟙)° ∋°`), then `Q° ≤ (Q ⊔ 𝟙)°`. -/
+theorem greedy_upper_est (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    H° ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ (Q ⊔ 𝟙 B)° :=
+  calc H° ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ Q° := by
+        rel_step [] (greedy_upper (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (M := 𝕄) (ge_of_eq hH)
+          (recip_comp_le_recip (C := RelObj) (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+          (recip_mem_comp_est_le (C := RelObj) (Y := RelObj.of (R.F A)) Q')
+          (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H) hc hp hs hQ)
+    _ ≤ (Q ⊔ 𝟙 B)° := by rel_step [] (le_sup_left (a := Q) (b := 𝟙 B))
+
+/-- **greedy-laws**' prefixed point (companion 10-greedy p.136, B&dM p.245): `M = Λ(H) est(Q)` is a prefixed point of the
+    greedy body, by `est`'s universal property (`le_Λ_comp_est`, B&dM (7.6)) from `greedy_lower` and `greedy_upper_est`. -/
+theorem greedy_prefixed (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ 𝕄 :=
+  calc Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h
+    _ ≤ 𝕄 := by
+        rel_step [] (le_Λ_comp_est (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B)
+          (greedy_lower (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (est_le_mem (C := RelObj) (Y := RelObj.of (R.F A)) Q')
+            (le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+            (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q) (le_of_eq hH))
+          (greedy_upper_est hH hQ1 hQ hp hs hc))
+
 /-- **greedy-laws**, **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245), the greedy theorem: Theorem 9.2's
-    hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`. Knaster–Tarski at
-    `M = Λ(H) est(Q)`, split by `le_Λ_comp_est_iff` into `greedy_lower` and `greedy_upper` at `Λ`, `∋`, `est`. The
-    prelude's `est(Q')` is freyd's `est(Q' ∪ 𝟙)`, so the greedy condition is on `Q' ⊔ 𝟙`. -/
+    hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`: Knaster–Tarski at the
+    prefixed point `M = Λ(H) est(Q)` (`greedy_prefixed`). The prelude's `est(Q')` is freyd's `est(Q' ∪ 𝟙)`, so the
+    greedy condition is on `Q' ⊔ 𝟙`. -/
 theorem greedy (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
     (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h) ≤ 𝕄 :=
-  mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
-    ⟨greedy_lower (inf_le_left : est (C := RelObj) Q' ≤ _) (Λ_eps_eq (C := RelObj) _).le (Λ_comp_est_le (C := RelObj) H Q) hH.le,
-     (greedy_upper hH.ge (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°))
-        (DivisionAllegory.recip_comp_le_recip (inf_le_right : est (C := RelObj) Q' ≤ _))
-        ((DivisionAllegory.recip_comp_le_recip ((Λ_comp_est (C := RelObj) (X := .of A) (Y := .of B) H Q).le.trans inf_le_right)).trans (recip_mono (sup_le le_rfl hQ1)))
-        hc hp hs hQ).trans (recip_mono le_sup_left)⟩
+  calc mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h)
+    _ ≤ 𝕄 := mu_le (greedy_prefixed hH hQ1 hQ hp hs hc)
 
 end DynamicProgramming
 end InitialAlgebra
@@ -1215,19 +1268,26 @@ namespace Rel.Core
 section
 open Rel.Core.Rel
 
+/-- The `≥` half of `map_comp_mem` (B&dM Ex 6.18): `lax` at `f°` between `F(f) F(f)°` (`f` entire) and `f° f ≤ 𝟙`
+    (`f` simple). -/
+theorem Membership.le_map_comp_mem {O : Type _} {El : O → Type} {F : Relator El} (M : Membership F) {A B : O}
+    {f : _root_.Rel (El A) (El B)} (hE : @Eq (El A) ≤ f ≫ f°) (hS : f° ≫ f ≤ @Eq (El B)) :
+    M.mem A ≫ f ≤ F.map f ≫ M.mem B :=
+  calc M.mem A ≫ f = @Eq _ ≫ M.mem A ≫ f := by rel_step [] rfl
+    _ ≤ (F.map f ≫ (F.map f)°) ≫ M.mem A ≫ f := Rel.comp_mono (F.map_entire hE) (le_refl (M.mem A ≫ f))
+    _ = F.map f ≫ (F.map f° ≫ M.mem A) ≫ f := by rel_step [] (F.map_recip f)
+    _ ≤ F.map f ≫ (M.mem B ≫ f°) ≫ f := by rel_step [] (M.lax f°)
+    _ = F.map f ≫ M.mem B ≫ f° ≫ f := by rel_step [] rfl
+    _ ≤ F.map f ≫ M.mem B ≫ @Eq _ := Rel.comp_mono (le_refl (F.map f)) (Rel.comp_mono (le_refl (M.mem B)) hS)
+    _ = F.map f ≫ M.mem B := by rel_step [] rfl
+
 /-- `∋` is natural on maps (B&dM §6.5, Ex 6.18): `F(f) ∋ = ∋ f` for `f` entire and simple. `≤` is `lax`; `≥` runs `lax`
     at `f°` between `F(f) F(f)°` (`f` entire) and `f° f ≤ 𝟙` (`f` simple). -/
 theorem Membership.map_comp_mem {O : Type _} {El : O → Type} {F : Relator El} (M : Membership F) {A B : O}
     {f : _root_.Rel (El A) (El B)} (hE : @Eq (El A) ≤ f ≫ f°) (hS : f° ≫ f ≤ @Eq (El B)) :
     F.map f ≫ M.mem B = M.mem A ≫ f :=
-  le_antisymm (M.lax f) <|
-    calc M.mem A ≫ f = @Eq _ ≫ M.mem A ≫ f := Relation.eq_comp.symm
-      _ ≤ (F.map f ≫ (F.map f)°) ≫ M.mem A ≫ f := Rel.comp_mono (F.map_entire hE) le_rfl
-      _ = F.map f ≫ (F.map f° ≫ M.mem A) ≫ f := by rw [F.map_recip]; simp only [Relation.comp_assoc]
-      _ ≤ F.map f ≫ (M.mem B ≫ f°) ≫ f := Rel.comp_mono le_rfl (Rel.comp_mono (M.lax f°) le_rfl)
-      _ = F.map f ≫ M.mem B ≫ f° ≫ f := by simp only [Relation.comp_assoc]
-      _ ≤ F.map f ≫ M.mem B ≫ @Eq _ := Rel.comp_mono le_rfl (Rel.comp_mono le_rfl hS)
-      _ = F.map f ≫ M.mem B := by rw [Relation.comp_eq]
+  calc F.map f ≫ M.mem B = F.map f ≫ M.mem B ⊓ M.mem A ≫ f := by rel_step [] (inf_of_le_left (M.lax f))
+    _ = M.mem A ≫ f := by rel_step [] (inf_of_le_right (M.le_map_comp_mem hE hS))
 
 end
 
@@ -1245,7 +1305,7 @@ theorem Membership.map_comp_lam {O : Type _} {El : O → Type} {F : Relator El} 
           (M.mem B : RelObj.of (El (F.F B)) ⟶ .of (El B))) :=
         PowerAllegory.comp_Λ_of_map (F.map_entire hE) (F.map_simple hS) _
     _ = PowerAllegory.lam ((M.mem A : RelObj.of (El (F.F A)) ⟶ .of (El A)) ≫ f) :=
-        congrArg PowerAllegory.lam (M.map_comp_mem hE hS)
+        by rel_step [] (M.map_comp_mem hE hS)
     _ = _ := PowerAllegory.lam_comp_map hE hS _
 
 end Rel.Core
