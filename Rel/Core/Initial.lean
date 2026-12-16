@@ -202,19 +202,26 @@ theorem cor62_simple {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A} {X Y 
     _ = f° ≫ f := by rw [F.map_id, Relation.eq_comp]
     _ ≤ 𝟙 A := hf
 
-/-- **Corollary 6.2** (B&dM p.149): if `g ∋` is inductive and `g`, `f` are maps, a solution of `X = g F(X) f` is a map:
-    entire by `thm63_entire`, simple by `thm63_le` against `Y = X ⊓ (𝟙 / X)°` (Ex 6.10). -/
-theorem cor62 {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
+/-- **Corollary 6.2**, simple half (B&dM p.149): if `g ∋` is inductive and `g`, `f` are simple, a solution of
+    `X = g F(X) f` is simple: `thm63_le` against `Y = X ⊓ (𝟙 / X)°` (Ex 6.10), whose step is `cor62_simple`. -/
+theorem cor62_simple_sol {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
     (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (g ≫ M.mem B))
-    (hgE : 𝟙 B ≤ g ≫ g°) (hgS : g° ≫ g ≤ 𝟙 (F.F B)) (hfE : 𝟙 (F.F A) ≤ f ≫ f°) (hfS : f° ≫ f ≤ 𝟙 A)
-    {X : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator g f X) : 𝟙 B ≤ X ≫ X° ∧ X° ≫ X ≤ 𝟙 A :=
+    (hgS : g° ≫ g ≤ 𝟙 (F.F B)) (hfS : f° ≫ f ≤ 𝟙 A)
+    {X : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator g f X) : X° ≫ X ≤ 𝟙 A :=
   have hYX : (X ⊓ (rdiv (𝟙 A) X)°)° ≫ X ≤ 𝟙 A :=
     (comp_mono (recip_mono inf_le_right) le_rfl).trans ((galois_rdiv X).l_u_le _)
   have hY : hyloStep F.toMonoRelator g f (X ⊓ (rdiv (𝟙 A) X)°) ≤ X ⊓ (rdiv (𝟙 A) X)° :=
     le_inf ((comp_mono le_rfl (comp_mono (F.map_mono inf_le_left) le_rfl)).trans hX.ge)
       (recip_mono ((galois_rdiv X _ _).1 (cor62_simple hX hgS hfS hYX)))
-  ⟨thm63_entire M g hind hgE hfE hX.ge,
-    (galois_rdiv X _ _).2 (recip_mono ((thm63_le M g hind hX hY).trans inf_le_right))⟩
+  (galois_rdiv X _ _).2 (recip_mono ((thm63_le M g hind hX hY).trans inf_le_right))
+
+/-- **Corollary 6.2** (B&dM p.149): if `g ∋` is inductive and `g`, `f` are maps, a solution of `X = g F(X) f` is a map:
+    entire by `thm63_entire`, simple by `cor62_simple_sol`. -/
+theorem cor62 {g : _root_.Rel B (F.F B)} {f : _root_.Rel (F.F A) A}
+    (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (g ≫ M.mem B))
+    (hgE : 𝟙 B ≤ g ≫ g°) (hgS : g° ≫ g ≤ 𝟙 (F.F B)) (hfE : 𝟙 (F.F A) ≤ f ≫ f°) (hfS : f° ≫ f ≤ 𝟙 A)
+    {X : _root_.Rel B A} (hX : X = hyloStep F.toMonoRelator g f X) : 𝟙 B ≤ X ≫ X° ∧ X° ≫ X ≤ 𝟙 A :=
+  ⟨thm63_entire M g hind hgE hfE hX.ge, cor62_simple_sol M hind hgS hfS hX⟩
 
 /-- The set model's bridge from Lean's well-foundedness to `Inductive`: with `Acc` at every point, `Z / R ≤ Z` gives
     `Z` at `a` from `Z` at every `x` with `R a x`, so `Z = ⊤` by induction on `Acc`. -/
@@ -525,6 +532,12 @@ theorem alpha_member_inductive (N : Membership R) :
   calc (⊤ : _root_.Rel W.carrier A) = ⊤ ≫ 𝟙 A := Relation.comp_eq.symm
     _ ≤ (⊤ : _root_.Rel W.carrier A) ≫ ldiv (⊤ : _root_.Rel W.carrier A) Z := comp_mono le_rfl hid
     _ ≤ Z := hV
+
+/-- **The fold of a simple algebra is simple** (B&dM Corollary 6.2's simple half at `g = α°`, p.149):
+    `S° S ≤ 𝟙 ⟹ ⦇S⦈° ⦇S⦈ ≤ 𝟙`; `α° ∋` is inductive (`alpha_member_inductive`) and `α°` simple (`alpha_comp_recip_le`). -/
+theorem fold_simple (N : Membership R) {S : _root_.Rel (R.F B) B} (hS : S° ≫ S ≤ 𝟙 B) :
+    (I.fold S)° ≫ I.fold S ≤ 𝟙 B :=
+  cor62_simple_sol N (I.alpha_member_inductive N) I.alpha_comp_recip_le hS (hyloStep_mu _ _ S).symm
 
 variable {B : Type} {h : _root_.Rel (R.F B) B} {f : _root_.Rel B A}
 
