@@ -989,6 +989,24 @@ theorem InitialAlgebra.thinningList {T : Type} (I : InitialAlgebra F.toMonoRelat
         rw [Relation.comp_assoc]; exact comp_mono le_rfl (S.sort_minL D.le D.R)
     _ ≤ _ := I.thinning_est _ D.Q_refl D.Q_trans D.Q_le_R D.R_trans hU
 
+/-- **τ-le-dup-cat-thinL** (A8_3, companion (8.4.2a) step 2, p.95): a singleton is `[x,x]` thinned, `𝟙 ≤ Q` keeping one
+    copy: `τ ≤ ⟨τ,τ⟩ cat thinL(Q)`. -/
+theorem tau_le_dup_cat_thinL {A : Type} {Q : _root_.Rel A A} (hQ : 𝟙 A ≤ Q) :
+    graph (fun a : A => [a]) ≤
+      rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≫
+        Sorting.spec.thinL Q := by
+  rintro a _ rfl
+  exact ⟨([a], [a]), ⟨rfl, rfl⟩, [a, a], rfl, (List.sublist_cons_self a [a]),
+    fun x hx => ⟨a, List.mem_singleton_self a, hQ _ _ (by simp only [List.mem_cons, List.not_mem_nil, or_false, or_self] at hx; exact hx.symm)⟩⟩
+
+/-- **dup-cat-le-merge** (A8_3, companion (8.4.2a) step 3, p.95): `[x] ++ [x]` is a merge of `([x],[x])` for a
+    reflexive `≼`: `⟨τ,τ⟩ cat ≤ ⟨τ,τ⟩ merge(≼)`. -/
+theorem dup_cat_le_merge {A : Type} {le : _root_.Rel A A} (h : 𝟙 A ≤ le) :
+    rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≤
+      rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le := by
+  rintro a _ ⟨⟨_, _⟩, ⟨rfl, rfl⟩, rfl⟩
+  exact ⟨([a], [a]), ⟨rfl, rfl⟩, List.Perm.refl _, fun _ _ => List.pairwise_pair.2 (h a a rfl)⟩
+
 end SortedThinning
 
 end Rel.Core
@@ -1032,3 +1050,4 @@ theorem Membership.map_comp_lam {O : Type _} {El : O → Type} {F : Relator El} 
     _ = _ := PowerAllegory.lam_comp_map hE hS _
 
 end Rel.Core
+
