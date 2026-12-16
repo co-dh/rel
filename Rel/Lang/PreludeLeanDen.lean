@@ -33,6 +33,83 @@ variable {A : Obj}
   rw [Lang.bagify_perm]
   exact Core.Rel.ext fun xs a => ⟨fun ⟨_, hp, h⟩ => (hp.mem_iff (a := a)).2 h, fun h => ⟨xs, List.Perm.refl _, h⟩⟩
 
+/-- `perm° = perm`: `perm = bagify bagify°` is its own converse. -/
+@[rel law] theorem permRecip : (perm : A.L ⟶ A.L)° = perm := by rw [permBag]; exact Relation.flip_comp
+
+/-- `cor C (𝟙 × T) ⊑ (𝟙 × T) cor C` when `C T ⊑ C`: moving `T` over the second component keeps the pairs of `C`
+    (B&dM p.155 `check'_perm`, one `cor` at a time); the domain law, then the modular law at `π₂`, `T°`, `π₁ C`. -/
+@[rel law] theorem corProdComm {B : Obj} {C : A ⟶ B} {T : B ⟶ B} (h : C ≫ T ≤ C) : cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ cor C := by
+  have h3 : (𝟙° × T°) ≫ (π₁ ≫ C ⊓ π₂) ≤ π₁ ≫ C ⊓ π₂ ≫ T° := le_inf
+    (calc _ ≤ (𝟙° × T°) ≫ π₁ ≫ C := Core.Rel.comp_mono le_rfl inf_le_left
+      _ = ((𝟙° × T°) ≫ π₁) ≫ C := (Relation.comp_assoc ..).symm
+      _ ≤ (π₁ ≫ 𝟙°) ≫ C := Core.Rel.comp_mono (prodCompFst _ _) le_rfl
+      _ = π₁ ≫ C := by rw [Std.Symm.flip_eq, Relation.comp_eq])
+    ((Core.Rel.comp_mono le_rfl inf_le_right).trans (prodCompSnd _ _))
+  have h5 : (π₂ ⊓ (π₁ ≫ C) ≫ T) ≫ T° ≤ (π₁ ≫ C ⊓ π₂) ≫ T° := Core.Rel.comp_mono
+    (calc π₂ ⊓ (π₁ ≫ C) ≫ T = π₂ ⊓ π₁ ≫ C ≫ T := by rw [Relation.comp_assoc]
+      _ ≤ π₂ ⊓ π₁ ≫ C := inf_le_inf_left _ (Core.Rel.comp_mono le_rfl h)
+      _ = π₁ ≫ C ⊓ π₂ := inf_comm _ _) le_rfl
+  exact calc cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ dom ((𝟙° × T°) ≫ (π₁ ≫ C ⊓ π₂)) := Core.Rel.dom_comp_le_comp_dom _ _
+    _ ≤ (𝟙 × T) ≫ dom (π₁ ≫ C ⊓ π₂ ≫ T°) := by gcongr; unfold dom; gcongr
+    _ ≤ (𝟙 × T) ≫ dom ((π₂ ⊓ (π₁ ≫ C) ≫ T) ≫ T°) := by
+        gcongr; unfold dom; gcongr <;> exact (inf_comm _ _).le.trans (Core.Rel.modular π₂ T° _)
+    _ ≤ (𝟙 × T) ≫ dom ((π₁ ≫ C ⊓ π₂) ≫ T°) := by gcongr; unfold dom; gcongr
+    _ ≤ (𝟙 × T) ≫ cor C := Core.Rel.comp_mono le_rfl (Core.Rel.dom_comp_le _ _)
+
+/-- `(𝟙 × perm) cor (Q / ∋) ⊑ cor (Q / ∋) (𝟙 × perm)`: `corProdComm` read backwards, as `perm° = perm`, `cor` is
+    coreflexive and `(Q / ∋) perm ⊑ Q / ∋` by `perm ∋ = ∋`. -/
+@[rel law] theorem corPerm {B : Obj} (Q : B ⟶ A) : ((𝟙 : B ⟶ B) × perm) ≫ cor (Q / ∋) ≤ cor (Q / ∋) ≫ ((𝟙 : B ⟶ B) × perm) := by
+  have hc : (cor (Q / ∋))° = cor (Q / ∋) := Core.Allegory.corefl_recip (C := Core.RelObj) (domLeId _)
+  have hp : ((𝟙 : B ⟶ B) × (perm : A.L ⟶ A.L))° = (𝟙 × perm) := by
+    show ((𝟙 : B ⟶ B)° × (perm : A.L ⟶ A.L)°) = _; rw [Std.Symm.flip_eq, permRecip]
+  have h := Core.Rel.recip_mono (corProdComm (C := Q / ∋) (T := perm) (Core.Rel.rdiv_comp_le permMem.le))
+  rwa [Relation.flip_comp, Relation.flip_comp, hc, hp] at h
+
+/-- `((perm × 𝟙) × perm)° = (perm × 𝟙) × perm`: `perm° = perm` in each part. -/
+@[rel law] theorem permTripleRecip : (((perm × 𝟙) × perm : (A.L × A) × A.L ⟶ (A.L × A) × A.L))° = ((perm × 𝟙) × perm) := by
+  show ((perm° × 𝟙°) × perm°) = _; rw [permRecip, Std.Symm.flip_eq]
+
+/-- B&dM p.155 `check'_perm`, the `x` conjunct: permuting the parts moves through `π₁ ⟨π₂, π₁⟩ cor (R° / ∋)` into
+    `(𝟙 × perm)`; `π` naturality, `⟨X, Y⟩ (R × S) = ⟨X R, Y S⟩`, then `corPerm`. -/
+@[rel law] theorem permCorFst (R : A ⟶ A) : ((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ≤ (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ≫ (𝟙 × perm) :=
+  calc ((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) = (((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ π₁) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋) := (Relation.comp_assoc ..).symm
+    _ ≤ (π₁ ≫ (perm° × 𝟙°)) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋) := Core.Rel.comp_mono (prodCompFst _ _) le_rfl
+    _ = π₁ ≫ ((perm° × 𝟙°) ≫ ⟨π₂, π₁⟩) ≫ cor (R° / ∋) := by simp only [Relation.comp_assoc]
+    _ ≤ π₁ ≫ ⟨(perm° × 𝟙°) ≫ π₂, (perm° × 𝟙°) ≫ π₁⟩ ≫ cor (R° / ∋) :=
+      Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (compPairLe _ _ _) le_rfl)
+    _ ≤ π₁ ≫ ⟨π₂ ≫ 𝟙°, π₁ ≫ perm°⟩ ≫ cor (R° / ∋) :=
+      Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (Core.Rel.rpair_mono (prodCompSnd _ _) (prodCompFst _ _)) le_rfl)
+    _ = π₁ ≫ (⟨π₂, π₁⟩ ≫ (𝟙 × perm)) ≫ cor (R° / ∋) := by
+      rw [Std.Symm.flip_eq, permRecip]; exact congrArg (π₁ ≫ · ≫ cor (R° / ∋)) (Core.Rel.rpair_rprodMap _ _ _ _).symm
+    _ ≤ π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋) ≫ (𝟙 × perm) := by
+      rw [Relation.comp_assoc]; exact Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (corPerm _))
+    _ = (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ≫ (𝟙 × perm) := by simp only [Relation.comp_assoc]
+
+/-- B&dM p.155 `check'_perm`, the `y` conjunct: as `permCorFst` on `⟨π₁ π₂, π₂⟩ cor (R / ∋)`. -/
+@[rel law] theorem permCorSnd (R : A ⟶ A) : ((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) ≤ (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) ≫ (𝟙 × perm) :=
+  calc ((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) = (((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ ⟨π₁ ≫ π₂, π₂⟩) ≫ cor (R / ∋) := (Relation.comp_assoc ..).symm
+    _ ≤ ⟨((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ π₁ ≫ π₂, ((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ π₂⟩ ≫ cor (R / ∋) := Core.Rel.comp_mono (compPairLe _ _ _) le_rfl
+    _ ≤ ⟨(π₁ ≫ π₂) ≫ 𝟙°, π₂ ≫ perm°⟩ ≫ cor (R / ∋) := by
+      refine Core.Rel.comp_mono (Core.Rel.rpair_mono ?_ (prodCompSnd _ _)) le_rfl
+      calc ((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ π₁ ≫ π₂ = (((perm° × 𝟙°) × perm° : (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ π₁) ≫ π₂ := (Relation.comp_assoc ..).symm
+        _ ≤ (π₁ ≫ (perm° × 𝟙°)) ≫ π₂ := Core.Rel.comp_mono (prodCompFst _ _) le_rfl
+        _ = π₁ ≫ (perm° × 𝟙°) ≫ π₂ := Relation.comp_assoc ..
+        _ ≤ π₁ ≫ π₂ ≫ 𝟙° := Core.Rel.comp_mono le_rfl (prodCompSnd _ _)
+        _ = (π₁ ≫ π₂) ≫ 𝟙° := (Relation.comp_assoc ..).symm
+    _ = (⟨π₁ ≫ π₂, π₂⟩ ≫ (𝟙 × perm)) ≫ cor (R / ∋) := by
+      rw [Std.Symm.flip_eq, permRecip]; exact congrArg (· ≫ cor (R / ∋)) (Core.Rel.rpair_rprodMap _ _ _ _).symm
+    _ ≤ ⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋) ≫ (𝟙 × perm) := by
+      rw [Relation.comp_assoc]; exact Core.Rel.comp_mono le_rfl (corPerm _)
+    _ = (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) ≫ (𝟙 × perm) := (Relation.comp_assoc ..).symm
+
+/-- B&dM p.155 `check'_perm` (companion 6.6e) on `check'`'s body: both `dom` conjuncts commute with `(perm×𝟙)×perm` by the
+    domain law, so their meet does, and `F° = F` turns `⊑` into `=`. -/
+@[rel law] theorem checkPermLaw (R : A ⟶ A) :
+    (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) ≫ ((perm × 𝟙) × perm) = ((perm × 𝟙) × perm) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) :=
+  Core.Rel.corefl_comp_eq_of_le (inf_le_left.trans (domLeId _)) permTripleRecip
+    (Core.Rel.corefl_inf_comp_le (domLeId _) (domLeId _) (Core.Rel.dom_comp_le_comp_dom_of (permCorFst R))
+      (Core.Rel.dom_comp_le_comp_dom_of (permCorSnd R)))
+
 /-- The row `sum` at `long` is the fold `sum`: a call to `sum` runs as the row, so its `den` meets `sumAt`. -/
 @[rel_den] theorem sumAt_long : Lang.sumAt Obj.long = sum := by
   rw [Lang.sumAt, Lang.sumDen_fold (by decide)]; unfold sum; simp only [rel_den, rel_hom]

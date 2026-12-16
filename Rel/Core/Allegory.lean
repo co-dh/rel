@@ -126,6 +126,21 @@ theorem dom_comp_dom (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) = dom (R �
     (calc dom (R ≫ S) = dom ((R ≫ dom S) ≫ S) := by rw [Category.assoc, dom_comp_self]
       _ ≤ dom (R ≫ dom S) := dom_comp_le _ _)
 
+/-- A domain moves past `S` as the domain of `S° R`: `dom R S ≤ S dom (S° R)`; `dom R ≤ 𝟙 ⊓ R R°` under `S`,
+    then the modular law at `S`, `𝟙`, `R R° S`. -/
+theorem dom_comp_le_comp_dom (R : X ⟶ Y) (S : X ⟶ Z) : dom R ≫ S ≤ S ≫ dom (S° ≫ R) :=
+  calc dom R ≫ S ≤ (S ≫ 𝟙 Z) ⊓ (R ≫ R° ≫ S) := le_inf
+        ((comp_mono inf_le_left le_rfl).trans (by rw [Category.id_comp, Category.comp_id]))
+        ((comp_mono inf_le_right le_rfl).trans (Category.assoc _ _ _).le)
+    _ ≤ S ≫ (𝟙 Z ⊓ (S° ≫ R ≫ R° ≫ S)) := modular' _ _ _
+    _ = S ≫ dom (S° ≫ R) := by rw [dom, recip_comp, recip_recip, Category.assoc]
+
+/-- `dom R` commutes with `S` when `S° R ⊑ R T`: the domain law, then `dom (S° R) ⊑ dom (R T) ⊑ dom R`. -/
+theorem dom_comp_le_comp_dom_of {R : X ⟶ Y} {S : X ⟶ X} {T : Y ⟶ Y} (h : S° ≫ R ≤ R ≫ T) : dom R ≫ S ≤ S ≫ dom R :=
+  calc dom R ≫ S ≤ S ≫ dom (S° ≫ R) := dom_comp_le_comp_dom R S
+    _ ≤ S ≫ dom (R ≫ T) := comp_mono le_rfl (inf_le_inf_left _ (comp_mono h (recip_mono h)))
+    _ ≤ S ≫ dom R := comp_mono le_rfl (dom_comp_le R T)
+
 /-- An entire `S` (`dom S = 𝟙`) keeps the domain: `dom (R S) = dom R`, locality at `dom S = 𝟙`. -/
 theorem dom_comp_entire (R : X ⟶ Y) {S : Y ⟶ Z} (hS : dom S = 𝟙 Y) : dom (R ≫ S) = dom R := by
   rw [← dom_comp_dom, hS, Category.comp_id]
@@ -149,6 +164,23 @@ theorem corefl_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C° = C :=
       _ ≤ (𝟙 X ≫ C°) ≫ 𝟙 X := comp_mono (comp_mono h le_rfl) h
       _ = C° := by rw [Category.id_comp, Category.comp_id]
   le_antisymm ((recip_mono hle).trans (recip_recip C).le) hle
+
+/-- A coreflexive `P` below a self-converse `S`'s commutation commutes with it: `(P S)° = S P`. -/
+theorem corefl_comp_eq_of_le {P S : X ⟶ X} (hP : P ≤ 𝟙 X) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : P ≫ S = S ≫ P :=
+  le_antisymm h (by simpa only [recip_comp, hS, corefl_recip hP] using recip_mono h)
+
+/-- Two coreflexives that commute with `S` commute as their meet: `A ⊓ B = (A ⊓ B)(A ⊓ B) ⊑ A B ⊑ A ⊓ B`. -/
+theorem corefl_inf_comp_le {A B : X ⟶ X} {S : X ⟶ X} (hA : A ≤ 𝟙 X) (hB : B ≤ 𝟙 X) (hAS : A ≫ S ≤ S ≫ A)
+    (hBS : B ≫ S ≤ S ≫ B) : (A ⊓ B) ≫ S ≤ S ≫ (A ⊓ B) :=
+  calc (A ⊓ B) ≫ S = ((A ⊓ B) ≫ (A ⊓ B)) ≫ S := by rw [corefl_comp_self (inf_le_left.trans hA)]
+    _ ≤ (A ≫ B) ≫ S := comp_mono (comp_mono inf_le_left inf_le_right) le_rfl
+    _ = A ≫ B ≫ S := Category.assoc _ _ _
+    _ ≤ A ≫ S ≫ B := comp_mono le_rfl hBS
+    _ = (A ≫ S) ≫ B := (Category.assoc _ _ _).symm
+    _ ≤ (S ≫ A) ≫ B := comp_mono hAS le_rfl
+    _ = S ≫ A ≫ B := Category.assoc _ _ _
+    _ ≤ S ≫ (A ⊓ B) := comp_mono le_rfl (le_inf ((comp_mono le_rfl hB).trans (Category.comp_id A).le)
+        ((comp_mono hA le_rfl).trans (Category.id_comp B).le))
 
 /-- A coreflexive guarding an `R` above `𝟙` on both sides keeps only itself below `𝟙`: `C ≤ 𝟙`, `𝟙 ≤ T ⟹
     𝟙 ⊓ C T C = C`; `≤` is the modular law, `≥` is `C = C 𝟙 C` (`ran(⊤ C) = C` at `T = ⊤°⊤`). -/
@@ -378,6 +410,13 @@ theorem comp_rdiv_le (R : V ⟶ X) (A : X ⟶ Z) (m : Y ⟶ Z) : R ≫ rdiv A m 
   (galois_rdiv m).le_u <|
     calc (R ≫ rdiv A m) ≫ m = R ≫ rdiv A m ≫ m := Category.assoc _ _ _
       _ ≤ R ≫ A := Allegory.comp_mono le_rfl ((galois_rdiv m).l_u_le A)
+
+/-- `T m ≤ m ⟹ (A / m) T ≤ A / m`: by `(· m) ⊣ (· / m)`, as `(A / m) T m ≤ (A / m) m ≤ A`. -/
+theorem rdiv_comp_le {A : V ⟶ Z} {m : Y ⟶ Z} {T : Y ⟶ Y} (h : T ≫ m ≤ m) : rdiv A m ≫ T ≤ rdiv A m :=
+  (galois_rdiv m).le_u <|
+    calc (rdiv A m ≫ T) ≫ m = rdiv A m ≫ T ≫ m := Category.assoc _ _ _
+      _ ≤ rdiv A m ≫ m := Allegory.comp_mono le_rfl h
+      _ ≤ A := (galois_rdiv m).l_u_le A
 
 /-- `(S₁ S₂) \ R = S₂ \ (S₁ \ R)`. -/
 theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : ldiv (S₁ ≫ S₂) R = ldiv S₂ (ldiv S₁ R) :=
@@ -1708,6 +1747,28 @@ theorem dom_comp_self (R : Rel α β) : 𝓓 R ≫ R = R :=
 /-- Locality: `𝓓 (R 𝓓 S) = 𝓓 (R S)` -/
 theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = 𝓓 (R ≫ S) :=
   Allegory.dom_comp_dom (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S
+
+/-- `𝓓 R S ⊑ S 𝓓 (S° R)` -/
+theorem dom_comp_le_comp_dom (R : Rel α β) (S : Rel α γ) : 𝓓 R ≫ S ≤ S ≫ 𝓓 (S° ≫ R) :=
+  Allegory.dom_comp_le_comp_dom (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S
+
+/-- `S° R ⊑ R T ⟹ 𝓓 R S ⊑ S 𝓓 R` -/
+theorem dom_comp_le_comp_dom_of {R : Rel α β} {S : Rel α α} {T : Rel β β} (h : S° ≫ R ≤ R ≫ T) :
+    𝓓 R ≫ S ≤ S ≫ 𝓓 R :=
+  Allegory.dom_comp_le_comp_dom_of (C := RelObj) (X := .of α) (Y := .of β) h
+
+/-- `P ⊑ 𝟙`, `S° = S`, `P S ⊑ S P` ⟹ `P S = S P` -/
+theorem corefl_comp_eq_of_le {P S : Rel α α} (hP : P ≤ 𝟙 _) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : P ≫ S = S ≫ P :=
+  Allegory.corefl_comp_eq_of_le (C := RelObj) (X := .of α) hP hS h
+
+/-- `A, B ⊑ 𝟙` commuting with `S` ⟹ `(A ⊓ B) S ⊑ S (A ⊓ B)` -/
+theorem corefl_inf_comp_le {A B : Rel α α} {S : Rel α α} (hA : A ≤ 𝟙 _) (hB : B ≤ 𝟙 _) (hAS : A ≫ S ≤ S ≫ A)
+    (hBS : B ≫ S ≤ S ≫ B) : (A ⊓ B) ≫ S ≤ S ≫ (A ⊓ B) :=
+  Allegory.corefl_inf_comp_le (C := RelObj) (X := .of α) hA hB hAS hBS
+
+/-- `T m ⊑ m ⟹ (A / m) T ⊑ A / m` -/
+theorem rdiv_comp_le {A : Rel α γ} {m : Rel β γ} {T : Rel β β} (h : T ≫ m ≤ m) : rdiv A m ≫ T ≤ rdiv A m :=
+  DivisionAllegory.rdiv_comp_le (C := RelObj) (V := .of α) (Y := .of β) (Z := .of γ) h
 
 /-- An `R` above `𝟙` is entire: `𝟙 ⊑ R ⟹ 𝓓 R = 𝟙` -/
 theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 α :=
