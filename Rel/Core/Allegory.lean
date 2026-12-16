@@ -1337,6 +1337,60 @@ theorem powerRel_thin_comp_existsImage_le (Q : Y ⟶ Y) : powerRel (mem (P Y)) (
         -- union = E(∋) = Λ(∋ ∋), simple
         _ ≤ Q° ≫ (mem Y)° := comp_mono le_rfl ((comp_mono le_rfl (lam_simple (mem (P Y) ≫ mem Y))).trans_eq (Category.comp_id _))⟩
 
+/-- **filter-step**, **takewhile-step** (B&dM Ex 7.41, 7.39; companion p.63, p.56): the extremum of a two-branch join over
+    a coreflexive partition `U ⊔ V = 𝟙`, `U ⊓ V = ⊥`, `U ≤ R R°`: `Λ(U R ⊔ S) est(Q) = U R ⊔ V S`, where the `R` branch
+    beats the `S` one (`S° R ≤ (Q ⊔ 𝟙)°`) strictly (`S° R ⊓ (Q ⊔ 𝟙) = ⊥`). (7.5), then each side by the partition. -/
+theorem lam_sup_comp_est {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hR : R° ≫ R ≤ 𝟙 Y) (hS : S° ≫ S ≤ 𝟙 Y)
+    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 Y)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 Y) = ⊥) (hU : U ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 X)
+    (hUV' : U ⊓ V = ⊥) : lam (U ≫ R ⊔ S) ≫ est Q = U ≫ R ⊔ V ≫ S :=
+  have hU1 : U ≤ 𝟙 X := le_sup_left.trans hUV.le
+  have hV1 : V ≤ 𝟙 X := le_sup_right.trans hUV.le
+  have cl : ∀ {W : X ⟶ X} {Z : C} (T : X ⟶ Z), W ≤ 𝟙 X → W ≫ T ≤ T :=
+    fun T h => (comp_mono h le_rfl).trans (Category.id_comp T).le
+  have hUV0 : U ≫ V = ⊥ :=
+    le_bot_iff.1 ((le_inf ((comp_mono le_rfl hV1).trans (Category.comp_id U).le) (cl V hU1)).trans hUV'.le)
+  have hVU0 : V ≫ U = ⊥ :=
+    le_bot_iff.1 ((le_inf (cl U hV1) ((comp_mono le_rfl hU1).trans (Category.comp_id V).le)).trans hUV'.le)
+  have hid : 𝟙 Y ≤ (Q ⊔ 𝟙 Y)° := recip_id.symm.le.trans (recip_mono le_sup_right)
+  have hX : (U ≫ R)° = R° ≫ U := by rw [recip_comp, corefl_recip hU1]
+  le_antisymm
+    (by
+      have hT : ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S)) ≫ (U ≫ R ⊔ S) ≤ Q ⊔ 𝟙 Y := (galois_rdiv _ _ _).2 le_rfl
+      rw [Λ_comp_est]
+      generalize (Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S) = T at hT ⊢
+      -- under `U` the `S` branch loses: `U ≤ (U R)(U R)°`, then the modular law and strictness
+      have hUS : U ≫ (S ⊓ T°) ≤ ⊥ :=
+        calc U ≫ (S ⊓ T°) = (U ≫ U ≫ U) ≫ (S ⊓ T°) := by rw [corefl_comp_self hU1, corefl_comp_self hU1]
+          _ ≤ (U ≫ (R ≫ R°) ≫ U) ≫ (S ⊓ T°) := comp_mono (comp_mono le_rfl (comp_mono hU le_rfl)) le_rfl
+          _ = (U ≫ R) ≫ (U ≫ R)° ≫ (S ⊓ T°) := by rw [hX]; simp only [Category.assoc]
+          _ ≤ (U ≫ R) ≫ ((U ≫ R)° ≫ S ⊓ (U ≫ R)° ≫ T°) := comp_mono le_rfl (comp_inf_le _ _ _)
+          _ ≤ (U ≫ R) ≫ ((S° ≫ R)° ⊓ (Q ⊔ 𝟙 Y)°) := comp_mono le_rfl (inf_le_inf
+              (by rw [hX, Category.assoc, recip_comp, recip_recip]; exact comp_mono le_rfl (cl S hU1))
+              (by rw [← recip_comp]; exact recip_mono ((comp_mono le_rfl le_sup_left).trans hT)))
+          _ = ⊥ := by rw [← recip_inf, hs, DistributiveAllegory.recip_bot, DistributiveAllegory.comp_bot]
+      calc (U ≫ R ⊔ S) ⊓ T° = (U ⊔ V) ≫ ((U ≫ R ⊔ S) ⊓ T°) := by rw [hUV, Category.id_comp]
+        _ = (U ≫ ((U ≫ R) ⊓ T°) ⊔ U ≫ (S ⊓ T°)) ⊔ V ≫ ((U ≫ R ⊔ S) ⊓ T°) := by
+            rw [DistributiveAllegory.sup_comp, inf_sup_right, DistributiveAllegory.comp_sup]
+        _ ≤ (U ≫ R ⊔ ⊥) ⊔ V ≫ S := sup_le_sup (sup_le_sup ((comp_mono le_rfl inf_le_left).trans
+              (by rw [← Category.assoc, corefl_comp_self hU1])) hUS)
+            ((comp_mono le_rfl inf_le_left).trans (by
+              rw [DistributiveAllegory.comp_sup, ← Category.assoc, hVU0, DistributiveAllegory.bot_comp, bot_sup_eq]))
+        _ = U ≫ R ⊔ V ≫ S := by rw [sup_bot_eq])
+    ((le_Λ_comp_est_iff _ _ _).2 ⟨sup_le_sup le_rfl (cl S hV1), by
+      rw [DistributiveAllegory.recip_sup, hX, DistributiveAllegory.sup_comp, DistributiveAllegory.comp_sup, DistributiveAllegory.comp_sup]
+      refine sup_le (sup_le ?_ ?_) (sup_le ?_ ?_)
+      · -- the kept branch against itself: `R` simple
+        calc (R° ≫ U) ≫ U ≫ R = R° ≫ U ≫ R := by rw [Category.assoc, ← Category.assoc U, corefl_comp_self hU1]
+          _ ≤ R° ≫ R := comp_mono le_rfl (cl R hU1)
+          _ ≤ (Q ⊔ 𝟙 Y)° := hR.trans hid
+      · -- `U V = ⊥`
+        rw [Category.assoc, ← Category.assoc U, hUV0, DistributiveAllegory.bot_comp, DistributiveAllegory.comp_bot]
+        exact bot_le
+      · -- the beat premise
+        exact (comp_mono le_rfl (cl R hU1)).trans hb
+      · -- `S` simple
+        exact (comp_mono le_rfl (cl S hV1)).trans (hS.trans hid)⟩)
+
 variable {Z : C}
 
 /-- A leg of `P(R S) ≤ P(R) P(S)` (freyd `powerRel_leg_bound`): for `x` simple, `z` a map and `∋° x° z ≤ R S'° ∋°`, the
