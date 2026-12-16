@@ -1306,6 +1306,37 @@ theorem lam_comp_existsImage {W : C} (R : W ⟶ X) (S : X ⟶ Y) : lam R ≫ exi
   calc lam R ≫ existsImage S = lam (lam R ≫ mem X ≫ S) := comp_Λ_of_map (lam_entire R) (lam_simple R) _
     _ = lam (R ≫ S) := by rw [← Category.assoc, Λ_eps_eq]
 
+/-- **thin-84** (8.4) (§8.1.3, companion PDF p.85): `P(thin(Q)) union ≤ union thin(Q)` with `union = E(∋) = Λ(∋ ∋)`:
+    thinning each member set, then the union, is a thinning of the union. thin-up at `S = ∋ ∋`, one calc per condition. -/
+theorem powerRel_thin_comp_existsImage_le (Q : Y ⟶ Y) : powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y) ≤ existsImage (mem Y) ≫ thin (mem Y) Q :=
+  have hU : existsImage (mem Y) ≫ mem Y = mem (P Y) ≫ mem Y := Λ_eps_eq _
+  (le_lam_comp_thin_iff (mem (P Y) ≫ mem Y) Q _).2
+    ⟨calc (powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) ≫ mem Y
+          -- union ∋ = ∋ ∋
+          = (powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ mem (P Y)) ≫ mem Y := by rw [Category.assoc, hU, Category.assoc]
+        -- P(R) ∋ ≤ ∋ R
+        _ ≤ (mem (P Y) ≫ thin (mem Y) Q) ≫ mem Y := comp_mono (powerRel_comp_le_comp _) le_rfl
+        -- thin(Q) ∋ ≤ ∋
+        _ ≤ mem (P Y) ≫ mem Y := (Category.assoc ..).trans_le (comp_mono le_rfl (thin_comp_le _ _)),
+     calc (mem (P Y) ≫ mem Y)° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)
+          -- (R S)° = S° R°
+          = (mem Y)° ≫ ((mem (P Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q)) ≫ existsImage (mem Y) := by rw [recip_comp]; simp only [Category.assoc]
+        -- ∋° P(R) ≤ R ∋°
+        _ ≤ (mem Y)° ≫ (thin (mem Y) Q ≫ (mem (P Y))°) ≫ existsImage (mem Y) :=
+          comp_mono le_rfl (comp_mono (recip_comp_powerRel_le _) le_rfl)
+        -- ∋° thin(Q) ≤ Q° ∋°
+        _ ≤ (Q° ≫ (mem Y)°) ≫ (mem (P Y))° ≫ existsImage (mem Y) :=
+          by simp only [Category.assoc]; rw [← Category.assoc (mem Y)°, ← Category.assoc Q°]
+             exact comp_mono (recip_comp_thin_le _ _) le_rfl
+        -- (R S)° = S° R°
+        _ = Q° ≫ (mem (P Y) ≫ mem Y)° ≫ existsImage (mem Y) := by rw [recip_comp (mem (P Y))]; simp only [Category.assoc]
+        -- union ∋ = ∋ ∋
+        _ = Q° ≫ (existsImage (mem Y) ≫ mem Y)° ≫ existsImage (mem Y) := by rw [hU]
+        -- (union S)° = S° union°
+        _ = Q° ≫ (mem Y)° ≫ (existsImage (mem Y))° ≫ existsImage (mem Y) := by rw [recip_comp]; simp only [Category.assoc]
+        -- union = E(∋) = Λ(∋ ∋), simple
+        _ ≤ Q° ≫ (mem Y)° := comp_mono le_rfl ((comp_mono le_rfl (lam_simple (mem (P Y) ≫ mem Y))).trans_eq (Category.comp_id _))⟩
+
 variable {Z : C}
 
 /-- A leg of `P(R S) ≤ P(R) P(S)` (freyd `powerRel_leg_bound`): for `x` simple, `z` a map and `∋° x° z ≤ R S'° ∋°`, the
