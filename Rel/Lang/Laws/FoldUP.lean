@@ -133,6 +133,35 @@ def listSnoc (E : Obj) : Core.InitialAlgebra (foldF E).relator.toMonoRelator (Li
       rw [← Core.Rel.junc_graph]
       exact foldWf E a
 
+/-- `cpL` of `F(X) = 1 + X × E` (B&dM §8.3, Ex 8.19): `inl` is `[inl]`, `inr (xs, e)` pairs each element of `xs` with
+    `e`, so (8.11) holds of the specification `Sorting` and `listSnoc` meets Theorem 8.2's `ListCp`. -/
+def listSnocCp (E : Obj) : Core.ListCp (foldF E).relator Core.Sorting.spec where
+  cpL := Core.Rel.graph (Sum.elim (fun u => [Sum.inl u]) fun p => p.1.map fun a => Sum.inr (a, p.2))
+  sort_cpL le := by
+    rintro (u | ⟨s, e⟩) m ⟨t, h, rfl⟩ <;>
+      simp only [PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
+        Core.Relator.idR] at h ⊢
+    · rcases t with u' | _
+      · refine ⟨_, rfl, Set.ext fun w => ?_, List.pairwise_singleton _ _⟩
+        rcases w with ⟨⟩ | _
+        · exact ⟨fun _ => Sum.LiftRel.inl rfl, fun _ => List.mem_singleton.2 rfl⟩
+        · exact ⟨fun h' => absurd (List.mem_singleton.1 h') Sum.inr_ne_inl, fun h' => (Sum.not_liftRel_inl_inr h').elim⟩
+      · exact (Sum.not_liftRel_inl_inr h).elim
+    · rcases t with _ | ⟨l, e'⟩
+      · exact (Sum.not_liftRel_inr_inl h).elim
+      · obtain ⟨⟨hs, hp⟩, he⟩ := Sum.liftRel_inr_inr.1 h
+        obtain rfl : e = e' := he
+        subst hs
+        refine ⟨_, rfl, Set.ext fun w => ?_, List.pairwise_map.2 (hp.imp fun h => Sum.LiftRel.inr ⟨h, rfl⟩)⟩
+        rcases w with _ | ⟨a, e''⟩
+        · exact ⟨fun h' => by obtain ⟨_, _, h'⟩ := List.mem_map.1 h'; exact (Sum.inr_ne_inl h').elim, fun h' => (Sum.not_liftRel_inr_inl h').elim⟩
+        · refine ⟨fun h' => ?_, fun h' => ?_⟩
+          · obtain ⟨b, hb, h'⟩ := List.mem_map.1 h'
+            cases h'
+            exact Sum.LiftRel.inr ⟨hb, rfl⟩
+          · obtain ⟨ha, rfl⟩ := Sum.liftRel_inr_inr.1 h'
+            exact List.mem_map.2 ⟨a, ha, rfl⟩
+
 /-- `[nil, cons]`, the initial algebra of `F(X) = 1 + E × X` on arrays, with `foldrWf`. -/
 def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (List E.El) :=
   .ofWf (Sum.elim (fun _ => []) (fun p => p.1 :: p.2) : Unit ⊕ (E.El × List E.El) → List E.El)
