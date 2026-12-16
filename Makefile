@@ -32,8 +32,8 @@ UNCHANGED = h=$$( { $(2); } | sha256sum | cut -c1-64); if [ -f $(T)/$(1).pass ] 
 PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
-GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested externs compile-diff gen-lean-check prelude-sync
-.PHONY: check main-only bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow $(GATES_LIST)
+GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested relcore externs compile-diff gen-lean-check prelude-sync
+.PHONY: check cheap main-only bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
 	echo "make check: every gate passed"
@@ -209,6 +209,26 @@ $(LAKE) build gates
 $(LAKE) query RelKernel:modules RelRun:modules Rel:modules | tr ' ' '\n' | grep -E '^Rel\.(Run|Kernel|Lang\.GenK)' | grep -v 'Test' | xargs $(LAKE) env $(GATES) listban 2> $(T)/listban.chains | sort -u > $(T)/listban.txt
 endef
 
+# every theorem of a Rel.Core module passes the checks rel_module applies to a row (gates/RelCore.lean: the module elaborated
+# again with `rel.coreCheck`, so `progLinter` itself checks it); one process per module, since a process imports dynamically
+# once; the `@[rel]` names it may cite come from every package module (gates/RelLaws.lean)
+# six module processes at once, 4-7 GB each (measured)
+RELCORE_MEM := 45000
+define relcore_NOW
+$(LAKE) build Rel.Lang.RelAttr
+$(MODS) > $(T)/relcore-mods.txt
+$(LAKE) query RelCore:modules > $(T)/relcore-core.txt
+REL_MODS=$(T)/relcore-mods.txt REL_LAWS=$(T)/relcore-laws.txt CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) lean $(CURDIR)/gates/RelLaws.lean
+rm -rf $(T)/relcore; mkdir -p $(T)/relcore
+CAP_MEM_MB=$(RELCORE_MEM) $(CAP) xargs -a $(T)/relcore-core.txt -P 6 -I{} env REL_CORE_MOD={} REL_LAWS=$(T)/relcore-laws.txt REL_OUT=$(T)/relcore $(LAKE) lean $(CURDIR)/gates/RelCore.lean
+cat $(T)/relcore/*.base | sort -u > $(T)/relcore-base.txt
+cat $(T)/relcore/*.txt | sort -t'|' -k1,1 | join -t'|' -v1 - $(T)/relcore-base.txt > $(T)/relcore.raw
+# the obligations are the index's Core theorems: one no run checked or exempted fails as unchecked
+$(SQL) "select name from decl_info where module like 'Rel.Core.%' and kind = 'thm' and internal = 0" | sort -u > $(T)/relcore-obl.txt
+cat $(T)/relcore/*.checked $(T)/relcore-base.txt | sort -u | comm -23 $(T)/relcore-obl.txt - | sed 's/$$/|unchecked: no relcore run checked it/' >> $(T)/relcore.raw
+sort -u $(T)/relcore.raw > $(T)/relcore.txt
+endef
+
 bang: index
 	$(GATE)
 	$(bang_NOW)
@@ -229,6 +249,14 @@ kernel-tested: index
 	$(kernel-tested_NOW)
 	$(call ALLOWED,kernel-tested)
 
+relcore: index
+	$(GATE)
+	$(relcore_NOW)
+	$(call ALLOWED,relcore)
+
+# the gates an agent runs before its hand-back: seconds each over the index and the built modules
+cheap: noreduce listban pointfree axioms relcore
+
 # every definition row of the rel_program prelude has a same-named Rel.Prelude declaration, or an entry with its reason
 # in gates/PreludeSync.lean's allow; it reads the rel_program registry, so it builds only the two preludes
 prelude-sync:
@@ -237,7 +265,7 @@ prelude-sync:
 	$(LAKE) env lean $(CURDIR)/gates/PreludeSync.lean
 
 # regenerate an allowlist from what violates today; read the diff before committing it
-bang-allow pointfree-allow listban-allow kernel-tested-allow: %-allow: index
+bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow: %-allow: index
 	$(GATE)
 	$($*_NOW)
 	cp $(T)/$*.txt $*-allow.txt
