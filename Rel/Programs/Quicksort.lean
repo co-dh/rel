@@ -22,11 +22,11 @@ def e : Obj.one ⟶ N.L := nil
 
 /-- p.154 join(x,a,y) = x ⧺ [a] ⧺ y -/
 def join : (N.L × N) × N.L ⟶ N.L := (snoc × 𝟙) ≫ cat
-/-- p.155 check': (x,a,y) with b ≤ a for every b in x and a ≤ b for every b in y -/
-def check' : (N.L × N) × N.L ⟶ (N.L × N) × N.L :=
-  dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor ((leq (𝟙 : N ⟶ N))° / ∋)) ⊓ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (leq (𝟙 : N ⟶ N) / ∋))
+/-- p.155 check'(R): (x,a,y) with b R a for every b in x and a R b for every b in y -/
+def check' {A : Obj} (R : A ⟶ A) : (A.L × A) × A.L ⟶ (A.L × A) × A.L :=
+  dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋))
 /-- p.155 split ⊆ check' join° perm -/
-def split : N.L ⟶ (N.L × N) × N.L := perm ≫ join° ≫ check'
+def split : N.L ⟶ (N.L × N) × N.L := perm ≫ join° ≫ check' (leq (𝟙 : N ⟶ N))
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split ≫ inr
 /-- p.155 X = (nil nil°) ∪ (join (X×id×X) split°): the hylomorphism of `c` and `[nil, join]`, each round on the
