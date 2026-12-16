@@ -51,6 +51,11 @@ attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono ksta
   mul_kstar_le_self
 -- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
 attribute [rel law] GaloisConnection.l_bot bot_le
+-- a calc over the abstract allegory (`Rel.Core`, which `rel_step` cannot serve: `Rel.Core.Step` imports it) cites
+-- the category laws, equality's laws (reversal, chaining, congruence: `⊔`, `⊓` as the functions they are) and the lattice
+attribute [rel law] CategoryTheory.Category.assoc CategoryTheory.Category.id_comp CategoryTheory.Category.comp_id
+  CategoryTheory.eq_whisker CategoryTheory.whisker_eq Eq.symm Eq.trans congrArg congrArg₂ Max.max Min.min
+  sup_bot_eq bot_sup_eq inf_sup_left sup_sup_sup_comm
 
 namespace Rel.Prog
 variable {A B : Obj}

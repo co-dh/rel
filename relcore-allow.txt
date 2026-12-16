@@ -1,14 +1,14 @@
 Rel.Core.Allegory.Tabulates.swap|not proved by one calc
-Rel.Core.Allegory.assocl_assocr|cites [congrArg₂], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term; a tactic other than rel_step
+Rel.Core.Allegory.assocl_assocr|Lean.Parser.Term.cdot is a bare Lean term; a tactic other than rel_step
 Rel.Core.Allegory.assocr_assocl|not proved by one calc
 Rel.Core.Allegory.assocr_nat_le|Lean.Parser.Term.proj is a bare Lean term; a calc inside a step; a tactic other than rel_step
 Rel.Core.Allegory.assocr_nat|not proved by one calc
-Rel.Core.Allegory.assocr_swap|cites [congrArg], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term
+Rel.Core.Allegory.assocr_swap|Lean.Parser.Term.cdot is a bare Lean term
 Rel.Core.Allegory.comp_inf_le|not proved by one calc
 Rel.Core.Allegory.comp_pair_le|a tactic other than rel_step
 Rel.Core.Allegory.corefl_comp_eq_of_le|not proved by one calc
 Rel.Core.Allegory.corefl_comp_self|not proved by one calc
-Rel.Core.Allegory.corefl_inf_comp_le|a tactic other than rel_step; cites [CategoryTheory.Category.assoc], which is no Rel declaration; Lean.Parser.Term.proj is a bare Lean term
+Rel.Core.Allegory.corefl_inf_comp_le|a tactic other than rel_step; Lean.Parser.Term.proj is a bare Lean term
 Rel.Core.Allegory.corefl_recip|not proved by one calc
 Rel.Core.Allegory.dom_comp_dom|not proved by one calc
 Rel.Core.Allegory.dom_comp_entire|not proved by one calc
@@ -44,7 +44,7 @@ Rel.Core.Allegory.prod_outl|a tactic other than rel_step
 Rel.Core.Allegory.prod_outr_le|cites [CategoryTheory.Category.id_comp], which is no Rel declaration
 Rel.Core.Allegory.prod_outr|a tactic other than rel_step
 Rel.Core.Allegory.prod_simple|not proved by one calc
-Rel.Core.Allegory.recip_id|Lean.Parser.Term.proj is a bare Lean term; cites [congrArg], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term; cites [CategoryTheory.Category.comp_id], which is no Rel declaration
+Rel.Core.Allegory.recip_id|Lean.Parser.Term.proj is a bare Lean term; Lean.Parser.Term.cdot is a bare Lean term
 Rel.Core.Allegory.recip_inf|not proved by one calc
 Rel.Core.Allegory.recip_pair_pair_le|a tactic other than rel_step
 Rel.Core.Allegory.recip_top|not proved by one calc
@@ -57,49 +57,23 @@ Rel.Core.BiRelator.prod_map_recip|unchecked: no relcore run checked it
 Rel.Core.BiRelator.sum_map_id|unchecked: no relcore run checked it
 Rel.Core.BiRelator.sum_map_mono|unchecked: no relcore run checked it
 Rel.Core.BiRelator.sum_map_recip|unchecked: no relcore run checked it
-Rel.Core.DistributiveAllegory.IsCoproduct.inr_inl|a tactic other than rel_step
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
 Rel.Core.DistributiveAllegory.comp_inl_inf|cites [inf_sup_left], which is no Rel declaration; cites [congrArg₂], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term; Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step; cites [sup_bot_eq], which is no Rel declaration
-Rel.Core.DistributiveAllegory.dom_sup|not proved by one calc
-Rel.Core.DistributiveAllegory.eq_dom_comp_junc_of_le|a tactic other than rel_step
-Rel.Core.DistributiveAllegory.eq_dom_comp_sup_of_le|not proved by one calc
-Rel.Core.DistributiveAllegory.inl_junc|a tactic other than rel_step
-Rel.Core.DistributiveAllegory.inr_junc|a tactic other than rel_step
-Rel.Core.DistributiveAllegory.junc_comp|a tactic other than rel_step
-Rel.Core.DistributiveAllegory.junc_eta|Lean.Parser.Term.proj is a bare Lean term; cites [congrArg], which is no Rel declaration; Lean.Parser.Term.cdot is a bare Lean term; cites [CategoryTheory.Category.id_comp], which is no Rel declaration
 Rel.Core.DistributiveAllegory.junc_inf|not proved by one calc
 Rel.Core.DistributiveAllegory.junc_inj|not proved by one calc
-Rel.Core.DistributiveAllegory.junc_mono|not proved by one calc
-Rel.Core.DistributiveAllegory.junc_recip|not proved by one calc
-Rel.Core.DistributiveAllegory.junc_sumMap_recip|not proved by one calc
-Rel.Core.DistributiveAllegory.junc_sup|not proved by one calc
-Rel.Core.DistributiveAllegory.junc_swap|not proved by one calc
 Rel.Core.DistributiveAllegory.recip_bot|not proved by one calc
 Rel.Core.DistributiveAllegory.recip_sup|not proved by one calc
 Rel.Core.DistributiveAllegory.sumMap_inf_junc_recip|a tactic other than rel_step
-Rel.Core.DistributiveAllegory.sumMap_junc|not proved by one calc
-Rel.Core.DivisionAllegory.comp_rdiv_le|not proved by one calc
-Rel.Core.DivisionAllegory.id_le_powerRel|not proved by one calc
-Rel.Core.DivisionAllegory.id_le_thin|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
 Rel.Core.DivisionAllegory.inductive_conjugate|not proved by one calc
 Rel.Core.DivisionAllegory.inductive_of_comp_le|not proved by one calc
 Rel.Core.DivisionAllegory.inductive_of_le|not proved by one calc
 Rel.Core.DivisionAllegory.ldiv_comp|not proved by one calc
 Rel.Core.DivisionAllegory.le_powerRel_iff|not proved by one calc
-Rel.Core.DivisionAllegory.powerRel_comp_le_comp|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_comp_le|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
-Rel.Core.DivisionAllegory.powerRel_mono|not proved by one calc
-Rel.Core.DivisionAllegory.powerRel_recip|not proved by one calc
-Rel.Core.DivisionAllegory.rdiv_comp_le|not proved by one calc
 Rel.Core.DivisionAllegory.rdiv_comp|not proved by one calc
 Rel.Core.DivisionAllegory.rdiv_map|not proved by one calc
 Rel.Core.DivisionAllegory.rdiv_sup|not proved by one calc
-Rel.Core.DivisionAllegory.recip_comp_le_recip|Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.DivisionAllegory.recip_comp_powerRel_le|not proved by one calc
-Rel.Core.DivisionAllegory.recip_comp_thin_le|Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.DivisionAllegory.thin_comp_le|Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.DivisionAllegory.thin_mono|not proved by one calc
 Rel.Core.InitialAlgebra.alpha_comp_recip_le|not proved by one calc
 Rel.Core.InitialAlgebra.alpha_member_inductive|not proved by one calc
 Rel.Core.InitialAlgebra.cor63|not proved by one calc
