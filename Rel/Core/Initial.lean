@@ -875,54 +875,85 @@ theorem dp_upper_tail (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hp : R.map Q �
     _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
     _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
+/-- **dp-laws-92**, **(9.2)** (companion 09-dynamic, B&dM p.220) with thinning: the thinned body at `M = Λ(H) est(Q)`
+    stays inside `H`: `est(Q) ≤ ∋`, `P(R) ∋ ≤ ∋ R`, `thin(Q') ∋ ≤ ∋`, `Λ(T°) ∋ = T°`, `M ≤ H`, `T° F(H) h = H`. -/
+theorem dp_thin_lower (hH : T° ≫ R.map H ≫ h = H) (Q' : _root_.Rel (R.F A) (R.F A)) :
+    Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ H :=
+  calc Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ := by
+        rel_step [est] (inf_le_left (a := ∋ᵇ) (b := (DivisionAllegory.rdiv (C := RelObj) (Q ⊔ 𝟙 B) (∋ᵇ))°))
+    _ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := by
+        rel_step [] (powerRel_comp_le_comp (C := RelObj) (m := ∋ᶠ) (n := ∋ᵇ) (R.map 𝕄 ≫ h))
+    _ ≤ Λᵀ ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := by rel_step [] (thin_comp_le (C := RelObj) (∋ᶠ) Q')
+    _ = T° ≫ R.map 𝕄 ≫ h := by rel_step [] (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°)
+    _ ≤ T° ≫ R.map H ≫ h := by
+        rel_step [] (R.map_mono (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q))
+    _ = H := by rel_step [] hH
+
+/-- **dp-laws-93**, **(9.3)** (companion 09-dynamic, B&dM p.221) with thinning: `H°` then the thinned body at `M` is
+    below `(Q ⊔ 𝟙)°`: **dp-upper-head** at `Y = thin(Q')`, `∋° thin(Q') ≤ Q'° ∋°`, the thinning condition (**dp-thin-cd**)
+    conversed, **dp-upper-tail**, `Q` transitive. -/
+theorem dp_thin_upper (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    H° ≫ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ (Q ⊔ 𝟙 B)° :=
+  calc H° ≫ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
+        rel_step [] (dp_upper_head hH hQ1 (R.map 𝕄 ≫ h) (thin (C := RelObj) (∋ᶠ) Q'))
+    _ ≤ h° ≫ R.map H° ≫ Q'° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] (recip_comp_thin_le (C := RelObj) (∋ᶠ) Q')
+    _ = (Q' ≫ R.map H ≫ h)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] (R.map_recip H)
+    _ ≤ (R.map H ≫ h ≫ Q)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] hc
+    _ = Q° ≫ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by rel_step [] (R.map_recip H)
+    _ ≤ Q° ≫ Q° := by rel_step [] (dp_upper_tail (A := A) (H := H) hQ1 hQ hp hs)
+    _ ≤ Q° := by rel_step [] (recip_mono hQ)
+    _ ≤ (Q ⊔ 𝟙 B)° := by rel_step [] (le_sup_left (a := Q) (b := 𝟙 B))
+
+/-- **dp-laws**' prefixed point (companion 09-dynamic, B&dM p.221): `M = Λ(H) est(Q)` is a prefixed point of the thinned
+    body, by `est`'s universal property (`le_Λ_comp_est`, B&dM (7.6)) from (9.2) and (9.3). -/
+theorem dp_thin_prefixed (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ ≤ 𝕄 :=
+  calc Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
+    _ ≤ 𝕄 := by
+        rel_step [] (le_Λ_comp_est (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) (dp_thin_lower hH Q')
+          (dp_thin_upper hH hQ1 hQ hp hs hc))
+
 /-- **dp-laws**, **Theorem 9.2** (companion 09-dynamic, B&dM p.221), thinning dynamic programming: for a fixed point
     `T° F(H) h = H`, `h` simple and monotonic on the preorder `Q`, and the thinning condition `Q' F(H) h ≤ F(H) h Q`
-    (**dp-thin-cd**), `μX. Λ(T°) thin(Q') P(F(X) h) est(Q) ≤ Λ(H) est(Q)`. Knaster–Tarski at `M = Λ(H) est(Q)`, split by
-    `le_Λ_comp_est_iff` into **dp-laws-92** (9.2), the body below `H`, and **dp-laws-93** (9.3), `H°` body below `Q°`. -/
+    (**dp-thin-cd**), `μX. Λ(T°) thin(Q') P(F(X) h) est(Q) ≤ Λ(H) est(Q)`: Knaster–Tarski at the prefixed point
+    `M = Λ(H) est(Q)` (`dp_thin_prefixed`). -/
 theorem dynamic_programming_thin (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
     (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
-    mu (fun X => Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
-  mu_le <| le_Λ_comp_est (C := RelObj)
-    (calc Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
-          ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ :=
-            comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (inf_le_left : est (C := RelObj) Q ≤ _)))
-        _ ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h :=
-            comp_mono le_rfl (comp_mono le_rfl (powerRel_comp_le_comp (C := RelObj) _))
-        _ = Λᵀ ≫ (thin (∋ᶠ) Q' ≫ ∋ᶠ) ≫ R.map 𝕄 ≫ h := by simp only [Relation.comp_assoc]
-        _ ≤ Λᵀ ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h := comp_mono le_rfl (comp_mono (thin_comp_le (C := RelObj) _ _) le_rfl)
-        _ = T° ≫ R.map 𝕄 ≫ h := (Relation.comp_assoc ..).symm.trans (congrArg (· ≫ _) (Λ_eps_eq (C := RelObj) _))
-        _ ≤ T° ≫ R.map H ≫ h := comp_mono le_rfl (comp_mono (R.map_mono (Λ_comp_est_le (C := RelObj) H Q)) le_rfl)
-        _ = H := hH)
-     (calc H° ≫ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
-          ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ thin (∋ᶠ) Q' ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := dp_upper_head hH hQ1 _ _
-        _ = h° ≫ R.map H° ≫ ((∋ᶠ)° ≫ thin (∋ᶠ) Q') ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
-            simp only [Relation.comp_assoc]
-        _ ≤ h° ≫ R.map H° ≫ (Q'° ≫ (∋ᶠ)°) ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) :=
-            comp_mono le_rfl (comp_mono le_rfl (comp_mono (recip_comp_thin_le (C := RelObj) _ _) le_rfl))
-        _ = (Q' ≫ R.map H ≫ h)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
-            simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
-        _ ≤ (R.map H ≫ h ≫ Q)° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := comp_mono (recip_mono hc) le_rfl
-        _ = Q° ≫ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) := by
-            simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
-        _ ≤ Q° ≫ Q° := comp_mono le_rfl (dp_upper_tail hQ1 hQ hp hs)
-        _ = (Q ≫ Q)° := (Relation.flip_comp ..).symm
-        _ ≤ Q° := recip_mono hQ
-        _ ≤ (Q ⊔ 𝟙 B)° := recip_mono le_sup_left)
+    mu (fun X => Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
+  calc mu (fun X => Λᵀ ≫ thin (C := RelObj) (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ)
+    _ ≤ 𝕄 := mu_le (dp_thin_prefixed hH hQ1 hQ hp hs hc)
+
+/-- Exercise 9.1's body (companion 09-dynamic, B&dM p.220): the body of Theorem 9.1 is below the thinned one at
+    `Q' = 𝟙`, as `𝟙 ≤ thin(𝟙)` (**thin-laws** row 5). -/
+theorem dp_body_le_thin (X : _root_.Rel A B) :
+    Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ ≤
+      Λᵀ ≫ thin (C := RelObj) (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ :=
+  calc Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ
+    _ ≤ Λᵀ ≫ thin (C := RelObj) (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ := by
+        rel_step [] (Rel.comp_mono (id_le_thin (C := RelObj) (∋ᶠ) (le_refl (𝟙 (R.F A))))
+          (le_refl (powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ)))
+
+/-- Exercise 9.1's thinning condition (companion 09-dynamic, B&dM p.220): at `Q' = 𝟙` it is `Q` reflexive. -/
+theorem dp_thin_cond_id (hQ1 : 𝟙 B ≤ Q) : 𝟙 (R.F A) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q :=
+  calc 𝟙 (R.F A) ≫ R.map H ≫ h = R.map H ≫ h ≫ 𝟙 B := by rel_step [] rfl
+    _ ≤ R.map H ≫ h ≫ Q := by rel_step [] hQ1
 
 /-- **dp-thm**, **Theorem 9.1** (companion 09-dynamic, B&dM p.220), dynamic programming: for a fixed point
     `T° F(H) h = H` and `h` simple and monotonic on the preorder `Q`, `μX. Λ(T°) P(F(X) h) est(Q) ≤ Λ(H) est(Q)`.
-    Exercise 9.1: Theorem 9.2 at `Q' = 𝟙`, whose thinning condition is `Q` reflexive and `𝟙 ≤ thin(𝟙)`. -/
+    Exercise 9.1: Theorem 9.2 at `Q' = 𝟙`, whose body is above (`dp_body_le_thin`) and whose thinning condition is `Q`
+    reflexive (`dp_thin_cond_id`). -/
 theorem dynamic_programming (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) :
     mu (fun X => Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) ≤ 𝕄 :=
   calc mu (fun X => Λᵀ ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ)
-      ≤ mu (fun X => Λᵀ ≫ thin (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) := mu_mono fun X =>
-        comp_mono le_rfl ((Relation.eq_comp ..).symm.le.trans (comp_mono (id_le_thin (C := RelObj) _ le_rfl) le_rfl))
-    _ ≤ 𝕄 := dynamic_programming_thin hH hQ1 hQ hp hs <|
-        calc 𝟙 (R.F A) ≫ R.map H ≫ h = (R.map H ≫ h) ≫ 𝟙 B := by rw [Relation.eq_comp, Relation.comp_eq]
-          _ ≤ (R.map H ≫ h) ≫ Q := comp_mono le_rfl hQ1
-          _ = R.map H ≫ h ≫ Q := Relation.comp_assoc ..
+      ≤ mu (fun X => Λᵀ ≫ thin (C := RelObj) (∋ᶠ) (𝟙 (R.F A)) ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map X ≫ h) ≫ estᵠ) :=
+        mu_mono dp_body_le_thin
+    _ ≤ 𝕄 := dynamic_programming_thin hH hQ1 hQ hp hs (dp_thin_cond_id hQ1)
 
 /-- **greedy-lower**, **Theorem 10.1 (i)** (companion 10-greedy p.136, B&dM p.245): the greedy body at a spec `M ≤ H`
     returns only what `H` returns, for any `H` with `T° F(H) h ≤ H`. `L`, `m`, `E` stand for `Λ(T°)`, `∋`, `est(Q')`, read
