@@ -1748,6 +1748,28 @@ variable {C D E : Obj}
 @[rel law] theorem prodCompSndEntire {R : A ⟶ B} (S : C ⟶ D) (hR : dom R = 𝟙) : (R × S) ≫ π₂ = π₂ ≫ S := by
   rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_outr (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct S hR
 
+/-- `Λ 𝟙`, a value to its singleton set, is entire: `𝟙` is simple (`lamSimpleEntire`). -/
+@[rel law] theorem lamIdEntire : dom (Λ (𝟙 : A ⟶ A)) = 𝟙 :=
+  lamSimpleEntire (le_of_eq (by rel_step [] (Relation.comp_eq (r := (𝟙 : A ⟶ A)°))))
+
+/-- `Λ 𝟙 elems ∋ = 𝟙`: the one-element array's only member is its element (`lamEps` at `𝟙`). -/
+@[rel law] theorem wrapMem : (Λ (𝟙 : A ⟶ A) ≫ elems) ≫ «∋» = 𝟙 :=
+  calc (Λ (𝟙 : A ⟶ A) ≫ elems) ≫ «∋» = Λ 𝟙 ≫ (elems ≫ «∋») := Relation.comp_assoc ..
+    _ = 𝟙 := lamEps 𝟙 lamIdEntire
+
+/-- `snoc ∋ = π₁ ∋ ∪ π₂`: a member of `xs ++ [x]` is a member of `xs` or `x`; `catMem`, then `wrapMem`. -/
+@[rel law] theorem snocMem : ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L) ≫ «∋» = π₁ ≫ «∋» ⊔ π₂ :=
+  calc ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L) ≫ «∋» = (𝟙 × (Λ 𝟙 ≫ elems)) ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋») := by
+        rel_step [] (catMem (C := A))
+    _ = (𝟙 × (Λ 𝟙 ≫ elems)) ≫ π₁ ≫ «∋» ⊔ (𝟙 × (Λ 𝟙 ≫ elems)) ≫ π₂ ≫ «∋» := by
+        rel_step [] (Core.Rel.comp_union (𝟙 × (Λ 𝟙 ≫ elems) : A.L × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»))
+    _ = π₁ ≫ «∋» ⊔ (𝟙 × (Λ 𝟙 ≫ elems)) ≫ π₂ ≫ «∋» := by
+        rel_step [] (prodCompFstEntire (𝟙 : A.L ⟶ A.L) (S := (Λ 𝟙 ≫ elems : A ⟶ A.L))
+          ((Core.Allegory.dom_comp_entire (C := Core.RelObj) (Λ (𝟙 : A ⟶ A)) elemsEntire).trans lamIdEntire))
+    _ = π₁ ≫ «∋» ⊔ π₂ ≫ (Λ 𝟙 ≫ elems) ≫ «∋» := by
+        rel_step [] (prodCompSndEntire (R := (𝟙 : A.L ⟶ A.L)) (Λ 𝟙 ≫ elems : A ⟶ A.L) domId)
+    _ = π₁ ≫ «∋» ⊔ π₂ := by rel_step [] (wrapMem (A := A))
+
 
 /-- The reassociation `⟨π₁π₁, ⟨π₁π₂, π₂⟩⟩ : (A × C) × P ⟶ A × (C × P)` is natural for `×`:
     `((R × S) × T) assocr = assocr (R × (S × T))`. -/
@@ -1830,6 +1852,16 @@ variable {C D E : Obj}
 /-- Freyd.Alg.RelProd.comp_pair_le: `X ⟨R, S⟩ ⊑ ⟨X R, X S⟩`. -/
 @[rel law] theorem compPairLe (X : D ⟶ C) (R : C ⟶ A) (S : C ⟶ B) : X ≫ ⟨R, S⟩ ≤ ⟨X ≫ R, X ≫ S⟩ :=
   Core.Rel.comp_rpair_le X R S
+
+/-- `⟨R, S⟩ π₁ ⊑ R`: the first projection of a pair; `Allegory.pair_outl` (`dom S R`) then `dom S ⊑ 𝟙`. -/
+@[rel law] theorem pairFstLe (R : C ⟶ A) (S : C ⟶ B) : ⟨R, S⟩ ≫ π₁ ≤ R := by
+  rw [pair, Core.Rel.rpair_eq_pair]
+  exact (Core.Allegory.pair_outl (C := Core.RelObj) Core.Rel.isProduct R S).le.trans ((Core.Rel.comp_mono inf_le_left le_rfl).trans Relation.eq_comp.le)
+
+/-- `⟨R, S⟩ π₂ ⊑ S`: the second projection of a pair; `Allegory.pair_outr` (`dom R S`) then `dom R ⊑ 𝟙`. -/
+@[rel law] theorem pairSndLe (R : C ⟶ A) (S : C ⟶ B) : ⟨R, S⟩ ≫ π₂ ≤ S := by
+  rw [pair, Core.Rel.rpair_eq_pair]
+  exact (Core.Allegory.pair_outr (C := Core.RelObj) Core.Rel.isProduct R S).le.trans ((Core.Rel.comp_mono inf_le_left le_rfl).trans Relation.eq_comp.le)
 
 /-- The pair of the projections is the identity (Freyd.Alg.RelProd.pair_fst_snd): `⟨π₁, π₂⟩ = 𝟙`. -/
 @[rel law] theorem pairFstSnd : (⟨π₁, π₂⟩ : A × B ⟶ A × B) = 𝟙 := Core.Rel.rpair_fst_snd
