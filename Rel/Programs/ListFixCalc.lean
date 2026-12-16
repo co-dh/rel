@@ -7,8 +7,8 @@ rel_module
 
 /-! # Lists as a fixed point (`doc/list-as-fix.zh.typ`), the `rel_program listFix` rows as Lean declarations
 
-Ported so far: `up`, `upLax`, `down`, `downLax`, `consNat`. The row laws are laws in `Rel/Lang/Laws/Prog.lean`:
-`catNat`, `tauNat`, `typeFunctor`, `headLax` (as `atLax`), `dropOneLax` (as `tailLax`), `dropLastLax` (as `initLax`),
+Ported so far: `up`, `upLax`, `down`, `downLax`. The row laws are laws in `Rel/Lang/Laws/Prog.lean`:
+`consNat`, `catNat`, `tauNat`, `typeFunctor`, `headLax` (as `atLax`), `dropOneLax` (as `tailLax`), `dropLastLax` (as `initLax`),
 `takeLastLax` (as `lastLax`), `zipLax2` (as `zipLax`), `foldrCons` (as `foldRCons`); `forkLe` is `compPairLe`,
 `catFork` is `Core.Rel.rpair_rprodMap` then `catNat`, `prodCross` is `Core.BiRelator.prod.map_comp`, `Fcomp`
 `Lid` `Lmono` `Lconv` are `Rel.Lang.listRelator`'s fields, and `concatFold` is the prelude's definition of
@@ -73,14 +73,6 @@ def upN : A.N n ⟶ A.N n := toListN ≫ up ≫ toListN°
 def downN : A.N n ⟶ A.N n := toListN ≫ down ≫ toListN°
 /-- B&dM p.182: `moves = Λ(up ∪ 𝟙 ∪ down)`. -/
 def moves : A.N n ⟶ (A.N n).P := Λ (upN ⊔ 𝟙 ⊔ downN)
-
-/-- `cons` is natural: `cons L(S) = (S × L(S)) cons`, from `L` as the fold `⦇nil, (S × 𝟙) cons⦈ʳ`. -/
-theorem consNat (S : A ⟶ B) : cons ≫ L S = (S × L S) ≫ cons :=
-  calc cons ≫ L S = cons ≫ ⦇nil, (S × 𝟙) ≫ cons⦈ʳ := by rel_step [nil] (typeFunctor S)
-    _ = (𝟙 × ⦇nil, (S × 𝟙) ≫ cons⦈ʳ) ≫ (S × 𝟙) ≫ cons := by
-      rel_step [] (foldRCons nil ((S × 𝟙) ≫ cons))
-    _ = (𝟙 × L S) ≫ (S × 𝟙) ≫ cons := by rel_step [nil] (typeFunctor S)
-    _ = (S × L S) ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 S (L S) 𝟙)
 
 /-- `L⁺(R) toList = toList L(R)`: `L⁺` is `L` read on the arrays. -/
 theorem lplusToList (R : A ⟶ B) : lplus R ≫ toList = toList ≫ L R :=

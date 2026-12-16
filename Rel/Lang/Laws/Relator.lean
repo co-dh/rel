@@ -115,11 +115,25 @@ def snocRelator : Core.Relator :=
 
 /-- Companion (2.7b) p.13, `nil` leg: `nil L(S) = nil`: `L(S)` relates `[]` to `[]` only, the `nil` clause of
     `List.Forall₂`. -/
-@[rel_den] theorem nilNat_den {α β : Type} (S : _root_.Rel α β) :
-    Core.Rel.graph (fun _ : Unit => ([] : List α)) ≫ listRelator.map S = Core.Rel.graph fun _ => [] :=
+@[rel_den] theorem nilNat_den {γ α β : Type} (S : _root_.Rel α β) :
+    Core.Rel.graph (fun _ : γ => ([] : List α)) ≫ listRelator.map S = Core.Rel.graph fun _ => [] :=
   Core.Rel.ext fun _ ys => by
     simp only [Relation.Comp, Core.Rel.graph, exists_eq_left]
     exact List.forall₂_nil_left_iff
+
+/-- Companion (2.7b) p.13, `cons` leg read on the cons list: `cons L(S) = (S × L(S)) cons`, the `cons` clause
+    of `List.Forall₂`. -/
+@[rel_den] theorem consNat_den {α β : Type} (S : _root_.Rel α β) :
+    Core.Rel.graph (fun p : α × List α => p.1 :: p.2) ≫ listRelator.map S =
+      Core.Rel.rprodMap S (listRelator.map S) ≫ Core.Rel.graph fun p : β × List β => p.1 :: p.2 :=
+  Core.Rel.ext fun ⟨x, xs⟩ zs => by
+    simp only [Relation.Comp, Core.Rel.graph, Core.Rel.rprodMap, exists_eq_left, Prod.exists]
+    constructor
+    · intro h
+      obtain ⟨y, ws, hy, hw, rfl⟩ := List.forall₂_cons_left_iff.1 h
+      exact ⟨y, ws, ⟨hy, hw⟩, rfl⟩
+    · rintro ⟨y, ws, ⟨hy, hw⟩, rfl⟩
+      exact List.Forall₂.cons hy hw
 
 /-- Companion (2.7b) p.13, `snoc` leg: `snoc L(S) = (L(S) × S) snoc`: `L(S)` splits a list at its last
     element, the one pointwise step of `α`'s naturality, since `List.Forall₂` is defined by `cons`. -/

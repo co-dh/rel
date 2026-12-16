@@ -1510,37 +1510,21 @@ theorem lamBotElems_iff {X C : Obj} (u : X.El) (ys : List C.El) : (Λ (⊥ : X �
   · rintro rfl
     exact ⟨(), trivial, (lamBotElems_iff _ _).2 rfl⟩
 
-/-- `nil` is natural: `nil L(R) = nil`. -/
+/-- Companion (2.7b) p.13, the `nil` leg of `α` natural: `nil L(R) = nil`, the `_den` bridge `Lang.nilNat_den`. -/
 @[rel law] theorem nilNat {X : Obj} (R : A ⟶ B) : (Λ (⊥ : X ⟶ A) ≫ elems) ≫ L R = Λ (⊥ : X ⟶ B) ≫ elems := by
-  funext u ys
-  apply propext
-  rw [lamBotElems_iff]
-  constructor
-  · rintro ⟨xs, hx, h⟩
-    rw [lamBotElems_iff] at hx
-    subst hx
-    simpa only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2, List.forall₂_nil_left_iff] using h
-  · rintro rfl
-    exact ⟨[], (lamBotElems_iff _ _).2 rfl, by simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2]; exact .nil⟩
+  have h : ∀ C : Obj, (Λ (⊥ : X ⟶ C) ≫ elems) = Core.Rel.graph fun _ => [] :=
+    fun C => Core.Rel.ext fun u ys => by rw [lamBotElems_iff]; simp only [Core.Rel.graph]
+  rw [h, h, L]; exact Lang.nilNat_den R
 
-/-- `L` is the type functor of the right fold (AOP §5.5): `L(S) = ⦇nil, (S × 𝟙) cons⦈ʳ`. -/
-@[rel law] theorem typeFunctor (S : A ⟶ B) : L S = ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ := by
-  funext xs ys
-  apply propext
-  rw [foldR_iff]
-  simp only [L, ← Lang.mapDen_eq_listRelator, Lang.mapDen_all2]
-  induction xs generalizing ys with
-  | nil => rw [List.forall₂_nil_left_iff, List.foldr_nil, lamBotElems_iff]
-  | cons x xs ih =>
-    rw [List.forall₂_cons_left_iff, List.foldr_cons]
-    simp only [← ih]
-    simp only [prod, cons, Core.Rel.rprodMap, Core.Rel.graph, Relation.Comp, Prod.exists]
-    constructor
-    · rintro ⟨b, zs, hb, hz, rfl⟩
-      exact ⟨zs, hz, b, zs, ⟨hb, rfl⟩, rfl⟩
-    · rintro ⟨zs, hz, b, zs', ⟨hb, h1⟩, h2⟩
-      subst h1 h2
-      exact ⟨_, _, hb, hz, rfl⟩
+/-- Companion (2.7b) p.13, the `cons` leg of `α` natural: `cons L(S) = (S × L(S)) cons`, the `_den` bridge
+    `Lang.consNat_den` (`L(S)` is `List.Forall₂ S`, defined by `cons`). -/
+@[rel law] theorem consNat (S : A ⟶ B) : cons ≫ L S = (S × L S) ≫ cons := Lang.consNat_den S
+
+/-- `L` is the type functor of the right fold (AOP §5.5, (2.13)): `L(S) = ⦇nil, (S × 𝟙) cons⦈ʳ`, the universal property
+    `foldrUP` at `α` natural (`nilNat`, `consNat`). -/
+@[rel law] theorem typeFunctor (S : A ⟶ B) : L S = ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ :=
+  (foldrUP _ _ (L S)).2 ⟨nilNat S,
+    (consNat S).trans (by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 S (L S) 𝟙))⟩
 
 /-- `zip` is lax natural: `(L(S) × L(T)) zip ⊑ zip L(S × T)`, an equality only on lists of one length. -/
 @[rel law] theorem zipLax {C D : Obj} (S : A ⟶ B) (T : C ⟶ D) : (L S × L T) ≫ zip ≤ zip ≫ L (S × T) := by
@@ -1751,14 +1735,6 @@ variable {C D E : Obj}
   simp only [prod, pair, π₁, π₂, Relation.Comp, Core.Rel.rprodMap, Core.Rel.rpair, Core.Rel.graph, Prod.exists]
   aesop
 
-/-- Companion (2.7b) p.13, the `cons` leg of `α` natural: `cons L(S) = (𝟙 × L(S)) (S × 𝟙) cons`, the `cons`
-    cancellation (`foldRCons`) of `L(S)` read as the fold `⦇nil, (S × 𝟙) cons⦈ʳ` (`typeFunctor`). -/
-@[rel law] theorem consNat (S : A ⟶ B) : cons ≫ L S = (𝟙 × L S) ≫ (S × 𝟙) ≫ cons :=
-  calc cons ≫ L S
-      = cons ≫ ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ := by rw [typeFunctor]
-    _ = (𝟙 × ⦇Λ (⊥ : Obj.one ⟶ B) ≫ elems, (S × 𝟙) ≫ cons⦈ʳ) ≫ (S × 𝟙) ≫ cons := foldRCons ..
-    _ = (𝟙 × L S) ≫ (S × 𝟙) ≫ cons := by rw [← typeFunctor]
-
 /-- Companion (2.7c) p.13, type functor fusion `T(f) ⦇h⦈ = ⦇F(f,𝟙) h⦈` on the right fold with a parameter:
     `(L(S) × k) ⦇e, f⦈ʳₚ = ⦇k e, (S × 𝟙) f⦈ʳₚ`, by `foldRP_up` with `L(S)` moved past `nil` (`nilNat`) and `cons`
     (`consNat`). -/
@@ -1768,22 +1744,22 @@ variable {C D E : Obj}
   refine (foldRP_up _ _ _).2 ⟨?_, ?_⟩
   · calc ((Λ (⊥ : Obj.one ⟶ A) ≫ elems) × 𝟙) ≫ (L S × k) ≫ ⦇e, f⦈ʳₚ
         = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems) ≫ L S × 𝟙 ≫ k) ≫ ⦇e, f⦈ʳₚ := by
-          rw [← Relation.comp_assoc]; simp only [prod, Core.BiRelator.prod.map_comp]
+          rel_step [prod] (Core.BiRelator.prod.map_comp (Λ (⊥ : Obj.one ⟶ A) ≫ elems) (L S) 𝟙 k)
+      _ = ((Λ (⊥ : Obj.one ⟶ D) ≫ elems) × k) ≫ ⦇e, f⦈ʳₚ := by rel_step [] (nilNat (X := Obj.one) S)
       _ = ((𝟙 × k) ≫ ((Λ (⊥ : Obj.one ⟶ D) ≫ elems) × 𝟙)) ≫ ⦇e, f⦈ʳₚ := by
-          rw [nilNat]; simp only [prod, Core.BiRelator.prod.map_comp, Relation.comp_eq, Relation.eq_comp]
-      _ = (𝟙 × k) ≫ π₂ ≫ e := by rw [Relation.comp_assoc, h1]
-      _ = π₂ ≫ k ≫ e := by rw [← Relation.comp_assoc, prodCompSndEntire k domId, Relation.comp_assoc]
+          rel_step [prod] (Core.BiRelator.prod.map_comp 𝟙 (Λ (⊥ : Obj.one ⟶ D) ≫ elems) k 𝟙)
+      _ = (𝟙 × k) ≫ π₂ ≫ e := by rel_step [] h1
+      _ = π₂ ≫ k ≫ e := by rel_step [] (prodCompSndEntire k (domId (A := Obj.one)))
   · calc (cons × 𝟙) ≫ (L S × k) ≫ ⦇e, f⦈ʳₚ
-        = (cons ≫ L S × 𝟙 ≫ k) ≫ ⦇e, f⦈ʳₚ := by
-          rw [← Relation.comp_assoc]; simp only [prod, Core.BiRelator.prod.map_comp]
-      _ = (((S × L S) × k) ≫ (cons × 𝟙)) ≫ ⦇e, f⦈ʳₚ := by
-          rw [consNat]
-          simp only [← Relation.comp_assoc, prod, Core.BiRelator.prod.map_comp, Relation.comp_eq, Relation.eq_comp]
-      _ = ((S × L S) × k) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ⦇e, f⦈ʳₚ) ≫ f := by rw [Relation.comp_assoc, h2]
-      _ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (S × (L S × k)) ≫ (𝟙 × ⦇e, f⦈ʳₚ) ≫ f := by
-          rw [← Relation.comp_assoc, prodAssocNat, Relation.comp_assoc]
+        = (cons ≫ L S × 𝟙 ≫ k) ≫ ⦇e, f⦈ʳₚ := by rel_step [prod] (Core.BiRelator.prod.map_comp cons (L S) 𝟙 k)
+      _ = ((S × L S) ≫ cons × k) ≫ ⦇e, f⦈ʳₚ := by rel_step [] (consNat S)
+      _ = (((S × L S) × k) ≫ (cons × 𝟙)) ≫ ⦇e, f⦈ʳₚ := by rel_step [prod] (Core.BiRelator.prod.map_comp (S × L S) cons k 𝟙)
+      _ = ((S × L S) × k) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ⦇e, f⦈ʳₚ) ≫ f := by rel_step [] h2
+      _ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (S × (L S × k)) ≫ (𝟙 × ⦇e, f⦈ʳₚ) ≫ f := by rel_step [] (prodAssocNat S (L S) k)
+      _ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (S × (L S × k) ≫ ⦇e, f⦈ʳₚ) ≫ f := by
+          rel_step [prod] (Core.BiRelator.prod.map_comp S 𝟙 (L S × k) (⦇e, f⦈ʳₚ))
       _ = ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × (L S × k) ≫ ⦇e, f⦈ʳₚ) ≫ (S × 𝟙) ≫ f := by
-          simp only [← Relation.comp_assoc, prod, Core.BiRelator.prod.map_comp, Relation.comp_eq, Relation.eq_comp]
+          rel_step [prod] (Core.BiRelator.prod.map_comp 𝟙 S ((L S × k) ≫ ⦇e, f⦈ʳₚ) 𝟙)
 
 /-- `cat` is natural (companion (2.7c) p.13): `(L S × L S) cat = cat L S`, both sides the fold
     `⦇L(S), (S × 𝟙) cons⦈ʳₚ`: the left by type functor fusion (`foldRP_fmapFusion`), the right by fusion
@@ -1792,7 +1768,8 @@ variable {C D E : Obj}
   calc (L S × L S) ≫ ⦇𝟙, cons⦈ʳₚ
       = ⦇L S ≫ 𝟙, (S × 𝟙) ≫ cons⦈ʳₚ := foldRP_fmapFusion S (L S) 𝟙 cons
     _ = ⦇𝟙 ≫ L S, (S × 𝟙) ≫ cons⦈ʳₚ := by rw [Relation.comp_eq, Relation.eq_comp]
-    _ = ⦇𝟙, cons⦈ʳₚ ≫ L S := (foldRP_fusion 𝟙 cons (L S) _ (consNat S)).symm
+    _ = ⦇𝟙, cons⦈ʳₚ ≫ L S := (foldRP_fusion 𝟙 cons (L S) _
+      ((consNat S).trans (by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 S (L S) 𝟙)))).symm
 
 /-- `concat` is natural: `⦇nil, cat⦈ L(R) = L(L(R)) ⦇nil, cat⦈`, by `foldFusion` (premises `nilNat`, `catNat`) and
     `fmapFusion`. -/
