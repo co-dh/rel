@@ -2080,8 +2080,8 @@ open Allegory in
 
 @[rel_norm] theorem RelObj.id_def (X : RelObj.{u}) : 𝟙 X = @Eq X.carrier := rfl
 
-/-! ### The derived laws on the root `Rel α β`: the domain `𝓓 R = 𝟙 ∩ R R°` (Freyd §2.13)
-  `𝓓 R ≤ 𝟙` and `𝓓 R ≤ R R°` are `inf_le_left`, `inf_le_right`; monotonicity is `galois_dom_top.monotone_l`. -/
+/-! ### The root `Rel α β`: its coproduct, product and unit; a law the classes state (dom's, Freyd §2.13; the
+  distributive and division laws) is cited at `(C := RelObj)`, read through `RelObj.comp_def`. -/
 
 -- declares into `Rel.Core.Rel`, beside the pointwise laws these replace: the project namespace `Rel`, then the type's
 set_option linter.dupNamespace false
@@ -2090,65 +2090,7 @@ namespace Rel
 variable {α β γ δ : Type u}
 open scoped Rel.Core.Rel
 
--- notation, not a def: each law then states the body `Rel.Prog.dom` unfolds to, so it applies to `dom R` as it stands
-local notation:max "𝓓" R:max => (𝟙 _ ⊓ R ≫ R°)
-
-/-- `𝓓 (R S) ⊑ 𝓓 R` -/
-theorem dom_comp_le (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ S) ≤ 𝓓 R :=
-  calc 𝓓 (R ≫ S) ≤ 𝓓 R := by
-        rel_step [Allegory.dom] (Allegory.dom_comp_le (C := RelObj) R S)
-
-/-- Locality: `𝓓 (R 𝓓 S) = 𝓓 (R S)` -/
-theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = 𝓓 (R ≫ S) :=
-  calc 𝓓 (R ≫ 𝓓 S) = 𝓓 (R ≫ S) := by
-        rel_step [Allegory.dom] (Allegory.dom_comp_dom (C := RelObj) R S)
-
-/-- `R° R ⊑ 𝟙`, `𝓓 (R S) = 𝟙` ⟹ `R ⊑ R 𝓓 S` -/
-theorem le_comp_dom {R : Rel α β} (S : Rel β γ) (hs : R° ≫ R ≤ 𝟙 _) (h : 𝓓 (R ≫ S) = 𝟙 _) : R ≤ R ≫ 𝓓 S :=
-  calc R ≤ R ≫ 𝓓 S := by
-        rel_step [] (Allegory.le_comp_dom (C := RelObj) S hs h)
-
-/-- `S° R ⊑ R T ⟹ 𝓓 R S ⊑ S 𝓓 R` -/
-theorem dom_comp_le_comp_dom_of {R : Rel α β} {S : Rel α α} {T : Rel β β} (h : S° ≫ R ≤ R ≫ T) :
-    𝓓 R ≫ S ≤ S ≫ 𝓓 R :=
-  calc 𝓓 R ≫ S ≤ S ≫ 𝓓 R := by
-        rel_step [Allegory.dom] (Allegory.dom_comp_le_comp_dom_of (C := RelObj) h)
-
-/-- `P ⊑ 𝟙`, `S° = S`, `P S ⊑ S P` ⟹ `P S = S P` -/
-theorem corefl_comp_eq_of_le {P S : Rel α α} (hP : P ≤ 𝟙 _) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : P ≫ S = S ≫ P :=
-  calc P ≫ S = S ≫ P := by
-        rel_step [] (Allegory.corefl_comp_eq_of_le (C := RelObj) hP hS h)
-
-/-- `A, B ⊑ 𝟙` commuting with `S` ⟹ `(A ⊓ B) S ⊑ S (A ⊓ B)` -/
-theorem corefl_inf_comp_le {A B : Rel α α} {S : Rel α α} (hA : A ≤ 𝟙 _) (hB : B ≤ 𝟙 _) (hAS : A ≫ S ≤ S ≫ A)
-    (hBS : B ≫ S ≤ S ≫ B) : (A ⊓ B) ≫ S ≤ S ≫ (A ⊓ B) :=
-  calc (A ⊓ B) ≫ S ≤ S ≫ (A ⊓ B) := by
-        rel_step [] (Allegory.corefl_inf_comp_le (C := RelObj) hA hB hAS hBS)
-
-/-- An `R` above `𝟙` is entire: `𝟙 ⊑ R ⟹ 𝓓 R = 𝟙` -/
-theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 α :=
-  calc 𝓓 R = 𝟙 α := by
-        rel_step [Allegory.dom] (Allegory.dom_eq_id_of_id_le (C := RelObj) h)
-
-/-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁` -/
-theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : X / S₁ ≫ S₂ = X / S₂ / S₁ :=
-  calc X / S₁ ≫ S₂ = X / S₂ / S₁ := by
-        rel_step [] (DivisionAllegory.rdiv_comp (C := RelObj) X S₁ S₂)
-
-/-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)` -/
-theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : S₁ ≫ S₂ \ X = (S₂) \ (S₁ \ X) :=
-  calc S₁ ≫ S₂ \ X = (S₂) \ (S₁ \ X) := by
-        rel_step [] (DivisionAllegory.ldiv_comp (C := RelObj) S₁ S₂ X)
-
 /-! ### The distributive laws and the coproduct `[R,S]` on the root `Rel α β` (Freyd §2.2, B&dM 5.9) -/
-
-theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) :=
-  calc R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) := by
-        rel_step [] (DistributiveAllegory.comp_sup (C := RelObj) R S T)
-
-theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ⊔ S) ≫ T = (R ≫ T) ⊔ (S ≫ T) :=
-  calc (R ⊔ S) ≫ T = (R ≫ T) ⊔ (S ≫ T) := by
-        rel_step [] (DistributiveAllegory.sup_comp (C := RelObj) R S T)
 
 @[rel_recip] theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° :=
   calc (R ⊔ S)° = R° ⊔ S° := by
@@ -2221,15 +2163,6 @@ theorem lam_sup (R S : Rel α β) :
   exact PowerAllegory.lam_sup (C := RelObj) isProduct R S
 
 
-/-- `Λ(U R ⊔ S) est(Q) = U R ⊔ V S` over a coreflexive partition: `PowerAllegory.lam_sup_comp_est` at `RelObj`. -/
-theorem lam_sup_comp_est {R S : Rel α β} {U V : Rel α α} (Q : Rel β β) (hR : R° ≫ R ≤ 𝟙 β) (hS : S° ≫ S ≤ 𝟙 β)
-    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 β)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 β) = ⊥) (hRe : 𝟙 α ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 α)
-    (hUV' : U ⊓ V = ⊥) :
-    Relation.Comp (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) (Relation.Comp U R ⊔ S))
-      (PowerAllegory.est (C := RelObj) (Y := .of β) Q) = Relation.Comp U R ⊔ Relation.Comp V S :=
-  calc Relation.Comp (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) (Relation.Comp U R ⊔ S))
-        (PowerAllegory.est (C := RelObj) (Y := .of β) Q) = Relation.Comp U R ⊔ Relation.Comp V S := by
-        rel_step [] (PowerAllegory.lam_sup_comp_est (C := RelObj) Q hR hS hb hs hRe hUV hUV')
 /-- A one-point type is the unit: `⊤ ≤ 𝟙` as its points are equal, `⊤` entire as it has one. -/
 theorem unitObj : Allegory.UnitObj (C := RelObj) (.of PUnit) where
   top_le_id a b _ := Subsingleton.elim a b

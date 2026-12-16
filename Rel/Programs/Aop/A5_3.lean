@@ -21,7 +21,7 @@ variable {A B C D : Obj}
 theorem juncRecipJunc (U : A ⟶ D) (V : B ⟶ D) (R : A ⟶ C) (S : B ⟶ C) :
     [U, V]° ≫ [R, S] = U° ≫ R ⊔ V° ≫ S := calc
   [U, V]° ≫ [R, S] = (U° ≫ inl ⊔ V° ≫ inr) ≫ [R, S] := by rel_step [junc] rfl
-  _ = (U° ≫ inl) ≫ [R, S] ⊔ (V° ≫ inr) ≫ [R, S] := Core.Rel.union_comp _ _ _
+  _ = (U° ≫ inl) ≫ [R, S] ⊔ (V° ≫ inr) ≫ [R, S] := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (U° ≫ inl) (V° ≫ inr) [R, S])
   _ = U° ≫ R ⊔ (V° ≫ inr) ≫ [R, S] := by rel_step [] (Core.Rel.inl_junc R S)
   _ = U° ≫ R ⊔ V° ≫ S := by rel_step [] (Core.Rel.inr_junc R S)
 
@@ -45,3 +45,4 @@ theorem u2JuncLamEps (R : A ⟶ C) (S : B ⟶ C) (hS : dom (Λ S) = 𝟙) :
   _ = S := lamEps S hS
 
 end Rel.Programs.Aop
+

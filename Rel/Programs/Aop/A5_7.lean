@@ -25,8 +25,9 @@ theorem compSlides {Ta : A ⟶ A'} {Tb : B ⟶ B'} {Tc : C ⟶ C'} {X : A' ⟶ B
 /-- Companion (5.7c) row 3, p.30 (Freyd.Alg.union_slides): lax squares on `X` and `Y` give one on `X ∪ Y`. -/
 theorem unionSlides {Ta : A ⟶ A'} {Tb : B ⟶ B'} {X Y : A' ⟶ B'} {X' Y' : A ⟶ B} (hX : Ta ≫ X ≤ X' ≫ Tb)
     (hY : Ta ≫ Y ≤ Y' ≫ Tb) : Ta ≫ (X ⊔ Y) ≤ (X' ⊔ Y') ≫ Tb :=
-  calc Ta ≫ (X ⊔ Y) = Ta ≫ X ⊔ Ta ≫ Y := Core.Rel.comp_union Ta X Y
+  calc Ta ≫ (X ⊔ Y) = Ta ≫ X ⊔ Ta ≫ Y := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) Ta X Y)
     _ ≤ X' ≫ Tb ⊔ Y' ≫ Tb := sup_le_sup hX hY
-    _ = (X' ⊔ Y') ≫ Tb := by rel_step [] (Core.Rel.union_comp X' Y' Tb)
+    _ = (X' ⊔ Y') ≫ Tb := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) X' Y' Tb)
 
 end Rel.Programs.Aop
+

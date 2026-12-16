@@ -57,7 +57,7 @@ variable {A : Obj}
 @[rel law] theorem pairNilCorEntire {X : Obj} (Q : X ⟶ A) : dom (⟨𝟙, nil⟩ ≫ cor (Q / «∋») : X ⟶ X × A.L) = 𝟙 :=
   calc dom (⟨𝟙, nil⟩ ≫ cor (Q / «∋») : X ⟶ X × A.L)
       = dom ((⟨𝟙, nil⟩ : X ⟶ X × A.L) ≫ (π₁ ≫ (Q / «∋») ⊓ π₂)) :=
-        Core.Rel.dom_comp_dom (⟨𝟙, nil⟩ : X ⟶ X × A.L) (π₁ ≫ (Q / «∋») ⊓ π₂)
+        Core.Allegory.dom_comp_dom (C := Core.RelObj) (⟨𝟙, nil⟩ : X ⟶ X × A.L) (π₁ ≫ (Q / «∋») ⊓ π₂)
     _ = dom ((⟨𝟙, nil⟩ : X ⟶ X × A.L) ≫ π₁ ≫ (Q / «∋») ⊓ (⟨𝟙, nil⟩ : X ⟶ X × A.L) ≫ π₂) := by
         rel_step [] (simpleCompInf (Core.Rel.rpair_simple (R := (𝟙 : X ⟶ X)) (le_of_eq (by rel_step [] (Relation.comp_eq (r := (𝟙 : X ⟶ X)°)))) nilSimple)
           (π₁ ≫ (Q / «∋») : X × A.L ⟶ A.L) π₂)
@@ -163,7 +163,7 @@ variable {A : Obj}
   le_antisymm ((Core.Rel.galois_rdiv «∋»).l_le (foldLe ((Core.Rel.galois_rdiv «∋»).le_u
     (calc ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ nil ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat) ≫ «∋»
       _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ nil ≫ «∋» ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
-          rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ (nil : Obj.one ⟶ A.L)) (Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat) («∋» : A.L ⟶ A))
+          rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ (nil : Obj.one ⟶ A.L)) (Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat) («∋» : A.L ⟶ A))
       _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ ⊥ ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
           rel_step [] (nilMem (A := A) (X := Obj.one))
       _ = ⊥ ⊔ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat ≫ «∋» := by
@@ -173,7 +173,7 @@ variable {A : Obj}
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋») := by
           rel_step [cat] (catMem (C := A))
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁ ≫ «∋» ⊔ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₂ ≫ «∋») := by
-          rel_step [] (Core.Rel.comp_union (⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ : (A.L × A.L) × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»))
+          rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ : (A.L × A.L) × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»))
       _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((⟨π₁ ≫ π₁, π₂⟩ ≫ snoc) ≫ «∋» ⊔ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₂ ≫ «∋») := by
           rel_step [] (pairFstLe (⟨π₁ ≫ π₁, π₂⟩ ≫ snoc : (A.L × A.L) × A ⟶ A.L) (π₁ ≫ π₂))
       _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((⟨π₁ ≫ π₁, π₂⟩ ≫ snoc) ≫ «∋» ⊔ (π₁ ≫ π₂) ≫ «∋») := by
@@ -181,7 +181,7 @@ variable {A : Obj}
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (⟨π₁ ≫ π₁, π₂⟩ ≫ (π₁ ≫ «∋» ⊔ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
           rel_step [snoc, cat] (snocMem (A := A))
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((⟨π₁ ≫ π₁, π₂⟩ ≫ π₁ ≫ «∋» ⊔ ⟨π₁ ≫ π₁, π₂⟩ ≫ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
-          rel_step [] (Core.Rel.comp_union (⟨π₁ ≫ π₁, π₂⟩ : (A.L × A.L) × A ⟶ A.L × A) (π₁ ≫ «∋») π₂)
+          rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (⟨π₁ ≫ π₁, π₂⟩ : (A.L × A.L) × A ⟶ A.L × A) (π₁ ≫ «∋») π₂)
       _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (((π₁ ≫ π₁) ≫ «∋» ⊔ ⟨π₁ ≫ π₁, π₂⟩ ≫ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
           rel_step [] (pairFstLe (π₁ ≫ π₁ : (A.L × A.L) × A ⟶ A.L) π₂)
       _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((π₁ ≫ π₁ ≫ «∋» ⊔ π₂) ⊔ π₁ ≫ π₂ ≫ «∋») := by
@@ -189,11 +189,11 @@ variable {A : Obj}
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ ((π₁ ≫ π₁ ≫ «∋» ⊔ π₁ ≫ π₂ ≫ «∋») ⊔ π₂) := by
           rel_step [] (sup_right_comm (π₁ ≫ π₁ ≫ «∋» : (A.L × A.L) × A ⟶ A) π₂ (π₁ ≫ π₂ ≫ «∋»))
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋») ⊔ π₂) := by
-          rel_step [] (Core.Rel.comp_union (π₁ : (A.L × A.L) × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»)).symm
+          rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (π₁ : (A.L × A.L) × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»)).symm
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (cat° × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ cat ≫ «∋» ⊔ π₂) := by
           rel_step [cat] (catMem (C := A)).symm
       _ = Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ ((cat° × (𝟙 : A ⟶ A)) ≫ π₁ ≫ cat ≫ «∋» ⊔ (cat° × (𝟙 : A ⟶ A)) ≫ π₂) := by
-          rel_step [] (Core.Rel.comp_union (cat° × (𝟙 : A ⟶ A)) (π₁ ≫ cat ≫ «∋») π₂)
+          rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (cat° × (𝟙 : A ⟶ A)) (π₁ ≫ cat ≫ «∋») π₂)
       _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ cat° ≫ cat ≫ «∋» ⊔ (cat° × (𝟙 : A ⟶ A)) ≫ π₂) := by
           rel_step [] (prodCompFst (cat° : A.L ⟶ A.L × A.L) (𝟙 : A ⟶ A))
       _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ cat° ≫ cat ≫ «∋» ⊔ π₂ ≫ 𝟙) := by
@@ -201,7 +201,7 @@ variable {A : Obj}
       _ ≤ Row.snoc° ≫ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ (π₁ ≫ «∋» ⊔ π₂) := by
           rel_step [cat] (catSimple (C := A))
       _ = Row.snoc° ≫ ((((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ π₁ ≫ «∋» ⊔ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ π₂) := by
-          rel_step [] (Core.Rel.comp_union (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) (π₁ ≫ «∋») π₂)
+          rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) (π₁ ≫ «∋») π₂)
       _ ≤ Row.snoc° ≫ (π₁ ≫ ((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) ≫ «∋» ⊔ (((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) × (𝟙 : A ⟶ A)) ≫ π₂) := by
           rel_step [] (prodCompFst ((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) (𝟙 : A ⟶ A))
       _ ≤ Row.snoc° ≫ (π₁ ≫ ((«∋» : A.L ⟶ A) / («∋» : A.L ⟶ A)) ≫ «∋» ⊔ π₂ ≫ 𝟙) := by
@@ -254,7 +254,7 @@ variable {A : Obj}
         rel_step [] ((inf_comm (π₁ ≫ C) (π₂ ≫ T°)).le.trans (Core.Rel.modular π₂ T° (π₁ ≫ C)))
     _ ≤ (𝟙 × T) ≫ dom ((π₁ ≫ C' ⊓ π₂) ≫ T°) := by
         rel_step [] ((inf_le_inf_left π₂ (Core.Rel.comp_mono (le_refl π₁) h)).trans (inf_comm π₂ (π₁ ≫ C')).le)
-    _ ≤ (𝟙 × T) ≫ cor C' := Core.Rel.comp_mono le_rfl (Core.Rel.dom_comp_le _ _)
+    _ ≤ (𝟙 × T) ≫ cor C' := Core.Rel.comp_mono le_rfl (Core.Allegory.dom_comp_le (C := Core.RelObj) _ _)
 
 /-- `⟨Q, Q / ∋⟩ cons ⊑ Q / ∋`: if `b Q a` and `b` is `Q`-related to every member of `x`, it is to every member of `a :: x`
     (B&dM p.155, split-step's `check'`); `cons ∋ = π₁ ∪ π₂ ∋` (`consMem`), then the division's counit (`galois_rdiv`). -/
@@ -262,7 +262,7 @@ variable {A : Obj}
   (Core.Rel.galois_rdiv «∋»).le_u
     (calc (⟨Q, Q / «∋»⟩ ≫ (cons : A × A.L ⟶ A.L)) ≫ «∋» = ⟨Q, Q / «∋»⟩ ≫ (π₁ ⊔ π₂ ≫ «∋») := by rel_step [] (consMem (A := A))
       _ = ⟨Q, Q / «∋»⟩ ≫ π₁ ⊔ ⟨Q, Q / «∋»⟩ ≫ π₂ ≫ «∋» := by
-          rel_step [] (Core.Rel.comp_union (⟨Q, Q / «∋»⟩ : B ⟶ A × A.L) π₁ (π₂ ≫ «∋»))
+          rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (⟨Q, Q / «∋»⟩ : B ⟶ A × A.L) π₁ (π₂ ≫ «∋»))
       _ ≤ Q ⊔ ⟨Q, Q / «∋»⟩ ≫ π₂ ≫ «∋» := by rel_step [] (pairFstLe Q (Q / «∋»))
       _ ≤ Q ⊔ (Q / «∋») ≫ «∋» := by rel_step [] (pairSndLe Q (Q / «∋»))
       _ ≤ Q ⊔ Q := by rel_step [] ((Core.Rel.galois_rdiv («∋» : A.L ⟶ A)).l_u_le Q)
@@ -661,3 +661,4 @@ theorem foldSum_iff {l : List Int64} (hl : ∀ x ∈ l, 0 ≤ x.toInt) (t : Int6
       rw [Int64.toInt_add, hu, ht]; simp only [Int.bmod]; split <;> omega
 
 end Rel.Prelude
+

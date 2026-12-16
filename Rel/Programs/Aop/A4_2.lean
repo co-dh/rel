@@ -32,8 +32,8 @@ theorem recipOfCompId {R : A ⟶ B} {S : B ⟶ A} (h1 : 𝟙 ≤ R ≫ S) (h2 : 
 
 /-- `𝟙 ⊑ R S` gives `𝟙 ⊑ dom(R)`: `dom(R S) = 𝟙` and `dom(R S) ⊑ dom(R)`. -/
 theorem idLeDomOfCompId {R : A ⟶ B} {S : B ⟶ A} (h : 𝟙 ≤ R ≫ S) : 𝟙 ≤ dom R :=
-  calc 𝟙 ≤ dom (R ≫ S) := ge_of_eq (Core.Rel.dom_eq_id_of_id_le h)
-    _ ≤ dom R := Core.Rel.dom_comp_le R S
+  calc 𝟙 ≤ dom (R ≫ S) := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_eq_id_of_id_le (C := Core.RelObj) h)
+    _ ≤ dom R := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_le (C := Core.RelObj) R S)
 
 /-- Companion Proposition 4.1, p.15 (Freyd.Alg.recip_of_comp_id), the entire half: `𝟙 ⊑ R S` gives `dom(R) = 𝟙`, as `dom(R) ⊑ 𝟙` and `𝟙 ⊑ dom(R)`. -/
 theorem entireOfCompId {R : A ⟶ B} {S : B ⟶ A} (h : 𝟙 ≤ R ≫ S) : dom R = 𝟙 :=
@@ -55,3 +55,4 @@ theorem simpleDistInterRecip {g : C ⟶ B} {X Y : A ⟶ B} (hg : simple g) : (X 
     _ = X ≫ g° ⊓ Y ≫ g° := inf_of_le_right (simpleDistInterRecipGe hg)
 
 end Rel.Programs.Aop
+

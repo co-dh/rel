@@ -19,7 +19,7 @@ variable {A B C : Obj}
 
 /-- Companion (0.7a) row 8, p.4 (Freyd.Alg.entire_comp): entire relations compose. -/
 theorem entireComp {R : A ⟶ B} {S : B ⟶ C} (hR : dom R = 𝟙) (hS : dom S = 𝟙) : dom (R ≫ S) = 𝟙 :=
-  calc dom (R ≫ S) = dom (R ≫ dom S) := by rel_step [dom] (Core.Rel.dom_comp_dom R S)
+  calc dom (R ≫ S) = dom (R ≫ dom S) := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) R S)
     _ = dom R := by rel_step [] hS
     _ = 𝟙 := hR
 
@@ -28,7 +28,7 @@ theorem entireOfCompEntire {R : A ⟶ B} {S : B ⟶ C} (h : dom (R ≫ S) = 𝟙
   calc dom R = dom R ⊓ 𝟙 := by rel_step [dom] (inf_of_le_left (inf_le_left (a := 𝟙) (b := R ≫ R°)))
     _ = dom R ⊓ dom (R ≫ S) := by rel_step [] h
     _ = dom (R ≫ S) ⊓ dom R := inf_comm _ _
-    _ = dom (R ≫ S) := by rel_step [dom] (inf_of_le_left (Core.Rel.dom_comp_le R S))
+    _ = dom (R ≫ S) := by rel_step [dom, Core.Allegory.dom] (inf_of_le_left (Core.Allegory.dom_comp_le (C := Core.RelObj) R S))
     _ = 𝟙 := h
 
 /-- Companion (0.7a) row 8, p.4 (Freyd.Alg.simple_comp): simple relations compose. -/
@@ -49,3 +49,4 @@ theorem eqOfLeEntireSimple {X Y : A ⟶ B} (hX : dom X = 𝟙) (hY : Y° ≫ Y �
     _ = Y := inf_of_le_right (eqOfLeEntireSimpleGe hX hY h)
 
 end Rel.Programs.Aop
+

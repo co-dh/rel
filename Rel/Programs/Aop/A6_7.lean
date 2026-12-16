@@ -38,7 +38,7 @@ theorem preorderPrefixed (R0 R1 : A ⟶ A) (h1 : 𝟙 ≤ R1) (h2 : R1 ≫ R1 �
 /-- Freyd.Alg.comp_star_body_le (10-appendix.typ:470). -/
 theorem compStarBodyLe (R0 R3 : E ⟶ E) (R1 : D ⟶ E) (R2 : D ⟶ D) (h1 : R1 ≫ R0 ≤ R2 ≫ R1) :
     R1 ≫ (𝟙 ⊔ R0 ≫ R3) ≤ R1 ⊔ R2 ≫ R1 ≫ R3 :=
-  calc R1 ≫ (𝟙 ⊔ R0 ≫ R3) = R1 ≫ 𝟙 ⊔ R1 ≫ R0 ≫ R3 := by rel_step [] (Core.Rel.comp_union R1 𝟙 (R0 ≫ R3))
+  calc R1 ≫ (𝟙 ⊔ R0 ≫ R3) = R1 ≫ 𝟙 ⊔ R1 ≫ R0 ≫ R3 := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) R1 𝟙 (R0 ≫ R3))
     _ = R1 ⊔ (R1 ≫ R0) ≫ R3 := by rel_step [] (Relation.comp_eq (r := R1))
     _ ≤ R1 ⊔ (R2 ≫ R1) ≫ R3 := sup_le_sup le_rfl (Core.Rel.comp_mono h1 le_rfl)
     _ = R1 ⊔ R2 ≫ R1 ≫ R3 := by rel_step [] (Relation.comp_assoc R2 R1 R3)
@@ -67,3 +67,4 @@ theorem starSimulation (A' : E ⟶ E) (B : D ⟶ E) (C : D ⟶ D) (h : B ≫ A' 
     _ ≤ C∗ ≫ B := Core.Rel.mu_le (sup_le (leIdComp one_le_kstar B) (starSimulationStep A' B C h))
 
 end Rel.Programs.Aop
+
