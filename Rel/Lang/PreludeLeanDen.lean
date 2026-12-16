@@ -244,4 +244,53 @@ theorem filterSpec {p : A ⟶ A} (hp : p ≤ 𝟙) : (filter p : A.L ⟶ A.L) �
       · rintro ⟨h | rfl, hx⟩
         exacts [⟨h, hx⟩, absurd ⟨_, rfl, _, hx, _, hx, rfl⟩ hn]
 
+
+/-- `sum` at `long` is the fold of `stepDen add` from `0`, which refuses a wrap or the null. -/
+theorem sum_long_iff (l : List Int64) (t : Int64) :
+    (sum : Obj.long.L ⟶ Obj.long) l t ↔ Lang.foldDen (E := Obj.long) (V := Obj.long) (fun _ b => b = 0) (Lang.stepDen Kernel.Ew.add) l t := by
+  rw [← sumAt_long]
+  show Lang.sumDen .i64 l t ↔ _
+  rw [Lang.sumDen_fold (by decide)]
+  rfl
+
+/-- The sum of words not below `0`, as integers, is not below `0`. -/
+theorem toInt_sum_nonneg : ∀ {l : List Int64}, (∀ x ∈ l, 0 ≤ x.toInt) → 0 ≤ (l.map Int64.toInt).sum
+  | [], _ => by decide
+  | y :: l, h => by
+    simp only [List.map_cons, List.sum_cons]
+    have := h y (List.mem_cons_self ..)
+    have := toInt_sum_nonneg fun z hz => h z (List.mem_cons_of_mem y hz)
+    omega
+
+/-- On words not below `0` the fold of `stepDen add` is the exact sum, defined while that stays below `2^63`. -/
+theorem foldSum_iff {l : List Int64} (hl : ∀ x ∈ l, 0 ≤ x.toInt) (t : Int64) :
+    Lang.foldDen (E := Obj.long) (V := Obj.long) (fun _ b => b = 0) (Lang.stepDen Kernel.Ew.add) l t ↔
+      (l.map Int64.toInt).sum < 2 ^ 63 ∧ t.toInt = (l.map Int64.toInt).sum := by
+  induction l using List.reverseRecOn generalizing t with
+  | nil =>
+    rw [Lang.foldDen_nil]
+    simp only [List.map_nil, List.sum_nil]
+    constructor
+    · rintro rfl; exact ⟨by decide, rfl⟩
+    · rintro ⟨-, h⟩; exact Int64.toInt_inj.1 (by rw [h]; rfl)
+  | append_singleton l x ih =>
+    have hx : 0 ≤ x.toInt := hl x (List.mem_append_right _ (List.mem_singleton_self x))
+    have ih := fun u => ih (fun y hy => hl y (List.mem_append_left _ hy)) u
+    have h0 := toInt_sum_nonneg fun y hy => hl y (List.mem_append_left _ hy)
+    have hnul : ∀ y : Int64, 0 ≤ y.toInt → y ≠ Alg.nul := fun y hy e => by subst e; revert hy; decide
+    rw [Lang.foldDen_snoc]
+    simp only [List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons, List.sum_nil]
+    constructor
+    · rintro ⟨u, hu, hs⟩
+      obtain ⟨-, -, h1, h2, rfl⟩ := (Lang.stepDen_add_iff _ _ _).1 hs
+      obtain ⟨-, hu⟩ := (ih u).1 hu
+      refine ⟨by omega, ?_⟩
+      rw [Int64.toInt_add]; simp only [Int.bmod]; split <;> omega
+    · rintro ⟨hlt, ht⟩
+      have hu : (Int64.ofInt (l.map Int64.toInt).sum).toInt = (l.map Int64.toInt).sum := by
+        rw [Int64.toInt_ofInt]; simp only [Int.bmod, Int64.size]; split <;> omega
+      refine ⟨_, (ih _).2 ⟨by omega, hu⟩, (Lang.stepDen_add_iff _ _ _).2
+        ⟨hnul _ (by omega), hnul _ hx, by omega, by omega, Int64.toInt_inj.1 ?_⟩⟩
+      rw [Int64.toInt_add, hu, ht]; simp only [Int.bmod]; split <;> omega
+
 end Rel.Prelude
