@@ -34,7 +34,7 @@ theorem lamDen_comp_mem_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : 
 
 /-- `X° Λ(X) ≤ ∋°` on arrays. -/
 theorem recip_comp_lamDen_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : X° ≫ lamDen X ≤ memDen° :=
-  recip_comp_le_recip ((lamDen_le X).trans inf_le_right)
+  Core.DivisionAllegory.recip_comp_le_recip (C := Core.RelObj) ((lamDen_le X).trans inf_le_right)
 
 /-- `∋° est(Q) ≤ (Q ⊔ 𝟙)°` on arrays, `Q` the pair test read back (`qtDen`). -/
 theorem recip_mem_comp_estDen_le {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :

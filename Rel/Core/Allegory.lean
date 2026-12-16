@@ -2095,98 +2095,64 @@ local notation:max "𝓓" R:max => (𝟙 _ ⊓ R ≫ R°)
 
 /-- `𝓓 (R S) ⊑ 𝓓 R` -/
 theorem dom_comp_le (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ S) ≤ 𝓓 R :=
-  Allegory.dom_comp_le (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S
-
-/-- `𝓓 R R = R` -/
-theorem dom_comp_self (R : Rel α β) : 𝓓 R ≫ R = R :=
-  Allegory.dom_comp_self (C := RelObj) (X := .of α) (Y := .of β) R
-
-/-- `R (S ⊓ T) ⊑ R S ⊓ R T` -/
-theorem comp_inf_le (R : Rel α β) (S T : Rel β γ) : R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ T) :=
-  Allegory.comp_inf_le (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
-
-/-- `R ⊑ S ⟹ 𝓓 R ⊑ 𝓓 S` -/
-theorem dom_mono {R S : Rel α β} (h : R ≤ S) : 𝓓 R ≤ 𝓓 S :=
-  Allegory.dom_mono (C := RelObj) (X := .of α) (Y := .of β) h
+  calc 𝓓 (R ≫ S) ≤ 𝓓 R := by
+        rel_step [Allegory.dom] (Allegory.dom_comp_le (C := RelObj) R S)
 
 /-- Locality: `𝓓 (R 𝓓 S) = 𝓓 (R S)` -/
 theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = 𝓓 (R ≫ S) :=
-  Allegory.dom_comp_dom (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S
-
-/-- `𝓓 R S ⊑ S 𝓓 (S° R)` -/
-theorem dom_comp_le_comp_dom (R : Rel α β) (S : Rel α γ) : 𝓓 R ≫ S ≤ S ≫ 𝓓 (S° ≫ R) :=
-  Allegory.dom_comp_le_comp_dom (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S
+  calc 𝓓 (R ≫ 𝓓 S) = 𝓓 (R ≫ S) := by
+        rel_step [Allegory.dom] (Allegory.dom_comp_dom (C := RelObj) R S)
 
 /-- `R° R ⊑ 𝟙`, `𝓓 (R S) = 𝟙` ⟹ `R ⊑ R 𝓓 S` -/
 theorem le_comp_dom {R : Rel α β} (S : Rel β γ) (hs : R° ≫ R ≤ 𝟙 _) (h : 𝓓 (R ≫ S) = 𝟙 _) : R ≤ R ≫ 𝓓 S :=
-  Allegory.le_comp_dom (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) S hs h
+  calc R ≤ R ≫ 𝓓 S := by
+        rel_step [] (Allegory.le_comp_dom (C := RelObj) S hs h)
 
 /-- `S° R ⊑ R T ⟹ 𝓓 R S ⊑ S 𝓓 R` -/
 theorem dom_comp_le_comp_dom_of {R : Rel α β} {S : Rel α α} {T : Rel β β} (h : S° ≫ R ≤ R ≫ T) :
     𝓓 R ≫ S ≤ S ≫ 𝓓 R :=
-  Allegory.dom_comp_le_comp_dom_of (C := RelObj) (X := .of α) (Y := .of β) h
+  calc 𝓓 R ≫ S ≤ S ≫ 𝓓 R := by
+        rel_step [Allegory.dom] (Allegory.dom_comp_le_comp_dom_of (C := RelObj) h)
 
 /-- `P ⊑ 𝟙`, `S° = S`, `P S ⊑ S P` ⟹ `P S = S P` -/
 theorem corefl_comp_eq_of_le {P S : Rel α α} (hP : P ≤ 𝟙 _) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : P ≫ S = S ≫ P :=
-  Allegory.corefl_comp_eq_of_le (C := RelObj) (X := .of α) hP hS h
+  calc P ≫ S = S ≫ P := by
+        rel_step [] (Allegory.corefl_comp_eq_of_le (C := RelObj) hP hS h)
 
 /-- `A, B ⊑ 𝟙` commuting with `S` ⟹ `(A ⊓ B) S ⊑ S (A ⊓ B)` -/
 theorem corefl_inf_comp_le {A B : Rel α α} {S : Rel α α} (hA : A ≤ 𝟙 _) (hB : B ≤ 𝟙 _) (hAS : A ≫ S ≤ S ≫ A)
     (hBS : B ≫ S ≤ S ≫ B) : (A ⊓ B) ≫ S ≤ S ≫ (A ⊓ B) :=
-  Allegory.corefl_inf_comp_le (C := RelObj) (X := .of α) hA hB hAS hBS
-
-/-- `T m ⊑ m ⟹ (A / m) T ⊑ A / m` -/
-theorem rdiv_comp_le {A : Rel α γ} {m : Rel β γ} {T : Rel β β} (h : T ≫ m ≤ m) : (A / m) ≫ T ≤ A / m :=
-  DivisionAllegory.rdiv_comp_le (C := RelObj) (V := .of α) (Y := .of β) (Z := .of γ) h
+  calc (A ⊓ B) ≫ S ≤ S ≫ (A ⊓ B) := by
+        rel_step [] (Allegory.corefl_inf_comp_le (C := RelObj) hA hB hAS hBS)
 
 /-- An `R` above `𝟙` is entire: `𝟙 ⊑ R ⟹ 𝓓 R = 𝟙` -/
 theorem dom_eq_id_of_id_le {R : Rel α α} (h : 𝟙 α ≤ R) : 𝓓 R = 𝟙 α :=
-  Allegory.dom_eq_id_of_id_le (C := RelObj) (X := .of α) h
-
-/-- The modular law in its second form: `R S ⊓ T ≤ R (S ⊓ R° T)` -/
-theorem modular' (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ T ≤ R ≫ (S ⊓ (R° ≫ T)) :=
-  Allegory.modular' (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
-
-/-- `W ≤ ⊤ (𝟙 ⊓ ⊤ W)` -/
-theorem le_top_ran (W : Rel α β) : W ≤ (⊤ : Rel α β) ≫ (𝟙 β ⊓ (⊤ : Rel β α) ≫ W) :=
-  Allegory.le_top_ran (C := RelObj) (X := .of α) (Y := .of β) W
-
-/-- A coreflexive `Q` with `⊤ ≤ ⊤ Q` is `𝟙` -/
-theorem id_le_of_top_le {Q : Rel β β} (hQ : Q ≤ 𝟙 β) (h : (⊤ : Rel β β) ≤ ⊤ ≫ Q) : 𝟙 β ≤ Q :=
-  Allegory.id_le_of_top_le (C := RelObj) (Y := .of β) hQ h
+  calc 𝓓 R = 𝟙 α := by
+        rel_step [Allegory.dom] (Allegory.dom_eq_id_of_id_le (C := RelObj) h)
 
 /-- Right adjoints compose: `X / (S₁ S₂) = (X / S₂) / S₁` -/
 theorem rdiv_comp (X : Rel α δ) (S₁ : Rel β γ) (S₂ : Rel γ δ) : X / S₁ ≫ S₂ = X / S₂ / S₁ :=
-  DivisionAllegory.rdiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) X S₁ S₂
-
-/-- `R° L ≤ S°` for any `L ≤ (S / R)°` -/
-theorem recip_comp_le_recip {R : Rel α β} {S : Rel γ β} {L : Rel α γ} (h : L ≤ (S / R)°) : R° ≫ L ≤ S° :=
-  DivisionAllegory.recip_comp_le_recip (C := RelObj) (X := .of α) (Y := .of β) (W := .of γ) h
+  calc X / S₁ ≫ S₂ = X / S₂ / S₁ := by
+        rel_step [] (DivisionAllegory.rdiv_comp (C := RelObj) X S₁ S₂)
 
 /-- `(S₁ S₂) \ X = S₂ \ (S₁ \ X)` -/
 theorem ldiv_comp (S₁ : Rel α β) (S₂ : Rel β γ) (X : Rel α δ) : S₁ ≫ S₂ \ X = (S₂) \ (S₁ \ X) :=
-  DivisionAllegory.ldiv_comp (C := RelObj) (V := .of α) (X := .of β) (Y := .of γ) (Z := .of δ) S₁ S₂ X
+  calc S₁ ≫ S₂ \ X = (S₂) \ (S₁ \ X) := by
+        rel_step [] (DivisionAllegory.ldiv_comp (C := RelObj) S₁ S₂ X)
 
 /-! ### The distributive laws and the coproduct `[R,S]` on the root `Rel α β` (Freyd §2.2, B&dM 5.9) -/
 
 theorem comp_union (R : Rel α β) (S T : Rel β γ) : R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) :=
-  DistributiveAllegory.comp_sup (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
+  calc R ≫ (S ⊔ T) = (R ≫ S) ⊔ (R ≫ T) := by
+        rel_step [] (DistributiveAllegory.comp_sup (C := RelObj) R S T)
 
 theorem union_comp (R S : Rel α β) (T : Rel β γ) : (R ⊔ S) ≫ T = (R ≫ T) ⊔ (S ≫ T) :=
-  DistributiveAllegory.sup_comp (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S T
-
-theorem comp_zero (R : Rel α β) : R ≫ (⊥ : Rel β γ) = ⊥ :=
-  DistributiveAllegory.comp_bot (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R
-
-theorem zero_comp (R : Rel β γ) : (⊥ : Rel α β) ≫ R = ⊥ :=
-  DistributiveAllegory.bot_comp (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R
+  calc (R ⊔ S) ≫ T = (R ≫ T) ⊔ (S ≫ T) := by
+        rel_step [] (DistributiveAllegory.sup_comp (C := RelObj) R S T)
 
 @[rel_recip] theorem recip_union (R S : Rel α β) : (R ⊔ S)° = R° ⊔ S° :=
-  DistributiveAllegory.recip_sup (C := RelObj) (X := .of α) (Y := .of β) R S
-
-/-- `R / S` turns joins in `S` into meets. -/
-theorem rdiv_union (X : Rel α γ) (S S' : Rel β γ) : X / (S ⊔ S') = X / S ⊓ X / S' :=
-  DivisionAllegory.rdiv_sup (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) X S S'
+  calc (R ⊔ S)° = R° ⊔ S° := by
+        rel_step [] (DistributiveAllegory.recip_sup (C := RelObj) R S)
 
 /-- `inl`, `inr` are the injections of the coproduct `α ⊕ β`. -/
 theorem isCoproduct :
@@ -2261,7 +2227,9 @@ theorem lam_sup_comp_est {R S : Rel α β} {U V : Rel α α} (Q : Rel β β) (hR
     (hUV' : U ⊓ V = ⊥) :
     Relation.Comp (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) (Relation.Comp U R ⊔ S))
       (PowerAllegory.est (C := RelObj) (Y := .of β) Q) = Relation.Comp U R ⊔ Relation.Comp V S :=
-  PowerAllegory.lam_sup_comp_est (C := RelObj) Q hR hS hb hs hRe hUV hUV'
+  calc Relation.Comp (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) (Relation.Comp U R ⊔ S))
+        (PowerAllegory.est (C := RelObj) (Y := .of β) Q) = Relation.Comp U R ⊔ Relation.Comp V S := by
+        rel_step [] (PowerAllegory.lam_sup_comp_est (C := RelObj) Q hR hS hb hs hRe hUV hUV')
 /-- A one-point type is the unit: `⊤ ≤ 𝟙` as its points are equal, `⊤` entire as it has one. -/
 theorem unitObj : Allegory.UnitObj (C := RelObj) (.of PUnit) where
   top_le_id a b _ := Subsingleton.elim a b
@@ -2313,16 +2281,6 @@ theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' �
 /-- `[R ∪ R', S ∪ S'] = [R, S] ∪ [R', S']`: the coproduct of relations keeps joins. -/
 theorem junc_sup (R R' : Rel α γ) (S S' : Rel β γ) : junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' :=
   DistributiveAllegory.junc_sup (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R R' S S'
-
-/-- `(· f) ⊣ (· f°)` for a map `f` -/
-theorem galois_comp_map {f : Rel α β} (hE : 𝟙 α ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 β) :
-    GaloisConnection (α := Rel γ α) (β := Rel γ β) (· ≫ f) (· ≫ f°) :=
-  Allegory.galois_comp_map (C := RelObj) (X := .of γ) (Y := .of α) (Z := .of β) hE hS
-
-/-- `(f° ·) ⊣ (f ·)` for a map `f` -/
-theorem galois_map_comp {f : Rel α β} (hE : 𝟙 α ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 β) :
-    GaloisConnection (α := Rel α γ) (β := Rel β γ) (f° ≫ ·) (f ≫ ·) :=
-  Allegory.galois_map_comp (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) hE hS
 
 /-- A coreflexive is its own converse: `C° = C` -/
 theorem corefl_recip (P : α → Prop) : flip (corefl P) = corefl P :=
