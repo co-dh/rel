@@ -341,6 +341,11 @@ theorem Rel.graph_simple {α β : Type} (f : α → β) : (graph f)° ≫ graph 
   fun _ _ ⟨_, h1, h2⟩ => (h1 : _ = _).trans (h2 : _ = _).symm
 
 set_option linter.dupNamespace false in
+/-- A graph is entire, `𝟙 ≤ f f°`: the set model's reading of `f` total. -/
+theorem Rel.graph_entire {α β : Type} (f : α → β) : 𝟙 α ≤ graph f ≫ (graph f)° :=
+  fun a _ h => h ▸ (graph_recip_graph f f a a).2 rfl
+
+set_option linter.dupNamespace false in
 /-- `f f° = 𝟙` for an injective `f` (the set model's reading of `f` monic). -/
 theorem Rel.graph_comp_recip_of_injective {α β : Type} {f : α → β} (hf : Function.Injective f) :
     graph f ≫ (graph f)° = 𝟙 α :=
@@ -447,21 +452,32 @@ theorem fold_mutual {C : Type} (h : _root_.Rel (R.F (B × C)) B) (k : _root_.Rel
     rpair f g = I.fold (rpair h k) :=
   calc rpair f g = I.fold (rpair h k) := I.fold_unique (rpair h k) (I.fold_mutual_cond h k hfs hgs hf hg)
 
+/-- The first side condition of banana split (B&dM Exercise 3.6, p.57): cancellation, `⟨⦇h⦈,⦇k⦈⟩ π₁ = ⦇h⦈` (`⦇k⦈`
+    entire), `F` keeping composition. -/
+theorem fold_split_fst {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C) (ke : 𝟙 A ≤ I.fold k ≫ (I.fold k)°) :
+    graph I.alpha ≫ I.fold h = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₁ ≫ h :=
+  calc graph I.alpha ≫ I.fold h = R.map (I.fold h) ≫ h := I.fold_cancel h
+    _ = R.map (rpair (I.fold h) (I.fold k) ≫ Rel.π₁) ≫ h := by rel_step [] (rpair_fst (R := I.fold h) ke)
+    _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₁ ≫ h := by
+        rel_step [] (R.map_comp (rpair (I.fold h) (I.fold k)) Rel.π₁)
+
+/-- The second side condition of banana split: cancellation, `⟨⦇h⦈,⦇k⦈⟩ π₂ = ⦇k⦈` (`⦇h⦈` entire), `F` keeping
+    composition. -/
+theorem fold_split_snd {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C) (he : 𝟙 A ≤ I.fold h ≫ (I.fold h)°) :
+    graph I.alpha ≫ I.fold k = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₂ ≫ k :=
+  calc graph I.alpha ≫ I.fold k = R.map (I.fold k) ≫ k := I.fold_cancel k
+    _ = R.map (rpair (I.fold h) (I.fold k) ≫ Rel.π₂) ≫ k := by rel_step [] (rpair_snd (S := I.fold k) he)
+    _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₂ ≫ k := by
+        rel_step [] (R.map_comp (rpair (I.fold h) (I.fold k)) Rel.π₂)
+
 /-- **Banana split** (tupling, B&amp;dM Exercise 3.6, p.57; the `⦇⟨nil,z⟩,step⦈` form of `detab`): two folds that are maps pair
     to one, `⟨⦇h⦈,⦇k⦈⟩ = ⦇⟨F(π₁) h, F(π₂) k⟩⦈`; `fold_mutual` with cancellation and `⟨f,g⟩ π₁ = f` (`g` entire). -/
 theorem fold_split {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C)
     (hs : (I.fold h)° ≫ I.fold h ≤ 𝟙 B) (ks : (I.fold k)° ≫ I.fold k ≤ 𝟙 C)
     (he : 𝟙 A ≤ I.fold h ≫ (I.fold h)°) (ke : 𝟙 A ≤ I.fold k ≫ (I.fold k)°) :
-    rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map (graph Prod.fst) ≫ h) (R.map (graph Prod.snd) ≫ k)) :=
-  I.fold_mutual _ _ hs ks
-    (calc graph I.alpha ≫ I.fold h = R.map (I.fold h) ≫ h := I.fold_cancel h
-      _ = R.map (rpair (I.fold h) (I.fold k) ≫ graph Prod.fst) ≫ h := by rw [rpair_fst ke]
-      _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map (graph Prod.fst) ≫ h := by
-        rw [← R.map_comp, Relation.comp_assoc])
-    (calc graph I.alpha ≫ I.fold k = R.map (I.fold k) ≫ k := I.fold_cancel k
-      _ = R.map (rpair (I.fold h) (I.fold k) ≫ graph Prod.snd) ≫ k := by rw [rpair_snd he]
-      _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map (graph Prod.snd) ≫ k := by
-        rw [← R.map_comp, Relation.comp_assoc])
+    rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k)) :=
+  calc rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k)) :=
+        I.fold_mutual (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k) hs ks (I.fold_split_fst h k ke) (I.fold_split_snd h k he)
 
 /-- The side condition of type functor fusion (2.14) (B&dM p.51): `n α' ⦇h⦈ = F(⦇h⦈) n h`; cancellation at `J`, then the
     naturality of `n`. -/
@@ -611,14 +627,22 @@ theorem fold_simple (N : Membership R) {S : _root_.Rel (R.F B) B} (hS : S° ≫ 
 
 variable {B : Type} {h : _root_.Rel (R.F B) B} {f : _root_.Rel B A}
 
+/-- The step of Corollary 6.3 (B&dM p.149): `⦇h⦈°` is a prefixed point of `X ↦ h° F(X) α`, the converse of `⦇h⦈`'s
+    fixed point: `F` keeping converse, then `α° F(⦇h⦈) h = ⦇h⦈`. -/
+theorem cor63_step (h : _root_.Rel (R.F B) B) :
+    hyloStep R.toMonoRelator h° (graph I.alpha) (I.fold h)° ≤ (I.fold h)° :=
+  calc hyloStep R.toMonoRelator h° (graph I.alpha) (I.fold h)° = h° ≫ R.map (I.fold h)° ≫ graph I.alpha := by
+        rel_step [hyloStep] rfl
+    _ = ((graph I.alpha)° ≫ R.map (I.fold h) ≫ h)° := by rel_step [] (R.map_recip (I.fold h))
+    _ ≤ (I.fold h)° := by rel_step [hyloStep] (le_of_eq (hyloStep_mu R.toMonoRelator (graph I.alpha)° h))
+
 /-- Corollary 6.3 (B&dM p.149): if `h° ∋` is inductive and `h` is surjective, so is `⦇h⦈`: `⦇h⦈°` solves
     `X = h° F(X) α`, which is entire by `thm63_entire`. -/
-theorem cor63 (N : Membership R) (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (h° ≫ N.mem B))
+theorem cor63 (N : Membership R) (hind : DivisionAllegory.Inductive (C := RelObj) (X := RelObj.of B) (h° ≫ N.mem B))
     (hR : 𝟙 B ≤ h° ≫ h) : 𝟙 B ≤ (I.fold h)° ≫ I.fold h :=
-  thm63_entire N h° hind (R := graph I.alpha) hR (fun s _ hst => ⟨I.alpha s, rfl, hst ▸ rfl⟩) <| le_of_eq <|
-    calc h° ≫ R.map (I.fold h)° ≫ graph I.alpha = ((graph I.alpha)° ≫ R.map (I.fold h) ≫ h)° := by
-          rw [R.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc]; rfl
-      _ = (I.fold h)° := congrArg flip (hyloStep_mu _ _ _)
+  calc 𝟙 B ≤ (I.fold h)° ≫ (I.fold h)°° :=
+        thm63_entire N h° hind (R := graph I.alpha) hR (Rel.graph_entire I.alpha) (I.cor63_step h)
+    _ = (I.fold h)° ≫ I.fold h := by rel_step [] (flip_flip (I.fold h))
 
 /-- `⦇h⦈ f ≤ 𝟙` when `h f ≤ F(f) α`: `fold_comp_le` against `⦇α⦈ = 𝟙`. -/
 theorem fold_comp_le_id (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≫ f ≤ 𝟙 A :=
@@ -1137,6 +1161,7 @@ theorem Membership.map_comp_lam {O : Type _} {El : O → Type} {F : Relator El} 
     _ = _ := PowerAllegory.lam_comp_map hE hS _
 
 end Rel.Core
+
 
 
 
