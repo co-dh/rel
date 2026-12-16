@@ -68,38 +68,40 @@ attribute [gcongr] comp_mono recip_mono
 
 /-- `𝟙° = 𝟙`. -/
 @[rel_recip] theorem recip_id : (𝟙 X)° = 𝟙 X :=
-  calc (𝟙 X)° = (𝟙 X)° ≫ 𝟙 X := (Category.comp_id _).symm
-    _ = (𝟙 X)° ≫ (𝟙 X)°° := congrArg ((𝟙 X)° ≫ ·) (recip_recip _).symm
-    _ = ((𝟙 X)° ≫ 𝟙 X)° := (recip_comp _ _).symm
-    _ = (𝟙 X)°° := congrArg recip (Category.comp_id _)
-    _ = 𝟙 X := recip_recip _
+  calc (𝟙 X)° = ((𝟙 X)° ≫ 𝟙 X)° := by rel_step [] (recip_comp (𝟙 X)° (𝟙 X))
+    _ = 𝟙 X := by rel_step [] rfl
 
 /-- `R ≤ S°` iff `R° ≤ S`: `°` is its own adjoint. -/
 theorem le_recip_iff {R : X ⟶ Y} {S : Y ⟶ X} : R ≤ S° ↔ R° ≤ S :=
   ⟨fun h => recip_recip S ▸ recip_mono h, fun h => recip_recip R ▸ recip_mono h⟩
 
-/-- `(R ⊓ S)° = R° ⊓ S°`. -/
+/-- `R° ⊓ S° ≤ (R ⊓ S)°`: `R° ⊓ S° = (R° ⊓ S°)°°`, and `(R° ⊓ S°)° ≤ R°° ⊓ S°°` as `°` is monotone. -/
+theorem recip_inf_ge (R S : X ⟶ Y) : R° ⊓ S° ≤ (R ⊓ S)° :=
+  calc R° ⊓ S° = (R° ⊓ S°)°° := by rel_step [] rfl
+    _ ≤ (R°° ⊓ S°°)° := recip_mono (le_inf (recip_mono inf_le_left) (recip_mono inf_le_right))
+    _ = (R ⊓ S)° := by rel_step [] rfl
+
+/-- `(R ⊓ S)° = R° ⊓ S°`: `≤` as `°` is monotone, `≥` is `recip_inf_ge`. -/
 theorem recip_inf (R S : X ⟶ Y) : (R ⊓ S)° = R° ⊓ S° :=
-  le_antisymm (le_inf (recip_mono inf_le_left) (recip_mono inf_le_right))
-    (le_recip_iff.2 (le_inf (by simpa only [recip_recip] using recip_mono (inf_le_left (a := R°) (b := S°)))
-      (by simpa only [recip_recip] using recip_mono (inf_le_right (a := R°) (b := S°)))))
+  calc (R ⊓ S)° = (R ⊓ S)° ⊓ (R° ⊓ S°) :=
+        by rel_step [] (inf_of_le_left (le_inf (recip_mono (inf_le_left (a := R) (b := S)))
+          (recip_mono (inf_le_right (a := R) (b := S)))))
+    _ = R° ⊓ S° := inf_of_le_right (recip_inf_ge R S)
 
 /-- The modular law, mirrored: `R S ⊓ T ≤ R (S ⊓ R° T)` (the converse of `modular` at `S°`, `R°`, `T°`). -/
 theorem modular' (R : X ⟶ Y) (S : Y ⟶ Z) (T : X ⟶ Z) : (R ≫ S) ⊓ T ≤ R ≫ (S ⊓ (R° ≫ T)) :=
-  calc (R ≫ S) ⊓ T = ((S° ≫ R°) ⊓ T°)° := by rw [recip_inf, recip_comp, recip_recip, recip_recip, recip_recip]
-    _ ≤ ((S° ⊓ (T° ≫ R°°)) ≫ R°)° := recip_mono (modular _ _ _)
-    _ = R ≫ (S ⊓ (R° ≫ T)) := by rw [recip_comp, recip_inf, recip_comp, recip_recip, recip_recip, recip_recip]
+  calc (R ≫ S) ⊓ T = ((S° ≫ R°) ⊓ T°)° := by rel_step [] (recip_inf (S° ≫ R°) T°)
+    _ ≤ ((S° ⊓ (T° ≫ R°°)) ≫ R°)° := recip_mono (modular S° R° T°)
+    _ = R ≫ (S ⊓ (R° ≫ T)) := by rel_step [] (recip_inf S° (T° ≫ R°°))
 
 /-- The domain `dom R = 𝟙 ⊓ R R°` (B&dM 4.2, Freyd §2.13). -/
 def dom (R : X ⟶ Y) : X ⟶ X := 𝟙 X ⊓ (R ≫ R°)
 
 /-- `𝟙 ⊓ R T ≤ dom R` for any `T`: below `𝟙`, and by `modular'` below `R R°`. -/
 theorem id_inf_comp_le_dom (R : X ⟶ Y) (T : Y ⟶ X) : 𝟙 X ⊓ (R ≫ T) ≤ dom R :=
-  le_inf inf_le_left <|
-    calc 𝟙 X ⊓ (R ≫ T) = (R ≫ T) ⊓ 𝟙 X := inf_comm _ _
-      _ ≤ R ≫ (T ⊓ (R° ≫ 𝟙 X)) := modular' _ _ _
-      _ ≤ R ≫ (R° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
-      _ = R ≫ R° := by rw [Category.comp_id]
+  calc 𝟙 X ⊓ (R ≫ T) ≤ 𝟙 X ⊓ ((R ≫ T) ⊓ 𝟙 X) := le_inf inf_le_left (le_of_eq (inf_comm _ _))
+    _ ≤ 𝟙 X ⊓ (R ≫ (T ⊓ (R° ≫ 𝟙 X))) := inf_le_inf_left _ (modular' _ _ _)
+    _ ≤ dom R := by rel_step [dom] (inf_le_right (a := T) (b := R°))
 
 /-- `dom (R S) ≤ dom R`: `id_inf_comp_le_dom` at `T = S (R S)°`. -/
 theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
@@ -108,45 +110,51 @@ theorem dom_comp_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom R :=
 
 /-- Composition subdistributes over meets: `R (S ⊓ T) ≤ R S ⊓ R T`, as composition is monotone. -/
 theorem comp_inf_le (R : X ⟶ Y) (S T : Y ⟶ Z) : R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ T) :=
-  le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)
+  calc R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ (S ⊓ T)) := le_inf (comp_mono le_rfl inf_le_left) le_rfl
+    _ ≤ (R ≫ S) ⊓ (R ≫ T) := inf_le_inf_left _ (comp_mono le_rfl inf_le_right)
 
 /-- `dom` is monotone: `R ≤ S ⟹ dom R ≤ dom S`, as `R R°` is monotone in `R`. -/
 theorem dom_mono {R S : X ⟶ Y} (h : R ≤ S) : dom R ≤ dom S :=
-  inf_le_inf_left _ (comp_mono h (recip_mono h))
+  calc dom R ≤ 𝟙 X ⊓ (S ≫ R°) := inf_le_inf_left _ (comp_mono h le_rfl)
+    _ ≤ dom S := inf_le_inf_left _ (comp_mono le_rfl (recip_mono h))
 
 /-- `dom R R = R`: `≤` is `dom R ≤ 𝟙`, `≥` the modular law at `𝟙`, `R`, `R`. -/
 theorem dom_comp_self (R : X ⟶ Y) : dom R ≫ R = R :=
-  le_antisymm
-    (calc dom R ≫ R ≤ 𝟙 X ≫ R := comp_mono inf_le_left le_rfl
-      _ = R := Category.id_comp _)
-    (calc R = (𝟙 X ≫ R) ⊓ R := by rw [Category.id_comp, inf_idem]
-      _ ≤ (𝟙 X ⊓ (R ≫ R°)) ≫ R := modular _ _ _
-      _ = dom R ≫ R := rfl)
+  calc dom R ≫ R = (dom R ≫ R) ⊓ R :=
+        by rel_step [dom] (inf_of_le_left (comp_mono (inf_le_left (a := 𝟙 X) (b := R ≫ R°)) (le_refl R)))
+    _ = (dom R ≫ R) ⊓ ((𝟙 X ≫ R) ⊓ R) := by rel_step [] (inf_idem R)
+    _ = (𝟙 X ≫ R) ⊓ R := inf_of_le_right (modular (𝟙 X) R R)
+    _ = R := by rel_step [] (inf_idem R)
 
 /-- An `R` above `𝟙` is entire: `𝟙 ≤ R ⟹ dom R = 𝟙`. -/
 theorem dom_eq_id_of_id_le {R : X ⟶ X} (h : 𝟙 X ≤ R) : dom R = 𝟙 X :=
-  inf_of_le_left <|
-    calc 𝟙 X = 𝟙 X ≫ (𝟙 X)° := by rw [recip_id, Category.comp_id]
-      _ ≤ R ≫ R° := comp_mono h (recip_mono h)
+  calc dom R = 𝟙 X ⊓ (R ≫ R°) := by rel_step [dom] rfl
+    _ = 𝟙 X := by rel_step [] (inf_of_le_left (comp_mono h (recip_mono h)))
+
+/-- `dom (R dom S) ≤ dom (R S)`: `dom S ≤ S S°` and `(dom S)° ≤ 𝟙`. -/
+theorem dom_comp_dom_le (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) ≤ dom (R ≫ S) :=
+  calc dom (R ≫ dom S) = 𝟙 X ⊓ (R ≫ dom S ≫ (dom S)° ≫ R°) := by rel_step [dom] rfl
+    _ ≤ 𝟙 X ⊓ (R ≫ (S ≫ S°) ≫ 𝟙 Y ≫ R°) := inf_le_inf_left _ (comp_mono le_rfl (comp_mono inf_le_right
+        (comp_mono (le_trans (recip_mono inf_le_left) (le_of_eq recip_id)) le_rfl)))
+    _ = dom (R ≫ S) := by rel_step [dom] rfl
+
+/-- `dom (R S) ≤ dom (R dom S)`: `S = dom S S`, then `dom_comp_le`. -/
+theorem dom_comp_dom_ge (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ S) ≤ dom (R ≫ dom S) :=
+  calc dom (R ≫ S) = dom ((R ≫ dom S) ≫ S) := by rel_step [] (dom_comp_self S)
+    _ ≤ dom (R ≫ dom S) := dom_comp_le _ _
 
 /-- Locality: `dom (R dom S) = dom (R S)`; `≥` is `dom_comp_le` at `R dom S`, `S`, `≤` bounds `dom S` by `S S°` and `𝟙`. -/
 theorem dom_comp_dom (R : X ⟶ Y) (S : Y ⟶ Z) : dom (R ≫ dom S) = dom (R ≫ S) :=
-  le_antisymm
-    (calc dom (R ≫ dom S) = 𝟙 X ⊓ (R ≫ dom S ≫ (dom S)° ≫ R°) := by rw [dom, recip_comp, Category.assoc]
-      _ ≤ 𝟙 X ⊓ (R ≫ (S ≫ S°) ≫ 𝟙 Y ≫ R°) :=
-        inf_le_inf_left _ (comp_mono le_rfl (comp_mono inf_le_right (comp_mono ((recip_mono inf_le_left).trans recip_id.le) le_rfl)))
-      _ = dom (R ≫ S) := by rw [dom, recip_comp, Category.id_comp, Category.assoc, Category.assoc])
-    (calc dom (R ≫ S) = dom ((R ≫ dom S) ≫ S) := by rw [Category.assoc, dom_comp_self]
-      _ ≤ dom (R ≫ dom S) := dom_comp_le _ _)
+  calc dom (R ≫ dom S) = dom (R ≫ dom S) ⊓ dom (R ≫ S) := by rel_step [] (inf_of_le_left (dom_comp_dom_le R S))
+    _ = dom (R ≫ S) := inf_of_le_right (dom_comp_dom_ge R S)
 
 /-- A domain moves past `S` as the domain of `S° R`: `dom R S ≤ S dom (S° R)`; `dom R ≤ 𝟙 ⊓ R R°` under `S`,
     then the modular law at `S`, `𝟙`, `R R° S`. -/
 theorem dom_comp_le_comp_dom (R : X ⟶ Y) (S : X ⟶ Z) : dom R ≫ S ≤ S ≫ dom (S° ≫ R) :=
-  calc dom R ≫ S ≤ (S ≫ 𝟙 Z) ⊓ (R ≫ R° ≫ S) := le_inf
-        ((comp_mono inf_le_left le_rfl).trans (by rw [Category.id_comp, Category.comp_id]))
-        ((comp_mono inf_le_right le_rfl).trans (Category.assoc _ _ _).le)
+  calc dom R ≫ S ≤ (𝟙 X ≫ S) ⊓ ((R ≫ R°) ≫ S) := le_inf (comp_mono inf_le_left le_rfl) (comp_mono inf_le_right le_rfl)
+    _ = (S ≫ 𝟙 Z) ⊓ (R ≫ R° ≫ S) := by rel_step [] rfl
     _ ≤ S ≫ (𝟙 Z ⊓ (S° ≫ R ≫ R° ≫ S)) := modular' _ _ _
-    _ = S ≫ dom (S° ≫ R) := by rw [dom, recip_comp, recip_recip, Category.assoc]
+    _ = S ≫ dom (S° ≫ R) := by rel_step [dom] rfl
 
 /-- `dom R` commutes with `S` when `S° R ⊑ R T`: the domain law, then `dom (S° R) ⊑ dom (R T) ⊑ dom R`. -/
 theorem dom_comp_le_comp_dom_of {R : X ⟶ Y} {S : X ⟶ X} {T : Y ⟶ Y} (h : S° ≫ R ≤ R ≫ T) : dom R ≫ S ≤ S ≫ dom R :=
@@ -155,40 +163,52 @@ theorem dom_comp_le_comp_dom_of {R : X ⟶ Y} {S : X ⟶ X} {T : Y ⟶ Y} (h : S
     _ ≤ S ≫ dom R := comp_mono le_rfl (dom_comp_le R T)
 
 /-- An entire `S` (`dom S = 𝟙`) keeps the domain: `dom (R S) = dom R`, locality at `dom S = 𝟙`. -/
-theorem dom_comp_entire (R : X ⟶ Y) {S : Y ⟶ Z} (hS : dom S = 𝟙 Y) : dom (R ≫ S) = dom R := by
-  rw [← dom_comp_dom, hS, Category.comp_id]
+theorem dom_comp_entire (R : X ⟶ Y) {S : Y ⟶ Z} (hS : dom S = 𝟙 Y) : dom (R ≫ S) = dom R :=
+  calc dom (R ≫ S) = dom (R ≫ dom S) := by rel_step [] (dom_comp_dom R S)
+    _ = dom R := by rel_step [] hS
 
 /-- A simple `R` whose composite `R S` is entire lands in `dom S`: `R ⊑ R dom(S)` (Freyd §2.13); the domain moves past
     `R` as `dom (R° R S)` (`dom_comp_le_comp_dom`), and `R° R ⊑ 𝟙`. -/
 theorem le_comp_dom {R : X ⟶ Y} (S : Y ⟶ Z) (hs : R° ≫ R ≤ 𝟙 Y) (h : dom (R ≫ S) = 𝟙 X) : R ≤ R ≫ dom S :=
-  calc R = dom (R ≫ S) ≫ R := by rw [h, Category.id_comp]
+  calc R = dom (R ≫ S) ≫ R := by rel_step [] h
     _ ≤ R ≫ dom (R° ≫ R ≫ S) := dom_comp_le_comp_dom _ _
-    _ ≤ R ≫ dom (𝟙 Y ≫ S) := comp_mono le_rfl (dom_mono (by rw [← Category.assoc]; exact comp_mono hs le_rfl))
-    _ = R ≫ dom S := by rw [Category.id_comp]
+    _ ≤ R ≫ dom S := by rel_step [] (dom_mono (comp_mono hs (le_refl S)))
 
-/-- A coreflexive is idempotent: `C ≤ 𝟙 ⟹ C C = C`; `≥` reads `C = dom C C` with `dom C ≤ C C° ≤ C`. -/
+/-- A coreflexive is below its square: `C ≤ 𝟙 ⟹ C ≤ C C`; `C = dom C C` with `dom C ≤ C C° ≤ C`. -/
+theorem corefl_le_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≤ C ≫ C :=
+  calc C = dom C ≫ C := by rel_step [] (dom_comp_self C)
+    _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
+    _ ≤ C ≫ C := by rel_step [] (recip_mono h)
+
+/-- A coreflexive is idempotent: `C ≤ 𝟙 ⟹ C C = C`; `≤` is `C ≤ 𝟙`, `≥` is `corefl_le_comp_self`. -/
 theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
-  le_antisymm
-    (calc C ≫ C ≤ C ≫ 𝟙 X := comp_mono le_rfl h
-      _ = C := Category.comp_id _)
-    (calc C = dom C ≫ C := (dom_comp_self C).symm
-      _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
-      _ ≤ (C ≫ 𝟙 X) ≫ C := comp_mono (comp_mono le_rfl ((recip_mono h).trans recip_id.le)) le_rfl
-      _ = C ≫ C := by rw [Category.comp_id])
+  calc C ≫ C = (C ≫ C) ⊓ C := by rel_step [] (inf_of_le_left (comp_mono (le_refl C) h))
+    _ = C := inf_of_le_right (corefl_le_comp_self h)
 
-/-- A coreflexive is its own converse: `C ≤ 𝟙 ⟹ C° = C`; `C ≤ C°` reads `C = dom C C ≤ (C C°) C`, then `C ≤ 𝟙` twice,
-    and `C° ≤ C` is its converse. -/
+/-- A coreflexive is below its converse: `C ≤ 𝟙 ⟹ C ≤ C°`; `C = dom C C ≤ (C C°) C`, then `C ≤ 𝟙` twice. -/
+theorem corefl_le_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≤ C° :=
+  calc C = dom C ≫ C := by rel_step [] (dom_comp_self C)
+    _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
+    _ ≤ (𝟙 X ≫ C°) ≫ 𝟙 X := comp_mono (comp_mono h le_rfl) h
+    _ = C° := by rel_step [] rfl
+
+/-- A coreflexive is its own converse: `C ≤ 𝟙 ⟹ C° = C`; `C ≤ C°` is `corefl_le_recip`, `C° ≤ C` its converse. -/
 theorem corefl_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C° = C :=
-  have hle : C ≤ C° :=
-    calc C = dom C ≫ C := (dom_comp_self C).symm
-      _ ≤ (C ≫ C°) ≫ C := comp_mono inf_le_right le_rfl
-      _ ≤ (𝟙 X ≫ C°) ≫ 𝟙 X := comp_mono (comp_mono h le_rfl) h
-      _ = C° := by rw [Category.id_comp, Category.comp_id]
-  le_antisymm ((recip_mono hle).trans (recip_recip C).le) hle
+  calc C° = C° ⊓ C := by rel_step [] (inf_of_le_left (recip_mono (corefl_le_recip h)))
+    _ = C := inf_of_le_right (corefl_le_recip h)
+
+/-- The converse of a commutation `P S ≤ S P` with `P` coreflexive and `S° = S`: `S P = S° P° = (P S)° ≤ (S P)° = P S`. -/
+theorem corefl_comp_ge_of_le {P S : X ⟶ X} (hP : P ≤ 𝟙 X) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : S ≫ P ≤ P ≫ S :=
+  calc S ≫ P = S° ≫ P := by rel_step [] hS
+    _ = S° ≫ P° := by rel_step [] (corefl_recip hP)
+    _ ≤ P° ≫ S° := by rel_step [] (recip_mono h)
+    _ = P ≫ S° := by rel_step [] (corefl_recip hP)
+    _ = P ≫ S := by rel_step [] hS
 
 /-- A coreflexive `P` below a self-converse `S`'s commutation commutes with it: `(P S)° = S P`. -/
 theorem corefl_comp_eq_of_le {P S : X ⟶ X} (hP : P ≤ 𝟙 X) (hS : S° = S) (h : P ≫ S ≤ S ≫ P) : P ≫ S = S ≫ P :=
-  le_antisymm h (by simpa only [recip_comp, hS, corefl_recip hP] using recip_mono h)
+  calc P ≫ S = (P ≫ S) ⊓ (S ≫ P) := by rel_step [] (inf_of_le_left h)
+    _ = S ≫ P := inf_of_le_right (corefl_comp_ge_of_le hP hS h)
 
 /-- Two coreflexives that commute with `S` commute as their meet: `A ⊓ B = (A ⊓ B)(A ⊓ B) ⊑ A B ⊑ A ⊓ B`. -/
 theorem corefl_inf_comp_le {A B : X ⟶ X} {S : X ⟶ X} (hA : A ≤ 𝟙 X) (hB : B ≤ 𝟙 X) (hAS : A ≫ S ≤ S ≫ A)
@@ -202,18 +222,24 @@ theorem corefl_inf_comp_le {A B : X ⟶ X} {S : X ⟶ X} (hA : A ≤ 𝟙 X) (hB
     _ = S ≫ (A ⊓ B) := by rel_step [] rfl
 
 
+/-- Below `𝟙`, `C T C` is at most the coreflexive `C`: `C ≤ 𝟙 ⟹ 𝟙 ⊓ C T C ≤ C`, by the modular law. -/
+theorem id_inf_corefl_comp_le {C : X ⟶ X} (hC : C ≤ 𝟙 X) (T : X ⟶ X) : 𝟙 X ⊓ (C ≫ T ≫ C) ≤ C :=
+  calc 𝟙 X ⊓ (C ≫ T ≫ C) ≤ (C ≫ T ≫ C) ⊓ 𝟙 X := le_of_eq (inf_comm _ _)
+    _ ≤ C ≫ ((T ≫ C) ⊓ (C° ≫ 𝟙 X)) := modular' _ _ _
+    _ ≤ C ≫ (C° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
+    _ ≤ C := by rel_step [] (recip_mono hC)
+
+/-- A coreflexive `C` is below `𝟙 ⊓ C T C` for `𝟙 ≤ T`: `C ≤ C C = C 𝟙 C ≤ C T C`. -/
+theorem le_id_inf_corefl_comp {C T : X ⟶ X} (hC : C ≤ 𝟙 X) (hT : 𝟙 X ≤ T) : C ≤ 𝟙 X ⊓ (C ≫ T ≫ C) :=
+  calc C ≤ 𝟙 X ⊓ (C ≫ C) := le_inf hC (corefl_le_comp_self hC)
+    _ = 𝟙 X ⊓ (C ≫ 𝟙 X ≫ C) := by rel_step [] rfl
+    _ ≤ 𝟙 X ⊓ (C ≫ T ≫ C) := inf_le_inf_left _ (comp_mono le_rfl (comp_mono hT le_rfl))
+
 /-- A coreflexive guarding an `R` above `𝟙` on both sides keeps only itself below `𝟙`: `C ≤ 𝟙`, `𝟙 ≤ T ⟹
     𝟙 ⊓ C T C = C`; `≤` is the modular law, `≥` is `C = C 𝟙 C` (`ran(⊤ C) = C` at `T = ⊤°⊤`). -/
 theorem id_inf_corefl_comp {C T : X ⟶ X} (hC : C ≤ 𝟙 X) (hT : 𝟙 X ≤ T) : 𝟙 X ⊓ (C ≫ T ≫ C) = C :=
-  le_antisymm
-    (calc 𝟙 X ⊓ (C ≫ T ≫ C) = (C ≫ T ≫ C) ⊓ 𝟙 X := inf_comm _ _
-      _ ≤ C ≫ ((T ≫ C) ⊓ (C° ≫ 𝟙 X)) := modular' _ _ _
-      _ ≤ C ≫ (C° ≫ 𝟙 X) := comp_mono le_rfl inf_le_right
-      _ ≤ C ≫ (𝟙 X ≫ 𝟙 X) := comp_mono le_rfl (comp_mono ((recip_mono hC).trans recip_id.le) le_rfl)
-      _ = C := by rw [Category.id_comp, Category.comp_id])
-    (le_inf hC
-      (calc C = C ≫ 𝟙 X ≫ C := by rw [Category.id_comp, corefl_comp_self hC]
-        _ ≤ C ≫ T ≫ C := comp_mono le_rfl (comp_mono hT le_rfl)))
+  calc 𝟙 X ⊓ (C ≫ T ≫ C) = (𝟙 X ⊓ (C ≫ T ≫ C)) ⊓ C := by rel_step [] (inf_of_le_left (id_inf_corefl_comp_le hC T))
+    _ = C := inf_of_le_right (le_id_inf_corefl_comp hC hT)
 
 /-- `(f, g)` tabulates `R` (Freyd §2.14): `f`, `g` are maps (entire, simple), jointly monic, and `f° g = R`. A product
     of `X`, `Y` is a tabulation of `⊤ : X ⟶ Y` (B&dM 5.1, Freyd §2.15); `Tabular` asks one for every `R`. -/
@@ -225,34 +251,39 @@ structure Tabulates {T : C} (f : T ⟶ X) (g : T ⟶ Y) (R : X ⟶ Y) : Prop whe
   eq : f° ≫ g = R
   joint : f ≫ f° ⊓ g ≫ g° ≤ 𝟙 T
 
-/-- `(g, f)` tabulates `R°` when `(f, g)` tabulates `R`. -/
-theorem Tabulates.swap {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} (h : Tabulates f g R) : Tabulates g f R° :=
-  ⟨h.g_entire, h.g_simple, h.f_entire, h.f_simple, by rw [← h.eq, recip_comp, recip_recip], (inf_comm (g ≫ g°) (f ≫ f°)).trans_le h.joint⟩
+/-- `(g, f)` tabulates `S = R°` when `(f, g)` tabulates `R`; `S` given, so a `⊤` tabulation swaps by `recip_top`. -/
+theorem Tabulates.swap {T : C} {f : T ⟶ X} {g : T ⟶ Y} {R : X ⟶ Y} {S : Y ⟶ X} (h : Tabulates f g R) (hR : R° = S) :
+    Tabulates g f S :=
+  ⟨h.g_entire, h.g_simple, h.f_entire, h.f_simple, by rw [← hR, ← h.eq, recip_comp, recip_recip],
+    (inf_comm (g ≫ g°) (f ≫ f°)).trans_le h.joint⟩
+
+/-- Below the projections' simplicity, `⟨𝟙, R⟩ p ≤ R R°` (B&dM 4.2): `⟨𝟙, R⟩ p ≤ 𝟙` by `p° p ≤ 𝟙`, then the modular
+    law gives `⟨𝟙, R⟩ ⟨𝟙, R⟩° ≤ R q° q R° ≤ R R°`. -/
+theorem meet_recip_comp_le {W : C} {p : W ⟶ X} {q : W ⟶ Y} (hp : p° ≫ p ≤ 𝟙 X) (hq : q° ≫ q ≤ 𝟙 Y) (R : X ⟶ Y) :
+    (p° ⊓ R ≫ q°) ≫ p ≤ R ≫ R° :=
+  calc (p° ⊓ R ≫ q°) ≫ p ≤ ((p° ⊓ R ≫ q°) ≫ p) ⊓ 𝟙 X := le_inf le_rfl (le_trans (comp_mono inf_le_left le_rfl) hp)
+    _ ≤ (p° ⊓ R ≫ q°) ≫ (p ⊓ (p° ⊓ R ≫ q°)° ≫ 𝟙 X) := modular' _ _ _
+    _ = (p° ⊓ R ≫ q°) ≫ (p ⊓ (p° ⊓ R ≫ q°)°) := by rel_step [] rfl
+    _ ≤ (R ≫ q°) ≫ (R ≫ q°)° := comp_mono inf_le_right (le_trans inf_le_right (recip_mono inf_le_right))
+    _ ≤ R ≫ R° := by rel_step [] hq
+
+/-- `dom R ≤ ⟨𝟙, R⟩ p` for `R ≤ p° q`: `R ≤ ⟨𝟙, R⟩ q` (modular law), so `dom R ≤ dom ⟨𝟙, R⟩ ≤ ⟨𝟙, R⟩ ⟨𝟙, R⟩° ≤ ⟨𝟙, R⟩ p`. -/
+theorem dom_le_meet_recip_comp {W : C} {p : W ⟶ X} {q : W ⟶ Y} {R : X ⟶ Y} (hR : R ≤ p° ≫ q) :
+    dom R ≤ (p° ⊓ R ≫ q°) ≫ p :=
+  calc dom R ≤ 𝟙 X ⊓ ((p° ⊓ R ≫ q°) ≫ q) ≫ ((p° ⊓ R ≫ q°) ≫ q)° :=
+        inf_le_inf_left _ (comp_mono (le_trans (ge_of_eq (inf_of_le_right hR)) (modular _ _ _))
+          (recip_mono (le_trans (ge_of_eq (inf_of_le_right hR)) (modular _ _ _))))
+    _ ≤ dom (p° ⊓ R ≫ q°) := dom_comp_le _ _
+    _ ≤ (p° ⊓ R ≫ q°) ≫ (p° ⊓ R ≫ q°)° := inf_le_right
+    _ ≤ (p° ⊓ R ≫ q°) ≫ p := by rel_step [] (recip_mono (inf_le_left (a := p°) (b := R ≫ q°)))
 
 /-- The pair `⟨𝟙, R⟩ = p° ⊓ R q°` through the first projection is `dom R` (B&dM 4.2): `p`, `q` simple and `R ≤ p° q`
-    (the projections of a product). `≤`: below `p° p ≤ 𝟙`, and below `𝟙` the modular law gives `g g° ≤ R q° q R°`;
-    `≥`: `R ≤ g q` (modular law), so `dom R ≤ dom g ≤ g g° ≤ g p`. -/
+    (the projections of a product); `≤` is `p° p ≤ 𝟙` and `meet_recip_comp_le`, `≥` is `dom_le_meet_recip_comp`. -/
 theorem meet_recip_comp_eq_dom {W : C} {p : W ⟶ X} {q : W ⟶ Y} (hp : p° ≫ p ≤ 𝟙 X) (hq : q° ≫ q ≤ 𝟙 Y)
     {R : X ⟶ Y} (hR : R ≤ p° ≫ q) : (p° ⊓ R ≫ q°) ≫ p = dom R :=
-  have hc : (p° ⊓ R ≫ q°) ≫ p ≤ 𝟙 X :=
-    calc (p° ⊓ R ≫ q°) ≫ p ≤ p° ≫ p := comp_mono inf_le_left le_rfl
-      _ ≤ 𝟙 X := hp
-  have hg : R ≤ (p° ⊓ R ≫ q°) ≫ q :=
-    calc R = p° ≫ q ⊓ R := (inf_of_le_right hR).symm
-      _ ≤ (p° ⊓ R ≫ q°) ≫ q := modular _ _ _
-  le_antisymm
-    (le_inf hc <|
-      calc (p° ⊓ R ≫ q°) ≫ p = (p° ⊓ R ≫ q°) ≫ p ⊓ 𝟙 X := (inf_of_le_left hc).symm
-        _ ≤ (p° ⊓ R ≫ q°) ≫ (p ⊓ (p° ⊓ R ≫ q°)° ≫ 𝟙 X) := modular' _ _ _
-        _ ≤ (R ≫ q°) ≫ (R ≫ q°)° :=
-            comp_mono inf_le_right (inf_le_right.trans ((Category.comp_id _).le.trans (recip_mono inf_le_right)))
-        _ = R ≫ (q° ≫ q) ≫ R° := by rw [recip_comp, recip_recip, Category.assoc, Category.assoc]
-        _ ≤ R ≫ 𝟙 Y ≫ R° := comp_mono le_rfl (comp_mono hq le_rfl)
-        _ = R ≫ R° := by rw [Category.id_comp])
-    (calc dom R ≤ 𝟙 X ⊓ ((p° ⊓ R ≫ q°) ≫ q) ≫ ((p° ⊓ R ≫ q°) ≫ q)° := inf_le_inf_left _ (comp_mono hg (recip_mono hg))
-      _ ≤ dom (p° ⊓ R ≫ q°) := dom_comp_le _ _
-      _ ≤ (p° ⊓ R ≫ q°) ≫ (p° ⊓ R ≫ q°)° := inf_le_right
-      _ ≤ (p° ⊓ R ≫ q°) ≫ p := comp_mono le_rfl ((recip_mono inf_le_left).trans (recip_recip p).le))
+  calc (p° ⊓ R ≫ q°) ≫ p = ((p° ⊓ R ≫ q°) ≫ p) ⊓ dom R := by rel_step [dom] (inf_of_le_left (le_inf
+        (le_trans (comp_mono (inf_le_left (a := p°) (b := R ≫ q°)) (le_refl p)) hp) (meet_recip_comp_le hp hq R)))
+    _ = dom R := inf_of_le_right (dom_le_meet_recip_comp hR)
 
 end Allegory
 
@@ -589,24 +620,27 @@ end DivisionAllegory
 namespace Allegory
 variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [Allegory C] {X Y Z : C}
 
-/-- A simple `f` (`f° f ≤ 𝟙`) distributes over meets on its right (Freyd §2.13): `≥` is `modular'` at `f`, `R`,
-    `f T`, then `f° f ≤ 𝟙`. -/
-theorem simple_comp_inf {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R T : Y ⟶ Z) : f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
-  le_antisymm (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right))
-    (calc f ≫ R ⊓ f ≫ T ≤ f ≫ (R ⊓ (f° ≫ f ≫ T)) := modular' _ _ _
-      _ ≤ f ≫ (R ⊓ (𝟙 Y ≫ T)) :=
-        comp_mono le_rfl (inf_le_inf_left _ (by rw [← Category.assoc]; exact comp_mono hS le_rfl))
-      _ = f ≫ (R ⊓ T) := by rw [Category.id_comp])
+/-- `f R ⊓ f T ≤ f (R ⊓ T)` for a simple `f`: `modular'` at `f`, `R`, `f T`, then `f° f ≤ 𝟙`. -/
+theorem simple_comp_inf_ge {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R T : Y ⟶ Z) : f ≫ R ⊓ f ≫ T ≤ f ≫ (R ⊓ T) :=
+  calc f ≫ R ⊓ f ≫ T ≤ f ≫ (R ⊓ (f° ≫ f ≫ T)) := modular' _ _ _
+    _ ≤ f ≫ (R ⊓ T) := by rel_step [] hS
 
-/-- A simple `f` cancels a meet on the left: `(R ⊓ T f°) f = R f ⊓ T`; `≤` is `f° f ≤ 𝟙`, `≥` the modular law. -/
+/-- A simple `f` (`f° f ≤ 𝟙`) distributes over meets on its right (Freyd §2.13): `≤` is `comp_inf_le`, `≥` is
+    `simple_comp_inf_ge`. -/
+theorem simple_comp_inf {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R T : Y ⟶ Z) : f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
+  calc f ≫ (R ⊓ T) = f ≫ (R ⊓ T) ⊓ (f ≫ R ⊓ f ≫ T) := by rel_step [] (inf_of_le_left (comp_inf_le f R T))
+    _ = f ≫ R ⊓ f ≫ T := inf_of_le_right (simple_comp_inf_ge hS R T)
+
+/-- `(R ⊓ T f°) f ≤ R f ⊓ T` for a simple `f`: each meetand through `f`, then `f° f ≤ 𝟙`. -/
+theorem inf_comp_simple_le {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Y) (T : X ⟶ Z) : (R ⊓ T ≫ f°) ≫ f ≤ R ≫ f ⊓ T :=
+  calc (R ⊓ T ≫ f°) ≫ f ≤ R ≫ f ⊓ (T ≫ f°) ≫ f := le_inf (comp_mono inf_le_left le_rfl) (comp_mono inf_le_right le_rfl)
+    _ ≤ R ≫ f ⊓ T := by rel_step [] hS
+
+/-- A simple `f` cancels a meet on the left: `(R ⊓ T f°) f = R f ⊓ T`; `≤` is `inf_comp_simple_le`, `≥` the modular
+    law. -/
 theorem inf_comp_simple {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) (R : X ⟶ Y) (T : X ⟶ Z) : (R ⊓ T ≫ f°) ≫ f = R ≫ f ⊓ T :=
-  le_antisymm
-    (le_inf (comp_mono inf_le_left le_rfl)
-      (calc (R ⊓ T ≫ f°) ≫ f ≤ (T ≫ f°) ≫ f := comp_mono inf_le_right le_rfl
-        _ = T ≫ f° ≫ f := Category.assoc _ _ _
-        _ ≤ T ≫ 𝟙 Z := comp_mono le_rfl hS
-        _ = T := Category.comp_id _))
-    (modular _ _ _)
+  calc (R ⊓ T ≫ f°) ≫ f = ((R ⊓ T ≫ f°) ≫ f) ⊓ (R ≫ f ⊓ T) := by rel_step [] (inf_of_le_left (inf_comp_simple_le hS R T))
+    _ = R ≫ f ⊓ T := inf_of_le_right (modular R f T)
 
 /-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`): the unit is `𝟙 ≤ f f°` (entire), the counit
     `f° f ≤ 𝟙` (simple); their cells are `GaloisConnection.le_u_l`, `l_u_le`, `l_sup`, `u_inf`. -/
@@ -697,33 +731,41 @@ variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [
   {X Y : C}
 
 /-- `⊤° = ⊤`: `°` is an order isomorphism. -/
-theorem recip_top : (⊤ : X ⟶ Y)° = ⊤ := le_antisymm le_top (le_recip_iff.2 le_top)
+theorem recip_top : (⊤ : X ⟶ Y)° = ⊤ :=
+  calc (⊤ : X ⟶ Y)° = (⊤ : X ⟶ Y)° ⊓ ⊤ := by rel_step [] (inf_of_le_left (le_top (α := Y ⟶ X) (a := ⊤°)))
+    _ = (⊤ : X ⟶ Y)° ⊓ (⊤ : Y ⟶ X)°° := by rel_step [] rfl
+    _ = (⊤ : Y ⟶ X)°° := inf_of_le_right (recip_mono le_top)
+    _ = ⊤ := by rel_step [] rfl
 
 /-- `W ≤ ⊤ (𝟙 ⊓ ⊤ W)`: `W` factors through the coreflexive of the points it reaches (companion (6.5d), p.149); the
     modular law at `⊤`, `𝟙`, `W`. -/
 theorem le_top_ran (W : X ⟶ Y) : W ≤ (⊤ : X ⟶ Y) ≫ (𝟙 Y ⊓ (⊤ : Y ⟶ X) ≫ W) :=
-  calc W = ((⊤ : X ⟶ Y) ≫ 𝟙 Y) ⊓ W := by rw [Category.comp_id, top_inf_eq]
+  calc W = ((⊤ : X ⟶ Y) ≫ 𝟙 Y) ⊓ W := by rel_step [] (inf_of_le_right (le_top (a := W)))
     _ ≤ (⊤ : X ⟶ Y) ≫ (𝟙 Y ⊓ (⊤ : X ⟶ Y)° ≫ W) := modular' _ _ _
-    _ = (⊤ : X ⟶ Y) ≫ (𝟙 Y ⊓ (⊤ : Y ⟶ X) ≫ W) := by rw [recip_top]
+    _ = (⊤ : X ⟶ Y) ≫ (𝟙 Y ⊓ (⊤ : Y ⟶ X) ≫ W) := by rel_step [] (recip_top (X := X) (Y := Y))
 
 /-- A coreflexive `Q` with `⊤ ≤ ⊤ Q` is `𝟙` (companion (6.5d), p.149): the modular law, then `Q° = Q`, `Q Q = Q`. -/
 theorem id_le_of_top_le {Q : Y ⟶ Y} (hQ : Q ≤ 𝟙 Y) (h : (⊤ : Y ⟶ Y) ≤ ⊤ ≫ Q) : 𝟙 Y ≤ Q :=
-  calc 𝟙 Y ≤ ((⊤ : Y ⟶ Y) ≫ Q) ⊓ 𝟙 Y := le_inf (le_top.trans h) le_rfl
+  calc 𝟙 Y ≤ ((⊤ : Y ⟶ Y) ≫ Q) ⊓ 𝟙 Y := le_inf (le_trans le_top h) le_rfl
     _ ≤ ((⊤ : Y ⟶ Y) ⊓ 𝟙 Y ≫ Q°) ≫ Q := modular _ _ _
-    _ ≤ (𝟙 Y ≫ Q) ≫ Q := comp_mono (inf_le_right.trans (by rw [corefl_recip hQ])) le_rfl
-    _ = Q := by rw [Category.id_comp, corefl_comp_self hQ]
+    _ ≤ (𝟙 Y ≫ Q°) ≫ Q := comp_mono inf_le_right le_rfl
+    _ = Q ≫ Q := by rel_step [] (corefl_recip hQ)
+    _ = Q := by rel_step [] (corefl_comp_self hQ)
 
-/-- A coreflexive `Q` is the part below `𝟙` of `Q ⊤`: `Q ≤ 𝟙 ⟹ 𝟙 ⊓ Q ⊤ = Q`; `≤` is the modular law and `Q° = Q`
-    below `𝟙`, `≥` is `Q = Q 𝟙 ≤ Q ⊤`. -/
+/-- `𝟙 ⊓ Q ⊤ ≤ Q` for a coreflexive `Q`: the modular law, then `Q° ≤ 𝟙`. -/
+theorem id_inf_corefl_top_le {Q : Y ⟶ Y} (hQ : Q ≤ 𝟙 Y) : 𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y) ≤ Q :=
+  calc 𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y) ≤ (Q ≫ ⊤) ⊓ 𝟙 Y := le_of_eq (inf_comm _ _)
+    _ ≤ Q ≫ ((⊤ : Y ⟶ Y) ⊓ Q° ≫ 𝟙 Y) := modular' _ _ _
+    _ ≤ Q ≫ Q° := by rel_step [] (inf_le_right (a := ⊤) (b := Q°))
+    _ ≤ Q := by rel_step [] (recip_mono hQ)
+
+/-- A coreflexive `Q` is the part below `𝟙` of `Q ⊤`: `Q ≤ 𝟙 ⟹ 𝟙 ⊓ Q ⊤ = Q`; `≤` is `id_inf_corefl_top_le`, `≥`
+    is `Q = 𝟙 ⊓ Q 𝟙 ≤ 𝟙 ⊓ Q ⊤`. -/
 theorem id_inf_corefl_top {Q : Y ⟶ Y} (hQ : Q ≤ 𝟙 Y) : 𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y) = Q :=
-  le_antisymm
-    (calc 𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y) = (Q ≫ ⊤) ⊓ 𝟙 Y := inf_comm _ _
-      _ ≤ Q ≫ ((⊤ : Y ⟶ Y) ⊓ Q° ≫ 𝟙 Y) := modular' _ _ _
-      _ ≤ Q ≫ (𝟙 Y ≫ 𝟙 Y) := comp_mono le_rfl (inf_le_right.trans (comp_mono ((recip_mono hQ).trans recip_id.le) le_rfl))
-      _ = Q := by rw [Category.id_comp, Category.comp_id])
-    (le_inf hQ
-      (calc Q = Q ≫ 𝟙 Y := (Category.comp_id _).symm
-        _ ≤ Q ≫ ⊤ := comp_mono le_rfl le_top))
+  calc 𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y) = (𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y)) ⊓ Q := by rel_step [] (inf_of_le_left (id_inf_corefl_top_le hQ))
+    _ = (𝟙 Y ⊓ Q ≫ (⊤ : Y ⟶ Y)) ⊓ (𝟙 Y ⊓ Q ≫ 𝟙 Y) := by rel_step [] (inf_of_le_right hQ)
+    _ = 𝟙 Y ⊓ Q ≫ 𝟙 Y := inf_of_le_right (inf_le_inf_left _ (comp_mono le_rfl le_top))
+    _ = Q := by rel_step [] (inf_of_le_right hQ)
 
 /-- A **unit** (Freyd §2.15; the terminal object of the maps): `⊤ : U ⟶ U` is below `𝟙`, so every
     `⊤ : X ⟶ U` is simple, and `⊤ : X ⟶ U` is entire, so it is the one map `X ⟶ U`. -/
@@ -731,33 +773,39 @@ structure UnitObj (U : C) : Prop where
   top_le_id : (⊤ : U ⟶ U) ≤ 𝟙 U
   top_entire (X : C) : dom (⊤ : X ⟶ U) = 𝟙 X
 
-/-- Out of the unit `U`, `⊤ ran(e) = e`: `≤` is `⊤ e° ≤ ⊤ ≤ 𝟙`, `≥` the modular law `e = e 𝟙 ⊓ e ≤ e (𝟙 ⊓ e° e)`. -/
+/-- Out of the unit `U`, `⊤ ran(e) ≤ e`: `⊤ e° ≤ ⊤ ≤ 𝟙`. -/
+theorem top_comp_ran_le {U : C} (hU : UnitObj U) (e : U ⟶ Y) : (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) ≤ e :=
+  calc (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) ≤ (⊤ : U ⟶ Y) ≫ e° ≫ e := comp_mono le_rfl inf_le_right
+    _ ≤ e := by rel_step [] (le_trans (le_top (α := U ⟶ U) (a := ⊤ ≫ e°)) (UnitObj.top_le_id hU))
+
+/-- `e ≤ ⊤ ran(e)`: the modular law `e = e 𝟙 ⊓ e ≤ e (𝟙 ⊓ e° e)`, then `e ≤ ⊤`. -/
+theorem le_top_comp_ran {U : C} (e : U ⟶ Y) : e ≤ (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) :=
+  calc e = (e ≫ 𝟙 Y) ⊓ e := by rel_step [] (inf_idem e)
+    _ ≤ e ≫ (𝟙 Y ⊓ e° ≫ e) := modular' _ _ _
+    _ ≤ (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) := comp_mono le_top le_rfl
+
+/-- Out of the unit `U`, `⊤ ran(e) = e`: `≤` is `top_comp_ran_le`, `≥` is `le_top_comp_ran`. -/
 theorem top_comp_ran {U : C} (hU : UnitObj U) (e : U ⟶ Y) : (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) = e :=
-  le_antisymm
-    (calc (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) ≤ (⊤ : U ⟶ Y) ≫ e° ≫ e := comp_mono le_rfl inf_le_right
-      _ = ((⊤ : U ⟶ Y) ≫ e°) ≫ e := (Category.assoc _ _ _).symm
-      _ ≤ 𝟙 U ≫ e := comp_mono (le_top.trans hU.top_le_id) le_rfl
-      _ = e := Category.id_comp _)
-    (calc e = (e ≫ 𝟙 Y) ⊓ e := by rw [Category.comp_id, inf_idem]
-      _ ≤ e ≫ (𝟙 Y ⊓ e° ≫ e) := modular' _ _ _
-      _ ≤ (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) := comp_mono le_top le_rfl)
+  calc (⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e) = ((⊤ : U ⟶ Y) ≫ (𝟙 Y ⊓ e° ≫ e)) ⊓ e :=
+        by rel_step [] (inf_of_le_left (top_comp_ran_le hU e))
+    _ = e := inf_of_le_right (le_top_comp_ran e)
+
+/-- `R ⊓ S ⊤ ≤ dom S R`: the modular law at `𝟙`, then `𝟙 ⊓ S ⊤ R° ≤ dom S` (`id_inf_comp_le_dom`). -/
+theorem inf_comp_top_le {A B : C} (R : X ⟶ A) (S : X ⟶ B) : R ⊓ S ≫ (⊤ : B ⟶ A) ≤ dom S ≫ R :=
+  calc R ⊓ S ≫ (⊤ : B ⟶ A) = (𝟙 X ≫ R) ⊓ S ≫ (⊤ : B ⟶ A) := by rel_step [] rfl
+    _ ≤ (𝟙 X ⊓ (S ≫ (⊤ : B ⟶ A)) ≫ R°) ≫ R := modular _ _ _
+    _ ≤ dom S ≫ R := by rel_step [] (id_inf_comp_le_dom S (⊤ ≫ R°))
+
+/-- `dom S R ≤ R ⊓ S ⊤`: `dom S ≤ 𝟙` and `dom S ≤ S S°`, then `S° R ≤ ⊤`. -/
+theorem dom_comp_le_inf_comp_top {A B : C} (R : X ⟶ A) (S : X ⟶ B) : dom S ≫ R ≤ R ⊓ S ≫ (⊤ : B ⟶ A) :=
+  calc dom S ≫ R ≤ (𝟙 X ≫ R) ⊓ ((S ≫ S°) ≫ R) := le_inf (comp_mono inf_le_left le_rfl) (comp_mono inf_le_right le_rfl)
+    _ ≤ R ⊓ S ≫ (⊤ : B ⟶ A) := by rel_step [] (le_top (a := S° ≫ R))
 
 /-- `R ⊓ S ⊤ = dom S R` (freyd `inter_comp_topMor_eq_dom_comp`): `≤` is the modular law at `𝟙`, then `𝟙 ⊓ S W ≤ S S°`
     by `modular'`; `≥` is `dom S ≤ 𝟙` and `dom S ≤ S S°`. -/
 theorem inf_comp_top {A B : C} (R : X ⟶ A) (S : X ⟶ B) : R ⊓ S ≫ (⊤ : B ⟶ A) = dom S ≫ R :=
-  le_antisymm
-    (calc R ⊓ S ≫ ⊤ = (𝟙 X ≫ R) ⊓ S ≫ ⊤ := by rw [Category.id_comp]
-      _ ≤ (𝟙 X ⊓ (S ≫ ⊤) ≫ R°) ≫ R := modular _ _ _
-      _ ≤ dom S ≫ R := comp_mono (le_inf inf_le_left
-          (calc 𝟙 X ⊓ (S ≫ ⊤) ≫ R° = (S ≫ ⊤ ≫ R°) ⊓ 𝟙 X := by rw [inf_comm, Category.assoc]
-            _ ≤ S ≫ ((⊤ ≫ R°) ⊓ S° ≫ 𝟙 X) := modular' _ _ _
-            _ ≤ S ≫ S° := comp_mono le_rfl (inf_le_right.trans (Category.comp_id _).le))) le_rfl)
-    (le_inf
-      (calc dom S ≫ R ≤ 𝟙 X ≫ R := comp_mono inf_le_left le_rfl
-        _ = R := Category.id_comp _)
-      (calc dom S ≫ R ≤ (S ≫ S°) ≫ R := comp_mono inf_le_right le_rfl
-        _ = S ≫ S° ≫ R := Category.assoc ..
-        _ ≤ S ≫ ⊤ := comp_mono le_rfl le_top))
+  calc R ⊓ S ≫ (⊤ : B ⟶ A) = (R ⊓ S ≫ (⊤ : B ⟶ A)) ⊓ dom S ≫ R := by rel_step [] (inf_of_le_left (inf_comp_top_le R S))
+    _ = dom S ≫ R := inf_of_le_right (dom_comp_le_inf_comp_top R S)
 
 /-! #### Products (B&dM 5.1, freyd `AOP/A5_2`): `p : P ⟶ A`, `q : P ⟶ B` tabulating `⊤ : A ⟶ B`; the pair
   `⟨R, S⟩ = R p° ⊓ S q°`, and the product map `R × S` is the pair `⟨p R, q S⟩` into the target's tabulation. -/
@@ -771,7 +819,7 @@ omit [∀ X Y : C, OrderTop (X ⟶ Y)] in
 /-- `W ⟨R, S⟩ ≤ ⟨W R, W S⟩` (B&dM p.115): composition is lax over `⊓`. -/
 theorem comp_pair_le {V : C} (W : V ⟶ X) (R : X ⟶ A) (S : X ⟶ B) : W ≫ pair p q R S ≤ pair p q (W ≫ R) (W ≫ S) :=
   calc W ≫ pair p q R S ≤ W ≫ R ≫ p° ⊓ W ≫ S ≫ q° := le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)
-    _ = pair p q (W ≫ R) (W ≫ S) := by simp only [pair, Category.assoc]
+    _ = pair p q (W ≫ R) (W ≫ S) := by rel_step [pair] rfl
 
 omit [∀ X Y : C, OrderTop (X ⟶ Y)] in
 /-- B&dM p.116: `⟨R, S⟩° ⟨U, V⟩ ≤ ⟨p R° U, q S° V⟩`; `⟨R, S⟩° ≤ p R°` and `≤ q S°`, then `comp_pair_le`. -/
@@ -781,21 +829,24 @@ theorem recip_pair_pair_le (R : X ⟶ A) (S : X ⟶ B) (U : X ⟶ A') (V : X ⟶
     _ ≤ pair p' q' ((R ≫ p°)° ≫ U) ((S ≫ q°)° ≫ V) :=
       inf_le_inf (comp_mono (comp_mono (recip_mono inf_le_left) le_rfl) le_rfl)
         (comp_mono (comp_mono (recip_mono inf_le_right) le_rfl) le_rfl)
-    _ = pair p' q' (p ≫ R° ≫ U) (q ≫ S° ≫ V) := by simp only [recip_comp, recip_recip, Category.assoc]
+    _ = pair p' q' (p ≫ R° ≫ U) (q ≫ S° ≫ V) := by rel_step [pair] rfl
 
 
 /-- **(5.6)** `⟨R, S⟩ p = dom S R`: `p` simple cancels `p°`, and `q° p = (p° q)° = ⊤`. -/
 theorem pair_outl (h : Tabulates p q ⊤) (R : X ⟶ A) (S : X ⟶ B) : pair p q R S ≫ p = dom S ≫ R :=
-  calc pair p q R S ≫ p = (S ≫ q° ⊓ R ≫ p°) ≫ p := by rw [pair, inf_comm]
-    _ = (S ≫ q°) ≫ p ⊓ R := inf_comp_simple h.f_simple _ _
-    _ = R ⊓ S ≫ (p° ≫ q)° := by rw [recip_comp, recip_recip, Category.assoc, inf_comm]
-    _ = dom S ≫ R := by rw [h.eq, recip_top, inf_comp_top]
+  calc pair p q R S ≫ p = (S ≫ q° ⊓ R ≫ p°) ≫ p := by rel_step [pair] (inf_comm (R ≫ p°) (S ≫ q°))
+    _ = (S ≫ q°) ≫ p ⊓ R := inf_comp_simple (Tabulates.f_simple h) _ _
+    _ = R ⊓ S ≫ (p° ≫ q)° := by rel_step [] (inf_comm ((S ≫ q°) ≫ p) R)
+    _ = R ⊓ S ≫ (⊤ : A ⟶ B)° := by rel_step [] (Tabulates.eq h)
+    _ = R ⊓ S ≫ ⊤ := by rel_step [] (recip_top (X := A) (Y := B))
+    _ = dom S ≫ R := inf_comp_top R S
 
 /-- **(5.7)** `⟨R, S⟩ q = dom R S`, as `pair_outl` with `p° q = ⊤`. -/
 theorem pair_outr (h : Tabulates p q ⊤) (R : X ⟶ A) (S : X ⟶ B) : pair p q R S ≫ q = dom R ≫ S :=
-  calc pair p q R S ≫ q = (R ≫ p°) ≫ q ⊓ S := inf_comp_simple h.g_simple _ _
-    _ = S ⊓ R ≫ (p° ≫ q) := by rw [Category.assoc, inf_comm]
-    _ = dom R ≫ S := by rw [h.eq, inf_comp_top]
+  calc pair p q R S ≫ q = (R ≫ p°) ≫ q ⊓ S := inf_comp_simple (Tabulates.g_simple h) _ _
+    _ = S ⊓ R ≫ (p° ≫ q) := by rel_step [] (inf_comm ((R ≫ p°) ≫ q) S)
+    _ = S ⊓ R ≫ ⊤ := by rel_step [] (Tabulates.eq h)
+    _ = dom R ≫ S := inf_comp_top S R
 
 /-- A pair of entire relations is entire: `dom ⟨R, S⟩ = dom (⟨R, S⟩ p) = dom (dom S R) = 𝟙`. -/
 theorem pair_entire (h : Tabulates p q ⊤) {R : X ⟶ A} {S : X ⟶ B} (hR : dom R = 𝟙 X) (hS : dom S = 𝟙 X) :
@@ -806,72 +857,71 @@ theorem pair_entire (h : Tabulates p q ⊤) {R : X ⟶ A} {S : X ⟶ B} (hR : do
     _ = dom R := by rel_step [] hS
     _ = 𝟙 X := hR
 
+/-- A simple `T` conjugated by `g°` stays below `g g°`: `(T g°)° T g° = g (T° T) g° ≤ g g°`. -/
+theorem simple_comp_recip_le {V Z : C} {T : X ⟶ Z} {g : V ⟶ Z} (hT : T° ≫ T ≤ 𝟙 Z) : (T ≫ g°)° ≫ T ≫ g° ≤ g ≫ g° :=
+  calc (T ≫ g°)° ≫ T ≫ g° = g ≫ (T° ≫ T) ≫ g° := by rel_step [] rfl
+    _ ≤ g ≫ g° := by rel_step [] hT
+
+/-- Simple relations compose: `(f g)° f g = g° (f° f) g ≤ g° g ≤ 𝟙`. -/
+theorem simple_comp {Z : C} {f : X ⟶ Y} {g : Y ⟶ Z} (hf : f° ≫ f ≤ 𝟙 Y) (hg : g° ≫ g ≤ 𝟙 Z) : (f ≫ g)° ≫ f ≫ g ≤ 𝟙 Z :=
+  calc (f ≫ g)° ≫ f ≫ g = g° ≫ (f° ≫ f) ≫ g := by rel_step [] rfl
+    _ ≤ g° ≫ g := by rel_step [] hf
+    _ ≤ 𝟙 Z := hg
+
 /-- A pair of simple relations is simple: `⟨R, S⟩° ⟨R, S⟩ ≤ p R° R p° ⊓ q S° S q° ≤ p p° ⊓ q q° ≤ 𝟙`; with
     `pair_entire`, a pair of maps is a map. -/
 theorem pair_simple (h : Tabulates p q ⊤) {R : X ⟶ A} {S : X ⟶ B} (hR : R° ≫ R ≤ 𝟙 A) (hS : S° ≫ S ≤ 𝟙 B) :
     (pair p q R S)° ≫ pair p q R S ≤ 𝟙 P :=
-  have key : ∀ {Z : C} {T : X ⟶ Z} {g : P ⟶ Z}, T° ≫ T ≤ 𝟙 Z → (T ≫ g°)° ≫ T ≫ g° ≤ g ≫ g° := fun {Z T g} hT =>
-    calc (T ≫ g°)° ≫ T ≫ g° = g ≫ (T° ≫ T) ≫ g° := by simp only [recip_comp, recip_recip, Category.assoc]
-      _ ≤ g ≫ 𝟙 Z ≫ g° := comp_mono le_rfl (comp_mono hT le_rfl)
-      _ = g ≫ g° := by rw [Category.id_comp]
   calc (pair p q R S)° ≫ pair p q R S ≤ (R ≫ p°)° ≫ R ≫ p° ⊓ (S ≫ q°)° ≫ S ≫ q° :=
         le_inf (comp_mono (recip_mono inf_le_left) inf_le_left) (comp_mono (recip_mono inf_le_right) inf_le_right)
-    _ ≤ p ≫ p° ⊓ q ≫ q° := inf_le_inf (key hR) (key hS)
-    _ ≤ 𝟙 P := h.joint
+    _ ≤ p ≫ p° ⊓ q ≫ q° := inf_le_inf (simple_comp_recip_le hR) (simple_comp_recip_le hS)
+    _ ≤ 𝟙 P := Tabulates.joint h
 
 /-- `p` is lax natural for `×`: `(R × S) p' ≤ p R` (freyd `prodMap_outl_le`), `pair_outl` then `dom ≤ 𝟙`. -/
 theorem prod_outl_le (h' : Tabulates p' q' ⊤) (R : A ⟶ A') (S : B ⟶ B') :
     pair p' q' (p ≫ R) (q ≫ S) ≫ p' ≤ p ≫ R :=
   calc pair p' q' (p ≫ R) (q ≫ S) ≫ p' = dom (q ≫ S) ≫ p ≫ R := pair_outl h' _ _
-    _ ≤ 𝟙 P ≫ p ≫ R := comp_mono inf_le_left le_rfl
-    _ = p ≫ R := Category.id_comp _
+    _ ≤ p ≫ R := by rel_step [dom] (comp_mono (inf_le_left (a := 𝟙 P) (b := (q ≫ S) ≫ (q ≫ S)°)) (le_refl (p ≫ R)))
 
 /-- `q` is lax natural for `×`: `(R × S) q' ≤ q S`. -/
 theorem prod_outr_le (h' : Tabulates p' q' ⊤) (R : A ⟶ A') (S : B ⟶ B') :
     pair p' q' (p ≫ R) (q ≫ S) ≫ q' ≤ q ≫ S :=
   calc pair p' q' (p ≫ R) (q ≫ S) ≫ q' = dom (p ≫ R) ≫ q ≫ S := pair_outr h' _ _
-    _ ≤ 𝟙 P ≫ q ≫ S := comp_mono inf_le_left le_rfl
-    _ = q ≫ S := Category.id_comp _
+    _ ≤ q ≫ S := by rel_step [dom] (comp_mono (inf_le_left (a := 𝟙 P) (b := (p ≫ R) ≫ (p ≫ R)°)) (le_refl (q ≫ S)))
 
 /-- `prod_outl_le` at an entire `S` is an equality, `(R × S) p' = p R`: `q S` is entire. -/
 theorem prod_outl (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) (R : A ⟶ A') {S : B ⟶ B'} (hS : dom S = 𝟙 B) :
     pair p' q' (p ≫ R) (q ≫ S) ≫ p' = p ≫ R :=
   calc pair p' q' (p ≫ R) (q ≫ S) ≫ p' = dom (q ≫ S) ≫ p ≫ R := pair_outl h' _ _
-    _ = dom q ≫ p ≫ R := by rw [dom_comp_entire q hS]
-    _ = p ≫ R := by rw [dom, inf_of_le_left h.g_entire, Category.id_comp]
+    _ = dom q ≫ p ≫ R := by rel_step [] (dom_comp_entire q hS)
+    _ = p ≫ R := by rel_step [dom] (inf_of_le_left (Tabulates.g_entire h))
 
 /-- `prod_outr_le` at an entire `R` is an equality, `(R × S) q' = q S`. -/
 theorem prod_outr (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) {R : A ⟶ A'} (S : B ⟶ B') (hR : dom R = 𝟙 A) :
     pair p' q' (p ≫ R) (q ≫ S) ≫ q' = q ≫ S :=
   calc pair p' q' (p ≫ R) (q ≫ S) ≫ q' = dom (p ≫ R) ≫ q ≫ S := pair_outr h' _ _
-    _ = dom p ≫ q ≫ S := by rw [dom_comp_entire p hR]
-    _ = q ≫ S := by rw [dom, inf_of_le_left h.f_entire, Category.id_comp]
+    _ = dom p ≫ q ≫ S := by rel_step [] (dom_comp_entire p hR)
+    _ = q ≫ S := by rel_step [dom] (inf_of_le_left (Tabulates.f_entire h))
 
 /-- The product of entire relations is entire: `dom (R × S) = dom ((R × S) p') = dom (dom (q S) p R) = dom p = 𝟙`. -/
 theorem prod_entire (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) {R : A ⟶ A'} {S : B ⟶ B'} (hR : dom R = 𝟙 A)
     (hS : dom S = 𝟙 B) : dom (pair p' q' (p ≫ R) (q ≫ S)) = 𝟙 P :=
   calc dom (pair p' q' (p ≫ R) (q ≫ S)) = dom (pair p' q' (p ≫ R) (q ≫ S) ≫ p') :=
-        (dom_comp_entire _ (inf_of_le_left h'.f_entire)).symm
-    _ = dom (p ≫ R) := by rw [prod_outl h h' R hS]
-    _ = 𝟙 P := by rw [dom_comp_entire p hR, dom, inf_of_le_left h.f_entire]
+        by rel_step [] (dom_comp_entire (pair p' q' (p ≫ R) (q ≫ S)) (inf_of_le_left (Tabulates.f_entire h')))
+    _ = dom (p ≫ R) := by rel_step [] (prod_outl h h' R hS)
+    _ = dom p := by rel_step [] (dom_comp_entire p hR)
+    _ = 𝟙 P := by rel_step [dom] (inf_of_le_left (Tabulates.f_entire h))
 
 /-- The product of simple relations is simple: `(R × S)° (R × S) ≤ p' R° p° p R p'° ⊓ q' S° q° q S q'° ≤ p' p'° ⊓ q' q'°
     ≤ 𝟙`. -/
 theorem prod_simple (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) {R : A ⟶ A'} {S : B ⟶ B'} (hR : R° ≫ R ≤ 𝟙 A')
     (hS : S° ≫ S ≤ 𝟙 B') : (pair p' q' (p ≫ R) (q ≫ S))° ≫ pair p' q' (p ≫ R) (q ≫ S) ≤ 𝟙 P' :=
-  have key : ∀ {Y Z : C} {f : P ⟶ Y} {T : Y ⟶ Z} {g : P' ⟶ Z}, f° ≫ f ≤ 𝟙 Y → T° ≫ T ≤ 𝟙 Z →
-      ((f ≫ T) ≫ g°)° ≫ (f ≫ T) ≫ g° ≤ g ≫ g° := fun {Y Z f T g} hf hT =>
-    calc ((f ≫ T) ≫ g°)° ≫ (f ≫ T) ≫ g° = g ≫ T° ≫ (f° ≫ f) ≫ T ≫ g° := by
-          simp only [recip_comp, recip_recip, Category.assoc]
-      _ ≤ g ≫ T° ≫ 𝟙 Y ≫ T ≫ g° := comp_mono le_rfl (comp_mono le_rfl (comp_mono hf le_rfl))
-      _ = g ≫ (T° ≫ T) ≫ g° := by simp only [Category.id_comp, Category.assoc]
-      _ ≤ g ≫ 𝟙 Z ≫ g° := comp_mono le_rfl (comp_mono hT le_rfl)
-      _ = g ≫ g° := by rw [Category.id_comp]
   calc (pair p' q' (p ≫ R) (q ≫ S))° ≫ pair p' q' (p ≫ R) (q ≫ S)
       ≤ ((p ≫ R) ≫ p'°)° ≫ (p ≫ R) ≫ p'° ⊓ ((q ≫ S) ≫ q'°)° ≫ (q ≫ S) ≫ q'° :=
         le_inf (comp_mono (recip_mono inf_le_left) inf_le_left) (comp_mono (recip_mono inf_le_right) inf_le_right)
-    _ ≤ p' ≫ p'° ⊓ q' ≫ q'° := inf_le_inf (key h.f_simple hR) (key h.g_simple hS)
-    _ ≤ 𝟙 P' := h'.joint
+    _ ≤ p' ≫ p'° ⊓ q' ≫ q'° := inf_le_inf (simple_comp_recip_le (simple_comp (Tabulates.f_simple h) hR))
+        (simple_comp_recip_le (simple_comp (Tabulates.g_simple h) hS))
+    _ ≤ 𝟙 P' := Tabulates.joint h'
 
 /-- Absorption, `≤` half: `⟨X, Y⟩ (T × U) ≤ ⟨X T, Y U⟩`, as `⟨X, Y⟩ p ≤ X` and `⟨X, Y⟩ q ≤ Y`. -/
 theorem pair_comp_prod_le (h : Tabulates p q ⊤) (X' : X ⟶ A) (Y' : X ⟶ B) (T : A ⟶ A') (U : B ⟶ B') :
@@ -879,59 +929,69 @@ theorem pair_comp_prod_le (h : Tabulates p q ⊤) (X' : X ⟶ A) (Y' : X ⟶ B) 
   calc pair p q X' Y' ≫ pair p' q' (p ≫ T) (q ≫ U)
       ≤ pair p q X' Y' ≫ (p ≫ T) ≫ p'° ⊓ pair p q X' Y' ≫ (q ≫ U) ≫ q'° :=
         le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)
-    _ = (pair p q X' Y' ≫ p) ≫ T ≫ p'° ⊓ (pair p q X' Y' ≫ q) ≫ U ≫ q'° := by simp only [Category.assoc]
-    _ = (dom Y' ≫ X') ≫ T ≫ p'° ⊓ (dom X' ≫ Y') ≫ U ≫ q'° := by rw [pair_outl h, pair_outr h]
+    _ = (dom Y' ≫ X') ≫ T ≫ p'° ⊓ pair p q X' Y' ≫ (q ≫ U) ≫ q'° := by rel_step [] (pair_outl h X' Y')
+    _ = (dom Y' ≫ X') ≫ T ≫ p'° ⊓ (dom X' ≫ Y') ≫ U ≫ q'° := by rel_step [] (pair_outr h X' Y')
     _ ≤ (𝟙 X ≫ X') ≫ T ≫ p'° ⊓ (𝟙 X ≫ Y') ≫ U ≫ q'° :=
         inf_le_inf (comp_mono (comp_mono inf_le_left le_rfl) le_rfl) (comp_mono (comp_mono inf_le_left le_rfl) le_rfl)
-    _ = pair p' q' (X' ≫ T) (Y' ≫ U) := by simp only [pair, Category.id_comp, Category.assoc]
+    _ = pair p' q' (X' ≫ T) (Y' ≫ U) := by rel_step [pair] rfl
+
+/-- `T m° = p° (T × 𝟙)`: the converse of `prod_outl` at `T° × 𝟙`, with `n` entire. -/
+theorem comp_recip_eq_prod_fst (h : Tabulates p q ⊤) (hM : Tabulates m n ⊤) (T : A ⟶ A') :
+    T ≫ m° = p° ≫ pair m n (p ≫ T) q :=
+  calc T ≫ m° = (dom n ≫ m ≫ T°)° := by rel_step [dom] (inf_of_le_left (Tabulates.g_entire hM))
+    _ = (pair p q (m ≫ T°) n ≫ p)° := by rel_step [] (pair_outl h (m ≫ T°) n)
+    _ = p° ≫ pair m n (p ≫ T) q := by rel_step [pair] (recip_inf ((m ≫ T°) ≫ p°) (n ≫ q°))
+
+/-- `Y n° (T × 𝟙)° ≤ Y q°`: `(T × 𝟙) n = dom (p T) q` (`pair_outr`), and `dom ≤ 𝟙`. -/
+theorem pair_prod_recip_le (hM : Tabulates m n ⊤) (Y' : X ⟶ B) (T : A ⟶ A') :
+    (Y' ≫ n°) ≫ (pair m n (p ≫ T) q)° ≤ Y' ≫ q° :=
+  calc (Y' ≫ n°) ≫ (pair m n (p ≫ T) q)° = Y' ≫ (pair m n (p ≫ T) q ≫ n)° := by rel_step [] rfl
+    _ = Y' ≫ (dom (p ≫ T) ≫ q)° := by rel_step [] (pair_outr hM (p ≫ T) q)
+    _ ≤ Y' ≫ q° := by rel_step [dom] (comp_mono (inf_le_left (a := 𝟙 P) (b := (p ≫ T) ≫ (p ≫ T)°)) (le_refl q))
 
 /-- **(5.4)**, the `≥` half (B&dM p.115): `⟨X T, Y⟩ ≤ ⟨X, Y⟩ (T × 𝟙)`; `T m° = p° (T × 𝟙)` is the converse of
     `prod_outl` at `T° × 𝟙`, then the modular law and `(T × 𝟙) n ≤ q`. -/
 theorem pair_prod_fst_ge (h : Tabulates p q ⊤) (hM : Tabulates m n ⊤) (X' : X ⟶ A) (Y' : X ⟶ B) (T : A ⟶ A') :
     pair m n (X' ≫ T) Y' ≤ pair p q X' Y' ≫ pair m n (p ≫ T) q :=
-  have e : T ≫ m° = p° ≫ pair m n (p ≫ T) q :=
-    calc T ≫ m° = (dom n ≫ m ≫ T°)° := by
-          rw [dom, inf_of_le_left hM.g_entire, Category.id_comp, recip_comp, recip_recip]
-      _ = (pair p q (m ≫ T°) n ≫ p)° := by rw [pair_outl h]
-      _ = p° ≫ pair m n (p ≫ T) q := by simp only [pair, recip_comp, recip_inf, recip_recip, Category.assoc]
-  have hY : (Y' ≫ n°) ≫ (pair m n (p ≫ T) q)° ≤ Y' ≫ q° :=
-    calc (Y' ≫ n°) ≫ (pair m n (p ≫ T) q)° = Y' ≫ (pair m n (p ≫ T) q ≫ n)° := by
-          rw [recip_comp (pair m n (p ≫ T) q), Category.assoc]
-      _ = Y' ≫ (dom (p ≫ T) ≫ q)° := by rw [pair_outr hM]
-      _ ≤ Y' ≫ (𝟙 P ≫ q)° := comp_mono le_rfl (recip_mono (comp_mono inf_le_left le_rfl))
-      _ = Y' ≫ q° := by rw [Category.id_comp]
-  calc pair m n (X' ≫ T) Y' = (X' ≫ p°) ≫ pair m n (p ≫ T) q ⊓ Y' ≫ n° := by
-        rw [pair, Category.assoc, e, Category.assoc]
+  calc pair m n (X' ≫ T) Y' = (X' ≫ p°) ≫ pair m n (p ≫ T) q ⊓ Y' ≫ n° := by rel_step [pair] (comp_recip_eq_prod_fst h hM T)
     _ ≤ (X' ≫ p° ⊓ (Y' ≫ n°) ≫ (pair m n (p ≫ T) q)°) ≫ pair m n (p ≫ T) q := modular _ _ _
-    _ ≤ pair p q X' Y' ≫ pair m n (p ≫ T) q := comp_mono (inf_le_inf_left _ hY) le_rfl
+    _ ≤ pair p q X' Y' ≫ pair m n (p ≫ T) q := comp_mono (inf_le_inf_left _ (pair_prod_recip_le hM Y' T)) le_rfl
 
-/-- **(5.3)** Absorption (B&dM p.114): `⟨X, Y⟩ (T × U) = ⟨X T, Y U⟩`; `≥` factors `T × U` through a product `M` of
-    `A'`, `B` as `(T × 𝟙)(𝟙 × U)`, then (5.4) at `P → M` and, swapped, at `M → P'`. -/
+/-- Absorption, `≥` half: `⟨X T, Y U⟩ ≤ ⟨X, Y⟩ (T × U)`; `T × U` factors through a product `M` of `A'`, `B` as
+    `(T × 𝟙)(𝟙 × U)`, then (5.4) at `P → M` and, swapped, at `M → P'`. -/
+theorem pair_comp_prod_ge (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) (hM : Tabulates m n ⊤) (X' : X ⟶ A)
+    (Y' : X ⟶ B) (T : A ⟶ A') (U : B ⟶ B') :
+    pair p' q' (X' ≫ T) (Y' ≫ U) ≤ pair p q X' Y' ≫ pair p' q' (p ≫ T) (q ≫ U) :=
+  calc pair p' q' (X' ≫ T) (Y' ≫ U) = pair q' p' (Y' ≫ U) (X' ≫ T) :=
+        by rel_step [pair] (inf_comm ((X' ≫ T) ≫ p'°) ((Y' ≫ U) ≫ q'°))
+    _ ≤ pair n m Y' (X' ≫ T) ≫ pair q' p' (n ≫ U) m :=
+        pair_prod_fst_ge (Tabulates.swap hM recip_top) (Tabulates.swap h' recip_top) _ _ _
+    _ = pair m n (X' ≫ T) Y' ≫ pair q' p' (n ≫ U) m := by rel_step [pair] (inf_comm (Y' ≫ n°) ((X' ≫ T) ≫ m°))
+    _ = pair m n (X' ≫ T) Y' ≫ pair p' q' (m ≫ 𝟙 A') (n ≫ U) := by rel_step [pair] (inf_comm ((n ≫ U) ≫ q'°) (m ≫ p'°))
+    _ ≤ (pair p q X' Y' ≫ pair m n (p ≫ T) q) ≫ pair p' q' (m ≫ 𝟙 A') (n ≫ U) :=
+        comp_mono (pair_prod_fst_ge h hM _ _ _) le_rfl
+    _ ≤ pair p q X' Y' ≫ pair p' q' (p ≫ T) (q ≫ U) := by rel_step [] (pair_comp_prod_le (p' := p') (q' := q') hM (p ≫ T) q (𝟙 A') U)
+
+/-- **(5.3)** Absorption (B&dM p.114): `⟨X, Y⟩ (T × U) = ⟨X T, Y U⟩`; `≤` is `pair_comp_prod_le`, `≥` is `pair_comp_prod_ge`. -/
 theorem pair_comp_prod (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) (hM : Tabulates m n ⊤) (X' : X ⟶ A)
     (Y' : X ⟶ B) (T : A ⟶ A') (U : B ⟶ B') :
     pair p q X' Y' ≫ pair p' q' (p ≫ T) (q ≫ U) = pair p' q' (X' ≫ T) (Y' ≫ U) :=
-  have hMs : Tabulates n m ⊤ := by simpa only [recip_top] using hM.swap
-  have h's : Tabulates q' p' ⊤ := by simpa only [recip_top] using h'.swap
-  le_antisymm (pair_comp_prod_le h X' Y' T U)
-    (calc pair p' q' (X' ≫ T) (Y' ≫ U) = pair q' p' (Y' ≫ U) (X' ≫ T) := inf_comm _ _
-      _ ≤ pair n m Y' (X' ≫ T) ≫ pair q' p' (n ≫ U) m := pair_prod_fst_ge hMs h's _ _ _
-      _ = pair m n (X' ≫ T) Y' ≫ pair p' q' (m ≫ 𝟙 A') (n ≫ U) := by
-        rw [Category.comp_id]; exact congrArg₂ (· ≫ ·) (inf_comm _ _) (inf_comm _ _)
-      _ ≤ (pair p q X' Y' ≫ pair m n (p ≫ T) q) ≫ pair p' q' (m ≫ 𝟙 A') (n ≫ U) :=
-        comp_mono (pair_prod_fst_ge h hM _ _ _) le_rfl
-      _ ≤ pair p q X' Y' ≫ pair p' q' ((p ≫ T) ≫ 𝟙 A') (q ≫ U) := by
-        rw [Category.assoc]; exact comp_mono le_rfl (pair_comp_prod_le hM _ _ _ _)
-      _ = pair p q X' Y' ≫ pair p' q' (p ≫ T) (q ≫ U) := by rw [Category.comp_id])
+  calc pair p q X' Y' ≫ pair p' q' (p ≫ T) (q ≫ U)
+      = (pair p q X' Y' ≫ pair p' q' (p ≫ T) (q ≫ U)) ⊓ pair p' q' (X' ≫ T) (Y' ≫ U) :=
+        by rel_step [] (inf_of_le_left (pair_comp_prod_le (p' := p') (q' := q') h X' Y' T U))
+    _ = pair p' q' (X' ≫ T) (Y' ≫ U) := inf_of_le_right (pair_comp_prod_ge h h' hM X' Y' T U)
 
 /-- `⟨p, q⟩ = 𝟙`: the projections pair to the identity, `≤` joint monic, `≥` both entire. -/
-theorem pair_self (h : Tabulates p q ⊤) : pair p q p q = 𝟙 P := le_antisymm h.joint (le_inf h.f_entire h.g_entire)
+theorem pair_self (h : Tabulates p q ⊤) : pair p q p q = 𝟙 P :=
+  calc pair p q p q = pair p q p q ⊓ 𝟙 P := by rel_step [pair] (inf_of_le_left (Tabulates.joint h))
+    _ = 𝟙 P := inf_of_le_right (le_inf (Tabulates.f_entire h) (Tabulates.g_entire h))
 
 omit [∀ X Y : C, OrderTop (X ⟶ Y)] in
 /-- A simple `W` distributes over the pair: `W ⟨R, S⟩ = ⟨W R, W S⟩`, `comp_pair_le` as an equality. -/
 theorem simple_comp_pair {V : C} {W : V ⟶ X} (hW : W° ≫ W ≤ 𝟙 X) (R : X ⟶ A) (S : X ⟶ B) :
     W ≫ pair p q R S = pair p q (W ≫ R) (W ≫ S) :=
   calc W ≫ pair p q R S = W ≫ R ≫ p° ⊓ W ≫ S ≫ q° := simple_comp_inf hW _ _
-    _ = pair p q (W ≫ R) (W ≫ S) := by simp only [pair, Category.assoc]
+    _ = pair p q (W ≫ R) (W ≫ S) := by rel_step [pair] rfl
 
 section Assoc
 variable {A₁ A₂ A₃ L₁ L R₁ R B₁ B₂ B₃ L₁' L' R₁' R' : C} {l₁ : L₁ ⟶ A₁} {l₂ : L₁ ⟶ A₂} {u : L ⟶ L₁} {v : L ⟶ A₃}
@@ -952,137 +1012,193 @@ theorem assocr_swap : assocr r₂ r₁ t s l₂ l₁ v u = assocl l₁ l₂ u v 
   calc assocr r₂ r₁ t s l₂ l₁ v u = pair u v (pair l₂ l₁ (t ≫ r₁) s) (t ≫ r₂) := inf_comm _ _
     _ = assocl l₁ l₂ u v r₁ r₂ s t := by rel_step [assocl, pair] (inf_comm ((t ≫ r₁) ≫ l₂°) (s ≫ l₁°))
 
-/-- `assocr assocl = 𝟙`: `assocr` is simple, so it distributes over `assocl`'s pairs (`simple_comp_pair`); `pair_outl`,
-    `pair_outr` at entire legs read `⟨u l₁, u l₂⟩` and `v`; then `u` out of the inner pair and `pair_self` twice. -/
+/-- A composite of entire relations is entire: `dom (f g) = dom f = 𝟙`. -/
+theorem dom_comp_of_id {V W : C} {f : V ⟶ W} {g : W ⟶ A₁} (hf : dom f = 𝟙 V) (hg : dom g = 𝟙 W) : dom (f ≫ g) = 𝟙 V :=
+  calc dom (f ≫ g) = dom f := dom_comp_entire f hg
+    _ = 𝟙 V := hf
+
+/-- `assocr`'s first leg: `assocr s = dom ⟨u l₂, v⟩ u l₁ = u l₁`, the pair of entire legs being entire. -/
+theorem assocr_comp_fst (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤) (hR₁ : Tabulates r₁ r₂ ⊤)
+    (hR : Tabulates s t ⊤) : assocr l₁ l₂ u v r₁ r₂ s t ≫ s = u ≫ l₁ :=
+  calc assocr l₁ l₂ u v r₁ r₂ s t ≫ s = dom (pair r₁ r₂ (u ≫ l₂) v) ≫ u ≫ l₁ := pair_outl hR _ _
+    _ = u ≫ l₁ := by rel_step [] (pair_entire hR₁ (dom_comp_of_id (inf_of_le_left (Tabulates.f_entire hL))
+        (inf_of_le_left (Tabulates.g_entire hL₁))) (inf_of_le_left (Tabulates.g_entire hL)))
+
+/-- `assocr`'s second leg: `assocr t = dom (u l₁) ⟨u l₂, v⟩ = ⟨u l₂, v⟩`. -/
+theorem assocr_comp_snd (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤) (hR : Tabulates s t ⊤) :
+    assocr l₁ l₂ u v r₁ r₂ s t ≫ t = pair r₁ r₂ (u ≫ l₂) v :=
+  calc assocr l₁ l₂ u v r₁ r₂ s t ≫ t = dom (u ≫ l₁) ≫ pair r₁ r₂ (u ≫ l₂) v := pair_outr hR _ _
+    _ = pair r₁ r₂ (u ≫ l₂) v := by rel_step [] (dom_comp_of_id (inf_of_le_left (Tabulates.f_entire hL))
+        (inf_of_le_left (Tabulates.f_entire hL₁)))
+
+/-- `assocr assocl = 𝟙`: `assocr` is simple, so it distributes over `assocl`'s pairs (`simple_comp_pair`); its legs
+    (`assocr_comp_fst`, `assocr_comp_snd`, then `pair_outl`, `pair_outr`) read `⟨u l₁, u l₂⟩` and `v`; then `u` out of
+    the inner pair and `pair_self` twice. -/
 theorem assocr_assocl (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤) (hR₁ : Tabulates r₁ r₂ ⊤)
     (hR : Tabulates s t ⊤) : assocr l₁ l₂ u v r₁ r₂ s t ≫ assocl l₁ l₂ u v r₁ r₂ s t = 𝟙 L :=
-  have simp_comp : ∀ {X Y Z : C} {f : X ⟶ Y} {g : Y ⟶ Z}, f° ≫ f ≤ 𝟙 Y → g° ≫ g ≤ 𝟙 Z → (f ≫ g)° ≫ f ≫ g ≤ 𝟙 Z :=
-    fun {X Y Z f g} hf hg =>
-    calc (f ≫ g)° ≫ f ≫ g = g° ≫ (f° ≫ f) ≫ g := by simp only [recip_comp, Category.assoc]
-      _ ≤ g° ≫ 𝟙 Y ≫ g := comp_mono le_rfl (comp_mono hf le_rfl)
-      _ = g° ≫ g := by rw [Category.id_comp]
-      _ ≤ 𝟙 Z := hg
-  have hu : dom u = 𝟙 L := inf_of_le_left hL.f_entire
-  have hv : dom v = 𝟙 L := inf_of_le_left hL.g_entire
-  have h1 : dom (u ≫ l₁) = 𝟙 L := by rw [dom_comp_entire u (inf_of_le_left hL₁.f_entire), hu]
-  have h2 : dom (u ≫ l₂) = 𝟙 L := by rw [dom_comp_entire u (inf_of_le_left hL₁.g_entire), hu]
-  have hY : dom (pair r₁ r₂ (u ≫ l₂) v) = 𝟙 L := pair_entire hR₁ h2 hv
-  have hα : (assocr l₁ l₂ u v r₁ r₂ s t)° ≫ assocr l₁ l₂ u v r₁ r₂ s t ≤ 𝟙 R :=
-    pair_simple hR (simp_comp hL.f_simple hL₁.f_simple) (pair_simple hR₁ (simp_comp hL.f_simple hL₁.g_simple) hL.g_simple)
-  have hs : assocr l₁ l₂ u v r₁ r₂ s t ≫ s = u ≫ l₁ := by rw [assocr, pair_outl hR, hY, Category.id_comp]
-  have ht : assocr l₁ l₂ u v r₁ r₂ s t ≫ t = pair r₁ r₂ (u ≫ l₂) v := by rw [assocr, pair_outr hR, h1, Category.id_comp]
   calc assocr l₁ l₂ u v r₁ r₂ s t ≫ assocl l₁ l₂ u v r₁ r₂ s t
-      = pair u v (pair l₁ l₂ (assocr l₁ l₂ u v r₁ r₂ s t ≫ s) (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₁))
-          (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₂) := by rw [assocl, simple_comp_pair hα, simple_comp_pair hα]
-    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (u ≫ l₂)) v := by
-        rw [← Category.assoc _ t, ← Category.assoc _ t, hs, ht, pair_outl hR₁, pair_outr hR₁, hv, h2, Category.id_comp,
-          Category.id_comp]
-    _ = pair u v (u ≫ 𝟙 L₁) v := by rw [← simple_comp_pair hL.f_simple, pair_self hL₁]
-    _ = 𝟙 L := by rw [Category.comp_id, pair_self hL]
+      = pair u v (assocr l₁ l₂ u v r₁ r₂ s t ≫ pair l₁ l₂ s (t ≫ r₁)) (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₂) :=
+        simple_comp_pair (pair_simple hR (simple_comp (Tabulates.f_simple hL) (Tabulates.f_simple hL₁)) (pair_simple hR₁ (simple_comp (Tabulates.f_simple hL) (Tabulates.g_simple hL₁)) (Tabulates.g_simple hL))) _ _
+    _ = pair u v (pair l₁ l₂ (assocr l₁ l₂ u v r₁ r₂ s t ≫ s) (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₁)) (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₂) :=
+        by rel_step [] (simple_comp_pair (pair_simple hR (simple_comp (Tabulates.f_simple hL) (Tabulates.f_simple hL₁)) (pair_simple hR₁ (simple_comp (Tabulates.f_simple hL) (Tabulates.g_simple hL₁)) (Tabulates.g_simple hL))) (p := l₁) (q := l₂) s (t ≫ r₁))
+    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₁)) (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₂) := by rel_step [] (assocr_comp_fst hL₁ hL hR₁ hR)
+    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (pair r₁ r₂ (u ≫ l₂) v ≫ r₁)) (assocr l₁ l₂ u v r₁ r₂ s t ≫ t ≫ r₂) :=
+        by rel_step [] (assocr_comp_snd (r₁ := r₁) (r₂ := r₂) hL₁ hL hR)
+    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (pair r₁ r₂ (u ≫ l₂) v ≫ r₁)) (pair r₁ r₂ (u ≫ l₂) v ≫ r₂) :=
+        by rel_step [] (assocr_comp_snd (r₁ := r₁) (r₂ := r₂) hL₁ hL hR)
+    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (dom v ≫ u ≫ l₂)) (pair r₁ r₂ (u ≫ l₂) v ≫ r₂) := by rel_step [] (pair_outl hR₁ (u ≫ l₂) v)
+    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (dom v ≫ u ≫ l₂)) (dom (u ≫ l₂) ≫ v) := by rel_step [] (pair_outr hR₁ (u ≫ l₂) v)
+    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (u ≫ l₂)) (dom (u ≫ l₂) ≫ v) := by rel_step [dom] (inf_of_le_left (Tabulates.g_entire hL))
+    _ = pair u v (pair l₁ l₂ (u ≫ l₁) (u ≫ l₂)) v := by rel_step [] (dom_comp_of_id (inf_of_le_left (Tabulates.f_entire hL))
+        (inf_of_le_left (Tabulates.g_entire hL₁)))
+    _ = pair u v (u ≫ pair l₁ l₂ l₁ l₂) v := by rel_step [] (simple_comp_pair (p := l₁) (q := l₂) (Tabulates.f_simple hL) l₁ l₂)
+    _ = pair u v u v := by rel_step [] (pair_self hL₁)
+    _ = 𝟙 L := pair_self hL
 
 /-- `assocl assocr = 𝟙`: `assocr_assocl` at the swapped tabulations, where `assocr` is `assocl` with the pairs' legs
     exchanged. -/
 theorem assocl_assocr (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤) (hR₁ : Tabulates r₁ r₂ ⊤)
     (hR : Tabulates s t ⊤) : assocl l₁ l₂ u v r₁ r₂ s t ≫ assocr l₁ l₂ u v r₁ r₂ s t = 𝟙 R :=
-  calc assocl l₁ l₂ u v r₁ r₂ s t ≫ assocr l₁ l₂ u v r₁ r₂ s t
-      = assocr r₂ r₁ t s l₂ l₁ v u ≫ assocl r₂ r₁ t s l₂ l₁ v u := congrArg₂ (· ≫ ·) assocr_swap.symm assocr_swap
-    _ = 𝟙 R := assocr_assocl (by simpa only [recip_top] using hR₁.swap) (by simpa only [recip_top] using hR.swap)
-        (by simpa only [recip_top] using hL₁.swap) (by simpa only [recip_top] using hL.swap)
-/-- `assocr` is lax natural for `×`: `((F × G) × H) assocr ≤ assocr (F × (G × H))`. `comp_pair_le` twice, `prod_outl_le`
-    and `prod_outr_le` per leg, then absorption (5.3) backwards, inner and outer (through the middle products `K`,
-    `K₁`). -/
+  calc assocl l₁ l₂ u v r₁ r₂ s t ≫ assocr l₁ l₂ u v r₁ r₂ s t = assocr r₂ r₁ t s l₂ l₁ v u ≫ assocr l₁ l₂ u v r₁ r₂ s t := by rel_step [] (assocr_swap (l₁ := l₁) (l₂ := l₂) (u := u) (v := v) (r₁ := r₁) (r₂ := r₂) (s := s) (t := t))
+    _ = assocr r₂ r₁ t s l₂ l₁ v u ≫ assocl r₂ r₁ t s l₂ l₁ v u := by rel_step [] (assocr_swap (l₁ := r₂) (l₂ := r₁) (u := t) (v := s) (r₁ := l₂) (r₂ := l₁) (s := v) (t := u))
+    _ = 𝟙 R := assocr_assocl (Tabulates.swap hR₁ recip_top) (Tabulates.swap hR recip_top)
+        (Tabulates.swap hL₁ recip_top) (Tabulates.swap hL recip_top)
+
+/-- The first leg of `((F × G) × H)` through `assocr`'s first projection: `prod_outl_le` at `L'`, then at `L₁'`. -/
+theorem prod_outl_outl_le (hL₁' : Tabulates l₁' l₂' ⊤) (hL' : Tabulates u' v' ⊤) (F : A₁ ⟶ B₁) (G : A₂ ⟶ B₂)
+    (H : A₃ ⟶ B₃) : pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₁' ≤ u ≫ l₁ ≫ F :=
+  calc pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₁' = (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u') ≫ l₁' := by rel_step [] rfl
+    _ ≤ (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) ≫ l₁' := comp_mono (prod_outl_le hL' _ _) le_rfl
+    _ = u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G) ≫ l₁' := by rel_step [] rfl
+    _ ≤ u ≫ l₁ ≫ F := comp_mono le_rfl (prod_outl_le hL₁' _ _)
+
+/-- The second leg of `((F × G) × H)` through `assocr`'s middle projection: `prod_outl_le` at `L'`, then
+    `prod_outr_le` at `L₁'`. -/
+theorem prod_outl_outr_le (hL₁' : Tabulates l₁' l₂' ⊤) (hL' : Tabulates u' v' ⊤) (F : A₁ ⟶ B₁) (G : A₂ ⟶ B₂)
+    (H : A₃ ⟶ B₃) : pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₂' ≤ u ≫ l₂ ≫ G :=
+  calc pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₂' = (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u') ≫ l₂' := by rel_step [] rfl
+    _ ≤ (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) ≫ l₂' := comp_mono (prod_outl_le hL' _ _) le_rfl
+    _ = u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G) ≫ l₂' := by rel_step [] rfl
+    _ ≤ u ≫ l₂ ≫ G := comp_mono le_rfl (prod_outr_le hL₁' _ _)
+
+/-- `assocr` is lax natural for `×`: `((F × G) × H) assocr ≤ assocr (F × (G × H))`. `comp_pair_le` twice, the legs
+    (`prod_outl_outl_le`, `prod_outl_outr_le`, `prod_outr_le`), then absorption (5.3) backwards, inner and outer
+    (through the middle products `K`, `K₁`). -/
 theorem assocr_nat_le {K K₁ : C} {k₁ : K ⟶ B₁} {k₂ : K ⟶ R₁} {j₁ : K₁ ⟶ B₂} {j₂ : K₁ ⟶ A₃}
     (hR₁ : Tabulates r₁ r₂ ⊤) (hR : Tabulates s t ⊤) (hL₁' : Tabulates l₁' l₂' ⊤) (hL' : Tabulates u' v' ⊤)
     (hR₁' : Tabulates r₁' r₂' ⊤) (hR' : Tabulates s' t' ⊤) (hK : Tabulates k₁ k₂ ⊤) (hK₁ : Tabulates j₁ j₂ ⊤)
     (F : A₁ ⟶ B₁) (G : A₂ ⟶ B₂) (H : A₃ ⟶ B₃) :
-    pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' ≤
-      assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) :=
+    pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' ≤ assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) :=
   calc pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t'
-      ≤ pair s' t' (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₁')
-          (pair r₁' r₂' (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₂')
-            (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ v')) :=
-        (comp_pair_le _ _ _).trans (inf_le_inf_left _ (comp_mono (comp_pair_le _ _ _) le_rfl))
+      ≤ pair s' t' (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₁') (pair r₁' r₂' (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u' ≫ l₂') (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ v')) :=
+        le_trans (comp_pair_le _ _ _) (inf_le_inf_left _ (comp_mono (comp_pair_le _ _ _) le_rfl))
     _ ≤ pair s' t' (u ≫ l₁ ≫ F) (pair r₁' r₂' (u ≫ l₂ ≫ G) (v ≫ H)) :=
-        inf_le_inf
-          (comp_mono (calc _ = (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u') ≫ l₁' := (Category.assoc ..).symm
-            _ ≤ (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) ≫ l₁' := comp_mono (prod_outl_le hL' _ _) le_rfl
-            _ = u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G) ≫ l₁' := Category.assoc ..
-            _ ≤ u ≫ l₁ ≫ F := comp_mono le_rfl (prod_outl_le hL₁' _ _)) le_rfl)
-          (comp_mono (inf_le_inf
-            (comp_mono (calc _ = (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ u') ≫ l₂' :=
-                  (Category.assoc ..).symm
-              _ ≤ (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) ≫ l₂' := comp_mono (prod_outl_le hL' _ _) le_rfl
-              _ = u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G) ≫ l₂' := Category.assoc ..
-              _ ≤ u ≫ l₂ ≫ G := comp_mono le_rfl (prod_outr_le hL₁' _ _)) le_rfl)
+        inf_le_inf (comp_mono (prod_outl_outl_le hL₁' hL' F G H) le_rfl)
+          (comp_mono (inf_le_inf (comp_mono (prod_outl_outr_le hL₁' hL' F G H) le_rfl)
             (comp_mono (prod_outr_le hL' _ _) le_rfl)) le_rfl)
-    _ = pair s' t' ((u ≫ l₁) ≫ F) (pair r₁ r₂ (u ≫ l₂) v ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) := by
-        rw [pair_comp_prod hR₁ hR₁' hK₁, Category.assoc, Category.assoc]
+    _ = pair s' t' (u ≫ l₁ ≫ F) (pair r₁ r₂ (u ≫ l₂) v ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) :=
+        by rel_step [] (pair_comp_prod hR₁ hR₁' hK₁ (u ≫ l₂) v G H)
     _ = assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) :=
-        (pair_comp_prod hR hR' hK _ _ _ _).symm
+        by rel_step [assocr] (pair_comp_prod hR hR' hK (u ≫ l₁) (pair r₁ r₂ (u ≫ l₂) v) F (pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)))
 
-/-- **Naturality of `assocr`**: `((F × G) × H) assocr = assocr (F × (G × H))`. `≤` is `assocr_nat_le`; `≥` conjugates
-    by the isomorphism: `assocr (F × (G × H)) = assocr (F × (G × H)) assocl assocr`, `assocr_nat_le` at the swapped
+/-- `assocr` is lax natural the other way: `assocr (F × (G × H)) ≤ ((F × G) × H) assocr`, conjugating by the
+    isomorphism: `assocr (F × (G × H)) = assocr (F × (G × H)) assocl assocr`, `assocr_nat_le` at the swapped
     tabulations is `(F × (G × H)) assocl ≤ assocl ((F × G) × H)`, and `assocr assocl = 𝟙`. -/
+theorem assocr_nat_ge {K₂ K₃ : C} {k₃ : K₂ ⟶ B₃} {k₄ : K₂ ⟶ L₁} {j₃ : K₃ ⟶ B₂} {j₄ : K₃ ⟶ A₁}
+    (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤) (hR₁ : Tabulates r₁ r₂ ⊤) (hR : Tabulates s t ⊤)
+    (hL₁' : Tabulates l₁' l₂' ⊤) (hL' : Tabulates u' v' ⊤) (hR₁' : Tabulates r₁' r₂' ⊤) (hR' : Tabulates s' t' ⊤)
+    (hK₂ : Tabulates k₃ k₄ ⊤) (hK₃ : Tabulates j₃ j₄ ⊤) (F : A₁ ⟶ B₁) (G : A₂ ⟶ B₂) (H : A₃ ⟶ B₃) :
+    assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) ≤ pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' :=
+  calc assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H))
+      = assocr l₁ l₂ u v r₁ r₂ s t ≫ pair t' s' (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) (s ≫ F) :=
+        by rel_step [pair] (inf_comm ((s ≫ F) ≫ s'°) ((t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) ≫ t'°))
+    _ = assocr l₁ l₂ u v r₁ r₂ s t ≫ pair t' s' (t ≫ pair r₂' r₁' (r₂ ≫ H) (r₁ ≫ G)) (s ≫ F) :=
+        by rel_step [pair] (inf_comm ((r₁ ≫ G) ≫ r₁'°) ((r₂ ≫ H) ≫ r₂'°))
+    _ = assocr l₁ l₂ u v r₁ r₂ s t ≫ (pair t' s' (t ≫ pair r₂' r₁' (r₂ ≫ H) (r₁ ≫ G)) (s ≫ F) ≫ assocr r₂' r₁' t' s' l₂' l₁' v' u') ≫ assocl r₂' r₁' t' s' l₂' l₁' v' u' :=
+        by rel_step [] (assocr_assocl (Tabulates.swap hR₁' recip_top) (Tabulates.swap hR' recip_top)
+          (Tabulates.swap hL₁' recip_top) (Tabulates.swap hL' recip_top))
+    _ ≤ assocr l₁ l₂ u v r₁ r₂ s t ≫ (assocr r₂ r₁ t s l₂ l₁ v u ≫ pair v' u' (v ≫ H) (u ≫ pair l₂' l₁' (l₂ ≫ G) (l₁ ≫ F))) ≫ assocl r₂' r₁' t' s' l₂' l₁' v' u' :=
+        comp_mono le_rfl (comp_mono (assocr_nat_le (Tabulates.swap hL₁ recip_top) (Tabulates.swap hL recip_top)
+          (Tabulates.swap hR₁' recip_top) (Tabulates.swap hR' recip_top) (Tabulates.swap hL₁' recip_top)
+          (Tabulates.swap hL' recip_top) hK₂ hK₃ H G F) le_rfl)
+    _ = assocr l₁ l₂ u v r₁ r₂ s t ≫ assocl l₁ l₂ u v r₁ r₂ s t ≫ pair v' u' (v ≫ H) (u ≫ pair l₂' l₁' (l₂ ≫ G) (l₁ ≫ F)) ≫ assocl r₂' r₁' t' s' l₂' l₁' v' u' :=
+        by rel_step [] (assocr_swap (l₁ := l₁) (l₂ := l₂) (u := u) (v := v) (r₁ := r₁) (r₂ := r₂) (s := s) (t := t))
+    _ = pair v' u' (v ≫ H) (u ≫ pair l₂' l₁' (l₂ ≫ G) (l₁ ≫ F)) ≫ assocl r₂' r₁' t' s' l₂' l₁' v' u' := by rel_step [] (assocr_assocl hL₁ hL hR₁ hR)
+    _ = pair v' u' (v ≫ H) (u ≫ pair l₂' l₁' (l₂ ≫ G) (l₁ ≫ F)) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' := by rel_step [] (assocr_swap (l₁ := r₂') (l₂ := r₁') (u := t') (v := s') (r₁ := l₂') (r₂ := l₁') (s := v') (t := u'))
+    _ = pair u' v' (u ≫ pair l₂' l₁' (l₂ ≫ G) (l₁ ≫ F)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' :=
+        by rel_step [pair] (inf_comm ((v ≫ H) ≫ v'°) ((u ≫ pair l₂' l₁' (l₂ ≫ G) (l₁ ≫ F)) ≫ u'°))
+    _ = pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' := by rel_step [pair] (inf_comm ((l₂ ≫ G) ≫ l₂'°) ((l₁ ≫ F) ≫ l₁'°))
+
+/-- **Naturality of `assocr`**: `((F × G) × H) assocr = assocr (F × (G × H))`; `≤` is `assocr_nat_le`, `≥`
+    `assocr_nat_ge`. -/
 theorem assocr_nat {K K₁ K₂ K₃ : C} {k₁ : K ⟶ B₁} {k₂ : K ⟶ R₁} {j₁ : K₁ ⟶ B₂} {j₂ : K₁ ⟶ A₃} {k₃ : K₂ ⟶ B₃}
     {k₄ : K₂ ⟶ L₁} {j₃ : K₃ ⟶ B₂} {j₄ : K₃ ⟶ A₁} (hL₁ : Tabulates l₁ l₂ ⊤) (hL : Tabulates u v ⊤)
     (hR₁ : Tabulates r₁ r₂ ⊤) (hR : Tabulates s t ⊤) (hL₁' : Tabulates l₁' l₂' ⊤) (hL' : Tabulates u' v' ⊤)
     (hR₁' : Tabulates r₁' r₂' ⊤) (hR' : Tabulates s' t' ⊤) (hK : Tabulates k₁ k₂ ⊤) (hK₁ : Tabulates j₁ j₂ ⊤)
     (hK₂ : Tabulates k₃ k₄ ⊤) (hK₃ : Tabulates j₃ j₄ ⊤) (F : A₁ ⟶ B₁) (G : A₂ ⟶ B₂) (H : A₃ ⟶ B₃) :
-    pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' =
-      assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) :=
-  have sw : ∀ {T X Y : C} {f : T ⟶ X} {g : T ⟶ Y}, Tabulates f g ⊤ → Tabulates g f ⊤ := fun h => by
-    simpa only [recip_top] using h.swap
-  le_antisymm (assocr_nat_le hR₁ hR hL₁' hL' hR₁' hR' hK hK₁ F G H)
-    (calc assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H))
-        = assocr l₁ l₂ u v r₁ r₂ s t ≫ (pair t' s' (t ≫ pair r₂' r₁' (r₂ ≫ H) (r₁ ≫ G)) (s ≫ F) ≫
-            assocr r₂' r₁' t' s' l₂' l₁' v' u') ≫ assocl r₂' r₁' t' s' l₂' l₁' v' u' := by
-              rw [Category.assoc, assocr_assocl (sw hR₁') (sw hR') (sw hL₁') (sw hL'), Category.comp_id]
-              simp only [pair]; ac_rfl
-      _ ≤ assocr l₁ l₂ u v r₁ r₂ s t ≫ (assocr r₂ r₁ t s l₂ l₁ v u ≫
-            pair v' u' (v ≫ H) (u ≫ pair l₂' l₁' (l₂ ≫ G) (l₁ ≫ F))) ≫ assocl r₂' r₁' t' s' l₂' l₁' v' u' :=
-          comp_mono le_rfl (comp_mono (assocr_nat_le (sw hL₁) (sw hL) (sw hR₁') (sw hR') (sw hL₁') (sw hL') hK₂ hK₃
-            H G F) le_rfl)
-      _ = pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' := by
-              rw [show assocr r₂ r₁ t s l₂ l₁ v u = _ from assocr_swap,
-                show assocl r₂' r₁' t' s' l₂' l₁' v' u' = _ from assocr_swap.symm, ← Category.assoc, ← Category.assoc, assocr_assocl hL₁ hL hR₁ hR, Category.id_comp]
-              simp only [pair]; ac_rfl)
+    pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' = assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) :=
+  calc pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t' = (pair u' v' (u ≫ pair l₁' l₂' (l₁ ≫ F) (l₂ ≫ G)) (v ≫ H) ≫ assocr l₁' l₂' u' v' r₁' r₂' s' t') ⊓ assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) :=
+        by rel_step [] (inf_of_le_left (assocr_nat_le (l₁ := l₁) (l₂ := l₂) (u := u) (v := v) hR₁ hR hL₁' hL' hR₁' hR' hK hK₁ F G H))
+    _ = assocr l₁ l₂ u v r₁ r₂ s t ≫ pair s' t' (s ≫ F) (t ≫ pair r₁' r₂' (r₁ ≫ G) (r₂ ≫ H)) := inf_of_le_right (assocr_nat_ge hL₁ hL hR₁ hR hL₁' hL' hR₁' hR' hK₂ hK₃ F G H)
 
 end Assoc
 
-/-- **(5.8)** Cancellation (B&dM p.116): `⟨X, Y⟩ ⟨R, S⟩° = X R° ⊓ Y S°`. `≤`: `p`, `q` simple; `≥` (freyd
-    `RelProd.pair_recip_pair`): `⟨R, S⟩ ≥ Δ (R × S)` for the diagonal `Δ = ⟨𝟙, 𝟙⟩` into `D`, absorption (5.3)
-    turns `⟨X, Y⟩ (R° × S°)` into `⟨X R°, Y S°⟩`, and `Δ` simple distributes `Δ°` over the meet. -/
+/-- The diagonal's first leg: `⟨𝟙, 𝟙⟩ d₁ = dom 𝟙 𝟙 = 𝟙`. -/
+theorem pair_id_outl {Z D : C} {d₁ d₂ : D ⟶ Z} (hD : Tabulates d₁ d₂ ⊤) : pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ d₁ = 𝟙 Z :=
+  calc pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ d₁ = dom (𝟙 Z) ≫ 𝟙 Z := pair_outl hD _ _
+    _ = 𝟙 Z := by rel_step [dom] (inf_idem (𝟙 Z))
+
+/-- The diagonal's second leg: `⟨𝟙, 𝟙⟩ d₂ = dom 𝟙 𝟙 = 𝟙`. -/
+theorem pair_id_outr {Z D : C} {d₁ d₂ : D ⟶ Z} (hD : Tabulates d₁ d₂ ⊤) : pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ d₂ = 𝟙 Z :=
+  calc pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ d₂ = dom (𝟙 Z) ≫ 𝟙 Z := pair_outr hD _ _
+    _ = 𝟙 Z := by rel_step [dom] (inf_idem (𝟙 Z))
+
+/-- `𝟙` is simple: `𝟙° 𝟙 = 𝟙`. -/
+theorem id_simple : (𝟙 X)° ≫ 𝟙 X ≤ 𝟙 X :=
+  calc (𝟙 X)° ≫ 𝟙 X = 𝟙 X := by rel_step [] rfl
+    _ ≤ 𝟙 X := le_rfl
+
+/-- A simple `f` cancels on the right of `W f°`: `(W f°) f°° = W (f° f) ≤ W`. -/
+theorem comp_recip_recip_le {V Z : C} (W : V ⟶ Y) {f : Z ⟶ Y} (hf : f° ≫ f ≤ 𝟙 Y) : (W ≫ f°) ≫ f°° ≤ W :=
+  calc (W ≫ f°) ≫ f°° = W ≫ f° ≫ f := by rel_step [] rfl
+    _ ≤ W := by rel_step [] hf
+
+/-- Cancellation, `≤` half: `⟨X, Y⟩ ⟨R, S⟩° ≤ X p° p R° ⊓ Y q° q S° ≤ X R° ⊓ Y S°`, `p`, `q` simple. -/
+theorem pair_recip_pair_le {Z : C} (h : Tabulates p q ⊤) (X' : X ⟶ A) (Y' : X ⟶ B) (R : Z ⟶ A) (S : Z ⟶ B) :
+    pair p q X' Y' ≫ (pair p q R S)° ≤ X' ≫ R° ⊓ Y' ≫ S° :=
+  calc pair p q X' Y' ≫ (pair p q R S)° ≤ (X' ≫ p°) ≫ (R ≫ p°)° ⊓ (Y' ≫ q°) ≫ (S ≫ q°)° :=
+        le_inf (comp_mono inf_le_left (recip_mono inf_le_left)) (comp_mono inf_le_right (recip_mono inf_le_right))
+    _ = X' ≫ (p° ≫ p) ≫ R° ⊓ Y' ≫ (q° ≫ q) ≫ S° := by rel_step [] rfl
+    _ ≤ X' ≫ 𝟙 A ≫ R° ⊓ Y' ≫ 𝟙 B ≫ S° :=
+        inf_le_inf (comp_mono le_rfl (comp_mono (Tabulates.f_simple h) le_rfl))
+          (comp_mono le_rfl (comp_mono (Tabulates.g_simple h) le_rfl))
+    _ = X' ≫ R° ⊓ Y' ≫ S° := by rel_step [] rfl
+
+/-- Cancellation, `≥` half (freyd `RelProd.pair_recip_pair`): `⟨R, S⟩ ≥ Δ (R × S)` for the diagonal `Δ = ⟨𝟙, 𝟙⟩` into
+    `D`, absorption (5.3) turns `⟨X, Y⟩ (R° × S°)` into `⟨X R°, Y S°⟩`, and `Δ` simple distributes `Δ°` over the meet. -/
+theorem pair_recip_pair_ge {Z D N : C} {d₁ d₂ : D ⟶ Z} {k : N ⟶ Z} {l : N ⟶ B} (h : Tabulates p q ⊤)
+    (hD : Tabulates d₁ d₂ ⊤) (hN : Tabulates k l ⊤) (X' : X ⟶ A) (Y' : X ⟶ B) (R : Z ⟶ A) (S : Z ⟶ B) :
+    X' ≫ R° ⊓ Y' ≫ S° ≤ pair p q X' Y' ≫ (pair p q R S)° :=
+  calc X' ≫ R° ⊓ Y' ≫ S° = ((X' ≫ R°) ≫ d₁°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° ⊓ Y' ≫ S° := by rel_step [] (pair_id_outl hD)
+    _ = ((X' ≫ R°) ≫ d₁°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° ⊓ ((Y' ≫ S°) ≫ d₂°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° := by rel_step [] (pair_id_outr hD)
+    _ ≤ ((X' ≫ R°) ≫ d₁° ⊓ (((Y' ≫ S°) ≫ d₂°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))°°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° := modular _ _ _
+    _ ≤ ((X' ≫ R°) ≫ d₁° ⊓ (Y' ≫ S°) ≫ d₂°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° :=
+        comp_mono (inf_le_inf_left _ (comp_recip_recip_le _ (pair_simple hD id_simple id_simple))) le_rfl
+    _ = (pair p q X' Y' ≫ pair d₁ d₂ (p ≫ R°) (q ≫ S°)) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° := by rel_step [pair] (pair_comp_prod h hD hN X' Y' R° S°)
+    _ = pair p q X' Y' ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ pair p q (d₁ ≫ R) (d₂ ≫ S))° :=
+        by rel_step [pair] (recip_inf ((d₁ ≫ R) ≫ p°) ((d₂ ≫ S) ≫ q°))
+    _ ≤ pair p q X' Y' ≫ (pair p q (𝟙 Z ≫ R) (𝟙 Z ≫ S))° :=
+        comp_mono le_rfl (recip_mono (pair_comp_prod_le hD (𝟙 Z) (𝟙 Z) R S))
+    _ = pair p q X' Y' ≫ (pair p q R S)° := by rel_step [] rfl
+
+/-- **(5.8)** Cancellation (B&dM p.116): `⟨X, Y⟩ ⟨R, S⟩° = X R° ⊓ Y S°`; `≤` is `pair_recip_pair_le`, `≥`
+    `pair_recip_pair_ge`. -/
 theorem pair_recip_pair {Z D N : C} {d₁ d₂ : D ⟶ Z} {k : N ⟶ Z} {l : N ⟶ B} (h : Tabulates p q ⊤)
     (hD : Tabulates d₁ d₂ ⊤) (hN : Tabulates k l ⊤) (X' : X ⟶ A) (Y' : X ⟶ B) (R : Z ⟶ A) (S : Z ⟶ B) :
     pair p q X' Y' ≫ (pair p q R S)° = X' ≫ R° ⊓ Y' ≫ S° :=
-  have hΔ1 : pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ d₁ = 𝟙 Z := by
-    rw [pair_outl hD]; simp only [dom, Category.id_comp, recip_id, inf_idem]
-  have hΔ2 : pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ d₂ = 𝟙 Z := by
-    rw [pair_outr hD]; simp only [dom, Category.id_comp, recip_id, inf_idem]
-  have hΔs : (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° ≫ pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≤ 𝟙 D :=
-    pair_simple hD (by rw [recip_id, Category.id_comp]) (by rw [recip_id, Category.id_comp])
-  le_antisymm
-    (calc pair p q X' Y' ≫ (pair p q R S)° ≤ (X' ≫ p°) ≫ (R ≫ p°)° ⊓ (Y' ≫ q°) ≫ (S ≫ q°)° :=
-          le_inf (comp_mono inf_le_left (recip_mono inf_le_left)) (comp_mono inf_le_right (recip_mono inf_le_right))
-      _ = X' ≫ (p° ≫ p) ≫ R° ⊓ Y' ≫ (q° ≫ q) ≫ S° := by simp only [recip_comp, recip_recip, Category.assoc]
-      _ ≤ X' ≫ 𝟙 A ≫ R° ⊓ Y' ≫ 𝟙 B ≫ S° :=
-          inf_le_inf (comp_mono le_rfl (comp_mono h.f_simple le_rfl)) (comp_mono le_rfl (comp_mono h.g_simple le_rfl))
-      _ = X' ≫ R° ⊓ Y' ≫ S° := by simp only [Category.id_comp])
-    (calc X' ≫ R° ⊓ Y' ≫ S°
-          = ((X' ≫ R°) ≫ d₁°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° ⊓ ((Y' ≫ S°) ≫ d₂°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° := by
-            rw [Category.assoc (X' ≫ R°), Category.assoc (Y' ≫ S°), ← recip_comp, ← recip_comp, hΔ1, hΔ2, recip_id,
-              Category.comp_id, Category.comp_id]
-      _ ≤ ((X' ≫ R°) ≫ d₁° ⊓ (((Y' ≫ S°) ≫ d₂°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))°°) ≫
-            (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° := modular _ _ _
-      _ ≤ ((X' ≫ R°) ≫ d₁° ⊓ (Y' ≫ S°) ≫ d₂°) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° :=
-          comp_mono (inf_le_inf_left _ (by
-            rw [recip_recip, Category.assoc]; exact (comp_mono le_rfl hΔs).trans (Category.comp_id _).le)) le_rfl
-      _ = (pair p q X' Y' ≫ pair d₁ d₂ (p ≫ R°) (q ≫ S°)) ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z))° := by
-          rw [pair_comp_prod h hD hN]; rfl
-      _ = pair p q X' Y' ≫ (pair d₁ d₂ (𝟙 Z) (𝟙 Z) ≫ pair p q (d₁ ≫ R) (d₂ ≫ S))° := by
-          simp only [pair, recip_comp, recip_inf, recip_recip, Category.assoc]
-      _ ≤ pair p q X' Y' ≫ (pair p q R S)° := comp_mono le_rfl (recip_mono
-          ((pair_comp_prod_le hD (𝟙 Z) (𝟙 Z) R S).trans_eq (by rw [Category.id_comp, Category.id_comp]))))
+  calc pair p q X' Y' ≫ (pair p q R S)° = pair p q X' Y' ≫ (pair p q R S)° ⊓ (X' ≫ R° ⊓ Y' ≫ S°) :=
+        by rel_step [] (inf_of_le_left (pair_recip_pair_le h X' Y' R S))
+    _ = X' ≫ R° ⊓ Y' ≫ S° := inf_of_le_right (pair_recip_pair_ge h hD hN X' Y' R S)
 
 end Allegory
 
