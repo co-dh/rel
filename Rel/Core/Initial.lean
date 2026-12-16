@@ -871,16 +871,14 @@ theorem dp_upper_head (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (X :
     then `h° F(Q°) h ≤ Q°` (`Relator.recip_conj_le_of_pres`) and transitivity. -/
 theorem dp_upper_tail (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) :
     h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°) ≤ Q° :=
-  calc _ ≤ h° ≫ R.map H° ≫ (R.map 𝕄 ≫ h) ≫ Q° :=
-        comp_mono le_rfl (comp_mono le_rfl ((DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°).l_u_le _))
-    _ = h° ≫ R.map (H° ≫ 𝕄) ≫ h ≫ Q° := by simp only [← R.map_comp, Relation.comp_assoc]
-    _ ≤ h° ≫ R.map Q° ≫ h ≫ Q° := comp_mono le_rfl (comp_mono (R.map_mono
-        ((DivisionAllegory.recip_comp_le_recip ((Λ_comp_est (C := RelObj) (X := .of A) (Y := .of B) H Q).le.trans inf_le_right)).trans
-          (recip_mono (sup_le le_rfl hQ1)))) le_rfl)
-    _ = (h° ≫ R.map Q° ≫ h) ≫ Q° := by simp only [Relation.comp_assoc]
-    _ ≤ Q° ≫ Q° := comp_mono (R.recip_conj_le_of_pres hp hs) le_rfl
-    _ = (Q ≫ Q)° := (Relation.flip_comp ..).symm
-    _ ≤ Q° := recip_mono hQ
+  calc h° ≫ R.map H° ≫ (∋ᶠ)° ≫ ((∋ᶠ)° \ (R.map 𝕄 ≫ h) ≫ Q°)
+      ≤ h° ≫ R.map H° ≫ (R.map 𝕄 ≫ h) ≫ Q° := by
+        rel_step [] (GaloisConnection.l_u_le (DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°) ((R.map 𝕄 ≫ h) ≫ Q°))
+    _ = h° ≫ R.map (H° ≫ 𝕄) ≫ h ≫ Q° := by rel_step [] (R.map_comp H° 𝕄)
+    _ ≤ h° ≫ R.map Q° ≫ h ≫ Q° := by
+        rel_step [] (R.map_mono (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H))
+    _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
+    _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
 /-- **dp-laws**, **Theorem 9.2** (companion 09-dynamic, B&dM p.221), thinning dynamic programming: for a fixed point
     `T° F(H) h = H`, `h` simple and monotonic on the preorder `Q`, and the thinning condition `Q' F(H) h ≤ F(H) h Q`
@@ -960,20 +958,43 @@ theorem greedy_upper {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E
     _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
     _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
+/-- **greedy-upper** read into `est`'s universal property (companion 10-greedy p.137, B&dM p.245): Theorem 10.1 (ii) at
+    `Λ(T°)`, `∋`, `est(Q')` (`est(Q')`'s converse below `(Q' ⊔ 𝟙)° ∋°`), then `Q° ≤ (Q ⊔ 𝟙)°`. -/
+theorem greedy_upper_est (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    H° ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ (Q ⊔ 𝟙 B)° :=
+  calc H° ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ Q° := by
+        rel_step [] (greedy_upper (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (M := 𝕄) (ge_of_eq hH)
+          (recip_comp_le_recip (C := RelObj) (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+          (recip_comp_le_recip (C := RelObj) (inf_le_right (a := ∋ᶠ) (b := (DivisionAllegory.rdiv (C := RelObj) (Q' ⊔ 𝟙 (R.F A)) ∋ᶠ)°)))
+          (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H) hc hp hs hQ)
+    _ ≤ (Q ⊔ 𝟙 B)° := by rel_step [] (le_sup_left (a := Q) (b := 𝟙 B))
+
+/-- **greedy-laws**' prefixed point (companion 10-greedy p.136, B&dM p.245): `M = Λ(H) est(Q)` is a prefixed point of the
+    greedy body, by `est`'s universal property (`le_Λ_comp_est`, B&dM (7.6)) from `greedy_lower` and `greedy_upper_est`. -/
+theorem greedy_prefixed (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ 𝕄 :=
+  calc Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h
+    _ ≤ 𝕄 := by
+        rel_step [] (le_Λ_comp_est (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B)
+          (greedy_lower (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (inf_le_left (a := ∋ᶠ) (b := (DivisionAllegory.rdiv (C := RelObj) (Q' ⊔ 𝟙 (R.F A)) ∋ᶠ)°))
+            (le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+            (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q) (le_of_eq hH))
+          (greedy_upper_est hH hQ1 hQ hp hs hc))
+
 /-- **greedy-laws**, **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245), the greedy theorem: Theorem 9.2's
-    hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`. Knaster–Tarski at
-    `M = Λ(H) est(Q)`, split by `le_Λ_comp_est_iff` into `greedy_lower` and `greedy_upper` at `Λ`, `∋`, `est`. The
-    prelude's `est(Q')` is freyd's `est(Q' ∪ 𝟙)`, so the greedy condition is on `Q' ⊔ 𝟙`. -/
+    hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`: Knaster–Tarski at the
+    prefixed point `M = Λ(H) est(Q)` (`greedy_prefixed`). The prelude's `est(Q')` is freyd's `est(Q' ∪ 𝟙)`, so the
+    greedy condition is on `Q' ⊔ 𝟙`. -/
 theorem greedy (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
     (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
     (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h) ≤ 𝕄 :=
-  mu_le <| le_Λ_comp_est (C := RelObj)
-    (greedy_lower (inf_le_left : est (C := RelObj) Q' ≤ _) (Λ_eps_eq (C := RelObj) _).le (Λ_comp_est_le (C := RelObj) H Q) hH.le)
-     ((greedy_upper hH.ge (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°))
-        (DivisionAllegory.recip_comp_le_recip (inf_le_right : est (C := RelObj) Q' ≤ _))
-        ((DivisionAllegory.recip_comp_le_recip ((Λ_comp_est (C := RelObj) (X := .of A) (Y := .of B) H Q).le.trans inf_le_right)).trans (recip_mono (sup_le le_rfl hQ1)))
-        hc hp hs hQ).trans (recip_mono le_sup_left))
+  calc mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h)
+    _ ≤ 𝕄 := mu_le (greedy_prefixed hH hQ1 hQ hp hs hc)
 
 end DynamicProgramming
 end InitialAlgebra
