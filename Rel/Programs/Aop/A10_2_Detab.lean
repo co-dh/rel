@@ -18,10 +18,13 @@ Not ported:
 - detab_cata (10-greedy.typ:87): identifies the fold `⦇nil,expand⦈` with `graph detabFn`, a host function with no relation in Rel; needs the snoc-list relator F
 - expand_V at the program (10-greedy.typ:48): its hypotheses `fill V° = fill`, `snoc V° ⊑ snoc ∪ π₁V°` are `col mod n` facts
   over unbounded columns; Programs.detab has `Col` = 0…24, where `fill` is partial at the bound
-- detab_V_R (10-greedy.typ:49): the step "`init` is inductive, so `X ⊑ detab ∪ init X` gives `X ⊑ prefix detab`" needs
-  `Inductive init` on snoc-lists, which Rel does not prove
+- detab_V_R (10-greedy.typ:49): the step "`init` is inductive, so `X ⊑ detab ∪ init X` gives `X ⊑ prefix detab`" has its
+  `Inductive init` from `InitialAlgebra.alpha_member_inductive` at `listSnoc` with `PF.membership (foldF E)`; the row
+  itself reads `V` and `prefix detab` at the book's `detab`, which `Programs.detab` does not define
 - detab_prefix_false (10-greedy.typ:167): a negation `¬(detab prefix ⊑ R° detab)`; a theorem states an equation or inclusion, and the witness needs tab width 8, beyond the program's N
-- detab_tupled, outl_loop (10-greedy.typ:187,203): need `loop'` and the host `loop` on lists; `loop` is a prelude definition over `foldI` that every proof must unfold, and the tupling law of two folds has no lemma in rel
+- detab_tupled, outl_loop (10-greedy.typ:187,203): need `loop'` and the host `loop` on lists; `loop` is a prelude definition over `foldI` that every proof must unfold;
+  the tupling laws exist generically (`Core.InitialAlgebra.fold_split`, `fold_mutual`), but `Programs.detab` has no
+  `col`/`tbc` rows to instantiate them at
 - entab_branch, entab_laws_prefixed, entab_mono, entab_thin_condition (10-greedy.typ:178,153,164,162): instances of Theorem 10.1 / Proposition 10.1 at the snoc-list relator F; need a generic relator F (design pending)
 - entab_triple (10-greedy.typ:259): `entab` is defined in Programs.detab as exactly `triple assocl π₁ (𝟙×blanks) cat`, a syntactic identity
 - tbc_col_fold, triple_fold (10-greedy.typ:235,247): `tbc`, `unfill` have no relational definition here and the tupling of folds has no lemma in rel
