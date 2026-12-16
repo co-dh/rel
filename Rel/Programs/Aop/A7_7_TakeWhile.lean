@@ -16,11 +16,12 @@ coreflexive) and any `Q` in place of `R°`:
 
 - `takewhile_alg` (07:528) is `takewhileAlg`, `foldrUP` at its premise `takewhile_alg_comm` (07:534), which is stated as
   the premise's two halves `takewhileNil` and `takewhileCons`: citing an iff's direction is no calc step.
+- `takewhile_step` (07:616) is `takewhileStep`, for any `Q` that the cons branch beats strictly (`R°` an instance).
 - `takewhile_mono_disc` (07:592) is `takewhileMonoDisc`, `takewhile_mono_slide` (07:596) `takewhileMonoSlide`,
   `takewhile_simple` (07:672) `takewhileSimple`; `nilKeep` turns `Q` keeping `[]` into `nil ≤ nil Q` at any source.
 - Not ported: `takewhile_mono_nil` (07:470) is the order fact of `R = length ≤ length°` (no universe at `[α]`), here the
   premise `nil° nil ≤ Q`; `discNil_apply` (07:454) is a pointwise fact with no relation statement (`nil_iff`);
-  `takewhile_cata_le` (07:655) and `takewhile_step` (07:616) need `R = length ≤ length°` and host list recursion;
+  `takewhile_cata_le` (07:655) needs `R = length ≤ length°` and host list recursion;
   `takewhile_entire` (07:675) needs `dom` of the fold over host list types; `takewhile_eq_cata` (07:422) is
   `List.takeWhile` equality, no relation form. -/
 
@@ -69,5 +70,24 @@ theorem takewhileMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ ≫ 
   -- [R, S]Z = [RZ, SZ]
   _ = [(nil : Obj.one ⟶ A.L), (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)] ≫ Q := by
     rel_step [] (Core.Rel.junc_comp (nil (A := Obj.one) (B := A)) (pair (π₁ ≫ p) π₂ ≫ cons ⊔ discNil) Q)
+
+/-- companion takewhile-step (B&dM Ex 7.39, 07:616, p.56): `takewhile p`'s greedy step `Λ((p × 𝟙)cons ∪ ⊸nil) est(R°)`
+is the prelude's step, stronger form: `p` any relation (its test `dom(π₁ p)`) and `Q` any relation that the cons
+branch beats strictly over `nil` (`nil° cons ⊑ (Q ∪ 𝟙)°`, `nil° cons ∩ (Q ∪ 𝟙) = 𝟘`; `Q = R°` for
+`R = length ≤ length°` an instance). The companion's junc and nil steps have no counterpart: rel's fold takes the
+seed `nil` and the step apart. -/
+theorem takewhileStep (p : A ⟶ A) (Q : A.L ⟶ A.L) (hb : (nil : A × A.L ⟶ A.L)° ≫ cons ≤ (Q ⊔ 𝟙)°)
+    (hs : ((nil : A × A.L ⟶ A.L)° ≫ cons) ⊓ (Q ⊔ 𝟙) = ⊥) :
+    Λ (dom (π₁ ≫ p) ≫ cons ⊔ nil) ≫ est Q = dom (π₁ ≫ p) ≫ cons ⊔ (𝟙 - dom (π₁ ≫ p)) ≫ nil := calc
+  Λ (dom (π₁ ≫ p) ≫ cons ⊔ nil) ≫ est Q
+  -- (7.5) on arrays: Λ(S) est(Q) is Core's
+  _ = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (A × A.L).El) (Y := .of A.L.El) (dom (π₁ ≫ p) ≫ cons ⊔ nil) ≫
+      Core.PowerAllegory.est (C := Core.RelObj) Q := by
+    rel_step [est] (lamEst (dom (π₁ ≫ p) ≫ cons ⊔ nil) Q (lamUnionDom (lamCompDom (lamSimpleEntire (domSimple (π₁ ≫ p)))
+      (lamSimpleEntire consSimple)) (lamSimpleEntire nilSimple)))
+  -- est of a two-branch join over the partition dom(π₁ p) ∪ (𝟙 - dom(π₁ p)) = 𝟙, cons beating nil strictly
+  _ = dom (π₁ ≫ p) ≫ cons ⊔ (𝟙 - dom (π₁ ≫ p)) ≫ nil := by
+    rel_step [] (Core.Rel.lam_sup_comp_est Q consSimple nilSimple hb hs (idLeOfEntire consEntire)
+      (sup_sdiff_cancel_right (domLeId (π₁ ≫ p))) inf_sdiff_self_right)
 
 end Rel.Programs.Aop
