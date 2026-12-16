@@ -1417,25 +1417,35 @@ variable {C : Type u} [Category.{v} C] [∀ X Y : C, DistribLattice (X ⟶ Y)] [
   {X Y : C}
 open Allegory DivisionAllegory
 
-/-- `Λ(R ⊔ S) = ⟨ΛR, ΛS⟩ cup` (B&dM p.93, (8.3.2c)) at `cup = Λ(p ∋ ⊔ q ∋)`, the union of a pair of sets: the right
-    side is a map (a pair of maps, then `Λ`), and its `∋` is `⟨ΛR, ΛS⟩ (p ∋ ⊔ q ∋) = ΛR ∋ ⊔ ΛS ∋ = R ⊔ S`. -/
+/-- `⟨ΛR, ΛS⟩` is entire: `𝟙 = dom ⟨ΛR, ΛS⟩ ≤ ⟨ΛR, ΛS⟩ ⟨ΛR, ΛS⟩°`, a pair of entire arrows. -/
+theorem pair_lam_entire [∀ X Y : C, OrderTop (X ⟶ Y)] {T : C} {p q : T ⟶ P Y} (h : Tabulates p q ⊤) (R S : X ⟶ Y) :
+    𝟙 X ≤ pair p q (lam R) (lam S) ≫ (pair p q (lam R) (lam S))° :=
+  calc 𝟙 X = dom (pair p q (lam R) (lam S)) := by
+        rel_step [] (pair_entire h (inf_of_le_left (lam_entire R)) (inf_of_le_left (lam_entire S)))
+    _ ≤ pair p q (lam R) (lam S) ≫ (pair p q (lam R) (lam S))° := by
+        rel_step [dom] (inf_le_right (a := 𝟙 X) (b := pair p q (lam R) (lam S) ≫ (pair p q (lam R) (lam S))°))
+
+/-- `Λ(R ⊔ S) = ⟨ΛR, ΛS⟩ cup` (B&dM p.93, (8.3.2c)) at `cup = Λ(p ∋ ⊔ q ∋)`, the union of a pair of sets:
+    `R ⊔ S = ΛR ∋ ⊔ ΛS ∋ = ⟨ΛR, ΛS⟩ p ∋ ⊔ ⟨ΛR, ΛS⟩ q ∋ = ⟨ΛR, ΛS⟩ cup ∋`, and the right side is a map (entire and
+    simple, `eq_lam`). -/
 theorem lam_sup [∀ X Y : C, OrderTop (X ⟶ Y)] {T : C} {p q : T ⟶ P Y} (h : Tabulates p q ⊤) (R S : X ⟶ Y) :
     lam (R ⊔ S) = pair p q (lam R) (lam S) ≫ lam (p ≫ mem Y ⊔ q ≫ mem Y) :=
-  have hd : ∀ {W : C} (U : W ⟶ Y), dom (lam U) = 𝟙 W := fun U => inf_of_le_left (lam_entire U)
-  have hE : dom (pair p q (lam R) (lam S) ≫ lam (p ≫ mem Y ⊔ q ≫ mem Y)) = 𝟙 X :=
-    (dom_comp_entire (pair p q (lam R) (lam S)) (hd (p ≫ mem Y ⊔ q ≫ mem Y))).trans (pair_entire h (hd R) (hd S))
-  ((eq_lam (inf_eq_left.1 hE)
-    (calc (pair p q (lam R) (lam S) ≫ lam (p ≫ mem Y ⊔ q ≫ mem Y))° ≫ pair p q (lam R) (lam S) ≫
-            lam (p ≫ mem Y ⊔ q ≫ mem Y)
-          = (lam (p ≫ mem Y ⊔ q ≫ mem Y))° ≫ ((pair p q (lam R) (lam S))° ≫ pair p q (lam R) (lam S)) ≫
-            lam (p ≫ mem Y ⊔ q ≫ mem Y) := by simp only [recip_comp, Category.assoc]
-      _ ≤ (lam (p ≫ mem Y ⊔ q ≫ mem Y))° ≫ 𝟙 T ≫ lam (p ≫ mem Y ⊔ q ≫ mem Y) :=
-          comp_mono le_rfl (comp_mono (pair_simple h (lam_simple R) (lam_simple S)) le_rfl)
-      _ ≤ 𝟙 (P Y) := by rw [Category.id_comp]; exact lam_simple _)).trans (congrArg lam
-    (calc (pair p q (lam R) (lam S) ≫ lam (p ≫ mem Y ⊔ q ≫ mem Y)) ≫ mem Y
-          = (pair p q (lam R) (lam S) ≫ p) ≫ mem Y ⊔ (pair p q (lam R) (lam S) ≫ q) ≫ mem Y := by
-            rw [Category.assoc, Λ_eps_eq, DistributiveAllegory.comp_sup, Category.assoc, Category.assoc]
-      _ = R ⊔ S := by rw [pair_outl h, pair_outr h, hd, hd, Category.id_comp, Category.id_comp, Λ_eps_eq, Λ_eps_eq]))).symm
+  calc lam (R ⊔ S) = lam (lam R ≫ mem Y ⊔ S) := by rel_step [] (Λ_eps_eq R)
+    _ = lam (lam R ≫ mem Y ⊔ lam S ≫ mem Y) := by rel_step [] (Λ_eps_eq S)
+    _ = lam (dom (lam S) ≫ lam R ≫ mem Y ⊔ lam S ≫ mem Y) := by rel_step [dom] (inf_of_le_left (lam_entire S))
+    _ = lam (dom (lam S) ≫ lam R ≫ mem Y ⊔ dom (lam R) ≫ lam S ≫ mem Y) := by
+        rel_step [dom] (inf_of_le_left (lam_entire R))
+    _ = lam ((pair p q (lam R) (lam S) ≫ p) ≫ mem Y ⊔ dom (lam R) ≫ lam S ≫ mem Y) := by
+        rel_step [] (pair_outl h (lam R) (lam S))
+    _ = lam ((pair p q (lam R) (lam S) ≫ p) ≫ mem Y ⊔ (pair p q (lam R) (lam S) ≫ q) ≫ mem Y) := by
+        rel_step [] (pair_outr h (lam R) (lam S))
+    _ = lam (pair p q (lam R) (lam S) ≫ (p ≫ mem Y ⊔ q ≫ mem Y)) := by
+        rel_step [] (DistributiveAllegory.comp_sup (pair p q (lam R) (lam S)) (p ≫ mem Y) (q ≫ mem Y))
+    _ = lam (pair p q (lam R) (lam S) ≫ lam (p ≫ mem Y ⊔ q ≫ mem Y) ≫ mem Y) := by
+        rel_step [] (Λ_eps_eq (p ≫ mem Y ⊔ q ≫ mem Y))
+    _ = pair p q (lam R) (lam S) ≫ lam (p ≫ mem Y ⊔ q ≫ mem Y) := by
+        rel_step [] (eq_lam (entire_comp (pair_lam_entire h R S) (lam_entire (p ≫ mem Y ⊔ q ≫ mem Y)))
+          (simple_comp (pair_simple h (lam_simple R) (lam_simple S)) (lam_simple (p ≫ mem Y ⊔ q ≫ mem Y))))
 
 /-- `est(Q) = ∋ ⊓ ((Q ⊔ 𝟙) / ∋)°` (B&dM 7.1's `max`, `doc/rel-architecture.zh.typ` §1): `s est(Q) b` when `b ∈ s` and
     `b (Q ⊔ 𝟙) a` for every `a ∈ s`. -/
