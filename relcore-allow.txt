@@ -51,17 +51,13 @@ Rel.Core.PowerAllegory.dp_disjoint_branch|a tactic other than rel_step
 Rel.Core.PowerAllegory.dp_disjoint|a calc inside a step; a tactic other than rel_step
 Rel.Core.PowerAllegory.est_eq_thin_comp_est|not proved by one calc
 Rel.Core.PowerAllegory.id_le_lam_comp_recip_lam|not proved by one calc
-Rel.Core.PowerAllegory.lam_comp_est_comp_singletonMap_le_thin|not proved by one calc
 Rel.Core.PowerAllegory.lam_sup_comp_est|not proved by one calc
 Rel.Core.PowerAllegory.lam_sup|not proved by one calc
-Rel.Core.PowerAllegory.le_lam_comp_thin_iff|not proved by one calc
-Rel.Core.PowerAllegory.le_Λ_comp_est_iff|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_comp|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_eq_existsImage|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_id|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_inl_est|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_inl_thin|not proved by one calc
-Rel.Core.PowerAllegory.powerRel_thin_comp_existsImage_le|not proved by one calc
 Rel.Core.PowerAllegory.ran_lam_junc_recip_inl|not proved by one calc
 Rel.Core.PowerAllegory.recip_comp_lam_le_powerRel|not proved by one calc
 Rel.Core.PowerAllegory.recip_comp_le_id_of_mem|not proved by one calc

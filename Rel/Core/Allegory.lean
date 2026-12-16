@@ -1443,13 +1443,16 @@ theorem Λ_comp_est_le (S : X ⟶ Y) (Q : Y ⟶ Y) : lam S ≫ est Q ≤ S :=
   calc lam S ≫ est Q ≤ lam S ≫ mem Y := comp_mono le_rfl inf_le_left
     _ = S := Λ_eps_eq S
 
-/-- The universal property of `est` (B&dM (7.6), freyd `le_Λ_comp_est_iff`): `W ≤ Λ S est(Q) ⟺ W ≤ S ∧ S° W ≤ (Q ⊔ 𝟙)°`,
-    (7.5) then the division's Galois connection read under converse. -/
-theorem le_Λ_comp_est_iff (S : X ⟶ Y) (Q : Y ⟶ Y) (W : X ⟶ Y) :
-    W ≤ lam S ≫ est Q ↔ W ≤ S ∧ S° ≫ W ≤ (Q ⊔ 𝟙 Y)° := by
-  rw [Λ_comp_est]
-  exact le_inf_iff.trans (and_congr_right' (le_recip_iff.trans ((galois_rdiv S _ _).symm.trans
-    (show W° ≫ S ≤ _ ↔ _ by rw [le_recip_iff (R := S° ≫ W), recip_comp, recip_recip]))))
+/-- The universal property of `est` (B&dM (7.6), freyd `le_Λ_comp_est_iff`), its `⟸` half: `W ≤ S` and
+    `S° W ≤ (Q ⊔ 𝟙)°` give `W ≤ Λ S est(Q)`, the unit of the division under converse, then (7.5). The `⟹` half is
+    `Λ_comp_est_le` and the counit `((Q ⊔ 𝟙) / S) S ≤ Q ⊔ 𝟙`. -/
+theorem le_Λ_comp_est {S : X ⟶ Y} {Q : Y ⟶ Y} {W : X ⟶ Y} (h1 : W ≤ S) (h2 : S° ≫ W ≤ (Q ⊔ 𝟙 Y)°) :
+    W ≤ lam S ≫ est Q :=
+  calc W = W ⊓ W := by rel_step [] (inf_idem W)
+    _ ≤ S ⊓ W := by rel_step [] h1
+    _ ≤ S ⊓ ((W° ≫ S) / S)° := by rel_step [] (GaloisConnection.le_u_l (galois_rdiv S) W°)
+    _ ≤ S ⊓ ((Q ⊔ 𝟙 Y) / S)° := by rel_step [] h2
+    _ = lam S ≫ est Q := by rel_step [] (Λ_comp_est S Q)
 
 /-- Absorption (B&dM (4.21)): `f Λ(R) = Λ(f R)` for a map `f`, by the universal property at `f Λ(R)`, a map as maps compose. -/
 theorem comp_Λ_of_map {W : C} {f : W ⟶ X} (hE : 𝟙 W ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 X) (R : X ⟶ Y) :
@@ -1466,6 +1469,11 @@ theorem recip_lam_comp_le (R : X ⟶ Y) : (lam R)° ≫ R ≤ mem Y :=
   calc (lam R)° ≫ R = (R° ≫ lam R)° := by rel_step [] rfl
     _ ≤ (mem Y)°° := recip_mono (recip_comp_le_recip (lam_le_recip_rdiv R))
     _ = mem Y := by rel_step [] rfl
+
+/-- `∋° (Λ R)° = R°`: the converse of `Λ R ∋ = R` (B&dM 4.6), the form a calc rewrites inside `∋° (Λ R)° W`. -/
+theorem recip_mem_comp_recip_lam (R : X ⟶ Y) : (mem Y)° ≫ (lam R)° = R° :=
+  calc (mem Y)° ≫ (lam R)° = (lam R ≫ mem Y)° := by rel_step [] rfl
+    _ = R° := by rel_step [] (Λ_eps_eq R)
 
 /-- `(Λ R (Λ m)°) m ≤ R`: `(Λ m)° Λ m ≤ 𝟙` (`Λ m` simple), then `Λ R ∋ = R`. -/
 theorem lam_comp_recip_lam_comp_le {Q : C} (R : X ⟶ Y) (m : Q ⟶ Y) : (lam R ≫ (lam m)°) ≫ m ≤ R :=
@@ -1535,28 +1543,23 @@ theorem singletonMap_le_recip_mem : singletonMap Y ≤ (mem Y)° :=
     _ ≤ ((mem Y / 𝟙 Y) ≫ 𝟙 Y)° := by rel_step [] rfl
     _ ≤ (mem Y)° := recip_mono (GaloisConnection.l_u_le (galois_rdiv (𝟙 Y)) (mem Y))
 
-/-- **thin-up** (§8.1.1, p.80): `X ≤ Λ S thin(Q) ⟺ X ∋ ≤ S ∧ S° X ≤ Q° ∋°`. `⟸`: `X ≤ Λ S (Λ S)° X` (`Λ S` entire), and
-    `(Λ S)° X` passes both halves of `thin` by `(Λ S)° S ≤ ∋` and `∋° (Λ S)° = S°`. -/
-theorem le_lam_comp_thin_iff (S : X ⟶ Y) (Q : Y ⟶ Y) (W : X ⟶ P Y) :
-    W ≤ lam S ≫ thin (mem Y) Q ↔ W ≫ mem Y ≤ S ∧ S° ≫ W ≤ Q° ≫ (mem Y)° :=
-  ⟨fun h => ⟨calc W ≫ mem Y ≤ lam S ≫ thin (mem Y) Q ≫ mem Y := (comp_mono h le_rfl).trans (Category.assoc ..).le
-        _ ≤ lam S ≫ mem Y := comp_mono le_rfl (thin_comp_le _ _)
-        _ = S := Λ_eps_eq S,
-      calc S° ≫ W ≤ (S° ≫ lam S) ≫ thin (mem Y) Q := (comp_mono le_rfl h).trans (Category.assoc ..).symm.le
-        _ ≤ (mem Y)° ≫ thin (mem Y) Q := comp_mono (recip_comp_le_recip (lam_le_recip_rdiv S)) le_rfl
-        _ ≤ Q° ≫ (mem Y)° := recip_comp_thin_le _ _⟩,
-   fun ⟨h1, h2⟩ =>
-    calc W = 𝟙 X ≫ W := (Category.id_comp _).symm
-      _ ≤ (lam S ≫ (lam S)°) ≫ W := comp_mono (lam_entire S) le_rfl
-      _ = lam S ≫ (lam S)° ≫ W := Category.assoc ..
-      _ ≤ lam S ≫ thin (mem Y) Q := comp_mono le_rfl <| le_inf ((galois_rdiv (mem Y) _ _).1 <|
-          calc ((lam S)° ≫ W) ≫ mem Y = (lam S)° ≫ W ≫ mem Y := Category.assoc ..
-            _ ≤ (lam S)° ≫ lam S ≫ mem Y := comp_mono le_rfl (h1.trans (Λ_eps_eq S).symm.le)
-            _ = ((lam S)° ≫ lam S) ≫ mem Y := (Category.assoc ..).symm
-            _ ≤ 𝟙 (P Y) ≫ mem Y := comp_mono (lam_simple S) le_rfl
-            _ = mem Y := Category.id_comp _) ((galois_ldiv (mem Y)° _ _).1 <|
-          calc (mem Y)° ≫ (lam S)° ≫ W = S° ≫ W := by rw [← Category.assoc, ← recip_comp, Λ_eps_eq]
-            _ ≤ Q° ≫ (mem Y)° := h2)⟩
+/-- **thin-up** (§8.1.1, p.80), its `⟸` half (the one its users cite): `W ∋ ≤ S` and `S° W ≤ Q° ∋°` give
+    `W ≤ Λ S thin(Q)`. `W ≤ Λ S (Λ S)° W` (`Λ S` entire), and `(Λ S)° W` passes both halves of `thin`: the unit of
+    `/ ∋` with `(Λ S)° S ≤ ∋`, the unit of `∋° \\` with `∋° (Λ S)° = S°`. The `⟹` half is `thin_comp_le`,
+    `recip_comp_thin_le` after `Λ S ∋ = S`, `S° Λ S ≤ ∋°`. -/
+theorem le_lam_comp_thin {S : X ⟶ Y} {Q : Y ⟶ Y} {W : X ⟶ P Y} (h1 : W ≫ mem Y ≤ S)
+    (h2 : S° ≫ W ≤ Q° ≫ (mem Y)°) : W ≤ lam S ≫ thin (mem Y) Q :=
+  calc W = 𝟙 X ≫ W := by rel_step [] rfl
+    _ ≤ (lam S ≫ (lam S)°) ≫ W := by rel_step [] (lam_entire S)
+    _ = lam S ≫ ((lam S)° ≫ W ⊓ (lam S)° ≫ W) := by rel_step [] (inf_idem ((lam S)° ≫ W))
+    _ ≤ lam S ≫ ((((lam S)° ≫ W) ≫ mem Y) / mem Y ⊓ (lam S)° ≫ W) := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv (mem Y)) ((lam S)° ≫ W))
+    _ ≤ lam S ≫ (((lam S)° ≫ S) / mem Y ⊓ (lam S)° ≫ W) := by rel_step [] h1
+    _ ≤ lam S ≫ (mem Y / mem Y ⊓ (lam S)° ≫ W) := by rel_step [] (recip_lam_comp_le S)
+    _ ≤ lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((mem Y)° ≫ (lam S)° ≫ W)) := by
+        rel_step [] (GaloisConnection.le_u_l (galois_ldiv (mem Y)°) ((lam S)° ≫ W))
+    _ = lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ (S° ≫ W)) := by rel_step [] (Λ_eps_eq S)
+    _ ≤ lam S ≫ thin (mem Y) Q := by rel_step [thin] h2
 
 /-- **thin-intro**, **thin-intro-up1**, **thin-intro-up2** (§8.1.2, p.81): `𝟙 ≤ Q ≤ R`, `R R ≤ R` give `est(R) = thin(Q) est(R)`. `≤` is `𝟙 ≤ thin(Q)`
     (8.1.2a); `≥` takes both halves of `est`: `thin(Q) est(R) ≤ ∋` (8.1.2b), and `(thin(Q) est(R))° ∋ ≤ R ⊔ 𝟙` since
@@ -1592,22 +1595,31 @@ theorem est_comp_singletonMap_le_thin {Q : Y ⟶ Y} (hQ : 𝟙 Y ≤ Q) : est Q 
     _ ≤ mem Y / mem Y ⊓ (mem Y)° \ (Q° ≫ singletonMap Y) := by rel_step [] (sup_le (le_refl Q) hQ)
     _ ≤ thin (mem Y) Q := by rel_step [thin] (singletonMap_le_recip_mem (Y := Y))
 
-/-- **thin-83** (8.3) (§8.1.3, p.83): `S° S ⊓ (R ⊔ 𝟙) ≤ Q` gives `Λ S est(R) τ ≤ Λ S thin(Q)`. By thin-up: `Λ S est(R) τ ∋ =
-    Λ S est(R) ≤ S`, and `S° Λ S est(R) = S° (S ⊓ ((R ⊔ 𝟙) / S)°) ≤ S° S ⊓ (R ⊔ 𝟙)°` (7.5), then `τ ≤ ∋°`. -/
+/-- **thin-83** (8.3) (§8.1.3, p.83): `S° S ⊓ (R ⊔ 𝟙) ≤ Q` gives `Λ S est(R) τ ≤ Λ S thin(Q)`. thin-up's chain at
+    `X = Λ S est(R) τ`: its `∋`-condition `Λ S est(R) τ ∋ = Λ S est(R) ≤ S`, and its `∋°`-condition `S° Λ S est(R) =
+    S° (S ⊓ ((R ⊔ 𝟙) / S)°) ≤ S° S ⊓ (R ⊔ 𝟙)°` (7.5), then `h` and `τ ≤ ∋°`. -/
 theorem lam_comp_est_comp_singletonMap_le_thin (S : X ⟶ Y) {Q R : Y ⟶ Y} (h : S° ≫ S ⊓ (R ⊔ 𝟙 Y) ≤ Q) :
     lam S ≫ est R ≫ singletonMap Y ≤ lam S ≫ thin (mem Y) Q :=
-  (le_lam_comp_thin_iff S Q _).2
-    ⟨calc (lam S ≫ est R ≫ singletonMap Y) ≫ mem Y = lam S ≫ est R := by rw [Category.assoc, Category.assoc, Λ_eps_eq, Category.comp_id]
-        _ ≤ lam S ≫ mem Y := comp_mono le_rfl (inf_le_left : est R ≤ mem Y)
-        _ = S := Λ_eps_eq S,
-     calc S° ≫ lam S ≫ est R ≫ singletonMap Y = (S° ≫ (S ⊓ ((R ⊔ 𝟙 Y) / S)°)) ≫ singletonMap Y := by rw [← Category.assoc (lam S), Λ_comp_est, Category.assoc]
-        _ ≤ (S° ≫ S ⊓ S° ≫ ((R ⊔ 𝟙 Y) / S)°) ≫ singletonMap Y :=
-          comp_mono (le_inf (comp_mono le_rfl inf_le_left) (comp_mono le_rfl inf_le_right)) le_rfl
-        _ = (S° ≫ S ⊓ (((R ⊔ 𝟙 Y) / S) ≫ S)°) ≫ singletonMap Y := by rw [recip_comp]
-        _ ≤ (S° ≫ S ⊓ (R ⊔ 𝟙 Y)°) ≫ singletonMap Y :=
-          comp_mono (inf_le_inf_left _ (recip_mono ((galois_rdiv S).l_u_le _))) le_rfl
-        _ = (S° ≫ S ⊓ (R ⊔ 𝟙 Y))° ≫ singletonMap Y := by rw [recip_inf, recip_comp, recip_recip]
-        _ ≤ Q° ≫ (mem Y)° := comp_mono (recip_mono h) singletonMap_le_recip_mem⟩
+  calc lam S ≫ est R ≫ singletonMap Y = 𝟙 X ≫ lam S ≫ est R ≫ singletonMap Y := by rel_step [] rfl
+    _ ≤ (lam S ≫ (lam S)°) ≫ lam S ≫ est R ≫ singletonMap Y := by rel_step [] (lam_entire S)
+    _ = lam S ≫ ((lam S)° ≫ lam S ≫ est R ≫ singletonMap Y ⊓ (lam S)° ≫ lam S ≫ est R ≫ singletonMap Y) := by rel_step [] (inf_idem ((lam S)° ≫ lam S ≫ est R ≫ singletonMap Y))
+    _ ≤ lam S ≫ ((((lam S)° ≫ lam S ≫ est R ≫ singletonMap Y) ≫ mem Y) / mem Y ⊓ (lam S)° ≫ lam S ≫ est R ≫ singletonMap Y) := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv (mem Y)) ((lam S)° ≫ lam S ≫ est R ≫ singletonMap Y))
+    _ = lam S ≫ (((lam S)° ≫ lam S ≫ est R) / mem Y ⊓ (lam S)° ≫ lam S ≫ est R ≫ singletonMap Y) := by rel_step [singletonMap] (Λ_eps_eq (𝟙 Y))
+    _ ≤ lam S ≫ (((lam S)° ≫ S) / mem Y ⊓ (lam S)° ≫ lam S ≫ est R ≫ singletonMap Y) := by rel_step [] (Λ_comp_est_le S R)
+    _ ≤ lam S ≫ (mem Y / mem Y ⊓ (lam S)° ≫ lam S ≫ est R ≫ singletonMap Y) := by rel_step [] (recip_lam_comp_le S)
+    _ ≤ lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((mem Y)° ≫ (lam S)° ≫ lam S ≫ est R ≫ singletonMap Y)) := by
+        rel_step [] (GaloisConnection.le_u_l (galois_ldiv (mem Y)°) ((lam S)° ≫ lam S ≫ est R ≫ singletonMap Y))
+    _ = lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ (S° ≫ lam S ≫ est R ≫ singletonMap Y)) := by rel_step [] (Λ_eps_eq S)
+    _ = lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ (S° ≫ (S ⊓ ((R ⊔ 𝟙 Y) / S)°) ≫ singletonMap Y)) := by rel_step [] (Λ_comp_est S R)
+    _ ≤ lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((S° ≫ S ⊓ S° ≫ ((R ⊔ 𝟙 Y) / S)°) ≫ singletonMap Y)) := by
+        rel_step [] (comp_inf_le S° S ((R ⊔ 𝟙 Y) / S)°)
+    _ ≤ lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((S° ≫ S ⊓ (R ⊔ 𝟙 Y)°) ≫ singletonMap Y)) := by
+        rel_step [] (recip_comp_le_recip (le_refl ((R ⊔ 𝟙 Y) / S)°))
+    _ = lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((S° ≫ S ⊓ (R ⊔ 𝟙 Y))° ≫ singletonMap Y)) := by
+        rel_step [] (recip_inf (S° ≫ S) (R ⊔ 𝟙 Y))
+    _ ≤ lam S ≫ (mem Y / mem Y ⊓ (mem Y)° \ (Q° ≫ singletonMap Y)) := by rel_step [] h
+    _ ≤ lam S ≫ thin (mem Y) Q := by rel_step [thin] (singletonMap_le_recip_mem (Y := Y))
 
 /-- The existential image `E(S) = Λ(∋ S) : P X → P Y` (B&dM §5.1): the set of the `S`-images of the members. -/
 def existsImage (S : X ⟶ Y) : P X ⟶ P Y := lam (mem X ≫ S)
@@ -1619,35 +1631,30 @@ theorem lam_comp_existsImage {W : C} (R : W ⟶ X) (S : X ⟶ Y) : lam R ≫ exi
     _ = lam (R ≫ S) := by rel_step [] (Λ_eps_eq R)
 
 /-- **thin-84** (8.4) (§8.1.3, companion PDF p.85): `P(thin(Q)) union ≤ union thin(Q)` with `union = E(∋) = Λ(∋ ∋)`:
-    thinning each member set, then the union, is a thinning of the union. thin-up at `S = ∋ ∋`, one calc per condition. -/
+    thinning each member set, then the union, is a thinning of the union. thin-up's chain at `S = ∋ ∋`: its
+    `∋`-condition by `union ∋ = ∋ ∋`, `P(R) ∋ ≤ ∋ R`, `thin(Q) ∋ ≤ ∋`; its `∋°`-condition by `∋° P(R) ≤ R ∋°`,
+    `∋° thin(Q) ≤ Q° ∋°`, and `(∋ ∋)° union ≤ ∋°`. -/
 theorem powerRel_thin_comp_existsImage_le (Q : Y ⟶ Y) : powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y) ≤ existsImage (mem Y) ≫ thin (mem Y) Q :=
-  have hU : existsImage (mem Y) ≫ mem Y = mem (P Y) ≫ mem Y := Λ_eps_eq _
-  (le_lam_comp_thin_iff (mem (P Y) ≫ mem Y) Q _).2
-    ⟨calc (powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) ≫ mem Y
-          -- union ∋ = ∋ ∋
-          = (powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ mem (P Y)) ≫ mem Y := by rw [Category.assoc, hU, Category.assoc]
-        -- P(R) ∋ ≤ ∋ R
-        _ ≤ (mem (P Y) ≫ thin (mem Y) Q) ≫ mem Y := comp_mono (powerRel_comp_le_comp _) le_rfl
-        -- thin(Q) ∋ ≤ ∋
-        _ ≤ mem (P Y) ≫ mem Y := (Category.assoc ..).trans_le (comp_mono le_rfl (thin_comp_le _ _)),
-     calc (mem (P Y) ≫ mem Y)° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)
-          -- (R S)° = S° R°
-          = (mem Y)° ≫ ((mem (P Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q)) ≫ existsImage (mem Y) := by rw [recip_comp]; simp only [Category.assoc]
-        -- ∋° P(R) ≤ R ∋°
-        _ ≤ (mem Y)° ≫ (thin (mem Y) Q ≫ (mem (P Y))°) ≫ existsImage (mem Y) :=
-          comp_mono le_rfl (comp_mono (recip_comp_powerRel_le _) le_rfl)
-        -- ∋° thin(Q) ≤ Q° ∋°
-        _ ≤ (Q° ≫ (mem Y)°) ≫ (mem (P Y))° ≫ existsImage (mem Y) :=
-          by simp only [Category.assoc]; rw [← Category.assoc (mem Y)°, ← Category.assoc Q°]
-             exact comp_mono (recip_comp_thin_le _ _) le_rfl
-        -- (R S)° = S° R°
-        _ = Q° ≫ (mem (P Y) ≫ mem Y)° ≫ existsImage (mem Y) := by rw [recip_comp (mem (P Y))]; simp only [Category.assoc]
-        -- union ∋ = ∋ ∋
-        _ = Q° ≫ (existsImage (mem Y) ≫ mem Y)° ≫ existsImage (mem Y) := by rw [hU]
-        -- (union S)° = S° union°
-        _ = Q° ≫ (mem Y)° ≫ (existsImage (mem Y))° ≫ existsImage (mem Y) := by rw [recip_comp]; simp only [Category.assoc]
-        -- union = E(∋) = Λ(∋ ∋), simple
-        _ ≤ Q° ≫ (mem Y)° := comp_mono le_rfl ((comp_mono le_rfl (lam_simple (mem (P Y) ≫ mem Y))).trans_eq (Category.comp_id _))⟩
+  calc powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y) = 𝟙 (P (P Y)) ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y) := by rel_step [] rfl
+    _ ≤ (existsImage (mem Y) ≫ (existsImage (mem Y))°) ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y) := by rel_step [existsImage] (lam_entire (mem (P Y) ≫ mem Y))
+    _ = existsImage (mem Y) ≫ ((existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y) ⊓ (existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) := by rel_step [] (inf_idem ((existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)))
+    _ ≤ existsImage (mem Y) ≫ ((((existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) ≫ mem Y) / mem Y ⊓ (existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) := by
+        rel_step [] (GaloisConnection.le_u_l (galois_rdiv (mem Y)) ((existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)))
+    _ = existsImage (mem Y) ≫ (((existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ mem (P Y) ≫ mem Y) / mem Y ⊓ (existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) := by
+        rel_step [existsImage] (Λ_eps_eq (mem (P Y) ≫ mem Y))
+    _ ≤ existsImage (mem Y) ≫ (((existsImage (mem Y))° ≫ (mem (P Y) ≫ thin (mem Y) Q) ≫ mem Y) / mem Y ⊓ (existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) := by
+        rel_step [] (powerRel_comp_le_comp (m := mem (P Y)) (n := mem (P Y)) (thin (mem Y) Q))
+    _ ≤ existsImage (mem Y) ≫ (((existsImage (mem Y))° ≫ mem (P Y) ≫ mem Y) / mem Y ⊓ (existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) := by rel_step [] (thin_comp_le (mem Y) Q)
+    _ ≤ existsImage (mem Y) ≫ (mem Y / mem Y ⊓ (existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)) := by rel_step [existsImage] (recip_lam_comp_le (mem (P Y) ≫ mem Y))
+    _ ≤ existsImage (mem Y) ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((mem Y)° ≫ (existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y))) := by
+        rel_step [] (GaloisConnection.le_u_l (galois_ldiv (mem Y)°) ((existsImage (mem Y))° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y)))
+    _ = existsImage (mem Y) ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((mem (P Y) ≫ mem Y)° ≫ powerRel (mem (P Y)) (mem (P Y)) (thin (mem Y) Q) ≫ existsImage (mem Y))) := by
+        rel_step [existsImage] (recip_mem_comp_recip_lam (mem (P Y) ≫ mem Y))
+    _ ≤ existsImage (mem Y) ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((mem Y)° ≫ (thin (mem Y) Q ≫ (mem (P Y))°) ≫ existsImage (mem Y))) := by
+        rel_step [] (recip_comp_powerRel_le (m := mem (P Y)) (n := mem (P Y)) (thin (mem Y) Q))
+    _ ≤ existsImage (mem Y) ≫ (mem Y / mem Y ⊓ (mem Y)° \ ((Q° ≫ (mem Y)°) ≫ (mem (P Y))° ≫ existsImage (mem Y))) := by
+        rel_step [] (recip_comp_thin_le (mem Y) Q)
+    _ ≤ existsImage (mem Y) ≫ thin (mem Y) Q := by rel_step [thin, existsImage] (recip_lam_comp_le (mem (P Y) ≫ mem Y))
 
 /-- **filter-step**, **takewhile-step** (B&dM Ex 7.41, 7.39; companion p.63, p.56): the extremum of a two-branch join over
     a coreflexive partition `U ⊔ V = 𝟙`, `U ⊓ V = ⊥`, `R` a map: `Λ(U R ⊔ S) est(Q) = U R ⊔ V S`, where the `R` branch
@@ -1689,7 +1696,7 @@ theorem lam_sup_comp_est {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hR : R°
             ((comp_mono le_rfl inf_le_left).trans (by
               rw [DistributiveAllegory.comp_sup, ← Category.assoc, hVU0, DistributiveAllegory.bot_comp, bot_sup_eq]))
         _ = U ≫ R ⊔ V ≫ S := by rw [sup_bot_eq])
-    ((le_Λ_comp_est_iff _ _ _).2 ⟨sup_le_sup le_rfl (cl S hV1), by
+    (le_Λ_comp_est (sup_le_sup le_rfl (cl S hV1)) (by
       rw [DistributiveAllegory.recip_sup, hX, DistributiveAllegory.sup_comp, DistributiveAllegory.comp_sup, DistributiveAllegory.comp_sup]
       refine sup_le (sup_le ?_ ?_) (sup_le ?_ ?_)
       · -- the kept branch against itself: `R` simple
@@ -1702,7 +1709,7 @@ theorem lam_sup_comp_est {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hR : R°
       · -- the beat premise
         exact (comp_mono le_rfl (cl R hU1)).trans hb
       · -- `S` simple
-        exact (comp_mono le_rfl (cl S hV1)).trans (hS.trans hid)⟩)
+        exact (comp_mono le_rfl (cl S hV1)).trans (hS.trans hid)))
 
 variable {Z : C}
 
