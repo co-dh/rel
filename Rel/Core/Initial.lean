@@ -801,6 +801,43 @@ structure ListCp (F : Relator) (S : Sorting) where
   cpL {A : Type} : _root_.Rel (F.F (List A)) (List (F.F A))
   sort_cpL {A : Type} (le : _root_.Rel A A) : F.map (S.sort le) ≫ cpL ≤ F.cp A ≫ S.sort (F.map le)
 
+/-- The specification `Sorting` (B&dM §8.3): each word is a specification relation (`merge` any permutation, ordered
+    when its inputs are; `thinL` any covering sublist; `filter` the sublist of the `p`-elements), so a program's word
+    that refines it (`≤`) inherits (8.6)–(8.10) by monotonicity of the fold. -/
+def Sorting.spec : Sorting where
+  sort le s l := {x | x ∈ l} = s ∧ l.Pairwise le
+  filter p l m := m.Sublist l ∧ ∀ x, x ∈ m ↔ x ∈ l ∧ p x x
+  merge le q m := m.Perm (q.1 ++ q.2) ∧ (q.1.Pairwise le → q.2.Pairwise le → m.Pairwise le)
+  thinL Q l m := m.Sublist l ∧ ∀ x ∈ l, ∃ y ∈ m, Q y x
+  minL R l := est (C := RelObj) (Y := .of _) R {x | x ∈ l}
+  sort_mono h _ _ := fun ⟨hs, hl⟩ => ⟨hs, hl.imp (h _ _)⟩
+  sort_thinL _ _ := by
+    rintro s m ⟨l, ⟨rfl, hl⟩, hm, hc⟩
+    exact ⟨{x | x ∈ m}, ⟨fun x hx => hm.subset hx, fun x hx => let ⟨y, hy, h⟩ := hc x hx; ⟨y, h, hy⟩⟩, rfl, hl.sublist hm⟩
+  sort_minL _ _ := by
+    rintro s a ⟨l, ⟨rfl, -⟩, h⟩
+    exact h
+  sort_list f _ := by
+    rintro s l' ⟨l, ⟨rfl, hl⟩, h⟩
+    obtain rfl : l' = l.map f := by
+      clear hl
+      induction h with
+      | nil => rfl
+      | cons hab _ ih => exact congrArg₂ List.cons hab ih
+    refine ⟨_, Set.ext fun b => ?_, rfl, List.pairwise_map.2 (hl.imp fun {a c} ⟨_, e, _, h, e'⟩ => e ▸ e' ▸ h)⟩
+    simp only [List.mem_map, Set.mem_setOf_eq]
+    exact ⟨fun ⟨a, ha, e⟩ => ⟨a, ha, e.symm⟩, fun ⟨a, ha, e⟩ => ⟨a, ha, e.symm⟩⟩
+  sort_filter := by
+    intro _ le p hp
+    rintro s m ⟨l, ⟨rfl, hl⟩, hs, hm⟩
+    refine ⟨_, Set.ext fun b => ?_, rfl, hl.sublist hs⟩
+    refine ⟨fun hb => ((hm b).1 hb).elim fun h h' => ⟨b, h, h'⟩, fun ⟨a, ha, h⟩ => ?_⟩
+    obtain rfl : a = b := hp _ _ h
+    exact (hm a).2 ⟨ha, h⟩
+  sort_merge _ _ _ := by
+    rintro ⟨s₁, s₂⟩ m ⟨⟨l₁, l₂⟩, ⟨⟨rfl, h₁⟩, rfl, h₂⟩, hp, hm⟩
+    exact ⟨_, rfl, Set.ext fun x => by simp [hp.mem_iff], hm h₁ h₂⟩
+
 section SortedThinning
 variable {F : Relator} {A : Type} (S : Sorting) (C : ListCp F S)
 
