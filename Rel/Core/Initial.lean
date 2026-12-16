@@ -714,7 +714,10 @@ theorem alpha_member_inductive (N : Membership R) :
     `S° S ≤ 𝟙 ⟹ ⦇S⦈° ⦇S⦈ ≤ 𝟙`; `α° ∋` is inductive (`alpha_member_inductive`) and `α°` simple (`alpha_comp_recip_le`). -/
 theorem fold_simple (N : Membership R) {S : _root_.Rel (R.F B) B} (hS : S° ≫ S ≤ 𝟙 B) :
     (I.fold S)° ≫ I.fold S ≤ 𝟙 B :=
-  cor62_simple_sol N (I.alpha_member_inductive N) I.alpha_comp_recip_le hS (mu_fix (hyloStep_mono _ _ S)).symm
+  calc (I.fold S)° ≫ I.fold S
+    _ ≤ 𝟙 B := by
+        rel_step [] (cor62_simple_sol N (I.alpha_member_inductive N) I.alpha_comp_recip_le hS (X := I.fold S)
+          (by rel_step [] (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° S))))
 
 variable {B : Type} {h : _root_.Rel (R.F B) B} {f : _root_.Rel B A}
 
