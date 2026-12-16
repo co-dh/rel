@@ -418,6 +418,15 @@ variable {i : X ⟶ S} {j : Y ⟶ S}
 theorem junc_comp (R : X ⟶ Z) (T : Y ⟶ Z) (U : Z ⟶ W) : junc i j R T ≫ U = junc i j (R ≫ U) (T ≫ U) :=
   calc junc i j R T ≫ U = junc i j (R ≫ U) (T ≫ U) := by rel_step [junc] (sup_comp (i° ≫ R) (j° ≫ T) U)
 
+/-- `S S ≤ S ⟹ (S ⊔ 𝟙)(S ⊔ 𝟙) ≤ S ⊔ 𝟙` (B&dM (7.13)): the reflexive closure of a transitive `S` is transitive,
+    distributing the composition over both joins. -/
+theorem sup_id_comp_sup_id_le {S : X ⟶ X} (h : S ≫ S ≤ S) : (S ⊔ 𝟙 X) ≫ (S ⊔ 𝟙 X) ≤ S ⊔ 𝟙 X :=
+  calc (S ⊔ 𝟙 X) ≫ (S ⊔ 𝟙 X) = S ≫ (S ⊔ 𝟙 X) ⊔ (S ⊔ 𝟙 X) := by rel_step [] (sup_comp S (𝟙 X) (S ⊔ 𝟙 X))
+    _ = (S ≫ S ⊔ S) ⊔ (S ⊔ 𝟙 X) := by rel_step [] (comp_sup S S (𝟙 X))
+    _ ≤ (S ⊔ S) ⊔ (S ⊔ 𝟙 X) := by rel_step [] h
+    _ = S ⊔ (S ⊔ 𝟙 X) := by rel_step [] (sup_idem S)
+    _ = S ⊔ 𝟙 X := by rel_step [] (sup_left_idem S (𝟙 X))
+
 /-- `i [R, T] = R`. -/
 theorem inl_junc (h : IsCoproduct i j) (R : X ⟶ Z) (T : Y ⟶ Z) : i ≫ junc i j R T = R :=
   calc i ≫ junc i j R T = (i ≫ i°) ≫ R ⊔ (i ≫ j°) ≫ T := by rel_step [junc] (comp_sup i (i° ≫ R) (j° ≫ T))
