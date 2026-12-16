@@ -10,7 +10,6 @@ Rel.Core.DivisionAllegory.inductive_of_le|not proved by one calc
 Rel.Core.DivisionAllegory.le_powerRel_iff|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
 Rel.Core.InitialAlgebra.alpha_member_inductive|not proved by one calc
-Rel.Core.InitialAlgebra.fold_simple|not proved by one calc
 Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; not proved by one calc
 Rel.Core.Membership.map_est_comp_est_le|not proved by one calc
 Rel.Core.PowerAllegory.corefl_comp_lam|not proved by one calc
