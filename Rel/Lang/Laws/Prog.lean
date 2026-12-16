@@ -1617,6 +1617,29 @@ attribute [rel law] Core.Rel.sumMap_junc
     Core.Rel.junc (Core.Rel.inl : _root_.Rel α (α ⊕ δ)) (S ≫ Core.Rel.inr) = Sum.LiftRel Eq S := by
   simpa only [Relation.eq_comp] using Core.Rel.junc_inl_inr_eq_liftRel Eq S
 
+/-- The base functor `X ↦ 1 + X × A` of snoc lists over `A` (B&dM (10.2) p.256, the `F` of `α = [nil, snoc]`):
+    `F(T) = [inl, (T × 𝟙) inr]` is `BiRelator.sum` at `(𝟙, T × 𝟙)` (`junc_inl_eq_liftRel`), so its laws are `+`'s and
+    `×`'s. On carriers, not `Obj` as `sectRelator`, because `Relator.pres_in_context` is stated on the set model. -/
+-- `map` spelled as a program writes `F`, not `BiRelator.comp`'s `Sum.LiftRel`: a law stated in program terms (`costAlgK`)
+-- is then a hypothesis of `pres_in_context` by unfolding, where `Sum.LiftRel` needs a rewrite no argument can make
+@[rel law] def snocBase (A : Type) : Core.Relator where
+  F X := Unit ⊕ (X × A)
+  map T := Core.Rel.junc Core.Rel.inl (Core.Rel.rprodMap T (@Eq A) ≫ Core.Rel.inr)
+  map_mono h := Core.Rel.junc_mono le_rfl (Core.Rel.comp_mono (Core.BiRelator.prod.map_mono h le_rfl) le_rfl)
+  map_id X := by
+    simp only [junc_inl_eq_liftRel]
+    exact (congrArg (Sum.LiftRel Eq) (Core.BiRelator.prod.map_id X A)).trans (Core.BiRelator.sum.map_id _ _)
+  map_comp R S := by
+    simp only [junc_inl_eq_liftRel]
+    rw [Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp, Relation.eq_comp, Relation.eq_comp]
+  map_recip T := by
+    simp only [junc_inl_eq_liftRel]
+    rw [← Core.BiRelator.sum.map_recip, ← Core.BiRelator.prod.map_recip,
+      show (@Eq A)° = @Eq A from Core.Rel.ext fun _ _ => eq_comm, show (@Eq Unit)° = @Eq Unit from Core.Rel.ext fun _ _ => eq_comm]
+
+-- Proposition 9.3, cited at `snocBase` by B&dM (10.2)
+attribute [rel law] Core.Relator.pres_in_context
+
 /-- The section `F(A, -)` of `F(A, X) = A + A × X` (B&dM §7.4, the base functor of `L⁺` at a fixed `A`):
     `F(A, T) = [inl, (𝟙 × T) inr]` is `sumRelator` at `(𝟙, 𝟙 × T)`, so its laws are `sumRelator`'s and `×`'s. -/
 @[rel law] def sectRelator (A : Obj) : Core.Relator Obj.El where
