@@ -115,7 +115,7 @@ theorem alpha_mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
 /-- The type functor on arrays is a fold of `listSnoc`: `F(T) = ⦇F(𝟙,T) α⦈` (2.13), by `fold_up` at `alpha_mapDen`. -/
 theorem mapDen_eq_fold {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen T = (listSnoc A).fold (Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha) :=
-  ((listSnoc A).fold_up _ _).1 (alpha_mapDen T)
+  (listSnoc A).fold_unique _ (alpha_mapDen T)
 
 /-- Type functor fusion (2.14) on lists (companion (2.7c) p.13): `F(T) ⦇Te,TS⦈ = ⦇Te, ⟨π₁, π₂ T⟩ TS⦈`, the generic
     `fold_comp_fold_nat` at `n = F(𝟙,T)`, natural by `×` and `+` being bifunctors. -/

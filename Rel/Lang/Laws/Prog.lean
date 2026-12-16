@@ -43,7 +43,7 @@ attribute [rel] Core.MonoRelator Core.MonoRelator.F Core.MonoRelator.map Core.Re
 -- `law`: `fold`'s body reads `graph α`, the graph of a Lean function, which is no Rel vocabulary
 attribute [rel law] Core.InitialAlgebra.fold
 attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.map_comp Core.Relator.map_recip
-  Core.InitialAlgebra.fold_up Core.InitialAlgebra.fold_cancel Core.InitialAlgebra.fold_alpha Core.InitialAlgebra.fold_fusion
+  Core.InitialAlgebra.fold_cancel Core.InitialAlgebra.fold_unique Core.InitialAlgebra.fold_alpha Core.InitialAlgebra.fold_fusion
   Core.InitialAlgebra.fold_mutual Core.InitialAlgebra.fold_split
   Core.hyloStep_mono Core.hyloStep_mu Core.hyloLax Core.hyloFusion
 -- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
