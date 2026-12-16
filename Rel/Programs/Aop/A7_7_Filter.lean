@@ -2,6 +2,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.Laws.AopA7_7_TakeWhile
 
 rel_module
 
@@ -12,8 +13,10 @@ Not ported:
   fusion of `L(p)` into the subsequence fold, which Laws/Prog does not have.
 - filter_alg (539): `foldrUP` at filter_alg_comm, so it waits on that row.
 - the definition `subseqC ≜ ⦇nil, cons ⊔ π₂⦈ʳ`: only filter_alg_comm and filter_alg used it.
-- filter_cata_le (1000), filter_entire (1014), filter_eq_cata (880), filter_simple (1015), filter_step (955): host
-  types List/Nat/Decidable, and `filter` needs `R = length ≤ length°`, which has no universe at `[α]`.
+- filter_cata_le (1000), filter_entire (1014), filter_eq_cata (880), filter_simple (1015): host types
+  List/Nat/Decidable, and `filter` needs `R = length ≤ length°`, which has no universe at `[α]`.
+
+Ported: filter_step (955) is `filterStep`, for any `Q` that the snoc branch beats strictly (`R°` an instance).
 - filter_mono_cons (946), id_le_pi2_lenLE_cons (919): a Lean function `fun q => q.2` and the length preorder. -/
 
 open Rel Rel.Prog Rel.Prelude
@@ -40,5 +43,24 @@ theorem filterMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : (𝟙 × Q) ≫ cons �
       _ ≤ (p × 𝟙) ≫ cons ≫ Q ⊔ π₂ ≫ Q := by rel_step [] hQ
       -- composition over ∪
       _ = ((p × 𝟙) ≫ cons ⊔ π₂) ≫ Q := by rel_step [] (Core.Rel.union_comp ((p × 𝟙) ≫ cons) π₂ Q)
+
+/-- companion filter-step (B&dM Ex 7.41, p.63): `filter p`'s greedy step `Λ((𝟙 × p)snoc ∪ π₁) est(R°)` is the
+prelude's snoc-form step, stronger form: `p` any relation (its test `dom(π₂ p)`) and `Q` any relation that the snoc
+branch beats strictly over the `π₁` one (`π₁° snoc ⊑ (Q ∪ 𝟙)°`, `π₁° snoc ∩ (Q ∪ 𝟙) = 𝟘`; `Q = R°` for
+`R = length ≤ length°` an instance). The companion's junc and nil steps have no counterpart: rel's fold takes the
+seed `nil` and the step apart. -/
+theorem filterStep (p : A ⟶ A) (Q : A.L ⟶ A.L) (hb : (π₁ : A.L × A ⟶ A.L)° ≫ snoc ≤ (Q ⊔ 𝟙)°)
+    (hs : ((π₁ : A.L × A ⟶ A.L)° ≫ snoc) ⊓ (Q ⊔ 𝟙) = ⊥) :
+    Λ (dom (π₂ ≫ p) ≫ snoc ⊔ π₁) ≫ est Q = dom (π₂ ≫ p) ≫ snoc ⊔ (𝟙 - dom (π₂ ≫ p)) ≫ π₁ := calc
+  Λ (dom (π₂ ≫ p) ≫ snoc ⊔ π₁) ≫ est Q
+  -- (7.5) on arrays: Λ(S) est(Q) is Core's
+  _ = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (A.L × A).El) (Y := .of A.L.El) (dom (π₂ ≫ p) ≫ snoc ⊔ π₁) ≫
+      Core.PowerAllegory.est (C := Core.RelObj) Q := by
+    rel_step [est] (lamEst (dom (π₂ ≫ p) ≫ snoc ⊔ π₁) Q (lamUnionDom (lamCompDom (lamSimpleEntire (domSimple (π₂ ≫ p)))
+      (lamSimpleEntire snocSimple)) (lamSimpleEntire outlSimple)))
+  -- est of a two-branch join over the partition dom(π₂ p) ∪ (𝟙 - dom(π₂ p)) = 𝟙, snoc beating π₁ strictly
+  _ = dom (π₂ ≫ p) ≫ snoc ⊔ (𝟙 - dom (π₂ ≫ p)) ≫ π₁ := by
+    rel_step [] (Core.Rel.lam_sup_comp_est Q snocSimple outlSimple hb hs
+      (idLeOfEntire snocEntire) (sup_sdiff_cancel_right (domLeId (π₂ ≫ p))) inf_sdiff_self_right)
 
 end Rel.Programs.Aop

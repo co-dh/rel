@@ -1338,13 +1338,14 @@ theorem powerRel_thin_comp_existsImage_le (Q : Y ⟶ Y) : powerRel (mem (P Y)) (
         _ ≤ Q° ≫ (mem Y)° := comp_mono le_rfl ((comp_mono le_rfl (lam_simple (mem (P Y) ≫ mem Y))).trans_eq (Category.comp_id _))⟩
 
 /-- **filter-step**, **takewhile-step** (B&dM Ex 7.41, 7.39; companion p.63, p.56): the extremum of a two-branch join over
-    a coreflexive partition `U ⊔ V = 𝟙`, `U ⊓ V = ⊥`, `U ≤ R R°`: `Λ(U R ⊔ S) est(Q) = U R ⊔ V S`, where the `R` branch
+    a coreflexive partition `U ⊔ V = 𝟙`, `U ⊓ V = ⊥`, `R` a map: `Λ(U R ⊔ S) est(Q) = U R ⊔ V S`, where the `R` branch
     beats the `S` one (`S° R ≤ (Q ⊔ 𝟙)°`) strictly (`S° R ⊓ (Q ⊔ 𝟙) = ⊥`). (7.5), then each side by the partition. -/
 theorem lam_sup_comp_est {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hR : R° ≫ R ≤ 𝟙 Y) (hS : S° ≫ S ≤ 𝟙 Y)
-    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 Y)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 Y) = ⊥) (hU : U ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 X)
+    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 Y)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 Y) = ⊥) (hRe : 𝟙 X ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 X)
     (hUV' : U ⊓ V = ⊥) : lam (U ≫ R ⊔ S) ≫ est Q = U ≫ R ⊔ V ≫ S :=
   have hU1 : U ≤ 𝟙 X := le_sup_left.trans hUV.le
   have hV1 : V ≤ 𝟙 X := le_sup_right.trans hUV.le
+  have hU : U ≤ R ≫ R° := hU1.trans hRe
   have cl : ∀ {W : X ⟶ X} {Z : C} (T : X ⟶ Z), W ≤ 𝟙 X → W ≫ T ≤ T :=
     fun T h => (comp_mono h le_rfl).trans (Category.id_comp T).le
   have hUV0 : U ≫ V = ⊥ :=
@@ -1993,11 +1994,11 @@ theorem lam_sup (R S : Rel α β) :
 
 /-- `Λ(U R ⊔ S) est(Q) = U R ⊔ V S` over a coreflexive partition: `PowerAllegory.lam_sup_comp_est` at `RelObj`. -/
 theorem lam_sup_comp_est {R S : Rel α β} {U V : Rel α α} (Q : Rel β β) (hR : R° ≫ R ≤ 𝟙 β) (hS : S° ≫ S ≤ 𝟙 β)
-    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 β)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 β) = ⊥) (hU : U ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 α)
+    (hb : S° ≫ R ≤ (Q ⊔ 𝟙 β)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 β) = ⊥) (hRe : 𝟙 α ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 α)
     (hUV' : U ⊓ V = ⊥) :
     Relation.Comp (PowerAllegory.lam (C := RelObj) (X := .of α) (Y := .of β) (Relation.Comp U R ⊔ S))
       (PowerAllegory.est (C := RelObj) (Y := .of β) Q) = Relation.Comp U R ⊔ Relation.Comp V S :=
-  PowerAllegory.lam_sup_comp_est (C := RelObj) Q hR hS hb hs hU hUV hUV'
+  PowerAllegory.lam_sup_comp_est (C := RelObj) Q hR hS hb hs hRe hUV hUV'
 /-- A one-point type is the unit: `⊤ ≤ 𝟙` as its points are equal, `⊤` entire as it has one. -/
 theorem unitObj : Allegory.UnitObj (C := RelObj) (.of PUnit) where
   top_le_id a b _ := Subsingleton.elim a b

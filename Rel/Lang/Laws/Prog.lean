@@ -1726,6 +1726,18 @@ variable {C D E : Obj}
 /-- `π₂` is simple: a pair has one second component. -/
 @[rel law] theorem outrSimple : (π₂ : A × B ⟶ B)° ≫ π₂ ≤ 𝟙 := Core.Rel.isProduct.g_simple
 
+/-- `π₁` is simple: a pair has one first component. -/
+@[rel law] theorem outlSimple : (π₁ : A × B ⟶ A)° ≫ π₁ ≤ 𝟙 := Core.Rel.isProduct.f_simple
+
+/-- A test `dom(R)` is simple: a coreflexive relates a point to itself only. -/
+@[rel law] theorem domSimple (R : A ⟶ B) : (dom R)° ≫ dom R ≤ 𝟙 := fun _ _ ⟨_, h1, h2⟩ => h1.1.symm.trans h2.1
+
+-- a test and its rest `𝟙 - dom(R)` partition `𝟙`: the guards of a two-branch conditional
+attribute [rel law] sup_sdiff_cancel_right inf_sdiff_self_right
+
+-- the est of a two-branch join over a partition (filter-step, takewhile-step) at sets
+attribute [rel law] Core.Rel.lam_sup_comp_est
+
 /-- The step of Freyd.Alg.pair_conditional (01-intro.typ): under `⟨𝟙, p⟩` the test `dom(π₂ K)` on the pair, then `π₁`, is
     the test `dom(p K)`. -/
 @[rel law] theorem pairDomOutl (p : A ⟶ C) (K : C ⟶ D) (R : A ⟶ E) :
