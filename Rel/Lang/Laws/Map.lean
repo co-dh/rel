@@ -1,5 +1,6 @@
 import Rel.Lang.Den
 import Rel.Lang.Laws.FoldUP
+import Rel.Core.Step
 
 /-! A literal with one row is a map: `dom(T) = 𝟙` and `T°T ≤ 𝟙`. The two laws are about any relation `T` (`dom_of_entire`,
     `simple_of_fun`); `Tm.dom_single` reads the first off a `Tm.val` table of one row, the form a `{(∗,0)}` literal
@@ -95,19 +96,20 @@ theorem Tm.simple_tab {A B : Obj} {T : Tab A B} {m : USize} {U : Vals B m} {k l 
 theorem alpha_mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     graph (listSnoc A).alpha ≫ mapDen T = (foldF A).relator.map (mapDen T) ≫
       Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha :=
-  calc (graph (listSnoc A).alpha ≫ mapDen T : _root_.Rel ((foldF A).relator.F (List A.El)) (List B.El))
+  calc (graph (listSnoc A).alpha ≫ mapDen T : _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El))
       = (Sum.LiftRel (𝟙 Unit) (rprodMap (listRelator.map T) T) ≫ graph (listSnoc B).alpha :
-          _root_.Rel ((foldF A).relator.F (List A.El)) (List B.El)) := by
+          _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El)) := by
         rw [mapDen_eq_listRelator]; exact (alphaNat.naturality T).symm
+    _ = (Sum.LiftRel (𝟙 Unit) (rprodMap (mapDen T) T) ≫ graph (listSnoc B).alpha : _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El)) := by
+        rel_step [] (mapDen_eq_listRelator T)
     -- `L(T) × T = (L(T) × 𝟙)(𝟙 × T)`: `+` and `×` are bifunctors
-    _ = ((foldF A).relator.map (mapDen T) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)) ≫
-          graph (listSnoc B).alpha := by
-        congr 1
-        show _ = Sum.LiftRel (𝟙 Unit) (rprodMap (mapDen T) (𝟙 A.El)) ≫
-          Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)
-        rw [Core.BiRelator.sum.map_comp, Core.BiRelator.prod.map_comp]
-        simp only [Relation.comp_eq, Relation.eq_comp, mapDen_eq_listRelator]
-        rfl
+    _ = (Sum.LiftRel (𝟙 Unit) (rprodMap (mapDen T) (𝟙 A.El) ≫ rprodMap (𝟙 (List B.El)) T) ≫
+          graph (listSnoc B).alpha : _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El)) := by
+        rel_step [] (Core.BiRelator.prod.map_comp (mapDen T) (𝟙 (List B.El)) (𝟙 A.El) T)
+    _ = (((foldF A).relator.map (mapDen T) ≫ Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T)) ≫
+          graph (listSnoc B).alpha : _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El)) := by
+        rel_step [] (Core.BiRelator.sum.map_comp (𝟙 Unit) (𝟙 Unit) (rprodMap (mapDen T) (𝟙 A.El))
+          (rprodMap (𝟙 (List B.El)) T))
     _ = _ := Relation.comp_assoc ..
 
 /-- The type functor on arrays is a fold of `listSnoc`: `F(T) = ⦇F(𝟙,T) α⦈` (2.13), by `fold_up` at `alpha_mapDen`. -/
