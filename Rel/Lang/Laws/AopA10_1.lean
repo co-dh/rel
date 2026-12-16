@@ -28,72 +28,10 @@ theorem estP_iff {B : Obj} (Q : Tm B B) (ρ : Val) (xs : List B.El) (c : B.El) :
     · exact hne h.symm
     · exact hq h
 
-/-! ### Theorem 10.1 over a relator `F` (freyd `greedy_dp_lower`, `greedy_dp_upper`)
+/-! ### `Λ` and `est` on arrays meet Theorem 10.1's laws: they sit below the transpose and the extremum
 
-`L` stands for `Λ(T°)` and `E` for `est(Q)` over a membership `m`, read only through the laws Theorem 10.1 cites of
-them; `PowerAllegory.lam`/`est` satisfy them with `mem` (`Λ_eps_eq`, `est_le_eps`, `comp_Λ_recip_le_recip_eps`,
-`recip_eps_comp_est_le`, `Λ_comp_est_le`, `recip_comp_Λ_comp_est_le`), and the arrays' `lamDen`/`estDen` with `memDen`
-(below), where `Λ` is partial. `M` is the spec `Λ(H) est(R)`; `Q`, `R` are freyd's reflexive `Q` and `≤`. -/
-
-/-- **Theorem 10.1 (i)** (B&dM p.245): the greedy body `Λ(T°) est(Q) F(M) h` at a spec `M ≤ H` returns only what `H`
-    returns, for any `H` with `T° F(H) h ≤ H` (`⦇h⦈⦇T⦈°` is one). -/
-theorem greedy_dp_lower (F : Core.Relator) {α β π : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
-    {H M : _root_.Rel α β} {L : _root_.Rel α π} {m E : _root_.Rel π (F.F α)}
-    (hE : E ≤ m) (hL : L ≫ m ≤ T°) (hM : M ≤ H) (hH : T° ≫ F.map H ≫ h ≤ H) :
-    L ≫ E ≫ F.map M ≫ h ≤ H :=
-  calc L ≫ E ≫ F.map M ≫ h ≤ L ≫ m ≫ F.map M ≫ h := comp_mono le_rfl (comp_mono hE le_rfl)
-    _ ≤ T° ≫ F.map M ≫ h := by rw [← Relation.comp_assoc]; exact comp_mono hL le_rfl
-    _ ≤ T° ≫ F.map H ≫ h := comp_mono le_rfl (comp_mono (F.map_mono hM) le_rfl)
-    _ ≤ H := hH
-
-/-- **Theorem 10.1 (ii)** (B&dM p.245): from an `H`-output, the greedy body returns a `R`-better one, for `H ≤ T° F(H) h`,
-    `h` simple and monotonic on the transitive `R`, and `Q F(H) h ≤ F(H) h R` (freyd's `ThinCondition`). -/
-theorem greedy_dp_upper (F : Core.Relator) {α β π : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
-    {H M : _root_.Rel α β} {L : _root_.Rel α π} {m E : _root_.Rel π (F.F α)} {Q : _root_.Rel (F.F α) (F.F α)}
-    {R : _root_.Rel β β} (hfix : H ≤ T° ≫ F.map H ≫ h) (hL : T ≫ L ≤ m°) (hE : m° ≫ E ≤ Q°) (hM : H° ≫ M ≤ R°)
-    (hQ : Q ≫ F.map H ≫ h ≤ F.map H ≫ h ≫ R) (hp : F.map R ≫ h ≤ h ≫ R) (hs : h° ≫ h ≤ @Eq β)
-    (htr : R ≫ R ≤ R) :
-    H° ≫ L ≫ E ≫ F.map M ≫ h ≤ R° :=
-  calc H° ≫ L ≫ E ≫ F.map M ≫ h ≤ h° ≫ F.map H° ≫ T ≫ L ≫ E ≫ F.map M ≫ h := by
-        simpa only [Relation.flip_comp, ← F.map_recip, flip_flip, Relation.comp_assoc] using
-          comp_mono (recip_mono hfix) (le_refl (L ≫ E ≫ F.map M ≫ h))
-    _ ≤ h° ≫ F.map H° ≫ m° ≫ E ≫ F.map M ≫ h := by
-        simpa only [Relation.comp_assoc] using comp_mono (le_refl (h° ≫ F.map H°)) (comp_mono hL (le_refl (E ≫ F.map M ≫ h)))
-    _ ≤ h° ≫ F.map H° ≫ Q° ≫ F.map M ≫ h := by
-        simpa only [Relation.comp_assoc] using comp_mono (le_refl (h° ≫ F.map H°)) (comp_mono hE (le_refl (F.map M ≫ h)))
-    _ ≤ R° ≫ h° ≫ F.map H° ≫ F.map M ≫ h := by
-        simpa only [Relation.flip_comp, ← F.map_recip, Relation.comp_assoc] using
-          comp_mono (recip_mono hQ) (le_refl (F.map M ≫ h))
-    _ = R° ≫ h° ≫ F.map (H° ≫ M) ≫ h := by rw [← F.map_comp, Relation.comp_assoc]
-    _ ≤ R° ≫ h° ≫ F.map R° ≫ h := comp_mono le_rfl (comp_mono le_rfl (comp_mono (F.map_mono hM) le_rfl))
-    _ ≤ R° ≫ R° := comp_mono le_rfl (F.recip_conj_le_of_pres hp hs)
-    _ ≤ R° := by rw [← Relation.flip_comp]; exact recip_mono htr
-
-/-! ### Theorem 10.1 in the power allegory of sets: `L = Λ(T°)`, `E = est(Q)`, `m = ∋` -/
-
-open Core.PowerAllegory in
-/-- **Theorem 10.1 (i)** with `Λ`, `est`, `∋` of `PowerAllegory`: `Λ(T°) est(Q) F(Λ(H) est(R)) h ≤ H`. -/
-theorem greedy_dp_lower_set (F : Core.Relator) {α β : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
-    {H : _root_.Rel α β} (Q : _root_.Rel (F.F α) (F.F α)) (R : _root_.Rel β β) (hH : T° ≫ F.map H ≫ h ≤ H) :
-    lam (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) T° ≫ est (C := Core.RelObj) Q ≫
-      F.map (lam (C := Core.RelObj) (X := .of α) (Y := .of β) H ≫ est (C := Core.RelObj) R) ≫ h ≤ H :=
-  greedy_dp_lower F (est_le_eps (C := Core.RelObj) Q) (Λ_eps_eq (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) _).le
-    (Λ_comp_est_le (C := Core.RelObj) (X := .of α) (Y := .of β) H R) hH
-
-open Core.PowerAllegory in
-/-- **Theorem 10.1 (ii)** with `Λ`, `est`, `∋` of `PowerAllegory`, freyd's `Q` and `≤` the reflexive `Q ⊔ 𝟙`, `R ⊔ 𝟙`. -/
-theorem greedy_dp_upper_set (F : Core.Relator) {α β : Type} {T : _root_.Rel (F.F α) α} {h : _root_.Rel (F.F β) β}
-    {H : _root_.Rel α β} {Q : _root_.Rel (F.F α) (F.F α)} {R : _root_.Rel β β} (hfix : H ≤ T° ≫ F.map H ≫ h)
-    (hQ : (Q ⊔ @Eq _) ≫ F.map H ≫ h ≤ F.map H ≫ h ≫ (R ⊔ @Eq _)) (hp : F.map (R ⊔ @Eq _) ≫ h ≤ h ≫ (R ⊔ @Eq _))
-    (hs : h° ≫ h ≤ @Eq β) (htr : (R ⊔ @Eq _) ≫ (R ⊔ @Eq _) ≤ R ⊔ @Eq _) :
-    H° ≫ lam (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) T° ≫ est (C := Core.RelObj) Q ≫
-      F.map (lam (C := Core.RelObj) (X := .of α) (Y := .of β) H ≫ est (C := Core.RelObj) R) ≫ h ≤ (R ⊔ @Eq _)° :=
-  greedy_dp_upper F hfix
-    (comp_Λ_recip_le_recip_eps (C := Core.RelObj) (X := .of α) (Y := .of (F.F α)) T°)
-    (recip_eps_comp_est_le (C := Core.RelObj) Q) (recip_comp_Λ_comp_est_le (C := Core.RelObj) (X := .of α) (Y := .of β) H R)
-    hQ hp hs htr
-
-/-! ### `Λ` and `est` on arrays meet Theorem 10.1's laws: they sit below the transpose and the extremum -/
+`Core.InitialAlgebra.greedy_lower`/`greedy_upper` read `Λ(T°)`, `est(Q)`, `∋` only through these laws, so the arrays'
+partial `lamDen`/`estDen` with `memDen` instantiate them as `Λ`, `est`, `∋` of `PowerAllegory` do in `greedy`. -/
 
 /-- `lamDen X ≤ Λ X (Λ ∋)°`: the sorted array of `Λ X a` holds the set `Λ X a`, the one bridge from arrays to Core's `Λ`. -/
 theorem lamDen_le_lam {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) :
@@ -122,7 +60,7 @@ theorem recip_mem_comp_estDen_le {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B))
     _ = (qtDen TQ ⊔ @Eq (Obj.El B))° :=  by
       rw [recip_union, show (@Eq (Obj.El B))° = @Eq _ from Core.Allegory.recip_id (C := Core.RelObj) (X := .of (Obj.El B)), sup_comm]
 
-/-- **Theorem 10.1 (i)** (freyd `greedy_dp_lower`) at the list relator: `greedy_dp_lower` with `Λ`, `est` on arrays. -/
+/-- **Theorem 10.1 (i)** (freyd `greedy_dp_lower`) at the list relator: `Core.InitialAlgebra.greedy_lower` with `Λ`, `est` on arrays. -/
 theorem Tm.greedyDpLower_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
     (hH : (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ ≤ H.den ρ) :
@@ -130,11 +68,11 @@ theorem Tm.greedyDpLower_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
       (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B))
         (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ≤ H.den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.est_den, mapDen_eq_listRelator, Relation.comp_assoc] at hH ⊢
-  exact greedy_dp_lower listRelator (T := T.den ρ) inf_le_left (lamDen_comp_mem_le _)
+  exact Core.InitialAlgebra.greedy_lower (R := listRelator) (T := T.den ρ) inf_le_left (lamDen_comp_mem_le _)
     ((comp_mono le_rfl inf_le_left).trans (lamDen_comp_mem_le _)) hH
 
 /-- **Theorem 10.1 (ii)** (freyd `greedy_dp_upper`) at the list relator, `Q ∪ 𝟙` and `R ∪ 𝟙` freyd's `Q` and `≤`:
-    `greedy_dp_upper` with `Λ`, `est` on arrays. -/
+    `Core.InitialAlgebra.greedy_upper` with `Λ`, `est` on arrays. -/
 theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B} {H : Tm A B} {Q : Tm (.arr A) (.arr A)}
     {R : Tm B B} (ρ : Val)
     (hfix : H.den ρ ≤ (Tm.comp (Tm.comp T.conv (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) H)) h).den ρ)
@@ -151,7 +89,8 @@ theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
       (Tm.join R.conv Tm.id).den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.est_den, mapDen_eq_listRelator,
     Relation.comp_assoc] at hfix hs hp htr hQ ⊢
-  refine le_trans (greedy_dp_upper listRelator (T := T.den ρ) (Q := (Q.join Tm.id).den ρ) (R := (R.join Tm.id).den ρ) hfix
+  refine le_trans (Core.InitialAlgebra.greedy_upper (R := listRelator) (T := T.den ρ) (Q' := (Q.join Tm.id).den ρ)
+    (Q := (R.join Tm.id).den ρ) hfix
     (recip_comp_lamDen_le _) (by
       have := recip_mem_comp_estDen_le ((Tm.dom (.meet .outr (.comp .outl Q))).den ρ); rwa [qtDen_estQ] at this) ?_ hQ hp hs htr) (le_of_eq ?_)
   · rw [← Relation.comp_assoc]

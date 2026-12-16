@@ -144,6 +144,25 @@ theorem recip_conj_le_of_pres {O : Type u} {El : O → Type} (F : Relator El) {�
     _ ≤ R° ≫ @Eq (El β) := Rel.comp_mono le_rfl hs
     _ = R° := Relation.comp_eq
 
+/-- Converse of a hylomorphism's fixed-point inequation, whiskered by `W`: `H ≤ T° F(H) h ⟹ H° W ≤ h° F(H°) T W` (freyd
+    `recip_of_fixed`, the first step of Theorem 10.1 (ii)). -/
+theorem recip_of_fixed {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {T : Rel (El (F.F α)) (El α)}
+    {h : Rel (El (F.F β)) (El β)} {H : Rel (El α) (El β)} (hfix : H ≤ T° ≫ F.map H ≫ h) {X : Type} (W : Rel (El α) X) :
+    H° ≫ W ≤ h° ≫ F.map H° ≫ T ≫ W :=
+  calc H° ≫ W ≤ (T° ≫ F.map H ≫ h)° ≫ W := Rel.comp_mono (Rel.recip_mono hfix) le_rfl
+    _ = h° ≫ F.map H° ≫ T ≫ W := by simp only [Relation.flip_comp, F.map_recip, flip_flip, Relation.comp_assoc]
+
+/-- Converse of the greedy (thin) condition, whiskered by `W`: `Q' F(H) h ≤ F(H) h Q ⟹ h° F(H°) Q'° W ≤ Q° h° F(H°) W`
+    (freyd `recip_thin_condition`, the fourth step of Theorem 10.1 (ii)). -/
+theorem recip_thin_condition {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {h : Rel (El (F.F β)) (El β)}
+    {H : Rel (El α) (El β)} {Q' : Rel (El (F.F α)) (El (F.F α))} {Q : Rel (El β) (El β)}
+    (hc : Q' ≫ F.map H ≫ h ≤ F.map H ≫ h ≫ Q) {X : Type} (W : Rel (El (F.F α)) X) :
+    h° ≫ F.map H° ≫ Q'° ≫ W ≤ Q° ≫ h° ≫ F.map H° ≫ W :=
+  calc h° ≫ F.map H° ≫ Q'° ≫ W = (Q' ≫ F.map H ≫ h)° ≫ W := by
+        simp only [Relation.flip_comp, F.map_recip, Relation.comp_assoc]
+    _ ≤ (F.map H ≫ h ≫ Q)° ≫ W := Rel.comp_mono (Rel.recip_mono hc) le_rfl
+    _ = Q° ≫ h° ≫ F.map H° ≫ W := by simp only [Relation.flip_comp, F.map_recip, Relation.comp_assoc]
+
 /-- **dp-cost** step (companion 09-dynamic, B&dM p.222): `F(cost°) h ≤ k cost°` for a map `cost` with `h cost = F(cost) k`
     (freyd `recip_lax_hom`): `cost` entire, the homomorphism, then `F(cost)` simple. -/
 theorem recip_lax_hom {O : Type u} {El : O → Type} (F : Relator El) {α γ : O} {h : Rel (El (F.F α)) (El α)}

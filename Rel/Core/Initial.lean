@@ -713,6 +713,50 @@ theorem dynamic_programming (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q
           _ ≤ (R.map H ≫ h) ≫ Q := comp_mono le_rfl hQ1
           _ = R.map H ≫ h ≫ Q := Relation.comp_assoc ..
 
+/-- **greedy-lower**, **Theorem 10.1 (i)** (companion 10-greedy p.136, B&dM p.245): the greedy body at a spec `M ≤ H`
+    returns only what `H` returns, for any `H` with `T° F(H) h ≤ H`. `L`, `m`, `E` stand for `Λ(T°)`, `∋`, `est(Q')`, read
+    through `E ≤ m` and `L m ≤ T°` only, so the arrays' partial `Λ` meets them too. -/
+theorem greedy_lower {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
+    (hE : E ≤ m) (hL : L ≫ m ≤ T°) (hM : M ≤ H) (hH : T° ≫ R.map H ≫ h ≤ H) :
+    L ≫ E ≫ R.map M ≫ h ≤ H :=
+  calc L ≫ E ≫ R.map M ≫ h ≤ L ≫ m ≫ R.map M ≫ h := comp_mono le_rfl (comp_mono hE le_rfl)
+    _ ≤ T° ≫ R.map M ≫ h := (Relation.comp_assoc ..).symm.le.trans (comp_mono hL le_rfl)
+    _ ≤ T° ≫ R.map H ≫ h := comp_mono le_rfl (comp_mono (R.map_mono hM) le_rfl)
+    _ ≤ H := hH
+
+/-- **greedy-upper**, **Theorem 10.1 (ii)** (companion 10-greedy p.137, B&dM p.245): `H°` then the greedy body at `M` is
+    below `Q°`: an answer of the body is never worse than one of `H`, for `H ≤ T° F(H) h`, `h` simple and monotonic on
+    the transitive `Q`, and the greedy condition `Q' F(H) h ≤ F(H) h Q`; `L`, `m`, `E` as in `greedy_lower`. -/
+theorem greedy_upper {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
+    {Q' : _root_.Rel (R.F A) (R.F A)} (hfix : H ≤ T° ≫ R.map H ≫ h) (hL : T ≫ L ≤ m°) (hE : m° ≫ E ≤ Q'°)
+    (hM : H° ≫ M ≤ Q°) (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) (hp : R.map Q ≫ h ≤ h ≫ Q)
+    (hs : h° ≫ h ≤ @Eq B) (hQ : Q ≫ Q ≤ Q) :
+    H° ≫ L ≫ E ≫ R.map M ≫ h ≤ Q° :=
+  calc H° ≫ L ≫ E ≫ R.map M ≫ h ≤ h° ≫ R.map H° ≫ T ≫ L ≫ E ≫ R.map M ≫ h := R.recip_of_fixed hfix _
+    _ ≤ h° ≫ R.map H° ≫ m° ≫ E ≫ R.map M ≫ h :=
+        comp_mono le_rfl (comp_mono le_rfl ((Relation.comp_assoc ..).symm.le.trans (comp_mono hL le_rfl)))
+    _ ≤ h° ≫ R.map H° ≫ Q'° ≫ R.map M ≫ h :=
+        comp_mono le_rfl (comp_mono le_rfl ((Relation.comp_assoc ..).symm.le.trans (comp_mono hE le_rfl)))
+    _ ≤ Q° ≫ h° ≫ R.map H° ≫ R.map M ≫ h := R.recip_thin_condition hc _
+    _ ≤ Q° ≫ h° ≫ R.map Q° ≫ h := comp_mono le_rfl (comp_mono le_rfl
+        ((Relation.comp_assoc ..).symm.le.trans (comp_mono ((R.map_comp ..).le.trans (R.map_mono hM)) le_rfl)))
+    _ ≤ Q° ≫ Q° := comp_mono le_rfl (R.recip_conj_le_of_pres hp hs)
+    _ ≤ Q° := (Relation.flip_comp ..).symm.le.trans (recip_mono hQ)
+
+/-- **greedy-laws**, **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245), the greedy theorem: Theorem 9.2's
+    hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`. Knaster–Tarski at
+    `M = Λ(H) est(Q)`, split by `le_Λ_comp_est_iff` into `greedy_lower` and `greedy_upper` at `Λ`, `∋`, `est`. The
+    prelude's `est(Q')` is freyd's `est(Q' ∪ 𝟙)`, so the greedy condition is on `Q' ⊔ 𝟙`. -/
+theorem greedy (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h) ≤ 𝕄 :=
+  mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
+    ⟨greedy_lower (est_le_eps (C := RelObj) Q') (Λ_eps_eq (C := RelObj) _).le (Λ_comp_est_le (C := RelObj) H Q) hH.le,
+     (greedy_upper hH.ge (comp_Λ_recip_le_recip_eps (C := RelObj) T°) (recip_eps_comp_est_le (C := RelObj) Q')
+        ((recip_comp_Λ_comp_est_le (C := RelObj) (X := .of A) (Y := .of B) H Q).trans (recip_mono (sup_le le_rfl hQ1)))
+        hc hp hs hQ).trans (recip_mono le_sup_left)⟩
+
 end DynamicProgramming
 end InitialAlgebra
 
