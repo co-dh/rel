@@ -1632,6 +1632,8 @@ attribute [rel law] Core.Rel.sumMap_junc
 
 -- composition distributes over joins on the left as well as on the right (`Core.Rel.union_comp`)
 attribute [rel law] Core.Rel.comp_union
+-- the coreflexive commutation laws a calc row cites (`quicksort.checkPerm`)
+attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Core.Rel.dom_comp_le_comp_dom_of
 
 /-- Freyd.Alg.Allegory.recip_inter: converse keeps meets, pointwise by definition. -/
 @[rel law] theorem recipInter (R S : A ⟶ B) : (R ⊓ S)° = R° ⊓ S° := rfl
@@ -1705,6 +1707,9 @@ variable {C D E : Obj}
 /-- The product of entire relations is entire. -/
 @[rel law] theorem prodEntire {R : A ⟶ B} {S : C ⟶ D} (hR : dom R = 𝟙) (hS : dom S = 𝟙) : dom (R × S) = 𝟙 := by
   rw [prod, ← Core.Rel.rpair_comp_eq_rprodMap, Core.Rel.rpair_eq_pair]; exact Core.Allegory.prod_entire (C := Core.RelObj) Core.Rel.isProduct Core.Rel.isProduct hR hS
+
+/-- The converse of a product is the product of the converses: `(R × S)° = R° × S°`, componentwise. -/
+@[rel law] theorem prodRecip (R : A ⟶ B) (S : C ⟶ D) : (R × S)° = (R° × S° : B × D ⟶ A × C) := rfl
 
 /-- `π₁` is lax natural for `×`: `(R × S) π₁ ≤ π₁ R`, an equality when `S` is entire. -/
 @[rel law] theorem prodCompFst (R : A ⟶ B) (S : C ⟶ D) : (R × S) ≫ π₁ ≤ π₁ ≫ R := by
