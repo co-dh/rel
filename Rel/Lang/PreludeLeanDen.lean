@@ -241,10 +241,10 @@ variable {A : Obj}
     _ = bagify ≫ bagify° := by rel_step [] (bagifyRecipComp (A := A))
     _ = perm := by rel_step [] (permBag (A := A))
 
-/-- `cor C (𝟙 × T) ⊑ (𝟙 × T) cor C` when `C T ⊑ C`: moving `T` over the second component keeps the pairs of `C`
+/-- `cor C (𝟙 × T) ⊑ (𝟙 × T) cor C'` when `C T ⊑ C'`: moving `T` over the second component keeps the pairs of `C`
     (companion (6.6.3e) p.43, B&dM p.155 `check'_perm`, one `cor` at a time); the domain law, `(𝟙 × T)°` into the meet,
     then the modular law at `π₂`, `T°`, `π₁ C`. -/
-@[rel law] theorem corProdComm {B : Obj} {C : A ⟶ B} {T : B ⟶ B} (h : C ≫ T ≤ C) : cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ cor C :=
+@[rel law] theorem corProdComm {B B' : Obj} {C : A ⟶ B} {C' : A ⟶ B'} {T : B ⟶ B'} (h : C ≫ T ≤ C') : cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ cor C' :=
   calc cor C ≫ (𝟙 × T) ≤ (𝟙 × T) ≫ dom ((𝟙 × T)° ≫ (π₁ ≫ C ⊓ π₂)) := Core.Rel.dom_comp_le_comp_dom _ _
     _ = (𝟙 × T) ≫ dom ((𝟙 × T°) ≫ (π₁ ≫ C ⊓ π₂)) := by rel_step [] (prodRecip (𝟙 : A ⟶ A) T)
     _ ≤ (𝟙 × T) ≫ dom ((𝟙 × T°) ≫ π₁ ≫ C ⊓ (𝟙 × T°) ≫ π₂) := by rel_step [] (Core.Rel.comp_inf_le (𝟙 × T°) (π₁ ≫ C) π₂)
@@ -252,9 +252,21 @@ variable {A : Obj}
     _ ≤ (𝟙 × T) ≫ dom (π₁ ≫ C ⊓ π₂ ≫ T°) := by rel_step [] (prodCompSnd (𝟙 : A ⟶ A) T°)
     _ ≤ (𝟙 × T) ≫ dom ((π₂ ⊓ (π₁ ≫ C) ≫ T) ≫ T°) := by
         rel_step [] ((inf_comm (π₁ ≫ C) (π₂ ≫ T°)).le.trans (Core.Rel.modular π₂ T° (π₁ ≫ C)))
-    _ ≤ (𝟙 × T) ≫ dom ((π₁ ≫ C ⊓ π₂) ≫ T°) := by
-        rel_step [] ((inf_le_inf_left π₂ (Core.Rel.comp_mono (le_refl π₁) h)).trans (inf_comm π₂ (π₁ ≫ C)).le)
-    _ ≤ (𝟙 × T) ≫ cor C := Core.Rel.comp_mono le_rfl (Core.Rel.dom_comp_le _ _)
+    _ ≤ (𝟙 × T) ≫ dom ((π₁ ≫ C' ⊓ π₂) ≫ T°) := by
+        rel_step [] ((inf_le_inf_left π₂ (Core.Rel.comp_mono (le_refl π₁) h)).trans (inf_comm π₂ (π₁ ≫ C')).le)
+    _ ≤ (𝟙 × T) ≫ cor C' := Core.Rel.comp_mono le_rfl (Core.Rel.dom_comp_le _ _)
+
+/-- `⟨Q, Q / ∋⟩ cons ⊑ Q / ∋`: if `b Q a` and `b` is `Q`-related to every member of `x`, it is to every member of `a :: x`
+    (B&dM p.155, split-step's `check'`); `cons ∋ = π₁ ∪ π₂ ∋` (`consMem`), then the division's counit (`galois_rdiv`). -/
+@[rel law] theorem consRdiv {B : Obj} (Q : B ⟶ A) : ⟨Q, Q / «∋»⟩ ≫ (cons : A × A.L ⟶ A.L) ≤ Q / «∋» :=
+  (Core.Rel.galois_rdiv «∋»).le_u
+    (calc (⟨Q, Q / «∋»⟩ ≫ (cons : A × A.L ⟶ A.L)) ≫ «∋» = ⟨Q, Q / «∋»⟩ ≫ (π₁ ⊔ π₂ ≫ «∋») := by rel_step [] (consMem (A := A))
+      _ = ⟨Q, Q / «∋»⟩ ≫ π₁ ⊔ ⟨Q, Q / «∋»⟩ ≫ π₂ ≫ «∋» := by
+          rel_step [] (Core.Rel.comp_union (⟨Q, Q / «∋»⟩ : B ⟶ A × A.L) π₁ (π₂ ≫ «∋»))
+      _ ≤ Q ⊔ ⟨Q, Q / «∋»⟩ ≫ π₂ ≫ «∋» := by rel_step [] (pairFstLe Q (Q / «∋»))
+      _ ≤ Q ⊔ (Q / «∋») ≫ «∋» := by rel_step [] (pairSndLe Q (Q / «∋»))
+      _ ≤ Q ⊔ Q := by rel_step [] ((Core.Rel.galois_rdiv («∋» : A.L ⟶ A)).l_u_le Q)
+      _ = Q := sup_idem Q)
 
 /-- `(𝟙 × perm) cor (Q / ∋) ⊑ cor (Q / ∋) (𝟙 × perm)`: `corProdComm` read backwards, as `perm° = perm`, `cor` is
     coreflexive and `(Q / ∋) perm ⊑ Q / ∋` by `perm ∋ = ∋`. -/
