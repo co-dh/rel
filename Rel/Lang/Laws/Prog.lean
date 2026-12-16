@@ -1374,6 +1374,22 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
   -- reflection ⦇α⦈ = 𝟙 (B&dM 6.1)
   (Rel.Lang.listSnoc A).fold_alpha
 
+/-- B&dM Corollary 6.2's simple half on the left fold (`InitialAlgebra.fold_simple` at `listSnoc`): `⦇e, f⦈` is simple
+    when its seed `e` and its step `f` are, since then so is its algebra `[⊤ ran(e), f]`. -/
+@[rel law] theorem foldLSimple {e : Obj.one ⟶ B} {f : B × A ⟶ B} (he : e° ≫ e ≤ 𝟙) (hf : f° ≫ f ≤ 𝟙) :
+    (⦇e, f⦈ : A.L ⟶ B)° ≫ ⦇e, f⦈ ≤ 𝟙 :=
+  (Rel.Lang.foldDen_eq_fold (ran e) f) ▸ (Rel.Lang.listSnoc A).fold_simple (Rel.Lang.foldF A).membership <| by
+    rintro b b' ⟨s, h1, h2⟩
+    rcases s with u | p
+    · have h1 := Rel.Lang.junc_inl.1 (show Lang.foldH _ f (Sum.inl u) b from h1)
+      have h2 := Rel.Lang.junc_inl.1 h2
+      obtain ⟨_, -, rfl, _, ⟨-, o, -, hb⟩, -⟩ := h1
+      obtain ⟨_, -, rfl, _, ⟨-, o', -, hb'⟩, -⟩ := h2
+      obtain rfl : o = o' := Subsingleton.elim o o'
+      exact he _ _ ⟨o, hb, hb'⟩
+    · exact hf b b' ⟨p, show f p b from Rel.Lang.junc_inr.1 (show Lang.foldH _ f (Sum.inr p) b from h1),
+        Rel.Lang.junc_inr.1 h2⟩
+
 /-- The empty list is the one list of the empty bag: `nil bagify bagify° = nil`; pointwise because `bagify bagify°` is
     `List.Perm`. -/
 @[rel law] theorem nilBagifyRecip :
@@ -1808,6 +1824,9 @@ variable {C D E : Obj}
 /-- Freyd.Alg.RelProd.comp_pair_le: `X ⟨R, S⟩ ⊑ ⟨X R, X S⟩`. -/
 @[rel law] theorem compPairLe (X : D ⟶ C) (R : C ⟶ A) (S : C ⟶ B) : X ≫ ⟨R, S⟩ ≤ ⟨X ≫ R, X ≫ S⟩ :=
   Core.Rel.comp_rpair_le X R S
+
+/-- The pair of the projections is the identity (Freyd.Alg.RelProd.pair_fst_snd): `⟨π₁, π₂⟩ = 𝟙`. -/
+@[rel law] theorem pairFstSnd : (⟨π₁, π₂⟩ : A × B ⟶ A × B) = 𝟙 := Core.Rel.rpair_fst_snd
 
 /-- The `⊒` of Freyd.Alg.RelProd.map_comp_pair: a simple `f` reaches one point, so the two composites meet there. -/
 @[rel law] theorem mapCompPairGe {f : D ⟶ C} (R : C ⟶ A) (S : C ⟶ B) (hs : f° ≫ f ≤ 𝟙) :
