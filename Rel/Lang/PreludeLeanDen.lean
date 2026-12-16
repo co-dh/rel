@@ -217,23 +217,58 @@ theorem tails_iff (xs : List A.El) (ys : List (List A.El)) : (tails : A.L ⟶ A.
     simp only [ih, exists_eq_left]
     cases xs <;> simp [Relation.Comp, Core.Rel.graph, Prog.pair, Core.Rel.rpair, cons, π₁, π₂, «at», List.tails]
 
-/-- B&dM p.127 (`row-rec`'s first reason): on a non-empty list, `tails = ⟨𝟙, tail tails⟩ cons`. -/
-@[rel law] theorem tailsUnfold : (dom («at» 0) ≫ tails : A.L ⟶ A.L.L) = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ cons := by
-  have htl : ∀ (x : A.El) (xs b : List A.El), (tail : A.L ⟶ A.L) (x :: xs) b ↔ b = xs := fun x xs b => by
-    simp only [tail, cons, π₂, dom]
-    simp [Relation.Comp, Core.Rel.graph, flip, sdiff]
-    constructor
-    · rintro (rfl | ⟨h, h'⟩)
-      · rfl
-      · exact absurd h.symm (h' h)
-    · rintro rfl
-      exact Or.inl rfl
-  rw [nonEmptyRow]
-  funext xs ys
-  simp only [Relation.Comp, tails_iff]
-  rcases xs with _ | ⟨x, xs⟩
-  · simp
-  · simp [Prog.pair, Core.Rel.rpair, Relation.Comp, tails_iff, cons, Core.Rel.graph, htl, List.tails]
+/-- `cons tail = π₂`: the tail of `x :: xs` is `xs`. -/
+@[rel law] theorem consTail : (cons : A × A.L ⟶ A.L) ≫ tail = π₂ := by
+  funext p b
+  apply propext
+  show (∃ l, (cons : A × A.L ⟶ A.L) p l ∧ (tail : A.L ⟶ A.L) l b) ↔ (π₂ : A × A.L ⟶ A.L) p b
+  simp only [tail]
+  simp [cons, π₂, Core.Rel.graph, eq_comm]
+  rintro rfl h
+  exact (h ⟨rfl, p, rfl, rfl⟩).elim
+
+/-- `tails` is simple: one list of suffixes per list. -/
+@[rel law] theorem tailsSimple : (tails : A.L ⟶ A.L.L)° ≫ tails ≤ 𝟙 := by
+  rintro a b ⟨xs, h1, h2⟩
+  exact ((tails_iff xs a).1 h1).trans ((tails_iff xs b).1 h2).symm
+
+/-- `tails at(0) = 𝟙`: the first suffix is the list itself; `tails at(0)` meets the universal property of the fold of
+    the list constructors (`foldrUP`), which is `𝟙` (`foldRId`). -/
+@[rel law] theorem tailsHead : (tails : A.L ⟶ A.L.L) ≫ «at» 0 = 𝟙 :=
+  ((foldrUP (Λ (⊥ : Obj.one ⟶ A) ≫ elems) cons ((tails : A.L ⟶ A.L.L) ≫ «at» 0)).2 ⟨
+    calc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) ≫ (tails : A.L ⟶ A.L.L) ≫ «at» 0 = (nil ≫ Λ 𝟙 ≫ elems) ≫ «at» 0 := by
+          rel_step [tails] (foldRNil (nil ≫ Λ (𝟙 : A.L ⟶ A.L) ≫ elems : Obj.one ⟶ A.L.L) (⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons))
+      _ = nil ≫ 𝟙 := by rel_step [] (wrapAt (A := A.L))
+      _ = Λ (⊥ : Obj.one ⟶ A) ≫ elems := by rel_step [nil] (Relation.comp_eq (r := (nil : Obj.one ⟶ A.L))),
+    calc (cons : A × A.L ⟶ A.L) ≫ (tails : A.L ⟶ A.L.L) ≫ «at» 0 = (𝟙 × tails) ≫ (⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons) ≫ «at» 0 := by
+          rel_step [tails] (foldRCons (nil ≫ Λ (𝟙 : A.L ⟶ A.L) ≫ elems : Obj.one ⟶ A.L.L) (⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons))
+      _ = (𝟙 × tails) ≫ ⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ π₁ := by rel_step [] (consAt (A := A.L))
+      _ = (𝟙 × tails) ≫ dom π₂ ≫ ⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons := by
+          rel_step [] (pairOutl (⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons : A × A.L.L ⟶ A.L) π₂)
+      _ = (𝟙 × tails) ≫ ⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons := by rel_step [] (outrEntire (A := A) (B := A.L.L))
+      _ = (𝟙 × tails) ≫ (𝟙 × «at» 0) ≫ cons := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_fst_eq_rprodMap (α := A.El) («at» 0 : A.L.L ⟶ A.L))
+      _ = (𝟙 × tails ≫ «at» 0) ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_comp (𝟙 : A ⟶ A) 𝟙 (tails : A.L ⟶ A.L.L) («at» 0)).symm⟩).trans foldRId
+
+/-- B&dM p.127 (`row-rec`'s first reason): on a non-empty list, `tails = ⟨𝟙, tail tails⟩ cons`; a non-empty list is
+    `cons° cons`, `tails` after `cons` is its step (`foldRCons`), whose head is the list (`tailsHead`). -/
+@[rel law] theorem tailsUnfold : (dom («at» 0) ≫ tails : A.L ⟶ A.L.L) = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ cons :=
+  calc (dom («at» 0) ≫ tails : A.L ⟶ A.L.L) = (cons° ≫ cons) ≫ tails := by rel_step [] (consRecipCons (A := A)).symm
+    _ = cons° ≫ (𝟙 × tails) ≫ ⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons := by
+        rel_step [tails] (foldRCons (nil ≫ Λ (𝟙 : A.L ⟶ A.L) ≫ elems : Obj.one ⟶ A.L.L) (⟨⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, π₂⟩ ≫ cons))
+    _ = cons° ≫ ⟨(𝟙 × tails) ≫ ⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons, (𝟙 × tails) ≫ π₂⟩ ≫ cons := by
+        rel_step [pair] (Core.Rel.simple_comp_rpair (X := (𝟙 × tails : A × A.L ⟶ A × A.L.L)) (prodSimple (le_of_eq (by rel_step [] (Relation.comp_eq (r := (𝟙 : A ⟶ A)°)))) tailsSimple) (⟨π₁, π₂ ≫ «at» 0⟩ ≫ cons : A × A.L.L ⟶ A.L) π₂)
+    _ = cons° ≫ ⟨(𝟙 × tails) ≫ (𝟙 × «at» 0) ≫ cons, (𝟙 × tails) ≫ π₂⟩ ≫ cons := by
+        rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_fst_eq_rprodMap (α := A.El) («at» 0 : A.L.L ⟶ A.L))
+    _ = cons° ≫ ⟨(𝟙 × tails ≫ «at» 0) ≫ cons, (𝟙 × tails) ≫ π₂⟩ ≫ cons := by
+        rel_step [prod] (Core.BiRelator.prod.map_comp (𝟙 : A ⟶ A) 𝟙 (tails : A.L ⟶ A.L.L) («at» 0)).symm
+    _ = cons° ≫ ⟨(𝟙 × 𝟙) ≫ cons, (𝟙 × tails) ≫ π₂⟩ ≫ cons := by rel_step [] (tailsHead (A := A))
+    _ = cons° ≫ ⟨cons, (𝟙 × tails) ≫ π₂⟩ ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_id A.El A.L.El)
+    _ = cons° ≫ ⟨cons, π₂ ≫ tails⟩ ≫ cons := by rel_step [] (prodCompSndEntire (tails : A.L ⟶ A.L.L) (domId (A := A)))
+    _ = cons° ≫ ⟨cons, cons ≫ tail ≫ tails⟩ ≫ cons := by rel_step [] (consTail (A := A)).symm
+    _ = cons° ≫ ⟨cons ≫ 𝟙, cons ≫ tail ≫ tails⟩ ≫ cons := by rel_step [] (Relation.comp_eq (r := (cons : A × A.L ⟶ A.L))).symm
+    _ = cons° ≫ cons ≫ ⟨𝟙, tail ≫ tails⟩ ≫ cons := by
+        rel_step [pair] (Core.Rel.simple_comp_rpair (X := (cons : A × A.L ⟶ A.L)) (Core.Rel.graph_map _).2 (𝟙 : A.L ⟶ A.L) (tail ≫ tails : A.L ⟶ A.L.L)).symm
+    _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ cons := by rel_step [] (consRecipCons (A := A))
 
 /-- **filter-le-spec** (knap_laws_step2, companion (8.4.2a) step 6, p.96): the prelude `filter p` of a coreflexive `p`
     refines the specification word `Sorting.spec.filter p` (the sublist of the `p`-elements), so Theorem 8.2's laws
