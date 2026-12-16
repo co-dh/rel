@@ -217,7 +217,7 @@ theorem Tm.cataUP_den {F : PF Obj true} {B : Obj} {X : Tm (.fix F) B} {h : Tm (F
   have hX'' : Core.Rel.graph F.alpha ≫ X.den ρ = F.relator.map (X.den ρ) ≫ fun y b => h.den ρ (F.toEl y) b :=
     funext fun s => funext fun b => propext ⟨fun ⟨_, hs, hx⟩ => (hX' s b).1 ((hs : _ = F.alpha s) ▸ hx),
       fun hy => ⟨_, rfl, (hX' s b).2 hy⟩⟩
-  refine (((PF.initial F).fold_up _ _).1 hX'').trans ?_
+  refine ((PF.initial F).fold_unique _ hX'').trans ?_
   show _ = Core.Rel.mu fun Y => _
   simp only [Tm.cataBody_den hj ρ]
   rfl

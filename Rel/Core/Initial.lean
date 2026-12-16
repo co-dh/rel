@@ -424,6 +424,16 @@ theorem Rel.graph_map {α β : Type} (f : α → β) : 𝟙 α ≤ graph f ≫ (
   ⟨fun a _ h => h ▸ (graph_recip_graph f f a a).2 rfl, fun _ _ ⟨_, h1, h2⟩ => (h1 : _ = _).trans (h2 : _ = _).symm⟩
 
 set_option linter.dupNamespace false in
+/-- A graph is simple, `f° f ≤ 𝟙`: the set model's reading of `f` a function. -/
+theorem Rel.graph_simple {α β : Type} (f : α → β) : (graph f)° ≫ graph f ≤ 𝟙 β :=
+  fun _ _ ⟨_, h1, h2⟩ => (h1 : _ = _).trans (h2 : _ = _).symm
+
+set_option linter.dupNamespace false in
+/-- A graph is entire, `𝟙 ≤ f f°`: the set model's reading of `f` total. -/
+theorem Rel.graph_entire {α β : Type} (f : α → β) : 𝟙 α ≤ graph f ≫ (graph f)° :=
+  fun a _ h => h ▸ (graph_recip_graph f f a a).2 rfl
+
+set_option linter.dupNamespace false in
 /-- `f f° = 𝟙` for an injective `f` (the set model's reading of `f` monic). -/
 theorem Rel.graph_comp_recip_of_injective {α β : Type} {f : α → β} (hf : Function.Injective f) :
     graph f ≫ (graph f)° = 𝟙 α :=
@@ -457,8 +467,12 @@ theorem Rel.recip_comp_graph_of_surjective {α β : Type} {f : α → β} (hf : 
     hylomorphism `μX. α° F(X) h` (B&dM 6.2). Fields over `MonoRelator`, as `hyloUP`, so the lax power relator fits. -/
 structure InitialAlgebra (M : MonoRelator) (A : Type) where
   alpha : M.F A → A
-  fold_up {B : Type} (h : _root_.Rel (M.F B) B) (X : _root_.Rel A B) :
-    graph alpha ≫ X = M.map X ≫ h ↔ X = mu (hyloStep M (graph alpha)° h)
+  /-- Cancellation (B&dM 6.1 at `X = ⦇h⦈`): `α ⦇h⦈ = F(⦇h⦈) h`. -/
+  fold_cancel {B : Type} (h : _root_.Rel (M.F B) B) :
+    graph alpha ≫ mu (hyloStep M (graph alpha)° h) = M.map (mu (hyloStep M (graph alpha)° h)) ≫ h
+  /-- Uniqueness (B&dM 6.1): every `X` with `α X = F(X) h` is `⦇h⦈`. -/
+  fold_unique {B : Type} (h : _root_.Rel (M.F B) B) {X : _root_.Rel A B} (hX : graph alpha ≫ X = M.map X ≫ h) :
+    X = mu (hyloStep M (graph alpha)° h)
 
 namespace InitialAlgebra
 
@@ -472,37 +486,50 @@ def ofWf {M : Relator} {A : Type} (alpha : M.F A → A) (inj : graph alpha ≫ (
     (surj : (graph alpha)° ≫ graph alpha = 𝟙 _) (N : Membership M)
     (wf : ∀ a, Acc (fun x a => ∃ s, (graph alpha)° a s ∧ N.mem A s x) a) : InitialAlgebra M.toMonoRelator A where
   alpha := alpha
-  fold_up h X := Iff.trans
-    ⟨fun e => calc X = ((graph alpha)° ≫ graph alpha) ≫ X := by rw [surj, Relation.eq_comp]
-        _ = (graph alpha)° ≫ M.map X ≫ h := by rw [Relation.comp_assoc, e]
-        _ = hyloStep M.toMonoRelator (graph alpha)° h X := rfl,
-     fun e => calc graph alpha ≫ X = graph alpha ≫ hyloStep _ (graph alpha)° h X := congrArg (graph alpha ≫ ·) e
-        _ = (graph alpha ≫ (graph alpha)°) ≫ M.map X ≫ h := (Relation.comp_assoc ..).symm
-        _ = M.map X ≫ h := by rw [inj, Relation.eq_comp]⟩
-    (hyloUP N (graph alpha)° h wf X)
+  fold_cancel h :=
+    calc graph alpha ≫ mu (hyloStep M.toMonoRelator (graph alpha)° h)
+        = graph alpha ≫ hyloStep M.toMonoRelator (graph alpha)° h (mu (hyloStep M.toMonoRelator (graph alpha)° h)) := by
+          rw [mu_fix (hyloStep_mono M.toMonoRelator (graph alpha)° h)]
+      _ = (graph alpha ≫ (graph alpha)°) ≫ M.map (mu (hyloStep M.toMonoRelator (graph alpha)° h)) ≫ h :=
+          (Relation.comp_assoc ..).symm
+      _ = M.map (mu (hyloStep M.toMonoRelator (graph alpha)° h)) ≫ h := by rw [inj, Relation.eq_comp]
+  fold_unique h X e := (hyloUP N (graph alpha)° h wf X).1 <|
+    calc X = ((graph alpha)° ≫ graph alpha) ≫ X := by rw [surj, Relation.eq_comp]
+      _ = (graph alpha)° ≫ M.map X ≫ h := by rw [Relation.comp_assoc, e]
 
 variable {M : MonoRelator} {A B : Type} (I : InitialAlgebra M A)
 
-/-- Cancellation (B&dM 6.1 at `X = ⦇h⦈`): `α ⦇h⦈ = F(⦇h⦈) h`. -/
-theorem fold_cancel (h : _root_.Rel (M.F B) B) : graph I.alpha ≫ I.fold h = M.map (I.fold h) ≫ h := (I.fold_up h _).2 rfl
 
 variable {R : Relator} (I : InitialAlgebra R.toMonoRelator A)
 
 /-- Reflection (B&dM 6.1 at `h = α`): `⦇α⦈ = 𝟙`, since `α 𝟙 = F(𝟙) α`. -/
 theorem fold_alpha : I.fold (graph I.alpha) = 𝟙 A :=
-  Eq.symm <| (I.fold_up _ _).1 <|
-    calc graph I.alpha ≫ 𝟙 A = graph I.alpha := Relation.comp_eq
-      _ = 𝟙 _ ≫ graph I.alpha := Relation.eq_comp.symm
-      _ = R.map (𝟙 A) ≫ graph I.alpha := by rw [R.map_id]
+  calc I.fold (graph I.alpha) = 𝟙 A := by rel_step [Relator.map_id] (I.fold_unique (graph I.alpha) (X := 𝟙 A))
+
+/-- The side condition of fusion (B&dM (2.12), p.46; freyd `relCata_fusion`): `h T = F(T) h'` makes `⦇h⦈ T` solve `α X = F(X) h'`: cancellation,
+    the premise, `F` keeping composition. -/
+theorem fold_fusion_cond {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')
+    (hT : h ≫ T = R.map T ≫ h') : graph I.alpha ≫ I.fold h ≫ T = R.map (I.fold h ≫ T) ≫ h' :=
+  calc graph I.alpha ≫ I.fold h ≫ T = R.map (I.fold h) ≫ h ≫ T := by rel_step [] (I.fold_cancel h)
+    _ = R.map (I.fold h) ≫ R.map T ≫ h' := by rel_step [] hT
+    _ = R.map (I.fold h ≫ T) ≫ h' := by rel_step [] (R.map_comp (I.fold h) T)
 
 /-- Fusion (B&dM 6.1, the fusion law): `h T = F(T) h' ⟹ ⦇h⦈ T = ⦇h'⦈`, by the universal property at `⦇h⦈ T`. -/
 theorem fold_fusion {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')
     (hT : h ≫ T = R.map T ≫ h') : I.fold h ≫ T = I.fold h' :=
-  (I.fold_up h' _).1 <|
-    calc graph I.alpha ≫ I.fold h ≫ T = (graph I.alpha ≫ I.fold h) ≫ T := (Relation.comp_assoc ..).symm
-      _ = (R.map (I.fold h) ≫ h) ≫ T := by rw [I.fold_cancel]
-      _ = R.map (I.fold h) ≫ R.map T ≫ h' := by rw [Relation.comp_assoc, hT]
-      _ = R.map (I.fold h ≫ T) ≫ h' := by rw [← Relation.comp_assoc, R.map_comp]
+  calc I.fold h ≫ T = I.fold h' := I.fold_unique h' (I.fold_fusion_cond h h' T hT)
+
+/-- The side condition of mutual recursion (aop p.29, Fokkinga's mutual recursion theorem): `⟨f,g⟩` solves `α X = F(X) ⟨h,k⟩`; `α` is simple,
+    so it enters the pair; the two equations; `F⟨f,g⟩` is simple, so it leaves. -/
+theorem fold_mutual_cond {C : Type} (h : _root_.Rel (R.F (B × C)) B) (k : _root_.Rel (R.F (B × C)) C)
+    {f : _root_.Rel A B} {g : _root_.Rel A C} (hfs : f° ≫ f ≤ 𝟙 B) (hgs : g° ≫ g ≤ 𝟙 C)
+    (hf : graph I.alpha ≫ f = R.map (rpair f g) ≫ h) (hg : graph I.alpha ≫ g = R.map (rpair f g) ≫ k) :
+    graph I.alpha ≫ rpair f g = R.map (rpair f g) ≫ rpair h k :=
+  calc graph I.alpha ≫ rpair f g = rpair (graph I.alpha ≫ f) (graph I.alpha ≫ g) :=
+        simple_comp_rpair (Rel.graph_simple I.alpha) f g
+    _ = rpair (R.map (rpair f g) ≫ h) (graph I.alpha ≫ g) := by rel_step [] hf
+    _ = rpair (R.map (rpair f g) ≫ h) (R.map (rpair f g) ≫ k) := by rel_step [] hg
+    _ = R.map (rpair f g) ≫ rpair h k := by rel_step [] (simple_comp_rpair (R.map_simple (rpair_simple hfs hgs)) h k)
 
 /-- **Mutual recursion** (B&amp;dM Exercise 3.8, p.58; used at p.247, `detab` tupled with `col`, pp.251–252 `⟨tbc,col⟩`): simple `f`, `g` whose
     steps read the pair, `α f = F⟨f,g⟩ h` and `α g = F⟨f,g⟩ k`, pair to one fold `⟨f,g⟩ = ⦇⟨h,k⟩⦈`. The universal
@@ -511,47 +538,59 @@ theorem fold_mutual {C : Type} (h : _root_.Rel (R.F (B × C)) B) (k : _root_.Rel
     {f : _root_.Rel A B} {g : _root_.Rel A C} (hfs : f° ≫ f ≤ 𝟙 B) (hgs : g° ≫ g ≤ 𝟙 C)
     (hf : graph I.alpha ≫ f = R.map (rpair f g) ≫ h) (hg : graph I.alpha ≫ g = R.map (rpair f g) ≫ k) :
     rpair f g = I.fold (rpair h k) :=
-  (I.fold_up _ _).1 <|
-    calc graph I.alpha ≫ rpair f g = rpair (graph I.alpha ≫ f) (graph I.alpha ≫ g) :=
-          simple_comp_rpair (Rel.graph_map _).2 f g
-      _ = rpair (R.map (rpair f g) ≫ h) (R.map (rpair f g) ≫ k) := by rw [hf, hg]
-      _ = R.map (rpair f g) ≫ rpair h k := (simple_comp_rpair (R.map_simple (rpair_simple hfs hgs)) h k).symm
+  calc rpair f g = I.fold (rpair h k) := I.fold_unique (rpair h k) (I.fold_mutual_cond h k hfs hgs hf hg)
+
+/-- The first side condition of banana split (aop p.28, the banana-split law): cancellation, `⟨⦇h⦈,⦇k⦈⟩ π₁ = ⦇h⦈` (`⦇k⦈`
+    entire), `F` keeping composition. -/
+theorem fold_split_fst {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C) (ke : 𝟙 A ≤ I.fold k ≫ (I.fold k)°) :
+    graph I.alpha ≫ I.fold h = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₁ ≫ h :=
+  calc graph I.alpha ≫ I.fold h = R.map (I.fold h) ≫ h := I.fold_cancel h
+    _ = R.map (rpair (I.fold h) (I.fold k) ≫ Rel.π₁) ≫ h := by rel_step [] (rpair_fst (R := I.fold h) ke)
+    _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₁ ≫ h := by
+        rel_step [] (R.map_comp (rpair (I.fold h) (I.fold k)) Rel.π₁)
+
+/-- The second side condition of banana split: cancellation, `⟨⦇h⦈,⦇k⦈⟩ π₂ = ⦇k⦈` (`⦇h⦈` entire), `F` keeping
+    composition. -/
+theorem fold_split_snd {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C) (he : 𝟙 A ≤ I.fold h ≫ (I.fold h)°) :
+    graph I.alpha ≫ I.fold k = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₂ ≫ k :=
+  calc graph I.alpha ≫ I.fold k = R.map (I.fold k) ≫ k := I.fold_cancel k
+    _ = R.map (rpair (I.fold h) (I.fold k) ≫ Rel.π₂) ≫ k := by rel_step [] (rpair_snd (S := I.fold k) he)
+    _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map Rel.π₂ ≫ k := by
+        rel_step [] (R.map_comp (rpair (I.fold h) (I.fold k)) Rel.π₂)
 
 /-- **Banana split** (tupling, B&amp;dM Exercise 3.6, p.57; the `⦇⟨nil,z⟩,step⦈` form of `detab`): two folds that are maps pair
     to one, `⟨⦇h⦈,⦇k⦈⟩ = ⦇⟨F(π₁) h, F(π₂) k⟩⦈`; `fold_mutual` with cancellation and `⟨f,g⟩ π₁ = f` (`g` entire). -/
 theorem fold_split {C : Type} (h : _root_.Rel (R.F B) B) (k : _root_.Rel (R.F C) C)
     (hs : (I.fold h)° ≫ I.fold h ≤ 𝟙 B) (ks : (I.fold k)° ≫ I.fold k ≤ 𝟙 C)
     (he : 𝟙 A ≤ I.fold h ≫ (I.fold h)°) (ke : 𝟙 A ≤ I.fold k ≫ (I.fold k)°) :
-    rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map (graph Prod.fst) ≫ h) (R.map (graph Prod.snd) ≫ k)) :=
-  I.fold_mutual _ _ hs ks
-    (calc graph I.alpha ≫ I.fold h = R.map (I.fold h) ≫ h := I.fold_cancel h
-      _ = R.map (rpair (I.fold h) (I.fold k) ≫ graph Prod.fst) ≫ h := by rw [rpair_fst ke]
-      _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map (graph Prod.fst) ≫ h := by
-        rw [← R.map_comp, Relation.comp_assoc])
-    (calc graph I.alpha ≫ I.fold k = R.map (I.fold k) ≫ k := I.fold_cancel k
-      _ = R.map (rpair (I.fold h) (I.fold k) ≫ graph Prod.snd) ≫ k := by rw [rpair_snd he]
-      _ = R.map (rpair (I.fold h) (I.fold k)) ≫ R.map (graph Prod.snd) ≫ k := by
-        rw [← R.map_comp, Relation.comp_assoc])
+    rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k)) :=
+  calc rpair (I.fold h) (I.fold k) = I.fold (rpair (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k)) :=
+        I.fold_mutual (R.map Rel.π₁ ≫ h) (R.map Rel.π₂ ≫ k) hs ks (I.fold_split_fst h k ke) (I.fold_split_snd h k he)
+
+/-- The side condition of type functor fusion (2.14) (aop p.27): `n α' ⦇h⦈ = F(⦇h⦈) n h`; cancellation at `J`, then the
+    naturality of `n`. -/
+theorem fold_comp_fold_nat_cond {G : Relator} {A' : Type} (J : InitialAlgebra G.toMonoRelator A')
+    (n : R.NatTrans G) (h : _root_.Rel (G.F B) B) :
+    (n.app A' ≫ graph J.alpha) ≫ J.fold h = R.map (J.fold h) ≫ n.app B ≫ h :=
+  calc (n.app A' ≫ graph J.alpha) ≫ J.fold h = n.app A' ≫ G.map (J.fold h) ≫ h := by rel_step [] (J.fold_cancel h)
+    _ = R.map (J.fold h) ≫ n.app B ≫ h := by rel_step [] (n.naturality (J.fold h))
 
 /-- **Type functor fusion (2.14)** (B&dM p.51, companion (2.7c) p.13): `T(f) ⦇h⦈ = ⦇F(f,𝟙) h⦈` with `T(f) = ⦇F(f,𝟙) α'⦈`;
     `n X = F(f,𝟙)` at the recursive position `X` is natural there (`F(S,𝟙) n = n G(S,𝟙)`, the bifunctor's interchange),
     so fusion's side condition is cancellation at `J`, then that naturality. -/
 theorem fold_comp_fold_nat {G : Relator} {A' : Type} (J : InitialAlgebra G.toMonoRelator A')
     (n : R.NatTrans G) (h : _root_.Rel (G.F B) B) : I.fold (n.app A' ≫ graph J.alpha) ≫ J.fold h = I.fold (n.app B ≫ h) :=
-  I.fold_fusion _ _ _ <|
-    calc (n.app A' ≫ graph J.alpha) ≫ J.fold h = n.app A' ≫ graph J.alpha ≫ J.fold h := Relation.comp_assoc ..
-      _ = n.app A' ≫ G.map (J.fold h) ≫ h := by rw [J.fold_cancel]
-      _ = (n.app A' ≫ G.map (J.fold h)) ≫ h := (Relation.comp_assoc ..).symm
-      _ = (R.map (J.fold h) ≫ n.app B) ≫ h := by rw [n.naturality]
-      _ = R.map (J.fold h) ≫ n.app B ≫ h := Relation.comp_assoc ..
+  calc I.fold (n.app A' ≫ graph J.alpha) ≫ J.fold h = I.fold (n.app B ≫ h) :=
+        I.fold_fusion (n.app A' ≫ graph J.alpha) (n.app B ≫ h) (J.fold h) (fold_comp_fold_nat_cond J n h)
 
-open PowerAllegory in
+section
+open PowerAllegory
 /-- **(5.12)** (B&dM p.121, cata-map-calc): `Λ⦇h⦈ = ⦇Λ(F(∋) h)⦈`, by the universal property: absorption turns the
     cancellation `α ⦇h⦈ = F(⦇h⦈) h` into `α Λ⦇h⦈ = F(Λ⦇h⦈) Λ(F(∋) h)`, `α` and `F(Λ⦇h⦈)` being maps. -/
 theorem lam_fold (h : _root_.Rel (R.F B) B) :
     (lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h) : _root_.Rel A (Set B)) =
       I.fold (lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ h)) :=
-  ((I.fold_up _ _).1 <|
+  (I.fold_unique _ <|
     calc graph I.alpha ≫ lam (C := RelObj) (X := .of A) (Y := .of B) (I.fold h)
         = lam (C := RelObj) (X := .of (R.F A)) (Y := .of B) (graph I.alpha ≫ I.fold h) :=
           comp_Λ_of_map (C := RelObj) (W := .of (R.F A)) (X := .of A) (Y := .of B) (Rel.graph_map _).1 (Rel.graph_map _).2 _
@@ -569,60 +608,82 @@ theorem lam_fold (h : _root_.Rel (R.F B) B) :
             (R.map_entire (PowerAllegory.lam_entire (C := RelObj) (X := .of A) (Y := .of B) _))
             (R.map_simple (PowerAllegory.lam_simple (C := RelObj) (X := .of A) (Y := .of B) _)) _).symm)
 
+end
+
+/-- The step of lax fusion (B&dM (6.5), p.150): `⦇h'⦈ / T` is a prefixed point of `⦇h⦈`'s step, read through `· T ⊣ · / T`:
+    the premise, `F` keeping composition, the counit, `⦇h'⦈` a fixed point. -/
+theorem fold_comp_le_step {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')
+    (hT : h ≫ T ≤ R.map T ≫ h') :
+    hyloStep R.toMonoRelator (graph I.alpha)° h (I.fold h' / T) ≫ T ≤ I.fold h' :=
+  calc hyloStep R.toMonoRelator (graph I.alpha)° h (I.fold h' / T) ≫ T
+        = (graph I.alpha)° ≫ R.map (I.fold h' / T) ≫ h ≫ T := by rel_step [hyloStep] rfl
+    _ ≤ (graph I.alpha)° ≫ R.map (I.fold h' / T) ≫ R.map T ≫ h' := by rel_step [] hT
+    _ = (graph I.alpha)° ≫ R.map ((I.fold h' / T) ≫ T) ≫ h' := by rel_step [] (R.map_comp (I.fold h' / T) T)
+    _ ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h' := by
+        rel_step [] (R.map_mono (GaloisConnection.l_u_le (galois_rdiv T) (I.fold h')))
+    _ = I.fold h' := by rel_step [hyloStep] (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° h'))
+
 /-- Lax fusion below the fold (B&dM (6.5), p.150): `h T ≤ F(T) h' ⟹ ⦇h⦈ T ≤ ⦇h'⦈`; `⦇h'⦈ / T` is a prefixed point. -/
 theorem fold_comp_le {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.F B') B') (T : _root_.Rel B B')
     (hT : h ≫ T ≤ R.map T ≫ h') : I.fold h ≫ T ≤ I.fold h' :=
-  (galois_rdiv T _ _).2 <| mu_le <| (galois_rdiv T _ _).1 <|
-    calc hyloStep R.toMonoRelator (graph I.alpha)° h (I.fold h' / T) ≫ T
-        = (graph I.alpha)° ≫ R.map (I.fold h' / T) ≫ h ≫ T := by simp only [hyloStep, Relation.comp_assoc]
-      _ ≤ (graph I.alpha)° ≫ R.map (I.fold h' / T) ≫ R.map T ≫ h' := comp_mono le_rfl (comp_mono le_rfl hT)
-      _ = (graph I.alpha)° ≫ R.map ((I.fold h' / T) ≫ T) ≫ h' := by
-          rw [← R.map_comp]; simp only [Relation.comp_assoc]
-      _ ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h' :=
-          comp_mono le_rfl (comp_mono (R.map_mono ((galois_rdiv T).l_u_le _)) le_rfl)
-      _ = I.fold h' := mu_fix (hyloStep_mono _ _ _)
+  calc I.fold h ≫ T ≤ (I.fold h' / T) ≫ T := by
+        rel_step [fold] (mu_le (GaloisConnection.le_u (galois_rdiv T) (I.fold_comp_le_step h h' T hT)))
+    _ ≤ I.fold h' := GaloisConnection.l_u_le (galois_rdiv T) (I.fold h')
+
+/-- A prefixed point of `α` (companion (6.2) p.146) is one of the fold's step: `F(X) h ≤ α X ⟹ α° F(X) h ≤ X`,
+    `α` being simple. -/
+theorem fold_le_step (h : _root_.Rel (R.F B) B) (X : _root_.Rel A B) (hX : R.map X ≫ h ≤ graph I.alpha ≫ X) :
+    hyloStep R.toMonoRelator (graph I.alpha)° h X ≤ X :=
+  calc hyloStep R.toMonoRelator (graph I.alpha)° h X = (graph I.alpha)° ≫ R.map X ≫ h := by rel_step [hyloStep] rfl
+    _ ≤ (graph I.alpha)° ≫ graph I.alpha ≫ X := by rel_step [] hX
+    _ ≤ X := by rel_step [] (Rel.graph_simple I.alpha)
 
 /-- The fold is the least prefixed point (B&dM (6.2) read through `α`, companion (6.2) p.146): `F(X) h ⊑ α X ⟹
     ⦇h⦈ ⊑ X`, since `α° α ⊑ 𝟙` (`α` a graph). -/
 theorem fold_le (h : _root_.Rel (R.F B) B) (X : _root_.Rel A B) (hX : R.map X ≫ h ≤ graph I.alpha ≫ X) :
     I.fold h ≤ X :=
-  mu_le <|
-    calc hyloStep R.toMonoRelator (graph I.alpha)° h X = (graph I.alpha)° ≫ R.map X ≫ h := rfl
-      _ ≤ (graph I.alpha)° ≫ graph I.alpha ≫ X := comp_mono le_rfl hX
-      _ = ((graph I.alpha)° ≫ graph I.alpha) ≫ X := (Relation.comp_assoc ..).symm
-      _ ≤ 𝟙 A ≫ X := comp_mono (Rel.graph_map _).2 le_rfl
-      _ = X := Relation.eq_comp
+  calc I.fold h ≤ X := by rel_step [fold] (mu_le (I.fold_le_step h X hX))
+
+/-- The step of the hylomorphism bound (B&dM Theorem 6.2 step B, p.142; freyd `hylo_le_of_prefixed_chain`): `⦇S⦈° \ X` is a prefixed point of `⦇T⦈`'s step, read through
+    `⦇S⦈° · ⊣ ⦇S⦈° \ ·`: cancellation `α ⦇S⦈ = F(⦇S⦈) S`, `F` keeping converse and composition, the counit, the premise. -/
+theorem recip_fold_comp_fold_step {B' : Type} (S : _root_.Rel (R.F B) B) (T : _root_.Rel (R.F B') B') (X : _root_.Rel B B')
+    (hX : S° ≫ R.map X ≫ T ≤ X) :
+    (I.fold S)° ≫ hyloStep R.toMonoRelator (graph I.alpha)° T ((I.fold S)° \ X) ≤ X :=
+  calc (I.fold S)° ≫ hyloStep R.toMonoRelator (graph I.alpha)° T ((I.fold S)° \ X)
+        = (graph I.alpha ≫ I.fold S)° ≫ R.map ((I.fold S)° \ X) ≫ T := by rel_step [hyloStep] rfl
+    _ = (R.map (I.fold S) ≫ S)° ≫ R.map ((I.fold S)° \ X) ≫ T := by rel_step [] (I.fold_cancel S)
+    _ = S° ≫ R.map (I.fold S)° ≫ R.map ((I.fold S)° \ X) ≫ T := by rel_step [] (R.map_recip (I.fold S))
+    _ = S° ≫ R.map ((I.fold S)° ≫ ((I.fold S)° \ X)) ≫ T := by rel_step [] (R.map_comp (I.fold S)° ((I.fold S)° \ X))
+    _ ≤ S° ≫ R.map X ≫ T := by rel_step [] (R.map_mono (GaloisConnection.l_u_le (galois_ldiv (I.fold S)°) X))
+    _ ≤ X := hX
 
 /-- The hylomorphism bound (B&dM §6.3, `⦇S⦈° ⦇T⦈ = μX. S° F(X) T`, its `≤` half): a prefixed point `S° F(X) T ≤ X` bounds
     `⦇S⦈° ⦇T⦈`; `⦇S⦈° \ X` is a prefixed point of `⦇T⦈`'s step, as `⦇S⦈° α° = S° F(⦇S⦈°)`. -/
 theorem recip_fold_comp_fold_le {B' : Type} (S : _root_.Rel (R.F B) B) (T : _root_.Rel (R.F B') B') (X : _root_.Rel B B')
     (hX : S° ≫ R.map X ≫ T ≤ X) : (I.fold S)° ≫ I.fold T ≤ X :=
-  (galois_ldiv (I.fold S)° _ _).2 <| mu_le <| (galois_ldiv (I.fold S)° _ _).1 <|
-    calc (I.fold S)° ≫ hyloStep R.toMonoRelator (graph I.alpha)° T ((I.fold S)° \ X)
-        = (graph I.alpha ≫ I.fold S)° ≫ R.map ((I.fold S)° \ X) ≫ T := by
-          simp only [hyloStep, Relation.flip_comp, Relation.comp_assoc]
-      _ = S° ≫ R.map (I.fold S)° ≫ R.map ((I.fold S)° \ X) ≫ T := by
-          rw [I.fold_cancel]; simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]
-      _ = S° ≫ R.map ((I.fold S)° ≫ ((I.fold S)° \ X)) ≫ T := by rw [← R.map_comp]; simp only [Relation.comp_assoc]
-      _ ≤ S° ≫ R.map X ≫ T := comp_mono le_rfl (comp_mono (R.map_mono ((galois_ldiv (I.fold S)°).l_u_le X)) le_rfl)
-      _ ≤ X := hX
+  calc (I.fold S)° ≫ I.fold T ≤ (I.fold S)° ≫ ((I.fold S)° \ X) := by
+        rel_step [fold] (mu_le (GaloisConnection.le_u (galois_ldiv (I.fold S)°) (I.recip_fold_comp_fold_step S T X hX)))
+    _ ≤ X := GaloisConnection.l_u_le (galois_ldiv (I.fold S)°) X
+
+/-- Lambek's lemma (B&dM p.151), the right inverse: `α ⦇F(α)⦈ = F(⦇F(α)⦈ α) = F(⦇α⦈) = 𝟙`; cancellation, `F` keeping
+    composition, fusion with `T = α`, reflection. -/
+theorem alpha_comp_fold_map : graph I.alpha ≫ I.fold (R.map (graph I.alpha)) = 𝟙 (R.F A) :=
+  calc graph I.alpha ≫ I.fold (R.map (graph I.alpha))
+        = R.map (I.fold (R.map (graph I.alpha))) ≫ R.map (graph I.alpha) := I.fold_cancel (R.map (graph I.alpha))
+    _ = R.map (I.fold (R.map (graph I.alpha)) ≫ graph I.alpha) := by
+        rel_step [] (R.map_comp (I.fold (R.map (graph I.alpha))) (graph I.alpha))
+    _ = R.map (I.fold (graph I.alpha)) := by
+        rel_step [] (I.fold_fusion (R.map (graph I.alpha)) (graph I.alpha) (graph I.alpha) rfl)
+    _ = R.map (𝟙 A) := by rel_step [] I.fold_alpha
+    _ = 𝟙 (R.F A) := R.map_id A
 
 /-- Lambek's lemma, its injective half: `α α° ≤ 𝟙`, since `α ⦇F(α)⦈ = F(⦇F(α)⦈ α) = F(⦇α⦈) = 𝟙` and `α° ≤ ⦇F(α)⦈`. -/
 theorem alpha_comp_recip_le : graph I.alpha ≫ (graph I.alpha)° ≤ 𝟙 (R.F A) :=
-  have hg : I.fold (R.map (graph I.alpha)) ≫ graph I.alpha = 𝟙 A := (I.fold_fusion _ _ _ rfl).trans I.fold_alpha
-  have hag : graph I.alpha ≫ I.fold (R.map (graph I.alpha)) = 𝟙 (R.F A) :=
-    calc graph I.alpha ≫ I.fold (R.map (graph I.alpha))
-        = R.map (I.fold (R.map (graph I.alpha))) ≫ R.map (graph I.alpha) := I.fold_cancel _
-      _ = R.map (I.fold (R.map (graph I.alpha)) ≫ graph I.alpha) := R.map_comp _ _
-      _ = 𝟙 (R.F A) := by rw [hg, R.map_id]
-  have hS : (graph I.alpha)° ≫ graph I.alpha ≤ 𝟙 A := fun _ _ ⟨_, h1, h2⟩ => (h1 : _ = _).trans (h2 : _ = _).symm
-  calc graph I.alpha ≫ (graph I.alpha)° ≤ graph I.alpha ≫ I.fold (R.map (graph I.alpha)) := comp_mono le_rfl <|
-        calc (graph I.alpha)° = (graph I.alpha)° ≫ 𝟙 (R.F A) := Relation.comp_eq.symm
-          _ = (graph I.alpha)° ≫ graph I.alpha ≫ I.fold (R.map (graph I.alpha)) := by rw [hag]
-          _ = ((graph I.alpha)° ≫ graph I.alpha) ≫ I.fold (R.map (graph I.alpha)) := (Relation.comp_assoc ..).symm
-          _ ≤ 𝟙 A ≫ I.fold (R.map (graph I.alpha)) := comp_mono hS le_rfl
-          _ = I.fold (R.map (graph I.alpha)) := Relation.eq_comp
-    _ = 𝟙 (R.F A) := hag
+  calc graph I.alpha ≫ (graph I.alpha)° ≤ graph I.alpha ≫ (graph I.alpha)° ≫ graph I.alpha ≫ I.fold (R.map (graph I.alpha)) := by
+        rel_step [] (ge_of_eq I.alpha_comp_fold_map)
+    _ ≤ graph I.alpha ≫ I.fold (R.map (graph I.alpha)) := by
+        rel_step [] (comp_mono (Rel.graph_simple I.alpha) (le_refl (I.fold (R.map (graph I.alpha)))))
+    _ = 𝟙 (R.F A) := I.alpha_comp_fold_map
 
 /-- **B&dM p.148**, "the central result": `α° ∋` is inductive. Given `Z / (α° ∋) ≤ Z`, the largest `V` with `⊤ V ≤ Z`
     (`V = ⊤ \ Z`) has `α° F(V) α ≤ V` by lax naturality of `∋`, so `𝟙 = ⦇α⦈ ≤ V`; only `lax` is used. -/
@@ -654,64 +715,60 @@ theorem fold_simple (N : Membership R) {S : _root_.Rel (R.F B) B} (hS : S° ≫ 
 
 variable {B : Type} {h : _root_.Rel (R.F B) B} {f : _root_.Rel B A}
 
+/-- The step of Corollary 6.3 (B&dM p.149): `⦇h⦈°` is a prefixed point of `X ↦ h° F(X) α`, the converse of `⦇h⦈`'s
+    fixed point: `F` keeping converse, then `α° F(⦇h⦈) h = ⦇h⦈`. -/
+theorem cor63_step (h : _root_.Rel (R.F B) B) :
+    hyloStep R.toMonoRelator h° (graph I.alpha) (I.fold h)° ≤ (I.fold h)° :=
+  calc hyloStep R.toMonoRelator h° (graph I.alpha) (I.fold h)° = h° ≫ R.map (I.fold h)° ≫ graph I.alpha := by
+        rel_step [hyloStep] rfl
+    _ = ((graph I.alpha)° ≫ R.map (I.fold h) ≫ h)° := by rel_step [] (R.map_recip (I.fold h))
+    _ ≤ (I.fold h)° := by rel_step [hyloStep] (le_of_eq (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° h)))
+
 /-- Corollary 6.3 (B&dM p.149): if `h° ∋` is inductive and `h` is surjective, so is `⦇h⦈`: `⦇h⦈°` solves
     `X = h° F(X) α`, which is entire by `thm63_entire`. -/
-theorem cor63 (N : Membership R) (hind : DivisionAllegory.Inductive (C := RelObj) (X := .of B) (h° ≫ N.mem B))
+theorem cor63 (N : Membership R) (hind : DivisionAllegory.Inductive (C := RelObj) (X := RelObj.of B) (h° ≫ N.mem B))
     (hR : 𝟙 B ≤ h° ≫ h) : 𝟙 B ≤ (I.fold h)° ≫ I.fold h :=
-  thm63_entire N h° hind (R := graph I.alpha) hR (fun s _ hst => ⟨I.alpha s, rfl, hst ▸ rfl⟩) <| le_of_eq <|
-    calc h° ≫ R.map (I.fold h)° ≫ graph I.alpha = ((graph I.alpha)° ≫ R.map (I.fold h) ≫ h)° := by
-          rw [R.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc]; rfl
-      _ = (I.fold h)° := congrArg flip (mu_fix (hyloStep_mono _ _ _))
+  calc 𝟙 B ≤ (I.fold h)° ≫ (I.fold h)°° :=
+        thm63_entire N h° hind (R := graph I.alpha) hR (Rel.graph_entire I.alpha) (I.cor63_step h)
+    _ = (I.fold h)° ≫ I.fold h := by rel_step [] (flip_flip (I.fold h))
 
 /-- `⦇h⦈ f ≤ 𝟙` when `h f ≤ F(f) α`: `fold_comp_le` against `⦇α⦈ = 𝟙`. -/
 theorem fold_comp_le_id (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≫ f ≤ 𝟙 A :=
-  (I.fold_comp_le h (graph I.alpha) f hcomm).trans I.fold_alpha.le
+  calc I.fold h ≫ f ≤ I.fold (graph I.alpha) := I.fold_comp_le h (graph I.alpha) f hcomm
+    _ = 𝟙 A := I.fold_alpha
 
 /-- Theorem 6.4, its forward half (B&dM p.150): `h f ≤ F(f) α` and `f` entire give `⦇h⦈ ≤ f°`. -/
 theorem thm64_forward (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) : I.fold h ≤ f° :=
-  calc I.fold h = I.fold h ≫ 𝟙 B := Relation.comp_eq.symm
-    _ ≤ I.fold h ≫ f ≫ f° := comp_mono le_rfl hE
-    _ = (I.fold h ≫ f) ≫ f° := (Relation.comp_assoc ..).symm
-    _ ≤ 𝟙 A ≫ f° := comp_mono (I.fold_comp_le_id hcomm) le_rfl
-    _ = f° := Relation.eq_comp
+  calc I.fold h ≤ I.fold h ≫ f ≫ f° := by rel_step [] hE
+    _ ≤ f° := by rel_step [] (I.fold_comp_le_id hcomm)
 
 /-- Theorem 6.4, its backward half (B&dM p.150): `⦇h⦈` surjective and `⦇h⦈ f ≤ 𝟙` give `f° ≤ ⦇h⦈`. -/
 theorem thm64_backward (hsur : 𝟙 B ≤ (I.fold h)° ≫ I.fold h) (hcancel : I.fold h ≫ f ≤ 𝟙 A) : f° ≤ I.fold h :=
-  calc f° = f° ≫ 𝟙 B := Relation.comp_eq.symm
-    _ ≤ f° ≫ (I.fold h)° ≫ I.fold h := comp_mono le_rfl hsur
-    _ = (I.fold h ≫ f)° ≫ I.fold h := by rw [Relation.flip_comp, Relation.comp_assoc]
-    _ ≤ 𝟙 A ≫ I.fold h := comp_mono (fun a b hab => (hcancel b a hab).symm) le_rfl
-    _ = I.fold h := Relation.eq_comp
+  calc f° ≤ f° ≫ (I.fold h)° ≫ I.fold h := by rel_step [] hsur
+    _ ≤ I.fold h := by rel_step [] hcancel
 
 /-- Theorem 6.4, the shunting step (B&dM p.150): `h f ≤ F(f) α` with `f` entire gives `h° ≤ f α° F(f°)`. -/
 theorem thm64_recip_le (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) :
     h° ≤ f ≫ (graph I.alpha)° ≫ R.map f° :=
-  calc h° ≤ (R.map f ≫ graph I.alpha ≫ f°)° := recip_mono <|
-        calc h = h ≫ 𝟙 B := Relation.comp_eq.symm
-          _ ≤ h ≫ f ≫ f° := comp_mono le_rfl hE
-          _ = (h ≫ f) ≫ f° := (Relation.comp_assoc ..).symm
-          _ ≤ (R.map f ≫ graph I.alpha) ≫ f° := comp_mono hcomm le_rfl
-          _ = R.map f ≫ graph I.alpha ≫ f° := Relation.comp_assoc ..
-    _ = f ≫ (graph I.alpha)° ≫ R.map f° := by
-        rw [R.map_recip]; simp only [Relation.flip_comp, Relation.comp_assoc]; rfl
+  calc h° ≤ f ≫ f° ≫ h° := by rel_step [] hE
+    _ ≤ f ≫ (graph I.alpha)° ≫ (R.map f)° := by rel_step [] hcomm
+    _ = f ≫ (graph I.alpha)° ≫ R.map f° := by rel_step [] (R.map_recip f)
 
 /-- The claim of Theorem 6.4 (B&dM p.150): `h° ∋ ≤ f (α° ∋) f°`, by `thm64_recip_le` and `∋` lax natural. -/
 theorem thm64_claim (N : Membership R) (hE : 𝟙 B ≤ f ≫ f°) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha) :
     h° ≫ N.mem B ≤ f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° :=
-  calc h° ≫ N.mem B ≤ (f ≫ (graph I.alpha)° ≫ R.map f°) ≫ N.mem B := comp_mono (I.thm64_recip_le hE hcomm) le_rfl
-    _ = f ≫ (graph I.alpha)° ≫ R.map f° ≫ N.mem B := by simp only [Relation.comp_assoc]
-    _ ≤ f ≫ (graph I.alpha)° ≫ N.mem A ≫ f° := comp_mono le_rfl (comp_mono le_rfl (N.lax f°))
-    _ = f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° := by simp only [Relation.comp_assoc]
+  calc h° ≫ N.mem B ≤ (f ≫ (graph I.alpha)° ≫ R.map f°) ≫ N.mem B := by rel_step [] (I.thm64_recip_le hE hcomm)
+    _ ≤ f ≫ ((graph I.alpha)° ≫ N.mem A) ≫ f° := by rel_step [] (N.lax f°)
 
 /-- **Theorem 6.4** (B&dM p.150): if `h` is surjective, `f` a map and `h f ≤ F(f) α`, then `f° = ⦇h⦈`. `h° ∋` is
     inductive below the conjugate of `α° ∋` (Ex 6.16, p.147), so `⦇h⦈` is surjective (Cor 6.3). -/
 theorem thm64 (N : Membership R) (hE : 𝟙 B ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 A) (hcomm : h ≫ f ≤ R.map f ≫ graph I.alpha)
     (hR : 𝟙 B ≤ h° ≫ h) : f° = I.fold h :=
-  le_antisymm
-    (I.thm64_backward (I.cor63 N (DivisionAllegory.inductive_of_le
-      (DivisionAllegory.inductive_conjugate (C := RelObj) (X := .of A) (Y := .of B) hE hS (I.alpha_member_inductive N))
-      (I.thm64_claim N hE hcomm)) hR) (I.fold_comp_le_id hcomm))
-    (I.thm64_forward hE hcomm)
+  calc f° = f° ⊓ I.fold h := by
+        rel_step [] (inf_of_le_left (I.thm64_backward (I.cor63 N (DivisionAllegory.inductive_of_le
+          (DivisionAllegory.inductive_conjugate (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hE hS
+            (I.alpha_member_inductive N)) (I.thm64_claim N hE hcomm)) hR) (I.fold_comp_le_id hcomm)))
+    _ = I.fold h := by rel_step [] (inf_of_le_right (I.thm64_forward hE hcomm))
 
 end InitialAlgebra
 
@@ -874,9 +931,9 @@ theorem dynamic_programming (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q
 theorem greedy_lower {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
     (hE : E ≤ m) (hL : L ≫ m ≤ T°) (hM : M ≤ H) (hH : T° ≫ R.map H ≫ h ≤ H) :
     L ≫ E ≫ R.map M ≫ h ≤ H :=
-  calc L ≫ E ≫ R.map M ≫ h ≤ L ≫ m ≫ R.map M ≫ h := comp_mono le_rfl (comp_mono hE le_rfl)
-    _ ≤ T° ≫ R.map M ≫ h := (Relation.comp_assoc ..).symm.le.trans (comp_mono hL le_rfl)
-    _ ≤ T° ≫ R.map H ≫ h := comp_mono le_rfl (comp_mono (R.map_mono hM) le_rfl)
+  calc L ≫ E ≫ R.map M ≫ h ≤ L ≫ m ≫ R.map M ≫ h := by rel_step [] hE
+    _ ≤ T° ≫ R.map M ≫ h := by rel_step [] hL
+    _ ≤ T° ≫ R.map H ≫ h := by rel_step [] (R.map_mono hM)
     _ ≤ H := hH
 
 /-- **greedy-upper**, **Theorem 10.1 (ii)** (companion 10-greedy p.137, B&dM p.245): `H°` then the greedy body at `M` is
@@ -887,16 +944,15 @@ theorem greedy_upper {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E
     (hM : H° ≫ M ≤ Q°) (hc : Q' ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) (hp : R.map Q ≫ h ≤ h ≫ Q)
     (hs : h° ≫ h ≤ @Eq B) (hQ : Q ≫ Q ≤ Q) :
     H° ≫ L ≫ E ≫ R.map M ≫ h ≤ Q° :=
-  calc H° ≫ L ≫ E ≫ R.map M ≫ h ≤ h° ≫ R.map H° ≫ T ≫ L ≫ E ≫ R.map M ≫ h := R.recip_of_fixed hfix _
-    _ ≤ h° ≫ R.map H° ≫ m° ≫ E ≫ R.map M ≫ h :=
-        comp_mono le_rfl (comp_mono le_rfl ((Relation.comp_assoc ..).symm.le.trans (comp_mono hL le_rfl)))
-    _ ≤ h° ≫ R.map H° ≫ Q'° ≫ R.map M ≫ h :=
-        comp_mono le_rfl (comp_mono le_rfl ((Relation.comp_assoc ..).symm.le.trans (comp_mono hE le_rfl)))
-    _ ≤ Q° ≫ h° ≫ R.map H° ≫ R.map M ≫ h := R.recip_thin_condition hc _
-    _ ≤ Q° ≫ h° ≫ R.map Q° ≫ h := comp_mono le_rfl (comp_mono le_rfl
-        ((Relation.comp_assoc ..).symm.le.trans (comp_mono ((R.map_comp ..).le.trans (R.map_mono hM)) le_rfl)))
-    _ ≤ Q° ≫ Q° := comp_mono le_rfl (R.recip_conj_le_of_pres hp hs)
-    _ ≤ Q° := (Relation.flip_comp ..).symm.le.trans (recip_mono hQ)
+  calc H° ≫ L ≫ E ≫ R.map M ≫ h ≤ h° ≫ R.map H° ≫ T ≫ L ≫ E ≫ R.map M ≫ h :=
+        R.recip_of_fixed hfix (L ≫ E ≫ R.map M ≫ h)
+    _ ≤ h° ≫ R.map H° ≫ m° ≫ E ≫ R.map M ≫ h := by rel_step [] hL
+    _ ≤ h° ≫ R.map H° ≫ Q'° ≫ R.map M ≫ h := by rel_step [] hE
+    _ ≤ Q° ≫ h° ≫ R.map H° ≫ R.map M ≫ h := R.recip_thin_condition hc (R.map M ≫ h)
+    _ = Q° ≫ h° ≫ R.map (H° ≫ M) ≫ h := by rel_step [] (R.map_comp H° M)
+    _ ≤ Q° ≫ h° ≫ R.map Q° ≫ h := by rel_step [] (R.map_mono hM)
+    _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
+    _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
 /-- **greedy-laws**, **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245), the greedy theorem: Theorem 9.2's
     hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`. Knaster–Tarski at
@@ -1193,4 +1249,13 @@ theorem Membership.map_comp_lam {O : Type _} {El : O → Type} {F : Relator El} 
     _ = _ := PowerAllegory.lam_comp_map hE hS _
 
 end Rel.Core
+
+
+
+
+
+
+
+
+
 
