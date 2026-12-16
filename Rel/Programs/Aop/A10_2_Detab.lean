@@ -1,4 +1,14 @@
-/-! # Companion rows of freyd §10.2 (`AOP/A10_2_Detab.lean`): no row ported
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
+
+rel_module
+
+/-! # Companion rows of freyd §10.2 (`AOP/A10_2_Detab.lean`)
+
+Ported: `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
+hypotheses.
 
 The rows `run_detab` (10-greedy.typ:277) and `run_entab` (289) are the `test`s of `Rel/Programs/Detab.lean`; `run_input`
 (273) only restated the input.
@@ -6,7 +16,10 @@ The rows `run_detab` (10-greedy.typ:277) and `run_entab` (289) are the `test`s o
 Not ported:
 - Q_eq (Freyd.Alg.RelSet.Detab.Q_eq, 10-greedy.typ:108): `Q` is a relation by cases on `F(String)`; written `𝟙+(V×U)` it is its own definition, a syntactic identity
 - detab_cata (10-greedy.typ:87): identifies the fold `⦇nil,expand⦈` with `graph detabFn`, a host function with no relation in Rel; needs the snoc-list relator F
-- detab_V_R, expand_V (10-greedy.typ:49,48): need `fill`, `V` and the `fill V° = fill`, `snoc V° ⊑ snoc ∪ π₁V°` laws over `col mod n`, proved by induction on the input; no proof attempted at unbounded N (Programs.detab has N = 0…24)
+- expand_V at the program (10-greedy.typ:48): its hypotheses `fill V° = fill`, `snoc V° ⊑ snoc ∪ π₁V°` are `col mod n` facts
+  over unbounded columns; Programs.detab has `Col` = 0…24, where `fill` is partial at the bound
+- detab_V_R (10-greedy.typ:49): the step "`init` is inductive, so `X ⊑ detab ∪ init X` gives `X ⊑ prefix detab`" needs
+  `Inductive init` on snoc-lists, which Rel does not prove
 - detab_prefix_false (10-greedy.typ:167): a negation `¬(detab prefix ⊑ R° detab)`; a theorem states an equation or inclusion, and the witness needs tab width 8, beyond the program's N
 - detab_tupled, outl_loop (10-greedy.typ:187,203): need `loop'` and the host `loop` on lists; `loop` is a prelude definition over `foldI` that every proof must unfold, and the tupling law of two folds has no lemma in rel
 - entab_branch, entab_laws_prefixed, entab_mono, entab_thin_condition (10-greedy.typ:178,153,164,162): instances of Theorem 10.1 / Proposition 10.1 at the snoc-list relator F; need a generic relator F (design pending)
@@ -16,3 +29,27 @@ Not ported:
 - detab_len_of_short, entab_unfill, expand_recip_snoc, fill_exists_iff, tbc_nil, tbc_snoc, detab_V, entab_laws, entab_V (host Nat/List statements or element quantifiers; rewrite needs `fill`, `unfill`, `tbc` as relations)
 - run_cands, run_estC (10-greedy.typ:281,285): `cands`/`estC` are host List functions; `V×U` and `Λ(expand°)` are not defined in Programs.detab
 -/
+
+open Rel Rel.Prog Rel.Prelude
+
+namespace Rel.Programs.Aop
+
+variable {S C : Obj}
+
+/-- companion §10.2 entab-expand-V (p.139), B&dM pp.249–250: `expand V° ⊑ expand ⊔ π₁ V°`. One step per hint: the
+    definition of `expand` as its two guarded arms, `≫` distributes over `⊔`, `fill V° = fill` and
+    `snoc V° ⊑ snoc ⊔ π₁ V°` (Exercise 10.4), the guard `nottab ⊑ 𝟙` dropped. -/
+theorem expandV (expand snoc : S × C ⟶ S) (fill V : S ⟶ S) (istab nottab : S × C ⟶ S × C)
+    (hexp : expand = istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) (hfill : fill ≫ V° = fill)
+    (hsnoc : snoc ≫ V° ≤ snoc ⊔ π₁ ≫ V°) (hnt : nottab ≤ 𝟙) :
+    expand ≫ V° ≤ expand ⊔ π₁ ≫ V° :=
+  calc expand ≫ V° = (istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) ≫ V° := by rel_step [] hexp
+    _ = istab ≫ π₁ ≫ fill ≫ V° ⊔ nottab ≫ snoc ≫ V° := by rel_step [] (Core.Rel.union_comp (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) V°)
+    _ = istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc ≫ V° := by rel_step [] hfill
+    _ ≤ istab ≫ π₁ ≫ fill ⊔ nottab ≫ (snoc ⊔ π₁ ≫ V°) := by rel_step [] hsnoc
+    _ = istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ nottab ≫ π₁ ≫ V°) := by rel_step [] (Core.Rel.comp_union nottab snoc (π₁ ≫ V°))
+    _ ≤ istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ π₁ ≫ V°) := by rel_step [] hnt
+    _ = (istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) ⊔ π₁ ≫ V° := by rel_step [] (sup_assoc (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) (π₁ ≫ V°))
+    _ = expand ⊔ π₁ ≫ V° := by rel_step [] hexp
+
+end Rel.Programs.Aop
