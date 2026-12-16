@@ -668,7 +668,7 @@ theorem alpha_member_test (N : Membership R) {W : RelObj} (Z : W ⟶ RelObj.of A
       = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ (graph I.alpha ≫ (graph I.alpha)°) ≫ N.mem A := by rel_step [hyloStep] rfl
     _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ 𝟙 (R.F A) ≫ N.mem A := by rel_step [] I.alpha_comp_recip_le
     _ = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ N.mem A := by rel_step [] rfl
-    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by rel_step [] (N.lax ((⊤ : W ⟶ RelObj.of A) \ Z))
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_rfl (comp_mono le_rfl (N.lax _))
     _ = ((⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by rel_step [] rfl
     _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_top le_rfl
     _ ≤ Z := GaloisConnection.l_u_le (galois_ldiv _) Z
