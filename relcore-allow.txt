@@ -17,7 +17,7 @@ Rel.Core.InitialAlgebra.dynamic_programming|Lean.Parser.Term.fun is a bare Lean 
 Rel.Core.InitialAlgebra.fold_simple|not proved by one calc
 Rel.Core.InitialAlgebra.greedy|not proved by one calc
 Rel.Core.InitialAlgebra.lam_fold|its statement uses [Set]; not proved by one calc
-Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; not proved by one calc
+Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; cites [List.Forall₂], which is no Rel declaration; cites [Set], which is no Rel declaration
 Rel.Core.InitialAlgebra.thinning_est|its statement uses [Set]; a tactic other than rel_step
 Rel.Core.InitialAlgebra.thinning|its statement uses [Set]; not proved by one calc
 Rel.Core.Membership.map_comp_lam|cites [congrArg], which is no Rel declaration
@@ -135,7 +135,7 @@ Rel.Core.dup_cat_le_merge|its statement uses [HAppend.hAppend, Prod.snd]; a tact
 Rel.Core.hyloUP|its statement uses [Acc, Exists]; not proved by one calc
 Rel.Core.inductive_of_acc|its statement uses [Acc]; not proved by one calc
 Rel.Core.laxNat_whisker|its statement uses [CategoryTheory.Oplax.OplaxTrans, CategoryTheory.Pseudofunctor.toOplax, CategoryTheory.StrictlyUnitaryPseudofunctor.toPseudofunctor, CategoryTheory.StrictPseudofunctor.toStrictlyUnitaryPseudofunctor, Prefunctor.obj, CategoryTheory.PrelaxFunctorStruct.toPrefunctor, CategoryTheory.PrelaxFunctor.toPrelaxFunctorStruct, CategoryTheory.OplaxFunctor.toPrelaxFunctor, CategoryTheory.Bicategory.InducedBicategory.Hom.hom, CategoryTheory.Oplax.OplaxTrans.app]; not proved by one calc
-Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
-Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
+Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; cites [Set], which is no Rel declaration
+Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; cites [List.Forall₂], which is no Rel declaration; cites [Set], which is no Rel declaration
 Rel.Core.tau_le_dup_cat_thinL|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
 Rel.Core.thm63|not proved by one calc
