@@ -1,13 +1,14 @@
 /-
   Relators (B&dM 5.1) on the concrete core (`doc/rel-architecture.zh.typ` §8.4 step 2, P5 = L): a type constructor `F`
   with an action `map` on relations that keeps identity, composition, order and converse. the constant `F(X) = C`, the
-  identity and the composite of two relators are instances, and `×`, `+` of the two-argument `BiRelator`; the instances for `PF`, list and the rest
-  live in `Rel/Lang/Laws/Relator.lean`, where `Classical` is allowed. Axioms stay within `{propext, Quot.sound}`.
+  identity and the composite of two relators are instances, and `×`, `+` of the two-argument `BiRelator`; the list relator is `listRelator`; the instances for `PF`
+  and the rest live in `Rel/Lang/Laws/Relator.lean`, where `Classical` is allowed. Axioms stay within `{propext, Quot.sound}`.
 -/
 module
 
 public import Rel.Core.Rel
 public import Mathlib.Data.Sum.Basic
+public import Mathlib.Data.List.Forall2
 public import Rel.Core.StepAttr
 
 -- exposed: the bodies are the interface, unfolded by every importer
@@ -211,5 +212,40 @@ def comp (B : BiRelator El) (F G : Relator El) : Relator El where
   map_recip R := by rw [F.map_recip, G.map_recip, B.map_recip]
 
 end BiRelator
+
+/-- The list relator (B&dM 5.1): `F(R)` is `List.Forall₂ R`, equal length and related elementwise; the laws are proved
+    on `List.Forall₂` directly, because a relator ranges over every `Type` (`Rel.Lang.mapDen_eq_listRelator` ties it
+    to the term's `mapDen`). Not reducible: simp would unfold `listRelator.map` to `List.Forall₂`, and a generated
+    `d.rel` (`Embed.genRel`) would then no longer read as the relator's map. -/
+def listRelator : Relator where
+  F := List
+  map R := List.Forall₂ R
+  map_id α := Rel.ext fun xs ys => by
+    refine ⟨fun h => ?_, fun h => ?_⟩
+    · induction h with
+      | nil => rfl
+      | cons h _ ih => exact h ▸ ih ▸ rfl
+    · subst h; induction xs with
+      | nil => exact .nil
+      | cons x xs ih => exact .cons rfl ih
+  map_comp R S := Rel.ext fun xs zs => by
+    refine ⟨fun ⟨ys, h1, h2⟩ => ?_, fun h => ?_⟩
+    · have comp {xs : List _} {ys : List _} (h1 : List.Forall₂ R xs ys) :
+          ∀ {zs : List _}, List.Forall₂ S ys zs → List.Forall₂ (fun a c => ∃ b, R a b ∧ S b c) xs zs := by
+        induction h1 with
+        | nil => intro zs h2; cases h2; exact .nil
+        | cons hr _ ih => intro zs h2; cases h2 with | cons hs ht => exact .cons ⟨_, hr, hs⟩ (ih ht)
+      exact comp h1 h2
+    · induction h with
+      | nil => exact ⟨[], .nil, .nil⟩
+      | cons hr _ ih =>
+        obtain ⟨b, hr, hs⟩ := hr
+        obtain ⟨ys, h1, h2⟩ := ih
+        exact ⟨b :: ys, .cons hr h1, .cons hs h2⟩
+  map_mono h := fun _ _ hx => by
+    induction hx with
+    | nil => exact .nil
+    | cons hr _ ih => exact .cons (h _ _ hr) ih
+  map_recip R := Rel.ext fun ys xs => ⟨fun h => List.Forall₂.flip h, fun h => List.Forall₂.flip h⟩
 
 end Rel.Core

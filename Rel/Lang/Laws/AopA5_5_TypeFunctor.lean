@@ -18,17 +18,17 @@ theorem Tm.fmap_den (ρ : Val) {A B : Obj} (R : Tm A B) :
 
 theorem Tm.fmap_id_den {A : Obj} (ρ : Val) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr A)) (Tm.id (A := A))).den ρ = (Tm.id (A := .arr A)).den ρ := by
-  rw [Tm.fmap_den, mapDen_eq_listRelator]; exact listRelator.map_id _
+  rw [Tm.fmap_den, mapDen_eq_listRelator]; exact Core.listRelator.map_id _
 
 theorem Tm.fmap_mono_den {A B : Obj} {R S : Tm A B} (ρ : Val) (h : R.den ρ ≤ S.den ρ) :
     (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ ≤ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) S).den ρ := by
-  simp only [Tm.fmap_den, mapDen_eq_listRelator]; exact listRelator.map_mono h
+  simp only [Tm.fmap_den, mapDen_eq_listRelator]; exact Core.listRelator.map_mono h
 
 theorem Tm.fmap_recip_den {A B : Obj} {R : Tm A B} (ρ : Val) :
     (Tm.conv (Tm.comp Tm.id (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R))).den ρ =
       (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ := by
   show ((𝟙 _ ≫ (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B)) R).den ρ))° = (Tm.arg (Tm.prim mapRow : Tm (.arr B) (.arr A)) (Tm.conv R)).den ρ
-  rw [Tm.fmap_den, Tm.fmap_den, Relation.eq_comp]; simp only [mapDen_eq_listRelator]; exact (listRelator.map_recip _).symm
+  rw [Tm.fmap_den, Tm.fmap_den, Relation.eq_comp]; simp only [mapDen_eq_listRelator]; exact (Core.listRelator.map_recip _).symm
 
 
 theorem Tm.fmap_fold_den {A B V : Obj} {f : Tm A B} {e : Tm .one V} {S : Tm (.prod V B) V} (ρ : Val) :

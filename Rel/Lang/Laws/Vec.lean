@@ -41,7 +41,7 @@ theorem zipN_iff (a : (A.N n).El) (c : (B.N n).El) (z : ((A × B).N n).El) : (zi
 
 @[rel law] theorem setifyNLax (S : A ⟶ B) : N S ≫ setifyN ≤ (setifyN : A.N n ⟶ A.P) ≫ P S := by
   have h : L S ≫ setify ≤ setify ≫ P S := lamLax lamListMemDom (memLax S) (by
-    have := memLax S°; rw [L, Rel.Lang.listRelator.map_recip] at this; exact this)
+    have := memLax S°; rw [L, Core.listRelator.map_recip] at this; exact this)
   unfold setifyN
   rintro v s ⟨w, hw, l, rfl, hs⟩
   obtain ⟨t, ht, hp⟩ := h v.1 s ⟨w.1, (vecMap_iff _ _ _).1 hw, hs⟩

@@ -59,7 +59,7 @@ variable {A B C D : Obj}
 /-- `Λ(R) : A ⟶ P(B)`, AOP's power transpose (`doc/rel-architecture.zh.typ` §1): `a` to the set of its `R`-images,
     stored as their ascending array (`lamDen`), read as the set by `elems°`; `≫ elems` gives that array. -/
 @[rel law] def Λ (R : A ⟶ B) : A ⟶ B.P := lamDen R ≫ elemsDen°
-@[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := listRelator.map S
+@[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := Core.listRelator.map S
 @[rel law] def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
 @[rel law] def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
 @[rel law] def prod (R : A ⟶ C) (S : B ⟶ D) : A × B ⟶ C × D := Core.Rel.rprodMap R S

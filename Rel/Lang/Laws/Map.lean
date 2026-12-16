@@ -97,7 +97,7 @@ theorem alpha_mapDen {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     graph (listSnoc A).alpha ≫ mapDen T = (foldF A).relator.map (mapDen T) ≫
       Sum.LiftRel (𝟙 Unit) (rprodMap (𝟙 (List B.El)) T) ≫ graph (listSnoc B).alpha :=
   calc (graph (listSnoc A).alpha ≫ mapDen T : _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El))
-      = (Sum.LiftRel (𝟙 Unit) (rprodMap (listRelator.map T) T) ≫ graph (listSnoc B).alpha :
+      = (Sum.LiftRel (𝟙 Unit) (rprodMap (Core.listRelator.map T) T) ≫ graph (listSnoc B).alpha :
           _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El)) := by
         rw [mapDen_eq_listRelator]; exact (alphaNat.naturality T).symm
     _ = (Sum.LiftRel (𝟙 Unit) (rprodMap (mapDen T) T) ≫ graph (listSnoc B).alpha : _root_.Rel (Unit ⊕ (List A.El × A.El)) (List B.El)) := by
