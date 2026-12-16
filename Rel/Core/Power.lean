@@ -41,11 +41,11 @@ def Membership.powerOf {O : Type u} {El : O → Type} {P : O → O} {m : ∀ X, 
   all {B Q} hQ :=
     have h1 : (𝟙 _ ⊓ m B ≫ Q / m B) ≫ m B ≤ m B ≫ Q :=
       (DivisionAllegory.galois_rdiv (m B) _ _).2 inf_le_right
-    DivisionAllegory.le_powerRel_iff.2 ⟨h1,
+    DivisionAllegory.le_powerRel h1 <|
       calc (m B)° ≫ (𝟙 _ ⊓ m B ≫ Q / m B)
           = ((𝟙 _ ⊓ m B ≫ Q / m B) ≫ m B)° := by rw [recip_comp, corefl_recip inf_le_left]
         _ ≤ (m B ≫ Q)° := recip_mono h1
-        _ = Q ≫ (m B)° := by rw [recip_comp, corefl_recip (C := RelObj) (X := .of (El B)) hQ]⟩
+        _ = Q ≫ (m B)° := by rw [recip_comp, corefl_recip (C := RelObj) (X := .of (El B)) hQ]
 
 /-- The power relator `P` on types (B&dM §5.4): `F(α) = Set α` at `PowerAllegory`'s `∋`, whose `powerRel_id` and
     `powerRel_comp` (through `Tabular`) are the two laws a membership adds. -/
