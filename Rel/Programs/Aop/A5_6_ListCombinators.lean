@@ -73,7 +73,7 @@ theorem cupDef : (cup : B.P × B.P ⟶ B.P) = Λ (π₁ ≫ elems ≫ «∋» �
       (simpleComp (prodSimple elemsSimple elemsSimple) catSimple))
   _ = Λ ((elems × elems) ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋»)) := by rel_step [cat] (catMem (C := B))
   _ = Λ ((elems × elems) ≫ π₁ ≫ «∋» ⊔ (elems × elems) ≫ π₂ ≫ «∋») := by
-    rel_step [] (Core.Rel.comp_union (elems (A := B) × elems (A := B)) (π₁ ≫ «∋») (π₂ ≫ «∋»))
+    rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (elems (A := B) × elems (A := B)) (π₁ ≫ «∋») (π₂ ≫ «∋»))
   _ = Λ (π₁ ≫ elems ≫ «∋» ⊔ (elems × elems) ≫ π₂ ≫ «∋») := by rel_step [] (prodCompFstEntire (elems (A := B)) (elemsEntire (A := B)))
   _ = Λ (π₁ ≫ elems ≫ «∋» ⊔ π₂ ≫ elems ≫ «∋») := by rel_step [] (prodCompSndEntire (elems (A := B)) (elemsEntire (A := B)))
 
@@ -84,3 +84,4 @@ theorem lamProdNiProj (R : C ⟶ D) : Λ ((𝟙 × R : B × C ⟶ B × D) ≫ π
   _ = π₂ ≫ Λ R := by rel_step [] (lamFusion R (outrEntire (A := B)) outrSimple)
 
 end Rel.Programs.Aop
+

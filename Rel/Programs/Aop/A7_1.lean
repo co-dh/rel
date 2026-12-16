@@ -29,7 +29,7 @@ variable {A B C : Obj}
 theorem lamCompLb (S : B ⟶ A) (R : A ⟶ C) (h : dom (Λ S) = 𝟙) : Λ S ≫ ((elems ≫ ∋)° \ R) = S° \ R :=
   calc Λ S ≫ ((elems ≫ ∋)° \ R) = (Λ S)° \ ((elems ≫ ∋)° \ R) := by
         rel_step [] (ldivMap (X := (elems ≫ ∋)° \ R) h (lamSimple S))
-    _ = ((elems ≫ ∋)° ≫ (Λ S)°) \ R := by rel_step [] (Core.Rel.ldiv_comp (elems ≫ ∋)° (Λ S)° R)
+    _ = ((elems ≫ ∋)° ≫ (Λ S)°) \ R := by rel_step [] (Core.DivisionAllegory.ldiv_comp (C := Core.RelObj) (elems ≫ ∋)° (Λ S)° R)
     _ = S° \ R := by rel_step [] (lamEps S h)
 
 /-- companion §7.1.2 (7.1) (p.49): `∋𝟙 (∈ \ R) = R`, §7.1.3 at `S = 𝟙`. -/
@@ -111,6 +111,7 @@ theorem singletonMapCompEst (Q : A ⟶ A) : τ ≫ est Q = 𝟙 ⊓ (Q ⊔ 𝟙)
 theorem bigUnionCompLb (R : A ⟶ C) (h : dom (Λ (∋ ≫ ∋ : A.L.L ⟶ A)) = 𝟙) :
     Λ (∋ ≫ ∋) ≫ ((elems ≫ ∋)° \ R) = ∋° \ (∋° \ R) :=
   calc Λ (∋ ≫ ∋) ≫ ((elems ≫ ∋)° \ R) = (∋ ≫ ∋)° \ R := by rel_step [] (lamCompLb (∋ ≫ ∋) R h)
-    _ = ∋° \ (∋° \ R) := by rel_step [] (Core.Rel.ldiv_comp ∋° ∋° R)
+    _ = ∋° \ (∋° \ R) := by rel_step [] (Core.DivisionAllegory.ldiv_comp (C := Core.RelObj) («∋» (A := A))° («∋» (A := A.L))° R)
 
 end Rel.Programs.Aop
+

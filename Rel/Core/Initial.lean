@@ -247,8 +247,10 @@ theorem Membership.map_est_comp_est_le {O : Type _} {El : O → Type} {F : Relat
     F.map (M.mem B ⊓ ((S ⊔ 𝟙 (El B)) / M.mem B)°) ≫ (M.mem B ⊓ ((S ⊔ 𝟙 (El B)) / M.mem B)°) ≤
       c ≫ (M.mem B ⊓ ((S ⊔ 𝟙 (El B)) / M.mem B)°) :=
   have hT : (S ⊔ 𝟙 (El B)) ≫ (S ⊔ 𝟙 (El B)) ≤ S ⊔ 𝟙 (El B) := by
-    rw [union_comp, comp_union, comp_union, Relation.comp_eq, Relation.eq_comp, Relation.comp_eq]
-    exact sup_le (sup_le (h.trans le_sup_left) le_sup_left) le_rfl
+    calc (S ⊔ 𝟙 (El B)) ≫ (S ⊔ 𝟙 (El B)) = S ≫ (S ⊔ 𝟙 (El B)) ⊔ (S ⊔ 𝟙 (El B)) := by
+          rel_step [] (DistributiveAllegory.sup_comp (C := RelObj) S (𝟙 (El B)) (S ⊔ 𝟙 (El B)))
+      _ = (S ≫ S ⊔ S) ⊔ (S ⊔ 𝟙 (El B)) := by rel_step [] (DistributiveAllegory.comp_sup (C := RelObj) S S (𝟙 (El B)))
+      _ ≤ S ⊔ 𝟙 (El B) := sup_le (sup_le (h.trans le_sup_left) le_sup_left) le_rfl
   have hm : (M.mem B ⊓ ((S ⊔ 𝟙 (El B)) / M.mem B)°)° ≫ M.mem B ≤ S ⊔ 𝟙 (El B) :=
     calc (M.mem B ⊓ ((S ⊔ 𝟙 (El B)) / M.mem B)°)° ≫ M.mem B ≤ ((S ⊔ 𝟙 (El B)) / M.mem B) ≫ M.mem B :=
           comp_mono (recip_mono inf_le_right) le_rfl

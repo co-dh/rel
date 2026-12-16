@@ -51,10 +51,10 @@ theorem expandV (expand snoc : S × C ⟶ S) (fill V : S ⟶ S) (istab nottab : 
     (hsnoc : snoc ≫ V° ≤ snoc ⊔ π₁ ≫ V°) (hnt : nottab ≤ 𝟙) :
     expand ≫ V° ≤ expand ⊔ π₁ ≫ V° :=
   calc expand ≫ V° = (istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) ≫ V° := by rel_step [] hexp
-    _ = istab ≫ π₁ ≫ fill ≫ V° ⊔ nottab ≫ snoc ≫ V° := by rel_step [] (Core.Rel.union_comp (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) V°)
+    _ = istab ≫ π₁ ≫ fill ≫ V° ⊔ nottab ≫ snoc ≫ V° := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) V°)
     _ = istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc ≫ V° := by rel_step [] hfill
     _ ≤ istab ≫ π₁ ≫ fill ⊔ nottab ≫ (snoc ⊔ π₁ ≫ V°) := by rel_step [] hsnoc
-    _ = istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ nottab ≫ π₁ ≫ V°) := by rel_step [] (Core.Rel.comp_union nottab snoc (π₁ ≫ V°))
+    _ = istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ nottab ≫ π₁ ≫ V°) := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) nottab snoc (π₁ ≫ V°))
     _ ≤ istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ π₁ ≫ V°) := by rel_step [] hnt
     _ = (istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) ⊔ π₁ ≫ V° := by rel_step [] (sup_assoc (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) (π₁ ≫ V°))
     _ = expand ⊔ π₁ ≫ V° := by rel_step [] hexp
@@ -94,10 +94,11 @@ theorem tbcSnoc : tbc = e° ≫ z ⊔ Row.snoc° ≫ (⟨tbc, col⟩ × 𝟙) �
   calc tbc = (e° ≫ ⟨z, z⟩ ⊔ Row.snoc° ≫ (⦇⟨z, z⟩, tc⦈ × 𝟙) ≫ tc) ≫ π₁ := by
         rel_step [tbc, e, nil] (foldLCancel (pair z z) tc)
     _ = e° ≫ ⟨z, z⟩ ≫ π₁ ⊔ Row.snoc° ≫ (⦇⟨z, z⟩, tc⦈ × 𝟙) ≫ tc ≫ π₁ := by
-        rel_step [] (Core.Rel.union_comp (e° ≫ pair z z) (Row.snoc° ≫ (⦇pair z z, tc⦈ × 𝟙) ≫ tc) π₁)
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (e° ≫ pair z z) (Row.snoc° ≫ (⦇pair z z, tc⦈ × 𝟙) ≫ tc) π₁)
     _ = e° ≫ z ⊔ Row.snoc° ≫ (⦇⟨z, z⟩, tc⦈ × 𝟙) ≫ tc ≫ π₁ := by rel_step [] (Core.Rel.rpair_fst (R := z (A := Obj.one)) (zEntire (A := Obj.one)))
     _ = e° ≫ z ⊔ Row.snoc° ≫ (⟨tbc, col⟩ × 𝟙) ≫ tc ≫ π₁ := by rel_step [] tbcCol
 
 end EntabTbc
 
 end Rel.Programs.Aop
+

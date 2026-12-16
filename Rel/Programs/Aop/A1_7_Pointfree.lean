@@ -21,14 +21,16 @@ variable {A B C E G : Obj}
 theorem conditionalComp (K : A ⟶ B) (J : A ⟶ C) (R S : A ⟶ E) (T : E ⟶ G) :
     (dom K ≫ R ⊔ dom J ≫ S) ≫ T = dom K ≫ (R ≫ T) ⊔ dom J ≫ (S ≫ T) :=
   calc (dom K ≫ R ⊔ dom J ≫ S) ≫ T = dom K ≫ (R ≫ T) ⊔ dom J ≫ (S ≫ T) := by
-        rel_step [] (Core.Rel.union_comp (dom K ≫ R) (dom J ≫ S) T)
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (dom K ≫ R) (dom J ≫ S) T)
 
 /-- Companion §1.7, laws (1.10) and (1.1) of (1.7a) step 6, p.8 (Freyd.Alg.pair_conditional): `⟨𝟙, p⟩ cond(π₂K, π₂D, π₁R, π₁S) = cond(pK, pD, R, S)`. -/
 theorem pairConditional (p : A ⟶ C) (K : C ⟶ B) (D : C ⟶ G) (R S : A ⟶ E) :
     ⟨𝟙, p⟩ ≫ (dom (π₂ ≫ K) ≫ π₁ ≫ R ⊔ dom (π₂ ≫ D) ≫ π₁ ≫ S) = dom (p ≫ K) ≫ R ⊔ dom (p ≫ D) ≫ S :=
   calc ⟨𝟙, p⟩ ≫ (dom (π₂ ≫ K) ≫ π₁ ≫ R ⊔ dom (π₂ ≫ D) ≫ π₁ ≫ S)
-        = ⟨𝟙, p⟩ ≫ dom (π₂ ≫ K) ≫ π₁ ≫ R ⊔ ⟨𝟙, p⟩ ≫ dom (π₂ ≫ D) ≫ π₁ ≫ S := Core.Rel.comp_union _ _ _
+        = ⟨𝟙, p⟩ ≫ dom (π₂ ≫ K) ≫ π₁ ≫ R ⊔ ⟨𝟙, p⟩ ≫ dom (π₂ ≫ D) ≫ π₁ ≫ S := by
+          rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (pair 𝟙 p) (dom (π₂ ≫ K) ≫ π₁ ≫ R) (dom (π₂ ≫ D) ≫ π₁ ≫ S))
     _ = dom (p ≫ K) ≫ R ⊔ ⟨𝟙, p⟩ ≫ dom (π₂ ≫ D) ≫ π₁ ≫ S := by rel_step [] (pairDomOutl p K R)
     _ = dom (p ≫ K) ≫ R ⊔ dom (p ≫ D) ≫ S := by rel_step [] (pairDomOutl p D S)
 
 end Rel.Programs.Aop
+

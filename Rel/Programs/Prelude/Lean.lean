@@ -123,7 +123,7 @@ def snag : A.Bag × A ⟶ A.Bag := (bagify° × 𝟙) ≫ snoc ≫ bagify
     `Expand.useDef` runs the word so -/
 theorem estSet (Q : B ⟶ B) : est Q = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ π₂)) :=
   calc est Q = (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [est] rfl
-    _ = (elems ≫ ∋) ⊓ (((Q ⊔ 𝟙) / ∋) / elems)° := by rel_step [] (Core.Rel.rdiv_comp (Q ⊔ 𝟙) elems ∋)
+    _ = (elems ≫ ∋) ⊓ (((Q ⊔ 𝟙) / ∋) / elems)° := by rel_step [] (Core.DivisionAllegory.rdiv_comp (C := Core.RelObj) (Q ⊔ 𝟙) elems ∋)
     _ = elems ≫ ∋ ⊓ elems ≫ ((Q ⊔ 𝟙) / ∋)° :=
       by rel_step [] (divMap (X := (Q ⊔ 𝟙) / ∋) (elemsEntire (A := B)) elemsSimple)
     _ = elems ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by rel_step [] (simpleCompInf elemsSimple ∋ ((Q ⊔ 𝟙) / ∋)°)
@@ -137,7 +137,7 @@ theorem estSet (Q : B ⟶ B) : est Q = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ �
     _ = ∋ ⊓ Λ ∋ ≫ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [] (lamEps (B := B) ∋ lamListMemDom)
     _ = ∋ ⊓ (((Q ⊔ 𝟙) / (elems ≫ ∋)) / Λ ∋)° :=
       by rel_step [] (divMap (X := (Q ⊔ 𝟙) / (elems ≫ ∋)) lamListMemDom (lamSimple ∋))
-    _ = ∋ ⊓ ((Q ⊔ 𝟙) / (Λ ∋ ≫ elems ≫ ∋))° := by rel_step [] (Core.Rel.rdiv_comp (Q ⊔ 𝟙) (Λ ∋) (elems ≫ ∋))
+    _ = ∋ ⊓ ((Q ⊔ 𝟙) / (Λ ∋ ≫ elems ≫ ∋))° := by rel_step [] (Core.DivisionAllegory.rdiv_comp (C := Core.RelObj) (Q ⊔ 𝟙) (Λ ∋) (elems ≫ ∋))
     _ = ∋ ⊓ ((Q ⊔ 𝟙) / ∋)° := by rel_step [] (lamEps (B := B) ∋ lamListMemDom)
     _ = Row.est (dom (π₁ ≫ Q ⊓ π₂)) := by rel_step [] (Row.est_cor Q)
 
@@ -308,3 +308,4 @@ run_cmd do
     if env.contains a then
       throwError "prelude word `{n}`: `{a}` is declared, so `{w}` cannot resolve to the prelude's word; rename `{a}`"
     modifyEnv (addAlias · a n)
+

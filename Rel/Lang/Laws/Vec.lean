@@ -268,7 +268,7 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
     _ ≤ (elems ≫ ∋ ≫ elems ≫ ∋) ⊓ (∋° ≫ elems°) \ ((∋° ≫ elems°) \ (S ⊔ 𝟙)°) := by
         rel_step [] (ldivTrans (by rel_step [] (supIdTrans h) : (S ⊔ 𝟙)° ≫ (S ⊔ 𝟙)° ≤ (S ⊔ 𝟙)°) (∋° ≫ elems° : B ⟶ B.P))
     _ = (elems ≫ ∋ ≫ elems ≫ ∋) ⊓ (elems ≫ ∋ ≫ elems ≫ ∋)° \ (S ⊔ 𝟙)° := by
-        rel_step [] (Core.Rel.ldiv_comp (∋° ≫ elems° : B ⟶ B.P) (∋° ≫ elems° : B.P ⟶ B.P.P) (S ⊔ 𝟙)°)
+        rel_step [] (Core.DivisionAllegory.ldiv_comp (C := Core.RelObj) (∋° ≫ elems° : B ⟶ B.P) (∋° ≫ elems° : B.P ⟶ B.P.P) (S ⊔ 𝟙)°)
     _ = Λ (elems ≫ ∋ ≫ elems ≫ ∋) ≫ est S := by
         rel_step [] (Rel.Programs.Aop.lamCompEst (elems ≫ ∋ ≫ elems ≫ ∋) S
           (lamCompDom (lamSimpleEntire elemsSimple) (lamCompDom lamListMemDom
@@ -296,9 +296,9 @@ theorem estMem (R : B ⟶ B) (s : B.P.El) (b : B.El) :
                 rel_step [] (((sectRelator A).map_recip R : ([inl, (𝟙 × R°) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺) = ([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)°))
             _ = Row.α° ≫ (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ⊔ 𝟙) ≫ Row.α := by rel_step [] ((sectRelator A).map_id A.L⁺)
             _ = Row.α° ≫ ((([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ≫ Row.α) ⊔ Row.α) := by
-                rel_step [] (Core.Rel.union_comp (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)°) 𝟙 Row.α)
+                rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)°) 𝟙 Row.α)
             _ = (Row.α° ≫ ([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ≫ Row.α) ⊔ Row.α° ≫ Row.α := by
-                rel_step [] (Core.Rel.comp_union Row.α° (([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ≫ Row.α) Row.α)
+                rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) Row.α° ((([inl, (𝟙 × R) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A A.L⁺)° ≫ Row.α : Obj.F A A.L⁺ ⟶ A.L⁺)) Row.α)
             _ ≤ (R° ≫ Row.α° ≫ Row.α) ⊔ Row.α° ≫ Row.α := by rel_step [] (Core.Rel.recip_mono h)
             _ = R° ⊔ 𝟙 := by rel_step [] (alConvAl (A := A))
             _ = (R ⊔ 𝟙)° := by rel_step [] rfl))

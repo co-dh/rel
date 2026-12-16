@@ -30,9 +30,9 @@ variable {A B : Obj}
 for any `R`. -/
 theorem chooseRMonotonic (R : B ⟶ B) : (R × R)° ≫ (π₁ ⊔ π₂) ≤ (π₁ ⊔ π₂) ≫ R° :=
   calc (R × R)° ≫ (π₁ ⊔ π₂) = (R° × R°) ≫ (π₁ ⊔ π₂) := by rel_step [prod] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
-    _ = (R° × R°) ≫ π₁ ⊔ (R° × R°) ≫ π₂ := by rel_step [] (Core.Rel.comp_union (R° × R°) π₁ π₂)
+    _ = (R° × R°) ≫ π₁ ⊔ (R° × R°) ≫ π₂ := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (R° × R°) π₁ π₂)
     _ ≤ π₁ ≫ R° ⊔ π₂ ≫ R° := sup_le_sup (prodCompFst R° R°) (prodCompSnd R° R°)
-    _ = (π₁ ⊔ π₂) ≫ R° := by rel_step [] (Core.Rel.union_comp π₁ π₂ R°)
+    _ = (π₁ ⊔ π₂) ≫ R° := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) π₁ π₂ R°)
 
 /-- Freyd.Alg.RelSet.Party.branch_monotonic (07-optimisation.typ:1271), stronger form: `R` any relation on `[α]`, `C`
 any `[[α]] ⟶ [α]`; the `g`, `h` rows and `L(R°) C ≤ C R°` (concat_monotonic) are premises. -/
@@ -83,3 +83,4 @@ theorem partyMono (R : A.L ⟶ A.L) (C : A.L.L ⟶ A.L) (hh : (𝟙 × R°) ≫ 
           rel_step [prod] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
 
 end Rel.Programs.Aop
+

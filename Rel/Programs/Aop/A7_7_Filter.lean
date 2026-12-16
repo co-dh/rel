@@ -32,7 +32,7 @@ theorem filterMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : (𝟙 × Q) ≫ cons �
   calc (𝟙 × Q) ≫ ((p × 𝟙) ≫ cons ⊔ π₂)
       -- composition over ∪
       _ = (𝟙 × Q) ≫ (p × 𝟙) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by
-        rel_step [] (Core.Rel.comp_union (𝟙 × Q) ((p × 𝟙) ≫ cons) π₂)
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (𝟙 × Q) ((p × 𝟙) ≫ cons) π₂)
       -- relator: (𝟙 × Q)(p × 𝟙) = p × Q
       _ = (p × Q) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 p Q 𝟙)
       -- (𝟙 × Q)π₂ ⊑ π₂Q
@@ -42,7 +42,7 @@ theorem filterMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : (𝟙 × Q) ≫ cons �
         rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) p 𝟙 𝟙 Q)
       _ ≤ (p × 𝟙) ≫ cons ≫ Q ⊔ π₂ ≫ Q := by rel_step [] hQ
       -- composition over ∪
-      _ = ((p × 𝟙) ≫ cons ⊔ π₂) ≫ Q := by rel_step [] (Core.Rel.union_comp ((p × 𝟙) ≫ cons) π₂ Q)
+      _ = ((p × 𝟙) ≫ cons ⊔ π₂) ≫ Q := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((p × 𝟙) ≫ cons) π₂ Q)
 
 /-- companion filter-step (B&dM Ex 7.41, p.63): `filter p`'s greedy step `Λ((𝟙 × p)snoc ∪ π₁) est(R°)` is the
 prelude's snoc-form step, stronger form: `p` any relation (its test `dom(π₂ p)`) and `Q` any relation that the snoc
@@ -60,7 +60,8 @@ theorem filterStep (p : A ⟶ A) (Q : A.L ⟶ A.L) (hb : (π₁ : A.L × A ⟶ A
       (lamSimpleEntire snocSimple)) (lamSimpleEntire outlSimple)))
   -- est of a two-branch join over the partition dom(π₂ p) ∪ (𝟙 - dom(π₂ p)) = 𝟙, snoc beating π₁ strictly
   _ = dom (π₂ ≫ p) ≫ snoc ⊔ (𝟙 - dom (π₂ ≫ p)) ≫ π₁ := by
-    rel_step [] (Core.Rel.lam_sup_comp_est Q snocSimple outlSimple hb hs
+    rel_step [] (Core.PowerAllegory.lam_sup_comp_est (C := Core.RelObj) Q snocSimple outlSimple hb hs
       (idLeOfEntire snocEntire) (sup_sdiff_cancel_right (domLeId (π₂ ≫ p))) inf_sdiff_self_right)
 
 end Rel.Programs.Aop
+

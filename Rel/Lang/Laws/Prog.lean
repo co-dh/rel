@@ -22,18 +22,18 @@ attribute [rel law] inf_comm inf_le_left inf_le_right le_sup_left le_sup_right i
 attribute [rel law] LT.lt LE.le GT.gt GE.ge HImp.himp
 -- the Heyting algebra of relations: `R ⇨ ·` is right adjoint to `R ⊓ ·`, so it keeps meets and curries
 attribute [rel law] himp_inf_distrib himp_himp
-attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.Rel.union_comp
+attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core.Rel.galois_rdiv Core.DistributiveAllegory.sup_comp
   Core.Rel.mu_fix Core.Rel.mu_le Core.Rel.starLinear Core.Rel.compKstarLe Core.Rel.compKstarEqMu
 -- division by a composite, and the adjunctions of a map `f` (Freyd §2.31, table 0.1a): `· f ⊣ · f°`, `f° · ⊣ f ·`
-attribute [rel law] Core.Rel.rdiv_comp Core.Allegory.galois_comp_map Core.Allegory.galois_map_comp
+attribute [rel law] Core.DivisionAllegory.rdiv_comp Core.Allegory.galois_comp_map Core.Allegory.galois_map_comp
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
-attribute [rel law] Core.Rel.galois_dom_top Core.Rel.dom_comp_le Core.Allegory.dom_comp_self Core.Rel.dom_comp_dom
-  Core.Rel.dom_eq_id_of_id_le
+attribute [rel law] Core.Rel.galois_dom_top Core.Allegory.dom_comp_le Core.Allegory.dom_comp_self Core.Allegory.dom_comp_dom
+  Core.Allegory.dom_eq_id_of_id_le
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
 attribute [rel law] sup_comm sup_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
-  Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.DivisionAllegory.rdiv_sup
-  Core.Rel.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
+  Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.DivisionAllegory.rdiv_inf Core.DivisionAllegory.rdiv_sup
+  Core.DivisionAllegory.ldiv_comp Core.DivisionAllegory.ldiv_inf Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`; `law`: its body is `List.Forall₂`
 attribute [rel law] Rel.Lang.listRelator
@@ -1310,8 +1310,12 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
     _ = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl ⊔ Row.snoc° ≫ Core.Rel.inr) ≫
           Core.Rel.junc (𝟙 ≫ e) ((X × 𝟙) ≫ f) := by rw [Core.Rel.junc_recip]
     -- (R ∪ S) T = R T ∪ S T; inl [R, S] = R, inr [R, S] = S
+    _ = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl) ≫ Core.Rel.junc (𝟙 ≫ e) ((X × 𝟙) ≫ f) ⊔
+          (Row.snoc° ≫ Core.Rel.inr) ≫ Core.Rel.junc (𝟙 ≫ e) ((X × 𝟙) ≫ f) := by
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl)
+          (Row.snoc° ≫ Core.Rel.inr) (Core.Rel.junc (𝟙 ≫ e) ((X × 𝟙) ≫ f)))
     _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ 𝟙 ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f := by
-        rw [Core.Rel.union_comp, Relation.comp_assoc, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc]
+        rw [Relation.comp_assoc, Relation.comp_assoc, Core.Rel.inl_junc, Core.Rel.inr_junc]
     _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (X × 𝟙) ≫ f := by rw [Relation.eq_comp]
 
 /-- Freyd.Alg.relCata_cancel (02-categories.typ:42) at the list `[nil, snoc]`: `⦇e, f⦈` satisfies its own defining
@@ -1357,7 +1361,7 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
         rel_step [] (Core.Rel.inr_junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)
     -- (R ∪ S) T = R T ∪ S T
     _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ P' ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') := by
-        rel_step [] (Core.Rel.union_comp (P ≫ Core.Rel.inl) (Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) (Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc))
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (P ≫ Core.Rel.inl) (Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) (Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc))
     -- inl [P', (X × 𝟙) Q'] = P'
     _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') ⊔ Row.snoc° ≫ (X × 𝟙) ≫ Q') := by
         rel_step [] (Core.Rel.inl_junc P' ((X × 𝟙) ≫ Q'))
@@ -1366,7 +1370,7 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
         rel_step [] (Core.Rel.inr_junc P' ((X × 𝟙) ≫ Q'))
     -- (R ∪ S) T = R T ∪ S T
     _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ (((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl ⊔ Row.snoc° ≫ Core.Rel.inr) ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) := by
-        rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl) (Row.snoc° ≫ Core.Rel.inr) (Core.Rel.junc P' ((X × 𝟙) ≫ Q')))
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ Core.Rel.inl) (Row.snoc° ≫ Core.Rel.inr) (Core.Rel.junc P' ((X × 𝟙) ≫ Q')))
     -- [R, S]° = R° inl ∪ S° inr
     _ = ((P ≫ Core.Rel.inl ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc) ≫ ((Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)° ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q')) := by
         rel_step [] (Core.Rel.junc_recip (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc)
@@ -1377,7 +1381,7 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
             le_antisymm (Rel.Lang.listSnoc A).alpha_comp_recip_le (Core.Rel.graph_map _).1).trans Relation.eq_comp
     -- (R ∪ S) T = R T ∪ S T
     _ = P ≫ Core.Rel.inl ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') := by
-        rel_step [] (Core.Rel.union_comp (P ≫ Core.Rel.inl) (Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) (Core.Rel.junc P' ((X × 𝟙) ≫ Q')))
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (P ≫ Core.Rel.inl) (Q ≫ (Y × 𝟙) ≫ Core.Rel.inr) (Core.Rel.junc P' ((X × 𝟙) ≫ Q')))
     -- inl [R, S] = R
     _ = P ≫ P' ⊔ Q ≫ (Y × 𝟙) ≫ Core.Rel.inr ≫ Core.Rel.junc P' ((X × 𝟙) ≫ Q') := by rel_step [] (Core.Rel.inl_junc P' ((X × 𝟙) ≫ Q'))
     -- inr [R, S] = S
@@ -1395,7 +1399,7 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
     _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ≫ S ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ (S × 𝟙) ≫ g := by rel_step [] he
     _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ≫ S ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f ≫ S := by rel_step [] hS
     _ = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) ≫ S := by
-        rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e) (Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) S)
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e) (Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) S)
     _ = ⦇e, f⦈ ≫ S := by rel_step [] (foldLCancel e f)
 
 /-- Fusion of the left fold, the other inclusion (AOP (6.5)): (6.3) at `X ≜ ⦇e, f⦈ T`. -/
@@ -1405,7 +1409,7 @@ theorem foldBody (e : Obj.one ⟶ B) (f : B × A ⟶ B) (X : A.L ⟶ B) :
   calc ⦇e, f⦈ ≫ T
       = ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) ≫ T := by rel_step [] (foldLCancel e f)
     _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e ≫ T ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f ≫ T := by
-        rel_step [] (Core.Rel.union_comp ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e) (Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) T)
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e) (Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f) T)
     _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ f ≫ T := by rel_step [] he
     _ ≤ (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ (⦇e, f⦈ × 𝟙) ≫ (T × 𝟙) ≫ g := by rel_step [] hS
     _ = (Λ (⊥ : Obj.one ⟶ A) ≫ elems)° ≫ e' ⊔ Row.snoc° ≫ ((⦇e, f⦈ ≫ T) × 𝟙) ≫ g := by
@@ -1715,16 +1719,16 @@ attribute [rel law] Core.Relator.pres_in_context
     ([inl, (𝟙 × (R ⊔ S)) ≫ inr] : Obj.F A B ⟶ Obj.F A C) = ([inl, (𝟙 × R) ≫ inr] : Obj.F A B ⟶ Obj.F A C) ⊔ [inl, (𝟙 × S) ≫ inr] :=
   calc ([inl, (𝟙 × (R ⊔ S)) ≫ inr] : Obj.F A B ⟶ Obj.F A C)
       = ([inl, ((𝟙 × R) ⊔ (𝟙 × S)) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by rel_step [] (Core.Rel.rprodMap_sup (𝟙 : A ⟶ A) R S)
-    _ = ([inl, (𝟙 × R) ≫ inr ⊔ (𝟙 × S) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by rel_step [] (Core.Rel.union_comp (𝟙 × R) (𝟙 × S) (inr : A × C ⟶ Obj.F A C))
+    _ = ([inl, (𝟙 × R) ≫ inr ⊔ (𝟙 × S) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (𝟙 × R) (𝟙 × S) (inr : A × C ⟶ Obj.F A C))
     _ = ([inl ⊔ inl, (𝟙 × R) ≫ inr ⊔ (𝟙 × S) ≫ inr] : Obj.F A B ⟶ Obj.F A C) := by rel_step [] (sup_idem (inl : A ⟶ Obj.F A C))
     _ = ([inl, (𝟙 × R) ≫ inr] : Obj.F A B ⟶ Obj.F A C) ⊔ [inl, (𝟙 × S) ≫ inr] := by rel_step [] (Core.Rel.junc_sup (inl : A ⟶ Obj.F A C) inl ((𝟙 × R) ≫ inr) ((𝟙 × S) ≫ inr))
 
 /-! ### Converse and domain (Freyd §2.1, §2.13): the laws S2_10 states that Core has not -/
 
 -- composition distributes over joins on the left as well as on the right (`Core.Rel.union_comp`)
-attribute [rel law] Core.Rel.comp_union
+attribute [rel law] Core.DistributiveAllegory.comp_sup
 -- the coreflexive commutation laws a calc row cites (`quicksort.checkPerm`)
-attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Core.Rel.dom_comp_le_comp_dom_of
+attribute [rel law] Core.Allegory.corefl_comp_eq_of_le Core.Allegory.corefl_inf_comp_le Core.Allegory.dom_comp_le_comp_dom_of
 
 /-- Freyd.Alg.Allegory.recip_inter: converse keeps meets, pointwise by definition. -/
 @[rel law] theorem recipInter (R S : A ⟶ B) : (R ⊓ S)° = R° ⊓ S° := rfl
@@ -1753,7 +1757,7 @@ attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Co
       = Λ S ≫ (elems ≫ «∋») ⊓ Λ S ≫ ((Q ⊔ 𝟙) / (elems ≫ «∋»))° := simpleCompInf (lamSimple S) _ _
     _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) ≫ (Λ S)°)° := by rw [lamEps S h, Relation.flip_comp, flip_flip]
     _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) / Λ S)° := by rw [divMap h (lamSimple S)]
-    _ = S ⊓ ((Q ⊔ 𝟙) / (Λ S ≫ (elems ≫ «∋»)))° := by rw [← Core.Rel.rdiv_comp]
+    _ = S ⊓ ((Q ⊔ 𝟙) / (Λ S ≫ (elems ≫ «∋»)))° := by rel_step [] (Core.DivisionAllegory.rdiv_comp (C := Core.RelObj) (Q ⊔ 𝟙) (Λ S) (elems ≫ «∋»))
     _ = S ⊓ ((Q ⊔ 𝟙) / S)° := by rw [lamEps S h]
     _ = _ := (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S Q).symm
 
@@ -1772,7 +1776,7 @@ attribute [rel law] Core.Rel.corefl_comp_eq_of_le Core.Rel.corefl_inf_comp_le Co
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
 -- the class laws Quicksort's calcs read at the root `Rel`
-attribute [rel law] Core.Rel.le_comp_dom
+attribute [rel law] Core.Allegory.le_comp_dom
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
 attribute [rel law] Core.Rel.inr_junc Core.Rel.junc_comp Core.Rel.junc_recip Core.Rel.junc_mono Core.Rel.rpair_mono
@@ -1815,7 +1819,7 @@ variable {C D E : Obj}
 attribute [rel law] sup_sdiff_cancel_right inf_sdiff_self_right
 
 -- the est of a two-branch join over a partition (filter-step, takewhile-step) at sets
-attribute [rel law] Core.Rel.lam_sup_comp_est
+attribute [rel law] Core.PowerAllegory.lam_sup_comp_est
 
 /-- The step of Freyd.Alg.pair_conditional (01-intro.typ): under `⟨𝟙, p⟩` the test `dom(π₂ K)` on the pair, then `π₁`, is
     the test `dom(p K)`. -/
@@ -1867,7 +1871,7 @@ attribute [rel law] Core.Rel.lam_sup_comp_est
   calc ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L) ≫ «∋» = (𝟙 × (Λ 𝟙 ≫ elems)) ≫ (π₁ ≫ «∋» ⊔ π₂ ≫ «∋») := by
         rel_step [] (catMem (C := A))
     _ = (𝟙 × (Λ 𝟙 ≫ elems)) ≫ π₁ ≫ «∋» ⊔ (𝟙 × (Λ 𝟙 ≫ elems)) ≫ π₂ ≫ «∋» := by
-        rel_step [] (Core.Rel.comp_union (𝟙 × (Λ 𝟙 ≫ elems) : A.L × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»))
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (𝟙 × (Λ 𝟙 ≫ elems) : A.L × A ⟶ A.L × A.L) (π₁ ≫ «∋») (π₂ ≫ «∋»))
     _ = π₁ ≫ «∋» ⊔ (𝟙 × (Λ 𝟙 ≫ elems)) ≫ π₂ ≫ «∋» := by
         rel_step [] (prodCompFstEntire (𝟙 : A.L ⟶ A.L) (S := (Λ 𝟙 ≫ elems : A ⟶ A.L))
           ((Core.Allegory.dom_comp_entire (C := Core.RelObj) (Λ (𝟙 : A ⟶ A)) elemsEntire).trans lamIdEntire))
@@ -1996,10 +2000,10 @@ attribute [rel law] Core.Rel.lam_sup_comp_est
 @[rel law] theorem foldDropFusion {C : Obj} {e : Obj.one ⟶ B} {f : B × A ⟶ B} {e' : Obj.one ⟶ C} {g : C × A ⟶ C}
     {T : B ⟶ C} (he : e ≫ T = e') (hS : f ≫ T = (T × 𝟙) ≫ g) : ⦇e, f ⊔ π₁⦈ ≫ T = ⦇e', g ⊔ π₁⦈ :=
   foldFusion he <|
-  calc (f ⊔ π₁) ≫ T = f ≫ T ⊔ π₁ ≫ T := by rel_step [] (Core.Rel.union_comp f π₁ T)
+  calc (f ⊔ π₁) ≫ T = f ≫ T ⊔ π₁ ≫ T := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) f π₁ T)
     _ = (T × 𝟙) ≫ g ⊔ π₁ ≫ T := by rel_step [] hS
     _ = (T × 𝟙) ≫ g ⊔ (T × 𝟙) ≫ π₁ := by rel_step [] (prodCompFstEntire T (domId (A := A))).symm
-    _ = (T × 𝟙) ≫ (g ⊔ π₁) := by rel_step [] (Core.Rel.comp_union (T × 𝟙) g π₁).symm
+    _ = (T × 𝟙) ≫ (g ⊔ π₁) := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (T × 𝟙) g π₁).symm
 
 /-- Freyd.Alg.RelProd.pair_recip_pair: `⟨X, Y⟩ ⟨R, S⟩° = X R° ∩ Y S°`. -/
 @[rel law] theorem pairRecipPair (X : C ⟶ A) (Y : C ⟶ B) (R : D ⟶ A) (S : D ⟶ B) :
@@ -2096,8 +2100,8 @@ end
 /-- The reflexive closure of a transitive `S` is transitive; `min R`'s divisor is `R ⊔ 𝟙`, so Ex 7.5 needs it. -/
 @[rel law] theorem supIdTrans {S : B ⟶ B} (h : S ≫ S ≤ S) : (S ⊔ 𝟙) ≫ (S ⊔ 𝟙) ≤ S ⊔ 𝟙 :=
   calc ((S ⊔ 𝟙) ≫ (S ⊔ 𝟙) : B ⟶ B)
-      = (S ≫ (S ⊔ 𝟙)) ⊔ (𝟙 ≫ (S ⊔ 𝟙)) := by rel_step [] (Core.Rel.union_comp S 𝟙 (S ⊔ 𝟙))
-    _ = ((S ≫ S) ⊔ S) ⊔ (S ⊔ 𝟙) := by rel_step [] (Core.Rel.comp_union S S 𝟙)
+      = (S ≫ (S ⊔ 𝟙)) ⊔ (𝟙 ≫ (S ⊔ 𝟙)) := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) S 𝟙 (S ⊔ 𝟙))
+    _ = ((S ≫ S) ⊔ S) ⊔ (S ⊔ 𝟙) := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) S S 𝟙)
     _ ≤ (S ⊔ S) ⊔ (S ⊔ 𝟙) := by rel_step [] h
     _ = S ⊔ (S ⊔ 𝟙) := by rel_step [] (sup_idem S)
     _ = S ⊔ 𝟙 := by rel_step [] (sup_left_idem S 𝟙)
@@ -2242,3 +2246,4 @@ theorem flatten_le_concat : (Core.Rel.graph List.flatten : B.L.L ⟶ B.L) ≤ �
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 ((hs a).1 ha)
     exact ⟨ys[i]'(by omega), (ht _).2 (List.getElem_mem _), hT i hi (by omega)⟩
 end Rel.Prog
+

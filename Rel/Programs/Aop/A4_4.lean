@@ -47,7 +47,8 @@ theorem mapCompDiv {f : D ⟶ A} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙)
 division by `S` then by `f`, and `/ f` is `· f°` (`divMap`). -/
 theorem divCompRecipMap {f : D ⟶ B} {R : A ⟶ C} {S : B ⟶ C} (hf : dom f = 𝟙) (hs : simple f) :
     R / (f ≫ S) = (R / S) ≫ f° :=
-  calc R / (f ≫ S) = (R / S) / f := Core.Rel.rdiv_comp R f S
+  calc R / (f ≫ S) = (R / S) / f := by rel_step [] (Core.DivisionAllegory.rdiv_comp (C := Core.RelObj) R f S)
     _ = (R / S) ≫ f° := divMap hf hs
 
 end Rel.Programs.Aop
+
