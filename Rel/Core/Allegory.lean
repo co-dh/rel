@@ -584,6 +584,14 @@ theorem ldiv_comp (S₁ : V ⟶ X) (S₂ : X ⟶ Y) (R : V ⟶ Z) : S₁ ≫ S�
   calc S₁ ≫ S₂ \ R = S₁ ≫ S₂ \ R ⊓ (S₂) \ (S₁ \ R) := by rel_step [] (inf_of_le_left (ldiv_comp_le_ldiv S₁ S₂ R))
     _ = (S₂) \ (S₁ \ R) := by rel_step [] (inf_of_le_right (ldiv_le_ldiv_comp S₁ S₂ R))
 
+/-- `(R ⊓ R') / S = R / S ⊓ R' / S`: `· / S` is a right adjoint, so it keeps meets. -/
+theorem rdiv_inf (R R' : X ⟶ Z) (S : Y ⟶ Z) : (R ⊓ R') / S = R / S ⊓ R' / S :=
+  calc (R ⊓ R') / S = R / S ⊓ R' / S := by rel_step [] (GaloisConnection.u_inf (galois_rdiv S) (b₁ := R) (b₂ := R'))
+
+/-- `S \ (R ⊓ R') = S \ R ⊓ S \ R'`: `S \ ·` is a right adjoint, so it keeps meets. -/
+theorem ldiv_inf (S : X ⟶ Y) (R R' : X ⟶ Z) : S \ (R ⊓ R') = S \ R ⊓ S \ R' :=
+  calc S \ (R ⊓ R') = S \ R ⊓ S \ R' := by rel_step [] (GaloisConnection.u_inf (galois_ldiv S) (b₁ := R) (b₂ := R'))
+
 /-- `R / (S ⊔ T) ≤ R / S ⊓ R / T`: the units of `· S` and `· T`, `S, T ≤ S ⊔ T`, the counit of `· (S ⊔ T)`. -/
 theorem rdiv_sup_le {C : Type u} [Category.{v} C] [∀ X Y : C, Lattice (X ⟶ Y)] [DivisionAllegory C] {X Y Z : C}
     (R : X ⟶ Z) (S T : Y ⟶ Z) : R / (S ⊔ T) ≤ R / S ⊓ R / T :=
@@ -2215,28 +2223,33 @@ theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' �
 theorem junc_sup (R R' : Rel α γ) (S S' : Rel β γ) : junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' :=
   DistributiveAllegory.junc_sup (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R R' S S'
 
-/-- A coreflexive is its own converse: `C° = C` -/
+/-- A coreflexive is below `𝟙`: `corefl P ⊑ 𝟙`, the set-model fact every coreflexive class law at `RelObj` needs. -/
+theorem corefl_le_id (P : α → Prop) : corefl P ≤ 𝟙 α := fun _ _ h => h.1
+
+/-- `corefl P` is its own converse; the root shape `flip`, as `rel_hom` rewrites with it. -/
 theorem corefl_recip (P : α → Prop) : flip (corefl P) = corefl P :=
-  Allegory.corefl_recip (C := RelObj) (X := .of α) fun _ _ h => h.1
+  calc flip (corefl P) = corefl P := by rel_step [] (Allegory.corefl_recip (C := RelObj) (corefl_le_id P))
 
 /-- A coreflexive is idempotent: `C C = C` -/
 theorem corefl_comp_self (P : α → Prop) : Relation.Comp (corefl P) (corefl P) = corefl P :=
-  Allegory.corefl_comp_self (C := RelObj) (X := .of α) fun _ _ h => h.1
+  calc Relation.Comp (corefl P) (corefl P) = corefl P := by rel_step [] (Allegory.corefl_comp_self (C := RelObj) (corefl_le_id P))
 
 /-- `C (C R) = C R`, the idempotence a right-associated chain meets (`⊤(A,X) X.U` reads `X`'s universe twice) -/
 theorem corefl_comp_self_assoc (P : α → Prop) (R : Rel α β) :
     Relation.Comp (corefl P) (Relation.Comp (corefl P) R) = Relation.Comp (corefl P) R :=
-  calc _ = Relation.Comp (Relation.Comp (corefl P) (corefl P)) R := Relation.comp_assoc.symm
-    _ = Relation.Comp (corefl P) R := by rw [corefl_comp_self]
+  calc Relation.Comp (corefl P) (Relation.Comp (corefl P) R) = Relation.Comp (corefl P) R := by
+        rel_step [] (corefl_comp_self P)
+
+/-- `⊤ : γ ⟶ α` is entire on the right from an inhabited `γ`: `𝟙 ⊑ ⊤° ⊤`, a set-model fact (a point of `γ`). -/
+theorem id_le_recip_top_comp_top (α γ : Type u) [Nonempty γ] : 𝟙 α ≤ Relation.Comp (flip (⊤ : Rel γ α)) ⊤ :=
+  fun _ _ h => h ▸ ⟨Classical.arbitrary γ, trivial, trivial⟩
 
 /-- `ran(⊤ C) = C` from an inhabited `γ`: an object's universe def `X.U`, read as `ran(⊤(1,X))`, means `X.U` -/
 theorem ran_top_corefl [Nonempty γ] (P : α → Prop) :
     (@Eq α ⊓ Relation.Comp (corefl P) (Relation.Comp (flip (⊤ : Rel γ α)) (Relation.Comp (⊤ : Rel γ α) (corefl P)))) =
       corefl P :=
-  calc _ = @Eq α ⊓ Relation.Comp (corefl P) (Relation.Comp (Relation.Comp (flip (⊤ : Rel γ α)) ⊤) (corefl P)) := by
-        rw [Relation.comp_assoc]
-    _ = corefl P := Allegory.id_inf_corefl_comp (C := RelObj) (X := .of α) (fun _ _ h => h.1)
-        fun _ _ h => h ▸ ⟨Classical.arbitrary γ, trivial, trivial⟩
+  calc @Eq α ⊓ Relation.Comp (corefl P) (Relation.Comp (flip (⊤ : Rel γ α)) (Relation.Comp (⊤ : Rel γ α) (corefl P))) =
+      corefl P := by rel_step [] (Allegory.id_inf_corefl_comp (C := RelObj) (corefl_le_id P) (id_le_recip_top_comp_top α γ))
 
 end Rel
 end Rel.Core

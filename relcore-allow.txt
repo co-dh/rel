@@ -86,9 +86,7 @@ Rel.Core.Rel.compKstarLe|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
 Rel.Core.Rel.comp_keyOf|not proved by one calc
 Rel.Core.Rel.comp_rpair_le|not proved by one calc
-Rel.Core.Rel.corefl_comp_self_assoc|a tactic other than rel_step
-Rel.Core.Rel.corefl_comp_self|not proved by one calc
-Rel.Core.Rel.corefl_recip|not proved by one calc
+Rel.Core.Rel.corefl_le_id|not proved by one calc
 Rel.Core.Rel.diff_apply|not proved by one calc
 Rel.Core.Rel.dom_graph|not proved by one calc
 Rel.Core.Rel.galois_any_pull|its statement uses [GaloisConnection, Subtype.val, Subtype.mk]; not proved by one calc
@@ -101,6 +99,7 @@ Rel.Core.Rel.graph_comp|its statement uses [Function.comp]; not proved by one ca
 Rel.Core.Rel.graph_map|not proved by one calc
 Rel.Core.Rel.graph_recip_graph|not proved by one calc
 Rel.Core.Rel.id_keyOf|not proved by one calc
+Rel.Core.Rel.id_le_recip_top_comp_top|not proved by one calc
 Rel.Core.Rel.inl_inr_union_eq_liftRel|its statement uses [Sum, Sum.LiftRel]; not proved by one calc
 Rel.Core.Rel.inl_inr_union|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.inl_junc|its statement uses [Sum]; not proved by one calc
@@ -124,7 +123,6 @@ Rel.Core.Rel.kstar_def|not proved by one calc
 Rel.Core.Rel.lam_kstar|its statement uses [Set, Prod.snd]; cites [congrArg], which is no Rel declaration; cites [one_add_mul_kstar], which is no Rel declaration
 Rel.Core.Rel.lam_sup|its statement uses [Set, Prod.snd]; not proved by one calc
 Rel.Core.Rel.ldiv_apply|not proved by one calc
-Rel.Core.Rel.ldiv_inter|not proved by one calc
 Rel.Core.Rel.le_nu|not proved by one calc
 Rel.Core.Rel.mu_eq_sInf|its statement uses [InfSet.sInf, Set.ofPred]; not proved by one calc
 Rel.Core.Rel.mu_fix|its statement uses [Monotone]; not proved by one calc
@@ -137,9 +135,7 @@ Rel.Core.Rel.nu_eq_sSup|its statement uses [SupSet.sSup, Set.ofPred]; not proved
 Rel.Core.Rel.nu_fix|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.nu_mono|not proved by one calc
 Rel.Core.Rel.pull_comp|not proved by one calc
-Rel.Core.Rel.ran_top_corefl|a tactic other than rel_step; Lean.Parser.Term.dotIdent is a bare Lean term; Lean.Parser.Term.fun is a bare Lean term
 Rel.Core.Rel.rdiv_apply|not proved by one calc
-Rel.Core.Rel.rdiv_inter|not proved by one calc
 Rel.Core.Rel.recip_apply|not proved by one calc
 Rel.Core.Rel.recip_comp_graph_of_surjective|its statement uses [Function.Surjective]; not proved by one calc
 Rel.Core.Rel.rpair_comp_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc

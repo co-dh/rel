@@ -32,8 +32,8 @@ attribute [rel law] Core.Rel.galois_dom_top Core.Allegory.dom_comp_le Core.Alleg
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
 attribute [rel law] sup_comm sup_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
-  Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.Rel.rdiv_inter Core.DivisionAllegory.rdiv_sup
-  Core.DivisionAllegory.ldiv_comp Core.Rel.ldiv_inter Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
+  Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.DivisionAllegory.rdiv_inf Core.DivisionAllegory.rdiv_sup
+  Core.DivisionAllegory.ldiv_comp Core.DivisionAllegory.ldiv_inf Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`; `law`: its body is `List.Forall₂`
 attribute [rel law] Rel.Lang.listRelator
