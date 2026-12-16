@@ -153,6 +153,14 @@ theorem dom_comp_le_comp_dom_of {R : X ⟶ Y} {S : X ⟶ X} {T : Y ⟶ Y} (h : S
 theorem dom_comp_entire (R : X ⟶ Y) {S : Y ⟶ Z} (hS : dom S = 𝟙 Y) : dom (R ≫ S) = dom R := by
   rw [← dom_comp_dom, hS, Category.comp_id]
 
+/-- A simple `R` whose composite `R S` is entire lands in `dom S`: `R ⊑ R dom(S)` (Freyd §2.13); the domain moves past
+    `R` as `dom (R° R S)` (`dom_comp_le_comp_dom`), and `R° R ⊑ 𝟙`. -/
+theorem le_comp_dom {R : X ⟶ Y} (S : Y ⟶ Z) (hs : R° ≫ R ≤ 𝟙 Y) (h : dom (R ≫ S) = 𝟙 X) : R ≤ R ≫ dom S :=
+  calc R = dom (R ≫ S) ≫ R := by rw [h, Category.id_comp]
+    _ ≤ R ≫ dom (R° ≫ R ≫ S) := dom_comp_le_comp_dom _ _
+    _ ≤ R ≫ dom (𝟙 Y ≫ S) := comp_mono le_rfl (dom_mono (by rw [← Category.assoc]; exact comp_mono hs le_rfl))
+    _ = R ≫ dom S := by rw [Category.id_comp]
+
 /-- A coreflexive is idempotent: `C ≤ 𝟙 ⟹ C C = C`; `≥` reads `C = dom C C` with `dom C ≤ C C° ≤ C`. -/
 theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
   le_antisymm
@@ -1802,6 +1810,10 @@ theorem dom_comp_dom (R : Rel α β) (S : Rel β γ) : 𝓓 (R ≫ 𝓓 S) = �
 /-- `𝓓 R S ⊑ S 𝓓 (S° R)` -/
 theorem dom_comp_le_comp_dom (R : Rel α β) (S : Rel α γ) : 𝓓 R ≫ S ≤ S ≫ 𝓓 (S° ≫ R) :=
   Allegory.dom_comp_le_comp_dom (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) R S
+
+/-- `R° R ⊑ 𝟙`, `𝓓 (R S) = 𝟙` ⟹ `R ⊑ R 𝓓 S` -/
+theorem le_comp_dom {R : Rel α β} (S : Rel β γ) (hs : R° ≫ R ≤ 𝟙 _) (h : 𝓓 (R ≫ S) = 𝟙 _) : R ≤ R ≫ 𝓓 S :=
+  Allegory.le_comp_dom (C := RelObj) (X := .of α) (Y := .of β) (Z := .of γ) S hs h
 
 /-- `S° R ⊑ R T ⟹ 𝓓 R S ⊑ S 𝓓 R` -/
 theorem dom_comp_le_comp_dom_of {R : Rel α β} {S : Rel α α} {T : Rel β β} (h : S° ≫ R ≤ R ≫ T) :

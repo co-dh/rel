@@ -492,6 +492,17 @@ theorem fold_comp_le {B' : Type} (h : _root_.Rel (R.F B) B) (h' : _root_.Rel (R.
           comp_mono le_rfl (comp_mono (R.map_mono ((galois_rdiv T).l_u_le _)) le_rfl)
       _ = I.fold h' := hyloStep_mu _ _ _
 
+/-- The fold is the least prefixed point (B&dM (6.2) read through `α`, companion (6.2) p.146): `F(X) h ⊑ α X ⟹
+    ⦇h⦈ ⊑ X`, since `α° α ⊑ 𝟙` (`α` a graph). -/
+theorem fold_le (h : _root_.Rel (R.F B) B) (X : _root_.Rel A B) (hX : R.map X ≫ h ≤ graph I.alpha ≫ X) :
+    I.fold h ≤ X :=
+  mu_le <|
+    calc hyloStep R.toMonoRelator (graph I.alpha)° h X = (graph I.alpha)° ≫ R.map X ≫ h := rfl
+      _ ≤ (graph I.alpha)° ≫ graph I.alpha ≫ X := comp_mono le_rfl hX
+      _ = ((graph I.alpha)° ≫ graph I.alpha) ≫ X := (Relation.comp_assoc ..).symm
+      _ ≤ 𝟙 A ≫ X := comp_mono (Rel.graph_map _).2 le_rfl
+      _ = X := Relation.eq_comp
+
 /-- The hylomorphism bound (B&dM §6.3, `⦇S⦈° ⦇T⦈ = μX. S° F(X) T`, its `≤` half): a prefixed point `S° F(X) T ≤ X` bounds
     `⦇S⦈° ⦇T⦈`; `⦇S⦈° \ X` is a prefixed point of `⦇T⦈`'s step, as `⦇S⦈° α° = S° F(⦇S⦈°)`. -/
 theorem recip_fold_comp_fold_le {B' : Type} (S : _root_.Rel (R.F B) B) (T : _root_.Rel (R.F B') B') (X : _root_.Rel B B')
