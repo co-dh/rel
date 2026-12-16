@@ -337,35 +337,36 @@ theorem editThinCondition_rel (hE : ∀ es w, E es w ↔ cE ∧ w = es.foldr edi
     (Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°)
         ≫ Core.Rel.inr) ≫
       Core.Rel.junc (Core.Rel.graph fun _ : Unit => []) (Core.Rel.graph fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) =>
-        p.1 :: p.2)) ≫ Q° := by
-  have hEV := editV_rel hE hD hDS hc hcS hS hT h1 h2 hV
-  have hCp := hC
-  have h1p := h1
-  refine fun s l h => ?_
-  simp only [Relation.Comp, Core.Rel.junc, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl,
-    Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair] at h hCp h1p ⊢
-  obtain ⟨b, ⟨b1, hb1, hb⟩, hl⟩ := h
-  rcases s with u | ⟨o, p⟩
-  · rcases hb1 with ⟨_, -, c, -, rfl⟩ | ⟨_, hc, _⟩
-    · rcases hb with ⟨_, -, d, -, rfl⟩ | ⟨_, hd, _⟩
-      · rcases hl with ⟨_, -, hn⟩ | ⟨_, he, _⟩
-        · exact ⟨l, ⟨Sum.inl c, Or.inl ⟨u, rfl, c, trivial, rfl⟩, Or.inl ⟨c, rfl, hn⟩⟩, h1p l l rfl⟩
-        · exact nomatch he
-      · exact nomatch hd
-    · exact nomatch hc
-  · rcases hb1 with ⟨_, hc, _⟩ | ⟨r, hr, w, ⟨⟨_, rfl, hu⟩, _, rfl, hv⟩, rfl⟩
-    · exact nomatch hc
-    obtain rfl := Sum.inr.inj hr
-    rcases hb with ⟨_, hd, _⟩ | ⟨w', hw', t, ⟨ht1, _, rfl, hes⟩, rfl⟩
-    · exact nomatch hd
-    obtain rfl := Sum.inr.inj hw'
-    rcases hl with ⟨_, he, _⟩ | ⟨t', he, hcons⟩
-    · exact nomatch he
-    obtain rfl := Sum.inr.inj he
-    obtain ⟨fs, hf, hq⟩ := hEV p t.2 ⟨w.2, hv, hes⟩
-    obtain ⟨l', hl', hql⟩ := hCp (o, fs) l ⟨(w.1, t.2), ⟨⟨o, rfl, hu⟩, fs, rfl, hq⟩, by rw [hcons, ht1]; rfl⟩
-    exact ⟨l', ⟨Sum.inr (o, fs), Or.inr ⟨(o, p), rfl, (o, fs), ⟨rfl, p, rfl, hf⟩, rfl⟩,
-      Or.inr ⟨(o, fs), rfl, hl'⟩⟩, hql⟩
+        p.1 :: p.2)) ≫ Q° :=
+  calc (Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst ≫ U) (Core.Rel.graph Prod.snd ≫ V) ≫ Core.Rel.inr) ≫ Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°) ≫ Core.Rel.inr)) ≫ Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2))
+    -- F is a relator: F(U, V) F(𝟙, E°) = F(U, V E°), by (R + S)[T, W] = [R T, S W]
+    _ = Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rprodMap U V ≫ Core.Rel.rprodMap (𝟙 (A ⊕ (A ⊕ A))) E° ≫ Core.Rel.inr) ≫ Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) := by
+        rel_step [] (Core.Rel.sumMap_junc (𝟙 Unit) (Core.Rel.rprodMap U V) Core.Rel.inl (Core.Rel.rprodMap (𝟙 (A ⊕ (A ⊕ A))) E° ≫ Core.Rel.inr))
+    -- and (U × V)(𝟙 × E°) = U × V E°
+    _ = Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rprodMap U (V ≫ E°) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) := by
+        rel_step [] (Core.BiRelator.prod.map_comp U (𝟙 (A ⊕ (A ⊕ A))) V E°)
+    -- edit-V: V edit° ≤ edit° Q°
+    _ ≤ Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rprodMap U (E° ≫ Q°) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) := by
+        rel_step [] (editV_rel hE hD hDS hc hcS hS hT h1 h2 hV)
+    -- F is a relator: U × E° Q° = (𝟙 × E°)(U × Q°)
+    _ = Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rprodMap (𝟙 (A ⊕ (A ⊕ A))) E° ≫ Core.Rel.rprodMap U Q° ≫ Core.Rel.inr) ≫ Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) := by
+        rel_step [] (Core.BiRelator.prod.map_comp (𝟙 (A ⊕ (A ⊕ A))) U E° Q°)
+    -- and [R T, S W] = (R + S)[T, W]
+    _ = Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°) ≫ Core.Rel.inr) ≫ Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rprodMap U Q° ≫ Core.Rel.inr) ≫ Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) := by
+        rel_step [] (Core.Rel.sumMap_junc (𝟙 Unit) (Core.Rel.rprodMap (𝟙 (A ⊕ (A ⊕ A))) E°) Core.Rel.inl (Core.Rel.rprodMap U Q° ≫ Core.Rel.inr))
+    -- (R + S)[T, W] = [R T, S W]
+    _ = Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°) ≫ Core.Rel.inr) ≫ Core.Rel.junc (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.rprodMap U Q° ≫ Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) := by
+        rel_step [] (Core.Rel.sumMap_junc (𝟙 Unit) (Core.Rel.rprodMap U Q°) (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)))
+    -- 𝟙 ≤ Q°: nil ≤ nil Q°
+    _ ≤ Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°) ≫ Core.Rel.inr) ≫ Core.Rel.junc ((Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) ≫ Q°) (Core.Rel.rprodMap U Q° ≫ Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) :=
+        Core.Rel.comp_mono le_rfl (Core.Rel.junc_mono (Relation.comp_eq.symm.le.trans
+          (Core.Rel.comp_mono le_rfl ((Std.Symm.flip_eq (r := @Eq (List (A ⊕ (A ⊕ A))))).ge.trans (Core.Rel.recip_mono h1)))) le_rfl)
+    -- cons lifts Q° under U (hC)
+    _ ≤ Core.Rel.junc (𝟙 Unit ≫ Core.Rel.inl) (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Core.Rel.graph Prod.snd ≫ E°) ≫ Core.Rel.inr) ≫ Core.Rel.junc ((Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) ≫ Q°) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2) ≫ Q°) := by
+        rel_step [] hC
+    -- [T, W] Z = [T Z, W Z]
+    _ = _ := by
+        rel_step [] (Core.Rel.junc_comp (Core.Rel.graph fun _ : Unit => ([] : List (A ⊕ (A ⊕ A)))) (Core.Rel.graph (fun p : (A ⊕ (A ⊕ A)) × List (A ⊕ (A ⊕ A)) => p.1 :: p.2)) Q°)
 
 end
 
