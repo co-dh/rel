@@ -63,10 +63,10 @@ theorem movesLax (S : A ⟶ B) : L S ≫ moves ≤ moves ≫ L (L S) :=
     _ = ⟨up ≫ L S, ⟨𝟙 ≫ L S, down ≫ (Λ 𝟙 ≫ elems) ≫ L (L S)⟩ ≫ cons⟩ ≫ cons := by rel_step [] (tauNat (L S))
     _ = ⟨up ≫ L S, ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ (L S × L (L S)) ≫ cons⟩ ≫ cons := by
       rel_step [pair, prod] (Core.Rel.rpair_rprodMap 𝟙 (down ≫ Λ 𝟙 ≫ elems) (L S) (L (L S)))
-    _ = ⟨up ≫ L S, (⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons) ≫ L (L S)⟩ ≫ cons := by rel_step [] (ListFix.consNat (L S))
+    _ = ⟨up ≫ L S, (⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons) ≫ L (L S)⟩ ≫ cons := by rel_step [] (consNat (L S))
     _ = ⟨up, ⟨𝟙, down ≫ Λ 𝟙 ≫ elems⟩ ≫ cons⟩ ≫ (L S × L (L S)) ≫ cons := by
       rel_step [pair, prod] (Core.Rel.rpair_rprodMap up (pair 𝟙 (down ≫ Λ 𝟙 ≫ elems) ≫ cons) (L S) (L (L S)))
-    _ = moves ≫ L (L S) := by rel_step [moves] (ListFix.consNat (L S))
+    _ = moves ≫ L (L S) := by rel_step [moves] (consNat (L S))
 
 /-- the seed premise of `transNat`: `L(S) L(τ elems) = L(τ elems) L(L(S))` (the old `transW'`) -/
 theorem transW (S : A ⟶ B) : L S ≫ L (Λ 𝟙 ≫ elems) = L (Λ 𝟙 ≫ elems) ≫ L (L S) :=
@@ -80,7 +80,7 @@ theorem transS (S : A ⟶ B) : (𝟙 × L (L S)) ≫ (L S × 𝟙) ≫ zip ≫ L
     _ = ((L S × L (L S)) ≫ zip) ≫ L cons := by rel_step [] rfl
     _ ≤ (zip ≫ L (S × L S)) ≫ L cons := Core.Rel.comp_mono (zipLax S (L S)) le_rfl
     _ = zip ≫ L ((S × L S) ≫ cons) := by rel_step [L] (Lang.listRelator.map_comp (S × L S) cons)
-    _ = zip ≫ L (cons ≫ L S) := by rel_step [] (ListFix.consNat S)
+    _ = zip ≫ L (cons ≫ L S) := by rel_step [] (consNat S)
     _ = (zip ≫ L cons) ≫ L (L S) := by rel_step [L] (Lang.listRelator.map_comp cons (L S))
 
 /-- `trans` is lax natural: `L(L(S)) trans ⊑ trans L(L(S))`, by `fold1Lax` after `fold1Fmap`. -/
