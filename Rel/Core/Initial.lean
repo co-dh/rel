@@ -662,7 +662,7 @@ theorem thinning (S : _root_.Rel (R.F B) B) (Q : _root_.Rel B B) (hQ : Q ≫ Q �
             lam (C := RelObj) (X := .of (R.F (Set B))) (Y := .of B) (R.map (mem (C := RelObj) (.of B)) ≫ S)) ≫
             thin (C := RelObj) (mem (C := RelObj) (.of B)) Q := by simp only [Relation.flip_comp, Relation.comp_assoc]
         _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° ≫ thin (C := RelObj) (mem (C := RelObj) (.of B)) Q :=
-            comp_mono le_rfl (comp_mono (comp_Λ_recip_le_recip_eps (C := RelObj) _) le_rfl)
+            comp_mono le_rfl (comp_mono (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) _)) le_rfl)
         _ ≤ Q° ≫ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono le_rfl (recip_comp_thin_le (C := RelObj) _ _)
         _ = (Q ≫ Q)° ≫ (mem (C := RelObj) (.of B))° := by simp only [Relation.flip_comp, Relation.comp_assoc]
         _ ≤ Q° ≫ (mem (C := RelObj) (.of B))° := comp_mono (recip_mono hQ) le_rfl⟩
@@ -705,13 +705,13 @@ theorem dp_upper_head (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (X :
               = ((∋ᶠ)° ≫ powerRel (∋ᶠ) (∋ᵇ) X) ≫ estᵠ := (Relation.comp_assoc ..).symm
             _ ≤ (X ≫ (∋ᵇ)°) ≫ estᵠ := comp_mono (recip_comp_powerRel_le (C := RelObj) X) le_rfl
             _ = X ≫ (∋ᵇ)° ≫ estᵠ := Relation.comp_assoc ..
-            _ ≤ X ≫ (Q ⊔ 𝟙 B)° := comp_mono le_rfl (recip_eps_comp_est_le (C := RelObj) Q)
+            _ ≤ X ≫ (Q ⊔ 𝟙 B)° := comp_mono le_rfl (DivisionAllegory.recip_comp_le_recip (inf_le_right : est (C := RelObj) Q ≤ _))
             _ ≤ X ≫ Q° := comp_mono le_rfl (recip_mono (sup_le le_rfl hQ1)))))
     _ = h° ≫ R.map H° ≫ (T ≫ Λᵀ) ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) := by
         conv_lhs => rw [← hH]
         simp only [Relation.flip_comp, R.map_recip, Relation.comp_assoc]; rfl
     _ ≤ h° ≫ R.map H° ≫ (∋ᶠ)° ≫ Y ≫ ((∋ᶠ)° \ X ≫ Q°) :=
-        comp_mono le_rfl (comp_mono le_rfl (comp_mono (comp_Λ_recip_le_recip_eps (C := RelObj) T°) le_rfl))
+        comp_mono le_rfl (comp_mono le_rfl (comp_mono (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°)) le_rfl))
 
 /-- **dp-upper-tail** (companion 09-dynamic, B&dM p.221), the tail of (9.3): for `M = Λ(H) est(Q)`, `h` simple and
     monotonic on the preorder `Q`, `h° F(H°) ∋° (∋° \ F(M) h Q°) ≤ Q°`: the division's counit, `H° Λ(H) est(Q) ≤ Q°`,
@@ -722,7 +722,7 @@ theorem dp_upper_tail (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q) (hp : R.map Q �
         comp_mono le_rfl (comp_mono le_rfl ((DivisionAllegory.galois_ldiv (C := RelObj) (∋ᶠ)°).l_u_le _))
     _ = h° ≫ R.map (H° ≫ 𝕄) ≫ h ≫ Q° := by simp only [← R.map_comp, Relation.comp_assoc]
     _ ≤ h° ≫ R.map Q° ≫ h ≫ Q° := comp_mono le_rfl (comp_mono (R.map_mono
-        ((recip_comp_Λ_comp_est_le (C := RelObj) (X := .of A) (Y := .of B) H Q).trans
+        ((DivisionAllegory.recip_comp_le_recip ((Λ_comp_est (C := RelObj) (X := .of A) (Y := .of B) H Q).le.trans inf_le_right)).trans
           (recip_mono (sup_le le_rfl hQ1)))) le_rfl)
     _ = (h° ≫ R.map Q° ≫ h) ≫ Q° := by simp only [Relation.comp_assoc]
     _ ≤ Q° ≫ Q° := comp_mono (R.recip_conj_le_of_pres hp hs) le_rfl
@@ -740,7 +740,7 @@ theorem dynamic_programming_thin (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B 
   mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
     ⟨calc Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ estᵠ
           ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ powerRel (∋ᶠ) (∋ᵇ) (R.map 𝕄 ≫ h) ≫ ∋ᵇ :=
-            comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (est_le_eps (C := RelObj) Q)))
+            comp_mono le_rfl (comp_mono le_rfl (comp_mono le_rfl (inf_le_left : est (C := RelObj) Q ≤ _)))
         _ ≤ Λᵀ ≫ thin (∋ᶠ) Q' ≫ ∋ᶠ ≫ R.map 𝕄 ≫ h :=
             comp_mono le_rfl (comp_mono le_rfl (powerRel_comp_le_comp (C := RelObj) _))
         _ = Λᵀ ≫ (thin (∋ᶠ) Q' ≫ ∋ᶠ) ≫ R.map 𝕄 ≫ h := by simp only [Relation.comp_assoc]
@@ -817,9 +817,10 @@ theorem greedy (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫
     (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h) ≤ 𝕄 :=
   mu_le <| (le_Λ_comp_est_iff (C := RelObj) _ _ _).2
-    ⟨greedy_lower (est_le_eps (C := RelObj) Q') (Λ_eps_eq (C := RelObj) _).le (Λ_comp_est_le (C := RelObj) H Q) hH.le,
-     (greedy_upper hH.ge (comp_Λ_recip_le_recip_eps (C := RelObj) T°) (recip_eps_comp_est_le (C := RelObj) Q')
-        ((recip_comp_Λ_comp_est_le (C := RelObj) (X := .of A) (Y := .of B) H Q).trans (recip_mono (sup_le le_rfl hQ1)))
+    ⟨greedy_lower (inf_le_left : est (C := RelObj) Q' ≤ _) (Λ_eps_eq (C := RelObj) _).le (Λ_comp_est_le (C := RelObj) H Q) hH.le,
+     (greedy_upper hH.ge (DivisionAllegory.recip_comp_le_recip (lam_le_recip_rdiv (C := RelObj) T°))
+        (DivisionAllegory.recip_comp_le_recip (inf_le_right : est (C := RelObj) Q' ≤ _))
+        ((DivisionAllegory.recip_comp_le_recip ((Λ_comp_est (C := RelObj) (X := .of A) (Y := .of B) H Q).le.trans inf_le_right)).trans (recip_mono (sup_le le_rfl hQ1)))
         hc hp hs hQ).trans (recip_mono le_sup_left)⟩
 
 end DynamicProgramming
