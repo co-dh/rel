@@ -40,25 +40,22 @@ theorem Relator.pres_in_context (F : Relator) {α β γ : Type} {h : Rel (F.F α
     (hH : Hc° ≫ Hc ≤ @Eq β) (hch : h ≫ cost = F.map (rpair cost Hc) ≫ k)
     (hk : F.map (rprodMap S (@Eq β)) ≫ k ≤ k ≫ S) :
     F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≤ h ≫ cost ≫ S ≫ cost° :=
-  have hm : rpair (cost ≫ S) Hc ≫ (rpair cost Hc)° = ((cost ≫ S) ≫ cost°) ⊓ (Hc ≫ Hc°) := by
-    rw [rpair_eq_pair, rpair_eq_pair]; exact Allegory.pair_recip_pair (C := RelObj) isProduct isProduct isProduct _ _ _ _
-  calc F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h
-        = F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ @Eq α := by rw [Relation.comp_eq]
-    _ ≤ F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ cost ≫ cost° := comp_mono le_rfl (comp_mono le_rfl hE)
+  calc F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h = F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ @Eq α := by rel_step [] rfl
+    _ ≤ F.map ((cost ≫ S ≫ cost°) ⊓ (Hc ≫ Hc°)) ≫ h ≫ cost ≫ cost° := by rel_step [] hE
     _ = F.map (rpair (cost ≫ S) Hc ≫ (rpair cost Hc)°) ≫ h ≫ cost ≫ cost° := by
-        rw [hm, Relation.comp_assoc]
-    _ = F.map (rpair (cost ≫ S) Hc) ≫ ((F.map (rpair cost Hc))° ≫ F.map (rpair cost Hc)) ≫ k ≫ cost° := by
-        rw [show h ≫ cost ≫ cost° = (h ≫ cost) ≫ cost° from (Relation.comp_assoc ..).symm, hch, ← F.map_comp,
-          F.map_recip]
-        simp only [Relation.comp_assoc]
-    _ ≤ F.map (rpair (cost ≫ S) Hc) ≫ @Eq (F.F (γ × β)) ≫ k ≫ cost° :=
-        comp_mono le_rfl (comp_mono (F.map_simple (by
-          rw [rpair_eq_pair]; exact Allegory.pair_simple (C := RelObj) isProduct hS hH)) le_rfl)
-    _ = F.map (rpair cost Hc ≫ rprodMap S (@Eq β)) ≫ k ≫ cost° := by rw [rpair_rprodMap, Relation.comp_eq, Relation.eq_comp]
-    _ = F.map (rpair cost Hc) ≫ (F.map (rprodMap S (@Eq β)) ≫ k) ≫ cost° := by
-        rw [← F.map_comp]; simp only [Relation.comp_assoc]
-    _ ≤ F.map (rpair cost Hc) ≫ (k ≫ S) ≫ cost° := comp_mono le_rfl (comp_mono hk le_rfl)
-    _ = h ≫ cost ≫ S ≫ cost° := by rw [← Relation.comp_assoc, ← Relation.comp_assoc, ← hch]; simp only [Relation.comp_assoc]
+        rel_step [rpair_eq_pair] (Allegory.pair_recip_pair (C := RelObj) isProduct isProduct isProduct (cost ≫ S) Hc cost Hc)
+    _ = F.map (rpair (cost ≫ S) Hc ≫ (rpair cost Hc)°) ≫ F.map (rpair cost Hc) ≫ k ≫ cost° := by rel_step [] hch
+    _ = F.map (rpair (cost ≫ S) Hc) ≫ F.map (rpair cost Hc)° ≫ F.map (rpair cost Hc) ≫ k ≫ cost° := by
+        rel_step [] (Relator.map_comp F (rpair (cost ≫ S) Hc) (rpair cost Hc)°)
+    _ = F.map (rpair (cost ≫ S) Hc) ≫ (F.map (rpair cost Hc))° ≫ F.map (rpair cost Hc) ≫ k ≫ cost° := by
+        rel_step [] (Relator.map_recip F (rpair cost Hc))
+    _ ≤ F.map (rpair (cost ≫ S) Hc) ≫ @Eq (F.F (γ × β)) ≫ k ≫ cost° := by
+        rel_step [] (Relator.map_simple F (rpair_simple hS hH))
+    _ = F.map (rpair cost Hc ≫ rprodMap S (@Eq β)) ≫ k ≫ cost° := by rel_step [] (rpair_rprodMap cost Hc S (@Eq β))
+    _ = F.map (rpair cost Hc) ≫ F.map (rprodMap S (@Eq β)) ≫ k ≫ cost° := by
+        rel_step [] (Relator.map_comp F (rpair cost Hc) (rprodMap S (@Eq β)))
+    _ ≤ F.map (rpair cost Hc) ≫ k ≫ S ≫ cost° := by rel_step [] hk
+    _ = h ≫ cost ≫ S ≫ cost° := by rel_step [] hch
 
 /-! ### Membership and Theorem 6.3 (B&dM §6.5, pp.148–149)
 

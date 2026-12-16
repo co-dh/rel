@@ -7,6 +7,7 @@ module
 public import Rel.Core.Relator
 public import Rel.Core.Cat
 public import Mathlib.CategoryTheory.Bicategory.InducedBicategory
+public import Rel.Core.Step
 
 @[expose] public section
 
@@ -58,6 +59,86 @@ theorem laxNat_whisker {O : Type u} {El : O → Type} {F G : Relator El}
   rintro u v ⟨x, hx, y, hy, z, hz, hv⟩
   obtain ⟨m, hm, hm'⟩ := leOfHom (η.naturality (mkHom R)).hom x z ⟨y, hy, hz⟩
   exact ⟨x, hx, m, hm, z, hm', hv⟩
+
+/-! ### Laws every relator has (B&dM 5.1, 9.1), calcs over the `Relator` fields -/
+
+section Laws
+open scoped Rel.Core.Rel
+namespace Relator
+variable {O : Type u} {El : O → Type} (F : Relator El)
+
+/-- A relator preserves entire arrows (B&dM 5.1): `𝟙 ≤ f f° ⟹ 𝟙 ≤ F(f) F(f)°`; `F(𝟙) = 𝟙`, monotone, `F` keeps
+    composition and converse. -/
+theorem map_entire {α β : O} {f : Rel (El α) (El β)} (hE : @Eq (El α) ≤ f ≫ f°) :
+    @Eq (El (F.F α)) ≤ F.map f ≫ (F.map f)° :=
+  calc @Eq (El (F.F α)) = F.map (@Eq (El α)) := by rel_step [] (Relator.map_id F α)
+    _ ≤ F.map (f ≫ f°) := by rel_step [] hE
+    _ = F.map f ≫ F.map f° := by rel_step [] (Relator.map_comp F f f°)
+    _ = F.map f ≫ (F.map f)° := by rel_step [] (Relator.map_recip F f)
+
+/-- A relator preserves simple arrows (B&dM 5.1): `f° f ≤ 𝟙 ⟹ F(f)° F(f) ≤ 𝟙`, the steps of `map_entire` reversed. -/
+theorem map_simple {α β : O} {f : Rel (El α) (El β)} (hS : f° ≫ f ≤ @Eq (El β)) :
+    (F.map f)° ≫ F.map f ≤ @Eq (El (F.F β)) :=
+  calc (F.map f)° ≫ F.map f = F.map f° ≫ F.map f := by rel_step [] (Relator.map_recip F f)
+    _ = F.map (f° ≫ f) := by rel_step [] (Relator.map_comp F f° f)
+    _ ≤ F.map (@Eq (El β)) := by rel_step [] hS
+    _ = @Eq (El (F.F β)) := by rel_step [] (Relator.map_id F β)
+
+/-- `h° F(R°) h ≤ R°` for a simple `h` monotonic on `R` (`F(R) h ≤ h R`), B&dM 9.1 (freyd `AOP/A9_1`
+    `recip_conj_le_of_pres`): `F` keeps converse, monotonicity conversed, then `h° h ≤ 𝟙`. -/
+theorem recip_conj_le_of_pres {β : O} {h : Rel (El (F.F β)) (El β)} {R : Rel (El β) (El β)}
+    (hp : F.map R ≫ h ≤ h ≫ R) (hs : h° ≫ h ≤ @Eq (El β)) : h° ≫ F.map R° ≫ h ≤ R° :=
+  calc h° ≫ F.map R° ≫ h = (F.map R ≫ h)° ≫ h := by rel_step [] (Relator.map_recip F R)
+    _ ≤ (h ≫ R)° ≫ h := by rel_step [] hp
+    _ ≤ R° ≫ @Eq (El β) := by rel_step [] hs
+    _ = R° := by rel_step [] rfl
+
+/-- Converse of a hylomorphism's fixed-point inequation, whiskered by `W`: `H ≤ T° F(H) h ⟹ H° W ≤ h° F(H°) T W`
+    (B&dM Theorem 10.1 (ii), first step; freyd `AOP/A9_1` `recip_of_fixed`): the fixed point conversed, `F` keeps
+    converse. -/
+theorem recip_of_fixed {α β : O} {T : Rel (El (F.F α)) (El α)} {h : Rel (El (F.F β)) (El β)} {H : Rel (El α) (El β)}
+    (hfix : H ≤ T° ≫ F.map H ≫ h) {X : Type} (W : Rel (El α) X) : H° ≫ W ≤ h° ≫ F.map H° ≫ T ≫ W :=
+  calc H° ≫ W ≤ (T° ≫ F.map H ≫ h)° ≫ W := by rel_step [] hfix
+    _ = h° ≫ F.map H° ≫ T ≫ W := by rel_step [] (Relator.map_recip F H)
+
+/-- Converse of the greedy (thin) condition, whiskered by `W`: `Q' F(H) h ≤ F(H) h Q ⟹ h° F(H°) Q'° W ≤ Q° h° F(H°) W`
+    (B&dM Theorem 10.1 (ii), fourth step; freyd `AOP/A9_1` `recip_thin_condition`): `F` keeps converse, the condition
+    conversed, `F` keeps converse back. -/
+theorem recip_thin_condition {α β : O} {h : Rel (El (F.F β)) (El β)} {H : Rel (El α) (El β)}
+    {Q' : Rel (El (F.F α)) (El (F.F α))} {Q : Rel (El β) (El β)} (hc : Q' ≫ F.map H ≫ h ≤ F.map H ≫ h ≫ Q) {X : Type}
+    (W : Rel (El (F.F α)) X) : h° ≫ F.map H° ≫ Q'° ≫ W ≤ Q° ≫ h° ≫ F.map H° ≫ W :=
+  calc h° ≫ F.map H° ≫ Q'° ≫ W = (Q' ≫ F.map H ≫ h)° ≫ W := by rel_step [] (Relator.map_recip F H)
+    _ ≤ (F.map H ≫ h ≫ Q)° ≫ W := by rel_step [] hc
+    _ = Q° ≫ h° ≫ F.map H° ≫ W := by rel_step [] (Relator.map_recip F H)
+
+/-- **dp-cost** step (companion 09-dynamic, B&dM p.222; freyd `AOP/A9_1` `recip_lax_hom`): `F(cost°) h ≤ k cost°` for a
+    map `cost` with `h cost = F(cost) k`: `cost` entire, the homomorphism, then `F(cost)` simple. -/
+theorem recip_lax_hom {α γ : O} {h : Rel (El (F.F α)) (El α)} {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)}
+    (hE : @Eq (El α) ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ @Eq (El γ)) (hch : h ≫ cost = F.map cost ≫ k) :
+    F.map cost° ≫ h ≤ k ≫ cost° :=
+  calc F.map cost° ≫ h = F.map cost° ≫ h ≫ @Eq (El α) := by rel_step [] rfl
+    _ ≤ F.map cost° ≫ h ≫ cost ≫ cost° := by rel_step [] hE
+    _ = F.map cost° ≫ F.map cost ≫ k ≫ cost° := by rel_step [] hch
+    _ = (F.map cost)° ≫ F.map cost ≫ k ≫ cost° := by rel_step [] (Relator.map_recip F cost)
+    _ ≤ @Eq (El (F.F γ)) ≫ k ≫ cost° := by rel_step [] (map_simple F hS)
+    _ = k ≫ cost° := by rel_step [] rfl
+
+/-- **dp-cost**, **Proposition 9.2** (companion 09-dynamic, B&dM p.222; instance table **dp-conditions**; freyd
+    `AOP/A9_1` `pres_of_cost`): a map `cost` with `h cost = F(cost) k` and `k` monotonic on `S` make `h` monotonic on
+    `cost S cost°`: `F` keeps composition, `recip_lax_hom`, `k` monotonic, the homomorphism read back. -/
+theorem pres_of_cost {α γ : O} {h : Rel (El (F.F α)) (El α)} {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)}
+    {S : Rel (El γ) (El γ)} (hE : @Eq (El α) ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ @Eq (El γ))
+    (hch : h ≫ cost = F.map cost ≫ k) (hk : F.map S ≫ k ≤ k ≫ S) :
+    F.map (cost ≫ S ≫ cost°) ≫ h ≤ h ≫ cost ≫ S ≫ cost° :=
+  calc F.map (cost ≫ S ≫ cost°) ≫ h = F.map cost ≫ F.map (S ≫ cost°) ≫ h := by
+        rel_step [] (Relator.map_comp F cost (S ≫ cost°))
+    _ = F.map cost ≫ F.map S ≫ F.map cost° ≫ h := by rel_step [] (Relator.map_comp F S cost°)
+    _ ≤ F.map cost ≫ F.map S ≫ k ≫ cost° := by rel_step [] (recip_lax_hom F hE hS hch)
+    _ ≤ F.map cost ≫ k ≫ S ≫ cost° := by rel_step [] hk
+    _ = h ≫ cost ≫ S ≫ cost° := by rel_step [] hch
+
+end Relator
+end Laws
 
 end Rel.Core
 end
