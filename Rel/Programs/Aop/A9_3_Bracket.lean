@@ -66,11 +66,8 @@ theorem rowRec (mct : A.L ⟶ B) :
   calc (dom («at» 0) ≫ tails ≫ L mct : A.L ⟶ B.L)
     -- tails = ⟨𝟙, tail tails⟩ cons on a non-empty list
     _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ cons ≫ L mct := by rel_step [] (tailsUnfold (A := A))
-    -- cons mct′ = (𝟙 × mct′)(mct × 𝟙) cons, cons natural
-    _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ (𝟙 × L mct) ≫ (mct × 𝟙) ≫ cons := by rel_step [] (consNat mct)
-    -- × preserves composition: (𝟙 × mct′)(mct × 𝟙) = mct × mct′
-    _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ (mct × L mct) ≫ cons := by
-        rel_step [prod] (Core.BiRelator.prod.map_comp 𝟙 mct (L mct) 𝟙)
+    -- cons natural: cons mct′ = (mct × mct′) cons
+    _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ (mct × L mct) ≫ cons := by rel_step [] (consNat mct)
     -- ⟨R, S⟩(mct × V) = ⟨R mct, S V⟩
     _ = dom («at» 0) ≫ ⟨mct, tail ≫ tails ≫ L mct⟩ ≫ cons := by
         rel_step [pair, prod] (Core.Rel.rpair_rprodMap 𝟙 (tail ≫ tails) mct (L mct))
