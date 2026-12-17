@@ -1,189 +1,189 @@
-import Rel.Programs.FrameGroup
+import Rel.Programs.FrameStatCalc
 
-/-! The real-valued statistics of `frameStat` (`avg` `var` `svar` `dev` `sdev` `cov` `scov` `corr` `quantile`
-    `skewness` `zScore` `valueProportions` `describe`), each generic over its result's float object `φ`, which each
-    check fixes: its other side read at the program's own `F : f64`, or `𝟙(F)` where that side is `𝟘`. They cast the
-    column's values to `φ` first and sum with prim `sum` there, so integer and `f64` columns both work.
-    Expected rows worked by hand with values exact in binary. -/
+rel_module
+
+/-! The real-valued statistics of `Rel.Programs.FrameStatCalc` (`avg` `var` `svar` `dev` `sdev` `cov` `scov` `corr`
+    `quantile` `genericPercentile` `skewness` `zScore` `valueProportions` `describe`) on integer and `f64` columns,
+    against values worked by hand, exact in binary. The `Quant` rows compile on their own. The `f64`-column
+    rows, the date column, `cumSum` at `f64` and the `f32` result stay in `TestFrameStatT`. -/
+
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameStatCalc
 
 namespace Rel.Lang.TestFrameStat
 
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameStat in
-rel_program frameStatT where
-    obj K = {A,B}
-    obj N
-    obj F : f64
-    obj D : date
-    f : N ⟶ F ≜ {(0,1.5),(1,0.25),(2,2.0)}
-    w1 : N ⟶ F ≜ {(0,0.5)}
-    e : N ⟶ F ≜ 𝟘
-    v : N ⟶ N ≜ {(0,5),(1,3)}
-    x : N ⟶ K×F ≜ {(0,(A,1.5)),(1,(B,0.25)),(2,(A,2.0))}
-    -- 1.5 + 0.25 + 2 = 3.75; squares 2.25 + 0.0625 + 4 = 6.3125
-    test summarize(L(f) ⦇{(∗,0)}, plus⦈ʳ, f) = {(∗,3.75)}
-    test summarize(L(f ⟨𝟙, 𝟙⟩times) ⦇{(∗,0)}, plus⦈ʳ, f) = {(∗,6.3125)}
-    -- one row: its value; no rows: `summarize` has no point to answer at
-    test summarize(L(w1) ⦇{(∗,0)}, plus⦈ʳ, w1) = {(∗,0.5)}
-    test summarize(L(e) ⦇{(∗,0)}, plus⦈ʳ, e) = 𝟘
-    -- integers 5 3 cast to `f64`: 8; the count of `f` cast: 3
-    test summarize(L(v $ F) ⦇{(∗,0)}, plus⦈ʳ, v $ F) = {(∗,8.0)}
-    test count(f) $ F = {(∗,3.0)}
-    -- groups A (rows 0, 2) and B (row 1): 1.5 + 2 = 3.5, 0.25
-    test aggregate(π₁, L(x π₂) ⦇{(∗,0)}, plus⦈ʳ, x) = {(0,(A,3.5)),(1,(B,0.25))}
-    -- prefix sums left to right: 1.5, 1.5 + 0.25 = 1.75, 1.75 + 2 = 3.75; per group A (rows 0, 2): 1.5, 3.5; B: 0.25
-    test cumSum(f) = {(0,1.5),(1,1.75),(2,3.75)}
-    gk : N ⟶ K ≜ {(0,A),(1,B),(2,A)}
-    test sumsBy(gk, f) = {(0,1.5),(1,0.25),(2,3.5)}
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 1
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
 
-    -- an integer column: q's `avg` of longs is a float
-    t : N ⟶ N ≜ {(0,1),(1,4),(2,7)}
-    -- 12/3 = 4; mean square 66/3 = 22, var 22 − 16 = 6, svar 6·3/2 = 9, sdev √9 = 3
-    test summarize(L(t) avg, t) = {(∗,4.0)}
-    test summarize(L(t) var, t) = {(∗,6.0)}
-    test summarize(L(t) svar, t) = {(∗,9.0)}
-    test summarize(L(t) sdev, t) = {(∗,3.0)}
-    -- a = 1 3, b = 3 7: means 2 5, vars 1 4, devs 1 2; mean of ab (3 + 21)/2 = 12, cov 12 − 10 = 2, scov 2·2/1
-    a : N ⟶ N ≜ {(0,1),(1,3)}
-    b : N ⟶ N ≜ {(0,3),(1,7)}
-    test summarize(L(a) dev, a) = {(∗,1.0)}
-    test summarize(L(⟨a, b⟩) cov, a) = {(∗,2.0)}
-    test summarize(L(⟨a, b⟩) scov, a) = {(∗,4.0)}
-    -- 2/(1·2) = 1
-    test summarize(L(⟨a, b⟩) corr, a) = {(∗,1.0)}
-    -- the median is p = 0.5: odd, h = 0.5·2 = 1, row 1 of 1 4 7 is 4; even, 5 2 8 1 sorts to 1 2 5 8, h = 1.5: (2 + 5)/2
-    m4 : N ⟶ N ≜ {(0,5),(1,2),(2,8),(3,1)}
-    test quantile({(∗,0.5)}, t) = {(∗,4.0)}
-    test quantile({(∗,0.5)}, m4) = {(∗,3.5)}
-    -- p = 0, 1: the ends; 1 2 5 8 at p = 0.25: h = 0.75, 1 + 0.75·(2 − 1) = 1.75
-    test quantile({(∗,0.0)}, m4) = {(∗,1.0)}
-    test quantile({(∗,1.0)}, m4) = {(∗,8.0)}
-    test quantile({(∗,0.25)}, m4) = {(∗,1.75)}
-    -- 5 values 9 3 0 6 12 sort to 0 3 6 9 12: p = 0.25 gives h = 1 exactly, 3; p = 0.375, h = 1.5: (3 + 6)/2 = 4.5
-    q5 : N ⟶ N ≜ {(0,9),(1,3),(2,0),(3,6),(4,12)}
-    test quantile({(∗,0.25)}, q5) = {(∗,3.0)}
-    test quantile({(∗,0.375)}, q5) = {(∗,4.5)}
-    -- p outside [0, 1]: no answer
-    test quantile({(∗,1.5)}, q5) = 𝟘
-    -- `genericPercentile`, no interpolation: the sorted row at ⌊h⌋. 1 4 7 at p = 0.5: h = 1, 4; 1 2 5 8 at p = 0.5:
-    -- h = 1.5, row 1 is 2 (`quantile` gives 3.5); p = 0.75: h = 2.25, 5; p = 0, 1: the ends
-    test genericPercentile({(∗,0.5)} 𝟙(F), t) = {(∗,4)}
-    test genericPercentile({(∗,0.5)} 𝟙(F), m4) = {(∗,2)}
-    test genericPercentile({(∗,0.75)} 𝟙(F), m4) = {(∗,5)}
-    test genericPercentile({(∗,0.0)} 𝟙(F), m4) = {(∗,1)}
-    test genericPercentile({(∗,1.0)} 𝟙(F), m4) = {(∗,8)}
-    -- 5 values 0 3 6 9 12 at p = 0.375: h = 1.5, 3; p outside [0, 1]: no answer
-    test genericPercentile({(∗,0.375)} 𝟙(F), q5) = {(∗,3)}
-    test genericPercentile({(∗,1.5)} 𝟙(F), q5) 𝟙(N) = 𝟘
-    test genericPercentile({(∗,-0.25)} 𝟙(F), q5) 𝟙(N) = 𝟘
-    -- an `f64` column and a date column: sorted 0.25 1.5 2 and 2021.12.29 2022.01.08 2022.01.13, p = 0.5 gives h = 1
-    test genericPercentile({(∗,0.5)} 𝟙(F), f) = {(∗,1.5)}
-    dd : N ⟶ D ≜ {(0,2022.01.08),(1,2022.01.13),(2,2021.12.29)}
-    test genericPercentile({(∗,0.5)} 𝟙(F), dd) = {(∗,2022.01.08)}
-    test genericPercentile({(∗,1.0)} 𝟙(F), dd) = {(∗,2022.01.13)}
-    -- a column at the enumerated `K`, in declaration order A B: B A B sorts to A B B, p = 0 gives A, p = 0.5 gives B
-    kk : N ⟶ K ≜ {(0,B),(1,A),(2,B)}
-    test genericPercentile({(∗,0.0)} 𝟙(F), kk) = {(∗,A)}
-    test genericPercentile({(∗,0.5)} 𝟙(F), kk) = {(∗,B)}
-    -- 0 0 0 0 5: μ = 1, deviations −1 −1 −1 −1 4, m2 = 20/5 = 4, m3 = 60/5 = 12, 12/2³ = 1.5; 1 4 7 is symmetric: 0
-    s5 : N ⟶ N ≜ {(0,0),(1,0),(2,5),(3,0),(4,0)}
-    test summarize(L(s5) skewness, s5) = {(∗,1.5)}
-    test summarize(L(t) skewness, t) = {(∗,0.0)}
-    -- 1 4 7: mean 4, sample std 3, so −1 0 1
-    test zScore(t) = {(0,-1.0),(1,0.0),(2,1.0)}
-    -- per group, by composing with `aggregate`: A holds 1 3 (mean 2, svar 2), B holds 4 6 (mean 5, svar 2)
-    g : N ⟶ K×N ≜ {(0,(A,1)),(1,(B,4)),(2,(A,3)),(3,(B,6))}
-    test aggregate(π₁, L(g π₂) avg, g) = {(0,(A,2.0)),(1,(B,5.0))}
-    test aggregate(π₁, L(g π₂) svar, g) = {(0,(A,2.0)),(1,(B,2.0))}
-    -- skewness per group: B holds 1 4 7 (0, symmetric), A holds 0 0 5 0 0 (1.5, as `s5` below)
-    gs : N ⟶ K×N ≜ {(0,(B,1)),(1,(A,0)),(2,(A,0)),(3,(B,4)),(4,(A,5)),(5,(A,0)),(6,(B,7)),(7,(A,0))}
-    test aggregate(π₁, L(gs π₂) skewness, gs) = {(0,(B,0.0)),(1,(A,1.5))}
-    -- one row: mean and median 7, var 0; svar 0·(1/0) is NaN, no row; describe's std null (a sum literal does not
-    -- parse, so it is read back as -1)
-    one : N ⟶ N ≜ {(0,7)}
-    test summarize(L(one) avg, one) = {(∗,7.0)}
-    test summarize(L(one) var, one) = {(∗,0.0)}
-    test summarize(L(one) svar, one) 𝟙(F) = 𝟘
-    test quantile({(∗,0.5)}, one) = {(∗,7.0)}
-    -- zScore: no sample std at one row, so no rows
-    test zScore(one) 𝟙(F) = 𝟘
-    test describe(one) ⟨π₁, ⟨π₂ π₁, ⟨π₂ π₂ π₁ [{(∗,-1.0)}, 𝟙], π₂ π₂ π₂⟩⟩⟩ = {(∗,(1,(7.0,(-1.0,(7,7)))))}
-    -- no rows: no answer (`𝟙(F)` fixes the result object, which `𝟘` does not)
-    z : N ⟶ N ≜ 𝟘
-    test summarize(L(z) avg, z) 𝟙(F) = 𝟘
-    test quantile({(∗,0.5)}, z) = 𝟘
-    test genericPercentile({(∗,0.0)} 𝟙(F), z) 𝟙(N) = 𝟘
-    test describe(z) (𝟙 × (𝟙(F) × 𝟙)) = 𝟘
-    -- count 3, mean 4, sample std 3, min 1, max 7
-    test describe(t) ⟨π₁, ⟨π₂ π₁, ⟨π₂ π₂ π₁ [{(∗,-1.0)}, 𝟙], π₂ π₂ π₂⟩⟩⟩ = {(∗,(3,(4.0,(3.0,(1,7)))))}
-    -- A at 0 2 3, B at 1: 3/4, 1/4
-    k : N ⟶ K ≜ {(0,A),(1,B),(2,A),(3,A)}
-    test valueProportions(𝟙, k) = {(0,(A,0.75)),(1,(B,0.25))}
+def f : Obj.long ⟶ F := {(0, 1.5), (1, 0.25), (2, 2.0)}
+def w1 : Obj.long ⟶ F := {(0, 0.5)}
+def v : Obj.long ⟶ Obj.long := {(0, 5), (1, 3)}
+def x : Obj.long ⟶ K × F := {(0, (K.A, 1.5)), (1, (K.B, 0.25)), (2, (K.A, 2.0))}
+def gk : Obj.long ⟶ K := {(0, K.A), (1, K.B), (2, K.A)}
+-- 1.5 + 0.25 + 2 = 3.75; squares 2.25 + 0.0625 + 4 = 6.3125
+def s1 : Obj.one ⟶ F := summarize (L f ≫ ⦇{((), 0)}, plus⦈ʳ) f
+def s2 : Obj.one ⟶ F := summarize (L (f ≫ ⟨𝟙, 𝟙⟩ ≫ Row.times) ≫ ⦇{((), 0)}, plus⦈ʳ) f
+-- one row: its value; no rows: `summarize` has no point to answer at
+def s3 : Obj.one ⟶ F := summarize (L w1 ≫ ⦇{((), 0)}, plus⦈ʳ) w1
+def s4 : Obj.one ⟶ F := summarize (L (⊥ : Obj.long ⟶ F) ≫ ⦇{((), 0)}, plus⦈ʳ) (⊥ : Obj.long ⟶ F)
+-- integers 5 3 cast to `f64`: 8; the count of `f` cast: 3
+def s5 : Obj.one ⟶ F := summarize (L (v ≫ (Row.«$» : Obj.long ⟶ F)) ≫ ⦇{((), 0)}, plus⦈ʳ) v
+def cnt : Obj.one ⟶ F := count (𝟙 : Obj.long ⟶ Obj.long) f ≫ Row.«$»
+-- groups A (rows 0, 2) and B (row 1): 1.5 + 2 = 3.5, 0.25; per group prefix sums A 1.5, 3.5; B 0.25
+def ag : Obj.long ⟶ K × F := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ ⦇{((), 0)}, plus⦈ʳ) x
+def sb : Obj.long ⟶ F := sumsBy gk f
 
+-- an integer column: 12/3 = 4; mean square 66/3 = 22, var 22 − 16 = 6, svar 6·3/2 = 9, sdev √9 = 3
+def t : Obj.long ⟶ Obj.long := {(0, 1), (1, 4), (2, 7)}
+def av : Obj.one ⟶ F := summarize (L t ≫ avg (𝟙 : Obj.long ⟶ Obj.long)) t
+def vr : Obj.one ⟶ F := summarize (L t ≫ var (𝟙 : Obj.long ⟶ Obj.long)) t
+def sv : Obj.one ⟶ F := summarize (L t ≫ svar (𝟙 : Obj.long ⟶ Obj.long)) t
+def sd : Obj.one ⟶ F := summarize (L t ≫ sdev (𝟙 : Obj.long ⟶ Obj.long)) t
+-- a = 1 3, b = 3 7: means 2 5, vars 1 4, devs 1 2; mean of ab 12, cov 12 − 10 = 2, scov 2·2/1, corr 2/(1·2)
+def a : Obj.long ⟶ Obj.long := {(0, 1), (1, 3)}
+def b : Obj.long ⟶ Obj.long := {(0, 3), (1, 7)}
+def dv : Obj.one ⟶ F := summarize (L a ≫ dev (𝟙 : Obj.long ⟶ Obj.long)) a
+def cv : Obj.one ⟶ F := summarize (L ⟨a, b⟩ ≫ cov (𝟙 : Obj.long ⟶ Obj.long)) a
+def scv : Obj.one ⟶ F := summarize (L ⟨a, b⟩ ≫ scov (𝟙 : Obj.long ⟶ Obj.long)) a
+def cr : Obj.one ⟶ F := summarize (L ⟨a, b⟩ ≫ corr (𝟙 : Obj.long ⟶ Obj.long)) a
+-- 1 4 7: zScore with mean 4, sample std 3; 0 0 5 0 0: skewness 1.5; 1 4 7 symmetric: 0
+def zs : Obj.long ⟶ F := zScore (𝟙 : Obj.long ⟶ Obj.long) t
+def s5c : Obj.long ⟶ Obj.long := {(0, 0), (1, 0), (2, 5), (3, 0), (4, 0)}
+def sk1 : Obj.one ⟶ F := summarize (L s5c ≫ skewness (𝟙 : Obj.long ⟶ Obj.long)) s5c
+def sk2 : Obj.one ⟶ F := summarize (L t ≫ skewness (𝟙 : Obj.long ⟶ Obj.long)) t
+-- per group: A holds 1 3 (mean 2, svar 2), B holds 4 6 (mean 5, svar 2)
+def gg : Obj.long ⟶ K × Obj.long := {(0, (K.A, 1)), (1, (K.B, 4)), (2, (K.A, 3)), (3, (K.B, 6))}
+def ga : Obj.long ⟶ K × F := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (gg ≫ π₂) ≫ avg (𝟙 : Obj.long ⟶ Obj.long)) gg
+def gv : Obj.long ⟶ K × F := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (gg ≫ π₂) ≫ svar (𝟙 : Obj.long ⟶ Obj.long)) gg
+-- skewness per group: B holds 1 4 7 (0), A holds 0 0 5 0 0 (1.5)
+def gs : Obj.long ⟶ K × Obj.long :=
+  {(0, (K.B, 1)), (1, (K.A, 0)), (2, (K.A, 0)), (3, (K.B, 4)), (4, (K.A, 5)), (5, (K.A, 0)), (6, (K.B, 7)), (7, (K.A, 0))}
+def gk2 : Obj.long ⟶ K × F := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (gs ≫ π₂) ≫ skewness (𝟙 : Obj.long ⟶ Obj.long)) gs
+-- one row: mean 7, var 0; svar 0·(1/0) is NaN, no row; describe's std null; zScore none
+def one : Obj.long ⟶ Obj.long := {(0, 7)}
+def o1 : Obj.one ⟶ F := summarize (L one ≫ avg (𝟙 : Obj.long ⟶ Obj.long)) one
+def o2 : Obj.one ⟶ F := summarize (L one ≫ var (𝟙 : Obj.long ⟶ Obj.long)) one
+def o3 : Obj.one ⟶ F := summarize (L one ≫ svar (𝟙 : Obj.long ⟶ Obj.long)) one
+def o4 : Obj.long ⟶ F := zScore (𝟙 : Obj.long ⟶ Obj.long) one
+def o5 : Obj.one ⟶ Obj.long × (F × ((Obj.one + F) × (Obj.long × Obj.long))) := describe (𝟙 : Obj.long ⟶ Obj.long) one
+-- no rows: no answer (a `describe` of `⊥` has no universe to run on; dropped)
+def z0 : Obj.one ⟶ F := summarize (L (⊥ : Obj.long ⟶ Obj.long) ≫ avg (𝟙 : Obj.long ⟶ Obj.long)) (⊥ : Obj.long ⟶ Obj.long)
+-- count 3, mean 4, sample std 3, min 1, max 7
+def ds : Obj.one ⟶ Obj.long × (F × ((Obj.one + F) × (Obj.long × Obj.long))) := describe (𝟙 : Obj.long ⟶ Obj.long) t
+-- A at 0 2 3, B at 1: 3/4, 1/4
+def k : Obj.long ⟶ K := {(0, K.A), (1, K.B), (2, K.A), (3, K.A)}
+def vp : Obj.long ⟶ K × F := valueProportions (𝟙 : Obj.long ⟶ Obj.long) 𝟙 k
 
+/-! Values that leave a bounded object when cubed (7³, 40³): the statistics compute in `F`. -/
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 40
+def bt : Obj.long ⟶ N := {(0, 7), (1, 1), (2, 4)}
+-- sorted 1 4 7: p = 0.75 gives h = 1.5, (4 + 7)/2 = 5.5; ⌊h⌋ = 1: 4; skewness 0; zScore (x − 4)/3
+def bq : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.75)} bt
+def bgp : Obj.one ⟶ N := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.75)} bt
+def bsk : Obj.one ⟶ F := summarize (L bt ≫ skewness (𝟙 : Obj.long ⟶ Obj.long)) bt
+def bzs : Obj.long ⟶ F := zScore (𝟙 : Obj.long ⟶ Obj.long) bt
+-- 40 0 0 0 0: μ = 8, m2 = 256, m3 = 6144, 6144/16³ = 1.5
+def bs5 : Obj.long ⟶ N := {(0, 40), (1, 0), (2, 0), (3, 0), (4, 0)}
+def bsk5 : Obj.one ⟶ F := summarize (L bs5 ≫ skewness (𝟙 : Obj.long ⟶ Obj.long)) bs5
 
--- an `f64` column: the same definitions, the cast to `F` the identity
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameStat in
-rel_program frameStatFloatT where
-    obj N
-    obj F : f64
-    -- 0.5 2 3.5: mean 2; mean square (0.25 + 4 + 12.25)/3 = 5.5, var 5.5 − 4 = 1.5, svar 1.5·3/2 = 2.25, sdev 1.5
-    f : N ⟶ F ≜ {(0,0.5),(1,2.0),(2,3.5)}
-    test summarize(L(f) avg, f) = {(∗,2.0)}
-    test summarize(L(f) var, f) = {(∗,1.5)}
-    test summarize(L(f) svar, f) = {(∗,2.25)}
-    test summarize(L(f) sdev, f) = {(∗,1.5)}
-    -- (x − 2)/1.5
-    test zScore(f) = {(0,-1.0),(1,0.0),(2,1.0)}
-    -- count 3, mean 2, sample std 1.5, min 0.5, max 3.5
-    test describe(f) ⟨π₁, ⟨π₂ π₁, ⟨π₂ π₂ π₁ [{(∗,-1.0)}, 𝟙], π₂ π₂ π₂⟩⟩⟩ = {(∗,(3,(2.0,(1.5,(0.5,3.5)))))}
-    -- symmetric: E[x³] = (0.125 + 8 + 42.875)/3 = 17 = 2·(3·1.5 + 4), so 0
-    test summarize(L(f) skewness, f) = {(∗,0.0)}
-    -- 0 0 0 0 2.5 (`s5` of `frameStatT` halved): μ = 0.5, var 1.25 − 0.25 = 1, E[x³] = 3.125, m3 = 3.125 − 0.5·3.25 = 1.5
-    s5 : N ⟶ F ≜ {(0,0.0),(1,0.0),(2,2.5),(3,0.0),(4,0.0)}
-    test summarize(L(s5) skewness, s5) = {(∗,1.5)}
-    -- a = 0.5 1.5, b = 2a: E[ab] = 2.5, cov 2.5 − 1·2 = 0.5, devs 0.5 1, corr 1
-    a : N ⟶ F ≜ {(0,0.5),(1,1.5)}
-    b : N ⟶ F ≜ {(0,1.0),(1,3.0)}
-    test summarize(L(⟨a, b⟩) cov, a) = {(∗,0.5)}
-    test summarize(L(⟨a, b⟩) corr, a) = {(∗,1.0)}
-    -- 2.5 0.5 3.5 1 sorts to 0.5 1 2.5 3.5: p = 0.5, h = 1.5: (1 + 2.5)/2 = 1.75; p = 0.25, h = 0.75: 0.25·0.5 + 0.75·1
-    m4 : N ⟶ F ≜ {(0,2.5),(1,0.5),(2,3.5),(3,1.0)}
-    test quantile({(∗,0.5)}, m4) = {(∗,1.75)}
-    test quantile({(∗,0.25)}, m4) = {(∗,0.875)}
-    -- q's left fold: 1 + 1e16 = 1e16 (the tie rounds to the even 1e16), 1e16 − 1e16 = 0, so 0/3, where the exact mean
-    -- is 1/3 and the right fold 1 + (1e16 − 1e16) would give it
-    g : N ⟶ F ≜ {(0,1.0),(1,1e16),(2,-1e16)}
-    test summarize(L(g) avg, g) = {(∗,0.0)}
+#rel_compile prog
 
+#guard (prog.s1.map Tab.toList).toOption == some [((), 3.75)]
+#guard (prog.s2.map Tab.toList).toOption == some [((), 6.3125)]
+#guard (prog.s3.map Tab.toList).toOption == some [((), 0.5)]
+#guard (prog.s4.map Tab.toList).toOption == some []
+#guard (prog.s5.map Tab.toList).toOption == some [((), 8.0)]
+#guard (prog.cnt.map Tab.toList).toOption == some [((), 3.0)]
+#guard (prog.ag.map Tab.toList).toOption == some [(0, (K.A, 3.5)), (1, (K.B, 0.25))]
+#guard (prog.sb.map Tab.toList).toOption == some [(0, 1.5), (1, 0.25), (2, 3.5)]
+#guard (prog.av.map Tab.toList).toOption == some [((), 4.0)]
+#guard (prog.vr.map Tab.toList).toOption == some [((), 6.0)]
+#guard (prog.sv.map Tab.toList).toOption == some [((), 9.0)]
+#guard (prog.sd.map Tab.toList).toOption == some [((), 3.0)]
+#guard (prog.dv.map Tab.toList).toOption == some [((), 1.0)]
+#guard (prog.cv.map Tab.toList).toOption == some [((), 2.0)]
+#guard (prog.scv.map Tab.toList).toOption == some [((), 4.0)]
+#guard (prog.cr.map Tab.toList).toOption == some [((), 1.0)]
+#guard (prog.zs.map Tab.toList).toOption == some [(0, -1.0), (1, 0.0), (2, 1.0)]
+#guard (prog.sk1.map Tab.toList).toOption == some [((), 1.5)]
+#guard (prog.sk2.map Tab.toList).toOption == some [((), 0.0)]
+#guard (prog.ga.map Tab.toList).toOption == some [(0, (K.A, 2.0)), (1, (K.B, 5.0))]
+#guard (prog.gv.map Tab.toList).toOption == some [(0, (K.A, 2.0)), (1, (K.B, 2.0))]
+#guard (prog.gk2.map Tab.toList).toOption == some [(0, (K.B, 0.0)), (1, (K.A, 1.5))]
+#guard (prog.o1.map Tab.toList).toOption == some [((), 7.0)]
+#guard (prog.o2.map Tab.toList).toOption == some [((), 0.0)]
+#guard (prog.o3.map Tab.toList).toOption == some []
+#guard (prog.o4.map Tab.toList).toOption == some []
+#guard (prog.o5.map Tab.toList).toOption == some [((), (1, (7.0, (.inl (), (7, 7)))))]
+#guard (prog.z0.map Tab.toList).toOption == some []
+#guard (prog.ds.map Tab.toList).toOption == some [((), (3, (4.0, (.inr 3.0, (1, 7)))))]
+#guard (prog.vp.map Tab.toList).toOption == some [(0, (K.A, 0.75)), (1, (K.B, 0.25))]
 
+/-! `quantile` (linear interpolation) and `genericPercentile` (the sorted row at `⌊h⌋`), `h = p·(n−1)`. -/
+namespace Quant
 
--- the result at an `f32` object: the typed definition fixes `φ` at `H`, whose `sum` adds in `f64` and rounds once
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameStat in
-rel_program frameStatF32T where
-    obj N
-    obj H : f32
-    t : N ⟶ N ≜ {(0,1),(1,4),(2,7)}
-    m : 1 ⟶ H ≜ summarize(L(t) avg, t)
-    test m = {(∗,4.0)}
+-- the median is p = 0.5: odd, h = 1, row 1 of 1 4 7 is 4; even, 5 2 8 1 sorts to 1 2 5 8, h = 1.5: (2 + 5)/2
+def m4 : Obj.long ⟶ Obj.long := {(0, 5), (1, 2), (2, 8), (3, 1)}
+def q5 : Obj.long ⟶ Obj.long := {(0, 9), (1, 3), (2, 0), (3, 6), (4, 12)}
+def kk : Obj.long ⟶ K := {(0, K.B), (1, K.A), (2, K.B)}
+def q1 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.5)} t
+def q2 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.5)} m4
+-- p = 0, 1: the ends; 1 2 5 8 at p = 0.25: h = 0.75, 1 + 0.75·(2 − 1) = 1.75
+def q3 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.0)} m4
+def q4 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 1.0)} m4
+def q6 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.25)} m4
+-- 0 3 6 9 12: p = 0.25 gives h = 1 exactly, 3; p = 0.375, h = 1.5: 4.5; p outside [0, 1]: no answer
+def q7 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.25)} q5
+def q8 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.375)} q5
+def q9 : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 1.5)} q5
+def qo : Obj.one ⟶ F := quantile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.5)} one
+-- no interpolation: 1 4 7 at 0.5: 4; 1 2 5 8 at 0.5: h = 1.5, row 1 is 2; 0.75: h = 2.25, 5; 0, 1: the ends
+def g1 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.5)} t
+def g2 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.5)} m4
+def g3 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.75)} m4
+def g4 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.0)} m4
+def g5 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 1.0)} m4
+def g6 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.375)} q5
+def g7 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 1.5)} q5
+def g8 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), -0.25)} q5
+def g9 : Obj.one ⟶ Obj.long := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.0)} (⊥ : Obj.long ⟶ Obj.long)
+-- an `f64` column: 0.25 1.5 2 at h = 1; a column at `K`, B A B sorts to A B B: p = 0 gives A, 0.5 gives B
+def gf : Obj.one ⟶ F := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.5)} f
+def gka : Obj.one ⟶ K := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.0)} kk
+def gkb : Obj.one ⟶ K := genericPercentile (𝟙 : Obj.long ⟶ Obj.long) {((), 0.5)} kk
 
+#rel_compile prog
 
+#guard (prog.q1.map Tab.toList).toOption == some [((), 4.0)]
+#guard (prog.q2.map Tab.toList).toOption == some [((), 3.5)]
+#guard (prog.q3.map Tab.toList).toOption == some [((), 1.0)]
+#guard (prog.q4.map Tab.toList).toOption == some [((), 8.0)]
+#guard (prog.q6.map Tab.toList).toOption == some [((), 1.75)]
+#guard (prog.q7.map Tab.toList).toOption == some [((), 3.0)]
+#guard (prog.q8.map Tab.toList).toOption == some [((), 4.5)]
+#guard (prog.q9.map Tab.toList).toOption == some []
+#guard (prog.qo.map Tab.toList).toOption == some [((), 7.0)]
+#guard (prog.g1.map Tab.toList).toOption == some [((), 4)]
+#guard (prog.g2.map Tab.toList).toOption == some [((), 2)]
+#guard (prog.g3.map Tab.toList).toOption == some [((), 5)]
+#guard (prog.g4.map Tab.toList).toOption == some [((), 1)]
+#guard (prog.g5.map Tab.toList).toOption == some [((), 8)]
+#guard (prog.g6.map Tab.toList).toOption == some [((), 3)]
+#guard (prog.g7.map Tab.toList).toOption == some []
+#guard (prog.g8.map Tab.toList).toOption == some []
+#guard (prog.g9.map Tab.toList).toOption == some []
+#guard (prog.gf.map Tab.toList).toOption == some [((), 1.5)]
+#guard (prog.gka.map Tab.toList).toOption == some [((), K.A)]
+#guard (prog.gkb.map Tab.toList).toOption == some [((), K.B)]
 
--- a bounded object: 7³ = 343 and 40³ lie outside `N`, so the cubes, deviations and weights are computed in `F`
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameStat in
-rel_program frameStatBoundT where
-    obj N = 0…40
-    obj F : f64
-    t : N ⟶ N ≜ {(0,7),(1,1),(2,4)}
-    -- sorted 1 4 7: p = 0.75 gives h = 1.5, (4 + 7)/2 = 5.5; skewness 0 (symmetric); zScore (x − 4)/3
-    test quantile({(∗,0.75)}, t) = {(∗,5.5)}
-    -- at h = 1.5, ⌊h⌋ = 1: 4; the bounded positions cast to `Z`
-    test genericPercentile({(∗,0.75)} 𝟙(F), t) = {(∗,4)}
-    test summarize(L(t) skewness, t) = {(∗,0.0)}
-    test zScore(t) = {(0,1.0),(1,-1.0),(2,0.0)}
-    -- 40 0 0 0 0: μ = 8, m2 = (32² + 4·8²)/5 = 256, m3 = (32³ − 4·8³)/5 = 6144, 6144/16³ = 1.5
-    s5 : N ⟶ N ≜ {(0,40),(1,0),(2,0),(3,0),(4,0)}
-    test summarize(L(s5) skewness, s5) = {(∗,1.5)}
+end Quant
 
-
+#guard (prog.bq.map Tab.toList).toOption == some [((), 5.5)]
+#guard (prog.bgp.map Tab.toList).toOption == some [((), 4)]
+#guard (prog.bsk.map Tab.toList).toOption == some [((), 0.0)]
+#guard (prog.bzs.map Tab.toList).toOption == some [(0, 1.0), (1, -1.0), (2, 0.0)]
+#guard (prog.bsk5.map Tab.toList).toOption == some [((), 1.5)]
 
 end Rel.Lang.TestFrameStat
