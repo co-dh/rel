@@ -1271,6 +1271,9 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         off: &'b core::sync::atomic::AtomicBool,
         /// block `b` has no metadata-only answer (`Scan::varies`), so every probe declines it at one read
         varies: Vec<bool>,
+        /// the answer is written at the widths of the operands' envelopes (`bound`, Lean `kscanFloor`): `x*y` of two `i64`
+        /// `foR` columns, every row a segment, no chain, no null, an answer neither boolean nor segment ends
+        env: bool,
     }
     impl ScanProd<'_, '_> {
         /// The answer words of the rows `lo ..` (one block) into `o`, each cut by `low`.
@@ -1347,6 +1350,14 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             }
             true
         }
+        /// The product's envelope from the operands' block ends: the least and greatest of the four corner products, none
+        /// where one overflows `i64` (then the whole answer is written exactly).
+        fn bound(&self, b: usize) -> Option<(i64, i64)> {
+            if !self.env || self.step != 1 { return None }
+            let ((a, c), (d, e)) = (crate::scan::ends(self.r.seed.coc(b)?, b), crate::scan::ends(self.r.xs.first()?.coc(b)?, b));
+            let k = [a.checked_mul(d)?, a.checked_mul(e)?, c.checked_mul(d)?, c.checked_mul(e)?];
+            Some((k.into_iter().min()?, k.into_iter().max()?))
+        }
         fn ends(&self, b: usize) -> Option<(i64, i64)> {
             if self.has_nul || self.varies.get(b) == Some(&true) { return None }
             if let Some(s) = self.scale(b) { return Some((s.min, s.max)) }
@@ -1365,7 +1376,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     let post_divisors = ChainDivisor::prepare(post);
     let off = core::sync::atomic::AtomicBool::new(false);
     let mut prod = ScanProd { r, post, post_divisors: &post_divisors, low, cut, last, fin: &fin, has_nul, scale, step: want.map_or(1, |w| w.1), off: &off,
-        varies: r.varies() };
+        varies: r.varies(), env: op == 2 && s == 4 && t != QT_BOOLEAN && !ends && r.seg.is_none() && pre.is_empty() && post.is_empty() && !has_nul
+            && es.len() == 2 && es.iter().all(|&(_, e)| e.tag() == tag::FOR) };
     if ends {
         // only the blocks holding a segment's last row are folded (from their carry), and only those rows are kept
         let bs: Vec<(usize, usize, usize)> = Grid { n, lg: crate::DEFAULT_LG }.walk().collect();

@@ -796,8 +796,8 @@ theorem kscan_first_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
   refine ⟨ha, ?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]
+  · rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [List.map_nil, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hr
@@ -847,8 +847,8 @@ theorem kscan_null_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List 
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
   refine ⟨?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]
+  · rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [↓reduceIte, List.length_cons, List.length_nil, List.drop_succ_cons, List.drop_zero, List.nil_append, List.append_eq, List.map_id', List.map_id,
