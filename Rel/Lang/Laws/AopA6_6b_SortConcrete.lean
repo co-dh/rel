@@ -70,41 +70,6 @@ theorem Tm.selectionSort_den {B : Obj} {P O : Tm (.arr B) (.arr B)} {K : Tm (.pr
   obtain rfl : xs = u := hOid xs u hu
   exact ⟨xs, (congrFun (congrFun hP w) xs).mp hPu, hu⟩
 
-/-- p.153: the converse of the fold unfolds one `select` at a time, `X° = e°nil ∪ select (X°×𝟙) snoc`. -/
-theorem Tm.sortRec_den {B : Obj} {S : Tm (.arr B) (.prod (.arr B) B)} {e : Tm .one (.arr B)} (ρ : Val) :
-    (Tm.comp Tm.id (Tm.fold (Tm.ran e) S.conv)).conv.den ρ
-      = (Tm.join (Tm.comp e.conv (Tm.nil : Tm .one (.arr B)))
-          (Tm.comp (Tm.comp S (Tm.pair (Tm.comp .outl (Tm.comp Tm.id (Tm.fold (Tm.ran e) S.conv)).conv) (Tm.comp .outr .id)))
-            (Tm.snocRow B))).den ρ := by
-  apply Core.Rel.ext
-  intro w xs
-  induction xs using snocInd generalizing w with
-  | nil =>
-    simp only [↓pairComp_den, Tm.nil, Prim.den_nilRow, Tm.den, Prim.den_snoc, nilDen,
-      Core.Rel.rprodMap, flip, Function.flip_def, Core.Rel.graph, Relation.Comp, Pi.sup_apply, sup_Prop_eq, exists_eq_left, exists_eq_left']
-    rw [foldDen_empty]
-    constructor
-    · rintro ⟨a, ha⟩
-      obtain ⟨m, hm⟩ := (ranSeed_iff ρ e w).1 ⟨a, ha⟩
-      exact Or.inl ⟨m, hm, by simp⟩
-    · rintro (⟨m, hm, -⟩ | ⟨b, -, h⟩)
-      · exact (ranSeed_iff ρ e w).2 ⟨m, hm⟩
-      · exact absurd h (by simp)
-  | snoc L x ih =>
-    simp only [↓pairComp_den, Tm.nil, Prim.den_nilRow, Tm.den, Prim.den_snoc, nilDen,
-      Core.Rel.rprodMap, flip, Function.flip_def, Core.Rel.graph, Relation.Comp, Pi.sup_apply, sup_Prop_eq, exists_eq_left, exists_eq_left']
-    rw [foldDen_snoc]
-    constructor
-    · rintro ⟨u, hu, hS⟩
-      exact Or.inr ⟨(L, x), ⟨(u, x), hS, hu, rfl⟩, rfl⟩
-    · rintro (⟨m, -, h⟩ | ⟨⟨L', x'⟩, ⟨⟨u, y⟩, hS, hf, hs⟩, h⟩)
-      · exact absurd h (by simp)
-      · dsimp only at h hs hf
-        obtain ⟨rfl, h2⟩ := List.append_inj' h rfl
-        obtain rfl := (List.cons.inj h2).1
-        subst hs
-        exact ⟨u, hf, hS⟩
-
 /-- `xs` is `Q`-pairwise iff at every suffix `h :: t`, `h` is `Q`-related to every element of `t`. -/
 theorem pairwise_iff_drop {α : Type} (Q : α → α → Prop) (xs : List α) :
     xs.Pairwise Q ↔ ∀ k h t, xs.drop k = h :: t → ∀ x ∈ t, Q h x := by
