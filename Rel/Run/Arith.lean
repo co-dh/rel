@@ -186,50 +186,61 @@ def nulStepCol (s : String) (k : UInt8) (n : USize) (x y : Opt .i64 n) : Except 
     [(.sub, nulWord)]
   scanOpt .min false .i64 .i64 n none [(n, d), (n, p.1)]
 
-/-- **The row `s` of `arithOps` on the pairs `X`** (`rowDens`: `stepOn`): `stepColsAt` of the two components, the
-    rows it keeps with their answers (`Tab.keep`, no `canon`), the run failing where an `i64` answer overflowed
-    (`arithOvf`). The row is the first argument so `kernRows` names one constant for every name, as `Tab.floatOp`. -/
-def arithOp (s : String) {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) :=
-  match arithOps.lookup s, A, B, X with
-  | some k, .prod (.atom t) (.atom t'), .atom u, X =>
+/-- **The row `s` of `arithOps` after the keys of `T`** (`GenK.after`'s form, `rowDens`: `stepOn`): `stepColsAt` of
+    the two components of `T`'s values, the rows it keeps with their answers keyed as in `T` (`Tab.keep`, no `canon`),
+    the run failing where an `i64` answer overflowed (`arithOvf`). So `r ≫ s` maps `r`'s rows as they are, duplicates
+    kept (owner decision R). The row is the first argument so `kernRows` names one constant for every name. -/
+def arithMap (s : String) {K A B : Obj} (T : Tab K A) : Except String (Tab K B) :=
+  match arithOps.lookup s, A, B, T with
+  | some k, .prod (.atom t) (.atom t'), .atom u, ⟨n, Y, X⟩ =>
     if h : t = u ∧ t' = u then do
       let (w, b) ← stepColsAt u k n (h.1 ▸ (X.1 : Arr t n)) (h.2 ▸ (X.2 : Arr t' n))
       arithOvf s X b
-      Tab.keep (k := .prod (.atom t) (.atom t')) (v := .atom u) ⟨n, X, w⟩ b
+      Tab.keep (k := K) (v := .atom u) ⟨n, Y, w⟩ b
     else .error s!"{s} runs from a pair of one number object to it, found {repr t}×{repr t'} to {repr u}"
-  | some k, .prod (.opt (.atom .i64)) (.opt (.atom .i64)), .opt (.atom .i64), X =>
+  | some k, .prod (.opt (.atom .i64)) (.opt (.atom .i64)), .opt (.atom .i64), ⟨n, Y, X⟩ =>
     match nulVerb k with
     | some (o, b, f) => do
       let x : Opt .i64 n := X.1; let y : Opt .i64 n := X.2
       -- an op `kscan` orders null by reads the columns itself; any other propagates null (`nulStepCol`)
       let r ← if o.nulFold = some (b, f) then scanOpt o false .i64 .i64 n none [(n, x.enc), (n, y.enc)]
         else nulStepCol s k n x y
-      pure ⟨n, X, r⟩
+      pure ⟨n, Y, r⟩
     | none => .error s!"{s} on 1+i64: a zero divisor drops a non-null row, which a `1+i64` answer cannot"
   | some _, _, _, _ => .error s!"{s} runs from a pair of one number object to it"
   | none, _, _, _ => .error s!"{s}: no value verb"
 
-/-- **The row `succ` on the values `X`** (`rowDens`: `succOn`): `succCol`, `Tab.succ`'s step without its universe;
-    the run fails at `Int64.maxValue`, whose `u + 1` would wrap to the null (owner decision, as `arithOvf`). -/
-def succOp {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) :=
-  match A, B, X with
-  | .atom .i64, .atom .i64, X => do
+/-- **The row `s` of `arithOps` on the pairs `X`**: `arithMap` keyed by `X` itself. -/
+def arithOp (s : String) {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) := arithMap s (K := A) ⟨n, X, X⟩
+
+/-- **The row `succ` after the keys of `T`** (`rowDens`: `succOn`): `succCol` of `T`'s values keyed as in `T`,
+    `Tab.succ`'s step without its universe; the run fails at `Int64.maxValue`, whose `u + 1` would wrap to the null
+    (owner decision, as `arithOvf`). -/
+def succMap {K A B : Obj} (T : Tab K A) : Except String (Tab K B) :=
+  match A, B, T with
+  | .atom .i64, .atom .i64, ⟨n, Y, X⟩ => do
     let s ← succCol n (Arr.enc X)
     failAt (A := .long) X (← colMap .first n (Arr.enc X) (Arr.enc X) .i64 .i64 [] [(.eq, 0x7FFFFFFFFFFFFFFF)])
       fun x i => match Arr.read (t := .i64) x i with
         | .ok u => s!"succ: i64 overflow at succ({u.toInt})"
         | .error e => s!"succ: i64 overflow, and reading its row failed: {e}"
-    pure ⟨n, X, s⟩
+    pure ⟨n, Y, s⟩
   | _, _, _ => .error "succ runs from an object of i64 to it"
 
-/-- **The row `mix` on the values `X`** (`rowDens`: `mixOn`): one `kscan` map of `Op.mix`, each word to splitmix64 at
-    that counter (`Op.mixWord`); every value has an image, so nothing is dropped. -/
-def mixOp {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) :=
-  match A, B, X with
-  | .atom .i64, .atom .i64, X => do
+/-- **The row `succ` on the values `X`**: `succMap` keyed by `X` itself. -/
+def succOp {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) := succMap (K := A) ⟨n, X, X⟩
+
+/-- **The row `mix` after the keys of `T`** (`rowDens`: `mixOn`): one `kscan` map of `Op.mix`, each word to
+    splitmix64 at that counter (`Op.mixWord`), keyed as in `T`; every value has an image, so nothing is dropped. -/
+def mixMap {K A B : Obj} (T : Tab K A) : Except String (Tab K B) :=
+  match A, B, T with
+  | .atom .i64, .atom .i64, ⟨n, Y, X⟩ => do
     let s ← colArr .mix n (Arr.enc X) (Arr.enc X)
-    pure ⟨n, X, s⟩
+    pure ⟨n, Y, s⟩
   | _, _, _ => .error "mix runs from an object of i64 to it"
+
+/-- **The row `mix` on the values `X`**: `mixMap` keyed by `X` itself. -/
+def mixOp {A B : Obj} {n : USize} (X : Vals A n) : Except String (Tab A B) := mixMap (K := A) ⟨n, X, X⟩
 
 end Tab
 
