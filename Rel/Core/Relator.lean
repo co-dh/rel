@@ -63,6 +63,18 @@ theorem Rel.rpair_snd_recip {α β γ : Type} (R : Rel α γ) :
     Rel.junc (R ≫ Rel.inl) (S ≫ Rel.inr) = Sum.LiftRel R S :=
   Rel.ext fun x y => by cases x <;> cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph]
 
+/-- `inl (R + S) = R inl`: the sum map on the left summand (B&dM 2.6). -/
+theorem Rel.inl_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    (Rel.inl : Rel α (α ⊕ β)) ≫ Sum.LiftRel R S = R ≫ Rel.inl :=
+  Rel.junc_inl_inr_eq_liftRel R S ▸ Rel.ext fun x y => by
+    cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph, Relation.Comp]
+
+/-- `inr (R + S) = S inr`: the sum map on the right summand (B&dM 2.6). -/
+theorem Rel.inr_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    (Rel.inr : Rel β (α ⊕ β)) ≫ Sum.LiftRel R S = S ≫ Rel.inr :=
+  Rel.junc_inl_inr_eq_liftRel R S ▸ Rel.ext fun x y => by
+    cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph, Relation.Comp]
+
 /-- `inl° R inl ∪ inr° S inr = R+S`: `junc_inl_inr_eq_liftRel` with `junc` unfolded, as a program's `⊕` elaborates and
     `rel_fin` reads it, so both spellings normalise to `Sum.LiftRel`. -/
 theorem Rel.inl_inr_union_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :

@@ -51,12 +51,15 @@ theorem expandV (expand snoc : S × C ⟶ S) (fill V : S ⟶ S) (istab nottab : 
     (hsnoc : snoc ≫ V° ≤ snoc ⊔ π₁ ≫ V°) (hnt : nottab ≤ 𝟙) :
     expand ≫ V° ≤ expand ⊔ π₁ ≫ V° :=
   calc expand ≫ V° = (istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) ≫ V° := by rel_step [] hexp
-    _ = istab ≫ π₁ ≫ fill ≫ V° ⊔ nottab ≫ snoc ≫ V° := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) V°)
+    _ = istab ≫ π₁ ≫ fill ≫ V° ⊔ nottab ≫ snoc ≫ V° := by
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) V°)
     _ = istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc ≫ V° := by rel_step [] hfill
     _ ≤ istab ≫ π₁ ≫ fill ⊔ nottab ≫ (snoc ⊔ π₁ ≫ V°) := by rel_step [] hsnoc
-    _ = istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ nottab ≫ π₁ ≫ V°) := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) nottab snoc (π₁ ≫ V°))
+    _ = istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ nottab ≫ π₁ ≫ V°) := by
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) nottab snoc (π₁ ≫ V°))
     _ ≤ istab ≫ π₁ ≫ fill ⊔ (nottab ≫ snoc ⊔ π₁ ≫ V°) := by rel_step [] hnt
-    _ = (istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) ⊔ π₁ ≫ V° := by rel_step [] (sup_assoc (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) (π₁ ≫ V°))
+    _ = (istab ≫ π₁ ≫ fill ⊔ nottab ≫ snoc) ⊔ π₁ ≫ V° := by
+        rel_step [] (sup_assoc (istab ≫ π₁ ≫ fill) (nottab ≫ snoc) (π₁ ≫ V°))
     _ = expand ⊔ π₁ ≫ V° := by rel_step [] hexp
 
 
@@ -75,7 +78,8 @@ theorem colLeTbcCol : col ≤ ⦇⟨z, z⟩, tc⦈ ≫ π₂ :=
     `π₂`, `⟨z, z⟩ π₂ = z` as `z` is entire and `tc`'s column being `count`'s (`tcCount`), `⊒` by `colLeTbcCol`. -/
 theorem tbcColSnd : ⦇⟨z, z⟩, tc⦈ ≫ π₂ = col :=
   calc ⦇⟨z, z⟩, tc⦈ ≫ π₂ = col := by
-        rel_step [col] (le_antisymm (compLeFold (le_of_eq (Core.Rel.rpair_snd (zEntire (A := Obj.one)))) tcCount) colLeTbcCol)
+        rel_step [col]
+          (le_antisymm (compLeFold (le_of_eq (Core.Rel.rpair_snd (zEntire (A := Obj.one)))) tcCount) colLeTbcCol)
 
 /-- companion §10.2 entab-tbc-col (p.251), B&dM p.251: `⟨tbc, col⟩ = ⦇⟨z, z⟩, tc⦈`. The column by `tbcColSnd`; the fold
     is simple (`foldLSimple`: `⟨z, z⟩` and `tc` are), so it enters the pair (`mapCompPairGe`, `compPairLe`);
@@ -94,8 +98,10 @@ theorem tbcSnoc : tbc = e° ≫ z ⊔ Row.snoc° ≫ (⟨tbc, col⟩ × 𝟙) �
   calc tbc = (e° ≫ ⟨z, z⟩ ⊔ Row.snoc° ≫ (⦇⟨z, z⟩, tc⦈ × 𝟙) ≫ tc) ≫ π₁ := by
         rel_step [tbc, e, nil] (foldLCancel (pair z z) tc)
     _ = e° ≫ ⟨z, z⟩ ≫ π₁ ⊔ Row.snoc° ≫ (⦇⟨z, z⟩, tc⦈ × 𝟙) ≫ tc ≫ π₁ := by
-        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (e° ≫ pair z z) (Row.snoc° ≫ (⦇pair z z, tc⦈ × 𝟙) ≫ tc) π₁)
-    _ = e° ≫ z ⊔ Row.snoc° ≫ (⦇⟨z, z⟩, tc⦈ × 𝟙) ≫ tc ≫ π₁ := by rel_step [] (Core.Rel.rpair_fst (R := z (A := Obj.one)) (zEntire (A := Obj.one)))
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (e° ≫ pair z z)
+          (Row.snoc° ≫ (⦇pair z z, tc⦈ × 𝟙) ≫ tc) π₁)
+    _ = e° ≫ z ⊔ Row.snoc° ≫ (⦇⟨z, z⟩, tc⦈ × 𝟙) ≫ tc ≫ π₁ := by
+        rel_step [] (Core.Rel.rpair_fst (R := z (A := Obj.one)) (zEntire (A := Obj.one)))
     _ = e° ≫ z ⊔ Row.snoc° ≫ (⟨tbc, col⟩ × 𝟙) ≫ tc ≫ π₁ := by rel_step [] tbcCol
 
 end EntabTbc
@@ -109,18 +115,21 @@ section EntabLaws
     `nil V° = nil`, (10.2.2a) `expand V° ⊑ expand ⊔ π₁ V°` (`expandV`), the unfold read back with `⊔`, `π₁`
     natural, and the induction `detab ⊔ snoc° π₁ detab V° ⊑ R° detab` (`hind`). -/
 theorem detabV (expand : C.L × C ⟶ C.L) (detab V R : C.L ⟶ C.L)
-    (hd : detab = (nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) (hnil : (nil (A := Obj.one) (B := C)) ≫ V° = nil)
+    (hd : detab = (nil (A := Obj.one))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand)
+    (hnil : (nil : Obj.one ⟶ C.L) ≫ V° = nil)
     (hexp : expand ≫ V° ≤ expand ⊔ π₁ ≫ V°) (hind : detab ⊔ Row.snoc° ≫ π₁ ≫ detab ≫ V° ≤ R° ≫ detab) :
     detab ≫ V° ≤ R° ≫ detab :=
-  calc detab ≫ V° = ((nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) ≫ V° := by rel_step [] hd
-    _ = (nil (A := Obj.one) (B := C))° ≫ nil ≫ V° ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand ≫ V° := by
-        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((nil (A := Obj.one) (B := C))° ≫ nil) (Row.snoc° ≫ (detab × 𝟙) ≫ expand) V°)
-    _ = (nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand ≫ V° := by rel_step [] hnil
-    _ ≤ (nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ (expand ⊔ π₁ ≫ V°) := by rel_step [] hexp
-    _ = (nil (A := Obj.one) (B := C))° ≫ nil ⊔ (Row.snoc° ≫ (detab × 𝟙) ≫ expand ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V°) := by
+  calc detab ≫ V° = ((nil (A := Obj.one))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) ≫ V° := by rel_step [] hd
+    _ = (nil (A := Obj.one))° ≫ nil ≫ V° ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand ≫ V° := by
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((nil (A := Obj.one))° ≫ nil)
+          (Row.snoc° ≫ (detab × 𝟙) ≫ expand) V°)
+    _ = (nil (A := Obj.one))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand ≫ V° := by rel_step [] hnil
+    _ ≤ (nil (A := Obj.one))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ (expand ⊔ π₁ ≫ V°) := by rel_step [] hexp
+    _ = (nil (A := Obj.one))° ≫ nil ⊔ (Row.snoc° ≫ (detab × 𝟙) ≫ expand ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V°) := by
         rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (Row.snoc° ≫ (detab × 𝟙)) expand (π₁ ≫ V°))
-    _ = ((nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V° := by
-        rel_step [] (sup_assoc ((nil (A := Obj.one) (B := C))° ≫ nil) (Row.snoc° ≫ (detab × 𝟙) ≫ expand) (Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V°))
+    _ = ((nil (A := Obj.one))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V° := by
+        rel_step [] (sup_assoc ((nil (A := Obj.one))° ≫ nil) (Row.snoc° ≫ (detab × 𝟙) ≫ expand)
+          (Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V°))
     _ = detab ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V° := by rel_step [] hd
     _ = detab ⊔ Row.snoc° ≫ π₁ ≫ detab ≫ V° := by rel_step [] (prodCompFstEntire detab (domId (A := C)))
     _ ≤ R° ≫ detab := hind
