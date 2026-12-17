@@ -629,7 +629,8 @@ partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array N
 
 /-- The converse laws `c(ps)° = c'(ps)` (`decl`) proved outside `own` of a definition among `cs`: `@[rel law]` theorems
     and imported `rel_module` theorems. The importer reads them, since the program defining `c` may be compiled before
-    the law's module (the prelude's `perm`, `Rel.Prelude.permRecip`), and `Expand.read` applies them to `c`'s home. -/
+    the law's module (the prelude's `perm`, `Rel.Prelude.permRecip`); `Expand.read` applies them to the importer's own
+    calls of `c`. -/
 def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program := do
   let env ← getEnv
   let rels := (relModExt.getState env)

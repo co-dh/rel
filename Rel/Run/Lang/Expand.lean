@@ -597,7 +597,7 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
     `n` is the program `emitter`'s, else under `emitter`. The expansion gives the call's type and is what the
     analyses read. -/
 def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty : OExp × OExp) (vs : List String)
-    (c emitter : Lean.Name) (calls : Lean.Name → Option Once) (selfs : List Lean.Name) (d : Def) : Def :=
+    (c emitter : Lean.Name) (calls : Lean.Name → Option Once) (cs : List (String × String)) (d : Def) : Def :=
   { d with apply := fun p as => do
       let r ← d.apply p as
       let (bs, m) ← (qs.zip as).foldlM (fun (bs, m) (P, a) => do
@@ -677,9 +677,11 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         throw ⟨p, .internal s!"`{o.const}`'s body reads the variables {free}, which its call binds not ({o.binds})"⟩
       xs := ys
       let { const := k, vars := fl, tst, kf } := sigOf o
-      -- `n(ps)° = n(ps)` a theorem of a program read (`selfs`): its own converse, the constant `k` itself; any other
-      -- converse is the one `convTm` derives from the body (`Tm.call`), whatever the theorems say
-      let own := if selfs.contains c then some k else none
+      -- `n(ps)° = n(ps)` a theorem of its program (`convs cs`): its own converse, the constant `k` itself; any other
+      -- converse is the one `convTm` derives from the body (`Tm.call`), whatever the theorems say. A law another program
+      -- states of `n` applies to that program's terms only (`#rel_compile` reads them with it), so every importer builds
+      -- `n`'s calls alike
+      let own := match cs.lookup n with | some n' => if n' == n then some k else none | none => none
       let (ks, ph, t, cv) := (o.binds, o.ph, o.res, own <|> convOf o)
       let us := us ++ ix.toList
       unless us.length == fl.length do
@@ -1042,7 +1044,7 @@ def RelatorObligation.error (o : RelatorObligation) (missing : List String) : Er
 def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lean.Name) (calls : Lean.Name → Option Once)
     (emitting : Bool) (emitter : Lean.Name) (specs : List Once) (imported : Bool := false) (rt₀ : Rt := [])
     (thmSigs : Lean.Name → Option ThmSig := fun _ => none) (check : Bool := true)
-    (deferLaws : Option (IO.Ref (Array RelatorObligation)) := none) (selfs : List Lean.Name := []) :
+    (deferLaws : Option (IO.Ref (Array RelatorObligation)) := none) :
     EM (Env × List (String × Res) × List (String × Top) × List Chk × Thms × List Once × Rt × List Io ×
     List (String × Res) × List (String × Except Err Res)) := do
   let mut env := env
@@ -1208,7 +1210,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
           let vs := varsOf qs ty
           let c := Parse.constOf own n
           if (calls c).isSome then
-            env := { env with defs := (n, wrap n (callDef env p n qs e ty vs c emitter calls selfs d)) :: env.defs }; continue
+            env := { env with defs := (n, wrap n (callDef env p n qs e ty vs c emitter calls (convs prog) d)) :: env.defs }; continue
           -- built once for `emit`, which adds its constant before any constant that calls it; the uses after it
           -- outside a body expand it, since its constant is built after the program is read, so that an error a use
           -- raises in the body, in the use's words, comes first
@@ -1311,7 +1313,7 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
     unless specs.any (·.key == c) do
       let (o, sp) ← once { env₀ with defs := mine ++ env₀.defs } p n qs e ty vs c c (qs.map fun _ => (none, none)) [] specs
       specs := sp ++ o.toList
-    mine := (n, wrap n (callDef env₀ p n qs e ty vs c emitter calls selfs d)) :: mine
+    mine := (n, wrap n (callDef env₀ p n qs e ty vs c emitter calls (convs prog) d)) :: mine
   pure (env, ds, pr, cs, (ths, bad), specs, rt, io, keyed, dens)
 
 /-- `o` with each object name `q` renames, the rest as written: the names of a declared type. -/
@@ -1347,14 +1349,10 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
   -- the imports' run-time names and the statements `n.io` runs for them, each by its constant (`rtName`)
   let mut rt : Rt := []
   let mut io : List Io := []
-  -- the definitions that are their own converse (`convs`), by constant, whichever program states it: an importer
-  -- reads a law of the prelude's `perm` that the prelude, compiled before the law's module, cannot (`#rel_compile`)
-  let selfs := (homes ++ [(own, prog)]).flatMap fun (h, hp) => (convs hp).filterMap fun (c, c') =>
-    if c != c' then none else some (match res h c with | .ext x => x.const | _ => Parse.constOf h c)
   for (h, hp) in homes do
     let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
     let (e, _, _, _, _, sp, rt', io', _, _) ←
-      (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check) (selfs := selfs)).adapt (Err.inProg h.toString)
+      (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp
     let cn (y : String) : String := if rt.any (·.1 == y) then y else (Parse.constOf h y).toString
     io := io ++ io'.map (·.rename cn)
@@ -1375,9 +1373,18 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
         | true, none, some (xs, b), _ => pfx := (x.const.toString, (xs, b.qual qo)) :: pfx; ext := (df.map (x.const, ·)).toList ++ ext
         | false, _, _, some df => ext := (x.const, df) :: ext
         | _, _, _, _ => pure ()
+  -- `c(ps)° = c(ps)` the program states of an imported `c` (`convs`; `#rel_compile` reads the kernel's laws with it,
+  -- since `c`'s home may compile before the law's module): its own calls of `c` run `c` for the converse. The home's
+  -- calls stay as every importer builds them, so the constants each importer emits for them agree (the registry)
+  let selfs := (convs prog).filterMap fun (c, c') => if c != c' then none else match res own c with
+    | .ext x => some x.const | _ => none
+  ext := ext.map fun (k, df) => if !selfs.contains k then (k, df) else (k, { df with apply := fun p as => do
+    match ← df.apply p as with
+    | .rel (.call q c us xs ts alt a b ks ph t _ tst) s t' => pure (.rel (.call q c us xs ts alt a b ks ph t (some c) tst) s t')
+    | r => pure r })
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
   let (e, ds, ps, cs, ths, os, _, io', ks, dens) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
-    false rt thmSigs check deferLaws selfs
+    false rt thmSigs check deferLaws
   pure (ds, ps, cs, ths, e.objs, os, io ++ io', ks, dens)
 
 /-! ### Constants as the `Expr` that builds them (`tmE`), and the registry -/
