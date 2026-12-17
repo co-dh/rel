@@ -44,13 +44,17 @@ def relkLib (pkg : Package) : FetchM (Job System.FilePath) := do
 /-- The kernels every `@[extern]` of `RelKernel` names; a precompiled module's shared library links it. -/
 extern_lib relk pkg := relkLib pkg
 
-/-- The modules under `Rel/Kernel` and `Rel/KernelSpec`, read from the directory and split into (tests, the rest). A
-    test is a module whose name matches `*Test*`, as the Makefile's test gates read it. -/
-def kernelModules (dir : System.FilePath) : IO (Array Lean.Name × Array Lean.Name) := do
-  let files := (← (dir / "Rel" / "Kernel").walkDir) ++ (← (dir / "Rel" / "KernelSpec").walkDir)
+/-- The modules under the directories `subs` of `dir`, sorted: a shared library links in glob order, and `readDir` order
+    differs between checkouts, so an unsorted glob relinks it, and rebuilds every module loading it, in each new one. -/
+def modulesIn (dir : System.FilePath) (subs : List System.FilePath) : IO (Array Lean.Name) := do
+  let files ← subs.foldlM (fun a s => return a ++ (← (dir / s).walkDir)) #[]
   let mods ← (files.filter (·.extension == some "lean")).mapM (Lean.moduleNameOfFileName · (some dir))
-  -- sorted: `walkDir` order varies between checkouts
-  return (mods.qsort (·.toString < ·.toString)).partition fun m => (m.toString.splitOn "Test").length > 1
+  return mods.qsort (·.toString < ·.toString)
+
+/-- The modules under `Rel/Kernel` and `Rel/KernelSpec`, split into (tests, the rest). A test is a module whose name
+    matches `*Test*`, as the Makefile's test gates read it. -/
+def kernelModules (dir : System.FilePath) : IO (Array Lean.Name × Array Lean.Name) := do
+  return (← modulesIn dir ["Rel/Kernel", "Rel/KernelSpec"]).partition fun m => (m.toString.splitOn "Test").length > 1
 
 /-- The kernels' Lean side: each `@[extern "qlean_…"] def` is its own specification. Precompiled, so that `#eval`,
     `#guard` and the elaborator run the Rust. -/
@@ -69,7 +73,7 @@ lean_lib RelRun where
   -- one root named like the lib makes its shared library a plugin
   roots := #[`Rel.Run]
   libName := "rel_Rel_Run"
-  globs := #[.andSubmodules `Rel.Run]
+  globs := (#[`Rel.Run] ++ run_io modulesIn __dir__ ["Rel/Run"]).map .one
   -- a precompiled module puts every module it imports into native code, so only the run path is precompiled, and an
   -- edit to a proof rebuilds no shared library
   precompileModules := true

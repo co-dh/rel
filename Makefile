@@ -21,6 +21,8 @@ CONF     = h=$$(find $(CURDIR)/Rel -name '*.lean' | sort | sha256sum | cut -c1-6
 DB      := $(CURDIR)/.lake/build/refactor-index.duckdb
 T       := /data/tmp/rel-gates/$(notdir $(CURDIR))
 GATES   := $(CURDIR)/.lake/build/bin/gates
+# what `index` builds besides RelBench: every module the index reads
+LIBS    := RelCore RelKernel RelRun Rel gates
 RELKA   := $(CURDIR)/.lake/build/lib/librelk.a
 RELKO   := $(CURDIR)/.lake/build/crate/relk.o
 SQL     := /home/dh/.local/bin/idx-sql --list --no-refresh --db $(DB)
@@ -33,7 +35,7 @@ PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
 GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested relcore externs compile-diff prelude-sync
-.PHONY: check cheap main-only bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow $(GATES_LIST)
+.PHONY: check cheap main-only snap bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
 	echo "make check: every gate passed"
@@ -112,10 +114,20 @@ tags:
 
 # the index is read from built modules and refuses a stale one, so it needs every target whose modules it reads built (the
 # gates exe included: its module `Gates` is indexed too)
+# a linked worktree leaves out RelBench: building it runs the benchmarks of every program downstream of an edit, and no
+# gate reads it; its seeded index rows stay those of the snapshot
+BENCH    = $$([ "$$(git -C $(CURDIR) rev-parse --absolute-git-dir)" = "$(COMMON)" ] && echo RelBench)
 index:
 	$(GATE)
-	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build RelCore RelKernel RelRun Rel RelBench gates
+	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(LIBS) $(BENCH)
 	CAP_MEM_MB=$(MEM) $(LR) index
+
+# a reflink copy of .lake, index included, at /data/tmp/lake-snap/<sha>: a worktree dispatch takes the newest one as its
+# base and seeds from it (cc-guard), so its first build replays; run it after a green `make check` on a committed HEAD
+SNAP     = /home/dh/.local/bin/cc-guard snap $(CURDIR) $(LIBS) RelBench
+snap: main-only
+	$(GATE)
+	$(SNAP)
 
 # the index gates read `dep`: a module missing from the index would pass them without being read
 index-complete: index
