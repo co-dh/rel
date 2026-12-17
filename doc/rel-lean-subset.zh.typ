@@ -104,6 +104,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 对象名与 Lean 的记号同名（`ℕ`、`[A]`、`×`、`+`）时同样用 `scoped` 重载，按期望类型 `Obj` 或 `Type` 选。
 
 - `+` 在对象上是 scoped `instance : Add Obj`（Lean 按类型选 `HAdd` 的实例），不是记号重载；`×` 是 scoped 记号重载。
+- 提升（§e）：`f⟪F₁, …, Fₙ⟫` 是 `fam fun i => f (fib F₁ i) …`（`Rel/Lang/Hom.lean`，9c6299d），把定义 `f` 逐键作用在族 `Fₖ : K ⟶ X × Y` 上；
+  `fib`/`fam` 是柯里化 `Rel(K, A × B) ≅ (K → Rel(A, B))`（`Laws/Fam.fibIso`），`def f (R S : N ⟶ N)` 不必接受族。
 - 对象函数与 relator 同名（`N A` 与 `N S`）：Lean 只在两个名字都来自 `open` 时按参数类型选；当前名字空间里的名字遮住
   `open` 带入的同名名字（程序写了 `def N (S)` 之后，`N A` 报 `Application type mismatch`）。
   - 所以程序自己的同名对的写法是：对象函数 `O.N`、relator `M.N`，各在一个子名字空间，再 `open O M`（`Rel/Programs/CylinderListLean.lean`）。
