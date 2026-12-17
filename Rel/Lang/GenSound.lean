@@ -217,7 +217,7 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
     `rowGens` is one. -/
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
-   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc", "distinct",
+   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc", "distinct", "lastBy",
    "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems",
    "toList", "toNonEmpty", "bagify", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
@@ -1007,6 +1007,36 @@ theorem rowOK_distinct : RowOK "distinct" :=
     simp only [Sem.one]
     erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.distinct_holds h wr
+theorem rowOK_lastBy : RowOK "lastBy" :=
+  rowOK_args (c := RowCode.lastBy) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
+  have hr : rowArity "lastBy" = 2 := by decide
+  rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨⟨X₂, Y₂, x₂⟩, _ | ⟨_, _⟩⟩⟩ <;>
+    simp only [List.length_cons, List.length_nil, hr] at hn <;> try omega
+  rcases σ with _ | ⟨a, _ | ⟨b, _ | ⟨d, σ⟩⟩⟩ <;>
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
+  all_goals
+    simp only [Codes.at, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_eq_some_iff,
+      Option.dite_none_right_eq_some, Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, _, ⟨⟨h4, h5⟩, h6⟩, hv⟩ := hv; subst h3 h6; revert hv; subst h1 h2 h4 h5; intro hv
+    cases hv
+    have w1 := hw _ List.mem_cons_self
+    have w2 := hw _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    refine ⟨GenK.lift2_wf (fun _ _ => Known.wf_empty) (fun _ _ => Known.wf_empty)
+      (fun _ _ _ wr ws h => (Tab.lastBy_holds h wr ws).1) w1 w2, fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨⟨X₂', Y₂', U⟩, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [CodesRep, and_true, and_false] at hss
+    obtain ⟨hs1, hs2⟩ := hss
+    split at hs1
+    case isFalse => exact hs1.elim
+    rename_i he; revert hs1; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs1
+    split at hs2
+    case isFalse => exact hs2.elim
+    rename_i he; revert hs2; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs2
+    simp only [Sem.two]
+    erw [dif_pos (show _ ∧ _ ∧ _ ∧ _ from ⟨rfl, rfl, rfl, rfl⟩)]
+    exact GenK.ofRel2_sound hs1 hs2 w1 w2 fun _ _ _ h wr ws hr hs => by
+      subst hr hs; exact (Tab.lastBy_holds h wr ws).2
 theorem rowOK_sums : RowOK "sums" :=
   rowOK_args (c := RowCode.sums) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "sums" = 1 := by decide
@@ -1546,6 +1576,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h20 : r.sym = "positions"; · rw [h20]; exact rowOK_positions
   by_cases h21 : r.sym = "asc"; · rw [h21]; exact rowOK_asc
   by_cases h47 : r.sym = "distinct"; · rw [h47]; exact rowOK_distinct
+  by_cases h48 : r.sym = "lastBy"; · rw [h48]; exact rowOK_lastBy
   by_cases h24 : r.sym = "prefix"; · rw [h24]; exact rowOK_prefix
   by_cases h25 : r.sym = "suffix"; · rw [h25]; exact rowOK_suffix
   by_cases h26 : r.sym = "uncons"; · rw [h26]; exact rowOK_uncons
@@ -1578,7 +1609,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h47, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
+    h21, h47, h48, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
     hList, hNonEmpty, hBag, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/

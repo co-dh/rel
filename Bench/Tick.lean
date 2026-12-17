@@ -52,7 +52,7 @@ rel_program tickNotional where
 -- last price by sym, groups in first-occurrence order
 open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup tick in
 rel_program tickLast where
-    lastPx : N ⟶ SP ≜ aggregate(col Tick "sym", last t col Tick "price", t)
+    lastPx : N ⟶ SP ≜ lastBy(t col Tick "sym", t col Tick "price")
     test lastPx = {(0,(0,30)),(1,(1,20))} where t ≜ {(0,(((1,0),10),2)),(1,(((2,1),20),3)),(2,(((3,0),30),4))}
     output lastPx to csv "out/last.csv"
 
