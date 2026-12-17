@@ -1,71 +1,109 @@
-import Rel.Programs.FrameJoin
+import Rel.Programs.FrameJoinCalc
+
+rel_module
 
 /-! The dataframe library on tables with named columns (PLAN D.9/D.11): each entry is a definition whose parameter is
-    the input table at a schema, `t : N ⟶ Trade`, and whose target is the output schema; a column is `col S "c"`. The
-    entries run here on the literal tables `tt`, `dd`; every expected row is worked by hand from them. -/
+    the input table at a schema, `t : N ⟶ Trade`, and whose target is the output schema. A schema is its left-nested
+    product (`Trade = ((sym × px) × qty) × side`) and a column its projection. The entries run here on the literal
+    tables `tt`, `dd`; every expected row is worked by hand from them. -/
+
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
 
 namespace Rel.Lang.TestFrameSchema
 
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameJoin in
-rel_program frameSchemaT where
-    obj K = {A,B,C,D}
-    obj S = {buy,sell}
-    obj E = {tech,fin,na}
-    obj N
-    schema Trade = {sym : K, px : N, qty : N, side : S}
-    schema Dim = {sym : K, sector : E}
-    schema SymPx = {sym : K, px : N}
-    schema TradeV = {sym : K, px : N, qty : N, side : S, val : N}
-    schema BySym = {sym : K, qty : N, n : N}
-    schema Enriched = {sym : K, px : N, sector : E}
-    schema SymSector = {sym : K, sector : E}
+abbrev N : Obj := Obj.long
+/-- `{A,B,C,D}` -/
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 3
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
+abbrev K.D : K.El := 3
+/-- `{buy,sell}` -/
+abbrev S : Obj := Obj.long
+def S.U : S ⟶ S := range 0 1
+abbrev S.buy : S.El := 0
+abbrev S.sell : S.El := 1
+/-- `{tech,fin,na}` -/
+abbrev E : Obj := Obj.long
+def E.U : E ⟶ E := range 0 2
+abbrev E.tech : E.El := 0
+abbrev E.fin : E.El := 1
+abbrev E.na : E.El := 2
 
-    -- the input tables; `D` has no row in `dd`
-    tt : N ⟶ Trade ≜ {(0,(((A,10),5),buy)),(1,(((B,20),3),sell)),(2,(((A,12),2),sell)),(3,(((C,7),10),buy)),
-      (4,(((D,30),1),buy)),(5,(((B,18),4),buy)),(6,(((C,9),6),sell)),(7,(((A,11),8),buy))}
-    dd : N ⟶ Dim ≜ {(0,(A,tech)),(1,(B,fin)),(2,(C,tech))}
+/-- `{sym : K, px : N, qty : N, side : S}` -/
+abbrev Trade : Obj := ((K × N) × N) × S
+def sym : Trade ⟶ K := π₁ ≫ π₁ ≫ π₁
+def px : Trade ⟶ N := π₁ ≫ π₁ ≫ π₂
+def qty : Trade ⟶ N := π₁ ≫ π₂
+def side : Trade ⟶ S := π₂
+/-- `{sym : K, sector : E}` -/
+abbrev Dim : Obj := K × E
 
-    -- select
-    sel(t : N ⟶ Trade) : N ⟶ SymPx ≜ t ⟨col Trade "sym", col Trade "px"⟩
-    test sel(tt) = {(0,(A,10)),(1,(B,20)),(2,(A,12)),(3,(C,7)),(4,(D,30)),(5,(B,18)),(6,(C,9)),(7,(A,11))}
-    -- the result's columns read by their names in `SymPx`
-    test sel(tt) col SymPx "px" = {(0,10),(1,20),(2,12),(3,7),(4,30),(5,18),(6,9),(7,11)}
+/-- select -/
+def sel (t : N ⟶ Trade) : N ⟶ K × N := t ≫ pair sym px
+/-- filterBy: side = buy; qty > 4 -/
+def buys (t : N ⟶ Trade) : N ⟶ Trade := filterBy 𝟙 (Row.dom (side ≫ ({(S.buy, S.buy)} : S ⟶ S))) t
+def big (t : N ⟶ Trade) : N ⟶ Trade :=
+  filterBy 𝟙 (Row.dom (qty ≫ Row.dom ((«<» 𝟙)° ≫ ({(4, ())} : N ⟶ Obj.one)))) t
+/-- derive val = px × qty: `TradeV = Trade × N` is `Trade` with one more column, so `⟨𝟙, …⟩` reaches it -/
+def derived (t : N ⟶ Trade) : N ⟶ Trade × N := t ≫ pair 𝟙 (pair px qty ≫ Row.times)
+/-- sortBy px -/
+def byPx (t : N ⟶ Trade) : N ⟶ Trade := sortBy 𝟙 px t
+/-- aggregate by sym: sum of qty, count; groups in first-occurrence order A B C D: `{sym, qty, n}` -/
+def bySym (t : N ⟶ Trade) : N ⟶ (K × N) × N :=
+  aggregate 𝟙 sym (pair (L (t ≫ qty) ≫ sum) (length 𝟙)) t ≫ pair (pair π₁ (π₂ ≫ π₁)) (π₂ ≫ π₂)
+/-- innerJoin on sym: row 4 (`D`) has no match: `{sym, px, sector}` -/
+def enrich (t : N ⟶ Trade) (d : N ⟶ Dim) : N ⟶ (K × N) × E :=
+  innerJoin 𝟙 sym π₁ t d ≫ pair (pair (π₁ ≫ sym) (π₁ ≫ px)) (π₂ ≫ π₂)
+/-- leftJoin on sym: the missing `D` gets the sector `na` -/
+def sector (t : N ⟶ Trade) (d : N ⟶ Dim) : N ⟶ K × E :=
+  leftJoin 𝟙 sym π₁ t d ≫ pair (π₁ ≫ sym) (π₂ ≫ [({((), E.na)} : Obj.one ⟶ E), π₂])
+/-- topK by px -/
+def top3 (t : N ⟶ Trade) : N ⟶ Trade := topK 𝟙 {((), 3)} px t
 
-    -- filterBy: side = buy; qty > 4
-    buys(t : N ⟶ Trade) : N ⟶ Trade ≜ filterBy(dom(col Trade "side" {(buy,buy)}), t)
-    test buys(tt) = {(0,(((A,10),5),buy)),(1,(((C,7),10),buy)),(2,(((D,30),1),buy)),(3,(((B,18),4),buy)),
-      (4,(((A,11),8),buy))}
-    big(t : N ⟶ Trade) : N ⟶ Trade ≜ filterBy(dom(col Trade "qty" dom(<°{(4,∗)})), t)
-    test big(tt) = {(0,(((A,10),5),buy)),(1,(((C,7),10),buy)),(2,(((C,9),6),sell)),(3,(((A,11),8),buy))}
+/-- the input tables; `D` has no row in `dd` -/
+def tt : N ⟶ Trade := {(0, (((K.A, 10), 5), S.buy)), (1, (((K.B, 20), 3), S.sell)), (2, (((K.A, 12), 2), S.sell)),
+  (3, (((K.C, 7), 10), S.buy)), (4, (((K.D, 30), 1), S.buy)), (5, (((K.B, 18), 4), S.buy)),
+  (6, (((K.C, 9), 6), S.sell)), (7, (((K.A, 11), 8), S.buy))}
+def dd : N ⟶ Dim := {(0, (K.A, E.tech)), (1, (K.B, E.fin)), (2, (K.C, E.tech))}
 
-    -- derive val = px × qty: `TradeV` is `Trade` with one more column, so `⟨𝟙, …⟩` reaches it
-    derived(t : N ⟶ Trade) : N ⟶ TradeV ≜ t ⟨𝟙, ⟨col Trade "px", col Trade "qty"⟩times⟩
-    test derived(tt) col TradeV "val" = {(0,50),(1,60),(2,24),(3,70),(4,30),(5,72),(6,54),(7,88)}
-    test derived(tt) col TradeV "sym" = tt col Trade "sym"
+def sel₁ : N ⟶ K × N := sel tt
+def selPx₁ : N ⟶ N := sel tt ≫ π₂
+def buys₁ : N ⟶ Trade := buys tt
+def big₁ : N ⟶ Trade := big tt
+def val₁ : N ⟶ N := derived tt ≫ π₂
+def dSym₁ : N ⟶ K := derived tt ≫ π₁ ≫ sym
+def tSym₁ : N ⟶ K := tt ≫ sym
+def byPx₁ : N ⟶ Trade := byPx tt
+def bySym₁ : N ⟶ (K × N) × N := bySym tt
+def enrich₁ : N ⟶ (K × N) × E := enrich tt dd
+def sector₁ : N ⟶ K × E := sector tt dd
+def top3₁ : N ⟶ Trade := top3 tt
 
-    -- sortBy px
-    byPx(t : N ⟶ Trade) : N ⟶ Trade ≜ sortBy(col Trade "px", t)
-    test byPx(tt) = {(0,(((C,7),10),buy)),(1,(((C,9),6),sell)),(2,(((A,10),5),buy)),(3,(((A,11),8),buy)),
-      (4,(((A,12),2),sell)),(5,(((B,18),4),buy)),(6,(((B,20),3),sell)),(7,(((D,30),1),buy))}
+#rel_compile prog
 
-    -- aggregate by sym: sum of qty, count; groups in first-occurrence order A B C D
-    bySym(t : N ⟶ Trade) : N ⟶ BySym ≜ aggregate(col Trade "sym", ⟨L(t col Trade "qty") sum, length⟩, t) ⟨⟨π₁, π₂ π₁⟩, π₂ π₂⟩
-    test bySym(tt) = {(0,((A,15),3)),(1,((B,7),2)),(2,((C,16),2)),(3,((D,1),1))}
-
-    -- innerJoin on sym: row 4 (`D`) has no match
-    enrich(t : N ⟶ Trade, d : N ⟶ Dim) : N ⟶ Enriched ≜ innerJoin(col Trade "sym", col Dim "sym", t, d) ⟨⟨π₁ col Trade "sym", π₁ col Trade "px"⟩, π₂ col Dim "sector"⟩
-    test enrich(tt, dd) = {(0,((A,10),tech)),(1,((B,20),fin)),(2,((A,12),tech)),(3,((C,7),tech)),
-      (4,((B,18),fin)),(5,((C,9),tech)),(6,((A,11),tech))}
-
-    -- leftJoin on sym: the missing `D` gets the sector `na`
-    sector(t : N ⟶ Trade, d : N ⟶ Dim) : N ⟶ SymSector ≜ leftJoin(col Trade "sym", col Dim "sym", t, d) ⟨π₁ col Trade "sym", π₂ [{(∗,na)}, col Dim "sector"]⟩
-    test sector(tt, dd) = {(0,(A,tech)),(1,(B,fin)),(2,(A,tech)),(3,(C,tech)),(4,(D,na)),(5,(B,fin)),
-      (6,(C,tech)),(7,(A,tech))}
-
-    -- topK by px
-    top3(t : N ⟶ Trade) : N ⟶ Trade ≜ topK({(∗,3)}, col Trade "px", t)
-    test top3(tt) = {(0,(((D,30),1),buy)),(1,(((B,20),3),sell)),(2,(((B,18),4),buy))}
-
-
+#guard (prog.sel₁.map Tab.toList).toOption == some [(0, (K.A, 10)), (1, (K.B, 20)), (2, (K.A, 12)), (3, (K.C, 7)),
+  (4, (K.D, 30)), (5, (K.B, 18)), (6, (K.C, 9)), (7, (K.A, 11))]
+-- the result's columns read by their projections
+#guard (prog.selPx₁.map Tab.toList).toOption == some [(0, 10), (1, 20), (2, 12), (3, 7), (4, 30), (5, 18), (6, 9), (7, 11)]
+#guard (prog.buys₁.map Tab.toList).toOption == some [(0, (((K.A, 10), 5), S.buy)), (1, (((K.C, 7), 10), S.buy)),
+  (2, (((K.D, 30), 1), S.buy)), (3, (((K.B, 18), 4), S.buy)), (4, (((K.A, 11), 8), S.buy))]
+#guard (prog.big₁.map Tab.toList).toOption == some [(0, (((K.A, 10), 5), S.buy)), (1, (((K.C, 7), 10), S.buy)),
+  (2, (((K.C, 9), 6), S.sell)), (3, (((K.A, 11), 8), S.buy))]
+#guard (prog.val₁.map Tab.toList).toOption == some [(0, 50), (1, 60), (2, 24), (3, 70), (4, 30), (5, 72), (6, 54), (7, 88)]
+#guard (do pure ((← prog.dSym₁.map Tab.toList) == (← prog.tSym₁.map Tab.toList))).toOption == some true
+#guard (prog.byPx₁.map Tab.toList).toOption == some [(0, (((K.C, 7), 10), S.buy)), (1, (((K.C, 9), 6), S.sell)),
+  (2, (((K.A, 10), 5), S.buy)), (3, (((K.A, 11), 8), S.buy)), (4, (((K.A, 12), 2), S.sell)),
+  (5, (((K.B, 18), 4), S.buy)), (6, (((K.B, 20), 3), S.sell)), (7, (((K.D, 30), 1), S.buy))]
+#guard (prog.bySym₁.map Tab.toList).toOption == some [(0, ((K.A, 15), 3)), (1, ((K.B, 7), 2)), (2, ((K.C, 16), 2)),
+  (3, ((K.D, 1), 1))]
+#guard (prog.enrich₁.map Tab.toList).toOption == some [(0, ((K.A, 10), E.tech)), (1, ((K.B, 20), E.fin)),
+  (2, ((K.A, 12), E.tech)), (3, ((K.C, 7), E.tech)), (4, ((K.B, 18), E.fin)), (5, ((K.C, 9), E.tech)),
+  (6, ((K.A, 11), E.tech))]
+#guard (prog.sector₁.map Tab.toList).toOption == some [(0, (K.A, E.tech)), (1, (K.B, E.fin)), (2, (K.A, E.tech)),
+  (3, (K.C, E.tech)), (4, (K.D, E.na)), (5, (K.B, E.fin)), (6, (K.C, E.tech)), (7, (K.A, E.tech))]
+#guard (prog.top3₁.map Tab.toList).toOption == some [(0, (((K.D, 30), 1), S.buy)), (1, (((K.B, 20), 3), S.sell)),
+  (2, (((K.B, 18), 4), S.buy))]
 
 end Rel.Lang.TestFrameSchema
