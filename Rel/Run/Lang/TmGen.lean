@@ -640,14 +640,37 @@ def Tab.joinPos {B D : Obj} {t : QAtomicType} (fa : (n : USize) → Vals B n →
     if !(← H.keysArePos) then return none
     return some ⟨x.n, x.key, (x.val, ← ValsB.gather x.n (Arr.enc (t := .i64) H.val) y.val)⟩
 
+/-- **`innerJoin(a, b, x, y)` with one lookup per run of `x`'s values at `a`**: where they lie in runs (`kseen`
+answers, as in `Tab.distinctRuns`), the `m` run starts `f` meet `y` by address (`Tab.compHit` of the positions
+`0 … m-1` to the values there), `y`'s values are gathered once per run and spread to each row through its run `g`
+(`ValsB.gather`), `x`'s columns referenced; `Tab.joinPos` where they are not in runs (`kseen`'s error, read as in
+`Vals.nub`: `joinPos` reads the same column again, so it re-raises a column error). `none` where `joinPos` gives none. -/
+def Tab.joinRuns {B D : Obj} {t : QAtomicType} (fa : (n : USize) → Vals B n → Vals (.atom t) n)
+    (fb : (n : USize) → Vals D n → Vals (.atom t) n) (x : Tab .long B) (y : Tab .long D) :
+    Except String (Option (Tab .long (.prod B D))) := do
+  if 2 ^ 63 ≤ x.n.toNat then return none
+  if 2 ^ 63 ≤ y.n.toNat then return none
+  if !(← x.keysArePos) then return none
+  if !(← y.keysArePos) then return none
+  match kseen x.n (← ValsB.cols (fa x.n x.val)) with
+  | .error _ => Tab.joinPos fa fb x y
+  | .ok (m, g, f) =>
+    match ← Tab.compHit (⟨m.toUSize, ← Arr.pos m.toUSize, ← ValsB.gather m.toUSize f (fa x.n x.val)⟩ :
+        Tab .long (.atom t)) (⟨y.n, fb y.n y.val, y.key⟩ : Tab (.atom t) .long) with
+    | none => return none
+    | some H =>
+      if H.n ≠ m.toUSize then return none
+      if !(← H.keysArePos) then return none
+      return some ⟨x.n, x.key, (x.val, ← ValsB.gather x.n g (← ValsB.gather m.toUSize (Arr.enc (t := .i64) H.val) y.val))⟩
+
 /-- `innerJoin(a, b, X, Y)` fused (CLAUDE.md Goal: tied to its definition by `Tm.joinGen_reps`): `X`'s and `Y`'s tables
-    joined by `Tab.joinPos`; `other`, the definition run as written, where either runs to no table or `joinPos` does
-    not answer. -/
+    joined by `Tab.joinRuns`; `other`, the definition run as written, where either runs to no table or `joinRuns`
+    does not answer. -/
 def GenK.joinBy {B D : Obj} {t : QAtomicType} (fa : (n : USize) → Vals B n → Vals (.atom t) n)
     (fb : (n : USize) → Vals D n → Vals (.atom t) n) (X : Rel .long B) (Y : Rel .long D)
     (other : Unit → Rel .long (.prod B D)) : Rel .long (.prod B D) :=
   .lazy fun _ => match X.runE {}, Y.runE {} with
-    | .ok x, .ok y => match Tab.joinPos fa fb x y with
+    | .ok x, .ok y => match Tab.joinRuns fa fb x y with
       | .ok (some T) => .tab (.ok T)
       | _ => other ()
     | _, _ => other ()

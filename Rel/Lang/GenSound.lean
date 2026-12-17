@@ -1759,7 +1759,7 @@ theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → 
       · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
     · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
 
-/-- **`Tm.joinGen` yields `Wf` codes**: `GenK.joinBy` answers a `joinPos` table of `WF` ones (`Tab.joinPos_wf`), else
+/-- **`Tm.joinGen` yields `Wf` codes**: `GenK.joinBy` answers a `joinRuns` table of `WF` ones (`Tab.joinRuns_wf`), else
     `other yc`. -/
 theorem Tm.joinGen_wf {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
     {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B} (hyw : yc.Wf)
@@ -1777,7 +1777,7 @@ theorem Tm.joinGen_wf {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
         · rename_i x y hx hy
           split
           · rename_i T hT
-            exact Tab.joinPos_wf hT ((wc _ _).runE Known.wf_empty hx) (hyw.runE Known.wf_empty hy)
+            exact Tab.joinRuns_wf hT ((wc _ _).runE Known.wf_empty hx) (hyw.runE Known.wf_empty hy)
           · exact ho
         · exact ho
       · exact ho
@@ -1786,7 +1786,7 @@ theorem Tm.joinGen_wf {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
 
 /-- **`Tm.joinGen` represents `f y`**: where it fuses, `X = ⟦x⟧`, `Y = ⟦y⟧` are their codes' tables (`GenK.reps_iff` in
     the empty context), `a`, `b` read row by row (`Tm.sel?_spec`), and the joined rows are the body's meaning
-    (`Tab.joinPos_spec`, `Tm.JoinBody.den`); elsewhere it is `other yc`. -/
+    (`Tab.joinRuns_spec`, `Tm.JoinBody.den`); elsewhere it is `other yc`. -/
 theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
     {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B}
     (ρ : Val) (η : Code) (hf : f.GenHyp η.sh.Shares) (hy : ∀ K, K.WF → yc.Reps K (y.den ρ)) (hyw : yc.Wf)
@@ -1818,7 +1818,7 @@ theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
             have wY := hyw.runE Known.wf_empty hY
             have sa := Tm.sel?_spec _ hfa X.val
             have sb := Tm.sel?_spec _ hfb Y.val
-            have e := Tab.joinPos_spec _ _ (sa.2 ρ) (sb.2 ρ) wX wY (sa.1 wX.2) (sb.1 wY.2) hT
+            have e := Tab.joinRuns_spec _ _ (sa.2 ρ) (sb.2 ρ) wX wY (sa.1 wX.2) (sb.1 wY.2) hT
             intro p q _ _ _
             simp only [Tm.argDen]
             rw [hb.down.den, ← hXd, ← hYd, ← e]
