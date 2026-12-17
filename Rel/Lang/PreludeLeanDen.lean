@@ -765,6 +765,94 @@ theorem mergeSpec {Q : A ⟶ A} (hQ : Q ≫ Q ≤ Q) (hc : ⊤ ≤ Q ⊔ Q°) :
     (h1.imp fun h => by simpa [hq] using h) (h2.imp fun h => by simpa [hq] using h)
   exact hs.imp fun h => by simpa [hq] using h
 
+/-- **thinL-le-spec** (companion (8.6), B&dM p.91): the prelude `thinL Q` refines `Sorting.spec.thinL Q` (a sublist
+    covering every element) for a preorder `Q`, so (8.6) holds of it; the spec is a prefixed point of the right fold's
+    step: `x Q b` puts `x` for the head `b` (what `b` covered `x` covers, `Q` transitive), `b Q x` drops `x`. -/
+theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL Q : A.L ⟶ A.L) ≤ Core.Sorting.spec.thinL Q := by
+  have hd : ∀ (xs : A.L.El) b, («at» 0 : A.L ⟶ A) xs b ↔ xs.head? = some b := fun xs b => by
+    cases xs <;> simp [rel_den, rel_hom]
+  have hq : ∀ a b c, cor Q (a, b) c ↔ c = (a, b) ∧ Q a b := fun a b c => by
+    simp only [cor, rel_den, rel_hom, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, flip]
+    constructor
+    · rintro ⟨rfl, _, ⟨⟨_, rfl, h⟩, rfl⟩, _⟩
+      exact ⟨rfl, h⟩
+    · rintro ⟨rfl, h⟩
+      exact ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩
+  unfold thinL nil
+  rw [Prog.nilGraph]
+  simp only [rel_den, rel_hom]
+  show Lang.foldrDen _ _ ≤ _
+  refine Core.Rel.mu_le ?_
+  rintro l m (⟨_, ⟨rfl, hl⟩, h⟩ | ⟨⟨x, xs⟩, hp, ⟨x', ys⟩, ⟨rfl, hX⟩, hS⟩)
+  · simp [Relation.Comp, Core.Rel.graph, flip] at h
+    obtain rfl : [] = l := hl
+    subst h
+    exact ⟨List.Sublist.slnil, by simp⟩
+  · obtain rfl : l = x :: xs := hp
+    have hX : ys.Sublist xs ∧ ∀ z ∈ xs, ∃ y ∈ ys, Q y z := hX
+    have hx : Q x x := hQ1 x x rfl
+    rcases ys with _ | ⟨b, bs⟩
+    · simp [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.diff_apply, hd, hq, flip] at hS
+      subst hS
+      refine ⟨(List.nil_sublist xs).cons_cons x, fun z hz => ?_⟩
+      rcases List.mem_cons.1 hz with rfl | hz
+      · exact ⟨z, List.mem_singleton_self z, hx⟩
+      · obtain ⟨y, hy, -⟩ := hX.2 z hz
+        exact absurd hy List.not_mem_nil
+    · simp [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.diff_apply, hd, hq, flip] at hS
+      rcases hS with (⟨hxb, rfl⟩ | ⟨rfl, hbx, -⟩) | ⟨-, rfl⟩
+      · refine ⟨(List.sublist_of_cons_sublist hX.1).cons_cons x, fun z hz => ?_⟩
+        rcases List.mem_cons.1 hz with rfl | hz
+        · exact ⟨z, List.mem_cons_self .., hx⟩
+        · obtain ⟨y, hy, hyz⟩ := hX.2 z hz
+          rcases List.mem_cons.1 hy with rfl | hy
+          · exact ⟨x, List.mem_cons_self .., hQ _ _ ⟨y, hxb, hyz⟩⟩
+          · exact ⟨y, List.mem_cons_of_mem x hy, hyz⟩
+      · refine ⟨hX.1.cons x, fun z hz => ?_⟩
+        rcases List.mem_cons.1 hz with rfl | hz
+        · exact ⟨b, List.mem_cons_self .., hbx⟩
+        · exact hX.2 z hz
+      · refine ⟨hX.1.cons_cons x, fun z hz => ?_⟩
+        rcases List.mem_cons.1 hz with rfl | hz
+        · exact ⟨z, List.mem_cons_self .., hx⟩
+        · obtain ⟨y, hy, hyz⟩ := hX.2 z hz
+          exact ⟨y, List.mem_cons_of_mem x hy, hyz⟩
+
 end Loop
+
+open Core.PowerAllegory in
+/-- **Theorem 8.2** (companion 08-thinning p.92, B&dM p.205) on arrays built by `snoc` (`listSnoc`, `F(X) = 1 + X × E`),
+    in program words: a fold whose step thins the merged candidate arrays, `⦇b, step⦈ setify est(R)`, refines
+    `Λ⦇e, S⦈ est(R)` when `[⊤ ran(e), S]` is the book's `f₁p₁ ∪ f₂p₂` (`hS`) and `[⊤ ran(b), step]` refines its
+    specification step `cpL ⟨list f₁ filter p₁, list f₂ filter p₂⟩ merge(≼) thinL(Q)` (`hstep`). It is
+    `Core.InitialAlgebra.thinningList` at `listSnoc`, `listSnocCp` and `Sorting.spec`, read through `foldDen_eq_fold`,
+    `lamEst` at `∋` (`setify est(R)` is `spec.minL R`) and at `⦇e, S⦈`. -/
+theorem thinningSnoc {E A : Obj} (D : Core.BinThin (Lang.foldF E).relator A.El)
+    (b : Obj.one ⟶ A.L) (step : A.L × E ⟶ A.L) (e : Obj.one ⟶ A) (S : A × E ⟶ A)
+    (hS : (Lang.foldH (E := E) (V := A) (ran e) S : _root_.Rel _ _) = Core.Rel.graph D.f₁ ≫ D.p₁ ⊔ Core.Rel.graph D.f₂ ≫ D.p₂)
+    (hstep : (Lang.foldH (E := E) (V := A.L) (ran b) step : _root_.Rel _ _) ≤ (Lang.listSnocCp E).cpL ≫
+      Core.Rel.rpair (Core.listRelator.map (Core.Rel.graph D.f₁) ≫ Core.Sorting.spec.filter D.p₁)
+        (Core.listRelator.map (Core.Rel.graph D.f₂) ≫ Core.Sorting.spec.filter D.p₂) ≫
+      Core.Sorting.spec.merge D.le ≫ Core.Sorting.spec.thinL D.Q)
+    (hd : dom (Λ ⦇e, S⦈) = 𝟙) :
+    (⦇b, step⦈ ≫ setify ≫ est D.R : E.L ⟶ A) ≤ Λ ⦇e, S⦈ ≫ est D.R := by
+  have hmin : (setify ≫ est D.R : A.L ⟶ A) = Core.Sorting.spec.minL D.R := by
+    unfold setify est
+    rw [lamEst _ _ lamListMemDom]
+    funext l a
+    apply propext
+    constructor
+    · rintro ⟨s, rfl, h⟩
+      exact h
+    · exact fun h => ⟨_, rfl, h⟩
+  have hmono : (Lang.listSnoc E).fold (Lang.foldH (E := E) (V := A.L) (ran b) step) ≤ (Lang.listSnoc E).fold _ :=
+    Core.Rel.mu_mono fun X => Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl hstep)
+  calc (⦇b, step⦈ ≫ setify ≫ est D.R : E.L ⟶ A)
+      = (Lang.listSnoc E).fold (Lang.foldH (E := E) (V := A.L) (ran b) step) ≫ Core.Sorting.spec.minL D.R := by
+        rw [hmin]; exact congrArg (· ≫ _) (Lang.foldDen_eq_fold _ _)
+    _ ≤ _ := (Core.Rel.comp_mono hmono le_rfl).trans (Core.InitialAlgebra.thinningList Core.Sorting.spec (Lang.listSnocCp E) (Lang.listSnoc E) D)
+    _ = lam (C := Core.RelObj) (X := .of E.L.El) (Y := .of A.El) ⦇e, S⦈ ≫ Core.PowerAllegory.est (C := Core.RelObj) D.R := by
+        rw [← hS, ← Lang.foldDen_eq_fold]; rfl
+    _ = Λ ⦇e, S⦈ ≫ est D.R := (lamEst _ _ hd).symm
 
 end Rel.Prelude
