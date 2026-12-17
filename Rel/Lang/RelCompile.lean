@@ -537,7 +537,11 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
         | _, some _, _ | _, _, _ :: _ =>
           throwError "#rel_compile: `{d}`: {body} carries the elements {ns} and the universe {u.map (·.2.1)}: only `Obj.long` \
             with a universe or `Obj.one` with one element is a Rel object"
-        | (``Rel.Obj.atom, #[a]), none, [] => match numAtom (.mkSimple (short a.getAppFn.constName)) with
+        -- `abbrev N : Obj := Obj.long` is `Obj.long` to Lean, so it is an alias of the base `long`: a library row
+        -- typed at `Obj.long` (`FrameCalc.filterBy`, `«<» 𝟙`) then takes `N`
+        | (``Rel.Obj.atom, #[a]), none, [] => do
+          if let some (n, _) ← base? body then pure (ObjDef.alias (.name {} n)) else
+          match numAtom (.mkSimple (short a.getAppFn.constName)) with
           | .ok q => pure (ObjDef.num q)
           | .error m => throwError "#rel_compile: `{d}`: {m}"
         | _, _, _ => do
@@ -732,6 +736,8 @@ syntax (name := relCompile) "#rel_compile " ident : command
   let opened := (← getOpenDecls).flatMap fun
     | .simple p _ => (reg.progs.filter fun (n, ns, _) => n == p || ns == p).toList.map (·.1)
     | _ => []
+  -- with the programs an opened one reads (its homes): `FrameCalc.filterBy`'s `long` is the prelude's
+  let opened := (reg.progs.toList.map (·.1)).filter fun h => opened.any fun o => o == h || ((reg.chains.lookup o).getD []).contains h
   let scope := some (← getCurrNamespace, (← getOpenDecls) ++ opened.map (.simple · []))
   -- an opened program's base objects (`bases`) are the ones this program reads, not declared again
   let known := reg.exts.toList.filterMap fun (c, e, h) => if e.obj && opened.contains h then some (short c) else none

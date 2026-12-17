@@ -66,6 +66,8 @@ def declsIn (rng : Lean.Syntax.Range) : CommandElabM (Array (Name × ConstantInf
     -- a `private` declaration's name is internal only by its `_private` prefix: read the name it was written with
     if (privateToUserName c).isInternalDetail then continue
     if info matches .ctorInfo _ | .recInfo _ then continue
+    -- a `notation`/`infixl` declares its parser under the syntax kind it adds: Lean's syntax, no Rel declaration
+    if Parser.isValidSyntaxNodeKind (← getEnv) c then continue
     let some dr ← findDeclarationRanges? c | continue
     let p := fm.ofPosition dr.range.pos
     if rng.contains p then out := out.push (p.byteIdx, c, info)
