@@ -203,7 +203,11 @@ def step (hlen : ∀ a, 0 ≤ len a) : Obj.F W (Para W).L ⟶ (Para W).L :=
     arrays (`thinningFold` at `listPlus`) at `paraThin`; `paraDom` discharges the set model's premise. -/
 theorem paraLaws (hlen : ∀ a, 0 ≤ len a) :
     (⦇step len w hlen⦈ ≫ setify ≫ est (R len w) : W.L⁺ ⟶ Para W) ≤ Λ ⦇spec len w⦈ ≫ est (R len w) :=
-  thinningFold (X := W.L⁺) (A := Para W) (Lang.listPlus W) (Lang.listPlusCp W) (paraThin len w hlen) _ _ _ _
-    (foldInitial _) (foldInitial _) (by simp only [spec, paraThin, Relation.comp_eq]; rfl) le_rfl (paraDom len w)
+  calc (⦇step len w hlen⦈ ≫ setify ≫ est (R len w) : W.L⁺ ⟶ Para W)
+      = 𝟙 ≫ ⦇step len w hlen⦈ ≫ setify ≫ est (R len w) := Relation.eq_comp.symm
+    _ ≤ Λ ⦇spec len w⦈ ≫ est (R len w) :=
+      thinningFold (X := W.L⁺) (A := Para W) (Lang.listPlus W) (Lang.listPlusCp W) (paraThin len w hlen) 𝟙 _ _ _ _
+        (foldInitial _) (foldInitial _) (by simp only [spec, paraThin, Relation.comp_eq]; rfl)
+        (le_of_eq (by rw [Core.Relator.map_id, Relation.comp_eq])) (by rw [Relation.eq_comp]; exact le_rfl) (paraDom len w)
 
 end Rel.Programs.Paragraph

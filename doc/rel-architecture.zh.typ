@@ -865,7 +865,7 @@ X = α° F(X) h   ⟺   X = ⦇h⦈                           // UP（B&dM 2.10�
     [CLAUDE.md「search before creating a type」；§7 与 tm-minimal-design 决定 E：`fold` `foldr` `hylo` 是 AOP 的标准递归组合子，留作构造子。
     改成「定义 + fused 行」要 owner 撤销决定 E（上一次同样的提议已撤回），本节不提],
   [6′ 自然数], [新原子 `Obj.nat`：`El = ℕ`（Lean 的 `Nat`），存为 `u64` foR 列；写入超过 `2^64 − 1` 的值时报错并指出行，不回绕。`nat` 是 `1 + X` 的初始代数（`α = [0, succ]`），`alphaView` 为它返回 `[0, succ]`。
-    带参数的 fold `⦇e,S⦈ₚ`（AOP §3.5 Thm 3.1，今天只在 list 上：`cat ≜ ⦇𝟙, cons⦈ʳₚ`）推广到任意 `μ(F)`。例：`drop ≜ ⦇π₂, π₁ ≫ tail⦈ₚ : ℕ × [A] ⟶ [A]`（对 `n` 折叠）。
+    带参数的 fold `⦇e,S⦈ₚ`（AOP §3.5 Thm 3.1，今天只在 list 上：`cat ≜ ⦇𝟙, cons⦈ʳₚ`）推广到任意 `μ(F)`。prelude 的计数不走这里：按决定 R 计数是 `Obj.long`，前提 `0 ≤ n`，没有 `1 + X` 的结构；`take` `drop` `rtake` `rdrop` 是对 `cat°` 的切分，不递归（owner H，2026-12-17），例：`drop ≜ ⟨π₁, π₂ ≫ cat°⟩ ≫ dom(π₂ ≫ π₁ ≫ length ⊓ π₁) ≫ π₂ ≫ π₂ ∪ dom(π₂ ≫ length ≫ leq ⊓ π₁) ≫ nil : long × [A] ⟶ [A]`，取前段长 `n` 的切分的后段，`n` 达到长度时为 `[]`。
     运行是按 `n` 计数的循环，不把数展开成链（2026-12-13 决定 C；原子 `nat` 取代「`long` 非负部分的视图」，同日 owner 决定）],
   [`nat` 的 `El` 就是 Lean 的 `Nat`，证明直接用其归纳与良基性，不必经 `long` 的 coreflexive 与 `toInt.toNat` 转一道；`loop` 会丢 fold 的定律（UP、fusion），对 `n` 递归应是 `ℕ` 上的 catamorphism],
   [7 一个 UP], [`hyloUP`：`c ∋ᶠ` 良基（每个点 `Acc`）时 `X = c F(X) h ⟺ X = μX. c F(X) h`。`⟸` 是 `mu_fix`（relator 单调），`⟹` 对 `Acc` 归纳、每步用局部性。
