@@ -35,24 +35,15 @@ def over (a : B ⟶ C) (f : N.L ⟶ D) (x : N ⟶ B) : N ⟶ B × D := pair x (x
 -- `count − n`: the first position of the last `n` rows
 def cut (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long :=
   pair (count U x) n ≫ minus
-/-- The last `n` rows, renumbered from `0` (q's `-n#x`, Mathlib's `List.rtake`): every row once `n` reaches the
-    count; a count below `0` has no image. -/
-def RTake (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
-  Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
-    Row.dom x ≫ asc U (Row.dom (Row.dom x ≫ Row.dom ((leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ (cut U n x)°))) ≫ x
-/-- All but the last `n` rows (q's `-n_x`, Mathlib's `List.rdrop`): no row once `n` reaches the count; a count below
-    `0` has no image. -/
-def RDrop (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
-  Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
-    Row.dom (Row.dom x ≫ Row.dom («<» (𝟙 : Obj.long ⟶ Obj.long) ≫ (cut U n x)°)) ≫ x
--- A count below `0` is `RTake`/`RDrop` of `0 − n` while `Rel.Lang.TestFramePos` (GEN-M6) reads the signed form
-def Take (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
-  Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫ Row.dom («<» U ≫ n°) ≫ x ⊔
-    Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ «<» (𝟙 : Obj.long ⟶ Obj.long) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫ RTake U (pair ({((), 0)} : Obj.one ⟶ Obj.long) n ≫ minus) x
-def Drop (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
-  Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
-      (Row.dom x ≫ Row.dom ((leq U)° ≫ n°) ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ n) ≫ minus)° ≫ x ⊔
-    Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ «<» (𝟙 : Obj.long ⟶ Obj.long) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫ RDrop U (pair ({((), 0)} : Obj.one ⟶ Obj.long) n ≫ minus) x
+/-- The rows of `x` at the positions `w` keeps of `x`'s ascending list of them, renumbered from `0` by `asc`: a list word on
+    positions as a frame verb (`∋` reads the kept list as a set of positions; `asc` sorts, as `w` keeps the order). -/
+def rows (U : Obj.long ⟶ Obj.long) (w : Obj.long.L ⟶ Obj.long.L) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  Row.dom x ≫ asc U (Row.dom x ≫ ((⊤ : Obj.long ⟶ Obj.one) ≫ summarize w x ≫ «∋» ⊓ 𝟙)) ≫ x
+-- q's `n#x`, `n_x`, `(−n)#x`, `(−n)_x` (owner M): no frame when `n` exceeds the count
+def Take (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B := rows U (take n) x
+def Drop (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B := rows U (drop n) x
+def RTake (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B := rows U (rtake n) x
+def RDrop (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B := rows U (rdrop n) x
 
 def range (U : Obj.long ⟶ Obj.long) (a b : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
   Take U (pair b a ≫ minus) (Drop U a x)
