@@ -35,6 +35,7 @@ import Rel.Lang.TestDetab
 import Rel.Lang.TestEdit
 import Rel.Lang.TestFrame
 import Rel.Lang.TestFrameApp
+import Rel.Lang.TestFrameAppMain
 import Rel.Lang.TestFrameBench
 import Rel.Lang.TestFrameBound
 import Rel.Lang.TestFrameCols
