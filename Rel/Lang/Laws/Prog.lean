@@ -54,7 +54,7 @@ attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono ksta
 attribute [rel law] Monotone.sup monotone_const GaloisConnection.monotone_l sdiff_le
 -- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
 attribute [rel law] GaloisConnection.l_bot bot_le
-attribute [rel law] Core.DistributiveAllegory.comp_bot Core.Allegory.comp_inf_le Core.DivisionAllegory.rdiv_comp_le GaloisConnection.u_inf
+attribute [rel law] Core.DistributiveAllegory.comp_bot Core.Allegory.comp_inf_le Core.Allegory.inf_comp_le Core.Allegory.modular' Core.DivisionAllegory.rdiv_comp_le GaloisConnection.u_inf
 -- the distributive lattice of a distributive allegory's hom-sets, and `R ≫ ·` keeping `⊔` (a left adjoint)
 attribute [rel law] sup_bot_eq bot_sup_eq inf_sup_left sup_sup_sup_comm bot_unique GaloisConnection.l_sup
 
@@ -1289,6 +1289,14 @@ theorem juncNilSnoc :
     Core.Rel.junc (Λ (⊥ : Obj.one ⟶ A) ≫ elems) Row.snoc = Core.Rel.graph (Rel.Lang.listSnoc A).alpha :=
   -- nil is the constant [], then [graph f, graph g] = graph [f, g]
   (congrArg (Core.Rel.junc · Row.snoc) nilGraph).trans (Core.Rel.junc_graph _ _)
+
+/-- `α° α ⊑ 𝟙` at `α = [nil, snoc]`: `α` is the graph of `Lang.listSnoc`'s algebra (`juncNilSnoc`), so simple. -/
+@[rel law] theorem nilSnocSimple :
+    ([Λ (⊥ : Obj.one ⟶ A) ≫ elems, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L)°
+      ≫ [Λ (⊥ : Obj.one ⟶ A) ≫ elems, Row.snoc] ≤ 𝟙 := by
+  rw [show ([Λ (⊥ : Obj.one ⟶ A) ≫ elems, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) = Core.Rel.graph (Rel.Lang.listSnoc A).alpha
+    from juncNilSnoc]
+  exact Core.Rel.graph_simple _
 
 /-- The body of the left fold, `nil° e ∪ snoc° (X × 𝟙) f`, is `Lang.foldStep`, the body `foldUP` reads as the
     hylomorphism `[nil, snoc]° F(X) [⊤ ran(e), f]` (`Lang.foldStep_eq`), `F(X) = 𝟙 + X × 𝟙` the sum map. -/
