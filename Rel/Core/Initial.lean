@@ -1010,13 +1010,13 @@ theorem greedy_upper {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E
 theorem unfold_choice_context_le {π : Type} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
     {Q' : _root_.Rel (R.F A) (R.F A)} (hTL : T ≫ L ≤ m°) (hmE : m° ≫ E ≤ Q'°) (hE : E ≤ m) (hL : L ≫ m ≤ T°) :
     T ≫ L ≫ E ≤ (Q' ⊓ T ≫ T°)° :=
-  calc T ≫ L ≫ E = (T ≫ L ≫ E) ⊓ (T ≫ L ≫ E) := (inf_idem (T ≫ L ≫ E)).symm
+  calc T ≫ L ≫ E = (T ≫ L ≫ E) ⊓ (T ≫ L ≫ E) := by rel_step [] (inf_idem (T ≫ L ≫ E))
     _ ≤ (m° ≫ E) ⊓ (T ≫ L ≫ E) := by rel_step [] hTL
     _ ≤ Q'° ⊓ (T ≫ L ≫ E) := by rel_step [] hmE
     _ ≤ Q'° ⊓ (T ≫ L ≫ m) := by rel_step [] hE
     _ ≤ Q'° ⊓ T ≫ T° := by rel_step [] hL
     _ = Q'° ⊓ (T ≫ T°)° := by rel_step [] (Allegory.recip_comp (C := RelObj) T T°)
-    _ = (Q' ⊓ T ≫ T°)° := by rel_step [] (Allegory.recip_inf (C := RelObj) Q' (T ≫ T°)).symm
+    _ = (Q' ⊓ T ≫ T°)° := by rel_step [] (Allegory.recip_inf (C := RelObj) Q' (T ≫ T°))
 
 /-- **greedy-upper in context**, Theorem 10.1 (ii) in context (companion 10-greedy, B&dM p.255; freyd
     `greedy_dp_prefixed_context` component (ii)): as `greedy_upper`, with the greedy condition only on `Q' ⊓ T T°`
