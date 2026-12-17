@@ -400,6 +400,37 @@ theorem readSumOf_shape {va vb : USize → Type} {bd : Option QAtomicType} {dir 
     simp only at ha hb hx hy; subst ha; subst hb
     exact ⟨hx, hy⟩
 
+/-- A column `readCol` returned is in the writers' layout: `Db.ownMap` maps no other (`Kernel.foROk`). -/
+theorem readCol_valid {o : Bool} {t : QAtomicType} {path : String} {s s' : Void IO.RealWorld}
+    {r : (n : USize) × ColB o t n} (h : readCol o t path s = .ok r s') : Kernel.Enc.Valid r.1 (ColB.enc r.2) := by
+  have hv : ∀ {n : USize} {e : Enc}, Kernel.foROk n e = true → Kernel.Enc.Valid n e := fun {_ e} h => by
+    cases e <;> simp_all [Kernel.Enc.Valid]
+  cases o
+  · rw [readCol, readArr] at h
+    obtain ⟨⟨n, e, he⟩, s1, -, h⟩ := io_bind_ok h
+    obtain ⟨u, s2, -, h⟩ := io_bind_ok h
+    have := io_pure_ok h; subst this; exact hv he.2.2
+  · rw [readCol, readOpt] at h
+    obtain ⟨⟨n, e, he⟩, s1, -, h⟩ := io_bind_ok h
+    obtain ⟨x, s2, h2, h⟩ := io_bind_ok h
+    have := io_pure_ok h; subst this
+    show Kernel.Enc.Valid n x.enc
+    rw [Opt.ofEnc_enc (ofExcept_ok h2)]; exact hv he.2.2
+
+/-- The cell bounds `readCells` returned are in the writers' layout (`readCol_valid`). -/
+theorem readCells_valid {o : Bool} {dir p : String} {s s' : Void IO.RealWorld}
+    {r : (n : USize) × ColB o .i64 n × ColB o .i64 n} (h : readCells o dir p s = .ok r s') :
+    Kernel.Enc.Valid r.1 (ColB.enc r.2.1) ∧ Kernel.Enc.Valid r.1 (ColB.enc r.2.2) := by
+  rw [readCells] at h
+  obtain ⟨⟨n, lo⟩, s1, h1, h⟩ := io_bind_ok h
+  obtain ⟨y, s2, h2, h⟩ := io_bind_ok h
+  obtain ⟨hi, s3, h3, h⟩ := io_bind_ok h
+  have := io_pure_ok h; subst this
+  obtain ⟨hh, rfl⟩ := same_ok h3
+  obtain ⟨m, y⟩ := y
+  simp only at hh; subst hh
+  exact ⟨readCol_valid h1, readCol_valid h2⟩
+
 mutual
 theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' : Void IO.RealWorld}
     {r : String × (n : USize) × ValsB o A n}, readValsB o A dir p s = .ok r s' →
@@ -430,7 +461,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     have := io_pure_ok h; subst this
     have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
-    exact ⟨⟨hb, h2'⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h2'⟩⟩
+    exact ⟨⟨hb, h2'⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h2', readCells_valid h1⟩⟩
   | o, .set b, dir, p, s, s', r, h | o, .bag b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
@@ -438,6 +469,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
     have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
+    have hv := readCells_valid h1
     cases o
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
       obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
@@ -445,7 +477,7 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       have := io_pure_ok h; subst this
       have ha := fun i => checkAsc_ok h5 h2' (P := fun _ => True) trivial trivial
         (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial
-      refine ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => (ha i).imp fun h => ?_⟩⟩
+      refine ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => (ha i).imp fun h => ?_, hv⟩⟩
       first | exact h.resolve_right fun h => Bool.noConfusion h.1 | exact h.elim le_of_lt fun h => h.2 ▸ le_rfl
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
@@ -457,13 +489,14 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
     have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
+    have hv := readCells_valid h1
     cases o
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
       obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkLen_ok h5
-        (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial⟩⟩
+        (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial, hv⟩⟩
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
@@ -474,13 +507,14 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨z, s3, h3, h⟩ := io_bind_ok h
     have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
+    have hv := readCells_valid h1
     cases o
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
       obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkNonEmpty_ok h5
-        (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial⟩⟩
+        (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial, hv⟩⟩
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
@@ -517,13 +551,14 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     obtain ⟨z, s4, h4, h⟩ := io_bind_ok h
     have hb := checkCells_ok h4
     have he := (Lang.PF.readCols_wf false F h3).2 rfl
+    have hv := readCells_valid h1
     cases o
     · simp only [Bool.false_eq_true, ↓reduceIte] at h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       obtain ⟨ht, hd⟩ := checkTrees_ok h5
       exact ⟨⟨hb, he⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, he, fun i _ => cellTreeBad_none ht i (by simp),
-        fun i _ => cellDepthBad_none hd i (by simp)⟩⟩
+        fun i _ => cellDepthBad_none hd i (by simp), hv⟩⟩
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
       exact ⟨⟨hb, he⟩, fun ho => absurd ho (by simp)⟩

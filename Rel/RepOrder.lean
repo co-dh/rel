@@ -328,6 +328,96 @@ theorem Lang.PF.optEl_key {a b c : Bool} (f : Lang.PF Obj a) (g : Lang.PF Obj b)
   | sum _ _ _ => exact nomatch hg
   | prod _ _ _ => exact nomatch hg
 
+/-- **An array of ascending positions orders as its `(start, length)`** read lexicographically, every empty one first:
+the order half of `Tab.spanKey_iff`. -/
+theorem arr_range'_lt {b : Obj} {N : Nat} (v : Nat → b.El) (hv : ∀ x y, x < y → y < N → b.lt (v x) (v y)) :
+    ∀ (len A A' len' : Nat), A + len ≤ N → A' + len' ≤ N →
+      (len = 0 ∧ 0 < len' ∨ 0 < len ∧ 0 < len' ∧ (A < A' ∨ A = A' ∧ len < len')) →
+      (Obj.arr b).lt ((List.range' A len).map v) ((List.range' A' len').map v)
+  | 0, A, A', len', _, _, h => by
+    obtain ⟨-, h⟩ | ⟨h, -⟩ := h
+    · obtain ⟨m, rfl⟩ : ∃ m, len' = m + 1 := ⟨len' - 1, by omega⟩
+      simp only [List.range'_succ, List.range'_zero, List.map_cons, List.map_nil]
+      exact Obj.lt_nil_cons b _ _
+    · omega
+  | len + 1, A, A', len', hA, hA', h => by
+    obtain ⟨m, rfl⟩ : ∃ m, len' = m + 1 := ⟨len' - 1, by omega⟩
+    simp only [List.range'_succ, List.map_cons]
+    rw [Obj.lt_cons]
+    rcases h with ⟨h, -⟩ | ⟨-, -, h | ⟨rfl, h⟩⟩
+    · omega
+    · exact .inl (hv _ _ h (by omega))
+    · exact .inr ⟨rfl, arr_range'_lt v hv len (A + 1) (A + 1) m (by omega) (by omega) (by omega)⟩
+
+/-- The order code of an `i64` word below `2^63`: the word plus `2^63`. -/
+theorem ordCode_i64_lt {x : UInt64} (h : x.toNat < 2 ^ 63) : (ordCode 8 false true x).toNat = x.toNat + 2 ^ 63 := by
+  rw [Lang.ordCode_signed (by decide) (by decide)]; omega
+
+/-- **Codes below, span cell below**: the order law of a span side's key (`cellsCols`), as `cellsLt_of_codes` is of a
+`cells` key; a cell `[A, B)` holds `A … B-1` (`arr_range'_lt`). -/
+theorem spanLt_of_codes {b : Obj} {n c : USize} {lo hi : ColB false .i64 n} {f : Vals b c}
+    {P : Fin n.toNat → Prop} {e l k : Enc} (hs : Vals.isSpan f = true) (hl : ColB.OwnedOn lo P) (hh : ColB.OwnedOn hi P)
+    (hb : ∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int))
+    (he : colMap .lt n (ColB.enc lo) (ColB.enc hi) = .ok e) (hml : colMap .mul n (ColB.enc lo) e = .ok l)
+    (hmk : colMap .mul n (ColB.enc hi) e = .ok k) (i i' : Fin n.toNat) (hPi : P i) (hPi' : P i')
+    (h : (seenKey n [(.atom .i64, l), (.atom .i64, k)] i).map UInt64.toNat <
+      (seenKey n [(.atom .i64, l), (.atom .i64, k)] i').map UInt64.toNat) :
+    (Obj.arr b).lt (sliceRows lo hi i (ValsB.row f)) (sliceRows lo hi i' (ValsB.row f)) := by
+  cases b with
+  | atom t =>
+    cases t
+    all_goals try (simp only [Vals.isSpan, Bool.false_eq_true] at hs; done)
+    simp only [Vals.isSpan, Bool.and_eq_true, decide_eq_true_eq] at hs
+    have hfl := fun i hp => And.intro (ColB.flag_of_owned lo hl i hp) (ColB.flag_of_owned hi hh i hp)
+    have hu : ∀ j : Fin n.toNat, (j.1.toUInt64).toNat = j.1 := fun j => by
+      have := j.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
+    have hcell : ∀ j : Fin n.toNat, P j → sliceRows lo hi j (ValsB.row f) =
+        (List.range' (cellStart (Enc.raw .i64 n (ColB.enc lo)) j.1.toUInt64)
+          (cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) j.1.toUInt64)).map
+          fun x => (x.toUInt64.toInt64 : (Obj.atom .i64).El) := fun j hp => by
+      rw [sliceRows_cell _ default j (hfl j hp).1 (hfl j hp).2 (hb j hp)]
+      have := cell_le_of (hfl j hp).1 (hfl j hp).2 (hb j hp)
+      refine List.map_congr_left fun x hx => ?_
+      rw [List.mem_range'_1] at hx
+      rw [dif_pos (by omega), Vals.row_atom, Arr.get_of_isPos hs.1]
+    have c1 := cell_le_of (hfl i hPi).1 (hfl i hPi).2 (hb i hPi)
+    have c2 := cell_le_of (hfl i' hPi').1 (hfl i' hPi').2 (hb i' hPi')
+    rw [hcell i hPi, hcell i' hPi']
+    have hm1 := (colMap_get hml).1; have hk1 := (colMap_get hmk).1
+    have hl0 := (colMap_closed (by lockstep) hml).2.2; have hk0 := (colMap_closed (by lockstep) hmk).2.2
+    rw [seenKey_span hm1 hk1 hl0 hk0 i.2, seenKey_span hm1 hk1 hl0 hk0 i'.2, (span_words he hml hmk i.2).1,
+      (span_words he hml hmk i.2).2, (span_words he hml hmk i'.2).1, (span_words he hml hmk i'.2).2] at h
+    have hb1 := hb i hPi; have hb2 := hb i' hPi'
+    rw [ColB.get_i64 lo (hfl i hPi).1, ColB.get_i64 hi (hfl i hPi).2] at hb1
+    rw [ColB.get_i64 lo (hfl i' hPi').1, ColB.get_i64 hi (hfl i' hPi').2] at hb2
+    simp only [cellLen, cellStart, hu] at c1 c2 ⊢
+    generalize (Enc.raw .i64 n (ColB.enc lo))[i.1]?.getD 0 = a at hb1 h c1 ⊢
+    generalize (Enc.raw .i64 n (ColB.enc hi))[i.1]?.getD 0 = a2 at hb1 h c1 ⊢
+    generalize (Enc.raw .i64 n (ColB.enc lo))[i'.1]?.getD 0 = a' at hb2 h c2 ⊢
+    generalize (Enc.raw .i64 n (ColB.enc hi))[i'.1]?.getD 0 = a2' at hb2 h c2 ⊢
+    obtain ⟨ha, ha'⟩ := toInt64_nonneg hb1.1
+    obtain ⟨hb, hb'⟩ := toInt64_nonneg (by omega : 0 ≤ a2.toInt64.toInt)
+    obtain ⟨hA, hA'⟩ := toInt64_nonneg hb2.1
+    obtain ⟨hB, hB'⟩ := toInt64_nonneg (by omega : 0 ≤ a2'.toInt64.toInt)
+    simp only [List.map_cons, List.map_nil, apply_ite (ordCode 8 false true), apply_ite UInt64.toNat,
+      ordCode_i64_lt ha, ordCode_i64_lt hb, ordCode_i64_lt hA, ordCode_i64_lt hB,
+      ordCode_i64_lt (x := 0) (by decide), Int64.lt_iff_toInt_lt, ha', hb', hA', hB', Int.ofNat_lt,
+      UInt64.toNat_zero] at h
+    simp only [ha', hb', hA', hB', Int.toNat_natCast] at c1 c2 hb1 hb2 ⊢
+    have q1 : a.toNat ≤ a2.toNat ∧ a2.toNat ≤ c.toNat := by omega
+    have q2 : a'.toNat ≤ a2'.toNat ∧ a2'.toNat ≤ c.toNat := by omega
+    have hv : ∀ x y, x < y → y < c.toNat → (Obj.atom .i64).lt (x.toUInt64.toInt64 : (Obj.atom .i64).El)
+        y.toUInt64.toInt64 := fun x y hxy hy => by
+      have tx := Verify.toInt_toInt64 x.toUInt64; have ty := Verify.toInt_toInt64 y.toUInt64
+      rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at tx
+      rw [UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at ty
+      rw [Obj.lt_atom, Int64.lt_iff_toInt_lt, tx, ty, if_pos (by omega), if_pos (by omega)]; omega
+    refine arr_range'_lt _ hv _ _ _ _ (by omega) (by omega) ?_
+    split_ifs at h <;> simp only [List.cons_lt_cons_iff, List.not_lt_nil] at h <;>
+      (try simp only [and_false, or_false, true_and, Nat.lt_irrefl, false_or] at h) <;> omega
+  | _ => simp only [Vals.isSpan, Bool.false_eq_true] at hs
+
 mutual
 /-- **Codes below, element below**, over any side whose columns `kasc` reads: row `i`'s codes (`seenKey`) below row
 `i'`'s in the lexicographic order make `x`'s row `i` below its row `i'` in `Obj.lt`. -/
@@ -367,9 +457,11 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
         ValsB.lt_of_codes x.2 P hw.2 h2 hc2 i i' hPi hPi' h⟩
     · exact .inl (ValsB.lt_of_codes x.1 P hw.1 h1 hc1 i i' hPi hPi' (lt_of_append_lt (by simp [seenKey]) e h))
   | .arr b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    obtain ⟨-, fs, hfs, -, -⟩ := ValsB.cols_arr hw hes hc
-    obtain rfl : es = [(.cells n c lo.enc hi.enc fs, .pos)] := by
-      simp only [ValsB.cols, hfs, bind, Except.bind, pure, Except.pure] at hes; exact (Except.ok.inj hes).symm
+    simp only [ValsB.cols, bind, Except.bind] at hes
+    split at hes; · cases hes
+    rename_i fs hfs
+    rcases cellsCols_ok hes with rfl | ⟨rfl, hs, e, ml, mk, he, hml, hmk, rfl⟩
+    swap; · exact spanLt_of_codes hs hw.1 hw.2.1 hw.2.2.1 he hml hmk i i' hPi hPi' h
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hw.1 hw.2.1 hw.2.2.1 hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
@@ -388,51 +480,55 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
       (fun hcs' j j' e => Lang.PF.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .set b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
-    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs
-    cases hes
     -- an owned cell ascends, so the set's key is its array's (`Obj.key_setOf`)
     show (Obj.set b).key (b.setRd (sliceRows lo hi i (ValsB.row f))) <
       (Obj.set b).key (b.setRd (sliceRows lo hi i' (ValsB.row f)))
     rw [Obj.setRd_of_pairwise (ha i hPi), Obj.setRd_of_pairwise (ha i' hPi'), Obj.key_setOf, Obj.key_setOf]
+    rcases cellsCols_ok hes with rfl | ⟨rfl, hs, e, ml, mk, he, hml, hmk, rfl⟩
+    swap; · exact spanLt_of_codes hs hl hh hb he hml hmk i i' hPi hPi' h
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .bag b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
-    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs
-    cases hes
     -- an owned cell is non-decreasing by key, so the bag's key is its array's (`Obj.key_bag`)
     show (Obj.bag b).key (sliceRows lo hi i (ValsB.row f) : Multiset b.El) <
       (Obj.bag b).key (sliceRows lo hi i' (ValsB.row f) : Multiset b.El)
     rw [Obj.key_bag _ _ (ha i hPi), Obj.key_bag _ _ (ha i' hPi')]
+    rcases cellsCols_ok hes with rfl | ⟨rfl, hs, e, ml, mk, he, hml, hmk, rfl⟩
+    swap; · exact spanLt_of_codes hs hl hh hb he hml hmk i i' hPi hPi' h
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .vec k b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
-    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs
-    cases hes
     show (Obj.vec k b).key (Obj.vecRd k b (sliceRows lo hi i (ValsB.row f))) <
       (Obj.vec k b).key (Obj.vecRd k b (sliceRows lo hi i' (ValsB.row f)))
     simp only [Obj.vecRd, dif_pos (ha i hPi), dif_pos (ha i' hPi'), Obj.key]
+    rcases cellsCols_ok hes with rfl | ⟨rfl, hs, e, ml, mk, he, hml, hmk, rfl⟩
+    swap; · exact spanLt_of_codes hs hl hh hb he hml hmk i i' hPi hPi' h
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .nonEmpty b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
-    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+    simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs
-    cases hes
     show (Obj.nonEmpty b).key (b.nonEmptyRd (sliceRows lo hi i (ValsB.row f))) <
       (Obj.nonEmpty b).key (b.nonEmptyRd (sliceRows lo hi i' (ValsB.row f)))
     simp only [Obj.nonEmptyRd, dif_pos (ha i hPi), dif_pos (ha i' hPi'), Obj.key]
+    rcases cellsCols_ok hes with rfl | ⟨rfl, hs, e, ml, mk, he, hml, hmk, rfl⟩
+    swap; · exact spanLt_of_codes hs hl hh hb he hml hmk i i' hPi hPi' h
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hl hh hb hc
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h

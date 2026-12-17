@@ -26,8 +26,8 @@ def both (p : System.FilePath) : IO (Except IO.Error (Option QAtomicType × USiz
           ← (do IO.ofExcept (ownHeadOf (← IO.FS.readBinFile p)) : IO _).toBaseIO)
 
 /-- A typed answer as text: `ok`, the count and the `foR`'s part sizes, or the error. -/
-def sayAt {t : QAtomicType} {nul : Bool} (r : Except IO.Error ((n : USize) × {e : Enc // Enc.WF t n e ∧ (nul = false → Kernel.hasNul e = false)})) :
-    String :=
+def sayAt {t : QAtomicType} {nul : Bool} (r : Except IO.Error ((n : USize) × {e : Enc // Enc.WF t n e ∧
+    (nul = false → Kernel.hasNul e = false) ∧ Kernel.foROk n e = true})) : String :=
   match r with
   | .ok ⟨n, .foR m p, _⟩ => s!"ok count {n} metadata {m.size} bytes, pack {p.size} bytes"
   | .ok ⟨n, .pos, _⟩ => s!"ok count {n} positions"
@@ -274,10 +274,10 @@ body:   a Frame of Reference column that is not 2 well-formed elements of Rel.QA
   | .foR m p => match ownImage ⟨QAtomicType.u1.code.toUInt8, 2, 2, #[m, p]⟩ with | .ok b => b | .error _ => .empty
   | _ => .empty)
 
--- the writer's layout (`Coc.foRStd`), which the body does not model: `good` claiming 0 elements keeps its one block
+-- the writer's layout (`Coc.foRStd`, the body's `Kernel.foROk`): `good` claiming 0 elements keeps its one block
 /--
 info: extern: a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 65 metadata bytes and a 128-byte pack
-body:   ok count 0 metadata 65 bytes, pack 128 bytes
+body:   a Frame of Reference column of 0 elements in the writer's layout (`Coc.foRStd`), found 65 metadata bytes and a 128-byte pack
 -/
 #guard_msgs in #eval readAt .i64 (mutate good [(16, 0)])
 

@@ -464,6 +464,25 @@ def catCells {o : Bool} {n₁ n₂ : USize} {β : USize → Type} (n m₁ m₂ :
     pure ⟨p, lo, hi, ← cat p⟩
   else .error s!"concat: {m₁} + {m₂} payload rows, past an Int64 bound"
 
+/-- The positions `0 … p-1` as a payload of type `b`: an `i64` one only (`Vals.isSpan`). -/
+def Vals.pos? : {b : Obj} → (p : USize) → Option (Except String (Vals b p))
+  | .atom .i64, p => some (Arr.pos p)
+  | _, _ => none
+
+/-- `catCells` of two cell sides with payloads `f₁`, `f₂` (`cat` joins them), but where every row is owned and both
+payloads are positions (`Vals.isSpan`): the joined payload is the positions `Arr.pos` of `m₁ + m₂` rows and `lo`, `hi`
+are joined unshifted, since a cell `[lo, hi)` holds `lo … hi-1` in either payload, so no payload row is read or
+written. -/
+def cellsCat {o : Bool} {b : Obj} {n₁ n₂ : USize} (n m₁ m₂ : USize) (lo₁ hi₁ : ColB o .i64 n₁)
+    (lo₂ hi₂ : ColB o .i64 n₂) (f₁ : Vals b m₁) (f₂ : Vals b m₂) (cat : (p : USize) → Except String (Vals b p)) :
+    Except String ((m : USize) × ColB o .i64 n × ColB o .i64 n × Vals b m) :=
+  if !o && Vals.isSpan f₁ && Vals.isSpan f₂ && decide (m₁.toNat + m₂.toNat < 2 ^ 63) then do
+    let p ← catRows m₁ m₂
+    match Vals.pos? (b := b) p with
+    | some F => pure ⟨p, ← ColB.concat n lo₁ lo₂, ← ColB.concat n hi₁ hi₂, ← F⟩
+    | none => catCells n m₁ m₂ lo₁ hi₁ lo₂ hi₂ cat
+  else catCells n m₁ m₂ lo₁ hi₁ lo₂ hi₂ cat
+
 /-- A sum side's columns concatenated from the views of the two, `cx`, `cy` concatenating the summands. -/
 def sumCatOf {va vb : USize → Type} {n₁ n₂ : USize} {bd : Option QAtomicType} (n : USize)
     (cx : va n₁ → va n₂ → Except String (va n)) (cy : vb n₁ → vb n₂ → Except String (vb n)) :
@@ -482,14 +501,14 @@ def ValsB.concat : {o : Bool} → {A : Obj} → {n₁ n₂ : USize} → (n : USi
     Except String (ValsB o A n)
   | _, .atom _, _, _, n, x, y => ColB.concat n x y
   | _, .prod _ _, _, _, n, x, y => do pure (← ValsB.concat n x.1 y.1, ← ValsB.concat n x.2 y.2)
-  | _, .arr b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
-    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
-  | _, .set b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
-    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
-  | _, .nonEmpty b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
-  | _, .vec _ b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
-  | _, .bag b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
-    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
+  | _, .arr _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    cellsCat n m₁ m₂ lo₁ hi₁ lo₂ hi₂ f₁ f₂ fun p => ValsB.concat p f₁ f₂
+  | _, .set _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    cellsCat n m₁ m₂ lo₁ hi₁ lo₂ hi₂ f₁ f₂ fun p => ValsB.concat p f₁ f₂
+  | _, .nonEmpty _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
+  | _, .vec _ _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
+  | _, .bag _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    cellsCat n m₁ m₂ lo₁ hi₁ lo₂ hi₂ f₁ f₂ fun p => ValsB.concat p f₁ f₂
   | _, .sum a b, _, _, n, s₁, s₂ => sumCatOf n (fun x y => ValsB.concat (o := true) (A := a) n x y)
       (fun x y => ValsB.concat (o := true) (A := b) n x y) (ValsB.view s₁) (ValsB.view s₂)
   | _, .one, _, _, _, _, _ => pure ()
