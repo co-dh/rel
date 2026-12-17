@@ -1527,7 +1527,11 @@ mod kscan_tests {
             t0.elapsed().as_micros()
         }).collect();
         std::println!("kscan_mul_bench n {n} us min {} {ts:?}", ts.iter().min().copied().unwrap_or(0));
-        let rows = |o: &O| { let mut v = vec![0u64; n]; raw_all(4, n, o.borrow()).expect("kscan_mul_bench: raw").load(0, &mut v, &mut vec![0u8; 8 * n]); v };
+        let rows = |o: &O| {
+            let (c, mut v, mut tmp) = (raw_all(4, n, o.borrow()).expect("kscan_mul_bench: raw"), vec![0u64; n], vec![0u8; 8 * BLK]);
+            for lo in (0..n).step_by(BLK) { c.load(lo, &mut v[lo..(lo + BLK).min(n)], &mut tmp) }
+            v
+        };
         let (x, y) = (rows(&a), rows(&b));
         assert_eq!(parts(&r), parts(&enc_for(&x.iter().zip(&y).map(|(p, q)| p.wrapping_mul(*q)).collect::<Vec<_>>(), 8)), "kscan_mul_bench: the answer is not the rows' products");
     }
