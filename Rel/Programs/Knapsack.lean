@@ -113,8 +113,7 @@ theorem knapSpec (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil)
   calc s = p := by rel_step [s, p] (foldDropFusion hnil hw)
 
 #guard prog.specFold.map Tab.toList == prog.specSeq.map Tab.toList
--- (8.4.1a) steps 2-3, Theorem 8.2 (`Core.InitialAlgebra.thinningList`) and (8.4.2a): no calc, the prelude's `merge`,
--- `thinL`, `filter`, `est` carry no `Core.Sorting` instance ((8.6)-(8.10)) and `cpr` no `Core.ListCp` ((8.11))
+-- (8.4.1a) steps 2-3, Theorem 8.2 with the body split (8.4.2a): `Rel.Programs.Aop.knapLaws` (A8_4_Knapsack.lean)
 #guard prog.p.map Tab.toList == prog.s.map Tab.toList
 #guard (do let a ← prog.knap; let b ← prog.s; pure (a.toList.all b.toList.contains)) == .ok true
 #guard prog.s.map Tab.toList == .ok [(K.a, [(5, 4), (6, 5)]), (K.b, [(2, 2), (9, 8)]), (K.c, [(1, 9)]),
