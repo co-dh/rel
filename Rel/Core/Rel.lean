@@ -97,6 +97,12 @@ theorem rpair_eq_meet_proj (X : Rel γ α) (Y : Rel γ β) :
     (X ≫ (graph Prod.fst : Rel (α × β) α)° ⊓ Y ≫ (graph Prod.snd : Rel (α × β) β)°) = rpair X Y :=
   ext fun _ _ => ⟨fun ⟨⟨_, ha, ea⟩, ⟨_, hb, eb⟩⟩ => ⟨ea ▸ ha, eb ▸ hb⟩, fun ⟨ha, hb⟩ => ⟨⟨_, ha, rfl⟩, ⟨_, hb, rfl⟩⟩⟩
 
+/-- `⟨R,S⟩ ⟨π₂,π₁⟩ = ⟨S,R⟩`: the swap exchanges the components of a pair. -/
+theorem rpair_swap (R : Rel γ α) (S : Rel γ β) :
+    rpair R S ≫ rpair (graph Prod.snd) (graph Prod.fst) = rpair S R :=
+  ext fun _ q => ⟨fun ⟨_, ⟨h1, h2⟩, e1, e2⟩ => ⟨by rw [e1]; exact h2, by rw [e2]; exact h1⟩,
+    fun ⟨hS, hR⟩ => ⟨(q.2, q.1), ⟨hR, hS⟩, rfl, rfl⟩⟩
+
 /-- `[inl, inr] = 𝟙`: the sum relator at identities. -/
 theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel β (α ⊕ β))° ≫ inr) = 𝟙 (α ⊕ β) :=
   ext fun x y => ⟨fun h => h.elim (fun ⟨_, hx, hy⟩ => hx.trans hy.symm) (fun ⟨_, hx, hy⟩ => hx.trans hy.symm),
