@@ -404,7 +404,8 @@ def ascRow : Prim :=
   { sym := "asc", num := [("ℕ", intAtoms)], sig := ([((.var {} "B", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
     mono := false, prelude := `Rel.Programs.prelude.asc, aop := .error "AOP declares no numbering of a set by its order", dem := .whole }
 /-- `distinct(x) ≜ firstOcc(x) x` (`Rel.Programs.frameGroup`) on a column `x : ℕ ⟶ B`: the value at each first
-    position, numbered in position order (`distinctDen`); not `mono`: a larger `x` renumbers. -/
+    position, numbered in position order (`distinctDen`), which is the text's meaning by `Prim.den_distinctRow_body`; not `mono`: a larger `x`
+    renumbers. -/
 def distinctRow : Prim :=
   { sym := "distinct", num := [("ℕ", intAtoms)], sig := ([((.var {} "ℕ", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
     mono := false, prelude := `Rel.Programs.frameGroup.distinct,
