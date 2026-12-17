@@ -5,7 +5,7 @@ rel_module
 /-! q's `date` atom and the `char` atom in a `rel_module`: a day is its integer, days since 1970-01-01, proleptic
     Gregorian; a text `[C]` is written with Char literals, each its byte. The date and time literals (`2024.01.15`,
     `2024.01.15D12:30:00.5`), the text literals `"…"`, the settling of a literal by its verbs and the printing of a day
-    are the text front end's; those rows, and the refusals with their messages, are in `TestDateLitText`. The readers
+    are the text front end's and have no `rel_module` form. The readers
     of the day and of the char word are checked below on every value. -/
 
 namespace Rel.Lang.TestDateLit

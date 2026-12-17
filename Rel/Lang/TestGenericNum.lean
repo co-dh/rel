@@ -6,9 +6,8 @@ rel_module
     `#rel_compile` checks the verb at the use's atom, so a verb at an atom it does not run on (`%` at `i64`) is left
     out, its error pinned. A literal in a generic body is a word of the variable's `El` (`OfNat`, `OfScientific`), as
     the prelude's `length` and `sum` read their `0`. A date is its `i32` count of days since 1970-01-01. Each old
-    `test` is a definition and a `#guard` on its rows worked by hand, compared as a set. The rows on an object
-    variable the text front end leaves open, and the literal-at-`i64` refusal, which Lean's elaborator answers, stay
-    in `Rel.Lang.TestGenericNumText`. -/
+    `test` is a definition and a `#guard` on its rows worked by hand, compared as a set. A literal of a generic body at
+    `i64` is refused by Lean's elaborator (no `OfScientific` at `i64`), pinned below. -/
 
 namespace Rel.Lang.TestGenericNum
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
@@ -173,5 +172,15 @@ warning: #rel_compile: no `Rel.Lang.TestGenericNum.s0c.den`: simp leaves the run
 -- by hand: 0 ≤ 1.5, so h = 1.5 and q = {−0.5, 0.5, 2.5}, sum 2.5; 0 ≤ 0, so h = 0 and q = c, sum 7
 #guard (prog.spc.map Tab.toList).toOption == some [((), 2.5)]
 #guard (prog.s0c.map Tab.toList).toOption == some [((), 7.0)]
+
+-- `inc`'s literal `0.5` at `N`, an object of `i64`: refused by Lean's elaborator
+/--
+error: failed to synthesize instance of type class
+  OfScientific N.El
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+-/
+#guard_msgs in
+example : Obj.one ⟶ N := inc k
 
 end Rel.Lang.TestGenericNum

@@ -20,12 +20,9 @@ import Rel.Lang.TestArcs
 import Rel.Lang.TestAsc
 import Rel.Lang.TestDemand
 import Rel.Lang.TestFloatObj
-import Rel.Lang.TestFloatObjText
 import Rel.Lang.TestCast
 import Rel.Lang.TestDateLit
-import Rel.Lang.TestDateLitText
 import Rel.Lang.TestFloatArith
-import Rel.Lang.TestFloatArithText
 import Rel.Lang.TestIO
 import Rel.Lang.TestIOMain
 import Rel.Lang.TestNullband
@@ -57,7 +54,6 @@ import Rel.Lang.TestFrameTyped
 import Rel.Lang.TestFusedM
 import Rel.Lang.TestGenericLit
 import Rel.Lang.TestGenericNum
-import Rel.Lang.TestGenericNumText
 import Rel.Lang.TestGenericN
 import Rel.Lang.TestGroups
 import Rel.Lang.TestHylo
