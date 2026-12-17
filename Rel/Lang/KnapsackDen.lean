@@ -222,7 +222,13 @@ theorem knapThinning (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hQ1 :
     (hR : R ≫ R ≤ R) (hc : ⊤ ≤ R ⊔ R°) (hm : (Q × 𝟙) ≫ snoc ≫ within ≤ snoc ≫ within ≫ Q)
     (ho : (R × 𝟙) ≤ snoc ≫ R ≫ snoc°) :
     (⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R : Item.L ⟶ Item.L) ≤ Λ ⦇nil, S⦈ ≫ est R :=
-  thinningFold (X := Item.L) (A := Item.L) (Lang.listSnoc Item) (Lang.listSnocCp Item) (knapThin hQ1 hQ hR1 hR hc hm ho)
-    _ _ _ _ (Lang.foldDen_eq_fold _ _) (Lang.foldDen_eq_fold _ _) knapAlg (knapBody hnil hQ1 hQ hR1 hR hc) knapDom
+  calc (⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R : Item.L ⟶ Item.L)
+      = 𝟙 ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := Relation.eq_comp.symm
+    _ ≤ Λ ⦇nil, S⦈ ≫ est R :=
+      thinningFold (X := Item.L) (A := Item.L) (Lang.listSnoc Item) (Lang.listSnocCp Item) (knapThin hQ1 hQ hR1 hR hc hm ho)
+        𝟙 _ _ _ _ (Lang.foldDen_eq_fold _ _) (Lang.foldDen_eq_fold _ _) knapAlg
+        (le_of_eq (by rw [Core.Relator.map_id, Relation.comp_eq]))
+        (by rw [Relation.eq_comp]; exact Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (knapBody hnil hQ1 hQ hR1 hR hc)))
+        knapDom
 
 end Rel.Programs.knapsack
