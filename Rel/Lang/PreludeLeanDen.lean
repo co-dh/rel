@@ -1,6 +1,7 @@
 import Rel.Programs.Prelude.Lean
 import Rel.Lang.Laws.PermConv
 import Rel.Lang.LoopMerge
+import Mathlib.Data.List.Permutation
 
 /-! The meanings of the rows a Lean-prelude definition runs as (`Prim.isDef`), stated as that definition, in the
     simp set `rel_den`: a program's `den` then meets the definition where its run term holds the row. Not in the
@@ -919,5 +920,30 @@ open Core.PowerAllegory in
     _ = lam (C := Core.RelObj) (X := .of X.El) (Y := .of A.El) Sp ≫ Core.PowerAllegory.est (C := Core.RelObj) D.R := by
         rw [hSp, hS]
     _ = Λ Sp ≫ est D.R := (lamEst _ _ hd).symm
+
+/-- `dom(Λ(bagify°)) = 𝟙` (B&dM p.256): the arrays of a bag are among the permutations of one of them. -/
+@[rel law] theorem lamBagifyRecipDom : dom (Λ (bagify : A.L ⟶ A.Bag)°) = 𝟙 :=
+  lamBoundEntire fun m => ⟨(Quot.out m : List A.El).permutations, fun _ hl => List.mem_permutations.2
+    (Multiset.coe_eq_coe.1 (hl.symm.trans (Quot.out_eq m).symm))⟩
+
+/-- `dom(Λ([nil bagify, snag]°)) = 𝟙` (B&dM p.256): a bag `m` is empty or `snag (m - a, a)` for one of its members `a`. -/
+@[rel law] theorem lamSnagRecipDom : dom (Λ ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)°) = 𝟙 := by
+  refine lamBoundEntire fun m => ⟨Sum.inl () :: (Quot.out m : List A.El).map
+    fun a => Sum.inr ((m : Multiset A.El).erase a, a), ?_⟩
+  rintro (u | ⟨m', a⟩) hx
+  · exact List.mem_cons_self
+  · have hs := congrFun (congrFun (Lang.snag_den (B := A)) (m', a)) m
+    have h : a ::ₘ m' = m := by
+      unfold snag snoc cat at hx
+      rw [snocRow] at hx
+      rcases hx with ⟨_, hx1, -⟩ | ⟨⟨m'', a'⟩, hx1, hx2⟩
+      · cases hx1
+      · cases hx1
+        obtain ⟨p, h1, l, h2, h3⟩ := hx2
+        exact (cast hs ⟨l, ⟨p, h1, h2⟩, h3⟩).symm
+    refine List.mem_cons_of_mem _ (List.mem_map.2 ⟨a, ?_, by rw [← h, Multiset.erase_cons_head]⟩)
+    have : a ∈ (m : Multiset A.El) := h ▸ Multiset.mem_cons_self a m'
+    rw [← Quot.out_eq m] at this
+    exact this
 
 end Rel.Prelude
