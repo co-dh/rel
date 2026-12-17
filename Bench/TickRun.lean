@@ -24,20 +24,30 @@ def cols (S : Schema) : Db.CsvCols := S.map fun (n, _) => (n, .atom, .i64, [])
 def tick : IO (Tab .long tickS.obj) := Table.read tickS "tick"
 def ref : IO (Tab .long refS.obj) := Table.read refS "ref"
 
-def ioOf : String → Option (IO Unit)
+/-- Each query marks the end of its read and of its run (`mark`), so the driver prints compute apart from open and
+    write: q's reference times the query on a table already in memory and writes nothing. -/
+def ioOf (mark : String → IO Unit) : String → Option (IO Unit)
   | "load" => some do
       let d ← IO.ofExcept Table.Dict.empty
       let c ← Table.readCsvDict d [] tickS (cols tickS) "tick.csv"
       let r ← Table.readCsvDict d [] refS (cols refS) "ref.csv"
       Table.write tickS "tick" c.1.val
       Table.write refS "ref" r.1.val
-  | "proj" => some do Table.write spS "out/proj" (← prog.proj.run (← tick)).val
-  | "where" => some do Table.write tickS "out/where" (← prog.wh.run (← tick)).val
-  | "notional" => some do Table.write nS "out/notional" (← prog.notional.run (← tick)).val
-  | "last" => some do Table.writeCsv none [] spS (cols spS) "out/last.csv" (← prog.lastPx.run (← tick))
-  | "bysym" => some do Table.writeCsv none [] sumsS (cols sumsS) "out/sums.csv" (← prog.bySym.run (← tick))
-  | "distinct" => some do Table.writeCsv none [] nS (cols nS) "out/distinct.csv" (← prog.dist.run (← tick))
-  | "join" => some do Table.write psS "out/join" (← prog.joined.run (← tick) (← ref)).val
+  | "proj" => some do
+      let t ← tick; mark "read"; let a ← prog.proj.run t; mark "run"; Table.write spS "out/proj" a.val
+  | "where" => some do
+      let t ← tick; mark "read"; let a ← prog.wh.run t; mark "run"; Table.write tickS "out/where" a.val
+  | "notional" => some do
+      let t ← tick; mark "read"; let a ← prog.notional.run t; mark "run"; Table.write nS "out/notional" a.val
+  | "last" => some do
+      let t ← tick; mark "read"; let a ← prog.lastPx.run t; mark "run"; Table.writeCsv none [] spS (cols spS) "out/last.csv" a
+  | "bysym" => some do
+      let t ← tick; mark "read"; let a ← prog.bySym.run t; mark "run"
+      Table.writeCsv none [] sumsS (cols sumsS) "out/sums.csv" a
+  | "distinct" => some do
+      let t ← tick; mark "read"; let a ← prog.dist.run t; mark "run"; Table.writeCsv none [] nS (cols nS) "out/distinct.csv" a
+  | "join" => some do
+      let t ← tick; let r ← ref; mark "read"; let a ← prog.joined.run t r; mark "run"; Table.write psS "out/join" a.val
   | "check" => some do
       let t ← tick
       Table.writeCsv none [] chkS (cols chkS) "out/proj.chk.csv" (← prog.cProj.run t)
@@ -48,15 +58,20 @@ def ioOf : String → Option (IO Unit)
 
 def run : IO Unit := do
   let some q ← IO.getEnv "TICK_Q" | pure ()
-  let some act := ioOf q
+  let marks ← IO.mkRef (#[] : Array (String × Nat))
+  let some act := ioOf (fun s => do marks.modify (·.push (s, ← IO.monoNanosNow))) q
     | throw (IO.userError s!"TICK_Q={q}: no such query; one of load proj where notional last bysym distinct join check")
   let r := (← IO.getEnv "TICK_REPS").getD "1"
   let some reps := r.toNat? | throw (IO.userError s!"TICK_REPS={r} is not a natural number")
   for i in [0:reps] do
+    marks.set #[]
     let t0 ← IO.monoNanosNow
     act
     let t1 ← IO.monoNanosNow
-    IO.println s!"TICK q={q} rep={i} ms={(t1 - t0) / 1000000}"
+    -- each phase in µs: from the previous mark (the start first) to its own; `write` from the last mark to the end
+    let ms ← marks.get
+    let (_, ph) := (ms.push ("write", t1)).foldl (fun (p, s) (n, t) => (t, s ++ s!" {n}_us={(t - p) / 1000}")) (t0, "")
+    IO.println s!"TICK q={q} rep={i} ms={(t1 - t0) / 1000000}{ph}"
 
 end Bench.Tick
 
