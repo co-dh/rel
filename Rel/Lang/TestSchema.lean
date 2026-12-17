@@ -36,4 +36,15 @@ warning: #rel_compile: no `Rel.Lang.TestSchema.v.den`: simp leaves both sides wi
 #guard (prog.k.map Tab.toList).toOption == some [(0, K.B), (1, K.A), (2, K.B)]
 #guard (prog.v.map Tab.toList).toOption == some [(0, 5), (1, 3), (2, 7)]
 
+/-! A column name twice is refused by the schema reader (`Compile.schemaDecl?`, `Schema.check`). -/
+namespace Twice
+
+def T : Obj := schema [k : Obj.long, k : Obj.long]
+
+/-- error: #rel_compile: `Rel.Lang.TestSchema.Twice.T`: column 'k' appears twice in schema [k, k] -/
+#guard_msgs in
+#rel_compile prog
+
+end Twice
+
 end Rel.Lang.TestSchema
