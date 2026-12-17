@@ -10,7 +10,8 @@ rel_module
 /-! # Companion rows of freyd §10.2 (`AOP/A10_2_Detab.lean`)
 
 Ported: `detab_V_R` (10.2.2b) as `detabV`, its induction step `detab ⊔ snoc° π₁ detab V° ⊑ R° detab` a hypothesis as the
-companion cites it; `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
+companion cites it; `entab_mono`, `entab_thin_condition` (10.2.2c) as `entabMono`, `entabThinCondition` at the
+snoc base functor `snocBase`, with which `InitialAlgebra.greedy` gives `entab_laws`; `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
 hypotheses.
 
 The rows `run_detab` (10-greedy.typ:277) and `run_entab` (289) are the `test`s of `Rel/Programs/Detab.lean`; `run_input`
@@ -25,13 +26,14 @@ Not ported:
 - detab_tupled, outl_loop (10-greedy.typ:187,203): need `loop'` and the host `loop` on lists; `loop` is a prelude definition over `foldI` that every proof must unfold;
   the tupling laws exist generically (`Core.InitialAlgebra.fold_split`, `fold_mutual`), but `Programs.detab` has no
   `col`/`tbc` rows to instantiate them at
-- entab_branch, entab_laws_prefixed, entab_mono, entab_thin_condition (10-greedy.typ:178,153,164,162): instances of Theorem 10.1 / Proposition 10.1 at the snoc-list relator F; need a generic relator F (design pending)
+- entab_branch, entab_laws_prefixed (10-greedy.typ:178,153): the Proposition 10.1 arm and the second `⊒` of (10.2.2c),
+  which reads `Λ([nil, expand]°)` at a non-empty string as `Λ(expand°)`: a pointwise fact about `expand` with no law here
 - entab_triple (10-greedy.typ:259): `entab` is defined in Programs.detab as exactly `triple assocl π₁ (𝟙×blanks) cat`, a syntactic identity
 - triple_fold (10-greedy.typ:247): `unfill` has no relational definition here
 - tbc_col_fold (10-greedy.typ:235) is `tbcCol` below, and the tbc equations `tbcSnoc`; their column arithmetic on the
   bounded `Col` is the bridge layer `Rel/Lang/DetabDen.lean`
 - rel_cands, rel_estC (10-greedy.typ:270,271): equate a host List enumeration with `expand°` and `Λ(expand°)est(V×U)`; the relation side is the only one in Rel
-- detab_len_of_short, entab_unfill, expand_recip_snoc, fill_exists_iff, tbc_nil, tbc_snoc, detab_V, entab_laws, entab_V (host Nat/List statements or element quantifiers; rewrite needs `fill`, `unfill`, `tbc` as relations)
+- detab_len_of_short, entab_unfill, expand_recip_snoc, fill_exists_iff, tbc_nil, tbc_snoc, entab_V (host Nat/List statements or element quantifiers; rewrite needs `fill`, `unfill`, `tbc` as relations)
 - run_cands, run_estC (10-greedy.typ:281,285): `cands`/`estC` are host List functions; `V×U` and `Λ(expand°)` are not defined in Programs.detab
 -/
 
@@ -122,6 +124,41 @@ theorem detabV (expand : C.L × C ⟶ C.L) (detab V R : C.L ⟶ C.L)
     _ = detab ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V° := by rel_step [] hd
     _ = detab ⊔ Row.snoc° ≫ π₁ ≫ detab ≫ V° := by rel_step [] (prodCompFstEntire detab (domId (A := C)))
     _ ≤ R° ≫ detab := hind
+
+/-- `F(D, S) F(R, T) α = F(D R, S T) α` at the snoc base functor: `(R + S)[T, U] = [R T, S U]`, `×` a bifunctor. -/
+theorem sumMapProd (D R : C.L ⟶ C.L) (S T : C ⟶ C) :
+    [inl, (D × S) ≫ inr] ≫ [inl, (R × T) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] = [inl, (D ≫ R × S ≫ T) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] :=
+  calc [inl, (D × S) ≫ inr] ≫ [inl, (R × T) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc]
+      = [inl, (D × S) ≫ (R × T) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by
+        rel_step [] (Core.Rel.sumMap_junc (α := Obj.one.El) (γ := Obj.one.El) 𝟙 (D × S) inl ((R × T) ≫ inr))
+    _ = [inl, (D ≫ R × S ≫ T) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by rel_step [] (prodComp D R S T)
+
+/-- companion §10.2 entab-laws (10.2.2c) row 2 (p.141), `F(⊤,R)α⊑αR` read at `F(R)`: `snoc` adds one character to
+    both sides whatever it is; `𝟙 ⊑ ⊤` on the character, then `hm`. -/
+theorem entabMono (R : C.L ⟶ C.L) (hm : [inl, (R × ⊤) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≤ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R) :
+    [inl, (R × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≤ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R :=
+  calc [inl, (R × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≤ [inl, (R × ⊤) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by rel_step [] (le_top (α := C ⟶ C) (a := 𝟙))
+    _ ≤ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R := hm
+
+/-- companion §10.2 entab-laws (10.2.2c) row 2 (p.141), Theorem 10.1's greedy condition at `Q ≜ 𝟙 + (V × U)`
+    (Proposition 9.4): `F` of `V` then `detab°` is `detab°` then `R` (`hV`, `detabV` conversed), `U ⊑ ⊤`,
+    `F(⊤,R)α⊑αR` (`hm`), and `R` reflexive for the `𝟙` arm (the prelude's `est(Q)` is `est(Q ⊔ 𝟙)`). Entab-laws
+    `(μX : Λ([nil, expand]°) est(Q) F(X) [nil, snoc]) ⊑ Λ(detab°) est(R)` is then `InitialAlgebra.greedy` at `snocBase`
+    cited with this, `entabMono`, `H ≜ detab°` and `[nil, snoc]` simple: no theorem restates it. -/
+theorem entabThinCondition (detab V R : C.L ⟶ C.L) (U : C ⟶ C) (hR : 𝟙 ≤ R) (hV : V ≫ detab° ≤ detab° ≫ R)
+    (hm : [inl, (R × ⊤) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≤ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R) :
+    ([inl, (V × U) ≫ inr] ⊔ 𝟙) ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≤ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R :=
+  calc ([inl, (V × U) ≫ inr] ⊔ 𝟙) ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc]
+      = [inl, (V × U) ≫ inr] ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ⊔ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) [inl, (V × U) ≫ inr] 𝟙 ([inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc]))
+    _ = [inl, (V ≫ detab° × U) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ⊔ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by
+        rel_step [] (sumMapProd V detab° U 𝟙)
+    _ ≤ [inl, (detab° ≫ R × U) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ⊔ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by rel_step [] hV
+    _ ≤ [inl, (detab° ≫ R × ⊤) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ⊔ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by rel_step [] (le_top (a := U))
+    _ = [inl, (detab° × 𝟙) ≫ inr] ≫ [inl, (R × ⊤) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ⊔ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by rel_step [] (sumMapProd detab° R 𝟙 ⊤)
+    _ ≤ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R ⊔ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] := by rel_step [] hm
+    _ ≤ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R ⊔ [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R := by rel_step [] hR
+    _ = [inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R := by rel_step [] (sup_idem ([inl, (detab° × 𝟙) ≫ inr] ≫ [(nil (A := Obj.one) (B := C)), Row.snoc] ≫ R))
 
 end EntabLaws
 
