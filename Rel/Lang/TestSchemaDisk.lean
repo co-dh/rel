@@ -35,4 +35,12 @@ warning: #rel_compile: no `Rel.Lang.TestSchemaDisk.q₁.den`: simp leaves the ru
 
 #guard (prog.q₁.map Tab.toList).toOption == some [(0, 0), (1, 10), (2, 20)]
 
+-- a directory with no `.d` is refused where `schema%` names it
+/--
+error: schema% /data/tmp/rel-test-schema-disk/none: no such file or directory (error code: 2)
+  file: /data/tmp/rel-test-schema-disk/none/.d.lo
+-/
+#guard_msgs in
+example : Obj := schema% "/data/tmp/rel-test-schema-disk/none"
+
 end Rel.Lang.TestSchemaDisk
