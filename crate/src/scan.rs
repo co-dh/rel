@@ -1332,6 +1332,10 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         // never that neighbour, so `seg_bits`' forcing of it is never read
         let kept = |bi: usize| -> Seg {
             let (b, lo, nb) = bs[bi];
+            // a block where no row starts a segment ends one only at its edge row, which the neighbour's entry bit
+            // (`seg_cls`) or the column's end decides: no row walked, so a fold of one segment reads headers only
+            let edge = if rev { lo == 0 || r.seg_cls[bs[bi - 1].0].1 } else { lo + nb == n || r.seg_cls[bs[bi + 1].0].1 };
+            if r.seg_cls[b].0 == SegCls::None && !edge { return [0u64; BLK / 64] }
             let g = r.seg_bits(b, lo, nb);
             let nbr = |bj: usize, i: usize| { let (b, lo, nb) = bs[bj]; bit(&r.seg_bits(b, lo, nb), i.min(nb - 1)) };
             let mut k = [0u64; BLK / 64];
