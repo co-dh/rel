@@ -111,15 +111,15 @@ A `fix F` side is an `arr` side whose payload is its shape rows; its trees are c
 def _root_.Rel.ValsB.Shape : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Prop
   | _, .atom _, _, _ => True
   | _, .one, _, _ => True
-  | _, .fix _, _, ⟨m, lo, hi, _, f⟩ => (∀ i, 0 ≤ (ColB.cellBound lo i).toInt ∧
+  | _, .fix _, n, ⟨m, lo, hi, _, f⟩ => (∀ i, 0 ≤ (ColB.cellBound lo i).toInt ∧
       (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧ (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) ∧
-      Lang.PF.WFOn f fun _ => True
+      (Lang.PF.WFOn f fun _ => True) ∧ Kernel.Enc.Valid n (ColB.enc lo) ∧ Kernel.Enc.Valid n (ColB.enc hi)
   | _, .prod _ _, _, x => ValsB.Shape x.1 ∧ ValsB.Shape x.2
-  | _, .arr _, _, ⟨m, lo, hi, f⟩ | _, .set _, _, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩
-  | _, .vec _ _, _, ⟨m, lo, hi, f⟩ | _, .bag _, _, ⟨m, lo, hi, f⟩ => (∀ i,
+  | _, .arr _, n, ⟨m, lo, hi, f⟩ | _, .set _, n, ⟨m, lo, hi, f⟩ | _, .nonEmpty _, n, ⟨m, lo, hi, f⟩
+  | _, .vec _ _, n, ⟨m, lo, hi, f⟩ | _, .bag _, n, ⟨m, lo, hi, f⟩ => (∀ i,
       0 ≤ (ColB.cellBound lo i).toInt ∧ (ColB.cellBound lo i).toInt ≤ (ColB.cellBound hi i).toInt ∧
       (ColB.cellBound hi i).toInt ≤ (m.toNat : Int)) ∧
-      ValsB.WFOn f fun _ => True
+      (ValsB.WFOn f fun _ => True) ∧ Kernel.Enc.Valid n (ColB.enc lo) ∧ Kernel.Enc.Valid n (ColB.enc hi)
   | _, .sum a b, _, s => sumShapeOf (fun x => ValsB.Shape (o := true) (A := a) x)
       (fun y => ValsB.Shape (o := true) (A := b) y) (ValsB.view s)
 
@@ -275,9 +275,9 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
     obtain ⟨ht, hd⟩ := checkTrees_ok h
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2.1,
       fun i hp => cellTreeBad_none ht i ((rowsImpl_getD own i true).trans ((hP i).1 hp)),
-      fun i hp => cellDepthBad_none hd i ((rowsImpl_getD own i true).trans ((hP i).1 hp))⟩
+      fun i hp => cellDepthBad_none hd i ((rowsImpl_getD own i true).trans ((hP i).1 hp)), hS.2.2⟩
   | _, .prod a b, _, p, own, x, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
@@ -285,31 +285,31 @@ theorem fillBad_wf (dir : String) : {o : Bool} → (A : Obj) → {n : USize} →
   | _, .arr b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨hl, hh⟩ := cellsFill_ok h hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2⟩
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2.1, hS.2.2⟩
   | _, .bag b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => (checkAsc_ok h hS.2 hl hh hP hS.1 i hp).imp fun h => h.elim le_of_lt fun h => h.2 ▸ le_rfl⟩
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2.1,
+      fun i hp => (checkAsc_ok h hS.2.1 hl hh hP hS.1 i hp).imp (fun h => h.elim le_of_lt fun h => h.2 ▸ le_rfl), hS.2.2⟩
   | _, .set b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => (checkAsc_ok h hS.2 hl hh hP hS.1 i hp).imp fun h => h.resolve_right fun h => Bool.noConfusion h.1⟩
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2.1,
+      fun i hp => (checkAsc_ok h hS.2.1 hl hh hP hS.1 i hp).imp (fun h => h.resolve_right fun h => Bool.noConfusion h.1), hS.2.2⟩
   | _, .vec k b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => checkLen_ok h hl hh hP hS.1 i hp⟩
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2.1,
+      fun i hp => checkLen_ok h hl hh hP hS.1 i hp, hS.2.2⟩
   | _, .nonEmpty b, _, p, own, ⟨m, lo, hi, f⟩, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     obtain ⟨u1, s1, h1, h⟩ := io_bind_ok h
     obtain ⟨hl, hh⟩ := cellsFill_ok h1 hP
-    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2,
-      fun i hp => checkNonEmpty_ok h hl hh hP hS.1 i hp⟩
+    exact ⟨hl, hh, fun i hp => by rw [ColB.get_cellBound hl hp, ColB.get_cellBound hh hp]; exact hS.1 i, hS.2.1,
+      fun i hp => checkNonEmpty_ok h hl hh hP hS.1 i hp, hS.2.2⟩
   | _, .sum a b, n, p, own, s, hS, _, st, st', h, P, hP => by
     rw [fillBad] at h
     simp only [ValsB.Shape] at hS
@@ -461,7 +461,8 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
     have := io_pure_ok h; subst this
     have hb := checkCells_ok h3
     have h2' := (readValsB_wf false b h2).2 rfl
-    exact ⟨⟨hb, h2'⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h2', readCells_valid h1⟩⟩
+    have hv := readCells_valid h1
+    exact ⟨⟨hb, h2', hv⟩, fun ho => by subst ho; exact ⟨trivial, trivial, fun i _ => hb i, h2', hv⟩⟩
   | o, .set b, dir, p, s, s', r, h | o, .bag b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
@@ -477,11 +478,11 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       have := io_pure_ok h; subst this
       have ha := fun i => checkAsc_ok h5 h2' (P := fun _ => True) trivial trivial
         (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial
-      refine ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => (ha i).imp fun h => ?_, hv⟩⟩
+      refine ⟨⟨hb, h2', hv⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => (ha i).imp fun h => ?_, hv⟩⟩
       first | exact h.resolve_right fun h => Bool.noConfusion h.1 | exact h.elim le_of_lt fun h => h.2 ▸ le_rfl
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
+      exact ⟨⟨hb, h2', hv⟩, fun ho => absurd ho (by simp)⟩
   | o, .vec k b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
@@ -495,11 +496,11 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkLen_ok h5
+      exact ⟨⟨hb, h2', hv⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkLen_ok h5
         (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial, hv⟩⟩
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
+      exact ⟨⟨hb, h2', hv⟩, fun ho => absurd ho (by simp)⟩
   | o, .nonEmpty b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨n, lo, hi⟩, s1, h1, h⟩ := io_bind_ok h
@@ -513,11 +514,11 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       obtain ⟨w, s7, h7, h⟩ := io_bind_ok h
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, h2'⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkNonEmpty_ok h5
+      exact ⟨⟨hb, h2', hv⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, h2', fun i _ => checkNonEmpty_ok h5
         (P := fun _ => True) trivial trivial (fun i => iff_of_true trivial (tagCol_get (ofExcept_ok h7) i)) hb i trivial, hv⟩⟩
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, h2'⟩, fun ho => absurd ho (by simp)⟩
+      exact ⟨⟨hb, h2', hv⟩, fun ho => absurd ho (by simp)⟩
   | o, .sum a b, dir, p, s, s', r, h => by
     rw [readValsB] at h
     obtain ⟨⟨ft, n, v⟩, s1, h1, h⟩ := io_bind_ok h
@@ -557,11 +558,11 @@ theorem readValsB_wf : (o : Bool) → (A : Obj) → ∀ {dir p : String} {s s' :
       obtain ⟨u, s5, h5, h⟩ := io_bind_ok h
       have := io_pure_ok h; subst this
       obtain ⟨ht, hd⟩ := checkTrees_ok h5
-      exact ⟨⟨hb, he⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, he, fun i _ => cellTreeBad_none ht i (by simp),
+      exact ⟨⟨hb, he, hv⟩, fun _ => ⟨trivial, trivial, fun i _ => hb i, he, fun i _ => cellTreeBad_none ht i (by simp),
         fun i _ => cellDepthBad_none hd i (by simp), hv⟩⟩
     · simp only [↓reduceIte] at h
       have := io_pure_ok h; subst this
-      exact ⟨⟨hb, he⟩, fun ho => absurd ho (by simp)⟩
+      exact ⟨⟨hb, he, hv⟩, fun ho => absurd ho (by simp)⟩
 /-- `Lang.PF.readCols` holds `Lang.PF.Shape` of the columns it reads, and `WFOn` every row where they are owned:
 `readValsB_wf` over the columns of `F`'s shape rows. -/
 theorem _root_.Rel.Lang.PF.readCols_wf : (o : Bool) → {b : Bool} → (F : Lang.PF Obj b) →

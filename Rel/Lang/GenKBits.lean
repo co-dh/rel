@@ -1422,69 +1422,68 @@ theorem ascCol_cells_valid {m n c : USize} {lo hi e : Enc} {els : List (AscKey �
         | ok l' => exact ⟨(foRWords_valid _ _ _).2 _ hl, (foRWords_valid _ _ _).2 _ hh⟩
 
 /-- **A side `kasc` reads is gathered at any valid positions below its length**: `ascCol` answering on each of its
-    key columns (`ValsB.cols`) makes every column `ValsB.gather` reads valid. -/
+    key columns (`ValsB.cols`) makes every atom column `ValsB.gather` reads valid, and a cell side's `lo` and `hi` are
+    valid by `ValsB.WFOn` (its keys may be `(lo, hi)` read through `colMap`, `cellsCols`, which validates nothing). -/
 theorem Vals.gather_ok_of_cols {M : USize} {ix : Enc} (hi : Enc.Valid M ix) (hiN : hasNul ix = false) :
-    {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) → {es : List (AscKey × Enc)} → ValsB.cols x = .ok es →
-    (∀ e ∈ es, ∃ c, ascCol n e = .ok c) →
+    {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) → {P : Fin n.toNat → Prop} → ValsB.WFOn x P →
+    {es : List (AscKey × Enc)} → ValsB.cols x = .ok es → (∀ e ∈ es, ∃ c, ascCol n e = .ok c) →
     (∀ k < M.toNat, ((raw .i64 M ix)[k]?.getD 0).toNat < n.toNat) → ∃ v, ValsB.gather M ix x = .ok v
-  | _, .atom _, _, x, _, hes, hc, hr => by
+  | _, .atom _, _, x, _, _, _, hes, hc, hr => by
     simp only [ValsB.cols, Except.ok.injEq] at hes; subst hes
     obtain ⟨c, hc⟩ := hc _ List.mem_cons_self
     exact ColB.gather_ok x (ascCol_valid hc) hi hiN hr
-  | _, .prod _ _, _, x, _, hes, hc, hr => by
+  | _, .prod _ _, _, x, _, hw, _, hes, hc, hr => by
     simp only [ValsB.cols, bind] at hes
     rw [Except.bind_eq_ok'] at hes; obtain ⟨e1, h1, hes⟩ := hes
     rw [Except.bind_eq_ok'] at hes; obtain ⟨e2, h2, hes⟩ := hes
     simp only [pure, Except.pure, Except.ok.injEq] at hes; subst hes
-    obtain ⟨a', ha'⟩ := Vals.gather_ok_of_cols hi hiN x.1 h1 (fun e he => hc e (List.mem_append_left _ he)) hr
-    obtain ⟨b', hb'⟩ := Vals.gather_ok_of_cols hi hiN x.2 h2 (fun e he => hc e (List.mem_append_right _ he)) hr
+    obtain ⟨a', ha'⟩ := Vals.gather_ok_of_cols hi hiN x.1 hw.1 h1 (fun e he => hc e (List.mem_append_left _ he)) hr
+    obtain ⟨b', hb'⟩ := Vals.gather_ok_of_cols hi hiN x.2 hw.2 h2 (fun e he => hc e (List.mem_append_right _ he)) hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
-  | _, .arr _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr | _, .set _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr | _, .nonEmpty _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr
-  | _, .bag _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr | _, .vec _ _, _, ⟨c, lo, hi', f⟩, _, hes, hc, hr => by
-    simp only [ValsB.cols, bind] at hes
-    rw [Except.bind_eq_ok'] at hes; obtain ⟨fs, -, hes⟩ := hes
-    simp only [pure, Except.pure, Except.ok.injEq] at hes; subst hes
-    obtain ⟨k, hk⟩ := hc _ List.mem_cons_self
-    obtain ⟨vl, vh⟩ := ascCol_cells_valid hk
+  | _, .arr _, _, ⟨c, lo, hi', f⟩, _, hw, _, _, _, hr => by
+    obtain ⟨-, -, -, -, vl, vh⟩ := hw
     obtain ⟨a', ha'⟩ := ColB.gather_ok lo vl hi hiN hr
     obtain ⟨b', hb'⟩ := ColB.gather_ok hi' vh hi hiN hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
-  | _, .fix _, _, ⟨c, lo, hi', d, f⟩, _, hes, hc, hr => by
-    simp only [ValsB.cols, bind] at hes
-    rw [Except.bind_eq_ok'] at hes; obtain ⟨fs, -, hes⟩ := hes
-    simp only [pure, Except.pure, Except.ok.injEq] at hes; subst hes
-    obtain ⟨k, hk⟩ := hc _ List.mem_cons_self
-    obtain ⟨vl, vh⟩ := ascCol_cells_valid hk
+  | _, .set _, _, ⟨c, lo, hi', f⟩, _, hw, _, _, _, hr | _, .nonEmpty _, _, ⟨c, lo, hi', f⟩, _, hw, _, _, _, hr
+  | _, .bag _, _, ⟨c, lo, hi', f⟩, _, hw, _, _, _, hr | _, .vec _ _, _, ⟨c, lo, hi', f⟩, _, hw, _, _, _, hr => by
+    obtain ⟨-, -, -, -, -, vl, vh⟩ := hw
     obtain ⟨a', ha'⟩ := ColB.gather_ok lo vl hi hiN hr
     obtain ⟨b', hb'⟩ := ColB.gather_ok hi' vh hi hiN hr
     simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
-  | _, .sum _ _, n, s, es, hes, hc, hr => by
+  | _, .fix _, _, ⟨c, lo, hi', d, f⟩, _, hw, _, _, _, hr => by
+    obtain ⟨-, -, -, -, -, -, vl, vh⟩ := hw
+    obtain ⟨a', ha'⟩ := ColB.gather_ok lo vl hi hiN hr
+    obtain ⟨b', hb'⟩ := ColB.gather_ok hi' vh hi hiN hr
+    simp only [ValsB.gather, ha', hb', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
+  | _, .sum _ _, n, s, _, hw, es, hes, hc, hr => by
     rcases hv : s.view with ⟨hbd, x⟩ | ⟨hbd, tag, x, y⟩
     · simp only [ValsB.cols, hv, sumColsOf, Except.ok.injEq] at hes; subst hes
       obtain ⟨k, hk⟩ := hc _ List.mem_cons_self
       obtain ⟨a', ha'⟩ := Opt.gather_ok x (ascCol_valid hk) hi hiN hr
       simp only [ValsB.gather, hv, ha', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
+    simp only [ValsB.WFOn, hv, sumWFOf] at hw
     obtain ⟨xs, ys, rfl, hxs, hys⟩ := ValsB.cols_sum hv hes
     obtain ⟨k, hk⟩ := hc _ List.mem_cons_self
     obtain ⟨a', ha'⟩ := Arr.gather_ok tag (ascCol_valid hk) hi hiN hr
-    obtain ⟨b', hb'⟩ := Vals.gather_ok_of_cols hi hiN x hxs
+    obtain ⟨b', hb'⟩ := Vals.gather_ok_of_cols hi hiN x hw.2.1 hxs
       (fun e he => hc e (List.mem_cons_of_mem _ (List.mem_append_left _ he))) hr
-    obtain ⟨c', hc'⟩ := Vals.gather_ok_of_cols hi hiN y hys
+    obtain ⟨c', hc'⟩ := Vals.gather_ok_of_cols hi hiN y hw.2.2 hys
       (fun e he => hc e (List.mem_cons_of_mem _ (List.mem_append_right _ he))) hr
     simp only [ValsB.gather, hv, ha', hb', hc', bind, Except.bind, pure, Except.pure]; exact ⟨_, rfl⟩
-  | _, .one, n, _, _, _, _, hr => by
+  | _, .one, n, _, _, _, _, _, _, hr => by
     obtain ⟨p, hp⟩ := Arr.gather_ok (Arr.mk (t := .i64) (n := n) .pos trivial rfl) trivial hi hiN hr
     simp only [ValsB.gather, hp, bind, Except.bind, pure, Except.pure]; exact ⟨(), trivial⟩
 
 /-- **A side `Vals.code` numbers is gathered at any valid positions below its length**. -/
 theorem Vals.gather_ok_of_code {n M k : USize} {x : Vals A n} {c rep ix : Enc} (h : Vals.code x = .ok (k, c, rep))
-    (hi : Enc.Valid M ix) (hiN : hasNul ix = false) (hr : ∀ k < M.toNat, ((raw .i64 M ix)[k]?.getD 0).toNat < n.toNat) :
+    (hw : Vals.WF x) (hi : Enc.Valid M ix) (hiN : hasNul ix = false) (hr : ∀ k < M.toNat, ((raw .i64 M ix)[k]?.getD 0).toNat < n.toNat) :
     ∃ v, ValsB.gather M ix x = .ok v := by
   simp only [Vals.code, bind] at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨es, hes, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨vs, p⟩, hk, -⟩ := h
   obtain ⟨cs, hcs, -⟩ := kasc_ok hk
-  exact Vals.gather_ok_of_cols hi hiN x hes (mapM_ok_mem hcs) hr
+  exact Vals.gather_ok_of_cols hi hiN x hw hes (mapM_ok_mem hcs) hr
 
 /-- `Vals.code`'s `rep` is a valid column of its `k` numbers. -/
 theorem Vals.code_valid {n k : USize} {x : Vals A n} {c rep : Enc} (h : Vals.code x = .ok (k, c, rep)) :
@@ -1718,7 +1717,7 @@ theorem Tab.compSelM_reads {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : 
       (raw_size_of_bits hgw fun a ha j hj => let ⟨v, _, hv, _⟩ := hbit a ha j hj; ⟨v, hv⟩) (kbitrows_plain hko)
       (fun a ha j hj => by obtain ⟨v, -, hv, hv2, -⟩ := hbit a ha j hj; rw [hv]; exact hv2)
       (Vals.code_valid hca) (Vals.code_valid hcc) (Vals.code_plain hca).2.1 (Vals.code_plain hcc).2.1 (fun a ha j hj _ => ⟨?_, ?_⟩)
-      (fun _ _ hv hn hr => Vals.gather_ok_of_code hca hv hn hr) (fun _ _ hv hn hr => Vals.gather_ok_of_code hcc hv hn hr)
+      (fun _ _ hv hn hr => Vals.gather_ok_of_code hca hr.1 hv hn hr) (fun _ _ hv hn hr => Vals.gather_ok_of_code hcc hs.2 hv hn hr)
     · obtain ⟨i, hi, -⟩ := hra a ha; rw [hi]; exact i.2
     · obtain ⟨i, hi, -⟩ := hrc j hj; rw [hi]; exact i.2
   · rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h; cases h
@@ -1761,7 +1760,7 @@ theorem Tab.compTabMat_reads {n m M : USize} {r : Tab A B} {g w ka : USize} {o o
     (raw_size_of_bits hgw fun a ha j hj => let ⟨v, _, hv, _⟩ := hbit a ha j hj; ⟨v, hv⟩) (kbitrows_plain hko)
     (fun a ha j hj => by obtain ⟨v, -, hv, hv2, -⟩ := hbit a ha j hj; rw [hv]; exact hv2)
     (Vals.code_valid hcode) hrc (Vals.code_plain hcode).2.1 hrcN (fun a ha j hj hne => ⟨?_, ?_⟩)
-    (fun _ _ hv hn hr => Vals.gather_ok_of_code hcode hv hn hr)
+    (fun _ _ hv hn hr => Vals.gather_ok_of_code hcode (Vals.gather_wf hkey wr.1) hv hn hr)
     (fun _ _ hv hn hr => Vals.gather_ok_of_ok hv hn y hvy hr)
   · obtain ⟨i, hi, -⟩ := hra a ha; rw [hi]; exact i.2
   · obtain ⟨v, -, hv, hv2, hv1⟩ := hbit a ha j hj
@@ -1813,7 +1812,7 @@ theorem Tab.ldivTabMat_reads {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc
     (raw_size_of_bits hkbc fun a ha j hj => let ⟨v, hv, _⟩ := hw' a ha j hj; ⟨v, hv⟩) hoN
     (fun a ha j hj => by obtain ⟨v, hv, hv2, -⟩ := hw' a ha j hj; rw [hv]; exact hv2)
     (Vals.code_valid hcb) (Vals.code_valid hcc) (Vals.code_plain hcb).2.1 (Vals.code_plain hcc).2.1 (fun a ha j hj _ => ⟨?_, ?_⟩)
-    (fun _ _ hv hn hr => Vals.gather_ok_of_code hcb hv hn hr) (fun _ _ hv hn hr => Vals.gather_ok_of_code hcc hv hn hr)
+    (fun _ _ hv hn hr => Vals.gather_ok_of_code hcb hv hn hr) (fun _ _ hv hn hr => Vals.gather_ok_of_code hcc hs.2 hv hn hr)
   · obtain ⟨i, hi, -⟩ := hrb a ha; rw [hi]; exact i.2
   · obtain ⟨i, hi, -⟩ := hrc j hj; rw [hi]; exact i.2
 

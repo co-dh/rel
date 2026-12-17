@@ -95,6 +95,21 @@ theorem scanOpt_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg :
     cases h; exact ⟨r.2, hk⟩
   · cases h
 
+/-- `scanOpt`'s answer is in the writers' layout (`kscan_wf`). -/
+theorem scanOpt_valid {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {x : Opt t n}
+    (h : scanOpt op rev s t n seg es pre post = .ok x) : Kernel.Enc.Valid n x.enc :=
+  let ⟨_, hk⟩ := scanOpt_ok h; (kscan_wf (kscan_noMin hk).1).1
+
+/-- `scanArr`'s answer is in the writers' layout (`kscan_wf`). -/
+theorem scanArr_valid {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {hs : kscanStream op es pre post = false}
+    {hF : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false} {x : Arr t n}
+    (h : scanArr op rev s t n seg es pre post hs hF = .ok x) : Kernel.Enc.Valid n x.enc := by
+  unfold scanArr at h; split at h
+  · rename_i r hk; cases h; exact (kscan_wf hk).1
+  · cases h
+
 /-- **`colArr` is `colMap`** on the array's column. -/
 theorem colArr_ok {op : Op} {n : USize} {a b : Enc} {t s : QAtomicType} {pre post : List (Op × UInt64)}
     {w : Arr t n} {hs : kscanStream op [(n, a), (n, b)] pre post = false}
@@ -352,8 +367,8 @@ def sumCellsOkK {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
 
 mutual
 /-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` or `fix F` side (of
-`fix F` each owned cell one tree, `cellTreeBad`, and `d` its depths, `cellDepthBad`), the
-filler clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
+`fix F` each owned cell one tree, `cellTreeBad`, and `d` its depths, `cellDepthBad`) with its bounds in the
+writers' layout (`cellsLayoutOk`), the filler clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
 noncomputable def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Bool) → Bool
   | _, .atom _, _, x, P => ColB.ownedOk x P
   | _, .one, _, _, _ => true

@@ -703,7 +703,7 @@ theorem ColB.valid_concat {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x 
     rename_i r hk; cases h
     have hc := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
       (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
-    rw [hk] at hc; obtain ⟨e, hv, -⟩ := hc; cases e; exact hv
+    cases hk.symm.trans hc.1; exact hc.2.1
   · change Opt.concat n x y = .ok z at h; unfold Opt.concat at h
     split at h; swap; · cases h
     rename_i hn; split at h; swap; · cases h
@@ -711,7 +711,7 @@ theorem ColB.valid_concat {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x 
     rename_i r hk; cases h
     have hc := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
       (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
-    rw [hk] at hc; obtain ⟨e, hv, -⟩ := hc; cases e; exact hv
+    cases hk.symm.trans hc.1; exact hc.2.1
 
 /-- The pairs of `List.finRange (a + b)` that `G` keeps: those of the first `a` positions, then of the last `b`. -/
 theorem filterMap_finRange_add {α : Type} {M a b : Nat} (h : M = a + b) (G : Fin M → Option α) :
