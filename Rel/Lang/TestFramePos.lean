@@ -26,10 +26,10 @@ def d3 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({(()
 def rg : Obj.long ⟶ K × Obj.long := range (𝟙 : Obj.long ⟶ Obj.long) ({((), 2)} : Obj.one ⟶ Obj.long) ({((), 5)} : Obj.one ⟶ Obj.long) x
 def pz : Obj.long ⟶ Obj.long := asc (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (x ≫ π₂ ≫ big))
 def fb : Obj.long ⟶ K × Obj.long := filterBy (𝟙 : Obj.long ⟶ Obj.long) (Row.dom (π₂ ≫ big)) x
-def tm3 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), -3)} : Obj.one ⟶ Obj.long) x
-def tm10 : Obj.long ⟶ K × Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) ({((), -10)} : Obj.one ⟶ Obj.long) x
-def dm3 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({((), -3)} : Obj.one ⟶ Obj.long) x
-def dm10 : Obj.long ⟶ K × Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) ({((), -10)} : Obj.one ⟶ Obj.long) x
+def tm3 : Obj.long ⟶ K × Obj.long := RTake (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
+def tm10 : Obj.long ⟶ K × Obj.long := RTake (𝟙 : Obj.long ⟶ Obj.long) ({((), 10)} : Obj.one ⟶ Obj.long) x
+def dm3 : Obj.long ⟶ K × Obj.long := RDrop (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) x
+def dm10 : Obj.long ⟶ K × Obj.long := RDrop (𝟙 : Obj.long ⟶ Obj.long) ({((), 10)} : Obj.one ⟶ Obj.long) x
 def ro : Obj.long ⟶ Obj.long := rolling (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) (L (x ≫ π₂) ≫ sum) x
 def ca : Obj.long ⟶ Obj.long := cumAgg (𝟙 : Obj.long ⟶ Obj.long) (L (x ≫ π₂) ≫ sum) x
 def cs : Obj.long ⟶ Obj.long := cumSum (x ≫ π₂)
@@ -46,7 +46,8 @@ def fe : Obj.one ⟶ Obj.long := firstOrNothing (Take (𝟙 : Obj.long ⟶ Obj.l
 #guard (prog.pz.map Tab.toList).toOption == some [(0, 0), (1, 1), (2, 2), (3, 4), (4, 7)]
 #guard (prog.fb.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5), (3, K.A, 7), (4, K.A, 3)]
 #guard (prog.tm3.map Tab.toList).toOption == some [(0, K.C, 2), (1, K.B, 1), (2, K.A, 3)]
-#guard (prog.tm10.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5), (3, K.C, 1), (4, K.A, 7), (5, K.C, 2), (6, K.B, 1), (7, K.A, 3)]
+-- 10 rows past the 8: no frame (owner M), as `dm10`
+#guard (prog.tm10.map Tab.toList).toOption == some []
 #guard (prog.dm3.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.A, 3), (2, K.B, 5), (3, K.C, 1), (4, K.A, 7)]
 #guard (prog.dm10.map Tab.toList).toOption == some []
 #guard (prog.ro.map Tab.toList).toOption == some [(0, 5), (1, 8), (2, 13), (3, 9), (4, 13), (5, 10), (6, 10), (7, 6)]

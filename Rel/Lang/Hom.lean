@@ -209,6 +209,8 @@ namespace Row
   Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ Core.Rel.graph fun xs => Int64.ofNat xs.length
 @[rel law] def succ : A ⟶ A := succOn A
 @[rel law] def «at» : A.L × B ⟶ A := atOn A B
+@[rel law] def splitAt : A.L × B ⟶ A.L × A.L := splitOn false A B
+@[rel law] def rsplitAt : A.L × B ⟶ A.L × A.L := splitOn true A B
 @[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.cat
 @[rel law] def uncat : A.L ⟶ A.L × A.L := Core.Rel.cat°
 @[rel law] def snoc : A.L × A ⟶ A.L := Core.Rel.graph fun p => p.1 ++ [p.2]

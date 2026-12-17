@@ -105,20 +105,22 @@ def suffix : A.L ⟶ A.L := cat° ≫ π₂
 def last : A.L ⟶ A := snoc° ≫ π₂
 /-- all but the first member; `[]` to `[]` -/
 def tail : A.L ⟶ A.L := cons° ≫ π₂ ⊔ (𝟙 - dom cons°)
--- A count is an `Obj.long` (owner R: no `Obj.nat`): each row cuts `xs = u ⧺ v` by `cat°` at the half whose length
--- is the count `n`, or takes the whole list once `n` reaches its length; laws read `0 ≤ n` (a count below 0 has no image)
-/-- Haskell's `drop n` (Mathlib's `List.drop`), q's `n_x` for `0 ≤ n`: the `v` of the cut whose `u` has length `n`,
-    `[]` once `n` reaches the length -/
-def drop : Obj.long × A.L ⟶ A.L := ⟨π₁, π₂ ≫ cat°⟩ ≫ dom (π₂ ≫ π₁ ≫ length 𝟙 ⊓ π₁) ≫ π₂ ≫ π₂ ⊔ dom (π₂ ≫ length 𝟙 ≫ leq 𝟙 ⊓ π₁) ≫ nil
-/-- Haskell's `take n` (Mathlib's `List.take`), q's `n#x` for `0 ≤ n`: the `u` of the cut whose `u` has length `n`, all
-    of `xs` once `n` reaches the length -/
-def take : Obj.long × A.L ⟶ A.L := ⟨π₁, π₂ ≫ cat°⟩ ≫ dom (π₂ ≫ π₁ ≫ length 𝟙 ⊓ π₁) ≫ π₂ ≫ π₁ ⊔ dom (π₂ ≫ length 𝟙 ≫ leq 𝟙 ⊓ π₁) ≫ π₂
-/-- Mathlib's `List.rdrop`, q's `-n_x` (owner D): the `u` of the cut whose `v` has length `n`, `[]` once `n` reaches
-    the length -/
-def rdrop : Obj.long × A.L ⟶ A.L := ⟨π₁, π₂ ≫ cat°⟩ ≫ dom (π₂ ≫ π₂ ≫ length 𝟙 ⊓ π₁) ≫ π₂ ≫ π₁ ⊔ dom (π₂ ≫ length 𝟙 ≫ leq 𝟙 ⊓ π₁) ≫ nil
-/-- Mathlib's `List.rtake`, q's `-n#x` (owner D): the `v` of the cut whose `v` has length `n`, all of `xs` once `n`
-    reaches the length -/
-def rtake : Obj.long × A.L ⟶ A.L := ⟨π₁, π₂ ≫ cat°⟩ ≫ dom (π₂ ≫ π₂ ≫ length 𝟙 ⊓ π₁) ≫ π₂ ≫ π₂ ⊔ dom (π₂ ≫ length 𝟙 ≫ leq 𝟙 ⊓ π₁) ≫ π₂
+/-- the lists of length `n`, a coreflexive -/
+def sized (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := dom (Row.length ≫ n°)
+/-- the cut at `n`: `x ⧺ y ↦ (x, y)` with `length x = n`, `cat° ≫ (sized n × 𝟙)` (`split_eq`); the row `splitAt` on
+    `(xs, n)`, `lo + n` of the span -/
+def split (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := ⟨𝟙, ⊤ ≫ n⟩ ≫ Row.splitAt
+/-- the cut at `n` from the end: `length y = n`, `cat° ≫ (𝟙 × sized n)` (`rsplit_eq`); the row `rsplitAt`, `hi − n` of
+    the span -/
+def rsplit (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := ⟨𝟙, ⊤ ≫ n⟩ ≫ Row.rsplitAt
+/-- q's `n#x` for `n ≥ 0`; no image when `n` exceeds the length -/
+def take (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := split n ≫ π₁
+/-- q's `n_x` for `n ≥ 0` -/
+def drop (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := split n ≫ π₂
+/-- q's `(−n)#x`: the last `n` -/
+def rtake (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := rsplit n ≫ π₂
+/-- q's `(−n)_x`: all but the last `n` -/
+def rdrop (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := rsplit n ≫ π₁
 /-- the prefixes of a list, shortest first -/
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
@@ -261,14 +263,6 @@ warning: #rel_compile: no `Rel.Prelude.prefix.den`: simp leaves the run term's s
 warning: #rel_compile: no `Rel.Prelude.suffix.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
 warning: #rel_compile: no `Rel.Prelude.last.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Prelude.drop.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Prelude.take.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Prelude.rdrop.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Prelude.rtake.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Prelude.inits.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
 ---

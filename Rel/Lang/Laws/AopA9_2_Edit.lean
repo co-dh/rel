@@ -385,14 +385,13 @@ abbrev Tm.editF {X M : Obj} (P : Tm X M) (B : Obj) :=
 theorem Tm.editDropTgt_den {B X M : Obj} {P : Tm X M} {os : List Obj} (ρ : Val) :
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
-          (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-            [1])))) ≤
+          (Tm.outr.comp (Tm.cutLit B false .outr [1])))) ≤
       Tm.den ρ (((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr).comp
         (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) :=
   editDropTgt_rel (Tm.foldrRan_fun ρ _ (Tm.editStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1)
       (Tm.editStepT_iff ρ))
     (Tm.foldrRan_fun ρ _ (Tm.dropStepT B) (fun m v h => ((Tm.nilPairSeed_iff ρ P m v).1 h).1) (Tm.dropStepT_iff ρ))
-    (Tm.nilPairSeed_any ρ P) fun _ _ h => (Tm.cutLit_dropOne ρ 1 _ _).1 h
+    (Tm.nilPairSeed_any ρ P) fun _ _ h => (Tm.cutLit_dropOne ρ _ _).1 h
 
 /-- **edit-tail** at a generic `Q` for `R°` (stronger form of freyd `edit_tail_snd`): `dropTgt ≤ Q` gives
     `edit (𝟙×drop({(∗,1)})) ≤ Q edit` (`Tm.editDropTgt_den`). -/
@@ -401,8 +400,7 @@ theorem Tm.editTailSnd_den {B X M : Obj} {P : Tm X M} {os : List Obj}
     (hQ : Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.dropStepT B)).comp Tm.outr) ≤ Tm.den ρ Q) :
     Tm.den ρ ((Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B)).comp
         ((Tm.outl.comp Tm.id).pair
-          (Tm.outr.comp (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-            [1])))) ≤
+          (Tm.outr.comp (Tm.cutLit B false .outr [1])))) ≤
       Tm.den ρ (Q.comp (Tm.foldr (Tm.ran (P.comp (Tm.nil.pair Tm.nil))) (Tm.editStepT B))) :=
   (Tm.editDropTgt_den (os := os) ρ).trans (Core.Rel.comp_mono hQ le_rfl)
 

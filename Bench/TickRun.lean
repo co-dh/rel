@@ -38,6 +38,8 @@ def ioOf : String → Option (IO Unit)
   | "bysym" => some do Table.writeCsv none [] sumsS (cols sumsS) "out/sums.csv" (← prog.bySym.run (← tick))
   | "distinct" => some do Table.writeCsv none [] nS (cols nS) "out/distinct.csv" (← prog.dist.run (← tick))
   | "join" => some do Table.write psS "out/join" (← prog.joined.run (← tick) (← ref)).val
+  | "take5" => some do Table.writeCsv none [] spS (cols spS) "out/take5.csv" (← prog.take5.run (← tick))
+  | "rtake5" => some do Table.writeCsv none [] spS (cols spS) "out/rtake5.csv" (← prog.rtake5.run (← tick))
   | "check" => some do
       let t ← tick
       Table.writeCsv none [] chkS (cols chkS) "out/proj.chk.csv" (← prog.cProj.run t)
@@ -49,7 +51,7 @@ def ioOf : String → Option (IO Unit)
 def run : IO Unit := do
   let some q ← IO.getEnv "TICK_Q" | pure ()
   let some act := ioOf q
-    | throw (IO.userError s!"TICK_Q={q}: no such query; one of load proj where notional last bysym distinct join check")
+    | throw (IO.userError s!"TICK_Q={q}: no such query; one of load proj where notional last bysym distinct join take5 rtake5 check")
   let r := (← IO.getEnv "TICK_REPS").getD "1"
   let some reps := r.toNat? | throw (IO.userError s!"TICK_REPS={r} is not a natural number")
   for i in [0:reps] do

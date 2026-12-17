@@ -21,8 +21,8 @@ rel_program frameJoin where
     leftJoin(a : B ⟶ K, b : D ⟶ K, x : N ⟶ B, y : M ⟶ D) : R ⟶ B×(1+D) ≜ asc(ran(⟨𝟙, dom(x) tot(J(a, b, x, y))⟩)) ⟨π₁ x, π₂ (𝟙 ⊕ y)⟩
     rightJoin(a : B ⟶ K, b : D ⟶ K, x : N ⟶ B, y : M ⟶ D) : R ⟶ (1+B)×D ≜ leftJoin(b, a, y, x) ⟨π₂, π₁⟩
     -- q's aj, linear: `r` counts `y`'s rows of a key up to a time (`sums` along `τ`, in `μ`), so `m` meets the latest
-    -- `u ≤ t`; `agg(m, take({(∗,-1)}) at(0))` is q's tie-break; `dom(x)` before `tot`: its `𝟙 − dom(R)` has no universe at unbounded `ν`
-    aj(k : B ⟶ K, t : B ⟶ T, h : D ⟶ K, u : D ⟶ T, x : N ⟶ B, y : M ⟶ D) : N ⟶ B×(1+D) ≜ ⟨x, dom(x) tot(agg(m, take({(∗,-1)}) at(0)) y)⟩ where r ≜ ⟨π₁, sums(counts(ran(x ⟨k, t⟩), (y ⟨h, u⟩)°))⟩, m ≜ x ⟨k, t⟩ r (y ⟨h, u⟩ r)°
+    -- `u ≤ t`; `agg(m, last)` is q's tie-break; `dom(x)` before `tot`: its `𝟙 − dom(R)` has no universe at unbounded `ν`
+    aj(k : B ⟶ K, t : B ⟶ T, h : D ⟶ K, u : D ⟶ T, x : N ⟶ B, y : M ⟶ D) : N ⟶ B×(1+D) ≜ ⟨x, dom(x) tot(agg(m, last) y)⟩ where r ≜ ⟨π₁, sums(counts(ran(x ⟨k, t⟩), (y ⟨h, u⟩)°))⟩, m ≜ x ⟨k, t⟩ r (y ⟨h, u⟩ r)°
 
     -- `<>`: `y`'s positions shifted past `x`'s, written as `(dom(y) (+n))°` since `(+n)°` reads its whole universe
     append(x : N ⟶ B, y : N ⟶ B) : N ⟶ B ≜ x ∪ ((dom(y) ⟨𝟙, ⊤ count(x)⟩plus)° y)

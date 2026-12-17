@@ -388,41 +388,33 @@ theorem Tm.headLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
   | cons hab _ => exact ⟨_, (Tm.headAt_den ρ _ _).2 ⟨by simp, rfl⟩, by simpa using hab⟩
 
 /-- `F(S) drop(1) ≤ drop(1) F(S)`. -/
-theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
-    {os os' : List Obj} {k k' : Nat} (ρ : Val) :
+theorem Tm.dropOneLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
     LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
-        (Tm.cutLit B c cv os k .outr .outl [1])))
-      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl [1]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+        (Tm.cutLit B false .outr [1])))
+      (Tm.den ρ ((Tm.cutLit A false .outr [1]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
-  obtain ⟨a, rfl⟩ := (Tm.cutLit_dropOne ρ k ys zs).1 hz
+  obtain ⟨a, rfl⟩ := (Tm.cutLit_dropOne ρ ys zs).1 hz
   cases (Tm.mapAll2 ρ xs _).1 hxy with
-  | cons _ h => exact ⟨_, (Tm.cutLit_dropOne ρ k' _ _).2 ⟨_, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
+  | cons _ h => exact ⟨_, (Tm.cutLit_dropOne ρ _ _).2 ⟨_, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
 
-/-- `F(S) drop(-1) ≤ drop(-1) F(S)`. -/
-theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
-    {os os' : List Obj} {k k' : Nat} (ρ : Val) :
-    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
-        (Tm.cutLit B c cv os k .outr .outl [18446744073709551615])))
-      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outr .outl [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
+/-- `F(S) rdrop(1) ≤ rdrop(1) F(S)`. -/
+theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
+    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp (Tm.cutLit B true .outl [1])))
+      (Tm.den ρ ((Tm.cutLit A true .outl [1]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
   refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
-  obtain ⟨a, rfl⟩ := (Tm.cutLit_dropLast ρ k ys zs).1 hz
+  obtain ⟨a, rfl⟩ := (Tm.cutLit_rdropOne ρ ys zs).1 hz
   obtain ⟨ws, d, rfl, h, -⟩ := List.Forall₂.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
-  exact ⟨ws, (Tm.cutLit_dropLast ρ k' _ _).2 ⟨d, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
+  exact ⟨ws, (Tm.cutLit_rdropOne ρ _ _).2 ⟨d, rfl⟩, (Tm.mapAll2 ρ _ _).2 h⟩
 
-/-- `F(S) take(-1) ≤ take(-1) F(S)`. -/
-theorem Tm.takeLastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
-    {os os' : List Obj} {k k' : Nat} (ρ : Val) :
-    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp
-        (Tm.cutLit B c cv os k .outl .outr [18446744073709551615])))
-      (Tm.den ρ ((Tm.cutLit A c' cv' os' k' .outl .outr [18446744073709551615]).comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S))) := by
-  refine fun xs zs ⟨ys, hxy, hz⟩ => ?_
-  obtain ⟨bs, a, rfl, rfl⟩ := (Tm.cutLit_negOne ρ k .outl .outr Prod.fst Prod.snd
-    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
-    (fun _ => rfl) ys zs).1 hz
+/-- `F(S) last ≤ last S`. -/
+theorem Tm.lastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
+    {os os' : List Obj} (ρ : Val) :
+    LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp (Tm.lastCall B c cv os)))
+      (Tm.den ρ ((Tm.lastCall A c' cv' os').comp S)) := by
+  refine fun xs b ⟨ys, hxy, hb⟩ => ?_
+  obtain ⟨zs, rfl⟩ := (Tm.lastCall_den ρ ys b).1 hb
   obtain ⟨ws, d, rfl, -, h⟩ := List.Forall₂.snoc_right ((Tm.mapAll2 ρ xs _).1 hxy)
-  exact ⟨[d], (Tm.cutLit_negOne ρ k' .outl .outr Prod.fst Prod.snd
-    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph])
-    (fun _ => rfl) _ _).2 ⟨ws, d, rfl, rfl⟩, (Tm.mapAll2 ρ _ _).2 (.cons h .nil)⟩
+  exact ⟨d, (Tm.lastCall_den ρ _ _).2 ⟨ws, rfl⟩, h⟩
 
 /-- `⟨X F(S), Y F(S)⟩ cat = ⟨X, Y⟩ cat F(S)`: `catNat` after a fork. -/
 theorem Tm.catFork_den {A B C : Obj} {X Y : Tm C (.arr A)} {S : Tm A B} (ρ : Val) :

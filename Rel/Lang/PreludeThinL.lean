@@ -162,7 +162,7 @@ theorem Tm.thinLDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
     · rintro ⟨rfl, h⟩; simp_all
   case htl =>
     intro a as w
-    refine (Tm.cutLit_dropOne _ 1 (a :: as) w).trans ?_
+    refine (Tm.cutLit_dropOne _ (a :: as) w).trans ?_
     exact ⟨fun ⟨b, h⟩ => (List.cons.inj h).2.symm, fun h => ⟨a, by rw [h]⟩⟩
   exact Iff.rfl
 

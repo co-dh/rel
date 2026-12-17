@@ -84,8 +84,13 @@ rel_program prelude where
     prefix : [A] ⟶ [A] ≜ cat° π₁                                  -- B&dM p.126 prefix: x ⧺ y ↦ x
     suffix : [A] ⟶ [A] ≜ cat° π₂                                  -- B&dM p.127 suffix, dual to prefix: x ⧺ y ↦ y
     last : [A] ⟶ A ≜ snoc° π₂                                     -- q's last: xs ⧺ [x] ↦ x; runs as hi-1 of the span, not a split
-    take(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ (cat° dom(π₁ length n°) π₁) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₂)   -- q's n#x: the first n, or for n < 0 the last −n; no image when |n| > length
-    drop(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ (cat° dom(π₁ length n°) π₂) ∪ (cat° dom(π₂ length (⟨{(∗,0)}, n⟩minus)°) π₁)   -- q's n_x: all but the first n, or for n < 0 all but the last −n
+    sized(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ dom(length n°)               -- the lists of length n, a coreflexive
+    split(n : 1 ⟶ ℤ) : [A] ⟶ [A]×[A] ≜ cat° (sized(n)×𝟙)             -- the cut at n: x ⧺ y ↦ (x, y) with length x = n; runs as lo+n of the span
+    rsplit(n : 1 ⟶ ℤ) : [A] ⟶ [A]×[A] ≜ cat° (𝟙×sized(n))            -- the cut at n from the end: length y = n; runs as hi−n of the span
+    take(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ split(n) π₁                     -- q's n#x for n ≥ 0; no image when n > length
+    drop(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ split(n) π₂                     -- q's n_x for n ≥ 0
+    rtake(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ rsplit(n) π₂                   -- q's (−n)#x: the last n
+    rdrop(n : 1 ⟶ ℤ) : [A] ⟶ [A] ≜ rsplit(n) π₁                   -- q's (−n)_x: all but the last n
     inits : [A] ⟶ [[A]] ≜ Λ(prefix) elems                                -- the prefixes of a list, shortest first
     setify : [A] ⟶ P(A) ≜ Λ(∋)                                       -- the elements of a list as a set: sorted, no repeats
     cup : P(A)×P(A) ⟶ P(A) ≜ (elems×elems) cat setify                                -- the union of two sets (sorted, no repeats): their join as a set

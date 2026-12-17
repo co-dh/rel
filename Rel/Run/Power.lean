@@ -84,6 +84,30 @@ def atRow {N : Obj} {n : USize} (X : Vals (.prod (.arr B) N) n) : Except String 
   | .atom .i64, X => atIx X
   | _, _ => .error "at runs from an array and an i64 index"
 
+/-- **`splitAt` (`r = false`), `rsplitAt` (`r = true`) on the pairs `X = (xs, k)`** (`splitOn`): the rows whose count is
+nonneg and at most the cell's width (`colMap .and` of `k ≤ hi - lo` and `0 ≤ k`, `whereCol`), each cell `[lo, hi)` to
+`[lo, c)` and `[c, hi)` at `c = lo + k` (`hi - k` from the end): two pointers a row, the payload shared. -/
+def splitIx (r : Bool) {n : USize} (X : Vals (.prod (.arr B) .long) n) :
+    Except String (Tab (.prod (.arr B) .long) (.prod (.arr B) (.arr B))) :=
+  match X with
+  | (⟨m, lo, hi, f⟩, k) => do
+    if 2 ^ 63 ≤ m.toNat then throw s!"splitAt: a payload of {m} rows, past 2^63"
+    let w ← colMap .sub n hi.enc lo.enc
+    let c ← colMap .and n (← colMap .le n k.enc w) (← colMap .first n k.enc k.enc .i64 .i64 [] [(.le, 0)])
+    let (M, sel) ← whereCol n c
+    let a ← (if r then colArr .sub n hi.enc k.enc else colArr .add n lo.enc k.enc)
+    let aM ← Arr.gather M sel a
+    let lM ← Arr.gather M sel lo
+    let hM ← Arr.gather M sel hi
+    pure ⟨M, ← ValsB.gather (A := .prod (.arr B) .long) M sel (⟨m, lo, hi, f⟩, k), (⟨m, lM, aM, f⟩, ⟨m, aM, hM, f⟩)⟩
+
+/-- **The rows `splitAt`, `rsplitAt` on the pairs `X`** (`rowDens`: `splitOn`): `splitIx` at an `i64` count. -/
+def splitRow (r : Bool) {B N : Obj} {n : USize} (X : Vals (.prod (.arr B) N) n) :
+    Except String (Tab (.prod (.arr B) N) (.prod (.arr B) (.arr B))) :=
+  match N, X with
+  | .atom .i64, X => splitIx r X
+  | _, _ => .error "splitAt runs from an array and an i64 count"
+
 /-- **`est(Q)` on the arrays `X`** (`estDen`), `Q` the test `q` run on the pairs `D = ran ⟨G, G⟩` of elements of one
 array (`G = ∋` on `X`): `Y = D − q(D)` the failing pairs, less the diagonal `ran ⟨V, V⟩` of `V = ran G`; `(xs, b)` of
 `G` dropped where `⟨G, G⟩ ≫ π₁` on `Y` reaches it. -/

@@ -9,7 +9,7 @@ rel_module
     has no universe); `concat`; a converse of a call. `K = {a,b}` as the codes `0 1`. Each old `print` and
     `test e = literal` is a definition and a `#guard` on its rows worked by hand, compared as a set; each
     `test e₁ = e₂` a `#guard` comparing both sides. The `trips`/`errAt` rows went with the old text front
-    end; its `drop` of the count `−1` is `rdrop` of `1` (a count is an `Obj.long` from `0`). -/
+    end; its `drop` of the count `−1` is `rdrop {((), 1)}` (owner G: a count past the length has no image). -/
 
 namespace Rel.Lang.Test.lists
 open Rel Rel.Prog Rel.Prelude
@@ -28,7 +28,7 @@ def c2 : K ⟶ N.L × N.L := x ≫ cat°
 def zp : K ⟶ (N × N).L := ⟨x, y⟩ ≫ zip
 def sn : K ⟶ N.L := ⟨x, ({(0, 4), (1, 6)} : K ⟶ N)⟩ ≫ snoc
 def us : K ⟶ N.L × N := x ≫ snoc°
-def dm : K ⟶ N.L := ⟨({(0, 1), (1, 1)} : K ⟶ Obj.long), x⟩ ≫ rdrop
+def dm : K ⟶ N.L := x ≫ rdrop {((), 1)}
 def ic : K ⟶ N.L := x ≫ inits ≫ concat
 def pm : K ⟶ N.L := y ≫ perm
 def sz : K ⟶ N.L := z ≫ setify ≫ elems
@@ -44,10 +44,9 @@ def a0 : K ⟶ N := x ≫ «at» 0
 def a1 : K ⟶ N := x ≫ «at» 1
 def a2 : K ⟶ N := x ≫ «at» 2
 def a3 : K ⟶ N := x ≫ «at» 3
-def d1 : K ⟶ Obj.long := {(0, 1), (1, 1)}
-def da0 : K ⟶ N := ⟨d1, x⟩ ≫ drop ≫ «at» 0
-def da1 : K ⟶ N := ⟨d1, x⟩ ≫ drop ≫ «at» 1
-def da2 : K ⟶ N := ⟨d1, x⟩ ≫ drop ≫ «at» 2
+def da0 : K ⟶ N := x ≫ drop {((), 1)} ≫ «at» 0
+def da1 : K ⟶ N := x ≫ drop {((), 1)} ≫ «at» 1
+def da2 : K ⟶ N := x ≫ drop {((), 1)} ≫ «at» 2
 def e : K ⟶ N.L := {(0, [3, 1, 2]), (1, [])}
 def e0 : K ⟶ N := e ≫ «at» 0
 def e2 : K ⟶ N := e ≫ «at» 2
@@ -98,8 +97,6 @@ warning: #rel_compile: no `Rel.Lang.Test.lists.sn.den`: simp leaves the run term
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.us.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.dm.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen]
----
 warning: #rel_compile: no `Rel.Lang.Test.lists.ic.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, List.flatten]
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.pm.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
@@ -124,11 +121,11 @@ warning: #rel_compile: no `Rel.Lang.Test.lists.a2.den`: simp leaves the run term
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.a3.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.da0.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Lang.Test.lists.da0.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.da1.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Lang.Test.lists.da1.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.da2.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Lang.Test.lists.da2.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.e0.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
 ---

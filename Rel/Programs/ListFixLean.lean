@@ -111,7 +111,7 @@ attribute [rel_hom] Rel.Programs.listFix.«L⁺».rel Rel.Programs.listFix.prelu
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.fmapFusion.rel f e S
 
 @[rel] def up {A : Obj} : (A).L ⟶ (A).L :=
-  (⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L))
+  (⟨(((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ ⟨((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.dom (((Row.length : (A).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°)))), ((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L))⟩) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L))
 
 attribute [rel_hom] up Rel.Programs.listFix.up.rel
 
@@ -119,7 +119,7 @@ theorem up.eq_rel {A : Obj} : (Rel.Programs.listFixLean.up : (A).L ⟶ (A).L) = 
   simp only [rel_den, rel_hom]
 
 @[rel] def down {A : Obj} : (A).L ⟶ (A).L :=
-  (⟨(((Rel.Programs.preludeLean.take (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A))) ≫ (Row.τ : A ⟶ (A).L)), (Rel.Programs.preludeLean.drop (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long)))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L))
+  (⟨(Rel.Programs.preludeLean.last ≫ (Row.τ : A ⟶ (A).L)), (((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ ⟨((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.dom (((Row.length : (A).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°))))⟩) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L))
 
 attribute [rel_hom] down Rel.Programs.listFix.down.rel
 
@@ -139,20 +139,24 @@ theorem down.eq_rel {A : Obj} : (Rel.Programs.listFixLean.down : (A).L ⟶ (A).L
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.headLax.rel S
 
 @[rel den] theorem dropOneLax {A B : Obj} (S : A ⟶ B) :
-    ((Row.L (S)) ≫ (Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long)))) ≤ ((Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (Row.L (S))) :=
+    ((Row.L (S)) ≫ (((Row.uncat : (B).L ⟶ (Obj.prod (B).L (B).L)) ≫ ⟨((π₁ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (Row.dom (((Row.length : (B).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°)))), ((π₂ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (𝟙 : (B).L ⟶ (B).L))⟩) ≫ (π₂ : (Obj.prod (B).L (B).L) ⟶ (B).L))) ≤ ((((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ ⟨((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.dom (((Row.length : (A).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°)))), ((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L))⟩) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.dropOneLax.rel S
 
 @[rel den] theorem dropLastLax {A B : Obj} (S : A ⟶ B) :
-    ((Row.L (S)) ≫ (Rel.Programs.preludeLean.drop (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long)))) ≤ ((Rel.Programs.preludeLean.drop (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (Row.L (S))) :=
+    ((Row.L (S)) ≫ (((Row.uncat : (B).L ⟶ (Obj.prod (B).L (B).L)) ≫ ⟨((π₁ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (𝟙 : (B).L ⟶ (B).L)), ((π₂ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (Row.dom (((Row.length : (B).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°))))⟩) ≫ (π₁ : (Obj.prod (B).L (B).L) ⟶ (B).L))) ≤ ((((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ ⟨((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.dom (((Row.length : (A).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°))))⟩) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.dropLastLax.rel S
 
-@[rel den] theorem takeLastLax {A B : Obj} (S : A ⟶ B) :
-    ((Row.L (S)) ≫ (Rel.Programs.preludeLean.take (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long)))) ≤ ((Rel.Programs.preludeLean.take (({((), -1)} : (Rel.Obj.one) ⟶ Obj.long))) ≫ (Row.L (S))) :=
-  by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.takeLastLax.rel S
+@[rel den] theorem lastLax {A B : Obj} (S : A ⟶ B) :
+    ((Row.L (S)) ≫ Rel.Programs.preludeLean.last) ≤ (Rel.Programs.preludeLean.last ≫ S) :=
+  by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.lastLax.rel S
 
 @[rel den] theorem upLax {A B : Obj} (S : A ⟶ B) :
-    ((Row.L (S)) ≫ (⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (B).L ⟶ (B).L), ((⊤ : (B).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (B).L Obj.long) ⟶ B)) ≫ (Row.τ : B ⟶ (B).L))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L))) ≤ ((⟨(Rel.Programs.preludeLean.drop (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
+    ((Row.L (S)) ≫ (⟨(((Row.uncat : (B).L ⟶ (Obj.prod (B).L (B).L)) ≫ ⟨((π₁ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (Row.dom (((Row.length : (B).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°)))), ((π₂ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (𝟙 : (B).L ⟶ (B).L))⟩) ≫ (π₂ : (Obj.prod (B).L (B).L) ⟶ (B).L)), ((⟨(𝟙 : (B).L ⟶ (B).L), ((⊤ : (B).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (B).L Obj.long) ⟶ B)) ≫ (Row.τ : B ⟶ (B).L))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L))) ≤ ((⟨(((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ ⟨((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.dom (((Row.length : (A).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°)))), ((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L))⟩) ≫ (π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L)), ((⟨(𝟙 : (A).L ⟶ (A).L), ((⊤ : (A).L ⟶ Obj.long) ≫ ({(0, 0)} : Obj.long ⟶ Obj.long))⟩ ≫ (Row.«at» : (Obj.prod (A).L Obj.long) ⟶ A)) ≫ (Row.τ : A ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
   by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.upLax.rel S
+
+@[rel den] theorem downLax {A B : Obj} (S : A ⟶ B) :
+    ((Row.L (S)) ≫ (⟨(Rel.Programs.preludeLean.last ≫ (Row.τ : B ⟶ (B).L)), (((Row.uncat : (B).L ⟶ (Obj.prod (B).L (B).L)) ≫ ⟨((π₁ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (𝟙 : (B).L ⟶ (B).L)), ((π₂ : (Obj.prod (B).L (B).L) ⟶ (B).L) ≫ (Row.dom (((Row.length : (B).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°))))⟩) ≫ (π₁ : (Obj.prod (B).L (B).L) ⟶ (B).L))⟩ ≫ (Row.cat : (Obj.prod (B).L (B).L) ⟶ (B).L))) ≤ ((⟨(Rel.Programs.preludeLean.last ≫ (Row.τ : A ⟶ (A).L)), (((Row.uncat : (A).L ⟶ (Obj.prod (A).L (A).L)) ≫ ⟨((π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (𝟙 : (A).L ⟶ (A).L)), ((π₂ : (Obj.prod (A).L (A).L) ⟶ (A).L) ≫ (Row.dom (((Row.length : (A).L ⟶ Obj.long) ≫ (({((), 1)} : (Rel.Obj.one) ⟶ Obj.long))°))))⟩) ≫ (π₁ : (Obj.prod (A).L (A).L) ⟶ (A).L))⟩ ≫ (Row.cat : (Obj.prod (A).L (A).L) ⟶ (A).L)) ≫ (Row.L (S))) :=
+  by simpa only [rel_den, rel_hom] using Rel.Programs.listFix.downLax.rel S
 
 @[rel den] theorem consNat {A B : Obj} (S : A ⟶ B) :
     ((Row.cons : (Obj.prod A (A).L) ⟶ (A).L) ≫ (Row.L (S))) = (⟨((π₁ : (Obj.prod A (A).L) ⟶ A) ≫ S), ((π₂ : (Obj.prod A (A).L) ⟶ (A).L) ≫ (Row.L (S)))⟩ ≫ (Row.cons : (Obj.prod B (B).L) ⟶ (B).L)) :=
@@ -237,7 +241,7 @@ open _root_.Rel.Programs.listFix.foldrNil renaming rel → foldrNil
 open _root_.Rel.Programs.prelude.cor renaming rel → cor
 open _root_.Rel.Programs.prelude.absorption renaming rel → absorption
 open _root_.Rel.Programs.prelude.«≥» renaming rel → «≥»
-open _root_.Rel.Programs.listFix.takeLastLax renaming rel → takeLastLax
+open _root_.Rel.Programs.listFix.lastLax renaming rel → lastLax
 open _root_.Rel.Programs.listFix.«L⁺» renaming rel → «L⁺»
 open _root_.Rel.Programs.listFix.foldrFusion renaming rel → foldrFusion
 open _root_.Rel.Programs.listFix.juncRecipJunc renaming rel → juncRecipJunc
@@ -377,7 +381,7 @@ open _root_.Rel.Programs.prelude.lamListMemDom renaming rel → lamListMemDom
 open _root_.Rel.Programs.listFix.topNil renaming rel → topNil
 open _root_.Rel.Programs.prelude.permConv renaming rel → permConv
 open _root_.Rel.Programs.prelude.lamSumProdDom renaming rel → lamSumProdDom
-open _root_.Rel.Programs.listFix hiding concatFold dropLastLax headLax foldFusion alBridge alConvAl toNonEmptyToList prodCross catNat Lid fold1NonEmpty up Lconv cata juncRecipJunc fmapFusion fold1Lax topNil tauEstPt fold1Cons alAlConv fold1Fmap fold1UP typeFunctor fold1Tau foldrCons forkLe foldrFusion fmapNonEmpty juncComp inlJunc consNat F tauNat al foldrNil inrJunc Fcomp zipLax2 nonEmptyLaxF upLax catFork «L⁺» down tauEst takeLastLax Lmono toListToNonEmpty dropOneLax
+open _root_.Rel.Programs.listFix hiding concatFold dropLastLax headLax foldFusion alBridge alConvAl toNonEmptyToList prodCross catNat Lid fold1NonEmpty up Lconv cata juncRecipJunc fmapFusion fold1Lax topNil tauEstPt fold1Cons alAlConv fold1Fmap fold1UP typeFunctor fold1Tau foldrCons forkLe foldrFusion fmapNonEmpty juncComp inlJunc consNat F tauNat al foldrNil inrJunc Fcomp zipLax2 nonEmptyLaxF upLax catFork «L⁺» down tauEst lastLax Lmono toListToNonEmpty dropOneLax
 open _root_.Rel.Programs.prelude hiding all absorption pMap lamLax tails sum cor lamUnion domLeRecip leAntisymm «≥» cat ran any ordered domCompDom estUniv takewhile «⊕» starLinear leJoinL le domLeId subseq lamMemDom meetOfLe nonEmpty merge «⇒» cup snoc lamListMemDom unenum memLaxConv positions estMap pMono inits fold1 thinL juncMono dom permConv τ lamIdDom perm foldrUP lt pEst meetLe loop suffix «>» frac nil idComm «+» lamUnionDom est flat starLePrefixed entireOfIdLe meetComm lamSumProdDom mid union lamCompDom length star pull concat Ecomp pId sort domComp lamEps foldUP pComp foldI filter «∈» «≠» rank simple «1» front setify drop compMono memLax «prefix» Eunion domDef leJoinR asc pConv P starFix take iasc
 
 theorem prodCrossR' {C : Rel.Obj} {E : Rel.Obj} {D : Rel.Obj} {G : Rel.Obj} (R0 : _root_.Rel C.El E.El) (R1 : _root_.Rel D.El G.El) :
@@ -427,10 +431,6 @@ theorem upLax' {A : Rel.Obj} {B : Rel.Obj} (S : _root_.Rel A.El B.El) :
 theorem nilF' {A : Rel.Obj} {B : Rel.Obj} {«nilF#0» : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
     Eq (α := _root_.Rel «nilF#0».El (List B.El)) (Relation.Comp (β := List A.El) (@Rel.Lang.nilDen «nilF#0» A) (Core.listRelator.map R0) : «nilF#0».El → List B.El → Prop) (@Rel.Lang.nilDen «nilF#0» B : _root_.Rel «nilF#0».El B.arr.El) :=
   by simpa only [rel_den, rel_hom] using @Rel.Programs.listFix.nilF' A B «nilF#0» R0
-
-theorem downLax' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
-    LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (Core.listRelator.map R0) (@Rel.Programs.listFixLean.down B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@Rel.Programs.listFixLean.down A) (Core.listRelator.map R0) : List A.El → List B.El → Prop) :=
-  by simpa only [rel_den, rel_hom, Rel.Programs.prelude.drop.rel, Rel.Programs.prelude.take.rel] using @Rel.Programs.listFix.downLax' A B R0
 
 theorem catStep' {A : Rel.Obj} {B : Rel.Obj} (R0 : _root_.Rel A.El B.El) :
     Eq (α := _root_.Rel (List A.El × List A.El) (List B.El)) (Relation.Comp (β := List A.El) (Rel.Core.Rel.graph fun p => p.1 ++ p.2) (Core.listRelator.map R0) : List A.El × List A.El → List B.El → Prop) (Relation.Comp (β := List B.El × List A.El) (Rel.Core.Rel.rprodMap (Core.listRelator.map R0) Eq : _root_.Rel (List A.El × List A.El) (List B.El × List A.El)) (Relation.Comp (β := List B.El × List B.El) (Rel.Core.Rel.rprodMap Eq (Core.listRelator.map R0)) (Rel.Core.Rel.graph fun p => p.1 ++ p.2) : List B.El × List A.El → List B.El → Prop) : List A.El × List A.El → List B.El → Prop) :=
