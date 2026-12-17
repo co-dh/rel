@@ -101,7 +101,7 @@ def spc : Obj.one ⟶ F := s 𝟙 sp sc
 def s0c : Obj.one ⟶ F := s 𝟙 s0 sc
 
 /--
-error: #rel_compile: `Rel.Lang.TestGenericNum.avgK`: `avg` at this call, where H is long: divide on Rel.Programs.FrameCalc.prog.long: Rel.Programs.FrameCalc.prog.long is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
+error: #rel_compile: `Rel.Lang.TestGenericNum.avgK`: `avg` at this call, where H is long: divide on Rel.Prelude.prelude.long: Rel.Prelude.prelude.long is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
 ---
 warning: #rel_compile: no `Rel.Lang.TestGenericNum.avg.den`: no run term's den Rel.Lang.TestGenericNum.prog.avg.den: no term: a pair test, or a body expanded at each use
 ---

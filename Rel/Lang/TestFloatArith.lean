@@ -180,9 +180,9 @@ error: #rel_compile: `Rel.Lang.TestFloatArith.narrow`: plus on I: I is an object
 ---
 error: #rel_compile: `Rel.Lang.TestFloatArith.succF`: succ on F: F is an object of f64, and succ runs on objects of i64 only
 ---
-error: #rel_compile: `Rel.Lang.TestFloatArith.divideInt`: divide on long: long is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
+error: #rel_compile: `Rel.Lang.TestFloatArith.divideInt`: divide on Rel.Prelude.prelude.long: Rel.Prelude.prelude.long is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
 ---
-error: #rel_compile: `Rel.Lang.TestFloatArith.sqrtInt`: sqrt on long: long is an object of i64, and sqrt runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
+error: #rel_compile: `Rel.Lang.TestFloatArith.sqrtInt`: sqrt on Rel.Prelude.prelude.long: Rel.Prelude.prelude.long is an object of i64, and sqrt runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
 ---
 warning: #rel_compile: no `Rel.Lang.TestFloatArith.bMax.den`: simp leaves the run term's side with [Rel.Obj.prod, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.ordRelDen, Bool.false, flip, Bool.true]
 ---
