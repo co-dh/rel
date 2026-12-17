@@ -3,7 +3,7 @@ import Rel.Lang.Laws.Relator
 import Rel.Lang.Laws.Eunion
 import Rel.Lang.PreludeRows
 import Rel.Lang.Laws.Ysum
-import Rel.Lang.Laws.MapDen
+import Rel.Lang.Laws.ListDen
 
 /-! # The company party's forest fold read pointwise (B&dM §7.3), below both preludes
 
@@ -65,6 +65,33 @@ theorem forest_ind (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.
   rintro a b ⟨⟨_, ks⟩, ⟨rfl, hk⟩, ⟨_, vs⟩, ⟨rfl, hm⟩, hh⟩
   rw [← forestStep_eq, ← mapDen_eq_listRelator] at hm
   exact h a ks vs b hk hm hh
+
+/-- The fold cut to `U` at each node is below the uncut one. -/
+theorem forest_cut_le (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
+    (U : A.El → Prop) : mu (forestStep (corefl U ≫ K) S) ≤ mu (forestStep K S) :=
+  Core.Rel.mu_mono fun X e v hx => by
+    obtain ⟨ks, vs, ⟨_, ⟨rfl, -⟩, hk⟩, hm, hs⟩ := (forestStep_iff _ _ _ _ _).1 hx
+    exact (forestStep_iff _ _ _ _ _).2 ⟨ks, vs, hk, hm, hs⟩
+
+/-- Where the fold cut to `U` has a value it has every value of the uncut one: a value's derivation reaches every node
+    below, so all of them are in `U` (`K` simple). -/
+theorem forest_cut {K : _root_.Rel A.El (Obj.El (.arr A))} {S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El}
+    {U : A.El → Prop} (hK : ∀ e ks ks', K e ks → K e ks' → ks = ks') {e : A.El} {w v : V.El}
+    (hw : mu (forestStep (corefl U ≫ K) S) e w) (hv : mu (forestStep K S) e v) :
+    mu (forestStep (corefl U ≫ K) S) e v := by
+  refine forest_ind K S (fun e v => ∀ w, mu (forestStep (corefl U ≫ K) S) e w → mu (forestStep (corefl U ≫ K) S) e v)
+    (fun e ks vs v hk hm hs w hw => ?_) e v hv w hw
+  obtain ⟨ks', ws, ⟨_, ⟨rfl, hU⟩, hk'⟩, hm', -⟩ := (forest_unfold _ S e w).1 hw
+  obtain rfl := hK _ _ _ hk hk'
+  have key : ∀ (ks : List A.El) vs ws, List.Forall₂ (fun a b => mu (forestStep K S) a b ∧
+      ∀ w, mu (forestStep (corefl U ≫ K) S) a w → mu (forestStep (corefl U ≫ K) S) a b) ks vs →
+      List.Forall₂ (mu (forestStep (corefl U ≫ K) S)) ks ws → List.Forall₂ (mu (forestStep (corefl U ≫ K) S)) ks vs := by
+    intro ks vs ws h1
+    induction h1 generalizing ws with
+    | nil => intro _; exact .nil
+    | cons h _ ih => intro h2; cases h2 with | cons h2a h2b => exact .cons (h.2 _ h2a) (ih _ h2b)
+  exact (forest_unfold _ S e v).2 ⟨ks, vs, ⟨e, ⟨rfl, hU⟩, hk⟩,
+    (mapDen_all2 _ _ _).2 (key ks vs ws ((mapDen_all2 _ _ _).1 hm) ((mapDen_all2 _ _ _).1 hm')), hs⟩
 
 end Forest
 

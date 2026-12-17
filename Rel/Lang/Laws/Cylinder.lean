@@ -1,4 +1,4 @@
-import Rel.Lang.Laws.MapDen
+import Rel.Lang.Laws.ListDen
 import Rel.Lang.Laws.Elems
 import Rel.Lang.Laws.EstUnion
 import Rel.Lang.Laws.Relator
