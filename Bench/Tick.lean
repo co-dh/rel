@@ -30,7 +30,7 @@ def notional (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := t ≫ pair price
 def lastPx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := Row.lastBy (t ≫ sym) (t ≫ price)
 /-- by sym: Σ price×size and Σ size (vwap's numerator and denominator): `{sym, notional, size}` -/
 def bySym (t : Obj.long ⟶ Tick) : Obj.long ⟶ (Obj.long × Obj.long) × Obj.long :=
-  pair (Row.sumBy (t ≫ sym) (t ≫ pair price size ≫ Row.times)) (Row.sumBy (t ≫ sym) (t ≫ size) ≫ π₂)
+  Row.sumBy (t ≫ sym) (t ≫ pair (pair price size ≫ Row.times) size) ≫ pair (pair π₁ (π₂ ≫ π₁)) (π₂ ≫ π₂)
 /-- distinct of one column -/
 def dist (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := distinct 𝟙 (t ≫ sym)
 /-- inner join with the reference table on sym: `{price, sector}` -/
