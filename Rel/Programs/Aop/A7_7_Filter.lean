@@ -34,12 +34,12 @@ theorem filterMono (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : (𝟙 × Q) ≫ cons �
       _ = (𝟙 × Q) ≫ (p × 𝟙) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by
         rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (𝟙 × Q) ((p × 𝟙) ≫ cons) π₂)
       -- relator: (𝟙 × Q)(p × 𝟙) = p × Q
-      _ = (p × Q) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 p Q 𝟙)
+      _ = (p × Q) ≫ cons ⊔ (𝟙 × Q) ≫ π₂ := by rel_step [] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 p Q 𝟙)
       -- (𝟙 × Q)π₂ ⊑ π₂Q
       _ ≤ (p × Q) ≫ cons ⊔ π₂ ≫ Q := by rel_step [] (prodCompSnd (A := A) 𝟙 Q)
       -- (p × Q)cons ⊑ (p × 𝟙)cons Q: relator p × Q = (p × 𝟙)(𝟙 × Q), then cons keeps the length
       _ = (p × 𝟙) ≫ (𝟙 × Q) ≫ cons ⊔ π₂ ≫ Q := by
-        rel_step [prod] (Core.BiRelator.prod.map_comp (α := A.El) p 𝟙 𝟙 Q)
+        rel_step [] (Core.BiRelator.prod.map_comp (α := A.El) p 𝟙 𝟙 Q)
       _ ≤ (p × 𝟙) ≫ cons ≫ Q ⊔ π₂ ≫ Q := by rel_step [] hQ
       -- composition over ∪
       _ = ((p × 𝟙) ≫ cons ⊔ π₂) ≫ Q := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((p × 𝟙) ≫ cons) π₂ Q)

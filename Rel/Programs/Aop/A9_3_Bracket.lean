@@ -30,7 +30,7 @@ def g (Z : A ⟶ C) (sz : A.L ⟶ D) (opb : (C × D) × (C × D) ⟶ C × D) : A
 /-- companion (9.5) `mct-cost` (p.232), Freyd.Alg.RelSet.Bracket.gFn_inl: the first step's reason "definition of `g`;
     coproducts" at a tip, `inl g = Z`, the β-law of `[Z, _]`. -/
 theorem gFnInl (Z : A ⟶ C) (sz : A.L ⟶ D) (opb : (C × D) × (C × D) ⟶ C × D) : inl ≫ g Z sz opb = Z :=
-  calc inl ≫ g Z sz opb = Z := by rel_step [g, inl, junc] (Core.Rel.inl_junc Z ((((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁))
+  calc inl ≫ g Z sz opb = Z := by rel_step [g] (Core.Rel.inl_junc Z ((((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁))
 
 /-- companion (9.6) `mct-g-mono` (p.124), Freyd AOP.A9_3_Bracket.mct_g_mono: `F(≤ × 𝟙) g ⊑ g ≤`, `g` monotonic in
     its two costs, at a reflexive `≤` and an `opb` monotonic in its costs. -/
@@ -43,22 +43,22 @@ theorem mctGMono (Z : A ⟶ C) (sz : A.L ⟶ D) (opb : (C × D) × (C × D) ⟶ 
         rel_step [g, sumRelator] (Core.Rel.sumMap_junc 𝟙 ((le × 𝟙) × (le × 𝟙)) Z ((((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁))
     -- × preserves composition, outer
     _ = [Z, (((le × 𝟙) ≫ (𝟙 × sz)) × ((le × 𝟙) ≫ (𝟙 × sz))) ≫ opb ≫ π₁] := by
-        rel_step [prod] (Core.BiRelator.prod.map_comp (le × 𝟙) (𝟙 × sz) (le × 𝟙) (𝟙 × sz))
+        rel_step [] (Core.BiRelator.prod.map_comp (le × 𝟙) (𝟙 × sz) (le × 𝟙) (𝟙 × sz))
     -- × preserves composition, inner: (≤ × 𝟙)(𝟙 × sz) = ≤ × sz
     _ = [Z, ((le × sz) × (le × sz)) ≫ opb ≫ π₁] := by
-        rel_step [prod] (Core.BiRelator.prod.map_comp le 𝟙 𝟙 sz)
+        rel_step [] (Core.BiRelator.prod.map_comp le 𝟙 𝟙 sz)
     -- × preserves composition, inner, backwards: ≤ × sz = (𝟙 × sz)(≤ × 𝟙)
     _ = [Z, (((𝟙 × sz) ≫ (le × 𝟙)) × ((𝟙 × sz) ≫ (le × 𝟙))) ≫ opb ≫ π₁] := by
-        rel_step [prod] (Core.BiRelator.prod.map_comp 𝟙 le sz 𝟙)
+        rel_step [] (Core.BiRelator.prod.map_comp 𝟙 le sz 𝟙)
     -- × preserves composition, outer, backwards
     _ = [Z, ((𝟙 × sz) × (𝟙 × sz)) ≫ ((le × 𝟙) × (le × 𝟙)) ≫ opb ≫ π₁] := by
-        rel_step [prod] (Core.BiRelator.prod.map_comp (𝟙 × sz) (le × 𝟙) (𝟙 × sz) (le × 𝟙))
+        rel_step [] (Core.BiRelator.prod.map_comp (𝟙 × sz) (le × 𝟙) (𝟙 × sz) (le × 𝟙))
     -- opb monotonic in its costs
     _ ≤ [Z, ((𝟙 × sz) × (𝟙 × sz)) ≫ opb ≫ π₁ ≫ le] := by rel_step [] hopb
     -- ≤ reflexive: Z ⊑ Z ≤
     _ ≤ [Z ≫ le, ((𝟙 × sz) × (𝟙 × sz)) ≫ opb ≫ π₁ ≫ le] := by rel_step [] hrefl
     -- [R, S] T = [R T, S T], at g's definition
-    _ = g Z sz opb ≫ le := by rel_step [g, junc] (Core.Rel.junc_comp Z ((((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁) le)
+    _ = g Z sz opb ≫ le := by rel_step [g] (Core.Rel.junc_comp Z ((((𝟙 × sz) × (𝟙 × sz)) ≫ opb) ≫ π₁) le)
 
 /-- companion (9.10) `row-rec` (p.128), Freyd AOP.A9_3_Bracket.row_rec: `row = ⟨mct, tail row⟩ cons` for
     `row ≜ tails mct′`, at any `mct`. The prelude's `tails` keeps the empty suffix, so the law holds on every non-empty
@@ -72,7 +72,7 @@ theorem rowRec (mct : A.L ⟶ B) :
     _ = dom («at» 0) ≫ ⟨𝟙, tail ≫ tails⟩ ≫ (mct × L mct) ≫ cons := by rel_step [] (consNat mct)
     -- ⟨R, S⟩(mct × V) = ⟨R mct, S V⟩
     _ = dom («at» 0) ≫ ⟨mct, tail ≫ tails ≫ L mct⟩ ≫ cons := by
-        rel_step [pair, prod] (Core.Rel.rpair_rprodMap 𝟙 (tail ≫ tails) mct (L mct))
+        rel_step [] (Core.Rel.rpair_rprodMap 𝟙 (tail ≫ tails) mct (L mct))
 
 section Tree
 open Rel.Lang

@@ -36,7 +36,7 @@ theorem newEqCons (R : A.L.L ⟶ A.L.L) : (𝟙 × R) ≫ new = (Λ 𝟙 ≫ ele
   calc (𝟙 × R) ≫ new
     -- new ≜ (τ × 𝟙)cons; relator: (𝟙 × R)(τ × 𝟙) = τ × R
     _ = (Λ 𝟙 ≫ elems × R) ≫ cons := by
-      rel_step [new, prod] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 (Λ 𝟙 ≫ elems) R 𝟙)
+      rel_step [new] (Core.BiRelator.prod.map_comp (α := A.El) 𝟙 (Λ 𝟙 ≫ elems) R 𝟙)
 
 /-- companion §7.5.3 (7.14) (p.76), its second step's reason `(𝟙 × R)cons ⊑ cons R`, stronger form: `R = ℓ O ℓ°` for
 a map `ℓ` and an entire `O`-monotone `u` with `cons ℓ = π₂ ℓ u`; the book's case is `ℓ = length`, `u = succ`, `O = ≤`. -/
