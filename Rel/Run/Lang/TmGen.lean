@@ -3,6 +3,7 @@ module
 public import Rel.Run.Lang.Expand
 public import Rel.Run.Lang.Grammar
 public import Rel.Run.Alpha
+public import Rel.Run.Distinct
 -- v4.33: `run_elab` and `#guard` evaluate at compile time, so what they run is imported `meta`
 public meta import Rel.Run.Lang.GenK
 public meta import Rel.Run.Cata
@@ -396,6 +397,159 @@ def Tm.sel? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Va
   | _, _, .pair R S => do let f ← R.sel?; let g ← S.sel?; pure fun n x => (f n x, g n x)
   | _, _, _ => none
 
+
+/-- The 0/1 masks `a` and `b` of `n` rows as one (`none`: every row `1`), their words `and`ed. -/
+def maskAnd (n : USize) : Option Enc → Option Enc → Except String (Option Enc)
+  | none, m => pure m
+  | some a, none => pure (some a)
+  | some a, some b => some <$> colMap .and n a b
+
+/-- `S = T° ≫ {c}` (`lt`) or `S = T ≫ {c}` (`!lt`), `T` the row `<` at `i64` on its whole universe and `{c}` a one-row
+    literal, each node read through wrappers (`Tm.Peel`): `dom(S)` keeps the values above `c` (`lt`) or below it. -/
+inductive Tm.CmpLit {E : Obj} : Tm .long E → Bool → Tab .long E → Prop
+  | mk {S : Tm .long E} {a T : Tm .long .long} {b : Tm .long E} {u : Tm .long .long} {r : Prim} {R : Tab .long E} {lt : Bool}
+      (hS : Tm.Peel S (.comp a b)) (hb : Tm.Peel b (.val R)) (hn : R.n.toNat = 1)
+      (ha : lt = true ∧ (∃ a', Tm.Peel a (.conv a') ∧ Tm.Peel a' T) ∨ lt = false ∧ Tm.Peel a T)
+      (hT : Tm.Peel T (.arg (.prim r) u)) (hu : Tm.Peel u .id)
+      (hr : r.sym = (cmpRelRow true).sym ∧ r.objs .long .long [(.long, .long)] =
+        (cmpRelRow true).objs .long .long [(.long, .long)]) : Tm.CmpLit S lt R
+
+/-- `T` is the row `<` at `i64` given `𝟙` (`Tm.CmpLit`'s `T`). -/
+def Tm.ltId? (T : Tm .long .long) : Option ((r : Prim) × (u : Tm .long .long) ×' Tm.Peel T (.arg (.prim r) u) ∧
+    Tm.Peel u .id ∧ (r.sym = (cmpRelRow true).sym ∧ r.objs .long .long [(.long, .long)] =
+      (cmpRelRow true).objs .long .long [(.long, .long)])) :=
+  match Tm.peel T with
+  | ⟨.arg (C := C) (D := D) (.prim r) u, hT⟩ =>
+    if h : C = .long ∧ D = .long then by
+      obtain ⟨rfl, rfl⟩ := h
+      exact match Tm.peel u with
+      | ⟨.id, hu⟩ => if hr : r.sym = (cmpRelRow true).sym ∧ r.objs .long .long [(.long, .long)] =
+          (cmpRelRow true).objs .long .long [(.long, .long)] then some ⟨r, u, hT, hu, hr⟩ else none
+      | _ => none
+    else none
+  | _ => none
+
+/-- `S` as `Tm.CmpLit` matches it: its flag and literal. -/
+def Tm.cmpLit? {E : Obj} (S : Tm .long E) : Option ((lt : Bool) × (R : Tab .long E) ×' Tm.CmpLit S lt R) :=
+  match Tm.peel S with
+  | ⟨.comp (B := M) a b, hS⟩ =>
+    if hM : M = .long then by
+      subst hM
+      exact match Tm.peel b with
+      | ⟨.val R, hb⟩ =>
+        if hn : R.n.toNat = 1 then
+          match Tm.peel a with
+          | ⟨.conv a', ha⟩ => match Tm.ltId? a' with
+            | some ⟨_, _, hT, hu, hr⟩ => some ⟨true, R, .mk hS hb hn (T := a') (.inl ⟨rfl, a', ha, .refl _⟩) hT hu hr⟩
+            | none => none
+          | _ => match Tm.ltId? a with
+            | some ⟨_, _, hT, hu, hr⟩ => some ⟨false, R, .mk hS hb hn (T := a) (.inr ⟨rfl, .refl _⟩) hT hu hr⟩
+            | none => none
+        else none
+      | _ => none
+    else none
+  | _ => none
+
+/-- `dom(S)` at `A ⟶ A` (`r` the row `domRow`) given `S`'s run row-aligned `sf` (`Tm.filt?`): every row kept where
+    `S` relates it, a comparison with a literal (`Tm.cmpLit?`) by one `colMap`. Outside `Tm.filt?`, whose
+    termination proof loses its size facts under the casts. -/
+def Tm.domFilt {A B C D : Obj} (r : Prim) (S : Tm C D)
+    (sf : Option ((n : USize) → Vals C n → Except String (Vals D n × Option Enc))) :
+    Option ((n : USize) → Vals A n → Except String (Vals B n × Option Enc)) :=
+  if h : A = B ∧ A = C ∧ r.sym = domRow.sym ∧ r.objs A A [(A, D)] = domRow.objs A A [(A, D)] then by
+    obtain ⟨hB, hC, -⟩ := h; subst hB hC
+    exact
+      let gen := sf.map fun g n x => do let (_, m) ← g n x; pure (x, m)
+      if hA : A = .long then by
+        subst hA
+        exact match S.cmpLit? with
+        | some ⟨lt, R, w⟩ => some fun n x => do
+            let c ← Arr.read R.key ⟨0, by cases w; omega⟩
+            let m ← colMap .first n (Arr.enc x) (Arr.enc x) .i64 .i64 [] [(if lt then .lt else .gt, c.toUInt64)]
+            pure (x, some m)
+        | none => gen
+      else gen
+  else none
+
+/-- `t` run row-aligned on `n` rows `x` of its source (owner decision T: a coreflexive runs on a row-aligned
+    domain): the rows it maps them to and a 0/1 word per row, `none` where every word is `1`, row `i` related to its
+    image exactly where its word is `1`. A selection (`Tm.sel?`) keeps every row; `dom(S)` keeps a row where `S`
+    relates it, a comparison with a literal (`Tm.cmpLit?`) one `colMap`; a composition `and`s its two masks; a
+    nullary call of a closed body is its body. -/
+def Tm.filt? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Except String (Vals B n × Option Enc))
+  | _, _, .comp R S => do
+    let f ← R.filt?; let g ← S.filt?
+    pure fun n x => do let (y, m) ← f n x; let (z, m') ← g n y; pure (z, ← maskAnd n m m')
+  | _, _, .arg (.prim r) S => Tm.domFilt r S S.filt?
+  | _, _, .call [] _ _ _ b => if b.fv = [] then b.filt? else none
+  | _, _, t => t.sel?.map fun f n x => pure (f n x, none)
+termination_by _ _ t => t.size
+decreasing_by all_goals simp only [Tm.size] at *; omega
+
+/-- `b` is the body of `filterBy(p, x) ≜ dom(x) asc(pull(x, p)) x` (`Rel/Programs/Frame`), `x` the variable `kx` at
+    `ℕ ⟶ B` and `p` the variable `kp ≠ kx` at `B ⟶ B`, its rows `domRow`, `ascRow`, `pullRow` by symbol and objects. -/
+inductive Tm.FilterBody {B : Obj} (kp kx : Nat) : Tm .long B → Prop
+  | mk {d a p : Prim} (hne : kp ≠ kx)
+      (hd : d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)])
+      (ha : a.sym = ascRow.sym ∧ a.objs .long .long [(.long, .long)] = ascRow.objs .long .long [(.long, .long)])
+      (hp : p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)]) :
+      Tm.FilterBody kp kx (.comp (.comp (.arg (.prim d) (.var (A := .long) (B := B) kx))
+        (.arg (.prim a) (.arg (.arg (.prim p) (.var (A := .long) (B := B) kx)) (.var (A := B) (B := B) kp))))
+        (.var (A := .long) (B := B) kx))
+
+/-- `b` as `Tm.FilterBody` matches it. -/
+def Tm.filterBody? {B : Obj} (kp kx : Nat) (b : Tm .long B) : Option (PLift (Tm.FilterBody kp kx b)) :=
+  match b with
+  | .comp (B := M) (.comp (B := M') (.arg (C := C₁) (D := D₁) (.prim d) (.var j₁))
+      (.arg (C := C₂) (D := D₂) (.prim a) (.arg (C := C₃) (D := D₃) (.arg (C := C₄) (D := D₄) (.prim p) (.var j₂))
+        (.var j₃)))) (.var j₄) =>
+    if h : M = .long ∧ M' = .long ∧ C₁ = .long ∧ B = D₁ ∧ C₂ = .long ∧ D₂ = .long ∧ B = C₃ ∧ B = D₃ ∧ C₄ = .long ∧
+        B = D₄ ∧ kx = j₁ ∧ kx = j₂ ∧ kp = j₃ ∧ kx = j₄ then by
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact if hx : kp ≠ kx ∧
+          (d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)]) ∧
+          (a.sym = ascRow.sym ∧ a.objs .long .long [(.long, .long)] = ascRow.objs .long .long [(.long, .long)]) ∧
+          (p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)])
+        then some ⟨.mk hx.1 hx.2.1 hx.2.2.1 hx.2.2.2⟩ else none
+    else none
+  | _ => none
+
+/-- Whether the keys of `x` are its positions (`Tab.keysArePos`), and then `x`'s rows where the mask `m` of its values
+    is `1` (`whereCol`, `ValsB.gather`), numbered `0 … k-1`: `filterBy`'s answer; `none` where the keys are not the
+    positions. -/
+def Tab.filterPos {B : Obj} (m : (n : USize) → Vals B n → Except String (Vals B n × Option Enc)) (x : Tab .long B) :
+    Except String (Option (Tab .long B)) := do
+  if !(← x.keysArePos) then return none
+  match (← m x.n x.val).2 with
+  | none => return some x
+  | some b =>
+    let (k, sel) ← whereCol x.n b
+    return some ⟨k, ← Arr.pos k, ← ValsB.gather k sel x.val⟩
+
+/-- `filterBy(p, X)` fused (CLAUDE.md Goal: tied to its definition by `GenK.filterBy_sound`): `X`'s table, its values'
+    mask `m` (`Tm.filt?` of `p`), the rows kept (`Tab.filterPos`); `other`, the definition run as written, where
+    `X` runs to no table or its keys are not its positions. -/
+def GenK.filterBy {B : Obj} (m : (n : USize) → Vals B n → Except String (Vals B n × Option Enc)) (X : Rel .long B)
+    (other : Unit → Rel .long B) : Rel .long B :=
+  .lazy fun _ => match X.runE {} with
+    | .ok x => match Tab.filterPos m x with
+      | .ok (some T) => .tab (.ok T)
+      | _ => other ()
+    | .error _ => other ()
+
+/-- `f x` with `f = c(p)`, `c` a call whose body is `filterBy`'s (`Tm.filterBody?`) and `p` a mask (`Tm.filt?`), runs as
+    `GenK.filterBy` of `x`'s code `xc`; any other `f x` as `other xc`, `xc` built once. Outside `Tm.gen`, as `Tm.treeMapGen`. -/
+def Tm.filterGen {A B C D : Obj} (f : Tm A B) (xc : Rel C D) (other : Rel C D → Rel A B) : Rel A B :=
+  match f with
+  | .arg (C := P₁) (D := P₂) (.call [kp, kx] _ _ _ b) p =>
+    if h : A = .long ∧ C = .long ∧ B = D ∧ B = P₁ ∧ B = P₂ then by
+      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact match Tm.filterBody? kp kx b, p.filt? with
+        | some _, some m => GenK.filterBy m xc fun _ => other xc
+        | _, _ => other xc
+    else other xc
+  | _ => other xc
+
 /-- Row `r` at `A ⟶ B` as a map after the keys (`GenK.after`'s form): the keyed op of a row of `arithOps`, `succ` or
     `mix`, at the objects its `rowDens` entry reads (`r.objs` naming its one variable `B`); none for any other row. -/
 def Prim.map? (r : Prim) (A B : Obj) : Option ({K : Obj} → Tab K A → Except String (Tab K B)) :=
@@ -487,7 +641,8 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
       | some ⟨F, e, h, _⟩ => if System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) (e ▸ node) else node
       | none => node
   | A, B, .prim r => primGen r A B []
-  | _, _, .arg f x => f.argGen η [⟨_, _, x.code η⟩] [x.dem η.dem []]
+  -- `filterBy(p, x)` fused where its body and `p`'s mask match (`Tm.filterGen`), else the call as written
+  | _, _, .arg f x => Tm.filterGen f (x.code η) fun xc => f.argGen η [⟨_, _, xc⟩] [x.dem η.dem []]
   -- a slot (`Name.slot?`) is read from the table, computed once per program; where the table has none, built here
   | A, B, .call ks c _ _ b => match c.slot?.bind (η.sh.at · A B) with
     | some r => r
