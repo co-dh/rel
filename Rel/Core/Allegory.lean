@@ -73,16 +73,6 @@ attribute [gcongr] comp_mono recip_mono
   calc (𝟙 X)° = ((𝟙 X)° ≫ 𝟙 X)° := by rel_step [] (recip_comp (𝟙 X)° (𝟙 X))
     _ = 𝟙 X := by rel_step [] rfl
 
-/-- `R ≤ S° ⟹ R° ≤ S` (Freyd §2.1, `°` monotone and an involution): `°` applied to `h`, then `S°° = S`. -/
-theorem recip_le_of_le_recip {R : X ⟶ Y} {S : Y ⟶ X} (h : R ≤ S°) : R° ≤ S :=
-  calc R° ≤ S°° := by rel_step [] h
-    _ = S := by rel_step [] (recip_recip S)
-
-/-- `R° ≤ S ⟹ R ≤ S°` (Freyd §2.1): `R = R°°`, then `°` applied to `h`. -/
-theorem le_recip_of_recip_le {R : X ⟶ Y} {S : Y ⟶ X} (h : R° ≤ S) : R ≤ S° :=
-  calc R = R°° := by rel_step [] (recip_recip R)
-    _ ≤ S° := by rel_step [] h
-
 /-- Entire relations compose: `𝟙 ≤ f f° = f 𝟙 f° ≤ f (g g°) f°`. -/
 theorem entire_comp {Z : C} {f : X ⟶ Y} {g : Y ⟶ Z} (hf : 𝟙 X ≤ f ≫ f°) (hg : 𝟙 Y ≤ g ≫ g°) :
     𝟙 X ≤ (f ≫ g) ≫ (f ≫ g)° :=
@@ -815,47 +805,29 @@ theorem recip_comp_inf_simple {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) (R : X �
         rel_step [] (inf_of_le_left (recip_comp_inf_simple_le hS R T))
     _ = f° ≫ (R ⊓ f°° ≫ T) ⊓ (f° ≫ R ⊓ T) := by rel_step [] (recip_recip f)
     _ = f° ≫ R ⊓ T := by rel_step [] (inf_of_le_right (modular' f° R T))
-
-/-- The unit half of `(· f) ⊣ (· f°)` (table 0.1a row `·f ⊣ ·f°`): `f` entire, `T f ≤ R ⟹ T ≤ R f°`: `T ≤ T f f°`,
-    then `h`. -/
-theorem le_comp_recip_of_comp_le {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) {T : X ⟶ Y} {R : X ⟶ Z} (h : T ≫ f ≤ R) :
-    T ≤ R ≫ f° :=
-  calc T = T ≫ 𝟙 Y := by rel_step [] rfl
-    _ ≤ T ≫ f ≫ f° := by rel_step [] hE
-    _ ≤ R ≫ f° := by rel_step [] h
-
-/-- The counit half of `(· f) ⊣ (· f°)`: `f` simple, `T ≤ R f° ⟹ T f ≤ R`: `h`, then `f° f ≤ 𝟙`. -/
-theorem comp_le_of_le_comp_recip {f : Y ⟶ Z} (hS : f° ≫ f ≤ 𝟙 Z) {T : X ⟶ Y} {R : X ⟶ Z} (h : T ≤ R ≫ f°) :
-    T ≫ f ≤ R :=
-  calc T ≫ f ≤ R ≫ f° ≫ f := by rel_step [] h
-    _ ≤ R ≫ 𝟙 Z := by rel_step [] hS
-    _ = R := by rel_step [] rfl
-
 /-- `(· f) ⊣ (· f°)` for a map `f` (table 0.1a row `·f ⊣ ·f°`), as Mathlib's `GaloisConnection` for `u_unique` and the
-    `l_sup` `u_inf` cells: the halves `le_comp_recip_of_comp_le` (entire) and `comp_le_of_le_comp_recip` (simple). -/
+    `l_sup` `u_inf` cells: both sides monotone, the unit `T ≤ T f f°` (`f` entire) and the counit `R f° f ≤ R` (`f` simple). -/
 theorem galois_comp_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Z) :
-    GaloisConnection (fun T : X ⟶ Y => T ≫ f) (· ≫ f°) := fun _ _ =>
-  ⟨le_comp_recip_of_comp_le hE, comp_le_of_le_comp_recip hS⟩
+    GaloisConnection (fun T : X ⟶ Y => T ≫ f) (· ≫ f°) :=
+  GaloisConnection.monotone_intro (fun _ _ h => by rel_step [] h) (fun _ _ h => by rel_step [] h)
+    (fun T => calc T = T ≫ 𝟙 Y := by rel_step [] rfl
+      _ ≤ T ≫ f ≫ f° := by rel_step [] hE
+      _ = (T ≫ f) ≫ f° := by rel_step [] rfl)
+    (fun R => calc (R ≫ f°) ≫ f = R ≫ f° ≫ f := by rel_step [] rfl
+      _ ≤ R ≫ 𝟙 Z := by rel_step [] hS
+      _ = R := by rel_step [] rfl)
 
-/-- The unit half of `(f° ·) ⊣ (f ·)` (row `f° · ⊣ f ·`): `f` entire, `f° T ≤ R ⟹ T ≤ f R`: `T ≤ f f° T`, then `h`. -/
-theorem le_comp_of_recip_comp_le {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) {T : X ⟶ Z} {R : Y ⟶ Z} (h : f° ≫ T ≤ R) :
-    T ≤ f ≫ R :=
-  calc T = 𝟙 X ≫ T := by rel_step [] rfl
-    _ ≤ (f ≫ f°) ≫ T := by rel_step [] hE
-    _ ≤ f ≫ R := by rel_step [] h
-
-/-- The counit half of `(f° ·) ⊣ (f ·)`: `f` simple, `T ≤ f R ⟹ f° T ≤ R`: `h`, then `f° f ≤ 𝟙`. -/
-theorem recip_comp_le_of_le_comp {f : X ⟶ Y} (hS : f° ≫ f ≤ 𝟙 Y) {T : X ⟶ Z} {R : Y ⟶ Z} (h : T ≤ f ≫ R) :
-    f° ≫ T ≤ R :=
-  calc f° ≫ T ≤ f° ≫ f ≫ R := by rel_step [] h
-    _ ≤ 𝟙 Y ≫ R := by rel_step [] hS
-    _ = R := by rel_step [] rfl
-
-/-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), as Mathlib's `GaloisConnection`: the halves
-    `le_comp_of_recip_comp_le` (entire) and `recip_comp_le_of_le_comp` (simple). -/
+/-- `(f° ·) ⊣ (f ·)` for a map `f` (row `f° · ⊣ f ·`), as Mathlib's `GaloisConnection`: both sides monotone, the unit
+    `T ≤ f f° T` (`f` entire) and the counit `f° f R ≤ R` (`f` simple). -/
 theorem galois_map_comp {f : X ⟶ Y} (hE : 𝟙 X ≤ f ≫ f°) (hS : f° ≫ f ≤ 𝟙 Y) :
-    GaloisConnection (fun T : X ⟶ Z => f° ≫ T) (f ≫ ·) := fun _ _ =>
-  ⟨le_comp_of_recip_comp_le hE, recip_comp_le_of_le_comp hS⟩
+    GaloisConnection (fun T : X ⟶ Z => f° ≫ T) (f ≫ ·) :=
+  GaloisConnection.monotone_intro (fun _ _ h => by rel_step [] h) (fun _ _ h => by rel_step [] h)
+    (fun T => calc T = 𝟙 X ≫ T := by rel_step [] rfl
+      _ ≤ (f ≫ f°) ≫ T := by rel_step [] hE
+      _ = f ≫ f° ≫ T := by rel_step [] rfl)
+    (fun R => calc f° ≫ f ≫ R = (f° ≫ f) ≫ R := by rel_step [] rfl
+      _ ≤ 𝟙 Y ≫ R := by rel_step [] hS
+      _ = R := by rel_step [] rfl)
 
 end Allegory
 

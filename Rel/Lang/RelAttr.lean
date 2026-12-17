@@ -90,6 +90,8 @@ syntax (name := relModule) "rel_module" : command
 def coreVocab : List Name :=
   [``Relation.Comp, ``flip, ``Eq, ``LE.le, ``Min.min, ``Max.max, ``Bot.bot, ``Top.top, ``SDiff.sdiff, ``Compl.compl,
    ``HAdd.hAdd, ``And, ``Or, ``Not, ``Iff, ``_root_.Rel,
+   -- the adjunction of two orders, as Mathlib names it (owner F, 2026-12-16)
+   ``GaloisConnection,
    -- the class-level spelling of a hom, `≫` and `𝟙` (a law over `[Allegory C]`), as `Relation.Comp`/`Eq` are the root's
    ``Quiver.Hom, ``CategoryTheory.CategoryStruct.comp, ``CategoryTheory.CategoryStruct.id]
 
@@ -167,6 +169,15 @@ initialize registerBuiltinAttribute {
         throwError m!"@[rel] {m}"
     modifyEnv (relExt.addEntry · (decl, law)) }
 
+/-- One direction of a cited `↔` or Galois connection, as Mathlib names it, which a calc step may apply to a Rel citation
+    (owner F, 2026-12-16): a connection is cited whole and used one way, never restated as two half theorems. -/
+def directions : List Name :=
+  [``Iff.mp, ``Iff.mpr, ``GaloisConnection.le_u, ``GaloisConnection.l_le, ``GaloisConnection.le_iff_le]
+
+/-- The identifiers of `stx`: the names a `fun` binds. -/
+partial def idsOf (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
+  if stx.isIdent then acc.push stx.getId else stx.getArgs.foldl (fun a s => idsOf s a) acc
+
 /-- The names a signature binds: a proof term may cite them as hypotheses. -/
 partial def binderIds (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
   if stx.isOfKind ``Parser.Term.explicitBinder || stx.isOfKind ``Parser.Term.implicitBinder ||
@@ -200,7 +211,7 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
     else if t.isIdent then
       unless locals.contains t.getId.getRoot do
         let rs ← resolveGlobalName t.getId
-        unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || rel n do
+        unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || rel n || directions.contains n do
           fail t s!"cites {rs.map (·.1)}, which is no Rel declaration"
             m!"`{thm}`, calc step at {← line t}: `{(rs.map (·.1))}` is no Rel declaration"
     -- the term forms §6 admits: a citation applied to arguments (named ones too), parentheses and `_`; any other
@@ -210,6 +221,13 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
       for a in t[1].getArgs do
         checkStep fail rel thm locals (if a.isOfKind ``Parser.Term.namedArgument then a[3] else a)
     else if t.isOfKind ``Parser.Term.paren then checkStep fail rel thm locals t[1]
+    -- `(h).1`, `(h).mpr`, `(h).le_u`: one direction of the cited `h`; `.1` `.2` are `Iff.mp` `Iff.mpr`
+    else if t.isOfKind ``Parser.Term.proj then
+      let f := match t[2].isFieldIdx? with | some i => Name.mkSimple (toString i) | none => t[2].getId
+      unless [Name.mkSimple "1", Name.mkSimple "2"].contains f || directions.any (·.componentsRev.head? == some f) do
+        fail t s!"projects .{f}, which is no direction of an ↔ or a Galois connection"
+          m!"`{thm}`, calc step at {← line t}: `.{f}` is no direction of an `↔` or a Galois connection ({directions})"
+      checkStep fail rel thm locals t[0]
     else if t.isOfKind ``Parser.Term.hole then pure ()
     else if (`Lean.Parser.Term).isPrefixOf t.getKind then
       fail t s!"{t.getKind} is a bare Lean term" m!"`{thm}`, calc step at {← line t}: `{t.getKind}` is a bare Lean term; a step is a cited Rel \
@@ -301,12 +319,29 @@ def progLinter : Linter where
         fail thm stx "declared by no `theorem` command" m!"`{thm}`: a Rel theorem is declared by `theorem`"
       let locals := binderIds d[2] ((← getScope).varDecls.foldl (fun a b => binderIds b.raw a) #[])
       let v := d[3]
+      let calcSteps (locals : Array Name) (c : Syntax) : CommandElabM Unit := do
+        unless c[1][0][1].isNone do checkStep (fail thm) rel thm locals c[1][0][1][1]
+        for s in c[1][1].getArgs do checkStep (fail thm) rel thm locals s[2]
+      -- a Galois connection is proved by Mathlib's constructor from its unit and counit, B&dM's (and Mathlib's
+      -- `monotone_intro`) reading of an adjunction of orders: each argument `fun xs =>` a step or a calc (owner F)
+      let gal := v.isOfKind ``Parser.Command.declValSimple && v[1].isOfKind ``Parser.Term.app &&
+        (← getConstInfo thm).type.getForallBody.isAppOf ``GaloisConnection &&
+        (← resolveGlobalName v[1][0].getId).any (·.1 == ``GaloisConnection.monotone_intro)
+      if gal then
+        for a in v[1][1].getArgs do
+          let a := if a.isOfKind ``Parser.Term.paren then a[1] else a
+          match a with
+          | `(fun $bs* => $b) =>
+            let ls := locals ++ bs.foldl (fun acc x => idsOf x.raw acc) #[]
+            if b.raw.isOfKind ``Lean.calc then calcSteps ls b else checkStep (fail thm) rel thm ls b
+          | _ => fail thm a "a monotone_intro argument other than fun xs => a step or a calc" m!"`{thm}`: each \
+              argument of `GaloisConnection.monotone_intro` is `fun xs =>` a calc step or a calc"
+        continue
       unless v.isOfKind ``Parser.Command.declValSimple && v[1].isOfKind ``Lean.calc do
         fail thm v "not proved by one calc" m!"`{thm}`: a Rel theorem is proved by one `calc` (`:= calc …`)"
         continue
       let steps := v[1][1]
-      unless steps[0][1].isNone do checkStep (fail thm) rel thm locals steps[0][1][1]
-      for s in steps[1].getArgs do checkStep (fail thm) rel thm locals s[2]
+      calcSteps locals v[1]
       -- one step that cites one theorem restates it (no one-liner wrappers); a `rel_step` unfolding is a real step
       if marked && steps[1].getArgs.isEmpty && !steps[0][1].isNone then
         let t := steps[0][1][1]
