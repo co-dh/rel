@@ -49,24 +49,9 @@ open scoped Rel.Core.Rel
     (h : ∀ v, (∃ a, T a v) ↔ ∃ a, T' a v) : foldDen T S = foldDen T' S := by
   funext xs w; apply propext; rw [foldDen_start, foldDen_start (Te := T')]
   exact exists_congr fun v => and_congr_left' (h v)
-/-- The prelude's `cat` fold is `++`: `Tm.catDef_row` read at the `.rel` the prelude elaborates to. -/
+/-- The prelude's `cat` fold is `++`: `Tm.catDef_den` read at the `.rel` the prelude elaborates to. -/
 @[rel_hom] theorem cat_rel {X0 : Obj} : @Rel.Programs.prelude.cat.rel X0 = Core.Rel.graph fun p => p.1 ++ p.2 := by
-  have hseed : ∀ {B E : Obj} S, foldDen (E := E) (V := B.arr) (Eq ⊓ Relation.Comp (flip (nilDen (A := Obj.one) (B := B))) (nilDen (A := Obj.one))) S = foldDen (nilDen (A := B.arr)) S := by
-    intro B E S; funext xs w; apply propext; rw [foldDen_start, foldDen_start (Te := nilDen)]
-    refine exists_congr fun v => and_congr_left' ?_
-    simp [nilDen, Core.Rel.graph, Function.flip_def]
-  funext p zs; apply propext
-  have h := Tm.catDef_row Val.empty (B := X0) p zs
-  rw [Prim.den_cat] at h
-  unfold Rel.Programs.prelude.cat.rel
-  simp only [Tm.catDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff,
-      reduceIte, and_self, ↓reduceDIte, Tm.nil, Prim.den_nilRow] at h
-  simp only [Prim.den_cons, Prim.den_mapRow, Relation.comp_eq] at h
-  rw [hseed, hseed]
-  have hg : ∀ {α β : Type} (f : α → β), Core.Rel.graph f = fun a b => b = f a := by
-    intro α β f; funext a b; simp [Core.Rel.graph]
-  simp only [hg, Relation.comp_assoc] at h ⊢
-  simp only [mapDen_eq_listRelator] at h; exact h
+  exact (Rel.Programs.prelude.cat.den Val.empty).symm.trans ((Tm.catDef_den (B := X0)).symm.trans (Prim.den_cat ..))
 
 -- a coreflexive is its own converse: a printed `Q°` of a `range` meets the certificate's `Q`
 attribute [rel_hom] Core.Rel.corefl_recip

@@ -70,9 +70,10 @@ rel_program prelude where
 
     -- `at(0)τ ∩ 𝟙` holds the one-element arrays; it stands for τ°, whose converse does not run on demand.
 
-    -- `cat` is a plain fold with a constant seed, by `cons` alone (`snoc` is defined from `cat`): `ys` enters as the tagged
-    -- first element `inr`, the reversed `xs` (`r`, the left fold of `cons`) follows as `inl`s; `s` is `cons` on (acc, x)
-    cat : [A]×[A] ⟶ [A] ≜ ⟨π₂ inr, π₁ r L(inl)⟩ cons ⦇nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)⦈ where s ≜ ⟨π₂,π₁⟩cons, r ≜ ⦇nil, s⦈   -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
+    -- `⦇e, S⦈ʳₚ`, the right fold with a parameter `p` (AOP §3.5 Thm 3.1), as a left fold from a constant seed: `inr p` first,
+    -- then the reversed list (`r`) as `inl`s; the accumulator `1 + B` is `inl` until `inr p` starts it at `e(p)`
+    foldRP(e : P ⟶ B, S : A×B ⟶ B) : [A]×P ⟶ B ≜ ⟨π₂ inr, π₁ r L(inl)⟩ cons ⦇inl, ((𝟙×inr°) π₂ e inr) ∪ ((inr°×inl°) ⟨π₂,π₁⟩ S inr)⦈ inr° where r ≜ ⦇nil, ⟨π₂,π₁⟩cons⦈
+    cat : [A]×[A] ⟶ [A] ≜ ⦇𝟙, cons⦈ʳₚ                                      -- B&dM p.129 ⧺: (xs, ys) ↦ xs ++ ys
     snoc : [A]×A ⟶ [A] ≜ (𝟙×(τ elems)) cat                                 -- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x]
     fold1(w : A ⟶ B, S : A×B ⟶ B) : [A] ⟶ B ≜ ⦇inl, (((𝟙×inl°) π₁ w) ∪ ((𝟙×inr°) S)) inr⦈ʳ inr°
 
