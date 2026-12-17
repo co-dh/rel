@@ -27,43 +27,38 @@ attribute [rel law] Obj.tipTree Obj.nodeTree Prog.tipF Prog.nodeF Rel.Lang.PF.in
 namespace Prog
 variable {A B : Obj}
 
+/-- `⦇h⦈ : tree A ⟶ B`, the tip tree's fold (B&dM 6.1), `PF.initial`'s; the tree is read from `h : A + (B × B) ⟶ B`. -/
+@[rel law] abbrev foldTip (h : A + (B × B) ⟶ B) : A.tipTree ⟶ B := (PF.initial (tipF A)).fold h
+scoped notation "⦇" h "⦈" => foldTip h
+
 /-- `tip = inl α`. -/
-@[rel law] def tip : A ⟶ A.tipTree := (inl : A ⟶ A + (A.tipTree × A.tipTree)) ≫ Core.Rel.graph (PF.initial (tipF A)).alpha
+@[rel law] def tip : A ⟶ A.tipTree :=
+  (inl : A ⟶ A + (A.tipTree × A.tipTree)) ≫ Core.Rel.graph (PF.initial (tipF A)).alpha
 /-- `bin = inr α`. -/
 @[rel law] def bin : A.tipTree × A.tipTree ⟶ A.tipTree := inr ≫ Core.Rel.graph (PF.initial (tipF A)).alpha
 /-- `null = inl α`. -/
-@[rel law] def null : Obj.one ⟶ A.nodeTree := (inl : Obj.one ⟶ Obj.one + (A.nodeTree × (A × A.nodeTree))) ≫ Core.Rel.graph (PF.initial (nodeF A)).alpha
+@[rel law] def null : Obj.one ⟶ A.nodeTree :=
+  (inl : Obj.one ⟶ Obj.one + (A.nodeTree × (A × A.nodeTree))) ≫ Core.Rel.graph (PF.initial (nodeF A)).alpha
 /-- `fork = inr α`. -/
-@[rel law] def fork : A.nodeTree × (A × A.nodeTree) ⟶ A.nodeTree := (inr : _ ⟶ Obj.one + (A.nodeTree × (A × A.nodeTree))) ≫ Core.Rel.graph (PF.initial (nodeF A)).alpha
+@[rel law] def fork : A.nodeTree × (A × A.nodeTree) ⟶ A.nodeTree :=
+  (inr : _ ⟶ Obj.one + (A.nodeTree × (A × A.nodeTree))) ≫ Core.Rel.graph (PF.initial (nodeF A)).alpha
 
 /-- At a tip the fold is its algebra's left summand (cancellation, B&dM 6.1): `tip ⦇h⦈ = inl h`. -/
-@[rel law] theorem tipFold (h : A + (B × B) ⟶ B) : tip ≫ (PF.initial (tipF A)).fold h = inl ≫ h :=
-  calc tip ≫ (PF.initial (tipF A)).fold h
-    -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`
-    _ = inl ≫ Sum.LiftRel 𝟙 ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ h := by
-        rel_step [tip] ((PF.initial (tipF A)).fold_cancel h)
-    -- `F(X) = [inl, (X × X) inr]`
-    _ = inl ≫ [inl, ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ inr] ≫ h := by
-        rel_step [junc, inl, inr, prod] (junc_inl_eq_liftRel (α := A.El) ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h))
-    -- `inl [R, S] = R`
-    _ = inl ≫ h := by rel_step [junc, inl, inr, prod] (Core.Rel.inl_junc (Core.Rel.inl : _root_.Rel A.El _)
-          (Core.Rel.rprodMap ((PF.initial (tipF A)).fold h) ((PF.initial (tipF A)).fold h) ≫ Core.Rel.inr))
+@[rel law] theorem tipFold (h : A + (B × B) ⟶ B) : tip ≫ ⦇h⦈ = inl ≫ h :=
+  calc tip ≫ ⦇h⦈
+    -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `F(X) = 𝟙 + (X × X)`
+    _ = inl ≫ Sum.LiftRel 𝟙 (⦇h⦈ × ⦇h⦈) ≫ h := by rel_step [tip, foldTip] ((PF.initial (tipF A)).fold_cancel h)
+    -- `inl (R + S) = R inl`
+    _ = inl ≫ h := by rel_step [inl] (Core.Rel.inl_liftRel (𝟙 : A ⟶ A) (⦇h⦈ × ⦇h⦈))
 
 /-- At a bin the fold folds both subtrees and takes the right summand (cancellation, B&dM 6.1):
     `bin ⦇h⦈ = (⦇h⦈ × ⦇h⦈) inr h`. -/
-@[rel law] theorem binFold (h : A + (B × B) ⟶ B) :
-    bin ≫ (PF.initial (tipF A)).fold h = ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ inr ≫ h :=
-  calc bin ≫ (PF.initial (tipF A)).fold h
-    -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`
-    _ = inr ≫ Sum.LiftRel 𝟙 ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ h := by
-        rel_step [bin] ((PF.initial (tipF A)).fold_cancel h)
-    -- `F(X) = [inl, (X × X) inr]`
-    _ = inr ≫ [inl, ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ inr] ≫ h := by
-        rel_step [junc, inl, inr, prod] (junc_inl_eq_liftRel (α := A.El) ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h))
-    -- `inr [R, S] = S`
-    _ = ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ inr ≫ h := by
-        rel_step [junc, inl, inr, prod] (Core.Rel.inr_junc (Core.Rel.inl : _root_.Rel A.El _)
-          (Core.Rel.rprodMap ((PF.initial (tipF A)).fold h) ((PF.initial (tipF A)).fold h) ≫ Core.Rel.inr))
+@[rel law] theorem binFold (h : A + (B × B) ⟶ B) : bin ≫ ⦇h⦈ = (⦇h⦈ × ⦇h⦈) ≫ inr ≫ h :=
+  calc bin ≫ ⦇h⦈
+    -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `F(X) = 𝟙 + (X × X)`
+    _ = inr ≫ Sum.LiftRel 𝟙 (⦇h⦈ × ⦇h⦈) ≫ h := by rel_step [bin, foldTip] ((PF.initial (tipF A)).fold_cancel h)
+    -- `inr (R + S) = S inr`
+    _ = (⦇h⦈ × ⦇h⦈) ≫ inr ≫ h := by rel_step [inr] (Core.Rel.inr_liftRel (𝟙 : A ⟶ A) (⦇h⦈ × ⦇h⦈))
 
 end Prog
 end Rel
