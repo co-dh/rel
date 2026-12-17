@@ -509,6 +509,29 @@ example : [1, 2, 3, 4, 0x5555555555555556].map (fun x => (chain [(.mul, 3)] x).t
 #guard kread (kscan .first false .i64 .i64 4 none (kx4 0x5555555555555556) [(.mul, 3)]) = [2, 5, 8, 11]
 #guard kstep (kscan .first false .i64 .i64 4 none (kx4 0x5555555555555556) [(.mul, 3)]) = 3
 
+
+/-- `kscan`'s answer, `n` rows read back at `long`, `[]` at an error. -/
+private def kreadN (n : USize) (r : Except String (Enc × Option UInt64)) : List UInt64 := match r with
+  | .ok (e, _) => (e.raw .i64 n).toList
+  | .error _ => []
+-- the positions (`Enc.pos`) as both operands of a map: every block is one run on both sides, so `-` and each compare
+-- answer one word a block from the metadata (`Col::run`); against a constant a compare settles each block the constant
+-- does not cut (`Col::ends`). The row model on four rows, the Rust over three blocks and a part.
+example : kwords ((List.range 4).foldlM (kscanRow .ne #[1, 1, 1, 1] #[0, 1, 2, 3] [#[0, 1, 2, 3]]) #[]) = [0, 0, 0, 0] ∧
+    kwords ((List.range 4).foldlM (kscanRow .le #[1, 1, 1, 1] #[0, 1, 2, 3] [#[0, 1, 2, 3]]) #[]) = [1, 1, 1, 1] ∧
+    kwords ((List.range 4).foldlM (kscanRow .sub #[1, 1, 1, 1] #[0, 1, 2, 3] [#[0, 1, 2, 3]]) #[]) = [0, 0, 0, 0] ∧
+    kwords ((List.range 4).foldlM (kscanRow .gt #[1, 1, 1, 1] #[0, 1, 2, 3] [#[2, 2, 2, 2]]) #[]) = [0, 0, 0, 1] := by
+  decide
+#guard kread (kscan .ne false .i64 .i64 4 none (ks 4 [.pos, .pos])) = [0, 0, 0, 0]
+#guard kread (kscan .le false .i64 .i64 4 none (ks 4 [.pos, .pos])) = [1, 1, 1, 1]
+#guard kread (kscan .sub false .i64 .i64 4 none (ks 4 [.pos, .pos])) = [0, 0, 0, 0]
+#guard kread (kscan .gt false .i64 .i64 4 none (ks 4 [.pos, Coc.encode 8 (Column.packIds 64 4 fun _ => 2)])) = [0, 0, 0, 1]
+#guard kreadN 3100 (kscan .ne false .i64 .i64 3100 none (ks 3100 [.pos, .pos])) = List.replicate 3100 0
+#guard kreadN 3100 (kscan .ge false .i64 .u1 3100 none (ks 3100 [.pos, .pos])) = List.replicate 3100 1
+#guard kreadN 3100 (kscan .sub false .i64 .i64 3100 none (ks 3100 [.pos, .pos]) [(.mul, 3)]) = List.replicate 3100 0
+#guard kreadN 3100 (kscan .gt false .i64 .i64 3100 none (ks 3100 [.pos, Coc.encode 8 (Column.packIds 64 3100 fun _ => 1500)])) =
+  (List.range 3100).map fun i => if i > 1500 then 1 else 0
+
 end Rel.Kernel
 
 

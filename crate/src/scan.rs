@@ -1363,13 +1363,14 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             let (b, lo, nb) = bs[bi];
             let g = r.seg_bits(b, lo, nb);
             let nbr = |bj: usize, i: usize| { let (b, lo, nb) = bs[bj]; bit(&r.seg_bits(b, lo, nb), i.min(nb - 1)) };
-            let mut k = [0u64; BLK / 64];
-            for i in 0..nb {
-                let on = if rev {
-                    if i > 0 { bit(&g, i - 1) } else { lo == 0 || nbr(bi - 1, usize::MAX) }
-                } else if i + 1 < nb { bit(&g, i + 1) } else { lo + nb == n || nbr(bi + 1, 0) };
-                if on { k[i >> 6] |= 1 << (i & 63) }
+            // `g` shifted one row a word at a time (`seg_bits` holds no bit past `nb`), then the row the neighbour decides
+            let (mut k, nw) = ([0u64; BLK / 64], nb.div_ceil(64));
+            for w in 0..nw {
+                k[w] = if rev { g[w] << 1 | if w > 0 { g[w - 1] >> 63 } else { 0 } } else { g[w] >> 1 | if w + 1 < nw { g[w + 1] << 63 } else { 0 } };
             }
+            if nb & 63 != 0 { k[nw - 1] &= !0 >> (64 - (nb & 63)) }
+            if rev { if lo == 0 || nbr(bi - 1, usize::MAX) { k[0] |= 1 } else { k[0] &= !1 } }
+            else if lo + nb == n || nbr(bi + 1, 0) { k[(nb - 1) >> 6] |= 1 << ((nb - 1) & 63) }
             k
         };
         let (mut words, mut nb_bits) = (Vec::<u64>::new(), Vec::<u8>::new());
