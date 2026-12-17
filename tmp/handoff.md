@@ -1,14 +1,14 @@
-# LAST-SUM-2 handoff
+# BYSYM-2 handoff (WIP)
 
 Done:
-- de7a705 lastBy row (runs + text), Tick last = lastBy. last: 10 ms 1T hot (q 15 ms).
-- 267a527 sumBy row (runs + text), byRuns_iff shared, Tick bysym = two sumBy. bysym: 76 ms 1T hot (q 26 ms).
-- out/ diff -r against /data/tmp/set-unsorted/comp-gather/out-master: identical for all queries.
+- merged 15c76fb (LAST-SUM-2); before timing /data/tmp/set-unsorted/bysym-2/before.txt (bysym 50 ms, last 3, distinct 2).
+- Den.sumAt widened to products (componentwise, q's sum of tuples).
+- Run/Distinct.lean: sumFits (abs-or bound, one kscan ends), runSum (fast: groupFold .add + keep 1; slow: old sumTail
+  path), runSums over tuples, sumByRuns over any D, sumBy without the atom split. Builds.
 
 Left:
-- bysym is 2.9x q: two sumBy each redo runsOf, keysArePos (x2), seenSeg, sumTail and the bad-word kscan over n rows
-  with a materialised colConst n 0. Sharing the marks between the two sumBy needs CSE across rows or a pair-valued sumBy.
-- keysArePos dominates last (META-KERNELS, not touched here).
+- RepDistinct.lean: runSum_ok / runSums_ok / sumByRuns_holds / sumBy_holds for the new code (old proof pieces reused).
+- Bench/Tick.lean bySym = one sumBy over (price*size, size) reassociated.
+- timing, gates, out/ diff.
 
-Anchors: Rel/RepDistinct.lean runs_row, runs_end, byRuns_iff, lastByRuns_holds, sumByRuns_holds, sumBy_holds,
-Prim.den_sumByRow; Rel/Lang/GenSound.lean rowOK_sumBy (h49); Rel/Run/Lang/GenK.lean kernRows sumBy restored.
+Anchors: Rel/Run/Distinct.lean sumFits..sumBy; Rel/RepDistinct.lean sumByRuns_holds (old, to rewrite).
