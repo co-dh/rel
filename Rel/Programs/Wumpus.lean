@@ -67,11 +67,11 @@ def nx : N ⟶ C × C := next⟪V, B, S⟫
 -- the den simp set closes no left division, no `ran` of a meet and no literal bounded by `≤`: these run unproved
 /-- warning: #rel_compile: no `Rel.Programs.wumpus.uniq.den`: simp leaves the run term's side with [Relation.Comp, Prod, Rel.Core.Rel.rpair, Eq, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Programs.wumpus.pit.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.graph, Prod.snd, Rel.Obj.prod, Rel.Core.Rel.rpair, Prod.fst]
+warning: #rel_compile: no `Rel.Programs.wumpus.pit.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.graph, Prod.snd, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Rel.Core.Rel.rpair, Prod.fst]
 ---
 warning: #rel_compile: no `Rel.Programs.wumpus.wmay.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel, Eq, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Programs.wumpus.wcand.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+warning: #rel_compile: no `Rel.Programs.wumpus.wcand.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
 warning: #rel_compile: no `Rel.Programs.wumpus.wumpusCell.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.graph, Prod.snd, Rel.Obj.prod, Rel.Core.Rel.rpair, Prod.fst, Rel.Lang.ldivDen]
 ---

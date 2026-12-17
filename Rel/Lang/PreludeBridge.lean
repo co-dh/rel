@@ -74,33 +74,4 @@ theorem ordRelDen_prelude {t : QAtomicType} (s : Bool) (hi : t.intOrd = true) (U
   · rintro ⟨⟨v, hv⟩, ⟨w, hw⟩, ho⟩; exact ⟨(a, b), ⟨⟨rfl, v, hv, hv⟩, b, rfl, w, hw, hw⟩, (a, b), ⟨rfl, ho⟩, rfl⟩
   · rintro ⟨⟨x, y⟩, ⟨⟨rfl, v, hv, -⟩, _, rfl, w, -, hw⟩, _, ⟨rfl, ho⟩, rfl⟩; exact ⟨⟨v, hv⟩, ⟨w, hw⟩, ho⟩
 
-/-- `π₁° (R×𝟙) = R π₁°`: the first projection's converse is natural in the left factor. A printed `take`
-    (`split(n) π₁`, inlined at a variable `n`) drops the pair by `⟨π₁R, π₂⟩π₁ = π₁R` before its converse; the
-    certificate's den takes the converse first and is left with `π₁° (sized°×𝟙)`, which this law brings to the same term. -/
-@[rel_hom] theorem fst_recip_prod {A B C : Type} (R : _root_.Rel A C) :
-    Relation.Comp (flip (Core.Rel.graph (Prod.fst : A × B → A)))
-      (Core.Rel.rpair (Relation.Comp (Core.Rel.graph Prod.fst) R) (Core.Rel.graph Prod.snd)) =
-      Relation.Comp R (flip (Core.Rel.graph (Prod.fst : C × B → C))) := by
-  funext a q; apply propext; simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, flip]; constructor <;> aesop
-
-/-- `π₂° (𝟙×S) = S π₂°`, as `fst_recip_prod`: a printed `rtake` (`rsplit(n) π₂`). -/
-@[rel_hom] theorem snd_recip_prod {A B D : Type} (S : _root_.Rel B D) :
-    Relation.Comp (flip (Core.Rel.graph (Prod.snd : A × B → B)))
-      (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Relation.Comp (Core.Rel.graph Prod.snd) S)) =
-      Relation.Comp S (flip (Core.Rel.graph (Prod.snd : A × D → D))) := by
-  funext b q; apply propext; simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, flip]; constructor <;> aesop
-
--- the reassociated forms: `comp_assoc` leaves the pair under a further `≫ T` in a chain
-@[rel_hom] theorem fst_recip_prod_comp {A B C E : Type} (R : _root_.Rel A C) (T : _root_.Rel (C × B) E) :
-    Relation.Comp (flip (Core.Rel.graph (Prod.fst : A × B → A)))
-      (Relation.Comp (Core.Rel.rpair (Relation.Comp (Core.Rel.graph Prod.fst) R) (Core.Rel.graph Prod.snd)) T) =
-      Relation.Comp R (Relation.Comp (flip (Core.Rel.graph (Prod.fst : C × B → C))) T) := by
-  rw [← Relation.comp_assoc, fst_recip_prod, Relation.comp_assoc]
-
-@[rel_hom] theorem snd_recip_prod_comp {A B D E : Type} (S : _root_.Rel B D) (T : _root_.Rel (A × D) E) :
-    Relation.Comp (flip (Core.Rel.graph (Prod.snd : A × B → B)))
-      (Relation.Comp (Core.Rel.rpair (Core.Rel.graph Prod.fst) (Relation.Comp (Core.Rel.graph Prod.snd) S)) T) =
-      Relation.Comp S (Relation.Comp (flip (Core.Rel.graph (Prod.snd : A × D → D))) T) := by
-  rw [← Relation.comp_assoc, snd_recip_prod, Relation.comp_assoc]
-
 end Rel.Lang

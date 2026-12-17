@@ -772,13 +772,27 @@ theorem mergeRow (Q : A ⟶ A) : (merge Q : A.L × A.L ⟶ A.L) = Row.merge (cor
         exact ⟨acc, a, Or.inl ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, h, rfl⟩, rfl⟩
   · simp [Row.merge, Core.Rel.graph, cor, rel_den, rel_hom]
 
-/-- **merge-le-spec** (companion (8.10), B&dM p.91): the prelude `merge Q` refines `Sorting.spec.merge Q` (a
-    permutation of the two arrays, ordered when they are) for a transitive connected `Q`, so (8.10) holds of it; the
-    program is `List.merge` by `Q` (`mergeRow`). -/
-theorem mergeSpec {Q : A ⟶ A} (hQ : Q ≫ Q ≤ Q) (hc : ⊤ ≤ Q ⊔ Q°) :
-    (merge Q : A.L × A.L ⟶ A.L) ≤ Core.Sorting.spec.merge Q := by
+/-- `List.merge` reads its comparison only at an element of each list. -/
+theorem mergeCongr {α : Type} {le le' : α → α → Bool} : ∀ (x y : List α), (∀ a ∈ x, ∀ b ∈ y, le a b = le' a b) →
+    x.merge y le = x.merge y le'
+  | [], y, _ => by simp
+  | a :: x, [], _ => by simp
+  | a :: x, b :: y, h => by
+    rw [List.cons_merge_cons, List.cons_merge_cons, h a (List.mem_cons_self ..) b (List.mem_cons_self ..)]
+    cases le' a b
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [mergeCongr (a :: x) y fun c hc d hd => h c hc d (List.mem_cons_of_mem _ hd)]
+    · simp only [↓reduceIte]
+      rw [mergeCongr x (b :: y) fun c hc d hd => h c (List.mem_cons_of_mem _ hc) d hd]
+
+/-- **merge-le-spec** on the arrays whose elements meet `P` (companion (8.10), B&dM p.91): where `Q` is `Q'` on
+    `P`-elements, the prelude `merge Q` refines `Sorting.spec.merge Q'` for a transitive connected `Q'`; the program is
+    `List.merge` by `Q` (`mergeRow`), which reads `Q` only at elements of the two arrays (`mergeCongr`). -/
+theorem mergeSpecOn {Q Q' : A ⟶ A} (P : A.El → Prop) (hQ : Q' ≫ Q' ≤ Q') (hc : ⊤ ≤ Q' ⊔ Q'°)
+    (hPQ : ∀ a b, P a → P b → (Q a b ↔ Q' a b)) (x y : A.L.El) (m : A.L.El) (hx : ∀ a ∈ x, P a) (hy : ∀ a ∈ y, P a)
+    (h : (merge Q : A.L × A.L ⟶ A.L) (x, y) m) : Core.Sorting.spec.merge Q' (x, y) m := by
   classical
-  rw [mergeRow]
+  rw [mergeRow] at h
   have hq : ∀ a b, cor Q (a, b) (a, b) ↔ Q a b := fun a b => by
     simp only [cor, rel_den, rel_hom, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, flip]
     constructor
@@ -786,18 +800,31 @@ theorem mergeSpec {Q : A ⟶ A} (hQ : Q ≫ Q ≤ Q) (hc : ⊤ ≤ Q ⊔ Q°) :
       exact h
     · intro h
       exact ⟨trivial, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩
-  rintro ⟨x, y⟩ m rfl
+  obtain rfl := h
+  dsimp only
+  rw [mergeCongr (le' := fun a b => decide (Q' a b)) x y fun a ha b hb =>
+    decide_eq_decide.2 ((hq a b).trans (hPQ a b (hx a ha) (hy b hb)))]
   refine And.intro (List.merge_perm_append _) fun h1 h2 => ?_
-  have hs := List.pairwise_merge (le := fun a b => decide (cor Q (a, b) (a, b)))
-    (fun a b c hab hbc => by simp only [decide_eq_true_eq, hq] at hab hbc ⊢; exact hQ _ _ ⟨b, hab, hbc⟩)
-    (fun a b => by simpa [hq] using hc a b trivial) x y
-    (h1.imp fun h => by simpa [hq] using h) (h2.imp fun h => by simpa [hq] using h)
-  exact hs.imp fun h => by simpa [hq] using h
+  have hs := List.pairwise_merge (le := fun a b => decide (Q' a b))
+    (fun a b c hab hbc => by simp only [decide_eq_true_eq] at hab hbc ⊢; exact hQ _ _ ⟨b, hab, hbc⟩)
+    (fun a b => by simpa using hc a b trivial) x y
+    (h1.imp fun h => by simpa using h) (h2.imp fun h => by simpa using h)
+  exact hs.imp fun h => by simpa using h
 
-/-- **thinL-le-spec** (companion (8.6), B&dM p.91): the prelude `thinL Q` refines `Sorting.spec.thinL Q` (a sublist
-    covering every element) for a preorder `Q`, so (8.6) holds of it; the spec is a prefixed point of the right fold's
-    step: `x Q b` puts `x` for the head `b` (what `b` covered `x` covers, `Q` transitive), `b Q x` drops `x`. -/
-theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL Q : A.L ⟶ A.L) ≤ Core.Sorting.spec.thinL Q := by
+/-- **merge-le-spec** (companion (8.10), B&dM p.91): the prelude `merge Q` refines `Sorting.spec.merge Q` (a
+    permutation of the two arrays, ordered when they are) for a transitive connected `Q`, so (8.10) holds of it:
+    `mergeSpecOn` at every element. -/
+theorem mergeSpec {Q : A ⟶ A} (hQ : Q ≫ Q ≤ Q) (hc : ⊤ ≤ Q ⊔ Q°) :
+    (merge Q : A.L × A.L ⟶ A.L) ≤ Core.Sorting.spec.merge Q := fun p m h =>
+  mergeSpecOn (fun _ => True) hQ hc (fun _ _ _ _ => Iff.rfl) p.1 p.2 m (fun _ _ => trivial) (fun _ _ => trivial) h
+
+/-- **thinL-le-spec** on the arrays whose elements meet `P` (companion (8.6), B&dM p.91): where `Q` implies `Q'` on
+    `P`-elements, the prelude `thinL Q` refines `Sorting.spec.thinL Q'` (a sublist covering every element) for a
+    preorder `Q'`; the spec is a prefixed point of the right fold's step: `x Q b` puts `x` for the head `b` (what `b`
+    covered `x` covers, `Q'` transitive), `b Q x` drops `x`. -/
+theorem thinLSpecOn {Q Q' : A ⟶ A} (P : A.El → Prop) (hQ1 : 𝟙 ≤ Q') (hQ : Q' ≫ Q' ≤ Q')
+    (hPQ : ∀ a b, P a → P b → Q a b → Q' a b) :
+    (thinL Q : A.L ⟶ A.L) ≤ fun l m => (∀ a ∈ l, P a) → Core.Sorting.spec.thinL Q' l m := by
   have hd : ∀ (xs : A.L.El) b, («at» 0 : A.L ⟶ A) xs b ↔ xs.head? = some b := fun xs b => by
     cases xs <;> simp [rel_den, rel_hom]
   unfold thinL nil
@@ -806,13 +833,16 @@ theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL
   show Lang.foldrDen _ _ ≤ _
   refine Core.Rel.mu_le ?_
   rintro l m (⟨_, ⟨rfl, hl⟩, h⟩ | ⟨⟨x, xs⟩, hp, ⟨x', ys⟩, ⟨rfl, hX⟩, hS⟩)
-  · simp [Relation.Comp, Core.Rel.graph, flip] at h
+  · intro _
+    simp [Relation.Comp, Core.Rel.graph, flip] at h
     obtain rfl : [] = l := hl
     subst h
     exact ⟨List.Sublist.slnil, by simp⟩
-  · obtain rfl : l = x :: xs := hp
-    have hX : ys.Sublist xs ∧ ∀ z ∈ xs, ∃ y ∈ ys, Q y z := hX
-    have hx : Q x x := hQ1 x x rfl
+  · intro hP
+    obtain rfl : l = x :: xs := hp
+    have hX : ys.Sublist xs ∧ ∀ z ∈ xs, ∃ y ∈ ys, Q' y z := hX fun c hc => hP c (List.mem_cons_of_mem x hc)
+    have hx : Q' x x := hQ1 x x rfl
+    have hPb : ∀ {b}, b ∈ ys → P b := fun hb => hP _ (List.mem_cons_of_mem x (hX.1.subset hb))
     rcases ys with _ | ⟨b, bs⟩
     · simp [Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.diff_apply, hd, flip] at hS
       subst hS
@@ -822,23 +852,30 @@ theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL
       · obtain ⟨y, hy, -⟩ := hX.2 z hz
         exact absurd hy List.not_mem_nil
     · simp [Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.diff_apply, hd, flip] at hS
+      have hPx := hP x (List.mem_cons_self ..)
+      have hPb' := hPb (List.mem_cons_self ..)
       rcases hS with (⟨hxb, rfl⟩ | ⟨rfl, hbx, -⟩) | ⟨-, rfl⟩
       · refine ⟨(List.sublist_of_cons_sublist hX.1).cons_cons x, fun z hz => ?_⟩
         rcases List.mem_cons.1 hz with rfl | hz
         · exact ⟨z, List.mem_cons_self .., hx⟩
         · obtain ⟨y, hy, hyz⟩ := hX.2 z hz
           rcases List.mem_cons.1 hy with rfl | hy
-          · exact ⟨x, List.mem_cons_self .., hQ _ _ ⟨y, hxb, hyz⟩⟩
+          · exact ⟨x, List.mem_cons_self .., hQ _ _ ⟨y, hPQ _ _ hPx hPb' hxb, hyz⟩⟩
           · exact ⟨y, List.mem_cons_of_mem x hy, hyz⟩
       · refine ⟨hX.1.cons x, fun z hz => ?_⟩
         rcases List.mem_cons.1 hz with rfl | hz
-        · exact ⟨b, List.mem_cons_self .., hbx⟩
+        · exact ⟨b, List.mem_cons_self .., hPQ _ _ hPb' hPx hbx⟩
         · exact hX.2 z hz
       · refine ⟨hX.1.cons_cons x, fun z hz => ?_⟩
         rcases List.mem_cons.1 hz with rfl | hz
         · exact ⟨z, List.mem_cons_self .., hx⟩
         · obtain ⟨y, hy, hyz⟩ := hX.2 z hz
           exact ⟨y, List.mem_cons_of_mem x hy, hyz⟩
+
+/-- **thinL-le-spec** (companion (8.6), B&dM p.91): the prelude `thinL Q` refines `Sorting.spec.thinL Q` for a preorder
+    `Q`, so (8.6) holds of it: `thinLSpecOn` at every element. -/
+theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL Q : A.L ⟶ A.L) ≤ Core.Sorting.spec.thinL Q :=
+  fun l m h => thinLSpecOn (fun _ => True) hQ1 hQ (fun _ _ _ _ h => h) l m h fun _ _ => trivial
 
 end Loop
 

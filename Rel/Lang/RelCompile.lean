@@ -697,85 +697,104 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
     -- the Rel definitions `c` reaches, proved ones entered too: the reader inlines a call with a relation argument, so
     -- its body, not a `Tm.den` of the call, is what the run term's side holds; only these, so an unrelated `c'.den`
     -- (a literal's) never folds a subterm of `t` into `c'`
-    let mut reach := [c]
-    let mut i := 0
-    while h : i < reach.length do
-      let k := reach[i]
-      i := i + 1
-      for u in ((← getConstInfo k).value?.map (·.getUsedConstants.toList)).getD [] do
-        if isRel env u && !reach.contains u && (env.find? u matches some (.defnInfo _)) then reach := reach ++ [u]
-    -- each `c.den` has the heartbeats a declaration of its own has, not a share of one budget for the whole program
-    let r : Except String (Lean.Expr × Lean.Expr) ← withCurrHeartbeats <| forallTelescope ci.type fun xs b => do
-      let some ρ := xs.back? | return .error s!"{ci.name} binds no valuation"
-      let some (_, lhs, rhs) := b.eq? | return .error s!"{ci.name} states no equation"
-      -- `c` at the run term's objects, its parameters the slots `ρ k A B` `n.c.rel` is applied to, in order
-      let reads := rhs.getAppArgs.filter (·.getAppFn == ρ)
-      let (ms, bis, _) ← forallMetaTelescope (← inferType (mkConst c))
-      let up ← uniPos c
-      let os ← ms.filterM fun m => return (← inferType m).isConstOf ``Rel.Obj
-      let ps := (ms.toList.zipIdx.filter fun (m, j) => !os.contains m && !up.contains j && !(bis[j]?.any (·.isInstImplicit))).map (·.1) |>.toArray
-      -- a slot below the object variables' count is a universe (`ObjInfo.uniVar`, arch 268): the call gives it `𝟙`
-      -- at a theorem's whole object, so `d.den` holds under `ρ k X X = ⟦.id⟧`, one premise per universe read
-      let nObj := os.size
-      let idDen (X : Lean.Expr) : MetaM Lean.Expr := do
-        return (← Meta.unfold (← mkAppM ``Tm.den #[ρ, ← mkAppOptM ``Tm.id #[X]]) ``Tm.den).expr
-      let isUni (s : Lean.Expr) := (s.getAppArgs[0]?.bind (·.nat?)).any (· < nObj)
-      let slots := reads.filter (!isUni ·)
-      let unis := (reads.filter isUni).toList.eraseDups
-      unless ps.size == slots.size do
-        return .error s!"its run term reads {slots.size} parameter slots of ρ {← slots.mapM (ppExpr ·)}, where it takes {ps.size} parameters"
-      for (p, s) in ps.zip slots do
-        unless ← isDefEq p s do return .error s!"its parameter {← ppExpr (← inferType p)} is no reading of {← ppExpr s}"
-      let d := mkAppN (mkConst c) ms
-      unless ← isDefEq (← inferType lhs) (← inferType d) do return .error s!"its type is not the run term's"
-      -- a universe parameter is the universe slot of its object the run term reads, else `⟦.id⟧` (a number object)
-      for (m, j) in ms.toList.zipIdx do
-        unless up.contains j do continue
-        let (``Rel.Prog.Hom, #[a, _]) := (← instantiateMVars (← inferType m)).consumeMData.getAppFnArgs
-          | return .error s!"its universe parameter {← ppExpr (← inferType m)} is no relation `A ⟶ A`"
-        let v ← match ← unis.findM? fun s => isDefEq (s.getAppArgs[1]?.getD s) a with
-          | some s => pure s
-          | none => idDen a
-        unless ← isDefEq m v do return .error s!"its universe parameter {← ppExpr (← inferType m)} is no {← ppExpr v}"
-      -- an instance (`[OfNat B.El 0]`) is the one its object, now fixed, has
-      for (m, bi) in ms.zip bis do
-        if bi.isInstImplicit then unless ← isDefEq m (← synthInstance (← instantiateMVars (← inferType m))) do
-          return .error s!"its instance {← ppExpr (← inferType m)} is not the one synthesized"
-      let d ← instantiateMVars d
-      if d.hasExprMVar then return .error s!"the run term fixes no object of {← ppExpr d}"
-      let mut th : SimpTheorems := {}
-      for u in [``Tm.den, ``Tm.argDen, ``Val.args, ``Val.empty] ++ reach do
-        th ← th.addDeclToUnfold u
-      for e in reach do if done.contains e then th ← th.addConst (e ++ `den) (post := false)
-      -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes; `Val.bind_of_ne`'s `j ≠ k` on numerals
-      for e in [``eq_self, ``iff_self, ``ne_eq, ``not_false_eq_true] do th ← th.addConst e
-      let goal ← mkEq lhs d
-      let hyps ← unis.mapM fun (s : Lean.Expr) => do
-        let X := s.getAppArgs[1]?.getD s
-        mkEq s (← idDen X)
-      withLocalDeclsDND (hyps.toArray.map (`h, ·)) fun hs => do
-      let mut th := th
-      for h in hs do th ← th.add (.fvar h.fvarId!) #[] h
-      let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
-        (congrTheorems := ← getSimpCongrTheorems)
-      let res ← tryCatchRuntimeEx (Except.ok <$> Meta.simp goal ctx (simprocs := procs))
-        fun ex => return .error s!"simp: {(← ex.toMessageData.toString).take 300}"
-      match res with
-      | .error e => return .error e
-      | .ok (s, _) =>
-        -- name what the run term's side keeps that the definition's does not, not the whole residue, which is long
-        let pf ← s.getProof
-        unless s.expr.isTrue do
-          let some (_, l, r) := s.expr.eq? | return .error s!"simp leaves {← ppExpr s.expr}"
-          -- `simp only [eq_self]` leaves `x = x` for `x : P ⟶ T` (`T := schema% …`) typed at the run term's objects;
-          -- the kernel checks the `rfl`
-          if l == r then
-            return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkEqMPR pf (← mkEqRefl l)))
-          let extra := l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList
-          if extra.isEmpty then
-            return .error s!"simp leaves both sides with the same constants, arranged differently"
-          return .error s!"simp leaves the run term's side with {extra}"
-        return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkOfEqTrue pf))
+    -- a callee the run term keeps as a call (`Tm.call`, read by `callDen`) is cited by its `den`; one the reader inlines
+    -- (a literal, a call with a relation argument: `flat`'s `cor π₁`) leaves its body on the run term's side, so it is
+    -- unfolded on both sides
+    let calls ← IO.mkRef (#[] : Array Name)
+    ci.type.forEach fun s => do
+      if s.isAppOfArity `Rel.Lang.Tm.call 7 then if let some k := (s.getArg! 3).name? then calls.modify (·.push k)
+    let mut cite := done.filter ((← calls.get).contains <| Parse.constOf n <| short ·)
+    -- a citation that does not fire (a generic callee's `den` at objects simp cannot match) leaves the callee folded on
+    -- the definition's side only: such a callee is unfolded and the proof tried again
+    let missR ← IO.mkRef ([] : List Name)
+    let mut r : Except String (Lean.Expr × Lean.Expr) := .error "not tried"
+    repeat
+      let mut reach := [c]
+      let mut i := 0
+      while h : i < reach.length do
+        let k := reach[i]
+        i := i + 1
+        -- a callee with its `den` is cited, not unfolded: its body is not read, so the proof reads `c`'s body only
+        if cite.contains k then continue
+        for u in ((← getConstInfo k).value?.map (·.getUsedConstants.toList)).getD [] do
+          if isRel env u && !reach.contains u && (env.find? u matches some (.defnInfo _)) then reach := reach ++ [u]
+      -- each `c.den` has the heartbeats a declaration of its own has, not a share of one budget for the whole program
+      r ← withCurrHeartbeats <| forallTelescope ci.type fun xs b => do
+        let some ρ := xs.back? | return .error s!"{ci.name} binds no valuation"
+        let some (_, lhs, rhs) := b.eq? | return .error s!"{ci.name} states no equation"
+        -- `c` at the run term's objects, its parameters the slots `ρ k A B` `n.c.rel` is applied to, in order
+        let reads := rhs.getAppArgs.filter (·.getAppFn == ρ)
+        let (ms, bis, _) ← forallMetaTelescope (← inferType (mkConst c))
+        let up ← uniPos c
+        let os ← ms.filterM fun m => return (← inferType m).isConstOf ``Rel.Obj
+        let ps := (ms.toList.zipIdx.filter fun (m, j) => !os.contains m && !up.contains j && !(bis[j]?.any (·.isInstImplicit))).map (·.1) |>.toArray
+        -- a slot below the object variables' count is a universe (`ObjInfo.uniVar`, arch 268): the call gives it `𝟙`
+        -- at a theorem's whole object, so `d.den` holds under `ρ k X X = ⟦.id⟧`, one premise per universe read
+        let nObj := os.size
+        let idDen (X : Lean.Expr) : MetaM Lean.Expr := do
+          return (← Meta.unfold (← mkAppM ``Tm.den #[ρ, ← mkAppOptM ``Tm.id #[X]]) ``Tm.den).expr
+        let isUni (s : Lean.Expr) := (s.getAppArgs[0]?.bind (·.nat?)).any (· < nObj)
+        let slots := reads.filter (!isUni ·)
+        let unis := (reads.filter isUni).toList.eraseDups
+        unless ps.size == slots.size do
+          return .error s!"its run term reads {slots.size} parameter slots of ρ {← slots.mapM (ppExpr ·)}, where it takes {ps.size} parameters"
+        for (p, s) in ps.zip slots do
+          unless ← isDefEq p s do return .error s!"its parameter {← ppExpr (← inferType p)} is no reading of {← ppExpr s}"
+        let d := mkAppN (mkConst c) ms
+        unless ← isDefEq (← inferType lhs) (← inferType d) do return .error s!"its type is not the run term's"
+        -- a universe parameter is the universe slot of its object the run term reads, else `⟦.id⟧` (a number object)
+        for (m, j) in ms.toList.zipIdx do
+          unless up.contains j do continue
+          let (``Rel.Prog.Hom, #[a, _]) := (← instantiateMVars (← inferType m)).consumeMData.getAppFnArgs
+            | return .error s!"its universe parameter {← ppExpr (← inferType m)} is no relation `A ⟶ A`"
+          let v ← match ← unis.findM? fun s => isDefEq (s.getAppArgs[1]?.getD s) a with
+            | some s => pure s
+            | none => idDen a
+          unless ← isDefEq m v do return .error s!"its universe parameter {← ppExpr (← inferType m)} is no {← ppExpr v}"
+        -- an instance (`[OfNat B.El 0]`) is the one its object, now fixed, has
+        for (m, bi) in ms.zip bis do
+          if bi.isInstImplicit then unless ← isDefEq m (← synthInstance (← instantiateMVars (← inferType m))) do
+            return .error s!"its instance {← ppExpr (← inferType m)} is not the one synthesized"
+        let d ← instantiateMVars d
+        if d.hasExprMVar then return .error s!"the run term fixes no object of {← ppExpr d}"
+        let mut th : SimpTheorems := {}
+        for u in [``Tm.den, ``Tm.argDen, ``Val.args, ``Val.empty] ++ reach.filter (!cite.contains ·) do
+          th ← th.addDeclToUnfold u
+        for e in reach do if done.contains e then th ← th.addConst (e ++ `den) (post := false)
+        -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes; `Val.bind_of_ne`'s `j ≠ k` on numerals
+        for e in [``eq_self, ``iff_self, ``ne_eq, ``not_false_eq_true] do th ← th.addConst e
+        let goal ← mkEq lhs d
+        let hyps ← unis.mapM fun (s : Lean.Expr) => do
+          let X := s.getAppArgs[1]?.getD s
+          mkEq s (← idDen X)
+        withLocalDeclsDND (hyps.toArray.map (`h, ·)) fun hs => do
+        let mut th := th
+        for h in hs do th ← th.add (.fvar h.fvarId!) #[] h
+        let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
+          (congrTheorems := ← getSimpCongrTheorems)
+        let res ← tryCatchRuntimeEx (Except.ok <$> Meta.simp goal ctx (simprocs := procs))
+          fun ex => return .error s!"simp: {(← ex.toMessageData.toString).take 300}"
+        match res with
+        | .error e => return .error e
+        | .ok (s, _) =>
+          -- name what the run term's side keeps that the definition's does not, not the whole residue, which is long
+          let pf ← s.getProof
+          unless s.expr.isTrue do
+            let some (_, l, r) := s.expr.eq? | return .error s!"simp leaves {← ppExpr s.expr}"
+            -- `simp only [eq_self]` leaves `x = x` for `x : P ⟶ T` (`T := schema% …`) typed at the run term's objects;
+            -- the kernel checks the `rfl`
+            if l == r then
+              return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkEqMPR pf (← mkEqRefl l)))
+            let extra := l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList
+            missR.set (cite.filter fun k => r.getUsedConstants.contains k && !l.getUsedConstants.contains k).toList
+            if extra.isEmpty then
+              return .error s!"simp leaves both sides with the same constants, arranged differently"
+            return .error s!"simp leaves the run term's side with {extra}"
+          return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkOfEqTrue pf))
+      let miss ← missR.get
+      if r matches .error _ && !miss.isEmpty then
+        cite := cite.filter (!miss.contains ·); missR.set []; continue
+      break
     match r with
     | .error why => gaps := fail why
     | .ok (ty, v) =>
@@ -807,7 +826,22 @@ syntax (name := relCompile) "#rel_compile " ident : command
     let fm ← getFileMap
     return Syntax.ofRange ⟨fm.ofPosition r.selectionRange.pos, fm.ofPosition r.selectionRange.endPos⟩
   -- a declaration the pipeline cannot run is left out with an error naming it and why, and so is each one naming it:
-  -- the rest is the program, so `#guard_msgs` pins the list of what is left out, which may only shrink
+  -- the rest is the program, so `#guard_msgs` pins the list of what is left out, which may only shrink.
+  -- The whole program is compiled once first; the per-declaration trials run only when that compile fails, to name
+  -- the declarations it fails on: each trial compiles all its declaration reaches (RCSPEED-1: 827 compiles for 53)
+  let compile (keep : List Name) : CommandElabM Bool := do
+    let n := (← get).messages.toList.length
+    let prog ← liftTermElabM (program keep known)
+    Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
+    unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
+    for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
+      unless (gapsWarned.getState (← getEnv)).contains c do
+        logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
+        modifyEnv (gapsWarned.addEntry · c)
+    return true
+  let s ← get
+  if ← try compile own catch _ => pure false then return
+  set s
   let mut keep : List Name := []
   let mut defs : List (String × List String) := []
   for c in own do
@@ -830,11 +864,6 @@ syntax (name := relCompile) "#rel_compile " ident : command
     set s
     if errs.isEmpty then keep := keep ++ [c]; defs := defs ++ [(n, ns)]
     else logErrorAt (← declRef c) m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
-  let prog ← liftTermElabM (program keep known)
-  Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
-  for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
-    unless (gapsWarned.getState (← getEnv)).contains c do
-      logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
-      modifyEnv (gapsWarned.addEntry · c)
+  discard <| compile keep
 
 end Rel.Lang.Compile

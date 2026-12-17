@@ -1,6 +1,5 @@
 import Rel.Programs.Prelude
 import Rel.Lang.PreludeStar
-import Rel.Programs.Prelude.SourceLean
 import Rel.Lang.Laws.Prog
 
 /-! # Closure rows of freyd §6.7 (`AOP/A6_7.lean`) on plain relations: `θ` and `Λ(R∗)`
@@ -30,7 +29,7 @@ theorem prelude_cup_eq {B : Obj} :
     `lam_kstar` on finite sets. `Λ` is partial (a set must be a finite sorted list), so the sets of `R R∗` are assumed to
     exist, as freyd's power allegory has `Λ` total. -/
 theorem lam_star {A : Obj} (R : _root_.Rel A.El A.El)
-    (h : preludeLean.dom (lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ elemsDen°) = 𝟙 A.El) :
+    (h : Rel.Prog.dom (lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ elemsDen°) = 𝟙 A.El) :
     lamDen (prelude.star.rel (𝟙 A.El) R) ≫ elemsDen° =
       Core.Rel.rpair (lamDen (𝟙 A.El) ≫ elemsDen°)
         (lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ elemsDen°) ≫ prelude.cup.rel (X0 := A) :=
@@ -42,7 +41,7 @@ theorem lam_star {A : Obj} (R : _root_.Rel A.El A.El)
     _ = Core.Rel.rpair (lamDen (𝟙 A.El) ≫ elemsDen°) (lamDen (R ≫ R∗) ≫ elemsDen°) ≫
           graph (fun p : (Obj.set A).El × (Obj.set A).El => ((p.1 : Finset A.El) ∪ p.2 : Finset A.El)) :=
         lamSet_sup _ _ (Tm.setLam_den (fun _ _ _ => ⊥) (Tm.id (A := A)) ▸ Tm.entire_of_dom (Tm.dom_lam_id_den _))
-          (prelude_star_eq R ▸ entire_of_dom_eq ((preludeLean.domDef' _).symm.trans h))
+          (prelude_star_eq R ▸ entire_of_dom_eq h)
     _ = Core.Rel.rpair (lamDen (𝟙 A.El) ≫ elemsDen°)
           (lamDen (R ≫ prelude.star.rel (𝟙 A.El) R) ≫ elemsDen°) ≫ prelude.cup.rel (X0 := A) := by
         rw [prelude_star_eq, prelude_cup_eq]
