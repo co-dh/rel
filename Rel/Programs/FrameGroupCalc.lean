@@ -26,13 +26,17 @@ def firstOcc (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ Obj
 def groupOn (p : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ Obj.long := p ≫ c ≫ c°
 def group (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ Obj.long := groupOn (firstOcc U c) c
 def distinct (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B := firstOcc U x ≫ x
+/-- q's `group c`: each group's key beside its positions ascending, a cell `aggregateCol`'s `f` reads as it is (the
+    row `groups`, so the groups are never expanded to rows). -/
+def groups (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) : Obj.long ⟶ C × Obj.long.L :=
+  pair (distinct U c) (agg (distinct U c ≫ c°) 𝟙)
 
 /-- The key column and its first occurrences are arguments, so each is computed once (a table) and read by both the
     keys and the groups. -/
 def aggregateOn (p : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) (f : Obj.long.L ⟶ D) : Obj.long ⟶ C × D :=
   pair (p ≫ c) (agg (groupOn p c) f)
 def aggregateCol (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) (f : Obj.long.L ⟶ D) : Obj.long ⟶ C × D :=
-  aggregateOn (firstOcc U c) c f
+  groups U c ≫ pair π₁ (π₂ ≫ f)
 def aggregate (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (f : Obj.long.L ⟶ D) (x : Obj.long ⟶ B) : Obj.long ⟶ C × D :=
   aggregateCol U (x ≫ a) f
 def collect (U : Obj.long ⟶ Obj.long) (a : B ⟶ C) (c : B ⟶ D) (x : Obj.long ⟶ B) : Obj.long ⟶ C × D.L :=

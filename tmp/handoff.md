@@ -1,17 +1,11 @@
-# TAKE5-GROUP handoff (checkpoint at call 40)
+# TAKE5-GROUP handoff
 
 ## Done
-- q reference: /data/tmp/set-unsorted/take5-q.txt (take5 30.8 ms, rtake5 28.8 ms, 1 thread hot).
-- Tm dump: /data/tmp/set-unsorted/take5g/*.txt. dist elaborates to `Tm.prim distinct`: the frameGroup port resolves
-  to a row before forms exist, so a row with prelude `Rel.Programs.frameGroup.aggregateCol` is reached the same way.
+- Row `groups(c) : N -> C x [N]` (q's `group c`), den `byDen T Eq`; `Tab.groups` (runs: cells over `Arr.pos`),
+  `groups_holds`, rowOK_groups; aggregateCol = `groups(c) <pi1, pi2 f>`.
+- take5 690 -> 245 ms, rtake5 690 -> 246 ms (1e7, 1 thread, hot, vs master 359af25); 8 other queries equal; out/ diff
+  empty; gates axioms pointfree listban noreduce and crate syms exit 0.
 
-## Plan (left)
-- New row `aggregate`-on-runs: den `Lang.byDen T F`, prelude frameGroup.aggregateCol; runs path = runsBy (k,f,e),
-  cells [f, e+1) over `Arr.pos n`, F run on the K cells (take = splitAt O(K)); else byText fallback.
-- Touch points: Syntax row + kernRows (GenK), Den RowCode/rowDens/Prim.den_*, Hom Row.*, GenSound rowOK_*,
-  RepDistinct (byRuns_iff, byText_holds), Run/Distinct.
-- Then A/B vs master, 8 tick queries + take5/rtake5, diff -r out/, gates.
-
-## Anchors
-- Rel/RepDistinct.lean byRuns_iff 521-624, byText_holds 710-761, sumByRuns_holds 1115-1246.
-- Rel/Lang/GenSound.lean rowOK_sumBy 1060-1089; Rel/Run/Lang/Syntax.lean sumByRow ~438.
+## Left
+- take(5) on the cells still concatenates every cell (catCells, 1e7 positions) before join1/seen: the take on a
+  pos-cell column as a metadata op (hi := min(lo + n, hi)) is the next step to the ~2 ms floor.
