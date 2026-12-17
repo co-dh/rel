@@ -28,7 +28,7 @@ theorem codeThinStep2 (V : A ⟶ B) (W : B ⟶ C) (U : D ⟶ G) :
     ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × U)) ≫ (𝟙 ⊕ (W × 𝟙)) = (𝟙 ⊕ ((V ≫ W) × U)) :=
   calc ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × U)) ≫ (𝟙 ⊕ (W × 𝟙)) = ((𝟙 ≫ 𝟙) ⊕ ((V × U) ≫ (W × 𝟙))) := by
         rel_step [] (sumRelator.map_comp (α := Obj.one) (β := Obj.one) (γ := Obj.one) 𝟙 𝟙 (V × U) (W × 𝟙))
-    _ = (𝟙 ⊕ ((V ≫ W) × U)) := by rel_step [prod] (Core.BiRelator.prod.map_comp V W U 𝟙)
+    _ = (𝟙 ⊕ ((V ≫ W) × U)) := by rel_step [] (Core.BiRelator.prod.map_comp V W U 𝟙)
 
 /-- companion (9.4.1a) `code-thin` (p.134), Freyd.Alg.RelSet.Code.code_thin_step4: the fourth step's reason "`F`
     preserves composition", `F(V) F(U,W) = F(U,VW)`, one step per relator, `+` then `×`. -/
@@ -36,6 +36,6 @@ theorem codeThinStep4 (V : A ⟶ B) (W : B ⟶ C) (U : D ⟶ G) :
     ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × 𝟙)) ≫ (𝟙 ⊕ (W × U)) = (𝟙 ⊕ ((V ≫ W) × U)) :=
   calc ((𝟙 : Obj.one ⟶ Obj.one) ⊕ (V × 𝟙)) ≫ (𝟙 ⊕ (W × U)) = ((𝟙 ≫ 𝟙) ⊕ ((V × 𝟙) ≫ (W × U))) := by
         rel_step [] (sumRelator.map_comp (α := Obj.one) (β := Obj.one) (γ := Obj.one) 𝟙 𝟙 (V × 𝟙) (W × U))
-    _ = (𝟙 ⊕ ((V ≫ W) × U)) := by rel_step [prod] (Core.BiRelator.prod.map_comp V W 𝟙 U)
+    _ = (𝟙 ⊕ ((V ≫ W) × U)) := by rel_step [] (Core.BiRelator.prod.map_comp V W 𝟙 U)
 
 end Rel.Programs.Aop

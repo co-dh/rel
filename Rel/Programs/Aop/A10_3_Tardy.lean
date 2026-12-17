@@ -105,7 +105,7 @@ theorem costAlgK (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × 
     _ = [zero, ⟨π₁ ≫ cost, penalty⟩ ≫ bmax] := by rel_step [] hsnoc
     _ = [zero, ⟨π₁ ≫ cost, (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ penalty⟩ ≫ bmax] := by rel_step [] hpen.symm
     _ = [zero, ⟨π₁ ≫ cost, bagify × 𝟙⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax] := by
-        rel_step [] (pairProd (π₁ ≫ cost) (prod bagify 𝟙) 𝟙 ((bagify° × 𝟙) ≫ penalty))
+        rel_step [] (Core.Rel.rpair_rprodMap (π₁ ≫ cost) (prod bagify 𝟙) 𝟙 ((bagify° × 𝟙) ≫ penalty))
     _ = [zero, (⟨cost, bagify⟩ × 𝟙) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax] := by
         rel_step [] (pairProdAssocr (P := A) cost bagify)
     _ = [inl, (⟨cost, bagify⟩ × 𝟙) ≫ inr] ≫ kStep zero penalty bmax := by
@@ -150,7 +150,7 @@ theorem costAlgBmax (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N 
     _ = [zero, Row.snoc ≫ cost] := by rel_step [] hnil
     _ = [zero, ⟨π₁ ≫ cost, penalty⟩ ≫ bmax] := by rel_step [] hsnoc
     _ = [zero, ⟨π₁ ≫ cost, penalty⟩ ≫ ⟨π₂, π₁⟩ ≫ bmax] := by rel_step [] hcomm
-    _ = [zero, ⟨penalty, π₁ ≫ cost⟩ ≫ bmax] := by rel_step [] (pairSwap (π₁ ≫ cost) penalty)
+    _ = [zero, ⟨penalty, π₁ ≫ cost⟩ ≫ bmax] := by rel_step [] (Core.Rel.rpair_swap (π₁ ≫ cost) penalty)
     _ = [⟨zero, zero⟩ ≫ bmax, ⟨penalty, π₁ ≫ cost⟩ ≫ bmax] := by rel_step [] hz
     _ = ([⟨zero, zero⟩, ⟨penalty, π₁ ≫ cost⟩] : Obj.one + (A.L × A) ⟶ N × N) ≫ bmax := by
         rel_step [] (Core.Rel.junc_comp (pair zero zero) (pair penalty (π₁ ≫ cost)) bmax)
@@ -208,7 +208,7 @@ theorem tardyTail (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N ×
     _ ≤ ⟨g zero penalty ≫ ge°, m zero cost ≫ ge°⟩ ≫ bmax ≫ cost° := by
         rel_step [] (Core.Rel.rpair_simple hg hc)
     _ = ⟨g zero penalty, m zero cost⟩ ≫ (ge° × ge°) ≫ bmax ≫ cost° := by
-        rel_step [] (pairProd (g zero penalty) (m zero cost) ge° ge°)
+        rel_step [] (Core.Rel.rpair_rprodMap (g zero penalty) (m zero cost) ge° ge°)
     _ ≤ ⟨g zero penalty, m zero cost⟩ ≫ bmax ≫ ge° ≫ cost° := by rel_step [] hb
     _ = ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost ≫ ge° ≫ cost° := by
         rel_step [] (costAlgBmax zero penalty bmax cost hnil hsnoc hcomm hz)
@@ -225,18 +225,20 @@ theorem bagifyRecipAlg :
         ≫ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A)) ≫ [nil, Row.snoc]
       = (([inl, (bagify × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.Bag × A))
           ≫ ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag))° ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) :=
-        by rel_step [junc, inl, inr, prod] (Core.Relator.map_recip (snocBase A.El) (bagify (A := A)))
+        by rel_step [] (Core.Relator.map_recip (snocBase A.El) (bagify (A := A)))
   _ = ([nil ≫ bagify, (bagify × 𝟙) ≫ snag] : Obj.one + (A.L × A) ⟶ A.Bag)°
         ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) :=
-        by rel_step [junc, inl, inr, prod]
+        by rel_step []
           (Core.Rel.sumMap_junc 𝟙 ((bagify (A := A)) × 𝟙) (nil (A := Obj.one) ≫ bagify) snag)
   _ = ([nil ≫ bagify, (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ Row.snoc ≫ bagify] : Obj.one + (A.L × A) ⟶ A.Bag)°
         ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) := by rel_step [snag, snoc, cat] (snocRow (A := A))
   _ = ([nil ≫ bagify, Row.snoc ≫ bagify] : Obj.one + (A.L × A) ⟶ A.Bag)°
         ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) := by rel_step [] (snocBagify (A := A))
   _ = (([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ bagify)° ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) :=
-        by rel_step [junc] (Core.Rel.junc_comp (nil (A := Obj.one)) Row.snoc (bagify (A := A)))
-  _ ≤ (bagify : A.L ⟶ A.Bag)° := by rel_step [nil] (nilSnocSimple (A := A))
+        by rel_step [] (Core.Rel.junc_comp (nil (A := Obj.one)) Row.snoc (bagify (A := A)))
+  _ = (Core.Rel.graph (Rel.Lang.listSnoc A).alpha ≫ bagify)° ≫ Core.Rel.graph (Rel.Lang.listSnoc A).alpha := by
+        rel_step [nil] (juncNilSnoc (A := A))
+  _ ≤ (bagify : A.L ⟶ A.Bag)° := by rel_step [] (Core.Rel.graph_simple (Rel.Lang.listSnoc A).alpha)
 
 /-- B&dM p.257, the modular law twice (freyd `tardy_modular`, AOP/A10_3_Tardy.lean:828):
     `(Q F(bagify°) α) ∩ (F(bagify°) M) ⊑ F(bagify°) ((F(bagify) Q F(bagify°)) ∩ (M α°)) α` — the two schedules share
@@ -263,7 +265,7 @@ theorem tardyModular (Q : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.Bag × A)) (M 
   _ = ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A))
         ≫ (M ⊓ (([inl, (bagify × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.Bag × A))
           ≫ Q ≫ [inl, (bagify° × 𝟙) ≫ inr] ≫ [nil, Row.snoc])) :=
-        by rel_step [junc, inl, inr, prod] (Core.Relator.map_recip (snocBase A.El) (bagify (A := A)))
+        by rel_step [] (Core.Relator.map_recip (snocBase A.El) (bagify (A := A)))
   _ = ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A))
         ≫ ((([inl, (bagify × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.Bag × A))
           ≫ Q ≫ [inl, (bagify° × 𝟙) ≫ inr] ≫ [nil, Row.snoc]) ⊓ M) :=
@@ -290,7 +292,7 @@ theorem qChoice (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (ge : N ⟶ N)
         ≫ [inl, (bagify° × 𝟙) ≫ inr]
       = g zero penalty ≫ ge° ≫ f° ≫ [inl, (bagify° × 𝟙) ≫ inr] := by rel_step [] hf
   _ = g zero penalty ≫ ge° ≫ f° ≫ ([inl, (bagify × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.Bag × A))° :=
-        by rel_step [junc, inl, inr, prod] (Core.Relator.map_recip (snocBase A.El) (bagify (A := A)))
+        by rel_step [] (Core.Relator.map_recip (snocBase A.El) (bagify (A := A)))
   _ = g zero penalty ≫ ge° ≫ (g zero penalty)° := by rel_step [] hf
 
 /-- companion (10.3d) tardy-greedy (PDF p.148), B&dM (10.3) p.257 (freyd `tardy_greedy`, AOP/A10_3_Tardy.lean:902):
@@ -318,7 +320,7 @@ theorem tardyGreedy (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N 
       ≤ (f ≫ ge° ≫ f° ≫ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A)) ≫ [nil, Row.snoc])
         ⊓ (([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag) ≫ [nil ≫ bagify, snag]° ≫ [inl, (bagify° × 𝟙) ≫ inr]
           ≫ [nil, Row.snoc]) :=
-        by rel_step [] (Core.Allegory.inf_comp_le (C := Core.RelObj) (f ≫ ge° ≫ f°)
+        by rel_step [] (Core.Allegory.inf_comp_le (C := Core.RelObj.{0}) (f ≫ ge° ≫ f°)
           ([nil (A := Obj.one) ≫ bagify (A := A), snag] ≫ [nil (A := Obj.one) ≫ bagify (A := A), snag]°)
           ([inl, ((bagify (A := A))° × 𝟙) ≫ inr] ≫ [nil (A := Obj.one), Row.snoc (A := A)]))
   _ ≤ (f ≫ ge° ≫ f° ≫ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A)) ≫ [nil, Row.snoc])

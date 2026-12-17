@@ -38,6 +38,6 @@ theorem sortRec (e : Obj.one ⟶ A.L) (S : A.L ⟶ A.L × A) :
   calc (⦇e, S°⦈ : A.L ⟶ A.L)° = (nil° ≫ e ⊔ Row.snoc° ≫ (⦇e, S°⦈ × 𝟙) ≫ S°)° := by rel_step [nil] (foldLCancel e S°)
     _ = (nil° ≫ e)° ⊔ (Row.snoc° ≫ (⦇e, S°⦈ × 𝟙) ≫ S°)° := by rel_step [] rfl
     _ = e° ≫ nil ⊔ S ≫ (⦇e, S°⦈ × 𝟙)° ≫ Row.snoc := by rel_step [] rfl
-    _ = e° ≫ nil ⊔ S ≫ (⦇e, S°⦈° × 𝟙) ≫ Row.snoc := by rel_step [prod] (Core.BiRelator.map_recip Core.BiRelator.prod ⦇e, S°⦈ 𝟙)
+    _ = e° ≫ nil ⊔ S ≫ (⦇e, S°⦈° × 𝟙) ≫ Row.snoc := by rel_step [] (Core.BiRelator.map_recip Core.BiRelator.prod ⦇e, S°⦈ 𝟙)
 
 end Rel.Programs.Aop

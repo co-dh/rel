@@ -52,10 +52,11 @@ def isRel (env : Environment) (n : Name) : Bool :=
   (relKind? env n).isSome || (relModExt.getState env).contains (modOf env n)
 
 /-- A Core class-level constant: `n` or its namespace is a structure declared under `Rel.Core` (`DivisionAllegory.thin`,
-    `RelObj.of`); read from the declarations, so a new Core structure is vocabulary with no list to extend. -/
+    `RelObj.of`), or `n` names an instance of one (`Lang.listSnoc : Core.InitialAlgebra …`, whose `alpha` is the snoc
+    algebra; decision E); read from the declarations, so a new Core structure is vocabulary with no list to extend. -/
 def isCore (env : Environment) (n : Name) : Bool :=
-  [n, n.getPrefix].any fun s => isStructure env s &&
-    (`Rel.Core).isPrefixOf (modOf env s)
+  let core := fun s => isStructure env s && (`Rel.Core).isPrefixOf (modOf env s)
+  [n, n.getPrefix].any core || ((env.find? n).bind (·.type.getForallBody.getAppFn.constName?)).any core
 
 /-- The declarations of the current module a source range holds, in source order, auxiliary ones left out: internal
     names (matchers, `_proof`), constructors and recursors, and what has no source range (equation lemmas). -/
@@ -92,6 +93,10 @@ syntax (name := relModule) "rel_module" : command
 def coreVocab : List Name :=
   [``Relation.Comp, ``flip, ``Eq, ``LE.le, ``Min.min, ``Max.max, ``Bot.bot, ``Top.top, ``SDiff.sdiff, ``Compl.compl,
    ``HAdd.hAdd, ``And, ``Or, ``Not, ``Iff, ``_root_.Rel,
+   -- the sum relator's map as Mathlib names it, the `rel_norm` form of `[R inl, S inr]` (decision E)
+   ``Sum.LiftRel,
+   -- a function as its relation: `graph I.alpha` is the algebra `α` of a Core `InitialAlgebra` (decision E)
+   ``Rel.Core.Rel.graph,
    -- the adjunction of two orders, as Mathlib names it (owner F, 2026-12-16)
    ``GaloisConnection,
    -- the class-level spelling of a hom, `≫` and `𝟙` (a law over `[Allegory C]`), as `Relation.Comp`/`Eq` are the root's
@@ -114,7 +119,9 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
     for a in args do
       -- an instance reached as an explicit argument (`Lattice.toSemilatticeInf` handed to a parent projection) is
       -- chosen by its type as well
-      unless (info.paramInfo[i]?.map fun p => p.isInstImplicit || p.isProp).getD false ||
+      -- an implicit argument (`Relation.Comp`'s carrier, the relator of `(listSnoc A).alpha`) is inferred from the
+      -- explicit ones, which are read: it is no term the program writes
+      unless (info.paramInfo[i]?.map fun p => !p.isExplicit || p.isProp).getD false ||
           (← isClass? (← inferType a)).isSome do offVocab ok a
       i := i + 1
   | .lam .. => lambdaTelescope e fun xs b => do
@@ -242,11 +249,15 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
       for a in t[1].getArgs do
         checkStep fail rel thm locals (if a.isOfKind ``Parser.Term.namedArgument then a[3] else a)
     else if t.isOfKind ``Parser.Term.paren then checkStep fail rel thm locals t[1]
+    -- `Core.RelObj.{0}`: the constant at a universe the normal form no longer pins
+    else if t.isOfKind ``Parser.Term.explicitUniv then checkStep fail rel thm locals t[0]
     -- `(h).1`, `(h).mpr`, `(h).le_u`: one direction of the cited `h`, read off what the projection elaborated to
-    -- (`Iff.mp`, never `And.left`): the field name alone does not say whether `h` is an `↔`
+    -- (`Iff.mp`, never `And.left`): the field name alone does not say whether `h` is an `↔`; or a field of a Core
+    -- structure (`(listSnoc A).alpha`), Core vocabulary as its name is
     else if t.isOfKind ``Parser.Term.proj then
       let hs ← elabHeads t
-      unless hs.any directions.contains do
+      let env ← getEnv
+      unless hs.any fun h => directions.contains h || isCore env h do
         fail t s!"projects to {hs.toList.eraseDups}, which is no direction of an ↔ or a Galois connection"
           m!"`{thm}`, calc step at {← line t}: `{t}` elaborates to {toString hs.toList.eraseDups}, no direction of an `↔` or a \
             Galois connection ({toString directions})"
@@ -310,7 +321,8 @@ def progLinter : Linter where
     -- a Core class-level definition (`dom`, `est`) is Rel as in the vocabulary (owner D, 2026-12-15); a Core law is
     -- cited once marked `@[rel law]` (doc :202). Under `rel.coreCheck` every Rel.Core declaration is Rel, as a
     -- rel_module's are, and the package's `@[rel law]` names, which the Core module cannot import, are `coreLaws`.
-    let rel := fun n => isRel env n || (isCore env n && !(env.find? n matches some (.thmInfo _))) ||
+    -- a term argument of a citation may use the vocabulary a statement does (`Sum.LiftRel`, `graph`)
+    let rel := fun n => isRel env n || (isCore env n && !(env.find? n matches some (.thmInfo _))) || coreVocab.contains n ||
       core && (laws.contains n || (`Rel.Core).isPrefixOf (modOf env n))
     -- under `rel.coreCheck` a failure is recorded for the gate, with a rule text free of line numbers
     let fail (thm : Name) (s : Syntax) (rule : String) (m : MessageData) : CommandElabM Unit :=

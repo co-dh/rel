@@ -49,7 +49,7 @@ scoped notation "⦇" h "⦈" => foldTip h
     -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `F(X) = 𝟙 + (X × X)`
     _ = inl ≫ Sum.LiftRel 𝟙 (⦇h⦈ × ⦇h⦈) ≫ h := by rel_step [tip, foldTip] ((PF.initial (tipF A)).fold_cancel h)
     -- `inl (R + S) = R inl`
-    _ = inl ≫ h := by rel_step [inl] (Core.Rel.inl_liftRel (𝟙 : A ⟶ A) (⦇h⦈ × ⦇h⦈))
+    _ = inl ≫ h := by rel_step [] (Core.Rel.inl_liftRel (𝟙 : A ⟶ A) (⦇h⦈ × ⦇h⦈))
 
 /-- At a bin the fold folds both subtrees and takes the right summand (cancellation, B&dM 6.1):
     `bin ⦇h⦈ = (⦇h⦈ × ⦇h⦈) inr h`. -/
@@ -58,7 +58,7 @@ scoped notation "⦇" h "⦈" => foldTip h
     -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `F(X) = 𝟙 + (X × X)`
     _ = inr ≫ Sum.LiftRel 𝟙 (⦇h⦈ × ⦇h⦈) ≫ h := by rel_step [bin, foldTip] ((PF.initial (tipF A)).fold_cancel h)
     -- `inr (R + S) = S inr`
-    _ = (⦇h⦈ × ⦇h⦈) ≫ inr ≫ h := by rel_step [inr] (Core.Rel.inr_liftRel (𝟙 : A ⟶ A) (⦇h⦈ × ⦇h⦈))
+    _ = (⦇h⦈ × ⦇h⦈) ≫ inr ≫ h := by rel_step [] (Core.Rel.inr_liftRel (𝟙 : A ⟶ A) (⦇h⦈ × ⦇h⦈))
 
 end Prog
 end Rel

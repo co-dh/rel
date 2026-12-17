@@ -44,10 +44,10 @@ theorem checkPerm {A : Obj} (R : A ⟶ A) : check' R ≫ ((perm × 𝟙) × perm
     one-element array `Λ 𝟙 elems`; `nil` is the unit of `cat` on both sides. -/
 theorem baseJoin {A : Obj} : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join = Λ 𝟙 ≫ elems :=
   calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join = ⟨(⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ snoc, nil ≫ 𝟙⟩ ≫ cat := by
-        rel_step [join, pair, prod] (Core.Rel.rpair_rprodMap (pair (nil (A := A) (B := A)) 𝟙) (nil (A := A) (B := A)) snoc 𝟙)
+        rel_step [join] (Core.Rel.rpair_rprodMap (pair (nil (A := A) (B := A)) 𝟙) (nil (A := A) (B := A)) snoc 𝟙)
     _ = (⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ snoc := by rel_step [] (catNilR (pair (nil (A := A) (B := A)) 𝟙 ≫ snoc))
     _ = ⟨nil ≫ 𝟙, 𝟙 ≫ Λ 𝟙 ≫ elems⟩ ≫ cat := by
-        rel_step [snoc, pair, prod] (Core.Rel.rpair_rprodMap (nil (A := A) (B := A)) 𝟙 𝟙 (Λ 𝟙 ≫ elems))
+        rel_step [snoc] (Core.Rel.rpair_rprodMap (nil (A := A) (B := A)) 𝟙 𝟙 (Λ 𝟙 ≫ elems))
     _ = Λ 𝟙 ≫ elems := by rel_step [] (catNilL (X := A) (Λ 𝟙 ≫ elems))
 
 /-- `base` lies in the domain of `join`: `[] ⧺ [a] ⧺ []` is defined. -/
@@ -81,7 +81,7 @@ theorem splitFold {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st :
     _ = [bs, ((𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.inl_junc bs st)
     _ = [bs, (𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ st] := by rel_step [] (Core.Rel.inr_junc bs st)
     _ = [bs, (𝟙 × toList) ≫ (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st] := by
-        rel_step [prod] (prodComp (A := A) (B := A) (C := A) (E := A.L⁺) (P := A.L) 𝟙 𝟙 toList (perm ≫ join° ≫ check' R))
+        rel_step [] (prodComp (A := A) (B := A) (C := A) (E := A.L⁺) (P := A.L) 𝟙 𝟙 toList (perm ≫ join° ≫ check' R))
     _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (𝟙 × toList) ≫ (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st] := by rel_step [] hb
     _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (𝟙 × toList) ≫ cons ≫ perm ≫ join° ≫ check' R] := by rel_step [] hs
     _ = [Λ 𝟙 ≫ elems, (𝟙 × toList) ≫ cons] ≫ perm ≫ join° ≫ check' R := by rel_step [] (Core.Rel.junc_comp (Λ 𝟙 ≫ elems) ((𝟙 × toList) ≫ cons) (perm ≫ join° ≫ check' R))

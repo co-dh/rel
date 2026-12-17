@@ -81,7 +81,7 @@ theorem natFoldSpec {A : Obj} (h : Obj.nat ⟶ A) (c : Obj.one ⟶ A) (f : A ⟶
     ([zer, suc] ≫ h = [inl, h ≫ inr] ≫ [c, f]) ↔ (zer ≫ h = c ∧ suc ≫ h = h ≫ f) := calc
   ([zer, suc] ≫ h = [inl, h ≫ inr] ≫ [c, f]) ↔ ([zer, suc] ≫ h = [c, h ≫ f]) := by
     rel_step [] (Core.Rel.sumMap_junc 𝟙 h c f)
-  _ ↔ ([zer ≫ h, suc ≫ h] = [c, h ≫ f]) := by rel_step [junc] (Core.Rel.junc_comp zer suc h)
+  _ ↔ ([zer ≫ h, suc ≫ h] = [c, h ≫ f]) := by rel_step [] (Core.Rel.junc_comp zer suc h)
   _ ↔ (zer ≫ h = c ∧ suc ≫ h = h ≫ f) := by rel_step [] (juncEq (zer ≫ h) c (suc ≫ h) (h ≫ f))
 
 end Rel.Programs.Aop

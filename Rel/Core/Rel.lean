@@ -110,7 +110,7 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel �
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ T ≤ (R ⊓ (T ≫ S°)) ≫ S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
 
-/-! ### Monotonicity: `gcongr`'s rules for `;`, `⟨R,S⟩` and `°`, which Mathlib states only for `SetRel` -/
+/-! ### Monotonicity: `gcongr`'s rules for `;`, `⟨R,S⟩`, `R × S` and `°`, which Mathlib states only for `SetRel` -/
 
 @[gcongr] theorem comp_mono {R R' : Rel α β} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : R ≫ S ≤ R' ≫ S' :=
   fun _ _ ⟨b, h, h'⟩ => ⟨b, hR _ _ h, hS _ _ h'⟩
@@ -122,6 +122,9 @@ theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ 
     _ ≤ R' ≫ (graph Prod.fst : Rel (α × β) α)° ⊓ S' ≫ (graph Prod.snd : Rel (α × β) β)° :=
         inf_le_inf (comp_mono hR le_rfl) (comp_mono hS le_rfl)
     _ = rpair R' S' := rpair_eq_meet_proj R' S'
+
+@[gcongr] theorem rprodMap_mono {R R' : Rel α γ} {S S' : Rel β δ} (hR : R ≤ R') (hS : S ≤ S') :
+    rprodMap R S ≤ rprodMap R' S' := fun _ _ ⟨h, h'⟩ => ⟨hR _ _ h, hS _ _ h'⟩
 
 @[gcongr] theorem recip_mono {R R' : Rel α β} (h : R ≤ R') : R° ≤ R'° := fun b a => h a b
 

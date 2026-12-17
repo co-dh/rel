@@ -42,7 +42,7 @@ theorem takewhileMonoCons (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ 
     rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (pair π₁ (π₂ ≫ Q)) (pair (π₁ ≫ p) π₂ ≫ cons) discNil)
   -- relator: (𝟙 × Q)(p × 𝟙) = p × Q
   _ = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
-    rel_step [pair, π₁, π₂, prod] (Core.Rel.rpair_rprodMap π₁ (π₂ ≫ Q) p 𝟙)
+    rel_step [] (Core.Rel.rpair_rprodMap π₁ (π₂ ≫ Q) p 𝟙)
   -- ⊸ nil is greatest
   _ ≤ ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ discNil := by rel_step [] (takewhileMonoDisc Q)
   -- cons keeps the length: (p × Q)cons ⊑ (p × 𝟙)cons Q

@@ -69,6 +69,9 @@ variable {A B C D : Obj}
 attribute [rel_hom] Core.Rel.π₁ Core.Rel.π₂
 @[rel law] def inl : A ⟶ A + B := Core.Rel.inl
 @[rel law] def inr : B ⟶ A + B := Core.Rel.inr
+-- the shells unfold in `rel_step`'s normal form: its `rw` keys on head symbols, so a Core law (`rpair_swap`) then
+-- closes on a program's `⟨R,S⟩ ⟨π₂,π₁⟩` inside any context, with no unfold list at the use
+attribute [rel_norm] L pair junc prod π₁ π₂ inl inr
 -- `gcongr` lemmas, so that `rel_step`'s `grw` applies an inclusion inside a junction, a pair or a product
 @[gcongr] theorem junc_mono {R R' : A ⟶ C} {S S' : B ⟶ C} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
   Core.Rel.junc_mono hR hS
