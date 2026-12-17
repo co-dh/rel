@@ -297,12 +297,18 @@ inductive Expr
       nested pairs left to right. `V` may be an object variable: the elements are read at each use, where the call
       has solved it (`Elab.elabE`; F1). -/
   | each (p : Pos) (v : String) (o : OExp) (body : Expr)
+  /-- `f⟪F₁, …⟫`, read by `#rel_compile` off `fam fun i => body` (`famTest` for a `test`): `body` at the key `i` of
+      a family, `fibre F` in it the fibre of `F` at `i`. The mark says "family" where the old front end guessed it
+      from the types (§e); the text front end writes none. -/
+  | lift (p : Pos) (test : Bool) (body : Expr)
+  /-- `fib F i` in a `lift` body: the family `F : I ⟶ A×B` read as its fibre `A ⟶ B` at the key. -/
+  | fibre (p : Pos) (F : Expr)
   deriving Repr, Inhabited
 
 /-- The position a term starts at. -/
 def Expr.pos : Expr → Pos
   | .name p _ | .op p .. | .app p .. | .bin p .. | .inf p .. | .conv p _ | .compl p _ | .pair p .. | .junc p .. | .fold p ..
-  | .lit p .. | .fix p .. | .col p .. | .each p .. => p
+  | .lit p .. | .fix p .. | .col p .. | .each p .. | .lift p .. | .fibre p _ => p
   | .comp a _ | .whr _ _ _ a => a.pos
 
 open Lean Elab Term in
@@ -663,6 +669,8 @@ partial def Expr.subst (σ : List (String × Expr)) : Expr → Expr
   | .fix p l x b => .fix p l x (b.subst (σ.filter (·.1 != x)))
   | .whr p x e b => .whr p x (e.subst σ) (b.subst (σ.filter (·.1 != x)))
   | .each p v o b => .each p v o (b.subst (σ.filter (·.1 != v)))
+  | .lift p t b => .lift p t (b.subst σ)
+  | .fibre p F => .fibre p (F.subst σ)
 
 /-- Every name `e` mentions, bound or free, operators applied included: a variable not among them captures nothing
     in `e`. -/
@@ -678,6 +686,7 @@ partial def Expr.names : Expr → List String
   | .fix _ _ x b => x :: b.names
   | .whr _ x e b => x :: (e.names ++ b.names)
   | .each _ v _ b => v :: b.names
+  | .lift _ _ b | .fibre _ b => b.names
 
 /-- The factors of a composition, in order: composition is associative, so its grouping says nothing. -/
 def Expr.factors : Expr → List Expr
@@ -716,7 +725,7 @@ partial def Expr.ordered : Expr → Bool
   | .fold _ _ r => r.ordered
   | .conv _ a | .compl _ a => a.ordered
   | .lit .. | .col .. => false
-  | .fix _ _ _ b => b.ordered
+  | .fix _ _ _ b | .lift _ _ b | .fibre _ b => b.ordered
   | .whr _ _ e b => e.ordered || b.ordered
   | .each _ _ _ b => b.ordered
 
@@ -867,7 +876,7 @@ partial def Expr.eachVars : Expr → List String
   | .op _ _ os as => os.flatMap OExp.eachVars ++ as.flatMap (·.eachVars)
   | .app _ _ as => as.flatMap (·.eachVars)
   | .comp a b | .bin _ _ a b | .pair _ a b | .junc _ a b | .inf _ _ a b | .whr _ _ a b => a.eachVars ++ b.eachVars
-  | .fold _ _ r | .conv _ r | .compl _ r | .fix _ _ _ r => r.eachVars
+  | .fold _ _ r | .conv _ r | .compl _ r | .fix _ _ _ r | .lift _ _ r | .fibre _ r => r.eachVars
   | .lit _ _ ty => (ty.map fun (a, b) => a.eachVars ++ b.eachVars).getD []
   | .col _ s _ => s.eachVars
   | .each _ _ o b => o.vars ++ o.eachVars ++ b.eachVars
@@ -904,6 +913,8 @@ partial def Expr.render (l : Nat) (full : Bool := false) : Expr → String
     let as := if args.isEmpty then "" else "(" ++ ", ".intercalate (args.map (Expr.render 0 full)) ++ ")"
     o.sym ++ os ++ as
   | .app _ n args => n ++ "(" ++ ", ".intercalate (args.map (Expr.render 0 full)) ++ ")"
+  | .lift _ t b => s!"{if t then "famTest" else "fam"}({b.render 0 full})"
+  | .fibre _ F => s!"fib({F.render 0 full})"
   | .comp (.bin _ .symDiv (.op _ .id [] []) (.op _ .mem [] [])) (.op _ .E [] [a]) =>
     let s := if full then s!"(𝟙 ÷ ∋) E({a.render 0 full})" else s!"(𝟙÷∋)E({a.render 0 full})"
     if full || l ≥ 1 then s!"({s})" else s
