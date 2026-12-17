@@ -120,10 +120,6 @@ theorem inU_ne_nul (hnn : ∀ i, 0 ≤ (U.row i).toInt) {x : Int64} (h : InU U x
   rintro rfl; have := inU_nonneg U hnn h; have : Alg.nul.toInt = -2 ^ 63 := by decide
   omega
 
-theorem intStep_greater (a b : Int64) :
-    Rel.Kernel.Ew.intStep Rel.Kernel.Ew.greater Alg.nul a b = if b < a then a else b := by
-  unfold Rel.Kernel.Ew.intStep; rfl
-
 /-- `F(U) sum U`, the sum cut to `U`, as the elaborator writes it; a `def`, so `simp` reads it by `Tm.sumU_den`. -/
 def Tm.sumU : Tm (.arr .long) .long :=
   Tm.comp (Tm.comp (Tm.fmapT (Tm.uni U)) (Tm.prim sumRow)) (Tm.uni U)

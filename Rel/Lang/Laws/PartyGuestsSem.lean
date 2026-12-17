@@ -176,13 +176,6 @@ def GQ (B : _root_.Rel Int64 Int64) (r : _root_.Rel (Obj.El .long) (Obj.El .long
     ∃ w, Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) (ST r uN)) e w ∧ CostI r uN g.1 w.1.toInt ∧
       CostI r uN g.2 w.2.toInt
 
-theorem mapDen_imp {A B : Obj} {T T' : _root_.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
-    (∀ x ∈ xs, ∀ y, T x y → T' x y) → mapDen T' xs ys
-  | [], ys, h, _ => by rw [(mapDen_nil_iff _ _).1 h]; exact mapDen_nil_nil _
-  | x :: xs, _, h, hT => by
-    obtain ⟨y, ys, rfl, h0, h⟩ := (mapDen_cons_iff _ _ _ _).1 h
-    exact (mapDen_cons_iff _ _ _ _).2 ⟨y, ys, rfl, hT x (by simp) y h0, mapDen_imp h fun z hz => hT z (by simp [hz])⟩
-
 variable (hr : ∀ e y y', r e y → r e y' → y = y')
 
 include hr in

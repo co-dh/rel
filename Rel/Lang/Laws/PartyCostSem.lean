@@ -154,6 +154,28 @@ theorem mapDen_corefl (P : Int64 → Prop) : ∀ (xs ys : List Int64),
     · rintro ⟨y, ys, rfl, ⟨rfl, hp⟩, h⟩; obtain ⟨rfl, h⟩ := (mapDen_corefl P xs ys).1 h; exact ⟨rfl, hp, h⟩
     · rintro ⟨rfl, hp, h⟩; exact ⟨x, xs, rfl, ⟨rfl, hp⟩, (mapDen_corefl P xs xs).2 ⟨rfl, h⟩⟩
 
+theorem mapDen_imp {A B : Obj} {T T' : _root_.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
+    (∀ x ∈ xs, ∀ y, T x y → T' x y) → mapDen T' xs ys
+  | [], ys, h, _ => by rw [(mapDen_nil_iff _ _).1 h]; exact mapDen_nil_nil _
+  | x :: xs, _, h, hT => by
+    obtain ⟨y, ys, rfl, h0, h⟩ := (mapDen_cons_iff _ _ _ _).1 h
+    exact (mapDen_cons_iff _ _ _ _).2 ⟨y, ys, rfl, hT x (by simp) y h0, mapDen_imp h fun z hz => hT z (by simp [hz])⟩
+
+theorem intStep_greater (a b : Int64) :
+    Rel.Kernel.Ew.intStep Rel.Kernel.Ew.greater Alg.nul a b = if b < a then a else b := by
+  unfold Rel.Kernel.Ew.intStep; rfl
+
+/-- Where `K` sends a node of `U` to nodes of `U` only, the fold cut to `U` at each node agrees with the uncut one at
+    the nodes of `U`: a derivation from a node of `U` never leaves `U`. -/
+theorem forest_cut_iff {A V : Obj} {K : _root_.Rel A.El (Obj.El (.arr A))} {S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El}
+    {U : A.El → Prop} (hKU : ∀ e ks, U e → K e ks → ∀ k ∈ ks, U k) {e : A.El} (he : U e) (v : V.El) :
+    mu (forestStep (corefl U ≫ K) S) e v ↔ mu (forestStep K S) e v := by
+  refine ⟨forest_cut_le K S U e v, fun h => ?_⟩
+  refine forest_ind K S (fun e v => U e → mu (forestStep (corefl U ≫ K) S) e v)
+    (fun e ks vs v hk hm hs he => ?_) e v h he
+  exact (forest_unfold _ S e v).2
+    ⟨ks, vs, ⟨e, ⟨rfl, he⟩, hk⟩, mapDen_imp hm fun k hk' _ h => h.2 (hKU e ks he hk k hk'), hs⟩
+
 /-! ### The party semantics: costs, the fold `⟨include, exclude⟩` and the pair of best costs `tally` -/
 
 section Party

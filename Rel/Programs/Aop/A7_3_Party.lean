@@ -94,5 +94,22 @@ theorem partySet (B : E ⟶ E) (hs : B° ≫ B ≤ 𝟙) (hd : E.U ≤ dom (part
   calc E.U ≫ party B ≫ setify = E.U ≫ uncutParty B ≫ setify := by rel_step [] (partyCut B hd)
     _ = E.U ≫ Λ (under B) ≫ elems ≫ subseq ≫ (𝟙 - dom (∋ ⊓ ∋ ≫ B)) ≫ setify := by rel_step [] (partySetForest B hs hd)
 
+open Rel.Programs.companyParty in
+/-- **cMax** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.178, companion 07-optimisation.typ "Planning a
+    company party"): the larger of the best include/exclude costs `c(B, r)` is the cost of a best party. The premises
+    are PartyCalc's tests `ratingSimple` (`r°r ⊑ 𝟙`), `bossIn` (`B ⊑ E.U B`, the recursion stays in `E.U`), `partyLam`
+    (each employee's parties form a list) and `partyCost` (every party costs a word of `N`). On `E.U` `c` is the uncut
+    fold of `tally` read as `Lang.ST` (`cCut`), `max` is `Lang.MX`, and `uncutMax` (from `Lang.cMax_sem`) gives a best
+    party's cost; `lamEst` and `costEq` read `best` and `cost` back. -/
+theorem cMax (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B) (hl : E.U ≤ dom (Λ (party B)))
+    (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ c B r ≫ (N.U × N.U) ≫ Row.max ≫ N.U = E.U ≫ best B r ≫ cost r :=
+  calc E.U ≫ c B r ≫ (N.U × N.U) ≫ Row.max ≫ N.U = E.U ≫ uncutC B r ≫ (N.U × N.U) ≫ Row.max ≫ N.U := by
+        rel_step [] (cCut B r hb)
+    _ = E.U ≫ uncutC B r ≫ Lang.MX inN := by rel_step [] maxEq
+    _ = E.U ≫ Lang.lamDen (party B) ≫ Lang.estR r inN ≫ Lang.Cost r inN := by rel_step [] (uncutMax B r hr hb hl hc)
+    _ = E.U ≫ best B r ≫ Lang.Cost r inN := by rel_step [best] (lamEst (party B) r)
+    _ = E.U ≫ best B r ≫ cost r := by rel_step [] (costEq r)
+
 end Rel.Programs.Aop
 

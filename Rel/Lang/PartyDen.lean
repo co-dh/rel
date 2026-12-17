@@ -61,10 +61,13 @@ theorem S_eq : (S : E × (E.L × E.L).L ⟶ E.L × E.L) = SF := by
   · intro h; aesop
   · rintro ⟨h1, qs, hq, h2⟩; aesop
 
-/-- `fold(B)` is the forest fold of `Lang.SF` whose children are cut to `E.U`. -/
-theorem foldEq (B : E ⟶ E) : fold B = Core.Rel.mu (forestStep (Core.Rel.corefl inE ≫ lamDen B°) SF) := by
+/-- The program's forest hylo at any step `T`: unfold by `⟨𝟙, kids(B)⟩` cut to `E.U`, fold by `T`, is the forest fold of
+    `T` whose children are cut to `E.U`. `fold`, `gfold` and `c` are its instances. -/
+theorem hyloEq {V : Obj} (B : E ⟶ E) (T : E × V.L ⟶ V) :
+    Core.Rel.mu (fun X : E ⟶ V => E.U ≫ pair 𝟙 (kids B) ≫ prod 𝟙 (L X) ≫ T) =
+      Core.Rel.mu (forestStep (Core.Rel.corefl inE ≫ lamDen B°) T) := by
   have hk : kids B = lamDen B° := Λ_elems _
-  unfold fold; congr 1; funext X; rw [S_eq, hk]
+  congr 1; funext X; rw [hk]
   refine Core.Rel.ext fun e w => ?_
   rw [Lang.forestStep_iff]
   simp only [EU_eq, pair, prod, Relation.Comp, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.corefl,
@@ -74,6 +77,10 @@ theorem foldEq (B : E ⟶ E) : fold B = Core.Rel.mu (forestStep (Core.Rel.corefl
     exact ⟨ks, vs, ⟨e, ⟨rfl, he⟩, hk⟩, hm, hs⟩
   · rintro ⟨ks, vs, ⟨_, ⟨rfl, he⟩, hk⟩, hm, hs⟩
     exact ⟨e, ⟨rfl, he⟩, e, ks, ⟨rfl, hk⟩, e, vs, ⟨rfl, hm⟩, hs⟩
+
+/-- `fold(B)` is the forest fold of `Lang.SF` whose children are cut to `E.U`. -/
+theorem foldEq (B : E ⟶ E) : fold B = Core.Rel.mu (forestStep (Core.Rel.corefl inE ≫ lamDen B°) SF) := by
+  rw [← S_eq]; exact hyloEq B S
 
 /-- `kids(B)` is simple: one ascending list of children per employee. -/
 theorem kidsSimple (B : E ⟶ E) : ∀ e ks ks', lamDen B° e ks → lamDen B° e ks' → ks = ks' :=
@@ -133,5 +140,200 @@ theorem setifyIff {B : Obj} (p : B.L.El) (s : B.P.El) : (setify : B.L ⟶ B.P) p
     obtain ⟨p, ⟨w, hw, hp⟩, hy'⟩ :=
       (Lang.partySet_sem hS a hF (Obj.elems s)).2 ⟨L, hL, c, (subseqIff (B := E) L c).1 hc, hi, (setifyIff (B := E) c s).1 hy⟩
     exact ⟨a, And.intro rfl he, p, ⟨w, hw, hp⟩, (setifyIff (B := E) p s).2 hy'⟩
+
+/-! ### The costs at `N`: `cost`, `tally`, `max`, `est(R(r)°)` read as `Lang.Cost`, `Lang.ST`, `Lang.MX`, `Lang.estR` -/
+
+/-- The ratings `0…40`: `N.U` is their coreflexive. -/
+def inN (n : Int64) : Prop := 0 ≤ n.toInt ∧ n.toInt ≤ 40
+
+theorem NU_eq : N.U = Core.Rel.corefl inN := rfl
+
+theorem inN_ne_nul {n : Int64} (h : inN n) : n ≠ Alg.nul := by
+  rintro rfl; have := h.1; have : Alg.nul.toInt = -2 ^ 63 := by decide
+  omega
+
+theorem leqIff (a b : Int64) : (leq N.U : N ⟶ N) a b ↔ inN a ∧ inN b ∧ a ≤ b := by
+  unfold leq N.U
+  simp only [rel_den, rel_hom, Lang.ordRelDen, Bool.false_eq_true, ↓reduceIte]
+  rw [Lang.leqDen_iff]
+  simp [Core.Rel.corefl, Lang.leAt, inN]
+
+/-- `F(N) sum N`: words of `N` whose integer sum is a word of `N`. -/
+theorem sumIff (ys : List Int64) (s : Int64) :
+    (L N.U ≫ sum ≫ N.U : N.L ⟶ N) ys s ↔ (∀ y ∈ ys, inN y) ∧ inN s ∧ s.toInt = Lang.ysum ys := by
+  have hs : ∀ zs t, (sum : N.L ⟶ N) zs t ↔ Lang.sumDen .i64 zs t := fun zs t => by rw [← sumAt_long]; exact Iff.rfl
+  constructor
+  · rintro ⟨zs, hz, t, ht, rfl, hn⟩
+    obtain ⟨rfl, hall⟩ := (Lang.mapDen_corefl inN _ _).1 ((LIff _ _ _).1 hz)
+    exact ⟨hall, hn, ((Lang.sumDen_nn (fun y hy => (hall y hy).1) _).1 ((hs _ _).1 ht)).2⟩
+  · rintro ⟨hall, hn, he⟩
+    have := hn.2
+    exact ⟨ys, (LIff _ _ _).2 ((Lang.mapDen_corefl inN _ _).2 ⟨rfl, hall⟩), s,
+      (hs _ _).2 ((Lang.sumDen_nn (fun y hy => (hall y hy).1) s).2 ⟨by omega, he⟩), rfl, hn⟩
+
+/-- `cost(r)` is `Lang.Cost`: the ratings, each in `N`, sum to a word of `N`. -/
+@[rel law] theorem costEq (r : E ⟶ N) : cost r = Lang.Cost r inN := by
+  refine Core.Rel.ext fun p n => ?_
+  show (∃ ys, L r p ys ∧ (L N.U ≫ sum ≫ N.U : N.L ⟶ N) ys n) ↔ _
+  constructor
+  · rintro ⟨ys, hm, hs⟩
+    obtain ⟨hall, hn, he⟩ := (sumIff ys n).1 hs
+    exact ⟨hn, ys, (LIff _ _ _).1 hm, hall, he.symm⟩
+  · rintro ⟨hn, ys, hm, hall, he⟩; exact ⟨ys, (LIff _ _ _).2 hm, (sumIff ys n).2 ⟨hall, hn, he.symm⟩⟩
+
+theorem plusIff (a b w : Int64) :
+    ((N.U × N.U) ≫ plus ≫ N.U : N × N ⟶ N) (a, b) w ↔ inN a ∧ inN b ∧ inN w ∧ w.toInt = a.toInt + b.toInt := by
+  have hs : ∀ v u, (plus : N × N ⟶ N) v u ↔ Lang.stepDen Kernel.Ew.add v u := fun _ _ => Iff.rfl
+  constructor
+  · rintro ⟨⟨_, _⟩, ⟨⟨rfl, ha⟩, rfl, hb⟩, u, hu, rfl, hw⟩
+    obtain ⟨-, -, h1, h2, rfl⟩ := (Lang.stepDen_add_iff _ _ _).1 ((hs _ _).1 hu)
+    have := ha.1; have := ha.2; have := hb.1; have := hb.2
+    exact ⟨ha, hb, hw, by rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]⟩
+  · rintro ⟨ha, hb, hw, he⟩
+    have := ha.1; have := ha.2; have := hb.1; have := hb.2
+    have h : a + b = w := by rw [← Int64.toInt_inj, Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega), he]
+    exact ⟨(a, b), ⟨⟨rfl, ha⟩, rfl, hb⟩, w, (hs _ _).2 ((Lang.stepDen_add_iff _ _ _).2
+      ⟨inN_ne_nul ha, inN_ne_nul hb, by omega, by omega, h.symm⟩), rfl, hw⟩
+
+/-- `(N × N) max N` is `Lang.MX`: the larger of two words of `N`. -/
+@[rel law] theorem maxEq : ((N.U × N.U) ≫ Row.max ≫ N.U : N × N ⟶ N) = Lang.MX inN := by
+  have hs : ∀ v u, (Row.max : N × N ⟶ N) v u ↔ Lang.stepDen Kernel.Ew.greater v u := fun _ _ => Iff.rfl
+  refine Core.Rel.ext fun v m => ?_
+  obtain ⟨a, b⟩ := v
+  rw [Lang.MX_iff]
+  constructor
+  · rintro ⟨⟨_, _⟩, ⟨⟨rfl, ha⟩, rfl, hb⟩, u, hu, rfl, -⟩
+    exact ⟨ha, hb, ((Lang.stepDen_iff _ _ _).1 ((hs _ _).1 hu)).1.trans (Lang.intStep_greater a b)⟩
+  · rintro ⟨ha, hb, rfl⟩
+    have hi : inN (if b < a then a else b) := by split <;> assumption
+    refine ⟨(a, b), ⟨⟨rfl, ha⟩, rfl, hb⟩, _, (hs _ _).2 ((Lang.stepDen_iff _ _ _).2
+      ⟨(Lang.intStep_greater a b).symm, inN_ne_nul hi, ?_⟩), rfl, hi⟩
+    simp only [show (Kernel.Ew.greater == Kernel.Ew.add) = false by decide, show (Kernel.Ew.greater == Kernel.Ew.sub) = false by decide,
+      show (Kernel.Ew.greater == Kernel.Ew.mul) = false by decide, Bool.false_eq_true, ↓reduceIte]
+
+theorem sndSumIff (q : (E × (N × N).L).El) (s : Int64) :
+    (π₂ ≫ L π₂ ≫ L N.U ≫ sum ≫ N.U : E × (N × N).L ⟶ N) q s ↔
+      (∀ x ∈ q.2, inN x.2) ∧ inN s ∧ s.toInt = Lang.ysum (q.2.map Prod.snd) := by
+  have hg : ∀ (m : List (Obj.El (.prod .long .long))) (w : List Int64),
+      mapDen (A := .prod .long .long) (B := .long) (Core.Rel.graph Prod.snd) m w ↔ w = m.map Prod.snd :=
+    Lang.mapDen_graph (A := .prod .long .long) (B := .long) Prod.snd
+  constructor
+  · rintro ⟨_, rfl, ms, hm, hs⟩
+    obtain rfl := (hg _ _).1 ((LIff _ _ _).1 hm)
+    obtain ⟨hall, hn, he⟩ := (sumIff _ _).1 hs
+    exact ⟨fun x hx => hall _ (List.mem_map_of_mem hx), hn, he⟩
+  · rintro ⟨hall, hn, he⟩
+    refine ⟨q.2, rfl, _, (LIff _ _ _).2 ((hg _ _).2 rfl), (sumIff _ _).2 ⟨?_, hn, he⟩⟩
+    intro y hy; obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hy; exact hall x hx
+
+theorem incIff (r : E ⟶ N) (q : (E × (N × N).L).El) (w : Int64) :
+    (pair (π₁ ≫ r) (π₂ ≫ L π₂ ≫ L N.U ≫ sum ≫ N.U) ≫ (N.U × N.U) ≫ plus ≫ N.U : E × (N × N).L ⟶ N) q w ↔
+      ∃ y s, r q.1 y ∧ inN y ∧ (∀ x ∈ q.2, inN x.2) ∧ inN s ∧ s.toInt = Lang.ysum (q.2.map Prod.snd) ∧ inN w ∧
+        w.toInt = y.toInt + s.toInt := by
+  constructor
+  · rintro ⟨⟨y, s⟩, ⟨⟨_, rfl, hy⟩, hs⟩, hp⟩
+    obtain ⟨hyu, hsu, hw, he⟩ := (plusIff y s w).1 hp
+    obtain ⟨hall, -, hse⟩ := (sndSumIff q s).1 hs
+    exact ⟨y, s, hy, hyu, hall, hsu, hse, hw, he⟩
+  · rintro ⟨y, s, hy, hyu, hall, hsu, hse, hw, he⟩
+    exact ⟨(y, s), ⟨⟨_, rfl, hy⟩, (sndSumIff q s).2 ⟨hall, hsu, hse⟩⟩, (plusIff y s w).2 ⟨hyu, hsu, hw, he⟩⟩
+
+theorem maxSumIff (q : (E × (N × N).L).El) (s : Int64) :
+    (π₂ ≫ L (Lang.MX inN) ≫ L N.U ≫ sum ≫ N.U : E × (N × N).L ⟶ N) q s ↔
+      ∃ ms, mapDen (Lang.MX inN) q.2 ms ∧ inN s ∧ s.toInt = Lang.ysum ms := by
+  constructor
+  · rintro ⟨_, rfl, ms, hm, hs⟩
+    obtain ⟨-, hn, he⟩ := (sumIff _ _).1 hs
+    exact ⟨ms, (LIff _ _ _).1 hm, hn, he⟩
+  · rintro ⟨ms, hm, hn, he⟩
+    refine ⟨q.2, rfl, ms, (LIff _ _ _).2 hm, (sumIff _ _).2 ⟨fun m hm' => ?_, hn, he⟩⟩
+    obtain ⟨x, -, hx⟩ := Lang.mapDen_mem hm m hm'
+    obtain ⟨ha, hb, rfl⟩ := (Lang.MX_iff _ _ _).1 hx
+    split <;> assumption
+
+/-- `tally(r)` is `Lang.ST`. -/
+theorem tallyEq (r : E ⟶ N) : tally r = Lang.ST r inN := by
+  unfold tally; rw [maxEq]
+  exact Core.Rel.ext fun q w => (and_congr (incIff r q w.1) (maxSumIff q w.2)).trans (Lang.ST_iff r inN q w).symm
+
+/-- A child of an employee of `E.U` is in `E.U` (`B ⊑ E.U B`). -/
+theorem kidsIn (B : E ⟶ E) (hb : B ≤ E.U ≫ B) (e : Int64) (ks : List Int64) (_ : inE e) (hk : lamDen B° e ks)
+    (k : Int64) (hk' : k ∈ ks) : inE k := by
+  obtain ⟨_, ⟨rfl, h⟩, -⟩ := hb k e ((((Lang.lamDen_iff _ _ _).1 hk).2 k).1 hk'); exact h
+
+/-- At an employee of `E.U`, `fold(B)` is the uncut forest fold (`B ⊑ E.U B`). -/
+theorem foldIn (B : E ⟶ E) (hb : B ≤ E.U ≫ B) {e : Int64} (he : inE e) (w : (E.L × E.L).El) :
+    fold B e w ↔ Core.Rel.mu (forestStep (lamDen B°) SF) e w := by
+  rw [foldEq]; exact Lang.forest_cut_iff (kidsIn B hb) he w
+
+/-- `r°r ⊑ 𝟙`: `r` is simple. -/
+theorem rSimple (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (e y y' : Int64) (h : r e y) (h' : r e y') : y = y' :=
+  hr y y' ⟨e, h, h'⟩
+
+/-- `E.U party(B) ⊑ party(B) dom(cost(r))`: every party of an employee of `E.U` costs a word of `N`. -/
+theorem partyCostP (B : E ⟶ E) (r : E ⟶ N) (hb : B ≤ E.U ≫ B) (hc : E.U ≫ party B ≤ party B ≫ dom (cost r))
+    (e : Int64) (p : (E.L × E.L).El) (q : E.L.El) (he : inE e) (hp : Core.Rel.mu (forestStep (lamDen B°) SF) e p)
+    (hq : CH p q) : ∃ n, inN n ∧ Lang.CostI r inN q n.toInt := by
+  obtain ⟨q', -, rfl, n, hn, -⟩ := hc e q ⟨e, ⟨rfl, he⟩, p, (foldIn B hb he p).2 hp, hq⟩
+  rw [costEq] at hn; exact ⟨n, hn.1, hn.2⟩
+
+/-- `E.U ⊑ dom(Λ(party(B)))`: an employee of `E.U` has the list of his parties, each from an uncut fold pair. -/
+theorem partyList (B : E ⟶ E) (hb : B ≤ E.U ≫ B) (hl : E.U ≤ dom (Λ (party B))) {a : Int64} (he : inE a) :
+    ∃ Lp, lamDen (party B) a Lp ∧ ∀ q, q ∈ Lp ↔ ∃ p, Core.Rel.mu (forestStep (lamDen B°) SF) a p ∧ CH p q := by
+  obtain ⟨-, s, ⟨Lp, hLp, -⟩, -⟩ := hl a a ⟨rfl, he⟩
+  refine ⟨Lp, hLp, fun q => (((Lang.lamDen_iff _ _ _).1 hLp).2 q).trans ?_⟩
+  exact ⟨fun ⟨w, hw, hq⟩ => ⟨w, (foldIn B hb he w).1 hw, hq⟩, fun ⟨w, hw, hq⟩ => ⟨w, (foldIn B hb he w).2 hw, hq⟩⟩
+
+/-- `Λ(X) est(R(r)°)` is `lamDen(X) Lang.estR`: a member of the list of `X`-images no other one outweighs. -/
+@[rel law] theorem lamEst {A : Obj} (X : A ⟶ E.L) (r : E ⟶ N) : Λ X ≫ est (R r)° = lamDen X ≫ Lang.estR r inN := by
+  have hQ : ∀ c d, ((R r)° : E.L ⟶ E.L) c d ↔ ∃ a b, Lang.Cost r inN c a ∧ Lang.Cost r inN d b ∧ b ≤ a := by
+    intro c d
+    show (∃ b, cost r d b ∧ ∃ a, (leq N.U : N ⟶ N) b a ∧ cost r c a) ↔ _
+    simp only [costEq, leqIff]
+    constructor
+    · rintro ⟨b, hb, a, ⟨-, -, hab⟩, ha⟩; exact ⟨a, b, ha, hb, hab⟩
+    · rintro ⟨a, b, ha, hb, hab⟩; exact ⟨b, hb, a, ⟨hb.1, ha.1, hab⟩, ha⟩
+  refine Core.Rel.ext fun x c => ⟨?_, ?_⟩
+  · rintro ⟨s, ⟨l, hl, hs⟩, ⟨_, rfl, hm⟩, hall⟩
+    obtain rfl : l = Obj.elems s := hs
+    refine ⟨_, hl, (Lang.estR_iff _ c).2 ⟨hm, fun d hd => ?_⟩⟩
+    rcases hall d ⟨_, rfl, hd⟩ with h | h
+    · exact Or.inr ((hQ c d).1 h)
+    · exact Or.inl h.symm
+  · rintro ⟨l, hl, hE⟩
+    obtain ⟨hm, hmax⟩ := (Lang.estR_iff l c).1 hE
+    have hl' : (Λ X ≫ elems) x l := by rw [Λ_elems]; exact hl
+    obtain ⟨s, hs, rfl⟩ := hl'
+    refine ⟨s, hs, ⟨_, rfl, hm⟩, fun d ⟨_, e, hd⟩ => ?_⟩
+    obtain rfl : _ = Obj.elems s := e
+    rcases hmax d hd with h | h
+    · exact Or.inr h.symm
+    · exact Or.inl ((hQ c d).2 h)
+
+/-- `c(B, r)` without the cut to `E.U` at each node, its step read as `Lang.ST`. -/
+def uncutC (B : E ⟶ E) (r : E ⟶ N) : E ⟶ N × N := Core.Rel.mu (forestStep (lamDen B°) (Lang.ST r inN))
+
+/-- On `E.U` `c(B, r)` is `uncutC` (`B ⊑ E.U B`: the recursion stays in `E.U`). -/
+@[rel law] theorem cCut (B : E ⟶ E) (r : E ⟶ N) (hb : B ≤ E.U ≫ B) : E.U ≫ c B r = E.U ≫ uncutC B r := by
+  have hc : c B r = Core.Rel.mu (forestStep (Core.Rel.corefl inE ≫ lamDen B°) (Lang.ST r inN)) := by
+    rw [← tallyEq]; exact hyloEq B (tally r)
+  refine Core.Rel.ext fun a w => ⟨?_, ?_⟩ <;> rintro ⟨_, ⟨rfl, he⟩, h⟩ <;> refine ⟨a, ⟨rfl, he⟩, ?_⟩
+  · rw [hc] at h; exact (Lang.forest_cut_iff (kidsIn B hb) he w).1 h
+  · rw [hc]; exact (Lang.forest_cut_iff (kidsIn B hb) he w).2 h
+
+/-- **The larger best cost is the cost of a best party** (`Lang.cMax_sem`), on `E.U`. Premises: `r` simple, `B ⊑ E.U B`,
+    `E.U ⊑ dom(Λ(party(B)))`, `E.U party(B) ⊑ party(B) dom(cost(r))`. -/
+@[rel law] theorem uncutMax (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B)
+    (hl : E.U ≤ dom (Λ (party B))) (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ uncutC B r ≫ Lang.MX inN = E.U ≫ lamDen (party B) ≫ Lang.estR r inN ≫ Lang.Cost r inN := by
+  refine Core.Rel.ext fun a n => ⟨?_, ?_⟩ <;> rintro ⟨_, ⟨rfl, he⟩, h⟩ <;> refine ⟨a, ⟨rfl, he⟩, ?_⟩ <;>
+    obtain ⟨Lp, hLp, hL⟩ := partyList B hb hl he <;>
+    have key := Lang.cMax_sem (kidsSimple B) (rSimple r hr) (kidsIn B hb) (partyCostP B r hb hc) a he n Lp hL
+  · obtain ⟨p, hp, hmax, hcost⟩ := key.1 h
+    exact ⟨Lp, hLp, p, (Lang.estR_iff Lp p).2 ⟨hp, hmax⟩, hcost⟩
+  · obtain ⟨Lp', hLp', p, hE, hcost⟩ := h
+    obtain rfl := Lang.lamDen_unique _ hLp hLp'
+    obtain ⟨hp, hmax⟩ := (Lang.estR_iff Lp p).1 hE
+    exact key.2 ⟨p, hp, hmax, hcost⟩
 
 end Rel.Programs.companyParty
