@@ -4,11 +4,12 @@ rel_module
 
 /-! The Party fold `μX : ⟨𝟙, kids L(X)⟩ S` (the ratings of a subtree summed) on Party-shaped data: a tree, a chain,
     a single node, no node; and B&dM's quicksort (p.154–156) as the least fixed point of its hylomorphism
-    `μX : c (𝟙 + ((X×𝟙)×X)) [nil, join]`. `E = {a,b,c,d,e,f,g,h,i,m}` as the codes `0 … 9`. Expected rows worked by
+    `μX : c (𝟙 + ((X×𝟙)×X)) [nil, join]`, read on a universe of `[M]` built from `M.U` alone (every list of at most
+    three elements of `M = 0…3`). `E = {a,b,c,d,e,f,g,h,i,m}` as the codes `0 … 9`. Expected rows worked by
     hand. Not ported: `total = hylo(⟨𝟙, kids⟩, S)` and its `test total = totalμ` (a rel_module has no `hylo` of the
     functor `E × L(X)`, only `hyloL` of the list functor: a tree datatype, owner J: last); `hyloCycle` (the old run's
-    error text for a cyclic coalgebra, a `rel_program` front-end message). The old text front end's `hylos`,
-    `hyloCycle`, `quicksort` stay in `Rel.Lang.TestHyloText`. -/
+    error text for a cyclic coalgebra, a `rel_program` front-end message). The old text front end's `hylos` and
+    `hyloCycle` stay in `Rel.Lang.TestHyloText`. -/
 
 namespace Rel.Lang.TestHylo
 open Rel Rel.Prog Rel.Prelude
@@ -29,7 +30,7 @@ def tm : E ⟶ N := {(9, 9)} ≫ totalμ
 def t0 : E ⟶ N := (⊥ : E ⟶ E) ≫ totalμ
 
 abbrev M : Obj := Obj.long
-def M.U : M ⟶ M := range 0 9
+def M.U : M ⟶ M := range 0 3
 def x : Obj.one ⟶ M.L := {((), [3, 1, 2])}
 def y : Obj.one ⟶ M.L := {((), [2, 1, 2])}
 def e : Obj.one ⟶ M.L := nil
@@ -39,12 +40,16 @@ def check' : (M.L × M) × M.L ⟶ (M.L × M) × M.L :=
   dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor ((leq M.U)° / ∋)) ⊓ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (leq M.U / ∋))
 def split : M.L ⟶ (M.L × M) × M.L := perm ≫ cat° ≫ (snoc° × 𝟙) ≫ check'
 def c : M.L ⟶ Obj.one + ((M.L × M) × M.L) := ran (nil : Obj.one ⟶ M.L) ≫ (⊤ : M.L ⟶ Obj.one) ≫ inl ⊔ split ≫ inr
--- `[M]` has no universe (§a): `μ` reads its body on `D`, the lists a call can meet, permuted sublists of the inputs
-def D : M.L ⟶ M.L := ran ((x ⊔ y ⊔ e) ≫ subseq ≫ perm)
-def sort : M.L ⟶ M.L := Core.Rel.mu fun X => D ≫ c ≫ junc nil (((X × 𝟙) × X) ≫ join)
-def xs : Obj.one ⟶ M.L := x ≫ sort
-def ys : Obj.one ⟶ M.L := y ≫ sort
-def es : Obj.one ⟶ M.L := e ≫ sort
+/-- one element of `M` more at the end of each list of `g`, or none -/
+def grow (g : Obj.one ⟶ M.L) : Obj.one ⟶ M.L := g ⊔ pair g (⊤ : Obj.one ⟶ M) ≫ snoc
+/-- a universe of `[M]` from `M.U` alone: every list of at most three elements of `M` -/
+def L3 : M.L ⟶ M.L := ran (grow (grow (grow nil)))
+/-- the book's `μX : c (𝟙 + ((X×𝟙)×X)) [nil, join]` read on the universe `U` of `[M]`: `split` only shortens a list,
+    so on a universe closed under sublists this is the whole-type `μ` cut to `U` -/
+def sort (U : M.L ⟶ M.L) : M.L ⟶ M.L := Core.Rel.mu fun X => U ≫ c ≫ junc nil (((X × 𝟙) × X) ≫ join)
+def xs : Obj.one ⟶ M.L := x ≫ sort L3
+def ys : Obj.one ⟶ M.L := y ≫ sort L3
+def es : Obj.one ⟶ M.L := e ≫ sort L3
 
 /--
 warning: #rel_compile: no `Rel.Lang.TestHylo.kids.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
@@ -71,15 +76,17 @@ warning: #rel_compile: no `Rel.Lang.TestHylo.split.den`: simp leaves the run ter
 ---
 warning: #rel_compile: no `Rel.Lang.TestHylo.c.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
-warning: #rel_compile: no `Rel.Lang.TestHylo.D.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+warning: #rel_compile: no `Rel.Lang.TestHylo.grow.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
-warning: #rel_compile: no `Rel.Lang.TestHylo.sort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+warning: #rel_compile: no `Rel.Lang.TestHylo.L3.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.TestHylo.sort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
 warning: #rel_compile: no `Rel.Lang.TestHylo.xs.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
 warning: #rel_compile: no `Rel.Lang.TestHylo.ys.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
-warning: #rel_compile: no `Rel.Lang.TestHylo.es.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+warning: #rel_compile: no `Rel.Lang.TestHylo.es.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 -/
 #guard_msgs in
 #rel_compile prog
