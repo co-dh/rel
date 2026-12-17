@@ -562,6 +562,84 @@ theorem compHit_canon {s : QAtomicType} {R : Tab A (.atom s)} {S : Tab (.atom s)
     ∃ U : Tab A C, U.canon = .ok T ∧ U.WF ∧ ∀ a c, U.Holds a c ↔ ∃ b, R.Holds a b ∧ S.Holds b c := by
   unfold compHit at h
   simp only [bind, Except.bind, Functor.map, Except.map] at h
+  split at h
+  · -- `S` keyed by its positions: `R` row `i` meets `S` row `R.val[i]` where that is below `S.n`
+    rename_i hpos
+    obtain ⟨hp, hn63⟩ := hpos
+    have henc : S.key.enc = .pos := by
+      cases he : S.key.enc with
+      | pos => rfl
+      | foR _ _ => rw [he] at hp; simp [Enc.isPos] at hp
+    -- `Arr.enc`, the form `Arr.wf` and `get_eq_iff` read
+    have henc' : Arr.enc S.key = .pos := henc
+    have hs : s = .i64 := by
+      have hw := S.key.wf; rw [henc'] at hw; cases s <;> first | rfl | simp [Enc.WF] at hw
+    subst hs
+    split at h; · cases h
+    rename_i bits hbits
+    split at h; · cases h
+    rename_i MS hMS
+    obtain ⟨M, sel⟩ := MS
+    dsimp only at h
+    split at h; · cases h
+    rename_i iS hiS
+    split at h; · cases h
+    rename_i X hX
+    split at h; · cases h
+    rename_i Y hY
+    split at h; · cases h
+    rename_i T' hT'
+    cases h
+    refine ⟨_, hT', ⟨Vals.gather_wf hX hR.1, Vals.gather_wf hY hS.2⟩, fun a c => ?_⟩
+    have h64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+    have hSn := S.n.toNat_lt_size
+    have hjn : ∀ j : Fin S.n.toNat, j.1.toUInt64.toNat = j.1 := fun j => by
+      have := j.2; simp only [Nat.toUInt64, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
+    have hrow : ∀ (k : Fin S.n.toNat) (i : Fin R.n.toNat),
+        S.key.row k = R.val.row i ↔ (Enc.raw .i64 R.n R.val.enc)[i.1]?.getD 0 = k.1.toUInt64 := fun k i =>
+      (get_eq_iff S.key R.val k i).trans (by rw [henc']; simp [Enc.raw, k.2]; exact eq_comm)
+    have hlt : ∀ v : UInt64, (0x8000000000000000 + v).toInt64 < (0x8000000000000000 + S.n.toUInt64).toInt64 ↔
+        v.toNat < S.n.toNat := fun v => by
+      have := UInt64.toNat_lt_size v
+      rw [Int64.lt_iff_toInt_lt, ti, ti]
+      simp only [UInt64.toNat_add, USize.toNat_toUInt64, UInt64.size, UInt64.toNat_ofNat] at *
+      split <;> split <;> constructor <;> intro <;> omega
+    have hbit : ∀ i < R.n.toNat, (Enc.raw .i64 R.n bits)[i]?.getD 0 =
+        if ((Enc.raw .i64 R.n R.val.enc)[i]?.getD 0).toNat < S.n.toNat then 1 else 0 := by
+      intro i hi'
+      obtain ⟨w, hw, ho⟩ := colMap_first_chain hbits i hi'
+      simp only [chain, List.foldlM_cons, List.foldlM_nil, Op.eval, Op.i, bind, Except.bind, pure, Except.pure,
+        Except.ok.injEq] at hw
+      simp only [ho, Option.getD_some, if_neg (by decide : QAtomicType.i64 ≠ .u1), ← hw, Op.w, hlt,
+        decide_eq_true_eq]
+    have hb : ∀ i < R.n.toNat, (Enc.raw .i64 R.n bits)[i]?.getD 0 < 2 := fun i hi' => by
+      rw [hbit i hi']; split <;> decide
+    obtain ⟨hsels, -, -, -⟩ := raw_kgather _ _ _ _ _ hiS
+    have hiS1 : ∀ m < M.toNat, (Enc.raw .i64 M iS)[m]?.getD 0 =
+        (Enc.raw .i64 R.n R.val.enc)[((Enc.raw .i64 M sel)[m]?.getD 0).toNat]?.getD 0 := by
+      intro m hm
+      rw [kgather_plain hiS R.val.plain, (wordsFoR_closed _ (by simp [hsels])).2.1]
+      simp [Array.getElem?_eq_getElem (show m < (Enc.raw .i64 M sel).size by omega)]
+    unfold Tab.Holds
+    constructor
+    · rintro ⟨⟨m, hm⟩, ha, hc⟩
+      obtain ⟨i, hsi, hXi⟩ := ValsB.gather_row R.key hX ⟨m, hm⟩
+      obtain ⟨k, hsk, hYk⟩ := ValsB.gather_row S.val hY ⟨m, hm⟩
+      refine ⟨R.val.row i, ⟨i, hXi.symm.trans ha, rfl⟩, ⟨k, (hrow k i).2 ?_, hYk.symm.trans hc⟩⟩
+      rw [← hsi, ← hiS1 m hm]
+      exact UInt64.toNat_inj.1 (by rw [hsk, hjn])
+    · rintro ⟨b, ⟨i, hia, hib⟩, ⟨j, hjb, hjc⟩⟩
+      have hv := (hrow j i).1 (hjb.trans hib.symm)
+      have hnz : (Enc.raw .i64 R.n bits)[i.1]?.getD 0 ≠ 0 := by
+        rw [hbit i i.2, hv, hjn, if_pos j.2]; decide
+      obtain ⟨m, hm, hsm⟩ := (whereCol_mem hMS hb i.1).2 ⟨i.2, hnz⟩
+      obtain ⟨i', hsi', hXi⟩ := ValsB.gather_row R.key hX ⟨m, hm⟩
+      obtain ⟨k, hsk, hYk⟩ := ValsB.gather_row S.val hY ⟨m, hm⟩
+      have ei : i' = i := Fin.ext (hsi'.symm.trans hsm)
+      subst ei
+      have e : k = j := Fin.ext (by rw [← hsk, hiS1 m hm, hsm, hv, hjn])
+      subst e
+      exact ⟨⟨m, hm⟩, hXi.trans hia, hYk.trans hjc⟩
   split at h; · cases h
   rename_i sp hsp
   obtain ⟨lo, hi⟩ := sp

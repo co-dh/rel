@@ -180,29 +180,39 @@ abbrev pullFits (lo hi : UInt64) (n m : USize) : Prop := hi - lo + 1 ≠ 0 ∧ (
 distinct and their span `[lo, hi]` of words fits `pullFits`: `S` row `j` writes `j + 1` at its key's cell `k - lo + 1`
 (`kscatter`), each key reads its own `j + 1` back (no two `S` rows share a cell), and `R` row `i` reads `hit[i]` at its
 value's cell (`kgather`, `pullHit`'s cells), meeting `S` row `hit[i] - 1` where `hit[i] ≠ 0`. Both sides are
-`kgather`ed there and `canon`ed: O(`R.n + S.n`) words, no sort. `none` where the span or the keys do not qualify. -/
+`kgather`ed there and `canon`ed: O(`R.n + S.n`) words, no sort. Where `S`'s keys are its positions (`Enc.pos`) row `i`
+meets row `R.val[i]` directly: O(`R.n`). `none` where the span or the keys do not qualify. -/
 def compHit {t : QAtomicType} {C : Obj} (R : Tab A (.atom t)) (S : Tab (.atom t) C) :
     Except String (Option (Tab A C)) := do
-  let (lo, hi) ← colSpan t [] S.n S.key.enc
-  let span := hi - lo + 1
-  let cells := (span.toNat + 2).toUSize
-  -- `S.n ≤ span`: more rows than cells cannot have distinct keys, so skip the scatter and its check
-  if pullFits lo hi R.n S.n ∧ S.n.toNat ≤ span.toNat then
-    let ix ← colMap .first S.n S.key.enc S.key.enc .i64 t [] [(.add, 1 - lo)]
-    let js ← shiftCol S.n 1
-    let bm ← kscatter .last S.n ix js cells 0
-    let (dlo, dhi) ← colSpan .i64 [] S.n (← colMap .sub S.n (← kgather S.n ix cells bm) js)
-    -- every key reads its own `j + 1` back, so no two `S` rows share a cell
-    if dlo = 0 ∧ dhi = 0 then
-      let cv ← colMap .first R.n R.val.enc R.val.enc .i64 t [] [(.add, 0x8000000000000000 - lo),
-        (.min, 0x8000000000000000 + span), (.add, 0x8000000000000001)]
-      let hit ← kgather R.n cv cells bm
-      let (M, sel) ← whereCol R.n (← colMap .first R.n hit hit .i64 .i64 [] [(.ne, 0)])
-      let g ← kgather M sel R.n hit
-      let iS ← colMap .first M g g .i64 .i64 [] [(.add, 0 - 1)]
-      some <$> Tab.canon ⟨M, ← ValsB.gather M sel R.key, ← ValsB.gather M iS S.val⟩
+  -- `S` keyed by its positions (`Enc.pos`): row `j` holds key `j`, so `R` row `i` meets row `R.val[i]` where that is
+  -- below `S.n`, read off `R`'s rows alone; the bitmap below would scatter every one of the `S.n` keys
+  if S.key.enc.isPos ∧ S.n.toNat < 2 ^ 63 then
+    let bits ← colMap .first R.n R.val.enc R.val.enc .i64 t [] [(.add, 0x8000000000000000),
+      (.gt, 0x8000000000000000 + S.n.toUInt64)]
+    let (M, sel) ← whereCol R.n bits
+    let iS ← kgather M sel R.n R.val.enc
+    some <$> Tab.canon ⟨M, ← ValsB.gather M sel R.key, ← ValsB.gather M iS S.val⟩
+  else
+    let (lo, hi) ← colSpan t [] S.n S.key.enc
+    let span := hi - lo + 1
+    let cells := (span.toNat + 2).toUSize
+    -- `S.n ≤ span`: more rows than cells cannot have distinct keys, so skip the scatter and its check
+    if pullFits lo hi R.n S.n ∧ S.n.toNat ≤ span.toNat then
+      let ix ← colMap .first S.n S.key.enc S.key.enc .i64 t [] [(.add, 1 - lo)]
+      let js ← shiftCol S.n 1
+      let bm ← kscatter .last S.n ix js cells 0
+      let (dlo, dhi) ← colSpan .i64 [] S.n (← colMap .sub S.n (← kgather S.n ix cells bm) js)
+      -- every key reads its own `j + 1` back, so no two `S` rows share a cell
+      if dlo = 0 ∧ dhi = 0 then
+        let cv ← colMap .first R.n R.val.enc R.val.enc .i64 t [] [(.add, 0x8000000000000000 - lo),
+          (.min, 0x8000000000000000 + span), (.add, 0x8000000000000001)]
+        let hit ← kgather R.n cv cells bm
+        let (M, sel) ← whereCol R.n (← colMap .first R.n hit hit .i64 .i64 [] [(.ne, 0)])
+        let g ← kgather M sel R.n hit
+        let iS ← colMap .first M g g .i64 .i64 [] [(.add, 0 - 1)]
+        some <$> Tab.canon ⟨M, ← ValsB.gather M sel R.key, ← ValsB.gather M iS S.val⟩
+      else pure none
     else pure none
-  else pure none
 
 /-- **`R ≫ S` where no two `S` rows share a middle value** (owner approval 2026-12-12, KJOIN1): `kjoin1` over the
 middle columns of `R.val` and `S.key` concatenated pairs each `R` row with the one `S` row it meets, so both sides are
@@ -241,7 +251,7 @@ theorem compHit_val_foR {s t : QAtomicType} {R : Tab A (.atom s)} {S : Tab (.ato
     (h : compHit R S = .ok (some T)) : ∃ md pk, Arr.enc T.val = .foR md pk := by
   simp only [compHit, bind, Except.bind, Functor.map, Except.map] at h
   repeat' (split at h <;> try (cases h; done))
-  cases h; exact canon_val_foR (by assumption)
+  all_goals (cases h; exact canon_val_foR (by assumption))
 
 /-- `comp1`'s atom value column is `foR`: its last step is `canon`. -/
 theorem comp1_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)} {T : Tab A (.atom t)}
