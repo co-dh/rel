@@ -1,338 +1,307 @@
 import Rel.Lang.PreludeLeanDen
-import Rel.Lang.Laws.Lambek
-
-/-! # Den bridge of the bitonic tours (AOP §8.6): Theorem 8.2 at their data
-
-Companion §8.6 (tour-defn, tour-mono, tour-laws; B&dM pp.211-215, freyd `AOP/A8_6_Tour.lean`). A journey is a
-cons-list of cities of length at least two, `μ(F)` at `F(X) = (C × C) + C × X` (`plusF (C × C) C`, start object
-`C × C` apart from the element object `C`), so its initial algebra is `PF.initial` on `Obj.fix`; a tour is a pair of
-journeys. The cost is a parameter whose two facts the book reads off it (p.215, freyd `cost_dropl`, `cost_dropr`)
-are premises. The thinning order is freyd's `Q ≜ R ∩ next₂ next₂° ∩ head₂ head₂°`: the book's `Q` without the
-`head₂` conjunct is refuted there (`tour_mono_dropl_Q_false`). -/
+import Rel.Programs.Bitonic
 
 namespace Rel.Programs.Bitonic
 open Rel Rel.Prog Rel.Prelude
 
+/-! # Den bridge of the bitonic tours (AOP §8.6): Theorem 8.2 at their data
+
+Companion §8.6 (tour-defn, tour-mono, tour-laws; B&dM pp.211-215, freyd `AOP/A8_6_Tour.lean`). The program is
+`Rel.Programs.Bitonic` on journeys `[C] × (C × C)`, the initial algebra `listParam` of `F(X) = (C × C) + C × X`;
+here its words are read on elements (`wrapEl`, `consEl`, `replaceHeadEl`, `startEl`, `droplEl`, `droprEl`), the
+cost is freyd's `outcost`, `incost` at a city cost `tc`, and the thinning order is freyd's
+`Q ≜ R ∩ next₂ next₂° ∩ head₂ head₂°`: the book's `Q` without the `head₂` conjunct is refuted there
+(`tour_mono_dropl_Q_false`). -/
+
 variable {C : Obj}
 
-/-- `F(X) = (C × C) + C × X`, the base functor of journeys -/
-abbrev JF (C : Obj) : Lang.PF Obj true := Lang.plusF (C.prod C) C
-/-- a journey: `μ(F)`, `[a, b]` being `wrap (a, b)` -/
-abbrev Journey (C : Obj) : Obj := .fix (JF C)
-/-- a bitonic tour: the outward journey and the return -/
-abbrev Tour (C : Obj) : Obj := (Journey C).prod (Journey C)
+/-- the journeys' initial algebra: `listParam` at `F(X) = (C × C) + C × X` -/
+abbrev I (C : Obj) := Rel.Lang.listParam C (C.prod C)
 
-/-- `α°` read as a function: `α` is a bijection (Lambek, `PF.alpha_injective`, `PF.alpha_surjective`) -/
-noncomputable def out (x : (Journey C).El) : (C.El × C.El) ⊕ (C.El × (Journey C).El) :=
-  Classical.choose ((JF C).alpha_surjective x)
-
-theorem alpha_out (x : (Journey C).El) : (JF C).alpha (out x) = x := Classical.choose_spec ((JF C).alpha_surjective x)
-
-theorem out_alpha (s : (JF C).El (Journey C).El) : out ((JF C).alpha s) = s :=
-  (JF C).alpha_injective (alpha_out _)
-
-/-- `wrap (a, b) = [a, b]` -/
-def wrap (p : C.El × C.El) : (Journey C).El := (JF C).alpha (.inl p)
-/-- `cons (a, x) = [a] ⧺ x` -/
-def cons (a : C.El) (x : (Journey C).El) : (Journey C).El := (JF C).alpha (.inr (a, x))
-
-/-- tour-defn: `head = α° [π₁, π₁]` -/
-noncomputable def head (x : (Journey C).El) : C.El := Sum.elim (·.1) (·.1) (out x)
+/-- `wrap` on elements: `[a, b]` -/
+def wrapEl (p : C.El × C.El) : (Journey C).El := ([], p)
+/-- `cons` on elements: `[a] ⧺ x` -/
+def consEl (a : C.El) (x : (Journey C).El) : (Journey C).El := (a :: x.1, x.2)
+/-- tour-defn: `head = α° [π₁, π₁]`, the first city -/
+def headEl (x : (Journey C).El) : C.El := x.1.headD x.2.1
 /-- tour-defn: `next = α° [π₂, π₂ head]`, the second city -/
-noncomputable def next (x : (Journey C).El) : C.El := Sum.elim (·.2) (fun q => head q.2) (out x)
-/-- tour-defn: `replaceHead = (𝟙 × α°) dist (F(π₂)) α`, the first city replaced by `a` -/
-noncomputable def replaceHead (a : C.El) (x : (Journey C).El) : (Journey C).El :=
-  Sum.elim (fun p => wrap (a, p.2)) (fun q => cons a q.2) (out x)
+def nextEl (x : (Journey C).El) : C.El := match x.1 with
+  | [] => x.2.2
+  | _ :: xs => xs.headD x.2.1
+/-- `replaceHead` on elements: the first city replaced by `a` -/
+def replaceHeadEl (a : C.El) (x : (Journey C).El) : (Journey C).El := match x.1 with
+  | [] => ([], (a, x.2.2))
+  | _ :: xs => (a :: xs, x.2)
 
-theorem out_wrap (p : C.El × C.El) : out (wrap p) = .inl p := out_alpha _
-theorem out_cons (a : C.El) (x : (Journey C).El) : out (cons a x) = .inr (a, x) := out_alpha _
+theorem head_cons (a : C.El) (x : (Journey C).El) : headEl (consEl a x) = a := rfl
+theorem next_cons (a : C.El) (x : (Journey C).El) : nextEl (consEl a x) = headEl x := rfl
+theorem head_replaceHead (a : C.El) (x : (Journey C).El) : headEl (replaceHeadEl a x) = a := by
+  rcases x with ⟨_ | ⟨b, xs⟩, c, d⟩ <;> rfl
+theorem next_replaceHead (a : C.El) (x : (Journey C).El) : nextEl (replaceHeadEl a x) = nextEl x := by
+  rcases x with ⟨_ | ⟨b, xs⟩, c, d⟩ <;> rfl
 
-theorem head_cons (a : C.El) (x : (Journey C).El) : head (cons a x) = a := by simp [head, out_cons]
-theorem next_cons (a : C.El) (x : (Journey C).El) : next (cons a x) = head x := by simp [next, out_cons]
-
-theorem head_replaceHead (a : C.El) (x : (Journey C).El) : head (replaceHead a x) = a := by
-  unfold replaceHead; rcases out x with p | q <;> simp [head, out_wrap, out_cons]
-
-theorem next_replaceHead (a : C.El) (x : (Journey C).El) : next (replaceHead a x) = next x := by
-  unfold replaceHead next; rcases out x with p | q <;> simp [out_wrap, out_cons]
-
-theorem head_wrap (p : C.El × C.El) : head (wrap p) = p.1 := by simp [head, out_wrap]
-theorem next_wrap (p : C.El × C.El) : next (wrap p) = p.2 := by simp [next, out_wrap]
-theorem replaceHead_wrap (a : C.El) (p : C.El × C.El) : replaceHead a (wrap p) = wrap (a, p.2) := by
-  simp [replaceHead, out_wrap]
-theorem replaceHead_cons (a b : C.El) (x : (Journey C).El) : replaceHead a (cons b x) = cons a x := by
-  simp [replaceHead, out_cons]
-
-/-- a journey is `[a, b]` or `[a] ⧺ x`: `α` is onto (Lambek) -/
-theorem journey_cases (x : (Journey C).El) : (∃ p, x = wrap p) ∨ ∃ a y, x = cons a y := by
-  obtain ⟨s, rfl⟩ := (JF C).alpha_surjective x
-  rcases s with p | ⟨a, y⟩
-  exacts [Or.inl ⟨p, rfl⟩, Or.inr ⟨a, y, rfl⟩]
-
-/-- `[a] ⧺ y` stores one row in front of `y`'s: the measure the journeys' recursion descends on -/
-theorem length_cons (a : C.El) (y : (Journey C).El) : (cons a y).1.length = y.1.length + 1 := by
-  simp [cons, Lang.PF.alpha, Lang.PF.split]
-
-/-- the fold over `F(X) = (C × C) + C × X` read on elements (B&dM's structural recursion on `ConsList`, freyd's
-    `outcost`, `incost` by `cases`): `w` at `[a, b]`, `c a y r` at `[a] ⧺ y` given `r` at `y` -/
-noncomputable def jrec {β : Type} (w : C.El × C.El → β) (c : C.El → (Journey C).El → β → β)
-    (x : (Journey C).El) : β :=
-  match h : out x with
-  | .inl p => w p
-  | .inr (a, y) => c a y (jrec w c y)
-termination_by x.1.length
-decreasing_by
-  have e : x = cons a y := (alpha_out x).symm.trans (congrArg _ h)
-  have l := length_cons a y
-  rw [← e] at l
-  omega
-
-theorem jrec_wrap {β : Type} (w : C.El × C.El → β) (c : C.El → (Journey C).El → β → β) (p : C.El × C.El) :
-    jrec w c (wrap p) = w p := by
-  rw [jrec.eq_1 w c (wrap p)]; split
-  · next q h => rw [out_wrap] at h; cases h; rfl
-  · next a y h => rw [out_wrap] at h; cases h
-
-theorem jrec_cons {β : Type} (w : C.El × C.El → β) (c : C.El → (Journey C).El → β → β) (a : C.El)
-    (y : (Journey C).El) : jrec w c (cons a y) = c a y (jrec w c y) := by
-  rw [jrec.eq_1 w c (cons a y)]; split
-  · next q h => rw [out_cons] at h; cases h
-  · next b z h => rw [out_cons] at h; cases h; rfl
-
-/-- tour-defn: `start (a, b) = ([a, b], [a, b])` -/
-def start (p : C.El × C.El) : (Tour C).El := (wrap p, wrap p)
-/-- tour-defn: `dropl (a, (x, y)) = (replaceHead (a, x), [a] ⧺ y)` -/
-noncomputable def dropl (a : C.El) (t : (Tour C).El) : (Tour C).El := (replaceHead a t.1, cons a t.2)
-/-- tour-defn: `dropr (a, (x, y)) = ([a] ⧺ x, replaceHead (a, y))` -/
-noncomputable def dropr (a : C.El) (t : (Tour C).El) : (Tour C).El := (cons a t.1, replaceHead a t.2)
+/-- `start` on elements -/
+def startEl (p : C.El × C.El) : (Tour C).El := (wrapEl p, wrapEl p)
+/-- `dropl` on elements -/
+def droplEl (a : C.El) (t : (Tour C).El) : (Tour C).El := (replaceHeadEl a t.1, consEl a t.2)
+/-- `dropr` on elements -/
+def droprEl (a : C.El) (t : (Tour C).El) : (Tour C).El := (consEl a t.1, replaceHeadEl a t.2)
 
 /-- the two arms of the specification step: `f₁ = [start, dropl]`, `f₂ = [start, dropr]` -/
-noncomputable abbrev f₁ : (C.El × C.El) ⊕ (C.El × (Tour C).El) → (Tour C).El := Sum.elim start fun q => dropl q.1 q.2
-noncomputable abbrev f₂ : (C.El × C.El) ⊕ (C.El × (Tour C).El) → (Tour C).El := Sum.elim start fun q => dropr q.1 q.2
+abbrev f₁ : (C.El × C.El) ⊕ (C.El × (Tour C).El) → (Tour C).El := Sum.elim startEl fun q => droplEl q.1 q.2
+abbrev f₂ : (C.El × C.El) ⊕ (C.El × (Tour C).El) → (Tour C).El := Sum.elim startEl fun q => droprEl q.1 q.2
 
+/-- `α = [wrap, cons]` is the graph of `listParam`'s `α` -/
+theorem alphaGraph : (α : Obj.F (C × C) (Journey C) C ⟶ Journey C) = Core.Rel.graph (I C).alpha := by
+  funext s y
+  apply propext
+  rcases s with p | ⟨a, x⟩ <;> obtain ⟨ys, r⟩ := y <;> simp [α, wrap, jcons, junc, Core.Rel.junc, pair, Core.Rel.rpair, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, cons, Row.nil, Rel.Lang.nilDen, Core.Rel.graph, Relation.Comp, Core.Rel.inl, Core.Rel.inr, flip, Rel.Lang.listParam, Core.InitialAlgebra.ofWf, Rel.Lang.alphaParam, Prod.ext_iff]
+  aesop
+
+theorem replaceHeadGraph :
+    (replaceHead : C × Journey C ⟶ Journey C) = Core.Rel.graph fun q => replaceHeadEl q.1 q.2 := by
+  rw [replaceHead, alphaGraph]
+  funext q y
+  apply propext
+  obtain ⟨a, ⟨_ | ⟨b, xs⟩, c, d⟩⟩ := q <;> obtain ⟨ys, r⟩ := y <;> simp [wrap, jcons, pair, Core.Rel.rpair, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, cons, Row.nil, Rel.Lang.nilDen, Core.Rel.graph, Relation.Comp, Core.Rel.inl, Core.Rel.inr, inl, inr, flip, Rel.Lang.listParam, Core.InitialAlgebra.ofWf, Rel.Lang.alphaParam, replaceHeadEl, Prod.ext_iff]
+  aesop
+
+theorem startGraph : (start : C × C ⟶ Tour C) = Core.Rel.graph startEl := by
+  funext p t
+  apply propext
+  obtain ⟨⟨y1, r1⟩, ⟨y2, r2⟩⟩ := t
+  simp [wrap, start, pair, Core.Rel.rpair, Row.nil, Rel.Lang.nilDen, Core.Rel.graph, Relation.Comp, startEl, wrapEl, Prod.ext_iff]
+  aesop
+
+theorem droplGraph : (dropl : C × Tour C ⟶ Tour C) = Core.Rel.graph fun q => droplEl q.1 q.2 := by
+  rw [dropl, replaceHeadGraph]
+  funext q t
+  apply propext
+  obtain ⟨a, ⟨x1, r1⟩, ⟨x2, r2⟩⟩ := q
+  obtain ⟨⟨y1, s1⟩, ⟨y2, s2⟩⟩ := t
+  simp [jcons, pair, Core.Rel.rpair, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, cons, Core.Rel.graph, Relation.Comp, droplEl, consEl, Prod.ext_iff]
+
+theorem droprGraph : (dropr : C × Tour C ⟶ Tour C) = Core.Rel.graph fun q => droprEl q.1 q.2 := by
+  rw [dropr, replaceHeadGraph]
+  funext q t
+  apply propext
+  obtain ⟨a, ⟨x1, r1⟩, ⟨x2, r2⟩⟩ := q
+  obtain ⟨⟨y1, s1⟩, ⟨y2, s2⟩⟩ := t
+  simp [jcons, pair, Core.Rel.rpair, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, cons, Core.Rel.graph, Relation.Comp, droprEl, consEl, Prod.ext_iff]
+
+/-- `[start, dropl]` is the graph of `f₁` -/
+theorem startDropl : ([start, dropl] : Obj.F (C × C) (Tour C) C ⟶ Tour C) = Core.Rel.graph f₁ := by
+  rw [startGraph, droplGraph]; exact Core.Rel.junc_graph _ _
+
+/-- `[start, dropr]` is the graph of `f₂` -/
+theorem startDropr : ([start, dropr] : Obj.F (C × C) (Tour C) C ⟶ Tour C) = Core.Rel.graph f₂ := by
+  rw [startGraph, droprGraph]; exact Core.Rel.junc_graph _ _
+
+/-- the specification step is Theorem 8.2's `f₁p₁ ∪ f₂p₂`, `p₁ = p₂ = 𝟙` -/
+@[rel law] theorem specGraph : (spec : Obj.F (C × C) (Tour C) C ⟶ Tour C) = Core.Rel.graph f₁ ≫ 𝟙 ⊔ Core.Rel.graph f₂ ≫ 𝟙 := by
+  rw [← startDropl, ← startDropr, Relation.comp_eq, Relation.comp_eq]
+  funext s t
+  apply propext
+  rcases s with p | q <;>
+    simp [spec, junc, Core.Rel.junc, Relation.Comp, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, flip]
+
+section
 variable (tc : C.El × C.El → Int)
 
-/-- tour-defn: `outcost [a₀,…,aₙ] = tc (a₀,a₁) + ⋯ + tc (aₙ₋₁,aₙ)` -/
-noncomputable def outcost : (Journey C).El → Int := jrec tc fun a x s => tc (a, head x) + s
+/-- tour-defn: `outcost [a₀,…,aₙ] = tc (a₀,a₁) + ⋯ + tc (aₙ₋₁,aₙ)`, on the cities in front of the last two `q` -/
+def outL (q : C.El × C.El) : List C.El → Int
+  | [] => tc q
+  | a :: xs => tc (a, xs.headD q.1) + outL q xs
 /-- tour-defn: `incost [a₀,…,aₙ] = tc (a₁,a₀) + ⋯ + tc (aₙ,aₙ₋₁)` -/
-noncomputable def incost : (Journey C).El → Int := jrec (fun p => tc (p.2, p.1)) fun a x s => tc (head x, a) + s
+def inL (q : C.El × C.El) : List C.El → Int
+  | [] => tc (q.2, q.1)
+  | a :: xs => tc (xs.headD q.1, a) + inL q xs
+/-- tour-defn: `outcost` -/
+def outcost (x : (Journey C).El) : Int := outL tc x.2 x.1
+/-- tour-defn: `incost` -/
+def incost (x : (Journey C).El) : Int := inL tc x.2 x.1
 /-- tour-defn: `cost (x, y) = outcost x + incost y` -/
-noncomputable def cost (t : (Tour C).El) : Int := outcost tc t.1 + incost tc t.2
+def cost (t : (Tour C).El) : Int := outcost tc t.1 + incost tc t.2
 
 theorem outcost_replaceHead (a : C.El) (x : (Journey C).El) :
-    outcost tc (replaceHead a x) = outcost tc x - tc (head x, next x) + tc (a, next x) := by
-  rcases journey_cases x with ⟨⟨b, d⟩, rfl⟩ | ⟨b, y, rfl⟩
-  · simp only [outcost, replaceHead_wrap, jrec_wrap, head_wrap, next_wrap]; omega
-  · simp only [outcost, replaceHead_cons, jrec_cons, head_cons, next_cons]; omega
+    outcost tc (replaceHeadEl a x) = outcost tc x - tc (headEl x, nextEl x) + tc (a, nextEl x) := by
+  rcases x with ⟨_ | ⟨b, xs⟩, c, d⟩ <;> simp only [outcost, replaceHeadEl, outL, headEl, nextEl, List.headD] <;> omega
 
 theorem incost_replaceHead (a : C.El) (x : (Journey C).El) :
-    incost tc (replaceHead a x) = incost tc x - tc (next x, head x) + tc (next x, a) := by
-  rcases journey_cases x with ⟨⟨b, d⟩, rfl⟩ | ⟨b, y, rfl⟩
-  · simp only [incost, replaceHead_wrap, jrec_wrap, head_wrap, next_wrap]; omega
-  · simp only [incost, replaceHead_cons, jrec_cons, head_cons, next_cons]; omega
+    incost tc (replaceHeadEl a x) = incost tc x - tc (nextEl x, headEl x) + tc (nextEl x, a) := by
+  rcases x with ⟨_ | ⟨b, xs⟩, c, d⟩ <;> simp only [incost, replaceHeadEl, inL, headEl, nextEl, List.headD] <;> omega
+
+theorem outcost_cons (a : C.El) (x : (Journey C).El) : outcost tc (consEl a x) = tc (a, headEl x) + outcost tc x := rfl
+theorem incost_cons (a : C.El) (x : (Journey C).El) : incost tc (consEl a x) = tc (headEl x, a) + incost tc x := rfl
 
 /-- B&dM p.215 (freyd `cost_dropl`): the cost of `dropl (a, (x, y))` -/
 theorem cost_dropl (a : C.El) (t : (Tour C).El) :
-    cost tc (dropl a t) = cost tc t + tc (a, next t.1) - tc (head t.1, next t.1) + tc (head t.2, a) := by
-  simp only [cost, dropl, outcost_replaceHead, incost, jrec_cons]; omega
+    cost tc (droplEl a t) = cost tc t + tc (a, nextEl t.1) - tc (headEl t.1, nextEl t.1) + tc (headEl t.2, a) := by
+  simp only [cost, droplEl, outcost_replaceHead, incost_cons]; omega
 
 /-- B&dM p.215 (freyd `cost_dropr`): the cost of `dropr (a, (x, y))` -/
 theorem cost_dropr (a : C.El) (t : (Tour C).El) :
-    cost tc (dropr a t) = cost tc t + tc (a, head t.1) - tc (next t.2, head t.2) + tc (next t.2, a) := by
-  simp only [cost, dropr, incost_replaceHead, outcost, jrec_cons]; omega
+    cost tc (droprEl a t) = cost tc t + tc (a, headEl t.1) - tc (nextEl t.2, headEl t.2) + tc (nextEl t.2, a) := by
+  simp only [cost, droprEl, incost_replaceHead, outcost_cons]; omega
 
 /-- tour-defn: `R ≜ cost ≤ cost°` -/
 def R : _root_.Rel (Tour C).El (Tour C).El := fun t u => cost tc t ≤ cost tc u
 /-- `Q ≜ R ∩ next₂ next₂° ∩ head₂ head₂°` (freyd's `Q`) -/
 def Q : _root_.Rel (Tour C).El (Tour C).El := fun t u =>
-  cost tc t ≤ cost tc u ∧ next t.1 = next u.1 ∧ next t.2 = next u.2 ∧ head t.1 = head u.1 ∧ head t.2 = head u.2
+  cost tc t ≤ cost tc u ∧ nextEl t.1 = nextEl u.1 ∧ nextEl t.2 = nextEl u.2 ∧ headEl t.1 = headEl u.1 ∧
+    headEl t.2 = headEl u.2
 
 /-- `dropl` keeps `Q`: both cost deltas are the same number, and the heads and second cities are fixed by `Q` -/
-theorem droplQ (a : C.El) (u u' : (Tour C).El) (hq : Q tc u u') : Q tc (dropl a u) (dropl a u') := by
+theorem droplQ (a : C.El) (u u' : (Tour C).El) (hq : Q tc u u') : Q tc (droplEl a u) (droplEl a u') := by
   obtain ⟨hc, hn1, hn2, hh1, hh2⟩ := hq
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [cost_dropl, cost_dropl, hn1, hh1, hh2]; omega
-  · show next (replaceHead a u.1) = next (replaceHead a u'.1)
-    rw [next_replaceHead, next_replaceHead]; exact hn1
-  · show next (cons a u.2) = next (cons a u'.2)
-    rw [next_cons, next_cons]; exact hh2
-  · show head (replaceHead a u.1) = head (replaceHead a u'.1)
-    rw [head_replaceHead, head_replaceHead]
-  · show head (cons a u.2) = head (cons a u'.2)
-    rw [head_cons, head_cons]
+  · exact (next_replaceHead a u.1).trans (hn1.trans (next_replaceHead a u'.1).symm)
+  · exact hh2
+  · exact (head_replaceHead a u.1).trans (head_replaceHead a u'.1).symm
+  · rfl
 
 /-- `dropr` keeps `Q` -/
-theorem droprQ (a : C.El) (u u' : (Tour C).El) (hq : Q tc u u') : Q tc (dropr a u) (dropr a u') := by
+theorem droprQ (a : C.El) (u u' : (Tour C).El) (hq : Q tc u u') : Q tc (droprEl a u) (droprEl a u') := by
   obtain ⟨hc, hn1, hn2, hh1, hh2⟩ := hq
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [cost_dropr, cost_dropr, hn2, hh1, hh2]; omega
-  · show next (cons a u.1) = next (cons a u'.1)
-    rw [next_cons, next_cons]; exact hh1
-  · show next (replaceHead a u.2) = next (replaceHead a u'.2)
-    rw [next_replaceHead, next_replaceHead]; exact hn2
-  · show head (cons a u.1) = head (cons a u'.1)
-    rw [head_cons, head_cons]
-  · show head (replaceHead a u.2) = head (replaceHead a u'.2)
-    rw [head_replaceHead, head_replaceHead]
+  · exact hh1
+  · exact (next_replaceHead a u.2).trans (hn2.trans (next_replaceHead a u'.2).symm)
+  · rfl
+  · exact (head_replaceHead a u.2).trans (head_replaceHead a u'.2).symm
 
 /-- tour-mono, the `dropl` row at `Q`: `F(Q) [start, dropl] ⊑ [start, dropl] Q` -/
-theorem monoL :
-    (JF C).relator.map (Q tc) ≫ (Core.Rel.graph f₁ ≫ 𝟙) ≤ (Core.Rel.graph f₁ ≫ 𝟙) ≫ Q tc := by
-  rintro s m ⟨t, hst, y, hy, rfl⟩
+@[rel law] theorem monoL :
+    [inl, (𝟙 × Q tc) ≫ inr] ≫ [start, dropl] ≤ ([start, dropl] : Obj.F (C × C) (Tour C) C ⟶ Tour C) ≫ Q tc := by
+  rw [startDropl, show ([inl, (𝟙 × Q tc) ≫ inr] : Obj.F (C × C) (Tour C) C ⟶ Obj.F (C × C) (Tour C) C) =
+    (Lang.plusF (C.prod C) C).relator.map (Q tc) from junc_inl_eq_liftRel _]
+  rintro s m ⟨t, hst, hy⟩
   subst hy
   rcases s with p | ⟨a, u⟩ <;> rcases t with p' | ⟨b, u'⟩ <;>
     simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
-      Core.Relator.idR] at hst
+        Core.Relator.idR] at hst
   · obtain rfl : p = p' := Sum.liftRel_inl_inl.1 hst
-    exact ⟨_, ⟨_, rfl, rfl⟩, le_rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨_, rfl, le_rfl, rfl, rfl, rfl, rfl⟩
   · exact (Sum.not_liftRel_inl_inr hst).elim
   · exact (Sum.not_liftRel_inr_inl hst).elim
   · obtain ⟨ha, hq⟩ := Sum.liftRel_inr_inr.1 hst
     obtain rfl : a = b := ha
-    exact ⟨dropl a u, ⟨_, rfl, rfl⟩, droplQ tc a u u' hq⟩
+    exact ⟨droplEl a u, rfl, droplQ tc a u u' hq⟩
 
 /-- tour-mono, the `dropr` row at `Q`: `F(Q) [start, dropr] ⊑ [start, dropr] Q` -/
-theorem monoR :
-    (JF C).relator.map (Q tc) ≫ (Core.Rel.graph f₂ ≫ 𝟙) ≤ (Core.Rel.graph f₂ ≫ 𝟙) ≫ Q tc := by
-  rintro s m ⟨t, hst, y, hy, rfl⟩
+@[rel law] theorem monoR :
+    [inl, (𝟙 × Q tc) ≫ inr] ≫ [start, dropr] ≤ ([start, dropr] : Obj.F (C × C) (Tour C) C ⟶ Tour C) ≫ Q tc := by
+  rw [startDropr, show ([inl, (𝟙 × Q tc) ≫ inr] : Obj.F (C × C) (Tour C) C ⟶ Obj.F (C × C) (Tour C) C) =
+    (Lang.plusF (C.prod C) C).relator.map (Q tc) from junc_inl_eq_liftRel _]
+  rintro s m ⟨t, hst, hy⟩
   subst hy
   rcases s with p | ⟨a, u⟩ <;> rcases t with p' | ⟨b, u'⟩ <;>
     simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
-      Core.Relator.idR] at hst
+        Core.Relator.idR] at hst
   · obtain rfl : p = p' := Sum.liftRel_inl_inl.1 hst
-    exact ⟨_, ⟨_, rfl, rfl⟩, le_rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨_, rfl, le_rfl, rfl, rfl, rfl, rfl⟩
   · exact (Sum.not_liftRel_inl_inr hst).elim
   · exact (Sum.not_liftRel_inr_inl hst).elim
   · obtain ⟨ha, hq⟩ := Sum.liftRel_inr_inr.1 hst
     obtain rfl : a = b := ha
-    exact ⟨dropr a u, ⟨_, rfl, rfl⟩, droprQ tc a u u' hq⟩
+    exact ⟨droprEl a u, rfl, droprQ tc a u u' hq⟩
+
+/-- `Q` is reflexive -/
+@[rel law] theorem qRefl : 𝟙 ≤ Q tc := by rintro p _ rfl; exact ⟨le_rfl, rfl, rfl, rfl, rfl⟩
+/-- `Q` is transitive -/
+@[rel law] theorem qTrans : Q tc ≫ Q tc ≤ Q tc := by
+  rintro p r ⟨q, ⟨h1, a1, a2, a3, a4⟩, h2, b1, b2, b3, b4⟩
+  exact ⟨h1.trans h2, a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4⟩
+/-- `Q ⊑ R` -/
+@[rel law] theorem qR : Q tc ≤ R tc := fun _ _ h => h.1
+/-- `R` is transitive -/
+@[rel law] theorem rTrans : R tc ≫ R tc ≤ R tc := by rintro p r ⟨q, h1, h2⟩; exact le_trans h1 h2
+
+end
 
 /-- The data of Theorem 8.2 at the tours (companion tour-laws, B&dM p.215): `f₁ = [start, dropl]`,
-    `f₂ = [start, dropr]`, `p₁ = p₂ = 𝟙`, sorted by `⊤` (`merge ⊤ = cat`), thinned by `Q`, minimised by `R`. -/
-noncomputable def tourThin : Core.BinThin (JF C).relator (Tour C).El where
+    `f₂ = [start, dropr]`, `p₁ = p₂ = 𝟙`, sorted by `⊤` (`merge ⊤ = cat`), thinned by `Q`, minimised by `R`, from the
+    book's premises in rel words: `Q` a preorder below the preorder `R`, and tour-mono (`hl`, `hr`; `monoL`, `monoR`
+    at the cost's `Q`). -/
+def tourThin (Q R : Tour C ⟶ Tour C) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hQR : Q ≤ R) (hR : R ≫ R ≤ R)
+    (hl : [inl, (𝟙 × Q) ≫ inr] ≫ [start, dropl] ≤ ([start, dropl] : Obj.F (C × C) (Tour C) C ⟶ Tour C) ≫ Q)
+    (hr : [inl, (𝟙 × Q) ≫ inr] ≫ [start, dropr] ≤ ([start, dropr] : Obj.F (C × C) (Tour C) C ⟶ Tour C) ≫ Q) :
+    Core.BinThin (Lang.plusF (C.prod C) C).relator (Tour C).El where
   f₁ := f₁
   f₂ := f₂
   p₁ := 𝟙
   p₂ := 𝟙
   le := ⊤
-  Q := Q tc
-  R := R tc
+  Q := Q
+  R := R
   hp₁ := le_rfl
   hp₂ := le_rfl
-  Q_refl := by rintro p _ rfl; exact ⟨le_rfl, rfl, rfl, rfl, rfl⟩
-  Q_trans := by
-    rintro p r ⟨q, ⟨h1, a1, a2, a3, a4⟩, h2, b1, b2, b3, b4⟩
-    exact ⟨h1.trans h2, a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4⟩
-  Q_le_R := fun _ _ h => h.1
-  R_trans := by rintro p r ⟨q, h1, h2⟩; exact le_trans h1 h2
-  mono₁ := monoL tc
-  mono₂ := monoR tc
+  Q_refl := hQ1
+  Q_trans := hQ
+  Q_le_R := hQR
+  R_trans := hR
+  mono₁ := by
+    rw [Relation.comp_eq]
+    rwa [startDropl, show ([inl, (𝟙 × Q) ≫ inr] : Obj.F (C × C) (Tour C) C ⟶ Obj.F (C × C) (Tour C) C) =
+      (Lang.plusF (C.prod C) C).relator.map Q from junc_inl_eq_liftRel _] at hl
+  mono₂ := by
+    rw [Relation.comp_eq]
+    rwa [startDropr, show ([inl, (𝟙 × Q) ≫ inr] : Obj.F (C × C) (Tour C) C ⟶ Obj.F (C × C) (Tour C) C) =
+      (Lang.plusF (C.prod C) C).relator.map Q from junc_inl_eq_liftRel _] at hr
   le_refl := le_top
   le_trans := le_top
   le_conn := le_sup_left
   ord₁ := fun s t _ => ⟨_, rfl, _, trivial, rfl⟩
   ord₂ := fun s t _ => ⟨_, rfl, _, trivial, rfl⟩
 
-/-- the journeys' initial algebra -/
-noncomputable abbrev I (C : Obj) := Lang.PF.initial (JF C)
+/-- every tour of a journey, listed: the bound that makes `Λ⦇start, dropl ∪ dropr⦈ʳₚ` entire -/
+def toursL (q : C.El × C.El) : List C.El → List (Tour C).El
+  | [] => [startEl q]
+  | a :: xs => (toursL q xs).flatMap fun t => [droplEl a t, droprEl a t]
 
-/-- `jrec` is a fold: `⟨𝟙, jrec w c⟩ = ⦇[⟨wrap, w⟩, ⟨cons (𝟙 × π₁), c (𝟙 × ·)⟩]⦈` into `Journey × β` (the
-    paramorphism as a fold of the tupled algebra), the unique solution of the fold equation (`fold_unique`) -/
-theorem jrec_fold {β : Type} (w : C.El × C.El → β) (c : C.El → (Journey C).El → β → β) :
-    Core.Rel.graph (fun x => (x, jrec w c x)) = (I C).fold (Core.Rel.graph (Sum.elim (fun p => (wrap p, w p))
-      fun q : C.El × ((Journey C).El × β) => (cons q.1 q.2.1, c q.1 q.2.1 q.2.2))) := by
-  refine (I C).fold_unique _ (funext fun s => funext fun r => propext ⟨?_, ?_⟩)
-  · rintro ⟨x, hx, hr⟩
-    obtain rfl : x = (JF C).alpha s := hx
-    obtain rfl := hr
-    rcases s with (p : C.El × C.El) | ⟨(a : C.El), (y : (Journey C).El)⟩
-    · refine ⟨.inl p, ?_, ?_⟩
-      · simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod,
-          Core.Relator.const, Core.Relator.idR]
-        exact Sum.LiftRel.inl rfl
-      · show _ = (wrap p, w p)
-        rw [← jrec_wrap w c p]; rfl
-    · refine ⟨.inr (a, (y, jrec w c y)), ?_, ?_⟩
-      · simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod,
-          Core.Relator.const, Core.Relator.idR]
-        exact Sum.LiftRel.inr ⟨rfl, rfl⟩
-      · show _ = (cons a y, c a y (jrec w c y))
-        rw [← jrec_cons w c a y]; rfl
-  · rintro ⟨t, ht, hr⟩
-    obtain rfl := hr
-    rcases s with (p : C.El × C.El) | ⟨(a : C.El), (y : (Journey C).El)⟩ <;>
-      rcases t with (p' : C.El × C.El) | ⟨(b : C.El), (u : (Journey C).El × β)⟩ <;>
-      simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
-        Core.Relator.idR] at ht
-    · obtain rfl : p = p' := Sum.liftRel_inl_inl.1 ht
-      refine ⟨wrap p, rfl, ?_⟩
-      show (wrap p, w p) = (wrap p, jrec w c (wrap p))
-      rw [jrec_wrap]
-    · exact (Sum.not_liftRel_inl_inr ht).elim
-    · exact (Sum.not_liftRel_inr_inl ht).elim
-    · obtain ⟨ha, hu⟩ := Sum.liftRel_inr_inr.1 ht
-      obtain rfl : a = b := ha
-      obtain rfl : u = (y, jrec w c y) := hu
-      refine ⟨cons a y, rfl, ?_⟩
-      show (cons a y, c a y (jrec w c y)) = (cons a y, jrec w c (cons a y))
-      rw [jrec_cons]
+/-- A journey has finitely many tours: `Λ⦇start, dropl ∪ dropr⦈ʳₚ` is entire, `thinningFold`'s premise in the set
+    model (as `paraDom` for the paragraphs). -/
+@[rel law] theorem tourDom : dom (Λ (⦇start, dropl ⊔ dropr⦈ʳₚ : Journey C ⟶ Tour C)) = 𝟙 := by
+  have sub : (⦇start, dropl ⊔ dropr⦈ʳₚ : Journey C ⟶ Tour C) ≤ fun x t => t ∈ toursL x.2 x.1 := by
+    rintro ⟨xs, q⟩ t h
+    rw [foldRP_iff] at h
+    induction xs generalizing t with
+    | nil =>
+      rw [startGraph] at h
+      exact List.mem_singleton.2 h
+    | cons a xs ih =>
+      obtain ⟨c, hc, hd⟩ := h
+      simp only [toursL, List.mem_flatMap]
+      refine ⟨c, ih c hc, ?_⟩
+      rcases hd with hd | hd
+      · rw [droplGraph] at hd
+        exact hd ▸ List.mem_cons_self ..
+      · rw [droprGraph] at hd
+        exact hd ▸ List.mem_cons_of_mem _ (List.mem_singleton_self _)
+  exact lamBoundEntire fun x => ⟨toursL x.2 x.1, fun t h => sub x t h⟩
 
-/-- tour-defn: the specification step `[start, dropl ∪ dropr]` -/
-noncomputable def spec : _root_.Rel ((C.El × C.El) ⊕ (C.El × (Tour C).El)) (Tour C).El :=
-  Core.Rel.graph f₁ ⊔ Core.Rel.graph f₂
+/-- `E = 𝟙` is `α°`-closed, Theorem 8.2's premise on the inputs it reads -/
+@[rel law] theorem tourE : (𝟙 ≫ (Core.Rel.graph (I C).alpha)° : _root_.Rel (Journey C).El ((Lang.plusF (C.prod C) C).relator.F (Journey C).El)) ≤
+    𝟙 ≫ (Core.Rel.graph (I C).alpha)° ≫ (Lang.plusF (C.prod C) C).relator.map 𝟙 :=
+  le_of_eq (by rw [Core.Relator.map_id, Relation.comp_eq])
 
-/-- the book's thinned step `cpL ⟨list f₁, list f₂⟩ merge(⊤) thinL(Q)` at `tourThin` -/
-noncomputable def step :
-    _root_.Rel ((C.El × C.El) ⊕ (C.El × (Tour C).L.El)) (Tour C).L.El :=
-  (Lang.listPlusCp (C.prod C) C).cpL ≫ Core.Rel.rpair (Core.listRelator.map (Core.Rel.graph (tourThin tc).f₁) ≫
-      Core.Sorting.spec.filter (tourThin tc).p₁)
-    (Core.listRelator.map (Core.Rel.graph (tourThin tc).f₂) ≫
-      Core.Sorting.spec.filter (tourThin tc).p₂) ≫
-    Core.Sorting.spec.merge (tourThin tc).le ≫ Core.Sorting.spec.thinL (tourThin tc).Q
-
-/-- every tour of a journey, listed: the bound that makes `Λ⦇spec⦈` entire -/
-noncomputable def tours : (Journey C).El → List (Tour C).El :=
-  jrec (fun p => [start p]) fun a _ ts => ts.flatMap fun t => [dropl a t, dropr a t]
-
-/-- A journey has finitely many tours: `Λ⦇spec⦈` is entire, `thinningFold`'s premise in the set model (as
-    `paraDom` for the paragraphs). -/
-theorem tourDom : dom (Λ ((I C).fold spec : Journey C ⟶ Tour C)) = 𝟙 := by
-  have sub : ((I C).fold spec : Journey C ⟶ Tour C) ≤ fun x t => t ∈ tours x := by
-    refine Core.Rel.mu_le ?_
-    rintro x m ⟨s, hs, t, ht, hm⟩
-    obtain rfl : x = (JF C).alpha s := hs
-    have hm : m = f₁ t ∨ m = f₂ t := hm
-    rcases s with (p : C.El × C.El) | ⟨(a : C.El), (y : (Journey C).El)⟩ <;>
-      rcases t with (p' : C.El × C.El) | ⟨(b : C.El), (u : (Tour C).El)⟩ <;>
-      simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
-        Core.Relator.idR] at ht
-    · obtain rfl : p = p' := Sum.liftRel_inl_inl.1 ht
-      show m ∈ tours (wrap p)
-      unfold tours; rw [jrec_wrap]
-      rcases hm with rfl | rfl <;> exact List.mem_singleton_self _
-    · exact (Sum.not_liftRel_inl_inr ht).elim
-    · exact (Sum.not_liftRel_inr_inl ht).elim
-    · obtain ⟨ha, hu⟩ := Sum.liftRel_inr_inr.1 ht
-      obtain rfl : a = b := ha
-      have hu : u ∈ tours y := hu
-      show m ∈ tours (cons a y)
-      unfold tours; rw [jrec_cons, List.mem_flatMap]
-      rcases hm with rfl | rfl
-      · exact ⟨u, hu, List.mem_cons_self ..⟩
-      · exact ⟨u, hu, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩
-  exact lamBoundEntire fun x => ⟨tours x, fun t h => sub x t h⟩
-
-/-- companion tour-laws (§8.6, B&dM p.215): the fold that thins the candidate tours at each city by `Q`, then
-    `setify est(R)`, refines `Λ⦇[start, dropl ∪ dropr]⦈ est(R)`: Theorem 8.2 (`thinningFold`) at `PF.initial` of
-    `F(X) = (C × C) + C × X` with `listPlusCp (C × C) C`. -/
-theorem tourLaws :
-    ((I C).fold (step tc) ≫ setify ≫ est (R tc) : Journey C ⟶ Tour C) ≤
-      Λ ((I C).fold spec : Journey C ⟶ Tour C) ≫ est (R tc) :=
-  calc ((I C).fold (step tc) ≫ setify ≫ est (R tc) : Journey C ⟶ Tour C)
-      = 𝟙 ≫ (I C).fold (step tc) ≫ setify ≫ est (R tc) := Relation.eq_comp.symm
-    _ ≤ Λ ((I C).fold spec : Journey C ⟶ Tour C) ≫ est (R tc) :=
-      thinningFold (X := Journey C) (A := Tour C) (I C) (Lang.listPlusCp (C.prod C) C) (tourThin tc) 𝟙
-        _ _ _ _ rfl rfl (by simp only [spec, tourThin, Relation.comp_eq]; rfl)
-        (le_of_eq (by rw [Core.Relator.map_id, Relation.comp_eq])) (by rw [Relation.eq_comp]; exact le_rfl) tourDom
+/-- companion tour-laws (B&dM p.215): the program's step `cpL ⟨list [start, dropl], list [start, dropr]⟩ merge(⊤)
+    thinL(Q)` refines Theorem 8.2's body at `tourThin` (`mergeSpec`, `thinLSpec`; `filter 𝟙` keeps every candidate). -/
+@[rel law] theorem tourBody (Q : Tour C ⟶ Tour C) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (X : Journey C ⟶ (Tour C).L) :
+    𝟙 ≫ (Core.Rel.graph (I C).alpha)° ≫ (Lang.plusF (C.prod C) C).relator.map X ≫ [inl ≫ step Q, inr ≫ step Q] ≤
+      (Core.Rel.graph (I C).alpha)° ≫ (Lang.plusF (C.prod C) C).relator.map X ≫ (Lang.listPlusCp (C.prod C) C).cpL ≫
+        Core.Rel.rpair (Core.listRelator.map (Core.Rel.graph f₁) ≫ Core.Sorting.spec.filter 𝟙)
+          (Core.listRelator.map (Core.Rel.graph f₂) ≫ Core.Sorting.spec.filter 𝟙) ≫
+        Core.Sorting.spec.merge ⊤ ≫ Core.Sorting.spec.thinL Q := by
+  have keep : ∀ (f : (C.El × C.El) ⊕ (C.El × (Tour C).El) → (Tour C).El),
+      (Core.listRelator.map (Core.Rel.graph f) : _root_.Rel _ (List (Tour C).El)) ≤
+        Core.listRelator.map (Core.Rel.graph f) ≫ Core.Sorting.spec.filter 𝟙 :=
+    fun _ x y h => ⟨y, h, List.Sublist.refl _, fun _ => ⟨fun h => ⟨h, rfl⟩, And.left⟩⟩
+  rw [Relation.eq_comp, show ([inl ≫ step Q, inr ≫ step Q] : Obj.F (C × C) (Tour C).L C ⟶ (Tour C).L) = step Q from
+    Core.Rel.junc_eta _, step, startDropl, startDropr]
+  refine Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono
+    (Core.Rel.rpair_mono (keep _) (keep _))
+    (Core.Rel.comp_mono (mergeSpec le_top le_sup_left) (thinLSpec hQ1 hQ)))))
 
 end Rel.Programs.Bitonic

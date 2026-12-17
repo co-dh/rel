@@ -490,7 +490,6 @@ theorem alphaNonEmptyEl_onto {A : Obj} (y : A.L⁺.El) :
     `plusF A` is the A = B case. -/
 abbrev plusF (A : Obj) (B : Obj := A) : PF Obj true := .sum (.const A) (.prod (.const B) (.X 0) rfl) rfl
 
-
 /-- `α° ∋` of the non-empty fold is well-founded: below `a :: t` is `t`. -/
 theorem plusWf (A : Obj) (y : A.L⁺.El) :
     Acc (fun x a => ∃ s, (Core.Rel.graph (alphaNonEmptyEl (B := A)))° a s ∧ (plusF A).mem A.L⁺.El s x) y := by
@@ -556,5 +555,54 @@ def listPlusCp (A : Obj) (B : Obj := A) : Core.ListCp (plusF A B).relator Core.S
             exact Sum.LiftRel.inr ⟨rfl, hy⟩
           · obtain ⟨rfl, hx⟩ := Sum.liftRel_inr_inr.1 h'
             exact List.mem_map.2 ⟨x, hx, rfl⟩
+
+/-- `α` of `F(X) = P + A × X` on `[A] × P` (`plusF P A`): `p` is `([], p)`, `(a, (xs, p))` is `(a :: xs, p)` -/
+def alphaParam {A P : Obj} : (Obj.sum P (A.prod (A.L.prod P))).El → (A.L.prod P).El :=
+  Sum.elim (fun p => ([], p)) fun q => (q.1 :: q.2.1, q.2.2)
+
+theorem alphaParam_inj {A P : Obj} : Function.Injective (alphaParam (A := A) (P := P)) := by
+  rintro (p | ⟨a, xs, p⟩) (p' | ⟨a', xs', p'⟩) h <;> simp_all [alphaParam]
+
+theorem alphaParam_onto {A P : Obj} (y : (A.L.prod P).El) : ∃ s, alphaParam (A := A) (P := P) s = y := by
+  obtain ⟨_ | ⟨a, xs⟩, p⟩ := y
+  exacts [⟨.inl p, rfl⟩, ⟨.inr (a, xs, p), rfl⟩]
+
+/-- `α° ∋` of the parametrised fold is well-founded: below `(a :: xs, p)` is `(xs, p)`. -/
+theorem paramWf (A P : Obj) (y : (A.L.prod P).El) :
+    Acc (fun x a => ∃ s, (Core.Rel.graph (alphaParam (A := A) (P := P)))° a s ∧ (plusF P A).mem (A.L.prod P).El s x) y := by
+  obtain ⟨l, p⟩ := y
+  induction l with
+  | nil =>
+    refine ⟨_, fun x ⟨s, hs, hm⟩ => ?_⟩
+    rcases s with q | ⟨b, t, q⟩
+    · rcases hm with ⟨c, -, h⟩ | ⟨c, hc, -⟩
+      · exact h.elim
+      · simp [flip, Core.Rel.graph, Core.Rel.inr] at hc
+    · simp [flip, Core.Rel.graph, alphaParam] at hs
+  | cons a t ih =>
+    refine ⟨_, fun x ⟨s, hs, hm⟩ => ?_⟩
+    rcases s with q | ⟨b, t', q⟩
+    · simp [flip, Core.Rel.graph, alphaParam] at hs
+    · simp [flip, Core.Rel.graph, alphaParam] at hs
+      obtain ⟨⟨-, rfl⟩, rfl⟩ := hs
+      rcases hm with ⟨c, hc, -⟩ | ⟨c, hc, h⟩
+      · simp [flip, Core.Rel.graph, Core.Rel.inl] at hc
+      · simp only [flip, Core.Rel.graph, Core.Rel.inr] at hc
+        cases hc
+        rcases h with ⟨d, -, h⟩ | ⟨d, hd, rfl⟩
+        · exact h.elim
+        · simp [Core.Rel.graph] at hd
+          subst hd
+          exact ih
+
+/-- `[([], 𝟙), cons]`, the initial algebra of `F(X) = P + A × X` on `[A] × P`: `μ(P + A × X) ≅ [A] × P`, a list of
+    `A`'s ended by one `P` (freyd `ConsList P A`), whose fold is the parametrised right fold `⦇e, f⦈ʳₚ`
+    (`Prog.foldRPInitial`). -/
+def listParam (A P : Obj) : Core.InitialAlgebra (plusF P A).relator.toMonoRelator (A.L.prod P).El :=
+  .ofWf alphaParam
+    (Core.Rel.graph_comp_recip_of_injective fun _ _ h => alphaParam_inj h)
+    (Core.Rel.recip_comp_graph_of_surjective alphaParam_onto)
+    (plusF P A).membership (paramWf A P)
+
 end Rel.Lang
 
