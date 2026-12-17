@@ -463,7 +463,8 @@ theorem ValsB.gather_row {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {
 each owned row's `[lo, hi)` has `0 ≤ lo ≤ hi ≤ m` and the payload is `WFOn` all its rows; an `Opt` leaf (`o = true`) is
 no null on `P` and the filler (`Opt.filler`) off `P`, so two unowned rows read alike; a generic sum has tag `false` off `P`, and each summand owns the rows of `P` its tag names.
 `readVals` checks the cells (`cellBadMask`) and each producer keeps it, so a reader may take `[lo, hi)` as it is, where
-`ValsB.row` clamps it. -/
+`ValsB.row` clamps it. A cell side's `lo` and `hi` are in the writers' layout (`Enc.Valid`): a kernel answers one
+(`wordsFoR_closed`) and `Db.ownMap` maps no other, so a key read through `colMap` needs no `foRWords` check. -/
 def ColB.OwnedOn : {o : Bool} → {t : QAtomicType} → {n : USize} → ColB o t n → (Fin n.toNat → Prop) → Prop
   | false, _, _, _, _ => True
   | true, t, _, x, P => ∀ i, (P i → Opt.get x i ≠ none) ∧ (¬P i → Opt.get x i = Opt.filler t)
@@ -484,37 +485,43 @@ checks `d`. -/
 def ValsB.WFOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Prop) → Prop
   | _, .atom _, _, x, P => ColB.OwnedOn x P
   | _, .one, _, _, _ => True
-  | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+  | _, .fix F, n, ⟨m, lo, hi, d, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ Lang.PF.WFOn f (fun _ => True) ∧
       (∀ i, P i → TreeOK F.Sh.2 (sliceRows lo hi i (Lang.PF.row f))) ∧
-      ∀ i, P i →
+      (∀ i, P i →
         depthBadAt F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
           ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat]?.getD 0)
           (((ColB.rowsImpl hi)[i.1]?.getD 0).toInt.toNat - ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat)
-          ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none
+          ((ColB.rowsImpl lo)[i.1]?.getD 0).toInt.toNat [] = none) ∧
+      Enc.Valid n (ColB.enc lo) ∧ Enc.Valid n (ColB.enc hi)
   | _, .prod _ _, _, x, P => ValsB.WFOn x.1 P ∧ ValsB.WFOn x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+  | _, .arr _, n, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
-        (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f fun _ => True
+        (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
+      Enc.Valid n (ColB.enc lo) ∧ Enc.Valid n (ColB.enc hi)
   -- the `arr` clause and each owned cell's keys non-decreasing (decision Z): a bag is stored sorted, as a set is
-  | _, .bag b, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+  | _, .bag b, n, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
-      ∀ i, P i → (sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y
+      (∀ i, P i → (sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y) ∧
+      Enc.Valid n (ColB.enc lo) ∧ Enc.Valid n (ColB.enc hi)
   -- the `arr` clause and each owned cell ascending: `Obj.setRd` reads every other slice as the empty set
-  | _, .set b, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+  | _, .set b, n, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
-      ∀ i, P i → (sliceRows lo hi i (ValsB.row f)).Pairwise b.lt
-  | _, .vec k _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+      (∀ i, P i → (sliceRows lo hi i (ValsB.row f)).Pairwise b.lt) ∧
+      Enc.Valid n (ColB.enc lo) ∧ Enc.Valid n (ColB.enc hi)
+  | _, .vec k _, n, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
-      ∀ i, P i → (sliceRows lo hi i (ValsB.row f)).length = k
-  | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
+      (∀ i, P i → (sliceRows lo hi i (ValsB.row f)).length = k) ∧
+      Enc.Valid n (ColB.enc lo) ∧ Enc.Valid n (ColB.enc hi)
+  | _, .nonEmpty _, n, ⟨m, lo, hi, f⟩, P => ColB.OwnedOn lo P ∧ ColB.OwnedOn hi P ∧
       (∀ i, P i → 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
         (ColB.get hi i).toInt ≤ (m.toNat : Int)) ∧ ValsB.WFOn f (fun _ => True) ∧
-      ∀ i, P i → sliceRows lo hi i (ValsB.row f) ≠ []
+      (∀ i, P i → sliceRows lo hi i (ValsB.row f) ≠ []) ∧
+      Enc.Valid n (ColB.enc lo) ∧ Enc.Valid n (ColB.enc hi)
   | _, .sum a b, _, s, P => sumWFOf (fun x P => ValsB.WFOn (o := true) (A := a) x P)
       (fun y P => ValsB.WFOn (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.WFOn` of the columns of `F`'s shape rows. -/
@@ -562,7 +569,7 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
     simp only [ValsB.WFOn]
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
       (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl
-        (and_congr (forall_congr' fun i => by rw [h i]) (forall_congr' fun i => by rw [h i])))))
+        (and_congr (forall_congr' fun i => by rw [h i]) (and_congr (forall_congr' fun i => by rw [h i]) Iff.rfl)))))
   | _, .prod _ _, _, x, _, _, h => and_congr (ValsB.WFOn_congr x.1 h) (ValsB.WFOn_congr x.2 h)
   | _, .arr _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
@@ -572,7 +579,7 @@ theorem ValsB.WFOn_congr : {o : Bool} → {A : Obj} → {n : USize} → (x : Val
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, _, _, h | _, .vec _ _, _, ⟨m, lo, hi, f⟩, _, _, h => by
     simp only [ValsB.WFOn]
     exact and_congr (ColB.OwnedOn_congr lo h) (and_congr (ColB.OwnedOn_congr hi h)
-      (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl (forall_congr' fun i => by rw [h i]))))
+      (and_congr (forall_congr' fun i => by rw [h i]) (and_congr Iff.rfl (and_congr (forall_congr' fun i => by rw [h i]) Iff.rfl))))
   | _, .sum a b, _, s, _, _, h => by
     simp only [ValsB.WFOn]
     exact sumWFOf_congr (fun x _ _ h => ValsB.WFOn_congr x h) (fun y _ _ h => ValsB.WFOn_congr y h) h _
@@ -587,6 +594,17 @@ theorem Lang.PF.WFOn_congr : {o b : Bool} → {F : Lang.PF Obj b} → {n : USize
     exact sumWFOf_congr (fun x _ _ h => Lang.PF.WFOn_congr x h) (fun y _ _ h => Lang.PF.WFOn_congr y h) h _
   | _, _, .prod _ _ _, _, x, _, _, h => and_congr (Lang.PF.WFOn_congr x.1 h) (Lang.PF.WFOn_congr x.2 h)
 end
+
+/-- A column `ColB.gather` answers is in the writers' layout (`kgather_closed`). -/
+theorem ColB.valid_gathered {o : Bool} {t : QAtomicType} {m n : USize} {ix : Enc} {x : ColB o t n} {y : ColB o t m}
+    (h : ColB.gather m ix x = .ok y) : Enc.Valid m (ColB.enc y) := by
+  cases o
+  · change Arr.gather m ix x = .ok y at h; unfold Arr.gather at h; split at h
+    · rename_i hk; cases h; exact (kgather_closed hk).1
+    · cases h
+  · change Opt.gather m ix x = .ok y at h; unfold Opt.gather at h; split at h
+    · rename_i hk; cases h; exact (kgather_closed hk).1
+    · cases h
 
 /-- **`ColB.gather` keeps `WFOn` at an atom column**, over the rows whose index lands in `P`. -/
 theorem ColB.gather_wf {o : Bool} {t : QAtomicType} {m n : USize} {ix : Enc} {x : ColB o t n} {y : ColB o t m}
@@ -619,8 +637,9 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     split at h; · cases h
     rename_i L hL; split at h; · cases h
     rename_i H hH; cases h
-    obtain ⟨hl, hh, hb, hf⟩ := hx
-    refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf⟩
+    obtain ⟨hl, hh, hb, hf, -⟩ := hx
+    refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf, ColB.valid_gathered hL,
+      ColB.valid_gathered hH⟩
     obtain ⟨i1, e1, r1⟩ := ColB.gather_row lo hL j
     obtain ⟨i2, e2, r2⟩ := ColB.gather_row hi hH j
     obtain rfl : i1 = i := Fin.ext (e1.symm.trans e)
@@ -632,7 +651,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     split at h; · cases h
     rename_i L hL; split at h; · cases h
     rename_i H hH; cases h
-    obtain ⟨hl, hh, hb, hf, ha⟩ := hx
+    obtain ⟨hl, hh, hb, hf, ha, -⟩ := hx
     -- a gathered cell is its source row's cell, so its bounds and its members are that row's
     have hc : ∀ j : Fin m.toNat, ∀ i : Fin _, ((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat = i.1 →
         ColB.get L j = ColB.get lo i ∧ ColB.get H j = ColB.get hi i := fun j i e => by
@@ -641,7 +660,8 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
       obtain rfl : i1 = i := Fin.ext (e1.symm.trans e)
       obtain rfl : i2 = i1 := Fin.ext (e2.symm.trans e1)
       exact ⟨r1, r2⟩
-    refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf, fun j ⟨i, e, hp⟩ => ?_⟩
+    refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf, fun j ⟨i, e, hp⟩ => ?_,
+      ColB.valid_gathered hL, ColB.valid_gathered hH⟩
     · rw [(hc j i e).1, (hc j i e).2]; exact hb _ hp
     · simp only [sliceRows, (hc j i e).1, (hc j i e).2]; exact ha _ hp
   | _, .fix _, _, ⟨c, lo, hi, d, f⟩, y, h, P, hx => by
@@ -649,7 +669,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
     split at h; · cases h
     rename_i L hL; split at h; · cases h
     rename_i H hH; cases h
-    obtain ⟨hl, hh, hb, hf, ht, hd⟩ := hx
+    obtain ⟨hl, hh, hb, hf, ht, hd, -⟩ := hx
     -- a gathered cell is its source row's cell, so its bounds and its tree are that row's
     have hc : ∀ j : Fin m.toNat, ∀ i : Fin _, ((Enc.raw .i64 m ix)[j.1]?.getD 0).toNat = i.1 →
         ColB.get L j = ColB.get lo i ∧ ColB.get H j = ColB.get hi i := fun j i e => by
@@ -659,7 +679,7 @@ theorem ValsB.gather_wf {m : USize} {ix : Enc} : {o : Bool} → {A : Obj} → {n
       obtain rfl : i2 = i1 := Fin.ext (e2.symm.trans e1)
       exact ⟨r1, r2⟩
     refine ⟨ColB.gather_wf hL P hl, ColB.gather_wf hH P hh, fun j ⟨i, e, hp⟩ => ?_, hf, fun j ⟨i, e, hp⟩ => ?_,
-      fun j ⟨i, e, hp⟩ => ?_⟩
+      fun j ⟨i, e, hp⟩ => ?_, ColB.valid_gathered hL, ColB.valid_gathered hH⟩
     · rw [(hc j i e).1, (hc j i e).2]; exact hb _ hp
     · have hs : sliceRows L H j (Lang.PF.row f) = sliceRows lo hi i (Lang.PF.row f) := by
         simp only [sliceRows, (hc j i e).1, (hc j i e).2]
@@ -1660,19 +1680,19 @@ theorem ValsB.row_of_codes : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     show (ValsB.row x.1 i, ValsB.row x.2 i) = (ValsB.row x.1 i', ValsB.row x.2 i')
     rw [ValsB.row_of_codes x.1 P hw.1 h1 hc1 i i' hp hp' k1, ValsB.row_of_codes x.2 P hw.2 h2 hc2 i i' hp hp' k2]
   | _, .bag b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
-    congrArg Multiset.ofList (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    congrArg Multiset.ofList (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
-    ValsB.row_of_codes_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' k k'
+    ValsB.row_of_codes_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k'
       trivial trivial) i i' hp hp' hk
   | _, .set b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
-    congrArg b.setRd (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    congrArg b.setRd (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
   | _, .vec k b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
-    congrArg (Obj.vecRd k b) (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    congrArg (Obj.vecRd k b) (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
   | _, .nonEmpty b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hk =>
-    congrArg b.nonEmptyRd (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    congrArg b.nonEmptyRd (ValsB.row_of_codes_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' hk)
   | _, .sum _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hk => by
     simp only [ValsB.row]; simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes
@@ -2043,32 +2063,32 @@ theorem ValsB.codes_of_row : {o : Bool} → {A : Obj} → {n : USize} → (x : V
     rw [hs, hs, ValsB.codes_of_row x.1 P hw.1 h1 hc1 i i' hp hp' r1, ValsB.codes_of_row x.2 P hw.2 h2 hc2 i i' hp hp' r2]
   | _, .bag b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
     -- two owned cells are non-decreasing by key, an injective one, so equal bags are equal cells
-    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp'
       ((Multiset.coe_eq_coe.1 hr).eq_of_pairwise (fun x y _ _ h1 h2 => Obj.key_inj b x y (le_antisymm h1 h2))
-        (hw.2.2.2.2 i hp) (hw.2.2.2.2 i' hp'))
+        (hw.2.2.2.2.1 i hp) (hw.2.2.2.2.1 i' hp'))
   | _, .arr _, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr =>
-    ValsB.codes_of_row_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2 hfs hcs' k k'
+    ValsB.codes_of_row_arr hw hes hc (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k'
       trivial trivial) i i' hp hp' hr
   | _, .set b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
     -- two owned cells ascend, so each is the ascending list of its set (`Obj.elems`): equal rows are equal cells
     have e := congrArg Obj.elems (show b.setRd (sliceRows lo hi i (ValsB.row f)) =
       b.setRd (sliceRows lo hi i' (ValsB.row f)) from hr)
-    rw [Obj.setRd_of_pairwise (hw.2.2.2.2 i hp), Obj.setRd_of_pairwise (hw.2.2.2.2 i' hp'), Obj.elems_setOf,
+    rw [Obj.setRd_of_pairwise (hw.2.2.2.2.1 i hp), Obj.setRd_of_pairwise (hw.2.2.2.2.1 i' hp'), Obj.elems_setOf,
       Obj.elems_setOf] at e
-    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
   | _, .vec k b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
     have e := congrArg Subtype.val (show Obj.vecRd k b (sliceRows lo hi i (ValsB.row f)) =
       Obj.vecRd k b (sliceRows lo hi i' (ValsB.row f)) from hr)
-    simp only [Obj.vecRd, dif_pos (hw.2.2.2.2 i hp), dif_pos (hw.2.2.2.2 i' hp')] at e
-    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    simp only [Obj.vecRd, dif_pos (hw.2.2.2.2.1 i hp), dif_pos (hw.2.2.2.2.1 i' hp')] at e
+    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
   | _, .nonEmpty b, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
     have e := congrArg Subtype.val (show b.nonEmptyRd (sliceRows lo hi i (ValsB.row f)) =
       b.nonEmptyRd (sliceRows lo hi i' (ValsB.row f)) from hr)
-    simp only [Obj.nonEmptyRd, dif_pos (hw.2.2.2.2 i hp), dif_pos (hw.2.2.2.2 i' hp')] at e
-    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1⟩ hes hc
+    simp only [Obj.nonEmptyRd, dif_pos (hw.2.2.2.2.1 i hp), dif_pos (hw.2.2.2.2.1 i' hp')] at e
+    exact ValsB.codes_of_row_arr (B := b) ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2⟩ hes hc
       (fun {_} hfs {_} hcs' k k' => ValsB.codes_of_row f (fun _ => True) hw.2.2.2.1 hfs hcs' k k' trivial trivial) i i' hp hp' e
   | _, .sum _ _, n, s, P, hw, es, hes, cs, hc, i, i', hp, hp', hr => by
     simp only [ValsB.row] at hr; simp only [ValsB.WFOn] at hw; simp only [ValsB.cols] at hes
