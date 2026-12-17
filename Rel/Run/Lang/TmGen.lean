@@ -776,7 +776,7 @@ instance : ToExpr Prim where
     let ex (c : Name) (a : Lean.Expr) := mkApp3 (mkConst c [0, 0]) (mkConst ``String) (mkConst ``Lean.Name) a
     mkAppN (mkConst ``Prim.mk) #[toExpr r.sym, toExpr r.sig, toExpr r.conv, toExpr r.written, toExpr r.prelude,
       match r.aop with | .ok n => ex ``Except.ok (toExpr n) | .error e => ex ``Except.error (toExpr e),
-      toExpr r.mono, toExpr r.dem, toExpr r.num, toExpr r.native, toExpr r.pointwise, toExpr r.ord, toExpr r.keyLift,
+      toExpr r.mono, toExpr r.dem, toExpr r.num, toExpr r.native, toExpr r.ord, toExpr r.keyLift,
       toExpr r.sorted, toExpr r.map]
   toTypeExpr := mkConst ``Prim
 
