@@ -123,36 +123,22 @@ theorem Prim.den_zip {A B : Obj} :
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
-/-- `take({(∗,-1)}) at(0)` is `last`: `Tm.cutLit_negOne` then `Tm.headAt_den`. -/
-theorem Tm.cutLit_lastAt (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (k : Nat)
-    (xs : Obj.El (.arr B)) (a : Obj.El B) :
-    Tm.den ρ (.comp (B := .arr B) (Tm.cutLit B c cv os k .outl .outr
-      [18446744073709551615]) Tm.headAt) xs a ↔ ∃ ys, xs = ys ++ [a] := by
-  simp only [Tm.den, Relation.Comp, Tm.cutLit_negOne (B := B) (c := c) (cv := cv) (os := os) ρ k .outl .outr Prod.fst Prod.snd
-    (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ _ _ => by simp [Tm.den, Core.Rel.graph]) (fun _ => rfl),
-    Tm.headAt_den]
-  constructor
-  · rintro ⟨_, ⟨bs, b, rfl, rfl⟩, -, rfl⟩; exact ⟨bs, rfl⟩
-  · rintro ⟨bs, rfl⟩; exact ⟨[a], ⟨bs, a, rfl, rfl⟩, by simp, rfl⟩
-
 /-- `moves` of the cylinder program as it elaborates (`moves(x) = (up(x), x, down(x))`, `up = ⟨drop(1), at(0) τ⟩cat`,
-    `down = ⟨take(-1) at(0) τ, drop(-1)⟩cat`, `moves ≜ ⟦up, 𝟙, down⟧ = ⟨up, ⟨𝟙, down τ⟩cons⟩cons`): `take`/`drop` are
+    `down = ⟨last τ, rdrop(1)⟩cat`, `moves ≜ ⟦up, 𝟙, down⟧ = ⟨up, ⟨𝟙, down τ⟩cons⟩cons`): `drop`/`rdrop` are
     `Tm.cutLit` calls of the prelude at the object instantiation `os`, `at(0)` is `Tm.headAt`. -/
 def Tm.upCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
   Tm.call [] `Rel.Programs.listFix.up (some `Rel.Programs.listFix.up.conv) os
     (.comp (B := .prod (.arr B) (.arr B))
-    (.pair (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-        [1])
+    (.pair (Tm.cutLit B false .outr [1])
       (.comp (B := B) Tm.headAt (.prim (rowOf "τ")))) (.prim (rowOf "cat")))
 
 def Tm.downCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
   Tm.call [] `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os
     (.comp (B := .prod (.arr B) (.arr B))
-    (.pair (.comp (B := B) (.comp (B := .arr B)
-        (Tm.cutLit B `Rel.Programs.prelude.take (some `Rel.Programs.prelude.take.conv) os 1 .outl .outr
-          [18446744073709551615]) Tm.headAt) (.prim (rowOf "τ")))
-      (Tm.cutLit B `Rel.Programs.prelude.drop (some `Rel.Programs.prelude.drop.conv) os 1 .outr .outl
-        [18446744073709551615])) (.prim (rowOf "cat")))
+    (.pair (.comp (B := B) (Tm.lastCall B `Rel.Programs.prelude.last (some `Rel.Programs.prelude.last.conv) os)
+        (.prim (rowOf "τ")))
+      (Tm.cutLit B true .outl [1]))
+    (.prim (rowOf "cat")))
 
 theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
     (Tm.upCall B os).den ρ xs ys ↔ ∃ a as, xs = a :: as ∧ ys = as ++ [a] := by
@@ -167,8 +153,8 @@ theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr
 
 theorem Tm.downCall_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
     (Tm.downCall B os).den ρ xs ys ↔ ∃ bs c, xs = bs ++ [c] ∧ ys = c :: bs := by
-  simp only [Tm.downCall, ↓Tm.cutLit_lastAt, Tm.den, Relation.Comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat,
-    Tm.cutLit_dropLast]
+  simp only [Tm.downCall, Tm.den, Relation.Comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat, Tm.lastCall_den,
+    Tm.cutLit_rdropOne]
   constructor
   · rintro ⟨s, ⟨⟨e, ⟨zs, hzs⟩, hs1⟩, ⟨f, hf⟩⟩, hy⟩
     obtain ⟨-, he⟩ := List.append_inj' (hzs.symm.trans hf) (by simp)
