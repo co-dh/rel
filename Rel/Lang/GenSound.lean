@@ -8,6 +8,7 @@ public import Rel.Lang.GenKEst
 public import Rel.Lang.GenKFix
 public import Rel.Lang.GenKHylo
 public import Rel.Lang.Den
+public import Rel.Lang.RowDen
 public import Rel.Run.Lang.TmGen
 public import Rel.RepCast
 public import Rel.RepAlpha
@@ -1647,24 +1648,98 @@ theorem Tm.sel?_spec {A B : Obj} (t : Tm A B) {f : (n : USize) → Vals A n → 
     rw [Prod.mk.injEq]
   | _ => cases h
 
+/-- The `arithOps` row named `s` means `stepOn` of its verb (`rowDens`). -/
+theorem rowDens_arith {s : String} {k : UInt8} (hk : arithOps.lookup s = some k) :
+    rowDens.find? (·.1.sym == s) =
+      some ⟨⟨s, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩ := by
+  simp only [arithOps, List.lookup] at hk
+  repeat' (split at hk)
+  all_goals cases hk
+  all_goals (rename_i h; first | (subst h; rfl) | (obtain rfl := eq_of_beq h; rfl))
+
+/-- A row map (`Prim.map?`) after the keys of `D` keeps `WF` and holds `D ≫ Prim.den` row by row
+    (`Tab.arithMap_rows`, `succMap_rows`, `mixMap_rows`). -/
+theorem Prim.map?_spec {r : Prim} {A B : Obj} {g : {K : Obj} → Tab K A → Except String (Tab K B)}
+    (h : r.map? A B = some @g) {K : Obj} (D : Tab K A) {T : Tab K B} (hD : D.WF) (hg : g D = .ok T) :
+    T.WF ∧ ∀ k b, T.Holds k b ↔ ∃ a, D.Holds k a ∧ Prim.den r A B [] a b := by
+  have keyed : ∀ {n : USize} {Y : Vals K n} {X : Vals A n} {P : A.El → B.El → Prop},
+      (∀ k b, T.Holds k b ↔ ∃ i, Y.row i = k ∧ P (X.row i) b) →
+      ∀ k b, T.Holds k b ↔ ∃ a, (⟨n, Y, X⟩ : Tab K A).Holds k a ∧ P a b := fun hP k b => (hP k b).trans
+    ⟨fun ⟨i, e, hp⟩ => ⟨_, ⟨i, e, rfl⟩, hp⟩, fun ⟨_, ⟨i, e, rfl⟩, hp⟩ => ⟨i, e, hp⟩⟩
+  obtain ⟨n, Y, X⟩ := D
+  unfold Prim.map? at h
+  by_cases hσ : r.objs A B [] = some [B]
+  case neg => rw [if_pos hσ] at h; cases h
+  rw [if_neg (not_not.2 hσ)] at h
+  by_cases ha : (arithOps.lookup r.sym).isSome ∧ A = .prod B B
+  · rw [if_pos ha] at h; cases h; obtain ⟨hk, rfl⟩ := ha
+    obtain ⟨k, hk⟩ := Option.isSome_iff_exists.1 hk
+    rw [Prim.den_of_find (A := .prod B B) (B := B) (ss := []) (rowDens_arith hk) hσ ⟨rfl, rfl⟩]
+    exact ⟨Tab.arithMap_wf hg hD.1, keyed (Tab.arithMap_rows hk hg)⟩
+  rw [if_neg ha] at h
+  by_cases hs : A = B ∧ r.sym = "succ"
+  · rw [if_pos hs] at h; cases h; obtain ⟨rfl, hs⟩ := hs
+    have hf : rowDens.find? (·.1.sym == r.sym) =
+        some ⟨⟨"succ", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => succOn (σ₁ σ)⟩ := by rw [hs]; rfl
+    rw [Prim.den_of_find (A := A) (B := A) (ss := []) hf hσ ⟨rfl, rfl⟩]
+    exact ⟨Tab.succMap_wf hg hD.1, keyed (Tab.succMap_rows hg)⟩
+  rw [if_neg hs] at h
+  by_cases hm : A = B ∧ r.sym = "mix"
+  · rw [if_pos hm] at h; cases h; obtain ⟨rfl, hm⟩ := hm
+    have hf : rowDens.find? (·.1.sym == r.sym) =
+        some ⟨⟨"mix", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => mixOn (σ₁ σ)⟩ := by rw [hm]; rfl
+    rw [Prim.den_of_find (A := A) (B := A) (ss := []) hf hσ ⟨rfl, rfl⟩]
+    exact ⟨Tab.mixMap_wf hg hD.1, keyed (Tab.mixMap_rows hg)⟩
+  rw [if_neg hm] at h; cases h
+
+/-- A selection (`Tm.sel?`) after the keys of `D` keeps `WF` and holds `D ≫ ⟦t⟧` row by row (`Tm.sel?_spec`). -/
+theorem Tm.sel?_keyed {A B : Obj} (t : Tm A B) {f : (n : USize) → Vals A n → Vals B n} (hf : t.sel? = some f)
+    {K : Obj} (D : Tab K A) (hD : D.WF) :
+    (Tab.mk D.n D.key (f D.n D.val)).WF ∧ ∀ (ρ : Val) k b,
+      (Tab.mk D.n D.key (f D.n D.val)).Holds k b ↔ ∃ a, D.Holds k a ∧ t.den ρ a b := by
+  have s := Tm.sel?_spec t hf D.val
+  refine ⟨⟨hD.1, s.1 hD.2⟩, fun ρ k b => ⟨?_, ?_⟩⟩
+  · rintro ⟨i, rfl, rfl⟩; exact ⟨_, ⟨i, rfl, rfl⟩, (s.2 ρ i _).2 rfl⟩
+  · rintro ⟨_, ⟨i, rfl, rfl⟩, hb⟩; exact ⟨i, rfl, (s.2 ρ i b).1 hb⟩
+
+/-- **A map (`Tm.map?`) after the keys of `D`** keeps `WF` and holds `D ≫ ⟦t⟧`: a selection by `Tm.sel?_keyed`, a
+    row map by `Prim.map?_spec`, a composition by composing. -/
+theorem Tm.map?_spec {A B : Obj} (t : Tm A B) {g : {K : Obj} → Tab K A → Except String (Tab K B)}
+    (h : t.map? = some @g) {K : Obj} (D : Tab K A) {T : Tab K B} (hD : D.WF) (hg : g D = .ok T) :
+    T.WF ∧ ∀ (ρ : Val) k b, T.Holds k b ↔ ∃ a, D.Holds k a ∧ t.den ρ a b := by
+  induction t generalizing K with
+  | comp R S ihR ihS =>
+    simp only [Tm.map?] at h
+    obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨f₂, h₂, e⟩ := Option.bind_eq_some_iff.1 h
+    obtain rfl := Option.some.inj e
+    obtain ⟨M, hM, hT⟩ := Except.bind_eq_ok'.1 hg
+    obtain ⟨wM, sM⟩ := ihR h₁ D hD hM
+    obtain ⟨wT, sT⟩ := ihS h₂ M wM hT
+    refine ⟨wT, fun ρ k c => (sT ρ k c).trans ⟨?_, ?_⟩⟩
+    · rintro ⟨b, hb, hc⟩; obtain ⟨a, ha, hab⟩ := (sM ρ k b).1 hb; exact ⟨a, ha, b, hab, hc⟩
+    · rintro ⟨a, ha, b, hab, hc⟩; exact ⟨b, (sM ρ k b).2 ⟨a, ha, hab⟩, hc⟩
+  | prim r =>
+    simp only [Tm.map?] at h
+    obtain ⟨w, s⟩ := Prim.map?_spec h D hD hg
+    exact ⟨w, fun _ => s⟩
+  | _ =>
+    simp only [Tm.map?] at h
+    obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.1 h
+    obtain rfl := Except.ok.inj hg
+    exact Tm.sel?_keyed _ hf D hD
+
 /-- `GenK.select` keeps every table `WF`. -/
-theorem GenK.select_wf {A B C : Obj} {R : Rel A B} {t : Tm B C} {f : (n : USize) → Vals B n → Vals C n}
-    (h : t.sel? = some f) (wR : R.Wf) : (GenK.select R f).Wf :=
-  GenK.lift1_wf (fun _ hK => hK.dom) (fun r _ wr hu => by
-    obtain rfl := Except.ok.inj hu; exact ⟨wr.1, (Tm.sel?_spec t h r.val).1 wr.2⟩) wR
+theorem GenK.select_wf {A B C : Obj} {R : Rel A B} {t : Tm B C} {g : {K : Obj} → Tab K B → Except String (Tab K C)}
+    (h : t.map? = some @g) (wR : R.Wf) : (GenK.select R g).Wf :=
+  GenK.lift1_wf (fun _ hK => hK.dom) (fun r _ wr hu => (Tm.map?_spec t h r wr hu).1) wR
 
-/-- **`R ≫ t`, `t` a selection, is `R`'s table with its columns selected** (`GenK.select`). -/
+/-- **`R ≫ t`, `t` a map, is `R`'s table mapped row by row** (`GenK.select`, `Tm.map?_spec`). -/
 theorem GenK.select_sound {A B C : Obj} {R : Rel A B} {X : _root_.Rel A.El B.El} {t : Tm B C}
-    {f : (n : USize) → Vals B n → Vals C n} (h : t.sel? = some f) (ρ : Val) (hR : ∀ K, K.WF → R.Reps K X)
-    (wR : R.Wf) : ∀ K, K.WF → (GenK.select R f).Reps K (X ≫ t.den ρ) :=
-  GenK.lift1_sound (fun _ hK => hK.dom) hR wR fun _ r _ hu _ hr a c ha _ _ => by
-    obtain rfl := Except.ok.inj hu
-    have e := fun y => hr a y ha rfl trivial
-    have s := (Tm.sel?_spec t h r.val).2 ρ
-    constructor
-    · rintro ⟨i, rfl, rfl⟩; exact ⟨_, (e _).1 ⟨i, rfl, rfl⟩, (s i _).2 rfl⟩
-    · rintro ⟨b, hb, hc⟩; obtain ⟨i, rfl, rfl⟩ := (e b).2 hb; exact ⟨i, rfl, (s i c).1 hc⟩
-
+    {g : {K : Obj} → Tab K B → Except String (Tab K C)} (h : t.map? = some @g) (ρ : Val)
+    (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) : ∀ K, K.WF → (GenK.select R g).Reps K (X ≫ t.den ρ) :=
+  GenK.lift1_sound (fun _ hK => hK.dom) hR wR fun _ r _ hu wr hr a c ha _ _ =>
+    ((Tm.map?_spec t h r wr hu).2 ρ a c).trans (exists_congr fun b => and_congr_left' (hr a b ha rfl trivial))
 /-- `Tm.compGen` keeps every table `WF`. -/
 theorem Tm.compGen_wf {A B C : Obj} (S : Tm B C) {r : Rel A B}
     {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ S.size → Rel X Y} (wr : r.Wf)
