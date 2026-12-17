@@ -481,44 +481,28 @@ theorem stepColsAt_spec {t : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t
 
 /-! ### The unchecked path: operand bounds no row of `+ - *` can leave `i64` from -/
 
-/-- **`0 - |u|` above a word `L` not `nulWord`** bounds `u`: `u` is not the null and `|u| ≤ -L`. -/
-private theorem negAbs_bound (u L : UInt64) (hL : L ≠ nulWord)
-    (hb : L.toInt64 ≤ (0 - (if u.toInt64 < 0 then 0 - u else u)).toInt64) :
-    u.toInt64 ≠ Alg.nul ∧ -((-L.toInt64.toInt).toNat : Int) ≤ u.toInt64.toInt ∧
-      u.toInt64.toInt ≤ (-L.toInt64.toInt).toNat := by
-  have := UInt64.toNat_lt_size u; have := UInt64.toNat_lt_size L
-  have hn : Alg.nul.toInt = -2 ^ 63 := by decide
-  rw [ne_eq, ← UInt64.toNat_inj] at hL
-  rw [ne_eq, ← Int64.toInt_inj, hn]
-  simp only [nulWord, UInt64.reduceToNat] at hL
-  by_cases hc : u.toInt64 < 0 <;> simp only [hc, ite_true, ite_false] at hb <;>
-    simp only [Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, Tab.ti, Tab.tn, Int64.toInt_zero,
-      UInt64.toNat_zero] at hb hc ⊢ <;> simp only [UInt64.size] at * <;>
-    (repeat' split at hb) <;> (repeat' split at hc) <;> (repeat' split) <;> omega
-
-/-- **`absMax` bounds every word**: where it answers `some A`, no word of `x` is the null word and `|x i| ≤ A`. -/
+/-- **`absMax` bounds every word**: where it answers `some A`, no word of `x` is the null word and `|x i| ≤ A`
+(`colSpan_bound`: `lo ≤ x i ≤ hi`, `lo` not `2^63`). -/
 theorem absMax_bound {n : USize} {x : Arr .i64 n} {A : Nat} (h : absMax n x = .ok (some A)) (i : Nat)
     (hi : i < n.toNat) : (wd n x.enc i).toInt64 ≠ Alg.nul ∧ -(A : Int) ≤ (wd n x.enc i).toInt64.toInt ∧
       (wd n x.enc i).toInt64.toInt ≤ A := by
   unfold absMax at h
-  simp only [bind, Except.bind] at h
-  split at h; · cases h
-  rename_i z hz
-  split at h; · cases h
-  rename_i r h1
-  simp only [pure, Except.pure, Except.ok.injEq] at h
+  obtain ⟨⟨lo, hi'⟩, hs, h⟩ := Except.bind_eq_ok'.1 h
+  simp only [pure, Except.pure] at h
   split at h; · cases h
   rename_i hlo
   cases h
-  have hF : ∀ p ∈ [(n, x.enc), (n, x.enc)], hasNul p.2 = false := by simp [x.plain]
-  obtain ⟨s1, e1⟩ := kscan_ends_ok h1
-  rw [(kscan_ends rfl rfl (.inr hF) e1 h1).1] at hlo ⊢
-  have hf : ∀ a, chain [(.abs, 0), (.neg, 0)] a = .ok (0 - (if a.toInt64 < 0 then 0 - a else a)) := fun a => rfl
-  refine negAbs_bound _ _ hlo (Tab.kscan_fold_le (le := fun a b => a.toInt64 ≤ b.toInt64) (by decide)
-    (fun _ _ _ => Int64.le_trans) (fun a x v e => ?_) hf hz x.plain rfl e1 i hi)
-  simp only [Op.eval, Op.i, Except.ok.injEq] at e; subst e
-  by_cases hc : x.toInt64 < a.toInt64 <;> simp only [hc, ↓reduceIte] <;>
-    simp only [Int64.le_iff_toInt_le, Int64.lt_iff_toInt_lt] at * <;> omega
+  obtain ⟨h1, h2⟩ := Tab.colSpan_bound (f := id) (fun _ => rfl) hs x.plain i hi
+  change lo.toInt64 ≤ (wd n x.enc i).toInt64 at h1
+  change (wd n x.enc i).toInt64 ≤ hi'.toInt64 at h2
+  have hn : Alg.nul.toInt = -2 ^ 63 := by decide
+  have := UInt64.toNat_lt_size lo; have := UInt64.toNat_lt_size hi'; have := UInt64.toNat_lt_size (wd n x.enc i)
+  rw [← UInt64.toNat_inj] at hlo
+  simp only [nulWord, UInt64.reduceToNat] at hlo
+  rw [ne_eq, ← Int64.toInt_inj, hn]
+  simp only [Int64.le_iff_toInt_le, Tab.ti] at h1 h2 ⊢
+  simp only [UInt64.size] at *
+  (repeat' split at h1) <;> (repeat' split at h2) <;> (repeat' split) <;> omega
 
 /-- **`+ - *` within the bounds answer exactly**: operands not null with `|a| ≤ A`, `|b| ≤ B`, `A + B` (`*`: `A·B`)
 below `2^63`: `stepDen k` relates them to the wrapping word answer alone. -/
