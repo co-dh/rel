@@ -97,12 +97,22 @@ theorem otherTactic : (s : α → α → Prop) = r := calc
 
 -- (6) a calc step citing a theorem that is no Rel declaration
 /--
-error: `Rel.Lang.TestRelAttr.citesOther`, calc step at line 104: `[Eq.refl]` is no Rel declaration
+error: `Rel.Lang.TestRelAttr.citesOther`, calc step at line 104: `Eq.refl` resolves to [Eq.refl], no Rel declaration
 -/
 #guard_msgs in
 theorem citesOther : (r : α → α → Prop) = Eq := calc
   r = r  := Eq.refl _
   _ = Eq := rEq
+
+-- (20) a citation resolves in the scope it was written in: an `open … in` is closed before the linter runs
+/--
+error: `Rel.Lang.TestRelAttr.openIn`, calc step at line 115: `mpr` resolves to [Eq.mpr], no Rel declaration
+-/
+#guard_msgs in
+open Eq in
+theorem openIn : (r : α → α → Prop) = Eq := calc
+  r = r  := rfl
+  _ = Eq := mpr rfl rEq
 
 -- (7) `@[rel den]` in a ported module
 /--
@@ -133,7 +143,7 @@ theorem unfoldOnly : (s : α → α → Prop) = r := calc
 
 -- (13) a calc inside a step: the chain is one flat calc
 /--
-error: `Rel.Lang.TestRelAttr.nested`, calc step at line 141: a calc inside a step; flatten it into the chain, or prove the side fact as its own theorem and cite it
+error: `Rel.Lang.TestRelAttr.nested`, calc step at line 151: a calc inside a step; flatten it into the chain, or prove the side fact as its own theorem and cite it
 -/
 #guard_msgs in
 theorem nested : (s : α → α → Prop) = Eq := calc
@@ -142,7 +152,7 @@ theorem nested : (s : α → α → Prop) = Eq := calc
 
 -- (14) a step that is a bare Lean term
 /--
-error: `Rel.Lang.TestRelAttr.bare`, calc step at line 150: `Lean.Parser.Term.show` is a bare Lean term; a step is a cited Rel theorem applied to Rel terms, or `by rel_step [d, …] h`
+error: `Rel.Lang.TestRelAttr.bare`, calc step at line 160: `Lean.Parser.Term.show` is a bare Lean term; a step is a cited Rel theorem applied to Rel terms, or `by rel_step [d, …] h`
 -/
 #guard_msgs in
 theorem bare : (s : α → α → Prop) = Eq := calc
@@ -155,7 +165,7 @@ theorem iffDir (h : (r : α → α → Prop) = Eq ↔ (r : α → α → Prop) =
   _ = Eq := (h).1 rEq
 
 /--
-error: `Rel.Lang.TestRelAttr.andProj`, calc step at line 163: `(h).1` elaborates to [And.left], no direction of an `↔` or a Galois connection ([Iff.mp, Iff.mpr, GaloisConnection.le_u, GaloisConnection.l_le, GaloisConnection.le_iff_le])
+error: `Rel.Lang.TestRelAttr.andProj`, calc step at line 173: `(h).1` elaborates to [And.left], no direction of an `↔` or a Galois connection ([Iff.mp, Iff.mpr, GaloisConnection.le_u, GaloisConnection.l_le, GaloisConnection.le_iff_le])
 -/
 #guard_msgs in
 theorem andProj (h : (r : α → α → Prop) = Eq ∧ (r : α → α → Prop) = Eq) : (s : α → α → Prop) = Eq := calc
