@@ -51,12 +51,15 @@ def modOf (env : Environment) (n : Name) : Name :=
 def isRel (env : Environment) (n : Name) : Bool :=
   (relKind? env n).isSome || (relModExt.getState env).contains (modOf env n)
 
+/-- A structure declared under `Rel.Core` (`InitialAlgebra`, `RelObj`). -/
+def isCoreStruct (env : Environment) (s : Name) : Bool := isStructure env s && (`Rel.Core).isPrefixOf (modOf env s)
+
 /-- A Core class-level constant: `n` or its namespace is a structure declared under `Rel.Core` (`DivisionAllegory.thin`,
     `RelObj.of`), or `n` names an instance of one (`Lang.listSnoc : Core.InitialAlgebra …`, whose `alpha` is the snoc
     algebra; decision E); read from the declarations, so a new Core structure is vocabulary with no list to extend. -/
 def isCore (env : Environment) (n : Name) : Bool :=
-  let core := fun s => isStructure env s && (`Rel.Core).isPrefixOf (modOf env s)
-  [n, n.getPrefix].any core || ((env.find? n).bind (·.type.getForallBody.getAppFn.constName?)).any core
+  [n, n.getPrefix].any (isCoreStruct env) ||
+    ((env.find? n).bind (·.type.getForallBody.getAppFn.constName?)).any (isCoreStruct env)
 
 /-- The declarations of the current module a source range holds, in source order, auxiliary ones left out: internal
     names (matchers, `_proof`), constructors and recursors, and what has no source range (equation lemmas). -/
@@ -119,10 +122,14 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
     for a in args do
       -- an instance reached as an explicit argument (`Lattice.toSemilatticeInf` handed to a parent projection) is
       -- chosen by its type as well
-      -- an implicit argument (`Relation.Comp`'s carrier, the relator of `(listSnoc A).alpha`) is inferred from the
-      -- explicit ones, which are read: it is no term the program writes
-      unless (info.paramInfo[i]?.map fun p => !p.isExplicit || p.isProp).getD false ||
-          (← isClass? (← inferType a)).isSome do offVocab ok a
+      -- an implicit type (`Relation.Comp`'s carrier) or Core structure (the relator of `(listSnoc A).alpha`) is the
+      -- object a relation lives at, not a relation; any other implicit may be written (`(R := …)`) and is read
+      let t ← inferType a
+      let obj := fun _ : Unit => do
+        let t ← whnfR t
+        pure (t.isSort && !t.isProp || t.getAppFn.constName?.any (isCoreStruct (← getEnv)))
+      unless (info.paramInfo[i]?.map fun p => p.isInstImplicit || p.isProp).getD false || (← isClass? t).isSome ||
+          (!(info.paramInfo[i]?.map (·.isExplicit)).getD true && (← obj ())) do offVocab ok a
       i := i + 1
   | .lam .. => lambdaTelescope e fun xs b => do
     for x in xs do
