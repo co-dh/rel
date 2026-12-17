@@ -1,5 +1,7 @@
 import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
+-- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
+import Rel.Lang.PreludeLeanDen
 
 /-! # Sorting by selection
 
@@ -20,8 +22,8 @@ def z : Obj.one ⟶ N.L := {((), [5, 4, 3, 2, 1])}
 /-- the empty array -/
 def e : Obj.one ⟶ N.L := nil
 
-/-- B&dM's `perm snoc° ok`, written as the converse of the insertion it undoes because the converse of `perm` does
-not run; the two agree by `perm° = perm` and `ok° = ok`, which no calc here proves yet -/
+/-- B&dM's `perm snoc° ok`, written as the converse of the insertion it undoes; the converse of `perm` runs as
+`perm` (`permRecip`), and the two agree by `perm° = perm` and `ok° = ok`, which no calc here chains yet -/
 def select : N.L ⟶ N.L × N := (ok (leq 𝟙) ≫ snoc ≫ perm)°
 
 /-- The converse of a fold needs the arrays it folds: every rearrangement of an input. -/
@@ -45,7 +47,7 @@ def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨
 /--
 warning: #rel_compile: no `Rel.Programs.selsort.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
-warning: #rel_compile: no `Rel.Programs.selsort.select.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.ldivDen]
+warning: #rel_compile: no `Rel.Programs.selsort.select.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
 warning: #rel_compile: no `Rel.Programs.selsort.C.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---

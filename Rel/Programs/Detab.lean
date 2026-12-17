@@ -68,6 +68,7 @@ def C : Ch.L ⟶ Ch.L := ran (S (Λ ((⊤ : Obj.one ⟶ K) ≫ K.U) ≫ elems) c
 -- the rows `p ≫ Λ H ≫ est R` and `D ≫ entab ⊑ D ≫ Λ H ≫ est R` are not run: est's division runs R
 -- with its right side unbounded (`≤ on an unbounded object`), the same with `leq Col.U` placed on either side
 def H : Ch.L ⟶ Ch.L := (C ≫ detab)°
+-- `length°` runs only tested on pairs (est's), so `R` alone runs in no form: the error pinned below names it
 def R : Ch.L ⟶ Ch.L := Row.length ≫ leq Col.U ≫ Row.length°
 /-- the outputs of detab that are candidates -/
 def D : Ch.L ⟶ Ch.L := ran (C ≫ detab) ≫ C
@@ -114,6 +115,8 @@ def dRound : Ch.L ⟶ Ch.L := D ≫ entab ≫ detab
 def kTop : Obj.one ⟶ Col := ({((), ((0, 23), Ch.a)), ((), ((0, 24), Ch.a))} : Obj.one ⟶ (Col × Col) × Ch) ≫ k
 
 /--
+error: #rel_compile: `Rel.Programs.Detab.R`: the lazy converse of a row, R° reads R on its source's universe: [Ch] has no universe; compose a set of its elements before it (§a)
+---
 warning: #rel_compile: no `Rel.Programs.Detab.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
 warning: #rel_compile: no `Rel.Programs.Detab.S.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]

@@ -157,7 +157,7 @@ def theoremDecl (s : Syntax) (p : Pos) : C Decl := do
     if x.render 0 true != f.render 0 true then
       throw ⟨q, s!"the chain of `{n}` ends at {x.show}, not at its right side {f.show}"⟩
   modify fun st => { st with known := outer, ovars := [] }
-  pure (.«theorem» p n ps e f eq on hyps steps proof)
+  pure (.«theorem» p n ps e f eq on hyps steps proof false)
 
 /-- `φ : G₁ ⇝ G₂ by lemma` (P4 = J) as the theorem `φLax(R : α ⟶ β) : G₁(R) φ ⊑ φ G₂(R)`, `⊑` since a lax natural
     transformation is natural only up to `⊑`. A relator `G` is a name that takes one relation (`F`, `E`, a definition of
@@ -188,7 +188,7 @@ def laxDecl (s : Syntax) (p : Pos) : C Decl := do
       | none => bad "it is not in scope"
   let e := Expr.comp (← rel g₁ q₁) (.name q φ); let f := Expr.comp (.name q φ) (← rel g₂ q₂)
   let proof ← citeOf s[5]
-  pure (.«theorem» p th [⟨R, some (.var p "α", .var p "β")⟩] e f false none [] [] proof)
+  pure (.«theorem» p th [⟨R, some (.var p "α", .var p "β")⟩] e f false none [] [] proof false)
 
 def stmt (s : Syntax) : C Decl := do
   let p ← posOf s
@@ -1620,8 +1620,10 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
       | .check p _ _ _ _ (some proof) =>
         index := index + 1
         pure (p, proof, Name.mkSimple s!"check{index - 1}")
-      | .«theorem» p t _ _ _ _ _ _ _ (some (q, proof, _)) => pure (p, (q, proof), Name.mkSimple t)
-      | .«theorem» p t _ _ _ eq _ _ steps none =>
+      -- a law the Lean kernel checked has no certificate to give
+      | .«theorem» _ _ _ _ _ _ _ _ _ _ true => continue
+      | .«theorem» p t _ _ _ _ _ _ _ (some (q, proof, _)) _ => pure (p, (q, proof), Name.mkSimple t)
+      | .«theorem» p t _ _ _ eq _ _ steps none _ =>
         if steps.isEmpty then continue
         -- a theorem is checked against the heartbeat budget of its own, as a `theorem` command is, not the program's
         let (hb, ms) := (← IO.getNumHeartbeats, ← IO.monoMsNow)
@@ -2135,7 +2137,7 @@ def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read
     | _ => none
   -- each certified theorem `t` read at Core as `n.t.rel`, the name a `lean` theorem reads `t` by (`elabLean`), in the
   -- names it reads, `n`'s own first where two bodies agree
-  let fold ← if prog.any (· matches .«theorem» ..) then progFold n opens else Meta.Simp.mkContext
+  let fold ← if prog.any (· matches .«theorem» _ _ _ _ _ _ _ _ _ _ false) then progFold n opens else Meta.Simp.mkContext
   let thms ← prog.filterMapM fun
     | .«theorem» p t .. => do
       let c := n.str t
