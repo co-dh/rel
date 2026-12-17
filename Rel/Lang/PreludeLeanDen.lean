@@ -1,5 +1,6 @@
 import Rel.Programs.Prelude.Lean
 import Rel.Lang.Laws.PermConv
+import Rel.Lang.LoopMerge
 
 /-! The meanings of the rows a Lean-prelude definition runs as (`Prim.isDef`), stated as that definition, in the
     simp set `rel_den`: a program's `den` then meets the definition where its run term holds the row. Not in the
@@ -660,5 +661,110 @@ theorem foldSum_iff {l : List Int64} (hl : ∀ x ∈ l, 0 ≤ x.toInt) (t : Int6
         ⟨hnul _ (by omega), hnul _ hx, by omega, by omega, Int64.toInt_inj.1 ?_⟩⟩
       rw [Int64.toInt_add, hu, ht]; simp only [Int.bmod]; split <;> omega
 
-end Rel.Prelude
+section Loop
+variable {I B X U : Obj}
 
+/-- **foldI reads as its row**: the prelude's `foldI e S`, written with `⦇ ⦈`, `⊓` and `ran`, means `foldIDen e S`;
+    the seed `⊤ ran⟨𝟙, e π₂⟩` met with `𝟙` is the coreflexive `ran⟨𝟙, e π₂⟩` the row starts from. -/
+theorem foldIRow (e : I ⟶ B × B) (S : (I × B) × A ⟶ I × B) : (foldI e S : I × A.L ⟶ B) = Row.foldI e S := by
+  have hc {Y : Obj} {Z : Type} [Inhabited Z] (C : _root_.Rel Y.El Y.El) (h : C ≤ 𝟙) :
+      𝟙 ⊓ C° ≫ (⊤ : _root_.Rel Z Y.El)° ≫ ⊤ ≫ C = C :=
+    le_antisymm (fun a b ⟨e, m, h1, _, _, _, _, h2⟩ => by
+        cases e; obtain rfl := h _ _ h1; exact h1)
+      fun a b hab => by obtain rfl := h _ _ hab; exact ⟨rfl, a, hab, default, trivial, a, trivial, hab⟩
+  unfold foldI
+  simp only [rel_den, rel_hom]
+  rw [hc _ inf_le_left]
+  rfl
+/-- **loop reads as its row** (`loopDen`): `loop T = foldI ⟨𝟙, 𝟙⟩ ⟨π₁ π₁, ⟨π₁ π₂, π₂⟩ T⟩` (`foldIRow`), whose start and
+    step are `loopDen`'s written as maps. -/
+theorem loopRow (T : X × U ⟶ X) : (loop T : X × U.L ⟶ X) = Row.loop T := by
+  unfold loop
+  rw [foldIRow]
+  simp only [rel_den, rel_hom]
+  unfold Lang.loopDen
+  congr 1
+  · funext x y; apply propext; simp [Core.Rel.rpair, Core.Rel.graph, Prod.ext_iff, eq_comm]
+  · congr 1
+    · funext x y; apply propext; simp [Core.Rel.graph, Relation.Comp]
+    · funext x y; apply propext; simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.rprodMap, Relation.Comp]
+open Classical in
+/-- **merge reads as its row**: the prelude's clocked `loop` (`loopRow`) steps by `mstep` at `Q`'s test, so it ends at
+    `List.merge` (`loopDen_merge`), the row `merge(cor Q)`. -/
+theorem mergeRow (Q : A ⟶ A) : (merge Q : A.L × A.L ⟶ A.L) = Row.merge (cor Q) := by
+  have outer : ∀ (T : ((A.L × A.L) × A.L) × A ⟶ (A.L × A.L) × A.L) (le : A.El → A.El → Bool),
+      (∀ s e w, T (s, e) w ↔ (s.1.1 ≠ [] ∨ s.1.2 ≠ []) ∧ w = Lang.mstep le s) → ∀ p ys,
+      ((⟨⟨𝟙, nil⟩, cat⟩ ≫ Row.loop T ≫ π₂ : A.L × A.L ⟶ A.L) p ys ↔ ys = List.merge p.1 p.2 le) := by
+    intro T le hT p ys
+    obtain ⟨x, y⟩ := p
+    have hl := Lang.loopDen_merge le T hT x y
+    have hn : ∀ (q : (A.L × A.L).El) l, (nil : A.L × A.L ⟶ A.L) q l ↔ l = [] := fun q l => by
+      simp only [nil, rel_den, rel_hom]; rw [Lang.lamDen_iff]
+      exact ⟨fun h => List.eq_nil_iff_forall_not_mem.2 fun c hc => (h.2 c).1 hc, fun e => e ▸ And.intro List.Pairwise.nil fun c => by simp⟩
+    have hcat : ∀ l, (cat : A.L × A.L ⟶ A.L) (x, y) l ↔ l = x ++ y := fun l => by
+      exact Prog.catRP_iff x y l
+    constructor
+    · rintro ⟨⟨⟨s1, n⟩, cl⟩, ⟨⟨rfl, hn'⟩, hc⟩, c, hlc, rfl⟩
+      obtain rfl := (hn _ _).1 hn'
+      obtain rfl := (hcat _).1 hc
+      exact congrArg Prod.snd ((hl c).1 hlc)
+    · rintro rfl
+      exact ⟨(((x, y), []), x ++ y), by simp [pair, Core.Rel.rpair, hn, hcat],
+        _, (hl _).2 rfl, rfl⟩
+  unfold merge
+  dsimp only
+  rw [loopRow]
+  refine Core.Rel.ext fun p ys => (outer _ (fun a b => decide (Q a b)) fun s e w => ?_) p ys |>.trans ?_
+  · have hd : ∀ (xs : A.L.El) b, («at» 0 : A.L ⟶ A) xs b ↔ xs.head? = some b := fun xs b => by
+      cases xs <;> simp [rel_den, rel_hom]
+    have hq : ∀ a b c, cor Q (a, b) c ↔ c = (a, b) ∧ Q a b := fun a b c => by
+      simp only [cor, rel_den, rel_hom, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, flip]
+      constructor
+      · rintro ⟨rfl, _, ⟨⟨_, rfl, h⟩, rfl⟩, _⟩
+        exact ⟨rfl, h⟩
+      · rintro ⟨rfl, h⟩
+        exact ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩
+    have hs : ∀ p l, (snoc : A.L × A ⟶ A.L) p l ↔ l = p.1 ++ [p.2] := fun p l => by
+      unfold snoc cat; rw [Prog.snocRow]; simp [Row.snoc, Core.Rel.graph]
+    obtain ⟨⟨xs, zs⟩, acc⟩ := s
+    simp only [rel_den, rel_hom]
+    simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph,
+      Core.Rel.rpair, Function.flip_def, hd, hq, hs]
+    obtain ⟨⟨w1, w2⟩, w3⟩ := w
+    rcases xs with _ | ⟨a, xs⟩ <;> rcases zs with _ | ⟨b, zs⟩
+    · simp [Lang.mstep]
+    · simp [Lang.mstep, eq_comm]
+    · simp [Lang.mstep, eq_comm]
+    · by_cases h : Q a b <;> simp [Lang.mstep, h, eq_comm]
+      constructor
+      · rintro ⟨_, _, h', rfl⟩
+        rcases h' with ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, -⟩ | ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, -⟩, -⟩ <;> subst_vars <;> exact ⟨⟨rfl, rfl⟩, rfl⟩
+      · rintro ⟨⟨rfl, rfl⟩, rfl⟩
+        exact ⟨acc, a, Or.inl ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl, rfl⟩, rfl⟩
+  · simp [Row.merge, Core.Rel.graph, cor, rel_den, rel_hom]
+
+/-- **merge-le-spec** (companion (8.10), B&dM p.91): the prelude `merge Q` refines `Sorting.spec.merge Q` (a
+    permutation of the two arrays, ordered when they are) for a transitive connected `Q`, so (8.10) holds of it; the
+    program is `List.merge` by `Q` (`mergeRow`). -/
+theorem mergeSpec {Q : A ⟶ A} (hQ : Q ≫ Q ≤ Q) (hc : ⊤ ≤ Q ⊔ Q°) :
+    (merge Q : A.L × A.L ⟶ A.L) ≤ Core.Sorting.spec.merge Q := by
+  classical
+  rw [mergeRow]
+  have hq : ∀ a b, cor Q (a, b) (a, b) ↔ Q a b := fun a b => by
+    simp only [cor, rel_den, rel_hom, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, flip]
+    constructor
+    · rintro ⟨-, _, ⟨⟨_, rfl, h⟩, rfl⟩, -⟩
+      exact h
+    · intro h
+      exact ⟨trivial, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩
+  rintro ⟨x, y⟩ m rfl
+  refine And.intro (List.merge_perm_append _) fun h1 h2 => ?_
+  have hs := List.pairwise_merge (le := fun a b => decide (cor Q (a, b) (a, b)))
+    (fun a b c hab hbc => by simp only [decide_eq_true_eq, hq] at hab hbc ⊢; exact hQ _ _ ⟨b, hab, hbc⟩)
+    (fun a b => by simpa [hq] using hc a b trivial) x y
+    (h1.imp fun h => by simpa [hq] using h) (h2.imp fun h => by simpa [hq] using h)
+  exact hs.imp fun h => by simpa [hq] using h
+
+end Loop
+
+end Rel.Prelude
