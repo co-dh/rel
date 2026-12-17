@@ -26,7 +26,6 @@ import Rel.Lang.TestDateLit
 import Rel.Lang.TestDateLitText
 import Rel.Lang.TestFloatArith
 import Rel.Lang.TestFloatArithText
-import Rel.Lang.TestIO
 import Rel.Lang.TestIOMain
 import Rel.Lang.TestNullband
 import Rel.Lang.TestRelAttr
