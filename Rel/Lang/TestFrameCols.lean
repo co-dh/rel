@@ -4,8 +4,8 @@ rel_module
 
 /-! The column rows of the frame library (plan M0), each API row once on the eight-row fixture `x` (`k = B A B C A C B A`,
     `v = 5 3 5 1 7 2 1 3`), against rows worked by hand: sum 27, quotient 27 div 8 = 3. The frame is `I ⟶ K × N`,
-    positions `I` the unbounded `Obj.long` (`FrameCalc`'s position object; the old `I = 0…15` only bounded it). The negative `take` row and `describe` are in `TestFrameColsT` (text front end);
-    `framePow`/`frameRound` are the namespace `Num` below. -/
+    positions `I` the unbounded `Obj.long` (`FrameCalc`'s position object; the old `I = 0…15` only bounded it).
+    `describe` runs in `TestFrameStat`; `framePow`/`frameRound` are the namespace `Num` below. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
 
@@ -44,6 +44,8 @@ def sm : Obj.one ⟶ N := summarize (L (x ≫ π₂) ≫ sum) x
 def cn : Obj.one ⟶ Obj.long := count (𝟙 : I ⟶ I) x
 def qt : Obj.one ⟶ N := summarize (L (x ≫ π₂) ≫ ⟨sum, length N.U⟩ ≫ Row.div) x
 def mn : Obj.one ⟶ N := summarize (L (x ≫ π₂) ≫ Λ «∋» ≫ elems ≫ «at» 0) x
+-- max as the last of the sorted set: q's `-1#`, the `rtake` of one (take/rtake project split/rsplit, owner M)
+def lst : Obj.one ⟶ N := summarize (L (x ≫ π₂) ≫ Λ «∋» ≫ elems ≫ rtake {((), 1)} ≫ «at» 0) x
 def cv : Obj.one ⟶ K.L := summarize (L (x ≫ π₁)) x
 -- the pair: rows where both frames have one; `|||` (hstack): none unless the lengths agree
 def pr : I ⟶ (K × N) × N := ⟨x, z⟩
@@ -82,6 +84,7 @@ def fn : I ⟶ K × N := filterBy (𝟙 : I ⟶ I) (𝟙 - Row.dom (π₂ ≫ bi
 #guard (prog.cn.map Tab.toList).toOption == some [((), 8)]
 #guard (prog.qt.map Tab.toList).toOption == some [((), 3)]
 #guard (prog.mn.map Tab.toList).toOption == some [((), 1)]
+#guard (prog.lst.map Tab.toList).toOption == some [((), 7)]
 #guard (prog.cv.map Tab.toList).toOption == some [((), [K.B, K.A, K.B, K.C, K.A, K.C, K.B, K.A])]
 #guard (prog.pr.map Tab.toList).toOption == some [(0, ((K.B, 5), 1)), (1, ((K.A, 3), 2)), (2, ((K.B, 5), 3))]
 #guard (prog.hs.map Tab.toList).toOption == some []
@@ -102,9 +105,9 @@ def fn : I ⟶ K × N := filterBy (𝟙 : I ⟶ I) (𝟙 - Row.dom (π₂ ≫ bi
 
 /-! `pow` (DataHaskell `x ^ i`, `i` an `Int`): the column expression `⟨c $ F, i $ F⟩ ≫ xexp`, the exponent a literal or
     a column; libm `pow` is exact on these, a negative base with an integer exponent included. `fround` (Haskell's
-    `round`: half to even, float to integral): the row `round : F ⟶ L`. The rows whose base is a cast integer column
-    stay in `TestFrameColsT`: `#rel_compile` reads `⟨a ≫ $, …⟩ ≫ xexp` at `a`'s own `i64` ("xexp runs on objects of f32,
-    f64 only"). -/
+    `round`: half to even, float to integral): the row `round : F ⟶ L`. A cast integer base is its own definition
+    (`af`, `vf`): `#rel_compile` reads an inline `⟨a ≫ $, …⟩ ≫ xexp` at `a`'s `i64` ("xexp runs on objects of f32, f64
+    only"). -/
 namespace Num
 
 abbrev F : Obj := .atom .f64
@@ -116,6 +119,12 @@ def b : I ⟶ F := {(0, 1.5), (1, -0.5), (2, 4.0)}
 def three : I ⟶ L := (⊤ : I ⟶ Obj.one) ≫ {((), 3)}
 def p3 : I ⟶ F := ⟨b, (⊤ : I ⟶ Obj.one) ≫ {((), 2.0)}⟩ ≫ Row.xexp
 def p4 : I ⟶ F := ⟨b, e ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
+-- a cast integer base: by a literal, by a column; `v^v` derived on the fixture, `v = 5 3 5 1 7 2 1 3`
+def af : I ⟶ F := a ≫ (Row.«$» : L ⟶ F)
+def pa : I ⟶ F := ⟨af, three ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
+def pe : I ⟶ F := ⟨af, e ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
+def vf : I ⟶ F := x ≫ π₂ ≫ (Row.«$» : N ⟶ F)
+def pv : I ⟶ (K × N) × F := ⟨x, ⟨vf, vf⟩ ≫ Row.xexp⟩
 def rc : I ⟶ F := {(0, 0.5), (1, 1.5), (2, 2.5), (3, -0.5), (4, -1.5), (5, 2.4), (6, 2.6), (7, -2.6)}
 def cr : I ⟶ L := rc ≫ Row.round
 -- derive `round v` on a frame whose `v` is `f64`
@@ -127,6 +136,11 @@ def yr : I ⟶ (K × F) × L := y ≫ ⟨𝟙, π₂ ≫ Row.round⟩
 -- by hand: `1.5^2 = 2.25`, `(-0.5)^2 = 0.25`, `1.5^3 = 3.375`, `4^0 = 1`
 #guard (prog.p3.map Tab.toList).toOption == some [(0, 2.25), (1, 0.25), (2, 16.0)]
 #guard (prog.p4.map Tab.toList).toOption == some [(0, 3.375), (1, 0.25), (2, 1.0)]
+-- by hand: `(-2)^3 = -8`, `3^3 = 27`, `0^3 = 0`; `3^2 = 9`, `0^0 = 1`, `1^5 = 1`; `5^5 = 3125`, `7^7 = 823543`
+#guard (prog.pa.map Tab.toList).toOption == some [(0, -8.0), (1, 27.0), (2, 0.0), (3, 1.0)]
+#guard (prog.pe.map Tab.toList).toOption == some [(0, -8.0), (1, 9.0), (2, 1.0), (3, 1.0)]
+#guard (prog.pv.map Tab.toList).toOption == some [(0, ((K.B, 5), 3125.0)), (1, ((K.A, 3), 27.0)), (2, ((K.B, 5), 3125.0)),
+  (3, ((K.C, 1), 1.0)), (4, ((K.A, 7), 823543.0)), (5, ((K.C, 2), 4.0)), (6, ((K.B, 1), 1.0)), (7, ((K.A, 3), 27.0))]
 -- ties `0.5 1.5 2.5 -0.5 -1.5` to the even `0 2 2 -0 -2` (`-0` is the `i64` `0`), `2.4 2.6 -2.6` to `2 3 -3`
 #guard (prog.cr.map Tab.toList).toOption == some [(0, 0), (1, 2), (2, 2), (3, 0), (4, -2), (5, 2), (6, 3), (7, -3)]
 #guard (prog.yr.map Tab.toList).toOption == some [(0, ((K.A, 2.5), 2)), (1, ((K.B, -2.6), -3)), (2, ((K.C, 3.5), 4))]
