@@ -15,14 +15,14 @@ rel_program frame where
     count(x : N ⟶ B) : 1 ⟶ N ≜ summarize(length, x)
     over(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ B×D ≜ ⟨x, x a agg((x a)°, f)⟩
 
-    -- row windows, q's `n#x` and `n_x`: `n : 1 ⟶ ℤ` is a signed count, as `−n` is no element of a bounded `ν`. `(<n)`
-    -- keeps `hi` and `Drop` moves `x`'s own positions down by `n` (`(+n)` has no domain at an unbounded `ν`, and below 0
-    -- is a position there), each gated by the sign of `n`; for `n < 0` the last `−n` rows are `Take`'s, renumbered by
-    -- `asc`, and the others `Drop`'s, `count + n` being negative when `−n` exceeds the rows
-    pos(n : 1 ⟶ ℤ) : 1 ⟶ N ≜ n $ N
-    cut(n : 1 ⟶ ℤ, x : N ⟶ B) : 1 ⟶ ℤ ≜ ⟨count(x) $ ℤ, n⟩plus
-    Take(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ (dom(dom(x) ⊤ dom(n ≥ {(∗,0)}°)) dom(< pos(n)°) x) ∪ (dom(dom(x) ⊤ dom(n < {(∗,0)}°)) dom(x) asc(dom(dom(x) $ ℤ dom(≥ cut(n, x)°))) x)
-    Drop(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ (dom(dom(x) ⊤ dom(n ≥ {(∗,0)}°)) (dom(x) dom(≥ pos(n)°) ⟨𝟙, ⊤ pos(n)⟩minus)° x) ∪ (dom(dom(x) ⊤ dom(n < {(∗,0)}°)) dom(dom(x) $ ℤ dom(< cut(n, x)°)) x)
+    -- a list word `w` on positions as a frame verb, as `FrameCalc.rows`: `w` of `x`'s ascending positions is a run of
+    -- them (`take` … keep one), so its rows are those below its length, moved up by its first; no `asc`, no membership test
+    rows(w : [N] ⟶ [N], x : N ⟶ B) : N ⟶ B ≜ dom(x) dom(< summarize(w length, x)°) ⟨𝟙, ⊤ summarize(w at(0), x)⟩plus x
+    -- q's `n#x`, `n_x`, `(−n)#x`, `(−n)_x` (owner M): no frame when `n` exceeds the count
+    Take(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(take(n), x)
+    Drop(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(drop(n), x)
+    RTake(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(rtake(n), x)
+    RDrop(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(rdrop(n), x)
     range(a : 1 ⟶ ℤ, b : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ Take(⟨b, a⟩minus, Drop(a, x))
     -- `dom(x)` before `asc`: a kept row's new position is one of `x`'s, the demand `asc` needs at an unbounded `ν`
     filterBy(p : B ⟶ B, x : N ⟶ B) : N ⟶ B ≜ dom(x) asc(pull(x, p)) x
