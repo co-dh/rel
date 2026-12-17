@@ -105,19 +105,20 @@ def suffix : A.L ⟶ A.L := cat° ≫ π₂
 def last : A.L ⟶ A := snoc° ≫ π₂
 /-- all but the first member; `[]` to `[]` -/
 def tail : A.L ⟶ A.L := cons° ≫ π₂ ⊔ (𝟙 - dom cons°)
-/-- Haskell's `drop n`: `tail` `n` times, a fold on `n : ℕ` with the list as parameter (§8 row 6′) -/
-def drop : Obj.nat × A.L ⟶ A.L := ⦇π₂, π₁ ≫ tail⦈ₚ
-/-- Haskell's `take n`: `hylo(c, [nil, cons])`, `c` ending at `n = 0` or `[]` and else reading `(m + 1, x :: xs)` as
-    `(x, (m, xs))` -/
-def take : Obj.nat × A.L ⟶ A.L :=
-  hyloL ((dom (π₁ ≫ ({((), 0)} : Obj.one ⟶ Obj.nat)°) ⊔ dom (π₂ ≫ (nil : Obj.one ⟶ A.L)°)) ≫ ⊤ ≫ inl ⊔
-    ((succ 𝟙)° × cons°) ≫ ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ ≫ inr) [nil, cons]
-/-- Mathlib's `List.rdrop`, q's `-n_x` (owner D): all but the last `n` members, `[]` once `n` reaches the length;
-    `drop` from the other end, the last member off `n` times (`snoc°` for `tail`'s `cons°`) -/
-def rdrop : Obj.nat × A.L ⟶ A.L := ⦇π₂, π₁ ≫ (snoc° ≫ π₁ ⊔ (𝟙 - dom snoc°))⦈ₚ
-/-- Mathlib's `List.rtake`, q's `-n#x` (owner D): the last `n` members, all once `n` reaches the length; the `ys` of
-    the cut `xs = rdrop(n, xs) ⧺ ys` -/
-def rtake : Obj.nat × A.L ⟶ A.L := ⟨rdrop, π₂ ≫ cat°⟩ ≫ dom (π₁ ⊓ π₂ ≫ π₁) ≫ π₂ ≫ π₂
+/-- the lists of length `n`, a coreflexive -/
+def sized (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := dom (Row.length ≫ n°)
+/-- the cut at `n`: `x ⧺ y ↦ (x, y)` with `length x = n`; runs as `lo + n` of the span -/
+def split (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := cat° ≫ (sized n × 𝟙)
+/-- the cut at `n` from the end: `length y = n`; runs as `hi − n` of the span -/
+def rsplit (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := cat° ≫ (𝟙 × sized n)
+/-- q's `n#x` for `n ≥ 0`; no image when `n` exceeds the length -/
+def take (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := split n ≫ π₁
+/-- q's `n_x` for `n ≥ 0` -/
+def drop (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := split n ≫ π₂
+/-- q's `(−n)#x`: the last `n` -/
+def rtake (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := rsplit n ≫ π₂
+/-- q's `(−n)_x`: all but the last `n` -/
+def rdrop (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := rsplit n ≫ π₁
 /-- the prefixes of a list, shortest first -/
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
@@ -221,16 +222,6 @@ def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 ---
 error: #rel_compile: `Rel.Prelude.fold1`: ran( ) reads its argument whole: 1 has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ran( ) reads its argument whole: 1 has no universe; compose a set of its elements before it (§a)
 ---
-error: #rel_compile: `Rel.Prelude.drop`: #rel_compile: `Rel.Prog.foldN`: no Rel term reads Rel.Core.Rel.junc e
-  S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
----
-error: #rel_compile: `Rel.Prelude.take`: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only; with the number checks left to each use: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only
----
-error: #rel_compile: `Rel.Prelude.rdrop`: #rel_compile: `Rel.Prog.foldN`: no Rel term reads Rel.Core.Rel.junc e
-  S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
----
-error: #rel_compile: `Rel.Prelude.rtake` names `rdrop`, which is left out
----
 error: #rel_compile: `Rel.Prelude.snag`: Bag(B) has no object in a rel_program; write the program as a rel_module; with the number checks left to each use: Bag(B) has no object in a rel_program; write the program as a rel_module
 ---
 error: #rel_compile: `Rel.Prelude.P`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
@@ -270,6 +261,18 @@ warning: #rel_compile: no `Rel.Prelude.prefix.den`: simp leaves the run term's s
 warning: #rel_compile: no `Rel.Prelude.suffix.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
 warning: #rel_compile: no `Rel.Prelude.last.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Prelude.split.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.rsplit.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.take.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.drop.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.rtake.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.rdrop.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
 warning: #rel_compile: no `Rel.Prelude.inits.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
 ---

@@ -1,3 +1,7 @@
-# clm2-b3 handoff
-Done: all 9 B3 files ported; full build and make noreduce listban pointfree prelude-sync axioms rc 0 at c00f3fa.
-Left: hand-back report only.
+# TAKE-SHORT handoff
+Done: Source.lean rows sized/split/rsplit/take/drop/rtake/rdrop (user's final spec, `C` named `sized`: the .rel parser reads C as an object);
+Lean.lean twins replace the Haskell take/drop and nat rdrop/rtake; PreludeRTake.lean deleted.
+Left: regenerate SourceLean (REL_CALC_EMIT), callers of take(-1)/drop(-1) -> last/rdrop(1) (ListFix up/down/splitOn,
+Frame lastOrNothing/describe, FrameJoin aj, Test/TakeDrop), PreludeTakeDrop + cutLit users (Cylinder, ListFix laws,
+SortConcrete, Edit, PreludeMerge, PreludeThinL), span row (Tab cut) for split/rsplit.
+Logs: /data/tmp/job/ts-*.log

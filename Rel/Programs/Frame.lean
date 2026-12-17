@@ -52,7 +52,7 @@ rel_program frame where
     next(n : 1 ⟶ N, x : N ⟶ B) : N ⟶ 1+B ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)
     -- the first and last row, null on an empty frame (`at(0)` of the ascending positions is the first)
     firstOrNothing(x : N ⟶ B) : 1 ⟶ 1+B ≜ tot(summarize(at(0), x) x)
-    lastOrNothing(x : N ⟶ B) : 1 ⟶ 1+B ≜ tot(summarize(take({(∗,-1)}) at(0), x) x)
+    lastOrNothing(x : N ⟶ B) : 1 ⟶ 1+B ≜ tot(summarize(last, x) x)
     -- the null rows of the nullable column `c`
     nulls(c : B ⟶ 1+C, x : N ⟶ B) : 1 ⟶ N ≜ count(filterNothing(c, x))
     -- q's fills: `r(i)` counts the valued rows `j ≤ i`, so `p` sends `i` to the valued row of equal count, the last
@@ -76,7 +76,7 @@ rel_program frame where
     -- q's `vs` at the separator `s` (a coreflexive, as `contains` takes it): a left fold appends each element to the
     -- last piece and cuts that piece where it ends in `s`; a fold, not `where` of the matches, because q keeps the
     -- leftmost non-overlapping ones, which only a left-to-right scan can pick (`"aba"` in `"ababa"` once)
-    splitOn(s : [A] ⟶ [A]) : [A] ⟶ [[A]] ≜ ⦇nil τ elems, a (e ∪ ((𝟙 − dom(e)) snoc))⦈ where a ≜ ⟨π₁ drop({(∗,-1)}), ⟨π₁ take({(∗,-1)}) at(0), π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
+    splitOn(s : [A] ⟶ [A]) : [A] ⟶ [[A]] ≜ ⦇nil τ elems, a (e ∪ ((𝟙 − dom(e)) snoc))⦈ where a ≜ ⟨π₁ rdrop({(∗,1)}), ⟨π₁ last, π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
     -- a regex as its automaton, the cells some run from the start `q` ends in an accepting state of `A`: the fold's
     -- step is the transition relation `T` (a relation, so `T` may be an NFA); compiling a regex to `T` is outside
     match(T : S×B ⟶ S, q : 1 ⟶ S, A : S ⟶ S) : [B] ⟶ [B] ≜ dom(⦇q, T⦈ A)

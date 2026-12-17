@@ -153,7 +153,7 @@ rel_program listFix where
     theorem fmapFusion(f : A ⟶ B, e : 1 ⟶ C, S : C×B ⟶ C) : L(f) ⦇e,S⦈ = ⦇e, (𝟙×f) S⦈ by Rel.Lang.Tm.fmap_fold_den
 
     up : [A] ⟶ [A] ≜ ⟨drop({(∗,1)}), at(0) τ elems⟩cat
-    down : [A] ⟶ [A] ≜ ⟨take({(∗,-1)}) at(0) τ elems, drop({(∗,-1)})⟩cat
+    down : [A] ⟶ [A] ≜ ⟨last τ elems, rdrop({(∗,1)})⟩cat
 
     -- the laws of the primitives `up` and `down` are made of: each moves positions only, so `L(S)` passes it
     theorem forkLe(X : A ⟶ B, R : B ⟶ C, T : B ⟶ D) : X ⟨R, T⟩ ⊑ ⟨X R, X T⟩ by Rel.Lang.Tm.comp_pair_le_den
@@ -165,8 +165,8 @@ rel_program listFix where
       ⟨X, Y⟩ cat L(S)
     theorem headLax(S : A ⟶ B) : L(S) at(0) ⊑ at(0) S by Rel.Lang.Tm.headLax_den
     theorem dropOneLax(S : A ⟶ B) : L(S) drop({(∗,1)}) ⊑ drop({(∗,1)}) L(S) by Rel.Lang.Tm.dropOneLax_den
-    theorem dropLastLax(S : A ⟶ B) : L(S) drop({(∗,-1)}) ⊑ drop({(∗,-1)}) L(S) by Rel.Lang.Tm.dropLastLax_den
-    theorem takeLastLax(S : A ⟶ B) : L(S) take({(∗,-1)}) ⊑ take({(∗,-1)}) L(S) by Rel.Lang.Tm.takeLastLax_den
+    theorem dropLastLax(S : A ⟶ B) : L(S) rdrop({(∗,1)}) ⊑ rdrop({(∗,1)}) L(S) by Rel.Lang.Tm.dropLastLax_den
+    theorem takeLastLax(S : A ⟶ B) : L(S) rtake({(∗,1)}) ⊑ rtake({(∗,1)}) L(S) by Rel.Lang.Tm.takeLastLax_den
 
     -- `⊑`, not `=`: `L(S)` before a fork splits it only one way
     theorem upLax(S : A ⟶ B) : L(S) up ⊑ up L(S) := calc

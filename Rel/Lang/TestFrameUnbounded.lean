@@ -33,7 +33,7 @@ rel_program frameUnboundedT where
     test count(x) = {(∗,8)}
     -- the integer quotient `sum div length` (`summarize` composes with `div`; not a mean)
     test summarize(L(x π₂) ⟨sum, length⟩div, x) = {(∗,3)}
-    test summarize(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(∗,7)}
+    test summarize(L(x π₂) Λ(∋) elems last, x) = {(∗,7)}
     test summarize(L(x π₂) Λ(∋) elems at(0), x) = {(∗,1)}
     test summarize(L(x π₁), x) = {(∗,B A B C A C B A)}
     test ⟨x, z⟩ = {(0,((B,5),1)),(1,((A,3),2)),(2,((B,5),3))}
@@ -68,7 +68,7 @@ rel_program frameUnboundedT where
     test Drop({(∗,-10)}, x) = 𝟘
     test rolling({(∗,3)}, L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,9),(4,13),(5,10),(6,10),(7,6)}
     test cumAgg(L(x π₂) sum, x) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
-    test cumAgg(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
+    test cumAgg(L(x π₂) Λ(∋) elems last, x) = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,7)}
     test cumSum(x π₂) = {(0,5),(1,8),(2,13),(3,14),(4,21),(5,23),(6,24),(7,27)}
     test sumsBy(x π₁, x π₂) = {(0,5),(1,3),(2,10),(3,1),(4,10),(5,3),(6,11),(7,13)}
     test firstOrNothing(x π₂) [{(∗,40)}, 𝟙] = {(∗,5)}
@@ -88,9 +88,9 @@ rel_program frameUnboundedT where
     test firstOcc(x) = {(0,0),(1,1),(2,3),(3,4),(4,5),(5,6)}
     test distinct(x) = {(0,(B,5)),(1,(A,3)),(2,(C,1)),(3,(A,7)),(4,(C,2)),(5,(B,1))}
     test aggregate(π₁, L(x π₂) sum, x) = {(0,(B,11)),(1,(A,13)),(2,(C,3))}
-    test aggregate(π₁, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) Λ(∋) elems last, x) = {(0,(B,5)),(1,(A,7)),(2,(C,2))}
     test aggregate(π₁, L(x π₂) Λ(∋) elems at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,1))}
-    ag3 : N ⟶ K×(N×(N×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0)⟩⟩, x)
+    ag3 : N ⟶ K×(N×(N×N)) ≜ aggregate(π₁, ⟨L(x π₂) sum, ⟨length, L(x π₂) Λ(∋) elems last⟩⟩, x)
     test ag3 = {(0,(B,(11,(3,5)))),(1,(A,(13,(3,7)))),(2,(C,(3,(2,2))))}
     vc2 : N ⟶ (K×N)×N ≜ aggregate(⟨π₁, π₂⟩, length, x)
     test vc2 = {(0,((B,5),2)),(1,((A,3),2)),(2,((C,1),1)),(3,((A,7),1)),(4,((C,2),1)),
@@ -101,7 +101,7 @@ rel_program frameUnboundedT where
     test vc = {(0,(B,3)),(1,(A,3)),(2,(C,2))}
     test collect(π₁, π₂, x) = {(0,(B,5 5 1)),(1,(A,3 7 3)),(2,(C,1 2))}
     test aggregate(π₁, L(x π₂) at(0), x) = {(0,(B,5)),(1,(A,3)),(2,(C,1))}
-    test aggregate(π₁, L(x π₂) take({(∗,-1)}) at(0), x) = {(0,(B,1)),(1,(A,3)),(2,(C,2))}
+    test aggregate(π₁, L(x π₂) last, x) = {(0,(B,1)),(1,(A,3)),(2,(C,2))}
     test countDistinct(x π₁) = {(∗,3)}
     test countDistinct(x π₂) = {(∗,5)}
     test countDistinct(x) = {(∗,6)}
