@@ -47,19 +47,21 @@ theorem subseqIff {B : Obj} (xs ys : B.L.El) : (subseq : B.L ⟶ B.L) xs ys ↔ 
 theorem LIff {A B : Obj} (S : A ⟶ B) (xs : A.L.El) (ys : B.L.El) : L S xs ys ↔ mapDen S xs ys := by
   rw [L, ← Lang.mapDen_eq_listRelator]
 
-/-- The fold's step `S = ⟨include, exclude⟩` is `Lang.SF`. -/
-theorem S_eq : (S : E × (E.L × E.L).L ⟶ E.L × E.L) = SF := by
+/-- The step `⟨include, π₂ F(C) concat⟩` is `Lang.SX C`: `S` and `⟨include, exclude₁(r)⟩` are its instances. -/
+theorem stepEq (C : E.L × E.L ⟶ E.L) : (pair incl (π₂ ≫ L C ≫ concat) : E × (E.L × E.L).L ⟶ E.L × E.L) = Lang.SX C := by
   refine Core.Rel.ext fun q w => ?_
-  show _ ↔ Lang.SX CH q w
   rw [Lang.SX_iff]
   have hg : ∀ (m : List (Obj.El (.prod (.arr .long) (.arr .long)))) (w : List (Obj.El (.arr .long))),
       mapDen (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) (Core.Rel.graph Prod.snd) m w ↔
         w = m.map Prod.snd := Lang.mapDen_graph (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) Prod.snd
-  simp only [S, incl, exclude, choose, pair, prod, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.rpair,
-    Core.Rel.rprodMap, Relation.Comp, cons, Core.Rel.graph, LIff, concatIff, hg, CH]
+  simp only [incl, pair, prod, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.rpair,
+    Core.Rel.rprodMap, Relation.Comp, cons, Core.Rel.graph, LIff, concatIff, hg]
   constructor
   · intro h; aesop
   · rintro ⟨h1, qs, hq, h2⟩; aesop
+
+/-- The fold's step `S = ⟨include, exclude⟩` is `Lang.SF`. -/
+theorem S_eq : (S : E × (E.L × E.L).L ⟶ E.L × E.L) = SF := stepEq choose
 
 /-- The program's forest hylo at any step `T`: unfold by `⟨𝟙, kids(B)⟩` cut to `E.U`, fold by `T`, is the forest fold of
     `T` whose children are cut to `E.U`. `fold`, `gfold` and `c` are its instances. -/
@@ -313,13 +315,18 @@ theorem partyList (B : E ⟶ E) (hb : B ≤ E.U ≫ B) (hl : E.U ≤ dom (Λ (pa
 /-- `c(B, r)` without the cut to `E.U` at each node, its step read as `Lang.ST`. -/
 def uncutC (B : E ⟶ E) (r : E ⟶ N) : E ⟶ N × N := Core.Rel.mu (forestStep (lamDen B°) (Lang.ST r inN))
 
-/-- On `E.U` `c(B, r)` is `uncutC` (`B ⊑ E.U B`: the recursion stays in `E.U`). -/
-@[rel law] theorem cCut (B : E ⟶ E) (r : E ⟶ N) (hb : B ≤ E.U ≫ B) : E.U ≫ c B r = E.U ≫ uncutC B r := by
-  have hc : c B r = Core.Rel.mu (forestStep (Core.Rel.corefl inE ≫ lamDen B°) (Lang.ST r inN)) := by
-    rw [← tallyEq]; exact hyloEq B (tally r)
+/-- On `E.U` the program's forest hylo at step `T` is the uncut forest fold (`B ⊑ E.U B`: the recursion stays in
+    `E.U`). -/
+theorem hyloCut {V : Obj} (B : E ⟶ E) (T : E × V.L ⟶ V) (hb : B ≤ E.U ≫ B) :
+    E.U ≫ Core.Rel.mu (fun X : E ⟶ V => E.U ≫ pair 𝟙 (kids B) ≫ prod 𝟙 (L X) ≫ T) =
+      E.U ≫ Core.Rel.mu (forestStep (lamDen B°) T) := by
   refine Core.Rel.ext fun a w => ⟨?_, ?_⟩ <;> rintro ⟨_, ⟨rfl, he⟩, h⟩ <;> refine ⟨a, ⟨rfl, he⟩, ?_⟩
-  · rw [hc] at h; exact (Lang.forest_cut_iff (kidsIn B hb) he w).1 h
-  · rw [hc]; exact (Lang.forest_cut_iff (kidsIn B hb) he w).2 h
+  · rw [hyloEq] at h; exact (Lang.forest_cut_iff (kidsIn B hb) he w).1 h
+  · rw [hyloEq]; exact (Lang.forest_cut_iff (kidsIn B hb) he w).2 h
+
+/-- On `E.U` `c(B, r)` is `uncutC`. -/
+@[rel law] theorem cCut (B : E ⟶ E) (r : E ⟶ N) (hb : B ≤ E.U ≫ B) : E.U ≫ c B r = E.U ≫ uncutC B r := by
+  unfold uncutC; rw [← tallyEq]; exact hyloCut B (tally r) hb
 
 /-- **The larger best cost is the cost of a best party** (`Lang.cMax_sem`), on `E.U`. Premises: `r` simple, `B ⊑ E.U B`,
     `E.U ⊑ dom(Λ(party(B)))`, `E.U party(B) ⊑ party(B) dom(cost(r))`. -/
@@ -335,5 +342,27 @@ def uncutC (B : E ⟶ E) (r : E ⟶ N) : E ⟶ N × N := Core.Rel.mu (forestStep
     obtain rfl := Lang.lamDen_unique _ hLp hLp'
     obtain ⟨hp, hmax⟩ := (Lang.estR_iff Lp p).1 hE
     exact key.2 ⟨p, hp, hmax, hcost⟩
+
+/-! ### The greedy fold: `gfold(B, r)` read as the forest fold of `Lang.SG` -/
+
+/-- `⟨include, exclude₁(r)⟩` is `Lang.SG`: exclude keeps the better part `Λ(choose) est(R(r)°)` of each child's pair. -/
+theorem gStepEq (r : E ⟶ N) : (pair incl (exclude₁ r) : E × (E.L × E.L).L ⟶ E.L × E.L) = Lang.SG r inN :=
+  (stepEq _).trans (congrArg Lang.SX (lamEst choose r))
+
+/-- `gfold(B, r)` without the cut to `E.U` at each node, its step read as `Lang.SG`. -/
+def uncutG (B : E ⟶ E) (r : E ⟶ N) : E ⟶ E.L × E.L := Core.Rel.mu (forestStep (lamDen B°) (Lang.SG r inN))
+
+/-- On `E.U` `gfold(B, r)` is `uncutG`. -/
+@[rel law] theorem gfoldCut (B : E ⟶ E) (r : E ⟶ N) (hb : B ≤ E.U ≫ B) : E.U ≫ gfold B r = E.U ≫ uncutG B r := by
+  unfold uncutG; rw [← gStepEq]; exact hyloCut B _ hb
+
+/-- **The better part of the greedy pair is a best party** (`Lang.gfoldBest_sem`), on `E.U`. Premises as `uncutMax`. -/
+@[rel law] theorem uncutGreedy (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B)
+    (hl : E.U ≤ dom (Λ (party B))) (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ uncutG B r ≫ lamDen choose ≫ Lang.estR r inN ≤ E.U ≫ lamDen (party B) ≫ Lang.estR r inN := by
+  rintro a p ⟨_, ⟨rfl, he⟩, g, hg, hp⟩
+  obtain ⟨Lp, hLp, hL⟩ := partyList B hb hl he
+  exact ⟨a, ⟨rfl, he⟩, Lp, hLp, Lang.gfoldBest_sem (hr := rSimple r hr) (hKE := kidsIn B hb)
+    (hP := partyCostP B r hb hc) a he g hg p hp Lp hL⟩
 
 end Rel.Programs.companyParty

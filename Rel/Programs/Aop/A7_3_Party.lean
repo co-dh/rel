@@ -111,5 +111,19 @@ theorem cMax (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E
     _ = E.U ≫ best B r ≫ Lang.Cost r inN := by rel_step [best] (lamEst (party B) r)
     _ = E.U ≫ best B r ≫ cost r := by rel_step [] (costEq r)
 
+open Rel.Programs.companyParty in
+/-- **gfoldBest** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.178, companion 07-optimisation.typ "Planning a
+    company party"): the better part of the greedy pair `gfold(B, r)` is a best party. Premises as `cMax`. On `E.U`
+    `gfold` is the uncut fold of `Lang.SG` (`gfoldCut`), `lamEst` reads `est(R(r)°)` as `Lang.estR`, and `uncutGreedy`
+    (from `Lang.gfoldBest_sem`) makes the pick a best party. -/
+theorem gfoldBest (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B) (hl : E.U ≤ dom (Λ (party B)))
+    (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ gfold B r ≫ Λ choose ≫ est (R r)° ≤ E.U ≫ best B r :=
+  calc E.U ≫ gfold B r ≫ Λ choose ≫ est (R r)° = E.U ≫ uncutG B r ≫ Λ choose ≫ est (R r)° := by
+        rel_step [] (gfoldCut B r hb)
+    _ = E.U ≫ uncutG B r ≫ Lang.lamDen choose ≫ Lang.estR r inN := by rel_step [] (lamEst choose r)
+    _ ≤ E.U ≫ Lang.lamDen (party B) ≫ Lang.estR r inN := by rel_step [] (uncutGreedy B r hr hb hl hc)
+    _ = E.U ≫ best B r := by rel_step [best] (lamEst (party B) r)
+
 end Rel.Programs.Aop
 
