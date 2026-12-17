@@ -2349,6 +2349,8 @@ variable {D I E : Obj}
           (e H ▸ hc')
     _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
 
+attribute [rel law] Core.Rel.junc_recip_junc
+
 /-- **Theorem 10.1 in context** (B&dM p.255) at the snoc base functor `F(X) = 1 + X × D`, as `greedySnoc`:
     `Core.InitialAlgebra.greedy_context` at `(foldF D).relator`, read through `lamEst`; monotonicity only on
     `R° ⊓ H° H`, the greedy condition only on `Q ⊓ T° T` (decompositions of one input). -/

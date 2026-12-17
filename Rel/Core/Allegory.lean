@@ -2648,6 +2648,16 @@ theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' �
         rel_step [] (DistributiveAllegory.junc_recip (C := RelObj) (S := RelObj.of (α ⊕ β)) (Z := RelObj.of γ)
           (i := inl) (j := inr) R S)
 
+/-- `[R, S]° [T, U] = R° T ⊔ S° U`: a junction conversed then a junction meet on the summands, `inl` and `inr` cancelling
+    against their own junction arm. -/
+theorem junc_recip_junc (R : Rel α γ) (S : Rel β γ) (T : Rel α δ) (U : Rel β δ) :
+    (junc R S)° ≫ junc T U = R° ≫ T ⊔ S° ≫ U :=
+  calc (junc R S)° ≫ junc T U = ((R° ≫ inl) ⊔ (S° ≫ inr)) ≫ junc T U := by rel_step [] (junc_recip R S)
+    _ = R° ≫ inl ≫ junc T U ⊔ S° ≫ inr ≫ junc T U := by
+        rel_step [] (DistributiveAllegory.sup_comp (C := RelObj) (R° ≫ inl) (S° ≫ inr) (junc T U))
+    _ = R° ≫ T ⊔ S° ≫ inr ≫ junc T U := by rel_step [] (inl_junc T U)
+    _ = R° ≫ T ⊔ S° ≫ U := by rel_step [] (inr_junc T U)
+
 @[gcongr] theorem junc_mono {R R' : Rel α γ} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
   calc junc R S ≤ junc R' S' := by
         rel_step [] (DistributiveAllegory.junc_mono (C := RelObj) (S := RelObj.of (α ⊕ β)) (Z := RelObj.of γ)

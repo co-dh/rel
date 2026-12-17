@@ -15,7 +15,8 @@ Ported over parameters: `k_mono` as `kMono`, `cost_alg_k` as `costAlgK`, `tardy_
 equations, `bmax` commutative and monotone, (10.7) `add_le`) hypotheses, as knapsack takes `Num.U` (owner R); the
 concrete program on `Obj.long` is `Rel.Programs.tardy`.
 `bagify_recip_alg` (its `⊑` half) as `bagifyRecipAlg`, `tardy_modular` as `tardyModular`, `Q_choice` as `qChoice` over
-a bag-penalty parameter `f` and `tardy_greedy` (10.3d) as `tardyGreedy`.
+a bag-penalty parameter `f` and `tardy_greedy` (10.3d) as `tardyGreedy`, `tardy_laws` as `tardyLaws` (Theorem 10.1 in context, `greedySnocContext`,
+at `H ≜ bagify°`, freyd `tardy_H`/`hylo_fixed` as `tardyFix`).
 Not ported: `R_eq` (a syntactic identity: `R` is defined as `cost ≫ ge° ≫ cost°`); `penalty_eq_bagPenalty`;
 `tardy_branch` (`est_arm₂_le` over `F Unit Job` with `Bag Job`); the runs are `Rel.Programs.tardy`'s. -/
 
@@ -59,6 +60,26 @@ theorem bagifyRecipCata :
   _ = [inl, (bagify° × 𝟙) ≫ inr] ≫ [nil, insertAny] :=
       by rel_step [] (Core.Rel.junc_comp (inl (A := Obj.one) (B := A.L × A)) (((bagify (A := A))° × 𝟙) ≫ inr)
         (junc (nil (A := Obj.one)) (insertAny (A := A))))
+
+
+/-- B&dM p.255 (freyd `hylo_fixed` at `tardy_H`): `H = bagify°` is the fixed point `β° F(bagify°) α = bagify°`,
+    `β = [nil, snag]`, `α = [nil, snoc]`: `β°` as a sum (`junc_recip`), the junctions taken apart, then `bagifyCata`'s
+    fold read back through its cancellation (`foldLCancel`) and conversed. -/
+theorem tardyFix :
+    ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)° ≫ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A))
+      ≫ [nil, Row.snoc] = (bagify : A.L ⟶ A.Bag)° := calc
+  ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)° ≫ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A))
+      ≫ [nil, Row.snoc]
+      = ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)° ≫ [nil, (bagify° × 𝟙) ≫ Row.snoc] := by
+        rel_step [] (Core.Rel.sumMap_junc 𝟙 ((bagify (A := A))° × 𝟙) (nil (A := Obj.one)) (Row.snoc (A := A)))
+  _ = (nil ≫ bagify)° ≫ nil ⊔ snag° ≫ (bagify° × 𝟙) ≫ Row.snoc := by
+        rel_step [] (Core.Rel.junc_recip_junc (nil (A := Obj.one) ≫ bagify (A := A)) snag (nil (A := Obj.one))
+          (((bagify (A := A))° × 𝟙) ≫ Row.snoc))
+  _ = (nil ≫ bagify)° ≫ nil ⊔ snag° ≫ (bagify × 𝟙)° ≫ Row.snoc := by rel_step [] (prodRecip (bagify (A := A)) 𝟙)
+  _ = (nil° ≫ (nil ≫ bagify) ⊔ Row.snoc° ≫ (bagify × 𝟙) ≫ snag)° := by rel_step [] rfl
+  _ = (nil° ≫ (nil ≫ bagify) ⊔ Row.snoc° ≫ (⦇nil ≫ bagify, snag⦈ × 𝟙) ≫ snag)° := by rel_step [] (bagifyCata (A := A))
+  _ = (⦇nil ≫ bagify, snag⦈ : A.L ⟶ A.Bag)° := by rel_step [nil] (foldLCancel (nil ≫ bagify) (snag (A := A)))
+  _ = (bagify : A.L ⟶ A.Bag)° := by rel_step [] (bagifyCata (A := A))
 
 section Cost
 
@@ -345,6 +366,60 @@ theorem tardyGreedy (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N 
           ([nil (A := Obj.one), Row.snoc (A := A)] ≫ cost))
   _ ≤ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A)) ≫ [nil, Row.snoc] ≫ R cost ge :=
         by rel_step [] (tardyTail zero penalty bmax cost ge hnil hsnoc hcomm hz hE habs hg hc hb)
+
+/-- B&dM p.255: `R = cost ≤ cost°` is reflexive, `cost` entire (`hE`) and `≥` reflexive (`hr`). -/
+theorem rRefl (cost : A.L ⟶ N) (ge : N ⟶ N) (hr : 𝟙 ≤ ge) (hE : 𝟙 ≤ cost ≫ cost°) : 𝟙 ≤ R cost ge :=
+  calc (𝟙 : A.L ⟶ A.L) ≤ cost ≫ cost° := hE
+    _ ≤ cost ≫ ge° ≫ cost° := by rel_step [] (Core.Rel.comp_mono (Core.Rel.recip_mono hr) (le_refl cost°))
+    _ = R cost ge := by rel_step [R] rfl
+
+/-- B&dM p.255: `R = cost ≤ cost°` is transitive, `cost` simple (`hS`) and `≥` transitive (`hge`). -/
+theorem rTrans (cost : A.L ⟶ N) (ge : N ⟶ N) (hge : ge ≫ ge ≤ ge) (hS : cost° ≫ cost ≤ 𝟙) :
+    R cost ge ≫ R cost ge ≤ R cost ge :=
+  calc R cost ge ≫ R cost ge = cost ≫ ge° ≫ cost° ≫ cost ≫ ge° ≫ cost° := by rel_step [R] rfl
+    _ ≤ cost ≫ ge° ≫ ge° ≫ cost° := by rel_step [] hS
+    _ ≤ cost ≫ ge° ≫ cost° := by rel_step [] (Core.Rel.recip_mono hge)
+    _ = R cost ge := by rel_step [R] rfl
+
+/-- B&dM p.255: `α = [nil, snoc]` is simple, the graph of the list algebra (`juncNilSnoc`). -/
+theorem nilSnocSimple : ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L)° ≫ [nil, Row.snoc] ≤ 𝟙 :=
+  calc ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L)° ≫ [nil, Row.snoc]
+      = (Core.Rel.graph (Rel.Lang.listSnoc A).alpha)° ≫ Core.Rel.graph (Rel.Lang.listSnoc A).alpha := by
+        rel_step [nil] (juncNilSnoc (A := A))
+    _ ≤ 𝟙 := by rel_step [] (Core.Rel.graph_simple (Rel.Lang.listSnoc A).alpha)
+
+/-- **tardy-laws** (10.3d headline), companion §10.3 (PDF p.148), B&dM p.257 (freyd `tardy_laws`): the schedule of
+    least maximum penalty is refined by the greedy fold committing a job of least penalty last,
+    `μX. Λ([nil, snag]°) est(Q) F(X) α ⊑ Λ(bagify°) est(R)` at `Q ≜ f ≤ f°`: Theorem 10.1 in context
+    (`greedySnocContext`) at `H ≜ bagify°` (`tardyFix`), monotonicity among schedules of one bag (`tardyMono`), the
+    greedy condition among decompositions of one bag (`tardyGreedy`), `R` a preorder (`rRefl`, `rTrans`), `α` simple
+    (`nilSnocSimple`). The integer facts are the parameters' premises; `Λ` entire on bags (`hT`, `hHd`: a bag has
+    finitely many decompositions and orderings) is a premise, as in `entabLaws`. -/
+theorem tardyLaws (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N)
+    (f : Obj.one + (A.Bag × A) ⟶ N) (hr : 𝟙 ≤ ge) (hge : ge ≫ ge ≤ ge) (hb1 : (ge × 𝟙) ≫ bmax ≤ bmax ≫ ge)
+    (hnil : nil ≫ cost = zero) (hsnoc : Row.snoc ≫ cost = ⟨π₁ ≫ cost, penalty⟩ ≫ bmax)
+    (hpen : (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ penalty = penalty) (hcomm : ⟨π₂, π₁⟩ ≫ bmax = bmax)
+    (hz : ⟨zero, zero⟩ ≫ bmax = zero) (hE : 𝟙 ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ 𝟙)
+    (hadd : insertAny ≤ π₁ ≫ R cost ge)
+    (habs : ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost
+      = ⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ ≫ bmax)
+    (hg : (g zero penalty)° ≫ g zero penalty ≤ 𝟙)
+    (hc : (([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost)° ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost
+      ≤ 𝟙)
+    (hb : (ge° × ge°) ≫ bmax ≤ bmax ≫ ge°)
+    (hf : ([inl, (bagify × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.Bag × A)) ≫ f = g zero penalty)
+    (hT : dom (Λ ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)°) = 𝟙)
+    (hHd : dom (Λ (bagify : A.L ⟶ A.Bag)°) = 𝟙) :
+    Core.Rel.mu (fun X => Λ ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)°
+        ≫ ((elems ≫ «∋») ⊓ (((f ≫ ge° ≫ f°) ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (X × 𝟙) ≫ inr] ≫ [nil, Row.snoc]) ≤
+      Λ (bagify : A.L ⟶ A.Bag)° ≫ ((elems ≫ «∋») ⊓ ((R cost ge ⊔ 𝟙) / (elems ≫ «∋»))°) :=
+  calc Core.Rel.mu (fun X => Λ ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)°
+        ≫ ((elems ≫ «∋») ⊓ (((f ≫ ge° ≫ f°) ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (X × 𝟙) ≫ inr] ≫ [nil, Row.snoc])
+    _ ≤ Λ (bagify : A.L ⟶ A.Bag)° ≫ ((elems ≫ «∋») ⊓ ((R cost ge ⊔ 𝟙) / (elems ≫ «∋»))°) := by
+        rel_step [] (greedySnocContext [nil (A := Obj.one) ≫ bagify (A := A), snag]° (f ≫ ge° ≫ f°)
+          [nil (A := Obj.one), Row.snoc (A := A)] bagify° (R cost ge) hT hHd tardyFix (rRefl cost ge hr hE) (rTrans cost ge hge hS)
+          (tardyMono zero penalty bmax cost ge hr hb1 hnil hsnoc hpen hE hS) nilSnocSimple
+          (tardyGreedy zero penalty bmax cost ge f hr hnil hsnoc hcomm hz hE hadd habs hg hc hb hf))
 
 end Cost
 
