@@ -16,9 +16,10 @@ Not ported:
 - RH_eq (1745), new_eq (1806), glue_eq (1811): syntactic identities of the definitions.
 - RH_eq_strict (1749), R_eq (1687): need `length°` at `[[α]]`, which has no universe.
 - partition_cata (1721): `partition` is a host function on `ConsList`.
-- old_eq (1816), prog_le_greedy (2043), secure_bmax (1767), secure_prefix (1761), van_7_14 (1876), van_7_19..21
+- old_eq (1816), prog_le_greedy (2043), secure_bmax (1767), secure_prefix (1761), van_7_19..21
   (1961-1963), van_mono (1956), van_mono_new (1915), van_strict_old (2015), van_fusion_cond (1826), van_laws (2034),
   van_spec (1732): need a signed amount and capacity, which the prelude cannot define.
+- van_7_14 (1876) is `van714`, over `R = ℓ O ℓ°` and an `old` parameter.
 - run_glue (2057), run_new (2061), run_offers (2053), run_van (2050): `#eval` checks, no relation statement. -/
 
 open Rel Rel.Prog Rel.Prelude
@@ -57,5 +58,20 @@ theorem consMonoR {C : Obj} (ℓ : A.L.L ⟶ C) (O u : C ⟶ C) (h1 : π₂ ≫ 
     _ ≤ π₂ ≫ ℓ ≫ u ≫ O ≫ ℓ° := by rel_step [] h3
     -- π₂ ℓ u ⊑ cons ℓ
     _ ≤ cons ≫ ℓ ≫ O ≫ ℓ° := by rel_step [] h1
+
+/-- companion §7.5.3 (7.14) (p.76), B&dM p.186: `(𝟙 × R) new ⊑ (new ∪ old) R` — opening a segment of its own for the
+    next item is no worse after a better schedule. `R = ℓ O ℓ°` as in `consMonoR` (the book's `ℓ = length`, `O = ≤`)
+    and `old` a parameter, since the step only adds it by `⊔`. One step per reason: the definition of `new`
+    (`newEqCons`), `×` a bifunctor, `cons` monotonic on `R` (`consMonoR`), the definition of `new`, `⊔` an upper
+    bound. -/
+theorem van714 {C : Obj} (old : A × A.L.L ⟶ A.L.L) (ℓ : A.L.L ⟶ C) (O u : C ⟶ C) (h1 : π₂ ≫ ℓ ≫ u ≤ cons ≫ ℓ)
+    (h2 : cons ≫ ℓ ≤ π₂ ≫ ℓ ≫ u) (h3 : u° ≫ O ≫ u ≤ O) (h4 : dom u = 𝟙) (h5 : dom ℓ = 𝟙) (h6 : ℓ° ≫ ℓ ≤ 𝟙) :
+    (𝟙 × ℓ ≫ O ≫ ℓ°) ≫ new ≤ (new ⊔ old) ≫ ℓ ≫ O ≫ ℓ° :=
+  calc (𝟙 × ℓ ≫ O ≫ ℓ°) ≫ new = (Λ 𝟙 ≫ elems × ℓ ≫ O ≫ ℓ°) ≫ cons := by rel_step [] (newEqCons (ℓ ≫ O ≫ ℓ°))
+    _ = (Λ 𝟙 ≫ elems × 𝟙) ≫ (𝟙 × ℓ ≫ O ≫ ℓ°) ≫ cons := by
+        rel_step [] (prodComp (A := A) (E := A.L.L) (Λ 𝟙 ≫ elems) 𝟙 𝟙 (ℓ ≫ O ≫ ℓ°))
+    _ ≤ (Λ 𝟙 ≫ elems × 𝟙) ≫ cons ≫ ℓ ≫ O ≫ ℓ° := by rel_step [] (consMonoR ℓ O u h1 h2 h3 h4 h5 h6)
+    _ = new ≫ ℓ ≫ O ≫ ℓ° := by rel_step [new] rfl
+    _ ≤ (new ⊔ old) ≫ ℓ ≫ O ≫ ℓ° := by rel_step [] (le_sup_left (a := new) (b := old))
 
 end Rel.Programs.Aop

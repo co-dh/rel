@@ -35,6 +35,7 @@ Rel.Core.Rel.junc_inj|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_inl_inr_eq_liftRel|its statement uses [Sum, Sum.LiftRel]; not proved by one calc
 Rel.Core.Rel.junc_mono|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_recip|its statement uses [Sum]; not proved by one calc
+Rel.Core.Rel.junc_rpair|its statement uses [Sum]; Lean.Parser.Term.dotIdent is a bare Lean term
 Rel.Core.Rel.junc_sumMap_recip|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_sup|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.keyOf_mono|not proved by one calc

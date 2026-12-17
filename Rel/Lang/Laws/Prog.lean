@@ -1785,6 +1785,8 @@ attribute [rel law] Core.Allegory.le_comp_dom
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
 attribute [rel law] Core.Rel.inr_junc Core.Rel.junc_comp Core.Rel.junc_recip Core.Rel.junc_mono Core.Rel.rpair_mono
+-- the junction/split exchange `[⟨R₁, S₁⟩, ⟨R₂, S₂⟩] = ⟨[R₁, R₂], [S₁, S₂]⟩`
+attribute [rel law] Core.Rel.junc_rpair
 -- the pair of simple arrows is simple; a projection of a pair whose other side is entire
 attribute [rel law] Core.Rel.rpair_simple Core.Rel.rpair_fst Core.Rel.rpair_snd
   Rel.Lang.sumMap_inter_junc_recip
@@ -1912,6 +1914,9 @@ attribute [rel law] Core.PowerAllegory.lam_sup_comp_est
 /-- Pairing absorbs a product: `⟨X, Y⟩ (R × S) = ⟨X R, Y S⟩` (`Core.Rel.rpair_rprodMap`). -/
 @[rel law] theorem pairProd {C D E : Obj} (X : A ⟶ B) (Y : A ⟶ C) (R : B ⟶ D) (S : C ⟶ E) :
     ⟨X, Y⟩ ≫ (R × S) = ⟨X ≫ R, Y ≫ S⟩ := Core.Rel.rpair_rprodMap X Y R S
+
+/-- Swapping a pair: `⟨R, S⟩ ⟨π₂, π₁⟩ = ⟨S, R⟩` (`Core.Rel.rpair_swap`). -/
+@[rel law] theorem pairSwap {C : Obj} (R : A ⟶ B) (S : A ⟶ C) : ⟨R, S⟩ ≫ ⟨π₂, π₁⟩ = ⟨S, R⟩ := Core.Rel.rpair_swap R S
 
 /-- Pairing then reassociating: `(⟨R, S⟩ × 𝟙) assocr = ⟨π₁ R, S × 𝟙⟩`, both relate `(a, j)` to `(r, (s, j))`. -/
 @[rel law] theorem pairProdAssocr {C P : Obj} (R : A ⟶ B) (S : A ⟶ C) :

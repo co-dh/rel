@@ -1150,6 +1150,15 @@ theorem pair_comp_prod (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) (hM : 
         by rel_step [] (inf_of_le_left (pair_comp_prod_le (p' := p') (q' := q') h X' Y' T U))
     _ = pair p' q' (X' ≫ T) (Y' ≫ U) := inf_of_le_right (pair_comp_prod_ge h h' hM X' Y' T U)
 
+/-- `⟨R, S⟩ ⟨q, p⟩ = ⟨S, R⟩`: the swap exchanges the components of a pair; `⟨R, S⟩` read over the swapped
+    tabulation `(q, p)` is `⟨S, R⟩` there (`⊓` commutes), then absorption (5.3) at `𝟙 × 𝟙`. -/
+theorem pair_swap {Q : C} {s : Q ⟶ B} {t : Q ⟶ A} (h : Tabulates p q ⊤) (h' : Tabulates s t ⊤) (R : X ⟶ A)
+    (S : X ⟶ B) : pair p q R S ≫ pair s t q p = pair s t S R :=
+  calc pair p q R S ≫ pair s t q p = pair q p S R ≫ pair s t (q ≫ 𝟙 B) (p ≫ 𝟙 A) := by
+        rel_step [pair] (inf_comm (R ≫ p°) (S ≫ q°))
+    _ = pair s t (S ≫ 𝟙 B) (R ≫ 𝟙 A) := pair_comp_prod (Tabulates.swap h recip_top) h' h' S R (𝟙 B) (𝟙 A)
+    _ = pair s t S R := by rel_step [] rfl
+
 /-- `⟨p, q⟩ = 𝟙`: the projections pair to the identity, `≤` joint monic, `≥` both entire. -/
 theorem pair_self (h : Tabulates p q ⊤) : pair p q p q = 𝟙 P :=
   calc pair p q p q = pair p q p q ⊓ 𝟙 P := by rel_step [pair] (inf_of_le_left (Tabulates.joint h))
@@ -1370,6 +1379,34 @@ theorem pair_recip_pair {Z D N : C} {d₁ d₂ : D ⟶ Z} {k : N ⟶ Z} {l : N �
     _ = X' ≫ R° ⊓ Y' ≫ S° := inf_of_le_right (pair_recip_pair_ge h hD hN X' Y' R S)
 
 end Allegory
+
+namespace DistributiveAllegory
+variable {C : Type u} [Category.{v} C] [∀ X Y : C, DistribLattice (X ⟶ Y)] [∀ X Y : C, OrderBot (X ⟶ Y)]
+  [DistributiveAllegory C] {S X Y P A B : C} {i : X ⟶ S} {j : Y ⟶ S} {p : P ⟶ A} {q : P ⟶ B}
+open Allegory
+
+/-- The exchange law of junction and pair (B&dM Ex 5.13, the abides law): `[⟨R₁, S₁⟩, ⟨R₂, S₂⟩] = ⟨[R₁, R₂], [S₁, S₂]⟩`;
+    the pair is the junction of its two arms (`junc_eta`), an injection is simple and so enters the pair, and picks
+    its arm of each junction. -/
+theorem junc_pair (h : IsCoproduct i j) (R₁ : X ⟶ A) (S₁ : X ⟶ B) (R₂ : Y ⟶ A) (S₂ : Y ⟶ B) :
+    junc i j (pair p q R₁ S₁) (pair p q R₂ S₂) = pair p q (junc i j R₁ R₂) (junc i j S₁ S₂) :=
+  calc junc i j (pair p q R₁ S₁) (pair p q R₂ S₂)
+        = junc i j (pair p q (i ≫ junc i j R₁ R₂) S₁) (pair p q R₂ S₂) := by rel_step [] (inl_junc h R₁ R₂)
+    _ = junc i j (pair p q (i ≫ junc i j R₁ R₂) (i ≫ junc i j S₁ S₂)) (pair p q R₂ S₂) := by
+        rel_step [] (inl_junc h S₁ S₂)
+    _ = junc i j (pair p q (i ≫ junc i j R₁ R₂) (i ≫ junc i j S₁ S₂)) (pair p q (j ≫ junc i j R₁ R₂) S₂) := by
+        rel_step [] (inr_junc h R₁ R₂)
+    _ = junc i j (pair p q (i ≫ junc i j R₁ R₂) (i ≫ junc i j S₁ S₂))
+          (pair p q (j ≫ junc i j R₁ R₂) (j ≫ junc i j S₁ S₂)) := by rel_step [] (inr_junc h S₁ S₂)
+    _ = junc i j (i ≫ pair p q (junc i j R₁ R₂) (junc i j S₁ S₂))
+          (pair p q (j ≫ junc i j R₁ R₂) (j ≫ junc i j S₁ S₂)) := by
+        rel_step [] (simple_comp_pair (p := p) (q := q) (IsCoproduct.inl_simple h) (junc i j R₁ R₂) (junc i j S₁ S₂))
+    _ = junc i j (i ≫ pair p q (junc i j R₁ R₂) (junc i j S₁ S₂)) (j ≫ pair p q (junc i j R₁ R₂) (junc i j S₁ S₂)) := by
+        rel_step [] (simple_comp_pair (p := p) (q := q) (IsCoproduct.inl_simple (IsCoproduct.swap h)) (junc i j R₁ R₂)
+          (junc i j S₁ S₂))
+    _ = pair p q (junc i j R₁ R₂) (junc i j S₁ S₂) := by rel_step [] (junc_eta h (pair p q (junc i j R₁ R₂) (junc i j S₁ S₂)))
+
+end DistributiveAllegory
 
 namespace DivisionAllegory
 variable {C : Type u} [Category.{v} C] [∀ X Y : C, SemilatticeInf (X ⟶ Y)] [∀ X Y : C, OrderTop (X ⟶ Y)]
@@ -2555,6 +2592,11 @@ theorem rpair_rprodMap {ε : Type u} (R : Rel γ α) (S : Rel γ β) (T : Rel α
     _ = rpair (R ≫ T) (S ≫ U) := by
         rel_step [rpair_eq_pair] (Allegory.pair_comp_prod (C := RelObj) isProduct isProduct (isProduct (α := δ) (β := β)) R S T U)
 
+/-- `⟨R,S⟩ ⟨π₂,π₁⟩ = ⟨S,R⟩`: `Allegory.pair_swap` at `isProduct`. -/
+theorem rpair_swap (R : Rel γ α) (S : Rel γ β) : rpair R S ≫ rpair Rel.π₂ Rel.π₁ = rpair S R :=
+  calc rpair R S ≫ rpair Rel.π₂ Rel.π₁ = rpair S R := by
+        rel_step [rpair_eq_pair] (Allegory.pair_swap (C := RelObj) isProduct isProduct R S)
+
 /-- `inl [R,S] = R`. -/
 theorem inl_junc (R : Rel α γ) (S : Rel β γ) : inl ≫ junc R S = R :=
   DistributiveAllegory.inl_junc (C := RelObj) (Z := .of γ) isCoproduct R S
@@ -2596,6 +2638,14 @@ theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' �
 /-- `[R ∪ R', S ∪ S'] = [R, S] ∪ [R', S']`: the coproduct of relations keeps joins. -/
 theorem junc_sup (R R' : Rel α γ) (S S' : Rel β γ) : junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' :=
   DistributiveAllegory.junc_sup (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R R' S S'
+
+/-- `[⟨R₁,S₁⟩, ⟨R₂,S₂⟩] = ⟨[R₁,R₂], [S₁,S₂]⟩` (B&dM Ex 5.13): `DistributiveAllegory.junc_pair` at `isCoproduct`,
+    `isProduct`. -/
+theorem junc_rpair (R₁ : Rel α γ) (S₁ : Rel α δ) (R₂ : Rel β γ) (S₂ : Rel β δ) :
+    junc (rpair R₁ S₁) (rpair R₂ S₂) = rpair (junc R₁ R₂) (junc S₁ S₂) :=
+  calc junc (rpair R₁ S₁) (rpair R₂ S₂) = rpair (junc R₁ R₂) (junc S₁ S₂) := by
+        rel_step [rpair_eq_pair] (DistributiveAllegory.junc_pair (C := RelObj) (S := .of (α ⊕ β)) (P := .of (γ × δ))
+          (p := Rel.π₁) (q := Rel.π₂) isCoproduct R₁ S₁ R₂ S₂)
 
 /-- A coreflexive is below `𝟙`: `corefl P ⊑ 𝟙`, the set-model fact every coreflexive class law at `RelObj` needs. -/
 theorem corefl_le_id (P : α → Prop) : corefl P ≤ 𝟙 α := fun _ _ h => h.1
