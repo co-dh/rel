@@ -23,6 +23,8 @@ abbrev Obj.nodeTree (A : Obj) : Obj := .fix (Prog.nodeF A)
 -- the trees, their functors, initial algebras and relators are Rel vocabulary, so a rel_module states a tree row
 attribute [rel law] Obj.tipTree Obj.nodeTree Prog.tipF Prog.nodeF Rel.Lang.PF.initial Rel.Lang.PF.relator
   Rel.Lang.PF.membership
+-- `PF` is the one way to name a polynomial functor (`Obj.fix` holds one), so a rel_module declares its own
+attribute [rel law] Rel.Lang.PF Rel.Lang.PF.one Rel.Lang.PF.const Rel.Lang.PF.X Rel.Lang.PF.sum Rel.Lang.PF.prod
 
 namespace Prog
 variable {A B : Obj}
