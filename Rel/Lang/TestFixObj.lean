@@ -183,7 +183,7 @@ rel_program defCallCite where
     -- a decoy sibling of `upN`'s shape: the premise `N(S) up ⊑ up N(S)` of `slides` tries it first and must refuse it
     lean theorem downN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (Core.listRelator.map R0) (@down.rel B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@down.rel A) (Core.listRelator.map R0) : List A.El → List B.El → Prop) := calc
         (Relation.Comp (β := B.arr.El) (Core.listRelator.map R0) (@down.rel B) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ (Relation.Comp (β := A.arr.El) (@down.rel A) (Core.listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (downLax' (A := A) (B := B) R0)
+        _ ≤ (Relation.Comp (β := A.arr.El) (@down.rel A) (Core.listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (downLax.rel (A := A) (B := B) R0)
     lean theorem idN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Core.listRelator.map R0 : _root_.Rel (Core.listRelator.F A.El) (Core.listRelator.F B.El)) (Core.listRelator.map R0) := le_of_eq (
       calc
         (Core.listRelator.map R0 : _root_.Rel (List A.El) (List B.El))
