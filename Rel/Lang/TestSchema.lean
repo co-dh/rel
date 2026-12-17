@@ -3,8 +3,8 @@ import Rel.Programs.Prelude.Lean
 rel_module
 
 /-! A program's schema (PLAN D.11): `S = schema [k : K, v : N]` is the object `K × N` (`Schema.obj`), so a table at
-    `S` is one at `K × N` and its columns `k`, `v` are `π₁`, `π₂`. The text front end's `Schema` functions and
-    `col S "…"` with its refusals are in `TestSchemaText`. -/
+    `S` is one at `K × N` and its columns `k`, `v` are `π₁`, `π₂`. The text front end's `Schema` functions are
+    in `TestSchemaText`. -/
 
 namespace Rel.Lang.TestSchema
 open Rel Rel.Prog Rel.Prelude
