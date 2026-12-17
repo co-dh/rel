@@ -1,4 +1,4 @@
-import Rel.Lang.TestIO
+import Rel.Run.Table
 
 /-! The in-band nullable `1+V` (`Obj.band`, one `Opt` column) through CSV: a field of `1+N` (`i64`) and of `1+u1`
     (`u1`) is read as `CsvShape.opt`, one encoding whose null rows are its bitmap, and written back unchanged; the file
@@ -46,13 +46,11 @@ def row (i : Nat) : String :=
   IO.FS.removeDirAll d
   unless out == s do throw (IO.userError s!"1+u1: written back as {out.take 200}…")
 
--- a key of `1+N` (a `rel_program` until a keyed input has a Lean `main`: `TestRelDiskMain` reads row-positioned tables only): the rows are put in key order on reading (`canon`, its permutation applied by gather to the `1+N`
--- values), and the null key, `inl ()`, sorts before every value
-open Rel.Programs.prelude in
-rel_program csvOptKeyIO where
-    obj N
-    input t : 1+N ⟶ 1+N from csv "/data/tmp/rel-test-nullband-key/in.csv"
-    output t to csv "/data/tmp/rel-test-nullband-key/out.csv"
+-- a key of `1+N`, read and written back by the reader and writer at the key schema `kS`: the rows are put in key order
+-- on reading (`canon`, its permutation applied by gather to the `1+N` values), and the null key, `inl ()`, sorts first
+def kS : Schema := [("key", .opt .long)]
+def kvS : Schema := [("val", .opt .long)]
+def kvCols : Db.CsvCols := [("key", Table.nullShape .long, .i64, []), ("val", Table.nullShape .long, .i64, [])]
 
 /-- Row `i` of the keyed file: key `5000 - i`, but null at `i = 2500`; value as `row`'s `v`. -/
 def keyRow (i : Nat) : String :=
@@ -65,7 +63,8 @@ def keyRow (i : Nat) : String :=
   if ← System.FilePath.pathExists d then IO.FS.removeDirAll d
   IO.FS.createDirAll d
   IO.FS.writeFile (d ++ "/in.csv") ("key,val\n" ++ String.join ((List.range 5000).map keyRow))
-  csvOptKeyIO.io
+  let (t, _) ← Table.readCsvDict (← IO.ofExcept Table.Dict.empty) kS kvS kvCols (d ++ "/in.csv")
+  Table.writeCsv none kS kvS kvCols (d ++ "/out.csv") t
   let out ← IO.FS.readFile (d ++ "/out.csv")
   IO.FS.removeDirAll d
   let want := "key,val\n" ++ keyRow 2500 ++ String.join (((List.range 5000).reverse.filter (· ≠ 2500)).map keyRow)
