@@ -147,6 +147,19 @@ theorem bare : (s : α → α → Prop) = Eq := calc
   s = r  := by rel_step [s] rfl
   _ = Eq := show r = Eq from rEq
 
+-- (17) one direction of a cited `↔` is a step; an `And` projection, written the same way, is not
+theorem iffDir (h : (r : α → α → Prop) = Eq ↔ (r : α → α → Prop) = Eq) : (s : α → α → Prop) = Eq := calc
+  s = r  := by rel_step [s] rfl
+  _ = Eq := (h).1 rEq
+
+/--
+error: `Rel.Lang.TestRelAttr.andProj`, calc step at line 161: `(h).1` elaborates to [And.left], no direction of an `↔` or a Galois connection ([Iff.mp, Iff.mpr, GaloisConnection.le_u, GaloisConnection.l_le, GaloisConnection.le_iff_le])
+-/
+#guard_msgs in
+theorem andProj (h : (r : α → α → Prop) = Eq ∧ (r : α → α → Prop) = Eq) : (s : α → α → Prop) = Eq := calc
+  s = r  := by rel_step [s] rfl
+  _ = Eq := (h).1
+
 -- (16) a one-step calc that only normalises: true by definition
 /--
 error: `Rel.Lang.TestRelAttr.normOnly`: a one-step calc `rel_step [[]] rfl` holds by definition; delete `Rel.Lang.TestRelAttr.normOnly` and unfold at the use (`by rel_step [[]] …`)
