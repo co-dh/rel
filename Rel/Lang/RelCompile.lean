@@ -163,6 +163,10 @@ partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   | (``Neg.neg, #[_, _, a]) => match ← tup ps d a with
     | .leaf w => return .leaf ("-" ++ w)
     | _ => throwError "#rel_compile: `{d}`: {v} negates no number"
+  -- a Char literal `'a'` at the `char` atom: its byte, the word the run reads at `char` (`RelAttr.charLit?`)
+  | (``Char.toUInt8, _) => match charLit? v with
+    | some k => return .leaf (toString k)
+    | none => throwError "#rel_compile: `{d}`: {v} is no Char literal of one byte"
   | _ => throwError "#rel_compile: `{d}`: no Rel literal reads {v}"
 
 /-- A position: a natural number literal. -/

@@ -105,6 +105,15 @@ def coreVocab : List Name :=
    -- the class-level spelling of a hom, `≫` and `𝟙` (a law over `[Allegory C]`), as `Relation.Comp`/`Eq` are the root's
    ``Quiver.Hom, ``CategoryTheory.CategoryStruct.comp, ``CategoryTheory.CategoryStruct.id]
 
+/-- The byte of a Char literal `'a'` written at the `char` atom: `Char.toUInt8 (Char.ofNat k)`, `k` a raw natural literal
+    below 256 (the coercion `Rel.Prog` declares applied to what Lean elaborates `'a'` to); `Char.ofNat` of any other
+    term, or a code point no byte holds, is none (owner A, 2026-12-17). -/
+def charLit? (e : Lean.Expr) : Option Nat := match e.consumeMData.getAppFnArgs with
+  | (``Char.toUInt8, #[c]) => match c.consumeMData.getAppFnArgs with
+    | (``Char.ofNat, #[k]) => k.consumeMData.rawNatLit?.filter (· < 256)
+    | _ => none
+  | _ => none
+
 /-- The constants of `e` outside `ok`. An instance or a proof argument is skipped by its binder, not by its name: it
     is chosen by its type (a proof is irrelevant), which is itself read. -/
 partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Name) MetaM Unit := do
@@ -114,6 +123,8 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
   match e with
   | .const n _ => unless ok n do modify (·.push n)
   | .app .. =>
+    -- a Char literal is admitted whole, as a number literal is by `OfNat.ofNat`; its parts are no vocabulary alone
+    if (charLit? e).isSome then return
     let f := e.getAppFn
     let args := e.getAppArgs
     offVocab ok f

@@ -175,6 +175,19 @@ open Rel.Prog in
 #guard_msgs in
 def snocAlpha (C : Obj) : Obj.one + (C.L × C) ⟶ C.L := Core.Rel.graph (Lang.listSnoc C).alpha
 
+-- (19) a Char literal at the `char` atom is vocabulary (owner A, 2026-12-17); `Char.ofNat` of a variable is not
+open Rel.Prog in
+#guard_msgs in
+def charOk : Obj.long ⟶ Obj.atom .char := {(0, 'a')}
+
+open Rel.Prog in
+/--
+error: `Rel.Lang.TestRelAttr.charVar`: its body uses [Char.toUInt8,
+ Char.ofNat], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+-/
+#guard_msgs in
+def charVar (n : Nat) : Obj.long ⟶ Obj.atom .char := {(0, Char.toUInt8 (Char.ofNat n))}
+
 -- a field of a Core structure and a Core constant at a written universe are cited as Core vocabulary
 open Rel.Prog in
 #guard_msgs in
