@@ -8,8 +8,8 @@ rel_module
 /-! # Laws of AOP §10.4 TeX (`AOP/A10_4_Tex.lean`) as Lean declarations
 
 `texFusion` (`⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R`) is the law `foldRFusion` (Prog.lean, folds). Not ported: `round_recip`,
-`digit_unique`, `f_agree`, `tex_extern`, `run_*`, `f_nil`, `f_cons`, `f_eq`, `tex_f`, `tex_laws` (host `Real`/`Int`/`Fin` arithmetic and
-`#eval` runs, no relation statement). -/
+`digit_unique`, `f_agree`, `tex_extern`, `run_*`, `f_nil`, `f_cons`, `f_eq`, `tex_f` (host `Real`/`Int`/`Fin` arithmetic and
+`#eval` runs, no relation statement). `tex_laws` is `texLaws` over parameters, its `Real` facts premises. -/
 
 open Rel Rel.Prog Rel.Prelude
 
@@ -47,6 +47,23 @@ theorem texGreedy (Q : Obj.one + (D × C) ⟶ Obj.one + (D × C)) (X : C ⟶ B) 
     _ ≤ (([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
         rel_step [] (inlSimple (A := Obj.one) (B := D × C))
     _ = ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by rel_step [] (sup_idem (junc inl ((𝟙 × X) ≫ inr) ≫ α ≫ R))
+
+/-- companion §10.4 (10.4d) `tex-laws` (p.152, B&dM p.262): `interval (μX : Λ([arb,step]°) est(Q) F(X) α)`
+    refines `Λ(intern°) est(R)`. One step per book hint: Theorem 10.1's prefixed point at `M = Λ(H) est(R)` (`hG`),
+    the type restriction (10.9) (`hT`), `interval` out of the transpose (`lamFusion`) and `round° = interval inrange`
+    (`hi`). `hT`, `hi` are `Real` facts and `hG` Theorem 10.1 at the length order, premises over the parameters. -/
+theorem texLaws {N I E V : Obj} (T : I ⟶ Obj.one + (D × I)) (Q : Obj.one + (D × I) ⟶ Obj.one + (D × I))
+    (α : Obj.one + (D × E) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (interval : N ⟶ I) (inrange : I ⟶ V) (val : E ⟶ V)
+    (intern : E ⟶ N) (hG : Λ T ≫ est Q ≫ [inl, (𝟙 × (Λ H ≫ est R)) ≫ inr] ≫ α ≤ Λ H ≫ est R)
+    (hT : Λ H ≫ est R ≤ Λ (inrange ≫ val°) ≫ est R) (hi : intern° = interval ≫ inrange ≫ val°)
+    (hd : dom interval = 𝟙) (hs : interval° ≫ interval ≤ 𝟙) :
+    interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) ≤ Λ (intern°) ≫ est R :=
+  calc interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α)
+    _ ≤ interval ≫ Λ H ≫ est R :=
+        Core.Rel.comp_mono le_rfl (Core.Rel.mu_le hG)
+    _ ≤ interval ≫ Λ (inrange ≫ val°) ≫ est R := by rel_step [] hT
+    _ = Λ (interval ≫ inrange ≫ val°) ≫ est R := by rel_step [] (lamFusion (inrange ≫ val°) hd hs)
+    _ = Λ (intern°) ≫ est R := by rel_step [] hi
 
 end Rel.Programs.Aop
 

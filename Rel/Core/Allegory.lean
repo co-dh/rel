@@ -125,6 +125,11 @@ theorem comp_inf_le (R : X ⟶ Y) (S T : Y ⟶ Z) : R ≫ (S ⊓ T) ≤ (R ≫ S
   calc R ≫ (S ⊓ T) ≤ (R ≫ S) ⊓ (R ≫ (S ⊓ T)) := le_inf (comp_mono le_rfl inf_le_left) le_rfl
     _ ≤ (R ≫ S) ⊓ (R ≫ T) := inf_le_inf_left _ (comp_mono le_rfl inf_le_right)
 
+/-- Composition subdistributes over meets on the right: `(R ⊓ S) T ≤ R T ⊓ S T`, the mirror of `comp_inf_le`. -/
+theorem inf_comp_le (R S : X ⟶ Y) (T : Y ⟶ Z) : (R ⊓ S) ≫ T ≤ (R ≫ T) ⊓ (S ≫ T) :=
+  calc (R ⊓ S) ≫ T ≤ (R ≫ T) ⊓ ((R ⊓ S) ≫ T) := le_inf (comp_mono inf_le_left le_rfl) le_rfl
+    _ ≤ (R ≫ T) ⊓ (S ≫ T) := inf_le_inf_left _ (comp_mono inf_le_right le_rfl)
+
 /-- `dom` is monotone: `R ≤ S ⟹ dom R ≤ dom S`, as `R R°` is monotone in `R`. -/
 theorem dom_mono {R S : X ⟶ Y} (h : R ≤ S) : dom R ≤ dom S :=
   calc dom R ≤ 𝟙 X ⊓ (S ≫ R°) := inf_le_inf_left _ (comp_mono h le_rfl)
