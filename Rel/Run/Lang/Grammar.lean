@@ -256,6 +256,8 @@ syntax (name := rJunc) "[" rel "," rel "]" : rel
 syntax (name := rFold1) "⦇" rel,+ "⦈" : rel
 -- the right fold `⦇R⦈ʳ`, `R : 1 + E×V ⟶ V`, the array read from its end: for a row whose meaning runs right to left
 syntax (name := rFoldR) "⦇" rel,+ "⦈ʳ" : rel
+-- the right fold with a parameter `⦇e, S⦈ʳₚ : [A]×P ⟶ B` (AOP §3.5 Thm 3.1): the prelude's `foldRP(e, S)`
+syntax (name := rFoldRP) "⦇" rel "," rel "⦈ʳₚ" : rel
 syntax (name := rLit) "{" relLit,+ "}" : rel
 syntax:max (name := rCompl) "∼" rel:max : rel
 syntax:max (name := rConv) rel:max "°" : rel
@@ -552,6 +554,7 @@ partial def prim (s : Syntax) : C (List Lang.Expr) := do
   | ``rJunc => pure [.junc p (← expr s[1]) (← expr s[3])]
   | ``rFold1 => pure [.fold p false (← foldArg p s[1])]
   | ``rFoldR => pure [.fold p true (← foldArg p s[1])]
+  | ``rFoldRP => pure [.app p "foldRP" [← expr s[1], ← expr s[3]]]
   | ``rCol => do
     unless s[0].getId == `col do failAt s[0] "a string is a column name, read only as `col S \"v\"`"
     let some c := s[2].isStrLit? | failAt s[2] "expected a column name, a string"
