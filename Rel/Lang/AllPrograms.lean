@@ -56,6 +56,7 @@ import Rel.Lang.TestGenericNum
 import Rel.Lang.TestGenericN
 import Rel.Lang.TestGroups
 import Rel.Lang.TestHylo
+import Rel.Lang.TestHyloText
 import Rel.Lang.TestKnapsack
 import Rel.Lang.TestMss
 import Rel.Lang.TestPivotDisk
