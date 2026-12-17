@@ -136,6 +136,16 @@ theorem atOn_iff (p : Obj.El (.prod (.arr B) (.atom .i64))) (x : Obj.El B) :
   · rintro ⟨h0, hat⟩
     exact ⟨(p.2.toInt.toNat, p.1), ⟨⟨_, rfl, _, rfl, (Int.toNat_of_nonneg h0).symm⟩, rfl⟩, (_, x), ⟨rfl, hat⟩, rfl⟩
 
+/-- `splitAt` (`r = false`), `rsplitAt` (`r = true`): the pair `(xs, k)` to the split `(ys, zs)` of `xs = ys ++ zs` whose
+    first part (from the end: second part) has length `k`; none for a negative `k` or one past the length. -/
+def cutDen (r : Bool) : _root_.Rel (Obj.El (.prod (.arr B) (.atom .i64))) (Obj.El (.prod (.arr B) (.arr B))) :=
+  fun p q => p.1 = q.1 ++ q.2 ∧ (((if r then q.2 else q.1).length : Nat) : Int) = p.2.toInt
+
+/-- The rows `splitAt`, `rsplitAt` at `[B]×N ⟶ [B]×[B]`: `cutDen` at an `i64` count, `𝟘` elsewhere. -/
+def splitOn (r : Bool) (B : Obj) : (N : Obj) → _root_.Rel (Obj.El (.prod (.arr B) N)) (Obj.El (.prod (.arr B) (.arr B)))
+  | .atom .i64 => cutDen r
+  | _ => ⊥
+
 /-- `succ` on the universe `TU`: `u` and its successor both in it. -/
 abbrev succDen (TU : _root_.Rel (Obj.El .long) (Obj.El .long)) : _root_.Rel (Obj.El .long) (Obj.El .long) :=
   inU TU ≫ graph (Ew.intStep Ew.add Alg.nul · 1) ≫ inU TU
@@ -699,6 +709,11 @@ abbrev sumByDen {C D : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El C)) (V : _roo
     _root_.Rel (Obj.El .long) (Obj.El (.prod C D)) :=
   byDen T (mapDen V ≫ sumAt D)
 
+/-- `groups(T) = aggregate(T, 𝟙)`, q's `group T`: each group's key beside the list of its positions ascending. -/
+abbrev groupsDen {C : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El C)) :
+    _root_.Rel (Obj.El .long) (Obj.El (.prod C (.arr .long))) :=
+  byDen T Eq
+
 /-- `E(T) = Λ(∋ T)`: an array to the canonical list of the images of its elements. -/
 abbrev EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) := lamDen (memDen ≫ T)
 
@@ -790,6 +805,7 @@ def asc : RowCode := ⟨"asc", fun σ => (.long, σ₁ σ)⟩
 def distinct : RowCode := ⟨"distinct", fun σ => (.long, σ₂ σ)⟩
 def lastBy : RowCode := ⟨"lastBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
 def sumBy : RowCode := ⟨"sumBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
+def groups : RowCode := ⟨"groups", fun σ => (.long, .prod (σ₂ σ) (.arr .long))⟩
 def sums : RowCode := ⟨"sums", fun σ => (.prod (σ₁ σ) (σ₂ σ), σ.getD 2 .long)⟩
 def flat : RowCode := ⟨"flat", fun σ => (.prod (σ₁ σ) (σ₂ σ), σ.getD 2 .long)⟩
 def cast : RowCode := ⟨"$", fun σ => (σ₁ σ, σ₂ σ)⟩
@@ -1001,6 +1017,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    -- `aggregate(c, last v)` and `aggregate(c, L(v) sum)`: q's `last v by c`, `sum v by c`
    ⟨lastBy, fun σ => Sem.two (X := .long) (Y := σ₂ σ) (X₂ := .long) (Y₂ := σ.getD 2 .long) lastByDen⟩,
    ⟨sumBy, fun σ => Sem.two (X := .long) (Y := σ₂ σ) (X₂ := .long) (Y₂ := σ.getD 2 .long) sumByDen⟩,
+   -- `aggregate(c, 𝟙)`: q's `group c`
+   ⟨groups, fun σ => Sem.one (X := .long) (Y := σ₂ σ) groupsDen⟩,
    ⟨sums, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₂ σ)) (Y := σ.getD 2 .long) (sumsAt (σ₁ σ) (σ₂ σ) (σ.getD 2 .long))⟩,
    ⟨flat, fun σ => Sem.one (X := σ₁ σ) (Y := .prod (σ₂ σ) (σ.getD 2 .long)) flatDen⟩,
    ⟨cast, fun σ _ => castDen (σ₁ σ) (σ₂ σ)⟩,
@@ -1028,7 +1046,9 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
   arithOps.map (fun (s, k) => ⟨⟨s, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩) ++
   [⟨⟨"succ", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => succOn (σ₁ σ)⟩,
    ⟨⟨"mix", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => mixOn (σ₁ σ)⟩,
-   ⟨⟨"at", fun σ => (.prod (.arr (σ₁ σ)) (σ₂ σ), σ₁ σ)⟩, fun σ _ => atOn (σ₁ σ) (σ₂ σ)⟩] ++
+   ⟨⟨"at", fun σ => (.prod (.arr (σ₁ σ)) (σ₂ σ), σ₁ σ)⟩, fun σ _ => atOn (σ₁ σ) (σ₂ σ)⟩,
+   ⟨⟨"splitAt", fun σ => (.prod (.arr (σ₁ σ)) (σ₂ σ), .prod (.arr (σ₁ σ)) (.arr (σ₁ σ)))⟩, fun σ _ => splitOn false (σ₁ σ) (σ₂ σ)⟩,
+   ⟨⟨"rsplitAt", fun σ => (.prod (.arr (σ₁ σ)) (σ₂ σ), .prod (.arr (σ₁ σ)) (.arr (σ₁ σ)))⟩, fun σ _ => splitOn true (σ₁ σ) (σ₂ σ)⟩] ++
   cmpOps.map (fun (s, b) => ⟨⟨s, fun σ => (.prod (σ₁ σ) (σ₁ σ), .prod (σ₁ σ) (σ₁ σ))⟩, fun σ _ => ordDen b (σ₁ σ)⟩) ++
   cmpOps.map fun (_, b) => ⟨⟨ordSym b, fun σ => (σ₁ σ, σ₁ σ)⟩,
     fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen b (σ₁ σ))⟩
@@ -1766,11 +1786,11 @@ theorem rowDens_mono : ∀ e ∈ rowDens, (Prim.find? e.1.sym).any (·.mono) = t
     ∀ σ {ss ss' : List Sem}, Sems.le ss ss' → e.2 σ ss ≤ e.2 σ ss' := by
   intro e he hm σ ss ss' h
   simp only [rowDens, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at he
-  -- a `floatOps`, `arithOps`, `succ`, `mix`, `at` or `cmpOps` row takes no relation; then one case per row whatever their number,
+  -- a `floatOps`, `arithOps`, `succ`, `mix`, `at`, `splitAt`, `rsplitAt` or `cmpOps` row takes no relation; then one case per row whatever their number,
   -- in `rowDens` order
-  rcases he with ((((he | ⟨_, -, rfl⟩) | ⟨_, -, rfl⟩) | (rfl | rfl | rfl)) | ⟨_, -, rfl⟩) | ⟨_, -, rfl⟩
+  rcases he with ((((he | ⟨_, -, rfl⟩) | ⟨_, -, rfl⟩) | (rfl | rfl | rfl | rfl | rfl)) | ⟨_, -, rfl⟩) | ⟨_, -, rfl⟩
   rotate_left
-  iterate 6 exact _root_.le_refl _
+  iterate 8 exact _root_.le_refl _
   · dsimp only; exact Sem.one_mono (fun hT => ordRelDen_le _ _ hT) h
   repeat' first | (rcases he with rfl | he) | subst he
   all_goals first | exact _root_.le_refl _ | exact absurd hm (by decide) | skip

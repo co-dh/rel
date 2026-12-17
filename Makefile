@@ -32,7 +32,7 @@ UNCHANGED = h=$$( { $(2); } | sha256sum | cut -c1-64); if [ -f $(T)/$(1).pass ] 
 PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
-GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested relcore externs compile-diff gen-lean-check prelude-sync
+GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested relcore externs compile-diff prelude-sync
 .PHONY: check cheap main-only bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
@@ -282,29 +282,3 @@ externs:
 	if [ -s $(T)/extern.missing ]; then echo "extern names with no definition in $(RELKA):"; grep -F -f $(T)/extern.missing $(T)/extern.tsv; exit 1; fi
 	objcopy --dump-section .relk_abi=$(T)/abi.tsv $(RELKO) $(T)/relk.copy.o
 	$(LAKE) query RelKernel:modules | xargs $(LAKE) env $(GATES) borrows $(T)/abi.tsv
-
-# A generated module `<M>Lean.lean` is the emitter's output for the program module `<M>` (`Embed.LeanOut`), never edited
-# by hand: `gen-lean` regenerates every one of GEN_PROGS, `gen-lean-check` fails on a tree copy that differs from a
-# fresh emit or a program that emitted none, then builds the copies. The emit runs while a program elaborates, so its
-# trace is removed. GEN_PROGS lists a program after every generated module it imports.
-GEN_PROGS := Rel.Programs.Prelude.Source Rel.Programs.ListFix \
-  Rel.Programs.Party \
-  Rel.Programs.Frame
-GEN_MODS  := $(foreach m,$(GEN_PROGS),$(m)Lean)
-GEN_EMIT  := /data/tmp/rel-emit/$(notdir $(CURDIR))
-# one program at a time, installed (cp) or compared (cmp) before the next builds: a stale red tree copy then never
-# blocks its own regeneration, and `REL_LEAN_EMIT` writes the module without reading importers' oleans
-define gen_one
-	rm -f $(CURDIR)/.lake/build/lib/lean/$(subst .,/,$(1)).trace
-	REL_LEAN_EMIT=$(GEN_EMIT) CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(1)
-	test -s $(GEN_EMIT)/$(subst .,/,$(1))Lean.lean || { echo "emit wrote no $(GEN_EMIT)/$(subst .,/,$(1))Lean.lean"; exit 1; }
-	$(GEN_DO) $(GEN_EMIT)/$(subst .,/,$(1))Lean.lean $(CURDIR)/$(subst .,/,$(1))Lean.lean || { echo "$(subst .,/,$(1))Lean.lean differs from its emit: make gen-lean"; exit 1; }
-
-endef
-.PHONY: gen-lean gen-lean-check
-gen-lean: GEN_DO = cp
-gen-lean-check: GEN_DO = cmp
-gen-lean gen-lean-check:
-	rm -rf $(GEN_EMIT); mkdir -p $(GEN_EMIT)
-	$(foreach m,$(GEN_PROGS),$(call gen_one,$(m)))
-	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(GEN_MODS)

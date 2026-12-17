@@ -454,7 +454,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("filter", ``Tab.filter),
    ("positions", ``Tab.positions),
    ("asc", ``Tab.asc),
-   ("distinct", ``Tab.distinct), ("lastBy", ``Tab.lastBy), ("sumBy", ``Tab.sumBy),
+   ("distinct", ``Tab.distinct), ("lastBy", ``Tab.lastBy), ("sumBy", ``Tab.sumBy), ("groups", ``Tab.groups),
    ("sums", ``Tab.sums),
    ("takewhile", ``Tab.takewhile),
    ("loop", ``Tab.loop),
@@ -471,7 +471,8 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("toList", ``Tab.nonEmptyToList), ("toNonEmpty", ``Tab.toNonEmpty), ("bagify", ``Tab.bagify),
    ("α", ``GenK.alphaNonEmpty), ("α°", ``GenK.alphaNonEmptyConv)].map fun (s, c) => (s, c, [])) ++
   floatOps.map (fun (s, _) => (s, ``Tab.floatOp, [Lean.mkStrLit s])) ++
-  arithOps.map (fun (s, _) => (s, ``Tab.arithOp, [Lean.mkStrLit s])) ++ [("succ", ``Tab.succOp, []), ("mix", ``Tab.mixOp, []), ("at", ``Tab.atRow, [])] ++
+  arithOps.map (fun (s, _) => (s, ``Tab.arithOp, [Lean.mkStrLit s])) ++ [("succ", ``Tab.succOp, []), ("mix", ``Tab.mixOp, []), ("at", ``Tab.atRow, []),
+   ("splitAt", ``Tab.splitRow, [Lean.toExpr false]), ("rsplitAt", ``Tab.splitRow, [Lean.toExpr true])] ++
   cmpOps.map (fun (s, _) => (s, ``Tab.cmpOp, [Lean.mkStrLit s])) ++
   cmpOps.map fun (_, b) => (ordSym b, ``GenK.cmpRel, [Lean.toExpr b])
 

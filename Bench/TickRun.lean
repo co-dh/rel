@@ -48,6 +48,12 @@ def ioOf (mark : String → IO Unit) : String → Option (IO Unit)
       let t ← tick; mark "read"; let a ← prog.dist.run t; mark "run"; Table.writeCsv none [] nS (cols nS) "out/distinct.csv" a
   | "join" => some do
       let t ← tick; let r ← ref; mark "read"; let a ← prog.joined.run t r; mark "run"; Table.write psS "out/join" a.val
+  | "take5" => some do
+      let t ← tick; mark "read"; let a ← prog.take5.run t; mark "run"
+      Table.writeCsv none [] spS (cols spS) "out/take5.csv" a
+  | "rtake5" => some do
+      let t ← tick; mark "read"; let a ← prog.rtake5.run t; mark "run"
+      Table.writeCsv none [] spS (cols spS) "out/rtake5.csv" a
   | "check" => some do
       let t ← tick
       Table.writeCsv none [] chkS (cols chkS) "out/proj.chk.csv" (← prog.cProj.run t)
@@ -60,7 +66,7 @@ def run : IO Unit := do
   let some q ← IO.getEnv "TICK_Q" | pure ()
   let marks ← IO.mkRef (#[] : Array (String × Nat))
   let some act := ioOf (fun s => do marks.modify (·.push (s, ← IO.monoNanosNow))) q
-    | throw (IO.userError s!"TICK_Q={q}: no such query; one of load proj where notional last bysym distinct join check")
+    | throw (IO.userError s!"TICK_Q={q}: no such query; one of load proj where notional last bysym distinct join take5 rtake5 check")
   let r := (← IO.getEnv "TICK_REPS").getD "1"
   let some reps := r.toNat? | throw (IO.userError s!"TICK_REPS={r} is not a natural number")
   for i in [0:reps] do

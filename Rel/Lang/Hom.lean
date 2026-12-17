@@ -209,6 +209,8 @@ namespace Row
   Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ Core.Rel.graph fun xs => Int64.ofNat xs.length
 @[rel law] def succ : A ⟶ A := succOn A
 @[rel law] def «at» : A.L × B ⟶ A := atOn A B
+@[rel law] def splitAt : A.L × B ⟶ A.L × A.L := splitOn false A B
+@[rel law] def rsplitAt : A.L × B ⟶ A.L × A.L := splitOn true A B
 @[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.cat
 @[rel law] def uncat : A.L ⟶ A.L × A.L := Core.Rel.cat°
 @[rel law] def snoc : A.L × A ⟶ A.L := Core.Rel.graph fun p => p.1 ++ [p.2]
@@ -248,6 +250,7 @@ open Classical in
 @[rel law] def distinct (T : Obj.long ⟶ A) : Obj.long ⟶ A := distinctDen T
 @[rel law] def lastBy (T : Obj.long ⟶ A) (V : Obj.long ⟶ B) : Obj.long ⟶ A × B := lastByDen T V
 @[rel law] def sumBy (T : Obj.long ⟶ A) (V : Obj.long ⟶ B) : Obj.long ⟶ A × B := sumByDen T V
+@[rel law] def groups (T : Obj.long ⟶ A) : Obj.long ⟶ A × Obj.long.L := groupsDen T
 @[rel law] def sum : A.L ⟶ A := sumAt A
 @[rel law] def sums {K P V : Obj} (T : K × P ⟶ V) : K × P ⟶ V := sumsAt K P V T
 @[rel law] def inits : A.L ⟶ A.L.L := Core.Rel.graph fun xs => (List.range (xs.length + 1)).map fun k => xs.take k
@@ -406,7 +409,7 @@ attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_g
 attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard KStar.kstar
-  zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.distinct Row.lastBy Row.sumBy Row.sum
+  zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.distinct Row.lastBy Row.sumBy Row.groups Row.sum
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen

@@ -15,14 +15,14 @@ rel_program frame where
     count(x : N ⟶ B) : 1 ⟶ N ≜ summarize(length, x)
     over(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ B×D ≜ ⟨x, x a agg((x a)°, f)⟩
 
-    -- row windows, q's `n#x` and `n_x`: `n : 1 ⟶ ℤ` is a signed count, as `−n` is no element of a bounded `ν`. `(<n)`
-    -- keeps `hi` and `Drop` moves `x`'s own positions down by `n` (`(+n)` has no domain at an unbounded `ν`, and below 0
-    -- is a position there), each gated by the sign of `n`; for `n < 0` the last `−n` rows are `Take`'s, renumbered by
-    -- `asc`, and the others `Drop`'s, `count + n` being negative when `−n` exceeds the rows
-    pos(n : 1 ⟶ ℤ) : 1 ⟶ N ≜ n $ N
-    cut(n : 1 ⟶ ℤ, x : N ⟶ B) : 1 ⟶ ℤ ≜ ⟨count(x) $ ℤ, n⟩plus
-    Take(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ (dom(dom(x) ⊤ dom(n ≥ {(∗,0)}°)) dom(< pos(n)°) x) ∪ (dom(dom(x) ⊤ dom(n < {(∗,0)}°)) dom(x) asc(dom(dom(x) $ ℤ dom(≥ cut(n, x)°))) x)
-    Drop(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ (dom(dom(x) ⊤ dom(n ≥ {(∗,0)}°)) (dom(x) dom(≥ pos(n)°) ⟨𝟙, ⊤ pos(n)⟩minus)° x) ∪ (dom(dom(x) ⊤ dom(n < {(∗,0)}°)) dom(dom(x) $ ℤ dom(< cut(n, x)°)) x)
+    -- a list word `w` on positions as a frame verb, as `FrameCalc.rows`: `w` of `x`'s ascending positions is a run of
+    -- them (`take` … keep one), so its rows are those below its length, moved up by its first; no `asc`, no membership test
+    rows(w : [N] ⟶ [N], x : N ⟶ B) : N ⟶ B ≜ dom(x) dom(< summarize(w length, x)°) ⟨𝟙, ⊤ summarize(w at(0), x)⟩plus x
+    -- q's `n#x`, `n_x`, `(−n)#x`, `(−n)_x` (owner M): no frame when `n` exceeds the count
+    Take(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(take(n), x)
+    Drop(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(drop(n), x)
+    RTake(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(rtake(n), x)
+    RDrop(n : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ rows(rdrop(n), x)
     range(a : 1 ⟶ ℤ, b : 1 ⟶ ℤ, x : N ⟶ B) : N ⟶ B ≜ Take(⟨b, a⟩minus, Drop(a, x))
     -- `dom(x)` before `asc`: a kept row's new position is one of `x`'s, the demand `asc` needs at an unbounded `ν`
     filterBy(p : B ⟶ B, x : N ⟶ B) : N ⟶ B ≜ dom(x) asc(pull(x, p)) x
@@ -52,7 +52,7 @@ rel_program frame where
     next(n : 1 ⟶ N, x : N ⟶ B) : N ⟶ 1+B ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)
     -- the first and last row, null on an empty frame (`at(0)` of the ascending positions is the first)
     firstOrNothing(x : N ⟶ B) : 1 ⟶ 1+B ≜ tot(summarize(at(0), x) x)
-    lastOrNothing(x : N ⟶ B) : 1 ⟶ 1+B ≜ tot(summarize(take({(∗,-1)}) at(0), x) x)
+    lastOrNothing(x : N ⟶ B) : 1 ⟶ 1+B ≜ tot(summarize(last, x) x)
     -- the null rows of the nullable column `c`
     nulls(c : B ⟶ 1+C, x : N ⟶ B) : 1 ⟶ N ≜ count(filterNothing(c, x))
     -- q's fills: `r(i)` counts the valued rows `j ≤ i`, so `p` sends `i` to the valued row of equal count, the last
@@ -76,7 +76,7 @@ rel_program frame where
     -- q's `vs` at the separator `s` (a coreflexive, as `contains` takes it): a left fold appends each element to the
     -- last piece and cuts that piece where it ends in `s`; a fold, not `where` of the matches, because q keeps the
     -- leftmost non-overlapping ones, which only a left-to-right scan can pick (`"aba"` in `"ababa"` once)
-    splitOn(s : [A] ⟶ [A]) : [A] ⟶ [[A]] ≜ ⦇nil τ elems, a (e ∪ ((𝟙 − dom(e)) snoc))⦈ where a ≜ ⟨π₁ drop({(∗,-1)}), ⟨π₁ take({(∗,-1)}) at(0), π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
+    splitOn(s : [A] ⟶ [A]) : [A] ⟶ [[A]] ≜ ⦇nil τ elems, a (e ∪ ((𝟙 − dom(e)) snoc))⦈ where a ≜ ⟨π₁ rdrop({(∗,1)}), ⟨π₁ last, π₂⟩snoc⟩, e ≜ (𝟙 × (cat° (𝟙 × s))) ⟨⟨π₁, π₂ π₁⟩snoc, nil⟩snoc
     -- a regex as its automaton, the cells some run from the start `q` ends in an accepting state of `A`: the fold's
     -- step is the transition relation `T` (a relation, so `T` may be an NFA); compiling a regex to `T` is outside
     match(T : S×B ⟶ S, q : 1 ⟶ S, A : S ⟶ S) : [B] ⟶ [B] ≜ dom(⦇q, T⦈ A)

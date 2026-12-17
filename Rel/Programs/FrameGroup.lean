@@ -26,11 +26,13 @@ rel_program frameGroup where
     -- q's `last v by c` and `sum v by c`: `aggregateCol` with `p c` as `distinct(c)`
     lastBy(c : N ⟶ C, v : N ⟶ D) : N ⟶ C×D ≜ ⟨distinct(c), agg(distinct(c) c°, last v)⟩
     sumBy(c : N ⟶ C, v : N ⟶ D) : N ⟶ C×D ≜ ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩
+    -- q's `group c`: each group's key beside its positions, a cell `aggregateCol`'s `f` reads as it is
+    groups(c : N ⟶ C) : N ⟶ C×[N] ≜ ⟨distinct(c), agg(distinct(c) c°, 𝟙)⟩
 
     -- the key column and its first occurrences are call arguments, so each is computed once (a table) and read by
     -- both the keys and the groups: a call body sees only its parameters, so nothing else shares an open subterm
     aggregateOn(p : N ⟶ N, c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ ⟨p c, agg(groupOn(p, c), f)⟩
-    aggregateCol(c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ aggregateOn(firstOcc(c), c, f)
+    aggregateCol(c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ groups(c) ⟨π₁, π₂ f⟩
     aggregate(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ C×D ≜ aggregateCol(x a, f)
     collect(a : B ⟶ C, c : B ⟶ D, x : N ⟶ B) : N ⟶ C×[D] ≜ aggregate(a, L(x c), x)
     valueCounts(a : B ⟶ C, x : N ⟶ B) : N ⟶ C×N ≜ aggregate(a, length, x)
@@ -74,7 +76,7 @@ rel_program frameStat where
     zScore(c : N ⟶ C) : N ⟶ G ≜ ⟨⟨c $ G, ⊤ m⟩minus, ⊤ s⟩% where m ≜ summarize(L(c) avg 𝟙(G), c), s ≜ summarize(L(c) sdev 𝟙(G), c)
     valueProportions(a : B ⟶ C, x : N ⟶ B) : N ⟶ C×F ≜ valueCounts(a, x) ⟨π₁, ⟨π₂ $ F, ⊤ count(x) $ F⟩%⟩
     -- count, mean, std (pandas: the sample one, null at one row), min, max of a column
-    describe(c : N ⟶ C) : 1 ⟶ N×(G×((1+G)×(C×C))) ≜ ⟨count(c), ⟨summarize(L(c) avg, c), ⟨tot(summarize(L(c) sdev, c)), ⟨summarize(L(c) Λ(∋) elems at(0), c), summarize(L(c) Λ(∋) elems take({(∗,-1)}) at(0), c)⟩⟩⟩⟩
+    describe(c : N ⟶ C) : 1 ⟶ N×(G×((1+G)×(C×C))) ≜ ⟨count(c), ⟨summarize(L(c) avg, c), ⟨tot(summarize(L(c) sdev, c)), ⟨summarize(L(c) Λ(∋) elems at(0), c), summarize(L(c) Λ(∋) elems last, c)⟩⟩⟩⟩
     -- the days from `b` to `a`, at any date object `δ`: each date read as its day count
     daysBetween(a : N ⟶ D, b : N ⟶ D) : N ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
 

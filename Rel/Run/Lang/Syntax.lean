@@ -444,6 +444,14 @@ def sumByRow : Prim :=
       .prod (.var {} "C") (.var {} "D")),
     mono := false, prelude := `Rel.Programs.frameGroup.sumBy,
     aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
+/-- `groups(c) ≜ ⟨distinct(c), agg(distinct(c) c°, 𝟙)⟩` (`Rel.Programs.frameGroup`), q's `group c`: each group of `c`
+numbered by first occurrence, its key beside the list of its positions ascending (`groupsDen`). `aggregateCol(c, f)` is
+`groups(c) ⟨π₁, π₂ f⟩`, so `f` reads each group's cell, never the groups expanded to rows. -/
+def groupsRow : Prim :=
+  { sym := "groups", num := [("ℕ", intAtoms)],
+    sig := ([((.var {} "ℕ", .var {} "C"), some false)], .var {} "ℕ", .prod (.var {} "C") (.list (.var {} "ℕ"))),
+    mono := false, prelude := `Rel.Programs.frameGroup.groups,
+    aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
 /-- `Rᴵ`: the family `R : I ⟶ A×B` as one relation `I×A ⟶ B`, the fused form of its definition
     `⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂` (`prelude`), `R` run on the keys in demand (`Tab.flat`). -/
 def flatRow : Prim :=
@@ -551,6 +559,13 @@ def mixRow : Prim :=
 def indexRow : Prim :=
   { sym := "at", sig := ([], .prod (.list (.var {} "B")) (.var {} "N"), .var {} "B"), num := [("N", [.i64])],
     written := false, aop := .error "AOP declares no indexing of a list by a number" }
+/-- `splitAt : [B]×ν ⟶ [B]×[B]` (`r`: `rsplitAt`, counted from the end), the pair `(xs, k)` to the split of `xs`
+    whose first (last) part has length `k` (`splitOn`): two pointers a cell, where `cat°` expands every split. Not
+    written: the prelude's `split(n)`, `rsplit(n)` are `⟨𝟙, ⊤ n⟩` then this row (`split_eq`, `rsplit_eq`). -/
+def splitRow (r : Bool) : Prim :=
+  { sym := if r then "rsplitAt" else "splitAt",
+    sig := ([], .prod (.list (.var {} "B")) (.var {} "N"), .prod (.list (.var {} "B")) (.list (.var {} "B"))),
+    num := [("N", [.i64])], written := false, aop := .error "AOP declares no split of a list at a count" }
 /-- The order test `s` of `cmpOps`, the coreflexive `N×N ⟶ N×N` on the pairs in order, no universe inside. -/
 def cmpRow (s : String) : Prim :=
   { sym := s, sig := ([], .prod (.var {} "N") (.var {} "N"), .prod (.var {} "N") (.var {} "N")), written := false,
@@ -625,7 +640,7 @@ def prims : List Prim :=
      sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "ℕ")),
      prelude := `Rel.Programs.prelude.positions,
      mono := false, aop := .error "AOP declares no positions of the elements of a list that pass a test" },
-   ascRow, distinctRow, lastByRow, sumByRow,
+   ascRow, distinctRow, lastByRow, sumByRow, groupsRow,
    -- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of
    -- `agg(dom(x) (𝟙 × ≥) dom(x), F(x) ⦇[0, plus]⦈)` (`rowDens`). Not `mono`: a larger `x` changes the sums. Its
    -- definition is, as `asc`'s, no text `build` runs. The positions `P` and the values `V` are two objects: only
@@ -653,7 +668,7 @@ def prims : List Prim :=
       aop := .error "AOP declares no floating-point function" }) ++
   -- the value verbs (`arithOps`), `succ`, the order tests `lt` `le` (`cmpOps`): rows on atoms, no universe inside;
   -- `build` writes each, cut to a bounded object's universe `U` as `⟨π₁U, π₂U⟩ row U` (§3.5), so none is written
-  arithOps.map (arithRow ·.1) ++ [succRow, mixRow, indexRow] ++ cmpOps.map (cmpRow ·.1) ++ cmpOps.map (cmpRelRow ·.2)
+  arithOps.map (arithRow ·.1) ++ [succRow, mixRow, indexRow, splitRow false, splitRow true] ++ cmpOps.map (cmpRow ·.1) ++ cmpOps.map (cmpRelRow ·.2)
 
 def Prim.find?(s : String) : Option Prim := prims.find? (·.sym == s)
 

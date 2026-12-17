@@ -48,7 +48,8 @@ def f3 : Obj.long ⟶ Obj.long × Obj.long := b3 (customer (digit (digit (digit 
   (1, ((0, 1), (2600, (25550, (2438900, 100))))), (2, ((1, 0), (1575, (18375, (1763550, 75))))),
   (3, ((1, 1), (1950, (19125, (1835550, 75))))), (4, ((2, 0), (1575, (18450, (1752300, 75))))),
   (5, ((2, 1), (1950, (19200, (1823550, 75)))))]
-#guard (prog.a3.map Tab.toList).toOption == some [(0, (45, 212960)), (1, (44, 208310)), (2, (43, 203660))]
+-- `topK 10` of the 3 surviving orders (45 44 43, revenue 212960 208310 203660): no frame (owner M), as 10 > 3
+#guard (prog.a3.map Tab.toList).toOption == some []
 #guard (prog.a4.map Tab.toList).toOption == some [(0, (0, 2)), (1, (1, 2)), (2, (2, 2)), (3, (3, 2))]
 #guard (prog.a6.map Tab.toList).toOption == some [((), 31880)]
 #guard (prog.a13.map Tab.toList).toOption == some [(0, (3, 30)), (1, (1, 10)), (2, (0, 10))]

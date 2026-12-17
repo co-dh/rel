@@ -156,6 +156,22 @@ def sumBy {C D : Obj} (c : Tab .long C) (v : Tab .long D) : Except String (Tab .
   | some (k, f, e) => sumByRuns c v k f e
   | none => sumByText c v
 
+/-- **`groups(c) = ⟨distinct(c), agg(distinct(c) c°, 𝟙)⟩`** (`Rel.Programs.frameGroup.groups`), q's `group c`: each
+group numbered by first occurrence, its key beside the list of its positions ascending. On runs (`runsBy`) group `j`
+is the cell `[f[j], e[j] + 1)` over the positions themselves (`Arr.pos`, no payload stored), so a `take` or `L(v)`
+after it reads only the rows it keeps; else the text (`byText`, `𝟙` as `idU`). -/
+def groups {C : Obj} (c : Tab .long C) : Except String (Tab .long (.prod C (.arr .long))) := do
+  match ← runsBy c c with
+  | some (k, f, e) =>
+    let Q ← Arr.pos c.n
+    let P ← Arr.pos k.toUSize
+    let y ← ValsB.gather k.toUSize f c.val
+    let lo : Vals .long k.toUSize ← ValsB.gather k.toUSize f (Q : Vals .long c.n)
+    let z : Vals .long k.toUSize ← ValsB.gather k.toUSize e (Q : Vals .long c.n)
+    let hi ← Arr.shift 1 z
+    pure ⟨k.toUSize, P, (y, ⟨c.n, lo, hi, Q⟩)⟩
+  | none => byText c fun X => Tab.idU X
+
 end Tab
 
 end Rel

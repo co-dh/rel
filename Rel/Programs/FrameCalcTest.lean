@@ -5,8 +5,8 @@ rel_module
 /-! One `#guard` per row of `Rel.Programs.FrameCalc` that no theorem describes (`doc/rel-lean-subset.zh.typ` E4), on a
     four-row fixture `x` (`v = 5 3 5 1`), against values worked by hand. Its own module, because one `#rel_compile` of
     the library and its fixtures runs past a declaration's heartbeats.
-    No `.den` (warnings): `t2` `tm1` `rg` `fb` `nu` by the prelude's `asc` (`nu` also leaves `Obj.prod` `Prod.snd`),
-    `fo` by `«at»`. -/
+    No `.den` (warnings): `fb` `nu` by the prelude's `asc` (`nu` also leaves `Obj.prod` `Prod.snd`), `fo` and `t2` `tm1`
+    `d1` `rd1` `rg` by `«at»`. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
 

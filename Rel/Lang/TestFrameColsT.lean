@@ -16,7 +16,7 @@ rel_program frameData where
 -- max as the last of the sorted set: `take(-1)`, a negative count
 open Rel.Programs.prelude Rel.Programs.frame frameData in
 rel_program frameColsT where
-    test summarize(L(x π₂) Λ(∋) elems take({(∗,-1)}) at(0), x) = {(∗,7)}
+    test summarize(L(x π₂) Λ(∋) elems last, x) = {(∗,7)}
 
 -- describe `v` (`frameStat`, a program of its own: its float objects would take part in reading the literals above):
 -- count 8, mean 27/8 = 3.375, min 1, max 7; std √(255/56) ≈ 2.1339 is no float, so it is pinned in (2.125, 2.25):
