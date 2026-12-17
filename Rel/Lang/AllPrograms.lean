@@ -48,6 +48,7 @@ import Rel.Lang.TestFrameScale
 import Rel.Lang.TestFrameScaleT
 import Rel.Lang.TestFrameSchema
 import Rel.Lang.TestFrameStat
+import Rel.Lang.TestFrameStatT
 import Rel.Lang.TestFrameText
 import Rel.Lang.TestFrameTyped
 import Rel.Lang.TestFrameUnbounded
