@@ -23,6 +23,9 @@ rel_program frameGroup where
     group(c : N ⟶ C) : N ⟶ N ≜ groupOn(firstOcc(c), c)
     lastOcc(c : N ⟶ C) : N ⟶ N ≜ agg(group(c), last)
     distinct(x : N ⟶ B) : N ⟶ B ≜ firstOcc(x) x
+    -- q's `last v by c` and `sum v by c`: `aggregateCol` with `p c` as `distinct(c)`
+    lastBy(c : N ⟶ C, v : N ⟶ D) : N ⟶ C×D ≜ ⟨distinct(c), agg(distinct(c) c°, last v)⟩
+    sumBy(c : N ⟶ C, v : N ⟶ D) : N ⟶ C×D ≜ ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩
 
     -- the key column and its first occurrences are call arguments, so each is computed once (a table) and read by
     -- both the keys and the groups: a call body sees only its parameters, so nothing else shares an open subterm

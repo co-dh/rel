@@ -6,6 +6,10 @@ public import Rel.Run.Div
 public import Rel.Run.Power
 public import Rel.Run.Asc
 public import Rel.Run.Comp
+public import Rel.Run.Struct
+public import Rel.Run.List
+public import Rel.Run.SetOps
+public import Rel.Run.Fix
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -27,14 +31,20 @@ def keysArePos {B : Obj} (x : Tab .long B) : Except String Bool := do
   let d ← colMap .ne x.n (Arr.enc (t := .i64) x.key) .pos
   pure ((← colPrefixN .add x.n d).2 == 0)
 
-/-- **`distinct(x)` on runs**: where the keys are the positions (`keysArePos`) and `kseen` answers on the values
-(they are in runs), position `j` to the value at the `j`-th first row `f[j]` (`kgather`); `none` elsewhere. -/
-def distinctRuns {B : Obj} (x : Tab .long B) : Except String (Option (Tab .long B)) := do
+/-- **The runs of a frame column**: where the keys of `x` are the positions (`keysArePos`) and `kseen` answers on its
+values (they are in runs, in `kasc` order), the number `k` of runs and the first row `f[j]` of each; `none`
+elsewhere. The fast paths of `distinct`, `lastBy` and `sumBy` read their groups here. -/
+def runsOf {B : Obj} (x : Tab .long B) : Except String (Option (Nat × Enc)) := do
   if 2 ^ 63 ≤ x.n.toNat then return none
   if !(← x.keysArePos) then return none
   match kseen x.n (← ValsB.cols x.val) with
   | .error _ => return none
-  | .ok (k, _, f) => return some ⟨k.toUSize, ← Arr.pos k.toUSize, ← ValsB.gather k.toUSize f x.val⟩
+  | .ok (k, _, f) => return some (k, f)
+
+/-- **`distinct(x)` on runs** (`runsOf`): position `j` to the value at the `j`-th first row `f[j]` (`kgather`). -/
+def distinctRuns {B : Obj} (x : Tab .long B) : Except String (Option (Tab .long B)) := do
+  let some (k, f) ← x.runsOf | return none
+  return some ⟨k.toUSize, ← Arr.pos k.toUSize, ← ValsB.gather k.toUSize f x.val⟩
 
 /-- **`distinct(x)` as its text** `dom(x) asc(ran(agg(x°, at(0)))) x`: `Λ(x°)` (each value to its positions,
 ascending), `at(0)` of each list (the pairs `(ys, 0)`, `atRow`) the first position of each value, their `ran`
@@ -53,6 +63,69 @@ def distinct {B : Obj} (x : Tab .long B) : Except String (Tab .long B) := do
   match ← x.distinctRuns with
   | some t => pure t
   | none => x.distinctText
+
+/-- The last row of each of the `k` runs over `n` rows whose first rows are `f` (ascending): `f[j+1] - 1` (`kgather` one
+row on, `- 1`) `kscatter`ed to the rows `0 … k-2` over the fill `n - 1`, the last run's. -/
+def runEnds (n k : USize) (f : Enc) : Except String Enc := do
+  let nx ← kgather (k - 1) (← shiftCol (k - 1) 1) k f
+  kscatter .last (k - 1) .pos (← colMap .first (k - 1) nx nx .i64 .i64 [] [(.add, 0 - 1)]) k (n.toUInt64 - 1)
+
+/-- **The groups of `c` read beside `v` by position**: where `v` has `c`'s rows, both are keyed by the positions and
+`c`'s values are in runs (`runsOf`), the count `k ≥ 1` of runs, their first rows `f` and last rows `e` (`runEnds`). -/
+def runsBy {C D : Obj} (c : Tab .long C) (v : Tab .long D) : Except String (Option (Nat × Enc × Enc)) := do
+  if v.n ≠ c.n then return none
+  let some (k, f) ← c.runsOf | return none
+  if k = 0 then return none
+  if !(← v.keysArePos) then return none
+  return some (k, f, ← runEnds c.n k.toUSize f)
+
+/-- **`aggregate`'s text on tables**, `⟨distinct(c), agg(distinct(c) c°, f)⟩` with `agg(R, f) = dom(R) Λ(R) f`: the
+group `j` of `distinct` to the list of the positions holding its key (`lam` of `distinct(c) c°` on its domain), then
+`f` of that list, given as its table on the lists. -/
+def byText {C D : Obj} (c : Tab .long C)
+    (f : {n : USize} → Vals (.arr .long) n → Except String (Tab (.arr .long) D)) :
+    Except String (Tab .long (.prod C D)) := do
+  let d ← c.distinct
+  let G ← d.comp (← c.conv)
+  let L ← Tab.lam G.key G
+  d.pair (← L.comp (← f L.val))
+
+/-- **`lastBy(c, v) = ⟨distinct(c), agg(distinct(c) c°, last v)⟩`** (`Rel.Programs.frameGroup.lastBy`), q's `last v by c`
+with the groups numbered by first occurrence: on runs (`runsBy`) group `j` to `c` at its first row and `v` at its last
+(`kgather`); else the text (`byText`, `last = unsnoc π₂`). -/
+def lastBy {C D : Obj} (c : Tab .long C) (v : Tab .long D) : Except String (Tab .long (.prod C D)) := do
+  match ← runsBy c v with
+  | some (k, f, e) =>
+    pure ⟨k.toUSize, ← Arr.pos k.toUSize, (← ValsB.gather k.toUSize f c.val, ← ValsB.gather k.toUSize e v.val)⟩
+  | none => byText c fun X => do let U ← Tab.unsnoc X; (← U.comp (← Tab.outr U.val)).comp v
+
+/-- `sumBy`'s text (`byText`): `L(v)` on the group's positions, then `sum`. -/
+def sumByText {C D : Obj} (c : Tab .long C) (v : Tab .long D) : Except String (Tab .long (.prod C D)) :=
+  byText c fun X => do let M ← Tab.map v X; M.comp (← Tab.sum M.val)
+
+/-- **`sumBy(c, v)` on runs**: the segments of `c`'s runs (`seenSeg`), `sumTail`'s prefix sums of `v` in them and
+their bad words carried to the run's end (a segmented `kscan .or`), read at the last rows `e`; a group with a bad
+step is dropped (`whereCol`), the others keep their number. -/
+def sumByRuns {C : Obj} {u : QAtomicType} (c : Tab .long C) (v : Tab .long (.atom u)) (k : Nat) (f e : Enc) :
+    Except String (Tab .long (.prod C (.atom u))) := do
+  let n := c.n
+  let K := k.toUSize
+  let seg ← seenSeg n f K
+  let (W, bad) ← sumTail "sumBy" u n seg (Arr.enc (t := u) v.val)
+  let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
+  let bE ← kgather K e n badR
+  let (M, sel) ← whereCol K (← colMap .not K bE bE)
+  pure ⟨M, ← Arr.gather M sel (← Arr.pos K),
+    (← ValsB.gather M (← kgather M sel K f) c.val, ← Arr.gather M (← kgather M sel K e) W)⟩
+
+/-- **`sumBy(c, v) = ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩`** (`Rel.Programs.frameGroup.sumBy`), q's `sum v by c`:
+`sumByRuns` on runs of an atom `v`, else the text (`byText`, `L(v)` then `sum`). -/
+def sumBy {C : Obj} : {D : Obj} → Tab .long C → Tab .long D → Except String (Tab .long (.prod C D))
+  | .atom _, c, v => do
+    match ← runsBy c v with
+    | some (k, f, e) => sumByRuns c v k f e
+    | none => sumByText c v
+  | _, c, v => sumByText c v
 
 end Tab
 
