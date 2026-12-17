@@ -620,6 +620,33 @@ theorem fold_le (h : _root_.Rel (R.F B) B) (X : _root_.Rel A B) (hX : R.map X �
     I.fold h ≤ X :=
   calc I.fold h ≤ X := by rel_step [fold] (mu_le (I.fold_le_step h X hX))
 
+/-- The step of the restricted fold: `D \ ⦇h'⦈` is a prefixed point of `⦇h⦈`'s step, read through `D · ⊣ D \ ·`: the
+    parts of a `D`-value are `D`-values (`hD`), `F` keeping composition, the counit, `h` below `h'` on what
+    `D α° F⦇h'⦈` reaches (`hh`), `⦇h'⦈` a fixed point. -/
+theorem fold_corefl_le_step (D : _root_.Rel A A) (h h' : _root_.Rel (R.F B) B)
+    (hD : D ≫ (graph I.alpha)° ≤ D ≫ (graph I.alpha)° ≫ R.map D)
+    (hh : D ≫ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h') :
+    D ≫ hyloStep R.toMonoRelator (graph I.alpha)° h (D \ I.fold h') ≤ I.fold h' :=
+  calc D ≫ hyloStep R.toMonoRelator (graph I.alpha)° h (D \ I.fold h')
+        = D ≫ (graph I.alpha)° ≫ R.map (D \ I.fold h') ≫ h := by rel_step [hyloStep] rfl
+    _ ≤ D ≫ (graph I.alpha)° ≫ R.map D ≫ R.map (D \ I.fold h') ≫ h := by rel_step [] hD
+    _ = D ≫ (graph I.alpha)° ≫ R.map (D ≫ (D \ I.fold h')) ≫ h := by rel_step [] (R.map_comp D (D \ I.fold h'))
+    _ ≤ D ≫ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h := by
+        rel_step [] (R.map_mono (GaloisConnection.l_u_le (galois_ldiv D) (I.fold h')))
+    _ ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h' := hh
+    _ = I.fold h' := by rel_step [hyloStep] (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° h'))
+
+/-- **A fold restricted to an invariant** (B&dM (6.2), the fold the least prefixed point): on the inputs of an
+    `α°`-closed `D` (`D α° ≤ D α° F(D)`, the parts of a `D`-value are `D`-values) the fold may use a step `h'` that
+    `h` is below only where `D α° F⦇h'⦈` reaches: `D ⦇h⦈ ≤ ⦇h'⦈`. At `D = 𝟙` it is the fold's monotonicity. -/
+theorem fold_corefl_le (D : _root_.Rel A A) (h h' : _root_.Rel (R.F B) B)
+    (hD : D ≫ (graph I.alpha)° ≤ D ≫ (graph I.alpha)° ≫ R.map D)
+    (hh : D ≫ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h ≤ (graph I.alpha)° ≫ R.map (I.fold h') ≫ h') :
+    D ≫ I.fold h ≤ I.fold h' :=
+  calc D ≫ I.fold h ≤ D ≫ (D \ I.fold h') := by
+        rel_step [fold] (mu_le (GaloisConnection.le_u (galois_ldiv D) (I.fold_corefl_le_step D h h' hD hh)))
+    _ ≤ I.fold h' := GaloisConnection.l_u_le (galois_ldiv D) (I.fold h')
+
 /-- The step of the hylomorphism bound (B&dM Theorem 6.2 step B, p.142; freyd `hylo_le_of_prefixed_chain`): `⦇S⦈° \ X` is a prefixed point of `⦇T⦈`'s step, read through
     `⦇S⦈° · ⊣ ⦇S⦈° \ ·`: cancellation `α ⦇S⦈ = F(⦇S⦈) S`, `F` keeping converse and composition, the counit, the premise. -/
 theorem recip_fold_comp_fold_step {B' : Type} (S : _root_.Rel (R.F B) B) (T : _root_.Rel (R.F B') B') (X : _root_.Rel B B')
@@ -1196,14 +1223,22 @@ theorem sortedAlg_fusion (D : BinThin F A) :
           (Z := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A))) (graph D.f₁ ≫ D.p₁) (graph D.f₂ ≫ D.p₂))
     _ ≤ (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le := by rel_step [] (S.sort_thinL D.le D.Q)
 
-/-- **thinL-thm82**, **Theorem 8.2** (§8.3, p.92): a fold on sorted lists, thinned at each step, refines the
-    specification: `⦇cpL ⟨list f₁ filter p₁, list f₂ filter p₂⟩ merge(≼) thinL(Q)⦈ minL(R) ≤ Λ⦇f₁p₁ ∪ f₂p₂⦈ est(R)`.
-    Fusion by (8.3.2c), then (8.7), then Corollary 8.1 with `f₁p₁ ∪ f₂p₂` monotonic on `Q`. -/
-theorem InitialAlgebra.thinningList {T : Type} (I : InitialAlgebra F.toMonoRelator T) (D : BinThin F A) :
-    I.fold (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) ≫ S.minL D.R ≤
+/-- **thinL-thm82**, **Theorem 8.2** (§8.3, p.92) under an invariant `E` of the input: a fold `⦇h⦈` on sorted lists,
+    thinned at each step, refines the specification on the inputs of `E`,
+    `E ⦇h⦈ minL(R) ≤ Λ⦇f₁p₁ ∪ f₂p₂⦈ est(R)`, when `E` is `α°`-closed and `h` is below the book's body
+    `cpL ⟨list f₁ filter p₁, list f₂ filter p₂⟩ merge(≼) thinL(Q)` on what `E α° F⦇body⦈` reaches (`fold_corefl_le`);
+    then fusion by (8.3.2c), (8.7), and Corollary 8.1 with `f₁p₁ ∪ f₂p₂` monotonic on `Q`. The book's statement is
+    `E = 𝟙`, `h` the body; an `E` lets the premises on `D` hold of a bounded carrier (the knapsack's `Num.U`). -/
+theorem InitialAlgebra.thinningList {T : Type} (I : InitialAlgebra F.toMonoRelator T) (D : BinThin F A)
+    (E : _root_.Rel T T) (h : _root_.Rel (F.F (List A)) (List A))
+    (hE : E ≫ (graph I.alpha)° ≤ E ≫ (graph I.alpha)° ≫ F.map E)
+    (hh : E ≫ (graph I.alpha)° ≫ F.map (I.fold (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q)) ≫ h ≤
+      (graph I.alpha)° ≫ F.map (I.fold (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q)) ≫ C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) :
+    E ≫ I.fold h ≫ S.minL D.R ≤
       lam (C := RelObj) (X := RelObj.of T) (Y := RelObj.of A) (I.fold ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ est (C := RelObj) (Y := RelObj.of A) D.R :=
-  calc I.fold (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) ≫ S.minL D.R
-      ≤ (I.fold (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le) ≫ S.minL D.R := by
+  calc E ≫ I.fold h ≫ S.minL D.R
+      ≤ I.fold (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) ≫ S.minL D.R := by rel_step [] (I.fold_corefl_le E h _ hE hh)
+    _ ≤ (I.fold (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le) ≫ S.minL D.R := by
         rel_step [] (hyloLax F (graph I.alpha)° (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) (S.sort D.le) (sortedAlg_fusion S C D))
     _ ≤ I.fold (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ est (C := RelObj) (Y := RelObj.of A) D.R := by rel_step [] (S.sort_minL D.le D.R)
     _ ≤ lam (C := RelObj) (X := RelObj.of T) (Y := RelObj.of A) (I.fold ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ est (C := RelObj) (Y := RelObj.of A) D.R := by

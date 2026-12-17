@@ -112,54 +112,6 @@ theorem mapDen_mem {A B : Obj} {T : _root_.Rel A.El B.El} : ∀ {xs : List A.El}
     · exact ⟨x, by simp, h0⟩
     · obtain ⟨w, hw, hw'⟩ := mapDen_mem h z hz; exact ⟨w, by simp [hw], hw'⟩
 
-/-! ### Sums of non-negative words -/
-
-theorem ysum_append (a b : List Int64) : ysum (a ++ b) = ysum a + ysum b := by
-  induction a with
-  | nil => simp [ysum]
-  | cons x a ih => rw [List.cons_append, ysum_cons, ysum_cons, ih]; omega
-
-theorem ysum_nonneg {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) : 0 ≤ ysum ys := by
-  induction ys with
-  | nil => simp [ysum]
-  | cons y ys ih =>
-    rw [ysum_cons]
-    have := h y (by simp); have := ih fun z hz => h z (by simp [hz]); omega
-
-/-- `sum` at `i64` over non-negative words: defined exactly where the integer sum is a word, and equal to it. -/
-theorem sumDen_nn {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) (s : Int64) :
-    sumDen .i64 ys s ↔ ysum ys < 2 ^ 63 ∧ s.toInt = ysum ys := by
-  rw [sumDen_fold (by decide)]
-  induction ys using snocInd generalizing s with
-  | nil =>
-    rw [foldDen_empty]
-    constructor
-    · rintro ⟨_, rfl⟩; exact ⟨by simp [ysum], rfl⟩
-    · rintro ⟨-, hs⟩; exact ⟨0, Int64.toInt_inj.1 (by simp [ysum] at hs; rw [hs]; decide)⟩
-  | snoc ys y ih =>
-    have hy : 0 ≤ y.toInt := h y (by simp)
-    have hys : ∀ z ∈ ys, 0 ≤ z.toInt := fun z hz => h z (by simp [hz])
-    have h0 := ysum_nonneg hys
-    rw [foldDen_snoc, ysum_append]
-    have hsy : ysum [y] = y.toInt := by simp [ysum]
-    rw [hsy]
-    have hnul : ∀ x : Int64, 0 ≤ x.toInt → x ≠ Alg.nul := fun x hx e => by
-      subst e; have : Alg.nul.toInt = -2 ^ 63 := by decide
-      omega
-    constructor
-    · rintro ⟨u, hu, hs⟩
-      obtain ⟨h1, h2⟩ := (ih hys u).1 hu
-      obtain ⟨-, -, -, h4, rfl⟩ := (stepDen_add_iff _ _ _).1 hs
-      refine ⟨by omega, ?_⟩
-      rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]; omega
-    · rintro ⟨h1, h2⟩
-      have hb : -2 ^ 63 ≤ ysum ys ∧ ysum ys < 2 ^ 63 := ⟨by omega, by omega⟩
-      refine ⟨Int64.ofInt (ysum ys), (ih hys _).2 ⟨hb.2, Int64.toInt_ofInt_of_le hb.1 hb.2⟩, ?_⟩
-      have e1 := Int64.toInt_ofInt_of_le hb.1 hb.2
-      refine (stepDen_add_iff _ _ _).2 ⟨hnul _ (by omega), hnul _ hy, by omega, by omega, ?_⟩
-      apply Int64.toInt_inj.1
-      rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]; omega
-
 theorem mapDen_mem_left {A B : Obj} {T : _root_.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
     ∀ x ∈ xs, ∃ y, T x y
   | [], _, _ => by simp

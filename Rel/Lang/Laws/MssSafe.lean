@@ -1,4 +1,5 @@
 import Rel.Lang.Laws.MssFuse
+import Rel.Lang.Laws.Ysum
 
 /-! # The no-overflow premises of `prefix ⦇[e, +]⦈ = ⦇[e, ⊤e ∪ +]⦈ʳ` on a bounded `i64` universe
 
@@ -45,16 +46,6 @@ theorem arithAdd_comm {TU : _root_.Rel (Obj.El (.atom .i64)) (Obj.El (.atom .i64
     arithDen .i64 Ew.add TU (a, b) w ↔ arithDen .i64 Ew.add TU (b, a) w := by
   rw [arithAdd_iff hU, arithAdd_iff hU]
   constructor <;> rintro ⟨h1, h2, h3, h4⟩ <;> exact ⟨h2, h1, h3, by omega⟩
-
-/-- The integer sum of a list of words. -/
-def ysum (ys : List Int64) : Int := ys.foldr (fun a s => a.toInt + s) 0
-
-theorem ysum_cons (y : Int64) (ys : List Int64) : ysum (y :: ys) = y.toInt + ysum ys := rfl
-
-theorem ysum_snoc (ys : List Int64) (y : Int64) : ysum (ys ++ [y]) = ysum ys + y.toInt := by
-  induction ys with
-  | nil => simp [ysum]
-  | cons a as ih => rw [List.cons_append, ysum_cons, ih, ysum_cons]; omega
 
 /-- The fold of `+` from the one seed `z` over `ys` is `z` plus the sum of `ys`, and the elements and (past the seed) the
     value are members. -/
