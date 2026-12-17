@@ -146,6 +146,12 @@ inductive Enc
   | pos : Enc
   deriving Inhabited
 
+/-- Whether `e` is `pos`: one tag read, the only test of an encoding `Rel/Run` may make (`RunOnly.allowed`). A cell
+side whose payload is `pos` is a column of spans: cell `[lo, hi)` holds `lo … hi-1` (`Vals.isSpan`). -/
+def Enc.isPos : Enc → Bool
+  | .pos => true
+  | _ => false
+
 namespace Column
 
 /-- What `bitsAt` runs as: the same bytes ORed at the same shifts, with the four widths a

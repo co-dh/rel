@@ -91,7 +91,7 @@ holds no null; a null row's raw word is its block's top residual, not the word s
 theorem kscatter_words {op : Op} {m n : USize} {ix e o : Enc} {fill : UInt64} (h : kscatter op m ix e n fill = .ok o)
     (hne : hasNul e = false) :
     (raw .i64 m ix).size = m.toNat ∧ (raw .i64 m e).size = m.toNat ∧
-      scatterWords op (raw .i64 m ix) (raw .i64 m e) n.toNat fill = .ok (raw .i64 n o) := by
+      scatterWords op (raw .i64 m ix) (raw .i64 m e) n.toNat fill = .ok (Enc.raw .i64 n o) := by
   unfold kscatter at h
   split at h; · cases h
   cases hi : foRWords "scatter: ix" m ix with
@@ -139,7 +139,7 @@ theorem colConst_u1 {n : USize} {w : UInt64} {e : Enc} (h : colConst n w = .ok e
   have he := colConst_raw h
   simp only [Coc.encode] at hfo
   generalize Coc.encodeAt _ _ _ _ _ = q at hfo; subst hfo
-  have hu : raw .u1 n (.foR q.1 q.2 : Enc) = (raw .i64 n (.foR q.1 q.2 : Enc)).map fun w => UInt64.ofNat (w.toNat % 2) := by
+  have hu : raw .u1 n (.foR q.1 q.2 : Enc) = (Enc.raw .i64 n (.foR q.1 q.2 : Enc)).map fun w => UInt64.ofNat (w.toNat % 2) := by
     simp only [raw, QAtomicType.width, Array.map_map]
     refine Array.ext (by simp) fun j _ _ => ?_
     simp
@@ -151,9 +151,9 @@ theorem colMap_enc {op : Op} {t s : QAtomicType} {n : USize} {a b o : Enc} {pre 
     (h : colMap op n a b t s pre post = .ok o)
     (hs : kscanStream op [(n, a), (n, b)] pre post = false := by lockstep) (hn : op ≠ .null := by decide)
     (hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, b)], hasNul p.2 = false := by nulfree) :
-    (∃ S wd, StepFits (raw .i64 n o) .empty S t.unsigned ∧ o = wordsFoR (raw .i64 n o) .empty S t.unsigned t.forbidden wd) ∧ (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
+    (∃ S wd, StepFits (Enc.raw .i64 n o) .empty S t.unsigned ∧ o = wordsFoR (Enc.raw .i64 n o) .empty S t.unsigned t.forbidden wd) ∧ (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (Enc.raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
       ∃ x y v w, chain pre ((raw s n a)[i]?.getD 0) = .ok x ∧ chain pre ((raw s n b)[i]?.getD 0) = .ok y ∧
-        op.eval x y = .ok v ∧ chain post v = .ok w ∧ (raw .i64 n o)[i]? = some (if t = .u1 then w % 2 else w) := by
+        op.eval x y = .ok v ∧ chain post v = .ok w ∧ (Enc.raw .i64 n o)[i]? = some (if t = .u1 then w % 2 else w) := by
   unfold colMap at h
   simp only [bind, Except.bind] at h
   split at h; · cases h
@@ -218,9 +218,9 @@ theorem colMap_chain {op : Op} {t s : QAtomicType} {n : USize} {a b o : Enc} {pr
     (h : colMap op n a b t s pre post = .ok o)
     (hs : kscanStream op [(n, a), (n, b)] pre post = false := by lockstep) (hn : op ≠ .null := by decide)
     (hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, b)], hasNul p.2 = false := by nulfree) :
-    (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
+    (raw s n a).size = n.toNat ∧ (raw s n b).size = n.toNat ∧ (Enc.raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat,
       ∃ x y v w, chain pre ((raw s n a)[i]?.getD 0) = .ok x ∧ chain pre ((raw s n b)[i]?.getD 0) = .ok y ∧
-        op.eval x y = .ok v ∧ chain post v = .ok w ∧ (raw .i64 n o)[i]? = some (if t = .u1 then w % 2 else w) :=
+        op.eval x y = .ok v ∧ chain post v = .ok w ∧ (Enc.raw .i64 n o)[i]? = some (if t = .u1 then w % 2 else w) :=
   (colMap_enc h hs hn hF).2
 
 /-- **`colMap op n a b t` at any answer type `t`**: word `i` is `op` of `a`'s and `b`'s words `i`, a boolean answer's
@@ -229,9 +229,9 @@ theorem colMap_get {op : Op} {t : QAtomicType} {n : USize} {a b o : Enc}
     (h : colMap op n a b t = .ok o) (hs : kscanStream op [(n, a), (n, b)] [] [] = false := by lockstep)
     (hn : op ≠ .null := by decide)
     (hF : op.nulFold = none ∨ ∀ p ∈ [(n, a), (n, b)], hasNul p.2 = false := by nulfree) :
-    (raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat, ∃ v,
-      op.eval ((raw .i64 n a)[i]?.getD 0) ((raw .i64 n b)[i]?.getD 0) = .ok v ∧
-      (raw .i64 n o)[i]? = some (if t = .u1 then v % 2 else v) := by
+    (Enc.raw .i64 n o).size = n.toNat ∧ ∀ i < n.toNat, ∃ v,
+      op.eval ((Enc.raw .i64 n a)[i]?.getD 0) ((Enc.raw .i64 n b)[i]?.getD 0) = .ok v ∧
+      (Enc.raw .i64 n o)[i]? = some (if t = .u1 then v % 2 else v) := by
   obtain ⟨-, -, hso, hr⟩ := colMap_chain h hs hn hF
   refine ⟨hso, fun i hi => ?_⟩
   obtain ⟨x, y, v, w, hx, hy, hv, hw, ho⟩ := hr i hi
@@ -925,6 +925,29 @@ theorem ColB.enc_noMin {o : Bool} {t : QAtomicType} {n : USize} (x : ColB o t n)
   · exact fun h => absurd (x.plain.symm.trans h) Bool.false_ne_true
   · exact fun _ => x.noMin
 
+/-- What `cellsCols` answers, unfolded: the one `cells` key, or at a span side (`Vals.isSpan`, every row owned) the
+two `colMap` columns `l`, `k`: `(lo, hi)` with every empty cell `(0, 0)` (`span_words`). -/
+theorem cellsCols_ok {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c}
+    {fs es : List (AscKey × Enc)} (h : cellsCols n c lo hi f fs = .ok es) :
+    es = [(.cells n c (ColB.enc lo) (ColB.enc hi) fs, .pos)] ∨
+      (o = false ∧ Vals.isSpan f = true ∧ ∃ e l k, colMap .lt n (ColB.enc lo) (ColB.enc hi) = .ok e ∧
+        colMap .mul n (ColB.enc lo) e = .ok l ∧ colMap .mul n (ColB.enc hi) e = .ok k ∧
+        es = [(.atom .i64, l), (.atom .i64, k)]) := by
+  unfold cellsCols at h
+  split at h
+  · rename_i hs
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hs
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    split at h; · cases h
+    rename_i e he
+    split at h; · cases h
+    rename_i l hl
+    split at h; · cases h
+    rename_i k hk
+    cases h
+    exact .inr ⟨hs.1, hs.2, e, l, k, he, hl, hk, rfl⟩
+  · simp only [pure, Except.pure, Except.ok.injEq] at h; exact .inl h.symm
+
 theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB o A n) → {es : List (AscKey × Enc)} →
     ValsB.cols x = .ok es → ∀ c ∈ es, ∃ t, Enc.WF t n c.2 ∧ (hasNul c.2 = true → Enc.NoMin c.1.type n c.2)
   | _, .atom t, _, x, _, h, c, hc => by
@@ -942,9 +965,15 @@ theorem ValsB.cols_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : ValsB 
     · exact ValsB.cols_wf _ h2 c hc
   | _, .arr _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .set _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .bag _, _, ⟨_, _, _, _⟩, _, h, c, hc
   | _, .nonEmpty _, _, ⟨_, _, _, _⟩, _, h, c, hc | _, .vec _ _, _, ⟨_, _, _, _⟩, _, h, c, hc => by
-    simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
+    simp only [ValsB.cols, bind, Except.bind] at h
     split at h; · cases h
-    cases h; rw [List.mem_singleton.1 hc]; exact ⟨.i64, trivial, fun h => by simp [hasNul] at h⟩
+    rcases cellsCols_ok h with rfl | ⟨rfl, -, e, l, k, he, hl, hk, rfl⟩
+    · rw [List.mem_singleton.1 hc]; exact ⟨.i64, trivial, fun h => by simp [hasNul] at h⟩
+    have hkk := colMap_closed (by lockstep) hk
+    have hll := colMap_closed (by lockstep) hl
+    rcases List.mem_pair.1 hc with rfl | rfl
+    · exact ⟨.i64, hll.2.1, fun h => absurd (hll.2.2.symm.trans h) Bool.false_ne_true⟩
+    · exact ⟨.i64, hkk.2.1, fun h => absurd (hkk.2.2.symm.trans h) Bool.false_ne_true⟩
   | _, .fix _, _, ⟨_, _, _, _, _⟩, _, h, c, hc => by
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -1381,9 +1410,118 @@ theorem cells_codes {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} {fs : List 
     cellFns_eq_iff _ _ _ _ _ _ (by omega) (by omega)]
   rfl
 
+/-- A `pos`-encoded array holds the positions: row `c` is `c`. -/
+theorem Arr.get_of_isPos {n : USize} {P : Arr .i64 n} (h : (Arr.enc P).isPos = true) (c : Fin n.toNat) :
+    P.get c = c.1.toUInt64.toInt64 := by
+  rw [Arr.get_i64]
+  obtain ⟨e, he⟩ := P; cases e <;> simp [Arr.enc, Enc.isPos] at h
+  show ((Enc.raw .i64 n (.pos : Enc))[c.1]?.getD 0).toInt64 = _
+  simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range, c.2, if_true, Option.map_some, Option.getD_some]
+
+/-- A cell over a `pos` payload holds its positions `lo … hi-1` (`sliceRows_cell`). -/
+theorem sliceRows_pos {o : Bool} {n c : USize} {lo hi : ColB o .i64 n} {f : Arr .i64 c} (hf : (Arr.enc f).isPos = true)
+    {i : Fin n.toNat} (hlo : (foRNuls n (ColB.enc lo))[i.1]? = some 0) (hhi : (foRNuls n (ColB.enc hi))[i.1]? = some 0)
+    (hb : 0 ≤ (ColB.get lo i).toInt ∧ (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧
+      (ColB.get hi i).toInt ≤ (c.toNat : Int)) :
+    sliceRows lo hi i (ValsB.row (o := false) (A := .atom .i64) f) =
+      (List.range' (ColB.get lo i).toInt.toNat ((ColB.get hi i).toInt.toNat - (ColB.get lo i).toInt.toNat)).map
+        fun x => (x.toUInt64.toInt64 : Int64) := by
+  have hle := cell_le_of hlo hhi hb
+  rw [sliceRows_cell _ default i hlo hhi hb, ColB.get_i64 lo hlo, ColB.get_i64 hi hhi]
+  have hu : i.1.toUInt64.toNat = i.1 := by
+    have := i.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
+  simp only [cellLen, cellStart, hu] at hle ⊢
+  refine List.map_congr_left fun x hx => ?_
+  rw [List.mem_range'_1] at hx
+  rw [dif_pos (by omega), Vals.row_atom, Arr.get_of_isPos hf]
+
+/-- **The span key** (owner decision Z): cell `[A, B)` of a span side holds `A … B-1`, and its key `(A, B)`, every
+empty cell taken as `(0, 0)`, is equal exactly where the contents are. -/
+theorem Tab.spanKey_iff {A B A' B' : Nat} :
+    ((if A < B then A else 0) = (if A' < B' then A' else 0) ∧ (if A < B then B else 0) = (if A' < B' then B' else 0)) ↔
+      B - A = B' - A' ∧ ∀ j < B - A, A + j = A' + j := by
+  split_ifs
+  · exact ⟨fun ⟨_, _⟩ => ⟨by omega, fun _ _ => by omega⟩, fun ⟨_, h2⟩ => by have := h2 0 (by omega); omega⟩
+  · exact ⟨fun ⟨_, _⟩ => (by omega : False).elim, fun ⟨_, _⟩ => (by omega : False).elim⟩
+  · exact ⟨fun ⟨_, _⟩ => (by omega : False).elim, fun ⟨_, _⟩ => (by omega : False).elim⟩
+  · exact ⟨fun _ => ⟨by omega, fun _ _ => by omega⟩, fun _ => ⟨rfl, rfl⟩⟩
+
+/-- The words of `cellsCols`' span key at row `q`: `(lo, hi)` where `lo < hi`, else `(0, 0)`. -/
+theorem span_words {n : USize} {lo hi : ColB false .i64 n} {e l k : Enc}
+    (he : colMap .lt n (ColB.enc lo) (ColB.enc hi) = .ok e) (hl : colMap .mul n (ColB.enc lo) e = .ok l)
+    (hk : colMap .mul n (ColB.enc hi) e = .ok k) {q : Nat} (hq : q < n.toNat) :
+    (Enc.raw .i64 n l)[q]?.getD 0 = (if ((Enc.raw .i64 n (ColB.enc lo))[q]?.getD 0).toInt64 <
+        ((Enc.raw .i64 n (ColB.enc hi))[q]?.getD 0).toInt64 then (Enc.raw .i64 n (ColB.enc lo))[q]?.getD 0 else 0) ∧
+      (Enc.raw .i64 n k)[q]?.getD 0 = (if ((Enc.raw .i64 n (ColB.enc lo))[q]?.getD 0).toInt64 <
+        ((Enc.raw .i64 n (ColB.enc hi))[q]?.getD 0).toInt64 then (Enc.raw .i64 n (ColB.enc hi))[q]?.getD 0 else 0) := by
+  obtain ⟨ve, hev, hes⟩ := (colMap_get he).2 q hq
+  obtain ⟨vl, hlv, hls⟩ := (colMap_get hl).2 q hq
+  obtain ⟨vk, hkv, hks⟩ := (colMap_get hk).2 q hq
+  simp only [Op.eval, Except.ok.injEq, reduceCtorEq, ↓reduceIte] at hev hlv hkv hes hls hks
+  rw [hls, hks, Option.getD_some, Option.getD_some, ← hlv, ← hkv, hes, Option.getD_some, ← hev]
+  by_cases h : ((Enc.raw .i64 n (ColB.enc lo))[q]?.getD 0).toInt64 < ((Enc.raw .i64 n (ColB.enc hi))[q]?.getD 0).toInt64 <;>
+    simp [h, Op.w, Op.i]
+
+/-- The order code of an `i64` word, `ascOrd .i64`. -/
+theorem ascOrd_i64 : (ascOrd .i64).getD id = ordCode 8 false true := rfl
+
+/-- `kseen`'s key of row `q` of a span side's two key columns: their order codes. -/
+theorem seenKey_span {n : USize} {l k : Enc} (hl : (Enc.raw .i64 n l).size = n.toNat) (hk : (Enc.raw .i64 n k).size = n.toNat)
+    (hl0 : hasNul l = false) (hk0 : hasNul k = false) {q : Nat} (hq : q < n.toNat) :
+    seenKey n [(.atom .i64, l), (.atom .i64, k)] q =
+      [ordCode 8 false true ((Enc.raw .i64 n l)[q]?.getD 0), ordCode 8 false true ((Enc.raw .i64 n k)[q]?.getD 0)] := by
+  simp [seenKey, ascKeys, ascKey, nulCodes, nulWords, hl0, hk0, ascOrd_i64, Array.getElem?_eq_getElem, hl, hk, hq]
+
+/-- `kseen`'s key of payload row `p` of a span side: the order code of `p`. -/
+theorem seenKey_pos {c : USize} {p : Nat} (hp : p < c.toNat) :
+    seenKey c [(.atom .i64, .pos)] p = [ordCode 8 false true p.toUInt64] := by
+  simp [seenKey, ascKeys, ascKey, nulCodes, nulWords, hasNul, ascOrd_i64, Enc.raw, hp]
+
+/-- `ordCode` at `i64` is one to one. -/
+theorem ordCode_i64_inj {x y : UInt64} : ordCode 8 false true x = ordCode 8 false true y ↔ x = y := by
+  refine ⟨fun h => ?_, fun h => h ▸ rfl⟩
+  have := ordCode_inj (by decide) (by decide) h
+  have hx := x.toNat_lt; have hy := y.toNat_lt
+  exact UInt64.toNat_inj.1 (by rw [Nat.mod_eq_of_lt (by simpa using hx), Nat.mod_eq_of_lt (by simpa using hy)] at this; exact this)
+
+/-- A non-negative `Int64` word is its `Nat` value, below `2^63`. -/
+theorem toInt64_nonneg {x : UInt64} (h : 0 ≤ x.toInt64.toInt) : x.toNat < 2 ^ 63 ∧ x.toInt64.toInt = x.toNat := by
+  have hx := toInt_toInt64 x
+  have := x.toNat_lt
+  split at hx
+  · exact ⟨by assumption, hx⟩
+  · omega
+
+/-- **The span key's codes, cell by cell** (`Tab.spanKey_iff` on words): two owned cells inside a span payload of `c ≤ 2^63`
+rows have equal key codes exactly where they have one length and equal payload codes element by element. -/
+theorem span_eq_iff {a b a' b' : UInt64} {c : Nat} (hc : c ≤ 2 ^ 63)
+    (h : 0 ≤ a.toInt64.toInt ∧ a.toInt64.toInt ≤ b.toInt64.toInt ∧ b.toInt64.toInt ≤ c)
+    (h' : 0 ≤ a'.toInt64.toInt ∧ a'.toInt64.toInt ≤ b'.toInt64.toInt ∧ b'.toInt64.toInt ≤ c) :
+    [ordCode 8 false true (if a.toInt64 < b.toInt64 then a else 0),
+        ordCode 8 false true (if a.toInt64 < b.toInt64 then b else 0)] =
+      [ordCode 8 false true (if a'.toInt64 < b'.toInt64 then a' else 0),
+        ordCode 8 false true (if a'.toInt64 < b'.toInt64 then b' else 0)] ↔
+      b.toInt64.toInt.toNat - a.toInt64.toInt.toNat = b'.toInt64.toInt.toNat - a'.toInt64.toInt.toNat ∧
+        ∀ j < b.toInt64.toInt.toNat - a.toInt64.toInt.toNat,
+          [ordCode 8 false true (a.toInt64.toInt.toNat + j).toUInt64] =
+            [ordCode 8 false true (a'.toInt64.toInt.toNat + j).toUInt64] := by
+  obtain ⟨ha, ha'⟩ := toInt64_nonneg h.1
+  obtain ⟨hb, hb'⟩ := toInt64_nonneg (by omega : 0 ≤ b.toInt64.toInt)
+  obtain ⟨hA, hA'⟩ := toInt64_nonneg h'.1
+  obtain ⟨hB, hB'⟩ := toInt64_nonneg (by omega : 0 ≤ b'.toInt64.toInt)
+  simp only [List.cons.injEq, and_true, ordCode_i64_inj]
+  simp only [Int64.lt_iff_toInt_lt, ha', hb', hA', hB', Int.toNat_natCast, Int.ofNat_lt] at h h' ⊢
+  simp only [← UInt64.toNat_inj, apply_ite UInt64.toNat, UInt64.toNat_zero]
+  rw [Tab.spanKey_iff]
+  refine and_congr_right fun hl => forall₂_congr fun j hj => ?_
+  simp only [UInt64.toNat_ofNat', Nat.toUInt64_eq] 
+  constructor
+  · intro e; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]; exact e
+  · intro e; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at *; exact e
+
 /-- What `ValsB.cols` answers at an `arr` side, unfolded: one `cells` key over the payload's columns `fs`, which `kasc`
 reads; two rows have equal codes exactly where their cells have one length and equal payload codes element by
-element (`cellFns_eq_iff`). -/
+element (`cellFns_eq_iff`); at a span side, the same of its two `(lo, hi)` columns (`Tab.spanKey_iff`). -/
 theorem ValsB.cols_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n} {f : Vals B c}
     {P : Fin n.toNat → Prop} {es : List (AscKey × Enc)} {cs}
     (hw : ValsB.WFOn (o := o) (A := .arr B) ⟨c, lo, hi, f⟩ P)
@@ -1397,12 +1535,44 @@ theorem ValsB.cols_arr {o : Bool} {B : Obj} {n c : USize} {lo hi : ColB o .i64 n
         ∀ k < cellLen (Enc.raw .i64 n (ColB.enc lo)) (Enc.raw .i64 n (ColB.enc hi)) i.1.toUInt64,
           seenKey c fs (cellStart (Enc.raw .i64 n (ColB.enc lo)) i.1.toUInt64 + k) =
             seenKey c fs (cellStart (Enc.raw .i64 n (ColB.enc lo)) i'.1.toUInt64 + k)) := by
-  simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
+  simp only [ValsB.cols, bind, Except.bind] at hes
   split at hes; · cases hes
   rename_i fs hfs
-  cases hes
-  obtain ⟨hfl, hfs', hk⟩ := cells_codes hw.1 hw.2.1 hw.2.2.1 hc
-  exact ⟨hfl, fs, hfs, hfs', hk⟩
+  rcases cellsCols_ok hes with rfl | ⟨rfl, hs, e, l, k, he, hl, hk, rfl⟩
+  · obtain ⟨hfl, hfs', hk⟩ := cells_codes hw.1 hw.2.1 hw.2.2.1 hc
+    exact ⟨hfl, fs, hfs, hfs', hk⟩
+  have hfl := fun i hp => And.intro (ColB.flag_of_owned lo hw.1 i hp) (ColB.flag_of_owned hi hw.2.1 i hp)
+  have hl2 := (colMap_get hl).1
+  have hk2 := (colMap_get hk).1
+  have hl0 := (colMap_closed (by lockstep) hl).2.2
+  have hk0 := (colMap_closed (by lockstep) hk).2.2
+  cases B with
+  | atom t =>
+    cases t
+    all_goals try (simp only [Vals.isSpan, Bool.false_eq_true] at hs; done)
+    simp only [Vals.isSpan, Bool.and_eq_true, decide_eq_true_eq] at hs
+    have hpos : ColB.enc (o := false) f = .pos := by
+      revert hs; show (Arr.enc f).isPos = true ∧ _ → Arr.enc f = .pos
+      cases Arr.enc f <;> simp [Enc.isPos]
+    refine ⟨hfl, [(.atom .i64, .pos)], by rw [← hpos]; rfl, ⟨[(Enc.raw .i64 c .pos, nulCodes c .pos ((Enc.raw .i64 c .pos).map (ordCode 8 false true)))], by
+      have ha : ascOrd .i64 = some (ordCode 8 false true) := rfl
+      have h63 : c.toNat ≤ 9223372036854775808 := hs.2
+      simp [List.mapM_cons, ascCol, ha, ascWords, h63, (foRWords_valid "asc" c .pos).1 trivial]⟩,
+      fun i i' hp hp' => ?_⟩
+    have hu : ∀ i : Fin n.toNat, (i.1.toUInt64).toNat = i.1 := fun i => by
+      have := i.2; have := n.toNat_lt_size; have := USize.size_le; simp; omega
+    have hb := hw.2.2.1 i hp; have hb' := hw.2.2.1 i' hp'
+    rw [ColB.get_i64 lo (hfl i hp).1, ColB.get_i64 hi (hfl i hp).2] at hb
+    rw [ColB.get_i64 lo (hfl i' hp').1, ColB.get_i64 hi (hfl i' hp').2] at hb'
+    have h1 := cell_le_of (hfl i hp).1 (hfl i hp).2 (hw.2.2.1 i hp)
+    have h2 := cell_le_of (hfl i' hp').1 (hfl i' hp').2 (hw.2.2.1 i' hp')
+    simp only [cellLen, cellStart, hu] at h1 h2 ⊢
+    rw [seenKey_span hl2 hk2 hl0 hk0 i.2, seenKey_span hl2 hk2 hl0 hk0 i'.2,
+      (span_words he hl hk i.2).1, (span_words he hl hk i.2).2, (span_words he hl hk i'.2).1,
+      (span_words he hl hk i'.2).2, span_eq_iff hs.2 hb hb']
+    refine and_congr_right fun hlen => forall₂_congr fun j hj => ?_
+    rw [seenKey_pos (by omega), seenKey_pos (by omega)]
+  | _ => simp only [Vals.isSpan, Bool.false_eq_true] at hs
 
 /-- **Equal codes, equal sum rows**, from the view of a sum side's columns: the band's `Opt` (`Opt.eq_of_codes`), or the
 tag (`Arr.eq_of_codes`) and the summand it names (`hx`, `hy`), which owns both rows. -/
