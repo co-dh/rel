@@ -548,6 +548,13 @@ def mixRow : Prim :=
 def indexRow : Prim :=
   { sym := "at", sig := ([], .prod (.list (.var {} "B")) (.var {} "N"), .var {} "B"), num := [("N", [.i64])],
     written := false, aop := .error "AOP declares no indexing of a list by a number" }
+/-- `splitAt : [B]×ν ⟶ [B]×[B]` (`r`: `rsplitAt`, counted from the end), the pair `(xs, k)` to the split of `xs`
+    whose first (last) part has length `k` (`splitOn`): two pointers a cell, where `cat°` expands every split. Not
+    written: the prelude's `split(n)`, `rsplit(n)` are `⟨𝟙, ⊤ n⟩` then this row (`split_eq`, `rsplit_eq`). -/
+def splitRow (r : Bool) : Prim :=
+  { sym := if r then "rsplitAt" else "splitAt",
+    sig := ([], .prod (.list (.var {} "B")) (.var {} "N"), .prod (.list (.var {} "B")) (.list (.var {} "B"))),
+    num := [("N", [.i64])], written := false, aop := .error "AOP declares no split of a list at a count" }
 /-- The order test `s` of `cmpOps`, the coreflexive `N×N ⟶ N×N` on the pairs in order, no universe inside. -/
 def cmpRow (s : String) : Prim :=
   { sym := s, sig := ([], .prod (.var {} "N") (.var {} "N"), .prod (.var {} "N") (.var {} "N")), written := false,
@@ -650,7 +657,7 @@ def prims : List Prim :=
       aop := .error "AOP declares no floating-point function" }) ++
   -- the value verbs (`arithOps`), `succ`, the order tests `lt` `le` (`cmpOps`): rows on atoms, no universe inside;
   -- `build` writes each, cut to a bounded object's universe `U` as `⟨π₁U, π₂U⟩ row U` (§3.5), so none is written
-  arithOps.map (arithRow ·.1) ++ [succRow, mixRow, indexRow] ++ cmpOps.map (cmpRow ·.1) ++ cmpOps.map (cmpRelRow ·.2)
+  arithOps.map (arithRow ·.1) ++ [succRow, mixRow, indexRow, splitRow false, splitRow true] ++ cmpOps.map (cmpRow ·.1) ++ cmpOps.map (cmpRelRow ·.2)
 
 def Prim.find?(s : String) : Option Prim := prims.find? (·.sym == s)
 

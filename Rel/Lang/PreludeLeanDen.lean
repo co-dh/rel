@@ -26,6 +26,42 @@ variable {A : Obj}
   rw [Lang.foldDen_iff, Lang.foldDen_iff]
   simp [Lang.nilDen, Core.Rel.graph, Function.flip_def]
 
+/-- A count `w` names the length of `a` exactly when `a` is shorter than `2^63` and `w` is its word: the row `length`. -/
+theorem lengthWord_iff (a : List A.El) (w : Int64) : ((a.length : Nat) : Int) = w.toInt ↔ (Row.length : A.L ⟶ Obj.long) a w := by
+  simp only [Row.length, Relation.Comp, Core.Rel.corefl, Core.Rel.graph, Function.comp, GT.gt]
+  constructor
+  · intro h
+    have := Int64.toInt_lt w
+    refine ⟨a, ⟨rfl, by omega⟩, ?_⟩
+    apply Int64.toInt_inj.1; rw [Int64.toInt_ofNat_of_lt (by omega)]; exact h.symm
+  · rintro ⟨_, ⟨rfl, h⟩, rfl⟩; rw [Int64.toInt_ofNat_of_lt h]
+
+/-- `split(n) = cat° (sized(n) × 𝟙)`: the row `splitAt` at the count `n` names is the specification's cut. -/
+theorem split_eq (n : Obj.one ⟶ Obj.long) : (split n : A.L ⟶ A.L × A.L) = cat° ≫ (sized n × 𝟙) := by
+  refine Core.Rel.ext fun xs q => ?_
+  simp [split, sized, Row.splitAt, Lang.splitOn, Lang.cutDen, Relation.Comp, pair, Core.Rel.rpair, dom, flip, cat,
+    Core.Rel.rprodMap, Pi.inf_apply, inf_Prop_eq, ← lengthWord_iff]
+  obtain ⟨a, b⟩ := q
+  constructor
+  · rintro ⟨w, ⟨u, hu⟩, rfl, hl⟩
+    have hL := (lengthWord_iff _ w).1 hl
+    exact ⟨a, b, (Prog.catRP_iff a b _).2 rfl, ⟨rfl, u, ⟨w, hL, hu⟩, w, hL, hu⟩, rfl⟩
+  · rintro ⟨a', b', hc, ⟨rfl, u, ⟨w, hL, hu⟩, -⟩, rfl⟩
+    exact ⟨w, ⟨u, hu⟩, (Prog.catRP_iff _ _ _).1 hc, (lengthWord_iff _ w).2 hL⟩
+
+/-- `rsplit(n) = cat° (𝟙 × sized(n))`: the row `rsplitAt`. -/
+theorem rsplit_eq (n : Obj.one ⟶ Obj.long) : (rsplit n : A.L ⟶ A.L × A.L) = cat° ≫ (𝟙 × sized n) := by
+  refine Core.Rel.ext fun xs q => ?_
+  simp [rsplit, sized, Row.rsplitAt, Lang.splitOn, Lang.cutDen, Relation.Comp, pair, Core.Rel.rpair, dom, flip, cat,
+    Core.Rel.rprodMap, Pi.inf_apply, inf_Prop_eq, ← lengthWord_iff]
+  obtain ⟨a, b⟩ := q
+  constructor
+  · rintro ⟨w, ⟨u, hu⟩, rfl, hl⟩
+    have hL := (lengthWord_iff _ w).1 hl
+    exact ⟨a, b, (Prog.catRP_iff a b _).2 rfl, rfl, rfl, u, ⟨w, hL, hu⟩, w, hL, hu⟩
+  · rintro ⟨a', b', hc, rfl, rfl, u, ⟨w, hL, hu⟩, -⟩
+    exact ⟨w, ⟨u, hu⟩, (Prog.catRP_iff _ _ _).1 hc, (lengthWord_iff _ w).2 hL⟩
+
 /-- `nil ∋ = ⊥`: the empty list has no member; `nil = Λ ⊥ elems`, then `Λ R (elems ∋) = R` where `Λ ⊥` is entire (`⊥`
     is simple). -/
 @[rel law] theorem nilMem {X : Obj} : (nil : X ⟶ A.L) ≫ «∋» = ⊥ :=

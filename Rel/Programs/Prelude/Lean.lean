@@ -107,10 +107,12 @@ def last : A.L ⟶ A := snoc° ≫ π₂
 def tail : A.L ⟶ A.L := cons° ≫ π₂ ⊔ (𝟙 - dom cons°)
 /-- the lists of length `n`, a coreflexive -/
 def sized (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := dom (Row.length ≫ n°)
-/-- the cut at `n`: `x ⧺ y ↦ (x, y)` with `length x = n`; runs as `lo + n` of the span -/
-def split (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := cat° ≫ (sized n × 𝟙)
-/-- the cut at `n` from the end: `length y = n`; runs as `hi − n` of the span -/
-def rsplit (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := cat° ≫ (𝟙 × sized n)
+/-- the cut at `n`: `x ⧺ y ↦ (x, y)` with `length x = n`, `cat° ≫ (sized n × 𝟙)` (`split_eq`); the row `splitAt` on
+    `(xs, n)`, `lo + n` of the span -/
+def split (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := ⟨𝟙, ⊤ ≫ n⟩ ≫ Row.splitAt
+/-- the cut at `n` from the end: `length y = n`, `cat° ≫ (𝟙 × sized n)` (`rsplit_eq`); the row `rsplitAt`, `hi − n` of
+    the span -/
+def rsplit (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L × A.L := ⟨𝟙, ⊤ ≫ n⟩ ≫ Row.rsplitAt
 /-- q's `n#x` for `n ≥ 0`; no image when `n` exceeds the length -/
 def take (n : Obj.one ⟶ Obj.long) : A.L ⟶ A.L := split n ≫ π₁
 /-- q's `n_x` for `n ≥ 0` -/
@@ -261,18 +263,6 @@ warning: #rel_compile: no `Rel.Prelude.prefix.den`: simp leaves the run term's s
 warning: #rel_compile: no `Rel.Prelude.suffix.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
 warning: #rel_compile: no `Rel.Prelude.last.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Prelude.split.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Prelude.rsplit.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Prelude.take.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Prelude.drop.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Prelude.rtake.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Prelude.rdrop.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
 warning: #rel_compile: no `Rel.Prelude.inits.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
 ---

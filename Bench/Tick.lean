@@ -37,6 +37,15 @@ def dist (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := distinct 𝟙 (t ≫
 def joined (t : Obj.long ⟶ Tick) (r : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
   innerJoin 𝟙 sym π₁ t r ≫ pair (π₁ ≫ price) (π₂ ≫ π₂)
 
+/-- micro bench of `take`/`rtake` (TAKE-SHORT): per sym, Σ price over its first (last) `k` ticks, a sym of fewer
+    ticks has no row (owner G): `{sym, Σ}` -/
+def takeK (k : Obj.one ⟶ Obj.long) (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long :=
+  aggregate 𝟙 sym (take k ≫ L (t ≫ price) ≫ sum) t
+def rtakeK (k : Obj.one ⟶ Obj.long) (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long :=
+  aggregate 𝟙 sym (rtake k ≫ L (t ≫ price) ≫ sum) t
+def take5 (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 5)} t
+def rtake5 (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := rtakeK {((), 5)} t
+
 /-- an answer's row count and the sum of one of its columns, compared against q's (not timed): `{rows, total}` -/
 def chk (c : B ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long × Obj.long :=
   pair (count 𝟙 x) (summarize (L (x ≫ c) ≫ sum) x)
@@ -62,6 +71,9 @@ def bySym₁ : Obj.long ⟶ (Obj.long × Obj.long) × Obj.long := bySym t₁
 def dist₁ : Obj.long ⟶ Obj.long := dist t₁
 def joined₁ : Obj.long ⟶ Obj.long × Obj.long := joined t₁ r₁
 def cJoin₁ : Obj.long ⟶ Obj.long × Obj.long := cJoin t₁ r₁
+def take₁ : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 1)} t₁
+def rtake₁ : Obj.long ⟶ Obj.long × Obj.long := rtakeK {((), 1)} t₁
+def take₂ : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 2)} t₁
 
 #rel_compile prog
 
@@ -73,5 +85,8 @@ def cJoin₁ : Obj.long ⟶ Obj.long × Obj.long := cJoin t₁ r₁
 #guard (prog.dist₁.map Tab.toList).toOption == some [(0, 0), (1, 1)]
 #guard (prog.joined₁.map Tab.toList).toOption == some [(0, (10, 5)), (1, (20, 7)), (2, (30, 5))]
 #guard (prog.cJoin₁.map Tab.toList).toOption == some [(0, (3, 17))]
+#guard (prog.take₁.map Tab.toList).toOption == some [(0, (0, 10)), (1, (1, 20))]
+#guard (prog.rtake₁.map Tab.toList).toOption == some [(0, (0, 30)), (1, (1, 20))]
+#guard (prog.take₂.map Tab.toList).toOption == some [(0, (0, 40))]
 
 end Bench.Tick

@@ -21,6 +21,7 @@ public import Rel.RepPull
 public import Rel.Lang.FilterSound
 public import Rel.Lang.JoinSound
 public import Rel.RepDistinct
+public import Rel.RepSplit
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -222,7 +223,7 @@ def rowsProved : List String :=
    "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc", "distinct", "lastBy", "sumBy",
    "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems",
    "toList", "toNonEmpty", "bagify", "α", "α°"] ++
-  floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
+  floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at", "splitAt", "rsplitAt"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
 
 /-- What `Tm.gen_sound` asks of `t`: the body of each fixed point positive in its variable (`Tm.pol`, which
     `Tm.den_mono` reads), and `P k R` at each slot call `Tm.slot k R` (`Codes.Shares`). `Λ`'s order law asks nothing,
@@ -823,6 +824,24 @@ theorem rowOK_at : RowOK "at" :=
     rcases σ with _ | ⟨_, _ | ⟨_, _⟩⟩ <;>
       exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.atRow_wf h hX,
         ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.atRow_den h hX⟩⟩
+
+/-- `splitAt` at the array and count objects `σ` names: `splitOn false` (`Tab.splitRow_den`). -/
+theorem rowOK_splitAt : RowOK "splitAt" :=
+  rowOK_of (c := ⟨"splitAt", fun σ => (.prod (.arr (σ₁ σ)) (σ₂ σ), .prod (.arr (σ₁ σ)) (.arr (σ₁ σ)))⟩) rfl rfl
+    fun _ σ _ _ _ _ hv => by
+    cases hv
+    rcases σ with _ | ⟨_, _ | ⟨_, _⟩⟩ <;>
+      exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.splitRow_wf h hX,
+        ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.splitRow_den h hX⟩⟩
+
+/-- `rsplitAt` at the array and count objects `σ` names: `splitOn true` (`Tab.splitRow_den`). -/
+theorem rowOK_rsplitAt : RowOK "rsplitAt" :=
+  rowOK_of (c := ⟨"rsplitAt", fun σ => (.prod (.arr (σ₁ σ)) (σ₂ σ), .prod (.arr (σ₁ σ)) (.arr (σ₁ σ)))⟩) rfl rfl
+    fun _ σ _ _ _ _ hv => by
+    cases hv
+    rcases σ with _ | ⟨_, _ | ⟨_, _⟩⟩ <;>
+      exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.splitRow_wf h hX,
+        ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ hX h => Tab.splitRow_den h hX⟩⟩
 
 /-- `mix` at the atom `σ` names: `mixOn` (`Tab.mixOp_den`). -/
 theorem rowOK_mix : RowOK "mix" := rowOK_of (c := ⟨"mix", fun σ => (σ₁ σ, σ₁ σ)⟩) rfl rfl fun _ σ _ _ _ _ hv => by
@@ -1639,10 +1658,12 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h40 : r.sym = "succ"; · rw [h40]; exact rowOK_succ
   by_cases h42 : r.sym = "mix"; · rw [h42]; exact rowOK_mix
   by_cases h43 : r.sym = "at"; · rw [h43]; exact rowOK_at
+  by_cases h43a : r.sym = "splitAt"; · rw [h43a]; exact rowOK_splitAt
+  by_cases h43b : r.sym = "rsplitAt"; · rw [h43b]; exact rowOK_rsplitAt
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h47, h48, h49, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
+    h21, h47, h48, h49, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h43a, h43b, h44,
     hList, hNonEmpty, hBag, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/

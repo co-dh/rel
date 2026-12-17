@@ -95,8 +95,6 @@ warning: #rel_compile: no `Rel.Lang.Test.lists.sn.den`: simp leaves the run term
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.us.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.dm.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen]
----
 warning: #rel_compile: no `Rel.Lang.Test.lists.ic.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, List.flatten]
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.pm.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
@@ -121,11 +119,11 @@ warning: #rel_compile: no `Rel.Lang.Test.lists.a2.den`: simp leaves the run term
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.a3.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.da0.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Lang.Test.lists.da0.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.da1.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Lang.Test.lists.da1.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.lists.da2.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Lang.Test.lists.da2.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
 ---
 warning: #rel_compile: no `Rel.Lang.Test.lists.e0.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
 ---
