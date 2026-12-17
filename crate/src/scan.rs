@@ -1497,38 +1497,39 @@ mod kscan_tests {
             assert_eq!(kscan(op, rev, s, t, n, g.map(|g| g.borrow()), &bs, pre, post, ends, no_min).map(|(o, v)| (parts(&o), v)), model(ends, no_min), "op {op} rev {rev} s {s} t {t} n {n} ends {ends} no_min {no_min}");
         }
     }
-    /// The tick notional map (`price * size`, one block of each column at a time) over the real tick data:
-    /// `TICK_CSV=/data/tmp/rel-tick-bench/1e7/tick.csv QLEAN_THREADS=1 cargo test --release -- --ignored kscan_mul_bench --nocapture`
+    /// The tick notional map (`colArr .mul`: `price * size`) over the tick table's own column files, 1 thread:
+    /// `TICK_DIR=/data/tmp/rel-tick-bench/1e7/tick QLEAN_THREADS=1 cargo test --release -- --ignored kscan_mul_bench --nocapture`
     #[test] #[ignore] fn kscan_mul_bench() {
         extern crate std;
-        let f = std::env::var("TICK_CSV").expect("kscan_mul_bench: TICK_CSV names the tick csv");
-        let t = std::fs::read_to_string(&f).unwrap_or_else(|e| panic!("kscan_mul_bench: read {f}: {e}"));
-        let (mut p, mut s) = (Vec::new(), Vec::new());
-        for l in t.lines().skip(1) {
-            let c: Vec<&str> = l.split(',').collect();
-            p.push(c[2].parse::<i64>().expect("price") as u64);
-            s.push(c[3].parse::<i64>().expect("size") as u64);
-        }
-        let n = p.len();
-        let (a, b) = (enc_for(&p, 8), enc_for(&s, 8));
+        let d = std::env::var("TICK_DIR").expect("kscan_mul_bench: TICK_DIR names the tick table directory");
+        let col = |c: &str| -> (usize, O) {
+            let p = std::ffi::CString::new(std::format!("{d}/{c}")).expect("kscan_mul_bench: a path");
+            let t = crate::own::head_at(&p).ok().and_then(|h| h.0).unwrap_or_else(|| panic!("kscan_mul_bench: head of {d}/{c}"));
+            std::println!("kscan_mul_bench {c} type {t}");
+            let m = crate::own::map_at(&p, t, false).unwrap_or_else(|_| panic!("kscan_mul_bench: map {d}/{c}"));
+            let parts: Vec<O> = m.spans.iter().map(|&(o, l)| { let mut a = SArr::new(1, l); a.bytes_mut().copy_from_slice(&m.map[o..o + l]); a.into() }).collect();
+            let [meta, pack]: [O; 2] = parts.try_into().unwrap_or_else(|_| panic!("kscan_mul_bench: {c} is not a foR of two parts"));
+            (m.n as usize, lean::ctor(tag::FOR as u8, [meta, pack], &[]))
+        };
+        let ((n, a), (_, b)) = (col("price"), col("size"));
         let es = [(n, a.borrow()), (n, b.borrow())];
-        let mut ts = Vec::new();
-        let r = kscan(2, false, 6, 6, n, None, &es, &[], &[], false, false).expect("kscan_mul_bench: kscan").0;
+        let mul = || kscan(2, false, 4, 4, n, None, &es, &[], &[], false, false).expect("kscan_mul_bench: kscan").0;
+        let r = mul();
         for (nm, o) in [("price", &a), ("size", &b), ("notional", &r)] {
             let m = crate::coc::Meta::new(o.borrow().field(0).bytes(), n).ok().expect("kscan_mul_bench: meta");
             let mut h = [0usize; 65];
             for b in 0..m.mblk { h[m.w(b) as usize] += 1 }
-            std::println!("kscan_mul_bench {nm} widths {:?} pack {}", h.iter().enumerate().filter(|x| *x.1 > 0).collect::<Vec<_>>(), o.borrow().field(1).bytes().len());
+            std::println!("kscan_mul_bench {nm} step {} widths {:?} pack {}", m.step, h.iter().enumerate().filter(|x| *x.1 > 0).collect::<Vec<_>>(), o.borrow().field(1).bytes().len());
         }
-        for _ in 0..std::env::var("KREPS").map_or(7, |r| r.parse::<usize>().expect("KREPS")) {
+        let ts: Vec<u128> = (0..std::env::var("KREPS").map_or(7, |r| r.parse::<usize>().expect("KREPS"))).map(|_| {
             let t0 = std::time::Instant::now();
-            let r = kscan(2, false, 6, 6, n, None, &es, &[], &[], false, false).expect("kscan_mul_bench: kscan");
-            ts.push(t0.elapsed().as_micros());
-            core::hint::black_box(r);
-        }
-        let want = enc_for(&p.iter().zip(&s).map(|(x, y)| x.wrapping_mul(*y)).collect::<Vec<_>>(), 8);
-        assert_eq!(parts(&kscan(2, false, 6, 6, n, None, &es, &[], &[], false, false).unwrap().0), parts(&want));
-        std::println!("kscan_mul_bench n {n} us {ts:?}");
+            core::hint::black_box(mul());
+            t0.elapsed().as_micros()
+        }).collect();
+        std::println!("kscan_mul_bench n {n} us min {} {ts:?}", ts.iter().min().copied().unwrap_or(0));
+        let rows = |o: &O| { let mut v = vec![0u64; n]; raw_all(4, n, o.borrow()).expect("kscan_mul_bench: raw").load(0, &mut v, &mut vec![0u8; 8 * n]); v };
+        let (x, y) = (rows(&a), rows(&b));
+        assert_eq!(parts(&r), parts(&enc_for(&x.iter().zip(&y).map(|(p, q)| p.wrapping_mul(*q)).collect::<Vec<_>>(), 8)), "kscan_mul_bench: the answer is not the rows' products");
     }
     // every shape (map, scan, segmented, fill) and op against the row model, over FoR columns with outliers and nulls at
     // each width, a dense column cut short, and a constant seed (the compare kernel's path) beside a varying one
