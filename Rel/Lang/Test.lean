@@ -9,6 +9,7 @@ import Rel.Lang.Test.Lists
 import Rel.Lang.Test.ListsText
 import Rel.Lang.Test.Arith
 import Rel.Lang.Test.Literals
+import Rel.Lang.Test.LiteralsText
 import Rel.Lang.Test.Chs
 import Rel.Lang.Test.ChsText
 import Rel.Lang.Test.Prelude
