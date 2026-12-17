@@ -608,9 +608,9 @@ theorem sumTailF_fold {α : Type} [DecidableEq α] {u : QAtomicType} (hu : u = .
   have hop : ∀ a x, Op.fadd.eval a x = .ok (Lang.faddW a x) := fun _ _ => rfl
   have hpost : ∀ a, chain [(.fto u, 0)] a = .ok (Op.ftoWord u a) := fun _ => rfl
   have hst : kscanStream .fadd [(n, z), (n, v)] (widen u) [(.fto u, 0)] = false := kscanStream_ne (by decide) _ _ _
-  have hU := (runScanChain_ok hop (by decide) hw0 hruns (fun a => (hpw a).1) hpost hsu hz0 hst hk).2
+  have hU := (runScanChain_ok hop (by decide) hw0 hruns (fun a => (hpw a).1) hpost (fun i _ hi => hsu i hi) hz0 hst hk).2
   obtain ⟨r3, hk64⟩ := kscan_i64 hw0 hu1 (by rcases hu with rfl | rfl <;> rfl) hk
-  have h64 := (runScanChain_ok (w := 8) hop (by decide) rfl hruns (fun a => (hpw a).1) hpost hsu hz0 hst hk64).2
+  have h64 := (runScanChain_ok (w := 8) hop (by decide) rfl hruns (fun a => (hpw a).1) hpost (fun i _ hi => hsu i hi) hz0 hst hk64).2
   simp only [if_neg hu1, if_neg (show QAtomicType.i64 ≠ .u1 by decide)] at hU h64
   have h64' : ∀ q < n.toNat, (Enc.raw .i64 n W0.enc)[q]?.getD 0 = Op.ftoWord u
       ((((List.range (q + 1)).filter fun p => Verify.groupOf Kk n.toNat p = Verify.groupOf Kk n.toNat q).map
@@ -933,7 +933,7 @@ theorem sum_holds {V : Obj} {n : USize} {X : Vals (.arr V) n} {T : Tab (.arr V) 
       QAtomicType.ofBits u ((Enc.raw .i64 T' v)[j]?.getD 0) := fun j => by
     obtain ⟨w0, hw0⟩ : ∃ w, u.width = some w := by rcases hu with rfl | rfl | rfl <;> exact ⟨_, rfl⟩
     rw [raw_foR_cut hw0 (by rcases hu with rfl | rfl | rfl <;> decide) T'
-      (by rw [kgather_plain hv (Arr.plain (t := u) f)]; rfl), Array.getElem?_map]
+      (by rw [kgather_plain hv (Arr.plain (t := u) f)]), Array.getElem?_map]
     cases (Enc.raw .i64 T' v)[j]? with
     | none => rfl
     | some x => exact QAtomicType.ofBits_cut hu hw0 x

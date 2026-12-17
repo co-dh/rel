@@ -978,6 +978,9 @@ structure Env where
   pfs : List (String × (List String × OExp)) := []
   defs : List (String × Def) := []
   params : List (String × Arg) := []
+  /-- In a body already lifted to an index, a nested `f⟪F⟫` (`Expr.lift`) reads each fibre as its family `F`, and the
+      call is lifted with that body, as any call there is (§e). -/
+  fibreRel : Bool := false
   /-- The resolver (module design §2.3), and the other programs' definitions and objects by constant: where a name
       the program does not define goes. -/
   res : String → Found := fun _ => .none
@@ -1505,6 +1508,9 @@ def settleMems (p : Pos) (xs : List Pre) (defaults : Bool) : M Unit := do
 def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre := none)
     (cmp : OTy → M (Option Pre) := fun _ => pure none) : M Arg := do
   let a ← fresh; let b ← fresh
+  -- an order's written object fixes `a` before its test is chosen: the rel_module prelude's `lt` is at pairs only, and
+  -- reads an open `a` as no pair (`cmpTest`)
+  if o == .lt || o == .leq then for x in objs do unify p s!"the object of {o.sym}" a (← oty env [] x)
   let df ← cmp a
   let row ← match ← o.row p with
     | some r => do
@@ -2108,6 +2114,22 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
         if d.arity == 0 then (do settle m p [] (← d.apply p []))
         else throw ⟨p, s!"'{n}' takes {d.arity} arguments, found none"⟩
       | none => throw ⟨p, s!"unknown name '{n}'"⟩
+  -- `fam fun i => body` (`Expr.lift`): the body at the key of a family whose index the `fibre`s in it fix; marked,
+  -- so no parameter guesses one relation or a family from its type (`bind`). A test's body is already the
+  -- coreflexive on the keys whose fibres pass
+  | .lift p test b => do
+    if m.isSome then return ← elabE { env with fibreRel := true } m b
+    let I ← fresh
+    let r ← elabE env (some I) b
+    if test then pure r else let r ← famOf I p r; pure (.fam r.1 I r.2.1 r.2.2)
+  | .fibre p F => do
+    if env.fibreRel then return ← elabE { env with fibreRel := false } m F
+    let some I := m | throw ⟨p, "fib F i outside a family application fam fun i => …"⟩
+    let (q, s, t) := (← elabE env none F).plain
+    let a ← fresh; let b ← fresh
+    unify p "the index of a family" s I
+    unify p "the target of a family, A×B" t (.prod a b)
+    pure (.fam q I a b)
   -- `μX : c G(X) S` as written out by hand, `G` read off the types of `c` and `S`, and the children `c ∈_G`
   | .op p .hylo _ [c, s] => inScope do
     if m.isSome then notLiftable p "hylo( )"

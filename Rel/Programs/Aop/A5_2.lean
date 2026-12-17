@@ -35,7 +35,7 @@ theorem pairOutrLe (R : C ⟶ A) (S : C ⟶ B) : ⟨R, S⟩ ≫ π₂ ≤ S :=
 theorem pairProdMap (X : A ⟶ B) (Y : A ⟶ C) (R : B ⟶ D) (S : C ⟶ E) :
     ⟨X, Y⟩ ≫ ⟨π₁ ≫ R, π₂ ≫ S⟩ = ⟨X ≫ R, Y ≫ S⟩ :=
   calc ⟨X, Y⟩ ≫ ⟨π₁ ≫ R, π₂ ≫ S⟩ = ⟨X ≫ R, Y ≫ S⟩ := by
-        rel_step [pair, π₁, π₂, prod] (Core.Rel.rpair_rprodMap X Y R S)
+        rel_step [] (Core.Rel.rpair_rprodMap X Y R S)
 
 /-- Companion (5.2.2a) row 3, p.18 (Freyd.Alg.RelProd.map_comp_pair): `f ⟨R, S⟩ = ⟨f R, f S⟩` for a simple `f`, the meet of
 `compPairLe` and `mapCompPairGe`. -/

@@ -1,13 +1,14 @@
 /-
   Relators (B&dM 5.1) on the concrete core (`doc/rel-architecture.zh.typ` §8.4 step 2, P5 = L): a type constructor `F`
   with an action `map` on relations that keeps identity, composition, order and converse. the constant `F(X) = C`, the
-  identity and the composite of two relators are instances, and `×`, `+` of the two-argument `BiRelator`; the instances for `PF`, list and the rest
-  live in `Rel/Lang/Laws/Relator.lean`, where `Classical` is allowed. Axioms stay within `{propext, Quot.sound}`.
+  identity and the composite of two relators are instances, and `×`, `+` of the two-argument `BiRelator`; the list relator is `listRelator`; the instances for `PF`
+  and the rest live in `Rel/Lang/Laws/Relator.lean`, where `Classical` is allowed. Axioms stay within `{propext, Quot.sound}`.
 -/
 module
 
 public import Rel.Core.Rel
 public import Mathlib.Data.Sum.Basic
+public import Mathlib.Data.List.Forall2
 public import Rel.Core.StepAttr
 
 -- exposed: the bodies are the interface, unfolded by every importer
@@ -61,6 +62,18 @@ theorem Rel.rpair_snd_recip {α β γ : Type} (R : Rel α γ) :
 @[relator_fold] theorem Rel.junc_inl_inr_eq_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
     Rel.junc (R ≫ Rel.inl) (S ≫ Rel.inr) = Sum.LiftRel R S :=
   Rel.ext fun x y => by cases x <;> cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph]
+
+/-- `inl (R + S) = R inl`: the sum map on the left summand (B&dM 2.6). -/
+theorem Rel.inl_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    (Rel.inl : Rel α (α ⊕ β)) ≫ Sum.LiftRel R S = R ≫ Rel.inl :=
+  Rel.junc_inl_inr_eq_liftRel R S ▸ Rel.ext fun x y => by
+    cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph, Relation.Comp]
+
+/-- `inr (R + S) = S inr`: the sum map on the right summand (B&dM 2.6). -/
+theorem Rel.inr_liftRel {α β γ δ : Type} (R : Rel α γ) (S : Rel β δ) :
+    (Rel.inr : Rel β (α ⊕ β)) ≫ Sum.LiftRel R S = S ≫ Rel.inr :=
+  Rel.junc_inl_inr_eq_liftRel R S ▸ Rel.ext fun x y => by
+    cases y <;> simp [Rel.junc, Rel.inl, Rel.inr, Rel.graph, Relation.Comp]
 
 /-- `inl° R inl ∪ inr° S inr = R+S`: `junc_inl_inr_eq_liftRel` with `junc` unfolded, as a program's `⊕` elaborates and
     `rel_fin` reads it, so both spellings normalise to `Sum.LiftRel`. -/
@@ -119,77 +132,6 @@ def comp {O : Type u} {El : O → Type} (G F : Relator El) : Relator El where
   map_comp R S := by rw [G.map_comp, F.map_comp]
   map_mono h := G.map_mono (F.map_mono h)
   map_recip R := by rw [F.map_recip, G.map_recip]
-
-/-- A relator preserves entire arrows (B&dM 5.1): `𝟙 ≤ f f° ⟹ 𝟙 ≤ F(f) F(f)°`. -/
-theorem map_entire {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {f : Rel (El α) (El β)}
-    (hE : @Eq (El α) ≤ f ≫ f°) : @Eq (El (F.F α)) ≤ F.map f ≫ (F.map f)° :=
-  calc @Eq (El (F.F α)) = F.map (@Eq (El α)) := (F.map_id α).symm
-    _ ≤ F.map (f ≫ f°) := F.map_mono hE
-    _ = F.map f ≫ (F.map f)° := by rw [← F.map_comp, F.map_recip]
-
-/-- A relator preserves simple arrows (B&dM 5.1): `f° f ≤ 𝟙 ⟹ F(f)° F(f) ≤ 𝟙`. -/
-theorem map_simple {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {f : Rel (El α) (El β)}
-    (hS : f° ≫ f ≤ @Eq (El β)) : (F.map f)° ≫ F.map f ≤ @Eq (El (F.F β)) :=
-  calc (F.map f)° ≫ F.map f = F.map (f° ≫ f) := by rw [← F.map_recip, F.map_comp]
-    _ ≤ F.map (@Eq (El β)) := F.map_mono hS
-    _ = @Eq (El (F.F β)) := F.map_id β
-
-/-- `h° F(R°) h ≤ R°` for a simple `h` monotonic on `R` (`F(R) h ≤ h R`): freyd `recip_conj_le_of_pres`, the converse
-    of monotonicity, then `h° h ≤ 𝟙`. -/
-theorem recip_conj_le_of_pres {O : Type u} {El : O → Type} (F : Relator El) {β : O} {h : Rel (El (F.F β)) (El β)}
-    {R : Rel (El β) (El β)} (hp : F.map R ≫ h ≤ h ≫ R) (hs : h° ≫ h ≤ @Eq (El β)) : h° ≫ F.map R° ≫ h ≤ R° :=
-  calc h° ≫ F.map R° ≫ h = (F.map R ≫ h)° ≫ h := by rw [F.map_recip, Relation.flip_comp, Relation.comp_assoc]
-    _ ≤ (h ≫ R)° ≫ h := Rel.comp_mono (Rel.recip_mono hp) le_rfl
-    _ = R° ≫ h° ≫ h := by rw [Relation.flip_comp, Relation.comp_assoc]
-    _ ≤ R° ≫ @Eq (El β) := Rel.comp_mono le_rfl hs
-    _ = R° := Relation.comp_eq
-
-/-- Converse of a hylomorphism's fixed-point inequation, whiskered by `W`: `H ≤ T° F(H) h ⟹ H° W ≤ h° F(H°) T W` (freyd
-    `recip_of_fixed`, the first step of Theorem 10.1 (ii)). -/
-theorem recip_of_fixed {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {T : Rel (El (F.F α)) (El α)}
-    {h : Rel (El (F.F β)) (El β)} {H : Rel (El α) (El β)} (hfix : H ≤ T° ≫ F.map H ≫ h) {X : Type} (W : Rel (El α) X) :
-    H° ≫ W ≤ h° ≫ F.map H° ≫ T ≫ W :=
-  calc H° ≫ W ≤ (T° ≫ F.map H ≫ h)° ≫ W := Rel.comp_mono (Rel.recip_mono hfix) le_rfl
-    _ = h° ≫ F.map H° ≫ T ≫ W := by simp only [Relation.flip_comp, F.map_recip, flip_flip, Relation.comp_assoc]
-
-/-- Converse of the greedy (thin) condition, whiskered by `W`: `Q' F(H) h ≤ F(H) h Q ⟹ h° F(H°) Q'° W ≤ Q° h° F(H°) W`
-    (freyd `recip_thin_condition`, the fourth step of Theorem 10.1 (ii)). -/
-theorem recip_thin_condition {O : Type u} {El : O → Type} (F : Relator El) {α β : O} {h : Rel (El (F.F β)) (El β)}
-    {H : Rel (El α) (El β)} {Q' : Rel (El (F.F α)) (El (F.F α))} {Q : Rel (El β) (El β)}
-    (hc : Q' ≫ F.map H ≫ h ≤ F.map H ≫ h ≫ Q) {X : Type} (W : Rel (El (F.F α)) X) :
-    h° ≫ F.map H° ≫ Q'° ≫ W ≤ Q° ≫ h° ≫ F.map H° ≫ W :=
-  calc h° ≫ F.map H° ≫ Q'° ≫ W = (Q' ≫ F.map H ≫ h)° ≫ W := by
-        simp only [Relation.flip_comp, F.map_recip, Relation.comp_assoc]
-    _ ≤ (F.map H ≫ h ≫ Q)° ≫ W := Rel.comp_mono (Rel.recip_mono hc) le_rfl
-    _ = Q° ≫ h° ≫ F.map H° ≫ W := by simp only [Relation.flip_comp, F.map_recip, Relation.comp_assoc]
-
-/-- **dp-cost** step (companion 09-dynamic, B&dM p.222): `F(cost°) h ≤ k cost°` for a map `cost` with `h cost = F(cost) k`
-    (freyd `recip_lax_hom`): `cost` entire, the homomorphism, then `F(cost)` simple. -/
-theorem recip_lax_hom {O : Type u} {El : O → Type} (F : Relator El) {α γ : O} {h : Rel (El (F.F α)) (El α)}
-    {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)} (hE : @Eq (El α) ≤ cost ≫ cost°)
-    (hS : cost° ≫ cost ≤ @Eq (El γ)) (hch : h ≫ cost = F.map cost ≫ k) : F.map cost° ≫ h ≤ k ≫ cost° :=
-  calc F.map cost° ≫ h = F.map cost° ≫ h ≫ @Eq (El α) := by rw [Relation.comp_eq]
-    _ ≤ F.map cost° ≫ h ≫ cost ≫ cost° := Rel.comp_mono le_rfl (Rel.comp_mono le_rfl hE)
-    _ = ((F.map cost)° ≫ F.map cost) ≫ k ≫ cost° := by
-        rw [show h ≫ cost ≫ cost° = (h ≫ cost) ≫ cost° from (Relation.comp_assoc ..).symm, hch, F.map_recip]
-        simp only [Relation.comp_assoc]
-    _ ≤ @Eq (El (F.F γ)) ≫ k ≫ cost° := Rel.comp_mono (F.map_simple hS) le_rfl
-    _ = k ≫ cost° := Relation.eq_comp
-
-/-- **dp-cost**, **Proposition 9.2** (companion 09-dynamic, B&dM p.222; instance table **dp-conditions**): a
-    map `cost` with `h cost = F(cost) k` and `k` monotonic on `S` make `h` monotonic on `cost S cost°`: `F` keeps composition,
-    `recip_lax_hom`, `k` monotonic, the homomorphism read back. -/
-theorem pres_of_cost {O : Type u} {El : O → Type} (F : Relator El) {α γ : O} {h : Rel (El (F.F α)) (El α)}
-    {cost : Rel (El α) (El γ)} {k : Rel (El (F.F γ)) (El γ)} {S : Rel (El γ) (El γ)} (hE : @Eq (El α) ≤ cost ≫ cost°)
-    (hS : cost° ≫ cost ≤ @Eq (El γ)) (hch : h ≫ cost = F.map cost ≫ k) (hk : F.map S ≫ k ≤ k ≫ S) :
-    F.map (cost ≫ S ≫ cost°) ≫ h ≤ h ≫ cost ≫ S ≫ cost° :=
-  calc F.map (cost ≫ S ≫ cost°) ≫ h = F.map cost ≫ F.map S ≫ F.map cost° ≫ h := by
-        simp only [← F.map_comp, Relation.comp_assoc]
-    _ ≤ F.map cost ≫ F.map S ≫ k ≫ cost° :=
-        Rel.comp_mono le_rfl (Rel.comp_mono le_rfl (F.recip_lax_hom hE hS hch))
-    _ = F.map cost ≫ (F.map S ≫ k) ≫ cost° := by simp only [Relation.comp_assoc]
-    _ ≤ F.map cost ≫ (k ≫ S) ≫ cost° := Rel.comp_mono le_rfl (Rel.comp_mono hk le_rfl)
-    _ = h ≫ cost ≫ S ≫ cost° := by rw [← Relation.comp_assoc, ← Relation.comp_assoc, ← hch]; simp only [Relation.comp_assoc]
 
 /-- A **natural transformation** `n : F → G` between relators (B&dM 2.7, strict): a component `n X` per object, natural
     in every relation, `F(S) n = n G(S)`; one structure, so a natural transformation is passed whole, never as `n`, `hn`. -/
@@ -282,5 +224,49 @@ def comp (B : BiRelator El) (F G : Relator El) : Relator El where
   map_recip R := by rw [F.map_recip, G.map_recip, B.map_recip]
 
 end BiRelator
+
+/-- `𝟙 × 𝟙 = 𝟙`, `BiRelator.prod.map_id` at the `rprodMap` spelling `rel_norm` reaches: with `rpair_fst_snd` it ends
+    the four `⟨π₁R, π₂S⟩` cases, so `⟨π₁, π₂⟩` and `𝟙 × 𝟙` both normalise to `𝟙`. -/
+theorem Rel.rprodMap_id {α β : Type} : Rel.rprodMap (@Eq α) (@Eq β) = @Eq (α × β) := BiRelator.prod.map_id α β
+
+/-- The list relator (B&dM 5.1): `F(R)` is `List.Forall₂ R`, equal length and related elementwise; the laws are proved
+    on `List.Forall₂` directly, because a relator ranges over every `Type` (`Rel.Lang.mapDen_eq_listRelator` ties it
+    to the term's `mapDen`). Not reducible: simp would unfold `listRelator.map` to `List.Forall₂`, and a generated
+    `d.rel` (`Embed.genRel`) would then no longer read as the relator's map. -/
+def listRelator : Relator where
+  F := List
+  map R := List.Forall₂ R
+  map_id α := Rel.ext fun xs ys => by
+    refine ⟨fun h => ?_, fun h => ?_⟩
+    · induction h with
+      | nil => rfl
+      | cons h _ ih => exact h ▸ ih ▸ rfl
+    · subst h; induction xs with
+      | nil => exact .nil
+      | cons x xs ih => exact .cons rfl ih
+  map_comp R S := Rel.ext fun xs zs => by
+    refine ⟨fun ⟨ys, h1, h2⟩ => ?_, fun h => ?_⟩
+    · have comp {xs : List _} {ys : List _} (h1 : List.Forall₂ R xs ys) :
+          ∀ {zs : List _}, List.Forall₂ S ys zs → List.Forall₂ (fun a c => ∃ b, R a b ∧ S b c) xs zs := by
+        induction h1 with
+        | nil => intro zs h2; cases h2; exact .nil
+        | cons hr _ ih => intro zs h2; cases h2 with | cons hs ht => exact .cons ⟨_, hr, hs⟩ (ih ht)
+      exact comp h1 h2
+    · induction h with
+      | nil => exact ⟨[], .nil, .nil⟩
+      | cons hr _ ih =>
+        obtain ⟨b, hr, hs⟩ := hr
+        obtain ⟨ys, h1, h2⟩ := ih
+        exact ⟨b :: ys, .cons hr h1, .cons hs h2⟩
+  map_mono h := fun _ _ hx => by
+    induction hx with
+    | nil => exact .nil
+    | cons hr _ ih => exact .cons (h _ _ hr) ih
+  map_recip R := Rel.ext fun ys xs => ⟨fun h => List.Forall₂.flip h, fun h => List.Forall₂.flip h⟩
+
+-- `gcongr` unifies at reducible transparency, where `listRelator.F α` (not reducible, above) would not meet a `List α`
+-- (`Sorting.sort`'s codomain, a `d.rel`'s `(Obj.arr A).El`); the hint lets the relator's `map_mono` key the goal without unfolding `listRelator`
+unif_hint (α : Type) where
+  ⊢ listRelator.F α =?= List α
 
 end Rel.Core

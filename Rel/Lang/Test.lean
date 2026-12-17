@@ -7,9 +7,11 @@ import Rel.Lang.Test.RoundTrip
 import Rel.Lang.Test.Lists
 import Rel.Lang.Test.Arith
 import Rel.Lang.Test.Literals
+import Rel.Lang.Test.LiteralsText
 import Rel.Lang.Test.Chs
 import Rel.Lang.Test.Prelude
 import Rel.Lang.Test.Fixpoints
+import Rel.Lang.Test.FixObj
 import Rel.Lang.Test.AC
 import Rel.Lang.Test.Kern2
 import Rel.Lang.Test.Kern45
@@ -17,6 +19,10 @@ import Rel.Lang.Test.Kern68
 import Rel.Lang.Test.KernRows
 import Rel.Lang.Test.Kern9
 import Rel.Lang.Test.KernMap
+import Rel.Lang.Test.FoldsLifted
+import Rel.Lang.Test.ListsLifted
+import Rel.Lang.Test.ArithLifted
+import Rel.Lang.Test.ObjVars
 
 /-! The Rel language on the blocks world of `doc/finished/rel-lang-design.md` §g, the program `Programs.blocks`; its
     front-end errors; the round trip of `rel_program`'s grammar on every operator of §b. Every program runs as its

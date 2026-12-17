@@ -43,6 +43,18 @@ def corefl (P : α → Prop) : Rel α α := fun a b => a = b ∧ P a
 /-- `⟨R,S⟩`: `a` to `(b,c)` when `R a b` and `S a c`. -/
 def rpair (R : Rel γ α) (S : Rel γ β) : Rel γ (α × β) := fun c p => R c p.1 ∧ S c p.2
 
+-- protected: `Rel.Prog.π₁` is the Obj-typed shell over it, and both namespaces are opened together; reducible, so a
+-- `graph` lemma still matches it
+/-- `π₁ : α × β ⟶ α`, the first projection, tabulating `⊤` with `π₂` (`isProduct`). -/
+@[reducible] protected def π₁ : Rel (α × β) α := graph Prod.fst
+
+/-- `π₂ : α × β ⟶ β`, the second projection. -/
+@[reducible] protected def π₂ : Rel (α × β) β := graph Prod.snd
+
+/-- `cat : [α] × [α] ⟶ [α]`, concatenation `(xs, ys) ↦ xs ++ ys` (B&dM p.129 ⧺); reducible as `π₁`, and protected:
+    `Rel.Prog.Row.cat` is the Obj-typed shell over it. -/
+@[reducible] protected def cat : Rel (List α × List α) (List α) := graph fun p => p.1 ++ p.2
+
 /-- `R × S` on pairs. -/
 def rprodMap (R : Rel α γ) (S : Rel β δ) : Rel (α × β) (γ × δ) := fun p q => R p.1 q.1 ∧ S p.2 q.2
 
@@ -98,13 +110,21 @@ theorem inl_inr_union : ((inl : Rel α (α ⊕ β))° ≫ inl) ⊔ ((inr : Rel �
 theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ T ≤ (R ⊓ (T ≫ S°)) ≫ S :=
   fun _ c ⟨⟨b, hR, hS⟩, hT⟩ => ⟨b, ⟨hR, c, hT, hS⟩, hS⟩
 
-/-! ### Monotonicity: `gcongr`'s rules for `;`, `⟨R,S⟩` and `°`, which Mathlib states only for `SetRel` -/
+/-! ### Monotonicity: `gcongr`'s rules for `;`, `⟨R,S⟩`, `R × S` and `°`, which Mathlib states only for `SetRel` -/
 
 @[gcongr] theorem comp_mono {R R' : Rel α β} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : R ≫ S ≤ R' ≫ S' :=
   fun _ _ ⟨b, h, h'⟩ => ⟨b, hR _ _ h, hS _ _ h'⟩
 
 @[gcongr] theorem rpair_mono {R R' : Rel γ α} {S S' : Rel γ β} (hR : R ≤ R') (hS : S ≤ S') :
-    rpair R S ≤ rpair R' S' := fun _ _ ⟨h, h'⟩ => ⟨hR _ _ h, hS _ _ h'⟩
+    rpair R S ≤ rpair R' S' :=
+  calc rpair R S ≤ R ≫ (graph Prod.fst : Rel (α × β) α)° ⊓ S ≫ (graph Prod.snd : Rel (α × β) β)° :=
+        ge_of_eq (rpair_eq_meet_proj R S)
+    _ ≤ R' ≫ (graph Prod.fst : Rel (α × β) α)° ⊓ S' ≫ (graph Prod.snd : Rel (α × β) β)° :=
+        inf_le_inf (comp_mono hR le_rfl) (comp_mono hS le_rfl)
+    _ = rpair R' S' := rpair_eq_meet_proj R' S'
+
+@[gcongr] theorem rprodMap_mono {R R' : Rel α γ} {S S' : Rel β δ} (hR : R ≤ R') (hS : S ≤ S') :
+    rprodMap R S ≤ rprodMap R' S' := fun _ _ ⟨h, h'⟩ => ⟨hR _ _ h, hS _ _ h'⟩
 
 @[gcongr] theorem recip_mono {R R' : Rel α β} (h : R ≤ R') : R° ≤ R'° := fun b a => h a b
 

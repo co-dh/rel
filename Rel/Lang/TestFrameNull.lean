@@ -1,81 +1,129 @@
-import Rel.Lang.TestFrameCols
-import Rel.Programs.FrameJoin
+import Rel.Programs.FrameJoinCalc
 
-/-! The null rows of `Rel.Programs.frame`/`frameJoin` (plan M4) on the fixture of `TestFrameCols`, against rows
-    worked by hand. A sum literal does not parse, so a null is built with `tot` and read back through an impute. -/
+rel_module
+
+/-! The null rows of `Rel.Programs.FrameCalc`/`FrameJoinCalc` (plan M4) on the fixture `x` of `TestFrameCols` (keys
+    `A B C` coded `0 1 2`), against rows worked by hand. A null is built with `tot` and read back through an impute
+    (`d40`, `dB0`). Its own module, as `FrameJoinCalcTest`.
+    Not ported: imputeWith the integer quotient `sum div length` of the values present (GEN-F2: `div` is no `Rel.Prog`
+    word yet; `Row.div` runs, as `TestCmpMeet` shows): `nc [summarize(L(nc inr°) ⟨sum, length⟩div, nc inr°), 𝟙]` =
+    {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,3)}, (5+5+7+3) div 4 = 5. -/
+
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
 
 namespace Rel.Lang.TestFrameNull
 
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameJoin
-  Rel.Lang.TestFrameCols.frameData in
-rel_program frameNullT where
-    obj Z = -10…40
-    obj S = {a,b}
-    obj T = 0…99
-    -- a nullable column beside `k`: a value at positions 0 2 4 7, null at 1 3 5 6
-    nc : I ⟶ 1+N ≜ dom(x) tot({(0,5),(2,5),(4,7),(7,3)})
-    xn : I ⟶ K×(1+N) ≜ ⟨x π₁, nc⟩
-    test filterJust(π₂, xn) ⟨π₁, π₂ inr°⟩ = {(0,(B,5)),(1,(B,5)),(2,(A,7)),(3,(A,3))}
-    test filterNothing(π₂, xn) π₁ = {(0,A),(1,C),(2,C),(3,B)}
-    -- `v = 5 3 5 1 7 2 1 3` moved down one and two rows; the null reads as 40
-    test shift({(∗,1)}, x π₂) [{(∗,40)}, 𝟙] = {(0,40),(1,5),(2,3),(3,5),(4,1),(5,7),(6,2),(7,1)}
-    test shift({(∗,2)}, x π₂) [{(∗,40)}, 𝟙] = {(0,40),(1,40),(2,5),(3,3),(4,5),(5,1),(6,7),(7,2)}
-    -- moved up one and two rows: the last rows read past the frame (8, 9 are positions with no row)
-    test next({(∗,1)}, x π₂) [{(∗,40)}, 𝟙] = {(0,3),(1,5),(2,1),(3,7),(4,2),(5,1),(6,3),(7,40)}
-    test next({(∗,2)}, x π₂) [{(∗,40)}, 𝟙] = {(0,5),(1,1),(2,7),(3,2),(4,1),(5,3),(6,40),(7,40)}
-    -- `v` in `Z`, so a difference may be negative: 3−5, 5−3, 1−5, 7−1, 2−7, 1−2, 3−1
-    v : I ⟶ Z ≜ {(0,5),(1,3),(2,5),(3,1),(4,7),(5,2),(6,1),(7,3)}
-    test diff({(∗,1)}, v) [{(∗,40)}, 𝟙] = {(0,40),(1,-2),(2,2),(3,-4),(4,6),(5,-5),(6,-1),(7,2)}
-    -- `y` has keys A C: x's A rows 1 4 7 meet (A,9), its C rows 3 5 meet (C,8), its B rows 0 2 6 the null,
-    -- read as (B,0); one row per x row since each key occurs once in `y`
-    y : I ⟶ K×N ≜ {(0,(A,9)),(1,(C,8))}
-    lj : I ⟶ (K×N)×(K×N) ≜ leftJoin(π₁, π₁, x, y) ⟨π₁, π₂ [{(∗,(B,0))}, 𝟙]⟩
-    test lj = {(0,((B,5),(B,0))),(1,((A,3),(A,9))),(2,((B,5),(B,0))),(3,((C,1),(C,8))),(4,((A,7),(A,9))),
-      (5,((C,2),(C,8))),(6,((B,1),(B,0))),(7,((A,3),(A,9)))}
-    -- rightJoin of y with x: x's rows in order, each with its match in y or the null (read as (B,0))
-    rj : I ⟶ (K×N)×(K×N) ≜ rightJoin(π₁, π₁, y, x) ⟨π₁ [{(∗,(B,0))}, 𝟙], π₂⟩
-    test rj = {(0,((B,0),(B,5))),(1,((A,9),(A,3))),(2,((B,0),(B,5))),(3,((C,8),(C,1))),(4,((A,9),(A,7))),
-      (5,((C,8),(C,2))),(6,((B,0),(B,1))),(7,((A,9),(A,3)))}
-    -- fullOuterJoin of y with x: y's (A,9) meets x's 1 4 7, (C,8) meets 3 5; then x's B rows 0 2 6, null on the left
-    fj : I ⟶ (K×N)×(K×N) ≜ fullOuterJoin(π₁, π₁, y, x) ⟨π₁ [{(∗,(B,0))}, 𝟙], π₂ [{(∗,(B,0))}, 𝟙]⟩
-    test fj = {(0,((A,9),(A,3))),(1,((A,9),(A,7))),(2,((A,9),(A,3))),(3,((C,8),(C,1))),(4,((C,8),(C,2))),
-      (5,((B,0),(B,5))),(6,((B,0),(B,5))),(7,((B,0),(B,1)))}
-    -- toMaybe, fromJust, isJust, isNothing, whenPresent (succ, the null read as 40)
-    test x π₂ inr [{(∗,40)}, 𝟙] = x π₂
-    test nc inr° = {(0,5),(2,5),(4,7),(7,3)}
-    test dom(nc inr°) = {(0,0),(2,2),(4,4),(7,7)}
-    test dom(nc inl°) = {(1,1),(3,3),(5,5),(6,6)}
-    test nc (𝟙 ⊕ succ) [{(∗,40)}, 𝟙] = {(0,6),(1,40),(2,6),(3,40),(4,8),(5,40),(6,40),(7,4)}
-    -- imputeWith the integer quotient (by intent; not a mean) of the values present, (5+5+7+3) div 4 = 5
-    test nc [summarize(L(nc inr°) ⟨sum, length⟩div, nc inr°), 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,5),(6,5),(7,3)}
-    test nulls(π₂, xn) = {(∗,4)}
-    -- fills: 5 · 5 · 7 · · 3 → 5 5 5 5 7 7 7 3; a leading null stays: · · 4 · · 1 · · → · · 4 4 4 1 1 1
-    test fills(nc) [{(∗,40)}, 𝟙] = {(0,5),(1,5),(2,5),(3,5),(4,7),(5,7),(6,7),(7,3)}
-    n2 : I ⟶ 1+N ≜ dom(x) tot({(2,4),(5,1)})
-    test fills(n2) [{(∗,40)}, 𝟙] = {(0,40),(1,40),(2,4),(3,4),(4,4),(5,1),(6,1),(7,1)}
-    -- relu of `v − 3` = 2 0 2 −2 4 −1 −2 0
-    test v ⟨𝟙, ⊤ {(∗,3)}⟩minus ⟨𝟙, ⊤ {(∗,0)}⟩max = {(0,2),(1,0),(2,2),(3,0),(4,4),(5,0),(6,0),(7,0)}
-    -- aj: quotes A at 2 and 6, C at 1, B at 9; each x row takes its key's latest quote at or before its `v`
-    q : I ⟶ K×N ≜ {(0,(A,2)),(1,(A,6)),(2,(C,1)),(3,(B,9))}
-    aq : I ⟶ (K×N)×(K×N) ≜ aj(π₁, π₂, π₁, π₂, x, q) ⟨π₁, π₂ [{(∗,(B,0))}, 𝟙]⟩
-    test aq = {(0,((B,5),(B,0))),(1,((A,3),(A,2))),(2,((B,5),(B,0))),(3,((C,1),(C,1))),(4,((A,7),(A,6))),
-      (5,((C,2),(C,1))),(6,((B,1),(B,0))),(7,((A,3),(A,2)))}
-    -- aj on tied times, as q: A quotes 0 and 2 both at time 2, C quotes 1 and 4 both at 1; the later position wins
-    -- (A at 3 → 12, C at 1 and 2 → 14, A at 7 → 13); B has no quote: the null, read as 0
-    qt : I ⟶ K×(N×N) ≜ {(0,(A,(2,10))),(1,(C,(1,11))),(2,(A,(2,12))),(3,(A,(6,13))),(4,(C,(1,14))),(5,(C,(3,15)))}
-    test aj(π₁, π₂, π₁, π₂ π₁, x, qt) ⟨π₁, π₂ [{(∗,0)}, π₂ π₂]⟩ = {(0,((B,5),0)),(1,((A,3),12)),(2,((B,5),0)),
-      (3,((C,1),14)),(4,((A,7),13)),(5,((C,2),14)),(6,((B,1),0)),(7,((A,3),12))}
-    -- aj with the times in `T`, apart from the positions `I` and the values `N`: A at 50 meets A's quote at 30, B at 20
-    -- the one at 20, A at 10 none (0), A at 70 the two at 60, the later (4) winning
-    x2 : I ⟶ K×T ≜ {(0,(A,50)),(1,(B,20)),(2,(A,10)),(3,(A,70))}
-    q2 : I ⟶ K×(T×N) ≜ {(0,(A,(30,1))),(1,(A,(60,2))),(2,(B,(20,3))),(3,(A,(60,4)))}
-    test aj(π₁, π₂, π₁, π₂ π₁, x2, q2) ⟨π₁, π₂ [{(∗,0)}, π₂ π₂]⟩ = {(0,((A,50),1)),(1,((B,20),3)),(2,((A,10),0)),
-      (3,((A,70),4))}
-    -- pivot wide of (k, q, v): (A,a) 1+4, (B,a) 2, (A,b) 3, (C,b) 5; keys in first-occurrence order A B C, null as 0
-    t3 : I ⟶ K×(S×N) ≜ {(0,(A,(a,1))),(1,(B,(a,2))),(2,(A,(b,3))),(3,(A,(a,4))),(4,(C,(b,5)))}
-    pw : I ⟶ K×(N×N) ≜ pivotWide(π₁, π₂ π₁, {(∗,a)}, {(∗,b)}, L(t3 π₂ π₂) sum, t3) ⟨π₁, ⟨π₂ π₁ [{(∗,0)}, 𝟙], π₂ π₂ [{(∗,0)}, 𝟙]⟩⟩
-    test pw = {(0,(A,(5,3))),(1,(B,(2,0))),(2,(C,(0,5)))}
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 2
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
+abbrev S : Obj := Obj.long
+def S.U : S ⟶ S := range 0 1
+abbrev S.a : S.El := 0
+abbrev S.b : S.El := 1
 
+def x : Obj.long ⟶ K × Obj.long :=
+  {(0, (K.B, 5)), (1, (K.A, 3)), (2, (K.B, 5)), (3, (K.C, 1)), (4, (K.A, 7)), (5, (K.C, 2)), (6, (K.B, 1)), (7, (K.A, 3))}
+def d40 : Obj.one + Obj.long ⟶ Obj.long := [({((), 40)} : Obj.one ⟶ Obj.long), 𝟙]
+def dB0 : Obj.one + (K × Obj.long) ⟶ K × Obj.long := [({((), (K.B, 0))} : Obj.one ⟶ K × Obj.long), 𝟙]
 
+-- a nullable column beside `k`: a value at positions 0 2 4 7, null at 1 3 5 6
+def nc : Obj.long ⟶ Obj.one + Obj.long := Row.dom x ≫ tot {(0, 5), (2, 5), (4, 7), (7, 3)}
+def xn : Obj.long ⟶ K × (Obj.one + Obj.long) := pair (x ≫ π₁) nc
+def fj1 : Obj.long ⟶ K × Obj.long := filterJust (𝟙 : Obj.long ⟶ Obj.long) π₂ xn ≫ pair π₁ (π₂ ≫ inr°)
+def fn : Obj.long ⟶ K := filterNothing (𝟙 : Obj.long ⟶ Obj.long) π₂ xn ≫ π₁
+-- `v = 5 3 5 1 7 2 1 3` moved down one and two rows, then up; the null reads as 40
+def sh1 : Obj.long ⟶ Obj.long := shift {((), 1)} (x ≫ π₂) ≫ d40
+def sh2 : Obj.long ⟶ Obj.long := shift {((), 2)} (x ≫ π₂) ≫ d40
+def nx1 : Obj.long ⟶ Obj.long := next {((), 1)} (x ≫ π₂) ≫ d40
+def nx2 : Obj.long ⟶ Obj.long := next {((), 2)} (x ≫ π₂) ≫ d40
+-- a difference may be negative: 3−5, 5−3, 1−5, 7−1, 2−7, 1−2, 3−1
+def v : Obj.long ⟶ Obj.long := {(0, 5), (1, 3), (2, 5), (3, 1), (4, 7), (5, 2), (6, 1), (7, 3)}
+def df : Obj.long ⟶ Obj.long := diff {((), 1)} v ≫ d40
+-- `y` has keys A C: x's A rows 1 4 7 meet (A,9), its C rows 3 5 meet (C,8), its B rows 0 2 6 the null, read as (B,0)
+def y : Obj.long ⟶ K × Obj.long := {(0, (K.A, 9)), (1, (K.C, 8))}
+def lj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := leftJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ x y ≫ pair π₁ (π₂ ≫ dB0)
+def rj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := rightJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ y x ≫ pair (π₁ ≫ dB0) π₂
+-- y's (A,9) meets x's 1 4 7, (C,8) meets 3 5; then x's B rows 0 2 6, null on the left
+def fj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) :=
+  fullOuterJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ y x ≫ pair (π₁ ≫ dB0) (π₂ ≫ dB0)
+-- toMaybe, fromJust, isJust, isNothing, whenPresent (succ, the null read as 40)
+def v1 : Obj.long ⟶ Obj.long := x ≫ π₂
+def v2 : Obj.long ⟶ Obj.long := x ≫ π₂ ≫ inr ≫ d40
+def ncv : Obj.long ⟶ Obj.long := nc ≫ inr°
+def ncj : Obj.long ⟶ Obj.long := Row.dom (nc ≫ inr°)
+def ncn : Obj.long ⟶ Obj.long := Row.dom (nc ≫ inl°)
+def ncs : Obj.long ⟶ Obj.long := nullLift (succ (𝟙 : Obj.long ⟶ Obj.long)) nc ≫ d40
+def nu : Obj.one ⟶ Obj.long := nulls (𝟙 : Obj.long ⟶ Obj.long) π₂ xn
+-- fills: 5 · 5 · 7 · · 3 → 5 5 5 5 7 7 7 3; a leading null stays: · · 4 · · 1 · · → · · 4 4 4 1 1 1
+def fi : Obj.long ⟶ Obj.long := fills (𝟙 : Obj.long ⟶ Obj.long) nc ≫ d40
+def n2 : Obj.long ⟶ Obj.one + Obj.long := Row.dom x ≫ tot {(2, 4), (5, 1)}
+def fi2 : Obj.long ⟶ Obj.long := fills (𝟙 : Obj.long ⟶ Obj.long) n2 ≫ d40
+-- relu of `v − 3` = 2 0 2 −2 4 −1 −2 0
+def relu : Obj.long ⟶ Obj.long :=
+  v ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 3)} : Obj.one ⟶ Obj.long)) ≫ minus ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) ≫ Row.max
+-- aj: quotes A at 2 and 6, C at 1, B at 9; each x row takes its key's latest quote at or before its `v`
+def q : Obj.long ⟶ K × Obj.long := {(0, (K.A, 2)), (1, (K.A, 6)), (2, (K.C, 1)), (3, (K.B, 9))}
+def aq : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := aj (𝟙 : Obj.long ⟶ Obj.long) π₁ π₂ π₁ π₂ x q ≫ pair π₁ (π₂ ≫ dB0)
+-- aj on tied times, as q: A quotes 0 and 2 both at time 2, C quotes 1 and 4 both at 1; the later position wins
+-- (A at 3 → 12, C at 1 and 2 → 14, A at 7 → 13); B has no quote: the null, read as 0
+def qt : Obj.long ⟶ K × (Obj.long × Obj.long) :=
+  {(0, (K.A, (2, 10))), (1, (K.C, (1, 11))), (2, (K.A, (2, 12))), (3, (K.A, (6, 13))), (4, (K.C, (1, 14))),
+    (5, (K.C, (3, 15)))}
+def aqt : Obj.long ⟶ (K × Obj.long) × Obj.long :=
+  aj (𝟙 : Obj.long ⟶ Obj.long) π₁ π₂ π₁ (π₂ ≫ π₁) x qt ≫ pair π₁ (π₂ ≫ [({((), 0)} : Obj.one ⟶ Obj.long), π₂ ≫ π₂])
+-- times apart from the positions and values: A at 50 meets A's quote at 30, B at 20 the one at 20, A at 10 none (0),
+-- A at 70 the two at 60, the later (4) winning
+def x2 : Obj.long ⟶ K × Obj.long := {(0, (K.A, 50)), (1, (K.B, 20)), (2, (K.A, 10)), (3, (K.A, 70))}
+def q2 : Obj.long ⟶ K × (Obj.long × Obj.long) :=
+  {(0, (K.A, (30, 1))), (1, (K.A, (60, 2))), (2, (K.B, (20, 3))), (3, (K.A, (60, 4)))}
+def aq2 : Obj.long ⟶ (K × Obj.long) × Obj.long :=
+  aj (𝟙 : Obj.long ⟶ Obj.long) π₁ π₂ π₁ (π₂ ≫ π₁) x2 q2 ≫ pair π₁ (π₂ ≫ [({((), 0)} : Obj.one ⟶ Obj.long), π₂ ≫ π₂])
+-- pivot wide of (k, q, v): (A,a) 1+4, (B,a) 2, (A,b) 3, (C,b) 5; keys in first-occurrence order A B C, null as 0
+def t3 : Obj.long ⟶ K × (S × Obj.long) :=
+  {(0, (K.A, (S.a, 1))), (1, (K.B, (S.a, 2))), (2, (K.A, (S.b, 3))), (3, (K.A, (S.a, 4))), (4, (K.C, (S.b, 5)))}
+def sa : Obj.one ⟶ S := {((), S.a)}
+def sb : Obj.one ⟶ S := {((), S.b)}
+def pw : Obj.long ⟶ K × (Obj.long × Obj.long) :=
+  pivotWide (𝟙 : Obj.long ⟶ Obj.long) π₁ (π₂ ≫ π₁) sa sb (L (t3 ≫ π₂ ≫ π₂) ≫ sum) t3 ≫
+    pair π₁ (pair (π₂ ≫ π₁ ≫ [({((), 0)} : Obj.one ⟶ Obj.long), 𝟙]) (π₂ ≫ π₂ ≫ [({((), 0)} : Obj.one ⟶ Obj.long), 𝟙]))
+
+#rel_compile prog
+
+#guard (prog.fj1.map Tab.toList).toOption == some [(0, K.B, 5), (1, K.B, 5), (2, K.A, 7), (3, K.A, 3)]
+#guard (prog.fn.map Tab.toList).toOption == some [(0, K.A), (1, K.C), (2, K.C), (3, K.B)]
+#guard (prog.sh1.map Tab.toList).toOption == some [(0, 40), (1, 5), (2, 3), (3, 5), (4, 1), (5, 7), (6, 2), (7, 1)]
+#guard (prog.sh2.map Tab.toList).toOption == some [(0, 40), (1, 40), (2, 5), (3, 3), (4, 5), (5, 1), (6, 7), (7, 2)]
+#guard (prog.nx1.map Tab.toList).toOption == some [(0, 3), (1, 5), (2, 1), (3, 7), (4, 2), (5, 1), (6, 3), (7, 40)]
+#guard (prog.nx2.map Tab.toList).toOption == some [(0, 5), (1, 1), (2, 7), (3, 2), (4, 1), (5, 3), (6, 40), (7, 40)]
+#guard (prog.df.map Tab.toList).toOption == some [(0, 40), (1, -2), (2, 2), (3, -4), (4, 6), (5, -5), (6, -1), (7, 2)]
+#guard (prog.lj.map Tab.toList).toOption == some [(0, (K.B, 5), (K.B, 0)), (1, (K.A, 3), (K.A, 9)),
+  (2, (K.B, 5), (K.B, 0)), (3, (K.C, 1), (K.C, 8)), (4, (K.A, 7), (K.A, 9)), (5, (K.C, 2), (K.C, 8)),
+  (6, (K.B, 1), (K.B, 0)), (7, (K.A, 3), (K.A, 9))]
+#guard (prog.rj.map Tab.toList).toOption == some [(0, (K.B, 0), (K.B, 5)), (1, (K.A, 9), (K.A, 3)),
+  (2, (K.B, 0), (K.B, 5)), (3, (K.C, 8), (K.C, 1)), (4, (K.A, 9), (K.A, 7)), (5, (K.C, 8), (K.C, 2)),
+  (6, (K.B, 0), (K.B, 1)), (7, (K.A, 9), (K.A, 3))]
+#guard (prog.fj.map Tab.toList).toOption == some [(0, (K.A, 9), (K.A, 3)), (1, (K.A, 9), (K.A, 7)),
+  (2, (K.A, 9), (K.A, 3)), (3, (K.C, 8), (K.C, 1)), (4, (K.C, 8), (K.C, 2)), (5, (K.B, 0), (K.B, 5)),
+  (6, (K.B, 0), (K.B, 5)), (7, (K.B, 0), (K.B, 1))]
+-- `x π₂ inr [{(∗,40)}, 𝟙] = x π₂`: the two runs agree
+#guard (do pure ((← prog.v1.map Tab.toList) == (← prog.v2.map Tab.toList))).toOption == some true
+#guard (prog.ncv.map Tab.toList).toOption == some [(0, 5), (2, 5), (4, 7), (7, 3)]
+#guard (prog.ncj.map Tab.toList).toOption == some [(0, 0), (2, 2), (4, 4), (7, 7)]
+#guard (prog.ncn.map Tab.toList).toOption == some [(1, 1), (3, 3), (5, 5), (6, 6)]
+#guard (prog.ncs.map Tab.toList).toOption == some [(0, 6), (1, 40), (2, 6), (3, 40), (4, 8), (5, 40), (6, 40), (7, 4)]
+#guard (prog.nu.map Tab.toList).toOption == some [((), 4)]
+#guard (prog.fi.map Tab.toList).toOption == some [(0, 5), (1, 5), (2, 5), (3, 5), (4, 7), (5, 7), (6, 7), (7, 3)]
+#guard (prog.fi2.map Tab.toList).toOption == some [(0, 40), (1, 40), (2, 4), (3, 4), (4, 4), (5, 1), (6, 1), (7, 1)]
+#guard (prog.relu.map Tab.toList).toOption == some [(0, 2), (1, 0), (2, 2), (3, 0), (4, 4), (5, 0), (6, 0), (7, 0)]
+#guard (prog.aq.map Tab.toList).toOption == some [(0, (K.B, 5), (K.B, 0)), (1, (K.A, 3), (K.A, 2)),
+  (2, (K.B, 5), (K.B, 0)), (3, (K.C, 1), (K.C, 1)), (4, (K.A, 7), (K.A, 6)), (5, (K.C, 2), (K.C, 1)),
+  (6, (K.B, 1), (K.B, 0)), (7, (K.A, 3), (K.A, 2))]
+#guard (prog.aqt.map Tab.toList).toOption == some [(0, (K.B, 5), 0), (1, (K.A, 3), 12), (2, (K.B, 5), 0),
+  (3, (K.C, 1), 14), (4, (K.A, 7), 13), (5, (K.C, 2), 14), (6, (K.B, 1), 0), (7, (K.A, 3), 12)]
+#guard (prog.aq2.map Tab.toList).toOption == some [(0, (K.A, 50), 1), (1, (K.B, 20), 3), (2, (K.A, 10), 0),
+  (3, (K.A, 70), 4)]
+#guard (prog.pw.map Tab.toList).toOption == some [(0, K.A, 5, 3), (1, K.B, 2, 0), (2, K.C, 0, 5)]
 
 end Rel.Lang.TestFrameNull

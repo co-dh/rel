@@ -10,6 +10,7 @@ preimage is in `P`" is classical, so this lives outside `Rel.Core`. -/
 set_option linter.dupNamespace false
 
 namespace Rel.Lang
+universe u
 open Rel.Core.Rel (every)
 open scoped Rel.Core.Rel
 
@@ -207,7 +208,7 @@ theorem ran_inf_ldivDen {α β : Type*} {f : _root_.Rel α β} {S : _root_.Rel �
 
 /-- T3′ on the generated bodies, the `lean theorem` form of `anyCall_pullCall_den`: `any(c, pull(c, Q)) = ran(c) ∩ Q`
     for a coreflexive `Q` and a simple `c`, Frobenius (`any_inter_pull`) at `P = 𝟙`. -/
-theorem any_pull_rel {α β : Type*} {c : _root_.Rel α β} {Q : _root_.Rel β β} (hQ : Q ≤ 𝟙 β) (hc : c° ≫ c ≤ 𝟙 β) :
+theorem any_pull_rel {α β : Type u} {c : _root_.Rel α β} {Q : _root_.Rel β β} (hQ : Q ≤ 𝟙 β) (hc : c° ≫ c ≤ 𝟙 β) :
     𝟙 β ⊓ c° ≫ (𝟙 α ⊓ c ≫ Q ≫ Q° ≫ c°)° ≫ (𝟙 α ⊓ c ≫ Q ≫ Q° ≫ c°) ≫ c = (𝟙 β ⊓ c° ≫ c) ⊓ Q := by
   have hp : Core.Rel.pull c Q ≤ 𝟙 α := inf_le_left
   rw [pull_rel hQ, any_rel hp, ← inf_eq_right.2 hp, Core.Rel.any_inter_pull hc le_rfl, Core.Rel.any,

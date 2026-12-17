@@ -21,7 +21,7 @@ theorem Tm.presOfCost_den {A C : Obj} {h : Tm (.arr A) A} {cost : Tm A C} {k : T
       (Tm.comp h (Tm.comp (Tm.comp cost S) cost.conv)).den ρ := by
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, mapDen_eq_listRelator] at hs hch hk ⊢
   simp only [Relation.comp_assoc]
-  exact listRelator.pres_of_cost (fun a _ e => e ▸ (Tm.entire_of_dom he a).elim fun c hc => ⟨c, hc, hc⟩) hs hch hk
+  exact Core.listRelator.pres_of_cost (fun a _ e => e ▸ (Tm.entire_of_dom he a).elim fun c hc => ⟨c, hc, hc⟩) hs hch hk
 
 /-- Proposition 9.3 (B&dM p.223) at the list relator: `Relator.pres_in_context` at `listRelator`, `Hc = H°`. -/
 theorem Tm.presInContext_den {A B C : Obj} {h : Tm (.arr A) A} {cost : Tm A C} {H : Tm B A} {k : Tm (.arr (.prod C B)) C}
@@ -39,6 +39,6 @@ theorem Tm.presInContext_den {A B C : Obj} {h : Tm (.arr A) A} {cost : Tm A C} {
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, mapDen_eq_listRelator] at hs hH hch hk ⊢
   rw [Core.Rel.rpair_snd_eq_rprodMap] at hk
   simp only [Relation.comp_assoc]
-  exact listRelator.pres_in_context (fun a _ e => e ▸ (Tm.entire_of_dom he a).elim fun c hc => ⟨c, hc, hc⟩) hs hH hch hk
+  exact Core.listRelator.pres_in_context (fun a _ e => e ▸ (Tm.entire_of_dom he a).elim fun c hc => ⟨c, hc, hc⟩) hs hH hch hk
 
 end Rel.Lang

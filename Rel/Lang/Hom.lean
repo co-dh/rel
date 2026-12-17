@@ -59,14 +59,19 @@ variable {A B C D : Obj}
 /-- `Λ(R) : A ⟶ P(B)`, AOP's power transpose (`doc/rel-architecture.zh.typ` §1): `a` to the set of its `R`-images,
     stored as their ascending array (`lamDen`), read as the set by `elems°`; `≫ elems` gives that array. -/
 @[rel law] def Λ (R : A ⟶ B) : A ⟶ B.P := lamDen R ≫ elemsDen°
-@[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := listRelator.map S
+@[rel law] def L (S : A ⟶ B) : A.L ⟶ B.L := Core.listRelator.map S
 @[rel law] def pair (R : C ⟶ A) (S : C ⟶ B) : C ⟶ A × B := Core.Rel.rpair R S
 @[rel law] def junc (R : A ⟶ C) (S : B ⟶ C) : A + B ⟶ C := Core.Rel.junc R S
 @[rel law] def prod (R : A ⟶ C) (S : B ⟶ D) : A × B ⟶ C × D := Core.Rel.rprodMap R S
-@[rel law] def π₁ : A × B ⟶ A := Core.Rel.graph Prod.fst
-@[rel law] def π₂ : A × B ⟶ B := Core.Rel.graph Prod.snd
+@[rel law] def π₁ : A × B ⟶ A := Core.Rel.π₁
+@[rel law] def π₂ : A × B ⟶ B := Core.Rel.π₂
+-- a run term's projection denotes `graph Prod.fst`: `#rel_compile`'s simp unfolds the core projection to meet it
+attribute [rel_hom] Core.Rel.π₁ Core.Rel.π₂
 @[rel law] def inl : A ⟶ A + B := Core.Rel.inl
 @[rel law] def inr : B ⟶ A + B := Core.Rel.inr
+-- the shells unfold in `rel_step`'s normal form: its `rw` keys on head symbols, so a Core law (`rpair_swap`) then
+-- closes on a program's `⟨R,S⟩ ⟨π₂,π₁⟩` inside any context, with no unfold list at the use
+attribute [rel_norm] L pair junc prod π₁ π₂ inl inr
 -- `gcongr` lemmas, so that `rel_step`'s `grw` applies an inclusion inside a junction, a pair or a product
 @[gcongr] theorem junc_mono {R R' : A ⟶ C} {S S' : B ⟶ C} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
   Core.Rel.junc_mono hR hS
@@ -74,7 +79,7 @@ variable {A B C D : Obj}
   Core.Rel.rpair_mono hR hS
 @[gcongr] theorem prod_mono {R R' : A ⟶ C} {S S' : B ⟶ D} (hR : R ≤ R') (hS : S ≤ S') : prod R S ≤ prod R' S' :=
   fun _ _ h => ⟨hR _ _ h.1, hS _ _ h.2⟩
-@[gcongr] theorem domMono {R S : A ⟶ B} (h : R ≤ S) : dom R ≤ dom S := Core.Rel.dom_mono h
+@[gcongr] theorem domMono {R S : A ⟶ B} (h : R ≤ S) : dom R ≤ dom S := Core.Allegory.dom_mono (C := Core.RelObj) h
 
 /-- `∋`: a list to each of its members. -/
 @[rel law] def «∋» : A.L ⟶ A := memDen
@@ -138,6 +143,15 @@ scoped infixr:35 " × " => prod
 -- At carriers, not objects: instance search reduces `A ⟶ B` to `Rel A.El B.El`, where `A.El` no longer matches a key.
 scoped instance {α β : Type} : Singleton (α × β) (_root_.Rel α β) := ⟨lit⟩
 scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun p R => lit p ⊔ R⟩
+/-- A Char literal `'a'` is the byte of the `char` atom (`Carrier .char = UInt8`): `Char.ofNat` of its code point, as Lean
+    reads it, taken to the byte, so a literal `{(0, 'a')}` elaborates at the carrier as a number does; Lean has no
+    literal class for chars, and a coercion is not reached inside `{…}`, whose pairs elaborate before their type is
+    known. `RelAttr.charLit?` admits this form only (owner A, 2026-12-17); a code point no byte holds is refused here. -/
+scoped macro_rules
+  | `($c:char) => do
+    let k := c.getChar.toNat
+    if k ≥ 256 then Lean.Macro.throwErrorAt c s!"the Char literal {c} is code point {k}: the char atom holds one byte (0–255)"
+    `(Char.toUInt8 (Char.ofNat (nat_lit $(Lean.Syntax.mkNumLit (toString k)))))
 
 attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Obj.vec Obj.bag
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
@@ -166,14 +180,15 @@ macro_rules
     let ps ← (ks.zip ts).mapM fun (k, t) => `(($(Lean.Syntax.mkStrLit (k.getId.toString (escape := false))), $t))
     `(Rel.Lang.Schema.obj [$ps,*])
 
-/-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
-@[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
+/-- `F(A, X) = A + B × X` with `B` defaulting to `A`: the base functor of non-empty lists at `B = A` (`F(A, X)` in a
+    program), of cons-lists with start object `A` and element object `B` otherwise (the §8.6 journeys). -/
+@[rel law] abbrev _root_.Rel.Obj.F (A X : Obj) (B : Obj := A) : Obj := A.sum (B.prod X)
 
 /-- `uni(U)`: the coreflexive on the values `U` lists, the universe a closed term reads (`Tm.uni`). -/
 @[rel law] def uni {m : USize} (U : Vals A m) : A ⟶ A := (Core.Rel.graph U.row)° ≫ Core.Rel.graph U.row
 -- a printed universe is its literal value, built as the elaborator builds it (`Gen.oneV`, `Gen.atom`)
 attribute [rel law] Gen.oneV Gen.atom Gen.opt Gen.optV Gen.sumV Gen.pairV Gen.arrV Gen.setV Gen.nonEmptyV ValsB USize.ofNat
-  Bool.false Bool.true Bool Prod.fst
+  Bool.false Bool.true Bool Prod.fst Prod.snd
 /-- The unit's universe as `Expand.valsE` prints it, one row `()`, is `𝟙`: the guard `Tm.uni_comp_den` drops from a
     certified side, dropped from a printed one (`1` has one value, so a nonempty universe of it is this one). -/
 @[rel_hom ↓ high] theorem uni_one : (uni (Gen.oneV false (USize.ofNat 1)).1 : Obj.one ⟶ Obj.one) = 𝟙 := by
@@ -194,8 +209,8 @@ namespace Row
   Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ Core.Rel.graph fun xs => Int64.ofNat xs.length
 @[rel law] def succ : A ⟶ A := succOn A
 @[rel law] def «at» : A.L × B ⟶ A := atOn A B
-@[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.graph fun p => p.1 ++ p.2
-@[rel law] def uncat : A.L ⟶ A.L × A.L := (Core.Rel.graph fun p => p.1 ++ p.2)°
+@[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.cat
+@[rel law] def uncat : A.L ⟶ A.L × A.L := Core.Rel.cat°
 @[rel law] def snoc : A.L × A ⟶ A.L := Core.Rel.graph fun p => p.1 ++ [p.2]
 @[rel law] def unsnoc : A.L ⟶ A.L × A := (Core.Rel.graph fun p => p.1 ++ [p.2])°
 @[rel law] def uncons : A.L ⟶ A × A.L := (Core.Rel.graph fun p => p.1 :: p.2)°
@@ -230,6 +245,9 @@ open Classical in
 open Classical in
 @[rel law] def positions (T : A ⟶ A) : A.L ⟶ Obj.long.L := Core.Rel.graph (positionsL fun x => decide (inDom T x))
 @[rel law] def asc (T : A ⟶ A) : Obj.long ⟶ A := ascDen A (inDom T)
+@[rel law] def distinct (T : Obj.long ⟶ A) : Obj.long ⟶ A := distinctDen T
+@[rel law] def lastBy (T : Obj.long ⟶ A) (V : Obj.long ⟶ B) : Obj.long ⟶ A × B := lastByDen T V
+@[rel law] def sumBy (T : Obj.long ⟶ A) (V : Obj.long ⟶ B) : Obj.long ⟶ A × B := sumByDen T V
 @[rel law] def sum : A.L ⟶ A := sumAt A
 @[rel law] def sums {K P V : Obj} (T : K × P ⟶ V) : K × P ⟶ V := sumsAt K P V T
 @[rel law] def inits : A.L ⟶ A.L.L := Core.Rel.graph fun xs => (List.range (xs.length + 1)).map fun k => xs.take k
@@ -387,8 +405,8 @@ attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_g
   Core.Rel.ran_top_corefl Core.Rel.corefl_comp_self Core.Rel.corefl_comp_self_assoc
 attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
-  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard Core.Rel.kstar_def
-  zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.sum
+  Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard KStar.kstar
+  zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.distinct Row.lastBy Row.sumBy Row.sum
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen

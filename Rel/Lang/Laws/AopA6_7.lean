@@ -5,7 +5,7 @@ import Rel.Lang.Laws.Prog
 
 /-! # Closure rows of freyd §6.7 (`AOP/A6_7.lean`) on plain relations: `θ` and `Λ(R∗)`
 
-`R∗` is Mathlib's `kstar` (`Rel.Core.Rel.kstar_def`); its laws (6.7a–d) are Mathlib's, cited in
+`R∗` is Mathlib's `kstar`, by definition `μX : 𝟙 ∪ R X`; its laws (6.7a–d) are Mathlib's, cited in
 `Rel/Programs/Aop/A6_7.lean`; `θ` (B&dM (6.9)) and its laws are `Rel.Core.Rel.theta` in `Rel/Core/Fix.lean`. `Λ(R∗)`
 carries a domain premise because `Λ` is partial; the total law on sets is `Rel.Core.Rel.lam_kstar`. -/
 
@@ -16,10 +16,10 @@ open Rel.Core.Rel hiding inl inr junc
 
 open Rel.Programs Rel.Programs.prelude
 
-/-- `star(𝟙, R)` of the prelude is Core's `R∗` (`kstar_def`): its body `μX : 𝟙 (𝟙 ∪ R X)` with the seed's
+/-- `star(𝟙, R)` of the prelude is Core's `R∗` (by definition `μX : 𝟙 ∪ R X`): its body `μX : 𝟙 (𝟙 ∪ R X)` with the seed's
     `𝟙 ≫` dropped (`id_comp`). -/
 theorem prelude_star_eq {A : Obj} (R : _root_.Rel A.El A.El) : prelude.star.rel (𝟙 A.El) R = R∗ :=
-  (congrArg mu (funext fun _ => Relation.eq_comp)).trans (kstar_def R).symm
+  congrArg mu (funext fun _ => Relation.eq_comp)
 
 /-- `cup` of the prelude is the graph of `∪` on finite sets: its body's den is `Tm.cupBody_eq`. -/
 theorem prelude_cup_eq {B : Obj} :

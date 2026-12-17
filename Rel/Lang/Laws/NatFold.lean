@@ -8,12 +8,12 @@ public import Rel.Lang.Laws.Relator
 /-! # `ℕ` as the initial algebra of `1 + X` (architecture §8 row 6′)
 
 `Obj.nat`, whose carrier is Lean's `Nat`, with `α = [0, succ]`; `natC = [0, succ]°` sends `m + 1` to `m`, so `c ∋ᶠ`
-descends `n, n−1, …, 0` and `natUP` is `hyloUP`. -/
+descends `n, n−1, …, 0` and `natUP` is Theorem 6.3 (a). -/
 
 namespace Rel.Lang
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
-open Rel.Core (hyloStep hyloUP)
+open Rel.Core (hyloStep)
 
 /-- `F(X) = 1 + X`, the shape of `[0, succ]`. -/
 abbrev natF : PF Obj true := .sum .one (.X 0) rfl
@@ -41,7 +41,8 @@ def natDen {B : Type} (h : _root_.Rel (natF.El B) B) : _root_.Rel (Obj.El .nat) 
 /-- The fold's universal property on `ℕ` (B&dM (5.12)): `X = [0, succ]° F(X) h` has the one solution `natDen h`. -/
 theorem natUP {B : Type} (h : _root_.Rel (natF.El B) B) (X : _root_.Rel (Obj.El .nat) B) :
     X = hyloStep natF.relator.toMonoRelator natC h X ↔ X = natDen h :=
-  hyloUP natF.membership _ _ natWf X
+  ⟨fun hX => Rel.Core.thm63_unique natF.membership _ (Rel.Core.inductive_of_acc natWf) hX
+    (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
 
 /-- `natDen h` pointwise: `0 ↦ h(inl ())`, `m + 1 ↦ h(inr c)` where `m ↦ c`. -/
 theorem natDen_iff {B : Type} (h : _root_.Rel (natF.El B) B) (n : Nat) (w : B) :

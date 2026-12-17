@@ -56,7 +56,7 @@ abbrev neg (k : Nat) : UInt64 := 0 - k.toUInt64
 /-- Whether `Tab.pull` takes the bitmap path on `sameT`'s tables (`Tab.pullFits` of `Q`'s key span). -/
 def fastT (t : QAtomicType) (c : List (Int64 × UInt64)) (Q : List (UInt64 × Int64))
     (hu : t ≠ .u1 ∧ t.width.isSome := by decide) : Bool :=
-  match Tab.colSpan t (Q.map (·.1)).length.toUSize (arrT t (Q.map (·.1)) hu).enc with
+  match Tab.colSpan t (Tab.keyChain t) (Q.map (·.1)).length.toUSize (arrT t (Q.map (·.1)) hu).enc with
   | .ok (lo, hi) => decide (Tab.pullFits lo hi c.length.toUSize Q.length.toUSize)
   | .error _ => false
 

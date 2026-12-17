@@ -54,20 +54,20 @@ theorem Tm.dom_le_recip_den {A B : Obj} {R : Tm A B} (ρ : Val) :
 theorem Tm.dom_comp_le_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val) :
     (Tm.dom (Tm.comp R S)).den ρ ≤ (Tm.dom R).den ρ := by
   simp only [Tm.dom_den, Tm.den]
-  exact dom_comp_le _ _
+  exact Core.Allegory.dom_comp_le (C := Core.RelObj) _ _
 
 /-- `𝟙 ≤ R ⟹ dom(R) = 𝟙`. -/
 theorem Tm.entire_of_id_le_den {A : Obj} {R : Tm A A} (ρ : Val)
     (h : (Tm.id (A := A)).den ρ ≤ R.den ρ) :
     (Tm.dom R).den ρ = (Tm.id (A := A)).den ρ := by
   simp only [Tm.dom_den, Tm.den] at h ⊢
-  exact dom_eq_id_of_id_le h
+  exact Core.Allegory.dom_eq_id_of_id_le (C := Core.RelObj) h
 
 /-- `dom(R S) = dom(R dom(S))`. -/
 theorem Tm.dom_comp_dom_den {A B C : Obj} {R : Tm A B} {S : Tm B C} (ρ : Val) :
     (Tm.dom (Tm.comp R S)).den ρ = (Tm.dom (Tm.comp R (Tm.dom S))).den ρ := by
   simp only [Tm.dom_den, Tm.den]
-  exact (dom_comp_dom _ _).symm
+  exact (Core.Allegory.dom_comp_dom (C := Core.RelObj) _ _).symm
 
 /-- `R ≤ R ∪ S`. -/
 theorem Tm.leJoinL_den {A B : Obj} {R S : Tm A B} (ρ : Val) :
@@ -92,3 +92,4 @@ theorem Tm.leAntisymm_den {A B : Obj} {R S : Tm A B} (ρ : Val) (h₁ : R.den ρ
   _root_.le_antisymm h₁ h₂
 
 end Rel.Lang
+

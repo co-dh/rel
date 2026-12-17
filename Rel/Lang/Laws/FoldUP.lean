@@ -11,9 +11,9 @@ namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
-open Rel.Core (hyloStep hyloUP)
+open Rel.Core (hyloStep)
 
-/-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are `hyloUP` -/
+/-! ### `foldStep = [nil, snoc]° F(X) [⊤ ran(e), S]` and its `ʳ` twin, so `foldUP` `foldrUP` are Theorem 6.3 (a) -/
 
 /-- `F(X) = 1 + X × E`, the shape of `[nil, snoc]`. -/
 abbrev foldF (E : Obj) : PF Obj true := .sum .one (.prod (.X 0) (.const E) rfl) rfl
@@ -133,42 +133,6 @@ def listSnoc (E : Obj) : Core.InitialAlgebra (foldF E).relator.toMonoRelator (Li
       rw [← Core.Rel.junc_graph]
       exact foldWf E a
 
-/-- `F(X) = E + X × E`, the shape of `[τ, snoc]` on non-empty arrays. -/
-abbrev foldNeF (E : Obj) : PF Obj true := .sum (.const E) (.prod (.X 0) (.const E) rfl) rfl
-
-/-- `[τ, snoc]`, the initial algebra of `F(X) = E + X × E` on the non-empty arrays `E.L⁺` (B&dM p.155, the snoc
-    mirror of the book's non-empty cons lists): a bijection, `α° ∋` well-founded by length as for `listSnoc`. -/
-def listSnocNe (E : Obj) : Core.InitialAlgebra (foldNeF E).relator.toMonoRelator (Obj.nonEmpty E).El :=
-  .ofWf (Sum.elim (fun a => ⟨[a], List.cons_ne_nil _ _⟩) fun p => ⟨p.1.1 ++ [p.2], List.concat_ne_nil _ _⟩ :
-      E.El ⊕ ((Obj.nonEmpty E).El × E.El) → (Obj.nonEmpty E).El)
-    (Core.Rel.graph_comp_recip_of_injective (α := E.El ⊕ ((Obj.nonEmpty E).El × E.El)) fun s t h => by
-      rcases s with a | ⟨⟨xs, hx⟩, x⟩ <;> rcases t with b | ⟨⟨ys, hy⟩, y⟩ <;>
-        simp only [Sum.elim_inl, Sum.elim_inr, Subtype.mk.injEq] at h
-      · rw [List.singleton_inj.1 h]
-      · exact absurd (by simpa using congrArg List.length h : ys = []) hy
-      · exact absurd (by simpa using congrArg List.length h : xs = []) hx
-      · obtain ⟨rfl, hxy⟩ := List.append_inj' h rfl
-        obtain rfl := List.singleton_inj.1 hxy
-        rfl)
-    (Core.Rel.recip_comp_graph_of_surjective (α := E.El ⊕ ((Obj.nonEmpty E).El × E.El)) fun ⟨l, hl⟩ => by
-      rcases List.eq_nil_or_concat l with rfl | ⟨L, b, rfl⟩
-      · exact absurd rfl hl
-      rcases L with _ | ⟨c, L⟩
-      exacts [⟨.inl b, rfl⟩, ⟨.inr (⟨c :: L, List.cons_ne_nil _ _⟩, b), Subtype.ext List.concat_eq_append.symm⟩])
-    (foldNeF E).membership
-    fun ⟨l, hl⟩ => by
-      induction h : l.length using Nat.strongRecOn generalizing l with
-      | _ n ih =>
-        refine Acc.intro _ fun y ⟨s, hs, hy⟩ => ?_
-        rcases s with u | ⟨⟨ys, hys⟩, x⟩
-        · exact (junc_inl.1 hy).elim
-        · have hl' : l = ys ++ [(show E.El from x)] := congrArg Subtype.val (show _ = _ from hs)
-          rcases junc_inr.1 hy with ⟨c, hc, hcy⟩ | ⟨c, hc, hz⟩
-          · have e : y = ⟨ys, hys⟩ := hcy.symm.trans hc
-            subst e
-            exact ih ys.length (by rw [← h, hl', List.length_append]; exact Nat.lt_succ_self _) ys hys rfl
-          · exact hz.elim
-
 /-- `cpL` of `F(X) = 1 + X × E` (B&dM §8.3, Ex 8.19): `inl` is `[inl]`, `inr (xs, e)` pairs each element of `xs` with
     `e`, so (8.11) holds of the specification `Sorting` and `listSnoc` meets Theorem 8.2's `ListCp`. -/
 def listSnocCp (E : Obj) : Core.ListCp (foldF E).relator Core.Sorting.spec where
@@ -243,20 +207,22 @@ def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (L
       rw [← Core.Rel.junc_graph]
       exact foldrWf E a
 
-/-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is `hyloUP`
-    at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/
+/-- B&dM (5.12), the fold's universal property on arrays: `foldStep` has the one fixed point `foldDen`. It is Theorem 6.3 (a)
+    (`thm63_unique`) at `F(X) = 1 + X × E`, `c = [nil, snoc]°`, well-founded by length. -/
 theorem foldUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldStep Te TS X ↔ X = foldDen Te TS := by
   show X = foldStep Te TS X ↔ X = mu (foldStep Te TS)
   rw [foldStep_eq]
-  exact hyloUP (foldF E).membership _ _ (foldWf E) X
+  exact ⟨fun hX => Rel.Core.thm63_unique (foldF E).membership _ (Rel.Core.inductive_of_acc (foldWf E)) hX
+    (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
 
 /-- Universal property of `fold(e, S)` over `[nil, cons]`: `foldrStep` has the one fixed point `foldrDen`. -/
 theorem foldrUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
     (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldrStep Te TS X ↔ X = foldrDen Te TS := by
   show X = foldrStep Te TS X ↔ X = mu (foldrStep Te TS)
   rw [foldrStep_eq]
-  exact hyloUP (foldrF E).membership _ _ (foldrWf E) X
+  exact ⟨fun hX => Rel.Core.thm63_unique (foldrF E).membership _ (Rel.Core.inductive_of_acc (foldrWf E)) hX
+    (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
 
 /-- `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`: the fold is the least fixed point of `c F(X) h`. -/
 theorem fold_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
@@ -519,5 +485,76 @@ theorem alphaNonEmptyEl_onto {A : Obj} (y : A.L⁺.El) :
   | [a], _ => exact ⟨.inl a, rfl⟩
   | a :: b :: t, _ => exact ⟨.inr (a, ⟨b :: t, List.cons_ne_nil _ _⟩), rfl⟩
 
+/-- `F(A, B, X) = A + B × X`, the base functor of cons-lists with start object `A` and element object `B` (freyd
+    `ConsList A B`); `B` defaults to `A`, the base functor of non-empty lists (B&dM §8.2 paths, freyd `Paths.F`), so
+    `plusF A` is the A = B case. -/
+abbrev plusF (A : Obj) (B : Obj := A) : PF Obj true := .sum (.const A) (.prod (.const B) (.X 0) rfl) rfl
+
+
+/-- `α° ∋` of the non-empty fold is well-founded: below `a :: t` is `t`. -/
+theorem plusWf (A : Obj) (y : A.L⁺.El) :
+    Acc (fun x a => ∃ s, (Core.Rel.graph (alphaNonEmptyEl (B := A)))° a s ∧ (plusF A).mem A.L⁺.El s x) y := by
+  obtain ⟨l, hl⟩ := y
+  induction l with
+  | nil => exact absurd rfl hl
+  | cons a t ih =>
+    refine ⟨_, fun x ⟨s, hs, hm⟩ => ?_⟩
+    rcases s with b | ⟨b, ⟨t', ht'⟩⟩
+    · rcases hm with ⟨c, -, h⟩ | ⟨c, hc, -⟩
+      · exact h.elim
+      · simp [flip, Core.Rel.graph, Core.Rel.inr] at hc
+    · simp [flip, Core.Rel.graph, alphaNonEmptyEl] at hs
+      obtain ⟨-, rfl⟩ := hs
+      rcases hm with ⟨c, hc, -⟩ | ⟨c, hc, h⟩
+      · simp [flip, Core.Rel.graph, Core.Rel.inl] at hc
+      · simp only [flip, Core.Rel.graph, Core.Rel.inr] at hc
+        cases hc
+        rcases h with ⟨d, -, h⟩ | ⟨d, hd, rfl⟩
+        · exact h.elim
+        · simp [flip, Core.Rel.graph] at hd
+          subst hd
+          exact ih ht'
+
+/-- `[τ, cons]`, the initial algebra of `F(A, X) = A + A × X` on non-empty arrays (freyd `alphaR_F`), as `listCons`. -/
+def listPlus (A : Obj) : Core.InitialAlgebra (plusF A).relator.toMonoRelator A.L⁺.El :=
+  .ofWf alphaNonEmptyEl
+    (Core.Rel.graph_comp_recip_of_injective fun _ _ h => alphaNonEmptyEl_inj h)
+    (Core.Rel.recip_comp_graph_of_surjective fun y => (alphaNonEmptyEl_onto y).imp fun _ h => h.symm)
+    (plusF A).membership (plusWf A)
+
+/-- `cpL` of `F(A, B, X) = A + B × X` (B&dM §8.3, Ex 8.19): `inl a` is `[inl a]`, `inr (b, xs)` pairs `b` with each
+    element of `xs`, so (8.11) holds of the specification `Sorting`; at `B = A` it is `listPlus`'s, and at the tour's
+    `(City × City) + City × X` (§8.6) `PF.initial`'s. -/
+def listPlusCp (A : Obj) (B : Obj := A) : Core.ListCp (plusF A B).relator Core.Sorting.spec where
+  cpL := Core.Rel.graph (Sum.elim (fun a => [Sum.inl a]) fun p => p.2.map fun x => Sum.inr (p.1, x))
+  sort_cpL le := by
+    rintro (a | ⟨a, s⟩) m ⟨t, h, rfl⟩ <;>
+      simp only [PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
+        Core.Relator.idR] at h ⊢
+    · rcases t with a' | _
+      · obtain rfl : a = a' := Sum.liftRel_inl_inl.1 h
+        refine ⟨_, rfl, Set.ext fun w => ?_, List.pairwise_singleton _ _⟩
+        rcases w with b | _
+        · refine ⟨fun h' => ?_, fun h' => ?_⟩
+          · obtain rfl : b = a := Sum.inl_injective (List.mem_singleton.1 h')
+            exact Sum.LiftRel.inl rfl
+          · obtain rfl : a = b := Sum.liftRel_inl_inl.1 h'
+            exact List.mem_singleton.2 rfl
+        · exact ⟨fun h' => absurd (List.mem_singleton.1 h') Sum.inr_ne_inl, fun h' => (Sum.not_liftRel_inl_inr h').elim⟩
+      · exact (Sum.not_liftRel_inl_inr h).elim
+    · rcases t with _ | ⟨a', l⟩
+      · exact (Sum.not_liftRel_inr_inl h).elim
+      · obtain ⟨ha, hs, hp⟩ := Sum.liftRel_inr_inr.1 h
+        obtain rfl : a = a' := ha
+        subst hs
+        refine ⟨_, rfl, Set.ext fun w => ?_, List.pairwise_map.2 (hp.imp fun h => Sum.LiftRel.inr ⟨rfl, h⟩)⟩
+        rcases w with _ | ⟨b, x⟩
+        · exact ⟨fun h' => by obtain ⟨_, _, h'⟩ := List.mem_map.1 h'; exact (Sum.inr_ne_inl h').elim, fun h' => (Sum.not_liftRel_inr_inl h').elim⟩
+        · refine ⟨fun h' => ?_, fun h' => ?_⟩
+          · obtain ⟨y, hy, h'⟩ := List.mem_map.1 h'
+            cases h'
+            exact Sum.LiftRel.inr ⟨rfl, hy⟩
+          · obtain ⟨rfl, hx⟩ := Sum.liftRel_inr_inr.1 h'
+            exact List.mem_map.2 ⟨x, hx, rfl⟩
 end Rel.Lang
 

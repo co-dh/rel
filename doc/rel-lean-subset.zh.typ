@@ -104,6 +104,8 @@ Mathlib 已有的运算用 Mathlib 的符号（owner 12-06）；其余是 `Rel.L
 对象名与 Lean 的记号同名（`ℕ`、`[A]`、`×`、`+`）时同样用 `scoped` 重载，按期望类型 `Obj` 或 `Type` 选。
 
 - `+` 在对象上是 scoped `instance : Add Obj`（Lean 按类型选 `HAdd` 的实例），不是记号重载；`×` 是 scoped 记号重载。
+- 提升（§e）：`f⟪F₁, …, Fₙ⟫` 是 `fam fun i => f (fib F₁ i) …`（`Rel/Lang/Hom.lean`，9c6299d），把定义 `f` 逐键作用在族 `Fₖ : K ⟶ X × Y` 上；
+  `fib`/`fam` 是柯里化 `Rel(K, A × B) ≅ (K → Rel(A, B))`（`Laws/Fam.fibIso`），`def f (R S : N ⟶ N)` 不必接受族。
 - 对象函数与 relator 同名（`N A` 与 `N S`）：Lean 只在两个名字都来自 `open` 时按参数类型选；当前名字空间里的名字遮住
   `open` 带入的同名名字（程序写了 `def N (S)` 之后，`N A` 报 `Application type mismatch`）。
   - 所以程序自己的同名对的写法是：对象函数 `O.N`、relator `M.N`，各在一个子名字空间，再 `open O M`（`Rel/Programs/CylinderListLean.lean`）。
@@ -195,7 +197,11 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
   `Expand.relRegistry`，linter 按这条记录放行，不按类型 `Program`，因为手写的 `def : Program` 没有经过 `rel_program` 的检查。
 - 定理的证明只许 AOP 的 calc，由 linter 读证明的语法树检查：
   - 证明是一个 `calc`，每步 `_ = e := h` 或 `_ ≤ e := h`。
-  - `h` 是 Rel 定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是 Rel 定义（AOP 的 {definition of d}），`h'` 同 `h` 或 `rfl`。
+  - `h` 是 Rel 定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是 Rel 定义（AOP 的 {definition of d}）或 Rel 定理，一步可用多条（owner 12-16），`h'` 同 `h` 或 `rfl`。
+  - `h` 也可以是一条 Rel 定理（`↔` 或 `GaloisConnection`）的一个方向：`(h).1`、`(h).2`、`.mp`、`.mpr`，或
+    `GaloisConnection.le_u`/`l_le`/`le_iff_le` 作用在 `h` 上；linter 按展开后的项判定，`∧` 的投影照样报错（owner 12-16，F）。
+  - `GaloisConnection` 定理用 `GaloisConnection.monotone_intro` 证明：两边单调、unit、counit 四个实参，各是
+    `fun xs =>` 加一步或一个 calc。
   - 只有一步、只重述一条定理或一个定义的 calc 报错：它没有内容，直接引用那条定理或定义。
   - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
   - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。

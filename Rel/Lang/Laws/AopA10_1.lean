@@ -34,7 +34,7 @@ theorem lamDen_comp_mem_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : 
 
 /-- `X° Λ(X) ≤ ∋°` on arrays. -/
 theorem recip_comp_lamDen_le {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) : X° ≫ lamDen X ≤ memDen° :=
-  recip_comp_le_recip ((lamDen_le X).trans inf_le_right)
+  Core.DivisionAllegory.recip_comp_le_recip (C := Core.RelObj) ((lamDen_le X).trans inf_le_right)
 
 /-- `∋° est(Q) ≤ (Q ⊔ 𝟙)°` on arrays, `Q` the pair test read back (`qtDen`). -/
 theorem recip_mem_comp_estDen_le {B : Obj} (TQ : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
@@ -52,7 +52,7 @@ theorem Tm.greedyDpLower_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
       (Tm.arg (Tm.prim mapRow : Tm (.arr A) (.arr B))
         (Tm.comp (Tm.lam H) (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl R))))))) h).den ρ ≤ H.den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.est_den, mapDen_eq_listRelator, Relation.comp_assoc] at hH ⊢
-  exact Core.InitialAlgebra.greedy_lower (R := listRelator) (T := T.den ρ) inf_le_left (lamDen_comp_mem_le _)
+  exact Core.InitialAlgebra.greedy_lower (R := Core.listRelator) (T := T.den ρ) inf_le_left (lamDen_comp_mem_le _)
     ((comp_mono le_rfl inf_le_left).trans (lamDen_comp_mem_le _)) hH
 
 /-- **Theorem 10.1 (ii)** (freyd `greedy_dp_upper`) at the list relator, `Q ∪ 𝟙` and `R ∪ 𝟙` freyd's `Q` and `≤`:
@@ -73,7 +73,7 @@ theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
       (Tm.join R.conv Tm.id).den ρ := by
   simp only [Tm.den_comp_eq, Tm.den_lam_eq, Tm.fmap_den, Tm.est_den, mapDen_eq_listRelator,
     Relation.comp_assoc] at hfix hs hp htr hQ ⊢
-  refine le_trans (Core.InitialAlgebra.greedy_upper (R := listRelator) (T := T.den ρ) (Q' := (Q.join Tm.id).den ρ)
+  refine le_trans (Core.InitialAlgebra.greedy_upper (R := Core.listRelator) (T := T.den ρ) (Q' := (Q.join Tm.id).den ρ)
     (Q := (R.join Tm.id).den ρ) hfix
     (recip_comp_lamDen_le _) (by
       have := recip_mem_comp_estDen_le ((Tm.dom (.meet .outr (.comp .outl Q))).den ρ); rwa [qtDen_estQ] at this) ?_ hQ hp hs htr) (le_of_eq ?_)
@@ -89,7 +89,7 @@ theorem Tm.greedyDpUpper_den {A B : Obj} {T : Tm (.arr A) A} {h : Tm (.arr B) B}
     the `f`-images is the `f`-image of the sorted array. The one place the array order meets `inl`, `inr`. -/
 theorem lamDen_comp_graph {A B C : Obj} (R : _root_.Rel A.El B.El) {f : B.El → C.El} (hf : Function.Injective f)
     (hlt : ∀ x y, C.lt (f x) (f y) ↔ B.lt x y) :
-    lamDen (R ≫ graph f) = lamDen R ≫ listRelator.map (graph f) := Core.Rel.ext fun a ys => by
+    lamDen (R ≫ graph f) = lamDen R ≫ Core.listRelator.map (graph f) := Core.Rel.ext fun a ys => by
   have hF : ∀ zs : List B.El, ∀ ys : List C.El, List.Forall₂ (graph f) zs ys ↔ ys = zs.map f := fun zs => by
     induction zs with
     | nil => intro ys; cases ys <;> simp
@@ -166,7 +166,7 @@ theorem greedyDisjoint_core {A B C D : Obj}
         = (lamDen (A := C) (B := .sum A B) (Core.Rel.junc V1 V2)° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr))) ≫ Core.Rel.junc U1 U2 := (Relation.comp_assoc ..).symm
       _ ≤ (Core.Rel.junc V1 V2)° ≫ Core.Rel.junc U1 U2 := comp_mono
           ((comp_mono le_rfl (Core.PowerAllegory.Λ_comp_est_le (C := Core.RelObj) _ _)).trans (lamDen_comp_mem_le _)) le_rfl
-  have h₁ : Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen (A := C) (B := .sum A B) (Core.Rel.junc V1 V2)° = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen V1° ≫ listRelator.map Core.Rel.inl :=
+  have h₁ : Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen (A := C) (B := .sum A B) (Core.Rel.junc V1 V2)° = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen V1° ≫ Core.listRelator.map Core.Rel.inl :=
     calc Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen (A := C) (B := .sum A B) (Core.Rel.junc V1 V2)°
         = (Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc V1 V2)°) ≫ (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen)° ≫ corefl (List.Pairwise (Obj.sum A B).lt) := by rw [lamDen_eq_lam]; simp only [Relation.comp_assoc]
       _ = (Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫
@@ -179,9 +179,9 @@ theorem greedyDisjoint_core {A B C D : Obj}
       _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of (Obj.El (.sum A B))) (V1° ≫ Core.Rel.inl) ≫ (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen)° ≫ corefl (List.Pairwise (Obj.sum A B).lt) :=
           congrArg (fun x => Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ x ≫ (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen)° ≫ corefl (List.Pairwise (Obj.sum A B).lt)) (Core.PowerAllegory.lam_comp_map (C := Core.RelObj) (X := .of A.El) (Y := .of (Obj.El (.sum A B))) hlE hlS V1°).symm
       _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen (V1° ≫ Core.Rel.inl) := by rw [lamDen_eq_lam]
-      _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen V1° ≫ listRelator.map Core.Rel.inl := 
+      _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ lamDen V1° ≫ Core.listRelator.map Core.Rel.inl := 
           congrArg (Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V1° ≫ ·) (lamDen_comp_graph (C := .sum A B) _ Sum.inl_injective fun _ _ => Obj.lt_inl _ _ _ _)
-  have h₂ : Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen (A := C) (B := .sum A B) (Core.Rel.junc V1 V2)° = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen V2° ≫ listRelator.map Core.Rel.inr :=
+  have h₂ : Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen (A := C) (B := .sum A B) (Core.Rel.junc V1 V2)° = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen V2° ≫ Core.listRelator.map Core.Rel.inr :=
     calc Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen (A := C) (B := .sum A B) (Core.Rel.junc V1 V2)°
         = (Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc V1 V2)°) ≫ (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen)° ≫ corefl (List.Pairwise (Obj.sum A B).lt) := by rw [lamDen_eq_lam]; simp only [Relation.comp_assoc]
       _ = (Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫
@@ -194,12 +194,12 @@ theorem greedyDisjoint_core {A B C D : Obj}
       _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of _) (Y := .of (Obj.El (.sum A B))) (V2° ≫ Core.Rel.inr) ≫ (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen)° ≫ corefl (List.Pairwise (Obj.sum A B).lt) :=
           congrArg (fun x => Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ x ≫ (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen)° ≫ corefl (List.Pairwise (Obj.sum A B).lt)) (Core.PowerAllegory.lam_comp_map (C := Core.RelObj) (X := .of B.El) (Y := .of (Obj.El (.sum A B))) hrE hrS V2°).symm
       _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen (V2° ≫ Core.Rel.inr) := by rw [lamDen_eq_lam]
-      _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen V2° ≫ listRelator.map Core.Rel.inr := 
+      _ = Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ lamDen V2° ≫ Core.listRelator.map Core.Rel.inr := 
           congrArg (Core.Allegory.dom (C := Core.RelObj) (X := .of _) (Y := .of _) V2° ≫ ·) (lamDen_comp_graph (C := .sum A B) _ Sum.inr_injective fun _ _ => Obj.lt_inr _ _ _ _)
-  have e₁ : listRelator.map Core.Rel.inl ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) =
+  have e₁ : Core.listRelator.map Core.Rel.inl ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) =
       (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr A))) (Y := .of (Obj.El A)) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El A)) Q1) ≫ Core.Rel.inl :=
-    calc listRelator.map Core.Rel.inl ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr))
-        = (listRelator.map Core.Rel.inl ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen) ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) := (Relation.comp_assoc ..).symm
+    calc Core.listRelator.map Core.Rel.inl ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr))
+        = (Core.listRelator.map Core.Rel.inl ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen) ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) := (Relation.comp_assoc ..).symm
       _ = (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr A))) (Y := .of (Obj.El A)) memDen ≫ Core.DivisionAllegory.powerRel (Core.PowerAllegory.mem (C := Core.RelObj) (.of A.El))
               (Core.PowerAllegory.mem (.of (Obj.El (.sum A B)))) Core.Rel.inl) ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) :=
           congrArg (· ≫ _) (listMembership.map_comp_lam hlE hlS)
@@ -207,10 +207,10 @@ theorem greedyDisjoint_core {A B C D : Obj}
               (Core.PowerAllegory.mem (.of (Obj.El (.sum A B)))) Core.Rel.inl ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) := Relation.comp_assoc ..
       _ = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr A))) (Y := .of (Obj.El A)) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El A)) Q1 ≫ Core.Rel.inl := congrArg (_ ≫ ·) (Core.PowerAllegory.powerRel_inl_est hc _ _)
       _ = (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr A))) (Y := .of (Obj.El A)) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El A)) Q1) ≫ Core.Rel.inl := (Relation.comp_assoc ..).symm
-  have e₂ : listRelator.map Core.Rel.inr ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) =
+  have e₂ : Core.listRelator.map Core.Rel.inr ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) =
       (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of (Obj.El B)) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El B)) Q2) ≫ Core.Rel.inr :=
-    calc listRelator.map Core.Rel.inr ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr))
-        = (listRelator.map Core.Rel.inr ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen) ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) := (Relation.comp_assoc ..).symm
+    calc Core.listRelator.map Core.Rel.inr ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr))
+        = (Core.listRelator.map Core.Rel.inr ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr (.sum A B)))) (Y := .of (Obj.El (.sum A B))) memDen) ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) := (Relation.comp_assoc ..).symm
       _ = (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of (Obj.El B)) memDen ≫ Core.DivisionAllegory.powerRel (Core.PowerAllegory.mem (C := Core.RelObj) (.of B.El))
               (Core.PowerAllegory.mem (.of (Obj.El (.sum A B)))) Core.Rel.inr) ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) :=
           congrArg (· ≫ _) (listMembership.map_comp_lam hrE hrS)
@@ -218,7 +218,7 @@ theorem greedyDisjoint_core {A B C D : Obj}
               (Core.PowerAllegory.mem (.of (Obj.El (.sum A B)))) Core.Rel.inr ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El (.sum A B))) (Core.Rel.junc (Q1 ≫ Core.Rel.inl) (Q2 ≫ Core.Rel.inr)) := Relation.comp_assoc ..
       _ = Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of (Obj.El B)) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El B)) Q2 ≫ Core.Rel.inr := congrArg (_ ≫ ·) (Core.PowerAllegory.powerRel_inr_est hc _ _)
       _ = (Core.PowerAllegory.lam (C := Core.RelObj) (X := .of (Obj.El (.arr B))) (Y := .of (Obj.El B)) memDen ≫ Core.PowerAllegory.est (C := Core.RelObj) (Y := .of (Obj.El B)) Q2) ≫ Core.Rel.inr := (Relation.comp_assoc ..).symm
-  greedy_disjoint listRelator hs h₁ h₂ e₁ e₂
+  greedy_disjoint Core.listRelator hs h₁ h₂ e₁ e₂
 
 /-- **Proposition 10.1** (freyd `greedy_disjoint_ranges`), `Q₁ + Q₂ = [Q₁ inl, Q₂ inr]`, `V₂ V₁° = 𝟘` read as `V₁`, `V₂`
     having no common image. -/

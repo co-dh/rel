@@ -84,7 +84,7 @@ impl CEnc {
     /// Safety: `self` is an open encoder, `b < c.mblk`, no other view of `b` alive.
     pub unsafe fn meta_blk<'a>(&mut self, b: usize) -> EncMeta<'a> {
         let (c, step) = (&self.c, unsafe { self.step() });
-        unsafe { EncMeta { b, base: &mut *c.base.add(b), maxv: &mut *c.maxv.add(b), width: &mut *c.width.add(b), bsum: &mut *c.bsum.add(b), step } }
+        unsafe { EncMeta { b, base: &mut *c.base.add(b), maxv: &mut *c.maxv.add(b), width: &mut *c.width.add(b), bsum: &mut *c.bsum.add(b), step, floor: 0 } }
     }
     /// The step the metadata records, after its `mblk` width bytes (unaligned). Safety: `self` is an open encoder.
     unsafe fn step(&self) -> u64 { u64::from_le(unsafe { self.c.width.add(self.c.mblk).cast::<u64>().read_unaligned() }) }
@@ -336,7 +336,7 @@ impl Sink {
         // the size test stops the pass early, which would leave a block unchecked and answer `None`
         assert!(!shrinks || no_min.is_none(), "qlean Sink: a no_min write ({no_min:?}) with a size test");
         let o = self.ord;
-        if !shrinks && nul.is_empty() && !o.u && self.direct(p, no_min.is_some())? { return Ok(Some(self.finish())) }
+        if !shrinks && nul.is_empty() && !o.u && self.direct(p, no_min.as_deref())? { return Ok(Some(self.finish())) }
         if self.staged(crate::QLEAN_COST_ARITH, below, &|s, b, lo, nb, buf, st| unsafe {
             let bad = enc::move_blk(p, &mut (*s).meta_blk(b), (*s).stage(b, nb, &mut *st), || p.block(b, lo, nb, w, buf), nb, w, nul, lo, no_min.is_some(), o);
             if let (Some(i), Some(what)) = (bad, &no_min) { st.err = Some(format!("{what}: row {i} holds the word {}, which a nullable column reads as null", o.word())) }
@@ -346,22 +346,29 @@ impl Sink {
     /// `write_nul` where `p` knows every block's ends (`Producer::ends`): the offsets first, then each block written into
     /// its place, nothing staged; the rows' own min and max are still taken and held against them. `false`, nothing laid
     /// out, where a block's ends are unknown, a `checked` block holds the word 2^63 (the staged pass names its row), or
-    /// the blocks are too narrow to be worth it (`DIRECT_BITS`).
-    fn direct<P: Producer + ?Sized>(&mut self, p: &P, checked: bool) -> Result<bool, String> {
-        let nblk = self.g.nblk();
-        let known = |b| p.ends(b).filter(|k| !(checked && k.0 == i64::MIN));
+    /// the blocks are too narrow to be worth it (`DIRECT_BITS`). A producer of bounds (`Producer::bound`) lays every
+    /// block out at its bound's width, its rows' own ends then held within the bound; a row holding 2^63 under `no_min`
+    /// is the error `no_min`'s staged pass names, the least such row.
+    fn direct<P: Producer + ?Sized>(&mut self, p: &P, no_min: Option<&str>) -> Result<bool, String> {
+        let (nblk, checked) = (self.g.nblk(), no_min.is_some());
+        // a producer of bounds writes every block at its bound's width whatever the width: the bytes, not only the speed,
+        // depend on the choice, so no probe decides it
+        let env = nblk > 0 && p.bound(0).is_some();
+        let known = |b| if env { p.bound(b) } else { p.ends(b).filter(|k| !(checked && k.0 == i64::MIN)) };
         let step = unsafe { self.e.step() };
         let width_of = move |(mn, mx): (i64, i64)| crate::bits::width_for((mx as u64).wrapping_sub(mn as u64) / step);
         // decided before the allocation and the pass over every block, on blocks spread over the column, its first and last
         // among them: most producers know no block, and a block of constants or a few bits leaves almost nothing to copy
-        let (m, mut bits) = (nblk.min(PROBES), 0);
-        for i in 0..m {
-            let Some(k) = known(i * (nblk - 1) / (m - 1).max(1)) else { return Ok(false) };
-            bits += width_of(k) as usize;
+        if !env {
+            let (m, mut bits) = (nblk.min(PROBES), 0);
+            for i in 0..m {
+                let Some(k) = known(i * (nblk - 1) / (m - 1).max(1)) else { return Ok(false) };
+                bits += width_of(k) as usize;
+            }
+            let narrow = bits < DIRECT_BITS * m;
+            #[cfg(test)] let narrow = narrow && !enc::NARROW.get();
+            if narrow { return Ok(false) }
         }
-        let narrow = bits < DIRECT_BITS * m;
-        #[cfg(test)] let narrow = narrow && !enc::NARROW.get();
-        if narrow { return Ok(false) }
         // every block's ends on the pool, two words a block; the first block found unknown, `usize::MAX` where none is
         let (mut ends, unknown) = (crate::pod::zeros::<i64>("Sink", "the blocks' ends", 2 * nblk)?, AtomicUsize::new(usize::MAX));
         c::run_map(c::pool(), crate::pod::bytes_mut(&mut ends), nblk, 16, crate::QLEAN_COST_ARITH, self.e.width << self.g.lg, &|b0, _, o| {
@@ -374,19 +381,25 @@ impl Sink {
         // the offsets read the widths alone; a fall back to the staged pass writes every entry again
         for (b, &e) in ends.iter().enumerate() { unsafe { *self.e.meta_blk(b).width = width_of(e) } }
         unsafe { qrs_coc_enc_layout(&mut self.e) };
-        let (w, wrong) = (self.e.width, AtomicUsize::new(usize::MAX));
+        let (w, wrong, held) = (self.e.width, AtomicUsize::new(usize::MAX), AtomicUsize::new(usize::MAX));
         self.each(false, crate::QLEAN_COST_ARITH, &|s, b, lo, nb, buf| unsafe {
             let (known, c) = (ends[b], &(*s).c);
             let (planned, at) = (width_of(known), c.pack.add(*c.off.add(b) as usize));
             // a block of any other width would run into its neighbour's room
             let pack = |whole| (*c.width.add(b) == planned).then(|| (*s).pack_at(b, nb, whole, at));
-            let bad = enc::move_blk(p, &mut (*s).meta_blk(b), pack, || p.block(b, lo, nb, w, buf), nb, w, &[], lo, checked, enc::Order::SIGNED);
-            if bad.is_some() || (*c.base.add(b), *c.maxv.add(b), *c.width.add(b)) != (known.0, known.1, planned) {
+            let mut m = (*s).meta_blk(b);
+            if env { m.floor = planned }
+            let bad = enc::move_blk(p, &mut m, pack, || p.block(b, lo, nb, w, buf), nb, w, &[], lo, checked, enc::Order::SIGNED);
+            let (mn, mx, wd) = (*c.base.add(b), *c.maxv.add(b), *c.width.add(b));
+            // only a bound lets a block holding 2^63 through to here
+            if let Some(i) = bad { held.fetch_min(i, core::sync::atomic::Ordering::SeqCst); }
+            if bad.is_some() || wd != planned || if env { mn < known.0 || mx > known.1 } else { (mn, mx) != known } {
                 wrong.fetch_min(b, core::sync::atomic::Ordering::SeqCst);
             }
         })?;
-        let b = wrong.into_inner();
-        if b != usize::MAX { return Err(format!("Sink: block {b}'s rows do not have the ends {:?} its producer gave", ends[b])) }
+        let (b, i) = (wrong.into_inner(), held.into_inner());
+        if let (true, Some(what)) = (i != usize::MAX, no_min) { return Err(format!("{what}: row {i} holds the word {}, which a nullable column reads as null", self.ord.word())) }
+        if b != usize::MAX { return Err(format!("Sink: block {b}'s rows do not {} {:?} its producer gave", if env { "lie within the bound" } else { "have the ends" }, ends[b])) }
         #[cfg(test)] enc::DIRECT.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         Ok(true)
     }
@@ -625,11 +638,11 @@ mod sink_tests {
         let c = coc::view(&m, &p, x.len()).unwrap_or_else(|e| panic!("sink_tests: the sink's own column does not view: {e}"));
         let take = |b: usize| Some((c, b));
         let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&x[lo..lo + o.len()]);
-        assert_eq!(checked(x.len(), &crate::enc::Moving { f: fill, t: &take }, &[]), Err(refused(blk + 9)));
+        assert_eq!(checked(x.len(), &crate::enc::Moving { f: fill, t: &take, k: &|_| None }, &[]), Err(refused(blk + 9)));
         let clean = |b: usize| (b == 0).then_some((c, b));
         let y = col(2 * blk);
         let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&y[lo..lo + o.len()]);
-        let mv = crate::enc::Moving { f: fill, t: &clean };
+        let mv = crate::enc::Moving { f: fill, t: &clean, k: &|_| None };
         assert_eq!(checked(y.len(), &mv, &[]), Ok(pair(&unchecked(y.len(), &mv, &[]))));
     }
     // the size test answers exactly where the full encoding is not below the dense bytes

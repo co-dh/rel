@@ -6,7 +6,8 @@ rel_module
 /-! # String edit (B&dM §9.2)
 
 The specification `Λ(edit°) est(R)` of a shortest edit sequence (companion `edit-defn`, p.115) and its tabulation
-(companion `edit-tabulation`, pp.119-121), on every pair of strings of length ≤ 1 over `{a,b}`. -/
+(companion `edit-tabulation`, pp.119-121), on the strings and edit sequences a fold-round array `r` builds: `spec₁`
+and `Dmle₁` are the run on every pair of strings of length ≤ 1 over `{a,b}` (`Bench.Edit` runs length ≤ 2). -/
 
 namespace Rel.Programs.Edit
 open Rel Rel.Prog Rel.Prelude
@@ -24,19 +25,16 @@ def cpy : A ⟶ Op := inl
 def del : A ⟶ Op := inl ≫ inr
 def ins : A ⟶ Op := inr ≫ inr
 
-/- The universe: the strings of length ≤ 1, and every edit sequence of length ≤ 2, which holds all the edit sequences of
-   a pair of them (each operation consumes a character of one string). -/
+/- The universe is a parameter: an array `r` of fold rounds, one round per character, builds the strings of length ≤
+   `|r|` and the edit sequences of length ≤ `|r|`; the sequences of a pair of strings of length ≤ n have length ≤ 2n
+   (each operation consumes a character of one string). -/
 
-/-- The array 0, one fold round. -/
-def r₂ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0)}) ≫ elems
-/-- The array 0…1. -/
-def r₄ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0),(1,1)}) ≫ elems
-/-- The strings. -/
-def Ss : A.L ⟶ A.L := ran (r₂ ≫ ⦇nil, π₁ ⊔ ⟨π₁, π₁ ≫ ⊤ ≫ A.U⟩ ≫ snoc⦈)
-/-- The edit sequences. -/
-def Es : Op.L ⟶ Op.L := ran (r₄ ≫ ⦇nil, π₁ ⊔ ⟨π₁, π₁ ≫ ⊤ ≫ A.U ≫ (cpy ⊔ del ⊔ ins)⟩ ≫ snoc⦈)
+/-- The strings of length ≤ `|r|`. -/
+def Ss (r : Obj.one ⟶ N.L) : A.L ⟶ A.L := ran (r ≫ ⦇nil, π₁ ⊔ ⟨π₁, π₁ ≫ ⊤ ≫ A.U⟩ ≫ snoc⦈)
+/-- The edit sequences of length ≤ `|r|`. -/
+def Es (r : Obj.one ⟶ N.L) : Op.L ⟶ Op.L := ran (r ≫ ⦇nil, π₁ ⊔ ⟨π₁, π₁ ≫ ⊤ ≫ A.U ≫ (cpy ⊔ del ⊔ ins)⟩ ≫ snoc⦈)
 /-- The pairs of strings. -/
-def D : A.L × A.L ⟶ A.L × A.L := Ss × Ss
+def D (r : Obj.one ⟶ N.L) : A.L × A.L ⟶ A.L × A.L := Ss r × Ss r
 
 /-- `([], [])`. -/
 def base : Obj.one ⟶ A.L × A.L := ⟨nil, nil⟩
@@ -45,11 +43,12 @@ def step : (A.L × A.L) × Op ⟶ A.L × A.L :=
   ⟨⟨π₁ ≫ π₁, π₂ ≫ cpy°⟩ ≫ snoc, ⟨π₁ ≫ π₂, π₂ ≫ cpy°⟩ ≫ snoc⟩ ⊔ ⟨⟨π₁ ≫ π₁, π₂ ≫ del°⟩ ≫ snoc, π₁ ≫ π₂⟩ ⊔
     ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂ ≫ ins°⟩ ≫ snoc⟩
 /-- companion `edit-defn` (p.115): `edit ≜ ⦇base, step⦈`, on the sequences `Es`. -/
-def edit : Op.L ⟶ A.L × A.L := Es ≫ ⦇base, step⦈
+def edit (r : Obj.one ⟶ N.L) : Op.L ⟶ A.L × A.L := Es r ≫ ⦇base, step⦈
 /-- `R ≜ length ≤ length°`. -/
 def R {B C : Obj} : B.L ⟶ C.L := Row.length ≫ (leq N.U : N ⟶ N) ≫ Row.length°
-/-- companion `edit-defn` (p.115): `Λ(edit°) est(R)`, a shortest sequence of each pair. -/
-def spec : A.L × A.L ⟶ Op.L := D ≫ Λ edit° ≫ est R
+/-- companion `edit-defn` (p.115): `Λ(edit°) est(R)`, a shortest sequence of each pair; the pairs `D(rs)`, the sequences
+    `Es(re)`. -/
+def spec (rs re : Obj.one ⟶ N.L) : A.L × A.L ⟶ Op.L := D rs ≫ Λ (edit re)° ≫ est R
 
 /- The tabulation (companion `edit-tabulation`, pp.119-121) read left to right: the book's columns hold the edits of
    the suffixes of `x` and fold `y` from its end; here each column holds the edits of the prefixes of `x` (entry `i`
@@ -91,55 +90,17 @@ def column (x y : Obj.one ⟶ A.L) : Obj.one ⟶ Op.L.L :=
   y ≫ ⦇fstcol x, ⟨⊤ ≫ x, ⟨π₂, π₁⟩⟩ ≫ nextcol⟪⟨⊤, π₁⟩, ⟨⊤, π₂ ≫ π₁⟩, ⟨⊤, π₂ ≫ π₂⟩⟫ ≫ π₂⦈
 /-- companion `edit-tabulation` (p.121): The last entry of the column, a minimal edit sequence (`mle (x,y) = outl (head (column x y))`). -/
 def mle : A.L × A.L ⟶ Op.L := column⟪⟨⊤, π₁⟩, ⟨⊤, π₂⟩⟫ ≫ π₂ ≫ last
-/-- `mle` on the pairs `D`, the run the tests read. -/
-def Dmle : A.L × A.L ⟶ Op.L := D ≫ mle
+/-- `mle` on the pairs `D(r)`. -/
+def Dmle (r : Obj.one ⟶ N.L) : A.L × A.L ⟶ Op.L := D r ≫ mle
 
-/--
-warning: #rel_compile: no `Rel.Programs.Edit.cpy.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Edit.del.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Edit.ins.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Edit.Ss.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.Es.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.D.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.base.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Programs.Edit.step.den`: simp leaves the run term's side with [Rel.Obj.sum, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.edit.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.R.den`: its type is not the run term's
----
-warning: #rel_compile: no `Rel.Programs.Edit.spec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.Edit.fstcol.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.Edit.base'.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.shorter.den`: simp leaves the run term's side with [Rel.Obj.arr, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.Edit.bmin.den`: simp leaves the run term's side with [Rel.Obj.arr, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
----
-warning: #rel_compile: no `Rel.Programs.Edit.ne.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
----
-warning: #rel_compile: no `Rel.Programs.Edit.step'.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.xus.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Edit.nextcol.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Programs.Edit.column.den`: simp leaves the run term's side with [List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.foldIDen, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.Edit.mle.den`: simp leaves the run term's side with [Rel.Lang.foldIDen, List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.flatDen, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Programs.Edit.Dmle.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.foldIDen, Rel.Lang.flatDen, Rel.Lang.atOn]
--/
-#guard_msgs in
+/-- The array 0, one fold round: strings of length ≤ 1. -/
+def r₁ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0)}) ≫ elems
+/-- The array 0…1: edit sequences of length ≤ 2. -/
+def r₂ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0),(1,1)}) ≫ elems
+/-- The run the tests read: every pair of strings of length ≤ 1. -/
+def spec₁ : A.L × A.L ⟶ Op.L := spec r₁ r₂
+def Dmle₁ : A.L × A.L ⟶ Op.L := Dmle r₁
+
 #rel_compile prog
 
 end Rel.Programs.Edit

@@ -38,12 +38,22 @@ fn ordered(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64) -> Option<Resul
             && ix.span(b) == Grid { n, lg: crate::DEFAULT_LG }.span(b) && crate::enc::movable(&c, b, b, n, 8) => Some((c, b)),
         _ => None,
     };
-    let o = match Sink::new(n, 8).and_then(|s| s.enc().answer(&crate::enc::Moving { t: &t, f: |o: &mut [i64], i0: usize| {
+    // an answer block no block of `ix` reaches holds `fill` on every cell: one word, no row written (`colConst`)
+    let g = Grid { n, lg: crate::DEFAULT_LG };
+    let k = |b: usize| { let (c0, nb) = g.span(b); let c1 = (c0 + nb) as u64;
+        (sp.partition_point(|s| s.1 < c0 as u64) == sp.partition_point(|s| s.0 < c1)).then_some(fill as i64) };
+    let o = match Sink::new(n, 8).and_then(|s| s.enc().answer(&crate::enc::Moving { t: &t, k: &k, f: |o: &mut [i64], i0: usize| {
         o.fill(fill as i64);
         let (c0, c1) = (i0 as u64, (i0 + o.len()) as u64);
         let (mut bi, mut be) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new());
         for k in sp.partition_point(|s| s.1 < c0)..sp.partition_point(|s| s.0 < c1) {
             let (lo, nb) = ix.span(k);
+            // a width-0 block is its base on every row (no payload to read): under a plain write only its last row's
+            // element stays, so WHERE's destinations, constant across a run of dropped rows, cost one word per block
+            if let Src::For(c) = ix.src { if op == LAST && c.meta.w(k) == 0 && sp[k].0 == sp[k].1 {
+                if (c0..c1).contains(&sp[k].0) { o[(sp[k].0 - c0) as usize] = rows(e, lo + nb - 1, 1, pod::bytes_mut(be.uninit(sc)))[0] as i64 }
+                continue
+            } }
             let is = rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc)));
             // a binary-search cut is sound only on rows this worker has itself seen ascend between the bounds the
             // search over `sp` trusted; another worker's check of the same block may not have run yet
@@ -349,7 +359,9 @@ mod tests {
         let mut down = ups.clone();
         down[2048..3072].reverse();
         let cases = [ups.clone(), (0..m).map(|k| k / 7).collect(), (0..m).map(|k| if k < 19990 { k } else { n as u64 + k }).collect(),
-                     (0..m / 100).map(|k| k * 297).collect(), inside, down, (0..m).map(|k| k * k % 29989).collect()];
+                     (0..m / 100).map(|k| k * 297).collect(), inside, down, (0..m).map(|k| k * k % 29989).collect(),
+                     // WHERE's destinations: constant runs across whole `ix` blocks (width 0), a kept stretch between
+                     (0..m).map(|k| (k / 3000) * 2).collect(), (0..m).map(|k| k.clamp(7000, 9100) - 7000).collect()];
         let ess = [(0..m).map(|k| k + 1).collect::<Vec<u64>>(), (0..m).map(|k| if k == 12345 { 0 } else { k + 1 }).collect()];
         // the cases reach `ordered`: an ascending index is answered there, one descending inside a block is handed back
         let taken = |is: &[u64]| {
@@ -358,7 +370,7 @@ mod tests {
             let ce = coc::view(&me, &pe, is.len()).unwrap_or_else(|e| panic!("test column does not view: {e}"));
             ordered(LAST, &Blocks::from(ci), &Blocks::from(ce), n, 7).is_some()
         };
-        assert!(taken(&cases[0]) && !taken(&cases[5]));
+        assert!(taken(&cases[0]) && !taken(&cases[5]) && taken(&cases[7]) && taken(&cases[8]));
         for (c, is) in cases.iter().enumerate() {
             for es in &ess {
                 for op in [LAST, DIV] {
@@ -549,11 +561,31 @@ mod tests {
             for op in [LAST, DIV] {
                 let want = Ok(enc(&vec![7; n]));
                 assert_eq!(run(op, &[], &[], n, 7), want, "n {n} op {op}");
+                let before = crate::enc::KONST.load(Relaxed);
                 assert_eq!(blocks(op, &Blocks::pos(0), &Blocks::pos(0), n, 7, None).map(|o| answer(&o)), want, "positions, n {n} op {op}");
+                // every block untouched: each written as the one word `fill` from no row
+                assert!(n == 0 || crate::enc::KONST.load(Relaxed) >= before + n.div_ceil(1024), "n {n} op {op}: a fill block was packed row by row");
             }
         }
     }
     // one row with an index at `n` and a zero divisor, on an ascending index (`ordered`) and an unordered one
+    // indices in block 1 only, and in blocks 0 and 2 only: the blocks no index reaches are the fill from no row, the
+    // others the rows `words` writes
+    #[test] fn unreached_blocks_are_the_fill() {
+        let n = 3 * 1024 + 7;
+        for is in [vec![1030u64, 1500, 2047], vec![3, 900, 2048, 2900]] {
+            let es: Vec<u64> = (0..is.len() as u64).map(|k| k + 5).collect();
+            for op in [LAST, DIV] {
+                let before = crate::enc::KONST.load(Relaxed);
+                assert_eq!(run(op, &is, &es, n, 7), words(op, &is, &es, n, 7).map(|w| enc(&w)), "{is:?} op {op}");
+                // `is` is one `ix` block, so a block is reached when it meets that block's bounds (min, max)
+                let (lo, hi) = (is[0] as usize / 1024, *is.last().unwrap() as usize / 1024);
+                let unreached = (0..n.div_ceil(1024)).filter(|b| *b < lo || *b > hi).count();
+                let got = crate::enc::KONST.load(Relaxed) - before;
+                assert!(got >= unreached, "{is:?} op {op}: {got} of {unreached} unreached blocks written as one word");
+            }
+        }
+    }
     #[test] fn index_error_wins_on_its_row() {
         let (m, n, k) = (3000usize, 5000usize, 2999usize);
         for mut is in [(0..m as u64).collect::<Vec<_>>(), (0..m as u64).map(|j| j * 7919 % m as u64).collect()] {

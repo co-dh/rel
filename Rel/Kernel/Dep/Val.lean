@@ -29,6 +29,7 @@ instance : Repr F32Bits := inferInstanceAs (Repr UInt32)
 instance : ToString F32Bits := inferInstanceAs (ToString UInt32)
 instance {n : Nat} : OfNat F32Bits n := ⟨(OfNat.ofNat n : Float32).toBits⟩
 instance : OfScientific F32Bits := ⟨fun m s e => (OfScientific.ofScientific m s e : Float32).toBits⟩
+instance : Neg F32Bits := ⟨fun w => let f := -Float32.ofBits w; (if f == 0 then (0 : Float32) else f).toBits⟩
 instance : DecidableEq F64Bits := inferInstanceAs (DecidableEq UInt64)
 instance : Inhabited F64Bits := inferInstanceAs (Inhabited UInt64)
 instance : Hashable F64Bits := inferInstanceAs (Hashable UInt64)
@@ -36,6 +37,8 @@ instance : Repr F64Bits := inferInstanceAs (Repr UInt64)
 instance : ToString F64Bits := inferInstanceAs (ToString UInt64)
 instance {n : Nat} : OfNat F64Bits n := ⟨(OfNat.ofNat n : Float).toBits⟩
 instance : OfScientific F64Bits := ⟨fun m s e => (OfScientific.ofScientific m s e : Float).toBits⟩
+-- `-x` of a literal is the word of the negated float, `-0.0` written `0.0` as the run normalises it (`Elab.litWord`)
+instance : Neg F64Bits := ⟨fun w => let f := -Float.ofBits w; (if f == 0 then (0 : Float) else f).toBits⟩
 instance : DecidableEq SymId := inferInstanceAs (DecidableEq UInt64)
 instance : Inhabited SymId := inferInstanceAs (Inhabited UInt64)
 instance : Hashable SymId := inferInstanceAs (Hashable UInt64)
@@ -67,6 +70,7 @@ its q type, which defeats the point of indexing by the q type. -/
 -- a float literal, whole or decimal, is the word of the float it denotes
 #guard (3 : Carrier .f64) == UInt64.ofNat 0x4008000000000000 && (3.0 : Carrier .f64) == UInt64.ofNat 0x4008000000000000
 #guard (3 : Carrier .f32) == UInt32.ofNat 0x40400000 && (2.5 : Carrier .f32) == UInt32.ofNat 0x40200000
+#guard (-0.5 : Carrier .f64) == UInt64.ofNat 0xBFE0000000000000 && (-0 : Carrier .f64) == (0 : Carrier .f64)
 
 /-- The payload of an atom already known to be at `t`; `none` at any other type, and at `general`, which no atom
 has. The partiality is the price of reading an *unindexed* atom, and it is paid only at the boundary — inside

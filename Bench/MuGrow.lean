@@ -1,16 +1,23 @@
-import Rel.Lang.Test.Common
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Lang.Test
+rel_module
 
-open Tab Rel.Lang Rel.Alg Rel
+/-! A `μ` whose arrays grow every round: no fixed point, so its rounds reach the cap and the run reports an error
+    in place of a table. -/
 
--- a `μ` whose arrays grow every round: no fixed point, so its rounds reach `muCap` and the program reports it
-/-- error: rel_program Rel.Lang.Test.muGrow: g: the μ at line 14, col 19 ran its cap of 1024 rounds without reaching a fixed point -/
+open Rel Rel.Prog Rel.Prelude
+
+namespace Bench.MuGrow
+
+abbrev B : Obj := Obj.long
+def B.U : B ⟶ B := range 0 1
+def r : B ⟶ B.L := {(0, [1])}
+def g : B ⟶ B.L := Core.Rel.mu fun X => r ⊔ (pair X r ≫ cat)
+
+-- `#rel_compile` runs `g` and reports the cap in place of its table
+/-- error: #rel_compile: `Bench.MuGrow.g`: rel_program Bench.MuGrow.prog.try: g: the μ at line 0, col 0 ran its cap of 1024 rounds without reaching a fixed point -/
 #guard_msgs in
-open Rel.Programs.prelude in
-rel_program muGrow where
-    obj B = 0…1
-    r : B ⟶ [B] ≜ {(0,[1])}
-    g : B ⟶ [B] ≜ μX : r ∪ (⟨X, r⟩ cat)
+#rel_compile prog
 
-end Rel.Lang.Test
+end Bench.MuGrow

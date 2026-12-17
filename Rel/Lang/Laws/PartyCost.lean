@@ -42,7 +42,7 @@ theorem forestStep_iff (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (
 theorem forestStep_mono (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El) :
     Monotone (forestStep K S) := fun _ _ h => fun _ _ hx => by
   obtain ⟨ks, vs, hk, hm, hs⟩ := (forestStep_iff _ _ _ _ _).1 hx
-  exact (forestStep_iff _ _ _ _ _).2 ⟨ks, vs, hk, (mapDen_all2 _ _ _).2 (listRelator.map_mono h _ _ ((mapDen_all2 _ _ _).1 hm)), hs⟩
+  exact (forestStep_iff _ _ _ _ _).2 ⟨ks, vs, hk, (mapDen_all2 _ _ _).2 (Core.listRelator.map_mono h _ _ ((mapDen_all2 _ _ _).1 hm)), hs⟩
 
 theorem forest_unfold (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El)
     (e : A.El) (v : V.El) :
@@ -51,7 +51,7 @@ theorem forest_unfold (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (O
 
 /-- The monotone relator `E × T(X)` of the forest step: `A` times lists. -/
 abbrev forestM (A : Obj) : Core.MonoRelator :=
-  (Core.BiRelator.prod.comp (Core.Relator.const A.El) listRelator).toMonoRelator
+  (Core.BiRelator.prod.comp (Core.Relator.const A.El) Core.listRelator).toMonoRelator
 
 /-- `forestStep K S` is `hyloStep` at `E × T(X)` with `c = ⟨𝟙, K⟩` and `h = S`. -/
 theorem forestStep_eq (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.El (.prod A (.arr V))) V.El) :
@@ -65,8 +65,8 @@ theorem forest_ind (K : _root_.Rel A.El (Obj.El (.arr A))) (S : _root_.Rel (Obj.
     (h : ∀ e ks vs v, K e ks → mapDen (fun a b => mu (forestStep K S) a b ∧ P a b) ks vs → S (e, vs) v → P e v)
     (e : A.El) (v : V.El) (hv : mu (forestStep K S) e v) : P e v := by
   rw [forestStep_eq] at hv
-  refine hyloInd (forestM A) (rpair (𝟙 _) K) S P ?_ hv
-  rintro a ⟨_, ks⟩ ⟨_, vs⟩ b ⟨rfl, hk⟩ ⟨rfl, hm⟩ hh
+  refine hyloInd (forestM A) (rpair (𝟙 _) K) S P ?_ e v hv
+  rintro a b ⟨⟨_, ks⟩, ⟨rfl, hk⟩, ⟨_, vs⟩, ⟨rfl, hm⟩, hh⟩
   rw [← forestStep_eq, ← mapDen_eq_listRelator] at hm
   exact h a ks vs b hk hm hh
 
@@ -111,54 +111,6 @@ theorem mapDen_mem {A B : Obj} {T : _root_.Rel A.El B.El} : ∀ {xs : List A.El}
     rcases List.mem_cons.1 hz with rfl | hz
     · exact ⟨x, by simp, h0⟩
     · obtain ⟨w, hw, hw'⟩ := mapDen_mem h z hz; exact ⟨w, by simp [hw], hw'⟩
-
-/-! ### Sums of non-negative words -/
-
-theorem ysum_append (a b : List Int64) : ysum (a ++ b) = ysum a + ysum b := by
-  induction a with
-  | nil => simp [ysum]
-  | cons x a ih => rw [List.cons_append, ysum_cons, ysum_cons, ih]; omega
-
-theorem ysum_nonneg {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) : 0 ≤ ysum ys := by
-  induction ys with
-  | nil => simp [ysum]
-  | cons y ys ih =>
-    rw [ysum_cons]
-    have := h y (by simp); have := ih fun z hz => h z (by simp [hz]); omega
-
-/-- `sum` at `i64` over non-negative words: defined exactly where the integer sum is a word, and equal to it. -/
-theorem sumDen_nn {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) (s : Int64) :
-    sumDen .i64 ys s ↔ ysum ys < 2 ^ 63 ∧ s.toInt = ysum ys := by
-  rw [sumDen_fold (by decide)]
-  induction ys using snocInd generalizing s with
-  | nil =>
-    rw [foldDen_empty]
-    constructor
-    · rintro ⟨_, rfl⟩; exact ⟨by simp [ysum], rfl⟩
-    · rintro ⟨-, hs⟩; exact ⟨0, Int64.toInt_inj.1 (by simp [ysum] at hs; rw [hs]; decide)⟩
-  | snoc ys y ih =>
-    have hy : 0 ≤ y.toInt := h y (by simp)
-    have hys : ∀ z ∈ ys, 0 ≤ z.toInt := fun z hz => h z (by simp [hz])
-    have h0 := ysum_nonneg hys
-    rw [foldDen_snoc, ysum_append]
-    have hsy : ysum [y] = y.toInt := by simp [ysum]
-    rw [hsy]
-    have hnul : ∀ x : Int64, 0 ≤ x.toInt → x ≠ Alg.nul := fun x hx e => by
-      subst e; have : Alg.nul.toInt = -2 ^ 63 := by decide
-      omega
-    constructor
-    · rintro ⟨u, hu, hs⟩
-      obtain ⟨h1, h2⟩ := (ih hys u).1 hu
-      obtain ⟨-, -, -, h4, rfl⟩ := (stepDen_add_iff _ _ _).1 hs
-      refine ⟨by omega, ?_⟩
-      rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]; omega
-    · rintro ⟨h1, h2⟩
-      have hb : -2 ^ 63 ≤ ysum ys ∧ ysum ys < 2 ^ 63 := ⟨by omega, by omega⟩
-      refine ⟨Int64.ofInt (ysum ys), (ih hys _).2 ⟨hb.2, Int64.toInt_ofInt_of_le hb.1 hb.2⟩, ?_⟩
-      have e1 := Int64.toInt_ofInt_of_le hb.1 hb.2
-      refine (stepDen_add_iff _ _ _).2 ⟨hnul _ (by omega), hnul _ hy, by omega, by omega, ?_⟩
-      apply Int64.toInt_inj.1
-      rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]; omega
 
 theorem mapDen_mem_left {A B : Obj} {T : _root_.Rel A.El B.El} : ∀ {xs : List A.El} {ys : List B.El}, mapDen T xs ys →
     ∀ x ∈ xs, ∃ y, T x y
@@ -383,7 +335,7 @@ theorem tally_best : ∀ e w, mu (forestStep K (ST r uN)) e w → PA r uN K e w 
   apply forest_ind
   intro e ks vs w hk hv hS
   have hv' : mapDen (A := .long) (B := .prod .long .long) (fun k v => PA r uN K k v) ks vs :=
-    (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun _ _ h => h.2) _ _ ((mapDen_all2 _ _ _).1 hv))
+    (mapDen_all2 _ _ _).2 (Core.listRelator.map_mono (fun _ _ h => h.2) _ _ ((mapDen_all2 _ _ _).1 hv))
   obtain ⟨⟨y, s, hy, hyu, -, -, hs, hw1u, hw1⟩, ms, hm, hw2u, hw2⟩ := (ST_iff r uN _ _).1 hS
   refine ⟨hw1u, hw2u, fun p hp => ?_, ?_⟩
   · obtain ⟨ks', ps, hk', hps, hS'⟩ := (forest_unfold K SF e p).1 hp; obtain ⟨h1, qs, hq, h2⟩ := (SX_iff _ _ _).1 hS'
@@ -414,7 +366,7 @@ theorem tally_total : ∀ e p, mu (forestStep K SF) e p → uE e → ∃ w, mu (
   obtain ⟨vs, hvs⟩ := mapDen_choice (A := .long) (B := .prod .long .long) (T := mu (forestStep K (ST r uN)))
     (xs := ks) fun k hk' => (mapDen_mem_left hps k hk').elim fun _ h => h.2 (hKE e ks he hk k hk')
   have hv' : mapDen (A := .long) (B := .prod .long .long) (fun k v => PA r uN K k v) ks vs :=
-    (mapDen_all2 _ _ _).2 (listRelator.map_mono (fun k v h => tally_best hK hr k v h) _ _ ((mapDen_all2 _ _ _).1 hvs))
+    (mapDen_all2 _ _ _).2 (Core.listRelator.map_mono (fun k v h => tally_best hK hr k v h) _ _ ((mapDen_all2 _ _ _).1 hvs))
   have hvu : ∀ v ∈ vs, uN v.1 ∧ uN v.2 := fun v hv => by
     obtain ⟨k, -, hk⟩ := mapDen_mem hv' v hv; exact ⟨hk.1, hk.2.1⟩
   obtain ⟨ms, hms⟩ := mapDen_choice (A := .prod .long .long) (B := .long) (T := MX uN) (xs := vs)
@@ -423,7 +375,7 @@ theorem tally_total : ∀ e p, mu (forestStep K SF) e p → uE e → ∃ w, mu (
   have hf1 : mu (forestStep K SF) e (e :: (ps'.map Prod.snd).flatten, qs'.flatten) :=
     (forest_unfold K SF e _).2 ⟨ks, ps', hk, hps', (SX_iff _ _ _).2 ⟨rfl, qs', hq', rfl⟩⟩
   have hsnd : mapDen CH ps' (ps'.map Prod.snd) :=
-    (mapDen_all2 _ _ _).2 (listRelator.map_mono (R := fun p ys => ys = Prod.snd p) (fun _ _ h => .inr h) _ _
+    (mapDen_all2 _ _ _).2 (Core.listRelator.map_mono (R := fun p ys => ys = Prod.snd p) (fun _ _ h => .inr h) _ _
       ((mapDen_all2 _ _ _).1 ((mapDen_graph (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) Prod.snd _ _).2 rfl)))
   have hf2 : mu (forestStep K SF) e (e :: (ps'.map Prod.snd).flatten, (ps'.map Prod.snd).flatten) :=
     (forest_unfold K SF e _).2 ⟨ks, ps', hk, hps', (SX_iff _ _ _).2 ⟨rfl, _, hsnd, rfl⟩⟩

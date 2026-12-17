@@ -1,176 +1,228 @@
-import Rel.Lang.Test.Common
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Lang.Test
+rel_module
 
-open Tab Rel.Lang Rel.Alg Rel
+/-! The list rows of §b on arrays built by `Λ` and `cons`: `x` is `a ↦ [3 1 2]`, `b ↦ [1 5]`; `y` is `a ↦ [7]`,
+    `b ↦ [8 9]`; `z` is `a ↦ [3 3 1 2]`; `at(i)` from `0`; orders on demand (`R ≜ length ≤ length°` on `[N]`, which
+    has no universe); `concat`; a converse of a call. `K = {a,b}` as the codes `0 1`. Each old `print` and
+    `test e = literal` is a definition and a `#guard` on its rows worked by hand, compared as a set; each
+    `test e₁ = e₂` a `#guard` comparing both sides. The `trips`/`errAt` rows went with the old text front
+    end; its `drop` of the count `−1` is `rdrop` of `1` (a count is an `Obj.long` from `0`). -/
 
-/-! The list builtins of §b on arrays built by `Λ` and `cons`, each value as `Algebra.lean`'s guard of the op
-    states it: `x` is `a ↦ [3 1 2]`, `b ↦ [1 5]`; `y` is `a ↦ [7]`, `b ↦ [8 9]`; `z` is `a ↦ [3 3 1 2]`. -/
-open Rel.Programs.prelude in
-rel_program lists where
-    obj N = 0…9
-    obj K = {a,b}
-    x : K ⟶ [N] ≜ ⟨{(a,3),(b,1)}, Λ({(a,1),(a,2),(b,5)}) elems⟩cons
-    y : K ⟶ [N] ≜ Λ({(a,7),(b,8),(b,9)}) elems
-    z : K ⟶ [N] ≜ ⟨{(a,3)}, x⟩cons
-    print x inits
-    print x tails
-    print ⟨x,y⟩cat
-    print x cat°
-    print ⟨x,y⟩zip
-    print ⟨x,{(a,4),(b,6)}⟩snoc
-    print x snoc°
-    print x drop({(∗,-1)})
-    print x inits concat
-    print y perm
-    print z setify
-    print x ordered(≤)
-    print x sort(≤)
-    print y subseq
-    print x thinL(≤)
-    print ⟨Λ({(a,1),(a,5)}) elems,Λ({(a,2),(a,3)}) elems⟩merge(≤)
-    print ⟨{(a,0),(b,1)},x⟩loop(plus)
+namespace Rel.Lang.Test.lists
+open Rel Rel.Prog Rel.Prelude
 
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 9
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 1
+def x : K ⟶ N.L := ⟨({(0, 3), (1, 1)} : K ⟶ N), Λ ({(0, 1), (0, 2), (1, 5)} : K ⟶ N) ≫ elems⟩ ≫ cons
+def y : K ⟶ N.L := Λ ({(0, 7), (1, 8), (1, 9)} : K ⟶ N) ≫ elems
+def z : K ⟶ N.L := ⟨({(0, 3)} : K ⟶ N), x⟩ ≫ cons
+def i1 : K ⟶ N.L.L := x ≫ inits
+def t1 : K ⟶ N.L.L := x ≫ tails
+def c1 : K ⟶ N.L := ⟨x, y⟩ ≫ cat
+def c2 : K ⟶ N.L × N.L := x ≫ cat°
+def zp : K ⟶ (N × N).L := ⟨x, y⟩ ≫ zip
+def sn : K ⟶ N.L := ⟨x, ({(0, 4), (1, 6)} : K ⟶ N)⟩ ≫ snoc
+def us : K ⟶ N.L × N := x ≫ snoc°
+def dm : K ⟶ N.L := ⟨({(0, 1), (1, 1)} : K ⟶ Obj.long), x⟩ ≫ rdrop
+def ic : K ⟶ N.L := x ≫ inits ≫ concat
+def pm : K ⟶ N.L := y ≫ perm
+def sz : K ⟶ N.L := z ≫ setify ≫ elems
+def od : K ⟶ N.L := x ≫ ordered (leq N.U)
+def so : K ⟶ N.L := x ≫ sort (leq N.U)
+def sq : K ⟶ N.L := y ≫ subseq
 -- `thinL(≤)` runs the one-pass thinning: each element bumped into the thinned rest keeps the lower of the two
-#guard lists.prints == [
-  "x inits = {(a, [] [3] [3 1] [3 1 2]), (b, [] [1] [1 5])}",
-  "x tails = {(a, [3 1 2] [1 2] [2] []), (b, [1 5] [5] [])}",
-  "⟨x, y⟩ cat = {(a, 3 1 2 7), (b, 1 5 8 9)}",
-  "x cat° = {(a, ([], 3 1 2)), (a, ([3], 1 2)), (a, (3 1, [2])), (a, (3 1 2, [])), " ++
-    "(b, ([], 1 5)), (b, ([1], [5])), (b, (1 5, []))}",
-  "⟨x, y⟩ zip = {(a, [(3, 7)]), (b, (1, 8) (5, 9))}",
-  "⟨x, {(a, 4), (b, 6)}⟩ snoc = {(a, 3 1 2 4), (b, 1 5 6)}",
-  "x snoc° = {(a, (3 1, 2)), (b, ([1], 5))}",
-  "x drop({(∗, -1)}) = {(a, 3 1), (b, [1])}",
-  "x inits concat = {(a, 3 3 1 3 1 2), (b, 1 1 5)}",
-  "y perm = {(a, [7]), (b, 8 9), (b, 9 8)}",
-  "z setify = {(a, {1,2,3})}",
-  "x ordered(≤) = {(b, 1 5)}",
-  "x sort(≤) = {(a, 1 2 3), (b, 1 5)}",
-  "y subseq = {(a, []), (a, [7]), (b, []), (b, [8]), (b, 8 9), (b, [9])}",
-  "x thinL(≤) = {(a, [1]), (b, [1])}",
-  "⟨Λ({(a, 1), (a, 5)}) elems, Λ({(a, 2), (a, 3)}) elems⟩ merge(≤) = {(a, 1 2 3 5), (b, [])}",
-  "⟨{(a, 0), (b, 1)}, x⟩ loop(plus) = {(a, 6), (b, 7)}"]
+def tl : K ⟶ N.L := x ≫ thinL (leq N.U)
+def mg : K ⟶ N.L := ⟨Λ ({(0, 1), (0, 5)} : K ⟶ N) ≫ elems, Λ ({(0, 2), (0, 3)} : K ⟶ N) ≫ elems⟩ ≫ merge (leq N.U)
+def lp : K ⟶ N := ⟨({(0, 0), (1, 1)} : K ⟶ N), x⟩ ≫ loop plus
+-- `at(i)`, positions from `0`, and a position past every array's end the empty relation; `drop(1) at(i) = at(i+1)`
+def a0 : K ⟶ N := x ≫ «at» 0
+def a1 : K ⟶ N := x ≫ «at» 1
+def a2 : K ⟶ N := x ≫ «at» 2
+def a3 : K ⟶ N := x ≫ «at» 3
+def d1 : K ⟶ Obj.long := {(0, 1), (1, 1)}
+def da0 : K ⟶ N := ⟨d1, x⟩ ≫ drop ≫ «at» 0
+def da1 : K ⟶ N := ⟨d1, x⟩ ≫ drop ≫ «at» 1
+def da2 : K ⟶ N := ⟨d1, x⟩ ≫ drop ≫ «at» 2
+def e : K ⟶ N.L := {(0, [3, 1, 2]), (1, [])}
+def e0 : K ⟶ N := e ≫ «at» 0
+def e2 : K ⟶ N := e ≫ «at» 2
+def e12 : K ⟶ N := e ≫ «at» 12
+-- orders on demand (§a): each row runs its order on the pairs it compares; `Rᶜ` tested as the complement of `R`'s test
+def Ls : K ⟶ N.L.L := {(0, [[1, 2], [3], [8]]), (1, [[5], [4, 6, 7], [9]])}
+def G : K ⟶ N.L.P := Λ (Ls ≫ ∋)
+def R : N.L ⟶ N.L := length N.U ≫ leq N.U ≫ (length N.U)°
+def p : N.L ⟶ N.L := dom (length N.U ≫ ({(1, 1)} : N ⟶ N))
+def o1 : K ⟶ N.L := G ≫ est R
+def o2 : K ⟶ N.L.L := G ≫ elems ≫ front R
+def o3 : K ⟶ N.L.L := Ls ≫ filter p
+def o4 : K ⟶ N.L.L := Ls ≫ takewhile p
+def o5 : K ⟶ N.L.L := ({(0, [[3], [1, 2]]), (1, [[1, 2], [3]])} : K ⟶ N.L.L) ≫ ordered R
+def o6 : K ⟶ N.L.L := Ls ≫ sort R
+def o7 : K ⟶ N.L.L := Ls ≫ thinL R
+def o8 : K ⟶ N.L.L := ⟨Ls ≫ sort R, ({(0, [[1, 2]]), (1, [[5]])} : K ⟶ N.L.L)⟩ ≫ merge R
+def o9 : K ⟶ N := Λ ({(0, 3), (0, 1), (1, 5)} : K ⟶ N) ≫ est (leq N.U)
+def o10 : K ⟶ N.L := G ≫ est Rᶜ
+-- `concat` is `List.flatten`: order and duplicates kept
+def w : K ⟶ N.L.L := ⟨⟨({(0, 3)} : K ⟶ N), Λ ({(0, 1)} : K ⟶ N) ≫ elems⟩ ≫ cons,
+  ⟨Λ ({(0, 2)} : K ⟶ N) ≫ elems, Λ (Λ ({(0, 1)} : K ⟶ N) ≫ elems) ≫ elems⟩ ≫ cons⟩ ≫ cons
+def d : K ⟶ N.L.L := ⟨Λ ({(0, 1)} : K ⟶ N) ≫ elems, ⟨Λ ({(1, 1)} : K ⟶ N) ≫ elems,
+  Λ (Λ ({(0, 1)} : K ⟶ N) ≫ elems) ≫ elems⟩ ≫ cons⟩ ≫ cons
+def e' : K ⟶ N.L.L := Λ (⟨({(0, 3)} : K ⟶ N), Λ ({(0, 1)} : K ⟶ N) ≫ elems⟩ ≫ cons) ≫ elems
+def wc : K ⟶ N.L := w ≫ concat
+def dc : K ⟶ N.L := d ≫ concat
+def ec : K ⟶ N.L := e' ≫ concat
+-- a converse of a call: `perm°`, and `f°` of a definition `f` is the converse of `f`'s body
+def f : K ⟶ N.L := y
+def v1 : K ⟶ N.L := y ≫ perm°
+def v2 : K ⟶ N.L := y ≫ (f° ≫ y)°
 
-/-! `at(i)`, positions from `0`, on the arrays `x` above: `drop(1) at(i) = at(i+1)`, and a position
-    past every array's end the empty relation. -/
-#eval trips ["at(0)", "at(12)", "R at(2) S"]
-open Rel.Programs.prelude in
-rel_program ats where
-    obj N = 0…9
-    obj K = {a,b}
-    x : K ⟶ [N] ≜ ⟨{(a,3),(b,1)}, Λ({(a,1),(a,2),(b,5)}) elems⟩cons
-    d1 : 1 ⟶ ℤ ≜ {(∗,1)}
-    print x at(0)
-    print x at(1)
-    print x at(2)
-    print x at(3)
-    test x drop(d1) at(0) = x at(1)
-    test x drop(d1) at(1) = x at(2)
-    test x drop(d1) at(2) = x at(3)
-    test x at(3) = 𝟘
-#guard ats.prints == ["x at(0) = {(a, 3), (b, 1)}", "x at(1) = {(a, 1), (b, 5)}", "x at(2) = {(a, 2)}",
-  "x at(3) = {}"]
--- `at(k)` is `⟨𝟙, ⊤ {k}⟩ at` on an i64 index: the first, the third and an out-of-range position of a list column
-open Rel.Programs.prelude in
-rel_program atsE where
-    obj N = 0…9
-    obj K = {a,b}
-    e : K ⟶ [N] ≜ {(a, 3 1 2), (b, [])}
-    print e at(0)
-    print e at(2)
-    print e at(12)
-#guard atsE.prints == ["e at(0) = {(a, 3)}", "e at(2) = {(a, 2)}", "e at(12) = {}"]
-#eval errAt "obj N = 0…9\nf : [N] ⟶ N ≜ at(x)\n" 2 "at( ) takes a position, a number from 0, found 'x'"
-#eval errAt "obj N = 0…9\nf : [N] ⟶ N ≜ at(-1)\n" 2 "at( ) takes a position from 0 that fits a long, found -1"
+/--
+warning: #rel_compile: no `Rel.Lang.Test.lists.y.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.i1.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.t1.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.c1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.c2.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.zp.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.sn.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.us.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.dm.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.ic.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, List.flatten]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.pm.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.od.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.so.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.sq.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.tl.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.mg.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.lp.den`: simp leaves the run term's side with [Rel.Lang.loopDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.a0.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.a1.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.a2.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.a3.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.da0.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.da1.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.da2.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Rel.Lang.nilDen, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.e0.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.e2.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.e12.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.G.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.R.den`: simp leaves the run term's side with [Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.p.den`: simp leaves the run term's side with [Rel.Obj.arr, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o1.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Obj.prod, Prod.snd, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o2.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Rel.Obj.prod, Prod.snd, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o3.den`: simp leaves the run term's side with [List.filter, Decidable.decide, Rel.Lang.inDom, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Classical.propDecidable]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o4.den`: simp leaves the run term's side with [List.takeWhile, Decidable.decide, Rel.Lang.inDom, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Classical.propDecidable]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o5.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o6.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o7.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o8.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o9.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.o10.den`: simp leaves the run term's side with [Rel.Lang.estDen, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Prod.snd, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.d.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.e'.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.wc.den`: simp leaves the run term's side with [List.flatten]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.dc.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.flatten]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.ec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.flatten]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.f.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.v1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Lang.Test.lists.v2.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+-/
+#guard_msgs in
+#rel_compile prog
 
-open Rel.Programs.prelude in
-/-- A list builtin in a lifted body takes the closed row (§e): at each key of a two-key family the fibre of the
-    lifted body is the body on the fibre. -/
-rel_program listsLifted where
-    obj N = 0…9
-    obj K = {a,b}
-    obj J = {i,j}
-    R₀ : K ⟶ N ≜ {(a,3),(a,1)}
-    R₁ : K ⟶ N ≜ {(a,2),(b,5),(b,1)}
-    Fm : J ⟶ K×N ≜ {(i,i)}⊤(J,K)⟨𝟙,R₀⟩ ∪ ({(j,j)}⊤(J,K)⟨𝟙,R₁⟩)
-    f(S : K ⟶ N) : K ⟶ [[N]] ≜ ⟨S,Λ(S) elems⟩cons inits ∪ (Λ(S) elems cat°π₁ tails)
-    fF : J ⟶ K×[[N]] ≜ f(Fm)
-    test {(i,i)}fF = {(i,i)}⊤(J,K)⟨𝟙,f(R₀)⟩
-    test {(j,j)}fF = {(j,j)}⊤(J,K)⟨𝟙,f(R₁)⟩
+-- `v1` (`perm°`) compiles to a `Decl`, not a run (`prog.v1 : Decl`): no rows to compare
+#guard (prog.i1.map (·.toList.isPerm [(0, [[], [3], [3, 1], [3, 1, 2]]), (1, [[], [1], [1, 5]])])).toOption == some true
+#guard (prog.t1.map (·.toList.isPerm [(0, [[3, 1, 2], [1, 2], [2], []]), (1, [[1, 5], [5], []])])).toOption == some true
+#guard (prog.c1.map (·.toList.isPerm [(0, [3, 1, 2, 7]), (1, [1, 5, 8, 9])])).toOption == some true
+#guard (prog.c2.map (·.toList.isPerm [(0, ([], [3, 1, 2])), (0, ([3], [1, 2])), (0, ([3, 1], [2])), (0, ([3, 1, 2], [])),
+  (1, ([], [1, 5])), (1, ([1], [5])), (1, ([1, 5], []))])).toOption == some true
+#guard (prog.zp.map (·.toList.isPerm [(0, [(3, 7)]), (1, [(1, 8), (5, 9)])])).toOption == some true
+#guard (prog.sn.map (·.toList.isPerm [(0, [3, 1, 2, 4]), (1, [1, 5, 6])])).toOption == some true
+#guard (prog.us.map (·.toList.isPerm [(0, ([3, 1], 2)), (1, ([1], 5))])).toOption == some true
+#guard (prog.dm.map (·.toList.isPerm [(0, [3, 1]), (1, [1])])).toOption == some true
+#guard (prog.ic.map (·.toList.isPerm [(0, [3, 3, 1, 3, 1, 2]), (1, [1, 1, 5])])).toOption == some true
+#guard (prog.pm.map (·.toList.isPerm [(0, [7]), (1, [8, 9]), (1, [9, 8])])).toOption == some true
+#guard (prog.sz.map (·.toList.isPerm [(0, [1, 2, 3])])).toOption == some true
+#guard (prog.od.map (·.toList.isPerm [(1, [1, 5])])).toOption == some true
+#guard (prog.so.map (·.toList.isPerm [(0, [1, 2, 3]), (1, [1, 5])])).toOption == some true
+#guard (prog.sq.map (·.toList.isPerm [(0, []), (0, [7]), (1, []), (1, [8]), (1, [8, 9]), (1, [9])])).toOption == some true
+#guard (prog.tl.map (·.toList.isPerm [(0, [1]), (1, [1])])).toOption == some true
+#guard (prog.mg.map (·.toList.isPerm [(0, [1, 2, 3, 5]), (1, [])])).toOption == some true
+#guard (prog.lp.map (·.toList.isPerm [(0, 6), (1, 7)])).toOption == some true
+#guard (prog.a0.map (·.toList.isPerm [(0, 3), (1, 1)])).toOption == some true
+#guard (prog.a1.map (·.toList.isPerm [(0, 1), (1, 5)])).toOption == some true
+#guard (prog.a2.map (·.toList.isPerm [(0, 2)])).toOption == some true
+#guard (prog.a3.map (·.toList.isPerm [])).toOption == some true
+#guard (do let a ← prog.da0; let b ← prog.a1; pure (a.toList.isPerm b.toList)).toOption == some true
+#guard (do let a ← prog.da1; let b ← prog.a2; pure (a.toList.isPerm b.toList)).toOption == some true
+#guard (do let a ← prog.da2; let b ← prog.a3; pure (a.toList.isPerm b.toList)).toOption == some true
+#guard (prog.e0.map (·.toList.isPerm [(0, 3)])).toOption == some true
+#guard (prog.e2.map (·.toList.isPerm [(0, 2)])).toOption == some true
+#guard (prog.e12.map (·.toList.isPerm [])).toOption == some true
+#guard (prog.o1.map (·.toList.isPerm [(0, [3]), (0, [8]), (1, [5]), (1, [9])])).toOption == some true
+#guard (prog.o2.map (·.toList.isPerm [(0, [[3], [8]]), (1, [[5], [9]])])).toOption == some true
+#guard (prog.o3.map (·.toList.isPerm [(0, [[3], [8]]), (1, [[5], [9]])])).toOption == some true
+#guard (prog.o4.map (·.toList.isPerm [(0, []), (1, [[5]])])).toOption == some true
+#guard (prog.o5.map (·.toList.isPerm [(0, [[3], [1, 2]])])).toOption == some true
+#guard (prog.o6.map (·.toList.isPerm [(0, [[3], [8], [1, 2]]), (0, [[8], [3], [1, 2]]), (1, [[5], [9], [4, 6, 7]]),
+  (1, [[9], [5], [4, 6, 7]])])).toOption == some true
+#guard (prog.o7.map (·.toList.isPerm [(0, [[3]]), (0, [[8]]), (1, [[5]]), (1, [[9]])])).toOption == some true
+#guard (prog.o8.map (·.toList.isPerm [(0, [[3], [8], [1, 2], [1, 2]]), (0, [[8], [3], [1, 2], [1, 2]]),
+  (1, [[5], [9], [5], [4, 6, 7]]), (1, [[9], [5], [5], [4, 6, 7]])])).toOption == some true
+#guard (prog.o9.map (·.toList.isPerm [(0, 1), (1, 5)])).toOption == some true
+#guard (prog.o10.map (·.toList.isPerm [(0, [1, 2]), (1, [4, 6, 7])])).toOption == some true
+#guard (prog.wc.map (·.toList.isPerm [(0, [3, 1, 2, 1])])).toOption == some true
+#guard (prog.dc.map (·.toList.isPerm [(0, [1, 1]), (1, [1])])).toOption == some true
+#guard (prog.ec.map (·.toList.isPerm [(0, [3, 1]), (1, [])])).toOption == some true
+#guard (prog.v2.map (·.toList.isPerm [(0, [7]), (1, [8, 9])])).toOption == some true
 
-
-
-open Rel.Programs.prelude in
-/-- Orders on demand (§a): each operator runs its order on the pairs it compares, here `R ≜ length ≤ length°` on
-    `[N]`, which has no universe; a closed order as before; and `∼R`, tested as the complement of `R`'s test. -/
-rel_program onDemand where
-    obj N = 0…9
-    obj K = {a,b}
-    Ls : K ⟶ [[N]] ≜ {(a,[1 2] [3] [8]),(b,[5] [4 6 7] [9])}
-    G : K ⟶ P([N]) ≜ Λ(Ls∋)
-    R : [A] ⟶ [B] ≜ length ≤(N,N) length°
-    p : [A] ⟶ [A] ≜ dom(length{(1,1)})
-    print G elems est(R)
-    print G elems front(R)
-    print Ls filter(p)
-    print Ls takewhile(p)
-    print {(a,[3] [1 2]),(b,[1 2] [3])} ordered(R)
-    print Ls sort(R)
-    print Ls thinL(R)
-    print ⟨Ls sort(R),{(a,[[1 2]]),(b,[[5]])}⟩merge(R)
-    print Λ({(a,3),(a,1),(b,5)}) elems est(≤)
-    print G elems est(∼R)
-
-#guard onDemand.prints == [
-  "G elems est(R) = {(a, [3]), (a, [8]), (b, [5]), (b, [9])}",
-  "G elems front(R) = {(a, [3] [8]), (b, [5] [9])}",
-  "Ls filter(p) = {(a, [3] [8]), (b, [5] [9])}",
-  "Ls takewhile(p) = {(a, []), (b, [[5]])}",
-  "{(a, [3] [1 2]), (b, [1 2] [3])} ordered(R) = {(a, [3] [1 2])}",
-  "Ls sort(R) = {(a, [3] [8] [1 2]), (a, [8] [3] [1 2]), (b, [5] [9] [4 6 7]), (b, [9] [5] [4 6 7])}",
-  "Ls thinL(R) = {(a, [[3]]), (a, [[8]]), (b, [[5]]), (b, [[9]])}",
-  "⟨Ls sort(R), {(a, [[1 2]]), (b, [[5]])}⟩ merge(R) = {(a, [3] [8] [1 2] [1 2]), (a, [8] [3] [1 2] [1 2]), " ++
-    "(b, [5] [9] [5] [4 6 7]), (b, [9] [5] [5] [4 6 7])}",
-  "Λ({(a, 3), (a, 1), (b, 5)}) elems est(≤) = {(a, 1), (b, 5)}",
-  "G elems est(∼R) = {(a, 1 2), (b, 4 6 7)}"]
--- refused: an order with a leaf that reads its argument whole, so neither side of its composition is tested
-#eval errAt ("obj N = 0…9\nobj K = {a,b}\nLs : K ⟶ [[N]] ≜ {(a,[1 2] [3])}\n" ++
-  "S : [N] ⟶ [A] ≜ ran(𝟙([N])) length ≤(N,N) length°\nprint Ls sort(S)\n") 5
-  "ran( ) reads its argument whole: [N] has no universe"
-
-/-! `concat` is `List.flatten` (`rep_concatC`): order and duplicates kept. `w` is `a ↦ [[3 1] [2] [1]]`;
-    `d` is `a ↦ [[1] [] [1]]`, `b ↦ [[] [1] []]`; `e` is `a ↦ [[3 1]]`, `b ↦ []`, an empty outer array. -/
-open Rel.Programs.prelude in
-rel_program concats where
-    obj N = 0…9
-    obj K = {a,b}
-    w : K ⟶ [[N]] ≜ ⟨⟨{(a,3)},Λ({(a,1)}) elems⟩cons, ⟨Λ({(a,2)}) elems, Λ(Λ({(a,1)}) elems) elems⟩cons⟩cons
-    d : K ⟶ [[N]] ≜ ⟨Λ({(a,1)}) elems, ⟨Λ({(b,1)}) elems, Λ(Λ({(a,1)}) elems) elems⟩cons⟩cons
-    e : K ⟶ [[N]] ≜ Λ(⟨{(a,3)},Λ({(a,1)}) elems⟩cons) elems
-    print w concat
-    print d concat
-    print e concat
-
-#guard concats.prints == [
-  "w concat = {(a, 3 1 2 1)}",
-  "d concat = {(a, 1 1), (b, [1])}",
-  "e concat = {(a, 3 1), (b, [])}"]
-
-/-! A converse of a call: `perm°` is the call `perm` (the prelude theorem `perm° = perm`, `Elab.convs`), and `f°`
-    of a user definition `f` is the call of `f ++ conv`, the converse of `f`'s body. -/
-open Rel.Programs.prelude in
-rel_program convs where
-    obj N = 0…9
-    obj K = {a,b}
-    y : K ⟶ [N] ≜ Λ({(a,7),(b,8),(b,9)}) elems
-    f : K ⟶ [N] ≜ y
-    print y perm°
-    print y (f° y)°
-
-#guard convs.prints == [
-  "y perm° = {(a, [7]), (b, 8 9), (b, 9 8)}",
-  "y (f° y)° = {(a, [7]), (b, 8 9)}"]
-
-
-end Rel.Lang.Test
+end Rel.Lang.Test.lists

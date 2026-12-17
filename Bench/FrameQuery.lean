@@ -1,14 +1,21 @@
 import Rel.Lang.TestFrameQuery
 
-namespace Rel.Lang.TestFrameQuery
+rel_module
 
--- n = 10⁵, Q4 alone: T = 10⁴ rows per key, each key's total 0+…+9999
-open Rel.Programs.prelude queryN in
-rel_program query5 where
-    P : 1 ⟶ N ≜ ext(ext(ext(ext(D))))
-    test q4(ticks(P)) = ran(P) ⟨⟨𝟙, ⊤ {(∗,10000)}⟩div, ⟨𝟙, ⊤ {(∗,10000)}⟩mod ⟨⟨𝟙, succ⟩times, ⊤ {(∗,2)}⟩div⟩
-    r4 : N ⟶ N×N ≜ q4(ticks(P))
-    test q4t(r4) = ran(D) ⟨𝟙, ⊤ {(∗,49995000)}⟩
+/-! n = 10⁵, Q4 alone: T = 10⁴ rows per key, each key's total 0+…+9999. -/
 
+open Rel Rel.Prog Rel.Prelude Rel.Lang.TestFrameScale Rel.Lang.TestFrameQuery
 
-end Rel.Lang.TestFrameQuery
+namespace Bench.FrameQuery
+
+def c4 : Obj.long ⟶ Obj.long × Obj.long := q4 (ticks d5)
+def c4E : Obj.long ⟶ Obj.long × Obj.long := q4E d5 {((), 10000)}
+def c4t : Obj.long ⟶ Obj.long × Obj.long := q4t c4
+def c4tE : Obj.long ⟶ Obj.long × Obj.long := q4tE {((), 49995000)}
+
+#rel_compile prog
+
+#guard (do pure ((← prog.c4.map Tab.toList).isPerm (← prog.c4E.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.c4t.map Tab.toList).isPerm (← prog.c4tE.map Tab.toList))).toOption == some true
+
+end Bench.FrameQuery

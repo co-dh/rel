@@ -8,8 +8,8 @@ rel_module
 /-! # Laws of AOP §10.4 TeX (`AOP/A10_4_Tex.lean`) as Lean declarations
 
 `texFusion` (`⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R`) is the law `foldRFusion` (Prog.lean, folds). Not ported: `round_recip`,
-`digit_unique`, `f_agree`, `tex_extern`, `run_*`, `f_nil`, `f_cons`, `f_eq`, `tex_f`, `tex_laws` (host `Real`/`Int`/`Fin` arithmetic and
-`#eval` runs, no relation statement). -/
+`digit_unique`, `f_agree`, `tex_extern`, `run_*`, `f_nil`, `f_cons`, `f_eq`, `tex_f` (host `Real`/`Int`/`Fin` arithmetic and
+`#eval` runs, no relation statement). `tex_laws` is `texLaws` over parameters, its `Real` facts premises. -/
 
 open Rel Rel.Prog Rel.Prelude
 
@@ -35,7 +35,7 @@ theorem texGreedy (Q : Obj.one + (D × C) ⟶ Obj.one + (D × C)) (X : C ⟶ B) 
   calc Q ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α
       = (((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (inr : D × C ⟶ Obj.one + (D × C))) ⊔ 𝟙) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α := by rel_step [] hQ
     _ = ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (inr : D × C ⟶ Obj.one + (D × C)) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α := by
-        rel_step [] (Core.Rel.union_comp (inl° ≫ ⊤° ≫ inr) 𝟙 (junc inl ((𝟙 × X) ≫ inr) ≫ α))
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (inl° ≫ ⊤° ≫ inr) 𝟙 (junc inl ((𝟙 × X) ≫ inr) ≫ α))
     _ ≤ ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (inr : D × C ⟶ Obj.one + (D × C)) ≫ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
         rel_step [] hR
     _ ≤ ((inl : Obj.one ⟶ Obj.one + (D × C))° ≫ (⊤ : D × C ⟶ Obj.one)° ≫ (⊤ : D × C ⟶ Obj.one) ≫ (inl : Obj.one ⟶ Obj.one + (D × B)) ≫ α ≫ R) ⊔ ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by
@@ -48,4 +48,26 @@ theorem texGreedy (Q : Obj.one + (D × C) ⟶ Obj.one + (D × C)) (X : C ⟶ B) 
         rel_step [] (inlSimple (A := Obj.one) (B := D × C))
     _ = ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by rel_step [] (sup_idem (junc inl ((𝟙 × X) ≫ inr) ≫ α ≫ R))
 
+/-- companion §10.4 (10.4d) `tex-laws` (p.152, B&dM p.262): `interval (μX : Λ([arb,step]°) est(Q) F(X) α)`
+    refines `Λ(intern°) est(R)`. One step per book hint: Theorem 10.1 (`Prog.greedyCons`) with the greedy condition
+    (10.4c) (`texGreedy` at `X = H`), the type restriction (10.9) (`hT`), `interval`
+    out of the transpose (`lamFusion`) and `round° = interval inrange` (`hi`). `hT`, `hi` are `Real` facts. -/
+theorem texLaws {N I E V : Obj} (T : I ⟶ Obj.one + (D × I)) (Q : Obj.one + (D × I) ⟶ Obj.one + (D × I))
+    (α : Obj.one + (D × E) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (interval : N ⟶ I) (inrange : I ⟶ V) (val : E ⟶ V)
+    (intern : E ⟶ N) (hTe : dom (Λ T) = 𝟙) (hHe : dom (Λ H) = 𝟙) (hH : T ≫ [inl, (𝟙 × H) ≫ inr] ≫ α = H)
+    (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R) (hp : [inl, (𝟙 × R) ≫ inr] ≫ α ≤ α ≫ R) (hα : α° ≫ α ≤ 𝟙)
+    (hQ : Q = ((inl : Obj.one ⟶ Obj.one + (D × I))° ≫ (⊤ : D × I ⟶ Obj.one)° ≫ (inr : D × I ⟶ Obj.one + (D × I))) ⊔ 𝟙)
+    (hr : (inr : D × I ⟶ Obj.one + (D × I)) ≫ ([inl, (𝟙 × H) ≫ inr] : Obj.one + (D × I) ⟶ Obj.one + (D × E)) ≫ α ≤
+      (⊤ : D × I ⟶ Obj.one) ≫ (inl : Obj.one ⟶ Obj.one + (D × E)) ≫ α ≫ R)
+    (hT : Λ H ≫ est R ≤ Λ (inrange ≫ val°) ≫ est R) (hi : intern° = interval ≫ inrange ≫ val°)
+    (hd : dom interval = 𝟙) (hs : interval° ≫ interval ≤ 𝟙) :
+    interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) ≤ Λ (intern°) ≫ est R :=
+  calc interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α)
+    _ ≤ interval ≫ Λ H ≫ est R :=
+        Core.Rel.comp_mono le_rfl (greedyCons T Q α H R hTe hHe hH hR1 hR hp hα (texGreedy Q H α R hQ hR1 hr))
+    _ ≤ interval ≫ Λ (inrange ≫ val°) ≫ est R := by rel_step [] hT
+    _ = Λ (interval ≫ inrange ≫ val°) ≫ est R := by rel_step [] (lamFusion (inrange ≫ val°) hd hs)
+    _ = Λ (intern°) ≫ est R := by rel_step [] hi
+
 end Rel.Programs.Aop
+

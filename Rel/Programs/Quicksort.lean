@@ -35,19 +35,19 @@ theorem checkPerm {A : Obj} (R : A ⟶ A) : check' R ≫ ((perm × 𝟙) × perm
   calc check' R ≫ ((perm × 𝟙) × perm)
       = (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) ≫ ((perm × 𝟙) × perm) := by rel_step [check'] rfl
     _ = ((perm × 𝟙) × perm) ≫ (dom ((π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ dom (⟨(π₁ : (A.L × A) × A.L ⟶ A.L × A) ≫ π₂, π₂⟩ ≫ cor (R / ∋))) :=
-      Core.Rel.corefl_comp_eq_of_le (inf_le_left.trans (domLeId _)) permTripleRecip
-        (Core.Rel.corefl_inf_comp_le (domLeId _) (domLeId _) (Core.Rel.dom_comp_le_comp_dom_of (permCorFst R))
-          (Core.Rel.dom_comp_le_comp_dom_of (permCorSnd R)))
+      Core.Allegory.corefl_comp_eq_of_le (C := Core.RelObj) (inf_le_left.trans (domLeId _)) permTripleRecip
+        (Core.Allegory.corefl_inf_comp_le (C := Core.RelObj) (domLeId _) (domLeId _) (Core.Allegory.dom_comp_le_comp_dom_of (C := Core.RelObj) (permCorFst R))
+          (Core.Allegory.dom_comp_le_comp_dom_of (C := Core.RelObj) (permCorSnd R)))
     _ = ((perm × 𝟙) × perm) ≫ check' R := by rel_step [check'] rfl
 
 /-- B&dM p.155 `base join = τ` (companion (6.6.3h), p.45): `[] ⧺ [a] ⧺ [] = [a]`, `base(a) = ([], a, [])` and `τ` the
     one-element array `Λ 𝟙 elems`; `nil` is the unit of `cat` on both sides. -/
 theorem baseJoin {A : Obj} : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join = Λ 𝟙 ≫ elems :=
   calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join = ⟨(⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ snoc, nil ≫ 𝟙⟩ ≫ cat := by
-        rel_step [join, pair, prod] (Core.Rel.rpair_rprodMap (pair (nil (A := A) (B := A)) 𝟙) (nil (A := A) (B := A)) snoc 𝟙)
+        rel_step [join] (Core.Rel.rpair_rprodMap (pair (nil (A := A) (B := A)) 𝟙) (nil (A := A) (B := A)) snoc 𝟙)
     _ = (⟨nil, 𝟙⟩ : A ⟶ A.L × A) ≫ snoc := by rel_step [] (catNilR (pair (nil (A := A) (B := A)) 𝟙 ≫ snoc))
     _ = ⟨nil ≫ 𝟙, 𝟙 ≫ Λ 𝟙 ≫ elems⟩ ≫ cat := by
-        rel_step [snoc, pair, prod] (Core.Rel.rpair_rprodMap (nil (A := A) (B := A)) 𝟙 𝟙 (Λ 𝟙 ≫ elems))
+        rel_step [snoc] (Core.Rel.rpair_rprodMap (nil (A := A) (B := A)) 𝟙 𝟙 (Λ 𝟙 ≫ elems))
     _ = Λ 𝟙 ≫ elems := by rel_step [] (catNilL (X := A) (Λ 𝟙 ≫ elems))
 
 /-- `base` lies in the domain of `join`: `[] ⧺ [a] ⧺ []` is defined. -/
@@ -57,46 +57,74 @@ theorem baseJoinEntire {A : Obj} : dom ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L
 
 /-- B&dM p.155 **`split_base`**, the first fusion condition (companion (6.6.3h), p.45): `base ⊑ τ perm join° check'(R)`
     with `base(a) = ([], a, [])` and `τ = Λ 𝟙 elems`: `check'` holds on the empty parts (`baseCorFst`, `baseCorSnd`
-    through `leCompDom`), `join` is entire on `base`, `[] ⧺ [a] ⧺ [] = [a]` (`baseJoin`), and `𝟙 ⊑ perm`. -/
+    through `Core.Rel.le_comp_dom`), `join` is entire on `base`, `[] ⧺ [a] ⧺ [] = [a]` (`baseJoin`), and `𝟙 ⊑ perm`. -/
 theorem splitBase {A : Obj} (R : A ⟶ A) : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R :=
   calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) :=
-        le_inf (Core.Rel.le_comp_dom _ baseSimple (baseCorFst R°)) (Core.Rel.le_comp_dom _ baseSimple (baseCorSnd R))
+        le_inf (Core.Allegory.le_comp_dom (C := Core.RelObj) _ baseSimple (baseCorFst R°)) (Core.Allegory.le_comp_dom (C := Core.RelObj) _ baseSimple (baseCorSnd R))
     _ = (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ check' R := by
         rel_step [check'] (simpleCompInf (baseSimple (A := A)) (dom (π₁ ≫ pair π₂ π₁ ≫ cor (R° / ∋)))
           (dom (pair (π₁ ≫ π₂) π₂ ≫ cor (R / ∋))))
-    _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom join) ≫ check' R := by rel_step [] (Core.Rel.le_comp_dom join (baseSimple (A := A)) (baseJoinEntire (A := A)))
+    _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom join) ≫ check' R := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.le_comp_dom (C := Core.RelObj) join (baseSimple (A := A)) (baseJoinEntire (A := A)))
     _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join ≫ join°) ≫ check' R := by
         rel_step [dom] (inf_le_right (a := 𝟙) (b := join (A := A) ≫ (join (A := A))°))
     _ = (Λ 𝟙 ≫ elems) ≫ join° ≫ check' R := by rel_step [] (baseJoin (A := A))
     _ ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R := by rel_step [] (idLePerm (A := A))
 
 /-- B&dM p.155, the fold's prefixed-point condition behind `split_cata` (companion (6.6.3g), p.45, step 2's reason):
-    `bs ⊑ τ perm join° check'(R)` and `(perm join° check'(R) × 𝟙) st ⊑ snoc perm join° check'(R)` make
+    `bs ⊑ τ perm join° check'(R)` and `(𝟙 × perm join° check'(R)) st ⊑ cons perm join° check'(R)` make
     `embed° perm join° check'(R)` a prefixed point of `⦇[bs, st]⦈`, `embed° = toList`. -/
-theorem splitFold {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : ((A.L × A) × A.L) × A ⟶ ((A.L × A) × A.L)}
-    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st ≤ snoc ≫ perm ≫ join° ≫ check' R) :
-    [inl, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr] ≫ [bs, st] ≤ αSnoc ≫ toList ≫ perm ≫ join° ≫ check' R :=
-  calc [inl, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr] ≫ [bs, st]
-      = [inl ≫ [bs, st], (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.junc_comp inl (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) [bs, st])
-    _ = [bs, (((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.inl_junc bs st)
-    _ = [bs, ((toList ≫ perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by rel_step [] (Core.Rel.inr_junc bs st)
-    _ = [bs, (toList × 𝟙) ≫ ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by
-        rel_step [prod] (prodComp (E := A) (P := A) (Q := A) toList (perm ≫ join° ≫ check' R) 𝟙 𝟙)
-    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (toList × 𝟙) ≫ ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st] := by rel_step [] hb
-    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (toList × 𝟙) ≫ snoc ≫ perm ≫ join° ≫ check' R] := by rel_step [] hs
-    _ = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ snoc] ≫ perm ≫ join° ≫ check' R := by rel_step [] (Core.Rel.junc_comp (Λ 𝟙 ≫ elems) ((toList × 𝟙) ≫ snoc) (perm ≫ join° ≫ check' R))
-    _ = [Λ 𝟙 ≫ elems, (toList × 𝟙) ≫ Row.snoc] ≫ perm ≫ join° ≫ check' R := by rel_step [snoc, cat] (snocRow (A := A))
-    _ = αSnoc ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (alSnocBridge (A := A))
+theorem splitFold {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : A × ((A.L × A) × A.L) ⟶ ((A.L × A) × A.L)}
+    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st ≤ cons ≫ perm ≫ join° ≫ check' R) :
+    [inl, (𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr] ≫ [bs, st] ≤ Row.α ≫ toList ≫ perm ≫ join° ≫ check' R :=
+  calc [inl, (𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr] ≫ [bs, st]
+      = [inl ≫ [bs, st], ((𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.junc_comp inl ((𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr) [bs, st])
+    _ = [bs, ((𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ inr) ≫ [bs, st]] := by rel_step [] (Core.Rel.inl_junc bs st)
+    _ = [bs, (𝟙 × (toList ≫ perm ≫ join° ≫ check' R)) ≫ st] := by rel_step [] (Core.Rel.inr_junc bs st)
+    _ = [bs, (𝟙 × toList) ≫ (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st] := by
+        rel_step [] (prodComp (A := A) (B := A) (C := A) (E := A.L⁺) (P := A.L) 𝟙 𝟙 toList (perm ≫ join° ≫ check' R))
+    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (𝟙 × toList) ≫ (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st] := by rel_step [] hb
+    _ ≤ [(Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R, (𝟙 × toList) ≫ cons ≫ perm ≫ join° ≫ check' R] := by rel_step [] hs
+    _ = [Λ 𝟙 ≫ elems, (𝟙 × toList) ≫ cons] ≫ perm ≫ join° ≫ check' R := by rel_step [] (Core.Rel.junc_comp (Λ 𝟙 ≫ elems) ((𝟙 × toList) ≫ cons) (perm ≫ join° ≫ check' R))
+    _ = Row.α ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (alBridge (A := A))
 
-/-- B&dM p.155 **`split_cata`** (companion (6.6.3g), p.45), on `L⁺` folded from its end (`foldNe`, the snoc mirror of
-    the book's cons form): `embed ⦇[bs, st]⦈ ⊑ perm join° check'(R)` under the two fusion conditions, `embed = toNonEmpty`:
-    the fold is below `embed° perm join° check'(R)` as its least prefixed point (`splitFold`), and `embed embed° ⊑ 𝟙`. -/
-theorem splitCata {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : ((A.L × A) × A.L) × A ⟶ ((A.L × A) × A.L)}
-    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : ((perm ≫ join° ≫ check' R) × 𝟙) ≫ st ≤ snoc ≫ perm ≫ join° ≫ check' R) :
-    toNonEmpty ≫ foldNe [bs, st] ≤ perm ≫ join° ≫ check' R :=
-  calc toNonEmpty ≫ foldNe [bs, st] ≤ toNonEmpty ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (foldNeLe (splitFold R hb hs))
+/-- B&dM p.155 **`split_cata`** (companion (6.6.3g), p.45), on the book's cons form of `L⁺`: `embed ⦇[bs, st]⦈ ⊑
+    perm join° check'(R)` under the two fusion conditions, `embed = toNonEmpty`: the fold is below `embed° perm join°
+    check'(R)` as `splitFold` makes it a prefixed point (lax fusion into `⦇α⦈ = 𝟙`), and `embed embed° ⊑ 𝟙`. -/
+theorem splitCata {A : Obj} (R : A ⟶ A) {bs : A ⟶ ((A.L × A) × A.L)} {st : A × ((A.L × A) × A.L) ⟶ ((A.L × A) × A.L)}
+    (hb : bs ≤ (Λ 𝟙 ≫ elems) ≫ perm ≫ join° ≫ check' R) (hs : (𝟙 × (perm ≫ join° ≫ check' R)) ≫ st ≤ cons ≫ perm ≫ join° ≫ check' R) :
+    toNonEmpty ≫ ⦇[bs, st]⦈ ≤ perm ≫ join° ≫ check' R :=
+  calc toNonEmpty ≫ ⦇[bs, st]⦈ ≤ toNonEmpty ≫ ⦇Row.α⦈ ≫ toList ≫ perm ≫ join° ≫ check' R := by
+        rel_step [] (foldLax [bs, st] Row.α (toList ≫ perm ≫ join° ≫ check' R) (splitFold R hb hs))
+    _ = toNonEmpty ≫ toList ≫ perm ≫ join° ≫ check' R := by rel_step [] (foldReflect (A := A))
     _ = dom («at» 0) ≫ perm ≫ join° ≫ check' R := by rel_step [] (toNonEmptyToList (A := A))
     _ ≤ perm ≫ join° ≫ check' R := by rel_step [] (domLeId (B := A) («at» 0))
+
+/-- B&dM p.155 `step` (companion (6.6.3i), p.45): `aRb` puts `a` in front of `x`, `bRa` puts it in front of `y`;
+    two positive guards `dom (⟨b, a⟩ cor R°)` and `dom (⟨b, a⟩ cor R)`, so no `connected` premise. -/
+def step {A : Obj} (R : A ⟶ A) : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L :=
+  dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor R°) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ⊔ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor R) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L)
+
+/-- B&dM p.155 **`split_step`** (companion (6.6.3i), p.45): `(𝟙 × perm join° check'(R)) step ⊑ cons perm join° check'(R)`,
+    the second fusion condition: the guard keeps `check'` (`consCheckFst`, `consCheckSnd`), `join` turns `step` into
+    `cons` up to a permutation (`consJoinRecip`, `consJoinRecipPerm`), and `perm` passes `cons` (`consPerm`, `permTrans`). -/
+theorem splitStep {A : Obj} (R : A ⟶ A) : ((𝟙 : A ⟶ A) × (perm ≫ join° ≫ check' R)) ≫ step R ≤ cons ≫ perm ≫ join° ≫ check' R :=
+  calc ((𝟙 : A ⟶ A) × (perm ≫ join° ≫ check' R)) ≫ step R = ((𝟙 : A ⟶ A) × perm) ≫ ((𝟙 : A ⟶ A) × (join° ≫ check' R)) ≫ step R := by
+        rel_step [] (prodComp (A := A) (B := A) (C := A) 𝟙 𝟙 perm (join° ≫ check' R))
+    _ = ((𝟙 : A ⟶ A) × perm) ≫ ((𝟙 : A ⟶ A) × join°) ≫ ((𝟙 : A ⟶ A) × check' R) ≫ step R := by
+        rel_step [] (prodComp (A := A) (B := A) (C := A) 𝟙 𝟙 join° (check' R))
+    _ = ((𝟙 : A ⟶ A) × perm) ≫ ((𝟙 : A ⟶ A) × join°) ≫ (((𝟙 : A ⟶ A) × check' R) ≫ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor R°) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ⊔ ((𝟙 : A ⟶ A) × check' R) ≫ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor R) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L)) := by
+        rel_step [step] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (prod 𝟙 (check' R)) (dom (pair (π₂ ≫ π₁ ≫ π₂) (π₁) ≫ cor R°) ≫ pair (pair (pair (π₁) (π₂ ≫ π₁ ≫ π₁) ≫ cons) (π₂ ≫ π₁ ≫ π₂)) (π₂ ≫ π₂)) (dom (pair (π₂ ≫ π₁ ≫ π₂) (π₁) ≫ cor R) ≫ pair (pair (π₂ ≫ π₁ ≫ π₁) (π₂ ≫ π₁ ≫ π₂)) (pair (π₁) (π₂ ≫ π₂) ≫ cons)))
+    _ ≤ ((𝟙 : A ⟶ A) × perm) ≫ ((𝟙 : A ⟶ A) × join°) ≫ ((⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ check' R ⊔ ((𝟙 : A ⟶ A) × check' R) ≫ dom ((⟨π₂ ≫ π₁ ≫ π₂, π₁⟩ : A × (A.L × A) × A.L ⟶ A × A) ≫ cor R) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L)) := by
+        rel_step [check'] (consCheckFst R° R)
+    _ ≤ ((𝟙 : A ⟶ A) × perm) ≫ ((𝟙 : A ⟶ A) × join°) ≫ ((⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ check' R ⊔ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ check' R) := by rel_step [check'] (consCheckSnd R° R)
+    _ = ((𝟙 : A ⟶ A) × perm) ≫ (((𝟙 : A ⟶ A) × join°) ≫ (⟨⟨⟨π₁, π₂ ≫ π₁ ≫ π₁⟩ ≫ cons, π₂ ≫ π₁ ≫ π₂⟩, π₂ ≫ π₂⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ check' R ⊔ ((𝟙 : A ⟶ A) × join°) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ check' R) := by
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (prod 𝟙 join°) (pair (pair (pair (π₁) (π₂ ≫ π₁ ≫ π₁) ≫ cons) (π₂ ≫ π₁ ≫ π₂)) (π₂ ≫ π₂) ≫ check' R) (pair (pair (π₂ ≫ π₁ ≫ π₁) (π₂ ≫ π₁ ≫ π₂)) (pair (π₁) (π₂ ≫ π₂) ≫ cons) ≫ check' R))
+    _ ≤ ((𝟙 : A ⟶ A) × perm) ≫ (cons ≫ join° ≫ check' R ⊔ ((𝟙 : A ⟶ A) × join°) ≫ (⟨⟨π₂ ≫ π₁ ≫ π₁, π₂ ≫ π₁ ≫ π₂⟩, ⟨π₁, π₂ ≫ π₂⟩ ≫ cons⟩ : A × (A.L × A) × A.L ⟶ (A.L × A) × A.L) ≫ check' R) := by rel_step [join] (consJoinRecip (A := A))
+    _ ≤ ((𝟙 : A ⟶ A) × perm) ≫ (cons ≫ join° ≫ check' R ⊔ cons ≫ perm ≫ join° ≫ check' R) := by rel_step [join] (consJoinRecipPerm (A := A))
+    _ ≤ ((𝟙 : A ⟶ A) × perm) ≫ (cons ≫ perm ≫ join° ≫ check' R ⊔ cons ≫ perm ≫ join° ≫ check' R) := by rel_step [] (idLePerm (A := A))
+    _ = ((𝟙 : A ⟶ A) × perm) ≫ cons ≫ perm ≫ join° ≫ check' R := by rel_step [] (sup_idem (cons ≫ perm ≫ join° ≫ check' R))
+    _ ≤ cons ≫ perm ≫ perm ≫ join° ≫ check' R := by rel_step [] (consPerm (A := A))
+    _ = cons ≫ perm ≫ join° ≫ check' R := by rel_step [] (permTrans (A := A))
 
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split (leq (𝟙 : N ⟶ N)) ≫ inr
@@ -146,8 +174,7 @@ warning: #rel_compile: no `Rel.Programs.quicksort.es.den`: simp leaves the run t
 ---
 warning: #rel_compile: no `Rel.Programs.quicksort.graphSort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
-warning: #rel_compile: no `Rel.Programs.quicksort.graphSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
--/
+warning: #rel_compile: no `Rel.Programs.quicksort.graphSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff] -/
 #guard_msgs in
 #rel_compile prog
 
@@ -158,3 +185,4 @@ warning: #rel_compile: no `Rel.Programs.quicksort.graphSpec.den`: simp leaves th
 #guard prog.graphSort.map Tab.toList == prog.graphSpec.map Tab.toList
 
 end Rel.Programs.quicksort
+

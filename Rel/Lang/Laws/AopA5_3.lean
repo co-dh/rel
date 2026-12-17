@@ -40,17 +40,20 @@ theorem lamDen_junc {A B C : Obj} (R : _root_.Rel A.El C.El) (S : _root_.Rel B.E
 
 theorem Tm.junc_comp_den {A B C D : Obj} {R : Tm A C} {S : Tm B C} {Z : Tm C D} (ρ : Val) :
     (Tm.comp (Tm.junc R S) Z).den ρ = (Tm.junc (Tm.comp R Z) (Tm.comp S Z)).den ρ := by
-  simp only [Tm.den, Core.Rel.union_comp, Relation.comp_assoc]
+  simp only [Tm.den]
+  rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (Core.Rel.inl° ≫ R.den ρ) (Core.Rel.inr° ≫ S.den ρ) (Z.den ρ))
 
 /-- Composition distributes over `∪` on the right. -/
 theorem Tm.compJoin_den {A B C : Obj} {P : Tm A B} {S T : Tm B C} (ρ : Val) :
     (Tm.comp P (Tm.join S T)).den ρ = (Tm.join (Tm.comp P S) (Tm.comp P T)).den ρ := by
-  simp only [Tm.den, Core.Rel.comp_union]
+  simp only [Tm.den]
+  rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (P.den ρ) (S.den ρ) (T.den ρ))
 
 /-- Composition distributes over `∪` on the left. -/
 theorem Tm.joinComp_den {A B C : Obj} {R S : Tm A B} {T : Tm B C} (ρ : Val) :
     (Tm.comp (Tm.join R S) T).den ρ = (Tm.join (Tm.comp R T) (Tm.comp S T)).den ρ := by
-  simp only [Tm.den, Core.Rel.union_comp]
+  simp only [Tm.den]
+  rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (R.den ρ) (S.den ρ) (T.den ρ))
 
 theorem Tm.u1_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     (Tm.comp (Tm.inl (A := A) (B := B)) (Tm.junc R S)).den ρ = R.den ρ := Core.Rel.inl_junc _ _
@@ -96,7 +99,9 @@ theorem Tm.Λ_junc_den {A B C : Obj} {R : Tm A C} {S : Tm B C} (ρ : Val) :
     (Tm.junc R S).setLam.den ρ = (Tm.junc R.setLam S.setLam).den ρ := by
   have e : (Tm.lam (Tm.junc R S)).den ρ = (Tm.junc (Tm.lam R) (Tm.lam S)).den ρ := lamDen_junc (R.den ρ) (S.den ρ)
   simp only [Tm.setLam, Tm.toSet, Tm.den] at e ⊢
-  rw [e, Core.Rel.union_comp, Relation.comp_assoc, Relation.comp_assoc]
+  rw [e]
+  rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (Core.Rel.inl° ≫ lamDen (R.den ρ))
+    (Core.Rel.inr° ≫ lamDen (S.den ρ)) (setifyRow.den C.arr C.set []))
 
 theorem Tm.sumMap_inter_junc_recip_den {A A' B B' C : Obj} {R : Tm A B} {S : Tm A' B'} {P : Tm A C} {Q : Tm A' C}
     {U : Tm B C} {V : Tm B' C} (ρ : Val) :

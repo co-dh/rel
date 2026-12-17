@@ -168,7 +168,42 @@ pub fn write(target: &CStr, code: u8, kind: u8, count: u64, parts: &[&[u8]]) -> 
         at = off[k] + p.len();
     }
     segs.push(&ZEROS[..OWN_ROOM as usize]);
-    Ok(replace(target, &segs)?)
+    let size = at + OWN_ROOM as usize;
+    match source(&head[..hl], &off, parts, size)? {
+        // the parts are a mapped file's, unchanged: the file is copied (a reflink on a filesystem sharing extents);
+        // a filesystem pair that cannot copy refuses before any byte and the bytes are written
+        Some(src) => Ok(replace_by(target, |f| match os::copy_all(&src, f, size) {
+            Err((e, 0)) if e == os::EXDEV || e == os::EOPNOTSUPP => write_segs(f, &segs),
+            r => r.map_err(|(e, _)| e),
+        })?),
+        None => Ok(replace(target, &segs)?),
+    }
+}
+
+/// A mapped column file (`map_with`): where its mapping starts, its size, its header bytes and the file's identity and
+/// canonical path, so that a write of its parts unchanged can copy the file.
+struct Src { at: usize, size: usize, head: Vec<u8>, dev: u64, ino: u64, path: Vec<u8> }
+static MAPPED: os::Spin<Vec<Src>> = os::Spin::new(Vec::new());
+#[cfg(test)]
+static COPIED: AtomicUsize = AtomicUsize::new(0);
+
+/// The file a write of `parts` would reproduce byte for byte, open: a mapped column whose parts these are at the offsets
+/// `off` the header `head` gives, whose header is `head` and whose size is `size` (the room before each part, the only
+/// bytes of the mapping written, by the part's `ByteArray` header, is zero in the file as in the output). `None` where no
+/// mapping holds them, or the path now names another file (replaced by a rename) or none.
+fn source(head: &[u8], off: &[usize], parts: &[&[u8]], size: usize) -> Result<Option<File>, i32> {
+    if parts.is_empty() { return Ok(None) }
+    let hit = MAPPED.with(|v| v.iter().find(|s| s.size == size && s.head == head
+        && parts.iter().zip(off).all(|(p, &o)| p.as_ptr() as usize == s.at + o)).map(|s| (s.dev, s.ino, s.path.clone())));
+    let Some((dev, ino, path)) = hit else { return Ok(None) };
+    #[cfg(test)]
+    COPIED.fetch_add(1, Ordering::Relaxed);
+    let f = match File::open(CStr::from_bytes_with_nul(&path).expect("own::source: a path stored with its NUL"), os::O_RDONLY | os::O_CLOEXEC, 0) {
+        Err(os::ENOENT) => return Ok(None),
+        r => r?,
+    };
+    let st = f.stat()?;
+    Ok((st.dev == dev && st.ino == ino).then_some(f))
 }
 
 
@@ -299,10 +334,11 @@ pub fn qtype_of_code(c: u8) -> Option<u8> { (0..=u8::MAX).find(|&t| qtype_code(t
 /// `qlean_own_map` at the atom type `t`: what `Enc.WF t n` adds to `check`, in the order of `Own.lean`'s `ownCol`, whose
 /// texts the first three share: a type with a width, its code, kind 2; then the writer's layout (`Coc::std`, which the
 /// Lean body does not model), every value of a `u1` column below 2 (`Column.u1Ok`: a block's base and widest
-/// residual), and a null row below `n` in each flagged block (`foRNul`). The trailer's `sumn` must equal `n` and its
+/// residual), a null row below `n` in each flagged block (`foRNul`), and no flagged block where `nul` is false
+/// (`Kernel.hasNul`: a column of no null typed from its block headers alone). The trailer's `sumn` must equal `n` and its
 /// `sumnul` be the type's null (`coc_sumnul`); `bsum` and `maxv` stay writer-trusted, nothing here recomputes them.
 /// False with `why` filled.
-pub fn fit(t: u8, h: &OwnHead, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
+pub fn fit(t: u8, nul: bool, h: &OwnHead, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     let code = qtype_code(t).unwrap_or(0);
     if crate::scan::qtype_width(t).is_none() {
         why.say(format_args!("type code {}: a type of no fixed width, which the own format holds no column of", code));
@@ -336,6 +372,10 @@ width {}", b, base, w));
         why.say(format_args!("part 0 block {}: flagged as holding a null, and none of its rows below {} is one", b, n));
         return false;
     }
+    if !nul && (0..m.mblk).any(|b| m.nul(b)) {
+        why.say(format_args!("part 0: a block flagged as holding a null, in a column of type code {} read as holding none", code));
+        return false;
+    }
     // the summary trailer is the only part of the sums a reader can compare to something cheap: `bsum` and `maxv` stay trusted
     let (tn, tnul, w) = (le(p[0], 32 * m.mblk + 8, 8), le(p[0], 32 * m.mblk, 8) as i64, crate::scan::qtype_width(t).unwrap_or(0));
     if tn != h.n { why.say(format_args!("part 0 trailer: sumn {}, the count the block sums were taken at, found {}", h.n, tn)); return false }
@@ -349,13 +389,14 @@ width {}", b, base, w));
 /// What `map_at` hands the Lean side: the header's fields and the mapping with each part's `(offset, length)` in it,
 /// which `lean::sarrays_in` turns into `ByteArray`s in place.
 pub struct Mapped { pub n: u64, pub map: &'static mut [u8], pub spans: Vec<(usize, usize)> }
-/// own.rs `qlean_own_map`: `map_with` and `fit` at the atom type `t`, so the column is `Enc.WF t n`.
-pub fn map_at(path: &CStr, t: u8) -> Result<Mapped, Fail> { map_with(path, |h, p, why| fit(t, h, p, why)) }
+/// own.rs `qlean_own_map`: `map_with` and `fit` at the atom type `t`, so the column is `Enc.WF t n`, flagged nowhere
+/// unless `nul`.
+pub fn map_at(path: &CStr, t: u8, nul: bool) -> Result<Mapped, Fail> { map_with(path, |h, p, why| fit(t, nul, h, p, why)) }
 /// own.rs `qlean_own_head` (`Own.lean`'s `ownHeadOf`): the side the file holds by its header, `None` a side of `1`
 /// (kind 5) and `Some` the constructor index of a column's atom, with the count. No part is handed out, so the parts
 /// are not checked and the mapping is unmapped.
 pub fn head_at(path: &CStr) -> Result<(Option<u8>, u64), Fail> {
-    let m = open(path)?;
+    let (m, _) = open(path)?;
     let mut buf = [0u8; 320];
     let h = head(m.as_slice(), &mut Why::new(&mut buf));
     m.unmap()?;
@@ -366,7 +407,7 @@ pub fn head_at(path: &CStr) -> Result<(Option<u8>, u64), Fail> {
 }
 /// `path` mapped (`MAP_PRIVATE`, so the header write of a part copies the page and never reaches the file), refused
 /// when it is a directory or shorter than a header.
-fn open(path: &CStr) -> Result<Map, Fail> {
+fn open(path: &CStr) -> Result<(Map, os::Stat), Fail> {
     let f = File::open(path, os::O_RDONLY | os::O_CLOEXEC, 0)?;
     let st = f.stat()?;
     if st.mode & os::S_IFMT == os::S_IFDIR { return Err(Fail::Errno(os::EISDIR)) }
@@ -376,13 +417,13 @@ fn open(path: &CStr) -> Result<Map, Fail> {
     }
     // NORESERVE: only the header pages are ever written, so the file's size is not memory to commit; the mapping holds
     // the file, so the descriptor, dropped on return, has nothing left to report that a read could lose
-    Ok(Map::file(&f, size as usize, os::PROT_READ | os::PROT_WRITE, os::MAP_PRIVATE | os::MAP_NORESERVE)?)
+    Ok((Map::file(&f, size as usize, os::PROT_READ | os::PROT_WRITE, os::MAP_PRIVATE | os::MAP_NORESERVE)?, st))
 }
 /// Maps `path` (`open`) and checks it, `head`, `check`, then `more`. The mapping is never unmapped, the lifetime rule of a
 /// compact region: a persistent object has no count to say when the last `ByteArray` into it is gone; a refused file is
 /// unmapped.
 pub fn map_with(path: &CStr, more: impl FnOnce(&OwnHead, [&[u8]; OWN_MAXPARTS], &mut Why) -> bool) -> Result<Mapped, Fail> {
-    let m = open(path)?;
+    let (m, st) = open(path)?;
     let mut buf = [0u8; 320];
     let mut why = Why::new(&mut buf);
     let h = head(m.as_slice(), &mut why);
@@ -393,6 +434,11 @@ pub fn map_with(path: &CStr, more: impl FnOnce(&OwnHead, [&[u8]; OWN_MAXPARTS], 
         check(h.kind, h.n, p, &mut why) && more(h, p, &mut why)
     });
     let Some(h) = h.filter(|_| ok) else { m.unmap()?; return Err(Fail::User(text(&buf))) };
+    let mut real = [0u8; os::PATH_MAX];
+    let s = m.as_slice();
+    let src = Src { at: s.as_ptr() as usize, size: s.len(), head: s[..OWN_HEAD + 16 * h.np].to_vec(), dev: st.dev, ino: st.ino,
+                    path: os::realpath(path, &mut real)?.to_bytes_with_nul().to_vec() };
+    MAPPED.with(|v| v.push(src));
     Ok(Mapped { n: h.n,
                 spans: (0..h.np).map(|k| (h.off[k], h.len[k])).collect(), map: m.leak() })
 }
@@ -497,7 +543,7 @@ it was made from: version 10 added the column step"));
         edit(&mut p);
         let h = OwnHead { n, np: 2, off: [0; OWN_MAXPARTS], len: [0; OWN_MAXPARTS], code, kind };
         let mut buf = [0u8; 320];
-        let ok = fit(t, &h, [&p[0], &p[1], &[]], &mut Why::new(&mut buf));
+        let ok = fit(t, true, &h, [&p[0], &p[1], &[]], &mut Why::new(&mut buf));
         assert_eq!(ok, buf[0] == 0, "fit: the answer and the text disagree");
         text(&buf)
     }
@@ -550,7 +596,7 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         let p = tmp("w.col");
         let mut md = [0u8; 32]; md[7] = 0x80; md[16] = 10; md[24] = 1; // sumnul i64::MIN, sumn 0
         write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
-        let m = map_at(&p, crate::csv::QT_I64).unwrap();
+        let m = map_at(&p, crate::csv::QT_I64, true).unwrap();
         assert_eq!((m.n, m.spans.len()), (0, 2));
         assert_eq!(&m.map[m.spans[0].0..m.spans[0].0 + 32], &md);
         assert_eq!((m.spans[0].0 % 8, m.spans[1].0 % 8), (0, 0));
@@ -558,8 +604,29 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         assert_eq!(&f[..12], b"qleancol\x0a\x07\x02\x02");
         assert_eq!(f.len(), m.spans[1].0 + OWN_ROOM as usize);
         // the typed map: the same file at its own type, and refused at another
-        assert_eq!(map_at(&p, crate::csv::QT_I64).unwrap().n, 0);
-        assert!(matches!(map_at(&p, crate::csv::QT_U1), Err(Fail::User(w)) if w == "byte 9: atom type code 1, found 7"));
+        assert_eq!(map_at(&p, crate::csv::QT_I64, false).unwrap().n, 0);
+        assert!(matches!(map_at(&p, crate::csv::QT_U1, false), Err(Fail::User(w)) if w == "byte 9: atom type code 1, found 7"));
+    }
+    // a mapped column written unchanged is its file copied, byte for byte, also over its own path; a part from elsewhere
+    // is written
+    #[test] fn write_copies_a_mapped_column() {
+        let p = tmp("copy-src");
+        let mut md = [0u8; 32]; md[7] = 0x80; md[16] = 10; md[24] = 1; // sumnul i64::MIN, sumn 0
+        write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
+        let m = map_at(&p, crate::csv::QT_I64, true).unwrap();
+        let parts: Vec<&[u8]> = m.spans.iter().map(|&(o, l)| &m.map[o..o + l]).collect();
+        let before = COPIED.load(Ordering::Relaxed);
+        let q = tmp("copy-dst");
+        write(&q, 7, 2, 0, &parts).unwrap();
+        assert_eq!(COPIED.load(Ordering::Relaxed), before + 1);
+        let bytes = |c: &CStr| std::fs::read(c.to_str().unwrap()).unwrap();
+        assert_eq!(bytes(&q), bytes(&p));
+        write(&p, 7, 2, 0, &parts).unwrap();
+        assert_eq!(bytes(&q), bytes(&p));
+        let own: Vec<u8> = parts[0].to_vec();
+        write(&q, 7, 2, 0, &[&own, parts[1]]).unwrap();
+        assert_eq!(COPIED.load(Ordering::Relaxed), before + 2);
+        assert_eq!(bytes(&q), bytes(&p));
     }
     #[test] fn write_refuses_and_fails() {
         let p = tmp("r.col");

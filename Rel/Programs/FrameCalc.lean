@@ -8,14 +8,14 @@ rel_module
 
 /-! # The dataframe library, part 1 (`doc/dataframe-design.zh.typ` §2, §3.1), as Lean declarations
 
-The rows of `Rel.Programs.frame` (`agg` … `match`), ported. What stays in `Rel.Programs.frame`:
-- `contains` `splitOn` `matchAll`: they call the prelude's `cat` `snoc` `prefix` `suffix`, which `#rel_compile prelude`
-  leaves out; `pos` (the identity cast) has no Lean reading apart from `𝟙`.
+The rows of `Rel.Programs.frame` (`agg` … `matchAll`), ported; `pos` (the identity cast) has no Lean reading apart
+from `𝟙`. `splitOn`'s `take(-1) at(0)` and `drop(-1)` are the prelude's `last` and `snoc° ≫ π₁`. What stays in
+`Rel.Programs.frame`:
 - the old `rel_program frame` and `frameLean` with their `eq_rel` theorems: Bench/CmpMeet, Bench/Tick and the tests
   TestCmpMeet TestDateLit TestGenericN TestIO TestPivotDisk TestNullMaxMin TestGenericNum TestFrame* import them.
 
 `#rel_compile` proves no `.den` for (the warnings below), by cause:
-- the prelude's `asc` (`(· > ·)` against `ordRelDen true`): `Take` `range` `filterBy` `filterJust` `filterNothing` `nulls`;
+- the prelude's `asc` (`(· > ·)` against `ordRelDen true`): `RTake` `Take` `range` `filterBy` `filterJust` `filterNothing` `nulls`;
 - `«at»` (`atOn` under `rpair`): `firstOrNothing`;
 - the fold `⦇q, T⦈` (`graph`, `Prod.fst`, `Prod.snd`): `match`.
 
@@ -32,18 +32,27 @@ def agg (R : A ⟶ N) (f : N.L ⟶ D) : A ⟶ D := Row.dom R ≫ Λ R ≫ Row.el
 def summarize (f : N.L ⟶ D) (x : N ⟶ B) : Obj.one ⟶ D := agg (Row.dom x ≫ (⊤ : N ⟶ Obj.one))° f
 def count (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long := summarize (length U) x
 def over (a : B ⟶ C) (f : N.L ⟶ D) (x : N ⟶ B) : N ⟶ B × D := pair x (x ≫ a ≫ agg (x ≫ a)° f)
+-- `count − n`: the first position of the last `n` rows
 def cut (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long :=
-  pair (count U x) n ≫ plus
-def Take (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  pair (count U x) n ≫ minus
+/-- The last `n` rows, renumbered from `0` (q's `-n#x`, Mathlib's `List.rtake`): every row once `n` reaches the
+    count; a count below `0` has no image. -/
+def RTake (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
   Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
-      Row.dom («<» U ≫ n°) ≫ x ⊔
-    Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ «<» (𝟙 : Obj.long ⟶ Obj.long) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
-      Row.dom x ≫ asc U (Row.dom (Row.dom x ≫ Row.dom ((leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ (cut U n x)°))) ≫ x
+    Row.dom x ≫ asc U (Row.dom (Row.dom x ≫ Row.dom ((leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ (cut U n x)°))) ≫ x
+/-- All but the last `n` rows (q's `-n_x`, Mathlib's `List.rdrop`): no row once `n` reaches the count; a count below
+    `0` has no image. -/
+def RDrop (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
+    Row.dom (Row.dom x ≫ Row.dom («<» (𝟙 : Obj.long ⟶ Obj.long) ≫ (cut U n x)°)) ≫ x
+-- A count below `0` is `RTake`/`RDrop` of `0 − n` while `Rel.Lang.TestFramePos` (GEN-M6) reads the signed form
+def Take (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫ Row.dom («<» U ≫ n°) ≫ x ⊔
+    Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ «<» (𝟙 : Obj.long ⟶ Obj.long) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫ RTake U (pair ({((), 0)} : Obj.one ⟶ Obj.long) n ≫ minus) x
 def Drop (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
   Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ (leq (𝟙 : Obj.long ⟶ Obj.long))° ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
       (Row.dom x ≫ Row.dom ((leq U)° ≫ n°) ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ n) ≫ minus)° ≫ x ⊔
-    Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ «<» (𝟙 : Obj.long ⟶ Obj.long) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫
-      Row.dom (Row.dom x ≫ Row.dom («<» (𝟙 : Obj.long ⟶ Obj.long) ≫ (cut U n x)°)) ≫ x
+    Row.dom (Row.dom x ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ Row.dom (n ≫ «<» (𝟙 : Obj.long ⟶ Obj.long) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)°)) ≫ RDrop U (pair ({((), 0)} : Obj.one ⟶ Obj.long) n ≫ minus) x
 
 def range (U : Obj.long ⟶ Obj.long) (a b : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
   Take U (pair b a ≫ minus) (Drop U a x)
@@ -71,7 +80,7 @@ def next (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ Obj.one 
   Row.dom x ≫ tot (pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ n) ≫ plus ≫ x)
 
 def firstOrNothing (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.one + B := tot (summarize («at» 0) x ≫ x)
-def lastOrNothing (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.one + B := tot (cut U {((), -1)} x ≫ x)
+def lastOrNothing (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.one + B := tot (cut U {((), 1)} x ≫ x)
 def nulls (U : Obj.long ⟶ Obj.long) (c : B ⟶ Obj.one + C) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long :=
   count U (filterNothing U c x)
 def fills (S : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ Obj.one + C) : Obj.long ⟶ Obj.one + C :=
@@ -90,6 +99,17 @@ def nullLift2 (f : C × D ⟶ E) (a : B ⟶ Obj.one + C) (b : B ⟶ Obj.one + D)
   lift2 f (a ≫ inr°) (b ≫ inr°) ≫ inr ⊔
     (Row.dom (pair a b) - Row.dom (pair (a ≫ inr°) (b ≫ inr°))) ≫ (⊤ : B ⟶ Obj.one) ≫ inl
 def «match» (T : S × B ⟶ S) (q : Obj.one ⟶ S) (F : S ⟶ S) : B.L ⟶ B.L := Row.dom (⦇q, T⦈ ≫ F)
+/-- Each list one of whose contiguous pieces (`suffix ≫ «prefix»`) is in the coreflexive `s`. -/
+def contains (s : A.L ⟶ A.L) : A.L ⟶ A.L := Row.dom (suffix ≫ «prefix» ≫ s)
+/-- q's `vs` at the separator `s` (a coreflexive, as `contains` takes it): a left fold appends each element to the last
+    piece (`a`) and cuts that piece where it ends in `s` (`e`); a fold, not the matches, because q keeps the leftmost
+    non-overlapping ones, which only a left-to-right scan picks. The seed `[[]]` keeps the pieces non-empty. -/
+def splitOn (s : A.L ⟶ A.L) : A.L ⟶ A.L.L :=
+  let a : A.L.L × A ⟶ A.L.L × A.L := pair (π₁ ≫ snoc° ≫ π₁) (pair (π₁ ≫ last) π₂ ≫ snoc)
+  let e : A.L.L × A.L ⟶ A.L.L := (𝟙 × (cat° ≫ (𝟙 × s))) ≫ pair (pair π₁ (π₂ ≫ π₁) ≫ snoc) nil ≫ snoc
+  ⦇(nil : Obj.one ⟶ A.L) ≫ τ ≫ elems, a ≫ (e ⊔ (𝟙 - Row.dom e) ≫ snoc)⦈
+/-- Each cell to each of its contiguous pieces (`suffix ≫ «prefix»`, as `contains` forms them) that `match` accepts. -/
+def matchAll (T : S × B ⟶ S) (q : Obj.one ⟶ S) (F : S ⟶ S) : B.L ⟶ B.L := suffix ≫ «prefix» ≫ «match» T q F
 
 
 #rel_compile prog

@@ -105,7 +105,7 @@ theorem Tm.fmapEstCompLeFmapEpsComp_den {B C : Obj} {f : Tm (.arr B) C} {Q : Tm 
       f).den ρ ≤ (Tm.comp (Tm.arg (Tm.prim mapRow : Tm (.arr (.arr B)) (.arr B)) (Tm.mem : Tm (.arr B) B)) f).den ρ := by
   rw [Tm.den_comp_eq, Tm.den_comp_eq, Tm.fmap_den, Tm.fmap_den]
   simp only [mapDen_eq_listRelator]
-  have hm := (listRelator.map_mono (R := (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))).den ρ)
+  have hm := (Core.listRelator.map_mono (R := (Tm.est (Tm.dom (Tm.meet Tm.outr (Tm.comp Tm.outl Q)))).den ρ)
     (S := (Tm.mem : Tm (.arr B) B).den ρ) (fun xs b h => by
       rw [Tm.est_den] at h; exact ((estDen_iff _ _ _).1 h).1))
   exact fun a c ⟨b, h1, h2⟩ => ⟨b, hm _ _ h1, h2⟩

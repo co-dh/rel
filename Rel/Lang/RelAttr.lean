@@ -51,11 +51,15 @@ def modOf (env : Environment) (n : Name) : Name :=
 def isRel (env : Environment) (n : Name) : Bool :=
   (relKind? env n).isSome || (relModExt.getState env).contains (modOf env n)
 
+/-- A structure declared under `Rel.Core` (`InitialAlgebra`, `RelObj`). -/
+def isCoreStruct (env : Environment) (s : Name) : Bool := isStructure env s && (`Rel.Core).isPrefixOf (modOf env s)
+
 /-- A Core class-level constant: `n` or its namespace is a structure declared under `Rel.Core` (`DivisionAllegory.thin`,
-    `RelObj.of`); read from the declarations, so a new Core structure is vocabulary with no list to extend. -/
+    `RelObj.of`), or `n` names an instance of one (`Lang.listSnoc : Core.InitialAlgebra …`, whose `alpha` is the snoc
+    algebra; decision E); read from the declarations, so a new Core structure is vocabulary with no list to extend. -/
 def isCore (env : Environment) (n : Name) : Bool :=
-  [n, n.getPrefix].any fun s => isStructure env s &&
-    (`Rel.Core).isPrefixOf (modOf env s)
+  [n, n.getPrefix].any (isCoreStruct env) ||
+    ((env.find? n).bind (·.type.getForallBody.getAppFn.constName?)).any (isCoreStruct env)
 
 /-- The declarations of the current module a source range holds, in source order, auxiliary ones left out: internal
     names (matchers, `_proof`), constructors and recursors, and what has no source range (equation lemmas). -/
@@ -66,6 +70,8 @@ def declsIn (rng : Lean.Syntax.Range) : CommandElabM (Array (Name × ConstantInf
     -- a `private` declaration's name is internal only by its `_private` prefix: read the name it was written with
     if (privateToUserName c).isInternalDetail then continue
     if info matches .ctorInfo _ | .recInfo _ then continue
+    -- a `notation`/`infixl` declares its parser under the syntax kind it adds: Lean's syntax, no Rel declaration
+    if Parser.isValidSyntaxNodeKind (← getEnv) c then continue
     let some dr ← findDeclarationRanges? c | continue
     let p := fm.ofPosition dr.range.pos
     if rng.contains p then out := out.push (p.byteIdx, c, info)
@@ -90,8 +96,23 @@ syntax (name := relModule) "rel_module" : command
 def coreVocab : List Name :=
   [``Relation.Comp, ``flip, ``Eq, ``LE.le, ``Min.min, ``Max.max, ``Bot.bot, ``Top.top, ``SDiff.sdiff, ``Compl.compl,
    ``HAdd.hAdd, ``And, ``Or, ``Not, ``Iff, ``_root_.Rel,
+   -- the sum relator's map as Mathlib names it, the `rel_norm` form of `[R inl, S inr]` (decision E)
+   ``Sum.LiftRel,
+   -- a function as its relation: `graph I.alpha` is the algebra `α` of a Core `InitialAlgebra` (decision E)
+   ``Rel.Core.Rel.graph,
+   -- the adjunction of two orders, as Mathlib names it (owner F, 2026-12-16)
+   ``GaloisConnection,
    -- the class-level spelling of a hom, `≫` and `𝟙` (a law over `[Allegory C]`), as `Relation.Comp`/`Eq` are the root's
    ``Quiver.Hom, ``CategoryTheory.CategoryStruct.comp, ``CategoryTheory.CategoryStruct.id]
+
+/-- The byte of a Char literal `'a'` written at the `char` atom: `Char.toUInt8 (Char.ofNat k)`, `k` a raw natural literal
+    below 256 (the coercion `Rel.Prog` declares applied to what Lean elaborates `'a'` to); `Char.ofNat` of any other
+    term, or a code point no byte holds, is none (owner A, 2026-12-17). -/
+def charLit? (e : Lean.Expr) : Option Nat := match e.consumeMData.getAppFnArgs with
+  | (``Char.toUInt8, #[c]) => match c.consumeMData.getAppFnArgs with
+    | (``Char.ofNat, #[k]) => k.consumeMData.rawNatLit?.filter (· < 256)
+    | _ => none
+  | _ => none
 
 /-- The constants of `e` outside `ok`. An instance or a proof argument is skipped by its binder, not by its name: it
     is chosen by its type (a proof is irrelevant), which is itself read. -/
@@ -102,6 +123,8 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
   match e with
   | .const n _ => unless ok n do modify (·.push n)
   | .app .. =>
+    -- a Char literal is admitted whole, as a number literal is by `OfNat.ofNat`; its parts are no vocabulary alone
+    if (charLit? e).isSome then return
     let f := e.getAppFn
     let args := e.getAppArgs
     offVocab ok f
@@ -110,8 +133,14 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
     for a in args do
       -- an instance reached as an explicit argument (`Lattice.toSemilatticeInf` handed to a parent projection) is
       -- chosen by its type as well
-      unless (info.paramInfo[i]?.map fun p => p.isInstImplicit || p.isProp).getD false ||
-          (← isClass? (← inferType a)).isSome do offVocab ok a
+      -- an implicit type (`Relation.Comp`'s carrier) or Core structure (the relator of `(listSnoc A).alpha`) is the
+      -- object a relation lives at, not a relation; any other implicit may be written (`(R := …)`) and is read
+      let t ← inferType a
+      let obj := fun _ : Unit => do
+        let t ← whnfR t
+        pure (t.isSort && !t.isProp || t.getAppFn.constName?.any (isCoreStruct (← getEnv)))
+      unless (info.paramInfo[i]?.map fun p => p.isInstImplicit || p.isProp).getD false || (← isClass? t).isSome ||
+          (!(info.paramInfo[i]?.map (·.isExplicit)).getD true && (← obj ())) do offVocab ok a
       i := i + 1
   | .lam .. => lambdaTelescope e fun xs b => do
     for x in xs do
@@ -121,7 +150,9 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
     for x in xs do
       unless (← getFVarLocalDecl x).binderInfo.isInstImplicit do offVocab ok (← inferType x)
     offVocab ok b
-  | .letE _ t v b _ => do offVocab ok t; offVocab ok v; offVocab ok (b.instantiate1 v)
+  -- `b` reads `v` through a local, as `instantiate1 v` would read it again: nested `have`s (a long list literal) were
+  -- read 2^depth times
+  | .letE n t v b _ => do offVocab ok t; offVocab ok v; withLetDecl n t v fun x => offVocab ok (b.instantiate1 x)
   | .mdata _ b => offVocab ok b
   | .proj _ _ b => offVocab ok b
   | _ => pure ()
@@ -167,6 +198,34 @@ initialize registerBuiltinAttribute {
         throwError m!"@[rel] {m}"
     modifyEnv (relExt.addEntry · (decl, law)) }
 
+/-- One direction of a cited `↔` or Galois connection, as Mathlib names it, which a calc step may apply to a Rel citation
+    (owner F, 2026-12-16): a connection is cited whole and used one way, never restated as two half theorems. -/
+def directions : List Name :=
+  [``Iff.mp, ``Iff.mpr, ``GaloisConnection.le_u, ``GaloisConnection.l_le, ``GaloisConnection.le_iff_le]
+
+/-- The head of the smallest term the info trees record from the start of `t` over all of it (`t` itself, or the
+    application `t` heads, which is all an applied projection records): the constant it applies (`Iff.mp`), or for a
+    primitive projection its structure field (`Iff.mp` again). -/
+def elabHeads (t : Syntax) : CommandElabM (Array Name) := do
+  let env ← getEnv
+  let some r := t.getRange? | return #[]
+  let hs := (← getInfoTrees).foldl (init := #[]) fun acc tree => tree.foldInfo (init := acc) fun _ i acc =>
+    match i with
+    | .ofTermInfo ti => match ti.stx.getRange? with
+      | some q => if q.start != r.start || q.stop < r.stop then acc else
+        match ti.expr.consumeMData.getAppFn.consumeMData with
+        | .const c _ => acc.push (q.stop, c)
+        | .proj s k _ => match (getStructureFields env s)[k]? with | some f => acc.push (q.stop, s ++ f) | none => acc
+        | _ => acc
+      | none => acc
+    | _ => acc
+  let some m := hs.foldl (fun m (p, _) => some (match m with | some m => min m p | none => p)) none | return #[]
+  return hs.filterMap fun (p, c) => if p == m then some c else none
+
+/-- The identifiers of `stx`: the names a `fun` binds. -/
+partial def idsOf (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
+  if stx.isIdent then acc.push stx.getId else stx.getArgs.foldl (fun a s => idsOf s a) acc
+
 /-- The names a signature binds: a proof term may cite them as hypotheses. -/
 partial def binderIds (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
   if stx.isOfKind ``Parser.Term.explicitBinder || stx.isOfKind ``Parser.Term.implicitBinder ||
@@ -200,7 +259,7 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
     else if t.isIdent then
       unless locals.contains t.getId.getRoot do
         let rs ← resolveGlobalName t.getId
-        unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || rel n do
+        unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || rel n || directions.contains n do
           fail t s!"cites {rs.map (·.1)}, which is no Rel declaration"
             m!"`{thm}`, calc step at {← line t}: `{(rs.map (·.1))}` is no Rel declaration"
     -- the term forms §6 admits: a citation applied to arguments (named ones too), parentheses and `_`; any other
@@ -210,6 +269,19 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
       for a in t[1].getArgs do
         checkStep fail rel thm locals (if a.isOfKind ``Parser.Term.namedArgument then a[3] else a)
     else if t.isOfKind ``Parser.Term.paren then checkStep fail rel thm locals t[1]
+    -- `Core.RelObj.{0}`: the constant at a universe the normal form no longer pins
+    else if t.isOfKind ``Parser.Term.explicitUniv then checkStep fail rel thm locals t[0]
+    -- `(h).1`, `(h).mpr`, `(h).le_u`: one direction of the cited `h`, read off what the projection elaborated to
+    -- (`Iff.mp`, never `And.left`): the field name alone does not say whether `h` is an `↔`; or a field of a Core
+    -- structure (`(listSnoc A).alpha`), Core vocabulary as its name is
+    else if t.isOfKind ``Parser.Term.proj then
+      let hs ← elabHeads t
+      let env ← getEnv
+      unless hs.any fun h => directions.contains h || isCore env h do
+        fail t s!"projects to {hs.toList.eraseDups}, which is no direction of an ↔ or a Galois connection"
+          m!"`{thm}`, calc step at {← line t}: `{t}` elaborates to {toString hs.toList.eraseDups}, no direction of an `↔` or a \
+            Galois connection ({toString directions})"
+      checkStep fail rel thm locals t[0]
     else if t.isOfKind ``Parser.Term.hole then pure ()
     else if (`Lean.Parser.Term).isPrefixOf t.getKind then
       fail t s!"{t.getKind} is a bare Lean term" m!"`{thm}`, calc step at {← line t}: `{t.getKind}` is a bare Lean term; a step is a cited Rel \
@@ -269,7 +341,8 @@ def progLinter : Linter where
     -- a Core class-level definition (`dom`, `est`) is Rel as in the vocabulary (owner D, 2026-12-15); a Core law is
     -- cited once marked `@[rel law]` (doc :202). Under `rel.coreCheck` every Rel.Core declaration is Rel, as a
     -- rel_module's are, and the package's `@[rel law]` names, which the Core module cannot import, are `coreLaws`.
-    let rel := fun n => isRel env n || (isCore env n && !(env.find? n matches some (.thmInfo _))) ||
+    -- a term argument of a citation may use the vocabulary a statement does (`Sum.LiftRel`, `graph`)
+    let rel := fun n => isRel env n || (isCore env n && !(env.find? n matches some (.thmInfo _))) || coreVocab.contains n ||
       core && (laws.contains n || (`Rel.Core).isPrefixOf (modOf env n))
     -- under `rel.coreCheck` a failure is recorded for the gate, with a rule text free of line numbers
     let fail (thm : Name) (s : Syntax) (rule : String) (m : MessageData) : CommandElabM Unit :=
@@ -301,12 +374,29 @@ def progLinter : Linter where
         fail thm stx "declared by no `theorem` command" m!"`{thm}`: a Rel theorem is declared by `theorem`"
       let locals := binderIds d[2] ((← getScope).varDecls.foldl (fun a b => binderIds b.raw a) #[])
       let v := d[3]
+      let calcSteps (locals : Array Name) (c : Syntax) : CommandElabM Unit := do
+        unless c[1][0][1].isNone do checkStep (fail thm) rel thm locals c[1][0][1][1]
+        for s in c[1][1].getArgs do checkStep (fail thm) rel thm locals s[2]
+      -- a Galois connection is proved by Mathlib's constructor from its unit and counit, B&dM's (and Mathlib's
+      -- `monotone_intro`) reading of an adjunction of orders: each argument `fun xs =>` a step or a calc (owner F)
+      let gal := v.isOfKind ``Parser.Command.declValSimple && v[1].isOfKind ``Parser.Term.app &&
+        (← getConstInfo thm).type.getForallBody.isAppOf ``GaloisConnection &&
+        (← resolveGlobalName v[1][0].getId).any (·.1 == ``GaloisConnection.monotone_intro)
+      if gal then
+        for a in v[1][1].getArgs do
+          let a := if a.isOfKind ``Parser.Term.paren then a[1] else a
+          match a with
+          | `(fun $bs* => $b) =>
+            let ls := locals ++ bs.foldl (fun acc x => idsOf x.raw acc) #[]
+            if b.raw.isOfKind ``Lean.calc then calcSteps ls b else checkStep (fail thm) rel thm ls b
+          | _ => fail thm a "a monotone_intro argument other than fun xs => a step or a calc" m!"`{thm}`: each \
+              argument of `GaloisConnection.monotone_intro` is `fun xs =>` a calc step or a calc"
+        continue
       unless v.isOfKind ``Parser.Command.declValSimple && v[1].isOfKind ``Lean.calc do
         fail thm v "not proved by one calc" m!"`{thm}`: a Rel theorem is proved by one `calc` (`:= calc …`)"
         continue
       let steps := v[1][1]
-      unless steps[0][1].isNone do checkStep (fail thm) rel thm locals steps[0][1][1]
-      for s in steps[1].getArgs do checkStep (fail thm) rel thm locals s[2]
+      calcSteps locals v[1]
       -- one step that cites one theorem restates it (no one-liner wrappers); a `rel_step` unfolding is a real step
       if marked && steps[1].getArgs.isEmpty && !steps[0][1].isNone then
         let t := steps[0][1][1]

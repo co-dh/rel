@@ -2806,6 +2806,9 @@ partial def rel : Expr → String
   | .whr _ x e b => s!"(let {id tk x} := {rel e}; {rel b})"
   | .col .. => no "column"
   | .each .. => no "each"
+  -- `Expr.lift` is only made by `#rel_compile`, which reads it back from this term; `ι` the key
+  | .lift _ t b => s!"({if t then "famTest" else "fam"} fun ι => {rel b})"
+  | .fibre _ F => s!"(fib {rel F} ι)"
 
 /-- `{A B : Obj}` for the object variables of `os`. -/
 def objs (os : List OExp) : String :=

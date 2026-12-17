@@ -1,40 +1,40 @@
-import Rel.Programs.Prelude
+import Rel.Programs.FrameCalc
+
+rel_module
 
 /-! Stage 1 of `doc/dataframe-design.zh.typ` (§6): a two-column frame filtered, grouped by its key and summed per
     group, in the design's position form (§1.2, §2, §3.1), positions `P` standing for `N` below `m = 8`.
 
-    `frame` is the program as the design writes it: the frame `x` is an `input` typed by the schema `S` (D.9), each
-    column read as `x col S "…"` (D.11), and the `check` gives `x` its table by `where`. -/
+    `out` is the program as the design writes it: the frame `x` (schema `S = {k : K, v : N}`, the product `K × N`) is
+    its parameter, each column its projection. -/
+
+open Rel Rel.Prog Rel.Prelude
 
 namespace Rel.Lang.TestFrame
 
--- F10: the list form's `groups(k)` through `strₗ`, which the language does not have
-/-- error: line 20, col 36: unknown name 'str' -/
-#guard_msgs in
-open Rel.Programs.prelude in
-rel_program frameSpec where
-    obj K = {A,B,C}
-    obj N = 0…40
-    x : 1 ⟶ [K×N] ≜ {(∗,(B,5) (A,3) (B,5) (C,1) (A,7) (C,2) (B,1) (A,3))}
-    big : N ⟶ N ≜ dom(>{(2,∗)})
-    sel(k : C ⟶ K) : K×[C] ⟶ [C] ≜ strₗ filter(cor(k°)) L(π₂)
-    out : 1 ⟶ [K×N] ≜ x filter(dom(π₂ big)) Λ(⟨∋π₁, 𝟙⟩⟨π₁, sel(π₁)⟩) elems L(𝟙 × (L(π₂) sum))
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 2
+abbrev K.A : K.El := 0
+abbrev K.B : K.El := 1
+abbrev K.C : K.El := 2
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 40
+abbrev P : Obj := Obj.long
+def P.U : P ⟶ P := range 0 7
 
-open Rel.Programs.prelude in
-rel_program frame where
-    obj K = {A,B,C}
-    obj N = 0…40
-    obj P = 0…7
-    schema S = {k : K, v : N}
-    input x : P ⟶ S from "frame"
-    big : N ⟶ N ≜ dom(<°{(2,∗)})
-    keep : P ⟶ P ≜ dom(x col S "v" big)
-    groups : K ⟶ P ≜ (keep x col S "k")°
-    out : K ⟶ N ≜ dom(groups) Λ(groups) elems L(x col S "v") sum
-    test out = {(A,13),(B,10)} where x ≜ {(0,(B,5)),(1,(A,3)),(2,(B,5)),(3,(C,1)),(4,(A,7)),(5,(C,2)),(6,(B,1)),(7,(A,3))}
+def big : N ⟶ N := Row.dom ((«<» N.U)° ≫ ({(2, ())} : N ⟶ Obj.one))
+def keep (x : P ⟶ K × N) : P ⟶ P := Row.dom (x ≫ π₂ ≫ big)
+def groups (x : P ⟶ K × N) : K ⟶ P := (keep x ≫ x ≫ π₁)°
+def out (x : P ⟶ K × N) : K ⟶ N := Row.dom (groups x) ≫ Λ (groups x) ≫ elems ≫ L (x ≫ π₂) ≫ sum
+
+def x₁ : P ⟶ K × N :=
+  {(0, (K.B, 5)), (1, (K.A, 3)), (2, (K.B, 5)), (3, (K.C, 1)), (4, (K.A, 7)), (5, (K.C, 2)), (6, (K.B, 1)), (7, (K.A, 3))}
+def out₁ : K ⟶ N := out x₁
+
+#rel_compile prog
 
 -- by hand: `keep` is the positions 0 1 2 4 7; A's are 1 4 7 (3+7+3), B's 0 2 (5+5), C has none. B's two rows both
 -- hold 5: the sum runs over positions, so they count twice.
-
+#guard (prog.out₁.map Tab.toList).toOption == some [(K.A, 13), (K.B, 10)]
 
 end Rel.Lang.TestFrame

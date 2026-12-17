@@ -16,6 +16,7 @@ public import Rel.Run.Cast
 public import Rel.Run.Cata
 public import Rel.Run.TreeMap
 public import Rel.Run.Pull
+public import Rel.Run.Distinct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -262,15 +263,16 @@ open Rel Gen
 def after (A B : Obj) (f : {K : Obj} → Tab K A → Except String (Tab K B)) : Rel A B :=
   ofVals A B fun X => do f (← Tab.idU X)
 
-/-- One side of `cmp`: `U` run knowing its domain is the values `s` the context knows of that side, its `dom`, cut
-    to `s` (`idU ≫ dom U`); `dom U` run closed where the context knows none, and where that fails (an infinite
-    universe, `𝟙`) the message naming `op` and the side `w`. -/
+/-- One side of `cmp`: `dom U`, `U` run knowing its domain is the values `s` the context knows of that side, or run
+    closed where the context knows none, and where that fails (an infinite universe, `𝟙`) the message naming `op` and
+    the side `w`. Not cut to `s` (`idU ≫ dom U`, a self-composition): `cmp` answers only on the pairs within `s`
+    (`cmp_side`), so a row of `dom U` outside `s` changes no answer. -/
 def cmpSide (op w : String) {t : QAtomicType} (U : Rel (.atom t) (.atom t)) (s : Option ((n : USize) × Vals (.atom t) n)) :
     Except String ((n : USize) × Vals (.atom t) n) := do
   let u ← (U.runE ⟨s, none, none⟩).mapError fun e => if s.isSome then e else
     s!"{op} on an unbounded object: nothing bounds its {w} side; compose it with a table on that side ({e})"
   let d ← u.dom
-  s.elim (pure ⟨d.n, d.key⟩) fun c => do let t ← (← Tab.idU c.2).comp d; pure ⟨t.n, t.key⟩
+  pure ⟨d.n, d.key⟩
 
 /-- `K ≫ o ≫ L` on `U`'s universe, the two sides as `cmpSide` reads them (§0 `Known`): on the pairs `P` a meet hands
     it, `P` cut to those sides and tested pair by pair (`Tab.cmpPairs`); else CROSS of the sides (`Tab.cmpOn`). -/
@@ -299,6 +301,11 @@ def elems (A B C : Obj) (R : Rel A B)
     any key reads every row of `R`; the context cuts the table (`Rel.Reps` reads it on the context's sides). -/
 def ofRel (A B C D : Obj) (R : Rel A B) (f : Tab A B → Except String (Tab C D)) : Rel C D :=
   lift1 f (fun _ => {}) R
+/-- A row whose table `f` makes from its two relations' whole tables (`lastBy`, `sumBy`), each run in no context, as
+`ofRel` runs its one. -/
+def ofRel2 (A B C D E F : Obj) (R : Rel A B) (S : Rel C D) (f : Tab A B → Tab C D → Except String (Tab E F)) :
+    Rel E F :=
+  lift2 f (fun _ => {}) (fun _ => {}) R S
 /-- `f` on the pairs `X = (i, a)` in demand and `R` run knowing its domain is their keys `i`: the wrapper of a row
     given a family `R : I ⟶ C` (`flat`). -/
 def onKeys (I A B C : Obj) (R : Rel I C)
@@ -447,6 +454,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("filter", ``Tab.filter),
    ("positions", ``Tab.positions),
    ("asc", ``Tab.asc),
+   ("distinct", ``Tab.distinct), ("lastBy", ``Tab.lastBy), ("sumBy", ``Tab.sumBy),
    ("sums", ``Tab.sums),
    ("takewhile", ``Tab.takewhile),
    ("loop", ``Tab.loop),

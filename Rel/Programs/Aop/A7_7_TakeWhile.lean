@@ -39,10 +39,10 @@ theorem takewhileMonoCons (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ 
   ⟨π₁, π₂ ≫ Q⟩ ≫ (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil)
   -- composition over ∪
   _ = ⟨π₁, π₂ ≫ Q⟩ ≫ ⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
-    rel_step [] (Core.Rel.comp_union (pair π₁ (π₂ ≫ Q)) (pair (π₁ ≫ p) π₂ ≫ cons) discNil)
+    rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (pair π₁ (π₂ ≫ Q)) (pair (π₁ ≫ p) π₂ ≫ cons) discNil)
   -- relator: (𝟙 × Q)(p × 𝟙) = p × Q
   _ = ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ ⟨π₁, π₂ ≫ Q⟩ ≫ discNil := by
-    rel_step [pair, π₁, π₂, prod] (Core.Rel.rpair_rprodMap π₁ (π₂ ≫ Q) p 𝟙)
+    rel_step [] (Core.Rel.rpair_rprodMap π₁ (π₂ ≫ Q) p 𝟙)
   -- ⊸ nil is greatest
   _ ≤ ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ⊔ discNil := by rel_step [] (takewhileMonoDisc Q)
   -- cons keeps the length: (p × Q)cons ⊑ (p × 𝟙)cons Q
@@ -50,7 +50,7 @@ theorem takewhileMonoCons (p : A ⟶ A) (Q : A.L ⟶ A.L) (hQ : ⟨π₁, π₂ 
   -- nil Q = nil
   _ ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q ⊔ discNil ≫ Q := by rel_step [] hN
   -- composition over ∪
-  _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := by rel_step [] (Core.Rel.union_comp (pair (π₁ ≫ p) π₂ ≫ cons) discNil Q)
+  _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons ⊔ discNil) ≫ Q := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (pair (π₁ ≫ p) π₂ ≫ cons) discNil Q)
 
 /-- companion 7.2.4d (p.56), both branches: takewhile's algebra `[nil, (p × 𝟙)cons ∪ ⊸nil]` is monotone on `Q`
 (stronger form: any `Q` that `cons` commutes past and that keeps `[]`, `R°` for `R = length ≤ length°` an instance). -/
@@ -87,7 +87,8 @@ theorem takewhileStep (p : A ⟶ A) (Q : A.L ⟶ A.L) (hb : (nil : A × A.L ⟶ 
       (lamSimpleEntire consSimple)) (lamSimpleEntire nilSimple)))
   -- est of a two-branch join over the partition dom(π₁ p) ∪ (𝟙 - dom(π₁ p)) = 𝟙, cons beating nil strictly
   _ = dom (π₁ ≫ p) ≫ cons ⊔ (𝟙 - dom (π₁ ≫ p)) ≫ nil := by
-    rel_step [] (Core.Rel.lam_sup_comp_est Q consSimple nilSimple hb hs (idLeOfEntire consEntire)
+    rel_step [] (Core.PowerAllegory.lam_sup_comp_est (C := Core.RelObj) Q consSimple nilSimple hb hs (idLeOfEntire consEntire)
       (sup_sdiff_cancel_right (domLeId (π₁ ≫ p))) inf_sdiff_self_right)
 
 end Rel.Programs.Aop
+

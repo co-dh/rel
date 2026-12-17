@@ -104,17 +104,9 @@ warning: #rel_compile: no `Rel.Programs.knapsack.specSeq.den`: simp leaves the r
 #guard_msgs in
 #rel_compile prog
 
-/-- **knap_spec**, companion (8.4.1a) step 1 (knap-laws, p.95; B&dM p.206), cata-fusion with the weights non-negative:
-    `Λ(subseq within(w)) est(R) = Λ⦇nil, S⦈ est(R)`, `s = p`. The book's premises, point-free: the empty packing fits (`nil within = nil`, true as
-    `w ≥ 0`) and a packing that fits extends one that fits (`snoc within = (within × 𝟙) snoc within`, the book's
-    "weights non-negative"). `Num` is a signed `long`, so `hw` is false over the type and the #guard below stays. -/
-theorem knapSpec (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil)
-    (hw : snoc ≫ within = (within × 𝟙) ≫ snoc ≫ within) : s = p :=
-  calc s = p := by rel_step [s, p] (foldDropFusion hnil hw)
-
+-- (8.4.1a) step 1, cata-fusion on the invariant packings: `Rel.Programs.Aop.knapSpec` (A8_4_Knapsack.lean)
 #guard prog.specFold.map Tab.toList == prog.specSeq.map Tab.toList
--- (8.4.1a) steps 2-3, Theorem 8.2 (`Core.InitialAlgebra.thinningList`) and (8.4.2a): no calc, the prelude's `merge`,
--- `thinL`, `filter`, `est` carry no `Core.Sorting` instance ((8.6)-(8.10)) and `cpr` no `Core.ListCp` ((8.11))
+-- (8.4.1a) steps 2-3, Theorem 8.2 with the body split (8.4.2a): `Rel.Programs.Aop.knapLaws` (A8_4_Knapsack.lean)
 #guard prog.p.map Tab.toList == prog.s.map Tab.toList
 #guard (do let a ← prog.knap; let b ← prog.s; pure (a.toList.all b.toList.contains)) == .ok true
 #guard prog.s.map Tab.toList == .ok [(K.a, [(5, 4), (6, 5)]), (K.b, [(2, 2), (9, 8)]), (K.c, [(1, 9)]),

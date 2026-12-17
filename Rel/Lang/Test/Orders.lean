@@ -1,67 +1,64 @@
-import Rel.Lang.Test.Common
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Lang.Test
+rel_module
 
-open Tab Rel.Lang Rel.Alg Rel
+/-! `<` at objects no atom of `cmpRow`'s `num` stores (O2): the prelude's `lt`, lexicographic at a pair
+    (`Obj.lt_prod`), never the row. The old file's `test e₁ = e₂` rows on these fixtures are `#guard`s comparing
+    both sides (`doc/rel-lean-subset.zh.typ`, `test e = f` → `#guard`).
+    Not ported: `≤` at a pair and `<`, `≤` at `1+N` (the rel_module prelude defines `lt` at pairs only, no `le`
+    and no order at a sum); the rows at `[C]×[C]` (arch §4 row 9: `[char]` has no universe); the two `errAt` rows,
+    which read the `rel_program` text front end. -/
 
-/-! `lt`, `le` at objects no atom of `cmpRow`'s `num` stores (O2): the text runs, `Obj.lt` at that object, never the
-    row. Each strict order is checked as one: on every pair exactly one of `lt`, `lt` swapped, `=` holds. -/
+namespace Rel.Lang.Test.Orders
+open Rel Rel.Prog Rel.Prelude
 
-open Rel.Programs.prelude in
-rel_program ltObjs where
-    obj N = 0…4
-    obj C : char
-    p : N ⟶ (N×N)×(N×N) ≜ {(0,((0,1),(1,0))),(1,((1,0),(0,1))),(2,((1,1),(1,1)))}
-    s : N ⟶ [C]×[C] ≜ {(0,("ab","b")),(1,("b","ab")),(2,("a","ab")),(3,("ab","ab")),(4,("","a"))}
-    -- `inl ∗ < inr n` (null below every value), `inr` in N's order
-    v : N ⟶ (1+N)×(1+N) ≜ ⟨⊤(N,1) inl, inr⟩ ∪ ⟨inr, < inr⟩ ∪ ⟨inr, inr⟩
-    test v lt = ⟨⊤(N,1) inl, inr⟩ ∪ ⟨inr, < inr⟩
-    test v le = v
-    test dom(p lt) ∪ dom(p ⟨π₂,π₁⟩ lt) ∪ dom(p dom(π₁ ∩ π₂)) = dom(p)
-    test dom(p lt) ∩ dom(p ⟨π₂,π₁⟩ lt) = 𝟘
-    test dom(p lt) ∩ dom(p dom(π₁ ∩ π₂)) = 𝟘
-    test dom(s lt) ∪ dom(s ⟨π₂,π₁⟩ lt) ∪ dom(s dom(π₁ ∩ π₂)) = dom(s)
-    test dom(s lt) ∩ dom(s ⟨π₂,π₁⟩ lt) = 𝟘
-    test dom(s lt) ∩ dom(s dom(π₁ ∩ π₂)) = 𝟘
-    test p le = (p lt) ∪ (p dom(π₁ ∩ π₂))
-    test s le = (s lt) ∪ (s dom(π₁ ∩ π₂))
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 4
+def p : N ⟶ (N × N) × (N × N) := {(0, ((0, 1), (1, 0))), (1, ((1, 0), (0, 1))), (2, ((1, 1), (1, 1)))}
+def pLt : N ⟶ N := dom (p ≫ cor (· < ·))
+def pGt : N ⟶ N := dom (p ≫ pair π₂ π₁ ≫ cor (· < ·))
+def pEq : N ⟶ N := dom (p ≫ dom (π₁ ⊓ π₂))
+def pLtEq : N ⟶ (N × N) × (N × N) := p ≫ cor (· < ·) ⊔ p ≫ dom (π₁ ⊓ π₂)
 
+/-- `<` and its converse at `Q×Q`, given its universe: `(0,2) < (1,0)` (first component first). -/
+abbrev Q : Obj := Obj.long
+def Q.U : Q ⟶ Q := range 0 2
+def lo : Q ⟶ Q × Q := {(0, (0, 2))}
+def hi : Q ⟶ Q × Q := {(0, (1, 0))}
+def c1 : Q ⟶ Q × Q := lo ≫ «<» (Q.U × Q.U) ⊓ hi
+def c2 : Q ⟶ Q × Q := hi ≫ «<» (Q.U × Q.U) ⊓ lo
+def c4 : Q ⟶ Q × Q := hi ≫ («<» (Q.U × Q.U))° ⊓ lo
 
+/-- `asc(P)` at an object that is no atom runs its prelude text `(dom(P) Λ(> dom(P)) length)°`: number `j` is the
+    `j`-th smallest pair of `dom P` in `Obj.lt` order. -/
+def P : Q × Q ⟶ Q × Q := {((1, 0), (1, 0)), ((0, 2), (0, 2))}
+def a : Obj.long ⟶ Q × Q := asc (𝟙 : Obj.long ⟶ Obj.long) P
 
-/-! The operators `<`, `≤`, `>` at an object that is no atom (`Tm.cmpDef`): the pairs of `dom U` the prelude's test
-    holds at, `Obj.lt` of the object. `(0,2) < (1,0)` at `N×N` (first component first), null below every value at
-    `1+N`, no universe at `[C]` (reported). -/
+/--
+warning: #rel_compile: no `Rel.Lang.Test.Orders.pLt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ordRelDen, Bool.true]
+---
+warning: #rel_compile: no `Rel.Lang.Test.Orders.pGt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ordRelDen, Bool.true]
+---
+warning: #rel_compile: no `Rel.Lang.Test.Orders.pLtEq.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ordRelDen, Bool.true]
+---
+warning: #rel_compile: no `Rel.Lang.Test.Orders.c1.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Eq, flip, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Max.max, Pi.instMaxForall_mathlib, SemilatticeSup.toMax, Lattice.toSemilatticeSup, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.Orders.c2.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Eq, flip, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Max.max, Pi.instMaxForall_mathlib, SemilatticeSup.toMax, Lattice.toSemilatticeSup, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.Orders.c4.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.snd, Max.max, Pi.instMaxForall_mathlib, SemilatticeSup.toMax, Lattice.toSemilatticeSup, Eq, Prod.fst, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Lang.Test.Orders.a.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+-/
+#guard_msgs in
+#rel_compile prog
 
-open Rel.Programs.prelude in
-rel_program cmpObjs where
-    obj N = 0…2
-    obj C : char
-    lo : N ⟶ N×N ≜ {(0,(0,2))}
-    hi : N ⟶ N×N ≜ {(0,(1,0))}
-    test lo < ∩ hi = hi
-    test hi < ∩ lo = 𝟘
-    test lo ≤ ∩ lo = lo
-    test hi > ∩ lo = lo
-    nl : N ⟶ 1+N ≜ ⊤(N,1) inl
-    test nl < ∩ inr = inr
-    test inr < ∩ nl = 𝟘
-    test nl ≤ ∩ nl = nl
+#guard (prog.pLt.map Tab.toList).toOption == some [(0, 0)]
+#guard (prog.pGt.map Tab.toList).toOption == some [(1, 1)]
+#guard (prog.pEq.map Tab.toList).toOption == some [(2, 2)]
+#guard (do pure ((← prog.pLtEq.map Tab.toList).isPerm [(0, ((0, 1), (1, 0))), (2, ((1, 1), (1, 1)))])).toOption == some true
+#guard (prog.c1.map Tab.toList).toOption == some [(0, (1, 0))]
+#guard (prog.c2.map Tab.toList).toOption == some []
+#guard (prog.c4.map Tab.toList).toOption == some [(0, (0, 2))]
+#guard (prog.a.map Tab.toList).toOption == some [(0, (0, 2)), (1, (1, 0))]
 
-
-
-/-! `asc(P)` at an object that is no atom runs its prelude text `(dom(P) Λ(> dom(P)) length)°`: number `j` is the `j`-th
-    smallest pair of `dom P` in `Obj.lt` order. -/
-
-open Rel.Programs.prelude in
-rel_program ascObjs where
-    obj N = 0…2
-    P : N×N ⟶ N×N ≜ {((1,0),(1,0)), ((0,2),(0,2))}
-    test asc(P) = {(0,(0,2)), (1,(1,0))}
-
-
-
--- an object with no universe, and an atom with no order code
-#eval errAt "obj N = 0…2\nobj C : char\ng : [C] ⟶ [C] ≜ <\n" 3 "has no universe"
-#eval errAt "obj N = 0…2\nobj S : sym\ng : S×N ⟶ S×N ≜ <\n" 3 "has no order code"
-
-end Rel.Lang.Test
+end Rel.Lang.Test.Orders

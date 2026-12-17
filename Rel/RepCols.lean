@@ -796,8 +796,8 @@ theorem kscan_first_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
   refine ⟨ha, ?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]
+  · rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [List.map_nil, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hr
@@ -847,8 +847,8 @@ theorem kscan_null_chain {s t : QAtomicType} {n : USize} {a : Enc} {post : List 
   obtain ⟨hps, hpr⟩ := chainAll_ok hp
   have hW : (out.map fun v => if t = .u1 then v % 2 else v).size = n.toNat := by simp [hps, hos]
   refine ⟨?_, fun i hi => ?_⟩
-  · rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]; exact hW
-  rw [(wordsFoR_closed _ hW.symm _ t hfit).2.1]
+  · rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]; exact hW
+  rw [(wordsFoR_closed _ hW.symm _ t hfit _).2.1]
   have hr := hrow i (by omega)
   rw [if_neg (fun hh => by simp [hi] at hh)] at hr
   simp only [↓reduceIte, List.length_cons, List.length_nil, List.drop_succ_cons, List.drop_zero, List.nil_append, List.append_eq, List.map_id', List.map_id,
@@ -889,14 +889,10 @@ theorem colPrefixN_eq {op : Op} {K : USize} {a P : Enc} {c : Nat} (h : colPrefix
 /-- **`Arr.pos n` holds the positions**: row `c` is `c`. -/
 theorem Arr.pos_get {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (c : Fin n.toNat) :
     P.get c = c.1.toUInt64.toInt64 := by
-  unfold Arr.pos at h
-  split at h
-  · rename_i o ho
-    cases h
-    rw [Arr.get_i64]
-    show ((raw .i64 n o)[c.1]?.getD 0).toInt64 = _
-    rw [shiftCol_raw ho c.1 c.2, UInt64.add_zero]
-  · cases h
+  cases h
+  rw [Arr.get_i64]
+  show ((raw .i64 n (.pos : Enc))[c.1]?.getD 0).toInt64 = _
+  simp only [raw, Array.getElem?_map, Array.getElem?_range, c.2, if_true, Option.map_some, Option.getD_some]
 
 /-- **`Arr.pos n` read as positions**: row `c` clamped into `n` rows is `c`, `n` at most `2^63`. -/
 theorem Arr.pos_clamp {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (hn : n.toNat ≤ 2 ^ 63) (c : Fin n.toNat)

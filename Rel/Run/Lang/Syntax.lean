@@ -297,12 +297,18 @@ inductive Expr
       nested pairs left to right. `V` may be an object variable: the elements are read at each use, where the call
       has solved it (`Elab.elabE`; F1). -/
   | each (p : Pos) (v : String) (o : OExp) (body : Expr)
+  /-- `f⟪F₁, …⟫`, read by `#rel_compile` off `fam fun i => body` (`famTest` for a `test`): `body` at the key `i` of
+      a family, `fibre F` in it the fibre of `F` at `i`. The mark says "family" where the old front end guessed it
+      from the types (§e); the text front end writes none. -/
+  | lift (p : Pos) (test : Bool) (body : Expr)
+  /-- `fib F i` in a `lift` body: the family `F : I ⟶ A×B` read as its fibre `A ⟶ B` at the key. -/
+  | fibre (p : Pos) (F : Expr)
   deriving Repr, Inhabited
 
 /-- The position a term starts at. -/
 def Expr.pos : Expr → Pos
   | .name p _ | .op p .. | .app p .. | .bin p .. | .inf p .. | .conv p _ | .compl p _ | .pair p .. | .junc p .. | .fold p ..
-  | .lit p .. | .fix p .. | .col p .. | .each p .. => p
+  | .lit p .. | .fix p .. | .col p .. | .each p .. | .lift p .. | .fibre p _ => p
   | .comp a _ | .whr _ _ _ a => a.pos
 
 open Lean Elab Term in
@@ -374,10 +380,19 @@ structure Prim where
   map : Bool := false
   deriving Inhabited
 
-/-- Whether `c` is the definition of the row `x`: `x.prelude`, or its twin in the Lean prelude (`#rel_compile prelude` in
-    `Rel.Prelude`), which ports the same definition, so a program on either prelude runs the row. -/
+/-- The `rel_program prelude` and its port, the `rel_module` `Rel.Prelude` (`#rel_compile prelude`). -/
+def preludePort : Lean.Name × Lean.Name := (`Rel.Programs.prelude, `Rel.Prelude.prelude)
+/-- Each `rel_program` that holds a row's definition (`Prim.prelude`) beside its port, the `rel_module` program
+    `#rel_compile` makes of the same text, until the first goes with the last `rel_program`. -/
+def ports : List (Lean.Name × Lean.Name) :=
+  [preludePort, (`Rel.Programs.frameGroup, `Rel.Programs.FrameGroupCalc.prog)]
+/-- The programs a row's prelude constant (`Prim.prelude`) may live in: the `rel_program prelude` and its port. -/
+def preludeRoots : List Lean.Name := [preludePort.1, preludePort.2]
+
+/-- Whether `c` is the definition of the row `x`: `x.prelude`, or its twin in that program's port (`ports`), so a
+    program on either runs the row. -/
 def Prim.isDef (x : Prim) (c : Lean.Name) : Bool :=
-  x.prelude.any fun p => c == p || c == p.replacePrefix `Rel.Programs.prelude `Rel.Prelude.prelude
+  x.prelude.any fun p => c == p || ports.any fun (r, q) => r.isPrefixOf p && c == p.replacePrefix r q
 
 def consRow : Prim :=
   { sym := "cons", sig := ([], .prod (.var {} "B") (.list (.var {} "B")), .list (.var {} "B")),
@@ -403,6 +418,29 @@ def sumRow : Prim :=
 def ascRow : Prim :=
   { sym := "asc", num := [("ℕ", intAtoms)], sig := ([((.var {} "B", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
     mono := false, prelude := `Rel.Programs.prelude.asc, aop := .error "AOP declares no numbering of a set by its order", dem := .whole }
+/-- `distinct(x) ≜ firstOcc(x) x` (`Rel.Programs.frameGroup`) on a column `x : ℕ ⟶ B`: the value at each first
+    position, numbered in position order (`distinctDen`), which is the text's meaning by `Prim.den_distinctRow_body`; not `mono`: a larger `x`
+    renumbers. -/
+def distinctRow : Prim :=
+  { sym := "distinct", num := [("ℕ", intAtoms)], sig := ([((.var {} "ℕ", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
+    mono := false, prelude := `Rel.Programs.frameGroup.distinct,
+    aop := .error "AOP declares no numbering of first occurrences", dem := .whole }
+/-- `lastBy(c, v) ≜ ⟨distinct(c), agg(distinct(c) c°, last v)⟩` (`Rel.Programs.frameGroup`), q's `last v by c`: each
+    group of `c` numbered by first occurrence, its key beside `v` at its last position (`lastByDen`). -/
+def lastByRow : Prim :=
+  { sym := "lastBy", num := [("ℕ", intAtoms)],
+    sig := ([((.var {} "ℕ", .var {} "C"), some false), ((.var {} "ℕ", .var {} "D"), some false)], .var {} "ℕ",
+      .prod (.var {} "C") (.var {} "D")),
+    mono := false, prelude := `Rel.Programs.frameGroup.lastBy,
+    aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
+/-- `sumBy(c, v) ≜ ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩` (`Rel.Programs.frameGroup`), q's `sum v by c`: each
+    group's key beside the sum of `v` over its positions ascending (`sumByDen`); a group whose sum has no value drops. -/
+def sumByRow : Prim :=
+  { sym := "sumBy", num := [("ℕ", intAtoms)],
+    sig := ([((.var {} "ℕ", .var {} "C"), some false), ((.var {} "ℕ", .var {} "D"), some false)], .var {} "ℕ",
+      .prod (.var {} "C") (.var {} "D")),
+    mono := false, prelude := `Rel.Programs.frameGroup.sumBy,
+    aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
 /-- `Rᴵ`: the family `R : I ⟶ A×B` as one relation `I×A ⟶ B`, the fused form of its definition
     `⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂` (`prelude`), `R` run on the keys in demand (`Tab.flat`). -/
 def flatRow : Prim :=
@@ -515,9 +553,6 @@ def cmpRow (s : String) : Prim :=
   { sym := s, sig := ([], .prod (.var {} "N") (.var {} "N"), .prod (.var {} "N") (.var {} "N")), written := false,
     num := [("N", (atomNames.map (·.2)).filter (·.ordNum.isSome))], native := floatAtoms,
     prelude := some (.str `Rel.Programs.prelude s), aop := .error "AOP declares no order on atoms" }
-/-- The programs a row's prelude constant (`Prim.prelude`) may live in: the `rel_program prelude` and its port, the
-    `rel_module` `Rel.Prelude` (`#rel_compile prelude`), until the first goes with the last `rel_program`. -/
-def preludeRoots : List Lean.Name := [`Rel.Programs.prelude, `Rel.Prelude.prelude]
 /-- The prelude row name of the constant `c`, when `c` is a prelude's (`preludeRoots`). -/
 def preludeName? : Lean.Name → Option String
   | .str r s => if preludeRoots.contains r then some s else none
@@ -587,7 +622,7 @@ def prims : List Prim :=
      sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "ℕ")),
      prelude := `Rel.Programs.prelude.positions,
      mono := false, aop := .error "AOP declares no positions of the elements of a list that pass a test" },
-   ascRow,
+   ascRow, distinctRow, lastByRow, sumByRow,
    -- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of
    -- `agg(dom(x) (𝟙 × ≥) dom(x), F(x) ⦇[0, plus]⦈)` (`rowDens`). Not `mono`: a larger `x` changes the sums. Its
    -- definition is, as `asc`'s, no text `build` runs. The positions `P` and the values `V` are two objects: only
@@ -663,6 +698,8 @@ partial def Expr.subst (σ : List (String × Expr)) : Expr → Expr
   | .fix p l x b => .fix p l x (b.subst (σ.filter (·.1 != x)))
   | .whr p x e b => .whr p x (e.subst σ) (b.subst (σ.filter (·.1 != x)))
   | .each p v o b => .each p v o (b.subst (σ.filter (·.1 != v)))
+  | .lift p t b => .lift p t (b.subst σ)
+  | .fibre p F => .fibre p (F.subst σ)
 
 /-- Every name `e` mentions, bound or free, operators applied included: a variable not among them captures nothing
     in `e`. -/
@@ -678,6 +715,7 @@ partial def Expr.names : Expr → List String
   | .fix _ _ x b => x :: b.names
   | .whr _ x e b => x :: (e.names ++ b.names)
   | .each _ v _ b => v :: b.names
+  | .lift _ _ b | .fibre _ b => b.names
 
 /-- The factors of a composition, in order: composition is associative, so its grouping says nothing. -/
 def Expr.factors : Expr → List Expr
@@ -716,7 +754,7 @@ partial def Expr.ordered : Expr → Bool
   | .fold _ _ r => r.ordered
   | .conv _ a | .compl _ a => a.ordered
   | .lit .. | .col .. => false
-  | .fix _ _ _ b => b.ordered
+  | .fix _ _ _ b | .lift _ _ b | .fibre _ b => b.ordered
   | .whr _ _ e b => e.ordered || b.ordered
   | .each _ _ _ b => b.ordered
 
@@ -867,7 +905,7 @@ partial def Expr.eachVars : Expr → List String
   | .op _ _ os as => os.flatMap OExp.eachVars ++ as.flatMap (·.eachVars)
   | .app _ _ as => as.flatMap (·.eachVars)
   | .comp a b | .bin _ _ a b | .pair _ a b | .junc _ a b | .inf _ _ a b | .whr _ _ a b => a.eachVars ++ b.eachVars
-  | .fold _ _ r | .conv _ r | .compl _ r | .fix _ _ _ r => r.eachVars
+  | .fold _ _ r | .conv _ r | .compl _ r | .fix _ _ _ r | .lift _ _ r | .fibre _ r => r.eachVars
   | .lit _ _ ty => (ty.map fun (a, b) => a.eachVars ++ b.eachVars).getD []
   | .col _ s _ => s.eachVars
   | .each _ _ o b => o.vars ++ o.eachVars ++ b.eachVars
@@ -904,6 +942,8 @@ partial def Expr.render (l : Nat) (full : Bool := false) : Expr → String
     let as := if args.isEmpty then "" else "(" ++ ", ".intercalate (args.map (Expr.render 0 full)) ++ ")"
     o.sym ++ os ++ as
   | .app _ n args => n ++ "(" ++ ", ".intercalate (args.map (Expr.render 0 full)) ++ ")"
+  | .lift _ t b => s!"{if t then "famTest" else "fam"}({b.render 0 full})"
+  | .fibre _ F => s!"fib({F.render 0 full})"
   | .comp (.bin _ .symDiv (.op _ .id [] []) (.op _ .mem [] [])) (.op _ .E [] [a]) =>
     let s := if full then s!"(𝟙 ÷ ∋) E({a.render 0 full})" else s!"(𝟙÷∋)E({a.render 0 full})"
     if full || l ≥ 1 then s!"({s})" else s

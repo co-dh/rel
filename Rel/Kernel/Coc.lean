@@ -162,16 +162,18 @@ def nulBlock (B : Nat) (step : UInt64) (w n b : Nat) (x nul : ByteArray) (u : Bo
 `Column.bitAt nul i`: `(base, max, sum, frame, width byte)`. A block holding a null is `nulBlock`'s, its frame its base
 (below its least value, not equal to it);
 any other is `blockOf`'s extremes, sum and width with the minimum as frame, so no key lies outside it (owner decision T:
-no patches). Which blocks reserve residual 0 for the null is decided here and nowhere else. -/
+no patches), its width at least `wd` (at most 64): a writer that lays the block out before its rows are computed
+(`Sink::direct` on a bound, `kscanFloor`) may make it wider than its keys need. Which blocks reserve residual 0 for the
+null is decided here and nowhere else. -/
 def planBlock (lg : Nat) (step : UInt64) (w n : Nat) (x nul : ByteArray) (b : Nat) (u : Bool := false)
-    (z : Int64 := Int64.minValue) : Int64 × Int64 × UInt64 × Int64 × Nat :=
+    (z : Int64 := Int64.minValue) (wd : Nat := 0) : Int64 × Int64 × UInt64 × Int64 × Nat :=
   let lo := b * 2 ^ lg
   if (Array.range (min (lo + 2 ^ lg) n - lo)).any fun j => Rel.Column.bitAt nul (lo + j) then
     let (mn, mx, s, d) := nulBlock (2 ^ lg) step w n b x nul u z
     (mn, mx, s, mn, d)
   else
   let (mn, mx, s, d) := blockOf (2 ^ lg) step w n b x u
-  (mn, mx, s, mn, d)
+  (mn, mx, s, mn, max d (min wd 64))
 
 /-- `encode` at blocks of `2 ^ lg` elements: the model every theorem about the encoder is stated
 over, at any `lg` the layout admits, `6 .. 16`. `encode` is this at `Column.lgEnc`. The one writer of null and non-null
@@ -182,14 +184,15 @@ so the null is tested on the block (`Column.foRNul`) and never decoded, and so d
 (tested by its key; only a caller that skipped `wordsOpt`'s check gets here); every other row is its key less `f`, over
 `step`, at `d` bits. The residual reads back (`Verify.foROpt_encode`) where `step` divides the differences of each
 block's keys and is 1 if a row is null. `crate/src/enc.rs`'s `for_meta`, `nul_meta` and their packs write the same
-bytes. `u` orders the keys unsigned (a `nat` column), `z` its forbidden word; both default to the signed column's. -/
+bytes. `u` orders the keys unsigned (a `nat` column), `z` its forbidden word; both default to the signed column's.
+`wd[b]` is block `b`'s least width (`planBlock`'s `wd`, 0 past `wd`): empty for every writer but `kscanFloor`'s. -/
 def encodeAt (lg : Nat) (step : UInt64) (width : USize) (x : ByteArray) (nul : ByteArray := .empty) (u : Bool := false)
-    (z : Int64 := Int64.minValue) : ByteArray × ByteArray :=
+    (z : Int64 := Int64.minValue) (wd : Array Nat := #[]) : ByteArray × ByteArray :=
   let w := width.toNat
   let n := x.size / w
   -- the block size once as a shift, not a `2 ^ lg` at every element
   let B := 1 <<< lg
-  let blk := fun b => planBlock lg step w n x nul b u z
+  let blk := fun b => planBlock lg step w n x nul b u z (wd.getD b 0)
   let bs := (Array.range ((n + B - 1) / B)).map blk
   -- every per-element read of a plan goes to `bs`, never `blk`: each `blk` call rereads the whole block
   let pack := (bs.foldl (init := (ByteArray.empty, 0)) fun (acc, b) (_, _, _, f, d) =>

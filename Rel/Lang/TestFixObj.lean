@@ -69,24 +69,18 @@ rel_program fixListBad where
 
 -- LF-6b: `⦇h⦈` reads its algebra from the declared view: one text, the array `[1 2 3]`, the two results of §2.2
 open Rel.Programs.prelude in
+-- the `L` and `R` views run as rel_module folds in Test/FixObj; the `L⁺` view stays: `#rel_compile` has no `fold1` row
 rel_program fixFold where
     obj N = 0…9
     obj K = {a}
-    obj L(A, X) = 1 + (A×X)
-    obj R(A, X) = 1 + (X×A)
     obj NE(A, X) = A + (A×X)
     x : K ⟶ [N] ≜ {(a,1 2 3)}
-    sR : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈
-    sL : μ(R(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈
     s1 : μ(NE(N)) ⟶ N ≜ ⦇𝟙, π₁⦈
-    test x sR = {(a,1)}
-    test x sL = {(a,0)}
     test x toNonEmpty s1 = {(a,1)}
     test x toNonEmpty s1 = x fold1(𝟙, π₁)
-    test x 𝟙 sR = x sR
     test nil toNonEmpty s1 = 𝟘
 
-/-- error: line 95, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
+/-- error: line 89, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldBare where
@@ -94,7 +88,7 @@ rel_program fixFoldBare where
     obj L(A, X) = 1 + (A×X)
     s : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ 𝟙
 
-/-- error: line 103, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
+/-- error: line 97, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldRight where
@@ -163,55 +157,55 @@ rel_program defCallCite where
     N(S : A ⟶ B) : N(A) ⟶ N(B) ≜ L(S)
     theorem nFuse(R : A ⟶ B, S : B ⟶ D) : N(R) N(S) = N(R S) by Rel.Lang.Tm.Fcomp_den
     theorem meetLe(R : A ⟶ B, S : A ⟶ B) : R ∩ S ⊑ R by Rel.Lang.TestFixObj.Tm.meetLe_den
-    lean theorem nUnder' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (listRelator.map (R0 ⊓ R1) : _root_.Rel (listRelator.F A.El) (listRelator.F B.El)) (listRelator.map R0) := calc
-        (listRelator.map (R0 ⊓ R1) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ (listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (defCallCite.meetLe.rel (A := A) (B := B) R0 R1)
-    lean theorem nStep' {A B D : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel B.El D.El) : Eq (α := _root_.Rel (List A.El) (List D.El)) (Relation.Comp (β := List B.El) (listRelator.map R0) (listRelator.map R1) : List A.El → List D.El → Prop) (listRelator.map (Relation.Comp R0 R1) : _root_.Rel (listRelator.F A.El) (listRelator.F D.El)) := calc
-        (Relation.Comp (β := B.arr.El) (listRelator.map R0) (listRelator.map R1) : _root_.Rel (List A.El) (List D.El))
-        _ = (listRelator.map (Relation.Comp R0 R1) : _root_.Rel (List A.El) (List D.El)) := by rel_step [] (Fcomp.rel (C := A) (D := B) (E := D) R0 R1)
+    lean theorem nUnder' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Core.listRelator.map (R0 ⊓ R1) : _root_.Rel (Core.listRelator.F A.El) (Core.listRelator.F B.El)) (Core.listRelator.map R0) := calc
+        (Core.listRelator.map (R0 ⊓ R1) : _root_.Rel (List A.El) (List B.El))
+        _ ≤ (Core.listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (defCallCite.meetLe.rel (A := A) (B := B) R0 R1)
+    lean theorem nStep' {A B D : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel B.El D.El) : Eq (α := _root_.Rel (List A.El) (List D.El)) (Relation.Comp (β := List B.El) (Core.listRelator.map R0) (Core.listRelator.map R1) : List A.El → List D.El → Prop) (Core.listRelator.map (Relation.Comp R0 R1) : _root_.Rel (Core.listRelator.F A.El) (Core.listRelator.F D.El)) := calc
+        (Relation.Comp (β := B.arr.El) (Core.listRelator.map R0) (Core.listRelator.map R1) : _root_.Rel (List A.El) (List D.El))
+        _ = (Core.listRelator.map (Relation.Comp R0 R1) : _root_.Rel (List A.El) (List D.El)) := by rel_step [] (Fcomp.rel (C := A) (D := B) (E := D) R0 R1)
     -- the premise `R ∩ S ⊑ R` of the citation is the row `meetLe` at its own parameters, which the match assigns:
     -- here `R`, `S` are the caller's variables 1, 0, not `meetLe`'s 0, 1
-    lean theorem nMeet' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (listRelator.map (R1 ⊓ R0) : _root_.Rel (listRelator.F A.El) (listRelator.F B.El)) (listRelator.map R1) := calc
-        (listRelator.map (R1 ⊓ R0) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ (listRelator.map R1 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (Lmono.rel (A := A) (B := B) (R1 ⊓ R0) R1 (by rel_step [] (defCallCite.meetLe.rel (A := A) (B := B) R1 R0)))
+    lean theorem nMeet' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Core.listRelator.map (R1 ⊓ R0) : _root_.Rel (Core.listRelator.F A.El) (Core.listRelator.F B.El)) (Core.listRelator.map R1) := calc
+        (Core.listRelator.map (R1 ⊓ R0) : _root_.Rel (List A.El) (List B.El))
+        _ ≤ (Core.listRelator.map R1 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (Lmono.rel (A := A) (B := B) (R1 ⊓ R0) R1 (by rel_step [] (defCallCite.meetLe.rel (A := A) (B := B) R1 R0)))
     -- a compound argument `N(S)` and a `𝟙`: the premises of `slides` are the rows `upN` and `idN`, stated at the
     -- citation's objects `Obj.inst ts [N(A), …] A'` where the rows read the caller's `N(A)` (`objNorm`)
     theorem slides(Ta : A ⟶ A', Tb : B ⟶ B', X : A' ⟶ B', Y : A' ⟶ B', X' : A ⟶ B, Y' : A ⟶ B) if Ta X ⊑ X' Tb, Ta Y ⊑ Y' Tb then Ta (X ∪ Y) ⊑ (X' ∪ Y') Tb by Rel.Lang.Tm.union_slides_den
-    lean theorem upN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (listRelator.map R0) (@up.rel B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@up.rel A) (listRelator.map R0) : List A.El → List B.El → Prop) := calc
-        (Relation.Comp (β := B.arr.El) (listRelator.map R0) (@up.rel B) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ (Relation.Comp (β := A.arr.El) (@up.rel A) (listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (upLax' (A := A) (B := B) R0)
+    lean theorem upN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (Core.listRelator.map R0) (@up.rel B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@up.rel A) (Core.listRelator.map R0) : List A.El → List B.El → Prop) := calc
+        (Relation.Comp (β := B.arr.El) (Core.listRelator.map R0) (@up.rel B) : _root_.Rel (List A.El) (List B.El))
+        _ ≤ (Relation.Comp (β := A.arr.El) (@up.rel A) (Core.listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (upLax' (A := A) (B := B) R0)
     -- a decoy sibling of `upN`'s shape: the premise `N(S) up ⊑ up N(S)` of `slides` tries it first and must refuse it
-    lean theorem downN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (listRelator.map R0) (@down.rel B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@down.rel A) (listRelator.map R0) : List A.El → List B.El → Prop) := calc
-        (Relation.Comp (β := B.arr.El) (listRelator.map R0) (@down.rel B) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ (Relation.Comp (β := A.arr.El) (@down.rel A) (listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (downLax' (A := A) (B := B) R0)
-    lean theorem idN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (listRelator.map R0 : _root_.Rel (listRelator.F A.El) (listRelator.F B.El)) (listRelator.map R0) := le_of_eq (
+    lean theorem downN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (β := List B.El) (Core.listRelator.map R0) (@down.rel B) : List A.El → List B.El → Prop) (Relation.Comp (β := List A.El) (@down.rel A) (Core.listRelator.map R0) : List A.El → List B.El → Prop) := calc
+        (Relation.Comp (β := B.arr.El) (Core.listRelator.map R0) (@down.rel B) : _root_.Rel (List A.El) (List B.El))
+        _ ≤ (Relation.Comp (β := A.arr.El) (@down.rel A) (Core.listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (downLax' (A := A) (B := B) R0)
+    lean theorem idN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Core.listRelator.map R0 : _root_.Rel (Core.listRelator.F A.El) (Core.listRelator.F B.El)) (Core.listRelator.map R0) := le_of_eq (
       calc
-        (listRelator.map R0 : _root_.Rel (List A.El) (List B.El))
-        _ = (listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (idComm.rel (A := A.arr) (B := B.arr) (listRelator.map R0)))
-    lean theorem upIdN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (listRelator.map R0) (@up.rel B ⊔ Eq) : List A.El → List B.El → Prop) (Relation.Comp (@up.rel A ⊔ Eq) (listRelator.map R0) : List A.El → List B.El → Prop) := calc
-        (Relation.Comp (listRelator.map R0) (@up.rel B ⊔ Eq) : _root_.Rel (List A.El) (List B.El))
-        _ ≤ (Relation.Comp (@up.rel A ⊔ Eq) (listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (slides.rel (A := A.arr) (A' := B.arr) (B := A.arr) (B' := B.arr) (listRelator.map R0) (listRelator.map R0) (@up.rel B) (Eq) (@up.rel A) (Eq) (by rel_step [] (upN' (A := A) (B := B) R0)) (by rel_step [] (idN' (A := A) (B := B) R0)))
+        (Core.listRelator.map R0 : _root_.Rel (List A.El) (List B.El))
+        _ = (Core.listRelator.map R0 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (idComm.rel (A := A.arr) (B := B.arr) (Core.listRelator.map R0)))
+    lean theorem upIdN' {A B : Obj} (R0 : _root_.Rel A.El B.El) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Relation.Comp (Core.listRelator.map R0) (@up.rel B ⊔ Eq) : List A.El → List B.El → Prop) (Relation.Comp (@up.rel A ⊔ Eq) (Core.listRelator.map R0) : List A.El → List B.El → Prop) := calc
+        (Relation.Comp (Core.listRelator.map R0) (@up.rel B ⊔ Eq) : _root_.Rel (List A.El) (List B.El))
+        _ ≤ (Relation.Comp (@up.rel A ⊔ Eq) (Core.listRelator.map R0) : _root_.Rel (List A.El) (List B.El)) := by rel_step [] (slides.rel (A := A.arr) (A' := B.arr) (B := A.arr) (B' := B.arr) (Core.listRelator.map R0) (Core.listRelator.map R0) (@up.rel B) (Eq) (@up.rel A) (Eq) (by rel_step [] (upN' (A := A) (B := B) R0)) (by rel_step [] (idN' (A := A) (B := B) R0)))
     -- the argument `inl` names a second summand no side does (the law rewrites a part, `N(T)` outside): the
     -- citation chooses it, a metavariable the match assigns, not the placeholder of an object variable
-    lean theorem nInl' {A B D E : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel (B.El ⊕ D.El) E.El) : Eq (α := _root_.Rel (List A.El) (List E.El)) (Relation.Comp (β := List B.El) (listRelator.map R0) (Relation.Comp (β := List (B.El ⊕ D.El)) (listRelator.map Core.Rel.inl) (listRelator.map R1)) : List A.El → List E.El → Prop) (Relation.Comp (β := List (B.El ⊕ D.El)) (listRelator.map (Relation.Comp R0 Core.Rel.inl)) (listRelator.map R1) : List A.El → List E.El → Prop) := calc
-        (Relation.Comp (β := B.arr.El) (listRelator.map R0) (Relation.Comp (β := (B.sum D).arr.El) (listRelator.map Core.Rel.inl) (listRelator.map R1)) : _root_.Rel (List A.El) (List E.El))
-        _ = (Relation.Comp (β := (B.sum D).arr.El) (listRelator.map (Relation.Comp R0 Core.Rel.inl)) (listRelator.map R1) : _root_.Rel (List A.El) (List E.El)) := by rel_step [] (nFuse.rel (A := A) (B := B) (D := B.sum D) R0 (Core.Rel.inl))
+    lean theorem nInl' {A B D E : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel (B.El ⊕ D.El) E.El) : Eq (α := _root_.Rel (List A.El) (List E.El)) (Relation.Comp (β := List B.El) (Core.listRelator.map R0) (Relation.Comp (β := List (B.El ⊕ D.El)) (Core.listRelator.map Core.Rel.inl) (Core.listRelator.map R1)) : List A.El → List E.El → Prop) (Relation.Comp (β := List (B.El ⊕ D.El)) (Core.listRelator.map (Relation.Comp R0 Core.Rel.inl)) (Core.listRelator.map R1) : List A.El → List E.El → Prop) := calc
+        (Relation.Comp (β := B.arr.El) (Core.listRelator.map R0) (Relation.Comp (β := (B.sum D).arr.El) (Core.listRelator.map Core.Rel.inl) (Core.listRelator.map R1)) : _root_.Rel (List A.El) (List E.El))
+        _ = (Relation.Comp (β := (B.sum D).arr.El) (Core.listRelator.map (Relation.Comp R0 Core.Rel.inl)) (Core.listRelator.map R1) : _root_.Rel (List A.El) (List E.El)) := by rel_step [] (nFuse.rel (A := A) (B := B) (D := B.sum D) R0 (Core.Rel.inl))
     -- a law's `X°` at `X := R S ∪ T` reads the whole relation conversed, a row's `S° R° ∪ T°` the converse pushed
     -- to the leaves: one relation once `denSimp` pushes `°` through `;` and `∪`
-    lean theorem nConvComp' {A B D : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel B.El D.El) (R2 : _root_.Rel A.El D.El) : Eq (α := _root_.Rel (List D.El) (List A.El)) (listRelator.map (Relation.Comp (flip R1) (flip R0) ⊔ flip R2) : _root_.Rel (listRelator.F D.El) (listRelator.F A.El)) (flip (listRelator.map (Relation.Comp R0 R1 ⊔ R2))) := calc
-        (listRelator.map (Relation.Comp (flip R1) (flip R0) ⊔ flip R2) : _root_.Rel (List D.El) (List A.El))
-        _ = (flip (listRelator.map (Relation.Comp R0 R1 ⊔ R2)) : _root_.Rel (List D.El) (List A.El)) := by rel_step [] (Lconv.rel (A := A) (B := D) (Relation.Comp R0 R1 ⊔ R2))
+    lean theorem nConvComp' {A B D : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel B.El D.El) (R2 : _root_.Rel A.El D.El) : Eq (α := _root_.Rel (List D.El) (List A.El)) (Core.listRelator.map (Relation.Comp (flip R1) (flip R0) ⊔ flip R2) : _root_.Rel (Core.listRelator.F D.El) (Core.listRelator.F A.El)) (flip (Core.listRelator.map (Relation.Comp R0 R1 ⊔ R2))) := calc
+        (Core.listRelator.map (Relation.Comp (flip R1) (flip R0) ⊔ flip R2) : _root_.Rel (List D.El) (List A.El))
+        _ = (flip (Core.listRelator.map (Relation.Comp R0 R1 ⊔ R2)) : _root_.Rel (List D.El) (List A.El)) := by rel_step [] (Lconv.rel (A := A) (B := D) (Relation.Comp R0 R1 ⊔ R2))
 
 -- a row whose `nil` source nothing fixes (`listFix.nilF`) is stated at every source, so a step whose `nil` follows
 -- `π₁`, at the source `A`, cites it in that context
 open Rel.Programs.prelude Rel.Programs.listFix in
 rel_program nilOpenSrc where
-    lean theorem nilAfter' {A B «nilAfter#0» «nilAfter#1» : Obj} (R0 : _root_.Rel A.El B.El) : Eq (α := _root_.Rel («nilAfter#0».El × «nilAfter#1».El) (List B.El)) (Relation.Comp (Core.Rel.graph Prod.fst) (Relation.Comp (β := List A.El) (@nilDen «nilAfter#0» A) (listRelator.map R0)) : «nilAfter#0».El × «nilAfter#1».El → List B.El → Prop) (Relation.Comp (Core.Rel.graph Prod.fst) (@nilDen «nilAfter#0» B) : «nilAfter#0».El × «nilAfter#1».El → List B.El → Prop) := calc
-        (Relation.Comp (Core.Rel.graph Prod.fst) (Relation.Comp (β := A.arr.El) (@nilDen «nilAfter#0» A) (listRelator.map R0)) : _root_.Rel («nilAfter#0».El × «nilAfter#1».El) (List B.El))
+    lean theorem nilAfter' {A B «nilAfter#0» «nilAfter#1» : Obj} (R0 : _root_.Rel A.El B.El) : Eq (α := _root_.Rel («nilAfter#0».El × «nilAfter#1».El) (List B.El)) (Relation.Comp (Core.Rel.graph Prod.fst) (Relation.Comp (β := List A.El) (@nilDen «nilAfter#0» A) (Core.listRelator.map R0)) : «nilAfter#0».El × «nilAfter#1».El → List B.El → Prop) (Relation.Comp (Core.Rel.graph Prod.fst) (@nilDen «nilAfter#0» B) : «nilAfter#0».El × «nilAfter#1».El → List B.El → Prop) := calc
+        (Relation.Comp (Core.Rel.graph Prod.fst) (Relation.Comp (β := A.arr.El) (@nilDen «nilAfter#0» A) (Core.listRelator.map R0)) : _root_.Rel («nilAfter#0».El × «nilAfter#1».El) (List B.El))
         _ = (Relation.Comp (Core.Rel.graph Prod.fst) (@nilDen «nilAfter#0» B) : _root_.Rel («nilAfter#0».El × «nilAfter#1».El) (List B.El)) := by rel_step [] (nilF' (A := A) (B := B) («nilF#0» := «nilAfter#0») R0)
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 223, col 5: sqUnder: step at line 226, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
+/-- error: line 217, col 5: sqUnder: step at line 220, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
   Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0), not Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1))) ≤
   Tm.den ρ ((Tm.var 0).comp (Tm.var 0)); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
@@ -227,7 +221,7 @@ rel_program defCallTwice where
 
 -- A declared relator with composition and monotonicity still needs converse and identity.
 
-/-- error: line 235, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+/-- error: line 229, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
@@ -236,7 +230,7 @@ rel_program objRelatorLaws where
     theorem pComp(R : B ⟶ C, S : C ⟶ D) : W(R S) = W(R) W(S) by Rel.Lang.Tm.pComp_den
     theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then W(R) ⊑ W(S) by Rel.Lang.Tm.pMono_den
 
-/-- error: line 244, col 5: `W` at line 244 is the relator of `obj W` at line 243: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
+/-- error: line 238, col 5: `W` at line 238 is the relator of `obj W` at line 237: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where
@@ -863,11 +857,11 @@ rel_program hypCite where
     lean theorem hypEq' {A B D : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) (R2 : _root_.Rel B.El D.El) (h1 : R2 ≤ R2) (h2 : R0 = R1) : Relation.Comp R0 R2 = Relation.Comp R1 R2 := calc
         (Relation.Comp R0 R2 : _root_.Rel A.El D.El)
         _ = (Relation.Comp R1 R2 : _root_.Rel A.El D.El) := by rel_step [] h2
-    lean theorem hypLe' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) (h1 : R0 ≤ R1) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (listRelator.map R0 : _root_.Rel (listRelator.F A.El) (listRelator.F B.El)) (listRelator.map R1) := calc
-        (listRelator.map R0 : _root_.Rel (List A.El) (List B.El))
-        _ ≤ (listRelator.map R1 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] h1
+    lean theorem hypLe' {A B : Obj} (R0 : _root_.Rel A.El B.El) (R1 : _root_.Rel A.El B.El) (h1 : R0 ≤ R1) : LE.le (α := _root_.Rel (List A.El) (List B.El)) (Core.listRelator.map R0 : _root_.Rel (Core.listRelator.F A.El) (Core.listRelator.F B.El)) (Core.listRelator.map R1) := calc
+        (Core.listRelator.map R0 : _root_.Rel (List A.El) (List B.El))
+        _ ≤ (Core.listRelator.map R1 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] h1
 
-/-- error: line 875, col 5: hypOff: step at line 878, col 7: the hypothesis h proves Tm.den ρ (Tm.var 0) = Tm.den ρ (Tm.var 1), not Tm.den ρ ((Tm.var 2).comp (Tm.var 0)) = Tm.den ρ ((Tm.var 0).comp (Tm.var 2)); no part of the step is the cited law (2/2 factors, 0 contexts:[]) -/
+/-- error: line 869, col 5: hypOff: step at line 872, col 7: the hypothesis h proves Tm.den ρ (Tm.var 0) = Tm.den ρ (Tm.var 1), not Tm.den ρ ((Tm.var 2).comp (Tm.var 0)) = Tm.den ρ ((Tm.var 0).comp (Tm.var 2)); no part of the step is the cited law (2/2 factors, 0 contexts:[]) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program hypAbsent where

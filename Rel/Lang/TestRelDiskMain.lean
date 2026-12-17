@@ -13,7 +13,7 @@ def trade : Schema := [("id", i64), ("qty", i32), ("name", char.L)]
     `TestSchemaDisk.tradesIO` writes -/
 def main : IO Unit := do
   let d ← IO.ofExcept Table.Dict.empty
-  let x ← Table.readOwn d "/data/tmp/rel-test-rel-disk/trade" (Table.read trade "/data/tmp/rel-test-rel-disk/trade")
+  let x ← Table.read trade "/data/tmp/rel-test-rel-disk/trade"
   let s ← Table.readCsvDict d [] [("val", S)] [("val", .atom, .sym, [])] "/data/tmp/rel-test-rel-disk/s.csv"
   let y ← prog.y.run x
   let t ← prog.texts.run s.1 (Table.dictRel s.2)

@@ -28,6 +28,6 @@ through the list relator and postcomposed with `f`. -/
 theorem fmapEstCompLeFmapEpsComp (f : B.L ⟶ C) (Q : B ⟶ B) : L (est Q) ≫ f ≤ L (elems ≫ ∋) ≫ f :=
   calc L (est Q) ≫ f = L ((elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°) ≫ f := by rel_step [est] rfl
     _ ≤ L (elems ≫ ∋) ≫ f := by
-        rel_step [L] (Lang.listRelator.map_mono (inf_le_left (a := elems ≫ ∋) (b := ((Q ⊔ 𝟙) / (elems ≫ ∋))°)))
+        rel_step [L] (Core.listRelator.map_mono (inf_le_left (a := elems ≫ ∋) (b := ((Q ⊔ 𝟙) / (elems ≫ ∋))°)))
 
 end Rel.Programs.Aop

@@ -141,6 +141,8 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
 /-- The value `v` of a literal, as the parser writes it: a list an array, a pair a pair, a number its word. -/
 partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   let v := v.consumeMData
+  -- a long list literal elaborates as nested `have y := …; a :: … :: y` (`%[…|…]`): read with `y` its value
+  if let .letE _ _ x b _ := v then return ← tup ps d (b.instantiate1 x)
   match v.getAppFnArgs with
   | (c, #[]) =>
     if ps.elems.any (·.2.1 == c) then return .leaf (short c)
@@ -163,6 +165,10 @@ partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   | (``Neg.neg, #[_, _, a]) => match ← tup ps d a with
     | .leaf w => return .leaf ("-" ++ w)
     | _ => throwError "#rel_compile: `{d}`: {v} negates no number"
+  -- a Char literal `'a'` at the `char` atom: its byte, the word the run reads at `char` (`RelAttr.charLit?`)
+  | (``Char.toUInt8, _) => match charLit? v with
+    | some k => return .leaf (toString k)
+    | none => throwError "#rel_compile: `{d}`: {v} is no Char literal of one byte"
   | _ => throwError "#rel_compile: `{d}`: no Rel literal reads {v}"
 
 /-- A position: a natural number literal. -/
@@ -328,13 +334,24 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if let some (_, r) ← fuse [e] then return r
   -- `u` is the universe of `a`: the program's `lo…hi`, `𝟙` at a number object, or a universe parameter of `d`; the
   -- object it bounds, read off `u` (`X` of `X.U`), never off `a`, which Lean may have unfolded (`Col` to `Obj.long`)
-  let univ (a u : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  -- at a product the components' universes `U × V` (`Obj.lt_prod` orders it, arch §4 row 9); `𝟙` where every atom of
+  -- `a` is a number object with no universe of its own (`Obj.long`, `1 + Obj.long`)
+  let rec univ (a u : Lean.Expr) : MetaM (Option Lean.Expr) := do
     let u := u.consumeMData
     if ps.ups.contains u then return some a
     if let some (x, _) := ps.uni.find? (u.isConstOf ·.2.1) then
       return if ← isDefEq a (mkConst x) then some (mkConst x) else none
-    if ps.uni.any (a.consumeMData.isConstOf ·.1) then return none
-    return if u.isAppOf ``Eq && (← whnfR a).isAppOf ``Rel.Obj.atom then some a else none
+    if let (``Rel.Prog.prod, #[_, _, _, _, u₁, u₂]) := u.getAppFnArgs then
+      let (``Rel.Obj.prod, #[a₁, a₂]) := (← whnfR a).getAppFnArgs | return none
+      let (some x₁, some x₂) := (← univ a₁ u₁, ← univ a₂ u₂) | return none
+      return some (mkApp2 (mkConst ``Rel.Obj.prod) x₁ x₂)
+    let rec free (a : Lean.Expr) : MetaM Bool := do
+      if ps.uni.any (a.consumeMData.isConstOf ·.1) then return false
+      match (← whnfR a).getAppFnArgs with
+      | (``Rel.Obj.atom, _) | (``Rel.Obj.one, _) => return true
+      | (``Rel.Obj.prod, #[x, y]) | (``Rel.Obj.sum, #[x, y]) => return (← free x) && (← free y)
+      | _ => return false
+    return if u.isAppOf ``Eq && (← free a) then some a else none
   let notUniv (f a u : Lean.Expr) : MetaM Lang.Expr :=
     throwError "#rel_compile: `{d}`: {f} at {a} reads {u}, which is neither the universe of {a}, `𝟙` at a number object \
       nor a universe parameter"
@@ -376,7 +393,13 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``SDiff.sdiff, #[_, _, a, b]) => return .bin {} .diff (← go a) (← go b)
   | (``Compl.compl, #[_, _, a]) => return .compl {} (← go a)
   | (``Bot.bot, #[_, _]) => return .op {} .zero [] []
-  | (``Top.top, #[_, _]) => return .op {} .top [] []
+  -- `⊤` at the objects Lean elaborated (`(⊤ : N ⟶ Obj.one)`): between two `⊤`s (`⊤(N,1) ⊤(1,N)`) no neighbour fixes the
+  -- middle object, which the parser would infer as a variable with no universe; one at an unsolved object is inferred
+  | (``Top.top, #[ty, _]) => match (← instantiateMVars ty).consumeMData.getAppFnArgs with
+    | (``Rel.Prog.Hom, #[a, b]) =>
+      if a.hasMVar || b.hasMVar then return .op {} .top [] []
+      return .op {} .top [← oexp d vars a, ← oexp d vars b] []
+    | _ => return .op {} .top [] []
   | (``Rel.Prog.pair, as) => two as (.pair {})
   | (``Rel.Prog.junc, as) => two as (.junc {})
   | (``Rel.Prog.prod, as) => two as (.bin {} .prod)
@@ -410,35 +433,29 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let o ← oexp d vars x
     return if e.isAppOf ``Rel.Prog.succ then word "succ" [] else .op {} (if e.isAppOf ``Rel.Prog.leq then .leq else .lt) [o, o] []
   | (``Rel.Prog.«at», #[_, i]) => return .op {} (.index (← natLit d i)) [] []
-  -- `f⟪F₁, …⟫` is `fam fun i => f (fib F₁ i) …` (`famTest` for a test `f`): the call `f(F₁, …)`, which the
-  -- elaborator lifts to the families (§e); `f` takes relations only, a family fixes no object variable
+  -- `f⟪F₁, …⟫` is `fam fun i => f (fib F₁ i) …` (`famTest` for a test `f`), and any body `fam fun i => φ`: `φ` read
+  -- with each `fib F i` the mark `fibre F` and the key `i` nowhere else, so the elaborator takes each family from its
+  -- mark, never from the types (§e); a closed argument is read as it is
   | (``Rel.Prog.fam, as) | (``Rel.Prog.famTest, as) => match (as.back?.getD default).consumeMData with
-    | .lam _ _ b _ => do
-      let b := b.consumeMData
-      let some c := b.getAppFn.constName?
-        | throwError "#rel_compile: `{d}`: {e} applies {b.getAppFn}, which is no declaration, to families"
-      forallTelescope (← inferType b.getAppFn) fun ys _ => do
-        for y in ys do
-          if (← inferType y).isConstOf ``Rel.Obj then
-            throwError "#rel_compile: `{d}`: `{c}` is applied to families but has the object variable               {(← getFVarLocalDecl y).userName}; a family application takes relations only"
-      let pos ← uniPos c
-      let as := b.getAppArgs
-      let info ← getFunInfoNArgs b.getAppFn as.size
-      let rs ← ((as.toList.zipIdx.zip info.paramInfo.toList).filterMap fun ((a, j), p) =>
-        if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM fun a => do
-          match a.consumeMData.getAppFnArgs with
-          | (``Rel.Prog.fib, #[_, _, _, F, i]) =>
-            if i.consumeMData == .bvar 0 && !F.hasLooseBVars then go F else
-              throwError "#rel_compile: `{d}`: the argument {a} of `{c}` is no fibre `fib F i` of a family"
-          | _ => throwError "#rel_compile: `{d}`: the argument {a} of `{c}` is no fibre `fib F i` of a family"
-      -- a universe or an object argument is the call's, not the key's
-      for (a, j) in as.toList.zipIdx do
-        if a.hasLooseBVars && (pos.contains j || !(info.paramInfo[j]?.any (·.binderInfo.isExplicit))) then
-          throwError "#rel_compile: `{d}`: the argument {a} of `{c}` depends on the family's key"
-      if ps.own.contains c then return .app {} (short c) rs
-      if isRel (← getEnv) c then ps.words.modify (·.insert c); return word (short c) rs
-      throwError "#rel_compile: `{d}`: `{c}` is neither a law nor a `rel_module` declaration"
-    | _ => throwError "#rel_compile: `{d}`: {e} is no family application `f⟪F₁, …⟫`"
+    | .lam x t b _ => withLocalDeclD x t fun i => do
+      let b := b.instantiate1 i
+      let fibs ← IO.mkRef (#[] : Array Lean.Expr)
+      Meta.forEachExpr b fun s => do
+        if let (``Rel.Prog.fib, #[_, _, _, F, k]) := s.consumeMData.getAppFnArgs then
+          if k.consumeMData == i && !F.containsFVar i.fvarId! && !(← fibs.get).contains s then fibs.modify (·.push s)
+      let fs ← fibs.get
+      let decls ← fs.mapIdxM fun k s => do pure ((x.appendIndexAfter k).appendAfter "⟪⟫", fun _ => inferType s)
+      withLocalDeclsD decls fun ys => do
+        let b' := b.replace fun s => (fs.idxOf? s).bind (ys[·]?)
+        if b'.containsFVar i.fvarId! then
+          throwError "#rel_compile: `{d}`: in {e} the key {x} is used other than as a fibre `fib F {x}`"
+        let names := ys.toList.zipIdx.map fun (y, k) => (y, s!"{x}⟪{k}⟫")
+        let r ← rel ps d (names ++ vars) b'
+        let σ ← (fs.toList.zip names).mapM fun (s, _, n) => do
+          let (``Rel.Prog.fib, #[_, _, _, F, _]) := s.consumeMData.getAppFnArgs | unreachable!
+          return (n, Lang.Expr.fibre {} (← go F))
+        return .lift {} (e.isAppOf ``Rel.Prog.famTest) (r.subst σ)
+    | _ => throwError "#rel_compile: `{d}`: {e} is no family `fam fun i => φ`"
   | (c, as) =>
     -- a universe argument is checked and dropped: the callee reads it off the object (`uniPos`)
     let pos ← uniPos c
@@ -537,7 +554,11 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
         | _, some _, _ | _, _, _ :: _ =>
           throwError "#rel_compile: `{d}`: {body} carries the elements {ns} and the universe {u.map (·.2.1)}: only `Obj.long` \
             with a universe or `Obj.one` with one element is a Rel object"
-        | (``Rel.Obj.atom, #[a]), none, [] => match numAtom (.mkSimple (short a.getAppFn.constName)) with
+        -- `abbrev N : Obj := Obj.long` is `Obj.long` to Lean, so it is an alias of the base `long`: a library row
+        -- typed at `Obj.long` (`FrameCalc.filterBy`, `«<» 𝟙`) then takes `N`
+        | (``Rel.Obj.atom, #[a]), none, [] => do
+          if let some (n, _) ← base? body then pure (ObjDef.alias (.name {} n)) else
+          match numAtom (.mkSimple (short a.getAppFn.constName)) with
           | .ok q => pure (ObjDef.num q)
           | .error m => throwError "#rel_compile: `{d}`: {m}"
         | _, _, _ => do
@@ -732,6 +753,8 @@ syntax (name := relCompile) "#rel_compile " ident : command
   let opened := (← getOpenDecls).flatMap fun
     | .simple p _ => (reg.progs.filter fun (n, ns, _) => n == p || ns == p).toList.map (·.1)
     | _ => []
+  -- with the programs an opened one reads (its homes): `FrameCalc.filterBy`'s `long` is the prelude's
+  let opened := (reg.progs.toList.map (·.1)).filter fun h => opened.any fun o => o == h || ((reg.chains.lookup o).getD []).contains h
   let scope := some (← getCurrNamespace, (← getOpenDecls) ++ opened.map (.simple · []))
   -- an opened program's base objects (`bases`) are the ones this program reads, not declared again
   let known := reg.exts.toList.filterMap fun (c, e, h) => if e.obj && opened.contains h then some (short c) else none

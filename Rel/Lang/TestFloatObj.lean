@@ -1,102 +1,74 @@
-import Rel.Programs.Prelude
+import Rel.Programs.Prelude.Lean
 
-/-! An object declared at an atom (`obj F : f64`, design S1) and float words (S2): a literal read at the object it is
-    used at (`Elab.wordAt`, `-0.0` normalised to `0.0`), printed back by the shortest decimal that reads back to the
-    same bits (`Elab.floatText`), and the algebra on the stored words. Expected rows worked by hand. -/
+rel_module
+
+/-! An object at an atom (`F : Obj := .atom .f64`, design S1) and float words (S2): a literal read at the object it
+    is used at, `-0.0` one zero with `0.0`, and the algebra on the stored words. Each old `test` and `print` is a
+    definition and a `#guard` on its rows worked by hand. The rows that pin the text front end's atom names and
+    literal errors stay in `Rel.Lang.TestFloatObjText`. -/
 
 namespace Rel.Lang.TestFloatObj
+open Rel Rel.Prog Rel.Prelude
 
-rel_program floatG where
-    sw(R : E ⟶ L) : L ⟶ E ≜ R°
-    both(R : E ⟶ L, S : E ⟶ L) : E ⟶ L ≜ R ∩ S
+/-- `sw`, `both`: generic definitions instantiated at `F`. -/
+def sw {E L : Obj} (R : E ⟶ L) : L ⟶ E := R°
+def both {E L : Obj} (R S : E ⟶ L) : E ⟶ L := R ⊓ S
 
-open floatG Rel.Programs.prelude in
-rel_program floatT where
-    obj F : f64
-    a : F ⟶ F ≜ {(2.5,1),(-0.0,0.0),(1e-3,1.5e10),(-2.5,3)}
-    b : F ⟶ F ≜ {(2.5,1.0),(0.0,0.0),(3,7)}
-    c : F ⟶ F ≜ {(1e-8,1e21),(0.1,123.456),(0.3333333333333333,-1.5E-7)}
-    test a 𝟙 = a
-    test dom(a) = {(2.5,2.5),(0,0),(0.001,0.001),(-2.5,-2.5)}
-    test a° = {(1,2.5),(0,0),(1.5e10,0.001),(3,-2.5)}
-    test a b = {(0,0),(-2.5,7)}
-    test a ∩ b = {(2.5,1),(0,0)}
-    test a ∪ b = {(2.5,1),(0,0),(0.001,1.5e10),(-2.5,3),(3,7)}
-    test sw(a) = a°
-    test both(a, b) = a ∩ b
-    print a
-    print c
+abbrev F : Obj := .atom .f64
+def a : F ⟶ F := {(2.5, 1), (-0.0, 0.0), (1e-3, 1.5e10), (-2.5, 3)}
+def b : F ⟶ F := {(2.5, 1.0), (0.0, 0.0), (3, 7)}
+def c : F ⟶ F := {(1e-8, 1e21), (0.1, 123.456), (0.3333333333333333, -1.5E-7)}
+def aId : F ⟶ F := a ≫ 𝟙
+def aDom : F ⟶ F := dom a
+def aConv : F ⟶ F := a°
+def ab : F ⟶ F := a ≫ b
+def aMeet : F ⟶ F := a ⊓ b
+def aJoin : F ⟶ F := a ⊔ b
+def aSw : F ⟶ F := sw a
+def aBoth : F ⟶ F := both a b
+-- S3: `plus` and `<` run at f64 (`Rel/Lang/TestFloatArith.lean`)
+def x : F ⟶ F := {(2.5, 1)}
+def d : F ⟶ F := x ≫ ⟨𝟙, 𝟙⟩ ≫ plus
+def l : F ⟶ F := dom x ≫ «<» 𝟙 ≫ dom x
+def huge : F ⟶ F := {(1e400, 1)}
 
--- by hand: `-0.0` is read as `0.0` (one zero), so `a ∩ b` keeps `(0,0)`; `a b` joins `a`'s targets `0` and `3` to
--- `b`'s sources; `sw`, `both` are generic definitions instantiated at `F` (placeholders other than `f64`)
-
-#guard floatT.prints == ["a = {(-2.5, 3.0), (0.0, 0.0), (0.001, 15000000000.0), (2.5, 1.0)}",
-  "c = {(1e-8, 1e21), (0.1, 123.456), (0.3333333333333333, -0.00000015)}"]
-
--- a symbol is its id (PLAN 8.3), an 8-byte atom ordered as `i64`, so `sym` is declared
+/--
+error: #rel_compile: `Rel.Lang.TestFloatObj.huge`: '1e400' is not an element of F, an object of f64: it is beyond the range of f64
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.a.den`: simp leaves the run term's side with [Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.aId.den`: simp leaves the run term's side with [Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.aDom.den`: simp leaves the run term's side with [Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.aConv.den`: simp leaves both sides with the same constants, arranged differently
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.ab.den`: simp leaves the run term's side with [Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.aMeet.den`: simp leaves the run term's side with [Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.aJoin.den`: simp leaves the run term's side with [Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.aSw.den`: simp leaves both sides with the same constants, arranged differently
+---
+warning: #rel_compile: no `Rel.Lang.TestFloatObj.aBoth.den`: simp leaves the run term's side with [Rel.Obj.atom]
+-/
 #guard_msgs in
-rel_program symT where
-    obj S : sym
+#rel_compile prog
 
-/-- error: line 44, col 13: an object of general is not declared: no literal of general is stored; the atoms are [u8, i16, i32, i64, f32, f64, char, i8, sym, date, datetime, nat] -/
-#guard_msgs in
-rel_program generalT where
-    obj G : general
-
-/-- error: line 49, col 13: unknown atom 'float'; the atoms are [u8, i16, i32, i64, f32, f64, char, i8, sym, date, datetime, nat] -/
-#guard_msgs in
-rel_program unknownT where
-    obj U : float
-
-/-- error: line 55, col 17: '2.5' is not an element of N, an object of i64 -/
-#guard_msgs in
-rel_program floatAtLongT where
-    obj N
-    x : N ⟶ N ≜ {(2.5,1)}
-
-/-- error: line 61, col 17: 'nan' is not an element of F, an object of f64 -/
-#guard_msgs in
-rel_program nanT where
-    obj F : f64
-    x : F ⟶ F ≜ {(nan,1)}
-
-/-- error: line 67, col 17: '1e400' is not an element of F, an object of f64: it is beyond the range of f64 -/
-#guard_msgs in
-rel_program hugeT where
-    obj F : f64
-    x : F ⟶ F ≜ {(1e400,1)}
-
--- S3: `plus` runs at f64 (`Rel/Lang/TestFloatArith.lean`); no message
-#guard_msgs in
-rel_program plusT where
-    obj F : f64
-    x : F ⟶ F ≜ {(2.5,1)}
-    d : F ⟶ F ≜ x ⟨𝟙,𝟙⟩plus
-
--- S3: `<` runs at f64; no message
-#guard_msgs in open Rel.Programs.prelude in
-rel_program ltT where
-    obj F : f64
-    x : F ⟶ F ≜ {(2.5,1)}
-    l : F ⟶ F ≜ dom(x) < dom(x)
-
--- objects at ten atoms leave three placeholders (`general`, `u1`, `sym`), too few for four object variables: the
--- call reports it (`Expand.placeholdersFor`), not the expansion it would otherwise fall back to
-/-- error: line 98, col 5: `g` has 4 object variables, and only 3 atoms no object in scope is stored at stand for them ([general, u1, sym]) -/
-#guard_msgs in
-rel_program fewPlaceholdersT where
-    obj A : u8
-    obj B : i16
-    obj C : i32
-    obj D : f32
-    obj F : f64
-    obj H : char
-    obj I : i8
-    obj J : date
-    obj K : datetime
-    obj N : nat
-    g(R : E ⟶ L, S : M ⟶ O) : E ⟶ L ≜ R
-    x : F ⟶ F ≜ {(2.5,1)}
-    y : F ⟶ F ≜ g(x, x)
+-- by hand: `-0.0` is read as `0.0` (one zero), so `a ⊓ b` keeps `(0,0)`; `a ≫ b` joins `a`'s targets `0` and `3` to
+-- `b`'s sources
+#guard (prog.a.map (·.toList.isPerm [(-2.5, 3.0), (0.0, 0.0), (0.001, 15000000000.0), (2.5, 1.0)])).toOption == some true
+#guard (prog.c.map (·.toList.isPerm [(1e-8, 1e21), (0.1, 123.456), (0.3333333333333333, -0.00000015)])).toOption == some true
+#guard (do pure ((← prog.aId.map Tab.toList).isPerm (← prog.a.map Tab.toList))).toOption == some true
+#guard (prog.aDom.map (·.toList.isPerm [(-2.5, -2.5), (0.0, 0.0), (0.001, 0.001), (2.5, 2.5)])).toOption == some true
+#guard (prog.aConv.map (·.toList.isPerm [(0.0, 0.0), (1.0, 2.5), (3.0, -2.5), (15000000000.0, 0.001)])).toOption == some true
+#guard (prog.ab.map (·.toList.isPerm [(-2.5, 7.0), (0.0, 0.0)])).toOption == some true
+#guard (prog.aMeet.map (·.toList.isPerm [(0.0, 0.0), (2.5, 1.0)])).toOption == some true
+#guard (prog.aJoin.map (·.toList.isPerm [(-2.5, 3.0), (0.0, 0.0), (0.001, 15000000000.0), (2.5, 1.0), (3.0, 7.0)])).toOption == some true
+#guard (do pure ((← prog.aSw.map Tab.toList).isPerm (← prog.aConv.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.aBoth.map Tab.toList).isPerm (← prog.aMeet.map Tab.toList))).toOption == some true
+#guard (prog.d.map (·.toList.isPerm [(2.5, 2.0)])).toOption == some true
+#guard (prog.l.map (·.toList.isPerm [])).toOption == some true
 
 end Rel.Lang.TestFloatObj

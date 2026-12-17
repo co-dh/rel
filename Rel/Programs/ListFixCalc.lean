@@ -44,7 +44,7 @@ theorem upLax (S : A ⟶ B) : L S ≫ up ≤ up ≫ L S :=
       Core.Rel.comp_mono (Core.Rel.rpair_mono le_rfl (Core.Rel.comp_mono (atLax 0 S) le_rfl)) le_rfl
     _ = ⟨tail ≫ L S, «at» 0 ≫ (Λ 𝟙 ≫ elems) ≫ L S⟩ ≫ cat := by rel_step [] (tauNat S)
     _ = ⟨tail, «at» 0 ≫ Λ 𝟙 ≫ elems⟩ ≫ (L S × L S) ≫ cat := by
-      rel_step [pair, prod] (Core.Rel.rpair_rprodMap tail («at» 0 ≫ Λ 𝟙 ≫ elems) (L S) (L S))
+      rel_step [] (Core.Rel.rpair_rprodMap tail («at» 0 ≫ Λ 𝟙 ≫ elems) (L S) (L S))
     _ = up ≫ L S := by rel_step [up, cat] (catNat S)
 
 /-- all but the last member: `xs ++ [x] ↦ xs`, undefined on `[]` -/
@@ -65,7 +65,7 @@ theorem downLax (S : A ⟶ B) : L S ≫ down ≤ down ≫ L S :=
       Core.Rel.comp_mono (Core.Rel.rpair_mono le_rfl (initLax S)) le_rfl
     _ = ⟨last ≫ (Λ 𝟙 ≫ elems) ≫ L S, init ≫ L S⟩ ≫ cat := by rel_step [] (tauNat S)
     _ = ⟨last ≫ Λ 𝟙 ≫ elems, init⟩ ≫ (L S × L S) ≫ cat := by
-      rel_step [pair, prod] (Core.Rel.rpair_rprodMap (last ≫ Λ 𝟙 ≫ elems) init (L S) (L S))
+      rel_step [] (Core.Rel.rpair_rprodMap (last ≫ Λ 𝟙 ≫ elems) init (L S) (L S))
     _ = down ≫ L S := by rel_step [down, cat] (catNat S)
 
 /-- `up` `down` on `N`: the list rows read through `toListN`. -/

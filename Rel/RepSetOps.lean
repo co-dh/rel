@@ -486,10 +486,11 @@ theorem _root_.Rel.kscan_i64 {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat
   have hz : t.forbidden = QAtomicType.i64.forbidden := congrArg (fun u => if u then (-1 : Int64) else Int64.minValue) hu
   have hk : ∀ cs ws, kscanStep op .i64 seg es pre post cs ws = kscanStep op t seg es pre post cs ws := fun _ _ => by
     unfold kscanStep; simp [hb, hu]
-  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte, hk, hu, hz]; rfl⟩
+  have hf : (false || QAtomicType.i64 == .u1) = (false || t == .u1) := by simp [hb]
+  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte, hk, hf, hu, hz]; rfl⟩
 
 /-- **A segmented `kscan` over runs is a prefix fold per run, at any read type and chains**: `Kk` names each row's run
-(`hruns`) and the segment marks are `0` exactly off the runs' first rows; every word read at `s` goes through
+(`hruns`) and the segment marks after row `0` (which always starts one) are `0` exactly off the runs' first rows; every word read at `s` goes through
 `chain pre` (`pw`), the seed column's to `z`, and every answer through `chain post` (`pf`). So row `i` of the scan read
 at `t` is `pf` of `fn` (the total `op`) folded from `z` over the `pw` words of `x` at the rows `≤ i` of `i`'s run, in
 row order, cut to `t`'s width (`raw_kscanChain`). -/
@@ -499,7 +500,7 @@ theorem runScanChain_ok {op : Op} {fn : UInt64 → UInt64 → UInt64} (hop : ∀
     (hruns : ∀ a b c, a ≤ b → b ≤ c → c < n.toNat → Kk a = Kk c → Kk b = Kk a)
     {pre post : List (Op × UInt64)} {pw pf : UInt64 → UInt64} (hpre : ∀ a, chain pre a = .ok (pw a))
     (hpost : ∀ a, chain post a = .ok (pf a)) {z : UInt64} {seg zc x sc : Enc} {v : Option UInt64}
-    (hsu : ∀ i < n.toNat, ((Enc.raw .u1 n seg)[i]?.getD 0 = 0 ↔ i ∉ firstsOf Kk n.toNat))
+    (hsu : ∀ i, 0 < i → i < n.toNat → ((Enc.raw .u1 n seg)[i]?.getD 0 = 0 ↔ i ∉ firstsOf Kk n.toNat))
     (hz : ∀ i < n.toNat, pw ((Enc.raw s n zc)[i]?.getD 0) = z)
     (hs : kscanStream op [(n, zc), (n, x)] pre post = false)
     (h4 : kscan op false s t n seg [(n, zc), (n, x)] pre post = .ok (sc, v)) (hF : op.nulFold = none := by rfl) :
@@ -543,14 +544,14 @@ theorem runScanChain_ok {op : Op} {fn : UInt64 → UInt64 → UInt64} (hop : ∀
       congr 1
       by_cases hs : (Enc.raw .u1 n seg)[i + 1]?.getD 0 = 0
       · -- not a first row: the row before holds its key (`firsts_runs`), so its group
-        have hni := (hsu (i + 1) hi).1 hs
+        have hni := (hsu (i + 1) (by omega) hi).1 hs
         rw [firsts_runs hruns] at hni
         have hK' : Kk i = Kk (i + 1) := Classical.byContradiction fun ne =>
           hni ⟨hi, fun q e => by rw [show q = i by omega]; exact ne⟩
         have hgi := (fs.2.2.1 i (by omega) (i + 1) hi).2 hK'
         rw [if_pos ⟨by omega, hs⟩, Nat.add_sub_cancel, ih (by omega), hgi]
       · -- a first row: no earlier row holds its key
-        have hm : i + 1 ∈ firstsOf Kk n.toNat := Classical.byContradiction fun hm => hs ((hsu (i + 1) hi).2 hm)
+        have hm : i + 1 ∈ firstsOf Kk n.toNat := Classical.byContradiction fun hm => hs ((hsu (i + 1) (by omega) hi).2 hm)
         have hnil : ((List.range (i + 1)).filter fun q => Verify.groupOf Kk n.toNat q = Verify.groupOf Kk n.toNat (i + 1)) = [] :=
           List.filter_eq_nil_iff.2 fun q hq e => by
             rw [decide_eq_true_eq] at e
@@ -578,7 +579,7 @@ theorem runScan_ok {op : Op} {fn : UInt64 → UInt64 → UInt64} (hop : ∀ a x,
     (Enc.raw .i64 n sc).size = n.toNat ∧ ∀ i < n.toNat, (Enc.raw .i64 n sc)[i]?.getD 0 =
       (((List.range (i + 1)).filter fun q => Verify.groupOf Kk n.toNat q =
         Verify.groupOf Kk n.toNat i).map ((Enc.raw .i64 n x)[·]?.getD 0)).foldl fn z := by
-  obtain ⟨hs, hr⟩ := runScanChain_ok (w := 8) hop hnl rfl hruns (pw := id) (pf := id) (fun _ => rfl) (fun _ => rfl) hsu
+  obtain ⟨hs, hr⟩ := runScanChain_ok (w := 8) hop hnl rfl hruns (pw := id) (pf := id) (fun _ => rfl) (fun _ => rfl) (fun i _ hi => hsu i hi)
     (fun i hi => by rw [colConst_raw h3, Array.getElem?_replicate, if_pos hi]) hs h4 hF
   exact ⟨hs, fun i hi => by rw [hr i hi]; exact ofNat_toNat_mod64 _⟩
 

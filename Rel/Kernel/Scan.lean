@@ -143,6 +143,29 @@ noncomputable def kscanStep (op : Op) (t : QAtomicType) (seg : Option Enc) (es :
       S < 2 ^ 63 && dc S then S.toNat.toUInt64 else 1
   | _, _, _ => 1
 
+/-- The least width of each answer block of a map `x * y` of two `i64` `foR` columns, every row a segment, no chain
+(`Producer::bound`): the width of the product's envelope, the least to the greatest of the four products of the
+operands' block ends (`baseAt` and the `maxv` after the bases), so the writer lays the answer out before its rows are
+computed (`Sink::direct`, no staging copy). Base and maximum stay the rows' own. Empty, every block at its rows' width,
+where a block is not a `lgEnc` block without null, a corner product leaves `i64`, the step is not 1, or `skip`: the
+answer is boolean or only segment ends. -/
+def kscanFloor (op : Op) (s : QAtomicType) (n : USize) (seg : Option Enc) (es : List (USize × Enc))
+    (pre post : List (Op × UInt64)) (skip : Bool) (S : UInt64) : Array Nat :=
+  match op, s, seg, es, pre, post with
+  | .mul, .i64, none, [(_, .foR m₁ _), (_, .foR m₂ _)], [], [] =>
+    if skip || S != 1 then #[] else
+    let B := 2 ^ Column.lgEnc
+    let lim := fun (m : ByteArray) (b : Nat) =>
+      ((Column.baseAt m b).toInt64.toInt, (Column.bitsAt m (8 * Column.nblk m + 8 * b) 8).toInt64.toInt)
+    let ok := fun (m : ByteArray) (b : Nat) => Column.lgAt m == Column.lgEnc && decide (b < Column.nblk m) && !Column.nulAt m b
+    let env := fun b =>
+      let ((a, c), (d, e)) := (lim m₁ b, lim m₂ b)
+      let k := [a * d, a * e, c * d, c * e]
+      if ok m₁ b && ok m₂ b && k.all (fun v => decide (-2 ^ 63 ≤ v ∧ v < 2 ^ 63)) then
+        some (Column.widthFor (k.foldl max (a * d) - k.foldl min (a * d)).toNat) else none
+    ((Array.range ((n.toNat + B - 1) / B)).mapM env).getD #[]
+  | _, _, _, _, _, _ => #[]
+
 /-- **The scan primitive** (design §4, `raw_kscan`): the segmented prefix fold of `op` over the `n` rows of `es`, read
 at `s`. Each source is a count `nⱼ` of rows and a column (`kscanCols`: all `n` but in a stream). `seg`, read as booleans, marks the rows that start a segment (`none`: every row does); the first column of
 `es` is the seed a segment starts from and the others are folded into each row. So a map is every row a segment
@@ -195,7 +218,7 @@ def kscan (op : @& Op) (rev : Bool) (s t : QAtomicType) (n : USize) (seg : @& Op
       let fin := out.back?.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))
       -- a flag, as a nullable answer with no null has the empty `nul` of one that is not nullable
       match noMin with
-      | false => pure (wordsFoR ws nul S t.unsigned t.forbidden, fin)
-      | true => (·, fin) <$> wordsOpt "kscan" ws nul S t.unsigned t.forbidden
+      | false => pure (wordsFoR ws nul S t.unsigned t.forbidden (kscanFloor op s n seg es pre post (ends || t == .u1) S), fin)
+      | true => (·, fin) <$> wordsOpt "kscan" ws nul S t.unsigned t.forbidden (kscanFloor op s n seg es pre post (ends || t == .u1) S)
 
 end Rel.Kernel

@@ -8,6 +8,7 @@ public import Rel.Lang.GenKEst
 public import Rel.Lang.GenKFix
 public import Rel.Lang.GenKHylo
 public import Rel.Lang.Den
+public import Rel.Lang.RowDen
 public import Rel.Run.Lang.TmGen
 public import Rel.RepCast
 public import Rel.RepAlpha
@@ -17,6 +18,9 @@ public import Rel.RepCataSound
 public import Rel.RepCataLink
 public import Rel.RepTreeMapSound
 public import Rel.RepPull
+public import Rel.Lang.FilterSound
+public import Rel.Lang.JoinSound
+public import Rel.RepDistinct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -215,7 +219,7 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
     `rowGens` is one. -/
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
-   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc",
+   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc", "distinct", "lastBy", "sumBy",
    "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems",
    "toList", "toNonEmpty", "bagify", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
@@ -984,6 +988,87 @@ theorem rowOK_asc : RowOK "asc" :=
     simp only [Sem.one]
     erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.asc_holds h wr
+theorem rowOK_distinct : RowOK "distinct" :=
+  rowOK_args (c := RowCode.distinct) rfl rfl fun _ σ xs _ _ _ hs hn hw hv => by
+  have h1 : rowArity "distinct" = 1 := by decide
+  rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
+    try omega
+  rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
+  all_goals
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
+    cases hv
+    refine ⟨GenK.lift1_wf (fun _ _ => Known.wf_empty) (fun _ _ wP h => Tab.distinct_wf h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
+    split at hss
+    case isFalse => exact hss.elim
+    rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
+    simp only [Sem.one]
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
+    · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.distinct_holds h wr
+theorem rowOK_lastBy : RowOK "lastBy" :=
+  rowOK_args (c := RowCode.lastBy) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
+  have hr : rowArity "lastBy" = 2 := by decide
+  rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨⟨X₂, Y₂, x₂⟩, _ | ⟨_, _⟩⟩⟩ <;>
+    simp only [List.length_cons, List.length_nil, hr] at hn <;> try omega
+  rcases σ with _ | ⟨a, _ | ⟨b, _ | ⟨d, σ⟩⟩⟩ <;>
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
+  all_goals
+    simp only [Codes.at, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_eq_some_iff,
+      Option.dite_none_right_eq_some, Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, _, ⟨⟨h4, h5⟩, h6⟩, hv⟩ := hv; subst h3 h6; revert hv; subst h1 h2 h4 h5; intro hv
+    cases hv
+    have w1 := hw _ List.mem_cons_self
+    have w2 := hw _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    refine ⟨GenK.lift2_wf (fun _ _ => Known.wf_empty) (fun _ _ => Known.wf_empty)
+      (fun _ _ _ wr ws h => (Tab.lastBy_holds h wr ws).1) w1 w2, fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨⟨X₂', Y₂', U⟩, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [CodesRep, and_true, and_false] at hss
+    obtain ⟨hs1, hs2⟩ := hss
+    split at hs1
+    case isFalse => exact hs1.elim
+    rename_i he; revert hs1; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs1
+    split at hs2
+    case isFalse => exact hs2.elim
+    rename_i he; revert hs2; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs2
+    simp only [Sem.two]
+    erw [dif_pos (show _ ∧ _ ∧ _ ∧ _ from ⟨rfl, rfl, rfl, rfl⟩)]
+    exact GenK.ofRel2_sound hs1 hs2 w1 w2 fun _ _ _ h wr ws hr hs => by
+      subst hr hs; exact (Tab.lastBy_holds h wr ws).2
+theorem rowOK_sumBy : RowOK "sumBy" :=
+  rowOK_args (c := RowCode.sumBy) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
+  have hr : rowArity "sumBy" = 2 := by decide
+  rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨⟨X₂, Y₂, x₂⟩, _ | ⟨_, _⟩⟩⟩ <;>
+    simp only [List.length_cons, List.length_nil, hr] at hn <;> try omega
+  rcases σ with _ | ⟨a, _ | ⟨b, _ | ⟨d, σ⟩⟩⟩ <;>
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
+  all_goals
+    simp only [Codes.at, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_eq_some_iff,
+      Option.dite_none_right_eq_some, Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, _, ⟨⟨h4, h5⟩, h6⟩, hv⟩ := hv; subst h3 h6; revert hv; subst h1 h2 h4 h5; intro hv
+    cases hv
+    have w1 := hw _ List.mem_cons_self
+    have w2 := hw _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    refine ⟨GenK.lift2_wf (fun _ _ => Known.wf_empty) (fun _ _ => Known.wf_empty)
+      (fun _ _ _ wr ws h => (Tab.sumBy_holds h wr ws).1) w1 w2, fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨⟨X₂', Y₂', U⟩, _ | ⟨_, _⟩⟩⟩ <;>
+      simp only [CodesRep, and_true, and_false] at hss
+    obtain ⟨hs1, hs2⟩ := hss
+    split at hs1
+    case isFalse => exact hs1.elim
+    rename_i he; revert hs1; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs1
+    split at hs2
+    case isFalse => exact hs2.elim
+    rename_i he; revert hs2; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hs2
+    simp only [Sem.two]
+    erw [dif_pos (show _ ∧ _ ∧ _ ∧ _ from ⟨rfl, rfl, rfl, rfl⟩)]
+    exact GenK.ofRel2_sound hs1 hs2 w1 w2 fun _ _ _ h wr ws hr hs => by
+      subst hr hs; exact (Tab.sumBy_holds h wr ws).2
 theorem rowOK_sums : RowOK "sums" :=
   rowOK_args (c := RowCode.sums) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "sums" = 1 := by decide
@@ -1522,6 +1607,9 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h19 : r.sym = "L"; · rw [h19]; exact rowOK_F
   by_cases h20 : r.sym = "positions"; · rw [h20]; exact rowOK_positions
   by_cases h21 : r.sym = "asc"; · rw [h21]; exact rowOK_asc
+  by_cases h47 : r.sym = "distinct"; · rw [h47]; exact rowOK_distinct
+  by_cases h48 : r.sym = "lastBy"; · rw [h48]; exact rowOK_lastBy
+  by_cases h49 : r.sym = "sumBy"; · rw [h49]; exact rowOK_sumBy
   by_cases h24 : r.sym = "prefix"; · rw [h24]; exact rowOK_prefix
   by_cases h25 : r.sym = "suffix"; · rw [h25]; exact rowOK_suffix
   by_cases h26 : r.sym = "uncons"; · rw [h26]; exact rowOK_uncons
@@ -1554,7 +1642,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
+    h21, h47, h48, h49, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
     hList, hNonEmpty, hBag, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/
@@ -1611,60 +1699,98 @@ theorem Tm.treeMapGen_reps {P : {A B : Obj} → Nat → Tm A B → Prop} {k : Na
     exact GenK.treeMap_sound (hc g _ hg).1 (hc g _ hg).2 (t.mu_den c ρ) ho
   · exact ho
 
-/-- A selection (`Tm.sel?`) keeps every row owned and reads row `i` as its meaning reads row `i`. -/
-theorem Tm.sel?_spec {A B : Obj} (t : Tm A B) {f : (n : USize) → Vals A n → Vals B n} (h : t.sel? = some f)
-    {n : USize} (x : Vals A n) :
-    (Vals.WF x → Vals.WF (f n x)) ∧ ∀ (ρ : Val) i b, t.den ρ (x.row i) b ↔ (f n x).row i = b := by
-  induction t generalizing n with
-  | id => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx, fun _ _ _ => Iff.rfl⟩
-  | pi R k hA hB =>
-    obtain rfl := Option.some.inj h; subst hA
-    refine ⟨fun hx => ?_, fun ρ i b => ?_⟩
-    · have e := Schema.proj_nat (V := fun X => {y : Vals X n // Vals.WF y}) (W := (Vals · n))
-        (fV := fun y => ⟨y.1.1, y.2.1⟩) (sV := fun y => ⟨y.1.2, y.2.2⟩) (fW := (·.1)) (sW := (·.2)) (fun y => y.1)
-        (fun _ => rfl) (fun _ => rfl) R k hB ⟨x, hx⟩
-      simp only [Schema.projVals, cast_eq]; rw [← e]; exact Subtype.property _
-    · have e := Schema.proj_nat (V := (Vals · n)) (W := Obj.El) (fV := (·.1)) (sV := (·.2)) (fW := Prod.fst)
-        (sW := Prod.snd) (fun y => y.row i) (fun _ => rfl) (fun _ => rfl) R k hB x
-      simp only [Tm.den, Schema.projVals, cast_eq]; rw [e]; exact eq_comm
-  | outl => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx.1, fun _ _ _ => eq_comm⟩
-  | outr => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx.2, fun _ _ _ => eq_comm⟩
+/-- The `arithOps` row named `s` means `stepOn` of its verb (`rowDens`). -/
+theorem rowDens_arith {s : String} {k : UInt8} (hk : arithOps.lookup s = some k) :
+    rowDens.find? (·.1.sym == s) =
+      some ⟨⟨s, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩ := by
+  simp only [arithOps, List.lookup] at hk
+  repeat' (split at hk)
+  all_goals cases hk
+  all_goals (rename_i h; first | (subst h; rfl) | (obtain rfl := eq_of_beq h; rfl))
+
+/-- A row map (`Prim.map?`) after the keys of `D` keeps `WF` and holds `D ≫ Prim.den` row by row
+    (`Tab.arithMap_rows`, `succMap_rows`, `mixMap_rows`). -/
+theorem Prim.map?_spec {r : Prim} {A B : Obj} {g : {K : Obj} → Tab K A → Except String (Tab K B)}
+    (h : r.map? A B = some @g) {K : Obj} (D : Tab K A) {T : Tab K B} (hD : D.WF) (hg : g D = .ok T) :
+    T.WF ∧ ∀ k b, T.Holds k b ↔ ∃ a, D.Holds k a ∧ Prim.den r A B [] a b := by
+  have keyed : ∀ {n : USize} {Y : Vals K n} {X : Vals A n} {P : A.El → B.El → Prop},
+      (∀ k b, T.Holds k b ↔ ∃ i, Y.row i = k ∧ P (X.row i) b) →
+      ∀ k b, T.Holds k b ↔ ∃ a, (⟨n, Y, X⟩ : Tab K A).Holds k a ∧ P a b := fun hP k b => (hP k b).trans
+    ⟨fun ⟨i, e, hp⟩ => ⟨_, ⟨i, e, rfl⟩, hp⟩, fun ⟨_, ⟨i, e, rfl⟩, hp⟩ => ⟨i, e, hp⟩⟩
+  obtain ⟨n, Y, X⟩ := D
+  unfold Prim.map? at h
+  by_cases hσ : r.objs A B [] = some [B]
+  case neg => rw [if_pos hσ] at h; cases h
+  rw [if_neg (not_not.2 hσ)] at h
+  by_cases ha : (arithOps.lookup r.sym).isSome ∧ A = .prod B B
+  · rw [if_pos ha] at h; cases h; obtain ⟨hk, rfl⟩ := ha
+    obtain ⟨k, hk⟩ := Option.isSome_iff_exists.1 hk
+    rw [Prim.den_of_find (A := .prod B B) (B := B) (ss := []) (rowDens_arith hk) hσ ⟨rfl, rfl⟩]
+    exact ⟨Tab.arithMap_wf hg hD.1, keyed (Tab.arithMap_rows hk hg)⟩
+  rw [if_neg ha] at h
+  by_cases hs : A = B ∧ r.sym = "succ"
+  · rw [if_pos hs] at h; cases h; obtain ⟨rfl, hs⟩ := hs
+    have hf : rowDens.find? (·.1.sym == r.sym) =
+        some ⟨⟨"succ", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => succOn (σ₁ σ)⟩ := by rw [hs]; rfl
+    rw [Prim.den_of_find (A := A) (B := A) (ss := []) hf hσ ⟨rfl, rfl⟩]
+    exact ⟨Tab.succMap_wf hg hD.1, keyed (Tab.succMap_rows hg)⟩
+  rw [if_neg hs] at h
+  by_cases hm : A = B ∧ r.sym = "mix"
+  · rw [if_pos hm] at h; cases h; obtain ⟨rfl, hm⟩ := hm
+    have hf : rowDens.find? (·.1.sym == r.sym) =
+        some ⟨⟨"mix", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => mixOn (σ₁ σ)⟩ := by rw [hm]; rfl
+    rw [Prim.den_of_find (A := A) (B := A) (ss := []) hf hσ ⟨rfl, rfl⟩]
+    exact ⟨Tab.mixMap_wf hg hD.1, keyed (Tab.mixMap_rows hg)⟩
+  rw [if_neg hm] at h; cases h
+
+/-- A selection (`Tm.sel?`) after the keys of `D` keeps `WF` and holds `D ≫ ⟦t⟧` row by row (`Tm.sel?_spec`). -/
+theorem Tm.sel?_keyed {A B : Obj} (t : Tm A B) {f : (n : USize) → Vals A n → Vals B n} (hf : t.sel? = some f)
+    {K : Obj} (D : Tab K A) (hD : D.WF) :
+    (Tab.mk D.n D.key (f D.n D.val)).WF ∧ ∀ (ρ : Val) k b,
+      (Tab.mk D.n D.key (f D.n D.val)).Holds k b ↔ ∃ a, D.Holds k a ∧ t.den ρ a b := by
+  have s := Tm.sel?_spec t hf D.val
+  refine ⟨⟨hD.1, s.1 hD.2⟩, fun ρ k b => ⟨?_, ?_⟩⟩
+  · rintro ⟨i, rfl, rfl⟩; exact ⟨_, ⟨i, rfl, rfl⟩, (s.2 ρ i _).2 rfl⟩
+  · rintro ⟨_, ⟨i, rfl, rfl⟩, hb⟩; exact ⟨i, rfl, (s.2 ρ i b).1 hb⟩
+
+/-- **A map (`Tm.map?`) after the keys of `D`** keeps `WF` and holds `D ≫ ⟦t⟧`: a selection by `Tm.sel?_keyed`, a
+    row map by `Prim.map?_spec`, a composition by composing. -/
+theorem Tm.map?_spec {A B : Obj} (t : Tm A B) {g : {K : Obj} → Tab K A → Except String (Tab K B)}
+    (h : t.map? = some @g) {K : Obj} (D : Tab K A) {T : Tab K B} (hD : D.WF) (hg : g D = .ok T) :
+    T.WF ∧ ∀ (ρ : Val) k b, T.Holds k b ↔ ∃ a, D.Holds k a ∧ t.den ρ a b := by
+  induction t generalizing K with
   | comp R S ihR ihS =>
+    simp only [Tm.map?] at h
     obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨g, h₂, e⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨f₂, h₂, e⟩ := Option.bind_eq_some_iff.1 h
     obtain rfl := Option.some.inj e
-    have eR := ihR h₁ x; have eS := ihS h₂ (f₁ n x)
-    refine ⟨fun hx => eS.1 (eR.1 hx), fun ρ i c => ⟨fun ⟨b, hb, hc⟩ => ?_, fun e => ⟨_, (eR.2 ρ i _).2 rfl, (eS.2 ρ i c).2 e⟩⟩⟩
-    obtain rfl := (eR.2 ρ i b).1 hb; exact (eS.2 ρ i c).1 hc
-  | pair R S ihR ihS =>
-    obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨g, h₂, e⟩ := Option.bind_eq_some_iff.1 h
-    obtain rfl := Option.some.inj e
-    have eR := ihR h₁ x; have eS := ihS h₂ x
-    refine ⟨fun hx => ⟨eR.1 hx, eS.1 hx⟩, fun ρ i ⟨b, c⟩ => ?_⟩
-    refine (and_congr (eR.2 ρ i b) (eS.2 ρ i c)).trans ?_
-    show _ ↔ ((f₁ n x).row i, (g n x).row i) = (b, c)
-    rw [Prod.mk.injEq]
-  | _ => cases h
+    obtain ⟨M, hM, hT⟩ := Except.bind_eq_ok'.1 hg
+    obtain ⟨wM, sM⟩ := ihR h₁ D hD hM
+    obtain ⟨wT, sT⟩ := ihS h₂ M wM hT
+    refine ⟨wT, fun ρ k c => (sT ρ k c).trans ⟨?_, ?_⟩⟩
+    · rintro ⟨b, hb, hc⟩; obtain ⟨a, ha, hab⟩ := (sM ρ k b).1 hb; exact ⟨a, ha, b, hab, hc⟩
+    · rintro ⟨a, ha, b, hab, hc⟩; exact ⟨b, (sM ρ k b).2 ⟨a, ha, hab⟩, hc⟩
+  | prim r =>
+    simp only [Tm.map?] at h
+    obtain ⟨w, s⟩ := Prim.map?_spec h D hD hg
+    exact ⟨w, fun _ => s⟩
+  | _ =>
+    simp only [Tm.map?] at h
+    obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.1 h
+    obtain rfl := Except.ok.inj hg
+    exact Tm.sel?_keyed _ hf D hD
 
 /-- `GenK.select` keeps every table `WF`. -/
-theorem GenK.select_wf {A B C : Obj} {R : Rel A B} {t : Tm B C} {f : (n : USize) → Vals B n → Vals C n}
-    (h : t.sel? = some f) (wR : R.Wf) : (GenK.select R f).Wf :=
-  GenK.lift1_wf (fun _ hK => hK.dom) (fun r _ wr hu => by
-    obtain rfl := Except.ok.inj hu; exact ⟨wr.1, (Tm.sel?_spec t h r.val).1 wr.2⟩) wR
+theorem GenK.select_wf {A B C : Obj} {R : Rel A B} {t : Tm B C} {g : {K : Obj} → Tab K B → Except String (Tab K C)}
+    (h : t.map? = some @g) (wR : R.Wf) : (GenK.select R g).Wf :=
+  GenK.lift1_wf (fun _ hK => hK.dom) (fun r _ wr hu => (Tm.map?_spec t h r wr hu).1) wR
 
-/-- **`R ≫ t`, `t` a selection, is `R`'s table with its columns selected** (`GenK.select`). -/
+/-- **`R ≫ t`, `t` a map, is `R`'s table mapped row by row** (`GenK.select`, `Tm.map?_spec`). -/
 theorem GenK.select_sound {A B C : Obj} {R : Rel A B} {X : _root_.Rel A.El B.El} {t : Tm B C}
-    {f : (n : USize) → Vals B n → Vals C n} (h : t.sel? = some f) (ρ : Val) (hR : ∀ K, K.WF → R.Reps K X)
-    (wR : R.Wf) : ∀ K, K.WF → (GenK.select R f).Reps K (X ≫ t.den ρ) :=
-  GenK.lift1_sound (fun _ hK => hK.dom) hR wR fun _ r _ hu _ hr a c ha _ _ => by
-    obtain rfl := Except.ok.inj hu
-    have e := fun y => hr a y ha rfl trivial
-    have s := (Tm.sel?_spec t h r.val).2 ρ
-    constructor
-    · rintro ⟨i, rfl, rfl⟩; exact ⟨_, (e _).1 ⟨i, rfl, rfl⟩, (s i _).2 rfl⟩
-    · rintro ⟨b, hb, hc⟩; obtain ⟨i, rfl, rfl⟩ := (e b).2 hb; exact ⟨i, rfl, (s i c).1 hc⟩
-
+    {g : {K : Obj} → Tab K B → Except String (Tab K C)} (h : t.map? = some @g) (ρ : Val)
+    (hR : ∀ K, K.WF → R.Reps K X) (wR : R.Wf) : ∀ K, K.WF → (GenK.select R g).Reps K (X ≫ t.den ρ) :=
+  GenK.lift1_sound (fun _ hK => hK.dom) hR wR fun _ r _ hu wr hr a c ha _ _ =>
+    ((Tm.map?_spec t h r wr hu).2 ρ a c).trans (exists_congr fun b => and_congr_left' (hr a b ha rfl trivial))
 /-- `Tm.compGen` keeps every table `WF`. -/
 theorem Tm.compGen_wf {A B C : Obj} (S : Tm B C) {r : Rel A B}
     {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ S.size → Rel X Y} (wr : r.Wf)
@@ -1695,6 +1821,75 @@ theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → 
       · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
     · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
 
+/-- **`Tm.joinGen` yields `Wf` codes**: `GenK.joinBy` answers a `joinRuns` table of `WF` ones (`Tab.joinRuns_wf`), else
+    `other yc`. -/
+theorem Tm.joinGen_wf {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
+    {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B} (hyw : yc.Wf)
+    (wc : ∀ {X Y : Obj} (s : Tm X Y) h, (code s h).Wf) (ho : (other yc).Wf) : (Tm.joinGen f yc code other).Wf := by
+  unfold Tm.joinGen
+  split
+  · split
+    · rename_i h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      dsimp only
+      split
+      · intro K _
+        dsimp only
+        split
+        · rename_i x y hx hy
+          split
+          · rename_i T hT
+            exact Tab.joinRuns_wf hT ((wc _ _).runE Known.wf_empty hx) (hyw.runE Known.wf_empty hy)
+          · exact ho
+        · exact ho
+      · exact ho
+    · exact ho
+  · exact ho
+
+/-- **`Tm.joinGen` represents `f y`**: where it fuses, `X = ⟦x⟧`, `Y = ⟦y⟧` are their codes' tables (`GenK.reps_iff` in
+    the empty context), `a`, `b` read row by row (`Tm.sel?_spec`), and the joined rows are the body's meaning
+    (`Tab.joinRuns_spec`, `Tm.JoinBody.den`); elsewhere it is `other yc`. -/
+theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
+    {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B}
+    (ρ : Val) (η : Code) (hf : f.GenHyp η.sh.Shares) (hy : ∀ K, K.WF → yc.Reps K (y.den ρ)) (hyw : yc.Wf)
+    (hc : ∀ {X Y : Obj} (s : Tm X Y) (h : s.size ≤ f.size), s.GenHyp η.sh.Shares →
+      (code s h).Wf ∧ ∀ K, K.WF → (code s h).Reps K (s.den ρ))
+    (ho : ∀ K, K.WF → (other yc).Reps K (f.argDen ρ [⟨C, D, y.den ρ⟩])) :
+    ∀ K, K.WF → (Tm.joinGen f yc code other).Reps K (f.argDen ρ [⟨C, D, y.den ρ⟩]) := by
+  unfold Tm.joinGen
+  split
+  · split
+    · rename_i h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      dsimp only
+      split
+      · rename_i hb fa fb _ hfa hfb
+        intro K hK
+        rw [GenK.reps_iff]
+        intro T' hT'
+        simp only [GenK.joinBy, Rel.Rel.runE] at hT'
+        split at hT'
+        · rename_i X Y hX hY
+          split at hT'
+          · rename_i T hT
+            simp only [Rel.Rel.runE, Except.ok.injEq] at hT'; subst hT'
+            have hx := hc _ (by simp only [Tm.size]; omega) hf.2
+            have hXd : rep X = _ := (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hx.2 {} Known.wf_empty) X hX)).symm
+            have hYd : rep Y = y.den ρ := (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hy {} Known.wf_empty) Y hY)).symm
+            have wX := hx.1.runE Known.wf_empty hX
+            have wY := hyw.runE Known.wf_empty hY
+            have sa := Tm.sel?_spec _ hfa X.val
+            have sb := Tm.sel?_spec _ hfb Y.val
+            have e := Tab.joinRuns_spec _ _ (sa.2 ρ) (sb.2 ρ) wX wY (sa.1 wX.2) (sb.1 wY.2) hT
+            intro p q _ _ _
+            simp only [Tm.argDen]
+            rw [hb.down.den, ← hXd, ← hYd, ← e]
+          · exact (GenK.reps_iff _ _ _).1 (ho K hK) T' hT'
+        · exact (GenK.reps_iff _ _ _).1 (ho K hK) T' hT'
+      · exact ho
+    · exact ho
+  · exact ho
+
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`**: only `comp` builds one (`GenK.comp_wf`), a variable reads
     `η`'s, and every other op returns tables. -/
 theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
@@ -1716,11 +1911,15 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
     · exact (primGen_ok r _ _ [] fun _ h => nomatch h).1
     · exact (primGen_ok r _ _ xs hx).1
   case arg C D f x =>
-    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;>
-      simp only [Tm.gen, Tm.argGen] <;> refine (H x (by omega)).2 η _ _ hη fun y hy => ?_ <;>
-      rcases List.mem_cons.1 hy with rfl | hy
-    any_goals exact c f (by omega) η hη
-    all_goals first | exact hx y hy | simp at hy
+    have hw (η : Code) (hη : η.Wf) (xs : Codes) (ds : List Bool) (hx : ∀ y ∈ xs, y.2.2.Wf) :
+        (Tm.argGen η x (⟨C, D, f.code η⟩ :: xs) ds).Wf :=
+      (H x (by omega)).2 η _ _ hη fun y hy => by
+        rcases List.mem_cons.1 hy with rfl | hy
+        exacts [c f (by omega) η hη, hx y hy]
+    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
+    · exact Tm.filterGen_wf (c f (by omega) η hη)
+        (Tm.joinGen_wf (c f (by omega) η hη) (fun s hs => c s (by omega) η hη) (hw η hη [] _ fun _ h => nomatch h))
+    · exact hw η hη xs _ hx
   case call ks _ _ _ b =>
     refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
     · split
@@ -1824,7 +2023,10 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
         ⟨by rw [dif_pos ⟨rfl, rfl⟩]; exact code_of ((ihx (by omega)).1 η ρ hl.2 hs), hr⟩
     refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds hl hs hx hr => ?_⟩ <;>
       simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den, Tm.argGen, Tm.argDen]
-    · exact step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial
+    · exact Tm.filterGen_reps ρ (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
+        (Tm.joinGen_reps ρ η hl.1 (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
+          (fun s hsz hs' => ⟨code_wf (gen_wf s η hs.2), code_of ((H s (by omega)).1 η ρ hs' hs)⟩)
+          (step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial))
     · exact step η ρ xs ss _ hl hs hx hr
   -- a slot where the table has one (`Codes.Shares`; its meaning is the body's under no variable, `Val.args ks []`),
   -- else the body under its arguments bound at `ks` (`Sound.args`), whatever the caller's `η`, `ρ`; same table

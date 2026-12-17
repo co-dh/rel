@@ -37,7 +37,7 @@ theorem mssMono (e : Obj.one ⟶ B) (P : D × B ⟶ B) (R : B ⟶ B) (h1 : e ≤
     [e, (𝟙 × R) ≫ (⊤ ≫ e ⊔ P)] ≤ [e, ⊤ ≫ e ⊔ P] ≫ R :=
   calc [e, (𝟙 × R) ≫ (⊤ ≫ e ⊔ P)]
       -- composition over ∪
-      _ = [e, ((𝟙 × R) ≫ ⊤) ≫ e ⊔ (𝟙 × R) ≫ P] := by rel_step [] (Core.Rel.comp_union (𝟙 × R) (⊤ ≫ e) P)
+      _ = [e, ((𝟙 × R) ≫ ⊤) ≫ e ⊔ (𝟙 × R) ≫ P] := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (𝟙 × R) (⊤ ≫ e) P)
       -- dom(RS) ⊑ dom R: (𝟙 × R)⊤ ⊑ ⊤
       _ ≤ [e, ⊤ ≫ e ⊔ (𝟙 × R) ≫ P] := by rel_step [] (le_top (α := D × B ⟶ Obj.one) (a := (𝟙 × R) ≫ ⊤))
       -- P monotonic
@@ -45,9 +45,9 @@ theorem mssMono (e : Obj.one ⟶ B) (P : D × B ⟶ B) (R : B ⟶ B) (h1 : e ≤
       -- R reflexive on e
       _ ≤ [e ≫ R, ⊤ ≫ e ≫ R ⊔ P ≫ R] := by rel_step [] h1
       -- composition over ∪
-      _ = [e ≫ R, (⊤ ≫ e ⊔ P) ≫ R] := by rel_step [] (Core.Rel.union_comp (⊤ ≫ e) P R)
+      _ = [e ≫ R, (⊤ ≫ e ⊔ P) ≫ R] := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (⊤ ≫ e) P R)
       -- [R, S]Z = [RZ, SZ]
-      _ = [e, ⊤ ≫ e ⊔ P] ≫ R := by rel_step [junc] (Core.Rel.junc_comp e (⊤ ≫ e ⊔ P) R)
+      _ = [e, ⊤ ≫ e ⊔ P] ≫ R := by rel_step [] (Core.Rel.junc_comp e (⊤ ≫ e ⊔ P) R)
 
 /-- companion 7.2.5e (p.61): `Λ([e, S]) est(Q) = [e, Λ(S) est(Q)]` for a simple seed `e`; `S = ⊸zero ∪ plus` gives
 `⊕ = Λ(S) est(≥)`. -/
@@ -58,7 +58,7 @@ theorem mssStep (e : Obj.one ⟶ B) (S : D × B ⟶ B) (Q : B ⟶ B) (hs : e° �
       _ = [Λ e, Λ S] ≫ est Q := by rel_step [] (lamJunc e S)
       -- [R, S]Z = [RZ, SZ]
       _ = [Λ e ≫ est Q, Λ S ≫ est Q] := by
-        rel_step [junc] (Core.Rel.junc_comp (Λ e) (Λ S) (est Q))
+        rel_step [] (Core.Rel.junc_comp (Λ e) (Λ S) (est Q))
       -- Λe is the singleton {e}, and est of a singleton is its element (Q reflexive)
       _ = [e, Λ S ≫ est Q] := by rel_step [] (estMap e Q hs)
 
@@ -70,10 +70,10 @@ theorem prefAlgCompSum (X : D.L ⟶ B) (e : Obj.one ⟶ B) (P : D × B ⟶ B) (h
   calc [nil (A := Obj.one), ⊤ ≫ nil (A := Obj.one) ⊔ cons] ≫ X
       -- coproduct of maps: [R, S]Z = [RZ, SZ]
       _ = [nil (A := Obj.one) ≫ X, (⊤ ≫ nil (A := Obj.one) ⊔ cons) ≫ X] := by
-        rel_step [junc] (Core.Rel.junc_comp (nil (A := Obj.one)) (⊤ ≫ nil (A := Obj.one) ⊔ cons) X)
+        rel_step [] (Core.Rel.junc_comp (nil (A := Obj.one)) (⊤ ≫ nil (A := Obj.one) ⊔ cons) X)
       -- composition over ∪
       _ = [nil (A := Obj.one) ≫ X, ⊤ ≫ nil (A := Obj.one) ≫ X ⊔ cons ≫ X] := by
-        rel_step [] (Core.Rel.union_comp (⊤ ≫ nil (A := Obj.one)) cons X)
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (⊤ ≫ nil (A := Obj.one)) cons X)
       -- sum's defining equation, nil branch
       _ = [e, ⊤ ≫ e ⊔ cons ≫ X] := by rel_step [] h1
       -- sum's defining equation, cons branch
@@ -82,6 +82,7 @@ theorem prefAlgCompSum (X : D.L ⟶ B) (e : Obj.one ⟶ B) (P : D × B ⟶ B) (h
       _ = [e, (𝟙 × X) ≫ ⊤ ≫ e ⊔ (𝟙 × X) ≫ P] := by
         rel_step [] (compTopEntire (prodEntire (domId (A := D)) h3) e)
       -- relator: composition over ∪
-      _ = [e, (𝟙 × X) ≫ (⊤ ≫ e ⊔ P)] := by rel_step [] (Core.Rel.comp_union (𝟙 × X) (⊤ ≫ e) P)
+      _ = [e, (𝟙 × X) ≫ (⊤ ≫ e ⊔ P)] := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (𝟙 × X) (⊤ ≫ e) P)
 
 end Rel.Programs.Aop
+

@@ -1,279 +1,76 @@
 Rel.Core.Allegory.Tabulates.swap|not proved by one calc
-Rel.Core.Allegory.assocl_assocr|Lean.Parser.Term.cdot is a bare Lean term; a tactic other than rel_step
-Rel.Core.Allegory.assocr_assocl|not proved by one calc
-Rel.Core.Allegory.assocr_nat_le|Lean.Parser.Term.proj is a bare Lean term; a calc inside a step; a tactic other than rel_step
-Rel.Core.Allegory.assocr_nat|not proved by one calc
-Rel.Core.Allegory.assocr_swap|Lean.Parser.Term.cdot is a bare Lean term
-Rel.Core.Allegory.comp_inf_le|not proved by one calc
-Rel.Core.Allegory.comp_pair_le|a tactic other than rel_step
-Rel.Core.Allegory.corefl_comp_eq_of_le|not proved by one calc
-Rel.Core.Allegory.corefl_comp_self|not proved by one calc
-Rel.Core.Allegory.corefl_inf_comp_le|a tactic other than rel_step; Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.Allegory.corefl_recip|not proved by one calc
-Rel.Core.Allegory.dom_comp_dom|not proved by one calc
-Rel.Core.Allegory.dom_comp_entire|not proved by one calc
-Rel.Core.Allegory.dom_comp_le_comp_dom|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.Allegory.dom_comp_le|a tactic other than rel_step
-Rel.Core.Allegory.dom_comp_self|not proved by one calc
-Rel.Core.Allegory.dom_eq_id_of_id_le|not proved by one calc
-Rel.Core.Allegory.dom_mono|not proved by one calc
-Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
-Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
-Rel.Core.Allegory.id_inf_comp_le_dom|not proved by one calc
-Rel.Core.Allegory.id_inf_corefl_comp|not proved by one calc
-Rel.Core.Allegory.id_inf_corefl_top|not proved by one calc
-Rel.Core.Allegory.id_le_of_top_le|a tactic other than rel_step
-Rel.Core.Allegory.inf_comp_simple|not proved by one calc
-Rel.Core.Allegory.inf_comp_top|not proved by one calc
-Rel.Core.Allegory.le_recip_iff|not proved by one calc
-Rel.Core.Allegory.le_top_ran|a tactic other than rel_step
-Rel.Core.Allegory.meet_recip_comp_eq_dom|not proved by one calc
-Rel.Core.Allegory.modular'|a tactic other than rel_step
-Rel.Core.Allegory.pair_comp_prod_le|a tactic other than rel_step
-Rel.Core.Allegory.pair_comp_prod|not proved by one calc
-Rel.Core.Allegory.pair_entire|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.Allegory.pair_outl|a tactic other than rel_step
-Rel.Core.Allegory.pair_outr|a tactic other than rel_step
-Rel.Core.Allegory.pair_prod_fst_ge|not proved by one calc
-Rel.Core.Allegory.pair_recip_pair|not proved by one calc
-Rel.Core.Allegory.pair_self|not proved by one calc
-Rel.Core.Allegory.pair_simple|not proved by one calc
-Rel.Core.Allegory.prod_entire|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.Allegory.prod_outl|a tactic other than rel_step
-Rel.Core.Allegory.prod_outr|a tactic other than rel_step
-Rel.Core.Allegory.prod_simple|not proved by one calc
-Rel.Core.Allegory.recip_id|Lean.Parser.Term.proj is a bare Lean term; Lean.Parser.Term.cdot is a bare Lean term
-Rel.Core.Allegory.recip_inf|not proved by one calc
-Rel.Core.Allegory.recip_pair_pair_le|a tactic other than rel_step
-Rel.Core.Allegory.recip_top|not proved by one calc
-Rel.Core.Allegory.simple_comp_inf|not proved by one calc
-Rel.Core.Allegory.simple_comp_pair|a tactic other than rel_step
-Rel.Core.Allegory.top_comp_ran|not proved by one calc
-Rel.Core.BiRelator.prod_map_id|unchecked: no relcore run checked it
-Rel.Core.BiRelator.prod_map_mono|unchecked: no relcore run checked it
-Rel.Core.BiRelator.prod_map_recip|unchecked: no relcore run checked it
-Rel.Core.BiRelator.sum_map_id|unchecked: no relcore run checked it
-Rel.Core.BiRelator.sum_map_mono|unchecked: no relcore run checked it
-Rel.Core.BiRelator.sum_map_recip|unchecked: no relcore run checked it
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
-Rel.Core.DistributiveAllegory.junc_inj|not proved by one calc
-Rel.Core.DivisionAllegory.inductive_conjugate|not proved by one calc
-Rel.Core.DivisionAllegory.inductive_of_comp_le|not proved by one calc
-Rel.Core.DivisionAllegory.inductive_of_le|not proved by one calc
-Rel.Core.DivisionAllegory.le_powerRel_iff|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
-Rel.Core.InitialAlgebra.alpha_comp_recip_le|not proved by one calc
-Rel.Core.InitialAlgebra.alpha_member_inductive|not proved by one calc
-Rel.Core.InitialAlgebra.cor63|not proved by one calc
-Rel.Core.InitialAlgebra.dp_upper_head|its statement uses [Set]; Lean.Parser.Term.proj is a bare Lean term; a calc inside a step; a tactic other than rel_step
-Rel.Core.InitialAlgebra.dp_upper_tail|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.InitialAlgebra.dynamic_programming_thin|not proved by one calc
-Rel.Core.InitialAlgebra.dynamic_programming|Lean.Parser.Term.fun is a bare Lean term; a calc inside a step
-Rel.Core.InitialAlgebra.fold_alpha|not proved by one calc
-Rel.Core.InitialAlgebra.fold_cancel|not proved by one calc
-Rel.Core.InitialAlgebra.fold_comp_fold_nat|not proved by one calc
-Rel.Core.InitialAlgebra.fold_comp_le_id|not proved by one calc
-Rel.Core.InitialAlgebra.fold_comp_le|not proved by one calc
-Rel.Core.InitialAlgebra.fold_fusion|not proved by one calc
-Rel.Core.InitialAlgebra.fold_mutual|not proved by one calc
-Rel.Core.InitialAlgebra.fold_simple|not proved by one calc
-Rel.Core.InitialAlgebra.fold_split|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.InitialAlgebra.greedy_lower|Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.InitialAlgebra.greedy_upper|Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.InitialAlgebra.greedy|not proved by one calc
-Rel.Core.InitialAlgebra.lam_fold|its statement uses [Set]; not proved by one calc
-Rel.Core.InitialAlgebra.recip_fold_comp_fold_le|not proved by one calc
-Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; not proved by one calc
-Rel.Core.InitialAlgebra.thinning_est|its statement uses [Set]; a tactic other than rel_step
-Rel.Core.InitialAlgebra.thinning|its statement uses [Set]; not proved by one calc
-Rel.Core.InitialAlgebra.thm64_backward|a tactic other than rel_step; Lean.Parser.Term.fun is a bare Lean term
-Rel.Core.InitialAlgebra.thm64_claim|a tactic other than rel_step
-Rel.Core.InitialAlgebra.thm64_forward|Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.InitialAlgebra.thm64_recip_le|a calc inside a step; a tactic other than rel_step
-Rel.Core.InitialAlgebra.thm64|not proved by one calc
-Rel.Core.Membership.map_comp_mem|not proved by one calc
-Rel.Core.Membership.map_est_comp_est_le|not proved by one calc
-Rel.Core.PowerAllegory.comp_Λ_of_map|not proved by one calc
-Rel.Core.PowerAllegory.comp_Λ_recip_le_recip_eps|not proved by one calc
-Rel.Core.PowerAllegory.corefl_comp_lam|not proved by one calc
-Rel.Core.PowerAllegory.dp_disjoint_branch|a tactic other than rel_step
-Rel.Core.PowerAllegory.dp_disjoint|a calc inside a step; a tactic other than rel_step
-Rel.Core.PowerAllegory.est_comp_singletonMap_le_thin|not proved by one calc
-Rel.Core.PowerAllegory.est_eq_thin_comp_est|not proved by one calc
-Rel.Core.PowerAllegory.est_le_eps|not proved by one calc
-Rel.Core.PowerAllegory.id_le_lam_comp_recip_lam|not proved by one calc
-Rel.Core.PowerAllegory.lam_comp_est_comp_singletonMap_le_thin|not proved by one calc
-Rel.Core.PowerAllegory.lam_comp_existsImage|a tactic other than rel_step
-Rel.Core.PowerAllegory.lam_comp_map|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.PowerAllegory.lam_comp_recip_lam_comp_eq|not proved by one calc
-Rel.Core.PowerAllegory.lam_comp_recip_lam_le|not proved by one calc
-Rel.Core.PowerAllegory.lam_le_recip_rdiv|Lean.Parser.Term.proj is a bare Lean term; a calc inside a step
-Rel.Core.PowerAllegory.lam_sup_comp_est|not proved by one calc
-Rel.Core.PowerAllegory.lam_sup|not proved by one calc
-Rel.Core.PowerAllegory.le_lam_comp_thin_iff|not proved by one calc
-Rel.Core.PowerAllegory.le_Λ_comp_est_iff|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_comp|not proved by one calc
-Rel.Core.PowerAllegory.powerRel_eq_existsImage|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_id|not proved by one calc
-Rel.Core.PowerAllegory.powerRel_inl_est|not proved by one calc
-Rel.Core.PowerAllegory.powerRel_inl_thin|not proved by one calc
-Rel.Core.PowerAllegory.powerRel_inr_est|a tactic other than rel_step
-Rel.Core.PowerAllegory.powerRel_thin_comp_existsImage_le|not proved by one calc
-Rel.Core.PowerAllegory.ran_lam_junc_recip_inl|not proved by one calc
-Rel.Core.PowerAllegory.ran_lam_junc_recip_inr|a tactic other than rel_step
-Rel.Core.PowerAllegory.recip_comp_lam_le_powerRel|not proved by one calc
-Rel.Core.PowerAllegory.recip_comp_le_id_of_mem|not proved by one calc
-Rel.Core.PowerAllegory.recip_comp_Λ_comp_est_le|not proved by one calc
-Rel.Core.PowerAllegory.recip_eps_comp_est_le|not proved by one calc
-Rel.Core.PowerAllegory.singletonMap_le_recip_mem|not proved by one calc
-Rel.Core.PowerAllegory.Λ_comp_est|a tactic other than rel_step
-Rel.Core.PowerAllegory.Λ_eps_eq|not proved by one calc
-Rel.Core.Rel.any_comp|not proved by one calc
-Rel.Core.Rel.any_inter_pull|not proved by one calc
-Rel.Core.Rel.compKstarEqMu|not proved by one calc
-Rel.Core.Rel.compKstarLe|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
-Rel.Core.Rel.comp_inf_le|not proved by one calc
 Rel.Core.Rel.comp_keyOf|not proved by one calc
-Rel.Core.Rel.comp_rpair_le|not proved by one calc
-Rel.Core.Rel.comp_union|not proved by one calc
-Rel.Core.Rel.comp_zero|not proved by one calc
-Rel.Core.Rel.corefl_comp_eq_of_le|not proved by one calc
-Rel.Core.Rel.corefl_comp_self_assoc|a tactic other than rel_step
-Rel.Core.Rel.corefl_comp_self|not proved by one calc
-Rel.Core.Rel.corefl_inf_comp_le|not proved by one calc
-Rel.Core.Rel.corefl_recip|not proved by one calc
+Rel.Core.Rel.corefl_le_id|not proved by one calc
 Rel.Core.Rel.diff_apply|not proved by one calc
-Rel.Core.Rel.dom_comp_dom|not proved by one calc
-Rel.Core.Rel.dom_comp_le_comp_dom_of|not proved by one calc
-Rel.Core.Rel.dom_comp_le_comp_dom|not proved by one calc
-Rel.Core.Rel.dom_comp_le|not proved by one calc
-Rel.Core.Rel.dom_comp_self|not proved by one calc
-Rel.Core.Rel.dom_eq_id_of_id_le|not proved by one calc
 Rel.Core.Rel.dom_graph|not proved by one calc
-Rel.Core.Rel.dom_mono|not proved by one calc
-Rel.Core.Rel.galois_any_pull|its statement uses [GaloisConnection, Subtype.val, Subtype.mk]; not proved by one calc
-Rel.Core.Rel.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
-Rel.Core.Rel.galois_dom_top|its statement uses [GaloisConnection, Subtype.mk, Subtype.val]; not proved by one calc
-Rel.Core.Rel.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
-Rel.Core.Rel.galois_pull_every|its statement uses [GaloisConnection, Subtype.mk, Subtype.val]; not proved by one calc
-Rel.Core.Rel.galois_ran_top|its statement uses [GaloisConnection, Subtype.mk, Subtype.val]; not proved by one calc
-Rel.Core.Rel.galois_recip|its statement uses [GaloisConnection]; not proved by one calc
+Rel.Core.Rel.galois_any_pull|its statement uses [Subtype.val, Subtype.mk]; not proved by one calc
+Rel.Core.Rel.galois_dom_top|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
+Rel.Core.Rel.galois_pull_every|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
+Rel.Core.Rel.galois_ran_top|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
 Rel.Core.Rel.graph_comp_recip_of_injective|its statement uses [Function.Injective]; not proved by one calc
 Rel.Core.Rel.graph_comp|its statement uses [Function.comp]; not proved by one calc
+Rel.Core.Rel.graph_entire|not proved by one calc
 Rel.Core.Rel.graph_map|not proved by one calc
 Rel.Core.Rel.graph_recip_graph|not proved by one calc
+Rel.Core.Rel.graph_simple|not proved by one calc
 Rel.Core.Rel.id_keyOf|not proved by one calc
-Rel.Core.Rel.id_le_of_top_le|not proved by one calc
-Rel.Core.Rel.inl_inr_union_eq_liftRel|its statement uses [Sum, Sum.LiftRel]; not proved by one calc
-Rel.Core.Rel.inl_inr_union|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.inl_junc|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.inr_junc|its statement uses [Sum]; not proved by one calc
+Rel.Core.Rel.id_le_recip_top_comp_top|not proved by one calc
+Rel.Core.Rel.inl_inr_union_eq_liftRel|not proved by one calc
+Rel.Core.Rel.inl_inr_union|not proved by one calc
+Rel.Core.Rel.inl_liftRel|not proved by one calc
+Rel.Core.Rel.inr_liftRel|not proved by one calc
 Rel.Core.Rel.inter_apply|not proved by one calc
-Rel.Core.Rel.isCoproduct|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.isProduct|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.junc_comp|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_eta|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_graph|its statement uses [Sum, Sum.elim]; not proved by one calc
-Rel.Core.Rel.junc_inj|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_inl_inr_eq_liftRel|its statement uses [Sum, Sum.LiftRel]; not proved by one calc
-Rel.Core.Rel.junc_mono|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_recip|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_sumMap_recip|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_sup|its statement uses [Sum]; not proved by one calc
+Rel.Core.Rel.isCoproduct|not proved by one calc
+Rel.Core.Rel.isProduct|not proved by one calc
+Rel.Core.Rel.junc_eta|its statement uses [Sum]
+Rel.Core.Rel.junc_graph|its statement uses [Sum.elim]; not proved by one calc
+Rel.Core.Rel.junc_inj|not proved by one calc
+Rel.Core.Rel.junc_inl_inr_eq_liftRel|not proved by one calc
 Rel.Core.Rel.keyOf_mono|not proved by one calc
 Rel.Core.Rel.keyOf_zero|not proved by one calc
-Rel.Core.Rel.kstarCompLe|not proved by one calc
-Rel.Core.Rel.kstar_def|not proved by one calc
-Rel.Core.Rel.lam_kstar|its statement uses [Set, Prod.snd]; cites [one_add_mul_kstar], which is no Rel declaration
-Rel.Core.Rel.lam_sup_comp_est|not proved by one calc
-Rel.Core.Rel.lam_sup|its statement uses [Set, Prod.snd]; not proved by one calc
+Rel.Core.Rel.lam_kstar|its statement uses [Set]; cites [congrArg], which is no Rel declaration; cites [one_add_mul_kstar], which is no Rel declaration
+Rel.Core.Rel.lam_sup|its statement uses [Set]; not proved by one calc
 Rel.Core.Rel.ldiv_apply|not proved by one calc
-Rel.Core.Rel.ldiv_comp|not proved by one calc
-Rel.Core.Rel.ldiv_inter|not proved by one calc
 Rel.Core.Rel.le_nu|not proved by one calc
-Rel.Core.Rel.le_top_ran|not proved by one calc
-Rel.Core.Rel.modular'|not proved by one calc
 Rel.Core.Rel.mu_eq_sInf|its statement uses [InfSet.sInf, Set.ofPred]; not proved by one calc
 Rel.Core.Rel.mu_fix|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.mu_keyOf|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.mu_le|not proved by one calc
 Rel.Core.Rel.mu_mono|not proved by one calc
 Rel.Core.Rel.mu_prefixed|its statement uses [Monotone]; not proved by one calc
-Rel.Core.Rel.mu_rolling|its statement uses [Monotone]; Lean.Parser.Term.proj is a bare Lean term
+Rel.Core.Rel.mu_rolling|its statement uses [Monotone]; projects to [Eq.symm], which is no direction of an ↔ or a Galois connection; cites [OrderHom.map_lfp_comp], which is no Rel declaration; cites [congrArg], which is no Rel declaration
 Rel.Core.Rel.nu_eq_sSup|its statement uses [SupSet.sSup, Set.ofPred]; not proved by one calc
 Rel.Core.Rel.nu_fix|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.nu_mono|not proved by one calc
-Rel.Core.Rel.pull_comp|not proved by one calc
-Rel.Core.Rel.ran_top_corefl|a tactic other than rel_step; Lean.Parser.Term.dotIdent is a bare Lean term; Lean.Parser.Term.fun is a bare Lean term
 Rel.Core.Rel.rdiv_apply|not proved by one calc
-Rel.Core.Rel.rdiv_comp_le|not proved by one calc
-Rel.Core.Rel.rdiv_comp|not proved by one calc
-Rel.Core.Rel.rdiv_inter|not proved by one calc
-Rel.Core.Rel.rdiv_union|not proved by one calc
 Rel.Core.Rel.recip_apply|not proved by one calc
 Rel.Core.Rel.recip_comp_graph_of_surjective|its statement uses [Function.Surjective]; not proved by one calc
-Rel.Core.Rel.recip_comp_le_recip|not proved by one calc
-Rel.Core.Rel.recip_union|not proved by one calc
-Rel.Core.Rel.rpair_comp_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_eq_meet_proj|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_eq_pair|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_fst_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_fst_recip|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_fst_snd|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_fst|not proved by one calc
+Rel.Core.Rel.rpair_comp_eq_rprodMap|not proved by one calc
+Rel.Core.Rel.rpair_eq_meet_proj|not proved by one calc
+Rel.Core.Rel.rpair_fst_eq_rprodMap|not proved by one calc
+Rel.Core.Rel.rpair_fst_recip|not proved by one calc
+Rel.Core.Rel.rpair_fst_snd|not proved by one calc
 Rel.Core.Rel.rpair_graph|not proved by one calc
-Rel.Core.Rel.rpair_mono|not proved by one calc
-Rel.Core.Rel.rpair_proj_recip|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_rprodMap|not proved by one calc
-Rel.Core.Rel.rpair_simple|not proved by one calc
-Rel.Core.Rel.rpair_snd_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_snd_recip|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_snd|its statement uses [Prod.snd]; not proved by one calc
+Rel.Core.Rel.rpair_proj_recip|not proved by one calc
+Rel.Core.Rel.rpair_snd_eq_rprodMap|not proved by one calc
+Rel.Core.Rel.rpair_snd_recip|not proved by one calc
+Rel.Core.Rel.rprodMap_id|not proved by one calc
+Rel.Core.Rel.rprodMap_mono|not proved by one calc
 Rel.Core.Rel.rprodMap_sup|not proved by one calc
-Rel.Core.Rel.simple_comp_rpair|not proved by one calc
-Rel.Core.Rel.starLinear|not proved by one calc
 Rel.Core.Rel.star_keyOf|not proved by one calc
-Rel.Core.Rel.sumMap_junc|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.theta_zero_left|cites [funext], which is no Rel declaration; Lean.Parser.Term.fun is a bare Lean term; Lean.Parser.Term.proj is a bare Lean term
-Rel.Core.Rel.theta_zero_right|not proved by one calc
 Rel.Core.Rel.union_apply|not proved by one calc
-Rel.Core.Rel.union_comp|not proved by one calc
 Rel.Core.Rel.union_keyOf|not proved by one calc
 Rel.Core.Rel.unitObj|not proved by one calc
-Rel.Core.Rel.zero_comp|not proved by one calc
 Rel.Core.RelObj.comp_def|not proved by one calc
 Rel.Core.RelObj.id_def|not proved by one calc
 Rel.Core.RelObj.map_cancel|not proved by one calc
 Rel.Core.RelObj.recip_def|not proved by one calc
-Rel.Core.Relator.map_entire|Lean.Parser.Term.proj is a bare Lean term; a tactic other than rel_step
-Rel.Core.Relator.map_simple|a tactic other than rel_step
-Rel.Core.Relator.pres_in_context|not proved by one calc
-Rel.Core.Relator.pres_of_cost|a tactic other than rel_step
-Rel.Core.Relator.recip_conj_le_of_pres|a tactic other than rel_step
-Rel.Core.Relator.recip_lax_hom|a tactic other than rel_step
-Rel.Core.Relator.recip_of_fixed|a tactic other than rel_step
-Rel.Core.Relator.recip_thin_condition|a tactic other than rel_step
 Rel.Core.Sorting.spec_merge_dup|not proved by one calc
 Rel.Core.Sorting.spec_thinL_dup|not proved by one calc
-Rel.Core.cor62_simple_sol|not proved by one calc
-Rel.Core.cor62_simple|Lean.Parser.Term.cdot is a bare Lean term; a tactic other than rel_step
-Rel.Core.cor62|not proved by one calc
-Rel.Core.dup_cat_le_merge|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
-Rel.Core.hyloFusion|its statement uses [Acc, Exists]; not proved by one calc
-Rel.Core.hyloInd|not proved by one calc
-Rel.Core.hyloLax|not proved by one calc
-Rel.Core.hyloStep_mono|its statement uses [Monotone]; not proved by one calc
-Rel.Core.hyloStep_mu|not proved by one calc
-Rel.Core.hyloUP|its statement uses [Acc, Exists]; not proved by one calc
 Rel.Core.inductive_of_acc|its statement uses [Acc]; not proved by one calc
-Rel.Core.laxNat_whisker|its statement uses [CategoryTheory.Oplax.OplaxTrans, CategoryTheory.Pseudofunctor.toOplax, CategoryTheory.StrictlyUnitaryPseudofunctor.toPseudofunctor, CategoryTheory.StrictPseudofunctor.toStrictlyUnitaryPseudofunctor, Prefunctor.obj, CategoryTheory.PrelaxFunctorStruct.toPrefunctor, CategoryTheory.PrelaxFunctor.toPrelaxFunctorStruct, CategoryTheory.OplaxFunctor.toPrelaxFunctor, CategoryTheory.Bicategory.InducedBicategory.Hom.hom, CategoryTheory.Oplax.OplaxTrans.app]; not proved by one calc
-Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
-Rel.Core.membership_step|not proved by one calc
-Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; a tactic other than rel_step
-Rel.Core.tau_le_dup_cat_thinL|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
-Rel.Core.thm63_entire|not proved by one calc
-Rel.Core.thm63_induction|not proved by one calc
-Rel.Core.thm63_le|not proved by one calc
-Rel.Core.thm63_unique|not proved by one calc
-Rel.Core.thm63|not proved by one calc
+Rel.Core.laxNat_whisker|its statement uses [CategoryTheory.Oplax.OplaxTrans, CategoryTheory.Pseudofunctor.toOplax, CategoryTheory.StrictlyUnitaryPseudofunctor.toPseudofunctor, CategoryTheory.StrictPseudofunctor.toStrictlyUnitaryPseudofunctor, CategoryTheory.Bicategory.InducedBicategory.Hom.hom, Prefunctor.obj, CategoryTheory.PrelaxFunctorStruct.toPrefunctor, CategoryTheory.PrelaxFunctor.toPrelaxFunctorStruct, CategoryTheory.OplaxFunctor.toPrelaxFunctor, CategoryTheory.Oplax.OplaxTrans.app]; not proved by one calc

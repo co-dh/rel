@@ -16,6 +16,9 @@ pub struct EncMeta<'a> {
     pub base: &'a mut i64, pub maxv: &'a mut i64, pub width: &'a mut u8, pub bsum: &'a mut i64,
     /// the column's step (Lean `stepAt`): a residual is `(key - base) / step`
     pub step: u64,
+    /// the least width the block is written at (Lean `encodeAt`'s `wd`): 0 but where the producer bounds the block
+    /// (`Producer::bound`), whose base and maxv stay its rows' own
+    pub floor: u8,
 }
 /// Block `b`'s output region in a column being written: its residuals, from the layout's offsets.
 pub struct EncPack<'a> {
@@ -79,7 +82,7 @@ pub fn encode_meta_blk<T: Elt>(m: &mut EncMeta, x: &[T], nb: usize, o: Order) {
     let (mn, mx) = (o.key(mn), o.key(mx));
     *m.base = mn; *m.maxv = mx; *m.bsum = s;
     let span = (mx as u64).wrapping_sub(mn as u64);
-    *m.width = crate::bits::width_for(if m.step == 1 { span } else { span / m.step });
+    *m.width = crate::bits::width_for(if m.step == 1 { span } else { span / m.step }).max(m.floor);
 }
 /// The first row of the dense `x` (`width`-byte elements, blocks of `BLK`) whose key is not its block's minimum plus a
 /// multiple of `step`, with that minimum: `(key - min) / step` would read back as another key (Lean `foROpt_encode`'s
@@ -237,6 +240,10 @@ pub trait Producer: Sync {
     /// Block `b`'s least and greatest element, as the writer's element type reads them, where metadata give both: values the
     /// block takes, never a bound, since the layout is made from them before any row is computed (`Sink::direct`).
     fn ends(&self, _b: usize) -> Option<(i64, i64)> { None }
+    /// Block `b`'s envelope `[lo, hi]`, a bound on its elements, where the producer has the whole answer written at widths
+    /// from bounds (`Sink::direct`): each block at `width_for(hi - lo)`, its base and maxv its rows' own. `None` on every
+    /// block of any other producer; one block without it writes the column exactly (Lean `kscanFloor`).
+    fn bound(&self, _b: usize) -> Option<(i64, i64)> { None }
 }
 /// A kernel's `fill` (elements `i0 .. i0 + v.len()` as `i64`) narrowed to the writer's `w` bytes, in `buf`.
 pub fn filled<'s>(fill: impl FnOnce(&mut [i64], usize), lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] {
@@ -259,10 +266,12 @@ impl Producer for crate::blocks::Blocks<'_> {
 }
 /// Whether block `pb` of `c` stands as answer block `b` of a column of `n` elements of `w` bytes: the writer's grid, the
 /// same element count, 8-byte elements and no null (the writer's null bits are its own `nul`'s). An `Enc.foR` is
-/// `Coc.encode 8`'s output, so such a block's metadata is what `for_meta` chooses for its elements.
+/// `Coc.encode 8`'s output, so such a block's metadata is what `for_meta` chooses for its elements; a block written wider
+/// than its ends need (a floor, `Producer::bound`) is not, so it is re-encoded and the answer keeps the writer's width.
 pub fn movable(c: &Coc, pb: usize, b: usize, n: usize, w: usize) -> bool {
     let (g, cg) = (crate::blocks::Grid { n, lg: crate::DEFAULT_LG }, crate::blocks::Grid { n: c.meta.n, lg: c.meta.lg });
     w == 8 && c.meta.lg == crate::DEFAULT_LG && b < g.nblk() && pb < cg.nblk() && cg.span(pb).1 == g.span(b).1 && !c.meta.nul(pb)
+        && c.meta.width[pb] == crate::bits::width_for((c.meta.maxv[pb] as u64).wrapping_sub(c.meta.base[pb] as u64) / c.meta.step)
 }
 /// Whether block `pb` of `c` shifted by `+ delta` preserves `planBlock`'s choice and `bsum` identically: `movable`, and for
 /// non-zero `delta` neither `[base, maxv]` nor `[base + delta, maxv + delta]` overflows `i64`.
@@ -274,10 +283,11 @@ pub fn shiftable(c: &Coc, pb: usize, b: usize, n: usize, w: usize, delta: i64) -
 }
 /// A kernel's fill `f` and the blocks it knows from metadata to equal a column block, `t(b)` (`take`): the blocks a plain
 /// write of one row per cell or a map against its op's unit answers unchanged, moved instead of decoded and re-encoded.
-pub struct Moving<'a, F> { pub f: F, pub t: &'a (dyn Fn(usize) -> Option<(Coc<'a>, usize)> + Sync) }
+pub struct Moving<'a, F> { pub f: F, pub t: &'a (dyn Fn(usize) -> Option<(Coc<'a>, usize)> + Sync), pub k: &'a (dyn Fn(usize) -> Option<i64> + Sync) }
 impl<F: Fn(&mut [i64], usize) + Sync> Producer for Moving<'_, F> {
     fn block<'s>(&'s self, _: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] { filled(&self.f, lo, nb, w, buf) }
     fn take(&self, b: usize) -> Option<(Coc<'_>, usize)> { (self.t)(b) }
+    fn konst(&self, b: usize) -> Option<i64> { (self.k)(b) }
 }
 /// The blocks `move_blk` moved: a test asserts its path moved some (the counter only grows, so a test reads a before and after).
 #[cfg(test)]
@@ -346,7 +356,7 @@ impl ScaledBlock<'_> {
         *m.maxv = self.max;
         // a wrapping sum is linear: `Σ(c·x + d) = c·Σx + d·nb`
         *m.bsum = c.wrapping_mul(self.src.meta.bsum[b] as u64).wrapping_add(d.wrapping_mul(nb as u64)) as i64;
-        *m.width = crate::bits::width_for((self.max as u64).wrapping_sub(self.min as u64));
+        *m.width = crate::bits::width_for((self.max as u64).wrapping_sub(self.min as u64)).max(m.floor);
         if *m.width != 0 && let Some(p) = pack(false) {
             // a row `base + s·r` maps to `min + off + c·s·r`: the new residuals in the unpack's own pass, as `off + mul·r`
             let off = c.wrapping_mul(self.src.meta.base[b] as u64).wrapping_add(d).wrapping_sub(self.min as u64);
@@ -383,19 +393,19 @@ pub fn move_blk<'a, 'b>(mv: &(impl Producer + ?Sized), m: &mut EncMeta, pack: im
             scale.write(m, nb, pack);
             return None;
         }
-        if let Some(v) = mv.konst(m.b) {
+        if m.floor == 0 && let Some(v) = mv.konst(m.b) {
             #[cfg(test)] KONST.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             konst_meta(m, v, nb, width);
             return (check && *m.base == o.z).then_some(lo);
         }
-        if let Some((c, pb, delta)) = mv.shift(m.b).filter(|s| s.0.meta.step == m.step && !o.u) {
+        if let Some((c, pb, delta)) = mv.shift(m.b).filter(|s| s.0.meta.step == m.step && !o.u && m.floor <= s.0.meta.width[s.1]) {
             #[cfg(test)] MOVED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             move_meta(m, &c, pb, nb, delta);
             if check && o.holds(*m.base, *m.maxv) && let Some(i) = min_row(x()) { return Some(i) }
             if let Some(mut k) = pack(true) { move_pack(&mut k, &c, pb) }
             return None;
         }
-        if m.step == 1 && nb <= (1usize << crate::DEFAULT_LG) {
+        if m.step == 1 && m.floor == 0 && nb <= (1usize << crate::DEFAULT_LG) {
             let mut w64 = [0u64; (1usize << crate::DEFAULT_LG) / 64];
             if mv.bits(m.b, lo, nb, &mut w64) {
                 #[cfg(test)] BITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
@@ -434,7 +444,7 @@ mod a17_tests {
     /// `encode_meta_blk`'s answer on `v` as elements of `width` bytes: (base, maxv, bsum, residual width)
     fn meta(v: &[i64], width: usize) -> (i64, i64, i64, u8) {
         let (mut base, mut maxv, mut width_, mut bsum) = (0, 0, 0, 0);
-        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum, step: 1 };
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum, step: 1, floor: 0 };
         match width {
             2 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i16).collect::<Vec<_>>(), v.len(), Order::SIGNED),
             4 => encode_meta_blk(&mut m, &v.iter().map(|&x| x as i32).collect::<Vec<_>>(), v.len(), Order::SIGNED),
@@ -445,7 +455,7 @@ mod a17_tests {
     #[test] fn blk_meta_unsigned() {
         let nat = Order { u: true, z: -1 };
         let (mut base, mut maxv, mut width_, mut bsum) = (0, 0, 0, 0);
-        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum, step: 1 };
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width_, bsum: &mut bsum, step: 1, floor: 0 };
         // the nat words 2^63 - 1 and 2^63 are neighbours unsigned: width 1, where signed they span 64 bits
         encode_meta_blk(&mut m, &[i64::MAX, i64::MIN], 2, nat);
         assert_eq!((*m.base, *m.maxv, *m.width), (i64::MAX, i64::MIN, 1));
@@ -521,14 +531,14 @@ mod a7_tests {
         // 24 zeros under 100000 .. 100255: base 0, width 17
         let x: [i64; 1000] = core::array::from_fn(|i| if i < 24 { 0 } else { 100000 + (i & 255) as i64 });
         let (mut base, mut maxv, mut width, mut bsum) = (7, 0, 0, 0);
-        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1, floor: 0 };
         encode_meta_blk(&mut m, &x, 1000, Order::SIGNED);
         assert_eq!((base, width), (0, 17));
     }
     #[test] fn encode_meta_blk_nulls() {
         let x: [i16; 4] = [i16::MIN, 3, 9, -2];
         let (mut base, mut maxv, mut width, mut bsum) = (0, 0, 0, 0);
-        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
+        let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1, floor: 0 };
         encode_meta_blk(&mut m, &x, 4, Order::SIGNED);
         // q's null word is a value here (no flag), so the sum counts it
         assert_eq!((base, maxv, width, bsum), (i16::MIN as i64, 9, 16, -32758));
@@ -553,7 +563,7 @@ mod tests {
         let n = x.len();
         let (mut base, mut maxv, mut bsum, mut width) = (vec![0i64; 2], vec![0i64; 2], vec![0i64; 2], vec![0u8; 2]);
         for b in 0..n.div_ceil(BLK) {
-            let mut m = EncMeta { b, base: &mut base[b], maxv: &mut maxv[b], width: &mut width[b], bsum: &mut bsum[b], step: 1 };
+            let mut m = EncMeta { b, base: &mut base[b], maxv: &mut maxv[b], width: &mut width[b], bsum: &mut bsum[b], step: 1, floor: 0 };
             encode_meta_blk(&mut m, &x[b * BLK..], BLK.min(n - b * BLK), Order::SIGNED);
         }
         let (mut off, mut pack, mut at) = (vec![0u64; 2], vec![0u8; 2 * BLK * 8], 0usize);
@@ -586,7 +596,7 @@ mod tests {
     fn bench(x: &[i64], reps: usize) -> u64 {
         let (mut base, mut maxv, mut width, mut bsum, mut t) = (0, 0, 0, 0, 0u64);
         for _ in 0..reps {
-            let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1 };
+            let mut m = EncMeta { b: 0, base: &mut base, maxv: &mut maxv, width: &mut width, bsum: &mut bsum, step: 1, floor: 0 };
             encode_meta_blk(&mut m, core::hint::black_box(x), x.len(), Order::SIGNED);
             t += width as u64;
         }

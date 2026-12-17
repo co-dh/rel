@@ -75,8 +75,7 @@ warning: #rel_compile: no `Rel.Programs.quicksort.es.den`: simp leaves the run t
 ---
 warning: #rel_compile: no `Rel.Programs.quicksort.graphSort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
-warning: #rel_compile: no `Rel.Programs.quicksort.graphSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
--/
+warning: #rel_compile: no `Rel.Programs.quicksort.graphSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff] -/
 #guard_msgs in
 #rel_compile prog
 

@@ -105,7 +105,7 @@ theorem Tm.branchMonotonic_den {A : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (.pr
   have hg' := hg; have hh' := hh; have hC' := hC
   simp only [Tm.prodC_den, Tm.den, Tm.argDen, Prim.den_mapRow, rpair_comp_eq_rprodMap, mapDen_eq_listRelator]
     at hg' hh' hC' ⊢
-  simpa only [Relation.comp_assoc] using branchMonotonic_core listRelator hg' hh' hC'
+  simpa only [Relation.comp_assoc] using branchMonotonic_core Core.listRelator hg' hh' hC'
 
 /-- `(R×R)° π₂ ≤ π₂ R°` (law 4 of the product calculus), the `g := π₂` row of `include`. -/
 theorem Tm.prodRConvOutr_den {B : Obj} {R : Tm B B} (ρ : Val) :
@@ -134,7 +134,7 @@ theorem Tm.excludeMonotonic_den {A S : Obj} {R : Tm (.arr A) (.arr A)} {g : Tm (
   have hg' := hg; have hC' := hC
   simp only [Tm.prodC_den, Tm.den, Tm.argDen, Prim.den_mapRow, rpair_comp_eq_rprodMap, mapDen_eq_listRelator]
     at hg' hC' ⊢
-  simpa only [Relation.comp_assoc] using excludeMonotonic_core listRelator hg' hC'
+  simpa only [Relation.comp_assoc] using excludeMonotonic_core Core.listRelator hg' hC'
 
 /-- **party-mono** (B&dM §7.3's headline): `(𝟙×F((R×R)°)) ⟨X, Y⟩ ≤ ⟨X, Y⟩ (R×R)°` from the two component rows
     `(𝟙×F((R×R)°)) X ≤ X R°` and the same for `Y` (the `include` and `exclude` rows). -/
