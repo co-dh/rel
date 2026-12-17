@@ -41,4 +41,13 @@ strictly ascending in `Obj.lt` (`Lang.lamDen`'s list), so `a` to the number of e
 def ascDen (B : Obj) (p : B.El → Prop) (j : Int64) (a : B.El) : Prop :=
   ∃ ys : List B.El, ys.Pairwise B.lt ∧ (∀ b, b ∈ ys ↔ p b) ∧ ∃ k, ys[k]? = some a ∧ j = Int64.ofNat k
 
+/-- The least `T`-preimages: `p` with some `T p b` and no `q` below it in `Obj.lt` with `T q b`, as
+`agg(T°, at(0))` reads the head of each ascending `Λ(T°)`. -/
+def firstsDen {A B : Obj} (T : A.El → B.El → Prop) (p : A.El) : Prop := ∃ b, T p b ∧ ∀ q, T q b → ¬ A.lt q p
+
+/-- **`distinct(x) = firstOcc(x) x`'s meaning** (`Rel.Programs.frameGroup.distinct`): `j` of `dom x` to `x` at the
+`j`-th least first position (`ascDen` of `firstsDen x`). -/
+def distinctDen {B : Obj} (T : Obj.El .long → B.El → Prop) (j : Obj.El .long) (b : B.El) : Prop :=
+  (∃ c, T j c) ∧ ∃ p, ascDen .long (firstsDen T) j p ∧ T p b
+
 end Rel
