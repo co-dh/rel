@@ -15,8 +15,6 @@ The joins number their matching pairs with `asc` on a pair `(i, j)`, in the prel
 `aj`'s tie-break `take({(∗,-1)}) at(0)` is the prelude's `last`.
 
 Not ported:
-- `crossJoin`: its constant key `⊤`, as `innerJoin U ⊤ ⊤ x y` or `joinOn U (Row.dom x ≫ ⊤ ≫ (Row.dom y ≫ ⊤)°) x y`,
-  meets `#rel_compile`'s "⊤'s target: crossJoin#0 has no universe";
 - `getDummies`: its target `⟨T ↦ 1+1⟩` is a family object, which a Lean def has no form for. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
@@ -41,6 +39,9 @@ def joinOn (U : Obj.long ⟶ Obj.long) (k : Obj.long ⟶ Obj.long) (x : Obj.long
 def innerJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
     Obj.long ⟶ B × D :=
   joinOn U (J a b x y) x y
+/-- Every pair of rows: the inner join on the constant key, at `1 = {∗}` so its `⊤` has a universe (§a). -/
+def crossJoin (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) : Obj.long ⟶ B × D :=
+  innerJoin U (⊤ : B ⟶ Obj.one) (⊤ : D ⟶ Obj.one) x y
 /-- Every row of `x`, with its matches in `y` or `inl` where it has none. -/
 def leftJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
     Obj.long ⟶ B × (Obj.one + D) :=

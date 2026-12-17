@@ -1505,6 +1505,9 @@ def settleMems (p : Pos) (xs : List Pre) (defaults : Bool) : M Unit := do
 def constant (env : Env) (p : Pos) (o : Op) (objs : List OExp) (rk : Option Pre := none)
     (cmp : OTy → M (Option Pre) := fun _ => pure none) : M Arg := do
   let a ← fresh; let b ← fresh
+  -- an order's written object fixes `a` before its test is chosen: the rel_module prelude's `lt` is at pairs only, and
+  -- reads an open `a` as no pair (`cmpTest`)
+  if o == .lt || o == .leq then for x in objs do unify p s!"the object of {o.sym}" a (← oty env [] x)
   let df ← cmp a
   let row ← match ← o.row p with
     | some r => do

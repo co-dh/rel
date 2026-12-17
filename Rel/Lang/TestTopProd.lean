@@ -35,10 +35,6 @@ def t3F : F ⟶ F × F := asc F.U (ran ⟨𝟙, xF⟩) ≫ (xF × 𝟙)
 def t4F : F ⟶ F × F := asc F.U (ran ⟨𝟙, dom xF ≫ ttF⟩) ≫ (xF × 𝟙) ≫ (𝟙 × inl°)
 
 /--
-error: #rel_compile: `Rel.Lang.TestTopProd.t2`: ⊤'s target: t2#0 has no universe; compose a set of its elements before it (§a)
----
-error: #rel_compile: `Rel.Lang.TestTopProd.t2F`: ⊤'s target: t2F#0 has no universe; compose a set of its elements before it (§a)
----
 warning: #rel_compile: no `Rel.Lang.TestTopProd.t3.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Lang.TestTopProd.t4.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Prod.snd]
@@ -46,6 +42,8 @@ warning: #rel_compile: no `Rel.Lang.TestTopProd.t4.den`: simp leaves the run ter
 warning: #rel_compile: no `Rel.Lang.TestTopProd.ttF.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Obj.atom]
 ---
 warning: #rel_compile: no `Rel.Lang.TestTopProd.t1F.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.TestTopProd.t2F.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
 warning: #rel_compile: no `Rel.Lang.TestTopProd.t3F.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Prod.snd]
 ---
@@ -55,12 +53,12 @@ warning: #rel_compile: no `Rel.Lang.TestTopProd.t4F.den`: simp leaves the run te
 #rel_compile prog
 
 #guard (prog.t1.map Tab.toList).toOption == some [(0, 5), (0, 7), (1, 5), (1, 7), (2, 5), (2, 7), (3, 5), (3, 7)]
--- FINDING (GEN-M1): `#rel_compile` refuses `t2` and `t2F` (pinned above: "⊤'s target … has no universe"), which
--- `rel_program` ran; the expected rows stay: [(0, 5), (0, 7), (1, 5), (1, 7), (2, 5), (2, 7), (3, 5), (3, 7)]
+#guard (prog.t2.map Tab.toList).toOption == some [(0, 5), (0, 7), (1, 5), (1, 7), (2, 5), (2, 7), (3, 5), (3, 7)]
 #guard (prog.t3.map Tab.toList).toOption == some [(0, (30, 30)), (1, (10, 10)), (2, (40, 40)), (3, (20, 20))]
 #guard (prog.t4.map Tab.toList).toOption == some [(0, (30, 5)), (2, (40, 6))]
 #guard (prog.t5.map Tab.toList).toOption == some [(0, 5), (1, 6)]
 #guard (prog.t1F.map Tab.toList).toOption == some [(0, 5), (0, 7), (1, 5), (1, 7), (2, 5), (2, 7), (3, 5), (3, 7)]
+#guard (prog.t2F.map Tab.toList).toOption == some [(0, 5), (0, 7), (1, 5), (1, 7), (2, 5), (2, 7), (3, 5), (3, 7)]
 #guard (prog.t3F.map Tab.toList).toOption == some [(0, (30, 30)), (1, (10, 10)), (2, (40, 40)), (3, (20, 20))]
 #guard (prog.t4F.map Tab.toList).toOption == some [(0, (30, 5)), (2, (40, 6))]
 
