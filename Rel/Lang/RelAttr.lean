@@ -174,6 +174,25 @@ initialize registerBuiltinAttribute {
 def directions : List Name :=
   [``Iff.mp, ``Iff.mpr, ``GaloisConnection.le_u, ``GaloisConnection.l_le, ``GaloisConnection.le_iff_le]
 
+/-- The head of the smallest term the info trees record from the start of `t` over all of it (`t` itself, or the
+    application `t` heads, which is all an applied projection records): the constant it applies (`Iff.mp`), or for a
+    primitive projection its structure field (`Iff.mp` again). -/
+def elabHeads (t : Syntax) : CommandElabM (Array Name) := do
+  let env ← getEnv
+  let some r := t.getRange? | return #[]
+  let hs := (← getInfoTrees).foldl (init := #[]) fun acc tree => tree.foldInfo (init := acc) fun _ i acc =>
+    match i with
+    | .ofTermInfo ti => match ti.stx.getRange? with
+      | some q => if q.start != r.start || q.stop < r.stop then acc else
+        match ti.expr.consumeMData.getAppFn.consumeMData with
+        | .const c _ => acc.push (q.stop, c)
+        | .proj s k _ => match (getStructureFields env s)[k]? with | some f => acc.push (q.stop, s ++ f) | none => acc
+        | _ => acc
+      | none => acc
+    | _ => acc
+  let some m := hs.foldl (fun m (p, _) => some (match m with | some m => min m p | none => p)) none | return #[]
+  return hs.filterMap fun (p, c) => if p == m then some c else none
+
 /-- The identifiers of `stx`: the names a `fun` binds. -/
 partial def idsOf (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
   if stx.isIdent then acc.push stx.getId else stx.getArgs.foldl (fun a s => idsOf s a) acc
@@ -221,12 +240,14 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
       for a in t[1].getArgs do
         checkStep fail rel thm locals (if a.isOfKind ``Parser.Term.namedArgument then a[3] else a)
     else if t.isOfKind ``Parser.Term.paren then checkStep fail rel thm locals t[1]
-    -- `(h).1`, `(h).mpr`, `(h).le_u`: one direction of the cited `h`; `.1` `.2` are `Iff.mp` `Iff.mpr`
+    -- `(h).1`, `(h).mpr`, `(h).le_u`: one direction of the cited `h`, read off what the projection elaborated to
+    -- (`Iff.mp`, never `And.left`): the field name alone does not say whether `h` is an `↔`
     else if t.isOfKind ``Parser.Term.proj then
-      let f := match t[2].isFieldIdx? with | some i => Name.mkSimple (toString i) | none => t[2].getId
-      unless [Name.mkSimple "1", Name.mkSimple "2"].contains f || directions.any (·.componentsRev.head? == some f) do
-        fail t s!"projects .{f}, which is no direction of an ↔ or a Galois connection"
-          m!"`{thm}`, calc step at {← line t}: `.{f}` is no direction of an `↔` or a Galois connection ({directions})"
+      let hs ← elabHeads t
+      unless hs.any directions.contains do
+        fail t s!"projects to {hs.toList.eraseDups}, which is no direction of an ↔ or a Galois connection"
+          m!"`{thm}`, calc step at {← line t}: `{t}` elaborates to {toString hs.toList.eraseDups}, no direction of an `↔` or a \
+            Galois connection ({toString directions})"
       checkStep fail rel thm locals t[0]
     else if t.isOfKind ``Parser.Term.hole then pure ()
     else if (`Lean.Parser.Term).isPrefixOf t.getKind then
