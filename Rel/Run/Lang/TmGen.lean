@@ -848,7 +848,7 @@ def ioGo (inst sh : Lean.Expr) (body : Lean.Name → Option (Once × Lean.Expr))
         fun r => ioGo inst sh body reach fin ss ((x, A, B, mkApp3 (mkConst ``Prod.fst [0, 0]) tT dT r) :: σ)
           (mkApp3 (mkConst ``Prod.snd [0, 0]) tT dT r)
     | none =>
-      let m := mkApp5 (mkConst ``Table.readOwn) (oE A) (oE B) d (toExpr p) <| if k.isEmpty
+      let m := if k.isEmpty
         then mkApp2 (mkConst ``Table.read) (toExpr v) (toExpr p)
         else mkApp3 (mkConst ``Table.readKeyed) (toExpr k) (toExpr v) (toExpr p)
       bindIO inst m tT x fun t => ioGo inst sh body reach fin ss ((x, A, B, t) :: σ) d

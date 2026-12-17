@@ -299,10 +299,11 @@ pub fn qtype_of_code(c: u8) -> Option<u8> { (0..=u8::MAX).find(|&t| qtype_code(t
 /// `qlean_own_map` at the atom type `t`: what `Enc.WF t n` adds to `check`, in the order of `Own.lean`'s `ownCol`, whose
 /// texts the first three share: a type with a width, its code, kind 2; then the writer's layout (`Coc::std`, which the
 /// Lean body does not model), every value of a `u1` column below 2 (`Column.u1Ok`: a block's base and widest
-/// residual), and a null row below `n` in each flagged block (`foRNul`). The trailer's `sumn` must equal `n` and its
+/// residual), a null row below `n` in each flagged block (`foRNul`), and no flagged block where `nul` is false
+/// (`Kernel.hasNul`: a column of no null typed from its block headers alone). The trailer's `sumn` must equal `n` and its
 /// `sumnul` be the type's null (`coc_sumnul`); `bsum` and `maxv` stay writer-trusted, nothing here recomputes them.
 /// False with `why` filled.
-pub fn fit(t: u8, h: &OwnHead, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
+pub fn fit(t: u8, nul: bool, h: &OwnHead, p: [&[u8]; OWN_MAXPARTS], why: &mut Why) -> bool {
     let code = qtype_code(t).unwrap_or(0);
     if crate::scan::qtype_width(t).is_none() {
         why.say(format_args!("type code {}: a type of no fixed width, which the own format holds no column of", code));
@@ -336,6 +337,10 @@ width {}", b, base, w));
         why.say(format_args!("part 0 block {}: flagged as holding a null, and none of its rows below {} is one", b, n));
         return false;
     }
+    if !nul && (0..m.mblk).any(|b| m.nul(b)) {
+        why.say(format_args!("part 0: a block flagged as holding a null, in a column of type code {} read as holding none", code));
+        return false;
+    }
     // the summary trailer is the only part of the sums a reader can compare to something cheap: `bsum` and `maxv` stay trusted
     let (tn, tnul, w) = (le(p[0], 32 * m.mblk + 8, 8), le(p[0], 32 * m.mblk, 8) as i64, crate::scan::qtype_width(t).unwrap_or(0));
     if tn != h.n { why.say(format_args!("part 0 trailer: sumn {}, the count the block sums were taken at, found {}", h.n, tn)); return false }
@@ -349,8 +354,9 @@ width {}", b, base, w));
 /// What `map_at` hands the Lean side: the header's fields and the mapping with each part's `(offset, length)` in it,
 /// which `lean::sarrays_in` turns into `ByteArray`s in place.
 pub struct Mapped { pub n: u64, pub map: &'static mut [u8], pub spans: Vec<(usize, usize)> }
-/// own.rs `qlean_own_map`: `map_with` and `fit` at the atom type `t`, so the column is `Enc.WF t n`.
-pub fn map_at(path: &CStr, t: u8) -> Result<Mapped, Fail> { map_with(path, |h, p, why| fit(t, h, p, why)) }
+/// own.rs `qlean_own_map`: `map_with` and `fit` at the atom type `t`, so the column is `Enc.WF t n`, flagged nowhere
+/// unless `nul`.
+pub fn map_at(path: &CStr, t: u8, nul: bool) -> Result<Mapped, Fail> { map_with(path, |h, p, why| fit(t, nul, h, p, why)) }
 /// own.rs `qlean_own_head` (`Own.lean`'s `ownHeadOf`): the side the file holds by its header, `None` a side of `1`
 /// (kind 5) and `Some` the constructor index of a column's atom, with the count. No part is handed out, so the parts
 /// are not checked and the mapping is unmapped.
@@ -497,7 +503,7 @@ it was made from: version 10 added the column step"));
         edit(&mut p);
         let h = OwnHead { n, np: 2, off: [0; OWN_MAXPARTS], len: [0; OWN_MAXPARTS], code, kind };
         let mut buf = [0u8; 320];
-        let ok = fit(t, &h, [&p[0], &p[1], &[]], &mut Why::new(&mut buf));
+        let ok = fit(t, true, &h, [&p[0], &p[1], &[]], &mut Why::new(&mut buf));
         assert_eq!(ok, buf[0] == 0, "fit: the answer and the text disagree");
         text(&buf)
     }
@@ -550,7 +556,7 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         let p = tmp("w.col");
         let mut md = [0u8; 32]; md[7] = 0x80; md[16] = 10; md[24] = 1; // sumnul i64::MIN, sumn 0
         write(&p, 7, 2, 0, &[&md, &[]]).unwrap();
-        let m = map_at(&p, crate::csv::QT_I64).unwrap();
+        let m = map_at(&p, crate::csv::QT_I64, true).unwrap();
         assert_eq!((m.n, m.spans.len()), (0, 2));
         assert_eq!(&m.map[m.spans[0].0..m.spans[0].0 + 32], &md);
         assert_eq!((m.spans[0].0 % 8, m.spans[1].0 % 8), (0, 0));
@@ -558,8 +564,8 @@ assert_eq!(fit_say(QT_U1, 1, 2, 4, &[0, 1, 1, 0], none), "");
         assert_eq!(&f[..12], b"qleancol\x0a\x07\x02\x02");
         assert_eq!(f.len(), m.spans[1].0 + OWN_ROOM as usize);
         // the typed map: the same file at its own type, and refused at another
-        assert_eq!(map_at(&p, crate::csv::QT_I64).unwrap().n, 0);
-        assert!(matches!(map_at(&p, crate::csv::QT_U1), Err(Fail::User(w)) if w == "byte 9: atom type code 1, found 7"));
+        assert_eq!(map_at(&p, crate::csv::QT_I64, false).unwrap().n, 0);
+        assert!(matches!(map_at(&p, crate::csv::QT_U1, false), Err(Fail::User(w)) if w == "byte 9: atom type code 1, found 7"));
     }
     #[test] fn write_refuses_and_fails() {
         let p = tmp("r.col");
