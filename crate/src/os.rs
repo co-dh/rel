@@ -37,6 +37,8 @@ pub const EINTR: i32 = 4;
 pub const EIO: i32 = 5;
 pub const PATH_MAX: usize = 4096;
 pub const EMSGSIZE: i32 = 90;
+pub const EXDEV: i32 = 18;
+pub const EOPNOTSUPP: i32 = 95;
 
 /// glibc's `struct stat` on x86-64 (144 bytes): the fields a caller reads are named, the rest is padding
 #[repr(C)]
@@ -61,6 +63,7 @@ pub mod sys2 {
         pub fn open(path: *const c_char, flags: i32, ...) -> i32;
         pub fn close(fd: i32) -> i32;
         pub fn write(fd: i32, buf: *const u8, n: usize) -> isize;
+        pub fn copy_file_range(fd_in: i32, off_in: *mut i64, fd_out: i32, off_out: *mut i64, n: usize, flags: u32) -> isize;
         pub fn fstat(fd: i32, st: *mut Stat) -> i32;
         pub fn stat(path: *const c_char, st: *mut Stat) -> i32;
         pub fn fchmod(fd: i32, mode: u32) -> i32;
@@ -119,6 +122,34 @@ impl File {
     pub fn write_all(&self, p: &[u8]) -> Result<(), i32> { write_all(self.0, p) }
 }
 impl Drop for File { fn drop(&mut self) { unsafe { sys2::close(self.0); } } }
+
+/// `copy_file_range(2)` of `src`'s first `n` bytes to `dst`'s position (a reflink where the filesystem shares extents),
+/// continued after a short copy and retried on `EINTR`; a copy that moves nothing before the end is `EIO`. The error comes
+/// with the bytes already copied, so a caller can tell a refusal before any byte (`EXDEV`) from a failure part way.
+pub fn copy_all(src: &File, dst: &File, n: usize) -> Result<(), (i32, usize)> {
+    let mut off = 0i64;
+    while (off as usize) < n {
+        let k = unsafe { sys2::copy_file_range(src.0, &mut off, dst.0, core::ptr::null_mut(), n - off as usize, 0) };
+        if k < 0 { match errno() { EINTR => continue, e => return Err((e, off as usize)) } }
+        if k == 0 { return Err((EIO, off as usize)) }
+    }
+    Ok(())
+}
+
+/// A value behind a spin lock, for process-wide tables a `no_std` build cannot put behind `std::sync::Mutex`; `with` must
+/// not panic while it holds the lock.
+pub struct Spin<T> { f: core::sync::atomic::AtomicBool, v: core::cell::UnsafeCell<T> }
+unsafe impl<T: Send> Sync for Spin<T> {}
+impl<T> Spin<T> {
+    pub const fn new(v: T) -> Self { Spin { f: core::sync::atomic::AtomicBool::new(false), v: core::cell::UnsafeCell::new(v) } }
+    pub fn with<R>(&self, g: impl FnOnce(&mut T) -> R) -> R {
+        use core::sync::atomic::Ordering::{Acquire, Relaxed, Release};
+        while self.f.compare_exchange_weak(false, true, Acquire, Relaxed).is_err() { core::hint::spin_loop() }
+        let r = g(unsafe { &mut *self.v.get() });
+        self.f.store(false, Release);
+        r
+    }
+}
 
 /// `stat(2)` of a path
 pub fn stat(path: &CStr) -> Result<Stat, i32> {
