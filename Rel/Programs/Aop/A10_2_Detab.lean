@@ -9,7 +9,8 @@ rel_module
 
 /-! # Companion rows of freyd §10.2 (`AOP/A10_2_Detab.lean`)
 
-Ported: `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
+Ported: `detab_V_R` (10.2.2b) as `detabV`, its induction step `detab ⊔ snoc° π₁ detab V° ⊑ R° detab` a hypothesis as the
+companion cites it; `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
 hypotheses.
 
 The rows `run_detab` (10-greedy.typ:277) and `run_entab` (289) are the `test`s of `Rel/Programs/Detab.lean`; `run_input`
@@ -20,9 +21,6 @@ Not ported:
 - detab_cata (10-greedy.typ:87): identifies the fold `⦇nil,expand⦈` with `graph detabFn`, a host function with no relation in Rel; needs the snoc-list relator F
 - expand_V at the program (10-greedy.typ:48): its hypotheses `fill V° = fill`, `snoc V° ⊑ snoc ∪ π₁V°` are `col mod n` facts
   over unbounded columns; Programs.detab has `Col` = 0…24, where `fill` is partial at the bound
-- detab_V_R (10-greedy.typ:49): the step "`init` is inductive, so `X ⊑ detab ∪ init X` gives `X ⊑ prefix detab`" has its
-  `Inductive init` from `InitialAlgebra.alpha_member_inductive` at `listSnoc` with `PF.membership (foldF E)`; the row
-  itself reads `V` and `prefix detab` at the book's `detab`, which `Programs.detab` does not define
 - detab_prefix_false (10-greedy.typ:167): a negation `¬(detab prefix ⊑ R° detab)`; a theorem states an equation or inclusion, and the witness needs tab width 8, beyond the program's N
 - detab_tupled, outl_loop (10-greedy.typ:187,203): need `loop'` and the host `loop` on lists; `loop` is a prelude definition over `foldI` that every proof must unfold;
   the tupling laws exist generically (`Core.InitialAlgebra.fold_split`, `fold_mutual`), but `Programs.detab` has no
@@ -99,6 +97,33 @@ theorem tbcSnoc : tbc = e° ≫ z ⊔ Row.snoc° ≫ (⟨tbc, col⟩ × 𝟙) �
     _ = e° ≫ z ⊔ Row.snoc° ≫ (⟨tbc, col⟩ × 𝟙) ≫ tc ≫ π₁ := by rel_step [] tbcCol
 
 end EntabTbc
+
+
+section EntabLaws
+
+/-- companion §10.2 entab-detab-V (10.2.2b) (p.141), B&dM p.249 `V detab ⊑ detab R` mirrored: `detab V° ⊑ R° detab`.
+    `detab = [nil, snoc]° F(detab) [nil, expand]` is written as the fold's body `nil° nil ⊔ snoc° (detab × 𝟙) expand`
+    (`foldBody`, `foldLCancel`). One step per row: the unfold (`hd`), `[R, S] Z = [R Z, S Z]` (`≫` over `⊔`),
+    `nil V° = nil`, (10.2.2a) `expand V° ⊑ expand ⊔ π₁ V°` (`expandV`), the unfold read back with `⊔`, `π₁`
+    natural, and the induction `detab ⊔ snoc° π₁ detab V° ⊑ R° detab` (`hind`). -/
+theorem detabV (expand : C.L × C ⟶ C.L) (detab V R : C.L ⟶ C.L)
+    (hd : detab = (nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) (hnil : (nil (A := Obj.one) (B := C)) ≫ V° = nil)
+    (hexp : expand ≫ V° ≤ expand ⊔ π₁ ≫ V°) (hind : detab ⊔ Row.snoc° ≫ π₁ ≫ detab ≫ V° ≤ R° ≫ detab) :
+    detab ≫ V° ≤ R° ≫ detab :=
+  calc detab ≫ V° = ((nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) ≫ V° := by rel_step [] hd
+    _ = (nil (A := Obj.one) (B := C))° ≫ nil ≫ V° ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand ≫ V° := by
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) ((nil (A := Obj.one) (B := C))° ≫ nil) (Row.snoc° ≫ (detab × 𝟙) ≫ expand) V°)
+    _ = (nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand ≫ V° := by rel_step [] hnil
+    _ ≤ (nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ (expand ⊔ π₁ ≫ V°) := by rel_step [] hexp
+    _ = (nil (A := Obj.one) (B := C))° ≫ nil ⊔ (Row.snoc° ≫ (detab × 𝟙) ≫ expand ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V°) := by
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (Row.snoc° ≫ (detab × 𝟙)) expand (π₁ ≫ V°))
+    _ = ((nil (A := Obj.one) (B := C))° ≫ nil ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ expand) ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V° := by
+        rel_step [] (sup_assoc ((nil (A := Obj.one) (B := C))° ≫ nil) (Row.snoc° ≫ (detab × 𝟙) ≫ expand) (Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V°))
+    _ = detab ⊔ Row.snoc° ≫ (detab × 𝟙) ≫ π₁ ≫ V° := by rel_step [] hd
+    _ = detab ⊔ Row.snoc° ≫ π₁ ≫ detab ≫ V° := by rel_step [] (prodCompFstEntire detab (domId (A := C)))
+    _ ≤ R° ≫ detab := hind
+
+end EntabLaws
 
 end Rel.Programs.Aop
 
