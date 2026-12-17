@@ -7,110 +7,74 @@ public import Rel.Programs.Prelude.Source
 
 @[expose] public section
 
-/-! `cat : [α]×[α] ⟶ [α] ≜ ⟨π₂ inr, π₁ r F(inl)⟩ cons ⦇[nil, ((𝟙×inr°) π₂) ∪ ((𝟙×inl°) s)]⦈ where s ≜ ⟨π₂,π₁⟩cons,
-    r ≜ ⦇[nil, s]⦈` (`Programs/Prelude.lean`) means the row `cat`'s `rowDens` term `xs ++ ys` (B10b): `s` is `cons` on
-    (acc, x), so `r` reverses; the fold of the tagged list `inr ys :: F(inl)(r xs)` restarts its accumulator at `ys`
-    and conses the `inl`s on, giving `xs ++ ys`. -/
+/-! `cat : [α]×[α] ⟶ [α] ≜ ⦇𝟙, cons⦈ʳₚ` (`Programs/Prelude/Source.lean`) means the row `cat`'s `rowDens` term `xs ++ ys`
+    (B10b): `⦇e, S⦈ʳₚ` is the prelude's `foldRP`, a left fold of the tagged list `inr p :: F(inl)(r xs)` (`r` reverses)
+    that starts at `e(p)` on `inr p` and steps by `S` on the `inl`s (`foldDen_tagged`); at `e = 𝟙`, `S = cons` it
+    conses the reversed `xs` onto `ys`, giving `xs ++ ys`. -/
 
 namespace Rel.Lang
 
 open Rel.Core.Rel hiding inl inr junc
 
-/-- The left fold of `cons` on (acc, x), from `a` over `l`, is `l.reverse ++ a`. -/
-theorem loopDen_cons {B : Obj} (T : _root_.Rel (Obj.El (.prod (.arr B) B)) (Obj.El (.arr B)))
-    (hT : ∀ acc y w, T (acc, y) w ↔ w = y :: acc) (a l : List B.El) (c : List B.El) :
-    loopDen T (a, l) c ↔ c = l.reverse ++ a := by
-  rw [loopDen_iff]
-  have tk : ∀ t (h : t < l.length), l.take (t + 1) = l.take t ++ [l[t]] := fun t h => by
-    rw [List.take_add_one, List.getElem?_eq_getElem h]; rfl
-  have key : ∀ g : Nat → List B.El, g 0 = a → (∀ t (ht : t < l.length), T (g t, l[t]'ht) (g (t + 1))) →
-      ∀ t, t ≤ l.length → g t = (l.take t).reverse ++ a := by
-    intro g h0 hg t
-    induction t with
-    | zero => intro _; simpa using h0
-    | succ t ih =>
-      intro ht
-      have := (hT _ _ _).1 (hg t (by omega))
-      rw [this, ih (by omega), tk t (by omega)]
-      simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append]
-  constructor
-  · rintro ⟨g, h0, hg, rfl⟩
-    rw [key g h0 hg _ (Nat.le_refl _)]; simp
-  · rintro rfl
-    refine ⟨fun t => (l.take t).reverse ++ a, by simp, fun t ht => (hT _ _ _).2 ?_, by simp⟩
-    dsimp only
-    rw [tk t ht]
-    simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append]
+/-- A left fold of predicates on `B` reads its start through its members: the fold from `Q` is the fold from some
+    `b` with `Q b`. -/
+theorem foldl_pred_start {A B : Type} (S : _root_.Rel (A × B) B) :
+    ∀ (l : List A) (Q : B → Prop) (c : B), l.foldl (fun (Q : B → Prop) x c => ∃ b, Q b ∧ S (x, b) c) Q c ↔
+      ∃ b, Q b ∧ l.foldl (fun (Q : B → Prop) x c => ∃ b, Q b ∧ S (x, b) c) (Eq b) c
+  | [], Q, c => ⟨fun h => ⟨c, h, rfl⟩, fun ⟨_, h, e⟩ => e ▸ h⟩
+  | x :: l, Q, c => by
+    simp only [List.foldl_cons]
+    rw [foldl_pred_start S l]
+    constructor
+    · rintro ⟨b', ⟨b, hb, hs⟩, h⟩
+      exact ⟨b, hb, (foldl_pred_start S l _ c).2 ⟨b', ⟨b, rfl, hs⟩, h⟩⟩
+    · rintro ⟨b, hb, h⟩
+      obtain ⟨b', ⟨_, rfl, hs⟩, h⟩ := (foldl_pred_start S l _ c).1 h
+      exact ⟨b', ⟨b, hb, hs⟩, h⟩
 
-/-- `cat` at `[B]×[B] ⟶ [B]`: the prelude body `prelude.cat.body` as the term the elaborator builds (`s` the variable 1,
-    `r` the variable 2): the fold of `cons` over the tagged list `inr ys :: F(inl)(r xs)`. -/
-def Tm.catDef (B : Obj) : Tm (.prod (.arr B) (.arr B)) (.arr B) :=
-  .arg (.call [1] `s none []
-    (.arg (.arg (.call [2, 1] `r none []
-        (.comp (.comp (.pair (.comp .outr .inr)
-            (.comp (.comp .outl (.var 2 : Tm (.arr B) (.arr B))) ((.prim mapRow : Tm (.arr B) (.arr (.sum B (.arr B)))).arg (.inl : Tm B (.sum B (.arr B))))))
-            (.prim (rowOf "cons") : Tm (.prod (.sum B (.arr B)) (.arr (.sum B (.arr B)))) (.arr (.sum B (.arr B)))))
-          (.fold (.nil : Tm (.arr B) (.arr B))
-            (.join (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inr))) .outr)
-              (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inl))) (.var 1 : Tm (.prod (.arr B) B) (.arr B)))))))
-      (.fold (.nil : Tm (.arr B) (.arr B)) (.var 1 : Tm (.prod (.arr B) B) (.arr B))))
-      (.var 1 : Tm (.prod (.arr B) B) (.arr B))))
-    (.comp (.pair .outr .outl) (.prim (rowOf "cons")) : Tm (.prod (.arr B) B) (.arr B))
+/-- `⦇e, S⦈ʳₚ`'s text (`prelude.foldRP`) past its `inr p`: the left fold over the `inl`s from `inr b` keeps its
+    accumulator under `inr`, `S` on `(x, acc)` per element. -/
+theorem foldDen_inl {A P B : Obj} {TS : _root_.Rel (Obj.El (.prod (.sum .one B) (.sum A P))) (Obj.El (.sum .one B))}
+    {S : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)}
+    (hS : ∀ (b : B.El) (x : A.El) w, TS (Sum.inr b, Sum.inl x) w ↔ ∃ c, S (x, b) c ∧ w = Sum.inr c) :
+    ∀ (l : List A.El) (b : B.El) (w : Obj.El (.sum .one B)),
+      foldDen (fun _ v => v = Sum.inr b) TS (l.map Sum.inl) w ↔
+        ∃ c, w = Sum.inr c ∧ l.foldl (fun (Q : B.El → Prop) x c => ∃ b, Q b ∧ S (x, b) c) (Eq b) c
+  | [], b, w => (foldDen_nil TS _ w).trans ⟨fun h => ⟨b, h, rfl⟩, fun ⟨_, h, e⟩ => e ▸ h⟩
+  | x :: l, b, w => by
+    erw [foldDen_cons]
+    simp only [List.foldl_cons]
+    constructor
+    · rintro ⟨_, v, ⟨_, rfl⟩, hs, h⟩
+      obtain ⟨c, hc, rfl⟩ := (hS b x v).1 hs
+      obtain ⟨d, rfl, hd⟩ := (foldDen_inl hS l c w).1 h
+      exact ⟨d, rfl, (foldl_pred_start S l _ d).2 ⟨c, ⟨b, rfl, hc⟩, hd⟩⟩
+    · rintro ⟨d, rfl, h⟩
+      obtain ⟨c, ⟨_, rfl, hc⟩, hd⟩ := (foldl_pred_start S l _ d).1 h
+      exact ⟨_, Sum.inr c, ⟨Sum.inr b, rfl⟩, (hS b x _).2 ⟨c, hc, rfl⟩, (foldDen_inl hS l c _).2 ⟨d, rfl, hd⟩⟩
 
-/-- **The definition of `cat` means the row**: `zs` is `xs ++ ys`. -/
-theorem Tm.catDef_row (ρ : Val) {B : Obj} (p : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) :
-    (Tm.catDef B).den ρ p zs ↔ Prim.den (rowOf "cat") (.prod (.arr B) (.arr B)) (.arr B) [] p zs := by
-  rw [Prim.den_cat]
-  obtain ⟨xs, ys⟩ := p
-  simp only [Tm.catDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, and_self,
-    ↓reduceDIte, Tm.nil, Prim.den_nilRow, Prim.den_cons, Prim.den_mapRow]
-  have hr : ∀ (l w : List B.El), foldDen (E := B) (V := .arr B) nilDen
-      (Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ≫ fun (p : B.El × List B.El) (ys : List B.El) =>
-        ys = p.fst :: p.snd) l w ↔ w = l.reverse := fun l w => by
-    refine (foldDen_foldl (E := B) (V := .arr B) (f := fun acc x => x :: acc) (fun a x w => ?_) l [] w).trans ?_
-    · exact ⟨fun ⟨b, ⟨h1, h2⟩, h⟩ => by rw [h, h1, h2], fun h => ⟨(x, a), ⟨rfl, rfl⟩, h⟩⟩
-    · have : ∀ (l acc : List B.El), l.foldl (fun acc x => x :: acc) acc = l.reverse ++ acc := fun l => by
-        induction l with
-        | nil => simp
-        | cons x l ih => intro acc; simp [ih]
-      simp [this]
-  have hm : ∀ (l : List B.El) (w : List (B.El ⊕ List B.El)), mapDen (A := B) (B := .sum B (.arr B)) Core.Rel.inl l w ↔
-      w = l.map Sum.inl := by
-    intro l; induction l with
-    | nil => intro w; rw [mapDen_all2]; exact ⟨(fun h => by cases h; rfl), fun h => h ▸ .nil⟩
-    | cons x l ih =>
-      intro w; rw [mapDen_all2]
-      refine ⟨fun h => ?_, fun h => h ▸ .cons rfl ((mapDen_all2 _ _ _).1 ((ih _).2 rfl))⟩
-      cases h with
-      | cons h1 h2 => rw [List.map_cons, h1, (ih _).1 ((mapDen_all2 _ _ _).2 h2)]
-  let g : List B.El → (B.El ⊕ List B.El) → List B.El := fun a e => Sum.elim (fun x => x :: a) (fun y => y) e
-  have hs : ∀ (q : List (B.El ⊕ List B.El)) (w : List B.El), foldDen (E := .sum B (.arr B)) (V := .arr B) nilDen
-      (Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ≫ 𝟙 _)
-          (Core.Rel.graph Prod.snd ≫ Core.Rel.inr°) ≫ Core.Rel.graph Prod.snd ⊔
-        Core.Rel.rpair (Core.Rel.graph (Prod.fst : (Obj.prod (.arr B) (.sum B (.arr B))).El → _) ≫ 𝟙 _)
-          (Core.Rel.graph Prod.snd ≫ Core.Rel.inl°) ≫ Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ≫
-            fun (p : B.El × List B.El) (ys : List B.El) => ys = p.fst :: p.snd) q w ↔ w = q.foldl g [] :=
-    fun q w => foldDen_foldl (E := .sum B (.arr B)) (V := .arr B) (f := g) (fun a e w => by
-      rcases e with x | y
-      · simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, flip, Function.flip_def, g]
-      · simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, flip, Function.flip_def, g]
-        ) q [] w
-  have hg : ∀ (l a : List B.El), (l.map (Sum.inl : B.El → B.El ⊕ List B.El)).foldl g a = l.reverse ++ a := by
-    intro l; induction l with
-    | nil => intro a; simp
-    | cons x l ih => intro a; simp [ih, g]
-  have hinr : ∀ (a : List B.El) (b : B.El ⊕ List B.El), (Core.Rel.inr : _root_.Rel (List B.El) (B.El ⊕ List B.El)) a b ↔
-      b = Sum.inr a := fun _ _ => Iff.rfl
-  simp only [Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph, hinr, hr, hm, hs]
-  have hf : ∀ l : List B.El, List.foldl g [] (Sum.inr ys :: List.map Sum.inl l) = l.reverse ++ ys := fun l => by
-    rw [List.foldl_cons]; exact hg l ys
+/-- `⦇e, S⦈ʳₚ`'s text (`prelude.foldRP`): the left fold from the start `inl ∗` over `inr p` and then the `inl`s
+    restarts at `inr b` for each `b` with `e p b`, then steps by `S`. -/
+theorem foldDen_tagged {A P B : Obj} {Te : _root_.Rel (Obj.El (.sum .one B)) (Obj.El (.sum .one B))}
+    {TS : _root_.Rel (Obj.El (.prod (.sum .one B) (.sum A P))) (Obj.El (.sum .one B))}
+    {e : _root_.Rel P.El B.El} {S : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)}
+    (he : ∀ v, (∃ a, Te a v) ↔ v = Sum.inl ())
+    (hR : ∀ a (p : P.El) w, TS (a, Sum.inr p) w ↔ ∃ b, e p b ∧ w = Sum.inr b)
+    (hS : ∀ (b : B.El) (x : A.El) w, TS (Sum.inr b, Sum.inl x) w ↔ ∃ c, S (x, b) c ∧ w = Sum.inr c)
+    (p : P.El) (l : List A.El) (w : Obj.El (.sum .one B)) :
+    foldDen Te TS (Sum.inr p :: l.map Sum.inl) w ↔
+      ∃ c, w = Sum.inr c ∧ l.foldl (fun (Q : B.El → Prop) x c => ∃ b, Q b ∧ S (x, b) c) (e p) c := by
+  rw [foldDen_start]
+  simp only [he, exists_eq_left]
+  erw [foldDen_cons]
   constructor
-  · rintro ⟨b, ⟨⟨f, s⟩, ⟨⟨_, rfl, h1⟩, ⟨_, ⟨_, rfl, h3⟩, h2⟩⟩, rfl⟩, rfl⟩
-    subst h3
-    rw [h1, h2, hf, List.reverse_reverse]
-  · rintro rfl
-    exact ⟨_, ⟨(Sum.inr ys, List.map Sum.inl xs.reverse), ⟨⟨_, rfl, rfl⟩, ⟨_, ⟨_, rfl, rfl⟩, rfl⟩⟩, rfl⟩,
-      by rw [hf, List.reverse_reverse]⟩
+  · rintro ⟨_, v, ⟨_, rfl⟩, hs, h⟩
+    obtain ⟨b, hb, rfl⟩ := (hR _ p v).1 hs
+    obtain ⟨c, rfl, hc⟩ := (foldDen_inl hS l b w).1 h
+    exact ⟨c, rfl, (foldl_pred_start S l _ c).2 ⟨b, hb, hc⟩⟩
+  · rintro ⟨c, rfl, h⟩
+    obtain ⟨b, hb, hc⟩ := (foldl_pred_start S l _ c).1 h
+    exact ⟨_, Sum.inr b, ⟨Sum.inl (), rfl⟩, (hR _ p _).2 ⟨b, hb, rfl⟩, (foldDen_inl hS l b _).2 ⟨c, rfl, hc⟩⟩
 
 /-- **`cat`'s text means the row** (Q3 = G): the body the prelude elaborates, `prelude.cat.body`, at any objects `σ`
     (`Tm.instObj`), means `cat` there. -/
@@ -130,31 +94,94 @@ where
       t'.den ρ p zs ↔ Prim.den (rowOf "cat") (.prod (.arr ((Obj.atom .general).inst ph σ)) (.arr ((Obj.atom .general).inst ph σ)))
         (.arr ((Obj.atom .general).inst ph σ)) [] p zs := by
     obtain rfl := Except.ok.inj ht
-    rw [← Tm.catDef_row ρ p zs]
     have hu : ∀ {C : Obj} (h : Tm Obj.one Obj.one = Tm (Obj.inst ph σ Obj.one) (Obj.inst ph σ Obj.one)) ρ
         (t : Tm (Obj.inst ph σ Obj.one) C),
         Tm.den ρ (.comp (cast h (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) t) = Tm.den ρ t :=
       fun h ρ t => Tm.uni_cast_comp_den _ (by simp) rfl h ρ t
-    have hd : Obj.inst ph σ ((Obj.atom .general).arr.prod (Obj.atom .general)) =
-        (Obj.inst ph σ (Obj.atom .general).arr).prod (Obj.inst ph σ (Obj.atom .general)) := rfl
     have ha : Obj.inst ph σ (Obj.atom .general).arr = (Obj.inst ph σ (Obj.atom .general)).arr := rfl
-    simp only [↓hu, hd, ha, Tm.catDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff,
-      reduceIte, and_self, ↓reduceDIte, Tm.nil, Prim.den_nilRow]
-    have key : ∀ (E : Obj) S, foldDen (E := E) (Prim.den (rowOf "ran") (Obj.inst ph σ (Obj.atom .general).arr)
+    rw [Prim.den_cat]
+    simp only [↓hu, ha, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff,
+      reduceIte, and_self, ↓reduceDIte]
+    erw [Prim.den_cons, Prim.den_cons, Prim.den_mapRow]
+    obtain ⟨xs, ys⟩ := p
+    simp only [Core.Rel.comp_apply, Core.Rel.rpair, Core.Rel.graph]
+    have hinr : ∀ {α β : Type} (a : β) (b : α ⊕ β), (Core.Rel.inr : _root_.Rel β (α ⊕ β)) a b ↔ b = Sum.inr a :=
+      fun _ _ => Iff.rfl
+    have hr : ∀ {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}, (∀ v, (∃ a, Te a v) ↔ v = []) →
+        ∀ l w, foldDen (E := E) (V := .arr E) Te
+          (Core.Rel.rpair (Core.Rel.graph Prod.snd) (Core.Rel.graph Prod.fst) ≫ fun (p : E.El × List E.El) ys =>
+            ys = p.1 :: p.2) l w ↔ w = l.reverse := fun {E} {Te} he l w => by
+      rw [foldDen_start]; simp only [he, exists_eq_left]
+      refine (foldDen_foldl (f := fun acc x => x :: acc) (fun a x w => ?_) l [] w).trans ?_
+      · exact ⟨fun ⟨b, ⟨h1, h2⟩, h⟩ => by rw [h, h1, h2], fun h => ⟨(x, a), ⟨rfl, rfl⟩, h⟩⟩
+      · have : ∀ (l acc : List E.El), l.foldl (fun acc x => x :: acc) acc = l.reverse ++ acc := fun l => by
+          induction l with
+          | nil => simp
+          | cons x l ih => intro acc; simp [ih]
+        simp [this]
+    have hm : ∀ {A C : Obj} (l : List A.El) (w : List (A.El ⊕ C.El)),
+        mapDen (A := A) (B := .sum A C) Core.Rel.inl l w ↔ w = l.map Sum.inl := by
+      intro A C l; induction l with
+      | nil => intro w; rw [mapDen_all2]; exact ⟨(fun h => by cases h; rfl), fun h => h ▸ .nil⟩
+      | cons x l ih =>
+        intro w; rw [mapDen_all2]
+        refine ⟨fun h => ?_, fun h => h ▸ .cons rfl ((mapDen_all2 _ _ _).1 ((ih _).2 rfl))⟩
+        cases h with
+        | cons h1 h2 => rw [List.map_cons, h1, (ih _).1 ((mapDen_all2 _ _ _).2 h2)]
+    have hc : ∀ {E : Obj} (l : List E.El) (b c : List E.El),
+        l.foldl (fun (Q : List E.El → Prop) x c => ∃ b, Q b ∧ (fun (p : E.El × List E.El) ys => ys = p.1 :: p.2) (x, b) c)
+          (Eq b) c ↔ c = l.reverse ++ b := by
+      intro E l; induction l with
+      | nil => intro b c; simp [eq_comm]
+      | cons x l ih =>
+        intro b c
+        rw [List.foldl_cons]
+        refine (foldl_pred_start (fun (p : E.El × List E.El) ys => ys = p.1 :: p.2) l _ c).trans ?_
+        simp only [ih, List.reverse_cons, List.append_assoc, List.singleton_append]
+        exact ⟨fun ⟨_, ⟨_, rfl, rfl⟩, h⟩ => h, fun h => ⟨_, ⟨b, rfl, rfl⟩, h⟩⟩
+    have hran : ∀ {A B : Obj} (T : _root_.Rel A.El B.El) v, (∃ a, Prim.den (rowOf "ran") B B [⟨A, B, T⟩] a v) ↔
+        ∃ a, T a v := fun T v => by
+      rw [show rowOf "ran" = ranRow from rfl, Prim.den_ranRow]
+      simp [Function.flip_def]
+    have he1 : ∀ v, (∃ a, Prim.den (rowOf "ran") (Obj.inst ph σ (Obj.atom .general).arr)
         (Obj.inst ph σ (Obj.atom .general).arr) [⟨Obj.inst ph σ Obj.one, ⟨Obj.inst ph σ (Obj.atom .general).arr,
-          Prim.den (rowOf "nil") (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) []⟩⟩]) S =
-        foldDen (E := E) (V := Obj.inst ph σ (Obj.atom .general).arr) nilDen S := by
-      intro E S; funext xs w; apply propext
-      rw [foldDen_start, foldDen_start (Te := nilDen)]
-      refine exists_congr fun v => and_congr_left' ?_
-      have hn : Prim.den nilRow (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) [] = nilDen :=
-        Prim.den_nilRow (B := Obj.inst ph σ (Obj.atom .general))
-      rw [show rowOf "ran" = ranRow from rfl, Prim.den_ranRow, show rowOf "nil" = nilRow from rfl, hn]
-      simp [flip, Function.flip_def, nilDen]
-      constructor
-      · rintro ⟨b, h⟩; exact ⟨[], h⟩
-      · rintro ⟨a, h⟩; exact ⟨(), h⟩
-    erw [key, key]
-    exact Iff.rfl
+          Prim.den (rowOf "nil") (Obj.inst ph σ Obj.one) (Obj.inst ph σ (Obj.atom .general).arr) []⟩⟩] a v) ↔ v = [] :=
+      fun v => by
+        rw [hran, show rowOf "nil" = nilRow from rfl]
+        erw [Prim.den_nilRow]
+        simp [nilDen, Core.Rel.graph]
+        exact fun _ => ⟨()⟩
+    have he2 : ∀ v, (∃ a, Prim.den (rowOf "ran") (Obj.inst ph σ (Obj.one.sum (Obj.atom .general).arr))
+        (Obj.inst ph σ (Obj.one.sum (Obj.atom .general).arr)) [⟨Obj.inst ph σ Obj.one,
+          ⟨Obj.inst ph σ (Obj.one.sum (Obj.atom .general).arr), Core.Rel.inl⟩⟩] a v) ↔ v = Sum.inl () :=
+      fun v => by rw [hran]; exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨(), h⟩⟩
+    constructor
+    · rintro ⟨w, ⟨_, ⟨⟨t, ts⟩, ⟨⟨_, rfl, hin⟩, rv, ⟨_, rfl, hrev⟩, hmap⟩, rfl⟩, hf⟩, hz⟩
+      obtain rfl := (hinr _ _).1 hin
+      obtain rfl := (hr he1 _ _).1 hrev
+      obtain rfl := (hm _ _).1 hmap
+      obtain ⟨c, rfl, h⟩ := Iff.mp (foldDen_tagged (e := Eq) (S := fun (p : (Obj.inst ph σ (Obj.atom .general)).El × List (Obj.inst ph σ (Obj.atom .general)).El) ys =>
+          ys = p.1 :: p.2) he2
+        (fun a p w => by
+          simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Function.flip_def]
+          exact ⟨fun ⟨_, ⟨_, h⟩, hw⟩ => hw.trans (congrArg Sum.inr (Sum.inr.inj h)), fun h => ⟨(a, p), ⟨rfl, rfl⟩, h⟩⟩)
+        (fun b x w => by
+          simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Function.flip_def]
+          exact ⟨fun ⟨_, ⟨_, ⟨h1, h2⟩, h3, h4⟩, hw⟩ => by rw [hw, h3, h4, Sum.inl.inj h2, Sum.inr.inj h1],
+            fun h => ⟨(x, b), ⟨(b, x), ⟨rfl, rfl⟩, rfl, rfl⟩, h⟩⟩) _ _ w) hf
+      obtain rfl := Sum.inr_injective ((hinr _ _).1 hz)
+      simpa using (hc _ _ _).1 h
+    · rintro rfl
+      exact ⟨Sum.inr (xs ++ ys), ⟨Sum.inr ys :: xs.reverse.map Sum.inl, ⟨(Sum.inr ys, xs.reverse.map Sum.inl),
+        ⟨⟨ys, rfl, rfl⟩, xs.reverse, ⟨xs, rfl, (hr he1 _ _).2 rfl⟩, (hm _ _).2 rfl⟩, rfl⟩,
+        Iff.mpr (foldDen_tagged (e := Eq) (S := fun (p : (Obj.inst ph σ (Obj.atom .general)).El × List (Obj.inst ph σ (Obj.atom .general)).El) ys =>
+          ys = p.1 :: p.2) he2
+        (fun a p w => by
+          simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Function.flip_def]
+          exact ⟨fun ⟨_, ⟨_, h⟩, hw⟩ => hw.trans (congrArg Sum.inr (Sum.inr.inj h)), fun h => ⟨(a, p), ⟨rfl, rfl⟩, h⟩⟩)
+        (fun b x w => by
+          simp [Core.Rel.rpair, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, Function.flip_def]
+          exact ⟨fun ⟨_, ⟨_, ⟨h1, h2⟩, h3, h4⟩, hw⟩ => by rw [hw, h3, h4, Sum.inl.inj h2, Sum.inr.inj h1],
+            fun h => ⟨(x, b), ⟨(b, x), ⟨rfl, rfl⟩, rfl, rfl⟩, h⟩⟩) _ _ _) ⟨xs ++ ys, rfl, (hc _ _ _).2 (by simp)⟩⟩, rfl⟩
 
 end Rel.Lang
