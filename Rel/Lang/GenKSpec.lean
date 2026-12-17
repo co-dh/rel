@@ -521,16 +521,7 @@ theorem cmp_side {op w : String} {t : QAtomicType} {U : Rel (.atom t) (.atom t)}
     rw [keyRowRep]
     exact ⟨fun ⟨_, h⟩ => let ⟨_, v, hv⟩ := (Tab.dom_holds hd wu.1 _ _).1 h; ⟨v, (agr v ha rfl trivial).1 hv⟩,
       fun ⟨v, h⟩ => ⟨a, (Tab.dom_holds hd wu.1 a a).2 ⟨rfl, v, (agr v ha rfl trivial).2 h⟩⟩⟩
-  cases o with
-  | none => obtain rfl := Except.ok.inj h; exact key
-  | some c =>
-    obtain ⟨n, X⟩ := c
-    obtain ⟨e, he, h⟩ := bind_ok h
-    obtain ⟨T, ht, h⟩ := bind_ok h
-    obtain rfl := Except.ok.inj h
-    -- atom sides: `Vals.WF` holds with no cell to check
-    exact (keyRowRep T a).trans ((exists_congr fun b => (idU_comp_holds he ht trivial ⟨trivial, trivial⟩ a b).trans
-      (and_iff_right ((side_some (C := .atom t) rfl a).1 ha))).trans ((keyRowRep d a).symm.trans key))
+  obtain rfl := Except.ok.inj h; exact key
 
 /-- `cmp (ordOp s t) U` is the order `ordAt s t` of the atom `t` on `U`'s domain: on the pairs `p` a meet hands it,
     `p` cut to the two sides then tested (`Tab.cmpPairs_holds`), agreeing with the order on exactly `p`; else on the

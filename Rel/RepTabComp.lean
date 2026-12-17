@@ -14,6 +14,195 @@ open  Rel.Kernel Rel.Verify Enc
 namespace Tab
 variable {A B C : Obj}
 
+/-! ### Words: span bounds, cells and raw equality (`compHit`, `pullHit`) -/
+
+/-- **A two-source `kscan` fold lies below every cell** (each through the chain `pre`, read as `f`) for an order
+`le` the step keeps below both operands. -/
+theorem kscan_fold_le {op : Op} {s : QAtomicType} (hn : op ≠ .null) {le : UInt64 → UInt64 → Prop}
+    (htr : ∀ a b c, le a b → le b c → le a c) (hop : ∀ a x v, op.eval a x = .ok v → le v a ∧ le v x)
+    {pre : List (Op × UInt64)} {f : UInt64 → UInt64} (hf : ∀ a, chain pre a = .ok (f a))
+    {m : USize} {x z : Enc} {r : Enc × Option UInt64} (hz : colConst m 0 = .ok z) (hN : hasNul x = false)
+    (hs : kscanStream op [(m, x), (m, x)] pre [] = false)
+    (h : kscan op false s .i64 m (some z) [(m, x), (m, x)] pre [] = .ok r) :
+    ∀ j < m.toNat, le (r.2.getD 0) (f ((Enc.raw s m x)[j]?.getD 0)) := by
+  obtain ⟨g, hg, -, c', cs', ⟨e₀, es₀, ws', -, hm, hcs⟩, out₀, out, hos, hp, -, hv, hrow⟩ :=
+    raw_kscanChain op false s .i64 8 rfl m (some z) [(m, x), (m, x)] pre [] r
+      hs (Or.inr (by simp [hN])) h
+  obtain ⟨rfl, -⟩ := rawAll_ok (show rawAll .u1 m z = .ok g from hg)
+  rw [ite_eq_right_iff.mpr (fun h => absurd h hn)] at hcs; cases hcs
+  obtain ⟨hl, hP⟩ := mapM_chain (es := [x, x]) hm
+  obtain ⟨c1, rfl⟩ : ∃ c1, cs' = [c1] := by
+    match cs', hl with
+    | [c1], _ => exact ⟨c1, rfl⟩
+  have hw : ∀ a, (x, a) ∈ [x, x].zip [c', c1] → ∀ i < m.toNat, a[i]?.getD 0 = f ((Enc.raw s m x)[i]?.getD 0) :=
+    fun a hm i hi => Except.ok.inj (((hP _ hm).2.2 i hi).symm.trans (hf _))
+  rw [chainAll_nil] at hp; cases hp
+  have hstep : ∀ i < m.toNat, op.eval (if 0 < i then out₀[i - 1]?.getD 0 else f ((Enc.raw s m x)[i]?.getD 0))
+      (f ((Enc.raw s m x)[i]?.getD 0)) = .ok (out₀[i]?.getD 0) := by
+    intro i hi
+    have e := hrow i (by omega)
+    simp only [List.map_cons, List.map_nil, Bool.false_eq_true, ↓reduceIte, List.foldlM_cons, List.foldlM_nil,
+      bind_pure, colConst_zero hz i hi, and_true, hw c' (by simp) i hi, hw c1 (by simp) i hi] at e
+    rw [Array.getElem?_eq_getElem (xs := out₀) (i := i) (by omega), Option.getD_some]; exact e
+  have claim : ∀ i < m.toNat, ∀ j ≤ i, le (out₀[i]?.getD 0) (f ((Enc.raw s m x)[j]?.getD 0)) := by
+    intro i
+    induction i with
+    | zero =>
+      intro hi j hj
+      have e := hstep 0 hi; simp only [Nat.lt_irrefl, ↓reduceIte] at e
+      rw [show j = 0 by omega]; exact (hop _ _ _ e).2
+    | succ i ih =>
+      intro hi j hj
+      have e := hstep (i + 1) hi; simp only [Nat.zero_lt_succ, ↓reduceIte, Nat.add_sub_cancel] at e
+      rcases Nat.le_succ_iff.mp hj with hj | rfl
+      · exact htr _ _ _ (hop _ _ _ e).1 (ih (by omega) j hj)
+      · exact (hop _ _ _ e).2
+  intro j hj
+  rw [hv, Array.back?_eq_getElem?, Array.getElem?_eq_getElem (by omega)]
+  simp only [Option.map_some, Option.getD_some, show (QAtomicType.i64 = .u1) = False from by decide, ↓reduceIte,
+    Nat.reduceMul, ofNat_toNat_mod64]
+  have := claim (out₀.size - 1) (by omega) j (by omega)
+  rwa [Array.getElem?_eq_getElem (by omega), Option.getD_some] at this
+
+/-- `toInt64` read as a natural number shifted by `2^64` when the top bit is set. -/
+theorem ti (x : UInt64) :
+    x.toInt64.toInt = if 2 * x.toNat < 2 ^ 64 then (x.toNat : Int) else (x.toNat : Int) - 2 ^ 64 := by
+  rw [Int64.toInt, UInt64.toBitVec_toInt64, BitVec.toInt_eq_toNat_cond]; rfl
+
+/-- `UInt64` subtraction as natural numbers modulo `2^64`. -/
+theorem tn (a b : UInt64) : (a - b).toNat = (a.toNat + (2 ^ 64 - b.toNat)) % 2 ^ 64 := by
+  rw [UInt64.toNat_sub, Nat.add_comm]
+
+/-- **`colSpan` brackets every cell**: `lo ≤ x[j] ≤ hi`, signed, on the words at `t` through the chain `pre`, read as
+`f`. -/
+theorem colSpan_bound {t : QAtomicType} {pre : List (Op × UInt64)} {f : UInt64 → UInt64}
+    (hf : ∀ a, chain pre a = .ok (f a)) {m : USize} {x : Enc} {lo hi : UInt64} (h : colSpan t pre m x = .ok (lo, hi))
+    (hN : hasNul x = false) : ∀ j < m.toNat, lo.toInt64 ≤ (f ((Enc.raw t m x)[j]?.getD 0)).toInt64 ∧
+      (f ((Enc.raw t m x)[j]?.getD 0)).toInt64 ≤ hi.toInt64 := by
+  unfold colSpan at h
+  simp only [bind, Except.bind] at h
+  split at h; · cases h
+  rename_i z hz
+  split at h; · cases h
+  rename_i r1 h1
+  split at h; · cases h
+  rename_i r2 h2
+  simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+  have hF : ∀ p ∈ [(m, x), (m, x)], hasNul p.2 = false := by simp [hN]
+  obtain ⟨s1, e1⟩ := kscan_ends_ok h1
+  obtain ⟨s2, e2⟩ := kscan_ends_ok h2
+  rw [(kscan_ends rfl rfl (.inr hF) e1 h1).1, (kscan_ends rfl rfl (.inr hF) e2 h2).1]
+  intro j hj
+  refine ⟨kscan_fold_le (le := fun a b => a.toInt64 ≤ b.toInt64) (by decide) (fun _ _ _ => Int64.le_trans)
+    (fun a x v e => ?_) hf hz hN rfl e1 j hj, kscan_fold_le (le := fun a b => b.toInt64 ≤ a.toInt64)
+    (by decide) (fun _ _ _ h h' => Int64.le_trans h' h) (fun a x v e => ?_) hf hz hN rfl e2 j hj⟩ <;>
+  · simp only [Op.eval, Op.i, Except.ok.injEq] at e; subst e
+    by_cases hc : x.toInt64 < a.toInt64 <;> by_cases hc' : a.toInt64 < x.toInt64 <;>
+      simp only [hc, hc', ↓reduceIte] <;> simp only [Int64.le_iff_toInt_le, Int64.lt_iff_toInt_lt] at * <;> omega
+
+/-- **A word within the signed span `[lo, hi]` lies in its cells**: `b - lo` is below `hi - lo + 1`, that not wrapped to 0. -/
+theorem span_cell {lo hi b : UInt64} (h0 : hi - lo + 1 ≠ 0) (h1 : lo.toInt64 ≤ b.toInt64) (h2 : b.toInt64 ≤ hi.toInt64) :
+    (b - lo).toNat < (hi - lo + 1).toNat := by
+  rw [Int64.le_iff_toInt_le, ti, ti] at h1 h2
+  have := UInt64.toNat_lt_size lo; have := UInt64.toNat_lt_size b; have := UInt64.toNat_lt_size hi
+  rw [ne_eq, ← UInt64.toNat_inj] at h0
+  simp only [UInt64.toNat_add, tn, UInt64.toNat_one, UInt64.size, UInt64.toNat_zero] at *
+  split at h1 <;> split at h1 <;> split at h2 <;> omega
+
+/-- **`pullHit`'s two cell maps meet exactly on equal values**: a key `k` within the span lands on `(1 - lo) + k`,
+the value `v` on `1 + min_u(v - lo, s)` (unsigned min by a `2^63` shift), and the two agree iff `k = v`. -/
+theorem cell_eq (lo s k v : UInt64) (hk : (k - lo).toNat < s.toNat) :
+    (1 - lo) + k = 0x8000000000000001 + (if ((0x8000000000000000 - lo) + v).toInt64 < (0x8000000000000000 + s).toInt64
+      then (0x8000000000000000 - lo) + v else 0x8000000000000000 + s) ↔ k = v := by
+  have := UInt64.toNat_lt_size lo; have := UInt64.toNat_lt_size s; have := UInt64.toNat_lt_size k
+  have := UInt64.toNat_lt_size v
+  split <;> rename_i hc <;> rw [Int64.lt_iff_toInt_lt, ti, ti] at hc <;> rw [← UInt64.toNat_inj, ← UInt64.toNat_inj] <;>
+    simp only [UInt64.toNat_add, tn, UInt64.size, UInt64.toNat_ofNat] at * <;>
+    split at hc <;> split at hc <;> omega
+
+/-- The last index below `m` where `P` holds, given one. -/
+theorem exists_last {P : Nat → Prop} :
+    ∀ {m k : Nat}, k < m → P k → ∃ k', k' < m ∧ P k' ∧ ∀ k'', k' < k'' → k'' < m → ¬ P k''
+  | 0, _, hk, _ => absurd hk (Nat.not_lt_zero _)
+  | m + 1, k, hk, hp => by
+    by_cases hm : P m
+    · exact ⟨m, by omega, hm, fun k'' a b => absurd b (by omega)⟩
+    · obtain ⟨k', h1, h2, h3⟩ := exists_last (m := m) (show k < m by
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h | rfl; · exact h
+        · exact absurd hp hm) hp
+      refine ⟨k', by omega, h2, fun k'' a b => ?_⟩
+      rcases Nat.lt_succ_iff_lt_or_eq.mp b with b | rfl
+      · exact h3 k'' a b
+      · exact hm
+
+/-- Row `i` of an `Arr` of a `w`-byte atom: its element is the atom of its `i64` word `a` (`Arr.get_raw_atom`), and its
+word at `t` is `a` cut to `t`'s bits (`Enc.raw`). -/
+theorem raw_at {t : QAtomicType} {w : Nat} (hw : t.width = some w) {n : USize} (x : Arr t n)
+    (i : Fin n.toNat) : ∃ a, (t = .u1 → a < 2) ∧
+      x.get i = (Dep.Carrier.of? t (Column.atomOfBits t a (QAtomicType.ne_general_of_width hw))).getD default ∧
+      (Enc.raw t n x.enc)[i.1]?.getD 0 = UInt64.ofNat (a.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
+  obtain ⟨a, ha, hu, e⟩ := Arr.get_raw_atom x (QAtomicType.ne_general_of_width hw) i
+  refine ⟨a, hu, e, ?_⟩
+  have hx := x.wf
+  cases hc : x.enc with
+  | foR M P =>
+    rw [hc, raw_foR .i64 8 rfl (by decide)] at ha
+    simp only [Array.getElem?_map, Array.getElem?_range, i.2, if_true, Option.map_some, Option.some.injEq,
+      Nat.reduceMul, ofNat_toNat_mod64] at ha
+    subst ha
+    by_cases h1 : t = .u1
+    · subst h1; simp [Enc.raw, i.2]
+    · rw [raw_foR t w hw h1]; simp [i.2, h1]
+  | pos =>
+    rw [hc] at hx ha
+    cases t <;> simp only [Enc.WF] at hx
+    cases hw
+    simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range, i.2, if_true, Option.map_some,
+      Option.some.injEq] at ha
+    subst ha; simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range, i.2, if_true, Option.map_some,
+      Option.getD_some]
+    exact UInt64.toNat_inj.1 (by simp)
+
+/-- **Equal elements iff equal words at their type**: two `Arr`s of one atom hold one element at `i` and `j` exactly
+where their `Enc.raw t` words there agree (the atom reads only the low bits, `atomOfBits_mod`, and determines them,
+`mod_of_atomOfBits`; a `u1` word is `0` or `1`). -/
+theorem get_eq_iff {t : QAtomicType} {n m : USize} (x : Arr t n) (y : Arr t m) (i : Fin n.toNat) (j : Fin m.toNat) :
+    x.get i = y.get j ↔ (Enc.raw t n x.enc)[i.1]?.getD 0 = (Enc.raw t m y.enc)[j.1]?.getD 0 := by
+  have hg : t ≠ .general := by
+    rintro rfl; have hw := x.wf
+    cases hc : x.enc <;> rw [hc] at hw <;> simp [Enc.WF, QAtomicType.width] at hw
+  obtain ⟨w, hw⟩ : ∃ w, t.width = some w := by cases t <;> first | exact absurd rfl hg | exact ⟨_, rfl⟩
+  obtain ⟨a, hua, ea, ra⟩ := raw_at hw x i
+  obtain ⟨b, hub, eb, rb⟩ := raw_at hw y j
+  rw [ea, eb, ra, rb]
+  have hof : (Dep.Carrier.of? t (Column.atomOfBits t a (QAtomicType.ne_general_of_width hw))).getD default =
+      (Dep.Carrier.of? t (Column.atomOfBits t b (QAtomicType.ne_general_of_width hw))).getD default ↔
+      Column.atomOfBits t a (QAtomicType.ne_general_of_width hw) =
+        Column.atomOfBits t b (QAtomicType.ne_general_of_width hw) := by
+    refine ⟨fun h => ?_, fun h => by rw [h]⟩
+    cases t <;> first | exact absurd rfl hg | simp_all [Column.atomOfBits, Dep.Carrier.of?, UInt64.toNat_inj]
+  rw [hof]
+  by_cases h1 : t = .u1
+  · subst h1
+    simp only [QAtomicType.width, Option.some.injEq] at hw; subst hw
+    have h01 : ∀ c : UInt64, c < 2 → c = 0 ∨ c = 1 := fun c hc => by
+      rcases Nat.lt_succ_iff_lt_or_eq.mp (UInt64.lt_iff_toNat_lt.1 hc) with h | h
+      · exact .inl (UInt64.toNat_inj.1 (by simp at h ⊢; omega))
+      · exact .inr (UInt64.toNat_inj.1 (by simp [h]))
+    rcases h01 a (hua rfl) with rfl | rfl <;> rcases h01 b (hub rfl) with rfl | rfl <;> simp [Column.atomOfBits]
+  · simp only [h1, if_false]
+    constructor
+    · intro h; rw [mod_of_atomOfBits hw h1 h]
+    · intro h; rw [← atomOfBits_mod hw h1 a, ← atomOfBits_mod hw h1 b, h]
+
+/-- `UInt64`s with one `Int64` value are one. -/
+theorem ti_inj {p q : UInt64} (h : p.toInt64.toInt = q.toInt64.toInt) : p = q := by
+  rw [ti, ti] at h
+  have := UInt64.toNat_lt_size p; have := UInt64.toNat_lt_size q
+  apply UInt64.toNat_inj.1
+  simp only [UInt64.size] at *
+  split at h <;> split at h <;> omega
+
 /-- **One round of `concatPairs` keeps `Tab.WF` and the rows**: a table of the answer holds what a table of `ts`
 holds (`concat_holds`). -/
 theorem concatPairs_ok {k v : Obj} : ∀ {ts us : List (Tab k v)}, concatPairs ts = .ok us → (∀ t ∈ ts, t.WF) →
@@ -367,6 +556,192 @@ theorem compFrom_canon {bound : Nat} {R : Tab A B} {S : Tab B C}
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨nb, bid⟩, -, h⟩ := h; try dsimp only at h
     exact compBlocks_canon hx hes hpk h hR hS
 
+/-- **`R.compHit S` is `canon` of a table denoting `R ≫ S`** where it answers. -/
+theorem compHit_canon {s : QAtomicType} {R : Tab A (.atom s)} {S : Tab (.atom s) C} {T : Tab A C}
+    (h : compHit R S = .ok (some T)) (hR : R.WF) (hS : S.WF) :
+    ∃ U : Tab A C, U.canon = .ok T ∧ U.WF ∧ ∀ a c, U.Holds a c ↔ ∃ b, R.Holds a b ∧ S.Holds b c := by
+  unfold compHit at h
+  simp only [bind, Except.bind, Functor.map, Except.map] at h
+  split at h; · cases h
+  rename_i sp hsp
+  obtain ⟨lo, hi⟩ := sp
+  dsimp only at h
+  split at h; swap; · simp [pure, Except.pure] at h
+  rename_i hfit
+  split at h; · cases h
+  rename_i ix hix
+  split at h; · cases h
+  rename_i js hjs
+  split at h; · cases h
+  rename_i bm hbm
+  split at h; · cases h
+  rename_i back hback
+  split at h; · cases h
+  rename_i dif hdif
+  split at h; · cases h
+  rename_i dd hdd
+  obtain ⟨dlo, dhi⟩ := dd
+  dsimp only at h
+  split at h; swap; · simp [pure, Except.pure] at h
+  rename_i hd0
+  obtain ⟨rfl, rfl⟩ := hd0
+  split at h; · cases h
+  rename_i cv hcv
+  split at h; · cases h
+  rename_i hit hhit
+  split at h; · cases h
+  rename_i bits hbits
+  split at h; · cases h
+  rename_i MS hMS
+  obtain ⟨M, sel⟩ := MS
+  dsimp only at h
+  split at h; · cases h
+  rename_i g hg
+  split at h; · cases h
+  rename_i iS hiS
+  split at h; · cases h
+  rename_i X hX
+  split at h; · cases h
+  rename_i Y hY
+  split at h; · cases h
+  rename_i T' hT'
+  cases h
+  refine ⟨_, hT', ⟨Vals.gather_wf hX hR.1, Vals.gather_wf hY hS.2⟩, fun a c => ?_⟩
+  have h64 : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hSn := S.n.toNat_lt_size
+  have hQ : hasNul S.key.enc = false := S.key.plain
+  have hk : ∀ j < S.n.toNat, ((Enc.raw s S.n S.key.enc)[j]?.getD 0 - lo).toNat < (hi - lo + 1).toNat := fun j hj =>
+    span_cell hfit.1.1 (colSpan_bound (f := id) (fun _ => rfl) hsp hQ j hj).1
+      (colSpan_bound (f := id) (fun _ => rfl) hsp hQ j hj).2
+  have hI : ∀ j < S.n.toNat, (Enc.raw .i64 S.n ix)[j]?.getD 0 = (1 - lo) + (Enc.raw s S.n S.key.enc)[j]?.getD 0 := by
+    intro j hj
+    obtain ⟨x, y, v, w, hx, -, hv, hw, hr⟩ := (colMap_chain hix (by simp [kscanStream])).2.2.2 j hj
+    cases hx; cases hv
+    simp only [chain, List.foldlM_cons, List.foldlM_nil, Op.eval, bind, Except.bind, pure, Except.pure,
+      Except.ok.injEq] at hw
+    simp [hr, hw]
+  have hV : ∀ i < R.n.toNat, (Enc.raw .i64 R.n cv)[i]?.getD 0 = 0x8000000000000001 +
+      (if ((0x8000000000000000 - lo) + (Enc.raw s R.n R.val.enc)[i]?.getD 0).toInt64 <
+          (0x8000000000000000 + (hi - lo + 1)).toInt64
+       then (0x8000000000000000 - lo) + (Enc.raw s R.n R.val.enc)[i]?.getD 0
+       else 0x8000000000000000 + (hi - lo + 1)) := by
+    intro i hi'
+    obtain ⟨x, y, v, w, hx, -, hv, hw, hr⟩ := (colMap_chain hcv (by simp [kscanStream])).2.2.2 i hi'
+    cases hx; cases hv
+    simp only [chain, List.foldlM_cons, List.foldlM_nil, Op.eval, Op.i, bind, Except.bind, pure, Except.pure,
+      Except.ok.injEq] at hw
+    simp [hr, ← hw]
+  have hJ := shiftCol_raw hjs
+  have hjsP : hasNul js = false := (colMap_closed (h := hjs) (by simp [kscanStream])).2.2
+  have hbmP := kscatter_plain hbm hjsP
+  obtain ⟨hixs, -, hsb⟩ := kscatter_words hbm hjsP
+  obtain ⟨-, hfix, -⟩ := (scatterWords_spec _ _ _ _).2 _ hsb
+  obtain ⟨-, -, -, hdr⟩ := colMap_raw hdif
+  have hdifP : hasNul dif = false := (colMap_closed (h := hdif) (by simp [kscanStream])).2.2
+  have hbk : ∀ j < S.n.toNat, (Enc.raw .i64 S.n back)[j]?.getD 0 =
+      (Enc.raw .i64 ((hi - lo + 1).toNat + 2).toUSize bm)[ixAt (Enc.raw .i64 S.n ix) j]?.getD 0 := by
+    intro j hj
+    rw [kgather_plain hback hbmP, (wordsFoR_closed _ (by simp [hixs])).2.1]
+    simp [Array.getElem?_eq_getElem (show j < (Enc.raw .i64 S.n ix).size by omega), ixAt]
+  -- every key reads its own row back (the span of back - js is 0), so no two keys share a cell
+  have hown : ∀ j < S.n.toNat, (Enc.raw .i64 ((hi - lo + 1).toNat + 2).toUSize bm)[ixAt (Enc.raw .i64 S.n ix) j]?.getD 0
+      = j.toUInt64 + 1 := by
+    intro j hj
+    obtain ⟨h1, h2⟩ := colSpan_bound (f := id) (fun _ => rfl) hdd hdifP j hj
+    have e := hdr j hj
+    simp only [Op.eval, Except.ok.injEq, id] at e h1 h2
+    have h0 : (Enc.raw .i64 S.n dif)[j]?.getD 0 = 0 := ti_inj (congrArg Int64.toInt (le_antisymm h2 h1))
+    rw [← hbk j hj, ← hJ j hj]
+    rw [← UInt64.sub_add_cancel ((Enc.raw .i64 S.n back)[j]?.getD 0) ((Enc.raw .i64 S.n js)[j]?.getD 0), e.trans h0,
+      UInt64.zero_add]
+  have hinj : ∀ j < S.n.toNat, ∀ k < S.n.toNat, ixAt (Enc.raw .i64 S.n ix) k = ixAt (Enc.raw .i64 S.n ix) j → k = j := by
+    intro j hj k hk e
+    have e2 := congrArg UInt64.toNat ((UInt64.add_left_inj 1).mp ((hown k hk).symm.trans (e ▸ hown j hj)))
+    simp only [Nat.toUInt64, UInt64.toNat_ofNat'] at e2
+    rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at e2
+    exact e2
+  obtain ⟨-, -, hcl, -⟩ := raw_kgather _ _ _ _ _ hhit
+  have hH : ∀ i < R.n.toNat, (Enc.raw .i64 R.n hit)[i]?.getD 0 =
+      (Enc.raw .i64 ((hi - lo + 1).toNat + 2).toUSize bm)[((Enc.raw .i64 R.n cv)[i]?.getD 0).toNat]?.getD 0 := by
+    intro i hi'
+    obtain ⟨hcs, -, -, -⟩ := raw_kgather _ _ _ _ _ hhit
+    rw [kgather_plain hhit hbmP, (wordsFoR_closed _ (by simp [hcs])).2.1]
+    simp [Array.getElem?_eq_getElem (show i < (Enc.raw .i64 R.n cv).size by omega)]
+  have hM : ∀ i : Fin R.n.toNat, ((Enc.raw .i64 R.n hit)[i.1]?.getD 0 = 0 ∧ ∀ k : Fin S.n.toNat, S.key.row k ≠ R.val.row i) ∨
+      ∃ k : Fin S.n.toNat, (Enc.raw .i64 R.n hit)[i.1]?.getD 0 = k.1.toUInt64 + 1 ∧ S.key.row k = R.val.row i := by
+    intro i
+    have hp := hcl i.1 i.2
+    have heq : ∀ k : Fin S.n.toNat, ixAt (Enc.raw .i64 S.n ix) k = ((Enc.raw .i64 R.n cv)[i.1]?.getD 0).toNat ↔
+        S.key.row k = R.val.row i := by
+      intro k
+      rw [ixAt, UInt64.toNat_inj, hI k k.2, hV i i.2, cell_eq _ _ _ _ (hk k k.2)]
+      exact (get_eq_iff S.key R.val k i).symm
+    rw [hH i i.2]
+    by_cases hex : ∃ k : Fin S.n.toNat, S.key.row k = R.val.row i
+    · obtain ⟨k, hk'⟩ := hex
+      right; refine ⟨k, ?_, hk'⟩
+      rw [← (heq k).2 hk']; exact hown k k.2
+    · left
+      refine ⟨?_, fun k e => hex ⟨k, e⟩⟩
+      rw [hfix _ hp fun k hk e => hex ⟨⟨k, by omega⟩, (heq ⟨k, by omega⟩).1 e⟩]; rfl
+  obtain ⟨-, hbr⟩ := colMap_post hbits
+  have hbit : ∀ i < R.n.toNat, (Enc.raw .i64 R.n bits)[i]?.getD 0 = if (Enc.raw .i64 R.n hit)[i]?.getD 0 = 0 then 0 else 1 := by
+    intro i hi'
+    have e := hbr i hi'
+    simp only [Op.eval, Except.ok.injEq] at e
+    rw [← e]; by_cases hz : (Enc.raw .i64 R.n hit)[i]?.getD 0 = 0
+    · simp [hz, Op.w]
+    · simp [hz, Ne.symm hz, Op.w]
+  have hb : ∀ i < R.n.toNat, (Enc.raw .i64 R.n bits)[i]?.getD 0 < 2 := fun i hi' => by
+    rw [hbit i hi']; split <;> decide
+  have hitP : hasNul hit = false := by rw [kgather_plain hhit hbmP]; exact hasNul_wordsFoR _
+  obtain ⟨hsels, -, -, -⟩ := raw_kgather _ _ _ _ _ hg
+  obtain ⟨-, hiSr⟩ := colMap_post hiS
+  have hiS1 : ∀ m < M.toNat, ∀ i : Fin R.n.toNat, ((Enc.raw .i64 M sel)[m]?.getD 0).toNat = i.1 →
+      (Enc.raw .i64 M iS)[m]?.getD 0 = (Enc.raw .i64 R.n hit)[i.1]?.getD 0 - 1 := by
+    intro m hm i e
+    have e1 := hiSr m hm
+    simp only [Op.eval, Except.ok.injEq] at e1
+    rw [← e1, neg_add_word, kgather_plain hg hitP, (wordsFoR_closed _ (by simp [hsels])).2.1]
+    rw [← e]; simp [Array.getElem?_eq_getElem (show m < (Enc.raw .i64 M sel).size by omega)]
+  have hk1 : ∀ k : Fin S.n.toNat, (k.1.toUInt64 + 1 - 1).toNat = k.1 := fun k => by
+    have := k.2
+    simp only [UInt64.add_sub_cancel, Nat.toUInt64, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (by omega)
+  unfold Tab.Holds
+  constructor
+  · rintro ⟨⟨m, hm⟩, ha, hc⟩
+    obtain ⟨i, hsi, hXi⟩ := ValsB.gather_row R.key hX ⟨m, hm⟩
+    obtain ⟨k, hsk, hYk⟩ := ValsB.gather_row S.val hY ⟨m, hm⟩
+    have hin := ((whereCol_mem hMS hb i.1).1 ⟨m, hm, hsi⟩).2
+    rw [hbit i i.2] at hin
+    rcases hM i with ⟨h0, -⟩ | ⟨k', hk', hrow⟩
+    · simp [h0] at hin
+    have e : k = k' := Fin.ext (by rw [← hsk, hiS1 m hm i hsi, hk', hk1])
+    subst e
+    exact ⟨R.val.row i, ⟨i, hXi.symm.trans ha, rfl⟩, ⟨k, hrow, hYk.symm.trans hc⟩⟩
+  · rintro ⟨b, ⟨i, hia, hib⟩, ⟨j, hjb, hjc⟩⟩
+    rcases hM i with ⟨-, hno⟩ | ⟨k', hk', hrow⟩
+    · exact absurd (hjb.trans hib.symm) (hno j)
+    have ekj : k' = j := Fin.ext (hinj j.1 j.2 k'.1 k'.2 (by
+      simp only [ixAt]
+      rw [hI _ k'.2, hI _ j.2, (get_eq_iff S.key S.key k' j).1 (hrow.trans (hib.trans hjb.symm))]))
+    subst ekj
+    have hnz : (Enc.raw .i64 R.n bits)[i.1]?.getD 0 ≠ 0 := by
+      rw [hbit i i.2, hk']; split
+      · rename_i e0; have := congrArg UInt64.toNat e0
+        simp only [UInt64.toNat_add, Nat.toUInt64, UInt64.toNat_ofNat', UInt64.toNat_one, UInt64.toNat_zero] at this
+        have := k'.2
+        omega
+      · decide
+    obtain ⟨m, hm, hsm⟩ := (whereCol_mem hMS hb i.1).2 ⟨i.2, hnz⟩
+    obtain ⟨i', hsi', hXi⟩ := ValsB.gather_row R.key hX ⟨m, hm⟩
+    obtain ⟨k, hsk, hYk⟩ := ValsB.gather_row S.val hY ⟨m, hm⟩
+    have ei : i' = i := Fin.ext (hsi'.symm.trans hsm)
+    subst ei
+    have e : k = k' := Fin.ext (by rw [← hsk, hiS1 m hm i' hsm, hk', hk1])
+    subst e
+    exact ⟨⟨m, hm⟩, hXi.trans hia, hYk.trans hjc⟩
+
 /-- **`R.comp1 S` is `canon` of a table denoting `R ≫ S`** where it answers: row `t` pairs `R` row `iR[t]` with `S` row
 `iS[t]`, whose middle values are equal (`raw_kjoin1`, `ValsB.row_of_codes`), and every meeting pair is a row
 (`ValsB.codes_of_row`). -/
@@ -374,6 +749,14 @@ theorem comp1_canon {R : Tab A B} {S : Tab B C} {T : Tab A C} (h : comp1 R S = .
     (hS : S.WF) :
     ∃ U : Tab A C, U.canon = .ok T ∧ U.WF ∧ ∀ a c, U.Holds a c ↔ ∃ b, R.Holds a b ∧ S.Holds b c := by
   simp only [comp1, bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
+  rcases o with _ | T'
+  swap
+  · simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h; subst h
+    split at ho
+    · exact compHit_canon ho hR hS
+    · cases ho
+  dsimp only at h
   rw [Except.bind_eq_ok'] at h; obtain ⟨N, hN, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨es, hes, h⟩ := h
