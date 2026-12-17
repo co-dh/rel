@@ -54,7 +54,7 @@ theorem stepEq (C : E.L × E.L ⟶ E.L) : (pair incl (π₂ ≫ L C ≫ concat) 
   have hg : ∀ (m : List (Obj.El (.prod (.arr .long) (.arr .long)))) (w : List (Obj.El (.arr .long))),
       mapDen (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) (Core.Rel.graph Prod.snd) m w ↔
         w = m.map Prod.snd := Lang.mapDen_graph (A := .prod (.arr .long) (.arr .long)) (B := .arr .long) Prod.snd
-  simp only [incl, pair, prod, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.rpair,
+  simp only [incl, pair, prod, Prog.π₂, Core.Rel.π₂, Core.Rel.rpair,
     Core.Rel.rprodMap, Relation.Comp, cons, Core.Rel.graph, LIff, concatIff, hg]
   constructor
   · intro h; aesop
@@ -364,5 +364,99 @@ def uncutG (B : E ⟶ E) (r : E ⟶ N) : E ⟶ E.L × E.L := Core.Rel.mu (forest
   obtain ⟨Lp, hLp, hL⟩ := partyList B hb hl he
   exact ⟨a, ⟨rfl, he⟩, Lp, hLp, Lang.gfoldBest_sem (hr := rSimple r hr) (hKE := kidsIn B hb)
     (hP := partyCostP B r hb hc) a he g hg p hp Lp hL⟩
+
+/-! ### The guests: `win` and `guests` read as the `W` and `G` of `Lang.guestsBest_sem` -/
+
+/-- `win(B, r)` holds at `x`: the include cost of `x` is at least its exclude cost. -/
+def inW (B : E ⟶ E) (r : E ⟶ N) (x : Int64) : Prop := win B r x x
+
+theorem winIff (B : E ⟶ E) (r : E ⟶ N) (x y : Int64) : win B r x y ↔ x = y ∧ inW B r x := by
+  constructor
+  · rintro ⟨h, s⟩; subst h; exact ⟨rfl, rfl, s⟩
+  · rintro ⟨rfl, s⟩; exact s
+
+/-- On `E.U` `c(B, r)` reads `uncutC`. -/
+theorem cIff (B : E ⟶ E) (r : E ⟶ N) (hb : B ≤ E.U ≫ B) {x : Int64} (he : inE x) (w : (N × N).El) :
+    c B r x w ↔ uncutC B r x w := by
+  have h := congrFun (congrFun (cCut B r hb) x) w
+  constructor
+  · intro hc
+    obtain ⟨_, ⟨rfl, -⟩, h'⟩ := cast h (show (E.U ≫ c B r) x w from ⟨x, ⟨rfl, he⟩, hc⟩)
+    exact h'
+  · intro hc
+    obtain ⟨_, ⟨rfl, -⟩, h'⟩ := cast h.symm (show (E.U ≫ uncutC B r) x w from ⟨x, ⟨rfl, he⟩, hc⟩)
+    exact h'
+
+/-- At an employee of `E.U`, `win` holds iff the include cost is the larger (`r` simple, so `c` has one value). -/
+theorem winCB (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B) {x : Int64} (he : inE x)
+    (w : (N × N).El) (hw : uncutC B r x w) : inW B r x ↔ w.2 ≤ w.1 := by
+  have hf : ∀ w', c B r x w' → w' = w := fun w' h => Lang.tally_fun (rSimple r hr) ((cIff B r hb he w').1 h) hw
+  have hc : c B r x w := (cIff B r hb he w).2 hw
+  obtain ⟨hu1, hu2, -⟩ := Lang.tally_best (kidsSimple B) (rSimple r hr) x w hw
+  constructor
+  · rintro ⟨-, n, ⟨⟨w1, h1, a, ha, hle⟩, w2, h2, hn⟩, -⟩
+    cases ha; cases hn; obtain rfl := hf w1 h1; obtain rfl := hf w2 h2; exact ((leqIff _ _).1 hle).2.2
+  · intro hle
+    refine ⟨rfl, w.2, ?_, ?_⟩ <;> exact ⟨⟨w, hc, w.1, rfl, (leqIff _ _).2 ⟨hu2, hu1, hle⟩⟩, w, hc, rfl⟩
+
+/-- A step of `guests`: from a winner to his grandchildren, from a loser to his children. -/
+theorem stepIff (B : E ⟶ E) (r : E ⟶ N) (x m : Int64) :
+    (win B r ≫ B° ≫ B° ⊔ (𝟙 - win B r) ≫ B° : E ⟶ E) x m ↔
+      (inW B r x ∧ ∃ k, B k x ∧ B m k) ∨ (¬ inW B r x ∧ B m x) := by
+  constructor
+  · rintro (⟨z, hz, k, hk, hm⟩ | ⟨z, ⟨rfl, hn⟩, hm⟩)
+    · obtain ⟨rfl, hw⟩ := (winIff B r x z).1 hz; exact .inl ⟨hw, k, hk, hm⟩
+    · exact .inr ⟨fun hw => hn ((winIff B r x x).2 ⟨rfl, hw⟩), hm⟩
+  · rintro (⟨hw, k, hk, hm⟩ | ⟨hn, hm⟩)
+    · exact .inl ⟨x, (winIff B r x x).2 ⟨rfl, hw⟩, k, hk, hm⟩
+    · exact .inr ⟨x, ⟨rfl, fun h => hn ((winIff B r x x).1 h).2⟩, hm⟩
+
+/-- `guests(B, r)` unfolded once: a winner brings himself and his grandchildren's guests, a loser his children's. -/
+theorem guestsIff (B : E ⟶ E) (r : E ⟶ N) (x y : Int64) : guests B r x y ↔
+    (inW B r x ∧ (y = x ∨ ∃ k, B k x ∧ ∃ g, B g k ∧ guests B r g y)) ∨ (¬ inW B r x ∧ ∃ k, B k x ∧ guests B r k y) := by
+  have hg : ∀ x y, guests B r x y ↔
+      Lang.UnderR (win B r ≫ B° ≫ B° ⊔ (𝟙 - win B r) ≫ B° : E ⟶ E)° x y ∧ inW B r y := fun x y => by
+    constructor
+    · rintro ⟨z, hz, hw⟩; obtain ⟨rfl, hw⟩ := (winIff B r z y).1 hw; exact ⟨hz, hw⟩
+    · rintro ⟨hz, hw⟩; exact ⟨y, hz, (winIff B r y y).2 ⟨rfl, hw⟩⟩
+  rw [hg x y, Lang.under_iff]
+  by_cases hw : inW B r x
+  · constructor
+    · rintro ⟨rfl | ⟨m, hs, hu⟩, hwy⟩
+      · exact .inl ⟨hw, .inl rfl⟩
+      · rcases (stepIff B r x m).1 hs with ⟨-, k, hk, hm⟩ | ⟨hn, -⟩
+        · exact .inl ⟨hw, .inr ⟨k, hk, m, hm, (hg m y).2 ⟨hu, hwy⟩⟩⟩
+        · exact absurd hw hn
+    · rintro (⟨-, rfl | ⟨k, hk, g, hg', hu⟩⟩ | ⟨hn, -⟩)
+      · exact ⟨.inl rfl, hw⟩
+      · obtain ⟨hu, hwy⟩ := (hg g y).1 hu
+        exact ⟨.inr ⟨g, (stepIff B r x g).2 (.inl ⟨hw, k, hk, hg'⟩), hu⟩, hwy⟩
+      · exact absurd hw hn
+  · constructor
+    · rintro ⟨rfl | ⟨m, hs, hu⟩, hwy⟩
+      · exact absurd hwy hw
+      · rcases (stepIff B r x m).1 hs with ⟨hw', -⟩ | ⟨-, hm⟩
+        · exact absurd hw' hw
+        · exact .inr ⟨hw, m, hm, (hg m y).2 ⟨hu, hwy⟩⟩
+    · rintro (⟨hw', -⟩ | ⟨-, m, hm, hu⟩)
+      · exact absurd hw' hw
+      · obtain ⟨hu, hwy⟩ := (hg m y).1 hu
+        exact ⟨.inr ⟨m, (stepIff B r x m).2 (.inr ⟨hw, hm⟩), hu⟩, hwy⟩
+
+/-- **The guests of an employee form, as a set, a best party** (`Lang.guestsBest_sem`), on `E.U`. Premises as
+    `uncutMax` and `E.U ⊑ dom(party(B))` (each employee has a fold value, so `c` has one). -/
+@[rel law] theorem guestsLaw (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B)
+    (hd : E.U ≤ dom (party B)) (hl : E.U ≤ dom (Λ (party B))) (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ Λ (guests B r) ≤ E.U ≫ lamDen (party B) ≫ Lang.estR r inN ≫ (setify : E.L ⟶ E.P) := by
+  rintro a s ⟨_, ⟨rfl, he⟩, l, hl', hs⟩
+  obtain rfl : l = Obj.elems s := hs
+  obtain ⟨Lp, hLp, hL⟩ := partyList B hb hl he
+  obtain ⟨-, q0, ⟨p0, hp0, -⟩, -⟩ := hd a a ⟨rfl, he⟩
+  obtain ⟨q, hq, hqL, hbest⟩ := Lang.guestsBest_sem (G := guests B r) (W := inW B r) (hG := guestsIff B r)
+    (hKE := kidsIn B hb) (hW := fun x w hx hw => winCB B r hr hb hx w hw) (hr := rSimple r hr)
+    (hP := partyCostP B r hb hc) a he p0 ((foldIn B hb he p0).1 hp0) Lp hL
+  obtain ⟨pw, hmem⟩ := (Lang.lamDen_iff _ _ _).1 hl'
+  exact ⟨a, ⟨rfl, he⟩, Lp, hLp, q, (Lang.estR_iff Lp q).2 ⟨hqL, hbest⟩,
+    (setifyIff (B := E) q s).2 ((Lang.lamDen_iff _ _ _).2 ⟨pw, fun b => (hmem b).trans (hq b).symm⟩)⟩
 
 end Rel.Programs.companyParty

@@ -26,12 +26,13 @@ def GP (B : _root_.Rel Int64 Int64) (r : _root_.Rel (Obj.El .long) (Obj.El .long
     (∀ y, y ∈ p.2 ↔ ∃ k, B k e ∧ G k y)
 
 variable (hG : ∀ x y, G x y ↔ (W x ∧ (y = x ∨ ∃ k, B k x ∧ ∃ g, B g k ∧ G g y)) ∨ (¬ W x ∧ ∃ k, B k x ∧ G k y))
-  (hW : ∀ x w, Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) (ST r uN)) x w → (W x ↔ w.2 ≤ w.1))
+  {uE : Int64 → Prop} (hKE : ∀ e ks, uE e → lamDen (A := Obj.long) (B := Obj.long) B° e ks → ∀ k ∈ ks, uE k)
+  (hW : ∀ x w, uE x → Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) (ST r uN)) x w → (W x ↔ w.2 ≤ w.1))
 
 include hG hW in
 /-- The children's pairs: the parts they contribute to `e` in and to `e` out, their costs and their guests. -/
 theorem attainG : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))} {ms : List Int64},
-    mapDen (A := .long) (B := .prod .long .long) (fun k v => CB k v ∧ GP B r uN G k v) ks vs → mapDen (MX uN) vs ms →
+    mapDen (A := .long) (B := .prod .long .long) (fun k v => CB k v ∧ uE k ∧ GP B r uN G k v) ks vs → mapDen (MX uN) vs ms →
     ∃ ps qs, mapDen FB ks ps ∧ mapDen CH ps qs ∧
       CostI r uN (ps.map Prod.snd).flatten (ysum (vs.map Prod.snd)) ∧ CostI r uN qs.flatten (ysum ms) ∧
       (∀ y, y ∈ (ps.map Prod.snd).flatten ↔ ∃ k ∈ ks, ∃ g, B g k ∧ G g y) ∧ (∀ y, y ∈ qs.flatten ↔ ∃ k ∈ ks, G k y)
@@ -40,7 +41,7 @@ theorem attainG : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))}
     exact ⟨[], [], mapDen_nil_nil _, mapDen_nil_nil _, (costI_nil r uN _).2 rfl, (costI_nil r uN _).2 rfl,
       by simp, by simp⟩
   | k :: ks, _, _, hv, hm => by
-    obtain ⟨v, vs, rfl, ⟨hcv, hv0⟩, hv⟩ := (mapDen_cons_iff _ _ _ _).1 hv
+    obtain ⟨v, vs, rfl, ⟨hcv, hku, hv0⟩, hv⟩ := (mapDen_cons_iff _ _ _ _).1 hv
     obtain ⟨m, ms, rfl, hm0, hm⟩ := (mapDen_cons_iff _ _ _ _).1 hm
     obtain ⟨ps, qs, hp, hq, h1, h2, hm1, hm2⟩ := attainG hv hm
     obtain ⟨p, hp0, hc1, hc2, hs1, hs2⟩ := hv0
@@ -65,16 +66,18 @@ theorem attainG : ∀ {ks : List Int64} {vs : List (Obj.El (.prod .long .long))}
     · intro y
       simp only [List.flatten_cons, List.mem_append, hm2, List.mem_cons, or_and_right, exists_or, exists_eq_left]
       refine or_congr_left ?_
-      rw [hG k y, hW k v hcv]
+      rw [hG k y, hW k v hku hcv]
       by_cases h' : v.2 ≤ v.1 <;> simp [h', hs1, hs2]
 
-include hG hW in
-/-- Induction on `c`: each value of `c` is the cost pair of a fold pair holding the guests (`GP`). -/
-theorem guests_fold : ∀ e w, CB e w → GP B r uN G e w := by
-  refine forest_ind (lamDen (A := Obj.long) (B := Obj.long) B°) (ST r uN) (fun e w => GP B r uN G e w) ?_
-  intro e ks vs w hk hv hS
+include hG hKE hW in
+/-- Induction on `c`: each value of `c` at a node of `uE` is the cost pair of a fold pair holding the guests (`GP`). -/
+theorem guests_fold : ∀ e w, CB e w → uE e → GP B r uN G e w := by
+  refine forest_ind (lamDen (A := Obj.long) (B := Obj.long) B°) (ST r uN) (fun e w => uE e → GP B r uN G e w) ?_
+  intro e ks vs w hk hv hS he
+  have hv' : mapDen (A := .long) (B := .prod .long .long) (fun k v => CB k v ∧ uE k ∧ GP B r uN G k v) ks vs :=
+    mapDen_imp hv fun k hk' _ h => ⟨h.1, hKE e ks he hk k hk', h.2 (hKE e ks he hk k hk')⟩
   obtain ⟨⟨y, s, hy, hyu, -, -, hs, -, hw1⟩, ms, hm, -, hw2⟩ := (ST_iff r uN _ _).1 hS
-  obtain ⟨ps, qs, hps, hq, h1, h2, hm1, hm2⟩ := attainG hG hW hv hm
+  obtain ⟨ps, qs, hps, hq, h1, h2, hm1, hm2⟩ := attainG hG hW hv' hm
   refine ⟨(e :: (ps.map Prod.snd).flatten, qs.flatten),
     (forest_unfold _ SF e _).2 ⟨ks, ps, hk, hps, (SX_iff _ _ _).2 ⟨rfl, qs, hq, rfl⟩⟩, ?_, ?_, ?_, ?_⟩
   · exact (costI_cons r uN _ _ _).2 ⟨y, _, hy, hyu, h1, by simp only at hs hw1; omega⟩
@@ -95,8 +98,7 @@ theorem tally_fun {e : Int64} {w w' : Obj.El (.prod .long .long)} (h : CB e w) (
   have := (hb' p hp).1 _ hc1; have := (hb' p hp).2 _ hc2
   exact Prod.ext (Int64.toInt_inj.1 (by omega)) (Int64.toInt_inj.1 (by omega))
 
-variable {uE : Int64 → Prop} (hKE : ∀ e ks, uE e → lamDen (A := Obj.long) (B := Obj.long) B° e ks → ∀ k ∈ ks, uE k)
-  (hP : ∀ e p q, uE e → Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) SF) e p → CH p q → ∃ n, uN n ∧ CostI r uN q n.toInt)
+variable (hP : ∀ e p q, uE e → Core.Rel.mu (forestStep (A := Obj.long) (lamDen B°) SF) e p → CH p q → ∃ n, uN n ∧ CostI r uN q n.toInt)
 
 include hG hW hr hKE hP in
 /-- **The guests of `e` form, as a set, a best party of `e`**, given a fold value at `e` and the list `Lp` of `e`'s
@@ -107,7 +109,7 @@ theorem guestsBest_sem (e : Int64) (he : uE e) (p0 : Obj.El (.prod (.arr .long) 
   have hK : ∀ e ks ks', lamDen (A := Obj.long) (B := Obj.long) B° e ks → lamDen (A := Obj.long) (B := Obj.long) B° e ks' → ks = ks' :=
     fun _ _ _ h h' => lamDen_unique _ h h'
   obtain ⟨w, hw⟩ := tally_total hK hr hKE hP e p0 hp0 he
-  obtain ⟨p, hp, hc1, hc2, hs1, hs2⟩ := guests_fold hG hW e w hw
+  obtain ⟨p, hp, hc1, hc2, hs1, hs2⟩ := guests_fold hG hKE hW e w hw he
   obtain ⟨hw1u, hw2u, -⟩ := tally_best hK hr e w hw
   obtain ⟨ps, hps, hmax, hcs⟩ := (cMax_sem hK hr hKE hP e he _ Lp hL).1 ⟨w, hw, (MX_iff uN _ _).2 ⟨hw1u, hw2u, rfl⟩⟩
   have hlt := @Int64.lt_iff_toInt_lt w.2 w.1
@@ -122,7 +124,7 @@ theorem guestsBest_sem (e : Int64) (he : uE e) (p0 : Obj.El (.prod (.arr .long) 
         exact ⟨hw2u, by rw [e]; exact hc1⟩
       · rw [if_neg h']; exact ⟨hw2u, hc2⟩
   refine ⟨if w.2 ≤ w.1 then p.1 else p.2, fun y => ?_, (hL _).2 ⟨p, hp, by split <;> simp [CH, Core.Rel.graph]⟩, fun c hc => .inr ?_⟩
-  · rw [hG e y, hW e w hw]
+  · rw [hG e y, hW e w he hw]
     by_cases h' : w.2 ≤ w.1 <;> simp [h', hs1, hs2]
   · rcases hmax c hc with rfl | ⟨a, b, ha, hb, hab⟩
     · exact ⟨_, _, hqc, hcs, Int64.le_iff_toInt_le.2 (Int.le_refl _)⟩

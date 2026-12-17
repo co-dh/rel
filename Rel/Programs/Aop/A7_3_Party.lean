@@ -125,5 +125,17 @@ theorem gfoldBest (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B 
     _ ≤ E.U ≫ Lang.lamDen (party B) ≫ Lang.estR r inN := by rel_step [] (uncutGreedy B r hr hb hl hc)
     _ = E.U ≫ best B r := by rel_step [best] (lamEst (party B) r)
 
+open Rel.Programs.companyParty in
+/-- **guestsBest** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.178, companion 07-optimisation.typ
+    "Planning a company party"): the guests of an employee form, as a set, a best party. Premises as `cMax` and
+    `partyDom` (`E.U ⊑ dom(party(B))`). `guestsLaw` (from `Lang.guestsBest_sem`, with `win` and `guests` read by
+    `winCB` and `guestsIff`) gives a best party of the guests; `lamEst` reads `best` back. -/
+theorem guestsBest (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B) (hd : E.U ≤ dom (party B))
+    (hl : E.U ≤ dom (Λ (party B))) (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ Λ (guests B r) ≤ E.U ≫ best B r ≫ setify :=
+  calc E.U ≫ Λ (guests B r) ≤ E.U ≫ Lang.lamDen (party B) ≫ Lang.estR r inN ≫ (setify : E.L ⟶ E.P) := by
+        rel_step [] (guestsLaw B r hr hb hd hl hc)
+    _ = E.U ≫ best B r ≫ setify := by rel_step [best] (lamEst (party B) r)
+
 end Rel.Programs.Aop
 

@@ -206,7 +206,7 @@ theorem Tm.guestsBest_den {n12 n41 : USize} {ws12 ws41 : List Nat}
     rw [hPC k22 w22 hk22] at hLp
     exact ⟨Lp, hLp⟩
   obtain ⟨Lp, hLp⟩ := hL
-  obtain ⟨q, hqm, hq, hbest⟩ := guestsBest_sem (B := ρ 0 .long .long) hG hW hr hKE hP a he p0 hp0 Lp
+  obtain ⟨q, hqm, hq, hbest⟩ := guestsBest_sem (B := ρ 0 .long .long) hG hKE (fun x w _ hw => hW x w hw) hr hP a he p0 hp0 Lp
     fun q => ((lamDen_iff _ _ _).1 hLp).2 q
   have hLp9 : lamDen ((Tm.partyT k9 w9).den ρ) a Lp := by rw [hPC k9 w9 hk9]; exact hLp
   refine (uniComp_den U ρ _ a s).2 ⟨he, q, ⟨Lp, hLp9, (Tm.estCost_den N hN ρ (Tm.var 1) Lp q).2 ⟨hq, hbest⟩⟩, ?_⟩
