@@ -236,6 +236,47 @@ noncomputable def tourThin : Core.BinThin (JF C).relator (Tour C).El where
 /-- the journeys' initial algebra -/
 noncomputable abbrev I (C : Obj) := Lang.PF.initial (JF C)
 
+/-- `jrec` is a fold: `⟨𝟙, jrec w c⟩ = ⦇[⟨wrap, w⟩, ⟨cons (𝟙 × π₁), c (𝟙 × ·)⟩]⦈` into `Journey × β` (the
+    paramorphism as a fold of the tupled algebra), the unique solution of the fold equation (`fold_unique`) -/
+theorem jrec_fold {β : Type} (w : C.El × C.El → β) (c : C.El → (Journey C).El → β → β) :
+    Core.Rel.graph (fun x => (x, jrec w c x)) = (I C).fold (Core.Rel.graph (Sum.elim (fun p => (wrap p, w p))
+      fun q : C.El × ((Journey C).El × β) => (cons q.1 q.2.1, c q.1 q.2.1 q.2.2))) := by
+  refine (I C).fold_unique _ (funext fun s => funext fun r => propext ⟨?_, ?_⟩)
+  · rintro ⟨x, hx, hr⟩
+    obtain rfl : x = (JF C).alpha s := hx
+    obtain rfl := hr
+    rcases s with (p : C.El × C.El) | ⟨(a : C.El), (y : (Journey C).El)⟩
+    · refine ⟨.inl p, ?_, ?_⟩
+      · simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod,
+          Core.Relator.const, Core.Relator.idR]
+        exact Sum.LiftRel.inl rfl
+      · show _ = (wrap p, w p)
+        rw [← jrec_wrap w c p]; rfl
+    · refine ⟨.inr (a, (y, jrec w c y)), ?_, ?_⟩
+      · simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod,
+          Core.Relator.const, Core.Relator.idR]
+        exact Sum.LiftRel.inr ⟨rfl, rfl⟩
+      · show _ = (cons a y, c a y (jrec w c y))
+        rw [← jrec_cons w c a y]; rfl
+  · rintro ⟨t, ht, hr⟩
+    obtain rfl := hr
+    rcases s with (p : C.El × C.El) | ⟨(a : C.El), (y : (Journey C).El)⟩ <;>
+      rcases t with (p' : C.El × C.El) | ⟨(b : C.El), (u : (Journey C).El × β)⟩ <;>
+      simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
+        Core.Relator.idR] at ht
+    · obtain rfl : p = p' := Sum.liftRel_inl_inl.1 ht
+      refine ⟨wrap p, rfl, ?_⟩
+      show (wrap p, w p) = (wrap p, jrec w c (wrap p))
+      rw [jrec_wrap]
+    · exact (Sum.not_liftRel_inl_inr ht).elim
+    · exact (Sum.not_liftRel_inr_inl ht).elim
+    · obtain ⟨ha, hu⟩ := Sum.liftRel_inr_inr.1 ht
+      obtain rfl : a = b := ha
+      obtain rfl : u = (y, jrec w c y) := hu
+      refine ⟨cons a y, rfl, ?_⟩
+      show (cons a y, c a y (jrec w c y)) = (cons a y, jrec w c (cons a y))
+      rw [jrec_cons]
+
 /-- tour-defn: the specification step `[start, dropl ∪ dropr]` -/
 noncomputable def spec : _root_.Rel ((C.El × C.El) ⊕ (C.El × (Tour C).El)) (Tour C).El :=
   Core.Rel.graph f₁ ⊔ Core.Rel.graph f₂
