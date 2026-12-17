@@ -2265,3 +2265,51 @@ theorem flatten_le_concat : (Core.Rel.graph List.flatten : B.L.L ⟶ B.L) ≤ �
     exact ⟨ys[i]'(by omega), (ht _).2 (List.getElem_mem _), hT i hi (by omega)⟩
 end Rel.Prog
 
+
+/-! ### Theorem 10.1 in program words, at the list relator `F(X) = 1 + D × X`
+
+`[inl, (𝟙 × X) inr]` is `(foldrF D).relator.map X` (`junc_inl_eq_liftRel`) and `Λ(S) est(Q)` on `Obj.P` is Core's
+`lam S ≫ est Q` for an entire `Λ(S)` (`Prog.lamEst`), so the program spelling is an instance of `InitialAlgebra.greedy`. -/
+
+namespace Rel.Prog
+variable {D I E : Obj}
+
+/-- **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245) at `F(X) = 1 + D × X`, in program words:
+    `μX. Λ(T) est(Q) F(X) α ⊑ Λ(H) est(R)` for `H = T F(H) α`, `α` simple and monotonic on the preorder `R`, and the
+    greedy condition `Q F(H) α ⊑ F(H) α R`; `Λ(T)`, `Λ(H)` entire. It is `Core.InitialAlgebra.greedy` at
+    `(foldrF D).relator` and `T°`, read through `lamEst` at both ends; Core's condition on `Q ⊔ 𝟙` (the prelude's `est(Q)`
+    is freyd's `est(Q ∪ 𝟙)`) follows from this one and `R` reflexive. -/
+@[rel law] theorem greedyCons (T : I ⟶ Obj.one + (D × I)) (Q : Obj.one + (D × I) ⟶ Obj.one + (D × I))
+    (α : Obj.one + (D × E) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (hT : dom (Λ T) = 𝟙) (hHd : dom (Λ H) = 𝟙)
+    (hH : T ≫ [inl, (𝟙 × H) ≫ inr] ≫ α = H) (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R)
+    (hp : [inl, (𝟙 × R) ≫ inr] ≫ α ≤ α ≫ R) (hs : α° ≫ α ≤ 𝟙)
+    (hc : Q ≫ [inl, (𝟙 × H) ≫ inr] ≫ α ≤ [inl, (𝟙 × H) ≫ inr] ≫ α ≫ R) :
+    Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) ≤
+      Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) :=
+  have e {X Y : Obj} (S : X ⟶ Y) : ([inl, (𝟙 × S) ≫ inr] : Obj.one + (D × X) ⟶ Obj.one + (D × Y)) =
+      (Rel.Lang.foldrF D).relator.map S := junc_inl_eq_liftRel _
+  have hc' : (Q ⊔ 𝟙) ≫ [inl, (𝟙 × H) ≫ inr] ≫ α ≤ [inl, (𝟙 × H) ≫ inr] ≫ α ≫ R :=
+    le_of_eq_of_le (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) Q 𝟙 ([inl, (𝟙 × H) ≫ inr] ≫ α))
+      (sup_le hc (le_of_eq_of_le Relation.eq_comp
+        (Core.Rel.comp_mono le_rfl (le_of_eq_of_le Relation.comp_eq.symm (Core.Rel.comp_mono le_rfl hR1)))))
+  calc Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (𝟙 × X) ≫ inr] ≫ α)
+      = Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
+          (Y := .of (Obj.one + (D × I)).El) T ≫ Core.PowerAllegory.est (C := Core.RelObj) Q ≫
+            (Rel.Lang.foldrF D).relator.map X ≫ α) :=
+        congrArg Core.Rel.mu (funext fun X => by
+          rw [← Relation.comp_assoc, lamEst T Q hT, Relation.comp_assoc, e]; rfl)
+    _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
+          Core.PowerAllegory.est (C := Core.RelObj) R :=
+        Core.InitialAlgebra.greedy (R := (Rel.Lang.foldrF D).relator) (T := T°) (e H ▸ hH) hR1 hR (e R ▸ hp) hs
+          (e H ▸ hc')
+    _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
+
+/-- `⦇h⦈` is the fold of the initial algebra `listPlus` (B&dM §8.2): `foldUP` at its cancellation, with
+    `[inl, (𝟙 × X) inr] = F(X)` (`junc_inl_eq_liftRel`). -/
+@[rel law] theorem foldInitial {A B : Obj} (h : Obj.F A B ⟶ B) : ⦇h⦈ = (Rel.Lang.listPlus A).fold h :=
+  (foldUP h _).2 (by
+    rw [show ([inl, (𝟙 × (Rel.Lang.listPlus A).fold h) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A B) =
+      (Rel.Lang.plusF A).relator.map ((Rel.Lang.listPlus A).fold h) from junc_inl_eq_liftRel _]
+    exact (Rel.Lang.listPlus A).fold_cancel h) |>.symm
+
+end Rel.Prog
