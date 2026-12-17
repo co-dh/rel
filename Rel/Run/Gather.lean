@@ -78,7 +78,7 @@ theorem colConst_zero {n : USize} {z : Enc} (h : colConst n 0 = .ok z) :
   have hz : colConst n 0 = .ok (wordsFoR (Array.replicate n.toNat 0)) := by
     simp [colConst, kscatter, Op.readsDivisor, foRWords, foROk, noNul, hasNul, scatterWords, Enc.raw,
       QAtomicType.width, bind, Except.bind, pure, Except.pure]
-    simp [wordsFoR]
+    simp [wordsFoR, Coc.encode]
   obtain rfl := Except.ok.inj (hz.symm.trans h)
   have h64 := (wordsFoR_closed (n := n) (Array.replicate n.toNat 0) (by simp)).2.1
   obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR (Array.replicate n.toNat 0) = .foR md pk := ⟨_, _, rfl⟩

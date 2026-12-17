@@ -930,7 +930,7 @@ theorem sumOn_holds {u : QAtomicType} {n : USize} {X : Vals (.arr (.atom u)) n} 
       QAtomicType.ofBits u ((Enc.raw .i64 T' v)[j]?.getD 0) := fun j => by
     obtain ⟨w0, hw0⟩ : ∃ w, u.width = some w := by rcases hu with rfl | rfl | rfl <;> exact ⟨_, rfl⟩
     rw [raw_foR_cut hw0 (by rcases hu with rfl | rfl | rfl <;> decide) T'
-      (by rw [kgather_plain hv (Arr.plain (t := u) f)]; rfl), Array.getElem?_map]
+      (by rw [kgather_plain hv (Arr.plain (t := u) f)]), Array.getElem?_map]
     cases (Enc.raw .i64 T' v)[j]? with
     | none => rfl
     | some x => exact QAtomicType.ofBits_cut hu hw0 x

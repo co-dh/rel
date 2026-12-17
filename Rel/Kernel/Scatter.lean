@@ -62,22 +62,26 @@ def noNul (what : String) (m : USize) (e : Enc) : Except String Unit :=
     | none => .ok ()
   else .ok ()
 
-/-- Words as a `foR` answer of 8-byte elements, `foRWords`' converse: the extern `Coc.encode` (`Coc.encodeAt` at
+/-- Words as a `foR` answer of 8-byte elements, `foRWords`' converse: `Coc.encode`'s body (`Coc.encodeAt` at
 `lgEnc`), which `qlean_coc_encode` writes (`exports::scan::for_words`). `nul` is `encode`'s null bitmap, row `i` null
-where `Column.bitAt nul i` (its word then unread); empty, the default, for a column with none. `step` is `encode`'s. -/
+where `Column.bitAt nul i` (its word then unread); empty, the default, for a column with none. `step` is `encode`'s.
+`wd` is `encodeAt`'s least width a block (`kscanFloor`), empty for every other writer. -/
 @[reducible] def wordsFoR (ws : Array UInt64) (nul : ByteArray := .empty) (step : UInt64 := 1)
-    (u : Bool := QAtomicType.i64.unsigned) (z : Int64 := QAtomicType.i64.forbidden) : Enc :=
+    (u : Bool := QAtomicType.i64.unsigned) (z : Int64 := QAtomicType.i64.forbidden) (wd : Array Nat := #[]) : Enc :=
   -- `ofNat32`, not the literal `8`, whose `toNat` is `8 % 2 ^ numBits` and stops `decide` at the opaque `numBits`
-  Coc.encode (USize.ofNat32 8 (by decide)) (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul step u z
+  let p := Coc.encodeAt Column.lgEnc step (USize.ofNat32 8 (by decide))
+    (ws.foldl (init := .empty) fun acc w => Column.pushBits acc w 8) nul u z wd
+  .foR p.1 p.2
 
 /-- `wordsFoR` of a nullable column: the first row not null holding the forbidden word, which the column would read as null,
 is the error, naming `what`. -/
 def wordsOpt (what : String) (ws : Array UInt64) (nul : ByteArray) (step : UInt64 := 1)
-    (u : Bool := QAtomicType.i64.unsigned) (z : Int64 := QAtomicType.i64.forbidden) : Except String Enc :=
+    (u : Bool := QAtomicType.i64.unsigned) (z : Int64 := QAtomicType.i64.forbidden) (wd : Array Nat := #[]) :
+    Except String Enc :=
   -- `Array.range`, not `List.range`: `listban` keeps lists off the compiled path
   match (Array.range ws.size).find? fun i => !Column.bitAt nul i && ws[i]?.getD 0 == z.toUInt64 with
   | some i => throw s!"{what}: row {i} holds the word {QAtomicType.forbiddenText u}, which a nullable column reads as null"
-  | none => pure (wordsFoR ws nul step u z)
+  | none => pure (wordsFoR ws nul step u z wd)
 
 /-- No row of `e` that is no null holds the forbidden word, which a writer of a flagged block would turn into
     the null (decision M). -/

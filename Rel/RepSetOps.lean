@@ -486,7 +486,8 @@ theorem _root_.Rel.kscan_i64 {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat
   have hz : t.forbidden = QAtomicType.i64.forbidden := congrArg (fun u => if u then (-1 : Int64) else Int64.minValue) hu
   have hk : ∀ cs ws, kscanStep op .i64 seg es pre post cs ws = kscanStep op t seg es pre post cs ws := fun _ _ => by
     unfold kscanStep; simp [hb, hu]
-  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte, hk, hu, hz]; rfl⟩
+  have hf : (false || QAtomicType.i64 == .u1) = (false || t == .u1) := by simp [hb]
+  exact ⟨_, by simp only [hnl, QAtomicType.width, show QAtomicType.i64 ≠ .u1 by decide, ↓reduceIte, hk, hf, hu, hz]; rfl⟩
 
 /-- **A segmented `kscan` over runs is a prefix fold per run, at any read type and chains**: `Kk` names each row's run
 (`hruns`) and the segment marks after row `0` (which always starts one) are `0` exactly off the runs' first rows; every word read at `s` goes through
