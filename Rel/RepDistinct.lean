@@ -1275,6 +1275,140 @@ theorem sumBy_holds {C D : Obj} {c : Tab .long C} {v : Tab .long D} {t : Tab .lo
   | some r => obtain ⟨k, f, e⟩ := r; exact sumByRuns_holds ho h wc
   | none => exact text h
 
+/-- **`groups` on runs**: group `r` of `distinct(c)` beside the cell `[F[r], E r)` over the positions (`Arr.pos`), the
+interval `byRuns_iff` reads at `𝟙`; the cell's bounds are the first rows gathered and the last rows plus one. -/
+theorem groupsRuns_holds {C : Obj} {c : Tab .long C} {k : Nat} {f e : Enc}
+    (h : c.runsBy c = .ok (some (k, f, e))) (wc : c.WF) {P : Arr .i64 k.toUSize}
+    (hP : Arr.pos k.toUSize = .ok P) {y : Vals C k.toUSize} (hy : ValsB.gather k.toUSize f c.val = .ok y)
+    {Q : Arr .i64 c.n} (hQ : Arr.pos c.n = .ok Q) {lo z : Vals .long k.toUSize} {hi : Arr .i64 k.toUSize}
+    (hlo : ValsB.gather k.toUSize f (Q : Vals .long c.n) = .ok lo)
+    (hz : ValsB.gather k.toUSize e (Q : Vals .long c.n) = .ok z) (hhi : Arr.shift 1 z = .ok hi) :
+    @Vals.WF (.arr .long) k.toUSize ⟨c.n, lo, hi, Q⟩ ∧ ∀ (j : Obj.El .long) (q : (Obj.prod C (.arr .long)).El),
+      (⟨k.toUSize, P, (y, ⟨c.n, lo, hi, Q⟩)⟩ : Tab .long (.prod C (.arr .long))).Holds j q ↔
+        Lang.byDen c.Holds Eq j q := by
+  obtain ⟨-, hr, hk0, -, he⟩ := runsBy_ok h
+  obtain ⟨es, -, -, -, hkF, hrf, hfn, hn, hkey, hK, hrun⟩ := runsOf_spec hr wc hy
+  have hiff := byRuns_iff hr wc hP hy hkF hrf hn hkey hK hrun (D := .arr .long) Eq
+  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hnU := c.n.toNat_lt_size
+  have hkn : (firstsOf (seenKey c.n es) c.n.toNat).length ≤ c.n.toNat := by
+    unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hFn : ∀ p ∈ firstsOf (seenKey c.n es) c.n.toNat, p < c.n.toNat := fun p hp => firsts_lt _ _ hp
+  have hsort := (firsts_spec (seenKey c.n es) c.n.toNat).1
+  generalize firstsOf (seenKey c.n es) c.n.toNat = F at hkF hrf hFn hsort hkn hiff
+  subst hkF
+  have hKU : F.length.toUSize.toNat = F.length := USize.toNat_ofNat_of_lt' (by omega)
+  have hyr := runs_row hy rfl hKU hrf hFn
+  have hER := (runs_end he hfn hKU rfl hk0 hrf hFn hsort hn).2
+  obtain ⟨E, hEd⟩ : ∃ E : Nat → Nat, ∀ r, F[r + 1]?.getD c.n.toNat = E r := ⟨_, fun _ => rfl⟩
+  simp only [hEd] at hiff hER
+  have hE : ∀ r (hr : r < F.length), F[r] < E r ∧ E r ≤ c.n.toNat := fun r hr => by
+    rw [← hEd]
+    cases h1 : F[r + 1]? with
+    | none => exact ⟨hFn _ (List.getElem_mem hr), le_rfl⟩
+    | some w =>
+      obtain ⟨hw, rfl⟩ := List.getElem?_eq_some_iff.1 h1
+      exact ⟨List.pairwise_iff_getElem.1 hsort r (r + 1) hr hw (by omega), (hFn _ (List.getElem_mem hw)).le⟩
+  have hof : ∀ a < 2 ^ 63, (Int64.ofNat a).toInt = a := fun a h => Int64.toInt_ofNat_of_lt h
+  have hPr : ∀ r : Fin F.length.toUSize.toNat, ValsB.row (o := false) (A := .long) P r = Int64.ofNat r.1 := fun r =>
+    Int64.toInt_inj.1 (by rw [Arr.pos_row_toInt hP (by omega) r, hof _ (by omega)])
+  have hQr : ∀ i : Fin c.n.toNat, ValsB.row (o := false) (A := .long) Q i = Int64.ofNat i.1 := fun i =>
+    Int64.toInt_inj.1 (by rw [Arr.pos_row_toInt hQ hn i, hof _ (by have := i.2; omega)])
+  -- the cell bounds: `lo` row `r` is `F[r]` (the first rows), `hi` row `r` is `E r` (the last row plus one)
+  have hlor : ∀ r : Fin F.length.toUSize.toNat, (ColB.get (o := false) lo r).toInt = (F[r.1]'(by omega) : Int) :=
+    fun r => by
+      obtain ⟨i, ei, hg⟩ := ValsB.gather_row (o := false) (A := .long) (n := c.n) Q hlo r
+      have hr' : r.1 < F.length := by omega
+      have hix : i.1 = F[r.1] := by
+        rw [← ei, hrf]
+        simp only [List.getElem?_toArray, List.getElem?_map, List.getElem?_eq_getElem hr', Option.map_some,
+          Option.getD_some]
+        have := hFn _ (List.getElem_mem hr'); simp <;> omega
+      show (ValsB.row (o := false) (A := .long) lo r).toInt = _
+      rw [hg, hQr, hof _ (by have := i.2; omega), hix]
+  have hhir : ∀ r : Fin F.length.toUSize.toNat, (ColB.get (o := false) hi r).toInt = (E r.1 : Int) := fun r => by
+    obtain ⟨i, ei, hg⟩ := ValsB.gather_row (o := false) (A := .long) (n := c.n) Q hz r
+    have hr' : r.1 < F.length := by omega
+    obtain ⟨h1, h2⟩ := hE r.1 hr'
+    have hix : i.1 = E r.1 - 1 := by rw [← ei]; exact hER r.1 hr'
+    have hzr : (Arr.get (t := .i64) z r).toInt = ((E r.1 - 1 : Nat) : Int) := by
+      show (ValsB.row (o := false) (A := .long) z r).toInt = _
+      rw [hg, hQr, hof _ (by have := i.2; omega), hix]
+    have h1u : (1 : UInt64).toNat = 1 := rfl
+    have hs := Arr.shift_get hhi r (by rw [hzr]; omega) (by rw [hzr, h1u]; omega)
+    show (Arr.get (t := .i64) hi r).toInt = _
+    rw [hs, hzr, h1u]; omega
+  have hb : ∀ r : Fin F.length.toUSize.toNat, 0 ≤ (ColB.get (o := false) lo r).toInt ∧
+      (ColB.get (o := false) lo r).toInt ≤ (ColB.get (o := false) hi r).toInt ∧
+      (ColB.get (o := false) hi r).toInt ≤ (c.n.toNat : Int) := fun r => by
+    have hr' : r.1 < F.length := by omega
+    obtain ⟨h1, h2⟩ := hE r.1 hr'
+    rw [hlor, hhir]; omega
+  have hcell : ∀ r : Fin F.length.toUSize.toNat,
+      ValsB.row (o := false) (A := .arr .long) (⟨c.n, lo, hi, Q⟩ : Vals (.arr .long) F.length.toUSize) r =
+        (List.range' (F[r.1]'(by omega)) (E r.1 - F[r.1]'(by omega))).map Int64.ofNat := fun r => by
+    have hr' : r.1 < F.length := by omega
+    obtain ⟨h1, h2⟩ := hE r.1 hr'
+    have t1 : (ColB.get (o := false) lo r).toInt.toNat = F[r.1] := by rw [hlor]; simp
+    have t2 : (ColB.get (o := false) hi r).toInt.toNat = E r.1 := by rw [hhir]; simp
+    unfold ValsB.row
+    apply List.ext_getElem?; intro m
+    have e := sliceRows_getElem? (o := false) (n := F.length.toUSize) (m := c.n) lo hi r (ValsB.row (o := false) (A := .long) Q) (hb r) m
+    rw [e, List.getElem?_map]
+    by_cases hm : F[r.1]'hr' + m < E r.1
+    · rw [dif_pos (by rw [t1, t2]; exact hm), List.getElem?_range', hQr]
+      · simp [t1]
+      · omega
+    · rw [dif_neg (by rw [t1, t2]; exact hm)]
+      simp; omega
+  refine ⟨⟨trivial, trivial, fun r _ => hb r, trivial⟩, fun j q => ?_⟩
+  obtain ⟨b, w⟩ := q
+  rw [hiff j b w]
+  show (∃ s, ValsB.row (o := false) (A := .long) P s = j ∧ (ValsB.row y s,
+    ValsB.row (o := false) (A := .arr .long) (⟨c.n, lo, hi, Q⟩ : Vals (.arr .long) F.length.toUSize) s) = (b, w)) ↔ _
+  constructor
+  · rintro ⟨s, hj, hq⟩
+    simp only [Prod.mk.injEq] at hq
+    obtain ⟨rfl, rfl⟩ := hq
+    rw [hPr] at hj; subst hj
+    have hr' : s.1 < F.length := by omega
+    obtain ⟨i, hi', hyi⟩ := hyr s
+    exact ⟨s.1, hr', rfl, ⟨i, hi', hyi.symm⟩, (hcell s).symm⟩
+  · rintro ⟨r, hr, rfl, ⟨i, hi', hb'⟩, hw⟩
+    let s : Fin F.length.toUSize.toNat := ⟨r, by omega⟩
+    obtain ⟨i0, hi0, hyi⟩ := hyr s
+    refine ⟨s, hPr s, ?_⟩
+    simp only [Prod.mk.injEq]
+    refine ⟨hyi.trans ?_, (hcell s).trans hw⟩
+    rw [show i0 = i from Fin.ext (by rw [hi0, hi'])]; exact hb'
+
+/-- **`groups c` denotes `Lang.groupsDen`** and keeps `Tab.WF`: the runs branch (`groupsRuns_holds`) or the text
+(`byText_holds`, `𝟙` as `idU`: `idU_holds`). -/
+theorem groups_holds {C : Obj} {c : Tab .long C} {t : Tab .long (.prod C (.arr .long))} (h : c.groups = .ok t)
+    (wc : c.WF) : t.WF ∧ rep t = Lang.groupsDen c.Holds := by
+  unfold groups at h
+  simp only [bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
+  cases o with
+  | some r =>
+    obtain ⟨k, f, e⟩ := r
+    dsimp only at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Q, hQ, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨P, hP, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨y, hy, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨lo, hlo, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨hi, hhi, h⟩ := h
+    simp only [pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    obtain ⟨wcell, hH⟩ := groupsRuns_holds ho wc hP hy hQ hlo hz hhi
+    exact ⟨⟨trivial, Vals.gather_wf hy wc.2, wcell⟩, funext fun j => funext fun q => propext (hH j q)⟩
+  | none =>
+    dsimp only at h
+    refine byText_holds (fun X U hU wX => ⟨Tab.idU_wf hU wX, fun xs w => ?_⟩) h wc
+    rw [Tab.idU_holds hU wX]
+    exact ⟨fun ⟨e, hx⟩ => ⟨hx, e⟩, fun ⟨hx, e⟩ => ⟨e, hx⟩⟩
+
 end Tab
 
 namespace Lang.GenK
@@ -1332,6 +1466,18 @@ theorem Prim.den_sumByRow {C D : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El C))
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.two]; exact dif_pos ⟨rfl, rfl, rfl, rfl⟩
+
+/-- `groupsRow` at `ℕ ⟶ C × [ℕ]` given `T : ℕ ⟶ C` means `groupsDen T`. -/
+theorem Prim.den_groupsRow {C : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El C)) :
+    Prim.den groupsRow .long (.prod C (.arr .long)) [⟨.long, C, T⟩] = groupsDen T := by
+  have ho : groupsRow.objs .long (.prod C (.arr .long)) [(.long, C)] = some [.long, C] := by
+    simp [Prim.objs, Option.orElse, groupsRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == groupsRow.sym) =
+      some ⟨RowCode.groups, fun σ => Sem.one (X := .long) (Y := σ₂ σ) groupsDen⟩ := rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- **`distinctRow` means its definition's text** (`Rel.Programs.frameGroup.distinct`, the row's `prelude :=`):
 `firstOcc(x) x = dom(x) asc(ran(agg(x°, at(0)))) x` through the rows `dom`, `asc`, `ran` it names, with

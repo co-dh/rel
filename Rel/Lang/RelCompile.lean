@@ -773,7 +773,10 @@ def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (N
         let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
           (congrTheorems := ← getSimpCongrTheorems)
         let res ← tryCatchRuntimeEx (Except.ok <$> Meta.simp goal ctx (simprocs := procs))
-          fun ex => return .error s!"simp: {(← ex.toMessageData.toString).take 300}"
+          -- a heartbeat timeout reads as one stable line: where it ran out moves with every change to the simp set
+          fun ex => do
+            if ex.isMaxHeartbeat then return .error "simp: out of heartbeats"
+            return .error s!"simp: {(← ex.toMessageData.toString).take 300}"
         match res with
         | .error e => return .error e
         | .ok (s, _) =>
