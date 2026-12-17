@@ -108,6 +108,14 @@ theorem colMap_closed {op : Op} {n : USize} {a b o : Enc} {t s : QAtomicType} {p
   rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
   exact kscan_closed (fun h => absurd h (by rw [hs]; decide)) hF hr
 
+/-- `colMap`'s answer is in the writers' layout whatever its sources hold (`kscan_wf`). -/
+theorem colMap_valid {op : Op} {n : USize} {a b o : Enc} {t s : QAtomicType} {pre post : List (Op × UInt64)}
+    (h : colMap op n a b t s pre post = .ok o) : Kernel.Enc.Valid n o := by
+  unfold colMap at h; simp only [bind, Except.bind] at h
+  split at h; · cases h
+  rename_i r hr; simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+  exact (kscan_wf hr).1
+
 /-- `colMap` of one column with itself under an op that orders null (`Op.nulFold`), a null row of it included, answers a
 column every kernel reads, `Enc.WF` at `t` (`kscan_nul_row` where `a` holds a null, `colMap_closed` where not). -/
 theorem colMap_closed_nul {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, fill)) {n : USize} {a o : Enc}

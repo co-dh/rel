@@ -385,7 +385,7 @@ theorem memAt_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.prod B .l
   rw [Except.bind_eq_ok'] at h; obtain ⟨y, hy, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   obtain rfl := Except.ok.inj h
-  exact ⟨Vals.gather_wf hx hX, Vals.gather_wf hy hX.2.2.2, trivial⟩
+  exact ⟨Vals.gather_wf hx hX, Vals.gather_wf hy hX.2.2.2.1, trivial⟩
 
 /-- **`mem X` is canonical**: its last step is `canon` (`Tab.Canonical`), of `memAt X` without the offset. -/
 theorem mem_canonical {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) B} (h : Tab.mem X = .ok T)
@@ -526,7 +526,7 @@ theorem Vals.cat_row {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.c
     have ht : ((List.range i.1).map wN).sum + d < T.toNat := by omega
     rw [List.getElem_map, List.getElem_range', Nat.one_mul, dif_pos ht]
     obtain ⟨j, hj, hgj⟩ := ValsB.gather_row F hg ⟨_, ht⟩
-    rw [hgj, ValsB.concat_row hNn f₁ f₂ hF hX.2.2.2 hY.2.2.2 _ (by split <;> trivial)]
+    rw [hgj, ValsB.concat_row hNn f₁ f₂ hF hX.2.2.2.1 hY.2.2.2.1 _ (by split <;> trivial)]
     obtain ⟨hG, hu⟩ := hrun i.1 i.2 (((List.range i.1).map wN).sum + d) (by omega) (by omega)
     rw [Nat.add_sub_cancel_left] at hu
     have hGi : ((raw .i64 T G)[((List.range i.1).map wN).sum + d]?.getD 0).toNat = i.1 := by
@@ -603,8 +603,14 @@ theorem Vals.tau_spec {B : Obj} {n : USize} {x : Vals B n} {y : Vals (.arr B) n}
 /-- **`Vals.tau` keeps `Vals.WF`**: the cell `[i, i + 1)` is inside the `n` rows of `x`, `n` below `2^63`. -/
 theorem Vals.tau_wf {B : Obj} {n : USize} {x : Vals B n} {y : Vals (.arr B) n} (h : Vals.tau x = .ok y)
     (hn : n.toNat < 2 ^ 63) (hx : Vals.WF x) : Vals.WF y := by
+  have hv : Enc.Valid n (ColB.enc y.2.1) ∧ Enc.Valid n (ColB.enc y.2.2.1) := by
+    simp only [Vals.tau, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨p, hp, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨u, hu, h⟩ := h
+    simp only [Arr.pos, Except.ok.injEq] at hp; subst hp; cases h
+    exact ⟨trivial, colMap_valid (colArr_ok hu)⟩
   obtain ⟨lo, hi, rfl, hb⟩ := Vals.tau_spec h
-  exact ⟨trivial, trivial, fun i _ => cell_wf_nat (hb i).1 (hb i).2 (by omega) (by omega) hn, hx⟩
+  exact ⟨trivial, trivial, fun i _ => cell_wf_nat (hb i).1 (hb i).2 (by omega) (by omega) hn, hx, hv⟩
 
 /-- **`Vals.tau` reads each row as its one-element cell** `[i, i + 1)` over `x`, `n` below `2^63`. -/
 theorem Vals.tau_row {B : Obj} {n : USize} {x : Vals B n} {y : Vals (.arr B) n} (h : Vals.tau x = .ok y)
@@ -762,7 +768,7 @@ theorem Vals.cat_wf {B : Obj} {n : USize} {X Y Z : Vals (.arr B) n} (h : Vals.ca
   obtain ⟨S₁, E₁, hse₁', hb₁, -⟩ := cellSpan_spec (fun i => hX.2.2.1 i trivial) hm₁ f₁
   obtain ⟨S₂, E₂, hse₂', hb₂, -⟩ := cellSpan_spec (fun i => hY.2.2.1 i trivial) hm₂ f₂
   refine Vals.cells_expand_wf hex h (m₁.toNat + m₂.toNat) (fun i hi => ?_) (by omega) (by omega)
-    (Vals.gather_wf hg (Vals.concat_wf hNn hF hX.2.2.2 hY.2.2.2))
+    (Vals.gather_wf hg (Vals.concat_wf hNn hF hX.2.2.2.1 hY.2.2.2.1))
   obtain ⟨x₁, y₁⟩ := cellSpan_width hse₁' hb₁ hw₁ i hi
   obtain ⟨x₂, y₂⟩ := cellSpan_width hse₂' hb₂ hw₂ i hi
   have es := (colMap_raw hw (hF := Or.inr (nulFree₂ ((colMap_closed (by lockstep) hw₁).2.2) ((colMap_closed (by lockstep) hw₂).2.2)))).2.2.2 i hi
@@ -794,7 +800,7 @@ theorem Vals.zip_wf {A B : Obj} {n : USize} {X : Vals (.arr A) n} {Y : Vals (.ar
   obtain ⟨S₁, E₁, hse₁', hb₁, -⟩ := cellSpan_spec (fun i => hX.2.2.1 i trivial) hm₁ f₁
   obtain ⟨S₂, E₂, hse₂', hb₂, -⟩ := cellSpan_spec (fun i => hY.2.2.1 i trivial) hm₂ f₂
   refine Vals.cells_expand_wf hex h (m₁.toNat + m₂.toNat) (fun i hi => ?_) (by omega) (by omega)
-    ⟨Vals.gather_wf hx hX.2.2.2, Vals.gather_wf hy hY.2.2.2⟩
+    ⟨Vals.gather_wf hx hX.2.2.2.1, Vals.gather_wf hy hY.2.2.2.1⟩
   obtain ⟨x₁, y₁⟩ := cellSpan_width hse₁' hb₁ hw₁ i hi
   obtain ⟨x₂, y₂⟩ := cellSpan_width hse₂' hb₂ hw₂ i hi
   have es := (colMap_raw hw (hF := Or.inr (nulFree₂ ((colMap_closed (by lockstep) hw₁).2.2) ((colMap_closed (by lockstep) hw₂).2.2)))).2.2.2 i hi
@@ -1051,7 +1057,8 @@ private theorem uncons_pre_wf {n m M : USize} {lo up : ColB false .i64 n} {f : V
     (heM : Arr.gather M sel up = .ok eM) :
     Tab.WF (⟨M, gX, (gf, ⟨m, (l, eM, f)⟩)⟩ : Tab (.arr B) (.prod B (.arr B))) := by
   obtain ⟨SN, EN, hw1, hb1, -, hsel, -⟩ := cellSpan_where (fun i => hX.2.2.1 i trivial) hlt hwh hm63 f
-  refine ⟨Vals.gather_wf hgX hX, Vals.gather_wf hgf hX.2.2.2, trivial, trivial, fun j _ => ?_, hX.2.2.2⟩
+  refine ⟨Vals.gather_wf hgX hX, Vals.gather_wf hgf hX.2.2.2.1, trivial, trivial, fun j _ => ?_, hX.2.2.2.1,
+    colMap_valid (colArr_ok hl), ColB.valid_gathered (o := false) heM⟩
   obtain ⟨i, hi, es⟩ := Arr.gather_raw lo hsM j
   obtain ⟨i', hi', ee⟩ := Arr.gather_raw up heM j
   obtain rfl : i = i' := Fin.ext (hi.symm.trans hi')
@@ -1093,7 +1100,8 @@ private theorem unsnoc_pre_wf {n m M : USize} {lo up : ColB false .i64 n} {f : V
     (hgf : ValsB.gather M l.enc f = .ok gf) :
     Tab.WF (⟨M, gX, (⟨m, (sM, l, f)⟩, gf)⟩ : Tab (.arr B) (.prod (.arr B) B)) := by
   obtain ⟨SN, EN, hw1, hb1, -, hsel, -⟩ := cellSpan_where (fun i => hX.2.2.1 i trivial) hlt hwh hm63 f
-  refine ⟨Vals.gather_wf hgX hX, ⟨trivial, trivial, fun j _ => ?_, hX.2.2.2⟩, Vals.gather_wf hgf hX.2.2.2⟩
+  refine ⟨Vals.gather_wf hgX hX, ⟨trivial, trivial, fun j _ => ?_, hX.2.2.2.1, ColB.valid_gathered (o := false) hsM,
+    colMap_valid (colArr_ok hl)⟩, Vals.gather_wf hgf hX.2.2.2.1⟩
   obtain ⟨i, hi, es⟩ := Arr.gather_raw lo hsM j
   obtain ⟨i', hi', ee⟩ := Arr.gather_raw up heM j
   obtain rfl : i = i' := Fin.ext (hi.symm.trans hi')
@@ -1312,7 +1320,8 @@ private theorem uncat_pre_wf {n m Tn : USize} {lo up : ColB false .i64 n} {f : V
     have hd' : SN g + (t.1 - ((List.range g).map wN).sum) ≤ EN g := by have := hb1 g; omega
     refine ⟨SN g, _, EN g, hs2, hmw, he3, hd', ?_⟩
     have := hb1 g; omega
-  refine ⟨Vals.gather_wf hK hX, ⟨trivial, trivial, fun t _ => ?_, hX.2.2.2⟩, ⟨trivial, trivial, fun t _ => ?_, hX.2.2.2⟩⟩
+  refine ⟨Vals.gather_wf hK hX, ⟨trivial, trivial, fun t _ => ?_, hX.2.2.2.1, ColB.valid_gathered (o := false) hsG, colMap_valid (colArr_ok hmid)⟩,
+    ⟨trivial, trivial, fun t _ => ?_, hX.2.2.2.1, colMap_valid (colArr_ok hmid), ColB.valid_gathered (o := false) heG⟩⟩
   · obtain ⟨a, d, b, ha, hd, -, hab, hbm⟩ := hJ t
     exact cell_wf_nat ha hd (by omega) (by omega) hm63
   · obtain ⟨a, d, b, -, hd, hb', hab, hbm⟩ := hJ t
@@ -2236,7 +2245,8 @@ theorem lamOf_canon {n : USize} {D : Vals A n} {r : Tab A B} {T : Tab A (.arr B)
     rw [hmxw, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)] at hi
     exact ⟨hq, by omega, by rw [e]; congr 1; exact Fin.ext hi.symm⟩
   -- the cell of a kept group `G` is `[Fs G + cDN G, Fs G + cntN G)` clamped to the payload's `m` rows
-  refine ⟨_, h, ⟨Vals.gather_wf hxk wD, trivial, trivial, fun j _ => ?_, wpay.1⟩, key pay wpay.2 hxk halo hahi⟩
+  refine ⟨_, h, ⟨Vals.gather_wf hxk wD, trivial, trivial, fun j _ => ?_, wpay.1, ColB.valid_gathered (o := false) halo,
+    ColB.valid_gathered (o := false) hahi⟩, key pay wpay.2 hxk halo hahi⟩
   obtain ⟨hG, -⟩ := hselj j.1 j.2
   have wl := hgat halo hlow j.1 j.2; have wh := hgat hahi hhiw j.1 j.2
   generalize ((raw .i64 M sel)[j.1]?.getD 0).toNat = G at hG wl wh
@@ -2407,7 +2417,7 @@ theorem elems_wf {n : USize} {X : Vals (.set B) n} {t : Tab (.set B) (.arr B)} (
     (hX : Vals.WF X) : t.WF := by
   obtain ⟨m, lo, hi, f⟩ := X
   cases h
-  exact ⟨hX, hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
+  exact ⟨hX, hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1, hX.2.2.2.2.2⟩
 
 /-- **`elems X` denotes `elemsDen` on `X`** (`rowDens`): on a `Vals.WF` set column a row's set is `Obj.setOf` of its
 slice (the ascending clause of `WFOn`), whose list is the slice the `.arr` reading gives (`row_set`). -/
@@ -2416,7 +2426,7 @@ theorem elems_holds {n : USize} {X : Vals (.set B) n} {T : Tab (.set B) (.arr B)
   obtain ⟨m, lo, hi, f⟩ := X
   cases h
   have hr : ∀ i, Obj.elems (Obj.setRd B (sliceRows lo hi i (ValsB.row f))) = sliceRows lo hi i (ValsB.row f) :=
-    fun i => by rw [Obj.setRd_of_pairwise (hX.2.2.2.2 i trivial), Obj.elems_setOf]
+    fun i => by rw [Obj.setRd_of_pairwise (hX.2.2.2.2.1 i trivial), Obj.elems_setOf]
   simp only [Tab.Holds, ValsB.row]
   constructor
   · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, (hr i).symm⟩
@@ -2426,7 +2436,7 @@ theorem nonEmptyToList_wf {n : USize} {X : Vals (.nonEmpty B) n} {T : Tab (.nonE
     (h : Tab.nonEmptyToList X = .ok T) (hX : Vals.WF X) : T.WF := by
   obtain ⟨m, lo, hi, f⟩ := X
   cases h
-  exact ⟨hX, hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
+  exact ⟨hX, hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1, hX.2.2.2.2.2⟩
 
 theorem nonEmptyToList_holds {n : USize} {X : Vals (.nonEmpty B) n} {T : Tab (.nonEmpty B) (.arr B)}
     (h : Tab.nonEmptyToList X = .ok T) (hX : Vals.WF X) (xs : (Obj.nonEmpty B).El) (ys : List B.El) :
@@ -2436,7 +2446,7 @@ theorem nonEmptyToList_holds {n : USize} {X : Vals (.nonEmpty B) n} {T : Tab (.n
   have hr (i : Fin n.toNat) : (Obj.nonEmptyRd B (sliceRows lo hi i (ValsB.row f))).val =
       sliceRows lo hi i (ValsB.row f) := by
     unfold Obj.nonEmptyRd
-    rw [dif_pos (hX.2.2.2.2 i trivial)]
+    rw [dif_pos (hX.2.2.2.2.1 i trivial)]
   simp only [Tab.Holds, ValsB.row]
   constructor
   · rintro ⟨i, rfl, rfl⟩
@@ -2556,7 +2566,7 @@ private theorem toNonEmpty_parts {n : USize} {X : Vals (.arr B) n} {T : Tab (.ar
 theorem toNonEmpty_wf {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.nonEmpty B)}
     (h : Tab.toNonEmpty X = .ok T) (hX : Vals.WF X) : T.WF := by
   obtain ⟨k, m, lo, hi, f, rfl, hY, hn, -⟩ := toNonEmpty_parts h hX
-  exact ⟨hY, hY.1, hY.2.1, hY.2.2.1, hY.2.2.2, fun i _ => hn i⟩
+  exact ⟨hY, hY.1, hY.2.1, hY.2.2.1, hY.2.2.2.1, fun i _ => hn i, hY.2.2.2.2⟩
 
 theorem toNonEmpty_holds {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.nonEmpty B)}
     (h : Tab.toNonEmpty X = .ok T) (hX : Vals.WF X) (xs : List B.El) (ys : (Obj.nonEmpty B).El) :

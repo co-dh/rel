@@ -95,6 +95,21 @@ theorem scanOpt_ok {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg :
     cases h; exact ⟨r.2, hk⟩
   · cases h
 
+/-- `scanOpt`'s answer is in the writers' layout (`kscan_wf`). -/
+theorem scanOpt_valid {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {x : Opt t n}
+    (h : scanOpt op rev s t n seg es pre post = .ok x) : Kernel.Enc.Valid n x.enc :=
+  let ⟨_, hk⟩ := scanOpt_ok h; (kscan_wf (kscan_noMin hk).1).1
+
+/-- `scanArr`'s answer is in the writers' layout (`kscan_wf`). -/
+theorem scanArr_valid {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : Option Enc}
+    {es : List (USize × Enc)} {pre post : List (Op × UInt64)} {hs : kscanStream op es pre post = false}
+    {hF : op.nulFold = none ∨ ∀ p ∈ es, hasNul p.2 = false} {x : Arr t n}
+    (h : scanArr op rev s t n seg es pre post hs hF = .ok x) : Kernel.Enc.Valid n x.enc := by
+  unfold scanArr at h; split at h
+  · rename_i r hk; cases h; exact (kscan_wf hk).1
+  · cases h
+
 /-- **`colArr` is `colMap`** on the array's column. -/
 theorem colArr_ok {op : Op} {n : USize} {a b : Enc} {t s : QAtomicType} {pre post : List (Op × UInt64)}
     {w : Arr t n} {hs : kscanStream op [(n, a), (n, b)] pre post = false}
@@ -314,6 +329,11 @@ noncomputable def cellsBoundsOk {o : Bool} {n : USize} (m : USize) (lo hi : ColB
     (List.finRange n.toNat).all fun i => !P i || decide (0 ≤ (ColB.get lo i).toInt ∧
       (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧ (ColB.get hi i).toInt ≤ (m.toNat : Int))
 
+/-- Whether a cell side's bounds `lo`, `hi` are in the writers' layout (`Kernel.foROk`, so `Enc.Valid`): it reads their
+metadata and pack sizes, no element. A literal's bounds enter here as a file's enter `Db.ownMap`. -/
+def cellsLayoutOk {o : Bool} {n : USize} (lo hi : ColB o .i64 n) : Bool :=
+  Kernel.foROk n (ColB.enc lo) && Kernel.foROk n (ColB.enc hi)
+
 /-- `cellsBoundsOk` through the kernels (`cellsBoundsOkK_ok`), `P` a boolean column: each bound owned on `P`
 (`ColB.ownedOkK`), and no row of `P` in `cellBadMask` of the bounds read as `ColB.get` reads them (`ColB.bound` at
 `i64` min, so a null row, which `P` does not hold, is read and masked rather than refused by the compares). -/
@@ -347,25 +367,30 @@ def sumCellsOkK {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
 
 mutual
 /-- `ValsB.WFOn` decided over the rows `P` owns (`ValsB.cellsOkOn_wf`): the cell clause of an `arr` or `fix F` side (of
-`fix F` each owned cell one tree, `cellTreeBad`, and `d` its depths, `cellDepthBad`), the
-filler clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
+`fix F` each owned cell one tree, `cellTreeBad`, and `d` its depths, `cellDepthBad`) with its bounds in the
+writers' layout (`cellsLayoutOk`), the filler clause of a leaf (`ColB.ownedOk`), the tag `false` off `P` and each summand owning the rows of `P` its tag names. -/
 noncomputable def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → (Fin n.toNat → Bool) → Bool
   | _, .atom _, _, x, P => ColB.ownedOk x P
   | _, .one, _, _, _ => true
   | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => cellsBoundsOk m lo hi P && (cellTreeBad F lo hi f P).isNone &&
-      (cellDepthBad F lo hi d f P).isNone && Lang.PF.cellsOkOn f fun _ => true
+      (cellDepthBad F lo hi d f P).isNone && (Lang.PF.cellsOkOn f fun _ => true) && cellsLayoutOk lo hi
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
+      cellsLayoutOk lo hi
   -- the `arr` clause and each owned cell ascending (`ValsB.WFOn`): strictly in a set, by key in a bag
   | _, .set b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise b.lt)
+      ((List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise b.lt)) &&
+      cellsLayoutOk lo hi
   | _, .bag b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i =>
-        !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y)
+      ((List.finRange n.toNat).all fun i =>
+        !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y)) &&
+      cellsLayoutOk lo hi
   | _, .vec k _, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).length = k)
+      ((List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).length = k)) &&
+      cellsLayoutOk lo hi
   | _, .nonEmpty _, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i => !P i || decide (sliceRows lo hi i (ValsB.row f) ≠ [])
+      ((List.finRange n.toNat).all fun i => !P i || decide (sliceRows lo hi i (ValsB.row f) ≠ [])) &&
+      cellsLayoutOk lo hi
   | _, .sum a b, _, s, P => sumCellsOk (fun x P => ValsB.cellsOkOn (o := true) (A := a) x P)
       (fun y P => ValsB.cellsOkOn (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.cellsOkOn` of the columns of `F`'s shape rows. -/
@@ -464,6 +489,25 @@ def catCells {o : Bool} {n₁ n₂ : USize} {β : USize → Type} (n m₁ m₂ :
     pure ⟨p, lo, hi, ← cat p⟩
   else .error s!"concat: {m₁} + {m₂} payload rows, past an Int64 bound"
 
+/-- The positions `0 … p-1` as a payload of type `b`: an `i64` one only (`Vals.isSpan`). -/
+def Vals.pos? : {b : Obj} → (p : USize) → Option (Except String (Vals b p))
+  | .atom .i64, p => some (Arr.pos p)
+  | _, _ => none
+
+/-- `catCells` of two cell sides with payloads `f₁`, `f₂` (`cat` joins them), but where every row is owned and both
+payloads are positions (`Vals.isSpan`): the joined payload is the positions `Arr.pos` of `m₁ + m₂` rows and `lo`, `hi`
+are joined unshifted, since a cell `[lo, hi)` holds `lo … hi-1` in either payload, so no payload row is read or
+written. -/
+def cellsCat {o : Bool} {b : Obj} {n₁ n₂ : USize} (n m₁ m₂ : USize) (lo₁ hi₁ : ColB o .i64 n₁)
+    (lo₂ hi₂ : ColB o .i64 n₂) (f₁ : Vals b m₁) (f₂ : Vals b m₂) (cat : (p : USize) → Except String (Vals b p)) :
+    Except String ((m : USize) × ColB o .i64 n × ColB o .i64 n × Vals b m) :=
+  if !o && Vals.isSpan f₁ && Vals.isSpan f₂ && decide (m₁.toNat + m₂.toNat < 2 ^ 63) then do
+    let p ← catRows m₁ m₂
+    match Vals.pos? (b := b) p with
+    | some F => pure ⟨p, ← ColB.concat n lo₁ lo₂, ← ColB.concat n hi₁ hi₂, ← F⟩
+    | none => catCells n m₁ m₂ lo₁ hi₁ lo₂ hi₂ cat
+  else catCells n m₁ m₂ lo₁ hi₁ lo₂ hi₂ cat
+
 /-- A sum side's columns concatenated from the views of the two, `cx`, `cy` concatenating the summands. -/
 def sumCatOf {va vb : USize → Type} {n₁ n₂ : USize} {bd : Option QAtomicType} (n : USize)
     (cx : va n₁ → va n₂ → Except String (va n)) (cy : vb n₁ → vb n₂ → Except String (vb n)) :
@@ -482,14 +526,14 @@ def ValsB.concat : {o : Bool} → {A : Obj} → {n₁ n₂ : USize} → (n : USi
     Except String (ValsB o A n)
   | _, .atom _, _, _, n, x, y => ColB.concat n x y
   | _, .prod _ _, _, _, n, x, y => do pure (← ValsB.concat n x.1 y.1, ← ValsB.concat n x.2 y.2)
-  | _, .arr b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
-    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
-  | _, .set b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
-    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
-  | _, .nonEmpty b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
-  | _, .vec _ b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
-  | _, .bag b, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
-    catCells (β := ValsB false b) n m₁ m₂ lo₁ hi₁ lo₂ hi₂ fun p => ValsB.concat p f₁ f₂
+  | _, .arr _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    cellsCat n m₁ m₂ lo₁ hi₁ lo₂ hi₂ f₁ f₂ fun p => ValsB.concat p f₁ f₂
+  | _, .set _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    cellsCat n m₁ m₂ lo₁ hi₁ lo₂ hi₂ f₁ f₂ fun p => ValsB.concat p f₁ f₂
+  | _, .nonEmpty _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
+  | _, .vec _ _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩
+  | _, .bag _, _, _, n, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩ =>
+    cellsCat n m₁ m₂ lo₁ hi₁ lo₂ hi₂ f₁ f₂ fun p => ValsB.concat p f₁ f₂
   | _, .sum a b, _, _, n, s₁, s₂ => sumCatOf n (fun x y => ValsB.concat (o := true) (A := a) n x y)
       (fun x y => ValsB.concat (o := true) (A := b) n x y) (ValsB.view s₁) (ValsB.view s₂)
   | _, .one, _, _, _, _, _ => pure ()

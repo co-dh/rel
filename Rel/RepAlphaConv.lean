@@ -315,7 +315,7 @@ theorem fix_cells {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d :
     ∀ i < n.toNat, depthBadAt F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)
       ((Array.ofFn fun i : Fin m.toNat => (d.get i).toInt)[cellWord lo i]?.getD 0) (cellWord up i - cellWord lo i)
       (cellWord lo i) [] = none := by
-  refine ⟨cell_bounds rfl rfl hm63 hwf, fun i hi => ?_, fun i hi => ?_, fun i hi => hwf.2.2.2.2.2 ⟨i, hi⟩ trivial⟩
+  refine ⟨cell_bounds rfl rfl hm63 hwf, fun i hi => ?_, fun i hi => ?_, fun i hi => hwf.2.2.2.2.2.1 ⟨i, hi⟩ trivial⟩
   · have : 0 ≤ (lo.get ⟨i, hi⟩).toInt ∧ (lo.get ⟨i, hi⟩).toInt ≤ (up.get ⟨i, hi⟩).toInt ∧
         (up.get ⟨i, hi⟩).toInt ≤ (m.toNat : Int) := hwf.2.2.1 ⟨i, hi⟩ trivial
     exact ⟨cellWord_hse lo hi (by omega), cellWord_hse up hi (by omega)⟩
@@ -503,6 +503,7 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
   rw [Except.bind_eq_ok'] at h; obtain ⟨ce, hce, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨en, hen, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨A1, hclo, h⟩ := h
+  have vA1 := ColB.valid_gathered (o := false) hclo
   replace hclo : kgather K ws T r.enc = .ok A1.enc := by
     unfold Arr.gather at hclo; split at hclo
     · cases hclo; rename_i ho; exact ho
@@ -510,6 +511,7 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
   rw [Except.bind_eq_ok'] at h; obtain ⟨sb, hsb, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨A2, hchi, h⟩ := h
   replace hchi := colArr_ok hchi
+  have vA2 := colMap_valid hchi
   rw [Except.bind_eq_ok'] at h; obtain ⟨g, hg, h⟩ := h
   obtain ⟨hn63, hm63, hs⟩ := Tab.cataSizes_ok hcs
   obtain ⟨hb, hse, ht, hd⟩ := fix_cells hX hm63
@@ -544,7 +546,7 @@ theorem Vals.alphaConvK_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
     have hle := (hsub x hxl).1; rw [hsz] at hle
     exact ⟨x, hx, hxl, w1, w2, cellLo_eq A1 k.2 (by omega) w1, cellLo_eq A2 k.2 (by omega) w2, hle⟩
   have wC : Vals.WF (A := .fix F) (n := K) ⟨m, A1, A2, d, f⟩ := by
-    refine ⟨trivial, trivial, fun k _ => ?_, hX.2.2.2.1, fun k _ => ?_, fun k _ => ?_⟩
+    refine ⟨trivial, trivial, fun k _ => ?_, hX.2.2.2.1, fun k _ => ?_, fun k _ => ?_, vA1, vA2⟩
     · obtain ⟨x, -, -, w1, w2, -, -, hle⟩ := hch k
       show 0 ≤ (Arr.get A1 k).toInt ∧ (Arr.get A1 k).toInt ≤ (Arr.get A2 k).toInt ∧ (Arr.get A2 k).toInt ≤ (m.toNat : Int)
       rw [Arr.get_i64, Arr.get_i64, w1, w2, toInt64_toInt_nat (by omega), toInt64_toInt_nat (by omega)]

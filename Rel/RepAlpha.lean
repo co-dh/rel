@@ -112,6 +112,24 @@ def DepthCell {S : Type} (ar : S → Nat) (l : List (Int × S)) : Prop :=
   (l = [] ∨ TreeOK ar (l.map (·.2))) ∧
     depthBadAt ar (l.map (·.2)).toArray (l.map (·.1)).toArray ((l.map (·.1)).headD 0) l.length 0 [] = none
 
+/-- `ColB.bound` keeps the writers' layout: the column itself, or a `kscan` answer (`kscan_wf`). -/
+theorem ColB.bound_valid {w : UInt64} {o : Bool} {n : USize} {x : ColB o .i64 n} {y : Arr .i64 n}
+    (h : ColB.bound w x = .ok y) (hx : Enc.Valid n (ColB.enc x)) : Enc.Valid n y.enc := by
+  cases o
+  · simp only [ColB.bound, pure, Except.pure, Except.ok.injEq] at h; subst h; exact hx
+  · simp only [ColB.bound, bind, Except.bind] at h
+    split at h; · cases h
+    split at h
+    · rename_i r hr
+      have e : y.enc = r.1 := by
+        unfold Enc.toArr at h; split at h
+        · cases h
+        · rename_i m _
+          rcases hz : Arr.zeroK m with _ | ⟨_ | _, _⟩ <;> simp only [hz] at h <;> cases h
+          rfl
+      rw [e]; exact (kscan_wf hr).1
+    · cases h
+
 /-- **`Vals.child`**: a well-formed side of cells whose owned row `i` is the tree `x[i]`'s preorder rows (each read as
 its shape, `Lang.PF.shOf`), an unowned row the empty cell. -/
 theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB o (.fix F) n}
@@ -127,7 +145,7 @@ theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB
   split at h; · cases h
   rename_i hi' hhi
   cases h
-  obtain ⟨hl, hh, hb, hf, ht, hd⟩ := hx
+  obtain ⟨hl, hh, hb, hf, ht, hd, vl, vh⟩ := hx
   have z0 : ((0 : UInt64).toInt64).toInt = 0 := by decide
   have own : ∀ i, P i → (ColB.get (o := false) lo' i).toInt = (ColB.get lo i).toInt ∧
       (ColB.get (o := false) hi' i).toInt = (ColB.get hi i).toInt :=
@@ -155,7 +173,8 @@ theorem Vals.child_spec {F : Lang.PF Obj true} {o : Bool} {n : USize} {x : ValsB
     simp only [ValsB.row, sliceRows_map]
     rw [sliceRows_congr _ (own i hp).1 (own i hp).2]
     congr 1; funext j; rw [Lang.PF.toV_row]; rfl
-  refine ⟨⟨trivial, trivial, fun i _ => ?_, trivial, Lang.PF.toV_wf f _ hf⟩, fun i hp => ?_, hun, fun i => ?_⟩
+  refine ⟨⟨trivial, trivial, fun i _ => ?_, ⟨trivial, Lang.PF.toV_wf f _ hf⟩, ColB.bound_valid hlo vl,
+    ColB.bound_valid hhi vh⟩, fun i hp => ?_, hun, fun i => ?_⟩
   · by_cases hp : P i
     · have := hb i hp; have := own i hp; omega
     · have := unown i hp; omega
@@ -625,7 +644,7 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
   rw [dif_pos rfl] at h
   simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
   obtain ⟨wr, kc, -, s⟩ := Lang.PF.unroll_spec F F X (fun _ => True) (fun _ _ => trivial) hX r cs hu
-  obtain ⟨⟨-, -, hb, wg⟩, rZ, dZ, bc⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩)
+  obtain ⟨⟨-, -, hb, wg, vl, vh⟩, rZ, dZ, bc⟩ := Vals.cat_foldlM cs Z₀ _ hf (Vals.tau_wf h₀ hn ⟨trivial, wr⟩)
     (Vals.tau_dense h₀ hn) fun c hc => (kc c hc).1
   obtain ⟨-, dD, rD⟩ := alphaDepth_spec hD hn fun c hc => ⟨(kc c hc).1, bc c hc⟩
   -- the owned slice of row `i` read as shape rows: the root's shape row, then its cells'
@@ -645,7 +664,7 @@ theorem Vals.alpha_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (F.app fun 
     intro i e he
     obtain ⟨e₁, e₂⟩ := s i trivial e he
     rw [hS i, e₂]; simp only [e₁, Lang.PF.alpha]
-  refine ⟨⟨trivial, trivial, hb, Lang.PF.ofV_wf g _ wg.2, fun i _ => ?_, fun i _ => ?_⟩, fun i e he => ?_⟩
+  refine ⟨⟨trivial, trivial, hb, Lang.PF.ofV_wf g _ wg.2, fun i _ => ?_, fun i _ => ?_, vl, vh⟩, fun i e he => ?_⟩
   · obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
     rw [hl i e he]; exact (F.alpha e).2
   · obtain ⟨e, he⟩ := F.toEl_surj (ValsB.row X i)
@@ -881,14 +900,15 @@ theorem Lang.PF.rollX_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i6
       rw [dif_neg (by omega)]
   have e₁ := hg lo cl gl hcl hgl
   have e₂ := hg hi ch gh hch hgh
-  obtain ⟨-, -, hb, hf, ht, hd⟩ := wc
+  obtain ⟨-, -, hb, hf, ht, hd, -, -⟩ := wc
   have own : ∀ i, P i → (ColB.get (o := true) gl i).toInt = (ColB.get (o := false) lo i).toInt ∧
       (ColB.get (o := true) gh i).toInt = (ColB.get (o := false) hi i).toInt := fun i hp => by
     simp [ColB.get, (e₁ i).1 hp, (e₂ i).1 hp]
   have ow : ∀ (gz : Opt .i64 n) (z : Arr .i64 n), (∀ i, (P i → gz.get i = some (z.get i)) ∧
       (¬P i → gz.get i = Option.none)) → ColB.OwnedOn (o := true) gz P := fun gz z e i =>
     ⟨fun hp => by rw [(e i).1 hp]; simp, fun hp => by rw [(e i).2 hp]; exact (Opt.filler_ne (by decide)).symm⟩
-  refine ⟨⟨ow gl lo e₁, ow gh hi e₂, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_⟩, fun i hp => ?_⟩
+  refine ⟨⟨ow gl lo e₁, ow gh hi e₂, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_,
+    ColB.valid_gathered (o := true) hgl, ColB.valid_gathered (o := true) hgh⟩, fun i hp => ?_⟩
   · rw [(own i hp).1, (own i hp).2]; exact hb i (hC i hp)
   · rw [sliceRows_congr _ (own i hp).1 (own i hp).2]; exact ht i (hC i hp)
   · have hdi := hd i (hC i hp)
@@ -917,9 +937,9 @@ theorem Lang.PF.roll_spec (F : Lang.PF Obj true) {n m : USize} {lo hi : Arr .i64
     exact ⟨hr, fun _ _ _ he _ => he.symm⟩
   | false, _, .X _, _, _, x, h, _, hP, _, _, hC => by
     simp only [Lang.PF.roll, pure, Except.pure] at h; cases h
-    obtain ⟨-, -, hb, hf, ht, hd⟩ := wc
+    obtain ⟨-, -, hb, hf, ht, hd, vl, vh⟩ := wc
     have hc : ∀ i, C i := fun i => hC i (hP rfl i) Nat.one_pos
-    exact ⟨⟨trivial, trivial, fun i _ => hb i (hc i), hf, fun i _ => ht i (hc i), fun i _ => hd i (hc i)⟩,
+    exact ⟨⟨trivial, trivial, fun i _ => hb i (hc i), hf, fun i _ => ht i (hc i), fun i _ => hd i (hc i), vl, vh⟩,
       fun _ _ e _ hs => (hs e (List.mem_singleton_self e)).symm⟩
   | true, _, .X a, _, _, x, h, _, _, _, hix, hC => by
     obtain ⟨w, s⟩ := Lang.PF.rollX_spec F hcl hch hn wc a h hix fun i hp => hC i hp Nat.one_pos
@@ -1129,7 +1149,7 @@ theorem Vals.alphaConv1_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
   rw [Except.bind_eq_ok'] at h; obtain ⟨cl, hcl, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨ch, hch, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨p, hp, h⟩ := h
-  obtain ⟨-, -, hb, hf, ht, hd⟩ := hX
+  obtain ⟨-, -, hb, hf, ht, hd, -, vh⟩ := hX
   -- the root row of tree `i` is the gathered row `lo[i]`, its subtree the slice `[lo + 1, hi)`
   have hroot : ∀ i, ∃ hk : (ColB.get (o := false) lo i).toInt.toNat < m.toNat,
       Lang.PF.shOf F (ValsB.row r i) = Lang.PF.row f ⟨_, hk⟩ := fun i => by
@@ -1195,7 +1215,8 @@ theorem Vals.alphaConv1_spec {F : Lang.PF Obj true} {n : USize} {X : Vals (.fix 
       have hL : (ColB.get (o := false) hi i).toInt.toNat - (ColB.get (o := false) lo i).toInt.toNat =
           (ColB.get (o := false) hi i).toInt.toNat - (ColB.get (o := false) lo1 i).toInt.toNat + 1 := by omega
       rw [hL, ha] at hd0; rw [ha] at hti ⊢
-      exact depthBadAt_child _ _ _ _ _ (by rw [Array.size_ofFn]; exact (hroot i).1) (by simpa using h1) hti hd0⟩
+      exact depthBadAt_child _ _ _ _ _ (by rw [Array.size_ofFn]; exact (hroot i).1) (by simpa using h1) hti hd0,
+      colMap_valid (colArr_ok hlo1), vh⟩
   obtain ⟨wY, sY⟩ := Lang.PF.roll_spec F hcl hch (by omega) hn' wc F p r Y h _ (fun _ _ => trivial) hr' hix
     fun i _ h0 => ⟨fun hn => by have := ht i trivial; rw [hn] at this; simp [TreeOK, treeNeed] at this, h0⟩
   refine ⟨wY, fun i e he => ?_⟩

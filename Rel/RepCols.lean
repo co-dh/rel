@@ -692,6 +692,27 @@ theorem ColB.concat_wf {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : C
     · simp only [dif_pos hc]; exact hx' _
     · simp only [dif_neg hc]; exact hy' _
 
+/-- A column `ColB.concat` answers is in the writers' layout: one `kscan` stream (`kscan_stream_closed`). -/
+theorem ColB.valid_concat {o : Bool} {t : QAtomicType} {n₁ n₂ n : USize} {x : ColB o t n₁} {y : ColB o t n₂}
+    {z : ColB o t n} (h : ColB.concat n x y = .ok z) : Enc.Valid n (ColB.enc z) := by
+  cases o
+  · change Arr.concat n x y = .ok z at h; unfold Arr.concat at h
+    split at h; swap; · cases h
+    rename_i hn; split at h; swap; · cases h
+    rename_i w hw; split at h; swap; · cases h
+    rename_i r hk; cases h
+    have hc := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
+      (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
+    cases hk.symm.trans hc.1; exact hc.2.1
+  · change Opt.concat n x y = .ok z at h; unfold Opt.concat at h
+    split at h; swap; · cases h
+    rename_i hn; split at h; swap; · cases h
+    rename_i w hw; split at h; swap; · cases h
+    rename_i r hk; cases h
+    have hc := kscan_stream_closed (s := t) hw (by rw [hw]; rfl) (n := n) (es := [(n₁, x.enc), (n₂, y.enc)])
+      (by simp; exact ⟨x.wf, y.wf⟩) (by simp) (by simpa using hn)
+    cases hk.symm.trans hc.1; exact hc.2.1
+
 /-- The pairs of `List.finRange (a + b)` that `G` keeps: those of the first `a` positions, then of the last `b`. -/
 theorem filterMap_finRange_add {α : Type} {M a b : Nat} (h : M = a + b) (G : Fin M → Option α) :
     (List.finRange M).filterMap G = (List.finRange a).filterMap (fun j => G ⟨j.1, by omega⟩) ++
@@ -710,14 +731,6 @@ theorem filterMap_finRange_add {α : Type} {M a b : Nat} (h : M = a + b) (G : Fi
 theorem toInt64_toInt {x : UInt64} (h : x.toNat < 2 ^ 63) : x.toInt64.toInt = x.toNat := by
   rw [show x.toInt64.toInt = x.toBitVec.toInt from rfl, BitVec.toInt]; simp only [UInt64.toNat_toBitVec]
   omega
-
-/-- A word whose signed reading is not negative is below `2^63` and reads as itself. -/
-theorem toInt64_nonneg {x : UInt64} (h : 0 ≤ x.toInt64.toInt) : x.toNat < 2 ^ 63 ∧ x.toInt64.toInt = x.toNat := by
-  rw [Verify.toInt_toInt64] at h ⊢
-  have := x.toNat_lt
-  split at h <;> rename_i hx
-  · rw [if_pos hx]; exact ⟨hx, rfl⟩
-  · omega
 
 /-- **`colPrefix (.add)` is the running sum**: where word `G` of `w` is `wN G`, word `G` of the answer is the sum of
 `wN` over `0 … G`. -/
@@ -891,8 +904,24 @@ theorem Arr.pos_get {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (c : Fi
     P.get c = c.1.toUInt64.toInt64 := by
   cases h
   rw [Arr.get_i64]
-  show ((raw .i64 n (.pos : Enc))[c.1]?.getD 0).toInt64 = _
-  simp only [raw, Array.getElem?_map, Array.getElem?_range, c.2, if_true, Option.map_some, Option.getD_some]
+  show ((Enc.raw .i64 n (.pos : Enc))[c.1]?.getD 0).toInt64 = _
+  simp only [Enc.raw, Array.getElem?_map, Array.getElem?_range, c.2, if_true, Option.map_some, Option.getD_some]
+
+/-- The `Int64` at position `i` of `Arr.pos m` is `i`. -/
+theorem Arr.pos_row_toInt {m : USize} {P : Arr .i64 m} (hP : Arr.pos m = .ok P) (hm : m.toNat < 2 ^ 63)
+    (i : Fin m.toNat) : (ValsB.row (o := false) (A := .long) P i).toInt = i.1 := by
+  have e : ValsB.row (o := false) (A := .long) P i = P.get i := Vals.row_atom (t := .i64) P i
+  rw [e, Arr.pos_get hP i]
+  have h1 : i.1.toUInt64.toNat = i.1 := by have := i.2; simp [Nat.toUInt64]; omega
+  have h2 : (i.1.toUInt64.toInt64).toBitVec = i.1.toUInt64.toBitVec := rfl
+  rw [← Int64.toInt_toBitVec, h2, BitVec.toInt_eq_toNat_cond]
+  have h3 : i.1.toUInt64.toBitVec.toNat = i.1 := h1
+  have h4 := i.2
+  rw [h3]; split <;> omega
+
+/-- An `Arr` whose encoding is `pos` is `Arr.pos`'s. -/
+theorem Arr.pos_of_isPos {m : USize} {x : Arr .i64 m} (h : (Arr.enc x).isPos = true) : Arr.pos m = .ok x := by
+  obtain ⟨e, he⟩ := x; cases e <;> simp [Arr.enc, Enc.isPos] at h; rfl
 
 /-- **`Arr.pos n` read as positions**: row `c` clamped into `n` rows is `c`, `n` at most `2^63`. -/
 theorem Arr.pos_clamp {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (hn : n.toNat ≤ 2 ^ 63) (c : Fin n.toNat)
@@ -1372,31 +1401,31 @@ theorem ValsB.cellsOkOn_wf : {o : Bool} → {A : Obj} → {n : USize} → (x : V
   | _, .one, _, _, _, _, _, _ => trivial
   | _, .fix _, _, ⟨m, lo, hi, d, f⟩, P, Q, hQ, h => by
     simp only [ValsB.cellsOkOn, cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
-      Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, Option.isNone_iff_eq_none] at h
-    obtain ⟨⟨⟨⟨⟨hl, hh⟩, hc⟩, ht⟩, hd⟩, hf⟩ := h
+      Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, Option.isNone_iff_eq_none, cellsLayoutOk] at h
+    obtain ⟨⟨⟨⟨⟨⟨hl, hh⟩, hc⟩, ht⟩, hd⟩, hf⟩, hv1, hv2⟩ := h
     exact ⟨ColB.ownedOk_on lo hQ hl, ColB.ownedOk_on hi hQ hh,
       fun i hq => (hc i).resolve_left (by simp [(hQ i).1 hq]),
       Lang.PF.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf, fun i hq => cellTreeBad_none ht i ((hQ i).1 hq),
-      fun i hq => cellDepthBad_none hd i ((hQ i).1 hq)⟩
+      fun i hq => cellDepthBad_none hd i ((hQ i).1 hq), Verify.foROk_iff.1 hv1, Verify.foROk_iff.1 hv2⟩
   | _, .prod _ _, _, x, _, _, hQ, h => by
     simp only [ValsB.cellsOkOn, Bool.and_eq_true] at h
     exact ⟨ValsB.cellsOkOn_wf x.1 hQ h.1, ValsB.cellsOkOn_wf x.2 hQ h.2⟩
   | _, .arr _, _, ⟨m, lo, hi, f⟩, P, Q, hQ, h => by
     simp only [ValsB.cellsOkOn, cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
-      Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
-    obtain ⟨⟨⟨hl, hh⟩, hc⟩, hf⟩ := h
+      Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, cellsLayoutOk] at h
+    obtain ⟨⟨⟨⟨hl, hh⟩, hc⟩, hf⟩, hv1, hv2⟩ := h
     exact ⟨ColB.ownedOk_on lo hQ hl, ColB.ownedOk_on hi hQ hh,
       fun i hq => (hc i).resolve_left (by simp [(hQ i).1 hq]),
-      ValsB.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf⟩
+      ValsB.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf, Verify.foROk_iff.1 hv1, Verify.foROk_iff.1 hv2⟩
   | _, .set _, _, ⟨m, lo, hi, f⟩, P, Q, hQ, h | _, .bag _, _, ⟨m, lo, hi, f⟩, P, Q, hQ, h
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P, Q, hQ, h | _, .vec _ _, _, ⟨m, lo, hi, f⟩, P, Q, hQ, h => by
     simp only [ValsB.cellsOkOn, cellsBoundsOk, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
-      Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
-    obtain ⟨⟨⟨⟨hl, hh⟩, hc⟩, hf⟩, ha⟩ := h
+      Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, cellsLayoutOk] at h
+    obtain ⟨⟨⟨⟨⟨hl, hh⟩, hc⟩, hf⟩, ha⟩, hv1, hv2⟩ := h
     exact ⟨ColB.ownedOk_on lo hQ hl, ColB.ownedOk_on hi hQ hh,
       fun i hq => (hc i).resolve_left (by simp [(hQ i).1 hq]),
       ValsB.cellsOkOn_wf f (fun _ => iff_of_true trivial rfl) hf,
-      fun i hq => (ha i).resolve_left (by simp [(hQ i).1 hq])⟩
+      fun i hq => (ha i).resolve_left (by simp [(hQ i).1 hq]), Verify.foROk_iff.1 hv1, Verify.foROk_iff.1 hv2⟩
   | _, .sum _ _, _, s, _, _, hQ, h => by
     simp only [ValsB.cellsOkOn] at h; simp only [ValsB.WFOn]
     exact sumCellsOk_wf (fun x _ _ hQ h => ValsB.cellsOkOn_wf x hQ h) (fun y _ _ hQ h => ValsB.cellsOkOn_wf y hQ h)
@@ -1549,6 +1578,82 @@ theorem catCells_cells {o : Bool} {n₁ n₂ n m₁ m₂ p : USize} (hn : n.toNa
     · rw [if_pos hA, if_pos (by dsimp only; omega)]
     · rw [if_neg hA, if_neg (by dsimp only; omega)]
 
+/-- A span payload (`Vals.isSpan`) is `WFOn` every row: an owned `i64` column. -/
+theorem Vals.isSpan_wf {b : Obj} {p : USize} {F : Vals b p} (h : Vals.isSpan F = true) {Q : Fin p.toNat → Prop} :
+    ValsB.WFOn F Q := by
+  cases b with
+  | atom t => exact trivial
+  | _ => simp only [Vals.isSpan, Bool.false_eq_true] at h
+
+/-- **`cellsCat`'s cells are the two sides' cells** (`catCells_cells`), at two span payloads too: there the joined payload
+is positions again and `lo`, `hi` join unshifted, so a cell reads the values it read in its own side. The payload is
+`ValsB.concat`'s (`hrow` reads it) or a span. -/
+theorem cellsCat_cells {o : Bool} {b : Obj} {n₁ n₂ n m₁ m₂ p : USize} (hn : n.toNat = n₁.toNat + n₂.toNat)
+    {lo₁ hi₁ : ColB o .i64 n₁} {lo₂ hi₂ : ColB o .i64 n₂} {f₁ : Vals b m₁} {f₂ : Vals b m₂} {lo hi : ColB o .i64 n}
+    {F : Vals b p} (h : cellsCat n m₁ m₂ lo₁ hi₁ lo₂ hi₂ f₁ f₂ (fun p => ValsB.concat p f₁ f₂) = .ok ⟨p, lo, hi, F⟩)
+    {P₁ : Fin n₁.toNat → Prop} {P₂ : Fin n₂.toNat → Prop}
+    (hl₁ : ColB.OwnedOn lo₁ P₁) (hh₁ : ColB.OwnedOn hi₁ P₁)
+    (hb₁ : ∀ i, P₁ i → 0 ≤ (ColB.get lo₁ i).toInt ∧ (ColB.get lo₁ i).toInt ≤ (ColB.get hi₁ i).toInt ∧
+      (ColB.get hi₁ i).toInt ≤ (m₁.toNat : Int))
+    (hl₂ : ColB.OwnedOn lo₂ P₂) (hh₂ : ColB.OwnedOn hi₂ P₂)
+    (hb₂ : ∀ i, P₂ i → 0 ≤ (ColB.get lo₂ i).toInt ∧ (ColB.get lo₂ i).toInt ≤ (ColB.get hi₂ i).toInt ∧
+      (ColB.get hi₂ i).toInt ≤ (m₂.toNat : Int))
+    (hrow : (hp : p.toNat = m₁.toNat + m₂.toNat) → ValsB.concat p f₁ f₂ = .ok F → ∀ j : Fin p.toNat, ValsB.row F j =
+      if hj : j.1 < m₁.toNat then ValsB.row f₁ ⟨j.1, hj⟩ else ValsB.row f₂ ⟨j.1 - m₁.toNat, by have := j.2; omega⟩) :
+    ColB.OwnedOn lo (fun c => if hc : c.1 < n₁.toNat then P₁ ⟨c.1, hc⟩ else P₂ ⟨c.1 - n₁.toNat, by omega⟩) ∧
+    ColB.OwnedOn hi (fun c => if hc : c.1 < n₁.toNat then P₁ ⟨c.1, hc⟩ else P₂ ⟨c.1 - n₁.toNat, by omega⟩) ∧
+    (∀ c : Fin n.toNat, (if hc : c.1 < n₁.toNat then P₁ ⟨c.1, hc⟩ else P₂ ⟨c.1 - n₁.toNat, by omega⟩) →
+      0 ≤ (ColB.get lo c).toInt ∧ (ColB.get lo c).toInt ≤ (ColB.get hi c).toInt ∧
+        (ColB.get hi c).toInt ≤ (p.toNat : Int)) ∧
+    (∀ c : Fin n.toNat, (if hc : c.1 < n₁.toNat then P₁ ⟨c.1, hc⟩ else P₂ ⟨c.1 - n₁.toNat, by omega⟩) →
+      sliceRows lo hi c (ValsB.row F) = if hc : c.1 < n₁.toNat then sliceRows lo₁ hi₁ ⟨c.1, hc⟩ (ValsB.row f₁) else
+        sliceRows lo₂ hi₂ ⟨c.1 - n₁.toNat, by omega⟩ (ValsB.row f₂)) ∧
+    ((p.toNat = m₁.toNat + m₂.toNat ∧ ValsB.concat p f₁ f₂ = .ok F) ∨ Vals.isSpan F = true) ∧
+    Enc.Valid n (ColB.enc lo) ∧ Enc.Valid n (ColB.enc hi) := by
+  unfold cellsCat at h
+  split at h
+  · rename_i hs
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hs
+    obtain ⟨⟨⟨rfl, h₁⟩, h₂⟩, h63⟩ := hs
+    cases b with
+    | atom t =>
+      cases t
+      all_goals try (simp only [Vals.isSpan, Bool.false_eq_true] at h₁; done)
+      simp only [Vals.isSpan, Bool.and_eq_true, decide_eq_true_eq] at h₁ h₂
+      simp only [Vals.pos?, Arr.pos, bind, Except.bind, pure, Except.pure] at h
+      split at h; · cases h
+      rename_i p' hp
+      split at h; · cases h
+      rename_i lo' hlo
+      split at h; · cases h
+      rename_i hi' hhi
+      cases h
+      have hpn := catRows_ok hp
+      have e₁ := Arr.pos_of_isPos h₁.1; have e₂ := Arr.pos_of_isPos h₂.1
+      have hP : ∀ c : Fin n.toNat, (if hc : c.1 < n₁.toNat then P₁ ⟨c.1, hc⟩ else P₂ ⟨c.1 - n₁.toNat, by omega⟩) →
+          0 ≤ (ColB.get lo c).toInt ∧ (ColB.get lo c).toInt ≤ (ColB.get hi c).toInt ∧
+            (ColB.get hi c).toInt ≤ (p.toNat : Int) := fun c hc => by
+        rw [ColB.concat_get hn hlo c, ColB.concat_get hn hhi c]
+        split
+        · have := hb₁ _ (by rwa [dif_pos ‹_›] at hc); omega
+        · have := hb₂ _ (by rwa [dif_neg ‹_›] at hc); omega
+      have cl := ColB.concat_wf hn hlo hl₁ hl₂; have ch := ColB.concat_wf hn hhi hh₁ hh₂
+      refine ⟨cl, ch, hP, fun c hc => ?_, .inr ?_, ColB.valid_concat hlo, ColB.valid_concat hhi⟩
+      swap; · simp only [Vals.isSpan, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨rfl, by omega⟩
+      have hlc := ColB.concat_get hn hlo c; have hhc := ColB.concat_get hn hhi c
+      rw [sliceRows_pos rfl (ColB.flag_of_owned lo cl c hc) (ColB.flag_of_owned hi ch c hc) (hP c hc)]
+      split
+      · rename_i h1
+        rw [dif_pos h1] at hlc hhc hc
+        rw [sliceRows_pos h₁.1 (ColB.flag_of_owned lo₁ hl₁ _ hc) (ColB.flag_of_owned hi₁ hh₁ _ hc) (hb₁ _ hc), hlc, hhc]
+      · rename_i h1
+        rw [dif_neg h1] at hlc hhc hc
+        rw [sliceRows_pos h₂.1 (ColB.flag_of_owned lo₂ hl₂ _ hc) (ColB.flag_of_owned hi₂ hh₂ _ hc) (hb₂ _ hc), hlc, hhc]
+    | _ => simp only [Vals.isSpan, Bool.false_eq_true] at h₁
+  · obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
+    obtain ⟨cl, ch, cb, cs⟩ := catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+    exact ⟨cl, ch, cb, cs _ _ _ (hrow hpn hF), .inl ⟨hpn, hF⟩, ColB.valid_concat hlo, ColB.valid_concat hhi⟩
+
 /-- **Row `c` of a joined sum side** (`sumCatOf`), from the views of the two: the summands' rows join as `hx`, `hy`
 say, the band as `Opt.concat_get`, and the tag as `Arr.concat_get`. -/
 theorem sumCatOf_row {va vb : USize → Type} {α β : Type} {n₁ n₂ n : USize} {bd : Option QAtomicType}
@@ -1685,50 +1790,45 @@ theorem ValsB.concat_row : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} �
   | _, .arr _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
     obtain ⟨p, lo, hi, F⟩ := z
     simp only [ValsB.concat] at h
-    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
-    obtain ⟨hl₁, hh₁, hb₁, hf₁⟩ := hx
-    obtain ⟨hl₂, hh₂, hb₂, hf₂⟩ := hy
-    exact (catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂).2.2.2 _ _ _
-      (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP
+    obtain ⟨hl₁, hh₁, hb₁, hf₁, -⟩ := hx
+    obtain ⟨hl₂, hh₂, hb₂, hf₂, -⟩ := hy
+    exact (cellsCat_cells hn h hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+      fun hpn hF j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)).2.2.2.1 c hP
   | _, .set _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
     obtain ⟨p, lo, hi, F⟩ := z
     simp only [ValsB.concat] at h
-    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
     obtain ⟨hl₁, hh₁, hb₁, hf₁, -⟩ := hx
     obtain ⟨hl₂, hh₂, hb₂, hf₂, -⟩ := hy
     show Obj.setRd _ (sliceRows lo hi c (ValsB.row F)) = _
-    rw [(catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂).2.2.2 _ _ _
-      (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP]
+    rw [(cellsCat_cells hn h hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+      fun hpn hF j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)).2.2.2.1 c hP]
     split <;> rfl
   | _, .bag _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
     obtain ⟨p, lo, hi, F⟩ := z
     simp only [ValsB.concat] at h
-    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
     obtain ⟨hl₁, hh₁, hb₁, hf₁, -⟩ := hx
     obtain ⟨hl₂, hh₂, hb₂, hf₂, -⟩ := hy
     show Multiset.ofList (sliceRows lo hi c (ValsB.row F)) = _
-    rw [(catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂).2.2.2 _ _ _
-      (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP]
+    rw [(cellsCat_cells hn h hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+      fun hpn hF j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)).2.2.2.1 c hP]
     split <;> rfl
   | _, .vec k _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
     obtain ⟨p, lo, hi, F⟩ := z
     simp only [ValsB.concat] at h
-    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
     obtain ⟨hl₁, hh₁, hb₁, hf₁, -⟩ := hx
     obtain ⟨hl₂, hh₂, hb₂, hf₂, -⟩ := hy
     show Obj.vecRd k _ (sliceRows lo hi c (ValsB.row F)) = _
-    rw [(catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂).2.2.2 _ _ _
-      (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP]
+    rw [(cellsCat_cells hn h hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+      fun hpn hF j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)).2.2.2.1 c hP]
     split <;> rfl
   | _, .nonEmpty _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
     obtain ⟨p, lo, hi, F⟩ := z
     simp only [ValsB.concat] at h
-    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
     obtain ⟨hl₁, hh₁, hb₁, hf₁, -⟩ := hx
     obtain ⟨hl₂, hh₂, hb₂, hf₂, -⟩ := hy
     show Obj.nonEmptyRd _ (sliceRows lo hi c (ValsB.row F)) = _
-    rw [(catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂).2.2.2 _ _ _
-      (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP]
+    rw [(cellsCat_cells hn h hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+      fun hpn hF j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)).2.2.2.1 c hP]
     split <;> rfl
   | _, .fix _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, d₁, f₁⟩, ⟨m₂, lo₂, hi₂, d₂, f₂⟩, z, h, _, P₂, hx, hy, c, hP => by
     obtain ⟨p, lo, hi, d, G⟩ := z
@@ -1799,25 +1899,25 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
   | _, .arr _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy => by
     obtain ⟨p, lo, hi, F⟩ := z
     simp only [ValsB.concat] at h
-    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
-    obtain ⟨hl₁, hh₁, hb₁, hf₁⟩ := hx
-    obtain ⟨hl₂, hh₂, hb₂, hf₂⟩ := hy
-    obtain ⟨cl, ch, cb, -⟩ := catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+    obtain ⟨hl₁, hh₁, hb₁, hf₁, -⟩ := hx
+    obtain ⟨hl₂, hh₂, hb₂, hf₂, -⟩ := hy
+    obtain ⟨cl, ch, cb, -, hF, vl, vh⟩ := cellsCat_cells hn h hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+      fun hpn hF j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)
     exact ⟨cl, ch, cb, (ValsB.WFOn_congr _ fun _ => ⟨fun _ => trivial, fun _ => by split <;> trivial⟩).1
-      (ValsB.concat_wf hpn hF hf₁ hf₂)⟩
+      (hF.elim (fun ⟨hpn, hF⟩ => ValsB.concat_wf hpn hF hf₁ hf₂) fun h => Vals.isSpan_wf h), vl, vh⟩
   | _, .set _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy
   | _, .bag _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy
   | _, .nonEmpty _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy
   | _, .vec _ _, n₁, n₂, _, hn, ⟨m₁, lo₁, hi₁, f₁⟩, ⟨m₂, lo₂, hi₂, f₂⟩, z, h, _, P₂, hx, hy => by
     obtain ⟨p, lo, hi, F⟩ := z
     simp only [ValsB.concat] at h
-    obtain ⟨hs, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
-    obtain ⟨hl₁, hh₁, hb₁, hf₁, ha₁⟩ := hx
-    obtain ⟨hl₂, hh₂, hb₂, hf₂, ha₂⟩ := hy
-    obtain ⟨cl, ch, cb, cs⟩ := catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+    obtain ⟨hl₁, hh₁, hb₁, hf₁, ha₁, -⟩ := hx
+    obtain ⟨hl₂, hh₂, hb₂, hf₂, ha₂, -⟩ := hy
+    obtain ⟨cl, ch, cb, cs, hF, vl, vh⟩ := cellsCat_cells hn h hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
+      fun hpn hF j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)
     refine ⟨cl, ch, cb, (ValsB.WFOn_congr _ fun _ => ⟨fun _ => trivial, fun _ => by split <;> trivial⟩).1
-      (ValsB.concat_wf hpn hF hf₁ hf₂), fun c hP => ?_⟩
-    rw [cs _ _ _ (fun j => ValsB.concat_row hpn f₁ f₂ hF hf₁ hf₂ j (by split <;> trivial)) c hP]
+      (hF.elim (fun ⟨hpn, hF⟩ => ValsB.concat_wf hpn hF hf₁ hf₂) fun h => Vals.isSpan_wf h), fun c hP => ?_, vl, vh⟩
+    rw [cs c hP]
     split
     · rename_i hc; exact ha₁ _ (by simpa only [dif_pos hc] using hP)
     · rename_i hc; exact ha₂ _ (by simpa only [dif_neg hc] using hP)
@@ -1832,15 +1932,15 @@ theorem ValsB.concat_wf : {o : Bool} → {A : Obj} → {n₁ n₂ n : USize} →
     rename_i G' hG'
     simp only [Except.ok.injEq, Prod.mk.injEq] at hG
     obtain ⟨rfl, rfl⟩ := hG
-    obtain ⟨hl₁, hh₁, hb₁, hf₁, ht₁, hd₁⟩ := hx
-    obtain ⟨hl₂, hh₂, hb₂, hf₂, ht₂, hd₂⟩ := hy
+    obtain ⟨hl₁, hh₁, hb₁, hf₁, ht₁, hd₁, -⟩ := hx
+    obtain ⟨hl₂, hh₂, hb₂, hf₂, ht₂, hd₂, -⟩ := hy
     obtain ⟨cl, ch, cb, cs⟩ := catCells_cells hn hs hpn hL₂ hlo hH₂ hhi hl₁ hh₁ hb₁ hl₂ hh₂ hb₂
     have hrow := fun j => Lang.PF.concat_row hpn f₁ f₂ hG' hf₁ hf₂ j (by split <;> trivial)
     have hdj : ∀ j : Fin p.toNat, (fun j => (D'.get j).toInt) j = if hj : j.1 < m₁.toNat then
         (fun j => (d₁.get j).toInt) ⟨j.1, hj⟩ else (fun j => (d₂.get j).toInt) ⟨j.1 - m₁.toNat, by omega⟩ :=
       fun j => by simp only [Arr.concat_get hpn hD' j]; split <;> rfl
     refine ⟨cl, ch, cb, (Lang.PF.WFOn_congr _ fun _ => ⟨fun _ => trivial, fun _ => by split <;> trivial⟩).1
-      (Lang.PF.concat_wf hpn hG' hf₁ hf₂), fun c hP => ?_, fun c hP => ?_⟩
+      (Lang.PF.concat_wf hpn hG' hf₁ hf₂), fun c hP => ?_, fun c hP => ?_, ColB.valid_concat hlo, ColB.valid_concat hhi⟩
     · rw [cs _ _ _ hrow c hP]
       split
       · rename_i hc; exact ht₁ _ (by simpa only [dif_pos hc] using hP)
@@ -1884,20 +1984,8 @@ theorem Lang.PF.concat_wf : {o b : Bool} → {F : Lang.PF Obj b} → {n₁ n₂ 
       hx hy
 end
 
-/-- **The payload of an `arr` side's `ValsB.concat` is the concat of the payloads** `f₁ ++ f₂`, at the summed count `p`;
-`lo` and `hi` are `ColB.concat` of the first side's and the shifted second side's bounds (`catCells_ok`). -/
-theorem ValsB.concat_arr_payload {o : Bool} {b : Obj} {n₁ n₂ n m₁ m₂ p : USize} {lo₁ hi₁ : ColB o .i64 n₁}
-    {lo₂ hi₂ : ColB o .i64 n₂} {f₁ : ValsB false b m₁} {f₂ : ValsB false b m₂} {lo hi : ColB o .i64 n}
-    {F : ValsB false b p}
-    (h : ValsB.concat (A := .arr b) n ⟨m₁, lo₁, hi₁, f₁⟩ ⟨m₂, lo₂, hi₂, f₂⟩ = .ok ⟨p, lo, hi, F⟩) :
-    ValsB.concat p f₁ f₂ = .ok F ∧ p.toNat = m₁.toNat + m₂.toNat ∧ ∃ L₂ H₂, ColB.shift m₁.toUInt64 lo₂ = .ok L₂ ∧
-      ColB.concat n lo₁ L₂ = .ok lo ∧ ColB.shift m₁.toUInt64 hi₂ = .ok H₂ ∧ ColB.concat n hi₁ H₂ = .ok hi := by
-  simp only [ValsB.concat] at h
-  obtain ⟨-, hpn, hF, L₂, H₂, hL₂, hlo, hH₂, hhi⟩ := catCells_ok h
-  exact ⟨hF, hpn, L₂, H₂, hL₂, hlo, hH₂, hhi⟩
-
 /-- **The payload of a `fix F` side's `ValsB.concat` is the concat of the depths and of the shape rows' columns**
-`d₁ ++ d₂`, `f₁ ++ f₂` at the summed count `p`; `lo`, `hi` as in `ValsB.concat_arr_payload`. -/
+`d₁ ++ d₂`, `f₁ ++ f₂` at the summed count `p`; `lo`, `hi` as in `catCells_ok`. -/
 theorem ValsB.concat_fix_payload {o : Bool} {F : Lang.PF Obj true} {n₁ n₂ n m₁ m₂ p : USize}
     {lo₁ hi₁ : ColB o .i64 n₁} {lo₂ hi₂ : ColB o .i64 n₂} {d₁ : Arr .i64 m₁} {d₂ : Arr .i64 m₂}
     {f₁ : Lang.PF.Cols false F m₁} {f₂ : Lang.PF.Cols false F m₂} {lo hi : ColB o .i64 n} {d : Arr .i64 p}
@@ -1931,19 +2019,6 @@ theorem Tab.concat_vals {k v : Obj} {R S C : Tab k v} (h : R.concat S = .ok C) :
   rename_i V hV
   cases h
   exact ⟨hp, hK, hV⟩
-
-/-- **The `.arr` payload of `Tab.concat`'s key is the concat of the two keys' payloads** `f₁ ++ f₂` (`ValsB.concat` of
-them at the summed payload count `p`); `Tab.concat_vals` and `ValsB.concat_arr_payload`. The value side is the same at
-`Tab.concat_vals`'s third conjunct. -/
-theorem Tab.concat_key_arr_payload {b : Obj} {v : Obj} {R S C : Tab (.arr b) v} {m₁ m₂ p : USize}
-    {lo₁ hi₁ : ColB false .i64 R.n} {lo₂ hi₂ : ColB false .i64 S.n} {f₁ : ValsB false b m₁} {f₂ : ValsB false b m₂}
-    {lo hi : ColB false .i64 C.n} {F : ValsB false b p} (h : R.concat S = .ok C) (hR : R.key = ⟨m₁, lo₁, hi₁, f₁⟩)
-    (hS : S.key = ⟨m₂, lo₂, hi₂, f₂⟩) (hC : C.key = ⟨p, lo, hi, F⟩) :
-    ValsB.concat p f₁ f₂ = .ok F ∧ p.toNat = m₁.toNat + m₂.toNat := by
-  have := (Tab.concat_vals h).2.1
-  rw [hR, hS, hC] at this
-  obtain ⟨h1, h2, -⟩ := ValsB.concat_arr_payload this
-  exact ⟨h1, h2⟩
 
 /-- **`ValsB.concat` keeps `Vals.WF`**: `ValsB.concat_wf` at `P = True`. -/
 theorem Vals.concat_wf {A : Obj} {n₁ n₂ n : USize} (hn : n.toNat = n₁.toNat + n₂.toNat) {x : Vals A n₁}

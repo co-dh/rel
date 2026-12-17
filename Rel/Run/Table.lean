@@ -95,7 +95,8 @@ def writeVals {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit :=
     the parts taken as they lie; a refusal is prefixed with `path`, which an OS error already names, and one of a file
     holding another side names that side (`Db.ownHead`, read only on a refusal). -/
 def readEnc (t : QAtomicType) (nul : Bool) (path : String) :
-    IO ((n : USize) × {e : Enc // Enc.WF t n e ∧ (nul = false → Kernel.hasNul e = false)}) := do
+    IO ((n : USize) × {e : Enc // Enc.WF t n e ∧ (nul = false → Kernel.hasNul e = false) ∧
+      Kernel.foROk n e = true}) := do
   let ⟨n, e, h⟩ ← tryCatch (Db.ownMap path t nul) fun
     | .userError s => do
       match ← (Db.ownHead path).toBaseIO with
@@ -120,11 +121,9 @@ def firstRow {n : USize} (b : Arr .u1 n) : Except String (Option (Fin n.toNat)) 
     if hr : r < n.toNat then pure (some ⟨r, hr⟩) else .error s!"where: the row {r} of a column of {n} rows"
   else pure none
 
-/-- `readEnc` of a column that holds no null (an atom side's), typed from its block headers, its floats canonical: no row is a NaN
-    (`.fne` of the word with itself) or `-0` (`.eq` the word `2^63`), compared as `f64` words (`widen`). -/
-def readArr (t : QAtomicType) (path : String) : IO ((n : USize) × Arr t n) := do
-  let ⟨n, e, h⟩ ← readEnc t false path
-  let x : Arr t n := ⟨e, h.1, h.2 rfl⟩
+/-- The rows of a float column `x` (from `path`) canonical: no row is a NaN (`.fne` of the word with itself) or `-0`
+    (`.eq` the word `2^63`), compared as `f64` words (`widen`); a column of any other type passes. -/
+def floatCanon {t : QAtomicType} {n : USize} (path : String) (x : Arr t n) : IO Unit := do
   if t matches .f32 | .f64 then
     let bad ← IO.ofExcept do
       colArr .or n (← colArr .fne n x.enc x.enc .u1 t (widen t)).enc
@@ -132,6 +131,13 @@ def readArr (t : QAtomicType) (path : String) : IO ((n : USize) × Arr t n) := d
     if let some i ← IO.ofExcept (firstRow bad) then
       throw (IO.userError s!"{path}: row {i} holds the {repr t} bit pattern \
         0x{String.mk (Nat.toDigits 16 (t.word (← IO.ofExcept (x.read i))).toNat)}, which is not canonical (a NaN or -0)")
+
+/-- `readEnc` of a column that holds no null (an atom side's), typed from its block headers, its floats canonical
+    (`floatCanon`). -/
+def readArr (t : QAtomicType) (path : String) : IO ((n : USize) × Arr t n) := do
+  let ⟨n, e, h⟩ ← readEnc t false path
+  let x : Arr t n := ⟨e, h.1, h.2.1 rfl⟩
+  floatCanon path x
   return ⟨n, x⟩
 
 /-- `y`, read from `fy`, as a column of the side whose count `n` was read from `fx`: the two counts are equal. -/

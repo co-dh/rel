@@ -30,11 +30,14 @@ end Rel.Kernel
 namespace Rel.Verify
 open Rel.Kernel Enc
 
+/-- `foROk`, the test a kernel and `Db.ownMap` make, is `Enc.Valid`. -/
+theorem foROk_iff {m : USize} {e : Enc} : foROk m e = true ↔ Enc.Valid m e := by cases e <;> simp [Enc.Valid]
+
 /-- **The reader accepts exactly a valid column**: `foRWords` answers the raw words of what `Enc.Valid` admits, and
 an error at everything else. -/
 theorem foRWords_valid (what : String) (m : USize) (e : Enc) :
     (Enc.Valid m e → foRWords what m e = .ok (raw .i64 m e)) ∧ ∀ ws, foRWords what m e = .ok ws → Enc.Valid m e := by
-  have hv : foROk m e = true ↔ Enc.Valid m e := by cases e <;> simp [Enc.Valid]
+  have hv : foROk m e = true ↔ Enc.Valid m e := foROk_iff
   unfold foRWords
   refine ⟨fun h => by rw [if_pos (hv.2 h)], fun ws h => ?_⟩
   split at h

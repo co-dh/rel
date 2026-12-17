@@ -160,8 +160,27 @@ theorem splitIx_wf {r : Bool} {n : USize} {X : Vals (.prod (.arr B) .long) n}
     repeat (rw [Except.bind_eq_ok'] at h; obtain ⟨_, _, h⟩ := h)
     obtain rfl := Except.ok.inj h
     exact Vals.gather_wf ‹_› hX
+  have hV : Enc.Valid t.n (ColB.enc t.val.1.2.1) ∧ Enc.Valid t.n (ColB.enc t.val.1.2.2.1) ∧
+      Enc.Valid t.n (ColB.enc t.val.2.2.2.1) := by
+    dsimp only [Tab.splitIx] at h
+    split at h; · cases h
+    simp only [bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨w, hw, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨le, hl, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨ge, hg, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨c, hc, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨M, sel⟩, hwh, h⟩ := h; try dsimp only at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨a, ha, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨aM, haM, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨lM, hlM, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨hM, hhM, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨K, -, h⟩ := h
+    obtain rfl := Except.ok.inj h
+    exact ⟨ColB.valid_gathered (o := false) hlM, ColB.valid_gathered (o := false) haM,
+      ColB.valid_gathered (o := false) hhM⟩
   obtain ⟨M, K, lM, aM, hM, SN, EN, kw, rfl, hm63, hb, hEm, -, -, hJ, -⟩ := splitIx_spec r h hX
-  refine ⟨hK, ⟨trivial, trivial, fun j _ => ?_, hX.1.2.2.2⟩, ⟨trivial, trivial, fun j _ => ?_, hX.1.2.2.2⟩⟩ <;>
+  refine ⟨hK, ⟨trivial, trivial, fun j _ => ?_, hX.1.2.2.2.1, hV.1, hV.2.1⟩,
+    ⟨trivial, trivial, fun j _ => ?_, hX.1.2.2.2.1, hV.2.1, hV.2.2⟩⟩ <;>
   · obtain ⟨i, ⟨-, hle⟩, -, hl, ha, hh⟩ := hJ j
     have := hb i; have := hEm i
     first

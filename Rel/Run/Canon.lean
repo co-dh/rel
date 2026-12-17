@@ -30,6 +30,23 @@ def sumColsOf {va vb : USize → Type} {n : USize} {bd : Option QAtomicType}
   | .opt (t := t) _ x => .ok [(.atom t, x.enc)]
   | .gen _ tag x y => do pure ((.atom .u1, tag.enc) :: ((← cx x) ++ (← cy y)))
 
+/-- Whether a cell side's payload `f` is the positions `0 … c-1` (`Enc.isPos`) of at most `2^63` rows, so cell `[lo, hi)`
+holds `lo … hi-1`: its `(lo, hi)` decides equality and order (`spanKey_iff`). -/
+def Vals.isSpan : {B : Obj} → {c : USize} → Vals B c → Bool
+  | .atom .i64, c, f => (Arr.enc f).isPos && decide (c.toNat ≤ 2 ^ 63)
+  | _, _, _ => false
+
+/-- The key columns of a cell side over the key columns `fs` of its payload `f`: one `cells` key, or, where every row
+is owned and `f` is positions (`Vals.isSpan`), the two long columns `(lo, hi)` with every empty cell `(0, 0)`, which
+order the cells as their contents (`Tab.spanKey_iff`): `e = (lo < hi)`, then `lo * e` and `hi * e`, three passes over
+the `n` cells and none over the payload. -/
+def cellsCols {o : Bool} {B : Obj} (n c : USize) (lo hi : ColB o .i64 n) (f : Vals B c) (fs : List (AscKey × Enc)) :
+    Except String (List (AscKey × Enc)) :=
+  if !o && Vals.isSpan f then do
+    let e ← colMap .lt n (ColB.enc lo) (ColB.enc hi)
+    pure [(.atom .i64, ← colMap .mul n (ColB.enc lo) e), (.atom .i64, ← colMap .mul n (ColB.enc hi) e)]
+  else pure [(.cells n c (ColB.enc lo) (ColB.enc hi) fs, .pos)]
+
 mutual
 /-- The key columns of a side (`AscKey`), in the order of `ValsB.row`'s tuple. An `arr` side is one `cells` key over its
 `lo`, `hi` and its payload's columns, row `i` naming cell `i` (`.pos`), so equal codes are equal cells as lists. A
@@ -39,10 +56,10 @@ there (`ValsB true`), a constant, so equal codes are equal rows. -/
 def ValsB.cols : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n → Except String (List (AscKey × Enc))
   | _, .atom t, _, x => .ok [(.atom t, ColB.enc x)]
   | _, .prod _ _, _, x => do pure ((← ValsB.cols x.1) ++ (← ValsB.cols x.2))
-  | _, .arr _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
+  | _, .arr _, n, ⟨c, lo, hi, f⟩ => do cellsCols n c lo hi f (← ValsB.cols f)
   -- a set or bag cell is stored ascending by key, so equal codes are equal cells and code order is key order
-  | _, .set _, n, ⟨c, lo, hi, f⟩ | _, .bag _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
-  | _, .nonEmpty _, n, ⟨c, lo, hi, f⟩ | _, .vec _ _, n, ⟨c, lo, hi, f⟩ => do pure [(.cells n c (ColB.enc lo) (ColB.enc hi) (← ValsB.cols f), .pos)]
+  | _, .set _, n, ⟨c, lo, hi, f⟩ | _, .bag _, n, ⟨c, lo, hi, f⟩ => do cellsCols n c lo hi f (← ValsB.cols f)
+  | _, .nonEmpty _, n, ⟨c, lo, hi, f⟩ | _, .vec _ _, n, ⟨c, lo, hi, f⟩ => do cellsCols n c lo hi f (← ValsB.cols f)
   | _, .sum a b, _, s => sumColsOf (fun x => ValsB.cols (o := true) (A := a) x)
       (fun y => ValsB.cols (o := true) (A := b) y) (ValsB.view s)
   -- no column: every row of `1` is its one value

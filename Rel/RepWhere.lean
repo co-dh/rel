@@ -105,7 +105,7 @@ theorem positions_spec {B : Obj} {n : USize} {P : Tab B B} {X : Vals (.arr B) n}
       rw [← (colMap_post hbm).2 t ht, bne_comm]; rfl
     rw [← Except.ok.inj es]
     have hDn := D.n.toNat_lt_size
-    rcases Tab.index_spec hia (Tab.dom_wf hD wP).1 (Vals.gather_wf hv wX.2.2.2) ⟨t, ht⟩ with ⟨a, ea, hra⟩ | ⟨ea, hno⟩
+    rcases Tab.index_spec hia (Tab.dom_wf hD wP).1 (Vals.gather_wf hv wX.2.2.2.1) ⟨t, ht⟩ with ⟨a, ea, hra⟩ | ⟨ea, hno⟩
     · have hk : ∃ y, P.Holds (ValsB.row v ⟨t, ht⟩) y := ((Tab.dom_holds hD wP.1 _ _).1 ⟨a, hra, rfl⟩).2
       have hne : (raw .i64 T ia)[t]?.getD 0 ≠ D.n.toUInt64 := fun c => by
         have := congrArg UInt64.toNat c; rw [ea, USize.toNat_toUInt64] at this; omega

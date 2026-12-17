@@ -1361,7 +1361,8 @@ theorem groupsRuns_holds {C : Obj} {c : Tab .long C} {k : Nat} {f e : Enc}
       · omega
     · rw [dif_neg (by rw [t1, t2]; exact hm)]
       simp; omega
-  refine ⟨⟨trivial, trivial, fun r _ => hb r, trivial⟩, fun j q => ?_⟩
+  refine ⟨⟨trivial, trivial, fun r _ => hb r, trivial, ColB.valid_gathered (o := false) hlo, colMap_valid (colArr_ok hhi)⟩,
+    fun j q => ?_⟩
   obtain ⟨b, w⟩ := q
   rw [hiff j b w]
   show (∃ s, ValsB.row (o := false) (A := .long) P s = j ∧ (ValsB.row y s,
