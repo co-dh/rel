@@ -105,9 +105,7 @@ def fn : I ⟶ K × N := filterBy (𝟙 : I ⟶ I) (𝟙 - Row.dom (π₂ ≫ bi
 
 /-! `pow` (DataHaskell `x ^ i`, `i` an `Int`): the column expression `⟨c $ F, i $ F⟩ ≫ xexp`, the exponent a literal or
     a column; libm `pow` is exact on these, a negative base with an integer exponent included. `fround` (Haskell's
-    `round`: half to even, float to integral): the row `round : F ⟶ L`. A cast integer base is its own definition
-    (`af`, `vf`): `#rel_compile` reads an inline `⟨a ≫ $, …⟩ ≫ xexp` at `a`'s `i64` ("xexp runs on objects of f32, f64
-    only"). -/
+    `round`: half to even, float to integral): the row `round : F ⟶ L`. -/
 namespace Num
 
 abbrev F : Obj := .atom .f64
@@ -120,11 +118,9 @@ def three : I ⟶ L := (⊤ : I ⟶ Obj.one) ≫ {((), 3)}
 def p3 : I ⟶ F := ⟨b, (⊤ : I ⟶ Obj.one) ≫ {((), 2.0)}⟩ ≫ Row.xexp
 def p4 : I ⟶ F := ⟨b, e ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
 -- a cast integer base: by a literal, by a column; `v^v` derived on the fixture, `v = 5 3 5 1 7 2 1 3`
-def af : I ⟶ F := a ≫ (Row.«$» : L ⟶ F)
-def pa : I ⟶ F := ⟨af, three ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
-def pe : I ⟶ F := ⟨af, e ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
-def vf : I ⟶ F := x ≫ π₂ ≫ (Row.«$» : N ⟶ F)
-def pv : I ⟶ (K × N) × F := ⟨x, ⟨vf, vf⟩ ≫ Row.xexp⟩
+def pa : I ⟶ F := ⟨a ≫ (Row.«$» : L ⟶ F), three ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
+def pe : I ⟶ F := ⟨a ≫ (Row.«$» : L ⟶ F), e ≫ (Row.«$» : L ⟶ F)⟩ ≫ Row.xexp
+def pv : I ⟶ (K × N) × F := ⟨x, ⟨x ≫ π₂ ≫ (Row.«$» : N ⟶ F), x ≫ π₂ ≫ (Row.«$» : N ⟶ F)⟩ ≫ Row.xexp⟩
 def rc : I ⟶ F := {(0, 0.5), (1, 1.5), (2, 2.5), (3, -0.5), (4, -1.5), (5, 2.4), (6, 2.6), (7, -2.6)}
 def cr : I ⟶ L := rc ≫ Row.round
 -- derive `round v` on a frame whose `v` is `f64`

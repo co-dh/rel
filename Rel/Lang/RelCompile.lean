@@ -505,6 +505,12 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     -- a row's Lean word `Row.x` (how `LeanOut` prints the row `x`, `Hom`) is the row `x`, read as the word `x` where
     -- `Op.table` has it (`max` is `.arith`, which runs at `1+N`), the bare row otherwise
     if c.getPrefix == `Rel.Prog.Row then if let some r ← rowAt e c (rowsOf c) then
+      -- `$` is written `x $ F`, its target named: Lean's type of the row gives it, as the text does; left out, the
+      -- elaborator fixes it only by unification, after the number checks of an inline `⟨a ≫ $, …⟩ ≫ xexp` ran
+      if r.sym == "$" then
+        let ty ← instantiateMVars (← inferType e)
+        if let (``Rel.Prog.Hom, #[_, b]) := ty.consumeMData.getAppFnArgs then
+          unless b.hasMVar do return .op {} (.prim r.sym) [← oexp d vars b] rs
       return if (Parse.builtin r.sym).isSome then word r.sym rs else .op {} (.prim r.sym) [] rs
     -- a prelude declaration that is a row's constant (`Prim.prelude`) and that no compiled prelude program holds (left
     -- out, or the prelude being compiled) runs as that row, as `Expand.useDef` runs the `rel_program` prelude's; so does
