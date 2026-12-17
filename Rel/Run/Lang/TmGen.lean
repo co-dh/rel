@@ -493,8 +493,9 @@ inductive Tm.FilterBody {B : Obj} (kp kx : Nat) : Tm .long B → Prop
       (hd : d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)])
       (ha : a.sym = ascRow.sym ∧ a.objs .long .long [(.long, .long)] = ascRow.objs .long .long [(.long, .long)])
       (hp : p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)]) :
-      Tm.FilterBody kp kx (.comp (.comp (.arg (.prim d) (.var (A := .long) (B := B) kx))
-        (.arg (.prim a) (.arg (.arg (.prim p) (.var (A := .long) (B := B) kx)) (.var (A := B) (B := B) kp))))
+      Tm.FilterBody kp kx (.comp (B := .long) (.comp (B := .long) (.arg (.prim d) (.var (A := .long) (B := B) kx))
+        (.arg (C := .long) (D := .long) (.prim a) (.arg (.arg (.prim p) (.var (A := .long) (B := B) kx))
+          (.var (A := B) (B := B) kp))))
         (.var (A := .long) (B := B) kx))
 
 /-- `b` as `Tm.FilterBody` matches it. -/
