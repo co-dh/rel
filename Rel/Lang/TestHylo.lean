@@ -7,8 +7,7 @@ rel_module
     `μX : c (𝟙 + ((X×𝟙)×X)) [nil, join]`. `E = {a,b,c,d,e,f,g,h,i,m}` as the codes `0 … 9`. Expected rows worked by
     hand. Not ported: `total = hylo(⟨𝟙, kids⟩, S)` and its `test total = totalμ` (a rel_module has no `hylo` of the
     functor `E × L(X)`, only `hyloL` of the list functor: a tree datatype, owner J: last); `hyloCycle` (the old run's
-    error text for a cyclic coalgebra, a `rel_program` front-end message). The old text front end's `hylos`,
-    `hyloCycle`, `quicksort` stay in `Rel.Lang.TestHyloText`. -/
+    error text for a cyclic coalgebra, a `rel_program` front-end message). -/
 
 namespace Rel.Lang.TestHylo
 open Rel Rel.Prog Rel.Prelude

@@ -13,8 +13,6 @@ import Rel.Programs.Prefix
 import Rel.Programs.Quicksort
 import Rel.Programs.Selsort
 import Rel.Programs.Wumpus
-import Rel.Lang.EmbedTest
-import Rel.Lang.ModuleTest
 import Rel.Lang.Test
 import Rel.Lang.TestArcs
 import Rel.Lang.TestAsc
@@ -31,7 +29,6 @@ import Rel.Lang.TestAtomLit
 import Rel.Lang.TestDetab
 import Rel.Lang.TestEdit
 import Rel.Lang.TestFrame
-import Rel.Lang.TestFrameSpec
 import Rel.Lang.TestFrameApp
 import Rel.Lang.TestFrameBench
 import Rel.Lang.TestFrameBound
@@ -58,7 +55,6 @@ import Rel.Lang.TestGenericNum
 import Rel.Lang.TestGenericN
 import Rel.Lang.TestGroups
 import Rel.Lang.TestHylo
-import Rel.Lang.TestHyloText
 import Rel.Lang.TestKnapsack
 import Rel.Lang.TestMss
 import Rel.Lang.TestPivotDisk

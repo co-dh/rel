@@ -7,7 +7,7 @@ rel_module
     `sort(Q)°`: a converse of a prelude definition compiles to a `Decl`, not a run (`prog.c2 : Decl`). `K = {a,b,c,d}` and `Ch = {p,q}` as
     the codes `0 …`. Each old `print` and spec check is a definition and a `#guard` on its rows worked by hand, compared as
     a set. The type check of the prelude, `prims`, the infix operators (the old parser's precedence), `trips`,
-    `readsAll`, `errAt` and `afterErr` (the old text front end) stay in `Rel.Lang.Test.PreludeText`. -/
+    `readsAll`, `errAt` and `afterErr` went with the old text front end. -/
 
 namespace Rel.Lang.Test.preludeRows
 open Rel Rel.Prog Rel.Prelude
