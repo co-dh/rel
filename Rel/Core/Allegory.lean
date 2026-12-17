@@ -2537,7 +2537,8 @@ theorem dom_graph (f : α → β) : Allegory.dom (C := RelObj) (X := .of α) (Y 
 theorem rpair_eq_pair (R : Rel γ α) (S : Rel γ β) :
     rpair R S = Allegory.pair (C := RelObj) (X := .of γ) (P := .of (α × β)) (A := .of α) (B := .of β)
       Rel.π₁ Rel.π₂ R S :=
-  ext fun _ _ => ⟨fun ⟨r, s⟩ => ⟨⟨_, r, rfl⟩, _, s, rfl⟩, fun ⟨⟨_, r, h1⟩, _, s, h2⟩ => ⟨h1 ▸ r, h2 ▸ s⟩⟩
+  calc rpair R S = Allegory.pair (C := RelObj) (X := RelObj.of γ) (P := RelObj.of (α × β)) (A := RelObj.of α)
+        (B := RelObj.of β) Rel.π₁ Rel.π₂ R S := by rel_step [Allegory.pair] (rpair_eq_meet_proj R S)
 
 /-- `X ⟨R,S⟩ ⊑ ⟨X R, X S⟩` (B&dM p.93, first step of (8.3.2c)): `comp_pair_le` at `isProduct`. -/
 theorem comp_rpair_le (X : Rel δ γ) (R : Rel γ α) (S : Rel γ β) : X ≫ rpair R S ≤ rpair (X ≫ R) (X ≫ S) :=
@@ -2604,29 +2605,37 @@ theorem rpair_swap (R : Rel γ α) (S : Rel γ β) : rpair R S ≫ rpair Rel.π�
 
 /-- `inl [R,S] = R`. -/
 theorem inl_junc (R : Rel α γ) (S : Rel β γ) : inl ≫ junc R S = R :=
-  DistributiveAllegory.inl_junc (C := RelObj) (Z := .of γ) isCoproduct R S
+  calc inl ≫ junc R S = R := by
+        rel_step [] (DistributiveAllegory.inl_junc (C := RelObj) (Z := RelObj.of γ) isCoproduct R S)
 
 /-- `inr [R,S] = S`. -/
 theorem inr_junc (R : Rel α γ) (S : Rel β γ) : inr ≫ junc R S = S :=
-  DistributiveAllegory.inr_junc (C := RelObj) (Z := .of γ) isCoproduct R S
+  calc inr ≫ junc R S = S := by
+        rel_step [] (DistributiveAllegory.inr_junc (C := RelObj) (Z := RelObj.of γ) isCoproduct R S)
 
 /-- `[R,S] T = [R T, S T]`. -/
 theorem junc_comp (R : Rel α γ) (S : Rel β γ) (T : Rel γ δ) : junc R S ≫ T = junc (R ≫ T) (S ≫ T) :=
-  DistributiveAllegory.junc_comp (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (W := .of δ) (i := inl) (j := inr) R S T
+  calc junc R S ≫ T = junc (R ≫ T) (S ≫ T) := by
+        rel_step [] (DistributiveAllegory.junc_comp (C := RelObj) (S := RelObj.of (α ⊕ β)) (Z := RelObj.of γ)
+          (W := RelObj.of δ) (i := inl) (j := inr) R S T)
 
 /-- `(R + S) [T,U] = [R T, S U]`, `R + S` the sum map `[R inl, S inr]`. -/
 theorem sumMap_junc {ε : Type u} (R : Rel α γ) (S : Rel β δ) (T : Rel γ ε) (U : Rel δ ε) :
     junc (R ≫ inl) (S ≫ inr) ≫ junc T U = junc (R ≫ T) (S ≫ U) :=
-  DistributiveAllegory.sumMap_junc (C := RelObj) (S := .of (α ⊕ β)) (Z := .of ε) (i := inl) (j := inr) isCoproduct
-    R S T U
+  calc junc (R ≫ inl) (S ≫ inr) ≫ junc T U = junc (R ≫ T) (S ≫ U) := by
+        rel_step [] (DistributiveAllegory.sumMap_junc (C := RelObj) (S := RelObj.of (α ⊕ β)) (Z := RelObj.of ε)
+          (i := inl) (j := inr) isCoproduct R S T U)
 
 @[rel_recip] theorem junc_sumMap_recip (R : Rel α γ) (S : Rel β δ) :
     (junc (R ≫ inl) (S ≫ inr))° = junc (R° ≫ inl) (S° ≫ inr) :=
-  DistributiveAllegory.junc_sumMap_recip (C := RelObj) (S := .of (α ⊕ β)) (S' := .of (γ ⊕ δ)) (i := inl) (j := inr)
-    (i' := inl) (j' := inr) R S
+  calc (junc (R ≫ inl) (S ≫ inr))° = junc (R° ≫ inl) (S° ≫ inr) := by
+        rel_step [] (DistributiveAllegory.junc_sumMap_recip (C := RelObj) (S := RelObj.of (α ⊕ β))
+          (S' := RelObj.of (γ ⊕ δ)) (i := inl) (j := inr) (i' := inl) (j' := inr) R S)
 
 theorem junc_eta (T : Rel (α ⊕ β) γ) : junc (inl ≫ T) (inr ≫ T) = T :=
-  DistributiveAllegory.junc_eta (C := RelObj) (X := .of α) (Y := .of β) (S := .of (α ⊕ β)) (Z := .of γ) isCoproduct T
+  calc junc (inl ≫ T) (inr ≫ T) = T := by
+        rel_step [] (DistributiveAllegory.junc_eta (C := RelObj) (X := RelObj.of α) (Y := RelObj.of β)
+          (S := RelObj.of (α ⊕ β)) (Z := RelObj.of γ) isCoproduct T)
 
 /-- `[R, S] = [R', S'] ↔ R = R' ∧ S = S'` (B&dM 5.9): `⟹` is `junc_inj_left`, `_right`; an Iff as `juncEq` is. -/
 theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' ↔ R = R' ∧ S = S' :=
@@ -2635,21 +2644,27 @@ theorem junc_inj {R R' : Rel α γ} {S S' : Rel β γ} : junc R S = junc R' S' �
       (Z := .of γ) isCoproduct e⟩, fun ⟨e₁, e₂⟩ => e₁ ▸ e₂ ▸ rfl⟩
 
 @[rel_recip low] theorem junc_recip (R : Rel α γ) (S : Rel β γ) : (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) :=
-  DistributiveAllegory.junc_recip (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R S
+  calc (junc R S)° = (R° ≫ inl) ⊔ (S° ≫ inr) := by
+        rel_step [] (DistributiveAllegory.junc_recip (C := RelObj) (S := RelObj.of (α ⊕ β)) (Z := RelObj.of γ)
+          (i := inl) (j := inr) R S)
 
 @[gcongr] theorem junc_mono {R R' : Rel α γ} {S S' : Rel β γ} (hR : R ≤ R') (hS : S ≤ S') : junc R S ≤ junc R' S' :=
-  DistributiveAllegory.junc_mono (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) hR hS
+  calc junc R S ≤ junc R' S' := by
+        rel_step [] (DistributiveAllegory.junc_mono (C := RelObj) (S := RelObj.of (α ⊕ β)) (Z := RelObj.of γ)
+          (i := inl) (j := inr) hR hS)
 
 /-- `[R ∪ R', S ∪ S'] = [R, S] ∪ [R', S']`: the coproduct of relations keeps joins. -/
 theorem junc_sup (R R' : Rel α γ) (S S' : Rel β γ) : junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' :=
-  DistributiveAllegory.junc_sup (C := RelObj) (S := .of (α ⊕ β)) (Z := .of γ) (i := inl) (j := inr) R R' S S'
+  calc junc (R ⊔ R') (S ⊔ S') = junc R S ⊔ junc R' S' := by
+        rel_step [] (DistributiveAllegory.junc_sup (C := RelObj) (S := RelObj.of (α ⊕ β)) (Z := RelObj.of γ)
+          (i := inl) (j := inr) R R' S S')
 
 /-- `[⟨R₁,S₁⟩, ⟨R₂,S₂⟩] = ⟨[R₁,R₂], [S₁,S₂]⟩` (B&dM Ex 5.13): `DistributiveAllegory.junc_pair` at `isCoproduct`,
     `isProduct`. -/
 theorem junc_rpair (R₁ : Rel α γ) (S₁ : Rel α δ) (R₂ : Rel β γ) (S₂ : Rel β δ) :
     junc (rpair R₁ S₁) (rpair R₂ S₂) = rpair (junc R₁ R₂) (junc S₁ S₂) :=
   calc junc (rpair R₁ S₁) (rpair R₂ S₂) = rpair (junc R₁ R₂) (junc S₁ S₂) := by
-        rel_step [rpair_eq_pair] (DistributiveAllegory.junc_pair (C := RelObj) (S := .of (α ⊕ β)) (P := .of (γ × δ))
+        rel_step [rpair_eq_pair] (DistributiveAllegory.junc_pair (C := RelObj) (S := RelObj.of (α ⊕ β)) (P := RelObj.of (γ × δ))
           (p := Rel.π₁) (q := Rel.π₂) isCoproduct R₁ S₁ R₂ S₂)
 
 /-- A coreflexive is below `𝟙`: `corefl P ⊑ 𝟙`, the set-model fact every coreflexive class law at `RelObj` needs. -/

@@ -116,7 +116,12 @@ theorem modular (R : Rel α β) (S : Rel β γ) (T : Rel α γ) : (R ≫ S) ⊓ 
   fun _ _ ⟨b, h, h'⟩ => ⟨b, hR _ _ h, hS _ _ h'⟩
 
 @[gcongr] theorem rpair_mono {R R' : Rel γ α} {S S' : Rel γ β} (hR : R ≤ R') (hS : S ≤ S') :
-    rpair R S ≤ rpair R' S' := fun _ _ ⟨h, h'⟩ => ⟨hR _ _ h, hS _ _ h'⟩
+    rpair R S ≤ rpair R' S' :=
+  calc rpair R S ≤ R ≫ (graph Prod.fst : Rel (α × β) α)° ⊓ S ≫ (graph Prod.snd : Rel (α × β) β)° :=
+        ge_of_eq (rpair_eq_meet_proj R S)
+    _ ≤ R' ≫ (graph Prod.fst : Rel (α × β) α)° ⊓ S' ≫ (graph Prod.snd : Rel (α × β) β)° :=
+        inf_le_inf (comp_mono hR le_rfl) (comp_mono hS le_rfl)
+    _ = rpair R' S' := rpair_eq_meet_proj R' S'
 
 @[gcongr] theorem recip_mono {R R' : Rel α β} (h : R ≤ R') : R° ≤ R'° := fun b a => h a b
 
