@@ -815,7 +815,7 @@ open Core.PowerAllegory in
     `Core.InitialAlgebra.thinningList` at `Sorting.spec`, read through `hP`, `hSp` (the program fold as `I.fold`:
     `Lang.foldDen_eq_fold` on snoc arrays, `Prog.foldInitial` on non-empty ones), `lamEst` at `∋` (`setify est(R)` is
     `spec.minL R`) and at `Sp`. -/
-theorem thinningFold {X A : Obj} {F : Core.Relator} (I : Core.InitialAlgebra F.toMonoRelator X.El)
+@[rel law] theorem thinningFold {X A : Obj} {F : Core.Relator} (I : Core.InitialAlgebra F.toMonoRelator X.El)
     (C : Core.ListCp F Core.Sorting.spec) (D : Core.BinThin F A.El) (E : X ⟶ X) (P : X ⟶ A.L) (Sp : X ⟶ A)
     (h : _root_.Rel (F.F A.L.El) A.L.El) (s : _root_.Rel (F.F A.El) A.El) (hP : P = I.fold h) (hSp : Sp = I.fold s)
     (hS : s = Core.Rel.graph D.f₁ ≫ D.p₁ ⊔ Core.Rel.graph D.f₂ ≫ D.p₂)
