@@ -56,7 +56,7 @@ open Rel.Programs.knapsack in
 /-- **knap-laws** at the program's data, companion (8.4.1a) (p.95; B&dM p.206): the thinned fold refines the
     specification, `knap ⊑ s`. Theorem 8.2 runs at the integer orders `Rz`, `Qz`, `Wz`, whose premises hold over every
     packing (`knapThinningZ`); on the invariant packings `X` reaches (`xInv`) they are the program's `R`, `Q`, `within`
-    (`knapPU`, `knapLamU`, `estU`, `knapFoldInvZ`); `Λ` fuses with the map `X` (`lamFusion`) and `knapSpec` closes. -/
+    (`knapPU`, `knapLamU`, `estU`, `knapFoldInvZ`); `Λ` fuses with the map `X` (`knapLamX`) and `knapSpec` closes. -/
 theorem knapRefines : knap ≤ s :=
   calc knap = X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := rfl
     _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by rel_step [] xInv.symm
@@ -69,7 +69,7 @@ theorem knapRefines : knap ≤ s :=
     _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est R := by rel_step [] estU.symm
     _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] knapLamU.symm
     _ = X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] xInv
-    _ = Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] (lamFusion (⦇nil, snoc ≫ Wz ⊔ π₁⦈ : Item.L ⟶ Item.L) xEntire xSimple).symm
+    _ = Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] knapLamX.symm
     _ = Λ (X ≫ D ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] xInv.symm
     _ = Λ (X ≫ D ≫ ⦇nil, S⦈) ≫ est R := by rel_step [] knapFoldInvZ
     _ = p := by rel_step [Rel.Programs.knapsack.p] xInv

@@ -880,23 +880,23 @@ theorem xLam : ∃ T : K ⟶ Item, X = Λ T ≫ elems ∧ ∀ k b, T k b → b �
     rcases h with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ |
       ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [allItems]⟩
 
-/-- `X` is entire: every instance has its finite set of items -/
-@[rel law] theorem xEntire : dom (X : K ⟶ Item.L) = 𝟙 := by
+/-- `X` is a map (each instance has one finite set of items, held as one array), so `Λ` of the specification fold
+    after it fuses: `Λ(X ⦇nil, snoc Wz ∪ π₁⦈) = X Λ⦇nil, snoc Wz ∪ π₁⦈` (`lamFusion`). -/
+@[rel law] theorem knapLamX : (Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) : K ⟶ Item.L.P) = X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ := by
   obtain ⟨T, hX, hT⟩ := xLam
-  rw [hX]
-  have h1 := lamBoundEntire (R := T) fun k => ⟨allItems, hT k⟩
-  refine Core.Rel.ext fun k k' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
-  subst e
-  have h2 : dom (Λ T) k k := by rw [h1]
-  obtain ⟨s, hs, -⟩ := h2.2
-  exact ⟨Obj.elems s, ⟨s, hs, rfl⟩, s, hs, rfl⟩
-
-/-- `X` is simple: one set, one array -/
-@[rel law] theorem xSimple : (X : K ⟶ Item.L)° ≫ X ≤ 𝟙 := by
-  obtain ⟨T, hX, -⟩ := xLam
-  rw [hX]
-  rintro l l' ⟨k, ⟨s, hs, e⟩, ⟨s', hs', e'⟩⟩
-  obtain rfl : s = s' := lamSimple T s s' ⟨k, hs, hs'⟩
-  exact elemsSimple _ _ ⟨s, e, e'⟩
+  have he : dom (X : K ⟶ Item.L) = 𝟙 := by
+    rw [hX]
+    have h1 := lamBoundEntire (R := T) fun k => ⟨allItems, hT k⟩
+    refine Core.Rel.ext fun k k' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+    subst e
+    have h2 : dom (Λ T) k k := by rw [h1]
+    obtain ⟨s, hs, -⟩ := h2.2
+    exact ⟨Obj.elems s, ⟨s, hs, rfl⟩, s, hs, rfl⟩
+  have hs : (X : K ⟶ Item.L)° ≫ X ≤ 𝟙 := by
+    rw [hX]
+    rintro l l' ⟨k, ⟨s, hs, e⟩, ⟨s', hs', e'⟩⟩
+    obtain rfl : s = s' := lamSimple T s s' ⟨k, hs, hs'⟩
+    exact elemsSimple _ _ ⟨s, e, e'⟩
+  exact lamFusion _ he hs
 
 end Rel.Programs.knapsack
