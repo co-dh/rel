@@ -450,41 +450,71 @@ def Tm.cmpLit? {E : Obj} (S : Tm .long E) : Option ((lt : Bool) × (R : Tab .lon
     else none
   | _ => none
 
-/-- `dom(S)` at `A ⟶ A` (`r` the row `domRow`) given `S`'s run row-aligned `sf` (`Tm.filt?`): every row kept where
-    `S` relates it, a comparison with a literal (`Tm.cmpLit?`) by one `colMap`. Outside `Tm.filt?`, whose
-    termination proof loses its size facts under the casts. -/
+/-- The rows of `n` a filter still keeps: `none` every row, `some (K, sel)` the `K` positions `sel`, ascending. -/
+abbrev Surv := Option (USize × Enc)
+
+/-- How many rows `s` keeps of `n`: the length of a mask over them. -/
+def Surv.len (n : USize) : Surv → USize
+  | none => n
+  | some (k, _) => k
+
+/-- `s` narrowed to the rows its mask `m` (`0`/`1` words over `Surv.len n s` rows) keeps: `whereCol` over them,
+    the positions composed with `s`'s (`kgather`). -/
+def Surv.narrow (n : USize) (s : Surv) : Option Enc → Except String Surv
+  | none => pure s
+  | some b => do
+    let (k, q) ← whereCol (Surv.len n s) b
+    match s with
+    | none => pure (some (k, q))
+    | some (k', p) => pure (some (k, ← kgather k q k' p))
+
+/-- `dom(S)` at `A ⟶ A` (`r` the row `domRow`) given `S`'s run `sf` (`Tm.filt?`): every row kept where `S` relates
+    it, a comparison with a literal (`Tm.cmpLit?`) by one `colMap` of its column read at the survivors only. Outside
+    `Tm.filt?`, whose termination proof loses its size facts under the casts. -/
 def Tm.domFilt {A B C D : Obj} (r : Prim) (S : Tm C D)
-    (sf : Option ((n : USize) → Vals C n → Except String (Vals D n × Option Enc))) :
-    Option ((n : USize) → Vals A n → Except String (Vals B n × Option Enc)) :=
+    (sf : Option ((n : USize) → Vals C n → Surv → Except String (Vals D n × Option Enc))) :
+    Option ((n : USize) → Vals A n → Surv → Except String (Vals B n × Option Enc)) :=
   if h : A = B ∧ A = C ∧ r.sym = domRow.sym ∧ r.objs A A [(A, D)] = domRow.objs A A [(A, D)] then by
     obtain ⟨hB, hC, -⟩ := h; subst hB hC
     exact
-      let gen := sf.map fun g n x => do let (_, m) ← g n x; pure (x, m)
+      let gen := sf.map fun g n x s => do let (_, m) ← g n x s; pure (x, m)
       if hA : A = .long then by
         subst hA
         exact match S.cmpLit? with
-        | some ⟨lt, R, w⟩ => some fun n x => do
+        | some ⟨lt, R, w⟩ => some fun n x s => do
             let c ← Arr.read R.key ⟨0, by cases w; omega⟩
-            let m ← colMap .first n (Arr.enc x) (Arr.enc x) .i64 .i64 [] [(if lt then .lt else .gt, c.toUInt64)]
+            let ch : List (Kernel.Op × UInt64) := [(if lt then .lt else .gt, c.toUInt64)]
+            let m ← match s with
+              | none => colMap .first n (Arr.enc x) (Arr.enc x) .i64 .i64 [] ch
+              | some (k, p) => do let v ← Arr.gather k p x; colMap .first k v.enc v.enc .i64 .i64 [] ch
             pure (x, some m)
         | none => gen
       else gen
   else none
 
-/-- `t` run row-aligned on `n` rows `x` of its source (owner decision T: a coreflexive runs on a row-aligned
-    domain): the rows it maps them to and a 0/1 word per row, `none` where every word is `1`, row `i` related to its
-    image exactly where its word is `1`. A selection (`Tm.sel?`) keeps every row; `dom(S)` keeps a row where `S`
-    relates it, a comparison with a literal (`Tm.cmpLit?`) one `colMap`; a composition `and`s its two masks; a
-    nullary call of a closed body is its body. -/
-def Tm.filt? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Except String (Vals B n × Option Enc))
+/-- `t` run on the survivors `s` of `n` rows `x` of its source (owner decision T: a coreflexive runs on a row-aligned
+    domain): the rows it maps them to, still `n`-row aligned, and a 0/1 word per survivor, `none` where every word is
+    `1`, survivor `j` related to its image exactly where its word is `1`. A selection (`Tm.sel?`) keeps every row;
+    `dom(S)` keeps a row where `S` relates it, a comparison with a literal (`Tm.cmpLit?`) one `colMap` over the
+    survivors; a composition `and`s its two masks; a nullary call of a closed body is its body. -/
+def Tm.filt? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Surv → Except String (Vals B n × Option Enc))
   | _, _, .comp R S => do
     let f ← R.filt?; let g ← S.filt?
-    pure fun n x => do let (y, m) ← f n x; let (z, m') ← g n y; pure (z, ← maskAnd n m m')
+    pure fun n x s => do let (y, m) ← f n x s; let (z, m') ← g n y s; pure (z, ← maskAnd (Surv.len n s) m m')
   | _, _, .arg (.prim r) S => Tm.domFilt r S S.filt?
   | _, _, .call [] _ _ _ b => if b.fv = [] then b.filt? else none
-  | _, _, t => t.sel?.map fun f n x => pure (f n x, none)
+  | _, _, t => t.sel?.map fun f n x _ => pure (f n x, none)
 termination_by _ _ t => t.size
 decreasing_by all_goals simp only [Tm.size] at *; omega
+
+/-- `t` as conjuncts run in the order written: each factor of its composition spine is a filter (`Tm.filt?`) run on
+    the survivors `s` only, whose mask narrows them (`Surv.narrow`) before the next factor, so the first factor reads
+    every row and each later one gathers its column at the survivors. -/
+def Tm.keep? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → Surv → Except String (Vals B n × Surv))
+  | _, _, .comp R S => do
+    let f ← R.keep?; let g ← S.keep?
+    pure fun n x s => do let (y, s₁) ← f n x s; g n y s₁
+  | _, _, t => t.filt?.map fun f n x s => do let (y, m) ← f n x s; pure (y, ← Surv.narrow n s m)
 
 /-- `b` is the body of `filterBy(p, x) ≜ dom(x) asc(pull(x, p)) x` (`Rel/Programs/Frame`), `x` the variable `kx` at
     `ℕ ⟶ B` and `p` the variable `kp ≠ kx` at `B ⟶ B`, its rows `domRow`, `ascRow`, `pullRow` by symbol and objects. -/
@@ -515,23 +545,21 @@ def Tm.filterBody? {B : Obj} (kp kx : Nat) (b : Tm .long B) : Option (PLift (Tm.
     else none
   | _ => none
 
-/-- Whether the keys of `x` are its positions (`Tab.keysArePos`), and then `x`'s rows where the mask `m` of its values
-    is `1` (`whereCol`, `ValsB.gather`), numbered `0 … k-1`: `filterBy`'s answer; `none` where the keys are not the
-    positions, or are too many for an `i64` key to number (`Tab.distinctRuns`'s bound). -/
-def Tab.filterPos {B : Obj} (m : (n : USize) → Vals B n → Except String (Vals B n × Option Enc)) (x : Tab .long B) :
+/-- Whether the keys of `x` are its positions (`Tab.keysArePos`), and then `x`'s rows that `m` keeps of all of them
+    (`Tm.keep?`), gathered (`ValsB.gather`) and numbered `0 … k-1`: `filterBy`'s answer; `none` where the keys are
+    not the positions, or are too many for an `i64` key to number (`Tab.distinctRuns`'s bound). -/
+def Tab.filterPos {B : Obj} (m : (n : USize) → Vals B n → Surv → Except String (Vals B n × Surv)) (x : Tab .long B) :
     Except String (Option (Tab .long B)) := do
   if 2 ^ 63 ≤ x.n.toNat then return none
   if !(← x.keysArePos) then return none
-  match (← m x.n x.val).2 with
+  match (← m x.n x.val none).2 with
   | none => return some x
-  | some b =>
-    let (k, sel) ← whereCol x.n b
-    return some ⟨k, ← Arr.pos k, ← ValsB.gather k sel x.val⟩
+  | some (k, sel) => return some ⟨k, ← Arr.pos k, ← ValsB.gather k sel x.val⟩
 
 /-- `filterBy(p, X)` fused (CLAUDE.md Goal: tied to its definition by `GenK.filterBy_sound`): `X`'s table, its values'
-    mask `m` (`Tm.filt?` of `p`), the rows kept (`Tab.filterPos`); `other`, the definition run as written, where
+    survivors `m` (`Tm.keep?` of `p`), the rows kept (`Tab.filterPos`); `other`, the definition run as written, where
     `X` runs to no table or its keys are not its positions. -/
-def GenK.filterBy {B : Obj} (m : (n : USize) → Vals B n → Except String (Vals B n × Option Enc)) (X : Rel .long B)
+def GenK.filterBy {B : Obj} (m : (n : USize) → Vals B n → Surv → Except String (Vals B n × Surv)) (X : Rel .long B)
     (other : Unit → Rel .long B) : Rel .long B :=
   .lazy fun _ => match X.runE {} with
     | .ok x => match Tab.filterPos m x with
@@ -539,14 +567,14 @@ def GenK.filterBy {B : Obj} (m : (n : USize) → Vals B n → Except String (Val
       | _ => other ()
     | .error _ => other ()
 
-/-- `f x` with `f = c(p)`, `c` a call whose body is `filterBy`'s (`Tm.filterBody?`) and `p` a mask (`Tm.filt?`), runs as
+/-- `f x` with `f = c(p)`, `c` a call whose body is `filterBy`'s (`Tm.filterBody?`) and `p` conjuncts (`Tm.keep?`), runs as
     `GenK.filterBy` of `x`'s code `xc`; any other `f x` as `other xc`, `xc` built once. Outside `Tm.gen`, as `Tm.treeMapGen`. -/
 def Tm.filterGen {A B C D : Obj} (f : Tm A B) (xc : Rel C D) (other : Rel C D → Rel A B) : Rel A B :=
   match f with
   | .arg (C := P₁) (D := P₂) (.call [kp, kx] _ _ _ b) p =>
     if h : A = .long ∧ C = .long ∧ B = D ∧ B = P₁ ∧ B = P₂ then by
       obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
-      exact match Tm.filterBody? kp kx b, p.filt? with
+      exact match Tm.filterBody? kp kx b, p.keep? with
         | some _, some m => GenK.filterBy m xc fun _ => other xc
         | _, _ => other xc
     else other xc
