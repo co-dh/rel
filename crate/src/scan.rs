@@ -1084,6 +1084,15 @@ impl Scan<'_> {
         }
         Some(w.unwrap_or(0))
     }
+    /// Per block: true where no metadata-only answer exists, so `konst_blk` and `block_span` are `None`. That is a map of
+    /// one `x` by an op whose span needs one operand constant (`map_span`'s steps; `konst_blk`'s runs take `-` and the
+    /// compares), neither operand's block constant after `pre`. Empty where the op or shape leaves every block open.
+    fn varies(&self) -> Vec<bool> {
+        let [x] = self.xs else { return Vec::new() };
+        if matches!(self.op, 1 | 9..=14 | 18 | 19) || self.op == NULL { return Vec::new() }
+        (0..self.seg_cls.len()).map(|b| self.seg_cls[b].0 == SegCls::All
+            && self.col_konst(&self.seed, b).is_none() && self.col_konst(x, b).is_none()).collect()
+    }
     /// Operand `i`'s column and the `delta` of a span that answers it as that column `+ delta`.
     fn shift_of<'s>(&self, (col, s): (&Col<'s>, Span)) -> Option<(Coc<'s>, i64)> {
         match s.shape { Shape::Aff(1, d) => Some((col.words()?, d)), _ => None }
@@ -1260,6 +1269,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         /// the answer's step; a block word off its first word's lattice sets `off`, and the answer is written again at 1
         step: u64,
         off: &'b core::sync::atomic::AtomicBool,
+        /// block `b` has no metadata-only answer (`Scan::varies`), so every probe declines it at one read
+        varies: Vec<bool>,
     }
     impl ScanProd<'_, '_> {
         /// The answer words of the rows `lo ..` (one block) into `o`, each cut by `low`.
@@ -1280,7 +1291,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
         }
         /// Block `b`'s one answer word where metadata prove every row holds it.
         fn word(&self, b: usize) -> Option<u64> {
-            if self.has_nul { return None }
+            if self.has_nul || self.varies.get(b) == Some(&true) { return None }
             Some(match self.r.konst_blk(b) {
                 Some(w) => self.post.iter().fold(w, |acc, &(o, k)| op_word(o, k, acc)),
                 None => (0..2).find_map(|i| self.r.block_span(i, b, self.post).filter(|(_, s)| s.lo == s.hi))?.1.lo as u64,
@@ -1296,7 +1307,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             }, lo, nb, w, buf)
         }
         fn shift(&self, b: usize) -> Option<(Coc<'_>, usize, i64)> {
-            if self.has_nul || self.low != !0 { return None }
+            if self.has_nul || self.low != !0 || self.varies.get(b) == Some(&true) { return None }
             let (c, delta) = (0..2).find_map(|i| self.r.block_span(i, b, self.post).and_then(|s| self.r.shift_of(s)).filter(|(c, d)| crate::enc::shiftable(c, b, b, self.r.n, 8, *d)))?;
             if b == self.last >> crate::DEFAULT_LG {
                 let v = (c.get(self.last) as u64).wrapping_add(delta as u64);
@@ -1305,6 +1316,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             Some((c, b, delta))
         }
         fn scale(&self, b: usize) -> Option<crate::enc::ScaledBlock<'_>> {
+            if self.varies.get(b) == Some(&true) { return None }
             // any map whose span on the block is `c·x + d` (pre, the op against a constant, post), `c = 1` being `shift`'s
             let (col, c, d, s) = (0..2).filter(|&i| self.scale[i]).find_map(|i| self.r.block_span(i, b, self.post).and_then(|(col, s)| match s.shape {
                 Shape::Aff(c, d) if c != 0 && c != 1 => Some((col, c, d, s)),
@@ -1336,7 +1348,7 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             true
         }
         fn ends(&self, b: usize) -> Option<(i64, i64)> {
-            if self.has_nul { return None }
+            if self.has_nul || self.varies.get(b) == Some(&true) { return None }
             if let Some(s) = self.scale(b) { return Some((s.min, s.max)) }
             if let Some(v) = self.word(b) { return Some((v as i64, v as i64)) }
             let r = self.r;
@@ -1352,7 +1364,8 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
     }
     let post_divisors = ChainDivisor::prepare(post);
     let off = core::sync::atomic::AtomicBool::new(false);
-    let mut prod = ScanProd { r, post, post_divisors: &post_divisors, low, cut, last, fin: &fin, has_nul, scale, step: want.map_or(1, |w| w.1), off: &off };
+    let mut prod = ScanProd { r, post, post_divisors: &post_divisors, low, cut, last, fin: &fin, has_nul, scale, step: want.map_or(1, |w| w.1), off: &off,
+        varies: r.varies() };
     if ends {
         // only the blocks holding a segment's last row are folded (from their carry), and only those rows are kept
         let bs: Vec<(usize, usize, usize)> = Grid { n, lg: crate::DEFAULT_LG }.walk().collect();
@@ -1526,6 +1539,44 @@ mod kscan_tests {
         for (ends, no_min) in [(false, false), (true, false), (false, true), (true, true)] {
             assert_eq!(kscan(op, rev, s, t, n, g.map(|g| g.borrow()), &bs, pre, post, ends, no_min).map(|(o, v)| (parts(&o), v)), model(ends, no_min), "op {op} rev {rev} s {s} t {t} n {n} ends {ends} no_min {no_min}");
         }
+    }
+    /// The tick notional map (`colArr .mul`: `price * size`) over the tick table's own column files, 1 thread:
+    /// `TICK_DIR=/data/tmp/rel-tick-bench/1e7/tick QLEAN_THREADS=1 cargo test --release -- --ignored kscan_mul_bench --nocapture`
+    #[test] #[ignore] fn kscan_mul_bench() {
+        extern crate std;
+        let d = std::env::var("TICK_DIR").expect("kscan_mul_bench: TICK_DIR names the tick table directory");
+        let col = |c: &str| -> (usize, O) {
+            let p = std::ffi::CString::new(std::format!("{d}/{c}")).expect("kscan_mul_bench: a path");
+            let t = crate::own::head_at(&p).ok().and_then(|h| h.0).unwrap_or_else(|| panic!("kscan_mul_bench: head of {d}/{c}"));
+            std::println!("kscan_mul_bench {c} type {t}");
+            let m = crate::own::map_at(&p, t, false).unwrap_or_else(|_| panic!("kscan_mul_bench: map {d}/{c}"));
+            let parts: Vec<O> = m.spans.iter().map(|&(o, l)| { let mut a = SArr::new(1, l); a.bytes_mut().copy_from_slice(&m.map[o..o + l]); a.into() }).collect();
+            let [meta, pack]: [O; 2] = parts.try_into().unwrap_or_else(|_| panic!("kscan_mul_bench: {c} is not a foR of two parts"));
+            (m.n as usize, lean::ctor(tag::FOR as u8, [meta, pack], &[]))
+        };
+        let ((n, a), (_, b)) = (col("price"), col("size"));
+        let es = [(n, a.borrow()), (n, b.borrow())];
+        let mul = || kscan(2, false, 4, 4, n, None, &es, &[], &[], false, false).expect("kscan_mul_bench: kscan").0;
+        let r = mul();
+        for (nm, o) in [("price", &a), ("size", &b), ("notional", &r)] {
+            let m = crate::coc::Meta::new(o.borrow().field(0).bytes(), n).ok().expect("kscan_mul_bench: meta");
+            let mut h = [0usize; 65];
+            for b in 0..m.mblk { h[m.w(b) as usize] += 1 }
+            std::println!("kscan_mul_bench {nm} step {} widths {:?} pack {}", m.step, h.iter().enumerate().filter(|x| *x.1 > 0).collect::<Vec<_>>(), o.borrow().field(1).bytes().len());
+        }
+        let ts: Vec<u128> = (0..std::env::var("KREPS").map_or(7, |r| r.parse::<usize>().expect("KREPS"))).map(|_| {
+            let t0 = std::time::Instant::now();
+            core::hint::black_box(mul());
+            t0.elapsed().as_micros()
+        }).collect();
+        std::println!("kscan_mul_bench n {n} us min {} {ts:?}", ts.iter().min().copied().unwrap_or(0));
+        let rows = |o: &O| {
+            let (c, mut v, mut tmp) = (raw_all(4, n, o.borrow()).expect("kscan_mul_bench: raw"), vec![0u64; n], vec![0u8; 8 * BLK]);
+            for lo in (0..n).step_by(BLK) { c.load(lo, &mut v[lo..(lo + BLK).min(n)], &mut tmp) }
+            v
+        };
+        let (x, y) = (rows(&a), rows(&b));
+        assert_eq!(parts(&r), parts(&enc_for(&x.iter().zip(&y).map(|(p, q)| p.wrapping_mul(*q)).collect::<Vec<_>>(), 8)), "kscan_mul_bench: the answer is not the rows' products");
     }
     // every shape (map, scan, segmented, fill) and op against the row model, over FoR columns with outliers and nulls at
     // each width, a dense column cut short, and a constant seed (the compare kernel's path) beside a varying one
