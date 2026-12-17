@@ -18,6 +18,7 @@ public import Rel.RepCataSound
 public import Rel.RepCataLink
 public import Rel.RepTreeMapSound
 public import Rel.RepPull
+public import Rel.Lang.JoinSound
 public import Rel.RepDistinct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
@@ -1793,6 +1794,75 @@ theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → 
       · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
     · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
 
+/-- **`Tm.joinGen` yields `Wf` codes**: `GenK.joinBy` answers a `joinPos` table of `WF` ones (`Tab.joinPos_wf`), else
+    `other yc`. -/
+theorem Tm.joinGen_wf {A B C D : Obj} {f : Tm A B} {yc : Rel C D}
+    {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B} (hyw : yc.Wf)
+    (wc : ∀ {X Y : Obj} (s : Tm X Y) h, (code s h).Wf) (ho : (other yc).Wf) : (Tm.joinGen f yc code other).Wf := by
+  unfold Tm.joinGen
+  split
+  · split
+    · rename_i h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      dsimp only
+      split
+      · intro K _
+        dsimp only
+        split
+        · rename_i x y hx hy
+          split
+          · rename_i T hT
+            exact Tab.joinPos_wf hT ((wc _ _).runE Known.wf_empty hx) (hyw.runE Known.wf_empty hy)
+          · exact ho
+        · exact ho
+      · exact ho
+    · exact ho
+  · exact ho
+
+/-- **`Tm.joinGen` represents `f y`**: where it fuses, `X = ⟦x⟧`, `Y = ⟦y⟧` are their codes' tables (`GenK.reps_iff` in
+    the empty context), `a`, `b` read row by row (`Tm.sel?_spec`), and the joined rows are the body's meaning
+    (`Tab.joinPos_spec`, `Tm.JoinBody.den`); elsewhere it is `other yc`. -/
+theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
+    {code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y} {other : Rel C D → Rel A B}
+    (ρ : Val) (η : Code) (hf : f.GenHyp η.sh.Shares) (hy : ∀ K, K.WF → yc.Reps K (y.den ρ)) (hyw : yc.Wf)
+    (hc : ∀ {X Y : Obj} (s : Tm X Y) (h : s.size ≤ f.size), s.GenHyp η.sh.Shares →
+      (code s h).Wf ∧ ∀ K, K.WF → (code s h).Reps K (s.den ρ))
+    (ho : ∀ K, K.WF → (other yc).Reps K (f.argDen ρ [⟨C, D, y.den ρ⟩])) :
+    ∀ K, K.WF → (Tm.joinGen f yc code other).Reps K (f.argDen ρ [⟨C, D, y.den ρ⟩]) := by
+  unfold Tm.joinGen
+  split
+  · split
+    · rename_i h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      dsimp only
+      split
+      · rename_i hb fa fb _ hfa hfb
+        intro K hK
+        rw [GenK.reps_iff]
+        intro T' hT'
+        simp only [GenK.joinBy, Rel.Rel.runE] at hT'
+        split at hT'
+        · rename_i X Y hX hY
+          split at hT'
+          · rename_i T hT
+            simp only [Rel.Rel.runE, Except.ok.injEq] at hT'; subst hT'
+            have hx := hc _ (by simp only [Tm.size]; omega) hf.2
+            have hXd : rep X = _ := (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hx.2 {} Known.wf_empty) X hX)).symm
+            have hYd : rep Y = y.den ρ := (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hy {} Known.wf_empty) Y hY)).symm
+            have wX := hx.1.runE Known.wf_empty hX
+            have wY := hyw.runE Known.wf_empty hY
+            have sa := Tm.sel?_spec _ hfa X.val
+            have sb := Tm.sel?_spec _ hfb Y.val
+            have e := Tab.joinPos_spec _ _ (sa.2 ρ) (sb.2 ρ) wX wY (sa.1 wX.2) (sb.1 wY.2) hT
+            intro p q _ _ _
+            simp only [Tm.argDen]
+            rw [hb.down.den, ← hXd, ← hYd, ← e]
+          · exact (GenK.reps_iff _ _ _).1 (ho K hK) T' hT'
+        · exact (GenK.reps_iff _ _ _).1 (ho K hK) T' hT'
+      · exact ho
+    · exact ho
+  · exact ho
+
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`**: only `comp` builds one (`GenK.comp_wf`), a variable reads
     `η`'s, and every other op returns tables. -/
 theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
@@ -1814,11 +1884,14 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
     · exact (primGen_ok r _ _ [] fun _ h => nomatch h).1
     · exact (primGen_ok r _ _ xs hx).1
   case arg C D f x =>
-    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;>
-      simp only [Tm.gen, Tm.argGen] <;> refine (H x (by omega)).2 η _ _ hη fun y hy => ?_ <;>
-      rcases List.mem_cons.1 hy with rfl | hy
-    any_goals exact c f (by omega) η hη
-    all_goals first | exact hx y hy | simp at hy
+    have hw (η : Code) (hη : η.Wf) (xs : Codes) (ds : List Bool) (hx : ∀ y ∈ xs, y.2.2.Wf) :
+        (Tm.argGen η x (⟨C, D, f.code η⟩ :: xs) ds).Wf :=
+      (H x (by omega)).2 η _ _ hη fun y hy => by
+        rcases List.mem_cons.1 hy with rfl | hy
+        exacts [c f (by omega) η hη, hx y hy]
+    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
+    · exact Tm.joinGen_wf (c f (by omega) η hη) (fun s hs => c s (by omega) η hη) (hw η hη [] _ fun _ h => nomatch h)
+    · exact hw η hη xs _ hx
   case call ks _ _ _ b =>
     refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
     · split
@@ -1922,7 +1995,9 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
         ⟨by rw [dif_pos ⟨rfl, rfl⟩]; exact code_of ((ihx (by omega)).1 η ρ hl.2 hs), hr⟩
     refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds hl hs hx hr => ?_⟩ <;>
       simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den, Tm.argGen, Tm.argDen]
-    · exact step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial
+    · exact Tm.joinGen_reps ρ η hl.1 (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
+        (fun s hsz hs' => ⟨code_wf (gen_wf s η hs.2), code_of ((H s (by omega)).1 η ρ hs' hs)⟩)
+        (step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial)
     · exact step η ρ xs ss _ hl hs hx hr
   -- a slot where the table has one (`Codes.Shares`; its meaning is the body's under no variable, `Val.args ks []`),
   -- else the body under its arguments bound at `ks` (`Sound.args`), whatever the caller's `η`, `ρ`; same table
