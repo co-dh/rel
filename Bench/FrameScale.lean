@@ -13,9 +13,6 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 
 namespace Bench.FrameScale
 
-def d4 : Obj.one ⟶ Obj.long := digit d3
-def d5 : Obj.one ⟶ Obj.long := digit d4
-
 /-! n = 10⁴, T = 100: key `k` sums to `100k + 50·100·99`; the running sum by `cumSum` (`cumAgg`'s m²/2 pairs do not
     fit; measured). -/
 

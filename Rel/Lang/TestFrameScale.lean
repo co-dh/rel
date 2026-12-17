@@ -26,6 +26,8 @@ def D : Obj.one ⟶ Obj.long := {((), 0), ((), 1), ((), 2), ((), 3), ((), 4), ((
 def digit (g : Obj.one ⟶ Obj.long) : Obj.one ⟶ Obj.long := pair g D ≫ pair (π₁ ≫ sec Row.times {((), 10)}) π₂ ≫ plus
 def d2 : Obj.one ⟶ Obj.long := digit D
 def d3 : Obj.one ⟶ Obj.long := digit d2
+def d4 : Obj.one ⟶ Obj.long := digit d3
+def d5 : Obj.one ⟶ Obj.long := digit d4
 /-- the keys `0…49` -/
 def k50 : Obj.long ⟶ Obj.long := ran (digit {((), 0), ((), 1), ((), 2), ((), 3), ((), 4)})
 def y : Obj.long ⟶ Obj.long × Obj.long := ran d2 ≫ pair 𝟙 (succ 𝟙)
@@ -54,7 +56,8 @@ def ajSum (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.one ⟶ Obj.long :=
   let a := aj 𝟙 π₁ π₂ π₁ π₂ x (x ≫ pair π₁ (π₂ ≫ succ 𝟙))
   summarize (L (a ≫ π₂ ≫ [({((), 0)} : Obj.one ⟶ Obj.long), π₂]) ≫ sum) a
 /-- the running sum of `i`: `i(i+1)/2` -/
-def triangle (g : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long := ran g ≫ pair 𝟙 (succ 𝟙) ≫ Row.times ≫ sec Row.div {((), 2)}
+def tri : Obj.long ⟶ Obj.long := pair 𝟙 (succ 𝟙) ≫ Row.times ≫ sec Row.div {((), 2)}
+def triangle (g : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long := ran g ≫ tri
 def fillsE (g : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long := ran g ≫ sec Row.div {((), 100)} ≫ sec Row.times {((), 100)}
 /-- sorted position `p` holds key `p div T`, row `p div T + 100·(p mod T)` -/
 def sortE (g : Obj.one ⟶ Obj.long) (T : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
