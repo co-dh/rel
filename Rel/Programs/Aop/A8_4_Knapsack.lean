@@ -52,4 +52,27 @@ theorem knapLaws (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hw : snoc
         knapThinning hnil hQ1 hQ hR1 hR hc hm ho
     _ = Λ (subseq ≫ within) ≫ est R := by rel_step [Rel.Programs.knapsack.S, subseq] (foldDropFusion hnil hw)
 
+open Rel.Programs.knapsack in
+/-- **knap-laws** at the program's data, companion (8.4.1a) (p.95; B&dM p.206): the thinned fold refines the
+    specification, `knap ⊑ s`. Theorem 8.2 runs at the integer orders `Rz`, `Qz`, `Wz`, whose premises hold over every
+    packing (`knapThinningZ`); on the invariant packings `X` reaches (`xInv`) they are the program's `R`, `Q`, `within`
+    (`knapPU`, `knapLamU`, `estU`, `knapFoldInvZ`); `Λ` fuses with the map `X` (`lamFusion`) and `knapSpec` closes. -/
+theorem knapRefines : knap ≤ s :=
+  calc knap = X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := rfl
+    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by rel_step [] xInv.symm
+    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est R := by rel_step [] knapPU
+    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est Rz := by rel_step [] estU
+    _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est Rz := by rel_step [] knapPU.symm
+    _ ≤ X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Rz := by rel_step [] knapThinningZ
+    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Rz := by rel_step [] xInv.symm
+    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est Rz := by rel_step [] knapLamU
+    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est R := by rel_step [] estU.symm
+    _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] knapLamU.symm
+    _ = X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] xInv
+    _ = Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] (lamFusion (⦇nil, snoc ≫ Wz ⊔ π₁⦈ : Item.L ⟶ Item.L) xEntire xSimple).symm
+    _ = Λ (X ≫ D ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] xInv.symm
+    _ = Λ (X ≫ D ≫ ⦇nil, S⦈) ≫ est R := by rel_step [] knapFoldInvZ
+    _ = p := by rel_step [Rel.Programs.knapsack.p] xInv
+    _ = s := knapSpec.symm
+
 end Rel.Programs.Aop

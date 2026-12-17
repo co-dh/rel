@@ -95,8 +95,9 @@ theorem knapBody (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hQ1 : �
       exact h
 
 /-- The specification's algebra `[nil, snoc within ∪ π₁]` is `knapThin`'s `f₁p₁ ∪ f₂p₂` (Theorem 8.2's premise). -/
-theorem knapAlg : (Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ Item.L)) S : _root_.Rel _ _) =
-    Core.Rel.graph f₁ ≫ within ⊔ Core.Rel.graph f₂ ≫ 𝟙 := by
+theorem knapAlg (W : Item.L ⟶ Item.L) (hW : W ≤ 𝟙) :
+    (Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ Item.L)) (snoc ≫ W ⊔ π₁) : _root_.Rel _ _) =
+    Core.Rel.graph f₁ ≫ W ⊔ Core.Rel.graph f₂ ≫ 𝟙 := by
   funext s m
   apply propext
   rcases s with u | ⟨xs, a⟩
@@ -105,9 +106,9 @@ theorem knapAlg : (Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ 
     · rintro rfl
       exact Or.inr rfl
     · rintro (⟨y, hy, hw⟩ | h)
-      · exact (domLeId _ _ _ hw).symm.trans hy
+      · exact (hW _ _ hw).symm.trans hy
       · exact h
-  · simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp, S]
+  · simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp]
     constructor
     · rintro ⟨_, he, h⟩
       obtain rfl := Sum.inr_injective he
@@ -119,14 +120,14 @@ theorem knapAlg : (Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ 
       · exact ⟨_, rfl, Or.inr h⟩
 
 /-- `f₁p₁` is monotonic on `Q`, from `hm` (a lighter, more valuable packing still fits after `snoc`). -/
-theorem knapMono (hQ1 : 𝟙 ≤ Q) (hm : (Q × 𝟙) ≫ snoc ≫ within ≤ snoc ≫ within ≫ Q) :
-    (Lang.foldF Item).relator.map Q ≫ (Core.Rel.graph f₁ ≫ within) ≤ (Core.Rel.graph f₁ ≫ within) ≫ Q := by
+theorem knapMono (Q W : Item.L ⟶ Item.L) (hW : W ≤ 𝟙) (hQ1 : 𝟙 ≤ Q) (hm : (Q × 𝟙) ≫ snoc ≫ W ≤ snoc ≫ W ≫ Q) :
+    (Lang.foldF Item).relator.map Q ≫ (Core.Rel.graph f₁ ≫ W) ≤ (Core.Rel.graph f₁ ≫ W) ≫ Q := by
   rintro s m ⟨t, hst, y, hy, hw⟩
   rcases s with u | ⟨xs, a⟩ <;> rcases t with v | ⟨ys, b⟩ <;>
     simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
       Core.Relator.idR] at hst
   · obtain rfl : y = [] := hy
-    obtain rfl := domLeId _ _ _ hw
+    obtain rfl := hW _ _ hw
     exact ⟨[], ⟨[], rfl, hw⟩, hQ1 _ _ rfl⟩
   · exact (Sum.not_liftRel_inl_inr hst).elim
   · exact (Sum.not_liftRel_inr_inl hst).elim
@@ -135,23 +136,23 @@ theorem knapMono (hQ1 : 𝟙 ≤ Q) (hm : (Q × 𝟙) ≫ snoc ≫ within ≤ sn
 
 /-- The data of Theorem 8.2 at the knapsack (companion (8.4.1a), B&dM p.206): `f₁p₁ = [nil, snoc] within`, `f₂p₂ = [nil, π₁]`,
     sorted by `R`, thinned by `Q`; the book's premises are the arguments. -/
-def knapThin (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R) (hc : ⊤ ≤ R ⊔ R°)
-    (hm : (Q × 𝟙) ≫ snoc ≫ within ≤ snoc ≫ within ≫ Q) (ho : (R × 𝟙) ≤ snoc ≫ R ≫ snoc°) :
+def knapThin (R Q W : Item.L ⟶ Item.L) (hW : W ≤ 𝟙) (hQR : Q ≤ R) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hR1 : 𝟙 ≤ R)
+    (hR : R ≫ R ≤ R) (hc : ⊤ ≤ R ⊔ R°) (hm : (Q × 𝟙) ≫ snoc ≫ W ≤ snoc ≫ W ≫ Q) (ho : (R × 𝟙) ≤ snoc ≫ R ≫ snoc°) :
     Core.BinThin (Lang.foldF Item).relator Item.L.El where
   f₁ := f₁
   f₂ := f₂
-  p₁ := within
+  p₁ := W
   p₂ := 𝟙
   le := R
   Q := Q
   R := R
-  hp₁ := domLeId _
+  hp₁ := hW
   hp₂ := le_rfl
   Q_refl := hQ1
   Q_trans := hQ
-  Q_le_R := inf_le_left
+  Q_le_R := hQR
   R_trans := hR
-  mono₁ := knapMono hQ1 hm
+  mono₁ := knapMono Q W hW hQ1 hm
   mono₂ := by
     rintro s m ⟨t, hst, y, hy, rfl⟩
     rcases s with u | ⟨xs, a⟩ <;> rcases t with v | ⟨ys, b⟩ <;>
@@ -349,14 +350,13 @@ theorem TIff (y m : Item.L.El) : ((D ⊓ within : Item.L ⟶ Item.L)) y m ↔ m 
   · rintro ⟨rfl, hy, h⟩
     exact And.intro (And.intro rfl hy) ((withinInv hy _).2 (And.intro rfl h))
 
-/-- A step `f` below `g` on what an invariant input reaches (the item `a` after a packing `ys` that `Fd` relates to
-    the prefix `xs`) gives the premise of `fold_corefl_le` at `D`. -/
-theorem knapStepLe {f g : Item.L × Item ⟶ Item.L} {Fd : _root_.Rel Item.L.El Item.L.El}
-    (hfg : ∀ xs ys a m, Inv (xs ++ [a]) → Fd xs ys → f (ys, a) m → g (ys, a) m) :
-    D ≫ (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map Fd ≫
-        Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ Item.L)) f ≤
-      (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map Fd ≫
-        Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ Item.L)) g := by
+/-- A step `h` below `h'` on what an invariant input reaches gives the premise of `fold_corefl_le` at `D`. -/
+theorem knapStepLeG {V : Obj} {h h' : _root_.Rel ((Lang.foldF Item).El V.El) V.El} {Fd : _root_.Rel Item.L.El V.El}
+    (h0 : ∀ u m, h (.inl u) m → h' (.inl u) m)
+    (hfg : ∀ (xs : Item.L.El) (ys : V.El) (a : Item.El) (m : V.El), Inv (xs ++ [a]) → Fd xs ys → h (.inr (ys, a)) m →
+      h' (.inr (ys, a)) m) :
+    D ≫ (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map Fd ≫ h ≤
+      (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map Fd ≫ h' := by
   rintro l m ⟨l', hD, s, hs, t, ht, hm⟩
   simp only [D, Core.Rel.corefl, Core.Rel.graph, flip] at hD hs
   obtain ⟨rfl, hl⟩ := hD
@@ -365,16 +365,29 @@ theorem knapStepLe {f g : Item.L × Item ⟶ Item.L} {Fd : _root_.Rel Item.L.El 
   rcases s with u | ⟨xs, a⟩ <;> rcases t with v | ⟨ys, b⟩ <;>
     simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
       Core.Relator.idR] at ht
-  · simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp] at hm ⊢
-    exact hm
+  · exact h0 v m hm
   · exact (Sum.not_liftRel_inl_inr ht).elim
   · exact (Sum.not_liftRel_inr_inl ht).elim
   · obtain ⟨hxy, hab⟩ := Sum.liftRel_inr_inr.1 ht
     obtain rfl : a = b := hab
-    simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp] at hm ⊢
-    obtain ⟨q, hq, hfq⟩ := hm
-    obtain rfl := Sum.inr_injective hq
-    exact ⟨_, rfl, hfg xs ys a m hl hxy hfq⟩
+    exact hfg xs ys a m hl hxy hm
+
+/-- A step `f` below `g` on what an invariant input reaches (the item `a` after a packing `ys` that `Fd` relates to
+    the prefix `xs`) gives the premise of `fold_corefl_le` at `D`. -/
+theorem knapStepLe {f g : Item.L × Item ⟶ Item.L} {Fd : _root_.Rel Item.L.El Item.L.El}
+    (hfg : ∀ xs ys a m, Inv (xs ++ [a]) → Fd xs ys → f (ys, a) m → g (ys, a) m) :
+    D ≫ (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map Fd ≫
+        Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ Item.L)) f ≤
+      (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map Fd ≫
+        Lang.foldH (E := Item) (V := Item.L) (ran (nil : Obj.one ⟶ Item.L)) g :=
+  knapStepLeG (fun _ _ hm => by
+      simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp] at hm ⊢
+      exact hm)
+    fun xs ys a m hl hxy hm => by
+      simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp] at hm ⊢
+      obtain ⟨q, hq, hfq⟩ := hm
+      obtain rfl := Sum.inr_injective hq
+      exact ⟨_, rfl, hfg xs ys a m hl hxy hfq⟩
 
 /-- On invariant inputs a fold `⦇nil, f⦈` may use any `g` that `f` is below on the sublists: `fold_corefl_le` at
     `D`, the packings of `⦇nil, g⦈` being sublists (`foldSub`). -/
@@ -543,10 +556,347 @@ theorem knapDom : dom (Λ (⦇nil, S⦈ : Item.L ⟶ Item.L)) = 𝟙 := by
   calc (⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R : Item.L ⟶ Item.L)
       = 𝟙 ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := Relation.eq_comp.symm
     _ ≤ Λ ⦇nil, S⦈ ≫ est R :=
-      thinningFold (X := Item.L) (A := Item.L) (Lang.listSnoc Item) (Lang.listSnocCp Item) (knapThin hQ1 hQ hR1 hR hc hm ho)
-        𝟙 _ _ _ _ (Lang.foldDen_eq_fold _ _) (Lang.foldDen_eq_fold _ _) knapAlg
+      thinningFold (X := Item.L) (A := Item.L) (Lang.listSnoc Item) (Lang.listSnocCp Item)
+        (knapThin R Q within (domLeId _) inf_le_left hQ1 hQ hR1 hR hc hm ho)
+        𝟙 _ _ _ _ (Lang.foldDen_eq_fold _ _) (Lang.foldDen_eq_fold _ _) (knapAlg within (domLeId _))
         (le_of_eq (by rw [Core.Relator.map_id, Relation.comp_eq]))
         (by rw [Relation.eq_comp]; exact Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (knapBody hnil hQ1 hQ hR1 hR hc)))
         knapDom
+
+/-! ### Theorem 8.2 at the integer totals (companion (8.4.1a), p.95)
+
+`leq Num.U` relates values in `0…60` only, so the program's `R`, `Q`, `within` meet no premise of Theorem 8.2
+over all of `Item.L` (`[(61,0)]` is no `R`-value). Their readings on the integer totals `Rz`, `Qz`, `Wz` meet every
+premise over all packings, and on invariant packings, all the program reaches from `X`, they are `R`, `Q`, `within`. -/
+
+/-- `R` on the integer totals: `l` is worth at least `m` -/
+def Rz : Item.L ⟶ Item.L := fun (l m : Item.L.El) => Lang.ysum (m.map Prod.fst) ≤ Lang.ysum (l.map Prod.fst)
+/-- `Q` on the integer totals: worth at least and weighing at most -/
+def Qz : Item.L ⟶ Item.L := Rz ⊓ fun (l m : Item.L.El) => Lang.ysum (l.map Prod.snd) ≤ Lang.ysum (m.map Prod.snd)
+/-- `within` on the integer total: weighing at most the capacity -/
+def Wz : Item.L ⟶ Item.L := Core.Rel.corefl fun (l : Item.L.El) => Lang.ysum (l.map Prod.snd) ≤ 10
+
+theorem WzIff (l m : Item.L.El) : (Wz : Item.L ⟶ Item.L) l m ↔ m = l ∧ Lang.ysum (l.map Prod.snd) ≤ 10 := by
+  show Core.Rel.corefl _ l m ↔ _
+  simp only [Core.Rel.corefl]
+  constructor
+  · rintro ⟨rfl, h⟩; exact ⟨rfl, h⟩
+  · rintro ⟨rfl, h⟩; exact ⟨rfl, h⟩
+
+/-- `Wz` is coreflexive -/
+theorem Wz_le : Wz ≤ 𝟙 := fun l m h => ((WzIff l m).1 h).1.symm
+/-- `Rz` is reflexive -/
+theorem Rz_refl : 𝟙 ≤ Rz := by rintro l _ rfl; exact le_refl (Lang.ysum (l.map Prod.fst))
+/-- `Rz` is transitive -/
+theorem Rz_trans : Rz ≫ Rz ≤ Rz := by
+  rintro l n ⟨m, h1, h2⟩
+  exact le_trans (h2 : Lang.ysum (n.map Prod.fst) ≤ _) h1
+/-- `Rz` is connected -/
+theorem Rz_conn : ⊤ ≤ Rz ⊔ Rz° := fun l m _ =>
+  (le_total (Lang.ysum (m.map Prod.fst)) (Lang.ysum (l.map Prod.fst))).imp id id
+/-- `Qz` is reflexive -/
+theorem Qz_refl : 𝟙 ≤ Qz := by rintro l _ rfl; exact ⟨Rz_refl l l rfl, le_refl (Lang.ysum (l.map Prod.snd))⟩
+/-- `Qz` is transitive -/
+theorem Qz_trans : Qz ≫ Qz ≤ Qz := by
+  rintro l n ⟨m, ⟨h1, h1'⟩, h2, h2'⟩
+  exact ⟨Rz_trans l n ⟨m, h1, h2⟩, le_trans (h1' : Lang.ysum (l.map Prod.snd) ≤ _) h2'⟩
+
+/-- `snoc` keeps `Qz` within the capacity: a lighter, more valuable packing still fits after the item -/
+theorem Qz_snoc : (Qz × 𝟙) ≫ snoc ≫ Wz ≤ snoc ≫ Wz ≫ Qz := by
+  rintro ⟨xs, a⟩ m ⟨⟨ys, b⟩, ⟨⟨hv, hw⟩, hab⟩, y, hy, hm⟩
+  obtain rfl : a = b := hab
+  obtain rfl := (snocIff _ _).1 hy
+  obtain ⟨rfl, hc⟩ := (WzIff _ _).1 hm
+  have hv : Lang.ysum (ys.map Prod.fst) ≤ Lang.ysum (xs.map Prod.fst) := hv
+  have hw : Lang.ysum (xs.map Prod.snd) ≤ Lang.ysum (ys.map Prod.snd) := hw
+  simp only [List.map_append, List.map_cons, List.map_nil, Lang.ysum_snoc] at hc
+  refine ⟨xs ++ [a], (snocIff _ _).2 rfl, xs ++ [a], (WzIff _ _).2 ⟨rfl, ?_⟩, ?_, ?_⟩
+  · simp only [List.map_append, List.map_cons, List.map_nil, Lang.ysum_snoc]; omega
+  · show Lang.ysum ((ys ++ [a]).map Prod.fst) ≤ Lang.ysum ((xs ++ [a]).map Prod.fst)
+    simp only [List.map_append, List.map_cons, List.map_nil, Lang.ysum_snoc]; omega
+  · show Lang.ysum ((xs ++ [a]).map Prod.snd) ≤ Lang.ysum ((ys ++ [a]).map Prod.snd)
+    simp only [List.map_append, List.map_cons, List.map_nil, Lang.ysum_snoc]; omega
+
+/-- `snoc` is monotonic on `Rz`: the item adds the same value to both -/
+theorem Rz_snoc : (Rz × 𝟙) ≤ snoc ≫ Rz ≫ snoc° := by
+  rintro ⟨xs, a⟩ ⟨ys, b⟩ ⟨hv, hab⟩
+  obtain rfl : a = b := hab
+  have hv : Lang.ysum (ys.map Prod.fst) ≤ Lang.ysum (xs.map Prod.fst) := hv
+  refine ⟨xs ++ [a], (snocIff _ _).2 rfl, ys ++ [a], ?_, (snocIff _ _).2 rfl⟩
+  show Lang.ysum ((ys ++ [a]).map Prod.fst) ≤ Lang.ysum ((xs ++ [a]).map Prod.fst)
+  simp only [List.map_append, List.map_cons, List.map_nil, Lang.ysum_snoc]; omega
+
+theorem inv_ysum {l : Item.L.El} (hl : Inv l) : 0 ≤ Lang.ysum (l.map Prod.fst) ∧ 0 ≤ Lang.ysum (l.map Prod.snd) :=
+  ⟨Lang.ysum_nonneg fun y hy => by obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hy; exact (hl.1 i hi).1,
+   Lang.ysum_nonneg fun y hy => by obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hy; exact (hl.1 i hi).2⟩
+
+/-- `leq Num.U` between two integer totals in `0…60` is their integer order -/
+theorem leqTot {x y : Int} (hx : 0 ≤ x ∧ x ≤ 60) (hy : 0 ≤ y ∧ y ≤ 60) :
+    (leq Num.U : Num ⟶ Num) (Int64.ofInt x) (Int64.ofInt y) ↔ x ≤ y := by
+  have ex := Int64.toInt_ofInt_of_le (n := x) (by omega) (by omega)
+  have ey := Int64.toInt_ofInt_of_le (n := y) (by omega) (by omega)
+  rw [leqIff, Int64.le_iff_toInt_le, ex, ey]
+  omega
+
+/-- On invariant packings `R` is `Rz` -/
+theorem RInv {l m : Item.L.El} (hl : Inv l) (hm : Inv m) : (R : Item.L ⟶ Item.L) l m ↔ Rz l m := by
+  have h0 := inv_ysum hl; have h1 := inv_ysum hm; have := hl.2.1; have := hm.2.1
+  constructor
+  · rintro ⟨v, hv, u, hvu, hu⟩
+    have e1 := (valueInv hl v).1 hv
+    have e2 := (valueInv hm u).1 hu
+    have := Int64.le_iff_toInt_le.1 ((leqIff u v).1 hvu).2.2
+    show Lang.ysum _ ≤ _; omega
+  · intro h
+    exact ⟨_, (valueInv hl _).2 (Int64.toInt_ofInt_of_le (by omega) (by omega)), _,
+      (leqTot (by omega) (by omega)).2 h, (valueInv hm _).2 (Int64.toInt_ofInt_of_le (by omega) (by omega))⟩
+
+/-- On invariant packings `Q` is `Qz` -/
+theorem QInv {l m : Item.L.El} (hl : Inv l) (hm : Inv m) : (Q : Item.L ⟶ Item.L) l m ↔ Qz l m := by
+  have h0 := inv_ysum hl; have h1 := inv_ysum hm; have := hl.2.2; have := hm.2.2
+  refine and_congr (RInv hl hm) ⟨?_, fun h => ?_⟩
+  · rintro ⟨v, hv, u, hvu, hu⟩
+    have e1 := (weightInv hl v).1 hv
+    have e2 := (weightInv hm u).1 hu
+    have := Int64.le_iff_toInt_le.1 ((leqIff v u).1 hvu).2.2
+    show Lang.ysum _ ≤ _; omega
+  · exact ⟨_, (weightInv hl _).2 (Int64.toInt_ofInt_of_le (by omega) (by omega)), _,
+      (leqTot (by omega) (by omega)).2 h, (weightInv hm _).2 (Int64.toInt_ofInt_of_le (by omega) (by omega))⟩
+
+/-- On invariant packings `within` is `Wz` -/
+theorem WInv {l : Item.L.El} (hl : Inv l) (m : Item.L.El) : (within : Item.L ⟶ Item.L) l m ↔ Wz l m :=
+  (withinInv hl m).trans (WzIff l m).symm
+
+/-- The data of Theorem 8.2 at the integer orders, all premises proved -/
+def knapThinZ : Core.BinThin (Lang.foldF Item).relator Item.L.El :=
+  knapThin Rz Qz Wz Wz_le inf_le_left Qz_refl Qz_trans Rz_refl Rz_trans Rz_conn Qz_snoc Rz_snoc
+
+/-- Theorem 8.2's specification step at the integer orders:
+    `cpL ⟨list f₁ filter Wz, list f₂⟩ merge(Rz) thinL(Qz)` -/
+abbrev bodyZ :=
+  (Lang.listSnocCp Item).cpL ≫ Core.Rel.rpair (Core.listRelator.map (Core.Rel.graph f₁) ≫ Core.Sorting.spec.filter Wz)
+    (Core.listRelator.map (Core.Rel.graph f₂) ≫ Core.Sorting.spec.filter 𝟙) ≫
+    Core.Sorting.spec.merge Rz ≫ Core.Sorting.spec.thinL Qz
+
+theorem forall₂Fun {α β : Type} {R : α → β → Prop} {f : α → β} (hR : ∀ a b, R a b → b = f a) {c : List α}
+    {w : List β} (h : List.Forall₂ R c w) : w = c.map f := by
+  induction h with
+  | nil => rfl
+  | cons h _ ih => exact congrArg₂ List.cons (hR _ _ h) ih
+
+/-- each candidate of `bodyZ` is `f₁` or `f₂` of a shape `cpL` draws -/
+theorem bodyZMem (c : (Lang.foldF Item).El Item.L.L.El) (m : Item.L.L.El) (h : bodyZ c m) (y : Item.L.El) (hy : y ∈ m) :
+    ∃ x ∈ (Sum.elim (fun u => [Sum.inl u]) fun p => p.1.map fun a => Sum.inr (a, p.2) :
+      (Lang.foldF Item).El Item.L.L.El → List ((Lang.foldF Item).El Item.L.El)) c, y = f₁ x ∨ y = f₂ x := by
+  obtain ⟨c', hc, ⟨u, v⟩, ⟨⟨w, hw, hwu⟩, ⟨w', hw', hwv⟩⟩, k, hk, hm⟩ := h
+  obtain rfl := hc
+  obtain rfl := forall₂Fun (fun _ _ h => h) hw
+  obtain rfl := forall₂Fun (fun _ _ h => h) hw'
+  rcases List.mem_append.1 (hk.1.mem_iff.1 (hm.1.subset hy)) with hy | hy
+  · obtain ⟨x, hx, rfl⟩ := List.mem_map.1 (hwu.1.subset hy)
+    exact ⟨x, hx, Or.inl rfl⟩
+  · obtain ⟨x, hx, rfl⟩ := List.mem_map.1 (hwv.1.subset hy)
+    exact ⟨x, hx, Or.inr rfl⟩
+
+/-- the candidates of the specification fold at the integer orders are sublists of its input -/
+theorem bodyZSub : ((Lang.listSnoc Item).fold bodyZ : _root_.Rel Item.L.El Item.L.L.El) ≤ fun l m => ∀ y ∈ m, y.Sublist l := by
+  refine Core.Rel.mu_le ?_
+  rintro l m ⟨s, hs, t, ht, hm⟩
+  rcases s with ⟨⟩ | ⟨(xs : List Item.El), (a : Item.El)⟩ <;> rcases t with ⟨⟩ | ⟨(xss : List Item.L.El), (b : Item.El)⟩ <;>
+    simp only [Lang.PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
+      Core.Relator.idR] at ht
+  · intro y hy
+    obtain ⟨x, hx, e⟩ := bodyZMem _ m hm y hy
+    obtain rfl := List.mem_singleton.1 hx
+    rcases e with rfl | rfl <;> exact List.nil_sublist _
+  · exact (Sum.not_liftRel_inl_inr ht).elim
+  · exact (Sum.not_liftRel_inr_inl ht).elim
+  · obtain ⟨hsub, hab⟩ := Sum.liftRel_inr_inr.1 ht
+    obtain rfl : b = a := hab.symm
+    obtain rfl : l = xs ++ [b] := hs
+    intro y hy
+    obtain ⟨x, hx, e⟩ := bodyZMem _ m hm y hy
+    obtain ⟨ys, hys, rfl⟩ := List.mem_map.1 hx
+    rcases e with e | e <;> rw [e]
+    · exact (hsub ys hys).append (List.Sublist.refl _)
+    · exact (hsub ys hys).trans (List.sublist_append_left _ _)
+
+/-- The fold's seed is `[[]]`, which `bodyZ` gives too -/
+theorem knapBodyZ0 (u) (m : Item.L.L.El)
+    (h : (Lang.foldH (E := Item) (V := Item.L.L) (ran (nil ≫ τ ≫ elems : Obj.one ⟶ Item.L.L)) step : _root_.Rel _ _) (.inl u) m) :
+    bodyZ (.inl u) m := by
+  have hτ : ∀ (q : Obj.one.El) m, (nil ≫ τ ≫ elems : Obj.one ⟶ Item.L.L) q m ↔ m = [[]] := fun q m => by
+    unfold τ; rw [tauRow]; simp [Relation.Comp, Core.Rel.graph, nilIff]
+  simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp, ran] at h
+  obtain ⟨q, l, hl, s, hs, he⟩ := h
+  obtain rfl : m = [[]] := (hτ q m).1 ⟨l, hl, s, hs, he⟩
+  have hw : Wz ([] : Item.L.El) [] := (WzIff _ _).2 ⟨rfl, by simp [Lang.ysum]⟩
+  refine ⟨[Sum.inl u], rfl, ([[]], [[]]), ⟨⟨[[]], List.Forall₂.cons rfl .nil, List.Sublist.refl _, fun x => ?_⟩,
+    ⟨[[]], List.Forall₂.cons rfl .nil, List.Sublist.refl _, fun x => ?_⟩⟩, [[], []],
+    ⟨List.Perm.refl _, fun _ _ => List.pairwise_pair.2 (Rz_refl _ _ rfl)⟩, List.sublist_cons_self _ _, fun x hx => ?_⟩
+  · simp only [List.mem_singleton]
+    exact ⟨fun h => ⟨h, h ▸ hw⟩, And.left⟩
+  · exact ⟨fun h => ⟨h, rfl⟩, And.left⟩
+  · obtain rfl : x = [] := by simpa using hx
+    exact ⟨[], List.mem_singleton_self _, Qz_refl _ _ rfl⟩
+
+/-- companion (8.4.2a), knap-body-split (p.95-96) on invariant inputs: the program's step
+    `cpr ⟨h₁,h₂⟩ merge(R) thinL(Q)` refines `bodyZ` where its candidates are sublists of the invariant prefix, all
+    of them invariant, so `R`, `Q`, `within` read as `Rz`, `Qz`, `Wz`. -/
+theorem stepZ {xs : Item.L.El} {a : Item.El} {xss m : Item.L.L.El} (hl : Inv (xs ++ [a]))
+    (hs : ∀ y ∈ xss, y.Sublist xs) (h : (step : Item.L.L × Item ⟶ Item.L.L) (xss, a) m) : bodyZ (.inr (xss, a)) m := by
+  obtain ⟨l, hl', ⟨u, v⟩, ⟨⟨w, hw, hwu⟩, hv⟩, k, hk, hm⟩ := (h : (cpr ≫ ⟨h₁, h₂⟩ ≫ merge R ≫ thinL Q) _ _)
+  obtain rfl := (cprRow xss a l).1 hl'
+  dsimp only at hwu hv hk
+  have hw' : w = xss.map (· ++ [a]) :=
+    forall₂Fun (fun _ _ h => (snocIff _ _).1 h) (List.forall₂_map_left_iff.1 (hw : List.Forall₂ _ _ _))
+  have hv' : v = xss :=
+    (forall₂Fun (f := id) (fun _ _ h => h) (List.forall₂_map_left_iff.1 (hv : List.Forall₂ _ _ _))).trans (List.map_id _)
+  subst w
+  subst v
+  have iw : ∀ x ∈ xss.map (· ++ [a]), Inv x := fun x hx => by
+    obtain ⟨ys, hys, rfl⟩ := List.mem_map.1 hx
+    exact inv_sublist ((hs ys hys).append (List.Sublist.refl _)) hl
+  have iv : ∀ x ∈ xss, Inv x := fun x hx => inv_sublist ((hs x hx).trans (List.sublist_append_left _ _)) hl
+  have hf := filterSpec (domLeId _) _ _ hwu
+  have iu : ∀ x ∈ u, Inv x := fun x hx => iw x (hf.1.subset hx)
+  have hk' := mergeSpecOn Inv Rz_trans Rz_conn (fun _ _ ha hb => RInv ha hb) u xss k iu iv hk
+  have ik : ∀ x ∈ k, Inv x := fun x hx => (List.mem_append.1 (hk'.1.mem_iff.1 hx)).elim (iu x) (iv x)
+  refine ⟨xss.map fun ps => Sum.inr (ps, a), rfl, (u, xss),
+    ⟨⟨xss.map (· ++ [a]), ?_, hf.1, fun x => ?_⟩, ⟨xss, ?_, List.Sublist.refl _, fun x => ⟨fun h => ⟨h, rfl⟩, And.left⟩⟩⟩,
+    k, hk', thinLSpecOn Inv Qz_refl Qz_trans (fun _ _ ha hb h => (QInv ha hb).1 h) k m hm ik⟩
+  · exact List.forall₂_map_left_iff.2 (List.forall₂_map_right_iff.2 (List.forall₂_same.2 fun _ _ => rfl))
+  · exact (hf.2 x).trans ⟨fun h => ⟨h.1, (WInv (iw x h.1) x).1 h.2⟩, fun h => ⟨h.1, (WInv (iw x h.1) x).2 h.2⟩⟩
+  · exact List.forall₂_map_left_iff.2 (List.forall₂_same.2 fun _ _ => rfl)
+
+/-- Theorem 8.2's premise `hh` at `E = D`: on invariant inputs the program's step is below `bodyZ`. -/
+theorem knapHh : D ≫ (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map ((Lang.listSnoc Item).fold bodyZ) ≫
+      (Lang.foldH (E := Item) (V := Item.L.L) (ran (nil ≫ τ ≫ elems : Obj.one ⟶ Item.L.L)) step : _root_.Rel _ _) ≤
+    (Core.Rel.graph (Lang.listSnoc Item).alpha)° ≫ (Lang.foldF Item).relator.map ((Lang.listSnoc Item).fold bodyZ) ≫ bodyZ :=
+  knapStepLeG knapBodyZ0 fun xs xss a m hl hf h => by
+    simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp] at h
+    obtain ⟨_, he, hst⟩ := h
+    obtain rfl := Sum.inr_injective he.symm
+    exact stepZ hl (bodyZSub xs xss hf) hst
+
+theorem SzSub (p : (Item.L × Item).El) (m : Item.L.El) (h : (snoc ≫ Wz ⊔ π₁ : Item.L × Item ⟶ Item.L) p m) :
+    m = p.1 ++ [p.2] ∨ m = p.1 := by
+  rcases h with ⟨y, hy, hw⟩ | h
+  · obtain ⟨rfl, -⟩ := (WzIff _ _).1 hw
+    exact Or.inl ((snocIff _ _).1 hy)
+  · simp only [π₁, Core.Rel.π₁, Core.Rel.graph] at h
+    exact Or.inr h
+
+/-- `Λ⦇nil, snoc Wz ∪ π₁⦈` is entire: its packings are sublists -/
+theorem knapDomZ : dom (Λ (⦇nil, snoc ≫ Wz ⊔ π₁⦈ : Item.L ⟶ Item.L)) = 𝟙 :=
+  lamBoundEntire fun l => ⟨l.sublists, fun m h => List.mem_sublists.2 (foldSub SzSub l m h)⟩
+
+/-- companion (8.4.1a) step 2 at the integer orders (Theorem 8.2, B&dM p.205): on invariant inputs the thinned fold
+    refines the specification fold, `thinningFold` at `E = D` with every premise proved. -/
+@[rel law] theorem knapThinningZ :
+    (D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est Rz : Item.L ⟶ Item.L) ≤ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Rz :=
+  thinningFold (X := Item.L) (A := Item.L) (Lang.listSnoc Item) (Lang.listSnocCp Item) knapThinZ D _ _ _ _
+    (Lang.foldDen_eq_fold _ _) (Lang.foldDen_eq_fold _ _) (knapAlg Wz Wz_le) knapInvClosed knapHh knapDomZ
+
+/-- the program fold's candidates on an invariant input are its sublists (`fold_corefl_le` at `knapHh`) -/
+theorem knapPSub : (D ≫ ⦇nil ≫ τ ≫ elems, step⦈ : Item.L ⟶ Item.L.L) ≤ fun l m => Inv l ∧ ∀ y ∈ m, y.Sublist l := by
+  show D ≫ Lang.foldDen _ _ ≤ _
+  rw [Lang.foldDen_eq_fold]
+  rintro l m ⟨l', hD, hm⟩
+  have hD' := hD
+  simp only [D, Core.Rel.corefl] at hD'
+  obtain ⟨rfl, hl⟩ := hD'
+  exact ⟨hl, bodyZSub l m (Core.InitialAlgebra.fold_corefl_le (Lang.listSnoc Item) D _ _ knapInvClosed knapHh l m ⟨l, hD, hm⟩)⟩
+
+/-- the sets of invariant packings -/
+def U : Item.L.P ⟶ Item.L.P := Core.Rel.corefl fun s => ∀ y, (elems ≫ «∋» : Item.L.P ⟶ Item.L) s y → Inv y
+
+theorem UIff (s t : Item.L.P.El) :
+    (U : Item.L.P ⟶ Item.L.P) s t ↔ t = s ∧ ∀ y, (elems ≫ «∋» : Item.L.P ⟶ Item.L) s y → Inv y := by
+  show Core.Rel.corefl _ s t ↔ _
+  simp only [Core.Rel.corefl]
+  constructor
+  · rintro ⟨rfl, h⟩; exact ⟨rfl, h⟩
+  · rintro ⟨rfl, h⟩; exact ⟨rfl, h⟩
+
+/-- On sets of invariant packings `est` reads an order only where `Rz` decides it -/
+theorem estUle {A B : Item.L ⟶ Item.L} (h : ∀ x y, Inv x → Inv y → A x y → B x y) :
+    (U ≫ est A : Item.L.P ⟶ Item.L) ≤ U ≫ est B := by
+  rintro s b ⟨s', hU, hb, hall⟩
+  obtain ⟨rfl, hs⟩ := (UIff _ _).1 hU
+  refine ⟨_, hU, hb, fun c hc => ?_⟩
+  rcases hall c hc with h1 | h1
+  · exact Or.inl (h _ _ (hs b hb) (hs c hc) h1)
+  · exact Or.inr h1
+
+/-- the program's `est R` is `est Rz` on sets of invariant packings -/
+@[rel law] theorem estU : (U ≫ est R : Item.L.P ⟶ Item.L) = U ≫ est Rz :=
+  le_antisymm (estUle fun _ _ hx hy h => (RInv hx hy).1 h) (estUle fun _ _ hx hy h => (RInv hx hy).2 h)
+
+/-- the program fold's set on an invariant input holds invariant packings -/
+@[rel law] theorem knapPU : (D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify : Item.L ⟶ Item.L.P) =
+    D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U := by
+  apply le_antisymm
+  · rintro l s ⟨l', hD, m, hm, hs⟩
+    obtain ⟨hl, hsub⟩ := knapPSub l m ⟨l', hD, hm⟩
+    refine ⟨l', hD, m, hm, s, hs, (UIff s s).2 ⟨rfl, fun y hy => inv_sublist (hsub y ?_) hl⟩⟩
+    exact Eq.mp (congrFun (congrFun (lamEps (R := («∋» : Item.L.L ⟶ Item.L)) lamListMemDom) m) y) ⟨s, hs, hy⟩
+  · rintro l s ⟨l', hD, m, hm, s', hs, hU⟩
+    obtain ⟨rfl, -⟩ := (UIff _ _).1 hU
+    exact ⟨l', hD, m, hm, hs⟩
+
+/-- the specification fold's set on an invariant input holds invariant packings -/
+@[rel law] theorem knapLamU : (D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ : Item.L ⟶ Item.L.P) = D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U := by
+  apply le_antisymm
+  · rintro l s ⟨l', hD, hs⟩
+    have hD' := hD
+    simp only [D, Core.Rel.corefl] at hD'
+    obtain ⟨rfl, hl⟩ := hD'
+    refine ⟨l, hD, s, hs, (UIff s s).2 ⟨rfl, fun y hy => inv_sublist (foldSub SzSub l y ?_) hl⟩⟩
+    exact Eq.mp (congrFun (congrFun (lamEps _ knapDomZ) l) y) ⟨s, hs, hy⟩
+  · rintro l s ⟨l', hD, s', hs, hU⟩
+    obtain ⟨rfl, -⟩ := (UIff _ _).1 hU
+    exact ⟨l', hD, hs⟩
+
+/-- On invariant inputs the specification fold at `Wz` is the one at `within`: `D ⦇nil, snoc Wz ∪ π₁⦈ = D ⦇nil, S⦈`,
+    `knapFoldLe` both ways. -/
+@[rel law] theorem knapFoldInvZ : (D ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ : Item.L ⟶ Item.L) = D ≫ ⦇nil, S⦈ := by
+  apply le_antisymm
+  · refine knapFoldLe SSub fun xs ys a m hl hys h => ?_
+    rcases h with ⟨y, hy, hw⟩ | h
+    · have hy' : Inv y := inv_sublist ((snocIff _ _).1 hy ▸ hys.append (List.Sublist.refl [a])) hl
+      exact (SIff _ _).2 (Or.inl ⟨y, hy, (WInv hy' m).2 hw⟩)
+    · exact (SIff _ _).2 (Or.inr (by simpa only [π₁, Core.Rel.π₁, Core.Rel.graph] using h))
+  · refine knapFoldLe SzSub fun xs ys a m hl hys h => ?_
+    rcases (SIff _ _).1 h with ⟨y, hy, hw⟩ | h
+    · have hy' : Inv y := inv_sublist ((snocIff _ _).1 hy ▸ hys.append (List.Sublist.refl [a])) hl
+      exact Or.inl ⟨y, hy, (WInv hy' m).1 hw⟩
+    · exact Or.inr (by simpa only [π₁, Core.Rel.π₁, Core.Rel.graph] using h)
+
+/-- `X` is `Λ` of a relation whose images are among `allItems` -/
+theorem xLam : ∃ T : K ⟶ Item, X = Λ T ≫ elems ∧ ∀ k b, T k b → b ∈ allItems :=
+  ⟨_, rfl, fun k b h => by
+    simp [Insert.insert, Singleton.singleton, lit] at h
+    rcases h with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ |
+      ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [allItems]⟩
+
+/-- `X` is entire: every instance has its finite set of items -/
+@[rel law] theorem xEntire : dom (X : K ⟶ Item.L) = 𝟙 := by
+  obtain ⟨T, hX, hT⟩ := xLam
+  rw [hX]
+  have h1 := lamBoundEntire (R := T) fun k => ⟨allItems, hT k⟩
+  refine Core.Rel.ext fun k k' => Iff.intro (fun h => h.1) fun e => ⟨e, ?_⟩
+  subst e
+  have h2 : dom (Λ T) k k := by rw [h1]
+  obtain ⟨s, hs, -⟩ := h2.2
+  exact ⟨Obj.elems s, ⟨s, hs, rfl⟩, s, hs, rfl⟩
+
+/-- `X` is simple: one set, one array -/
+@[rel law] theorem xSimple : (X : K ⟶ Item.L)° ≫ X ≤ 𝟙 := by
+  obtain ⟨T, hX, -⟩ := xLam
+  rw [hX]
+  rintro l l' ⟨k, ⟨s, hs, e⟩, ⟨s', hs', e'⟩⟩
+  obtain rfl : s = s' := lamSimple T s s' ⟨k, hs, hs'⟩
+  exact elemsSimple _ _ ⟨s, e, e'⟩
 
 end Rel.Programs.knapsack
