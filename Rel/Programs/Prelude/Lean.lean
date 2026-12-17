@@ -112,6 +112,12 @@ def drop : Obj.nat × A.L ⟶ A.L := ⦇π₂, π₁ ≫ tail⦈ₚ
 def take : Obj.nat × A.L ⟶ A.L :=
   hyloL ((dom (π₁ ≫ ({((), 0)} : Obj.one ⟶ Obj.nat)°) ⊔ dom (π₂ ≫ (nil : Obj.one ⟶ A.L)°)) ≫ ⊤ ≫ inl ⊔
     ((succ 𝟙)° × cons°) ≫ ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ ≫ inr) [nil, cons]
+/-- Mathlib's `List.rdrop`, q's `-n_x` (owner D): all but the last `n` members, `[]` once `n` reaches the length;
+    `drop` from the other end, the last member off `n` times (`snoc°` for `tail`'s `cons°`) -/
+def rdrop : Obj.nat × A.L ⟶ A.L := ⦇π₂, π₁ ≫ (snoc° ≫ π₁ ⊔ (𝟙 - dom snoc°))⦈ₚ
+/-- Mathlib's `List.rtake`, q's `-n#x` (owner D): the last `n` members, all once `n` reaches the length; the `ys` of
+    the cut `xs = rdrop(n, xs) ⧺ ys` -/
+def rtake : Obj.nat × A.L ⟶ A.L := ⟨rdrop, π₂ ≫ cat°⟩ ≫ dom (π₁ ⊓ π₂ ≫ π₁) ≫ π₂ ≫ π₂
 /-- the prefixes of a list, shortest first -/
 def inits : A.L ⟶ A.L.L := Λ «prefix» ≫ elems
 /-- the elements of a list as a set: sorted, no repeats -/
@@ -219,6 +225,11 @@ error: #rel_compile: `Rel.Prelude.drop`: #rel_compile: `Rel.Prog.foldN`: no Rel 
   S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
 ---
 error: #rel_compile: `Rel.Prelude.take`: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only; with the number checks left to each use: `hyloL` at this call, where C is nat×[A], A is A, B is [A]: succ on nat: nat is an object of nat, and succ runs on objects of i64 only
+---
+error: #rel_compile: `Rel.Prelude.rdrop`: #rel_compile: `Rel.Prog.foldN`: no Rel term reads Rel.Core.Rel.junc e
+  S: `Rel.Core.Rel.junc` is neither a law nor a `rel_module` declaration
+---
+error: #rel_compile: `Rel.Prelude.rtake` names `rdrop`, which is left out
 ---
 error: #rel_compile: `Rel.Prelude.snag`: Bag(B) has no object in a rel_program; write the program as a rel_module; with the number checks left to each use: Bag(B) has no object in a rel_program; write the program as a rel_module
 ---
