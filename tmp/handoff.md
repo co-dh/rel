@@ -1,3 +1,5 @@
-# NOTIONAL-3 handoff (done)
-- dfc1d8d: absMax via colSpan (header-only folds), kscan ends skips quiet blocks; gates axioms/pointfree/listban/noreduce green, syms ok, tick outputs = notional-row/outA
-- notional 1T hot: 27-31 ms (load 33-50); remaining: colArr 12.4, Arr.pos 5.4 (off path), colConst 4.7, write 3.3
+# KSCAN-MUL handoff (in progress)
+- base master 5e56210 + merge 409190c (NOTIONAL-3)
+- microbench: crate/src/scan.rs kscan_tests::kscan_mul_bench; driver /data/tmp/set-unsorted/kscan-mul/bench.sh <wt>
+- profile (1T, 9.8 ms kscan): unpack 2.4, pack 2.2, staged memcpy 1.9, per-block probes 0.8-1, for_meta 0.5, mul 0.6
+- left: probes skip, width-specialised unpack/pack, real-data bench via own map, Lean probe for open/compute/write
