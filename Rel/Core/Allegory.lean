@@ -220,16 +220,19 @@ theorem corefl_comp_self {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≫ C = C :=
   calc C ≫ C = (C ≫ C) ⊓ C := by rel_step [] (inf_of_le_left (comp_mono (le_refl C) h))
     _ = C := inf_of_le_right (corefl_le_comp_self h)
 
-/-- A coreflexive shrinks what it precedes: `C ≤ 𝟙 ⟹ C T ≤ 𝟙 T = T`. -/
+/-- A coreflexive shrinks what it precedes (B&dM Ex 7.41, the branches `U`, `V` of a partition):
+    `C ≤ 𝟙 ⟹ C T ≤ 𝟙 T = T`. -/
 theorem corefl_comp_le {C : X ⟶ X} (h : C ≤ 𝟙 X) (T : X ⟶ Z) : C ≫ T ≤ T :=
   calc C ≫ T ≤ 𝟙 X ≫ T := by rel_step [] h
     _ = T := by rel_step [] rfl
 
-/-- Two coreflexives compose below their meet: `C D ≤ C 𝟙 ⊓ C D ≤ C ⊓ 𝟙 D`. -/
+/-- Two coreflexives compose below their meet (B&dM Ex 7.41, `U ⊓ V = ⊥` gives `U V = ⊥`):
+    `C D ≤ C D ⊓ C 𝟙 ≤ 𝟙 D ⊓ C`. -/
 theorem corefl_comp_corefl_le_inf {C D : X ⟶ X} (hC : C ≤ 𝟙 X) (hD : D ≤ 𝟙 X) : C ≫ D ≤ C ⊓ D :=
   calc C ≫ D = C ≫ D ⊓ C ≫ D := by rel_step [] (inf_idem (C ≫ D))
-    _ ≤ C ⊓ C ≫ D := by rel_step [] (inf_le_inf_right (C ≫ D) (comp_mono (le_refl C) hD))
-    _ ≤ C ⊓ D := by rel_step [] (corefl_comp_le hC D)
+    _ ≤ C ≫ D ⊓ C := by rel_step [] (inf_le_inf_left (C ≫ D) (comp_mono (le_refl C) hD))
+    _ ≤ D ⊓ C := by rel_step [] (corefl_comp_le hC D)
+    _ = C ⊓ D := by rel_step [] (inf_comm D C)
 
 /-- A coreflexive is below its converse: `C ≤ 𝟙 ⟹ C ≤ C°`; `C = dom C C ≤ (C C°) C`, then `C ≤ 𝟙` twice. -/
 theorem corefl_le_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C ≤ C° :=
@@ -467,9 +470,11 @@ theorem sup_id_comp_sup_id_le {S : X ⟶ X} (h : S ≫ S ≤ S) : (S ⊔ 𝟙 X)
     _ = (S ≫ S ⊔ S) ⊔ (S ⊔ 𝟙 X) := by rel_step [] (comp_sup S S (𝟙 X))
     _ ≤ (S ⊔ S) ⊔ (S ⊔ 𝟙 X) := by rel_step [] h
     _ = S ⊔ (S ⊔ 𝟙 X) := by rel_step [] (sup_idem S)
-    _ = S ⊔ 𝟙 X := by rel_step [] (sup_left_idem S (𝟙 X))
+    _ = (S ⊔ S) ⊔ 𝟙 X := by rel_step [] (sup_assoc S S (𝟙 X))
+    _ = S ⊔ 𝟙 X := by rel_step [] (sup_idem S)
 
-/-- `𝟙 = 𝟙° ≤ (Q ⊔ 𝟙)°`: the reflexive closure's converse is reflexive. -/
+/-- `𝟙 = 𝟙° ≤ (Q ⊔ 𝟙)°` (B&dM Ex 7.41, the `𝟙` of `est(Q)`'s `Q ⊔ 𝟙`): the reflexive closure's converse is
+    reflexive. -/
 theorem id_le_recip_sup_id (Q : X ⟶ X) : 𝟙 X ≤ (Q ⊔ 𝟙 X)° :=
   calc 𝟙 X = (𝟙 X)° := by rel_step [] rfl
     _ ≤ (Q ⊔ 𝟙 X)° := by rel_step [] (recip_mono (le_sup_right (a := Q) (b := 𝟙 X)))
@@ -482,7 +487,7 @@ theorem inl_junc (h : IsCoproduct i j) (R : X ⟶ Z) (T : Y ⟶ Z) : i ≫ junc 
     _ = R ⊔ ⊥ := by rel_step [] (bot_comp (X := X) T)
     _ = R := by rel_step [] (sup_bot_eq R)
 
-/-- `[Q₁ i, Q₂ j] i° = i° Q₁`: the left arm meets `i°` in `i i° = 𝟙`, the right one in `j i° = ⊥`. -/
+/-- `[Q₁ i, Q₂ j] i° = i° Q₁` (freyd `powerRel_inl_est`, B&dM Prop 10.1): the left arm meets `i°` in `i i° = 𝟙`, the right one in `j i° = ⊥`. -/
 theorem IsCoproduct.junc_comp_inl_recip {i : X ⟶ S} {j : Y ⟶ S} (h : IsCoproduct i j) (Q₁ : X ⟶ X) (Q₂ : Y ⟶ Y) :
     junc i j (Q₁ ≫ i) (Q₂ ≫ j) ≫ i° = i° ≫ Q₁ :=
   calc junc i j (Q₁ ≫ i) (Q₂ ≫ j) ≫ i° = junc i j (Q₁ ≫ i ≫ i°) (Q₂ ≫ j ≫ i°) := by
@@ -874,12 +879,12 @@ theorem rdiv_map {f : Y ⟶ Z} (hE : 𝟙 Y ≤ f ≫ f°) (hS : f° ≫ f ≤ �
   calc R / f = R / f ⊓ R ≫ f° := by rel_step [] (inf_of_le_left (rdiv_map_le hE R))
     _ = R ≫ f° := by rel_step [] (inf_of_le_right (le_rdiv_map hS R))
 
-/-- `A / m ≤ f (f° A / m)` for `f f° = 𝟙`: `A / m = f f° (A / m)`, then `comp_rdiv_le` under `f`. -/
+/-- `A / m ≤ f (f° A / m)` for `f f° = 𝟙` (freyd `powerRel_inl_est`, B&dM Prop 10.1): `A / m = f f° (A / m)`, then `comp_rdiv_le` under `f`. -/
 theorem rdiv_le_comp_rdiv {V : C} {f : V ⟶ X} (hf : f ≫ f° = 𝟙 V) (A : V ⟶ Z) (m : Y ⟶ Z) : A / m ≤ f ≫ (f° ≫ A / m) :=
   calc A / m = f ≫ f° ≫ (A / m) := by rel_step [] hf
     _ ≤ f ≫ (f° ≫ A / m) := by rel_step [] (comp_rdiv_le f° A m)
 
-/-- `f (f° A / m) = A / m` for `f f° = 𝟙` (a coproduct injection): `comp_rdiv_le` and `rdiv_le_comp_rdiv` as the two
+/-- `f (f° A / m) = A / m` for `f f° = 𝟙` (a coproduct injection; freyd `powerRel_inl_est`, B&dM Prop 10.1): `comp_rdiv_le` and `rdiv_le_comp_rdiv` as the two
     sides of a meet. -/
 theorem comp_rdiv_eq_rdiv {V : C} {f : V ⟶ X} (hf : f ≫ f° = 𝟙 V) (A : V ⟶ Z) (m : Y ⟶ Z) : f ≫ (f° ≫ A / m) = A / m :=
   calc f ≫ (f° ≫ A / m) = f ≫ (f° ≫ A / m) ⊓ f ≫ f° ≫ A / m := by
@@ -1541,7 +1546,7 @@ theorem dom_recip_le_powerRel {A B X' Y' : C} {W : A ⟶ B} {m : A ⟶ X'} {n : 
     _ ≤ (n ≫ R° ≫ R) / n ⊓ (((dom W°)° ≫ n) / n)° := by
         rel_step [] (GaloisConnection.le_u_l (galois_rdiv n) (dom W°)°)
     _ = (n ≫ R° ≫ R) / n ⊓ ((dom W° ≫ n) / n)° := by
-        rel_step [dom] (corefl_recip (inf_le_left (a := 𝟙 B) (b := W° ≫ W°°) : dom W° ≤ 𝟙 B))
+        rel_step [dom] (corefl_recip (inf_le_left (a := 𝟙 B) (b := W° ≫ W°°)))
     _ ≤ (n ≫ R° ≫ R) / n ⊓ ((n ≫ R° ≫ R) / n)° := by rel_step [] (dom_recip_comp_le h)
     _ = powerRel n n (R° ≫ R) := by rel_step [powerRel] rfl
 
@@ -1928,8 +1933,11 @@ theorem lam_sup_comp_est_le {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hs : 
   calc lam (U ≫ R ⊔ S) ≫ est Q = (U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° := by rel_step [] (Λ_comp_est (U ≫ R ⊔ S) Q)
     _ = (U ⊔ V) ≫ ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by rel_step [] hUV
     _ = U ≫ ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ V ≫ ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by rel_step [] (DistributiveAllegory.sup_comp U V ((U ≫ R ⊔ S) ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°))
-    _ = U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by
-        rel_step [] (inf_sup_right (U ≫ R) S ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)
+    _ = U ≫ (((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ (U ≫ R ⊔ S)) ⊔ V ≫ (((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ (U ≫ R ⊔ S)) := by rel_step [] (inf_comm (U ≫ R ⊔ S) ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)
+    _ = U ≫ (((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ U ≫ R ⊔ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ S) ⊔ V ≫ (((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ U ≫ R ⊔ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ S) := by
+        rel_step [] (inf_sup_left ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° (U ≫ R) S)
+    _ = U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ S) ⊔ V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊓ S) := by rel_step [] (inf_comm ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° (U ≫ R))
+    _ = U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by rel_step [] (inf_comm ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° S)
     _ = (U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ U ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)) ⊔ V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))° ⊔ S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) := by
         rel_step [] (DistributiveAllegory.comp_sup U (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°))
     _ = (U ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ U ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)) ⊔ (V ≫ (U ≫ R ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°) ⊔ V ≫ (S ⊓ ((Q ⊔ 𝟙 Y) / (U ≫ R ⊔ S))°)) := by
@@ -1987,11 +1995,10 @@ theorem lam_sup_comp_est {R S : X ⟶ Y} {U V : X ⟶ X} (Q : Y ⟶ Y) (hR : R°
     (hb : S° ≫ R ≤ (Q ⊔ 𝟙 Y)°) (hs : (S° ≫ R) ⊓ (Q ⊔ 𝟙 Y) = ⊥) (hRe : 𝟙 X ≤ R ≫ R°) (hUV : U ⊔ V = 𝟙 X)
     (hUV' : U ⊓ V = ⊥) : lam (U ≫ R ⊔ S) ≫ est Q = U ≫ R ⊔ V ≫ S :=
   calc lam (U ≫ R ⊔ S) ≫ est Q = lam (U ≫ R ⊔ S) ≫ est Q ⊓ (U ≫ R ⊔ V ≫ S) := by
-        rel_step [] (inf_of_le_left (lam_sup_comp_est_le Q hs hRe hUV hUV' (le_of_le_of_eq le_sup_left hUV)
-          (le_of_le_of_eq le_sup_right hUV)))
+        rel_step [] (inf_of_le_left (lam_sup_comp_est_le Q hs hRe hUV hUV' (le_trans le_sup_left (le_of_eq hUV))
+          (le_trans le_sup_right (le_of_eq hUV))))
     _ = U ≫ R ⊔ V ≫ S := by
-        rel_step [] (inf_of_le_right (le_Λ_comp_est (sup_le_sup_left (corefl_comp_le (le_of_le_of_eq le_sup_right hUV) S)
-          (U ≫ R)) (recip_sup_comp_sup_le Q hR hS hb hUV' (le_of_le_of_eq le_sup_left hUV) (le_of_le_of_eq le_sup_right hUV))))
+        rel_step [] (inf_of_le_right (le_Λ_comp_est (sup_le le_sup_left (le_trans (corefl_comp_le (le_trans le_sup_right (le_of_eq hUV)) S) le_sup_right)) (recip_sup_comp_sup_le Q hR hS hb hUV' (le_trans le_sup_left (le_of_eq hUV)) (le_trans le_sup_right (le_of_eq hUV)))))
 
 variable {Z : C}
 
@@ -2316,8 +2323,7 @@ theorem existsImage_comp_thin_le {S : C} {i : X ⟶ S} {j : Y ⟶ S} (h : IsCopr
       = (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ (dom (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°)° := by
         rel_step [] (dom_comp_self (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°)
     _ = (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ dom (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° := by
-        rel_step [dom] (corefl_recip (inf_le_left (a := 𝟙 (P S)) (b := (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°°) :
-          dom (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≤ 𝟙 (P S)))
+        rel_step [dom] (corefl_recip (inf_le_left (a := 𝟙 (P S)) (b := (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))° ≫ (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j)))°°)))
     _ ≤ (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ powerRel (mem S) (mem S) (i° ≫ i) := by
         rel_step [] (dom_recip_le_powerRel (existsImage_comp_thin_comp_mem_le i (junc i j (Q₁ ≫ i) (Q₂ ≫ j))))
     _ = (existsImage i ≫ thin (mem S) (junc i j (Q₁ ≫ i) (Q₂ ≫ j))) ≫ powerRel (mem S) (mem X) i° ≫ powerRel (mem X) (mem S) i := by
