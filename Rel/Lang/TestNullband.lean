@@ -6,13 +6,10 @@ import Rel.Lang.TestIO
 
 namespace Rel.Lang.TestNullband
 
-open Rel.Programs.prelude in
-rel_program csvOptIO where
-    obj N
-    obj M
-    schema Row = {v : 1+N, f : 1+M}
-    input t : N ⟶ Row from csv "/data/tmp/rel-test-nullband/in.csv"
-    output t to csv "/data/tmp/rel-test-nullband/out.csv"
+/-- `{v : 1+N, f : 1+M}` at `N = M = i64`: a program that reads its input and writes it back has no definition, so it is
+    its `main`'s two calls (`doc/rel-lean-subset.zh.typ` 其它语句: an input is read in `main`, an output written there) -/
+def rowS : Schema := [("v", .opt .long), ("f", .opt .long)]
+def rowCols : Db.CsvCols := [("v", Table.nullShape .long, .i64, []), ("f", Table.nullShape .long, .i64, [])]
 
 /-- Row `i`: `v` null at every third row, else `7 i`; `f` null at every fifth, else `i % 2`. -/
 def row (i : Nat) : String :=
@@ -27,7 +24,8 @@ def row (i : Nat) : String :=
   IO.FS.createDirAll d
   let s := "v,f\n" ++ String.join ((List.range 5000).map row)
   IO.FS.writeFile (d ++ "/in.csv") s
-  csvOptIO.io
+  let (t, _) ← Table.readCsvDict (← IO.ofExcept Table.Dict.empty) [] rowS rowCols (d ++ "/in.csv")
+  Table.writeCsv none [] rowS rowCols (d ++ "/out.csv") t
   let out ← IO.FS.readFile (d ++ "/out.csv")
   IO.FS.removeDirAll d
   unless out == s do throw (IO.userError s!"1+N: written back as {out.take 200}…")
@@ -48,7 +46,7 @@ def row (i : Nat) : String :=
   IO.FS.removeDirAll d
   unless out == s do throw (IO.userError s!"1+u1: written back as {out.take 200}…")
 
--- a key of `1+N`: the rows are put in key order on reading (`canon`, its permutation applied by gather to the `1+N`
+-- a key of `1+N` (a `rel_program` until a keyed input has a Lean `main`: `TestRelDiskMain` reads row-positioned tables only): the rows are put in key order on reading (`canon`, its permutation applied by gather to the `1+N`
 -- values), and the null key, `inl ()`, sorts before every value
 open Rel.Programs.prelude in
 rel_program csvOptKeyIO where
