@@ -4,8 +4,8 @@ rel_module
 
 /-! An object at an atom (`F : Obj := .atom .f64`, design S1) and float words (S2): a literal read at the object it
     is used at, `-0.0` one zero with `0.0`, and the algebra on the stored words. Each old `test` and `print` is a
-    definition and a `#guard` on its rows worked by hand. The rows that pin the text front end's atom names and
-    literal errors stay in `Rel.Lang.TestFloatObjText`. -/
+    definition and a `#guard` on its rows worked by hand. An atom name is a Lean constructor and a literal a Lean
+    term, so a float word at `i64` is Lean's refusal, pinned below. -/
 
 namespace Rel.Lang.TestFloatObj
 open Rel Rel.Prog Rel.Prelude
@@ -70,5 +70,15 @@ warning: #rel_compile: no `Rel.Lang.TestFloatObj.aBoth.den`: simp leaves the run
 #guard (do pure ((← prog.aBoth.map Tab.toList).isPerm (← prog.aMeet.map Tab.toList))).toOption == some true
 #guard (prog.d.map (·.toList.isPerm [(2.5, 2.0)])).toOption == some true
 #guard (prog.l.map (·.toList.isPerm [])).toOption == some true
+
+-- a float word at an object of `i64`: no `OfScientific` at `Int64`
+/--
+error: failed to synthesize instance of type class
+  OfScientific Obj.long.El
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+-/
+#guard_msgs in
+example : Obj.long ⟶ Obj.long := {(2.5, 1)}
 
 end Rel.Lang.TestFloatObj
