@@ -73,14 +73,6 @@ attribute [rel_hom] front Rel.Programs.prelude.front.rel
 theorem front.eq_rel {B : Obj} (Q : B ⟶ B) : (Rel.Programs.preludeLean.front Q : (B).L ⟶ (B).L) = @Rel.Programs.prelude.front.rel (B) Q := by
   simp only [rel_den, rel_hom]
 
-@[rel] def flat {I A B : Obj} (R : I ⟶ (A × B)) : (I × A) ⟶ B :=
-  (((⟨((π₁ : (Obj.prod I A) ⟶ I) ≫ R), (π₂ : (Obj.prod I A) ⟶ A)⟩ ≫ (Row.dom ((((π₁ : (Obj.prod (Obj.prod A B) A) ⟶ (Obj.prod A B)) ≫ (π₁ : (Obj.prod A B) ⟶ A)) ⊓ (π₂ : (Obj.prod (Obj.prod A B) A) ⟶ A))))) ≫ (π₁ : (Obj.prod (Obj.prod A B) A) ⟶ (Obj.prod A B))) ≫ (π₂ : (Obj.prod A B) ⟶ B))
-
-attribute [rel_hom] flat Rel.Programs.prelude.flat.rel
-
-theorem flat.eq_rel {I A B : Obj} (R : I ⟶ (A × B)) : (Rel.Programs.preludeLean.flat R : (I × A) ⟶ B) = @Rel.Programs.prelude.flat.rel (I) (A) (B) R := by
-  simp only [rel_den, rel_hom]
-
 @[rel] def foldI {I B A : Obj} (R : I ⟶ I) (T : B ⟶ B) (e : I ⟶ (B × B)) (S : ((I × B) × A) ⟶ (I × B)) : (I × (A).L) ⟶ B :=
   ((((π₁ : (Obj.prod I (A).L) ⟶ I) ≫ (((Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩)) ≫ (π₁ : (Obj.prod I B) ⟶ I)))°) ⊓ ((π₂ : (Obj.prod I (A).L) ⟶ (A).L) ≫ ⦇(((uni (Rel.Lang.Gen.oneV Bool.false (USize.ofNat 1)).1) : (Rel.Obj.one) ⟶ (Rel.Obj.one)) ≫ (((⊤ : (Rel.Obj.one) ⟶ (Obj.prod I B)) ≫ (Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩))) ≫ (Row.ran (⟨(𝟙 : I ⟶ I), (e ≫ (π₂ : (Obj.prod B B) ⟶ B))⟩)))), (S ⊓ (((π₁ : (Obj.prod (Obj.prod I B) A) ⟶ (Obj.prod I B)) ≫ (π₁ : (Obj.prod I B) ⟶ I)) ≫ (((Row.ran (⟨R, ((⊤ : I ⟶ B) ≫ T)⟩)) ≫ (π₁ : (Obj.prod I B) ⟶ I)))°))⦈)) ≫ (π₂ : (Obj.prod I B) ⟶ B))
 
@@ -199,6 +191,14 @@ theorem frac.eq_rel {A C B : Obj} (T : A ⟶ A) (U : B ⟶ B) (R : A ⟶ C) (S :
 attribute [rel_hom] cor Rel.Programs.prelude.cor.rel
 
 theorem cor.eq_rel {A B : Obj} (S : A ⟶ B) : (Rel.Programs.preludeLean.cor S : (A × B) ⟶ (A × B)) = @Rel.Programs.prelude.cor.rel (A) (B) S := by
+  simp only [rel_den, rel_hom]
+
+@[rel] def flat {I A B : Obj} (R : I ⟶ (A × B)) : (I × A) ⟶ B :=
+  (((⟨((π₁ : (Obj.prod I A) ⟶ I) ≫ R), (π₂ : (Obj.prod I A) ⟶ A)⟩ ≫ (Row.dom ((((π₁ : (Obj.prod (Obj.prod A B) A) ⟶ (Obj.prod A B)) ≫ (π₁ : (Obj.prod A B) ⟶ A)) ⊓ (π₂ : (Obj.prod (Obj.prod A B) A) ⟶ A))))) ≫ (π₁ : (Obj.prod (Obj.prod A B) A) ⟶ (Obj.prod A B))) ≫ (π₂ : (Obj.prod A B) ⟶ B))
+
+attribute [rel_hom] flat Rel.Programs.prelude.flat.rel
+
+theorem flat.eq_rel {I A B : Obj} (R : I ⟶ (A × B)) : (Rel.Programs.preludeLean.flat R : (I × A) ⟶ B) = @Rel.Programs.prelude.flat.rel (I) (A) (B) R := by
   simp only [rel_den, rel_hom]
 
 @[rel] def mid {A : Obj} (R : A ⟶ A) : A ⟶ (A × A) :=

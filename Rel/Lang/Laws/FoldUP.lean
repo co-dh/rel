@@ -485,8 +485,10 @@ theorem alphaNonEmptyEl_onto {A : Obj} (y : A.L⁺.El) :
   | [a], _ => exact ⟨.inl a, rfl⟩
   | a :: b :: t, _ => exact ⟨.inr (a, ⟨b :: t, List.cons_ne_nil _ _⟩), rfl⟩
 
-/-- `F(A, X) = A + A × X`, the base functor of non-empty lists (B&dM §8.2 paths, freyd `Paths.F`). -/
-abbrev plusF (A : Obj) : PF Obj true := .sum (.const A) (.prod (.const A) (.X 0) rfl) rfl
+/-- `F(A, B, X) = A + B × X`, the base functor of cons-lists with start object `A` and element object `B` (freyd
+    `ConsList A B`); `B` defaults to `A`, the base functor of non-empty lists (B&dM §8.2 paths, freyd `Paths.F`), so
+    `plusF A` is the A = B case. -/
+abbrev plusF (A : Obj) (B : Obj := A) : PF Obj true := .sum (.const A) (.prod (.const B) (.X 0) rfl) rfl
 
 
 /-- `α° ∋` of the non-empty fold is well-founded: below `a :: t` is `t`. -/
@@ -520,9 +522,10 @@ def listPlus (A : Obj) : Core.InitialAlgebra (plusF A).relator.toMonoRelator A.L
     (Core.Rel.recip_comp_graph_of_surjective fun y => (alphaNonEmptyEl_onto y).imp fun _ h => h.symm)
     (plusF A).membership (plusWf A)
 
-/-- `cpL` of `F(A, X) = A + A × X` (B&dM §8.3, Ex 8.19): `inl a` is `[inl a]`, `inr (a, xs)` pairs `a` with each
-    element of `xs`, so (8.11) holds of the specification `Sorting` and `listPlus` meets Theorem 8.2's `ListCp`. -/
-def listPlusCp (A : Obj) : Core.ListCp (plusF A).relator Core.Sorting.spec where
+/-- `cpL` of `F(A, B, X) = A + B × X` (B&dM §8.3, Ex 8.19): `inl a` is `[inl a]`, `inr (b, xs)` pairs `b` with each
+    element of `xs`, so (8.11) holds of the specification `Sorting`; at `B = A` it is `listPlus`'s, and at the tour's
+    `(City × City) + City × X` (§8.6) `PF.initial`'s. -/
+def listPlusCp (A : Obj) (B : Obj := A) : Core.ListCp (plusF A B).relator Core.Sorting.spec where
   cpL := Core.Rel.graph (Sum.elim (fun a => [Sum.inl a]) fun p => p.2.map fun x => Sum.inr (p.1, x))
   sort_cpL le := by
     rintro (a | ⟨a, s⟩) m ⟨t, h, rfl⟩ <;>
