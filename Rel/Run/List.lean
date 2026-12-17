@@ -157,10 +157,18 @@ def sumOn {u : QAtomicType} {n : USize} (X : Vals (.arr (.atom u)) n) :
     canon (← keep (⟨n, ⟨m, lo, hi, f⟩, ← colArr .or n L L u⟩ : Tab (.arr (.atom u)) (.atom u))
       (← colMap .not n badC badC))
 
-/-- `sum` at the element object `V`: `sumOn` at an atom, the error elsewhere. -/
+/-- `sum` at the element object `V` (`sumAt`): `sumOn` at an atom; at a product `⟨F(π₁) ≫ sum, F(π₂) ≫ sum⟩`, each
+`F(πᵢ)` the cells read with the payload's component `i` under the same bounds (no copy); the error elsewhere. -/
 def sum : {V : Obj} → {n : USize} → Vals (.arr V) n → Except String (Tab (.arr V) V)
   | .atom _, _, X => sumOn X
-  | _, _, _ => throw "sum: the elements are no atom"
+  | .prod A B, n, ⟨m, lo, hi, f⟩ => do
+    let X : Vals (.arr (.prod A B)) n := ⟨m, lo, hi, f⟩
+    let Xa : Vals (.arr A) n := ⟨m, lo, hi, f.1⟩
+    let Xb : Vals (.arr B) n := ⟨m, lo, hi, f.2⟩
+    let a ← (⟨n, X, Xa⟩ : Tab _ _).comp (← sum Xa)
+    let b ← (⟨n, X, Xb⟩ : Tab _ _).comp (← sum Xb)
+    a.pair b
+  | _, _, _ => throw "sum: the elements are no atom or product"
 
 end Tab
 

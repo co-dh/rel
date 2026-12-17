@@ -657,6 +657,9 @@ structure Use where
   sig : String
   us : List (String × OTy)
   xs : List Pre
+  /-- The row node the use runs as (`useDef`): where it runs as itself (`Pre.textAt` false) its number checks are the
+      row's, never its definition's, which does not run (`sum` at a product of number objects has no `plus`). -/
+  row : Option Pre := none
   /-- The imported definitions whose bodies this use sits in, innermost first, as `in `c`: `; their lines are not named: a
       body's position is its own file's, and the error is at the call in the program being read. -/
   ctx : String := ""
@@ -681,6 +684,8 @@ structure St where
   /-- The terms are typed for their denotation only (a theorem's, `top`'s `den`): a definition used there is its body
       elaborated again, built as the theorem's own lines are, never its run-mode build, so `≜` sees one term. -/
   den : Bool := false
+  /-- The row the definition applied next runs as (`useDef`), taken by `mkDef` as it starts, so its body's calls see none. -/
+  row : Option Prim := none
 
 /-- Elaboration outside a term: the program's error, over Lean's metavariables. -/
 abbrev EM := ExceptT Err Lean.Meta.MetaM
@@ -1623,11 +1628,17 @@ def arithOk (k : UInt8) (t : QAtomicType) : Bool :=
   (valueAtom t && (k != Rel.Kernel.Ew.divide || t != .i64)) ||
     (k == Rel.Kernel.Ew.greater || k == Rel.Kernel.Ew.lesser) && t.ordNum.isSome
 
+/-- The factors of a product object, the object itself when it is none. -/
+def OTy.factors : OTy → List OTy
+  | .prod a b => a.factors ++ b.factors
+  | o => [o]
+
 /-- The number objects the node `x` itself computes on, each with its operator and the atoms it admits: `build`
     refuses any other (`numObj`), and `settleLit` settles a literal's open object by them. -/
 def Pre.numsAt (mc : Lean.MetavarContext) : Pre → List (OTy × String × (QAtomicType → Bool))
-  | .prim r _ s t _ => r.num.filterMap fun (v, ok) =>
-    ((r.sig.2.2.varAt v (zonk mc t)).orElse fun _ => r.sig.2.1.varAt v (zonk mc s)).map (·, r.sym, ok.contains)
+  | .prim r _ s t _ => r.num.flatMap fun (v, ok) =>
+    let os := ((r.sig.2.2.varAt v (zonk mc t)).orElse fun _ => r.sig.2.1.varAt v (zonk mc s)).toList
+    (if r.pointwise then os.flatMap (zonk mc · |>.factors) else os).map (·, r.sym, ok.contains)
   | .succ _ n => succRow.num.map fun (_, ats) => (n, "succ", ats.contains)
   | .arith _ k n => [((nulPayload mc k n).getD n, (Op.arith k).sym, arithOk k)]
   -- an order at `sym` is the order of the texts (`symOrd`), which `build` gives or refuses for want of the dictionary
@@ -2675,6 +2686,7 @@ def Pre.textAt : Pre → Bool
     match (r.sig.2.2.varAt v (zonk mc t)).orElse fun _ => r.sig.2.1.varAt v (zonk mc s) with
     | some (.base n) => !(objs.lookup n).any (·.deferred) && !ats.contains (storeAtom objs n)
     | some (.mv _) | none => false
+    | some (.prod _ _) => !r.pointwise
     | some _ => true
   | _ => false
 
@@ -2710,7 +2722,8 @@ def Use.check (u : Use) : Except Err Unit := do
     throw ⟨u.p, s!"{u.ctx}`{u.n}` at this use: nothing here fixes its object variable '{v}' \
       (`{u.n}` : {u.sig}); give the use an expected type: a typed definition, a check against a typed term, or a \
       composition that fixes {v}"⟩
-  if let .error e := u.xs.forM (numCheck objs mc u.p) then
+  let xs := match u.row with | some y => if y.textAt objs mc then u.xs else [y] | none => u.xs
+  if let .error e := xs.forM (numCheck objs mc u.p) then
     throw ⟨u.p, e.msg.map (s!"{u.ctx}`{u.n}` at this call, where {", ".intercalate (us.map fun (v, o) => s!"{v} is {o}")}: " ++ ·)⟩
 
 end Num
@@ -2730,6 +2743,7 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
   arity := ps.length
   tys := ps.map (·.ty)
   apply p args := do
+    let row ← modifyGet fun st => (st.row, { st with row := none })
     let k := (← Lean.getMCtx).mvarCounter
     settleMems p (args.map (·.plain.1)) false
     -- one instantiation of the object variables per use, shared by the parameters left to right (§e)
@@ -2784,7 +2798,8 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
     -- solved its variables, so the error names the use and each variable's object; a variable the use's expected
     -- type fixes (one only the result names) is solved after this returns, so its use waits (`settleUses`)
     let mc ← Lean.getMCtx
-    let u : Use := { p, n, sig := (ty.map OExp.arrow).getD "", us := vs.reverse, xs := r.plain.1.nodes }
+    let rowAt := row.map fun x => Pre.prim x [] r.plain.2.1 r.plain.2.2 (some r.plain.1)
+    let u : Use := { p, n, sig := (ty.map OExp.arrow).getD "", us := vs.reverse, xs := r.plain.1.nodes, row := rowAt }
     if gdef.isSome then
       if u.us.all fun (_, o) => (zonk mc o).mvs.isEmpty then
         if let .error e := u.check (← get).objs mc then throw e
