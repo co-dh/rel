@@ -20,6 +20,7 @@ import Rel.Lang.TestArcs
 import Rel.Lang.TestAsc
 import Rel.Lang.TestDemand
 import Rel.Lang.TestFloatObj
+import Rel.Lang.TestFloatObjText
 import Rel.Lang.TestCast
 import Rel.Lang.TestDateLit
 import Rel.Lang.TestFloatArith
