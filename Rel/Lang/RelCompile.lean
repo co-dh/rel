@@ -376,7 +376,13 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``SDiff.sdiff, #[_, _, a, b]) => return .bin {} .diff (← go a) (← go b)
   | (``Compl.compl, #[_, _, a]) => return .compl {} (← go a)
   | (``Bot.bot, #[_, _]) => return .op {} .zero [] []
-  | (``Top.top, #[_, _]) => return .op {} .top [] []
+  -- `⊤` at the objects Lean elaborated (`(⊤ : N ⟶ Obj.one)`): between two `⊤`s (`⊤(N,1) ⊤(1,N)`) no neighbour fixes the
+  -- middle object, which the parser would infer as a variable with no universe; one at an unsolved object is inferred
+  | (``Top.top, #[ty, _]) => match (← instantiateMVars ty).consumeMData.getAppFnArgs with
+    | (``Rel.Prog.Hom, #[a, b]) =>
+      if a.hasMVar || b.hasMVar then return .op {} .top [] []
+      return .op {} .top [← oexp d vars a, ← oexp d vars b] []
+    | _ => return .op {} .top [] []
   | (``Rel.Prog.pair, as) => two as (.pair {})
   | (``Rel.Prog.junc, as) => two as (.junc {})
   | (``Rel.Prog.prod, as) => two as (.bin {} .prod)

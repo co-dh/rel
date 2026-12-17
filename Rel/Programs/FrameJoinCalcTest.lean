@@ -48,6 +48,7 @@ def ijProd : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := asc (𝟙 : Obj.
 def y3 : Obj.long ⟶ K × (Obj.long × Obj.long) := {(0, (K.A, (3, 11))), (1, (K.B, (5, 12))), (2, (K.A, (7, 13))), (3, (K.B, (1, 14)))}
 def ij2 : Obj.long ⟶ (K × Obj.long) × (K × (Obj.long × Obj.long)) :=
   innerJoin (𝟙 : Obj.long ⟶ Obj.long) ⟨π₁, π₂⟩ ⟨π₁, π₂ ≫ π₁⟩ x y3
+def cj : Obj.long ⟶ Obj.long × Obj.long := crossJoin (𝟙 : Obj.long ⟶ Obj.long) (Row.dom x) (Row.dom y)
 
 #rel_compile prog
 
@@ -76,7 +77,9 @@ def ij2 : Obj.long ⟶ (K × Obj.long) × (K × (Obj.long × Obj.long)) :=
 #guard (do pure ((← prog.ij.map Tab.toList).isPerm (← prog.ijProd.map Tab.toList))).toOption == some true
 #guard (prog.ij2.map Tab.toList).toOption == some [(0, (K.B, 5), (K.B, 5, 12)), (1, (K.A, 3), (K.A, 3, 11)),
   (2, (K.B, 5), (K.B, 5, 12)), (3, (K.A, 7), (K.A, 7, 13)), (4, (K.B, 1), (K.B, 1, 14)), (5, (K.A, 3), (K.A, 3, 11))]
--- `TestFrameJoin`'s `crossJoin(dom(x), dom(y))` has no row here: `FrameJoinCalc` has no `crossJoin`. Its rows, 8 × 3,
--- row `3i + j` pairing x's row `i` with y's row `j`: {(0,(0,0)),(1,(0,1)),(2,(0,2)),(3,(1,0)),…,(23,(7,2))}
+-- `TestFrameJoin`'s `crossJoin(dom(x), dom(y))`: 8 × 3 rows, row `3i + j` pairing x's row `i` with y's row `j`
+#guard (prog.cj.map Tab.toList).toOption == some [(0, 0, 0), (1, 0, 1), (2, 0, 2), (3, 1, 0), (4, 1, 1), (5, 1, 2), (6, 2, 0), (7, 2, 1),
+  (8, 2, 2), (9, 3, 0), (10, 3, 1), (11, 3, 2), (12, 4, 0), (13, 4, 1), (14, 4, 2), (15, 5, 0),
+  (16, 5, 1), (17, 5, 2), (18, 6, 0), (19, 6, 1), (20, 6, 2), (21, 7, 0), (22, 7, 1), (23, 7, 2)]
 
 end Rel.Programs.FrameJoinCalcTest
