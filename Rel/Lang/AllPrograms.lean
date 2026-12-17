@@ -61,11 +61,14 @@ import Rel.Lang.TestHyloText
 import Rel.Lang.TestKnapsack
 import Rel.Lang.TestMss
 import Rel.Lang.TestPivotDisk
+import Rel.Lang.TestPivotDiskText
 import Rel.Lang.TestPivotDiskObj
 import Rel.Lang.TestPivotDiskImport
 import Rel.Lang.TestPositions
 import Rel.Lang.TestSchema
+import Rel.Lang.TestSchemaText
 import Rel.Lang.TestSchemaDisk
+import Rel.Lang.TestSchemaDiskText
 import Rel.Lang.TestSum
 import Rel.Lang.TestSums
 import Rel.Lang.TestLiftDiv
@@ -74,6 +77,7 @@ import Rel.Lang.TestUnbounded
 import Rel.Lang.TestWumpus
 import Rel.Lang.TestFixObj
 import Rel.Lang.TestFixCata
+import Rel.Lang.TestFixCataText
 import Rel.Lang.TestNullMaxMin
 import Rel.Lang.Test.FoldBase
 import Rel.Lang.Test.TakeDrop
