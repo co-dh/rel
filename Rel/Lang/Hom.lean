@@ -175,7 +175,7 @@ macro_rules
 @[rel law] def uni {m : USize} (U : Vals A m) : A ⟶ A := (Core.Rel.graph U.row)° ≫ Core.Rel.graph U.row
 -- a printed universe is its literal value, built as the elaborator builds it (`Gen.oneV`, `Gen.atom`)
 attribute [rel law] Gen.oneV Gen.atom Gen.opt Gen.optV Gen.sumV Gen.pairV Gen.arrV Gen.setV Gen.nonEmptyV ValsB USize.ofNat
-  Bool.false Bool.true Bool Prod.fst
+  Bool.false Bool.true Bool Prod.fst Prod.snd
 /-- The unit's universe as `Expand.valsE` prints it, one row `()`, is `𝟙`: the guard `Tm.uni_comp_den` drops from a
     certified side, dropped from a printed one (`1` has one value, so a nonempty universe of it is this one). -/
 @[rel_hom ↓ high] theorem uni_one : (uni (Gen.oneV false (USize.ofNat 1)).1 : Obj.one ⟶ Obj.one) = 𝟙 := by
@@ -196,8 +196,8 @@ namespace Row
   Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ Core.Rel.graph fun xs => Int64.ofNat xs.length
 @[rel law] def succ : A ⟶ A := succOn A
 @[rel law] def «at» : A.L × B ⟶ A := atOn A B
-@[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.graph fun p => p.1 ++ p.2
-@[rel law] def uncat : A.L ⟶ A.L × A.L := (Core.Rel.graph fun p => p.1 ++ p.2)°
+@[rel law] def cat : A.L × A.L ⟶ A.L := Core.Rel.cat
+@[rel law] def uncat : A.L ⟶ A.L × A.L := Core.Rel.cat°
 @[rel law] def snoc : A.L × A ⟶ A.L := Core.Rel.graph fun p => p.1 ++ [p.2]
 @[rel law] def unsnoc : A.L ⟶ A.L × A := (Core.Rel.graph fun p => p.1 ++ [p.2])°
 @[rel law] def uncons : A.L ⟶ A × A.L := (Core.Rel.graph fun p => p.1 :: p.2)°

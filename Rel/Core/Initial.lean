@@ -1211,23 +1211,23 @@ theorem InitialAlgebra.thinningList {T : Type} (I : InitialAlgebra F.toMonoRelat
 /-- **τ-le-dup-cat-thinL** (A8_3, companion (8.4.2a) step 2, p.95): a singleton is `[x,x]` thinned, `𝟙 ≤ Q` keeping one
     copy: `τ ≤ ⟨τ,τ⟩ cat thinL(Q)`. -/
 theorem tau_le_dup_cat_thinL {A : Type} {Q : _root_.Rel A A} (hQ : 𝟙 A ≤ Q) :
-    graph (fun a : A => [a]) ≤
-      rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≫
-        Sorting.spec.thinL Q :=
+    graph (fun a : A => [a]) ≤ rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat ≫ Sorting.spec.thinL Q :=
   calc graph (fun a : A => [a])
       ≤ graph (fun a : A => [a, a]) ≫ Sorting.spec.thinL Q := Sorting.spec_thinL_dup hQ
-    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≫
-          Sorting.spec.thinL Q := by rw [← Relation.comp_assoc, Rel.rpair_graph, Rel.graph_comp]; rfl
+    _ = (rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat) ≫ Sorting.spec.thinL Q := by
+        rel_step [Rel.cat, Rel.rpair_graph, Rel.graph_comp] rfl
+    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat ≫ Sorting.spec.thinL Q := by rel_step [] rfl
 
 /-- **dup-cat-le-merge** (A8_3, companion (8.4.2a) step 3, p.95): `[x] ++ [x]` is a merge of `([x],[x])` for a
     reflexive `≼`: `⟨τ,τ⟩ cat ≤ ⟨τ,τ⟩ merge(≼)`. -/
 theorem dup_cat_le_merge {A : Type} {le : _root_.Rel A A} (h : 𝟙 A ≤ le) :
-    rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≤
+    rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat ≤
       rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le :=
-  calc rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2)
-      = graph (fun a : A => [a, a]) := by rw [Rel.rpair_graph, Rel.graph_comp]; rfl
+  calc rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat
+      = graph (fun a : A => [a, a]) := by rel_step [Rel.cat, Rel.rpair_graph, Rel.graph_comp] rfl
     _ ≤ graph (fun a : A => ([a], [a])) ≫ Sorting.spec.merge le := Sorting.spec_merge_dup h
-    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le := by rw [Rel.rpair_graph]
+    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le := by
+        rel_step [Rel.rpair_graph] rfl
 
 end SortedThinning
 
