@@ -164,11 +164,52 @@ def compFrom (bound : Nat) (R : Tab A B) (S : Tab B C)
   let (nb, bid) ← compCuts bound R x es vk pk
   compBlocks R S x pk nb bid
 
+/-- The signed least and greatest of the `m` words of `x` read at `t` through `chain` (`kscan .min`, `.max` folds),
+`(0, 0)` when `m = 0`. -/
+def colSpan (t : QAtomicType) (chain : List (Op × UInt64)) (m : USize) (x : Enc) : Except String (UInt64 × UInt64) := do
+  let z ← colConst m 0
+  let lo := (← kscan .min false t .i64 m (some z) [(m, x), (m, x)] chain [] true).2.getD 0
+  let hi := (← kscan .max false t .i64 m (some z) [(m, x), (m, x)] chain [] true).2.getD 0
+  pure (lo, hi)
+
+/-- Whether the bitmap of the key span `[lo, hi]` fits: no larger than the two inputs' `n + m` rows, and `hi - lo + 1` not
+wrapped to 0. -/
+abbrev pullFits (lo hi : UInt64) (n m : USize) : Prop := hi - lo + 1 ≠ 0 ∧ (hi - lo).toNat + 2 ≤ n.toNat + m.toNat
+
+/-- **`R ≫ S` by address** (COMP-GATHER, owner D 2026-12-17) where the middle object is an atom, `S`'s keys are
+distinct and their span `[lo, hi]` of words fits `pullFits`: `S` row `j` writes `j + 1` at its key's cell `k - lo + 1`
+(`kscatter`), each key reads its own `j + 1` back (no two `S` rows share a cell), and `R` row `i` reads `hit[i]` at its
+value's cell (`kgather`, `pullHit`'s cells), meeting `S` row `hit[i] - 1` where `hit[i] ≠ 0`. Both sides are
+`kgather`ed there and `canon`ed: O(`R.n + S.n`) words, no sort. `none` where the span or the keys do not qualify. -/
+def compHit {t : QAtomicType} {C : Obj} (R : Tab A (.atom t)) (S : Tab (.atom t) C) :
+    Except String (Option (Tab A C)) := do
+  let (lo, hi) ← colSpan t [] S.n S.key.enc
+  let span := hi - lo + 1
+  let cells := (span.toNat + 2).toUSize
+  -- `S.n ≤ span`: more rows than cells cannot have distinct keys, so skip the scatter and its check
+  if pullFits lo hi R.n S.n ∧ S.n.toNat ≤ span.toNat then
+    let ix ← colMap .first S.n S.key.enc S.key.enc .i64 t [] [(.add, 1 - lo)]
+    let js ← shiftCol S.n 1
+    let bm ← kscatter .last S.n ix js cells 0
+    let (dlo, dhi) ← colSpan .i64 [] S.n (← colMap .sub S.n (← kgather S.n ix cells bm) js)
+    -- every key reads its own `j + 1` back, so no two `S` rows share a cell
+    if dlo = 0 ∧ dhi = 0 then
+      let cv ← colMap .first R.n R.val.enc R.val.enc .i64 t [] [(.add, 0x8000000000000000 - lo),
+        (.min, 0x8000000000000000 + span), (.add, 0x8000000000000001)]
+      let hit ← kgather R.n cv cells bm
+      let (M, sel) ← whereCol R.n (← colMap .first R.n hit hit .i64 .i64 [] [(.ne, 0)])
+      let g ← kgather M sel R.n hit
+      let iS ← colMap .first M g g .i64 .i64 [] [(.add, 0 - 1)]
+      some <$> Tab.canon ⟨M, ← ValsB.gather M sel R.key, ← ValsB.gather M iS S.val⟩
+    else pure none
+  else pure none
+
 /-- **`R ≫ S` where no two `S` rows share a middle value** (owner approval 2026-12-12, KJOIN1): `kjoin1` over the
 middle columns of `R.val` and `S.key` concatenated pairs each `R` row with the one `S` row it meets, so both sides are
 `kgather`ed there and `canon`ed, with no `kasc`, `kseen` or expansion; `none` where two `S` rows share a middle
-value, on which `compWith` takes the general path. -/
+value, on which `compWith` takes the general path. At an atom middle object `compHit` runs first, by address. -/
 def comp1 (R : Tab A B) (S : Tab B C) : Except String (Option (Tab A C)) := do
+  if let some T ← (match B, R, S with | .atom _, R, S => compHit R S | _, _, _ => pure none) then return some T
   let N ← catRows R.n S.n
   match ← kjoin1 N R.n (← ValsB.cols (← ValsB.concat N R.val S.key)) with
   | none => pure none
@@ -195,12 +236,23 @@ theorem compExpand_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)}
   repeat' (split at h <;> try (cases h; done))
   exact canon_val_foR h
 
+/-- `compHit`'s atom value column is `foR`: its last step is `canon`. -/
+theorem compHit_val_foR {s t : QAtomicType} {R : Tab A (.atom s)} {S : Tab (.atom s) (.atom t)} {T : Tab A (.atom t)}
+    (h : compHit R S = .ok (some T)) : ∃ md pk, Arr.enc T.val = .foR md pk := by
+  simp only [compHit, bind, Except.bind, Functor.map, Except.map] at h
+  repeat' (split at h <;> try (cases h; done))
+  cases h; exact canon_val_foR (by assumption)
+
 /-- `comp1`'s atom value column is `foR`: its last step is `canon`. -/
 theorem comp1_val_foR {t : QAtomicType} {R : Tab A B} {S : Tab B (.atom t)} {T : Tab A (.atom t)}
     (h : comp1 R S = .ok (some T)) : ∃ md pk, Arr.enc T.val = .foR md pk := by
   simp only [comp1, bind, Except.bind] at h
   repeat' (split at h <;> try (cases h; done))
-  all_goals (cases h; exact canon_val_foR (by assumption))
+  all_goals first
+    | (cases h; exact canon_val_foR (by assumption))
+    | (cases h; rename_i hm; split at hm
+       · exact compHit_val_foR hm
+       · cases hm)
 
 /-- **`R ≫ S`'s atom value column is `foR`**, never a frame's `.pos`: every exit of `compWith` is a `canon`. So the
     ids of a composition with a frame serve as a `sym` column (`Table.intern`). -/
