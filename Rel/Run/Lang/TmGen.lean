@@ -516,9 +516,10 @@ def Tm.filterBody? {B : Obj} (kp kx : Nat) (b : Tm .long B) : Option (PLift (Tm.
 
 /-- Whether the keys of `x` are its positions (`Tab.keysArePos`), and then `x`'s rows where the mask `m` of its values
     is `1` (`whereCol`, `ValsB.gather`), numbered `0 … k-1`: `filterBy`'s answer; `none` where the keys are not the
-    positions. -/
+    positions, or are too many for an `i64` key to number (`Tab.distinctRuns`'s bound). -/
 def Tab.filterPos {B : Obj} (m : (n : USize) → Vals B n → Except String (Vals B n × Option Enc)) (x : Tab .long B) :
     Except String (Option (Tab .long B)) := do
+  if 2 ^ 63 ≤ x.n.toNat then return none
   if !(← x.keysArePos) then return none
   match (← m x.n x.val).2 with
   | none => return some x

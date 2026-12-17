@@ -19,6 +19,7 @@ public import Rel.RepCataLink
 public import Rel.RepTreeMapSound
 public import Rel.RepPull
 public import Rel.Lang.FilterSound
+public import Rel.RepDistinct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -217,7 +218,7 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
     `rowGens` is one. -/
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
-   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc",
+   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc", "distinct",
    "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems",
    "toList", "toNonEmpty", "bagify", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
@@ -986,6 +987,27 @@ theorem rowOK_asc : RowOK "asc" :=
     simp only [Sem.one]
     erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.asc_holds h wr
+theorem rowOK_distinct : RowOK "distinct" :=
+  rowOK_args (c := RowCode.distinct) rfl rfl fun _ σ xs _ _ _ hs hn hw hv => by
+  have h1 : rowArity "distinct" = 1 := by decide
+  rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
+    try omega
+  rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
+  all_goals
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
+    cases hv
+    refine ⟨GenK.lift1_wf (fun _ _ => Known.wf_empty) (fun _ _ wP h => Tab.distinct_wf h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
+    split at hss
+    case isFalse => exact hss.elim
+    rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
+    simp only [Sem.one]
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
+    · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.distinct_holds h wr
 theorem rowOK_sums : RowOK "sums" :=
   rowOK_args (c := RowCode.sums) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
   have h1 : rowArity "sums" = 1 := by decide
@@ -1524,6 +1546,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h19 : r.sym = "L"; · rw [h19]; exact rowOK_F
   by_cases h20 : r.sym = "positions"; · rw [h20]; exact rowOK_positions
   by_cases h21 : r.sym = "asc"; · rw [h21]; exact rowOK_asc
+  by_cases h47 : r.sym = "distinct"; · rw [h47]; exact rowOK_distinct
   by_cases h24 : r.sym = "prefix"; · rw [h24]; exact rowOK_prefix
   by_cases h25 : r.sym = "suffix"; · rw [h25]; exact rowOK_suffix
   by_cases h26 : r.sym = "uncons"; · rw [h26]; exact rowOK_uncons
@@ -1556,7 +1579,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
+    h21, h47, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h44,
     hList, hNonEmpty, hBag, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/
@@ -1612,42 +1635,6 @@ theorem Tm.treeMapGen_reps {P : {A B : Obj} → Nat → Tm A B → Prop} {k : Na
     have hg : g.GenHyp P := c.genHyp (hh.genHyp (hb'.genHyp hb).2).1
     exact GenK.treeMap_sound (hc g _ hg).1 (hc g _ hg).2 (t.mu_den c ρ) ho
   · exact ho
-
-/-- A selection (`Tm.sel?`) keeps every row owned and reads row `i` as its meaning reads row `i`. -/
-theorem Tm.sel?_spec {A B : Obj} (t : Tm A B) {f : (n : USize) → Vals A n → Vals B n} (h : t.sel? = some f)
-    {n : USize} (x : Vals A n) :
-    (Vals.WF x → Vals.WF (f n x)) ∧ ∀ (ρ : Val) i b, t.den ρ (x.row i) b ↔ (f n x).row i = b := by
-  induction t generalizing n with
-  | id => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx, fun _ _ _ => Iff.rfl⟩
-  | pi R k hA hB =>
-    obtain rfl := Option.some.inj h; subst hA
-    refine ⟨fun hx => ?_, fun ρ i b => ?_⟩
-    · have e := Schema.proj_nat (V := fun X => {y : Vals X n // Vals.WF y}) (W := (Vals · n))
-        (fV := fun y => ⟨y.1.1, y.2.1⟩) (sV := fun y => ⟨y.1.2, y.2.2⟩) (fW := (·.1)) (sW := (·.2)) (fun y => y.1)
-        (fun _ => rfl) (fun _ => rfl) R k hB ⟨x, hx⟩
-      simp only [Schema.projVals, cast_eq]; rw [← e]; exact Subtype.property _
-    · have e := Schema.proj_nat (V := (Vals · n)) (W := Obj.El) (fV := (·.1)) (sV := (·.2)) (fW := Prod.fst)
-        (sW := Prod.snd) (fun y => y.row i) (fun _ => rfl) (fun _ => rfl) R k hB x
-      simp only [Tm.den, Schema.projVals, cast_eq]; rw [e]; exact eq_comm
-  | outl => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx.1, fun _ _ _ => eq_comm⟩
-  | outr => obtain rfl := Option.some.inj h; exact ⟨fun hx => hx.2, fun _ _ _ => eq_comm⟩
-  | comp R S ihR ihS =>
-    obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨g, h₂, e⟩ := Option.bind_eq_some_iff.1 h
-    obtain rfl := Option.some.inj e
-    have eR := ihR h₁ x; have eS := ihS h₂ (f₁ n x)
-    refine ⟨fun hx => eS.1 (eR.1 hx), fun ρ i c => ⟨fun ⟨b, hb, hc⟩ => ?_, fun e => ⟨_, (eR.2 ρ i _).2 rfl, (eS.2 ρ i c).2 e⟩⟩⟩
-    obtain rfl := (eR.2 ρ i b).1 hb; exact (eS.2 ρ i c).1 hc
-  | pair R S ihR ihS =>
-    obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
-    obtain ⟨g, h₂, e⟩ := Option.bind_eq_some_iff.1 h
-    obtain rfl := Option.some.inj e
-    have eR := ihR h₁ x; have eS := ihS h₂ x
-    refine ⟨fun hx => ⟨eR.1 hx, eS.1 hx⟩, fun ρ i ⟨b, c⟩ => ?_⟩
-    refine (and_congr (eR.2 ρ i b) (eS.2 ρ i c)).trans ?_
-    show _ ↔ ((f₁ n x).row i, (g n x).row i) = (b, c)
-    rw [Prod.mk.injEq]
-  | _ => cases h
 
 /-- The `arithOps` row named `s` means `stepOn` of its verb (`rowDens`). -/
 theorem rowDens_arith {s : String} {k : UInt8} (hk : arithOps.lookup s = some k) :
@@ -1770,16 +1757,6 @@ theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → 
           (hc _ _ (hPT _ _ hP)).2
       · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
     · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
-
-/-- TEMP -/
-theorem Tm.filterGen_wf {A B C D : Obj} {f : Tm A B} {xc : Rel C D} {other : Rel C D → Rel A B} (hxw : xc.Wf)
-    (ho : (other xc).Wf) : (Tm.filterGen f xc other).Wf := sorry
-
-/-- TEMP -/
-theorem Tm.filterGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B}
-    (ρ : Val) (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
-    (ho : ∀ K, K.WF → (other xc).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩])) :
-    ∀ K, K.WF → (Tm.filterGen f xc other).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩]) := sorry
 
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`**: only `comp` builds one (`GenK.comp_wf`), a variable reads
     `η`'s, and every other op returns tables. -/
