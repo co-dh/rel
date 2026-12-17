@@ -35,7 +35,6 @@ rel_program prelude where
     nil : A ⟶ [B] ≜ Λ(𝟘) elems                          -- every source to the empty list
     τ : A ⟶ P(A) ≜ Λ(𝟙)                            -- each value to its singleton set
     front(Q : B ⟶ B) : [B] ⟶ [B] ≜ Λ(∋ − (∋ (Q − Q°))) elems   -- the list's elements with no Q-predecessor in it
-    flat(R : I ⟶ A×B) : I×A ⟶ B ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂   -- the family R as one relation of key and source
     foldI(e : I ⟶ B×B, S : (I×B)×A ⟶ I×B) : I×[A] ⟶ B ≜ (π₁π₁° ∩ (π₂⦇⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)⦈))π₂   -- the fold of a family: one fold per (key, list)
     loop(T : X×U ⟶ X) : X×[U] ⟶ X ≜ foldI(⟨𝟙,𝟙⟩, ⟨π₁π₁, ⟨π₁π₂,π₂⟩T⟩)   -- the left fold of T from the pair's own first component
 
@@ -57,6 +56,7 @@ rel_program prelude where
     _+_(R : A ⟶ B, S : A ⟶ B) : A ⟶ B ≜ ⟨R,S⟩plus               -- the sum of two values
     frac(R : A ⟶ C, S : B ⟶ C) : A ⟶ B ≜ R/S ∩ (S/R)°           -- the symmetric division
     cor(S : A ⟶ B) : A×B ⟶ A×B ≜ dom(π₁S ∩ π₂)                  -- the pairs of S, as a coreflexive
+    flat(R : I ⟶ A×B) : I×A ⟶ B ≜ ⟨π₁R,π₂⟩cor(π₁)π₁π₂   -- the family R as one relation of key and source
     mid(R : A ⟶ A) : A ⟶ A×A ≜ ⟨R°,R⟩                            -- y ↦ (x,z) with x R y and y R z: mid(<) is x<y<z
     est(Q : B ⟶ B) : [B] ⟶ B ≜ ∋ − (⟨∋,∋⟩(𝟙 − cor(Q ∪ 𝟙))π₁)       -- the Q-extreme: an element with no partner outside Q ∪ 𝟙
     asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) elems length)°         -- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it
