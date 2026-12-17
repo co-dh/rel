@@ -9,7 +9,8 @@ rel_module
 /-! # Laws of freyd §9.3 (`AOP/A9_3_Bracket.lean`) as Lean declarations
 
 `sz` is a parameter (freyd's `sz` is a recursion on `list⁺`, which the proof never reads).
-Not ported: everything over `Tree A` — rel has no recursive datatype `tree A`, only lists — `flatten_cata`, `R_eq`,
+Not ported: everything over `Tree A` (the tip tree `Obj.tipTree A = μ(A + X×X)`, `Rel.Lang.Laws.Tree`; its rows need
+more than the tree, see GEN-E1) — `flatten_cata`, `R_eq`,
 `mct_cost_alg`, `mct_g_mono`, `mct_mono`, `mct_rec`, `col_rec`, `row_rec`, the equation lemmas of
 `row`/`col`/`mix`/`next`, `array_cons`, `col_cons`, `tops_rec`, `rests_eq`, `newrows_rec`, `array_apply`,
 `mix_apply`, `mct_branch`, `mct_laws`, `mct_prog`, `size_eq_sz_flatten`, `run_*`; `splits_eq` (`splits` is a
