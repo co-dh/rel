@@ -241,6 +241,15 @@ theorem corefl_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C° = C :=
   calc C° = C° ⊓ C := by rel_step [] (inf_of_le_left (recip_mono (corefl_le_recip h)))
     _ = C := inf_of_le_right (corefl_le_recip h)
 
+/-- A relation below `S D`, `D` coreflexive, ends in `D`: `K ≤ S D ⟹ K ≤ K D`; the modular law, then `D° D = D`. -/
+theorem le_comp_corefl {K S : X ⟶ Z} {D : Z ⟶ Z} (hD : D ≤ 𝟙 Z) (h : K ≤ S ≫ D) : K ≤ K ≫ D :=
+  calc K = K ⊓ K := (inf_idem K).symm
+    _ ≤ (S ≫ D) ⊓ K := inf_le_inf_right K h
+    _ ≤ (S ⊓ (K ≫ D°)) ≫ D := modular S D K
+    _ ≤ (K ≫ D°) ≫ D := comp_mono inf_le_right le_rfl
+    _ = (K ≫ D) ≫ D := by rel_step [] (corefl_recip hD)
+    _ = K ≫ D := by rel_step [] (corefl_comp_self hD)
+
 /-- The domain through a coreflexive: `C ≤ 𝟙 ⟹ dom (R C) = 𝟙 ⊓ R C R°`; `(R C)° = C° R° = C R°`, then `C C = C`. -/
 theorem dom_comp_corefl (R : X ⟶ Y) {C : Y ⟶ Y} (h : C ≤ 𝟙 Y) : dom (R ≫ C) = 𝟙 X ⊓ R ≫ C ≫ R° :=
   calc dom (R ≫ C) = 𝟙 X ⊓ R ≫ C ≫ C° ≫ R° := by rel_step [dom] (recip_comp R C)
