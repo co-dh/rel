@@ -2958,10 +2958,22 @@ def zeroCol (t : QAtomicType) (h : t.ordNum.isSome := by decide) : Arr t 1 :=
       obtain rfl : i = 0 := by simp at hi; omega
       decide +revert) (Rel.Verify.hasNul_wordsFoR #[0])
 
-/-- The converses a program states as theorems `c° = c'` (no parameters, no hypotheses), `(c, c')` in order: the
-    definitions' source of `convOf`, read off the declarations, never kept as a second list. -/
+/-- The converses a program states as theorems `c(ps)° = c'(ps)` (no hypotheses, each side applied to the theorem's
+    parameters in order, none for `c° = c'`), `(c, c')` in order: the definitions' source of `convOf`, read off the
+    declarations, never kept as a second list. -/
 def convs (prog : Program) : List (String × String) :=
-  prog.filterMap fun | .«theorem» _ _ [] (.conv _ (.name _ c)) (.name _ c') true _ [] _ _ => some (c, c') | _ => none
+  prog.filterMap fun
+    | .«theorem» _ _ ps (.conv _ l) r true _ [] _ _ _ => do
+      let (c, as) ← at? l; let (c', bs) ← at? r
+      let xs := ps.map (·.name)
+      if as == xs && bs == xs then some (c, c') else none
+    | _ => none
+where
+  /-- `c(x, …)`, each argument a name, as `c` and the names; `c` alone has none. -/
+  at? : Expr → Option (String × List String)
+    | .name _ c => some (c, [])
+    | .app _ c as => (as.mapM fun (a : Expr) => match a with | .name _ x => some x | _ => none).map (c, ·)
+    | _ => none
 
 /-- The name of the converse of `c`: a row's `Prim.conv`, or a definition's `c'` from `cs = convs prelude`
     (§5.2 of `doc/finished/tm-minimal-design.zh.typ`); `none` where the converse is no named one. Not `Expand.convOf`,

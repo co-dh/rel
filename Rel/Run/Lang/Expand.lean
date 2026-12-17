@@ -680,8 +680,10 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         throw ⟨p, .internal s!"`{o.const}`'s body reads the variables {free}, which its call binds not ({o.binds})"⟩
       xs := ys
       let { const := k, vars := fl, tst, kf } := sigOf o
-      -- `n° = n` a theorem of its program (`convs cs`): its own converse, the constant `k` itself; any other
-      -- converse is the one `convTm` derives from the body (`Tm.call`), whatever the theorems say
+      -- `n(ps)° = n(ps)` a theorem of its program (`convs cs`): its own converse, the constant `k` itself; any other
+      -- converse is the one `convTm` derives from the body (`Tm.call`), whatever the theorems say. A law another program
+      -- states of `n` applies to that program's terms only (`#rel_compile` reads them with it), so every importer builds
+      -- `n`'s calls alike
       let own := match cs.lookup n with | some n' => if n' == n then some k else none | none => none
       let (ks, ph, t, cv) := (o.binds, o.ph, o.res, own <|> convOf o)
       let us := us ++ ix.toList
@@ -1193,13 +1195,8 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         let c := Parse.constOf own n
         let res@⟨_, _, tm⟩ ← match build env.objs mc p false false δ q, test env.objs mc p false false δ q with
           | .ok r, _ => pure r
-          | .error _, .ok _ =>
-            -- A pair test has no runnable table of its own, but its theorem denotation is a relation.
-            unless imported || !(← Lean.getEnv).contains `Rel.Lang.Tm.den do
-              dens := dens ++ [(n, build env.objs mc p true false δ q)]
-            env := { env with defs := (n, each) :: env.defs }
-            continue
-          | .error e, .error _ => throw e
+          -- one that runs in no form is an error naming why (a converse that does not run): never a silent `Decl`
+          | .error e, _ => throw e
         unless imported do
           let d := build env.objs mc p false true δ q
           if let .error e := d then e.user (pure ())
@@ -1233,7 +1230,9 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
       let (e, f) := (rtNamesE env rt e, rtNamesE env rt f)
       let σ ← liftExcept (bindIns rt p "check" [e, f] (← liftExcept (rtBinds env rt p bs)))
       let (c, sp) ← checkOf env p (e.subst σ) (f.subst σ) eq specs; specs := sp; cs := cs ++ [c]
-    | .«theorem» p n ps e f eq on hyps steps proof =>
+    -- a law the Lean kernel checked (`#rel_compile`) holds as stated: only `convs` reads it
+    | .«theorem» _ _ _ _ _ _ _ _ _ _ true => pure ()
+    | .«theorem» p n ps e f eq on hyps steps proof _ =>
       let ns := e.names ++ f.names ++ (on.map (·.names)).getD [] ++
         hyps.flatMap (fun (a, b) => a.names ++ (b.map (·.2.names)).getD []) ++
         steps.flatMap fun (_, _, x, w) => x.names ++ match w with
@@ -1377,6 +1376,15 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
         | true, none, some (xs, b), _ => pfx := (x.const.toString, (xs, b.qual qo)) :: pfx; ext := (df.map (x.const, ·)).toList ++ ext
         | false, _, _, some df => ext := (x.const, df) :: ext
         | _, _, _, _ => pure ()
+  -- `c(ps)° = c(ps)` the program states of an imported `c` (`convs`; `#rel_compile` reads the kernel's laws with it,
+  -- since `c`'s home may compile before the law's module): its own calls of `c` run `c` for the converse. The home's
+  -- calls stay as every importer builds them, so the constants each importer emits for them agree (the registry)
+  let selfs := (convs prog).filterMap fun (c, c') => if c != c' then none else match res own c with
+    | .ext x => some x.const | _ => none
+  ext := ext.map fun (k, df) => if !selfs.contains k then (k, df) else (k, { df with apply := fun p as => do
+    match ← df.apply p as with
+    | .rel (.call q c us xs ts alt a b ks ph t _ tst) s t' => pure (.rel (.call q c us xs ts alt a b ks ph t (some c) tst) s t')
+    | r => pure r })
   let env : Env := { res := res own, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
   let (e, ds, ps, cs, ths, os, _, io', ks, dens) ← walk prog env (fun k => useDef (Parse.constOf own k) false) own calls true own specs
     false rt thmSigs check deferLaws

@@ -32,6 +32,9 @@ variable {A B C D E N S : Obj}
 def agg (R : A ⟶ N) (f : N.L ⟶ D) : A ⟶ D := Row.dom R ≫ Λ R ≫ Row.elems ≫ f
 def summarize (f : N.L ⟶ D) (x : N ⟶ B) : Obj.one ⟶ D := agg (Row.dom x ≫ (⊤ : N ⟶ Obj.one))° f
 def count (U : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long := summarize (length U) x
+/-- The row count and the total of the column `c` (q's `(count x; sum x c)`). -/
+def countSum (U : Obj.long ⟶ Obj.long) (c : B ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long × Obj.long :=
+  pair (count U x) (summarize (L (x ≫ c) ≫ sum) x)
 def over (a : B ⟶ C) (f : N.L ⟶ D) (x : N ⟶ B) : N ⟶ B × D := pair x (x ≫ a ≫ agg (x ≫ a)° f)
 -- `count − n`: the first position of the last `n` rows
 def cut (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.one ⟶ Obj.long :=
@@ -50,6 +53,13 @@ def RDrop (U : Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) (x : Obj.long �
 def range (U : Obj.long ⟶ Obj.long) (a b : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
   Take U (pair b a ≫ minus) (Drop U a x)
 def filterBy (U : Obj.long ⟶ Obj.long) (p : B ⟶ B) (x : Obj.long ⟶ B) : Obj.long ⟶ B := Row.dom x ≫ asc U (pull x p) ≫ x
+/-- The values below, at most, above or at least the one value `k` of `{(k, ∗)}`, as tests (q's `x < k` … `x >= k`). -/
+def below (k : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long := Row.dom («<» (𝟙 : Obj.long ⟶ Obj.long) ≫ k)
+def atMost (k : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long :=
+  Row.dom ((«<» (𝟙 : Obj.long ⟶ Obj.long) ⊔ (𝟙 : Obj.long ⟶ Obj.long)) ≫ k)
+def above (k : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long := Row.dom ((«<» (𝟙 : Obj.long ⟶ Obj.long))° ≫ k)
+def atLeast (k : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long :=
+  Row.dom (((«<» (𝟙 : Obj.long ⟶ Obj.long))° ⊔ (𝟙 : Obj.long ⟶ Obj.long)) ≫ k)
 def win (U : Obj.long ⟶ Obj.long) (w : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ Obj.long :=
   (Row.dom x ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ (Row.dom x ≫ «<» U ≫ w°)°) ≫ plus ≫ Row.dom x)°
 def rolling (U : Obj.long ⟶ Obj.long) (w : Obj.one ⟶ Obj.long) (f : Obj.long.L ⟶ D) (x : Obj.long ⟶ B) : Obj.long ⟶ D :=

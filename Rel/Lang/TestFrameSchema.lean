@@ -45,7 +45,7 @@ def sel (t : N ⟶ Trade) : N ⟶ K × N := t ≫ pair sym px
 /-- filterBy: side = buy; qty > 4 -/
 def buys (t : N ⟶ Trade) : N ⟶ Trade := filterBy 𝟙 (Row.dom (side ≫ ({(S.buy, S.buy)} : S ⟶ S))) t
 def big (t : N ⟶ Trade) : N ⟶ Trade :=
-  filterBy 𝟙 (Row.dom (qty ≫ Row.dom ((«<» 𝟙)° ≫ ({(4, ())} : N ⟶ Obj.one)))) t
+  filterBy 𝟙 (Row.dom (qty ≫ above {(4, ())})) t
 /-- derive val = px × qty: `TradeV = Trade × N` is `Trade` with one more column, so `⟨𝟙, …⟩` reaches it -/
 def derived (t : N ⟶ Trade) : N ⟶ Trade × N := t ≫ pair 𝟙 (pair px qty ≫ Row.times)
 /-- sortBy px -/

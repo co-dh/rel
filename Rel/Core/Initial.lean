@@ -1004,24 +1004,46 @@ theorem greedy_upper {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E
     _ ≤ Q° ≫ Q° := by rel_step [] (R.recip_conj_le_of_pres hp hs)
     _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
-/-- **greedy-upper** read into `est`'s universal property (companion 10-greedy p.137, B&dM p.245): Theorem 10.1 (ii) at
-    `Λ(T°)`, `∋`, `est(Q')` (`est(Q')`'s converse below `(Q' ⊔ 𝟙)° ∋°`), then `Q° ≤ (Q ⊔ 𝟙)°`. -/
-theorem greedy_upper_est (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
-    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
-    (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
-    H° ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ (Q ⊔ 𝟙 B)° :=
-  calc H° ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ Q° := by
-        rel_step [] (greedy_upper (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (M := 𝕄) (ge_of_eq hH)
-          (recip_comp_le_recip (C := RelObj) (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
-          (recip_mem_comp_est_le (C := RelObj) (Y := RelObj.of (R.F A)) Q')
-          (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H) hc hp hs hQ)
-    _ ≤ (Q ⊔ 𝟙 B)° := by rel_step [] (le_sup_left (a := Q) (b := 𝟙 B))
+/-- The tail bound in context (B&dM p.255, freyd `est_unfold_context_le`): an `E`-choice after unfolding by `T` is
+    `Q'`-above (`hTL`, `hmE`) and `T T°`-related to (`hE`, `hL`) every decomposition of the same value; `L`, `m`, `E` as
+    in `greedy_lower`. -/
+theorem unfold_choice_context_le {π : Type} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
+    {Q' : _root_.Rel (R.F A) (R.F A)} (hTL : T ≫ L ≤ m°) (hmE : m° ≫ E ≤ Q'°) (hE : E ≤ m) (hL : L ≫ m ≤ T°) :
+    T ≫ L ≫ E ≤ (Q' ⊓ T ≫ T°)° :=
+  calc T ≫ L ≫ E = (T ≫ L ≫ E) ⊓ (T ≫ L ≫ E) := by rel_step [] (inf_idem (T ≫ L ≫ E))
+    _ ≤ (m° ≫ E) ⊓ (T ≫ L ≫ E) := by rel_step [] hTL
+    _ ≤ Q'° ⊓ (T ≫ L ≫ E) := by rel_step [] hmE
+    _ ≤ Q'° ⊓ (T ≫ L ≫ m) := by rel_step [] hE
+    _ ≤ Q'° ⊓ T ≫ T° := by rel_step [] hL
+    _ = Q'° ⊓ (T ≫ T°)° := by rel_step [] (Allegory.recip_comp (C := RelObj) T T°)
+    _ = (Q' ⊓ T ≫ T°)° := by rel_step [] (Allegory.recip_inf (C := RelObj) Q' (T ≫ T°))
 
-/-- **greedy-laws**' prefixed point (companion 10-greedy p.136, B&dM p.245): `M = Λ(H) est(Q)` is a prefixed point of the
-    greedy body, by `est`'s universal property (`le_Λ_comp_est`, B&dM (7.6)) from `greedy_lower` and `greedy_upper_est`. -/
-theorem greedy_prefixed (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
-    (hp : R.map Q ≫ h ≤ h ≫ Q) (hs : h° ≫ h ≤ @Eq B) {Q' : _root_.Rel (R.F A) (R.F A)}
-    (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+/-- **greedy-upper in context**, Theorem 10.1 (ii) in context (companion 10-greedy, B&dM p.255; freyd
+    `greedy_dp_prefixed_context` component (ii)): as `greedy_upper`, with the greedy condition only on `Q' ⊓ T T°`
+    (decompositions of one value, `unfold_choice_context_le`) and monotonicity only on `Q° ⊓ H° H` (outputs of one
+    input, as `M ≤ H`). -/
+theorem greedy_upper_context {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
+    {Q' : _root_.Rel (R.F A) (R.F A)} (hfix : H ≤ T° ≫ R.map H ≫ h) (hTL : T ≫ L ≤ m°) (hmE : m° ≫ E ≤ Q'°)
+    (hE : E ≤ m) (hL : L ≫ m ≤ T°) (hM : H° ≫ M ≤ Q°) (hMH : M ≤ H)
+    (hc : (Q' ⊓ T ≫ T°) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) (hp : h° ≫ R.map (Q° ⊓ H° ≫ H) ≫ h ≤ Q°)
+    (hQ : Q ≫ Q ≤ Q) :
+    H° ≫ L ≫ E ≫ R.map M ≫ h ≤ Q° :=
+  calc H° ≫ L ≫ E ≫ R.map M ≫ h ≤ h° ≫ R.map H° ≫ T ≫ L ≫ E ≫ R.map M ≫ h :=
+        R.recip_of_fixed hfix (L ≫ E ≫ R.map M ≫ h)
+    _ ≤ h° ≫ R.map H° ≫ (Q' ⊓ T ≫ T°)° ≫ R.map M ≫ h := by
+        rel_step [] (unfold_choice_context_le hTL hmE hE hL)
+    _ ≤ Q° ≫ h° ≫ R.map H° ≫ R.map M ≫ h := R.recip_thin_condition hc (R.map M ≫ h)
+    _ = Q° ≫ h° ≫ R.map (H° ≫ M) ≫ h := by rel_step [] (R.map_comp H° M)
+    _ ≤ Q° ≫ h° ≫ R.map (Q° ⊓ H° ≫ H) ≫ h := by rel_step [] (R.map_mono (le_inf hM (Rel.comp_mono le_rfl hMH)))
+    _ ≤ Q° ≫ Q° := by rel_step [] hp
+    _ ≤ Q° := by rel_step [] (recip_mono hQ)
+
+/-- **greedy-laws in context**' prefixed point (B&dM p.255, freyd `greedy_dp_prefixed_context`): `M = Λ(H) est(Q)` is a
+    prefixed point of the greedy body under the context premises, by `est`'s universal property from `greedy_lower`
+    and `greedy_upper_context` at `Λ(T°)`, `∋`, `est(Q')`. -/
+theorem greedy_prefixed_context (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : h° ≫ R.map (Q° ⊓ H° ≫ H) ≫ h ≤ Q°) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : ((Q' ⊔ 𝟙 (R.F A)) ⊓ T ≫ T°) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h ≤ 𝕄 :=
   calc Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map 𝕄 ≫ h
     _ ≤ 𝕄 := by
@@ -1029,7 +1051,26 @@ theorem greedy_prefixed (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (h
           (greedy_lower (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (est_le_mem (C := RelObj) (Y := RelObj.of (R.F A)) Q')
             (le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
             (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q) (le_of_eq hH))
-          (greedy_upper_est hH hQ1 hQ hp hs hc))
+          (le_trans (greedy_upper_context (E := est (C := RelObj) (Y := RelObj.of (R.F A)) Q') (ge_of_eq hH)
+            (recip_comp_le_recip (C := RelObj) (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+            (recip_mem_comp_est_le (C := RelObj) (Y := RelObj.of (R.F A)) Q')
+            (est_le_mem (C := RelObj) (Y := RelObj.of (R.F A)) Q')
+            (le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+            (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H)
+            (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q) hc hp hQ)
+            (recip_mono (le_sup_left (a := Q) (b := 𝟙 B)))))
+
+/-- **Theorem 10.1 in context** (B&dM p.255, companion 10-greedy; freyd `greedy_dp_context`): the greedy theorem when
+    monotonicity holds only on `Q° ⊓ H° H` and the greedy condition only on `(Q' ⊔ 𝟙) ⊓ T T°`, the form §10.3 needs
+    (only schedules of one bag are compared): Knaster–Tarski at `greedy_prefixed_context`. Monotonicity is read in its
+    conjugate form `h° F(Q° ⊓ H° H) h ≤ Q°`, which a simple `h` monotonic on `Q` gives (`greedy`). -/
+theorem greedy_context (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
+    (hp : h° ≫ R.map (Q° ⊓ H° ≫ H) ≫ h ≤ Q°) {Q' : _root_.Rel (R.F A) (R.F A)}
+    (hc : ((Q' ⊔ 𝟙 (R.F A)) ⊓ T ≫ T°) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
+    mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h) ≤ 𝕄 :=
+  calc mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h)
+    _ ≤ 𝕄 := mu_le (greedy_prefixed_context hH hQ1 hQ hp hc)
+
 
 /-- **greedy-laws**, **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245), the greedy theorem: Theorem 9.2's
     hypotheses with `est(Q')` for `thin(Q')` give `μX. Λ(T°) est(Q') F(X) h ≤ Λ(H) est(Q)`: Knaster–Tarski at the
@@ -1040,7 +1081,9 @@ theorem greedy (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫
     (hc : (Q' ⊔ 𝟙 (R.F A)) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h) ≤ 𝕄 :=
   calc mu (fun X => Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map X ≫ h)
-    _ ≤ 𝕄 := mu_le (greedy_prefixed hH hQ1 hQ hp hs hc)
+    _ ≤ 𝕄 := greedy_context hH hQ1 hQ
+          (le_trans (Rel.comp_mono le_rfl (Rel.comp_mono (R.map_mono inf_le_left) le_rfl)) (R.recip_conj_le_of_pres hp hs))
+          (le_trans (Rel.comp_mono inf_le_left le_rfl) hc)
 
 end DynamicProgramming
 end InitialAlgebra

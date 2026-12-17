@@ -33,12 +33,6 @@ def priority : Ord ⟶ Obj.long := π₂
 /-- `{custkey, segment}` -/
 abbrev Cust : Obj := Obj.long × Obj.long
 
-/-- the points below, at or above the point `n` -/
-def lt (n : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long := Row.dom («<» 𝟙 ≫ n)
-def le (n : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long := Row.dom ((«<» 𝟙 ⊔ 𝟙) ≫ n)
-def gt (n : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long := Row.dom ((«<» 𝟙)° ≫ n)
-def ge (n : Obj.long ⟶ Obj.one) : Obj.long ⟶ Obj.long := Row.dom (((«<» 𝟙)° ⊔ 𝟙) ≫ n)
-
 def F5 : Obj.one ⟶ Obj.long := {((), 0), ((), 1), ((), 2), ((), 3), ((), 4)}
 def tenth : Obj.long ⟶ Obj.long := sec Row.div {((), 10)}
 def d0 : Obj.long ⟶ Obj.long := sec Row.mod {((), 10)}
@@ -55,7 +49,7 @@ def customer (P : Obj.one ⟶ Obj.long) : Obj.long ⟶ Cust := ran P ≫ pair �
 def rev : LI ⟶ Obj.long := pair price (pair ((⊤ : LI ⟶ Obj.one) ≫ {((), 100)}) discount ≫ minus) ≫ Row.times
 
 /-- B1 (Q1): shipdate ≤ 100 keeps d2 < 5 -/
-def b1f (x : Obj.long ⟶ LI) : Obj.long ⟶ LI := filterBy 𝟙 (Row.dom (shipdate ≫ le {(100, ())})) x
+def b1f (x : Obj.long ⟶ LI) : Obj.long ⟶ LI := filterBy 𝟙 (Row.dom (shipdate ≫ atMost {(100, ())})) x
 /-- per (returnflag, linestatus): Σ quantity, Σ price, Σ rev, count, by key -/
 def b1 (x : Obj.long ⟶ LI) : Obj.long ⟶ (Obj.long × Obj.long) × (Obj.long × (Obj.long × (Obj.long × Obj.long))) :=
   sortBy 𝟙 π₁ (aggregate 𝟙 (pair returnflag linestatus) (pair (L (b1f x ≫ quantity) ≫ sum)
@@ -63,22 +57,22 @@ def b1 (x : Obj.long ⟶ LI) : Obj.long ⟶ (Obj.long × Obj.long) × (Obj.long 
 /-- B3 (Q3): segment 1 and orderdate < 85, joined -/
 def co (c : Obj.long ⟶ Cust) (o : Obj.long ⟶ Ord) : Obj.long ⟶ Cust × Ord :=
   innerJoin 𝟙 π₁ oCustkey (filterBy 𝟙 (Row.dom (π₂ ≫ ({(1, 1)} : Obj.long ⟶ Obj.long))) c)
-    (filterBy 𝟙 (Row.dom (orderdate ≫ lt {(85, ())})) o)
+    (filterBy 𝟙 (Row.dom (orderdate ≫ below {(85, ())})) o)
 /-- with the lines of shipdate > 85 -/
 def b3j (c : Obj.long ⟶ Cust) (o : Obj.long ⟶ Ord) (l : Obj.long ⟶ LI) : Obj.long ⟶ (Cust × Ord) × LI :=
-  innerJoin 𝟙 (π₂ ≫ oOrderkey) orderkey (co c o) (filterBy 𝟙 (Row.dom (shipdate ≫ gt {(85, ())})) l)
+  innerJoin 𝟙 (π₂ ≫ oOrderkey) orderkey (co c o) (filterBy 𝟙 (Row.dom (shipdate ≫ above {(85, ())})) l)
 /-- Σ rev per order, the 10 largest -/
 def b3 (c : Obj.long ⟶ Cust) (o : Obj.long ⟶ Ord) (l : Obj.long ⟶ LI) : Obj.long ⟶ Obj.long × Obj.long :=
   topK 𝟙 {((), 10)} π₂ (aggregate 𝟙 (π₂ ≫ orderkey) (L (b3j c o l ≫ π₂ ≫ rev) ≫ sum) (b3j c o l))
 /-- B4 (Q4): orders with 20 ≤ orderdate < 60 having a line of quantity < 20; count per priority, by priority -/
 def b4 (o : Obj.long ⟶ Ord) (l : Obj.long ⟶ LI) : Obj.long ⟶ Obj.long × Obj.long :=
   sortBy 𝟙 π₁ (valueCounts 𝟙 priority (semiJoin 𝟙 oOrderkey orderkey
-    (filterBy 𝟙 (Row.dom (orderdate ≫ ge {(20, ())}) ≫ Row.dom (orderdate ≫ lt {(60, ())})) o)
-    (filterBy 𝟙 (Row.dom (quantity ≫ lt {(20, ())})) l)))
+    (filterBy 𝟙 (Row.dom (orderdate ≫ atLeast {(20, ())}) ≫ Row.dom (orderdate ≫ below {(60, ())})) o)
+    (filterBy 𝟙 (Row.dom (quantity ≫ below {(20, ())})) l)))
 /-- B6 (Q6): 20 ≤ shipdate < 60, 5 ≤ discount ≤ 7, quantity < 24 -/
 def b6f (x : Obj.long ⟶ LI) : Obj.long ⟶ LI :=
-  filterBy 𝟙 (Row.dom (shipdate ≫ ge {(20, ())}) ≫ Row.dom (shipdate ≫ lt {(60, ())}) ≫
-    Row.dom (discount ≫ ge {(5, ())}) ≫ Row.dom (discount ≫ le {(7, ())}) ≫ Row.dom (quantity ≫ lt {(24, ())})) x
+  filterBy 𝟙 (Row.dom (shipdate ≫ atLeast {(20, ())}) ≫ Row.dom (shipdate ≫ below {(60, ())}) ≫
+    Row.dom (discount ≫ atLeast {(5, ())}) ≫ Row.dom (discount ≫ atMost {(7, ())}) ≫ Row.dom (quantity ≫ below {(24, ())})) x
 /-- Σ price·discount -/
 def b6 (x : Obj.long ⟶ LI) : Obj.one ⟶ Obj.long := summarize (L (b6f x ≫ pair price discount ≫ Row.times) ≫ sum) (b6f x)
 /-- B13 (Q13): orders per customer, 0 for none (the null side counts 0), then customers per order count -/
@@ -102,8 +96,8 @@ def e13 : Obj.long ⟶ Obj.long × Obj.long := b13 cu2 od2
 /-! `joinOn`'s pairs at 1500 · 55001 (below the pair bound): read only on the 1500 pairs `J` selects (`i = j` for
     `i < 1500`), never built whole. The old second spelling `asc(ran(⟨𝟙, J⟩)) ⟨π₁ x, π₂ y⟩` is `innerJoin`'s body. -/
 
-def xBig : Obj.long ⟶ Obj.long := ran d4 ≫ lt {(1500, ())}
-def yBig : Obj.long ⟶ Obj.long := ran d5 ≫ le {(55000, ())}
+def xBig : Obj.long ⟶ Obj.long := ran d4 ≫ below {(1500, ())}
+def yBig : Obj.long ⟶ Obj.long := ran d5 ≫ atMost {(55000, ())}
 def cBig : Obj.one ⟶ Obj.long := count 𝟙 (innerJoin 𝟙 (𝟙 : Obj.long ⟶ Obj.long) 𝟙 xBig yBig)
 
 #rel_compile prog
