@@ -9,8 +9,7 @@ namespace Rel.Lang.TestRelDisk
 /-- `trade`'s columns as `schema%` read them -/
 def trade : Schema := [("id", i64), ("qty", i32), ("name", char.L)]
 
-/-- the program run on disk: `trade` and `s.csv` read, `y` and `texts` applied to them, written where
-    `TestSchemaDisk.tradesIO` writes -/
+/-- the program run on disk: `trade` and `s.csv` read, `y` and `texts` applied to them, written under `old` -/
 def main : IO Unit := do
   let d ← IO.ofExcept Table.Dict.empty
   let x ← Table.read trade "/data/tmp/rel-test-rel-disk/trade"
@@ -20,16 +19,14 @@ def main : IO Unit := do
   Table.writeOwn s.2 [] trade "/data/tmp/rel-test-rel-disk/old/y" (Table.write trade "/data/tmp/rel-test-rel-disk/old/y" y.val)
   Table.writeCsv (some s.2) [] [("val", C.L)] [("val", .text, .char, [])] "/data/tmp/rel-test-rel-disk/old/t.csv" t
 
--- both write the same bytes: the table `y` and the texts of the symbols
-/-- info: true -/
+-- `y` is `x`: its table is written as the bytes `trade` was read from; the texts of the symbols `ibm aapl ibm`
+/-- info: (true, "val\nibm\naapl\nibm\n") -/
 #guard_msgs in
-#eval show IO Bool from do
+#eval show IO (Bool × String) from do
   TestSchemaDisk.ioFixture
-  let d := "/data/tmp/rel-test-rel-disk/old"
-  TestSchemaDisk.tradesIO.io
-  let a ← TestSchemaDisk.tree d
-  IO.FS.removeDirAll d
   main
-  return !a.isEmpty && a == (← TestSchemaDisk.tree d)
+  let y ← TestSchemaDisk.tree "/data/tmp/rel-test-rel-disk/old/y"
+  return (!y.isEmpty && y == (← TestSchemaDisk.tree "/data/tmp/rel-test-rel-disk/trade"),
+    ← IO.FS.readFile "/data/tmp/rel-test-rel-disk/old/t.csv")
 
 end Rel.Lang.TestRelDisk
