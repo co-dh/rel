@@ -48,7 +48,6 @@ import Rel.Lang.TestFrameStat
 import Rel.Lang.TestFrameStatT
 import Rel.Lang.TestFrameText
 import Rel.Lang.TestFrameTyped
-import Rel.Lang.TestFrameUnbounded
 import Rel.Lang.TestFusedM
 import Rel.Lang.TestGenericLit
 import Rel.Lang.TestGenericNum
