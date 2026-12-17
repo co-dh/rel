@@ -672,10 +672,11 @@ def sumsAt (K : Obj) : (P V : Obj) → _root_.Rel (Obj.El (.prod K P)) (Obj.El V
   | .atom _, .atom _, T => sumsDen T
   | _, _, _ => ⊥
 
-/-- `sum` at the element object `V`: `sumDen t` where `V` is the atom `t` (q's order, index `0` up), `𝟘` where `V`
-    is no atom (no `plus`). -/
+/-- `sum` at the element object `V`: `sumDen t` where `V` is the atom `t` (q's order, index `0` up); at a product
+    each component's sum, as q's `sum` of a list of tuples (`select sum a, sum b`); `𝟘` elsewhere (no `plus`). -/
 def sumAt : (V : Obj) → _root_.Rel (Obj.El (.arr V)) (Obj.El V)
   | .atom t => sumDen t
+  | .prod A B => Core.Rel.rpair (mapDen (graph Prod.fst) ≫ sumAt A) (mapDen (graph Prod.snd) ≫ sumAt B)
   | _ => ⊥
 
 /-- q's group of a column `T : ℕ ⟶ C` as a relation, `distinct(T) T°`: the group `j` to the positions holding its key. -/
