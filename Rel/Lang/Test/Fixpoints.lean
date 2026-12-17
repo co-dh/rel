@@ -1,84 +1,92 @@
-import Rel.Lang.Test.Common
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Lang.Test
+/-! Fixed points `μX : φ`, `νX : φ`: run against their rounds written out. The programs `closure`, `star`, `infPath`,
+    `muArr` are one `rel_module` program (`infPath`'s object is `M`, `muArr`'s `B`); the text checks are in
+    `Rel.Lang.Test.FixpointsText`. -/
 
-open Tab Rel.Lang Rel.Alg Rel
+rel_module
 
-/-! Fixed points `μX : φ`, `νX : φ`: printed as read, run against their rounds written out, and refused where the
-    body is not monotonic in `X` or the rounds have no bound. -/
+namespace Rel.Lang.Test.fixpoints
+open Rel Rel.Prog Rel.Prelude
 
-#eval trips ["νZ : R ∩ Z", "(μZ : 𝟙 ∪ (R Z)) S", "R° ∪ (νZ : R ∩ (S \\ (Z R)))", "⟨νZ : R ∩ Z, S⟩"]
--- `R*`, the least `X` with `𝟙 ∪ RX ⊑ X`, against the closure written out
-open Rel.Programs.prelude in
-rel_program closure where
-    obj N = 0…4
-    R : N ⟶ N ≜ {(0,1),(1,2),(2,3)}
-    c : N ⟶ N ≜ μX : 𝟙 ∪ (R X)
-    test c = {(0,0),(1,1),(2,2),(3,3),(4,4),(0,1),(0,2),(0,3),(1,2),(1,3),(2,3)}
+-- `R*`, the least `X` with `𝟙 ∪ RX ⊑ X`, against the closure written out (`closure`)
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 4
+def R : N ⟶ N := {(0, 1), (1, 2), (2, 3)}
+def c : N ⟶ N := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
+def cE : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)}
+-- `R*` (the prelude's `star`) against the hand-written `μ` and its value; `R°*` and `R*°` against its converse; `X`, a
+-- name of the program, is not captured by the `μ` of `(R X)*` (`star`)
+def X : N ⟶ N := {(3, 4)}
+def rs : N ⟶ N := star R
+def rcs : N ⟶ N := star R°
+def rsc : N ⟶ N := (star R)°
+def cc : N ⟶ N := c°
+def rx : N ⟶ N := star (R ≫ X)
+def rxMu : N ⟶ N := Core.Rel.mu fun Z => 𝟙 ⊔ R ≫ X ≫ Z
+def rxE : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (2, 4)}
+-- the points with an infinite `R`-path: the rounds from `𝟙` written out, which stop changing at the second (`infPath`)
+abbrev M : Obj := Obj.long
+def M.U : M ⟶ M := range 0 5
+def Rm : M ⟶ M := {(0, 1), (1, 2), (2, 0), (3, 4)}
+def v : M ⟶ M := Core.Rel.nu fun X => 𝟙 ⊓ dom (Rm ≫ X)
+def x₁ : M ⟶ M := 𝟙 ⊓ dom (Rm ≫ 𝟙)
+def x₂ : M ⟶ M := 𝟙 ⊓ dom (Rm ≫ x₁)
+def x₃ : M ⟶ M := 𝟙 ⊓ dom (Rm ≫ x₂)
+def vE : M ⟶ M := {(0, 0), (1, 1), (2, 2)}
+-- `μ` on an array target, its values duplicate-free lists: the unions of the singletons `s`, which stop growing once
+-- every set of three is reached; against the two levels of union written out (`muArr`)
+abbrev B : Obj := Obj.long
+def B.U : B ⟶ B := range 0 2
+def s : B ⟶ B.L := (Λ ({(0, 0)} : B ⟶ B) ⊔ Λ ({(0, 1)} : B ⟶ B) ⊔ Λ ({(0, 2)} : B ⟶ B)) ≫ elems
+def f : B ⟶ B.L := Core.Rel.mu fun X => s ⊔ ⟨X, X⟩ ≫ cat ≫ setify ≫ elems
+def d : B ⟶ B.L := ⟨s, s⟩ ≫ cat ≫ setify ≫ elems
+def e : B ⟶ B.L := ⟨d, s⟩ ≫ cat ≫ setify ≫ elems
+def sde : B ⟶ B.L := s ⊔ d ⊔ e
 
--- postfix `*`, at the level of `°`: `R*` reads as the prelude's `star(R)` (`μX : 𝟙 ∪ R X`); `°` and `*` chain
--- either way
-#eval readsAll [("R*", "star(R)"), ("R°*", "star(R°)"), ("R*°", "star(R)°"), ("R S*", "(R star(S))"),
-  ("(R X')*", "star((R X'))")]
--- `R*` against the hand-written `μ` and its value; `R°*` and `R*°` against its converse; `X`, a name of the
--- program, is not captured by the `μ` of `(R X)*`
-open Rel.Programs.prelude in
-rel_program star where
-    obj N = 0…4
-    R : N ⟶ N ≜ {(0,1),(1,2),(2,3)}
-    X : N ⟶ N ≜ {(3,4)}
-    c : N ⟶ N ≜ μZ : 𝟙 ∪ (R Z)
-    test R* = c
-    test R* = {(0,0),(1,1),(2,2),(3,3),(4,4),(0,1),(0,2),(0,3),(1,2),(1,3),(2,3)}
-    test R°* = c°
-    test R*° = c°
-    test (R X)* = μZ : 𝟙 ∪ (R X Z)
-    test (R X)* = {(0,0),(1,1),(2,2),(3,3),(4,4),(2,4)}
+/--
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.c.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rs.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rcs.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rsc.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.cc.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rx.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rxMu.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.v.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.s.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel, Rel.Obj.set]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.f.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.d.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.e.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Lang.Test.fixpoints.sde.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+-/
+#guard_msgs in
+#rel_compile prog
 
--- `*` is no name
-#eval errAt "obj B = 0…1\n* : B ⟶ B ≜ 𝟙(B)\n" 0 "expected"
--- the points with an infinite `R`-path: the rounds from `𝟙` written out, which stop changing at the second
-open Rel.Programs.prelude in
-rel_program infPath where
-    obj N = 0…5
-    R : N ⟶ N ≜ {(0,1),(1,2),(2,0),(3,4)}
-    v : N ⟶ N ≜ νX : 𝟙(N) ∩ dom(R X)
-    x₁ : N ⟶ N ≜ 𝟙(N) ∩ dom(R 𝟙(N))
-    x₂ : N ⟶ N ≜ 𝟙(N) ∩ dom(R x₁)
-    x₃ : N ⟶ N ≜ 𝟙(N) ∩ dom(R x₂)
-    test v = x₂
-    test x₃ = x₂
-    test v = {(0,0),(1,1),(2,2)}
+#guard (do pure ((← prog.c.map Tab.toList).isPerm (← prog.cE.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.rs.map Tab.toList).isPerm (← prog.c.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.rs.map Tab.toList).isPerm (← prog.cE.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.rcs.map Tab.toList).isPerm (← prog.cc.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.rsc.map Tab.toList).isPerm (← prog.cc.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.rx.map Tab.toList).isPerm (← prog.rxMu.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.rx.map Tab.toList).isPerm (← prog.rxE.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.v.map Tab.toList).isPerm (← prog.x₂.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.x₃.map Tab.toList).isPerm (← prog.x₂.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.v.map Tab.toList).isPerm (← prog.vE.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.f.map Tab.toList).isPerm (← prog.sde.map Tab.toList))).toOption == some true
+/-- info: some [(0, [0]), (0, [0, 1]), (0, [0, 1, 2]), (0, [0, 2]), (0, [1]), (0, [1, 2]), (0, [2]), (1, []), (2, [])] -/
+#guard_msgs in
+#eval (prog.f.map Tab.toList).toOption
 
-
--- `μ` on an array target, its values duplicate-free lists: the unions of the singletons `s`, which stop growing
--- once every set of three is reached; against the two levels of union written out
-open Rel.Programs.prelude in
-rel_program muArr where
-    obj B = 0…2
-    s : B ⟶ [B] ≜ (Λ({(0,0)}) ∪ Λ({(0,1)}) ∪ Λ({(0,2)})) elems
-    f : B ⟶ [B] ≜ μX : s ∪ (⟨X, X⟩ cat setify elems)
-    d : B ⟶ [B] ≜ ⟨s, s⟩ cat setify elems
-    e : B ⟶ [B] ≜ ⟨d, s⟩ cat setify elems
-    test f = s ∪ d ∪ e
-    print f
-
-#guard muArr.prints == ["f = {(0, [0]), (0, 0 1), (0, 0 1 2), (0, 0 2), (0, [1]), (0, 1 2), (0, [2]), (1, []), (2, [])}"]
-
--- `X` under an operator not monotonic in its argument, or in an antitone place; `ν` with no bound
-#eval errAt "obj B = 0…1\nf : B ⟶ B ≜ νX : ⊤(B,B) ∩ (Λ(X)∋)\n" 2
-  "νX: X occurs under Λ at 2:30; Λ is not monotonic in its argument, so the fixed point need not exist"
-#eval errAt "obj B = 0…1\nr : B ⟶ B ≜ {(0,1)}\nf : B ⟶ B ≜ μX : r ∪ X\\r\n" 3
-  "μX: X occurs in the left operand of \\ at 3:22 (antitone); X must occur only in monotonic positions"
--- `X` under two antitone places reads positively to `Pre.polarity`, but `\`'s left operand is read on both sides
--- (`ldivDen`'s `∀` and `∃`), so `Tm.pol` refuses it
-#eval errAt "obj B = 0…1\nr : B ⟶ B ≜ {(0,1)}\nf : B ⟶ B ≜ μX : r ∪ ((X\\r)\\r)\n" 3
-  "μX at 3:13: X first occurs at 3:24, and the body does not use X positively (it reads X on both sides, or holds it whole)"
-#eval errAt "obj B = 0…1\nr : B ⟶ B ≜ {(0,1)}\nf : B ⟶ B ≜ νX : r X\n" 3
-  "νX needs a bound: write S ∩ φ with S not mentioning X (⊤(A,B) for the whole object)"
-#eval errAt "obj X = {A,B,C}\nobj St = [X×X]\nLs(S : X ⟶ X) : X ⟶ X ≜ νZ : S ∩ Z\nf : St ⟶ X×X ≜ Ls(∋)\n" 3
-  "νZ given a family is not liftable"
-#eval errAt "obj B = 0…1\nνx : B ⟶ B ≜ 𝟙(B)\n" 2 "the name 'νx' reads as a fixed point"
-
-
-end Rel.Lang.Test
+end Rel.Lang.Test.fixpoints
