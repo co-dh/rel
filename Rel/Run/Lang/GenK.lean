@@ -16,6 +16,7 @@ public import Rel.Run.Cast
 public import Rel.Run.Cata
 public import Rel.Run.TreeMap
 public import Rel.Run.Pull
+public import Rel.Run.Distinct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -448,6 +449,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("filter", ``Tab.filter),
    ("positions", ``Tab.positions),
    ("asc", ``Tab.asc),
+   ("distinct", ``Tab.distinct),
    ("sums", ``Tab.sums),
    ("takewhile", ``Tab.takewhile),
    ("loop", ``Tab.loop),
