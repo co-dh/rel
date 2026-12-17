@@ -41,6 +41,13 @@ def df : Obj.long ⟶ K × Obj.long := difference (𝟙 : Obj.long ⟶ Obj.long)
 def sd : Obj.long ⟶ K × Obj.long := symmetricDifference (𝟙 : Obj.long ⟶ Obj.long) x y2
 def me : Obj.long ⟶ S × Obj.long := melt (𝟙 : Obj.long ⟶ Obj.long) sa π₁ sb π₂ w
 def pl : Obj.long ⟶ K × (S × Obj.long) := pivotLong (𝟙 : Obj.long ⟶ Obj.long) π₁ sa (π₂ ≫ π₁) sb (π₂ ≫ π₂) t
+def ij : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := innerJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ x y
+-- `R × S` is `⟨π₁ ≫ R, π₂ ≫ S⟩`: the product spelling of the join gives `ij`'s rows
+def ijProd : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := asc (𝟙 : Obj.long ⟶ Obj.long) (ran ⟨𝟙, j⟩) ≫ (x × y)
+-- a pair of columns as the key: x's (k, v) against y3's (k, first value); x's rows 3 and 5 have no match
+def y3 : Obj.long ⟶ K × (Obj.long × Obj.long) := {(0, (K.A, (3, 11))), (1, (K.B, (5, 12))), (2, (K.A, (7, 13))), (3, (K.B, (1, 14)))}
+def ij2 : Obj.long ⟶ (K × Obj.long) × (K × (Obj.long × Obj.long)) :=
+  innerJoin (𝟙 : Obj.long ⟶ Obj.long) ⟨π₁, π₂⟩ ⟨π₁, π₂ ≫ π₁⟩ x y3
 
 #rel_compile prog
 
@@ -63,5 +70,13 @@ def pl : Obj.long ⟶ K × (S × Obj.long) := pivotLong (𝟙 : Obj.long ⟶ Obj
   some [(0, S.a, 1), (1, S.a, 3), (2, S.a, 5), (3, S.b, 2), (4, S.b, 4), (5, S.b, 6)]
 #guard (prog.pl.map Tab.toList).toOption == some [(0, K.A, S.a, 1), (1, K.B, S.a, 3), (2, K.C, S.a, 5), (3, K.A, S.b, 2),
   (4, K.B, S.b, 4), (5, K.C, S.b, 6)]
+-- numbered in (i, j) order
+#guard (prog.ij.map Tab.toList).toOption == some [(0, (K.A, 3), (K.A, 9)), (1, (K.A, 3), (K.A, 6)), (2, (K.C, 1), (K.C, 8)),
+  (3, (K.A, 7), (K.A, 9)), (4, (K.A, 7), (K.A, 6)), (5, (K.C, 2), (K.C, 8)), (6, (K.A, 3), (K.A, 9)), (7, (K.A, 3), (K.A, 6))]
+#guard (do pure ((← prog.ij.map Tab.toList).isPerm (← prog.ijProd.map Tab.toList))).toOption == some true
+#guard (prog.ij2.map Tab.toList).toOption == some [(0, (K.B, 5), (K.B, 5, 12)), (1, (K.A, 3), (K.A, 3, 11)),
+  (2, (K.B, 5), (K.B, 5, 12)), (3, (K.A, 7), (K.A, 7, 13)), (4, (K.B, 1), (K.B, 1, 14)), (5, (K.A, 3), (K.A, 3, 11))]
+-- `TestFrameJoin`'s `crossJoin(dom(x), dom(y))` has no row here: `FrameJoinCalc` has no `crossJoin`. Its rows, 8 × 3,
+-- row `3i + j` pairing x's row `i` with y's row `j`: {(0,(0,0)),(1,(0,1)),(2,(0,2)),(3,(1,0)),…,(23,(7,2))}
 
 end Rel.Programs.FrameJoinCalcTest
