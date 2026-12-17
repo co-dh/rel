@@ -1,7 +1,11 @@
-# KSCAN-MUL handoff (in progress)
-- base master 5e56210 + merge 409190c (NOTIONAL-3)
-- microbench: crate/src/scan.rs kscan_tests::kscan_mul_bench; driver /data/tmp/set-unsorted/kscan-mul/bench.sh <wt>
-- profile (1T, 9.8 ms kscan): unpack 2.4, pack 2.2, staged memcpy 1.9, per-block probes 0.8-1, for_meta 0.5, mul 0.6
-- bench now maps the real tick files (own::map_at, atom 4); unloaded 1T kscan min 5.5 ms (q 6); perf1: pack 1.35, unpack 1.25,
-  memcpy (staging) 1.05, probes ~0.5, for_meta 0.44, mul 0.36
-- left: probes skip, width-specialised unpack/pack, real-data bench via own map, Lean probe for open/compute/write
+# KSCAN-MUL handoff
+
+- done: merged 409190c and 45655ac; kscan_mul_bench (ignored test, real tick files, checks the output block by block);
+  Scan::varies: per block, the probes (word/scale/shift/ends) decline a varying x*y block at one read.
+- measured (perf script on the Lean MulProbe, share of qlean_k_scan's user samples): probes 23% -> 3%.
+- wall clock: machine at loadavg 25-63 the whole session; Lean compute 8.0 ms min at load ~12 before Scan::varies,
+  not re-measurable since (24-28 ms at load 63). Notional TickRun 19/21 ms at load 26.
+- gates: diff -r out/ vs master (8 queries) identical; crate/build.sh syms rc 0; make axioms pointfree listban noreduce rc 0.
+- left: staged memcpy (~1.7 ms of 8, derive-doc D4 fork); res_pack unmasked-store / whole-group loads tried, unmeasurable
+  under load, not landed; re-time compute on a quiet machine.
+- anchors: crate/src/scan.rs Scan::varies, ScanProd.varies; /data/tmp/set-unsorted/kscan-mul/{MulProbe.lean,probe.sh,bench.sh,diff.sh}
