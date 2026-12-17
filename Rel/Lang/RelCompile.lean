@@ -92,9 +92,10 @@ def bases (ps : Parts) (own : List Name) (known : List String) : MetaM (List Dec
   for c in own do
     let i ← getConstInfo c
     for k in i.type.getUsedConstants ++ (i.value?.map (·.getUsedConstants)).getD #[] do
+      -- a functor's `1` (`PF.one`) is the object `1`
       let o ← match ps.uni.find? (·.2.1 == k) with
         | some _ => pure ``Rel.Obj.one
-        | none => pure k
+        | none => pure (if k == ``Rel.Lang.PF.one then ``Rel.Obj.one else k)
       unless o == ``Rel.Obj.one || (← getConstInfo k).type.isConstOf ``Rel.Obj do continue
       if let some b ← base? (mkConst o) then
         unless out.any (·.1 == b.1) || known.contains b.1 do out := out ++ [b]
@@ -132,11 +133,24 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
   | (``Rel.Obj.Bag, #[a]) | (``Rel.Obj.bag, #[a]) => return .bag (← go a)
   | (``Rel.Obj.prod, #[a, b]) => return .prod (← go a) (← go b)
   | (``Rel.Obj.sum, #[a, b]) | (``HAdd.hAdd, #[_, _, _, _, a, b]) => return .sum (← go a) (← go b)
+  -- `fix G`, `G` a declared functor (`pfExp`) at its objects
+  | (``Rel.Obj.fix, #[g]) => return .fix {} (← go g)
   | (c, as) =>
     if as.isEmpty then if let some (n, _) ← base? e then return .name {} n
     unless isRel (← getEnv) c do throwError "#rel_compile: `{d}`: no Rel object reads {e}"
     let as ← (← explicit e.getAppFn as).mapM go
     return if as.isEmpty then .name {} (short c) else .app {} (short c) as
+
+/-- The polynomial functor `e : PF Obj b` of `d` (`Laws/Tree`'s `tipF`) as the parametric object `obj G(…, X) = o` reads it:
+    its position `X` the variable `X`, `1`, a constant object, `+` and `×` as written. -/
+partial def pfExp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM OExp := do
+  match (← whnfR e).getAppFnArgs with
+  | (``Rel.Lang.PF.one, _) => return .name {} "1"
+  | (``Rel.Lang.PF.const, #[_, a]) => oexp d vars a
+  | (``Rel.Lang.PF.X, _) => return .var {} "X"
+  | (``Rel.Lang.PF.sum, #[_, _, _, _, f, g, _]) => return .sum (← pfExp d vars f) (← pfExp d vars g)
+  | (``Rel.Lang.PF.prod, #[_, _, _, _, f, g, _]) => return .prod (← pfExp d vars f) (← pfExp d vars g)
+  | _ => throwError "#rel_compile: `{d}`: no polynomial functor reads {e}"
 
 /-- The value `v` of a literal, as the parser writes it: a list an array, a pair a pair, a number its word. -/
 partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
@@ -368,6 +382,18 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
           if x.isBVar && y.isBVar && x != y then
             let r := Lang.Expr.op {} (if strict then .lt else .leq) [← oexp d vars a, ← oexp d vars a] []
             return if gt != (x == .bvar 0) then .conv {} r else r
+  -- `α` of `fix G`, `graph (PF.initial G).alpha` (`Laws/Tree`'s `tip`): the row `α(G(…, fix G), fix G)`
+  if let (``Rel.Core.Rel.graph, #[_, _, a]) := e.getAppFnArgs then
+    if let (``Rel.Core.InitialAlgebra.alpha, #[_, _, i]) := a.consumeMData.getAppFnArgs then
+      let (``Rel.Lang.PF.initial, #[g]) := i.consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{d}`: {i} is no initial algebra `PF.initial G`"
+      let g ← oexp d vars g
+      let t := OExp.fix {} g
+      let gt ← match g with
+        | .name p n => pure (OExp.app p n [t])
+        | .app p n os => pure (OExp.app p n (os ++ [t]))
+        | _ => throwError "#rel_compile: `{d}`: the functor of {i} is no declared object `G(…)`"
+      return .op {} .alpha [gt, t] []
   if let .letE x t v b _ := e then
     return ← withLocalDeclD x t fun y => do
       return .whr {} (short x) (← go v) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
@@ -557,6 +583,9 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
       else if ld.binderInfo.isInstImplicit then continue
       else throwError "#rel_compile: `{d}`: the binder {ld.userName} is neither an object nor an explicit relation"
     let t ← instantiateForall i.type xs
+    -- a functor `G(B, …) : PF Obj b` is the parametric object `obj G(B, …, X)`, its position the last parameter
+    if t.isAppOf ``Rel.Lang.PF then
+      return some (.obj {} (short d) (.pf (vars.map (·.2) ++ ["X"]) (← pfExp d vars body)))
     if t.isConstOf ``Rel.Obj then
       let es := pt.elems.filter (·.1 == d)
       let ns := es.map (short ·.2.1)

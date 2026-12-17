@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.Laws.Tree
 
 rel_module
 
@@ -41,6 +42,12 @@ def wrap : N ⟶ N.L := Λ 𝟙 ≫ elems
 def aN : N.L ⟶ N.L := [wrap, (𝟙 × nonEmpty) ≫ cons]° ≫ [wrap, (𝟙 × nonEmpty) ≫ cons]
 def xaN : K ⟶ N.L := xa ≫ aN
 
+-- the old `fixAlphaNat`: `α` at a non-list `μ(G)`, `G(X) = 1 + X` (the naturals), written as `Laws/Tree` writes a tree:
+-- the functor a `PF`, the object its `Obj.fix`, a constructor `inl` then the initial algebra's `α`
+abbrev natF : Lang.PF Obj true := .sum .one (.X 0) rfl
+abbrev T : Obj := .fix natF
+def zero : Obj.one ⟶ T := inl ≫ Core.Rel.graph (Lang.PF.initial natF).alpha
+
 #rel_compile prog
 
 #guard (prog.xR.map (·.toList.isPerm [(0, 1)])).toOption == some true
@@ -51,5 +58,6 @@ def xaN : K ⟶ N.L := xa ≫ aN
 #guard (prog.xs1.map (·.toList.isPerm [(0, 1)])).toOption == some true
 #guard (prog.ns1.map (·.toList.isEmpty)).toOption == some true
 #guard (prog.xaN.map (·.toList.isPerm [(0, [1, 2]), (2, [2])])).toOption == some true
+#guard (prog.zero.map (·.toList.length)).toOption == some 1
 
 end Rel.Lang.Test.fixFold
