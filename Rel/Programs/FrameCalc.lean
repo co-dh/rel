@@ -8,9 +8,9 @@ rel_module
 
 /-! # The dataframe library, part 1 (`doc/dataframe-design.zh.typ` §2, §3.1), as Lean declarations
 
-The rows of `Rel.Programs.frame` (`agg` … `match`), ported. What stays in `Rel.Programs.frame`:
-- `contains` `splitOn` `matchAll`: they call the prelude's `cat` `snoc` `prefix` `suffix`, which `#rel_compile prelude`
-  leaves out; `pos` (the identity cast) has no Lean reading apart from `𝟙`.
+The rows of `Rel.Programs.frame` (`agg` … `matchAll`), ported; `pos` (the identity cast) has no Lean reading apart
+from `𝟙`. `splitOn`'s `take(-1) at(0)` and `drop(-1)` are the prelude's `last` and `snoc° ≫ π₁`. What stays in
+`Rel.Programs.frame`:
 - the old `rel_program frame` and `frameLean` with their `eq_rel` theorems: Bench/CmpMeet, Bench/Tick and the tests
   TestCmpMeet TestDateLit TestGenericN TestIO TestPivotDisk TestNullMaxMin TestGenericNum TestFrame* import them.
 
@@ -90,6 +90,17 @@ def nullLift2 (f : C × D ⟶ E) (a : B ⟶ Obj.one + C) (b : B ⟶ Obj.one + D)
   lift2 f (a ≫ inr°) (b ≫ inr°) ≫ inr ⊔
     (Row.dom (pair a b) - Row.dom (pair (a ≫ inr°) (b ≫ inr°))) ≫ (⊤ : B ⟶ Obj.one) ≫ inl
 def «match» (T : S × B ⟶ S) (q : Obj.one ⟶ S) (F : S ⟶ S) : B.L ⟶ B.L := Row.dom (⦇q, T⦈ ≫ F)
+/-- Each list one of whose contiguous pieces (`suffix ≫ «prefix»`) is in the coreflexive `s`. -/
+def contains (s : A.L ⟶ A.L) : A.L ⟶ A.L := Row.dom (suffix ≫ «prefix» ≫ s)
+/-- q's `vs` at the separator `s` (a coreflexive, as `contains` takes it): a left fold appends each element to the last
+    piece (`a`) and cuts that piece where it ends in `s` (`e`); a fold, not the matches, because q keeps the leftmost
+    non-overlapping ones, which only a left-to-right scan picks. The seed `[[]]` keeps the pieces non-empty. -/
+def splitOn (s : A.L ⟶ A.L) : A.L ⟶ A.L.L :=
+  let a : A.L.L × A ⟶ A.L.L × A.L := pair (π₁ ≫ snoc° ≫ π₁) (pair (π₁ ≫ last) π₂ ≫ snoc)
+  let e : A.L.L × A.L ⟶ A.L.L := (𝟙 × (cat° ≫ (𝟙 × s))) ≫ pair (pair π₁ (π₂ ≫ π₁) ≫ snoc) nil ≫ snoc
+  ⦇(nil : Obj.one ⟶ A.L) ≫ τ ≫ elems, a ≫ (e ⊔ (𝟙 - Row.dom e) ≫ snoc)⦈
+/-- Each cell to each of its contiguous pieces (`suffix ≫ «prefix»`, as `contains` forms them) that `match` accepts. -/
+def matchAll (T : S × B ⟶ S) (q : Obj.one ⟶ S) (F : S ⟶ S) : B.L ⟶ B.L := suffix ≫ «prefix» ≫ «match» T q F
 
 
 #rel_compile prog
