@@ -589,11 +589,20 @@ def Prim.map? (r : Prim) (A B : Obj) : Option ({K : Obj} → Tab K A → Except 
   else if A = B ∧ r.sym = "mix" then some Tab.mixMap else none
 
 /-- `t` as a map of a table's values that keeps its keys row by row (`r ≫ t` with `r`'s rows as they are, owner
-    decision R): a selection (`Tm.sel?`), a row that is a map (`Prim.map?`), and compositions of these; none for any
-    other term. -/
+    decision R): a selection (`Tm.sel?`), a row that is a map (`Prim.map?`), and compositions and pairs of these; none
+    for any other term. A pair that is no selection maps `R` with each row's value carried in its key, then `S` on that
+    value with `R`'s answer carried too, so the two answers meet in one row: no join, every column referenced. -/
 def Tm.map? : {A B : Obj} → Tm A B → Option ({K : Obj} → Tab K A → Except String (Tab K B))
   | _, _, .comp R S => do let f ← R.map?; let g ← S.map?; pure fun r => f r >>= g
   | A, B, .prim r => r.map? A B
+  | A, .prod B C, .pair R S => match (Tm.pair R S).sel? with
+    | some h => some fun r => pure (Tab.mk r.n r.key (h r.n r.val))
+    | none => do
+      let f ← R.map?; let g ← S.map?
+      pure fun {K} (D : Tab K A) => do
+        let T ← f (⟨D.n, (D.key, D.val), D.val⟩ : Tab (.prod K A) A)
+        let U ← g (⟨T.n, (T.key, T.val), T.key.2⟩ : Tab (.prod (.prod K A) B) A)
+        pure (⟨U.n, U.key.1.1, (U.key.2, U.val)⟩ : Tab K (.prod B C))
   | _, _, t => t.sel?.map fun f {_} r => pure (Tab.mk r.n r.key (f r.n r.val))
 
 /-- `R ≫ s`, `s` a map (`Tm.map?`): `R`'s table mapped row by row, each row keeping its key (a selection is metadata
@@ -882,7 +891,7 @@ instance : ToExpr Prim where
     let ex (c : Name) (a : Lean.Expr) := mkApp3 (mkConst c [0, 0]) (mkConst ``String) (mkConst ``Lean.Name) a
     mkAppN (mkConst ``Prim.mk) #[toExpr r.sym, toExpr r.sig, toExpr r.conv, toExpr r.written, toExpr r.prelude,
       match r.aop with | .ok n => ex ``Except.ok (toExpr n) | .error e => ex ``Except.error (toExpr e),
-      toExpr r.mono, toExpr r.dem, toExpr r.num, toExpr r.native, toExpr r.ord, toExpr r.keyLift,
+      toExpr r.mono, toExpr r.dem, toExpr r.num, toExpr r.native, toExpr r.pointwise, toExpr r.ord, toExpr r.keyLift,
       toExpr r.sorted, toExpr r.map]
   toTypeExpr := mkConst ``Prim
 

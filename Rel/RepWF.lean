@@ -357,7 +357,16 @@ theorem sumOn_wf {u : QAtomicType} {n : USize} {X : Vals (.arr (.atom u)) n} {t 
 theorem sum_wf : {V : Obj} → {n : USize} → {X : Vals (.arr V) n} → {t : Tab (.arr V) V} → Tab.sum X = .ok t →
     Vals.WF X → t.WF
   | .atom _, _, _, _, h, hX => sumOn_wf h hX
-  | .prod _ _, _, _, _, h, _ | .arr _, _, _, _, h, _ | .set _, _, _, _, h, _ | .nonEmpty _, _, _, _, h, _ | .vec _ _, _, _, _, h, _ | .sum _ _, _, _, _, h, _
+  | .prod A B, n, ⟨m, lo, hi, f⟩, _, h, hX => by
+    simp only [Tab.sum, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hSa, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hRa, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hSb, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hRb, h⟩ := h
+    have ha : Vals.WF (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
+    have hb : Vals.WF (A := .arr B) (n := n) ⟨m, lo, hi, f.2⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.2⟩
+    exact pair_wf h (comp_wf hRa ⟨hX, ha⟩ (sum_wf hSa ha)) (comp_wf hRb ⟨hX, hb⟩ (sum_wf hSb hb))
+  | .arr _, _, _, _, h, _ | .set _, _, _, _, h, _ | .nonEmpty _, _, _, _, h, _ | .vec _ _, _, _, _, h, _ | .sum _ _, _, _, _, h, _
   | .fix _, _, _, _, h, _ | .bag _, _, _, _, h, _ => by
     simp [Tab.sum, throw, throwThe, MonadExceptOf.throw] at h
 

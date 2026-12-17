@@ -1795,6 +1795,43 @@ theorem Tm.map?_spec {A B : Obj} (t : Tm A B) {g : {K : Obj} → Tab K A → Exc
     simp only [Tm.map?] at h
     obtain ⟨w, s⟩ := Prim.map?_spec h D hD hg
     exact ⟨w, fun _ => s⟩
+  | @pair A B C R S ihR ihS =>
+    simp only [Tm.map?] at h
+    split at h
+    · obtain rfl := Option.some.inj h
+      obtain rfl := Except.ok.inj hg
+      exact Tm.sel?_keyed _ ‹_› D hD
+    obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨f₂, h₂, e⟩ := Option.bind_eq_some_iff.1 h
+    obtain rfl := Option.some.inj e
+    obtain ⟨T, hT, hg⟩ := Except.bind_eq_ok'.1 hg
+    obtain ⟨U, hU, hg⟩ := Except.bind_eq_ok'.1 hg
+    obtain rfl := Except.ok.inj hg
+    obtain ⟨wT, sT⟩ := ihR h₁ (⟨D.n, (D.key, D.val), D.val⟩ : Tab (.prod K A) A) ⟨⟨hD.1, hD.2⟩, hD.2⟩ hT
+    obtain ⟨wU, sU⟩ := ihS h₂ (⟨T.n, (T.key, T.val), T.key.2⟩ : Tab (.prod (.prod K A) B) A) ⟨⟨wT.1, wT.2⟩, wT.1.2⟩ hU
+    refine ⟨⟨wU.1.1.1, wU.1.2, wU.2⟩, fun ρ k ⟨b, c⟩ => ?_⟩
+    -- each step's input carries the value it read in its key
+    have cD : ∀ k a a', (⟨D.n, (D.key, D.val), D.val⟩ : Tab (.prod K A) A).Holds (k, a) a' ↔ D.Holds k a ∧ a' = a := by
+      intro k a a'; simp only [Tab.Holds, ValsB.row, Prod.mk.injEq]
+      exact ⟨fun ⟨i, ⟨h1, h2⟩, h3⟩ => ⟨⟨i, h1, h2⟩, h3.symm.trans h2⟩, fun ⟨⟨i, h1, h2⟩, e⟩ => ⟨i, ⟨h1, h2⟩, h2.trans e.symm⟩⟩
+    have cT : ∀ k a b a', (⟨T.n, (T.key, T.val), T.key.2⟩ : Tab (.prod (.prod K A) B) A).Holds ((k, a), b) a' ↔ T.Holds (k, a) b ∧ a' = a := by
+      intro k a b a'; simp only [Tab.Holds, ValsB.row, Prod.mk.injEq]
+      exact ⟨fun ⟨i, ⟨⟨h1, h2⟩, h3⟩, h4⟩ => ⟨⟨i, ⟨h1, h2⟩, h3⟩, h4.symm.trans h2⟩,
+        fun ⟨⟨i, ⟨h1, h2⟩, h3⟩, e⟩ => ⟨i, ⟨⟨h1, h2⟩, h3⟩, h2.trans e.symm⟩⟩
+    have cA : (⟨U.n, U.key.1.1, (U.key.2, U.val)⟩ : Tab K (.prod B C)).Holds k (b, c) ↔ ∃ a, U.Holds ((k, a), b) c := by
+      simp only [Tab.Holds, ValsB.row, Prod.mk.injEq]
+      exact ⟨fun ⟨i, h1, h2, h3⟩ => ⟨_, i, ⟨⟨h1, rfl⟩, h2⟩, h3⟩, fun ⟨_, i, ⟨⟨h1, _⟩, h2⟩, h3⟩ => ⟨i, h1, h2, h3⟩⟩
+    rw [cA]
+    show (∃ a, U.Holds ((k, a), b) c) ↔ ∃ a, D.Holds k a ∧ (R.den ρ a b ∧ S.den ρ a c)
+    constructor
+    · rintro ⟨a, hu⟩
+      obtain ⟨a', hc, hS⟩ := (sU ρ _ _).1 hu
+      obtain ⟨ht, rfl⟩ := (cT k a b a').1 hc
+      obtain ⟨a'', hd, hR⟩ := (sT ρ _ _).1 ht
+      obtain ⟨hk, rfl⟩ := (cD k _ a'').1 hd
+      exact ⟨_, hk, hR, hS⟩
+    · rintro ⟨a, hk, hR, hS⟩
+      exact ⟨a, (sU ρ _ _).2 ⟨a, (cT k a b a).2 ⟨(sT ρ _ _).2 ⟨a, (cD k a a).2 ⟨hk, rfl⟩, hR⟩, rfl⟩, hS⟩⟩
   | _ =>
     simp only [Tm.map?] at h
     obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.1 h
