@@ -48,6 +48,15 @@ abbrev natF : Lang.PF Obj true := .sum .one (.X 0) rfl
 abbrev T : Obj := .fix natF
 def zero : Obj.one ⟶ T := inl ≫ Core.Rel.graph (Lang.PF.initial natF).alpha
 
+-- the old `objRelator`: the Egli–Milner relator on finite sets relates {0,1} to {2} along ≤
+-- `P`'s membership is `elems ∋` (`powerMembership`); `∋` alone is the list's, an overload at `P` being ambiguous
+-- wherever the source object is still open (Laws/Prog's `Row.est_cor`, the prelude's rows)
+def egli (S : N ⟶ N) : N.P ⟶ N.P := (elems ≫ ∋ ≫ S) / (elems ≫ ∋) ⊓ ((elems ≫ ∋ ≫ S°) / (elems ≫ ∋))°
+def sx : K ⟶ N.P := {(0, [0, 1])} ≫ setify
+def sy : K ⟶ N.P := {(0, [2])} ≫ setify
+def sxy : N.P ⟶ N.P := sx° ≫ sy
+def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
+
 #rel_compile prog
 
 #guard (prog.xR.map (·.toList.isPerm [(0, 1)])).toOption == some true
@@ -58,6 +67,7 @@ def zero : Obj.one ⟶ T := inl ≫ Core.Rel.graph (Lang.PF.initial natF).alpha
 #guard (prog.xs1.map (·.toList.isPerm [(0, 1)])).toOption == some true
 #guard (prog.ns1.map (·.toList.isEmpty)).toOption == some true
 #guard (prog.xaN.map (·.toList.isPerm [(0, [1, 2]), (2, [2])])).toOption == some true
+#guard (do pure ((← prog.sxyE.map Tab.toList) == (← prog.sxy.map Tab.toList) && (← prog.sxy.map Tab.toList).length == 1)).toOption == some true
 #guard (prog.zero.map (·.toList.length)).toOption == some 1
 
 end Rel.Lang.Test.fixFold
