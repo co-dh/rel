@@ -807,7 +807,22 @@ syntax (name := relCompile) "#rel_compile " ident : command
     let fm ← getFileMap
     return Syntax.ofRange ⟨fm.ofPosition r.selectionRange.pos, fm.ofPosition r.selectionRange.endPos⟩
   -- a declaration the pipeline cannot run is left out with an error naming it and why, and so is each one naming it:
-  -- the rest is the program, so `#guard_msgs` pins the list of what is left out, which may only shrink
+  -- the rest is the program, so `#guard_msgs` pins the list of what is left out, which may only shrink.
+  -- The whole program is compiled once first; the per-declaration trials run only when that compile fails, to name
+  -- the declarations it fails on: each trial compiles all its declaration reaches (RCSPEED-1: 827 compiles for 53)
+  let compile (keep : List Name) : CommandElabM Bool := do
+    let n := (← get).messages.toList.length
+    let prog ← liftTermElabM (program keep known)
+    Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
+    unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
+    for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
+      unless (gapsWarned.getState (← getEnv)).contains c do
+        logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
+        modifyEnv (gapsWarned.addEntry · c)
+    return true
+  let s ← get
+  if ← try compile own catch _ => pure false then return
+  set s
   let mut keep : List Name := []
   let mut defs : List (String × List String) := []
   for c in own do
@@ -830,11 +845,6 @@ syntax (name := relCompile) "#rel_compile " ident : command
     set s
     if errs.isEmpty then keep := keep ++ [c]; defs := defs ++ [(n, ns)]
     else logErrorAt (← declRef c) m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
-  let prog ← liftTermElabM (program keep known)
-  Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
-  for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
-    unless (gapsWarned.getState (← getEnv)).contains c do
-      logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
-      modifyEnv (gapsWarned.addEntry · c)
+  discard <| compile keep
 
 end Rel.Lang.Compile
