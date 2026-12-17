@@ -1,12 +1,8 @@
-# GEN-G3e handoff
+# GEN-G3g handoff
 
-Done: step 1 (49c4319), stub (a5736e0), partySet bridge + calc (2a9e659). Gates noreduce listban pointfree axioms relcore green at 2a9e659.
+Done (all green; gates noreduce listban pointfree axioms relcore rc=0):
+- cMax 0fe4857, gfoldBest aea9d54, guestsBest c82d0d8, step 4 2af65e0.
+- Theorems: Rel/Programs/Aop/A7_3_Party.lean partySet:92 cMax:104 gfoldBest:119 guestsBest:133.
 
-Left: cMax, gfoldBest, guestsBest (Rel/Lang/PartyDen.lean bridges, then calcs in Rel/Programs/Aop/A7_3_Party.lean); step 4.
-
-Anchors:
-- partySet calc: Rel/Programs/Aop/A7_3_Party.lean:92; bridge: Rel/Lang/PartyDen.lean (foldEq, foldCut, partyCut, partySetForest).
-- Sem facts: cMax_sem PartyCostSem:420, gfoldBest_sem PartyGuestsSem:270, guestsBest_sem PartyGuestsSem:102.
-- A bridge law cited by rel_step needs @[rel law] (else "resolves to ..., no Rel declaration").
-- Needed bridges: cost r ≫ ... ↔ Cost r uN (inN = 0..40), tally r = ST r inN, (N.U×N.U) ≫ Row.max ≫ N.U = MX inN,
-  est (R r)° on Λ-lists = estR, c / gfold cut by E.U = uncut fold (forest_cut is generic in S), win = W, guests = G.
+Left: doc/rel-architecture.zh.typ:1100 cites Rel/Programs/Party.lean:34 (deleted); not edited per brief.
+Errors: beam MCP failed to connect; iterated with cap lake build.

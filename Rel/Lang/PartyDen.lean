@@ -148,8 +148,6 @@ theorem setifyIff {B : Obj} (p : B.L.El) (s : B.P.El) : (setify : B.L ⟶ B.P) p
 /-- The ratings `0…40`: `N.U` is their coreflexive. -/
 def inN (n : Int64) : Prop := 0 ≤ n.toInt ∧ n.toInt ≤ 40
 
-theorem NU_eq : N.U = Core.Rel.corefl inN := rfl
-
 theorem inN_ne_nul {n : Int64} (h : inN n) : n ≠ Alg.nul := by
   rintro rfl; have := h.1; have : Alg.nul.toInt = -2 ^ 63 := by decide
   omega

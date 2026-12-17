@@ -9,7 +9,7 @@ import Rel.Programs.Paragraph
 import Rel.Programs.Bitonic
 import Rel.Programs.Tardy
 import Rel.Programs.Mss
-import Rel.Programs.Party
+import Rel.Programs.Aop.A7_3_Party
 import Rel.Programs.Prelude
 import Rel.Programs.Prefix
 import Rel.Programs.Quicksort
