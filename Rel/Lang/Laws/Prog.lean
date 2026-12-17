@@ -1818,6 +1818,7 @@ attribute [rel law] Core.Allegory.le_comp_dom
 
 -- the coproduct's cancellation and fusion, `⟨R, S⟩ (T × U) = ⟨R T, S U⟩` and monotonicity are Core's
 attribute [rel law] Core.Rel.inr_junc Core.Rel.junc_comp Core.Rel.junc_recip Core.Rel.junc_mono Core.Rel.rpair_mono
+  Core.Rel.junc_recip_junc
 -- the junction/split exchange `[⟨R₁, S₁⟩, ⟨R₂, S₂⟩] = ⟨[R₁, R₂], [S₁, S₂]⟩`
 attribute [rel law] Core.Rel.junc_rpair
 -- the pair of simple arrows is simple; a projection of a pair whose other side is entire
@@ -2349,8 +2350,6 @@ variable {D I E : Obj}
           (e H ▸ hc')
     _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
 
-attribute [rel law] Core.Rel.junc_recip_junc
-
 /-- **Theorem 10.1 in context** (B&dM p.255) at the snoc base functor `F(X) = 1 + X × D`, as `greedySnoc`:
     `Core.InitialAlgebra.greedy_context` at `(foldF D).relator`, read through `lamEst`; monotonicity only on
     `R° ⊓ H° H`, the greedy condition only on `Q ⊓ T° T` (decompositions of one input). -/
@@ -2363,6 +2362,9 @@ attribute [rel law] Core.Rel.junc_recip_junc
       Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) :=
   have e {X Y : Obj} (S : X ⟶ Y) : ([inl, (S × 𝟙) ≫ inr] : Obj.one + (X × D) ⟶ Obj.one + (Y × D)) =
       (Rel.Lang.foldF D).relator.map S := junc_inl_eq_liftRel _
+  have hp' : α° ≫ [inl, ((R° ⊓ H° ≫ H) × 𝟙) ≫ inr] ≫ α ≤ R° :=
+    calc α° ≫ [inl, ((R° ⊓ H° ≫ H) × 𝟙) ≫ inr] ≫ α ≤ α° ≫ α ≫ R° := by rel_step [] hp
+      _ ≤ R° := by rel_step [] hs
   have hc' : ((Q ⊔ 𝟙) ⊓ T° ≫ T) ≫ [inl, (H × 𝟙) ≫ inr] ≫ α ≤ [inl, (H × 𝟙) ≫ inr] ≫ α ≫ R :=
     le_trans (Core.Rel.comp_mono (le_of_eq_of_le (inf_sup_right Q 𝟙 (T° ≫ T)) (sup_le_sup_left inf_le_left _)) le_rfl)
       (le_of_eq_of_le (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (Q ⊓ T° ≫ T) 𝟙 ([inl, (H × 𝟙) ≫ inr] ≫ α))
@@ -2377,7 +2379,7 @@ attribute [rel law] Core.Rel.junc_recip_junc
     _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
           Core.PowerAllegory.est (C := Core.RelObj) R :=
         Core.InitialAlgebra.greedy_context (R := (Rel.Lang.foldF D).relator) (T := T°) (e H ▸ hH) hR1 hR
-          (e (R° ⊓ H° ≫ H) ▸ hp) hs (e H ▸ hc')
+          (e (R° ⊓ H° ≫ H) ▸ hp') (e H ▸ hc')
     _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
 
 /-- `⦇h⦈` is the fold of the initial algebra `listPlus` (B&dM §8.2): `foldUP` at its cancellation, with
