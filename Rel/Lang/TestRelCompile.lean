@@ -32,7 +32,6 @@ set_option trace.rel_compile.fuse true
 warning: #rel_compile: no `Rel.Lang.TestRelCompile.leastL.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
 ---
 trace: [rel_compile.fuse] Rel.Prelude.estList runs [Prelude.setify, Prelude.est (leq U)] as 1 operands
-[rel_compile.fuse] Rel.Prelude.estList runs [Prelude.setify, Prelude.est (leq U)] as 1 operands
 -/
 #guard_msgs in
 #rel_compile prog
