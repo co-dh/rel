@@ -45,7 +45,7 @@ attribute [rel law] Core.InitialAlgebra.fold
 attribute [rel law] Core.MonoRelator.map_mono Core.Relator.map_id Core.Relator.map_comp Core.Relator.map_recip
   Core.InitialAlgebra.fold_cancel Core.InitialAlgebra.fold_unique Core.InitialAlgebra.fold_alpha Core.InitialAlgebra.fold_fusion
   Core.InitialAlgebra.fold_mutual Core.InitialAlgebra.fold_split
-  Core.hyloStep_mono Core.hyloLax Core.hyloFusion
+  Core.hyloStep_mono Core.hyloLax Core.hyloFusion Core.InitialAlgebra.greedy
 -- the Kleene algebra of endo-relations (`Rel.Core.Fix`): `R∗` is Mathlib's `kstar`, its laws are Mathlib's
 attribute [rel law] sup_le one_le_kstar le_kstar kstar_mul_kstar kstar_mono kstar_le_of_mul_le_left kstar_mul_le_kstar
   mul_kstar_le_self kstar_le_of_mul_le_right mul_kstar_le_kstar
