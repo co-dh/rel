@@ -198,9 +198,11 @@ def merge (Q : A ⟶ A) : A.L × A.L ⟶ A.L :=
 -- itself, stated by the theorem `permConv` below, because `perm° = perm` cannot be derived.
 /-- B&dM p.130 -/
 def perm : A.L ⟶ A.L := ⦇nil, (cat° × 𝟙) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat⦈
-/-- every element is Q-related to each later one -/
-def ordered (Q : A ⟶ A) : A.L ⟶ A.L :=
-  𝟙 - dom (tails ≫ ∋ ≫ cons° ≫ (π₁ ≫ Qᶜ ⊓ π₂ ≫ ∋))
+/-- B&dM p.152 `ok` on snoc arrays: `(x, a)` with every element of `x` Q-related to `a` -/
+def ok (Q : A ⟶ A) : A.L × A ⟶ A.L × A := ⟨π₂, π₁⟩ ≫ cor (Q° / ∋) ≫ ⟨π₂, π₁⟩
+/-- B&dM 6.6a, p.152 (companion sort-ordered) `ordered = ⦇nil, ok snoc⦈`: every element is Q-related to each later
+    one; the book's fold is the definition, so no complement and no `tails` -/
+def ordered (Q : A ⟶ A) : A.L ⟶ A.L := ⦇nil, ok Q ≫ snoc⦈
 def sort (Q : A ⟶ A) : A.L ⟶ A.L := perm ≫ ordered Q
 -- Laws of any relation; a map is `dom(f) = 𝟙` and `simple(f)`.
 
@@ -282,9 +284,11 @@ warning: #rel_compile: no `Rel.Prelude.merge.den`: simp leaves the run term's si
 ---
 warning: #rel_compile: no `Rel.Prelude.perm.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
-warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
+warning: #rel_compile: no `Rel.Prelude.ok.den`: simp leaves the run term's side with [Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Prelude.sort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length] -/
+warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Prelude.sort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff] -/
 #guard_msgs (whitespace := lax) in
 #rel_compile prelude
 

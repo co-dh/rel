@@ -20,6 +20,10 @@ abbrev Obj.tipTree (A : Obj) : Obj := .fix (Prog.tipF A)
 /-- The node tree `μ(1 + X×(A×X))`. -/
 abbrev Obj.nodeTree (A : Obj) : Obj := .fix (Prog.nodeF A)
 
+-- the trees, their functors, initial algebras and relators are Rel vocabulary, so a rel_module states a tree row
+attribute [rel law] Obj.tipTree Obj.nodeTree Prog.tipF Prog.nodeF Rel.Lang.PF.initial Rel.Lang.PF.relator
+  Rel.Lang.PF.membership
+
 namespace Prog
 variable {A B : Obj}
 
@@ -33,7 +37,7 @@ variable {A B : Obj}
 @[rel law] def fork : A.nodeTree × (A × A.nodeTree) ⟶ A.nodeTree := (inr : _ ⟶ Obj.one + (A.nodeTree × (A × A.nodeTree))) ≫ Core.Rel.graph (PF.initial (nodeF A)).alpha
 
 /-- At a tip the fold is its algebra's left summand (cancellation, B&dM 6.1): `tip ⦇h⦈ = inl h`. -/
-theorem tipFold (h : A + (B × B) ⟶ B) : tip ≫ (PF.initial (tipF A)).fold h = inl ≫ h :=
+@[rel law] theorem tipFold (h : A + (B × B) ⟶ B) : tip ≫ (PF.initial (tipF A)).fold h = inl ≫ h :=
   calc tip ≫ (PF.initial (tipF A)).fold h
     -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`
     _ = inl ≫ Sum.LiftRel 𝟙 ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ h := by
@@ -47,7 +51,7 @@ theorem tipFold (h : A + (B × B) ⟶ B) : tip ≫ (PF.initial (tipF A)).fold h 
 
 /-- At a bin the fold folds both subtrees and takes the right summand (cancellation, B&dM 6.1):
     `bin ⦇h⦈ = (⦇h⦈ × ⦇h⦈) inr h`. -/
-theorem binFold (h : A + (B × B) ⟶ B) :
+@[rel law] theorem binFold (h : A + (B × B) ⟶ B) :
     bin ≫ (PF.initial (tipF A)).fold h = ((PF.initial (tipF A)).fold h × (PF.initial (tipF A)).fold h) ≫ inr ≫ h :=
   calc bin ≫ (PF.initial (tipF A)).fold h
     -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`
