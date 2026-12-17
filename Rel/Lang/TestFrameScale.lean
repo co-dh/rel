@@ -8,10 +8,11 @@ rel_module
     `y : k ↦ (k, k+1)` keeps every kept row and sums its `k+1` to `T·(1+…+50) = 1275T`. Each pipeline row takes the
     generator `g` (the positions `0…n−1`) and the position universe `U`, so a size is an application to another
     argument (`Bench/FrameScale.lean` runs 10⁴ and 10⁵).
-    Not ported (left in `TestFrameScaleT.lean`): `frameScaleT3`, the generator on a DECLARED `obj M = 0…49999`. `#rel_compile` reads `Row.div`/`Row.mod`
-    at `long` only: at `abbrev M : Obj := Obj.long` it reports "'n : 1 ⟶ long' given 1 ⟶ M", and `range` at `long`
-    itself "bounds nothing". Its expected rows (count 500, join count 500 and sum 12750, key `j` summing to
-    `10j + 4500`) are the ones the unbounded `x3` checks below. -/
+    Not ported (left in `TestFrameScaleT.lean`): `frameScaleT3`, the generator on a DECLARED `obj M = 0…49999`.
+    Its positions at `M` are refused: `FrameCalc`'s frames are positioned at `long` ("'x : long ⟶ B' given
+    M ⟶ M×M: neither long ⟶ B nor a family I ⟶ long×B"), and with the positions at `long` the filter `below` reads
+    `⊤` on no domain ("a leaf on demand ran with its domain unknown"). Its expected rows (count 500, join count 500
+    and sum 12750, key `j` summing to `10j + 4500`) are the ones the unbounded `x3` checks below. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
 

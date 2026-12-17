@@ -1,10 +1,13 @@
 import Rel.Programs.FrameGroup
 
 /-! The rows of `TestFrameStat` left in the text front end: the second moments at an `f64` column (`#rel_compile`
-    checks the cast inside `var`, `cov`, `skewness` at it as `$` from `f64` to `i64`: "$ from F (f64) to cov#4 (i64):
-    not every f64 value is a i64 value") and the result at an `f32` object (`FrameStatCalc` fixes `F = f64`). The
-    mean and quantiles at `f64` and the date column run in `TestFrameStat`; `cumSum` at `f64` is `Row.sums`
-    (`TestFrameTyped`'s `fsx`). -/
+    checks the cast inside `var`, `cov`, `skewness` at it as `import Rel.Programs.FrameGroup
+
+ from `f64` to `i64`: "$ from F (f64) to cov#4 (i64):
+    not every f64 value is a i64 value") and the result at an `f32` object (`FrameStatCalc` fixes `F = f64`, and its
+    cast to `f32` is refused: "$ from F (f64) to H (f32): not every f64 value is a f32 value, and $ keeps a number's
+    value"). The mean and quantiles at `f64` and the date column run in `TestFrameStat`; `cumSum` at `f64` is
+    `Row.sums` (`TestFrameTyped`'s `fsx`). -/
 
 namespace Rel.Lang.TestFrameStatT
 

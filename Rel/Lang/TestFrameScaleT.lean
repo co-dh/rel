@@ -1,9 +1,11 @@
 import Rel.Programs.FrameJoin
 
 /-! `TestFrameScale`'s rows left in the text front end (GEN-M4, blocked): `frameScaleT3` runs the generator on a
-    DECLARED object `M = 0…49999`, which `#rel_compile` does not read: `Row.div`/`Row.mod` take their divisor at
-    `long` ("'n : 1 ⟶ long' given 1 ⟶ M"), and `range` at `Obj.long` "bounds nothing". `scaleN` is the generator
-    `Bench/FrameScaleT.lean`'s `cumAggPast` pin reads. The ported rows are in `TestFrameScale.lean`. -/
+    DECLARED object `M = 0…49999` as its positions, which `#rel_compile` does not read (re-probed GEN-G3f):
+    `FrameCalc`'s frames are positioned at `long` ("'x : long ⟶ B' given M ⟶ M×M: neither long ⟶ B nor a family
+    I ⟶ long×B"), and with the positions at `long` the filter `below` reads `⊤` on no domain ("a leaf on demand ran
+    with its domain unknown"). `scaleN` is the generator `Bench/FrameScaleT.lean`'s `cumAggPast` pin reads. The
+    ported rows are in `TestFrameScale.lean`. -/
 
 namespace Rel.Lang.TestFrameScale
 
