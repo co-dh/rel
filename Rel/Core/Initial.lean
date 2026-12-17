@@ -671,9 +671,11 @@ theorem alpha_member_test (N : Membership R) {W : RelObj} (Z : W ⟶ RelObj.of A
       = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ (graph I.alpha ≫ (graph I.alpha)°) ≫ N.mem A := by rel_step [hyloStep] rfl
     _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ 𝟙 (R.F A) ≫ N.mem A := by rel_step [] I.alpha_comp_recip_le
     _ = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ N.mem A := by rel_step [] rfl
-    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_rfl (comp_mono le_rfl (N.lax _))
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by
+        rel_step [] (N.lax (A := A) (B := A))
     _ = ((⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by rel_step [] rfl
-    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_top le_rfl
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by
+        rel_step [] (le_top (α := W ⟶ RelObj.of A) (a := ⊤ ≫ (graph I.alpha)° ≫ N.mem A))
     _ ≤ Z := GaloisConnection.l_u_le (galois_ldiv _) Z
 
 /-- **B&dM p.148**, "the central result", the test of `α° ∋` read at `V = ⊤ \ Z`: `Z / (α° ∋) ≤ Z` gives
@@ -682,7 +684,8 @@ theorem alpha_member_le (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} 
     (⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ Z :=
   calc (⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ (((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) ≫ (graph I.alpha)° ≫ N.mem A) / ((graph I.alpha)° ≫ N.mem A) :=
         GaloisConnection.le_u_l (galois_rdiv _) _
-    _ ≤ Z / ((graph I.alpha)° ≫ N.mem A) := GaloisConnection.monotone_u (galois_rdiv ((graph I.alpha)° ≫ N.mem A)) (I.alpha_member_test N Z)
+    _ ≤ Z / ((graph I.alpha)° ≫ N.mem A) := by
+        rel_step [] (DivisionAllegory.rdiv_mono (C := RelObj) ((graph I.alpha)° ≫ N.mem A) (I.alpha_member_test N Z))
     _ ≤ Z := hZ
 
 /-- **B&dM p.148**, "the central result", its prefixed point: `Z / (α° ∋) ≤ Z` makes `V = ⊤ \ Z` a prefixed point of
@@ -690,7 +693,8 @@ theorem alpha_member_le (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} 
 theorem alpha_member_prefixed (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} (hZ : Z / ((graph I.alpha)° ≫ N.mem A) ≤ Z) :
     hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) :=
   calc hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ (⊤ : W ⟶ RelObj.of A) \ ((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) := GaloisConnection.le_u_l (galois_ldiv _) _
-    _ ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) := GaloisConnection.monotone_u (galois_ldiv _) (I.alpha_member_le N hZ)
+    _ ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) := by
+        rel_step [] (DivisionAllegory.ldiv_mono (C := RelObj) (Y := RelObj.of A) ⊤ (I.alpha_member_le N hZ))
 
 /-- **B&dM p.148**, "the central result": `α° ∋` is inductive, `Inductive (α° ∋)` unfolded. Given `Z / (α° ∋) ≤ Z`,
     `V = ⊤ \ Z` is a prefixed point of `X ↦ α° F(X) α` (`alpha_member_prefixed`), so `𝟙 = ⦇α⦈ ≤ V` and `⊤ ≤ ⊤ V ≤ Z`. -/

@@ -1356,7 +1356,7 @@ theorem inductive_conjugate {W : X ⟶ X} {f : Y ⟶ X} (hE : 𝟙 Y ≤ f ≫ f
   calc (⊤ : V ⟶ Y) = ⊤ ≫ 𝟙 Y := by rel_step [] rfl
     _ ≤ (⊤ : V ⟶ Y) ≫ f ≫ f° := by rel_step [] hE
     _ = ((⊤ : V ⟶ Y) ≫ f) ≫ f° := by rel_step [] rfl
-    _ ≤ (⊤ : V ⟶ X) ≫ f° := comp_mono le_top le_rfl
+    _ ≤ (⊤ : V ⟶ X) ≫ f° := by rel_step [] (le_top (α := V ⟶ X) (a := ⊤ ≫ f))
     _ ≤ (Z / f°) ≫ f° := by rel_step [] (hW (Z / f°) (rdiv_rdiv_conjugate_le hS hZ))
     _ ≤ Z := GaloisConnection.l_u_le (galois_rdiv f°) Z
 
