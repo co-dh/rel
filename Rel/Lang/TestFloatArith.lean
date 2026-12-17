@@ -7,8 +7,7 @@ rel_module
     on the operands' `f64` words. `div` and `mod` are q's: the floor of the quotient, `x - y·(x div y)`. A row whose
     IEEE answer is NaN has no image; an infinity is a value; `-0` is written `+0`. Each old `test` is a definition and
     a `#guard` on its rows worked by hand, compared as a set; a verb at an atom it does not run on is left out by
-    `#rel_compile`, its error pinned. The row adding an `i64` to an `f64` (`mixedT`) is a Lean type error here and
-    stays in `Rel.Lang.TestFloatArithText`. -/
+    `#rel_compile`, its error pinned. Adding an `i64` to an `f64` is a Lean type error here, pinned below. -/
 
 namespace Rel.Lang.TestFloatArith
 open Rel Rel.Prog Rel.Prelude
@@ -279,5 +278,19 @@ warning: #rel_compile: no `Rel.Lang.TestFloatArith.tMax.den`: simp leaves the ru
 -- `Op.ofF64 .i64` writes `2^63`, the word the flag drops; `1e300` the same
 #guard [0x7ff8000000000000, (1e300 : Float).toBits].map (fun x => (Kernel.Op.fround.eval 0 x >>=
   (Kernel.Op.ofF64 .i64).eval 0).toOption) == [some 0x8000000000000000, some 0x8000000000000000]
+
+-- an `i64` and an `f64` operand of one verb: a Lean type error; the program casts one with `$` first
+/--
+error: Application type mismatch: The argument
+  plus
+has type
+  ?m.7 × ?m.7 ⟶ ?m.7
+but is expected to have type
+  (Obj.long × Obj.atom QAtomicType.f64).El → (Obj.atom QAtomicType.f64).El → Prop
+in the application
+  ⟨a, b⟩ ≫ plus
+-/
+#guard_msgs in
+example (a : Obj.long ⟶ Obj.long) (b : Obj.long ⟶ .atom .f64) : Obj.long ⟶ .atom .f64 := ⟨a, b⟩ ≫ plus
 
 end Rel.Lang.TestFloatArith
