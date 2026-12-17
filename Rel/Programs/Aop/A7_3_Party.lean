@@ -2,6 +2,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.PartyDen
 
 rel_module
 
@@ -81,6 +82,17 @@ theorem partyMono (R : A.L ⟶ A.L) (C : A.L.L ⟶ A.L) (hh : (𝟙 × R°) ≫ 
           rel_step [] (Core.Rel.rpair_rprodMap ((𝟙 × L π₂ ≫ C) ≫ cons) (π₂ ≫ L (π₁ ⊔ π₂) ≫ C) R° R°)
     _ = ⟨(𝟙 × L π₂ ≫ C) ≫ cons, π₂ ≫ L (π₁ ⊔ π₂) ≫ C⟩ ≫ (R × R)° := by
           rel_step [] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
+
+open Rel.Programs.companyParty in
+/-- **partySet** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.177, companion 07-optimisation.typ "Planning a
+    company party"): the parties of an employee of `E.U`, as sets, are the sets under him with no one beside his boss.
+    The premises are PartyCalc's tests `bossSimple` (`B°B ⊑ 𝟙`, two subtrees are disjoint) and `partyDom`
+    (`E.U ⊑ dom(party(B))`, no cycle below). On `E.U` the fold is the uncut one (`partyCut`), whose parties are the
+    independent sets under `e` (`partySetForest`, from `Lang.partySet_sem`). -/
+theorem partySet (B : E ⟶ E) (hs : B° ≫ B ≤ 𝟙) (hd : E.U ≤ dom (party B)) :
+    E.U ≫ party B ≫ setify = E.U ≫ Λ (under B) ≫ elems ≫ subseq ≫ (𝟙 - dom (∋ ⊓ ∋ ≫ B)) ≫ setify :=
+  calc E.U ≫ party B ≫ setify = E.U ≫ uncutParty B ≫ setify := by rel_step [] (partyCut B hd)
+    _ = E.U ≫ Λ (under B) ≫ elems ≫ subseq ≫ (𝟙 - dom (∋ ⊓ ∋ ≫ B)) ≫ setify := by rel_step [] (partySetForest B hs hd)
 
 end Rel.Programs.Aop
 

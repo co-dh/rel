@@ -1,3 +1,4 @@
+import Rel.Lang.Laws.ListDen
 import Rel.Lang.Laws.Elems
 import Rel.Lang.Laws.EstUnion
 import Rel.Lang.Laws.Relator
@@ -171,16 +172,6 @@ theorem _root_.List.Forall₂.snoc_right {α β : Type} {R : α → β → Prop}
   | cons b bs ih =>
     intro xs c h
     cases h with | cons hr ht => obtain ⟨ys, d, rfl, h1, h2⟩ := ih ht; exact ⟨_ :: ys, d, rfl, .cons hr h1, h2⟩
-
-/-- `F` of a function `f` maps it over the list. -/
-theorem mapDen_graph {A B : Obj} (f : A.El → B.El) (m : List A.El) (w : List B.El) :
-    mapDen (fun p ys => ys = f p : _root_.Rel (Obj.El A) (Obj.El B)) m w ↔ w = m.map f := by
-  rw [mapDen_iff]
-  constructor
-  · rintro ⟨hl, h⟩
-    refine List.ext_getElem (by simp [hl]) fun t h1 h2 => ?_
-    rw [List.getElem_map]; exact h t (by simpa using h2) h1
-  · rintro rfl; exact ⟨by simp, fun t ht ht' => by simp⟩
 
 /-- `ran(⟨⟩ nil)` at `[V]`: the base `[nil, S]` of a fold over `[nil, cons]` as the program elaborates it. -/
 abbrev ranNil (V : Obj) : Tm (.arr V) (.arr V) :=

@@ -11,13 +11,6 @@ The pointwise facts `thinningFold` needs at `Rel.Programs.knapsack` (as `DetabDe
 namespace Rel.Programs.knapsack
 open Rel Rel.Prog Rel.Prelude
 
-/-- `nil` relates anything to the empty array. -/
-theorem nilIff {B C : Obj} (q : B.El) (l : C.L.El) : (nil : B ⟶ C.L) q l ↔ l = [] := by
-  simp only [nil, rel_den, rel_hom]; exact Iff.rfl
-/-- `snoc` appends the item. -/
-theorem snocIff {B : Obj} (p : (B.L × B).El) (l : B.L.El) : (snoc : B.L × B ⟶ B.L) p l ↔ l = p.1 ++ [p.2] := by
-  unfold snoc cat; rw [Prog.snocRow]; simp [Row.snoc, Core.Rel.graph]
-
 
 /-- `cpr(ps, a) = [(p, a) ∣ p ← ps]`, the loop read as a map. -/
 theorem cprRow (xss : Item.L.L.El) (a : Item.El) (l : (Item.L × Item).L.El) :
