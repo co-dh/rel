@@ -398,6 +398,20 @@ impl<'a> Col<'a> {
     }
     /// Block `b`'s one word where its metadata say every row holds it.
     fn konst(&self, b: usize) -> Option<u64> { self.coc(b).filter(|c| c.meta.base[b] == c.meta.maxv[b]).map(|c| c.meta.base[b] as u64) }
+    /// Block `b` of the positions (`Enc.pos`) on the writer's grid: its first row and row count.
+    fn pos_blk(&self, b: usize) -> Option<(usize, usize)> {
+        match *self { Col::Blk(Blocks { src: Src::Pos, g }, _, _) if g.lg == crate::DEFAULT_LG && b < g.nblk() => Some(g.span(b)), _ => None }
+    }
+    /// Block `b`'s least and greatest word from metadata alone: a `foR` block's `[base, maxv]` (`coc`), the positions'
+    /// first and last row.
+    fn ends(&self, b: usize) -> Option<(i64, i64)> {
+        match self.pos_blk(b) { Some((lo, nb)) => Some((lo as i64, (lo + nb - 1) as i64)), None => self.coc(b).map(|k| ends(k, b)) }
+    }
+    /// Block `b`'s rows as the run `a + c·k` (`k` the row within the block) where metadata alone give it: a constant
+    /// block (`c = 0`) or the positions (`c = 1`, `a` the block's first row).
+    fn run(&self, b: usize) -> Option<(i64, i64)> {
+        match self.pos_blk(b) { Some((lo, _)) => Some((lo as i64, 1)), None => self.konst(b).map(|v| (v as i64, 0)) }
+    }
     /// The column of 8-byte words on the writer's grid, whose blocks a map may move whole.
     fn words(&self) -> Option<Coc<'a>> {
         match *self { Col::Blk(Blocks { src: Src::For(c), g }, 8, _) if g.lg == crate::DEFAULT_LG => Some(c), _ => None }
@@ -969,7 +983,16 @@ impl Scan<'_> {
     /// Block `b`'s single constant word after `self.pre`, where metadata prove every row holds it.
     #[inline]
     fn col_konst(&self, col: &Col, b: usize) -> Option<u64> {
-        self.konst_in(ends(col.coc(b)?, b))
+        self.konst_in(col.ends(b)?)
+    }
+    /// `col`'s block `b` after `pre` as the run `a + c·k` (`Col::run`), where `pre` is affine on the block's words: every
+    /// row's word is then that integer, none wrapping (`span` keeps an affine image's ends inside `i64`).
+    fn pre_run(&self, col: &Col, b: usize) -> Option<(i64, i64)> {
+        let (a, c) = col.run(b)?;
+        match self.pre_span(col.ends(b)?)?.shape {
+            Shape::Aff(p, q) => Some((i64::try_from(p as i128 * a as i128 + q as i128).ok()?, p.checked_mul(c)?)),
+            _ => None,
+        }
     }
     /// `col_konst` of a column whose words are in `e`.
     #[inline(always)]
@@ -989,10 +1012,16 @@ impl Scan<'_> {
             }
             SegCls::All => {
                 if (9..=14).contains(&self.op) && self.pre.is_empty() && let [x] = self.xs {
-                    if let (Some(cs), Some(cx)) = (self.seed.coc(b), x.coc(b)) {
-                        let r = crate::codec::blk_cmp(CMP_ON_SEED[(self.op - 9) as usize], cs.meta.base[b], cs.meta.maxv[b], cx.meta.base[b], cx.meta.maxv[b]);
+                    if let (Some(cs), Some(cx)) = (self.seed.ends(b), x.ends(b)) {
+                        let r = crate::codec::blk_cmp(CMP_ON_SEED[(self.op - 9) as usize], cs.0, cs.1, cx.0, cx.1);
                         if r >= 0 { return Some(r as u64) }
                     }
+                }
+                // two runs of one slope (the positions against themselves or a shift of them): `seed_k - x_k` is one
+                // integer on every row, so a compare or `-` answers the block's first row's word on all of them
+                if matches!(self.op, 1 | 9..=14) && let [x] = self.xs
+                    && let (Some((a, c)), Some((e, d))) = (self.pre_run(&self.seed, b), self.pre_run(x, b)) && c == d {
+                    return Some(op_word(self.op, a as u64, e as u64));
                 }
                 if self.op == 18 { return self.col_konst(&self.seed, b) }
                 if self.op != NULL && let Some(sv) = self.col_konst(&self.seed, b) {
@@ -1028,7 +1057,7 @@ impl Scan<'_> {
     #[inline(always)]
     fn block_span(&self, i: usize, b: usize, post: &[(u8, u64)]) -> Option<(&Col<'_>, Span)> {
         if self.seg_cls[b].0 != SegCls::All { return None }
-        self.map_span(i, post, |c| c.coc(b).map(|k| ends(k, b)))
+        self.map_span(i, post, |c| c.ends(b))
     }
     /// Operand `i`'s column and the `(c, d)` of a span that answers it as `c·x + d` of that column's words `x`.
     fn aff_of<'s>(&self, (col, s): (&Col<'s>, Span)) -> Option<(Coc<'s>, i64, i64)> {
@@ -1041,7 +1070,7 @@ impl Scan<'_> {
         let (v, tmp) = (sv.uninit(self.n.min(BLK)), st.uninit(self.n.min(BLK)));
         let mut w = None;
         for (b, lo, nb) in (Grid { n: self.n, lg: crate::DEFAULT_LG }).walk() {
-            let k = match col.coc(b).and_then(|c| self.pre_span(ends(c, b))) {
+            let k = match col.ends(b).and_then(|e| self.pre_span(e)) {
                 Some(s) if s.lo == s.hi => s.lo as u64,
                 Some(s) if s.shape != Shape::Env => return None,
                 _ => {
@@ -1338,13 +1367,14 @@ pub fn kscan<'a>(op: u8, rev: bool, s: u8, t: u8, n: usize, seg: Option<B<'a>>, 
             if r.seg_cls[b].0 == SegCls::None && !edge { return [0u64; BLK / 64] }
             let g = r.seg_bits(b, lo, nb);
             let nbr = |bj: usize, i: usize| { let (b, lo, nb) = bs[bj]; bit(&r.seg_bits(b, lo, nb), i.min(nb - 1)) };
-            let mut k = [0u64; BLK / 64];
-            for i in 0..nb {
-                let on = if rev {
-                    if i > 0 { bit(&g, i - 1) } else { lo == 0 || nbr(bi - 1, usize::MAX) }
-                } else if i + 1 < nb { bit(&g, i + 1) } else { lo + nb == n || nbr(bi + 1, 0) };
-                if on { k[i >> 6] |= 1 << (i & 63) }
+            // `g` shifted one row a word at a time (`seg_bits` holds no bit past `nb`), then the row the neighbour decides
+            let (mut k, nw) = ([0u64; BLK / 64], nb.div_ceil(64));
+            for w in 0..nw {
+                k[w] = if rev { g[w] << 1 | if w > 0 { g[w - 1] >> 63 } else { 0 } } else { g[w] >> 1 | if w + 1 < nw { g[w + 1] << 63 } else { 0 } };
             }
+            if nb & 63 != 0 { k[nw - 1] &= !0 >> (64 - (nb & 63)) }
+            if rev { if lo == 0 || nbr(bi - 1, usize::MAX) { k[0] |= 1 } else { k[0] &= !1 } }
+            else if lo + nb == n || nbr(bi + 1, 0) { k[(nb - 1) >> 6] |= 1 << ((nb - 1) & 63) }
             k
         };
         let (mut words, mut nb_bits) = (Vec::<u64>::new(), Vec::<u8>::new());
@@ -2030,6 +2060,28 @@ mod kscan_tests {
             // no-segment-start with rare `pre = [(eq, 999_999)]` under `.add`: `col_konst` settles block to 0
             check1(0, false, 6, 6, n, &seg0, None, &[(enc_for(&zeros, 8), zeros), (ep, pat)], &[(9, 999_999)], &[(0, 5)]);
             assert!(KONST.load(Relaxed) > before);
+        }
+    }
+
+    /// The positions (`Enc.pos`) as an operand: against themselves every compare and `-` is one word a block (`Col::run`,
+    /// one slope), against a constant a compare settles each block the constant does not cut (`Col::ends`); every shape
+    /// and chain against the row model, so a block the metadata do not settle is folded row by row.
+    #[test] fn kscan_answers_positions_from_metadata() {
+        use crate::enc::KONST;
+        use core::sync::atomic::Ordering::Relaxed;
+        for n in [1usize, 1000, 1024, 2500, 3 * BLK + 7] {
+            let p = || (crate::lean::boxed(tag::POS as usize), (0..n as u64).collect::<Vec<u64>>());
+            let k = vec![1500u64; n];
+            for op in [1u8, 9, 10, 11, 12, 13, 14] {
+                for t in [4u8, QT_BOOLEAN] {
+                    let before = KONST.load(Relaxed);
+                    check1(op, false, 4, t, n, &vec![1u64; n], None, &[p(), p()], &[], &[]);
+                    assert!(KONST.load(Relaxed) > before, "n {n} op {op} t {t}: the positions against themselves were folded");
+                    check(op, 4, t, n, &vec![1u64; n], &[p(), p()]);
+                    check(op, 4, t, n, &vec![1u64; n], &[p(), (enc_for(&k, 8), k.clone())]);
+                    check(op, 4, t, n, &vec![1u64; n], &[(enc_for(&k, 8), k.clone()), p()]);
+                }
+            }
         }
     }
 

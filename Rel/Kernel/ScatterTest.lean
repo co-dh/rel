@@ -133,4 +133,12 @@ def nulIx : String ⊕ (List UInt8 × List UInt8) := .inl "scatter: ix: row 0 is
 example : view (kscatter .last (u 2) (ncol [0, 1] [0]) (col [1, 2]) (u 2) 0) = nulIx := by decide +kernel
 #guard view (kscatter .last (u 2) (ncol [0, 1] [0]) (col [1, 2]) (u 2) 0) == nulIx
 
+
+-- `colConst`: no row, so every answer block is `fill` from no row (`Moving::konst`), over three blocks and a part
+example : (scatterWords .last #[] #[] 3 7).toOption = some #[7, 7, 7] := by decide
+#guard (match kscatter .last 0 .pos .pos 3100 7 with | .ok e => (e.raw .i64 3100).toList == List.replicate 3100 7 | _ => false)
+-- indices in the second block only: the first and third are the fill from no row, the second holds the two writes
+#guard (match kscatter .last (u 2) (col [1500, 1600]) (col [5, 6]) (u 3100) 7 with
+  | .ok e => (e.raw .i64 3100).toList == (List.range 3100).map fun i => if i = 1500 then 5 else if i = 1600 then 6 else 7 | _ => false)
+
 end Rel.Kernel.ScatterTest

@@ -274,10 +274,11 @@ pub fn shiftable(c: &Coc, pb: usize, b: usize, n: usize, w: usize, delta: i64) -
 }
 /// A kernel's fill `f` and the blocks it knows from metadata to equal a column block, `t(b)` (`take`): the blocks a plain
 /// write of one row per cell or a map against its op's unit answers unchanged, moved instead of decoded and re-encoded.
-pub struct Moving<'a, F> { pub f: F, pub t: &'a (dyn Fn(usize) -> Option<(Coc<'a>, usize)> + Sync) }
+pub struct Moving<'a, F> { pub f: F, pub t: &'a (dyn Fn(usize) -> Option<(Coc<'a>, usize)> + Sync), pub k: &'a (dyn Fn(usize) -> Option<i64> + Sync) }
 impl<F: Fn(&mut [i64], usize) + Sync> Producer for Moving<'_, F> {
     fn block<'s>(&'s self, _: usize, lo: usize, nb: usize, w: usize, buf: &'s mut [u8]) -> &'s [u8] { filled(&self.f, lo, nb, w, buf) }
     fn take(&self, b: usize) -> Option<(Coc<'_>, usize)> { (self.t)(b) }
+    fn konst(&self, b: usize) -> Option<i64> { (self.k)(b) }
 }
 /// The blocks `move_blk` moved: a test asserts its path moved some (the counter only grows, so a test reads a before and after).
 #[cfg(test)]

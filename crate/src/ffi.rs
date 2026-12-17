@@ -625,11 +625,11 @@ mod sink_tests {
         let c = coc::view(&m, &p, x.len()).unwrap_or_else(|e| panic!("sink_tests: the sink's own column does not view: {e}"));
         let take = |b: usize| Some((c, b));
         let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&x[lo..lo + o.len()]);
-        assert_eq!(checked(x.len(), &crate::enc::Moving { f: fill, t: &take }, &[]), Err(refused(blk + 9)));
+        assert_eq!(checked(x.len(), &crate::enc::Moving { f: fill, t: &take, k: &|_| None }, &[]), Err(refused(blk + 9)));
         let clean = |b: usize| (b == 0).then_some((c, b));
         let y = col(2 * blk);
         let fill = |o: &mut [i64], lo: usize| o.copy_from_slice(&y[lo..lo + o.len()]);
-        let mv = crate::enc::Moving { f: fill, t: &clean };
+        let mv = crate::enc::Moving { f: fill, t: &clean, k: &|_| None };
         assert_eq!(checked(y.len(), &mv, &[]), Ok(pair(&unchecked(y.len(), &mv, &[]))));
     }
     // the size test answers exactly where the full encoding is not below the dense bytes
