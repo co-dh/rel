@@ -9,6 +9,7 @@ import Rel.Lang.Laws.Absorb
 import Rel.Lang.Laws.Map
 import Rel.Lang.Laws.EstUnion
 import Rel.Lang.Laws.Bag
+import Mathlib.Data.List.Sections
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/
@@ -792,6 +793,34 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
   · rintro ⟨b, hr, u, hf, hz⟩
     have hu : u ≠ [] := by rintro rfl; exact ht (List.forall₂_nil_right_iff.mp hf)
     exact ⟨b, u, ⟨⟨hr, hf⟩, hu⟩, hu, hz⟩
+
+/-- `L⁺` is the type functor of the non-empty fold (AOP §5.5, as `typeFunctor` for `L`): `L⁺(R) = ⦇F(R, 𝟙) α⦈`, the
+    universal property `foldUP` at `α` natural (`alNat`), `×` a bifunctor and `[ , ]` absorbing a sum map (`sumMap_junc`). -/
+@[rel law] theorem lplusTypeFunctor {A B : Obj} (R : A ⟶ B) :
+    (lplusRelator.map R : A.L⁺ ⟶ B.L⁺) = ⦇[R ≫ inl, (R × 𝟙) ≫ inr] ≫ Row.α⦈ :=
+  have hj (X : A.L⁺ ⟶ B.L⁺) : ([R ≫ inl, (R × X) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F B B.L⁺) =
+      [inl, (𝟙 × X) ≫ inr] ≫ [R ≫ inl, (R × 𝟙) ≫ inr] := by
+    have h := Core.Rel.sumMap_junc 𝟙 (𝟙 × X) (R ≫ inl) ((R × 𝟙) ≫ inr)
+    simp only [Relation.eq_comp] at h
+    rw [← Relation.comp_assoc, show ((𝟙 × X) ≫ (R × 𝟙) : A × A.L⁺ ⟶ B × B.L⁺) = prod (𝟙 ≫ R) (X ≫ 𝟙) from
+      Core.BiRelator.prod.map_comp 𝟙 R X 𝟙, Relation.eq_comp, Relation.comp_eq] at h
+    exact h.symm
+  (foldUP _ _).2 ((alNat R).symm.trans ((congrArg (· ≫ Row.α) (hj _)).trans (Relation.comp_assoc ..)))
+
+/-- `L⁺` keeps finite images: where `Λ(R)` is entire, so is `Λ(L⁺(R))`, the `L⁺(R)`-images of a non-empty list lying in
+    the sections of its members' image arrays (`List.mem_sections`). -/
+@[rel law] theorem lamLplusDom {A B : Obj} {R : A ⟶ B} (h : dom (Λ R) = 𝟙) : dom (Λ (lplusRelator.map R : A.L⁺ ⟶ B.L⁺)) = 𝟙 :=
+  lamBoundEntire fun a => by
+    choose f hf using lamDomBound h
+    classical
+    refine ⟨((a.1.map f).sections).filterMap fun m => if hm : m = [] then none else some ⟨m, hm⟩,
+      fun b ⟨l, hl, m, hm, hb⟩ => ?_⟩
+    have hl : l = a.1 := hl
+    have hb : m = b.1 := hb
+    have hm : List.Forall₂ R l m := hm
+    subst hl hb
+    exact List.mem_filterMap.2 ⟨b.1, List.mem_sections.2 (List.forall₂_map_right_iff.2 (hm.flip.imp fun x y hxy => hf y x hxy)),
+      by split_ifs with hb; exacts [absurd hb b.2, rfl]⟩
 
 /-- The array relator `L` on `Obj`: `listRelator` read on the arrays, so that the relators of `Obj` (`L⁺`, `N`) and their
     lax transformations live in one bicategory `Core.RelOver Obj.El`. -/
@@ -1777,6 +1806,10 @@ attribute [rel law] Core.Allegory.corefl_comp_eq_of_le Core.Allegory.corefl_inf_
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
 
+/-- `Λ(∋)` of a set is entire: it is `𝟙` (`lamFusion` at `elems`, `elemsSetify`). -/
+@[rel law] theorem lamSetMemDom : dom (Λ (elems ≫ «∋» : A.P ⟶ A)) = 𝟙 :=
+  (congrArg dom ((lamFusion «∋» elemsEntire elemsSimple).trans elemsSetify)).trans domId
+
 /-- A domain is coreflexive (Freyd §2.13; companion (5.2a), p.17): `dom R ⊑ 𝟙`. -/
 @[rel law] theorem domLeId (R : A ⟶ B) : dom R ≤ 𝟙 := inf_le_left
 
@@ -2311,5 +2344,45 @@ variable {D I E : Obj}
     rw [show ([inl, (𝟙 × (Rel.Lang.listPlus A).fold h) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A B) =
       (Rel.Lang.plusF A).relator.map ((Rel.Lang.listPlus A).fold h) from junc_inl_eq_liftRel _]
     exact (Rel.Lang.listPlus A).fold_cancel h) |>.symm
+
+open Core.PowerAllegory Core.DivisionAllegory in
+/-- **Corollary 8.1** (companion 08-thinning p.85, B&dM p.195) at `F(A, X) = A + A × X` (`listPlus`), in program words:
+    `⦇Λ(F(𝟙, ∋) S) thin(Q)⦈ est(T) ⊑ Λ⦇S⦈ est(T)` for `𝟙 ⊑ Q ⊑ T`, `Q`, `T` transitive, `F(Q) S ⊑ S Q`, `Λ⦇S⦈` entire.
+    It is `Core.InitialAlgebra.thinning_est`: the fold into `Obj.P` (finite sets) is carried into Core's `Set` by the
+    map `Λᶜ(elems ∋)` (`lam_eq`'s right factor) through lax fusion (`fold_comp_le`), `est` read by `lamEst` at both ends. -/
+@[rel law] theorem lamThin {A B : Obj} (S : Obj.F A B ⟶ B) {Q T : B ⟶ B} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hQT : Q ≤ T)
+    (hT : T ≫ T ≤ T) (hS : [inl, (𝟙 × Q) ≫ inr] ≫ S ≤ S ≫ Q) (hd : dom (Λ ⦇S⦈) = 𝟙) :
+    ⦇Λ ([inl, (𝟙 × (elems ≫ «∋»)) ≫ inr] ≫ S) ≫ thin (C := Core.RelObj) (X := .of B.El) (Y := .of B.P.El) (elems ≫ «∋») Q⦈ ≫ ((elems ≫ «∋») ⊓ ((T ⊔ 𝟙) / (elems ≫ «∋»))°) ≤
+      Λ ⦇S⦈ ≫ ((elems ≫ «∋») ⊓ ((T ⊔ 𝟙) / (elems ≫ «∋»))°) :=
+  have F {X Y : Obj} (U : X ⟶ Y) : ([inl, (𝟙 × U) ≫ inr] : Obj.F A X ⟶ Obj.F A Y) = (Rel.Lang.plusF A).relator.map U :=
+    junc_inl_eq_liftRel _
+  have h1 : Λ (elems ≫ «∋» : B.P ⟶ B) = 𝟙 := (lamFusion «∋» elemsEntire elemsSimple).trans elemsSetify
+  have he : (elems ≫ «∋») ⊓ ((T ⊔ 𝟙) / (elems ≫ «∋»))° = lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋») ≫ est (C := Core.RelObj) T := by
+    have := lamEst (elems ≫ «∋» : B.P ⟶ B) T (by rw [h1]; exact domId)
+    rwa [h1, Relation.eq_comp] at this
+  have hl {X : Obj} (R : X ⟶ B) : Λ R ≫ lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋») ≤ lam (C := Core.RelObj) (X := .of X.El) (Y := .of B.El) R := by
+    rw [lam_eq, Relation.comp_assoc]
+    exact le_of_le_of_eq (Core.Rel.comp_mono le_rfl (lam_simple (C := Core.RelObj) _)) Relation.comp_eq
+  have ht : thin (C := Core.RelObj) (X := .of B.El) (Y := .of B.P.El) (elems ≫ «∋») Q ≫ lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋») ≤ lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋») ≫ thin (C := Core.RelObj) (mem (C := Core.RelObj) (.of B.El)) Q := fun p s ⟨p', hth, hj⟩ => ⟨_, rfl, hj ▸ hth⟩
+  have hF : (Rel.Lang.plusF A).relator.map (elems ≫ «∋» : B.P ⟶ B) =
+      (Rel.Lang.plusF A).relator.map (lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋»)) ≫ (Rel.Lang.plusF A).relator.map (mem (C := Core.RelObj) (.of B.El)) :=
+    (congrArg (Rel.Lang.plusF A).relator.map (Λ_eps_eq (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋»)).symm).trans
+      ((Rel.Lang.plusF A).relator.map_comp _ _).symm
+  have hm := comp_Λ_of_map (C := Core.RelObj) (Core.Relator.map_entire (Rel.Lang.plusF A).relator (lam_entire (C := Core.RelObj) (elems ≫ «∋» : B.P ⟶ B)))
+    (Core.Relator.map_simple (Rel.Lang.plusF A).relator (lam_simple (C := Core.RelObj) (elems ≫ «∋» : B.P ⟶ B))) ((Rel.Lang.plusF A).relator.map (mem (C := Core.RelObj) (.of B.El)) ≫ S)
+  have e : lam (C := Core.RelObj) ([inl, (𝟙 × (elems ≫ «∋»)) ≫ inr] ≫ S) =
+      (Rel.Lang.plusF A).relator.map (lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋»)) ≫ lam (C := Core.RelObj) ((Rel.Lang.plusF A).relator.map (mem (C := Core.RelObj) (.of B.El)) ≫ S) := by
+    rw [F, hF]; exact (congrArg (lam (C := Core.RelObj)) (Relation.comp_assoc ..)).trans hm.symm
+  have hb : (Λ ([inl, (𝟙 × (elems ≫ «∋»)) ≫ inr] ≫ S) ≫ thin (C := Core.RelObj) (X := .of B.El) (Y := .of B.P.El) (elems ≫ «∋») Q) ≫ lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋») ≤
+      (Rel.Lang.plusF A).relator.map (lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋»)) ≫ lam (C := Core.RelObj) ((Rel.Lang.plusF A).relator.map (mem (C := Core.RelObj) (.of B.El)) ≫ S) ≫ thin (C := Core.RelObj) (mem (C := Core.RelObj) (.of B.El)) Q :=
+    (le_of_eq (Relation.comp_assoc ..)).trans <| (Core.Rel.comp_mono le_rfl ht).trans <|
+      (le_of_eq (Relation.comp_assoc ..).symm).trans <| (Core.Rel.comp_mono (hl _) le_rfl).trans <|
+        le_of_eq ((congrArg (· ≫ thin (C := Core.RelObj) (mem (C := Core.RelObj) (.of B.El)) Q) e).trans (Relation.comp_assoc ..))
+  have e1 : ⦇Λ ([inl, (𝟙 × (elems ≫ «∋»)) ≫ inr] ≫ S) ≫ thin (C := Core.RelObj) (X := .of B.El) (Y := .of B.P.El) (elems ≫ «∋») Q⦈ ≫ ((elems ≫ «∋») ⊓ ((T ⊔ 𝟙) / (elems ≫ «∋»))°) =
+      ((Rel.Lang.listPlus A).fold (Λ ([inl, (𝟙 × (elems ≫ «∋»)) ≫ inr] ≫ S) ≫ thin (C := Core.RelObj) (X := .of B.El) (Y := .of B.P.El) (elems ≫ «∋») Q) ≫ lam (C := Core.RelObj) (X := .of B.P.El) (Y := .of B.El) (elems ≫ «∋»)) ≫ est (C := Core.RelObj) T := by
+    rw [he, foldInitial, Relation.comp_assoc]; rfl
+  le_of_eq_of_le e1 <| (Core.Rel.comp_mono (Core.InitialAlgebra.fold_comp_le (Rel.Lang.listPlus A) _ _ _ hb) le_rfl).trans <|
+    (Core.InitialAlgebra.thinning_est (Rel.Lang.listPlus A) S hQ1 hQ hQT hT (F Q ▸ hS)).trans <|
+      le_of_eq (by rw [← foldInitial]; exact (lamEst _ T hd).symm)
 
 end Rel.Prog
