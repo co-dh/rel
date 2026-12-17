@@ -479,6 +479,129 @@ theorem stepColsAt_spec {t : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t
   all_goals first | cases h | (obtain ⟨h2, hv⟩ := fstepCols_spec (by decide) h i
                                exact ⟨h2, fun v => (hv v).trans (Lang.fstepDen_iff _ k (x.get i, y.get i) v).symm⟩)
 
+/-! ### The unchecked path: operand bounds no row of `+ - *` can leave `i64` from -/
+
+/-- **`0 - |u|` above a word `L` not `nulWord`** bounds `u`: `u` is not the null and `|u| ≤ -L`. -/
+private theorem negAbs_bound (u L : UInt64) (hL : L ≠ nulWord)
+    (hb : L.toInt64 ≤ (0 - (if u.toInt64 < 0 then 0 - u else u)).toInt64) :
+    u.toInt64 ≠ Alg.nul ∧ -((-L.toInt64.toInt).toNat : Int) ≤ u.toInt64.toInt ∧
+      u.toInt64.toInt ≤ (-L.toInt64.toInt).toNat := by
+  have := UInt64.toNat_lt_size u; have := UInt64.toNat_lt_size L
+  have hn : Alg.nul.toInt = -2 ^ 63 := by decide
+  rw [ne_eq, ← UInt64.toNat_inj] at hL
+  rw [ne_eq, ← Int64.toInt_inj, hn]
+  simp only [nulWord, UInt64.reduceToNat] at hL
+  by_cases hc : u.toInt64 < 0 <;> simp only [hc, ite_true, ite_false] at hb <;>
+    simp only [Int64.lt_iff_toInt_lt, Int64.le_iff_toInt_le, Tab.ti, Tab.tn, Int64.toInt_zero,
+      UInt64.toNat_zero] at hb hc ⊢ <;> simp only [UInt64.size] at * <;>
+    (repeat' split at hb) <;> (repeat' split at hc) <;> (repeat' split) <;> omega
+
+/-- **`absMax` bounds every word**: where it answers `some A`, no word of `x` is the null word and `|x i| ≤ A`. -/
+theorem absMax_bound {n : USize} {x : Arr .i64 n} {A : Nat} (h : absMax n x = .ok (some A)) (i : Nat)
+    (hi : i < n.toNat) : (wd n x.enc i).toInt64 ≠ Alg.nul ∧ -(A : Int) ≤ (wd n x.enc i).toInt64.toInt ∧
+      (wd n x.enc i).toInt64.toInt ≤ A := by
+  unfold absMax at h
+  simp only [bind, Except.bind] at h
+  split at h; · cases h
+  rename_i z hz
+  split at h; · cases h
+  rename_i r h1
+  simp only [pure, Except.pure, Except.ok.injEq] at h
+  split at h; · cases h
+  rename_i hlo
+  cases h
+  have hF : ∀ p ∈ [(n, x.enc), (n, x.enc)], hasNul p.2 = false := by simp [x.plain]
+  obtain ⟨s1, e1⟩ := kscan_ends_ok h1
+  rw [(kscan_ends rfl rfl (.inr hF) e1 h1).1] at hlo ⊢
+  have hf : ∀ a, chain [(.abs, 0), (.neg, 0)] a = .ok (0 - (if a.toInt64 < 0 then 0 - a else a)) := fun a => rfl
+  refine negAbs_bound _ _ hlo (Tab.kscan_fold_le (le := fun a b => a.toInt64 ≤ b.toInt64) (by decide)
+    (fun _ _ _ => Int64.le_trans) (fun a x v e => ?_) hf hz x.plain rfl e1 i hi)
+  simp only [Op.eval, Op.i, Except.ok.injEq] at e; subst e
+  by_cases hc : x.toInt64 < a.toInt64 <;> simp only [hc, ↓reduceIte] <;>
+    simp only [Int64.le_iff_toInt_le, Int64.lt_iff_toInt_lt] at * <;> omega
+
+/-- **`+ - *` within the bounds answer exactly**: operands not null with `|a| ≤ A`, `|b| ≤ B`, `A + B` (`*`: `A·B`)
+below `2^63`: `stepDen k` relates them to the wrapping word answer alone. -/
+private theorem fits_iff {k : UInt8} {a b : Int64} {A B : Nat} (ha : a ≠ Alg.nul) (hb : b ≠ Alg.nul)
+    (hA : -(A : Int) ≤ a.toInt ∧ a.toInt ≤ A) (hB : -(B : Int) ≤ b.toInt ∧ b.toInt ≤ B) (v : Int64) :
+    (k = Ew.add → A + B < 2 ^ 63 → (Lang.stepDen k (a, b) v ↔ v = a + b)) ∧
+    (k = Ew.sub → A + B < 2 ^ 63 → (Lang.stepDen k (a, b) v ↔ v = a - b)) ∧
+    (k = Ew.mul → A * B < 2 ^ 63 → (Lang.stepDen k (a, b) v ↔ v = a * b)) := by
+  have hn : Alg.nul.toInt = -2 ^ 63 := by decide
+  refine ⟨fun hk hAB => ?_, fun hk hAB => ?_, fun hk hAB => ?_⟩ <;> subst hk
+  · have e : (a + b).toInt = a.toInt + b.toInt := by
+      rw [Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]
+    rw [← add_iff]
+    have : a + b ≠ Alg.nul := fun h => by have := congrArg Int64.toInt h; omega
+    simp only [Int64.le_iff_toInt_le, e, Int64.toInt_zero]; simp only [ne_eq, ha, hb, this, not_false_eq_true,
+      and_self, true_and]; exact and_iff_right (by omega)
+  · have e : (a - b).toInt = a.toInt - b.toInt := by
+      rw [Int64.toInt_sub, Int.bmod_eq_of_le (by omega) (by omega)]
+    rw [← sub_iff]
+    have : a - b ≠ Alg.nul := fun h => by have := congrArg Int64.toInt h; omega
+    simp only [Int64.le_iff_toInt_le, e, Int64.toInt_zero]; simp only [ne_eq, ha, hb, this, not_false_eq_true,
+      and_self, true_and]; exact and_iff_right (by omega)
+  · have hm : (a.toInt * b.toInt).natAbs ≤ A * B := by
+      rw [Int.natAbs_mul]; exact Nat.mul_le_mul (by omega) (by omega)
+    have e : (a * b).toInt = a.toInt * b.toInt := by
+      rw [Int64.toInt_mul, Int.bmod_eq_of_le (by omega) (by omega)]
+    rw [← mul_iff]
+    have : a * b ≠ Alg.nul := fun h => by have := congrArg Int64.toInt h; omega
+    simp only [ne_eq, ha, hb, this, not_false_eq_true, and_self, true_and, and_iff_right_iff_imp]
+    intro _
+    by_cases h0 : a = 0
+    · exact .inr h0
+    · left
+      rw [if_neg h0, e, Int.mul_fdiv_cancel_left _ (fun h => h0 (Int64.toInt_inj.1 (by simpa using h))),
+        Int64.ofInt_toInt]
+
+/-- **`fastAt` answers `stepAt` row by row**: each answer word is the one value `stepAt t k` relates the row's operands
+to (`absMax_bound`, `fits_iff`). -/
+theorem fastAt_spec {t : QAtomicType} {k : UInt8} {n : USize} {x y w : Arr t n}
+    (h : fastAt t k n x y = .ok (some w)) (i : Fin n.toNat) (v : (Obj.atom t).El) :
+    w.get i = v ↔ Lang.stepAt t k (x.get i, y.get i) v := by
+  cases t
+  all_goals try (simp [fastAt, pure, Except.pure] at h; done)
+  simp only [fastAt, fastCols] at h
+  split at h; case isFalse => cases h
+  obtain ⟨oA, hA, h⟩ := Except.bind_eq_ok'.1 h
+  rcases oA with _ | A; · simp [pure, Except.pure] at h
+  obtain ⟨oB, hB, h⟩ := Except.bind_eq_ok'.1 h
+  rcases oB with _ | B; · simp [pure, Except.pure] at h
+  dsimp only at h
+  obtain ⟨hx1, hx2⟩ := absMax_bound hA i.1 i.2
+  obtain ⟨hy1, hy2⟩ := absMax_bound hB i.1 i.2
+  have F := fits_iff (k := k) (v := v) hx1 hy1 hx2 hy2
+  show w.get i = v ↔ Lang.stepDen k (x.get i, y.get i) v
+  rw [Arr.get_i64, Arr.get_i64, Arr.get_i64]
+  show (wd n w.enc i).toInt64 = v ↔ Lang.stepDen k ((wd n x.enc i).toInt64, (wd n y.enc i).toInt64) v
+  have cm : ∀ {op : Op} {e : Enc} {r}, colMap op n x.enc y.enc = .ok e → op.eval (wd n x.enc i) (wd n y.enc i) = .ok r →
+      (hk : kscanStream op [(n, x.enc), (n, y.enc)] [] [] = false := by lockstep) → (hn : op ≠ .null := by decide) →
+      (hF : op.nulFold = none ∨ ∀ p ∈ [(n, x.enc), (n, y.enc)], hasNul p.2 = false := by nulfree) → wd n e i = r :=
+    fun hc he hk hn hF => (Except.ok.inj (he.symm.trans ((colMap_raw hc hk hn hF).2.2.2 i i.2))).symm
+  have get : ∀ {o : Op} {hs hF}, (some <$> colArr o n x.enc y.enc .i64 .i64 [] [] hs hF : Except String _) =
+      .ok (some w) → colMap o n x.enc y.enc = .ok w.enc := fun h => by
+    simp only [Functor.map, Except.map] at h; split at h
+    · cases h
+    · rename_i e he; cases h; exact colArr_ok he
+  by_cases hm : k = Ew.mul
+  · subst hm
+    simp only [beq_self_eq_true, ite_true] at h
+    by_cases hAB : A * B < 2 ^ 63
+    · rw [if_pos hAB] at h
+      rw [cm (get h) rfl, (F.2.2 rfl hAB), eq_comm, ← Int64.toUInt64_mul, Int64.toInt64_toUInt64]; exact Iff.rfl
+    · rw [if_neg hAB] at h; cases h
+  rw [if_neg (by simpa using hm)] at h
+  by_cases hAB : A + B < 2 ^ 63
+  · rw [if_pos hAB] at h
+    by_cases ha : k = Ew.add
+    · subst ha; simp only [beq_self_eq_true, ite_true] at h
+      rw [cm (get h) rfl, (F.1 rfl hAB), eq_comm, ← Int64.toUInt64_add, Int64.toInt64_toUInt64]; exact Iff.rfl
+    · have hs : k = Ew.sub := by simp_all
+      subst hs; simp (config := {decide := true}) only [ite_false] at h
+      rw [cm (get h) rfl, (F.2.1 rfl hAB), eq_comm, ← Int64.toUInt64_sub, Int64.toInt64_toUInt64]; exact Iff.rfl
+  · rw [if_neg hAB] at h; cases h
+
 /-- `arithDen t k TU` pointwise: both operands in `dom TU`, then `stepAt t k ≫ TU`. -/
 theorem Lang.arithDen_iff (t : QAtomicType) (k : UInt8) (TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El)
     (p : (Obj.atom t).El × (Obj.atom t).El) (w : (Obj.atom t).El) :
