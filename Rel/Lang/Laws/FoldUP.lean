@@ -519,5 +519,39 @@ def listPlus (A : Obj) : Core.InitialAlgebra (plusF A).relator.toMonoRelator A.L
     (Core.Rel.graph_comp_recip_of_injective fun _ _ h => alphaNonEmptyEl_inj h)
     (Core.Rel.recip_comp_graph_of_surjective fun y => (alphaNonEmptyEl_onto y).imp fun _ h => h.symm)
     (plusF A).membership (plusWf A)
+
+/-- `cpL` of `F(A, X) = A + A × X` (B&dM §8.3, Ex 8.19): `inl a` is `[inl a]`, `inr (a, xs)` pairs `a` with each
+    element of `xs`, so (8.11) holds of the specification `Sorting` and `listPlus` meets Theorem 8.2's `ListCp`. -/
+def listPlusCp (A : Obj) : Core.ListCp (plusF A).relator Core.Sorting.spec where
+  cpL := Core.Rel.graph (Sum.elim (fun a => [Sum.inl a]) fun p => p.2.map fun x => Sum.inr (p.1, x))
+  sort_cpL le := by
+    rintro (a | ⟨a, s⟩) m ⟨t, h, rfl⟩ <;>
+      simp only [PF.relator, Core.BiRelator.comp, Core.BiRelator.sum, Core.BiRelator.prod, Core.Relator.const,
+        Core.Relator.idR] at h ⊢
+    · rcases t with a' | _
+      · obtain rfl : a = a' := Sum.liftRel_inl_inl.1 h
+        refine ⟨_, rfl, Set.ext fun w => ?_, List.pairwise_singleton _ _⟩
+        rcases w with b | _
+        · refine ⟨fun h' => ?_, fun h' => ?_⟩
+          · obtain rfl : b = a := Sum.inl_injective (List.mem_singleton.1 h')
+            exact Sum.LiftRel.inl rfl
+          · obtain rfl : a = b := Sum.liftRel_inl_inl.1 h'
+            exact List.mem_singleton.2 rfl
+        · exact ⟨fun h' => absurd (List.mem_singleton.1 h') Sum.inr_ne_inl, fun h' => (Sum.not_liftRel_inl_inr h').elim⟩
+      · exact (Sum.not_liftRel_inl_inr h).elim
+    · rcases t with _ | ⟨a', l⟩
+      · exact (Sum.not_liftRel_inr_inl h).elim
+      · obtain ⟨ha, hs, hp⟩ := Sum.liftRel_inr_inr.1 h
+        obtain rfl : a = a' := ha
+        subst hs
+        refine ⟨_, rfl, Set.ext fun w => ?_, List.pairwise_map.2 (hp.imp fun h => Sum.LiftRel.inr ⟨rfl, h⟩)⟩
+        rcases w with _ | ⟨b, x⟩
+        · exact ⟨fun h' => by obtain ⟨_, _, h'⟩ := List.mem_map.1 h'; exact (Sum.inr_ne_inl h').elim, fun h' => (Sum.not_liftRel_inr_inl h').elim⟩
+        · refine ⟨fun h' => ?_, fun h' => ?_⟩
+          · obtain ⟨y, hy, h'⟩ := List.mem_map.1 h'
+            cases h'
+            exact Sum.LiftRel.inr ⟨rfl, hy⟩
+          · obtain ⟨rfl, hx⟩ := Sum.liftRel_inr_inr.1 h'
+            exact List.mem_map.2 ⟨x, hx, rfl⟩
 end Rel.Lang
 

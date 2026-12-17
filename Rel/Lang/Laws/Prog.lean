@@ -2322,6 +2322,33 @@ variable {D I E : Obj}
           (e H ▸ hc')
     _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
 
+/-- **Theorem 10.1** (companion 10-greedy p.136, B&dM p.245) at the snoc base functor `F(X) = 1 + X × D`, as
+    `greedyCons` at `F(X) = 1 + D × X`: `Core.InitialAlgebra.greedy` at `(foldF D).relator`, read through `lamEst`. -/
+@[rel law] theorem greedySnoc (T : I ⟶ Obj.one + (I × D)) (Q : Obj.one + (I × D) ⟶ Obj.one + (I × D))
+    (α : Obj.one + (E × D) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (hT : dom (Λ T) = 𝟙) (hHd : dom (Λ H) = 𝟙)
+    (hH : T ≫ [inl, (H × 𝟙) ≫ inr] ≫ α = H) (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R)
+    (hp : [inl, (R × 𝟙) ≫ inr] ≫ α ≤ α ≫ R) (hs : α° ≫ α ≤ 𝟙)
+    (hc : Q ≫ [inl, (H × 𝟙) ≫ inr] ≫ α ≤ [inl, (H × 𝟙) ≫ inr] ≫ α ≫ R) :
+    Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (X × 𝟙) ≫ inr] ≫ α) ≤
+      Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) :=
+  have e {X Y : Obj} (S : X ⟶ Y) : ([inl, (S × 𝟙) ≫ inr] : Obj.one + (X × D) ⟶ Obj.one + (Y × D)) =
+      (Rel.Lang.foldF D).relator.map S := junc_inl_eq_liftRel _
+  have hc' : (Q ⊔ 𝟙) ≫ [inl, (H × 𝟙) ≫ inr] ≫ α ≤ [inl, (H × 𝟙) ≫ inr] ≫ α ≫ R :=
+    le_of_eq_of_le (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) Q 𝟙 ([inl, (H × 𝟙) ≫ inr] ≫ α))
+      (sup_le hc (le_of_eq_of_le Relation.eq_comp
+        (Core.Rel.comp_mono le_rfl (le_of_eq_of_le Relation.comp_eq.symm (Core.Rel.comp_mono le_rfl hR1)))))
+  calc Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (X × 𝟙) ≫ inr] ≫ α)
+      = Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
+          (Y := .of (Obj.one + (I × D)).El) T ≫ Core.PowerAllegory.est (C := Core.RelObj) Q ≫
+            (Rel.Lang.foldF D).relator.map X ≫ α) :=
+        congrArg Core.Rel.mu (funext fun X => by
+          rw [← Relation.comp_assoc, lamEst T Q hT, Relation.comp_assoc, e]; rfl)
+    _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
+          Core.PowerAllegory.est (C := Core.RelObj) R :=
+        Core.InitialAlgebra.greedy (R := (Rel.Lang.foldF D).relator) (T := T°) (e H ▸ hH) hR1 hR (e R ▸ hp) hs
+          (e H ▸ hc')
+    _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
+
 /-- `⦇h⦈` is the fold of the initial algebra `listPlus` (B&dM §8.2): `foldUP` at its cancellation, with
     `[inl, (𝟙 × X) inr] = F(X)` (`junc_inl_eq_liftRel`). -/
 @[rel law] theorem foldInitial {A B : Obj} (h : Obj.F A B ⟶ B) : ⦇h⦈ = (Rel.Lang.listPlus A).fold h :=

@@ -4,7 +4,7 @@ import Mathlib.Data.List.Sublists
 
 /-! # Den bridge of the knapsack (AOP §8.4): Theorem 8.2 at its data
 
-The pointwise facts `thinningSnoc` needs at `Rel.Programs.knapsack` (as `DetabDen` for detab): the readings of
+The pointwise facts `thinningFold` needs at `Rel.Programs.knapsack` (as `DetabDen` for detab): the readings of
 `nil`, `snoc`, `cpr`, the `BinThin` data `knapThin` and the body split `knapBody`, giving `knapThinning`. -/
 
 namespace Rel.Programs.knapsack
@@ -188,7 +188,7 @@ def knapThin (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hR1 : 𝟙 ≤ R) (hR : R 
       exact ⟨xs, rfl, ys, hr, rfl⟩
 
 /-- The packings `⦇nil, S⦈` of a list are among its sublists, so finitely many: `Λ⦇nil, S⦈` is entire, the premise
-    `dom (Λ ⦇e, S⦈) = 𝟙` of `thinningSnoc` in the set model. -/
+    `dom (Λ ⦇e, S⦈) = 𝟙` of `thinningFold` in the set model. -/
 theorem knapDom : dom (Λ (⦇nil, S⦈ : Item.L ⟶ Item.L)) = 𝟙 := by
   have sub : (⦇nil, S⦈ : Item.L ⟶ Item.L) ≤ fun l m => m.Sublist l := by
     show Lang.foldDen _ _ ≤ _
@@ -216,13 +216,13 @@ theorem knapDom : dom (Λ (⦇nil, S⦈ : Item.L ⟶ Item.L)) = 𝟙 := by
   exact lamBoundEntire fun l => ⟨l.sublists, fun m h => List.mem_sublists.2 (sub l m h)⟩
 
 /-- companion (8.4.1a) step 2 with the body split (knap-laws, knap-body-split, p.95-96; B&dM p.206): the thinned fold
-    refines the specification fold, Theorem 8.2 on snoc arrays (`thinningSnoc`) at `knapThin`, its algebra
+    refines the specification fold, Theorem 8.2 on snoc arrays (`thinningFold` at `listSnoc`) at `knapThin`, its algebra
     `knapAlg` and its body `knapBody`; `knapDom` discharges the set model's premise. -/
 theorem knapThinning (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hR1 : 𝟙 ≤ R)
     (hR : R ≫ R ≤ R) (hc : ⊤ ≤ R ⊔ R°) (hm : (Q × 𝟙) ≫ snoc ≫ within ≤ snoc ≫ within ≫ Q)
     (ho : (R × 𝟙) ≤ snoc ≫ R ≫ snoc°) :
     (⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R : Item.L ⟶ Item.L) ≤ Λ ⦇nil, S⦈ ≫ est R :=
-  thinningSnoc (knapThin hQ1 hQ hR1 hR hc hm ho) (nil ≫ τ ≫ elems) step nil S knapAlg
-    (knapBody hnil hQ1 hQ hR1 hR hc) knapDom
+  thinningFold (X := Item.L) (A := Item.L) (Lang.listSnoc Item) (Lang.listSnocCp Item) (knapThin hQ1 hQ hR1 hR hc hm ho)
+    _ _ _ _ (Lang.foldDen_eq_fold _ _) (Lang.foldDen_eq_fold _ _) knapAlg (knapBody hnil hQ1 hQ hR1 hR hc) knapDom
 
 end Rel.Programs.knapsack

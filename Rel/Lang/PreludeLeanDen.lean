@@ -821,21 +821,22 @@ theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL
 end Loop
 
 open Core.PowerAllegory in
-/-- **Theorem 8.2** (companion 08-thinning p.92, B&dM p.205) on arrays built by `snoc` (`listSnoc`, `F(X) = 1 + X × E`),
-    in program words: a fold whose step thins the merged candidate arrays, `⦇b, step⦈ setify est(R)`, refines
-    `Λ⦇e, S⦈ est(R)` when `[⊤ ran(e), S]` is the book's `f₁p₁ ∪ f₂p₂` (`hS`) and `[⊤ ran(b), step]` refines its
-    specification step `cpL ⟨list f₁ filter p₁, list f₂ filter p₂⟩ merge(≼) thinL(Q)` (`hstep`). It is
-    `Core.InitialAlgebra.thinningList` at `listSnoc`, `listSnocCp` and `Sorting.spec`, read through `foldDen_eq_fold`,
-    `lamEst` at `∋` (`setify est(R)` is `spec.minL R`) and at `⦇e, S⦈`. -/
-theorem thinningSnoc {E A : Obj} (D : Core.BinThin (Lang.foldF E).relator A.El)
-    (b : Obj.one ⟶ A.L) (step : A.L × E ⟶ A.L) (e : Obj.one ⟶ A) (S : A × E ⟶ A)
-    (hS : (Lang.foldH (E := E) (V := A) (ran e) S : _root_.Rel _ _) = Core.Rel.graph D.f₁ ≫ D.p₁ ⊔ Core.Rel.graph D.f₂ ≫ D.p₂)
-    (hstep : (Lang.foldH (E := E) (V := A.L) (ran b) step : _root_.Rel _ _) ≤ (Lang.listSnocCp E).cpL ≫
-      Core.Rel.rpair (Core.listRelator.map (Core.Rel.graph D.f₁) ≫ Core.Sorting.spec.filter D.p₁)
+/-- **Theorem 8.2** (companion 08-thinning p.92, B&dM p.205) in program words, at any initial algebra `I` with a
+    `cpL` (`C`): a fold `P = ⦇h⦈` whose step thins the merged candidate arrays, then `setify est(R)`, refines
+    `Λ(Sp) est(R)` for `Sp = ⦇s⦈` when `s` is the book's `f₁p₁ ∪ f₂p₂` (`hS`) and `h` refines its specification step
+    `cpL ⟨list f₁ filter p₁, list f₂ filter p₂⟩ merge(≼) thinL(Q)` (`hstep`). It is
+    `Core.InitialAlgebra.thinningList` at `Sorting.spec`, read through `hP`, `hSp` (the program fold as `I.fold`:
+    `Lang.foldDen_eq_fold` on snoc arrays, `Prog.foldInitial` on non-empty ones), `lamEst` at `∋` (`setify est(R)` is
+    `spec.minL R`) and at `Sp`. -/
+theorem thinningFold {X A : Obj} {F : Core.Relator} (I : Core.InitialAlgebra F.toMonoRelator X.El)
+    (C : Core.ListCp F Core.Sorting.spec) (D : Core.BinThin F A.El) (P : X ⟶ A.L) (Sp : X ⟶ A)
+    (h : _root_.Rel (F.F A.L.El) A.L.El) (s : _root_.Rel (F.F A.El) A.El) (hP : P = I.fold h) (hSp : Sp = I.fold s)
+    (hS : s = Core.Rel.graph D.f₁ ≫ D.p₁ ⊔ Core.Rel.graph D.f₂ ≫ D.p₂)
+    (hstep : h ≤ C.cpL ≫ Core.Rel.rpair (Core.listRelator.map (Core.Rel.graph D.f₁) ≫ Core.Sorting.spec.filter D.p₁)
         (Core.listRelator.map (Core.Rel.graph D.f₂) ≫ Core.Sorting.spec.filter D.p₂) ≫
       Core.Sorting.spec.merge D.le ≫ Core.Sorting.spec.thinL D.Q)
-    (hd : dom (Λ ⦇e, S⦈) = 𝟙) :
-    (⦇b, step⦈ ≫ setify ≫ est D.R : E.L ⟶ A) ≤ Λ ⦇e, S⦈ ≫ est D.R := by
+    (hd : dom (Λ Sp) = 𝟙) :
+    (P ≫ setify ≫ est D.R : X ⟶ A) ≤ Λ Sp ≫ est D.R := by
   have hmin : (setify ≫ est D.R : A.L ⟶ A) = Core.Sorting.spec.minL D.R := by
     unfold setify est
     rw [lamEst _ _ lamListMemDom]
@@ -845,14 +846,13 @@ theorem thinningSnoc {E A : Obj} (D : Core.BinThin (Lang.foldF E).relator A.El)
     · rintro ⟨s, rfl, h⟩
       exact h
     · exact fun h => ⟨_, rfl, h⟩
-  have hmono : (Lang.listSnoc E).fold (Lang.foldH (E := E) (V := A.L) (ran b) step) ≤ (Lang.listSnoc E).fold _ :=
-    Core.Rel.mu_mono fun X => Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl hstep)
-  calc (⦇b, step⦈ ≫ setify ≫ est D.R : E.L ⟶ A)
-      = (Lang.listSnoc E).fold (Lang.foldH (E := E) (V := A.L) (ran b) step) ≫ Core.Sorting.spec.minL D.R := by
-        rw [hmin]; exact congrArg (· ≫ _) (Lang.foldDen_eq_fold _ _)
-    _ ≤ _ := (Core.Rel.comp_mono hmono le_rfl).trans (Core.InitialAlgebra.thinningList Core.Sorting.spec (Lang.listSnocCp E) (Lang.listSnoc E) D)
-    _ = lam (C := Core.RelObj) (X := .of E.L.El) (Y := .of A.El) ⦇e, S⦈ ≫ Core.PowerAllegory.est (C := Core.RelObj) D.R := by
-        rw [← hS, ← Lang.foldDen_eq_fold]; rfl
-    _ = Λ ⦇e, S⦈ ≫ est D.R := (lamEst _ _ hd).symm
+  have hmono : I.fold h ≤ I.fold _ :=
+    Core.Rel.mu_mono fun Y => Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl hstep)
+  calc (P ≫ setify ≫ est D.R : X ⟶ A)
+      = I.fold h ≫ Core.Sorting.spec.minL D.R := by rw [hmin, hP]
+    _ ≤ _ := (Core.Rel.comp_mono hmono le_rfl).trans (Core.InitialAlgebra.thinningList Core.Sorting.spec C I D)
+    _ = lam (C := Core.RelObj) (X := .of X.El) (Y := .of A.El) Sp ≫ Core.PowerAllegory.est (C := Core.RelObj) D.R := by
+        rw [hSp, hS]
+    _ = Λ Sp ≫ est D.R := (lamEst _ _ hd).symm
 
 end Rel.Prelude
