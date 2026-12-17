@@ -594,9 +594,7 @@ theorem Vals.tau_spec {B : Obj} {n : USize} {x : Vals B n} {y : Vals (.arr B) n}
   rw [Except.bind_eq_ok'] at h; obtain ⟨hi, hhi, h⟩ := h
   cases h
   refine ⟨P, hi, rfl, fun i => ⟨?_, ?_⟩⟩
-  · unfold Arr.pos at hP; split at hP
-    · rename_i o ho; cases hP; exact (shiftCol_raw ho i.1 i.2).trans (UInt64.add_zero _)
-    · cases hP
+  · cases hP; exact raw_pos_word i.2
   · have es := (colMap_post (colArr_ok hhi)).2 i.1 i.2
     rw [raw_pos_word i.2] at es
     simp only [Op.eval, Except.ok.injEq] at es

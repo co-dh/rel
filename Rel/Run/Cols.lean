@@ -429,11 +429,9 @@ def tagCount (n : USize) (s : Bool) (tag : Arr .u1 n) : Except String Nat :=
   if 2 ^ 63 ≤ n.toNat then .error s!"count: {n} rows, past an Int64 count" else do
     colTotal .add n (← kscan .first false .i64 .i64 n none [(n, tag.enc)] [] (if s then [] else [(.not, 0)])).1
 
-/-- The positions `0 … n-1`, a `foR` column (`shiftCol n 0`). -/
-def Arr.pos (n : USize) : Except String (Arr .i64 n) :=
-  match h : shiftCol n 0 with
-  | .ok o => .ok (Arr.mk o (colMap_closed (by simp [kscanStream]) h).2.1 (colMap_closed (by simp [kscanStream]) h).2.2)
-  | .error e => .error e
+/-- The positions `0 … n-1`: `Enc.pos`, which stores nothing and a kernel reads as its loop index, so a frame's key
+costs no row (a `foR` copy would write all `n` words). -/
+def Arr.pos (n : USize) : Except String (Arr .i64 n) := .ok ⟨.pos, trivial, rfl⟩
 
 /-- The words of the nullable `x` with `s` added: `Arr.shift` over `Opt`, a null staying null (`scanOpt`, as `add` wraps
 and a sum may land on `2^63`). The op is `max` of `x` with itself, the identity on a word, not `first`: `first` refuses a
