@@ -97,17 +97,130 @@ theorem maskAnd_spec {n : USize} {a b o : Option Enc}
         · cases hm; rw [hw i hi]; exact (key _ _ (ha _ rfl i hi) (hb _ rfl i hi)).1
         · simp only [Option.elim]; rw [hw i hi]; exact (key _ _ (ha _ rfl i hi) (hb _ rfl i hi)).2
 
-/-- **`Tm.filt?` runs `t` row-aligned**: its mask words are `0`/`1`, and `t` relates row `i` to `b` exactly where
-the mask keeps row `i` (`none` keeps every row) and `b` is the answer's row `i`. -/
+/-- The positions `s` keeps of `n` rows: every row, or `sel`'s words. -/
+def Surv.list (n : USize) : Surv → List Nat
+  | none => List.range n.toNat
+  | some (k, p) => (Enc.raw .i64 k p).toList.map UInt64.toNat
+
+/-- `s` keeps positions of `n` rows, ascending, `Surv.len n s` of them, in a column holding no null. -/
+def Surv.OK (n : USize) (s : Surv) : Prop :=
+  (Surv.list n s).Pairwise (· < ·) ∧ (∀ i ∈ Surv.list n s, i < n.toNat) ∧
+    (Surv.list n s).length = (Surv.len n s).toNat ∧ ∀ k p, s = some (k, p) → hasNul p = false
+
+/-- Every row is a set of survivors. -/
+theorem Surv.ok_none (n : USize) : Surv.OK n none :=
+  ⟨List.pairwise_lt_range, fun _ h => List.mem_range.1 h, List.length_range, fun _ _ h => nomatch h⟩
+
+/-- A list ascending holds each element at one index. -/
+theorem idx_unique {L : List Nat} (hP : L.Pairwise (· < ·)) {j j' i : Nat} (h : L[j]? = some i)
+    (h' : L[j']? = some i) : j = j' := by
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.1 h
+  obtain ⟨hj', e⟩ := List.getElem?_eq_some_iff.1 h'
+  have hP' := List.pairwise_iff_getElem.1 hP
+  rcases Nat.lt_trichotomy j j' with c | c | c
+  · exact absurd e (Nat.ne_of_gt (hP' _ _ hj hj' c))
+  · exact c
+  · exact absurd e (Nat.ne_of_lt (hP' _ _ hj' hj c))
+
+/-- **`kgather` of positions**: the positions `p` (no null) read at the indices `q` are `p`'s list at `q`'s. -/
+theorem kgather_list {k k' : USize} {q p o : Enc} (h : kgather k q k' p = .ok o) (hN : hasNul p = false) :
+    (Enc.raw .i64 k o).toList.map UInt64.toNat = ((Enc.raw .i64 k q).toList.map UInt64.toNat).map
+      fun j => ((Enc.raw .i64 k' p).toList.map UInt64.toNat)[j]?.getD 0 := by
+  obtain ⟨his, hes, -, hoe⟩ := Verify.raw_kgather k q k' p o h
+  have hos : (Enc.raw .i64 k o).size = k.toNat := by
+    rw [hoe, (Verify.wordsFoR_nul _ _ (by rw [Array.size_map, his])).2.1]
+  have hw := kgather_word h hN
+  apply List.ext_getElem (by simp [hos, his])
+  intro j h1 _
+  have hj : j < k.toNat := by simpa [hos] using h1
+  obtain ⟨hlt, e⟩ := hw j hj
+  have hjq : j < (Enc.raw .i64 k q).size := by omega
+  simp only [Array.getElem?_eq_getElem (show j < (Enc.raw .i64 k o).size by omega), Array.getElem?_eq_getElem hjq,
+    Option.getD_some] at e hlt
+  have hx : (Enc.raw .i64 k q)[j].toNat < (Enc.raw .i64 k' p).size := by omega
+  simp only [Array.getElem?_eq_getElem hx, Option.getD_some] at e
+  simp [e, hx]
+
+/-- **`Surv.narrow` keeps the survivors its mask keeps**: survivor `j` (row `(Surv.list n s)[j]`) stays exactly where
+its word is `1` (`whereCol_spec`), composed with `s`'s positions (`kgather_list`); still ascending. -/
+theorem Surv.narrow_spec {n : USize} {s s' : Surv} {mo : Option Enc} (hs : Surv.OK n s)
+    (h01 : ∀ m, mo = some m → ∀ j < (Surv.len n s).toNat, (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 < 2)
+    (h : Surv.narrow n s mo = .ok s') : Surv.OK n s' ∧ ∀ i, i ∈ Surv.list n s' ↔
+      ∃ j : Nat, (Surv.list n s)[j]? = some i ∧ mo.elim True fun m => (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 ≠ 0 := by
+  cases mo with
+  | none =>
+    simp only [Surv.narrow, pure, Except.pure, Except.ok.injEq] at h; subst h
+    exact ⟨hs, fun i => by simp [List.mem_iff_getElem?]⟩
+  | some b =>
+    simp only [Surv.narrow] at h
+    obtain ⟨⟨k, q⟩, hw, h⟩ := GenK.bind_ok h
+    have hL := whereCol_spec hw (h01 b rfl)
+    have hsz := whereCol_size hw
+    have hq0 := (whereCol_closed hw).2
+    obtain ⟨hP, hlt, hlen, hN⟩ := hs
+    -- `F`: the survivors' indices kept, ascending
+    have hF : ((List.range (Surv.len n s).toNat).filter fun j => (Enc.raw .i64 (Surv.len n s) b)[j]?.getD 0 ≠ 0).Pairwise
+        (· < ·) := List.pairwise_lt_range.filter _
+    -- the kept positions: `F` read through `s`'s list
+    have key : ∀ L' : List Nat, L' = ((List.range (Surv.len n s).toNat).filter fun j =>
+          (Enc.raw .i64 (Surv.len n s) b)[j]?.getD 0 ≠ 0).map (fun j => (Surv.list n s)[j]?.getD 0) →
+        L'.Pairwise (· < ·) ∧ (∀ i ∈ L', i < n.toNat) ∧ ∀ i, i ∈ L' ↔
+          ∃ j : Nat, (Surv.list n s)[j]? = some i ∧ (Enc.raw .i64 (Surv.len n s) b)[j]?.getD 0 ≠ 0 := by
+      rintro L' rfl
+      have hP' := List.pairwise_iff_getElem.1 hP
+      refine ⟨List.pairwise_map.2 (hF.imp_of_mem fun ha hb hab => ?_), fun i hi => ?_, fun i => ?_⟩
+      · have ha' := List.mem_range.1 (List.mem_filter.1 ha).1; have hb' := List.mem_range.1 (List.mem_filter.1 hb).1
+        rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega)]
+        exact hP' _ _ _ _ hab
+      · obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hi
+        have hj' := List.mem_range.1 (List.mem_filter.1 hj).1
+        rw [List.getElem?_eq_getElem (by omega)]; exact hlt _ (List.getElem_mem _)
+      · simp only [List.mem_map, List.mem_filter, List.mem_range, decide_eq_true_eq]
+        constructor
+        · rintro ⟨j, ⟨hj, hb⟩, rfl⟩
+          exact ⟨j, by rw [List.getElem?_eq_getElem (by omega)]; rfl, hb⟩
+        · rintro ⟨j, hj, hb⟩
+          obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.1 hj
+          exact ⟨j, ⟨by omega, hb⟩, by rw [List.getElem?_eq_getElem hj']; rfl⟩
+    cases s with
+    | none =>
+      simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+      have hl : Surv.list n (some (k, q)) = ((List.range (Surv.len n none).toNat).filter fun j =>
+          (Enc.raw .i64 (Surv.len n none) b)[j]?.getD 0 ≠ 0).map (fun j => (Surv.list n none)[j]?.getD 0) := by
+        simp only [Surv.list]; rw [hL]
+        conv_lhs => rw [← List.map_id ((List.range _).filter _)]
+        refine List.map_congr_left fun j hj => ?_
+        have := List.mem_range.1 (List.mem_filter.1 hj).1
+        simp [Surv.len] at this ⊢; simp [List.getElem?_range, this]
+      obtain ⟨k1, k2, k3⟩ := key _ hl
+      exact ⟨⟨k1, k2, by simp [Surv.list, Surv.len, hsz], fun _ _ e => by cases e; exact hq0⟩, k3⟩
+    | some kp =>
+      obtain ⟨k', p⟩ := kp
+      obtain ⟨o, ho, h⟩ := GenK.bind_ok h
+      simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
+      have hpN := hN k' p rfl
+      have hl : Surv.list n (some (k, o)) = ((List.range (Surv.len n (some (k', p))).toNat).filter fun j =>
+          (Enc.raw .i64 (Surv.len n (some (k', p))) b)[j]?.getD 0 ≠ 0).map
+            (fun j => (Surv.list n (some (k', p)))[j]?.getD 0) := by
+        simp only [Surv.list]; rw [kgather_list ho hpN]; simp only [Surv.len] at hL ⊢; rw [hL]
+      obtain ⟨k1, k2, k3⟩ := key _ hl
+      have hos : (Enc.raw .i64 k o).size = k.toNat := by
+        obtain ⟨his, -, -, hoe⟩ := Verify.raw_kgather k q k' p o ho
+        rw [hoe, (Verify.wordsFoR_nul _ _ (by rw [Array.size_map, his])).2.1]
+      exact ⟨⟨k1, k2, by simp [Surv.list, Surv.len, hos], fun _ _ e => by cases e; exact Verify.kgather_noNul ho hpN⟩, k3⟩
+
+/-- **`Tm.filt?` runs `t` on the survivors `s`**: its mask words are `0`/`1`, and `t` relates row `i`, survivor
+`j`, to `b` exactly where the mask keeps survivor `j` (`none` keeps every one) and `b` is the answer's row `i`. -/
 theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
-    ∀ {f : (n : USize) → Vals A n → Except String (Vals B n × Option Enc)}, t.filt? = some f →
-    ∀ {n : USize} (x : Vals A n) {y : Vals B n} {mo : Option Enc}, f n x = .ok (y, mo) →
-      (∀ m, mo = some m → ∀ i < n.toNat, (Enc.raw .i64 n m)[i]?.getD 0 < 2) ∧
-      ∀ (ρ : Val) (i : Fin n.toNat) b, t.den ρ (x.row i) b ↔
-        (mo.elim True fun m => (Enc.raw .i64 n m)[i.1]?.getD 0 ≠ 0) ∧ y.row i = b := by
+    ∀ {f : (n : USize) → Vals A n → Surv → Except String (Vals B n × Option Enc)}, t.filt? = some f →
+    ∀ {n : USize} (x : Vals A n) (s : Surv) {y : Vals B n} {mo : Option Enc}, f n x s = .ok (y, mo) →
+      (Surv.list n s).length = (Surv.len n s).toNat →
+      (∀ m, mo = some m → ∀ j < (Surv.len n s).toNat, (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 < 2) ∧
+      ∀ (ρ : Val) (j : Nat) (i : Fin n.toNat), (Surv.list n s)[j]? = some i.1 → ∀ b, (t.den ρ (x.row i) b ↔
+        (mo.elim True fun m => (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 ≠ 0) ∧ y.row i = b) := by
   induction A, B, t using Tm.filt?.induct
   case case1 R S ihR ihS =>
-    intro f h n x y mo hf
+    intro f h n x s y mo hf hs
     rw [Tm.filt?] at h
     obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨g, h₂, e⟩ := Option.bind_eq_some_iff.1 h
@@ -116,20 +229,20 @@ theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
     obtain ⟨⟨z, m₂⟩, hg, hf⟩ := GenK.bind_ok hf
     obtain ⟨mo', hma, hf⟩ := GenK.bind_ok hf
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
-    obtain ⟨hR0, hR⟩ := ihR h₁ x hf₁
-    obtain ⟨hS0, hS⟩ := ihS h₂ y₁ hg
+    obtain ⟨hR0, hR⟩ := ihR h₁ x s hf₁ hs
+    obtain ⟨hS0, hS⟩ := ihS h₂ y₁ s hg hs
     obtain ⟨h0, hm⟩ := maskAnd_spec hR0 hS0 hma
-    refine ⟨h0, fun ρ i c => ?_⟩
-    rw [hm i i.2]
+    refine ⟨h0, fun ρ j i hj c => ?_⟩
+    rw [hm j (hs ▸ (List.getElem?_eq_some_iff.1 hj).1)]
     constructor
     · rintro ⟨b, hb, hc⟩
-      obtain ⟨b1, rfl⟩ := (hR ρ i b).1 hb
-      obtain ⟨b2, rfl⟩ := (hS ρ i c).1 hc
+      obtain ⟨b1, rfl⟩ := (hR ρ j i hj b).1 hb
+      obtain ⟨b2, rfl⟩ := (hS ρ j i hj c).1 hc
       exact ⟨⟨b1, b2⟩, rfl⟩
     · rintro ⟨⟨b1, b2⟩, rfl⟩
-      exact ⟨_, (hR ρ i _).2 ⟨b1, rfl⟩, (hS ρ i _).2 ⟨b2, rfl⟩⟩
+      exact ⟨_, (hR ρ j i hj _).2 ⟨b1, rfl⟩, (hS ρ j i hj _).2 ⟨b2, rfl⟩⟩
   case case2 r S ihS =>
-    intro f h n x y mo hf
+    intro f h n x s y mo hf hsl
     rw [Tm.filt?] at h
     unfold Tm.domFilt at h
     split at h
@@ -144,10 +257,8 @@ theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
     · rename_i hA; subst hA; dsimp only at h; split at h
       · rename_i lt R w _
         obtain rfl := Option.some.inj h
-        obtain ⟨c, hc, hf⟩ := GenK.bind_ok hf
-        obtain ⟨m, hm, hf⟩ := GenK.bind_ok hf
-        simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
-        obtain ⟨-, hmw⟩ := colMap_post hm
+        obtain ⟨c, hc, hf₁⟩ := GenK.bind_ok hf
+        clear hf
         cases w
         rename_i a T b u r' hS hT hu hr ha hb hn hcl
         have hTd : ∀ ρ (p q : Int64), T.den ρ p q ↔ p < q := fun ρ p q => by
@@ -169,50 +280,126 @@ theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
           rcases ha with ⟨rfl, a', h1, h2⟩ | ⟨rfl, h1⟩
           · simp only [h1.den ρ, Tm.den, h2.den ρ, if_true]; exact hTd ρ c v
           · simp only [h1.den ρ, Bool.false_eq_true, if_false]; exact hTd ρ v c
-        have hbit : ∀ i : Fin n.toNat, ((Enc.raw .i64 n m)[i.1]?.getD 0 ≠ 0 ↔ if lt then c < x.row i else x.row i < c) ∧
-            (Enc.raw .i64 n m)[i.1]?.getD 0 < 2 := fun i => by
-          have e := hmw i i.2
-          rw [Vals.row_atom, Arr.get_i64]
+        -- the mask of a column `v` of `K` rows: word `j` is the test of `v`'s row `j`
+        have hcol : ∀ {K : USize} (v : Arr .i64 K) {m : Enc}, colMap .first K v.enc v.enc .i64 .i64 []
+            [(if lt then .lt else .gt, c.toUInt64)] = .ok m → ∀ j (hj : j < K.toNat),
+            ((Enc.raw .i64 K m)[j]?.getD 0 ≠ 0 ↔ if lt then c < v.get ⟨j, hj⟩ else v.get ⟨j, hj⟩ < c) ∧
+              (Enc.raw .i64 K m)[j]?.getD 0 < 2 := fun v m hm j hj => by
+          obtain ⟨-, hmw⟩ := colMap_post hm
+          have e := hmw j hj
+          rw [Arr.get_i64]
           cases lt <;> simp only [Op.eval, Except.ok.injEq, Bool.false_eq_true, if_false, if_true] at e <;> rw [← e] <;>
             simp only [Op.w, Op.i, Int64.toInt64_toUInt64] <;> split <;> simp_all
-        refine ⟨fun m' hm' i hi => ?_, fun ρ i b' => ?_⟩
-        · cases hm'; exact (hbit ⟨i, hi⟩).2
-        · rw [hden, hSd]; simp only [Option.elim]; rw [(hbit i).1]
+        -- survivor `j` at row `i`: its word is the test of `x`'s row `i`
+        have hbit : ∃ m, mo = some m ∧ y = x ∧
+            (∀ j < (Surv.len n s).toNat, (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 < 2) ∧
+            ∀ (j : Nat) (i : Fin n.toNat), (Surv.list n s)[j]? = some i.1 →
+              ((Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 ≠ 0 ↔ if lt then c < x.row i else x.row i < c) := by
+          cases s with
+          | none =>
+            obtain ⟨m, hm, hf₁⟩ := GenK.bind_ok hf₁
+            simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf₁; obtain ⟨rfl, rfl⟩ := hf₁
+            refine ⟨m, rfl, rfl, fun j hj => (hcol x hm j hj).2, fun j i hj => ?_⟩
+            obtain ⟨hj', e⟩ := List.getElem?_eq_some_iff.1 hj
+            simp only [Surv.list, List.getElem_range] at e; subst e
+            exact (hcol x hm _ i.2).1
+          | some kp =>
+            obtain ⟨k, p⟩ := kp
+            obtain ⟨v, hv, hf₁⟩ := GenK.bind_ok hf₁
+            obtain ⟨m, hm, hf₁⟩ := GenK.bind_ok hf₁
+            simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf₁; obtain ⟨rfl, rfl⟩ := hf₁
+            refine ⟨m, rfl, rfl, fun j hj => (hcol v hm j hj).2, fun j i hj => ?_⟩
+            obtain ⟨hj', e⟩ := List.getElem?_eq_some_iff.1 hj
+            have hsz : (Enc.raw .i64 k p).size = k.toNat := by simpa [Surv.len, Surv.list] using hsl
+            have hjp : j < (Enc.raw .i64 k p).size := by simpa [Surv.list] using hj'
+            have hjk : j < k.toNat := hsz ▸ hjp
+            obtain ⟨i', hi', hrow⟩ := Arr.gather_row x hv ⟨j, hjk⟩
+            have : i' = i := Fin.ext (by rw [← hi', ← e]; simp [Surv.list, Array.getElem?_eq_getElem hjp])
+            subst this
+            simp only [Surv.len]
+            rw [(hcol v hm j hjk).1, hrow]; rfl
+        obtain ⟨m, rfl, rfl, h01, hb⟩ := hbit
+        refine ⟨fun m' hm' j hj => ?_, fun ρ j i hj b' => ?_⟩
+        · cases hm'; exact h01 j hj
+        · rw [hden, hSd]; simp only [Option.elim]; rw [hb j i hj]
           exact ⟨fun ⟨e, h⟩ => ⟨h, e⟩, fun ⟨h, e⟩ => ⟨e, h⟩⟩
       · rename_i hcl
         obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
         obtain ⟨⟨z, m⟩, hz, hf⟩ := GenK.bind_ok hf
         simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
-        obtain ⟨h0, hS⟩ := ihS hg x hz
-        exact ⟨h0, fun ρ i b => by simp only [hden, hS]; simp [and_comm, eq_comm]⟩
+        obtain ⟨h0, hS⟩ := ihS hg x s hz hsl
+        exact ⟨h0, fun ρ j i hj b => by simp only [hden, hS ρ j i hj]; simp [and_comm, eq_comm]⟩
     · obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
       obtain ⟨⟨z, m⟩, hz, hf⟩ := GenK.bind_ok hf
       simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
-      obtain ⟨h0, hS⟩ := ihS hg x hz
-      exact ⟨h0, fun ρ i b => by simp only [hden, hS]; simp [and_comm, eq_comm]⟩
+      obtain ⟨h0, hS⟩ := ihS hg x s hz hsl
+      exact ⟨h0, fun ρ j i hj b => by simp only [hden, hS ρ j i hj]; simp [and_comm, eq_comm]⟩
   case case3 b hb ihb =>
-    intro f h n x y mo hf
+    intro f h n x s y mo hf hs
     rw [Tm.filt?, if_pos hb] at h
-    obtain ⟨h0, hr⟩ := ihb h x hf
-    exact ⟨h0, fun ρ i c => hr (Val.args [] []) i c⟩
+    obtain ⟨h0, hr⟩ := ihb h x s hf hs
+    exact ⟨h0, fun ρ j i hj c => hr (Val.args [] []) j i hj c⟩
   case case4 hb =>
     intro f h
     rw [Tm.filt?, if_neg hb] at h; cases h
   case case5 t h1 h2 h3 =>
-    intro f h n x y mo hf
+    intro f h n x s y mo hf _
     rw [Tm.filt?.eq_4 _ _ t h1 h2 h3] at h
     obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
-    exact ⟨fun _ h => (nomatch h), fun ρ i b => by simp [(Tm.sel?_spec t hg x).2 ρ i b]⟩
+    exact ⟨fun _ h => (nomatch h), fun ρ _ i _ b => by simp [(Tm.sel?_spec t hg x).2 ρ i b]⟩
+
+/-- **`Tm.keep?` keeps exactly the rows its conjuncts relate**: from the survivors `s`, the answer's survivors are those
+of `s` that `t` relates, each to its row of the answer; each factor's mask narrows (`Surv.narrow_spec`), and a
+composition threads the survivors. -/
+theorem Tm.keep?_spec {A B : Obj} (t : Tm A B) :
+    ∀ {f : (n : USize) → Vals A n → Surv → Except String (Vals B n × Surv)}, t.keep? = some f →
+    ∀ {n : USize} (x : Vals A n) (s : Surv) {y : Vals B n} {s' : Surv}, f n x s = .ok (y, s') → Surv.OK n s →
+      Surv.OK n s' ∧ (∀ i ∈ Surv.list n s', i ∈ Surv.list n s) ∧ ∀ (ρ : Val) (i : Fin n.toNat),
+        i.1 ∈ Surv.list n s → ∀ b, (t.den ρ (x.row i) b ↔ i.1 ∈ Surv.list n s' ∧ y.row i = b) := by
+  induction t using Tm.keep?.induct
+  case case1 R S ihR ihS =>
+    intro f h n x s y s' hf hs
+    rw [Tm.keep?] at h
+    obtain ⟨f₁, h₁, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨g, h₂, e⟩ := Option.bind_eq_some_iff.1 h
+    obtain rfl := Option.some.inj e
+    obtain ⟨⟨y₁, s₁⟩, hf₁, hf⟩ := GenK.bind_ok hf
+    obtain ⟨ok₁, sub₁, hR⟩ := ihR h₁ x s hf₁ hs
+    obtain ⟨ok₂, sub₂, hS⟩ := ihS h₂ y₁ s₁ hf ok₁
+    refine ⟨ok₂, fun i hi => sub₁ i (sub₂ i hi), fun ρ i hi c => ⟨fun ⟨b, hb, hc⟩ => ?_, fun ⟨hi2, e⟩ => ?_⟩⟩
+    · obtain ⟨hi1, rfl⟩ := (hR ρ i hi b).1 hb
+      exact (hS ρ i hi1 c).1 hc
+    · have hi1 := sub₂ _ hi2
+      exact ⟨_, (hR ρ i hi _).2 ⟨hi1, rfl⟩, (hS ρ i hi1 c).2 ⟨hi2, e⟩⟩
+  case case2 t ht =>
+    intro f h n x s y s' hf hs
+    rw [Tm.keep?.eq_2 _ _ t ht] at h
+    obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
+    obtain ⟨⟨y', mo⟩, hgo, hf⟩ := GenK.bind_ok hf
+    obtain ⟨s'', hn, hf⟩ := GenK.bind_ok hf
+    simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
+    obtain ⟨h01, hm⟩ := Tm.filt?_spec t hg x s hgo hs.2.2.1
+    obtain ⟨ok', hmem⟩ := Surv.narrow_spec hs h01 hn
+    refine ⟨ok', fun i hi => ?_, fun ρ i hi b => ?_⟩
+    · obtain ⟨j, hj, -⟩ := (hmem i).1 hi; exact List.mem_of_getElem? hj
+    · obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hi
+      rw [hm ρ j i hj b, hmem]
+      constructor
+      · rintro ⟨hb, e⟩; exact ⟨⟨j, hj, hb⟩, e⟩
+      · rintro ⟨⟨j', hj', hb⟩, e⟩
+        obtain rfl : j' = j := idx_unique hs.1 hj' hj
+        exact ⟨hb, e⟩
+
 
 /-- **`filterPos` is `filterBy`'s definition** `dom(X) asc(pull(X, P)) X`, `X = rep x`, where `m` keeps row `i` exactly
 where `P` relates `x`'s value there: the keys are the positions (`keysArePos_pos`), the kept rows the ascending list `L`
 (`whereCol_spec`, or every row), and `asc` numbers `L` in its order, the one ascending list of its elements
 (`lt_sorted_unique`), so row `c` of the answer is row `L[c]` of `x` (`ValsB.gather_row`) at key `c` (`Arr.pos_get`). -/
-theorem Tab.filterPos_spec {B : Obj} {m : (n : USize) → Vals B n → Except String (Vals B n × Option Enc)}
+theorem Tab.filterPos_spec {B : Obj} {m : (n : USize) → Vals B n → Surv → Except String (Vals B n × Surv)}
     {x T : Tab .long B} (P : _root_.Rel B.El B.El)
-    (hm : ∀ y mo, m x.n x.val = .ok (y, mo) → (∀ a, mo = some a → ∀ i < x.n.toNat, (Enc.raw .i64 x.n a)[i]?.getD 0 < 2) ∧
-      ∀ i : Fin x.n.toNat, (∃ c, P (x.val.row i) c) ↔ mo.elim True fun a => (Enc.raw .i64 x.n a)[i.1]?.getD 0 ≠ 0)
+    (hm : ∀ y s', m x.n x.val none = .ok (y, s') → Surv.OK x.n s' ∧
+      ∀ i, i ∈ Surv.list x.n s' ↔ ∃ h : i < x.n.toNat, ∃ c, P (x.val.row ⟨i, h⟩) c)
     (h : Tab.filterPos m x = .ok (some T)) :
     rep T = ((𝟙 _ ⊓ rep x ≫ (rep x)°) ≫ ascDen .long fun j => ∃ c, (𝟙 _ ⊓ (rep x ≫ P) ≫ (rep x ≫ P)°) j c) ≫ rep x := by
   unfold Tab.filterPos at h
@@ -223,7 +410,7 @@ theorem Tab.filterPos_spec {B : Obj} {m : (n : USize) → Vals B n → Except St
   cases kb
   · simp [pure, Except.pure] at h
   obtain ⟨⟨y, mo⟩, hym, h⟩ := GenK.bind_ok h
-  obtain ⟨hm01, hmP⟩ := hm y mo hym
+  obtain ⟨hok, hmP⟩ := hm y mo hym
   have hn' : x.n.toNat < 2 ^ 63 := by omega
   have toI : ∀ i < x.n.toNat, (Int64.ofNat i).toInt = i := fun i hi => Int64.toInt_ofNat_of_lt (by omega)
   have ofI : ∀ i j, i < x.n.toNat → j < x.n.toNat → (Int64.ofNat i = Int64.ofNat j → i = j) := fun i j hi hj e => by
@@ -281,25 +468,23 @@ theorem Tab.filterPos_spec {B : Obj} {m : (n : USize) → Vals B n → Except St
   | none =>
     simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h; subst h
     funext j v; apply propext
-    rw [core (List.range x.n.toNat) List.pairwise_lt_range fun i => by simp [hmP], hX]
+    rw [core (List.range x.n.toNat) List.pairwise_lt_range hmP, hX]
     constructor
     · rintro ⟨i, h1, h2⟩; exact ⟨i, by simp, i, by simp, h1, h2⟩
     · rintro ⟨c, hc, i, hci, h1, h2⟩
       simp only [List.getElem_range] at hci; subst hci; exact ⟨i, h1, h2⟩
-  | some a =>
+  | some ks =>
+    obtain ⟨k, sel⟩ := ks
     dsimp only at h
-    obtain ⟨⟨k, sel⟩, hw, h⟩ := GenK.bind_ok h
     obtain ⟨Pk, hP, h⟩ := GenK.bind_ok h
     obtain ⟨v, hv, h⟩ := GenK.bind_ok h
     simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h; subst h
-    have hL := whereCol_spec hw (hm01 a rfl)
-    have hsz := whereCol_size hw
+    have hsz : (Enc.raw .i64 k sel).size = k.toNat := by simpa [Surv.list, Surv.len] using hok.2.2.1
     have hLc : ∀ c (hc : c < k.toNat), ((Enc.raw .i64 k sel).toList.map UInt64.toNat)[c]'(by simp [hsz, hc]) =
         ((Enc.raw .i64 k sel)[c]?.getD 0).toNat := fun c hc => by
       simp [Array.getElem?_eq_getElem (show c < (Enc.raw .i64 k sel).size by omega)]
     funext j w; apply propext
-    rw [core ((Enc.raw .i64 k sel).toList.map UInt64.toNat) (by rw [hL]; exact List.pairwise_lt_range.filter _) fun i => by
-      rw [hL, List.mem_filter, List.mem_range]; simp [hmP]]
+    rw [core ((Enc.raw .i64 k sel).toList.map UInt64.toNat) hok.1 hmP]
     constructor
     · rintro ⟨c, rfl, rfl⟩
       obtain ⟨i, hi, hrow⟩ := ValsB.gather_row x.val hv c
@@ -312,7 +497,7 @@ theorem Tab.filterPos_spec {B : Obj} {m : (n : USize) → Vals B n → Except St
       exact ⟨⟨c, hck⟩, by rw [Vals.row_atom, Arr.pos_get hP _, UInt64.toInt64_ofNat'], hrow⟩
 
 /-- **`filterPos` keeps `Tab.WF`**: the kept rows are `x`'s values gathered (`Vals.gather_wf`) beside the positions. -/
-theorem Tab.filterPos_wf {B : Obj} {m : (n : USize) → Vals B n → Except String (Vals B n × Option Enc)}
+theorem Tab.filterPos_wf {B : Obj} {m : (n : USize) → Vals B n → Surv → Except String (Vals B n × Surv)}
     {x T : Tab .long B} (h : Tab.filterPos m x = .ok (some T)) (wx : x.WF) : T.WF := by
   unfold Tab.filterPos at h
   by_cases hn : 2 ^ 63 ≤ x.n.toNat
@@ -324,9 +509,8 @@ theorem Tab.filterPos_wf {B : Obj} {m : (n : USize) → Vals B n → Except Stri
   obtain ⟨⟨y, mo⟩, -, h⟩ := GenK.bind_ok h
   cases mo with
   | none => simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h; subst h; exact wx
-  | some a =>
+  | some ks =>
     dsimp only at h
-    obtain ⟨⟨k, sel⟩, -, h⟩ := GenK.bind_ok h
     obtain ⟨Pk, -, h⟩ := GenK.bind_ok h
     obtain ⟨v, hv, h⟩ := GenK.bind_ok h
     simp only [pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h; subst h
@@ -372,7 +556,7 @@ theorem Tm.filterGen_wf {A B C D : Obj} {f : Tm A B} {xc : Rel C D} {other : Rel
   · exact ho
 
 /-- **`Tm.filterGen` represents `f x`**: where it fuses, `X = ⟦x⟧` is `xc`'s table (`GenK.reps_iff` in the empty
-    context), `p`'s mask keeps the rows `⟦p⟧` relates (`Tm.filt?_spec`), and the kept rows are the body's meaning
+    context), `p`'s conjuncts keep the rows `⟦p⟧` relates (`Tm.keep?_spec`), and the kept rows are the body's meaning
     (`Tab.filterPos_spec`, `Tm.FilterBody.den`); elsewhere it is `other xc`. -/
 theorem Tm.filterGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B}
     (ρ : Val) (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
@@ -397,9 +581,11 @@ theorem Tm.filterGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C 
               (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hx {} Known.wf_empty) X hX)).symm
             intro a b _ _ _
             simp only [Tm.argDen]
-            rw [hb.down.den, ← hXd, Tab.filterPos_spec _ (fun y mo hy => ?_) hT]
-            obtain ⟨h0, hS⟩ := Tm.filt?_spec _ hm X.val hy
-            exact ⟨h0, fun i => ⟨fun ⟨_, hc⟩ => ((hS ρ i _).1 hc).1, fun hi => ⟨_, (hS ρ i _).2 ⟨hi, rfl⟩⟩⟩⟩
+            rw [hb.down.den, ← hXd, Tab.filterPos_spec _ (fun y s' hy => ?_) hT]
+            obtain ⟨hok, -, hS⟩ := Tm.keep?_spec _ hm X.val none hy (Surv.ok_none _)
+            refine ⟨hok, fun i => ⟨fun hi => ?_, fun ⟨hin, c, hc⟩ => ((hS ρ ⟨i, hin⟩ (List.mem_range.2 hin) c).1 hc).1⟩⟩
+            have hin := hok.2.1 i hi
+            exact ⟨hin, _, (hS ρ ⟨i, hin⟩ (List.mem_range.2 hin) _).2 ⟨hi, rfl⟩⟩
           · exact ho K hK
         · exact ho K hK
       · exact ho
