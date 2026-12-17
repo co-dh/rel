@@ -578,9 +578,18 @@ theorem arithMap_rows {K B : Obj} {n : USize} {Y : Vals K n} {X : Vals (.prod B 
   cases B
   case atom u =>
     simp only [Tab.arithMap, hs, and_self] at h
-    obtain ⟨⟨w, flag⟩, hm, h⟩ := Except.bind_eq_ok'.1 h
-    obtain ⟨-, -, hU⟩ := Except.bind_eq_ok'.1 h
-    exact keep_map_rows hU (fun i => stepColsAt_spec hm i) a b
+    obtain ⟨r, hr, h⟩ := Except.bind_eq_ok'.1 h
+    rcases r with _ | w
+    · obtain ⟨⟨w, flag⟩, hm, h⟩ := Except.bind_eq_ok'.1 h
+      obtain ⟨-, -, hU⟩ := Except.bind_eq_ok'.1 h
+      exact keep_map_rows hU (fun i => stepColsAt_spec hm i) a b
+    · cases h
+      have hrow : ∀ i v, ValsB.row (o := false) (A := .atom u) w i = v ↔ Lang.stepOn k (.atom u) (X.row i) v :=
+        fun i v => by rw [Vals.row_atom]; exact fastAt_spec hr i v
+      simp only [Tab.Holds]
+      constructor
+      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, (hrow i _).1 rfl⟩
+      · rintro ⟨i, rfl, hb⟩; exact ⟨i, rfl, (hrow i _).2 hb⟩
   case sum c d =>
     cases c <;> cases d <;> first
       | (cases ‹QAtomicType› <;> first | exact arithMap_opt_rows hs h a b | simp [Tab.arithMap, hs] at h)
@@ -602,9 +611,12 @@ theorem arithMap_wf {s : String} {K B : Obj} {n : USize} {Y : Vals K n} {X : Val
   cases B
   case atom u =>
     simp only [Tab.arithMap, hl, and_self] at h
-    obtain ⟨⟨w, f⟩, -, h⟩ := Except.bind_eq_ok'.1 h
-    obtain ⟨-, -, h⟩ := Except.bind_eq_ok'.1 h
-    exact keep_wf h ⟨hY, trivial⟩
+    obtain ⟨r, -, h⟩ := Except.bind_eq_ok'.1 h
+    rcases r with _ | w
+    · obtain ⟨⟨w, f⟩, -, h⟩ := Except.bind_eq_ok'.1 h
+      obtain ⟨-, -, h⟩ := Except.bind_eq_ok'.1 h
+      exact keep_wf h ⟨hY, trivial⟩
+    · cases h; exact ⟨hY, trivial⟩
   case sum c d =>
     cases c <;> cases d <;> first
       | (cases ‹QAtomicType› <;> first

@@ -54,6 +54,30 @@ def stepCols (k : UInt8) (n : USize) (x y : Arr .i64 n) : Except String (Arr .i6
     pure (w, ← ne w.enc)
   else throw s!"arith: verb code {k} is none of + - * div mod max min"
 
+/-- The greatest `|u|` over the `n` words `u` of `x`, `none` where one is the null word `2^63`: the least of `0 - |u|`
+    over the column, one `kscan .min` fold with that chain, is `nulWord` exactly where some `u` is (`|nulWord|` wraps to
+    itself). -/
+def absMax (n : USize) (x : Arr .i64 n) : Except String (Option Nat) := do
+  let z ← colConst n 0
+  let lo := (← kscan .min false .i64 .i64 n (some z) [(n, x.enc), (n, x.enc)] [(.abs, 0), (.neg, 0)] [] true).2.getD 0
+  pure (if lo = nulWord then none else some (-lo.toInt64.toInt).toNat)
+
+/-- **The value verb `k` with no row to check** (`+ - *`): where `absMax` bounds the operands, `|a| ≤ A` and `|b| ≤ B`,
+    and `A + B` (`*`: `A·B`) is below `2^63`, no row is null or wraps, so `stepCols` would keep every row (`fastCols_spec`):
+    one `colArr` of the verb's `Op` answers it. `none` otherwise, at any other verb without reading a column. -/
+def fastCols (k : UInt8) (n : USize) (x y : Arr .i64 n) : Except String (Option (Arr .i64 n)) :=
+  if k == Ew.add || k == Ew.sub || k == Ew.mul then do
+    let some A ← absMax n x | pure none
+    let some B ← absMax n y | pure none
+    if k == Ew.mul then if A * B < 2 ^ 63 then some <$> colArr .mul n x.enc y.enc else pure none
+    else if A + B < 2 ^ 63 then some <$> colArr (if k == Ew.add then .add else .sub) n x.enc y.enc else pure none
+  else pure none
+
+/-- `fastCols` at `i64`, `none` at any other atom. -/
+def fastAt : (t : QAtomicType) → UInt8 → (n : USize) → Arr t n → Arr t n → Except String (Option (Arr t n))
+  | .i64, k, n, x, y => fastCols k n x y
+  | _, _, _, _, _ => pure none
+
 /-- The `n` words of `a` read at `t` through `widen t`, as a column: `a` itself where the chain is empty. -/
 def wideCol (t : QAtomicType) (n : USize) (a : Enc) : Except String Enc :=
   if widen t = [] then pure a else colMap .first n a a .i64 t (widen t)
@@ -187,16 +211,20 @@ def nulStepCol (s : String) (k : UInt8) (n : USize) (x y : Opt .i64 n) : Except 
   scanOpt .min false .i64 .i64 n none [(n, d), (n, p.1)]
 
 /-- **The row `s` of `arithOps` after the keys of `T`** (`GenK.after`'s form, `rowDens`: `stepOn`): `stepColsAt` of
-    the two components of `T`'s values, the rows it keeps with their answers keyed as in `T` (`Tab.keep`, no `canon`),
+    the two components of `T`'s values (`fastAt` where no row can be dropped), the rows it keeps with their answers keyed as in `T` (`Tab.keep`, no `canon`),
     the run failing where an `i64` answer overflowed (`arithOvf`). So `r ≫ s` maps `r`'s rows as they are, duplicates
     kept (owner decision R). The row is the first argument so `kernRows` names one constant for every name. -/
 def arithMap (s : String) {K A B : Obj} (T : Tab K A) : Except String (Tab K B) :=
   match arithOps.lookup s, A, B, T with
   | some k, .prod (.atom t) (.atom t'), .atom u, ⟨n, Y, X⟩ =>
     if h : t = u ∧ t' = u then do
-      let (w, b) ← stepColsAt u k n (h.1 ▸ (X.1 : Arr t n)) (h.2 ▸ (X.2 : Arr t' n))
-      arithOvf s X b
-      Tab.keep (k := K) (v := .atom u) ⟨n, Y, w⟩ b
+      -- operand bounds that rule out every null and wrap answer each row unchecked: no flags, `arithOvf` or `keep`
+      match ← fastAt u k n (h.1 ▸ (X.1 : Arr t n)) (h.2 ▸ (X.2 : Arr t' n)) with
+      | some w => pure ⟨n, Y, w⟩
+      | none =>
+        let (w, b) ← stepColsAt u k n (h.1 ▸ (X.1 : Arr t n)) (h.2 ▸ (X.2 : Arr t' n))
+        arithOvf s X b
+        Tab.keep (k := K) (v := .atom u) ⟨n, Y, w⟩ b
     else .error s!"{s} runs from a pair of one number object to it, found {repr t}×{repr t'} to {repr u}"
   | some k, .prod (.opt (.atom .i64)) (.opt (.atom .i64)), .opt (.atom .i64), ⟨n, Y, X⟩ =>
     match nulVerb k with
