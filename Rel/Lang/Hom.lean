@@ -143,6 +143,15 @@ scoped infixr:35 " × " => prod
 -- At carriers, not objects: instance search reduces `A ⟶ B` to `Rel A.El B.El`, where `A.El` no longer matches a key.
 scoped instance {α β : Type} : Singleton (α × β) (_root_.Rel α β) := ⟨lit⟩
 scoped instance {α β : Type} : Insert (α × β) (_root_.Rel α β) := ⟨fun p R => lit p ⊔ R⟩
+/-- A Char literal `'a'` is the byte of the `char` atom (`Carrier .char = UInt8`): `Char.ofNat` of its code point, as Lean
+    reads it, taken to the byte, so a literal `{(0, 'a')}` elaborates at the carrier as a number does; Lean has no
+    literal class for chars, and a coercion is not reached inside `{…}`, whose pairs elaborate before their type is
+    known. `RelAttr.charLit?` admits this form only (owner A, 2026-12-17); a code point no byte holds is refused here. -/
+scoped macro_rules
+  | `($c:char) => do
+    let k := c.getChar.toNat
+    if k ≥ 256 then Lean.Macro.throwErrorAt c s!"the Char literal {c} is code point {k}: the char atom holds one byte (0–255)"
+    `(Char.toUInt8 (Char.ofNat (nat_lit $(Lean.Syntax.mkNumLit (toString k)))))
 
 attribute [rel law] Obj Obj.El Obj.atom Obj.prod Obj.arr Obj.sum Obj.one Obj.fix Obj.set Obj.nonEmpty Obj.vec Obj.bag
   Obj.long Singleton.singleton Insert.insert Prod Prod.mk List Unit Unit.unit PUnit PUnit.unit
