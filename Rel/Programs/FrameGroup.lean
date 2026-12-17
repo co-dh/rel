@@ -26,11 +26,13 @@ rel_program frameGroup where
     -- q's `last v by c` and `sum v by c`: `aggregateCol` with `p c` as `distinct(c)`
     lastBy(c : N ⟶ C, v : N ⟶ D) : N ⟶ C×D ≜ ⟨distinct(c), agg(distinct(c) c°, last v)⟩
     sumBy(c : N ⟶ C, v : N ⟶ D) : N ⟶ C×D ≜ ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩
+    -- q's `group c`: each group's key beside its positions, a cell `aggregateCol`'s `f` reads as it is
+    groups(c : N ⟶ C) : N ⟶ C×[N] ≜ ⟨distinct(c), agg(distinct(c) c°, 𝟙)⟩
 
     -- the key column and its first occurrences are call arguments, so each is computed once (a table) and read by
     -- both the keys and the groups: a call body sees only its parameters, so nothing else shares an open subterm
     aggregateOn(p : N ⟶ N, c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ ⟨p c, agg(groupOn(p, c), f)⟩
-    aggregateCol(c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ aggregateOn(firstOcc(c), c, f)
+    aggregateCol(c : N ⟶ C, f : [N] ⟶ D) : N ⟶ C×D ≜ groups(c) ⟨π₁, π₂ f⟩
     aggregate(a : B ⟶ C, f : [N] ⟶ D, x : N ⟶ B) : N ⟶ C×D ≜ aggregateCol(x a, f)
     collect(a : B ⟶ C, c : B ⟶ D, x : N ⟶ B) : N ⟶ C×[D] ≜ aggregate(a, L(x c), x)
     valueCounts(a : B ⟶ C, x : N ⟶ B) : N ⟶ C×N ≜ aggregate(a, length, x)

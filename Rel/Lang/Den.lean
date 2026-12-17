@@ -709,6 +709,11 @@ abbrev sumByDen {C D : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El C)) (V : _roo
     _root_.Rel (Obj.El .long) (Obj.El (.prod C D)) :=
   byDen T (mapDen V ≫ sumAt D)
 
+/-- `groups(T) = aggregate(T, 𝟙)`, q's `group T`: each group's key beside the list of its positions ascending. -/
+abbrev groupsDen {C : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El C)) :
+    _root_.Rel (Obj.El .long) (Obj.El (.prod C (.arr .long))) :=
+  byDen T Eq
+
 /-- `E(T) = Λ(∋ T)`: an array to the canonical list of the images of its elements. -/
 abbrev EDen (T : _root_.Rel (Obj.El A) (Obj.El B)) : _root_.Rel (Obj.El (.arr A)) (Obj.El (.arr B)) := lamDen (memDen ≫ T)
 
@@ -800,6 +805,7 @@ def asc : RowCode := ⟨"asc", fun σ => (.long, σ₁ σ)⟩
 def distinct : RowCode := ⟨"distinct", fun σ => (.long, σ₂ σ)⟩
 def lastBy : RowCode := ⟨"lastBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
 def sumBy : RowCode := ⟨"sumBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
+def groups : RowCode := ⟨"groups", fun σ => (.long, .prod (σ₂ σ) (.arr .long))⟩
 def sums : RowCode := ⟨"sums", fun σ => (.prod (σ₁ σ) (σ₂ σ), σ.getD 2 .long)⟩
 def flat : RowCode := ⟨"flat", fun σ => (.prod (σ₁ σ) (σ₂ σ), σ.getD 2 .long)⟩
 def cast : RowCode := ⟨"$", fun σ => (σ₁ σ, σ₂ σ)⟩
@@ -1011,6 +1017,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
    -- `aggregate(c, last v)` and `aggregate(c, L(v) sum)`: q's `last v by c`, `sum v by c`
    ⟨lastBy, fun σ => Sem.two (X := .long) (Y := σ₂ σ) (X₂ := .long) (Y₂ := σ.getD 2 .long) lastByDen⟩,
    ⟨sumBy, fun σ => Sem.two (X := .long) (Y := σ₂ σ) (X₂ := .long) (Y₂ := σ.getD 2 .long) sumByDen⟩,
+   -- `aggregate(c, 𝟙)`: q's `group c`
+   ⟨groups, fun σ => Sem.one (X := .long) (Y := σ₂ σ) groupsDen⟩,
    ⟨sums, fun σ => Sem.one (X := .prod (σ₁ σ) (σ₂ σ)) (Y := σ.getD 2 .long) (sumsAt (σ₁ σ) (σ₂ σ) (σ.getD 2 .long))⟩,
    ⟨flat, fun σ => Sem.one (X := σ₁ σ) (Y := .prod (σ₂ σ) (σ.getD 2 .long)) flatDen⟩,
    ⟨cast, fun σ _ => castDen (σ₁ σ) (σ₂ σ)⟩,

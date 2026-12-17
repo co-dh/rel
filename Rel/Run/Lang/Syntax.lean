@@ -444,6 +444,14 @@ def sumByRow : Prim :=
       .prod (.var {} "C") (.var {} "D")),
     mono := false, prelude := `Rel.Programs.frameGroup.sumBy,
     aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
+/-- `groups(c) ≜ ⟨distinct(c), agg(distinct(c) c°, 𝟙)⟩` (`Rel.Programs.frameGroup`), q's `group c`: each group of `c`
+numbered by first occurrence, its key beside the list of its positions ascending (`groupsDen`). `aggregateCol(c, f)` is
+`groups(c) ⟨π₁, π₂ f⟩`, so `f` reads each group's cell, never the groups expanded to rows. -/
+def groupsRow : Prim :=
+  { sym := "groups", num := [("ℕ", intAtoms)],
+    sig := ([((.var {} "ℕ", .var {} "C"), some false)], .var {} "ℕ", .prod (.var {} "C") (.list (.var {} "ℕ"))),
+    mono := false, prelude := `Rel.Programs.frameGroup.groups,
+    aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
 /-- `Rᴵ`: the family `R : I ⟶ A×B` as one relation `I×A ⟶ B`, the fused form of its definition
     `⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂` (`prelude`), `R` run on the keys in demand (`Tab.flat`). -/
 def flatRow : Prim :=
@@ -632,7 +640,7 @@ def prims : List Prim :=
      sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "ℕ")),
      prelude := `Rel.Programs.prelude.positions,
      mono := false, aop := .error "AOP declares no positions of the elements of a list that pass a test" },
-   ascRow, distinctRow, lastByRow, sumByRow,
+   ascRow, distinctRow, lastByRow, sumByRow, groupsRow,
    -- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of
    -- `agg(dom(x) (𝟙 × ≥) dom(x), F(x) ⦇[0, plus]⦈)` (`rowDens`). Not `mono`: a larger `x` changes the sums. Its
    -- definition is, as `asc`'s, no text `build` runs. The positions `P` and the values `V` are two objects: only
