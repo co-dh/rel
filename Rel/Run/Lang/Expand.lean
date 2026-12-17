@@ -65,7 +65,10 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
       | some x, some (.fam _ I _ _) => if x.keyLift && as.length == x.sig.1.length then return ← appliedRowL I p x as
       | _, _ => pure ()
       let k := (← get).uses.length
+      -- the row this use runs as, given relations as its parameters are: its number checks replace its body's
+      modify fun st => { st with row := row.filter fun x => as.all (!·.isFam) && as.length == x.sig.1.length }
       let r ← if imported then tryCatch (d.apply p as) reword else d.apply p as
+      modify fun st => { st with row := none }
       -- a use the body left waiting (`settleUses`) is at its prelude position; it is raised at this call instead, naming `c` unless the use is of `c` itself
       if imported then modify fun st => { st with uses := st.uses.take k ++ (st.uses.drop k).map fun u => { u with p, ctx := if u.n == (match c with | .str _ s => s | _ => c.toString) then u.ctx else s!"in `{c}`: " ++ u.ctx } }
       -- the body's positions are its program's: at the use, so what `build` raises later is at the use
@@ -1518,7 +1521,7 @@ def Tm.fieldsEq (key : Lean.Name → Lean.Name) {A B C D : Obj} (t : Tm A B) (u 
   | .uni (A := A) U => match u with | .uni (A := C) V => valsEq A U C V | _ => pure false
   | .prim r => match u with
     | .prim r' => pure <| r.sym == r'.sym && r.sig == r'.sig && r.conv == r'.conv && r.written == r'.written &&
-      r.prelude == r'.prelude && r.mono == r'.mono && r.dem == r'.dem && r.num == r'.num && r.native == r'.native && r.ord == r'.ord &&
+      r.prelude == r'.prelude && r.mono == r'.mono && r.dem == r'.dem && r.num == r'.num && r.native == r'.native && r.pointwise == r'.pointwise && r.ord == r'.ord &&
       r.keyLift == r'.keyLift && r.sorted == r'.sorted && r.map == r'.map &&
       match r.aop, r'.aop with | .ok a, .ok b => a == b | .error a, .error b => a == b | _, _ => false
     | _ => pure false

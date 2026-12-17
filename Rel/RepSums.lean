@@ -820,14 +820,11 @@ theorem sums_wf {K P V : Obj} {x T : Tab (.prod K P) V} (h : Tab.sums x = .ok T)
 atom: EXPAND lays each cell `g` out as the run `[off g, off g + w g)` of rows, whose first row (offset `0`) opens a
 segment, so `sumTail_fold` gives the run's last row the fold of the whole cell; a cell is kept with that row's word
 (`kscatter .last`, `0` for an empty cell) exactly when none of its rows' bad words is set (`kscatter .or`). -/
-theorem sum_holds {V : Obj} {n : USize} {X : Vals (.arr V) n} {T : Tab (.arr V) V} (h : Tab.sum X = .ok T)
-    (hX : Vals.WF X)
-    (xs : List V.El) (c : V.El) : T.Holds xs c ↔ (∃ i, X.row i = xs) ∧ Lang.sumAt V xs c := by
-  cases V
-  all_goals first | (simp only [Tab.sum, throw, throwThe, MonadExceptOf.throw] at h; cases h) | skip
-  rename_i u
+theorem sumOn_holds {u : QAtomicType} {n : USize} {X : Vals (.arr (.atom u)) n} {T : Tab (.arr (.atom u)) (.atom u)}
+    (h : Tab.sumOn X = .ok T) (hX : Vals.WF X) (xs : List (Obj.atom u).El) (c : (Obj.atom u).El) :
+    T.Holds xs c ↔ (∃ i, X.row i = xs) ∧ Lang.sumAt (.atom u) xs c := by
   obtain ⟨m, lo, up, f⟩ := X
-  simp only [Tab.sum, Tab.sumOn] at h
+  simp only [Tab.sumOn] at h
   split at h; · cases h
   rename_i hb
   simp only [bind] at h
@@ -1034,6 +1031,50 @@ theorem sum_holds {V : Obj} {n : USize} {X : Vals (.arr V) n} {T : Tab (.arr V) 
   · rintro ⟨⟨⟨g, hg⟩, rfl⟩, hs⟩
     obtain ⟨h0, rfl⟩ := (hcell g hg c).1 hs
     exact ⟨⟨g, hg⟩, (hgood g hg).2 h0, rfl, by rw [Vals.row_atom]⟩
+
+/-- **`sum X` denotes `sumAt`**: `sumOn_holds` at an atom; at a product each component's sum, `comp_holds` of the cells
+read at that component (`sliceRows_map`: a cell's elements' components) and `pair_holds`. -/
+theorem sum_holds : {V : Obj} → {n : USize} → {X : Vals (.arr V) n} → {T : Tab (.arr V) V} → Tab.sum X = .ok T →
+    Vals.WF X → ∀ (xs : List V.El) (c : V.El), T.Holds xs c ↔ (∃ i, X.row i = xs) ∧ Lang.sumAt V xs c
+  | .atom _, _, _, _, h, hX => sumOn_holds h hX
+  | .prod A B, n, ⟨m, lo, hi, f⟩, T, h, hX => by
+    simp only [Tab.sum, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Sa, hSa, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Ra, hRa, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Sb, hSb, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Rb, hRb, h⟩ := h
+    have ha : Vals.WF (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
+    have hb : Vals.WF (A := .arr B) (n := n) ⟨m, lo, hi, f.2⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.2⟩
+    have ra : ∀ i, ValsB.row (o := false) (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ i =
+        (ValsB.row (o := false) (A := .arr (.prod A B)) (n := n) ⟨m, lo, hi, f⟩ i).map Prod.fst := fun i => by
+      simp only [ValsB.row, sliceRows_map]
+    have rb : ∀ i, ValsB.row (o := false) (A := .arr B) (n := n) ⟨m, lo, hi, f.2⟩ i =
+        (ValsB.row (o := false) (A := .arr (.prod A B)) (n := n) ⟨m, lo, hi, f⟩ i).map Prod.snd := fun i => by
+      simp only [ValsB.row, sliceRows_map]
+    -- `F` of a function maps it over the cell
+    have mg : ∀ {C D : Obj} (g : C.El → D.El) (xs : List C.El) (ys : List D.El),
+        Lang.mapDen (Core.Rel.graph g) xs ys ↔ ys = xs.map g := fun g xs ys => by
+      rw [Lang.mapDen_iff]
+      refine ⟨fun ⟨hl, h⟩ => List.ext_getElem (by simp [hl]) fun t h1 h2 => ?_, ?_⟩
+      · rw [List.getElem_map]; exact h t (by simpa using h2) h1
+      · rintro rfl; exact ⟨by simp, fun t ht ht' => by simp [Core.Rel.graph]⟩
+    have wSa := sum_wf hSa ha
+    have wSb := sum_wf hSb hb
+    intro xs ⟨ca, cb⟩
+    rw [pair_holds h (comp_wf hRa ⟨hX, ha⟩ wSa) (comp_wf hRb ⟨hX, hb⟩ wSb)]
+    refine (and_congr (comp_holds hRa ⟨hX, ha⟩ wSa xs ca) (comp_holds hRb ⟨hX, hb⟩ wSb xs cb)).trans ?_
+    simp only [sum_holds hSa ha, sum_holds hSb hb]
+    constructor
+    · rintro ⟨⟨_, ⟨i, hi, rfl⟩, -, sa⟩, ⟨_, ⟨j, hj, rfl⟩, -, sb⟩⟩
+      exact ⟨⟨i, hi⟩, ⟨_, (mg _ _ _).2 ((ra i).trans (congrArg _ hi)), sa⟩,
+        ⟨_, (mg _ _ _).2 ((rb j).trans (congrArg _ hj)), sb⟩⟩
+    · rintro ⟨⟨i, rfl⟩, ⟨_, hm, sa⟩, ⟨_, hm', sb⟩⟩
+      obtain rfl := (mg _ _ _).1 hm
+      obtain rfl := (mg _ _ _).1 hm'
+      exact ⟨⟨_, ⟨i, rfl, ra i⟩, ⟨i, ra i⟩, sa⟩, ⟨_, ⟨i, rfl, rb i⟩, ⟨i, rb i⟩, sb⟩⟩
+  | .arr _, _, _, _, h, _ | .set _, _, _, _, h, _ | .nonEmpty _, _, _, _, h, _ | .vec _ _, _, _, _, h, _
+  | .sum _ _, _, _, _, h, _ | .fix _, _, _, _, h, _ | .bag _, _, _, _, h, _ => by
+    simp [Tab.sum, throw, throwThe, MonadExceptOf.throw] at h
 end Tab
 
 end Rel
