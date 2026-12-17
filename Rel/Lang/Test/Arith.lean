@@ -36,24 +36,6 @@ rel_program arith where
 #eval trips ["plus", "times", "minus", "div", "mod", "max", "min", "⟨R, S⟩ times", "R mod°"]
 
 open Rel.Programs.prelude in
-/-- A value verb in a lifted body takes the closed row (§e): at each key the fibre is the body on the fibre. -/
-rel_program arithLifted where
-    obj N = 0…9
-    obj K = {a,b}
-    obj J = {i,j}
-    R₀ : K ⟶ N ≜ {(a,3),(b,1)}
-    R₁ : K ⟶ N ≜ {(a,2),(b,5),(b,1)}
-    Fm : J ⟶ K×N ≜ {(i,i)}⊤(J,K)⟨𝟙,R₀⟩ ∪ ({(j,j)}⊤(J,K)⟨𝟙,R₁⟩)
-    f(S : K ⟶ N) : K ⟶ N ≜ ⟨S,S⟩times ∪ (⟨S succ,S⟩mod)
-    fF : J ⟶ K×N ≜ f(Fm)
-    test {(i,i)}fF = {(i,i)}⊤(J,K)⟨𝟙,f(R₀)⟩
-    test {(j,j)}fF = {(j,j)}⊤(J,K)⟨𝟙,f(R₁)⟩
-    print f(R₀)
-
-
-#guard arithLifted.prints == ["f(R₀) = {(a, 1), (a, 9), (b, 0), (b, 1)}"]
-
-open Rel.Programs.prelude in
 /-- B&dM's digits of a number (`val_converse_eq`): `op°`, the converse of `op(n,d) = 10n+d` on a digit `d`,
     taken from `x` once a round until it reaches `0`, each digit put on the front of the list. The rounds `K`
     hold no number of `N`, so a literal's words name one object (§c). -/

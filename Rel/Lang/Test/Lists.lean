@@ -85,23 +85,6 @@ rel_program atsE where
 #eval errAt "obj N = 0…9\nf : [N] ⟶ N ≜ at(-1)\n" 2 "at( ) takes a position from 0 that fits a long, found -1"
 
 open Rel.Programs.prelude in
-/-- A list builtin in a lifted body takes the closed row (§e): at each key of a two-key family the fibre of the
-    lifted body is the body on the fibre. -/
-rel_program listsLifted where
-    obj N = 0…9
-    obj K = {a,b}
-    obj J = {i,j}
-    R₀ : K ⟶ N ≜ {(a,3),(a,1)}
-    R₁ : K ⟶ N ≜ {(a,2),(b,5),(b,1)}
-    Fm : J ⟶ K×N ≜ {(i,i)}⊤(J,K)⟨𝟙,R₀⟩ ∪ ({(j,j)}⊤(J,K)⟨𝟙,R₁⟩)
-    f(S : K ⟶ N) : K ⟶ [[N]] ≜ ⟨S,Λ(S) elems⟩cons inits ∪ (Λ(S) elems cat°π₁ tails)
-    fF : J ⟶ K×[[N]] ≜ f(Fm)
-    test {(i,i)}fF = {(i,i)}⊤(J,K)⟨𝟙,f(R₀)⟩
-    test {(j,j)}fF = {(j,j)}⊤(J,K)⟨𝟙,f(R₁)⟩
-
-
-
-open Rel.Programs.prelude in
 /-- Orders on demand (§a): each operator runs its order on the pairs it compares, here `R ≜ length ≤ length°` on
     `[N]`, which has no universe; a closed order as before; and `∼R`, tested as the complement of `R`'s test. -/
 rel_program onDemand where

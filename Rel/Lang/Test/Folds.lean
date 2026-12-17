@@ -5,57 +5,6 @@ namespace Rel.Lang.Test
 open Tab Rel.Lang Rel.Alg Rel
 
 open Rel.Programs.prelude in
-/-- `X⦇R⦈` given a family (§e): at each key of a three-key family, the fibre of the lifted fold is the fold of
-    the fibre. `p(R)` holds the pairs `(a,b)` with `b` at most two steps of `R` from `a`. -/
-rel_program foldLaw where
-    obj X = {A,B,C}
-    obj K = 0…2
-    obj L = 5…6
-    ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L)) elems
-    p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇⟨𝟙,𝟙⟩, π₁ ∪ (π₁ (𝟙×R))⦈)
-    R₀ : X ⟶ X ≜ {(A,B)}
-    R₁ : X ⟶ X ≜ {(A,B),(B,C)}
-    R₂ : X ⟶ X ≜ {(A,B),(B,C),(C,A)}
-    Fm : K ⟶ X×X ≜ {(0,0)}⊤(K,X)⟨𝟙,R₀⟩ ∪ ({(1,1)}⊤(K,X)⟨𝟙,R₁⟩) ∪ ({(2,2)}⊤(K,X)⟨𝟙,R₂⟩)
-    pF : K ⟶ (X×X)×(X×X) ≜ p(Fm)
-    p₀ : X×X ⟶ X×X ≜ p(R₀)
-    p₁ : X×X ⟶ X×X ≜ p(R₁)
-    p₂ : X×X ⟶ X×X ≜ p(R₂)
-
-/-- At each key `k` of `pF`, its fibre is the relation `pₖ`. -/
-def fibres (gs : List (String × Gen.Gv)) : Bool :=
-  [((0 : Int64), "p₀"), (1, "p₁"), (2, "p₂")].all fun (k, n) =>
-    match get gs "pF" .long (.prod XX XX), get gs n XX XX with
-    | some F, some R =>
-      let f := (F.toList.filter (·.1 == k)).map (·.2)
-      !R.toList.isEmpty && f.all R.toList.contains && R.toList.all f.contains
-    | _, _ => false
-
-#guard fibres foldLaw.expanded
-
-open Rel.Programs.prelude in
-/-- A lifted fold whose step has closed parts (§e, cost of the keyed fold): `G`, `∼R ∩ G` (a complement, so
-    `⊤`), `dom(R)`, `π₂⟨π₁,π₁⟩`, each keyed on the pairs a round meets; at every key the fibre is the fold of
-    the fibre. -/
-rel_program foldClosed where
-    obj X = {A,B,C}
-    obj K = 0…2
-    obj L = 5…6
-    ℓ : 1 ⟶ [L] ≜ Λ(⊤(1,L)) elems
-    G : X ⟶ X ≜ {(A,B),(C,C)}
-    p(R : X ⟶ X) : X×X ⟶ X×X ≜ ran(ℓ⦇⟨𝟙,𝟙⟩, π₁ (𝟙×G) ∪ (π₁ (𝟙×(∼R ∩ G))) ∪ (π₁ (𝟙×dom(R))) ∪ (π₁⟨π₁,π₁⟩)⦈)
-    R₀ : X ⟶ X ≜ {(A,B)}
-    R₁ : X ⟶ X ≜ {(A,B),(B,C)}
-    R₂ : X ⟶ X ≜ {(A,B),(B,C),(C,A)}
-    Fm : K ⟶ X×X ≜ {(0,0)}⊤(K,X)⟨𝟙,R₀⟩ ∪ ({(1,1)}⊤(K,X)⟨𝟙,R₁⟩) ∪ ({(2,2)}⊤(K,X)⟨𝟙,R₂⟩)
-    pF : K ⟶ (X×X)×(X×X) ≜ p(Fm)
-    p₀ : X×X ⟶ X×X ≜ p(R₀)
-    p₁ : X×X ⟶ X×X ≜ p(R₁)
-    p₂ : X×X ⟶ X×X ≜ p(R₂)
-
-#guard fibres foldClosed.expanded
-
-open Rel.Programs.prelude in
 /-- Object variables (§e): `uq : α ⟶ β` at `X ⟶ N` and at `N ⟶ X` against the ground copies `uX`, `uN`; and
     `d : α ⟶ α` given `Fm : K ⟶ X×X`, which `α ⟶ α` reads as a family, against `d` of each fibre. -/
 rel_program objVars where

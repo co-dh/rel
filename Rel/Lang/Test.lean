@@ -17,6 +17,9 @@ import Rel.Lang.Test.Kern68
 import Rel.Lang.Test.KernRows
 import Rel.Lang.Test.Kern9
 import Rel.Lang.Test.KernMap
+import Rel.Lang.Test.FoldsLifted
+import Rel.Lang.Test.ListsLifted
+import Rel.Lang.Test.ArithLifted
 
 /-! The Rel language on the blocks world of `doc/finished/rel-lang-design.md` §g, the program `Programs.blocks`; its
     front-end errors; the round trip of `rel_program`'s grammar on every operator of §b. Every program runs as its
