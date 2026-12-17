@@ -1717,7 +1717,7 @@ theorem Tab.compSelM_reads {r : Tab A B} {s : Tab B C} {g w : USize} {o ra rc : 
       (raw_size_of_bits hgw fun a ha j hj => let ⟨v, _, hv, _⟩ := hbit a ha j hj; ⟨v, hv⟩) (kbitrows_plain hko)
       (fun a ha j hj => by obtain ⟨v, -, hv, hv2, -⟩ := hbit a ha j hj; rw [hv]; exact hv2)
       (Vals.code_valid hca) (Vals.code_valid hcc) (Vals.code_plain hca).2.1 (Vals.code_plain hcc).2.1 (fun a ha j hj _ => ⟨?_, ?_⟩)
-      (fun _ _ hv hn hr => Vals.gather_ok_of_code hca hr.1 hv hn hr) (fun _ _ hv hn hr => Vals.gather_ok_of_code hcc hs.2 hv hn hr)
+      (fun _ _ hv hn hk => Vals.gather_ok_of_code hca hr.1 hv hn hk) (fun _ _ hv hn hk => Vals.gather_ok_of_code hcc hs.2 hv hn hk)
     · obtain ⟨i, hi, -⟩ := hra a ha; rw [hi]; exact i.2
     · obtain ⟨i, hi, -⟩ := hrc j hj; rw [hi]; exact i.2
   · rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h; cases h
@@ -1812,7 +1812,8 @@ theorem Tab.ldivTabMat_reads {n m N N' : USize} {r : Tab A B} {ub : Tab B B} {uc
     (raw_size_of_bits hkbc fun a ha j hj => let ⟨v, hv, _⟩ := hw' a ha j hj; ⟨v, hv⟩) hoN
     (fun a ha j hj => by obtain ⟨v, hv, hv2, -⟩ := hw' a ha j hj; rw [hv]; exact hv2)
     (Vals.code_valid hcb) (Vals.code_valid hcc) (Vals.code_plain hcb).2.1 (Vals.code_plain hcc).2.1 (fun a ha j hj _ => ⟨?_, ?_⟩)
-    (fun _ _ hv hn hr => Vals.gather_ok_of_code hcb hv hn hr) (fun _ _ hv hn hr => Vals.gather_ok_of_code hcc hs.2 hv hn hr)
+    (fun _ _ hv hn hk => Vals.gather_ok_of_code hcb (Vals.code2_wf hb2 hrw.2 hub.2) hv hn hk)
+    (fun _ _ hv hn hk => Vals.gather_ok_of_code hcc (Vals.code2_wf hc2 (Vals.gather_wf hyM wy) huc.2) hv hn hk)
   · obtain ⟨i, hi, -⟩ := hrb a ha; rw [hi]; exact i.2
   · obtain ⟨i, hi, -⟩ := hrc j hj; rw [hi]; exact i.2
 

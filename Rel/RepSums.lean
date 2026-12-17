@@ -1043,8 +1043,8 @@ theorem sum_holds : {V : Obj} → {n : USize} → {X : Vals (.arr V) n} → {T :
     rw [Except.bind_eq_ok'] at h; obtain ⟨Ra, hRa, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨Sb, hSb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨Rb, hRb, h⟩ := h
-    have ha : Vals.WF (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
-    have hb : Vals.WF (A := .arr B) (n := n) ⟨m, lo, hi, f.2⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.2⟩
+    have ha : Vals.WF (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1.1, hX.2.2.2.2⟩
+    have hb : Vals.WF (A := .arr B) (n := n) ⟨m, lo, hi, f.2⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1.2, hX.2.2.2.2⟩
     have ra : ∀ i, ValsB.row (o := false) (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ i =
         (ValsB.row (o := false) (A := .arr (.prod A B)) (n := n) ⟨m, lo, hi, f⟩ i).map Prod.fst := fun i => by
       simp only [ValsB.row, sliceRows_map]

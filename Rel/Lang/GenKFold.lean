@@ -1004,7 +1004,7 @@ theorem Tab.map_holds {A B : Obj} {n : USize} {R : Tab A B} {X : Vals (.arr A) n
       have hs := sum_range_le_mul (wN := fun i => EN i - SN i) (k := n.toNat) fun i hi => (hwd i hi).2
       have := (expand_spec hex _ (fun i hi => (hwd i hi).1) (by omega) (by omega)).1
       omega
-    have wPv : (⟨T, P, v⟩ : Tab .long A).WF := ⟨trivial, Vals.gather_wf hv wX.2.2.2⟩
+    have wPv : (⟨T, P, v⟩ : Tab .long A).WF := ⟨trivial, Vals.gather_wf hv wX.2.2.2.1⟩
     have rows := Tab.comp_pos_rows hP hT hC hD hn hd wPv wR
     subst hn
     -- `R`'s only image of payload row `t` is `C`'s row `t`
