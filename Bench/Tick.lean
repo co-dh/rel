@@ -59,7 +59,7 @@ rel_program tickLast where
 -- by sym: Σ price×size and Σ size (vwap's numerator and denominator)
 open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup tick in
 rel_program tickSums where
-    bySym : N ⟶ Sums ≜ aggregate(col Tick "sym", ⟨L(t ⟨col Tick "price", col Tick "size"⟩times) sum, L(t col Tick "size") sum⟩, t) ⟨⟨π₁, π₂ π₁⟩, π₂ π₂⟩
+    bySym : N ⟶ Sums ≜ ⟨sumBy(t col Tick "sym", t ⟨col Tick "price", col Tick "size"⟩times), sumBy(t col Tick "sym", t col Tick "size") π₂⟩
     test bySym = {(0,((0,140),6)),(1,((1,60),3))} where t ≜ {(0,(((1,0),10),2)),(1,(((2,1),20),3)),(2,(((3,0),30),4))}
     output bySym to csv "out/sums.csv"
 

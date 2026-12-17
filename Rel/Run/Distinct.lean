@@ -115,8 +115,9 @@ def sumByRuns {C : Obj} {u : QAtomicType} (c : Tab .long C) (v : Tab .long (.ato
   let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
   let bE ← kgather K e n badR
   let (M, sel) ← whereCol K (← colMap .not K bE bE)
+  -- the first rows' values once (`distinct(c)`'s column, as `lastBy`), then at the kept groups
   pure ⟨M, ← Arr.gather M sel (← Arr.pos K),
-    (← ValsB.gather M (← kgather M sel K f) c.val, ← Arr.gather M (← kgather M sel K e) W)⟩
+    (← ValsB.gather M sel (← ValsB.gather K f c.val), ← Arr.gather M (← kgather M sel K e) W)⟩
 
 /-- **`sumBy(c, v) = ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩`** (`Rel.Programs.frameGroup.sumBy`), q's `sum v by c`:
 `sumByRuns` on runs of an atom `v`, else the text (`byText`, `L(v)` then `sum`). -/

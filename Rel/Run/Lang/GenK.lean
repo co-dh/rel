@@ -454,7 +454,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("filter", ``Tab.filter),
    ("positions", ``Tab.positions),
    ("asc", ``Tab.asc),
-   ("distinct", ``Tab.distinct), ("lastBy", ``Tab.lastBy),
+   ("distinct", ``Tab.distinct), ("lastBy", ``Tab.lastBy), ("sumBy", ``Tab.sumBy),
    ("sums", ``Tab.sums),
    ("takewhile", ``Tab.takewhile),
    ("loop", ``Tab.loop),
