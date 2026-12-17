@@ -1,224 +1,143 @@
-import Rel.Lang.Test.Common
+import Rel.Programs.Prelude.Lean
 
-namespace Rel.Lang.Test
+rel_module
 
-open Tab Rel.Lang Rel.Alg Rel
+/-! Literals (§c) and signed numbers (§a): a nested literal, each leaf position its own object; a generic definition
+    at two objects; `nil` at its declared type; array literals against the arrays `cons` builds; a range `-3…3`,
+    signed words, `succ ≤ <` and the value verbs on it, each against Lean's `Int` (`div` floors and `mod` takes the
+    divisor's sign, as q's: `Int.fdiv`, `Int.fmod`). `X = {A,B}`, `K = {a,b}` as the codes `0 1`. Each old `test` and
+    `print` is a definition and a `#guard`. The rows that read the text front end (its errors, printer, reader, and
+    the objects it infers for a literal) stay in `Rel.Lang.Test.LiteralsText`. -/
 
--- a nested literal (§c): each leaf position its own object, the side their product
-open Rel.Programs.prelude in
-rel_program nested where
-    obj X = {A,B}
-    obj N = 0…1
-    Ls : X×N ⟶ N×X ≜ {((A,0),(1,B)),((B,1),(0,A))}
-    print Ls
-#guard nested.prints == ["Ls = {((A, 0), (1, B)), ((B, 1), (0, A))}"] &&
-  (get nested.expanded "Ls" (.prod .long .long) (.prod .long .long)).map (·.toList) ==
-    some [((0, 0), (1, 1)), ((1, 1), (0, 0))]
-#eval errAt "obj X = {A,B}\nLs ≜ {((A,B),A),(A,B)}\n" 2 "nest alike"
+namespace Rel.Lang.Test.literals
+open Rel Rel.Prog Rel.Prelude
 
-/-! Declared types (§e). -/
+abbrev X : Obj := Obj.long
+abbrev N : Obj := Obj.long
+def N.U : N ⟶ N := range 0 1
+-- a nested literal: each leaf position its own object, the side their product
+def Ls : X × N ⟶ N × X := {((0, 0), (1, 1)), ((1, 1), (0, 0))}
+-- one generic definition at two objects: its variables instantiated at each use
+def sw {C D : Obj} : C × D ⟶ D × C := ⟨π₂, π₁⟩
+def g1 : X × N ⟶ N × X := ({((0, 0), (0, 0))} : X × N ⟶ X × N) ≫ sw
+def g2 : N × X ⟶ X × N := ({((1, 1), (1, 1))} : N × X ⟶ N × X) ≫ sw
+-- the declared type determines the object `nil` leaves open
+def e0 : Obj.one ⟶ N.L := nil
+-- a `where` item is a definition of its own
+def a : N × N ⟶ N := π₂
+def f : N × N ⟶ N := ({((0, 1), (0, 1))} : N × N ⟶ N × N) ≫ a
 
--- a body that is not the declared type; a definition with none, told the type it has
-#eval errAt "obj X = {A,B}\nobj N = 0…1\nf : X ⟶ N ≜ 𝟙(X)\n" 3 "`f` is declared X ⟶ N, but its body is X ⟶ X"
-#eval errAt "obj X = {A,B}\nf ≜ 𝟙(X)\n" 2 "`f` has no type; it is f : X ⟶ X"
-#eval errAt "obj X = {A,B}\nf(R : X ⟶ X) ≜ R°\n" 2 "`f` has no type; it is f(R : X ⟶ X) : X ⟶ X"
--- one generic definition at two objects in one program: its variables instantiated at each use
-open Rel.Programs.prelude in
-rel_program generic where
-    obj X = {A,B}
-    obj N = 0…1
-    sw : C×D ⟶ D×C ≜ ⟨π₂,π₁⟩
-    print {((A,0),(A,0))}sw
-    print {((1,B),(1,B))}sw
-#guard printed generic.prints == ["{((A, 0), (0, A))}", "{((1, B), (B, 1))}"]
--- the declared type determines an object the body leaves open: `nil`'s source and element
-open Rel.Programs.prelude in
-rel_program declNil where
-    obj N = 0…3
-    e : 1 ⟶ [N] ≜ nil
-    print e
-#guard printed declNil.prints == ["{(∗, [])}"]
--- `typesOf` prints each definition's head as it is declared
-def heads : List String := ["f : X ⟶ X", "g(R : A ⟶ B) : B ⟶ A", "_≼_(R : A ⟶ B, S : B ⟶ C) : A ⟶ C"]
-def headsSrc : String := "obj X = {A,B}\n" ++
-  String.join ((heads.zip ["𝟙", "R°", "R S"]).map fun (h, b) => s!"{h} ≜ {b}\n")
-#eval do
-  let p ← match ← readIn (preludeScope) headsSrc with | .ok p => pure p | .error e => throwError "{e}"
-  match ← Lean.Elab.Command.liftTermElabM (typesOf (some p)).run with
-  | .ok ts => unless ts == heads do throwError "the heads print as {ts}"
-  | .error e => throwError "{e}"
--- a `where` item; a test takes no type of its own
-open Rel.Programs.prelude in
-rel_program whereItem where
-    obj B = 0…1
-    f : B×B ⟶ B ≜ a where a ≜ π₂
-    print {((0,1),(0,1))}f
-#guard printed whereItem.prints == ["{((0, 1), 1)}"]
-#eval errAt "obj X = {A,B}\nh(S : X ⟶ X) : X ⟶ X ≜ 𝟙 ⊑ S\n" 2 "the test `h` has no type of its own"
+-- array literals: two or more items, or `[…]`, against `cons`
+abbrev M : Obj := Obj.long
+def x : Obj.one ⟶ M.L := {((), [3, 1, 2])}
+def xc : Obj.one ⟶ M.L := ⟨({((), 3)} : Obj.one ⟶ M), ⟨({((), 1)} : Obj.one ⟶ M), ⟨({((), 2)} : Obj.one ⟶ M), nil⟩ ≫ cons⟩ ≫ cons⟩ ≫ cons
+def one1 : Obj.one ⟶ M.L := {((), [1])}
+def one1c : Obj.one ⟶ M.L := ⟨({((), 1)} : Obj.one ⟶ M), nil⟩ ≫ cons
+def nest : Obj.one ⟶ M.L.L := {((), [[1], [2, 3]])}
+def nestc : Obj.one ⟶ M.L.L := ⟨({((), [1])} : Obj.one ⟶ M.L), ⟨({((), [2, 3])} : Obj.one ⟶ M.L), nil⟩ ≫ cons⟩ ≫ cons
+def prs : Obj.one ⟶ (M × M).L := {((), [(1, 2), (3, 4)])}
+def prsc : Obj.one ⟶ (M × M).L := ⟨({((), (1, 2))} : Obj.one ⟶ M × M), ⟨({((), (3, 4))} : Obj.one ⟶ M × M), nil⟩ ≫ cons⟩ ≫ cons
 
-/-! Array literals (§c): two or more items juxtaposed, or `[…]`; an element position is one object over the
-    elements of all rows' arrays there, at any depth and on either side; printed as it is read. -/
+-- signed numbers: `Z = -3…3`; each verb on every pair of `Z`, a row exactly where the result is in `Z` and the
+-- divisor is not `0`
+abbrev Z : Obj := Obj.long
+def Z.U : Z ⟶ Z := range (-3) 3
+abbrev K : Obj := Obj.long
+def K.U : K ⟶ K := range 0 1
+def sx : K ⟶ Z := {(0, -1), (1, 2), (0, -3)}
+def lx : K ⟶ Z.L := Λ sx ≫ elems
+def dx : K ⟶ Z := sx - {(0, -3)}
+def dl : Z ⟶ Z := ({(-1, -1)} : Z ⟶ Z) - {(2, 2)}
+def s : Z ⟶ Z := succ Z.U
+def le : Z ⟶ Z := leq Z.U
+def lt : Z ⟶ Z := «<» Z.U
+def W : Z × Z ⟶ Z × Z := Z.U × Z.U
+def pl : Z × Z ⟶ Z := W ≫ plus ≫ Z.U
+def tm : Z × Z ⟶ Z := W ≫ Row.times ≫ Z.U
+def mi : Z × Z ⟶ Z := W ≫ minus ≫ Z.U
+def dv : Z × Z ⟶ Z := W ≫ Row.div ≫ Z.U
+def md : Z × Z ⟶ Z := W ≫ Row.mod ≫ Z.U
+def mx : Z × Z ⟶ Z := W ≫ Row.max ≫ Z.U
+def mn : Z × Z ⟶ Z := W ≫ Row.min ≫ Z.U
+-- `-5…-1` is a range
+abbrev Y : Obj := Obj.long
+def Y.U : Y ⟶ Y := range (-5) (-1)
+def ns : Y ⟶ Y := succ Y.U
 
-open Rel.Programs.prelude in
-rel_program arrs where
-    obj N = -3…9
-    obj K = {a,b}
-    x : 1 ⟶ [N] ≜ {(∗,3 1 2)}
-    xc : 1 ⟶ [N] ≜ ⟨{(∗,3)}, ⟨{(∗,1)}, ⟨{(∗,2)}, nil⟩cons⟩cons⟩cons
-    test x = xc
-    test {(∗,[3 1 2])} = xc
-    test {(∗,[1])} = ⟨{(∗,1)},nil⟩cons
-    test {(∗,[1] [2 3])} = ⟨{(∗,[1])},⟨{(∗,2 3)},nil⟩cons⟩cons
-    test {(∗,(1,2) (3,4))} = ⟨{(∗,(1,2))},⟨{(∗,(3,4))},nil⟩cons⟩cons
-    print x
-    print {(a b,1)}
-    print {(∗,(1,2) (3,4))}
-    print {(∗,[1] [2 3])}
-    print {((a,1 2),[3])}
-    print {(a,-1 2),(b,[])}
-    print {(∗,[1 2] [])}
-    print {(3 1 2,a b)}
-    print {(∗,[[]] [[1]])}
-
-#guard printed arrs.prints == ["{(∗, 3 1 2)}", "{(a b, 1)}", "{(∗, (1, 2) (3, 4))}", "{(∗, [1] [2 3])}",
-  "{((a, 1 2), [3])}", "{(a, -1 2), (b, [])}", "{(∗, [1 2] [])}", "{(3 1 2, a b)}", "{(∗, [[]] [[1]])}"]
-#guard (get arrs.expanded "x" .one (.arr .long)).map (·.toList) == some [((), [(3 : Int64), 1, 2])]
--- a printed literal reads back as itself
-#eval trips ["{(∗, 3 1 2)}", "{(∗, [1] [2 3])}", "{((a, 1 2), [3])}", "{(b, [])}", "{(∗, (1, 2) (3, 4))}"]
--- an element position whose arrays are all empty, a word in no object, rows nesting differently, a comma
-def arrE : String := "obj N = 0…9\n"
-def emptyErr : String := "the object of [] cannot be read off an empty array: write nil(A,[O])"
--- nothing determines the object: the error at the literal
-#eval errAt (arrE ++ "print {(∗,[])}\n") 2 emptyErr (col := some 7)
-#eval errAt (arrE ++ "print {(∗,[[]] [])}\n") 2 emptyErr (col := some 7)
-#eval errAt (arrE ++ "print {(∗,[])} ∪ {(∗,[])}\n") 2 emptyErr (col := some 7)
--- an untyped definition names the type its body has, the object left open a variable
-#eval errAt (arrE ++ "e ≜ {(∗,[])}\n") 2 "`e` has no type; it is e : 1 ⟶ [A]"
--- the context determines it (§c): the other side of a check, the other operand, the declared type, the
--- composition, the pair
-open Rel.Programs.prelude in
-rel_program arrCtx where
-    obj N = 0…9
-    obj K = {a,b}
-    e : 1 ⟶ [N] ≜ nil
-    x : 1 ⟶ [N] ≜ {(∗,1 2)}
-    test e = {(∗,[])}
-    test {(∗,[])} = e
-    test e ⊑ {(∗,[])}
-    test x ∪ {(∗,[])} = {(∗,1 2),(∗,[])}
-    test x ∩ {(∗,[])} = 𝟘(1,[N])
-    test x − {(∗,[])} = x
-    d : 1 ⟶ [N] ≜ {(∗,[])}
-    test d = e
-    nn : 1 ⟶ [[N]] ≜ {(∗,[[]])}
-    test nn = ⟨e,nil⟩cons
-    c : 1 ⟶ N ≜ {(∗,[])}{([],3),([1],4)}
-    test c = {(∗,3)}
-    test ⟨{(∗,[])},{(∗,a)}⟩ = ⟨e,{(∗,a)}⟩
-    test {(∗,[] [3])} = ⟨e,⟨{(∗,[3])},nil⟩cons⟩cons
-    print d
-    print nn
-#guard printed arrCtx.prints == ["{(∗, [])}", "{(∗, [[]])}"]
--- words two objects hold: open too, fixed by the context, else the error at the literal
-def twoObjs : String := "obj A = {a,b}\nobj B = {a,c}\n"
-open Rel.Programs.prelude in
-rel_program twoObjsX where
-    obj A = {a,b}
-    obj B = {a,c}
-    x : A ⟶ B ≜ {(a,a)}
-    print x
-#guard printed twoObjsX.prints == ["{(a, a)}"]
-#eval errAt (twoObjs ++ "print {(a,c)}\n") 3 "the elements [a] are in [B, A]; write the literal after its object" (col := some 7)
--- a wrong expectation is a failed check, not an object error
-/-- error: rel_program Rel.Lang.Test.wrongCheck: line 139, col 5: claim failed: x = {(∗, 1 2)}, {(∗, [])} = {(∗, [])} -/
+/--
+warning: #rel_compile: no `Rel.Lang.Test.literals.e0.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.a.den`: simp leaves the run term's side with [Relation.Comp, Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.f.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.xc.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.one1c.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.nestc.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.prsc.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.lx.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.W.den`: simp leaves the run term's side with [Relation.Comp, Prod, Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.pl.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.tm.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.mi.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.dv.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.md.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.mx.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Lang.Test.literals.mn.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+-/
 #guard_msgs in
-open Rel.Programs.prelude in
-rel_program wrongCheck where
-    obj N = 0…9
-    x : 1 ⟶ [N] ≜ {(∗,1 2)}
-    test x = {(∗,[])}
--- `test` is decided by the run as a `check` is: it holds here, and a wrong one is an error
-open Rel.Programs.prelude in
-rel_program testHolds where
-    obj N = 0…9
-    x : 1 ⟶ [N] ≜ {(∗,1 2)}
-    test x = {(∗,1 2)}
-/-- error: rel_program Rel.Lang.Test.testFails: line 152, col 5: claim failed: x = {(∗, 1 2)}, {(∗, [])} = {(∗, [])} -/
-#guard_msgs in
-open Rel.Programs.prelude in
-rel_program testFails where
-    obj N = 0…9
-    x : 1 ⟶ [N] ≜ {(∗,1 2)}
-    test x = {(∗,[])}
--- integer words no declared object holds take the one shared unlisted number object (`litBase`, as `at(k)`'s)
-open Rel.Programs.prelude in
-rel_program defaulted where
-    obj N = 0…9
-    print {(∗,1 12)}
-#guard defaulted.prints == ["{(∗, 1 12)} = {(∗, 1 12)}"]
-#eval errAt (arrE ++ "e ≜ {(∗,1 2),(∗,3)}\n") 2
-  "the rows of a literal nest alike: found 3, expected the form of 1 2"
-#eval errAt (arrE ++ "e ≜ {(∗,(1,2) 3)}\n") 2 "the rows of a literal nest alike: found 3, expected the form of (1, 2)"
+#rel_compile prog
 
-/-! Signed numbers (§a, §c): a range `-3…3`, signed literal words, `succ ≤ <` and the value verbs on it, each
-    against Lean's `Int` (`div` floors and `mod` takes the divisor's sign, as q's: `Int.fdiv`, `Int.fmod`); a print
-    lists numbers by value. -/
+#guard (prog.Ls.map Tab.toList).toOption == some [((0, 0), (1, 1)), ((1, 1), (0, 0))]
+#guard (prog.g1.map Tab.toList).toOption == some [((0, 0), (0, 0))]
+#guard (prog.g2.map Tab.toList).toOption == some [((1, 1), (1, 1))]
+#guard (prog.e0.map Tab.toList).toOption == some [((), [])]
+#guard (prog.f.map Tab.toList).toOption == some [((0, 1), 1)]
+#guard (prog.x.map Tab.toList).toOption == some [((), [3, 1, 2])]
+#guard (do pure ((← prog.x.map Tab.toList) == (← prog.xc.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.one1.map Tab.toList) == (← prog.one1c.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.nest.map Tab.toList) == (← prog.nestc.map Tab.toList))).toOption == some true
+#guard (do pure ((← prog.prs.map Tab.toList) == (← prog.prsc.map Tab.toList))).toOption == some true
 
-def zs : List Int := (List.range 7).map fun k : Nat => (k : Int) - 3
-open Rel.Programs.prelude in
-rel_program signed where
-    obj Z = -3…3
-    obj K = {a,b}
-    x : K ⟶ Z ≜ {(a,-1),(b,2),(a,-3)} -- a comment, after a signed literal
-    print x
-    print Λ(x)
-    print x − {(a,-3)}
-    print {(-1,-1)}−{(2,2)}
-    s : Z ⟶ Z ≜ 𝟙(Z) succ
-    le : Z ⟶ Z ≜ 𝟙(Z) ≤
-    lt : Z ⟶ Z ≜ 𝟙(Z) <
-    W : Z×Z ⟶ Z×Z ≜ 𝟙(Z×Z)
-    pl : Z×Z ⟶ Z ≜ W plus
-    tm : Z×Z ⟶ Z ≜ W times
-    mi : Z×Z ⟶ Z ≜ W minus
-    dv : Z×Z ⟶ Z ≜ W div
-    md : Z×Z ⟶ Z ≜ W mod
-    mx : Z×Z ⟶ Z ≜ W max
-    mn : Z×Z ⟶ Z ≜ W min
-
-def ints (R : Tab .long .long) : List (Int × Int) := R.toList.map fun (a, b) => (a.toInt, b.toInt)
-
-#guard signed.prints == ["x = {(a, -3), (a, -1), (b, 2)}", "Λ(x) = {(a, {-3,-1}), (b, {2})}",
-  "x − {(a, -3)} = {(a, -1), (b, 2)}", "{(-1, -1)} − {(2, 2)} = {(-1, -1)}"]
+#guard (prog.sx.map (·.toList.isPerm [(0, -3), (0, -1), (1, 2)])).toOption == some true
+#guard (prog.dx.map (·.toList.isPerm [(0, -1), (1, 2)])).toOption == some true
+#guard (prog.dl.map (·.toList.isPerm [(-1, -1)])).toOption == some true
+#guard (prog.lx.map (·.toList.isPerm [(0, [-3, -1]), (1, [2])])).toOption == some true
 -- `succ` at `-1` gives `0`, at the top `3` nothing; `≤`, `<` the numeric order
-#guard (get signed.expanded "s" .long .long).map ints == some ((zs.filter (· < 3)).map fun a => (a, a + 1))
-#guard [("le", fun (a b : Int) => decide (a ≤ b)), ("lt", fun a b => decide (a < b))].all fun (n, f) =>
-  match get signed.expanded n .long .long with
-  | some R => sameSet (ints R) ((zs.flatMap fun a => zs.map (a, ·)).filter fun (a, b) => f a b)
+#guard let zs : List Int := (List.range 7).map fun k : Nat => (k : Int) - 3
+  let ints (R : Tab .long .long) : List (Int × Int) := R.toList.map fun (a, b) => (a.toInt, b.toInt)
+  (prog.s.map fun R => (ints R).isPerm ((zs.filter (· < 3)).map fun a => (a, a + 1))).toOption == some true
+#guard let zs : List Int := (List.range 7).map fun k : Nat => (k : Int) - 3
+  let ints (R : Tab .long .long) : List (Int × Int) := R.toList.map fun (a, b) => (a.toInt, b.toInt)
+  [(prog.le, fun (a b : Int) => decide (a ≤ b)), (prog.lt, fun a b => decide (a < b))].all fun (R, f) =>
+  match R.toOption with
+  | some R => (ints R).isPerm ((zs.flatMap fun a => zs.map (a, ·)).filter fun (a, b) => f a b)
   | none => false
--- each verb on every pair of `Z`: a row exactly where the result is in `Z` and the divisor is not `0`
-#guard [("pl", fun (a b : Int) => some (a + b)), ("tm", fun a b => some (a * b)), ("mi", fun a b => some (a - b)),
-    ("dv", fun a b => if b == 0 then none else some (a.fdiv b)),
-    ("md", fun a b => if b == 0 then none else some (a.fmod b)),
-    ("mx", fun a b => some (max a b)), ("mn", fun a b => some (min a b))].all fun (n, f) =>
-  match get signed.expanded n (.prod .long .long) .long with
-  | some R => sameSet (R.toList.map fun ((a, b), c) => ((a.toInt, b.toInt), c.toInt))
+#guard let zs : List Int := (List.range 7).map fun k : Nat => (k : Int) - 3
+  let ints (R : Tab .long .long) : List (Int × Int) := R.toList.map fun (a, b) => (a.toInt, b.toInt)
+  [(prog.pl, fun (a b : Int) => some (a + b)), (prog.tm, fun a b => some (a * b)), (prog.mi, fun a b => some (a - b)),
+    (prog.dv, fun a b => if b == 0 then none else some (a.fdiv b)),
+    (prog.md, fun a b => if b == 0 then none else some (a.fmod b)),
+    (prog.mx, fun a b => some (max a b)), (prog.mn, fun a b => some (min a b))].all fun (R, f) =>
+  match R.toOption with
+  | some R => (R.toList.map fun ((a, b), c) => ((a.toInt, b.toInt), c.toInt)).isPerm
       ((zs.flatMap fun a => zs.map (a, ·)).filterMap fun (a, b) =>
         (f a b).bind fun c => if zs.contains c then some ((a, b), c) else none)
   | none => false
--- `-5…-1` is a range; `3…-3` is empty, refused at its last number; a word other than a number is no range bound
-open Rel.Programs.prelude in
-rel_program negRange where
-    obj Z = -5…-1
-    print 𝟙(Z) succ
-#guard negRange.prints == ["𝟙(Z) succ = {(-5, -4), (-4, -3), (-3, -2), (-2, -1)}"]
-#eval errAt "obj X = {A}\nobj Z = 3…-3\n" 2 "the range 3…-3 is empty: -3 is below 3" (col := some 11)
-open Rel.Programs.prelude in
-rel_program outRange where
-    obj Z = -3…3
-    print {(-4,0)}
-#guard outRange.prints == ["{(-4, 0)} = {(-4, 0)}"]
-#eval trips ["{(A, -1)}", "{((-1, B), -20)}", "R − S"]
+#guard let zs : List Int := (List.range 7).map fun k : Nat => (k : Int) - 3
+  let ints (R : Tab .long .long) : List (Int × Int) := R.toList.map fun (a, b) => (a.toInt, b.toInt)
+  (prog.ns.map fun R => (ints R).isPerm [(-5, -4), (-4, -3), (-3, -2), (-2, -1)]).toOption == some true
 
-
-end Rel.Lang.Test
+end Rel.Lang.Test.literals
