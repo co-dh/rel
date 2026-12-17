@@ -182,14 +182,14 @@ theorem bagifyRecipLe (zero : Obj.one ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N) (
     `⟨g ≤, m ≤⟩ ⟨g, α cost⟩° α ⊑ α R` — a job whose penalty is at most the last penalty, put after a schedule costing
     at most the cost before the last job, gives a schedule costing at most the whole. One step per reason: `cost`
     entire (`hE`), `α cost = ⟨g, α cost⟩ bmax` (`habs`, the last penalty is below the cost), `⟨g, α cost⟩` simple
-    (`hP`), `bmax` monotone (`hb`, after pairing absorbs the product), (10.4) `costAlgBmax`, the definition of `R`. -/
+    (`hg`, `hc`: both are maps), `bmax` monotone (`hb`, after pairing absorbs the product), (10.4) `costAlgBmax`, the definition of `R`. -/
 theorem tardyTail (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N)
     (hnil : nil ≫ cost = zero) (hsnoc : Row.snoc ≫ cost = ⟨π₁ ≫ cost, penalty⟩ ≫ bmax)
     (hcomm : ⟨π₂, π₁⟩ ≫ bmax = bmax) (hz : ⟨zero, zero⟩ ≫ bmax = zero) (hE : 𝟙 ≤ cost ≫ cost°)
     (habs : ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost
       = ⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ ≫ bmax)
-    (hP : (⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ : Obj.one + (A.L × A) ⟶ N × N)° ≫
-      ⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ ≤ 𝟙)
+    (hg : (g zero penalty)° ≫ g zero penalty ≤ 𝟙)
+    (hc : (([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost)° ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost ≤ 𝟙)
     (hb : (ge° × ge°) ≫ bmax ≤ bmax ≫ ge°) :
     ⟨g zero penalty ≫ ge°, m zero cost ≫ ge°⟩
         ≫ (⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ : Obj.one + (A.L × A) ⟶ N × N)°
@@ -204,7 +204,8 @@ theorem tardyTail (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N ×
     _ = ⟨g zero penalty ≫ ge°, m zero cost ≫ ge°⟩
         ≫ (⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ : Obj.one + (A.L × A) ⟶ N × N)°
         ≫ ⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ ≫ bmax ≫ cost° := by rel_step [] habs
-    _ ≤ ⟨g zero penalty ≫ ge°, m zero cost ≫ ge°⟩ ≫ bmax ≫ cost° := by rel_step [] hP
+    _ ≤ ⟨g zero penalty ≫ ge°, m zero cost ≫ ge°⟩ ≫ bmax ≫ cost° := by
+        rel_step [] (Core.Rel.rpair_simple hg hc)
     _ = ⟨g zero penalty, m zero cost⟩ ≫ (ge° × ge°) ≫ bmax ≫ cost° := by
         rel_step [] (pairProd (g zero penalty) (m zero cost) ge° ge°)
     _ ≤ ⟨g zero penalty, m zero cost⟩ ≫ bmax ≫ ge° ≫ cost° := by rel_step [] hb

@@ -1150,6 +1150,15 @@ theorem pair_comp_prod (h : Tabulates p q ⊤) (h' : Tabulates p' q' ⊤) (hM : 
         by rel_step [] (inf_of_le_left (pair_comp_prod_le (p' := p') (q' := q') h X' Y' T U))
     _ = pair p' q' (X' ≫ T) (Y' ≫ U) := inf_of_le_right (pair_comp_prod_ge h h' hM X' Y' T U)
 
+/-- `⟨R, S⟩ ⟨q, p⟩ = ⟨S, R⟩`: the swap exchanges the components of a pair; `⟨R, S⟩` read over the swapped
+    tabulation `(q, p)` is `⟨S, R⟩` there (`⊓` commutes), then absorption (5.3) at `𝟙 × 𝟙`. -/
+theorem pair_swap {Q : C} {s : Q ⟶ B} {t : Q ⟶ A} (h : Tabulates p q ⊤) (h' : Tabulates s t ⊤) (R : X ⟶ A)
+    (S : X ⟶ B) : pair p q R S ≫ pair s t q p = pair s t S R :=
+  calc pair p q R S ≫ pair s t q p = pair q p S R ≫ pair s t (q ≫ 𝟙 B) (p ≫ 𝟙 A) := by
+        rel_step [pair] (inf_comm (R ≫ p°) (S ≫ q°))
+    _ = pair s t (S ≫ 𝟙 B) (R ≫ 𝟙 A) := pair_comp_prod (Tabulates.swap h recip_top) h' h' S R (𝟙 B) (𝟙 A)
+    _ = pair s t S R := by rel_step [] rfl
+
 /-- `⟨p, q⟩ = 𝟙`: the projections pair to the identity, `≤` joint monic, `≥` both entire. -/
 theorem pair_self (h : Tabulates p q ⊤) : pair p q p q = 𝟙 P :=
   calc pair p q p q = pair p q p q ⊓ 𝟙 P := by rel_step [pair] (inf_of_le_left (Tabulates.joint h))
@@ -2582,6 +2591,11 @@ theorem rpair_rprodMap {ε : Type u} (R : Rel γ α) (S : Rel γ β) (T : Rel α
         rel_step [] (rpair_comp_eq_rprodMap T U)
     _ = rpair (R ≫ T) (S ≫ U) := by
         rel_step [rpair_eq_pair] (Allegory.pair_comp_prod (C := RelObj) isProduct isProduct (isProduct (α := δ) (β := β)) R S T U)
+
+/-- `⟨R,S⟩ ⟨π₂,π₁⟩ = ⟨S,R⟩`: `Allegory.pair_swap` at `isProduct`. -/
+theorem rpair_swap (R : Rel γ α) (S : Rel γ β) : rpair R S ≫ rpair Rel.π₂ Rel.π₁ = rpair S R :=
+  calc rpair R S ≫ rpair Rel.π₂ Rel.π₁ = rpair S R := by
+        rel_step [rpair_eq_pair] (Allegory.pair_swap (C := RelObj) isProduct isProduct R S)
 
 /-- `inl [R,S] = R`. -/
 theorem inl_junc (R : Rel α γ) (S : Rel β γ) : inl ≫ junc R S = R :=
