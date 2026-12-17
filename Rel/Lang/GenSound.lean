@@ -18,6 +18,7 @@ public import Rel.RepCataSound
 public import Rel.RepCataLink
 public import Rel.RepTreeMapSound
 public import Rel.RepPull
+public import Rel.Lang.FilterSound
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -1770,6 +1771,16 @@ theorem Tm.compGen_sound {A B C : Obj} (ρ : Val) (P : {D : Obj} → Tm D C → 
       · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
     · exact GenK.comp_sound hr (hc _ _ hP).1 wr (hc _ _ hP).2
 
+/-- TEMP -/
+theorem Tm.filterGen_wf {A B C D : Obj} {f : Tm A B} {xc : Rel C D} {other : Rel C D → Rel A B} (hxw : xc.Wf)
+    (ho : (other xc).Wf) : (Tm.filterGen f xc other).Wf := sorry
+
+/-- TEMP -/
+theorem Tm.filterGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B}
+    (ρ : Val) (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
+    (ho : ∀ K, K.WF → (other xc).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩])) :
+    ∀ K, K.WF → (Tm.filterGen f xc other).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩]) := sorry
+
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`**: only `comp` builds one (`GenK.comp_wf`), a variable reads
     `η`'s, and every other op returns tables. -/
 theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
@@ -1791,11 +1802,14 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
     · exact (primGen_ok r _ _ [] fun _ h => nomatch h).1
     · exact (primGen_ok r _ _ xs hx).1
   case arg C D f x =>
-    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;>
-      simp only [Tm.gen, Tm.argGen] <;> refine (H x (by omega)).2 η _ _ hη fun y hy => ?_ <;>
-      rcases List.mem_cons.1 hy with rfl | hy
-    any_goals exact c f (by omega) η hη
-    all_goals first | exact hx y hy | simp at hy
+    have hw (η : Code) (hη : η.Wf) (xs : Codes) (ds : List Bool) (hx : ∀ y ∈ xs, y.2.2.Wf) :
+        (Tm.argGen η x (⟨C, D, f.code η⟩ :: xs) ds).Wf :=
+      (H x (by omega)).2 η _ _ hη fun y hy => by
+        rcases List.mem_cons.1 hy with rfl | hy
+        exacts [c f (by omega) η hη, hx y hy]
+    refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
+    · exact Tm.filterGen_wf (c f (by omega) η hη) (hw η hη [] _ fun _ h => nomatch h)
+    · exact hw η hη xs _ hx
   case call ks _ _ _ b =>
     refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
     · split
@@ -1899,7 +1913,8 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
         ⟨by rw [dif_pos ⟨rfl, rfl⟩]; exact code_of ((ihx (by omega)).1 η ρ hl.2 hs), hr⟩
     refine ⟨fun η ρ hl hs => ?_, fun η ρ xs ss ds hl hs hx hr => ?_⟩ <;>
       simp only [Tm.GenHyp] at hl <;> simp only [Tm.gen, Tm.den, Tm.argGen, Tm.argDen]
-    · exact step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial
+    · exact Tm.filterGen_reps ρ (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
+        (step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial)
     · exact step η ρ xs ss _ hl hs hx hr
   -- a slot where the table has one (`Codes.Shares`; its meaning is the body's under no variable, `Val.args ks []`),
   -- else the body under its arguments bound at `ks` (`Sound.args`), whatever the caller's `η`, `ρ`; same table
