@@ -49,7 +49,7 @@ Rel.Core.Rel.mu_keyOf|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.mu_le|not proved by one calc
 Rel.Core.Rel.mu_mono|not proved by one calc
 Rel.Core.Rel.mu_prefixed|its statement uses [Monotone]; not proved by one calc
-Rel.Core.Rel.mu_rolling|its statement uses [Monotone]; projects .symm, which is no direction of an ↔ or a Galois connection; cites [OrderHom.map_lfp_comp], which is no Rel declaration; cites [congrArg], which is no Rel declaration
+Rel.Core.Rel.mu_rolling|its statement uses [Monotone]; projects to [Eq.symm], which is no direction of an ↔ or a Galois connection; cites [OrderHom.map_lfp_comp], which is no Rel declaration; cites [congrArg], which is no Rel declaration
 Rel.Core.Rel.nu_eq_sSup|its statement uses [SupSet.sSup, Set.ofPred]; not proved by one calc
 Rel.Core.Rel.nu_fix|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.nu_mono|not proved by one calc
