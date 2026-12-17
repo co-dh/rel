@@ -17,8 +17,16 @@ abbrev N : Obj := Obj.long
 abbrev Trade : Obj := (N × N) × N
 /-- the rows of `t` whose qty is above 100 (`100 < qty`), renumbered (`filterBy`), their sym and px: `filterBy` is
     typed at `Obj.long`, which `N` is -/
-def big (t : N ⟶ Trade) : N ⟶ N × N := filterBy 𝟙 (dom (π₂ ≫ («<» 𝟙)° ≫ ({(100, ())} : N ⟶ Obj.one))) t ≫ π₁
-def bigPx (t : N ⟶ Trade) : N ⟶ N := big t ≫ π₂
+def big {K : Obj} (t : N ⟶ (K × N) × N) : N ⟶ K × N :=
+  filterBy 𝟙 (dom (π₂ ≫ («<» 𝟙)° ≫ ({(100, ())} : N ⟶ Obj.one))) t ≫ π₁
+def bigPx {K : Obj} (t : N ⟶ (K × N) × N) : N ⟶ N := big t ≫ π₂
+/-- the old `tradesIO.pxOf`: each symbol to the px of its rows in `big` -/
+def pxOf {K : Obj} (t : N ⟶ (K × N) × N) : K ⟶ N := (big t ≫ π₁)° ≫ big t ≫ π₂
+/-- the symbols of `TestIOMain`'s CSV: a run instantiates an object variable at `general`, so the CSV's `sym` column
+    is read by `big` and `pxOf` at `S` -/
+abbrev S : Obj := .atom .sym
+def bigS (t : N ⟶ (S × N) × N) : N ⟶ S × N := big t
+def pxOfS (t : N ⟶ (S × N) × N) : S ⟶ N := pxOf t
 
 /-- the tables of the old `where t ≜ …` -/
 def t₁ : N ⟶ Trade := {(0, ((0, 10), 500)), (1, ((1, 20), 50))}
