@@ -145,15 +145,15 @@ commutes past. -/
     ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons ≤ (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q :=
   calc ⟨π₁ ≫ p, π₂ ≫ Q⟩ ≫ cons
     -- ⟨π₁ p, π₂ Q⟩ = p × Q
-    _ = (p × Q) ≫ cons := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_comp_eq_rprodMap p Q)
+    _ = (p × Q) ≫ cons := by rel_step [] (Core.Rel.rpair_comp_eq_rprodMap p Q)
     -- the product relator keeps composition: p × Q = (p × 𝟙)(𝟙 × Q)
-    _ = (p × 𝟙) ≫ (𝟙 × Q) ≫ cons := by rel_step [prod] (Core.BiRelator.prod.map_comp p (𝟙 : A ⟶ A) (𝟙 : A.L ⟶ A.L) Q)
+    _ = (p × 𝟙) ≫ (𝟙 × Q) ≫ cons := by rel_step [] (Core.BiRelator.prod.map_comp p (𝟙 : A ⟶ A) (𝟙 : A.L ⟶ A.L) Q)
     -- 𝟙 × Q = ⟨π₁, π₂ Q⟩
-    _ = (p × 𝟙) ≫ ⟨π₁, π₂ ≫ Q⟩ ≫ cons := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_fst_eq_rprodMap Q)
+    _ = (p × 𝟙) ≫ ⟨π₁, π₂ ≫ Q⟩ ≫ cons := by rel_step [] (Core.Rel.rpair_fst_eq_rprodMap Q)
     -- the premise
     _ ≤ (p × 𝟙) ≫ cons ≫ Q := by rel_step [] hQ
     -- p × 𝟙 = ⟨π₁ p, π₂⟩
-    _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q := by rel_step [pair, prod, π₁, π₂] (Core.Rel.rpair_snd_eq_rprodMap p)
+    _ = (⟨π₁ ≫ p, π₂⟩ ≫ cons) ≫ Q := by rel_step [] (Core.Rel.rpair_snd_eq_rprodMap p)
 
 /-- `nil = ⊤ nil₁`: the empty list at any source factors through the unit, by `Λ` fusion at the map `⊤ : A ⟶ 1`. -/
 @[rel law] theorem nilTop : (nil : A ⟶ B.L) = (⊤ : A ⟶ Obj.one) ≫ (nil : Obj.one ⟶ B.L) :=

@@ -1,6 +1,7 @@
 import Rel.Lang.RelAttr
 import Rel.Run.Lang.Embed
 import Rel.Lang.GenSound
+import Rel.Lang.Hom
 
 /-! The `@[rel]` attribute and the program-module linter (`Rel.Lang.RelAttr`, `doc/rel-lean-subset.zh.typ` §6): an
     accepted ported module and an accepted old one, and each refused form, pinned to its exact message. -/
@@ -87,7 +88,7 @@ theorem notCalc : (s : α → α → Prop) = r := rfl
 
 -- (5) a calc step by another tactic
 /--
-error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 94: a step is a cited Rel theorem or `by rel_step [d, …] h`; no other tactic
+error: `Rel.Lang.TestRelAttr.otherTactic`, calc step at line 95: a step is a cited Rel theorem or `by rel_step [d, …] h`; no other tactic
 -/
 #guard_msgs in
 theorem otherTactic : (s : α → α → Prop) = r := calc
@@ -95,7 +96,7 @@ theorem otherTactic : (s : α → α → Prop) = r := calc
 
 -- (6) a calc step citing a theorem that is no Rel declaration
 /--
-error: `Rel.Lang.TestRelAttr.citesOther`, calc step at line 102: `[Eq.refl]` is no Rel declaration
+error: `Rel.Lang.TestRelAttr.citesOther`, calc step at line 103: `[Eq.refl]` is no Rel declaration
 -/
 #guard_msgs in
 theorem citesOther : (r : α → α → Prop) = Eq := calc
@@ -131,7 +132,7 @@ theorem unfoldOnly : (s : α → α → Prop) = r := calc
 
 -- (13) a calc inside a step: the chain is one flat calc
 /--
-error: `Rel.Lang.TestRelAttr.nested`, calc step at line 139: a calc inside a step; flatten it into the chain, or prove the side fact as its own theorem and cite it
+error: `Rel.Lang.TestRelAttr.nested`, calc step at line 140: a calc inside a step; flatten it into the chain, or prove the side fact as its own theorem and cite it
 -/
 #guard_msgs in
 theorem nested : (s : α → α → Prop) = Eq := calc
@@ -140,7 +141,7 @@ theorem nested : (s : α → α → Prop) = Eq := calc
 
 -- (14) a step that is a bare Lean term
 /--
-error: `Rel.Lang.TestRelAttr.bare`, calc step at line 148: `Lean.Parser.Term.show` is a bare Lean term; a step is a cited Rel theorem applied to Rel terms, or `by rel_step [d, …] h`
+error: `Rel.Lang.TestRelAttr.bare`, calc step at line 149: `Lean.Parser.Term.show` is a bare Lean term; a step is a cited Rel theorem applied to Rel terms, or `by rel_step [d, …] h`
 -/
 #guard_msgs in
 theorem bare : (s : α → α → Prop) = Eq := calc
@@ -153,7 +154,7 @@ theorem iffDir (h : (r : α → α → Prop) = Eq ↔ (r : α → α → Prop) =
   _ = Eq := (h).1 rEq
 
 /--
-error: `Rel.Lang.TestRelAttr.andProj`, calc step at line 161: `(h).1` elaborates to [And.left], no direction of an `↔` or a Galois connection ([Iff.mp, Iff.mpr, GaloisConnection.le_u, GaloisConnection.l_le, GaloisConnection.le_iff_le])
+error: `Rel.Lang.TestRelAttr.andProj`, calc step at line 162: `(h).1` elaborates to [And.left], no direction of an `↔` or a Galois connection ([Iff.mp, Iff.mpr, GaloisConnection.le_u, GaloisConnection.l_le, GaloisConnection.le_iff_le])
 -/
 #guard_msgs in
 theorem andProj (h : (r : α → α → Prop) = Eq ∧ (r : α → α → Prop) = Eq) : (s : α → α → Prop) = Eq := calc
@@ -217,5 +218,25 @@ error: `Rel.Lang.TestRelAttr.handProg'` is defined in the program module Rel.Pro
 def handProg' : Program := []
 
 run_cmd Lean.modifyEnv fun e => e.setMainModule `Rel.Lang.TestRelAttr
+
+/-! `rel_step` sees through the program shells `⟨R,S⟩ [R,S] R × S π₁ π₂ inl inr`: a Core law closes on them alone and
+    inside a context, with no unfold list. -/
+
+section Shells
+open Rel Rel.Prog
+variable {A B C D : Obj}
+
+example (R : A ⟶ B) (S : A ⟶ C) : ⟨R, S⟩ ≫ ⟨π₂, π₁⟩ = ⟨S, R⟩ := by rel_step [] (Core.Rel.rpair_swap R S)
+
+example (X : D ⟶ A) (R : A ⟶ B) (S : A ⟶ C) (Y : C × B ⟶ D) : X ≫ ⟨R, S⟩ ≫ ⟨π₂, π₁⟩ ≫ Y = X ≫ ⟨S, R⟩ ≫ Y := by
+  rel_step [] (Core.Rel.rpair_swap R S)
+
+example (X : D ⟶ A + B) (R : A ⟶ C) (S : B ⟶ C) (T : C ⟶ D) : X ≫ [R, S] ≫ T = X ≫ [R ≫ T, S ≫ T] := by
+  rel_step [] (Core.Rel.junc_comp R S T)
+
+example (X : D ⟶ A) (R : A ⟶ B) (S : A ⟶ C) (T : B ⟶ D) (U : C ⟶ D) : X ≫ ⟨R, S⟩ ≫ (T × U) = X ≫ ⟨R ≫ T, S ≫ U⟩ := by
+  rel_step [] (Core.Rel.rpair_rprodMap R S T U)
+
+end Shells
 
 end Rel.Lang.TestRelAttr

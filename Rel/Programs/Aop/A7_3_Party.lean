@@ -29,7 +29,7 @@ variable {A B : Obj}
 /-- Freyd.Alg.RelSet.Party.chooseR_monotonic (07-optimisation.typ:1306), `choose = π₁ ⊔ π₂`: `(R × R)° choose ≤ choose R°`
 for any `R`. -/
 theorem chooseRMonotonic (R : B ⟶ B) : (R × R)° ≫ (π₁ ⊔ π₂) ≤ (π₁ ⊔ π₂) ≫ R° :=
-  calc (R × R)° ≫ (π₁ ⊔ π₂) = (R° × R°) ≫ (π₁ ⊔ π₂) := by rel_step [prod] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
+  calc (R × R)° ≫ (π₁ ⊔ π₂) = (R° × R°) ≫ (π₁ ⊔ π₂) := by rel_step [] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
     _ = (R° × R°) ≫ π₁ ⊔ (R° × R°) ≫ π₂ := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (R° × R°) π₁ π₂)
     _ ≤ π₁ ≫ R° ⊔ π₂ ≫ R° := sup_le_sup (prodCompFst R° R°) (prodCompSnd R° R°)
     _ = (π₁ ⊔ π₂) ≫ R° := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) π₁ π₂ R°)
@@ -40,7 +40,7 @@ theorem branchMonotonic (R : A.L ⟶ A.L) (g : A.L × A.L ⟶ A.L) (h : A × A.L
     (hg : (R × R)° ≫ g ≤ g ≫ R°) (hh : (𝟙 × R°) ≫ h ≤ h ≫ R°) (hC : L R° ≫ C ≤ C ≫ R°) :
     (𝟙 × L (R × R)°) ≫ (𝟙 × L g ≫ C) ≫ h ≤ ((𝟙 × L g ≫ C) ≫ h) ≫ R° :=
   calc (𝟙 × L (R × R)°) ≫ (𝟙 × L g ≫ C) ≫ h = (𝟙 × L (R × R)° ≫ L g ≫ C) ≫ h := by
-        rel_step [prod] (Core.BiRelator.map_comp Core.BiRelator.prod (α := A.El) 𝟙 𝟙 (L (R × R)°) (L g ≫ C))
+        rel_step [] (Core.BiRelator.map_comp Core.BiRelator.prod (α := A.El) 𝟙 𝟙 (L (R × R)°) (L g ≫ C))
     _ = (𝟙 × L ((R × R)° ≫ g) ≫ C) ≫ h := by rel_step [L] (Core.listRelator.map_comp (R × R)° g)
     _ ≤ (𝟙 × L (g ≫ R°) ≫ C) ≫ h :=
         Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl
@@ -49,7 +49,7 @@ theorem branchMonotonic (R : A.L ⟶ A.L) (g : A.L × A.L ⟶ A.L) (h : A × A.L
     _ ≤ (𝟙 × L g ≫ C ≫ R°) ≫ h :=
         Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl (Core.Rel.comp_mono le_rfl hC)) le_rfl
     _ = (𝟙 × L g ≫ C) ≫ (𝟙 × R°) ≫ h := by
-        rel_step [prod] (Core.BiRelator.map_comp Core.BiRelator.prod (α := A.El) 𝟙 𝟙 (L g ≫ C) R°)
+        rel_step [] (Core.BiRelator.map_comp Core.BiRelator.prod (α := A.El) 𝟙 𝟙 (L g ≫ C) R°)
     _ ≤ (𝟙 × L g ≫ C) ≫ h ≫ R° := Core.Rel.comp_mono le_rfl hh
     _ = ((𝟙 × L g ≫ C) ≫ h) ≫ R° := by rel_step [] rfl
 
@@ -78,9 +78,9 @@ theorem partyMono (R : A.L ⟶ A.L) (C : A.L.L ⟶ A.L) (hh : (𝟙 × R°) ≫ 
           Core.Rel.rpair_mono (branchMonotonic R π₂ cons C (le_trans (Core.Rel.comp_mono
             (ge_of_eq (Core.BiRelator.map_recip Core.BiRelator.prod R R)) le_rfl) (prodCompSnd R° R°)) hh hC) (excludeMonotonic R (π₁ ⊔ π₂) C (chooseRMonotonic R) hC)
     _ = ⟨(𝟙 × L π₂ ≫ C) ≫ cons, π₂ ≫ L (π₁ ⊔ π₂) ≫ C⟩ ≫ (R° × R°) := by
-          rel_step [pair, prod] (Core.Rel.rpair_rprodMap ((𝟙 × L π₂ ≫ C) ≫ cons) (π₂ ≫ L (π₁ ⊔ π₂) ≫ C) R° R°)
+          rel_step [] (Core.Rel.rpair_rprodMap ((𝟙 × L π₂ ≫ C) ≫ cons) (π₂ ≫ L (π₁ ⊔ π₂) ≫ C) R° R°)
     _ = ⟨(𝟙 × L π₂ ≫ C) ≫ cons, π₂ ≫ L (π₁ ⊔ π₂) ≫ C⟩ ≫ (R × R)° := by
-          rel_step [prod] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
+          rel_step [] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
 
 end Rel.Programs.Aop
 

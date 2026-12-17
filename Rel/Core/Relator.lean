@@ -225,6 +225,10 @@ def comp (B : BiRelator El) (F G : Relator El) : Relator El where
 
 end BiRelator
 
+/-- `𝟙 × 𝟙 = 𝟙`, `BiRelator.prod.map_id` at the `rprodMap` spelling `rel_norm` reaches: with `rpair_fst_snd` it ends
+    the four `⟨π₁R, π₂S⟩` cases, so `⟨π₁, π₂⟩` and `𝟙 × 𝟙` both normalise to `𝟙`. -/
+theorem Rel.rprodMap_id {α β : Type} : Rel.rprodMap (@Eq α) (@Eq β) = @Eq (α × β) := BiRelator.prod.map_id α β
+
 /-- The list relator (B&dM 5.1): `F(R)` is `List.Forall₂ R`, equal length and related elementwise; the laws are proved
     on `List.Forall₂` directly, because a relator ranges over every `Type` (`Rel.Lang.mapDen_eq_listRelator` ties it
     to the term's `mapDen`). Not reducible: simp would unfold `listRelator.map` to `List.Forall₂`, and a generated
