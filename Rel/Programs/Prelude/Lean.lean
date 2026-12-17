@@ -182,8 +182,8 @@ def thinL (Q : A ⟶ A) : A.L ⟶ A.L :=
   let h : A × A.L ⟶ A × A := ⟨π₁, π₂ ≫ «at» 0⟩
   ⦇nil, dom (h ≫ cor Q) ≫ ⟨π₁, π₂ ≫ cons° ≫ π₂⟩ ≫ cons ⊔ dom (h ≫ ⟨π₂, π₁⟩ ≫ cor Q) ≫ π₂ ⊔
     ((𝟙 - dom (h ≫ cor Q)) - dom (h ≫ ⟨π₂, π₁⟩ ≫ cor Q)) ≫ cons⦈ʳ
-/-- q's where of the mask dom(p): the positions of the passing elements, ascending -/
-def positions (N : Obj.long ⟶ Obj.long) (p : A ⟶ A) : A.L ⟶ Obj.long.L :=
+/-- q's where of the mask dom(p): the positions of the passing elements, ascending, in the universe `N` (as `iasc`) -/
+def positions {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (p : A ⟶ A) : A.L ⟶ V.L :=
   let s : A.L ⟶ A.L := cat° ≫ dom (π₂ ≫ «at» 0 ≫ p) ≫ π₁
   (𝟙 - dom (s ≫ (𝟙 - dom (length N)))) ≫ Λ (s ≫ length N) ≫ elems
 /-- merge by a clocked loop: take the head `a` of the first when `a Q b` or the second is empty -/
