@@ -67,13 +67,13 @@ where every word but a null's is `0` or `1`. A flagged block writes the forbidde
 word reads back only where the column has no null. -/
 theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size) (step : UInt64 := 1)
     (a : QAtomicType := .i64)
-    (hS : StepFits ws nul step a.unsigned := by exact .inl rfl) :
-    Enc.Valid n (wordsFoR ws nul step a.unsigned a.forbidden) ∧ (raw .i64 n (wordsFoR ws nul step a.unsigned a.forbidden)).size = n.toNat ∧
-      (∀ md pk, wordsFoR ws nul step a.unsigned a.forbidden = .foR md pk → ∀ i (hi : i < ws.size),
+    (hS : StepFits ws nul step a.unsigned := by exact .inl rfl) (wd : Array Nat := #[]) :
+    Enc.Valid n (wordsFoR ws nul step a.unsigned a.forbidden wd) ∧ (raw .i64 n (wordsFoR ws nul step a.unsigned a.forbidden wd)).size = n.toNat ∧
+      (∀ md pk, wordsFoR ws nul step a.unsigned a.forbidden wd = .foR md pk → ∀ i (hi : i < ws.size),
         (Column.bitAt nul i = false → ws[i] ≠ a.forbidden.toUInt64 ∨ ∀ j < ws.size, Column.bitAt nul j = false) →
         Column.foROpt md pk (Column.blockStarts md) i = if Column.bitAt nul i then none else some ws[i]) ∧
       ∀ {t : QAtomicType}, t.width.isSome → (t = .u1 → ∀ i (h : i < ws.size), Column.bitAt nul i = false → ws[i] < 2) →
-        Enc.WF t n (wordsFoR ws nul step a.unsigned a.forbidden) := by
+        Enc.WF t n (wordsFoR ws nul step a.unsigned a.forbidden wd) := by
   have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp [h])
   have hlg : 6 ≤ Column.lgEnc ∧ Column.lgEnc ≤ 16 := ⟨by decide, by decide⟩
@@ -92,33 +92,33 @@ theorem wordsFoR_nul (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.t
     exact UInt64.toNat_inj.mp h1
   have hopt : ∀ i (hi : i < ws.size),
       (Column.bitAt nul i = false → ws[i] ≠ a.forbidden.toUInt64 ∨ ∀ j < ws.size, Column.bitAt nul j = false) →
-      Column.foROpt (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden).1
-        (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden).2
-        (Column.blockStarts (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden).1) i =
+      Column.foROpt (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden wd).1
+        (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden wd).2
+        (Column.blockStarts (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden wd).1) i =
         if Column.bitAt nul i then none else some ws[i] := fun i hi hm => by
-    rw [foROpt_encode Column.lgEnc hlg step 8 (by decide) (by decide) X nul a.unsigned a.forbidden rfl i (by omega) (fun h => (hm h).imp
+    rw [foROpt_encode (wd := wd) Column.lgEnc hlg step 8 (by decide) (by decide) X nul a.unsigned a.forbidden rfl i (by omega) (fun h => (hm h).imp
         (fun hne hk => hne (by rw [← hkey i hi, hk])) (fun h j _ _ hj => h j (by omega)))
       (hS.imp_right fun h j hj => h.2.1 j (by omega)) (fun j hj hji => by
         rcases hS with rfl | ⟨-, -, hd⟩
         · exact Int.one_dvd _
         · have hj' : j < ws.size := by omega
           simpa [rank, ordBot, ← hkey i hi, ← hkey j hj'] using hd i j hi hj' hji.symm), hkey i hi]
-  have hV : Enc.Valid n (.foR (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden).1
-      (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden).2) := by
-    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul) step a.unsigned a.forbidden).2.2.1
+  have hV : Enc.Valid n (.foR (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden wd).1
+      (Coc.encodeAt Column.lgEnc step (8 : Nat).toUSize X nul a.unsigned a.forbidden wd).2) := by
+    have hl := (nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul) step a.unsigned a.forbidden wd).2.2.1
     refine ⟨by unfold Column.lgOk; rw [hl]; decide,
-      foRStd_iff.2 (hnX ▸ foRWF_encodeAt Column.lgEnc hlg 8 (by omega) X (nul := nul) step a.unsigned a.forbidden)⟩
+      foRStd_iff.2 (hnX ▸ foRWF_encodeAt Column.lgEnc hlg 8 (by omega) X (nul := nul) step a.unsigned a.forbidden wd)⟩
   refine ⟨hV, by rw [raw_foR .i64 8 rfl (by decide)]; simp, fun md pk he i hi hm => ?_,
     fun ht hu => Enc.Valid.wf hV ht (fun h1 i hi v hv => ?_) (fun b hb hf => ?_)
       (by
-        unfold Column.stepOk; rw [(nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul) step a.unsigned a.forbidden).2.2.2]
+        unfold Column.stepOk; rw [(nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul) step a.unsigned a.forbidden wd).2.2.2]
         rcases hS with rfl | ⟨⟨h1, h2⟩, -⟩
         · decide
         · simp [h1, h2])⟩
   · injection he with h1 h2; subst h1 h2; exact hopt i hi hm
   rotate_left
   · -- a flagged block holds a row null in `nul` (`nulAt_encodeAt`), which reads back as the null
-    obtain ⟨hnb, hbk, -⟩ := nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul) step a.unsigned a.forbidden
+    obtain ⟨hnb, hbk, -⟩ := nblk_encode Column.lgEnc hlg 8 (by decide) (by decide) X (nul := nul) step a.unsigned a.forbidden wd
     rw [hnb] at hb; rw [hbk]
     obtain ⟨j, hj, hjn, hjb⟩ := nulAt_encodeAt Column.lgEnc hlg step 8 (by decide) (by decide) X nul a.unsigned a.forbidden b
       (mul_lt_of_lt_cdiv (Nat.two_pow_pos _) hb) hf
@@ -143,14 +143,14 @@ it), reads back as `ws` (so the next kernel reads the words this one wrote), and
 a boolean one where every word is `0` or `1`. -/
 theorem wordsFoR_closed (ws : Array UInt64) {n : USize} (hn : n.toNat = ws.size) (step : UInt64 := 1)
     (a : QAtomicType := .i64)
-    (hS : StepFits ws .empty step a.unsigned := by exact .inl rfl) :
-    Enc.Valid n (wordsFoR ws .empty step a.unsigned a.forbidden) ∧ raw .i64 n (wordsFoR ws .empty step a.unsigned a.forbidden) = ws ∧
+    (hS : StepFits ws .empty step a.unsigned := by exact .inl rfl) (wd : Array Nat := #[]) :
+    Enc.Valid n (wordsFoR ws .empty step a.unsigned a.forbidden wd) ∧ raw .i64 n (wordsFoR ws .empty step a.unsigned a.forbidden wd) = ws ∧
       ∀ {t : QAtomicType}, t.width.isSome → (t = .u1 → ∀ i (h : i < ws.size), ws[i] < 2) →
-        Enc.WF t n (wordsFoR ws .empty step a.unsigned a.forbidden) := by
-  obtain ⟨hV, -, hopt, hwf⟩ := wordsFoR_nul (a := a) ws .empty hn step hS
+        Enc.WF t n (wordsFoR ws .empty step a.unsigned a.forbidden wd) := by
+  obtain ⟨hV, -, hopt, hwf⟩ := wordsFoR_nul (a := a) ws .empty hn step hS wd
   have h0 := bitAt_empty
   refine ⟨hV, ?_, fun ht hu => hwf ht fun h1 i hi _ => hu h1 i hi⟩
-  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws .empty step a.unsigned a.forbidden = .foR md pk := ⟨_, _, rfl⟩
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws .empty step a.unsigned a.forbidden wd = .foR md pk := ⟨_, _, rfl⟩
   rw [hE, raw_foR .i64 8 rfl (by decide)]
   refine Array.ext (by simp [hn]) fun i h1 h2 => ?_
   have h := hopt md pk hE i h2 fun _ => .inr fun j _ => h0 j
@@ -199,10 +199,10 @@ theorem foRNuls_plain {t : QAtomicType} {n : USize} {e : Enc} (hw : Enc.WF t n e
 theorem foRNuls_wordsFoR (a : QAtomicType) (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size) (i : Nat)
     (hi : i < ws.size)
     (hm : Column.bitAt nul i = false → ws[i] ≠ a.forbidden.toUInt64 ∨ ∀ j < ws.size, Column.bitAt nul j = false)
-    (step : UInt64 := 1) (hS : StepFits ws nul step a.unsigned := by exact .inl rfl) :
-    (foRNuls n (wordsFoR ws nul step a.unsigned a.forbidden))[i]? = some (if Column.bitAt nul i then 1 else 0) := by
-  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul step a.unsigned a.forbidden = .foR md pk := ⟨_, _, rfl⟩
-  have h := (wordsFoR_nul (a := a) ws nul hn step hS).2.2.1 md pk hE i hi hm
+    (step : UInt64 := 1) (hS : StepFits ws nul step a.unsigned := by exact .inl rfl) (wd : Array Nat := #[]) :
+    (foRNuls n (wordsFoR ws nul step a.unsigned a.forbidden wd))[i]? = some (if Column.bitAt nul i then 1 else 0) := by
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul step a.unsigned a.forbidden wd = .foR md pk := ⟨_, _, rfl⟩
+  have h := (wordsFoR_nul (a := a) ws nul hn step hS wd).2.2.1 md pk hE i hi hm
   rw [hE]; unfold Column.foROpt at h
   simp only [foRNuls, Array.getElem?_map, Array.getElem?_range, show i < n.toNat by omega, if_true, Option.map_some]
   cases hb : Column.bitAt nul i <;> cases hf : Column.foRNul md pk (Column.blockStarts md) i <;> simp_all
@@ -214,7 +214,8 @@ theorem foRNul_of_plain {md pk : ByteArray} (h : hasNul (.foR md pk) = false) {i
   simp only [Column.foRNul, h _ (Nat.div_lt_of_lt_mul hi), Bool.false_and]
 
 /-- A kernel's answer written with no null bitmap holds no null (`nulAt_encodeAt_empty`). -/
-theorem hasNul_wordsFoR (ws : Array UInt64) (step : UInt64 := 1) (a : QAtomicType := .i64) : hasNul (wordsFoR ws .empty step a.unsigned a.forbidden) = false := by
+theorem hasNul_wordsFoR (ws : Array UInt64) (step : UInt64 := 1) (a : QAtomicType := .i64) (wd : Array Nat := #[]) :
+    hasNul (wordsFoR ws .empty step a.unsigned a.forbidden wd) = false := by
   have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp [h])
   simp only [wordsFoR, Coc.encode]
@@ -337,8 +338,9 @@ theorem kscan_closed {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg
       n.toNat := by rw [Array.size_map]; split <;> simp [hos]
   have hfit := fun ws => kscanStep_fits (t := t) (seg := seg) hc ws .empty
   simp only [ite_self] at hfit
-  have hk := wordsFoR_closed (a := t) _ hW.symm _ (hfit _)
-  refine ⟨hk.1, hk.2.2 (by simp [ht]) fun hu i hi => ?_, hasNul_wordsFoR (a := t) _ _⟩
+  generalize kscanFloor op s n seg es pre post _ _ = wd
+  have hk := wordsFoR_closed (a := t) _ hW.symm _ (hfit _) wd
+  refine ⟨hk.1, hk.2.2 (by simp [ht]) fun hu i hi => ?_, hasNul_wordsFoR (a := t) _ _ wd⟩
   simp only [Array.getElem_map, hu, ↓reduceIte]
   exact UInt64.lt_iff_toNat_lt.2 (by rw [UInt64.toNat_mod]; exact Nat.mod_lt _ (by decide))
 
@@ -362,7 +364,8 @@ theorem kscan_ends_plain {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} 
   simp only [Except.ok.injEq] at h
   subst h
   simp only [hns, Bool.false_eq_true, if_false]
-  exact hasNul_wordsFoR (a := t) _ _
+  generalize kscanFloor op s n seg es pre post _ _ = wd
+  exact hasNul_wordsFoR (a := t) _ _ wd
 
 /-- **`kscan`'s answer is a column whatever its sources hold**: valid at its `n` rows and `Enc.WF` at `t`, null flags or
 not (`wordsFoR_nul`), so a caller whose sources may hold a null needs no runtime check of the answer. -/
@@ -389,12 +392,13 @@ theorem kscan_wf {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg : O
   subst h
   have hW : (Array.map (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)).size =
       n.toNat := by rw [Array.size_map]; split <;> simp [hos]
+  generalize kscanFloor op s n seg es pre post _ _ = wd
   have key : ∀ nul S, StepFits (Array.map (fun v => if t = .u1 then v % 2 else v)
       (if rev = true then out.reverse else out)) nul S t.unsigned → Enc.Valid n (wordsFoR (Array.map
-      (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)) nul S t.unsigned t.forbidden) ∧ Enc.WF t n
-      (wordsFoR (Array.map (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)) nul S t.unsigned t.forbidden) :=
+      (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)) nul S t.unsigned t.forbidden wd) ∧ Enc.WF t n
+      (wordsFoR (Array.map (fun v => if t = .u1 then v % 2 else v) (if rev = true then out.reverse else out)) nul S t.unsigned t.forbidden wd) :=
       fun nul S hS => by
-    obtain ⟨hV, -, -, hwf⟩ := wordsFoR_nul (a := t) _ nul hW.symm S hS
+    obtain ⟨hV, -, -, hwf⟩ := wordsFoR_nul (a := t) _ nul hW.symm S hS wd
     refine ⟨hV, hwf (by simp [ht]) fun hu i hi _ => ?_⟩
     simp only [Array.getElem_map, hu, ↓reduceIte]
     exact UInt64.lt_iff_toNat_lt.2 (by rw [UInt64.toNat_mod]; exact Nat.mod_lt _ (by decide))
@@ -576,7 +580,7 @@ theorem foldlM_row {α : Type} (op : Op) {i : Nat} {F : α → Array UInt64} {r 
 
 /-- A `wordsOpt` that answers is `wordsFoR`, and every non-null word differs from `z`. -/
 theorem _root_.Rel.wordsOpt_ok {u : Bool} {z : Int64} {what : String} {ws : Array UInt64} {nul : ByteArray} {step : UInt64} {e : Enc}
-    (h : wordsOpt what ws nul step u z = .ok e) : e = wordsFoR ws nul step u z ∧
+    {wd : Array Nat} (h : wordsOpt what ws nul step u z wd = .ok e) : e = wordsFoR ws nul step u z wd ∧
       ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ z.toUInt64 := by
   unfold wordsOpt at h
   split at h
@@ -649,7 +653,10 @@ theorem kscan_nul_row {op b : Op} {fill : UInt64} (hnf : op.nulFold = some (b, f
       have ha : ((p :: ps).any fun p => hasNul p.2) = true := List.any_eq_true.2 ⟨q, hq, hq'⟩
       simp only [List.any_cons] at ha
       simp [nulFillOf, hnf, Option.filter, ha]))
-  simp only [h1] at h
+  have h0 : ∀ k S, kscanFloor op s n none (p :: ps) [] post k S = #[] := fun _ _ => by
+    have : op ≠ .mul := by rintro rfl; simp [Op.nulFold] at hnf
+    unfold kscanFloor; split <;> simp_all
+  simp only [h1, h0] at h
   have key : e = wordsFoR (out.map (cutBit t)) (nulMap nl) 1 t.unsigned t.forbidden ∧ (noMin = true → ∀ i (hi : i < (out.map (cutBit t)).size),
       Column.bitAt (nulMap nl) i = false → (out.map (cutBit t))[i] ≠ t.forbidden.toUInt64) := by
     cases noMin
@@ -1071,10 +1078,10 @@ beside a null may read as one (`wordsFoR_nul`); a flagged row's raw word is its 
 theorem raw_wordsFoR_of_bit (a : QAtomicType) (ws : Array UInt64) (nul : ByteArray) {m : USize} (hws : ws.size = m.toNat) (k : Nat)
     (hk : k < ws.size) (hnk : Column.bitAt nul k = false)
     (hm : ws[k] ≠ a.forbidden.toUInt64 ∨ ∀ j < ws.size, Column.bitAt nul j = false) (step : UInt64 := 1)
-    (hS : StepFits ws nul step a.unsigned := by exact .inl rfl) :
-    (Enc.raw .i64 m (wordsFoR ws nul step a.unsigned a.forbidden))[k]? = some ws[k] := by
-  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul step a.unsigned a.forbidden = .foR md pk := ⟨_, _, rfl⟩
-  have h := (wordsFoR_nul (a := a) ws nul hws.symm step hS).2.2.1 md pk hE k hk fun _ => hm
+    (hS : StepFits ws nul step a.unsigned := by exact .inl rfl) (wd : Array Nat := #[]) :
+    (Enc.raw .i64 m (wordsFoR ws nul step a.unsigned a.forbidden wd))[k]? = some ws[k] := by
+  obtain ⟨md, pk, hE⟩ : ∃ md pk, wordsFoR ws nul step a.unsigned a.forbidden wd = .foR md pk := ⟨_, _, rfl⟩
+  have h := (wordsFoR_nul (a := a) ws nul hws.symm step hS wd).2.2.1 md pk hE k hk fun _ => hm
   rw [hnk, if_neg Bool.false_ne_true] at h
   unfold Column.foROpt at h; split at h; · cases h
   rw [hE, raw_foR .i64 8 rfl (by decide)]
@@ -1084,14 +1091,14 @@ theorem raw_wordsFoR_of_bit (a : QAtomicType) (ws : Array UInt64) (nul : ByteArr
 /-- Encoding words that avoid the forbidden word off null rows preserves `Enc.NoMin`. -/
 theorem wordsFoR_noMin {t : QAtomicType} (ws : Array UInt64) (nul : ByteArray) {n : USize} (hn : n.toNat = ws.size)
     (h : ∀ i (hi : i < ws.size), Column.bitAt nul i = false → ws[i] ≠ t.forbidden.toUInt64) (step : UInt64 := 1)
-    (hS : StepFits ws nul step t.unsigned := by exact .inl rfl) :
-    Enc.NoMin t n (wordsFoR ws nul step t.unsigned t.forbidden) := by
+    (hS : StepFits ws nul step t.unsigned := by exact .inl rfl) (wd : Array Nat := #[]) :
+    Enc.NoMin t n (wordsFoR ws nul step t.unsigned t.forbidden wd) := by
   intro i hi h0 hr
   have hi' : i < ws.size := by omega
-  have hf := foRNuls_wordsFoR (a := t) ws nul hn i hi' (fun hb => .inl (h i hi' hb)) step hS
+  have hf := foRNuls_wordsFoR (a := t) ws nul hn i hi' (fun hb => .inl (h i hi' hb)) step hS wd
   rw [h0] at hf
   have hb : Column.bitAt nul i = false := by cases hb : Column.bitAt nul i <;> simp_all
-  rw [raw_wordsFoR_of_bit (a := t) ws nul hn.symm i hi' hb (.inl (h i hi' hb)) step hS] at hr
+  rw [raw_wordsFoR_of_bit (a := t) ws nul hn.symm i hi' hb (.inl (h i hi' hb)) step hS wd] at hr
   exact h i hi' hb (Option.some.inj hr)
 
 /-- **A checked `kscan`** (`noMin`) answers what the unchecked call answers, and holds `Enc.NoMin`. -/
@@ -1121,7 +1128,7 @@ theorem kscan_noMin {op : Op} {rev : Bool} {s t : QAtomicType} {n : USize} {seg 
   rename_i e he
   cases h
   obtain ⟨rfl, hm⟩ := wordsOpt_ok he
-  exact ⟨rfl, wordsFoR_noMin _ _ hW hm _ (kscanStep_fits hc _ _)⟩
+  exact ⟨rfl, wordsFoR_noMin _ _ hW hm _ (kscanStep_fits hc _ _) _⟩
 
 /-- `kscan .null` with no segment writes each row's null flag: its boolean answer is `foRNuls`. -/
 theorem kscan_null_raw {s : QAtomicType} {n : USize} {e : Enc} {r : Enc × Option UInt64}

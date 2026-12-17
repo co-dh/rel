@@ -532,6 +532,32 @@ example : kwords ((List.range 4).foldlM (kscanRow .ne #[1, 1, 1, 1] #[0, 1, 2, 3
 #guard kreadN 3100 (kscan .gt false .i64 .i64 3100 none (ks 3100 [.pos, Coc.encode 8 (Column.packIds 64 3100 fun _ => 1500)])) =
   (List.range 3100).map fun i => if i > 1500 then 1 else 0
 
+/-- An answer's metadata and pack, `([], [])` at an error or a column not `foR`: the bytes `kscan`'s Rust writes. -/
+private def kbytes (r : Except String (Enc × Option UInt64)) : List UInt8 × List UInt8 := match r with
+  | .ok (.foR m p, _) => (m.toList, p.toList)
+  | _ => ([], [])
+-- `x * y` of two varying columns is laid out at its envelope's width (`kscanFloor`, `Sink::direct`): rows
+-- `x = 1 + i % 10`, `y = 10 - i % 10` multiply to 10 .. 30, 5 bits, while the corners 1·1 .. 10·10 span 7
+private def kfx : Enc := Coc.encode 8 (Column.packIds 64 2100 fun i => 1 + i % 10)
+private def kfy : Enc := Coc.encode 8 (Column.packIds 64 2100 fun i => 10 - i % 10)
+private def kfws : Array UInt64 := (Array.range 2100).map fun i => ((1 + i % 10) * (10 - i % 10)).toUInt64
+#guard kscanFloor .mul .i64 2100 none (ks 2100 [kfx, kfy]) [] [] false 1 = #[7, 7, 7]
+#guard kbytes (kscan .mul false .i64 .i64 2100 none (ks 2100 [kfx, kfy])) = kbytes (.ok (wordsFoR kfws .empty 1 false
+  Int64.minValue #[7, 7, 7], none))
+#guard kbytes (kscan .mul true .i64 .f64 2100 none (ks 2100 [kfx, kfy])) = kbytes (.ok (wordsFoR kfws .empty 1 false
+  Int64.minValue #[7, 7, 7], none))
+-- wider than the rows' own widths, which the same words take without a floor
+#guard kbytes (.ok (wordsFoR kfws, none)) ≠ kbytes (.ok (wordsFoR kfws .empty 1 false Int64.minValue #[7, 7, 7], none))
+#guard (kreadN 2100 (kscan .mul false .i64 .i64 2100 none (ks 2100 [kfx, kfy]))) = kfws.toList
+-- no floor at a boolean answer, a segment-ends answer, or where a corner leaves `i64` (`2^62 · 2`)
+#guard kscanFloor .mul .i64 2100 none (ks 2100 [kfx, kfy]) [] [] (false || QAtomicType.u1 == .u1) 1 = #[]
+#guard kscanFloor .mul .i64 2100 none (ks 2100 [kfx, kfy]) [] [] true 1 = #[]
+#guard kscanFloor .mul .i64 4 none (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun i => 2 ^ 62 + i),
+  Coc.encode 8 (Column.packIds 64 4 fun i => i % 3)]) [] [] false 1 = #[]
+#guard kbytes (kscan .mul false .i64 .i64 4 none (ks 4 [Coc.encode 8 (Column.packIds 64 4 fun i => 2 ^ 62 + i),
+  Coc.encode 8 (Column.packIds 64 4 fun i => i % 3)])) = kbytes (.ok (wordsFoR ((Array.range 4).map fun i =>
+  ((2 ^ 62 + i) * (i % 3)).toUInt64), none))
+
 end Rel.Kernel
 
 

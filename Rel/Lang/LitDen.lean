@@ -139,7 +139,7 @@ theorem opt_get {t : QAtomicType} {n : USize} {ws nl : List Nat} {hw : t.width.i
     (Gen.opt t n ws nl hw).1.get i =
       if Column.bitAt (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) i then none else some (t.ofBits (Gen.word ws i)) := by
   have he : (Gen.opt t n ws nl hw).1.enc =
-      Gen.wordsEnc (Gen.words n.toNat ws) (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) t := by
+      wordsFoR (Gen.words n.toNat ws) (Gen.bytes (Gen.words ((n.toNat + 63) / 64) nl)) 1 t.unsigned t.forbidden := by
     unfold Gen.opt; dsimp only; rw [dif_pos h]; rfl
   have hn : (Gen.words n.toNat ws).size = n.toNat := by simp [Gen.words]
   have hi : i.1 < (Gen.words n.toNat ws).size := by rw [hn]; exact i.2

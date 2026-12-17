@@ -258,9 +258,9 @@ theorem kscanStep_one {op t seg es pre post cs ws}
 whole at 8 bytes with no null (`kscan`'s last step), read at `t` of `w` bytes are `O` cut to `t`'s width. -/
 theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : USize) (O : Array UInt64)
     (hOs : O.size = m.toNat) (step : UInt64 := 1)
-    (hS : StepFits (O.map fun v => if t = .u1 then v % 2 else v) .empty step t.unsigned := by exact .inl rfl) :
-    (Coc.encode (USize.ofNat32 8 (by decide)) ((O.map fun v => if t = .u1 then v % 2 else v).foldl
-      (init := .empty) fun acc w => Column.pushBits acc w 8) .empty step t.unsigned t.forbidden).raw t m =
+    (hS : StepFits (O.map fun v => if t = .u1 then v % 2 else v) .empty step t.unsigned := by exact .inl rfl)
+    (wd : Array Nat := #[]) :
+    (wordsFoR (O.map fun v => if t = .u1 then v % 2 else v) .empty step t.unsigned t.forbidden wd).raw t m =
       O.map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w)) := by
   -- every `foR` is read cut to `t`'s width, a boolean's being one bit
   have hraw : ∀ M P : ByteArray, (Enc.foR M P : Enc).raw t m = (Array.range m.toNat).map fun i =>
@@ -272,13 +272,13 @@ theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : US
   -- the words, encoded whole at 8 bytes, read back exactly (`foRBits_encode`), then cut to `t`'s width
   have h8 : USize.ofNat32 8 (by decide) = (8 : Nat).toUSize := USize.toNat_inj.mp (by
     rcases System.Platform.numBits_eq with h | h <;> simp [h])
+  simp only [wordsFoR]
   generalize hW : O.map (fun v => if t = .u1 then v % 2 else v) = W at hS
   have hWs : W.size = m.toNat := by subst hW; simp [hOs]
   generalize hX : W.foldl (init := ByteArray.empty) (fun acc w => Column.pushBits acc w 8) = X
   obtain ⟨hxs, -, hxg⟩ := Verify.foldl_pushBits (fun v => v) 8 (by decide) W.toList ByteArray.empty
   rw [Array.foldl_toList, hX] at hxs hxg
   simp only [show ByteArray.empty.size = 0 from rfl, Nat.zero_add, Array.length_toList] at hxs hxg
-  simp only [Coc.encode]
   rw [hraw]
   have hkey : ∀ i (hi : i < W.size), (Coc.keyAt 8 X i).toUInt64 = W[i] := fun i hi => by
     have h1 : (Coc.keyAt 8 X i).toUInt64.toNat % 2 ^ (8 * 8) = (Column.bitsAt X (i * 8) 8).toNat :=
@@ -291,7 +291,7 @@ theorem raw_encWords (t : QAtomicType) (w : Nat) (ht : t.width = some w) (m : US
   have hi : i < W.size := by simpa [hWs] using h1
   have hu := hkey i hi
   simp only [Array.getElem_map, Array.getElem_range, h8]
-  have hop := Verify.foROpt_encode Column.lgEnc (by decide) step 8 (by decide) (by decide) X .empty
+  have hop := Verify.foROpt_encode (wd := wd) Column.lgEnc (by decide) step 8 (by decide) (by decide) X .empty
     t.unsigned t.forbidden rfl i (by rw [hxs]; omega)
     (fun _ => .inr fun j _ _ _ => Verify.bitAt_empty j) (.inr fun j _ => Verify.bitAt_empty j)
     (fun j hj hji => by
@@ -369,7 +369,7 @@ theorem raw_kscanChain (op : Op) (rev : Bool) (s t : QAtomicType) (w : Nat) (ht 
     Bool.false_eq_true, if_false]
   have hfit := fun ws => kscanStep_fits (t := t) (seg := seg) hc ws .empty
   simp only [ite_self] at hfit
-  exact raw_encWords t w ht n _ (by split <;> simp [hos]) _ (hfit _)
+  exact raw_encWords t w ht n _ (by split <;> simp [hos]) _ (hfit _) _
 
 /-- **`raw_scan` at a column of segment marks and no chain** (`raw_kscanChain`): every column, `seg` included, held `n`
 raw words, and they are the columns the fold reads. -/
@@ -533,7 +533,7 @@ theorem kscan_ends {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.
   have hsz : (if rev then out.reverse else out).size = n.toNat := by split <;> simp [hps, hos]
   have hfit := fun ws => kscanStep_fits (t := t) (seg := seg) hc ws .empty
   simp only [ite_self] at hfit
-  rw [raw_encWords t w ht n _ hsz _ (hfit _)]
+  rw [raw_encWords t w ht n _ hsz _ (hfit _) _]
   refine ⟨trivial, g, hg, ?_⟩
   have key : (if rev then ((if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))).reverse
       else (if rev then out.reverse else out).map fun v => UInt64.ofNat (v.toNat % 2 ^ (if t = .u1 then 1 else 8 * w))) =
@@ -547,7 +547,7 @@ theorem kscan_ends {op : Op} {rev : Bool} {s t : QAtomicType} {w : Nat} (ht : t.
   refine ⟨m, by simpa using hm, ?_⟩
   have hO : (if rev then (endRows (if rev then g.reverse else g) out).reverse
       else endRows (if rev then g.reverse else g) out).size = m.toNat := by cases rev <;> simpa using hm.symm
-  rw [raw_encWords t w ht m _ hO _ (hfit _)]
+  rw [raw_encWords t w ht m _ hO _ (hfit _) _]
   cases rev <;> simp [Array.map_reverse]
 
 /-- **`ends` refuses nothing the plain call answers**: `ends` only cuts the answer's rows (`endRows`), after every step
