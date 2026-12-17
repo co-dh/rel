@@ -8,6 +8,8 @@ public import Rel.RepStruct
 public import Rel.RepWF
 public import Rel.Lang.Laws.Eunion
 public import Rel.RepTreeMap
+public import Rel.Lang.DfnLaw
+public import Rel.Lang.Laws.Elems
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -315,5 +317,61 @@ theorem distinct_holds {B : Obj} {x t : Tab .long B} (h : x.distinct = .ok t) (w
   | none => exact distinctText_holds h wx j b
 
 end Tab
+
+namespace Lang
+open scoped Rel.Core.Rel
+open Rel.Core.Rel hiding inl inr junc
+
+/-- `distinctRow` at `ℕ ⟶ B` given `T : ℕ ⟶ B` means `distinctDen T`. -/
+theorem Prim.den_distinctRow {B : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El B)) :
+    Prim.den distinctRow .long B [⟨.long, B, T⟩] = distinctDen T := by
+  have ho : distinctRow.objs .long B [(.long, B)] = some [.long, B] := by
+    simp [Prim.objs, Option.orElse, distinctRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == distinctRow.sym) =
+      some ⟨RowCode.distinct, fun σ => Sem.one (X := .long) (Y := σ₂ σ) distinctDen⟩ := rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
+
+/-- **`distinctRow` means its definition's text** (`Rel.Programs.frameGroup.distinct`, the row's `prelude :=`):
+`firstOcc(x) x = dom(x) asc(ran(agg(x°, at(0)))) x` through the rows `dom`, `asc`, `ran` it names, with
+`agg(R, f) = dom(R) Λ(R) elems f` unfolded and `at(0)` the head. `at(0)` of `Λ(x°)` is the least position of each
+value (`Tab.head_firsts`); its list exists as `Int64` is finite (`lamDen_total`). The step on to the elaborated
+body is `asc`'s own: its text means the row under `Tm.ascDef_den`'s premises (`unfoldExemptions`). -/
+theorem Prim.den_distinctRow_body {B : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El B)) :
+    Prim.den distinctRow .long B [⟨.long, B, T⟩] =
+      Prim.den domRow .long .long [⟨.long, B, T⟩] ≫ Prim.den ascRow .long .long [⟨.long, .long,
+        Prim.den ranRow .long .long [⟨B, .long, Prim.den domRow B B [⟨B, .long, flip T⟩] ≫ lamDen (flip T) ≫ flip elemsDen ≫
+          elemsDen ≫ fun (l : List Int64) p => l[0]? = some p⟩]⟩] ≫ T := by
+  rw [Prim.den_distinctRow, Prim.den_domRow, Prim.den_domRow, Prim.den_ranRow, Prim.den_ascRow, lamDen_elems_assoc]
+  have hG : ∀ b p, ((𝟙 _ ⊓ flip T ≫ flip (flip T)) ≫ lamDen (flip T) ≫
+      fun (l : List Int64) p => l[0]? = some p) b p ↔ T p b ∧ ∀ q, T q b → ¬ Obj.lt .long q p := by
+    intro b p
+    constructor
+    · rintro ⟨_, ⟨rfl, -⟩, ys, hl, h0⟩
+      obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 hl
+      obtain ⟨h, e⟩ := List.getElem?_eq_some_iff.1 h0
+      exact (Tab.head_firsts hs (fun q => hm q) p).1 ⟨h, e.symm⟩
+    · intro hp
+      obtain ⟨ys, hys⟩ := lamDen_total (flip T) b ((List.finRange (2 ^ 64)).map fun i => (UInt64.ofFin i).toInt64)
+        (fun q _ => List.mem_map.2 ⟨q.toUInt64.toFin, List.mem_finRange _, by simp⟩) (fun q r _ _ e => Obj.key_inj _ q r e)
+      obtain ⟨hs, hm⟩ := (lamDen_iff _ _ _).1 hys
+      obtain ⟨h, e⟩ := (Tab.head_firsts hs (fun q => hm q) p).2 hp
+      exact ⟨b, ⟨rfl, p, hp.1, hp.1⟩, ys, hys, List.getElem?_eq_some_iff.2 ⟨h, e.symm⟩⟩
+  generalize ((𝟙 _ ⊓ flip T ≫ flip (flip T)) ≫ lamDen (flip T) ≫ fun (l : List Int64) p => l[0]? = some p) = G at hG ⊢
+  have hF : (fun p => ∃ c, (𝟙 _ ⊓ flip G ≫ flip (flip G)) p c) = firstsDen T := by
+    funext p; apply propext
+    simp only [Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+    constructor
+    · rintro ⟨_, rfl, b, hb, -⟩; exact ⟨b, (hG b p).1 hb⟩
+    · rintro ⟨b, hb⟩; exact ⟨p, rfl, b, (hG b p).2 hb, (hG b p).2 hb⟩
+  rw [hF]
+  funext j b; apply propext
+  simp only [distinctDen, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip]
+  constructor
+  · rintro ⟨hj, p, ha, hpb⟩; exact ⟨j, ⟨rfl, hj.elim fun c hc => ⟨c, hc, hc⟩⟩, p, ha, hpb⟩
+  · rintro ⟨_, ⟨rfl, c, hc, -⟩, p, ha, hpb⟩; exact ⟨⟨c, hc⟩, p, ha, hpb⟩
+end Lang
 
 end Rel

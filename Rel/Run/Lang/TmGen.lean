@@ -586,6 +586,87 @@ def Tm.compGen {A B C : Obj} (S : Tm B C) (r : Rel A B)
       | none => GenK.comp A B C r (code (.comp S₁ T) (Nat.le_refl _))
     | S => GenK.comp A B C r (code S (Nat.le_refl _))
 
+/-- `b` is the body of `innerJoin(a, b, x, y) ≜ asc(ran(⟨𝟙, x a (y b)°⟩)) ⟨π₁ x, π₂ y⟩` (`Rel/Programs/FrameJoin`):
+    `x`, `y` the variables `kx`, `ky` at `ℕ ⟶ B`, `ℕ ⟶ D`, `a`, `b` the variables `ka`, `kb` at `B ⟶ K`, `D ⟶ K`, the four
+    distinct, its rows `ascRow`, `ranRow` by symbol and objects. -/
+inductive Tm.JoinBody {B D K : Obj} (ka kb kx ky : Nat) : Tm .long (.prod B D) → Prop
+  | mk {s r : Prim} (hne : ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky)
+      (hs : s.sym = ascRow.sym ∧ s.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)] =
+        ascRow.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)])
+      (hr : r.sym = ranRow.sym ∧ r.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)] =
+        ranRow.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)]) :
+      Tm.JoinBody ka kb kx ky (.comp (B := .prod .long .long)
+        (.arg (C := .prod .long .long) (D := .prod .long .long) (.prim s)
+          (.arg (C := .long) (D := .prod .long .long) (.prim r)
+            (.pair .id (.comp (.comp (.var (A := .long) (B := B) kx) (.var (B := K) ka))
+              (.conv (.comp (.var (A := .long) (B := D) ky) (.var (B := K) kb)))))))
+        (.pair (.comp .outl (.var (A := .long) (B := B) kx)) (.comp .outr (.var (A := .long) (B := D) ky))))
+
+/-- `b` as `Tm.JoinBody` matches it. -/
+def Tm.joinBody? {B D K : Obj} (ka kb kx ky : Nat) (b : Tm .long (.prod B D)) :
+    Option (PLift (Tm.JoinBody (K := K) ka kb kx ky b)) :=
+  match b with
+  | .comp (.arg (C := P₁) (D := P₂) (.prim s) (.arg (C := N₁) (.prim r)
+      (.pair .id (.comp (B := K₁) (.comp (B := B₁) (.var j₁) (.var j₂))
+        (.conv (.comp (A := M₀) (B := D₁) (.var j₃) (.var j₄)))))))
+      (.pair (.comp (B := B₂) .outl (.var j₅)) (.comp (B := D₂) .outr (.var j₆))) =>
+    if h : B₂ = .long ∧ D₂ = .long ∧ P₁ = .prod .long .long ∧ P₂ = .prod .long .long ∧ N₁ = .long ∧ M₀ = .long ∧
+        K₁ = K ∧ B₁ = B ∧ D₁ = D ∧ kx = j₁ ∧ ka = j₂ ∧ ky = j₃ ∧ kb = j₄ ∧ kx = j₅ ∧ ky = j₆ then by
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact if hx : (ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky) ∧
+          (s.sym = ascRow.sym ∧ s.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)] =
+            ascRow.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)]) ∧
+          (r.sym = ranRow.sym ∧ r.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)] =
+            ranRow.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)])
+        then some ⟨.mk hx.1 hx.2.1 hx.2.2⟩ else none
+    else none
+  | _ => none
+
+/-- `innerJoin(a, b, x, y)`'s answer where the keys of `x` and `y` are their positions (`Tab.keysArePos`) and each `x`
+    row meets one `y` row: `x`'s values at `a` meet `y`'s at `b` by address (`Tab.compHit`, which answers only where
+    no two `y` rows share a value), the meeting `H` must have `x`'s positions as its keys, and row `i` is `x`'s value
+    beside `y`'s at `H[i]` (`ValsB.gather`), `x`'s columns referenced; `none` elsewhere. -/
+def Tab.joinPos {B D : Obj} {t : QAtomicType} (fa : (n : USize) → Vals B n → Vals (.atom t) n)
+    (fb : (n : USize) → Vals D n → Vals (.atom t) n) (x : Tab .long B) (y : Tab .long D) :
+    Except String (Option (Tab .long (.prod B D))) := do
+  if 2 ^ 63 ≤ x.n.toNat then return none
+  if 2 ^ 63 ≤ y.n.toNat then return none
+  if !(← x.keysArePos) then return none
+  if !(← y.keysArePos) then return none
+  match ← Tab.compHit (⟨x.n, x.key, fa x.n x.val⟩ : Tab .long (.atom t)) (⟨y.n, fb y.n y.val, y.key⟩ : Tab (.atom t) .long) with
+  | none => return none
+  | some H =>
+    if H.n ≠ x.n then return none
+    if !(← H.keysArePos) then return none
+    return some ⟨x.n, x.key, (x.val, ← ValsB.gather x.n (Arr.enc (t := .i64) H.val) y.val)⟩
+
+/-- `innerJoin(a, b, X, Y)` fused (CLAUDE.md Goal: tied to its definition by `Tm.joinGen_reps`): `X`'s and `Y`'s tables
+    joined by `Tab.joinPos`; `other`, the definition run as written, where either runs to no table or `joinPos` does
+    not answer. -/
+def GenK.joinBy {B D : Obj} {t : QAtomicType} (fa : (n : USize) → Vals B n → Vals (.atom t) n)
+    (fb : (n : USize) → Vals D n → Vals (.atom t) n) (X : Rel .long B) (Y : Rel .long D)
+    (other : Unit → Rel .long (.prod B D)) : Rel .long (.prod B D) :=
+  .lazy fun _ => match X.runE {}, Y.runE {} with
+    | .ok x, .ok y => match Tab.joinPos fa fb x y with
+      | .ok (some T) => .tab (.ok T)
+      | _ => other ()
+    | _, _ => other ()
+
+/-- `f y` with `f = c(a, b, x)`, `c` a call whose body is `innerJoin`'s (`Tm.joinBody?`) and `a`, `b` selections onto an
+    atom (`Tm.sel?`), runs as `GenK.joinBy` of `x`'s code and `y`'s `yc`; any other `f y` as `other yc`. Outside
+    `Tm.gen`, as `Tm.compGen`. -/
+def Tm.joinGen {A B C D : Obj} (f : Tm A B) (yc : Rel C D)
+    (code : {X Y : Obj} → (s : Tm X Y) → s.size ≤ f.size → Rel X Y) (other : Rel C D → Rel A B) : Rel A B :=
+  match f with
+  | .arg (C := X₁) (D := X₂) (.arg (C := B₁) (D := B₂) (.arg (C := A₁) (D := .atom t) (.call [ka, kb, kx, ky] _ _ _ b) a) b') x =>
+    if h : A = .long ∧ C = .long ∧ X₁ = .long ∧ B = .prod X₂ D ∧ A₁ = X₂ ∧ B₂ = .atom t ∧ B₁ = D then by
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact match Tm.joinBody? (K := .atom t) ka kb kx ky b, a.sel?, b'.sel? with
+        | some _, some fa, some fb => GenK.joinBy fa fb (code x (by simp only [Tm.size]; omega)) yc fun _ => other yc
+        | _, _, _ => other yc
+    else other yc
+  | _ => other yc
+
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
     (`GenK.memo`), any other its node. -/
@@ -643,8 +724,10 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
       | some ⟨F, e, h, _⟩ => if System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) (e ▸ node) else node
       | none => node
   | A, B, .prim r => primGen r A B []
-  -- `filterBy(p, x)` fused where its body and `p`'s mask match (`Tm.filterGen`), else the call as written
-  | _, _, .arg f x => Tm.filterGen f (x.code η) fun xc => f.argGen η [⟨_, _, xc⟩] [x.dem η.dem []]
+  -- `filterBy(p, x)` (`Tm.filterGen`) and `innerJoin(a, b, x, y)` on positions (`Tm.joinGen`) run fused, else the call
+  -- as written; `x`'s code is built once and handed down
+  | _, _, .arg f x => Tm.filterGen f (x.code η) fun xc =>
+      Tm.joinGen f xc (fun s _ => s.code η) fun xc => f.argGen η [⟨_, _, xc⟩] [x.dem η.dem []]
   -- a slot (`Name.slot?`) is read from the table, computed once per program; where the table has none, built here
   | A, B, .call ks c _ _ b => match c.slot?.bind (η.sh.at · A B) with
     | some r => r
