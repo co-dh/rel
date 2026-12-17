@@ -11,7 +11,8 @@ rel_module
 
 Ported: `detab_V_R` (10.2.2b) as `detabV`, its induction step `detab ⊔ snoc° π₁ detab V° ⊑ R° detab` a hypothesis as the
 companion cites it; `entab_mono`, `entab_thin_condition` (10.2.2c) as `entabMono`, `entabThinCondition` at
-`listSnoc`'s base functor (`F = Sum.LiftRel`, `α = graph (listSnoc C).alpha`), and `entab_laws` itself as `entabLaws`, Theorem 10.1 at the snoc base functor (`Prog.greedySnoc`); `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
+`listSnoc`'s base functor (`F = Sum.LiftRel`, `α = graph (listSnoc C).alpha`), and `entab_laws` itself as `entabLaws`, Theorem 10.1 in context at the snoc base functor (`Prog.greedySnocContext`) on a
+coreflexive invariant `P`, read at `R ⊔ 𝟙`; `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
 hypotheses.
 
 The rows `run_detab` (10-greedy.typ:277) and `run_entab` (289) are the `test`s of `Rel/Programs/Detab.lean`; `run_input`
@@ -172,21 +173,31 @@ theorem entabThinCondition (α : Obj.one + (C.L × C) ⟶ C.L) (detab V R : C.L 
     _ = [inl, (detab° × 𝟙) ≫ inr] ≫ [inl, (R × ⊤) ≫ inr] ≫ α := by rel_step [] (sumMapProd detab° R 𝟙 ⊤)
     _ ≤ [inl, (detab° × 𝟙) ≫ inr] ≫ α ≫ R := by rel_step [] hm
 
-/-- **entab-laws** (10.2.2c), companion §10.2 (p.141), B&dM p.249: Theorem 10.1 at the snoc base functor
-    (`greedySnoc`) with `Q ≜ 𝟙 + (V × U)`, `H ≜ detab°`, `α = [nil, snoc]` simple (`hs`):
-    `μX. Λ(T) est(Q) F(X) α ⊑ Λ(detab°) est(R)`, `T = [nil, expand]°` (`hH`: `detab° = T F(detab°) α`); the greedy
-    condition is `entabThinCondition`, monotonicity `entabMono`. -/
-theorem entabLaws (T : C.L ⟶ Obj.one + (C.L × C)) (α : Obj.one + (C.L × C) ⟶ C.L) (detab V R : C.L ⟶ C.L)
-    (U : C ⟶ C) (hT : dom (Λ T) = 𝟙) (hHd : dom (Λ detab°) = 𝟙) (hH : T ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α = detab°)
-    (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R) (hs : α° ≫ α ≤ 𝟙) (hV : V ≫ detab° ≤ detab° ≫ R)
-    (hm : [inl, (R × (⊤ : C ⟶ C)) ≫ inr] ≫ α ≤ α ≫ R) :
-    Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ (([inl, (V × U) ≫ inr] ⊔ 𝟙) / (elems ≫ «∋»))°) ≫
+/-- **entab-laws** (10.2.2c), companion §10.2 (p.141), B&dM p.249: Theorem 10.1 in context at the snoc base functor
+    (`greedySnocContext`) with `Q ≜ 𝟙 + (V × U)`, `H ≜ detab°`, `α = [nil, snoc]` simple (`hs`), on the inputs of a
+    coreflexive `P` closed under unfolding (`hP`): `P μX. Λ(T) est(Q) F(X) α ⊑ Λ(detab°) est(R)`, `T = [nil, expand]°`
+    (`hH`: `detab° = T F(detab°) α`). At `Rel.Programs.Detab` `R = length ≤ length°` relates only lengths in
+    `Col.U = 0…24` (`Row.length` is the whole text's length), so `R` is not reflexive and `snoc` of a length-24 text leaves
+    it: the theorem is read at `R ⊔ 𝟙` (`est` adds `𝟙` anyway, `sup_right_idem`), monotonicity only between outputs of
+    decompositions of one `P`-input (`hp`; `P` = texts of length ≤ 24) and the greedy condition only between
+    decompositions of one input (`hc`). Where `R` is unbounded, `hc` is `entabThinCondition` and `hp` `entabMono`. -/
+theorem entabLaws (T : C.L ⟶ Obj.one + (C.L × C)) (α : Obj.one + (C.L × C) ⟶ C.L) (detab V R P : C.L ⟶ C.L)
+    (U : C ⟶ C) (hP1 : P ≤ 𝟙) (hP : P ≫ T ≤ P ≫ T ≫ [inl, (P × 𝟙) ≫ inr]) (hT : dom (Λ T) = 𝟙)
+    (hHd : dom (Λ detab°) = 𝟙) (hH : T ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α = detab°)
+    (hR : (R ⊔ 𝟙) ≫ (R ⊔ 𝟙) ≤ R ⊔ 𝟙) (hs : α° ≫ α ≤ 𝟙)
+    (hp : ([inl, (((R ⊔ 𝟙)° ⊓ detab ≫ detab°) × 𝟙) ≫ inr] ⊓ [inl, (detab × 𝟙) ≫ inr] ≫ T° ≫ P ≫ T ≫
+      [inl, (detab° × 𝟙) ≫ inr]) ≫ α ≤ α ≫ (R ⊔ 𝟙)°)
+    (hc : ([inl, (V × U) ≫ inr] ⊓ T° ≫ T) ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α ≤
+      [inl, (detab° × 𝟙) ≫ inr] ≫ α ≫ (R ⊔ 𝟙)) :
+    P ≫ Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ (([inl, (V × U) ≫ inr] ⊔ 𝟙) / (elems ≫ «∋»))°) ≫
         [inl, (X × 𝟙) ≫ inr] ≫ α) ≤ Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) :=
-  calc Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ (([inl, (V × U) ≫ inr] ⊔ 𝟙) / (elems ≫ «∋»))°) ≫
+  calc P ≫ Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ (([inl, (V × U) ≫ inr] ⊔ 𝟙) / (elems ≫ «∋»))°) ≫
         [inl, (X × 𝟙) ≫ inr] ≫ α)
-    _ ≤ Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := by
-        rel_step [] (greedySnoc T [inl, (V × U) ≫ inr] α detab° R hT hHd hH hR1 hR (entabMono α R hm) hs
-          (entabThinCondition α detab V R U hV hm))
+    _ ≤ Λ detab° ≫ ((elems ≫ «∋») ⊓ (((R ⊔ 𝟙) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
+        rel_step [] (greedySnocContext T [inl, (V × U) ≫ inr] α detab° (R ⊔ 𝟙) P hP1 hP hT hHd hH le_sup_right hR hp hs
+          hc)
+    _ = Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ (𝟙 ⊔ 𝟙)) / (elems ≫ «∋»))°) := by rel_step [] (sup_assoc R 𝟙 𝟙)
+    _ = Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := by rel_step [] (sup_idem (α := C.L ⟶ C.L) 𝟙)
 
 end EntabLaws
 
