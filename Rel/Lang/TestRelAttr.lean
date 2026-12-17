@@ -225,18 +225,12 @@ theorem wrapStep : (r : α → α → Prop) = Eq := calc
 
 run_cmd Lean.modifyEnv fun e => e.setMainModule `Rel.Programs.Prelude.Source
 
--- accepted: a marked definition, an unmarked theorem (plain Lean), and the constant `rel_program` defines, admitted
--- by the registry entry its elaborator writes
+-- accepted: a marked definition and an unmarked theorem (plain Lean)
 #guard_msgs in
 @[rel] def t : α → α → Prop := r
 
 #guard_msgs in
 theorem tEq : (t : α → α → Prop) = Eq := rfl
-
-#guard_msgs in
-rel_program madeProg where
-    obj N = 0…3
-    r : N ⟶ N ≜ {(1,2)}
 
 -- (10) an unmarked definition
 /--

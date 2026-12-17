@@ -26,7 +26,6 @@ import Rel.Lang.TestDateLit
 import Rel.Lang.TestDateLitText
 import Rel.Lang.TestFloatArith
 import Rel.Lang.TestFloatArithText
-import Rel.Lang.TestIO
 import Rel.Lang.TestIOMain
 import Rel.Lang.TestNullband
 import Rel.Lang.TestRelAttr
@@ -36,6 +35,7 @@ import Rel.Lang.TestDetab
 import Rel.Lang.TestEdit
 import Rel.Lang.TestFrame
 import Rel.Lang.TestFrameApp
+import Rel.Lang.TestFrameAppMain
 import Rel.Lang.TestFrameBench
 import Rel.Lang.TestFrameBound
 import Rel.Lang.TestFrameCols
@@ -95,7 +95,6 @@ import Rel.Programs.ListFix
 import Rel.Programs.ListFixCalc
 import Rel.Lang.TestFixFold
 import Rel.Lang.TestLPlus
-import Rel.Lang.TestSetOrder
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of

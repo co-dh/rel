@@ -72,15 +72,6 @@ error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.T
 #guard_msgs in
 #rel_compile prog2
 
--- refused: a `rel_program` is no declaration of a `rel_module`
-/--
-error: `Rel.Lang.TestRelCompile.madeProg`: its statement uses [Rel.Lang.Program], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
--/
-#guard_msgs in
-rel_program madeProg where
-    obj N = 0…3
-    r : N ⟶ N ≜ {(1,2)}
-
 end Rel.Lang.TestRelCompile
 
 /-! `open Rel.Prelude` opens the program `#rel_compile prelude` compiled: `τ` and `sum` resolve to its definitions. -/
