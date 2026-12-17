@@ -427,35 +427,29 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     let o ← oexp d vars x
     return if e.isAppOf ``Rel.Prog.succ then word "succ" [] else .op {} (if e.isAppOf ``Rel.Prog.leq then .leq else .lt) [o, o] []
   | (``Rel.Prog.«at», #[_, i]) => return .op {} (.index (← natLit d i)) [] []
-  -- `f⟪F₁, …⟫` is `fam fun i => f (fib F₁ i) …` (`famTest` for a test `f`): the call `f(F₁, …)`, which the
-  -- elaborator lifts to the families (§e); `f` takes relations only, a family fixes no object variable
+  -- `f⟪F₁, …⟫` is `fam fun i => f (fib F₁ i) …` (`famTest` for a test `f`), and any body `fam fun i => φ`: `φ` read
+  -- with each `fib F i` the mark `fibre F` and the key `i` nowhere else, so the elaborator takes each family from its
+  -- mark, never from the types (§e); a closed argument is read as it is
   | (``Rel.Prog.fam, as) | (``Rel.Prog.famTest, as) => match (as.back?.getD default).consumeMData with
-    | .lam _ _ b _ => do
-      let b := b.consumeMData
-      let some c := b.getAppFn.constName?
-        | throwError "#rel_compile: `{d}`: {e} applies {b.getAppFn}, which is no declaration, to families"
-      forallTelescope (← inferType b.getAppFn) fun ys _ => do
-        for y in ys do
-          if (← inferType y).isConstOf ``Rel.Obj then
-            throwError "#rel_compile: `{d}`: `{c}` is applied to families but has the object variable               {(← getFVarLocalDecl y).userName}; a family application takes relations only"
-      let pos ← uniPos c
-      let as := b.getAppArgs
-      let info ← getFunInfoNArgs b.getAppFn as.size
-      let rs ← ((as.toList.zipIdx.zip info.paramInfo.toList).filterMap fun ((a, j), p) =>
-        if p.binderInfo.isExplicit && !pos.contains j then some a else none).mapM fun a => do
-          match a.consumeMData.getAppFnArgs with
-          | (``Rel.Prog.fib, #[_, _, _, F, i]) =>
-            if i.consumeMData == .bvar 0 && !F.hasLooseBVars then go F else
-              throwError "#rel_compile: `{d}`: the argument {a} of `{c}` is no fibre `fib F i` of a family"
-          | _ => throwError "#rel_compile: `{d}`: the argument {a} of `{c}` is no fibre `fib F i` of a family"
-      -- a universe or an object argument is the call's, not the key's
-      for (a, j) in as.toList.zipIdx do
-        if a.hasLooseBVars && (pos.contains j || !(info.paramInfo[j]?.any (·.binderInfo.isExplicit))) then
-          throwError "#rel_compile: `{d}`: the argument {a} of `{c}` depends on the family's key"
-      if ps.own.contains c then return .app {} (short c) rs
-      if isRel (← getEnv) c then ps.words.modify (·.insert c); return word (short c) rs
-      throwError "#rel_compile: `{d}`: `{c}` is neither a law nor a `rel_module` declaration"
-    | _ => throwError "#rel_compile: `{d}`: {e} is no family application `f⟪F₁, …⟫`"
+    | .lam x t b _ => withLocalDeclD x t fun i => do
+      let b := b.instantiate1 i
+      let fibs ← IO.mkRef (#[] : Array Lean.Expr)
+      Meta.forEachExpr b fun s => do
+        if let (``Rel.Prog.fib, #[_, _, _, F, k]) := s.consumeMData.getAppFnArgs then
+          if k.consumeMData == i && !F.containsFVar i.fvarId! && !(← fibs.get).contains s then fibs.modify (·.push s)
+      let fs ← fibs.get
+      let decls ← fs.mapIdxM fun k s => do pure ((x.appendIndexAfter k).appendAfter "⟪⟫", fun _ => inferType s)
+      withLocalDeclsD decls fun ys => do
+        let b' := b.replace fun s => (fs.idxOf? s).bind (ys[·]?)
+        if b'.containsFVar i.fvarId! then
+          throwError "#rel_compile: `{d}`: in {e} the key {x} is used other than as a fibre `fib F {x}`"
+        let names := ys.toList.zipIdx.map fun (y, k) => (y, s!"{x}⟪{k}⟫")
+        let r ← rel ps d (names ++ vars) b'
+        let σ ← (fs.toList.zip names).mapM fun (s, _, n) => do
+          let (``Rel.Prog.fib, #[_, _, _, F, _]) := s.consumeMData.getAppFnArgs | unreachable!
+          return (n, Lang.Expr.fibre {} (← go F))
+        return .lift {} (e.isAppOf ``Rel.Prog.famTest) (r.subst σ)
+    | _ => throwError "#rel_compile: `{d}`: {e} is no family `fam fun i => φ`"
   | (c, as) =>
     -- a universe argument is checked and dropped: the callee reads it off the object (`uniPos`)
     let pos ← uniPos c
