@@ -30,6 +30,10 @@ def glue : W × Para W ⟶ Para W :=
   ⟨π₁, π₂ ≫ Row.α° ≫ inl°⟩ ≫ inr ≫ Row.α ≫ inl ≫ Row.α ⊔
     ⟨π₁, π₂ ≫ Row.α° ≫ inr°⟩ ≫ ⟨⟨π₁, π₂ ≫ π₁⟩ ≫ inr ≫ Row.α, π₂ ≫ π₂⟩ ≫ inr ≫ Row.α
 
+/-- para-defn: `head`, the first line of a paragraph: `α°` splits it into its one line (`inl`) or its first line and
+    the rest (`inr`) -/
+def head : Para W ⟶ Line W := Row.α° ≫ [𝟙, π₁]
+
 /-- para-defn: the specification step `[start, new ∪ glue (ok w)]`, at any test `ok` of the first line -/
 def spec (ok : Para W ⟶ Para W) : Obj.F W (Para W) ⟶ Para W := [start, new ⊔ glue ≫ ok]
 

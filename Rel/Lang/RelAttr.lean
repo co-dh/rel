@@ -222,6 +222,18 @@ def elabHeads (t : Syntax) : CommandElabM (Array Name) := do
   let some m := hs.foldl (fun m (p, _) => some (match m with | some m => min m p | none => p)) none | return #[]
   return hs.filterMap fun (p, c) => if p == m then some c else none
 
+/-- `t` resolved as a global name in the scope it was written in, read off the info trees' context of the
+    smallest term around it: an `open … in` is closed before the linter runs, where `resolveGlobalName` would miss it. -/
+def resolveIn (t : Syntax) : CommandElabM (List (Name × List String)) := do
+  let some r := t.getRange? | resolveGlobalName t.getId
+  let cs := (← getInfoTrees).foldl (init := #[]) fun acc tree => tree.foldInfo (init := acc) fun ci i acc =>
+    match i.stx.getRange? with
+    | some q => if q.start ≤ r.start && r.stop ≤ q.stop then acc.push (q.stop.byteIdx - q.start.byteIdx, ci) else acc
+    | none => acc
+  let some (_, ci) := cs.foldl (fun m c => match m with | some m => some (if c.1 < m.1 then c else m) | none => some c)
+    none | resolveGlobalName t.getId
+  return ResolveName.resolveGlobalName ci.env ci.options ci.currNamespace ci.openDecls t.getId
+
 /-- The identifiers of `stx`: the names a `fun` binds. -/
 partial def idsOf (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
   if stx.isIdent then acc.push stx.getId else stx.getArgs.foldl (fun a s => idsOf s a) acc
@@ -244,10 +256,11 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
   match t with
   | `(by rel_step [$ds,*] $h) =>
     for d in ds.getElems do
-      let rs ← resolveGlobalName d.getId
-      unless rs.any fun (n, fs) => fs.isEmpty && rel n do
+      let rs := (← resolveIn d).filterMap fun (n, fs) => if fs.isEmpty then some n else none
+      unless rs.any rel do
         fail d s!"rel_step unfolds {d.getId}, which is no Rel definition"
-          m!"`{thm}`, calc step at {← line d}: `rel_step` unfolds `{d.getId}`, which is no Rel definition"
+          m!"`{thm}`, calc step at {← line d}: `rel_step` unfolds `{d.getId}`, which resolves to \
+            {if rs.isEmpty then "no constant" else toString rs}, no Rel definition"
     checkStep fail rel thm locals h
   | _ =>
     if t.isOfKind ``Lean.calc then
@@ -258,10 +271,12 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
         `by rel_step [d, …] h`; no other tactic"
     else if t.isIdent then
       unless locals.contains t.getId.getRoot do
-        let rs ← resolveGlobalName t.getId
-        unless rs.isEmpty || rs.any fun (n, _) => n == ``rfl || rel n || directions.contains n do
-          fail t s!"cites {rs.map (·.1)}, which is no Rel declaration"
-            m!"`{thm}`, calc step at {← line t}: `{(rs.map (·.1))}` is no Rel declaration"
+        -- an identifier that resolves to no constant where it was written is an error, never a pass
+        let rs := (← resolveIn t).map (·.1)
+        unless rs.any fun n => n == ``rfl || rel n || directions.contains n do
+          fail t s!"cites {rs}, which is no Rel declaration"
+            m!"`{thm}`, calc step at {← line t}: `{t.getId}` resolves to \
+              {if rs.isEmpty then "no constant" else toString rs}, no Rel declaration"
     -- the term forms §6 admits: a citation applied to arguments (named ones too), parentheses and `_`; any other
     -- built-in form (`fun`, `⟨…⟩`, `show`, an ascription) is a bare Lean term, while Rel notation is recursed into
     else if t.isOfKind ``Parser.Term.app then
@@ -317,7 +332,7 @@ def progLinter : Linter where
     let env ← getEnv
     -- in every module: a prelude word is written bare (owner 2026-12-15); the prelude's alias `Rel.w` resolves it
     for s in qualifiedIds stx do
-      for (n, fs) in ← resolveGlobalName s.getId do
+      for (n, fs) in ← resolveIn s do
         let w := n.replacePrefix `Rel.Prelude .anonymous
         if fs.isEmpty && (`Rel.Prelude).isPrefixOf n && (env.getModuleIdxFor? n).isSome && s.getId.getNumParts > w.getNumParts then
           logErrorAt s m!"`{s.getId}` is the prelude word `{w}`; write it bare: the prelude is the language's built-in \
@@ -381,7 +396,7 @@ def progLinter : Linter where
       -- `monotone_intro`) reading of an adjunction of orders: each argument `fun xs =>` a step or a calc (owner F)
       let gal := v.isOfKind ``Parser.Command.declValSimple && v[1].isOfKind ``Parser.Term.app &&
         (← getConstInfo thm).type.getForallBody.isAppOf ``GaloisConnection &&
-        (← resolveGlobalName v[1][0].getId).any (·.1 == ``GaloisConnection.monotone_intro)
+        (← resolveIn v[1][0]).any (·.1 == ``GaloisConnection.monotone_intro)
       if gal then
         for a in v[1][1].getArgs do
           let a := if a.isOfKind ``Parser.Term.paren then a[1] else a
@@ -408,7 +423,7 @@ def progLinter : Linter where
         -- `by rel_step [] h` only normalises `h`: it restates `h` as much as citing it does
         let t : Syntax := match t with | `(by rel_step [] $h) => h | t => t
         let hd := if t.isOfKind ``Parser.Term.app then t[0] else t
-        if hd.isIdent && (← resolveGlobalName hd.getId).any (fun (n, fs) => fs.isEmpty && rel n) then
+        if hd.isIdent && (← resolveIn hd).any (fun (n, fs) => fs.isEmpty && rel n) then
           fail thm v s!"a one-step calc restating {hd.getId}"
             m!"`{thm}`: a one-step calc citing `{hd.getId}` restates it; delete `{thm}` and cite `{hd.getId}`"
 

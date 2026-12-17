@@ -414,7 +414,7 @@ theorem STIff (p : (Item.L × Item).El) (m : Item.L.El) :
 
 /-- On invariant inputs the specification fold may keep its packings invariant:
     `D ⦇nil, snoc (D ⊓ within) ∪ π₁⦈ = D ⦇nil, S⦈`, `knapFoldLe` both ways. -/
-theorem knapFoldInv : (D ≫ ⦇nil, snoc ≫ (D ⊓ within) ⊔ π₁⦈ : Item.L ⟶ Item.L) = D ≫ ⦇nil, S⦈ := by
+@[rel law] theorem knapFoldInv : (D ≫ ⦇nil, snoc ≫ (D ⊓ within) ⊔ π₁⦈ : Item.L ⟶ Item.L) = D ≫ ⦇nil, S⦈ := by
   apply le_antisymm
   · refine knapFoldLe SSub fun xs ys a m _ _ h => ?_
     rcases (STIff _ _).1 h with ⟨y, hy, hT⟩ | h
@@ -434,7 +434,7 @@ theorem knapFoldInv : (D ≫ ⦇nil, snoc ≫ (D ⊓ within) ⊔ π₁⦈ : Item
 theorem inv_nil : Inv [] := by simp [Inv, Lang.ysum]
 
 /-- the empty packing is invariant and within the capacity: `nil (D ⊓ within) = nil` -/
-theorem knapNilT : (nil ≫ (D ⊓ within) : Obj.one ⟶ Item.L) = nil := by
+@[rel law] theorem knapNilT : (nil ≫ (D ⊓ within) : Obj.one ⟶ Item.L) = nil := by
   funext u m
   apply propext
   constructor
@@ -448,7 +448,7 @@ theorem knapNilT : (nil ≫ (D ⊓ within) : Obj.one ⟶ Item.L) = nil := by
 
 /-- a packing that is invariant and fits extends one that is (the items being non-negative):
     `snoc (D ⊓ within) = ((D ⊓ within) × 𝟙) snoc (D ⊓ within)` -/
-theorem knapSnocT : (snoc ≫ (D ⊓ within) : Item.L × Item ⟶ Item.L) = ((D ⊓ within) × 𝟙) ≫ snoc ≫ (D ⊓ within) := by
+@[rel law] theorem knapSnocT : (snoc ≫ (D ⊓ within) : Item.L × Item ⟶ Item.L) = ((D ⊓ within) × 𝟙) ≫ snoc ≫ (D ⊓ within) := by
   funext p m
   apply propext
   rcases p with ⟨xs, a⟩
@@ -472,7 +472,7 @@ theorem subseqSub (p : (Item.L × Item).El) (m : Item.L.El) (h : (snoc ⊔ π₁
     exact Or.inr h
 
 /-- the packings of an invariant list are invariant: `D subseq within = D subseq (D ⊓ within)` -/
-theorem subInv : (D ≫ subseq ≫ within : Item.L ⟶ Item.L) = D ≫ subseq ≫ (D ⊓ within) := by
+@[rel law] theorem subInv : (D ≫ subseq ≫ within : Item.L ⟶ Item.L) = D ≫ subseq ≫ (D ⊓ within) := by
   funext l m
   apply propext
   have hs := foldSub subseqSub
@@ -517,7 +517,7 @@ theorem xInvP (k : K.El) (l : Item.L.El) (hx : (X : K ⟶ Item.L) k l) : Inv l :
   exact inv_perm hperm.symm (inv_sublist hs allInv)
 
 /-- the test data is invariant: `X D = X` -/
-theorem xInv : (X ≫ D : K ⟶ Item.L) = X := by
+@[rel law] theorem xInv : (X ≫ D : K ⟶ Item.L) = X := by
   funext k l
   apply propext
   constructor
@@ -536,7 +536,7 @@ theorem knapDom : dom (Λ (⦇nil, S⦈ : Item.L ⟶ Item.L)) = 𝟙 := by
 /-- companion (8.4.1a) step 2 with the body split (knap-laws, knap-body-split, p.95-96; B&dM p.206): the thinned fold
     refines the specification fold, Theorem 8.2 on snoc arrays (`thinningFold` at `listSnoc`) at `knapThin`, its algebra
     `knapAlg` and its body `knapBody`; `knapDom` discharges the set model's premise. -/
-theorem knapThinning (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hR1 : 𝟙 ≤ R)
+@[rel law] theorem knapThinning (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hR1 : 𝟙 ≤ R)
     (hR : R ≫ R ≤ R) (hc : ⊤ ≤ R ⊔ R°) (hm : (Q × 𝟙) ≫ snoc ≫ within ≤ snoc ≫ within ≫ Q)
     (ho : (R × 𝟙) ≤ snoc ≫ R ≫ snoc°) :
     (⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R : Item.L ⟶ Item.L) ≤ Λ ⦇nil, S⦈ ≫ est R :=

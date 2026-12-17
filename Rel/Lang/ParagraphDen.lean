@@ -19,8 +19,8 @@ variable {W : Obj} (len : W.El → Int) (w : Int)
 /-- para-defn: `width ≜ ⦇[length, (length × 𝟙) plus succ]⦈`, the words' lengths plus one space between neighbours -/
 def width (l : (Line W).El) : Int := (l.1.map len).sum + ((l.1.length : Int) - 1)
 
-/-- the first line of a paragraph -/
-def head (p : (Para W).El) : (Line W).El := p.1.head p.2
+/-- `head` read on elements: the first line -/
+def headEl (p : (Para W).El) : (Line W).El := p.1.head p.2
 
 /-- the summand of `collect ≜ list(sqr) sum` -/
 def sqr (n : Int) : Int := n * n
@@ -40,7 +40,17 @@ def startEl (a : W.El) : (Para W).El := ⟨[⟨[a], List.cons_ne_nil _ _⟩], Li
 def newEl (a : W.El) (p : (Para W).El) : (Para W).El := ⟨⟨[a], List.cons_ne_nil _ _⟩ :: p.1, List.cons_ne_nil _ _⟩
 /-- `glue` read on elements: `[[a] ⧺ head xs] ⧺ tail xs` -/
 def glueEl (a : W.El) (p : (Para W).El) : (Para W).El :=
-  ⟨⟨a :: (head p).1, List.cons_ne_nil _ _⟩ :: p.1.tail, List.cons_ne_nil _ _⟩
+  ⟨⟨a :: (headEl p).1, List.cons_ne_nil _ _⟩ :: p.1.tail, List.cons_ne_nil _ _⟩
+
+/-- `head` is the graph of `headEl` -/
+@[rel law] theorem headGraph : (head : Para W ⟶ Line W) = Core.Rel.graph headEl := by
+  funext p l
+  apply propext
+  obtain ⟨x, rfl⟩ := Lang.alphaNonEmptyEl_onto p
+  rcases x with m | ⟨m, q⟩ <;>
+    simp [head, junc, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Row.α, π₁, Core.Rel.π₁, Core.Rel.graph,
+      Relation.Comp, Lang.alphaNonEmptyEl, headEl, flip, eq_comm]
+  exact ⟨fun h => h.elim And.left And.left, fun h => (em _).imp (⟨h, ·⟩) (⟨h, ·⟩)⟩
 
 /-- the two arms of the specification step as functions: `f₁ = [start, new]`, `f₂ = [start, glue]` -/
 abbrev f₁ : W.El ⊕ (W.El × (Para W).El) → (Para W).El := Sum.elim startEl fun q => newEl q.1 q.2
@@ -67,7 +77,7 @@ theorem startGlue : ([start, glue] : Obj.F W (Para W) ⟶ Para W) = Core.Rel.gra
   · obtain ⟨x, rfl⟩ := Lang.alphaNonEmptyEl_onto p
     rcases x with l | ⟨l, q⟩ <;>
       simp [glue, junc, Core.Rel.junc, inl, inr, Core.Rel.inl, Core.Rel.inr, Row.α, pair, Core.Rel.rpair, π₁, π₂,
-        Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, Relation.Comp, Lang.alphaNonEmptyEl, glueEl, head, flip, eq_comm]
+        Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, Relation.Comp, Lang.alphaNonEmptyEl, glueEl, headEl, flip, eq_comm]
     · constructor
       · rintro ⟨_, _, rfl, rfl⟩; rfl
       · rintro rfl; exact ⟨_, l.2, rfl, rfl⟩
@@ -90,11 +100,11 @@ theorem startGlue : ([start, glue] : Obj.F W (Para W) ⟶ Para W) = Core.Rel.gra
   exact h1
 
 /-- para-defn: `ok w`, the first line fits -/
-def ok : _root_.Rel (Para W).El (Para W).El := Core.Rel.corefl fun p => width len (head p) ≤ w
+def ok : _root_.Rel (Para W).El (Para W).El := Core.Rel.corefl fun p => width len (headEl p) ≤ w
 /-- para-defn: `R ≜ waste ≤ waste°` -/
 def R : _root_.Rel (Para W).El (Para W).El := fun p q => waste len w p ≤ waste len w q
 /-- para-defn: `Q ≜ R ∩ head head°`: no more wasteful, with the same first line -/
-def Q : _root_.Rel (Para W).El (Para W).El := fun p q => waste len w p ≤ waste len w q ∧ head p = head q
+def Q : _root_.Rel (Para W).El (Para W).El := fun p q => waste len w p ≤ waste len w q ∧ headEl p = headEl q
 
 theorem sqr_nonneg (n : Int) : 0 ≤ sqr n := mul_self_nonneg n
 
@@ -116,7 +126,7 @@ theorem waste_new (a : W.El) (p : (Para W).El) : waste len w (newEl a p) = sqr (
   · simp [waste, newEl, wasteL, width]
 
 /-- para-mono, the `new` row: `F(Q) [start, new] ⊑ [start, new] Q` -/
-theorem monoNew : [inl, (𝟙 × Q len w) ≫ inr] ≫ [start, new] ≤ ([start, new] : Obj.F W (Para W) ⟶ Para W) ≫ Q len w := by
+@[rel law] theorem monoNew : [inl, (𝟙 × Q len w) ≫ inr] ≫ [start, new] ≤ ([start, new] : Obj.F W (Para W) ⟶ Para W) ≫ Q len w := by
   rw [startNew, show ([inl, (𝟙 × Q len w) ≫ inr] : Obj.F W (Para W) ⟶ Obj.F W (Para W)) = (Lang.plusF W).relator.map (Q len w) from
     junc_inl_eq_liftRel _]
   rintro s m ⟨t, hst, hy⟩
@@ -137,7 +147,7 @@ theorem monoNew : [inl, (𝟙 × Q len w) ≫ inr] ≫ [start, new] ≤ ([start,
 /-- para-mono, the `glue` row (B&dM p.209): `glue (ok w)` is monotonic on `Q`, not on `R`: a paragraph no more
     wasteful with the same first line stays so after the word is glued in front, as long as the glued line fits
     (`hlen`: a one-line paragraph cannot be glued into one whose first line overflows) -/
-theorem monoGlue (hlen : ∀ a, 0 ≤ len a) :
+@[rel law] theorem monoGlue (hlen : ∀ a, 0 ≤ len a) :
     [inl, (𝟙 × Q len w) ≫ inr] ≫ [start, glue] ≫ ok len w ≤ ([start, glue] ≫ ok len w : Obj.F W (Para W) ⟶ Para W) ≫ Q len w := by
   rw [startGlue, show ([inl, (𝟙 × Q len w) ≫ inr] : Obj.F W (Para W) ⟶ Obj.F W (Para W)) = (Lang.plusF W).relator.map (Q len w) from
     junc_inl_eq_liftRel _]
@@ -159,7 +169,7 @@ theorem monoGlue (hlen : ∀ a, 0 ≤ len a) :
     obtain ⟨_ | ⟨x', t'⟩, hp'⟩ := p'
     · exact absurd rfl hp'
     obtain rfl : x = x' := hh
-    have hw' : width len (head (glueEl a ⟨x :: t, hp⟩)) ≤ w := hw
+    have hw' : width len (headEl (glueEl a ⟨x :: t, hp⟩)) ≤ w := hw
     refine ⟨glueEl a ⟨x :: t, hp⟩, ⟨_, rfl, rfl, hw'⟩, ?_, rfl⟩
     show wasteL len w (⟨a :: x.1, _⟩ :: t) ≤ wasteL len w (⟨a :: x.1, _⟩ :: t')
     have hr : wasteL len w (x :: t) ≤ wasteL len w (x :: t') := hr
