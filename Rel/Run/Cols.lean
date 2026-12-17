@@ -314,6 +314,11 @@ noncomputable def cellsBoundsOk {o : Bool} {n : USize} (m : USize) (lo hi : ColB
     (List.finRange n.toNat).all fun i => !P i || decide (0 ≤ (ColB.get lo i).toInt ∧
       (ColB.get lo i).toInt ≤ (ColB.get hi i).toInt ∧ (ColB.get hi i).toInt ≤ (m.toNat : Int))
 
+/-- Whether a cell side's bounds `lo`, `hi` are in the writers' layout (`Kernel.foROk`, so `Enc.Valid`): it reads their
+metadata and pack sizes, no element. A literal's bounds enter here as a file's enter `Db.ownMap`. -/
+def cellsLayoutOk {o : Bool} {n : USize} (lo hi : ColB o .i64 n) : Bool :=
+  Kernel.foROk n (ColB.enc lo) && Kernel.foROk n (ColB.enc hi)
+
 /-- `cellsBoundsOk` through the kernels (`cellsBoundsOkK_ok`), `P` a boolean column: each bound owned on `P`
 (`ColB.ownedOkK`), and no row of `P` in `cellBadMask` of the bounds read as `ColB.get` reads them (`ColB.bound` at
 `i64` min, so a null row, which `P` does not hold, is read and masked rather than refused by the compares). -/
@@ -353,19 +358,24 @@ noncomputable def ValsB.cellsOkOn : {o : Bool} → {A : Obj} → {n : USize} →
   | _, .atom _, _, x, P => ColB.ownedOk x P
   | _, .one, _, _, _ => true
   | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => cellsBoundsOk m lo hi P && (cellTreeBad F lo hi f P).isNone &&
-      (cellDepthBad F lo hi d f P).isNone && Lang.PF.cellsOkOn f fun _ => true
+      (cellDepthBad F lo hi d f P).isNone && (Lang.PF.cellsOkOn f fun _ => true) && cellsLayoutOk lo hi
   | _, .prod _ _, _, x, P => ValsB.cellsOkOn x.1 P && ValsB.cellsOkOn x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && ValsB.cellsOkOn f fun _ => true
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
+      cellsLayoutOk lo hi
   -- the `arr` clause and each owned cell ascending (`ValsB.WFOn`): strictly in a set, by key in a bag
   | _, .set b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise b.lt)
+      ((List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise b.lt)) &&
+      cellsLayoutOk lo hi
   | _, .bag b, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i =>
-        !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y)
+      ((List.finRange n.toNat).all fun i =>
+        !P i || decide ((sliceRows lo hi i (ValsB.row f)).Pairwise fun x y => b.key x ≤ b.key y)) &&
+      cellsLayoutOk lo hi
   | _, .vec k _, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).length = k)
+      ((List.finRange n.toNat).all fun i => !P i || decide ((sliceRows lo hi i (ValsB.row f)).length = k)) &&
+      cellsLayoutOk lo hi
   | _, .nonEmpty _, n, ⟨m, lo, hi, f⟩, P => cellsBoundsOk m lo hi P && (ValsB.cellsOkOn f fun _ => true) &&
-      (List.finRange n.toNat).all fun i => !P i || decide (sliceRows lo hi i (ValsB.row f) ≠ [])
+      ((List.finRange n.toNat).all fun i => !P i || decide (sliceRows lo hi i (ValsB.row f) ≠ [])) &&
+      cellsLayoutOk lo hi
   | _, .sum a b, _, s, P => sumCellsOk (fun x P => ValsB.cellsOkOn (o := true) (A := a) x P)
       (fun y P => ValsB.cellsOkOn (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.cellsOkOn` of the columns of `F`'s shape rows. -/

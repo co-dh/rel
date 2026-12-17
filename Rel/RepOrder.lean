@@ -463,8 +463,8 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
     rcases cellsCols_ok hes with rfl | ⟨rfl, hs, e, ml, mk, he, hml, hmk, rfl⟩
     swap; · exact spanLt_of_codes hs hw.1 hw.2.1 hw.2.2.1 he hml hmk i i' hPi hPi' h
     exact cellsLt_of_codes b.key (Obj.key_prefix b) (ValsB.row f) b.dflt hw.1 hw.2.1 hw.2.2.1 hc
-      (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e)
-      (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hw.2.2.2 hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
+      (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' j j' trivial trivial e)
+      (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hw.2.2.2.1 hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .fix F, o, n, ⟨c, lo, hi, d, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
     obtain ⟨hl, hh, hb, hwf, ht, -⟩ := hw
     simp only [ValsB.cols, bind, Except.bind, pure, Except.pure] at hes
@@ -479,7 +479,7 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
       (fun hcs' j j' e => Lang.PF.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => Lang.PF.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .set b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
+    obtain ⟨hl, hh, hb, hwf, ha, -⟩ := hw
     simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs
@@ -493,7 +493,7 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .bag b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
+    obtain ⟨hl, hh, hb, hwf, ha, -⟩ := hw
     simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs
@@ -507,7 +507,7 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .vec k b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
+    obtain ⟨hl, hh, hb, hwf, ha, -⟩ := hw
     simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs
@@ -520,7 +520,7 @@ theorem ValsB.lt_of_codes : {A : Obj} → {o : Bool} → {n : USize} → (x : Va
       (fun hcs' j j' e => ValsB.row_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e)
       (fun hcs' j j' e => ValsB.lt_of_codes f (fun _ => True) hwf hfs hcs' j j' trivial trivial e) i i' hPi hPi' h
   | .nonEmpty b, o, n, ⟨c, lo, hi, f⟩, P, hw, es, hes, cs, hc, i, i', hPi, hPi', h => by
-    obtain ⟨hl, hh, hb, hwf, ha⟩ := hw
+    obtain ⟨hl, hh, hb, hwf, ha, -⟩ := hw
     simp only [ValsB.cols, bind, Except.bind] at hes
     split at hes; · cases hes
     rename_i fs hfs

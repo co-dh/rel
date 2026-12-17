@@ -1230,6 +1230,13 @@ theorem cellsBoundsOk_row {o : Bool} {n m : USize} {lo hi : ColB o .i64 n} {P : 
     Bool.not_eq_true', decide_eq_true_eq] at h
   exact (h.2 i).resolve_left (by simp [hP])
 
+/-- `cellsLayoutK` passes only where `cellsLayoutOk` holds. -/
+theorem cellsLayoutK_ok {o : Bool} {n : USize} {lo hi : ColB o .i64 n} (h : cellsLayoutK lo hi = .ok ()) :
+    cellsLayoutOk lo hi = true := by
+  unfold cellsLayoutK at h
+  by_contra hc
+  simp [hc, throw, throwThe, MonadExceptOf.throw] at h
+
 mutual
 /-- **`ValsB.cellsOkOnK` passes only where `ValsB.cellsOkOn` holds** of `P`'s rows: each clause's `_ok`, a payload's
 on the all-`1` mask (`tagCol_get`), the tree clauses on `P` read whole (`Arr.rowsImpl_eq`). -/
@@ -1241,6 +1248,7 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
     have hps : (fun i : Fin _ => (Arr.rowsImpl P)[i.1]?.getD false) = fun i => P.get i :=
       funext fun i => by simp [Arr.rowsImpl_eq]
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [hps] at h
     cases ht : cellTreeBad F lo hi f (fun i => P.get i) <;> simp only [ht] at h
@@ -1248,7 +1256,7 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
       · rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
         have hf := Lang.PF.cellsOkOnK_ok f h
         rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
-        simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, ht, hd, hf, Option.isNone_none, Bool.and_self]
+        simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, ht, hd, hf, cellsLayoutK_ok hv, Option.isNone_none, Bool.and_self]
       · cases h
     · cases h
   | _, .prod _ _, _, x, _, h => by
@@ -1257,20 +1265,23 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
     simp only [ValsB.cellsOkOn, ValsB.cellsOkOnK_ok x.1 h₁, ValsB.cellsOkOnK_ok x.2 h₂, Bool.and_self]
   | _, .arr _, _, ⟨m, lo, hi, f⟩, _, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f h
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
-    simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, hf, Bool.and_self]
+    simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, hf, cellsLayoutK_ok hv, Bool.and_self]
   | _, .set _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl
@@ -1278,13 +1289,15 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
         h.resolve_right fun h => Bool.noConfusion h.1]
   | _, .bag _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl
@@ -1292,26 +1305,30 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
         h.elim le_of_lt fun h => h.2 ▸ le_rfl]
   | _, .vec k _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl
     · simp [cellsLenK_ok (f := f) h (cellsBoundsOk_row hB) i hP]
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl

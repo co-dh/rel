@@ -28,8 +28,9 @@ def packers : Array Name := #[`Rel.Column.pushBits, `Rel.Kernel.packOf, `Rel.Col
   `Rel.Column.bitsOf, `Rel.Column.ones, `Rel.Column.packIds]
 
 /-- Kernel defs a Run module may call though they read an `Enc`: `Enc.isPos` reads one tag in O(1) and decodes
-nothing (owner decision Z, 2026-12-17). -/
-def allowed : Array Name := #[`Rel.Enc.isPos]
+nothing (owner decision Z, 2026-12-17); `Kernel.foROk` reads the metadata and the pack's size, no element, the test
+`Db.ownMap` makes of a file, made of a literal's cell bounds (`cellsLayoutK`). -/
+def allowed : Array Name := #[`Rel.Enc.isPos, `Rel.Kernel.foROk]
 
 /-- The constants of `e` that survive erasure: no type, no proof, no binder type. -/
 partial def runtimeConsts (e : Expr) : StateRefT NameSet MetaM Unit := do
