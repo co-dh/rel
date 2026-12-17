@@ -41,11 +41,11 @@ theorem branchMonotonic (R : A.L ⟶ A.L) (g : A.L × A.L ⟶ A.L) (h : A × A.L
     (𝟙 × L (R × R)°) ≫ (𝟙 × L g ≫ C) ≫ h ≤ ((𝟙 × L g ≫ C) ≫ h) ≫ R° :=
   calc (𝟙 × L (R × R)°) ≫ (𝟙 × L g ≫ C) ≫ h = (𝟙 × L (R × R)° ≫ L g ≫ C) ≫ h := by
         rel_step [prod] (Core.BiRelator.map_comp Core.BiRelator.prod (α := A.El) 𝟙 𝟙 (L (R × R)°) (L g ≫ C))
-    _ = (𝟙 × L ((R × R)° ≫ g) ≫ C) ≫ h := by rel_step [L] (Lang.listRelator.map_comp (R × R)° g)
+    _ = (𝟙 × L ((R × R)° ≫ g) ≫ C) ≫ h := by rel_step [L] (Core.listRelator.map_comp (R × R)° g)
     _ ≤ (𝟙 × L (g ≫ R°) ≫ C) ≫ h :=
         Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl
           (Core.Rel.comp_mono (Core.MonoRelator.map_mono _ hg) le_rfl)) le_rfl
-    _ = (𝟙 × L g ≫ L R° ≫ C) ≫ h := by rel_step [L] (Lang.listRelator.map_comp g R°)
+    _ = (𝟙 × L g ≫ L R° ≫ C) ≫ h := by rel_step [L] (Core.listRelator.map_comp g R°)
     _ ≤ (𝟙 × L g ≫ C ≫ R°) ≫ h :=
         Core.Rel.comp_mono (Core.BiRelator.map_mono Core.BiRelator.prod le_rfl (Core.Rel.comp_mono le_rfl hC)) le_rfl
     _ = (𝟙 × L g ≫ C) ≫ (𝟙 × R°) ≫ h := by
@@ -59,10 +59,10 @@ theorem excludeMonotonic (R : A.L ⟶ A.L) (g : A.L × A.L ⟶ A.L) (C : A.L.L �
     (hC : L R° ≫ C ≤ C ≫ R°) : ((𝟙 : A ⟶ A) × L (R × R)°) ≫ π₂ ≫ L g ≫ C ≤ (π₂ ≫ L g ≫ C) ≫ R° :=
   calc (𝟙 × L (R × R)°) ≫ π₂ ≫ L g ≫ C = ((𝟙 × L (R × R)°) ≫ π₂) ≫ L g ≫ C := by rel_step [] rfl
     _ ≤ (π₂ ≫ L (R × R)°) ≫ L g ≫ C := Core.Rel.comp_mono (prodCompSnd 𝟙 (L (R × R)°)) le_rfl
-    _ = π₂ ≫ L ((R × R)° ≫ g) ≫ C := by rel_step [L] (Lang.listRelator.map_comp (R × R)° g)
+    _ = π₂ ≫ L ((R × R)° ≫ g) ≫ C := by rel_step [L] (Core.listRelator.map_comp (R × R)° g)
     _ ≤ π₂ ≫ L (g ≫ R°) ≫ C :=
         Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (Core.MonoRelator.map_mono _ hg) le_rfl)
-    _ = π₂ ≫ L g ≫ L R° ≫ C := by rel_step [L] (Lang.listRelator.map_comp g R°)
+    _ = π₂ ≫ L g ≫ L R° ≫ C := by rel_step [L] (Core.listRelator.map_comp g R°)
     _ ≤ π₂ ≫ L g ≫ C ≫ R° := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl hC)
     _ = (π₂ ≫ L g ≫ C) ≫ R° := by rel_step [] rfl
 

@@ -669,9 +669,11 @@ theorem alpha_member_test (N : Membership R) {W : RelObj} (Z : W ⟶ RelObj.of A
       = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ (graph I.alpha ≫ (graph I.alpha)°) ≫ N.mem A := by rel_step [hyloStep] rfl
     _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ 𝟙 (R.F A) ≫ N.mem A := by rel_step [] I.alpha_comp_recip_le
     _ = (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ R.map ((⊤ : W ⟶ RelObj.of A) \ Z) ≫ N.mem A := by rel_step [] rfl
-    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_rfl (comp_mono le_rfl (N.lax _))
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by
+        rel_step [] (N.lax (A := A) (B := A))
     _ = ((⊤ : W ⟶ RelObj.of A) ≫ (graph I.alpha)° ≫ N.mem A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by rel_step [] rfl
-    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := comp_mono le_top le_rfl
+    _ ≤ (⊤ : W ⟶ RelObj.of A) ≫ ((⊤ : W ⟶ RelObj.of A) \ Z) := by
+        rel_step [] (le_top (α := W ⟶ RelObj.of A) (a := ⊤ ≫ (graph I.alpha)° ≫ N.mem A))
     _ ≤ Z := GaloisConnection.l_u_le (galois_ldiv _) Z
 
 /-- **B&dM p.148**, "the central result", the test of `α° ∋` read at `V = ⊤ \ Z`: `Z / (α° ∋) ≤ Z` gives
@@ -680,7 +682,8 @@ theorem alpha_member_le (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} 
     (⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ Z :=
   calc (⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ (((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) ≫ (graph I.alpha)° ≫ N.mem A) / ((graph I.alpha)° ≫ N.mem A) :=
         GaloisConnection.le_u_l (galois_rdiv _) _
-    _ ≤ Z / ((graph I.alpha)° ≫ N.mem A) := GaloisConnection.monotone_u (galois_rdiv ((graph I.alpha)° ≫ N.mem A)) (I.alpha_member_test N Z)
+    _ ≤ Z / ((graph I.alpha)° ≫ N.mem A) := by
+        rel_step [] (DivisionAllegory.rdiv_mono (C := RelObj) ((graph I.alpha)° ≫ N.mem A) (I.alpha_member_test N Z))
     _ ≤ Z := hZ
 
 /-- **B&dM p.148**, "the central result", its prefixed point: `Z / (α° ∋) ≤ Z` makes `V = ⊤ \ Z` a prefixed point of
@@ -688,7 +691,8 @@ theorem alpha_member_le (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} 
 theorem alpha_member_prefixed (N : Membership R) {W : RelObj} {Z : W ⟶ RelObj.of A} (hZ : Z / ((graph I.alpha)° ≫ N.mem A) ≤ Z) :
     hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) :=
   calc hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z) ≤ (⊤ : W ⟶ RelObj.of A) \ ((⊤ : W ⟶ RelObj.of A) ≫ hyloStep R.toMonoRelator (graph I.alpha)° (graph I.alpha) ((⊤ : W ⟶ RelObj.of A) \ Z)) := GaloisConnection.le_u_l (galois_ldiv _) _
-    _ ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) := GaloisConnection.monotone_u (galois_ldiv _) (I.alpha_member_le N hZ)
+    _ ≤ ((⊤ : W ⟶ RelObj.of A) \ Z) := by
+        rel_step [] (DivisionAllegory.ldiv_mono (C := RelObj) (Y := RelObj.of A) ⊤ (I.alpha_member_le N hZ))
 
 /-- **B&dM p.148**, "the central result": `α° ∋` is inductive, `Inductive (α° ∋)` unfolded. Given `Z / (α° ∋) ≤ Z`,
     `V = ⊤ \ Z` is a prefixed point of `X ↦ α° F(X) α` (`alpha_member_prefixed`), so `𝟙 = ⦇α⦈ ≤ V` and `⊤ ≤ ⊤ V ≤ Z`. -/
@@ -1024,15 +1028,15 @@ open PowerAllegory DivisionAllegory
 
 /-- **cp(F)** (B&dM §8.3, p.90; companion cpMap): `Λ(F(∋)) : F(PA) → P(FA)`, every `F`-shape whose parts are drawn from
     the given sets. -/
-def Relator.cp (F : Relator) (A : Type) : _root_.Rel (F.F (Set A)) (Set (F.F A)) :=
-  lam (C := RelObj) (X := .of (F.F (Set A))) (Y := .of (F.F A)) (F.map (mem (C := RelObj) (.of A)))
+def Relator.cp (F : Relator) (A : Type) : _root_.Rel (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A)))) (RelObj.carrier (P (C := RelObj) (RelObj.of (F.F A)))) :=
+  lam (C := RelObj) (X := .of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := .of (F.F A)) (F.map (mem (C := RelObj) (.of A)))
 
 /-- The list side of §8.3 (B&dM pp.88–92): `sort(≼) = setify° ordered(≼) : PA → [A]`, monotone in `≼`, with `filter`,
     `merge`, `thinL`, `minL` and the laws the book proves of them: (8.6) `sort thinL ≤ thin sort`, (8.7)
     `sort minL ≤ est`, (8.8) `sort(f≼f°) list(f) ≤ E(f) sort(≼)`, (8.9) `sort filter(p) ≤ E(p) sort` for a coreflexive
     `p`, (8.10) `(sort × sort) merge ≤ cup sort` for a connected preorder. `P(f) = E(f)` for a map, so (8.8) names `E`. -/
 structure Sorting where
-  sort {A : Type} : _root_.Rel A A → _root_.Rel (Set A) (List A)
+  sort {A : Type} : _root_.Rel A A → _root_.Rel (RelObj.carrier (P (C := RelObj) (RelObj.of A))) (List A)
   filter {A : Type} : _root_.Rel A A → _root_.Rel (List A) (List A)
   merge {A : Type} : _root_.Rel A A → _root_.Rel (List A × List A) (List A)
   thinL {A : Type} : _root_.Rel A A → _root_.Rel (List A) (List A)
@@ -1042,7 +1046,7 @@ structure Sorting where
     sort le ≫ thinL Q ≤ thin (C := RelObj) (mem (C := RelObj) (.of A)) Q ≫ sort le
   sort_minL {A : Type} (le R : _root_.Rel A A) : sort le ≫ minL R ≤ est (C := RelObj) (Y := .of A) R
   sort_list {A B : Type} (f : A → B) (le : _root_.Rel B B) :
-    sort (graph f ≫ le ≫ (graph f)°) ≫ List.Forall₂ (graph f) ≤
+    sort (graph f ≫ le ≫ (graph f)°) ≫ listRelator.map (graph f) ≤
       existsImage (C := RelObj) (X := .of A) (Y := .of B) (graph f) ≫ sort le
   sort_filter {A : Type} (le : _root_.Rel A A) {p : _root_.Rel A A} :
     p ≤ 𝟙 A → sort le ≫ filter p ≤ existsImage (C := RelObj) (X := .of A) (Y := .of A) p ≫ sort le
@@ -1111,25 +1115,25 @@ variable {F : Relator} {A : Type} (S : Sorting) (C : ListCp F S)
 /-- **thinL-lem81**, **Lemma 8.1** (§8.3, p.91): `p` coreflexive and `f` monotonic on `≼` (`F(≼) ≤ f ≼ f°`) give
     `F(sort ≼) cpL list(f) filter(p) ≤ Λ(F(∋) f p) sort(≼)`. -/
 theorem lemma81 (f : F.F A → A) {p le : _root_.Rel A A} (hp : p ≤ 𝟙 A) (hf : F.map le ≤ graph f ≫ le ≫ (graph f)°) :
-    F.map (S.sort le) ≫ C.cpL ≫ List.Forall₂ (graph f) ≫ S.filter p ≤
-      lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph f ≫ p) ≫
+    F.map (S.sort le) ≫ C.cpL ≫ listRelator.map (graph f) ≫ S.filter p ≤
+      lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph f ≫ p) ≫
         S.sort le :=
-  calc F.map (S.sort le) ≫ C.cpL ≫ List.Forall₂ (graph f) ≫ S.filter p
-      ≤ F.cp A ≫ S.sort (F.map le) ≫ List.Forall₂ (graph f) ≫ S.filter p := by rel_step [] (C.sort_cpL le)
-    _ ≤ F.cp A ≫ S.sort (graph f ≫ le ≫ (graph f)°) ≫ List.Forall₂ (graph f) ≫ S.filter p := by
+  calc F.map (S.sort le) ≫ C.cpL ≫ listRelator.map (graph f) ≫ S.filter p
+      ≤ F.cp A ≫ S.sort (F.map le) ≫ listRelator.map (graph f) ≫ S.filter p := by rel_step [] (C.sort_cpL le)
+    _ ≤ F.cp A ≫ S.sort (graph f ≫ le ≫ (graph f)°) ≫ listRelator.map (graph f) ≫ S.filter p := by
         rel_step [] (S.sort_mono hf)
     _ ≤ F.cp A ≫ existsImage (C := RelObj) (X := RelObj.of (F.F A)) (Y := RelObj.of A) (graph f) ≫ S.sort le ≫ S.filter p := by
         rel_step [] (S.sort_list f le)
     _ ≤ F.cp A ≫ existsImage (C := RelObj) (X := RelObj.of (F.F A)) (Y := RelObj.of A) (graph f) ≫
           existsImage (C := RelObj) (X := RelObj.of A) (Y := RelObj.of A) p ≫ S.sort le := by
         rel_step [] (S.sort_filter le hp)
-    _ = lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph f) ≫
+    _ = lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph f) ≫
           existsImage (C := RelObj) (X := RelObj.of A) (Y := RelObj.of A) p ≫ S.sort le := by
-        rel_step [Relator.cp] (lam_comp_existsImage (C := RelObj) (W := RelObj.of (F.F (Set A))) (X := RelObj.of (F.F A))
+        rel_step [Relator.cp] (lam_comp_existsImage (C := RelObj) (W := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (X := RelObj.of (F.F A))
           (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A))) (graph f))
-    _ = lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph f ≫ p) ≫
+    _ = lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph f ≫ p) ≫
           S.sort le := by
-        rel_step [] (lam_comp_existsImage (C := RelObj) (W := RelObj.of (F.F (Set A))) (X := RelObj.of A)
+        rel_step [] (lam_comp_existsImage (C := RelObj) (W := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (X := RelObj.of A)
           (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph f) p)
 
 /-- **binthin-data** (§8.3, p.91, (8.3.2a)): the premises of Theorem 8.2, a list of assumptions with no definition of its
@@ -1161,47 +1165,47 @@ structure BinThin (F : Relator) (A : Type) where
     thinning algebra into the algebra on sorted lists,
     `F(sort) cpL ⟨list f₁ filter p₁, list f₂ filter p₂⟩ merge thinL(Q) ≤ Λ(F(∋)(f₁p₁ ∪ f₂p₂)) thin(Q) sort`. -/
 theorem sortedAlg_fusion (D : BinThin F A) :
-    F.map (S.sort D.le) ≫ C.cpL ≫ rpair (List.Forall₂ (graph D.f₁) ≫ S.filter D.p₁) (List.Forall₂ (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q ≤
-      (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le :=
-  calc F.map (S.sort D.le) ≫ C.cpL ≫ rpair (List.Forall₂ (graph D.f₁) ≫ S.filter D.p₁) (List.Forall₂ (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q
-      ≤ rpair (F.map (S.sort D.le) ≫ C.cpL ≫ List.Forall₂ (graph D.f₁) ≫ S.filter D.p₁) (F.map (S.sort D.le) ≫ C.cpL ≫ List.Forall₂ (graph D.f₂) ≫ S.filter D.p₂) ≫
+    F.map (S.sort D.le) ≫ C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q ≤
+      (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le :=
+  calc F.map (S.sort D.le) ≫ C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q
+      ≤ rpair (F.map (S.sort D.le) ≫ C.cpL ≫ listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (F.map (S.sort D.le) ≫ C.cpL ≫ listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫
           S.merge D.le ≫ S.thinL D.Q := by
-        rel_step [] (comp_rpair_le (F.map (S.sort D.le) ≫ C.cpL) (List.Forall₂ (graph D.f₁) ≫ S.filter D.p₁) (List.Forall₂ (graph D.f₂) ≫ S.filter D.p₂))
-    _ ≤ rpair (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
+        rel_step [] (comp_rpair_le (F.map (S.sort D.le) ≫ C.cpL) (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂))
+    _ ≤ rpair (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
             (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁) ≫ S.sort D.le)
-          (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
+          (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
             (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₂ ≫ D.p₂) ≫ S.sort D.le) ≫ S.merge D.le ≫ S.thinL D.Q := by
         rel_step [] (rpair_mono (lemma81 S C D.f₁ D.hp₁ D.ord₁) (lemma81 S C D.f₂ D.hp₂ D.ord₂))
-    _ = rpair (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
-            (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁)) (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
+    _ = rpair (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
+            (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁)) (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
             (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₂ ≫ D.p₂)) ≫
           rprodMap (S.sort D.le) (S.sort D.le) ≫ S.merge D.le ≫ S.thinL D.Q := by
-        rel_step [] (rpair_rprodMap (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
-            (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁)) (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
+        rel_step [] (rpair_rprodMap (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
+            (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁)) (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
             (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₂ ≫ D.p₂)) (S.sort D.le) (S.sort D.le))
-    _ ≤ rpair (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
-            (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁)) (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
+    _ ≤ rpair (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
+            (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁)) (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
             (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₂ ≫ D.p₂)) ≫
           graph (fun p : Set A × Set A => p.1 ∪ p.2) ≫ S.sort D.le ≫ S.thinL D.Q := by
         rel_step [] (S.sort_merge D.le_refl D.le_trans D.le_conn)
-    _ = lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A)
+    _ = lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A)
           ((F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁) ⊔ (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₂ ≫ D.p₂)) ≫ S.sort D.le ≫ S.thinL D.Q := by
         rel_step [] (Rel.Core.Rel.lam_sup (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₁ ≫ D.p₁) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ graph D.f₂ ≫ D.p₂))
-    _ = lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ S.sort D.le ≫ S.thinL D.Q := by
-        rel_step [] (DistributiveAllegory.comp_sup (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of (F.F A))
+    _ = lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ S.sort D.le ≫ S.thinL D.Q := by
+        rel_step [] (DistributiveAllegory.comp_sup (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of (F.F A))
           (Z := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A))) (graph D.f₁ ≫ D.p₁) (graph D.f₂ ≫ D.p₂))
-    _ ≤ (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le := by rel_step [] (S.sort_thinL D.le D.Q)
+    _ ≤ (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le := by rel_step [] (S.sort_thinL D.le D.Q)
 
 /-- **thinL-thm82**, **Theorem 8.2** (§8.3, p.92): a fold on sorted lists, thinned at each step, refines the
     specification: `⦇cpL ⟨list f₁ filter p₁, list f₂ filter p₂⟩ merge(≼) thinL(Q)⦈ minL(R) ≤ Λ⦇f₁p₁ ∪ f₂p₂⦈ est(R)`.
     Fusion by (8.3.2c), then (8.7), then Corollary 8.1 with `f₁p₁ ∪ f₂p₂` monotonic on `Q`. -/
 theorem InitialAlgebra.thinningList {T : Type} (I : InitialAlgebra F.toMonoRelator T) (D : BinThin F A) :
-    I.fold (C.cpL ≫ rpair (List.Forall₂ (graph D.f₁) ≫ S.filter D.p₁) (List.Forall₂ (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) ≫ S.minL D.R ≤
+    I.fold (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) ≫ S.minL D.R ≤
       lam (C := RelObj) (X := RelObj.of T) (Y := RelObj.of A) (I.fold ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ est (C := RelObj) (Y := RelObj.of A) D.R :=
-  calc I.fold (C.cpL ≫ rpair (List.Forall₂ (graph D.f₁) ≫ S.filter D.p₁) (List.Forall₂ (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) ≫ S.minL D.R
-      ≤ (I.fold (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le) ≫ S.minL D.R := by
-        rel_step [] (hyloLax F (graph I.alpha)° (C.cpL ≫ rpair (List.Forall₂ (graph D.f₁) ≫ S.filter D.p₁) (List.Forall₂ (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) (S.sort D.le) (sortedAlg_fusion S C D))
-    _ ≤ I.fold (lam (C := RelObj) (X := RelObj.of (F.F (Set A))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ est (C := RelObj) (Y := RelObj.of A) D.R := by rel_step [] (S.sort_minL D.le D.R)
+  calc I.fold (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) ≫ S.minL D.R
+      ≤ (I.fold (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ S.sort D.le) ≫ S.minL D.R := by
+        rel_step [] (hyloLax F (graph I.alpha)° (C.cpL ≫ rpair (listRelator.map (graph D.f₁) ≫ S.filter D.p₁) (listRelator.map (graph D.f₂) ≫ S.filter D.p₂) ≫ S.merge D.le ≫ S.thinL D.Q) (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) (S.sort D.le) (sortedAlg_fusion S C D))
+    _ ≤ I.fold (lam (C := RelObj) (X := RelObj.of (F.F (RelObj.carrier (P (C := RelObj) (RelObj.of A))))) (Y := RelObj.of A) (F.map (mem (C := RelObj) (RelObj.of A)) ≫ ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ thin (C := RelObj) (mem (C := RelObj) (RelObj.of A)) D.Q) ≫ est (C := RelObj) (Y := RelObj.of A) D.R := by rel_step [] (S.sort_minL D.le D.R)
     _ ≤ lam (C := RelObj) (X := RelObj.of T) (Y := RelObj.of A) (I.fold ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂))) ≫ est (C := RelObj) (Y := RelObj.of A) D.R := by
         rel_step [] (I.thinning_est ((graph D.f₁ ≫ D.p₁) ⊔ (graph D.f₂ ≫ D.p₂)) D.Q_refl D.Q_trans D.Q_le_R D.R_trans
           (DistributiveAllegory.pres_sup (C := RelObj) (X := RelObj.of (F.F A)) (Y := RelObj.of A) D.mono₁ D.mono₂))
@@ -1209,23 +1213,23 @@ theorem InitialAlgebra.thinningList {T : Type} (I : InitialAlgebra F.toMonoRelat
 /-- **τ-le-dup-cat-thinL** (A8_3, companion (8.4.2a) step 2, p.95): a singleton is `[x,x]` thinned, `𝟙 ≤ Q` keeping one
     copy: `τ ≤ ⟨τ,τ⟩ cat thinL(Q)`. -/
 theorem tau_le_dup_cat_thinL {A : Type} {Q : _root_.Rel A A} (hQ : 𝟙 A ≤ Q) :
-    graph (fun a : A => [a]) ≤
-      rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≫
-        Sorting.spec.thinL Q :=
+    graph (fun a : A => [a]) ≤ rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat ≫ Sorting.spec.thinL Q :=
   calc graph (fun a : A => [a])
       ≤ graph (fun a : A => [a, a]) ≫ Sorting.spec.thinL Q := Sorting.spec_thinL_dup hQ
-    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≫
-          Sorting.spec.thinL Q := by rw [← Relation.comp_assoc, Rel.rpair_graph, Rel.graph_comp]; rfl
+    _ = (rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat) ≫ Sorting.spec.thinL Q := by
+        rel_step [Rel.cat, Rel.rpair_graph, Rel.graph_comp] rfl
+    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat ≫ Sorting.spec.thinL Q := by rel_step [] rfl
 
 /-- **dup-cat-le-merge** (A8_3, companion (8.4.2a) step 3, p.95): `[x] ++ [x]` is a merge of `([x],[x])` for a
     reflexive `≼`: `⟨τ,τ⟩ cat ≤ ⟨τ,τ⟩ merge(≼)`. -/
 theorem dup_cat_le_merge {A : Type} {le : _root_.Rel A A} (h : 𝟙 A ≤ le) :
-    rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2) ≤
+    rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat ≤
       rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le :=
-  calc rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ graph (fun p : List A × List A => p.1 ++ p.2)
-      = graph (fun a : A => [a, a]) := by rw [Rel.rpair_graph, Rel.graph_comp]; rfl
+  calc rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Rel.cat
+      = graph (fun a : A => [a, a]) := by rel_step [Rel.cat, Rel.rpair_graph, Rel.graph_comp] rfl
     _ ≤ graph (fun a : A => ([a], [a])) ≫ Sorting.spec.merge le := Sorting.spec_merge_dup h
-    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le := by rw [Rel.rpair_graph]
+    _ = rpair (graph fun a : A => [a]) (graph fun a : A => [a]) ≫ Sorting.spec.merge le := by
+        rel_step [Rel.rpair_graph] rfl
 
 end SortedThinning
 

@@ -108,7 +108,7 @@ theorem Tm.Fcomp_den {A B C : Obj} (ρ : Val) :
     Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)).comp
       ((Tm.prim mapRow : Tm (.arr B) (.arr C)).arg (Tm.var 1 : Tm B C))) =
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) := by
-  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, mapDen_eq_listRelator]; exact listRelator.map_comp _ _
+  simp only [Tm.den, Tm.argDen, Prim.den_mapRow, mapDen_eq_listRelator]; exact Core.listRelator.map_comp _ _
 
 theorem Prim.den_zip {A B : Obj} :
     Prim.den (rowOf "zip") (.prod (.arr A) (.arr B)) (.arr (.prod A B)) [] =

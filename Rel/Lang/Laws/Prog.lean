@@ -36,7 +36,7 @@ attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.DivisionAllegory.ldiv_comp Core.DivisionAllegory.ldiv_inf Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
   Core.Rel.rpair_comp_eq_rprodMap Core.Rel.rpair_rprodMap Rel.Prog.rpair_graph_snd Core.BiRelator.prod
 -- the list relator `L`, so a calc step may cite `listRelator.map_comp`; `law`: its body is `List.Forall₂`
-attribute [rel law] Rel.Lang.listRelator
+attribute [rel law] Core.listRelator
 -- a relator, its initial algebra and the fold (B&dM 5.1, 6.1); their laws are the fields and the calcs of `Rel.Core.Initial`
 attribute [rel] Core.MonoRelator Core.MonoRelator.F Core.MonoRelator.map Core.Relator Core.Relator.toMonoRelator
   Core.InitialAlgebra Core.InitialAlgebra.alpha Core.BiRelator Core.BiRelator.F Core.hyloStep
@@ -763,19 +763,19 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
 @[rel law] def lplusRelator : Core.Relator Obj.El where
   F := Obj.nonEmpty
   map R := toList ≫ L R ≫ toNonEmpty
-  map_mono h := fun _ _ ⟨l, h1, m, h2, h3⟩ => ⟨l, h1, m, Rel.Lang.listRelator.map_mono h _ _ h2, h3⟩
+  map_mono h := fun _ _ ⟨l, h1, m, h2, h3⟩ => ⟨l, h1, m, Core.listRelator.map_mono h _ _ h2, h3⟩
   map_id A := by
     show toList ≫ L 𝟙 ≫ toNonEmpty = 𝟙
-    rw [L, Rel.Lang.listRelator.map_id, Relation.eq_comp, toListToNonEmpty]
+    rw [L, Core.listRelator.map_id, Relation.eq_comp, toListToNonEmpty]
   map_comp R S := by
     show (toList ≫ L R ≫ toNonEmpty) ≫ toList ≫ L S ≫ toNonEmpty = toList ≫ L (R ≫ S) ≫ toNonEmpty
     simp only [Relation.comp_assoc]
     rw [← Relation.comp_assoc (r := toNonEmpty) (p := toList), toNonEmptyToList, ← Relation.comp_assoc (r := L R),
       fmapNonEmpty, Relation.comp_assoc, ← Relation.comp_assoc (r := toList), toListNonEmpty,
-      ← Relation.comp_assoc (r := L R), L, L, L, Rel.Lang.listRelator.map_comp]
+      ← Relation.comp_assoc (r := L R), L, L, L, Core.listRelator.map_comp]
   map_recip R := by
     show toList ≫ L R° ≫ toNonEmpty = (toList ≫ L R ≫ toNonEmpty)°
-    simp only [L, Rel.Lang.listRelator.map_recip, Relation.flip_comp, Relation.comp_assoc]
+    simp only [L, Core.listRelator.map_recip, Relation.flip_comp, Relation.comp_assoc]
     rfl
 
 /-- `α` is natural: `[R inl, (R × L⁺(R)) inr] α = α L⁺(R)`. -/
@@ -785,7 +785,7 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
   rcases x with a | ⟨a, ⟨t, ht⟩⟩ <;>
     simp [lplusRelator, toList, toNonEmpty, L, Row.α, junc, prod, inl, inr, Rel.Lang.junc_inl, Rel.Lang.junc_inr,
       Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Core.Rel.rprodMap, Rel.Lang.alphaNonEmptyEl, Subtype.ext_iff,
-      Rel.Lang.listRelator, List.forall₂_cons_left_iff]
+      Core.listRelator, List.forall₂_cons_left_iff]
   constructor
   · rintro ⟨b, u, ⟨⟨hr, hf⟩, -⟩, -, hz⟩; exact ⟨b, hr, u, hf, hz⟩
   · rintro ⟨b, hr, u, hf, hz⟩
@@ -797,10 +797,10 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
 @[rel law] def arrRelator : Core.Relator Obj.El where
   F := Obj.arr
   map R := L R
-  map_mono h := Rel.Lang.listRelator.map_mono h
-  map_id A := Rel.Lang.listRelator.map_id A.El
-  map_comp R S := Rel.Lang.listRelator.map_comp R S
-  map_recip R := Rel.Lang.listRelator.map_recip R
+  map_mono h := Core.listRelator.map_mono h
+  map_id A := Core.listRelator.map_id A.El
+  map_comp R S := Core.listRelator.map_comp R S
+  map_recip R := Core.listRelator.map_recip R
 
 /-- `toListN`: an `n`-tuple read as an array (the same column, B&dM's `N` stored as `arr`); `toListN°` its converse. -/
 @[rel law] def toListN {n : ℕ} : A.N n ⟶ A.L := Core.Rel.graph Subtype.val
@@ -809,14 +809,14 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
 @[rel law, reducible] def vecRelator (n : ℕ) : Core.Relator Obj.El where
   F := Obj.vec n
   map R := toListN ≫ L R ≫ toListN°
-  map_mono h := fun _ _ ⟨l, h1, m, h2, h3⟩ => ⟨l, h1, m, Rel.Lang.listRelator.map_mono h _ _ h2, h3⟩
+  map_mono h := fun _ _ ⟨l, h1, m, h2, h3⟩ => ⟨l, h1, m, Core.listRelator.map_mono h _ _ h2, h3⟩
   map_id A := by
     show toListN ≫ L 𝟙 ≫ toListN° = 𝟙
-    rw [L, Rel.Lang.listRelator.map_id, Relation.eq_comp]
+    rw [L, Core.listRelator.map_id, Relation.eq_comp]
     exact Core.Rel.ext fun v w => ⟨fun ⟨_, h1, h2⟩ => Subtype.ext (h1.symm.trans h2), fun h => ⟨v.1, rfl, h ▸ rfl⟩⟩
   map_comp R S := by
     show (toListN ≫ L R ≫ toListN°) ≫ toListN ≫ L S ≫ toListN° = toListN ≫ L (R ≫ S) ≫ toListN°
-    rw [L, L, L, ← Rel.Lang.listRelator.map_comp]
+    rw [L, L, L, ← Core.listRelator.map_comp]
     refine Core.Rel.ext fun v u => ⟨?_, ?_⟩
     · rintro ⟨w, ⟨_, rfl, m, hm, rfl⟩, _, rfl, _, hk, rfl⟩
       exact ⟨_, rfl, _, ⟨_, hm, hk⟩, rfl⟩
@@ -824,7 +824,7 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
       exact ⟨⟨m, (List.Forall₂.length_eq hm).symm.trans v.2⟩, ⟨_, rfl, m, hm, rfl⟩, _, rfl, _, hk, rfl⟩
   map_recip R := by
     show toListN ≫ L R° ≫ toListN° = (toListN ≫ L R ≫ toListN°)°
-    simp only [L, Rel.Lang.listRelator.map_recip, Relation.flip_comp, Relation.comp_assoc]
+    simp only [L, Core.listRelator.map_recip, Relation.flip_comp, Relation.comp_assoc]
     rfl
 
 /-- `N(R) toListN = toListN L(R)`: `N` is `L` read on the `n`-tuples. -/
@@ -860,7 +860,7 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
   map_mono h := Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono (arrRelator.map_mono h) le_rfl)
   map_id A := by
     show bagify° ≫ L 𝟙 ≫ bagify = 𝟙
-    rw [L, Rel.Lang.listRelator.map_id, Relation.eq_comp, bagifyRecipComp]
+    rw [L, Core.listRelator.map_id, Relation.eq_comp, bagifyRecipComp]
   map_comp R S := by
     show (bagify° ≫ L R ≫ bagify) ≫ bagify° ≫ L S ≫ bagify = bagify° ≫ arrRelator.map (R ≫ S) ≫ bagify
     rw [← arrRelator.map_comp]

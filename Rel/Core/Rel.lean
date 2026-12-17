@@ -51,6 +51,10 @@ def rpair (R : Rel γ α) (S : Rel γ β) : Rel γ (α × β) := fun c p => R c 
 /-- `π₂ : α × β ⟶ β`, the second projection. -/
 @[reducible] protected def π₂ : Rel (α × β) β := graph Prod.snd
 
+/-- `cat : [α] × [α] ⟶ [α]`, concatenation `(xs, ys) ↦ xs ++ ys` (B&dM p.129 ⧺); reducible as `π₁`, and protected:
+    `Rel.Prog.Row.cat` is the Obj-typed shell over it. -/
+@[reducible] protected def cat : Rel (List α × List α) (List α) := graph fun p => p.1 ++ p.2
+
 /-- `R × S` on pairs. -/
 def rprodMap (R : Rel α γ) (S : Rel β δ) : Rel (α × β) (γ × δ) := fun p q => R p.1 q.1 ∧ S p.2 q.2
 
