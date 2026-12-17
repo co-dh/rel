@@ -180,8 +180,9 @@ macro_rules
     let ps ← (ks.zip ts).mapM fun (k, t) => `(($(Lean.Syntax.mkStrLit (k.getId.toString (escape := false))), $t))
     `(Rel.Lang.Schema.obj [$ps,*])
 
-/-- `F(A,B) = A + A × B`: the base functor of non-empty lists. -/
-@[rel law] abbrev _root_.Rel.Obj.F (A B : Obj) : Obj := A.sum (A.prod B)
+/-- `F(A, X) = A + B × X` with `B` defaulting to `A`: the base functor of non-empty lists at `B = A` (`F(A, X)` in a
+    program), of cons-lists with start object `A` and element object `B` otherwise (the §8.6 journeys). -/
+@[rel law] abbrev _root_.Rel.Obj.F (A X : Obj) (B : Obj := A) : Obj := A.sum (B.prod X)
 
 /-- `uni(U)`: the coreflexive on the values `U` lists, the universe a closed term reads (`Tm.uni`). -/
 @[rel law] def uni {m : USize} (U : Vals A m) : A ⟶ A := (Core.Rel.graph U.row)° ≫ Core.Rel.graph U.row
