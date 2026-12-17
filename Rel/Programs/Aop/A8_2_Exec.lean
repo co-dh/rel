@@ -43,7 +43,6 @@ theorem thinningPaths {Q R : A.L⁺ ⟶ A.L⁺} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q
 -- not ported: F_obj (Freyd.Alg.Paths.F_obj, 08-thinning.typ:255): an equation of objects `F.obj B X = ⟨B ⊕ B×X⟩`, `rfl`; the base functor is not a Rel term (Obj is closed, no relator parameter)
 -- not ported: alphaR_F (Freyd.Alg.Paths.alphaR_F, 08-thinning.typ:257): `alphaR = graph con` at the object `F.obj (dE A) (dCL A A)`; a syntactic identity once `F` is spelled `A + A×X`, and `con` is a host constructor
 -- not ported: minpath_spec (Freyd.Alg.Paths.minpath_spec, 08-thinning.typ:276): structure parameter `[Paths A]`, Rel has no parameterised structures
--- not ported: thinning_paths (Freyd.Alg.Paths.thinning_paths, 08-thinning.typ:348): structure parameter `[Paths A]`
 -- not ported: run_cheapest, run_kept (Freyd.Alg.Paths.run_cheapest, run_kept, 08-thinning.typ:401, 404): host `List`/`Nat`/`Decidable` in the statement
 
 end Rel.Programs.Aop
