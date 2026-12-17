@@ -1,6 +1,4 @@
 Rel.Core.Allegory.Tabulates.swap|not proved by one calc
-Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not proved by one calc
-Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_comp|not proved by one calc
@@ -10,11 +8,11 @@ Rel.Core.Rel.comp_keyOf|not proved by one calc
 Rel.Core.Rel.corefl_le_id|not proved by one calc
 Rel.Core.Rel.diff_apply|not proved by one calc
 Rel.Core.Rel.dom_graph|not proved by one calc
-Rel.Core.Rel.galois_any_pull|its statement uses [GaloisConnection, Subtype.val, Subtype.mk]; not proved by one calc
-Rel.Core.Rel.galois_dom_top|its statement uses [GaloisConnection, Subtype.mk, Subtype.val]; not proved by one calc
-Rel.Core.Rel.galois_pull_every|its statement uses [GaloisConnection, Subtype.mk, Subtype.val]; not proved by one calc
-Rel.Core.Rel.galois_ran_top|its statement uses [GaloisConnection, Subtype.mk, Subtype.val]; not proved by one calc
-Rel.Core.Rel.galois_recip|its statement uses [GaloisConnection]; not proved by one calc
+Rel.Core.Rel.galois_any_pull|its statement uses [Subtype.val, Subtype.mk]; not proved by one calc
+Rel.Core.Rel.galois_dom_top|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
+Rel.Core.Rel.galois_pull_every|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
+Rel.Core.Rel.galois_ran_top|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
+Rel.Core.Rel.galois_recip|not proved by one calc
 Rel.Core.Rel.graph_comp_recip_of_injective|its statement uses [Function.Injective]; not proved by one calc
 Rel.Core.Rel.graph_comp|its statement uses [Function.comp]; not proved by one calc
 Rel.Core.Rel.graph_entire|not proved by one calc
@@ -51,7 +49,7 @@ Rel.Core.Rel.mu_keyOf|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.mu_le|not proved by one calc
 Rel.Core.Rel.mu_mono|not proved by one calc
 Rel.Core.Rel.mu_prefixed|its statement uses [Monotone]; not proved by one calc
-Rel.Core.Rel.mu_rolling|its statement uses [Monotone]; Lean.Parser.Term.proj is a bare Lean term; cites [congrArg], which is no Rel declaration
+Rel.Core.Rel.mu_rolling|its statement uses [Monotone]; projects .symm, which is no direction of an ↔ or a Galois connection; cites [OrderHom.map_lfp_comp], which is no Rel declaration; cites [congrArg], which is no Rel declaration
 Rel.Core.Rel.nu_eq_sSup|its statement uses [SupSet.sSup, Set.ofPred]; not proved by one calc
 Rel.Core.Rel.nu_fix|its statement uses [Monotone]; not proved by one calc
 Rel.Core.Rel.nu_mono|not proved by one calc
