@@ -5,14 +5,17 @@ import Rel.Lang.Test.TwoIdx
 import Rel.Lang.Test.Folds
 import Rel.Lang.Test.RoundTrip
 import Rel.Lang.Test.Lists
+import Rel.Lang.Test.ListsText
 import Rel.Lang.Test.Arith
 import Rel.Lang.Test.Literals
 import Rel.Lang.Test.Chs
+import Rel.Lang.Test.ChsText
 import Rel.Lang.Test.Prelude
 import Rel.Lang.Test.Fixpoints
 import Rel.Lang.Test.AC
 import Rel.Lang.Test.Kern2
 import Rel.Lang.Test.Kern45
+import Rel.Lang.Test.Kern45Text
 import Rel.Lang.Test.Kern68
 import Rel.Lang.Test.KernRows
 import Rel.Lang.Test.Kern9
