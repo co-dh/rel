@@ -12,7 +12,6 @@ Rel.Core.Rel.galois_any_pull|its statement uses [Subtype.val, Subtype.mk]; not p
 Rel.Core.Rel.galois_dom_top|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
 Rel.Core.Rel.galois_pull_every|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
 Rel.Core.Rel.galois_ran_top|its statement uses [Subtype.mk, Subtype.val]; not proved by one calc
-Rel.Core.Rel.galois_recip|not proved by one calc
 Rel.Core.Rel.graph_comp_recip_of_injective|its statement uses [Function.Injective]; not proved by one calc
 Rel.Core.Rel.graph_comp|its statement uses [Function.comp]; not proved by one calc
 Rel.Core.Rel.graph_entire|not proved by one calc
@@ -23,21 +22,21 @@ Rel.Core.Rel.id_keyOf|not proved by one calc
 Rel.Core.Rel.id_le_recip_top_comp_top|not proved by one calc
 Rel.Core.Rel.inl_inr_union_eq_liftRel|its statement uses [Sum, Sum.LiftRel]; not proved by one calc
 Rel.Core.Rel.inl_inr_union|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.inl_junc|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.inr_junc|its statement uses [Sum]; not proved by one calc
+Rel.Core.Rel.inl_junc|its statement uses [Sum]
+Rel.Core.Rel.inr_junc|its statement uses [Sum]
 Rel.Core.Rel.inter_apply|not proved by one calc
 Rel.Core.Rel.isCoproduct|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.isProduct|not proved by one calc
-Rel.Core.Rel.junc_comp|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_eta|its statement uses [Sum]; not proved by one calc
+Rel.Core.Rel.junc_comp|its statement uses [Sum]
+Rel.Core.Rel.junc_eta|its statement uses [Sum]
 Rel.Core.Rel.junc_graph|its statement uses [Sum, Sum.elim]; not proved by one calc
 Rel.Core.Rel.junc_inj|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_inl_inr_eq_liftRel|its statement uses [Sum, Sum.LiftRel]; not proved by one calc
-Rel.Core.Rel.junc_mono|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_recip|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_rpair|its statement uses [Sum]; Lean.Parser.Term.dotIdent is a bare Lean term
-Rel.Core.Rel.junc_sumMap_recip|its statement uses [Sum]; not proved by one calc
-Rel.Core.Rel.junc_sup|its statement uses [Sum]; not proved by one calc
+Rel.Core.Rel.junc_mono|its statement uses [Sum]
+Rel.Core.Rel.junc_recip|its statement uses [Sum]
+Rel.Core.Rel.junc_rpair|its statement uses [Sum]
+Rel.Core.Rel.junc_sumMap_recip|its statement uses [Sum]
+Rel.Core.Rel.junc_sup|its statement uses [Sum]
 Rel.Core.Rel.keyOf_mono|not proved by one calc
 Rel.Core.Rel.keyOf_zero|not proved by one calc
 Rel.Core.Rel.lam_kstar|its statement uses [Set]; cites [congrArg], which is no Rel declaration; cites [one_add_mul_kstar], which is no Rel declaration
@@ -59,18 +58,16 @@ Rel.Core.Rel.recip_apply|not proved by one calc
 Rel.Core.Rel.recip_comp_graph_of_surjective|its statement uses [Function.Surjective]; not proved by one calc
 Rel.Core.Rel.rpair_comp_eq_rprodMap|not proved by one calc
 Rel.Core.Rel.rpair_eq_meet_proj|not proved by one calc
-Rel.Core.Rel.rpair_eq_pair|not proved by one calc
 Rel.Core.Rel.rpair_fst_eq_rprodMap|not proved by one calc
 Rel.Core.Rel.rpair_fst_recip|not proved by one calc
 Rel.Core.Rel.rpair_fst_snd|not proved by one calc
 Rel.Core.Rel.rpair_graph|not proved by one calc
-Rel.Core.Rel.rpair_mono|not proved by one calc
 Rel.Core.Rel.rpair_proj_recip|not proved by one calc
 Rel.Core.Rel.rpair_snd_eq_rprodMap|not proved by one calc
 Rel.Core.Rel.rpair_snd_recip|not proved by one calc
 Rel.Core.Rel.rprodMap_sup|not proved by one calc
 Rel.Core.Rel.star_keyOf|not proved by one calc
-Rel.Core.Rel.sumMap_junc|its statement uses [Sum]; not proved by one calc
+Rel.Core.Rel.sumMap_junc|its statement uses [Sum]
 Rel.Core.Rel.union_apply|not proved by one calc
 Rel.Core.Rel.union_keyOf|not proved by one calc
 Rel.Core.Rel.unitObj|not proved by one calc

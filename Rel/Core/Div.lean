@@ -43,8 +43,9 @@ theorem galois_ldiv (R : Rel α β) : GaloisConnection (α := Rel β γ) (R ≫ 
   ⟨fun h b c hX a hR => h a c ⟨b, hR, hX⟩, fun h a c ⟨b, hR, hX⟩ => h b c hX a hR⟩
 
 /-- `(·°) ⊣ (·°)` (row `° ⊣ °`): conversion is its own adjoint, an order isomorphism. -/
-theorem galois_recip : GaloisConnection (α := Rel α β) (β := Rel β α) (·°) (·°) := fun _ _ =>
-  ⟨fun h a b hR => h b a hR, fun h b a hR => h a b hR⟩
+theorem galois_recip : GaloisConnection (α := Rel α β) (β := Rel β α) (·°) (·°) :=
+  GaloisConnection.monotone_intro (fun _ _ h => recip_mono h) (fun _ _ h => recip_mono h)
+    (fun _ => ge_of_eq flip_flip) (fun _ => le_of_eq flip_flip)
 
 end Rel.Core.Rel
 
