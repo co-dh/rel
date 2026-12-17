@@ -243,8 +243,8 @@ theorem corefl_recip {C : X ⟶ X} (h : C ≤ 𝟙 X) : C° = C :=
 
 /-- A relation below `S D`, `D` coreflexive, ends in `D`: `K ≤ S D ⟹ K ≤ K D`; the modular law, then `D° D = D`. -/
 theorem le_comp_corefl {K S : X ⟶ Z} {D : Z ⟶ Z} (hD : D ≤ 𝟙 Z) (h : K ≤ S ≫ D) : K ≤ K ≫ D :=
-  calc K = K ⊓ K := (inf_idem K).symm
-    _ ≤ (S ≫ D) ⊓ K := inf_le_inf_right K h
+  calc K = K ⊓ K := by rel_step [] (inf_idem K)
+    _ ≤ (S ≫ D) ⊓ K := inf_le_inf h le_rfl
     _ ≤ (S ⊓ (K ≫ D°)) ≫ D := modular S D K
     _ ≤ (K ≫ D°) ≫ D := comp_mono inf_le_right le_rfl
     _ = (K ≫ D) ≫ D := by rel_step [] (corefl_recip hD)

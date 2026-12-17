@@ -1024,25 +1024,20 @@ theorem unfold_choice_context_le {π : Type} {L : _root_.Rel A π} {m E : _root_
 theorem unfold_choice_corefl_le {π : Type} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)} (D : _root_.Rel A A)
     (hD1 : D ≤ 𝟙 A) (hD : D ≫ T° ≤ D ≫ T° ≫ R.map D) (hE : E ≤ m) (hL : L ≫ m ≤ T°) :
     D ≫ L ≫ E ≤ D ≫ L ≫ E ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D :=
-  have hK : D ≫ L ≫ E ≤ D ≫ T° :=
-    calc D ≫ L ≫ E ≤ D ≫ L ≫ m := by rel_step [] hE
-      _ ≤ D ≫ T° := by rel_step [] hL
-  have hFD : R.map D ≤ 𝟙 (R.F A) :=
-    calc R.map D ≤ R.map (𝟙 A) := R.map_mono hD1
-      _ = 𝟙 (R.F A) := R.map_id A
-  have hG : 𝟙 (R.F A) ⊓ T ≫ D ≫ T° ≤ (T ≫ D ≫ T°) ≫ R.map D :=
-    calc 𝟙 (R.F A) ⊓ T ≫ D ≫ T° ≤ T ≫ D ≫ T° := inf_le_right
-      _ ≤ T ≫ D ≫ T° ≫ R.map D := by rel_step [] hD
-      _ = (T ≫ D ≫ T°) ≫ R.map D := by rel_step [] rfl
   calc D ≫ L ≫ E = (D ≫ L ≫ E) ≫ 𝟙 (R.F A) ⊓ (D ≫ L ≫ E) := by rel_step [] (inf_idem (D ≫ L ≫ E))
     _ ≤ (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ (D ≫ L ≫ E)° ≫ (D ≫ L ≫ E)) := Allegory.modular' (C := RelObj) _ _ _
+    _ ≤ (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ (D ≫ L ≫ m)° ≫ (D ≫ L ≫ m)) := by rel_step [] hE
     _ ≤ (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ (D ≫ T°)° ≫ D ≫ T°) :=
-        Rel.comp_mono le_rfl (inf_le_inf_left _ (Rel.comp_mono (Rel.recip_mono hK) hK))
+        Rel.comp_mono le_rfl (inf_le_inf_left _ (Rel.comp_mono (Rel.recip_mono (Rel.comp_mono le_rfl hL)) (Rel.comp_mono le_rfl hL)))
     _ = (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ T ≫ D° ≫ D ≫ T°) := by rel_step [] rfl
-    _ = (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ D ≫ T°) := by rel_step [] (Allegory.corefl_recip (C := RelObj) hD1 : D° = D)
-    _ = (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) := by rel_step [] (Allegory.corefl_comp_self (C := RelObj) hD1 : D ≫ D = D)
+    _ = (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ D ≫ T°) := by rel_step [] (Allegory.corefl_recip (C := RelObj) hD1)
+    _ = (D ≫ L ≫ E) ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) := by rel_step [] (Allegory.corefl_comp_self (C := RelObj) hD1)
     _ ≤ D ≫ L ≫ E ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D := by
-        rel_step [] (Allegory.le_comp_corefl (C := RelObj) hFD hG)
+        rel_step [] (Allegory.le_comp_corefl (C := RelObj) (K := 𝟙 (R.F A) ⊓ T ≫ D ≫ T°) (S := T ≫ D ≫ T°)
+          (le_trans (R.map_mono hD1) (le_of_eq (R.map_id A)))
+          (le_trans inf_le_right (le_trans (Rel.comp_mono le_rfl hD)
+            (le_trans (Rel.comp_mono le_rfl (ge_of_eq (Relation.comp_assoc (r := D) (p := T°) (q := R.map D))))
+              (ge_of_eq (Relation.comp_assoc (r := T) (p := D ≫ T°) (q := R.map D)))))))
 
 /-- **greedy-upper in context**, Theorem 10.1 (ii) in context (companion 10-greedy, B&dM p.255; freyd
     `greedy_dp_prefixed_context` component (ii)) on the inputs of a coreflexive `T°`-closed `D` (`D T° ≤ D T° F(D)`): as
@@ -1056,16 +1051,6 @@ theorem greedy_upper_context {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A 
     (hc : (Q' ⊓ T ≫ T°) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q)
     (hp : h° ≫ (R.map (Q° ⊓ H° ≫ H) ⊓ R.map H° ≫ T ≫ D ≫ T° ≫ R.map H) ≫ h ≤ Q°) (hQ : Q ≫ Q ≤ Q) :
     H° ≫ D ≫ L ≫ E ≫ R.map M ≫ h ≤ Q° :=
-  have hG : R.map H° ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map (D ≫ M) ≤
-      R.map (Q° ⊓ H° ≫ H) ⊓ R.map H° ≫ T ≫ D ≫ T° ≫ R.map H :=
-    le_inf
-      (calc R.map H° ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map (D ≫ M) ≤ R.map H° ≫ R.map (D ≫ M) :=
-            Rel.comp_mono le_rfl (Allegory.corefl_comp_le (C := RelObj) inf_le_left _)
-        _ = R.map (H° ≫ D ≫ M) := by rel_step [] (R.map_comp H° (D ≫ M))
-        _ ≤ R.map (Q° ⊓ H° ≫ H) := R.map_mono (le_inf hM (Rel.comp_mono le_rfl hMH)))
-      (calc R.map H° ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map (D ≫ M) ≤ R.map H° ≫ (T ≫ D ≫ T°) ≫ R.map (D ≫ M) :=
-            Rel.comp_mono le_rfl (Rel.comp_mono inf_le_right le_rfl)
-        _ ≤ R.map H° ≫ T ≫ D ≫ T° ≫ R.map H := by rel_step [] (R.map_mono hMH))
   calc H° ≫ D ≫ L ≫ E ≫ R.map M ≫ h ≤ h° ≫ R.map H° ≫ T ≫ D ≫ L ≫ E ≫ R.map M ≫ h :=
         R.recip_of_fixed hfix (D ≫ L ≫ E ≫ R.map M ≫ h)
     _ ≤ h° ≫ R.map H° ≫ T ≫ D ≫ L ≫ E ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D ≫ R.map M ≫ h := by
@@ -1076,39 +1061,53 @@ theorem greedy_upper_context {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A 
         rel_step [] (unfold_choice_context_le hTL hmE hE hL)
     _ ≤ Q° ≫ h° ≫ R.map H° ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D ≫ R.map M ≫ h := R.recip_thin_condition hc _
     _ = Q° ≫ h° ≫ R.map H° ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map (D ≫ M) ≫ h := by rel_step [] (R.map_comp D M)
-    _ ≤ Q° ≫ h° ≫ (R.map (Q° ⊓ H° ≫ H) ⊓ R.map H° ≫ T ≫ D ≫ T° ≫ R.map H) ≫ h := by rel_step [] hG
+    _ = Q° ≫ h° ≫ (R.map H° ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map (D ≫ M)) ≫ h := by rel_step [] rfl
+    _ ≤ Q° ≫ h° ≫ (R.map (Q° ⊓ H° ≫ H) ⊓ R.map H° ≫ T ≫ D ≫ T° ≫ R.map H) ≫ h :=
+        Rel.comp_mono le_rfl (Rel.comp_mono le_rfl (Rel.comp_mono (le_inf
+          (le_trans (Rel.comp_mono le_rfl (Allegory.corefl_comp_le (C := RelObj) inf_le_left _))
+            (le_trans (le_of_eq (R.map_comp H° (D ≫ M))) (R.map_mono (le_inf hM (Rel.comp_mono le_rfl hMH)))))
+          (le_trans (Rel.comp_mono le_rfl (Rel.comp_mono inf_le_right (R.map_mono hMH))) (by rel_step [] rfl))) le_rfl))
     _ ≤ Q° ≫ Q° := by rel_step [] hp
     _ ≤ Q° := by rel_step [] (recip_mono hQ)
 
+/-- **greedy-lower in context**, Theorem 10.1 (i) on the inputs of a coreflexive `T°`-closed `D` (B&dM p.255, freyd
+    `greedy_dp_prefixed_context` component (i)): as `greedy_lower` for a spec `M` with only `D M ≤ H`, since
+    `unfold_choice_corefl_le` puts `D` on the parts before `F(M)` reads them. -/
+theorem greedy_lower_context {π : Type} {M : _root_.Rel A B} {L : _root_.Rel A π} {m E : _root_.Rel π (R.F A)}
+    (D : _root_.Rel A A) (hD1 : D ≤ 𝟙 A) (hD : D ≫ T° ≤ D ≫ T° ≫ R.map D) (hE : E ≤ m) (hL : L ≫ m ≤ T°)
+    (hM : D ≫ M ≤ H) (hH : T° ≫ R.map H ≫ h ≤ H) :
+    D ≫ L ≫ E ≫ R.map M ≫ h ≤ H :=
+  calc D ≫ L ≫ E ≫ R.map M ≫ h ≤ D ≫ L ≫ E ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D ≫ R.map M ≫ h := by
+        rel_step [] (unfold_choice_corefl_le D hD1 hD hE hL)
+    _ ≤ L ≫ E ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D ≫ R.map M ≫ h := Allegory.corefl_comp_le (C := RelObj) hD1 _
+    _ ≤ L ≫ E ≫ R.map D ≫ R.map M ≫ h :=
+        Rel.comp_mono le_rfl (Rel.comp_mono le_rfl (Allegory.corefl_comp_le (C := RelObj) inf_le_left _))
+    _ = L ≫ E ≫ R.map (D ≫ M) ≫ h := by rel_step [] (R.map_comp D M)
+    _ ≤ H := greedy_lower hE hL hM hH
+
 /-- **greedy-laws in context**' prefixed point (B&dM p.255, freyd `greedy_dp_prefixed_context`) on the inputs of a
     coreflexive `T°`-closed `D`, as `fold_corefl_le_step`: `D \ M`, `M = Λ(H) est(Q)`, is a prefixed point of the
-    greedy body, by `est`'s universal property from `greedy_lower` (after `unfold_choice_corefl_le` puts `D` on the parts)
-    and `greedy_upper_context` at `Λ(T°)`, `∋`, `est(Q')`. -/
+    greedy body, by `est`'s universal property from `greedy_lower_context` and `greedy_upper_context` at `Λ(T°)`, `∋`, `est(Q')`. -/
 theorem greedy_prefixed_context (D : _root_.Rel A A) (hD1 : D ≤ 𝟙 A) (hD : D ≫ T° ≤ D ≫ T° ≫ R.map D)
     (hH : T° ≫ R.map H ≫ h = H) (hQ1 : 𝟙 B ≤ Q) (hQ : Q ≫ Q ≤ Q)
     (hp : h° ≫ (R.map (Q° ⊓ H° ≫ H) ⊓ R.map H° ≫ T ≫ D ≫ T° ≫ R.map H) ≫ h ≤ Q°) {Q' : _root_.Rel (R.F A) (R.F A)}
     (hc : ((Q' ⊔ 𝟙 (R.F A)) ⊓ T ≫ T°) ≫ R.map H ≫ h ≤ R.map H ≫ h ≫ Q) :
     D ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map (D \ 𝕄) ≫ h ≤ 𝕄 :=
-  have hDM : D ≫ (D \ 𝕄) ≤ 𝕄 := GaloisConnection.l_u_le (Rel.galois_ldiv D) 𝕄
-  have hMH : D ≫ (D \ 𝕄) ≤ H :=
-    le_trans hDM (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q)
-  have hM : H° ≫ D ≫ (D \ 𝕄) ≤ Q° := le_trans (Rel.comp_mono le_rfl hDM)
-    (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H)
-  have hE : est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≤ ∋ᶠ := est_le_mem (C := RelObj) (Y := RelObj.of (R.F A)) Q'
-  have hL : Λᵀ ≫ ∋ᶠ ≤ T° := le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°)
   calc D ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map (D \ 𝕄) ≫ h
     _ ≤ 𝕄 := le_Λ_comp_est (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B)
-        (calc D ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map (D \ 𝕄) ≫ h
-          _ ≤ D ≫ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D ≫ R.map (D \ 𝕄) ≫ h := by
-              rel_step [] (unfold_choice_corefl_le D hD1 hD hE hL)
-          _ ≤ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ (𝟙 (R.F A) ⊓ T ≫ D ≫ T°) ≫ R.map D ≫ R.map (D \ 𝕄) ≫ h := Allegory.corefl_comp_le (C := RelObj) hD1 _
-          _ ≤ Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map D ≫ R.map (D \ 𝕄) ≫ h :=
-              Rel.comp_mono le_rfl (Rel.comp_mono le_rfl (Allegory.corefl_comp_le (C := RelObj) inf_le_left _))
-          _ = Λᵀ ≫ est (C := RelObj) (Y := RelObj.of (R.F A)) Q' ≫ R.map (D ≫ (D \ 𝕄)) ≫ h := by rel_step [] (R.map_comp D (D \ 𝕄))
-          _ ≤ H := greedy_lower hE hL hMH (le_of_eq hH))
+        (greedy_lower_context D hD1 hD (est_le_mem (C := RelObj) (Y := RelObj.of (R.F A)) Q')
+          (le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+          (le_trans (GaloisConnection.l_u_le (Rel.galois_ldiv D) 𝕄)
+            (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q)) (le_of_eq hH))
         (le_trans (greedy_upper_context D hD1 hD (ge_of_eq hH)
             (recip_comp_le_recip (C := RelObj) (lam_le_recip_rdiv (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
-            (recip_mem_comp_est_le (C := RelObj) (Y := RelObj.of (R.F A)) Q') hE hL hM hMH hc hp hQ)
+            (recip_mem_comp_est_le (C := RelObj) (Y := RelObj.of (R.F A)) Q')
+            (est_le_mem (C := RelObj) (Y := RelObj.of (R.F A)) Q')
+            (le_of_eq (Λ_eps_eq (C := RelObj) (X := RelObj.of A) (Y := RelObj.of (R.F A)) T°))
+            (le_trans (Rel.comp_mono le_rfl (GaloisConnection.l_u_le (Rel.galois_ldiv D) 𝕄))
+              (recip_comp_Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) hQ1 H))
+            (le_trans (GaloisConnection.l_u_le (Rel.galois_ldiv D) 𝕄)
+              (Λ_comp_est_le (C := RelObj) (X := RelObj.of A) (Y := RelObj.of B) H Q)) hc hp hQ)
           (recip_mono (le_sup_left (a := Q) (b := 𝟙 B))))
 
 /-- **Theorem 10.1 in context** (B&dM p.255, companion 10-greedy; freyd `greedy_dp_context`) on the inputs of a
