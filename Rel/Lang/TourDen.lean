@@ -191,7 +191,11 @@ theorem tourLaws (hl : CostL tc cost) (hr : CostR tc cost)
     (hd : dom (Λ ((I C).fold spec : Journey C ⟶ Tour C)) = 𝟙) :
     ((I C).fold (step tc cost hl hr) ≫ setify ≫ est (R cost) : Journey C ⟶ Tour C) ≤
       Λ ((I C).fold spec : Journey C ⟶ Tour C) ≫ est (R cost) :=
-  thinningFold (X := Journey C) (A := Tour C) (I C) (Lang.listPlusCp (C.prod C) C) (tourThin tc cost hl hr) _ _ _ _
-    rfl rfl (by simp only [spec, tourThin, Relation.comp_eq]; rfl) le_rfl hd
+  calc ((I C).fold (step tc cost hl hr) ≫ setify ≫ est (R cost) : Journey C ⟶ Tour C)
+      = 𝟙 ≫ (I C).fold (step tc cost hl hr) ≫ setify ≫ est (R cost) := Relation.eq_comp.symm
+    _ ≤ Λ ((I C).fold spec : Journey C ⟶ Tour C) ≫ est (R cost) :=
+      thinningFold (X := Journey C) (A := Tour C) (I C) (Lang.listPlusCp (C.prod C) C) (tourThin tc cost hl hr) 𝟙
+        _ _ _ _ rfl rfl (by simp only [spec, tourThin, Relation.comp_eq]; rfl)
+        (le_of_eq (by rw [Core.Relator.map_id, Relation.comp_eq])) (by rw [Relation.eq_comp]; exact le_rfl) hd
 
 end Rel.Programs.Bitonic

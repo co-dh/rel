@@ -717,19 +717,12 @@ theorem mergeRow (Q : A ⟶ A) : (merge Q : A.L × A.L ⟶ A.L) = Row.merge (cor
   refine Core.Rel.ext fun p ys => (outer _ (fun a b => decide (Q a b)) fun s e w => ?_) p ys |>.trans ?_
   · have hd : ∀ (xs : A.L.El) b, («at» 0 : A.L ⟶ A) xs b ↔ xs.head? = some b := fun xs b => by
       cases xs <;> simp [rel_den, rel_hom]
-    have hq : ∀ a b c, cor Q (a, b) c ↔ c = (a, b) ∧ Q a b := fun a b c => by
-      simp only [cor, rel_den, rel_hom, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, flip]
-      constructor
-      · rintro ⟨rfl, _, ⟨⟨_, rfl, h⟩, rfl⟩, _⟩
-        exact ⟨rfl, h⟩
-      · rintro ⟨rfl, h⟩
-        exact ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩
     have hs : ∀ p l, (snoc : A.L × A ⟶ A.L) p l ↔ l = p.1 ++ [p.2] := fun p l => by
       unfold snoc cat; rw [Prog.snocRow]; simp [Row.snoc, Core.Rel.graph]
     obtain ⟨⟨xs, zs⟩, acc⟩ := s
     simp only [rel_den, rel_hom]
     simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph,
-      Core.Rel.rpair, Function.flip_def, hd, hq, hs]
+      Core.Rel.rpair, Core.Rel.rprodMap, Function.flip_def, hd, hs]
     obtain ⟨⟨w1, w2⟩, w3⟩ := w
     rcases xs with _ | ⟨a, xs⟩ <;> rcases zs with _ | ⟨b, zs⟩
     · simp [Lang.mstep]
@@ -740,7 +733,7 @@ theorem mergeRow (Q : A ⟶ A) : (merge Q : A.L × A.L ⟶ A.L) = Row.merge (cor
       · rintro ⟨_, _, h', rfl⟩
         rcases h' with ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, -⟩ | ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, -⟩, -⟩ <;> subst_vars <;> exact ⟨⟨rfl, rfl⟩, rfl⟩
       · rintro ⟨⟨rfl, rfl⟩, rfl⟩
-        exact ⟨acc, a, Or.inl ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl, rfl⟩, rfl⟩
+        exact ⟨acc, a, Or.inl ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, h, rfl⟩, rfl⟩
   · simp [Row.merge, Core.Rel.graph, cor, rel_den, rel_hom]
 
 /-- **merge-le-spec** (companion (8.10), B&dM p.91): the prelude `merge Q` refines `Sorting.spec.merge Q` (a
@@ -771,13 +764,6 @@ theorem mergeSpec {Q : A ⟶ A} (hQ : Q ≫ Q ≤ Q) (hc : ⊤ ≤ Q ⊔ Q°) :
 theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL Q : A.L ⟶ A.L) ≤ Core.Sorting.spec.thinL Q := by
   have hd : ∀ (xs : A.L.El) b, («at» 0 : A.L ⟶ A) xs b ↔ xs.head? = some b := fun xs b => by
     cases xs <;> simp [rel_den, rel_hom]
-  have hq : ∀ a b c, cor Q (a, b) c ↔ c = (a, b) ∧ Q a b := fun a b c => by
-    simp only [cor, rel_den, rel_hom, Relation.Comp, Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, flip]
-    constructor
-    · rintro ⟨rfl, _, ⟨⟨_, rfl, h⟩, rfl⟩, _⟩
-      exact ⟨rfl, h⟩
-    · rintro ⟨rfl, h⟩
-      exact ⟨rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩
   unfold thinL nil
   rw [Prog.nilGraph]
   simp only [rel_den, rel_hom]
@@ -792,14 +778,14 @@ theorem thinLSpec {Q : A ⟶ A} (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) : (thinL
     have hX : ys.Sublist xs ∧ ∀ z ∈ xs, ∃ y ∈ ys, Q y z := hX
     have hx : Q x x := hQ1 x x rfl
     rcases ys with _ | ⟨b, bs⟩
-    · simp [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.diff_apply, hd, hq, flip] at hS
+    · simp [Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.diff_apply, hd, flip] at hS
       subst hS
       refine ⟨(List.nil_sublist xs).cons_cons x, fun z hz => ?_⟩
       rcases List.mem_cons.1 hz with rfl | hz
       · exact ⟨z, List.mem_singleton_self z, hx⟩
       · obtain ⟨y, hy, -⟩ := hX.2 z hz
         exact absurd hy List.not_mem_nil
-    · simp [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, Core.Rel.diff_apply, hd, hq, flip] at hS
+    · simp [Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.diff_apply, hd, flip] at hS
       rcases hS with (⟨hxb, rfl⟩ | ⟨rfl, hbx, -⟩) | ⟨-, rfl⟩
       · refine ⟨(List.sublist_of_cons_sublist hX.1).cons_cons x, fun z hz => ?_⟩
         rcases List.mem_cons.1 hz with rfl | hz

@@ -37,8 +37,6 @@ def nil : A ⟶ B.L := Λ ⊥ ≫ elems
 def τ : A ⟶ A.P := Λ 𝟙
 /-- the list's elements with no Q-predecessor in it -/
 def front (Q : B ⟶ B) : B.L ⟶ B.L := Λ (∋ - ∋ ≫ (Q - Q°)) ≫ elems
-/-- the family R as one relation of key and source -/
-def flat (R : I ⟶ A × B) : I × A ⟶ B := ⟨π₁ ≫ R, π₂⟩ ≫ dom (π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂
 /-- the fold of a family: one fold per (key, list) -/
 def foldI (e : I ⟶ B × B) (S : (I × B) × A ⟶ I × B) : I × A.L ⟶ B :=
   (π₁ ≫ π₁° ⊓ π₂ ≫ ⦇⊤ ≫ ran ⟨𝟙, e ≫ π₂⟩, S ⊓ π₁ ≫ π₁ ≫ π₁°⦈) ≫ π₂
@@ -59,6 +57,8 @@ def ne (U : A ⟶ A) : A ⟶ A := «<» U ⊔ («<» U)°
 def add (R S : A ⟶ B) : A ⟶ B := ⟨R, S⟩ ≫ plus
 /-- the pairs of S, as a coreflexive -/
 def cor (S : A ⟶ B) : A × B ⟶ A × B := dom (π₁ ≫ S ⊓ π₂)
+/-- the family R as one relation of key and source -/
+def flat (R : I ⟶ A × B) : I × A ⟶ B := ⟨π₁ ≫ R, π₂⟩ ≫ cor π₁ ≫ π₁ ≫ π₂
 /-- y ↦ (x,z) with x R y and y R z: In(<) is x<y<z -/
 def In (R : A ⟶ A) : A ⟶ A × A := ⟨R°, R⟩
 /-- R∗, the reflexive transitive closure: the row `star`, which a family lifts as a row (`Prim.keyLift`) -/
@@ -186,9 +186,9 @@ def takewhile (p : A ⟶ A) : A.L ⟶ A.L := ⦇nil, dom (π₁ ≫ p) ≫ cons 
 /-- B&dM thinning `⦇nil, bump(Q)⦈ʳ`, `h = (x, head ys)`: `x Q b` gives `x :: tail ys`; `b Q x` gives `ys`; neither, or
     `ys = []`, gives `x :: ys` -/
 def thinL (Q : A ⟶ A) : A.L ⟶ A.L :=
-  let h : A × A.L ⟶ A × A := ⟨π₁, π₂ ≫ «at» 0⟩
-  ⦇nil, dom (h ≫ cor Q) ≫ ⟨π₁, π₂ ≫ cons° ≫ π₂⟩ ≫ cons ⊔ dom (h ≫ ⟨π₂, π₁⟩ ≫ cor Q) ≫ π₂ ⊔
-    ((𝟙 - dom (h ≫ cor Q)) - dom (h ≫ ⟨π₂, π₁⟩ ≫ cor Q)) ≫ cons⦈ʳ
+  let x := dom (π₁ ≫ Q ⊓ π₂ ≫ «at» 0)
+  let y := dom (π₂ ≫ «at» 0 ≫ Q ⊓ π₁)
+  ⦇nil, x ≫ (𝟙 × (cons° ≫ π₂)) ≫ cons ⊔ y ≫ π₂ ⊔ (𝟙 - x - y) ≫ cons⦈ʳ
 /-- q's where of the mask dom(p): the positions of the passing elements, ascending, in the universe `N` (as `iasc`) -/
 def positions {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (p : A ⟶ A) : A.L ⟶ V.L :=
   let s : A.L ⟶ A.L := cat° ≫ dom (π₂ ≫ «at» 0 ≫ p) ≫ π₁
@@ -197,16 +197,16 @@ def positions {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (p : A ⟶ A) : A.L ⟶ V.L
 def merge (Q : A ⟶ A) : A.L × A.L ⟶ A.L :=
   let a : (A.L × A.L) × A.L ⟶ A := π₁ ≫ π₁ ≫ «at» 0
   let b : (A.L × A.L) × A.L ⟶ A := π₁ ≫ π₂ ≫ «at» 0
-  let l := dom (⟨a, b⟩ ≫ cor Q) ⊔ (dom a - dom b)
-  ⟨⟨𝟙, nil⟩, cat⟩ ≫ loop (π₁ ≫ (l ≫ ⟨⟨π₁ ≫ π₁ ≫ cons° ≫ π₂, π₁ ≫ π₂⟩, ⟨π₂, a⟩ ≫ snoc⟩ ⊔
-    (𝟙 - l) ≫ ⟨⟨π₁ ≫ π₁, π₁ ≫ π₂ ≫ cons° ≫ π₂⟩, ⟨π₂, b⟩ ≫ snoc⟩)) ≫ π₂
+  let l := dom (a ≫ Q ⊓ b) ⊔ (dom a - dom b)
+  ⟨⟨𝟙, nil⟩, cat⟩ ≫ loop (π₁ ≫ (l ≫ ⟨π₁ ≫ ((cons° ≫ π₂) × 𝟙), ⟨π₂, a⟩ ≫ snoc⟩ ⊔
+    (𝟙 - l) ≫ ⟨π₁ ≫ (𝟙 × (cons° ≫ π₂)), ⟨π₂, b⟩ ≫ snoc⟩)) ≫ π₂
 
 -- B&dM p.130 `perm ≜ ⦇nil, add⦈`: add puts the new element anywhere in the array so far. Its converse is
 -- itself, stated by the theorem `permConv` below, because `perm° = perm` cannot be derived.
 /-- B&dM p.130 -/
 def perm : A.L ⟶ A.L := ⦇nil, (cat° × 𝟙) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat⦈
 /-- B&dM p.152 `ok` on snoc arrays: `(x, a)` with every element of `x` Q-related to `a` -/
-def ok (Q : A ⟶ A) : A.L × A ⟶ A.L × A := ⟨π₂, π₁⟩ ≫ cor (Q° / ∋) ≫ ⟨π₂, π₁⟩
+def ok (Q : A ⟶ A) : A.L × A ⟶ A.L × A := cor ((Q° / ∋)°)
 /-- B&dM 6.6a, p.152 (companion sort-ordered) `ordered = ⦇nil, ok snoc⦈`: every element is Q-related to each later
     one; the book's fold is the definition, so no complement and no `tails` -/
 def ordered (Q : A ⟶ A) : A.L ⟶ A.L := ⦇nil, ok Q ≫ snoc⦈
@@ -286,7 +286,7 @@ warning: #rel_compile: no `Rel.Prelude.filter.den`: simp leaves the run term's s
 ---
 warning: #rel_compile: no `Rel.Prelude.takewhile.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
-warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Dep.Carrier, Rel.QAtomicType.i64, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.thinL.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Dep.Carrier, Rel.QAtomicType.i64, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
 warning: #rel_compile: no `Rel.Prelude.positions.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.atOn, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
@@ -294,7 +294,7 @@ warning: #rel_compile: no `Rel.Prelude.merge.den`: simp leaves the run term's si
 ---
 warning: #rel_compile: no `Rel.Prelude.perm.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
-warning: #rel_compile: no `Rel.Prelude.ok.den`: simp leaves the run term's side with [Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Prelude.ok.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
