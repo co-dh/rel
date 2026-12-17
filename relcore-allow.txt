@@ -3,7 +3,6 @@ Rel.Core.Allegory.galois_comp_map|its statement uses [GaloisConnection]; not pro
 Rel.Core.Allegory.galois_map_comp|its statement uses [GaloisConnection]; not proved by one calc
 Rel.Core.DistributiveAllegory.IsCoproduct.swap|not proved by one calc
 Rel.Core.DivisionAllegory.powerRel_id_of_ext|not proved by one calc
-Rel.Core.InitialAlgebra.thinningList|its statement uses [List.Forall₂]; cites [List.Forall₂], which is no Rel declaration; cites [Set], which is no Rel declaration
 Rel.Core.Membership.map_est_comp_est_le|not proved by one calc
 Rel.Core.PowerAllegory.corefl_comp_lam|not proved by one calc
 Rel.Core.PowerAllegory.dp_disjoint_branch|a tactic other than rel_step
@@ -56,8 +55,8 @@ Rel.Core.Rel.junc_sumMap_recip|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.junc_sup|its statement uses [Sum]; not proved by one calc
 Rel.Core.Rel.keyOf_mono|not proved by one calc
 Rel.Core.Rel.keyOf_zero|not proved by one calc
-Rel.Core.Rel.lam_kstar|its statement uses [Set, Prod.snd]; cites [congrArg], which is no Rel declaration; cites [one_add_mul_kstar], which is no Rel declaration
-Rel.Core.Rel.lam_sup|its statement uses [Set, Prod.snd]; not proved by one calc
+Rel.Core.Rel.lam_kstar|its statement uses [Set]; cites [congrArg], which is no Rel declaration; cites [one_add_mul_kstar], which is no Rel declaration
+Rel.Core.Rel.lam_sup|its statement uses [Set]; not proved by one calc
 Rel.Core.Rel.ldiv_apply|not proved by one calc
 Rel.Core.Rel.le_nu|not proved by one calc
 Rel.Core.Rel.mu_eq_sInf|its statement uses [InfSet.sInf, Set.ofPred]; not proved by one calc
@@ -73,17 +72,17 @@ Rel.Core.Rel.nu_mono|not proved by one calc
 Rel.Core.Rel.rdiv_apply|not proved by one calc
 Rel.Core.Rel.recip_apply|not proved by one calc
 Rel.Core.Rel.recip_comp_graph_of_surjective|its statement uses [Function.Surjective]; not proved by one calc
-Rel.Core.Rel.rpair_comp_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_eq_meet_proj|its statement uses [Prod.snd]; not proved by one calc
+Rel.Core.Rel.rpair_comp_eq_rprodMap|not proved by one calc
+Rel.Core.Rel.rpair_eq_meet_proj|not proved by one calc
 Rel.Core.Rel.rpair_eq_pair|not proved by one calc
-Rel.Core.Rel.rpair_fst_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_fst_recip|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_fst_snd|its statement uses [Prod.snd]; not proved by one calc
+Rel.Core.Rel.rpair_fst_eq_rprodMap|not proved by one calc
+Rel.Core.Rel.rpair_fst_recip|not proved by one calc
+Rel.Core.Rel.rpair_fst_snd|not proved by one calc
 Rel.Core.Rel.rpair_graph|not proved by one calc
 Rel.Core.Rel.rpair_mono|not proved by one calc
-Rel.Core.Rel.rpair_proj_recip|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_snd_eq_rprodMap|its statement uses [Prod.snd]; not proved by one calc
-Rel.Core.Rel.rpair_snd_recip|its statement uses [Prod.snd]; not proved by one calc
+Rel.Core.Rel.rpair_proj_recip|not proved by one calc
+Rel.Core.Rel.rpair_snd_eq_rprodMap|not proved by one calc
+Rel.Core.Rel.rpair_snd_recip|not proved by one calc
 Rel.Core.Rel.rprodMap_sup|not proved by one calc
 Rel.Core.Rel.star_keyOf|not proved by one calc
 Rel.Core.Rel.sumMap_junc|its statement uses [Sum]; not proved by one calc
@@ -96,9 +95,5 @@ Rel.Core.RelObj.map_cancel|not proved by one calc
 Rel.Core.RelObj.recip_def|not proved by one calc
 Rel.Core.Sorting.spec_merge_dup|not proved by one calc
 Rel.Core.Sorting.spec_thinL_dup|not proved by one calc
-Rel.Core.dup_cat_le_merge|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
 Rel.Core.inductive_of_acc|its statement uses [Acc]; not proved by one calc
 Rel.Core.laxNat_whisker|its statement uses [CategoryTheory.Oplax.OplaxTrans, CategoryTheory.Pseudofunctor.toOplax, CategoryTheory.StrictlyUnitaryPseudofunctor.toPseudofunctor, CategoryTheory.StrictPseudofunctor.toStrictlyUnitaryPseudofunctor, Prefunctor.obj, CategoryTheory.PrelaxFunctorStruct.toPrefunctor, CategoryTheory.PrelaxFunctor.toPrelaxFunctorStruct, CategoryTheory.OplaxFunctor.toPrelaxFunctor, CategoryTheory.Bicategory.InducedBicategory.Hom.hom, CategoryTheory.Oplax.OplaxTrans.app]; not proved by one calc
-Rel.Core.lemma81|its statement uses [Set, List.Forall₂]; cites [Set], which is no Rel declaration
-Rel.Core.sortedAlg_fusion|its statement uses [Set, List.Forall₂]; cites [List.Forall₂], which is no Rel declaration; cites [Set], which is no Rel declaration
-Rel.Core.tau_le_dup_cat_thinL|its statement uses [HAppend.hAppend, Prod.snd]; a tactic other than rel_step
