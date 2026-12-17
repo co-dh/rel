@@ -48,6 +48,12 @@ fn ordered(op: u8, ix: &Blocks, e: &Blocks, n: usize, fill: u64) -> Option<Resul
         let (mut bi, mut be) = (pod::Scr::<u64, 0>::new(), pod::Scr::<u64, 0>::new());
         for k in sp.partition_point(|s| s.1 < c0)..sp.partition_point(|s| s.0 < c1) {
             let (lo, nb) = ix.span(k);
+            // a width-0 block is its base on every row (no payload to read): under a plain write only its last row's
+            // element stays, so WHERE's destinations, constant across a run of dropped rows, cost one word per block
+            if let Src::For(c) = ix.src { if op == LAST && c.meta.w(k) == 0 && sp[k].0 == sp[k].1 {
+                if (c0..c1).contains(&sp[k].0) { o[(sp[k].0 - c0) as usize] = rows(e, lo + nb - 1, 1, pod::bytes_mut(be.uninit(sc)))[0] as i64 }
+                continue
+            } }
             let is = rows(ix, lo, nb, pod::bytes_mut(bi.uninit(sc)));
             // a binary-search cut is sound only on rows this worker has itself seen ascend between the bounds the
             // search over `sp` trusted; another worker's check of the same block may not have run yet
@@ -353,7 +359,9 @@ mod tests {
         let mut down = ups.clone();
         down[2048..3072].reverse();
         let cases = [ups.clone(), (0..m).map(|k| k / 7).collect(), (0..m).map(|k| if k < 19990 { k } else { n as u64 + k }).collect(),
-                     (0..m / 100).map(|k| k * 297).collect(), inside, down, (0..m).map(|k| k * k % 29989).collect()];
+                     (0..m / 100).map(|k| k * 297).collect(), inside, down, (0..m).map(|k| k * k % 29989).collect(),
+                     // WHERE's destinations: constant runs across whole `ix` blocks (width 0), a kept stretch between
+                     (0..m).map(|k| (k / 3000) * 2).collect(), (0..m).map(|k| k.clamp(7000, 9100) - 7000).collect()];
         let ess = [(0..m).map(|k| k + 1).collect::<Vec<u64>>(), (0..m).map(|k| if k == 12345 { 0 } else { k + 1 }).collect()];
         // the cases reach `ordered`: an ascending index is answered there, one descending inside a block is handed back
         let taken = |is: &[u64]| {
@@ -362,7 +370,7 @@ mod tests {
             let ce = coc::view(&me, &pe, is.len()).unwrap_or_else(|e| panic!("test column does not view: {e}"));
             ordered(LAST, &Blocks::from(ci), &Blocks::from(ce), n, 7).is_some()
         };
-        assert!(taken(&cases[0]) && !taken(&cases[5]));
+        assert!(taken(&cases[0]) && !taken(&cases[5]) && taken(&cases[7]) && taken(&cases[8]));
         for (c, is) in cases.iter().enumerate() {
             for es in &ess {
                 for op in [LAST, DIV] {

@@ -1,5 +1,6 @@
 import Rel.Lang.Test.Common
 import Rel.RepChecks.Canon
+import Rel.Programs.FrameGroup
 
 namespace Rel.Lang.Test
 
