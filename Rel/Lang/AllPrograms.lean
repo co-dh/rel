@@ -27,6 +27,7 @@ import Rel.Lang.TestIO
 import Rel.Lang.TestNullband
 import Rel.Lang.TestRelAttr
 import Rel.Lang.TestTopProd
+import Rel.Lang.TestAtomLit
 import Rel.Lang.TestDetab
 import Rel.Lang.TestEdit
 import Rel.Lang.TestFrame

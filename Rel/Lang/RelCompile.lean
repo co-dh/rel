@@ -328,13 +328,24 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if let some (_, r) ← fuse [e] then return r
   -- `u` is the universe of `a`: the program's `lo…hi`, `𝟙` at a number object, or a universe parameter of `d`; the
   -- object it bounds, read off `u` (`X` of `X.U`), never off `a`, which Lean may have unfolded (`Col` to `Obj.long`)
-  let univ (a u : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  -- at a product the components' universes `U × V` (`Obj.lt_prod` orders it, arch §4 row 9); `𝟙` where every atom of
+  -- `a` is a number object with no universe of its own (`Obj.long`, `1 + Obj.long`)
+  let rec univ (a u : Lean.Expr) : MetaM (Option Lean.Expr) := do
     let u := u.consumeMData
     if ps.ups.contains u then return some a
     if let some (x, _) := ps.uni.find? (u.isConstOf ·.2.1) then
       return if ← isDefEq a (mkConst x) then some (mkConst x) else none
-    if ps.uni.any (a.consumeMData.isConstOf ·.1) then return none
-    return if u.isAppOf ``Eq && (← whnfR a).isAppOf ``Rel.Obj.atom then some a else none
+    if let (``Rel.Prog.prod, #[_, _, _, _, u₁, u₂]) := u.getAppFnArgs then
+      let (``Rel.Obj.prod, #[a₁, a₂]) := (← whnfR a).getAppFnArgs | return none
+      let (some x₁, some x₂) := (← univ a₁ u₁, ← univ a₂ u₂) | return none
+      return some (mkApp2 (mkConst ``Rel.Obj.prod) x₁ x₂)
+    let rec free (a : Lean.Expr) : MetaM Bool := do
+      if ps.uni.any (a.consumeMData.isConstOf ·.1) then return false
+      match (← whnfR a).getAppFnArgs with
+      | (``Rel.Obj.atom, _) | (``Rel.Obj.one, _) => return true
+      | (``Rel.Obj.prod, #[x, y]) | (``Rel.Obj.sum, #[x, y]) => return (← free x) && (← free y)
+      | _ => return false
+    return if u.isAppOf ``Eq && (← free a) then some a else none
   let notUniv (f a u : Lean.Expr) : MetaM Lang.Expr :=
     throwError "#rel_compile: `{d}`: {f} at {a} reads {u}, which is neither the universe of {a}, `𝟙` at a number object \
       nor a universe parameter"
