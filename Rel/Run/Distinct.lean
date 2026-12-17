@@ -104,30 +104,57 @@ def lastBy {C D : Obj} (c : Tab .long C) (v : Tab .long D) : Except String (Tab 
 def sumByText {C D : Obj} (c : Tab .long C) (v : Tab .long D) : Except String (Tab .long (.prod C D)) :=
   byText c fun X => do let M ← Tab.map v X; M.comp (← Tab.sum M.val)
 
-/-- **`sumBy(c, v)` on runs**: the segments of `c`'s runs (`seenSeg`), `sumTail`'s prefix sums of `v` in them and
-their bad words carried to the run's end (a segmented `kscan .or`), read at the last rows `e`; a group with a bad
-step is dropped (`whereCol`), the others keep their number. -/
-def sumByRuns {C : Obj} {u : QAtomicType} (c : Tab .long C) (v : Tab .long (.atom u)) (k : Nat) (f e : Enc) :
-    Except String (Tab .long (.prod C (.atom u))) := do
-  let n := c.n
-  let K := k.toUSize
-  let seg ← seenSeg n f K
-  let (W, bad) ← sumTail "sumBy" u n seg (Arr.enc (t := u) v.val)
-  let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
-  let bE ← kgather K e n badR
-  let (M, sel) ← whereCol K (← colMap .not K bE bE)
-  -- the first rows' values once (`distinct(c)`'s column, as `lastBy`), then at the kept groups
-  pure ⟨M, ← Arr.gather M sel (← Arr.pos K),
-    (← ValsB.gather M sel (← ValsB.gather K f c.val), ← Arr.gather M (← kgather M sel K e) W)⟩
+/-- Whether no run's sum of the `n` words `x` can wrap: `o`, the `or` of their magnitudes (`abs` on load, one
+`kscan` over one segment writing only its last row), bounds every `|x i|`, so `n · o < 2^63` keeps every prefix of every
+run inside `i64`; `abs` leaves the null `-2^63` at `2^63`, which fails the test. -/
+def sumFits (n : USize) (x : Enc) : Except String Bool := do
+  let z ← colConst n 0
+  let (_, o) ← kscan .or false .i64 .i64 n z [(n, z), (n, x)] [(.abs, 0)] [] true
+  pure (n.toNat * (o.getD 0).toNat < 2 ^ 63)
 
-/-- **`sumBy(c, v) = ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩`** (`Rel.Programs.frameGroup.sumBy`), q's `sum v by c`:
-`sumByRuns` on runs of an atom `v`, else the text (`byText`, `L(v)` then `sum`). -/
-def sumBy {C : Obj} : {D : Obj} → Tab .long C → Tab .long D → Except String (Tab .long (.prod C D))
-  | .atom _, c, v => do
-    match ← runsBy c v with
-    | some (k, f, e) => sumByRuns c v k f e
-    | none => sumByText c v
-  | _, c, v => sumByText c v
+/-- **One column's sum per run**: over `n` rows whose `K` runs `seg` marks and `e` ends, each run's sum of `x` and a
+keep word, `1` where that sum exists. Where no sum can wrap (`sumFits`, `i64`) one segmented `kscan .add` cut to the
+runs' ends (`groupFold`), every run kept; else `sumTail`'s prefix sums read at the ends, a run kept where no step of it
+was bad (its bad words carried by a segmented `kscan .or`). -/
+def runSum (u : QAtomicType) (n K : USize) (seg e : Enc) (x : Arr u n) : Except String (Arr u K × Enc) := do
+  -- a term, not a do `if`: the do one would copy the branches below into both of its own
+  let fits ← (if u = .i64 then sumFits n (Arr.enc x) else pure false : Except String Bool)
+  if fits then
+    let t ← groupFold .add n seg seg K 0 (Arr.enc x)
+    pure (← colArr .or K t t u, ← colConst K 1)
+  else
+    let (W, bad) ← sumTail "sumBy" u n seg (Arr.enc x)
+    let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
+    let bE ← kgather K e n badR
+    pure (← Arr.gather K e W, ← colMap .not K bE bE)
+
+/-- **A tuple of columns' sums per run** (`runSum` per atom, q's `select sum a, sum b by k`): the runs are read once for
+all of them, and a run is kept where every component's sum exists (`and` of the keep words). -/
+def runSums : (D : Obj) → (n K : USize) → (seg e : Enc) → Vals D n → Except String (Vals D K × Enc)
+  | .atom u, n, K, seg, e, x => runSum u n K seg e x
+  | .prod A B, n, K, seg, e, x => do
+    let (a, ka) ← runSums A n K seg e x.1
+    let (b, kb) ← runSums B n K seg e x.2
+    pure ((a, b), ← colMap .and K ka kb)
+  | _, _, _, _, _, _ => throw "sumBy: the values are no tuple of atoms"
+
+/-- **`sumBy(c, v)` on runs**: the segments of `c`'s runs (`seenSeg`), each run's sums of `v`'s columns (`runSums`); a
+group whose sum does not exist is dropped (`whereCol`), the others keep their number. -/
+def sumByRuns {C D : Obj} (c : Tab .long C) (v : Tab .long D) (k : Nat) (f e : Enc) :
+    Except String (Tab .long (.prod C D)) := do
+  let K := k.toUSize
+  let seg ← seenSeg v.n f K
+  let (Z, keep) ← runSums D v.n K seg e v.val
+  let (M, sel) ← whereCol K keep
+  -- the first rows' values once (`distinct(c)`'s column, as `lastBy`), then at the kept groups
+  pure ⟨M, ← Arr.gather M sel (← Arr.pos K), (← ValsB.gather M sel (← ValsB.gather K f c.val), ← ValsB.gather M sel Z)⟩
+
+/-- **`sumBy(c, v) = ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩`** (`Rel.Programs.frameGroup.sumBy`), q's `sum v by c`
+with `v` an atom or a tuple of them: `sumByRuns` on runs, else the text (`byText`, `L(v)` then `sum`). -/
+def sumBy {C D : Obj} (c : Tab .long C) (v : Tab .long D) : Except String (Tab .long (.prod C D)) := do
+  match ← runsBy c v with
+  | some (k, f, e) => sumByRuns c v k f e
+  | none => sumByText c v
 
 end Tab
 

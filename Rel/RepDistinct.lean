@@ -801,12 +801,322 @@ theorem lastBy_holds {C D : Obj} {c : Tab .long C} {v : Tab .long D} {t : Tab .l
       obtain ⟨i, -, hi⟩ := id hU1
       exact ⟨b, (comp_holds hN wU wO _ _).2 ⟨pr, hU1, (outr_holds hO wU.2 pr b).2 ⟨⟨i, hi⟩, e2⟩⟩, hv1⟩
 
+/-- A run's rows: `(range n).filter p` is the interval `[a, b)` where `p` holds exactly there. -/
+theorem filter_range_Ico {a b n : Nat} (hab : a ≤ b) (hbn : b ≤ n) (p : Nat → Bool)
+    (hp : ∀ q < n, p q = decide (a ≤ q ∧ q < b)) : (List.range n).filter p = List.range' a (b - a) := by
+  rw [List.range_eq_range', show n = a + (b - a) + (n - b) by omega, ← List.range'_append_1, ← List.range'_append_1,
+    List.filter_append, List.filter_append, Nat.zero_add]
+  rw [List.filter_eq_nil_iff.2 fun q hq => ?_, List.filter_eq_self.2 fun q hq => ?_,
+    List.filter_eq_nil_iff.2 fun q hq => ?_, List.nil_append, List.append_nil]
+  all_goals (rw [List.mem_range'_1] at hq; rw [hp q (by omega)]; simp only [decide_eq_true_eq]; omega)
+
+/-- `abs` of a word read as `Int64` (`Op.abs`) is its integer's magnitude, `2^63` at the null. -/
+theorem _root_.Rel.Int64.natAbs_word (a : UInt64) : (if a.toInt64 < 0 then 0 - a else a).toNat = a.toInt64.toInt.natAbs := by
+  have h := Tab.ti a
+  have ha := a.toNat_lt
+  by_cases h1 : a.toInt64 < 0
+  · have h2 := Int64.lt_iff_toInt_lt.1 h1
+    rw [if_pos h1, UInt64.toNat_sub]
+    simp only [Int64.toInt_zero] at h2
+    split at h <;> simp <;> omega
+  · have h2 := mt Int64.lt_iff_toInt_lt.2 h1
+    simp only [Int64.toInt_zero] at h2
+    rw [if_neg h1]; split at h <;> omega
+
+/-- **A sum no partial sum of which can wrap**: where `|a| ≤ B` for each of the `L.length` words and `L.length · B < 2^63`,
+every partial sum stays inside `i64` and off the null, so `⦇[0, plus]⦈` at `i64` is the wrapping sum of the words. -/
+theorem _root_.Rel.Lang.sumDen_fits {B : Nat} : ∀ L : List UInt64, (∀ a ∈ L, a.toInt64.toInt.natAbs ≤ B) → L.length * B < 2 ^ 63 →
+    (∀ w, Lang.sumDen .i64 (L.map (QAtomicType.ofBits .i64)) w ↔ w = (L.foldl (· + ·) 0).toInt64) ∧
+      (L.foldl (· + ·) 0).toInt64.toInt.natAbs ≤ L.length * B := by
+  intro L
+  induction L using List.reverseRecOn with
+  | nil => intro _ _; exact ⟨fun w => Lang.sumDen_nil (.inl rfl) w, by simp⟩
+  | append_singleton L a ih =>
+    intro hB hl
+    have hm : (L ++ [a]).length * B = L.length * B + B := by simp [Nat.succ_mul]
+    rw [hm] at hl ⊢
+    obtain ⟨ih1, ih2⟩ := ih (fun b hb => hB b (List.mem_append_left _ hb)) (by omega)
+    have ha := hB a (by simp)
+    rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
+    generalize L.foldl (· + ·) 0 = S at ih1 ih2
+    generalize L.length * B = m at ih2 hl
+    have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := by decide
+    have hadd : (S + a).toInt64.toInt = S.toInt64.toInt + a.toInt64.toInt := by
+      rw [UInt64.toInt64_add, Int64.toInt_add]; apply Int.bmod_eq_of_le <;> omega
+    refine ⟨fun w => ?_, by rw [hadd]; omega⟩
+    show Lang.foldDen (E := .long) (V := .long) (fun _ b => b = 0) (Lang.stepDen Ew.add) _ w ↔ _
+    rw [List.map_append, List.map_singleton]; erw [Lang.foldDen_snoc]
+    have hS : S.toInt64 ≠ Alg.nul := fun e => by rw [e] at ih2; omega
+    have hA : a.toInt64 ≠ Alg.nul := fun e => by rw [e] at ha; omega
+    have hstep : ∀ w, Lang.stepDen Ew.add (S.toInt64, a.toInt64) w ↔ w = (S + a).toInt64 := fun w => by
+      rw [Lang.stepDen_add_iff, UInt64.toInt64_add]
+      exact ⟨fun h => h.2.2.2.2, fun h => ⟨hS, hA, by omega, by omega, h⟩⟩
+    constructor
+    · rintro ⟨u, hu, hs⟩; rw [(ih1 u).1 hu] at hs; exact (hstep w).1 hs
+    · intro e; exact ⟨_, (ih1 _).2 rfl, (hstep w).2 e⟩
+
+/-- The `or` of words is at least each of them and its seed. -/
+theorem _root_.Rel.foldl_or_ge : ∀ (L : List UInt64) (z : UInt64), z.toNat ≤ (L.foldl (· ||| ·) z).toNat ∧
+    ∀ a ∈ L, a.toNat ≤ (L.foldl (· ||| ·) z).toNat
+  | [], z => ⟨le_rfl, by simp⟩
+  | a :: L, z => by
+    obtain ⟨h1, h2⟩ := foldl_or_ge L (z ||| a)
+    simp only [List.foldl_cons, List.mem_cons, forall_eq_or_imp]
+    rw [UInt64.toNat_or] at h1
+    exact ⟨le_trans Nat.left_le_or h1, le_trans Nat.right_le_or h1, h2⟩
+
+/-- **`sumFits` bounds every word**: its one-segment `kscan .or` of the magnitudes (`abs` on load, `runScanChain_ok`
+with one run) ends at their `or` `B` (`kscan_ends`, `raw_kscanChain`), at least each magnitude, and `n · B < 2^63`. -/
+theorem sumFits_ok {n : USize} {x : Enc} (h : Tab.sumFits n x = .ok true) :
+    ∃ B, n.toNat * B < 2 ^ 63 ∧ ∀ q < n.toNat, ((Enc.raw .i64 n x)[q]?.getD 0).toInt64.toInt.natAbs ≤ B := by
+  unfold Tab.sumFits at h
+  simp only [Bind.bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨⟨o1, o⟩, hk, h⟩ := h
+  simp only [pure, Except.pure, Except.ok.injEq, decide_eq_true_eq] at h
+  obtain ⟨r, h0⟩ := kscan_ends_ok hk
+  have hs : kscanStream .or [(n, z), (n, x)] [(.abs, 0)] [] = false := kscanStream_ne (by decide) _ _ _
+  have ho := (kscan_ends (w := 8) rfl hs (Or.inl rfl) h0 hk).1
+  simp only at ho; subst ho
+  obtain ⟨-, -, -, -, -, -, out₀, out, hos, hp, he, hb, -⟩ :=
+    raw_kscanChain .or false .i64 .i64 8 rfl n (some z) _ _ _ r hs (Or.inl rfl) h0
+  have hab : ∀ a, chain [(.abs, 0)] a = .ok (if a.toInt64 < 0 then 0 - a else a) := fun _ => rfl
+  have hrows := (runScanChain_ok (Kk := fun _ : Nat => ()) (pf := id) (op := .or) (fn := (· ||| ·)) (fun _ _ => rfl)
+    (by decide) (w := 8) rfl (fun _ _ _ _ _ _ _ => rfl) hab (fun _ => rfl) (fun i hi0 hi => ?_) (z := 0)
+    (fun i hi => ?_) hs h0).2
+  rotate_left
+  · rw [colConst_u1 hz i hi]
+    exact ⟨fun _ hm => (((firsts_spec (fun _ : Nat => ()) n.toNat).2.1 i).1 hm).2 0 hi0 rfl, fun _ => rfl⟩
+  · rw [colConst_raw hz, Array.getElem?_replicate, if_pos hi]; rfl
+  refine ⟨(r.2.getD 0).toNat, h, fun q hq => ?_⟩
+  have hn0 : 0 < n.toNat := by omega
+  have hl := hrows (n.toNat - 1) (by omega)
+  have hfl : ((List.range (n.toNat - 1 + 1)).filter fun p => Verify.groupOf (fun _ : Nat => ()) n.toNat p =
+      Verify.groupOf (fun _ : Nat => ()) n.toNat (n.toNat - 1)) = List.range n.toNat := by
+    rw [Nat.sub_add_cancel hn0]
+    exact List.filter_eq_self.2 fun p hp => by
+      rw [decide_eq_true_eq, Verify.groupOf_iff (List.mem_range.1 hp) (by omega)]
+  rw [hfl] at hl
+  simp only [Bool.false_eq_true, ↓reduceIte, id, if_neg (show QAtomicType.i64 ≠ .u1 by decide), Nat.reduceMul, ofNat_toNat_mod64] at he hb hl
+  have hlast : r.2.getD 0 = (Enc.raw .i64 n r.1)[n.toNat - 1]?.getD 0 := by
+    obtain ⟨hps, -⟩ := Kernel.chainAll_ok hp
+    rw [hb, he, Array.getElem?_map, Array.back?, hps, hos]
+  rw [hlast, hl]
+  have hq' := (foldl_or_ge ((List.range n.toNat).map fun q => if ((Enc.raw .i64 n x)[q]?.getD 0).toInt64 < 0 then
+    0 - (Enc.raw .i64 n x)[q]?.getD 0 else (Enc.raw .i64 n x)[q]?.getD 0) 0).2 _
+    (List.mem_map.2 ⟨q, List.mem_range.2 hq, rfl⟩)
+  rw [Int64.natAbs_word] at hq'
+  exact hq'
+
+/-- **One column's sum per run** (`runSum`): over the runs of `kseen`'s key (`seenSeg`, last rows `e`) each keep word is
+`0` or `1`, and over the rows `L` of run `r` the sum of `x` exists exactly when keep word `r` is set, and is row `r` of
+`Z`. Fast branch: `sumFits_ok` bounds every partial sum (`sumDen_fits`), so the run's `groupFold` total is the sum;
+else `sumTail`'s prefix at the run's last row and its bad words carried there (`sumTail_fold`). -/
+theorem runSum_ok {u : QAtomicType} {n : USize} {es : List (AscKey × Enc)} {k : Nat} {g f seg e keep : Enc}
+    {x : Arr u n} {Z : Arr u k.toUSize} (hks : kseen n es = .ok (k, g, f)) (hseg : seenSeg n f k.toUSize = .ok seg)
+    (hen : hasNul e = false) (hER : ∀ r < k, ((Enc.raw .i64 k.toUSize e)[r]?.getD 0).toNat =
+      (firstsOf (seenKey n es) n.toNat)[r + 1]?.getD n.toNat - 1)
+    (h : runSum u n k.toUSize seg e x = .ok (Z, keep)) :
+    (∀ r < k.toUSize.toNat, (Enc.raw .i64 k.toUSize keep)[r]?.getD 0 = 0 ∨ (Enc.raw .i64 k.toUSize keep)[r]?.getD 0 = 1) ∧
+    ∀ r (hr : r < (firstsOf (seenKey n es) n.toNat).length) (hrK : r < k.toUSize.toNat) (L : List (Fin n.toNat)),
+      L.map (·.1) = List.range' (firstsOf (seenKey n es) n.toNat)[r]
+        ((firstsOf (seenKey n es) n.toNat)[r + 1]?.getD n.toNat - (firstsOf (seenKey n es) n.toNat)[r]) →
+      ∀ w, Lang.sumAt (.atom u) (L.map x.get) w ↔ (Enc.raw .i64 k.toUSize keep)[r]?.getD 0 ≠ 0 ∧ w = Z.get ⟨r, hrK⟩ := by
+  have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
+  have hnU := n.toNat_lt_size
+  obtain ⟨hkF, hg, -⟩ := kseen_ok hks
+  have hrun := kseen_runs hks
+  have hsu := seenSeg_ok hks hseg
+  have fs := firsts_spec (seenKey n es) n.toNat
+  set F := firstsOf (seenKey n es) n.toNat with hFd
+  have hkn : k ≤ n.toNat := by
+    rw [hkF, hFd]; unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  have hFn : ∀ p ∈ F, p < n.toNat := fun p hp => firsts_lt _ _ hp
+  -- run `r` is the interval `[F[r], E r)`, `E r` the next run's first row
+  have hE : ∀ r (hr : r < F.length), F[r] < F[r + 1]?.getD n.toNat ∧ F[r + 1]?.getD n.toNat ≤ n.toNat := fun r hr => by
+    cases h1 : F[r + 1]? with
+    | none => exact ⟨hFn _ (List.getElem_mem hr), le_rfl⟩
+    | some w =>
+      obtain ⟨hw, rfl⟩ := List.getElem?_eq_some_iff.1 h1
+      exact ⟨List.pairwise_iff_getElem.1 fs.1 r (r + 1) hr hw (by omega), (hFn _ (List.getElem_mem hw)).le⟩
+  have hgrp : ∀ r (hr : r < F.length) q, q < n.toNat →
+      (groupOf (seenKey n es) n.toNat q = r ↔ F[r] ≤ q ∧ q < F[r + 1]?.getD n.toNat) := fun r hr q hq => by
+    conv_lhs => rw [← fs.2.2.2.1 r hr]
+    rw [groupOf_iff hq (hFn _ (List.getElem_mem hr))]
+    exact runs_interval hrun hr hq
+  unfold runSum at h
+  simp only [Bind.bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨fits, hfits, h⟩ := h
+  cases fits
+  · simp only [Bool.false_eq_true, ↓reduceIte] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨W, bad⟩, hst, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨R, R2⟩, hr2, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨bE, hbE, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Z0, hZ0, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨nb, hnb, h⟩ := h
+    simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    dsimp only at hr2 hbE hZ0
+    obtain ⟨hu, hF⟩ := sumTail_fold hrun hsu hst
+    have hB := (runScan_ok (op := .or) (fn := (· ||| ·)) (fun _ _ => rfl) (by decide) hrun hsu hz
+      (Verify.kscanStream_ne (by decide) _ _ _) hr2).2
+    have hRn := (Verify.kscan_closed (fun h' => by rw [Verify.kscanStream_ne (by decide)] at h'; cases h')
+      (Or.inl rfl) hr2).2.2
+    -- the carried bad word at row `t`: 0 or 1, and 0 exactly when no step of its run up to `t` was bad
+    have hBR : ∀ t < n.toNat, ((Enc.raw .i64 n R)[t]?.getD 0 = 0 ∨ (Enc.raw .i64 n R)[t]?.getD 0 = 1) ∧
+        ((Enc.raw .i64 n R)[t]?.getD 0 = 0 ↔ ∀ q ∈ (List.range (t + 1)).filter (fun q =>
+          Verify.groupOf (seenKey n es) n.toNat q = Verify.groupOf (seenKey n es) n.toNat t),
+          (Enc.raw .i64 n bad)[q]?.getD 0 = 0) := fun t ht => by
+      rw [hB t ht]
+      have := foldl_or01 (((List.range (t + 1)).filter (fun q =>
+          Verify.groupOf (seenKey n es) n.toNat q = Verify.groupOf (seenKey n es) n.toNat t)).map
+          ((Enc.raw .i64 n bad)[·]?.getD 0)) 0 (Or.inl rfl) (fun y hy => by
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hy
+        simp only [List.mem_filter, List.mem_range] at hq
+        exact (hF q (by omega)).1)
+      exact ⟨this.1, this.2.trans ((and_iff_right rfl).trans List.forall_mem_map)⟩
+    have hNB : ∀ r < k.toUSize.toNat, (Enc.raw .i64 k.toUSize nb)[r]?.getD 0 =
+        (Enc.raw .i64 k.toUSize bE)[r]?.getD 0 ^^^ 1 := fun r hr' => by
+      have := (colMap_raw hnb).2.2.2 r hr'
+      simp only [Op.eval, Except.ok.injEq] at this; exact this.symm
+    have hbEw := kgather_word hbE hRn
+    have hord : u.ordNum.isSome := by rcases hu with rfl | rfl | rfl <;> decide
+    refine ⟨fun i hi => ?_, fun r hr hrK L hL w => ?_⟩
+    · rw [hNB i hi]
+      obtain ⟨hl, hbr⟩ := hbEw i hi
+      rcases (hBR _ hl).1 with e | e <;> rw [hbr, e] <;> decide
+    obtain ⟨h1, h2⟩ := hE r hr
+    have hLx : L.map x.get = (List.range' F[r] (F[r + 1]?.getD n.toNat - F[r])).map fun q =>
+        QAtomicType.ofBits u ((Enc.raw u n x.enc)[q]?.getD 0) := by
+      rw [← hL, List.map_map]; exact List.map_congr_left fun i _ => Arr.get_word x hord i
+    have hfilt : (List.range (F[r + 1]?.getD n.toNat - 1 + 1)).filter (fun q =>
+        groupOf (seenKey n es) n.toNat q = groupOf (seenKey n es) n.toNat (F[r + 1]?.getD n.toNat - 1)) =
+        List.range' F[r] (F[r + 1]?.getD n.toNat - F[r]) := by
+      have hl := (hgrp r hr (F[r + 1]?.getD n.toNat - 1) (by omega)).2 ⟨by omega, by omega⟩
+      refine filter_range_Ico (a := F[r]) (b := F[r + 1]?.getD n.toNat) (by omega) (by omega) _ fun q hq => ?_
+      rw [hl, decide_eq_decide]; exact hgrp r hr q (by omega)
+    have hKN : (Enc.raw .i64 k.toUSize nb)[r]?.getD 0 ≠ 0 ↔
+        ∀ q ∈ List.range' F[r] (F[r + 1]?.getD n.toNat - F[r]), (Enc.raw .i64 n bad)[q]?.getD 0 = 0 := by
+      obtain ⟨-, hbr⟩ := hbEw r hrK
+      rw [hER r (by omega)] at hbr
+      rw [hNB r hrK, hbr]
+      have hb := hBR (F[r + 1]?.getD n.toNat - 1) (by omega)
+      rw [hfilt] at hb
+      have hx1 : (Enc.raw .i64 n R)[F[r + 1]?.getD n.toNat - 1]?.getD 0 ^^^ 1 ≠ 0 ↔
+          (Enc.raw .i64 n R)[F[r + 1]?.getD n.toNat - 1]?.getD 0 = 0 := by
+        rcases hb.1 with e | e <;> rw [e] <;> decide
+      rw [hx1, hb.2]
+    obtain ⟨i2, ei2, hz1⟩ := Arr.gather_row W hZ0 ⟨r, hrK⟩
+    have hlt : F[r + 1]?.getD n.toNat - 1 < n.toNat := by omega
+    have hz2 : Z0.get ⟨r, hrK⟩ = W.get ⟨F[r + 1]?.getD n.toNat - 1, hlt⟩ := by
+      rw [hz1]; congr 1; exact Fin.ext (by rw [← ei2, hER r (by omega)])
+    have := (hF (F[r + 1]?.getD n.toNat - 1) (by omega)).2 w
+    rw [hfilt] at this
+    rw [hLx, show Lang.sumAt (.atom u) = Lang.sumDen u from rfl, this, hKN, hz2]
+  · simp only [↓reduceIte] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨t, ht, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨Z0, hZ0, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨c1, hc1, h⟩ := h
+    simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    by_cases hu : u = .i64
+    swap
+    · simp [hu, pure, Except.pure] at hfits
+    subst hu
+    rw [if_pos rfl] at hfits
+    obtain ⟨B, hB, hBq⟩ := sumFits_ok hfits
+    have hc := colConst_raw hc1
+    obtain ⟨-, -, hgf⟩ := groupFold_ok (op := .add) (fn := (· + ·)) (fun _ _ => rfl) hks hseg ht
+    have hgr : Enc.raw .i64 n g = Array.ofFn (n := n.toNat) fun i => (groupOf (seenKey n es) n.toNat i.1).toUInt64 := by
+      rw [hg]; exact (wordsFoR_closed _ (by simp)).2.1
+    have hgs : (Enc.raw .i64 n g).size = n.toNat := by rw [hgr]; simp
+    have hgv : ∀ q < n.toNat, ((Enc.raw .i64 n g)[q]?.getD 0).toNat = groupOf (seenKey n es) n.toNat q := fun q hq => by
+      obtain ⟨hgl, -⟩ := fs.2.2.2.2.2 q hq
+      rw [hgr, Array.getElem?_ofFn, dif_pos hq, Option.getD_some]; simp; omega
+    refine ⟨fun i hi => by rw [hc, Array.getElem?_replicate, if_pos hi]; simp, fun r hr hrK L hL w => ?_⟩
+    obtain ⟨h1, h2⟩ := hE r hr
+    have hrng : (List.range (Enc.raw .i64 n g).size).filter (fun q => ((Enc.raw .i64 n g)[q]?.getD 0).toNat = r) =
+        List.range' F[r] (F[r + 1]?.getD n.toNat - F[r]) := by
+      rw [hgs]; refine filter_range_Ico (a := F[r]) (by omega) h2 _ fun q hq => ?_
+      rw [decide_eq_decide, hgv q hq]; exact hgrp r hr q hq
+    have hZr := (colMap_raw (colArr_ok hZ0)).2.2.2 r hrK
+    simp only [Op.eval, Except.ok.injEq, UInt64.or_self] at hZr
+    have hsd := Lang.sumDen_fits (B := B)
+      ((List.range' F[r] (F[r + 1]?.getD n.toNat - F[r])).map ((Enc.raw .i64 n x.enc)[·]?.getD 0))
+      (fun a ha => by obtain ⟨q, hq, rfl⟩ := List.mem_map.1 ha; rw [List.mem_range'_1] at hq; exact hBq q (by omega))
+      (by simp only [List.length_map, List.length_range']; exact lt_of_le_of_lt (Nat.mul_le_mul_right _ (by omega)) hB)
+    have hLx : L.map x.get = ((List.range' F[r] (F[r + 1]?.getD n.toNat - F[r])).map
+        ((Enc.raw .i64 n x.enc)[·]?.getD 0)).map (QAtomicType.ofBits .i64) := by
+      rw [← hL, List.map_map, List.map_map]; exact List.map_congr_left fun i _ => Arr.get_i64 x i
+    rw [hLx, show Lang.sumAt (.atom .i64) = Lang.sumDen .i64 from rfl, hsd.1 w, Arr.get_i64, ← hZr, hgf r hrK, hrng,
+      hc, Array.getElem?_replicate, if_pos hrK]
+    simp
+
 open scoped Rel.Core.Rel in
-/-- **`sumBy` on runs denotes `sumByDen`**: group `r`'s list is its interval of positions (`byRuns_iff`), which
-`sumTail`'s fold at the run's last row `E r - 1` sums (`sumTail_fold`); the group is kept exactly when the bad words
-carried there by the segmented `kscan .or` are 0, i.e. when the sum exists. -/
-theorem sumByRuns_holds {C : Obj} {u : QAtomicType} {c : Tab .long C} {v : Tab .long (.atom u)} {k : Nat}
-    {f e : Enc} {t : Tab .long (.prod C (.atom u))} (h : c.runsBy v = .ok (some (k, f, e)))
+/-- **A tuple of columns' sums per run** (`runSums`): `runSum_ok` per atom; at a product each component's sum
+(`Lang.sumAt`'s `rpair`), kept where both are (`and` of `0`/`1` words). -/
+theorem runSums_ok {n : USize} {es : List (AscKey × Enc)} {k : Nat} {g f seg e : Enc}
+    (hks : kseen n es = .ok (k, g, f)) (hseg : seenSeg n f k.toUSize = .ok seg) (hen : hasNul e = false)
+    (hER : ∀ r < k, ((Enc.raw .i64 k.toUSize e)[r]?.getD 0).toNat =
+      (firstsOf (seenKey n es) n.toNat)[r + 1]?.getD n.toNat - 1) :
+    ∀ (D : Obj) {x : Vals D n} {Z : Vals D k.toUSize} {keep : Enc}, runSums D n k.toUSize seg e x = .ok (Z, keep) →
+    Vals.WF Z ∧ (∀ r < k.toUSize.toNat,
+      (Enc.raw .i64 k.toUSize keep)[r]?.getD 0 = 0 ∨ (Enc.raw .i64 k.toUSize keep)[r]?.getD 0 = 1) ∧
+    ∀ r (hr : r < (firstsOf (seenKey n es) n.toNat).length) (hrK : r < k.toUSize.toNat) (L : List (Fin n.toNat)),
+      L.map (·.1) = List.range' (firstsOf (seenKey n es) n.toNat)[r]
+        ((firstsOf (seenKey n es) n.toNat)[r + 1]?.getD n.toNat - (firstsOf (seenKey n es) n.toNat)[r]) →
+      ∀ w, Lang.sumAt D (L.map (ValsB.row x)) w ↔
+        (Enc.raw .i64 k.toUSize keep)[r]?.getD 0 ≠ 0 ∧ w = ValsB.row Z ⟨r, hrK⟩
+  | .atom u, x, Z, keep, h => by
+    obtain ⟨h1, h2⟩ := runSum_ok hks hseg hen hER h
+    refine ⟨trivial, h1, fun r hr hrK L hL w => ?_⟩
+    rw [Vals.row_atom, show L.map (ValsB.row (o := false) (A := .atom u) x) = L.map x.get from
+      List.map_congr_left fun i _ => Vals.row_atom x i]
+    exact h2 r hr hrK L hL w
+  | .prod A B, x, Z, keep, h => by
+    simp only [runSums, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨a, ka⟩, ha, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨b, kb⟩, hb, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨kk, hkk, h⟩ := h
+    simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    obtain ⟨wa, a01, ia⟩ := runSums_ok hks hseg hen hER A ha
+    obtain ⟨wb, b01, ib⟩ := runSums_ok hks hseg hen hER B hb
+    have hand : ∀ r < k.toUSize.toNat, (Enc.raw .i64 k.toUSize kk)[r]?.getD 0 =
+        (Enc.raw .i64 k.toUSize ka)[r]?.getD 0 &&& (Enc.raw .i64 k.toUSize kb)[r]?.getD 0 := fun r hr => by
+      have := (colMap_raw hkk).2.2.2 r hr
+      simp only [Op.eval, Except.ok.injEq] at this; exact this.symm
+    have hgph : ∀ {P E : Obj} {γ : Type} (fn : P.El → E.El) (S : _root_.Rel (Obj.El (.arr E)) γ) (ys : List P.El)
+        (v : γ), (Lang.mapDen (Core.Rel.graph fn) ≫ S) ys v ↔ S (ys.map fn) v := fun fn S ys v =>
+by
+      have hm : ∀ zs, Lang.mapDen (Core.Rel.graph fn) ys zs ↔ zs = ys.map fn := fun zs => by
+        rw [Lang.mapDen_iff]
+        constructor
+        · rintro ⟨hl, hall⟩
+          exact List.ext_getElem (by simp [hl]) fun t h1 _ => by
+            rw [List.getElem_map]; exact hall t (by simpa [hl] using h1) h1
+        · rintro rfl
+          exact ⟨by simp, fun t _ _ => by simp [Core.Rel.graph]⟩
+      exact ⟨fun ⟨zs, h1, h2⟩ => by rwa [(hm zs).1 h1] at h2, fun h => ⟨_, (hm _).2 rfl, h⟩⟩
+    refine ⟨⟨wa, wb⟩, fun r hr => ?_, fun r hr hrK L hL w => ?_⟩
+    · rw [hand r hr]
+      rcases a01 r hr with e1 | e1 <;> rcases b01 r hr with e2 | e2 <;> rw [e1, e2] <;> decide
+    obtain ⟨w1, w2⟩ := w
+    show (Lang.mapDen (A := .prod A B) (Core.Rel.graph Prod.fst) ≫ Lang.sumAt A) _ w1 ∧
+      (Lang.mapDen (A := .prod A B) (Core.Rel.graph Prod.snd) ≫ Lang.sumAt B) _ w2 ↔ _
+    rw [hgph, hgph, List.map_map, List.map_map,
+      show (Prod.fst ∘ ValsB.row (o := false) (A := .prod A B) x) = ValsB.row x.1 from rfl,
+      show (Prod.snd ∘ ValsB.row (o := false) (A := .prod A B) x) = ValsB.row x.2 from rfl,
+      ia r hr hrK L hL, ib r hr hrK L hL, hand r hrK,
+      show ValsB.row (o := false) (A := .prod A B) (a, b) ⟨r, hrK⟩ = (ValsB.row a ⟨r, hrK⟩, ValsB.row b ⟨r, hrK⟩) from rfl,
+      Prod.mk.injEq]
+    rcases a01 r hrK with e1 | e1 <;> rcases b01 r hrK with e2 | e2 <;> rw [e1, e2] <;> simp
+  | .arr _, _, _, _, h | .sum _ _, _, _, _, h | .one, _, _, _, h | .fix _, _, _, _, h | .set _, _, _, _, h
+  | .nonEmpty _, _, _, _, h | .vec _ _, _, _, _, h | .bag _, _, _, _, h => by cases h
+
+open scoped Rel.Core.Rel in
+/-- **`sumBy` on runs denotes `sumByDen`**: group `r`'s list is its interval of positions (`byRuns_iff`), over whose
+rows of `v` `runSums` sums each column (`runSums_ok`); the group is kept exactly when every component's sum exists. -/
+theorem sumByRuns_holds {C D : Obj} {c : Tab .long C} {v : Tab .long D} {k : Nat}
+    {f e : Enc} {t : Tab .long (.prod C D)} (h : c.runsBy v = .ok (some (k, f, e)))
     (hs : c.sumByRuns v k f e = .ok t) (wc : c.WF) : t.WF ∧ rep t = Lang.sumByDen c.Holds v.Holds := by
   obtain ⟨vn, vkey, vval⟩ := v
   obtain ⟨hvn, hr, hk0, hvk, he⟩ := runsBy_ok h
@@ -814,67 +1124,40 @@ theorem sumByRuns_holds {C : Obj} {u : QAtomicType} {c : Tab .long C} {v : Tab .
   unfold sumByRuns at hs
   simp only [bind] at hs
   rw [Except.bind_eq_ok'] at hs; obtain ⟨seg, hseg, hs⟩ := hs
-  rw [Except.bind_eq_ok'] at hs; obtain ⟨⟨Wa, bad⟩, hst, hs⟩ := hs
-  rw [Except.bind_eq_ok'] at hs; obtain ⟨z, hz, hs⟩ := hs
-  rw [Except.bind_eq_ok'] at hs; obtain ⟨⟨R, R2⟩, hr2, hs⟩ := hs
-  rw [Except.bind_eq_ok'] at hs; obtain ⟨bE, hbE, hs⟩ := hs
-  rw [Except.bind_eq_ok'] at hs; obtain ⟨nb, hnb, hs⟩ := hs
+  rw [Except.bind_eq_ok'] at hs; obtain ⟨⟨Z, keep⟩, hZ, hs⟩ := hs
   rw [Except.bind_eq_ok'] at hs; obtain ⟨⟨M, sel⟩, hsel, hs⟩ := hs
   rw [Except.bind_eq_ok'] at hs; obtain ⟨P, hP, hs⟩ := hs
   rw [Except.bind_eq_ok'] at hs; obtain ⟨P', hP', hs⟩ := hs
   rw [Except.bind_eq_ok'] at hs; obtain ⟨y0, hy0, hs⟩ := hs
   rw [Except.bind_eq_ok'] at hs; obtain ⟨y, hy, hs⟩ := hs
-  rw [Except.bind_eq_ok'] at hs; obtain ⟨ix, hix, hs⟩ := hs
-  rw [Except.bind_eq_ok'] at hs; obtain ⟨Z, hZ, hs⟩ := hs
+  rw [Except.bind_eq_ok'] at hs; obtain ⟨Z', hZ', hs⟩ := hs
   simp only [pure, Except.pure, Except.ok.injEq] at hs
   subst hs
-  refine ⟨⟨trivial, Vals.gather_wf hy (Vals.gather_wf hy0 wc.2), trivial⟩, ?_⟩
   obtain ⟨es, g', hes, hks, hkF, hrf, hfn, hn, hkey, hK, hrun⟩ := runsOf_spec hr wc hy0
-  have hsu := seenSeg_ok hks hseg
-  obtain ⟨hu, hF⟩ := sumTail_fold hrun hsu hst
-  have hB := (runScan_ok (op := .or) (fn := (· ||| ·)) (fun _ _ => rfl) (by decide) hrun hsu hz
-    (Verify.kscanStream_ne (by decide) _ _ _) hr2).2
-  have hRn := (Verify.kscan_closed (fun h' => by rw [Verify.kscanStream_ne (by decide)] at h'; cases h')
-    (Or.inl rfl) hr2).2.2
-  -- the carried bad word at row `t`: 0 or 1, and 0 exactly when no step of its run up to `t` was bad
-  have hBR : ∀ t < c.n.toNat, ((Enc.raw .i64 c.n R)[t]?.getD 0 = 0 ∨ (Enc.raw .i64 c.n R)[t]?.getD 0 = 1) ∧
-      ((Enc.raw .i64 c.n R)[t]?.getD 0 = 0 ↔ ∀ q ∈ (List.range (t + 1)).filter (fun q =>
-        Verify.groupOf (seenKey c.n es) c.n.toNat q = Verify.groupOf (seenKey c.n es) c.n.toNat t),
-        (Enc.raw .i64 c.n bad)[q]?.getD 0 = 0) := fun t ht => by
-    rw [hB t ht]
-    have := foldl_or01 (((List.range (t + 1)).filter (fun q =>
-        Verify.groupOf (seenKey c.n es) c.n.toNat q = Verify.groupOf (seenKey c.n es) c.n.toNat t)).map
-        ((Enc.raw .i64 c.n bad)[·]?.getD 0)) 0 (Or.inl rfl) (fun y hy => by
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hy
-      simp only [List.mem_filter, List.mem_range] at hq
-      exact (hF q (by omega)).1)
-    exact ⟨this.1, this.2.trans ((and_iff_right rfl).trans List.forall_mem_map)⟩
-  have hNB : ∀ r < k.toUSize.toNat, (Enc.raw .i64 k.toUSize nb)[r]?.getD 0 =
-      (Enc.raw .i64 k.toUSize bE)[r]?.getD 0 ^^^ 1 := fun r hr' => by
-    have := (colMap_raw hnb).2.2.2 r hr'
-    simp only [Op.eval, Except.ok.injEq] at this; exact this.symm
-  have hbEw := kgather_word hbE hRn
   have hU : USize.size ≤ 2 ^ 64 := by rcases USize.size_eq with h | h <;> omega
   have hnU := c.n.toNat_lt_size
   have hkn : (firstsOf (seenKey c.n es) c.n.toNat).length ≤ c.n.toNat := by
     unfold firstsOf; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
   have hFn : ∀ p ∈ firstsOf (seenKey c.n es) c.n.toNat, p < c.n.toNat := fun p hp => firsts_lt _ _ hp
   have hsort := (firsts_spec (seenKey c.n es) c.n.toNat).1
-  have hI := fun r (hr : r < (firstsOf (seenKey c.n es) c.n.toNat).length) i (hi : i < c.n.toNat) =>
-    runs_interval hrun hr hi
+  have hkU : k.toUSize.toNat = k := USize.toNat_ofNat_of_lt' (by omega)
+  obtain ⟨hen, hER⟩ := runs_end he hfn hkU hkF hk0 hrf hFn hsort hn
+  obtain ⟨wZ, k01, hsum⟩ := runSums_ok hks hseg hen hER D hZ
+  refine ⟨⟨trivial, Vals.gather_wf hy (Vals.gather_wf hy0 wc.2), Vals.gather_wf hZ' wZ⟩, ?_⟩
+  have hk2 : ∀ i < k.toUSize.toNat, (Enc.raw .i64 k.toUSize keep)[i]?.getD 0 < 2 := fun i hi => by
+    rcases k01 i hi with e | e <;> rw [e] <;> decide
+  have hM := whereCol_mem hsel hk2
   funext j q
   obtain ⟨b, w⟩ := q
   apply propext
   refine Iff.trans ?_ (byRuns_iff hr wc hP hy0 hkF hrf hn hkey hK hrun
-    (Lang.mapDen (⟨c.n, vkey, vval⟩ : Tab .long (.atom u)).Holds ≫ Lang.sumAt (.atom u)) j b w).symm
-  generalize firstsOf (seenKey c.n es) c.n.toNat = F at hkF hrf hFn hsort hkn hI ⊢
+    (Lang.mapDen (⟨c.n, vkey, vval⟩ : Tab .long D).Holds ≫ Lang.sumAt D) j b w).symm
+  generalize firstsOf (seenKey c.n es) c.n.toNat = F at hkF hrf hFn hsort hkn hER hsum ⊢
   subst hkF
   have hKU : F.length.toUSize.toNat = F.length := USize.toNat_ofNat_of_lt' (by omega)
   have hyr := runs_row hy0 rfl hKU hrf hFn
-  have hER := (runs_end he hfn hKU rfl hk0 hrf hFn hsort hn).2
-  have hen := (runs_end he hfn hKU rfl hk0 hrf hFn hsort hn).1
   obtain ⟨E, hEd⟩ : ∃ E : Nat → Nat, ∀ r, F[r + 1]?.getD c.n.toNat = E r := ⟨_, fun _ => rfl⟩
-  simp only [hEd] at hI hER ⊢
+  simp only [hEd] at hER hsum ⊢
   have hE : ∀ r (hr : r < F.length), F[r] < E r ∧ E r ≤ c.n.toNat := fun r hr => by
     rw [← hEd]
     cases h1 : F[r + 1]? with
@@ -889,112 +1172,72 @@ theorem sumByRuns_holds {C : Obj} {u : QAtomicType} {c : Tab .long C} {v : Tab .
     Int64.toInt_inj.1 (by rw [Arr.pos_row_toInt hP (by omega) r, hof _ (by omega)])
   have hvkey : ∀ i : Fin c.n.toNat, vkey.row i = Int64.ofNat i.1 := fun i =>
     Int64.toInt_inj.1 (by rw [keysArePos_pos hvk hn i, hof _ (by omega)])
-  have hord : u.ordNum.isSome := by rcases hu with rfl | rfl | rfl <;> decide
-  -- `v` at position `q` is its word `q`
-  have hmapV : ∀ q (hq : q < c.n.toNat) y, (⟨c.n, vkey, vval⟩ : Tab .long (.atom u)).Holds (Int64.ofNat q) y ↔
-      y = QAtomicType.ofBits u ((Enc.raw u c.n (Arr.enc (t := u) vval))[q]?.getD 0) := fun q hq y => by
+  -- `v` at position `q` is its row `q`
+  have hmapV : ∀ q (hq : q < c.n.toNat) yv, (⟨c.n, vkey, vval⟩ : Tab .long D).Holds (Int64.ofNat q) yv ↔
+      yv = vval.row ⟨q, hq⟩ := fun q hq yv => by
     constructor
     · rintro ⟨i, hi, rfl⟩
       rw [hvkey] at hi
-      have := hinj _ _ (by omega) (by omega) hi
-      show ValsB.row (o := false) (A := .atom u) vval i = _
-      rw [Vals.row_atom, Arr.get_word _ hord, this]
+      have hi2 := i.2; dsimp only at hi2
+      exact congrArg _ (Fin.ext (hinj _ _ (by omega) (by dsimp only; omega) hi))
     · rintro rfl
-      exact ⟨⟨q, hq⟩, hvkey _, by
-        show ValsB.row (o := false) (A := .atom u) vval _ = _; rw [Vals.row_atom, Arr.get_word _ hord]⟩
-  -- the run of `E r - 1` up to it is the interval `[F[r], E r)`
-  have hPq : ∀ r (hr : r < F.length) q, q < c.n.toNat → (Verify.groupOf (seenKey c.n es) c.n.toNat q =
-      Verify.groupOf (seenKey c.n es) c.n.toNat (E r - 1) ↔ F[r] ≤ q ∧ q < E r) := fun r hr q hq => by
+      exact ⟨⟨q, hq⟩, hvkey _, rfl⟩
+  -- group `r`'s values: `v`'s rows on its interval, summed by `runSums`
+  have hsumR : ∀ r (hr : r < F.length) w, (Lang.mapDen (⟨c.n, vkey, vval⟩ : Tab .long D).Holds ≫ Lang.sumAt D)
+      ((List.range' F[r] (E r - F[r])).map Int64.ofNat) w ↔
+      (Enc.raw .i64 F.length.toUSize keep)[r]?.getD 0 ≠ 0 ∧ w = ValsB.row Z ⟨r, by omega⟩ := fun r hr w => by
     obtain ⟨h1, h2⟩ := hE r hr
-    rw [Verify.groupOf_iff hq (by omega), (hI r hr (E r - 1) (by omega)).2 ⟨by omega, by omega⟩]
-    exact hI r hr q hq
-  have hfilt : ∀ r (hr : r < F.length), (List.range (E r - 1 + 1)).filter (fun q =>
-      Verify.groupOf (seenKey c.n es) c.n.toNat q = Verify.groupOf (seenKey c.n es) c.n.toNat (E r - 1)) =
-      List.range' F[r] (E r - F[r]) := fun r hr => by
-    obtain ⟨h1, h2⟩ := hE r hr
-    rw [show E r - 1 + 1 = F[r] + (E r - F[r]) by omega, List.range_eq_range', ← List.range'_append_1,
-      List.filter_append, Nat.zero_add]
-    rw [List.filter_eq_nil_iff.2 fun q hq => ?_, List.filter_eq_self.2 fun q hq => ?_, List.nil_append]
-    · rw [List.mem_range'_1] at hq
-      simp only [decide_eq_true_eq, hPq r hr q (by omega)]; omega
-    · rw [List.mem_range'_1] at hq
-      simp only [decide_eq_true_eq, hPq r hr q (by omega)]; omega
-  have hmapL : ∀ r (hr : r < F.length) ys, Lang.mapDen (⟨c.n, vkey, vval⟩ : Tab .long (.atom u)).Holds
-      ((List.range' F[r] (E r - F[r])).map Int64.ofNat) ys ↔
-      ys = (List.range' F[r] (E r - F[r])).map fun q =>
-        QAtomicType.ofBits u ((Enc.raw u c.n (Arr.enc (t := u) vval))[q]?.getD 0) := fun r hr ys => by
-    obtain ⟨h1, h2⟩ := hE r hr
-    rw [Lang.mapDen_iff]
+    have hLn : ∀ q ∈ List.range' F[r] (E r - F[r]), q < c.n.toNat := fun q hq => by
+      rw [List.mem_range'_1] at hq; omega
+    have hL : ((List.range' F[r] (E r - F[r])).pmap Fin.mk hLn).map (·.1) = List.range' F[r] (E r - F[r]) := by
+      rw [List.map_pmap]; exact List.pmap_eq_self.2 fun _ _ => rfl
+    have hmapL : ∀ ys, Lang.mapDen (⟨c.n, vkey, vval⟩ : Tab .long D).Holds
+        ((List.range' F[r] (E r - F[r])).map Int64.ofNat) ys ↔
+        ys = ((List.range' F[r] (E r - F[r])).pmap Fin.mk hLn).map vval.row := fun ys => by
+      rw [Lang.mapDen_iff]
+      constructor
+      · rintro ⟨hl, hall⟩
+        simp only [List.length_map] at hl
+        apply List.ext_getElem (by simp [hl])
+        intro t ht ht'
+        have ht0 : t < E r - F[r] := by simpa using ht'
+        have := hall t (by simp; omega) (by omega)
+        simp only [List.getElem_map, List.getElem_range', List.getElem_pmap] at this ⊢
+        exact (hmapV _ (by omega) _).1 this
+      · rintro rfl
+        refine ⟨by simp, fun t ht ht' => ?_⟩
+        have ht0 : t < E r - F[r] := by simpa using ht
+        simp only [List.getElem_map, List.getElem_range', List.getElem_pmap]
+        exact (hmapV _ (by omega) _).2 rfl
+    rw [← hsum r hr (by omega) _ hL w]
     constructor
-    · rintro ⟨hl, hall⟩
-      simp only [List.length_map] at hl
-      apply List.ext_getElem (by simp [hl])
-      intro t ht ht'
-      have ht0 : t < E r - F[r] := by simpa using ht'
-      have := hall t (by simp; omega) (by omega)
-      simp only [List.getElem_map, List.getElem_range'] at this ⊢
-      exact (hmapV _ (by omega) _).1 this
-    · rintro rfl
-      refine ⟨by simp, fun t ht ht' => ?_⟩
-      have ht0 : t < E r - F[r] := by simpa using ht
-      simp only [List.getElem_map, List.getElem_range']
-      exact (hmapV _ (by omega) _).2 rfl
-  have hsumR : ∀ r (hr : r < F.length) w, (Lang.mapDen (⟨c.n, vkey, vval⟩ : Tab .long (.atom u)).Holds ≫
-      Lang.sumAt (.atom u)) ((List.range' F[r] (E r - F[r])).map Int64.ofNat) w ↔
-      (∀ q ∈ List.range' F[r] (E r - F[r]), (Enc.raw .i64 c.n bad)[q]?.getD 0 = 0) ∧
-        w = Wa.get ⟨E r - 1, by have := hE r hr; omega⟩ := fun r hr w => by
-    obtain ⟨h1, h2⟩ := hE r hr
-    have := (hF (E r - 1) (by omega)).2 w
-    rw [hfilt r hr] at this
-    rw [← this]
-    constructor
-    · rintro ⟨ys, h3, h4⟩; rw [hmapL r hr] at h3; subst h3; exact h4
-    · intro h4; exact ⟨_, (hmapL r hr _).2 rfl, h4⟩
-  -- group `r` kept: `nb[r] ≠ 0` exactly when its run has no bad step
-  have hKN : ∀ r (hr : r < F.length), (Enc.raw .i64 F.length.toUSize nb)[r]?.getD 0 ≠ 0 ↔
-      ∀ q ∈ List.range' F[r] (E r - F[r]), (Enc.raw .i64 c.n bad)[q]?.getD 0 = 0 := fun r hr => by
-    obtain ⟨h1, h2⟩ := hE r hr
-    obtain ⟨-, hbr⟩ := hbEw r (by omega)
-    rw [hER r (by omega)] at hbr
-    rw [hNB r (by omega), hbr]
-    have hb := hBR (E r - 1) (by omega)
-    rw [hfilt r hr] at hb
-    have hx1 : (Enc.raw .i64 c.n R)[E r - 1]?.getD 0 ^^^ 1 ≠ 0 ↔ (Enc.raw .i64 c.n R)[E r - 1]?.getD 0 = 0 := by
-      rcases hb.1 with e | e <;> rw [e] <;> decide
-    rw [hx1, hb.2]
-  have hb2 : ∀ i < F.length.toUSize.toNat, (Enc.raw .i64 F.length.toUSize nb)[i]?.getD 0 < 2 := fun i hi => by
-    rw [hNB i hi]
-    obtain ⟨hl, hbr⟩ := hbEw i hi
-    rcases (hBR _ hl).1 with e | e <;> rw [hbr, e] <;> decide
-  have hM := whereCol_mem hsel hb2
-  have hixw := kgather_word hix hen
+    · rintro ⟨ys, h3, h4⟩; rw [hmapL] at h3; subst h3; exact h4
+    · intro h4; exact ⟨_, (hmapL _).2 rfl, h4⟩
   -- row `s` of the result: group `r = sel[s]`
   have hrow : ∀ s : Fin M.toNat, ∃ r, ∃ hr : r < F.length, ((Enc.raw .i64 M sel)[s.1]?.getD 0).toNat = r ∧
       ValsB.row (o := false) (A := .long) P' s = Int64.ofNat r ∧
       (∃ i : Fin c.n.toNat, i.1 = F[r] ∧ ValsB.row y s = c.val.row i) ∧
-      ValsB.row (o := false) (A := .atom u) Z s = Wa.get ⟨E r - 1, by have := hE r hr; omega⟩ := fun s => by
+      ValsB.row Z' s = ValsB.row Z ⟨r, by omega⟩ := fun s => by
     obtain ⟨i, ei, hg⟩ := Arr.gather_row P hP' s
     have hr : i.1 < F.length := by have := i.2; omega
     obtain ⟨i0, ei0, hy1⟩ := ValsB.gather_row y0 hy s
     obtain ⟨i1, ei1, hy2⟩ := hyr i0
-    obtain ⟨i2, ei2, hz1⟩ := Arr.gather_row Wa hZ s
-    obtain ⟨-, hixs⟩ := hixw s.1 s.2
+    obtain ⟨i2, ei2, hz1⟩ := ValsB.gather_row Z hZ' s
     have hi0 : i0.1 = i.1 := by rw [← ei0, ei]
     refine ⟨i.1, hr, ei, (Vals.row_atom P' s).trans (hg.trans ((Vals.row_atom P i).symm.trans (hPr i))),
-      ⟨i1, by rw [ei1]; simp only [hi0], hy1.trans hy2⟩, (Vals.row_atom Z s).trans (hz1.trans ?_)⟩
-    congr 1; apply Fin.ext
-    rw [← ei2, hixs, ei, hER i.1 (by omega)]
-  show (∃ s, ValsB.row (o := false) (A := .long) P' s = j ∧ (ValsB.row y s, ValsB.row (o := false) (A := .atom u) Z s) = (b, w)) ↔ _
+      ⟨i1, by rw [ei1]; simp only [hi0], hy1.trans hy2⟩, hz1.trans ?_⟩
+    congr 1; apply Fin.ext; rw [← ei2, ei]
+  show (∃ s, ValsB.row (o := false) (A := .long) P' s = j ∧ (ValsB.row y s, ValsB.row Z' s) = (b, w)) ↔ _
   constructor
   · rintro ⟨s, hj, hq⟩
     simp only [Prod.mk.injEq] at hq
     obtain ⟨rfl, rfl⟩ := hq
     obtain ⟨r, hr, es', hP1, ⟨i, hi, hyi⟩, hZ1⟩ := hrow s
     have hk := (hM r).1 ⟨s.1, s.2, es'⟩
-    refine ⟨r, hr, hj ▸ hP1, ⟨i, hi, hyi.symm⟩, (hsumR r hr _).2 ⟨(hKN r hr).1 hk.2, hZ1⟩⟩
+    refine ⟨r, hr, hj ▸ hP1, ⟨i, hi, hyi.symm⟩, (hsumR r hr _).2 ⟨hk.2, hZ1⟩⟩
   · rintro ⟨r, hr, rfl, ⟨i, hi, hb⟩, hsum⟩
-    obtain ⟨hall, rfl⟩ := (hsumR r hr w).1 hsum
-    obtain ⟨s, hs, hsr⟩ := (hM r).2 ⟨by omega, (hKN r hr).2 hall⟩
+    obtain ⟨hk, rfl⟩ := (hsumR r hr w).1 hsum
+    obtain ⟨s, hs, hsr⟩ := (hM r).2 ⟨by omega, hk⟩
     obtain ⟨r', hr', es', hP1, ⟨i', hi', hyi⟩, hZ1⟩ := hrow ⟨s, hs⟩
     have : r' = r := by rw [← es', hsr]
     subst this
@@ -1025,15 +1268,12 @@ theorem sumBy_holds {C D : Obj} {c : Tab .long C} {v : Tab .long D} {t : Tab .lo
       have hm' := (Lang.Tab.map_holds hMt wv wX xs ys).2 ⟨hx, hl, hall⟩
       obtain ⟨i, -, hi⟩ := id hm'
       exact ⟨ys, hm', (sum_holds hS wM.2 ys w).2 ⟨⟨i, hi⟩, hs⟩⟩
-  cases D
-  case atom u =>
-    unfold sumBy at h
-    simp only [bind] at h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
-    cases o with
-    | some r => obtain ⟨k, f, e⟩ := r; exact sumByRuns_holds ho h wc
-    | none => exact text h
-  all_goals exact text h
+  unfold sumBy at h
+  simp only [bind] at h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨o, ho, h⟩ := h
+  cases o with
+  | some r => obtain ⟨k, f, e⟩ := r; exact sumByRuns_holds ho h wc
+  | none => exact text h
 
 end Tab
 
