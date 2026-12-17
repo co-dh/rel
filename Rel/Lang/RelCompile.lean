@@ -209,14 +209,16 @@ initialize registerBuiltinAttribute {
         throwError "@[rel_fuse] {n}: its left side applies {k} relations, the rows of its right side take {m}"
     modifyEnv (fuseExt.addEntry · n) }
 
+/-- `p.s` when `c = ns.s` is a declaration of the namespace `ns` of a compiled program `p` that `p` left out. -/
+def leftOut? (env : Environment) : Name → Option Name
+  | .str ns s => let reg := Expand.relRegistry.getState env
+    reg.progs.toList.findSome? fun (p, ns', _) => if ns == ns' && !reg.exts.contains (p.str s) then some (p.str s) else none
+  | _ => none
+
 /-- The rows whose definition is `c`, a declaration of a compiled program's namespace (`Rel.Prelude.cat`) that its program
     left out: its body has no reading (`cat`'s keyed fold seeds at a `⊤` with no universe), but the row runs it. -/
 def leftRows (env : Environment) (c : Name) : List Prim :=
-  let reg := Expand.relRegistry.getState env
-  match c with
-  | .str ns s => (reg.progs.toList.findSome? fun (p, ns', _) =>
-    if ns == ns' && !reg.exts.contains (p.str s) then some (prims.filter (·.isDef (p.str s))) else none).getD []
-  | _ => []
+  ((leftOut? env c).map fun n => prims.filter (·.isDef n)).getD []
 
 /-- The variables `σ` of the row pattern `p` that make it the object `o`, extending `σ` (`OExp.unify` on a written
     object, whose own variables stay rigid). -/
@@ -489,6 +491,9 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
         if r.sig.1.length == rs.length && !cmpOps.any (·.1 == r.sym) then return .op {} (.prim r.sym) [] rs
     if ps.own.contains c then return if rs.isEmpty then .name {} (short c) else .app {} (short c) rs
     if let some r ← rowAt e c (leftRows (← getEnv) c) then return .op {} (.prim r.sym) [] rs
+    -- one with no row is read from its body at this use's objects, as `⦇e, f⦈ʳₚ` is: its program, generic, left it out
+    -- where an object had no universe (`fold1`'s seed `⊤(1,A)`), which the use's objects may have
+    if (leftOut? (← getEnv) c).isSome then if let some b ← unfoldDefinition? e then return ← go b
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then ps.words.modify (·.insert c); return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
