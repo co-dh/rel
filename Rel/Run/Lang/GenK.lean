@@ -16,6 +16,7 @@ public import Rel.Run.Cast
 public import Rel.Run.Cata
 public import Rel.Run.TreeMap
 public import Rel.Run.Pull
+public import Rel.Run.Distinct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -300,6 +301,11 @@ def elems (A B C : Obj) (R : Rel A B)
     any key reads every row of `R`; the context cuts the table (`Rel.Reps` reads it on the context's sides). -/
 def ofRel (A B C D : Obj) (R : Rel A B) (f : Tab A B → Except String (Tab C D)) : Rel C D :=
   lift1 f (fun _ => {}) R
+/-- A row whose table `f` makes from its two relations' whole tables (`lastBy`, `sumBy`), each run in no context, as
+`ofRel` runs its one. -/
+def ofRel2 (A B C D E F : Obj) (R : Rel A B) (S : Rel C D) (f : Tab A B → Tab C D → Except String (Tab E F)) :
+    Rel E F :=
+  lift2 f (fun _ => {}) (fun _ => {}) R S
 /-- `f` on the pairs `X = (i, a)` in demand and `R` run knowing its domain is their keys `i`: the wrapper of a row
     given a family `R : I ⟶ C` (`flat`). -/
 def onKeys (I A B C : Obj) (R : Rel I C)
@@ -448,6 +454,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("filter", ``Tab.filter),
    ("positions", ``Tab.positions),
    ("asc", ``Tab.asc),
+   ("distinct", ``Tab.distinct), ("lastBy", ``Tab.lastBy), ("sumBy", ``Tab.sumBy),
    ("sums", ``Tab.sums),
    ("takewhile", ``Tab.takewhile),
    ("loop", ``Tab.loop),
