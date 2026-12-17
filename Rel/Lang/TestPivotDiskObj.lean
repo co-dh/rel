@@ -1,4 +1,4 @@
-import Rel.Lang.TestPivotDisk
+import Rel.Lang.TestPivotDiskText
 
 /-! The program an importing test reads (`TestPivotDiskImport`): `obj V from "dir" c`, the distinct values of a
     column on disk, declared in one module for another to generate over. -/

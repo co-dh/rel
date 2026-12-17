@@ -380,10 +380,19 @@ structure Prim where
   map : Bool := false
   deriving Inhabited
 
-/-- Whether `c` is the definition of the row `x`: `x.prelude`, or its twin in the Lean prelude (`#rel_compile prelude` in
-    `Rel.Prelude`), which ports the same definition, so a program on either prelude runs the row. -/
+/-- The `rel_program prelude` and its port, the `rel_module` `Rel.Prelude` (`#rel_compile prelude`). -/
+def preludePort : Lean.Name × Lean.Name := (`Rel.Programs.prelude, `Rel.Prelude.prelude)
+/-- Each `rel_program` that holds a row's definition (`Prim.prelude`) beside its port, the `rel_module` program
+    `#rel_compile` makes of the same text, until the first goes with the last `rel_program`. -/
+def ports : List (Lean.Name × Lean.Name) :=
+  [preludePort, (`Rel.Programs.frameGroup, `Rel.Programs.FrameGroupCalc.prog)]
+/-- The programs a row's prelude constant (`Prim.prelude`) may live in: the `rel_program prelude` and its port. -/
+def preludeRoots : List Lean.Name := [preludePort.1, preludePort.2]
+
+/-- Whether `c` is the definition of the row `x`: `x.prelude`, or its twin in that program's port (`ports`), so a
+    program on either runs the row. -/
 def Prim.isDef (x : Prim) (c : Lean.Name) : Bool :=
-  x.prelude.any fun p => c == p || c == p.replacePrefix `Rel.Programs.prelude `Rel.Prelude.prelude
+  x.prelude.any fun p => c == p || ports.any fun (r, q) => r.isPrefixOf p && c == p.replacePrefix r q
 
 def consRow : Prim :=
   { sym := "cons", sig := ([], .prod (.var {} "B") (.list (.var {} "B")), .list (.var {} "B")),
@@ -544,9 +553,6 @@ def cmpRow (s : String) : Prim :=
   { sym := s, sig := ([], .prod (.var {} "N") (.var {} "N"), .prod (.var {} "N") (.var {} "N")), written := false,
     num := [("N", (atomNames.map (·.2)).filter (·.ordNum.isSome))], native := floatAtoms,
     prelude := some (.str `Rel.Programs.prelude s), aop := .error "AOP declares no order on atoms" }
-/-- The programs a row's prelude constant (`Prim.prelude`) may live in: the `rel_program prelude` and its port, the
-    `rel_module` `Rel.Prelude` (`#rel_compile prelude`), until the first goes with the last `rel_program`. -/
-def preludeRoots : List Lean.Name := [`Rel.Programs.prelude, `Rel.Prelude.prelude]
 /-- The prelude row name of the constant `c`, when `c` is a prelude's (`preludeRoots`). -/
 def preludeName? : Lean.Name → Option String
   | .str r s => if preludeRoots.contains r then some s else none

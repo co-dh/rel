@@ -749,15 +749,15 @@ theorem xor_top (m n : Nat) (h : n < 2 ^ (m + 1)) :
 at most each, the frame lies at or above the minimum, the width is at most 64, and every key's difference from the minimum,
 over `step`, is below `2 ^ width`. -/
 theorem planBlock_bounds (lg : Nat) (step : UInt64) (w n : Nat) (x : ByteArray) (b : Nat) (u : Bool) (z : Int64)
-    (hb : b * 2 ^ lg < n) :
-    rank (ordBot u) (Kernel.Coc.planBlock lg step w n x .empty b u z).1 ≤ rank (ordBot u) (Kernel.Coc.planBlock lg step w n x .empty b u z).2.2.2.1 ∧
-    (Kernel.Coc.planBlock lg step w n x .empty b u z).2.2.2.2 ≤ 64 ∧
+    (hb : b * 2 ^ lg < n) (wd : Nat := 0) :
+    rank (ordBot u) (Kernel.Coc.planBlock lg step w n x .empty b u z wd).1 ≤ rank (ordBot u) (Kernel.Coc.planBlock lg step w n x .empty b u z wd).2.2.2.1 ∧
+    (Kernel.Coc.planBlock lg step w n x .empty b u z wd).2.2.2.2 ≤ 64 ∧
     (∃ j, b * 2 ^ lg ≤ j ∧ j < b * 2 ^ lg + 2 ^ lg ∧ j < n ∧
-      Kernel.Coc.keyAt w x j = (Kernel.Coc.planBlock lg step w n x .empty b u z).1) ∧
+      Kernel.Coc.keyAt w x j = (Kernel.Coc.planBlock lg step w n x .empty b u z wd).1) ∧
     ∀ i, b * 2 ^ lg ≤ i → i < b * 2 ^ lg + 2 ^ lg → i < n →
-      rank (ordBot u) (Kernel.Coc.planBlock lg step w n x .empty b u z).1 ≤ rank (ordBot u) (Kernel.Coc.keyAt w x i) ∧
-      (Kernel.Coc.keyAt w x i - (Kernel.Coc.planBlock lg step w n x .empty b u z).2.2.2.1).toUInt64.toNat / step.toNat <
-        2 ^ (Kernel.Coc.planBlock lg step w n x .empty b u z).2.2.2.2 := by
+      rank (ordBot u) (Kernel.Coc.planBlock lg step w n x .empty b u z wd).1 ≤ rank (ordBot u) (Kernel.Coc.keyAt w x i) ∧
+      (Kernel.Coc.keyAt w x i - (Kernel.Coc.planBlock lg step w n x .empty b u z wd).2.2.2.1).toUInt64.toNat / step.toNat <
+        2 ^ (Kernel.Coc.planBlock lg step w n x .empty b u z wd).2.2.2.2 := by
   have hBp : 0 < 2 ^ lg := Nat.two_pow_pos _
   have hbo := fun i => blockOf_bounds (2 ^ lg) step w n b x u i
   have hK : ∀ k ∈ ((Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).map
@@ -780,13 +780,14 @@ theorem planBlock_bounds (lg : Nat) (step : UInt64) (w n : Nat) (x : ByteArray) 
     · rw [h]; exact h0
     · exact h
   obtain ⟨j0, h0a, h0b, h0c, h0k⟩ := hK _ hmn
-  have e : Kernel.Coc.planBlock lg step w n x .empty b u z = ((Kernel.Coc.blockOf (2 ^ lg) step w n b x u).1,
+  have e : Kernel.Coc.planBlock lg step w n x .empty b u z wd = ((Kernel.Coc.blockOf (2 ^ lg) step w n b x u).1,
       (Kernel.Coc.blockOf (2 ^ lg) step w n b x u).2.1, (Kernel.Coc.blockOf (2 ^ lg) step w n b x u).2.2.1,
-      (Kernel.Coc.blockOf (2 ^ lg) step w n b x u).1, (Kernel.Coc.blockOf (2 ^ lg) step w n b x u).2.2.2) := by
+      (Kernel.Coc.blockOf (2 ^ lg) step w n b x u).1, max (Kernel.Coc.blockOf (2 ^ lg) step w n b x u).2.2.2 (min wd 64)) := by
     unfold Kernel.Coc.planBlock; simp only [bitAt_empty]; exact if_neg (by rw [Array.any_eq_true]; simp)
   rw [e]; dsimp only
-  exact ⟨Nat.le_refl _, (hbo j0 h0a h0b h0c).2.2, ⟨j0, h0a, h0b, h0c, h0k⟩,
-    fun i h1 h2 h3 => ⟨(hbo i h1 h2 h3).1, (hbo i h1 h2 h3).2.1⟩⟩
+  exact ⟨Nat.le_refl _, Nat.max_le.2 ⟨(hbo j0 h0a h0b h0c).2.2, Nat.min_le_right _ _⟩, ⟨j0, h0a, h0b, h0c, h0k⟩,
+    fun i h1 h2 h3 => ⟨(hbo i h1 h2 h3).1,
+      Nat.lt_of_lt_of_le (hbo i h1 h2 h3).2.1 (Nat.pow_le_pow_right (by decide) (Nat.le_max_left _ _))⟩⟩
 
 /-- A row of block `b` that is null makes the block's null test (`planBlock`'s condition) true. -/
 theorem any_nul_of (lg n : Nat) (nul : ByteArray) (b j : Nat) (h1 : b * 2 ^ lg ≤ j) (h2 : j < b * 2 ^ lg + 2 ^ lg)
@@ -799,8 +800,8 @@ theorem any_nul_of (lg n : Nat) (nul : ByteArray) (b j : Nat) (h1 : b * 2 ^ lg �
 `nul`. -/
 theorem planBlock_plain (lg : Nat) (step : UInt64) (w n : Nat) (x nul : ByteArray) (b : Nat) (u : Bool) (z : Int64)
     (h : (Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).any
-      (fun j => Column.bitAt nul (b * 2 ^ lg + j)) = false) :
-    Kernel.Coc.planBlock lg step w n x nul b u z = Kernel.Coc.planBlock lg step w n x .empty b u z := by
+      (fun j => Column.bitAt nul (b * 2 ^ lg + j)) = false) (wd : Nat := 0) :
+    Kernel.Coc.planBlock lg step w n x nul b u z wd = Kernel.Coc.planBlock lg step w n x .empty b u z wd := by
   simp only [Kernel.Coc.planBlock, h, bitAt_empty, Bool.false_eq_true, ↓reduceIte]
   rw [if_neg]
   rw [Array.any_eq_true]; simp
@@ -811,18 +812,18 @@ unsigned), a row that is neither null nor `z` (which a flagged block holds as th
 rank from `z`, fits the width, and is never at residual 0, the null's code. -/
 theorem planBlock_nul (lg : Nat) (step : UInt64) (w n : Nat) (x nul : ByteArray) (b : Nat) (u : Bool) (z : Int64)
     (h : (Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).any
-      (fun j => Column.bitAt nul (b * 2 ^ lg + j)) = true) :
-    (Kernel.Coc.planBlock lg step w n x nul b u z).2.2.2.1 = (Kernel.Coc.planBlock lg step w n x nul b u z).1 ∧
-    128 ≤ (Kernel.Coc.planBlock lg step w n x nul b u z).2.2.2.2 ∧
-    (Kernel.Coc.planBlock lg step w n x nul b u z).2.2.2.2 ≤ 192 ∧
+      (fun j => Column.bitAt nul (b * 2 ^ lg + j)) = true) (wd : Nat := 0) :
+    (Kernel.Coc.planBlock lg step w n x nul b u z wd).2.2.2.1 = (Kernel.Coc.planBlock lg step w n x nul b u z wd).1 ∧
+    128 ≤ (Kernel.Coc.planBlock lg step w n x nul b u z wd).2.2.2.2 ∧
+    (Kernel.Coc.planBlock lg step w n x nul b u z wd).2.2.2.2 ≤ 192 ∧
     (z = (if u then -1 else Int64.minValue) →
     ∀ i, b * 2 ^ lg ≤ i → i < b * 2 ^ lg + 2 ^ lg → i < n → Column.bitAt nul i = false →
       Kernel.Coc.keyAt w x i ≠ z →
-      rank z (Kernel.Coc.planBlock lg step w n x nul b u z).1 ≤ rank z (Kernel.Coc.keyAt w x i) ∧
-      (Kernel.Coc.keyAt w x i - (Kernel.Coc.planBlock lg step w n x nul b u z).1).toUInt64.toNat / step.toNat <
-        2 ^ ((Kernel.Coc.planBlock lg step w n x nul b u z).2.2.2.2 % 128) ∧
-      (Kernel.Coc.keyAt w x i - (Kernel.Coc.planBlock lg step w n x nul b u z).1).toUInt64 ≠ 0) := by
-  have e : Kernel.Coc.planBlock lg step w n x nul b u z = ((Kernel.Coc.nulBlock (2 ^ lg) step w n b x nul u z).1,
+      rank z (Kernel.Coc.planBlock lg step w n x nul b u z wd).1 ≤ rank z (Kernel.Coc.keyAt w x i) ∧
+      (Kernel.Coc.keyAt w x i - (Kernel.Coc.planBlock lg step w n x nul b u z wd).1).toUInt64.toNat / step.toNat <
+        2 ^ ((Kernel.Coc.planBlock lg step w n x nul b u z wd).2.2.2.2 % 128) ∧
+      (Kernel.Coc.keyAt w x i - (Kernel.Coc.planBlock lg step w n x nul b u z wd).1).toUInt64 ≠ 0) := by
+  have e : Kernel.Coc.planBlock lg step w n x nul b u z wd = ((Kernel.Coc.nulBlock (2 ^ lg) step w n b x nul u z).1,
       (Kernel.Coc.nulBlock (2 ^ lg) step w n b x nul u z).2.1, (Kernel.Coc.nulBlock (2 ^ lg) step w n b x nul u z).2.2.1,
       (Kernel.Coc.nulBlock (2 ^ lg) step w n b x nul u z).1, (Kernel.Coc.nulBlock (2 ^ lg) step w n b x nul u z).2.2.2) := by
     simp only [Kernel.Coc.planBlock, h, ↓reduceIte]
@@ -902,12 +903,12 @@ theorem pack_blockStart {E : Type} (M : ByteArray) (B : Nat) (hB : Column.blk M 
 
 /-- A block's width byte, null or not: below 193, its residual width (`% 128`) at most 64. -/
 theorem planBlock_byte (lg : Nat) (step : UInt64) (w n : Nat) (x nul : ByteArray) (b : Nat) (u : Bool) (z : Int64)
-    (hb : b * 2 ^ lg < n) :
-    (Kernel.Coc.planBlock lg step w n x nul b u z).2.2.2.2 ≤ 192 ∧
-      (Kernel.Coc.planBlock lg step w n x nul b u z).2.2.2.2 % 128 ≤ 64 := by
+    (hb : b * 2 ^ lg < n) (wd : Nat := 0) :
+    (Kernel.Coc.planBlock lg step w n x nul b u z wd).2.2.2.2 ≤ 192 ∧
+      (Kernel.Coc.planBlock lg step w n x nul b u z wd).2.2.2.2 % 128 ≤ 64 := by
   cases hA : (Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).any (fun j => Column.bitAt nul (b * 2 ^ lg + j))
-  · rw [planBlock_plain lg step w n x nul b u z hA]; have := (planBlock_bounds lg step w n x b u z hb).2.1; omega
-  · obtain ⟨-, h1, h2, -⟩ := planBlock_nul lg step w n x nul b u z hA; omega
+  · rw [planBlock_plain lg step w n x nul b u z hA wd]; have := (planBlock_bounds lg step w n x b u z hb wd).2.1; omega
+  · obtain ⟨-, h1, h2, -⟩ := planBlock_nul lg step w n x nul b u z hA wd; omega
 
 /-- **The encoder model reads back element by element**, at any block size `2 ^ lg` the layout admits: a null row reads
 `none`, any other `some` of its key. `u`, `z`: the column's order and forbidden word (`hz`). `hm`: a flagged block writes `z` as the null, so such a key
@@ -919,9 +920,10 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
       ∀ j, i / 2 ^ lg * 2 ^ lg ≤ j → j < i / 2 ^ lg * 2 ^ lg + 2 ^ lg → j < x.size / w → Column.bitAt nul j = false)
     (hstep : step = 1 ∨ ∀ j < x.size / w, Column.bitAt nul j = false)
     (hdvd : ∀ j < x.size / w, j / 2 ^ lg = i / 2 ^ lg →
-      (step.toNat : Int) ∣ (rank (ordBot u) (Kernel.Coc.keyAt w x j) : Int) - rank (ordBot u) (Kernel.Coc.keyAt w x i)) :
-    Column.foROpt (Kernel.Coc.encodeAt lg step w.toUSize x nul u z).1 (Kernel.Coc.encodeAt lg step w.toUSize x nul u z).2
-      (Column.blockStarts (Kernel.Coc.encodeAt lg step w.toUSize x nul u z).1) i =
+      (step.toNat : Int) ∣ (rank (ordBot u) (Kernel.Coc.keyAt w x j) : Int) - rank (ordBot u) (Kernel.Coc.keyAt w x i))
+    (wd : Array Nat := #[]) :
+    Column.foROpt (Kernel.Coc.encodeAt lg step w.toUSize x nul u z wd).1 (Kernel.Coc.encodeAt lg step w.toUSize x nul u z wd).2
+      (Column.blockStarts (Kernel.Coc.encodeAt lg step w.toUSize x nul u z wd).1) i =
       if Column.bitAt nul i then none else some (Kernel.Coc.keyAt w x i).toUInt64 := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
@@ -929,16 +931,16 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
   unfold Kernel.Coc.encodeAt
   simp only [hwt, Nat.one_shiftLeft]
   generalize hn : x.size / w = n at *
-  have hpb := fun b => planBlock_bounds lg step w n x b u z
-  have hpp := fun b => planBlock_plain lg step w n x nul b u z
-  have hpn := fun b => planBlock_nul lg step w n x nul b u z
-  have hpy := fun b => planBlock_byte lg step w n x nul b u z
+  have hpb := fun b hb => planBlock_bounds lg step w n x b u z hb (wd.getD b 0)
+  have hpp := fun b h => planBlock_plain lg step w n x nul b u z h (wd.getD b 0)
+  have hpn := fun b h => planBlock_nul lg step w n x nul b u z h (wd.getD b 0)
+  have hpy := fun b hb => planBlock_byte lg step w n x nul b u z hb (wd.getD b 0)
   -- every frame is its block's base
-  have hfb : ∀ c, (Kernel.Coc.planBlock lg step w n x nul c u z).2.2.2.1 =
-      (Kernel.Coc.planBlock lg step w n x nul c u z).1 :=
+  have hfb : ∀ c, (Kernel.Coc.planBlock lg step w n x nul c u z (wd.getD c 0)).2.2.2.1 =
+      (Kernel.Coc.planBlock lg step w n x nul c u z (wd.getD c 0)).1 :=
     fun c => by unfold Kernel.Coc.planBlock; dsimp only; split <;> rfl
-  generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b u z) = blk
-  have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c u z = blk c := fun c => hblk ▸ rfl
+  generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b u z (wd.getD b 0)) = blk
+  have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c u z (wd.getD c 0) = blk c := fun c => hblk ▸ rfl
   simp only [e] at hpp hpn hpy hfb
   generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs
   have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp
@@ -1054,8 +1056,8 @@ theorem foROpt_encode (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) 
 /-- **The encoder flags a block only where it holds a null** (owner decision F): block `b`'s `nulAt` bit names a row
 `b * 2 ^ lg + j` of the block that is null in `nul`. At every step: no key is read back here. -/
 theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64) (w : Nat) (hw0 : 0 < w) (hw : w ≤ 8)
-    (x nul : ByteArray) (u : Bool) (z : Int64) (b : Nat) (hb : b * 2 ^ lg < x.size / w)
-    (h : Column.nulAt (Kernel.Coc.encodeAt lg step w.toUSize x nul u z).1 b = true) :
+    (x nul : ByteArray) (u : Bool) (z : Int64) (b : Nat) (hb : b * 2 ^ lg < x.size / w) {wd : Array Nat}
+    (h : Column.nulAt (Kernel.Coc.encodeAt lg step w.toUSize x nul u z wd).1 b = true) :
     ∃ j < 2 ^ lg, b * 2 ^ lg + j < x.size / w ∧ Column.bitAt nul (b * 2 ^ lg + j) = true := by
   have hwt : w.toUSize.toNat = w := by
     rcases System.Platform.numBits_eq with h | h <;> simp [Nat.toUSize, h] <;> omega
@@ -1065,11 +1067,11 @@ theorem nulAt_encodeAt (lg : Nat) (hlg : 6 ≤ lg ∧ lg ≤ 16) (step : UInt64)
   generalize x.size / w = n at *
   cases hA : (Array.range (min (b * 2 ^ lg + 2 ^ lg) n - b * 2 ^ lg)).any (fun j => Column.bitAt nul (b * 2 ^ lg + j))
   · exfalso
-    have hpb := fun c => planBlock_bounds lg step w n x c u z
-    have hpp := fun c => planBlock_plain lg step w n x nul c u z
-    have hpy := fun c => planBlock_byte lg step w n x nul c u z
-    generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b u z) = blk at h
-    have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c u z = blk c := fun c => hblk ▸ rfl
+    have hpb := fun c hc => planBlock_bounds lg step w n x c u z hc (wd.getD c 0)
+    have hpp := fun c hc => planBlock_plain lg step w n x nul c u z hc (wd.getD c 0)
+    have hpy := fun c hc => planBlock_byte lg step w n x nul c u z hc (wd.getD c 0)
+    generalize hblk : (fun b => Kernel.Coc.planBlock lg step w n x nul b u z (wd.getD b 0)) = blk at h
+    have e : ∀ c, Kernel.Coc.planBlock lg step w n x nul c u z (wd.getD c 0) = blk c := fun c => hblk ▸ rfl
     simp only [e] at hpp hpy
     generalize hbs : Array.map blk (Array.range ((n + 2 ^ lg - 1) / 2 ^ lg)) = bs at h
     have hbsz : bs.size = (n + 2 ^ lg - 1) / 2 ^ lg := by rw [← hbs]; simp

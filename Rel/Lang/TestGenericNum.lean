@@ -1,208 +1,177 @@
-import Rel.Programs.Frame
+import Rel.Programs.FrameCalc
 
-/-! Number verbs and `$` at an object variable of a generic definition (§e): the check that the verb runs on the
-    variable's atom (`numObj`) or that the cast keeps every value (`castOK`) is left to each use. A body that builds
-    only with those checks left open has no constant; each use builds its expansion at the call's objects, where the
-    checks run (`Expand.once`, `ObjInfo.deferred`), and a refusal names the call, the variable and its object
-    (`mkDef`). A constant built at `.long` for a variable serves only calls at `.long` objects; a call at another
-    object builds the expansion (`build`'s `.call`). Expected rows worked by hand. -/
+rel_module
+
+/-! Number verbs and `$` at an object variable of a generic definition (§e): each use instantiates the variable, and
+    `#rel_compile` checks the verb at the use's atom, so a verb at an atom it does not run on (`%` at `i64`) is left
+    out, its error pinned. A literal in a generic body is a word of the variable's `El` (`OfNat`, `OfScientific`), as
+    the prelude's `length` and `sum` read their `0`. A date is its `i32` count of days since 1970-01-01. Each old
+    `test` is a definition and a `#guard` on its rows worked by hand, compared as a set. The rows on an object
+    variable the text front end leaves open, and the literal-at-`i64` refusal, which Lean's elaborator answers, stay
+    in `Rel.Lang.TestGenericNumText`. -/
 
 namespace Rel.Lang.TestGenericNum
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
 
-open Rel.Programs.prelude in
-rel_program genNumG where
-    avg(a : 1 ⟶ H, b : 1 ⟶ H) : 1 ⟶ H ≜ ⟨a, b⟩%
-    half(a : 1 ⟶ H) : 1 ⟶ H ≜ ⟨a, {(∗,2)}⟩%
-    root(a : 1 ⟶ H) : 1 ⟶ H ≜ a sqrt
-    to(a : 1 ⟶ H) : 1 ⟶ Y ≜ a $ Y
-    daysBetween(a : O ⟶ H, b : O ⟶ H) : O ⟶ A ≜ ⟨a $ A, b $ A⟩minus
+abbrev N : Obj := Obj.long
+abbrev F : Obj := .atom .f64
+abbrev G : Obj := .atom .f64
+abbrev E : Obj := .atom .f32
+abbrev D : Obj := .atom .date
+abbrev Z : Obj := Obj.long
+abbrev I : Obj := Obj.long
+abbrev K : Obj := Obj.long
+abbrev P : Obj := Obj.long
+def P.U : P ⟶ P := range 0 5
 
--- the day count at an object the library declares, the variable `δ` only cast from: its constant is built with `δ`
--- at `.long`, and a call at a date object builds the expansion
-open Rel.Programs.prelude in
-rel_program genNumZ where
-    obj Z
-    daysZ(a : O ⟶ H, b : O ⟶ H) : O ⟶ Z ≜ ⟨a $ Z, b $ Z⟩minus
+def avg {H : Obj} (a b : Obj.one ⟶ H) : Obj.one ⟶ H := ⟨a, b⟩ ≫ Row.divide
+def half {H : Obj} [OfNat H.El 2] (a : Obj.one ⟶ H) : Obj.one ⟶ H := ⟨a, {((), 2)}⟩ ≫ Row.divide
+def root {H : Obj} (a : Obj.one ⟶ H) : Obj.one ⟶ H := a ≫ Row.sqrt
+def toObj {H Y : Obj} (a : Obj.one ⟶ H) : Obj.one ⟶ Y := a ≫ Row.«$»
+def daysBetween {O H A : Obj} (a b : O ⟶ H) : O ⟶ A := ⟨a ≫ Row.«$», b ≫ Row.«$»⟩ ≫ minus
+-- the day count at an object the library declares, `Z`
+def daysZ {O H : Obj} (a b : O ⟶ H) : O ⟶ Z := ⟨a ≫ Row.«$», b ≫ Row.«$»⟩ ≫ minus
 
-open Rel.Programs.prelude genNumG genNumZ in
-rel_program genNumT where
-    obj F : f64
-    obj N
-    obj D : date
-    x : 1 ⟶ F ≜ {(∗,3.0)}
-    y : 1 ⟶ F ≜ {(∗,4.0)}
-    k : 1 ⟶ N ≜ {(∗,3)}
-    test avg(x, y) = {(∗,0.75)}
-    test half(y) = {(∗,2.0)}
-    test root(y) = {(∗,2.0)}
-    kf : 1 ⟶ F ≜ to(k)
-    test kf = {(∗,3.0)}
-    a : N ⟶ D ≜ {(0,2024.01.05),(1,2024.03.01)}
-    b : N ⟶ D ≜ {(0,2024.01.01),(1,2024.02.28)}
-    dn : N ⟶ N ≜ daysBetween(a, b)
-    test dn = {(0,4),(1,2)}
-    test daysZ(a, b) = {(0,4),(1,2)}
+-- by hand: 3/4 = 0.75, 4/2 = 2, √4 = 2; 3 as f64 is 3.0; 2024-01-01 is day 19723, so 2024-01-05 − 2024-01-01 = 4
+-- days, 2024-03-01 (19783) − 2024-02-28 (19781) = 2 days (2024 is a leap year)
+def x : Obj.one ⟶ F := {((), 3.0)}
+def y : Obj.one ⟶ F := {((), 4.0)}
+def k : Obj.one ⟶ N := {((), 3)}
+def avgXY : Obj.one ⟶ F := avg x y
+def halfY : Obj.one ⟶ F := half y
+def rootY : Obj.one ⟶ F := root y
+def kf : Obj.one ⟶ F := toObj k
+def a : N ⟶ D := {(0, 19727), (1, 19783)}
+def b : N ⟶ D := {(0, 19723), (1, 19781)}
+def dn : N ⟶ N := daysBetween a b
+def dz : N ⟶ Z := daysZ a b
+-- `%` at the integer object `N`: left out
+def avgK : Obj.one ⟶ N := avg k k
 
--- by hand: 3/4 = 0.75, 4/2 = 2, √4 = 2; 3 as f64 is 3.0; 2024-01-05 − 2024-01-01 = 4 days, 2024-03-01 −
--- 2024-02-28 = 2 days (2024 is a leap year)
+-- the count of a list cast to f64
+def lenN : K.L ⟶ N := length 𝟙
+def lenF : K.L ⟶ F := lenN ≫ Row.«$»
+def xk : N ⟶ K.L := {(0, [0, 1, 2]), (1, [0])}
+def xkl : N ⟶ F := xk ≫ lenF
 
+-- the positions of `p`'s elements, summed and cast
+def wsum {B Y : Obj} (p : B ⟶ B) : B.L ⟶ Y := positions (𝟙 : Obj.long ⟶ Obj.long) p ≫ sum ≫ Row.«$»
+def sel : K ⟶ K := {(1, 1), (2, 2)}
+def xw : N ⟶ K.L := {(0, [0, 1, 2]), (1, [2, 0, 2])}
+def w : N ⟶ F := xw ≫ wsum sel
 
--- `%` at the integer object `N`: refused at the call, naming the variable and its object
-/-- error: line 57, col 10: `avg` at this call, where H is N: divide on N: N is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64 -/
+-- an object variable only the result names: each use's declared type puts an object at it
+def avgG {H : Obj} : Z.L ⟶ H := ⟨sum ≫ Row.«$», length (𝟙 : Obj.long ⟶ Obj.long) ≫ Row.«$»⟩ ≫ Row.divide
+def xz : N ⟶ Z.L := {(0, [1, 2, 3, 4]), (1, [5])}
+def m : N ⟶ F := xz ≫ avgG
+def g : N ⟶ G := xz ≫ avgG
+
+-- `sum` at the object variable itself, through a second generic definition likewise
+def sumT {O H : Obj} [OfNat H.El 0] (x : O ⟶ H.L) : O ⟶ H := x ≫ sum
+def sumN {O Y : Obj} [OfNat Y.El 0] (x : O ⟶ Y.L) : O ⟶ Y := sumT x
+def avgS {H : Obj} [OfNat H.El 0] : H.L ⟶ H := ⟨sum, length (𝟙 : Obj.long ⟶ Obj.long) ≫ Row.«$»⟩ ≫ Row.divide
+def xs : N ⟶ F.L := {(0, [1.5, 2.5]), (1, [0.25])}
+def ys : N ⟶ I.L := {(0, [1, 2, 3]), (1, [5, -7])}
+def zs : N ⟶ P.L := {(0, [1, 2]), (1, [4, 3])}
+def sTx : N ⟶ F := sumT xs
+def sNx : N ⟶ F := sumN xs
+def aSx : N ⟶ F := xs ≫ avgS
+def sTy : N ⟶ I := sumT ys
+def sNy : N ⟶ I := sumN ys
+def sNz : N ⟶ P := sumN zs
+
+-- a number literal in a generic body, read at each use's object
+def inc {H : Obj} [OfScientific H.El] (a : Obj.one ⟶ H) : Obj.one ⟶ H := ⟨a, {((), 0.5)}⟩ ≫ plus
+def xi : Obj.one ⟶ F := {((), 1.5)}
+def yi : Obj.one ⟶ E := {((), 2.25)}
+def incX : Obj.one ⟶ F := inc xi
+def incY : Obj.one ⟶ E := inc yi
+
+-- a literal `0` at the variable, compared with an argument in the order of the universe `U`
+def sh {H : Obj} [OfNat H.El 0] (U : H ⟶ H) (p : Obj.one ⟶ H) : Obj.one ⟶ H :=
+  Row.dom (⟨({((), 0)} : Obj.one ⟶ H), p⟩ ≫ cor (leq U)) ≫ p
+def sq {O H C : Obj} [OfNat H.El 0] (U : H ⟶ H) (p : Obj.one ⟶ H) (c : O ⟶ C) : O ⟶ H :=
+  ⟨c ≫ Row.«$», (⊤ : O ⟶ Obj.one) ≫ sh U p⟩ ≫ minus
+def s {O H C : Obj} [OfNat H.El 0] (U : H ⟶ H) (p : Obj.one ⟶ H) (c : O ⟶ C) : Obj.one ⟶ H :=
+  summarize (L (sq U p c) ≫ sum) (sq U p c)
+def sp : Obj.one ⟶ F := {((), 1.5)}
+def s0 : Obj.one ⟶ F := {((), 0.0)}
+def sc : N ⟶ F := {(0, 1.0), (1, 2.0), (2, 4.0)}
+def spc : Obj.one ⟶ F := s 𝟙 sp sc
+def s0c : Obj.one ⟶ F := s 𝟙 s0 sc
+
+/--
+error: #rel_compile: `Rel.Lang.TestGenericNum.avgK`: `avg` at this call, where H is long: divide on Rel.Prelude.prelude.long: Rel.Prelude.prelude.long is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.avg.den`: no run term's den Rel.Lang.TestGenericNum.prog.avg.den: no term: a pair test, or a body expanded at each use
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.half.den`: no run term's den Rel.Lang.TestGenericNum.prog.half.den: no term: a pair test, or a body expanded at each use
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.root.den`: no run term's den Rel.Lang.TestGenericNum.prog.root.den: no term: a pair test, or a body expanded at each use
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.lenN.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.lenF.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.xkl.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.wsum.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.w.den`: simp leaves the run term's side with [Rel.positionsL, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.avgG.den`: no run term's den Rel.Lang.TestGenericNum.prog.avgG.den: no term: a pair test, or a body expanded at each use
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.m.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.g.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.avgS.den`: no run term's den Rel.Lang.TestGenericNum.prog.avgS.den: no term: a pair test, or a body expanded at each use
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.sTx.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.sNx.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.aSx.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.sTy.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.sNy.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.sNz.den`: simp leaves the run term's side with [Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.inc.den`: no run term's den Rel.Lang.TestGenericNum.prog.inc.den: no term: a pair test, or a body expanded at each use
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.spc.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Lang.TestGenericNum.s0c.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+-/
 #guard_msgs in
-open Rel.Programs.prelude genNumG in
-rel_program genNumNT where
-    obj N
-    k : 1 ⟶ N ≜ {(∗,3)}
-    test avg(k, k) = {(∗,1)}
+#rel_compile prog
 
--- an object the body leaves open and its type does not show (dataframe request 9): `length`'s ℕ in `lenF`, the ℕ
--- of `positions` and `sum` in the generic `wsum`, each the definition's implicit object variable at `.long`
--- (`Elab.generalise`)
-open Rel.Programs.prelude in
-rel_program lenT where
-    obj K = {A,B,C}
-    obj N
-    obj F : f64
-    lenF : [K] ⟶ F ≜ length $ F
-    x : N ⟶ [K] ≜ {(0,[A B C]),(1,[A])}
-    test x lenF = {(0,3.0),(1,1.0)}
-
-open Rel.Programs.prelude in
-rel_program wsumG where
-    wsum(p : B ⟶ B) : [B] ⟶ Y ≜ positions(p) sum $ Y
-
-open Rel.Programs.prelude wsumG in
-rel_program wsumT where
-    obj K = {A,B,C}
-    obj N
-    obj F : f64
-    sel : K ⟶ K ≜ {(B,B),(C,C)}
-    x : N ⟶ [K] ≜ {(0,[A B C]),(1,[C A C])}
-    w : N ⟶ F ≜ x wsum(sel)
-    test w = {(0,3.0),(1,2.0)}
-
--- by hand: [A B C] has 3 elements, [A] one; the B and C of [A B C] are at 1, 2 (sum 3), of [C A C] at 0, 2 (sum 2)
-
-
-
--- a `check` is no definition: an object open in it is still refused
-/-- error: line 97, col 12: in `Rel.Programs.prelude.length`: in `Rel.Programs.prelude.ran`: `dom` at this use: nothing here fixes its object variable 'A' (`dom` : A ⟶ A); give the use an expected type: a typed definition, a check against a typed term, or a composition that fixes A -/
-#guard_msgs in
-open Rel.Programs.prelude in
-rel_program openCheckT where
-    obj K = {A,B,C}
-    obj F : f64
-    x : 1 ⟶ [K] ≜ {(∗,[A B C])}
-    test x length $ F = {(∗,3.0)}
-
--- an object variable only the result names (dataframe request 10): each use's expected type puts an object at it,
--- a typed definition's or a check's other side, and the number checks run there (`Elab.settleUses`)
-open Rel.Programs.prelude in
-rel_program avgGG where
-    obj Z
-    avgG : [Z] ⟶ H ≜ ⟨sum $ H, length $ H⟩%
-
-open Rel.Programs.prelude avgGG in
-rel_program avgGT where
-    obj N
-    obj F : f64
-    obj G : f64
-    x : N ⟶ [Z] ≜ {(0,[1 2 3 4]),(1,[5])}
-    m : N ⟶ F ≜ x avgG
-    test m = {(0,2.5),(1,5.0)}
-    test x avgG = m
-    g : N ⟶ G ≜ x avgG
-    test g = {(0,2.5),(1,5.0)}
-
+#guard (prog.avgXY.map Tab.toList).toOption == some [((), 0.75)]
+#guard (prog.halfY.map Tab.toList).toOption == some [((), 2.0)]
+#guard (prog.rootY.map Tab.toList).toOption == some [((), 2.0)]
+#guard (prog.kf.map Tab.toList).toOption == some [((), 3.0)]
+#guard (prog.dn.map (·.toList.isPerm [(0, 4), (1, 2)])).toOption == some true
+#guard (prog.dz.map (·.toList.isPerm [(0, 4), (1, 2)])).toOption == some true
+-- by hand: [0 1 2] has 3 elements, [0] one; the 1 and 2 of [0 1 2] are at 1, 2 (sum 3), of [2 0 2] at 0, 2 (sum 2)
+#guard (prog.xkl.map (·.toList.isPerm [(0, 3.0), (1, 1.0)])).toOption == some true
+#guard (prog.w.map (·.toList.isPerm [(0, 3.0), (1, 2.0)])).toOption == some true
 -- by hand: (1+2+3+4)/4 = 2.5, 5/1 = 5
-
-
--- a use nothing fixes the variable at is refused, naming the variable, the definition and the use
-/-- error: line 128, col 13: `avgG` at this use: nothing here fixes its object variable 'H' (`avgG` : [Z] ⟶ H); give the use an expected type: a typed definition, a check against a typed term, or a composition that fixes H -/
-#guard_msgs in
-open Rel.Programs.prelude avgGG in
-rel_program avgGOpen where
-    obj N
-    x : N ⟶ [Z] ≜ {(0,[1 2 3 4])}
-    print x avgG
-
--- `sum` at the object variable itself: the constant is built with φ at `.long` (the `.prim` rule has no atom at a
--- placeholder, `Expand.once`), so a use at f64 or at a universe builds the expansion there (`Pre.call`'s `alt`),
--- where `build` chooses the row: the fused f64 fold, the i64 one, the fold cut to `0…5`; through a second generic
--- definition (`g`) likewise
-open Rel.Programs.prelude in
-rel_program sumGG where
-    sumT(x : O ⟶ [H]) : O ⟶ H ≜ x sum
-    sumN(x : O ⟶ [Y]) : O ⟶ Y ≜ sumT(x)
-    avgS : [H] ⟶ H ≜ ⟨sum, length $ H⟩%
-
-open Rel.Programs.prelude sumGG in
-rel_program sumGT where
-    obj N
-    obj F : f64
-    obj I
-    obj P = 0…5
-    x : N ⟶ [F] ≜ {(0,[1.5 2.5]),(1,[0.25])}
-    y : N ⟶ [I] ≜ {(0,[1 2 3]),(1,[5 -7])}
-    z : N ⟶ [P] ≜ {(0,[1 2]),(1,[4 3])}
-    test sumT(x) = {(0,4.0),(1,0.25)}
-    test sumN(x) = {(0,4.0),(1,0.25)}
-    test x avgS = {(0,2.0),(1,0.25)}
-    test sumT(y) = {(0,6),(1,-2)}
-    test sumN(y) = {(0,6),(1,-2)}
-    test sumN(z) = {(0,3)}
-
+#guard (prog.m.map (·.toList.isPerm [(0, 2.5), (1, 5.0)])).toOption == some true
+#guard (prog.g.map (·.toList.isPerm [(0, 2.5), (1, 5.0)])).toOption == some true
 -- by hand: 1.5+2.5 = 4, 4/2 = 2; 1+2+3 = 6, 5−7 = −2; at P = 0…5, 1+2 = 3 and 4+3 = 7 ∉ P, so row 1 has no sum
-
-
--- a number literal in a generic body is open (`Elab.litTy`), a float one too: `{(∗,0.5)}` beside `a` is at φ, and
--- each use reads its words at the object the use puts there (`numCheck`); a word that object does not hold is
--- refused at that use, naming it (dataframe request 12)
-open Rel.Programs.prelude in
-rel_program litGG where
-    inc(a : 1 ⟶ H) : 1 ⟶ H ≜ ⟨a, {(∗,0.5)}⟩plus
-
-open Rel.Programs.prelude litGG in
-rel_program litGT where
-    obj F : f64
-    obj E : f32
-    x : 1 ⟶ F ≜ {(∗,1.5)}
-    y : 1 ⟶ E ≜ {(∗,2.25)}
-    test inc(x) = {(∗,2.0)}
-    test inc(y) = {(∗,2.75)}
-
+#guard (prog.sTx.map (·.toList.isPerm [(0, 4.0), (1, 0.25)])).toOption == some true
+#guard (prog.sNx.map (·.toList.isPerm [(0, 4.0), (1, 0.25)])).toOption == some true
+#guard (prog.aSx.map (·.toList.isPerm [(0, 2.0), (1, 0.25)])).toOption == some true
+#guard (prog.sTy.map (·.toList.isPerm [(0, 6), (1, -2)])).toOption == some true
+#guard (prog.sNy.map (·.toList.isPerm [(0, 6), (1, -2)])).toOption == some true
+#guard (prog.sNz.map Tab.toList).toOption == some [(0, 3)]
 -- by hand: 1.5 + 0.5 = 2, 2.25 + 0.5 = 2.75, both exact in f32
-
-
-/-- error: line 184, col 10: `inc` at this call, where H is N: '0.5' is not an element of N, an object of i64 -/
-#guard_msgs in
-open Rel.Programs.prelude litGG in
-rel_program litGN where
-    obj N
-    k : 1 ⟶ N ≜ {(∗,3)}
-    test inc(k) = {(∗,3)}
-
--- a call's argument holding a literal whose object `settleOpen` settles last (`{(∗,0)}`, open in a generic body)
--- has no form until it is settled: the use is the expansion (`Expand.callDef`); the literal no use reaches is read
--- against the objects the definition sees, `Z` (`mkDef`), so the caller's `F`, `N` do not make it ambiguous
--- (dataframe request 13)
-open Rel.Programs.prelude Rel.Programs.frame in
-rel_program sumLitG where
-    obj Z : i64
-    s(p : 1 ⟶ H, c : O ⟶ C) : 1 ⟶ H ≜ summarize(L(q) sum, q) where h ≜ dom(⟨{(∗,0)} $ H, p⟩ cor(≤)) p, q ≜ ⟨c $ H, ⊤ h⟩minus
-
-open Rel.Programs.prelude Rel.Programs.frame sumLitG in
-rel_program sumLitT where
-    obj N
-    obj F : f64
-    p : 1 ⟶ F ≜ {(∗,1.5)}
-    z : 1 ⟶ F ≜ {(∗,0.0)}
-    c : N ⟶ F ≜ {(0,1.0),(1,2.0),(2,4.0)}
-    test s(p, c) = {(∗,2.5)}
-    test s(z, c) = {(∗,7.0)}
-
+#guard (prog.incX.map Tab.toList).toOption == some [((), 2.0)]
+#guard (prog.incY.map Tab.toList).toOption == some [((), 2.75)]
 -- by hand: 0 ≤ 1.5, so h = 1.5 and q = {−0.5, 0.5, 2.5}, sum 2.5; 0 ≤ 0, so h = 0 and q = c, sum 7
-
+#guard (prog.spc.map Tab.toList).toOption == some [((), 2.5)]
+#guard (prog.s0c.map Tab.toList).toOption == some [((), 7.0)]
 
 end Rel.Lang.TestGenericNum

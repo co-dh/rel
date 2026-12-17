@@ -91,7 +91,8 @@ theorem Gen.atom_get {t : QAtomicType} {n : USize} {ws : List Nat} {hw : t.width
   have he : (Gen.atom t n ws hw).1.enc = Gen.wordsEnc (Gen.words n.toNat ws) := by unfold Gen.atom; rw [dif_pos h]; rfl
   refine ⟨?_, by unfold Gen.atom; rw [dif_pos h]⟩
   obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom (Gen.atom t n ws hw).1 hg i
-  rw [he, (Verify.wordsFoR_closed (Gen.words n.toNat ws) (n := n) (by simp [Gen.words])).2.1,
+  rw [he] at ha; simp only [Gen.wordsEnc, Gen.bytes, Coc.encode] at ha
+  rw [(Verify.wordsFoR_closed (Gen.words n.toNat ws) (n := n) (by simp [Gen.words])).2.1,
     Array.getElem?_eq_getElem (by simp [Gen.words]), Option.some.injEq, Gen.words_getElem] at ha
   rw [hga, ← ha, ofBits_atomOfBits]
 
@@ -104,7 +105,8 @@ theorem Gen.range_get {t : QAtomicType} {n : USize} {lo : UInt64} {hw : t.width.
   have he : (Gen.range t n lo hw).1.enc = Gen.wordsEnc ((Array.range n.toNat).map fun k => lo + k.toUInt64) := by
     unfold Gen.range; dsimp only; rw [dif_pos h]; rfl
   obtain ⟨a, ha, -, hga⟩ := Arr.get_raw_atom (Gen.range t n lo hw).1 hg i
-  rw [he, (Verify.wordsFoR_closed _ (n := n) (by simp)).2.1, Array.getElem?_eq_getElem (by simp), Option.some.injEq,
+  rw [he] at ha; simp only [Gen.wordsEnc, Gen.bytes, Coc.encode] at ha
+  rw [(Verify.wordsFoR_closed _ (n := n) (by simp)).2.1, Array.getElem?_eq_getElem (by simp), Option.some.injEq,
     Array.getElem_map, Array.getElem_range] at ha
   rw [hga, ← ha, ofBits_atomOfBits]
 

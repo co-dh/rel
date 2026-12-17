@@ -15,8 +15,9 @@ namespace Rel.Programs.FrameCalcTest
 def x : Obj.long ⟶ Obj.long := {(0, 5), (1, 3), (2, 5), (3, 1)}
 def c : Obj.one ⟶ Obj.long := count (𝟙 : Obj.long ⟶ Obj.long) x
 def t2 : Obj.long ⟶ Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) {((), 2)} x
-def tm1 : Obj.long ⟶ Obj.long := Take (𝟙 : Obj.long ⟶ Obj.long) {((), -1)} x
+def tm1 : Obj.long ⟶ Obj.long := RTake (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} x
 def d1 : Obj.long ⟶ Obj.long := Drop (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} x
+def rd1 : Obj.long ⟶ Obj.long := RDrop (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} x
 
 def rg : Obj.long ⟶ Obj.long := range (𝟙 : Obj.long ⟶ Obj.long) {((), 1)} {((), 3)} x
 def fb : Obj.long ⟶ Obj.long := filterBy (𝟙 : Obj.long ⟶ Obj.long) ({(5, 5)} : Obj.long ⟶ Obj.long) x
@@ -60,6 +61,7 @@ def ma : Obj.long ⟶ Obj.long.L := nums ≫ matchAll dfa q0 acc
 #guard (prog.t2.map Tab.toList).toOption == some [(0, 5), (1, 3)]
 #guard (prog.tm1.map Tab.toList).toOption == some [(0, 1)]
 #guard (prog.d1.map Tab.toList).toOption == some [(0, 3), (1, 5), (2, 1)]
+#guard (prog.rd1.map Tab.toList).toOption == some [(0, 5), (1, 3), (2, 5)]
 #guard (prog.rg.map Tab.toList).toOption == some [(0, 3), (1, 5)]
 #guard (prog.fb.map Tab.toList).toOption == some [(0, 5), (1, 5)]
 #guard (prog.rl.map Tab.toList).toOption == some [(0, 5), (1, 8), (2, 8), (3, 6)]
