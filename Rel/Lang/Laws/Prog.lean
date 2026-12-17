@@ -2304,4 +2304,12 @@ variable {D I E : Obj}
           (e H ▸ hc')
     _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
 
+/-- `⦇h⦈` is the fold of the initial algebra `listPlus` (B&dM §8.2): `foldUP` at its cancellation, with
+    `[inl, (𝟙 × X) inr] = F(X)` (`junc_inl_eq_liftRel`). -/
+@[rel law] theorem foldInitial {A B : Obj} (h : Obj.F A B ⟶ B) : ⦇h⦈ = (Rel.Lang.listPlus A).fold h :=
+  (foldUP h _).2 (by
+    rw [show ([inl, (𝟙 × (Rel.Lang.listPlus A).fold h) ≫ inr] : Obj.F A A.L⁺ ⟶ Obj.F A B) =
+      (Rel.Lang.plusF A).relator.map ((Rel.Lang.listPlus A).fold h) from junc_inl_eq_liftRel _]
+    exact (Rel.Lang.listPlus A).fold_cancel h) |>.symm
+
 end Rel.Prog

@@ -485,5 +485,39 @@ theorem alphaNonEmptyEl_onto {A : Obj} (y : A.L⁺.El) :
   | [a], _ => exact ⟨.inl a, rfl⟩
   | a :: b :: t, _ => exact ⟨.inr (a, ⟨b :: t, List.cons_ne_nil _ _⟩), rfl⟩
 
+/-- `F(A, X) = A + A × X`, the base functor of non-empty lists (B&dM §8.2 paths, freyd `Paths.F`). -/
+abbrev plusF (A : Obj) : PF Obj true := .sum (.const A) (.prod (.const A) (.X 0) rfl) rfl
+
+
+/-- `α° ∋` of the non-empty fold is well-founded: below `a :: t` is `t`. -/
+theorem plusWf (A : Obj) (y : A.L⁺.El) :
+    Acc (fun x a => ∃ s, (Core.Rel.graph (alphaNonEmptyEl (B := A)))° a s ∧ (plusF A).mem A.L⁺.El s x) y := by
+  obtain ⟨l, hl⟩ := y
+  induction l with
+  | nil => exact absurd rfl hl
+  | cons a t ih =>
+    refine ⟨_, fun x ⟨s, hs, hm⟩ => ?_⟩
+    rcases s with b | ⟨b, ⟨t', ht'⟩⟩
+    · rcases hm with ⟨c, -, h⟩ | ⟨c, hc, -⟩
+      · exact h.elim
+      · simp [flip, Core.Rel.graph, Core.Rel.inr] at hc
+    · simp [flip, Core.Rel.graph, alphaNonEmptyEl] at hs
+      obtain ⟨-, rfl⟩ := hs
+      rcases hm with ⟨c, hc, -⟩ | ⟨c, hc, h⟩
+      · simp [flip, Core.Rel.graph, Core.Rel.inl] at hc
+      · simp only [flip, Core.Rel.graph, Core.Rel.inr] at hc
+        cases hc
+        rcases h with ⟨d, -, h⟩ | ⟨d, hd, rfl⟩
+        · exact h.elim
+        · simp [flip, Core.Rel.graph] at hd
+          subst hd
+          exact ih ht'
+
+/-- `[τ, cons]`, the initial algebra of `F(A, X) = A + A × X` on non-empty arrays (freyd `alphaR_F`), as `listCons`. -/
+def listPlus (A : Obj) : Core.InitialAlgebra (plusF A).relator.toMonoRelator A.L⁺.El :=
+  .ofWf alphaNonEmptyEl
+    (Core.Rel.graph_comp_recip_of_injective fun _ _ h => alphaNonEmptyEl_inj h)
+    (Core.Rel.recip_comp_graph_of_surjective fun y => (alphaNonEmptyEl_onto y).imp fun _ h => h.symm)
+    (plusF A).membership (plusWf A)
 end Rel.Lang
 
