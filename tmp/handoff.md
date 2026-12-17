@@ -1,7 +1,12 @@
-# TAKE-SHORT-3 handoff (call 40)
-Done: master 63aab6c merged (7e3ece2, SourceLean via make gen-lean, ListFixLean/PartyLean kept).
-WIP: FrameCalc Take/Drop/RTake/RDrop = rows U (take|drop|rtake|rdrop n) x, rows = dom x; asc U (positions in summarize w x via ∋); x.
-  Row.«at» with a variable index is not readable by #rel_compile (it reads Row.at as the word at(i)), hence asc.
-  TestFramePos: tm3/dm3 -> RTake/RDrop 3, tm10 -> RTake 10 = [] (was all 8 rows), dm10 RDrop 10 = [] (unchanged).
-Left: build FrameCalc + importers (job ts3-b*), fix #guards/doc comment lists, gates, syms, tick out/ diff, time take5.
-Scope note: Rel/Programs/Frame.lean (rel_program frame) Take/Drop still truncate; not touched (brief names FrameCalc).
+# TAKE-SHORT-3 handoff (done)
+
+- Base e3dc4c2; merge master 63aab6c (7e3ece2, SourceLean by make gen-lean).
+- FrameCalc: `rows U w x` turns a prelude list word on x's positions back into a frame (length/first of the kept
+  run, dense positions); Take/Drop/RTake/RDrop = rows U (take|drop|rtake|rdrop n). No truncation: n > count or n < 0
+  gives no frame (owner M).
+- Tests moved: TestFramePos tm3/tm10/dm3/dm10 to RTake/RDrop; tm10 = no frame; Bench.FrameBench a3 (topK 10 of 3) = no
+  frame; Bench/Chess guard back to `whnf`.
+- Green: importer build ts3-b5, make axioms pointfree listban noreduce (ts3-gates2), crate/build.sh syms, tick out/
+  diff -r vs master (8 queries at 1e3, empty).
+- take5 1e7 1T hot: 977/1104/1130 ms; rtake5 885/826/779 ms (prelude take, not FrameCalc; unchanged by this item).
+- Out of scope: Rel/Programs/Frame.lean's rel_program Take/Drop still truncate.
