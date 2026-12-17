@@ -99,4 +99,42 @@ theorem loopDen_merge {B : Obj} (le : B.El → B.El → Bool)
       simp only [List.nil_merge, List.append_nil] at h1
       simp [h1]
 
+/-- A left fold `loop(T)` whose step is a function `f` of the state and the element is `List.foldl f`. -/
+theorem loopDen_foldl {X Y : Obj} {T : _root_.Rel (Obj.El (.prod X Y)) (Obj.El X)} {f : X.El → Y.El → X.El}
+    (hT : ∀ s y w, T (s, y) w ↔ w = f s y) (s : X.El) (l : List Y.El) (c : X.El) :
+    loopDen T (s, l) c ↔ c = l.foldl f s := by
+  rw [loopDen_iff]
+  have tk : ∀ t (h : t < l.length), l.take (t + 1) = l.take t ++ [l[t]] := fun t h => by
+    rw [List.take_add_one, List.getElem?_eq_getElem h]; rfl
+  have key : ∀ g : Nat → X.El, g 0 = s → (∀ t (ht : t < l.length), T (g t, l[t]'ht) (g (t + 1))) →
+      ∀ t, t ≤ l.length → g t = (l.take t).foldl f s := by
+    intro g h0 hg t
+    induction t with
+    | zero => intro _; simpa using h0
+    | succ t ih =>
+      intro ht
+      rw [(hT _ _ _).1 (hg t (by omega)), ih (by omega), tk t (by omega), List.foldl_append]
+      rfl
+  constructor
+  · rintro ⟨g, h0, hg, rfl⟩
+    simpa using key g h0 hg _ (Nat.le_refl _)
+  · rintro rfl
+    refine ⟨fun t => (l.take t).foldl f s, by simp, fun t ht => (hT _ _ _).2 ?_, by simp⟩
+    show List.foldl f s (l.take (t + 1)) = f (List.foldl f s (l.take t)) l[t]
+    rw [tk t ht, List.foldl_append]
+    rfl
+
+/-- `⟨⟨g, nil⟩, h⟩ loop(T) π₂`, a left fold seeded `(g z, [])` over `h z` read at its accumulator, is `List.foldl`:
+    the shape of `cpr`, `cpl`, `cpp`, whose state keeps the argument the step reads. -/
+theorem loopNil_foldl {Z W C Y : Obj} {T : _root_.Rel (Obj.El (.prod (.prod W (.arr C)) Y)) (Obj.El (.prod W (.arr C)))}
+    {f : W.El × List C.El → Y.El → W.El × List C.El} (hT : ∀ s y w, T (s, y) w ↔ w = f s y)
+    (g : Z.El → W.El) (h : Z.El → List Y.El) (z : Z.El) (l : List C.El) :
+    ((Core.Rel.rpair (Core.Rel.rpair (Core.Rel.graph g) nilDen) (Core.Rel.graph h) ≫ loopDen T) ≫
+      Core.Rel.graph Prod.snd) z l ↔ l = ((h z).foldl f (g z, [])).2 := by
+  constructor
+  · rintro ⟨b, ⟨⟨⟨u, v⟩, ys⟩, ⟨⟨rfl, rfl⟩, rfl⟩, hX⟩, rfl⟩
+    rw [(loopDen_foldl (X := .prod W (.arr C)) hT _ _ _).1 hX]
+  · rintro rfl
+    exact ⟨_, ⟨((g z, []), h z), ⟨⟨rfl, rfl⟩, rfl⟩, (loopDen_foldl (X := .prod W (.arr C)) hT _ _ _).2 rfl⟩, rfl⟩
+
 end Rel.Lang
