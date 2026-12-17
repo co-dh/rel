@@ -6,8 +6,8 @@ rel_module
     at two objects; `nil` at its declared type; array literals against the arrays `cons` builds; a range `-3…3`,
     signed words, `succ ≤ <` and the value verbs on it, each against Lean's `Int` (`div` floors and `mod` takes the
     divisor's sign, as q's: `Int.fdiv`, `Int.fmod`). `X = {A,B}`, `K = {a,b}` as the codes `0 1`. Each old `test` and
-    `print` is a definition and a `#guard`. The rows that read the text front end (its errors, printer, reader, and
-    the objects it infers for a literal) stay in `Rel.Lang.Test.LiteralsText`. -/
+    `print` is a definition and a `#guard`; the text front end's errors, printer, reader and the objects it infers
+    for a literal have no form here, where a literal is a Lean term typed by its ascription. -/
 
 namespace Rel.Lang.Test.literals
 open Rel Rel.Prog Rel.Prelude
@@ -37,6 +37,8 @@ def nest : Obj.one ⟶ M.L.L := {((), [[1], [2, 3]])}
 def nestc : Obj.one ⟶ M.L.L := ⟨({((), [1])} : Obj.one ⟶ M.L), ⟨({((), [2, 3])} : Obj.one ⟶ M.L), nil⟩ ≫ cons⟩ ≫ cons
 def prs : Obj.one ⟶ (M × M).L := {((), [(1, 2), (3, 4)])}
 def prsc : Obj.one ⟶ (M × M).L := ⟨({((), (1, 2))} : Obj.one ⟶ M × M), ⟨({((), (3, 4))} : Obj.one ⟶ M × M), nil⟩ ≫ cons⟩ ≫ cons
+-- an empty array as a key: the row `([], 3)` of a table at `M.L ⟶ M`
+def cE : Obj.one ⟶ M := ({((), [])} : Obj.one ⟶ M.L) ≫ ({([], 3), ([1], 4)} : M.L ⟶ M)
 
 -- signed numbers: `Z = -3…3`; each verb on every pair of `Z`, a row exactly where the result is in `Z` and the
 -- divisor is not `0`
@@ -110,6 +112,7 @@ warning: #rel_compile: no `Rel.Lang.Test.literals.mn.den`: simp leaves the run t
 #guard (do pure ((← prog.one1.map Tab.toList) == (← prog.one1c.map Tab.toList))).toOption == some true
 #guard (do pure ((← prog.nest.map Tab.toList) == (← prog.nestc.map Tab.toList))).toOption == some true
 #guard (do pure ((← prog.prs.map Tab.toList) == (← prog.prsc.map Tab.toList))).toOption == some true
+#guard (prog.cE.map Tab.toList).toOption == some [((), 3)]
 
 #guard (prog.sx.map (·.toList.isPerm [(0, -3), (0, -1), (1, 2)])).toOption == some true
 #guard (prog.dx.map (·.toList.isPerm [(0, -1), (1, 2)])).toOption == some true
