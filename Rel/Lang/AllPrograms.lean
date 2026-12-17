@@ -35,7 +35,6 @@ import Rel.Lang.TestFrameBench
 import Rel.Lang.TestFrameBound
 import Rel.Lang.TestFrameCols
 import Rel.Lang.TestFrameGroup
-import Rel.Lang.TestFrameJoin
 import Rel.Lang.TestFrameLift
 import Rel.Lang.TestFrameNull
 import Rel.Lang.TestFramePos
