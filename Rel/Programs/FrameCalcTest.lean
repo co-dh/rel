@@ -32,6 +32,22 @@ def nu : Obj.one ⟶ Obj.long := nulls (𝟙 : Obj.long ⟶ Obj.long) (𝟙 : Ob
 def fi : Obj.long ⟶ Obj.one + Obj.long := fills (𝟙 : Obj.long ⟶ Obj.long) nx
 def hs : Obj.long ⟶ Obj.long × Obj.long := hstack (𝟙 : Obj.long ⟶ Obj.long) x cs
 def nl2 : Obj.long ⟶ Obj.one + Obj.long := nullLift2 plus sh nx
+-- `TestFrameCols`' lists of keys `A B C` coded `0 1 2`: `A B` is a piece of rows 0 and 2
+def cK : Obj.long ⟶ Obj.long.L := {(0, [0, 1, 2]), (1, [1, 0]), (2, [2, 0, 1])}
+def ct : Obj.long ⟶ Obj.long := Row.dom (cK ≫ contains ({([0, 1], [0, 1])} : Obj.long.L ⟶ Obj.long.L))
+-- `TestFrameText`'s texts with each character coded (a `char` literal has no instance at `.atom .char` in a
+-- `rel_module`): `,` is 9, `a b` are `0 1`, a digit is itself and `a` is 10 in `nums`
+def tx : Obj.long ⟶ Obj.long.L := {(0, [0, 9, 1]), (1, [0, 9, 9, 1]), (2, []), (3, [0, 1, 9]), (4, [5])}
+def so : Obj.long ⟶ Obj.long.L.L := tx ≫ splitOn ({([9], [9])} : Obj.long.L ⟶ Obj.long.L)
+def tx2 : Obj.long ⟶ Obj.long.L := {(0, [0, 1, 0, 1, 0]), (1, [0, 1, 0, 1]), (2, [7, 0, 1, 0, 8])}
+def so2 : Obj.long ⟶ Obj.long.L.L := tx2 ≫ splitOn ({([0, 1, 0], [0, 1, 0])} : Obj.long.L ⟶ Obj.long.L)
+-- `[0-9]+`: state 0 the start, 1 after a digit, 1 accepting
+def dfa : Obj.long × Obj.long ⟶ Obj.long := {((0, 0), 1), ((1, 0), 1), ((0, 1), 1), ((1, 1), 1), ((0, 2), 1), ((1, 2), 1), ((0, 3), 1), ((1, 3), 1), ((0, 4), 1), ((1, 4), 1), ((0, 5), 1), ((1, 5), 1), ((0, 6), 1), ((1, 6), 1), ((0, 7), 1), ((1, 7), 1), ((0, 8), 1), ((1, 8), 1), ((0, 9), 1), ((1, 9), 1)}
+def nums : Obj.long ⟶ Obj.long.L := {(0, [2, 0, 2, 4]), (1, [1, 2, 10]), (2, []), (3, [7]), (4, [10, 1])}
+def acc : Obj.long ⟶ Obj.long := {(1, 1)}
+def q0 : Obj.one ⟶ Obj.long := {((), 0)}
+def mt : Obj.long ⟶ Obj.long := Row.dom (nums ≫ «match» dfa q0 acc)
+def ma : Obj.long ⟶ Obj.long.L := nums ≫ matchAll dfa q0 acc
 
 
 #rel_compile prog
@@ -54,5 +70,16 @@ def nl2 : Obj.long ⟶ Obj.one + Obj.long := nullLift2 plus sh nx
 #guard (prog.lo.map Tab.toList).toOption == some [((), .inr 1)]
 #guard (prog.hs.map Tab.toList).toOption == some [(0, 5, 5), (1, 3, 8), (2, 5, 13), (3, 1, 14)]
 #guard (prog.nl2.map Tab.toList).toOption == some [(0, .inl ()), (1, .inr 10), (2, .inr 4), (3, .inl ())]
+#guard (prog.ct.map Tab.toList).toOption == some [(0, 0), (2, 2)]
+-- `,` cuts: "a,,b" has an empty piece between the commas, "ab," an empty last piece, "" one empty piece
+#guard (prog.so.map Tab.toList).toOption ==
+  some [(0, [[0], [1]]), (1, [[0], [], [1]]), (2, [[]]), (3, [[0, 1], []]), (4, [[5]])]
+-- leftmost non-overlapping: "ababa" at "aba" is "" then "ba"; "abab" is "" "b"; "xabay" is "x" "y"
+#guard (prog.so2.map Tab.toList).toOption == some [(0, [[], [1, 0]]), (1, [[], [1]]), (2, [[7], [8]])]
+-- "2024" and "7" are digits only; "" ends in the start state 0, not accepting
+#guard (prog.mt.map Tab.toList).toOption == some [(0, 0), (3, 3)]
+-- every digit run, every piece of one included: "12a" has "1" "2" "12", "a1" has "1"
+#guard (do pure ((← prog.ma.map Tab.toList).isPerm [(0, [2]), (0, [0]), (0, [4]), (0, [2, 0]), (0, [0, 2]), (0, [2, 4]),
+  (0, [2, 0, 2]), (0, [0, 2, 4]), (0, [2, 0, 2, 4]), (1, [1]), (1, [2]), (1, [1, 2]), (3, [7]), (4, [1])])).toOption == some true
 
 end Rel.Programs.FrameCalcTest

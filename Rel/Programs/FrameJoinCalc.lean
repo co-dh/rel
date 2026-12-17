@@ -12,10 +12,11 @@ open it.
 
 The joins number their matching pairs with `asc` on a pair `(i, j)`, in the prelude's `lt` (`Prod.Lex`).
 
+`aj`'s tie-break `take({(∗,-1)}) at(0)` is the prelude's `last`.
+
 Not ported:
-- `crossJoin`, `rightJoin`, `fullOuterJoin`: no test reads them (`crossJoin`'s `⊤` key reaches `#rel_compile`
-  with no universe);
-- `aj`: its tie-break is the prelude's `take`, which `#rel_compile` refuses (`unknown name 'take'`);
+- `crossJoin`: its constant key `⊤`, as `innerJoin U ⊤ ⊤ x y` or `joinOn U (Row.dom x ≫ ⊤ ≫ (Row.dom y ≫ ⊤)°) x y`,
+  meets `#rel_compile`'s "⊤'s target: crossJoin#0 has no universe";
 - `getDummies`: its target `⟨T ↦ 1+1⟩` is a family object, which a Lean def has no form for. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
@@ -44,10 +45,25 @@ def innerJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.l
 def leftJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
     Obj.long ⟶ B × (Obj.one + D) :=
   asc U (ran (pair 𝟙 (Row.dom x ≫ tot (J a b x y)))) ≫ pair (π₁ ≫ x) (nullLift y π₂)
+/-- Every row of `y`, with its matches in `x` or `inl` where it has none: the left join with the sides swapped. -/
+def rightJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
+    Obj.long ⟶ (Obj.one + B) × D :=
+  leftJoin U b a y x ≫ pair π₂ π₁
 
 /-- `<>`: `y`'s positions shifted past `x`'s, written as `(dom(y) (+n))°` since `(+n)°` reads its whole universe. -/
 def append (U : Obj.long ⟶ Obj.long) (x y : Obj.long ⟶ B) : Obj.long ⟶ B :=
   x ⊔ (Row.dom y ≫ pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ count U x) ≫ plus)° ≫ y
+/-- The left join, then `y`'s rows with no match, null on the left. -/
+def fullOuterJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
+    Obj.long ⟶ (Obj.one + B) × (Obj.one + D) :=
+  append U (leftJoin U a b x y ≫ pair (π₁ ≫ inr) π₂) (antiJoin U b a y x ≫ pair ((⊤ : D ⟶ Obj.one) ≫ inl) inr)
+/-- q's aj, linear: `r` counts `y`'s rows of a key up to a time (`sums` along the time), so `m` meets the latest
+    `u ≤ t`; `last` of the matches is q's tie-break; `Row.dom x` before `tot`: its `𝟙 - dom` has no universe. -/
+def aj (U : Obj.long ⟶ Obj.long) (k : B ⟶ K) (t : B ⟶ T) (h : D ⟶ K) (u : D ⟶ T) (x : Obj.long ⟶ B)
+    (y : Obj.long ⟶ D) : Obj.long ⟶ B × (Obj.one + D) :=
+  let r := pair π₁ (Row.sums (counts U (ran (x ≫ pair k t)) (y ≫ pair h u)°))
+  let m := x ≫ pair k t ≫ r ≫ (y ≫ pair h u ≫ r)°
+  pair x (Row.dom x ≫ tot (agg m last ≫ y))
 def unionRows (U : Obj.long ⟶ Obj.long) (x y : Obj.long ⟶ B) : Obj.long ⟶ B := distinct U (append U x y)
 def intersect (U : Obj.long ⟶ Obj.long) (x y : Obj.long ⟶ B) : Obj.long ⟶ B :=
   distinct U (semiJoin U (𝟙 : B ⟶ B) (𝟙 : B ⟶ B) x y)
