@@ -90,11 +90,13 @@ def writeRaw {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := 
 def writeVals {A : Obj} {n : USize} (dir p : String) (x : Vals A n) : IO Unit := do
   writeRaw dir p (← IO.ofExcept (ValsB.pack 0 x))
 
-/-- The atom column of type `t` mapped from `path` (`Db.ownMap`, which checks the type code, the kind and `Enc.WF`),
+/-- The atom column of type `t` mapped from `path` (`Db.ownMap`, which checks the type code, the kind, `Enc.WF` and, where
+    `nul` is `false`, that no block is flagged),
     the parts taken as they lie; a refusal is prefixed with `path`, which an OS error already names, and one of a file
     holding another side names that side (`Db.ownHead`, read only on a refusal). -/
-def readEnc (t : QAtomicType) (path : String) : IO ((n : USize) × {e : Enc // Enc.WF t n e}) := do
-  let ⟨n, e, h⟩ ← tryCatch (Db.ownMap path t) fun
+def readEnc (t : QAtomicType) (nul : Bool) (path : String) :
+    IO ((n : USize) × {e : Enc // Enc.WF t n e ∧ (nul = false → Kernel.hasNul e = false)}) := do
+  let ⟨n, e, h⟩ ← tryCatch (Db.ownMap path t nul) fun
     | .userError s => do
       match ← (Db.ownHead path).toBaseIO with
       | .ok (some u, _) => if u != t then throw (IO.userError s!"{path}: a column of {repr u}, read as {repr t}")
@@ -107,8 +109,8 @@ def readEnc (t : QAtomicType) (path : String) : IO ((n : USize) × {e : Enc // E
 
 /-- `readEnc` as a nullable column: a file with the word `2^63` in a non-null row is refused (`Opt.ofEnc`). -/
 def readOpt (t : QAtomicType) (path : String) : IO ((n : USize) × Opt t n) := do
-  let ⟨n, e, h⟩ ← readEnc t path
-  return ⟨n, ← IO.ofExcept (Opt.ofEnc e h path)⟩
+  let ⟨n, e, h⟩ ← readEnc t true path
+  return ⟨n, ← IO.ofExcept (Opt.ofEnc e h.1 path)⟩
 
 /-- The first row the boolean column `b` holds `1` at, `none` where it holds none: `whereArr`, one `Arr.read`. -/
 def firstRow {n : USize} (b : Arr .u1 n) : Except String (Option (Fin n.toNat)) := do
@@ -118,11 +120,11 @@ def firstRow {n : USize} (b : Arr .u1 n) : Except String (Option (Fin n.toNat)) 
     if hr : r < n.toNat then pure (some ⟨r, hr⟩) else .error s!"where: the row {r} of a column of {n} rows"
   else pure none
 
-/-- `readEnc` of a column that holds no null (an atom side's, `Enc.toArr`), its floats canonical: no row is a NaN
+/-- `readEnc` of a column that holds no null (an atom side's), typed from its block headers, its floats canonical: no row is a NaN
     (`.fne` of the word with itself) or `-0` (`.eq` the word `2^63`), compared as `f64` words (`widen`). -/
 def readArr (t : QAtomicType) (path : String) : IO ((n : USize) × Arr t n) := do
-  let ⟨n, e, h⟩ ← readEnc t path
-  let x ← IO.ofExcept (e.toArr h path)
+  let ⟨n, e, h⟩ ← readEnc t false path
+  let x : Arr t n := ⟨e, h.1, h.2 rfl⟩
   if t matches .f32 | .f64 then
     let bad ← IO.ofExcept do
       colArr .or n (← colArr .fne n x.enc x.enc .u1 t (widen t)).enc
@@ -610,37 +612,16 @@ def writeDict (db : String) (D : Dict) : IO Unit := do
   writeVals (A := .arr (.atom .char)) db "sym" D.val
   writeVals (A := .long) db "sym.rank" (← IO.ofExcept (rank D)).val
 
-/-- The converse of `writeDict`: the texts refused unless distinct (`ran` keeps every row), the rank file unless it is
-    `rank` of them. -/
+/-- The converse of `writeDict`: the texts and their `rank` as they lie, the writer having made them (trust the disk,
+    owner 2026-12-17: a file `writeDict` did not write is not read back). -/
 def readDict (db : String) : IO (Dict × Tab .long .long) := do
-  let (fd, ⟨d, x⟩) ← readVals (.arr (.atom .char)) db "sym"
-  let D ← IO.ofExcept (frame x)
-  let u ← IO.ofExcept D.ran
-  unless u.n = d do throw (IO.userError s!"{fd}: {d.toNat - u.n.toNat} of {d} texts repeat one before them")
-  let K ← IO.ofExcept (rank D)
-  let (fr, ⟨m, r⟩) ← readVals .long db "sym.rank"
-  -- both keyed by the ids `0 …`, so equal iff of one count and `frame r ∩ K` keeps all of `K`, met encoded
-  unless m == K.n && (← IO.ofExcept ((← IO.ofExcept (frame r)).inter K)).n == K.n do
-    throw (IO.userError s!"{fr}: not the rank of the dictionary {fd}")
-  return (D, K)
+  let (_, ⟨_, x⟩) ← readVals (.arr (.atom .char)) db "sym"
+  let (_, ⟨_, r⟩) ← readVals .long db "sym.rank"
+  return (← IO.ofExcept (frame x), ← IO.ofExcept (frame r))
 
 /-- A symbol column in `dir` under `p`: its ids, the column `p`; the texts are the database's one dictionary
     (`writeDict`). -/
 def writeSym {n : USize} (dir p : String) (y : Arr .sym n) : IO Unit := writeVals (A := .atom .sym) dir p y
-
-/-- The symbol columns of the side `x` (`cols` under `p`), each refused unless every id has a text in `D`: its ids
-    `unenum` through `dom D` (the ids alone, no text gathered), the column named as its file in `dir`. -/
-def checkSyms {A : Obj} {n : USize} (dir p : String) (D : Dict) (x : Vals A n) : Except String Unit := do
-  let E ← D.dom
-  for (q, c) in cols A x p do
-    if let .inr ⟨_, .sym, _, y⟩ := c then
-      let _ ← unenum (file dir q) E (← frame (B := .atom .sym) (← ColB.toArr y (file dir q)))
-
-/-- The converse of `writeSym`: the ids at `p`, refused unless each has a text in `D` (`checkSyms`). -/
-def readSym (D : Dict) (dir p : String) : IO ((n : USize) × Arr .sym n) := do
-  let (_, ⟨n, y⟩) ← readVals (.atom .sym) dir p
-  IO.ofExcept (checkSyms (A := .atom .sym) dir p D y)
-  return ⟨n, y⟩
 
 mutual
 /-- Whether `A` has a symbol atom: a side of it then holds ids into a library's dictionary. -/
@@ -689,13 +670,6 @@ def writeLib (L : String) (D : Dict) : IO Unit := do
     throw (IO.userError s!"{L}: the library's dictionary of {old.n} texts and the program's of {D.n} differ at id \
       {← IO.ofExcept (X.key.read ⟨0, h⟩)}; a dictionary is append-only, so these ids are not of this library")
   unless old.n == D.n do IO.FS.createDirAll L; writeDict L D
-
-/-- An own table a program reads, `r` reading it from `dir`: its symbol columns' ids taken as they lie, the program's
-    dictionary `D` being its library's (`progLib`), and refused unless each has a text in `D` (`checkSyms`). -/
-def readOwn {A B : Obj} (D : Dict) (dir : String) (r : IO (Tab A B)) : IO (Tab A B) := do
-  let t ← r
-  IO.ofExcept (do checkSyms dir "key" D t.key; checkSyms dir "val" D t.val)
-  return t
 
 /-- An own table a program writes to `dir` with the schemas `K` and `S`, `w` writing it: when a column is a symbol
     column, the program's dictionary `D` first appended to the library's (`writeLib`), so no stored id is ever without

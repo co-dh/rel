@@ -279,27 +279,10 @@ info: ([0, 1, 0, 2], [3, 1], ["ibm", "aapl", "msft", "zz"], ["aapl", "ibm", "msf
   let order := (ids.zip rows).all fun (i, x) => (ids.zip rows).all fun (j, y) => decide (rk i < rk j) == decide (x < y)
   writeDict dir D; writeSym dir "s" t.val
   let (D', K') ← readDict dir
-  let ⟨_, y⟩ ← readSym D' dir "s"
+  let (_, ⟨_, y⟩) ← readVals (.atom .sym) dir "s"
   return (t.val.toList, u.val.toList, texts D, byRank, (← IO.FS.readFile (dir ++ "/a.out")) == a,
     (← IO.FS.readFile (dir ++ "/b.out")) == b, order, D'.toList == D.toList && K'.toList == K.toList,
     y.toList == t.val.toList)
-
--- the refusals: an id with no text in the dictionary, a dictionary with a text twice
-/--
-info: /data/tmp/rel-test-table/symbad/s: 1 of 1 ids are past the dictionary of 1 texts
-/data/tmp/rel-test-table/symbad/sym.lo: 2 of 3 texts repeat one before them
--/
-#guard_msgs in
-#eval show IO Unit from do
-  let dir ← fresh "symbad"
-  let x : Vals (.arr (.atom .char)) 3 :=
-    ⟨3, ← longs 3 [0, 1, 2], ← longs 3 [1, 2, 3], Arr.ofFn .char 3 fun _ => 97⟩
-  let (D, _) ← IO.ofExcept (intern "one" (← IO.ofExcept Dict.empty) (⟨1, ← longs 1 [0], ← longs 1 [1],
-    Arr.ofFn .char 1 fun _ => 97⟩ : Vals (.arr (.atom .char)) 1))
-  writeSym dir "s" (Arr.ofFn .sym 1 fun _ => 5)
-  IO.println (say (← (readSym D dir "s").toBaseIO))
-  writeVals (A := .arr (.atom .char)) dir "sym" x
-  IO.println (say (← (readDict dir).toBaseIO))
 
 /-! ## One dictionary per library (owner decisions N, Q, O) -/
 
@@ -330,7 +313,7 @@ info: (["ibm", "aapl", "msft"], [0, 1], [2, 0], [2, 0], [".d.e", ".d.hi", ".d.lo
   let a ← own (← libDict L) "t1" ["ibm", "aapl"]
   let b ← own (← libDict L) "t2" ["msft", "ibm"]
   let D ← libDict L
-  let t ← readOwn D (file L "t2") (read S (file L "t2"))
+  let t ← read S (file L "t2")
   let (E, z) ← IO.ofExcept (intern "t3" (← IO.ofExcept Dict.empty) (← strs ["zz"]))
   let r ← (writeOwn E [] S (file L "t3") (write S (file L "t3") z)).toBaseIO
   return (texts D, a, b, t.val.toList, ← names (file L "t1"), say r)

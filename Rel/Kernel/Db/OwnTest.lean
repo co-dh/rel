@@ -26,26 +26,40 @@ def both (p : System.FilePath) : IO (Except IO.Error (Option QAtomicType × USiz
           ← (do IO.ofExcept (ownHeadOf (← IO.FS.readBinFile p)) : IO _).toBaseIO)
 
 /-- A typed answer as text: `ok`, the count and the `foR`'s part sizes, or the error. -/
-def sayAt (r : Except IO.Error ((n : USize) × {e : Enc // Enc.WF t n e})) : String :=
+def sayAt {t : QAtomicType} {nul : Bool} (r : Except IO.Error ((n : USize) × {e : Enc // Enc.WF t n e ∧ (nul = false → Kernel.hasNul e = false)})) :
+    String :=
   match r with
   | .ok ⟨n, .foR m p, _⟩ => s!"ok count {n} metadata {m.size} bytes, pack {p.size} bytes"
   | .ok ⟨n, .pos, _⟩ => s!"ok count {n} positions"
   | .error e => toString e
 
-/-- The file at `p` read at the type `t` by the extern `ownMap` and by its body; both answers printed. -/
-def bothAt (t : QAtomicType) (p : System.FilePath) : IO Unit := do
-  let m ← (ownMap p.toString t).toBaseIO
-  let s ← (IO.ofExcept (ownCol t (← IO.ofExcept (ownParse (← IO.FS.readBinFile p))))).toBaseIO
+/-- The file at `p` read at the type `t` (a column of no null unless `nul`) by the extern `ownMap` and by its body; both
+answers printed. -/
+def bothAt (t : QAtomicType) (p : System.FilePath) (nul : Bool := true) : IO Unit := do
+  let m ← (ownMap p.toString t nul).toBaseIO
+  let s ← (IO.ofExcept (ownCol t nul (← IO.ofExcept (ownParse (← IO.FS.readBinFile p))))).toBaseIO
   IO.println s!"extern: {sayAt m}\nbody:   {sayAt s}"
 
 /-- The column `e` of `n` elements of `t` written by `ownWrite` into a fresh file, then read back at `t` by `bothAt`;
 both answers printed. A part of the extern's answer is a `ByteArray` in the mapping. -/
-def column (t : QAtomicType) (n : USize) (e : Enc) : IO Unit := do
+def column (t : QAtomicType) (n : USize) (e : Enc) (nul : Bool := true) : IO Unit := do
   let (h, p) ← IO.FS.createTempFile
   h.flush
   ownWrite p.toString t.code.toUInt8 n e
-  bothAt t p
+  bothAt t p nul
   IO.FS.removeFile p
+
+-- row 1 null: a flagged block, read as nullable by both, refused by both where the column holds no null
+/--
+info: extern: ok count 3 metadata 65 bytes, pack 256 bytes
+body:   ok count 3 metadata 65 bytes, pack 256 bytes
+extern: part 0: a block flagged as holding a null, in a column of type code 7 read as holding none
+body:   part 0: a block flagged as holding a null, in a column of type code 7 read as holding none
+-/
+#guard_msgs in
+#eval do
+  column .i64 3 (Kernel.Coc.encode 8 (dense [2, 0, 1]) ⟨#[2]⟩)
+  column .i64 3 (Kernel.Coc.encode 8 (dense [2, 0, 1]) ⟨#[2]⟩) false
 
 -- 64 longs 0..62 and one outlier: Frame of Reference, one block of 1024 at 40 bits (5120 residual bytes)
 /--

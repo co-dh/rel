@@ -2,6 +2,7 @@ module
 
 public import Rel.Kernel.Db.ObjectFile
 public import Rel.KernelSpec.Encoding
+public import Rel.Kernel.Scatter
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -33,13 +34,17 @@ namespace Db
 
 /-- The column of `t` the file `f` holds, or `own::fit`'s refusal: the first three tests word for word (a type with a
     width, its code, kind 2), then `Enc.wf?`, which the extern checks block by block with its own texts and to which it
-    adds the writer's layout (`Coc.foRStd`). -/
-def ownCol (t : QAtomicType) (f : OwnFile) : Except String ((n : USize) × {e : Enc // Enc.WF t n e}) := do
+    adds the writer's layout (`Coc.foRStd`); then, where `nul` is `false`, no block flagged (`Kernel.hasNul`, one width
+    byte a block), so a column of no null is typed from its block headers and no row is read. -/
+def ownCol (t : QAtomicType) (nul : Bool) (f : OwnFile) :
+    Except String ((n : USize) × {e : Enc // Enc.WF t n e ∧ (nul = false → Kernel.hasNul e = false)}) := do
   if t.width.isNone then throw s!"type code {t.code}: a type of no fixed width, which the own format holds no column of"
   unless f.code == t.code.toUInt8 do throw s!"byte 9: atom type code {t.code}, found {f.code}"
   match f.kind, f.parts with
   | 2, #[md, pk] => match Enc.wf? t f.count (.foR md pk) with
-    | some ⟨h⟩ => pure ⟨f.count, .foR md pk, h⟩
+    | some ⟨h⟩ =>
+      if hn : nul = false → Kernel.hasNul (.foR md pk) = false then pure ⟨f.count, .foR md pk, h, hn⟩
+      else throw s!"part 0: a block flagged as holding a null, in a column of type code {t.code} read as holding none"
     | none => throw s!"a Frame of Reference column that is not {f.count} well-formed elements of {repr t} (`Enc.wf?`)"
   | k, _ => throw s!"byte 10: a column of kind 2, found kind {k}"
 
@@ -62,13 +67,15 @@ def ownWriteOne (path : @& String) (count : USize) : IO Unit := do
   if let some d := (System.FilePath.mk path).parent then IO.FS.createDirAll d
   IO.FS.writeBinFile path (← IO.ofExcept (ownImage ⟨0, 5, count, #[]⟩))
 
-/-- The column of `t` the file at `path` holds, mapped and not read, with its `Enc.WF` proof: `ownCol` of `ownParse`.
+/-- The column of `t` the file at `path` holds, mapped and not read, with its `Enc.WF` proof and, where `nul` is `false`,
+    no block flagged: `ownCol` of `ownParse`.
     The extern also refuses a part the Rust kernels could read outside of (`own::check`: Frame of Reference block
     widths and offsets) and a column not in the writer's layout (`own::fit`), which this body does not
     model. -/
 @[extern "qlean_own_map"]
-def ownMap (path : @& String) (t : QAtomicType) : IO ((n : USize) × {e : Enc // Enc.WF t n e}) := do
-  IO.ofExcept (ownCol t (← IO.ofExcept (ownParse (← IO.FS.readBinFile path))))
+def ownMap (path : @& String) (t : QAtomicType) (nul : Bool) :
+    IO ((n : USize) × {e : Enc // Enc.WF t n e ∧ (nul = false → Kernel.hasNul e = false)}) := do
+  IO.ofExcept (ownCol t nul (← IO.ofExcept (ownParse (← IO.FS.readBinFile path))))
 
 /-- The side the file `b` holds by its header (`ownParse`), with its count: `none` a side of `1` (kind 5), `some t` a
     column of the atom `t` whose `code` the header's byte 9 is; a code of no atom is refused. -/

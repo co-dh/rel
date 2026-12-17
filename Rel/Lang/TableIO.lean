@@ -645,14 +645,4 @@ theorem readKeyed_wf {K S : Schema} {dir : String}
   | error e => simp [hq, Except.mapError] at hc
   | ok u => simp only [hq, Except.mapError] at hc; cases hc; exact Tab.canon_wf hq ⟨readSide_wf h1, readSide_wf h2⟩
 
-/-- **`Table.readOwn` keeps `Tab.WF`** of the reader it wraps. -/
-theorem readOwn_wf {A B : Obj} {D : Dict} {dir : String} {r : IO (Tab A B)}
-    (hr : ∀ s s' t, r s = .ok t s' → Tab.WF t) {s s' : Void IO.RealWorld} {t : Tab A B}
-    (h : readOwn D dir r s = .ok t s') : Tab.WF t := by
-  rw [readOwn] at h
-  obtain ⟨u, s1, h1, h⟩ := io_bind_ok h
-  obtain ⟨-, s2, -, h⟩ := io_bind_ok h
-  have := io_pure_ok h; subst this
-  exact hr s s1 u h1
-
 end Rel.Lang.Table

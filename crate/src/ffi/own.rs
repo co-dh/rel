@@ -21,10 +21,10 @@ export! {
     }
 
     /// `Db.ownMap`: the column the file holds at the atom type of constructor index `t`, checked to be `Enc.WF t n`
-    /// (`own::map_at`). `IO ((n : USize) × {e : Enc // Enc.WF t n e})`: a `Sigma.mk` of the boxed `USize` and the `foR`
-    /// ctor of the two parts, each a `ByteArray` inside the mapping; the subtype is erased.
-    fn qlean_own_map(path: B, t: u8) -> O {
-        answer(own::map_at(path.cstr(), t).map(|m| {
+    /// (`own::map_at`), no block flagged unless `nul`. `IO ((n : USize) × {e : Enc // Enc.WF t n e ∧ …})`: a `Sigma.mk`
+    /// of the boxed `USize` and the `foR` ctor of the two parts, each a `ByteArray` inside the mapping; the subtype is erased.
+    fn qlean_own_map(path: B, t: u8, nul: u8) -> O {
+        answer(own::map_at(path.cstr(), t, nul != 0).map(|m| {
             let [md, pk]: [O; 2] = sarrays_in(m.map, &m.spans).try_into().ok().expect("own::map_at: a kind 2 file has two parts");
             ctor(0, [box_usize_o(m.n as usize), ctor(0, [md, pk], &[])], &[])
         }), path)
