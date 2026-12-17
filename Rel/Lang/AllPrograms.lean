@@ -44,6 +44,7 @@ import Rel.Lang.TestFrameRand
 import Rel.Lang.TestFrameQuery
 import Rel.Lang.TestCmpMeet
 import Rel.Lang.TestFrameScale
+import Rel.Lang.TestFrameScaleT
 import Rel.Lang.TestFrameSchema
 import Rel.Lang.TestFrameStat
 import Rel.Lang.TestFrameText
