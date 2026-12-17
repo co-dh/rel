@@ -889,14 +889,10 @@ theorem colPrefixN_eq {op : Op} {K : USize} {a P : Enc} {c : Nat} (h : colPrefix
 /-- **`Arr.pos n` holds the positions**: row `c` is `c`. -/
 theorem Arr.pos_get {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (c : Fin n.toNat) :
     P.get c = c.1.toUInt64.toInt64 := by
-  unfold Arr.pos at h
-  split at h
-  · rename_i o ho
-    cases h
-    rw [Arr.get_i64]
-    show ((raw .i64 n o)[c.1]?.getD 0).toInt64 = _
-    rw [shiftCol_raw ho c.1 c.2, UInt64.add_zero]
-  · cases h
+  cases h
+  rw [Arr.get_i64]
+  show ((raw .i64 n (.pos : Enc))[c.1]?.getD 0).toInt64 = _
+  simp only [raw, Array.getElem?_map, Array.getElem?_range, c.2, if_true, Option.map_some, Option.getD_some]
 
 /-- **`Arr.pos n` read as positions**: row `c` clamped into `n` rows is `c`, `n` at most `2^63`. -/
 theorem Arr.pos_clamp {n : USize} {P : Arr .i64 n} (h : Arr.pos n = .ok P) (hn : n.toNat ≤ 2 ^ 63) (c : Fin n.toNat)
