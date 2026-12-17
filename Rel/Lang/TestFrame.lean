@@ -6,8 +6,7 @@ rel_module
     group, in the design's position form (§1.2, §2, §3.1), positions `P` standing for `N` below `m = 8`.
 
     `out` is the program as the design writes it: the frame `x` (schema `S = {k : K, v : N}`, the product `K × N`) is
-    its parameter, each column its projection. The text front end's `frameSpec` (an error pin) is in
-    `TestFrameSpec.lean`. -/
+    its parameter, each column its projection. -/
 
 open Rel Rel.Prog Rel.Prelude
 

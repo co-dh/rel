@@ -4,8 +4,8 @@ rel_module
 
 /-! Terms on an object with no universe (§a): a converse pushed to the leaves, a division tested on the pairs a
     meet supplies, `R×S` as `⟨π₁R,π₂S⟩`, `loop(F)` on the pairs each round meets. `Ch = {a,b}` as the codes `0 1`.
-    Each old `print` is a definition and a `#guard` on its rows worked by hand, compared as a set. The `errAt` rows
-    (what the old text front end refused, with its message) stay in `Rel.Lang.Test.ChsText`. -/
+    Each old `print` is a definition and a `#guard` on its rows worked by hand, compared as a set. The old text front end's
+    `errAt` rows went with that front end. -/
 
 namespace Rel.Lang.Test.chs
 open Rel Rel.Prog Rel.Prelude

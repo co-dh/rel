@@ -6,7 +6,7 @@ import Rel.Programs.Prelude.Lean
     compared through `elems`, its elements in ascending order. Each old `test e = literal` is a `#guard` on `e`'s
     rows worked by hand, compared as a set; the `test`s of the literal inputs against themselves are gone.
     Not ported: `lenFoldP` (the old elaborator's refusal of the fold base `0` outside `P = 1…5`, a `rel_program`
-    front-end message, kept in `Rel.Lang.Test.Kern45Text`) and the two "not vacuous" checks on the old expansion (every row below is compared by value). -/
+    front-end message, gone with that front end) and the two "not vacuous" checks on the old expansion (every row below is compared by value). -/
 
 rel_module
 

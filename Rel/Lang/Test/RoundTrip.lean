@@ -3,8 +3,8 @@ import Rel.Programs.Prelude.Lean
 rel_module
 
 /-! `Λ(R) = (𝟙÷∋)E(R)` (B&dM's definition of the power transpose) on `B = {a,b,c}` as the codes `0 1 2`: both sides'
-    rows compared as sets, each set through `elems`. The old file's round trips of the `rel_program` grammar (the old
-    text front end) stay in `Rel.Lang.Test.RoundTripText`. -/
+    rows compared as sets, each set through `elems`. The old file's round trips of the `rel_program` grammar went with
+    the old text front end. -/
 
 namespace Rel.Lang.Test.powerDefinition
 open Rel Rel.Prog Rel.Prelude

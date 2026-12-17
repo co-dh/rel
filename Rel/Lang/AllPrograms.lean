@@ -13,8 +13,6 @@ import Rel.Programs.Prefix
 import Rel.Programs.Quicksort
 import Rel.Programs.Selsort
 import Rel.Programs.Wumpus
-import Rel.Lang.EmbedTest
-import Rel.Lang.ModuleTest
 import Rel.Lang.Test
 import Rel.Lang.TestArcs
 import Rel.Lang.TestAsc
@@ -22,8 +20,10 @@ import Rel.Lang.TestDemand
 import Rel.Lang.TestFloatObj
 import Rel.Lang.TestCast
 import Rel.Lang.TestDateLit
+import Rel.Lang.TestDateLitText
 import Rel.Lang.TestFloatArith
 import Rel.Lang.TestIO
+import Rel.Lang.TestIOMain
 import Rel.Lang.TestNullband
 import Rel.Lang.TestRelAttr
 import Rel.Lang.TestTopProd
@@ -31,11 +31,11 @@ import Rel.Lang.TestAtomLit
 import Rel.Lang.TestDetab
 import Rel.Lang.TestEdit
 import Rel.Lang.TestFrame
-import Rel.Lang.TestFrameSpec
 import Rel.Lang.TestFrameApp
 import Rel.Lang.TestFrameBench
 import Rel.Lang.TestFrameBound
 import Rel.Lang.TestFrameCols
+import Rel.Lang.TestFrameColsT
 import Rel.Lang.TestFrameGroup
 import Rel.Lang.TestFrameLift
 import Rel.Lang.TestFrameNull
@@ -47,6 +47,7 @@ import Rel.Lang.TestFrameScale
 import Rel.Lang.TestFrameScaleT
 import Rel.Lang.TestFrameSchema
 import Rel.Lang.TestFrameStat
+import Rel.Lang.TestFrameStatT
 import Rel.Lang.TestFrameText
 import Rel.Lang.TestFrameTyped
 import Rel.Lang.TestFrameUnbounded
@@ -56,15 +57,17 @@ import Rel.Lang.TestGenericNum
 import Rel.Lang.TestGenericN
 import Rel.Lang.TestGroups
 import Rel.Lang.TestHylo
-import Rel.Lang.TestHyloText
 import Rel.Lang.TestKnapsack
 import Rel.Lang.TestMss
 import Rel.Lang.TestPivotDisk
+import Rel.Lang.TestPivotDiskText
 import Rel.Lang.TestPivotDiskObj
 import Rel.Lang.TestPivotDiskImport
 import Rel.Lang.TestPositions
 import Rel.Lang.TestSchema
+import Rel.Lang.TestSchemaText
 import Rel.Lang.TestSchemaDisk
+import Rel.Lang.TestSchemaDiskText
 import Rel.Lang.TestSum
 import Rel.Lang.TestSums
 import Rel.Lang.TestLiftDiv
@@ -73,6 +76,7 @@ import Rel.Lang.TestUnbounded
 import Rel.Lang.TestWumpus
 import Rel.Lang.TestFixObj
 import Rel.Lang.TestFixCata
+import Rel.Lang.TestFixCataText
 import Rel.Lang.TestNullMaxMin
 import Rel.Lang.Test.FoldBase
 import Rel.Lang.Test.TakeDrop

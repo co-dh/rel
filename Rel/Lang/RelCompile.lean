@@ -141,6 +141,8 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
 /-- The value `v` of a literal, as the parser writes it: a list an array, a pair a pair, a number its word. -/
 partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   let v := v.consumeMData
+  -- a long list literal elaborates as nested `have y := …; a :: … :: y` (`%[…|…]`): read with `y` its value
+  if let .letE _ _ x b _ := v then return ← tup ps d (b.instantiate1 x)
   match v.getAppFnArgs with
   | (c, #[]) =>
     if ps.elems.any (·.2.1 == c) then return .leaf (short c)

@@ -6,8 +6,8 @@ rel_module
     `b ↦ [8 9]`; `z` is `a ↦ [3 3 1 2]`; `at(i)` from `0`; orders on demand (`R ≜ length ≤ length°` on `[N]`, which
     has no universe); `concat`; a converse of a call. `K = {a,b}` as the codes `0 1`. Each old `print` and
     `test e = literal` is a definition and a `#guard` on its rows worked by hand, compared as a set; each
-    `test e₁ = e₂` a `#guard` comparing both sides. The `trips`/`errAt` rows (the old text front end) and the
-    `drop` of a negative count (an open owner question) stay in `Rel.Lang.Test.ListsText`. -/
+    `test e₁ = e₂` a `#guard` comparing both sides. The `trips`/`errAt` rows went with the old text front
+    end. -/
 
 namespace Rel.Lang.Test.lists
 open Rel Rel.Prog Rel.Prelude

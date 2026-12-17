@@ -27,18 +27,18 @@ def pairs : List (List A.El × List A.El) :=
   s.flatMap fun x => s.map (x, ·)
 
 -- `mle` on `D`: one sequence per pair, of the recursion's length
-#guard match prog.Dmle with
+#guard match prog.Dmle₁ with
   | .ok t => pairs.all (fun p => (t.toList.filter (·.1 == p)).length == 1) &&
       t.toList.all fun ((x, y), e) => e.length == cost (chars x) (chars y)
   | .error _ => false
 -- the program's `test D mle ⊑ spec` and `test D mle length 𝟙(N) = (spec length 𝟙(N))`, and its `print spec length 𝟙(N)`:
 -- every pair has shortest sequences, each of the recursion's length, and `mle`'s is one of them
-#guard match prog.Dmle, prog.spec with
+#guard match prog.Dmle₁, prog.spec₁ with
   | .ok m, .ok s => pairs.all (fun p => s.toList.any (·.1 == p)) &&
       s.toList.all (fun ((x, y), e) => e.length == cost (chars x) (chars y)) && m.toList.all s.toList.contains
   | _, _ => false
 
 -- the program's second `print`: the shortest sequences of the pairs of one-letter strings
-#eval (prog.spec.map fun t => t.toList.filter fun ((x, y), _) => x.length == 1 && y.length == 1).toOption
+#eval (prog.spec₁.map fun t => t.toList.filter fun ((x, y), _) => x.length == 1 && y.length == 1).toOption
 
 end Rel.Lang.TestEdit

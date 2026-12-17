@@ -150,7 +150,9 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
     for x in xs do
       unless (← getFVarLocalDecl x).binderInfo.isInstImplicit do offVocab ok (← inferType x)
     offVocab ok b
-  | .letE _ t v b _ => do offVocab ok t; offVocab ok v; offVocab ok (b.instantiate1 v)
+  -- `b` reads `v` through a local, as `instantiate1 v` would read it again: nested `have`s (a long list literal) were
+  -- read 2^depth times
+  | .letE n t v b _ => do offVocab ok t; offVocab ok v; withLetDecl n t v fun x => offVocab ok (b.instantiate1 x)
   | .mdata _ b => offVocab ok b
   | .proj _ _ b => offVocab ok b
   | _ => pure ()

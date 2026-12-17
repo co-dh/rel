@@ -11,7 +11,7 @@ rel_module
 
 Ported: `detab_V_R` (10.2.2b) as `detabV`, its induction step `detab ⊔ snoc° π₁ detab V° ⊑ R° detab` a hypothesis as the
 companion cites it; `entab_mono`, `entab_thin_condition` (10.2.2c) as `entabMono`, `entabThinCondition` at
-`listSnoc`'s base functor (`F = Sum.LiftRel`, `α = graph (listSnoc C).alpha`), with which `InitialAlgebra.greedy` gives `entab_laws`; `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
+`listSnoc`'s base functor (`F = Sum.LiftRel`, `α = graph (listSnoc C).alpha`), and `entab_laws` itself as `entabLaws`, Theorem 10.1 at the snoc base functor (`Prog.greedySnoc`); `expand_V` as `expandV`, stated over any `expand`, `fill`, `V`, `snoc` and guards, its four book reasons as
 hypotheses.
 
 The rows `run_detab` (10-greedy.typ:277) and `run_entab` (289) are the `test`s of `Rel/Programs/Detab.lean`; `run_input`
@@ -138,64 +138,55 @@ theorem detabV (expand : C.L × C ⟶ C.L) (detab V R : C.L ⟶ C.L)
     _ = detab ⊔ Row.snoc° ≫ π₁ ≫ detab ≫ V° := by rel_step [] (prodCompFstEntire detab (domId (A := C)))
     _ ≤ R° ≫ detab := hind
 
-/-- `F(D, S) F(R, T) α = F(D R, S T) α` at the snoc base functor `F(X, Y) = 𝟙 + X × Y`, `α = [nil, snoc]` the
-    algebra of `listSnoc`: `+` and `×` are bifunctors (`BiRelator.sum.map_comp`, `prodComp`). -/
+/-- `F(D, S) F(R, T) = F(D R, S T)` at the snoc base functor `F(X, Y) = 𝟙 + X × Y`, `[inl, S inr]` its arrow map:
+    `[R inl, S inr] [T, U] = [R T, S U]` (`junc_comp`, `inl_junc`, `inr_junc`), then `×` a bifunctor (`prodComp`). -/
 theorem sumMapProd (D R : C.L ⟶ C.L) (S T : C ⟶ C) :
-    Sum.LiftRel Eq (D × S) ≫ Sum.LiftRel Eq (R × T) ≫ graph (listSnoc C).alpha
-      = Sum.LiftRel Eq (D ≫ R × S ≫ T) ≫ graph (listSnoc C).alpha :=
-  calc Sum.LiftRel Eq (D × S) ≫ Sum.LiftRel Eq (R × T) ≫ graph (listSnoc C).alpha
-    _ = Sum.LiftRel (Eq ≫ Eq) ((D × S) ≫ (R × T)) ≫ graph (listSnoc C).alpha := by
-        rel_step [] (Core.BiRelator.sum.map_comp (α := Obj.one.El) (β := Obj.one.El) (γ := Obj.one.El) 𝟙 𝟙 (D × S)
-          (R × T))
-    _ = Sum.LiftRel Eq (D ≫ R × S ≫ T) ≫ graph (listSnoc C).alpha := by rel_step [] (prodComp D R S T)
+    [inl (A := Obj.one), (D × S) ≫ inr] ≫ [inl, (R × T) ≫ inr] = [inl (A := Obj.one), (D ≫ R × S ≫ T) ≫ inr] :=
+  calc [inl (A := Obj.one), (D × S) ≫ inr] ≫ [inl, (R × T) ≫ inr]
+    _ = [inl (A := Obj.one) ≫ [inl, (R × T) ≫ inr], (D × S) ≫ inr ≫ [inl, (R × T) ≫ inr]] := by
+        rel_step [] (Core.Rel.junc_comp inl ((D × S) ≫ inr) [inl (A := Obj.one), (R × T) ≫ inr])
+    _ = [inl (A := Obj.one), (D × S) ≫ inr ≫ [inl, (R × T) ≫ inr]] := by
+        rel_step [] (Core.Rel.inl_junc (inl (A := Obj.one) (B := C.L × C)) ((R × T) ≫ inr))
+    _ = [inl (A := Obj.one), (D × S) ≫ (R × T) ≫ inr] := by
+        rel_step [] (Core.Rel.inr_junc (inl (A := Obj.one) (B := C.L × C)) ((R × T) ≫ inr))
+    _ = [inl (A := Obj.one), (D ≫ R × S ≫ T) ≫ inr] := by rel_step [] (prodComp D R S T)
 
 /-- companion §10.2 entab-laws (10.2.2c) row 2 (p.141), `F(⊤,R)α⊑αR` read at `F(R)`: `snoc` adds one character to
-    both sides whatever it is; `𝟙 ⊑ ⊤` on the character, then `hm`. `α` is typed at `F`'s carriers, since `calc`
-    chains two `⊑` only on one relation type. -/
-theorem entabMono (R : C.L ⟶ C.L)
-    (hm : Sum.LiftRel Eq (R × (⊤ : C ⟶ C)) ≫ graph (α := Obj.one.El ⊕ (C.L × C).El) (β := C.L.El) (listSnoc C).alpha
-      ≤ graph (α := Obj.one.El ⊕ (C.L × C).El) (β := C.L.El) (listSnoc C).alpha ≫ R) :
-    Sum.LiftRel Eq (R × 𝟙) ≫ graph (α := Obj.one.El ⊕ (C.L × C).El) (β := C.L.El) (listSnoc C).alpha
-      ≤ graph (α := Obj.one.El ⊕ (C.L × C).El) (β := C.L.El) (listSnoc C).alpha ≫ R :=
-  calc Sum.LiftRel Eq (R × 𝟙) ≫ graph (α := Obj.one.El ⊕ (C.L × C).El) (β := C.L.El) (listSnoc C).alpha
-    _ ≤ Sum.LiftRel Eq (R × (⊤ : C ⟶ C)) ≫ graph (α := Obj.one.El ⊕ (C.L × C).El) (β := C.L.El) (listSnoc C).alpha := by
-        rel_step [] (le_top (α := C ⟶ C) (a := 𝟙))
-    _ ≤ graph (α := Obj.one.El ⊕ (C.L × C).El) (β := C.L.El) (listSnoc C).alpha ≫ R := hm
+    both sides whatever it is; `𝟙 ⊑ ⊤` on the character, then `hm`. -/
+theorem entabMono (α : Obj.one + (C.L × C) ⟶ C.L) (R : C.L ⟶ C.L)
+    (hm : [inl, (R × (⊤ : C ⟶ C)) ≫ inr] ≫ α ≤ α ≫ R) : [inl, (R × 𝟙) ≫ inr] ≫ α ≤ α ≫ R :=
+  calc [inl, (R × 𝟙) ≫ inr] ≫ α
+    _ ≤ [inl, (R × (⊤ : C ⟶ C)) ≫ inr] ≫ α := by rel_step [] (le_top (α := C ⟶ C) (a := 𝟙))
+    _ ≤ α ≫ R := hm
 
 /-- companion §10.2 entab-laws (10.2.2c) row 2 (p.141), Theorem 10.1's greedy condition at `Q ≜ 𝟙 + (V × U)`
-    (Proposition 9.4): `F` of `V` then `detab°` is `detab°` then `R` (`hV`, `detabV` conversed), `U ⊑ ⊤`,
-    `F(⊤,R)α⊑αR` (`hm`), and `R` reflexive for the `𝟙` arm (the prelude's `est(Q)` is `est(Q ⊔ 𝟙)`). Entab-laws
-    `(μX : Λ([nil, expand]°) est(Q) F(X) [nil, snoc]) ⊑ Λ(detab°) est(R)` is then `InitialAlgebra.greedy` cited with
-    this, `entabMono`, `H ≜ detab°` and `α` simple: no theorem restates it. -/
-theorem entabThinCondition (detab V R : C.L ⟶ C.L) (U : C ⟶ C) (hR : 𝟙 ≤ R) (hV : V ≫ detab° ≤ detab° ≫ R)
-    (hm : Sum.LiftRel Eq (R × (⊤ : C ⟶ C)) ≫ graph (listSnoc C).alpha ≤ graph (listSnoc C).alpha ≫ R) :
-    (Sum.LiftRel Eq (V × U) ⊔ Eq) ≫ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha
-      ≤ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha ≫ R :=
-  calc (Sum.LiftRel Eq (V × U) ⊔ Eq) ≫ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha
-    _ = Sum.LiftRel Eq (V × U) ≫ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha
-      ⊔ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha := by
-        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (Sum.LiftRel Eq (V × U)) 𝟙
-          (Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha))
-    _ = Sum.LiftRel Eq (V ≫ detab° × U) ≫ graph (listSnoc C).alpha
-      ⊔ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha := by
-        rel_step [] (sumMapProd V detab° U 𝟙)
-    _ ≤ Sum.LiftRel Eq (detab° ≫ R × U) ≫ graph (listSnoc C).alpha
-      ⊔ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha := by
-        rel_step [] hV
-    _ ≤ Sum.LiftRel Eq (detab° ≫ R × ⊤) ≫ graph (listSnoc C).alpha
-      ⊔ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha := by
-        rel_step [] (le_top (a := U))
-    _ = Sum.LiftRel Eq (detab° × 𝟙) ≫ Sum.LiftRel Eq (R × ⊤) ≫ graph (listSnoc C).alpha
-      ⊔ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha := by
-        rel_step [] (sumMapProd detab° R 𝟙 ⊤)
-    _ ≤ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha ≫ R
-      ⊔ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha := by
-        rel_step [] hm
-    _ ≤ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha ≫ R
-      ⊔ Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha ≫ R := by
-        rel_step [] hR
-    _ = Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha ≫ R := by
-        rel_step [] (sup_idem (Sum.LiftRel Eq (detab° × 𝟙) ≫ graph (listSnoc C).alpha ≫ R))
+    (Proposition 9.4): `F` of `V` then `detab°` is `detab°` then `R` (`hV`, `detabV` conversed), `U ⊑ ⊤`, then
+    `F(⊤,R)α⊑αR` (`hm`). `greedySnoc` adds the `𝟙` arm of the prelude's `est(Q)` from `R` reflexive. -/
+theorem entabThinCondition (α : Obj.one + (C.L × C) ⟶ C.L) (detab V R : C.L ⟶ C.L) (U : C ⟶ C)
+    (hV : V ≫ detab° ≤ detab° ≫ R) (hm : [inl, (R × (⊤ : C ⟶ C)) ≫ inr] ≫ α ≤ α ≫ R) :
+    [inl, (V × U) ≫ inr] ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α ≤ [inl, (detab° × 𝟙) ≫ inr] ≫ α ≫ R :=
+  calc [inl, (V × U) ≫ inr] ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α
+    _ = [inl, (V ≫ detab° × U) ≫ inr] ≫ α := by rel_step [] (sumMapProd V detab° U 𝟙)
+    _ ≤ [inl, (detab° ≫ R × U) ≫ inr] ≫ α := by rel_step [] hV
+    _ ≤ [inl, (detab° ≫ R × ⊤) ≫ inr] ≫ α := by rel_step [] (le_top (a := U))
+    _ = [inl, (detab° × 𝟙) ≫ inr] ≫ [inl, (R × ⊤) ≫ inr] ≫ α := by rel_step [] (sumMapProd detab° R 𝟙 ⊤)
+    _ ≤ [inl, (detab° × 𝟙) ≫ inr] ≫ α ≫ R := by rel_step [] hm
+
+/-- **entab-laws** (10.2.2c), companion §10.2 (p.141), B&dM p.249: Theorem 10.1 at the snoc base functor
+    (`greedySnoc`) with `Q ≜ 𝟙 + (V × U)`, `H ≜ detab°`, `α = [nil, snoc]` simple (`hs`):
+    `μX. Λ(T) est(Q) F(X) α ⊑ Λ(detab°) est(R)`, `T = [nil, expand]°` (`hH`: `detab° = T F(detab°) α`); the greedy
+    condition is `entabThinCondition`, monotonicity `entabMono`. -/
+theorem entabLaws (T : C.L ⟶ Obj.one + (C.L × C)) (α : Obj.one + (C.L × C) ⟶ C.L) (detab V R : C.L ⟶ C.L)
+    (U : C ⟶ C) (hT : dom (Λ T) = 𝟙) (hHd : dom (Λ detab°) = 𝟙) (hH : T ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α = detab°)
+    (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R) (hs : α° ≫ α ≤ 𝟙) (hV : V ≫ detab° ≤ detab° ≫ R)
+    (hm : [inl, (R × (⊤ : C ⟶ C)) ≫ inr] ≫ α ≤ α ≫ R) :
+    Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ (([inl, (V × U) ≫ inr] ⊔ 𝟙) / (elems ≫ «∋»))°) ≫
+        [inl, (X × 𝟙) ≫ inr] ≫ α) ≤ Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) :=
+  calc Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ (([inl, (V × U) ≫ inr] ⊔ 𝟙) / (elems ≫ «∋»))°) ≫
+        [inl, (X × 𝟙) ≫ inr] ≫ α)
+    _ ≤ Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := by
+        rel_step [] (greedySnoc T [inl, (V × U) ≫ inr] α detab° R hT hHd hH hR1 hR (entabMono α R hm) hs
+          (entabThinCondition α detab V R U hV hm))
 
 end EntabLaws
 
