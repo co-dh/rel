@@ -117,14 +117,16 @@ keep word, `1` where that sum exists. Where no sum can wrap (`sumFits`, `i64`) o
 runs' ends (`groupFold`), every run kept; else `sumTail`'s prefix sums read at the ends, a run kept where no step of it
 was bad (its bad words carried by a segmented `kscan .or`). -/
 def runSum (u : QAtomicType) (n K : USize) (seg e : Enc) (x : Arr u n) : Except String (Arr u K × Enc) := do
-  if u = .i64 then
-    if ← sumFits n (Arr.enc x) then
-      let t ← groupFold .add n seg seg K 0 (Arr.enc x)
-      return (← colArr .or K t t u, ← colConst K 1)
-  let (W, bad) ← sumTail "sumBy" u n seg (Arr.enc x)
-  let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
-  let bE ← kgather K e n badR
-  pure (← Arr.gather K e W, ← colMap .not K bE bE)
+  -- a term, not a do `if`: the do one would copy the branches below into both of its own
+  let fits ← (if u = .i64 then sumFits n (Arr.enc x) else pure false : Except String Bool)
+  if fits then
+    let t ← groupFold .add n seg seg K 0 (Arr.enc x)
+    pure (← colArr .or K t t u, ← colConst K 1)
+  else
+    let (W, bad) ← sumTail "sumBy" u n seg (Arr.enc x)
+    let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
+    let bE ← kgather K e n badR
+    pure (← Arr.gather K e W, ← colMap .not K bE bE)
 
 /-- **A tuple of columns' sums per run** (`runSum` per atom, q's `select sum a, sum b by k`): the runs are read once for
 all of them, and a run is kept where every component's sum exists (`and` of the keep words). -/
