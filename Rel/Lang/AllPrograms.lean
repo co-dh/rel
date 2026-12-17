@@ -6,6 +6,7 @@ import Rel.Programs.FrameGroup
 import Rel.Programs.FrameJoin
 import Rel.Programs.Knapsack
 import Rel.Programs.Paragraph
+import Rel.Programs.Bitonic
 import Rel.Programs.Tardy
 import Rel.Programs.Mss
 import Rel.Programs.Party

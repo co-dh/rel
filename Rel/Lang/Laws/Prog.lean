@@ -2406,6 +2406,32 @@ variable {D I E : Obj}
       (Rel.Lang.plusF A).relator.map ((Rel.Lang.listPlus A).fold h) from junc_inl_eq_liftRel _]
     exact (Rel.Lang.listPlus A).fold_cancel h) |>.symm
 
+/-- `⦇e, f⦈ʳₚ` is the fold of the initial algebra `listParam` of `F(X) = P + A × X` (AOP §3.5 Thm 3.1): it solves
+    `α X = F(X) [e, f]` (`fold_unique`), `([], p)` to `e(p)`, `(a :: xs, p)` to `f(a, X(xs, p))` (`foldRP_iff`). -/
+@[rel law] theorem foldRPInitial {A P B : Obj} (e : P ⟶ B) (f : A × B ⟶ B) :
+    ⦇e, f⦈ʳₚ = (Rel.Lang.listParam A P).fold [e, f] := by
+  refine (Rel.Lang.listParam A P).fold_unique _ (funext fun s => funext fun b => propext ⟨?_, ?_⟩)
+  · rintro ⟨x, hx, hb⟩
+    obtain rfl : x = Rel.Lang.alphaParam s := hx
+    rcases s with p | ⟨a, xs, p⟩
+    · exact ⟨.inl p, Sum.LiftRel.inl rfl, Or.inl ⟨p, rfl, (foldRP_iff e f [] p b).1 hb⟩⟩
+    · obtain ⟨c, hc, hf⟩ := (foldRP_iff e f (a :: xs) p b).1 hb
+      exact ⟨.inr (a, c), Sum.LiftRel.inr ⟨rfl, (foldRP_iff e f xs p c).2 hc⟩, Or.inr ⟨(a, c), rfl, hf⟩⟩
+  · rintro ⟨t, ht, hj⟩
+    rcases s with p | ⟨a, xs, p⟩ <;> rcases t with p' | ⟨a', c⟩
+    · obtain rfl : p = p' := Sum.liftRel_inl_inl.1 ht
+      rcases hj with ⟨y, hy, he⟩ | ⟨y, hy, -⟩
+      · obtain rfl : p = y := Sum.inl_injective hy
+        exact ⟨([], p), rfl, (foldRP_iff e f [] p b).2 he⟩
+      · cases hy
+    · exact (Sum.not_liftRel_inl_inr ht).elim
+    · exact (Sum.not_liftRel_inr_inl ht).elim
+    · obtain ⟨rfl, hc⟩ := Sum.liftRel_inr_inr.1 ht
+      rcases hj with ⟨y, hy, -⟩ | ⟨y, hy, hf⟩
+      · cases hy
+      · obtain rfl : (a, c) = y := Sum.inr_injective hy
+        exact ⟨(a :: xs, p), rfl, (foldRP_iff e f (a :: xs) p b).2 ⟨c, (foldRP_iff e f xs p c).1 hc, hf⟩⟩
+
 open Core.PowerAllegory Core.DivisionAllegory in
 /-- **Corollary 8.1** (companion 08-thinning p.85, B&dM p.195) at `F(A, X) = A + A × X` (`listPlus`), in program words:
     `⦇Λ(F(𝟙, ∋) S) thin(Q)⦈ est(T) ⊑ Λ⦇S⦈ est(T)` for `𝟙 ⊑ Q ⊑ T`, `Q`, `T` transitive, `F(Q) S ⊑ S Q`, `Λ⦇S⦈` entire.

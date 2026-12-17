@@ -1,21 +1,47 @@
-/-! # Bitonic tours of B&dM §8.6 (`AOP/A8_6_Tour.lean`), in Rel: no row ported
+import Rel.Lang.RelAttr
+import Rel.Lang.Hom
+import Rel.Lang.Laws.Prog
+import Rel.Programs.Prelude.Lean
+import Rel.Lang.TourDen
 
-Every row is about the host datatype `Tour City = Journey × Journey`, a pair of cons-lists of length at least two
-(`ConsList (City × City) City`), with `head`, `next`, `tail`, `replaceHead`, `dropl`, `dropr` as host functions and
-`tc : City × City → Int` as a class field. Rel has no recursive datatype and no `Journey`, and the prelude has no
-`Int` minus or times (so `cost`/`cost_dropl` arithmetic cannot be stated). The two identities `R_eq` and `Q_eq` are
-the definitions of `R` and `Q` there, so they are syntactic identities in Rel, not laws. -/
+rel_module
+
+/-! # Laws of AOP §8.6 bitonic tours (`AOP/A8_6_Tour.lean`) as Lean declarations
+
+The program is `Rel.Programs.Bitonic` (`wrap`, `replaceHead`, `start`, `dropl`, `dropr`, `spec`, `step`, `tour`) on
+journeys `[C] × (C × C)`, whose fold is `⦇e, f⦈ʳₚ`; `TourDen` reads it on elements and proves tour-mono at freyd's
+`Q ≜ R ∩ next₂ next₂° ∩ head₂ head₂°` for the cost `outcost + incost` at a city cost `tc` (`monoL`, `monoR`).
+freyd's `replaceHead_eq` is `TourDen.replaceHeadGraph`, `tour_mono_dropl`/`tour_mono_dropr` are `monoL`/`monoR`,
+`tour_sort_dropl`/`tour_sort_dropr` are `tourThin`'s `ord₁`/`ord₂` (`⊤` sorts nothing). -/
 
 -- not ported: Q_apply (Freyd.Alg.RelSet.Tour.Q_apply, 08-thinning.typ:1038): pointwise ↔ restatement of the host `Q`, no relation statement
--- not ported: Q_eq (Freyd.Alg.RelSet.Tour.Q_eq, 08-thinning.typ:1010): `Q ≜ R ∩ (next₂ next₂°) ∩ (head₂ head₂°)` is the definition of `Q` once stated over relations (syntactic identity); `next`/`head` need the host `Journey`
+-- not ported: Q_eq (Freyd.Alg.RelSet.Tour.Q_eq, 08-thinning.typ:1010): the definition of `Q` (`TourDen.Q`), a syntactic identity
 -- not ported: R_apply (Freyd.Alg.RelSet.Tour.R_apply, 08-thinning.typ:1034): pointwise ↔ restatement of the host `R`, no relation statement
--- not ported: R_eq (Freyd.Alg.RelSet.Tour.R_eq, 08-thinning.typ:1001): `R ≜ cost ≤ cost°` is the definition of `R` (syntactic identity); `cost` is `outcost`/`incost` folds over the host `Journey` with `Int` addition
--- not ported: replaceHead_eq (Freyd.Alg.RelSet.Tour.replaceHead_eq, 08-thinning.typ:971): `graph` of a host function on `Journey`/`NEList`; no such objects in Rel
+-- not ported: R_eq (Freyd.Alg.RelSet.Tour.R_eq, 08-thinning.typ:1001): the definition of `R ≜ cost ≤ cost°` (`TourDen.R`), a syntactic identity
 -- not ported: run_kept (Freyd.Alg.RelSet.Tour.run_kept, 08-thinning.typ:1100): host `List`/`Int` evaluation by `rfl`, no relation statement
 -- not ported: run_tour (Freyd.Alg.RelSet.Tour.run_tour, 08-thinning.typ:1097): host `List`/`Int` evaluation by `rfl`, no relation statement
--- not ported: tour_laws (Freyd.Alg.RelSet.Tour.tour_laws, 08-thinning.typ:1067): Theorem 8.2 at `[start,dropl]`, `[start,dropr]` needs `Journey`, `cpL`, `minL`, `merge`, `thinL Q` over `Tour` (A8_3 found `cpL`/`merge` absent from the prelude) and the monotonicity rows below
--- not ported: tour_laws_defn (Freyd.Alg.RelSet.Tour.tour_laws_defn, 08-thinning.typ:1077): `rfl` unfolding of `tour` over the host `Tour` algebra `[start,dropl ∪ dropr]`; no `Journey` to fold over
--- not ported: tour_mono_dropl (Freyd.Alg.RelSet.Tour.tour_mono_dropl, 08-thinning.typ:1050): `dropl` and `cost_dropl` (`cost + tc(a,next x) − tc(head x,next x) + tc(head y,a)`) need the host `Journey` and `Int` subtraction
--- not ported: tour_mono_dropr (Freyd.Alg.RelSet.Tour.tour_mono_dropr, 08-thinning.typ:1050): same as `tour_mono_dropl` for `dropr`
--- not ported: tour_sort_dropl (Freyd.Alg.RelSet.Tour.tour_sort_dropl, 08-thinning.typ:1057): `Pres (graph droplAlgFn) ⊤` over the host `Tour` algebra; no `Journey`
--- not ported: tour_sort_dropr (Freyd.Alg.RelSet.Tour.tour_sort_dropr, 08-thinning.typ:1057): same as `tour_sort_dropl` for `dropr`
+-- not ported: tour_laws_defn (Freyd.Alg.RelSet.Tour.tour_laws_defn, 08-thinning.typ:1077): `rfl` unfolding; `spec` is `[start, dropl ∪ dropr]` by definition
+
+open Rel Rel.Prog Rel.Prelude Rel.Programs.Bitonic
+
+namespace Rel.Programs.Aop
+
+variable {C : Obj}
+
+/-- Companion tour-laws (§8.6, row `RelSet.Tour.tour_laws` of 08-thinning.typ §1067, PDF p.21; B&dM p.215), freyd `tour_laws`: the thinned fold refines the specification,
+    `⦇cpL ⟨list [start, dropl], list [start, dropr]⟩ merge(⊤) thinL(Q)⦈ minL(R) ⊑ Λ⦇[start, dropl ∪ dropr]⦈ est(R)`,
+    Theorem 8.2 (`thinningFold`) at the journeys' algebra `listParam` (`foldRPInitial`) and `tourThin`, with the
+    body split (`tourBody`) and every journey's tours finite (`tourDom`). The book's premises: `Q` a preorder below
+    the preorder `R`, tour-mono (`hl`, `hr`); at the cost's `Q`, `R` they are `qRefl`, `qTrans`, `qR`, `rTrans`,
+    `monoL`, `monoR`. -/
+theorem tourLaws (Q R : Tour C ⟶ Tour C) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hQR : Q ≤ R) (hR : R ≫ R ≤ R)
+    (hl : [inl, (𝟙 × Q) ≫ inr] ≫ [start, dropl] ≤ ([start, dropl] : Obj.F (C × C) (Tour C) C ⟶ Tour C) ≫ Q)
+    (hr : [inl, (𝟙 × Q) ≫ inr] ≫ [start, dropr] ≤ ([start, dropr] : Obj.F (C × C) (Tour C) C ⟶ Tour C) ≫ Q) :
+    (⦇inl ≫ step Q, inr ≫ step Q⦈ʳₚ ≫ setify ≫ est R : Journey C ⟶ Tour C) ≤ Λ ⦇start, dropl ⊔ dropr⦈ʳₚ ≫ est R :=
+  calc (⦇inl ≫ step Q, inr ≫ step Q⦈ʳₚ ≫ setify ≫ est R : Journey C ⟶ Tour C)
+      = 𝟙 ≫ ⦇inl ≫ step Q, inr ≫ step Q⦈ʳₚ ≫ setify ≫ est R := by rel_step [] Relation.eq_comp.symm
+    _ ≤ Λ ⦇start, dropl ⊔ dropr⦈ʳₚ ≫ est R :=
+      thinningFold (I C) (Rel.Lang.listPlusCp (C.prod C) C) (tourThin Q R hQ1 hQ hQR hR hl hr) 𝟙 _ _ _ _
+        (foldRPInitial _ _) (foldRPInitial _ _) specGraph tourE (tourBody Q hQ1 hQ _) tourDom
+
+end Rel.Programs.Aop
