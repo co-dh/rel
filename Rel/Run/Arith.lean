@@ -54,13 +54,12 @@ def stepCols (k : UInt8) (n : USize) (x y : Arr .i64 n) : Except String (Arr .i6
     pure (w, ← ne w.enc)
   else throw s!"arith: verb code {k} is none of + - * div mod max min"
 
-/-- The greatest `|u|` over the `n` words `u` of `x`, `none` where one is the null word `2^63`: the least of `0 - |u|`
-    over the column, one `kscan .min` fold with that chain, is `nulWord` exactly where some `u` is (`|nulWord|` wraps to
-    itself). -/
+/-- The greatest `|u|` over the `n` words `u` of `x`, `none` where one is the word `2^63`: from `colSpan`'s signed
+    least and greatest, two `kscan` folds of no chain that the kernel answers from the block headers (`(base, maxv)`),
+    no row read; `x` holds no null (`Arr`'s `hasNul` fact), so no flag needs a pass either. -/
 def absMax (n : USize) (x : Arr .i64 n) : Except String (Option Nat) := do
-  let z ← colConst n 0
-  let lo := (← kscan .min false .i64 .i64 n (some z) [(n, x.enc), (n, x.enc)] [(.abs, 0), (.neg, 0)] [] true).2.getD 0
-  pure (if lo = nulWord then none else some (-lo.toInt64.toInt).toNat)
+  let (lo, hi) ← Tab.colSpan .i64 [] n x.enc
+  pure (if lo = nulWord then none else some (max (-lo.toInt64.toInt).toNat hi.toInt64.toInt.toNat))
 
 /-- **The value verb `k` with no row to check** (`+ - *`): where `absMax` bounds the operands, `|a| ≤ A` and `|b| ≤ B`,
     and `A + B` (`*`: `A·B`) is below `2^63`, no row is null or wraps, so `stepCols` would keep every row (`fastCols_spec`):
