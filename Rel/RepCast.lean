@@ -22,18 +22,31 @@ namespace Tab
 /-- **A column map followed by a filter of nulls** (`$`, the unary float verbs): `Tab.keep` of the rows `(X i, w i)` at
 the flag `flag` holds `a b` exactly where `a` is a value of `X` and `P a b`, given that row by row the flag is a bit,
 set exactly where `P` relates the value to the answer `w i`. -/
+theorem keep_map_rows {K : Obj} {t : QAtomicType} {n : USize} {Y : Vals K n} {w : Arr t n} {flag : Enc}
+    {T : Tab K (.atom t)} {Q : Fin n.toNat → (Obj.atom t).El → Prop}
+    (hU : Tab.keep (k := K) (v := .atom t) ⟨n, Y, w⟩ flag = .ok T)
+    (row : ∀ i : Fin n.toNat, wd n flag i < 2 ∧ ∀ v, (wd n flag i ≠ 0 ∧ w.get i = v) ↔ Q i v)
+    (a : K.El) (b : (Obj.atom t).El) : T.Holds a b ↔ ∃ i, Y.row i = a ∧ Q i b := by
+  rw [keep_holds hU (fun i hi => (row ⟨i, hi⟩).1)]
+  constructor
+  · rintro ⟨i, hf, rfl, rfl⟩
+    exact ⟨i, rfl, by rw [Vals.row_atom w]; exact ((row i).2 _).1 ⟨hf, rfl⟩⟩
+  · rintro ⟨i, rfl, hq⟩
+    obtain ⟨hf, hw⟩ := ((row i).2 b).2 hq
+    exact ⟨i, hf, rfl, by rw [Vals.row_atom]; exact hw⟩
+
+/-- A table keyed by its own values `X` row by row: `P` of row `i` at the key `a` is `a` a value of `X` and `P a`. -/
+theorem rows_self {A B : Obj} {n : USize} {X : Vals A n} {P : A.El → B.El → Prop} {a : A.El} {b : B.El} :
+    (∃ i, X.row i = a ∧ P (X.row i) b) ↔ (∃ i, X.row i = a) ∧ P a b :=
+  ⟨fun ⟨i, e, hp⟩ => ⟨⟨i, e⟩, e ▸ hp⟩, fun ⟨⟨i, e⟩, hp⟩ => ⟨i, e, e ▸ hp⟩⟩
+
+/-- **A column map followed by a filter of nulls** keyed by its own values: `keep_map_rows` at `Y = X`. -/
 theorem keep_map_holds {A : Obj} {t : QAtomicType} {n : USize} {X : Vals A n} {w : Arr t n} {flag : Enc}
     {T : Tab A (.atom t)} {P : A.El → (Obj.atom t).El → Prop}
     (hU : Tab.keep (k := A) (v := .atom t) ⟨n, X, w⟩ flag = .ok T)
     (row : ∀ i : Fin n.toNat, wd n flag i < 2 ∧ ∀ v, (wd n flag i ≠ 0 ∧ w.get i = v) ↔ P (X.row i) v)
-    (a : A.El) (b : (Obj.atom t).El) : T.Holds a b ↔ (∃ i, X.row i = a) ∧ P a b := by
-  rw [keep_holds hU (fun i hi => (row ⟨i, hi⟩).1)]
-  constructor
-  · rintro ⟨i, hf, rfl, rfl⟩
-    exact ⟨⟨i, rfl⟩, by rw [Vals.row_atom w]; exact ((row i).2 _).1 ⟨hf, rfl⟩⟩
-  · rintro ⟨⟨i, rfl⟩, hp⟩
-    obtain ⟨hf, hw⟩ := ((row i).2 b).2 hp
-    exact ⟨i, hf, rfl, by rw [Vals.row_atom]; exact hw⟩
+    (a : A.El) (b : (Obj.atom t).El) : T.Holds a b ↔ (∃ i, X.row i = a) ∧ P a b :=
+  (keep_map_rows hU row a b).trans rows_self
 
 /-- **`X $ t` denotes the graph of `embed s t`** on the values `X`: a value with no image at `t` has no row. -/
 theorem cast_holds {s t : QAtomicType} {n : USize} {X : Vals (.atom s) n} {T : Tab (.atom s) (.atom t)}
@@ -261,16 +274,16 @@ theorem nulStep_fun {k : UInt8} {p : (Obj.prod (.opt .long) (.opt .long)).El} {w
     (rcases h with ⟨hb, rfl⟩ | ⟨hb, rfl⟩ <;> rcases h' with ⟨hb', rfl⟩ | ⟨hb', rfl⟩ <;>
       first | rfl | exact absurd hb hb' | exact absurd hb' hb)
 
-/-- `Tab.arithOp` at `1+i64`: one `kscan` of the verb's `Op` (`nulVerb`) over the two columns where it orders null,
+/-- `Tab.arithMap` at `1+i64`: one `kscan` of the verb's `Op` (`nulVerb`) over the two columns where it orders null,
     else `nulStepCol`; its answer the column. -/
-theorem arithOp_opt {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) n}
-    {T : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)} {s : String} {k : UInt8}
-    (hs : arithOps.lookup s = some k) (h : Tab.arithOp s X = .ok T) :
+theorem arithMap_opt {K : Obj} {n : USize} {Y : Vals K n} {X : Vals (.prod (.opt .long) (.opt .long)) n}
+    {T : Tab K (.opt .long)} {s : String} {k : UInt8}
+    (hs : arithOps.lookup s = some k) (h : Tab.arithMap s (⟨n, Y, X⟩ : Tab K _) = .ok T) :
     ∃ o b f r, nulVerb k = some (o, b, f) ∧
       (if o.nulFold = some (b, f) then
         scanOpt o false .i64 .i64 n none [(n, (X.1 : Opt .i64 n).enc), (n, (X.2 : Opt .i64 n).enc)]
-       else Tab.nulStepCol s k n X.1 X.2) = .ok r ∧ T = ⟨n, X, r⟩ := by
-  simp only [Tab.arithOp, hs] at h
+       else Tab.nulStepCol s k n X.1 X.2) = .ok r ∧ T = ⟨n, Y, r⟩ := by
+  simp only [Tab.arithMap, hs] at h
   rcases hv : nulVerb k with _ | ⟨o, b, f⟩ <;> simp only [hv] at h
   · cases h
   refine ⟨o, b, f, ?_⟩
@@ -422,9 +435,9 @@ theorem arithOvf_keep {s : String} {n : USize} {X : Vals (.prod .long .long) n} 
 theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {o b : Op} {f : UInt64}
     {q : Opt .i64 n} (hv : nulVerb k = some (o, b, f)) (hnf : ¬o.nulFold = some (b, f))
     (hr : Tab.nulStepCol s k n x y = .ok q)
-    (a : (Obj.prod (.opt .long) (.opt .long)).El) (w : (Obj.opt .long).El) :
-    (⟨n, (x, y), q⟩ : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)).Holds a w ↔
-      (∃ i, ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i = a) ∧ Lang.nulStep k a w := by
+    (i : Fin n.toNat) :
+    Lang.nulStep k (ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i)
+      (ValsB.row (o := false) (A := .opt .long) q i) := by
   obtain ⟨rfl, rfl, -, hk⟩ : b = .or ∧ f = nulWord ∧ o.nulFold = none ∧ (k = Ew.add ∨ k = Ew.sub ∨ k = Ew.mul) := by
     rcases nulVerb_cases hv with ⟨rfl, rfl, rfl, -⟩ | ⟨rfl, rfl, rfl, -⟩ | h
     · exact absurd rfl hnf
@@ -522,34 +535,31 @@ theorem nulStepCol_den {n : USize} {x y : Opt .i64 n} {s : String} {k : UInt8} {
       simp (config := {decide := true}) only [hp3] at hq3 hq4 <;>
       simp (config := {decide := true}) [hX, hY, hq3, hqe, optWord]
     show (wd n q.1 i).toInt64 = _; rw [hq4 trivial, ← hq1]; exact hnn hX hY
-  constructor
-  · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, rz i⟩
-  · rintro ⟨⟨i, rfl⟩, hw⟩; exact ⟨i, rfl, nulStep_fun (rz i) hw⟩
+  exact rz i
 
-/-- **`Tab.arithOp` at `1+i64` denotes `nulStep`**: a source holding a null is read through `kscan_nul_row`, none
-    through `colMap_raw` (the answer then holds none, `kscan_closed`), both giving `nulStep_words` row by row. -/
-theorem arithOp_opt_den {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) n}
-    {T : Tab (.prod (.opt .long) (.opt .long)) (.opt .long)} {s : String} {k : UInt8}
-    (hs : arithOps.lookup s = some k) (h : Tab.arithOp s X = .ok T) (a : (Obj.prod (.opt .long) (.opt .long)).El)
-    (w : (Obj.opt .long).El) : T.Holds a w ↔ (∃ i, X.row i = a) ∧ Lang.nulStep k a w := by
-  obtain ⟨o, b, f, r, hv, hr, rfl⟩ := arithOp_opt hs h
+/-- **`Tab.arithMap` at `1+i64` maps row `i` by `nulStep`**: a source holding a null is read through
+    `kscan_nul_row`, none through `colMap_raw` (`kscan_closed`), both giving `nulStep_words` row by row. -/
+theorem arithMap_opt_rows {K : Obj} {n : USize} {Y : Vals K n} {X : Vals (.prod (.opt .long) (.opt .long)) n}
+    {T : Tab K (.opt .long)} {s : String} {k : UInt8}
+    (hs : arithOps.lookup s = some k) (h : Tab.arithMap s (⟨n, Y, X⟩ : Tab K _) = .ok T) (a : K.El)
+    (w : (Obj.opt .long).El) : T.Holds a w ↔ ∃ i, Y.row i = a ∧ Lang.nulStep k (X.row i) w := by
+  obtain ⟨o, b, f, r, hv, hr, rfl⟩ := arithMap_opt hs h
   obtain ⟨x, y⟩ := X
   change Opt .i64 n at x y
-  by_cases hnf : o.nulFold = some (b, f)
-  case neg =>
-    rw [if_neg hnf] at hr
-    exact nulStepCol_den hv hnf hr a w
-  rw [if_pos hnf] at hr
-  obtain ⟨c, hkr⟩ := scanOpt_ok hr
-  have ho : (o = .max ∨ o = .min) ∧ o.nulFold = some (b, f) := by
-    refine ⟨?_, hnf⟩
-    rcases nulVerb_cases hv with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, h, -⟩
-    · exact .inl rfl
-    · exact .inr rfl
-    · rw [h] at hnf; cases hnf
-  obtain ⟨-, row⟩ := kscan_nul_map (post := []) ho.2 x.wf y.wf hkr
   have rz : ∀ i : Fin n.toNat, Lang.nulStep k (ValsB.row (o := false) (A := .prod (.opt .long) (.opt .long)) (x, y) i)
-      (ValsB.row (o := false) (A := .opt .long) r i) := fun i => by
+      (ValsB.row (o := false) (A := .opt .long) r i) := by
+    by_cases hnf : o.nulFold = some (b, f)
+    case neg => rw [if_neg hnf] at hr; exact nulStepCol_den hv hnf hr
+    rw [if_pos hnf] at hr
+    obtain ⟨c, hkr⟩ := scanOpt_ok hr
+    have ho : (o = .max ∨ o = .min) ∧ o.nulFold = some (b, f) := by
+      refine ⟨?_, hnf⟩
+      rcases nulVerb_cases hv with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨-, -, h, -⟩
+      · exact .inl rfl
+      · exact .inr rfl
+      · rw [h] at hnf; cases hnf
+    obtain ⟨-, row⟩ := kscan_nul_map (post := []) ho.2 x.wf y.wf hkr
+    intro i
     obtain ⟨NZ, Z, h1, h2, h34⟩ := row i
     rw [show chain ([] : List (Op × UInt64)) = (pure : UInt64 → Except String UInt64) from rfl, bind_pure] at h1
     obtain ⟨h3, h4⟩ := h34 nofun
@@ -557,54 +567,66 @@ theorem arithOp_opt_den {n : USize} {X : Vals (.prod (.opt .long) (.opt .long)) 
     rw [row_opt_i64, row_opt_i64, row_opt_i64]
     exact nulStep_words hv hnf (rdNul_bit n _ i) (rdNul_bit n _ i) h1 h2 h3 h4
   constructor
-  · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, rz i⟩
-  · rintro ⟨⟨i, rfl⟩, hw⟩; exact ⟨i, rfl, nulStep_fun (rz i) hw⟩
+  · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, rz i⟩
+  · rintro ⟨i, rfl, hw⟩; exact ⟨i, rfl, nulStep_fun (rz i) hw⟩
 
-/-- **A row `s` of `arithOps` on the pairs `X`** denotes `stepOn` of its verb there: `stepColsAt_spec` at an atom,
-    `arithOp_opt_den` at `1+i64`, no row at any other object. -/
-theorem arithOp_den {B : Obj} {n : USize} {X : Vals (.prod B B) n} {T : Tab (.prod B B) B} {s : String} {k : UInt8}
-    (hs : arithOps.lookup s = some k) (h : Tab.arithOp s X = .ok T) (a : (Obj.prod B B).El) (b : B.El) :
-    T.Holds a b ↔ (∃ i, X.row i = a) ∧ Lang.stepOn k B a b := by
+/-- **A row `s` of `arithOps` after the keys of `⟨n, Y, X⟩`** maps row `i` by `stepOn` of its verb: `stepColsAt_spec`
+    at an atom, `arithMap_opt_rows` at `1+i64`, no row at any other object. -/
+theorem arithMap_rows {K B : Obj} {n : USize} {Y : Vals K n} {X : Vals (.prod B B) n} {T : Tab K B} {s : String}
+    {k : UInt8} (hs : arithOps.lookup s = some k) (h : Tab.arithMap s (⟨n, Y, X⟩ : Tab K _) = .ok T) (a : K.El)
+    (b : B.El) : T.Holds a b ↔ ∃ i, Y.row i = a ∧ Lang.stepOn k B (X.row i) b := by
   cases B
   case atom u =>
-    simp only [Tab.arithOp, hs, and_self] at h
+    simp only [Tab.arithMap, hs, and_self] at h
     obtain ⟨⟨w, flag⟩, hm, h⟩ := Except.bind_eq_ok'.1 h
     obtain ⟨-, -, hU⟩ := Except.bind_eq_ok'.1 h
-    exact keep_map_holds hU (fun i => stepColsAt_spec hm i) a b
+    exact keep_map_rows hU (fun i => stepColsAt_spec hm i) a b
   case sum c d =>
     cases c <;> cases d <;> first
-      | (cases ‹QAtomicType› <;> first | exact arithOp_opt_den hs h a b | simp [Tab.arithOp, hs] at h)
-      | simp [Tab.arithOp, hs] at h
-  all_goals simp [Tab.arithOp, hs] at h
+      | (cases ‹QAtomicType› <;> first | exact arithMap_opt_rows hs h a b | simp [Tab.arithMap, hs] at h)
+      | simp [Tab.arithMap, hs] at h
+  all_goals simp [Tab.arithMap, hs] at h
 
-/-- **A row of `arithOps` keeps `Tab.WF`**: `X` keyed to the answer words (`keep`), or to the `1+i64` answer. -/
-theorem arithOp_wf {s : String} {B : Obj} {n : USize} {X : Vals (.prod B B) n} {T : Tab (.prod B B) B}
-    (h : Tab.arithOp s X = .ok T) (hX : Vals.WF X) : T.WF := by
+/-- **A row `s` of `arithOps` on the pairs `X`** denotes `stepOn` of its verb there (`arithMap_rows` keyed by `X`). -/
+theorem arithOp_den {B : Obj} {n : USize} {X : Vals (.prod B B) n} {T : Tab (.prod B B) B} {s : String} {k : UInt8}
+    (hs : arithOps.lookup s = some k) (h : Tab.arithOp s X = .ok T) (a : (Obj.prod B B).El) (b : B.El) :
+    T.Holds a b ↔ (∃ i, X.row i = a) ∧ Lang.stepOn k B a b :=
+  (arithMap_rows hs h a b).trans rows_self
+
+/-- **A row of `arithOps` after the keys `Y` keeps `Tab.WF`**: `Y` keyed to the answer words (`keep`), or to the
+    `1+i64` answer. -/
+theorem arithMap_wf {s : String} {K B : Obj} {n : USize} {Y : Vals K n} {X : Vals (.prod B B) n} {T : Tab K B}
+    (h : Tab.arithMap s (⟨n, Y, X⟩ : Tab K _) = .ok T) (hY : Vals.WF Y) : T.WF := by
   rcases hl : arithOps.lookup s with _ | k
-  · cases B <;> simp [Tab.arithOp, hl] at h
+  · cases B <;> simp [Tab.arithMap, hl] at h
   cases B
   case atom u =>
-    simp only [Tab.arithOp, hl, and_self] at h
+    simp only [Tab.arithMap, hl, and_self] at h
     obtain ⟨⟨w, f⟩, -, h⟩ := Except.bind_eq_ok'.1 h
     obtain ⟨-, -, h⟩ := Except.bind_eq_ok'.1 h
-    exact keep_wf h ⟨hX, trivial⟩
+    exact keep_wf h ⟨hY, trivial⟩
   case sum c d =>
     cases c <;> cases d <;> first
       | (cases ‹QAtomicType› <;> first
-          | (obtain ⟨-, -, -, -, -, -, rfl⟩ := arithOp_opt hl h; exact ⟨hX, fun _ h => absurd trivial h⟩)
-          | simp [Tab.arithOp, hl] at h)
-      | simp [Tab.arithOp, hl] at h
-  all_goals simp [Tab.arithOp, hl] at h
+          | (obtain ⟨-, -, -, -, -, -, rfl⟩ := arithMap_opt hl h; exact ⟨hY, fun _ h => absurd trivial h⟩)
+          | simp [Tab.arithMap, hl] at h)
+      | simp [Tab.arithMap, hl] at h
+  all_goals simp [Tab.arithMap, hl] at h
 
-/-- **The row `succ` on the values `X`** denotes `succOn`: each `u` to `Ew.intStep`'s `u + 1` (the null to itself),
-    the step of `Tab.succ_holds`; no row at an object other than `i64`. -/
-theorem succOp_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.succOp X = .ok T) (x w : A.El) :
-    T.Holds x w ↔ (∃ i, X.row i = x) ∧ Lang.succOn A x w := by
+/-- **A row of `arithOps` keeps `Tab.WF`** (`arithMap_wf` keyed by `X`). -/
+theorem arithOp_wf {s : String} {B : Obj} {n : USize} {X : Vals (.prod B B) n} {T : Tab (.prod B B) B}
+    (h : Tab.arithOp s X = .ok T) (hX : Vals.WF X) : T.WF := arithMap_wf h hX
+
+/-- **The row `succ` after the keys of `⟨n, Y, X⟩`** maps row `i` by `succOn`: each `u` to `Ew.intStep`'s `u + 1`
+    (the null to itself), the step of `Tab.succ_holds`; no row at an object other than `i64`. -/
+theorem succMap_rows {K A : Obj} {n : USize} {Y : Vals K n} {X : Vals A n} {T : Tab K A}
+    (h : Tab.succMap (⟨n, Y, X⟩ : Tab K A) = .ok T) (x : K.El) (w : A.El) :
+    T.Holds x w ↔ ∃ i, Y.row i = x ∧ Lang.succOn A (X.row i) w := by
   cases A
   case atom t =>
     cases t
     case i64 =>
-      simp only [Tab.succOp, bind, Except.bind_eq_ok'] at h
+      simp only [Tab.succMap, bind, Except.bind_eq_ok'] at h
       obtain ⟨s, hs, h⟩ := h
       obtain ⟨_, -, h⟩ := h
       obtain ⟨-, -, h⟩ := h
@@ -612,57 +634,76 @@ theorem succOp_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.s
       have hrow := Tab.succCol_row hs
       simp only [Tab.Holds, Lang.succOn]
       constructor
-      · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, hrow i⟩
-      · rintro ⟨⟨i, rfl⟩, rfl⟩; exact ⟨i, rfl, hrow i⟩
-    all_goals simp [Tab.succOp] at h
-  all_goals simp [Tab.succOp] at h
+      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, hrow i⟩
+      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, hrow i⟩
+    all_goals simp [Tab.succMap] at h
+  all_goals simp [Tab.succMap] at h
 
-/-- **The row `succ` keeps `Tab.WF`**: `X` keyed to the answer words. -/
-theorem succOp_wf {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.succOp X = .ok T) (hX : Vals.WF X) :
-    T.WF := by
+/-- **The row `succ` on the values `X`** denotes `succOn` (`succMap_rows` keyed by `X`). -/
+theorem succOp_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.succOp X = .ok T) (x w : A.El) :
+    T.Holds x w ↔ (∃ i, X.row i = x) ∧ Lang.succOn A x w :=
+  (succMap_rows h x w).trans rows_self
+
+/-- **The row `succ` after the keys `Y` keeps `Tab.WF`**: `Y` keyed to the answer words. -/
+theorem succMap_wf {K A : Obj} {n : USize} {Y : Vals K n} {X : Vals A n} {T : Tab K A}
+    (h : Tab.succMap (⟨n, Y, X⟩ : Tab K A) = .ok T) (hY : Vals.WF Y) : T.WF := by
   cases A
   case atom t =>
     cases t
     case i64 =>
-      simp only [Tab.succOp, bind, Except.bind_eq_ok'] at h
+      simp only [Tab.succMap, bind, Except.bind_eq_ok'] at h
       obtain ⟨_, -, h⟩ := h
       obtain ⟨_, -, h⟩ := h
       obtain ⟨-, -, h⟩ := h
-      cases h; exact ⟨hX, trivial⟩
-    all_goals simp [Tab.succOp] at h
-  all_goals simp [Tab.succOp] at h
+      cases h; exact ⟨hY, trivial⟩
+    all_goals simp [Tab.succMap] at h
+  all_goals simp [Tab.succMap] at h
 
-/-- **The row `mix` on the values `X`** denotes `mixOn`: each counter `u` to `Op.mixWord u`; no row at an object other
-    than `i64`. -/
-theorem mixOp_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.mixOp X = .ok T) (x w : A.El) :
-    T.Holds x w ↔ (∃ i, X.row i = x) ∧ Lang.mixOn A x w := by
+/-- **The row `succ` keeps `Tab.WF`** (`succMap_wf` keyed by `X`). -/
+theorem succOp_wf {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.succOp X = .ok T) (hX : Vals.WF X) :
+    T.WF := succMap_wf h hX
+
+/-- **The row `mix` after the keys of `⟨n, Y, X⟩`** maps row `i` by `mixOn`: each counter `u` to `Op.mixWord u`; no
+    row at an object other than `i64`. -/
+theorem mixMap_rows {K A : Obj} {n : USize} {Y : Vals K n} {X : Vals A n} {T : Tab K A}
+    (h : Tab.mixMap (⟨n, Y, X⟩ : Tab K A) = .ok T) (x : K.El) (w : A.El) :
+    T.Holds x w ↔ ∃ i, Y.row i = x ∧ Lang.mixOn A (X.row i) w := by
   cases A
   case atom t =>
     cases t
     case i64 =>
-      simp only [Tab.mixOp, bind, Except.bind_eq_ok'] at h
+      simp only [Tab.mixMap, bind, Except.bind_eq_ok'] at h
       obtain ⟨s, hs, h⟩ := h
       cases h
       have hrow := Tab.mixCol_row hs
       simp only [Tab.Holds, Lang.mixOn]
       constructor
-      · rintro ⟨i, rfl, rfl⟩; exact ⟨⟨i, rfl⟩, hrow i⟩
-      · rintro ⟨⟨i, rfl⟩, rfl⟩; exact ⟨i, rfl, hrow i⟩
-    all_goals simp [Tab.mixOp] at h
-  all_goals simp [Tab.mixOp] at h
+      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, hrow i⟩
+      · rintro ⟨i, rfl, rfl⟩; exact ⟨i, rfl, hrow i⟩
+    all_goals simp [Tab.mixMap] at h
+  all_goals simp [Tab.mixMap] at h
 
-/-- **The row `mix` keeps `Tab.WF`**: `X` keyed to the answer words. -/
-theorem mixOp_wf {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.mixOp X = .ok T) (hX : Vals.WF X) :
-    T.WF := by
+/-- **The row `mix` on the values `X`** denotes `mixOn` (`mixMap_rows` keyed by `X`). -/
+theorem mixOp_den {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.mixOp X = .ok T) (x w : A.El) :
+    T.Holds x w ↔ (∃ i, X.row i = x) ∧ Lang.mixOn A x w :=
+  (mixMap_rows h x w).trans rows_self
+
+/-- **The row `mix` after the keys `Y` keeps `Tab.WF`**: `Y` keyed to the answer words. -/
+theorem mixMap_wf {K A : Obj} {n : USize} {Y : Vals K n} {X : Vals A n} {T : Tab K A}
+    (h : Tab.mixMap (⟨n, Y, X⟩ : Tab K A) = .ok T) (hY : Vals.WF Y) : T.WF := by
   cases A
   case atom t =>
     cases t
     case i64 =>
-      simp only [Tab.mixOp, bind, Except.bind_eq_ok'] at h
+      simp only [Tab.mixMap, bind, Except.bind_eq_ok'] at h
       obtain ⟨_, -, h⟩ := h
-      cases h; exact ⟨hX, trivial⟩
-    all_goals simp [Tab.mixOp] at h
-  all_goals simp [Tab.mixOp] at h
+      cases h; exact ⟨hY, trivial⟩
+    all_goals simp [Tab.mixMap] at h
+  all_goals simp [Tab.mixMap] at h
+
+/-- **The row `mix` keeps `Tab.WF`** (`mixMap_wf` keyed by `X`). -/
+theorem mixOp_wf {A : Obj} {n : USize} {X : Vals A n} {T : Tab A A} (h : Tab.mixOp X = .ok T) (hX : Vals.WF X) :
+    T.WF := mixMap_wf h hX
 
 /-- **The words of `Arr.ofFn t n f`** as the kernels read them: word `i` is `f i` cut to `t`'s `8 * w` bits
 (`raw_encodeAt` of the packing `foldl_pushBits` reads back). -/
