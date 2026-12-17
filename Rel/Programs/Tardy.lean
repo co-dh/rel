@@ -1,5 +1,7 @@
 import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
+-- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
+import Rel.Lang.PreludeLeanDen
 
 /-! # Minimum tardiness
 
@@ -48,10 +50,10 @@ def cost : Job.L ⟶ Num := foldL ({((), (0, 0))} : Obj.one ⟶ Num × Num) cost
 
 /-- tardy-run `cands`: one job taken out of the list to go last, and the rest (`snag°` read on a list) -/
 def cands : Job.L ⟶ Job.L × Job := cat° ≫ (𝟙 × cons°) ≫ ⟨⟨π₁, π₂ ≫ π₂⟩ ≫ cat, π₂ ≫ π₁⟩
-/-- tardy-defn `Q'`: the candidate's last job has no larger penalty -/
-def Q' : Job.L × Job ⟶ Job.L × Job := penalty ≫ leq Num.U ≫ penalty°
-/-- tardy-laws: `pick ⊑ snag° est(Q')`, a candidate of least penalty -/
-def pick : Job.L ⟶ Job.L × Job := Λ cands ≫ est Q'
+/-- tardy-laws: `pick ⊑ snag° est(Q')`, a candidate of least penalty; tardy-defn `Q' = penalty ≤ penalty°` (the
+    candidate's last job has no larger penalty) written in place: `penalty°`, the converse of a fold, runs only tested on
+    the pairs `est` meets, so `Q'` alone has no table -/
+def pick : Job.L ⟶ Job.L × Job := Λ cands ≫ est (penalty ≫ leq Num.U ≫ penalty°)
 
 /-- tardy-run run_pen: each candidate's last job and its penalty -/
 def pens : K ⟶ Job × Num := X ≫ cands ≫ ⟨π₂, penalty⟩
@@ -76,8 +78,6 @@ warning: #rel_compile: no `Rel.Programs.tardy.costStep.den`: simp leaves the run
 warning: #rel_compile: no `Rel.Programs.tardy.cost.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Neg.neg, Int, Int.instNegInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Programs.tardy.cands.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.tardy.Q'.den`: simp leaves both sides with the same constants, arranged differently
 ---
 warning: #rel_compile: no `Rel.Programs.tardy.pick.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen]
 ---

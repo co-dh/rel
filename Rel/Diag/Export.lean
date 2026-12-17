@@ -44,7 +44,7 @@ elab "#rel_diagram " c:ident " to " path:str : command => do
   let tn := full.getString!
   let (prg, homes, _, _, _, thms, _, specs, _) ← Embed.reread prog
   let pick (d : Decl) := match d with
-    | .«theorem» p n ps e _ eq _ _ steps _ => if n == tn then some (p, ps, e, eq, steps) else none
+    | .«theorem» p n ps e _ eq _ _ steps _ _ => if n == tn then some (p, ps, e, eq, steps) else none
     | _ => none
   let some (p, ps, e, _, steps) := prg.findSome? pick | throwError "{prog} has no theorem {tn}"
   let some cert := thms.1.lookup p | throwError "no checks for {tn} at {p}"

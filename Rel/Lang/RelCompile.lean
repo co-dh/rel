@@ -515,7 +515,29 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
   if pt.uni.any (·.2.1 == d) || pt.elems.any (·.2.1 == d) then return none
   if let some s ← schemaDecl? d then return some s
   match ← getConstInfo d with
-  | .thmInfo _ => return none
+  -- a law `c(ps)° = c'(ps)` (`convs`), the Lean kernel's: its object variables the `Obj` binders, its parameters the
+  -- explicit relations, each side applied to them in order; any other theorem is no declaration of the program
+  | .thmInfo i => forallTelescope i.type fun xs t => do
+    let some (_, l, r) := t.consumeMData.eq? | return none
+    let (``flip, #[_, _, _, l]) := l.consumeMData.getAppFnArgs | return none
+    let mut vars : List (Lean.Expr × String) := []
+    let mut ps : List Lean.Expr := []
+    for x in xs do
+      let ld ← getFVarLocalDecl x
+      if (← inferType x).isConstOf ``Rel.Obj then vars := vars ++ [(x, short ld.userName)]
+      else if ld.binderInfo.isExplicit then ps := ps ++ [x]
+      else return none
+    let names ← ps.mapM fun p => return short (← getFVarLocalDecl p).userName
+    let side (e : Lean.Expr) : MetaM (Option Expr) := do
+      let some c := e.consumeMData.getAppFn.constName? | return none
+      unless (← relArgs e) == ps do return none
+      return some (if ps.isEmpty then .name {} (short c) else .app {} (short c) (names.map (.name {})))
+    let (some l, some r) := (← side l, ← side r) | return none
+    let params ← ps.mapM fun p => do
+      let (``Rel.Prog.Hom, #[a, b]) := (← inferType p).consumeMData.getAppFnArgs
+        | throwError "#rel_compile: `{d}`: its parameter {p} is no relation `A ⟶ B`"
+      return ({ name := short (← getFVarLocalDecl p).userName, ty := some (← oexp d vars a, ← oexp d vars b) } : Param)
+    return some (.«theorem» {} (short d) params (.conv {} l) r true none [] [] (some ({}, d, [])) true)
   | .defnInfo i => lambdaTelescope i.value fun xs body => do
     let mut vars : List (Lean.Expr × String) := []
     let mut ps : List Lean.Expr := []
@@ -605,7 +627,25 @@ partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array N
     out := out ++ deps ++ [d]
   return out
 
-/-- The module's program: its base objects, the base laws it names, then each own declaration in order. -/
+/-- The converse laws `c(ps)° = c'(ps)` (`decl`) proved outside `own` of a definition among `cs`: `@[rel law]` theorems
+    and imported `rel_module` theorems. The importer reads them, since the program defining `c` may be compiled before
+    the law's module (the prelude's `perm`, `Rel.Prelude.permRecip`), and `Expand.read` applies them to `c`'s home. -/
+def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program := do
+  let env ← getEnv
+  let rels := (relModExt.getState env)
+  let mods := (env.header.moduleNames.zip env.header.moduleData).toList.filter (rels.contains ·.1)
+  let ths := (relExt.getState env).foldl (fun a n law => if law then a.push n else a) #[] ++ mods.toArray.flatMap (·.2.constNames)
+  ths.toList.eraseDups.filterMapM fun c => do
+    if own.contains c then return none
+    let some (.thmInfo i) := env.find? c | return none
+    -- the head of the left side's converse, read before the telescope: most theorems are no converse law
+    let some (_, l, _) := i.type.getForallBody.consumeMData.eq? | return none
+    let (``flip, #[_, _, _, x]) := l.consumeMData.getAppFnArgs | return none
+    unless x.getAppFn.constName?.any cs.contains do return none
+    decl pt c
+
+/-- The module's program: its base objects, the base laws it names, then each own declaration in order, then the
+    converse laws of what it reaches proved outside it (`convLaws`). -/
 def program (own : List Name) (known : List String := []) : MetaM Program := do
   let ps ← parts own
   let ds ← own.filterMapM (decl ps)
@@ -618,7 +658,7 @@ def program (own : List Name) (known : List String := []) : MetaM Program := do
     unless isRel (← getEnv) c do continue
     for k in ((← getConstInfo c).value?.map (·.getUsedConstants)).getD #[] do
       unless cs.contains k do cs := cs.push k
-  return (← bases ps own known) ++ (← laws ps [] ds cs) ++ ds
+  return (← bases ps own known) ++ (← laws ps [] ds cs) ++ ds ++ (← convLaws ps own cs)
 
 /-- The definitions whose missing `den` this module has reported: a later `#rel_compile` of the module tries them
     again but does not repeat the warning. -/

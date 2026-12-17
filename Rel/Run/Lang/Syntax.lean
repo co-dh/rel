@@ -837,6 +837,9 @@ inductive Decl
       -- `by lemma(G, …)`: a Lean proof of the statement, checked at elaboration as a `check`'s (`certify`), applied
       -- first to the declared functors it names (none for `by lemma`); the lemma with where it is written
       (proof : Option (Pos × Lean.Name × List String))
+      -- `kernel`: `proof` names the Lean theorem that states it, which the kernel checked (`#rel_compile` reads it): it
+      -- holds as stated, so it has no Rel statement check and no `Tm.den` certificate; `convs` reads it
+      (kernel : Bool)
   deriving Repr, Inhabited
 
 abbrev Program := List Decl

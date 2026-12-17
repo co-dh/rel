@@ -9,7 +9,7 @@ open Lean Elab Command Rel.Lang Rel.Diag
 #eval show CommandElabM Unit from do
   let (prog, homes, _, _, _, thms, _, specs, _) ← Embed.reread `Rel.Programs.prelude
   let pick (d : Decl) : Option (Pos × List Param × Rel.Lang.Expr) := match d with
-    | .«theorem» p n ps e _ _ _ _ _ _ => if n == "pEst" then some (p, ps, e) else none
+    | .«theorem» p n ps e _ _ _ _ _ _ _ => if n == "pEst" then some (p, ps, e) else none
     | _ => none
   let some (p, ps, e) := prog.findSome? pick | throwError "prelude has no theorem pEst"
   let some cert := thms.1.lookup p | throwError "no checks for pEst at {p}"

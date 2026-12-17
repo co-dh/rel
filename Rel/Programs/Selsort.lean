@@ -1,5 +1,7 @@
 import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
+-- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
+import Rel.Lang.PreludeLeanDen
 
 /-! # Sorting by selection
 
@@ -45,7 +47,7 @@ def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨
 /--
 warning: #rel_compile: no `Rel.Programs.selsort.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
 ---
-warning: #rel_compile: no `Rel.Programs.selsort.select.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.ldivDen]
+warning: #rel_compile: no `Rel.Programs.selsort.select.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---
 warning: #rel_compile: no `Rel.Programs.selsort.C.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
