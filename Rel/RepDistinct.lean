@@ -45,6 +45,82 @@ theorem head_firsts {B : Obj} {T : Obj.El .long → B.El → Prop} {b : B.El} {y
       · rfl
       · exact absurd (hs.1 p hp') (hmin y ((hm y).1 List.mem_cons_self))
 
+/-- **A run's rows are an interval**: where equal keys sit in one run (`hrun`), row `i` has the key of the `r`-th first row
+`F[r]` exactly when it lies from `F[r]` up to the next first row (or `m`). -/
+theorem runs_interval {α : Type} [DecidableEq α] {g : Nat → α} {m : Nat}
+    (hrun : ∀ a b c, a ≤ b → b ≤ c → c < m → g a = g c → g b = g a)
+    {r : Nat} (hr : r < (firstsOf g m).length) {i : Nat} (hi : i < m) :
+    g i = g (firstsOf g m)[r] ↔ (firstsOf g m)[r] ≤ i ∧ i < ((firstsOf g m)[r + 1]?.getD m) := by
+  obtain ⟨hsort, hmem, -, -, -, hgrp⟩ := firsts_spec g m
+  have hgi := hgrp i hi
+  generalize groupOf g m i = r' at hgi
+  generalize firstsOf g m = F at *
+  have hlt : ∀ a b (ha : a < F.length) (hb : b < F.length), a < b → F[a] < F[b] :=
+    fun a b ha hb hab => List.pairwise_iff_getElem.1 hsort a b ha hb hab
+  have hFr := (hmem _).1 (List.getElem_mem hr)
+  constructor
+  · intro e
+    refine ⟨Nat.le_of_not_lt fun h => hFr.2 i h e, ?_⟩
+    cases h1 : F[r + 1]? with
+    | none => simpa using hi
+    | some q =>
+      obtain ⟨hq, rfl⟩ := List.getElem?_eq_some_iff.1 h1
+      simp only [Option.getD_some]
+      refine Nat.lt_of_not_le fun hle => ?_
+      have hq1 := (hmem _).1 (List.getElem_mem hq)
+      have hlt' := hlt r (r + 1) hr hq (Nat.lt_succ_self r)
+      exact hq1.2 F[r] hlt' (hrun F[r] F[r + 1] i hlt'.le hle hi e.symm).symm
+  · rintro ⟨h1, h2⟩
+    obtain ⟨hj, hle, hge, -⟩ := hgi
+    rcases Nat.lt_trichotomy r' r with h | h | h
+    · exfalso
+      have hl := hlt r' r hj hr h
+      exact hFr.2 F[r'] hl (hrun F[r'] F[r] i hl.le h1 hi hge).symm
+    · subst h; exact hge.symm
+    · exfalso
+      have hr1 : r + 1 < F.length := by omega
+      have : F[r + 1] ≤ F[r'] := by
+        rcases Nat.lt_or_eq_of_le (show r + 1 ≤ r' by omega) with h' | h'
+        · exact (hlt _ _ hr1 hj h').le
+        · subst h'; exact Nat.le_refl _
+      rw [List.getElem?_eq_getElem hr1, Option.getD_some] at h2
+      omega
+
+open scoped Rel.Core.Rel in
+/-- **`last` of `Λ(G)` is `G`'s greatest image**: `dom(G) Λ(G) unsnoc π₂ V` relates `j` to `V` of the `p` with `G j p` and
+no image above it; the ascending list exists as `Int64` is finite (`lamDen_total`). -/
+theorem lamLast_iff {D : Obj} (G : _root_.Rel (Obj.El .long) (Obj.El .long)) (V : _root_.Rel (Obj.El .long) (Obj.El D))
+    (j : Obj.El .long) (d : D.El) :
+    ((𝟙 _ ⊓ G ≫ flip G) ≫ Lang.lamDen G ≫ flip (Core.Rel.graph fun p : Obj.El (.prod (.arr .long) .long) => p.1 ++ [p.2]) ≫
+      Core.Rel.graph Prod.snd ≫ V) j d ↔ ∃ p, G j p ∧ (∀ q, G j q → ¬ Obj.lt .long p q) ∧ V p d := by
+  constructor
+  · rintro ⟨_, ⟨rfl, -⟩, ys, hl, ⟨zs, z⟩, hz, p, hp, hv⟩
+    simp only [flip, Core.Rel.graph] at hz hp
+    subst hz; subst hp
+    obtain ⟨hs, hm⟩ := (Lang.lamDen_iff _ _ _).1 hl
+    refine ⟨p, (hm p).1 (by simp), fun q hq hlt => ?_, hv⟩
+    rcases List.mem_append.1 ((hm q).2 hq) with hq' | hq'
+    · exact Obj.lt_asymm _ ((List.pairwise_append.1 hs).2.2 q hq' p (by simp)) hlt
+    · simp only [List.mem_singleton] at hq'; subst hq'; exact Obj.lt_irrefl _ _ hlt
+  · rintro ⟨p, hp, hmax, hv⟩
+    obtain ⟨ys, hys⟩ := Lang.lamDen_total G j ((List.finRange (2 ^ 64)).map fun i => (UInt64.ofFin i).toInt64)
+      (fun q _ => List.mem_map.2 ⟨q.toUInt64.toFin, List.mem_finRange _, by simp⟩) (fun q r _ _ e => Obj.key_inj _ q r e)
+    obtain ⟨hs, hm⟩ := (Lang.lamDen_iff _ _ _).1 hys
+    have hpm := (hm p).2 hp
+    have hne : ys ≠ [] := fun h => by simp [h] at hpm
+    have e := List.dropLast_append_getLast hne
+    have hlast : ys.getLast hne = p := by
+      by_contra hne'
+      have hin : p ∈ ys.dropLast := by
+        rw [← e] at hpm
+        rcases List.mem_append.1 hpm with h | h
+        · exact h
+        · simp only [List.mem_singleton] at h; exact absurd h.symm hne'
+      have hs' := hs; rw [← e] at hs'
+      exact hmax _ ((hm _).1 (List.getLast_mem hne)) ((List.pairwise_append.1 hs').2.2 p hin _ (by simp))
+    refine ⟨j, ⟨rfl, p, hp, hp⟩, ys, hys, (ys.dropLast, p), ?_, p, rfl, hv⟩
+    simp only [flip, Core.Rel.graph]; rw [← hlast]; exact e.symm
+
 /-- **`distinctText x` denotes `distinctDen`**: each operator's law in turn (`lam_den`, `atRow_den`, `comp_holds`,
 `ran_holds`, `asc_holds`, `dom_holds`); `at(0)` of `Λ(x°)` is the least position (`head_firsts`), whose list
 exists as `x` has finitely many keys (`lamDen_total`). -/
@@ -161,16 +237,17 @@ theorem keysArePos_pos {B : Obj} {x : Tab .long B} (h : x.keysArePos = .ok true)
   rw [e]
   exact Int64.toInt_ofNat_of_lt (by omega)
 
-/-- **`distinctRuns x` denotes `distinctDen`** where it answers: the keys are the positions (`keysArePos_pos`), so
-`firstsDen x` is the positions in `kseen`'s firsts `F` (`firsts_spec`: no earlier row of equal code, and equal codes
-are equal values, `Vals.seenKey_iff_row`), `F` ascends, so `asc` numbers them `0 … k-1` (`lt_sorted_unique`), and
-row `r` of the answer is `x`'s value at `F[r]` (`ValsB.gather_row`). -/
-theorem distinctRuns_holds {B : Obj} {x t : Tab .long B} (h : x.distinctRuns = .ok (some t)) (wx : x.WF)
-    (j : Obj.El .long) (b : B.El) : t.Holds j b ↔ distinctDen x.Holds j b := by
+/-- **What `runsOf` answering means**: the frame is short, its keys passed `keysArePos`, and `kseen` answered on its
+values with `k` groups whose first rows are `f`. -/
+theorem runsOf_ok {B : Obj} {x : Tab .long B} {k : Nat} {f : Enc} (h : x.runsOf = .ok (some (k, f))) :
+    x.n.toNat < 2 ^ 63 ∧ x.keysArePos = .ok true ∧
+      ∃ es g, ValsB.cols x.val = .ok es ∧ kseen x.n es = .ok (k, g, f) := by
   have hn : x.n.toNat < 2 ^ 63 := by
     by_contra hn
-    simp only [distinctRuns, show 2 ^ 63 ≤ x.n.toNat by omega, ↓reduceIte, pure, Except.pure, Except.ok.injEq, reduceCtorEq] at h
-  simp only [distinctRuns, show ¬ 2 ^ 63 ≤ x.n.toNat by omega, ↓reduceIte] at h
+    simp only [runsOf, show 2 ^ 63 ≤ x.n.toNat by omega, ↓reduceIte, pure, Except.pure, Except.ok.injEq,
+      reduceCtorEq] at h
+  simp only [runsOf, show ¬ 2 ^ 63 ≤ x.n.toNat by omega, ↓reduceIte] at h
+  refine ⟨hn, ?_⟩
   cases hk : x.keysArePos with
   | error e => simp [hk, bind, Except.bind] at h
   | ok v =>
@@ -182,15 +259,32 @@ theorem distinctRuns_holds {B : Obj} {x t : Tab .long B} (h : x.distinctRuns = .
   cases hks : kseen x.n es with
   | error e => simp [hk, hes, hks, bind, Except.bind, pure, Except.pure] at h
   | ok r =>
-  obtain ⟨k, g, f⟩ := r
+  obtain ⟨k', g, f'⟩ := r
+  simp [hk, hes, hks, bind, Except.bind, pure, Except.pure] at h
+  obtain ⟨h1, h2⟩ := h
+  subst h1 h2
+  exact ⟨by first | rfl | exact hk, es, g, by first | rfl | exact hes, by first | exact hks | rfl⟩
+
+/-- **`distinctRuns x` denotes `distinctDen`** where it answers: the keys are the positions (`keysArePos_pos`), so
+`firstsDen x` is the positions in `kseen`'s firsts `F` (`firsts_spec`: no earlier row of equal code, and equal codes
+are equal values, `Vals.seenKey_iff_row`), `F` ascends, so `asc` numbers them `0 … k-1` (`lt_sorted_unique`), and
+row `r` of the answer is `x`'s value at `F[r]` (`ValsB.gather_row`). -/
+theorem distinctRuns_holds {B : Obj} {x t : Tab .long B} (h : x.distinctRuns = .ok (some t)) (wx : x.WF)
+    (j : Obj.El .long) (b : B.El) : t.Holds j b ↔ distinctDen x.Holds j b := by
+  simp only [distinctRuns, bind, Except.bind] at h
+  cases hr : x.runsOf with
+  | error e => simp [hr] at h
+  | ok o =>
+  rcases o with _ | ⟨k, f⟩
+  · simp [hr, pure, Except.pure] at h
+  obtain ⟨hn, hk, es, g, hes, hks⟩ := runsOf_ok hr
   cases hP : Arr.pos k.toUSize with
-  | error e => simp [hk, hes, hks, hP, bind, Except.bind] at h
+  | error e => simp [hr, hP] at h
   | ok P =>
   cases hy : ValsB.gather k.toUSize f x.val with
-  | error e => simp [hk, hes, hks, hP, hy, bind, Except.bind] at h
+  | error e => simp [hr, hP, hy] at h
   | ok y =>
-  simp only [hk, hes, hks, hP, hy, bind, Except.bind, pure, Except.pure, Except.ok.injEq, Option.some.injEq,
-    Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  simp only [hr, hP, hy, pure, Except.pure, Except.ok.injEq, Option.some.injEq] at h
   subst h
   -- the firsts `F` of the codes and what they are
   obtain ⟨hkF, -, hf⟩ := kseen_ok hks
