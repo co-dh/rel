@@ -1,33 +1,9 @@
 import Rel.Lang.Laws.PermConv
-import Rel.Run.Lang.Embed
-import Rel.Run.Lang.Expand
-import Rel.Lang.GenSound
-import Rel.Lang.ConvSpec
-import Rel.Lang.RowDen
-import Rel.Lang.Laws.Power
-import Rel.Lang.Laws.Absorb
-import Rel.Lang.Den
-import Rel.Core.Allegory
-import Rel.Lang.Laws.Ecomp
-import Rel.Lang.Laws.EstMap
-import Rel.Lang.Laws.FoldUP
-import Rel.Lang.PreludeRows
-import Rel.Core.Fix
-import Rel.Core.Step
 import Rel.Lang.PreludeSuffix
-import Rel.RepSums
-import Rel.Lang.PreludeConcat
 import Rel.Lang.PreludeTails
 import Rel.Lang.PreludeSetify
-import Rel.ObjOrder
-import Rel.Lang.PreludeLoop
-import Rel.Lang.PreludeDfn
-import Rel.Lang.PreludeOrd
 import Rel.Lang.PreludeThinL
-import Rel.Lang.PreludePositions
 import Rel.Lang.PreludeMerge
-import Rel.Lang.PreludeTakeDrop
-import Lean
 
 /-! # Laws of freyd §6.6 `AOP/A6_6e_Quicksort.lean`, on the concrete core
 

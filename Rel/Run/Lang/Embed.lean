@@ -181,45 +181,10 @@ def convRow (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let pr ← Meta.mkEqSymm (mkAppN (mkConst `Rel.Lang.Prim.den_conv) #[r, mem, toExpr t, toExpr r', hc, h', A, B, ss])
   return some (mkApp4 (mkConst `Rel.Lang.Prim.den) (toExpr r') B A ss, pr)
 
-/-- One premise proof of a calc step (CALC-LEAN G1, `REL_CALC_EMIT`): a hypothesis of the theorem (`hyp`), or a
-    certified sibling theorem (`sib`) with its instantiated objects, arguments, and hypothesis indices. -/
-inductive EmitPrem where
-  | hyp (idx : Nat)
-  | sib (law : Lean.Name) (objs : Array Lean.Expr) (args : Array Lean.Expr) (hyps : Array Nat)
-
-/-- One calc step as `certifyCalc` proved it (CALC-LEAN G1, `REL_CALC_EMIT`), every term abstracted over the theorem's `σ`
-    (if generic) and `ρ`: its sides as `Tm.den`, `unfold` if a `≜` step, else the theorem it cites (its `rel`; none for
-    the hypothesis `hyp`) with its objects, argument denotations, and premise proofs. -/
-structure EmitStep where
-  isEq : Bool
-  a : Lean.Expr
-  b : Lean.Expr
-  unfold : Option String := none
-  law : Option Lean.Name := none
-  hyp : Nat := 0
-  objs : Array Lean.Expr := #[]
-  args : Array Lean.Expr := #[]
-  prems : Array EmitPrem := #[]
-  tactic : Option Syntax := none
-
-/-- A calc theorem as `certifyCalc` proved it: the row at `p`, its statement and hypotheses as props (abstracted as
-    `EmitStep`'s terms are), and its steps. -/
-structure EmitThm where
-  t : String
-  p : Pos
-  eq : Bool
-  vars : List String
-  generic : Bool
-  stmt : Lean.Expr
-  prems : Array Lean.Expr
-  steps : Array EmitStep
-
 /-- `denSimp`'s simp set, built once, and simp's state (its cache of every subterm read) kept across the calls of one
     theorem's calc (`certifyCalc`): a step's law and sides are read again by each context `lawInContext` tries and by
     the rebuilt step, whose context's factors are the step's own. -/
 structure DenMemo where
-  /-- CALC-LEAN G1 (`REL_CALC_EMIT`): where `certifyCalc` leaves each calc theorem it certified, for `emitPatches`. -/
-  emit : Option (IO.Ref (Array EmitThm)) := none
   ctx : Meta.Simp.Context
   state : IO.Ref Meta.Simp.State
   /-- `termAt`'s `Tm.instObj` read at the calc's `σ`, by term. -/
@@ -230,68 +195,10 @@ structure DenMemo where
       as its `rel` in one and as its body in the other is one term to neither `rw` nor `grw`. -/
   fold : Option (Meta.Simp.Context × IO.Ref Meta.Simp.State) := none
 
-/-- Denotation equations for a fused definition, indexed by the source declaration named in a `≜` step. -/
-initialize unfoldRules : SimpleScopedEnvExtension (Name × Name) (NameMap (List Name)) ←
-  registerSimpleScopedEnvExtension {
-    name := `relUnfoldRules
-    initial := {}
-    addEntry := fun rules (source, thm) => rules.insert source (thm :: (rules.find? source).getD []) }
-
-syntax (name := relUnfoldAttr) "rel_unfold " ident : attr
-
-initialize registerBuiltinAttribute {
-  name := `relUnfoldAttr
-  descr := "denotation equation for unfolding a fused Rel definition"
-  add := fun decl stx kind => do
-    let `(attr| rel_unfold $source:ident) := stx | throwErrorAt stx "expected a Rel definition"
-    let source ← Elab.realizeGlobalConstNoOverloadWithInfo source
-    discard <| (({} : Meta.SimpTheorems).addConst decl).run {} {}
-    unfoldRules.add (source, decl) kind }
-
-def unfoldRowLiteral (r : Lean.Expr) : MetaM Lean.Expr := do
-  if r.hasFVar then return r
-  let r ← Meta.whnf r
-  let some (Lean.Expr.lit (.strVal sym)) := r.getAppArgs[0]? | return r
-  let some row := Prim.find? sym | return r
-  let literal := toExpr row
-  return if ← Meta.isDefEq literal r then literal else r
-
-/-- The elaborator writes a primitive as a constructor literal. Index an unfold equation by that same primitive,
-    and evaluate the instantiated objects on the right before simp reads its denotation. -/
-def addUnfoldRule (rules : Meta.SimpTheorems) (decl : Name) : MetaM Meta.SimpTheorems := do
-  let info ← getConstInfo decl
-  let thm := mkConst decl (info.levelParams.map Level.param)
-  Meta.forallTelescopeReducing info.type fun xs ty => do
-    let some (_, lhs, rhs) := ty.eq? | return ← rules.addConst decl
-    unless lhs.isAppOfArity `Rel.Lang.Prim.den 4 do return ← rules.addConst decl
-    let #[row, a, b, args] := lhs.getAppArgs | return ← rules.addConst decl
-    if row.hasFVar then return ← rules.addConst decl
-    let row ← unfoldRowLiteral row
-    let lhs := mkApp4 lhs.getAppFn row a b args
-    let rhs ← Meta.transform (← objNorm rhs) (pre := fun e => do
-      if let some (A, B, _, t) := e.app4? ``cast then
-        if ← Meta.isDefEq A B then return .visit t
-      if let some (r, a, b, xs) := e.app4? `Rel.Lang.Prim.den then
-        let row ← unfoldRowLiteral r
-        if row != r then return .visit (mkApp4 e.getAppFn row a b xs)
-      return .continue)
-    let eq ← Meta.mkEq lhs rhs
-    let proof ← Meta.mkExpectedTypeHint (mkAppN thm xs) eq
-    let rules ← rules.add (.other decl) info.levelParams.toArray (← Meta.mkLambdaFVars xs proof)
-    -- `convTm` may already have written a named converse as its companion row. Lift the same proof through flip.
-    let some (companion, h) ← convRow (← Meta.mkAppM ``flip #[lhs]) | return rules
-    let #[companionRow, _, _, _] := companion.getAppArgs | return rules
-    if companionRow == row then return rules
-    let flipAt ← Meta.withLocalDeclD `R (← Meta.inferType lhs) fun R => do
-      Meta.mkLambdaFVars #[R] (← Meta.mkAppM ``flip #[R])
-    let proof ← Meta.mkEqTrans (← Meta.mkEqSymm h) (← Meta.mkCongrArg flipAt proof)
-    rules.add (.other (decl ++ `converse)) info.levelParams.toArray (← Meta.mkLambdaFVars xs proof)
-
-def DenMemo.new (extra : List Name := []) : MetaM DenMemo := do
+def DenMemo.new : MetaM DenMemo := do
   let rules ← [`Relation.comp_assoc, `Relation.flip_comp,`Rel.Core.Rel.recip_union,
     `flip_flip, `Rel.Core.Rel.rpair_proj_recip,
     `Rel.Core.Rel.rpair_fst_recip, `Rel.Core.Rel.rpair_snd_recip].foldlM (fun s n => s.addConst n) (← denRules)
-  let rules ← extra.foldlM addUnfoldRule rules
   -- `R/S` unfolded to its `(S°\R°)°`: else `recip_recip` reads the reducible `(R/S)°` as `(S°\R°)°°` and leaves
   -- `S°\R°`, so a citation's `((R/S)°)°` ends as `(S°\R°)°` with its operands simplified, where `R/S` kept them
   let rules ← rules.addDeclToUnfold `Rel.Lang.rdivDen
@@ -360,27 +267,11 @@ partial def convRows (r : Meta.Simp.Result) : MetaM Meta.Simp.Result := do
 /-- `a = b` for two denotations that differ only in how a composition is bracketed (a `≜` step unfolds a definition
     into a chain written flat): both sides read by `denSimp`, whose discharger drops a product's guard (`R×S` against
     the relator's `⟨π₁R, π₂S⟩`, `Tm.prodUni_dom_comp_den`), which a simp without one leaves. -/
-def denAssocEq (m : DenMemo) (a b : Lean.Expr) (converses := false) : MetaM (Option Lean.Expr) := do
+def denAssocEq (m : DenMemo) (a b : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let ra ← denSimp m a
   let rb ← denSimp m b
-  let (ra, rb) ← if ← Meta.isDefEq ra.expr rb.expr then pure (ra, rb) else do
-    unless converses do return none
-    let (ra', rb') := (← convRows ra, ← convRows rb)
-    unless (ra'.expr != ra.expr || rb'.expr != rb.expr) && (← Meta.isDefEq ra'.expr rb'.expr) do return none
-    pure (ra', rb')
+  unless ← Meta.isDefEq ra.expr rb.expr do return none
   some <$> Meta.mkEqTrans (← ra.getProof) (← Meta.mkEqSymm (← rb.getProof))
-
-/-- A second comparison for `≜` only, using the equations proved for the named definition's fused row. -/
-def denUnfoldEq (n : Name) (env : Option Env) (name : String) (a b : Lean.Expr) :
-    MetaM (Option Lean.Expr) := do
-  let some env := env | return none
-  let source := if (env.defs.lookup name).isSome || (env.defs.lookup (Parse.infixKey name)).isSome then
-      Parse.constOf n name
-    else match env.res name with
-      | .ext e => e.const
-      | _ => Parse.constOf n name
-  let some rules := (unfoldRules.getState (← getEnv)).find? source | return none
-  denAssocEq (← DenMemo.new rules) a b (converses := true)
 
 /-- Use syntactic (reducible) equality first, then expose the denotation equations and evaluate typed variable lookups,
     reading compositions modulo bracketing (`comp_assoc`): a chain is written flat, so a law's `A B` with `B` a chain
@@ -435,16 +326,13 @@ def calcMatch (m : DenMemo) (proof ty : Lean.Expr) (subst : Bool) : MetaM (Optio
   let some p := (← bySimp pc (← Meta.inferType pc) true).toOption | restoreKeepEnv s; return none
   return some p
 
-/-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`.
-    Returns the instantiated proof and the indices of the hypotheses consumed from `hyps`. -/
-partial def calcMatchUnder (m : DenMemo) (hyps : List (Lean.Expr × Nat)) (h premise : Lean.Expr) (subst : Bool) :
-    MetaM (Option (Lean.Expr × Array Nat)) := do
+/-- `calcMatch` of `h` after its own hypotheses (a sibling `if` premises) are each given by one of `hyps`. -/
+partial def calcMatchUnder (m : DenMemo) (hyps : List Lean.Expr) (h premise : Lean.Expr) (subst : Bool) :
+    MetaM (Option Lean.Expr) := do
   -- `whnfCore`: `whnf` unfolds the conclusion `le R S` (now `R ≤ S`, a `∀`) into a hypothesis
-  let .forallE _ dom _ _ := ← Meta.whnfCore (← Meta.inferType h) |
-    return (← calcMatch m h premise subst).map (·, #[])
-  let some (a, idx) ← hyps.findSomeM? fun (x, i) => return (← calcMatch m x dom subst).map (·, i) | return none
-  let some (pr, rest) ← calcMatchUnder m hyps (mkApp h a) premise subst | return none
-  return some (pr, #[idx] ++ rest)
+  let .forallE _ dom _ _ := ← Meta.whnfCore (← Meta.inferType h) | calcMatch m h premise subst
+  let some a ← hyps.findSomeM? (calcMatch m · dom subst) | return none
+  calcMatchUnder m hyps (mkApp h a) premise subst
 
 /-- `isDefEq` of a sibling's pattern against a premise whose `°` `denSimp` pushed inward: `?x°` against `A ∪ B` takes
     `?x := (A ∪ B)°` (`°` is `flip`, which reducible unification does not invert), the arguments of equal heads
@@ -479,7 +367,7 @@ def dropCasts (e : Lean.Expr) : MetaM Lean.Expr :=
     return if same then .done t else .continue)
 
 /-- The parameter reads `ρ k P Q` of the simp results `es`, each once, in parameter order (`k`, not the order simp's result
-    first reads them), with their `k`: `genCore` and `emitPatches` bind each as a variable `R`. -/
+    first reads them), with their `k`: `genCore` binds each as a variable `R`. -/
 def paramReads (ρ : Lean.Expr) (es : Array Lean.Expr) : MetaM (Except String (Array Lean.Expr × Array Nat)) := do
   let mut ps : Array Lean.Expr := #[]
   for e in es do
@@ -499,11 +387,11 @@ def paramReads (ρ : Lean.Expr) (es : Array Lean.Expr) : MetaM (Except String (A
 
 /-- The valuation at which the certified sibling `pr` (`∀ ρ, … → concl ρ`, parameters the variables `0 … n-1`) concludes
     `premise`: `concl` at a free valuation `v`, simplified, each lookup `v k A B` a metavariable, unified with the
-    simplified premise; then `ρ` with each `k` bound to what its metavariable took and the bound relation arguments;
+    simplified premise; then `ρ` with each `k` bound to what its metavariable took;
     `none` when the match leaves a parameter open. Simp does not rewrite a lookup of a metavariable's binding, so the
     match runs on lookups. -/
 def siblingValuation (m : DenMemo) (pr ρ premise : Lean.Expr) (n : Nat) :
-    MetaM (Option (Lean.Expr × Array Lean.Expr)) := do
+    MetaM (Option Lean.Expr) := do
   let found : Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr)) ← Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
     let concl ← Meta.forallTelescope (← Meta.inferType (mkApp pr v)) fun _ t => pure t
     let .fvar vf := v | throwError "#rel_compile: siblingValuation: the bound valuation {v} is not a local"
@@ -533,55 +421,37 @@ def siblingValuation (m : DenMemo) (pr ρ premise : Lean.Expr) (n : Nat) :
     some <$> (← seen.get).mapM fun (k, A, B, x) => return (k, A, B, ← instantiateMVars x)
   let some found := found | return none
   let mut ρ' := ρ
-  let mut args : Array Lean.Expr := #[]
   for k in [0:n] do
     -- a parameter the match leaves open places no instance: the next candidate is tried, and if none places one the
     -- caller names the premise; an error here would end the search at the first such row
     let some (_, A, B, x) := found.find? (·.1 == k) | return none
     if x.isMVar then return none
     ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, A, B, x]
-    args := args.push x
-  return some (ρ', args)
+  return some ρ'
 
 /-- A certified sibling `c` proving `premise`, with its object arguments inferred from the premise when needed; its
-    own hypotheses are given by `hyps`, the theorem's. Returns `(proof, objs, args, hypIndices)`. -/
-def siblingProof (m : DenMemo) (ρ : Lean.Expr) (σs : List (Lean.Expr × Array Lean.Expr))
-    (hyps : List (Lean.Expr × Nat)) (premise : Lean.Expr)
-    (c : Name) (sig : Expand.ThmSig) (subst : Bool) :
-    TermElabM (Option (Lean.Expr × Array Lean.Expr × Array Lean.Expr × Array Nat)) := do
+    own hypotheses are given by `hyps`, the theorem's. -/
+def siblingProof (m : DenMemo) (ρ : Lean.Expr) (σs : List Lean.Expr) (hyps : List Lean.Expr) (premise : Lean.Expr)
+    (c : Name) (sig : Expand.ThmSig) (subst : Bool) : TermElabM (Option Lean.Expr) := do
   let ph := sig.vars.map (·.2)
-  let at? (σ : Option (Lean.Expr × Array Lean.Expr)) :
-      TermElabM (Option (Lean.Expr × Array Lean.Expr × Array Lean.Expr × Array Nat)) := do
-    let pr := σ.elim (mkConst c) (fun (s, _) => mkApp (mkConst c) s)
-    let os := ph.toArray.mapIdx fun i a =>
-      (σ.bind fun (_, arr) => arr[i]?).getD (Expand.oE (.atom a))
-    unless subst do
-      let some (h, hs) ← calcMatchUnder m hyps (mkApp pr ρ) premise subst | return none
-      let args ← if sig.params.isEmpty then pure #[] else
-        let concl ← Meta.forallTelescopeReducing (← Meta.inferType (mkApp pr ρ)) fun _ t => pure t
-        let r ← denSimp m concl
-        match ← paramReads ρ #[r.expr] with
-        | .ok (ps, _) => pure ps
-        | .error _ => return none
-      return some (h, os, args, hs)
-    let some (ρ', args) ← siblingValuation m pr ρ premise sig.params.length | return none
-    let some (h, hs) ← calcMatchUnder m hyps (mkApp pr ρ') premise subst | return none
-    return some (h, os, args, hs)
+  let at? (σ : Option Lean.Expr) : TermElabM (Option Lean.Expr) := do
+    let pr := σ.elim (mkConst c) (mkApp (mkConst c))
+    unless subst do return ← calcMatchUnder m hyps (mkApp pr ρ) premise subst
+    let some ρ' ← siblingValuation m pr ρ premise sig.params.length | return none
+    calcMatchUnder m hyps (mkApp pr ρ') premise subst
   if ph.isEmpty then return ← at? none
   for σ in σs do
     if let some h ← at? (some σ) then return some h
   Meta.withNewMCtxDepth do
     let os ← ph.mapM fun _ => Meta.mkFreshExprMVar (mkConst ``Rel.Obj)
-    let σ ← Meta.mkListLit (mkConst ``Rel.Obj) os
-    let some (h, _, args, hs) ← at? (some (σ, os.toArray)) | return none
+    let some h ← at? (some (← Meta.mkListLit (mkConst ``Rel.Obj) os)) | return none
     for (o, a) in os.zip ph do
       if let .mvar m ← instantiateMVars o then m.assign (Expand.oE (.atom a))
-    let os' ← os.toArray.mapM instantiateMVars
     -- a metavariable of the premise is the caller's (a citation's free object, `elems ∋`), which the step match
     -- assigns; only one this search made and left open rejects the proof
     let own ← Meta.getMVars (← instantiateMVars premise)
     let h ← instantiateMVars h
-    return if (← Meta.getMVars h).all own.contains then some (h, os', args, hs) else none
+    return if (← Meta.getMVars h).all own.contains then some h else none
 
 /-- An equal pair is `⊑`: a `=` step inside a `⊑` chain. -/
 def leOfEq (h : Lean.Expr) : MetaM Lean.Expr := do
@@ -1058,8 +928,8 @@ where
         go i (b.instantiate1 (.fvar id)) (xs.push (.fvar id))
 
 /-- The theorem `t` of the program `n` with steps `:= why` then `x` (`theorem t : e = f := calc …`) certified as the chain
-    of its steps, `n.proof.t`: a `≜ m` step compares denotations after expansion, using registered equations for fused
-    rows if needed. A step citing a theorem uses that theorem's own `….proof.m`. A chain with a `⊑` step
+    of its steps, `n.proof.t`: a `≜ m` step compares denotations after expansion, modulo bracketing (`denAssocEq`).
+    A step citing a theorem uses that theorem's own `….proof.m`. A chain with a `⊑` step
     (goal `e ⊑ f`) joins by `le_trans`, each `=` step lifted by `leOfEq`.
     A citation can use the elaborated hypotheses and previously certified theorems; a step citing the hypothesis `h`
     takes its premise as the law, matched like a theorem's (whole step, else `lawInContext`). -/
@@ -1099,30 +969,18 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     let objAt (σ : Lean.Expr) (o : Obj) := mkApp3 (mkConst ``Rel.Obj.inst) (toExpr cert.ph) σ (Expand.oE o)
     -- the chain so far and whether its proof is `⊑` (else `=`)
     let mut acc : Option (Lean.Expr × Bool) := none
-    -- `REL_CALC_EMIT`: each step's citation, objects, arguments, and premise proofs for `emitPatches`
-    let relOfProof : Name → Option Name
-      | .str (.str h "proof") t => some ((h.str t).str "rel")
-      | _ => none
-    let stepsOut ← IO.mkRef (#[] : Array EmitStep)
-    let objRef ← IO.mkRef (#[] : Array Lean.Expr)
-    let argRef ← IO.mkRef (#[] : Array Lean.Expr)
-    let premRef ← IO.mkRef (#[] : Array EmitPrem)
-    let ab (e : Lean.Expr) : MetaM Lean.Expr := Meta.mkLambdaFVars (args.extract 0 arity) e
-    let hypsIdx := premises.toList.zipIdx
+    let hyps := premises.toList
     for (q, isEq, _, w) in steps do
-      objRef.set #[]; argRef.set #[]; premRef.set #[]
       let tactic := match w with | .thm _ _ _ _ tac | .hyp _ _ _ tac => tac | .unfold .. => none
       let some l := cert.links.find? (·.sides.1 == q) | throwError "#rel_compile: no elaborated step at {q}"
-      let (oa, ob, a, b) ← sidesAt m.inst ρ l.sides σ cert.ph
+      let (_, _, a, b) ← sidesAt m.inst ρ l.sides σ cert.ph
       let stepProp (x y : Lean.Expr) : MetaM Lean.Expr :=
         if isEq then Meta.mkEq x y
         else Meta.mkAppM ``LE.le #[x, y]
       let step ← match w with
-        | .unfold _ name =>
+        | .unfold .. =>
           let r ← if ← Meta.isDefEq a b then Meta.mkEqRefl a else
-            let some r ← (do
-              if let some r ← denAssocEq m a b then return some r
-              denUnfoldEq n cert.env name a b) |
+            let some r ← denAssocEq m a b |
               return .error s!"step at {q}: `≜ {why w}` unfolds a definition, but both sides are not one term: {← Meta.ppExpr a} and {← Meta.ppExpr b}"
             pure r
           if isEq then pure r else leOfEq r
@@ -1153,7 +1011,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           for (⟨A, B, x⟩, k) in l.args.zipIdx do
             let (a, b, den) ← termAt m.inst ρ σa cert.ph q s!"argument {k + 1} of {why w}" A B x
             ρ' := mkAppN (mkConst `Rel.Lang.Val.bind) #[ρ', toExpr k, a, b, den]
-            argRef.modify (·.push den)
           let mut σ' := σ
           if subst then
             let mut os := #[]
@@ -1165,7 +1022,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
                 let m ← Meta.mkFreshExprMVar (mkConst ``Rel.Obj)
                 opens := opens ++ [(m, ph)]
                 os := os.push m
-            objRef.set os
             σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) os.toList)
           -- a generic law cited without arguments: each of its objects is open, since its object variables are its
           -- own and not the caller's by position (`concatFold` at `[[α]]` and at `[[β]]` in one calc)
@@ -1173,7 +1029,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             unless ph.isEmpty do
               let os ← ph.mapM fun a => do pure (← Meta.mkFreshExprMVar (mkConst ``Rel.Obj), a)
               opens := opens ++ os
-              objRef.set (os.map (·.1)).toArray
               σ' := some (← Meta.mkListLit (mkConst ``Rel.Obj) (os.map (·.1)))
           if (cite w).isSome then
             if let .forallE _ dom _ _ := (← Meta.inferType pr) then
@@ -1181,30 +1036,16 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
                 let some σ := σ' | return .error s!"step at {q}: {label} requires an object substitution"
                 pr := mkApp pr σ
             pr := mkApp pr ρ'
-            if !subst then
-              if let some sig := (cite w).bind (siblings.lookup ·) then
-                unless sig.params.isEmpty do
-                  let concl ← Meta.forallTelescopeReducing (← Meta.inferType pr) fun _ t => pure t
-                  let r ← denSimp m concl
-                  if let .ok (ps, _) ← paramReads ρ #[r.expr] then argRef.set ps
           let mut ty ← Meta.inferType pr
-          let curObjs ← objRef.get
-          let objectLists : List (Lean.Expr × Array Lean.Expr) :=
-            (σ.map fun s => (s, cert.ph.toArray.map fun a => objAt s (.atom a))).toList ++
-            (σ'.map fun s => (s, if curObjs.isEmpty then cert.ph.toArray.map fun a => objAt s (.atom a) else curObjs)).toList
           while true do
             let .forallE _ premise body _ := ty | break
-            let h ← hypsIdx.findSomeM? fun (x, i) => return (← calcMatch m x premise subst).map (·, EmitPrem.hyp i)
+            let h ← hyps.findSomeM? (calcMatch m · premise subst)
             let h ← if h.isSome then pure h else
-              siblings.findSomeM? fun (c, sig) => do
-                let some (p, os, as, hs) ← siblingProof m ρ objectLists hypsIdx premise c sig subst | return none
-                let some relC := relOfProof c | return none
-                return some (p, EmitPrem.sib relC os as hs)
-            let some (h, ep) := h |
+              siblings.findSomeM? fun (c, sig) => siblingProof m ρ (σ.toList ++ σ'.toList) hyps premise c sig subst
+            let some h := h |
               return .error s!"step at {q}: {label} requires the premise {← Meta.ppExpr premise}, with no matching hypothesis or certified theorem"
             pr := mkApp pr h
             ty := body.instantiate1 h
-            premRef.modify (·.push ep)
           let expected ← stepProp a b
           let proof ← match tactic with
             | some tac => match ← closeByTactic pr expected tac with
@@ -1240,21 +1081,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           let proof ← instantiateMVars proof
           if proof.hasExprMVar then return .error s!"step at {q}: {label} leaves an object of the citation unsolved"
           pure proof
-      if tm.any (·.emit.isSome) then
-        let (unfold, law, hyp) := match w with
-          | .thm _ m c .. => (none, some ((c.getD (n ++ Name.mkSimple m)) ++ `rel), 0)
-          | .hyp _ _ i _ => (none, none, i)
-          | .unfold _ name => (some name, none, 0)
-        let od ← (← objRef.get).mapM fun d => do ab (← instantiateMVars d)
-        let ad ← (← argRef.get).mapM fun d => do ab (← instantiateMVars d)
-        let pd ← (← premRef.get).mapM fun
-          | .hyp i => return EmitPrem.hyp i
-          | .sib c os as hs => do
-            let os ← os.mapM fun d => do ab (← instantiateMVars d)
-            let as ← as.mapM fun d => do ab (← instantiateMVars d)
-            return EmitPrem.sib c os as hs
-        stepsOut.modify (·.push {
-          isEq, a := ← ab a, b := ← ab b, unfold, law, hyp, objs := od, args := ad, prems := pd, tactic })
       acc ← match acc with
         | none => pure (some (step, !isEq))
         | some (s, sLe) =>
@@ -1264,15 +1090,6 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             pure (some (← Meta.mkAppM `le_trans #[s, step], true))
     let some (chain, chainLe) := acc | throwError "#rel_compile: theorem {t} has no steps"
     let chain ← if !eq && !chainLe then leOfEq chain else pure chain
-    if let some e := tm.bind (·.emit) then
-      let chkProp (c : Expand.Chk) : TermElabM Lean.Expr := do
-        let (_, _, r, s) ← sidesAt m.inst ρ c σ cert.ph
-        let (_, _, _, isEq, _, _, _) := c
-        ab (← if isEq then Meta.mkEq r s else Meta.mkAppM ``LE.le #[r, s])
-      let stmt ← chkProp cert.statement
-      let prems ← cert.premises.toArray.mapM chkProp
-      let steps ← stepsOut.get
-      e.modify (·.push { t, p, eq, vars := cert.sig.vars.map (·.1), generic, stmt, prems, steps })
     pure (.ok (← Meta.mkLambdaFVars args chain))
   let value ← match value with | .ok v => pure v | .error e => return some s!"{t}: {e}"
   unless ← Meta.isDefEq (← Meta.inferType value) goal do
@@ -1358,8 +1175,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
   unless unproved.isEmpty do throwError "{"\n".intercalate unproved}"
 
 /-- Read `prog` as the program `n`, whose scope is `ns` with `os` open, after the programs `homes` it reads. -/
-def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : List OpenDecl)
-    (deferLaws : Option (IO.Ref (Array Expand.RelatorObligation)) := none) :
+def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : List OpenDecl) :
     CommandElabM Expand.Read := do
   let env ← getEnv
   let opts ← getOptions
@@ -1374,7 +1190,7 @@ def readAt (n : Name) (prog : Program) (homes : List Name) (ns : Name) (os : Lis
   let calls ← liftTermElabM reg.call?
   let seen (c : Name) := !n.isPrefixOf c
   match ← liftTermElabM (Expand.read (fun c => if seen c then calls c else none) progs prog n resOf
-    (thmSigs := fun c => if seen c then reg.thms.lookup c else none) (deferLaws := deferLaws)).run with
+    (thmSigs := fun c => if seen c then reg.thms.lookup c else none)).run with
   | .error e => throwError "{e}"
   | .ok r => pure r
 
@@ -1960,7 +1776,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   -- `nil` starts at the `1` in scope (`Env.one`) though no token names it, so its home is read too
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
-  let r ← withRef stx (readAt n prog homes ns os none)
+  let r ← withRef stx (readAt n prog homes ns os)
   let thms := r.2.2.2.1
   let inScope := reg.thms.filterMap fun (c, sig) =>
     match c with

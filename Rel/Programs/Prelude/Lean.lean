@@ -1,5 +1,3 @@
-import Rel.Lang.Den
-import Rel.Core.Allegory
 -- the program-module linter (`progLinter`) runs only where `RelAttr` is imported; `RelAttr` is no `module`, so
 -- neither is this file
 import Rel.Lang.RelAttr

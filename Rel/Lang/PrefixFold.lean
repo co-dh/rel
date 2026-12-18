@@ -1,18 +1,10 @@
-import Rel.Lang.PreludeRows
 import Rel.Run.Lang.Embed
-import Rel.Run.Lang.Expand
 import Rel.Lang.GenSound
 import Rel.Lang.ConvSpec
-import Rel.Lang.RowDen
 import Rel.Lang.Laws.Power
-import Rel.Lang.Laws.Absorb
-import Rel.Lang.Den
-import Rel.Core.Allegory
 import Rel.Lang.Laws.Ecomp
 import Rel.Lang.Laws.EstMap
 import Rel.Lang.Laws.PermConv
-import Rel.Core.Fix
-import Rel.Core.Step
 import Rel.Lang.Laws.FoldUP
 
 /-! Denotation of the prefix fold, reusable by programs that derive it. -/
