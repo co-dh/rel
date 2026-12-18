@@ -373,19 +373,11 @@ structure Prim where
   map : Bool := false
   deriving Inhabited
 
-/-- The `rel_program prelude` and its port, the `rel_module` `Rel.Prelude` (`#rel_compile prelude`). -/
-def preludePort : Lean.Name × Lean.Name := (`Rel.Programs.prelude, `Rel.Prelude.prelude)
-/-- Each `rel_program` that holds a row's definition (`Prim.prelude`) beside its port, the `rel_module` program
-    `#rel_compile` makes of the same text, until the first goes with the last `rel_program`. -/
-def ports : List (Lean.Name × Lean.Name) :=
-  [preludePort, (`Rel.Programs.frameGroup, `Rel.Programs.FrameGroupCalc.prog)]
-/-- The programs a row's prelude constant (`Prim.prelude`) may live in: the `rel_program prelude` and its port. -/
-def preludeRoots : List Lean.Name := [preludePort.1, preludePort.2]
+/-- The programs a row's prelude constant (`Prim.prelude`) lives in: the `rel_module` `Rel.Prelude` (`#rel_compile prelude`). -/
+def preludeRoots : List Lean.Name := [`Rel.Prelude.prelude]
 
-/-- Whether `c` is the definition of the row `x`: `x.prelude`, or its twin in that program's port (`ports`), so a
-    program on either runs the row. -/
-def Prim.isDef (x : Prim) (c : Lean.Name) : Bool :=
-  x.prelude.any fun p => c == p || ports.any fun (r, q) => r.isPrefixOf p && c == p.replacePrefix r q
+/-- Whether `c` is the definition of the row `x` (`x.prelude`). -/
+def Prim.isDef (x : Prim) (c : Lean.Name) : Bool := x.prelude.any (· == c)
 
 def consRow : Prim :=
   { sym := "cons", sig := ([], .prod (.var {} "B") (.list (.var {} "B")), .list (.var {} "B")),
@@ -399,55 +391,55 @@ def mapRow : Prim :=
 -- `plus` keep theirs
 def lengthRow : Prim :=
   { sym := "length", num := [("ℕ", intAtoms)], sig := ([], .list (.var {} "E"), .var {} "ℕ"),
-    prelude := `Rel.Programs.prelude.length,
+    prelude := `Rel.Prelude.prelude.length,
     aop := .ok `Freyd.Alg.RelSet.ListRel.length }
 def sumRow : Prim :=
   { sym := "sum", num := [("ℕ", sumAtoms)], native := floatAtoms, pointwise := true, sig := ([], .list (.var {} "ℕ"), .var {} "ℕ"),
-    prelude := `Rel.Programs.prelude.sum,
+    prelude := `Rel.Prelude.prelude.sum,
     aop := .ok `Freyd.Alg.RelSet.ListRel.sum }
 /-- `asc(P)`: q's `asc` of the set `dom P`, `j ↦` its `j`-th smallest element in `Obj.lt` order; not `mono`: a
     larger `P` renumbers. Its definition `(dom(P) Λ(> dom(P)) length)°` is `Tm.ascDef`, proved equal to the row's
     meaning where `dom P` has a sorted list (`Tm.ascDef_den`). -/
 def ascRow : Prim :=
   { sym := "asc", num := [("ℕ", intAtoms)], sig := ([((.var {} "B", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
-    mono := false, prelude := `Rel.Programs.prelude.asc, aop := .error "AOP declares no numbering of a set by its order", dem := .whole }
-/-- `distinct(x) ≜ firstOcc(x) x` (`Rel.Programs.frameGroup`) on a column `x : ℕ ⟶ B`: the value at each first
+    mono := false, prelude := `Rel.Prelude.prelude.asc, aop := .error "AOP declares no numbering of a set by its order", dem := .whole }
+/-- `distinct(x) ≜ firstOcc(x) x` (`Rel.Programs.FrameGroupCalc`) on a column `x : ℕ ⟶ B`: the value at each first
     position, numbered in position order (`distinctDen`), which is the text's meaning by `Prim.den_distinctRow_body`; not `mono`: a larger `x`
     renumbers. -/
 def distinctRow : Prim :=
   { sym := "distinct", num := [("ℕ", intAtoms)], sig := ([((.var {} "ℕ", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
-    mono := false, prelude := `Rel.Programs.frameGroup.distinct,
+    mono := false, prelude := `Rel.Programs.FrameGroupCalc.prog.distinct,
     aop := .error "AOP declares no numbering of first occurrences", dem := .whole }
-/-- `lastBy(c, v) ≜ ⟨distinct(c), agg(distinct(c) c°, last v)⟩` (`Rel.Programs.frameGroup`), q's `last v by c`: each
+/-- `lastBy(c, v) ≜ ⟨distinct(c), agg(distinct(c) c°, last v)⟩` (`Rel.Programs.FrameGroupCalc`), q's `last v by c`: each
     group of `c` numbered by first occurrence, its key beside `v` at its last position (`lastByDen`). -/
 def lastByRow : Prim :=
   { sym := "lastBy", num := [("ℕ", intAtoms)],
     sig := ([((.var {} "ℕ", .var {} "C"), some false), ((.var {} "ℕ", .var {} "D"), some false)], .var {} "ℕ",
       .prod (.var {} "C") (.var {} "D")),
-    mono := false, prelude := `Rel.Programs.frameGroup.lastBy,
+    mono := false, prelude := `Rel.Programs.FrameGroupCalc.prog.lastBy,
     aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
-/-- `sumBy(c, v) ≜ ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩` (`Rel.Programs.frameGroup`), q's `sum v by c`: each
+/-- `sumBy(c, v) ≜ ⟨distinct(c), agg(distinct(c) c°, L(v) sum)⟩` (`Rel.Programs.FrameGroupCalc`), q's `sum v by c`: each
     group's key beside the sum of `v` over its positions ascending (`sumByDen`); a group whose sum has no value drops. -/
 def sumByRow : Prim :=
   { sym := "sumBy", num := [("ℕ", intAtoms)],
     sig := ([((.var {} "ℕ", .var {} "C"), some false), ((.var {} "ℕ", .var {} "D"), some false)], .var {} "ℕ",
       .prod (.var {} "C") (.var {} "D")),
-    mono := false, prelude := `Rel.Programs.frameGroup.sumBy,
+    mono := false, prelude := `Rel.Programs.FrameGroupCalc.prog.sumBy,
     aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
-/-- `groups(c) ≜ ⟨distinct(c), agg(distinct(c) c°, 𝟙)⟩` (`Rel.Programs.frameGroup`), q's `group c`: each group of `c`
+/-- `groups(c) ≜ ⟨distinct(c), agg(distinct(c) c°, 𝟙)⟩` (`Rel.Programs.FrameGroupCalc`), q's `group c`: each group of `c`
 numbered by first occurrence, its key beside the list of its positions ascending (`groupsDen`). `aggregateCol(c, f)` is
 `groups(c) ⟨π₁, π₂ f⟩`, so `f` reads each group's cell, never the groups expanded to rows. -/
 def groupsRow : Prim :=
   { sym := "groups", num := [("ℕ", intAtoms)],
     sig := ([((.var {} "ℕ", .var {} "C"), some false)], .var {} "ℕ", .prod (.var {} "C") (.list (.var {} "ℕ"))),
-    mono := false, prelude := `Rel.Programs.frameGroup.groups,
+    mono := false, prelude := `Rel.Programs.FrameGroupCalc.prog.groups,
     aop := .error "AOP declares no grouping by first occurrence", dem := .whole }
 /-- `Rᴵ`: the family `R : I ⟶ A×B` as one relation `I×A ⟶ B`, the fused form of its definition
     `⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂` (`prelude`), `R` run on the keys in demand (`Tab.flat`). -/
 def flatRow : Prim :=
   { sym := "flat", sig := ([((.var {} "I", .prod (.var {} "A") (.var {} "B")), some false)],
       .prod (.var {} "I") (.var {} "A"), .var {} "B"),
-    prelude := `Rel.Programs.prelude.flat, written := false,
+    prelude := `Rel.Prelude.prelude.flat, written := false,
     aop := .error "AOP declares no family read as one relation of the key and the source" }
 /-- `⦇e,S⦈` given a family (§e): `e : I ⟶ V×V`, `S : (I×V)×E ⟶ I×V` as one relation `I×[E] ⟶ V`, the fused form
     of its definition `(π₁π₁° ∩ π₂⦇ran⟨𝟙,eπ₂⟩, S ∩ π₁π₁π₁°⦈)π₂` (`prelude`), one fold per (key, array) in demand
@@ -456,30 +448,30 @@ def foldIRow : Prim :=
   { sym := "foldI", sig := ([((.var {} "I", .prod (.var {} "V") (.var {} "V")), some false),
       ((.prod (.prod (.var {} "I") (.var {} "V")) (.var {} "E"), .prod (.var {} "I") (.var {} "V")), some false)],
       .prod (.var {} "I") (.list (.var {} "E")), .var {} "V"),
-    prelude := `Rel.Programs.prelude.foldI, written := false,
+    prelude := `Rel.Prelude.prelude.foldI, written := false,
     aop := .error "AOP declares no fold of a family read as one relation of the key and the list" }
 /-- `star(R) ≜ μX : 𝟙 ∪ R X`, the prelude's, run as its fused form `Tab.star` (semi-naive, on the keys in demand, so
     also on an object with no universe, where the closed `μ` cannot run). -/
 def starRow : Prim :=
   { sym := "star", sig := ([((.var {} "B", .var {} "B"), some false)], .var {} "B", .var {} "B"),
-    prelude := `Rel.Programs.prelude.star, keyLift := true }
+    prelude := `Rel.Prelude.prelude.star, keyLift := true }
 /-- `dom(R) = 𝟙 ∩ R R°`, the fused form of its definition `⟨𝟙,R⟩π₁` (`prelude`), `R` run on the keys in demand
     (`GenK.dom`); `B` named by its parameter only (`Prim.objs`). -/
 def domRow : Prim :=
   { sym := "dom", sig := ([((.var {} "A", .var {} "B"), some false)], .var {} "A", .var {} "A"), conv := "dom",
-    prelude := `Rel.Programs.prelude.dom, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
+    prelude := `Rel.Prelude.prelude.dom, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `pull(f, Q) = dom(f Q)`, q's adjunction pull (用途 1), the fused form of its definition (`prelude`): `f` run on
     the keys in demand, `Q` on `f`'s values (`GenK.pull`), a membership bitmap where they are longs (`Tab.pull`). -/
 def pullRow : Prim :=
   { sym := "pull", sig := ([((.var {} "A", .var {} "B"), some false), ((.var {} "B", .var {} "B"), some false)],
       .var {} "A", .var {} "A"),
-    prelude := `Rel.Programs.prelude.pull, written := false, dem := .arg,
+    prelude := `Rel.Prelude.prelude.pull, written := false, dem := .arg,
     aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `ran(R) = 𝟙 ∩ R° R`, the fused form of its definition `dom(R°)` (`prelude`), one column sorted where the
     definition sorts two (`GenK.ran`); `A` named by its parameter only (`Prim.objs`). -/
 def ranRow : Prim :=
   { sym := "ran", sig := ([((.var {} "A", .var {} "B"), none)], .var {} "B", .var {} "B"), conv := "ran",
-    prelude := `Rel.Programs.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
+    prelude := `Rel.Prelude.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
     that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. Its converse is lazy; the set of
     any array is `setify`. -/
@@ -489,7 +481,7 @@ def elemsRow : Prim :=
 /-- `setify ≜ Λ(∋) : [B] ⟶ P(B)`, a list to the set of its members (`rowDens`: `lamDen memDen ≫ elemsDen°`). -/
 def setifyRow : Prim :=
   { sym := "setify", sig := ([], .list (.var {} "B"), .set (.var {} "B")),
-    prelude := `Rel.Programs.prelude.setify, aop := .ok `Freyd.Alg.RelSet.ListRel.setify }
+    prelude := `Rel.Prelude.prelude.setify, aop := .ok `Freyd.Alg.RelSet.ListRel.setify }
 /-- `toList : L⁺(B) ⟶ [B]` reads the same columns as an array. -/
 def toListRow : Prim :=
   { sym := "toList", sig := ([], .nonEmpty (.var {} "B"), .list (.var {} "B")), conv := "toNonEmpty" }
@@ -517,18 +509,18 @@ def alphaNonEmptyConv : Prim :=
     constant column (`GenK.nil`). -/
 def nilRow : Prim :=
   { sym := "nil", sig := ([], .var {} "A", .list (.var {} "B")),
-    prelude := `Rel.Programs.prelude.nil, written := false, aop := .error "a row of the allegory, not of AOP's catalogue" }
+    prelude := `Rel.Prelude.prelude.nil, written := false, aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `est(Q) ≜ ∋ − (⟨∋,∋⟩(𝟙 − cor(Q ∪ 𝟙))π₁)` (`Tm.estDef`, division-free) given `Q` as its pair test
     (`Tab.est`): the row runs it fused. -/
 def estRow : Prim :=
   { sym := "est", sig := ([((.var {} "B", .var {} "B"), some true)], .list (.var {} "B"), .var {} "B"),
-    prelude := `Rel.Programs.prelude.est,
+    prelude := `Rel.Prelude.prelude.est,
     written := false, aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- `front(Q) ≜ Λ(∋ − ∋ (Q − Q°))` given `Q` as its pair test (`Tab.front`); not `mono`: a larger `Q` drops
     more elements. -/
 def frontRow : Prim :=
   { sym := "front", sig := ([((.var {} "B", .var {} "B"), some true)], .list (.var {} "B"), .list (.var {} "B")),
-    prelude := `Rel.Programs.prelude.front, written := false, mono := false,
+    prelude := `Rel.Prelude.prelude.front, written := false, mono := false,
     aop := .error "a row of the allegory, not of AOP's catalogue" }
 /-- The value verb `s` of `arithOps`, `N×N ⟶ N` on a number atom, no universe inside (§3.5): `build` cuts it to a
     bounded object's universe `U` as `(U×U) s U` (`Tm.cut2`), so it is never written. -/
@@ -560,7 +552,7 @@ def splitRow (r : Bool) : Prim :=
 def cmpRow (s : String) : Prim :=
   { sym := s, sig := ([], .prod (.var {} "N") (.var {} "N"), .prod (.var {} "N") (.var {} "N")), written := false,
     num := [("N", (atomNames.map (·.2)).filter (·.ordNum.isSome))], native := floatAtoms,
-    prelude := some (.str `Rel.Programs.prelude s), aop := .error "AOP declares no order on atoms" }
+    prelude := some (.str `Rel.Prelude.prelude s), aop := .error "AOP declares no order on atoms" }
 /-- The prelude row name of the constant `c`, when `c` is a prelude's (`preludeRoots`). -/
 def preludeName? : Lean.Name → Option String
   | .str r s => if preludeRoots.contains r then some s else none
@@ -577,47 +569,47 @@ def cmpRelRow (strict : Bool) : Prim :=
 /-- Every builtin run on the keys in demand: adding one is adding its row. -/
 def prims : List Prim :=
   [{ sym := "τ", sig := ([], .var {} "A", .list (.var {} "A")),
-     prelude := `Rel.Programs.prelude.τ, aop := .ok `Freyd.Alg.singletonMap, sorted := true }, consRow, mapRow,
+     prelude := `Rel.Prelude.prelude.τ, aop := .ok `Freyd.Alg.singletonMap, sorted := true }, consRow, mapRow,
    -- `filter(p)`, `takewhile(p)` given one relation run as their mask forms (`rep_filterC`, `rep_takewhileC`, `elems_test`);
    -- not `mono`: a larger `p` keeps more elements, a different list, not a superset of pairs (`rowDens`)
    { sym := "filter", sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "B")),
-     mono := false, prelude := `Rel.Programs.prelude.filter },
+     mono := false, prelude := `Rel.Prelude.prelude.filter },
    { sym := "takewhile",
      sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "B")),
-     mono := false, prelude := `Rel.Programs.prelude.takewhile },
+     mono := false, prelude := `Rel.Prelude.prelude.takewhile },
    { sym := "thinL", sig := ([((.var {} "B", .var {} "B"), some true)], .list (.var {} "B"), .list (.var {} "B")),
-     mono := false, prelude := `Rel.Programs.prelude.thinL, aop := .ok `Freyd.Alg.RelSet.ListRel.thinL },
+     mono := false, prelude := `Rel.Prelude.prelude.thinL, aop := .ok `Freyd.Alg.RelSet.ListRel.thinL },
    { sym := "merge",
      sig := ([((.var {} "B", .var {} "B"), some true)], .prod (.list (.var {} "B")) (.list (.var {} "B")),
        .list (.var {} "B")),
-     mono := false, prelude := `Rel.Programs.prelude.merge, aop := .ok `Freyd.Alg.RelSet.ListRel.merge },
+     mono := false, prelude := `Rel.Prelude.prelude.merge, aop := .ok `Freyd.Alg.RelSet.ListRel.merge },
    { sym := "loop",
      sig := ([((.prod (.var {} "X") (.var {} "Y"), .var {} "X"), some false)],
        .prod (.var {} "X") (.list (.var {} "Y")), .var {} "X"),
-     prelude := `Rel.Programs.prelude.loop, aop := .error "AOP declares no iteration to a fixed point from the left" },
+     prelude := `Rel.Prelude.prelude.loop, aop := .error "AOP declares no iteration to a fixed point from the left" },
    { sym := "uncons", sig := ([], .list (.var {} "B"), .prod (.var {} "B") (.list (.var {} "B"))),
      conv := "cons", written := false },
    lengthRow, sumRow,
    { sym := "inits", sig := ([], .list (.var {} "B"), .list (.list (.var {} "B"))),
-     prelude := `Rel.Programs.prelude.inits, aop := .ok `Freyd.Alg.RelSet.ListRel.initsR },
+     prelude := `Rel.Prelude.prelude.inits, aop := .ok `Freyd.Alg.RelSet.ListRel.initsR },
    -- the prelude's folds run as their slice forms (`rep_tailsC`, `rep_prefixC`, `rep_suffixC`, `rep_concatC`)
    { sym := "tails", sig := ([], .list (.var {} "B"), .list (.list (.var {} "B"))),
-     prelude := `Rel.Programs.prelude.tails },
+     prelude := `Rel.Prelude.prelude.tails },
    { sym := "prefix", sig := ([], .list (.var {} "B"), .list (.var {} "B")),
-     prelude := `Rel.Programs.prelude.prefix },
+     prelude := `Rel.Prelude.prelude.prefix },
    { sym := "suffix", sig := ([], .list (.var {} "B"), .list (.var {} "B")),
-     prelude := `Rel.Programs.prelude.suffix },
+     prelude := `Rel.Prelude.prelude.suffix },
    { sym := "concat", sig := ([], .list (.list (.var {} "B")), .list (.var {} "B")),
-     prelude := `Rel.Programs.prelude.concat },
+     prelude := `Rel.Prelude.prelude.concat },
    { sym := "cat", sig := ([], .prod (.list (.var {} "B")) (.list (.var {} "B")), .list (.var {} "B")),
-     prelude := `Rel.Programs.prelude.cat, conv := "uncat", aop := .ok `Freyd.Alg.RelSet.ListRel.cat },
+     prelude := `Rel.Prelude.prelude.cat, conv := "uncat", aop := .ok `Freyd.Alg.RelSet.ListRel.cat },
    { sym := "uncat", sig := ([], .list (.var {} "B"), .prod (.list (.var {} "B")) (.list (.var {} "B"))),
      conv := "cat", written := false },
    { sym := "zip", sig := ([], .prod (.list (.var {} "A")) (.list (.var {} "B")),
        .list (.prod (.var {} "A") (.var {} "B"))),
      aop := .ok `Freyd.Alg.RelSet.Pointfree.zip },
    { sym := "snoc", sig := ([], .prod (.list (.var {} "B")) (.var {} "B"), .list (.var {} "B")), conv := "unsnoc",
-     prelude := `Rel.Programs.prelude.snoc,
+     prelude := `Rel.Prelude.prelude.snoc,
      aop := .error "AOP's `snoc` is on snoc lists (`SL.snoc`), not on the cons lists `[α]` reads as" },
    { sym := "unsnoc", sig := ([], .list (.var {} "B"), .prod (.list (.var {} "B")) (.var {} "B")),
      conv := "snoc", written := false },
@@ -628,7 +620,7 @@ def prims : List Prim :=
    -- so at an initial segment the text is the row cut to it (`Prim.cut`), where `ℕ` has no universe a text still runs
    { sym := "positions", num := [("ℕ", intAtoms)],
      sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "ℕ")),
-     prelude := `Rel.Programs.prelude.positions,
+     prelude := `Rel.Prelude.prelude.positions,
      mono := false, aop := .error "AOP declares no positions of the elements of a list that pass a test" },
    ascRow, distinctRow, lastByRow, sumByRow, groupsRow,
    -- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of

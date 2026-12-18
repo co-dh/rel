@@ -25,8 +25,8 @@ error: @[rel] `Rel.Lang.TestRelAttr.offVocab`: its body uses [True], which are n
 #guard_msgs in
 @[rel] def offVocab : α → α → Prop := fun _ _ => True
 
-/-! A program module: `RelAttr` decides it by `env.mainModule` under `Rel.Programs`, not importing
-    `Rel.Programs.Prelude.Source`, so the test sets that; after `rel_module` its declarations are Rel, unmarked. -/
+/-! A program module: `RelAttr` decides it by `env.mainModule` under `Rel.Programs`, so the test
+    sets that; after `rel_module` its declarations are Rel, unmarked. -/
 
 run_cmd Lean.modifyEnv fun e => e.setMainModule (`Rel.Programs ++ e.mainModule)
 

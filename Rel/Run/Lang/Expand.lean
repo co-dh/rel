@@ -75,7 +75,7 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
       -- a prelude definition with a row of its own runs as that row's constant
       -- given relations, not families, as its parameters are
       let rels := as.filterMap fun | .rel a s _ => some (a, s) | _ => none
-      if c == `Rel.Programs.prelude.P then
+      if c == `Rel.Prelude.prelude.P then
         if let ([.rel f _ _], .rel body s t) := (as, r) then
           return .rel (.power f (if imported then body.at p else body)) s t
       match c, r, row with
@@ -997,7 +997,7 @@ def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String)
   let G (as : List Expr) : Expr := .app {} g as
   let one : Expr := .op {} .id [] []
   let ones := G (rs.map fun _ => one)
-  let ran (c : Expr) : Expr := .app {} (`Rel.Programs.prelude.ran).toString [c]
+  let ran (c : Expr) : Expr := .app {} (`Rel.Prelude.prelude.ran).toString [c]
   let rows := leanRows ++ prog.filterMap fun
     | .«theorem» _ _ ps e f eq _ hyps .. => some ⟨ps.map (·.name), e, f, eq, hyps⟩
     | _ => none

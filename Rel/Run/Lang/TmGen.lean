@@ -1238,7 +1238,7 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   -- module, so this check only names the import the program module is missing
   unless (← getEnv).contains `Rel.Lang.Tm.shareOK_iff do
     throwError "rel_program {n}: the certificate `{n}.proof.shares` needs `Rel.Lang.Tm.shareOK_iff`: \
-      add `import Rel.Lang.GenSound` (`Rel.Programs.Prelude` imports it) to this module"
+      add `import Rel.Lang.GenSound` to this module"
   let pn := n ++ `proof
   let inpN := pn ++ `input
   -- `lits` carried over every term written below, so each column's text is built once

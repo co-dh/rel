@@ -76,9 +76,9 @@ def termAt (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (ρ : Lean.Expr) (�
       let v ← Meta.whnf inst
       unless inst.hasMVar do memo.modify (·.insert inst v)
       pure v
-  let .app ok t := value | throwError "rel_program: {p}: cannot instantiate `{side}` at arbitrary objects"
+  let .app ok t := value | throwError "#rel_compile: {p}: cannot instantiate `{side}` at arbitrary objects"
   unless ok.isAppOfArity ``Except.ok 2 do
-    throwError "rel_program: {p}: cannot instantiate `{side}` at arbitrary objects"
+    throwError "#rel_compile: {p}: cannot instantiate `{side}` at arbitrary objects"
   pure (a', b', mkAppN (mkConst denName) #[ρ, a', b', t])
 
 /-- `Tm.den ρ` of both sides, using `Tm.instObj` at the theorem's `σ` when it has object variables. -/
@@ -87,7 +87,7 @@ def sidesAt (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (ρ : Lean.Expr) (
     TermElabM (Lean.Expr × Lean.Expr × Lean.Expr × Lean.Expr) := do
   let (p, l, r, _, _, _, ⟨A, B, R, S⟩) := c
   unless (← getEnv).contains `Rel.Lang.Tm.den do
-    throwError "rel_program: a proved check requires importing Rel.Lang.Den"
+    throwError "#rel_compile: a proved check requires importing Rel.Lang.Den"
   let (a, b, r') ← termAt memo ρ σ ph p l A B R
   let (_, _, s') ← termAt memo ρ σ ph p r A B S
   pure (a, b, r', s')
@@ -174,7 +174,7 @@ def convRow (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let found (x : String) := mkApp (mkConst ``Prim.find?) (toExpr x)
   -- stated at `List.find?`, `Prim.find?` unfolded once: `mkAppM` then unifies by structure, where at `Prim.find?` it
   -- would evaluate the lookup by `whnf`, comparing strings down `prims`
-  let some fs ← Meta.withTransparency .default (Meta.unfoldDefinition? (found s)) | throwError "rel_program: convRow: Prim.find? does not unfold"
+  let some fs ← Meta.withTransparency .default (Meta.unfoldDefinition? (found s)) | throwError "#rel_compile: convRow: Prim.find? does not unfold"
   let mem ← Meta.mkAppM ``List.mem_of_find?_eq_some #[← rfl' fs.headBeta (some' primTy r)]
   let hc ← rfl' (mkApp (mkConst ``Prim.conv) r) (some' (mkConst ``String) (toExpr t))
   let h' ← rfl' (found t) (some' primTy (toExpr r'))
@@ -430,7 +430,7 @@ def calcMatch (m : DenMemo) (proof ty : Lean.Expr) (subst : Bool) : MetaM (Optio
   let pc ← if proofTy.isAppOfArity ``Eq 3 then Meta.mkCongrArg conv proof else
     -- `L ⊑ R` is pointwise, so `fun b a => proof a b` proves `L° ⊑ R°`
     Meta.forallTelescopeReducing (← Meta.inferType lc) fun xs _ => do
-      let #[b, a] := xs | throwError "rel_program: calcMatch: {← Meta.ppExpr lc} is not a binary relation"
+      let #[b, a] := xs | throwError "#rel_compile: calcMatch: {← Meta.ppExpr lc} is not a binary relation"
       Meta.mkExpectedTypeHint (← Meta.mkLambdaFVars #[b, a] (mkApp2 proof a b)) (← Meta.mkAppM ``LE.le #[lc, rc])
   let some p := (← bySimp pc (← Meta.inferType pc) true).toOption | restoreKeepEnv s; return none
   return some p
@@ -506,7 +506,7 @@ def siblingValuation (m : DenMemo) (pr ρ premise : Lean.Expr) (n : Nat) :
     MetaM (Option (Lean.Expr × Array Lean.Expr)) := do
   let found : Option (Array (Nat × Lean.Expr × Lean.Expr × Lean.Expr)) ← Meta.withLocalDeclD `v (mkConst `Rel.Lang.Val) fun v => do
     let concl ← Meta.forallTelescope (← Meta.inferType (mkApp pr v)) fun _ t => pure t
-    let .fvar vf := v | throwError "rel_program: siblingValuation: the bound valuation {v} is not a local"
+    let .fvar vf := v | throwError "#rel_compile: siblingValuation: the bound valuation {v} is not a local"
     -- `=` against `⊑` and the relation's objects first, as `calcMatch`: the two simps are the costly part
     let (pa, ta) := (concl.getAppArgs, premise.getAppArgs)
     unless concl.getAppFn == premise.getAppFn && pa.size == ta.size do return none
@@ -585,11 +585,11 @@ def siblingProof (m : DenMemo) (ρ : Lean.Expr) (σs : List (Lean.Expr × Array 
 
 /-- An equal pair is `⊑`: a `=` step inside a `⊑` chain. -/
 def leOfEq (h : Lean.Expr) : MetaM Lean.Expr := do
-  let some (ty, r, _) := (← Meta.inferType h).eq? | throwError "rel_program: leOfEq of a non-equation"
+  let some (ty, r, _) := (← Meta.inferType h).eq? | throwError "#rel_compile: leOfEq of a non-equation"
   let refl ← Meta.mkAppM `le_refl #[r]
   -- `le R R` rewritten along `h` in its second argument
   let motive ← Meta.withLocalDeclD `x ty fun x => do
-    let .app f _ ← Meta.inferType refl | throwError "rel_program: leOfEq: the type of le_refl is not an application"
+    let .app f _ ← Meta.inferType refl | throwError "#rel_compile: leOfEq: the type of le_refl is not an application"
     Meta.mkLambdaFVars #[x] (.app f x)
   Meta.mkEqMP (← Meta.mkCongrArg motive h) refl
 
@@ -672,14 +672,14 @@ partial def holes (k : Nat) (a b : Res) : List (Res × Res × Res) :=
 def denMonoAt (q : Pos) (target h : Lean.Expr) : MetaM Lean.Expr := do
   let (ms, bis, body) ← Meta.forallMetaTelescope (← Meta.inferType (mkConst `Rel.Lang.Tm.den_mono))
   unless ← Meta.isDefEq body target do
-    throwError "rel_program: {q}: Tm.den_mono does not state {← Meta.ppExpr target}"
+    throwError "#rel_compile: {q}: Tm.den_mono does not state {← Meta.ppExpr target}"
   let hs := ((ms.zip bis).filter (·.2.isExplicit)).map (·.1)
-  let (some hp, some hl) := (hs[0]?, hs[1]?) | throwError "rel_program: Tm.den_mono has not two explicit premises"
+  let (some hp, some hl) := (hs[0]?, hs[1]?) | throwError "#rel_compile: Tm.den_mono has not two explicit premises"
   let polTy ← instantiateMVars (← Meta.inferType hp)
   unless (← Meta.whnf (← Meta.mkDecide polTy)).isConstOf ``Bool.true do
-    throwError "rel_program: {q}: {← Meta.ppExpr polTy} does not reduce to true"
-  unless ← Meta.isDefEq hp (← Meta.mkDecideProof polTy) do throwError "rel_program: {q}: cannot assign {← Meta.ppExpr polTy}"
-  unless ← Meta.isDefEq hl h do throwError "rel_program: {q}: the cited law does not fit Tm.den_mono's `⊑` premise"
+    throwError "#rel_compile: {q}: {← Meta.ppExpr polTy} does not reduce to true"
+  unless ← Meta.isDefEq hp (← Meta.mkDecideProof polTy) do throwError "#rel_compile: {q}: cannot assign {← Meta.ppExpr polTy}"
+  unless ← Meta.isDefEq hl h do throwError "#rel_compile: {q}: the cited law does not fit Tm.den_mono's `⊑` premise"
   instantiateMVars (mkAppN (mkConst `Rel.Lang.Tm.den_mono) ms)
 
 /-- For each argument of the constructor `c`: whether it is a term, and whether it is explicit. -/
@@ -749,21 +749,21 @@ partial def fillsE (k : Nat) (x y u c a : Lean.Expr) : MetaM (Option Lean.Expr) 
   -- states them, then each decided by reducing `e`; one that is not `false` is the `none` the caller falls back on
   let (ms, bis, _) ← Meta.forallMetaTelescope (← Meta.inferType (mkConst fc))
   let ex := ((ms.zip bis).filter (·.2.isExplicit)).map (·.1)
-  unless ex.size ≥ pre.size + subs.size do throwError "rel_program: {fc} takes fewer arguments than the node {n} gives"
+  unless ex.size ≥ pre.size + subs.size do throwError "#rel_compile: {fc} takes fewer arguments than the node {n} gives"
   let nPrem := ex.size - pre.size - subs.size
   -- explicit arguments in order: the node's own (`pre`), the premises (open), the parts' derivations
   let (given, prem) := (pre ++ subs, (ex.extract pre.size (pre.size + nPrem)))
   for (m, g) in (ex.extract 0 pre.size ++ ex.extract (pre.size + nPrem) ex.size).zip given do
     unless ← Meta.isDefEq (← Meta.inferType m) (← Meta.inferType g) <&&> Meta.isDefEq m g do
-      throwError "rel_program: {fc} does not take {← Meta.ppExpr g}"
+      throwError "#rel_compile: {fc} does not take {← Meta.ppExpr g}"
   for m in prem do
     let some (_, e, _) := (← instantiateMVars (← Meta.inferType m)).eq? |
-      throwError "rel_program: {fc}: a premise is not an equation: {← Meta.ppExpr (← Meta.inferType m)}"
+      throwError "#rel_compile: {fc}: a premise is not an equation: {← Meta.ppExpr (← Meta.inferType m)}"
     unless (← Meta.whnfD (← instantiateMVars e)).isConstOf ``false do return none
     unless ← Meta.isDefEq m (← Meta.mkEqRefl (mkConst ``false)) do
-      throwError "rel_program: {fc}: cannot assign the premise {← Meta.ppExpr (← Meta.inferType m)}"
+      throwError "#rel_compile: {fc}: cannot assign the premise {← Meta.ppExpr (← Meta.inferType m)}"
   let p ← instantiateMVars (mkAppN (mkConst fc) ms)
-  if p.hasExprMVar then throwError "rel_program: {fc}: an argument is left open in {← Meta.ppExpr p}"
+  if p.hasExprMVar then throwError "#rel_compile: {fc}: an argument is left open in {← Meta.ppExpr p}"
   return some p
 
 /-- Per factor of the context's chain `cs`, the factor of the filled term it stands for and its `Tm.Fills`: the hole
@@ -847,7 +847,7 @@ def lawInContext (m : DenMemo) (ρ : Lean.Expr) (σ : Option Lean.Expr) (ph : Li
           let (_, _, cv) ← ctxAt dv
           denMonoAt q (← Meta.mkAppM ``LE.le #[cu, cv]) h
       let (_, _, cu) ← ctxAt du
-      let some C' := cu.getAppArgs.back? | throwError "rel_program: {q}: the context's denotation is not `Tm.den` of a term"
+      let some C' := cu.getAppArgs.back? | throwError "#rel_compile: {q}: the context's denotation is not `Tm.den` of a term"
       -- no `Tm.Fills` derivation (a hole that is an `arg`'s spine, or a part naming a binder it sits under): the step
       -- rebuilt around the law is compared with the written one whole
       let r ← match ← fillStep k ρ C' du dv step expected isEq with
@@ -1052,7 +1052,7 @@ where
   go : Nat → Lean.Expr → Array Lean.Expr → TermElabM α
     | 0, ty, xs => Meta.forallTelescope ty fun ys _ => k (xs ++ ys)
     | i + 1, ty, xs => do
-      let .forallE nm d b bi := ty | throwError "rel_program: a calc goal has {i + 1} binders fewer than its σ and ρ: {ty}"
+      let .forallE nm d b bi := ty | throwError "#rel_compile: a calc goal has {i + 1} binders fewer than its σ and ρ: {ty}"
       let id : FVarId := ⟨`_relCalc ++ nm⟩
       Meta.withExistingLocalDecls [.cdecl (← getLCtx).numIndices id nm d bi .default] do
         go i (b.instantiate1 (.fvar id)) (xs.push (.fvar id))
@@ -1090,7 +1090,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
   let arity := if generic then 2 else 1
   let value : Except String Lean.Expr ← calcTelescope goal arity fun args => do
     let σ := if generic then args[0]? else none
-    let some ρ := args[arity - 1]? | throwError "rel_program: theorem {t} has no valuation binder"
+    let some ρ := args[arity - 1]? | throwError "#rel_compile: theorem {t} has no valuation binder"
     let premises := args.extract arity args.size
     -- an object variable no side of the statement, a premise or a step names, only a citation's argument (`inl :
     -- B ⟶ B + ?` in `Fcomp(R, inl)`): the citation chooses it, so it is a metavariable the match assigns
@@ -1112,7 +1112,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
     for (q, isEq, _, w) in steps do
       objRef.set #[]; argRef.set #[]; premRef.set #[]
       let tactic := match w with | .thm _ _ _ _ tac | .hyp _ _ _ tac => tac | .unfold .. => none
-      let some l := cert.links.find? (·.sides.1 == q) | throwError "rel_program: no elaborated step at {q}"
+      let some l := cert.links.find? (·.sides.1 == q) | throwError "#rel_compile: no elaborated step at {q}"
       let (oa, ob, a, b) ← sidesAt m.inst ρ l.sides σ cert.ph
       let stepProp (x y : Lean.Expr) : MetaM Lean.Expr :=
         if isEq then Meta.mkEq x y
@@ -1133,9 +1133,9 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
           let mut pr ← match w, cite w with
             | .hyp _ h i _, _ => match premises[i]? with
               | some x => pure x
-              | none => throwError "rel_program: {q}: {t} has no hypothesis {i + 1}, which `{h}` names"
+              | none => throwError "#rel_compile: {q}: {t} has no hypothesis {i + 1}, which `{h}` names"
             | _, some c => pure (mkConst c)
-            | _, none => throwError "rel_program: {q}: `{why w}` cites no law"
+            | _, none => throwError "#rel_compile: {q}: `{why w}` cites no law"
           let label := ((cite w).map toString).getD s!"the hypothesis {why w}"
           -- an object the citation's arguments and the step's whole type leave open (`citationArgs`: the `𝟙` of
           -- `(𝟙×A)(𝟙×B)` cited on a part) is a metavariable the match assigns, else its placeholder
@@ -1262,7 +1262,7 @@ def certifyCalc (n : Name) (thms : Expand.Thms) (p : Pos) (t : String) (eq : Boo
             let s ← if sLe then pure s else leOfEq s
             let step ← if isEq then leOfEq step else pure step
             pure (some (← Meta.mkAppM `le_trans #[s, step], true))
-    let some (chain, chainLe) := acc | throwError "rel_program: theorem {t} has no steps"
+    let some (chain, chainLe) := acc | throwError "#rel_compile: theorem {t} has no steps"
     let chain ← if !eq && !chainLe then leOfEq chain else pure chain
     if let some e := tm.bind (·.emit) then
       let chkProp (c : Expand.Chk) : TermElabM Lean.Expr := do
@@ -1318,7 +1318,7 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
       let cert ← match thms.1.lookup p with
         | some cert => pure cert
         | none =>
-          let some c := checks.find? (·.1 == p) | throwError "rel_program: no elaborated check at {p}"
+          let some c := checks.find? (·.1 == p) | throwError "#rel_compile: no elaborated check at {p}"
           let (_, _, _, _, source, target, _) := c
           pure ({ sig := { vars := [], params := [], source, target }, statement := c, premises := [], links := [] } :
             Expand.ThmChecks)
@@ -1336,14 +1336,14 @@ def certify (n : Name) (prog : Program) (checks : List Expand.Chk)
           (← Meta.forallTelescope ty fun xs _ => pure xs.size)
         let (ms, _, t) ← Meta.forallMetaBoundedTelescope (← Meta.inferType f) n
         unless ← Meta.isDefEq t ty do
-          throwError "rel_program: {proof} at {cert.functors.length} functor(s) proves {← Meta.ppExpr t}, not {← Meta.ppExpr ty}"
+          throwError "#rel_compile: {proof} at {cert.functors.length} functor(s) proves {← Meta.ppExpr t}, not {← Meta.ppExpr ty}"
         pure (mkAppN f ms)
       let elabProof (σ : Option Lean.Expr) (ty : Lean.Expr) := Term.withoutErrToSorry do
         let value ← if cert.functors.isEmpty then Term.elabTermEnsuringType (mkIdent proof) ty else cite σ ty
         Term.synthesizeSyntheticMVarsNoPostponing
         let value ← instantiateMVars value
         if value.hasSorry || (!cert.functors.isEmpty && value.hasExprMVar) then
-          throwError "rel_program: proof of {name} at {p} contains an unresolved goal"
+          throwError "#rel_compile: proof of {name} at {p} contains an unresolved goal"
         pure value
       let value ← if cert.ph.isEmpty then elabProof none goal else
         -- A lemma can take the object list itself or infer its object arguments at a fixed `σ`.
@@ -1448,9 +1448,9 @@ def genRelatorLaws (c F : Lean.Expr) (n : Name) : MetaM Unit := do
   let ty := mkSort Level.one
   let simpExt := Meta.simpExtension
   Meta.withLocalDeclsDND #[(`α, ty), (`β, ty), (`γ, ty)] fun ts => do
-  let #[α, β, γ] := ts | throwError "rel_program: genRelatorLaws: three types"
+  let #[α, β, γ] := ts | throwError "#rel_compile: genRelatorLaws: three types"
   Meta.withLocalDeclsDND #[(`R, ← Meta.mkAppM `Rel #[α, β]), (`S, ← Meta.mkAppM `Rel #[β, γ])] fun rs => do
-  let #[R, S] := rs | throwError "rel_program: genRelatorLaws: two relations"
+  let #[R, S] := rs | throwError "#rel_compile: genRelatorLaws: two relations"
   let eq ← Meta.mkEq (← Meta.mkAppM' c #[← Meta.mkAppM `Relation.Comp #[R, S]])
     (← Meta.mkAppM `Relation.Comp #[← Meta.mkAppM' c #[R], ← Meta.mkAppM' c #[S]])
   let pf ← Meta.mkExpectedTypeHint (← Meta.mkEqSymm (← Meta.mkAppM `Rel.Core.Relator.map_comp #[F, R, S])) eq
@@ -1458,7 +1458,7 @@ def genRelatorLaws (c F : Lean.Expr) (n : Name) : MetaM Unit := do
   addThm (n.appendAfter "_comp") all eq pf
   Meta.addSimpTheorem simpExt (n.appendAfter "_comp") (post := true) (inv := false) .global (eval_prio default)
   let idPf ← Meta.mkAppM `Rel.Core.Relator.map_id #[F, α]
-  let some (_, _, rhs) := (← Meta.inferType idPf).eq? | throwError "rel_program: Relator.map_id is not an equation"
+  let some (_, _, rhs) := (← Meta.inferType idPf).eq? | throwError "#rel_compile: Relator.map_id is not an equation"
   let eq ← Meta.mkEq (← Meta.mkAppM' c #[mkApp (mkConst ``Eq [Level.one]) α]) rhs
   addThm (n.appendAfter "_id") #[α] eq (← Meta.mkExpectedTypeHint idPf eq)
   Meta.addSimpTheorem simpExt (n.appendAfter "_id") (post := true) (inv := false) .global (eval_prio default)
@@ -1521,7 +1521,7 @@ def genRel (ρ : Lean.Expr) (m : DenMemo) (c : Name) (atoms : List Lean.Expr) (b
   let ue : Except String Lean.Expr ← match u with
     | .error e => pure (.error s!"the term built for the denotation does not build: {e}")
     | .ok u => if u.1 == A && u.2.1 == B then .ok <$> ofExcept ((Expand.tmE #[] u.2.2).run' {}) else
-      throwError "rel_program: {c}: the term built for the denotation is at {repr u.1} ⟶ {repr u.2.1}, the run term at {repr A} ⟶ {repr B}"
+      throwError "#rel_compile: {c}: the term built for the denotation is at {repr u.1} ⟶ {repr u.2.1}, the run term at {repr A} ⟶ {repr B}"
   -- implicit: a `lean` theorem writes `moves ≫ trans`, the objects read off the types its neighbours meet
   Meta.withLocalDecls (atoms.toArray.mapIdx fun i _ => (Name.mkSimple s!"X{i}", .implicit, fun _ => pure (mkConst ``Rel.Obj))) fun xs₀ => do
   let sub (xs : Array Lean.Expr) (e : Lean.Expr) : Lean.Expr :=
@@ -1617,9 +1617,9 @@ def genRel (ρ : Lean.Expr) (m : DenMemo) (c : Name) (atoms : List Lean.Expr) (b
 /-- `denSimp`'s memo with the `rel_den` theorems and simprocs and `callDenProcs`: the reading every `d.den` is proved by. -/
 def relDenMemo : MetaM DenMemo := do
   let some ext ← Meta.getSimpExtension? `rel_den |
-    throwError "rel_program: the simp set `rel_den` is not declared: import Rel.Run.Lang.DenAttr (Rel.Lang.Den does)"
+    throwError "#rel_compile: the simp set `rel_den` is not declared: import Rel.Run.Lang.DenAttr (Rel.Lang.Den does)"
   let some procs ← Meta.Simp.getSimprocExtension? `rel_den |
-    throwError "rel_program: the simproc set of `rel_den` is not declared: import Rel.Run.Lang.DenAttr"
+    throwError "#rel_compile: the simproc set of `rel_den` is not declared: import Rel.Run.Lang.DenAttr"
   let m ← DenMemo.new
   return { m with ctx := m.ctx.setSimpTheorems (m.ctx.simpTheorems.push (← ext.getTheorems)),
                   procs := #[← procs.getSimprocs, ← callDenProcs] }
@@ -1671,7 +1671,7 @@ def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeart
     match ← getConstInfo c with
     | .defnInfo i => return if (← getReducibilityStatus c) == .reducible then none else some (i.value.approxDepth, i, p)
     | .thmInfo _ => return none
-    | _ => throwError "rel_program: fold: `{c}` is neither a definition nor a theorem"
+    | _ => throwError "#rel_compile: fold: `{c}` is neither a definition nor a theorem"
   for (_, i, p) in defs.toArray.qsort (·.1 < ·.1) do
     s ← withCurrHeartbeats <| Meta.lambdaTelescope i.value fun bs b => do
       -- the relation parameters, not the objects or types the body is over (`junc`'s `α β γ`)
@@ -1744,7 +1744,7 @@ def genCore (m : DenMemo) (fold : Meta.Simp.Context) (pf relC : Name) (vars : Li
   let eqs ← (ps.zip rs).mapM fun (p, R) => do
     let goal ← Meta.mkEq (p.replaceFVar ρ ρ₀) R
     let (res, _) ← Meta.simp goal ctx (simprocs := #[← Meta.Simp.getSimprocs])
-    unless res.expr.isConstOf ``True do throwError "rel_program: {relC}: simp leaves {res.expr} for {goal}"
+    unless res.expr.isConstOf ``True do throwError "#rel_compile: {relC}: simp leaves {res.expr} for {goal}"
     Meta.mkOfEqTrue (← res.getProof)
   -- `n.proof.t σ ρ₀`, read by `r` at `ρ₀`, its reads then rewritten to the `R`s one at a time
   let h₀ ← Meta.mkEqMP ((← r.getProof).replaceFVar ρ ρ₀) (mkAppN (mkConst pf) (σ.push ρ₀))

@@ -107,7 +107,7 @@ partial def PF.ofExpr (e : Lean.Expr) : Option ((b : Bool) × PF OTy b) :=
 end
 
 /-- The object `n` as a program writes it: another program's object, named by its constant
-    (`Rel.Programs.prelude.«1»`), by that constant's last component (`1`), read by Lean's name-literal parser; a name
+    (`Rel.Prelude.prelude.«1»`), by that constant's last component (`1`), read by Lean's name-literal parser; a name
     that is no constant as it is. -/
 def nameShown (n : String) : String :=
   match Lean.Syntax.decodeNameLit ("`" ++ n) with | some (.str _ s) => s | _ => n
@@ -2089,7 +2089,7 @@ def alphaView (env : Env) (p : Pos) (v : ListView) : M Arg := do
   if v == .nonEmpty then return ← constant env p (.prim alphaNonEmpty.sym) []
   let name (n : String) : M (Pre × OTy × OTy) := match env.def? n with
     | some d => do pure (← settle none p [] (← d.apply p [])).plain
-    | none => throw ⟨p, "α on μ(…) needs the prelude; open Rel.Programs.prelude"⟩
+    | none => throw ⟨p, "α on μ(…) needs the prelude; import Rel.Programs.Prelude.Lean"⟩
   let (a, sa, ta) ← name "nil"
   let (b, sb, tb) ← if v == .snoc then name "snoc" else pure (← constant env p (.prim "cons") []).plain
   unify p "the target of the case's second part" tb ta
@@ -2285,7 +2285,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     if view.isSome && d then throw ⟨p, "⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈"⟩
     if let some (_, .nonEmpty, A) := view then
       let some fold1 := env.def? "fold1"
-        | throw ⟨p, "⦇h⦈ on μ(A + A×X) is the prelude fold1(w, S); open Rel.Programs.prelude"⟩
+        | throw ⟨p, "⦇h⦈ on μ(A + A×X) is the prelude fold1(w, S); import Rel.Programs.Prelude.Lean"⟩
       let (w, S) ← match r with
         | .junc _ a s => do pure (← elabE env none a, ← elabE env none s)
         | r => do let x ← elabE env none r; pure (← foldInj env none p x .inl, ← foldInj env none p x .inr)

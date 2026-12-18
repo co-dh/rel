@@ -42,7 +42,7 @@ theorem Tm.safeG_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (xs xs' : B.arr.El)
 /-- The prelude's `sum` over `i64` at the universe `Ut` of its sums, as the program's `sum` call elaborates, its seed
     the one-row table `T`. -/
 def Tm.sumTm (T : Tab .one (.atom .i64)) (Ut : Tm (.atom .i64) (.atom .i64)) : Tm (.arr (.atom .i64)) (.atom .i64) :=
-  (Tm.call [0] `Rel.Programs.prelude.sum (some `Rel.Programs.prelude.sum.conv) []
+  (Tm.call [0] `Rel.Prelude.prelude.sum (some `Rel.Prelude.prelude.sum.conv) []
     (Tm.fold (Tm.ran (Tm.val T)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))).arg Ut
 
 theorem Tm.sumTm_den (ρ : Val) (T : Tab .one (.atom .i64)) (Ut : Tm (.atom .i64) (.atom .i64))

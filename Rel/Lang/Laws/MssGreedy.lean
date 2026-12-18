@@ -29,7 +29,7 @@ theorem Tm.uni_iff {B : Obj} {n : USize} (ρ : Val) (U : Vals B n) (a b : B.El) 
 
 /-- The prelude's `≥` at the universe `U`, as the program's `est(≥)` elaborates. -/
 abbrev Tm.mssR {n : USize} (U : Vals (.atom .i64) n) : Tm (.atom .i64) (.atom .i64) :=
-  (Tm.call [0] `Rel.Programs.prelude.«≥» (some `Rel.Programs.prelude.«≥».conv) [.atom .i64]
+  (Tm.call [0] `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom .i64]
     (Tm.leq (.var 0)).conv).arg (Tm.uni U)
 
 theorem Tm.mssR_den {n : USize} (ρ : Val) (U : Vals (.atom .i64) n) (b c : Int64) :
