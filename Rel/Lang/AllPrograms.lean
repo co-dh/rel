@@ -107,6 +107,18 @@ import Rel.Programs.Aop.S2_30
 import Rel.Programs.ListFixCalc
 import Rel.Lang.TestFixFold
 import Rel.Lang.TestLPlus
+import Rel.Lang.TestCompileObj
+import Rel.Lang.TestCompileObjErr
+import Rel.Lang.TestRelCompile
+import Rel.Lang.TestRelDisk
+import Rel.Lang.TestRelInfix
+import Rel.Programs.Chess
+import Rel.Programs.Circuit
+import Rel.Programs.FrameCalcTest
+import Rel.Programs.FrameGroupCalcTest
+import Rel.Programs.FrameJoinCalcTest
+import Rel.Programs.JobShop
+import Rel.Programs.SudokuPC
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of

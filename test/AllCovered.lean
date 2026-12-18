@@ -1,6 +1,6 @@
 import Rel.Lang.AllPrograms
 
-/-! Gate `allcov`: `Rel.Lang.AllPrograms` imports every module of `Rel/` that defines a `rel_program`. Every module of
+/-! Gate `allcov`: `Rel.Lang.AllPrograms` imports every module of `Rel/` that defines a program (`#rel_compile`). Every module of
     the `Rel` library on disk (found by walking `Rel/`) that `AllPrograms` does not import has its olean read, and one
     whose registry extension (`Expand.relRegistry`) holds an entry defines a program and is an error.
     It runs after the full build and outside the library: a library module that read its siblings' oleans depended on
@@ -28,7 +28,7 @@ run_cmd do
       if (md.entries.find? (·.1 == Rel.Lang.Expand.relRegistry.name)).any (·.2.size > 0) then missing := missing.push m
       region.free
   unless missing.isEmpty do
-    throwError "allcov: {missing.size} module(s) of Rel/ define a `rel_program` but Rel/Lang/AllPrograms.lean does not \
+    throwError "allcov: {missing.size} module(s) of Rel/ define a program (`#rel_compile`) but Rel/Lang/AllPrograms.lean does not \
       import them, so the gates built on that list never visit them; add `import <module>` there for each: \
       {missing.qsort Name.lt}"
-  logInfo m!"allcov: every module of Rel/ that defines a rel_program is imported by Rel.Lang.AllPrograms"
+  logInfo m!"allcov: every module of Rel/ that defines a program is imported by Rel.Lang.AllPrograms"
