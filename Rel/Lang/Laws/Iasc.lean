@@ -9,45 +9,6 @@ namespace Rel.Prog
 
 variable {A B : Obj}
 
-/-- `range lo hi ≤ 𝟙`: every range is a coreflexive. -/
-@[rel law] theorem rangeLeId (lo hi : Int) : range lo hi ≤ 𝟙 := fun _ _ h => h.1
-
-private theorem juncEqLeft {X Y Z : Obj} {R₁ R₂ : X ⟶ Z} {S₁ S₂ : Y ⟶ Z}
-    (h : junc R₁ S₁ = junc R₂ S₂) : R₁ = R₂ := by
-  have h' : inl ≫ junc R₁ S₁ = inl ≫ junc R₂ S₂ := congrArg (inl ≫ ·) h
-  simpa only [junc, inl, Core.Rel.inl_junc] using h'
-
-private theorem juncEqRight {X Y Z : Obj} {R₁ R₂ : X ⟶ Z} {S₁ S₂ : Y ⟶ Z}
-    (h : junc R₁ S₁ = junc R₂ S₂) : S₁ = S₂ := by
-  have h' : inr ≫ junc R₁ S₁ = inr ≫ junc R₂ S₂ := congrArg (inr ≫ ·) h
-  simpa only [junc, inr, Core.Rel.inr_junc] using h'
-
-/-- Extract simplicity `p° ≫ p ≤ 𝟙` from `[p ≫ p°, p° ≫ p] = [P, P]` when `P ≤ 𝟙`. -/
-@[rel law] theorem permSimple {P p : A ⟶ A} (hP : P ≤ 𝟙)
-    (h : ([p ≫ p°, p° ≫ p] : A + A ⟶ A) = ([P, P] : A + A ⟶ A)) : p° ≫ p ≤ 𝟙 :=
-  (juncEqRight h).trans_le hP
-
-/-- Extract injectivity `p ≫ p° ≤ 𝟙` from `[p ≫ p°, p° ≫ p] = [P, P]` when `P ≤ 𝟙`. -/
-@[rel law] theorem permInj {P p : A ⟶ A} (hP : P ≤ 𝟙)
-    (h : ([p ≫ p°, p° ≫ p] : A + A ⟶ A) = ([P, P] : A + A ⟶ A)) : p ≫ p° ≤ 𝟙 :=
-  (juncEqLeft h).trans_le hP
-
-/-- Extract `dom p = P` from `[p ≫ p°, p° ≫ p] = [P, P]` when `P ≤ 𝟙`. -/
-@[rel law] theorem permDom {P p : A ⟶ A} (hP : P ≤ 𝟙)
-    (h : ([p ≫ p°, p° ≫ p] : A + A ⟶ A) = ([P, P] : A + A ⟶ A)) : dom p = P := by
-  have hl : p ≫ p° = P := juncEqLeft h
-  calc dom p = 𝟙 ⊓ p ≫ p° := rfl
-    _ = 𝟙 ⊓ P := by rw [hl]
-    _ = P := inf_of_le_right hP
-
-/-- Extract `ran p = P` from `[p ≫ p°, p° ≫ p] = [P, P]` when `P ≤ 𝟙`. -/
-@[rel law] theorem permRan {P p : A ⟶ A} (hP : P ≤ 𝟙)
-    (h : ([p ≫ p°, p° ≫ p] : A + A ⟶ A) = ([P, P] : A + A ⟶ A)) : ran p = P := by
-  have hr : p° ≫ p = P := juncEqRight h
-  calc ran p = 𝟙 ⊓ p° ≫ p := rfl
-    _ = 𝟙 ⊓ P := by rw [hr]
-    _ = P := inf_of_le_right hP
-
 private theorem range_self_iff (lo hi : Int) (x : Int64) :
     range lo hi x x ↔ lo ≤ x.toInt ∧ x.toInt ≤ hi := by
   simp [range, Core.Rel.corefl]
