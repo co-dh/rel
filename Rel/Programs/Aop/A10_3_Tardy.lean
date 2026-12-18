@@ -19,7 +19,12 @@ concrete program on `Obj.long` is `Rel.Programs.tardy`.
 a bag-penalty parameter `f` and `tardy_greedy` (10.3d) as `tardyGreedy`, `tardy_laws` as `tardyLaws` (Theorem 10.1 in context, `greedySnocContext`,
 at `H ≜ bagify°`, freyd `tardy_H`/`hylo_fixed` as `tardyFix`).
 Not ported: `R_eq` (a syntactic identity: `R` is defined as `cost ≫ ge° ≫ cost°`); `penalty_eq_bagPenalty`;
-`tardy_branch` (`est_arm₂_le` over `F Unit Job` with `Bag Job`); the runs are `Rel.Programs.tardy`'s. -/
+`tardy_branch` (`est_arm₂_le` over `F Unit Job` with `Bag Job`); `alg_cost_self` (`habs` stays a premise); the runs
+are `Rel.Programs.tardy`'s.
+At `bmax = Row.max` on `Obj.long` the premises `hcomm`, `hz`, `hb`, `hb1` are `Rel.Prelude.maxComm`, `maxIdem`,
+`maxMono`, `maxMonoGe` (on a range without the null word) and absorption is `maxAbsorb`; `tardyLaws` has no instance
+there, since `hr` (`𝟙 ≤ ge`) needs `ge` reflexive at the null word and `hb` then needs `max(null, null)`, which
+`Row.max` lacks. -/
 
 open Rel Rel.Prog Rel.Prelude
 
