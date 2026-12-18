@@ -230,6 +230,13 @@ def small3 : Obj.long ⟶ Dom.L := {(60, [(2, 1), (2, 2), (1, 1)]), (61, [(2, 1)
 def small : Obj.long ⟶ Dom.L := small0 ⊔ small1 ⊔ small2 ⊔ small3
 def smallSpec : Obj.long ⟶ Obj.one + Num := small ≫ spec
 def smallDomino : Obj.long ⟶ Obj.one + Num := small ≫ domino
+/-- the rows on which spec and program agree: at most 20 dominoes, the universe `Num.U` that `count`'s `succ` reads -/
+def safe : Dom.L ⟶ Dom.L := dom (Row.length ≫ Num.U)
+/-- 20 and 21 equal dominoes: the program counts 20 matches and has no value at 21 -/
+def y : Obj.long ⟶ Dom.L := {(0, [(1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1)]),
+  (1, [(1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1)])}
+def yDomino : Obj.long ⟶ Obj.one + Num := y ≫ domino
+def ySafe : Obj.long ⟶ Dom.L := y ≫ safe
 
 -- the den simp set closes neither the sum, the folds nor the set rows these rows unfold to
 /--
@@ -274,6 +281,8 @@ warning: #rel_compile: no `Rel.Programs.Domino.xDomino.den`: simp leaves the run
 warning: #rel_compile: no `Rel.Programs.Domino.smallSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.smallDomino.den`: simp leaves the run term's side with [Rel.Lang.atOn, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+---
+warning: #rel_compile: no `Rel.Programs.Domino.yDomino.den`: simp leaves the run term's side with [Rel.Lang.atOn, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 -/
 #guard_msgs in
 #rel_compile prog
@@ -282,6 +291,10 @@ warning: #rel_compile: no `Rel.Programs.Domino.smallDomino.den`: simp leaves the
 #guard prog.xSpec.map Tab.toList == .ok [(0, .inr 2), (1, .inl ()), (2, .inr 0), (3, .inl ())]
 #guard prog.xDomino.map Tab.toList == .ok [(0, .inr 2), (1, .inl ()), (2, .inr 0), (3, .inl ())]
 -- the program against the specification on every small row
+-- safe is needed: past 20 dominoes the program has no value (the specification, 2^21 choices, is 0 there); safe keeps
+-- the 20-domino row and drops the 21-domino one
+#guard prog.yDomino.map Tab.toList == .ok [(0, .inr 0)]
+#guard (prog.ySafe.map fun t => t.toList.map Prod.fst) == .ok [0]
 #guard (do let a ← prog.smallSpec; let b ← prog.smallDomino; pure (a.toList == b.toList && a.toList.length == 80)) == .ok true
 
 end Rel.Programs.Domino
