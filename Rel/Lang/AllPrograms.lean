@@ -75,6 +75,7 @@ import Rel.Lang.TestUnbounded
 import Rel.Lang.TestWumpus
 import Rel.Lang.TestFixObj
 import Rel.Lang.TestFixCata
+import Rel.Lang.Laws.AopA6_TreeTip
 import Rel.Lang.TestNullMaxMin
 import Rel.Lang.Test.FoldBase
 import Rel.Lang.Test.TakeDrop
@@ -82,7 +83,6 @@ import Rel.Programs.AllBy
 import Rel.Programs.AnyPull
 import Rel.Programs.Aop.A5_2
 import Rel.Programs.Aop.A5_3
-import Rel.Programs.Aop.A6_TreeTip
 import Rel.Programs.Aop.A7_7_TakeWhile
 import Rel.Programs.Aop.S2_30
 import Rel.Programs.ListFix

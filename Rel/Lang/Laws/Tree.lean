@@ -6,7 +6,7 @@ the node tree `1 + X×(A×X)`)
 
 A tree is `Obj.fix F`, its initial algebra `PF.initial F` (Lambek) and `F`'s relator `PF.relator F`, the sum and
 product relators composed (`BiRelator.sum.comp`, `BiRelator.prod.comp`); so `fold_cancel`, `fold_unique` and
-`fold_fusion` are `InitialAlgebra`'s, and `A6_TreeTip`'s `μ(G)` is `Obj.fix (tipF N)`, not a second tree. -/
+`fold_fusion` are `InitialAlgebra`'s, and B&dM §6's tip tree `μ(G)`, `G(X) = N + X×X`, is `Obj.fix (tipF N)`. -/
 
 namespace Rel
 open Rel.Lang
@@ -45,7 +45,8 @@ scoped notation "⦇" h "⦈" => foldTip h
 @[rel law] def fork : A.nodeTree × (A × A.nodeTree) ⟶ A.nodeTree :=
   (inr : _ ⟶ Obj.one + (A.nodeTree × (A × A.nodeTree))) ≫ Core.Rel.graph (PF.initial (nodeF A)).alpha
 
-/-- At a tip the fold is its algebra's left summand (cancellation, B&dM 6.1): `tip ⦇h⦈ = inl h`. -/
+/-- At a tip the fold is its algebra's left summand (cancellation, B&dM 6.1): `tip ⦇h⦈ = inl h`.
+    Companion §3.2.1 (Depth of a tree), its fold row, `algprog-companion.pdf` p. 15 (`RelSet.TT.cataTreeFold_tip`). -/
 @[rel law] theorem tipFold (h : A + (B × B) ⟶ B) : tip ≫ ⦇h⦈ = inl ≫ h :=
   calc tip ≫ ⦇h⦈
     -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `F(X) = 𝟙 + (X × X)`
@@ -54,7 +55,8 @@ scoped notation "⦇" h "⦈" => foldTip h
     _ = inl ≫ h := by rel_step [] (Core.Rel.inl_liftRel (𝟙 : A ⟶ A) (⦇h⦈ × ⦇h⦈))
 
 /-- At a bin the fold folds both subtrees and takes the right summand (cancellation, B&dM 6.1):
-    `bin ⦇h⦈ = (⦇h⦈ × ⦇h⦈) inr h`. -/
+    `bin ⦇h⦈ = (⦇h⦈ × ⦇h⦈) inr h`. 
+    Companion §3.2.1 (Depth of a tree), its fold row, `algprog-companion.pdf` p. 15 (`RelSet.TT.cataTreeFold_bin`). -/
 @[rel law] theorem binFold (h : A + (B × B) ⟶ B) : bin ≫ ⦇h⦈ = (⦇h⦈ × ⦇h⦈) ≫ inr ≫ h :=
   calc bin ≫ ⦇h⦈
     -- cancellation `α ⦇h⦈ = F(⦇h⦈) h`, `F(X) = 𝟙 + (X × X)`
