@@ -194,6 +194,80 @@ theorem leastSwap : L swap ≫ least = least := calc
   _ = Λ (L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] turnsSwap
   _ = least := by rel_step [least] rfl
 
+/-- leaving a domino as it is keeps its faces: `stay π₁ = dom(⊤ 0) 𝟙 = 𝟙` -/
+theorem stayFst : stay ≫ π₁ = 𝟙 := calc
+  stay ≫ π₁ = dom (⊤ ≫ zero) ≫ 𝟙 := by rel_step [stay] (pairOutl (C := Dom) (A := Dom) 𝟙 (⊤ ≫ zero))
+  _ = 𝟙 ≫ 𝟙 := by rel_step [] (topCompEntire (C := Dom) zero (by rel_step [zero] (litOneEntire (B := Num) 0)))
+  _ = 𝟙 := by rel_step [] rfl
+
+/-- the tag of a choice is one value: `(⊤ e)° ⊤ e = e° (⊤° ⊤) e ≤ e° e ≤ 𝟙` -/
+theorem topSimple {e : Obj.one ⟶ Num} (he : e° ≫ e ≤ 𝟙) : ((⊤ : Dom ⟶ Obj.one) ≫ e)° ≫ ((⊤ : Dom ⟶ Obj.one) ≫ e) ≤ 𝟙 := calc
+  ((⊤ : Dom ⟶ Obj.one) ≫ e)° ≫ ((⊤ : Dom ⟶ Obj.one) ≫ e) = e° ≫ ((⊤ : Dom ⟶ Obj.one)° ≫ ⊤) ≫ e := by rel_step [] rfl
+  _ ≤ e° ≫ 𝟙 ≫ e := by rel_step [] (topOneSimple (A := Dom))
+  _ ≤ 𝟙 := by rel_step [] he
+
+/-- leaving a domino as it is, tagged 0, is simple -/
+theorem staySimple : stay° ≫ stay ≤ 𝟙 := calc
+  stay° ≫ stay ≤ ⟨π₁ ≫ (𝟙° ≫ 𝟙), π₂ ≫ ((⊤ ≫ zero)° ≫ (⊤ ≫ zero))⟩ := by
+      rel_step [stay] (recipPairPairLe (C := Dom) (A := Dom) (D := Dom) 𝟙 (⊤ ≫ zero) 𝟙 (⊤ ≫ zero))
+  _ ≤ ⟨π₁ ≫ 𝟙, π₂ ≫ 𝟙⟩ := by rel_step [] (topSimple (e := zero) (by rel_step [zero] (litOneSimple (B := Num) 0)))
+  _ = 𝟙 := by rel_step [] pairFstSnd
+
+/-- turning a domino gives its turned faces: `turn π₁ = dom(⊤ 1) swap = swap` -/
+theorem turnFst : turn ≫ π₁ = swap := calc
+  turn ≫ π₁ = dom (⊤ ≫ one) ≫ swap := by rel_step [turn] (pairOutl (C := Dom) (A := Dom) swap (⊤ ≫ one))
+  _ = 𝟙 ≫ swap := by rel_step [] (topCompEntire (C := Dom) one (by rel_step [one] (litOneEntire (B := Num) 1)))
+  _ = swap := by rel_step [] rfl
+
+/-- turning a domino, tagged 1, is simple -/
+theorem turnSimple : turn° ≫ turn ≤ 𝟙 := calc
+  turn° ≫ turn ≤ ⟨π₁ ≫ (swap° ≫ swap), π₂ ≫ ((⊤ ≫ one)° ≫ (⊤ ≫ one))⟩ := by
+      rel_step [turn] (recipPairPairLe (C := Dom) (A := Dom) (D := Dom) swap (⊤ ≫ one) swap (⊤ ≫ one))
+  _ ≤ ⟨π₁ ≫ 𝟙, π₂ ≫ ((⊤ ≫ one)° ≫ (⊤ ≫ one))⟩ := by rel_step [] swapSimple
+  _ ≤ ⟨π₁ ≫ 𝟙, π₂ ≫ 𝟙⟩ := by rel_step [] (topSimple (e := one) (by rel_step [one] (litOneSimple (B := Num) 1)))
+  _ = 𝟙 := by rel_step [] pairFstSnd
+
+/-- turning back undoes a turn: `turn π₁ swap = swap swap = 𝟙` -/
+theorem turnBack : turn ≫ π₁ ≫ swap = 𝟙 := calc
+  turn ≫ π₁ ≫ swap = swap ≫ swap := by rel_step [] turnFst
+  _ = 𝟙 := by rel_step [] swapSwap
+
+/-- the top-v test after leaving a domino: its top is v, tagged 0 -/
+theorem stayTop : (stay × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero := calc
+  (stay × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂
+      = dom ((stay × 𝟙) ≫ (π₁ ≫ π₁ ≫ π₁ ⊓ π₂)) ≫ (stay × 𝟙) ≫ π₁ ≫ π₂ := by
+      rel_step [] (simpleDomComp (f := stay × 𝟙) (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) (prodSimple staySimple (by rel_step [] rfl)))
+  _ = dom ((stay × 𝟙) ≫ π₁ ≫ π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ (stay × 𝟙) ≫ π₁ ≫ π₂ := by
+      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) staySimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
+  _ = dom (π₁ ≫ stay ≫ π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ π₁ ≫ stay ≫ π₂ := by
+      rel_step [] (prodCompFstEntire stay (domId (A := Num)))
+  _ = dom (π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ π₁ ≫ stay ≫ π₂ := by rel_step [] stayFst
+  _ = dom (π₁ ≫ π₁ ⊓ π₂ ≫ 𝟙) ≫ π₁ ≫ stay ≫ π₂ := by
+      rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := stay) (S := π₁) stayFst.ge))
+  _ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ dom 𝟙 ≫ ⊤ ≫ zero := by rel_step [stay] (pairOutr (C := Dom) (A := Dom) 𝟙 (⊤ ≫ zero))
+  _ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ ⊤ ≫ zero := by rel_step [] (domId (A := Dom))
+  _ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ ⊤ ≫ zero := by rel_step [] (compTopEntire (outlEntire (A := Dom) (B := Num)) zero)
+
+/-- the top-v test after turning a domino: its bottom is v, tagged 1 -/
+theorem turnTop : (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one := calc
+  (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂
+      = dom ((turn × 𝟙) ≫ (π₁ ≫ π₁ ≫ π₁ ⊓ π₂)) ≫ (turn × 𝟙) ≫ π₁ ≫ π₂ := by
+      rel_step [] (simpleDomComp (f := turn × 𝟙) (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) (prodSimple turnSimple (by rel_step [] rfl)))
+  _ = dom ((turn × 𝟙) ≫ π₁ ≫ π₁ ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ (turn × 𝟙) ≫ π₁ ≫ π₂ := by
+      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) turnSimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
+  _ = dom (π₁ ≫ turn ≫ π₁ ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by
+      rel_step [] (prodCompFstEntire turn (domId (A := Num)))
+  _ = dom (π₁ ≫ swap ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by rel_step [] turnFst
+  _ = dom (π₁ ≫ dom π₁ ≫ π₂ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by
+      rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
+  _ = dom (π₁ ≫ π₂ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by rel_step [] (outlEntire (A := Num) (B := Num))
+  _ = dom (π₁ ≫ π₂ ⊓ π₂ ≫ 𝟙) ≫ π₁ ≫ turn ≫ π₂ := by
+      rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := turn) (S := π₁ ≫ swap) turnBack.ge))
+  _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ π₁ ≫ dom swap ≫ ⊤ ≫ one := by rel_step [turn] (pairOutr (C := Dom) (A := Dom) swap (⊤ ≫ one))
+  _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ π₁ ≫ ⊤ ≫ one := by
+      rel_step [] (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge)
+  _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by rel_step [] (compTopEntire (outlEntire (A := Dom) (B := Num)) one)
+
 /-- LeetCode's two examples, two equal dominoes and no domino -/
 def x : Obj.long ⟶ Dom.L := {(0, [(2, 5), (1, 2), (2, 6), (4, 2), (2, 3), (2, 2)]),
   (1, [(3, 3), (5, 6), (1, 3), (2, 3), (3, 4)]), (2, [(1, 1), (1, 1)]), (3, [])}
