@@ -5,7 +5,8 @@ import Mathlib.Tactic.Ring
 
 /-! # Den bridge of the paragraph problem (AOP §8.5): Theorem 8.2 at its data
 
-Companion §8.5 (para-defn, para-mono, para-laws; PDF pp.98-101, B&dM pp.207-210). The word lengths are a parameter
+Companion §8.5 (para-defn, para-mono, para-laws; PDF pp.98-101, B&dM pp.207-210). The integer readings `widthZ`,
+`wasteZ`, `okZ`, `RZ`, `QZ` of the program's Rel words (`Paragraph.width` …, over `Obj.long`). The word lengths are a parameter
 `len` and the line width a parameter `w`, the facts the book reads off them premises (`hlen`: no word has negative
 length, without which para-mono fails, freyd `AOP/A8_5_Paragraph.lean`). The paragraphs are non-empty arrays of
 non-empty arrays (`(W.L⁺).L⁺`) built by the fold over `listPlus W` (`F(X) = W + W × X`); the specification step is
@@ -17,7 +18,7 @@ open Rel Rel.Prog Rel.Prelude
 variable {W : Obj} (len : W.El → Int) (w : Int)
 
 /-- para-defn: `width ≜ ⦇[length, (length × 𝟙) plus succ]⦈`, the words' lengths plus one space between neighbours -/
-def width (l : (Line W).El) : Int := (l.1.map len).sum + ((l.1.length : Int) - 1)
+def widthZ (l : (Line W).El) : Int := (l.1.map len).sum + ((l.1.length : Int) - 1)
 
 /-- `head` read on elements: the first line -/
 def headEl (p : (Para W).El) : (Line W).El := p.1.head p.2
@@ -29,10 +30,10 @@ def sqr (n : Int) : Int := n * n
 def wasteL : List (Line W).El → Int
   | [] => 0
   | [_] => 0
-  | x :: y :: t => sqr (w - width len x) + wasteL (y :: t)
+  | x :: y :: t => sqr (w - widthZ len x) + wasteL (y :: t)
 
 /-- para-defn: `waste w` -/
-def waste (p : (Para W).El) : Int := wasteL len w p.1
+def wasteZ (p : (Para W).El) : Int := wasteL len w p.1
 
 /-- `start` read on elements: `[[a]]` -/
 def startEl (a : W.El) : (Para W).El := ⟨[⟨[a], List.cons_ne_nil _ _⟩], List.cons_ne_nil _ _⟩
@@ -100,11 +101,11 @@ theorem startGlue : ([start, glue] : Obj.F W (Para W) ⟶ Para W) = Core.Rel.gra
   exact h1
 
 /-- para-defn: `ok w`, the first line fits -/
-def ok : _root_.Rel (Para W).El (Para W).El := Core.Rel.corefl fun p => width len (headEl p) ≤ w
+def okZ : _root_.Rel (Para W).El (Para W).El := Core.Rel.corefl fun p => widthZ len (headEl p) ≤ w
 /-- para-defn: `R ≜ waste ≤ waste°` -/
-def R : _root_.Rel (Para W).El (Para W).El := fun p q => waste len w p ≤ waste len w q
+def RZ : _root_.Rel (Para W).El (Para W).El := fun p q => wasteZ len w p ≤ wasteZ len w q
 /-- para-defn: `Q ≜ R ∩ head head°`: no more wasteful, with the same first line -/
-def Q : _root_.Rel (Para W).El (Para W).El := fun p q => waste len w p ≤ waste len w q ∧ headEl p = headEl q
+def QZ : _root_.Rel (Para W).El (Para W).El := fun p q => wasteZ len w p ≤ wasteZ len w q ∧ headEl p = headEl q
 
 theorem sqr_nonneg (n : Int) : 0 ≤ sqr n := mul_self_nonneg n
 
@@ -114,20 +115,20 @@ theorem wasteL_nonneg : ∀ l : List (Line W).El, 0 ≤ wasteL len w l
   | _ :: y :: t => Int.add_nonneg (sqr_nonneg _) (wasteL_nonneg (y :: t))
 
 theorem width_cons (a : W.El) (l : (Line W).El) :
-    width len ⟨a :: l.1, List.cons_ne_nil _ _⟩ = len a + width len l + 1 := by
+    widthZ len ⟨a :: l.1, List.cons_ne_nil _ _⟩ = len a + widthZ len l + 1 := by
   obtain ⟨l, hl⟩ := l
-  simp only [width, List.map_cons, List.sum_cons, List.length_cons]
+  simp only [widthZ, List.map_cons, List.sum_cons, List.length_cons]
   push_cast
   ring
 
-theorem waste_new (a : W.El) (p : (Para W).El) : waste len w (newEl a p) = sqr (w - len a) + waste len w p := by
+theorem waste_new (a : W.El) (p : (Para W).El) : wasteZ len w (newEl a p) = sqr (w - len a) + wasteZ len w p := by
   obtain ⟨_ | ⟨x, t⟩, hp⟩ := p
   · exact absurd rfl hp
-  · simp [waste, newEl, wasteL, width]
+  · simp [wasteZ, newEl, wasteL, widthZ]
 
 /-- para-mono, the `new` row: `F(Q) [start, new] ⊑ [start, new] Q` -/
-@[rel law] theorem monoNew : [inl, (𝟙 × Q len w) ≫ inr] ≫ [start, new] ≤ ([start, new] : Obj.F W (Para W) ⟶ Para W) ≫ Q len w := by
-  rw [startNew, show ([inl, (𝟙 × Q len w) ≫ inr] : Obj.F W (Para W) ⟶ Obj.F W (Para W)) = (Lang.plusF W).relator.map (Q len w) from
+@[rel law] theorem monoNew : [inl, (𝟙 × QZ len w) ≫ inr] ≫ [start, new] ≤ ([start, new] : Obj.F W (Para W) ⟶ Para W) ≫ QZ len w := by
+  rw [startNew, show ([inl, (𝟙 × QZ len w) ≫ inr] : Obj.F W (Para W) ⟶ Obj.F W (Para W)) = (Lang.plusF W).relator.map (QZ len w) from
     junc_inl_eq_liftRel _]
   rintro s m ⟨t, hst, hy⟩
   subst hy
@@ -141,15 +142,15 @@ theorem waste_new (a : W.El) (p : (Para W).El) : waste len w (newEl a p) = sqr (
   · obtain ⟨ha, hq⟩ := Sum.liftRel_inr_inr.1 hst
     obtain rfl : a = b := ha
     refine ⟨newEl a p, rfl, ?_, rfl⟩
-    show waste len w (newEl a p) ≤ waste len w (newEl a p')
+    show wasteZ len w (newEl a p) ≤ wasteZ len w (newEl a p')
     exact (waste_new len w a p).trans_le ((Int.add_le_add_left hq.1 _).trans_eq (waste_new len w a p').symm)
 
 /-- para-mono, the `glue` row (B&dM p.209): `glue (ok w)` is monotonic on `Q`, not on `R`: a paragraph no more
     wasteful with the same first line stays so after the word is glued in front, as long as the glued line fits
     (`hlen`: a one-line paragraph cannot be glued into one whose first line overflows) -/
 @[rel law] theorem monoGlue (hlen : ∀ a, 0 ≤ len a) :
-    [inl, (𝟙 × Q len w) ≫ inr] ≫ [start, glue] ≫ ok len w ≤ ([start, glue] ≫ ok len w : Obj.F W (Para W) ⟶ Para W) ≫ Q len w := by
-  rw [startGlue, show ([inl, (𝟙 × Q len w) ≫ inr] : Obj.F W (Para W) ⟶ Obj.F W (Para W)) = (Lang.plusF W).relator.map (Q len w) from
+    [inl, (𝟙 × QZ len w) ≫ inr] ≫ [start, glue] ≫ okZ len w ≤ ([start, glue] ≫ okZ len w : Obj.F W (Para W) ⟶ Para W) ≫ QZ len w := by
+  rw [startGlue, show ([inl, (𝟙 × QZ len w) ≫ inr] : Obj.F W (Para W) ⟶ Obj.F W (Para W)) = (Lang.plusF W).relator.map (QZ len w) from
     junc_inl_eq_liftRel _]
   rintro s m ⟨t, hst, y, hy, hok⟩
   obtain ⟨rfl, hw⟩ := hok
@@ -169,11 +170,11 @@ theorem waste_new (a : W.El) (p : (Para W).El) : waste len w (newEl a p) = sqr (
     obtain ⟨_ | ⟨x', t'⟩, hp'⟩ := p'
     · exact absurd rfl hp'
     obtain rfl : x = x' := hh
-    have hw' : width len (headEl (glueEl a ⟨x :: t, hp⟩)) ≤ w := hw
+    have hw' : widthZ len (headEl (glueEl a ⟨x :: t, hp⟩)) ≤ w := hw
     refine ⟨glueEl a ⟨x :: t, hp⟩, ⟨_, rfl, rfl, hw'⟩, ?_, rfl⟩
     show wasteL len w (⟨a :: x.1, _⟩ :: t) ≤ wasteL len w (⟨a :: x.1, _⟩ :: t')
     have hr : wasteL len w (x :: t) ≤ wasteL len w (x :: t') := hr
-    have hw'' : len a + width len x + 1 ≤ w := (width_cons len a x).symm.trans_le hw'
+    have hw'' : len a + widthZ len x + 1 ≤ w := (width_cons len a x).symm.trans_le hw'
     rcases t with _ | ⟨y, r⟩ <;> rcases t' with _ | ⟨y', r'⟩
     · exact le_rfl
     · exact Int.add_nonneg (sqr_nonneg _) (wasteL_nonneg len w _)
