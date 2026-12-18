@@ -49,6 +49,35 @@ theorem lengthWord_iff (a : List A.El) (w : Int64) : ((a.length : Nat) : Int) = 
   have := (lengthWord_iff a w).2 h; have := Int64.toInt_lt w
   exact ⟨w, h, rfl, by omega, by omega⟩
 
+/-- mapping an entire relation preserves list length: `L(f) length = length` -/
+@[rel law] theorem mapLength {B : Obj} {f : A ⟶ B} (hf : dom f = 𝟙) :
+    L f ≫ Row.length = Row.length := by
+  have hEx : ∀ xs : List A.El, ∃ ys : List B.El, List.Forall₂ f xs ys := by
+    intro xs; induction xs with
+    | nil => exact ⟨[], .nil⟩
+    | cons x xs ih =>
+      have hx : dom f x x := by rw [hf]
+      obtain ⟨-, y, hy, -⟩ := hx
+      obtain ⟨ys, hys⟩ := ih
+      exact ⟨y :: ys, .cons hy hys⟩
+  funext xs w; apply propext; constructor
+  · rintro ⟨ys, hL, hw⟩
+    exact (lengthWord_iff _ _).1 (by rw [List.Forall₂.length_eq hL]; exact (lengthWord_iff _ _).2 hw)
+  · intro hw
+    obtain ⟨ys, hys⟩ := hEx xs
+    exact ⟨ys, hys, (lengthWord_iff _ _).1 (by rw [← List.Forall₂.length_eq hys]; exact (lengthWord_iff _ _).2 hw)⟩
+
+/-- mapping a total function commutes with `dom length`: `dom(length) L(f) = L(f) dom(length)` -/
+@[rel law] theorem mapDomLength {B : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
+    dom Row.length ≫ L f = L f ≫ dom Row.length :=
+  have hLs : (L f)° ≫ L f ≤ 𝟙 :=
+    calc (L f)° ≫ L f = L f° ≫ L f := by rel_step [L] (Core.listRelator.map_recip f)
+      _ = L (f° ≫ f) := by rel_step [L] (Core.listRelator.map_comp f° f)
+      _ ≤ L 𝟙 := by rel_step [L] (Core.listRelator.map_mono hs)
+      _ = 𝟙 := by rel_step [L] (Core.listRelator.map_id B.El)
+  calc dom Row.length ≫ L f = dom (L f ≫ Row.length) ≫ L f := by rel_step [] (mapLength he)
+    _ = L f ≫ dom Row.length := (simpleDomComp Row.length hLs).symm
+
 /-- `split(n) = cat° (sized(n) × 𝟙)`: the row `splitAt` at the count `n` names is the specification's cut. -/
 theorem split_eq (n : Obj.one ⟶ Obj.long) : (split n : A.L ⟶ A.L × A.L) = cat° ≫ (sized n × 𝟙) := by
   refine Core.Rel.ext fun xs q => ?_

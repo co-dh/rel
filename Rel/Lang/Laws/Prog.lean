@@ -31,7 +31,7 @@ attribute [rel law] Core.DivisionAllegory.rdiv_comp Core.Allegory.galois_comp_ma
 attribute [rel law] Core.Rel.galois_dom_top Core.Allegory.dom_comp_le Core.Allegory.dom_comp_self Core.Allegory.dom_comp_dom
   Core.Allegory.dom_eq_id_of_id_le Core.Allegory.dom_comp_entire
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
-attribute [rel law] sup_comm sup_assoc inf_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
+attribute [rel law] sup_comm sup_assoc inf_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff sup_of_le_left
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
   Core.Rel.recip_union Core.Rel.inl_inr_union Core.Rel.inl_junc Core.DivisionAllegory.rdiv_inf Core.DivisionAllegory.rdiv_sup
   Core.DivisionAllegory.ldiv_comp Core.DivisionAllegory.ldiv_inf Core.Rel.galois_ldiv Core.Rel.rpair_fst_eq_rprodMap Core.Rel.rpair_snd_eq_rprodMap
@@ -2028,6 +2028,22 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
   · rintro ⟨⟨rfl, w, hw, -⟩, rfl⟩
     exact ⟨rfl, w, ⟨_, rfl, hw⟩, ⟨_, rfl, hw⟩⟩
 
+/-- a simple arrow commutes with a domain: `f dom(R) = dom(f R) f` -/
+@[rel law] theorem simpleDomComp {C : Obj} {f : A ⟶ B} (R : B ⟶ C) (hf : f° ≫ f ≤ 𝟙) : f ≫ dom R = dom (f ≫ R) ≫ f :=
+  calc f ≫ dom R = f ≫ dom (R ⊓ R) := by rel_step [] (inf_idem R)
+    _ = f ≫ (𝟙 ⊓ R ≫ R°) := by rel_step [] (domInter R R)
+    _ = f ≫ 𝟙 ⊓ f ≫ R ≫ R° := by rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) hf 𝟙 (R ≫ R°))
+    _ = (𝟙 ⊓ (f ≫ R ≫ R°) ≫ f°) ≫ f := le_antisymm (by rel_step [] (Core.Rel.modular 𝟙 f (f ≫ R ≫ R°))) (by rel_step [] (Core.Allegory.inf_comp_simple_le (C := Core.RelObj) hf 𝟙 (f ≫ R ≫ R°)))
+    _ = (𝟙 ⊓ (f ≫ R) ≫ (f ≫ R)°) ≫ f := by rel_step [] rfl
+    _ = dom ((f ≫ R) ⊓ (f ≫ R)) ≫ f := by rel_step [] (domInter (f ≫ R) (f ≫ R))
+    _ = dom (f ≫ R) ≫ f := by rel_step [] (inf_idem (f ≫ R))
+
+/-- the domain of a coreflexive-prefixed relation: `dom(dom(P) R) = dom(P) dom(R)` -/
+@[rel law] theorem domCorefComp {C D : Obj} (P : A ⟶ B) (R : A ⟶ C) : dom (dom P ≫ R) = dom P ≫ dom R := by
+  funext a a'; apply propext; constructor
+  · rintro ⟨rfl, c, ⟨_, ⟨rfl, hP⟩, hR⟩, -⟩; exact ⟨a, ⟨rfl, hP⟩, rfl, c, hR, hR⟩
+  · rintro ⟨_, ⟨rfl, hP⟩, rfl, c, hR, -⟩; exact ⟨rfl, c, ⟨a, ⟨rfl, hP⟩, hR⟩, ⟨a, ⟨rfl, hP⟩, hR⟩⟩
+
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
 
@@ -2043,6 +2059,23 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
 @[rel law] theorem compTopEntire {R : A ⟶ B} (h : dom R = 𝟙) (S : C ⟶ D) : R ≫ (⊤ : B ⟶ C) ≫ S = ⊤ ≫ S :=
   le_antisymm (fun a d ⟨b, _, c, _, hs⟩ => ⟨c, trivial, hs⟩) fun a d ⟨c, _, hs⟩ => by
     obtain ⟨b, hb, -⟩ := idLeOfEntire h a a rfl; exact ⟨b, hb, c, trivial, hs⟩
+
+/-- a map distributes through a two-branch constant test on a domain -/
+@[rel law] theorem mapBranch {C D : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙)
+    (R : B ⟶ C) (e₁ e₀ : Obj.one ⟶ D) :
+    f ≫ (dom R ≫ (⊤ : B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom R) ≫ ⊤ ≫ e₀) =
+      dom (f ≫ R) ≫ (⊤ : A ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (f ≫ R)) ≫ ⊤ ≫ e₀ :=
+  calc f ≫ (dom R ≫ (⊤ : B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom R) ≫ ⊤ ≫ e₀)
+      = f ≫ dom R ≫ ⊤ ≫ e₁ ⊔ f ≫ (𝟙 - dom R) ≫ ⊤ ≫ e₀ := by
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) f (dom R ≫ ⊤ ≫ e₁) ((𝟙 - dom R) ≫ ⊤ ≫ e₀))
+    _ = dom (f ≫ R) ≫ f ≫ ⊤ ≫ e₁ ⊔ f ≫ (𝟙 - dom R) ≫ ⊤ ≫ e₀ := by
+        rel_step [] (simpleDomComp R hs)
+    _ = dom (f ≫ R) ≫ (⊤ : A ⟶ Obj.one) ≫ e₁ ⊔ f ≫ (𝟙 - dom R) ≫ ⊤ ≫ e₀ := by
+        rel_step [] (compTopEntire he e₁)
+    _ = dom (f ≫ R) ≫ (⊤ : A ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (f ≫ R)) ≫ f ≫ ⊤ ≫ e₀ := by
+        rel_step [] (mapComplDom R hs he)
+    _ = dom (f ≫ R) ≫ (⊤ : A ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (f ≫ R)) ≫ ⊤ ≫ e₀ := by
+        rel_step [] (compTopEntire he e₀)
 
 /-! ### Products and coproducts (Freyd §2.4, AOP §5.2-5.3): `⟨R, S⟩` and `[R, S]` are Core's `rpair` and `junc` -/
 
@@ -2364,6 +2397,112 @@ attribute [rel law] Core.PowerAllegory.lam_sup_comp_est
   funext a p; obtain ⟨y, m⟩ := p; apply propext; constructor
   · rintro ⟨⟨_, b⟩, ⟨rfl, hb⟩, ⟨_, rfl, hf⟩, hm⟩; exact ⟨⟨_, ⟨rfl, b, hb, hb⟩, hf⟩, (_, b), ⟨rfl, hb⟩, hm⟩
   · rintro ⟨⟨_, ⟨rfl, -⟩, hf⟩, ⟨_, b⟩, ⟨rfl, hb⟩, hm⟩; exact ⟨(_, b), ⟨rfl, hb⟩, ⟨_, rfl, hf⟩, hm⟩
+
+/-- swapping a pair twice is the identity: `⟨π₂, π₁⟩ ⟨π₂, π₁⟩ = 𝟙` -/
+@[rel law] theorem swapSwap : (⟨π₂, π₁⟩ ≫ ⟨π₂, π₁⟩ : A × B ⟶ A × B) = 𝟙 :=
+  calc (⟨π₂, π₁⟩ ≫ ⟨π₂, π₁⟩ : A × B ⟶ A × B) = ⟨π₁, π₂⟩ := Core.Rel.rpair_swap (π₂ : A × B ⟶ B) (π₁ : A × B ⟶ A)
+    _ = 𝟙 := pairFstSnd
+
+/-- swapping a pair is its own converse: `⟨π₂, π₁⟩° = ⟨π₂, π₁⟩` -/
+@[rel law] theorem swapConv : (⟨π₂, π₁⟩ : A × B ⟶ B × A)° = ⟨π₂, π₁⟩ :=
+  calc (⟨π₂, π₁⟩ : A × B ⟶ B × A)°
+      = (𝟙 : B × A ⟶ B × A) ≫ (⟨π₂, π₁⟩ : A × B ⟶ B × A)° := by rel_step [] rfl
+    _ = ⟨π₁, π₂⟩ ≫ (⟨π₂, π₁⟩ : A × B ⟶ B × A)° := by rw [pairFstSnd (A := B) (B := A)]
+    _ = (π₁ : B × A ⟶ B) ≫ (π₂ : A × B ⟶ B)° ⊓ (π₂ : B × A ⟶ A) ≫ (π₁ : A × B ⟶ A)° :=
+        pairRecipPair (π₁ : B × A ⟶ B) (π₂ : B × A ⟶ A) (π₂ : A × B ⟶ B) (π₁ : A × B ⟶ A)
+    _ = (π₂ : B × A ⟶ A) ≫ (π₁ : A × B ⟶ A)° ⊓ (π₁ : B × A ⟶ B) ≫ (π₂ : A × B ⟶ B)° :=
+        inf_comm _ _
+    _ = ⟨π₂, π₁⟩ ≫ (⟨π₁, π₂⟩ : A × B ⟶ A × B)° :=
+        (pairRecipPair (π₂ : B × A ⟶ A) (π₁ : B × A ⟶ B) (π₁ : A × B ⟶ A) (π₂ : A × B ⟶ B)).symm
+    _ = (⟨π₂, π₁⟩ : B × A ⟶ A × B) ≫ (𝟙 : A × B ⟶ A × B)° := by rw [pairFstSnd (A := A) (B := B)]
+    _ = ⟨π₂, π₁⟩ := by rel_step [] rfl
+
+/-- swapping a pair is simple: `⟨π₂, π₁⟩° ⟨π₂, π₁⟩ ≤ 𝟙` -/
+@[rel law] theorem swapSimple : (⟨π₂, π₁⟩ : A × B ⟶ B × A)° ≫ ⟨π₂, π₁⟩ ≤ 𝟙 :=
+  Core.Rel.rpair_simple outrSimple outlSimple
+
+/-- swapping a pair is entire: `dom ⟨π₂, π₁⟩ = 𝟙` -/
+@[rel law] theorem swapEntire : dom (⟨π₂, π₁⟩ : A × B ⟶ B × A) = 𝟙 := by
+  rw [pair, Core.Rel.rpair_eq_pair]
+  exact Core.Allegory.pair_entire (C := Core.RelObj) Core.Rel.isProduct outrEntire outlEntire
+
+/-- first projection after swapping: `⟨π₂, π₁⟩ π₁ = π₂` -/
+@[rel law] theorem swapFst : (⟨π₂, π₁⟩ ≫ π₁ : A × B ⟶ B) = π₂ :=
+  calc (⟨π₂, π₁⟩ ≫ π₁ : A × B ⟶ B) = dom (π₁ : A × B ⟶ A) ≫ π₂ := pairOutl π₂ π₁
+    _ = 𝟙 ≫ π₂ := by rel_step [] (outlEntire (A := A) (B := B))
+    _ = π₂ := by rel_step [] rfl
+
+/-- second projection after swapping: `⟨π₂, π₁⟩ π₂ = π₁` -/
+@[rel law] theorem swapSnd : (⟨π₂, π₁⟩ ≫ π₂ : A × B ⟶ A) = π₁ :=
+  calc (⟨π₂, π₁⟩ ≫ π₂ : A × B ⟶ A) = dom (π₂ : A × B ⟶ B) ≫ π₁ := pairOutr π₂ π₁
+    _ = 𝟙 ≫ π₁ := by rel_step [] (outrEntire (A := A) (B := B))
+    _ = π₁ := by rel_step [] rfl
+
+/-- swapping preserves the union of projections on a square: `⟨π₂, π₁⟩ (π₁ ⊔ π₂) = π₁ ⊔ π₂` -/
+@[rel law] theorem swapCompSup : (⟨π₂, π₁⟩ ≫ (π₁ ⊔ π₂) : A × A ⟶ A) = π₁ ⊔ π₂ :=
+  calc (⟨π₂, π₁⟩ ≫ (π₁ ⊔ π₂) : A × A ⟶ A) = ⟨π₂, π₁⟩ ≫ π₁ ⊔ ⟨π₂, π₁⟩ ≫ π₂ := by
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) ⟨π₂, π₁⟩ (π₁ : A × A ⟶ A) π₂)
+    _ = π₂ ⊔ ⟨π₂, π₁⟩ ≫ π₂ := by rel_step [] (swapFst (A := A) (B := A))
+    _ = π₂ ⊔ π₁ := by rel_step [] (swapSnd (A := A) (B := A))
+    _ = π₁ ⊔ π₂ := sup_comm _ _
+
+/-- a constant from the unit is simple when its target relation is: `(⊤ e)° (⊤ e) ≤ 𝟙` -/
+@[rel law] theorem topCompSimple {e : Obj.one ⟶ B} (he : e° ≫ e ≤ 𝟙) :
+    ((⊤ : A ⟶ Obj.one) ≫ e)° ≫ ((⊤ : A ⟶ Obj.one) ≫ e) ≤ 𝟙 :=
+  simpleComp topOneSimple he
+
+/-- first projection of a constant-tagged relation: `⟨f, ⊤ e⟩ π₁ = f` when `e` is entire -/
+@[rel law] theorem pairTopFst (f : C ⟶ A) {e : Obj.one ⟶ B} (he : dom e = 𝟙) :
+    ⟨f, (⊤ : C ⟶ Obj.one) ≫ e⟩ ≫ π₁ = f :=
+  calc ⟨f, (⊤ : C ⟶ Obj.one) ≫ e⟩ ≫ π₁ = dom ((⊤ : C ⟶ Obj.one) ≫ e) ≫ f := pairOutl f (⊤ ≫ e)
+    _ = 𝟙 ≫ f := by rel_step [] (topCompEntire (C := C) e he)
+    _ = f := by rel_step [] rfl
+
+/-- second projection of a constant-tagged relation: `⟨f, ⊤ e⟩ π₂ = ⊤ e` when `f` is entire -/
+@[rel law] theorem pairTopSnd {f : C ⟶ A} (hf : dom f = 𝟙) (e : Obj.one ⟶ B) :
+    ⟨f, (⊤ : C ⟶ Obj.one) ≫ e⟩ ≫ π₂ = (⊤ : C ⟶ Obj.one) ≫ e :=
+  calc ⟨f, (⊤ : C ⟶ Obj.one) ≫ e⟩ ≫ π₂ = dom f ≫ (⊤ : C ⟶ Obj.one) ≫ e := pairOutr f (⊤ ≫ e)
+    _ = 𝟙 ≫ (⊤ : C ⟶ Obj.one) ≫ e := by rel_step [] hf
+    _ = (⊤ : C ⟶ Obj.one) ≫ e := by rel_step [] rfl
+
+/-- a constant-tagged simple relation is simple -/
+@[rel law] theorem pairTopSimple {f : C ⟶ A} {e : Obj.one ⟶ B} (hf : f° ≫ f ≤ 𝟙) (he : e° ≫ e ≤ 𝟙) :
+    (⟨f, (⊤ : C ⟶ Obj.one) ≫ e⟩ : C ⟶ A × B)° ≫ ⟨f, ⊤ ≫ e⟩ ≤ 𝟙 :=
+  Core.Rel.rpair_simple hf (topCompSimple he)
+
+/-- a constant-tagged entire relation is entire -/
+@[rel law] theorem pairTopEntire {f : C ⟶ A} {e : Obj.one ⟶ B} (hf : dom f = 𝟙) (he : dom e = 𝟙) :
+    dom (⟨f, (⊤ : C ⟶ Obj.one) ≫ e⟩ : C ⟶ A × B) = 𝟙 := by
+  rw [pair, Core.Rel.rpair_eq_pair]
+  exact Core.Allegory.pair_entire (C := Core.RelObj) Core.Rel.isProduct hf (topCompEntire (C := C) e he)
+
+/-- a map on the left factor pushes into `π₁ R ⊓ π₂` -/
+@[rel law] theorem prodFstInfSnd {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) (R : B ⟶ D) :
+    (f × (𝟙 : D ⟶ D)) ≫ (π₁ ≫ R ⊓ π₂) = π₁ ≫ f ≫ R ⊓ π₂ :=
+  calc (f × (𝟙 : D ⟶ D)) ≫ (π₁ ≫ R ⊓ π₂)
+      = (f × 𝟙) ≫ π₁ ≫ R ⊓ (f × 𝟙) ≫ π₂ := by
+        rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (S := (𝟙 : D ⟶ D)) hs (by rel_step [] rfl)) (π₁ ≫ R) π₂)
+    _ = π₁ ≫ f ≫ R ⊓ (f × 𝟙) ≫ π₂ := by rel_step [] (prodCompFstEntire f (domId (A := D)))
+    _ = π₁ ≫ f ≫ R ⊓ π₂ := by rel_step [] (prodCompSndEntire (𝟙 : D ⟶ D) he)
+
+/-- testing `R` on a constant-tagged map `⟨g, ⊤ e⟩` returns `e` where `g R` matches the right input -/
+@[rel law] theorem prodPairTopTag {g : A ⟶ B} {e : Obj.one ⟶ C}
+    (hgs : g° ≫ g ≤ 𝟙) (hge : dom g = 𝟙) (hes : e° ≫ e ≤ 𝟙) (hee : dom e = 𝟙) (R : B ⟶ D) :
+    (⟨g, (⊤ : A ⟶ Obj.one) ≫ e⟩ × (𝟙 : D ⟶ D)) ≫ dom (π₁ ≫ π₁ ≫ R ⊓ π₂) ≫ π₁ ≫ π₂ =
+      dom (π₁ ≫ g ≫ R ⊓ π₂) ≫ (⊤ : A × D ⟶ Obj.one) ≫ e :=
+  calc (⟨g, (⊤ : A ⟶ Obj.one) ≫ e⟩ × (𝟙 : D ⟶ D)) ≫ dom (π₁ ≫ π₁ ≫ R ⊓ π₂) ≫ π₁ ≫ π₂
+      = dom ((⟨g, (⊤ : A ⟶ Obj.one) ≫ e⟩ × (𝟙 : D ⟶ D)) ≫ (π₁ ≫ π₁ ≫ R ⊓ π₂)) ≫ (⟨g, ⊤ ≫ e⟩ × 𝟙) ≫ π₁ ≫ π₂ := by
+        rel_step [] (simpleDomComp (f := ⟨g, ⊤ ≫ e⟩ × 𝟙) (π₁ ≫ π₁ ≫ R ⊓ π₂) (prodSimple (pairTopSimple hgs hes) (by rel_step [] rfl)))
+    _ = dom (π₁ ≫ ⟨g, (⊤ : A ⟶ Obj.one) ≫ e⟩ ≫ π₁ ≫ R ⊓ π₂) ≫ (⟨g, ⊤ ≫ e⟩ × 𝟙) ≫ π₁ ≫ π₂ := by
+        rel_step [] (prodFstInfSnd (pairTopSimple hgs hes) (pairTopEntire hge hee) (π₁ ≫ R))
+    _ = dom (π₁ ≫ g ≫ R ⊓ π₂) ≫ (⟨g, (⊤ : A ⟶ Obj.one) ≫ e⟩ × 𝟙) ≫ π₁ ≫ π₂ := by
+        rel_step [] (pairTopFst g hee)
+    _ = dom (π₁ ≫ g ≫ R ⊓ π₂) ≫ π₁ ≫ ⟨g, (⊤ : A ⟶ Obj.one) ≫ e⟩ ≫ π₂ := by
+        rel_step [] (prodCompFstEntire (⟨g, (⊤ : A ⟶ Obj.one) ≫ e⟩ : A ⟶ B × C) (domId (A := D)))
+    _ = dom (π₁ ≫ g ≫ R ⊓ π₂) ≫ π₁ ≫ (⊤ : A ⟶ Obj.one) ≫ e := by
+        rel_step [] (pairTopSnd hge e)
+    _ = dom (π₁ ≫ g ≫ R ⊓ π₂) ≫ (⊤ : A × D ⟶ Obj.one) ≫ e := by
+        rel_step [] (compTopEntire (outlEntire (A := A) (B := D)) e)
 
 /-- Freyd.Alg.junc_unique: `[R, S]` is the one relation out of `A + B` whose arms are `R` and `S`. -/
 @[rel law] theorem juncUnique {R : A ⟶ C} {S : B ⟶ C} {T : A + B ⟶ C} (h₁ : inl ≫ T = R) (h₂ : inr ≫ T = S) :

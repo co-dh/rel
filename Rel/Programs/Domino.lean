@@ -47,68 +47,11 @@ def least : Dom.L ⟶ Cnt := Λ (⟨𝟙, ∋ ≫ face⟩ ≫ (tops ⊔ (L swap 
 /-- The specification: the least turns, inl when no value can be made every top or every bottom. -/
 def spec : Dom.L ⟶ Obj.one + Cnt := least ≫ inr ⊔ (𝟙 - dom least) ≫ ⊤ ≫ inl
 
-/-- step 3's base: turning a domino twice is no turn -/
-theorem swapSwap : swap ≫ swap = 𝟙 := calc
-  swap ≫ swap = ⟨π₂, π₁⟩ ≫ ⟨π₂, π₁⟩ := by rel_step [swap] rfl
-  _ = ⟨π₁, π₂⟩ := by rel_step [] (Core.Rel.rpair_swap (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
-  _ = 𝟙 := by rel_step [] pairFstSnd
-
-/-- a turn is its own converse: `⟨π₂, π₁⟩° = π₁ π₂° ⊓ π₂ π₁° = ⟨π₂, π₁⟩` -/
-theorem swapConv : swap° = swap := calc
-  swap° = ⟨π₁, π₂⟩ ≫ ⟨π₂, π₁⟩° := by rel_step [swap] pairFstSnd
-  _ = π₁ ≫ π₂° ⊓ π₂ ≫ π₁° := by rel_step [] (pairRecipPair (π₁ (A := Num) (B := Num)) (π₂ (A := Num) (B := Num)) (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
-  _ = π₂ ≫ π₁° ⊓ π₁ ≫ π₂° := by rel_step [] (inf_comm (π₁ ≫ (π₂ (A := Num) (B := Num))°) (π₂ ≫ (π₁ (A := Num) (B := Num))°))
-  _ = ⟨π₂, π₁⟩ ≫ ⟨π₁, π₂⟩° := by rel_step [] (pairRecipPair (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)) (π₂ (A := Num) (B := Num)))
-  _ = swap := by rel_step [swap] pairFstSnd
-
-/-- a turn is simple: `swap° swap = swap swap = 𝟙` -/
-theorem swapSimple : swap° ≫ swap ≤ 𝟙 := calc
-  swap° ≫ swap = swap ≫ swap := by rel_step [] swapConv
-  _ ≤ 𝟙 := by rel_step [] swapSwap
-
-/-- rot commutes with a turn: turning the faces of each choice is choosing for the turned domino -/
-theorem rotSwap : rot ≫ (swap × 𝟙) = swap ≫ rot := calc
-  rot ≫ (swap × 𝟙) = (stay ⊔ turn) ≫ (swap × 𝟙) := by rel_step [rot] rfl
-  _ = stay ≫ (swap × 𝟙) ⊔ turn ≫ (swap × 𝟙) := by
-      rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) stay turn (swap × 𝟙))
-  _ = ⟨swap, ⊤ ≫ zero⟩ ⊔ turn ≫ (swap × 𝟙) := by rel_step [stay] (Rel.Programs.Aop.pairProdMap 𝟙 (⊤ ≫ zero) swap 𝟙)
-  _ = ⟨swap, ⊤ ≫ zero⟩ ⊔ ⟨swap ≫ swap, ⊤ ≫ one⟩ := by rel_step [turn] (Rel.Programs.Aop.pairProdMap swap (⊤ ≫ one) swap 𝟙)
-  _ = ⟨swap, ⊤ ≫ zero⟩ ⊔ ⟨𝟙, ⊤ ≫ one⟩ := by rel_step [] swapSwap
-  _ = ⟨swap, swap ≫ ⊤ ≫ zero⟩ ⊔ ⟨𝟙, ⊤ ≫ one⟩ := by
-      rel_step [] (compTopEntire (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge) zero)
-  _ = ⟨swap, swap ≫ ⊤ ≫ zero⟩ ⊔ ⟨𝟙, swap ≫ ⊤ ≫ one⟩ := by
-      rel_step [] (compTopEntire (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge) one)
-  _ = ⟨swap, swap ≫ ⊤ ≫ zero⟩ ⊔ ⟨swap ≫ swap, swap ≫ ⊤ ≫ one⟩ := by rel_step [] swapSwap
-  _ = swap ≫ stay ⊔ ⟨swap ≫ swap, swap ≫ ⊤ ≫ one⟩ := by
-      rel_step [stay] (Rel.Programs.Aop.mapCompPair (f := swap) 𝟙 (⊤ ≫ zero) swapSimple)
-  _ = swap ≫ stay ⊔ swap ≫ turn := by rel_step [turn] (Rel.Programs.Aop.mapCompPair swap (⊤ ≫ one) swapSimple)
-  _ = swap ≫ rot := by rel_step [rot] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) swap stay turn)
-
 /-- the values a `common` set holds: every value for `inl` (no domino yet) -/
 def has : Obj.one + Num.P ⟶ Num := [⊤, elems ≫ ∋]
 /-- q's (inter/) t,'b as a plain fold: `inl` before the first domino, then the faces every domino so far has. The
     coproduct seed tells "no domino yet" from an empty intersection; `[⊤, ∈]` reads `inl` as every value. -/
 def common : Dom.L ⟶ Obj.one + Num.P := ⦇inl, Λ (π₂ ≫ face ⊓ π₁ ≫ has) ≫ inr⦈
-
-/-- step 1, one domino: a value stays common iff it is a face of the domino and was common before -/
-theorem commonStep : (Λ (π₂ ≫ face ⊓ π₁ ≫ has) ≫ inr) ≫ has = (has × 𝟙) ≫ (π₁ ⊓ π₂ ≫ face) := calc
-  _ = Λ (π₂ ≫ face ⊓ π₁ ≫ has) ≫ elems ≫ ∋ := by
-      rel_step [has] (Core.Rel.inr_junc (α := Obj.El Obj.one) (β := Obj.El Num.P) ⊤ (elems ≫ ∋))
-  _ = π₂ ≫ face ⊓ π₁ ≫ has := by
-      rel_step [] (lamEps (π₂ ≫ face ⊓ π₁ ≫ has) (lamLongEntire (π₂ ≫ face ⊓ π₁ ≫ has)))
-  _ = π₁ ≫ has ⊓ π₂ ≫ face := by rel_step [] (inf_comm (π₂ ≫ face) (π₁ ≫ has))
-  _ = ⟨π₁ ≫ has, π₂⟩ ≫ ⟨𝟙, face°⟩° := by rel_step [] (pairRecipPair (π₁ ≫ has) (π₂ (A := Obj.one + Num.P) (B := Dom)) 𝟙 (face°))
-  _ = ⟨π₁, π₂⟩ ≫ (has × 𝟙) ≫ ⟨𝟙, face°⟩° := by
-      rel_step [] (Rel.Programs.Aop.pairProdMap (π₁ (A := Obj.one + Num.P) (B := Dom)) (π₂ (A := Obj.one + Num.P) (B := Dom)) has 𝟙)
-  _ = (has × 𝟙) ≫ ⟨π₁, π₂⟩ ≫ ⟨𝟙, face°⟩° := by rel_step [] pairFstSnd
-  _ = (has × 𝟙) ≫ (π₁ ⊓ π₂ ≫ face) := by
-      rel_step [] (pairRecipPair (π₁ (A := Num) (B := Dom)) (π₂ (A := Num) (B := Dom)) 𝟙 (face°))
-
-/-- step 1: `common` holds exactly the values that are a face of every domino -/
-theorem commonFeasible : common ≫ has = ⦇⊤, π₁ ⊓ π₂ ≫ face⦈ := calc
-  common ≫ has = ⦇inl, Λ (π₂ ≫ face ⊓ π₁ ≫ has) ≫ inr⦈ ≫ has := by rel_step [common] rfl
-  _ = ⦇⊤, π₁ ⊓ π₂ ≫ face⦈ := by
-      rel_step [] (foldFusion (B := Obj.one + Num.P) (Core.Rel.inl_junc ⊤ (elems ≫ ∋)) commonStep)
 
 /-- one match: 1 where the face equals v, 0 where it does not (a test on two faces, whose universe the run enumerates) -/
 def hit1 : Num × Num ⟶ Cnt := dom (π₁ ⊓ π₂) ≫ ⊤ ≫ one ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ zero
@@ -131,104 +74,17 @@ def turnsAt : Dom.L × Num ⟶ Cnt := ⟨π₁ ≫ Row.length, Λ (count π₁ �
 /-- The program, the owner's q `dom`. -/
 def domino : Dom.L ⟶ Obj.one + Cnt := ⟨𝟙, first⟩ ≫ turnsAt ≫ inr ⊔ (𝟙 - dom first) ≫ ⊤ ≫ inl
 
-/-- a simple arrow commutes with a domain: `f dom(R) = f ⊓ f R R° = dom(f R) f`, the middle equality the modular law
-    one way and `Core.Allegory.inf_comp_simple_le` the other -/
-theorem simpleDomComp {A B C : Obj} {f : A ⟶ B} (R : B ⟶ C) (hf : f° ≫ f ≤ 𝟙) : f ≫ dom R = dom (f ≫ R) ≫ f := calc
-    f ≫ dom R = f ≫ dom (R ⊓ R) := by rel_step [] (inf_idem R)
-    _ = f ≫ (𝟙 ⊓ R ≫ R°) := by rel_step [] (domInter R R)
-    _ = f ≫ 𝟙 ⊓ f ≫ R ≫ R° := by rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) hf 𝟙 (R ≫ R°))
-    _ = (𝟙 ⊓ (f ≫ R ≫ R°) ≫ f°) ≫ f := le_antisymm (by rel_step [] (Core.Rel.modular 𝟙 f (f ≫ R ≫ R°))) (by rel_step [] (Core.Allegory.inf_comp_simple_le (C := Core.RelObj) hf 𝟙 (f ≫ R ≫ R°)))
-    _ = (𝟙 ⊓ (f ≫ R) ≫ (f ≫ R)°) ≫ f := by rel_step [] rfl
-    _ = dom ((f ≫ R) ⊓ (f ≫ R)) ≫ f := by rel_step [] (domInter (f ≫ R) (f ≫ R))
-    _ = dom (f ≫ R) ≫ f := by rel_step [] (inf_idem (f ≫ R))
-
-/-- turning every domino over is entire: `dom(L swap) = L(dom swap) = L 𝟙` -/
-theorem lswapEntire : dom (L swap) = 𝟙 := calc
-  dom (L swap) = L (dom swap) := by rel_step [] (Rel.Programs.Aop.mapDom swap)
-  _ = L 𝟙 := by rel_step [] (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge)
-  _ = 𝟙 := by rel_step [] (Core.listRelator.map_id Dom.El)
-
-/-- leaving a domino as it is keeps its faces: `stay π₁ = dom(⊤ 0) 𝟙 = 𝟙` -/
-theorem stayFst : stay ≫ π₁ = 𝟙 := calc
-  stay ≫ π₁ = dom (⊤ ≫ zero) ≫ 𝟙 := by rel_step [stay] (pairOutl (C := Dom) (A := Dom) 𝟙 (⊤ ≫ zero))
-  _ = 𝟙 ≫ 𝟙 := by rel_step [] (topCompEntire (C := Dom) zero (by rel_step [zero] (litOneEntire (B := Num) 0)))
-  _ = 𝟙 := by rel_step [] rfl
-
-/-- the tag of a choice is one value: `(⊤ e)° ⊤ e = e° (⊤° ⊤) e ≤ e° e ≤ 𝟙` -/
-theorem topSimple {e : Obj.one ⟶ Num} (he : e° ≫ e ≤ 𝟙) : ((⊤ : Dom ⟶ Obj.one) ≫ e)° ≫ ((⊤ : Dom ⟶ Obj.one) ≫ e) ≤ 𝟙 := calc
-  ((⊤ : Dom ⟶ Obj.one) ≫ e)° ≫ ((⊤ : Dom ⟶ Obj.one) ≫ e) = e° ≫ ((⊤ : Dom ⟶ Obj.one)° ≫ ⊤) ≫ e := by rel_step [] rfl
-  _ ≤ e° ≫ 𝟙 ≫ e := by rel_step [] (topOneSimple (A := Dom))
-  _ ≤ 𝟙 := by rel_step [] he
-
-/-- leaving a domino as it is, tagged 0, is simple -/
-theorem staySimple : stay° ≫ stay ≤ 𝟙 := calc
-  stay° ≫ stay ≤ ⟨π₁ ≫ (𝟙° ≫ 𝟙), π₂ ≫ ((⊤ ≫ zero)° ≫ (⊤ ≫ zero))⟩ := by
-      rel_step [stay] (recipPairPairLe (C := Dom) (A := Dom) (D := Dom) 𝟙 (⊤ ≫ zero) 𝟙 (⊤ ≫ zero))
-  _ ≤ ⟨π₁ ≫ 𝟙, π₂ ≫ 𝟙⟩ := by rel_step [] (topSimple (e := zero) (by rel_step [zero] (litOneSimple (B := Num) 0)))
-  _ = 𝟙 := by rel_step [] pairFstSnd
-
-/-- turning a domino gives its turned faces: `turn π₁ = dom(⊤ 1) swap = swap` -/
-theorem turnFst : turn ≫ π₁ = swap := calc
-  turn ≫ π₁ = dom (⊤ ≫ one) ≫ swap := by rel_step [turn] (pairOutl (C := Dom) (A := Dom) swap (⊤ ≫ one))
-  _ = 𝟙 ≫ swap := by rel_step [] (topCompEntire (C := Dom) one (by rel_step [one] (litOneEntire (B := Num) 1)))
-  _ = swap := by rel_step [] rfl
-
-/-- turning a domino, tagged 1, is simple -/
-theorem turnSimple : turn° ≫ turn ≤ 𝟙 := calc
-  turn° ≫ turn ≤ ⟨π₁ ≫ (swap° ≫ swap), π₂ ≫ ((⊤ ≫ one)° ≫ (⊤ ≫ one))⟩ := by
-      rel_step [turn] (recipPairPairLe (C := Dom) (A := Dom) (D := Dom) swap (⊤ ≫ one) swap (⊤ ≫ one))
-  _ ≤ ⟨π₁ ≫ 𝟙, π₂ ≫ ((⊤ ≫ one)° ≫ (⊤ ≫ one))⟩ := by rel_step [] swapSimple
-  _ ≤ ⟨π₁ ≫ 𝟙, π₂ ≫ 𝟙⟩ := by rel_step [] (topSimple (e := one) (by rel_step [one] (litOneSimple (B := Num) 1)))
-  _ = 𝟙 := by rel_step [] pairFstSnd
-
-/-- turning back undoes a turn: `turn π₁ swap = swap swap = 𝟙` -/
-theorem turnBack : turn ≫ π₁ ≫ swap = 𝟙 := calc
-  turn ≫ π₁ ≫ swap = swap ≫ swap := by rel_step [] turnFst
-  _ = 𝟙 := by rel_step [] swapSwap
-
-/-- the top-v test after leaving a domino: its top is v, tagged 0 -/
-theorem stayTop : (stay × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero := calc
-  (stay × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂
-      = dom ((stay × 𝟙) ≫ (π₁ ≫ π₁ ≫ π₁ ⊓ π₂)) ≫ (stay × 𝟙) ≫ π₁ ≫ π₂ := by
-      rel_step [] (simpleDomComp (f := stay × 𝟙) (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) (prodSimple staySimple (by rel_step [] rfl)))
-  _ = dom ((stay × 𝟙) ≫ π₁ ≫ π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ (stay × 𝟙) ≫ π₁ ≫ π₂ := by
-      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) staySimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
-  _ = dom (π₁ ≫ stay ≫ π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ π₁ ≫ stay ≫ π₂ := by
-      rel_step [] (prodCompFstEntire stay (domId (A := Num)))
-  _ = dom (π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ π₁ ≫ stay ≫ π₂ := by rel_step [] stayFst
-  _ = dom (π₁ ≫ π₁ ⊓ π₂ ≫ 𝟙) ≫ π₁ ≫ stay ≫ π₂ := by
-      rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := stay) (S := π₁) stayFst.ge))
-  _ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ dom 𝟙 ≫ ⊤ ≫ zero := by rel_step [stay] (pairOutr (C := Dom) (A := Dom) 𝟙 (⊤ ≫ zero))
-  _ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ ⊤ ≫ zero := by rel_step [] (domId (A := Dom))
-  _ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ ⊤ ≫ zero := by rel_step [] (compTopEntire (outlEntire (A := Dom) (B := Num)) zero)
-
-/-- the top-v test after turning a domino: its bottom is v, tagged 1 -/
-theorem turnTop : (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one := calc
-  (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂
-      = dom ((turn × 𝟙) ≫ (π₁ ≫ π₁ ≫ π₁ ⊓ π₂)) ≫ (turn × 𝟙) ≫ π₁ ≫ π₂ := by
-      rel_step [] (simpleDomComp (f := turn × 𝟙) (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) (prodSimple turnSimple (by rel_step [] rfl)))
-  _ = dom ((turn × 𝟙) ≫ π₁ ≫ π₁ ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ (turn × 𝟙) ≫ π₁ ≫ π₂ := by
-      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) turnSimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
-  _ = dom (π₁ ≫ turn ≫ π₁ ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by
-      rel_step [] (prodCompFstEntire turn (domId (A := Num)))
-  _ = dom (π₁ ≫ swap ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by rel_step [] turnFst
-  _ = dom (π₁ ≫ dom π₁ ≫ π₂ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by
-      rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
-  _ = dom (π₁ ≫ π₂ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by rel_step [] (outlEntire (A := Num) (B := Num))
-  _ = dom (π₁ ≫ π₂ ⊓ π₂ ≫ 𝟙) ≫ π₁ ≫ turn ≫ π₂ := by
-      rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := turn) (S := π₁ ≫ swap) turnBack.ge))
-  _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ π₁ ≫ dom swap ≫ ⊤ ≫ one := by rel_step [turn] (pairOutr (C := Dom) (A := Dom) swap (⊤ ≫ one))
-  _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ π₁ ≫ ⊤ ≫ one := by
-      rel_step [] (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge)
-  _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by rel_step [] (compTopEntire (outlEntire (A := Dom) (B := Num)) one)
-
 /-- the least turns bringing v on top of one domino: 0 where its top is v, else 1 where its bottom is -/
 theorem upEq : up = dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom (π₁ ≫ π₁ ⊓ π₂)) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one := calc
   up = Λ (((stay × 𝟙) ⊔ (turn × 𝟙)) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·) := by
       rel_step [up, rot] (prodSupLeft (B := Num) (D := Num) stay turn 𝟙)
   _ = Λ ((stay × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂ ⊔ (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·) := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (stay × 𝟙) (turn × 𝟙) (dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂))
-  _ = Λ (dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·) := by rel_step [] stayTop
-  _ = Λ (dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one) ≫ est (· ≤ ·) := by rel_step [] turnTop
+  _ = Λ (dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·) := by
+      rel_step [stay] (prodPairTopTag (g := (𝟙 : Dom ⟶ Dom)) (e := zero) (by rel_step [] rfl) (domId (A := Dom)) (by rel_step [zero] (litOneSimple (B := Num) 0)) (by rel_step [zero] (litOneEntire (B := Num) 0)) (π₁ (A := Num) (B := Num)))
+  _ = Λ (dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ dom (π₁ ≫ swap ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one) ≫ est (· ≤ ·) := by
+      rel_step [turn] (prodPairTopTag (g := swap) (e := one) (by rel_step [swap] (swapSimple (A := Num) (B := Num))) (by rel_step [swap] (swapEntire (A := Num) (B := Num))) (by rel_step [one] (litOneSimple (B := Num) 1)) (by rel_step [one] (litOneEntire (B := Num) 1)) (π₁ (A := Num) (B := Num)))
+  _ = Λ (dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one) ≫ est (· ≤ ·) := by
+      rel_step [swap] (swapFst (A := Num) (B := Num))
   _ = dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom (π₁ ≫ π₁ ⊓ π₂)) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one := by
       rel_step [zero, one, est] (lamIndicatorEst (X := Dom × Num) (Y := Num) (Z := Num) (π₁ ≫ π₁ ⊓ π₂) (π₁ ≫ π₂ ⊓ π₂))
 
@@ -390,38 +246,38 @@ theorem countFst : count π₁ = cpl ≫ L (dom (π₁ ≫ π₁ ⊓ π₂) ≫ 
 /-- turning a domino over turns its top test into its bottom test -/
 theorem swapHitTop : (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₁ ⊓ π₂) = (π₁ ≫ π₂ ⊓ π₂) := calc
   (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₁ ⊓ π₂) = (swap × 𝟙) ≫ π₁ ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by
-      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)) (π₁ ≫ π₁) π₂)
+      rel_step [swap] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) (swapSimple (A := Num) (B := Num)) (by rel_step [] rfl)) (π₁ ≫ π₁) π₂)
   _ = π₁ ≫ swap ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (prodCompFstEntire swap (domId (A := Num)))
   _ = π₁ ≫ dom π₁ ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
   _ = π₁ ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (outlEntire (A := Num) (B := Num))
-  _ = (π₁ ≫ π₂ ⊓ π₂) := by rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge))
+  _ = (π₁ ≫ π₂ ⊓ π₂) := by rel_step [swap] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (swapEntire (A := Num) (B := Num)))
 
 /-- turning a domino over turns its bottom test into its top test -/
 theorem swapHitBottom : (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₂ ⊓ π₂) = (π₁ ≫ π₁ ⊓ π₂) := calc
   (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₂ ⊓ π₂) = (swap × 𝟙) ≫ π₁ ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by
-      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)) (π₁ ≫ π₂) π₂)
+      rel_step [swap] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) (swapSimple (A := Num) (B := Num)) (by rel_step [] rfl)) (π₁ ≫ π₂) π₂)
   _ = π₁ ≫ swap ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (prodCompFstEntire swap (domId (A := Num)))
   _ = π₁ ≫ dom π₂ ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [swap] (pairOutr (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
   _ = π₁ ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (outrEntire (A := Num) (B := Num))
-  _ = (π₁ ≫ π₁ ⊓ π₂) := by rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge))
+  _ = (π₁ ≫ π₁ ⊓ π₂) := by rel_step [swap] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (swapEntire (A := Num) (B := Num)))
 
 /-- the least turns of a turned domino: 0 where its bottom is v, else 1 where its top is -/
 theorem upSwap : (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ up = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom (π₁ ≫ π₂ ⊓ π₂)) ≫ dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one := calc
   (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ up = (swap × 𝟙) ≫ dom (π₁ ≫ π₁ ⊓ π₂) ≫ ⊤ ≫ zero ⊔ (swap × 𝟙) ≫ (𝟙 - dom (π₁ ≫ π₁ ⊓ π₂)) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by
       rel_step [upEq] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (swap × 𝟙) (dom (π₁ ≫ π₁ ⊓ π₂) ≫ ⊤ ≫ zero) ((𝟙 - dom (π₁ ≫ π₁ ⊓ π₂)) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one))
   _ = dom ((swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₁ ⊓ π₂)) ≫ (swap × 𝟙) ≫ ⊤ ≫ zero ⊔ (swap × 𝟙) ≫ (𝟙 - dom (π₁ ≫ π₁ ⊓ π₂)) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by
-      rel_step [] (simpleDomComp (f := swap × 𝟙) (π₁ ≫ π₁ ⊓ π₂) (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)))
+      rel_step [swap] (simpleDomComp (f := swap × 𝟙) (π₁ ≫ π₁ ⊓ π₂) (prodSimple (C := Num) (D := Num) (S := 𝟙) (swapSimple (A := Num) (B := Num)) (by rel_step [] rfl)))
   _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (swap × 𝟙) ≫ ⊤ ≫ zero ⊔ (swap × 𝟙) ≫ (𝟙 - dom (π₁ ≫ π₁ ⊓ π₂)) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by rel_step [] swapHitTop
   _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (swap × 𝟙) ≫ (𝟙 - dom (π₁ ≫ π₁ ⊓ π₂)) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by
-      rel_step [] (compTopEntire (prodEntire (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge) (domId (A := Num))) zero)
+      rel_step [swap] (compTopEntire (prodEntire (swapEntire (A := Num) (B := Num)) (domId (A := Num))) zero)
   _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom ((swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₁ ⊓ π₂))) ≫ (swap × 𝟙) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by
-      rel_step [] (mapComplDom (π₁ ≫ π₁ ⊓ π₂) (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)) (prodEntire (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge) (domId (A := Num))))
+      rel_step [swap] (mapComplDom (π₁ ≫ π₁ ⊓ π₂) (prodSimple (C := Num) (D := Num) (S := 𝟙) (swapSimple (A := Num) (B := Num)) (by rel_step [] rfl)) (prodEntire (swapEntire (A := Num) (B := Num)) (domId (A := Num))))
   _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom (π₁ ≫ π₂ ⊓ π₂)) ≫ (swap × 𝟙) ≫ dom (π₁ ≫ π₂ ⊓ π₂) ≫ ⊤ ≫ one := by rel_step [] swapHitTop
   _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom (π₁ ≫ π₂ ⊓ π₂)) ≫ dom ((swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₂ ⊓ π₂)) ≫ (swap × 𝟙) ≫ ⊤ ≫ one := by
-      rel_step [] (simpleDomComp (f := swap × 𝟙) (π₁ ≫ π₂ ⊓ π₂) (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)))
+      rel_step [swap] (simpleDomComp (f := swap × 𝟙) (π₁ ≫ π₂ ⊓ π₂) (prodSimple (C := Num) (D := Num) (S := 𝟙) (swapSimple (A := Num) (B := Num)) (by rel_step [] rfl)))
   _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom (π₁ ≫ π₂ ⊓ π₂)) ≫ dom (π₁ ≫ π₁ ⊓ π₂) ≫ (swap × 𝟙) ≫ ⊤ ≫ one := by rel_step [] swapHitBottom
   _ = dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero ⊔ (𝟙 - dom (π₁ ≫ π₂ ⊓ π₂)) ≫ dom (π₁ ≫ π₁ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one := by
-      rel_step [] (compTopEntire (prodEntire (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge) (domId (A := Num))) one)
+      rel_step [swap] (compTopEntire (prodEntire (swapEntire (A := Num) (B := Num)) (domId (A := Num))) one)
 
 /-- the count of bottoms equal to v -/
 theorem countSnd : count π₂ = cpl ≫ L (dom (π₁ ≫ π₂ ⊓ π₂) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one ⊔ (𝟙 - dom (π₁ ≫ π₂ ⊓ π₂)) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero) ≫ sum := calc
