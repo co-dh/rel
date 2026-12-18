@@ -4,9 +4,7 @@ rel_module
 
 /-! `TestFrameScale`'s pipeline at sizes over what a program may cost the gate (`gateMs`): 10⁴ and 10⁵ rows at the
     unbounded positions, each an application of `TestFrameScale`'s rows to a bigger generator.
-    10⁴ rows on the DECLARED position object `M5 = 0…499999` (the old `frameScaleT`). Not ported (left in
-    `FrameScaleT.lean`): `cumAggPast`, which pinned the old `rel_program` checker's cross-bound message for `cumAgg` at 10⁵
-    rows, a message `#rel_compile` does not give (a front-end test for GEN-G2). -/
+    10⁴ rows on the DECLARED position object `M5 = 0…499999` (the old `frameScaleT`). -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
   Rel.Lang.TestFrameScale

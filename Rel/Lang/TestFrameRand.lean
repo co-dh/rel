@@ -3,13 +3,9 @@ import Rel.Programs.FrameRandCalc
 rel_module
 
 /-! The random source of the frame library (`Rel.Programs.FrameRandCalc`, dataframe F8), against splitmix64 worked by
-    hand. Keys `A … H` are coded `0 … 7`, groups `u v` `0 1`.
-    Not ported (GEN-F2: `div` `mod` `times` are no `Rel.Prog` words yet; `Row.div`/`Row.mod` run, as `TestFrameBound`
-    shows), their expected rows kept here: `randomSplit(s42, 0.5, y)` = {(0,A),(1,B),(4,E),(5,F),(6,G),(7,H)},
-    `randomRest(s42, 0.5, y)` = {(2,C),(3,D)}, `count(randomSplit(s42, 0.5, y))` = {(∗,6)},
-    `kFolds(s42, 3, y)` = {(0,1),(1,1),(2,0),(3,0),(4,0),(5,1),(6,1),(7,2)}. -/
+    hand. Keys `A … H` are coded `0 … 7`, groups `u v` `0 1`. -/
 
-open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameRandCalc
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameRandCalc Rel.Programs.FrameStatCalc
 
 namespace Rel.Lang.TestFrameRand
 
@@ -31,6 +27,11 @@ def ss0 : Obj.long ⟶ Obj.long := stratifiedSample (𝟙 : Obj.long ⟶ Obj.lon
 def ss42 : Obj.long ⟶ Obj.long := stratifiedSample (𝟙 : Obj.long ⟶ Obj.long) s42 two g y
 def ssu : Obj.long ⟶ Obj.long :=
   stratifiedSample (𝟙 : Obj.long ⟶ Obj.long) s0 two ((⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) x
+def half : Obj.one ⟶ F := {((), 0.5)}
+def rs : Obj.long ⟶ Obj.long := randomSplit s42 half y
+def rr : Obj.long ⟶ Obj.long := randomRest s42 half y
+def rc : Obj.one ⟶ Obj.long := count (𝟙 : Obj.long ⟶ Obj.long) (randomSplit s42 half y)
+def kf : Obj.long ⟶ Obj.long := kFolds s42 {((), 3)} y
 
 #rel_compile prog
 
@@ -51,5 +52,10 @@ def ssu : Obj.long ⟶ Obj.long :=
 #guard (prog.ss42.map Tab.toList).toOption == some [(0, 0), (1, 1), (2, 7), (3, 4)]
 -- one group: `sample`
 #guard (do pure ((← prog.ssu.map Tab.toList) == (← prog.sp0.map Tab.toList))).toOption == some true
+-- seed 42 at p = 0.5: the draws of C, D are at least 2^62
+#guard (prog.rs.map Tab.toList).toOption == some [(0, 0), (1, 1), (4, 4), (5, 5), (6, 6), (7, 7)]
+#guard (prog.rr.map Tab.toList).toOption == some [(2, 2), (3, 3)]
+#guard (prog.rc.map Tab.toList).toOption == some [((), 6)]
+#guard (prog.kf.map Tab.toList).toOption == some [(0, 1), (1, 1), (2, 0), (3, 0), (4, 0), (5, 1), (6, 1), (7, 2)]
 
 end Rel.Lang.TestFrameRand

@@ -1,18 +1,15 @@
-import Rel.Programs.FrameGroupCalc
+import Rel.Programs.FrameStatCalc
 
 rel_module
 
 /-! # The random source of the dataframe library (`doc/dataframe-design.zh.typ` F8), as Lean declarations
 
-The rows of `Rel.Programs.frameRand`, ported on `Rel.Programs.FrameCalc`: `rand(s, x)` is splitmix64 (`Row.mix`) at the
-counter `i + s` of each position `i`, a pure hash, so every row answers the same for the same seed `s`. The draws are
-`Obj.long` (the old `R : i64`), so the old cast `𝟙 $ R` of a position is `𝟙`. The fixtures are
-`Rel.Lang.TestFrameRand`.
+The rows of the former `rel_program frameRand`, ported on `Rel.Programs.FrameCalc`: `rand(s, x)` is splitmix64
+(`Row.mix`) at the counter `i + s` of each position `i`, a pure hash, so every row answers the same for the same seed
+`s`. The draws are `Obj.long` (the old `R : i64`), so the old cast `𝟙 $ R` of a position is `𝟙`. The fixtures are
+`Rel.Lang.TestFrameRand`. -/
 
-Not ported: `randomSplit`, `randomRest`, `kFolds`: they read `div`, `mod`, `times`, not yet `Rel.Prog` words (GEN-F2),
-and an `f64` fraction. -/
-
-open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
+open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameStatCalc
 
 namespace Rel.Programs.FrameRandCalc
 
@@ -35,6 +32,18 @@ def stratifiedSample (U : Obj.long ⟶ Obj.long) (s n : Obj.one ⟶ Obj.long) (a
   let y := shuffle U s x
   Row.dom y ≫ asc U (Row.dom (pair (sumsBy (y ≫ a) (Row.dom y ≫ (⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 1)} : Obj.one ⟶ Obj.long)))
     ((⊤ : Obj.long ⟶ Obj.one) ≫ n) ≫ cor (leq (𝟙 : Obj.long ⟶ Obj.long)))) ≫ y
+/-- The rows whose draw is below `p·2^63`, read as `draw div 2^10 < p·2^53` so the draw is an exact `f64`;
+    `randomRest` is the other rows, so the two split `x`. -/
+def randomSplit (s : Obj.one ⟶ Obj.long) (p : Obj.one ⟶ F) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  Row.dom (⟨⟨rand s x, (⊤ : Obj.long ⟶ Obj.one) ≫ ({((), 1024)} : Obj.one ⟶ Obj.long)⟩ ≫ Row.div ≫
+      (Row.«$» : Obj.long ⟶ F),
+    (⊤ : Obj.long ⟶ Obj.one) ≫ ⟨p, ({((), 9007199254740992.0)} : Obj.one ⟶ F)⟩ ≫ Row.times⟩ ≫
+      cor («<» (𝟙 : F ⟶ F))) ≫ x
+def randomRest (s : Obj.one ⟶ Obj.long) (p : Obj.one ⟶ F) (x : Obj.long ⟶ B) : Obj.long ⟶ B :=
+  (Row.dom x - Row.dom (randomSplit s p x)) ≫ x
+/-- The fold of each row, `0 … k − 1`. -/
+def kFolds (s k : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ Obj.long :=
+  ⟨rand s x, (⊤ : Obj.long ⟶ Obj.one) ≫ k⟩ ≫ Row.mod
 
 #rel_compile prog
 

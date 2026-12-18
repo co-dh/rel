@@ -4,13 +4,13 @@ rel_module
 
 /-! # The dataframe library, part 3: real-valued statistics (`doc/dataframe-design.zh.typ` §3.1), as Lean declarations
 
-The rows of `Rel.Programs.frameStat` (q's names), ported on `FrameCalc`/`FrameGroupCalc`: each lands in the float
-object `F = f64`, values cast to `F` (`Row.«$»`) before they are summed or multiplied, so integer and float columns
-both work. The text's rows are generic in `φ`; here `#rel_compile` checks a row that calls `avg` and `sqrt` at an object
-variable as `i64` ("divide on dev#0: dev#0 is an object of i64"), so `F` is fixed (no `f32` result). A row that counts
-takes the position universe `U`, as FrameCalc's rows do. The constants `0` and `1` at `F` are the casts of the
-integers. `describe`'s max is `last` of the ascending set (the text's `take(-1) at(0)`, as `FrameCalc.splitOn`
-reads it). The old `rel_program frameStat` stays while the text tests open it. -/
+The rows of the former `rel_program frameStat` (q's names), ported on `FrameCalc`/`FrameGroupCalc`: each lands in the
+float object `F = f64`, values cast to `F` (`Row.«$»`) before they are summed or multiplied, so integer and float
+columns both work. The text's rows are generic in `φ`; here `#rel_compile` checks a row that calls `avg` and `sqrt` at
+an object variable as `i64` ("divide on dev#0: dev#0 is an object of i64"), so `F` is fixed (no `f32` result). A row
+that counts takes the position universe `U`, as FrameCalc's rows do. The constants `0` and `1` at `F` are the casts of
+the integers. `describe`'s max is `last` of the ascending set (the text's `take(-1) at(0)`, as `FrameCalc.splitOn` reads
+it). -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 

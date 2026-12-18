@@ -1,9 +1,6 @@
 import Rel.Run.Lang.Expand
 import Rel.Programs.Detab
 import Rel.Programs.Edit
-import Rel.Programs.Frame
-import Rel.Programs.FrameGroup
-import Rel.Programs.FrameJoin
 import Rel.Programs.Knapsack
 import Rel.Programs.Paragraph
 import Rel.Programs.Bitonic
@@ -44,10 +41,8 @@ import Rel.Lang.TestFrameRand
 import Rel.Lang.TestFrameQuery
 import Rel.Lang.TestCmpMeet
 import Rel.Lang.TestFrameScale
-import Rel.Lang.TestFrameScaleT
 import Rel.Lang.TestFrameSchema
 import Rel.Lang.TestFrameStat
-import Rel.Lang.TestFrameStatT
 import Rel.Lang.TestFrameText
 import Rel.Lang.TestFrameTyped
 import Rel.Lang.TestFusedM
