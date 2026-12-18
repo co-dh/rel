@@ -3075,10 +3075,20 @@ def uniTm (δ : Dem) (p : Pos) (o : OTy) (A : Obj) (what : String) : Except Err 
   | some t => pure t
   | none => if den then pure .id else throw ⟨p, s!"{what}: {zonk mc o} has no universe; compose a set of its elements before it (§a)"⟩
 
+/-- Whether `n` is an object variable at the placeholder of a generic constant (`varObj`): it stands for the object of
+    every use, so a node that would fix it to a number object is built so as to keep it a variable, or refused. -/
+def phVar (n : OTy) : Bool :=
+  match zonk mc n with
+  | .base m => (objs.lookup m).any fun i => i.ovar && match i.obj with | .atom a => varAtoms.contains a | _ => false
+  | _ => false
+
 /-- The universe of a number object, for `succ`, the value verbs (`plus`, …), `≤`, `<`: a declared object's,
     or the one a constant is given for an object variable. -/
 def numU (p : Pos) (o : OTy) (op : String) (ok : QAtomicType → Bool) :
     Except Err ((t : QAtomicType) × Tm (.atom t) (.atom t)) := do
+  -- the row would fix a placeholder to a number object: refused, so `once` keeps that variable `.long` (else
+  -- the row is built at `storeAtom`'s `i64` beside the placeholder's atom, and the composition fails as internal)
+  if phVar objs mc o then throw ⟨p, s!"{op} on {zonk mc o}: an object variable its constant is generic over"⟩
   let (n, t) ← numObj objs mc p o op ok
   return ⟨t, ← declared n t⟩
 where
@@ -3099,13 +3109,6 @@ where
   refuse {X : Type} (n : String) : Option ObjInfo → Except Err X
     | some { uniVar := some _, .. } => throw ⟨p, s!"{op} on {n}: a number object, which its constant is not generic over"⟩
     | _ => throw ⟨p, s!"{op} on {n}: no universe"⟩
-
-/-- Whether `n` is an object variable at the placeholder of a generic constant (`varObj`): it stands for the object of
-    every use, so a node that would fix it to a number object is built so as to keep it a variable, or refused. -/
-def phVar (n : OTy) : Bool :=
-  match zonk mc n with
-  | .base m => (objs.lookup m).any fun i => i.ovar && match i.obj with | .atom a => varAtoms.contains a | _ => false
-  | _ => false
 
 /-- Whether `<`, `≤` at `n` run the row on `n`'s universe (`Tm.lt`, `Tm.leq`): at a base object, but not at a
     placeholder when the prelude's test is in scope (`test`), which keeps the constant generic over it (`Tm.cmpDef`
