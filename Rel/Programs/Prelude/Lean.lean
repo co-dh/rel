@@ -66,17 +66,13 @@ def star (R : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
 /-- the Q-extreme of a set: a member with no partner outside Q ∪ 𝟙; AOP §7.1 p.166 (companion `07-optimisation.typ`)
     min (Q ∪ 𝟙) = ∈ ∩ ((Q ∪ 𝟙) / ∋)°, `∈` of a set being `elems ≫ ∋`; it runs as `estSet`, a list one as `estList` -/
 def est (Q : B ⟶ B) : B.P ⟶ B := (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°
-/-- the order `<` reads at a pair (`Elab.cmpTest`): the lexicographic one, Mathlib's `Prod.Lex` (`Prod.lex_def`),
-    `(a, b) < (c, d)` when `a < c`, or `a = c` and `b < d`; above `asc`, whose order at a pair it is -/
-def lt : (B × C) × (B × C) ⟶ (B × C) × (B × C) :=
-  dom (π₁ ≫ π₁ ≫ (· < ·) ⊓ π₂ ≫ π₁) ⊔ dom (π₁ ≫ π₁ ⊓ π₂ ≫ π₁) ≫ dom (π₁ ≫ π₂ ≫ (· < ·) ⊓ π₂ ≫ π₂)
-/-- q's iasc: j ↦ the position of c's j-th smallest, ties by position; rank(i) counts indices with a smaller `(c j, j)` -/
+/-- the order of every object, `Obj.lt` (its key order: lexicographic on a product, recursively), written once at an object
+    variable: a bare `(· < ·)` at a written `A × B` finds `Prod`'s componentwise order, `Obj.El` being reducible -/
+def below : B ⟶ B := (· < ·)
+/-- q's iasc: j ↦ the position of c's j-th smallest, ties by position: the converse of the rank, each `i` of `dom c` to
+    the count of the `j` whose key `(c j, j)` is below its own in `below` (`below°`: the count runs downwards) -/
 def iasc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ I :=
-  let key := ⟨c, 𝟙⟩
-  let gt : I ⟶ I := ⟨(⊤ : I ⟶ Obj.one) ≫ (ran key ≫ (⊤ : A × I ⟶ Obj.one))°, key⟩ ≫
-    dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂
-  let r := dom c ≫ Λ gt ≫ elems ≫ length N
-  ran r ≫ r°
+  (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ length N)°
 /-- q's asc: j ↦ the j-th smallest element of c, ties by position (`iasc` followed by `c`) -/
 def asc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ A := iasc N c ≫ c
 /-- q's `<p` on a permutation `p` of `0..k` is its inverse `p°` -/
@@ -86,14 +82,7 @@ theorem iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
     (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
     iasc N p = p° :=
   calc iasc N p
-    _ = ran (dom p ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨p, 𝟙⟩ ≫ (⊤ : Obj.long × Obj.long ⟶ Obj.one))°, ⟨p, 𝟙⟩⟩ ≫
-          dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
-        (dom p ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨p, 𝟙⟩ ≫ (⊤ : Obj.long × Obj.long ⟶ Obj.one))°, ⟨p, 𝟙⟩⟩ ≫
-          dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by
-      rel_step [iasc, length] rfl
-    _ = (dom p ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨p, 𝟙⟩ ≫ (⊤ : Obj.long × Obj.long ⟶ Obj.one))°, ⟨p, 𝟙⟩⟩ ≫
-          dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° :=
-      ranCompRecip _
+    _ = (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ below° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length, below] rfl
     _ = p° := gradePerm N p k hNk hN hs hi hd hr
 /-- q's `<<p = p` on a permutation `p` of `0..k` -/
 theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
@@ -103,8 +92,7 @@ theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
     iasc N (iasc N p) = p :=
   calc iasc N (iasc N p)
     _ = iasc N p° := by rel_step [] (iasc_perm N p k hNk hN hs hi hd hr)
-    _ = (p°)° := iasc_perm N p° k hNk hN (recipSimpleOfInj hi) (recipInjOfSimple hs) (domRecipEq hr) (ranRecipEq hd)
-    _ = p := recipRecip p
+    _ = p := iasc_perm N p° k hNk hN hi hs hr hd
 /-- `iasc N c` on any simple relation `c` over `0..k` is a permutation of `0..k` -/
 theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
@@ -112,34 +100,10 @@ theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long) =
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) :=
   calc ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long)
-    _ = ([(ran (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
-          (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°) ≫
-         (ran (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
-          (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°)°,
-         (ran (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
-          (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°)° ≫
-         (ran (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
-          (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°)] : Obj.long + Obj.long ⟶ Obj.long) := by
+    _ = ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
+          (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) := by
       rel_step [iasc, length] rfl
-    _ = ([(dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫
-          (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈),
-          (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
-          (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-            dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) :=
-      juncRanCompRecip _
-    _ = ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) :=
-      gradeIsPerm N c k hNk hN hc hd
+    _ = ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) := gradeIsPerm N c k hNk hN hc hd
 /-- q's `<<x` is the rank `(iasc N c)°` for any simple relation `c` over `0..k` -/
 theorem iasc_iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
@@ -152,7 +116,6 @@ theorem iasc_iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
         (permInj (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
         (permDom (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
         (permRan (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
-    _ = (iasc N c)° := rfl
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/

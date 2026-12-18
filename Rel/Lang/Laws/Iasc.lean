@@ -9,31 +9,6 @@ namespace Rel.Prog
 
 variable {A B : Obj}
 
-/-- `ran R ≫ R° = R°`: restricting the domain of `R°` to `ran R` is a no-op. -/
-@[rel law] theorem ranCompRecip (R : A ⟶ B) : ran R ≫ R° = R° :=
-  Core.Rel.ext fun b a => ⟨fun ⟨_, h, hr⟩ => h.1 ▸ hr, fun h => ⟨b, ⟨rfl, a, h, h⟩, h⟩⟩
-
-/-- Eliminating `ran R ≫` in `[p ≫ p°, p° ≫ p]` for `p = ran R ≫ R°`. -/
-@[rel law] theorem juncRanCompRecip (R : A ⟶ A) :
-    ([(ran R ≫ R°) ≫ (ran R ≫ R°)°, (ran R ≫ R°)° ≫ (ran R ≫ R°)] : A + A ⟶ A) =
-    ([R° ≫ R, R ≫ R°] : A + A ⟶ A) := by
-  rw [ranCompRecip R]; rfl
-
-/-- `(R°)° = R`: involution of converse, named for `rel_step` calc chains. -/
-@[rel law] theorem recipRecip (R : A ⟶ B) : (R°)° = R := rfl
-
-/-- If `R` is injective (`R ≫ R° ≤ 𝟙`), then `R°` is simple. -/
-@[rel law] theorem recipSimpleOfInj {R : A ⟶ B} (h : R ≫ R° ≤ 𝟙) : (R°)° ≫ R° ≤ 𝟙 := h
-
-/-- If `R` is simple (`R° ≫ R ≤ 𝟙`), then `R°` is injective. -/
-@[rel law] theorem recipInjOfSimple {R : A ⟶ B} (h : R° ≫ R ≤ 𝟙) : R° ≫ (R°)° ≤ 𝟙 := h
-
-/-- `dom R° = P` when `ran R = P`. -/
-@[rel law] theorem domRecipEq {R : A ⟶ B} {P : B ⟶ B} (h : ran R = P) : dom R° = P := h
-
-/-- `ran R° = P` when `dom R = P`. -/
-@[rel law] theorem ranRecipEq {R : A ⟶ B} {P : A ⟶ A} (h : dom R = P) : ran R° = P := h
-
 /-- `range lo hi ≤ 𝟙`: every range is a coreflexive. -/
 @[rel law] theorem rangeLeId (lo hi : Int) : range lo hi ≤ 𝟙 := fun _ _ h => h.1
 
@@ -91,77 +66,16 @@ private theorem lam_elems_comp {X Y Z : Obj} (R : X ⟶ Y) (f : Y.L ⟶ Z) (x : 
   have ha : (Λ R ≫ elems ≫ f : X ⟶ Z) = (Λ R ≫ elems) ≫ f := (Relation.comp_assoc ..).symm
   rw [ha, hl]; rfl
 
-private theorem pairLtTest_iff {X : Obj} (x y : X.El) :
-    (dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) : X × X ⟶ X × X) (x, y) (x, y) ↔ X.lt x y := by
-  have hdom : (dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) : X × X ⟶ X × X) (x, y) (x, y) ↔
-      (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1) (x, y) y := by
-    simp only [dom, Pi.inf_apply, inf_Prop_eq, true_and, π₂, Core.Rel.π₂, Core.Rel.graph]
-    constructor
-    · rintro ⟨w, ⟨h, hw⟩, -⟩
-      have hwy : w = y := hw
-      exact hwy ▸ h
-    · intro h
-      exact ⟨y, ⟨h, rfl⟩, ⟨h, rfl⟩⟩
-  rw [hdom, lam_elems_comp]
-  constructor
-  · rintro ⟨l, hlam, hl1⟩
-    simp only [«at»] at hl1
-    obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ _ _).1 hlam
-    have hmem : ∀ z, z ∈ l ↔ z = x ∨ z = y := fun z => by
-      rw [hm z]
-      simp [π₁, π₂, Core.Rel.graph]
-    rcases Obj.lt_trichotomy X x y with hlt | hkey | hlt
-    · exact hlt
-    · have heq : x = y := Obj.key_inj X x y hkey
-      subst heq
-      have hlist : l = [x] := Rel.lt_sorted_unique hp (by simp) fun z => by
-        rw [hmem z]; simp
-      subst hlist
-      simp at hl1
-    · have hlist : l = [y, x] := Rel.lt_sorted_unique hp
-        (List.pairwise_cons.2 ⟨fun z hz => by
-          rcases List.mem_cons.1 hz with rfl | hz
-          · exact hlt
-          · simp at hz, by simp⟩)
-        fun z => by rw [hmem z]; simp [or_comm]
-      subst hlist
-      simp at hl1
-      exact absurd hl1 (fun h => by subst h; exact Obj.lt_irrefl X _ hlt)
-  · intro hlt
-    have hp : ([x, y] : List X.El).Pairwise X.lt :=
-      List.pairwise_cons.2 ⟨fun z hz => by
-        rcases List.mem_cons.1 hz with rfl | hz
-        · exact hlt
-        · simp at hz, by simp⟩
-    have hlam : Rel.Lang.lamDen (π₁ ⊔ π₂) (x, y) [x, y] :=
-      (Rel.Lang.lamDen_iff _ _ _).2 ⟨hp, fun z => by simp [π₁, π₂, Core.Rel.graph]⟩
-    exact ⟨[x, y], hlam, rfl⟩
-
-private abbrev gtRel {I A : Obj} (c : I ⟶ A) : I ⟶ I :=
-  ⟨(⊤ : I ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × I ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-    dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂
+private abbrev gtRel {I A : Obj} (c : I ⟶ A) : I ⟶ I := ⟨c, 𝟙⟩ ≫ (fun x y : (A × I).El => (A × I).lt y x) ≫ ⟨c, 𝟙⟩°
 
 private theorem gtRel_iff {I A : Obj} (c : I ⟶ A) (i j : I.El) :
     gtRel c i j ↔ ∃ a b, c i a ∧ c j b ∧ (A × I).lt (b, j) (a, i) := by
-  dsimp [gtRel]
   constructor
-  · rintro ⟨⟨⟨b, j'⟩, ⟨a, i'⟩⟩, hpair, ⟨⟨p, q⟩, htest, ⟨q1, hp1, hp2⟩⟩⟩
-    obtain ⟨h1, h2⟩ := hpair
-    obtain ⟨hci, rfl⟩ := h2
-    have hdiag : ((p, q) : (A × I).El × (A × I).El) = ((b, j'), (a, i)) := htest.1.symm
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hdiag
-    cases hp1
-    cases hp2
-    have hlt := (pairLtTest_iff (X := A × I) (b, j') (a, i)).1 htest
-    obtain ⟨_, _, r, hran, _⟩ := h1
-    have hr_eq : r = (b, j') := hran.1.symm
-    subst hr_eq
-    obtain ⟨-, j'', hcj, -⟩ := hran
-    have hj'' : j'' = j' := hcj.2
-    exact ⟨a, b, hci, hj'' ▸ hcj.1, hlt⟩
+  · rintro ⟨⟨a, i'⟩, ⟨hca, rfl⟩, ⟨b, j'⟩, hlt, hcb, hj⟩
+    cases hj
+    exact ⟨a, b, hca, hcb, hlt⟩
   · rintro ⟨a, b, hci, hcj, hlt⟩
-    refine ⟨((b, j), (a, i)), ⟨⟨(), trivial, (b, j), ⟨rfl, j, ⟨hcj, rfl⟩, hcj, rfl⟩, trivial⟩, hci, rfl⟩, ?_⟩
-    exact ⟨((b, j), (a, i)), (pairLtTest_iff (X := A × I) (b, j) (a, i)).2 hlt, (b, j), rfl, rfl⟩
+    exact ⟨(a, i), ⟨hci, rfl⟩, (b, j), hlt, hcj, rfl⟩
 
 private theorem succ_toInt_of_le_id {N : Obj.long ⟶ Obj.long} (hN : N ≤ 𝟙) {u w : Int64}
     (hu0 : 0 ≤ u.toInt) (hu1 : u.toInt + 1 < 2 ^ 63) (h : succ N u w) :
@@ -239,9 +153,7 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
     (hs : p° ≫ p ≤ 𝟙) (hi : p ≫ p° ≤ 𝟙)
     (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
-    (dom p ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨p, 𝟙⟩ ≫ (⊤ : Obj.long × Obj.long ⟶ Obj.one))°, ⟨p, 𝟙⟩⟩ ≫
-        dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫
-      elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° = p° := by
+    (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ (fun x y : (Obj.long × Obj.long).El => (Obj.long × Obj.long).lt y x) ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° = p° := by
   classical
   have hlt_atom : ∀ (a b : Int64), Obj.long.lt a b ↔ a < b := fun a b => by
     simp only [Obj.long, Obj.lt_atom]
@@ -418,18 +330,8 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
 @[rel law] theorem gradeIsPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
     (hc : c° ≫ c ≤ 𝟙) (hd : dom c = range 0 k) :
-    ([(dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-        dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫
-      elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫
-      (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-        dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫
-      elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈),
-     (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-        dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫
-      elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
-      (dom c ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨c, 𝟙⟩ ≫ (⊤ : A × Obj.long ⟶ Obj.one))°, ⟨c, 𝟙⟩⟩ ≫
-        dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫
-      elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) =
+    ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
+      (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) =
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) := by
   classical
   let R : Obj.long ⟶ Obj.long :=
