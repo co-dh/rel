@@ -47,6 +47,15 @@ def xaN : K ⟶ N.L := xa ≫ aN
 abbrev natF : Lang.PF Obj true := .sum .one (.X 0) rfl
 abbrev T : Obj := .fix natF
 def zero : Obj.one ⟶ T := inl ≫ Core.Rel.graph (Lang.PF.initial natF).alpha
+def succ : T ⟶ T := (inr : T ⟶ Obj.one + T) ≫ Core.Rel.graph (Lang.PF.initial natF).alpha
+-- the old `TestFixCataText.fixCataNat` (FIXF-10i, 10k): `depth ≜ ⦇[{(∗,0)}, sc]⦈` on `μ(1 + X)`; on the empty table it
+-- runs on `Vals.none (.fix F)`, on `three = succ³ zero` it runs `α°` on demand (`Tab.alphaConv`) and the fold as
+-- `GenK.cata`
+def sc : N ⟶ N := {(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9)}
+def three : K ⟶ T := {(0, ())} ≫ zero ≫ succ ≫ succ ≫ succ
+def depth : T ⟶ N := (Lang.PF.initial natF).fold ([{((), 0)}, sc] : Obj.one + N ⟶ N)
+def dz : K ⟶ N := ⊥ ≫ depth
+def d3 : K ⟶ N := three ≫ depth
 
 -- the old `objRelator`: the Egli–Milner relator on finite sets relates {0,1} to {2} along ≤
 -- `P`'s membership is `elems ∋` (`powerMembership`); `∋` alone is the list's, an overload at `P` being ambiguous
@@ -69,5 +78,19 @@ def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
 #guard (prog.xaN.map (·.toList.isPerm [(0, [1, 2]), (2, [2])])).toOption == some true
 #guard (do pure ((← prog.sxyE.map Tab.toList) == (← prog.sxy.map Tab.toList) && (← prog.sxy.map Tab.toList).length == 1)).toOption == some true
 #guard (prog.zero.map (·.toList.length)).toOption == some 1
+#guard (prog.dz.map (·.toList.isEmpty)).toOption == some true
+#guard (prog.d3.map Tab.toList).toOption == some [(0, 3)]
+-- `d3` re-read (`Tm.peel` through the calls of the own defs) is `three` then `depth`'s hylo, which `Tm.cataOf?`
+-- matches: `Tm.gen` runs it as `GenK.cata`
+run_meta do
+  match ← Expand.reread `Rel.Lang.Test.fixFold.prog (check := false) with
+  | .error e => throwError "re-reading prog: {e}"
+  | .ok (ds, _, _, _, _, _, _) => match ds.lookup "d3" with
+    | some ⟨_, _, t⟩ => match Tm.peel t with
+      | PSigma.mk (Lang.Tm.comp _ y) _ => match Tm.peel y with
+        | PSigma.mk (Lang.Tm.hylo k _ b) _ => unless (Tm.cataOf? k _ _ b).isSome do throwError "d3: Tm.cataOf? is none"
+        | PSigma.mk y _ => throwError "d3: its right factor is no hylo (Tm constructor {y.ctorIdx})"
+      | PSigma.mk t _ => throwError "d3 is no composite (Tm constructor {t.ctorIdx})"
+    | none => throwError "d3 is missing"
 
 end Rel.Lang.Test.fixFold

@@ -4,7 +4,7 @@ rel_module
 
 /-! FIXF-12d: the type functor `T(s) = ⦇L(s, 𝟙) α⦈` on `μ(1 + (A×X))`, a list since LISTFIX (`α = [nil, cons]`):
     the right fold `⦇nil, (s × 𝟙) ≫ cons⦈ʳ` maps the payload of `2 :: nil` to `3 :: nil`. The `fix` rows (`ℕ` as
-    `μ(1+X)`, binary trees) are in `TestFixCataText`. -/
+    `μ(1+X)`, binary trees) are in `Test/FixObj` and `Test/FixTree`. -/
 
 namespace Rel.Lang.TestFixCata
 open Rel Rel.Prog Rel.Prelude

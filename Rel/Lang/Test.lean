@@ -11,6 +11,7 @@ import Rel.Lang.Test.Chs
 import Rel.Lang.Test.Prelude
 import Rel.Lang.Test.Fixpoints
 import Rel.Lang.Test.FixObj
+import Rel.Lang.Test.FixTree
 import Rel.Lang.Test.AC
 import Rel.Lang.Test.Kern2
 import Rel.Lang.Test.Kern45

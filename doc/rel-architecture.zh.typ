@@ -1013,7 +1013,7 @@ bin(tip(a), tip(b))  =  [bin, tip a, tip b]                      // 三行；没
   [12], [✅ f24ae60（`Tm.treeMapGen`、`GenK.treeMap_sound`）。`T(f)`：`f` 在 payload 上是函数时的一遍列 map，定理 `= ⟦⦇F(f, 𝟙) α⦈⟧`；其余情形运行定义本身（经步 10）], [`Rel/Run/Tree.lean`、`Rel/RepTree.lean`], [8、10],
 )
 
-- 步 8 的现状：陈述形式 `φ : G₁ ⇝ G₂` ✅ bcf7425（`prefix : F ⇝ F`，`A5_7_ListBeads`）；relator 与 lax 定律对声明的 `G` 陈述，以 `by lemma(G)` 引用对 functor 泛化的引理（`theorem` 与 `φ : G ⇝ G` 都可）：`by` 把引理先作用于 `G` 的 `PF`（`Embed.certify`），因为 `G(R)` 展开后的项无法反推 `G`；程序的 `G(R)°` 是 `convTm` 把逆推到叶的项，故 `gmapConv_den` 的左边写作 `PF.mapConv`（叶为闭关系时二者在每个 `F` 上相等，已证：`PF.convTm_map`）（`A6_TreeTip` 的 `gmapId` `gmapComp` `gmapConv` `gmapMeet` 与 lax 的 `idG : G ⇝ G`，✅ 42160d5、b1c5e7b；`PF.convTm_map` ✅ 795054e）。表层写法 `obj G(X) = …`、`μ( )`、`G(R)`、`by lemma(G, …)` 已可用（✅ 42160d5）。
+- 步 8 的现状：陈述形式 `φ : G₁ ⇝ G₂` ✅ bcf7425（`prefix : F ⇝ F`，`A5_7_ListBeads`）；relator 与 lax 定律对声明的 `G` 陈述，以 `by lemma(G)` 引用对 functor 泛化的引理（`theorem` 与 `φ : G ⇝ G` 都可）：`by` 把引理先作用于 `G` 的 `PF`（`Embed.certify`），因为 `G(R)` 展开后的项无法反推 `G`；程序的 `G(R)°` 是 `convTm` 把逆推到叶的项，故 `gmapConv_den` 的左边写作 `PF.mapConv`（叶为闭关系时二者在每个 `F` 上相等，已证：`PF.convTm_map`）（relator 定律即 `PF.relator` 的字段，lax 的 `idG : G ⇝ G` 即恒等 lax 变换，不再逐条陈述：`A6_TreeTip` 的 `gmapId` `gmapComp` `gmapConv` `gmapMeet` `idG` 随它删除（GEN-TREE）；`PF.convTm_map` ✅ 795054e，在 `Rel/Lang/Laws/AopA6_TreeTip.lean`）。表层写法 `obj G(X) = …`、`μ( )`、`G(R)`、`by lemma(G, …)` 已可用（✅ 42160d5）。
 
 == 决定（2026-11-30）
 
@@ -1032,7 +1032,7 @@ FIXF 复核（`/data/tmp/fixf-review/review.md` §4）的五项，owner 都选�
   [R1], [✅ 38fbc13。`α°` 对任意 `F` 运行（解除一个 `X` 位置的限制，`Vals.alphaConv`）：相对深度、`whereCol` 取子节点起点、`Tab.rollF` 放到 `X` 位置。验收：节点路径到 `α°`], [`Tab.levels` 的前四行、`whereCol`、`Tab.rollF`], [R2],
   [R2], [✅ f13af83。`d` 进 `WFOn`：子句加生产者的证明，再删 `GenK.cata`、`Tab.treeMap` 的逐次检查（先一个 opus 步，再每个文件一个 sonnet 步）], [`treeCheck_fix`、`Vals.alpha_spec`], [—],
   [R3], [FIXF-12g：`Tm.gen` 接 `Tab.treeMap`，`GenSound`（✅ f24ae60）], [`Tab.treeMap_holds_rel`、`TreeMapBody.den`], [—],
-  [R4], [✅ 90cf688（`fixBinAccept`）、02cb6d7（`A6_TreeTip` 移植）。验收程序（二叉树 `μ(1 + X×X)`：`two α°`、`leaf ⦇h⦈`、`two ⦇h⦈`、一个非空树上的 `T(f)`），放进 `Rel/Lang/TestFixCata.lean`，之后移植 `A6_TreeTip`], [`Tm.cata_cancel_den`、`Tm.cataUP_den`], [R1],
+  [R4], [✅ 90cf688（`fixBinAccept`）、02cb6d7（`A6_TreeTip` 移植；GEN-TREE 起这些行在 `Rel/Lang/Test/FixTree.lean`，`A6_TreeTip` 已删）。验收程序（二叉树 `μ(1 + X×X)`：`two α°`、`leaf ⦇h⦈`、`two ⦇h⦈`、一个非空树上的 `T(f)`），放进 `Rel/Lang/TestFixCata.lean`，之后移植 `A6_TreeTip`], [`Tm.cata_cancel_den`、`Tm.cataUP_den`], [R1],
   [R5], [✅ bcd76d0（`showTree`）。`print` 一个 `μ(F)` 的值], [`ValsB.row` 在 `.fix`], [R1],
   [R6], [✅ 986fbaa。融合运行在多个位置：`Tab.cataFnStep` 的定理与单层的轮数定理（优化，R4 通过后）], [`rollF_row`、`levels_children`、`Tab.cataRelStep_rep` 的类比], [R4],
   [R7], [✅ 1f3a255。`GenK.cata` 选路（`GenK.cataLevels`，§8.7 第 4 步）：多个 `X` 位置走函数步，守卫不过或报错退到节点路径；`places ≤ 1` 的限制去掉], [R6、`GenK.cata_sound`], [R6],
