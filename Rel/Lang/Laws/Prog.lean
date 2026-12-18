@@ -1858,40 +1858,52 @@ private theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, 
     obtain ⟨s, hs, hsc⟩ := mono hp (toR hms) hys (leastLe hms hys) hc
     exact (hf _ _ ⟨_, hs, hfm⟩) ▸ hsc
 
-/-- the least of a union is the lesser of the two leasts, where both relations have an image:
-    `dom(R) dom(S) Λ(R ⊔ S) est(≤) = ⟨Λ(R) est(≤), Λ(S) est(≤)⟩ Λ(π₁ ⊔ π₂) est(≤)` -/
+/-- the least of a union: the lesser of the two leasts where both relations have an image, the one least where only one
+    has: `Λ(R ⊔ S) est(≤) = ⟨Λ(R) est(≤), Λ(S) est(≤)⟩ Λ(π₁ ⊔ π₂) est(≤) ⊔ (𝟙 - dom S) Λ(R) est(≤) ⊔ (𝟙 - dom R) Λ(S) est(≤)` -/
 @[rel law] theorem lamSupEst {X : Obj} (R S : X ⟶ Obj.long) :
-    dom R ≫ dom S ≫ Λ (R ⊔ S) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = ⟨Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°), Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)⟩ ≫ Λ (π₁ ⊔ π₂) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
+    Λ (R ⊔ S) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = ⟨Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°), Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)⟩ ≫ Λ (π₁ ⊔ π₂) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) ⊔
+      (𝟙 - dom S) ≫ Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) ⊔ (𝟙 - dom R) ≫ Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
   have le : ∀ {a b : Obj.long.El}, a ≤ b → b ≤ a → a = b := fun h1 h2 => Int64.toInt_inj.1 (by
     have := Int64.le_iff_toInt_le.1 h1; have := Int64.le_iff_toInt_le.1 h2; omega)
   have tr : ∀ {a b c : Obj.long.El}, a ≤ b → b ≤ c → a ≤ c := fun h1 h2 => Int64.le_iff_toInt_le.2 (by
     have := Int64.le_iff_toInt_le.1 h1; have := Int64.le_iff_toInt_le.1 h2; omega)
   funext a m; apply propext
   constructor
-  · rintro ⟨a1, ⟨e1, b1, hb1, -⟩, a2, ⟨e2, b2, hb2, -⟩, he⟩
-    cases e1; cases e2
+  · intro he
     obtain ⟨hm, hmin⟩ := (lamLongEstIff _ a m).1 he
-    obtain ⟨p, hp, hpmin⟩ := longLeast R a ⟨_, hb1⟩
-    obtain ⟨q, hq, hqmin⟩ := longLeast S a ⟨_, hb2⟩
-    refine ⟨(p, q), ⟨(lamLongEstIff R a p).2 ⟨hp, hpmin⟩, (lamLongEstIff S a q).2 ⟨hq, hqmin⟩⟩,
-      (lamLongEstIff (X := .prod Obj.long Obj.long) (π₁ ⊔ π₂) (p, q) m).2 ⟨?_, ?_⟩⟩
-    · rcases hm with hm | hm
-      · exact Or.inl (show m = p from le (hmin p (Or.inl hp)) (hpmin m hm))
-      · exact Or.inr (show m = q from le (hmin q (Or.inr hq)) (hqmin m hm))
-    · rintro c (hc | hc)
-      · exact hc ▸ hmin p (Or.inl hp)
-      · exact hc ▸ hmin q (Or.inr hq)
-  · rintro ⟨⟨p, q⟩, ⟨hp, hq⟩, he⟩
-    obtain ⟨hp, hpmin⟩ := (lamLongEstIff R a p).1 hp
-    obtain ⟨hq, hqmin⟩ := (lamLongEstIff S a q).1 hq
-    obtain ⟨hm, hmin⟩ := (lamLongEstIff (X := .prod Obj.long Obj.long) (π₁ ⊔ π₂) (p, q) m).1 he
-    refine ⟨a, ⟨rfl, p, hp, hp⟩, a, ⟨rfl, q, hq, hq⟩, (lamLongEstIff _ a m).2 ⟨?_, ?_⟩⟩
-    · rcases hm with rfl | rfl
-      · exact Or.inl hp
-      · exact Or.inr hq
-    · rintro c (hc | hc)
-      · exact tr (hmin p (Or.inl rfl)) (hpmin c hc)
-      · exact tr (hmin q (Or.inr rfl)) (hqmin c hc)
+    by_cases hR : ∃ b, R a b <;> by_cases hS : ∃ b, S a b
+    · obtain ⟨p, hp, hpmin⟩ := longLeast R a hR
+      obtain ⟨q, hq, hqmin⟩ := longLeast S a hS
+      refine Or.inl (Or.inl ⟨(p, q), ⟨(lamLongEstIff R a p).2 ⟨hp, hpmin⟩, (lamLongEstIff S a q).2 ⟨hq, hqmin⟩⟩,
+        (lamLongEstIff (X := .prod Obj.long Obj.long) (π₁ ⊔ π₂) (p, q) m).2 ⟨?_, ?_⟩⟩)
+      · rcases hm with hm | hm
+        · exact Or.inl (show m = p from le (hmin p (Or.inl hp)) (hpmin m hm))
+        · exact Or.inr (show m = q from le (hmin q (Or.inr hq)) (hqmin m hm))
+      · rintro c (hc | hc)
+        · exact hc ▸ hmin p (Or.inl hp)
+        · exact hc ▸ hmin q (Or.inr hq)
+    · refine Or.inl (Or.inr ⟨a, ⟨rfl, fun ⟨_, b, hb, _⟩ => hS ⟨b, hb⟩⟩, (lamLongEstIff R a m).2
+        ⟨hm.resolve_right fun h => hS ⟨m, h⟩, fun c hc => hmin c (Or.inl hc)⟩⟩)
+    · refine Or.inr ⟨a, ⟨rfl, fun ⟨_, b, hb, _⟩ => hR ⟨b, hb⟩⟩, (lamLongEstIff S a m).2
+        ⟨hm.resolve_left fun h => hR ⟨m, h⟩, fun c hc => hmin c (Or.inr hc)⟩⟩
+    · exact (hm.elim (fun h => hR ⟨m, h⟩) (fun h => hS ⟨m, h⟩)).elim
+  · rintro ((⟨⟨p, q⟩, ⟨hp, hq⟩, he⟩ | ⟨a1, ⟨e, hnS⟩, he⟩) | ⟨a1, ⟨e, hnR⟩, he⟩)
+    · obtain ⟨hp, hpmin⟩ := (lamLongEstIff R a p).1 hp
+      obtain ⟨hq, hqmin⟩ := (lamLongEstIff S a q).1 hq
+      obtain ⟨hm, hmin⟩ := (lamLongEstIff (X := .prod Obj.long Obj.long) (π₁ ⊔ π₂) (p, q) m).1 he
+      refine (lamLongEstIff _ a m).2 ⟨?_, ?_⟩
+      · rcases hm with rfl | rfl
+        · exact Or.inl hp
+        · exact Or.inr hq
+      · rintro c (hc | hc)
+        · exact tr (hmin p (Or.inl rfl)) (hpmin c hc)
+        · exact tr (hmin q (Or.inr rfl)) (hqmin c hc)
+    · cases e
+      obtain ⟨hm, hmin⟩ := (lamLongEstIff R a m).1 he
+      exact (lamLongEstIff _ a m).2 ⟨Or.inl hm, fun c hc => hc.elim (hmin c) fun h => (hnS ⟨rfl, c, h, h⟩).elim⟩
+    · cases e
+      obtain ⟨hm, hmin⟩ := (lamLongEstIff S a m).1 he
+      exact (lamLongEstIff _ a m).2 ⟨Or.inr hm, fun c hc => hc.elim (fun h => (hnR ⟨rfl, c, h, h⟩).elim) (hmin c)⟩
 
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
