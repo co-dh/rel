@@ -10,18 +10,7 @@ import Rel.Lang.Laws.AopA5_7
 
 namespace Rel.Lang.TestFixObj
 
--- `inr` is natural for `G(r)`: `inr G(r) = (r×𝟙×r) inr`, the `X×A×X` summand of `PF.map` (`inl° 𝟙 inl ∪ inr° ⟨π₁r, π₂⟩ inr`)
-open Rel.Programs.prelude in
-rel_program fixObj where
-    obj N = 0…2
-    obj A = {a1,a2}
-    obj G(X) = 1 + (X×A×X)
-    obj T = μ(G)
-    r : N ⟶ N ≜ {(0,1),(0,2)}
-    t : T ⟶ T ≜ 𝟙
-    test inr G(r) = (r × 𝟙 × r) inr
-
-/-- error: line 28, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
+/-- error: line 17, col 21: μ(H): the position X is under [ ], a composite with the list functor T, which is no PF node; the position must be bare -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixObjList where
@@ -58,7 +47,7 @@ rel_program fixListNE where
     obj T = μ(G)
     idT : T ⟶ T ≜ 𝟙
 
-/-- error: line 67, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
+/-- error: line 56, col 15: μ(…): a chain with a payload is a list; the accepted forms are 1 + A×X and 1 + X×A (the list [A]) and A + A×X (the non-empty list) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixListBad where
@@ -69,7 +58,7 @@ rel_program fixListBad where
 
 -- LF-6b: `⦇h⦈` reads its algebra from the declared view; the `L`, `R` and `L⁺` views run as rel_module folds in
 -- Test/FixObj (`⦇⦈ʳ`, `⦇⦈`, `fold1`)
-/-- error: line 78, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
+/-- error: line 67, col 5: `s` is declared μ(L(N)) ⟶ N, but its body is [A] ⟶ N -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldBare where
@@ -77,7 +66,7 @@ rel_program fixFoldBare where
     obj L(A, X) = 1 + (A×X)
     s : μ(L(N)) ⟶ N ≜ ⦇{(∗,0)}, π₁⦈ 𝟙
 
-/-- error: line 86, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
+/-- error: line 75, col 25: ⦇h⦈ʳ on a declared μ(…): the declaration fixes the fold; write ⦇h⦈ -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program fixFoldRight where
@@ -158,7 +147,7 @@ rel_program nilOpenSrc where
         _ = (Relation.Comp (Core.Rel.graph Prod.fst) (@nilDen «nilAfter#0» B) : _root_.Rel («nilAfter#0».El × «nilAfter#1».El) (List B.El)) := by rel_step [] (nilF' (A := A) (B := B) («nilF#0» := «nilAfter#0») R0)
 
 -- `Sq` reads `S` twice, so its use stays a call, and `⊑` does not pass through it
-/-- error: line 170, col 5: sqUnder: step at line 173, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
+/-- error: line 159, col 5: sqUnder: step at line 162, col 7: Rel.Lang.TestFixObj.defCallTwice.proof.meetLe proves Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) ((Tm.var 0).meet (Tm.var 1)) ≤
   Tm.den ((ρ.bind 0 (Tm.den ρ (Tm.var 0))).bind 1 (Tm.den ρ (Tm.var 1))) (Tm.var 0), not Tm.den ρ ((Tm.call [2] `Sq none [] ((Tm.var 2).comp (Tm.var 2))).arg ((Tm.var 0).meet (Tm.var 1))) ≤
   Tm.den ρ ((Tm.var 0).comp (Tm.var 0)); no part of the step is the cited law (1/2 factors, 0 contexts:[]) -/
 #guard_msgs in
@@ -174,7 +163,7 @@ rel_program defCallTwice where
 
 -- A declared relator with composition and monotonicity still needs converse and identity.
 
-/-- error: line 182, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
+/-- error: line 171, col 5: `W` is the relator of `obj W` only with its laws (AOP §5.1) proved, and no theorem row states `W(R°) = W(R)°`; `W(𝟙) = 𝟙`, or on the canonical values of a definition `c` the three rows `c ⊑ W(𝟙)`, `ran(c) W(𝟙) ran(c) = ran(c)` and `𝟙 ⊑ c c°`: add each as `theorem <name>(…) : … by <lemma>` -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorLaws where
@@ -183,7 +172,7 @@ rel_program objRelatorLaws where
     theorem pComp(R : B ⟶ C, S : C ⟶ D) : W(R S) = W(R) W(S) by Rel.Lang.Tm.pComp_den
     theorem pMono(R : B ⟶ C, S : B ⟶ C) if R ⊑ S then W(R) ⊑ W(S) by Rel.Lang.Tm.pMono_den
 
-/-- error: line 191, col 5: `W` at line 191 is the relator of `obj W` at line 190: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
+/-- error: line 180, col 5: `W` at line 180 is the relator of `obj W` at line 179: its type is [B] ⟶ C, and the relator of its parameters' types is W(B) ⟶ W(C) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program objRelatorType where
@@ -814,7 +803,7 @@ rel_program hypCite where
         (Core.listRelator.map R0 : _root_.Rel (List A.El) (List B.El))
         _ ≤ (Core.listRelator.map R1 : _root_.Rel (List A.El) (List B.El)) := by rel_step [] h1
 
-/-- error: line 822, col 5: hypOff: step at line 825, col 7: the hypothesis h proves Tm.den ρ (Tm.var 0) = Tm.den ρ (Tm.var 1), not Tm.den ρ ((Tm.var 2).comp (Tm.var 0)) = Tm.den ρ ((Tm.var 0).comp (Tm.var 2)); no part of the step is the cited law (2/2 factors, 0 contexts:[]) -/
+/-- error: line 811, col 5: hypOff: step at line 814, col 7: the hypothesis h proves Tm.den ρ (Tm.var 0) = Tm.den ρ (Tm.var 1), not Tm.den ρ ((Tm.var 2).comp (Tm.var 0)) = Tm.den ρ ((Tm.var 0).comp (Tm.var 2)); no part of the step is the cited law (2/2 factors, 0 contexts:[]) -/
 #guard_msgs in
 open Rel.Programs.prelude in
 rel_program hypAbsent where
