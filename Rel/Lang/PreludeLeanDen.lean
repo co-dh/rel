@@ -1441,6 +1441,16 @@ theorem leqRangeIff (lo hi : Int) (a b : Int64) :
   rw [Lang.leqDen_iff]
   simp [range, Core.Rel.corefl, Lang.leAt, Int64.le_iff_toInt_le]
 
+/-- `≥` is reflexive on `lo…hi` -/
+@[rel law] theorem rangeGe (lo hi : Int) : (range lo hi : Obj.long ⟶ Obj.long) ≤ (leq (range lo hi))° := by
+  rintro a b ⟨rfl, h⟩; exact (leqRangeIff _ _ _ _).2 ⟨h, h, le_refl _⟩
+
+/-- `≤` on `lo…hi` is transitive -/
+@[rel law] theorem leqTrans (lo hi : Int) :
+    (leq (range lo hi) ≫ leq (range lo hi) : Obj.long ⟶ Obj.long) ≤ leq (range lo hi) := by
+  rintro a c ⟨b, h1, h2⟩
+  rw [leqRangeIff] at h1 h2 ⊢; exact ⟨h1.1, h2.2.1, le_trans h1.2.2 h2.2.2⟩
+
 /-- `max` commutes -/
 @[rel law] theorem maxComm : (⟨π₂, π₁⟩ ≫ Row.max : Obj.long × Obj.long ⟶ Obj.long) = Row.max := by
   refine Core.Rel.ext fun v m => ?_
@@ -1465,9 +1475,9 @@ theorem leqRangeIff (lo hi : Int) (a b : Int64) :
     obtain ⟨rfl, hm⟩ := (maxIff _ _ _).1 h
     exact ⟨_, h, (maxIff _ _ _).2 ⟨by rw [← Int64.toInt_inj]; split_ifs <;> simp only [Int64.lt_iff_toInt_lt] at * <;> omega, hm⟩⟩
 
-/-- `max` of a simple `f` with itself is `f`, on words that are not the null -/
-@[rel law] theorem maxIdem {X : Obj} (f : X ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙)
-    (hn : f ≤ f ≫ range (-9223372036854775807) 9223372036854775807) : (⟨f, f⟩ ≫ Row.max : X ⟶ Obj.long) = f := by
+/-- `max` of a simple `f` with itself is `f`, on `lo…hi`, a range without the null -/
+@[rel law] theorem maxIdem {X : Obj} (f : X ⟶ Obj.long) (lo hi : Int) (hlo : -9223372036854775808 < lo)
+    (hf : f° ≫ f ≤ 𝟙) (hn : f ≤ f ≫ range lo hi) : (⟨f, f⟩ ≫ Row.max : X ⟶ Obj.long) = f := by
   have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
   refine Core.Rel.ext fun x m => ?_
   simp only [Relation.Comp, pair, Core.Rel.rpair, Prod.exists, and_assoc, exists_and_left]
@@ -1495,16 +1505,15 @@ theorem leqRangeIff (lo hi : Int) (a b : Int64) :
   · have := congrArg Int64.toInt e; rw [hnul] at this; revert this; split_ifs <;> simp only [Int64.lt_iff_toInt_lt] at * <;> omega
   all_goals split_ifs <;> simp only [Int64.lt_iff_toInt_lt] at * <;> omega
 
-/-- `max` is monotone under `≥` in its first argument on `lo…2^63−1`, a range without the null -/
-@[rel law] theorem maxMonoGe (lo : Int) (hlo : -9223372036854775808 < lo) :
-    (((leq (range lo 9223372036854775807))° × 𝟙) ≫ Row.max : Obj.long × Obj.long ⟶ Obj.long) ≤
-      Row.max ≫ (leq (range lo 9223372036854775807))° := by
+/-- `max` is monotone under `≥` in its first argument, the second in `lo…hi`, a range without the null -/
+@[rel law] theorem maxMonoGe (lo hi : Int) (hlo : -9223372036854775808 < lo) :
+    (((leq (range lo hi))° × range lo hi) ≫ Row.max : Obj.long × Obj.long ⟶ Obj.long) ≤
+      Row.max ≫ (leq (range lo hi))° := by
   have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
   rintro ⟨a, b⟩ m h
   simp only [Relation.Comp, Core.Rel.rprodMap, prod, Prod.exists, and_assoc, exists_and_left, flip] at h
-  obtain ⟨a', ha, b', rfl, hm⟩ := h
+  obtain ⟨a', ha, b', ⟨rfl, hb⟩, hm⟩ := h
   rw [leqRangeIff] at ha; rw [maxIff] at hm; obtain ⟨rfl, -⟩ := hm
-  have := Int64.toInt_lt b; have := Int64.toInt_lt a'
   refine ⟨if b < a then a else b, (maxIff _ _ _).2 ⟨rfl, fun e => ?_⟩, (leqRangeIff _ _ _ _).2 ⟨?_, ?_, ?_⟩⟩
   · have := congrArg Int64.toInt e; rw [hnul] at this; revert this; split_ifs <;> simp only [Int64.lt_iff_toInt_lt] at * <;> omega
   all_goals split_ifs <;> simp only [Int64.lt_iff_toInt_lt] at * <;> omega
