@@ -58,7 +58,7 @@ open Rel.Programs.knapsack in
     packing (`knapThinningZ`); on the invariant packings `X` reaches (`xInv`) they are the program's `R`, `Q`, `within`
     (`knapPU`, `knapLamU`, `estU`, `knapFoldInvZ`); `Λ` fuses with the map `X` (`knapLamX`) and `knapSpec` closes. -/
 theorem knapRefines : knap ≤ s :=
-  calc knap = X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := rfl
+  calc knap = X ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by rel_step [Rel.Programs.knapsack.knap, Rel.Programs.knapsack.kept] rfl
     _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ est R := by rel_step [] xInv.symm
     _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est R := by rel_step [] knapPU
     _ = X ≫ D ≫ ⦇nil ≫ τ ≫ elems, step⦈ ≫ setify ≫ U ≫ est Rz := by rel_step [] estU
