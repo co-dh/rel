@@ -450,6 +450,15 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   | (``Rel.Prog.fold, as) => match ← explicit e.getAppFn as with
     | [s] => return .fold {} false (← go s)
     | _ => throwError "#rel_compile: `{d}`: {e} is not a fold of one relation"
+  -- `⦇h⦈` on `fix G`, `(PF.initial G).fold h` (`Laws/Tree`'s `foldTip`): the row `⦇h⦈`, its source the declared `fix G`
+  -- the sum relator `R ⊕ S` is its definition `[R inl, S inr]` (`Prog.sumRelator`)
+  | (``Rel.Core.BiRelator.map, as) => match as.any (·.consumeMData.isConstOf `Rel.Prog.sumRelator), as.toList.reverse with
+    | true, s :: r :: _ => return .junc {} (.comp (← go r) (word "inl" [])) (.comp (← go s) (word "inr" []))
+    | _, _ => throwError "#rel_compile: `{d}`: no Rel term reads the relator map {e}"
+  | (``Rel.Core.InitialAlgebra.fold, #[_, _, _, i, h]) =>
+    unless i.consumeMData.isAppOf ``Rel.Lang.PF.initial do
+      throwError "#rel_compile: `{d}`: {i} is no initial algebra `PF.initial G`"
+    return .fold {} false (← go h)
   | (``Rel.Prog.lit, #[_, _, p]) | (``Singleton.singleton, #[_, _, _, p]) => return .lit {} [← row p] (← litTy)
   -- Lean's `{p, q, …}` is `insert p {q, …}`: the rows in the order written
   | (``Insert.insert, #[_, _, _, p, r]) => match ← go r with
@@ -646,6 +655,13 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
       definition to it (`n.c.run`)"
   | _ => throwError "#rel_compile: `{d}` is neither a definition nor a theorem"
 
+/-- `c` is a parametric object `obj G(A, …)` of the library, its parameters objects (`Laws/Tree`'s `tipF`, `Obj.tipTree`):
+    read off the objects, never as a word. One over a `Schema` (`Schema.obj`) is no Rel object and is read as written. -/
+def paramObj (c : Name) : MetaM Bool := do
+  forallTelescope (← getConstInfo c).type fun xs t => do
+    pure ((t.isConstOf ``Rel.Obj || t.isAppOf ``Rel.Lang.PF) && !xs.isEmpty &&
+      (← xs.allM fun x => return (← inferType x).isConstOf ``Rel.Obj))
+
 /-- The base laws among the constants `cs` that the reader read as words (`Parts.words`) and no builtin, no declaration and no
     name in `known` defines, each read from its Lean body as a definition and put after the laws it names: the pipeline
     calls them as a program's definitions. -/
@@ -655,7 +671,7 @@ partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array N
   let mut out : Program := []
   for c in cs do
     let n := short c
-    if known.contains n || !(← pt.words.get).contains c || !isRel env c || (Parse.builtin n).isSome then continue
+    if known.contains n || !((← paramObj c) || (← pt.words.get).contains c) || !isRel env c || (Parse.builtin n).isSome then continue
     -- a `rel_module`'s declaration is its program's, reached by `open`
     if (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (relModExt.getState env).contains then
       continue
@@ -690,7 +706,10 @@ def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program :=
 def program (own : List Name) (known : List String := []) : MetaM Program := do
   let ps ← parts own
   let ds ← own.filterMapM (decl ps)
-  let mut cs ← own.toArray.flatMapM fun c => return ((← getConstInfo c).value?.map (·.getUsedConstants)).getD #[]
+  -- with the parametric objects only a statement names (`tips : N.tipTree ⟶ N`)
+  let mut cs ← own.toArray.flatMapM fun c => do
+    let i ← getConstInfo c
+    return ((i.value?.map (·.getUsedConstants)).getD #[]) ++ (← i.type.getUsedConstants.filterM paramObj)
   -- with what the laws' bodies use: the reader unfolds some (`⦇e, f⦈ʳₚ` to `foldP`), whose words then need them
   let mut i := 0
   while i < cs.size do
