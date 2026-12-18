@@ -37,6 +37,18 @@ theorem lengthWord_iff (a : List A.El) (w : Int64) : ((a.length : Nat) : Int) = 
     apply Int64.toInt_inj.1; rw [Int64.toInt_ofNat_of_lt (by omega)]; exact h.symm
   · rintro ⟨_, ⟨rfl, h⟩, rfl⟩; rw [Int64.toInt_ofNat_of_lt h]
 
+/-- `length` is simple: a list has one length -/
+@[rel law] theorem lengthSimple : (Row.length : A.L ⟶ Obj.long)° ≫ Row.length ≤ 𝟙 := by
+  rintro w w' ⟨a, h, h'⟩
+  have := (lengthWord_iff a w).2 h; have := (lengthWord_iff a w').2 h'
+  exact Int64.toInt_inj.1 (by omega)
+
+/-- a length is a word not below `0`: `length ⊑ length range(0, 2^63 - 1)` -/
+@[rel law] theorem lengthRange : (Row.length : A.L ⟶ Obj.long) ≤ Row.length ≫ range 0 9223372036854775807 := by
+  intro a w h
+  have := (lengthWord_iff a w).2 h; have := Int64.toInt_lt w
+  exact ⟨w, h, rfl, by omega, by omega⟩
+
 /-- `split(n) = cat° (sized(n) × 𝟙)`: the row `splitAt` at the count `n` names is the specification's cut. -/
 theorem split_eq (n : Obj.one ⟶ Obj.long) : (split n : A.L ⟶ A.L × A.L) = cat° ≫ (sized n × 𝟙) := by
   refine Core.Rel.ext fun xs q => ?_
@@ -980,5 +992,58 @@ theorem cplRow {B : Obj} (xss : A.L.El) (a : B.El) (l : (A × B).L.El) :
     refine ⟨(([], a), xss), ?_, _, (Lang.loopDen_foldl hT _ _ _).2 rfl, ?_⟩
     · simp [pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, nilIff]
     · rw [hf]; simp [π₁, Core.Rel.π₁, Core.Rel.graph]
+
+/-- `cpl` is simple -/
+@[rel law] theorem cplSimple {B : Obj} : (cpl : A.L × B ⟶ (A × B).L)° ≫ cpl ≤ 𝟙 := by
+  rintro l l' ⟨⟨xs, b⟩, h, h'⟩; change cpl (xs, b) l at h; rw [cplRow] at h h'; exact h.trans h'.symm
+
+/-- `cpl` keeps the length of its list: `cpl length = π₁ length` -/
+@[rel law] theorem cplLen {B : Obj} : (cpl : A.L × B ⟶ (A × B).L) ≫ Row.length = π₁ ≫ Row.length := by
+  funext p w; obtain ⟨xs, b⟩ := p; apply propext; constructor
+  · rintro ⟨l, hl, hw⟩; rw [cplRow] at hl; subst hl
+    exact ⟨xs, rfl, (lengthWord_iff _ _).1 (by rw [← (lengthWord_iff _ _).2 hw]; simp)⟩
+  · rintro ⟨ys, hys, hw⟩
+    simp only [π₁, Core.Rel.π₁, Core.Rel.graph] at hys; subst hys
+    exact ⟨_, (cplRow _ _ _).2 rfl, (lengthWord_iff _ _).1 (by rw [← (lengthWord_iff _ _).2 hw]; simp)⟩
+
+/-- `cpl` keeps where the length is a word: `(dom length × 𝟙) cpl = cpl dom length` -/
+@[rel law] theorem cplLength {B : Obj} : (dom Row.length × 𝟙 : A.L × B ⟶ A.L × B) ≫ cpl = cpl ≫ dom Row.length := by
+  funext p l; obtain ⟨xs, b⟩ := p; apply propext; constructor
+  · rintro ⟨⟨_, _⟩, ⟨⟨rfl, w, hw, -⟩, rfl⟩, hl⟩; rw [cplRow] at hl; subst hl
+    have h : (Row.length : (A × B).L ⟶ Obj.long) (xs.map (·, b)) w :=
+      (lengthWord_iff _ _).1 (by rw [← (lengthWord_iff _ _).2 hw]; simp)
+    exact ⟨_, (cplRow _ _ _).2 rfl, rfl, w, h, h⟩
+  · rintro ⟨_, hl, rfl, w, hw, -⟩; rw [cplRow] at hl; subst hl
+    have h : (Row.length : A.L ⟶ Obj.long) xs w := (lengthWord_iff _ _).1 (by rw [← (lengthWord_iff _ _).2 hw]; simp)
+    exact ⟨(xs, b), ⟨⟨rfl, w, h, h⟩, rfl⟩, (cplRow _ _ _).2 rfl⟩
+
+/-- `cpl` is natural in its list and, at a map, in its constant: `(L R × f) cpl = cpl L(R × f)` -/
+@[rel law] theorem cplNat {A' B B' : Obj} (R : A ⟶ A') {f : B ⟶ B'} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
+    (L R × f) ≫ cpl = cpl ≫ L (R × f) := by
+  funext p l'; obtain ⟨xs, b⟩ := p; apply propext; constructor
+  · rintro ⟨⟨ys, c⟩, ⟨hr, hf⟩, hc⟩
+    rw [cplRow] at hc; subst hc
+    refine ⟨xs.map (·, b), (cplRow _ _ _).2 rfl, ?_⟩
+    change List.Forall₂ R xs ys at hr; change List.Forall₂ (R × f) (xs.map (·, b)) (ys.map (·, c))
+    induction hr with
+    | nil => exact .nil
+    | cons h _ ih => exact .cons ⟨h, hf⟩ (ih hf)
+  · rintro ⟨l, hl, hm⟩
+    rw [cplRow] at hl; subst hl
+    have hb : dom f b b := by rw [he]
+    obtain ⟨-, c, hc, -⟩ := hb
+    have aux : ∀ (xs : A.L.El) (l' : (A' × B').L.El), List.Forall₂ (R × f) (xs.map (·, b)) l' →
+        ∃ ys, List.Forall₂ R xs ys ∧ l' = ys.map (·, c) := by
+      intro xs; induction xs with
+      | nil => intro l' h; cases h; exact ⟨[], .nil, rfl⟩
+      | cons x xs ih =>
+        intro l' h; cases h with
+        | cons hq hrest =>
+          obtain ⟨ys, hys, rfl⟩ := ih _ hrest
+          obtain ⟨hr, hf⟩ := hq
+          obtain rfl := hs _ _ ⟨b, hf, hc⟩
+          exact ⟨_ :: ys, .cons hr hys, rfl⟩
+    obtain ⟨ys, hys, rfl⟩ := aux xs l' hm
+    exact ⟨(ys, c), ⟨hys, hc⟩, (cplRow _ _ _).2 rfl⟩
 
 end Rel.Prelude
