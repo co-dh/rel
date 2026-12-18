@@ -2,6 +2,7 @@ import Rel.Run.Lang.Expand
 import Rel.Programs.Detab
 import Rel.Programs.Edit
 import Rel.Programs.Knapsack
+import Rel.Programs.Domino
 import Rel.Programs.Paragraph
 import Rel.Programs.Bitonic
 import Rel.Programs.Tardy
