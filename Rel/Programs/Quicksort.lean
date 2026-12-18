@@ -128,20 +128,22 @@ theorem splitStep {A : Obj} (R : A ⟶ A) : ((𝟙 : A ⟶ A) × (perm ≫ join�
     _ = cons ≫ perm ≫ join° ≫ check' R := by rel_step [] (permTrans (A := A))
 
 
-/-- B&dM p.154 `flatten = ⦇[nil, join]⦈` lists a node tree `tree A ::= null | fork(tree A, A, tree A)` in order; it stays
-    inline, as `#rel_compile` reads no `nodeTree` object. B&dM p.155 **`qsort_rec`** (companion `qsort-rec`, 06-recursive.typ:457, p.157): `X = ⦇[nil, split°]⦈° flatten` solves
+/-- B&dM p.154 `flatten = ⦇[nil, join]⦈` lists a node tree in order. -/
+def flatten {A : Obj} : A.nodeTree ⟶ A.L := foldNode [nil, join]
+
+/-- B&dM p.155 **`qsort_rec`** (companion `qsort-rec`, 06-recursive.typ:457, p.157): `X = ⦇[nil, split°]⦈° flatten` solves
     `X = nil nil° ∪ join (X×𝟙×X) split`, for any `split`: the hylomorphism's fixed point (`foldNodeHylo`), the
     sum map passes into the `fork` branch of `[nil, join]` (`sumMap_junc`), and a converse junction against a junction is
     the union of the branches (`junc_recip_junc`). -/
 theorem qsortRec {A : Obj} (sp : A.L ⟶ (A.L × A) × A.L) :
-    (foldNode [nil, sp°])° ≫ foldNode [nil, join] = (nil : Obj.one ⟶ A.L)° ≫ nil ⊔ sp ≫ (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join :=
-  calc (foldNode [nil, sp°])° ≫ foldNode [nil, join]
-      = [nil, sp°]° ≫ [inl, (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ inr] ≫ [nil, join] := by
-        rel_step [] (foldNodeHylo (junc (nil (A := Obj.one) (B := A)) sp°) (junc (nil (A := Obj.one) (B := A)) (join (A := A))))
-    _ = [nil, sp°]° ≫ [nil, (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join] := by
-        rel_step [] (Core.Rel.sumMap_junc 𝟙 (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) (nil (A := Obj.one) (B := A)) (join (A := A)))
-    _ = (nil : Obj.one ⟶ A.L)° ≫ nil ⊔ sp ≫ (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join := by
-        rel_step [] (Core.Rel.junc_recip_junc (nil (A := Obj.one) (B := A)) sp° (nil (A := Obj.one) (B := A)) ((((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join))
+    (foldNode [nil, sp°])° ≫ flatten = (nil : Obj.one ⟶ A.L)° ≫ nil ⊔ sp ≫ (((foldNode [nil, sp°])° ≫ flatten × 𝟙) × (foldNode [nil, sp°])° ≫ flatten) ≫ join :=
+  calc (foldNode [nil, sp°])° ≫ flatten
+      = [nil, sp°]° ≫ [inl, (((foldNode [nil, sp°])° ≫ flatten × 𝟙) × (foldNode [nil, sp°])° ≫ flatten) ≫ inr] ≫ [nil, join] := by
+        rel_step [flatten] (foldNodeHylo (junc (nil (A := Obj.one) (B := A)) sp°) (junc (nil (A := Obj.one) (B := A)) (join (A := A))))
+    _ = [nil, sp°]° ≫ [nil, (((foldNode [nil, sp°])° ≫ flatten × 𝟙) × (foldNode [nil, sp°])° ≫ flatten) ≫ join] := by
+        rel_step [] (Core.Rel.sumMap_junc 𝟙 (((foldNode [nil, sp°])° ≫ flatten × 𝟙) × (foldNode [nil, sp°])° ≫ flatten) (nil (A := Obj.one) (B := A)) (join (A := A)))
+    _ = (nil : Obj.one ⟶ A.L)° ≫ nil ⊔ sp ≫ (((foldNode [nil, sp°])° ≫ flatten × 𝟙) × (foldNode [nil, sp°])° ≫ flatten) ≫ join := by
+        rel_step [] (Core.Rel.junc_recip_junc (nil (A := Obj.one) (B := A)) sp° (nil (A := Obj.one) (B := A)) ((((foldNode [nil, sp°])° ≫ flatten × 𝟙) × (foldNode [nil, sp°])° ≫ flatten) ≫ join))
 
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split (leq (𝟙 : N ⟶ N)) ≫ inr
@@ -172,6 +174,8 @@ warning: #rel_compile: no `Rel.Programs.quicksort.join.den`: simp leaves the run
 warning: #rel_compile: no `Rel.Programs.quicksort.check'.den`: simp leaves the run term's side with [Rel.Obj.arr, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Programs.quicksort.split.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+---
+warning: #rel_compile: no `Rel.Programs.quicksort.flatten.den`: its type is not the run term's
 ---
 warning: #rel_compile: no `Rel.Programs.quicksort.c.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
 ---

@@ -75,7 +75,8 @@ scoped notation "⦇" h "⦈" => foldTip h
     (foldNode S)° ≫ foldNode T = S° ≫ [𝟙 ≫ inl, ((((foldNode S)° ≫ foldNode T) × 𝟙) × ((foldNode S)° ≫ foldNode T)) ≫ inr] ≫ T :=
   calc (foldNode S)° ≫ foldNode T
     _ = S° ≫ Sum.LiftRel 𝟙 ((((foldNode S)° ≫ foldNode T) × 𝟙) × ((foldNode S)° ≫ foldNode T)) ≫ T := (PF.initial (nodeF A)).recip_fold_comp_fold S T
-    _ = S° ≫ [𝟙 ≫ inl, ((((foldNode S)° ≫ foldNode T) × 𝟙) × ((foldNode S)° ≫ foldNode T)) ≫ inr] ≫ T := by rw [← Core.Rel.junc_inl_inr_eq_liftRel]; rfl
+    _ = S° ≫ [𝟙 ≫ inl, ((((foldNode S)° ≫ foldNode T) × 𝟙) × ((foldNode S)° ≫ foldNode T)) ≫ inr] ≫ T := by
+        rel_step [] (Core.Rel.junc_inl_inr_eq_liftRel (𝟙 : Obj.one ⟶ Obj.one) ((((foldNode S)° ≫ foldNode T) × (𝟙 : A ⟶ A)) × ((foldNode S)° ≫ foldNode T)))
 
 end Prog
 end Rel
