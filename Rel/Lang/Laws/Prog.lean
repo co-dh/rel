@@ -1835,6 +1835,24 @@ theorem lamLongEstIff {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (m : Obj.long.El
   exact ⟨fun h => ⟨h.1, fun c hc => (h.2 c hc).elim id (fun e => e ▸ le_refl _)⟩,
     fun h => ⟨h.1, fun c hc => Or.inl (h.2 c hc)⟩⟩
 
+/-- `Λ T est(Q)` at a number object, pointwise: a `T`-image `Q`-below or equal to every `T`-image -/
+theorem lamEstIff {Z : Obj} (T : Z ⟶ Obj.long) (Q : Obj.long ⟶ Obj.long) (a : Z.El) (m : Obj.long.El) :
+    (Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°)) a m ↔ T a m ∧ ∀ c, T a c → (Q ⊔ 𝟙) m c := by
+  rw [lamEst T _ (lamLongEntire T)]
+  exact Iff.of_eq (congrFun (congrFun (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of _)
+    (Y := .of Obj.long.El) T Q) a) m)
+
+/-- a number relation has a greatest image wherever it has one: its images lie in a list (`lamDomBound`) -/
+theorem longGreatest {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
+    ∃ m, S a m ∧ ∀ c, S a c → c ≤ m := by
+  classical
+  obtain ⟨l, hl⟩ := lamDomBound (lamLongEntire S) a
+  obtain ⟨b, hb⟩ := h
+  obtain ⟨m, hm, hmax⟩ := Finset.exists_max_image (l.toFinset.filter (S a ·)) Int64.toInt
+    ⟨b, by simp [hl b hb, hb]⟩
+  simp only [Finset.mem_filter, List.mem_toFinset] at hm hmax
+  exact ⟨m, hm.2, fun c hc => Int64.le_iff_toInt_le.2 (hmax c ⟨hl c hc, hc⟩)⟩
+
 /-- a number relation has a least image wherever it has one: its images lie in a list (`lamDomBound`) -/
 theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
     ∃ m, S a m ∧ ∀ c, S a c → m ≤ c := by
@@ -1944,18 +1962,13 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
 /-- a simple relation before the choices moves out of the least: `f°f ⊑ 𝟙 ⟹ Λ(f S) est(Q) = f Λ(S) est(Q)` -/
 @[rel law] theorem lamSimpleEst {X Y : Obj} {f : X ⟶ Y} (S : Y ⟶ Obj.long) (Q : Obj.long ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙) :
     Λ (f ≫ S) ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) = f ≫ Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) := by
-  have key : ∀ {Z : Obj} (T : Z ⟶ Obj.long) a m, (Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°)) a m ↔
-      T a m ∧ ∀ c, T a c → (Q ⊔ 𝟙) m c := fun T a m => by
-    rw [lamEst T _ (lamLongEntire T)]
-    exact Iff.of_eq (congrFun (congrFun (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of _)
-      (Y := .of Obj.long.El) T Q) a) m)
   funext a m; apply propext
-  rw [key]
+  rw [lamEstIff]
   constructor
   · rintro ⟨⟨b, hb, hm⟩, hmin⟩
-    exact ⟨b, hb, (key S b m).2 ⟨hm, fun c hc => hmin c ⟨b, hb, hc⟩⟩⟩
+    exact ⟨b, hb, (lamEstIff S Q b m).2 ⟨hm, fun c hc => hmin c ⟨b, hb, hc⟩⟩⟩
   · rintro ⟨b, hb, he⟩
-    obtain ⟨hm, hmin⟩ := (key S b m).1 he
+    obtain ⟨hm, hmin⟩ := (lamEstIff S Q b m).1 he
     exact ⟨⟨b, hb, hm⟩, fun c ⟨b', hb', hc⟩ => by obtain rfl := hf _ _ ⟨a, hb, hb'⟩; exact hmin c hc⟩
 
 /-- the least over a composite is the least of the leasts: `Λ(R S) est(≤) = Λ(R Λ(S) est(≤)) est(≤)` -/

@@ -1046,4 +1046,218 @@ theorem cplRow {B : Obj} (xss : A.L.El) (a : B.El) (l : (A × B).L.El) :
     obtain ⟨ys, hys, rfl⟩ := aux xs l' hm
     exact ⟨(ys, c), ⟨hys, hc⟩, (cplRow _ _ _).2 rfl⟩
 
+
+/-- `minus` on words not below `0`: the integer difference, which neither wraps nor meets the null -/
+theorem minusIff (x c m : Int64) (hx : 0 ≤ x.toInt) (hc : 0 ≤ c.toInt) :
+    (minus : Obj.long × Obj.long ⟶ Obj.long) (x, c) m ↔ m.toInt = x.toInt - c.toInt := by
+  show Lang.stepDen Kernel.Ew.sub (x, c) m ↔ _
+  have hx2 := Int64.toInt_lt x; have hc2 := Int64.toInt_lt c
+  have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
+  have hne : ∀ y : Int64, 0 ≤ y.toInt → y ≠ Alg.nul := fun y hy e => by subst e; revert hy; decide
+  have hs : (x - c).toInt = x.toInt - c.toInt := by rw [Int64.toInt_sub]; simp only [Int.bmod]; split <;> omega
+  rw [Lang.stepDen_iff]; simp only [Rel.Verify.Ew.intStep_sub]
+  rw [ite_eq_right (not_or.2 ⟨hne x hx, hne c hc⟩)]
+  simp only [show (Kernel.Ew.sub == Kernel.Ew.add) = false from rfl, show (Kernel.Ew.sub == Kernel.Ew.sub) = true from rfl,
+    ite_true, Bool.false_eq_true, ite_false]
+  constructor
+  · rintro ⟨rfl, -, -⟩; exact hs
+  · intro h
+    obtain rfl : m = x - c := Int64.toInt_inj.1 (by rw [h, hs])
+    refine ⟨rfl, fun e => ?_, fun _ => ?_, fun _ => ?_⟩
+    · have := congrArg Int64.toInt e; rw [hs, hnul] at this; omega
+    · rw [Int64.le_iff_toInt_le, hs]; omega
+    · rw [Int64.le_iff_toInt_le]; exact hc
+
+/-- the least of `f` less an `R`-image is `f` less the greatest `R`-image, on words in `[0, 2^63)` and a simple `f` -/
+@[rel law] theorem lamMinusEst {X : Obj} (f R : X ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙) (hfr : f ≤ f ≫ range 0 9223372036854775807)
+    (hR : R ≤ R ≫ range 0 9223372036854775807) :
+    Λ (⟨f, R⟩ ≫ minus) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) =
+      ⟨f, Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≥ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)⟩ ≫ minus := by
+  have pos : ∀ {T : X ⟶ Obj.long}, T ≤ T ≫ range 0 9223372036854775807 → ∀ {a y}, T a y → 0 ≤ y.toInt :=
+    fun h _ _ hy => by obtain ⟨_, -, rfl, h0, -⟩ := h _ _ hy; exact h0
+  funext a m; apply propext
+  rw [lamEstIff]
+  constructor
+  · rintro ⟨⟨⟨x, c⟩, ⟨hx, hc⟩, hm⟩, hmin⟩
+    obtain ⟨M, hM, hmax⟩ := longGreatest R a ⟨c, hc⟩
+    have hxp : 0 ≤ x.toInt := pos hfr hx; have hMp := pos hR hM
+    obtain ⟨m', hm'⟩ : ∃ m', m'.toInt = x.toInt - M.toInt := ⟨Int64.ofInt (x.toInt - M.toInt), by
+      have := Int64.toInt_lt x; have := Int64.toInt_lt M
+      rw [Int64.toInt_ofInt]; simp only [Int.bmod, Int64.size]; split <;> omega⟩
+    have h1 := hmin m' ⟨(x, M), ⟨hx, hM⟩, (minusIff x M m' hxp hMp).2 hm'⟩
+    have hm := (minusIff x c m (pos hfr hx) (pos hR hc)).1 hm
+    have hcM := Int64.le_iff_toInt_le.1 (hmax c hc)
+    have h1 : m.toInt ≤ m'.toInt := by
+      rcases h1 with h1 | rfl; exacts [Int64.le_iff_toInt_le.1 h1, le_refl _]
+    refine ⟨(x, M), ⟨hx, (lamEstIff R _ a M).2 ⟨hM, fun c' hc' => Or.inl (hmax c' hc')⟩⟩, (minusIff x M m hxp hMp).2 (by omega)⟩
+  · rintro ⟨⟨x, M⟩, ⟨hx, hM'⟩, hm⟩
+    obtain ⟨hM, hmax⟩ := (lamEstIff R _ a M).1 hM'
+    have hxp : 0 ≤ x.toInt := pos hfr hx; have hMp := pos hR hM
+    refine ⟨⟨(x, M), ⟨hx, hM⟩, hm⟩, fun m' hm'' => Or.inl (Int64.le_iff_toInt_le.2 ?_)⟩
+    obtain ⟨⟨x', c'⟩, ⟨hx', hc'⟩, hm'⟩ := hm''
+    obtain rfl := hf _ _ ⟨a, hx, hx'⟩
+    have hcM : c'.toInt ≤ M.toInt := by
+      rcases hmax c' hc' with h | rfl; exacts [Int64.le_iff_toInt_le.1 h, le_refl _]
+    rw [(minusIff x M m hxp hMp).1 hm, (minusIff x c' m' hxp (pos hR hc')).1 hm']; omega
+
+/-- a value every member's `S`-image is the left fold that keeps it: `⟨𝟙, R⟩ dom(cpl L(dom(π₁ S ⊓ π₂))) = ⟨𝟙, R ⊓ ⦇⊤, π₁ ⊓ π₂ S⦈⟩` -/
+@[rel law] theorem pairIdFoldAll {B : Obj} (R : A.L ⟶ B) (S : A ⟶ B) :
+    ⟨𝟙, R⟩ ≫ dom (cpl ≫ L (dom (π₁ ≫ S ⊓ π₂))) = ⟨𝟙, R ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ S⦈⟩ := by
+  have hf : ∀ (xs : A.L.El) (v : B.El), (⦇⊤, π₁ ⊓ π₂ ≫ S⦈ : A.L ⟶ B) xs v ↔ ∀ x ∈ xs, S x v := by
+    intro xs v
+    induction xs using List.reverseRecOn generalizing v with
+    | nil =>
+      show Lang.foldDen _ _ [] v ↔ _
+      rw [Lang.foldDen_empty]
+      exact ⟨fun _ x hx => absurd hx List.not_mem_nil, fun _ => ⟨v, rfl, (), trivial, trivial⟩⟩
+    | append_singleton xs x ih =>
+      show Lang.foldDen _ _ (xs ++ [x]) v ↔ _
+      rw [Lang.foldDen_snoc]
+      constructor
+      · rintro ⟨u, hu, rfl, _, rfl, hS⟩ y hy
+        rcases List.mem_append.1 hy with hy | hy
+        · exact (ih _).1 hu y hy
+        · rw [List.mem_singleton.1 hy]; exact hS
+      · intro h
+        exact ⟨v, (ih v).2 fun y hy => h y (List.mem_append_left _ hy), rfl, _, rfl,
+          h x (List.mem_append_right _ (List.mem_singleton_self x))⟩
+  have hl : ∀ (xs : A.L.El) (v : B.El) (l : (A × B).L.El),
+      List.Forall₂ (dom (π₁ ≫ S ⊓ π₂)) (xs.map (·, v)) l ↔ l = xs.map (·, v) ∧ ∀ x ∈ xs, S x v := by
+    intro xs v
+    induction xs with
+    | nil => intro l; constructor; rintro ⟨⟩; exact ⟨rfl, by simp⟩; rintro ⟨rfl, -⟩; exact .nil
+    | cons x xs ih =>
+      intro l; constructor
+      · rintro (_ | ⟨⟨rfl, w, ⟨⟨_, rfl, hS⟩, rfl⟩, -⟩, hr⟩)
+        obtain ⟨rfl, hall⟩ := (ih _).1 hr
+        exact ⟨rfl, List.forall_mem_cons.2 ⟨hS, hall⟩⟩
+      · rintro ⟨rfl, hall⟩
+        obtain ⟨hx, hxs⟩ := List.forall_mem_cons.1 hall
+        exact .cons ⟨rfl, v, ⟨⟨_, rfl, hx⟩, rfl⟩, ⟨⟨_, rfl, hx⟩, rfl⟩⟩ ((ih _).2 ⟨rfl, hxs⟩)
+  funext xs p; obtain ⟨ys, v⟩ := p; apply propext; constructor
+  · rintro ⟨⟨_, w⟩, ⟨rfl, hR⟩, he, z, ⟨l, hc, hL⟩, -⟩
+    simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
+    rw [cplRow] at hc; subst hc
+    exact ⟨rfl, hR, (hf _ _).2 ((hl _ _ _).1 hL).2⟩
+  · rintro ⟨rfl, hR, hF⟩
+    have h := (hl xs v _).2 ⟨rfl, (hf _ _).1 hF⟩
+    exact ⟨(xs, v), ⟨rfl, hR⟩, rfl, _, ⟨_, (cplRow _ _ _).2 rfl, h⟩, ⟨_, (cplRow _ _ _).2 rfl, h⟩⟩
+
+/-- a list related member by member to `f`'s values where `P` holds is the map of `f` over a list all `P` -/
+private theorem forall₂Graph {α β : Type} {G : α → β → Prop} {P : α → Prop} {f : α → β}
+    (h : ∀ x k, G x k ↔ P x ∧ k = f x) : ∀ xs ks, List.Forall₂ G xs ks ↔ (∀ x ∈ xs, P x) ∧ ks = xs.map f := by
+  intro xs; induction xs with
+  | nil => intro ks; constructor; rintro ⟨⟩; exact ⟨by simp, rfl⟩; rintro ⟨-, rfl⟩; exact .nil
+  | cons x xs ih =>
+    intro ks; constructor
+    · rintro (_ | ⟨hx, hr⟩)
+      obtain ⟨hp, rfl⟩ := (h _ _).1 hx; obtain ⟨hall, rfl⟩ := (ih _).1 hr
+      exact ⟨List.forall_mem_cons.2 ⟨hp, hall⟩, rfl⟩
+    · rintro ⟨hall, rfl⟩
+      obtain ⟨hp, hall⟩ := List.forall_mem_cons.1 hall
+      exact .cons ((h _ _).2 ⟨hp, rfl⟩) ((ih _).2 ⟨hall, rfl⟩)
+
+/-- the sum of a 0/1 per member is the count of the members that hold, defined while that is a word -/
+private theorem sumIte {α : Type} (p : α → Bool) (xs : List α) (c : Int64) :
+    (sum : Obj.long.L ⟶ Obj.long) (xs.map fun x => if p x then 1 else 0) c ↔
+      (xs.countP p : Int) < 2 ^ 63 ∧ c.toInt = xs.countP p := by
+  have hs : ∀ ys : List α, ((ys.map fun x => if p x then (1 : Int64) else 0).map Int64.toInt).sum = ys.countP p := by
+    intro ys; induction ys with
+    | nil => rfl
+    | cons x xs ih =>
+      rw [List.map_cons, List.map_cons, List.sum_cons, ih, List.countP_cons]
+      cases p x <;> simp; omega
+  have hnn : ∀ y ∈ xs.map (fun x => if p x then (1 : Int64) else 0), 0 ≤ y.toInt := by
+    intro y hy; obtain ⟨x, -, rfl⟩ := List.mem_map.1 hy; split <;> decide
+  rw [sum_long_iff, foldSum_iff hnn, hs]
+
+private theorem domIff {X Y : Obj} (T : X ⟶ Y) (x y : X.El) : dom T x y ↔ x = y ∧ ∃ w, T x w :=
+  ⟨fun ⟨h, w, h1, _⟩ => ⟨h, w, h1⟩, fun ⟨h, w, h1⟩ => ⟨h, w, h1, h ▸ h1⟩⟩
+
+private theorem complDomIff {X Y : Obj} (T : X ⟶ Y) (x y : X.El) : (𝟙 - dom T) x y ↔ x = y ∧ ¬ ∃ w, T x w := by
+  show 𝟙 x y ∧ ¬ dom T x y ↔ _
+  constructor
+  · rintro ⟨h, hn⟩; exact ⟨h, fun hw => hn ((domIff T x y).2 ⟨h, hw⟩)⟩
+  · rintro ⟨h, hn⟩; exact ⟨h, fun hd => hn ((domIff T x y).1 hd).2⟩
+
+private theorem litIff (n : Int64) (b : Obj.one.El) (k : Int64) : ({((), n)} : Obj.one ⟶ Obj.long) b k ↔ k = n :=
+  ⟨fun h => by cases h; rfl, by rintro rfl; rfl⟩
+
+open Classical in
+/-- the 1-on-`T`, 0-off-`T` test of a member -/
+private theorem oneZeroIff {X Y : Obj} (T : X ⟶ Y) (x : X.El) (k : Int64) :
+    (dom T ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - dom T) ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) x k ↔
+      True ∧ k = if decide (∃ y, T x y) then 1 else 0 := by
+  classical
+  constructor
+  · rintro (⟨_, hd, _, -, hs⟩ | ⟨_, hc, _, -, hs⟩)
+    · obtain ⟨rfl, ht⟩ := (domIff T _ _).1 hd; rw [(litIff _ _ _).1 hs]; simp [ht]
+    · obtain ⟨rfl, ht⟩ := (complDomIff T _ _).1 hc; rw [(litIff _ _ _).1 hs]; simp [ht]
+  · rintro ⟨-, rfl⟩
+    by_cases ht : ∃ y, T x y
+    · exact Or.inl ⟨x, (domIff T _ _).2 ⟨rfl, ht⟩, (), trivial, (litIff _ _ _).2 (by simp [ht])⟩
+    · exact Or.inr ⟨x, (complDomIff T _ _).2 ⟨rfl, ht⟩, (), trivial, (litIff _ _ _).2 (by simp [ht])⟩
+
+/-- the 1-or-0 test of `T` per member and the 0-off-`T`, 1-on-`U` choice: their sums add to the length -/
+@[rel law] theorem countCompl {X Y Z : Obj} (T : X ⟶ Y) (U : X ⟶ Z) :
+    dom Row.length ≫ L (dom T ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - dom T) ≫ dom U ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long)) ≫ sum =
+      dom (L (dom T ⊔ dom U)) ≫ ⟨Row.length, L (dom T ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - dom T) ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) ≫ sum⟩ ≫ minus := by
+  classical
+  have hdom := @domIff X; have hcompl := complDomIff T; have hk := litIff
+  have hG1 : ∀ x k, (dom T ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - dom T) ≫ dom U ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long)) x k ↔
+      ((∃ y, T x y) ∨ (∃ z, U x z)) ∧ k = if !decide (∃ y, T x y) then 1 else 0 := by
+    intro x k; constructor
+    · rintro (⟨_, hd, _, -, hs⟩ | ⟨_, hc, _, hd, _, -, hs⟩)
+      · obtain ⟨rfl, ht⟩ := (hdom T _ _).1 hd; rw [(hk _ _ _).1 hs]; simp [ht]
+      · obtain ⟨rfl, ht⟩ := (hcompl _ _).1 hc; obtain ⟨rfl, hu⟩ := (hdom U _ _).1 hd; rw [(hk _ _ _).1 hs]; simp [ht, hu]
+    · rintro ⟨htu, rfl⟩
+      by_cases ht : ∃ y, T x y
+      · exact Or.inl ⟨x, (hdom T _ _).2 ⟨rfl, ht⟩, (), trivial, (hk _ _ _).2 (by simp [ht])⟩
+      · exact Or.inr ⟨x, (hcompl _ _).2 ⟨rfl, ht⟩, x, (hdom U _ _).2 ⟨rfl, htu.resolve_left ht⟩, (), trivial, (hk _ _ _).2 (by simp [ht])⟩
+  have hG2 := oneZeroIff T
+  have hC : ∀ x y, (dom T ⊔ dom U) x y ↔ ((∃ y, T x y) ∨ (∃ z, U x z)) ∧ y = id x := by
+    intro x y; constructor
+    · rintro (h | h)
+      · obtain ⟨rfl, ht⟩ := (hdom T _ _).1 h; exact ⟨Or.inl ht, rfl⟩
+      · obtain ⟨rfl, hu⟩ := (hdom U _ _).1 h; exact ⟨Or.inr hu, rfl⟩
+    · rintro ⟨h | h, rfl⟩
+      exacts [Or.inl ((hdom T _ _).2 ⟨rfl, h⟩), Or.inr ((hdom U _ _).2 ⟨rfl, h⟩)]
+  have hlen : ∀ xs : List X.El, xs.length = xs.countP (fun x => decide (∃ y, T x y)) + xs.countP (fun x => !decide (∃ y, T x y)) := fun xs => by
+    rw [List.length_eq_countP_add_countP (fun x => decide (∃ y, T x y))]
+    congr 1
+  have hle : ∀ xs : List X.El, xs.countP (fun x => decide (∃ y, T x y)) ≤ xs.length := fun xs => List.countP_le_length
+  funext xs m; apply propext; constructor
+  · rintro ⟨_, ⟨rfl, w, hw, -⟩, ks, hks, hs⟩
+    obtain ⟨hall, rfl⟩ := (forall₂Graph hG1 _ _).1 hks
+    obtain ⟨-, hm⟩ := (sumIte _ _ _).1 hs
+    have hn := (lengthWord_iff _ _).2 hw
+    have hw2 := Int64.toInt_lt w
+    have h1 := hlen xs; have h2 := hle xs
+    have hc : ((Int64.ofInt (xs.countP (fun x => decide (∃ y, T x y)))).toInt : Int) = xs.countP (fun x => decide (∃ y, T x y)) := by
+      rw [Int64.toInt_ofInt]; simp only [Int.bmod, Int64.size]; split <;> omega
+    have hL := (forall₂Graph hC xs xs).2 ⟨hall, by simp⟩
+    refine ⟨xs, ⟨rfl, xs, hL, hL⟩, (w, Int64.ofInt (xs.countP (fun x => decide (∃ y, T x y)))), ⟨hw, _, (forall₂Graph hG2 _ _).2 ⟨fun _ _ => trivial, rfl⟩,
+      (sumIte _ _ _).2 ⟨by omega, hc⟩⟩, (minusIff _ _ _ (by omega) (by omega)).2 (by omega)⟩
+  · rintro ⟨_, ⟨rfl, ys, hL, -⟩, ⟨w, c⟩, ⟨hw, ks, hks, hs⟩, hm⟩
+    dsimp only at hw hs hm
+    obtain ⟨hall, -⟩ := (forall₂Graph hC _ _).1 hL
+    obtain ⟨-, rfl⟩ := (forall₂Graph hG2 _ _).1 hks
+    obtain ⟨-, hc⟩ := (sumIte _ _ _).1 hs
+    have hn := (lengthWord_iff _ _).2 hw
+    have hw2 := Int64.toInt_lt w
+    have h1 := hlen xs; have h2 := hle xs
+    have hm := (minusIff _ _ _ (by omega) (by omega)).1 hm
+    exact ⟨xs, ⟨rfl, w, hw, hw⟩, _, (forall₂Graph hG1 _ _).2 ⟨hall, rfl⟩, (sumIte _ _ _).2 ⟨by omega, by omega⟩⟩
+
+/-- the count of the members `T` holds on lies in `[0, 2^63)` -/
+@[rel law] theorem countRange {X Y : Obj} (T : X ⟶ Y) :
+    L (dom T ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - dom T) ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) ≫ sum ≤
+      L (dom T ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - dom T) ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long)) ≫ sum ≫ range 0 9223372036854775807 := by
+  classical
+  rintro xs m ⟨ks, hks, hs⟩
+  obtain ⟨-, rfl⟩ := (forall₂Graph (oneZeroIff T) _ _).1 hks
+  obtain ⟨-, hm⟩ := (sumIte _ _ _).1 hs
+  have := Int64.toInt_lt m
+  exact ⟨_, hks, m, hs, rfl, by omega, by omega⟩
+
 end Rel.Prelude
