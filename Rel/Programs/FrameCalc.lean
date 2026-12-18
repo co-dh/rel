@@ -8,11 +8,8 @@ rel_module
 
 /-! # The dataframe library, part 1 (`doc/dataframe-design.zh.typ` §2, §3.1), as Lean declarations
 
-The rows of `Rel.Programs.frame` (`agg` … `matchAll`), ported; `pos` (the identity cast) has no Lean reading apart
-from `𝟙`. `splitOn`'s `take(-1) at(0)` and `drop(-1)` are the prelude's `last` and `snoc° ≫ π₁`. What stays in
-`Rel.Programs.frame`:
-- the old `rel_program frame` and `frameLean` with their `eq_rel` theorems: Bench/CmpMeet, Bench/Tick and the tests
-  TestCmpMeet TestDateLit TestGenericN TestIO TestPivotDisk TestNullMaxMin TestGenericNum TestFrame* import them.
+The rows of the former `rel_program frame` (`agg` … `matchAll`), ported; `pos` (the identity cast) has no Lean reading
+apart from `𝟙`. `splitOn`'s `take(-1) at(0)` and `drop(-1)` are the prelude's `last` and `snoc° ≫ π₁`.
 
 `#rel_compile` proves no `.den` for (the warnings below), by cause:
 - the prelude's `asc` (`(· > ·)` against `ordRelDen true`): `filterBy` `filterJust` `filterNothing` `nulls`;

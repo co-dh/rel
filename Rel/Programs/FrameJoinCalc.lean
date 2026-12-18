@@ -5,10 +5,9 @@ rel_module
 /-! # The dataframe library, part 3: joins and row concatenation (`doc/dataframe-design.zh.typ` §3.2, §3.3), as Lean
     declarations
 
-The rows of `Rel.Programs.frameJoin`, ported on `Rel.Programs.FrameCalc` and `Rel.Programs.FrameGroupCalc`: positions
-are `Obj.long`, and a row that counts or numbers takes the position universe `U`. The fixtures are
-`Rel.Programs.FrameJoinCalcTest`. The old `rel_program frameJoin` stays while the `TestFrame*` files and the benches
-open it.
+The rows of the former `rel_program frameJoin`, ported on `Rel.Programs.FrameCalc` and `Rel.Programs.FrameGroupCalc`:
+positions are `Obj.long`, and a row that counts or numbers takes the position universe `U`. The fixtures are
+`Rel.Programs.FrameJoinCalcTest`.
 
 The joins number their matching pairs with `asc` on a pair `(i, j)`, in the prelude's `lt` (`Prod.Lex`).
 

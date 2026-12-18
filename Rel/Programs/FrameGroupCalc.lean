@@ -4,10 +4,10 @@ rel_module
 
 /-! # The dataframe library, part 2: sorting and grouping (`doc/dataframe-design.zh.typ` §3.1), as Lean declarations
 
-The rows of `Rel.Programs.frameGroup`, ported on `Rel.Programs.FrameCalc`: positions are an object `P` (FrameCalc), and a row that
-counts or sorts takes the position universe `U` (`count`, `asc`, `iasc`, `length`), as FrameCalc's rows do. A column
-`c : ν ⟶ γ` is the frame composed with a field (`x ≫ a`); a group is numbered by the first occurrence of its key, in
-position order. The old `rel_program frameGroup` stays while the `TestFrame*` files and the benches open it.
+The rows of the former `rel_program frameGroup`, ported on `Rel.Programs.FrameCalc`: positions are an object `P`
+(FrameCalc), and a row that counts or sorts takes the position universe `U` (`count`, `asc`, `iasc`, `length`), as
+FrameCalc's rows do. A column `c : ν ⟶ γ` is the frame composed with a field (`x ≫ a`); a group is numbered by the first
+occurrence of its key, in position order.
 
 The rows that sort on a pair (value, position) take its order from the prelude's `lt` (`Prod.Lex`).
 The fixtures are `Rel.Lang.TestFrameGroup`: one `#rel_compile` of a library and its fixtures runs past a
