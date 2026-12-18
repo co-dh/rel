@@ -194,6 +194,17 @@ theorem leastSwap : L swap ≫ least = least := calc
   _ = Λ (L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] turnsSwap
   _ = least := by rel_step [least] rfl
 
+/-- step 2 at one value `v`: the least turns that make every top `v` is the sum of each domino's least turns to top
+    `v` (`lamMapEst`), `P` the rows whose choices lie in `V`, where `sum` is simple and monotone -/
+theorem leastAt (v : Num.El) {P : Dom.L ⟶ Dom.L} {V : Num.L ⟶ Num.L} (hf : sum° ≫ sum ≤ (𝟙 : Num ⟶ Num)) (hV : V ≤ 𝟙)
+    (hR : P ≫ L (rot ≫ dom (π₁ ≫ π₁ ≫ {(v, v)}) ≫ π₂) ≤ L (rot ≫ dom (π₁ ≫ π₁ ≫ {(v, v)}) ≫ π₂) ≫ V)
+    (hm : V ≫ L (· ≤ ·) ≫ V ≫ sum ≤ sum ≫ (· ≤ ·)) :
+    P ≫ Λ (L (rot ≫ dom (π₁ ≫ π₁ ≫ {(v, v)}) ≫ π₂) ≫ sum) ≫ est (· ≤ ·) =
+      P ≫ L (Λ (rot ≫ dom (π₁ ≫ π₁ ≫ {(v, v)}) ≫ π₂) ≫ est (· ≤ ·)) ≫ sum := calc
+  P ≫ Λ (L (rot ≫ dom (π₁ ≫ π₁ ≫ {(v, v)}) ≫ π₂) ≫ sum) ≫ est (· ≤ ·)
+      = P ≫ L (Λ (rot ≫ dom (π₁ ≫ π₁ ≫ {(v, v)}) ≫ π₂) ≫ est (· ≤ ·)) ≫ sum := by
+    rel_step [est] (lamMapEst _ hf hV hR hm)
+
 /-- LeetCode's two examples, two equal dominoes and no domino -/
 def x : Obj.long ⟶ Dom.L := {(0, [(2, 5), (1, 2), (2, 6), (4, 2), (2, 3), (2, 2)]),
   (1, [(3, 3), (5, 6), (1, 3), (2, 3), (3, 4)]), (2, [(1, 1), (1, 1)]), (3, [])}
