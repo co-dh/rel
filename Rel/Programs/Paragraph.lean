@@ -43,7 +43,7 @@ def spec (ok : Para W ⟶ Para W) : Obj.F W (Para W) ⟶ Para W := [start, new �
     filter ok⟩ merge(⊤) thinL(Q)`: every candidate paragraph with the word on a new line or glued in front, those
     whose first line fits, thinned by `Q` (`merge ⊤` keeps both lists, as `P ≜ ⊤` sorts nothing). -/
 def step (ok Q : Para W ⟶ Para W) : Obj.F W (Para W).L ⟶ (Para W).L :=
-  (Rel.Lang.listPlusCp W).cpL ≫ ⟨L [start, new], L [start, glue] ≫ filter ok⟩ ≫ merge ⊤ ≫ thinL Q
+  cpF ≫ ⟨L [start, new], L [start, glue] ≫ filter ok⟩ ≫ merge ⊤ ≫ thinL Q
 
 /-- para-defn: the program, the thinned fold minimised by `R` (`minL(R) = setify est(R)`) -/
 def paragraph (ok Q R : Para W ⟶ Para W) : W.L⁺ ⟶ Para W := ⦇step ok Q⦈ ≫ setify ≫ est R
@@ -82,8 +82,65 @@ def s : Obj.one ⟶ Para Word := Λ (X ≫ ⦇spec ok⦈) ≫ est R
 /-- the program at the book's data -/
 def para : Obj.one ⟶ Para Word := X ≫ paragraph ok Q R
 
--- No `#rel_compile`: start, new, glue, head and spec compile (`Row.α` at `Obj.F`), but `width`'s fold over `L⁺` runs only as
--- `toList fold1(w, S)` (arch §4), whose seed `⊤` needs a universe at the element object: `waste`'s element `Line Word`
--- has none; and `step`'s `listPlusCp.cpL` is no Rel word. So `s = para` has no #guard.
+/-! ## Each word at the book's data
+
+`R`, `Q`, `s` and `para` do not run: `R = waste ≤ waste°` reads `waste°`, the converse of a fold, which the run
+has no on-demand converse for (`Elab.convTm`'s `⦇e,S⦈ʳ` case), so `R` would be read whole on `Para Word`, which has no
+universe; `paragraph`'s fold over a generic `W.L⁺` is read as a list fold. So `s = para` has no #guard. -/
+
+/-- the word lengths of `X` -/
+def lens : Obj.one ⟶ Num.L := X ≫ toList ≫ L len
+/-- the width of the one line holding every word -/
+def widthX : Obj.one ⟶ Num := X ≫ width
+/-- every paragraph of `X`, fitting or not -/
+def paras : Obj.one ⟶ Para Word := X ≫ ⦇spec 𝟙⦈
+/-- each paragraph with its waste -/
+def wastes : Obj.one ⟶ Para Word × Num := paras ≫ ⟨𝟙, waste⟩
+/-- the paragraphs whose first line fits -/
+def fits : Obj.one ⟶ Para Word := paras ≫ ok
+/-- the white space of a line of width 1 -/
+def white1 : Obj.one ⟶ Num := one ≫ white
+
+/-- error: #rel_compile: `Rel.Programs.Paragraph.paragraph`: the source of the fold's step: found W×[μ], expected [μ]×?75647; with the number checks left to each use: the source of the fold's step: found W×[μ], expected [μ]×?75985
+---
+error: #rel_compile: `Rel.Programs.Paragraph.R`: the converse of `Rel.Programs.Paragraph.prog.try.Prelude.prelude.fold1.form.«1».«1».num.«0».«2»` does not run on demand, so R° reads R whole: μ has no universe; compose a set of its elements before it (§a)
+---
+error: #rel_compile: `Rel.Programs.Paragraph.Q` names `R`, which is left out
+---
+error: #rel_compile: `Rel.Programs.Paragraph.s` names `R`, which is left out
+---
+error: #rel_compile: `Rel.Programs.Paragraph.para` names `paragraph`, which is left out
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.new.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.spec.den`: simp leaves the run term's side with [Rel.Obj.sum, Rel.Core.Rel.rpair, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.step.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.width.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.white.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.waste.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.ok.den`: simp leaves both sides with the same constants, arranged differently
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.widthX.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.paras.den`: simp leaves both sides with the same constants, arranged differently
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.wastes.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.fits.den`: simp leaves both sides with the same constants, arranged differently
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.white1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.graph, Prod.fst, Prod.snd] -/
+#guard_msgs in
+#rel_compile prog
+
+#guard (prog.lens.map Tab.toList).toOption == some [((), [1, 2, 1, 3])]
+#guard (prog.widthX.map Tab.toList).toOption == some [((), 10)]
+#guard (prog.wastes.map (·.toList.map (·.2.2))).toOption == some [41, 25, 17, 16, 17, 1, 0]
+#guard (prog.fits.map (·.toList.length)).toOption == some 6
+#guard (prog.white1.map Tab.toList).toOption == some [((), 16)]
 
 end Rel.Programs.Paragraph

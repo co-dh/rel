@@ -91,6 +91,9 @@ def snoc : A.L × A ⟶ A.L := (𝟙 × (Λ 𝟙 ≫ elems)) ≫ cat
     over its accumulator, and a list accumulator has no universe (`⊤`'s target). -/
 def cpl : A.L × B ⟶ (A × B).L :=
   ⟨⟨nil, π₂⟩, π₁⟩ ≫ loop ⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁
+/-- B&dM Ex 8.19 `cpL` of `F(A, X) = A + A × X`: `inl a ↦ [inl a]`, `inr (a, xs) ↦ [inr (a, x) | x ← xs]`, `cpl` on
+    the swapped pair (`Rel.Prelude.cpFRow`: it is `listPlusCp`'s) -/
+def cpF : Obj.F A X.L ⟶ (Obj.F A X).L := [inl ≫ Λ 𝟙 ≫ elems, ⟨π₂, π₁⟩ ≫ cpl ≫ L (⟨π₂, π₁⟩ ≫ inr)]
 /-- the fold of a non-empty list: `w` on its last element, `S` on each earlier one. The right fold into `1 + B` seeded
     at `inl`, `w` on the first element it reads: no universe of `A` is read (owner T), as `snoc° ⦇w, S⦈ʳₚ`'s seed `⊤` did
     (`fold1Tag`, `fold1Row` equate the two through `fold1Den`). -/
@@ -260,6 +263,8 @@ warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's sid
 warning: #rel_compile: no `Rel.Prelude.snoc.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
 warning: #rel_compile: no `Rel.Prelude.cpl.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Prelude.cpF.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
 warning: #rel_compile: no `Rel.Prelude.fold1.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Prod.snd]
 ---

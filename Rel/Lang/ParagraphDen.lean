@@ -270,7 +270,7 @@ def parts : List W.El → List (Para W).El
         Core.Rel.rpair (Core.listRelator.map (Core.Rel.graph f₁) ≫ Core.Sorting.spec.filter 𝟙)
           (Core.listRelator.map (Core.Rel.graph f₂) ≫ Core.Sorting.spec.filter ok) ≫
         Core.Sorting.spec.merge ⊤ ≫ Core.Sorting.spec.thinL Q := by
-  rw [Relation.eq_comp, step, startNew, startGlue]
+  rw [Relation.eq_comp, step, cpFRow, startNew, startGlue]
   refine Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono
     (Core.Rel.rpair_mono (fun x y h => ⟨y, h, List.Sublist.refl _, fun _ => ⟨fun h => ⟨h, rfl⟩, And.left⟩⟩)
       (Core.Rel.comp_mono le_rfl (filterSpec hok)))
