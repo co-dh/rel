@@ -86,7 +86,7 @@ theorem transTotal : ∀ (l : List (A.N n).El), l ≠ [] → ∃ t, Rel.Lang.fol
       (.inr ⟨c, hc, z, (zipN_iff a c z).2 rfl, (vecMap_iff _ _ _).2 hm⟩)⟩
 
 theorem transDen : (trans : (A.N n).P ⟶ A.P.N n) = elems ≫ Rel.Lang.fold1Den (N τ) (zipN ≫ N setInsert) := by
-  unfold trans fold1 snoc cat; rw [snocRow, fold1Row]
+  unfold trans fold1; rw [fold1Tag]
 
 @[rel law] theorem transLax (S : A ⟶ B) : P (N S) ≫ trans ≤ (trans : (A.N n).P ⟶ A.P.N n) ≫ N (P S) := by
   rw [transDen, transDen]

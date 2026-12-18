@@ -91,9 +91,11 @@ def snoc : A.L × A ⟶ A.L := (𝟙 × (Λ 𝟙 ≫ elems)) ≫ cat
     over its accumulator, and a list accumulator has no universe (`⊤`'s target). -/
 def cpl : A.L × B ⟶ (A × B).L :=
   ⟨⟨nil, π₂⟩, π₁⟩ ≫ loop ⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁
-/-- the fold of a non-empty list: `w` on its last element, `S` on each earlier one -/
+/-- the fold of a non-empty list: `w` on its last element, `S` on each earlier one. The right fold into `1 + B` seeded
+    at `inl`, `w` on the first element it reads: no universe of `A` is read (owner T), as `snoc° ⦇w, S⦈ʳₚ`'s seed `⊤` did
+    (`fold1Tag`, `fold1Row` equate the two through `fold1Den`). -/
 def fold1 (w : A ⟶ B) (S : A × B ⟶ B) : A.L ⟶ B :=
-  snoc° ≫ ⦇w, S⦈ʳₚ
+  ⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°
 
 /-- the non-empty lists, as a coreflexive -/
 def nonEmpty : A.L ⟶ A.L := dom («at» 0)
@@ -225,8 +227,6 @@ def simple (f : A ⟶ B) : Prop := f° ≫ f ≤ 𝟙
 -- this list may only shrink (/data/tmp/e1/gaps.md)
 /-- error: #rel_compile: `Rel.Prelude.cat`: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ⊤'s target: [A]×[A] has no universe; compose a set of its elements before it (§a)
 ---
-error: #rel_compile: `Rel.Prelude.fold1`: ran( ) reads its argument whole: 1 has no universe; compose a set of its elements before it (§a); with the number checks left to each use: ran( ) reads its argument whole: 1 has no universe; compose a set of its elements before it (§a)
----
 error: #rel_compile: `Rel.Prelude.snag`: Bag(B) has no object in a rel_program; write the program as a rel_module; with the number checks left to each use: Bag(B) has no object in a rel_program; write the program as a rel_module
 ---
 error: #rel_compile: `Rel.Prelude.P`: #rel_compile: `Rel.Core.MonoRelator.map`: its type Type u is no relation `A ⟶ B`
@@ -260,6 +260,8 @@ warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's sid
 warning: #rel_compile: no `Rel.Prelude.snoc.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---
 warning: #rel_compile: no `Rel.Prelude.cpl.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+---
+warning: #rel_compile: no `Rel.Prelude.fold1.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's side with [Rel.Obj.arr, Prod, Rel.Dep.Carrier, Rel.QAtomicType.i64, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
