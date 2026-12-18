@@ -1,3 +1,6 @@
-# clm2-b3 handoff
-Done: all 9 B3 files ported; full build and make noreduce listban pointfree prelude-sync axioms rc 0 at c00f3fa.
-Left: hand-back report only.
+# J-PARA2 handoff
+done: merged a231c7c; #rel_compile: sum/product object laws (Obj.F) read by body; α/α° named with objects;
+parameter names excluded from the left-out check; Elab.pmatch matches a parametric object (Line(W)) in a parameter type.
+start/new/glue/head/spec compile.
+left: width/waste fold over L⁺ (fold1 seed ⊤ needs universe at Line Word: design), step's listPlusCp.cpL (a Rel word cpF
+= [inl Λ𝟙 elems, swap cpl L(swap inr)] compiles; needs law = (listPlusCp A).cpL), #guards, row 2 (D invariant transport).
