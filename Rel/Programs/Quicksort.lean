@@ -1,6 +1,7 @@
 import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
 import Rel.Lang.PreludeLeanDen
+import Rel.Lang.Laws.Tree
 
 /-! # Quicksort
 
@@ -125,6 +126,22 @@ theorem splitStep {A : Obj} (R : A ⟶ A) : ((𝟙 : A ⟶ A) × (perm ≫ join�
     _ = ((𝟙 : A ⟶ A) × perm) ≫ cons ≫ perm ≫ join° ≫ check' R := by rel_step [] (sup_idem (cons ≫ perm ≫ join° ≫ check' R))
     _ ≤ cons ≫ perm ≫ perm ≫ join° ≫ check' R := by rel_step [] (consPerm (A := A))
     _ = cons ≫ perm ≫ join° ≫ check' R := by rel_step [] (permTrans (A := A))
+
+
+/-- B&dM p.154 `flatten = ⦇[nil, join]⦈` lists a node tree `tree A ::= null | fork(tree A, A, tree A)` in order; it stays
+    inline, as `#rel_compile` reads no `nodeTree` object. B&dM p.155 **`qsort_rec`** (companion `qsort-rec`, 06-recursive.typ:457, p.157): `X = ⦇[nil, split°]⦈° flatten` solves
+    `X = nil nil° ∪ join (X×𝟙×X) split`, for any `split`: the hylomorphism's fixed point (`foldNodeHylo`), the
+    sum map passes into the `fork` branch of `[nil, join]` (`sumMap_junc`), and a converse junction against a junction is
+    the union of the branches (`junc_recip_junc`). -/
+theorem qsortRec {A : Obj} (sp : A.L ⟶ (A.L × A) × A.L) :
+    (foldNode [nil, sp°])° ≫ foldNode [nil, join] = (nil : Obj.one ⟶ A.L)° ≫ nil ⊔ sp ≫ (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join :=
+  calc (foldNode [nil, sp°])° ≫ foldNode [nil, join]
+      = [nil, sp°]° ≫ [inl, (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ inr] ≫ [nil, join] := by
+        rel_step [] (foldNodeHylo (junc (nil (A := Obj.one) (B := A)) sp°) (junc (nil (A := Obj.one) (B := A)) (join (A := A))))
+    _ = [nil, sp°]° ≫ [nil, (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join] := by
+        rel_step [] (Core.Rel.sumMap_junc 𝟙 (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) (nil (A := Obj.one) (B := A)) (join (A := A)))
+    _ = (nil : Obj.one ⟶ A.L)° ≫ nil ⊔ sp ≫ (((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join := by
+        rel_step [] (Core.Rel.junc_recip_junc (nil (A := Obj.one) (B := A)) sp° (nil (A := Obj.one) (B := A)) ((((foldNode [nil, sp°])° ≫ foldNode [nil, join] × 𝟙) × (foldNode [nil, sp°])° ≫ foldNode [nil, join]) ≫ join))
 
 /-- The coalgebra sends [] to the leaf and a non-empty array to (smaller ones, pivot, the rest). -/
 def c : N.L ⟶ Obj.one + ((N.L × N) × N.L) := ran (nil : Obj.one ⟶ N.L) ≫ ⊤ ≫ inl ⊔ split (leq (𝟙 : N ⟶ N)) ≫ inr

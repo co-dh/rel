@@ -688,6 +688,22 @@ theorem alpha_comp_recip_le : graph I.alpha ≫ (graph I.alpha)° ≤ 𝟙 (R.F 
         rel_step [] (comp_mono (Rel.graph_simple I.alpha) (le_refl (I.fold (R.map (graph I.alpha)))))
     _ = 𝟙 (R.F A) := I.alpha_comp_fold_map
 
+/-- The hylomorphism's fixed point (B&dM §6.3, Theorem 6.2, p.142; freyd `hylo_fixed`): `⦇S⦈° ⦇T⦈ = S° F(⦇S⦈° ⦇T⦈) T`,
+    the `=` partner of `recip_fold_comp_fold_le`: unfold both folds, `F` keeps converse, `α α° = 𝟙` (Lambek's
+    `alpha_comp_recip_le`, `α` entire), `F` keeps composition. -/
+theorem recip_fold_comp_fold {B' : Type} (S : _root_.Rel (R.F B) B) (T : _root_.Rel (R.F B') B') :
+    (I.fold S)° ≫ I.fold T = S° ≫ R.map ((I.fold S)° ≫ I.fold T) ≫ T :=
+  calc (I.fold S)° ≫ I.fold T
+      = (hyloStep R.toMonoRelator (graph I.alpha)° S (I.fold S))° ≫ I.fold T := by
+        rel_step [] (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° S))
+    _ = (hyloStep R.toMonoRelator (graph I.alpha)° S (I.fold S))° ≫ hyloStep R.toMonoRelator (graph I.alpha)° T (I.fold T) := by
+        rel_step [] (mu_fix (hyloStep_mono R.toMonoRelator (graph I.alpha)° T))
+    _ = S° ≫ R.map (I.fold S)° ≫ (graph I.alpha ≫ (graph I.alpha)°) ≫ R.map (I.fold T) ≫ T := by
+        rel_step [hyloStep] (R.map_recip (I.fold S))
+    _ = S° ≫ R.map (I.fold S)° ≫ R.map (I.fold T) ≫ T := by
+        rel_step [] (le_antisymm I.alpha_comp_recip_le (Rel.graph_entire I.alpha))
+    _ = S° ≫ R.map ((I.fold S)° ≫ I.fold T) ≫ T := by rel_step [] (R.map_comp (I.fold S)° (I.fold T))
+
 /-- **B&dM p.148**, "the central result", its computation: with `V = ⊤ \ Z`, `(⊤ α° F(V) α) α° ∋ ≤ Z`: `α α° ≤ 𝟙`
     (`alpha_comp_recip_le`), `∋` lax natural, `⊤ α° ∋ ≤ ⊤`, then the counit of `(⊤ ·) ⊣ (⊤ \ ·)`. -/
 theorem alpha_member_test (N : Membership R) {W : RelObj} (Z : W ⟶ RelObj.of A) :
