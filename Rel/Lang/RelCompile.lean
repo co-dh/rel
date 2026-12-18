@@ -678,7 +678,8 @@ partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array N
     let .defnInfo i ← getConstInfo c | continue
     let some d ← decl pt c | continue
     known := n :: known
-    let deps ← laws pt known [d] i.value.getUsedConstants
+    -- the parametric objects its statement names too (`foldNode`'s `nodeTree`), declared before it
+    let deps ← laws pt known [d] (i.value.getUsedConstants ++ (← i.type.getUsedConstants.filterM paramObj))
     known := known ++ deps.filterMap fun | .defn _ n .. => some n | _ => none
     out := out ++ deps ++ [d]
   return out
