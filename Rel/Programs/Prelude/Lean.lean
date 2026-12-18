@@ -138,14 +138,14 @@ theorem estSet (Q : B ⟶ B) : est Q = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ �
     _ = (elems ≫ ∋) ⊓ (((Q ⊔ 𝟙) / ∋) / elems)° := by rel_step [] (Core.DivisionAllegory.rdiv_comp (C := Core.RelObj) (Q ⊔ 𝟙) elems ∋)
     _ = elems ≫ ∋ ⊓ elems ≫ ((Q ⊔ 𝟙) / ∋)° :=
       by rel_step [] (divMap (X := (Q ⊔ 𝟙) / ∋) (elemsEntire (A := B)) elemsSimple)
-    _ = elems ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by rel_step [] (simpleCompInf elemsSimple ∋ ((Q ⊔ 𝟙) / ∋)°)
+    _ = elems ≫ (∋ ⊓ ((Q ⊔ 𝟙) / ∋)°) := by rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) elemsSimple ∋ ((Q ⊔ 𝟙) / ∋)°)
     _ = elems ≫ Row.est (dom (π₁ ≫ Q ⊓ π₂)) := by rel_step [] (Row.est_cor Q)
 
 /-- `est` of a list's set runs the list row `est` on the list itself, never a sorting `setify`: `Λ ∋ ≫ elems ≫ ∋ = ∋` -/
 @[rel_fuse] theorem estList (Q : B ⟶ B) : setify ≫ est Q = Row.est (dom (π₁ ≫ Q ⊓ π₂)) :=
   calc setify ≫ est Q = Λ ∋ ≫ ((elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°) := by rel_step [setify, est] rfl
     _ = Λ ∋ ≫ elems ≫ ∋ ⊓ Λ ∋ ≫ ((Q ⊔ 𝟙) / (elems ≫ ∋))° :=
-      by rel_step [] (simpleCompInf (lamSimple ∋) (elems ≫ ∋) ((Q ⊔ 𝟙) / (elems ≫ ∋))°)
+      by rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (lamSimple ∋) (elems ≫ ∋) ((Q ⊔ 𝟙) / (elems ≫ ∋))°)
     _ = ∋ ⊓ Λ ∋ ≫ ((Q ⊔ 𝟙) / (elems ≫ ∋))° := by rel_step [] (lamEps (B := B) ∋ lamListMemDom)
     _ = ∋ ⊓ (((Q ⊔ 𝟙) / (elems ≫ ∋)) / Λ ∋)° :=
       by rel_step [] (divMap (X := (Q ⊔ 𝟙) / (elems ≫ ∋)) lamListMemDom (lamSimple ∋))

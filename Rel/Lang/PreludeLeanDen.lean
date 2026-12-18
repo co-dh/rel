@@ -109,7 +109,7 @@ theorem rsplit_eq (n : Obj.one ⟶ Obj.long) : (rsplit n : A.L ⟶ A.L × A.L) =
       = dom ((⟨𝟙, nil⟩ : X ⟶ X × A.L) ≫ (π₁ ≫ (Q / «∋») ⊓ π₂)) :=
         Core.Allegory.dom_comp_dom (C := Core.RelObj) (⟨𝟙, nil⟩ : X ⟶ X × A.L) (π₁ ≫ (Q / «∋») ⊓ π₂)
     _ = dom ((⟨𝟙, nil⟩ : X ⟶ X × A.L) ≫ π₁ ≫ (Q / «∋») ⊓ (⟨𝟙, nil⟩ : X ⟶ X × A.L) ≫ π₂) := by
-        rel_step [] (simpleCompInf (Core.Rel.rpair_simple (R := (𝟙 : X ⟶ X)) (le_of_eq (by rel_step [] (Relation.comp_eq (r := (𝟙 : X ⟶ X)°)))) nilSimple)
+        rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (Core.Rel.rpair_simple (R := (𝟙 : X ⟶ X)) (le_of_eq (by rel_step [] (Relation.comp_eq (r := (𝟙 : X ⟶ X)°)))) nilSimple)
           (π₁ ≫ (Q / «∋») : X × A.L ⟶ A.L) π₂)
     _ = dom ((dom (nil : X ⟶ A.L) ≫ 𝟙) ≫ (Q / «∋») ⊓ (⟨𝟙, nil⟩ : X ⟶ X × A.L) ≫ π₂) := by
         rel_step [] (pairOutl (𝟙 : X ⟶ X) (nil : X ⟶ A.L))

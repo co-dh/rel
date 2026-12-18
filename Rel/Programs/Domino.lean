@@ -136,7 +136,7 @@ def domino : Dom.L ⟶ Obj.one + Cnt := ⟨𝟙, first⟩ ≫ turnsAt ≫ inr �
 theorem simpleDomComp {A B C : Obj} {f : A ⟶ B} (R : B ⟶ C) (hf : f° ≫ f ≤ 𝟙) : f ≫ dom R = dom (f ≫ R) ≫ f := calc
     f ≫ dom R = f ≫ dom (R ⊓ R) := by rel_step [] (inf_idem R)
     _ = f ≫ (𝟙 ⊓ R ≫ R°) := by rel_step [] (domInter R R)
-    _ = f ≫ 𝟙 ⊓ f ≫ R ≫ R° := by rel_step [] (simpleCompInf hf 𝟙 (R ≫ R°))
+    _ = f ≫ 𝟙 ⊓ f ≫ R ≫ R° := by rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) hf 𝟙 (R ≫ R°))
     _ = (𝟙 ⊓ (f ≫ R ≫ R°) ≫ f°) ≫ f := le_antisymm (by rel_step [] (Core.Rel.modular 𝟙 f (f ≫ R ≫ R°))) (by rel_step [] (Core.Allegory.inf_comp_simple_le (C := Core.RelObj) hf 𝟙 (f ≫ R ≫ R°)))
     _ = (𝟙 ⊓ (f ≫ R) ≫ (f ≫ R)°) ≫ f := by rel_step [] rfl
     _ = dom ((f ≫ R) ⊓ (f ≫ R)) ≫ f := by rel_step [] (domInter (f ≫ R) (f ≫ R))
@@ -192,7 +192,7 @@ theorem stayTop : (stay × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) �
       = dom ((stay × 𝟙) ≫ (π₁ ≫ π₁ ≫ π₁ ⊓ π₂)) ≫ (stay × 𝟙) ≫ π₁ ≫ π₂ := by
       rel_step [] (simpleDomComp (f := stay × 𝟙) (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) (prodSimple staySimple (by rel_step [] rfl)))
   _ = dom ((stay × 𝟙) ≫ π₁ ≫ π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ (stay × 𝟙) ≫ π₁ ≫ π₂ := by
-      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) staySimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
+      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) staySimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
   _ = dom (π₁ ≫ stay ≫ π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ π₁ ≫ stay ≫ π₂ := by
       rel_step [] (prodCompFstEntire stay (domId (A := Num)))
   _ = dom (π₁ ≫ π₁ ⊓ (stay × 𝟙) ≫ π₂) ≫ π₁ ≫ stay ≫ π₂ := by rel_step [] stayFst
@@ -208,7 +208,7 @@ theorem turnTop : (turn × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) �
       = dom ((turn × 𝟙) ≫ (π₁ ≫ π₁ ≫ π₁ ⊓ π₂)) ≫ (turn × 𝟙) ≫ π₁ ≫ π₂ := by
       rel_step [] (simpleDomComp (f := turn × 𝟙) (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) (prodSimple turnSimple (by rel_step [] rfl)))
   _ = dom ((turn × 𝟙) ≫ π₁ ≫ π₁ ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ (turn × 𝟙) ≫ π₁ ≫ π₂ := by
-      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) turnSimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
+      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) turnSimple (by rel_step [] rfl)) (π₁ ≫ π₁ ≫ π₁) π₂)
   _ = dom (π₁ ≫ turn ≫ π₁ ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by
       rel_step [] (prodCompFstEntire turn (domId (A := Num)))
   _ = dom (π₁ ≫ swap ≫ π₁ ⊓ (turn × 𝟙) ≫ π₂) ≫ π₁ ≫ turn ≫ π₂ := by rel_step [] turnFst
@@ -347,11 +347,6 @@ warning: #rel_compile: no `Rel.Programs.Domino.ySpec.den`: simp leaves the run t
 #guard (prog.ySafe.map fun t => t.toList.map Prod.fst) == .ok [0, 1]
 #guard (do let a ← prog.smallSpec; let b ← prog.smallDomino; pure (a.toList == b.toList && a.toList.length == 80)) == .ok true
 
-/-- the orders `least` and `turnsAt` take their extreme by, named so a calc step can pass one to a law about `est`
-    (a step argument is a Rel term, never a bare `(· ≤ ·)`) -/
-def le : Cnt ⟶ Cnt := (· ≤ ·)
-def ge : Cnt ⟶ Cnt := (· ≥ ·)
-
 /-- a map before `hit1`: the test of its image -/
 theorem hitMap {f : Dom ⟶ Num} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
     (f × 𝟙) ≫ hit1 = dom ((f × 𝟙) ≫ (π₁ ⊓ π₂)) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ one ⊔ (𝟙 - dom ((f × 𝟙) ≫ (π₁ ⊓ π₂))) ≫ (⊤ : Dom × Num ⟶ Obj.one) ≫ zero := calc
@@ -369,14 +364,14 @@ theorem hitMap {f : Dom ⟶ Num} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
 /-- the top test under the first projection: the top is v -/
 theorem fstHit : (π₁ × 𝟙 : Dom × Num ⟶ Num × Num) ≫ (π₁ ⊓ π₂) = (π₁ ≫ π₁ ⊓ π₂) := calc
   (π₁ × 𝟙 : Dom × Num ⟶ Num × Num) ≫ (π₁ ⊓ π₂) = (π₁ × 𝟙) ≫ π₁ ⊓ (π₁ × 𝟙) ≫ π₂ := by
-      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) (outlSimple (A := Num) (B := Num)) (by rel_step [] rfl)) π₁ π₂)
+      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) (outlSimple (A := Num) (B := Num)) (by rel_step [] rfl)) π₁ π₂)
   _ = π₁ ≫ π₁ ⊓ (π₁ × 𝟙) ≫ π₂ := by rel_step [] (prodCompFstEntire (π₁ (A := Num) (B := Num)) (domId (A := Num)))
   _ = (π₁ ≫ π₁ ⊓ π₂) := by rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (outlEntire (A := Num) (B := Num)))
 
 /-- the bottom test under the second projection: the bottom is v -/
 theorem sndHit : (π₂ × 𝟙 : Dom × Num ⟶ Num × Num) ≫ (π₁ ⊓ π₂) = (π₁ ≫ π₂ ⊓ π₂) := calc
   (π₂ × 𝟙 : Dom × Num ⟶ Num × Num) ≫ (π₁ ⊓ π₂) = (π₂ × 𝟙) ≫ π₁ ⊓ (π₂ × 𝟙) ≫ π₂ := by
-      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) (outrSimple (A := Num) (B := Num)) (by rel_step [] rfl)) π₁ π₂)
+      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) (outrSimple (A := Num) (B := Num)) (by rel_step [] rfl)) π₁ π₂)
   _ = π₁ ≫ π₂ ⊓ (π₂ × 𝟙) ≫ π₂ := by rel_step [] (prodCompFstEntire (π₂ (A := Num) (B := Num)) (domId (A := Num)))
   _ = (π₁ ≫ π₂ ⊓ π₂) := by rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (outrEntire (A := Num) (B := Num)))
 
@@ -395,7 +390,7 @@ theorem countFst : count π₁ = cpl ≫ L (dom (π₁ ≫ π₁ ⊓ π₂) ≫ 
 /-- turning a domino over turns its top test into its bottom test -/
 theorem swapHitTop : (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₁ ⊓ π₂) = (π₁ ≫ π₂ ⊓ π₂) := calc
   (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₁ ⊓ π₂) = (swap × 𝟙) ≫ π₁ ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by
-      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)) (π₁ ≫ π₁) π₂)
+      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)) (π₁ ≫ π₁) π₂)
   _ = π₁ ≫ swap ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (prodCompFstEntire swap (domId (A := Num)))
   _ = π₁ ≫ dom π₁ ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
   _ = π₁ ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (outlEntire (A := Num) (B := Num))
@@ -404,7 +399,7 @@ theorem swapHitTop : (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ �
 /-- turning a domino over turns its bottom test into its top test -/
 theorem swapHitBottom : (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₂ ⊓ π₂) = (π₁ ≫ π₁ ⊓ π₂) := calc
   (swap × 𝟙 : Dom × Num ⟶ Dom × Num) ≫ (π₁ ≫ π₂ ⊓ π₂) = (swap × 𝟙) ≫ π₁ ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by
-      rel_step [] (simpleCompInf (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)) (π₁ ≫ π₂) π₂)
+      rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (prodSimple (C := Num) (D := Num) (S := 𝟙) swapSimple (by rel_step [] rfl)) (π₁ ≫ π₂) π₂)
   _ = π₁ ≫ swap ≫ π₂ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (prodCompFstEntire swap (domId (A := Num)))
   _ = π₁ ≫ dom π₂ ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [swap] (pairOutr (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
   _ = π₁ ≫ π₁ ⊓ (swap × 𝟙) ≫ π₂ := by rel_step [] (outrEntire (A := Num) (B := Num))
@@ -494,7 +489,7 @@ theorem countsRange : (count π₁ ⊔ count π₂) ≤ (count π₁ ⊔ count �
 /-- the least turns over the common values v: the length less the most dominoes already showing v -/
 theorem leastEq : safe ≫ least = ⟨dom (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈) ≫ Row.length, Λ (⟨𝟙, (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈)⟩ ≫ (count π₁ ⊔ count π₂)) ≫ est (· ≥ ·)⟩ ≫ minus := calc
   safe ≫ least = Λ (safe ≫ ⟨𝟙, ∋ ≫ face⟩ ≫ (tops ⊔ (L swap × 𝟙) ≫ tops)) ≫ est (· ≤ ·) := by
-      rel_step [least, safe, est, le] (lamSimpleEst (pair 𝟙 (∋ ≫ face) ≫ (tops ⊔ (L swap × 𝟙) ≫ tops)) le (domSimple (Row.length (A := Dom))))
+      rel_step [least, safe, est] (lamSimpleEst (pair 𝟙 (∋ ≫ face) ≫ (tops ⊔ (L swap × 𝟙) ≫ tops)) (· ≤ ·) (domSimple (Row.length (A := Dom))))
   _ = Λ (⟨𝟙, ∋ ≫ face⟩ ≫ (safe × 𝟙) ≫ (tops ⊔ (L swap × 𝟙) ≫ tops)) ≫ est (· ≤ ·) := by
       rel_step [safe] (pairIdCorefDom (Row.length (A := Dom)) (∋ ≫ face))
   _ = Λ (⟨𝟙, ∋ ≫ face⟩ ≫ ((safe × 𝟙) ≫ tops ⊔ (safe × 𝟙) ≫ (L swap × 𝟙) ≫ tops)) ≫ est (· ≤ ·) := by
@@ -527,10 +522,10 @@ theorem firstLe : first ≤ (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face�
 theorem firstDom : dom (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈) = dom first := calc
   dom (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈) = dom (common ≫ inr° ≫ elems ≫ ∋) := by rel_step [common, has] (interMem face)
   _ = dom ((common ≫ inr° ≫ elems) ≫ dom ∋) := by
-      rel_step [] (domCompDom (common ≫ inr° ≫ elems) ∋)
+      rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) (common ≫ inr° ≫ elems) ∋)
   _ = dom ((common ≫ inr° ≫ elems) ≫ dom («at» 0)) := by rel_step [] (domAtMem (A := Num))
   _ = dom first := by
-      rel_step [first] (domCompDom (common ≫ inr° ≫ elems) («at» 0))
+      rel_step [first, dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) (common ≫ inr° ≫ elems) («at» 0))
 
 /-- the intersection fold is simple: one set per row -/
 theorem commonSimple : common° ≫ common ≤ 𝟙 := calc
@@ -552,7 +547,7 @@ theorem commonSame : (⟨𝟙, (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ fac
 theorem turnsDom : dom (safe ≫ ⟨𝟙, first⟩ ≫ turnsAt) = dom (safe ≫ first) := calc
   dom (safe ≫ ⟨𝟙, first⟩ ≫ turnsAt) = dom (⟨𝟙, first⟩ ≫ (safe × 𝟙) ≫ turnsAt) := by
       rel_step [safe] (pairIdCorefDom (Row.length (A := Dom)) first)
-  _ = dom (⟨𝟙, first⟩ ≫ (safe × 𝟙) ≫ dom turnsAt) := by rel_step [] (domCompDom (pair 𝟙 first ≫ (safe × 𝟙)) turnsAt)
+  _ = dom (⟨𝟙, first⟩ ≫ (safe × 𝟙) ≫ dom turnsAt) := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) (pair 𝟙 first ≫ (safe × 𝟙)) turnsAt)
   _ = dom (⟨𝟙, first⟩ ≫ (safe × 𝟙) ≫ dom (π₁ ≫ Row.length : Dom.L × Num ⟶ Obj.long) ≫ dom (count π₁ ⊔ count π₂)) := by
       rel_step [turnsAt, est] (lamMinusEstDom (π₁ (A := Dom.L) (B := Num) ≫ Row.length (A := Dom)) (count π₁ ⊔ count π₂) (by rel_step [] (lengthRange (A := Dom))) countsRange)
   _ = dom (⟨𝟙, first⟩ ≫ dom (π₁ ≫ Row.length : Dom.L × Num ⟶ Obj.long) ≫ dom (π₁ ≫ Row.length : Dom.L × Num ⟶ Obj.long) ≫ dom (count π₁ ⊔ count π₂)) := by rel_step [safe] (domFst (B := Num) (Row.length (A := Dom)))
@@ -568,9 +563,9 @@ theorem turnsDom : dom (safe ≫ ⟨𝟙, first⟩ ≫ turnsAt) = dom (safe ≫ 
   _ = dom (⟨𝟙, first⟩ ≫ dom (π₁ ≫ Row.length : Dom.L × Num ⟶ Obj.long)) := by rel_step [] (sup_idem (dom (π₁ (A := Dom.L) (B := Num) ≫ Row.length (A := Dom))))
   _ = dom (⟨𝟙, first⟩ ≫ (safe × 𝟙)) := by rel_step [safe] (domFst (B := Num) (Row.length (A := Dom)))
   _ = dom (safe ≫ ⟨𝟙, first⟩) := by rel_step [safe] (pairIdCorefDom (Row.length (A := Dom)) first)
-  _ = dom (safe ≫ dom ⟨𝟙, first⟩) := by rel_step [] (domCompDom safe (pair 𝟙 first))
+  _ = dom (safe ≫ dom ⟨𝟙, first⟩) := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) safe (pair 𝟙 first))
   _ = dom (safe ≫ dom first) := by rel_step [] (pairIdDom first)
-  _ = dom (safe ≫ first) := by rel_step [] (domCompDom safe first)
+  _ = dom (safe ≫ first) := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) safe first)
 
 theorem firstPairDom : dom (⟨𝟙, (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈)⟩ : Dom.L ⟶ Dom.L × Num) ≤ dom ⟨𝟙, first⟩ := calc
   dom (⟨𝟙, (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈)⟩ : Dom.L ⟶ Dom.L × Num) = dom (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈) := by rel_step [] (pairIdDom (∋ ≫ face ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ face⦈))
@@ -585,8 +580,8 @@ theorem leastFirst : safe ≫ least = safe ≫ ⟨𝟙, first⟩ ≫ turnsAt := 
   _ = safe ≫ ⟨dom first ≫ Row.length, Λ (⟨𝟙, first⟩ ≫ (count π₁ ⊔ count π₂)) ≫ est (· ≥ ·)⟩ ≫ minus := by
       rel_step [] (simpleCover (count π₁ ⊔ count π₂) (by rel_step [] firstLe) firstPairDom commonSame)
   _ = safe ≫ ⟨dom first ≫ Row.length, ⟨𝟙, first⟩ ≫ Λ (count π₁ ⊔ count π₂) ≫ est (· ≥ ·)⟩ ≫ minus := by
-      rel_step [est, ge] (lamSimpleEst (count π₁ ⊔ count π₂) ge (pairSimple 𝟙 first (by rel_step [] rfl) firstSimple))
-  _ = safe ≫ ⟨𝟙, first⟩ ≫ turnsAt := by rel_step [turnsAt, ge] (pairIdPairFst first Row.length (Λ (count π₁ ⊔ count π₂) ≫ est ge))
+      rel_step [est] (lamSimpleEst (count π₁ ⊔ count π₂) (· ≥ ·) (pairSimple 𝟙 first (by rel_step [] rfl) firstSimple))
+  _ = safe ≫ ⟨𝟙, first⟩ ≫ turnsAt := by rel_step [turnsAt] (pairIdPairFst first Row.length (Λ (count π₁ ⊔ count π₂) ≫ est (· ≥ ·)))
 
 /-- spec = domino on the rows whose length is a word -/
 theorem specDomino : safe ≫ spec = safe ≫ domino := calc

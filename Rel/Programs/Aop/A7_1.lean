@@ -67,7 +67,7 @@ theorem lamCompEst (S : B ⟶ A) (Q : A ⟶ A) (h : dom (Λ S) = 𝟙) : Λ S �
   calc (Λ S ≫ est Q : B ⟶ A)
       = Λ S ≫ (elems ≫ ∋ ⊓ (∋° ≫ elems°) \ (Q ⊔ 𝟙)°) := by rel_step [] (estLdiv Q)
     _ = Λ S ≫ elems ≫ ∋ ⊓ Λ S ≫ ((∋° ≫ elems°) \ (Q ⊔ 𝟙)°) := by
-        rel_step [] (simpleCompInf (lamSimple S) (elems ≫ ∋) ((∋° ≫ elems°) \ (Q ⊔ 𝟙)°))
+        rel_step [] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (lamSimple S) (elems ≫ ∋) ((∋° ≫ elems°) \ (Q ⊔ 𝟙)°))
     _ = S ⊓ Λ S ≫ ((∋° ≫ elems°) \ (Q ⊔ 𝟙)°) := by rel_step [] (lamEps S h)
     _ = S ⊓ S° \ (Q ⊔ 𝟙)° := by rel_step [] (lamCompLb S (Q ⊔ 𝟙)° h)
 

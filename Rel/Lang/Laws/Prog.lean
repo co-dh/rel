@@ -29,7 +29,7 @@ attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core
 attribute [rel law] Core.DivisionAllegory.rdiv_comp Core.Allegory.galois_comp_map Core.Allegory.galois_map_comp
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
 attribute [rel law] Core.Rel.galois_dom_top Core.Allegory.dom_comp_le Core.Allegory.dom_comp_self Core.Allegory.dom_comp_dom
-  Core.Allegory.dom_eq_id_of_id_le
+  Core.Allegory.dom_eq_id_of_id_le Core.Allegory.dom_comp_entire
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
 attribute [rel law] sup_comm sup_assoc inf_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
@@ -56,7 +56,7 @@ attribute [rel law] Monotone.sup monotone_const GaloisConnection.monotone_l sdif
 -- `R ≫ ·` is a left adjoint (`Core.Rel.galois_ldiv`), so it keeps `⊥`: `R ≫ ⊥ = ⊥`, and `⊥` is below every relation
 attribute [rel law] GaloisConnection.l_bot bot_le
 attribute [rel law] Core.DistributiveAllegory.comp_bot Core.Allegory.comp_inf_le Core.Allegory.inf_comp_le Core.Allegory.modular' Core.DivisionAllegory.rdiv_comp_le GaloisConnection.u_inf
-  Core.Allegory.inf_comp_simple_le
+  Core.Allegory.inf_comp_simple_le Core.Allegory.simple_comp_inf
 -- the distributive lattice of a distributive allegory's hom-sets, and `R ≫ ·` keeping `⊔` (a left adjoint)
 attribute [rel law] sup_bot_eq bot_sup_eq inf_sup_left sup_sup_sup_comm bot_unique GaloisConnection.l_sup
 
@@ -1819,11 +1819,6 @@ attribute [rel law] Core.Allegory.corefl_comp_eq_of_le Core.Allegory.corefl_inf_
   · rintro ⟨b, ⟨-, hs⟩, hr, -⟩; exact ⟨b, hs, hr⟩
   · rintro ⟨b, hs, hr⟩; exact ⟨b, ⟨hr, hs⟩, hr, hs⟩
 
-/-- A simple `f` distributes over meets on its right (Freyd §2.13): both meets read `f`'s one image. -/
-@[rel law] theorem simpleCompInf {C : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (R T : B ⟶ C) :
-    f ≫ (R ⊓ T) = f ≫ R ⊓ f ≫ T :=
-  Core.Allegory.simple_comp_inf (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) (Z := .of C.El) hs R T
-
 /-- (7.5) on arrays, the bridge to Core's `est`: where `Λ(S)` has a set at every point, the extremum of `Λ(S)`'s set is
     Core's `Λ(S) est(Q)`, both being `S ⊓ ((Q ⊔ 𝟙) / S)°` (`Core.PowerAllegory.Λ_comp_est`). -/
 @[rel law] theorem lamEst (S : A ⟶ B) (Q : B ⟶ B) (h : dom (Λ S) = 𝟙) :
@@ -1831,7 +1826,7 @@ attribute [rel law] Core.Allegory.corefl_comp_eq_of_le Core.Allegory.corefl_inf_
       Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S ≫
         Core.PowerAllegory.est (C := Core.RelObj) Q :=
   calc Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°)
-      = Λ S ≫ (elems ≫ «∋») ⊓ Λ S ≫ ((Q ⊔ 𝟙) / (elems ≫ «∋»))° := simpleCompInf (lamSimple S) _ _
+      = Λ S ≫ (elems ≫ «∋») ⊓ Λ S ≫ ((Q ⊔ 𝟙) / (elems ≫ «∋»))° := Core.Allegory.simple_comp_inf (C := Core.RelObj) (lamSimple S) _ _
     _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) ≫ (Λ S)°)° := by rw [lamEps S h, Relation.flip_comp, flip_flip]
     _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) / Λ S)° := by rw [divMap h (lamSimple S)]
     _ = S ⊓ ((Q ⊔ 𝟙) / (Λ S ≫ (elems ≫ «∋»)))° := by rel_step [] (Core.DivisionAllegory.rdiv_comp (C := Core.RelObj) (Q ⊔ 𝟙) (Λ S) (elems ≫ «∋»))
@@ -2023,10 +2018,6 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
   funext a a'; apply propext; constructor
   · rintro ⟨_, ⟨rfl, h⟩, rfl, -⟩; exact ⟨rfl, h⟩
   · rintro ⟨rfl, h⟩; exact ⟨a, ⟨rfl, h⟩, rfl, h⟩
-
-/-- `Core.Allegory.dom_comp_dom` at program types, so `S`'s objects are read off `R`'s: `dom(R dom S) = dom(R S)` -/
-@[rel law] theorem domCompDom {C : Obj} (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ dom S) = dom (R ≫ S) :=
-  Core.Allegory.dom_comp_dom (C := Core.RelObj) R S
 
 /-- the domain of a first-projection composite: `dom(π₁ S) = dom S × 𝟙` -/
 @[rel law] theorem domFst {B C : Obj} (S : A ⟶ C) : dom (π₁ ≫ S : A × B ⟶ C) = (dom S × 𝟙 : A × B ⟶ A × B) := by
