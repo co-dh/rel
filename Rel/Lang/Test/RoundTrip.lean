@@ -15,6 +15,7 @@ def R : B ⟶ B := {(0, 2), (0, 1)}
 def lhs : B ⟶ B.L := Λ R ≫ elems
 def rhs : B ⟶ B.L := τ ≫ E R ≫ elems
 
+set_option rel_compile.src true
 /--
 warning: #rel_compile: no `Rel.Lang.Test.powerDefinition.lhs.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
