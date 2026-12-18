@@ -3,6 +3,7 @@
 import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
+import Rel.Lang.Laws.Iasc
 import Rel.Lang.RelCompile
 
 rel_module
@@ -78,6 +79,22 @@ def iasc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ I :=
   ran r ≫ r°
 /-- q's asc: j ↦ the j-th smallest element of c, ties by position (`iasc` followed by `c`) -/
 def asc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ A := iasc N c ≫ c
+/-- q's `<p` on a permutation `p` of `0..k` is its inverse `p°` -/
+theorem iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
+    (hs : p° ≫ p ≤ 𝟙) (hi : p ≫ p° ≤ 𝟙)
+    (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
+    iasc N p = p° :=
+  calc iasc N p
+    _ = ran (dom p ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨p, 𝟙⟩ ≫ (⊤ : Obj.long × Obj.long ⟶ Obj.one))°, ⟨p, 𝟙⟩⟩ ≫
+          dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫
+        (dom p ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨p, 𝟙⟩ ≫ (⊤ : Obj.long × Obj.long ⟶ Obj.one))°, ⟨p, 𝟙⟩⟩ ≫
+          dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by
+      rel_step [iasc, length] rfl
+    _ = (dom p ≫ Λ (⟨(⊤ : Obj.long ⟶ Obj.one) ≫ (ran ⟨p, 𝟙⟩ ≫ (⊤ : Obj.long × Obj.long ⟶ Obj.one))°, ⟨p, 𝟙⟩⟩ ≫
+          dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° :=
+      ranCompRecip _
+    _ = p° := gradePerm N p k hNk hN hs hi hd hr
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/
