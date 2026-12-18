@@ -6,6 +6,7 @@ import Rel.Programs.Domino
 import Rel.Programs.Paragraph
 import Rel.Programs.Bitonic
 import Rel.Programs.Tardy
+import Rel.Programs.Tex
 import Rel.Programs.Mss
 import Rel.Programs.Aop.A7_3_Party
 import Rel.Programs.Prefix
