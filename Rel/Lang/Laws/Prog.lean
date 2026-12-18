@@ -1796,6 +1796,103 @@ attribute [rel law] Core.Allegory.corefl_comp_eq_of_le Core.Allegory.corefl_inf_
     _ = S ⊓ ((Q ⊔ 𝟙) / S)° := by rw [lamEps S h]
     _ = _ := (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S Q).symm
 
+/-- `Λ S est(≤)` at a number object, pointwise: an `S`-image below every `S`-image -/
+private theorem lamLongEstIff {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (m : Obj.long.El) :
+    (Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)) a m ↔ S a m ∧ ∀ c, S a c → m ≤ c := by
+  rw [lamEst S _ (lamLongEntire S)]
+  refine (Iff.of_eq (congrFun (congrFun (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of X.El)
+    (Y := .of Obj.long.El) S (· ≤ ·)) a) m)).trans ?_
+  exact ⟨fun h => ⟨h.1, fun c hc => (h.2 c hc).elim id (fun e => e ▸ le_refl _)⟩,
+    fun h => ⟨h.1, fun c hc => Or.inl (h.2 c hc)⟩⟩
+
+/-- a number relation has a least image wherever it has one: its images lie in a list (`lamDomBound`) -/
+private theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
+    ∃ m, S a m ∧ ∀ c, S a c → m ≤ c := by
+  classical
+  obtain ⟨l, hl⟩ := lamDomBound (lamLongEntire S) a
+  obtain ⟨b, hb⟩ := h
+  obtain ⟨m, hm, hmin⟩ := Finset.exists_min_image (l.toFinset.filter (S a ·)) Int64.toInt
+    ⟨b, by simp [hl b hb, hb]⟩
+  simp only [Finset.mem_filter, List.mem_toFinset] at hm hmin
+  exact ⟨m, hm.2, fun c hc => Int64.le_iff_toInt_le.2 (hmin c ⟨hl c hc, hc⟩)⟩
+
+/-- B&dM's least sum: where `f` is simple and monotone on the lists `V` the choices of a `P`-input lie in, the least
+    `f` over the choices of an `R`-image per member is `f` of each member's least image:
+    `P Λ(L(R) f) est(≤) = P L(Λ(R) est(≤)) f`. Over `Int64` the premise is the no-overflow one (`sum` wraps). -/
+@[rel law] theorem lamMapEst {A : Obj} {f : Obj.long.L ⟶ Obj.long} {P : A.L ⟶ A.L} {V : Obj.long.L ⟶ Obj.long.L}
+    (R : A ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙) (hV : V ≤ 𝟙) (hR : P ≫ L R ≤ L R ≫ V)
+    (hm : V ≫ L (· ≤ ·) ≫ V ≫ f ≤ f ≫ (· ≤ ·)) :
+    P ≫ Λ (L R ≫ f) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = P ≫ L (Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)) ≫ f := by
+  have hRV : ∀ {xs' xs ys}, P xs' xs → L R xs ys → V ys ys := fun hp hy => by
+    obtain ⟨z, -, hz⟩ := hR _ _ ⟨_, hp, hy⟩
+    exact (hV _ _ hz) ▸ hz
+  have mono : ∀ {xs' xs ms ys c}, P xs' xs → L R xs ms → L R xs ys → List.Forall₂ (· ≤ ·) ms ys → f ys c →
+      ∃ s, f ms s ∧ s ≤ c := fun hp hms hys hle hc => hm _ _ ⟨_, hRV hp hms, _, hle, _, hRV hp hys, hc⟩
+  have leastLe : ∀ {xs ms ys}, List.Forall₂ (Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)) xs ms → L R xs ys → List.Forall₂ (· ≤ ·) ms ys := by
+    intro xs ms ys hms hys
+    induction hms generalizing ys with
+    | nil => cases hys; exact .nil
+    | cons h _ ih => cases hys with
+      | cons hy hys => exact .cons (((lamLongEstIff R _ _).1 h).2 _ hy) (ih hys)
+  have toR : ∀ {xs ms}, List.Forall₂ (Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)) xs ms → L R xs ms :=
+    fun h => h.imp fun _ _ h => ((lamLongEstIff R _ _).1 h).1
+  funext xs' m; apply propext
+  constructor
+  · rintro ⟨xs, hp, he⟩
+    obtain ⟨⟨ys, hys, hc⟩, hmin⟩ := (lamLongEstIff _ xs m).1 he
+    obtain ⟨ms, hms⟩ : ∃ ms, List.Forall₂ (Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)) xs ms := by
+      clear hc hmin he hp
+      induction hys with
+      | nil => exact ⟨[], .nil⟩
+      | cons hy _ ih =>
+        obtain ⟨y, hy'⟩ := longLeast R _ ⟨_, hy⟩
+        obtain ⟨ms, hms⟩ := ih
+        exact ⟨y :: ms, .cons ((lamLongEstIff R _ _).2 hy') hms⟩
+    obtain ⟨s, hs, hsc⟩ := mono hp (toR hms) hys (leastLe hms hys) hc
+    have hms' : m ≤ s := hmin s ⟨ms, toR hms, hs⟩
+    have : s = m := Int64.toInt_inj.1 (by
+      have := Int64.le_iff_toInt_le.1 hsc; have := Int64.le_iff_toInt_le.1 hms'; omega)
+    exact ⟨xs, hp, ms, hms, this ▸ hs⟩
+  · rintro ⟨xs, hp, ms, hms, hfm⟩
+    refine ⟨xs, hp, (lamLongEstIff _ xs m).2 ⟨⟨ms, toR hms, hfm⟩, fun c ⟨ys, hys, hc⟩ => ?_⟩⟩
+    obtain ⟨s, hs, hsc⟩ := mono hp (toR hms) hys (leastLe hms hys) hc
+    exact (hf _ _ ⟨_, hs, hfm⟩) ▸ hsc
+
+/-- the least of a union is the lesser of the two leasts, where both relations have an image:
+    `dom(R) dom(S) Λ(R ⊔ S) est(≤) = ⟨Λ(R) est(≤), Λ(S) est(≤)⟩ Λ(π₁ ⊔ π₂) est(≤)` -/
+@[rel law] theorem lamSupEst {X : Obj} (R S : X ⟶ Obj.long) :
+    dom R ≫ dom S ≫ Λ (R ⊔ S) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = ⟨Λ R ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°), Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)⟩ ≫ Λ (π₁ ⊔ π₂) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
+  have le : ∀ {a b : Obj.long.El}, a ≤ b → b ≤ a → a = b := fun h1 h2 => Int64.toInt_inj.1 (by
+    have := Int64.le_iff_toInt_le.1 h1; have := Int64.le_iff_toInt_le.1 h2; omega)
+  have tr : ∀ {a b c : Obj.long.El}, a ≤ b → b ≤ c → a ≤ c := fun h1 h2 => Int64.le_iff_toInt_le.2 (by
+    have := Int64.le_iff_toInt_le.1 h1; have := Int64.le_iff_toInt_le.1 h2; omega)
+  funext a m; apply propext
+  constructor
+  · rintro ⟨a1, ⟨e1, b1, hb1, -⟩, a2, ⟨e2, b2, hb2, -⟩, he⟩
+    cases e1; cases e2
+    obtain ⟨hm, hmin⟩ := (lamLongEstIff _ a m).1 he
+    obtain ⟨p, hp, hpmin⟩ := longLeast R a ⟨_, hb1⟩
+    obtain ⟨q, hq, hqmin⟩ := longLeast S a ⟨_, hb2⟩
+    refine ⟨(p, q), ⟨(lamLongEstIff R a p).2 ⟨hp, hpmin⟩, (lamLongEstIff S a q).2 ⟨hq, hqmin⟩⟩,
+      (lamLongEstIff (X := .prod Obj.long Obj.long) (π₁ ⊔ π₂) (p, q) m).2 ⟨?_, ?_⟩⟩
+    · rcases hm with hm | hm
+      · exact Or.inl (show m = p from le (hmin p (Or.inl hp)) (hpmin m hm))
+      · exact Or.inr (show m = q from le (hmin q (Or.inr hq)) (hqmin m hm))
+    · rintro c (hc | hc)
+      · exact hc ▸ hmin p (Or.inl hp)
+      · exact hc ▸ hmin q (Or.inr hq)
+  · rintro ⟨⟨p, q⟩, ⟨hp, hq⟩, he⟩
+    obtain ⟨hp, hpmin⟩ := (lamLongEstIff R a p).1 hp
+    obtain ⟨hq, hqmin⟩ := (lamLongEstIff S a q).1 hq
+    obtain ⟨hm, hmin⟩ := (lamLongEstIff (X := .prod Obj.long Obj.long) (π₁ ⊔ π₂) (p, q) m).1 he
+    refine ⟨a, ⟨rfl, p, hp, hp⟩, a, ⟨rfl, q, hq, hq⟩, (lamLongEstIff _ a m).2 ⟨?_, ?_⟩⟩
+    · rcases hm with rfl | rfl
+      · exact Or.inl hp
+      · exact Or.inr hq
+    · rintro c (hc | hc)
+      · exact tr (hmin p (Or.inl rfl)) (hpmin c hc)
+      · exact tr (hmin q (Or.inr rfl)) (hqmin c hc)
+
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
 
