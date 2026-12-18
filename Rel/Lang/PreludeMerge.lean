@@ -6,7 +6,21 @@ public import Rel.Lang.PreludeDfn
 public import Rel.Lang.PreludeConcat
 public import Rel.Lang.PreludeLoop
 public import Rel.Lang.PreludeOrd
-public import Rel.Programs.Prelude.Source
+public import Rel.Run.Lang.Embed
+public import Rel.Run.Lang.Expand
+public import Rel.Lang.GenSound
+public import Rel.Lang.ConvSpec
+public import Rel.Lang.RowDen
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Laws.Absorb
+public import Rel.Lang.Den
+public import Rel.Core.Allegory
+public import Rel.Lang.Laws.Ecomp
+public import Rel.Lang.Laws.EstMap
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Lang.Laws.PermConv
+public import Rel.Core.Fix
+public import Rel.Core.Step
 public import Rel.Lang.PreludeTakeDrop
 
 @[expose] public section
@@ -21,21 +35,6 @@ namespace Rel.Lang
 
 open Rel.Core.Rel hiding inl inr junc
 open Classical
-
-theorem Prim.den_merge {B : Obj} (T : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
-    Prim.den (rowOf "merge") (.prod (.arr B) (.arr B)) (.arr B) [⟨.prod B B, .prod B B, T⟩] =
-      fun p ys => ys = List.merge p.1 p.2 fun a b => decide (T (a, b) (a, b)) := by
-  have hs : (rowOf "merge").sig = ([((.var {} "B", .var {} "B"), some true)],
-      .prod (.list (.var {} "B")) (.list (.var {} "B")), .list (.var {} "B")) := rfl
-  have ho : (rowOf "merge").objs (.prod (.arr B) (.arr B)) (.arr B) [(.prod B B, .prod B B)] = some [B] := by
-    simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == (rowOf "merge").sym) = some ⟨RowCode.merge, fun σ =>
-      Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) fun T =>
-        graph fun p => List.merge p.1 p.2 fun a b => decide (T (a, b) (a, b))⟩ := rfl
-  unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
-  simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- `at(0)` as the prelude elaborates it: `Tm.at0` with the one-row table `{(0, 0)}` of `i64` for `0`. -/
 def Tm.zeroTop {A : Obj} : Tm A (.atom .i64) :=
@@ -54,100 +53,5 @@ theorem Tm.headAt_den (ρ : Val) {B : Obj} (xs : Obj.El (.arr B)) (b : Obj.El B)
 set_option hygiene false in
 /-- The merge loop's state `((xs, ys), acc)`. -/
 local notation "𝕊" => Obj.prod (Obj.prod (Obj.arr B) (Obj.arr B)) (Obj.arr B)
-
-/-- `merge(Q)` as the prelude elaborates it: the calls `b`, `l` of its `where` around the clocked `loop` (`a`, read once
-    as `b`'s argument, and `cor` are expanded, rule L), the
-    state `S = ((xs, ys), acc)`; `.var 4 : S ⟶ S` is `l`, `.var 2`, `.var 3 : S ⟶ B` are `a`, `b`, `.var 1` is `Q`. -/
-def Tm.mergeDef {B : Obj} (Q : Tm B B) : Tm (.prod (.arr B) (.arr B)) (.arr B) :=
-  .arg (.arg (.arg (.call [3, 2, 1] `b none []
-      (.arg (.arg (.arg (.arg (.call [4, 3, 2, 1] `l none []
-        (.comp (.comp (.pair (.pair .id Tm.nil) (.prim (rowOf "cat")) : Tm (.prod (.arr B) (.arr B)) (.prod 𝕊 (.arr B))) (.arg (.prim (rowOf "loop") : Tm (.prod 𝕊 (.arr B)) 𝕊)
-          (.comp (.outl : Tm (.prod 𝕊 B) 𝕊) (.join
-            (.comp (.var 4 : Tm 𝕊 𝕊)
-              (.pair (.pair (.comp (.comp .outl .outl) (Tm.cutLit B false .outr [1])) (.comp .outl .outr))
-                (.comp (.pair .outr (.var 2 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B)))))
-            (.comp (.diff .id (.var 4))
-              (.pair (.pair (.comp .outl .outl) (.comp (.comp .outl .outr) (Tm.cutLit B false .outr [1])))
-                (.comp (.pair .outr (.var 3 : Tm 𝕊 B)) (.prim (rowOf "snoc") : Tm (.prod (.arr B) B) (.arr B))))))))) .outr))
-        (.join (.dom (.comp (.pair (.var 2 : Tm 𝕊 B) (.var 3))
-            (.dom (.meet (.comp .outl (.var 1 : Tm B B)) .outr))))
-          (.diff (.dom (.var 2 : Tm 𝕊 B))
-            (.dom (.var 3 : Tm 𝕊 B)))))
-        (.var 3 : Tm 𝕊 B)) (.var 2 : Tm 𝕊 B))
-        (.var 1 : Tm B B)))
-      (.comp (.comp .outl .outr) Tm.headAt : Tm 𝕊 B))
-    (.comp (.comp .outl .outl) Tm.headAt : Tm 𝕊 B)) Q
-
-theorem Tm.mergeDef_row (ρ : Val) {B : Obj} (Q : Tm B B) (p : (Obj.prod (Obj.arr B) (Obj.arr B)).El)
-    (ys : (Obj.arr B).El) :
-    (Tm.mergeDef Q).den ρ p ys ↔ (Tm.arg (.prim (rowOf "merge")) (pairTest Q)).den ρ p ys := by
-  have hτ := Tm.pairTest_den ρ Q
-  have hnil : ∀ x (l : (Obj.arr B).El), (nilDen : _root_.Rel (Obj.El (.prod (.arr B) (.arr B))) _) x l ↔ l = [] :=
-    fun x l => by
-      simp [nilDen, Core.Rel.graph]
-  -- the clocked loop from `((x, y), [])` over `x ++ y`, then `π₂`, is `merge x y` for any step that is `mstep`
-  have outer : ∀ (T : _root_.Rel (Obj.El (.prod 𝕊 B)) (Obj.El 𝕊)) (le : B.El → B.El → Bool),
-      (∀ s e w, T (s, e) w ↔ (s.1.1 ≠ [] ∨ s.1.2 ≠ []) ∧ w = mstep le s) →
-      (((Core.Rel.rpair (Core.Rel.rpair (𝟙 _) nilDen) (fun (q : (Obj.prod (.arr B) (.arr B)).El) (zs : (Obj.arr B).El) => zs = q.1 ++ q.2) ≫ loopDen T) ≫ graph Prod.snd) p ys ↔
-        ys = List.merge p.1 p.2 le) := by
-    intro T le hT
-    obtain ⟨x, y⟩ := p
-    have hl := loopDen_merge le T hT x y
-    generalize loopDen T = L at hl ⊢
-    simp only [Relation.Comp, Core.Rel.rpair, Core.Rel.graph, hnil, Prod.exists, Prod.mk.injEq]
-    constructor
-    · rintro ⟨a, b, c, ⟨a1, b2, b3, b4, ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, h⟩, rfl⟩
-      exact (Prod.mk.inj ((hl _).1 h)).2
-    · rintro rfl; exact ⟨[], [], _, ⟨x, y, [], x ++ y, ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, (hl _).2 rfl⟩, rfl⟩
-  simp only [Tm.mergeDef, Tm.den, Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, and_self,
-    Prim.den_loopRow, Prim.den_merge, ↓reduceDIte, Tm.nil, Prim.den_nilRow, Prim.den_cat, hτ]
-  refine outer _ _ fun s e w => ?_
-  have hd : ∀ ρ' (xs : (Obj.arr B).El) b, (Tm.headAt (B := B)).den ρ' xs b ↔ xs.head? = some b := fun ρ' xs b => by
-    rw [Tm.headAt_den]; cases xs <;> simp [eq_comm]
-  obtain ⟨⟨xs, zs⟩, acc⟩ := s
-  simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq, Core.Rel.diff_apply,
-    Pi.inf_apply, inf_Prop_eq, Core.Rel.graph, Core.Rel.rpair,
-    flip, Function.flip_def, Prim.den_snoc, hd, Tm.cutLit_dropOne, Tm.dom_den, Tm.den,
-    Tm.argDen, Val.args, Val.bind, Val.empty, Nat.reduceEqDiff, reduceIte, ↓reduceDIte, and_self]
-  rcases xs with _ | ⟨a, xs⟩ <;> rcases zs with _ | ⟨b, zs⟩ <;>
-    simp only [mstep, exists_eq_left, exists_eq_left', exists_and_left,
-      true_and, Prod.exists, Prod.mk.injEq, ne_eq,
-      reduceCtorEq, not_true_eq_false, not_false_eq_true, or_false, false_or, false_and, and_false, exists_false,
-      List.cons.injEq, decide_eq_true_eq, or_true,
-      and_assoc, List.head?_nil, List.head?_cons, Option.some.injEq, or_and_right, exists_or,
-      not_and, forall_exists_index, forall_eq', and_self]
-  all_goals obtain ⟨⟨w1, w2⟩, w3⟩ := w
-  · simp [eq_comm, and_assoc]
-  · simp [eq_comm, and_assoc]
-  · have e : (∃ c, Tm.den ρ Q a c ∧ c = b ∧ Tm.den ρ Q a c ∧ c = b) ↔ Tm.den ρ Q a b :=
-      ⟨fun ⟨_, h, hc, _⟩ => hc ▸ h, fun h => ⟨b, h, rfl, h, rfl⟩⟩
-    simp only [e]
-    by_cases hq : Tm.den ρ Q a b <;> simp [hq, eq_comm, and_assoc]
-
-/-- **`merge`'s text means the row** (Q3 = H), as `Tm.estDef_den`: `prelude.merge.body` at `α = general`, parameter
-    `Q` the variable 1, means `merge(τ(Q))` at any objects `σ`. -/
-theorem Tm.mergeDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm (Obj.prod (Obj.arr ((Obj.atom .general).inst ph σ)) (Obj.arr ((Obj.atom .general).inst ph σ)))
-      (Obj.arr ((Obj.atom .general).inst ph σ))}
-    (ht : Rel.Programs.prelude.merge.body.instObj ph σ = .ok t') (p ys) :
-    t'.den ρ p ys ↔ (Tm.arg (.prim (rowOf "merge"))
-      (pairTest (.var 1 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ)))).den ρ p ys := by
-  obtain rfl : Tm.mergeDef (.var 1) = t' := Except.ok.inj ht
-  exact Tm.mergeDef_row ρ _ p ys
-
-open Rel.Core.Rel in
-@[rel_unfold Rel.Programs.prelude.merge]
-theorem Tm.mergeUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
-    Prim.den (rowOf "merge") (.prod B.arr B.arr) B.arr [⟨.prod B B, .prod B B,
-      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩]⟩] =
-      (rel_body% (Rel.Programs.prelude.merge.body.instObj [.general] [B])).den
-        (Val.empty.bind 1 (A := B) (B := B) Q) := by
-  subst d
-  let ρ := Val.empty.bind 1 (A := B) (B := B) Q
-  have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
-      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩] := by
-    simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
-  rw [← h]
-  exact Core.Rel.ext fun x y => (Tm.mergeDef_den [.general] [B] ρ rfl x y).symm
 
 end Rel.Lang

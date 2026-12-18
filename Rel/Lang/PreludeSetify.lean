@@ -1,7 +1,21 @@
 module
 
 public import Rel.Lang.PreludeRows
-public import Rel.Programs.Prelude.Source
+public import Rel.Run.Lang.Embed
+public import Rel.Run.Lang.Expand
+public import Rel.Lang.GenSound
+public import Rel.Lang.ConvSpec
+public import Rel.Lang.RowDen
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Laws.Absorb
+public import Rel.Lang.Den
+public import Rel.Core.Allegory
+public import Rel.Lang.Laws.Ecomp
+public import Rel.Lang.Laws.EstMap
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Lang.Laws.PermConv
+public import Rel.Core.Fix
+public import Rel.Core.Step
 
 @[expose] public section
 
@@ -13,13 +27,6 @@ namespace Rel.Lang
 open Rel.Core.Rel hiding inl inr junc
 
 -- The existing list kernel returns the canonical enumeration of its input (proved in `Rel/Lang/PreludeRows.lean`).
-attribute [rel_unfold Rel.Programs.prelude.setify] Prim.den_setify
-
-/-- The prelude's setification and the fused list row have the same set reading. -/
-theorem Tm.setifyDef_row (ρ : Val) {B : Obj} (xs : (Obj.arr B).El) (s : (Obj.set B).El) :
-    (Tm.setLam (.mem : Tm (.arr B) B)).den ρ xs s ↔ Prim.den setifyRow (.arr B) (.set B) [] xs s := by
-  rw [Tm.setLam, Tm.toSet_iff, Prim.den_setify]
-  exact ⟨fun h => ⟨_, h, rfl⟩, fun ⟨_, h, e⟩ => e ▸ h⟩
 
 /-- `r`'s target array is strictly ascending wherever it relates: what `Prim.sorted` claims. -/
 def Prim.Sorted (r : Prim) : Prop :=
@@ -50,12 +57,5 @@ theorem Prim.sorted_ok (r : Prim) (hr : r ∈ prims) (hs : r.sorted = true) : r.
   rw [e] at h; simp only [List.mem_cons, List.not_mem_nil, or_false] at h
   subst h
   exact Prim.tau_sorted
-
-theorem Tm.setifyDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm ((Obj.atom .general).arr.inst ph σ) ((Obj.atom .general).set.inst ph σ)}
-    (ht : Rel.Programs.prelude.setify.body.instObj ph σ = .ok t') (xs s) :
-    t'.den ρ xs s ↔ Prim.den setifyRow _ (.set ((Obj.atom .general).inst ph σ)) [] xs s := by
-  obtain rfl : Tm.setLam (.mem : Tm (.arr ((Obj.atom .general).inst ph σ)) _) = t' := Except.ok.inj ht
-  exact Tm.setifyDef_row ρ xs s
 
 end Rel.Lang

@@ -3,7 +3,21 @@ module
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.DfnLaw
 public import Rel.Lang.PreludeTakeDrop
-public import Rel.Programs.Prelude.Source
+public import Rel.Run.Lang.Embed
+public import Rel.Run.Lang.Expand
+public import Rel.Lang.GenSound
+public import Rel.Lang.ConvSpec
+public import Rel.Lang.RowDen
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Laws.Absorb
+public import Rel.Lang.Den
+public import Rel.Core.Allegory
+public import Rel.Lang.Laws.Ecomp
+public import Rel.Lang.Laws.EstMap
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Lang.Laws.PermConv
+public import Rel.Core.Fix
+public import Rel.Core.Step
 
 @[expose] public section
 
@@ -108,77 +122,5 @@ theorem Tm.thinLDef_row (ρ : Val) {B : Obj} (h : Tm (.prod B (.arr B)) (.prod B
   refine Tm.thinLFold_row ρ _ h c tl _ (fun v => ?_) hh (fun a b p => by simp [hc]) htl xs ys
   simp only [Tm.nil, Tm.den, Prim.den_nilRow, nilDen]
   exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨[], h⟩⟩
-
-theorem Tm.thinLDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm ((Obj.atom .general).inst ph σ).arr ((Obj.atom .general).inst ph σ).arr}
-    (ht : Rel.Programs.prelude.thinL.body.instObj ph σ = .ok t') (xs ys : Obj.El ((Obj.atom .general).inst ph σ).arr) :
-    t'.den ρ xs ys ↔
-      Prim.den (rowOf "thinL") ((Obj.atom .general).inst ph σ).arr ((Obj.atom .general).inst ph σ).arr
-        [⟨_, _, (pairTest (Tm.var 1 : Tm ((Obj.atom .general).inst ph σ) ((Obj.atom .general).inst ph σ))).den ρ⟩] xs ys := by
-  obtain rfl := Except.ok.inj ht
-  rw [Prim.den_thinL]
-  show Tm.den _ (Tm.foldr _ (Tm.thinLStep _ _ _)) xs ys ↔ _
-  refine (Tm.thinLFold_row _ _ _ _ _ (fun a b => decide ((pairTest (Tm.var 1)).den ρ (a, b) (a, b))) ?he ?hh ?hc ?htl xs ys).trans ?_
-  case he =>
-    intro v
-    simp only [Tm.den, Tm.argDen, cast_eq]
-    erw [Prim.den_ranRow, Prim.den_nilRow]
-    simp only [flip, Function.flip_def, Core.Rel.graph, nilDen]
-    have i : Fin (USize.ofNat 1).toNat := ⟨0, by simp [USize.toNat_ofNat]⟩
-    constructor
-    · rintro ⟨a, rfl, b, ⟨b₁, -, -⟩, b₂, -, h⟩; exact h
-    · rintro rfl; exact ⟨[], rfl, _, ⟨_, ⟨i, rfl, rfl⟩, rfl⟩, _, ⟨i, rfl, rfl⟩, rfl⟩
-  case hh =>
-    intro x ys p
-    simp only [Tm.den, Val.args, Val.bind, cast_eq]
-    simp only [if_true]
-    rw [dif_pos ⟨rfl, rfl⟩]
-    simp only [Gen.atom_zero]
-    have hu : Rep.rep (Gen.relV (.atom .i64) (.atom .i64) (USize.ofNat 1) (zeroCol .i64, true)
-        (zeroCol .i64, true)).fst = (Tm.uni (A := .atom .i64) (zeroCol .i64)).den ρ := by
-      funext x y; apply propext
-      refine (Tm.relV_den ρ (zeroCol .i64, true) (zeroCol .i64, true) x y).trans ?_
-      simp only [Tm.den, flip, Function.flip_def, Core.Rel.graph]
-      exact ⟨fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩, fun ⟨i, h1, h2⟩ => ⟨i, h1.symm, h2.symm⟩⟩
-    rw [hu]
-    have h0 := fun b => Tm.at0_den ρ (B := (Obj.atom .general).inst ph σ) ys b
-    simp only [Tm.at0, Tm.den, Core.Rel.rpair, Core.Rel.graph] at h0
-    simp only [Core.Rel.rpair, Core.Rel.graph]
-    constructor
-    · rintro ⟨h1, q, rfl, hat⟩
-      obtain ⟨hl, hb⟩ := (h0 _).1 hat
-      cases q with
-      | nil => exact absurd hl (by simp)
-      | cons y t => exact ⟨y, t, rfl, Prod.ext h1 (by simpa using hb)⟩
-    · rintro ⟨y, t, rfl, rfl⟩
-      exact ⟨rfl, _, rfl, (h0 _).2 ⟨by simp, rfl⟩⟩
-  case hc =>
-    intro a b p
-    simp only [Tm.den, Tm.argDen, Val.args, Val.bind, cast_eq]
-    erw [Prim.den_domRow]
-    simp [pairTest, Tm.dom_den, Tm.den, flip, Function.flip_def, Core.Rel.graph]
-    constructor
-    · rintro ⟨rfl, h⟩; simp_all
-    · rintro ⟨rfl, h⟩; simp_all
-  case htl =>
-    intro a as w
-    refine (Tm.cutLit_dropOne _ (a :: as) w).trans ?_
-    exact ⟨fun ⟨b, h⟩ => (List.cons.inj h).2.symm, fun h => ⟨a, by rw [h]⟩⟩
-  exact Iff.rfl
-
-open Rel.Core.Rel in
-@[rel_unfold Rel.Programs.prelude.thinL]
-theorem Tm.thinLUnfold {B : Obj} {d : Prim} (hd : d = domRow) (Q : _root_.Rel B.El B.El) :
-    Prim.den (rowOf "thinL") B.arr B.arr [⟨.prod B B, .prod B B,
-      Prim.den d (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩]⟩] =
-      (rel_body% (Rel.Programs.prelude.thinL.body.instObj [.general] [B])).den
-        (Val.empty.bind 1 (A := B) (B := B) Q) := by
-  subst d
-  let ρ := Val.empty.bind 1 (A := B) (B := B) Q
-  have h : (pairTest (Tm.var 1 : Tm B B)).den ρ =
-      Prim.den domRow (.prod B B) (.prod B B) [⟨.prod B B, B, graph Prod.snd ⊓ graph Prod.fst ≫ Q⟩] := by
-    simp only [pairTest, Tm.dom, Tm.den, Tm.argDen, ρ, Val.bind, if_true, and_self, dite_true, cast_eq]
-  rw [← h]
-  exact Core.Rel.ext fun x y => (Tm.thinLDef_den [.general] [B] ρ rfl x y).symm
 
 end Rel.Lang

@@ -44,48 +44,4 @@ theorem permDen_iff {B : Obj} (xs ys : List B.El) : permDen xs ys ↔ xs.Perm ys
         (s ++ [x], t), ⟨⟨(s, x), ⟨⟨(s, t), rfl, rfl⟩, rfl⟩, rfl⟩, ⟨(s, t), rfl, rfl⟩⟩, by simp⟩
       exact (((List.perm_append_singleton x L).symm.trans h).trans List.perm_middle).cons_inv
 
-/-- `perm° = perm` (Prelude `permConv`): the permutations of `xs` are those `ys` that have `xs` as a permutation. -/
-theorem permDen_conv {B : Obj} : (permDen (B := B))° = permDen := by
-  funext ys xs
-  exact propext ((permDen_iff xs ys).trans ((List.perm_comm).trans (permDen_iff ys xs).symm))
-
-/-- The prelude's insertion step, with `cat°` elaborated as the `uncat` row. -/
-abbrev Tm.permStep (B : Obj) : Tm (.prod (.arr B) B) (.arr B) :=
-  .comp (.comp ((Tm.prim (B := .prod (.arr B) (.arr B)) (rowOf "uncat")).prod .id)
-    (.pair (.comp (.pair (.comp .outl .outl) .outr) (.prim (B := .arr B) (rowOf "snoc"))) (.comp .outl .outr)))
-    (.prim (rowOf "cat"))
-
-/-- The prelude's `perm` fold, as `Tm.den` reads it, is `permDen`. -/
-theorem Tm.permFold_den {B : Obj} (ρ : Val) :
-    foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ) = permDen := by
-  have hseed (v : List B.El) : (∃ a, (Tm.ran (Tm.closedNil B)).den ρ a v) ↔ v = [] := by
-    simp [Tm.ran_den, Tm.closedNil_den, flip, Function.flip_def, Core.Rel.graph]
-  apply Core.Rel.ext
-  intro xs ys
-  unfold permDen
-  rw [foldDen_iff, foldDen_iff]
-  simp only [hseed, Tm.den, Tm.prod_den, Prim.den_uncat, Prim.den_snoc, Prim.den_cat,
-    nilDen, Core.Rel.graph, exists_const]
-  erw [Relation.comp_assoc]
-  rfl
-
-/-- The converse contains the expanded fold. The forward term binds its insertion step through the local call. -/
-theorem Tm.permConv_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ : Val) :
-    ((Tm.comp .id (Tm.fold (Tm.ran (Tm.closedNil B)) (Tm.permStep B))).conv).den ρ =
-      (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ := by
-  change (𝟙 _ ≫ foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
-  rw [Relation.eq_comp]
-  change (foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° =
-    foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Val.empty.bind k ((Tm.permStep B).den ρ)) k _ _)
-  rw [Val.bind_apply _ _ _ rfl rfl, Tm.permFold_den]
-  exact permDen_conv
-
-/-- The local-call form of `perm` (`⦇[nil, add]⦈` with `add` bound by `where`) denotes `permDen`. -/
-theorem Tm.permCall_den {B : Obj} {k : Nat} {c : Lean.Name} {os : List Obj} (ρ : Val) :
-    (Tm.arg (.call [k] c none os (.fold (Tm.ran (Tm.closedNil B)) (.var k))) (Tm.permStep B)).den ρ = permDen := by
-  rw [← Tm.permConv_den]
-  change (𝟙 _ ≫ foldDen ((Tm.ran (Tm.closedNil B)).den ρ) ((Tm.permStep B).den ρ))° = _
-  rw [Relation.eq_comp, Tm.permFold_den]
-  exact permDen_conv
-
 end Rel.Lang

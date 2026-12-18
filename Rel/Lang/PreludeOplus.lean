@@ -1,7 +1,35 @@
 module
 
 public import Rel.Lang.Den
-public import Rel.Programs.Prelude
+public import Rel.Run.Lang.Embed
+public import Rel.Run.Lang.Expand
+public import Rel.Lang.GenSound
+public import Rel.Lang.ConvSpec
+public import Rel.Lang.RowDen
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Laws.Absorb
+public import Rel.Core.Allegory
+public import Rel.Lang.Laws.Ecomp
+public import Rel.Lang.Laws.EstMap
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Lang.Laws.PermConv
+public import Rel.Lang.PreludeRows
+public import Rel.Core.Fix
+public import Rel.Core.Step
+public import Rel.Lang.PreludeSuffix
+public import Rel.RepSums
+public import Rel.Lang.PreludeConcat
+public import Rel.Lang.PreludeTails
+public import Rel.Lang.PreludeSetify
+public import Rel.ObjOrder
+public import Rel.Lang.PreludeLoop
+public import Rel.Lang.PreludeDfn
+public import Rel.Lang.PreludeOrd
+public import Rel.Lang.PreludeThinL
+public import Rel.Lang.PreludePositions
+public import Rel.Lang.PreludeMerge
+public import Rel.Lang.PreludeTakeDrop
+public import Lean
 
 @[expose] public section
 

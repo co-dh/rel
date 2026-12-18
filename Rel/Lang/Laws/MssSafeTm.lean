@@ -53,25 +53,4 @@ theorem Tm.sumTm_den (ρ : Val) (T : Tab .one (.atom .i64)) (Ut : Tm (.atom .i64
   rw [Tm.cut2_plus_den _ (Tm.var 0) (by rw [hv]; exact hU), hv, Tm.ran_den, Tm.ran_den]
   rfl
 
-/-- `(𝟙÷∋)E(suffix)E(IN)est(Q)` reads `IN` only at the suffixes of its argument: the term `E(IN)` is `Λ(∋ Λ(IN) est)`,
-    and the set `Λ(suffix)` holds the suffixes alone. -/
-theorem Tm.outer_congr (ρ : Val) {B : Obj} (EST IN1 IN2 : Tm B.arr B) (xs : B.arr.El)
-    (h : ∀ s, s <:+ xs → ∀ w, IN1.den ρ s w ↔ IN2.den ρ s w) (w : B.El) :
-    (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr))
-      (Tm.lam (Tm.comp Tm.mem (Tm.comp (Tm.lam IN1) EST)))) EST).den ρ xs w ↔
-    (Tm.comp (Tm.comp (Tm.lam (Tm.prim (rowOf "suffix") : Tm B.arr B.arr))
-      (Tm.lam (Tm.comp Tm.mem (Tm.comp (Tm.lam IN2) EST)))) EST).den ρ xs w := by
-  simp only [Tm.den, Relation.Comp]
-  refine exists_congr fun L => and_congr_left' (exists_congr fun ys => and_congr_right fun hys => ?_)
-  have hs : ∀ s, s ∈ ys → s <:+ xs := fun s hs => by
-    have := ((lamDen_iff _ _ _).1 hys).2 s |>.1 hs
-    simpa [Prim.den_suffix, splitDen_iff] using this
-  simp only [lamDen_iff]
-  refine and_congr_right fun _ => forall_congr' fun b => iff_congr Iff.rfl ?_
-  have hm : ∀ (ys : B.arr.arr.El) (s : B.arr.El), memDen ys s ↔ s ∈ ys := fun _ _ => Iff.rfl
-  simp only [Relation.Comp, hm]
-  refine exists_congr fun s => and_congr_right fun hsm => exists_congr fun L' => and_congr_left' ?_
-  rw [lamDen_iff, lamDen_iff]
-  exact and_congr_right fun _ => forall_congr' fun b' => iff_congr Iff.rfl (h s (hs s hsm) b')
-
 end Rel.Lang

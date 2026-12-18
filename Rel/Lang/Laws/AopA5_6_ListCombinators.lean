@@ -3,7 +3,35 @@ import Rel.Lang.Laws.AopS2_10
 import Rel.Lang.Laws.LamTotal
 import Rel.Lang.Laws.AopA5_3
 import Rel.Lang.Laws.AopA7_7_Filter
-import Rel.Programs.Prelude
+import Rel.Run.Lang.Embed
+import Rel.Run.Lang.Expand
+import Rel.Lang.GenSound
+import Rel.Lang.ConvSpec
+import Rel.Lang.RowDen
+import Rel.Lang.Laws.Power
+import Rel.Lang.Laws.Absorb
+import Rel.Lang.Den
+import Rel.Core.Allegory
+import Rel.Lang.Laws.Ecomp
+import Rel.Lang.Laws.EstMap
+import Rel.Lang.Laws.FoldUP
+import Rel.Lang.Laws.PermConv
+import Rel.Lang.PreludeRows
+import Rel.Core.Fix
+import Rel.Core.Step
+import Rel.Lang.PreludeSuffix
+import Rel.RepSums
+import Rel.Lang.PreludeConcat
+import Rel.Lang.PreludeTails
+import Rel.Lang.PreludeSetify
+import Rel.ObjOrder
+import Rel.Lang.PreludeDfn
+import Rel.Lang.PreludeOrd
+import Rel.Lang.PreludeThinL
+import Rel.Lang.PreludePositions
+import Rel.Lang.PreludeMerge
+import Rel.Lang.PreludeTakeDrop
+import Lean
 import Rel.Lang.PreludeLoop
 import Rel.Lang.LoopMerge
 
@@ -15,43 +43,6 @@ namespace Rel.Lang
 open Tab Rel.Rep
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
-
-/-- The right fold with step `x :: u ∨ u` from `[]` relates `xs` to its sublists: keep or drop each head. -/
-theorem foldrDen_sublist {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
-    {TS : _root_.Rel (Obj.El (.prod E (.arr E))) (Obj.El (.arr E))} (hTe : ∀ v, (∃ a, Te a v) ↔ v = [])
-    (hS : ∀ x u v, TS (x, u) v ↔ v = x :: u ∨ v = u) (xs w : List E.El) : foldrDen Te TS xs w ↔ w.Sublist xs := by
-  induction xs generalizing w with
-  | nil => rw [foldrDen_empty, hTe]; exact List.sublist_nil.symm
-  | cons x xs ih =>
-    rw [foldrDen_cons]
-    constructor
-    · rintro ⟨u, hu, h⟩
-      rcases (hS x u w).1 h with rfl | rfl
-      · exact ((ih u).1 hu).cons₂ x
-      · exact ((ih w).1 hu).cons x
-    · intro hw
-      rcases List.sublist_cons_iff.1 hw with h1 | ⟨r, hr, h2⟩
-      · exact ⟨w, (ih w).2 h1, (hS x w w).2 (Or.inr rfl)⟩
-      · subst hr
-        exact ⟨r, (ih r).2 h2, (hS x r _).2 (Or.inl rfl)⟩
-
-/-- The prelude's `subseq ≜ ⦇[nil, snoc ∪ π₁]⦈` as `Tm.den` reads it. -/
-abbrev Tm.subseqSnoc (B : Obj) : Tm (.arr B) (.arr B) :=
-  Tm.fold (Tm.ran (Tm.closedNil B)) (Tm.join (Tm.prim (rowOf "snoc")) Tm.outl)
-
-theorem Tm.subseqSnoc_iff {B : Obj} (ρ : Val) (xs ys : List B.El) : (Tm.subseqSnoc B).den ρ xs ys ↔ ys.Sublist xs :=
-  foldDen_sublist (filtRanNil ρ _ (Tm.closedNil_iff ρ))
-    (fun u x v => by simp only [Tm.den, Prim.den_snoc, Core.Rel.union_apply, Core.Rel.graph]) xs ys
-
-/-- **`subseq`'s text relates an array to its sublists** (`ys` is a sublist of `xs`): the body the prelude elaborates,
-    `prelude.subseq.body`, at any objects `σ` (`Tm.instObj`). A law about a call of `subseq` takes
-    `(ht : prelude.subseq.body.instObj [.general] [B] = .ok t' := by rfl)` and states the node `Tm.call ks c cv os t'`. -/
-theorem Tm.subseqDef_den (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-    {t' : Tm ((Obj.atom .general).arr.inst ph σ) ((Obj.atom .general).arr.inst ph σ)}
-    (ht : Rel.Programs.prelude.subseq.body.instObj ph σ = .ok t') (xs ys : Obj.El ((Obj.atom .general).inst ph σ).arr) :
-    t'.den ρ xs ys ↔ ys.Sublist xs := by
-  obtain rfl := Except.ok.inj ht
-  exact Tm.subseqSnoc_iff ρ xs ys
 
 /-- `cpr`'s loop, at any step `T` meaning `((a, acc), b) ↦ (a, acc ++ [(a, b)])`, pairs `a` with each element. -/
 theorem cprDen_iff {A B : Obj}
@@ -347,17 +338,6 @@ theorem Tm.setifyCppList_den {A B : Obj} {U : Tm (.arr A) (.arr A)} {V : Tm (.ar
       exact ⟨q.1, (ht _).1 h1, q.2, (hu _).1 h2, rfl⟩
     · rintro ⟨a, ha, b, hb, rfl⟩
       exact ⟨⟨_, rfl, (ht _).2 ha⟩, _, rfl, (hu _).2 hb⟩
-
-/-- **`subseq = ⦇[nil, cons ∪ π₂]⦈ʳ`** (`subseq_cata`): the prelude's snoc fold and the cons fold both relate an array
-    to its sublists. -/
-theorem Tm.subseqCata_den {B : Obj} {t' : Tm (.arr B) (.arr B)}
-    (ht : Rel.Programs.prelude.subseq.body.instObj [.general] [B] = .ok t' := by rfl) (ρ : Val) :
-    Tm.den ρ (Tm.call [] `Rel.Programs.prelude.subseq (some `Rel.Programs.prelude.subseq.conv) [B] t') =
-      Tm.den ρ (Tm.subseqC B) := by
-  apply Core.Rel.ext
-  intro xs ys
-  refine (Tm.subseqDef_den [.general] [B] _ ht xs ys).trans ?_
-  exact (foldrDen_sublist (filtRanNil ρ _ (Tm.closedNil_iff ρ)) (fun x u v => Tm.subseqStep_iff ρ x u v) xs ys).symm
 
 /-- `Λ(graph f ≫ G) = graph f ≫ Λ(G)`: a map in front of a relation moves out of `Λ`. -/
 theorem lamDen_graph_comp {Y Y' C : Obj} (f : Y'.El → Y.El) (G : _root_.Rel Y.El C.El) :
