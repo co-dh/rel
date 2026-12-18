@@ -276,4 +276,19 @@ def parts : List W.El → List (Para W).El
       (Core.Rel.comp_mono le_rfl (filterSpec hok)))
     (Core.Rel.comp_mono (mergeSpec le_top le_sup_left) (thinLSpec hQ1 hQ)))))
 
+/-- para-laws at the integer readings (companion p.100; B&dM p.210): with word lengths `len` (none negative) and line
+    width `w`, Theorem 8.2 (`thinningFold` at `paraThin`, as `Aop.paraLaws`) at `okZ`, `QZ`, `RZ` with every premise
+    proved: `okZ` a test, `QZ` a preorder below the preorder `RZ`, para-mono `monoNew`, `monoGlue`. -/
+@[rel law] theorem paraThinningZ (hlen : ∀ a, 0 ≤ len a) :
+    (⦇step (okZ len w) (QZ len w)⦈ ≫ setify ≫ est (RZ len w) : W.L⁺ ⟶ Para W) ≤
+      Λ ⦇spec (okZ len w)⦈ ≫ est (RZ len w) := by
+  have hok : okZ len w ≤ 𝟙 := fun _ _ h => h.1
+  have hQ1 : 𝟙 ≤ QZ len w := by rintro p _ rfl; exact ⟨le_rfl, rfl⟩
+  have hQ : QZ len w ≫ QZ len w ≤ QZ len w := fun _ _ ⟨_, h₁, h₂⟩ => ⟨h₁.1.trans h₂.1, h₁.2.trans h₂.2⟩
+  have hR : RZ len w ≫ RZ len w ≤ RZ len w := fun _ _ ⟨_, h₁, h₂⟩ => le_trans h₁ h₂
+  rw [← Relation.eq_comp (r := (⦇step (okZ len w) (QZ len w)⦈ ≫ setify ≫ est (RZ len w) : W.L⁺ ⟶ Para W))]
+  exact thinningFold (Rel.Lang.listPlus W) (Rel.Lang.listPlusCp W)
+    (paraThin _ _ _ hok hQ1 hQ (fun _ _ h => h.1) hR (monoNew len w) (monoGlue len w hlen)) 𝟙 _ _ _ _
+    (foldInitial _) (foldInitial _) (specGraph _ hok) paraE (paraBody _ _ hok hQ1 hQ _) (paraDom _ hok)
+
 end Rel.Programs.Paragraph

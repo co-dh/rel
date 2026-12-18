@@ -55,13 +55,8 @@ abbrev Num : Obj := Obj.long
 def Num.U : Num ⟶ Num := range 0 60
 /-- a word, by its number -/
 abbrev Word : Obj := Obj.long
-/-- the instances -/
-abbrev K : Obj := Obj.long
-def K.U : K ⟶ K := range 0 0
-abbrev K.a : K.El := 0
-
-/-- the words 0 1 2 3, listed ascending by `Λ` -/
-def X : K ⟶ Word.L⁺ := Λ ({(K.a, 0), (K.a, 1), (K.a, 2), (K.a, 3)} : K ⟶ Word) ≫ elems ≫ toNonEmpty
+/-- the words 0 1 2 3, listed ascending by `Λ` (one instance, so its object is `1`) -/
+def X : Obj.one ⟶ Word.L⁺ := Λ ({((), 0), ((), 1), ((), 2), ((), 3)} : Obj.one ⟶ Word) ≫ elems ≫ toNonEmpty
 /-- the length of each word -/
 def len : Word ⟶ Num := {(0, 1), (1, 2), (2, 1), (3, 3)}
 def zero : Obj.one ⟶ Num := {((), 0)}
@@ -83,9 +78,9 @@ def R : Para Word ⟶ Para Word := waste ≫ leq Num.U ≫ waste°
 def Q : Para Word ⟶ Para Word := R ⊓ head ≫ head°
 
 /-- the specification at the book's data: a least wasteful paragraph whose first lines fit -/
-def s : K ⟶ Para Word := Λ (X ≫ ⦇spec ok⦈) ≫ est R
+def s : Obj.one ⟶ Para Word := Λ (X ≫ ⦇spec ok⦈) ≫ est R
 /-- the program at the book's data -/
-def para : K ⟶ Para Word := X ≫ paragraph ok Q R
+def para : Obj.one ⟶ Para Word := X ≫ paragraph ok Q R
 
 -- No `#rel_compile`: the run has no fold over `L⁺` (`⦇h⦈` on `μ(A + A×X)` is sent to `fold1`, which itself does not
 -- compile), `Row.α` at `Obj.F W W.L⁺` is refused, and `step`'s `listPlusCp` is no Rel word; so `s = para` has no #guard.
