@@ -34,15 +34,18 @@ def stay : Dom ⟶ Dom × Cnt := ⟨𝟙, ⊤ ≫ zero⟩
 def turn : Dom ⟶ Dom × Cnt := ⟨swap, ⊤ ≫ one⟩
 /-- rot ≜ 𝟙 ⊔ swap, each choice tagged with its turn count -/
 def rot : Dom ⟶ Dom × Cnt := stay ⊔ turn
-/-- a list to v when the set of its members is {v}: setify τ° (no empty list) -/
-def same : Num.L ⟶ Num := setify ≫ τ°
-/-- the turned rows whose tops, or whose bottoms, are all one value -/
-def equal : (Dom × Cnt).L ⟶ (Dom × Cnt).L := dom (L (π₁ ≫ π₁) ≫ same) ⊔ dom (L (π₁ ≫ π₂) ≫ same)
-/-- the number of turns -/
-def turns : (Dom × Cnt).L ⟶ Cnt := L π₂ ≫ sum
-/-- the least turns of an equal row -/
-def least : Dom.L ⟶ Cnt := Λ (L rot ≫ equal ≫ turns) ≫ est (· ≤ ·)
-/-- The specification: the least turns, inl when no row is equal. -/
+/-- q's =/: broadcast, (xs, v) to [(x, v) | x ← xs]; Knapsack's cpr. A loop, not a fold: its step reads v,
+    which no constant seed carries. -/
+def distr {A : Obj} : A.L × Num ⟶ (A × Num).L :=
+  ⟨⟨nil, π₂⟩, π₁⟩ ≫ loop ⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁
+/-- the least turns that bring v on top of one domino: 0 where its top is v, 1 where only its bottom is, none where
+    neither face is v (the least over its choices rot whose top is v) -/
+def up : Dom × Num ⟶ Cnt := Λ ((rot × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·)
+/-- the least turns that make every top v: each domino's, summed -/
+def tops : Dom.L × Num ⟶ Cnt := distr ≫ L up ≫ sum
+/-- the least turns that make every top, or every bottom, one value v, over every v -/
+def least : Dom.L ⟶ Cnt := Λ (⟨𝟙, ⊤⟩ ≫ (tops ⊔ (L swap × 𝟙) ≫ tops)) ≫ est (· ≤ ·)
+/-- The specification: the least turns, inl when no value can be made every top or every bottom. -/
 def spec : Dom.L ⟶ Obj.one + Cnt := least ≫ inr ⊔ (𝟙 - dom least) ≫ ⊤ ≫ inl
 
 /-- step 3's base: turning a domino twice is no turn -/
@@ -112,10 +115,6 @@ theorem commonFeasible : common ≫ has = ⦇⊤, π₁ ⊓ π₂ ≫ face⦈ :=
 
 /-- one match: 1 where the face equals v, 0 where it does not (a test on two faces, whose universe the run enumerates) -/
 def hit1 : Num × Num ⟶ Cnt := dom (π₁ ⊓ π₂) ≫ ⊤ ≫ one ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ zero
-/-- q's =/: broadcast, (xs, v) to [(x, v) | x ← xs]; Knapsack's cpr at Num. A loop, not a fold: its step reads v,
-    which no constant seed carries. -/
-def distr : Num.L × Num ⟶ (Num × Num).L :=
-  ⟨⟨nil, π₂⟩, π₁⟩ ≫ loop ⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁
 /-- q's sum v =/: f each: the f-faces equal to v, a 0/1 per domino summed at Cnt -/
 def count (f : Dom ⟶ Num) : Dom.L × Num ⟶ Cnt := (L f × 𝟙) ≫ distr ≫ L hit1 ≫ sum
 /-- step 3 on the program: the bottoms of the dominoes are the tops of the turned ones -/
@@ -146,59 +145,11 @@ theorem simpleDomComp {A B C : Obj} {f : A ⟶ B} (R : B ⟶ C) (hf : f° ≫ f 
     _ = dom ((f ≫ R) ⊓ (f ≫ R)) ≫ f := by rel_step [] (domInter (f ≫ R) (f ≫ R))
     _ = dom (f ≫ R) ≫ f := by rel_step [] (inf_idem (f ≫ R))
 
-/-- turning the faces of each choice keeps a row equal: it swaps which of the two tests holds -/
-theorem equalSwap : L (swap × 𝟙) ≫ equal = equal ≫ L (swap × 𝟙) := calc
-  L (swap × 𝟙) ≫ equal = L (swap × 𝟙) ≫ (dom (L (π₁ ≫ π₁) ≫ same) ⊔ dom (L (π₁ ≫ π₂) ≫ same)) := by rel_step [equal] rfl
-  _ = L (swap × 𝟙) ≫ dom (L (π₁ ≫ π₁) ≫ same) ⊔ L (swap × 𝟙) ≫ dom (L (π₁ ≫ π₂) ≫ same) := by
-      rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (L (swap × 𝟙)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same)))
-  _ = dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ L (swap × 𝟙) ≫ dom (L (π₁ ≫ π₂) ≫ same) := by
-      rel_step [] (simpleDomComp (f := L (swap × 𝟙)) (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same) (Rel.Programs.Aop.mapIsMapSimple (prodSimple swapSimple (by rel_step [] rfl))))
-  _ = dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [] (simpleDomComp (f := L (swap × 𝟙)) (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same) (Rel.Programs.Aop.mapIsMapSimple (prodSimple swapSimple (by rel_step [] rfl))))
-  _ = dom (L ((swap × 𝟙) ≫ π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [] (Core.listRelator.map_comp (swap × 𝟙) ((π₁ (A := Dom) (B := Num)) ≫ π₁))
-  _ = dom (L ((swap × 𝟙) ≫ π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L ((swap × 𝟙) ≫ π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [] (Core.listRelator.map_comp (swap × 𝟙) ((π₁ (A := Dom) (B := Num)) ≫ π₂))
-  _ = dom (L (π₁ ≫ swap ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ swap ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [] (prodCompFstEntire swap (domId (A := Num)))
-  _ = dom (L (π₁ ≫ dom π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ swap ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
-  _ = dom (L (π₁ ≫ dom π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ dom π₂ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [swap] (pairOutr (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
-  _ = dom (L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ dom π₂ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [] (outlEntire (A := Num) (B := Num))
-  _ = dom (L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [] (outrEntire (A := Num) (B := Num))
-  _ = dom (L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
-      rel_step [] (sup_comm (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same) ≫ L (swap × 𝟙)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same) ≫ L (swap × 𝟙)))
-  _ = (dom (L (π₁ ≫ π₁) ≫ same) ⊔ dom (L (π₁ ≫ π₂) ≫ same)) ≫ L (swap × 𝟙) := by
-      rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same)) (L (swap × 𝟙)))
-  _ = equal ≫ L (swap × 𝟙) := by rel_step [equal] rfl
-
-/-- turning the faces of each choice keeps its turn count -/
-theorem turnsSwap : L (swap × 𝟙) ≫ turns = turns := calc
-  L (swap × 𝟙) ≫ turns = L (swap × 𝟙) ≫ L π₂ ≫ sum := by rel_step [turns] rfl
-  _ = L ((swap × 𝟙) ≫ π₂) ≫ sum := by rel_step [] (Core.listRelator.map_comp (swap × 𝟙) (π₂ (A := Dom) (B := Num)))
-  _ = L (π₂ ≫ 𝟙) ≫ sum := by rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge))
-  _ = turns := by rel_step [turns] rfl
-
 /-- turning every domino over is entire: `dom(L swap) = L(dom swap) = L 𝟙` -/
 theorem lswapEntire : dom (L swap) = 𝟙 := calc
   dom (L swap) = L (dom swap) := by rel_step [] (Rel.Programs.Aop.mapDom swap)
   _ = L 𝟙 := by rel_step [] (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge)
   _ = 𝟙 := by rel_step [] (Core.listRelator.map_id Dom.El)
-
-/-- step 3 on the specification: turning every domino over leaves the least turns -/
-theorem leastSwap : L swap ≫ least = least := calc
-  L swap ≫ least = L swap ≫ Λ (L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [least] rfl
-  _ = Λ (L swap ≫ L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by
-      rel_step [] (lamFusion (L rot ≫ equal ≫ turns) lswapEntire (Rel.Programs.Aop.mapIsMapSimple swapSimple))
-  _ = Λ (L (swap ≫ rot) ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] (Core.listRelator.map_comp swap rot)
-  _ = Λ (L (rot ≫ (swap × 𝟙)) ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] rotSwap
-  _ = Λ (L rot ≫ L (swap × 𝟙) ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] (Core.listRelator.map_comp rot (swap × 𝟙))
-  _ = Λ (L rot ≫ equal ≫ L (swap × 𝟙) ≫ turns) ≫ est (· ≤ ·) := by rel_step [] equalSwap
-  _ = Λ (L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] turnsSwap
-  _ = least := by rel_step [least] rfl
 
 /-- leaving a domino as it is keeps its faces: `stay π₁ = dom(⊤ 0) 𝟙 = 𝟙` -/
 theorem stayFst : stay ≫ π₁ = 𝟙 := calc
@@ -310,15 +261,18 @@ def small3 : Obj.long ⟶ Dom.L := {(60, [(2, 1), (2, 2), (1, 1)]), (61, [(2, 1)
 def small : Obj.long ⟶ Dom.L := small0 ⊔ small1 ⊔ small2 ⊔ small3
 def smallSpec : Obj.long ⟶ Obj.one + Cnt := small ≫ spec
 def smallDomino : Obj.long ⟶ Obj.one + Cnt := small ≫ domino
-/-- the rows on which no count or sum overflows: fewer than 2^63 dominoes, the rows `Row.length` has a value at -/
-def safe : Dom.L ⟶ Dom.L := dom Row.length
+/-- the rows spec and program agree on: non-empty (LeetCode's n ≥ 2), and fewer than 2^63 dominoes, where `Row.length`
+    has a value and no count or sum wraps -/
+def safe : Dom.L ⟶ Dom.L := nonEmpty ≫ dom Row.length
 /-- 20 and 21 equal dominoes: the program counts 20 matches and has no value at 21 -/
 def y : Obj.long ⟶ Dom.L := {(0, [(1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1)]),
   (1, [(1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1)])}
 /-- 30 dominoes, five turned: the program counts past 20 -/
 def z : Obj.long ⟶ Dom.L := {(0, [(1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (2, 1), (2, 1), (2, 1), (2, 1), (2, 1)])}
 def zDomino : Obj.long ⟶ Obj.one + Cnt := z ≫ domino
+def zSpec : Obj.long ⟶ Obj.one + Cnt := z ≫ spec
 def yDomino : Obj.long ⟶ Obj.one + Cnt := y ≫ domino
+def ySpec : Obj.long ⟶ Obj.one + Cnt := y ≫ spec
 def ySafe : Obj.long ⟶ Dom.L := y ≫ safe
 
 -- the den simp set closes neither the sum, the folds nor the set rows these rows unfold to
@@ -331,15 +285,15 @@ warning: #rel_compile: no `Rel.Programs.Domino.turn.den`: simp leaves the run te
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.rot.den`: simp leaves the run term's side with [Rel.Obj.atom, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.same.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, List.cons, List.nil, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+warning: #rel_compile: no `Rel.Programs.Domino.distr.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.equal.den`: simp leaves the run term's side with [List.cons, List.nil, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt]
+warning: #rel_compile: no `Rel.Programs.Domino.up.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.turns.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
+warning: #rel_compile: no `Rel.Programs.Domino.tops.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.sumAt]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.least.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.cons, List.nil, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+warning: #rel_compile: no `Rel.Programs.Domino.least.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.sumAt]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.spec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.cons, List.nil, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+warning: #rel_compile: no `Rel.Programs.Domino.spec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.sumAt]
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.face.den`: simp leaves the run term's side with [Relation.Comp, Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
@@ -349,8 +303,6 @@ warning: #rel_compile: no `Rel.Programs.Domino.common.den`: simp leaves the run 
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.hit1.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.distr.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
 warning: #rel_compile: no `Rel.Programs.Domino.count.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.first.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt, Rel.Obj.arr, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn]
@@ -359,29 +311,40 @@ warning: #rel_compile: no `Rel.Programs.Domino.turnsAt.den`: simp leaves the run
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.domino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.xSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+warning: #rel_compile: no `Rel.Programs.Domino.xSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.sumAt]
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.xDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.smallSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+warning: #rel_compile: no `Rel.Programs.Domino.smallSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.sumAt]
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.smallDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
+warning: #rel_compile: no `Rel.Programs.Domino.safe.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
+---
 warning: #rel_compile: no `Rel.Programs.Domino.zDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
+warning: #rel_compile: no `Rel.Programs.Domino.zSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.sumAt]
+---
 warning: #rel_compile: no `Rel.Programs.Domino.yDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+---
+warning: #rel_compile: no `Rel.Programs.Domino.ySpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.sumAt]
+---
+warning: #rel_compile: no `Rel.Programs.Domino.ySafe.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
 -/
 #guard_msgs in
 #rel_compile prog
 
 -- f[2 1 2 4 2 2;5 2 6 2 3 2]=2, f[3 5 1 2 3;3 6 3 3 4]=-1, f[1 1;1 1]=0, on the specification and the program
-#guard prog.xSpec.map Tab.toList == .ok [(0, .inr 2), (1, .inl ()), (2, .inr 0), (3, .inl ())]
+-- no domino: every top is already one value, 0 turns; the program's -1 there is outside safe (LeetCode's n ≥ 2)
+#guard prog.xSpec.map Tab.toList == .ok [(0, .inr 2), (1, .inl ()), (2, .inr 0), (3, .inr 0)]
 #guard prog.xDomino.map Tab.toList == .ok [(0, .inr 2), (1, .inl ()), (2, .inr 0), (3, .inl ())]
 -- the program against the specification on every small row
 -- the count is unbounded: 20 and 21 equal dominoes need no turn, 30 dominoes with five turned need five; safe keeps
--- every row (the specification, 2^n choices, runs only on the small rows)
+-- every non-empty row
 #guard prog.yDomino.map Tab.toList == .ok [(0, .inr 0), (1, .inr 0)]
+#guard prog.ySpec.map Tab.toList == .ok [(0, .inr 0), (1, .inr 0)]
 #guard prog.zDomino.map Tab.toList == .ok [(0, .inr 5)]
+#guard prog.zSpec.map Tab.toList == .ok [(0, .inr 5)]
 #guard (prog.ySafe.map fun t => t.toList.map Prod.fst) == .ok [0, 1]
 #guard (do let a ← prog.smallSpec; let b ← prog.smallDomino; pure (a.toList == b.toList && a.toList.length == 80)) == .ok true
 
