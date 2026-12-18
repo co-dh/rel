@@ -198,7 +198,7 @@ runs. See doc/rel-architecture.zh.typ, section run-only.
 // ───────────────────────────── 1
 = 语法：allegory 的项 `Tm : Obj → Obj → Type`
 
-- 前端：`Parse` → `Elab`（得到 `Tm`）→ `Expand`（`rel_program`，elaboration 时编号 `share`、产出代码）。
+- 前端：`rel_module` 里的 Lean 定义；`#rel_compile` 把每个定义读成 `Tm`（`Elab`）→ `Expand`（elaboration 时编号 `share`、产出代码、证明 den）。`rel_program` 命令与它的文本语法已删除（GEN-G2）。
 - 语句 `input x : A ⟶ B from "路径"` / `output x to "路径"`（后接 `csv` 为 CSV，否则为 mmap 表目录；路径就是语句里的字面量）
   不是 `Tm` 的构造子：`input` 声明一个只有类型的名字，是后续语句里程序层的 `var`；`output` 指名一个定义或 `input`。下表「绑定 / 复用」一行不变。
   key 是位置（不落盘）当且仅当 key 对象是存为 `.long` 的数对象；其它 key 对象都是 key 列。CSV 的列按对象结构展开，
@@ -552,7 +552,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   是否有序都表示同一个关系；去重与排序只在程序明写 `asc`/`distinct`/`canon` 处发生，程序的结果也不 canon（同 q）。
   需要无重复或有序输入之处——折叠与聚合（`sum` `count` `avg`）、`=`、`Λ` 的格、读有序输入的 kernel（`seen`、二分）、
   `μ` 的步骤结果（`mergeDiff` 读它；步骤自己证明或明写 `distinct`）——调用处必须持有 `Tab.Canonical` 证明（上文 `…Of`
-  形式）：来自明写的 `asc`/`distinct`/`canon`，或来自保持它的定理；没有则 `rel_program` 不 elaborate，报错指出位置并
+  形式）：来自明写的 `asc`/`distinct`/`canon`，或来自保持它的定理；没有则 `#rel_compile` 拒绝该程序，报错指出位置并
   提示 `distinct`。保持它的行：保序单射与子序列（`where`、`inl`、`cons`）；只改 val 的行（投影、逐点运算、`outl`）只在 key 严格升序时保持（反例：`(1,12),(1,15)` 经 `div 10` 成两行 `(1,1)`），TmGen 同时跟踪"key 严格升序"，不满足处报错提示 `distinct`（owner 决定 N，2026-12-13）；`cat`、`conv` 不保持
   （`([1],[2,0]) < ([1,2],[])` 得 `[1,2,0] > [1,2]`，`([1],[2])` 与 `([1,2],[])` 都得 `[1,2]`）。理由：十亿行的 tick 表上
   一次恒等的 `canon` 是秒级；q 除 `asc`/`distinct`/`group` 从不排序，q 的 `u#` 是运行时检查，这里是编译期证明。
@@ -760,7 +760,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 = Gate
 
 `make check` = #box[build] · pc9-time · allcov · crate-test · syms · tags · index-complete · axioms · noreduce · panic · bang ·
-pointfree · decode · listban · kernel-tested · externs · compile-diff（`rel_program` 生成的常量对 `Tm.code` 差分）；`syms` 读
+pointfree · decode · listban · kernel-tested · externs · compile-diff（`#rel_compile` 生成的常量对 `Tm.code` 差分）；`syms` 读
 `RELK.txt` 与 `RELIO.txt` 两个列表。run-only linter（§1.1）不是单独的 gate：它在 elaboration 时报错，所以 `build` 绿即通过。
 
 // ───────────────────────────── 7
@@ -1403,7 +1403,7 @@ b ∈ ∀_f(P)：f° b = {2, 3}       // b 的每一行 2、3 都在 P；a：f°
 
 Core 里的定理 T1–T4 在 `Rel/Core/Along.lean`（提交 a873618；924a893 去掉了多余的 `_hQ`），constructive（公理只有 propext、Quot.sound）；Core 里没有 `dom` `ran` `simple` `entire` 的声明，所以前提写成 `f° ≫ f ⊑ 𝟙`、`P ⊑ f ≫ f°`。
 T2 的两个方向各有辅助引理 `any_le_of_le_pull` `le_pull_of_any_le`。T3 `any_inter_pull` 需要 `f° ≫ f ⊑ 𝟙` 与 `P ⊑ 𝟙`；T4 `any_comp` `pull_comp` 需要集合参数 `⊑ 𝟙`。
-T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 的 `Tm.*_den`，因为 `rel_program` 引用的是关于 `Tm.den` 的定律：
+T5 与带撇的版本在 `Rel/Lang/Laws/Along.lean`，形式同 `Laws/AopS2_10` 的 `Tm.*_den`，因为 `#rel_compile` 的 den 证明引用的是关于 `Tm.den` 的定律：
 - T5 `Tm.allDef_den` 与 `Tm.allDef_ldiv_den`（a873618）；后者对 `U` 没有前提。
 - T1'–T4' `Tm.pullDef_le_iff` `Tm.anyDef_le_iff` `Tm.anyDef_inter_pullDef` `Tm.anyDef_pullDef` `Tm.anyDef_comp` `Tm.pullDef_comp`（924a893）。
 - 程序用的桥 `Tm.allCall_ldiv_den` `Tm.anyCall_pullCall_den`（1d4d9b2）。

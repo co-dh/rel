@@ -34,7 +34,7 @@
 ]
 #v(6pt)
 
-owner 的方向（2026-12-01）：数组是集合的实现细节，不出现在类型系统与 `rel_program` 里，如同 Lean 的 `Array` 以 `List` 为模型。
+owner 的方向（2026-12-01）：数组是集合的实现细节，不出现在类型系统与 `rel_module` 里，如同 Lean 的 `Array` 以 `List` 为模型。
 本文只是设计，不含代码改动。全文用同一个例子：`ℕ` 上的集合 `{0,1}`，它今天有两个数组写法 `[0 1]` 与 `[1 0]`。
 
 ```
@@ -185,7 +185,7 @@ prelude 里把 `Λ` 的结果当 list 用的行，各加一个 `elems`。只对�
 )
 
 - `est(Q)` 本文暂留在 `[B] ⟶ B`：它只读成员，集合上写 `elems est(Q)`，零代价；改到 `P(B)` 上则 list 的使用者要先 `setify`，多一次排序。
-  这与「数组不出现在 `rel_program`」的方向有出入（书的 `min R` 在集合上），列为 U4 请裁决。
+  这与「数组不出现在 `rel_module`」的方向有出入（书的 `min R` 在集合上），列为 U4 请裁决。
 - 不做隐式转换：`[A]` 与 `P(A)` 之间只有写出来的 `elems` 与 `setify`。隐式转换是第二条读法，并且会把一次排序藏起来。
 
 = 表示与绑定定理（S3、S5、S6）
@@ -333,7 +333,7 @@ CLAUDE.md「What RelRep is」的 `Arr`/`List` 一条加上集合。
   [U3 `∋` 在两个对象上同名], [本文按「relator 的 membership」把 `[A]` 与 `P(A)` 上的 `∋` 作同一个符号、由源对象定（prelude 的 `est` `ordered` `∈` 不必改名）],
     [若要一个符号只有一个类型，则 `[A]` 上的改名（如 `elem`），prelude 与程序里 list 上的 `∋` 全部改写。建议维持同名],
   [U4 `est`（及 `front`）在 `[B]` 上还是 `P(B)` 上], [本文留在 `[B]`，于是 `elems est(R)` 出现在 `pEst`、`alpha713`、`fusion`、`cylLaws`、`estMap`、CylinderList 的 `Q` 与 52–54 行的测试里；
-    书的 `min R : A ← PA` 在集合上，owner 的方向是数组不出现在 `rel_program`],
+    书的 `min R : A ← PA` 在集合上，owner 的方向是数组不出现在 `rel_module`],
     [#strong[C]（本文）`est : [B] ⟶ B`：list 的使用者零代价，书形的行多一个 `elems`。#strong[D] `est : P(B) ⟶ B`：行与书逐字相同，list 的使用者写 `setify est(R)`，
     多一次 `asc → seen → gather`（除非加融合 `setify ≫ est ↦` 今天的行，定理 `setify elems est(Q) = est(Q)` 在 `[B]` 上成立）。按 owner 的方向应取 D 加这条融合；未自行决定，因为它改每个 list 使用者的文本],
   [U5 内建对象的写法], [仅当 `P` 无法只在对象位置解析时（风险表「`P` 这个名字」）], [`P(A)`（建议，如能避开参数名）或 `𝒫(A)`],

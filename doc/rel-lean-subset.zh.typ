@@ -6,7 +6,7 @@
 #let c-rs  = rgb("#b5541c")
 #let ink   = rgb("#222831")
 
-#set document(title: "rel_program 是 Lean 的子集")
+#set document(title: "rel_module 是 Lean 的子集")
 #set page(width: 25.2cm, height: 29.7cm, margin: (x: 1.8cm, y: 1.6cm), fill: rgb("#fcfbf8"),
   footer: context align(center, text(8pt, fill: gray)[#counter(page).display()]))
 #set text(font: ("Libertinus Serif", "Noto Serif CJK SC", "Noto Sans CJK SC"), size: 10pt, fill: ink, lang: "zh", region: "cn")
@@ -24,7 +24,7 @@
   inset: 9pt, radius: (right: 4pt))[#text(weight: "bold", fill: color, font: "Noto Sans CJK SC", title) \ #body]
 
 #align(center)[
-  #text(18pt, weight: "bold", font: "Noto Sans CJK SC")[rel_program 是 Lean 的子集] \
+  #text(18pt, weight: "bold", font: "Noto Sans CJK SC")[rel_module 是 Lean 的子集] \
   #text(9pt, fill: gray)[设计 · 2026-12-11 · master 3f525bb · owner 已定：Lean 写法（G）、整个文件是 Lean 声明（K）]
 ]
 
@@ -190,11 +190,10 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
 - 拒绝：其它常量，例如 `List.map`、`Nat.add`、裸写的 `Lang.lamDen`、`True`。报错写出常量名，以及它在陈述还是定义体里；
   不给它在项里的位置：attribute 拿不到 info tree（信息树：elaborator 记下的语法到项的对应）。
 - 哪个文件受检，由文件自己的 `rel_module` 声明，不由目录推断；任何目录的文件都可以写它。`Rel.Programs` 下的文件缺这条命令时，
-  它的每个声明报错（旧 prelude `Rel.Programs.Prelude.Source` 与导入它的旧程序除外，见下）。linter 逐个看文件里的声明，不是只看已标的。
-- `rel_module` 必须在所有声明之前：在它之前声明的名字逐个列出并报错，因为它们未受检查。旧程序里写 `rel_module` 报错，先移植。
+  它的每个声明报错。linter 逐个看文件里的声明，不是只看已标的。
+- `rel_module` 必须在所有声明之前：在它之前声明的名字逐个列出并报错，因为它们未受检查。
 - `rel_module` 里写 `@[rel]` 报错：位置已经说明它是 Rel 声明。
-- 旧程序（导入 `Rel.Programs.Prelude.Source`）照旧：定义带 `@[rel]`，或由 `rel_program` 定义——它的 elaborator 把常量记进
-  `Expand.relRegistry`，linter 按这条记录放行，不按类型 `Program`，因为手写的 `def : Program` 没有经过 `rel_program` 的检查。
+- `rel_program`、旧 prelude（`Source.lean`）与旧程序已全部删除（GEN-G2），`Rel.Programs` 下的每个程序都是 `rel_module`。
 - 定理的证明只许 AOP 的 calc，由 linter 读证明的语法树检查：
   - 证明是一个 `calc`，每步 `_ = e := h` 或 `_ ≤ e := h`。
   - `h` 是 Rel 定理（可带实参，实参同样受限），或 `by rel_step [d₁, …] h'`：`dᵢ` 是 Rel 定义（AOP 的 {definition of d}）或 Rel 定理，一步可用多条（owner 12-16），`h'` 同 `h` 或 `rfl`。
@@ -222,8 +221,8 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
   - `@[rel]` attribute 只拿到声明名：记名字表，查陈述与定义体的词汇（读 `Expr`），拒绝程序模块里的 `@[rel law]`。
   - linter 拿到命令的语法树：查 `rel_module` 里每个声明的词汇与定理证明的写法；查 `Rel.Programs` 下缺 `rel_module` 的文件。
 - `Rel/Lang/TestRelAttr.lean` 用 `#guard_msgs` 钉住各种违例的报错原文（缺 `rel_module`、声明在 `rel_module` 之前、多余的
-  `@[rel]`、词汇外常量、程序里声明 `law`、非 calc、别的 tactic、引用非 Rel 定理、只重述一条的 calc、旧程序里未标记、
-  `@[rel den]` 标在定义上、手写的 `def : Program`）、一个 `rel_program` 和一个通过的程序；程序模块的部分把
+  `@[rel]`、词汇外常量、程序里声明 `law`、非 calc、别的 tactic、引用非 Rel 定理、只重述一条的 calc、
+  `@[rel den]` 标在定义上、手写的 `def : Program`）和一个通过的程序；程序模块的部分把
   `env.mainModule` 设到 `Rel.Programs` 下，结束时还原。`Rel/Lang/TestRelModule.lean` 是 `Rel.Programs` 之外的 `rel_module`。
 
 = 删除与保留
@@ -243,7 +242,7 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
 - 原行是 `by Tm.X_den` 的定理：缺的律写成 Laws 模块里的一条无点律，按它所属的结构放（§6），程序 calc 引用它。
 - 逐个去掉证明里写出的参数（`(A := …)`），文件仍 elaborate 就保留删除。这一步由 Lean 判定，不靠文本规则。
 - 顺序：先 prelude（`Rel/Programs/Prelude/Lean.lean`，`prelude-sync` gate 对照旧 prelude 的行），再逐个程序；全部移植后删除
-  `rel_program`、`Grammar.lean` 与匹配器。PLAN 的 M1–M4、L6–L8 由这一项取代。
+  `rel_program`、`Grammar.lean` 与匹配器（✅ GEN-G2，`prelude-sync` gate 随旧 prelude 删除）。PLAN 的 M1–M4、L6–L8 由这一项取代。
 
 = 测试：`test` 语句的改写（E4，owner 批准 review-5 的 Z）
 

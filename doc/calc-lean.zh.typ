@@ -5,7 +5,7 @@
 #let c-run = rgb("#2e7d4f")
 #let ink = rgb("#222831")
 
-#set document(title: "rel_program 的证明是 Lean calc")
+#set document(title: "rel_program 的证明是 Lean calc（历史）")
 #set page(width: 25.2cm, height: 29.7cm, margin: (x: 1.8cm, y: 1.6cm), fill: rgb("#fcfbf8"),
   footer: context align(center, text(8pt, fill: gray)[#counter(page).display()]))
 #set text(font: ("Libertinus Serif", "Noto Serif CJK SC", "Noto Sans CJK SC"), size: 10pt, fill: ink, lang: "zh", region: "cn")
@@ -21,7 +21,7 @@
 #set list(marker: text(fill: c-syn)[▸])
 
 #align(center)[
-  #text(18pt, weight: "bold", font: "Noto Sans CJK SC")[rel_program 的证明是 Lean calc（CALC-LEAN）] \
+  #text(18pt, weight: "bold", font: "Noto Sans CJK SC")[rel_program 的证明是 Lean calc（CALC-LEAN；历史文档：`rel_program` 已删除，GEN-G2，现行规则见 `rel-lean-subset`）] \
   #text(9pt, fill: gray)[设计 · 2026-12-08 · 实测：`/data/tmp/CALC-LEAN/results.md` §11、§12，`L3.lean`]
 ]
 

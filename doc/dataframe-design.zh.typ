@@ -315,8 +315,8 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
   ([`readParquet` `readJSON` `writeParquet`], [无], [F6：不做（owner 决定，F6b）], "no"),
   ([`readCsv` `readTsv` `writeCsv` `scanCsv`], [`input x : N ⟶ S from csv "f"`（TSV：`from csv '\t' "f"`）/ `output x to csv "f"`],
     [schema 在语句里声明，或 `schema S from "dir"` 在 elaboration 时读表目录的 `.d`（F1）；CSV 文件没有 `.d`，要声明；CSV 解析是 crate 的 IO 导出（F6）；TSV 是同一个读写器换分隔符（F6b）], "full"),
-  ([`scanParquet` `fromDataFrame` `run`（Lazy）], [`rel_program` 中的定义],
-    [`rel_program` 本身就是 plan：`rel-architecture` §1], "full"),
+  ([`scanParquet` `fromDataFrame` `run`（Lazy）], [`rel_module` 中的定义],
+    [`rel_module` 的程序本身就是 plan：`rel-architecture` §1], "full"),
   ([`fold`、`display`、Plot、`DecisionTree`、`KMeans` 等], [不在本设计范围], [宿主层的工具与模型库], "out"),
 )
 
@@ -368,7 +368,7 @@ next(n, x)        ≜ dom(x) tot(⟨𝟙, ⊤ n⟩plus x)                 行 i 
 
 - *F1 依赖数据的 schema：在 elaboration 时读数据定下。* wide pivot、`get_dummies`、读文件时推断 schema：结果的 `Obj`
   要读了值才知道，而 `Tm A B` 在 elaboration 时固定 `B`。做法：依赖数据的对象在 elaboration 时读数据的 `.d` 定下，
-  `B` 仍是固定的；数据变了，程序要重新 elaborate（`rel_program` 重新编译），旧的 elaboration 不会察觉。
+  `B` 仍是固定的；数据变了，程序要重新 elaborate（`#rel_compile` 重新编译），旧的 elaboration 不会察觉。
   - 读文件（已做）：`schema S from "dir"` 在 elaboration 时读 `dir` 的 `.d`（`Embed.diskOf` → `Table.readSchema`），
     得到与 `schema S = {…}` 相同的 `ObjDef.schema`，没有第二种 schema 类型。磁盘只记 atom，不记程序的对象名，所以每列
     在它的 atom 的无界对象上，以 atom 命名（`qty : i32` 即 `obj i32 : i32`），语句替程序声明它；程序已把这个名字声明成

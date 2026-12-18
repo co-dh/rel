@@ -3,7 +3,7 @@
 #let green = rgb("#2e7d4f")
 #import "tbl.typ": tbl, soft
 
-#set document(title: "Rel P9 · 程序与证明一体")
+#set document(title: "Rel P9 · 程序与证明一体（历史）")
 #set page(width: 25.2cm, height: 29.7cm, margin: (x: 1.8cm, y: 1.6cm),
   fill: rgb("#fcfbf8"),
   footer: context align(center, text(8pt, fill: gray)[#counter(page).display()]))
@@ -23,7 +23,7 @@
 
 = 范围与现状
 
-证明写在 `rel_program` 内部：`check … by lemma` 与 `theorem … by lemma` / `theorem … := calc`。
+（历史：本文写于 `rel_program` 时期，该命令已删除，GEN-G2；现行写法是 `rel_module` + `#rel_compile`，见 `rel-lean-subset`。）证明写在 `rel_program` 内部：`check … by lemma` 与 `theorem … by lemma` / `theorem … := calc`。
 Lean kernel 检查的是两侧实际 elaboration 后的 `Tm.den` 的等式或包含。本节只记代码现在做什么，未做的单列。
 
 #tbl(blue, (auto, 1fr, 1fr), ([评审项], [已实现], [未做]),

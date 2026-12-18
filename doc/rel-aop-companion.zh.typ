@@ -73,8 +73,8 @@
 
 状态是按下列规则从 freyd 声明的陈述（index 的 `stmt`）机械得出的，不是逐条证明过的判断；派发某一行之前先按该行的陈述核对。
 
-- #cR[rel ✓]：rel 的某个 `rel_program` 里有陈述相同的 `theorem`，并且该程序已通过 elaboration（`rel_program` 缺证明不 elaborate）。对应关系按 freyd 名与 rel 定理名、注释里的 note 键对应，备注写 `程序:行`，#strong[没有逐式核对两边的陈述]。
-- #cC[core ✓]：`Rel.Core`（`Rel/Core/Rel.lean`、`Div.lean`、`Fix.lean`）里有同一条 law 的引理；还欠一个引用它的 `rel_program` 定理。
+- #cR[rel ✓]：rel 的某个 `rel_module` 里有陈述相同的 `theorem`，并且该程序已通过 elaboration（缺证明不 elaborate）。对应关系按 freyd 名与 rel 定理名、注释里的 note 键对应，备注写 `程序:行`，#strong[没有逐式核对两边的陈述]。
+- #cC[core ✓]：`Rel.Core`（`Rel/Core/Rel.lean`、`Div.lean`、`Fix.lean`）里有同一条 law 的引理；还欠一个引用它的 `rel_module` 定理。
 - #cW[可写]：陈述是关系项之间的等式或包含（可带关系式前提），rel 语法今天能写，尚未证。包括 rel 已陈述但比 freyd 弱的几条（备注注明）。
 - #cX[语法缺]：陈述里出现 rel 的 `theorem` 写不出的构造，备注写第一个命中的触发项，顺序为：`∀/∃`，`[Cat..]`/`Type u`/`Functor`/`NatIso`，`List.`/`Nat.`/`Decidable`，`↔`，结构参数 `[Class A]`，`fun`。
 - #cA[公理缺]：rel 的公理或 `Tm.den` 引理缺的 law。本表这一类是 0：判定它要逐条尝试证明，未做；已知的一个缺口见 9.8b′（`Λ(prefix°)` 可有无限像，`Pre.compFuse` 的有限像前提），它落在 `可写` 行的「带前提」备注里。
