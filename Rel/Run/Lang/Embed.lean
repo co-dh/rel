@@ -1813,113 +1813,6 @@ def genRels (n : Name) (opens : List OpenDecl) (prog : Program) (r : Expand.Read
     | _ => pure none
   for g in gaps ++ bare ++ thms do modifyEnv (denGaps.addEntry · g)
 
-/-- `n`'s scope `ns`, `os` as a `lean` theorem reads it: a name of `n` or of a program `os` opens reads as its `rel`
-    (`moves` is `moves.rel`, own names shadowing opened ones), and every other constant of those programs (a law, a
-    `lean` theorem) by its name. -/
-def leanOpens (env : Environment) (n : Name) (os : List OpenDecl) : List OpenDecl :=
-  let reg := Expand.relRegistry.getState env
-  let progs := scopeProgs reg n os
-  let rels := scopeRels env reg progs
-  let hidden (p : Name) := (progNames reg p).map (Name.mkSimple ·.1)
-  let os' := os.map fun | .simple p ex => .simple p (if progs.contains p then ex ++ hidden p else ex) | o => o
-  rels.toList.map (fun (x, c) => OpenDecl.explicit (.mkSimple x) c) ++ .simple n (hidden n) :: os'
-
-def leanScope (n ns : Name) (os : List OpenDecl) : CommandElabM (Scope → Scope) := do
-  let opens := leanOpens (← getEnv) n os
-  return fun sc => { sc with currNamespace := ns, openDecls := opens }
-
-/-- The statement `lean theorem t … := proof` of the program `n` (CALC-LEAN L5): Lean elaborates and checks it as the
-    theorem `n.t` in `leanScope`, and returns `n.t`. Declared as `_root_.n.t`, since inside the namespace `n` a name
-    would read as its `Decl`. -/
-def elabLean (n ns : Name) (os : List OpenDecl) (s : Syntax) : CommandElabM Name := do
-  let d := s[1]
-  unless d[1].getKind == ``Parser.Command.theorem do throwErrorAt d "a program states a Lean `theorem` only"
-  let id := d[1][1][0]
-  let d := d.setArg 1 (d[1].setArg 1 (d[1][1].setArg 0 (mkIdentFrom id (`_root_ ++ n ++ id.getId))))
-  withScope (← leanScope n ns os) (elabCommand d)
-  return n ++ id.getId
-
-private partial def projectLawRel (params : List (Lean.Expr × String))
-    (heads : NameMap (String × Nat)) (e : Lean.Expr) : MetaM (Option Lang.Expr) := do
-  if let some x := params.lookup e then return some (.name {} x)
-  let project := projectLawRel params heads
-  match e.getAppFnArgs with
-  | (``Eq, #[_]) => return some (.op {} .id [] [])
-  | (`Relation.Comp, #[_, _, _, l, r]) =>
-    let some l ← project l | return none
-    let some r ← project r | return none
-    return some (.comp l r)
-  | (``flip, #[_, _, _, a]) => return (← project a).map (.conv {})
-  | (head, args) =>
-    let some (name, arity) := heads.find? head | return none
-    let args ← args.filterM isRelation
-    if args.size != arity then return none
-    let mut parts := []
-    for arg in args do
-      let some part ← project arg | return none
-      parts := part :: parts
-    return some (if parts.isEmpty then .name {} name else .app {} name parts.reverse)
-
-/-- A denotation can push converse through the body of the relator before printing it.
-    Fold that body using the same denotation simplifier, with the actual declaration as its source. -/
-private def projectLawSide (params : List (Lean.Expr × String)) (heads : NameMap (String × Nat))
-    (e other : Lean.Expr) : MetaM (Option Lang.Expr) := do
-  let project := projectLawRel params heads
-  if let some side ← project e then return some side
-  let (head, _) := other.getAppFnArgs
-  let some (_, arity) := heads.find? head | return none
-  if arity == 0 then return none
-  let .defnInfo info ← getConstInfo head | return none
-  let levels := info.levelParams.map Level.param
-  let m ← relDenMemo
-  let rules ← Meta.lambdaTelescope info.value fun bs body => do
-    let r ← denSimp m (← Meta.mkAppM ``flip #[body])
-    let r ← r.mkEqTrans (← denSimp m r.expr)
-    unless bs.all (·.occurs r.expr) do return ({} : Meta.SimpTheorems)
-    let named ← Meta.mkAppM ``flip #[mkAppN (mkConst head levels) bs]
-    let eq ← Meta.mkEq r.expr named
-    let proof ← Meta.mkExpectedTypeHint (← Meta.mkEqSymm (← r.getProof)) eq
-    ({} : Meta.SimpTheorems).add (.other head) info.levelParams.toArray (← Meta.mkLambdaFVars bs proof)
-  let ctx ← Meta.Simp.mkContext (simpTheorems := #[rules])
-  let (result, _) ← Meta.simp e ctx
-  project result.expr
-
-/-- Read a relator law from a kernel-checked theorem type. Its parameters are quantified relations
-    and its definition heads are registered denotations. -/
-private def lawRow? (n c : Name) : MetaM (Option Expand.LawRow) := Core.withCurrHeartbeats do
-  let env ← getEnv
-  let some (.thmInfo info) := env.find? c | return none
-  let reg := Expand.relRegistry.getState env
-  let used := info.type.getUsedConstants
-  let heads := reg.exts.toList.foldl (init := ({} : NameMap (String × Nat))) fun map (d, ext, home) =>
-    let rel := d ++ `rel
-    if !used.contains rel then map else match d, env.find? rel with
-    | .str _ key, some (.defnInfo _) =>
-      map.insert rel (if home == n then key else d.toString, ext.arity)
-    | _, _ => map
-  Meta.forallTelescope info.type fun bs concl => do
-    let params ← bs.filterM isRelation
-    let names := params.toList.zipIdx.map fun (b, i) => (b, s!"R{i}")
-    let view : Lean.Expr → Option (Bool × Lean.Expr × Lean.Expr) := fun e =>
-      (e.eq?.map fun (_, l, r) => (true, l, r)) <|>
-        (e.app4? ``LE.le).map fun (_, _, l, r) => (false, l, r)
-    let project := projectLawRel names heads
-    let some (eq, l, r) := view concl | return none
-    let some left ← projectLawSide names heads l r | return none
-    let some right ← projectLawSide names heads r l | return none
-    let mut hyps := []
-    for b in bs do
-      let ty ← Meta.inferType b
-      if ← Meta.isProp ty then
-        let some (eq, l, r) := view ty | return none
-        let some l ← project l | return none
-        let some r ← project r | return none
-        hyps := (l, some (eq, r)) :: hyps
-      else if !params.contains b && !ty.isConstOf ``Rel.Obj && !ty.isSort then
-        return none
-    return some ⟨names.map (·.2), left, right, eq, hyps.reverse⟩
-
-
 /-! ### Lean text of a program's objects and names -/
 
 namespace LeanOut
@@ -2048,9 +1941,9 @@ end LeanOut
 /-- The program `n` named by `id`, read in the scope `s` that left `used`, what it reads (`Expand.emit`): each closed
     definition as the Lean definition `n.x`, its prints, its checks; then its definitions and objects registered,
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
-    comment `stx[0]`, when written, is `n`'s; last, its `lean` theorems `leans` (`elabLean`). -/
+    comment `stx[0]`, when written, is `n`'s. -/
 def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
-    (scope : Option (Name × List OpenDecl) := none) (leans : Array Syntax := #[]) : CommandElabM Unit := do
+    (scope : Option (Name × List OpenDecl) := none) : CommandElabM Unit := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
@@ -2067,8 +1960,7 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   -- `nil` starts at the `1` in scope (`Env.one`) though no token names it, so its home is read too
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
-  let pending ← if leans.isEmpty then pure none else some <$> IO.mkRef (#[] : Array Expand.RelatorObligation)
-  let r ← withRef stx (readAt n prog homes ns os pending)
+  let r ← withRef stx (readAt n prog homes ns os none)
   let thms := r.2.2.2.1
   let inScope := reg.thms.filterMap fun (c, sig) =>
     match c with
@@ -2096,20 +1988,6 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   modifyEnv (Expand.relRegistry.addEntry · (.chain n homes))
   -- once the registry holds `n`'s names: its theorems read in its scope (`scopeRels`), its own names in it
   liftTermElabM (genRels n os prog r)
-  let obligations ← pending.elim (pure #[]) (·.get)
-  if obligations.isEmpty then
-    for s in leans do discard <| elabLean n ns os s
-  else
-    let mut evidence := []
-    for s in leans do
-      let c ← withScope (fun sc => { sc with opts := sc.opts.setBool `Elab.async false }) (elabLean n ns os s)
-      if let some row ← liftTermElabM (lawRow? n c) then
-        let axioms ← liftCoreM (collectAxioms c)
-        unless axioms.contains ``sorryAx do evidence := row :: evidence
-    for obligation in obligations do
-      let missing := Expand.relatorLaws obligation.env prog obligation.name obligation.vars evidence
-      unless missing.isEmpty do throwErrorAt stx "{obligation.error missing}"
-    modifyEnv (Expand.relatorEvidence.addEntry · (n, evidence))
 
 /-- `decl_line% c`: the line the declaration `c` is named at, so a test writes a position in `c`'s text as `c`'s line
     plus an offset, which holds wherever `c` moves in its file. -/
