@@ -140,6 +140,19 @@ theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
       juncRanCompRecip _
     _ = ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) :=
       gradeIsPerm N c k hNk hN hc hd
+/-- q's `<<x` is the rank `(iasc N c)°` for any simple relation `c` over `0..k` -/
+theorem iasc_iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
+    (hc : c° ≫ c ≤ 𝟙) (hd : dom c = range 0 k) :
+    iasc N (iasc N c) = (iasc N c)° :=
+  calc iasc N (iasc N c)
+    _ = (iasc N c)° :=
+      iasc_perm N (iasc N c) k hNk hN
+        (permSimple (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+        (permInj (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+        (permDom (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+        (permRan (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+    _ = (iasc N c)° := rfl
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/
