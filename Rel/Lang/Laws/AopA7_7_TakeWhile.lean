@@ -62,6 +62,11 @@ theorem prefix_iff (xs v : List A.El) : («prefix» : A.L ⟶ A.L) xs v ↔ v <+
   · rintro ⟨t, rfl⟩
     exact ⟨(v, t), (catRP_iff _ _ _).2 rfl, rfl⟩
 
+/-- `prefix` is reflexive, `xs = xs ⧺ []`: `𝟙 ⊑ prefix` -/
+@[rel law] theorem idLePrefix : (𝟙 : A.L ⟶ A.L) ≤ «prefix» := by
+  rintro xs _ rfl
+  exact (prefix_iff xs xs).2 (List.prefix_refl xs)
+
 /-- B&dM p.126, the `nil` half of `prefix = ⦇nil, nil ∪ cons⦈`: the one prefix of `[]` is `[]`. -/
 @[rel law] theorem prefixNil : (nil : Obj.one ⟶ A.L) ≫ «prefix» = nil := by
   funext u w

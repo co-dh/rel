@@ -2,7 +2,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
-import Rel.Lang.Laws.AopA7_5_Van
+import Rel.Lang.Laws.AopA7_7_TakeWhile
 
 rel_module
 
