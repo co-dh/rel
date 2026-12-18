@@ -550,7 +550,22 @@ theorem catRP_iff {C : Obj} (xs ys zs : List C.El) : (⦇𝟙, cons⦈ʳₚ : C.
 section
 variable {C : Obj}
 
-/-- `fold1(w, S) = snoc° ⦇w, S⦈ʳₚ`, the prelude's `fold1`, is `Rel.Lang.fold1Den`: `[a] ↦ w(a)`,
+/-- `fold1(w, S) = ⦇inl, ((𝟙 × inl°) π₁ w ∪ (𝟙 × inr°) S) inr⦈ʳ inr°`, the prelude's `fold1`: the right fold into `1 + B`
+    seeded at `inl`, `w` on the first element it reads, so no universe of `A` is read (owner T); it is `Rel.Lang.fold1Den`. -/
+theorem fold1Tag (w : A ⟶ B) (S : A × B ⟶ B) :
+    (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr° : A.L ⟶ B) = Rel.Lang.fold1Den w S := by
+  have hs : (((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr : A × (Obj.one + B) ⟶ Obj.one + B) =
+      Rel.Lang.fold1StepDen w S := by
+    funext p v
+    obtain ⟨a, u⟩ := p
+    apply propext
+    rw [Rel.Lang.fold1StepDen_iff]
+    rcases u with ⟨⟩ | c <;> rcases v with ⟨⟩ | b <;>
+      simp [prod, π₁, inl, inr, Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.inl, Core.Rel.inr, flip]
+  rw [foldR, Rel.Lang.fold1Den, hs]
+  rfl
+
+/-- `fold1(w, S) = snoc° ⦇w, S⦈ʳₚ`, B&dM's `fold1`, is `Rel.Lang.fold1Den`: `[a] ↦ w(a)`,
     `a :: ys ↦ S(a, fold1(ys))`; the `fold1` laws below are `fold1Den`'s, read through it. -/
 theorem fold1Row (w : A ⟶ B) (S : A × B ⟶ B) : Row.snoc° ≫ ⦇w, S⦈ʳₚ = Rel.Lang.fold1Den w S := by
   have hX : ∀ xs b, (Row.snoc° ≫ ⦇w, S⦈ʳₚ) xs b ↔
@@ -578,25 +593,25 @@ theorem tauRow : (Λ 𝟙 ≫ elems : A ⟶ A.L) = Core.Rel.graph fun a => [a] :
 
 /-- AOP §5.6 (fold1 on non-empty lists): `L(f) fold1(w, S) = fold1(f w, (f × 𝟙) S)`. -/
 @[rel law] theorem fold1Fmap (f : C ⟶ A) (w : A ⟶ B) (S : A × B ⟶ B) :
-    L f ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : C.L × C ⟶ C.L)° ≫ ⦇f ≫ w, (f × 𝟙) ≫ S⦈ʳₚ := by
-  rw [snocRow, snocRow, fold1Row, fold1Row, L, ← Rel.Lang.mapDen_eq_listRelator]
+    L f ≫ (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°) = (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ f ≫ w ⊔ (𝟙 × inr°) ≫ (f × 𝟙) ≫ S) ≫ inr⦈ʳ ≫ inr°) := by
+  rw [fold1Tag, fold1Tag, L, ← Rel.Lang.mapDen_eq_listRelator]
   exact Rel.Lang.fold1Den_fmap f w S
 
 /-- `fold1(w, S) ⊑ fold1(w', S') T` when `w ⊑ w' T` and `(𝟙 × T) S ⊑ S' T`. -/
 @[rel law] theorem fold1Lax {w : A ⟶ B} {S : A × B ⟶ B} {w' : A ⟶ C} {S' : A × C ⟶ C} {T : C ⟶ B}
-    (hw : w ≤ w' ≫ T) (hS : (𝟙 × T) ≫ S ≤ S' ≫ T) : ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w', S'⦈ʳₚ) ≫ T := by
-  rw [snocRow, fold1Row, fold1Row]
+    (hw : w ≤ w' ≫ T) (hS : (𝟙 × T) ≫ S ≤ S' ≫ T) : (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°) ≤ ((⦇(inl : Obj.one ⟶ Obj.one + C), ((𝟙 × inl°) ≫ π₁ ≫ w' ⊔ (𝟙 × inr°) ≫ S') ≫ inr⦈ʳ ≫ inr°)) ≫ T := by
+  rw [fold1Tag, fold1Tag]
   exact Rel.Lang.fold1Den_lax hw hS
 
 /-- `τ elems fold1(w, S) = w`: the singleton has no tail to recurse on. -/
-@[rel law] theorem fold1Tau (w : A ⟶ B) (S : A × B ⟶ B) : (Λ 𝟙 ≫ elems) ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = w := by
-  rw [snocRow, fold1Row, tauRow]
+@[rel law] theorem fold1Tau (w : A ⟶ B) (S : A × B ⟶ B) : (Λ 𝟙 ≫ elems) ≫ (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°) = w := by
+  rw [fold1Tag, tauRow]
   exact Rel.Lang.fold1Den_tau w S
 
 /-- `fold1(w, S)` is the one solution of `X = (τ elems)° w ∪ cons° (𝟙 × X) S`. -/
 @[rel law] theorem fold1UP {w : A ⟶ B} {S : A × B ⟶ B} {X : A.L ⟶ B}
-    (h : X = (Λ 𝟙 ≫ elems)° ≫ w ⊔ cons° ≫ (𝟙 × X) ≫ S) : X = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ := by
-  rw [snocRow, fold1Row]
+    (h : X = (Λ 𝟙 ≫ elems)° ≫ w ⊔ cons° ≫ (𝟙 × X) ≫ S) : X = (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°) := by
+  rw [fold1Tag]
   rw [tauRow] at h
   exact Rel.Lang.fold1Den_UP h
 /-- The prelude's `nonEmpty = dom(at(0))` is the coreflexive on the non-empty arrays. -/
@@ -660,14 +675,14 @@ theorem nonEmptyRow : (dom («at» 0) : A.L ⟶ A.L) = fun xs ys => ys = xs ∧ 
 
 /-- `nonEmpty fold1(w, S) = fold1(w, S)`: `fold1` has no image on `[]`. -/
 @[rel law] theorem fold1NonEmpty (w : A ⟶ B) (S : A × B ⟶ B) :
-    dom («at» 0) ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ := by
-  rw [snocRow, fold1Row, nonEmptyRow]
+    dom («at» 0) ≫ (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°) = (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°) := by
+  rw [fold1Tag, nonEmptyRow]
   exact Rel.Lang.fold1Den_nonEmpty w S
 
 /-- `(𝟙 × nonEmpty) cons fold1(w, S) = (𝟙 × fold1(w, S)) S`: the tail's `fold1` already forces it non-empty. -/
 @[rel law] theorem fold1Cons (w : A ⟶ B) (S : A × B ⟶ B) :
-    (𝟙 × dom («at» 0)) ≫ cons ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ = (𝟙 × ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇w, S⦈ʳₚ) ≫ S := by
-  rw [snocRow, fold1Row, nonEmptyRow]
+    (𝟙 × dom («at» 0)) ≫ cons ≫ (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°) = (𝟙 × (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ w ⊔ (𝟙 × inr°) ≫ S) ≫ inr⦈ʳ ≫ inr°)) ≫ S := by
+  rw [fold1Tag, nonEmptyRow]
   exact Rel.Lang.fold1Den_consNE w S
 end
 
@@ -725,8 +740,8 @@ theorem foldDen (h : Obj.F A B ⟶ B) : (⦇h⦈ : A.L⁺ ⟶ B) =
 
 /-- `⦇h⦈ = toList fold1(inl h, inr h)`, the prelude's form of the fold. -/
 @[rel law] theorem foldRow (h : Obj.F A B ⟶ B) :
-    ⦇h⦈ = toList ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ : A.L × A ⟶ A.L)° ≫ ⦇inl ≫ h, inr ≫ h⦈ʳₚ := by
-  rw [snocRow, fold1Row]; rfl
+    ⦇h⦈ = toList ≫ (⦇(inl : Obj.one ⟶ Obj.one + B), ((𝟙 × inl°) ≫ π₁ ≫ inl ≫ h ⊔ (𝟙 × inr°) ≫ inr ≫ h) ≫ inr⦈ʳ ≫ inr°) := by
+  rw [fold1Tag]; rfl
 
 /-- Cancellation (AOP §3.2): `α ⦇h⦈ = [inl, (𝟙 × ⦇h⦈) inr] h`. -/
 @[rel law] theorem foldCancel (h : Obj.F A B ⟶ B) : Row.α ≫ ⦇h⦈ = [inl, (𝟙 × ⦇h⦈) ≫ inr] ≫ h := by

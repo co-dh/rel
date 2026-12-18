@@ -10,7 +10,8 @@ rel_module
 
 The program is `Rel.Programs.Paragraph` (`start`, `new`, `glue`, `spec`, `step`); `ParagraphDen` reads it on
 elements (`specGraph`, `paraBody`, `paraDom`) and proves para-mono at the paragraph's `Q ≜ R ∩ head head°`
-(`monoNew`, `monoGlue`, premise `hlen`: no word has negative length). -/
+at its integer readings `okZ`, `QZ ≜ RZ ∩ head head°`, `RZ` (`monoNew`, `monoGlue`, premise `hlen`: no word has
+negative length); `ParagraphDen.paraThinningZ` is `paraLaws` there with every premise proved. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.Paragraph
 

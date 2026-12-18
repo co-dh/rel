@@ -137,6 +137,13 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
   | (``Rel.Obj.fix, #[g]) => return .fix {} (← go g)
   | (c, as) =>
     if as.isEmpty then if let some (n, _) ← base? e then return .name {} n
+    -- an object law (`@[rel law]`) outside any `rel_module` written by sum and product (`Obj.F A X = A + A × X`) is read
+    -- as its body, so a row's signature matches it; a fixed point (`tipTree`, its algebra named by it) and a program's
+    -- object (`abbrev Line`) stay their declared names
+    let env ← getEnv
+    let m := ((env.getModuleIdxFor? c).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+    if isRel env c && !(relModExt.getState env).contains m && (← inferType e).isConstOf ``Rel.Obj then
+      if let some b ← unfoldDefinition? e then unless b.consumeMData.isAppOf ``Rel.Obj.fix do return ← go b
     unless isRel (← getEnv) c do throwError "#rel_compile: `{d}`: no Rel object reads {e}"
     let as ← (← explicit e.getAppFn as).mapM go
     return if as.isEmpty then .name {} (short c) else .app {} (short c) as
@@ -516,6 +523,14 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if c.getPrefix == `Rel.Prog.Row then if let some r ← rowAt e c (rowsOf c) then
       -- `$` is written `x $ F`, its target named: Lean's type of the row gives it, as the text does; left out, the
       -- elaborator fixes it only by unification, after the number checks of an inline `⟨a ≫ $, …⟩ ≫ xexp` ran
+      -- `α` and `α°` are the list's unless their objects say `L⁺` or a `fix F`, which the text infers only after the
+      -- row is read (`Elab.constant` defaults to the list): both objects are named from Lean's type
+      if r.sym == alphaNonEmpty.sym || r.sym == alphaNonEmptyConv.sym then
+        let ty ← instantiateMVars (← inferType e)
+        if let (``Rel.Prog.Hom, #[a, b]) := ty.consumeMData.getAppFnArgs then
+          unless a.hasMVar || b.hasMVar do
+            let os := [← oexp d vars a, ← oexp d vars b]
+            return if r.sym == alphaNonEmpty.sym then .op {} .alpha os rs else .op {} (.prim r.sym) os rs
       if r.sym == "$" then
         let ty ← instantiateMVars (← inferType e)
         if let (``Rel.Prog.Hom, #[_, b]) := ty.consumeMData.getAppFnArgs then
@@ -909,8 +924,9 @@ syntax (name := relCompile) "#rel_compile " ident : command
   let mut defs : List (String × List String) := []
   for c in own do
     let d ← try liftTermElabM (decl ps c) catch e => do logErrorAt (← declRef c) e.toMessageData; continue
-    let some (.defn _ n _ b _) := d | keep := keep ++ [c]; continue
-    let ns := match b with | .rel e => e.names | .test e f => e.names ++ f.names
+    let some (.defn _ n pms b _) := d | keep := keep ++ [c]; continue
+    -- a parameter's name is no declaration, though one of the program may share it (`spec (ok)` beside `ok`)
+    let ns := (match b with | .rel e => e.names | .test e f => e.names ++ f.names).filter fun m => !pms.any (·.name == m)
     if let some m := ns.find? fun m => (own.takeWhile (· != c)).any (short · == m) && !defs.any (·.1 == m) && !keep.any (short · == m) then
       logErrorAt (← declRef c) m!"#rel_compile: `{c}` names `{m}`, which is left out"; continue
     -- the definitions `c` reaches, with every object and statement: the program `c` is tried in

@@ -997,6 +997,23 @@ theorem cplRow {B : Obj} (xss : A.L.El) (a : B.El) (l : (A × B).L.El) :
 @[rel law] theorem cplSimple {B : Obj} : (cpl : A.L × B ⟶ (A × B).L)° ≫ cpl ≤ 𝟙 := by
   rintro l l' ⟨⟨xs, b⟩, h, h'⟩; change cpl (xs, b) l at h; rw [cplRow] at h h'; exact h.trans h'.symm
 
+/-- B&dM Ex 8.19: `cpF` is `listPlusCp`'s `cpL`, `inl a ↦ [inl a]`, `inr (a, xs) ↦ [inr (a, x) ∣ x ← xs]` -/
+theorem cpFRow {X : Obj} : (cpF : Obj.F A X.L ⟶ (Obj.F A X).L) = (Lang.listPlusCp A).cpL := by
+  funext x l
+  apply propext
+  rcases x with a | ⟨a, xs⟩ <;>
+    simp [cpF, junc, Core.Rel.junc, Relation.Comp, inl, inr, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Lang.listPlusCp,
+      pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, L, flip]
+  · have h := congrFun (congrFun (Prog.tauRow (A := Obj.F A X)) (Sum.inl a)) l
+    simp only [Relation.Comp, Core.Rel.graph] at h
+    rw [h]; exact Iff.rfl
+  · simp only [fun b => cplRow (B := A) xs a b, exists_eq_left]
+    simp only [Core.listRelator, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
+    show _ ↔ l = xs.map fun x => Sum.inr (a, x)
+    induction xs generalizing l with
+    | nil => cases l <;> simp
+    | cons x xs ih => cases l <;> simp [ih, Relation.Comp, Core.Rel.rpair, Core.Rel.graph]
+
 /-- `cpl` keeps the length of its list: `cpl length = π₁ length` -/
 @[rel law] theorem cplLen {B : Obj} : (cpl : A.L × B ⟶ (A × B).L) ≫ Row.length = π₁ ≫ Row.length := by
   funext p w; obtain ⟨xs, b⟩ := p; apply propext; constructor

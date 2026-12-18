@@ -85,12 +85,12 @@ theorem transS (S : A ⟶ B) : (𝟙 × L (L S)) ≫ (L S × 𝟙) ≫ zip ≫ L
 
 /-- `trans` is lax natural: `L(L(S)) trans ⊑ trans L(L(S))`, by `fold1Lax` after `fold1Fmap`. -/
 theorem transNat (S : A ⟶ B) : L (L S) ≫ trans ≤ trans ≫ L (L S) :=
-  calc L (L S) ≫ trans = L (L S) ≫ ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), zip ≫ L cons⦈ʳₚ := by rel_step [trans, fold1, snoc, cat] rfl
-    _ = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L S ≫ L (Λ 𝟙 ≫ elems), (L S × 𝟙) ≫ zip ≫ L cons⦈ʳₚ := by
+  calc L (L S) ≫ trans = L (L S) ≫ ⦇inl, ((𝟙 × inl°) ≫ π₁ ≫ L (Λ 𝟙 ≫ elems) ⊔ (𝟙 × inr°) ≫ zip ≫ L cons) ≫ inr⦈ʳ ≫ inr° := by rel_step [trans, fold1] rfl
+    _ = ⦇inl, ((𝟙 × inl°) ≫ π₁ ≫ L S ≫ L (Λ 𝟙 ≫ elems) ⊔ (𝟙 × inr°) ≫ (L S × 𝟙) ≫ zip ≫ L cons) ≫ inr⦈ʳ ≫ inr° := by
       rel_step [] (fold1Fmap (L S) (L (Λ 𝟙 ≫ elems)) (zip ≫ L cons))
-    _ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), zip ≫ L cons⦈ʳₚ) ≫ L (L S) :=
+    _ ≤ (⦇inl, ((𝟙 × inl°) ≫ π₁ ≫ L (Λ 𝟙 ≫ elems) ⊔ (𝟙 × inr°) ≫ zip ≫ L cons) ≫ inr⦈ʳ ≫ inr°) ≫ L (L S) :=
       fold1Lax (le_of_eq (transW S)) (transS S)
-    _ = trans ≫ L (L S) := by rel_step [trans, fold1, snoc, cat] rfl
+    _ = trans ≫ L (L S) := by rel_step [trans, fold1] rfl
 
 /-- the seed premise of `qfoldLe`: `tauEstPt` under `L` (the old `tauEst`) -/
 theorem tauEst (R : A.L ⟶ A.L) : L (Λ 𝟙 ≫ elems) ≤ L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
@@ -139,10 +139,10 @@ theorem fusion (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R �
 /-- B&dM p.182 `Qfold_le_genFold`: the greedy paths are among the generated, each the cheapest of its square. -/
 theorem qfoldLe (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :
     qFold R ≤ genFold ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
-  calc qFold R = ((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L (Λ 𝟙 ≫ elems), Q R⦈ʳₚ := by rel_step [qFold, fold1, snoc, cat] rfl
-    _ ≤ (((𝟙 × (Λ 𝟙 ≫ elems)) ≫ ⦇𝟙, cons⦈ʳₚ)° ≫ ⦇L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems), gen⦈ʳₚ) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
+  calc qFold R = ⦇inl, ((𝟙 × inl°) ≫ π₁ ≫ L (Λ 𝟙 ≫ elems) ⊔ (𝟙 × inr°) ≫ Q R) ≫ inr⦈ʳ ≫ inr° := by rel_step [qFold, fold1] rfl
+    _ ≤ (⦇inl, ((𝟙 × inl°) ≫ π₁ ≫ L ((Λ 𝟙 ≫ elems) ≫ Λ 𝟙 ≫ elems) ⊔ (𝟙 × inr°) ≫ gen) ≫ inr⦈ʳ ≫ inr°) ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) :=
       fold1Lax (tauEst R) (fusion R h1 h2)
-    _ = genFold ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by rel_step [genFold, fold1, snoc, cat] rfl
+    _ = genFold ≫ L (∋ ⊓ ((R ⊔ 𝟙) / ∋)°) := by rel_step [genFold, fold1] rfl
 
 /-- B&dM p.182 `cyl_laws`: the cheapest of the greedy paths is a cheapest of all paths. -/
 theorem cylLaws (R : A.L ⟶ A.L) (h1 : prod (𝟙 : A ⟶ A) R ≤ cons ≫ R ≫ cons°) (h2 : R ≫ R ≤ R) :

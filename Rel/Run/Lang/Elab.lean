@@ -2364,7 +2364,7 @@ def Match.bind (r : Match) (k : List (String × OTy) → M Match) : M Match :=
 
 /-- First-order matching of the declared `o` against `t`, extending the instantiation `vs`: a variable takes
     the object it meets, once; a declared object unifies. -/
-def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → M Match
+partial def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → M Match
   | .var _ n, t => match vs.lookup n with
     | none => pure (.ok ((n, t) :: vs))
     | some o => do
@@ -2385,8 +2385,20 @@ def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → OTy → 
     | some (a, _) => pmatch env p vs x a
     | none => pure .no
   | .bag _, _ => pure .no
+  -- a parametric object at a variable not met yet (`Line(W)` in a parameter's type): its body is matched, then each
+  -- argument against what its parameter met there, so the variable is taken from inside the object
+  | o@(.app _ n as), t => do
+    if let some (xs, body) := env.pf? n then
+      if xs.length == as.length && !o.vars.all (vs.lookup · |>.isSome) then
+        match ← pmatch env p [] body t with
+        | .ok ws => return ← (xs.zip as).foldlM (fun r (x, a) => r.bind fun vs => match ws.lookup x with
+            | some o => pmatch env p vs a o
+            | none => pure .no) (Match.ok vs)
+        | _ => return .no
+    let O ← oty env vs o
+    pure (if ← defEq t O then .ok vs else .no)
   -- a declared name or a `⟨θ ↦ A⟩` is one object once resolved, at the variables met so far
-  | o@(.name ..), t | o@(.each ..), t | o@(.app ..), t | o@(.fix ..), t => do
+  | o@(.name ..), t | o@(.each ..), t | o@(.fix ..), t => do
     let O ← oty env vs o
     pure (if ← defEq t O then .ok vs else .no)
 
