@@ -5,7 +5,8 @@ rel_module
 /-! The real-valued statistics of `Rel.Programs.FrameStatCalc` (`avg` `var` `svar` `dev` `sdev` `cov` `scov` `corr`
     `quantile` `genericPercentile` `skewness` `zScore` `valueProportions` `describe`) on integer and `f64` columns,
     against values worked by hand, exact in binary. The `Quant`, `Day` (a date column) and `Flt` (an `f64`
-    column) rows compile on their own. The second moments at `f64` and the `f32` result stay in `TestFrameStatT`. -/
+    column) rows compile on their own; `TestFrameStatF32` pins the refused cast of a mean to `f32`. The second moments
+    at `f64` stay in `TestFrameStatT`. -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameStatCalc
 
@@ -227,3 +228,21 @@ def fae : Obj.one ⟶ F := summarize (L fe ≫ avg (𝟙 : Obj.long ⟶ Obj.long
 end Flt
 
 end Rel.Lang.TestFrameStat
+
+/-! The mean at an `f32` object: `avg` computes in `F = f64`, and `$` from `f64` to `f32` is refused at elaboration
+    (rel-architecture §4 `$`), as not every `f64` value is a `f32` value. Its own namespace, so `#rel_compile` builds
+    this row alone. -/
+namespace Rel.Lang.TestFrameStatF32
+
+abbrev H : Obj := .atom .f32
+-- the mean of 1 4 7 is 4
+def c : Obj.long ⟶ Obj.long := {(0, 1), (1, 4), (2, 7)}
+def m : Obj.one ⟶ H := summarize (L c ≫ avg (𝟙 : Obj.long ⟶ Obj.long)) c ≫ Row.«$»
+
+/--
+error: #rel_compile: `Rel.Lang.TestFrameStatF32.m`: $ from F (f64) to H (f32): not every f64 value is a f32 value, and $ keeps a number's value
+-/
+#guard_msgs in
+#rel_compile prog
+
+end Rel.Lang.TestFrameStatF32

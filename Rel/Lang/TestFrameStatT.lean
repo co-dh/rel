@@ -1,13 +1,9 @@
 import Rel.Programs.FrameGroup
 
 /-! The rows of `TestFrameStat` left in the text front end: the second moments at an `f64` column (`#rel_compile`
-    checks the cast inside `var`, `cov`, `skewness` at it as `import Rel.Programs.FrameGroup
-
- from `f64` to `i64`: "$ from F (f64) to cov#4 (i64):
-    not every f64 value is a i64 value") and the result at an `f32` object (`FrameStatCalc` fixes `F = f64`, and its
-    cast to `f32` is refused: "$ from F (f64) to H (f32): not every f64 value is a f32 value, and $ keeps a number's
-    value"). The mean and quantiles at `f64` and the date column run in `TestFrameStat`; `cumSum` at `f64` is
-    `Row.sums` (`TestFrameTyped`'s `fsx`). -/
+    refuses the cast inside `var`, `cov`, `skewness` from `f64` to `i64`: "$ from F (f64) to cov#4 (i64): not every
+    f64 value is a i64 value"). The mean and quantiles at `f64`, the date column and the refused `f32` mean
+    (`TestFrameStatF32`) are in `TestFrameStat`; `cumSum` at `f64` is `Row.sums` (`TestFrameTyped`'s `fsx`). -/
 
 namespace Rel.Lang.TestFrameStatT
 
@@ -35,14 +31,5 @@ rel_program frameStatFloatT where
     b : N ⟶ F ≜ {(0,1.0),(1,3.0)}
     test summarize(L(⟨a, b⟩) cov, a) = {(∗,0.5)}
     test summarize(L(⟨a, b⟩) corr, a) = {(∗,1.0)}
-
--- the result at an `f32` object: the typed definition fixes `φ` at `H`, whose `sum` adds in `f64` and rounds once
-open Rel.Programs.prelude Rel.Programs.frame Rel.Programs.frameGroup Rel.Programs.frameStat in
-rel_program frameStatF32T where
-    obj N
-    obj H : f32
-    t : N ⟶ N ≜ {(0,1),(1,4),(2,7)}
-    m : 1 ⟶ H ≜ summarize(L(t) avg, t)
-    test m = {(∗,4.0)}
 
 end Rel.Lang.TestFrameStatT
