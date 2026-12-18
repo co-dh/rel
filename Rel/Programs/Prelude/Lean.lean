@@ -95,6 +95,16 @@ theorem iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
           dom (Λ (π₁ ⊔ π₂) ≫ elems ≫ «at» 1 ⊓ π₂) ≫ π₁ ≫ π₂) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° :=
       ranCompRecip _
     _ = p° := gradePerm N p k hNk hN hs hi hd hr
+/-- q's `<<p = p` on a permutation `p` of `0..k` -/
+theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
+    (hs : p° ≫ p ≤ 𝟙) (hi : p ≫ p° ≤ 𝟙)
+    (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
+    iasc N (iasc N p) = p :=
+  calc iasc N (iasc N p)
+    _ = iasc N p° := by rel_step [] (iasc_perm N p k hNk hN hs hi hd hr)
+    _ = (p°)° := iasc_perm N p° k hNk hN (recipSimpleOfInj hi) (recipInjOfSimple hs) (domRecipEq hr) (ranRecipEq hd)
+    _ = p := recipRecip p
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/
