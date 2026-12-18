@@ -135,6 +135,10 @@ scoped infixr:35 " × " => prod
 @[rel law] def toNonEmpty : A.L ⟶ A.L⁺ := toListDen°
 /-- `bagify` (B&dM p.256): a list to the bag of its members; `bagify°` gives every order of a bag. -/
 @[rel law] def bagify : A.L ⟶ A.Bag := bagifyDen
+/-- `bcons` (B&dM p.130): `(a, u) ↦` the bag `u` with `a` put in, Mathlib's `Multiset.cons`. -/
+@[rel law] def bcons : A × A.Bag ⟶ A.Bag := Core.Rel.graph fun p => p.1 ::ₘ p.2
+/-- `bnil` (B&dM p.130): the empty bag. -/
+@[rel law] def bnil : Obj.one ⟶ A.Bag := Core.Rel.graph fun _ => 0
 
 -- N2S
 /-- `{(a, v)}`: the one pair `(a, v)` (note §3, relation literal); the pair's objects come from the expected type. -/
