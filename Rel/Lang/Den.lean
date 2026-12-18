@@ -1250,27 +1250,9 @@ theorem Prim.den_estRow {B : Obj} (T : _root_.Rel (Obj.El (.prod B B)) (Obj.El (
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
-/-- `frontRow` at `[B] ⟶ [B]` given the pair test `T` means `frontDen T`; its definition `Λ(∋ − ∋ (Q − Q°))` means
-    the same where `T` is `τ(Q)` (`Tm.frontDef_den`). -/
-theorem Prim.den_frontRow {B : Obj} (T : _root_.Rel (Obj.El (.prod B B)) (Obj.El (.prod B B))) :
-    Prim.den frontRow (.arr B) (.arr B) [⟨.prod B B, .prod B B, T⟩] = frontDen T := by
-  have ho : frontRow.objs (.arr B) (.arr B) [(.prod B B, .prod B B)] = some [B] := by
-    simp [Prim.objs, Option.orElse, frontRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == frontRow.sym) = some ⟨RowCode.front, fun σ =>
-      Sem.one (X := .prod (σ₁ σ) (σ₁ σ)) (Y := .prod (σ₁ σ) (σ₁ σ)) frontDen⟩ := rfl
-  unfold Prim.den; simp only [List.map_cons, List.map_nil]
-  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
-  simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
-
 /-- `Tm.est Q`, `estRow` given the pair test `Q`, means `estDen` of it (`Prim.den_estRow`). -/
 theorem Tm.est_den (ρ : Val) {B : Obj} (Q : Tm (.prod B B) (.prod B B)) : (Tm.est Q).den ρ = estDen (Q.den ρ) := by
   simp only [Tm.est, Tm.den, Tm.argDen]; exact Prim.den_estRow _
-
-/-- `Tm.front Q`, `frontRow` given the pair test `Q`, means `frontDen` of it (`Prim.den_frontRow`). -/
-theorem Tm.front_den (ρ : Val) {B : Obj} (Q : Tm (.prod B B) (.prod B B)) :
-    (Tm.front Q).den ρ = frontDen (Q.den ρ) := by
-  simp only [Tm.front, Tm.den, Tm.argDen]; exact Prim.den_frontRow _
 
 /-- `succRow` at `ℕ ⟶ ℕ` is `Ew.intStep`'s `u + 1` (`succOn`). -/
 theorem Prim.den_succRow : Prim.den succRow .long .long [] = fun u w => w = Ew.intStep Ew.add Alg.nul u 1 := by
@@ -1300,14 +1282,6 @@ theorem Tm.cut1_succ_den (ρ : Val) (U : Tm .long .long) (hU : ∀ x y, U.den ρ
   constructor
   · rintro ⟨a', h1, w', rfl, h2⟩; obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2; exact ⟨⟨_, h1⟩, rfl, _, h2⟩
   · rintro ⟨⟨v, h1⟩, rfl, v', h2⟩; obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2; exact ⟨_, h1, _, rfl, h2⟩
-
-/-- `Rᴵ`'s definition `⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂` (`Pre.flat`) means `flatDen`: the `(a', b)` of `R` at the key,
-    kept where `a'` is the source, then `b`. -/
-theorem Tm.flat_den (ρ : Val) {I A B : Obj} (R : Tm I (.prod A B)) :
-    (Tm.comp (.pair (.comp .outl R) .outr) (.comp (.dom (.meet (.comp .outl .outl) .outr)) (.comp .outl .outr))).den ρ
-      = flatDen (R.den ρ) := by
-  apply Core.Rel.ext; intro x b
-  simp [Tm.den, Tm.dom_den, flatDen, Core.Rel.rpair, flip, Core.Rel.graph]
 
 /-- **`R × S` is a definition**: `⟨π₁R, π₂S⟩` (`Tm.prod`) means `rprodMap`, each side of a pair through its
     operand (`Rep.rpair_eq_meet_proj` for the pair as a meet of projections). -/

@@ -75,7 +75,7 @@ def useDef (c : Lean.Name) (imported : Bool) (d : Def) : Def :=
       -- a prelude definition with a row of its own runs as that row's constant
       -- given relations, not families, as its parameters are
       let rels := as.filterMap fun | .rel a s _ => some (a, s) | _ => none
-      if c == `Rel.Programs.prelude.P then
+      if c == `Rel.Prelude.prelude.P then
         if let ([.rel f _ _], .rel body s t) := (as, r) then
           return .rel (.power f (if imported then body.at p else body)) s t
       match c, r, row with
@@ -997,7 +997,7 @@ def relatorLaws (env : Env) (prog : Program) (g : String) (xs : List String)
   let G (as : List Expr) : Expr := .app {} g as
   let one : Expr := .op {} .id [] []
   let ones := G (rs.map fun _ => one)
-  let ran (c : Expr) : Expr := .app {} (`Rel.Programs.prelude.ran).toString [c]
+  let ran (c : Expr) : Expr := .app {} (`Rel.Prelude.prelude.ran).toString [c]
   let rows := leanRows ++ prog.filterMap fun
     | .«theorem» _ _ ps e f eq _ hyps .. => some ⟨ps.map (·.name), e, f, eq, hyps⟩
     | _ => none
@@ -1635,20 +1635,6 @@ unsafe def programOfUnsafe {m : Type → Type} [Monad m] [MonadEnv m] [MonadOpti
 /-- The value of the program `n`, a `rel_program` elaborated before. -/
 @[implemented_by programOfUnsafe] opaque programOf {m : Type → Type} [Monad m] [MonadEnv m] [MonadOptions m]
     [MonadError m] (n : Name) : m Program
-
-unsafe def declOfUnsafe (env : Environment) (opts : Options) (c : Name) : Except String Decl :=
-  env.evalConstCheck Decl opts ``Decl c
-
-/-- The declaration `c : Decl` a registered object's constant holds (`Embed.addCut`). -/
-@[implemented_by declOfUnsafe] opaque declOf (env : Environment) (opts : Options) (c : Name) : Except String Decl
-
-/-- The words of the elements of the registered object `c` (`Parse.S.finExt`): its declaration's `ObjDef.words`,
-    read as a program's own are, so an imported finite object ranges as the same-module one does. -/
-def finOfConst (env : Environment) (opts : Options) (c : Name) : Except String (Option (List String)) :=
-  match declOf env opts c with
-  | .ok (.obj _ _ d) => .ok d.words
-  | .ok _ => .error s!"the constant `{c}` is registered as an object but holds no object declaration"
-  | .error m => .error s!"cannot read the object `{c}`: {m}"
 
 /-- The resolver in the namespace `ns` with the `open`s `opens` (module design §2.3): Lean's `resolveGlobalName`
     gives the candidates of a written name, the registry keeps its own; and whether a written prefix is a

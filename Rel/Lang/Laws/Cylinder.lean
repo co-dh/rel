@@ -22,7 +22,7 @@ variable {B : Obj}
 
 /-- The prelude's `nonEmpty`, `dom(at(0))`, as a call. -/
 def Tm.nonEmptyCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
-  .call [] `Rel.Programs.prelude.nonEmpty (some `Rel.Programs.prelude.nonEmpty.conv) os (Tm.dom (Tm.headAt (B := B)))
+  .call [] `Rel.Prelude.prelude.nonEmpty (some `Rel.Prelude.prelude.nonEmpty.conv) os (Tm.dom (Tm.headAt (B := B)))
 
 /-- `nonEmpty` is the coreflexive of the non-empty lists. -/
 theorem Tm.nonEmptyCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.El) :
@@ -38,7 +38,7 @@ theorem Tm.nonEmptyCall_den {B : Obj} {os : List Obj} (ρ : Val) (xs ys : B.arr.
 
 /-- `nonEmpty` at its converse's name, as `al°` elaborates it. -/
 def Tm.nonEmptyConvCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
-  .call [] `Rel.Programs.prelude.nonEmpty.conv (some `Rel.Programs.prelude.nonEmpty) os (Tm.dom (Tm.headAt (B := B)))
+  .call [] `Rel.Prelude.prelude.nonEmpty.conv (some `Rel.Prelude.prelude.nonEmpty) os (Tm.dom (Tm.headAt (B := B)))
 
 /-- `α = [τ, (𝟙×nonEmpty) cons] : A + A×[A] ⟶ [A]`, the constructor of the non-empty list `fix(NE(A))`. -/
 def alTm (A : Obj) (os : List Obj) : Tm (.sum A (.prod A (.arr A))) (.arr A) :=
@@ -136,7 +136,7 @@ def Tm.upCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
 def Tm.downCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
   Tm.call [] `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os
     (.comp (B := .prod (.arr B) (.arr B))
-    (.pair (.comp (B := B) (Tm.lastCall B `Rel.Programs.prelude.last (some `Rel.Programs.prelude.last.conv) os)
+    (.pair (.comp (B := B) (Tm.lastCall B `Rel.Prelude.prelude.last (some `Rel.Prelude.prelude.last.conv) os)
         (.prim (rowOf "τ")))
       (Tm.cutLit B true .outl [1]))
     (.prim (rowOf "cat")))

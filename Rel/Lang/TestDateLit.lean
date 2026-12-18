@@ -17,9 +17,9 @@ open Rel Rel.Prog Rel.Prelude Rel.Db.Csv
 #guard [-719163, 2932897].all fun z => ymd (dayText z) == none
 #guard dayText 19737 == bytes "2024.01.15"
 
--- every byte's char word read back by the `char` atom's reader; a quote and a backslash in their octal form
-#guard (List.range 256).all fun b => Rel.Lang.charOf (bytes (Rel.Lang.charText b.toUInt8)) == some b
-#guard Rel.Lang.charText 34 == "\"\\042\"" && Rel.Lang.charText 92 == "\"\\134\"" && Rel.Lang.charText 78 == "\"N\""
+-- every byte's char word in its octal form read back by the `char` atom's reader, and a plain letter
+#guard (List.range 256).all fun b => Rel.Lang.charOf (bytes s!"\"\\{b / 64}{b / 8 % 8}{b % 8}\"") == some b
+#guard Rel.Lang.charOf (bytes "\"N\"") == some 78
 #guard [bytes "\"\\400\"", bytes "\"\\08\"", bytes "\"\"\"", bytes "N"].all (Rel.Lang.charOf · == none)
 
 /-- 2024.01.15, 1969.12.31, 2024.02.29, 1970.01.01, 1900.01.01, 2000.02.29: 2024-01-01 is 54·365 + 13 leap days

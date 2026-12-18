@@ -34,7 +34,7 @@ UNCHANGED = h=$$( { $(2); } | sha256sum | cut -c1-64); if [ -f $(T)/$(1).pass ] 
 PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
-GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested relcore externs compile-diff prelude-sync
+GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested relcore externs compile-diff
 .PHONY: check cheap main-only snap bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
@@ -268,13 +268,6 @@ relcore: index
 
 # the gates an agent runs before its hand-back: seconds each over the index and the built modules
 cheap: noreduce listban pointfree axioms relcore
-
-# every definition row of the rel_program prelude has a same-named Rel.Prelude declaration, or an entry with its reason
-# in gates/PreludeSync.lean's allow; it reads the rel_program registry, so it builds only the two preludes
-prelude-sync:
-	$(GATE)
-	$(LAKE) build Rel.Programs.Prelude.Source Rel.Programs.Prelude.Lean
-	$(LAKE) env lean $(CURDIR)/gates/PreludeSync.lean
 
 # regenerate an allowlist from what violates today; read the diff before committing it
 bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow: %-allow: index

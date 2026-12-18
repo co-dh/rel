@@ -322,9 +322,6 @@ def Tm.nil {A B : Obj} : Tm A (.arr B) := .prim nilRow
 /-- `est(Q) ≜ ∋ ∩ (∈ \ (Q ∪ 𝟙)°)`, the row `estRow` given the pair test `τ(Q)` (`Tm.est_den`). -/
 def Tm.est {B : Obj} (Q : Tm (.prod B B) (.prod B B)) : Tm (.arr B) B := .arg (.prim estRow) Q
 
-/-- `front(Q) ≜ Λ(∋ − ∋ (Q − Q°))`, the row `frontRow` given the pair test `τ(Q)` (`Tm.front_den`). -/
-def Tm.front {B : Obj} (Q : Tm (.prod B B) (.prod B B)) : Tm (.arr B) (.arr B) := .arg (.prim frontRow) Q
-
 /-- The closed universe `u × v` of a product object, `ran(⟨u, ⊤(v)⟩)`: `u` runs closed and bounds `⊤(v)`, so the
     pair is CROSS of `u`'s values and `v`'s, which `Tab.top` and `Tab.pair` refuse past `crossMax`
     (`Tm.prodUni_den`). -/

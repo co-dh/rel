@@ -218,48 +218,6 @@ theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {
     exact ⟨0, (he 0).2 ⟨rfl, hP 0 (Nat.zero_le _)⟩, (foldDen_iter (X := .long) _ xs 0 _).2 ⟨Int64.ofNat, rfl,
       fun t ht => (hS _ _ _).2 ⟨hP t (by omega), (step t (by omega)).symm, hP (t + 1) (by omega)⟩, rfl⟩⟩
 
-/-- **The definition `⦇[0, plus]⦈` of `sum` on `TU` from the word `0` is `sum`'s fold kept in `TU`**, at any atom
-    `t`, `P` every value or an initial segment `0…k`: its elements and result in `P` and `stepAt t add` folded from
-    `0`. At every value nothing is cut; on `0…k` the prefix sums of its elements rise from `0` to the result
-    (`chain_in`), so all are in `P` iff it is. -/
-theorem plus_iff {t : QAtomicType} {TU : _root_.Rel (Obj.El (.atom t)) (Obj.El (.atom t))} {P : (Obj.atom t).El → Prop}
-    (hP : (∀ x, P x) ∨ Seg (.atom t) P) (hU : ∀ x y, TU x y ↔ x = y ∧ P x) (xs : List (Obj.atom t).El)
-    (w : (Obj.atom t).El) :
-    (∃ v, (v = QAtomicType.ofBits t 0 ∧ P (QAtomicType.ofBits t 0)) ∧
-        foldDen (E := .atom t) (V := .atom t) (fun _ b => b = v) (arithDen t Ew.add TU) xs w) ↔
-      (∀ x ∈ xs, P x) ∧ P w ∧
-        foldDen (E := .atom t) (V := .atom t) (fun _ b => b = QAtomicType.ofBits t 0) (stepAt t Ew.add) xs w := by
-  have hd : ∀ x, (∃ v, TU x v) ↔ P x := fun x =>
-    ⟨fun ⟨_, h⟩ => ((hU _ _).1 h).2, fun h => ⟨x, (hU _ _).2 ⟨rfl, h⟩⟩⟩
-  have hA : ∀ a x b, arithDen t Ew.add TU (a, x) b ↔ P a ∧ P x ∧ stepAt t Ew.add (a, x) b ∧ P b := fun a x b => by
-    rw [arithDen_iff]
-    constructor
-    · rintro ⟨h1, h2, v', hs, hv⟩; obtain ⟨rfl, hw⟩ := (hU _ _).1 hv; exact ⟨(hd _).1 h1, (hd _).1 h2, hs, hw⟩
-    · rintro ⟨h1, h2, hs, hw⟩; exact ⟨(hd _).2 h1, (hd _).2 h2, b, hs, (hU _ _).2 ⟨rfl, hw⟩⟩
-  constructor
-  · rintro ⟨_, ⟨rfl, h0⟩, hf⟩
-    obtain ⟨g, hg0, hs, rfl⟩ := (foldDen_iter (X := .atom t) (Y := .atom t) _ xs _ w).1 hf
-    have hs := fun s hs' => (hA _ _ _).1 (hs s hs')
-    refine ⟨fun x hx => ?_, ?_, (foldDen_iter (X := .atom t) (Y := .atom t) _ xs _ _).2
-      ⟨g, hg0, fun s hs' => (hs s hs').2.2.1, rfl⟩⟩
-    · obtain ⟨s, hs', rfl⟩ := List.getElem_of_mem hx; exact (hs s hs').2.1
-    · rcases Nat.eq_zero_or_pos xs.length with e | e
-      · rw [e, hg0]; exact h0
-      · have := (hs (xs.length - 1) (by omega)).2.2.2; rwa [show xs.length - 1 + 1 = xs.length by omega] at this
-  · rintro ⟨hE, hw, hf⟩
-    obtain ⟨g, hg0, hs, rfl⟩ := (foldDen_iter (X := .atom t) (Y := .atom t) _ xs _ w).1 hf
-    have hP' : ∀ s ≤ xs.length, P (g s) := by
-      rcases hP with hall | hseg
-      · exact fun s _ => hall _
-      cases t <;> first | exact (hseg : False).elim | skip
-      exact (chain_in (.inr hseg) g xs.length fun hI => ⟨by rw [hg0]; decide, fun s hs' => by
-        obtain ⟨-, -, h1, h2, e⟩ := (stepDen_add_iff _ _ _).1 (hs s hs')
-        have := hI.1 _ (hE _ (List.getElem_mem hs'))
-        rw [e, Int64.toInt_add]; simp only [Int.bmod]; split <;> omega⟩).2 hw
-    refine ⟨_, ⟨rfl, hg0 ▸ hP' 0 (Nat.zero_le _)⟩, (foldDen_iter (X := .atom t) (Y := .atom t) _ xs _ _).2
-      ⟨g, hg0, fun s hs' => (hA _ _ _).2 ⟨hP' s (by omega), hE _ (List.getElem_mem hs'), hs s hs', hP' (s + 1) (by omega)⟩,
-        rfl⟩⟩
-
 /-- **`plus` cut to a coreflexive `U` is `arithDen`**: `(U×U) plus U` (`Tm.cut2`) keeps both operands and the sum
     in `U`. -/
 theorem Tm.cut2_plus_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t)) (hU : ∀ x y, U.den ρ x y → x = y) :
@@ -294,14 +252,6 @@ theorem sumDen_fold {t : QAtomicType} (hf : t ∉ sumRow.native) :
     sumDen t = foldDen (E := .atom t) (V := .atom t) (fun _ b => b = QAtomicType.ofBits t 0) (stepAt t Ew.add) := by
   cases t <;> first | rfl | exact absurd (by decide) hf
 
-/-- `sumRow` at `[t] ⟶ t` is `sumDen t`. -/
-theorem Prim.den_sumRow {t : QAtomicType} : Prim.den sumRow (.arr (.atom t)) (.atom t) [] = sumDen t := by
-  have ho : ∀ ps, sumRow.objs (.arr (.atom t)) (.atom t) ps = some [.atom t] := by
-    simp [Prim.objs, Option.orElse, sumRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == sumRow.sym) = some ⟨RowCode.sum, fun σ _ => sumAt (σ₁ σ)⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
-
 /-- `flatRow` at `I×A ⟶ B` given `R : I ⟶ A×B` is `flatDen`. -/
 theorem Prim.den_flatRow {I A B : Obj} (T : _root_.Rel (Obj.El I) (Obj.El (.prod A B))) :
     Prim.den flatRow (.prod I A) B [⟨I, .prod A B, T⟩] = flatDen T := by
@@ -312,19 +262,6 @@ theorem Prim.den_flatRow {I A B : Obj} (T : _root_.Rel (Obj.El I) (Obj.El (.prod
       Sem.one (X := σ₁ σ) (Y := .prod (σ₂ σ) (σ.getD 2 .long)) flatDen⟩ := rfl
   unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
-
-/-- `foldIRow` at `I×[E] ⟶ V` given `e : I ⟶ V×V`, `S : (I×V)×E ⟶ I×V` is `foldIDen`. -/
-theorem Prim.den_foldIRow {I E V : Obj} (Te : _root_.Rel (Obj.El I) (Obj.El (.prod V V))) (TS : _root_.Rel (Obj.El (.prod (.prod I V) E)) (Obj.El (.prod I V))) :
-    Prim.den foldIRow (.prod I (.arr E)) V [⟨I, .prod V V, Te⟩, ⟨.prod (.prod I V) E, .prod I V, TS⟩] =
-      foldIDen Te TS := by
-  have ho : ∀ ps, foldIRow.objs (.prod I (.arr E)) V ps = some [I, V, E] := by
-    simp [Prim.objs, Option.orElse, foldIRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == foldIRow.sym) = some ⟨RowCode.foldI, fun σ =>
-      Sem.two (X := σ₁ σ) (Y := .prod (σ₂ σ) (σ₂ σ)) (X₂ := .prod (.prod (σ₁ σ) (σ₂ σ)) (σ.getD 2 .long))
-        (Y₂ := .prod (σ₁ σ) (σ₂ σ)) foldIDen⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
-  simp only [Sem.two]; exact dif_pos ⟨rfl, rfl, rfl, rfl⟩
 
 /-- `F(U)` at `[V] ⟶ [V]`, `U` the coreflexive on `P`: the lists whose elements are all in `P`. -/
 theorem Prim.den_mapRow_corefl {V : Obj} {TU : _root_.Rel (Obj.El V) (Obj.El V)} {P : V.El → Prop} (hU : ∀ x y, TU x y ↔ x = y ∧ P x)

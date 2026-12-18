@@ -1,7 +1,21 @@
 module
 
 public import Rel.Lang.PreludeRows
-public import Rel.Programs.Prelude.Source
+public import Rel.Run.Lang.Embed
+public import Rel.Run.Lang.Expand
+public import Rel.Lang.GenSound
+public import Rel.Lang.ConvSpec
+public import Rel.Lang.RowDen
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Laws.Absorb
+public import Rel.Lang.Den
+public import Rel.Core.Allegory
+public import Rel.Lang.Laws.Ecomp
+public import Rel.Lang.Laws.EstMap
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Lang.Laws.PermConv
+public import Rel.Core.Fix
+public import Rel.Core.Step
 
 @[expose] public section
 
@@ -42,35 +56,5 @@ theorem Tm.concatDef_row (ρ : Val) {B : Obj} (xss : Obj.El (.arr (.arr B))) (ys
     | nil => intro acc; simp
     | cons x xss ih => intro acc; simp [ih]
   rw [gen]; simp
-
-/-- **`concat`'s text means the row** (Q3 = H): the body the prelude elaborates, `prelude.concat.body`, at any objects
-    `σ` (`Tm.instObj`), means `concat` there. Its fold seed is `ran(U nil)` at the one-point universe `U`, a
-    coreflexive on `[]`, where `concatDef` seeds `nil`; `foldDen` asks only that the seed have a source, so they agree. -/
-@[rel_unfold Rel.Programs.prelude.concat]
-theorem Tm.concatDef_den {B : Obj} :
-    Prim.den (rowOf "concat") B.arr.arr B.arr [] =
-      (rel_body% (Rel.Programs.prelude.concat.body.instObj [.general] [B])).den Val.empty := by
-  apply Eq.symm
-  apply Core.Rel.ext
-  intro x y
-  exact tie [.general] [B] Val.empty rfl x y
-where
-  tie (ph : List QAtomicType) (σ : List Obj) (ρ : Val)
-      {t' : Tm (.arr (.arr ((Obj.atom .general).inst ph σ))) (.arr ((Obj.atom .general).inst ph σ))}
-      (ht : Rel.Programs.prelude.concat.body.instObj ph σ = .ok t') (xss) (ys) :
-      t'.den ρ xss ys ↔ Prim.den (rowOf "concat") (.arr (.arr ((Obj.atom .general).inst ph σ)))
-        (.arr ((Obj.atom .general).inst ph σ)) [] xss ys := by
-    obtain rfl := Except.ok.inj ht
-    rw [← Tm.concatDef_row ρ xss ys]
-    simp only [Tm.concatDef, Tm.den, Tm.nil, Prim.den_nilRow]
-    change foldDen _ (Prim.den (rowOf "cat") _ _ []) xss ys ↔ _
-    rw [foldDen_iff, foldDen_iff]
-    refine exists_congr fun l => exists_congr fun hl => and_congr_left' ?_
-    change (∃ a, Prim.den ranRow _ _ [⟨Obj.one, .arr ((Obj.atom .general).inst ph σ), Tm.den ρ (Tm.uni (Gen.oneV false 1).fst) ≫
-      Prim.den nilRow Obj.one (.arr ((Obj.atom .general).inst ph σ)) []⟩] a _) ↔ _
-    rw [Prim.den_ranRow, Prim.den_nilRow]
-    simp only [Tm.den, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, nilDen]
-    simp
-    exact fun _ => ⟨⟨0, by simp⟩⟩
 
 end Rel.Lang

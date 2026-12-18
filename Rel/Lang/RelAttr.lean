@@ -2,12 +2,13 @@ import Mathlib.Logic.Relation
 import Mathlib.Order.BooleanAlgebra.Basic
 import Rel.Core.Step
 import Rel.Run.Lang.Expand
-import Rel.Run.Lang.Grammar
+import Rel.Run.Lang.Parse
+import Lean
 
 /-! The Rel constants of a program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6), the vocabulary
     check on their elaborated statements and bodies, and the linter of a program module. A `rel_module`'s
     declarations are Rel and carry no attribute; `@[rel law]` marks a base law outside `Rel.Programs`, and
-    `@[rel]`/`@[rel den]` mark the declarations of a module still written against the old `rel_program` prelude. -/
+    `@[rel]`/`@[rel den]` mark a Rel declaration outside a `rel_module`. -/
 
 namespace Rel.Lang
 open Lean Meta Elab Command
@@ -26,16 +27,6 @@ initialize denExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun s n => s.insert n
     addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
-
-/-- The program modules written against the old `rel_program` prelude: `Rel.Programs.Prelude.Source` and every
-    module importing it, read off the import headers (a module follows its imports). -/
-def oldMods (env : Environment) : NameSet := Id.run do
-  let src := `Rel.Programs.Prelude.Source
-  let mut s : NameSet := {}
-  for m in env.header.moduleNames, d in env.header.moduleData do
-    if m == src || d.imports.any (s.contains ·.module) then s := s.insert m
-  if env.mainModule == src || env.header.moduleNames.contains src then s := s.insert env.mainModule
-  return s
 
 /-- The modules that declared themselves a Rel program by `rel_module`, in any directory. -/
 initialize relModExt : SimplePersistentEnvExtension Name NameSet ←
@@ -84,9 +75,6 @@ syntax (name := relModule) "rel_module" : command
 
 @[command_elab relModule] def elabRelModule : CommandElab := fun stx => do
   let env ← getEnv
-  if (oldMods env).contains env.mainModule then
-    throwErrorAt stx "rel_module: {env.mainModule} is written against the old `rel_program` prelude \
-      (`Rel.Programs.Prelude.Source`); port it first"
   let before ← declsIn ⟨0, stx.getPos?.getD 0⟩
   unless before.isEmpty do
     logErrorAt stx m!"rel_module: {(before.map (·.1)).qsort Name.lt} are declared before it and go unchecked; put `rel_module` first"
@@ -322,11 +310,8 @@ initialize coreLaws : IO.Ref NameSet ← IO.mkRef {}
 
 /-- The program-module linter; the obligations are the declarations each command adds, not the marked ones. In a
     `rel_module` every declaration is Rel: its statement and body pass the vocabulary check, a theorem is proved by one
-    `calc` and is no one-step calc restating one theorem or definition. A module under `Rel.Programs` is a `rel_module`
-    unless it is written against the old `rel_program` prelude (`oldMods`); there a definition carries `@[rel]`, a
-    `@[rel] theorem` is proved by one `calc`, an unmarked theorem is plain Lean the kernel checks and `@[rel den]`
-    admits any proof. A definition `rel_program` made is admitted by the registry entry its elaborator writes
-    (`Expand.relRegistry`), never by its type: a hand `def : Program` has no rel_program check. -/
+    `calc` and is no one-step calc restating one theorem or definition. A module under `Rel.Programs` is a
+    `rel_module`. The program `#rel_compile` made is admitted by the registry entry it writes (`Expand.relRegistry`). -/
 def progLinter : Linter where
   run := fun stx => do
     let env ← getEnv
@@ -346,9 +331,7 @@ def progLinter : Linter where
     unless marked || prog do return
     let some rng := stx.getRange? | return
     let decls ← declsIn rng
-    -- legacy until ported (PLAN M1-M4); the obligation is every module, the exception names what makes it old
-    let old := !marked && (oldMods env).contains env.mainModule
-    if !marked && !old then
+    if !marked then
       for (c, _) in decls do
         logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule}, which has no `rel_module`"
       return
@@ -368,21 +351,11 @@ def progLinter : Linter where
         -- the obligations are the theorems; a Core definition is pointwise by design (`Rel.comp`)
         unless info matches .thmInfo _ do continue
         coreLog.modify (·.push (c, none))
-      if marked then
-        -- the program `#rel_compile` made is admitted by its registry entry; a `rel_program` written here is not
-        if stx.isOfKind `Rel.Lang.Compile.relCompile && (Expand.relRegistry.getState env).progs.any (·.1 == c) then continue
-        if let some (r, m) ← liftTermElabM (vocabError? c fun n => rel n || isCore env n || coreVocab.contains n) then
-          fail c stx r m
-        if info matches .thmInfo _ then thms := thms.push c
-        continue
-      match relKind? env c, info with
-      | none, .thmInfo _ => pure ()
-      | none, .defnInfo _ => unless (Expand.relRegistry.getState env).progs.any (·.1 == c) do
-        logErrorAt stx m!"`{c}` is defined in the program module {env.mainModule} without `@[rel]`, and no \
-          `rel_program` made it"
-      | none, _ => logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule} without `@[rel]`"
-      | some false, .thmInfo _ => unless (denExt.getState env).contains c do thms := thms.push c
-      | _, _ => pure ()
+      -- the program `#rel_compile` made is admitted by its registry entry
+      if stx.isOfKind `Rel.Lang.Compile.relCompile && (Expand.relRegistry.getState env).progs.any (·.1 == c) then continue
+      if let some (r, m) ← liftTermElabM (vocabError? c fun n => rel n || isCore env n || coreVocab.contains n) then
+        fail c stx r m
+      if info matches .thmInfo _ then thms := thms.push c
     for thm in thms do
       -- a Rel theorem is written as one: one a `structure`, `instance` or attribute generated is reported, never skipped
       let some d := stx.find? (·.isOfKind ``Parser.Command.theorem) | do

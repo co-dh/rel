@@ -216,14 +216,6 @@ theorem foldUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.
   exact ⟨fun hX => Rel.Core.thm63_unique (foldF E).membership _ (Rel.Core.inductive_of_acc (foldWf E)) hX
     (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
 
-/-- Universal property of `fold(e, S)` over `[nil, cons]`: `foldrStep` has the one fixed point `foldrDen`. -/
-theorem foldrUP {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V))
-    (X : _root_.Rel (Obj.El (.arr E)) (Obj.El V)) : X = foldrStep Te TS X ↔ X = foldrDen Te TS := by
-  show X = foldrStep Te TS X ↔ X = mu (foldrStep Te TS)
-  rw [foldrStep_eq]
-  exact ⟨fun hX => Rel.Core.thm63_unique (foldrF E).membership _ (Rel.Core.inductive_of_acc (foldrWf E)) hX
-    (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm, fun e => e ▸ (Rel.Core.Rel.mu_fix (Rel.Core.hyloStep_mono _ _ _)).symm⟩
-
 /-- `⦇e,S⦈ = hylo([nil,snoc]°, [⊤ ran(e), S])`: the fold is the least fixed point of `c F(X) h`. -/
 theorem fold_eq_hylo {E V : Obj} (Te : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) :
     foldDen Te TS = mu (hyloStep (foldF E).relator.toMonoRelator (foldC E) (foldH Te TS)) := by
@@ -281,24 +273,6 @@ theorem pairComp_den {A B C D : Obj} (ρ : Val) (R : Tm A C) (S : Tm B D) :
     (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ = rprodMap (R.den ρ) (S.den ρ) := by
   funext p q
   simp [Tm.den, rpair, rprodMap, graph]
-
-/-- The denotation of the prelude's left fold equation is the fixed-point premise of `foldUP`. -/
-theorem Tm.foldUP_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod V E) V} {X : Tm (.arr E) V}
-    (ρ : Val)
-    (h : X.den ρ = (Tm.join (.comp (Tm.closedNil E).conv e)
-      (.comp (.comp (.prim (rowOf "unsnoc")) (.pair (.comp .outl X) (.comp .outr .id))) S)).den ρ) :
-    X.den ρ = (Tm.fold (Tm.ran e) S).den ρ := by
-  refine (foldUP (E := E) (V := V) ((Tm.ran e).den ρ) (S.den ρ) (X.den ρ)).1 ?_
-  simpa only [foldStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_unsnoc, Relation.comp_assoc] using h
-
-/-- The denotation of the prelude's right fold equation is the fixed-point premise of `foldrUP`. -/
-theorem Tm.foldrUP_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {X : Tm (.arr E) V}
-    (ρ : Val)
-    (h : X.den ρ = (Tm.join (.comp (Tm.closedNil E).conv e)
-      (.comp (.comp (.prim (rowOf "uncons")) (.pair (.comp .outl .id) (.comp .outr X))) S)).den ρ) :
-    X.den ρ = (Tm.foldr (Tm.ran e) S).den ρ := by
-  refine (foldrUP (E := E) (V := V) ((Tm.ran e).den ρ) (S.den ρ) (X.den ρ)).1 ?_
-  simpa only [foldrStep, ↓foldSeed_den, ↓pairComp_den, Tm.den, Prim.den_uncons, Relation.comp_assoc] using h
 
 /-! ### `fold1(w,S)` on plain relations: every `fold1` law is proved here once; the `Tm` laws and rows cite it -/
 

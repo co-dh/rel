@@ -3,7 +3,23 @@ module
 public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Elems
 public import Rel.Lang.Laws.Relator
-public import Rel.Lang.PreludeCat
+public import Rel.Lang.PreludeRows
+public import Rel.Lang.PreludeConcat
+public import Rel.Lang.PreludeLoop
+public import Rel.Run.Lang.Embed
+public import Rel.Run.Lang.Expand
+public import Rel.Lang.GenSound
+public import Rel.Lang.ConvSpec
+public import Rel.Lang.RowDen
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Den
+public import Rel.Core.Allegory
+public import Rel.Lang.Laws.Ecomp
+public import Rel.Lang.Laws.EstMap
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Lang.Laws.PermConv
+public import Rel.Core.Fix
+public import Rel.Core.Step
 public import Rel.Lang.HomAttr
 public import Rel.Lang.PreludeOrd
 
@@ -49,29 +65,8 @@ open scoped Rel.Core.Rel
     (h : ∀ v, (∃ a, T a v) ↔ ∃ a, T' a v) : foldDen T S = foldDen T' S := by
   funext xs w; apply propext; rw [foldDen_start, foldDen_start (Te := T')]
   exact exists_congr fun v => and_congr_left' (h v)
-/-- The prelude's `cat` fold is `++`: `Tm.catDef_den` read at the `.rel` the prelude elaborates to. -/
-@[rel_hom] theorem cat_rel {X0 : Obj} : @Rel.Programs.prelude.cat.rel X0 = Core.Rel.graph fun p => p.1 ++ p.2 := by
-  exact (Rel.Programs.prelude.cat.den Val.empty).symm.trans ((Tm.catDef_den (B := X0)).symm.trans (Prim.den_cat ..))
 
 -- a coreflexive is its own converse: a printed `Q°` of a `range` meets the certificate's `Q`
 attribute [rel_hom] Core.Rel.corefl_recip
-
-/-- **The fused row `≤`/`<` given `U` is the prelude's text** `⟨dom U, ⊤ dom U⟩ ≫ le ≫ π₂` (`lt`) at an integer-stored
-    atom: the rewrite `HomLit.ordRelPrelude` applies where a certificate chose the row and the printed text the prelude. -/
-theorem ordRelDen_prelude {t : QAtomicType} (s : Bool) (hi : t.intOrd = true) (U : _root_.Rel (Obj.atom t).El (Obj.atom t).El) :
-    ordRelDen s (.atom t) U = Relation.Comp (Core.Rel.rpair (Eq ⊓ Relation.Comp U (flip U)) (Relation.Comp ⊤ (Eq ⊓ Relation.Comp U (flip U))))
-      (Relation.Comp (if s then @Rel.Programs.prelude.lt.rel (.atom t) else @Rel.Programs.prelude.le.rel (.atom t)) (Core.Rel.graph Prod.snd)) := by
-  have h : (if s then @Rel.Programs.prelude.lt.rel (.atom t) else @Rel.Programs.prelude.le.rel (.atom t)) = ordDen s (.atom t) := by
-    -- the prelude's `lt`/`le` unfolded to the row's order test (`Tm.ltUnfold`, `Tm.leDef_den`)
-    cases s
-    · exact (Rel.Programs.prelude.le.den Val.empty).symm.trans
-        (((Tm.leDef_den [.general] [.atom t] Val.empty rfl).2 t rfl hi).trans (Prim.den_cmpRow_le ..))
-    · exact (Rel.Programs.prelude.lt.den Val.empty).symm.trans ((Tm.ltUnfold hi).symm.trans (Prim.den_cmpRow_lt ..))
-  rw [h, ordRelDen_eq]
-  funext a b; apply propext
-  simp only [ordDen_iff, Relation.Comp, Core.Rel.rpair, Core.Rel.graph, flip, Pi.inf_apply, inf_Prop_eq, Pi.top_apply, Prop.top_eq_true, true_and]
-  constructor
-  · rintro ⟨⟨v, hv⟩, ⟨w, hw⟩, ho⟩; exact ⟨(a, b), ⟨⟨rfl, v, hv, hv⟩, b, rfl, w, hw, hw⟩, (a, b), ⟨rfl, ho⟩, rfl⟩
-  · rintro ⟨⟨x, y⟩, ⟨⟨rfl, v, hv, -⟩, _, rfl, w, -, hw⟩, _, ⟨rfl, ho⟩, rfl⟩; exact ⟨⟨v, hv⟩, ⟨w, hw⟩, ho⟩
 
 end Rel.Lang

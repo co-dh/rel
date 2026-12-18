@@ -76,46 +76,4 @@ theorem Gen.atom_bnd {n : USize} {ws : List Nat} {hw : QAtomicType.i64.width.isS
   obtain ⟨g1, g2⟩ := Lang.Gen.atom_get_bound h1 (-2 ^ 62 + 1) (2 ^ 62 - 1) h2 i
   exact ⟨by omega, by omega⟩
 
-/-- **`safe shape = safe fused`**: on a `safe` list `prefix sum` and the fold `⦇[zero, ⊤zero ∪ plus]⦈ʳ` agree at every
-    suffix, so the outer `(𝟙÷∋)E(suffix)E(·)est(≥)` agrees. `T` is the one-row table of `zero`, `U` the universe of the
-    sums, its words below `2 ^ 62`, `EST` the `est(≥)`. -/
-theorem Tm.toFused_den {T : Tab .one (.atom .i64)} {n : USize} {ws : List Nat} {hw : QAtomicType.i64.width.isSome = true}
-    {EST : Tm (.arr (.atom .i64)) (.atom .i64)}
-    (hn : T.n.toNat = 1 := by first | decide | simp [Rel.Lang.Gen.relV, USize.toNat_ofNat_of_lt_32])
-    (hb : ∀ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 → ∀ i, Bnd (U.row i) := by
-      intro U hU i; rw [hU]; exact Rel.Lang.Gen.atom_bnd (i := i))
-    (ρ : Val) :
-    Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni (Gen.atom .i64 n ws hw).1)))
-      (Tm.outerTm (Tm.comp (Tm.prim (rowOf "prefix")) (Tm.sumTm T (Tm.uni (Gen.atom .i64 n ws hw).1))) EST)) =
-    Tm.den ρ (Tm.comp (Tm.safeTm (Tm.sumTm T (Tm.uni (Gen.atom .i64 n ws hw).1)))
-      (Tm.outerTm (Tm.foldr (Tm.ran (Tm.val T))
-        (.join (.comp (.top (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst)) (Tm.val T))
-          (Tm.cut2 (arithRow "plus") (Tm.uni (Gen.atom .i64 n ws hw).1)))) EST)) := by
-  obtain ⟨U, hUe⟩ : ∃ U : Vals (.atom .i64) n, U = (Gen.atom .i64 n ws hw).1 := ⟨_, rfl⟩
-  rw [← hUe] at ⊢
-  replace hb := hb U hUe
-  have hUb : ∀ a b, (Tm.uni U).den ρ a b → a = b ∧ Bnd a := by
-    rintro a b ⟨i, rfl, rfl⟩
-    exact ⟨rfl, hb i⟩
-  have hU : ∀ a b, (Tm.uni U).den ρ a b → a = b := fun a b h => (hUb a b h).1
-  obtain ⟨z, hz0⟩ := Tab.entire_of_one T hn ()
-  have hz : ∀ u, (∃ a, (Tm.ran (Tm.val T)).den ρ a u) ↔ u = z := fun u =>
-    (Tm.ran_seed_iff ρ (Tm.val T) u).trans
-      ⟨fun ⟨t, ht⟩ => Tab.simple_of_one T hn ht hz0, fun h => h ▸ ⟨(), hz0⟩⟩
-  have hS := Tm.cut2_plus_den ρ (Tm.uni U) hU
-  have hSum := Tm.sumTm_den ρ T (Tm.uni U) hU
-  funext xs w; apply propext
-  rw [Tm.safeComp_den, Tm.safeComp_den, Tm.outerSetJ_den, Tm.outerSetJ_den]
-  refine and_congr_right fun hg => Tm.outer_congr ρ EST _ _ xs (fun s hs v => ?_) w
-  have hgs : SumGood (foldDen ((Tm.ran (Tm.val T)).den ρ) (arithDen .i64 Ew.add ((Tm.uni U).den ρ))) s := by
-    rw [hSum] at hg; exact hg.infix hs.isInfix
-  have := Tm.prefixFuse_good_den ρ (Tm.val T) (Tm.cut2 (arithRow "plus") (Tm.uni U))
-    (SumGood (foldDen ((Tm.ran (Tm.val T)).den ρ) (arithDen .i64 Ew.add ((Tm.uni U).den ρ))))
-    (fun ys zs h => SumGood.prefix ys zs h) (fun x xs h => SumGood.tail x xs h)
-    (fun x _ w => by rw [hS]; exact foldAdd_hc hUb _ x w)
-    (fun x ys y hg v w hv => by rw [hS] at hv ⊢; exact foldAdd_ha hUb hz x y ys hg v w hv) s hgs v
-  simp only [Tm.den] at this ⊢
-  rw [hSum, hS] at *
-  exact this
-
 end Rel.Lang
