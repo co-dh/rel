@@ -2,6 +2,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.PartyDen
 
 rel_module
 
@@ -81,6 +82,60 @@ theorem partyMono (R : A.L ⟶ A.L) (C : A.L.L ⟶ A.L) (hh : (𝟙 × R°) ≫ 
           rel_step [] (Core.Rel.rpair_rprodMap ((𝟙 × L π₂ ≫ C) ≫ cons) (π₂ ≫ L (π₁ ⊔ π₂) ≫ C) R° R°)
     _ = ⟨(𝟙 × L π₂ ≫ C) ≫ cons, π₂ ≫ L (π₁ ⊔ π₂) ≫ C⟩ ≫ (R × R)° := by
           rel_step [] (Core.BiRelator.map_recip Core.BiRelator.prod R R)
+
+open Rel.Programs.companyParty in
+/-- **partySet** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.177, companion 07-optimisation.typ "Planning a
+    company party"): the parties of an employee of `E.U`, as sets, are the sets under him with no one beside his boss.
+    The premises are PartyCalc's tests `bossSimple` (`B°B ⊑ 𝟙`, two subtrees are disjoint) and `partyDom`
+    (`E.U ⊑ dom(party(B))`, no cycle below). On `E.U` the fold is the uncut one (`partyCut`), whose parties are the
+    independent sets under `e` (`partySetForest`, from `Lang.partySet_sem`). -/
+theorem partySet (B : E ⟶ E) (hs : B° ≫ B ≤ 𝟙) (hd : E.U ≤ dom (party B)) :
+    E.U ≫ party B ≫ setify = E.U ≫ Λ (under B) ≫ elems ≫ subseq ≫ (𝟙 - dom (∋ ⊓ ∋ ≫ B)) ≫ setify :=
+  calc E.U ≫ party B ≫ setify = E.U ≫ uncutParty B ≫ setify := by rel_step [] (partyCut B hd)
+    _ = E.U ≫ Λ (under B) ≫ elems ≫ subseq ≫ (𝟙 - dom (∋ ⊓ ∋ ≫ B)) ≫ setify := by rel_step [] (partySetForest B hs hd)
+
+open Rel.Programs.companyParty in
+/-- **cMax** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.178, companion 07-optimisation.typ "Planning a
+    company party"): the larger of the best include/exclude costs `c(B, r)` is the cost of a best party. The premises
+    are PartyCalc's tests `ratingSimple` (`r°r ⊑ 𝟙`), `bossIn` (`B ⊑ E.U B`, the recursion stays in `E.U`), `partyLam`
+    (each employee's parties form a list) and `partyCost` (every party costs a word of `N`). On `E.U` `c` is the uncut
+    fold of `tally` read as `Lang.ST` (`cCut`), `max` is `Lang.MX`, and `uncutMax` (from `Lang.cMax_sem`) gives a best
+    party's cost; `lamEst` and `costEq` read `best` and `cost` back. -/
+theorem cMax (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B) (hl : E.U ≤ dom (Λ (party B)))
+    (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ c B r ≫ (N.U × N.U) ≫ Row.max ≫ N.U = E.U ≫ best B r ≫ cost r :=
+  calc E.U ≫ c B r ≫ (N.U × N.U) ≫ Row.max ≫ N.U = E.U ≫ uncutC B r ≫ (N.U × N.U) ≫ Row.max ≫ N.U := by
+        rel_step [] (cCut B r hb)
+    _ = E.U ≫ uncutC B r ≫ Lang.MX inN := by rel_step [] maxEq
+    _ = E.U ≫ Lang.lamDen (party B) ≫ Lang.estR r inN ≫ Lang.Cost r inN := by rel_step [] (uncutMax B r hr hb hl hc)
+    _ = E.U ≫ best B r ≫ Lang.Cost r inN := by rel_step [best] (lamEst (party B) r)
+    _ = E.U ≫ best B r ≫ cost r := by rel_step [] (costEq r)
+
+open Rel.Programs.companyParty in
+/-- **gfoldBest** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.178, companion 07-optimisation.typ "Planning a
+    company party"): the better part of the greedy pair `gfold(B, r)` is a best party. Premises as `cMax`. On `E.U`
+    `gfold` is the uncut fold of `Lang.SG` (`gfoldCut`), `lamEst` reads `est(R(r)°)` as `Lang.estR`, and `uncutGreedy`
+    (from `Lang.gfoldBest_sem`) makes the pick a best party. -/
+theorem gfoldBest (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B) (hl : E.U ≤ dom (Λ (party B)))
+    (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ gfold B r ≫ Λ choose ≫ est (R r)° ≤ E.U ≫ best B r :=
+  calc E.U ≫ gfold B r ≫ Λ choose ≫ est (R r)° = E.U ≫ uncutG B r ≫ Λ choose ≫ est (R r)° := by
+        rel_step [] (gfoldCut B r hb)
+    _ = E.U ≫ uncutG B r ≫ Lang.lamDen choose ≫ Lang.estR r inN := by rel_step [] (lamEst choose r)
+    _ ≤ E.U ≫ Lang.lamDen (party B) ≫ Lang.estR r inN := by rel_step [] (uncutGreedy B r hr hb hl hc)
+    _ = E.U ≫ best B r := by rel_step [best] (lamEst (party B) r)
+
+open Rel.Programs.companyParty in
+/-- **guestsBest** of the program `Rel/Programs/PartyCalc.lean` (B&dM §7.3 p.178, companion 07-optimisation.typ
+    "Planning a company party"): the guests of an employee form, as a set, a best party. Premises as `cMax` and
+    `partyDom` (`E.U ⊑ dom(party(B))`). `guestsLaw` (from `Lang.guestsBest_sem`, with `win` and `guests` read by
+    `winCB` and `guestsIff`) gives a best party of the guests; `lamEst` reads `best` back. -/
+theorem guestsBest (B : E ⟶ E) (r : E ⟶ N) (hr : r° ≫ r ≤ 𝟙) (hb : B ≤ E.U ≫ B) (hd : E.U ≤ dom (party B))
+    (hl : E.U ≤ dom (Λ (party B))) (hc : E.U ≫ party B ≤ party B ≫ dom (cost r)) :
+    E.U ≫ Λ (guests B r) ≤ E.U ≫ best B r ≫ setify :=
+  calc E.U ≫ Λ (guests B r) ≤ E.U ≫ Lang.lamDen (party B) ≫ Lang.estR r inN ≫ (setify : E.L ⟶ E.P) := by
+        rel_step [] (guestsLaw B r hr hb hd hl hc)
+    _ = E.U ≫ best B r ≫ setify := by rel_step [best] (lamEst (party B) r)
 
 end Rel.Programs.Aop
 

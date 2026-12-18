@@ -946,4 +946,11 @@ open Core.PowerAllegory in
     rw [← Quot.out_eq m] at this
     exact this
 
+/-- `nil` relates anything to the empty array. -/
+theorem nilIff {B C : Obj} (q : B.El) (l : C.L.El) : (nil : B ⟶ C.L) q l ↔ l = [] := by
+  simp only [nil, rel_den, rel_hom]; exact Iff.rfl
+/-- `snoc` appends the item. -/
+theorem snocIff {B : Obj} (p : (B.L × B).El) (l : B.L.El) : (snoc : B.L × B ⟶ B.L) p l ↔ l = p.1 ++ [p.2] := by
+  unfold snoc cat; rw [Prog.snocRow]; simp [Row.snoc, Core.Rel.graph]
+
 end Rel.Prelude

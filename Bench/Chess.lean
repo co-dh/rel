@@ -90,15 +90,15 @@ def i (B Pin W k : Sq ⟶ Sq) : Sq ⟶ Sq := (𝟙 - ran Pin) ≫ B ≫ (𝟙 �
 
 /-- A board's rows. -/
 def mem : Bd ⟶ Sq × Pc := elems ≫ ∋
-/-- The board `on`. -/
-def b : Bd ⟶ Bd := ran (Λ (Sq.U ≫ ⊤ ≫ Sq.U ≫ ⟨𝟙, on⟩))
+/-- The board `on`: the program's one input, a parameter, so a test runs it on another board. -/
+def b (on : Sq ⟶ Pc) : Bd ⟶ Bd := ran (Λ (Sq.U ≫ ⊤ ≫ Sq.U ≫ ⟨𝟙, on⟩))
 def kb : Bd ⟶ Sq × Sq := k⟪mem⟫
 def fb : Bd ⟶ Sq × Sq := f⟪mem⟫
 def Bb : Bd ⟶ Sq × Sq := B⟪mem⟫
-def Wb : Bd ⟶ Sq × Sq := b ≫ W⟪mem⟫
-def Pinb : Bd ⟶ Sq × Sq := b ≫ Pin⟪mem⟫
+def Wb (on : Sq ⟶ Pc) : Bd ⟶ Sq × Sq := b on ≫ W⟪mem⟫
+def Pinb (on : Sq ⟶ Pc) : Bd ⟶ Sq × Sq := b on ≫ Pin⟪mem⟫
 /-- The board, when it is mate: the end. -/
-def Ω : Bd ⟶ Bd := b - dom a⟪kb, fb, Wb⟫ - dom i⟪Bb, Pinb, Wb, kb⟫
+def Ω (on : Sq ⟶ Pc) : Bd ⟶ Bd := b on - dom a⟪kb, fb, Wb on⟫ - dom i⟪Bb, Pinb on, Wb on, kb⟫
 
 /-- A board, each white move on it. -/
 def c : Bd ⟶ Bd × (Sq × Sq) := ⟨𝟙, M⟪mem⟫⟩
@@ -107,16 +107,19 @@ def A (on : Sq ⟶ Pc) (m : Sq ⟶ Sq) : Sq ⟶ Pc := (𝟙 - dom m - ran m) ≫
 /-- The board after the move. -/
 def mv : Bd × (Sq × Sq) ⟶ Sq × Pc := A⟪π₁ ≫ mem, π₂⟫
 /-- The moves on `b`. -/
-def j : Bd × (Sq × Sq) ⟶ Bd × (Sq × Sq) := ran (b ≫ c)
+def j (on : Sq ⟶ Pc) : Bd × (Sq × Sq) ⟶ Bd × (Sq × Sq) := ran (b on ≫ c)
 def k₁ : Bd × (Sq × Sq) ⟶ Sq × Sq := k⟪mv⟫
 def f₁ : Bd × (Sq × Sq) ⟶ Sq × Sq := f⟪mv⟫
 def B₁ : Bd × (Sq × Sq) ⟶ Sq × Sq := B⟪mv⟫
-def W₁ : Bd × (Sq × Sq) ⟶ Sq × Sq := j ≫ W⟪mv⟫
-def Pin₁ : Bd × (Sq × Sq) ⟶ Sq × Sq := j ≫ Pin⟪mv⟫
+def W₁ (on : Sq ⟶ Pc) : Bd × (Sq × Sq) ⟶ Sq × Sq := j on ≫ W⟪mv⟫
+def Pin₁ (on : Sq ⟶ Pc) : Bd × (Sq × Sq) ⟶ Sq × Sq := j on ≫ Pin⟪mv⟫
 /-- The moves that mate. -/
-def mate : Bd × (Sq × Sq) ⟶ Bd × (Sq × Sq) := j - dom a⟪k₁, f₁, W₁⟫ - dom i⟪B₁, Pin₁, W₁, k₁⟫
+def mate (on : Sq ⟶ Pc) : Bd × (Sq × Sq) ⟶ Bd × (Sq × Sq) :=
+  j on - dom a⟪k₁, f₁, W₁ on⟫ - dom i⟪B₁, Pin₁ on, W₁ on, k₁⟫
 /-- Each mating move, the piece it moves. -/
-def m : Sq × Sq ⟶ Pc := ran (mate ≫ π₂) ≫ π₁ ≫ on
+def m (on : Sq ⟶ Pc) : Sq × Sq ⟶ Pc := ran (mate on ≫ π₂) ≫ π₁ ≫ on
+/-- The mating moves on the program's own board. -/
+def m₀ : Sq × Sq ⟶ Pc := m on
 
 /--
 warning: #rel_compile: no `Rel.Programs.chess.rt.den`: simp leaves both sides with the same constants, arranged differently
@@ -179,11 +182,13 @@ warning: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: simp leaves the run t
 ---
 warning: #rel_compile: no `Rel.Programs.chess.mate.den`: simp: out of heartbeats
 ---
-warning: #rel_compile: no `Rel.Programs.chess.m.den`: simp: out of heartbeats -/
+warning: #rel_compile: no `Rel.Programs.chess.m.den`: simp: out of heartbeats
+---
+warning: #rel_compile: no `Rel.Programs.chess.m₀.den`: simp: out of heartbeats -/
 #guard_msgs in
 #rel_compile prog
 
 -- the one mate: the rook on b1 (square 1) to b8 (square 57)
-#guard (prog.m.map Tab.toList).toOption == some [((1, 57), 3)]
+#guard (prog.m₀.map Tab.toList).toOption == some [((1, 57), 3)]
 
 end Rel.Programs.chess

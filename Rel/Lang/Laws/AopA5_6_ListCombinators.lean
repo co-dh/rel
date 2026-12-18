@@ -1,3 +1,4 @@
+import Rel.Lang.Laws.ListDen
 import Rel.Lang.Laws.AopS2_10
 import Rel.Lang.Laws.LamTotal
 import Rel.Lang.Laws.AopA5_3
@@ -33,33 +34,6 @@ theorem foldrDen_sublist {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.
       · exact ⟨w, (ih w).2 h1, (hS x w w).2 (Or.inr rfl)⟩
       · subst hr
         exact ⟨r, (ih r).2 h2, (hS x r _).2 (Or.inl rfl)⟩
-
-/-- The left fold with step `u ++ [x] ∨ u` from `[]` relates `xs` to its sublists. -/
-theorem foldDen_sublist {E : Obj} {Te : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))}
-    {TS : _root_.Rel (Obj.El (.prod (.arr E) E)) (Obj.El (.arr E))} (hTe : ∀ v, (∃ a, Te a v) ↔ v = [])
-    (hS : ∀ u x v, TS (u, x) v ↔ v = u ++ [x] ∨ v = u) (xs w : List E.El) : foldDen Te TS xs w ↔ w.Sublist xs := by
-  obtain ⟨n, hn⟩ : ∃ n, xs.length = n := ⟨_, rfl⟩
-  induction n generalizing xs w with
-  | zero =>
-    obtain rfl := List.length_eq_zero_iff.1 hn
-    rw [foldDen_empty, hTe]; exact List.sublist_nil.symm
-  | succ n ih =>
-    obtain ⟨L, x, rfl⟩ := (List.eq_nil_or_concat xs).resolve_left (by rintro rfl; simp at hn)
-    rw [List.concat_eq_append] at *
-    have hL : L.length = n := by simpa using hn
-    rw [foldDen_snoc, List.sublist_append_iff]
-    constructor
-    · rintro ⟨u, hu, h⟩
-      rcases (hS u x w).1 h with rfl | rfl
-      · exact ⟨u, [x], rfl, (ih L u hL).1 hu, List.Sublist.refl _⟩
-      · exact ⟨_, [], by simp, (ih L _ hL).1 hu, List.nil_sublist _⟩
-    · rintro ⟨l₁, l₂, rfl, h₁, h₂⟩
-      rcases List.sublist_cons_iff.1 h₂ with h3 | ⟨r, hr, h4⟩
-      · obtain rfl := List.sublist_nil.1 h3
-        exact ⟨l₁, (ih L l₁ hL).2 h₁, (hS l₁ x _).2 (Or.inr (by simp))⟩
-      · obtain rfl := List.sublist_nil.1 h4
-        subst hr
-        exact ⟨l₁, (ih L l₁ hL).2 h₁, (hS l₁ x _).2 (Or.inl rfl)⟩
 
 /-- The prelude's `subseq ≜ ⦇[nil, snoc ∪ π₁]⦈` as `Tm.den` reads it. -/
 abbrev Tm.subseqSnoc (B : Obj) : Tm (.arr B) (.arr B) :=
