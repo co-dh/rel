@@ -1,6 +1,4 @@
 import Rel.Lang.Laws.PartyCostSem
-import Rel.Lang.PreludeRows
-import Rel.Core.Fix
 import Rel.Lang.Laws.LamTotal
 
 /-! # The parties as sets, read pointwise (B&dM §7.3), below both preludes

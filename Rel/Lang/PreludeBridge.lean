@@ -3,23 +3,8 @@ module
 public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Elems
 public import Rel.Lang.Laws.Relator
-public import Rel.Lang.PreludeRows
 public import Rel.Lang.PreludeConcat
 public import Rel.Lang.PreludeLoop
-public import Rel.Run.Lang.Embed
-public import Rel.Run.Lang.Expand
-public import Rel.Lang.GenSound
-public import Rel.Lang.ConvSpec
-public import Rel.Lang.RowDen
-public import Rel.Lang.Laws.Power
-public import Rel.Lang.Den
-public import Rel.Core.Allegory
-public import Rel.Lang.Laws.Ecomp
-public import Rel.Lang.Laws.EstMap
-public import Rel.Lang.Laws.FoldUP
-public import Rel.Lang.Laws.PermConv
-public import Rel.Core.Fix
-public import Rel.Core.Step
 public import Rel.Lang.HomAttr
 public import Rel.Lang.PreludeOrd
 

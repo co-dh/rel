@@ -1,8 +1,6 @@
 module
 
 public import Rel.Run.Lang.Expand
-public import Rel.Run.Lang.Parse
-public import Lean
 public import Rel.Run.Alpha
 public import Rel.Run.Distinct
 -- v4.33: `run_elab` and `#guard` evaluate at compile time, so what they run is imported `meta`
