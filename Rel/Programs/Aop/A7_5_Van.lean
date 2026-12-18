@@ -3,6 +3,7 @@ import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
 import Rel.Lang.Laws.AopA7_7_TakeWhile
+import Rel.Programs.Aop.A5_6_Perm
 
 rel_module
 
@@ -17,7 +18,7 @@ Not ported:
 - RH_eq_strict (1749), R_eq (1687): need `length°` at `[[α]]`, which has no universe.
 - partition_cata (1721): `partition` is a host function on `ConsList`.
 - old_eq (1816), prog_le_greedy (2043), secure_bmax (1767), secure_prefix (1761), van_7_19..21
-  (1961-1963), van_mono (1956), van_mono_new (1915), van_strict_old (2015), van_fusion_cond (1826), van_laws (2034),
+  (1961-1963; for 7.21 `old` over a `secure` parameter and its `R` half `oldR` are written), van_mono (1956), van_mono_new (1915), van_strict_old (2015), van_fusion_cond (1826), van_laws (2034),
   van_spec (1732): not yet written; `secure` reads the amounts as `Obj.long` under a `Num.U` premise (owner R), and
   van_7_21's calc needs point-free laws for `old` on a `cons°`-split schedule (it keeps `ℓ` and the head prefix).
 
@@ -97,5 +98,53 @@ theorem van718 : (𝟙 × (⊤ : A.L.L ⟶ A.L.L)) ≫ new ≤ new ≫ H :=
     _ ≤ (Λ 𝟙 ≫ elems × 𝟙) ≫ cons ≫ «at» 0 ≫ «prefix»° ≫ («at» 0)° := by rel_step [] (idLePrefix (A := A))
     _ ≤ new ≫ H := by rel_step [new, H]
         (le_sup_left (α := A.L.L ⟶ A.L.L) (a := «at» 0 ≫ «prefix»° ≫ («at» 0)°) (b := (nil (A := Obj.one))° ≫ nil))
+
+/-- B&dM p.185 `old ≜ (𝟙 × cons°) assocl ((cons secure) × 𝟙) cons`, the coreflexive `secure` a parameter: glue the
+    item onto the first segment where the longer segment stays secure. -/
+def old (s : A.L ⟶ A.L) : A × A.L.L ⟶ A.L.L := (𝟙 × cons°) ≫ Perm.assocl ≫ ((cons ≫ s) × 𝟙) ≫ cons
+
+/-- companion §7.5.3 (7.21), the head `old` leaves: `old ⊑ (𝟙 × at(0)) cons secure at(0)°` — the first segment of the
+    result is the item before the old first segment, and it passed `secure`. -/
+theorem oldHead (s : A.L ⟶ A.L) : old s ≤ (𝟙 × «at» 0) ≫ cons ≫ s ≫ («at» 0)° :=
+  calc old s ≤ (𝟙 × cons°) ≫ Perm.assocl ≫ ((cons ≫ s) × 𝟙) ≫ π₁ ≫ («at» 0)° := by
+        rel_step [old] (consLeAt (A := A.L))
+    _ ≤ (𝟙 × cons°) ≫ Perm.assocl ≫ π₁ ≫ cons ≫ s ≫ («at» 0)° := by
+        rel_step [] (prodCompFst (A := A × A.L) (B := A.L) (C := A.L.L) (D := A.L.L) (cons ≫ s) 𝟙)
+    _ ≤ (𝟙 × cons°) ≫ (𝟙 × π₁) ≫ cons ≫ s ≫ («at» 0)° := by
+        rel_step [Perm.assocl] (pairFstLe (A := A × A.L) (B := A.L.L) (C := A × (A.L × A.L.L))
+          (pair π₁ (π₂ ≫ π₁)) (π₂ ≫ π₂))
+    _ = (𝟙 × cons° ≫ π₁) ≫ cons ≫ s ≫ («at» 0)° := by
+        rel_step [] (prodComp (A := A) (B := A) (E := A.L.L) (P := A.L × A.L.L) (C := A) (Q := A.L) 𝟙 𝟙 cons° π₁)
+    _ = (𝟙 × cons° ≫ cons ≫ «at» 0) ≫ cons ≫ s ≫ («at» 0)° := by rel_step [] (consAt (A := A.L))
+    _ ≤ (𝟙 × «at» 0) ≫ cons ≫ s ≫ («at» 0)° := by rel_step [] (consSimple (A := A.L))
+
+/-- companion §7.5.3 (7.21), `old` keeps the length: `old ⊑ π₂ ℓ ℓ°` for an entire `ℓ` with `cons ℓ = π₂ ℓ u` (the
+    book's `ℓ = length`, `u = succ`). -/
+theorem oldLen {C : Obj} (s : A.L ⟶ A.L) (ℓ : A.L.L ⟶ C) (u : C ⟶ C) (h1 : π₂ ≫ ℓ ≫ u ≤ cons ≫ ℓ)
+    (h2 : cons ≫ ℓ ≤ π₂ ≫ ℓ ≫ u) (h5 : dom ℓ = 𝟙) : old s ≤ π₂ ≫ ℓ ≫ ℓ° :=
+  calc old s ≤ old s ≫ ℓ ≫ ℓ° := by rel_step [] (idLeOfEntire h5)
+    _ ≤ (𝟙 × cons°) ≫ Perm.assocl ≫ ((cons ≫ s) × 𝟙) ≫ π₂ ≫ ℓ ≫ u ≫ ℓ° := by rel_step [old] h2
+    _ ≤ (𝟙 × cons°) ≫ Perm.assocl ≫ π₂ ≫ ℓ ≫ u ≫ ℓ° := by
+        rel_step [] (prodCompSnd (A := A × A.L) (B := A.L) (C := A.L.L) (D := A.L.L) (cons ≫ s) 𝟙)
+    _ ≤ (𝟙 × cons°) ≫ π₂ ≫ π₂ ≫ ℓ ≫ u ≫ ℓ° := by
+        rel_step [Perm.assocl] (pairSndLe (A := A × A.L) (B := A.L.L) (C := A × (A.L × A.L.L))
+          (pair π₁ (π₂ ≫ π₁)) (π₂ ≫ π₂))
+    _ ≤ π₂ ≫ cons° ≫ π₂ ≫ ℓ ≫ u ≫ ℓ° := by
+        rel_step [] (prodCompSnd (A := A) (B := A) (C := A.L.L) (D := A.L × A.L.L) 𝟙 cons°)
+    _ ≤ π₂ ≫ cons° ≫ cons ≫ ℓ ≫ ℓ° := by rel_step [] h1
+    _ ≤ π₂ ≫ ℓ ≫ ℓ° := by rel_step [] (consSimple (A := A.L))
+
+/-- companion §7.5.3 (7.21), its `R` half: `old° (𝟙 × R) old ⊑ R` for `R = ℓ O ℓ°` — `old` keeps `ℓ` (`oldLen`), so two
+    results stand where the two schedules stood. -/
+theorem oldR {C : Obj} (s : A.L ⟶ A.L) (ℓ : A.L.L ⟶ C) (O u : C ⟶ C) (h1 : π₂ ≫ ℓ ≫ u ≤ cons ≫ ℓ)
+    (h2 : cons ≫ ℓ ≤ π₂ ≫ ℓ ≫ u) (h5 : dom ℓ = 𝟙) (h6 : ℓ° ≫ ℓ ≤ 𝟙) :
+    (old s)° ≫ (𝟙 × ℓ ≫ O ≫ ℓ°) ≫ old s ≤ ℓ ≫ O ≫ ℓ° :=
+  calc (old s)° ≫ (𝟙 × ℓ ≫ O ≫ ℓ°) ≫ old s ≤ (π₂ ≫ ℓ ≫ ℓ°)° ≫ (𝟙 × ℓ ≫ O ≫ ℓ°) ≫ π₂ ≫ ℓ ≫ ℓ° := by
+        rel_step [] (oldLen s ℓ u h1 h2 h5)
+    _ ≤ ℓ ≫ ℓ° ≫ π₂° ≫ π₂ ≫ ℓ ≫ O ≫ ℓ° ≫ ℓ ≫ ℓ° := by
+        rel_step [] (prodCompSnd (A := A) (B := A) (C := A.L.L) (D := A.L.L) 𝟙 (ℓ ≫ O ≫ ℓ°))
+    _ ≤ ℓ ≫ ℓ° ≫ ℓ ≫ O ≫ ℓ° ≫ ℓ ≫ ℓ° := by rel_step [] (outrSimple (A := A) (B := A.L.L))
+    _ ≤ ℓ ≫ O ≫ ℓ° ≫ ℓ ≫ ℓ° := by rel_step [] h6
+    _ ≤ ℓ ≫ O ≫ ℓ° := by rel_step [] h6
 
 end Rel.Programs.Aop

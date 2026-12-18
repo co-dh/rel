@@ -67,6 +67,17 @@ theorem prefix_iff (xs v : List A.El) : («prefix» : A.L ⟶ A.L) xs v ↔ v <+
   rintro xs _ rfl
   exact (prefix_iff xs xs).2 (List.prefix_refl xs)
 
+/-- the empty list has no head: `nil at(0) = ⊥` -/
+@[rel law] theorem nilAt {X : Obj} : (nil : X ⟶ A.L) ≫ «at» 0 = ⊥ := by
+  funext x a; apply propext; constructor
+  · rintro ⟨l, hl, h⟩; rw [(nil_iff x l).1 hl] at h; simp [«at»] at h
+  · intro h; exact (h : False).elim
+
+/-- a prefix of the tail gives a prefix of the list: `(𝟙 × prefix°) cons ⊑ cons prefix°` -/
+@[rel law] theorem consPrefixRecip : (𝟙 × «prefix»°) ≫ (cons : A × A.L ⟶ A.L) ≤ cons ≫ «prefix»° := by
+  rintro ⟨x, xs⟩ _ ⟨⟨y, ys⟩, ⟨rfl, h⟩, rfl⟩
+  exact ⟨x :: xs, rfl, (prefix_iff _ _).2 (List.cons_prefix_cons.2 ⟨rfl, (prefix_iff _ _).1 h⟩)⟩
+
 /-- B&dM p.126, the `nil` half of `prefix = ⦇nil, nil ∪ cons⦈`: the one prefix of `[]` is `[]`. -/
 @[rel law] theorem prefixNil : (nil : Obj.one ⟶ A.L) ≫ «prefix» = nil := by
   funext u w
