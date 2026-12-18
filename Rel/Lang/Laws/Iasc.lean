@@ -13,6 +13,12 @@ variable {A B : Obj}
 @[rel law] theorem ranCompRecip (R : A ⟶ B) : ran R ≫ R° = R° :=
   Core.Rel.ext fun b a => ⟨fun ⟨_, h, hr⟩ => h.1 ▸ hr, fun h => ⟨b, ⟨rfl, a, h, h⟩, h⟩⟩
 
+/-- Eliminating `ran R ≫` in `[p ≫ p°, p° ≫ p]` for `p = ran R ≫ R°`. -/
+@[rel law] theorem juncRanCompRecip (R : A ⟶ A) :
+    ([(ran R ≫ R°) ≫ (ran R ≫ R°)°, (ran R ≫ R°)° ≫ (ran R ≫ R°)] : A + A ⟶ A) =
+    ([R° ≫ R, R ≫ R°] : A + A ⟶ A) := by
+  rw [ranCompRecip R]; rfl
+
 /-- `(R°)° = R`: involution of converse, named for `rel_step` calc chains. -/
 @[rel law] theorem recipRecip (R : A ⟶ B) : (R°)° = R := rfl
 
