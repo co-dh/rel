@@ -177,7 +177,7 @@ theorem atIx_wf {n : USize} {X : Vals (.prod (.arr B) .long) n} {t : Tab (.prod 
   obtain ⟨⟨m, lo, hi, f⟩, k⟩ := X
   simp only [Tab.atIx, bind, Except.bind] at h
   okSplit
-  obtain rfl := Except.ok.inj h; exact ⟨Vals.gather_wf ‹_› hX, Vals.gather_wf ‹_› hX.1.2.2.2⟩
+  obtain rfl := Except.ok.inj h; exact ⟨Vals.gather_wf ‹_› hX, Vals.gather_wf ‹_› hX.1.2.2.2.1⟩
 
 /-- **The row `at` keeps `Tab.WF`**: `atIx` at the `i64` index, no table elsewhere. -/
 theorem atRow_wf {N : Obj} {n : USize} {X : Vals (.prod (.arr B) N) n} {t : Tab (.prod (.arr B) N) B}
@@ -256,7 +256,7 @@ theorem nil_wf {n : USize} {D : Vals A n} {t : Tab A (.arr B)} (h : Tab.nil D = 
   unfold Tab.nil at h; simp only [bind, Except.bind] at h
   split at h; · cases h
   rename_i z hz; split at h; · cases h
-  obtain rfl := Except.ok.inj h; refine ⟨hD, trivial, trivial, fun i _ => ?_, Vals.none_wf _ ‹_›⟩
+  obtain rfl := Except.ok.inj h; refine ⟨hD, trivial, trivial, fun i _ => ?_, Vals.none_wf _ ‹_›, Arr.zeros_valid hz, Arr.zeros_valid hz⟩
   simp [ColB.get, Arr.zeros_get hz]
 
 /-- **`lamOf` keeps `Tab.WF`**: `lamOf_canon`'s cells, clamped to the payload's rows. -/
@@ -345,7 +345,7 @@ theorem tails_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.arr (.arr
   have wL := lamOf_wf hL hX (uncat_wf hU hX)
   obtain ⟨Ln, Lk, m, lo, hi, f⟩ := L
   simp only [pure, Except.pure, Except.ok.injEq] at h; subst h
-  exact ⟨wL.1, wL.2.1, wL.2.2.1, wL.2.2.2.1, wL.2.2.2.2.2⟩
+  exact ⟨wL.1, wL.2.1, wL.2.2.1, wL.2.2.2.1, wL.2.2.2.2.1.2, wL.2.2.2.2.2⟩
 
 theorem sumOn_wf {u : QAtomicType} {n : USize} {X : Vals (.arr (.atom u)) n} {t : Tab (.arr (.atom u)) (.atom u)}
     (h : Tab.sumOn X = .ok t) (hX : Vals.WF X) : t.WF := by
@@ -363,8 +363,8 @@ theorem sum_wf : {V : Obj} → {n : USize} → {X : Vals (.arr V) n} → {t : Ta
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hRa, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hSb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hRb, h⟩ := h
-    have ha : Vals.WF (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1⟩
-    have hb : Vals.WF (A := .arr B) (n := n) ⟨m, lo, hi, f.2⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.2⟩
+    have ha : Vals.WF (A := .arr A) (n := n) ⟨m, lo, hi, f.1⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1.1, hX.2.2.2.2⟩
+    have hb : Vals.WF (A := .arr B) (n := n) ⟨m, lo, hi, f.2⟩ := ⟨hX.1, hX.2.1, hX.2.2.1, hX.2.2.2.1.2, hX.2.2.2.2⟩
     exact pair_wf h (comp_wf hRa ⟨hX, ha⟩ (sum_wf hSa ha)) (comp_wf hRb ⟨hX, hb⟩ (sum_wf hSb hb))
   | .arr _, _, _, _, h, _ | .set _, _, _, _, h, _ | .nonEmpty _, _, _, _, h, _ | .vec _ _, _, _, _, h, _ | .sum _ _, _, _, _, h, _
   | .fix _, _, _, _, h, _ | .bag _, _, _, _, h, _ => by
@@ -375,7 +375,7 @@ theorem setify_wf {n : USize} {X : Vals (.arr B) n} {t : Tab (.arr B) (.set B)} 
     (hX : Vals.WF X) : t.WF := by
   obtain ⟨G, u, k, m, lo, hi, f, hG, hS, rfl, -, hasc⟩ := setify_parts h hX
   have wU := lamOf_wf hS hX (mem_wf hG hX)
-  exact ⟨wU.1, wU.2.1, wU.2.2.1, wU.2.2.2.1, wU.2.2.2.2, fun i _ => hasc i⟩
+  exact ⟨wU.1, wU.2.1, wU.2.2.1, wU.2.2.2.1, wU.2.2.2.2.1, fun i _ => hasc i, wU.2.2.2.2.2⟩
 
 /-- **`bagify X` keeps `Tab.WF`**: `lamOf`'s clauses, and each cell's keys non-decreasing, its `(element, offset)`
 cell being strictly ascending (`lamOf_den`) and a pair ordered first by its element (`Obj.lt_prod`). -/
@@ -385,7 +385,7 @@ theorem bagify_wf {n : USize} {X : Vals (.arr B) n} {T : Tab (.arr B) (.bag B)}
   have wt := memAt_wf ht hX
   have wU := lamOf_wf hS hX (canon_wf hr wt)
   have hl := lamOf_den hr hS hX (canon_wf hr wt) wt
-  refine ⟨wU.1, wU.2.1, wU.2.2.1, wU.2.2.2.1, wU.2.2.2.2.1, fun i _ => ?_⟩
+  refine ⟨wU.1, wU.2.1, wU.2.2.1, wU.2.2.2.1, wU.2.2.2.2.1.1, fun i _ => ?_, wU.2.2.2.2.2⟩
   have hp := ((Lang.lamDen_iff _ _ _).1 ((hl _ _).1 ⟨i, rfl, rfl⟩).2).1
   rw [show sliceRows lo hi i (ValsB.row f.1) = (sliceRows lo hi i (ValsB.row f)).map Prod.fst by
     rw [sliceRows_map]; rfl, List.pairwise_map]

@@ -27,6 +27,11 @@ def prims : Array Name := #[`Rel.Enc.foR, `Rel.Enc.casesOn, `Rel.Enc.rec, `Rel.E
 def packers : Array Name := #[`Rel.Column.pushBits, `Rel.Kernel.packOf, `Rel.Column.bitsAt, `Rel.Column.bitAt,
   `Rel.Column.bitsOf, `Rel.Column.ones, `Rel.Column.packIds]
 
+/-- Kernel defs a Run module may call though they read an `Enc`: `Enc.isPos` reads one tag in O(1) and decodes
+nothing (owner decision Z, 2026-12-17); `Kernel.foROk` reads the metadata and the pack's size, no element, the test
+`Db.ownMap` makes of a file, made of a literal's cell bounds (`cellsLayoutK`). -/
+def allowed : Array Name := #[`Rel.Enc.isPos, `Rel.Kernel.foROk]
+
 /-- The constants of `e` that survive erasure: no type, no proof, no binder type. -/
 partial def runtimeConsts (e : Expr) : StateRefT NameSet MetaM Unit := do
   if (← isProof e) || (← isTypeFormer e) then return
@@ -56,7 +61,7 @@ def refused (env : Environment) (c : Name) : Option String := do
   guard ((`Rel.Kernel).isPrefixOf mod || (`Rel.KernelSpec).isPrefixOf mod)
   let ci ← env.find? c
   guard (ci matches .defnInfo _ | .axiomInfo _ | .opaqueInfo _)
-  guard (!isExtern env c && !packers.contains c)
+  guard (!isExtern env c && !packers.contains c && !allowed.contains c)
   let ts := ci.type.getUsedConstants
   guard ((`Rel.Column).isPrefixOf c || ts.contains `Rel.Enc || ts.contains ``ByteArray)
   return s!"a non-extern def of {mod} that reads or builds a column"

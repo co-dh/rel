@@ -45,18 +45,6 @@ theorem Vals.nub_lt {A : Obj} {n : USize} {x : Vals A n} {r : (m : USize) × Val
   rw [hrow j, hrow j']
   exact ValsB.lt_of_codes x (fun _ => True) hx hes hcs (sel j) (sel j') trivial trivial (lexLe_lt _ hl hne)
 
-/-- The `Int64` at position `i` of `Arr.pos m` is `i`. -/
-theorem Arr.pos_row_toInt {m : USize} {P : Arr .i64 m} (hP : Arr.pos m = .ok P) (hm : m.toNat < 2 ^ 63)
-    (i : Fin m.toNat) : (ValsB.row (o := false) (A := .long) P i).toInt = i.1 := by
-  have e : ValsB.row (o := false) (A := .long) P i = P.get i := Vals.row_atom (t := .i64) P i
-  rw [e, Arr.pos_get hP i]
-  have h1 : i.1.toUInt64.toNat = i.1 := by have := i.2; simp [Nat.toUInt64]; omega
-  have h2 : (i.1.toUInt64.toInt64).toBitVec = i.1.toUInt64.toBitVec := rfl
-  rw [← Int64.toInt_toBitVec, h2, BitVec.toInt_eq_toNat_cond]
-  have h3 : i.1.toUInt64.toBitVec.toNat = i.1 := h1
-  have h4 := i.2
-  rw [h3]; split <;> omega
-
 /-- **Row `j` of `⟨pos, v⟩ ≫ R` is the one `R`-image of row `j` of `v`**, when the result `X` has one row per position and `m`
 distinct keys (`X.dom.n = m`): `canon` sorts `X` by key, so the keys are `0 … m-1` in order, and row `j` came from
 position `j`. -/
@@ -555,7 +543,7 @@ theorem Tab.treeMap_wf {F F' : Lang.PF Obj true} {n : USize} {R : Tab (F.app fun
   have wC : C.WF := Tab.comp_wf hcomp ⟨trivial, Lang.PF.toV_wf f _ hX.2.2.2.1⟩ hR
   exact ⟨hX, trivial, trivial, hX.2.2.1, Lang.PF.ofV_wf _ _ wC.2,
     fun i _ => cellTreeBad_none (treeCheck_fix_cell (Tab.treeCheck_val hT)) i rfl,
-    fun i _ => (treeCheck_fix (Tab.treeCheck_val hT)).2 i.1 i.2 rfl⟩
+    fun i _ => (treeCheck_fix (Tab.treeCheck_val hT)).2 i.1 i.2 rfl, hX.2.2.2.2.2.2⟩
 
 end TreeMapDen
 

@@ -147,6 +147,11 @@ def cellsLenBad {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) (
 def cellsLenK {o : Bool} {n : USize} (lo hi : ColB o .i64 n) (P : Arr .u1 n) (k : Nat) : Except String Unit := do
   (← cellsLenBad lo hi P k).noneK s!"vec {k}: an owned cell does not hold {k} rows"
 
+/-- `cellsLayoutOk` as a check: a literal's cell bounds not in the writers' layout are refused, as `Db.ownMap` refuses
+a file's. -/
+def cellsLayoutK {o : Bool} {n : USize} (lo hi : ColB o .i64 n) : Except String Unit :=
+  unless cellsLayoutOk lo hi do throw s!"cells: bounds of {n} rows not in the writers' layout (`Kernel.foROk`)"
+
 mutual
 /-- `ValsB.cellsOkOn` through the kernels (`ValsB.cellsOkOnK_ok`), `P` a boolean column: each clause's kernel check, a
 payload checked on the all-`1` mask (`tagCol`). The tree clauses walk the rows, so `P` is read whole once
@@ -155,6 +160,7 @@ def ValsB.cellsOkOnK : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n 
   | _, .atom _, _, x, P => ColB.ownedOkK x P
   | _, .one, _, _, _ => pure ()
   | _, .fix F, _, ⟨m, lo, hi, d, f⟩, P => do
+    cellsLayoutK lo hi
     cellsBoundsOkK m lo hi P
     let ps := Arr.rowsImpl P
     if let some i := cellTreeBad F lo hi f fun i => ps[i.1]?.getD false then
@@ -163,15 +169,15 @@ def ValsB.cellsOkOnK : {o : Bool} → {A : Obj} → {n : USize} → ValsB o A n 
       throw s!"fix: owned cell {i} has a node whose d is not its depth"
     Lang.PF.cellsOkOnK f (← tagCol m true)
   | _, .prod _ _, _, x, P => do ValsB.cellsOkOnK x.1 P; ValsB.cellsOkOnK x.2 P
-  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => do cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true)
+  | _, .arr _, _, ⟨m, lo, hi, f⟩, P => do cellsLayoutK lo hi; cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true)
   | _, .set _, _, ⟨m, lo, hi, f⟩, P => do
-    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK true lo hi f P
+    cellsLayoutK lo hi; cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK true lo hi f P
   | _, .bag _, _, ⟨m, lo, hi, f⟩, P => do
-    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK false lo hi f P
+    cellsLayoutK lo hi; cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsAscK false lo hi f P
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P => do
-    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsNonEmptyK lo hi P
+    cellsLayoutK lo hi; cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsNonEmptyK lo hi P
   | _, .vec k _, _, ⟨m, lo, hi, f⟩, P => do
-    cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsLenK lo hi P k
+    cellsLayoutK lo hi; cellsBoundsOkK m lo hi P; ValsB.cellsOkOnK f (← tagCol m true); cellsLenK lo hi P k
   | _, .sum a b, _, s, P => sumCellsOkK (fun x P => ValsB.cellsOkOnK (o := true) (A := a) x P)
       (fun y P => ValsB.cellsOkOnK (o := true) (A := b) y P) P (ValsB.view s)
 /-- `ValsB.cellsOkOnK` of the columns of `F`'s shape rows. -/

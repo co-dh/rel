@@ -810,7 +810,7 @@ theorem fix_forest {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d 
       (raw .i64 n up.enc)[i]?.getD 0 = (EN i).toUInt64)
     (hS : ∀ i, SN i < 2 ^ 63) (hE : ∀ i, EN i < 2 ^ 63) :
     DepthForest (cellForest F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN) := by
-  obtain ⟨-, -, -, -, hc, hd⟩ := hwf
+  obtain ⟨-, -, -, -, hc, hd, -, -⟩ := hwf
   apply cellForest_forest
   · intro i hi
     have := hc ⟨i, hi⟩ trivial
@@ -874,7 +874,7 @@ theorem fix_dn {F : Lang.PF Obj true} {n m : USize} {lo up : Arr .i64 n} {d : Ar
         (raw .i64 m d.enc)[((cellNodes n.toNat SN fun i => EN i - SN i).getD t (0, 0)).1]?.getD 0 =
         ((cellForest F.Sh.2 (Lang.PF.rowsImpl f) (Array.ofFn fun i : Fin m.toNat => (d.get i).toInt) n.toNat SN EN).getD t
           (0, 0)).1.toUInt64 := by
-  obtain ⟨-, -, -, -, -, hd⟩ := hwf
+  obtain ⟨-, -, -, -, -, hd, -, -⟩ := hwf
   have hsz : (Lang.PF.rowsImpl f).size = m.toNat := by rw [Lang.PF.rowsImpl_eq]; exact Array.size_ofFn
   intro t ht
   obtain ⟨i, u, hi, hu, hr, e1, e2⟩ := cellForest_entry F.Sh.2 (Lang.PF.rowsImpl f)

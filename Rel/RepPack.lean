@@ -192,6 +192,16 @@ theorem Vals.cells_spec {B : Obj} {n T : USize} {w : Enc} {pay : Vals B T} {Y : 
   · rw [scanArr_first_word hhi' i.1 i.2, Option.getD_some, hP'w i.1 i.2]
     simp [List.range_succ]
 
+/-- The bounds `Vals.cells` lays out are in the writers' layout: kernel answers (`colMap_valid`, `scanArr_valid`). -/
+theorem Vals.cells_valid {B : Obj} {n T : USize} {w : Enc} {pay : Vals B T} {Y : Vals (.arr B) n}
+    (hY : Vals.cells n w pay = .ok Y) : Enc.Valid n (ColB.enc Y.2.1) ∧ Enc.Valid n (ColB.enc Y.2.2.1) := by
+  simp only [Vals.cells, bind] at hY
+  rw [Except.bind_eq_ok'] at hY; obtain ⟨P', -, hY⟩ := hY
+  rw [Except.bind_eq_ok'] at hY; obtain ⟨lo', hlo', hY⟩ := hY
+  rw [Except.bind_eq_ok'] at hY; obtain ⟨hi', hhi', hY⟩ := hY
+  cases hY
+  exact ⟨colMap_valid (colArr_ok hlo'), scanArr_valid hhi'⟩
+
 /-- **`Vals.cells` reads cell `i` as the payload rows `[Σ_{<i} w, Σ_{≤i} w)`** (`Vals.cells_spec`). -/
 theorem Vals.cells_row {B : Obj} {n T : USize} {w : Enc} {pay : Vals B T} {Y : Vals (.arr B) n}
     (hY : Vals.cells n w pay = .ok Y) (wN : Nat → Nat) (hw : ∀ i < n.toNat, (raw .i64 n w)[i]?.getD 0 = (wN i).toUInt64)
@@ -207,8 +217,9 @@ to at most (`Vals.cells_spec`). -/
 theorem Vals.cells_wf {B : Obj} {n T : USize} {w : Enc} {pay : Vals B T} {Y : Vals (.arr B) n}
     (hY : Vals.cells n w pay = .ok Y) (wN : Nat → Nat) (hw : ∀ i < n.toNat, (raw .i64 n w)[i]?.getD 0 = (wN i).toUInt64)
     (hT : ((List.range n.toNat).map wN).sum ≤ T.toNat) (hT63 : T.toNat < 2 ^ 63) (hp : Vals.WF pay) : Vals.WF Y := by
+  have hv := Vals.cells_valid hY
   obtain ⟨lo', hi', rfl, hb⟩ := Vals.cells_spec hY wN hw hT hT63
-  refine ⟨trivial, trivial, fun i _ => ?_, hp⟩
+  refine ⟨trivial, trivial, fun i _ => ?_, hp, hv⟩
   obtain ⟨hgT, hlo, hhi⟩ := hb i
   exact cell_wf_nat hlo hhi (by omega) hgT hT63
 
@@ -462,7 +473,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
       cases h
       have e : ValsB.row f' = ValsB.row f :=
-        funext fun j => ValsB.pack_row f hf' wx.2.2.2 (fun _ _ => trivial) j trivial
+        funext fun j => ValsB.pack_row f hf' wx.2.2.2.1 (fun _ _ => trivial) j trivial
       simp only [ValsB.row, e]
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h
@@ -497,7 +508,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     have e2 : (ColB.get (o := false) eA i).toInt = (ColB.get (o := true) up i).toInt := (hge i hp).2
     have hr := Vals.cells_expand_row (lo := sA) (up := eA) (f := f) hb hse hw hex hsg hix (fun _ => id) (fun t => by
       obtain ⟨j, hj, hgj⟩ := ValsB.gather_row f hg' t
-      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hpk (Vals.gather_wf hg' wx.2.2.2)
+      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hpk (Vals.gather_wf hg' wx.2.2.2.1)
         (fun _ _ => trivial) t trivial).trans hgj⟩)
       hY i
     simp only [ValsB.row, sliceRows, e1, e2, e3, e4, List.map_id] at hr ⊢
@@ -515,7 +526,7 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
       cases h
       have e : ValsB.row f' = ValsB.row f :=
-        funext fun j => ValsB.pack_row f hf' wx.2.2.2 (fun _ _ => trivial) j trivial
+        funext fun j => ValsB.pack_row f hf' wx.2.2.2.1 (fun _ _ => trivial) j trivial
       simp only [ValsB.row, e]
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h
@@ -524,28 +535,28 @@ theorem ValsB.pack_row {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → 
     rw [Except.bind_eq_ok'] at h; obtain ⟨p, hp, h⟩ := h
     rw [Vals.cells_expand_row hb hse hw hex hsg hix (fun _ => id) (fun t => by
       obtain ⟨j, hj, hgj⟩ := ValsB.gather_row f hg' t
-      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hp (Vals.gather_wf hg' wx.2.2.2)
+      exact ⟨j, hj, fun _ _ => (ValsB.pack_row g' hp (Vals.gather_wf hg' wx.2.2.2.1)
         (fun _ _ => trivial) t trivial).trans hgj⟩)
       h i, List.map_id]
   | o, .set B, _, x, y, h, _, wx, hall, i, hi => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
-    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
+    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1, wx.2.2.2.2.2⟩
     exact congrArg (Obj.setRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
   | o, .vec j B, _, x, y, h, _, wx, hall, i, hi => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
-    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
+    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1, wx.2.2.2.2.2⟩
     exact congrArg (Obj.vecRd j B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
   | o, .nonEmpty B, _, x, y, h, _, wx, hall, i, hi => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
-    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩
+    have wa : ValsB.WFOn (A := .arr B) x _ := ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1, wx.2.2.2.2.2⟩
     exact congrArg (Obj.nonEmptyRd B) (ValsB.pack_row (A := .arr B) x ha wa hall i hi)
   | o, .bag B, _, x, y, h, _, wx, hall, i, hi => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
-    exact congrArg Multiset.ofList (ValsB.pack_row (A := .arr B) x ha ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1⟩ hall i hi)
+    exact congrArg Multiset.ofList (ValsB.pack_row (A := .arr B) x ha ⟨wx.1, wx.2.1, wx.2.2.1, wx.2.2.2.1, wx.2.2.2.2.2⟩ hall i hi)
   | _, .one, _, _, _, _, _, _, _, _, _ => rfl
 termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ | .vec _ _ | .bag _ then 1 else 0)
 decreasing_by
@@ -594,7 +605,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     split at h
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
-      cases h; exact ⟨hx.1, hx.2.1, hx.2.2.1, ValsB.pack_wf hf' hx.2.2.2 fun _ _ => trivial⟩
+      cases h; exact ⟨hx.1, hx.2.1, hx.2.2.1, ValsB.pack_wf hf' hx.2.2.2.1 (fun _ _ => trivial), hx.2.2.2.2⟩
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨ix, hix, h⟩ := h
@@ -617,12 +628,12 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     have hbw : ∀ j < n.toNat, (foRNuls n big)[j]? = some 0 → (raw .i64 n big)[j]? = some 0x7fffffffffffffff :=
       fun j hj h0 => (hbk j hj).2 ((hbk j hj).1.symm.trans h0)
     have hY' := Vals.cells_dense_wf (f := f) hb hse hw hex hY
-      (ValsB.pack_wf hpk (Vals.gather_wf hg' hx.2.2.2) fun _ _ => trivial)
+      (ValsB.pack_wf hpk (Vals.gather_wf hg' hx.2.2.2.1) fun _ _ => trivial)
     have m1 := Opt.maskWith_get hbW hbw h1
     have m2 := Opt.maskWith_get hbW hbw h2
     refine ⟨Opt.ownedOn_flags hx.1 y1 fun j => ((m1 j).1).trans (hbk j.1 j.2).1,
       Opt.ownedOn_flags hx.1 y2 fun j => ((m2 j).1).trans (hbk j.1 j.2).1, fun j hj => ?_,
-      hY'.2.2.2⟩
+      hY'.2.2.2.1, scanOpt_valid h1, scanOpt_valid h2⟩
     have hb0 : (foRNuls n big)[j.1]? = some 0 := by
       rw [(hbk j.1 j.2).1]; exact ColB.flag_of_owned (o := true) lo hx.1 j hj
     have e3 : ColB.get (o := true) y1 j = ColB.get (o := false) lo' j := (m1 j).2 hb0
@@ -639,7 +650,7 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     split at h
     case isFalse =>
       rw [Except.bind_eq_ok'] at h; obtain ⟨f', hf', h⟩ := h
-      cases h; exact ⟨hx.1, hx.2.1, hx.2.2.1, ValsB.pack_wf hf' hx.2.2.2 fun _ _ => trivial⟩
+      cases h; exact ⟨hx.1, hx.2.1, hx.2.2.1, ValsB.pack_wf hf' hx.2.2.2.1 (fun _ _ => trivial), hx.2.2.2.2⟩
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨T, G, u⟩, hex, h⟩ := h; try dsimp only at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sg, hsg, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨ix, hix, h⟩ := h
@@ -649,35 +660,35 @@ theorem ValsB.pack_wf {k : Nat} : {o : Bool} → {A : Obj} → {n : USize} → {
     obtain ⟨SN, EN, hse', hb1, -⟩ := cellSpan_spec hse hm63 f
     refine (ValsB.WFOn_congr y fun i => ⟨fun _ => hall rfl i, fun _ => trivial⟩).1
       (Vals.cells_expand_wf hex h m.toNat (fun i hi => ?_) (by omega) (by omega)
-        (ValsB.pack_wf hp (Vals.gather_wf hg' hx.2.2.2) fun _ _ => trivial))
+        (ValsB.pack_wf hp (Vals.gather_wf hg' hx.2.2.2.1) fun _ _ => trivial))
     obtain ⟨e1, b1⟩ := cellSpan_width hse' hb1 hw i hi
     rw [e1, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]; exact b1
 
   | o, .set B, _, x, y, h, _, hx, hall => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
-    have wx : ValsB.WFOn (A := .arr B) x _ := ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩
+    have wx : ValsB.WFOn (A := .arr B) x _ := ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, hx.2.2.2.2.2⟩
     have wy := ValsB.pack_wf (A := .arr B) ha wx hall
     obtain ⟨m, lo, hi, f⟩ := x
     obtain ⟨m', lo', hi', f'⟩ := y
-    refine ⟨wy.1, wy.2.1, wy.2.2.1, wy.2.2.2, fun i hi => ?_⟩
+    refine ⟨wy.1, wy.2.1, wy.2.2.1, wy.2.2.2.1, fun i hi => ?_, wy.2.2.2.2⟩
     have hr := ValsB.pack_row _ ha wx hall i hi
     simp only [ValsB.row] at hr
     rw [hr]
-    exact hx.2.2.2.2 i hi
+    exact hx.2.2.2.2.1 i hi
   | o, .nonEmpty B, _, x, y, h, _, hx, hall | o, .vec _ B, _, x, y, h, _, hx, hall
   | o, .bag B, _, x, y, h, _, hx, hall => by
     have ha : ValsB.pack (A := .arr B) k x = .ok y := by
       cases o <;> simpa only [ValsB.pack] using h
-    have wx : ValsB.WFOn (A := .arr B) x _ := ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩
+    have wx : ValsB.WFOn (A := .arr B) x _ := ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, hx.2.2.2.2.2⟩
     have wy := ValsB.pack_wf (A := .arr B) ha wx hall
     obtain ⟨m, lo, hi, f⟩ := x
     obtain ⟨m', lo', hi', f'⟩ := y
-    refine ⟨wy.1, wy.2.1, wy.2.2.1, wy.2.2.2, fun i hi => ?_⟩
+    refine ⟨wy.1, wy.2.1, wy.2.2.1, wy.2.2.2.1, fun i hi => ?_, wy.2.2.2.2⟩
     have hr := ValsB.pack_row _ ha wx hall i hi
     simp only [ValsB.row] at hr
     rw [hr]
-    exact hx.2.2.2.2 i hi
+    exact hx.2.2.2.2.1 i hi
 termination_by _ A => 2 * sizeOf A + (if A matches .set _ | .nonEmpty _ | .vec _ _ | .bag _ then 1 else 0)
 decreasing_by
   all_goals simp_wf
@@ -1230,6 +1241,13 @@ theorem cellsBoundsOk_row {o : Bool} {n m : USize} {lo hi : ColB o .i64 n} {P : 
     Bool.not_eq_true', decide_eq_true_eq] at h
   exact (h.2 i).resolve_left (by simp [hP])
 
+/-- `cellsLayoutK` passes only where `cellsLayoutOk` holds. -/
+theorem cellsLayoutK_ok {o : Bool} {n : USize} {lo hi : ColB o .i64 n} (h : cellsLayoutK lo hi = .ok ()) :
+    cellsLayoutOk lo hi = true := by
+  unfold cellsLayoutK at h
+  by_contra hc
+  simp [hc, throw, throwThe, MonadExceptOf.throw] at h
+
 mutual
 /-- **`ValsB.cellsOkOnK` passes only where `ValsB.cellsOkOn` holds** of `P`'s rows: each clause's `_ok`, a payload's
 on the all-`1` mask (`tagCol_get`), the tree clauses on `P` read whole (`Arr.rowsImpl_eq`). -/
@@ -1241,6 +1259,7 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
     have hps : (fun i : Fin _ => (Arr.rowsImpl P)[i.1]?.getD false) = fun i => P.get i :=
       funext fun i => by simp [Arr.rowsImpl_eq]
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [hps] at h
     cases ht : cellTreeBad F lo hi f (fun i => P.get i) <;> simp only [ht] at h
@@ -1248,7 +1267,7 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
       · rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
         have hf := Lang.PF.cellsOkOnK_ok f h
         rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
-        simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, ht, hd, hf, Option.isNone_none, Bool.and_self]
+        simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, ht, hd, hf, cellsLayoutK_ok hv, Option.isNone_none, Bool.and_self]
       · cases h
     · cases h
   | _, .prod _ _, _, x, _, h => by
@@ -1257,20 +1276,23 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
     simp only [ValsB.cellsOkOn, ValsB.cellsOkOnK_ok x.1 h₁, ValsB.cellsOkOnK_ok x.2 h₂, Bool.and_self]
   | _, .arr _, _, ⟨m, lo, hi, f⟩, _, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f h
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
-    simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, hf, Bool.and_self]
+    simp only [ValsB.cellsOkOn, cellsBoundsOkK_ok hb, hf, cellsLayoutK_ok hv, Bool.and_self]
   | _, .set _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl
@@ -1278,13 +1300,15 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
         h.resolve_right fun h => Bool.noConfusion h.1]
   | _, .bag _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl
@@ -1292,26 +1316,30 @@ theorem ValsB.cellsOkOnK_ok : {o : Bool} → {A : Obj} → {n : USize} → (x : 
         h.elim le_of_lt fun h => h.2 ▸ le_rfl]
   | _, .vec k _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl
     · simp [cellsLenK_ok (f := f) h (cellsBoundsOk_row hB) i hP]
   | _, .nonEmpty _, _, ⟨m, lo, hi, f⟩, P, h => by
     simp only [ValsB.cellsOkOnK, Bind.bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, hv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hb, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨t, htc, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨_, hf, h⟩ := h
     have hf := ValsB.cellsOkOnK_ok f hf
     rw [show (fun i => t.get i) = fun _ => true from funext (tagCol_get htc)] at hf
     have hB := cellsBoundsOkK_ok hb
-    simp only [ValsB.cellsOkOn, hB, hf, Bool.true_and, List.all_eq_true, List.mem_finRange, true_implies]
+    simp only [ValsB.cellsOkOn, hB, hf, cellsLayoutK_ok hv, Bool.true_and, Bool.and_true, List.all_eq_true,
+      List.mem_finRange, true_implies]
     intro i
     cases hP : P.get i
     · rfl

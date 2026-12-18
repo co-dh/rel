@@ -107,6 +107,8 @@ theorem Vals.lift_wf {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Vals
   have own : ∀ {t : QAtomicType} {k : USize} {a : Arr t k} {b : Opt t k} {s}, Opt.ofArr a s = .ok b →
       ColB.OwnedOn (o := true) b fun _ => True := fun hb i =>
     ⟨fun _ => by show Opt.get _ i ≠ Option.none; rw [Opt.get_ofArr hb]; simp, fun h => (h trivial).elim⟩
+  have val : ∀ {k : USize} {a : Arr .i64 k} {b : Opt .i64 k} {s}, Opt.ofArr a s = .ok b → Enc.Valid k a.enc →
+      Enc.Valid k b.enc := fun hb v => by unfold Opt.ofArr at hb; rw [Opt.ofEnc_enc hb]; exact v
   match A with
   | .atom _ => simp only [Vals.lift] at h; exact own h
   | .prod a b =>
@@ -121,8 +123,8 @@ theorem Vals.lift_wf {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Vals
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    obtain ⟨-, -, hb, hf⟩ := hx
-    refine ⟨own ha, own hc, fun i hp => ?_, hf⟩
+    obtain ⟨-, -, hb, hf, vl, vh⟩ := hx
+    refine ⟨own ha, own hc, fun i hp => ?_, hf, val ha vl, val hc vh⟩
     have := hb i hp
     simp only [ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some] at this ⊢
     exact this
@@ -132,8 +134,8 @@ theorem Vals.lift_wf {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Vals
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    obtain ⟨-, -, hb, hf, hs⟩ := hx
-    refine ⟨own ha, own hc, fun i hp => ?_, hf, fun i hp => ?_⟩
+    obtain ⟨-, -, hb, hf, hs, vl, vh⟩ := hx
+    refine ⟨own ha, own hc, fun i hp => ?_, hf, fun i hp => ?_, val ha vl, val hc vh⟩
     · have := hb i hp
       simp only [ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some] at this ⊢
       exact this
@@ -148,8 +150,8 @@ theorem Vals.lift_wf {w : String} {A : Obj} {n : USize} (x : Vals A n) (y : Vals
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    obtain ⟨-, -, hb, hf, ht, hd⟩ := hx
-    refine ⟨own ha, own hc, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_⟩
+    obtain ⟨-, -, hb, hf, ht, hd, vl, vh⟩ := hx
+    refine ⟨own ha, own hc, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_, val ha vl, val hc vh⟩
     · have := hb i hp
       simp only [ColB.get, Opt.get_ofArr ha, Opt.get_ofArr hc, Option.getD_some] at this ⊢
       exact this
@@ -185,6 +187,8 @@ theorem Vals.unlift_row {w : String} {A : Obj} {n : USize} (x : ValsB true A n) 
 /-- **What `Vals.unlift` answers from a column owning every row is `Vals.WF`**. -/
 theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n) (u : Vals A n)
     (h : Vals.unlift w x = .ok u) (hx : ValsB.WFOn x fun _ => True) : Vals.WF u := by
+  have val : ∀ {k : USize} {a : Opt .i64 k} {b : Arr .i64 k} {s}, a.toArr s = .ok b → Enc.Valid k a.enc →
+      Enc.Valid k b.enc := fun hb v => by rw [Opt.toArr_enc hb]; exact v
   match A with
   | .atom _ => trivial
   | .one => trivial
@@ -200,8 +204,8 @@ theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    obtain ⟨-, -, hb, hf⟩ := hx
-    refine ⟨trivial, trivial, fun i hp => ?_, hf⟩
+    obtain ⟨-, -, hb, hf, vl, vh⟩ := hx
+    refine ⟨trivial, trivial, fun i hp => ?_, hf, val ha vl, val hc vh⟩
     have := hb i hp
     simp only [ColB.get, Opt.get_of_enc (Opt.toArr_enc ha).symm, Opt.get_of_enc (Opt.toArr_enc hc).symm,
       Option.getD_some] at this ⊢
@@ -212,8 +216,8 @@ theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    obtain ⟨-, -, hb, hf, hs⟩ := hx
-    refine ⟨trivial, trivial, fun i hp => ?_, hf, fun i hp => ?_⟩
+    obtain ⟨-, -, hb, hf, hs, vl, vh⟩ := hx
+    refine ⟨trivial, trivial, fun i hp => ?_, hf, fun i hp => ?_, val ha vl, val hc vh⟩
     · have := hb i hp
       simp only [ColB.get, Opt.get_of_enc (Opt.toArr_enc ha).symm, Opt.get_of_enc (Opt.toArr_enc hc).symm,
         Option.getD_some] at this ⊢
@@ -229,8 +233,8 @@ theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n
     split at h; · cases h
     rename_i a ha; split at h; · cases h
     rename_i c hc; cases h
-    obtain ⟨-, -, hb, hf, ht, hd⟩ := hx
-    refine ⟨trivial, trivial, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_⟩
+    obtain ⟨-, -, hb, hf, ht, hd, vl, vh⟩ := hx
+    refine ⟨trivial, trivial, fun i hp => ?_, hf, fun i hp => ?_, fun i hp => ?_, val ha vl, val hc vh⟩
     · have := hb i hp
       simp only [ColB.get, Opt.get_of_enc (Opt.toArr_enc ha).symm, Opt.get_of_enc (Opt.toArr_enc hc).symm,
         Option.getD_some] at this ⊢
@@ -242,6 +246,16 @@ theorem Vals.wf_of_unlift {w : String} {A : Obj} {n : USize} (x : ValsB true A n
     · have := hd i hp
       rwa [ColB.rowsImpl_of_get (Opt.get_of_enc (Opt.toArr_enc ha).symm),
         ColB.rowsImpl_of_get (Opt.get_of_enc (Opt.toArr_enc hc).symm)] at this
+
+/-- `Arr.zeros` is in the writers' layout: a `colMap` answer (`colMap_valid`). -/
+theorem Arr.zeros_valid {t : QAtomicType} {n : USize} {x : Arr t n} (h : Arr.zeros t n = .ok x) : Enc.Valid n x.enc :=
+  colMap_valid (colArr_ok h)
+
+/-- `Opt.fill` is in the writers' layout: `wordsFoR`'s answer (`wordsFoR_nul`). -/
+theorem Opt.fill_valid {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.fill t n = .ok x) : Enc.Valid n x.enc := by
+  unfold Opt.fill Opt.nuls at h; split at h
+  · cases h; exact (wordsFoR_nul (a := t) _ _ (by simp)).1
+  · cases h
 
 /-- **`Opt.fill` owns no row**: every row the filler (`Opt.fill_get`). -/
 theorem Opt.fill_owned {t : QAtomicType} {n : USize} {x : Opt t n} (h : Opt.fill t n = .ok x) :
@@ -272,14 +286,14 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
   | .atom _, _, _ => trivial
   | .one, _, _ => trivial
   | .fix F, x, h => by
-    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
-    split at h; · cases h
-    split at h; · cases h
-    split at h; · cases h
-    split at h; · cases h
-    rename_i f hf; cases h
+    simp only [Vals.none, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨l, hl, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨u, hu, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨d, -, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨f, hf, h⟩ := h
+    cases h
     exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Lang.PF.none_wf F hf, fun i _ => absurd i.2 (by simp),
-      fun i _ => absurd i.2 (by simp)⟩
+      fun i _ => absurd i.2 (by simp), Arr.zeros_valid hl, Arr.zeros_valid hu⟩
   | .prod a b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -287,35 +301,37 @@ theorem Vals.none_wf : (A : Obj) → {x : Vals A 0} → Vals.none A = .ok x → 
     rename_i q hq; cases h
     exact ⟨Vals.none_wf a hp, Vals.none_wf b hq⟩
   | .arr b, x, h => by
-    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
-    split at h; · cases h
-    split at h; · cases h
-    split at h; · cases h
-    rename_i f hf; cases h
-    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf⟩
+    simp only [Vals.none, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨l, hl, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨u, hu, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨f, hf, h⟩ := h
+    cases h
+    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, Arr.zeros_valid hl, Arr.zeros_valid hu⟩
   | .set b, x, h | .bag b, x, h => by
-    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
-    split at h; · cases h
-    split at h; · cases h
-    split at h; · cases h
-    rename_i f hf; cases h
-    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, fun i _ => absurd i.2 (by simp)⟩
+    simp only [Vals.none, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨l, hl, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨u, hu, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨f, hf, h⟩ := h
+    cases h
+    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, fun i _ => absurd i.2 (by simp),
+      Arr.zeros_valid hl, Arr.zeros_valid hu⟩
   | .vec _ b, x, h => by
-    simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
-    split at h; · cases h
-    split at h; · cases h
-    split at h; · cases h
-    rename_i f hf; cases h
-    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, fun i _ => absurd i.2 (by simp)⟩
+    simp only [Vals.none, bind] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨l, hl, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨u, hu, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨f, hf, h⟩ := h
+    cases h
+    exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.none_wf b hf, fun i _ => absurd i.2 (by simp),
+      Arr.zeros_valid hl, Arr.zeros_valid hu⟩
   | .nonEmpty b, x, h => by
     simp only [Vals.none, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     split at h; · cases h
     rename_i hw
     split at h; · cases h
-    cases h
+    rename_i z hz; cases h
     exact ⟨trivial, trivial, fun i _ => absurd i.2 (by simp), Vals.cellsOk_wf (ValsB.cellsOkK_ok hw),
-      fun i _ => absurd i.2 (by simp)⟩
+      fun i _ => absurd i.2 (by simp), Arr.zeros_valid hz, Arr.zeros_valid hz⟩
   | .sum a b, x, h => by
     unfold Vals.none at h
     split at h
@@ -370,7 +386,7 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     split at h; · cases h
     rename_i f hf; cases h; cases hhi
     exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Lang.PF.none_wf F hf, fun _ h => h.elim,
-      fun _ h => h.elim⟩
+      fun _ h => h.elim, Opt.fill_valid hlo, Opt.fill_valid hlo⟩
   | .prod a b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -384,7 +400,8 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     -- the second `Opt.fill .i64 n` splits as the first: `hhi : .ok lo = .ok hi`
     rename_i hi hhi; split at h; · cases h
     rename_i f hf; cases h; cases hhi
-    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf⟩
+    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, Opt.fill_valid hlo,
+      Opt.fill_valid hlo⟩
   | .set b | .bag b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -392,14 +409,16 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     -- the second `Opt.fill .i64 n` splits as the first: `hhi : .ok lo = .ok hi`
     rename_i hi hhi; split at h; · cases h
     rename_i f hf; cases h; cases hhi
-    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, fun _ h => h.elim⟩
+    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, fun _ h => h.elim,
+      Opt.fill_valid hlo, Opt.fill_valid hlo⟩
   | .vec _ b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
     rename_i lo hlo; split at h; · cases h
     rename_i hi hhi; split at h; · cases h
     rename_i f hf; cases h; cases hhi
-    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, fun _ h => h.elim⟩
+    exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.none_wf b hf, fun _ h => h.elim,
+      Opt.fill_valid hlo, Opt.fill_valid hlo⟩
   | .nonEmpty b =>
     simp only [Vals.zeros, bind, Except.bind, pure, Except.pure] at h
     split at h; · cases h
@@ -408,7 +427,7 @@ theorem Vals.zeros_ok (A : Obj) (n : USize) (x : ValsB true A n) (h : Vals.zeros
     split at h; · cases h
     rename_i lo hlo; cases h
     exact ⟨Opt.fill_owned hlo, Opt.fill_owned hlo, fun _ h => h.elim, Vals.cellsOk_wf (ValsB.cellsOkK_ok hw),
-      fun _ h => h.elim⟩
+      fun _ h => h.elim, Opt.fill_valid hlo, Opt.fill_valid hlo⟩
   | .sum a b =>
     unfold Vals.zeros at h
     split at h
