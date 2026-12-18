@@ -137,6 +137,11 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
   | (``Rel.Obj.fix, #[g]) => return .fix {} (← go g)
   | (c, as) =>
     if as.isEmpty then if let some (n, _) ← base? e then return .name {} n
+    -- an object defined outside any `rel_module` (the laws' `Obj.F A X = A + A × X`) has no Rel declaration: its body is
+    -- read, so a row's signature matches it; a program's object (`abbrev Line`) stays its declared name
+    let env ← getEnv
+    let m := ((env.getModuleIdxFor? c).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+    if !(relModExt.getState env).contains m then if let some b ← unfoldDefinition? e then return ← go b
     unless isRel (← getEnv) c do throwError "#rel_compile: `{d}`: no Rel object reads {e}"
     let as ← (← explicit e.getAppFn as).mapM go
     return if as.isEmpty then .name {} (short c) else .app {} (short c) as
@@ -516,6 +521,14 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if c.getPrefix == `Rel.Prog.Row then if let some r ← rowAt e c (rowsOf c) then
       -- `$` is written `x $ F`, its target named: Lean's type of the row gives it, as the text does; left out, the
       -- elaborator fixes it only by unification, after the number checks of an inline `⟨a ≫ $, …⟩ ≫ xexp` ran
+      -- `α` and `α°` are the list's unless their objects say `L⁺` or a `fix F`, which the text infers only after the
+      -- row is read (`Elab.constant` defaults to the list): both objects are named from Lean's type
+      if r.sym == alphaNonEmpty.sym || r.sym == alphaNonEmptyConv.sym then
+        let ty ← instantiateMVars (← inferType e)
+        if let (``Rel.Prog.Hom, #[a, b]) := ty.consumeMData.getAppFnArgs then
+          unless a.hasMVar || b.hasMVar do
+            let os := [← oexp d vars a, ← oexp d vars b]
+            return if r.sym == alphaNonEmpty.sym then .op {} .alpha os rs else .op {} (.prim r.sym) os rs
       if r.sym == "$" then
         let ty ← instantiateMVars (← inferType e)
         if let (``Rel.Prog.Hom, #[_, b]) := ty.consumeMData.getAppFnArgs then
