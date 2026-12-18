@@ -7,9 +7,13 @@ rel_module
 
 /-! # Laws of AOP §10.4 TeX (`AOP/A10_4_Tex.lean`) as Lean declarations
 
-`texFusion` (`⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R`) is the law `foldRFusion` (Prog.lean, folds). Not ported: `round_recip`,
-`digit_unique`, `f_agree`, `tex_extern`, `run_*`, `f_nil`, `f_cons`, `f_eq`, `tex_f` (host `Real`/`Int`/`Fin` arithmetic and
-`#eval` runs, no relation statement). `tex_laws` is `texLaws` over parameters, its `Real` facts premises. -/
+`texFusion` (`⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R`) is the law `foldRFusion` (Prog.lean, folds). The words `val`, `shift`,
+`interval`, `inrange`, `round`, `intern` on the rational pair `(p, q)` of `Obj.long`, the integer program `extern` and
+the runs (tex-defn, tex-run) are `Rel/Programs/Tex.lean`, its `#guard`s program = spec on four inputs. `tex_laws` is
+`texLaws` over parameters: at those words its premises `𝟙 ≤ R`, `dom (Λ T) = 𝟙`, `dom interval = 𝟙` are stated on the
+whole `Obj.long` while `R` reads `leq Len.U` (reflexive on `0…20` only), so the instance needs a statement relativised
+to a coreflexive (as Domino's `safe ≫`), not made here; `hT` (`tex_restrict`) needs the induction `tex_short` on
+decimals. Not ported: `round_recip`, `digit_unique`, `f_agree`, `tex_extern`, `f_eq`, `tex_f` (`Real` facts). -/
 
 open Rel Rel.Prog Rel.Prelude
 
