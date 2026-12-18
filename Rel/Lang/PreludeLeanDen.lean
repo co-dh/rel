@@ -953,4 +953,32 @@ theorem nilIff {B C : Obj} (q : B.El) (l : C.L.El) : (nil : B ⟶ C.L) q l ↔ l
 theorem snocIff {B : Obj} (p : (B.L × B).El) (l : B.L.El) : (snoc : B.L × B ⟶ B.L) p l ↔ l = p.1 ++ [p.2] := by
   unfold snoc cat; rw [Prog.snocRow]; simp [Row.snoc, Core.Rel.graph]
 
+/-- `cpl(xs, b) = [(x, b) ∣ x ← xs]`, the loop read as a map. -/
+theorem cplRow {B : Obj} (xss : A.L.El) (a : B.El) (l : (A × B).L.El) :
+    (cpl : A.L × B ⟶ (A × B).L) (xss, a) l ↔ l = xss.map (·, a) := by
+  have hT : ∀ (s : ((A × B).L × B).El) (ps : A.El) w,
+      (⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ : ((A × B).L × B) × A ⟶ (A × B).L × B) (s, ps) w ↔
+        w = (s.1 ++ [(ps, s.2)], s.2) := fun s ps w => by
+    simp [pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, Relation.Comp, snocIff, Prod.ext_iff]
+  have hf : ∀ (acc : (A × B).L.El) (zs : A.L.El),
+      zs.foldl (fun s ps => (s.1 ++ [(ps, s.2)], s.2)) (acc, a) = (acc ++ zs.map (·, a), a) := by
+    intro acc zs
+    induction zs generalizing acc with
+    | nil => simp
+    | cons z zs ih => simp [List.foldl, ih]
+  unfold cpl
+  rw [loopRow]
+  constructor
+  · rintro ⟨⟨⟨acc0, a0⟩, ys⟩, hseed, w, hloop, hw⟩
+    simp [pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, nilIff] at hseed hw
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hseed
+    have hl := (Lang.loopDen_foldl hT _ _ _).1 hloop
+    rw [hf] at hl
+    subst hl
+    simpa using hw
+  · rintro rfl
+    refine ⟨(([], a), xss), ?_, _, (Lang.loopDen_foldl hT _ _ _).2 rfl, ?_⟩
+    · simp [pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, nilIff]
+    · rw [hf]; simp [π₁, Core.Rel.π₁, Core.Rel.graph]
+
 end Rel.Prelude

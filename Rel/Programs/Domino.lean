@@ -36,15 +36,11 @@ def stay : Dom ⟶ Dom × Cnt := ⟨𝟙, ⊤ ≫ zero⟩
 def turn : Dom ⟶ Dom × Cnt := ⟨swap, ⊤ ≫ one⟩
 /-- rot ≜ 𝟙 ⊔ swap, each choice tagged with its turn count -/
 def rot : Dom ⟶ Dom × Cnt := stay ⊔ turn
-/-- q's =/: broadcast, (xs, v) to [(x, v) | x ← xs]; Knapsack's cpr. A loop, not a fold: the run tabulates a fold's
-    step over its accumulator, and a list accumulator has no universe. -/
-def distr {A : Obj} : A.L × Num ⟶ (A × Num).L :=
-  ⟨⟨nil, π₂⟩, π₁⟩ ≫ loop ⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁
 /-- the least turns that bring v on top of one domino: 0 where its top is v, 1 where only its bottom is, none where
     neither face is v (the least over its choices rot whose top is v) -/
 def up : Dom × Num ⟶ Cnt := Λ ((rot × 𝟙) ≫ dom (π₁ ≫ π₁ ≫ π₁ ⊓ π₂) ≫ π₁ ≫ π₂) ≫ est (· ≤ ·)
 /-- the least turns that make every top v: each domino's, summed -/
-def tops : Dom.L × Num ⟶ Cnt := distr ≫ L up ≫ sum
+def tops : Dom.L × Num ⟶ Cnt := cpl ≫ L up ≫ sum
 /-- the least turns that make every top, or every bottom, one value v, over the faces v of the row -/
 def least : Dom.L ⟶ Cnt := Λ (⟨𝟙, ∋ ≫ face⟩ ≫ (tops ⊔ (L swap × 𝟙) ≫ tops)) ≫ est (· ≤ ·)
 /-- The specification: the least turns, inl when no value can be made every top or every bottom. -/
@@ -116,15 +112,15 @@ theorem commonFeasible : common ≫ has = ⦇⊤, π₁ ⊓ π₂ ≫ face⦈ :=
 /-- one match: 1 where the face equals v, 0 where it does not (a test on two faces, whose universe the run enumerates) -/
 def hit1 : Num × Num ⟶ Cnt := dom (π₁ ⊓ π₂) ≫ ⊤ ≫ one ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ zero
 /-- q's sum v =/: f each: the f-faces equal to v, a 0/1 per domino summed at Cnt -/
-def count (f : Dom ⟶ Num) : Dom.L × Num ⟶ Cnt := (L f × 𝟙) ≫ distr ≫ L hit1 ≫ sum
+def count (f : Dom ⟶ Num) : Dom.L × Num ⟶ Cnt := (L f × 𝟙) ≫ cpl ≫ L hit1 ≫ sum
 /-- step 3 on the program: the bottoms of the dominoes are the tops of the turned ones -/
 theorem countSwap : (L swap × 𝟙) ≫ count π₁ = count π₂ := calc
-  (L swap × 𝟙) ≫ count π₁ = (L swap × 𝟙) ≫ (L π₁ × 𝟙) ≫ distr ≫ L hit1 ≫ sum := by rel_step [count] rfl
-  _ = ((L swap ≫ L π₁) × (𝟙 ≫ 𝟙)) ≫ distr ≫ L hit1 ≫ sum := by
+  (L swap × 𝟙) ≫ count π₁ = (L swap × 𝟙) ≫ (L π₁ × 𝟙) ≫ cpl ≫ L hit1 ≫ sum := by rel_step [count] rfl
+  _ = ((L swap ≫ L π₁) × (𝟙 ≫ 𝟙)) ≫ cpl ≫ L hit1 ≫ sum := by
       rel_step [] (prodComp (E := Num) (P := Num) (Q := Num) (L swap) (L π₁) 𝟙 𝟙)
-  _ = (L (swap ≫ π₁) × 𝟙) ≫ distr ≫ L hit1 ≫ sum := by rel_step [] (Core.listRelator.map_comp swap π₁)
-  _ = (L (dom π₁ ≫ π₂) × 𝟙) ≫ distr ≫ L hit1 ≫ sum := by rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
-  _ = (L π₂ × 𝟙) ≫ distr ≫ L hit1 ≫ sum := by rel_step [] (outlEntire (A := Num) (B := Num))
+  _ = (L (swap ≫ π₁) × 𝟙) ≫ cpl ≫ L hit1 ≫ sum := by rel_step [] (Core.listRelator.map_comp swap π₁)
+  _ = (L (dom π₁ ≫ π₂) × 𝟙) ≫ cpl ≫ L hit1 ≫ sum := by rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
+  _ = (L π₂ × 𝟙) ≫ cpl ≫ L hit1 ≫ sum := by rel_step [] (outlEntire (A := Num) (B := Num))
   _ = count π₂ := by rel_step [count] rfl
 
 /-- q's c[0] -/
@@ -285,8 +281,6 @@ warning: #rel_compile: no `Rel.Programs.Domino.stay.den`: simp leaves the run te
 warning: #rel_compile: no `Rel.Programs.Domino.turn.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.rot.den`: simp leaves the run term's side with [Rel.Obj.atom, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Domino.distr.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
 warning: #rel_compile: no `Rel.Programs.Domino.up.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
