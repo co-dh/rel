@@ -7,20 +7,17 @@ rel_module
     `t < T`, so the filter keeps `50T` rows, key `k`'s sum is `Tk + 100·T(T−1)/2`, and the join with
     `y : k ↦ (k, k+1)` keeps every kept row and sums its `k+1` to `T·(1+…+50) = 1275T`. Each pipeline row takes the
     generator `g` (the positions `0…n−1`) and the position universe `U`, so a size is an application to another
-    argument (`Bench/FrameScale.lean` runs 10⁴ and 10⁵).
-    Not ported (left in `TestFrameScaleT.lean`): `frameScaleT3`, the generator on a DECLARED `obj M = 0…49999`.
-    Its positions at `M` are refused: `FrameCalc`'s frames are positioned at `long` ("'x : long ⟶ B' given
-    M ⟶ M×M: neither long ⟶ B nor a family I ⟶ long×B"), and with the positions at `long` the filter `below` reads
-    `⊤` on no domain ("a leaf on demand ran with its domain unknown"). Its expected rows (count 500, join count 500
-    and sum 12750, key `j` summing to `10j + 4500`) are the ones the unbounded `x3` checks below. -/
+    argument (`Bench/FrameScale.lean` runs 10⁴ and 10⁵). The pipeline rows take the position object `P` as the
+    library does, so the same rows run on a DECLARED position object `M = 0…49999` (`xM`, the old `frameScaleT3`). -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
 
 namespace Rel.Lang.TestFrameScale
 
+variable {P : Obj} [OfNat P.El 0]
+
 /-- `i ↦ i op n` -/
-def sec (op : Obj.long × Obj.long ⟶ Obj.long) (n : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long :=
-  pair 𝟙 ((⊤ : Obj.long ⟶ Obj.one) ≫ n) ≫ op
+def sec (op : P × P ⟶ P) (n : Obj.one ⟶ P) : P ⟶ P := pair 𝟙 ((⊤ : P ⟶ Obj.one) ≫ n) ≫ op
 /-- the digits `0…9` -/
 def D : Obj.one ⟶ Obj.long := {((), 0), ((), 1), ((), 2), ((), 3), ((), 4), ((), 5), ((), 6), ((), 7), ((), 8), ((), 9)}
 /-- one more decimal digit: `10p + d` for each `p` of `g` and digit `d` -/
@@ -35,20 +32,12 @@ def y : Obj.long ⟶ Obj.long × Obj.long := ran d2 ≫ pair 𝟙 (succ 𝟙)
 
 /-- the frame: position `i` of `g` holds `(i mod 100, i)` -/
 def frame (g : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long := ran g ≫ pair (sec Row.mod {((), 100)}) 𝟙
-def xf (U : Obj.long ⟶ Obj.long) (k : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ Obj.long × Obj.long) :
-    Obj.long ⟶ Obj.long × Obj.long :=
-  filterBy U (pull π₁ k) x
-def j (U : Obj.long ⟶ Obj.long) (k : Obj.long ⟶ Obj.long) (y x : Obj.long ⟶ Obj.long × Obj.long) :
-    Obj.long ⟶ (Obj.long × Obj.long) × (Obj.long × Obj.long) :=
-  innerJoin U π₁ π₁ (xf U k x) y
-def jSum (U : Obj.long ⟶ Obj.long) (k : Obj.long ⟶ Obj.long) (y x : Obj.long ⟶ Obj.long × Obj.long) :
-    Obj.one ⟶ Obj.long :=
-  summarize (L (j U k y x ≫ π₂ ≫ π₂) ≫ sum) (j U k y x)
-def aggSum (U : Obj.long ⟶ Obj.long) (k : Obj.long ⟶ Obj.long) (x : Obj.long ⟶ Obj.long × Obj.long) :
-    Obj.long ⟶ Obj.long × Obj.long :=
-  aggregate U π₁ (L (xf U k x ≫ π₂) ≫ sum) (xf U k x)
+def xf (U : P ⟶ P) (k : P ⟶ P) (x : P ⟶ P × P) : P ⟶ P × P := filterBy U (pull π₁ k) x
+def j (U : P ⟶ P) (k : P ⟶ P) (y x : P ⟶ P × P) : P ⟶ (P × P) × (P × P) := innerJoin U π₁ π₁ (xf U k x) y
+def jSum (U : P ⟶ P) (k : P ⟶ P) (y x : P ⟶ P × P) : Obj.one ⟶ P := summarize (L (j U k y x ≫ π₂ ≫ π₂) ≫ sum) (j U k y x)
+def aggSum (U : P ⟶ P) (k : P ⟶ P) (x : P ⟶ P × P) : P ⟶ P × P := aggregate U π₁ (L (xf U k x ≫ π₂) ≫ sum) (xf U k x)
 /-- the sum of the second column of a frame -/
-def colSum (z : Obj.long ⟶ Obj.long × Obj.long) : Obj.one ⟶ Obj.long := summarize (L (z ≫ π₂) ≫ sum) z
+def colSum (z : P ⟶ P × P) : Obj.one ⟶ P := summarize (L (z ≫ π₂) ≫ sum) z
 /-- `c` holds a value at key 0, i.e. at multiples of 100: `fills` reads `100·(i div 100)` -/
 def filled (x : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Obj.long :=
   fills 𝟙 (Row.dom x ≫ tot (Row.dom (x ≫ π₁ ≫ ({(0, 0)} : Obj.long ⟶ Obj.long)) ≫ x ≫ π₂)) ≫ [({((), 0)} : Obj.one ⟶ Obj.long), 𝟙]
@@ -64,8 +53,7 @@ def fillsE (g : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long := ran g ≫ sec R
 def sortE (g : Obj.one ⟶ Obj.long) (T : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
   ran g ≫ pair (sec Row.div T) (pair (sec Row.mod T ≫ sec Row.times {((), 100)}) (sec Row.div T) ≫ plus)
 /-- group `k` sums to `Tk + c` -/
-def aggE (k : Obj.long ⟶ Obj.long) (T c : Obj.one ⟶ Obj.long) : Obj.long ⟶ Obj.long × Obj.long :=
-  k ≫ pair 𝟙 (pair (sec Row.times T) ((⊤ : Obj.long ⟶ Obj.one) ≫ c) ≫ plus)
+def aggE (k : P ⟶ P) (T c : Obj.one ⟶ P) : P ⟶ P × P := k ≫ pair 𝟙 (pair (sec Row.times T) ((⊤ : P ⟶ Obj.one) ≫ c) ≫ plus)
 
 /-! n = 10³, T = 10, at the unbounded positions (`U = 𝟙`). -/
 
@@ -90,6 +78,24 @@ def tk3 : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ x3
 def sb3 : Obj.long ⟶ Obj.long × Obj.long := sortBy 𝟙 π₁ x3
 def sb3E : Obj.long ⟶ Obj.long × Obj.long := sortE d3 {((), 10)}
 
+/-! n = 10³, T = 10 at the DECLARED position object `M`, holding the largest sum 49T + 50T(T−1) = 4990 and
+    1275T = 12750; its universe bounds what `sec`'s `⊤` reads. -/
+
+abbrev M : Obj := Obj.long
+def M.U : M ⟶ M := range 0 49999
+/-- `i div b = z`, at `z = 0` the test `i < b`: `dom(< b̂°)` reads `<` on M×M, |M|² pairs; `z` is an argument, as a
+    literal at an object variable names no object -/
+def under (z b : Obj.one ⟶ P) : P ⟶ P := Row.dom (sec Row.div b ≫ z°)
+def zM : Obj.one ⟶ M := {((), 0)}
+def xM : M ⟶ M × M := under zM {((), 1000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
+def yM : M ⟶ M × M := under zM {((), 100)} ≫ pair 𝟙 (succ M.U)
+def cXfM : Obj.one ⟶ M := count M.U (xf M.U (under zM {((), 50)}) xM)
+def cJM : Obj.one ⟶ M := count M.U (j M.U (under zM {((), 50)}) yM xM)
+def sJM : Obj.one ⟶ M := jSum M.U (under zM {((), 50)}) yM xM
+-- group `j` is key `j`: `(j, 10j + 4500)`
+def agM : M ⟶ M × M := aggSum M.U (under zM {((), 50)}) xM
+def agME : M ⟶ M × M := aggE (under zM {((), 50)}) {((), 10)} {((), 4500)}
+
 #rel_compile prog
 
 #guard (prog.cXf3.map Tab.toList).toOption == some [((), 500)]
@@ -104,5 +110,9 @@ def sb3E : Obj.long ⟶ Obj.long × Obj.long := sortE d3 {((), 10)}
 #guard (prog.aj3.map Tab.toList).toOption == some [((), 405450)]
 #guard (prog.tk3.map Tab.toList).toOption == some [(0, (99, 999)), (1, (98, 998)), (2, (97, 997))]
 #guard (do pure ((← prog.sb3.map Tab.toList).isPerm (← prog.sb3E.map Tab.toList))).toOption == some true
+#guard (prog.cXfM.map Tab.toList).toOption == some [((), 500)]
+#guard (prog.cJM.map Tab.toList).toOption == some [((), 500)]
+#guard (prog.sJM.map Tab.toList).toOption == some [((), 12750)]
+#guard (do pure ((← prog.agM.map Tab.toList).isPerm (← prog.agME.map Tab.toList))).toOption == some true
 
 end Rel.Lang.TestFrameScale

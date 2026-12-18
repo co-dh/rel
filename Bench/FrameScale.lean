@@ -4,8 +4,8 @@ rel_module
 
 /-! `TestFrameScale`'s pipeline at sizes over what a program may cost the gate (`gateMs`): 10⁴ and 10⁵ rows at the
     unbounded positions, each an application of `TestFrameScale`'s rows to a bigger generator.
-    Not ported (left in `FrameScaleT.lean`): `frameScaleT` (10⁴ rows on a DECLARED `obj M = 0…499999`), for the reason `TestFrameScale` gives for
-    `frameScaleT3`; `cumAggPast`, which pinned the old `rel_program` checker's cross-bound message for `cumAgg` at 10⁵
+    10⁴ rows on the DECLARED position object `M5 = 0…499999` (the old `frameScaleT`). Not ported (left in
+    `FrameScaleT.lean`): `cumAggPast`, which pinned the old `rel_program` checker's cross-bound message for `cumAgg` at 10⁵
     rows, a message `#rel_compile` does not give (a front-end test for GEN-G2). -/
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
@@ -34,6 +34,20 @@ def aj4 : Obj.one ⟶ Obj.long := ajSum x4
 def tk4 : Obj.long ⟶ Obj.long × Obj.long := topK 𝟙 {((), 3)} π₂ x4
 def sb4 : Obj.long ⟶ Obj.long × Obj.long := sortBy 𝟙 π₁ x4
 def sb4E : Obj.long ⟶ Obj.long × Obj.long := sortE d4 {((), 100)}
+
+/-! n = 10⁴, T = 100 at the DECLARED position object `M5`, holding the largest sum 49T + 50T(T−1) = 499900 and
+    1275T = 127500: group `j` is key `j` (keys 0…49 first occur at positions 0…49), `(j, 100j + 495000)`. -/
+
+abbrev M5 : Obj := Obj.long
+def M5.U : M5 ⟶ M5 := range 0 499999
+def zM5 : Obj.one ⟶ M5 := {((), 0)}
+def xM5 : M5 ⟶ M5 × M5 := under zM5 {((), 10000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
+def yM5 : M5 ⟶ M5 × M5 := under zM5 {((), 100)} ≫ pair 𝟙 (succ M5.U)
+def cXfM5 : Obj.one ⟶ M5 := count M5.U (xf M5.U (under zM5 {((), 50)}) xM5)
+def cJM5 : Obj.one ⟶ M5 := count M5.U (j M5.U (under zM5 {((), 50)}) yM5 xM5)
+def sJM5 : Obj.one ⟶ M5 := jSum M5.U (under zM5 {((), 50)}) yM5 xM5
+def agM5 : M5 ⟶ M5 × M5 := aggSum M5.U (under zM5 {((), 50)}) xM5
+def agM5E : M5 ⟶ M5 × M5 := aggE (under zM5 {((), 50)}) {((), 100)} {((), 495000)}
 
 /-! n = 10⁵, T = 1000: key `k` sums to `1000k + 50·1000·999`; the rows of 10⁴ that finish within 5 s (`aj` takes
     2.4 s here, measured on the old path). -/
@@ -71,6 +85,10 @@ def sb5E : Obj.long ⟶ Obj.long × Obj.long := sortE d5 {((), 1000)}
 #guard (prog.aj4.map Tab.toList).toOption == some [((), 49009950)]
 #guard (prog.tk4.map Tab.toList).toOption == some [(0, (99, 9999)), (1, (98, 9998)), (2, (97, 9997))]
 #guard (do pure ((← prog.sb4.map Tab.toList).isPerm (← prog.sb4E.map Tab.toList))).toOption == some true
+#guard (prog.cXfM5.map Tab.toList).toOption == some [((), 5000)]
+#guard (prog.cJM5.map Tab.toList).toOption == some [((), 5000)]
+#guard (prog.sJM5.map Tab.toList).toOption == some [((), 127500)]
+#guard (do pure ((← prog.agM5.map Tab.toList).isPerm (← prog.agM5E.map Tab.toList))).toOption == some true
 
 #guard (prog.cXf5.map Tab.toList).toOption == some [((), 50000)]
 #guard (prog.cJ5.map Tab.toList).toOption == some [((), 50000)]
