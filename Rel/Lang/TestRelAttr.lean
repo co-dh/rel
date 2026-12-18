@@ -221,42 +221,6 @@ error: `Rel.Lang.TestRelAttr.wrapStep`: a one-step calc citing `rEq` restates it
 theorem wrapStep : (r : α → α → Prop) = Eq := calc
   r = Eq := by rel_step [] rEq
 
-/-! A module of the old `rel_program` prelude: `oldMods` holds `Rel.Programs.Prelude.Source` itself. -/
-
-run_cmd Lean.modifyEnv fun e => e.setMainModule `Rel.Programs.Prelude.Source
-
--- accepted: a marked definition and an unmarked theorem (plain Lean)
-#guard_msgs in
-@[rel] def t : α → α → Prop := r
-
-#guard_msgs in
-theorem tEq : (t : α → α → Prop) = Eq := rfl
-
--- (10) an unmarked definition
-/--
-error: `Rel.Lang.TestRelAttr.unmarked` is defined in the program module Rel.Programs.Prelude.Source without `@[rel]`, and no `rel_program` made it
--/
-#guard_msgs in
-def unmarked : α → α → Prop := r
-
--- (11) `@[rel den]` on a definition
-/--
-error: @[rel den] `Rel.Lang.TestRelAttr.denDef`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`
----
-error: `Rel.Lang.TestRelAttr.denDef` is defined in the program module Rel.Programs.Prelude.Source without `@[rel]`, and no `rel_program` made it
--/
-#guard_msgs in
-@[rel den] def denDef : α → α → Prop := r
-
--- (12) a hand `def : Program`: its type is no rel_program check
-/--
-error: `Rel.Lang.TestRelAttr.handProg'` is defined in the program module Rel.Programs.Prelude.Source without `@[rel]`, and no `rel_program` made it
--/
-#guard_msgs in
-def handProg' : Program := []
-
-run_cmd Lean.modifyEnv fun e => e.setMainModule `Rel.Lang.TestRelAttr
-
 /-! `rel_step` sees through the program shells `⟨R,S⟩ [R,S] R × S π₁ π₂ inl inr`: a Core law closes on them alone and
     inside a context, with no unfold list. -/
 

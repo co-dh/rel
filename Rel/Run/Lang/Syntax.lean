@@ -240,12 +240,6 @@ def Tup.show (t : Tup) : String := t.render false
 /-- The bytes `32…126` but `"` and `\`, which q writes as themselves inside a char's quotes. -/
 def charPlain (c : Nat) : Bool := 32 ≤ c && c < 127 && c != 34 && c != 92
 
-/-- A byte as q writes a char: `"a"` for a `charPlain` byte, else `"\ooo"`, its three octal digits; `charOf` reads it
-    back, the text form of the atom `char` (`Elab.qForm`). -/
-def charText (b : UInt8) : String :=
-  let n := b.toNat
-  if charPlain n then s!"\"{Char.ofNat n}\"" else s!"\"\\{n / 64}{n / 8 % 8}{n % 8}\""
-
 /-- The byte whose `charText` has the bytes `f`; none for any other text. -/
 def charOf : List UInt8 → Option Int
   | [34, c, 34] => if charPlain c.toNat then some c.toNat else none
@@ -254,10 +248,6 @@ def charOf : List UInt8 → Option Int
       some (64 * (a.toNat - 48) + 8 * (b.toNat - 48) + (c.toNat - 48))
     else none
   | _ => none
-
-/-- A string literal (Lean's, its escapes decoded) as the array of its UTF-8 bytes, each a char word (`charText`):
-    a text `[C]` is an array of `C`s, so `"NY"` is the literal `["N" "Y"]` of the object of `char`s it is used at. -/
-def Tup.ofText (s : String) : Tup := .arr (s.toUTF8.toList.map (.leaf ∘ charText))
 
 /-- The char word of a one-character string literal `"0"` (`.arr` of one `charText` word): as q reads it, a `char`
     where the literal's object is one, and the text `[C]` where the context fixes nothing else (`Elab.litTy`). -/
@@ -811,13 +801,6 @@ inductive ObjDef
   | num (t : Rel.QAtomicType := .i64)
   deriving Repr, Inhabited
 
-/-- The words of its elements in order, where the declaration lists them: the one reading both a program's own
-    finite objects (`Parse.after`) and an imported one's (`Parse.S.finExt`) go through. -/
-def ObjDef.words : ObjDef → Option (List String)
-  | .elems ws | .coded _ ws _ => some ws
-  | .range lo hi => some (rangeWords lo hi)
-  | _ => none
-
 /-- A `calc` step's reason (`doc/rel-mss-proof-design.md` §3): `:= n(R, …)` cites the theorem `n` at the
     arguments `args` (none when it has no parameters), `:= ≜ n` unfolds or folds back the definition `n`. The
     cited theorem as the resolver found it: `c`, the registry's constant, or none for the program's own `n`.
@@ -942,10 +925,6 @@ def sigText (n : String) (ps : List (String × Option String)) (ty : Option Stri
   match ty with | some t => s!"{h} : {t}" | none => h
 
 def OExp.arrow (ty : OExp × OExp) : String := s!"{ty.1.show} ⟶ {ty.2.show}"
-
-/-- A definition's declaration as written: `sigText` of its declared types. -/
-def sigOf (n : String) (ps : List Param) (ty : Option (OExp × OExp)) : String :=
-  sigText n (ps.map fun q => (q.name, q.ty.map OExp.arrow)) (ty.map OExp.arrow)
 
 /-- The level a left operand prints at: `1` for a fixed point, whose body would read on past the operator. -/
 def Expr.lhs : Expr → Nat

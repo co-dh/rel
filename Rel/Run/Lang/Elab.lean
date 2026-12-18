@@ -2975,11 +2975,6 @@ where
     | .app _ c as => (as.mapM fun (a : Expr) => match a with | .name _ x => some x | _ => none).map (c, ·)
     | _ => none
 
-/-- The name of the converse of `c`: a row's `Prim.conv`, or a definition's `c'` from `cs = convs prelude`
-    (§5.2 of `doc/finished/tm-minimal-design.zh.typ`); `none` where the converse is no named one. Not `Expand.convOf`,
-    which builds a converse body. -/
-def convOf (cs : List (String × String)) (c : String) : Option String := (Prim.find? c).bind (·.conv) <|> cs.lookup c
-
 section Build
 
 variable (objs : Objs) (mc : Lean.MetavarContext) (dp : Pos) (den : Bool)

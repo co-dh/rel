@@ -65,8 +65,6 @@ def peek : P (Option Char) := do let s ← get; pure s.cs[s.i]?
 -- the text is one Lean token, so no newline: Lean's tokenizer has read the lines, spaces and comments
 def adv : P Unit := modify fun s => { s with i := s.i + 1, col := s.col + 1 }
 
-def advN (k : Nat) : P Unit := for _ in [0:k] do adv
-
 def found : P String := do
   match ← peek with
   | none => pure "the end of the text"
@@ -89,15 +87,6 @@ def reserved : List Char :=
   ['(', ')', ',', '⟨', '⟩', '⟦', '⟧', '[', ']', '⦇', '⦈', '{', '}', '°', '*', '∼', '≜', '⊑', '=', ':', '⟶', '…', '-', '|', '.'] ++
     Bin.table.map (·.1)
 def isSym (c : Char) : Bool := !(c.isWhitespace || isIdCont c || reserved.contains c)
-/-- The form of an object variable: one upper-case Latin letter `A`…`Z`, then only primes and subscript digits. -/
-def isVar (w : String) : Bool := match w.toList with
-  | c :: cs => 'A' ≤ c && c ≤ 'Z' && cs.all fun d => isSub d || d == '\''
-  | [] => false
-
-/-- The retired form of an object variable, one lowercase Greek letter: `α` is the initial-algebra constructor. -/
-def isGreekVar (w : String) : Bool := match w.toList with
-  | c :: cs => 0x3B1 ≤ c.val && c.val ≤ 0x3C9 && cs.all fun d => isSub d || d == '\''
-  | [] => false
 
 def tok (c : Char) : P Unit := do
   if (← peek) == some c then adv else expected s!"'{c}'"
@@ -123,156 +112,6 @@ def builtin (n : String) : Option (Op × Nat) := (Op.table.find? (·.1 == n)).ma
 
 /-- The key of the infix operator `n`, as its declaration `_n_(R,S)` names it (§c). -/
 def infixKey (n : String) : String := s!"_{n}_"
-
-/-- The definition or object the resolver gives `n`, when one. -/
-def S.ext (s : S) (n : String) : Option Ext := match s.res n with | .ext e => some e | _ => none
-
-/-- `n` is an infix operator: the program's `_n_`, else, unless the program names `n`, a registered infix. -/
-def isInfix (n : String) : P Bool := do
-  let s ← get
-  pure (s.known.any (·.1 == infixKey n) || (!s.known.any (·.1 == n) && (s.ext n).any (·.isInfix)))
-
-/-- The program's name, a builtin, or one the resolver gives (§2.3): what a run of letters is cut at. -/
-def S.inScope (s : S) (n : String) : Bool :=
-  s.known.any (fun k => k.1 == n || k.1 == infixKey n) || (builtin n).isSome ||
-    match s.res n with | .ext _ => true | .bad b _ => b | .none => false
-
-/-- The length of the run of identifier characters at `i`. -/
-def S.runLen (s : S) (i : Nat) : Nat := Id.run do
-  let mut k := 0
-  while s.idAt (i + k) do k := k + 1
-  return k
-
-def S.text (s : S) (a b : Nat) : String := (s.cs.extract a b).foldl String.push ""
-
-/-- The constant `c` the resolver gave the name `n` written at `p`, recorded in `used`. -/
-def use (p : Pos) (n : String) (c : Lean.Name) : P Unit := modify fun s => { s with used := (c, p, n.length) :: s.used }
-
-/-- The name `n` read at `p`: in scope, or one the resolver refuses with a reason (ambiguous, no Rel definition),
-    which is the error. -/
-def resolved (p : Pos) (n : String) : P String := do
-  let s ← get
-  if !(s.known.any (fun k => k.1 == n || k.1 == infixKey n) || (builtin n).isSome) then
-    match s.res n with
-    | .bad _ m => throw ⟨p, m⟩
-    | .ext e => use p n e.const
-    | .none => pure ()
-  pure n
-
-/-- The longest prefix `k` of the `r` characters at the cursor that `ok` holds of and that ends where a letter
-    starts; the whole run when none. -/
-def cutAt (s : S) (r : Nat) (ok : String → Bool) : Nat :=
-  let cut := (Array.range r).findRev? fun k => ok (s.text s.i (s.i + k + 1)) && (k + 1 == r || s.cs[s.i + k + 1]?.any isLetter)
-  (cut.map (· + 1)).getD r
-
-/-- After the namespace `m` and its `.`: the member, a one-character name or the longest prefix of the run the
-    resolver knows as `m.x` (`csp.AC3peer` is `csp.AC3` then `peer`); a run that is a namespace again goes on. -/
-partial def qual (p : Pos) (m : String) : P String := do
-  adv
-  let s ← get
-  match s.cs[s.i]? with
-  | some c =>
-    if isSym c then do adv; resolved p s!"{m}.{c}" else
-    let r := s.runLen s.i
-    if r == 0 then expected "a name after '.'"
-    let w := s!"{m}.{s.text s.i (s.i + r)}"
-    if s.cs[s.i + r]? == some '.' && s.ns w then return ← (do advN r; qual p w)
-    let k := cutAt s r fun x => match s.res s!"{m}.{x}" with | .ext _ | .bad true _ => true | _ => false
-    advN k
-    resolved p s!"{m}.{s.text s.i (s.i + k)}"
-  | none => expected "a name after '.'"
-
-/-- A name in a term: `m.x` where the run before `.` is a namespace (§2.3), else the longest prefix of the run
-    that is in scope and ends where a letter starts. -/
-def name : P String := do
-  let s ← get
-  let p ← pos
-  match s.cs[s.i]? with
-  | some c =>
-    if isSym c then do adv; resolved p c.toString else
-    let r := s.runLen s.i
-    let w := s.text s.i (s.i + r)
-    if s.cs[s.i + r]? == some '.' && s.ns w then return ← (do advN r; qual p w)
-    let k := cutAt s r s.inScope
-    advN k
-    resolved p (s.text s.i (s.i + k))
-  | none => expected "a name"
-
-/-- A word, or `m.w` where `m` is a namespace (`board9.Cell`). -/
-partial def qword : P String := do
-  let w ← word
-  if (← peek) == some '.' && (← get).ns w then do adv; let v ← qword; pure s!"{w}.{v}" else pure w
-
-/-- The object word of `relObj`'s `oWord` (`Embed.obj`), whose `[ ]`, `( )`, `×` and `+` are Lean's:
-    a qualified word. -/
-partial def objectHead (applied : Bool) : P OExp := do
-  let p ← pos
-  let w ← qword
-  let s ← get
-  -- a variable is not a declared object and not a definition in scope (§e)
-  -- an upper-case name is an object when an `obj` of that name is in scope, otherwise a variable
-  let isObj := match s.res w with | .ext e => e.obj | _ => false
-  if s.objs.contains w then pure (.name p w)
-  else if s.vars && isGreekVar w then throw ⟨p, s!"type variables are upper-case (A, B, …); {w} is the initial-algebra constructor"⟩
-  else if (s.vars && isVar w || s.ovars.contains w) && !isObj && !s.known.any (·.1 == w) then pure (.var p w)
-  else if w == "ℤ" && (s.res w matches .none) then pure (.name p w)  -- the built-in literal base (`Elab.oty`)
-  -- an applied head that is no declared object is left to `Elab.oty` (`P(A)` the power object, else "unknown object")
-  else if applied && !isObj && !(s.res w matches .bad _ _) then pure (.name p w)
-  else match s.res w with
-    | .ext e => if e.obj then do use p w e.const; pure (.name p w) else throw ⟨p, s!"expected an object, found '{w}'"⟩
-    | .bad _ m => throw ⟨p, m⟩
-    | .none => throw ⟨p, s!"expected an object, found '{w}'"⟩
-
-def object : P OExp := objectHead false
-
-/-- The names a definition must not take: they read as `∪ ∩ ⊤ °`. -/
-def banned : List String := ["U", "u", "n", "T", "o"]
-
-/-- `μ` and `ν` open a fixed point `μX : φ`, `νX : φ`, read at a term before any name. -/
-def isFix (c : Char) : Bool := c == 'μ' || c == 'ν'
-
-/-- `w` may be defined at `p`: not a builtin of the operator table, not read as an operator or a fixed point,
-    and neither it nor its infix form `_w_` in `taken`, the names already defined or declared in its scope. -/
-def fresh (p : Pos) (w : String) (taken : List (String × String)) : P Unit := do
-  if banned.contains w then throw ⟨p, s!"the name '{w}' reads as an operator; choose another"⟩
-  if w.toList.head?.any isFix then throw ⟨p, s!"the name '{w}' reads as a fixed point μX or νX; choose another"⟩
-  if (builtin w).isSome then throw ⟨p, s!"`{w}` is a builtin; choose another name"⟩
-  for k in [w, infixKey w] do
-    if let some q := taken.lookup k then throw ⟨p, s!"`{w}` is already defined {q}"⟩
-
-def at_ (p : Pos) : String := s!"at line {p.line}"
-
-/-- A number word read by `String.toInt?`, the one reader every number word goes through (a literal's in
-    `Elab.code`); a `long`, the type its elements are coded in. -/
-def num (w : String) : P Int := do
-  let p ← pos
-  match w.toInt? with
-  | some k => if -2^63 ≤ k ∧ k < 2^63 then pure k else throw ⟨p, s!"the number {w} does not fit a long"⟩
-  | none => throw ⟨p, s!"expected a number, found '{w}'"⟩
-
-/-- The words of the elements of the finite object `n`: the program's own, else the imported one the resolver gives
-    (a program's own object of that name, finite or not, shadows an imported one). -/
-def finOf (n : String) : P (Option (List String)) := do
-  let s ← get
-  if let some ws := s.finHere.lookup n then return some ws
-  if s.objs.contains n then return none
-  match s.res n with
-  | .ext e => if !e.obj || e.arity != 0 then pure none else match s.finExt e.const with
-    | .ok ws => do use (← pos) n e.const; pure ws
-    | .error m => throw ⟨← pos, m⟩
-  | _ => pure none
-
-/-- The scope the program `prog` leaves when read in the scope `s`: each definition known with its arity, each
-    object declared, each name taken at its line. -/
-def after (s : S) (prog : Program) : S := prog.foldl (init := s) fun s d => match d with
-  | .defn p k ps _ _ =>
-    { s with known := (k, ps.length) :: s.known, taken := (k, at_ p) :: s.taken, relOpen := s.relOpen.filter (·.1 != k) }
-  | .obj p n d =>
-    { s with known := match d with | .pf xs _ => (n, xs.length) :: s.known | _ => s.known, objs := n :: s.objs, taken := (n, at_ p) :: s.taken, finHere := (d.words.map fun w => (n, w) :: s.finHere).getD s.finHere,
-             relOpen := match d with | .pf xs _ => (n, (xs.length, at_ p)) :: s.relOpen | _ => s.relOpen }
-  | .«theorem» p n .. => { s with thms := n :: s.thms, taken := (n, at_ p) :: s.taken }
-  | .input p n .. | .dict p n .. => { s with known := (n, 0) :: s.known, taken := (n, at_ p) :: s.taken }
-  | _ => s
 
 /-- The operator `n` of an infix key `_n_`, read back by the reader that reads its declaration; none for a name. -/
 def unInfix (k : String) : Option String :=
