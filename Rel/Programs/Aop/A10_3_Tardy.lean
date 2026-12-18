@@ -19,7 +19,13 @@ concrete program on `Obj.long` is `Rel.Programs.tardy`.
 a bag-penalty parameter `f` and `tardy_greedy` (10.3d) as `tardyGreedy`, `tardy_laws` as `tardyLaws` (Theorem 10.1 in context, `greedySnocContext`,
 at `H ≜ bagify°`, freyd `tardy_H`/`hylo_fixed` as `tardyFix`).
 Not ported: `R_eq` (a syntactic identity: `R` is defined as `cost ≫ ge° ≫ cost°`); `penalty_eq_bagPenalty`;
-`tardy_branch` (`est_arm₂_le` over `F Unit Job` with `Bag Job`); the runs are `Rel.Programs.tardy`'s. -/
+`tardy_branch` (`est_arm₂_le` over `F Unit Job` with `Bag Job`); `alg_cost_self` (`habs` stays a premise); the runs
+are `Rel.Programs.tardy`'s.
+The order premises are relative to a universe `U` the costs take (`hzU`, `hcU`, `hpU`): `≥` reflexive on `U`
+(`U ≤ ge`) and `bmax` monotone with its second argument in `U`, so the unrelativised statement is the case `U = 𝟙`.
+`tardyLawsLong` is the instance at `Obj.long`, `bmax = Row.max`, `≤ = leq U` for `U = lo…hi` without the null word
+(`Num.U` of `Rel.Programs.tardy`), every premise on `max` and `≤` discharged by a law (`maxComm`, `maxIdem`,
+`maxMono`, `maxMonoGe`, `rangeGe`, `leqTrans`). -/
 
 open Rel Rel.Prog Rel.Prelude
 
@@ -95,8 +101,8 @@ def kStep (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N
 /-- companion (10.2) tardy-k-mono (PDF p.145), B&amp;dM Exercise 10.5, p.258: `F(≥ × 𝟙) k ⊑ k ≥` — a larger cost before the
     last job gives a larger cost after it. One step per reason: `F` on the arms, `assocr` natural, `≥` past
     `𝟙 × penalty`, `bmax` monotone in its first argument (`hb`), `≥` reflexive (`hr`), the arms back. -/
-theorem kMono (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (ge : N ⟶ N) (hr : 𝟙 ≤ ge)
-    (hb : (ge × 𝟙) ≫ bmax ≤ bmax ≫ ge) :
+theorem kMono (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (ge U : N ⟶ N) (hr : U ≤ ge)
+    (hzU : zero ≤ zero ≫ U) (hpU : penalty ≤ penalty ≫ U) (hb : (ge × U) ≫ bmax ≤ bmax ≫ ge) :
     ([inl, ((ge × 𝟙) × 𝟙) ≫ inr] : Obj.one + ((N × A.Bag) × A) ⟶ Obj.one + ((N × A.Bag) × A)) ≫ kStep zero penalty bmax
       ≤ kStep zero penalty bmax ≫ ge :=
   calc ([inl, ((ge × 𝟙) × 𝟙) ≫ inr] : Obj.one + ((N × A.Bag) × A) ⟶ Obj.one + ((N × A.Bag) × A)) ≫ kStep zero penalty bmax
@@ -105,9 +111,15 @@ theorem kMono (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N �
     _ = [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (ge × (𝟙 × 𝟙)) ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax] := by
         rel_step [] (prodAssocNat (C := A.Bag) (E := A.Bag) (P := A) (Q := A) ge 𝟙 𝟙)
     _ = [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (ge × 𝟙) ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax] := by rel_step [] (prodId (A := A.Bag) (B := A))
-    _ = [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ (ge × 𝟙) ≫ bmax] := by
+    _ ≤ [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (ge × 𝟙) ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty ≫ U)) ≫ bmax] := by rel_step [] hpU
+    _ = [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (ge × 𝟙) ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ (𝟙 × U) ≫ bmax] := by
+        rel_step [] (prodComp (A := N) (B := N) (C := N) 𝟙 𝟙 ((bagify° × 𝟙) ≫ penalty) U)
+    _ = [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ (ge × 𝟙) ≫ (𝟙 × U) ≫ bmax] := by
         rel_step [] (prodInterchange ge ((bagify° × 𝟙) ≫ penalty))
+    _ = [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ (ge × U) ≫ bmax] := by
+        rel_step [] (prodComp ge 𝟙 𝟙 U)
     _ ≤ [zero, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax ≫ ge] := by rel_step [] hb
+    _ ≤ [zero ≫ U, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax ≫ ge] := by rel_step [] hzU
     _ ≤ [zero ≫ ge, ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax ≫ ge] := by rel_step [] hr
     _ = kStep zero penalty bmax ≫ ge := by
         rel_step [kStep] (Core.Rel.junc_comp zero (pair (π₁ ≫ π₁) (pair (π₁ ≫ π₂) π₂) ≫ (𝟙 × ((bagify° × 𝟙) ≫ penalty)) ≫ bmax) ge)
@@ -140,8 +152,9 @@ def R (cost : A.L ⟶ N) (ge : N ⟶ N) : A.L ⟶ A.L := cost ≫ ge° ≫ cost�
     schedule before the last job, among schedules of the same bag, improves the whole schedule. One step, as the book:
     Proposition 9.3 (`Relator.pres_in_context`) at the snoc base functor `snocBase`, `S ≜ bagify`, `≼ ≜ ≥`, with
     `costAlgK` and `kMono`; `cost` a map (`hE`, `hS`), as freyd's `graph Fn.cost`. -/
-theorem tardyMono (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N)
-    (hr : 𝟙 ≤ ge) (hb : (ge × 𝟙) ≫ bmax ≤ bmax ≫ ge) (hnil : nil ≫ cost = zero)
+theorem tardyMono (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N) (ge U : N ⟶ N)
+    (hr : U ≤ ge) (hzU : zero ≤ zero ≫ U) (hpU : penalty ≤ penalty ≫ U)
+    (hb : (ge × U) ≫ bmax ≤ bmax ≫ ge) (hnil : nil ≫ cost = zero)
     (hsnoc : Row.snoc ≫ cost = ⟨π₁ ≫ cost, penalty⟩ ≫ bmax) (hpen : (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ penalty = penalty)
     (hE : 𝟙 ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ 𝟙) :
     ([inl, (((R cost ge)° ⊓ (bagify ≫ bagify°)) × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.L × A)) ≫ [nil, Row.snoc]
@@ -150,7 +163,7 @@ theorem tardyMono (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N ×
         ≫ [nil, Row.snoc]
       ≤ [nil, Row.snoc] ≫ (R cost ge)° := by
         rel_step [R] (Core.Relator.pres_in_context (snocBase _) hE hS bagifyRecipComp.le
-          (costAlgK zero penalty bmax cost hnil hsnoc hpen) (kMono zero penalty bmax ge hr hb))
+          (costAlgK zero penalty bmax cost hnil hsnoc hpen) (kMono zero penalty bmax ge U hr hzU hpU hb))
 
 /-- companion (10.5) tardy-defn (PDF p.145), B&dM p.256: `g ≜ [zero, penalty]`, the penalty of the last job. -/
 def g (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) : Obj.one + (A.L × A) ⟶ N := [zero, penalty]
@@ -185,7 +198,8 @@ theorem costAlgBmax (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N 
     job. One step per reason: (10.8) `bagifyRecipCata`, (10.7) under `[nil, −]` (`hadd`: inserting a job never lowers
     the cost, a premise over the parameters, as the book needs `ct`, `wt` non-negative), `cost` entire (`hE`),
     `nil cost = zero`, `≤` reflexive (`hr`), the definitions of `R` and `m`. -/
-theorem bagifyRecipLe (zero : Obj.one ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N) (hr : 𝟙 ≤ ge) (hnil : nil ≫ cost = zero)
+theorem bagifyRecipLe (zero : Obj.one ⟶ N) (cost : A.L ⟶ N) (ge U : N ⟶ N) (hr : U ≤ ge) (hcU : cost ≤ cost ≫ U)
+    (hnil : nil ≫ cost = zero)
     (hE : 𝟙 ≤ cost ≫ cost°) (hadd : insertAny ≤ π₁ ≫ R cost ge) :
     ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag) ≫ bagify°
       ≤ [inl, (bagify° × 𝟙) ≫ inr] ≫ m zero cost ≫ ge° ≫ cost° :=
@@ -194,9 +208,10 @@ theorem bagifyRecipLe (zero : Obj.one ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N) (
     _ ≤ [inl, (bagify° × 𝟙) ≫ inr] ≫ [nil, π₁ ≫ R cost ge] := by rel_step [] hadd
     _ ≤ [inl, (bagify° × 𝟙) ≫ inr] ≫ [nil ≫ cost ≫ cost°, π₁ ≫ R cost ge] := by
         rel_step [] (Core.Rel.comp_mono (le_refl (nil (A := Obj.one) (B := A))) hE)
-    _ = [inl, (bagify° × 𝟙) ≫ inr] ≫ [zero ≫ cost°, π₁ ≫ R cost ge] := by rel_step [] hnil
-    _ ≤ [inl, (bagify° × 𝟙) ≫ inr] ≫ [zero ≫ ge° ≫ cost°, π₁ ≫ R cost ge] := by
-        rel_step [] (Core.Rel.comp_mono (Core.Rel.recip_mono hr) (le_refl cost°))
+    _ ≤ [inl, (bagify° × 𝟙) ≫ inr] ≫ [nil ≫ cost ≫ U° ≫ cost°, π₁ ≫ R cost ge] := by
+        rel_step [] (Core.Rel.recip_mono hcU)
+    _ = [inl, (bagify° × 𝟙) ≫ inr] ≫ [zero ≫ U° ≫ cost°, π₁ ≫ R cost ge] := by rel_step [] hnil
+    _ ≤ [inl, (bagify° × 𝟙) ≫ inr] ≫ [zero ≫ ge° ≫ cost°, π₁ ≫ R cost ge] := by rel_step [] (Core.Rel.recip_mono hr)
     _ = [inl, (bagify° × 𝟙) ≫ inr] ≫ [zero ≫ ge° ≫ cost°, π₁ ≫ cost ≫ ge° ≫ cost°] := by rel_step [R] rfl
     _ = [inl, (bagify° × 𝟙) ≫ inr] ≫ m zero cost ≫ ge° ≫ cost° := by
         rel_step [m] (Core.Rel.junc_comp zero (π₁ (B := A) ≫ cost) (ge° ≫ cost°))
@@ -323,7 +338,7 @@ theorem qChoice (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (ge : N ⟶ N)
     hint of the book: `∩` past composition, `bagifyRecipAlg`, (10.3) `bagifyRecipLe`, `tardyModular`, `qChoice`,
     `pairRecipPair`, (10.3e) `tardyTail`; the integer facts are those rows' premises. -/
 theorem tardyGreedy (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N)
-    (f : Obj.one + (A.Bag × A) ⟶ N) (hr : 𝟙 ≤ ge) (hnil : nil ≫ cost = zero)
+    (f : Obj.one + (A.Bag × A) ⟶ N) (U : N ⟶ N) (hr : U ≤ ge) (hcU : cost ≤ cost ≫ U) (hnil : nil ≫ cost = zero)
     (hsnoc : Row.snoc ≫ cost = ⟨π₁ ≫ cost, penalty⟩ ≫ bmax) (hcomm : ⟨π₂, π₁⟩ ≫ bmax = bmax)
     (hz : ⟨zero, zero⟩ ≫ bmax = zero) (hE : 𝟙 ≤ cost ≫ cost°) (hadd : insertAny ≤ π₁ ≫ R cost ge)
     (habs : ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost
@@ -349,7 +364,7 @@ theorem tardyGreedy (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N 
         ⊓ (([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag) ≫ bagify°) := by rel_step [] (bagifyRecipAlg (A := A))
   _ ≤ (f ≫ ge° ≫ f° ≫ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A)) ≫ [nil, Row.snoc])
         ⊓ (([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A)) ≫ m zero cost ≫ ge° ≫ cost°) :=
-        by rel_step [] (bagifyRecipLe zero cost ge hr hnil hE hadd)
+        by rel_step [] (bagifyRecipLe zero cost ge U hr hcU hnil hE hadd)
   _ ≤ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A))
         ≫ ((([inl, (bagify × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.Bag × A)) ≫ (f ≫ ge° ≫ f°)
             ≫ [inl, (bagify° × 𝟙) ≫ inr])
@@ -368,18 +383,21 @@ theorem tardyGreedy (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N 
   _ ≤ ([inl, (bagify° × 𝟙) ≫ inr] : Obj.one + (A.Bag × A) ⟶ Obj.one + (A.L × A)) ≫ [nil, Row.snoc] ≫ R cost ge :=
         by rel_step [] (tardyTail zero penalty bmax cost ge hnil hsnoc hcomm hz hE habs hg hc hb)
 
-/-- B&dM p.255: `R = cost ≤ cost°` is reflexive, `cost` entire (`hE`) and `≥` reflexive (`hr`). -/
-theorem rRefl (cost : A.L ⟶ N) (ge : N ⟶ N) (hr : 𝟙 ≤ ge) (hE : 𝟙 ≤ cost ≫ cost°) : 𝟙 ≤ R cost ge :=
+/-- B&dM p.255: `R = cost ≤ cost°` is reflexive, `cost` entire (`hE`) with values in `U` (`hcU`) and `≤` reflexive
+    on `U` (`hr`). -/
+theorem rRefl (cost : A.L ⟶ N) (ge U : N ⟶ N) (hr : U ≤ ge) (hcU : cost ≤ cost ≫ U) (hE : 𝟙 ≤ cost ≫ cost°) :
+    𝟙 ≤ R cost ge :=
   calc (𝟙 : A.L ⟶ A.L) ≤ cost ≫ cost° := hE
-    _ ≤ cost ≫ ge° ≫ cost° := by rel_step [] (Core.Rel.comp_mono (Core.Rel.recip_mono hr) (le_refl cost°))
+    _ ≤ cost ≫ U° ≫ cost° := by rel_step [] (Core.Rel.recip_mono hcU)
+    _ ≤ cost ≫ ge° ≫ cost° := by rel_step [] (Core.Rel.recip_mono hr)
     _ = R cost ge := by rel_step [R] rfl
 
 /-- B&dM p.255: `R = cost ≤ cost°` is transitive, `cost` simple (`hS`) and `≥` transitive (`hge`). -/
-theorem rTrans (cost : A.L ⟶ N) (ge : N ⟶ N) (hge : ge ≫ ge ≤ ge) (hS : cost° ≫ cost ≤ 𝟙) :
+theorem rTrans (cost : A.L ⟶ N) (ge : N ⟶ N) (hge : ge° ≫ ge° ≤ ge°) (hS : cost° ≫ cost ≤ 𝟙) :
     R cost ge ≫ R cost ge ≤ R cost ge :=
   calc R cost ge ≫ R cost ge = cost ≫ ge° ≫ cost° ≫ cost ≫ ge° ≫ cost° := by rel_step [R] rfl
     _ ≤ cost ≫ ge° ≫ ge° ≫ cost° := by rel_step [] hS
-    _ ≤ cost ≫ ge° ≫ cost° := by rel_step [] (Core.Rel.recip_mono hge)
+    _ ≤ cost ≫ ge° ≫ cost° := by rel_step [] hge
     _ = R cost ge := by rel_step [R] rfl
 
 /-- B&dM p.255: `α = [nil, snoc]` is simple, the graph of the list algebra (`juncNilSnoc`). -/
@@ -397,7 +415,8 @@ theorem nilSnocSimple : ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L)° ≫ [
     (`nilSnocSimple`). The integer facts are the parameters' premises; `Λ` is entire on bags, a bag having finitely many
     decompositions (`lamSnagRecipDom`) and orderings (`lamBagifyRecipDom`). -/
 theorem tardyLaws (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N)
-    (f : Obj.one + (A.Bag × A) ⟶ N) (hr : 𝟙 ≤ ge) (hge : ge ≫ ge ≤ ge) (hb1 : (ge × 𝟙) ≫ bmax ≤ bmax ≫ ge)
+    (f : Obj.one + (A.Bag × A) ⟶ N) (U : N ⟶ N) (hr : U ≤ ge) (hge : ge° ≫ ge° ≤ ge°)
+    (hb1 : (ge × U) ≫ bmax ≤ bmax ≫ ge) (hzU : zero ≤ zero ≫ U) (hcU : cost ≤ cost ≫ U) (hpU : penalty ≤ penalty ≫ U)
     (hnil : nil ≫ cost = zero) (hsnoc : Row.snoc ≫ cost = ⟨π₁ ≫ cost, penalty⟩ ≫ bmax)
     (hpen : (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ penalty = penalty) (hcomm : ⟨π₂, π₁⟩ ≫ bmax = bmax)
     (hz : ⟨zero, zero⟩ ≫ bmax = zero) (hE : 𝟙 ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ 𝟙)
@@ -420,10 +439,41 @@ theorem tardyLaws (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N ×
     _ ≤ Λ (bagify : A.L ⟶ A.Bag)° ≫ ((elems ≫ «∋») ⊓ ((R cost ge ⊔ 𝟙) / (elems ≫ «∋»))°) := by
         rel_step [] (greedySnocContext [nil (A := Obj.one) ≫ bagify (A := A), snag]° (f ≫ ge° ≫ f°)
           [nil (A := Obj.one), Row.snoc (A := A)] bagify° (R cost ge) 𝟙 le_rfl (by rel_step [] sectId) lamSnagRecipDom
-          lamBagifyRecipDom tardyFix (rRefl cost ge hr hE) (rTrans cost ge hge hS)
-          (le_trans (Core.Rel.comp_mono inf_le_left le_rfl) (tardyMono zero penalty bmax cost ge hr hb1 hnil hsnoc hpen hE hS))
+          lamBagifyRecipDom tardyFix (rRefl cost ge U hr hcU hE) (rTrans cost ge hge hS)
+          (le_trans (Core.Rel.comp_mono inf_le_left le_rfl)
+            (tardyMono zero penalty bmax cost ge U hr hzU hpU hb1 hnil hsnoc hpen hE hS))
           nilSnocSimple
-          (tardyGreedy zero penalty bmax cost ge f hr hnil hsnoc hcomm hz hE hadd habs hg hc hb hf))
+          (tardyGreedy zero penalty bmax cost ge f U hr hcU hnil hsnoc hcomm hz hE hadd habs hg hc hb hf))
+
+/-- **tardy-laws at `Obj.long`** (owner R: a signed quantity is `Obj.long`, a law needing no wrap holds under a
+    universe premise): `tardyLaws` at `bmax = Row.max`, `≤ = leq U` for `U = lo…hi` a range without the null (the
+    program's `Num.U` is `-60…60`). Every premise on `max` and `≤` is a law: ``≥` reflexive on `U`
+    (`rangeGe`), `≤` and transitive (`leqTrans`), `max` monotone (`maxMonoGe`, `maxMono`), commutative (`maxComm`) and
+    idempotent at `zero` (`maxIdem`); the premises on `zero`, `penalty`, `cost` and `f` stay. -/
+theorem tardyLawsLong (lo hi : Int) (hlo : -9223372036854775808 < lo) (zero : Obj.one ⟶ Obj.long)
+    (penalty : A.L × A ⟶ Obj.long) (cost : A.L ⟶ Obj.long) (f : Obj.one + (A.Bag × A) ⟶ Obj.long)
+    (hzS : zero° ≫ zero ≤ 𝟙) (hzU : zero ≤ zero ≫ range lo hi) (hcU : cost ≤ cost ≫ range lo hi)
+    (hpU : penalty ≤ penalty ≫ range lo hi)
+    (hnil : nil ≫ cost = zero) (hsnoc : Row.snoc ≫ cost = ⟨π₁ ≫ cost, penalty⟩ ≫ Row.max)
+    (hpen : (bagify × 𝟙) ≫ (bagify° × 𝟙) ≫ penalty = penalty) (hE : 𝟙 ≤ cost ≫ cost°) (hS : cost° ≫ cost ≤ 𝟙)
+    (hadd : insertAny ≤ π₁ ≫ R cost (leq (range lo hi))°)
+    (habs : ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost
+      = ⟨g zero penalty, ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost⟩ ≫ Row.max)
+    (hg : (g zero penalty)° ≫ g zero penalty ≤ 𝟙)
+    (hc : (([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost)° ≫ ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L) ≫ cost
+      ≤ 𝟙)
+    (hf : ([inl, (bagify × 𝟙) ≫ inr] : Obj.one + (A.L × A) ⟶ Obj.one + (A.Bag × A)) ≫ f = g zero penalty) :
+    Core.Rel.mu (fun X => Λ ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)°
+        ≫ ((elems ≫ «∋») ⊓ (((f ≫ leq (range lo hi) ≫ f°) ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (X × 𝟙) ≫ inr]
+        ≫ [nil, Row.snoc]) ≤
+      Λ (bagify : A.L ⟶ A.Bag)° ≫ ((elems ≫ «∋») ⊓ ((R cost (leq (range lo hi))° ⊔ 𝟙) / (elems ≫ «∋»))°) :=
+  calc Core.Rel.mu (fun X => Λ ([nil ≫ bagify, snag] : Obj.one + (A.Bag × A) ⟶ A.Bag)°
+        ≫ ((elems ≫ «∋») ⊓ (((f ≫ leq (range lo hi) ≫ f°) ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (X × 𝟙) ≫ inr]
+        ≫ [nil, Row.snoc])
+    _ ≤ Λ (bagify : A.L ⟶ A.Bag)° ≫ ((elems ≫ «∋») ⊓ ((R cost (leq (range lo hi))° ⊔ 𝟙) / (elems ≫ «∋»))°) := by
+        rel_step [] (tardyLaws zero penalty Row.max cost (leq (range lo hi))° f (range lo hi)
+          (rangeGe lo hi) (leqTrans lo hi) (maxMonoGe lo hi hlo) hzU hcU hpU hnil hsnoc hpen
+          maxComm (maxIdem zero lo hi hlo hzS hzU) hE hS hadd habs hg hc (maxMono lo hi hlo) hf)
 
 end Cost
 
