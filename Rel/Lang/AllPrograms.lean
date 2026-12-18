@@ -60,7 +60,6 @@ import Rel.Lang.TestKnapsack
 import Rel.Lang.TestMss
 import Rel.Lang.TestPivotDisk
 import Rel.Lang.TestPivotDiskText
-import Rel.Lang.TestPivotDiskObj
 import Rel.Lang.TestPositions
 import Rel.Lang.TestSchema
 import Rel.Lang.TestSchemaText
