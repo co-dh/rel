@@ -1,6 +1,7 @@
 import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
 import Rel.Programs.Aop.A4_2
+import Rel.Programs.Aop.A5_1
 import Rel.Programs.Aop.A5_2
 
 /-! # Minimum domino rotations for equal row (LeetCode 1007)
@@ -143,6 +144,60 @@ theorem simpleDomComp {A B C : Obj} {f : A ⟶ B} (R : B ⟶ C) (hf : f° ≫ f 
     _ = (𝟙 ⊓ (f ≫ R) ≫ (f ≫ R)°) ≫ f := by rel_step [] rfl
     _ = dom ((f ≫ R) ⊓ (f ≫ R)) ≫ f := by rel_step [] (domInter (f ≫ R) (f ≫ R))
     _ = dom (f ≫ R) ≫ f := by rel_step [] (inf_idem (f ≫ R))
+
+/-- turning the faces of each choice keeps a row equal: it swaps which of the two tests holds -/
+theorem equalSwap : L (swap × 𝟙) ≫ equal = equal ≫ L (swap × 𝟙) := calc
+  L (swap × 𝟙) ≫ equal = L (swap × 𝟙) ≫ (dom (L (π₁ ≫ π₁) ≫ same) ⊔ dom (L (π₁ ≫ π₂) ≫ same)) := by rel_step [equal] rfl
+  _ = L (swap × 𝟙) ≫ dom (L (π₁ ≫ π₁) ≫ same) ⊔ L (swap × 𝟙) ≫ dom (L (π₁ ≫ π₂) ≫ same) := by
+      rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (L (swap × 𝟙)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same)))
+  _ = dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ L (swap × 𝟙) ≫ dom (L (π₁ ≫ π₂) ≫ same) := by
+      rel_step [] (simpleDomComp (f := L (swap × 𝟙)) (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same) (Rel.Programs.Aop.mapIsMapSimple (prodSimple swapSimple (by rel_step [] rfl))))
+  _ = dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [] (simpleDomComp (f := L (swap × 𝟙)) (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same) (Rel.Programs.Aop.mapIsMapSimple (prodSimple swapSimple (by rel_step [] rfl))))
+  _ = dom (L ((swap × 𝟙) ≫ π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (swap × 𝟙) ≫ L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [] (Core.listRelator.map_comp (swap × 𝟙) ((π₁ (A := Dom) (B := Num)) ≫ π₁))
+  _ = dom (L ((swap × 𝟙) ≫ π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L ((swap × 𝟙) ≫ π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [] (Core.listRelator.map_comp (swap × 𝟙) ((π₁ (A := Dom) (B := Num)) ≫ π₂))
+  _ = dom (L (π₁ ≫ swap ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ swap ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [] (prodCompFstEntire swap (domId (A := Num)))
+  _ = dom (L (π₁ ≫ dom π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ swap ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [swap] (pairOutl (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
+  _ = dom (L (π₁ ≫ dom π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ dom π₂ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [swap] (pairOutr (π₂ (A := Num) (B := Num)) (π₁ (A := Num) (B := Num)))
+  _ = dom (L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ dom π₂ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [] (outlEntire (A := Num) (B := Num))
+  _ = dom (L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [] (outrEntire (A := Num) (B := Num))
+  _ = dom (L (π₁ ≫ π₁) ≫ same) ≫ L (swap × 𝟙) ⊔ dom (L (π₁ ≫ π₂) ≫ same) ≫ L (swap × 𝟙) := by
+      rel_step [] (sup_comm (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same) ≫ L (swap × 𝟙)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same) ≫ L (swap × 𝟙)))
+  _ = (dom (L (π₁ ≫ π₁) ≫ same) ⊔ dom (L (π₁ ≫ π₂) ≫ same)) ≫ L (swap × 𝟙) := by
+      rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₁) ≫ same)) (dom (L ((π₁ (A := Dom) (B := Num)) ≫ π₂) ≫ same)) (L (swap × 𝟙)))
+  _ = equal ≫ L (swap × 𝟙) := by rel_step [equal] rfl
+
+/-- turning the faces of each choice keeps its turn count -/
+theorem turnsSwap : L (swap × 𝟙) ≫ turns = turns := calc
+  L (swap × 𝟙) ≫ turns = L (swap × 𝟙) ≫ L π₂ ≫ sum := by rel_step [turns] rfl
+  _ = L ((swap × 𝟙) ≫ π₂) ≫ sum := by rel_step [] (Core.listRelator.map_comp (swap × 𝟙) (π₂ (A := Dom) (B := Num)))
+  _ = L (π₂ ≫ 𝟙) ≫ sum := by rel_step [] (prodCompSndEntire (C := Num) (D := Num) 𝟙 (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge))
+  _ = turns := by rel_step [turns] rfl
+
+/-- turning every domino over is entire: `dom(L swap) = L(dom swap) = L 𝟙` -/
+theorem lswapEntire : dom (L swap) = 𝟙 := calc
+  dom (L swap) = L (dom swap) := by rel_step [] (Rel.Programs.Aop.mapDom swap)
+  _ = L 𝟙 := by rel_step [] (Rel.Programs.Aop.entireOfCompId (R := swap) (S := swap) swapSwap.ge)
+  _ = 𝟙 := by rel_step [] (Core.listRelator.map_id Dom.El)
+
+/-- step 3 on the specification: turning every domino over leaves the least turns -/
+theorem leastSwap : L swap ≫ least = least := calc
+  L swap ≫ least = L swap ≫ Λ (L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [least] rfl
+  _ = Λ (L swap ≫ L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by
+      rel_step [] (lamFusion (L rot ≫ equal ≫ turns) lswapEntire (Rel.Programs.Aop.mapIsMapSimple swapSimple))
+  _ = Λ (L (swap ≫ rot) ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] (Core.listRelator.map_comp swap rot)
+  _ = Λ (L (rot ≫ (swap × 𝟙)) ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] rotSwap
+  _ = Λ (L rot ≫ L (swap × 𝟙) ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] (Core.listRelator.map_comp rot (swap × 𝟙))
+  _ = Λ (L rot ≫ equal ≫ L (swap × 𝟙) ≫ turns) ≫ est (· ≤ ·) := by rel_step [] equalSwap
+  _ = Λ (L rot ≫ equal ≫ turns) ≫ est (· ≤ ·) := by rel_step [] turnsSwap
+  _ = least := by rel_step [least] rfl
 
 /-- LeetCode's two examples, two equal dominoes and no domino -/
 def x : Obj.long ⟶ Dom.L := {(0, [(2, 5), (1, 2), (2, 6), (4, 2), (2, 3), (2, 2)]),
