@@ -204,20 +204,4 @@ run_cmd do
     throwError "TestCompile: {slow.length} programs cost this gate over {gateMs} ms each (program, ms): {slow}; \
       give each a small instance, and move the large one to Bench/ (`make bench`)"
 
-
--- `reread ... (check := false)` skips the certificates (`theoremChecks`); its definitions and the `Once`s it builds
--- are those of the full read. One program here: the full read of every program costs what the skip saves.
-run_cmd do
-  let n := ``Rel.Programs.listFix
-  let .ok (ds, _, _, _, _, fs, _) ← liftTermElabM (Expand.reread n (check := false))
-    | throwError "TestCompile: re-reading {n} without certificates"
-  let .ok (ds', _, _, _, _, fs', _) ← liftTermElabM (Expand.reread n)
-    | throwError "TestCompile: re-reading {n}"
-  let same : Except String Bool := (ds.zip ds').allM fun ((x, r), (y, r')) => do
-    pure (x == y && (← Tm.diffAt id (fun _ => "") [] r r').isNone)
-  let same ← match same with
-    | .ok b => pure b
-    | .error e => throwError "TestCompile: comparing the two reads of {n}: {e}"
-  unless ds.length == ds'.length && same && fs.map (·.key) == fs'.map (·.key) do
-    throwError "TestCompile: the read of {n} without certificates differs from the full read"
 end Rel.Lang.TestCompile

@@ -94,3 +94,26 @@ run_meta do
     | none => throwError "d3 is missing"
 
 end Rel.Lang.Test.fixFold
+
+/-! The old `TestFixObj.hypCite` and `hypAbsent`: a step cites the theorem's hypothesis `h` as a law with no
+    parameters, on the whole step (read right to left), inside a context by congruence (`=`), inside the monotone
+    context `L( )` (`⊑`). -/
+
+namespace Rel.Lang.Test.hypCite
+open Rel Rel.Prog Rel.Prelude
+
+variable {A B D : Obj}
+
+theorem hypWhole (R S : A ⟶ B) (h : R = S) : S = R :=
+  calc S
+    _ = R := by rel_step [] h
+
+theorem hypEq (R S : A ⟶ B) (T : B ⟶ D) (h : R = S) : R ≫ T = S ≫ T :=
+  calc R ≫ T
+    _ = S ≫ T := by rel_step [] h
+
+theorem hypLe (R S : A ⟶ B) (h : R ≤ S) : L R ≤ L S :=
+  calc L R
+    _ ≤ L S := by rel_step [] h
+
+end Rel.Lang.Test.hypCite
