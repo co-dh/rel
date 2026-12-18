@@ -75,7 +75,6 @@ import Rel.Lang.TestUnbounded
 import Rel.Lang.TestWumpus
 import Rel.Lang.TestFixObj
 import Rel.Lang.TestFixCata
-import Rel.Lang.TestFixCataText
 import Rel.Lang.TestNullMaxMin
 import Rel.Lang.Test.FoldBase
 import Rel.Lang.Test.TakeDrop
