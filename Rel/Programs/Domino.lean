@@ -129,18 +129,13 @@ def turnsAt : Dom.L × Num ⟶ Num := ⟨π₁ ≫ Row.length, Λ (count π₁ �
 /-- The program, the owner's q `dom`. -/
 def domino : Dom.L ⟶ Obj.one + Num := ⟨𝟙, first⟩ ≫ turnsAt ≫ inr ⊔ (𝟙 - dom first) ≫ ⊤ ≫ inl
 
-/-- the half of the modular law that holds as `≥` for a simple `f`: `(R ⊓ T f°) f ≤ R f ⊓ T f° f ≤ R f ⊓ T` -/
-theorem infCompSimpleLe {A B C : Obj} {f : B ⟶ C} (R : A ⟶ B) (T : A ⟶ C) (hf : f° ≫ f ≤ 𝟙) : (R ⊓ T ≫ f°) ≫ f ≤ R ≫ f ⊓ T := calc
-    (R ⊓ T ≫ f°) ≫ f ≤ R ≫ f ⊓ (T ≫ f°) ≫ f := le_inf (by rel_step [] (inf_le_left (a := R) (b := T ≫ f°))) (by rel_step [] (inf_le_right (a := R) (b := T ≫ f°)))
-    _ ≤ R ≫ f ⊓ T := by rel_step [] hf
-
 /-- a simple arrow commutes with a domain: `f dom(R) = f ⊓ f R R° = dom(f R) f`, the middle equality the modular law
-    one way and `infCompSimpleLe` the other -/
+    one way and `Core.Allegory.inf_comp_simple_le` the other -/
 theorem simpleDomComp {A B C : Obj} {f : A ⟶ B} (R : B ⟶ C) (hf : f° ≫ f ≤ 𝟙) : f ≫ dom R = dom (f ≫ R) ≫ f := calc
     f ≫ dom R = f ≫ dom (R ⊓ R) := by rel_step [] (inf_idem R)
     _ = f ≫ (𝟙 ⊓ R ≫ R°) := by rel_step [] (domInter R R)
     _ = f ≫ 𝟙 ⊓ f ≫ R ≫ R° := by rel_step [] (simpleCompInf hf 𝟙 (R ≫ R°))
-    _ = (𝟙 ⊓ (f ≫ R ≫ R°) ≫ f°) ≫ f := le_antisymm (by rel_step [] (Core.Rel.modular 𝟙 f (f ≫ R ≫ R°))) (by rel_step [] (infCompSimpleLe 𝟙 (f ≫ R ≫ R°) hf))
+    _ = (𝟙 ⊓ (f ≫ R ≫ R°) ≫ f°) ≫ f := le_antisymm (by rel_step [] (Core.Rel.modular 𝟙 f (f ≫ R ≫ R°))) (by rel_step [] (Core.Allegory.inf_comp_simple_le (C := Core.RelObj) hf 𝟙 (f ≫ R ≫ R°)))
     _ = (𝟙 ⊓ (f ≫ R) ≫ (f ≫ R)°) ≫ f := by rel_step [] rfl
     _ = dom ((f ≫ R) ⊓ (f ≫ R)) ≫ f := by rel_step [] (domInter (f ≫ R) (f ≫ R))
     _ = dom (f ≫ R) ≫ f := by rel_step [] (inf_idem (f ≫ R))
