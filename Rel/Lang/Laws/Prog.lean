@@ -2038,12 +2038,6 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
     _ = dom ((f ≫ R) ⊓ (f ≫ R)) ≫ f := by rel_step [] (domInter (f ≫ R) (f ≫ R))
     _ = dom (f ≫ R) ≫ f := by rel_step [] (inf_idem (f ≫ R))
 
-/-- the domain of a coreflexive-prefixed relation: `dom(dom(P) R) = dom(P) dom(R)` -/
-@[rel law] theorem domCorefComp {C D : Obj} (P : A ⟶ B) (R : A ⟶ C) : dom (dom P ≫ R) = dom P ≫ dom R := by
-  funext a a'; apply propext; constructor
-  · rintro ⟨rfl, c, ⟨_, ⟨rfl, hP⟩, hR⟩, -⟩; exact ⟨a, ⟨rfl, hP⟩, rfl, c, hR, hR⟩
-  · rintro ⟨_, ⟨rfl, hP⟩, rfl, c, hR, -⟩; exact ⟨rfl, c, ⟨a, ⟨rfl, hP⟩, hR⟩, ⟨a, ⟨rfl, hP⟩, hR⟩⟩
-
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
 
@@ -2053,6 +2047,31 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
 
 /-- A domain is coreflexive (Freyd §2.13; companion (5.2a), p.17): `dom R ⊑ 𝟙`. -/
 @[rel law] theorem domLeId (R : A ⟶ B) : dom R ≤ 𝟙 := inf_le_left
+
+/-- a domain contained in `dom R` is absorbed by `dom (R ⊔ S)` -/
+@[rel law] theorem domCompDomSup {C : Obj} {P : A ⟶ B} {R S : A ⟶ C} (h : dom P ≫ dom R = dom P) :
+    dom P ≫ dom (R ⊔ S) = dom P :=
+  calc dom P ≫ dom (R ⊔ S)
+      = dom P ≫ (dom R ⊔ dom S) := by rel_step [] (Core.DistributiveAllegory.dom_sup (C := Core.RelObj) R S)
+    _ = dom P ≫ dom R ⊔ dom P ≫ dom S := by rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) (dom P) (dom R) (dom S))
+    _ = dom P ⊔ dom P ≫ dom S := by rel_step [] h
+    _ = dom P := by rel_step [] (sup_of_le_left (Core.Rel.comp_mono (le_refl (dom P)) (domLeId S)))
+
+/-- mapping an entire relation is entire: `dom f = 𝟙 ⟹ dom (L f) = 𝟙` -/
+@[rel law] theorem mapEntire {A B : Obj} {f : A ⟶ B} (hf : dom f = 𝟙) : dom (L f) = 𝟙 := by
+  funext xs ys; apply propext; constructor
+  · exact fun h => h.1
+  · rintro rfl
+    have h : ∃ ys, List.Forall₂ f xs ys := by
+      induction xs with
+      | nil => exact ⟨[], .nil⟩
+      | cons a t ih =>
+        have ha : dom f a a := by rw [hf]
+        obtain ⟨-, b, hb, -⟩ := ha
+        obtain ⟨ys, hys⟩ := ih
+        exact ⟨b :: ys, .cons hb hys⟩
+    obtain ⟨ys, hys⟩ := h
+    exact ⟨rfl, ys, hys, hys⟩
 
 /-- An entire `R` reaches every point, so `R ⊤ S = ⊤ S` (Freyd §2.1, `1 ⊑ RR°` composed with `⊤`); stated with the
     tail `S` because a calc step compares right-associated composites. -/
@@ -2379,6 +2398,12 @@ attribute [rel law] Core.PowerAllegory.lam_sup_comp_est
   · rintro ⟨rfl, ⟨_, b⟩, ⟨-, hb⟩, -⟩; exact ⟨rfl, b, hb, hb⟩
   · rintro ⟨rfl, b, hb, -⟩; exact ⟨rfl, (a, b), ⟨rfl, hb⟩, ⟨rfl, hb⟩⟩
 
+/-- `simpleCover` specialized to `⟨𝟙, ·⟩`: `f ⊑ W, dom W = dom f, ⟨𝟙, W⟩°⟨𝟙, W⟩ M ⊑ M ⟹ ⟨𝟙, W⟩ M = ⟨𝟙, f⟩ M` -/
+@[rel law] theorem pairIdCover {C : Obj} {f W : A ⟶ B} (M : A × B ⟶ C) (hf : f ≤ W) (hd : dom W = dom f)
+    (hM : (⟨𝟙, W⟩ : A ⟶ A × B)° ≫ ⟨𝟙, W⟩ ≫ M ≤ M) :
+    ⟨𝟙, W⟩ ≫ M = ⟨𝟙, f⟩ ≫ M :=
+  simpleCover M (Core.Rel.rpair_mono le_rfl hf) (le_of_eq ((pairIdDom W).trans (hd.trans (pairIdDom f).symm))) hM
+
 /-- a pair of simple relations is simple: `R°R ⊑ 𝟙, S°S ⊑ 𝟙 ⟹ ⟨R, S⟩°⟨R, S⟩ ⊑ 𝟙` -/
 @[rel law] theorem pairSimple (R : C ⟶ A) (S : C ⟶ B) (hR : R° ≫ R ≤ 𝟙) (hS : S° ≫ S ≤ 𝟙) :
     (⟨R, S⟩ : C ⟶ A × B)° ≫ ⟨R, S⟩ ≤ 𝟙 := by
@@ -2397,6 +2422,22 @@ attribute [rel law] Core.PowerAllegory.lam_sup_comp_est
   funext a p; obtain ⟨y, m⟩ := p; apply propext; constructor
   · rintro ⟨⟨_, b⟩, ⟨rfl, hb⟩, ⟨_, rfl, hf⟩, hm⟩; exact ⟨⟨_, ⟨rfl, b, hb, hb⟩, hf⟩, (_, b), ⟨rfl, hb⟩, hm⟩
   · rintro ⟨⟨_, ⟨rfl, -⟩, hf⟩, ⟨_, b⟩, ⟨rfl, hb⟩, hm⟩; exact ⟨(_, b), ⟨rfl, hb⟩, ⟨_, rfl, hf⟩, hm⟩
+
+/-- a simple arrow passes through a domain and distributes over a pair -/
+@[rel law] theorem simpleCompDomPair {C D E : Obj} {f : A ⟶ B} (hf : f° ≫ f ≤ 𝟙) (P : B ⟶ C) (R : B ⟶ D) (S : B ⟶ E) :
+    f ≫ dom P ≫ ⟨R, S⟩ = dom (f ≫ P) ≫ ⟨f ≫ R, f ≫ S⟩ :=
+  calc f ≫ dom P ≫ ⟨R, S⟩ = dom (f ≫ P) ≫ f ≫ ⟨R, S⟩ := by rel_step [] (simpleDomComp P hf)
+    _ = dom (f ≫ P) ≫ ⟨f ≫ R, f ≫ S⟩ := by rel_step [] (Core.Rel.simple_comp_rpair hf R S)
+
+/-- `dom (⟨𝟙, g⟩ ≫ dom (π₁ ≫ P)) = dom (dom P ≫ g)` -/
+@[rel law] theorem pairIdDomFst {C : Obj} (P : A ⟶ B) (g : A ⟶ C) :
+    dom (⟨𝟙, g⟩ ≫ dom (π₁ ≫ P)) = dom (dom P ≫ g) :=
+  calc dom (⟨𝟙, g⟩ ≫ dom (π₁ ≫ P))
+      = dom (⟨𝟙, g⟩ ≫ (dom P × 𝟙)) := by rel_step [] (domFst (B := C) P)
+    _ = dom (dom P ≫ ⟨𝟙, g⟩) := by rel_step [] (pairIdCorefDom P g)
+    _ = dom (dom P ≫ dom ⟨𝟙, g⟩) := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) (dom P) (pair 𝟙 g))
+    _ = dom (dom P ≫ dom g) := by rel_step [] (pairIdDom g)
+    _ = dom (dom P ≫ g) := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_dom (C := Core.RelObj) (dom P) g)
 
 /-- swapping a pair twice is the identity: `⟨π₂, π₁⟩ ⟨π₂, π₁⟩ = 𝟙` -/
 @[rel law] theorem swapSwap : (⟨π₂, π₁⟩ ≫ ⟨π₂, π₁⟩ : A × B ⟶ A × B) = 𝟙 :=

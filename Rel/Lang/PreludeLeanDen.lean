@@ -1075,6 +1075,44 @@ theorem cplRow {B : Obj} (xss : A.L.El) (a : B.El) (l : (A × B).L.El) :
     obtain ⟨ys, hys, rfl⟩ := aux xs l' hm
     exact ⟨(ys, c), ⟨hys, hc⟩, (cplRow _ _ _).2 rfl⟩
 
+/-- mapping an entire relation on the left factor preserves `π₁ ≫ Row.length` -/
+@[rel law] theorem mapFstLength {B C : Obj} {f : A ⟶ B} (he : dom f = 𝟙) :
+    (L f × (𝟙 : C ⟶ C)) ≫ π₁ ≫ Row.length = π₁ ≫ Row.length :=
+  calc (L f × (𝟙 : C ⟶ C)) ≫ π₁ ≫ Row.length = π₁ ≫ L f ≫ Row.length := by rel_step [] (prodCompFstEntire (L f) (domId (A := C)))
+    _ = π₁ ≫ Row.length := by rel_step [] (mapLength he)
+
+/-- mapping a map on the left factor commutes with `dom Row.length × 𝟙` -/
+@[rel law] theorem mapDomFstLength {B C : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
+    (dom Row.length × (𝟙 : C ⟶ C)) ≫ (L f × 𝟙) = (L f × 𝟙) ≫ (dom Row.length × 𝟙) :=
+  calc (dom Row.length × (𝟙 : C ⟶ C)) ≫ (L f × 𝟙) = ((dom Row.length ≫ L f) × (𝟙 ≫ 𝟙)) := by rel_step [] (prodComp (dom (Row.length (A := A))) (L f) (𝟙 : C ⟶ C) 𝟙)
+    _ = ((L f ≫ dom Row.length) × 𝟙) := by rel_step [] (mapDomLength hs he)
+    _ = (L f × 𝟙) ≫ (dom Row.length × 𝟙) := by rel_step [] (prodComp (L f) (dom (Row.length (A := B))) (𝟙 : C ⟶ C) 𝟙)
+
+/-- mapping a map across `cpl` pushes it inside an elementwise domain test -/
+@[rel law] theorem domMapCplDom {B C D : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) (R : B × C ⟶ D) :
+    dom ((L f × (𝟙 : C ⟶ C)) ≫ cpl ≫ L (dom R)) = dom (cpl ≫ L (dom ((f × 𝟙) ≫ R))) :=
+  calc dom ((L f × (𝟙 : C ⟶ C)) ≫ cpl ≫ L (dom R))
+      = dom (cpl ≫ L (f × 𝟙) ≫ L (dom R)) := by rel_step [] (cplNat f (by rel_step [] rfl) (domId (A := C)))
+    _ = dom (cpl ≫ L ((f × 𝟙) ≫ dom R)) := by rel_step [] (Core.listRelator.map_comp (prod f (𝟙 : C ⟶ C)) (dom R))
+    _ = dom (cpl ≫ L (dom ((f × 𝟙) ≫ R) ≫ (f × 𝟙))) := by rel_step [] (simpleDomComp R (prodSimple (S := (𝟙 : C ⟶ C)) hs (by rel_step [] rfl)))
+    _ = dom (cpl ≫ L (dom ((f × 𝟙) ≫ R)) ≫ L (f × 𝟙)) := by rel_step [] (Core.listRelator.map_comp (dom ((f × (𝟙 : C ⟶ C)) ≫ R)) (prod f (𝟙 : C ⟶ C)))
+    _ = dom (cpl ≫ L (dom ((f × 𝟙) ≫ R))) := by
+        rel_step [dom, Core.Allegory.dom] (Core.Allegory.dom_comp_entire (C := Core.RelObj) (cpl ≫ L (dom ((f × (𝟙 : C ⟶ C)) ≫ R))) (mapEntire (prodEntire he (domId (A := C)))))
+
+/-- mapping a map across `cpl` pushes it into a 0/1 match branch on `π₁ ⊓ π₂` -/
+@[rel law] theorem cplMapBranch {B D E : Obj} {f : A ⟶ B} (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) (e₁ e₀ : Obj.one ⟶ D) (S : D.L ⟶ E) :
+    (L f × (𝟙 : B ⟶ B)) ≫ cpl ≫ L (dom (π₁ ⊓ π₂) ≫ (⊤ : B × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ e₀) ≫ S =
+      cpl ≫ L (dom (π₁ ≫ f ⊓ π₂) ≫ (⊤ : A × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (π₁ ≫ f ⊓ π₂)) ≫ ⊤ ≫ e₀) ≫ S :=
+  calc (L f × (𝟙 : B ⟶ B)) ≫ cpl ≫ L (dom (π₁ ⊓ π₂) ≫ (⊤ : B × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ e₀) ≫ S
+      = cpl ≫ L (f × 𝟙) ≫ L (dom (π₁ ⊓ π₂) ≫ (⊤ : B × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ e₀) ≫ S := by
+        rel_step [] (cplNat f (by rel_step [] rfl) (domId (A := B)))
+    _ = cpl ≫ L ((f × 𝟙) ≫ (dom (π₁ ⊓ π₂) ≫ (⊤ : B × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ e₀)) ≫ S := by
+        rel_step [] (Core.listRelator.map_comp (prod f (𝟙 : B ⟶ B)) (dom (π₁ ⊓ π₂) ≫ (⊤ : B × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (π₁ ⊓ π₂)) ≫ ⊤ ≫ e₀))
+    _ = cpl ≫ L (dom ((f × 𝟙) ≫ (π₁ ⊓ π₂)) ≫ (⊤ : A × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom ((f × 𝟙) ≫ (π₁ ⊓ π₂))) ≫ ⊤ ≫ e₀) ≫ S := by
+        rel_step [] (mapBranch (prodSimple (S := (𝟙 : B ⟶ B)) hs (by rel_step [] rfl)) (prodEntire he (domId (A := B))) (π₁ ⊓ π₂) e₁ e₀)
+    _ = cpl ≫ L (dom (π₁ ≫ f ⊓ π₂) ≫ (⊤ : A × B ⟶ Obj.one) ≫ e₁ ⊔ (𝟙 - dom (π₁ ≫ f ⊓ π₂)) ≫ ⊤ ≫ e₀) ≫ S := by
+        rel_step [] (prodFstInfSnd hs he (𝟙 : B ⟶ B))
+
 
 /-- `minus` on words not below `0`: the integer difference, which neither wraps nor meets the null -/
 theorem minusIff (x c m : Int64) (hx : 0 ≤ x.toInt) (hc : 0 ≤ c.toInt) :
