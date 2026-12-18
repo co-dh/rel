@@ -1100,27 +1100,101 @@ theorem minusIff (x c m : Int64) (hx : 0 ≤ x.toInt) (hc : 0 ≤ c.toInt) :
       rcases hmax c' hc' with h | rfl; exacts [Int64.le_iff_toInt_le.1 h, le_refl _]
     rw [(minusIff x M m hxp hMp).1 hm, (minusIff x c' m' hxp (pos hR hc')).1 hm']; omega
 
+/-- `⦇⊤, π₁ ⊓ π₂ S⦈` pointwise: the values every member has as an `S`-image -/
+private theorem foldAllIff {B : Obj} (S : A ⟶ B) (xs : A.L.El) (v : B.El) :
+    (⦇⊤, π₁ ⊓ π₂ ≫ S⦈ : A.L ⟶ B) xs v ↔ ∀ x ∈ xs, S x v := by
+  induction xs using List.reverseRecOn generalizing v with
+  | nil =>
+    show Lang.foldDen _ _ [] v ↔ _
+    rw [Lang.foldDen_empty]
+    exact ⟨fun _ x hx => absurd hx List.not_mem_nil, fun _ => ⟨v, rfl, (), trivial, trivial⟩⟩
+  | append_singleton xs x ih =>
+    show Lang.foldDen _ _ (xs ++ [x]) v ↔ _
+    rw [Lang.foldDen_snoc]
+    constructor
+    · rintro ⟨u, hu, rfl, _, rfl, hS⟩ y hy
+      rcases List.mem_append.1 hy with hy | hy
+      · exact (ih _).1 hu y hy
+      · rw [List.mem_singleton.1 hy]; exact hS
+    · intro h
+      exact ⟨v, (ih v).2 fun y hy => h y (List.mem_append_left _ hy), rfl, _, rfl,
+        h x (List.mem_append_right _ (List.mem_singleton_self x))⟩
+
+/-- q's `(inter/)` as a fold of sets, `inl` before the first member: the values in its set are the `F`-images of a
+    member that every member has, `⦇inl, Λ(π₂ F ⊓ π₁ [⊤, elems ∋]) inr⦈ inr° elems ∋ = ∋ F ⊓ ⦇⊤, π₁ ⊓ π₂ F⦈` -/
+@[rel law] theorem interMem {D : Obj} (F : D ⟶ Obj.long) :
+    (⦇inl, Λ (π₂ ≫ F ⊓ π₁ ≫ [⊤, elems ≫ «∋»]) ≫ inr⦈ : D.L ⟶ Obj.one + Obj.long.P) ≫ inr° ≫ elems ≫ «∋» =
+      «∋» ≫ F ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ F⦈ := by
+  have hH : ∀ s v, ([⊤, elems ≫ «∋»] : Obj.one + Obj.long.P ⟶ Obj.long) s v ↔ ∀ S, s = Sum.inr S → (elems ≫ «∋») S v := by
+    rintro (u | S) v <;> simp [junc, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, flip, Relation.Comp]
+  have hΛ : ∀ {X : Obj} (R : X ⟶ Obj.long) p S, Λ R p S ↔ ∀ v, (elems ≫ «∋») S v ↔ R p v := fun R p S =>
+    (Rel.Lang.lamSet_iff R p S).trans (forall_congr' fun v => by rw [← Rel.Lang.elemsDen_memDen]; rfl)
+  have hR : ∀ t x v, (π₂ ≫ F ⊓ π₁ ≫ [⊤, elems ≫ «∋»] : (Obj.one + Obj.long.P) × D ⟶ Obj.long) (t, x) v ↔
+      F x v ∧ [⊤, elems ≫ «∋»] t v :=
+    fun _ _ _ => by
+      constructor
+      · rintro ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩; exact ⟨h1, h2⟩
+      · rintro ⟨h1, h2⟩; exact ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩
+  have hHr : ∀ S v, ([⊤, elems ≫ «∋»] : Obj.one + Obj.long.P ⟶ Obj.long) (Sum.inr S) v ↔ (elems ≫ «∋») S v :=
+    fun S v => (hH _ v).trans ⟨fun h => h S rfl, fun h S' e => by cases e; exact h⟩
+  have hG : ∀ xs : List D.El, (∃ s, (⦇inl, Λ (π₂ ≫ F ⊓ π₁ ≫ [⊤, elems ≫ «∋»]) ≫ inr⦈ : D.L ⟶ Obj.one + Obj.long.P) xs s) ∧
+      ∀ s, (⦇inl, Λ (π₂ ≫ F ⊓ π₁ ≫ [⊤, elems ≫ «∋»]) ≫ inr⦈ : D.L ⟶ Obj.one + Obj.long.P) xs s ↔
+        (xs = [] ↔ ∃ u, s = Sum.inl u) ∧ ∀ v, [⊤, elems ≫ «∋»] s v ↔ ∀ x ∈ xs, F x v := by
+    intro xs
+    induction xs using List.reverseRecOn with
+    | nil =>
+      refine ⟨⟨Sum.inl (), by show Lang.foldDen _ _ [] _; rw [Lang.foldDen_empty]; exact ⟨_, rfl, (), rfl, rfl⟩⟩, fun s => ?_⟩
+      show Lang.foldDen _ _ [] s ↔ _
+      rw [Lang.foldDen_empty]
+      constructor
+      · rintro ⟨_, rfl, u, rfl, -⟩
+        exact ⟨⟨fun _ => ⟨u, rfl⟩, fun _ => rfl⟩, fun v => ⟨fun _ x hx => absurd hx List.not_mem_nil, fun _ => (hH _ v).2 fun _ h => nomatch h⟩⟩
+      · rintro ⟨h, -⟩
+        obtain ⟨u, rfl⟩ := h.1 rfl
+        exact ⟨_, rfl, u, rfl, rfl⟩
+    | append_singleton xs x ih =>
+      obtain ⟨⟨t, ht⟩, ih⟩ := ih
+      have hP : ∀ t', (⦇inl, Λ (π₂ ≫ F ⊓ π₁ ≫ [⊤, elems ≫ «∋»]) ≫ inr⦈ : D.L ⟶ Obj.one + Obj.long.P) xs t' → ∀ S,
+          Λ (π₂ ≫ F ⊓ π₁ ≫ [⊤, elems ≫ «∋»]) (t', x) S ↔ ∀ v, (elems ≫ «∋») S v ↔ ∀ y ∈ xs ++ [x], F y v := by
+        intro t' ht' S
+        rw [hΛ]
+        refine forall_congr' fun v => iff_congr Iff.rfl ?_
+        rw [hR, ((ih t').1 ht').2 v]
+        simp only [List.mem_append, List.mem_singleton]
+        constructor
+        · rintro ⟨h1, h2⟩ y (hy | rfl); exacts [h2 y hy, h1]
+        · intro h; exact ⟨h x (Or.inr rfl), fun y hy => h y (Or.inl hy)⟩
+      have hd : dom (Λ (π₂ ≫ F ⊓ π₁ ≫ [⊤, elems ≫ «∋»])) (t, x) (t, x) := by rw [lamLongEntire]
+      obtain ⟨-, S0, hS0, -⟩ := hd
+      refine ⟨⟨Sum.inr S0, by show Lang.foldDen _ _ (xs ++ [x]) _; rw [Lang.foldDen_snoc]; exact ⟨t, ht, S0, hS0, rfl⟩⟩, fun s => ?_⟩
+      show Lang.foldDen _ _ (xs ++ [x]) s ↔ _
+      rw [Lang.foldDen_snoc]
+      constructor
+      · rintro ⟨t', ht', S, hS, rfl⟩
+        refine ⟨⟨fun h => absurd h (by simp), ?_⟩, fun v => ?_⟩
+        · rintro ⟨_, h⟩; cases h
+        · rw [hHr]; exact (hP t' ht' S).1 hS v
+      · rintro ⟨h1, h2⟩
+        rcases s with u | S
+        · exact absurd (h1.2 ⟨u, rfl⟩) (by simp)
+        · exact ⟨t, ht, S, (hP t ht S).2 fun v => (hHr S v).symm.trans (h2 v), rfl⟩
+  have hmem : ∀ (xs : List D.El) x, («∋» : D.L ⟶ D) xs x ↔ x ∈ xs := fun xs x => by simp [«∋»]
+  funext xs v; apply propext; constructor
+  · rintro ⟨s, hs, S, rfl, hS⟩
+    obtain ⟨⟨h1, -⟩, h2⟩ := ((hG xs).2 _).1 hs
+    have hall := (h2 v).1 ((hHr S v).2 hS)
+    obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil xs fun e => nomatch (h1 e).choose_spec
+    exact ⟨⟨x, (hmem _ _).2 hx, hall x hx⟩, (foldAllIff F xs v).2 hall⟩
+  · rintro ⟨⟨x, hx, hF⟩, hall⟩
+    obtain ⟨⟨s, hs⟩, hG'⟩ := hG xs
+    obtain ⟨⟨-, h1⟩, h2⟩ := (hG' s).1 hs
+    rcases s with u | S
+    · exact absurd (h1 ⟨u, rfl⟩) (List.ne_nil_of_mem ((hmem _ _).1 hx))
+    · exact ⟨_, hs, S, rfl, (hHr S v).1 ((h2 v).2 ((foldAllIff F xs v).1 hall))⟩
+
 /-- a value every member's `S`-image is the left fold that keeps it: `⟨𝟙, R⟩ dom(cpl L(dom(π₁ S ⊓ π₂))) = ⟨𝟙, R ⊓ ⦇⊤, π₁ ⊓ π₂ S⦈⟩` -/
 @[rel law] theorem pairIdFoldAll {B : Obj} (R : A.L ⟶ B) (S : A ⟶ B) :
     ⟨𝟙, R⟩ ≫ dom (cpl ≫ L (dom (π₁ ≫ S ⊓ π₂))) = ⟨𝟙, R ⊓ ⦇⊤, π₁ ⊓ π₂ ≫ S⦈⟩ := by
-  have hf : ∀ (xs : A.L.El) (v : B.El), (⦇⊤, π₁ ⊓ π₂ ≫ S⦈ : A.L ⟶ B) xs v ↔ ∀ x ∈ xs, S x v := by
-    intro xs v
-    induction xs using List.reverseRecOn generalizing v with
-    | nil =>
-      show Lang.foldDen _ _ [] v ↔ _
-      rw [Lang.foldDen_empty]
-      exact ⟨fun _ x hx => absurd hx List.not_mem_nil, fun _ => ⟨v, rfl, (), trivial, trivial⟩⟩
-    | append_singleton xs x ih =>
-      show Lang.foldDen _ _ (xs ++ [x]) v ↔ _
-      rw [Lang.foldDen_snoc]
-      constructor
-      · rintro ⟨u, hu, rfl, _, rfl, hS⟩ y hy
-        rcases List.mem_append.1 hy with hy | hy
-        · exact (ih _).1 hu y hy
-        · rw [List.mem_singleton.1 hy]; exact hS
-      · intro h
-        exact ⟨v, (ih v).2 fun y hy => h y (List.mem_append_left _ hy), rfl, _, rfl,
-          h x (List.mem_append_right _ (List.mem_singleton_self x))⟩
   have hl : ∀ (xs : A.L.El) (v : B.El) (l : (A × B).L.El),
       List.Forall₂ (dom (π₁ ≫ S ⊓ π₂)) (xs.map (·, v)) l ↔ l = xs.map (·, v) ∧ ∀ x ∈ xs, S x v := by
     intro xs v
@@ -1138,9 +1212,9 @@ theorem minusIff (x c m : Int64) (hx : 0 ≤ x.toInt) (hc : 0 ≤ c.toInt) :
   · rintro ⟨⟨_, w⟩, ⟨rfl, hR⟩, he, z, ⟨l, hc, hL⟩, -⟩
     simp only [Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
     rw [cplRow] at hc; subst hc
-    exact ⟨rfl, hR, (hf _ _).2 ((hl _ _ _).1 hL).2⟩
+    exact ⟨rfl, hR, (foldAllIff S _ _).2 ((hl _ _ _).1 hL).2⟩
   · rintro ⟨rfl, hR, hF⟩
-    have h := (hl xs v _).2 ⟨rfl, (hf _ _).1 hF⟩
+    have h := (hl xs v _).2 ⟨rfl, (foldAllIff S _ _).1 hF⟩
     exact ⟨(xs, v), ⟨rfl, hR⟩, rfl, _, ⟨_, (cplRow _ _ _).2 rfl, h⟩, ⟨_, (cplRow _ _ _).2 rfl, h⟩⟩
 
 /-- a list related member by member to `f`'s values where `P` holds is the map of `f` over a list all `P` -/

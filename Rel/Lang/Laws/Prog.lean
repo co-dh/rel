@@ -628,6 +628,18 @@ theorem nonEmptyRow : (dom («at» 0) : A.L ⟶ A.L) = fun xs ys => ys = xs ∧ 
   rintro a b ⟨l, h1, h2⟩
   exact Option.some.inj (h1.symm.trans h2)
 
+/-- the head of a list is a member: `at(0) ⊑ ∋` -/
+@[rel law] theorem atZeroMem : («at» 0 : A.L ⟶ A) ≤ «∋» := by
+  intro xs a h; simp [«at», «∋»] at h ⊢; exact List.mem_of_getElem? h
+
+/-- a list has a head exactly where it has a member: `dom(at(0)) = dom(∋)` -/
+@[rel law] theorem domAtMem : dom («at» 0 : A.L ⟶ A) = dom «∋» := by
+  refine le_antisymm (domMono atZeroMem) ?_
+  rintro xs _ ⟨rfl, a, h, -⟩
+  cases xs with
+  | nil => simp [«∋»] at h
+  | cons x xs => exact ⟨rfl, x, by simp [«at»], by simp [«at»]⟩
+
 /-- `cons° cons = nonEmpty`: the lists `cons` reaches are the non-empty ones. -/
 @[rel law] theorem consRecipCons : (cons° ≫ cons : A.L ⟶ A.L) = dom («at» 0) := by
   rw [nonEmptyRow]
@@ -2035,6 +2047,10 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
   · rintro ⟨_, ⟨rfl, h⟩, rfl, -⟩; exact ⟨rfl, h⟩
   · rintro ⟨rfl, h⟩; exact ⟨a, ⟨rfl, h⟩, rfl, h⟩
 
+/-- `Core.Allegory.dom_comp_dom` at program types, so `S`'s objects are read off `R`'s: `dom(R dom S) = dom(R S)` -/
+@[rel law] theorem domCompDom {C : Obj} (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ dom S) = dom (R ≫ S) :=
+  Core.Allegory.dom_comp_dom (C := Core.RelObj) R S
+
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
 
@@ -2389,6 +2405,10 @@ attribute [rel law] Core.PowerAllegory.lam_sup_comp_est
 /-- `inl` is simple: a left summand comes from one value, `inl° inl ⊑ 𝟙` (a part of `Core.Rel.inl_inr_union`). -/
 @[rel law] theorem inlSimple : (inl : A ⟶ A + B)° ≫ inl ≤ 𝟙 :=
   (le_sup_left (b := (inr : B ⟶ A + B)° ≫ inr)).trans (Core.Rel.inl_inr_union (α := A.El) (β := B.El)).le
+
+/-- `inr` is simple: a right summand comes from one value, `inr° inr ⊑ 𝟙` (a part of `Core.Rel.inl_inr_union`). -/
+@[rel law] theorem inrSimple {B : Obj} : (inr : B ⟶ A + B)° ≫ inr ≤ 𝟙 :=
+  (le_sup_right (a := (inl : A ⟶ A + B)° ≫ inl)).trans (Core.Rel.inl_inr_union (α := A.El) (β := B.El)).le
 
 /-- Freyd.Alg.Coproduct.u₂_self_comp_recip (05-datatypes.typ:180): `inr` is monic, `inr inr° = 𝟙`. -/
 @[rel law] theorem inrInrRecip : (inr : B ⟶ A + B) ≫ inr° = 𝟙 :=
