@@ -351,7 +351,8 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
   -- `u` is the universe of `a`: the program's `lo…hi`, `𝟙` at a number object, or a universe parameter of `d`; the
   -- object it bounds, read off `u` (`X` of `X.U`), never off `a`, which Lean may have unfolded (`Col` to `Obj.long`)
   -- at a product the components' universes `U × V` (`Obj.lt_prod` orders it, arch §4 row 9); `𝟙` where every atom of
-  -- `a` is a number object with no universe of its own (`Obj.long`, `1 + Obj.long`)
+  -- `a` is a number object with no universe of its own (`Obj.long`, `1 + Obj.long`) or an object variable, whose universe
+  -- the call gives (as for Lean's `(· < ·)` below)
   let rec univ (a u : Lean.Expr) : MetaM (Option Lean.Expr) := do
     let u := u.consumeMData
     if ps.ups.contains u then return some a
@@ -363,6 +364,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
       return some (mkApp2 (mkConst ``Rel.Obj.prod) x₁ x₂)
     let rec free (a : Lean.Expr) : MetaM Bool := do
       if ps.uni.any (a.consumeMData.isConstOf ·.1) then return false
+      if a.consumeMData.isFVar then return true
       match (← whnfR a).getAppFnArgs with
       | (``Rel.Obj.atom, _) | (``Rel.Obj.one, _) => return true
       | (``Rel.Obj.prod, #[x, y]) | (``Rel.Obj.sum, #[x, y]) => return (← free x) && (← free y)

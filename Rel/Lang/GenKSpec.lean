@@ -506,22 +506,60 @@ theorem lam_sound {R : Rel A B} {X : _root_.Rel A.El B.El} (hR : ∀ K, K.WF →
 
 example : ∀ K, K.WF → (GenK.nil A B).Reps K nilDen := ofVals_row_sound fun _ _ _ hX h => Tab.nil_holds h hX
 
-theorem cmp_side {op w : String} {t : QAtomicType} {U : Rel (.atom t) (.atom t)}
-    {TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf)
-    {o : Option ((n : USize) × Vals (.atom t) n)} {k : (n : USize) × Vals (.atom t) n}
-    (hoW : o.elim True fun c => Vals.WF c.2) (h : GenK.cmpSide op w U o = .ok k) {a : (Obj.atom t).El} (ha : o.elim (𝟙 _) (fun c => (graph c.2.row)° ≫ graph c.2.row) a a) :
+theorem cmp_side {op w : String} {A : Obj} {U : Rel A A}
+    {TU : _root_.Rel A.El A.El} (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf)
+    {o : Option ((n : USize) × Vals A n)} {k : (n : USize) × Vals A n}
+    (hoW : o.elim True fun c => Vals.WF c.2) (h : GenK.cmpSide op w U o = .ok k) {a : A.El} (ha : o.elim (𝟙 _) (fun c => (graph c.2.row)° ≫ graph c.2.row) a a) :
     (∃ i, k.2.row i = a) ↔ ∃ v, TU a v := by
   obtain ⟨u, hu', h⟩ := bind_ok h
   have hu : U.runE ⟨o, none, none⟩ = .ok u := by
     cases e : U.runE ⟨o, none, none⟩ <;> rw [e] at hu' <;> cases hu' <;> rfl
   obtain ⟨d, hd, h⟩ := bind_ok h
-  have wu := wU.runE (show (⟨o, none, none⟩ : Known (.atom t) (.atom t)).WF from ⟨hoW, trivial, trivial⟩) hu
+  have wu := wU.runE (show (⟨o, none, none⟩ : Known A A).WF from ⟨hoW, trivial, trivial⟩) hu
   have agr := (reps_iff _ _ _).1 (hU ⟨o, none, none⟩ ⟨hoW, trivial, trivial⟩) u hu a
   have key : (∃ i, d.key.row i = a) ↔ ∃ v, TU a v := by
     rw [keyRowRep]
     exact ⟨fun ⟨_, h⟩ => let ⟨_, v, hv⟩ := (Tab.dom_holds hd wu.1 _ _).1 h; ⟨v, (agr v ha rfl trivial).1 hv⟩,
       fun ⟨v, h⟩ => ⟨a, (Tab.dom_holds hd wu.1 a a).2 ⟨rfl, v, (agr v ha rfl trivial).2 h⟩⟩⟩
   obtain rfl := Except.ok.inj h; exact key
+
+/-- A side `cmpSide` reads is `WF`: the keys of `dom U` (`Tab.dom_wf`). -/
+theorem cmpSide_wf {op w : String} {A : Obj} {U : Rel A A} (wU : U.Wf) {o : Option ((n : USize) × Vals A n)}
+    {k : (n : USize) × Vals A n} (hoW : o.elim True fun c => Vals.WF c.2) (h : GenK.cmpSide op w U o = .ok k) :
+    Vals.WF k.2 := by
+  obtain ⟨u, hu', h⟩ := bind_ok h
+  have hu : U.runE ⟨o, none, none⟩ = .ok u := by
+    cases e : U.runE ⟨o, none, none⟩ <;> rw [e] at hu' <;> cases hu' <;> rfl
+  obtain ⟨d, hd, h⟩ := bind_ok h
+  have wu := wU.runE (show (⟨o, none, none⟩ : Known A A).WF from ⟨hoW, trivial, trivial⟩) hu
+  obtain rfl := Except.ok.inj h; exact (Tab.dom_wf hd wu).1
+
+/-- `cmpKey s U` is `Obj.lt` (`s`) or `Obj.lt` or `=` on `U`'s domain, the pairs as `cmp_sound` reads them, kept
+    by `Tab.keyCmp_holds`. `GenK.cmpRel` off an atom is it (`rowOK_cmpRel`). -/
+theorem cmpKey_sound {op : String} {s : Bool} {A : Obj} {U : Rel A A} {TU : _root_.Rel A.El A.El}
+    (hU : ∀ K, K.WF → U.Reps K TU) (wU : U.Wf) :
+    ∀ K, K.WF → (GenK.cmpKey op s U).Reps K
+      (fun a b => (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ (A.lt a b ∨ (s = false ∧ a = b))) := fun K hW => by
+  erw [reps_iff]; intro T h
+  obtain ⟨k, hk, h⟩ := bind_ok h
+  obtain ⟨l, hl, h⟩ := bind_ok h
+  have wk := cmpSide_wf wU hW.1 hk; have wl := cmpSide_wf wU hW.2.1 hl
+  intro a c ha hc ho
+  have sk := cmp_side hU wU hW.1 hk ha; have sl := cmp_side hU wU hW.2.1 hl hc
+  cases hP : K.pairs with
+  | none =>
+    simp only [hP] at h
+    obtain ⟨X, hX, h⟩ := bind_ok h
+    have wX := Tab.cross_wf hX wk wl
+    exact (Tab.keyCmp_holds h wX.1 wX.2 a c).trans (by rw [Tab.cross_holds hX wk wl]; exact and_assoc.trans (and_congr sk (and_congr sl Iff.rfl)))
+  | some p =>
+    simp only [hP] at h
+    obtain ⟨q, hq, h⟩ := bind_ok h
+    have hp : rep p a c := by unfold Known.on at ho; rw [hP] at ho; exact ho
+    have wp : p.WF := by have := hW.2.2; rw [hP] at this; exact this
+    have wq := cut_wf (K := ⟨some k, some l, none⟩) ⟨wk, wl, trivial⟩ wp hq
+    refine (Tab.keyCmp_holds h wq.1 wq.2 a c).trans ((and_congr_left' ((cut_holds hq wk wl wp a c).trans ?_)).trans and_assoc)
+    rw [← sk, ← sl]; exact ⟨fun ⟨x, _, z⟩ => ⟨x, z⟩, fun ⟨x, z⟩ => ⟨x, hp, z⟩⟩
 
 /-- `cmp (ordOp s t) U` is the order `ordAt s t` of the atom `t` on `U`'s domain: on the pairs `p` a meet hands it,
     `p` cut to the two sides then tested (`Tab.cmpPairs_holds`), agreeing with the order on exactly `p`; else on the

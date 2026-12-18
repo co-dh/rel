@@ -66,13 +66,11 @@ def star (R : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
 /-- the Q-extreme of a set: a member with no partner outside Q ∪ 𝟙; AOP §7.1 p.166 (companion `07-optimisation.typ`)
     min (Q ∪ 𝟙) = ∈ ∩ ((Q ∪ 𝟙) / ∋)°, `∈` of a set being `elems ≫ ∋`; it runs as `estSet`, a list one as `estList` -/
 def est (Q : B ⟶ B) : B.P ⟶ B := (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°
-/-- the order of every object, `Obj.lt` (its key order: lexicographic on a product, recursively), written once at an object
-    variable: a bare `(· < ·)` at a written `A × B` finds `Prod`'s componentwise order, `Obj.El` being reducible -/
-def below : B ⟶ B := (· < ·)
 /-- q's iasc: j ↦ the position of c's j-th smallest, ties by position: the converse of the rank, each `i` of `dom c` to
-    the count of the `j` whose key `(c j, j)` is below its own in `below` (`below°`: the count runs downwards) -/
+    the count of the `j` whose key `(c j, j)` is below its own in `<` (`Obj.lt`, lexicographic on the pair; `<°`: the
+    count runs downwards). `dom c ≫` because `Λ` is total: an `i` outside `dom c` would get rank 0 -/
 def iasc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ I :=
-  (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ length N)°
+  (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ length N)°
 /-- q's asc: j ↦ the j-th smallest element of c, ties by position (`iasc` followed by `c`) -/
 def asc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ A := iasc N c ≫ c
 /-- q's `<p` on a permutation `p` of `0..k` is its inverse `p°` -/
@@ -82,7 +80,7 @@ theorem iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
     (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
     iasc N p = p° :=
   calc iasc N p
-    _ = (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ below° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length, below] rfl
+    _ = (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
     _ = p° := gradePerm N p k hNk hN hs hi hd hr
 /-- q's `<<p = p` on a permutation `p` of `0..k` -/
 theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
@@ -100,8 +98,8 @@ theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long) =
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) :=
   calc ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long)
-    _ = ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
-          (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ below° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) := by
+    _ = ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
+          (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) := by
       rel_step [iasc, length] rfl
     _ = ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) := gradeIsPerm N c k hNk hN hc hd
 /-- q's `<<x` is the rank `(iasc N c)°` for any simple relation `c` over `0..k` -/
@@ -290,11 +288,9 @@ warning: #rel_compile: no `Rel.Prelude.loop.den`: simp leaves the run term's sid
 ---
 warning: #rel_compile: no `Rel.Prelude.est.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, Rel.Obj.set, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Prelude.lt.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true]
+warning: #rel_compile: no `Rel.Prelude.iasc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Prelude.iasc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
+warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---

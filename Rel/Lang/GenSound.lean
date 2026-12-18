@@ -611,6 +611,21 @@ theorem GenK.cmp_wf {op : String} {t : QAtomicType} {o : Except String Kernel.Op
     (GenK.cmp op o U).Wf :=
   fun _ _ => GenK.tab_wf fun _ _ => ⟨trivial, trivial⟩
 
+/-- `cmpKey` answers a `keep` of the pairs of `WF` sides (`Tab.keyCmp_wf`). -/
+theorem GenK.cmpKey_wf {op : String} {s : Bool} {A : Obj} {U : Rel A A} (wU : U.Wf) : (GenK.cmpKey op s U).Wf :=
+  fun K hK => GenK.tab_wf fun T h => by
+    obtain ⟨k, hk, h⟩ := GenK.bind_ok h
+    obtain ⟨l, hl, h⟩ := GenK.bind_ok h
+    have wk := GenK.cmpSide_wf wU hK.1 hk; have wl := GenK.cmpSide_wf wU hK.2.1 hl
+    cases hP : K.pairs with
+    | none =>
+      simp only [hP] at h; obtain ⟨X, hX, h⟩ := GenK.bind_ok h
+      exact Tab.keyCmp_wf h (Tab.cross_wf hX wk wl)
+    | some p =>
+      simp only [hP] at h; obtain ⟨q, hq, h⟩ := GenK.bind_ok h
+      have wp : p.WF := by have := hK.2.2; rw [hP] at this; exact this
+      exact Tab.keyCmp_wf h (GenK.cut_wf (K := ⟨some k, some l, none⟩) ⟨wk, wl, trivial⟩ wp hq)
+
 /-- The folds' rounds (`Tab.foldRounds_wf`), each step `P` paired with an element, then `S` (`compT_wf`). -/
 theorem GenK.fold_wf {E V : Obj} {e : Rel V V} {S : Rel (.prod V E) V} (we : e.Wf) (wS : S.Wf) :
     (GenK.fold E V e S).Wf := by
@@ -860,14 +875,29 @@ theorem rowOK_cmp {s : String} (hs : s ∈ cmpOps.map (·.1)) : RowOK s := by
       rcases σ with _ | ⟨_, _⟩ <;>
         exact ⟨GenK.ofVals_wf fun _ _ _ hX h => Tab.cmpOp_wf h hX, ⟨⟨rfl, rfl⟩, GenK.ofVals_row_sound fun _ _ _ _ h => Tab.cmpOp_den rfl h⟩⟩
 
+/-- Off an atom `ordRelDen` is `Obj.lt` (`s`) or `Obj.lt` or `=` on `TU`'s domain, as `GenK.cmpKey_sound` reads it. -/
+theorem ordRelDen_key (s : Bool) {A : Obj} (hA : ∀ t, A ≠ .atom t) (TU : _root_.Rel A.El A.El) :
+    ordRelDen s A TU = fun a b => (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ (A.lt a b ∨ (s = false ∧ a = b)) := by
+  funext a b; apply propext
+  cases A
+  case atom t => exact absurd rfl (hA t)
+  all_goals
+    dsimp only [ordRelDen]
+    constructor
+    · rintro ⟨x, hx, y, h, hy⟩
+      obtain ⟨e1, ha⟩ := (inU_iff _ _ _).1 hx
+      obtain ⟨e2, hb⟩ := (inU_iff _ _ _).1 hy
+      subst e1 e2; exact ⟨ha, hb, h⟩
+    · rintro ⟨ha, hb, h⟩; exact ⟨a, (inU_iff _ _ _).2 ⟨rfl, ha⟩, b, h, (inU_iff _ _ _).2 ⟨rfl, hb⟩⟩
+
 theorem ordRelDen_eq (s : Bool) (t : QAtomicType) (TU : _root_.Rel (Obj.atom t).El (Obj.atom t).El) :
     ordRelDen s (.atom t) TU = fun a b => (∃ v, TU a v) ∧ (∃ v, TU b v) ∧ Tab.ordAt s t a b := by
   funext a b; apply propext; cases s
   · exact leqDen_iff t TU a b
   · exact ltDen_iff t TU a b
 
-/-- `cmpRelRow` given `U` at the atom `σ` names: `ltDen`, `leqDen` of it (`GenK.cmp_sound`); an error table at any
-    other object, whose meaning `ordRelDen` is `𝟘`. -/
+/-- `cmpRelRow` given `U` at the atom `σ` names: `ltDen`, `leqDen` of it (`GenK.cmp_sound`); at any other object
+    `Obj.lt` on `U`'s domain (`GenK.cmpKey_sound`, `ordRelDen_key`). -/
 theorem rowOK_cmpRel (b : Bool) : RowOK (ordSym b) := by
   cases b <;>
   exact rowOK_args (c := ⟨_, fun σ => (σ₁ σ, σ₁ σ)⟩) rfl rfl fun _ σ xs _ _ _ _ hn hw hv => by
@@ -881,7 +911,8 @@ theorem rowOK_cmpRel (b : Bool) : RowOK (ordSym b) := by
       obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
       cases hv
       refine ⟨?_, fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
-      · first | exact GenK.cmp_wf | (cases ‹Obj› <;> first | exact GenK.cmp_wf | exact trivial)
+      · first | exact GenK.cmp_wf | (cases ‹Obj› <;> first | exact GenK.cmp_wf |
+          exact GenK.cmpKey_wf (hw _ (List.mem_singleton_self _)))
       rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
       split at hss
       case isFalse => exact hss.elim
@@ -894,8 +925,8 @@ theorem rowOK_cmpRel (b : Bool) : RowOK (ordSym b) := by
           | (cases Y' <;> first
               | exact fun K wK => Eq.mp (congrArg (Rel.Rel.Reps K _) (ordRelDen_eq _ _ T).symm)
                   (GenK.cmp_sound hss (hw _ (List.mem_singleton_self _)) K wK)
-              | exact fun _ _ => (GenK.reps_iff _ _ _).2 fun t h => by
-                  dsimp only [List.getD_cons_zero, GenK.cmpRel] at h; exact absurd h (by simp [Rel.Rel.runE]))
+              | exact fun K wK => Eq.mp (congrArg (Rel.Rel.Reps K _) (ordRelDen_key _ (fun _ h => by cases h) T).symm)
+                  (GenK.cmpKey_sound hss (hw _ (List.mem_singleton_self _)) K wK))
       · rename_i h; exact absurd ⟨rfl, rfl⟩ h
 
 theorem rowOK_sum : RowOK "sum" := rowOK_of (c := RowCode.sum) rfl rfl fun _ σ _ _ _ _ hv => by

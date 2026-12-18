@@ -920,4 +920,16 @@ theorem Tab.keyCmp_holds {A : Obj} {s : Bool} {T U : Tab A A} (h : Tab.keyCmp s 
   · rintro ⟨⟨i, rfl, rfl⟩, hr⟩
     exact ⟨i, (hwv i).2.2 hr, rfl, rfl⟩
 
+/-- **`keyCmp` keeps `Tab.WF`**: a `keep` of `T`. -/
+theorem Tab.keyCmp_wf {A : Obj} {s : Bool} {T U : Tab A A} (h : Tab.keyCmp s T = .ok U) (hT : T.WF) : U.WF := by
+  unfold Tab.keyCmp at h
+  simp only [bind, Except.bind, throw, throwThe, MonadExceptOf.throw, pure, Except.pure] at h
+  split at h; · cases h
+  split at h; · cases h
+  cases s
+  · simp only [Bool.false_eq_true, ↓reduceIte] at h
+    split at h; · cases h
+    exact Tab.keep_wf h hT
+  · exact Tab.keep_wf h hT
+
 end Rel

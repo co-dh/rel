@@ -3117,12 +3117,9 @@ def symObj (n : OTy) : Bool :=
   | .base nm => (objs.lookup nm).any (fun i => !i.fullUniverse && i.obj == .atom .sym)
   | _ => false
 
-/-- `<`, `≤` (`op`) at the object `n` that is no atom: its object `B` and the prelude's order test `df` (`cmpTest`),
-    refused when that is not in scope or an atom of `B` has no order code (`Obj.ascBad`, the one reader of it). -/
-def ordObj (p : Pos) (op : String) (n : OTy) (df : Bool) : Except Err Obj := do
-  unless df do
-    let nm := ((cmpOps.find? (·.2 == (op == "<"))).map (·.1)).getD op
-    throw ⟨p, s!"{op} at {zonk mc n}: the order of an object that is no atom is the prelude's `{nm}`, which is not defined above this line"⟩
+/-- `<`, `≤` (`op`) at the object `n` that is no atom: its object `B`, whose order is the row `cmpRelRow` at `B` (`Obj.lt`,
+    `ordRelDen`), refused when an atom of `B` has no order code (`Obj.ascBad`, the one reader of it). -/
+def ordObj (p : Pos) (op : String) (n : OTy) : Except Err Obj := do
   let B ← toObj objs mc dp n
   -- a placeholder stands for the object of each use, whose atoms it does not name
   if let some t := B.ascBad then unless phVar objs mc n do throw ⟨p, s!"{op} at {zonk mc n}: the atom {atomName t} has no order code"⟩
@@ -3434,25 +3431,15 @@ def build (δ : Dem) : Pre → Except Err Res
       return ← symOrd dp δ p "≤" none (fun Q Qc => ⟨_, .comp Q (.comp (Tm.leq (t := .i64) (.ran Q)) Qc)⟩) (← (match rk with | none => pure none | some q => do pure (some (← build δ q))))
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "≤" (·.ordNum.isSome); return ⟨_, _, Tm.leq U⟩
-    let B ← ordObj objs mc dp p "≤" n df.isSome
-    let some d := df | internal dp "≤: the order test"
-    let U ← uniTm objs mc dp den δ p n B "≤"
-    let ⟨X, Y, c⟩ ← build δ d
-    if h : X = .prod B B ∧ Y = .prod B B then
-      match (dependent := true) X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
-    else internal dp "the order test's objects"
+    let B ← ordObj objs mc dp p "≤" n
+    return ⟨B, B, .arg (.prim (cmpRelRow false)) (← uniTm objs mc dp den δ p n B "≤")⟩
   | .lt p n rk df => do
     if symObj objs mc n then
       return ← symOrd dp δ p "<" none (fun Q Qc => ⟨_, .comp Q (.comp (Tm.lt (t := .i64) (.ran Q)) Qc)⟩) (← (match rk with | none => pure none | some q => do pure (some (← build δ q))))
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "<" (·.ordNum.isSome); return ⟨_, _, Tm.lt U⟩
-    let B ← ordObj objs mc dp p "<" n df.isSome
-    let some d := df | internal dp "<: the order test"
-    let U ← uniTm objs mc dp den δ p n B "<"
-    let ⟨X, Y, c⟩ ← build δ d
-    if h : X = .prod B B ∧ Y = .prod B B then
-      match (dependent := true) X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
-    else internal dp "the order test's objects"
+    let B ← ordObj objs mc dp p "<" n
+    return ⟨B, B, .arg (.prim (cmpRelRow true)) (← uniTm objs mc dp den δ p n B "<")⟩
   -- `asc(P)` at `sym`: `asc(ran(P r)) (P r)°`, the set `P` through the ranks, numbered, and back through them
   | .ranked (.prim r [x] s t q) rk => do
     if symObj objs mc t then

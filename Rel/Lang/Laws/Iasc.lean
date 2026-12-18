@@ -148,12 +148,25 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     have h2 : (1 : Int64) ≠ Alg.nul := by decide
     simp [Kernel.Ew.intStep, Kernel.Ew.add, h1, h2]
 
+/-- The row `<` given `𝟙` at a product, conversed, is `Obj.lt` read backwards: `ordRelDen` off an atom is the key order
+    on the universe's domain, here everything. -/
+@[rel law] theorem ltConvId : («<» 𝟙 : A × B ⟶ A × B)° = fun x y => (Obj.prod A B).lt y x := by
+  funext x y; apply propext
+  constructor
+  · rintro ⟨a, ⟨e1, -⟩, b, h, e2, -⟩
+    subst e1 e2
+    rcases h with h | ⟨h, -⟩
+    · exact h
+    · cases h
+  · intro h; exact ⟨y, ⟨rfl, y, rfl, rfl⟩, x, Or.inl h, rfl, x, rfl, rfl⟩
+
 /-- Grading a permutation `p` of `range 0 k` gives `p°`. -/
 @[rel law] theorem gradePerm (N p : Obj.long ⟶ Obj.long) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
     (hs : p° ≫ p ≤ 𝟙) (hi : p ≫ p° ≤ 𝟙)
     (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
-    (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ (fun x y : (Obj.long × Obj.long).El => (Obj.long × Obj.long).lt y x) ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° = p° := by
+    (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° = p° := by
+  rw [ltConvId]
   classical
   have hlt_atom : ∀ (a b : Int64), Obj.long.lt a b ↔ a < b := fun a b => by
     simp only [Obj.long, Obj.lt_atom]
@@ -330,9 +343,10 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
 @[rel law] theorem gradeIsPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
     (hc : c° ≫ c ≤ 𝟙) (hd : dom c = range 0 k) :
-    ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
-      (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ (fun x y : (A × Obj.long).El => (A × Obj.long).lt y x) ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) =
+    ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
+      (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) =
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) := by
+  rw [ltConvId]
   classical
   let R : Obj.long ⟶ Obj.long :=
     dom c ≫ Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈
