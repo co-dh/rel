@@ -6,7 +6,9 @@ import Rel.Lang.Laws.FoldUP
 
 Companion §8.5 (para-defn, PDF pp.98-101; B&dM pp.207-210): a paragraph is a non-empty array of lines, a line a
 non-empty array of words, built word by word by the fold over `F(X) = W + W × X` (`Row.α = [wrap, cons]` on `W.L⁺`).
-The specification step puts each word on a new line or glues it in front of the first line, when that line fits. -/
+The specification step puts each word on a new line or glues it in front of the first line, when that line fits.
+The book's instance reads the word lengths `len`, `width`, `waste`, `ok`, `R`, `Q` as Rel words over `Obj.long`;
+`ParagraphDen` proves para-mono at their integer readings `widthZ`, `wasteZ`, `okZ`, `RZ`, `QZ`. -/
 
 rel_module
 
@@ -45,5 +47,42 @@ def step (ok Q : Para W ⟶ Para W) : Obj.F W (Para W).L ⟶ (Para W).L :=
 
 /-- para-defn: the program, the thinned fold minimised by `R` (`minL(R) = setify est(R)`) -/
 def paragraph (ok Q R : Para W ⟶ Para W) : W.L⁺ ⟶ Para W := ⦇step ok Q⦈ ≫ setify ≫ est R
+
+/-! ## The book's instance (freyd `run_paragraph`): words of lengths 1, 2, 1, 3 at line width 5 -/
+
+/-- word lengths, widths and wastes: a signed `long` (owner R), as knapsack's -/
+abbrev Num : Obj := Obj.long
+def Num.U : Num ⟶ Num := range 0 60
+/-- a word, by its number -/
+abbrev Word : Obj := Obj.long
+/-- the words 0 1 2 3, listed ascending by `Λ` (one instance, so its object is `1`) -/
+def X : Obj.one ⟶ Word.L⁺ := Λ ({((), 0), ((), 1), ((), 2), ((), 3)} : Obj.one ⟶ Word) ≫ elems ≫ toNonEmpty
+/-- the length of each word -/
+def len : Word ⟶ Num := {(0, 1), (1, 2), (2, 1), (3, 3)}
+def zero : Obj.one ⟶ Num := {((), 0)}
+def one : Obj.one ⟶ Num := {((), 1)}
+/-- the line width -/
+def w : Obj.one ⟶ Num := {((), 5)}
+
+/-- para-defn: `width ≜ ⦇[len, (len × 𝟙) plus succ]⦈`, the words' lengths plus one space between neighbours -/
+def width : Line Word ⟶ Num := ⦇[len, (len × 𝟙) ≫ plus ≫ ⟨𝟙, ⊤ ≫ one⟩ ≫ plus]⦈
+/-- para-defn: `white w ≜ sqr (w − ·)`, the square of a line's slack -/
+def white : Num ⟶ Num := ⟨⊤ ≫ w, 𝟙⟩ ≫ minus ≫ ⟨𝟙, 𝟙⟩ ≫ Row.times
+/-- para-defn: `waste w ≜ init list(white w) collect` as the fold over the lines: the last line wastes nothing -/
+def waste : Para Word ⟶ Num := ⦇[⊤ ≫ zero, ((width ≫ white) × 𝟙) ≫ plus]⦈
+/-- para-defn: `ok w`, the first line fits -/
+def ok : Para Word ⟶ Para Word := dom (head ≫ width ≫ leq Num.U ≫ w°)
+/-- para-defn: `R ≜ waste ≤ waste°`, no more wasteful -/
+def R : Para Word ⟶ Para Word := waste ≫ leq Num.U ≫ waste°
+/-- para-defn: `Q ≜ R ∩ head head°`, no more wasteful with the same first line -/
+def Q : Para Word ⟶ Para Word := R ⊓ head ≫ head°
+
+/-- the specification at the book's data: a least wasteful paragraph whose first lines fit -/
+def s : Obj.one ⟶ Para Word := Λ (X ≫ ⦇spec ok⦈) ≫ est R
+/-- the program at the book's data -/
+def para : Obj.one ⟶ Para Word := X ≫ paragraph ok Q R
+
+-- No `#rel_compile`: the run has no fold over `L⁺` (`⦇h⦈` on `μ(A + A×X)` is sent to `fold1`, which itself does not
+-- compile), `Row.α` at `Obj.F W W.L⁺` is refused, and `step`'s `listPlusCp` is no Rel word; so `s = para` has no #guard.
 
 end Rel.Programs.Paragraph
