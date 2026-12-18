@@ -119,6 +119,7 @@ import Rel.Programs.FrameGroupCalcTest
 import Rel.Programs.FrameJoinCalcTest
 import Rel.Programs.JobShop
 import Rel.Programs.SudokuPC
+import Rel.Programs.OddEvenJump
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of
