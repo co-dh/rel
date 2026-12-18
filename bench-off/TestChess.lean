@@ -1,3 +1,4 @@
+-- Off the build: 132 s, over the slow-check bar (RCSPEED-D measured); RCSPEED-E puts it back under Bench/.
 import Bench.Chess
 
 rel_module

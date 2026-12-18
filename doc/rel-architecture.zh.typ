@@ -143,6 +143,11 @@ Tm.gen_sound : t.GenHyp η.sh.Shares → Sound η ρ → K.WF → (t.gen η).Rep
   `"<kernel>: cannot allocate <bytes> bytes for <what>"`，而它的 Lean body 在同一输入上是 `.ok`；`_ = .ok _` 的定理
   说的是 body。类型是纯的 extern（`Coc.encode`）与 Lean 运行时自己的分配（答案数组）失败时带消息停止。]
 
+区间列（owner Z，2026-12-17）：payload 是 `Arr.pos`（`Enc.pos`）的格列是区间列，格 `[lo, hi)` 装 `lo … hi-1`。Run 可对每个
+`arr long` payload 测 `Enc.isPos`（O(1)，run-only 放行）；比较的各侧都是 `.pos` 时，`≫`（`comp1`）、`nub`/`canon`/`dom`/`ran` 与
+`concat` 按 `(lo, hi)` 比较一格，空格一律记作 `(0, 0)`（`Tab.spanKey_iff`：相等与 `Obj.lt` 序都与按内容的一致），拼接时直接接
+`lo`/`hi`，不平移、不复制 payload。产生者：runs 上的 `groups`、`splitAt`/`rsplitAt`、gather；没有 kernel 扫 payload。
+
 == run-only：运行路径只调用 `@[extern]` kernel
 
 设计（owner 2026-12-04，决定 K T Q A 与 K1–K3）；已实现，由 `Rel/Kernel/RunOnly.lean` 的 linter 在 elaboration 时检查。
@@ -160,7 +165,8 @@ plan 侧（`Lang/Plan`、`EmitC`、`Abi`、`relc`、`rel-native` 与 plan 的证
     `Enc.pos` 允许；`Enc.WF`、`hasNul` 作为命题允许。],
   [不检查], [theorem；`noncomputable` def（规范，编译器已拒绝任何可执行 def 调用它）；带 `@[run_legacy]` 的 def。],
   [永久放行], [只打包 Lean 自己的稠密数据、不碰 coc 格式的 `Column.pushBits` `Kernel.packOf` `Column.packIds` `Column.bitsAt`
-    `Column.bitAt` `Column.bitsOf` `Column.ones`；表在 linter 模块里，`Rel/RepChecks` 的 `#guard` 查每个名字都在环境中。],
+    `Column.bitAt` `Column.bitsOf` `Column.ones`；只读 tag 的 `Enc.isPos`（O(1)，下面的区间列）与只查字面量入口 foR 布局元数据、不解码的
+    `Kernel.foROk`（owner 2026-12-17）；表在 linter 模块里，`Rel/RepChecks` 的 `#guard` 查每个名字都在环境中。],
   [临时 allowlist], [`@[run_legacy]`（`registerTagAttribute`）。用 attribute 而非文本文件：删掉它，该模块必然重建并重新受检。
     最后一步删掉注册，残留的 `@[run_legacy]` 即编译错误。],
 )
@@ -1097,7 +1103,7 @@ G(R) = [inl, (R×𝟙) inr] = inl° inl ∪ inr° ⟨π₁R, π₂⟩ inr       
     范式存在：`Tab.canon` 与证明 `Tab.Canonical`（`Rel/Run/Canon.lean:54-61`）。代价属实：`Tab.union` 是拼接 → `canon`（`SetOps.lean:42`），每次一遍 `asc` 加 `seen`。
     已有的减免：产生处已知 canonical 时用 `…Of` 形式跳过 `canon`（`lamOf`，`Rel/Run/Div.lean:40`）。格内的集合（`𝒫B` 存为 `[B]`）：`lamDen` 只取严格升序的那一个 list
     （`Den.lean:507-510`，`Pairwise B.lt`），`setify = Λ(∋)` 把任意数组规范化], [前半不成立（含义已是集合）；代价成立],
-  [反对 2：树没有原生布局], [`Obj` 没有树的情形（`Core.lean:423-429`）；今天的树是键关系加 `hylo`（`Rel/Programs/Party.lean:34`，`GenK.lean:344`）],
+  [反对 2：树没有原生布局], [`Obj` 没有树的情形（`Core.lean:423-429`）；今天的树是键关系加 `hylo`（`Rel/Programs/PartyCalc.lean:42`，`GenK.lean:344`）],
     [今天成立；§8.1 项 8 改为 `arr` 布局后不成立：它是 `[ℕ × F(1)]` 的列加不变量 `TreeOK`，仍是列，不是新的存储],
   [反对 3：没有序或索引时按键查找是 O(n)], [`≫` 每次按中间列排序两侧（`Tab.comp`，`Rel/Run/Comp.lean:127-134`；§4.2 的 `≫` 行），不保留索引。已有的两条快路：键是位置时（key 对象是 `.long` 的数对象，§2）
     查找是 `gather`；canonical 表上的二分 `Vals.bisect`（`Rel/Run/Merge.lean:32-45`，`Vals.rank_spec`，`Rel/RepMerge.lean:327`）。但二分只被 `Tab.mergeDiff` 调用。
