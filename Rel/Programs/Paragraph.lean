@@ -82,7 +82,8 @@ def s : Obj.one ⟶ Para Word := Λ (X ≫ ⦇spec ok⦈) ≫ est R
 /-- the program at the book's data -/
 def para : Obj.one ⟶ Para Word := X ≫ paragraph ok Q R
 
--- No `#rel_compile`: the run has no fold over `L⁺` (`⦇h⦈` on `μ(A + A×X)` is sent to `fold1`, which itself does not
--- compile), `Row.α` at `Obj.F W W.L⁺` is refused, and `step`'s `listPlusCp` is no Rel word; so `s = para` has no #guard.
+-- No `#rel_compile`: start, new, glue, head and spec compile (`Row.α` at `Obj.F`), but `width`'s fold over `L⁺` runs only as
+-- `toList fold1(w, S)` (arch §4), whose seed `⊤` needs a universe at the element object: `waste`'s element `Line Word`
+-- has none; and `step`'s `listPlusCp.cpL` is no Rel word. So `s = para` has no #guard.
 
 end Rel.Programs.Paragraph
