@@ -937,10 +937,12 @@ theorem ordDen_iff (s : Bool) (t : QAtomicType) (p q : Obj.El (.prod (.atom t) (
   cases s <;> exact ⟨fun ⟨h, _, rfl, _, hR, hq⟩ => ⟨h.symm, by cases h; cases hq; exact hR⟩,
     fun ⟨h, hR⟩ => ⟨h.symm, _, rfl, _, hR, by cases h; rfl⟩⟩
 
-/-- The row `cmpRelRow` at `A` given the universe `U`: `ltDen`/`leqDen` at an atom, `𝟘` elsewhere. -/
+/-- The row `cmpRelRow` at `A` given the universe `U`: `ltDen`/`leqDen` at an atom (IEEE's order at a float),
+    elsewhere `Obj.lt` (`s`) or `Obj.lt` or `=` on `U`'s domain, the key order `asc` sorts by (lexicographic on a
+    product, recursively). -/
 def ordRelDen (s : Bool) : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A) → _root_.Rel (Obj.El A) (Obj.El A)
   | .atom t => fun U => if s then ltDen t U else leqDen t U
-  | _ => fun _ => ⊥
+  | A => fun U => inU U ≫ (fun a b => A.lt a b ∨ (s = false ∧ a = b)) ≫ inU U
 
 /-- A row's meaning at its object variables `σ`, given its relation arguments' meanings. -/
 abbrev RowDen (c : RowCode) := (σ : List Obj) → List Sem → _root_.Rel (Obj.El (c.ty σ).1) (Obj.El (c.ty σ).2)
@@ -1686,7 +1688,9 @@ theorem pair_le {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Ob
     refine fun _ _ h => ?_
     cases s <;> simp only [ordRelDen, Bool.false_eq_true, ↓reduceIte] at h ⊢ <;> (first | rw [leqDen_iff] at h ⊢ | rw [ltDen_iff] at h ⊢) <;>
       obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, hU _ _ hv⟩, ⟨v', hU _ _ hv'⟩, e⟩
-  all_goals simp only [ordRelDen]; exact _root_.le_refl _
+  all_goals
+    rintro _ _ ⟨x, ⟨e1, v, hv, hv'⟩, y, hxy, e2, w, hw, hw'⟩
+    exact ⟨x, ⟨e1, v, hU _ _ hv, hU _ _ hv'⟩, y, hxy, e2, w, hU _ _ hw, hU _ _ hw'⟩
 
 @[gcongr] theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
     foldrDen e S ≤ foldrDen e' S' :=
