@@ -2,6 +2,7 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.Laws.AopA7_5_Van
 
 rel_module
 
@@ -12,14 +13,19 @@ A segment is a list `[α]` and a schedule a list of segments `[[α]]`; `new` is 
 Not ported:
 - RH_le_R (07-optimisation.typ:1942) and inter_le_RH (1952): with `R;H ≜ R ⊓ (R° ⇨ H)` (Mathlib's `himp`) each is one
   citation, `inf_le_left` and `inf_le_inf_left R le_himp`.
-- van_7_18 (1920): its `H = at(0) prefix° at(0)° ∪ nil° nil` reads a literal index table, which a law cannot name.
 - RH_eq (1745), new_eq (1806), glue_eq (1811): syntactic identities of the definitions.
 - RH_eq_strict (1749), R_eq (1687): need `length°` at `[[α]]`, which has no universe.
 - partition_cata (1721): `partition` is a host function on `ConsList`.
 - old_eq (1816), prog_le_greedy (2043), secure_bmax (1767), secure_prefix (1761), van_7_19..21
   (1961-1963), van_mono (1956), van_mono_new (1915), van_strict_old (2015), van_fusion_cond (1826), van_laws (2034),
-  van_spec (1732): need a signed amount and capacity, which the prelude cannot define.
-- van_7_14 (1876) is `van714`, over `R = ℓ O ℓ°` and an `old` parameter.
+  van_spec (1732): not yet written; `secure` reads the amounts as `Obj.long` under a `Num.U` premise (owner R), and
+  van_7_21's calc needs point-free laws for `old` on a `cons°`-split schedule (it keeps `ℓ` and the head prefix).
+
+Ported in the book's form with a premise:
+- van_7_14 (1876) is `van714`, over `R = ℓ O ℓ°` and an `old` parameter, with `ℓ`, `u` entire: the closed form at
+  `Obj.long` is false, since `length` has no image at `2^63`: `(a, xs) (𝟙 × R) (a, ys)` with `|ys| = 2^63 - 1` has the
+  `new` image `[a] :: ys`, which no `R` reaches.
+- van_7_18 (1920) is `van718`, `H` the book's with `head = at(0)`.
 - run_glue (2057), run_new (2061), run_offers (2053), run_van (2050): `#eval` checks, no relation statement. -/
 
 open Rel Rel.Prog Rel.Prelude
@@ -73,5 +79,23 @@ theorem van714 {C : Obj} (old : A × A.L.L ⟶ A.L.L) (ℓ : A.L.L ⟶ C) (O u :
     _ ≤ (Λ 𝟙 ≫ elems × 𝟙) ≫ cons ≫ ℓ ≫ O ≫ ℓ° := by rel_step [] (consMonoR ℓ O u h1 h2 h3 h4 h5 h6)
     _ = new ≫ ℓ ≫ O ≫ ℓ° := by rel_step [new] rfl
     _ ≤ (new ⊔ old) ≫ ℓ ≫ O ≫ ℓ° := by rel_step [] (le_sup_left (a := new) (b := old))
+
+/-- B&dM p.186 `H ≜ head prefix° head° ∪ nil° nil`, `head` being `at(0)`: the first segment of the left schedule is
+    a prefix of the right's, or both schedules are empty. -/
+def H : A.L.L ⟶ A.L.L := «at» 0 ≫ «prefix»° ≫ («at» 0)° ⊔ (nil : Obj.one ⟶ A.L.L)° ≫ nil
+
+/-- companion §7.5.3 (7.18) (p.77), B&dM p.187: `(𝟙 × ⊤) new ⊑ new H` — whatever the two schedules, both results open
+    the segment `[a]`, so their first segments are equal and `H` holds. One step per reason: the definition of `new`
+    (`newEqCons`), the head of a `cons` (`consLeAt`), `π₁` lax natural, `𝟙` entire, `cons at(0) = π₁`, `prefix`
+    reflexive, `⊔` an upper bound. -/
+theorem van718 : (𝟙 × (⊤ : A.L.L ⟶ A.L.L)) ≫ new ≤ new ≫ H :=
+  calc (𝟙 × ⊤) ≫ new = (Λ 𝟙 ≫ elems × ⊤) ≫ cons := by rel_step [] (newEqCons (A := A) ⊤)
+    _ ≤ (Λ 𝟙 ≫ elems × ⊤) ≫ π₁ ≫ («at» 0)° := by rel_step [] (consLeAt (A := A.L))
+    _ ≤ π₁ ≫ (Λ 𝟙 ≫ elems) ≫ («at» 0)° := by rel_step [] (prodCompFst (A := A) (B := A.L) (C := A.L.L) (D := A.L.L) (Λ 𝟙 ≫ elems) ⊤)
+    _ = (Λ 𝟙 ≫ elems × 𝟙) ≫ π₁ ≫ («at» 0)° := by rel_step [] (prodCompFstEntire (A := A) (B := A.L) (C := A.L.L) (D := A.L.L) (Λ 𝟙 ≫ elems) domId)
+    _ = (Λ 𝟙 ≫ elems × 𝟙) ≫ cons ≫ «at» 0 ≫ («at» 0)° := by rel_step [] (consAt (A := A.L))
+    _ ≤ (Λ 𝟙 ≫ elems × 𝟙) ≫ cons ≫ «at» 0 ≫ «prefix»° ≫ («at» 0)° := by rel_step [] (idLePrefix (A := A))
+    _ ≤ new ≫ H := by rel_step [new, H]
+        (le_sup_left (α := A.L.L ⟶ A.L.L) (a := «at» 0 ≫ «prefix»° ≫ («at» 0)°) (b := (nil (A := Obj.one))° ≫ nil))
 
 end Rel.Programs.Aop
