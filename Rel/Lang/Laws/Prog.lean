@@ -1932,10 +1932,6 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
       obtain ⟨hm, hmin⟩ := (lamLongEstIff S a m).1 he
       exact (lamLongEstIff _ a m).2 ⟨Or.inr hm, fun c hc => hc.elim (fun h => (hnR ⟨rfl, c, h, h⟩).elim) (hmin c)⟩
 
-/-- `×` keeps `⊔` in its left factor, as `rprodMap_sup` does in its right: `(R ⊔ S) × T = R × T ⊔ S × T` -/
-@[rel law] theorem prodSupLeft {C D : Obj} (R S : A ⟶ C) (T : B ⟶ D) : ((R ⊔ S) × T : A × B ⟶ C × D) = (R × T) ⊔ (S × T) :=
-  funext fun _ => funext fun _ => propext or_and_right
-
 /-- the least image of a simple relation is its one image: `S° S ⊑ 𝟙 ⟹ Λ(S) est(≤) = S` -/
 @[rel law] theorem lamEstOfSimple {X : Obj} (S : X ⟶ Obj.long) (h : S° ≫ S ≤ 𝟙) : Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = S := by
   funext a m; apply propext
@@ -1957,7 +1953,7 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
     exact ⟨⟨a, hb, hm⟩, fun c ⟨b', hb', hc⟩ => by obtain rfl := hC _ _ hb'; exact hmin c hc⟩
 
 /-- the least over a composite is the least of the leasts: `Λ(R S) est(≤) = Λ(R Λ(S) est(≤)) est(≤)` -/
-@[rel law] theorem lamCompEst {X Y : Obj} (R : X ⟶ Y) (S : Y ⟶ Obj.long) :
+@[rel law] theorem lamEstComp {X Y : Obj} (R : X ⟶ Y) (S : Y ⟶ Obj.long) :
     Λ (R ≫ S) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = Λ (R ≫ Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
   have tr : ∀ {a b c : Obj.long.El}, a ≤ b → b ≤ c → a ≤ c := fun h1 h2 => Int64.le_iff_toInt_le.2 (by
     have := Int64.le_iff_toInt_le.1 h1; have := Int64.le_iff_toInt_le.1 h2; omega)
@@ -1973,11 +1969,13 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
     obtain ⟨p, hp, hpmin⟩ := longLeast S y' ⟨c, hc⟩
     exact tr (hmin p ⟨y', hy', (lamLongEstIff S y' p).2 ⟨hp, hpmin⟩⟩) (hpmin c hc)
 
-/-- the least of a 0/1 choice, `0` where the coreflexive `T` holds and `1` where `S` does: `1` only off `T`:
-    `Λ(T ⊤ 0 ⊔ S ⊤ 1) est(≤) = T ⊤ 0 ⊔ (𝟙 - T) S ⊤ 1` -/
-@[rel law] theorem lamIndicatorEst {X : Obj} (T S : X ⟶ X) (hT : T ≤ 𝟙) (hS : S ≤ 𝟙) :
-    Λ (T ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ⊔ S ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long)) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) =
-      T ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - T) ≫ S ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long) := by
+/-- the least of a 0/1 choice, `0` where `T` is defined and `1` where `S` is: `1` only off `dom T`:
+    `Λ(dom(T) ⊤ 0 ⊔ dom(S) ⊤ 1) est(≤) = dom(T) ⊤ 0 ⊔ (𝟙 - dom T) dom(S) ⊤ 1` -/
+@[rel law] theorem lamIndicatorEst {X Y Z : Obj} (T : X ⟶ Y) (S : X ⟶ Z) :
+    Λ (dom T ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ⊔ dom S ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long)) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) =
+      dom T ≫ ⊤ ≫ ({((), 0)} : Obj.one ⟶ Obj.long) ⊔ (𝟙 - dom T) ≫ dom S ≫ ⊤ ≫ ({((), 1)} : Obj.one ⟶ Obj.long) := by
+  have hT : dom T ≤ 𝟙 := inf_le_left; have hS : dom S ≤ 𝟙 := inf_le_left
+  generalize dom T = T at hT ⊢; generalize dom S = S at hS ⊢
   funext a m; apply propext
   rw [lamLongEstIff]
   have e : ∀ v c : Obj.long.El, (∃ b, ({((), v)} : Obj.one ⟶ Obj.long) b c) ↔ c = v :=
@@ -1991,25 +1989,6 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
   by_cases h1 : T a a <;> by_cases h2 : S a a <;> by_cases hm0 : m = 0 <;> by_cases hm1 : m = 1 <;> subst_vars <;>
     simp only [*, true_and, false_and, and_true, and_false, or_false, false_or, not_true_eq_false, not_false_eq_true, forall_eq, forall_eq_or_imp, imp_self]
   all_goals decide
-
-/-- coreflexives agreeing below `P` have complements agreeing below it: `P T = P T' ⟹ P (𝟙 - T) = P (𝟙 - T')` -/
-@[rel law] theorem corefComplCongr {X : Obj} {P T T' : X ⟶ X} (hP : P ≤ 𝟙) (h : P ≫ T = P ≫ T') :
-    P ≫ (𝟙 - T) = P ≫ (𝟙 - T') := by
-  have key : ∀ {T T' : X ⟶ X}, P ≫ T = P ≫ T' → ∀ a b, (P ≫ (𝟙 - T)) a b → (P ≫ (𝟙 - T')) a b := by
-    intro T T' h a b ⟨c, hp, he, hn⟩
-    obtain rfl := hP _ _ hp
-    exact ⟨a, hp, he, fun ht => hn (by
-      obtain ⟨d, hd, ht'⟩ := (congrFun (congrFun h a) b).mpr ⟨a, hp, ht⟩
-      obtain rfl := hP _ _ hd; exact ht')⟩
-  funext a b; exact propext ⟨key h a b, key h.symm a b⟩
-
-/-- two images of a simple `R` are one: `R° R ⊑ 𝟙 ⟹ dom(R ⊓ S) ⊓ dom(R ⊓ T) ⊑ dom(S ⊓ T)` -/
-@[rel law] theorem domInfInf {X Y : Obj} {R : X ⟶ Y} (S T : X ⟶ Y) (hR : R° ≫ R ≤ 𝟙) :
-    dom (R ⊓ S) ⊓ dom (R ⊓ T) ≤ dom (S ⊓ T) := by
-  rintro a b ⟨⟨e, y, ⟨hr, hs⟩, -⟩, ⟨-, z, ⟨hr', ht⟩, -⟩⟩
-  obtain rfl := hR _ _ ⟨a, hr, hr'⟩
-  subst e
-  exact ⟨rfl, y, ⟨hs, ht⟩, ⟨hs, ht⟩⟩
 
 /-- a map carries a complement of a domain: `f ⊑` a map `⟹ f (𝟙 - dom R) = (𝟙 - dom(f R)) f` -/
 @[rel law] theorem mapComplDom {X Y Z : Obj} {f : X ⟶ Y} (R : Y ⟶ Z) (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
@@ -2099,6 +2078,10 @@ attribute [rel law] Core.PowerAllegory.lam_sup_comp_est
   simp only [pair, dom, π₁, π₂, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq,
     Prod.exists]
   aesop
+
+/-- `×` keeps `⊔` in its left factor, as `rprodMap_sup` does in its right: `(R ⊔ S) × T = R × T ⊔ S × T` -/
+@[rel law] theorem prodSupLeft {C D : Obj} (R S : A ⟶ C) (T : B ⟶ D) : ((R ⊔ S) × T : A × B ⟶ C × D) = (R × T) ⊔ (S × T) :=
+  funext fun _ => funext fun _ => propext or_and_right
 
 /-- The product of entire relations is entire. -/
 @[rel law] theorem prodEntire {R : A ⟶ B} {S : C ⟶ D} (hR : dom R = 𝟙) (hS : dom S = 𝟙) : dom (R × S) = 𝟙 := by
