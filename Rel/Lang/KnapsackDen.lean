@@ -6,45 +6,17 @@ import Rel.Lang.Laws.Ysum
 /-! # Den bridge of the knapsack (AOP §8.4): Theorem 8.2 at its data
 
 The pointwise facts `thinningFold` needs at `Rel.Programs.knapsack` (as `DetabDen` for detab): the readings of
-`nil`, `snoc`, `cpr`, the `BinThin` data `knapThin` and the body split `knapBody`, giving `knapThinning`. -/
+`nil`, `snoc`, `cpl`, the `BinThin` data `knapThin` and the body split `knapBody`, giving `knapThinning`. -/
 
 namespace Rel.Programs.knapsack
 open Rel Rel.Prog Rel.Prelude
 
 
-/-- `cpr(ps, a) = [(p, a) ∣ p ← ps]`, the loop read as a map. -/
-theorem cprRow (xss : Item.L.L.El) (a : Item.El) (l : (Item.L × Item).L.El) :
-    (cpr : Item.L.L × Item ⟶ (Item.L × Item).L) (xss, a) l ↔ l = xss.map (·, a) := by
-  have hT : ∀ (s : ((Item.L × Item).L × Item).El) (ps : Item.L.El) w,
-      (⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ : ((Item.L × Item).L × Item) × Item.L ⟶ (Item.L × Item).L × Item) (s, ps) w ↔
-        w = (s.1 ++ [(ps, s.2)], s.2) := fun s ps w => by
-    simp [pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, Relation.Comp, snocIff, Prod.ext_iff]
-  have hf : ∀ (acc : (Item.L × Item).L.El) (zs : Item.L.L.El),
-      zs.foldl (fun s ps => (s.1 ++ [(ps, s.2)], s.2)) (acc, a) = (acc ++ zs.map (·, a), a) := by
-    intro acc zs
-    induction zs generalizing acc with
-    | nil => simp
-    | cons z zs ih => simp [List.foldl, ih]
-  unfold cpr
-  rw [loopRow]
-  constructor
-  · rintro ⟨⟨⟨acc0, a0⟩, ys⟩, hseed, w, hloop, hw⟩
-    simp [pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, nilIff] at hseed hw
-    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hseed
-    have hl := (Lang.loopDen_foldl hT _ _ _).1 hloop
-    rw [hf] at hl
-    subst hl
-    simpa using hw
-  · rintro rfl
-    refine ⟨(([], a), xss), ?_, _, (Lang.loopDen_foldl hT _ _ _).2 rfl, ?_⟩
-    · simp [pair, π₁, π₂, Core.Rel.rpair, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, nilIff]
-    · rw [hf]; simp [π₁, Core.Rel.π₁, Core.Rel.graph]
-
 /-- the specification step's body as a Lean function: `[nil, snoc]` -/
 abbrev f₁ : Unit ⊕ (Item.L.El × Item.El) → Item.L.El := Sum.elim (fun _ => []) fun p => p.1 ++ [p.2]
 abbrev f₂ : Unit ⊕ (Item.L.El × Item.El) → Item.L.El := Sum.elim (fun _ => []) Prod.fst
 
-/-- companion (8.4.2a), knap-body-split (p.95-96; B&dM p.206): the fold's step `cpr ⟨h₁,h₂⟩ merge(R) thinL(Q)` refines
+/-- companion (8.4.2a), knap-body-split (p.95-96; B&dM p.206): the fold's step `cpl ⟨h₁,h₂⟩ merge(R) thinL(Q)` refines
     Theorem 8.2's body `cpL (L f₁ filter p₁, L f₂ filter p₂) merge(R) thinL(Q)` at `knapThin`'s `f₁ p₁`, `f₂ p₂`; the empty
     case is `[[]]`, which `hnil` lets the filter keep. -/
 theorem knapBody (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hQ1 : 𝟙 ≤ Q) (hQ : Q ≫ Q ≤ Q) (hR1 : 𝟙 ≤ R)
@@ -75,8 +47,8 @@ theorem knapBody (hnil : (nil : Obj.one ⟶ Item.L) ≫ within = nil) (hQ1 : �
   · simp [Lang.foldH, Core.Rel.junc, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, Relation.Comp] at h
     obtain ⟨_, he, hst⟩ := h
     obtain rfl := Sum.inr_injective he.symm
-    obtain ⟨l, hl, ⟨u, v⟩, ⟨⟨w, hw, hwu⟩, hv⟩, k, hk, hm⟩ := (hst : (cpr ≫ ⟨h₁, h₂⟩ ≫ merge R ≫ thinL Q) _ _)
-    obtain rfl := (cprRow xss a l).1 hl
+    obtain ⟨l, hl, ⟨u, v⟩, ⟨⟨w, hw, hwu⟩, hv⟩, k, hk, hm⟩ := (hst : (cpl ≫ ⟨h₁, h₂⟩ ≫ merge R ≫ thinL Q) _ _)
+    obtain rfl := (cplRow xss a l).1 hl
     have hp : (within : Item.L ⟶ Item.L) ≤ 𝟙 := inf_le_left
     refine ⟨xss.map fun ps => Sum.inr (ps, a), rfl, (u, v), ⟨⟨w, ?_, filterSpec hp _ _ hwu⟩, ⟨v, ?_, List.Sublist.refl _, fun x => ⟨fun h => ⟨h, rfl⟩, And.left⟩⟩⟩, k,
       mergeSpec hR hc _ _ hk, thinLSpec hQ1 hQ _ _ hm⟩
@@ -734,12 +706,12 @@ theorem knapBodyZ0 (u) (m : Item.L.L.El)
     exact ⟨[], List.mem_singleton_self _, Qz_refl _ _ rfl⟩
 
 /-- companion (8.4.2a), knap-body-split (p.95-96) on invariant inputs: the program's step
-    `cpr ⟨h₁,h₂⟩ merge(R) thinL(Q)` refines `bodyZ` where its candidates are sublists of the invariant prefix, all
+    `cpl ⟨h₁,h₂⟩ merge(R) thinL(Q)` refines `bodyZ` where its candidates are sublists of the invariant prefix, all
     of them invariant, so `R`, `Q`, `within` read as `Rz`, `Qz`, `Wz`. -/
 theorem stepZ {xs : Item.L.El} {a : Item.El} {xss m : Item.L.L.El} (hl : Inv (xs ++ [a]))
     (hs : ∀ y ∈ xss, y.Sublist xs) (h : (step : Item.L.L × Item ⟶ Item.L.L) (xss, a) m) : bodyZ (.inr (xss, a)) m := by
-  obtain ⟨l, hl', ⟨u, v⟩, ⟨⟨w, hw, hwu⟩, hv⟩, k, hk, hm⟩ := (h : (cpr ≫ ⟨h₁, h₂⟩ ≫ merge R ≫ thinL Q) _ _)
-  obtain rfl := (cprRow xss a l).1 hl'
+  obtain ⟨l, hl', ⟨u, v⟩, ⟨⟨w, hw, hwu⟩, hv⟩, k, hk, hm⟩ := (h : (cpl ≫ ⟨h₁, h₂⟩ ≫ merge R ≫ thinL Q) _ _)
+  obtain rfl := (cplRow xss a l).1 hl'
   dsimp only at hwu hv hk
   have hw' : w = xss.map (· ++ [a]) :=
     forall₂Fun (fun _ _ h => (snocIff _ _).1 h) (List.forall₂_map_left_iff.1 (hw : List.Forall₂ _ _ _))

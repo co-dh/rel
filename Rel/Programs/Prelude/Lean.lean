@@ -87,6 +87,10 @@ def rank {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (D : A ⟶ B) : A ⟶ V := D ≫
 def cat : A.L × A.L ⟶ A.L := ⦇𝟙, cons⦈ʳₚ
 /-- B&dM p.249 snoc: (xs, x) ↦ xs ++ [x] -/
 def snoc : A.L × A ⟶ A.L := (𝟙 × (Λ 𝟙 ≫ elems)) ≫ cat
+/-- B&dM's cpl, q's =/: broadcast: (xs, b) ↦ [(x, b) | x ← xs]. A loop, not a fold: the run tabulates a fold's step
+    over its accumulator, and a list accumulator has no universe (`⊤`'s target). -/
+def cpl : A.L × B ⟶ (A × B).L :=
+  ⟨⟨nil, π₂⟩, π₁⟩ ≫ loop ⟨⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ π₁
 /-- the fold of a non-empty list: `w` on its last element, `S` on each earlier one -/
 def fold1 (w : A ⟶ B) (S : A × B ⟶ B) : A.L ⟶ B :=
   snoc° ≫ ⦇w, S⦈ʳₚ
@@ -254,6 +258,8 @@ warning: #rel_compile: no `Rel.Prelude.iasc.den`: simp leaves the run term's sid
 warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
 warning: #rel_compile: no `Rel.Prelude.snoc.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+---
+warning: #rel_compile: no `Rel.Prelude.cpl.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
 warning: #rel_compile: no `Rel.Prelude.nonEmpty.den`: simp leaves the run term's side with [Rel.Obj.arr, Prod, Rel.Dep.Carrier, Rel.QAtomicType.i64, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, Rel.Obj.atom, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, OfNat.ofNat, Int64, Int64.instOfNat, Rel.Lang.atOn]
 ---
