@@ -616,6 +616,17 @@ theorem nonEmptyRow : (dom («at» 0) : A.L ⟶ A.L) = fun xs ys => ys = xs ∧ 
   apply propext
   simp [Relation.Comp, cons, «at», π₁, Core.Rel.graph, eq_comm]
 
+/-- the head of `x :: xs` is `x`, as a bound on `cons`: `cons ⊑ π₁ at(0)°` (`consAt` read through the converse) -/
+@[rel law] theorem consLeAt : (cons : A × A.L ⟶ A.L) ≤ π₁ ≫ («at» 0)° := by
+  rintro ⟨x, xs⟩ _ rfl
+  exact ⟨x, rfl, by simp [«at»]⟩
+
+/-- a list with a head is a `cons`: `at(0) ⊑ cons° π₁` -/
+@[rel law] theorem atLeCons : («at» 0 : A.L ⟶ A) ≤ cons° ≫ π₁ := by
+  rintro (_ | ⟨x, xs⟩) a h
+  · simp [«at»] at h
+  · simp [«at»] at h; subst h; exact ⟨(x, xs), rfl, rfl⟩
+
 /-- `τ elems at(0) = 𝟙`: the head of `[a]` is `a`. -/
 @[rel law] theorem wrapAt : (Λ (𝟙 : A ⟶ A) ≫ elems) ≫ «at» 0 = 𝟙 := by
   rw [tauRow]
