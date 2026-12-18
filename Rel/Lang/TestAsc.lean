@@ -42,21 +42,21 @@ def icM : M ⟶ M := dom cM ≫ iasc 𝟙 cM
 /--
 warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.asM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, Rel.Obj.arr, Rel.Lang.atOn]
 -/
 #guard_msgs in
 #rel_compile prog
