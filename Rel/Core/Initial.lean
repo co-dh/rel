@@ -422,18 +422,6 @@ theorem Rel.graph_comp {α β γ : Type} (f : α → β) (g : β → γ) : graph
   funext fun _ => funext fun _ => propext ⟨fun ⟨_, h1, h2⟩ => h2.trans (congrArg g h1), fun h => ⟨_, rfl, h⟩⟩
 
 set_option linter.dupNamespace false in
-/-- `graph` preserves identities: `graph id = 𝟙`, with `graph_comp` the functor laws of `graph`. -/
-theorem Rel.graph_id {α : Type} : graph (id : α → α) = 𝟙 α :=
-  funext fun _ => funext fun _ => propext ⟨Eq.symm, Eq.symm⟩
-
-set_option linter.dupNamespace false in
-/-- `graph` preserves the product: `graph f × graph g = graph (f × g)`, the product of two maps is a map. -/
-theorem Rel.rprodMap_graph {α β γ δ : Type} (f : α → γ) (g : β → δ) :
-    rprodMap (graph f) (graph g) = graph (Prod.map f g) :=
-  funext fun _ => funext fun _ => propext
-    ⟨fun ⟨h1, h2⟩ => Prod.ext h1 h2, fun h => ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩⟩
-
-set_option linter.dupNamespace false in
 /-- `graph` preserves the pair: `⟨graph f, graph g⟩ = graph (a ↦ (f a, g a))`, the pair of two maps is a map. -/
 theorem Rel.rpair_graph {α β γ : Type} (f : α → β) (g : α → γ) :
     rpair (graph f) (graph g) = graph fun a => (f a, g a) :=

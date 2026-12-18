@@ -940,11 +940,23 @@ def bagifyT : CategoryTheory.Oplax.OplaxTrans arrRelator.toStrict.toOplax bagRel
     rw [← h3, ← h1]
     exact (Multiset.coe_eq_coe.1 (h4.symm.trans h2)).cons _
 
+/-- `graph` preserves identities, `graph id = 𝟙` (with `Core.Rel.graph_comp` the functor laws of `graph`); a base law
+    because `id` is a Lean function, no Rel vocabulary. -/
+@[rel law] theorem graphId {α : Type} : Core.Rel.graph (id : α → α) = @Eq α :=
+  funext fun _ => funext fun _ => propext ⟨Eq.symm, Eq.symm⟩
+
+/-- `graph` preserves the product, `graph f × graph g = graph (f × g)`: the product of two maps is a map; a base law
+    because `Prod.map` is a Lean function, no Rel vocabulary. -/
+@[rel law] theorem prodGraph {α β γ δ : Type} (f : α → γ) (g : β → δ) :
+    Core.Rel.rprodMap (Core.Rel.graph f) (Core.Rel.graph g) = Core.Rel.graph (Prod.map f g) :=
+  funext fun _ => funext fun _ => propext
+    (Iff.intro (fun h => Prod.ext h.1 h.2) fun h => And.intro (congrArg Prod.fst h) (congrArg Prod.snd h))
+
 /-- B&dM p.130: the order of a bag's elements is irrelevant, `bcons (𝟙 × bcons)` reads `(a, (b, u))` as `(b, (a, u))`;
     a base law because both sides are graphs of functions equal by `Multiset.cons_swap`, which no Rel law states. -/
 @[rel law] theorem bconsSwap :
     (⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ : A × (A × A.Bag) ⟶ A × (A × A.Bag)) ≫ (𝟙 × bcons) ≫ bcons = (𝟙 × bcons) ≫ bcons := by
-  simp only [bcons, pair, prod, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, ← Core.Rel.graph_id, Core.Rel.rprodMap_graph,
+  simp only [bcons, pair, prod, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, ← graphId, prodGraph,
     Core.Rel.rpair_graph, Core.Rel.graph_comp]
   exact congrArg Core.Rel.graph (funext fun _ => Multiset.cons_swap _ _ _)
 
@@ -952,7 +964,7 @@ def bagifyT : CategoryTheory.Oplax.OplaxTrans arrRelator.toStrict.toOplax bagRel
     sides are graphs of functions equal by `List.perm_append_singleton`, which no Rel law states. -/
 @[rel law] theorem snocBcons : (Row.snoc ≫ bagify : A.L × A ⟶ A.Bag) = (bagify × 𝟙) ≫ ⟨π₂, π₁⟩ ≫ bcons := by
   simp only [Row.snoc, bcons, bagify, Rel.Lang.bagifyDen, pair, prod, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂,
-    ← Core.Rel.graph_id, Core.Rel.rprodMap_graph, Core.Rel.rpair_graph, Core.Rel.graph_comp]
+    ← graphId, prodGraph, Core.Rel.rpair_graph, Core.Rel.graph_comp]
   exact congrArg Core.Rel.graph (funext fun p => Multiset.coe_eq_coe.2 (List.perm_append_singleton p.2 p.1).symm)
 
 /-- B&dM Exercise 10.8, its step: a list of the bag of `x` with `a` added is `a` inserted anywhere into a list of the
@@ -1838,7 +1850,7 @@ attribute [rel law] Core.Rel.inr_junc Core.Rel.junc_comp Core.Rel.junc_recip Cor
 attribute [rel law] Core.Rel.junc_rpair
 -- the pair of simple arrows is simple; a projection of a pair whose other side is entire
 -- `graph` a functor preserving `×` and pairs: a calc over graphs of functions reduces each side to one graph
-attribute [rel law] Core.Rel.graph_comp Core.Rel.graph_id Core.Rel.rprodMap_graph Core.Rel.rpair_graph
+attribute [rel law] Core.Rel.graph_comp Core.Rel.rpair_graph
 
 attribute [rel law] Core.Rel.rpair_simple Core.Rel.rpair_fst Core.Rel.rpair_snd Core.Rel.rpair_swap Core.Rel.graph_simple
   Rel.Lang.sumMap_inter_junc_recip

@@ -36,10 +36,10 @@ def insertAny : A × A.L ⟶ A.L := (𝟙 × cat°) ≫ exch ≫ (𝟙 × cons) 
     a function, so both sides reduce to one graph (`graph_comp`, `rpair_graph`, `rprodMap_graph`). -/
 theorem assoclSwapAssocr : (exch : A × (B × C) ⟶ B × (A × C)) = ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ := calc
   (exch : A × (B × C) ⟶ B × (A × C)) = ⟨⟨π₁, π₂ ≫ π₁⟩, π₂ ≫ π₂⟩ ≫ (⟨π₂, π₁⟩ × Core.Rel.graph id) ≫ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩⟩ := by
-        rel_step [exch, assocl, swap, assocr] (Core.Rel.graph_id (α := C.El))
+        rel_step [exch, assocl, swap, assocr] (graphId (α := C.El))
   _ = ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ := by
         rel_step [pair, prod, π₁, π₂, Core.Rel.graph_comp, Core.Rel.rpair_graph, Core.Rel.graph_comp, Core.Rel.rpair_graph,
-          Core.Rel.rprodMap_graph, Core.Rel.graph_comp, Core.Rel.rpair_graph, Core.Rel.graph_comp] rfl
+          prodGraph, Core.Rel.graph_comp, Core.Rel.rpair_graph, Core.Rel.graph_comp] rfl
 
 /-- B&dM p.130: `bcons (id × bcons) = bcons (id × bcons) exch`, the order of a bag's elements is irrelevant: `bconsSwap`,
     then `exch` as a pairing. -/
@@ -53,8 +53,8 @@ theorem consBcons : (cons ≫ bagify : A × A.L ⟶ A.Bag) = (𝟙 × bagify) �
   (cons ≫ bagify : A × A.L ⟶ A.Bag) = Core.Rel.graph (fun p : A.El × List A.El => p.1 ::ₘ (p.2 : Multiset A.El)) := by
         rel_step [cons, bagify, Core.Rel.graph_comp] rfl
   _ = (Core.Rel.graph id × bagify) ≫ bcons := by
-        rel_step [bcons, bagify, prod, Core.Rel.rprodMap_graph, Core.Rel.graph_comp] rfl
-  _ = (𝟙 × bagify) ≫ bcons := by rel_step [] (Core.Rel.graph_id (α := A.El))
+        rel_step [bcons, bagify, prod, prodGraph, Core.Rel.graph_comp] rfl
+  _ = (𝟙 × bagify) ≫ bcons := by rel_step [] (graphId (α := A.El))
 
 /-- B&dM p.130, the book's definition of `bagify`: `bagify = ⦇bnil, bcons⦈` on cons lists, by reflection `foldRId`,
     fusion (`foldrFusion`) with `consBcons`, and `nil` a graph (`↑[] = 0` by definition); mirror of `Tardy.bagifyCata`. -/
@@ -82,10 +82,10 @@ theorem swapNat {P Q : Obj} (R : P ⟶ Q) : (⟨π₂, π₁⟩ : A × P ⟶ P �
 /-- `exch · (id × cons)` is `Tardy.insertAny`'s middle pairing after `swap`: every arrow a graph of a function. -/
 theorem exchCons : (exch ≫ (𝟙 × cons) : A × (A.L × A.L) ⟶ A.L × A.L) = ⟨π₂, π₁⟩ ≫ ⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩ ≫ cons⟩ := calc
   (exch ≫ (𝟙 × cons) : A × (A.L × A.L) ⟶ A.L × A.L) = ⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ ≫ (Core.Rel.graph id × cons) := by
-        rel_step [assoclSwapAssocr] (Core.Rel.graph_id (α := A.L.El))
+        rel_step [assoclSwapAssocr] (graphId (α := A.L.El))
   _ = ⟨π₂, π₁⟩ ≫ ⟨π₁ ≫ π₁, ⟨π₂, π₁ ≫ π₂⟩ ≫ cons⟩ := by
         rel_step [cons, pair, prod, π₁, π₂, Core.Rel.graph_comp, Core.Rel.rpair_graph, Core.Rel.graph_comp, Core.Rel.rpair_graph,
-          Core.Rel.rprodMap_graph, Core.Rel.graph_comp, Core.Rel.rpair_graph, Core.Rel.graph_comp] rfl
+          prodGraph, Core.Rel.graph_comp, Core.Rel.rpair_graph, Core.Rel.graph_comp] rfl
 
 /-- B&dM p.131: `bagify° · bcons = add · (id × bagify°)`, so `bagify°` folds `bcons` into `add`: `bcons` through `snoc`
     (`snocBcons`, `bagify` surjective), the snoc step `bagifyRecipSnoc` of Exercise 10.8, `swap` natural, `exch` a pairing. -/
