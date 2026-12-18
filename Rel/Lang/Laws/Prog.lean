@@ -1289,7 +1289,7 @@ theorem hyloL_up {C : Obj} (c : C ⟶ Obj.one + (A × C)) (h : Obj.one + (A × B
   exact congrArg Prod.snd (h.trans h'.symm)
 
 -- `dom` and `⊓` distribute over `⊔`: the distributive allegory's lattice laws, cited by program calcs
-attribute [rel law] Core.DistributiveAllegory.dom_sup inf_sup_right
+attribute [rel law] Core.DistributiveAllegory.dom_sup inf_sup_right sup_idem
 
 /-- `R ⊔ S` is entire where `R` is. -/
 @[rel law] theorem domSupEntire {C : Obj} (R S : C ⟶ B) (h : dom R = 𝟙) : dom (R ⊔ S) = 𝟙 := by
@@ -1965,12 +1965,6 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
       obtain ⟨hm, hmin⟩ := (lamLongEstIff S a m).1 he
       exact (lamLongEstIff _ a m).2 ⟨Or.inr hm, fun c hc => hc.elim (fun h => (hnR ⟨rfl, c, h, h⟩).elim) (hmin c)⟩
 
-/-- the least image of a simple relation is its one image: `S° S ⊑ 𝟙 ⟹ Λ(S) est(≤) = S` -/
-@[rel law] theorem lamEstOfSimple {X : Obj} (S : X ⟶ Obj.long) (h : S° ≫ S ≤ 𝟙) : Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = S := by
-  funext a m; apply propext
-  rw [lamLongEstIff]
-  exact ⟨fun h' => h'.1, fun hm => ⟨hm, fun c hc => (h _ _ ⟨a, hm, hc⟩) ▸ le_refl m⟩⟩
-
 /-- a simple relation before the choices moves out of the least: `f°f ⊑ 𝟙 ⟹ Λ(f S) est(Q) = f Λ(S) est(Q)` -/
 @[rel law] theorem lamSimpleEst {X Y : Obj} {f : X ⟶ Y} (S : Y ⟶ Obj.long) (Q : Obj.long ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙) :
     Λ (f ≫ S) ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) = f ≫ Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) := by
@@ -1982,23 +1976,6 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
   · rintro ⟨b, hb, he⟩
     obtain ⟨hm, hmin⟩ := (lamEstIff S Q b m).1 he
     exact ⟨⟨b, hb, hm⟩, fun c ⟨b', hb', hc⟩ => by obtain rfl := hf _ _ ⟨a, hb, hb'⟩; exact hmin c hc⟩
-
-/-- the least over a composite is the least of the leasts: `Λ(R S) est(≤) = Λ(R Λ(S) est(≤)) est(≤)` -/
-@[rel law] theorem lamEstComp {X Y : Obj} (R : X ⟶ Y) (S : Y ⟶ Obj.long) :
-    Λ (R ≫ S) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) = Λ (R ≫ Λ S ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°)) ≫ ((elems ≫ «∋») ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
-  have tr : ∀ {a b c : Obj.long.El}, a ≤ b → b ≤ c → a ≤ c := fun h1 h2 => Int64.le_iff_toInt_le.2 (by
-    have := Int64.le_iff_toInt_le.1 h1; have := Int64.le_iff_toInt_le.1 h2; omega)
-  funext a m; apply propext
-  rw [lamLongEstIff, lamLongEstIff]
-  constructor
-  · rintro ⟨⟨y, hy, hm⟩, hmin⟩
-    refine ⟨⟨y, hy, (lamLongEstIff S y m).2 ⟨hm, fun c hc => hmin c ⟨y, hy, hc⟩⟩⟩, fun c ⟨y', hy', hc⟩ => ?_⟩
-    exact hmin c ⟨y', hy', ((lamLongEstIff S y' c).1 hc).1⟩
-  · rintro ⟨⟨y, hy, he⟩, hmin⟩
-    obtain ⟨hm, -⟩ := (lamLongEstIff S y m).1 he
-    refine ⟨⟨y, hy, hm⟩, fun c ⟨y', hy', hc⟩ => ?_⟩
-    obtain ⟨p, hp, hpmin⟩ := longLeast S y' ⟨c, hc⟩
-    exact tr (hmin p ⟨y', hy', (lamLongEstIff S y' p).2 ⟨hp, hpmin⟩⟩) (hpmin c hc)
 
 /-- the least of a 0/1 choice, `0` where `T` is defined and `1` where `S` is: `1` only off `dom T`:
     `Λ(dom(T) ⊤ 0 ⊔ dom(S) ⊤ 1) est(≤) = dom(T) ⊤ 0 ⊔ (𝟙 - dom T) dom(S) ⊤ 1` -/
@@ -2050,6 +2027,15 @@ theorem longLeast {X : Obj} (S : X ⟶ Obj.long) (a : X.El) (h : ∃ b, S a b) :
 /-- `Core.Allegory.dom_comp_dom` at program types, so `S`'s objects are read off `R`'s: `dom(R dom S) = dom(R S)` -/
 @[rel law] theorem domCompDom {C : Obj} (R : A ⟶ B) (S : B ⟶ C) : dom (R ≫ dom S) = dom (R ≫ S) :=
   Core.Allegory.dom_comp_dom (C := Core.RelObj) R S
+
+/-- the domain of a first-projection composite: `dom(π₁ S) = dom S × 𝟙` -/
+@[rel law] theorem domFst {B C : Obj} (S : A ⟶ C) : dom (π₁ ≫ S : A × B ⟶ C) = (dom S × 𝟙 : A × B ⟶ A × B) := by
+  funext p p'; obtain ⟨a, b⟩ := p; obtain ⟨a', b'⟩ := p'; apply propext; constructor
+  · rintro ⟨h, w, ⟨_, rfl, hw⟩, -⟩
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+    exact ⟨⟨rfl, w, hw, hw⟩, rfl⟩
+  · rintro ⟨⟨rfl, w, hw, -⟩, rfl⟩
+    exact ⟨rfl, w, ⟨_, rfl, hw⟩, ⟨_, rfl, hw⟩⟩
 
 /-- `𝟙` is entire. -/
 @[rel law] theorem domId : dom (𝟙 : A ⟶ A) = 𝟙 := Core.Rel.ext fun _ b => ⟨fun h => h.1, fun h => ⟨h, b, h, rfl⟩⟩
