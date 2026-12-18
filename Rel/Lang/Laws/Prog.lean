@@ -940,6 +940,21 @@ def bagifyT : CategoryTheory.Oplax.OplaxTrans arrRelator.toStrict.toOplax bagRel
     rw [← h3, ← h1]
     exact (Multiset.coe_eq_coe.1 (h4.symm.trans h2)).cons _
 
+/-- B&dM p.130: the order of a bag's elements is irrelevant, `bcons (𝟙 × bcons)` reads `(a, (b, u))` as `(b, (a, u))`;
+    a base law because both sides are graphs of functions equal by `Multiset.cons_swap`, which no Rel law states. -/
+@[rel law] theorem bconsSwap :
+    (⟨π₂ ≫ π₁, ⟨π₁, π₂ ≫ π₂⟩⟩ : A × (A × A.Bag) ⟶ A × (A × A.Bag)) ≫ (𝟙 × bcons) ≫ bcons = (𝟙 × bcons) ≫ bcons := by
+  simp only [bcons, pair, prod, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, ← Core.Rel.graph_id, Core.Rel.rprodMap_graph,
+    Core.Rel.rpair_graph, Core.Rel.graph_comp]
+  exact congrArg Core.Rel.graph (funext fun _ => Multiset.cons_swap _ _ _)
+
+/-- Bagging `x ⧺ [a]` puts `a` into the bag of `x`: `snoc bagify = (bagify × 𝟙) swap bcons`; a base law because both
+    sides are graphs of functions equal by `List.perm_append_singleton`, which no Rel law states. -/
+@[rel law] theorem snocBcons : (Row.snoc ≫ bagify : A.L × A ⟶ A.Bag) = (bagify × 𝟙) ≫ ⟨π₂, π₁⟩ ≫ bcons := by
+  simp only [Row.snoc, bcons, bagify, Rel.Lang.bagifyDen, pair, prod, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂,
+    ← Core.Rel.graph_id, Core.Rel.rprodMap_graph, Core.Rel.rpair_graph, Core.Rel.graph_comp]
+  exact congrArg Core.Rel.graph (funext fun p => Multiset.coe_eq_coe.2 (List.perm_append_singleton p.2 p.1).symm)
+
 /-- B&dM Exercise 10.8, its step: a list of the bag of `x` with `a` added is `a` inserted anywhere into a list of the
     bag of `x`; pointwise because `bagify bagify°` is `List.Perm` and a permutation moves `a` anywhere. -/
 @[rel law] theorem bagifyRecipSnoc :
@@ -1294,7 +1309,7 @@ theorem lamDen_bot_iff (u : Obj.one.El) (a : List A.El) : Rel.Lang.lamDen (⊥ :
     exact ⟨List.Pairwise.nil, fun b => by simp⟩
 
 /-- `nil = Λ 𝟘 elems` is the constant `[]` out of the unit, the `nil` leg of the list algebra `listSnoc`. -/
-theorem nilGraph : (Λ (⊥ : Obj.one ⟶ A) ≫ elems : Obj.one ⟶ A.L) = Core.Rel.graph fun _ => [] := by
+@[rel law] theorem nilGraph : (Λ (⊥ : Obj.one ⟶ A) ≫ elems : Obj.one ⟶ A.L) = Core.Rel.graph fun _ => [] := by
   rw [Λ_elems]
   funext u a
   simp [Core.Rel.graph, lamDen_bot_iff (A := A)]
@@ -1822,6 +1837,9 @@ attribute [rel law] Core.Rel.inr_junc Core.Rel.junc_comp Core.Rel.junc_recip Cor
 -- the junction/split exchange `[⟨R₁, S₁⟩, ⟨R₂, S₂⟩] = ⟨[R₁, R₂], [S₁, S₂]⟩`
 attribute [rel law] Core.Rel.junc_rpair
 -- the pair of simple arrows is simple; a projection of a pair whose other side is entire
+-- `graph` a functor preserving `×` and pairs: a calc over graphs of functions reduces each side to one graph
+attribute [rel law] Core.Rel.graph_comp Core.Rel.graph_id Core.Rel.rprodMap_graph Core.Rel.rpair_graph
+
 attribute [rel law] Core.Rel.rpair_simple Core.Rel.rpair_fst Core.Rel.rpair_snd Core.Rel.rpair_swap Core.Rel.graph_simple
   Rel.Lang.sumMap_inter_junc_recip
 
