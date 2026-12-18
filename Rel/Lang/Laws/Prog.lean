@@ -29,7 +29,7 @@ attribute [rel law] Core.Rel.modular Core.Rel.comp_mono Core.Rel.recip_mono Core
 attribute [rel law] Core.DivisionAllegory.rdiv_comp Core.Allegory.galois_comp_map Core.Allegory.galois_map_comp
 -- dom's laws (Freyd §2.13); `dom ⊣ (· ≫ ⊤)` on the coreflexives gives its order laws `monotone_l`, `l_bot`, `l_sup`
 attribute [rel law] Core.Rel.galois_dom_top Core.Allegory.dom_comp_le Core.Allegory.dom_comp_self Core.Allegory.dom_comp_dom
-  Core.Allegory.dom_eq_id_of_id_le
+  Core.Allegory.dom_eq_id_of_id_le Core.Allegory.corefl_comp_self
 -- laws the Aop rows of freyd §2.2, §2.3, §4.5, §6.1, §9.4 restate: the lattice, converse, coproduct and division
 attribute [rel law] sup_comm sup_assoc inf_assoc inf_bot_eq sdiff_bot sup_sdiff_self_right sdiff_sdiff_left sup_sdiff
 attribute [rel law] le_of_eq le_trans GaloisConnection.le_u le_top sup_le_sup
@@ -2699,6 +2699,44 @@ variable {D I E : Obj}
     _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
           Core.PowerAllegory.est (C := Core.RelObj) R :=
         Core.InitialAlgebra.greedy_context (R := (Rel.Lang.foldF D).relator) (T := T°) P hP1 (e P ▸ hP) (e H ▸ hH) hR1 hR
+          hp'' (e H ▸ hc')
+    _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
+
+/-- **Theorem 10.1 in context** (B&dM p.255) at the cons base functor `F(X) = 1 + D × X`, as `greedySnocContext`:
+    `Core.InitialAlgebra.greedy_context` at `(foldrF D).relator`, read through `lamEst`, on the inputs of a coreflexive
+    `P` closed under unfolding (`P T ≤ P T F(P)`). `P = 𝟙` (`sectId`) is `greedyCons`' case. -/
+@[rel law] theorem greedyConsContext (T : I ⟶ Obj.one + (D × I)) (Q : Obj.one + (D × I) ⟶ Obj.one + (D × I))
+    (α : Obj.one + (D × E) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (P : I ⟶ I) (hP1 : P ≤ 𝟙)
+    (hP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr]) (hT : dom (Λ T) = 𝟙) (hHd : dom (Λ H) = 𝟙)
+    (hH : T ≫ [inl, (𝟙 × H) ≫ inr] ≫ α = H) (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R)
+    (hp : ([inl, (𝟙 × (R° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl, (𝟙 × H°) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (𝟙 × H) ≫ inr]) ≫ α ≤
+      α ≫ R°) (hs : α° ≫ α ≤ 𝟙)
+    (hc : (Q ⊓ T° ≫ T) ≫ [inl, (𝟙 × H) ≫ inr] ≫ α ≤ [inl, (𝟙 × H) ≫ inr] ≫ α ≫ R) :
+    P ≫ Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) ≤
+      Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) :=
+  have e {X Y : Obj} (S : X ⟶ Y) : ([inl, (𝟙 × S) ≫ inr] : Obj.one + (D × X) ⟶ Obj.one + (D × Y)) =
+      (Rel.Lang.foldrF D).relator.map S := junc_inl_eq_liftRel _
+  have hp' : α° ≫ ([inl, (𝟙 × (R° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl, (𝟙 × H°) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (𝟙 × H) ≫ inr]) ≫ α ≤
+      R° :=
+    calc α° ≫ ([inl, (𝟙 × (R° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl, (𝟙 × H°) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (𝟙 × H) ≫ inr]) ≫ α
+      _ ≤ α° ≫ α ≫ R° := by rel_step [] hp
+      _ ≤ R° := by rel_step [] hs
+  have hp'' : α° ≫ ((Rel.Lang.foldrF D).relator.map (R° ⊓ H° ≫ H) ⊓ (Rel.Lang.foldrF D).relator.map H° ≫ T° ≫ P ≫ T ≫
+      (Rel.Lang.foldrF D).relator.map H) ≫ α ≤ R° := by rw [← e, ← e, ← e]; exact hp'
+  have hc' : ((Q ⊔ 𝟙) ⊓ T° ≫ T) ≫ [inl, (𝟙 × H) ≫ inr] ≫ α ≤ [inl, (𝟙 × H) ≫ inr] ≫ α ≫ R :=
+    le_trans (Core.Rel.comp_mono (le_of_eq_of_le (inf_sup_right Q 𝟙 (T° ≫ T)) (sup_le_sup_left inf_le_left _)) le_rfl)
+      (le_of_eq_of_le (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (Q ⊓ T° ≫ T) 𝟙 ([inl, (𝟙 × H) ≫ inr] ≫ α))
+        (sup_le hc (le_of_eq_of_le Relation.eq_comp
+          (Core.Rel.comp_mono le_rfl (le_of_eq_of_le Relation.comp_eq.symm (Core.Rel.comp_mono le_rfl hR1))))))
+  calc P ≫ Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (𝟙 × X) ≫ inr] ≫ α)
+      = P ≫ Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
+          (Y := .of (Obj.one + (D × I)).El) T ≫ Core.PowerAllegory.est (C := Core.RelObj) Q ≫
+            (Rel.Lang.foldrF D).relator.map X ≫ α) :=
+        congrArg (P ≫ ·) (congrArg Core.Rel.mu (funext fun X => by
+          rw [← Relation.comp_assoc, lamEst T Q hT, Relation.comp_assoc, e]; rfl))
+    _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
+          Core.PowerAllegory.est (C := Core.RelObj) R :=
+        Core.InitialAlgebra.greedy_context (R := (Rel.Lang.foldrF D).relator) (T := T°) P hP1 (e P ▸ hP) (e H ▸ hH) hR1 hR
           hp'' (e H ▸ hc')
     _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
 

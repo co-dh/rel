@@ -10,10 +10,14 @@ rel_module
 `texFusion` (`⦇e, S⦈ʳ ⊑ ⦇e', S'⦈ʳ R`) is the law `foldRFusion` (Prog.lean, folds). The words `val`, `shift`,
 `interval`, `inrange`, `round`, `intern` on the rational pair `(p, q)` of `Obj.long`, the integer program `extern` and
 the runs (tex-defn, tex-run) are `Rel/Programs/Tex.lean`, its `#guard`s program = spec on four inputs. `tex_laws` is
-`texLaws` over parameters: at those words its premises `𝟙 ≤ R`, `dom (Λ T) = 𝟙`, `dom interval = 𝟙` are stated on the
-whole `Obj.long` while `R` reads `leq Len.U` (reflexive on `0…20` only), so the instance needs a statement relativised
-to a coreflexive (as Domino's `safe ≫`), not made here; `hT` (`tex_restrict`) needs the induction `tex_short` on
-decimals. Not ported: `round_recip`, `digit_unique`, `f_agree`, `tex_extern`, `f_eq`, `tex_f` (`Real` facts). -/
+`texLaws` over parameters, relative to a coreflexive `U` of inputs that `interval` sends into a coreflexive `P` of
+intervals closed under unfolding (freyd's `Ix` and (10.9) `Legal`), with `R` read at `R ⊔ 𝟙`. Its instance at the Tex
+words is not made: Tex.lean has no interval `arb`, `step`, `T`, `H` or `Legal` (its `step` is the loop's), and the
+greedy condition `hr` (`cons d (H i)` `R`-above `nil`) is taken unrestricted for `texGreedy` although
+`greedyConsContext` needs it only on decompositions of one input (`Q ⊓ T° T`); whether it holds at
+`R = length ≤ length°` over `Len.U = 0…20` is not checked; `hT`
+(`tex_restrict`) needs `tex_short`. Not ported: `round_recip`, `digit_unique`, `f_agree`, `tex_extern`, `f_eq`,
+`tex_f` (`Real` facts). -/
 
 open Rel Rel.Prog Rel.Prelude
 
@@ -52,24 +56,37 @@ theorem texGreedy (Q : Obj.one + (D × C) ⟶ Obj.one + (D × C)) (X : C ⟶ B) 
         rel_step [] (inlSimple (A := Obj.one) (B := D × C))
     _ = ([inl, (𝟙 × X) ≫ inr] : Obj.one + (D × C) ⟶ Obj.one + (D × B)) ≫ α ≫ R := by rel_step [] (sup_idem (junc inl ((𝟙 × X) ≫ inr) ≫ α ≫ R))
 
-/-- companion §10.4 (10.4d) `tex-laws` (p.152, B&dM p.262): `interval (μX : Λ([arb,step]°) est(Q) F(X) α)`
-    refines `Λ(intern°) est(R)`. One step per book hint: Theorem 10.1 (`Prog.greedyCons`) with the greedy condition
-    (10.4c) (`texGreedy` at `X = H`), the type restriction (10.9) (`hT`), `interval`
-    out of the transpose (`lamFusion`) and `round° = interval inrange` (`hi`). `hT`, `hi` are `Real` facts. -/
+/-- companion §10.4 (10.4d) `tex-laws` (p.152, B&dM p.262): on the inputs of a coreflexive `U` that `interval` sends into
+    the coreflexive `P` of intervals closed under unfolding (`hU`, `hP`), `interval (μX : Λ([arb,step]°) est(Q) F(X) α)`
+    refines `Λ(intern°) est(R)`. One step per book hint: Theorem 10.1 in context (`greedyConsContext`) with the greedy
+    condition (10.4c) (`texGreedy` at `X = H`), the type restriction (10.9) on `P` (`hT`), `interval` out of the
+    transpose (`lamFusion`) and `round° = interval inrange` (`hi`). `R` is read at `R ⊔ 𝟙` (`est` adds `𝟙`), so it need not
+    be reflexive, and monotonicity (`hp`) holds only between outputs of decompositions of one `P`-input. `U = P = 𝟙`
+    (`sectId`) is the unrestricted statement. -/
 theorem texLaws {N I E V : Obj} (T : I ⟶ Obj.one + (D × I)) (Q : Obj.one + (D × I) ⟶ Obj.one + (D × I))
     (α : Obj.one + (D × E) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (interval : N ⟶ I) (inrange : I ⟶ V) (val : E ⟶ V)
-    (intern : E ⟶ N) (hTe : dom (Λ T) = 𝟙) (hHe : dom (Λ H) = 𝟙) (hH : T ≫ [inl, (𝟙 × H) ≫ inr] ≫ α = H)
-    (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R) (hp : [inl, (𝟙 × R) ≫ inr] ≫ α ≤ α ≫ R) (hα : α° ≫ α ≤ 𝟙)
+    (intern : E ⟶ N) (U : N ⟶ N) (P : I ⟶ I) (hU : U ≫ interval ≤ interval ≫ P) (hP1 : P ≤ 𝟙)
+    (hP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr]) (hTe : dom (Λ T) = 𝟙) (hHe : dom (Λ H) = 𝟙)
+    (hH : T ≫ [inl, (𝟙 × H) ≫ inr] ≫ α = H) (hR : (R ⊔ 𝟙) ≫ (R ⊔ 𝟙) ≤ R ⊔ 𝟙)
+    (hp : ([inl, (𝟙 × ((R ⊔ 𝟙)° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl, (𝟙 × H°) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (𝟙 × H) ≫ inr]) ≫ α ≤
+      α ≫ (R ⊔ 𝟙)°) (hα : α° ≫ α ≤ 𝟙)
     (hQ : Q = ((inl : Obj.one ⟶ Obj.one + (D × I))° ≫ (⊤ : D × I ⟶ Obj.one)° ≫ (inr : D × I ⟶ Obj.one + (D × I))) ⊔ 𝟙)
     (hr : (inr : D × I ⟶ Obj.one + (D × I)) ≫ ([inl, (𝟙 × H) ≫ inr] : Obj.one + (D × I) ⟶ Obj.one + (D × E)) ≫ α ≤
-      (⊤ : D × I ⟶ Obj.one) ≫ (inl : Obj.one ⟶ Obj.one + (D × E)) ≫ α ≫ R)
-    (hT : Λ H ≫ est R ≤ Λ (inrange ≫ val°) ≫ est R) (hi : intern° = interval ≫ inrange ≫ val°)
+      (⊤ : D × I ⟶ Obj.one) ≫ (inl : Obj.one ⟶ Obj.one + (D × E)) ≫ α ≫ (R ⊔ 𝟙))
+    (hT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ val°) ≫ est R) (hi : intern° = interval ≫ inrange ≫ val°)
     (hd : dom interval = 𝟙) (hs : interval° ≫ interval ≤ 𝟙) :
-    interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) ≤ Λ (intern°) ≫ est R :=
-  calc interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α)
-    _ ≤ interval ≫ Λ H ≫ est R :=
-        Core.Rel.comp_mono le_rfl (greedyCons T Q α H R hTe hHe hH hR1 hR hp hα (texGreedy Q H α R hQ hR1 hr))
-    _ ≤ interval ≫ Λ (inrange ≫ val°) ≫ est R := by rel_step [] hT
+    U ≫ interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) ≤ Λ (intern°) ≫ est R :=
+  calc U ≫ interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α)
+    _ ≤ interval ≫ P ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) := by rel_step [] hU
+    _ = interval ≫ P ≫ P ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ α) := by
+        rel_step [] (Core.Allegory.corefl_comp_self (C := Core.RelObj) hP1)
+    _ ≤ interval ≫ P ≫ Λ H ≫ ((elems ≫ «∋») ⊓ (((R ⊔ 𝟙) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
+        rel_step [] (greedyConsContext T Q α H (R ⊔ 𝟙) P hP1 hP hTe hHe hH le_sup_right hR hp hα
+          (le_trans (Core.Rel.comp_mono inf_le_left le_rfl) (texGreedy Q H α (R ⊔ 𝟙) hQ le_sup_right hr)))
+    _ = interval ≫ P ≫ Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ (𝟙 ⊔ 𝟙)) / (elems ≫ «∋»))°) := by rel_step [] (sup_assoc R 𝟙 𝟙)
+    _ = interval ≫ P ≫ Λ H ≫ est R := by rel_step [] (sup_idem (α := E ⟶ E) 𝟙)
+    _ ≤ interval ≫ P ≫ Λ (inrange ≫ val°) ≫ est R := by rel_step [] hT
+    _ ≤ interval ≫ Λ (inrange ≫ val°) ≫ est R := by rel_step [] hP1
     _ = Λ (interval ≫ inrange ≫ val°) ≫ est R := by rel_step [] (lamFusion (inrange ≫ val°) hd hs)
     _ = Λ (intern°) ≫ est R := by rel_step [] hi
 
