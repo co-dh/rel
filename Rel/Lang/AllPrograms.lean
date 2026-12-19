@@ -4,6 +4,12 @@ import Rel.Programs.Edit
 import Rel.Programs.Knapsack
 import Rel.Programs.Domino
 import Rel.Programs.Paragraph
+import Rel.Lang.TestFrameBench.Compile
+import Rel.Lang.TestFrameQuery.Compile
+import Rel.Lang.TestFrameScale.Compile
+import Rel.Programs.Paragraph.Compile
+import Rel.Programs.PartyCalc.Compile
+import Rel.Programs.SudokuAC.Compile
 import Rel.Programs.Bitonic
 import Rel.Programs.Tardy
 import Rel.Programs.Tex

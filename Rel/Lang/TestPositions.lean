@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! The row `positions(p)` (dataframe §3.1's `where(dom(xs ≫ p))`): each list to the positions, ascending, of its
     elements in `dom(p)`. Expected rows worked by hand from `positionsL`. -/

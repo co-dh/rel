@@ -1,5 +1,5 @@
 import Rel.Lang.Laws.Fam
-import Rel.Programs.Blocks
+import Rel.Programs.Blocks.Compile
 
 rel_module
 

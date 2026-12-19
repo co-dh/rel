@@ -95,6 +95,4 @@ def pivotWide (U : P ⟶ P) (k : B ⟶ K) (q : B ⟶ T) (s t : Obj.one ⟶ T) (f
 def dummy (c : B ⟶ T) (s : Obj.one ⟶ T) (x : P ⟶ B) : P ⟶ Obj.one + Obj.one :=
   Row.dom x ≫ tot (x ≫ c ≫ s°)
 
-#rel_compile prog
-
 end Rel.Programs.FrameJoinCalc

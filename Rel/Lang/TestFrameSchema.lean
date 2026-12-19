@@ -1,4 +1,4 @@
-import Rel.Programs.FrameJoinCalc
+import Rel.Programs.FrameJoinCalc.Compile
 
 rel_module
 

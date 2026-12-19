@@ -1,4 +1,3 @@
-import Rel.Lang.RelCompile
 import Rel.Programs.Prelude.Lean
 
 rel_module
@@ -100,7 +99,5 @@ def r₂ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0),(1,1)}) ≫ elems
 /-- The run the tests read: every pair of strings of length ≤ 1. -/
 def spec₁ : A.L × A.L ⟶ Op.L := spec r₁ r₂
 def Dmle₁ : A.L × A.L ⟶ Op.L := Dmle r₁
-
-#rel_compile prog
 
 end Rel.Programs.Edit

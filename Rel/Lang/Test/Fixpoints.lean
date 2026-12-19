@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! Fixed points `μX : φ`, `νX : φ`: run against their rounds written out. The programs `closure`, `star`, `infPath`,
     `muArr` are one `rel_module` program (`infPath`'s object is `M`, `muArr`'s `B`); the text checks are in
