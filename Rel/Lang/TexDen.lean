@@ -245,13 +245,98 @@ theorem texp : ([inl, (𝟙 × ((R ⊔ 𝟙)° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl
       exact Or.inl ((RIff _ _).2 (by simp; omega))
     · exact Or.inr hα
 
+/-- `minus` never wraps: its overflow test makes the word the integer difference -/
+theorem subTo {x c m : Int64} (h : Lang.stepDen Kernel.Ew.sub (x, c) m) : m.toInt = x.toInt - c.toInt := by
+  have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
+  rw [Lang.stepDen_iff] at h
+  simp only [Rel.Verify.Ew.intStep_sub, show (Kernel.Ew.sub == Kernel.Ew.add) = false from rfl,
+    show (Kernel.Ew.sub == Kernel.Ew.sub) = true from rfl, ite_true, Bool.false_eq_true, ite_false, Int64.le_iff_toInt_le,
+    show (0 : Int64).toInt = 0 from rfl] at h
+  obtain ⟨rfl, hn, hs⟩ := h
+  by_cases hx : x = Alg.nul ∨ c = Alg.nul
+  · rw [if_pos hx] at hn; exact absurd rfl hn
+  · rw [if_neg hx] at hs ⊢
+    have := Int64.toInt_lt x; have := Int64.le_toInt x; have := Int64.toInt_lt c; have := Int64.le_toInt c
+    rw [Int64.toInt_sub] at hs ⊢; simp only [Int.bmod] at hs ⊢; split at hs <;> split <;> omega
+
+theorem widIff (a b : Int64) : wid a b ↔ (a, b) ∈ ({(0, 20000000000000), (1, 2000000000000), (2, 200000000000), (3, 20000000000), (4, 2000000000), (5, 200000000), (6, 20000000), (7, 2000000), (8, 200000), (9, 20000), (10, 2000), (11, 200), (12, 20), (13, 2)} : Set (Int64 × Int64)) := Iff.rfl
+
+/-- `wid k = 2·10^(13−k)`, read as the bounds `hP` needs -/
+theorem widBound {a b : Int64} (h : wid a b) : 0 ≤ a.toInt ∧ a.toInt ≤ 13 ∧ 0 < b.toInt ∧ b.toInt ≤ 20000000000000 := by
+  rw [widIff] at h
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, ← Int64.toInt_inj, Int64.reduceToInt] at h
+  omega
+
+/-- one digit spent: `wid (k − 1) = 10 · wid k` -/
+theorem widStep {a b a' b' : Int64} (h : wid a b) (ha : a'.toInt = a.toInt - 1) (h0 : 0 < a.toInt)
+    (hb : b'.toInt = 10 * b.toInt) : wid a' b' := by
+  rw [widIff] at h ⊢
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, ← Int64.toInt_inj, Int64.reduceToInt] at h
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, ← Int64.toInt_inj, Int64.reduceToInt]
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1] at h0 <;> rw [ha, hb, h1, h2] <;> first | decide | exact absurd h0 (by decide)
+
+/-- `P` read forward: the budget, `0 < q < w` and the width `q − p = wid k` -/
+theorem PTo {s t : Ix.El} (h : P s t) : t = s ∧ 0 ≤ s.2.toInt ∧ s.2.toInt ≤ 13 ∧ 0 < s.1.2.toInt ∧ s.1.2.toInt < 131072 ∧
+    ∃ v : Int64, wid s.2 v ∧ v.toInt = s.1.2.toInt - s.1.1.toInt := by
+  have hl : ∀ (p q : (Num × Num).El), Lang.ordDen true Num p q ↔ q = p ∧ p.1.toInt < p.2.toInt := fun p q => ltIff p.1 p.2 q
+  simp [P, dom, rel_den, rel_hom, hl, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, zeroIff, lensIff, wIff] at h
+  rcases h with ⟨⟨h1, h2⟩, ⟨z, hz, hzq, -⟩, ⟨w2, hw2, hqw, -⟩, ⟨⟨e1, e2⟩, e3⟩, v, ⟨hv, hs⟩, -⟩
+  exact ⟨Prod.ext (Prod.ext e1.symm e2.symm) e3.symm, h1, h2, by omega, by omega, v, hv, subTo hs⟩
+
+/-- `P` built from its reading -/
+theorem PMk {s : Ix.El} {v : Int64} (h1 : 0 ≤ s.2.toInt) (h2 : s.2.toInt ≤ 13) (h3 : 0 < s.1.2.toInt)
+    (h4 : s.1.2.toInt < 131072) (hv : wid s.2 v) (he : v.toInt = s.1.2.toInt - s.1.1.toInt) : P s s := by
+  have hl : ∀ (p q : (Num × Num).El), Lang.ordDen true Num p q ↔ q = p ∧ p.1.toInt < p.2.toInt := fun p q => ltIff p.1 p.2 q
+  have hb := widBound hv
+  have hs := (subIff s.1.2 s.1.1 v (by omega) (by omega)).2 he
+  simp [P, dom, rel_den, rel_hom, hl, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, zeroIff, lensIff, wIff]
+  exact ⟨⟨h1, h2⟩, ⟨0, rfl, h3, rfl⟩, ⟨131072, rfl, h4, rfl⟩, v, hv, hs⟩
+
+/-- (10.4d) `hP`: a state `P` admits steps only to states `P` admits — (10.9) scales the width by 10 as `wid` does -/
+theorem texP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr] := by
+  rintro s v ⟨s', hP, hT⟩
+  obtain ⟨rfl, h1, h2, h3, h4, c, hc, he⟩ := PTo hP
+  refine ⟨s', hP, v, hT, ?_⟩
+  rcases v with u | ⟨d, t⟩
+  · simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inl]
+  · have hb := widBound hc
+    obtain ⟨-, -, hk, -, e1, e2, e3, e4, e5⟩ := unstepTo (by omega) (by omega) (TInr hT)
+    have h10 : (Int64.ofInt (10 * c.toInt)).toInt = 10 * c.toInt := Int64.toInt_ofInt_of_le (by omega) (by omega)
+    have hP' := PMk (s := t) (by omega) (by omega) e4 e5 (widStep (b' := Int64.ofInt (10 * c.toInt)) hc e3 hk h10)
+      (by omega)
+    simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inr, Core.Rel.rprodMap]
+    exact Or.inr hP'
+
+/-- `interval` on `U`: `n ↦ ((2n − 1, 2n + 1), 13)` -/
+theorem intervalTo {n : Int64} {s : Ix.El} (hn : 0 ≤ n.toInt ∧ n.toInt ≤ 65535) (h : interval n s) :
+    s.1.1.toInt = 2 * n.toInt - 1 ∧ s.1.2.toInt = 2 * n.toInt + 1 ∧ s.2.toInt = 13 := by
+  simp [interval, start, rel_den, rel_hom, Core.Rel.rpair, Relation.Comp, twoIff, oneIff, thirteenIff] at h
+  rcases h with ⟨⟨⟨a, b, ⟨⟨c, hc, ha⟩, hb⟩, hab⟩, ⟨a', b', ⟨⟨c', hc', ha'⟩, hb'⟩, hab'⟩⟩, h13⟩
+  have m1 := (mulIff c _ a (by omega) (by omega) (by rw [hc]; omega)).1 ha; rw [hc] at m1
+  have m2 := (mulIff c' _ a' (by omega) (by omega) (by rw [hc']; omega)).1 ha'; rw [hc'] at m2
+  have s1 := (subIff a b _ (by omega) (by omega)).1 hab
+  obtain ⟨-, -, -, -, e⟩ := (Lang.stepDen_add_iff _ _ _).1 hab'
+  have s2 : s.1.2.toInt = a'.toInt + b'.toInt := by
+    rw [e, Int64.toInt_add, Int.bmod_eq_of_le (by omega) (by omega)]
+  omega
+
+/-- (10.4d) `hU`: the inputs `U` start in `P` — width `2 = wid 13`, `0 < 2n + 1 < w` -/
+theorem texU : U ≫ interval ≤ interval ≫ P := by
+  rintro n s ⟨m, hU, hI⟩
+  simp [U, rel_den, rel_hom, Core.Rel.corefl] at hU
+  obtain ⟨rfl, hn⟩ := hU
+  obtain ⟨e1, e2, e3⟩ := intervalTo hn hI
+  have hw : wid s.2 2 := by
+    rw [widIff]; simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, ← Int64.toInt_inj, Int64.reduceToInt, e3]
+    decide
+  exact ⟨s, hI, PMk (by omega) (by omega) (by omega) (by omega) hw (by rw [show (2 : Int64).toInt = 2 from rfl]; omega)⟩
+
 /-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with the premises proved here discharged; the rest
-    (`hU hP hHe hT hi`) are its open obligations. -/
-theorem texLawsState (hU : U ≫ interval ≤ interval ≫ P) (hP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr])
-    (hHe : P ≤ dom (Λ H))
+    (`hHe hT hi`) are its open obligations. -/
+theorem texLawsState (hHe : P ≤ dom (Λ H))
     (hT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R)
     (hi : intern° = interval ≫ inrange ≫ (Dec ≫ val)°) :
     U ≫ interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ [nil, cons]) ≤ Λ (intern°) ≫ est R :=
-  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P hU texP1 hP hHe texH texR texp texα rfl texr hT hi texs
+  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P texU texP1 texP hHe texH texR texp texα rfl texr hT hi texs
 
 end Rel.Programs.tex
