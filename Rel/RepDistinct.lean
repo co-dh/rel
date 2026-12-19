@@ -379,18 +379,133 @@ theorem distinct_holds {B : Obj} {x t : Tab .long B} (h : x.distinct = .ok t) (w
   | some t' => cases h; exact distinctRuns_holds ho wx j b
   | none => exact distinctText_holds h wx j b
 
-/-- **`iasc` keeps `Tab.WF`**: the key and the position side of `asc` of the pairs. -/
-theorem iasc_wf {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iasc = .ok t) (wc : c.WF) : t.WF := by
-  simp only [iasc, bind, Except.bind, pure, Except.pure] at h
+/-- **What `iascPos` answering means**: the column is short, its keys passed `keysArePos`, and `kasc` answered on its
+values' columns with the grade `p`, which is the answer's value side beside the positions. -/
+theorem iascPos_ok {B : Obj} {c : Tab .long B} {t : Tab .long .long} (h : c.iascPos = .ok (some t)) :
+    c.n.toNat < 2 ^ 63 ∧ c.keysArePos = .ok true ∧ ∃ es vs p P, ValsB.cols c.val = .ok es ∧ kasc c.n es = .ok (vs, p) ∧
+      Arr.pos c.n = .ok P ∧ ∃ h1 h2, t = ⟨c.n, P, Arr.mk p h1 h2⟩ := by
+  unfold iascPos at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h; · simp at h
+  rename_i hn
+  split at h; · simp at h
+  refine ⟨by omega, ?_⟩
+  split at h; · simp at h
+  rename_i v hk
+  split at h; · simp at h
+  rename_i hv
+  refine ⟨by cases v <;> simp_all, ?_⟩
+  split at h; · simp at h
+  rename_i es hes
+  split at h; · simp at h
+  rename_i vs p ha
+  split at h; · simp at h
+  rename_i P hP
+  simp only [Except.ok.injEq, Option.some.injEq] at h
+  exact ⟨es, vs, p, P, hes, ha, hP, _, _, h.symm⟩
+
+/-- **`iascPos c` denotes `iascDen`** where it answers: the keys are the positions (`keysArePos_pos`), so `c` is the side
+`x = (c.val, pos)` read as pairs; the grade `gr` of `c.val`'s codes is the grade with `pos` appended
+(`ascGrade_append`, `lexLe_pos`), whose codes tell any two rows apart, so `ascGrade_spec` puts them strictly in
+code order and `ValsB.lt_of_codes` in `Obj.lt`: `x` read along `gr` is the one strictly ascending list of
+`c`'s pairs (`lt_sorted_unique`), and the answer's row `r` is its `r`-th position. -/
+theorem iascPos_holds {B : Obj} {c : Tab .long B} {t : Tab .long .long} (h : c.iascPos = .ok (some t)) (wc : c.WF) :
+    rep t = iascDen c.Holds := by
+  obtain ⟨hn, hk, es, vs, p, P, hes, ha, hP, h1, h2, rfl⟩ := iascPos_ok h
+  have hPe : P.enc = .pos := by simp only [Arr.pos, Except.ok.injEq] at hP; subst hP; rfl
+  have hwf := ValsB.cols_wf c.val hes
+  obtain ⟨cs, hcs, hraw, -⟩ := kasc_grade ha hwf
+  -- the pair side `x` and its columns `E`
+  let x : Vals (.prod B .long) c.n := (c.val, P)
+  let E := es ++ [(.atom .i64, .pos)]
+  have hE : ValsB.cols x = .ok E := by
+    show (do pure ((← ValsB.cols c.val) ++ (← ValsB.cols (o := false) (A := .long) P))) = _
+    rw [hes]; show Except.ok (es ++ [(.atom .i64, P.enc)]) = _; rw [hPe]
+  obtain ⟨cp, hcp⟩ : ∃ c', ascCol c.n (.atom .i64, .pos) = .ok c' := by
+    simp [ascCol, ascWords, ascOrd, ascLayout, orderKind, foRWords, Functor.map, Except.map,
+      show c.n.toNat ≤ 9223372036854775808 by omega]
+  have hcE : E.mapM (ascCol c.n) = .ok (cs ++ [cp]) := by
+    simp [E, List.mapM_append, hcs, hcp, bind, Except.bind, pure, Except.pure]
+  have wx : ValsB.WFOn x (fun _ => True) := ⟨wc.2, trivial⟩
+  -- the grade: `pos` appended decides nothing
+  let gr := ascGrade c.n.toNat (ascKeys c.n es)
+  have hgE : ascGrade c.n.toNat (ascKeys c.n E) = gr := by
+    rw [ascKeys_append]; exact ascGrade_append (fun y z hyz hz => lexLe_pos (by omega) [] hyz hz) _
+  obtain ⟨hperm, hsort⟩ := ascGrade_spec c.n.toNat (ascKeys c.n E)
+  rw [hgE] at hperm hsort
+  have hlen : gr.length = c.n.toNat := by simpa using hperm.length_eq
+  have hlt : ∀ r (hr : r < gr.length), gr[r] < c.n.toNat := fun r hr =>
+    List.mem_range.1 (hperm.mem_iff.1 (List.getElem_mem hr))
+  have hnd : gr.Nodup := hperm.nodup_iff.2 (List.nodup_range)
+  let σ : Fin c.n.toNat → Fin c.n.toNat := fun r => ⟨gr[r.1]'(by omega), hlt _ _⟩
+  -- the keys and the positions
+  have hof : ∀ a < 2 ^ 63, (Int64.ofNat a).toInt = a := fun a h => Int64.toInt_ofNat_of_lt h
+  have hPr : ∀ r : Fin c.n.toNat, ValsB.row (o := false) (A := .long) P r = Int64.ofNat r.1 := fun r =>
+    Int64.toInt_inj.1 (by rw [Arr.pos_row_toInt hP hn r, hof _ (by omega)])
+  have hkey : ∀ r : Fin c.n.toNat, c.key.row r = Int64.ofNat r.1 := fun r =>
+    Int64.toInt_inj.1 (by rw [keysArePos_pos hk hn r, hof _ (by omega)])
+  have hgr : ∀ r : Fin c.n.toNat, ValsB.row (o := false) (A := .long) (Arr.mk (t := .i64) p h1 h2) r =
+      Int64.ofNat (σ r).1 := fun r => by
+    rw [Vals.row_atom (t := .i64), Arr.get_i64]
+    change ((Enc.raw .i64 c.n p)[r.1]?.getD 0).toInt64 = _
+    rw [hraw, List.getElem?_toArray, List.getElem?_map, List.getElem?_eq_getElem (by have := hlen; simp only [gr] at this; omega)]; rfl
+  -- `x` along the grade is strictly ascending
+  let ys := List.ofFn fun r => ValsB.row x (σ r)
+  have hseen : ∀ q, seenKey c.n E q = seenKey c.n es q ++ seenKey c.n [(.atom .i64, .pos)] q := fun q => by
+    simp [seenKey, E, ascKeys_append]
+  have hys : ys.Pairwise (Obj.lt (.prod B .long)) := List.pairwise_ofFn.2 fun a b hab => by
+    have hab' : a.1 < b.1 := hab
+    have hs := List.pairwise_iff_getElem.1 hsort a.1 b.1 (by omega) (by omega) hab'
+    have hne : seenKey c.n E (σ a).1 ≠ seenKey c.n E (σ b).1 := fun e => by
+      rw [hseen, hseen, seenKey_pos (σ a).2, seenKey_pos (σ b).2] at e
+      have e2 := congrArg UInt64.toNat (List.cons.inj (List.append_inj_right' e rfl)).1
+      rw [Lang.ordCode_i64_nonneg (by have := (σ a).2; omega), Lang.ordCode_i64_nonneg (by have := (σ b).2; omega)] at e2
+      have e3 : (σ a).1 = (σ b).1 := by omega
+      have := (List.Nodup.getElem_inj_iff hnd).1 e3
+      omega
+    exact ValsB.lt_of_codes x _ wx hE hcE (σ a) (σ b) trivial trivial (lexLe_lt _ hs.1 hne)
+  -- whose elements are `c`'s pairs
+  have hmem : ∀ b : (Obj.prod B .long).El, b ∈ ys ↔ c.Holds b.2 b.1 := fun ⟨v, i⟩ => by
+    rw [List.mem_ofFn]
+    constructor
+    · rintro ⟨r, e⟩
+      exact ⟨σ r, by rw [hkey]; rw [← e]; exact (hPr (σ r)).symm, by rw [← e]; rfl⟩
+    · rintro ⟨q, hq, hv⟩
+      obtain ⟨r, hr, e⟩ := List.getElem_of_mem (hperm.mem_iff.2 (List.mem_range.2 q.2))
+      refine ⟨⟨r, by omega⟩, ?_⟩
+      have hσ : σ ⟨r, by omega⟩ = q := Fin.ext e
+      show (c.val.row (σ ⟨r, _⟩), ValsB.row (o := false) (A := .long) P (σ ⟨r, _⟩)) = (v, i)
+      rw [hσ, hPr, ← hkey, hq, hv]
+  funext j i; apply propext
+  unfold iascDen
+  show (∃ r, ValsB.row (o := false) (A := .long) P r = j ∧
+    ValsB.row (o := false) (A := .long) (Arr.mk (t := .i64) p h1 h2) r = i) ↔ _
+  constructor
+  · rintro ⟨r, hj, hi⟩
+    refine ⟨c.val.row (σ r), ys, hys, hmem, r.1, ?_, by rw [← hj, hPr]⟩
+    rw [List.getElem?_ofFn, dif_pos r.2]
+    show some (c.val.row (σ r), ValsB.row (o := false) (A := .long) P (σ r)) = _
+    rw [hPr, ← hgr, hi]
+  · rintro ⟨v, ys', hs', hm', k, hk', rfl⟩
+    rw [lt_sorted_unique hs' hys fun b => (hm' b).trans (hmem b).symm, List.getElem?_ofFn] at hk'
+    split at hk'; swap; · cases hk'
+    rename_i hkn
+    have e := Option.some.inj hk'
+    refine ⟨⟨k, hkn⟩, hPr _, ?_⟩
+    rw [hgr, ← hPr]; exact congrArg Prod.snd e
+
+/-- **`iascPairs` keeps `Tab.WF`**: the key and the position side of `asc` of the pairs. -/
+theorem iascPairs_wf {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iascPairs = .ok t) (wc : c.WF) : t.WF := by
+  simp only [iascPairs, bind, Except.bind, pure, Except.pure] at h
   split at h; · cases h
   rename_i T hT; cases h
   have w := asc_wf hT (⟨⟨wc.2, wc.1⟩, ⟨wc.2, wc.1⟩⟩ : Tab.WF (⟨c.n, (c.val, c.key), (c.val, c.key)⟩ : Tab (.prod B I) (.prod B I)))
   exact ⟨w.1, w.2.2⟩
 
-/-- **`iasc c` denotes `iascDen`**: `asc` of the pairs `(c i, i)` (`asc_holds`), each read at its position. -/
-theorem iasc_holds {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iasc = .ok t) (wc : c.WF) :
+/-- **`iascPairs c` denotes `iascDen`**: `asc` of the pairs `(c i, i)` (`asc_holds`), each read at its position. -/
+theorem iascPairs_holds {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iascPairs = .ok t) (wc : c.WF) :
     rep t = iascDen c.Holds := by
-  simp only [iasc, bind, Except.bind, pure, Except.pure] at h
+  simp only [iascPairs, bind, Except.bind, pure, Except.pure] at h
   split at h; · cases h
   rename_i T hT; cases h
   have e := asc_holds hT (⟨⟨wc.2, wc.1⟩, ⟨wc.2, wc.1⟩⟩ : Tab.WF (⟨c.n, (c.val, c.key), (c.val, c.key)⟩ : Tab (.prod B I) (.prod B I)))
@@ -406,6 +521,31 @@ theorem iasc_holds {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iasc = .ok
   constructor
   · rintro ⟨r, hj, hi⟩; exact ⟨(T.val.row r).1, r, hj, by rw [← hi]⟩
   · rintro ⟨v, r, hj, hv⟩; exact ⟨r, hj, by rw [hv]⟩
+
+/-- **`iasc` keeps `Tab.WF`**: `iascPos` answers two plain `i64` columns, else `iascPairs_wf`. -/
+theorem iasc_wf {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iasc = .ok t) (wc : c.WF) : t.WF := by
+  unfold iasc at h
+  split at h
+  · simp only [bind, Except.bind] at h
+    split at h; · cases h
+    rename_i o _
+    cases o with
+    | some t' => cases h; exact ⟨trivial, trivial⟩
+    | none => exact iascPairs_wf h wc
+  · exact iascPairs_wf h wc
+
+/-- **`iasc c` denotes `iascDen`**: either branch (`iascPos_holds`, `iascPairs_holds`). -/
+theorem iasc_holds {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iasc = .ok t) (wc : c.WF) :
+    rep t = iascDen c.Holds := by
+  unfold iasc at h
+  split at h
+  · simp only [bind, Except.bind] at h
+    split at h; · cases h
+    rename_i o ho
+    cases o with
+    | some t' => cases h; exact iascPos_holds ho wc
+    | none => exact iascPairs_holds h wc
+  · exact iascPairs_holds h wc
 
 /-- **What `runsOf` gives a caller that gathered its first rows**: the first rows `firstsOf g` of a key `g` on the rows
 (their words `f`, plain), the keys are the positions, `g` agrees with the values, and equal keys sit in one run

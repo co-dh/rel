@@ -65,11 +65,39 @@ def distinct {B : Obj} (x : Tab .long B) : Except String (Tab .long B) := do
   | some t => pure t
   | none => x.distinctText
 
-/-- **`iasc(c)`, q's `iasc` of a column** `c : I ⟶ B` (`iascDen`): `asc` of its pairs `(c i, i)` (value first, so
-`Obj.lt` ties go by position), read at the position. -/
-def iasc {I B : Obj} (c : Tab I B) : Except String (Tab .long I) := do
+/-- `kasc`'s grade is a plain `i64` column of its `m` rows: `wordsFoR` of a permutation of `0 … m-1` (`asc_perm`). -/
+theorem kasc_grade_col {m : USize} {es : List (AscKey × Enc)} {vs : List Enc} {p : Enc} (h : kasc m es = .ok (vs, p)) :
+    Enc.WF .i64 m p ∧ hasNul p = false := by
+  obtain ⟨ps, rfl, hperm, -⟩ := Verify.asc_perm m es vs p h
+  have hs : m.toNat = (ps.map Nat.toUInt64).toArray.size := by simpa using hperm.length_eq.symm
+  exact ⟨(Verify.wordsFoR_closed _ hs).2.2 (by decide) (fun h => absurd h (by decide)), Verify.hasNul_wordsFoR _⟩
+
+/-- **`iasc(c)` on a column keyed by its positions** (`keysArePos`): one `kasc` over `c`'s values, stable, so its grade
+`p` is q's `iasc` (ties by position), position `j` to `p[j]`; `none` where the keys are not the positions, the
+rows reach `2^63` or `B` has no order code (`Obj.ascBad`: the pairs path names it). -/
+def iascPos {B : Obj} (c : Tab .long B) : Except String (Option (Tab .long .long)) := do
+  if 2 ^ 63 ≤ c.n.toNat then return none
+  if B.ascBad.isSome then return none
+  if !(← c.keysArePos) then return none
+  let es ← ValsB.cols c.val
+  match h : kasc c.n es with
+  | .error _ => return none
+  | .ok (vs, p) => return some ⟨c.n, ← Arr.pos c.n, Arr.mk p (kasc_grade_col h).1 (kasc_grade_col h).2⟩
+
+/-- **`iasc(c)` as its text**: `asc` of its pairs `(c i, i)` (value first, so `Obj.lt` ties go by position), read at
+the position. -/
+def iascPairs {I B : Obj} (c : Tab I B) : Except String (Tab .long I) := do
   let T ← Tab.asc (⟨c.n, (c.val, c.key), (c.val, c.key)⟩ : Tab (.prod B I) (.prod B I))
   pure ⟨T.n, T.key, T.val.2⟩
+
+/-- **`iasc(c)`, q's `iasc` of a column** `c : I ⟶ B` (`iascDen`): `iascPos` where it answers, else `iascPairs`. -/
+def iasc {I B : Obj} (c : Tab I B) : Except String (Tab .long I) :=
+  match I, c with
+  | .atom .i64, c => do
+    match ← iascPos c with
+    | some t => pure t
+    | none => iascPairs c
+  | _, c => iascPairs c
 
 /-- The last row of each of the `k` runs over `n` rows whose first rows are `f` (ascending): `f[j+1] - 1` (`kgather` one
 row on, `- 1`) `kscatter`ed to the rows `0 … k-2` over the fill `n - 1`, the last run's. -/

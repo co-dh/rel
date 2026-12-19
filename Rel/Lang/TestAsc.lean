@@ -43,6 +43,9 @@ def ip : N ⟶ N := iasc N.U p
 def iip : N ⟶ N := iasc N.U (iasc N.U p)
 def x : N ⟶ N := {(0, 9), (1, 5), (2, 6)}
 def iix : N ⟶ N := iasc N.U (iasc N.U x)
+-- keyed off the positions, so `iasc` takes the pairs path (`Tab.iascPairs`)
+def aS : N ⟶ N := {(1, 7), (4, 3), (6, 7)}
+def iaS : N ⟶ N := iasc N.U aS
 
 /--
 warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
@@ -68,6 +71,8 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.ip.den`: simp leaves the run term's 
 warning: #rel_compile: no `Rel.Lang.TestAsc.iip.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's side with [Rel.iascDen]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.iaS.den`: simp leaves the run term's side with [Rel.iascDen]
 -/
 #guard_msgs in
 #rel_compile prog
@@ -86,6 +91,11 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's
 #guard (prog.iip.map Tab.toList).toOption == some [(0, 1), (1, 2), (2, 0)]
 -- q: x = 9 5 6; <<x = 2 0 1 (iasc_iasc)
 #guard (prog.iix.map Tab.toList).toOption == some [(0, 2), (1, 0), (2, 1)]
+-- `7 3 7` at keys 1 4 6: pairs ascending (3,4) (7,1) (7,6), so 4 1 6
+#guard (prog.iaS.map Tab.toList).toOption == some [(0, 4), (1, 1), (2, 6)]
+-- `a` is keyed by its positions, so `iasc` answers from one `kasc` (`Tab.iascPos`); `aS` is not
+#guard ((prog.a.bind Tab.iascPos).map (·.map Tab.toList)).toOption == some (some [(0, 1), (1, 0), (2, 2)])
+#guard ((prog.aS.bind Tab.iascPos).map (·.map Tab.toList)).toOption == some none
 
 -- a grade comes back in position order (the row `iasc`), the same relation the prelude text counted; worked
 -- by hand: `as`: {7,3,9,2} ascending is 2 3 7 9. `ia`: `7 3 7`, pairs (7,0) (3,1) (7,2) ascending (3,1) (7,0) (7,2),
