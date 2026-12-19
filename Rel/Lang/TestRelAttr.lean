@@ -1,8 +1,12 @@
-import Rel.Lang.RelAttr
-import Rel.Run.Lang.Embed
-import Rel.Lang.GenSound
-import Rel.Lang.Hom
-import Rel.Lang.Laws.Prog
+module
+
+public import Rel.Lang.RelAttr
+public import Rel.Run.Lang.Embed
+public import Rel.Lang.GenSound
+public import Rel.Lang.Hom
+public import Rel.Lang.Laws.Prog
+
+@[expose] public section
 
 /-! The `@[rel]` attribute and the program-module linter (`Rel.Lang.RelAttr`, `doc/rel-lean-subset.zh.typ` §6): an
     accepted ported module and an accepted old one, and each refused form, pinned to its exact message. -/

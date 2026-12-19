@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Shortest paths on a cylinder, B&dM §7.4 (`AOP/A7_4_Cylinder.lean`), in Rel
 
 The program with a list of candidate paths per square is `Rel/Programs/Cylinder.lean`; with a set of them (the

@@ -1,13 +1,14 @@
-import Rel.Run.Lang.Embed
-import Rel.Lang.Hom
-import Rel.Lang.RelDisk
--- the den certificates `Embed.define` writes cite its lemmas (`Tm.shareOK_iff`)
-import Rel.Lang.GenSound
--- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
-import Rel.Lang.LitDen
-import Rel.Lang.RowDen
--- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
-import Rel.Lang.Laws.Elems
+module
+
+public import Rel.Run.Lang.Embed
+public import Rel.Lang.Hom
+public import Rel.Lang.RelDisk
+public import Rel.Lang.GenSound
+public import Rel.Lang.LitDen
+public import Rel.Lang.RowDen
+public import Rel.Lang.Laws.Elems
+
+@[expose] public section
 
 /-! `#rel_compile n`: the declarations of a `rel_module` read as the Rel program `n` and run by the pipeline a
     `rel_program` runs (`Embed.define`: Expand, TmGen, the den proofs), one share table for the whole program

@@ -1,4 +1,8 @@
-import Rel.Programs.FrameGroupCalc
+module
+
+public import Rel.Programs.FrameGroupCalc
+
+@[expose] public section
 
 rel_module
 

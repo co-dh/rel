@@ -1,4 +1,8 @@
-import Rel.Kernel.Scan
+module
+
+public import Rel.Kernel.Scan
+
+@[expose] public section
 
 /-! The part of `Rel.Kernel.ScanTest` the Rel kernels reach; `Rel.Kernel.ScanTest` imports it. -/
 

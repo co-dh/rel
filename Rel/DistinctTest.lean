@@ -1,5 +1,9 @@
-import Rel.Run.Distinct
-import Rel.BitsTest
+module
+
+public import Rel.Run.Distinct
+public import Rel.BitsTest
+
+@[expose] public section
 
 /-! `Tab.distinctRuns`: a frame column in runs answers each run's first value numbered from 0; values out of runs
 or keys that are not the positions answer `none`. -/

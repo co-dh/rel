@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # §7.2 `+` distributes over `≤` and the power-relator readings (`AOP/A7_2_RelSet.lean`), in Rel: no row ported
 
 The rows are the `Rel(Set)` model of §7.2: element quantifiers over the sets `pow Nat` and `powerRel`, which has no closed

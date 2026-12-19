@@ -1,4 +1,8 @@
-import Rel.Programs.Knapsack.Compile
+module
+
+public import Rel.Programs.Knapsack.Compile
+
+@[expose] public section
 
 /-! The Rel language on B&dM's 0/1 knapsack (§8.4), the module `Programs.knapsack`: the specification `s`
     and its fold `p` against a brute force over `List.sublists` on the same items — the best value of each instance,

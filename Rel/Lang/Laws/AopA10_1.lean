@@ -1,4 +1,8 @@
-import Rel.Lang.Laws.AopA7_2
+module
+
+public import Rel.Lang.Laws.AopA7_2
+
+@[expose] public section
 
 /-! # Laws of AOP `A10_1.lean` (companion `10-greedy.typ`), on the concrete core
 

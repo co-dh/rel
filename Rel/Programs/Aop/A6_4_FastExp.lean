@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Fast exponentiation and modulus of B&dM §6.4 (`AOP/A6_4_FastExp.lean`), in Rel: no row ported
 
 Every row states a fusion condition or the program for `exp(a) = a^(−)` or `mod(b) = (−) mod b` over the binary

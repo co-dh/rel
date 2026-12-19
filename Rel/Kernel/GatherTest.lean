@@ -1,5 +1,9 @@
-import Rel.Kernel.Gather
-import Rel.Kernel.TestKit
+module
+
+public import Rel.Kernel.Gather
+public import Rel.Kernel.TestKit
+
+@[expose] public section
 
 /-! `kgather`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body (the composition), each `#guard` the
 Rust export `qlean_k_gather` (the fused form), against one literal. -/

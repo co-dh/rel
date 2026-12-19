@@ -1,6 +1,10 @@
-import Rel.Lang.RelCompile
-import Rel.Lang.TestFrameBench
-import Rel.Lang.TestFrameScale.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Lang.TestFrameBench
+public import Rel.Lang.TestFrameScale.Compile
+
+@[expose] public section
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
   Rel.Lang.TestFrameScale

@@ -1,7 +1,11 @@
-import Rel.RepStruct
-import Rel.RepCanon
-import Rel.RepTabComp
-import Rel.Lang.Den
+module
+
+public import Rel.RepStruct
+public import Rel.RepCanon
+public import Rel.RepTabComp
+public import Rel.Lang.Den
+
+@[expose] public section
 
 /-! The axioms of the `Rel.Rep*` laws a downstream proof leans on, pinned. `#print axioms` is refused in a `module`, and
 `make axioms` covers `Rel.Core` only, so the pins live here, outside the modules they check (PLAN perf9e). -/

@@ -1,6 +1,10 @@
-import Rel.Lang.Laws.AopA10_4_Tex
-import Rel.Lang.Laws.AopA5_5_TypeFunctor
-import Rel.Lang.Laws.PartyCostSem
+module
+
+public import Rel.Lang.Laws.AopA10_4_Tex
+public import Rel.Lang.Laws.AopA5_5_TypeFunctor
+public import Rel.Lang.Laws.PartyCostSem
+
+@[expose] public section
 
 /-! # Laws of freyd `AOP/A7_7_Filter.lean` (B&dM Ex 7.41), at the list datatype, on the concrete core
 

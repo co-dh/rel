@@ -1,8 +1,12 @@
-import Rel.Lang.Laws.MssFused
-import Rel.Lang.Laws.EstUnion
-import Rel.RepSymRank
-import Rel.Lang.Laws.LamTotal
-import Rel.Lang.DfnLaw
+module
+
+public import Rel.Lang.Laws.MssFused
+public import Rel.Lang.Laws.EstUnion
+public import Rel.RepSymRank
+public import Rel.Lang.Laws.LamTotal
+public import Rel.Lang.DfnLaw
+
+@[expose] public section
 
 /-! # `estUnion` on the program `mss`
 

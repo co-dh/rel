@@ -1,6 +1,10 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.FrameGroupCalc
-import Rel.Programs.FrameCalc.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.FrameGroupCalc
+public import Rel.Programs.FrameCalc.Compile
+
+@[expose] public section
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc
 namespace Rel.Programs.FrameGroupCalc

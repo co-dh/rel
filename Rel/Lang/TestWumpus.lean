@@ -1,4 +1,8 @@
-import Rel.Programs.Wumpus.Compile
+module
+
+public import Rel.Programs.Wumpus.Compile
+
+@[expose] public section
 
 rel_module
 

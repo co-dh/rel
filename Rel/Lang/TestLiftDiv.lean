@@ -1,4 +1,8 @@
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 /-! The divisions lifted (§e): `rd (R S : N ⟶ N)` given the families `Rk Sk : K ⟶ N×N` is `rd⟪Rk, Sk⟫`, which
     is `fam fun i => rd (fib Rk i) (fib Sk i)`: the body runs at each key. Each lifted division against the rows worked

@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # The cylinder on `Tuple` of freyd §7.4 (`AOP/A7_4_CylinderPaths.lean`), in Rel: no row ported
 
 The only row is the lax naturality of `cataGen`, a square between two instances of the relator `tupleP n` (fixed-length

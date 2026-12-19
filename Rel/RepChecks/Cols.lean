@@ -1,6 +1,10 @@
-import Rel.RepChecks.Canon
-import Rel.RepCols
-import Rel.OptAtoms
+module
+
+public import Rel.RepChecks.Canon
+public import Rel.RepCols
+public import Rel.OptAtoms
+
+@[expose] public section
 
 /-! The `#guard` checks of `Rel.RepCols`, kept outside the module: a `#guard` runs compiled code, whose IR a `module` does not export (PLAN perf9e). -/
 

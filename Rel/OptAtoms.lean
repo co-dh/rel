@@ -1,4 +1,8 @@
-import Rel.Run.Struct
+module
+
+public import Rel.Run.Struct
+
+@[expose] public section
 
 /-! `Opt.ofAtoms`, the test builder of a `t+1` column from literal atoms, and the `#guard`s of `Tab.inrConvBand` on it.
 Outside `Rel.Run`: only tests build a column from atoms, and the decode gate roots at every declaration of the run

@@ -1,5 +1,9 @@
-import Rel.Programs.Prelude.Lean.Compile
-import Rel.Run.SetOps
+module
+
+public import Rel.Programs.Prelude.Lean.Compile
+public import Rel.Run.SetOps
+
+@[expose] public section
 
 rel_module
 

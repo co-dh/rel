@@ -1,5 +1,9 @@
-import Rel.Core.Relator
-import Rel.Core.Allegory
+module
+
+public import Rel.Core.Relator
+public import Rel.Core.Allegory
+
+@[expose] public section
 
 /-! The calc patterns of `doc/calc-lean.zh.typ` over `Core.Rel`: `grw` rewrites an inclusion under `≫`, `[R,S]` and a
 relator map through the `@[gcongr]` monotonicity lemmas, and `simp only [Relation.comp_assoc]` re-brackets. -/

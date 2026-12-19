@@ -1,6 +1,10 @@
-import Rel.Lang.Laws.Map
-import Rel.Lang.PreludeRows
-import Rel.Lang.Laws.Cylinder
+module
+
+public import Rel.Lang.Laws.Map
+public import Rel.Lang.PreludeRows
+public import Rel.Lang.Laws.Cylinder
+
+@[expose] public section
 
 /-! # The list type functor `F(R)` of B&dM §2.7 (`AOP/A5_5_TypeFunctor.lean`), on the concrete core
 

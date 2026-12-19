@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Digits of a number, B&dM §6.1 (`AOP/A6_1_Digits.lean`), in Rel: no row ported
 
 `Decimal ::= wrap Digit⁺ | snoc (Decimal, Digit)` is a host inductive datatype with its own initial algebra; Rel has no

@@ -1,4 +1,8 @@
-import Rel.Lang.Hom
+module
+
+public import Rel.Lang.Hom
+
+@[expose] public section
 
 /-! # Families (§e): `f⟪F₁, …, Fₙ⟫` is `fam fun i => f (fib F₁ i) …` (`Rel.Prog.fib`, `Rel.Prog.fam`), and these are
     the laws of that currying. -/

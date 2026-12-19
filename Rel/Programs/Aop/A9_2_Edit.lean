@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Laws of AOP §9.2 edit distance (`AOP/A9_2_Edit.lean`): no row ported
 
 Not ported: `editDropTgt`, `dropTgtLe`, `editTailSnd`, `editSuffixRight`, `editSuffixLeft`, `editVrecip`, `editV`,

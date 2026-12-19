@@ -1,4 +1,8 @@
-import Rel.Programs.FrameJoinCalc.Compile
+module
+
+public import Rel.Programs.FrameJoinCalc.Compile
+
+@[expose] public section
 
 rel_module
 

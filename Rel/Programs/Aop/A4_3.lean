@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Tabulations (`AOP/A4_3.lean`), in Rel: no row ported
 
 `tabulation_incl_iff` is the universal property of a tabulation `(f, g)` of `R` through an object `C`: an inclusion

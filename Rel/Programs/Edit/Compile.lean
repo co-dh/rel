@@ -1,6 +1,10 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Edit
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.Edit
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 namespace Rel.Programs.Edit
 open Rel Rel.Prog Rel.Prelude

@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # `diag/S2_124.lean` in Rel: nothing new to port
 
 `diag/S2_124.lean` proves §2.124 diagrammatically in a cartesian bicategory. The one row marked 可写, `dom_comp_le`, is

@@ -1,4 +1,8 @@
-import Rel.Lang.Laws.AopA5_3
+module
+
+public import Rel.Lang.Laws.AopA5_3
+
+@[expose] public section
 
 /-! # Laws of freyd §9.4 `AOP/A9_4_Code.lean`, on the concrete core
 

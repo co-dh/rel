@@ -1,5 +1,9 @@
-import Rel.Programs.Prelude.Lean
-import Rel.Lang.Laws.Eunion
+module
+
+public import Rel.Programs.Prelude.Lean
+public import Rel.Lang.Laws.Eunion
+
+@[expose] public section
 
 /-! # Laws of freyd `AOP/A7_7_TakeWhile.lean` (B&dM Ex 7.39), at the list datatype
 

@@ -1,5 +1,9 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 /-! # q's `any … by` on a pulled-back predicate: Frobenius T3′ (`doc/rel-architecture.zh.typ`, use 1 of `∃_f`)
 

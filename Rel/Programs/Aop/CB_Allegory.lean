@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # `diag/CB_Allegory.lean` in Rel: nothing new to port
 
 `diag/CB_Allegory.lean` derives the allegory laws of an arbitrary cartesian bicategory of relations. The one row marked

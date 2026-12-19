@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Laws of AOP §10.1 (`AOP/A10_1.lean`): no row ported
 
 Not ported: `greedyDpLower`, `greedyDpUpper`, `greedyDisjointRanges` (the cores `Rel.Lang.greedyDpLower_core`,

@@ -1,4 +1,8 @@
-import Rel.Programs.FrameRandCalc.Compile
+module
+
+public import Rel.Programs.FrameRandCalc.Compile
+
+@[expose] public section
 
 rel_module
 

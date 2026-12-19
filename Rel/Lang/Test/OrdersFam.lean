@@ -1,4 +1,8 @@
-import Rel.Programs.Blocks.Compile
+module
+
+public import Rel.Programs.Blocks.Compile
+
+@[expose] public section
 
 rel_module
 

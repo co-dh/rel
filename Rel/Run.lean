@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # What `rel_program` runs at elaboration time
 
 The modules under `Rel/Run/`: the expander (`Lang.Expand`), the code it emits (`Lang.Gen`) and every module they

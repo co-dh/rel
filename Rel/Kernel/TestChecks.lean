@@ -1,4 +1,8 @@
-import Rel.Kernel.Value
+module
+
+public import Rel.Kernel.Value
+
+@[expose] public section
 
 /-! The part of `Rel.Kernel.TestChecks` the Rel kernels reach; `Rel.Kernel.TestChecks` imports it. -/
 

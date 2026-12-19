@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Hylomorphisms of freyd §6.3 (`AOP/A6_3.lean`): no row ported
 
 At the list datatype `α = [nil, snoc]`, `H = ⦇e,S⦈°⦇e',S'⦈` and the body `T° F(X) h` is `e°e' ∪ S°(X×𝟙)S'`.

@@ -1,9 +1,13 @@
-import Rel.Lang.PreludeSuffix
-import Rel.Lang.PreludeTails
-import Rel.Lang.PreludeSetify
-import Rel.Lang.PreludeThinL
-import Rel.Lang.PreludeMerge
-import Rel.Programs.SudokuAC
+module
+
+public import Rel.Lang.PreludeSuffix
+public import Rel.Lang.PreludeTails
+public import Rel.Lang.PreludeSetify
+public import Rel.Lang.PreludeThinL
+public import Rel.Lang.PreludeMerge
+public import Rel.Programs.SudokuAC
+
+@[expose] public section
 
 namespace Rel.Lang.Test
 

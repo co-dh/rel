@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Paths in a layered network, B&dM §8.2 (`AOP/A8_2.lean`), in Rel: no row ported
 
 Every 可写 row of the file needs one of: the power relator `powerRel` (no closed Rel term, see `A5_4`), the abstract

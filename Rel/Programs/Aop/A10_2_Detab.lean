@@ -1,9 +1,13 @@
-import Rel.Lang.RelAttr
-import Rel.Lang.Hom
-import Rel.Lang.Laws.Prog
-import Rel.Programs.Prelude.Lean
-import Rel.Programs.Detab
-import Rel.Lang.DetabDen
+module
+
+public import Rel.Lang.RelAttr
+public import Rel.Lang.Hom
+public import Rel.Lang.Laws.Prog
+public import Rel.Programs.Prelude.Lean
+public import Rel.Programs.Detab
+public import Rel.Lang.DetabDen
+
+@[expose] public section
 
 rel_module
 

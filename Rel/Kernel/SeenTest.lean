@@ -1,5 +1,9 @@
-import Rel.Kernel.Seen
-import Rel.Kernel.TestKit
+module
+
+public import Rel.Kernel.Seen
+public import Rel.Kernel.TestKit
+
+@[expose] public section
 
 /-! `kseen`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_seen`, against one literal. -/

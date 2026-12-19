@@ -1,5 +1,9 @@
-import Rel.Lang.Den
-import Rel.RepSums
+module
+
+public import Rel.Lang.Den
+public import Rel.RepSums
+
+@[expose] public section
 
 namespace Rel.Lang
 

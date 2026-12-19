@@ -1,5 +1,9 @@
-import Rel.Lang.Laws.Map
-import Rel.Lang.Laws.AopS2_10
+module
+
+public import Rel.Lang.Laws.Map
+public import Rel.Lang.Laws.AopS2_10
+
+@[expose] public section
 
 /-! # Lax squares of freyd §5.7 `AOP/A5_7.lean`, on the concrete core
 

@@ -1,5 +1,9 @@
-import Rel.Programs.Prelude.Lean.Compile
-import Rel.Lang.Laws.Tree
+module
+
+public import Rel.Programs.Prelude.Lean.Compile
+public import Rel.Lang.Laws.Tree
+
+@[expose] public section
 
 rel_module
 

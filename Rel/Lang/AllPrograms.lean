@@ -1,98 +1,102 @@
-import Rel.Run.Lang.Expand
-import Rel.Programs.Detab
-import Rel.Programs.Edit
-import Rel.Programs.Knapsack
-import Rel.Programs.Domino
-import Rel.Programs.Paragraph
-import Rel.Programs.Bitonic
-import Rel.Programs.Tardy
-import Rel.Programs.Tex
-import Rel.Programs.Mss
-import Rel.Programs.Aop.A7_3_Party
-import Rel.Programs.Prefix
-import Rel.Programs.Quicksort
-import Rel.Programs.Selsort
-import Rel.Programs.Wumpus
-import Rel.Lang.Test
-import Rel.Lang.TestArcs
-import Rel.Lang.TestAsc
-import Rel.Lang.TestDemand
-import Rel.Lang.TestFloatObj
-import Rel.Lang.TestCast
-import Rel.Lang.TestDateLit
-import Rel.Lang.TestFloatArith
-import Rel.Lang.TestIOMain
-import Rel.Lang.TestNullband
-import Rel.Lang.TestRelAttr
-import Rel.Lang.TestTopProd
-import Rel.Lang.TestAtomLit
-import Rel.Lang.TestDetab
-import Rel.Lang.TestEdit
-import Rel.Lang.TestFrame
-import Rel.Lang.TestFrameApp
-import Rel.Lang.TestFrameAppMain
-import Rel.Lang.TestFrameBench
-import Rel.Lang.TestFrameBound
-import Rel.Lang.TestFrameCols
-import Rel.Lang.TestFrameGroup
-import Rel.Lang.TestFrameLift
-import Rel.Lang.TestFrameNull
-import Rel.Lang.TestFramePos
-import Rel.Lang.TestFrameRand
-import Rel.Lang.TestFrameQuery
-import Rel.Lang.TestCmpMeet
-import Rel.Lang.TestFrameScale
-import Rel.Lang.TestFrameSchema
-import Rel.Lang.TestFrameStat
-import Rel.Lang.TestFrameText
-import Rel.Lang.TestFrameTyped
-import Rel.Lang.TestFusedM
-import Rel.Lang.TestGenericLit
-import Rel.Lang.TestGenericNum
-import Rel.Lang.TestGenericN
-import Rel.Lang.TestGroups
-import Rel.Lang.TestHylo
-import Rel.Lang.TestKnapsack
-import Rel.Lang.TestMss
-import Rel.Lang.TestPivotDisk
-import Rel.Lang.TestPositions
-import Rel.Lang.TestSchema
-import Rel.Lang.TestSchemaText
-import Rel.Lang.TestSchemaDisk
-import Rel.Lang.TestSchemaDiskText
-import Rel.Lang.TestSum
-import Rel.Lang.TestSums
-import Rel.Lang.TestLiftDiv
-import Rel.Lang.TestSymDiv
-import Rel.Lang.TestUnbounded
-import Rel.Lang.TestWumpus
-import Rel.Lang.TestFixCata
-import Rel.Lang.Laws.AopA6_TreeTip
-import Rel.Lang.TestNullMaxMin
-import Rel.Lang.Test.FoldBase
-import Rel.Lang.Test.TakeDrop
-import Rel.Programs.AllBy
-import Rel.Programs.AnyPull
-import Rel.Programs.Aop.A5_2
-import Rel.Programs.Aop.A5_3
-import Rel.Programs.Aop.A7_7_TakeWhile
-import Rel.Programs.Aop.S2_30
-import Rel.Programs.ListFixCalc
-import Rel.Lang.TestFixFold
-import Rel.Lang.TestLPlus
-import Rel.Lang.TestCompileObj
-import Rel.Lang.TestCompileObjErr
-import Rel.Lang.TestRelCompile
-import Rel.Lang.TestRelDisk
-import Rel.Lang.TestRelInfix
-import Rel.Programs.Chess
-import Rel.Programs.Circuit
-import Rel.Programs.FrameCalcTest
-import Rel.Programs.FrameGroupCalcTest
-import Rel.Programs.FrameJoinCalcTest
-import Rel.Programs.JobShop
-import Rel.Programs.SudokuPC
-import Rel.Programs.OddEvenJump
+module
+
+public import Rel.Run.Lang.Expand
+public import Rel.Programs.Detab
+public import Rel.Programs.Edit
+public import Rel.Programs.Knapsack
+public import Rel.Programs.Domino
+public import Rel.Programs.Paragraph
+public import Rel.Programs.Bitonic
+public import Rel.Programs.Tardy
+public import Rel.Programs.Tex
+public import Rel.Programs.Mss
+public import Rel.Programs.Aop.A7_3_Party
+public import Rel.Programs.Prefix
+public import Rel.Programs.Quicksort
+public import Rel.Programs.Selsort
+public import Rel.Programs.Wumpus
+public import Rel.Lang.Test
+public import Rel.Lang.TestArcs
+public import Rel.Lang.TestAsc
+public import Rel.Lang.TestDemand
+public import Rel.Lang.TestFloatObj
+public import Rel.Lang.TestCast
+public import Rel.Lang.TestDateLit
+public import Rel.Lang.TestFloatArith
+public import Rel.Lang.TestIOMain
+public import Rel.Lang.TestNullband
+public import Rel.Lang.TestRelAttr
+public import Rel.Lang.TestTopProd
+public import Rel.Lang.TestAtomLit
+public import Rel.Lang.TestDetab
+public import Rel.Lang.TestEdit
+public import Rel.Lang.TestFrame
+public import Rel.Lang.TestFrameApp
+public import Rel.Lang.TestFrameAppMain
+public import Rel.Lang.TestFrameBench
+public import Rel.Lang.TestFrameBound
+public import Rel.Lang.TestFrameCols
+public import Rel.Lang.TestFrameGroup
+public import Rel.Lang.TestFrameLift
+public import Rel.Lang.TestFrameNull
+public import Rel.Lang.TestFramePos
+public import Rel.Lang.TestFrameRand
+public import Rel.Lang.TestFrameQuery
+public import Rel.Lang.TestCmpMeet
+public import Rel.Lang.TestFrameScale
+public import Rel.Lang.TestFrameSchema
+public import Rel.Lang.TestFrameStat
+public import Rel.Lang.TestFrameText
+public import Rel.Lang.TestFrameTyped
+public import Rel.Lang.TestFusedM
+public import Rel.Lang.TestGenericLit
+public import Rel.Lang.TestGenericNum
+public import Rel.Lang.TestGenericN
+public import Rel.Lang.TestGroups
+public import Rel.Lang.TestHylo
+public import Rel.Lang.TestKnapsack
+public import Rel.Lang.TestMss
+public import Rel.Lang.TestPivotDisk
+public import Rel.Lang.TestPositions
+public import Rel.Lang.TestSchema
+public import Rel.Lang.TestSchemaText
+public import Rel.Lang.TestSchemaDisk
+public import Rel.Lang.TestSchemaDiskText
+public import Rel.Lang.TestSum
+public import Rel.Lang.TestSums
+public import Rel.Lang.TestLiftDiv
+public import Rel.Lang.TestSymDiv
+public import Rel.Lang.TestUnbounded
+public import Rel.Lang.TestWumpus
+public import Rel.Lang.TestFixCata
+public import Rel.Lang.Laws.AopA6_TreeTip
+public import Rel.Lang.TestNullMaxMin
+public import Rel.Lang.Test.FoldBase
+public import Rel.Lang.Test.TakeDrop
+public import Rel.Programs.AllBy
+public import Rel.Programs.AnyPull
+public import Rel.Programs.Aop.A5_2
+public import Rel.Programs.Aop.A5_3
+public import Rel.Programs.Aop.A7_7_TakeWhile
+public import Rel.Programs.Aop.S2_30
+public import Rel.Programs.ListFixCalc
+public import Rel.Lang.TestFixFold
+public import Rel.Lang.TestLPlus
+public import Rel.Lang.TestCompileObj
+public import Rel.Lang.TestCompileObjErr
+public import Rel.Lang.TestRelCompile
+public import Rel.Lang.TestRelDisk
+public import Rel.Lang.TestRelInfix
+public import Rel.Programs.Chess
+public import Rel.Programs.Circuit
+public import Rel.Programs.FrameCalcTest
+public import Rel.Programs.FrameGroupCalcTest
+public import Rel.Programs.FrameJoinCalcTest
+public import Rel.Programs.JobShop
+public import Rel.Programs.SudokuPC
+public import Rel.Programs.OddEvenJump
+
+@[expose] public section
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of

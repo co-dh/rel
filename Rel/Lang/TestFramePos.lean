@@ -1,4 +1,8 @@
-import Rel.Programs.FrameCalc.Compile
+module
+
+public import Rel.Programs.FrameCalc.Compile
+
+@[expose] public section
 
 rel_module
 

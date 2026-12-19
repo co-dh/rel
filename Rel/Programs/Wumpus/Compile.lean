@@ -1,6 +1,10 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Wumpus
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.Wumpus
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 namespace Rel.Programs.wumpus
 open Rel Rel.Prog Rel.Prelude

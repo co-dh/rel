@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # The power relator of B&dM §5.4 (`AOP/A5_4_PowerRel.lean`), in Rel: no row ported
 
 `powerRel R = (∋° \ (R ∋°)) ∩ ((∋ R) / ∋)` does not elaborate as a closed term (see `Rel/Programs/Aop/A5_4.lean`:

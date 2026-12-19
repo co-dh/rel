@@ -1,7 +1,11 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Paragraph
-import Rel.Programs.Prelude.Lean.Compile
-import Rel.Lang.Laws.FoldUP
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.Paragraph
+public import Rel.Programs.Prelude.Lean.Compile
+public import Rel.Lang.Laws.FoldUP
+
+@[expose] public section
 
 namespace Rel.Programs.Paragraph
 open Rel Rel.Prog Rel.Prelude

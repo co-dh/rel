@@ -1,5 +1,9 @@
-import Rel.Kernel.Search
-import Rel.Kernel.TestKit
+module
+
+public import Rel.Kernel.Search
+public import Rel.Kernel.TestKit
+
+@[expose] public section
 
 /-! `Coc.encode`'s `decide`-beside-`#guard` pairs on the exact bytes: each `example` evaluates the Lean body, each
 `#guard` the Rust export, against one literal. The blocks include a high and a low outlier, which the width spans. -/

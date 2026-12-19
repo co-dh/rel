@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Exponentials (`Freyd/S1_85.lean`), in Rel: no row ported
 
 `curry_eq_iff` is the universal property of the exponential `B ^^ A` of a cartesian closed category:

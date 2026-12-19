@@ -1,5 +1,9 @@
-import Rel.Lang.PreludeLeanDen
-import Rel.Programs.Bitonic
+module
+
+public import Rel.Lang.PreludeLeanDen
+public import Rel.Programs.Bitonic
+
+@[expose] public section
 
 namespace Rel.Programs.Bitonic
 open Rel Rel.Prog Rel.Prelude

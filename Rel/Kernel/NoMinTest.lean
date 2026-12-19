@@ -1,5 +1,9 @@
-import Rel.Kernel.NoMin
-import Rel.Kernel.TestKit
+module
+
+public import Rel.Kernel.NoMin
+public import Rel.Kernel.TestKit
+
+@[expose] public section
 
 /-! `knoMin`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_nomin`, against one literal. -/

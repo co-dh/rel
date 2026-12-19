@@ -1,6 +1,10 @@
-import Rel.Lang.RelCompile
-import Rel.Lang.TestFrameApp
-import Rel.Programs.FrameJoinCalc.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Lang.TestFrameApp
+public import Rel.Programs.FrameJoinCalc.Compile
+
+@[expose] public section
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
 namespace Rel.Lang.TestFrameApp

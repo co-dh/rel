@@ -1,7 +1,11 @@
-import Mathlib.Logic.Relation
-import Mathlib.Order.BooleanAlgebra.Basic
-import Rel.Core.Step
-import Rel.Run.Lang.Expand
+module
+
+public import Mathlib.Logic.Relation
+public import Mathlib.Order.BooleanAlgebra.Basic
+public import Rel.Core.Step
+public import Rel.Run.Lang.Expand
+
+@[expose] public section
 
 /-! The Rel constants of a program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6), the vocabulary
     check on their elaborated statements and bodies, and the linter of a program module. A `rel_module`'s

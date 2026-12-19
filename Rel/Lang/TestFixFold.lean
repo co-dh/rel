@@ -1,5 +1,9 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 /-! LF-6b: the fold's direction, checked by value: with the step `π₂`, the right fold `⦇e, f⦈ʳ` (`f` on `(x, acc)`)
     keeps the seed, the left fold `⦇e, f⦈` (`f` on `(acc, x)`) the last member. Not ported from the old file: its

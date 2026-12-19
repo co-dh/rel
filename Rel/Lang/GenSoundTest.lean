@@ -1,7 +1,11 @@
-import Rel.Lang.GenSound
-import Rel.Run.Lang.Embed
-import Rel.Lang.AllPrograms
-import Rel.ObjOrder
+module
+
+public import Rel.Lang.GenSound
+public import Rel.Run.Lang.Embed
+public import Rel.Lang.AllPrograms
+public import Rel.ObjOrder
+
+@[expose] public section
 
 /-! `Tm.gen_sound` is not vacuous: each registered program re-read (`Expand.read`, at the homes and scope the
     registry recorded), the definitions whose code has no error table (`Tm.hasCode`) counted, and four of them, from a

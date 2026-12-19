@@ -1,4 +1,8 @@
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 /-! The kernel path (`GenK`, steps T2, T3): every node of `kernT2` has a kernel body, so the program runs on the
     five kernels. Each old `test e = literal` is the literal as a definition `eE`, compared by value as a set (a

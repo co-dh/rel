@@ -1,4 +1,8 @@
-import Rel.Lang.RelCompile
+module
+
+public import Rel.Lang.RelCompile
+
+@[expose] public section
 
 /-! A declared infix operator as plain Lean (`doc/rel-lean-subset.zh.typ` 其它语句), ported from `Test/Prelude`'s
     `infixes`: `_≼_(R, S) ≜ R ∩ S°` is the definition `«≼»` and a Lean `infixl` at `⊓`'s level. The old reader put

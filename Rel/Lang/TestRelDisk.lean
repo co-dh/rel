@@ -1,5 +1,9 @@
-import Rel.Lang.RelCompile
-import Rel.Lang.TestSchemaDiskText
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Lang.TestSchemaDiskText
+
+@[expose] public section
 
 /-! The data statements as Lean (`doc/rel-lean-subset.zh.typ` 其它语句): `schema%`, inputs as parameters
     and the reads and writes in `main`, run against `TestSchemaDisk.tradesIO`, the same program in `rel_program` text. -/

@@ -1,6 +1,10 @@
-import Rel.Programs.PartyCalc
-import Rel.Lang.PreludeLeanDen
-import Rel.Lang.Laws.PartyGuestsSem
+module
+
+public import Rel.Programs.PartyCalc
+public import Rel.Lang.PreludeLeanDen
+public import Rel.Lang.Laws.PartyGuestsSem
+
+@[expose] public section
 
 /-! # The den bridge of `Rel/Programs/PartyCalc.lean`: its rows read as the pointwise facts of `PartyGuestsSem`
 

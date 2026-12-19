@@ -1,8 +1,12 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Mss
-import Rel.Programs.Prelude.Lean.Compile
-import Rel.Programs.Aop.A7_7_MSS
-import Rel.Lang.Laws.AopA7_7_TakeWhile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.Mss
+public import Rel.Programs.Prelude.Lean.Compile
+public import Rel.Programs.Aop.A7_7_MSS
+public import Rel.Lang.Laws.AopA7_7_TakeWhile
+
+@[expose] public section
 
 namespace Rel.Programs.Mss
 open Rel Rel.Prog Rel.Prelude

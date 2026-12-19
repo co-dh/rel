@@ -1,4 +1,8 @@
-import Rel.Lang.TestFrameQuery.Compile
+module
+
+public import Rel.Lang.TestFrameQuery.Compile
+
+@[expose] public section
 
 rel_module
 

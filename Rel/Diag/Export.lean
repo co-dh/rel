@@ -1,6 +1,10 @@
-import Rel.Diag.Walk
-import Rel.Diag.Emit
-import Rel.Run.Lang.Embed
+module
+
+public import Rel.Diag.Walk
+public import Rel.Diag.Emit
+public import Rel.Run.Lang.Embed
+
+@[expose] public section
 
 open Lean Elab Command Rel.Lang Rel.Diag
 

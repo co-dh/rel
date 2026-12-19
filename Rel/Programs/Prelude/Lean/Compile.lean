@@ -1,5 +1,9 @@
-import Rel.Programs.Prelude.Lean
-import Rel.Lang.RelCompile
+module
+
+public import Rel.Programs.Prelude.Lean
+public import Rel.Lang.RelCompile
+
+@[expose] public section
 
 /-! The program of `Rel.Programs.Prelude.Lean` compiled: kept apart so the prelude's declarations, which every
     program imports, do not depend on the compiler. -/

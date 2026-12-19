@@ -1,6 +1,10 @@
-import Rel.Kernel.Db.Own
-import Rel.Kernel.Coc
-import Rel.Kernel.TestKit
+module
+
+public import Rel.Kernel.Db.Own
+public import Rel.Kernel.Coc
+public import Rel.Kernel.TestKit
+
+@[expose] public section
 
 /-! `ownHead`, `ownMap` and `ownWriteOne` beside their bodies, as `decide` beside `#guard` for a pure kernel: every file
 is read twice, by the extern (which maps it) and by the body (`ownParse` of its bytes, then `ownHeadOf` or `ownCol`). A

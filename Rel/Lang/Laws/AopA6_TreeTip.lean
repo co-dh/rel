@@ -1,5 +1,9 @@
-import Rel.Lang.Laws.Lambek
-import Rel.Lang.ConvSpec
+module
+
+public import Rel.Lang.Laws.Lambek
+public import Rel.Lang.ConvSpec
+
+@[expose] public section
 
 /-! # Relator laws of a declared polynomial functor `G` (B&dM 5.1), read as the program elaborates `G(R)`
 

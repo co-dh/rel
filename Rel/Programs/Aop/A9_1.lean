@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Laws of AOP §9.1 (`AOP/A9_1.lean`): no row ported
 
 Not ported: `presOfCost`, `presInContext` (the cores `Rel.Lang.presOfCost_core`, `presInContext_core` are

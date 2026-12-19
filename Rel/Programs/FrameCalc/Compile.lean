@@ -1,9 +1,13 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.FrameCalc
-import Rel.Lang.RelAttr
-import Rel.Lang.Hom
-import Rel.Lang.Laws.Prog
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Lang.RelCompile
+public import Rel.Programs.FrameCalc
+public import Rel.Lang.RelAttr
+public import Rel.Lang.Hom
+public import Rel.Lang.Laws.Prog
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 open Rel Rel.Prog Rel.Prelude
 namespace Rel.Programs.FrameCalc

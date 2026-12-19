@@ -1,5 +1,9 @@
-import Rel.Lang.TestRelIO
-import Rel.Lang.TestSchemaDisk
+module
+
+public import Rel.Lang.TestRelIO
+public import Rel.Lang.TestSchemaDisk
+
+@[expose] public section
 
 /-! The `main` of `TestRelIO`'s program, ported from `TestIO.tradesIO`: `trades.csv` read, `big` and `pxOf`
     applied to it (`prog.c.run`), the results written; plain Lean, outside the `rel_module`. -/

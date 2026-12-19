@@ -1,3 +1,8 @@
+module
+
+
+@[expose] public section
+
 /-! # Lax naturality of `∩` in `Rel(Set)`, B&dM §5 (`AOP/A6_1_OrdRelSet.lean`), in Rel: no row ported
 
 Both rows are about lax natural transformations at a fixed two-point order `Fin 2 × Fin 2` with a hand-chosen

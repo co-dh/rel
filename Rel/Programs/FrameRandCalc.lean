@@ -1,4 +1,8 @@
-import Rel.Programs.FrameStatCalc
+module
+
+public import Rel.Programs.FrameStatCalc
+
+@[expose] public section
 
 rel_module
 

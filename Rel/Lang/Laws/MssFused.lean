@@ -1,7 +1,11 @@
-import Rel.Lang.Laws.Power
-import Rel.Lang.Laws.MssSafeTm
-import Rel.Lang.Laws.Map
-import Rel.RepAtomBound
+module
+
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Laws.MssSafeTm
+public import Rel.Lang.Laws.Map
+public import Rel.RepAtomBound
+
+@[expose] public section
 
 /-! # `safe shape = safe fused` on the program `mss`
 

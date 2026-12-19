@@ -1,7 +1,11 @@
-import Rel.Lang.PreludeLeanDen
-import Rel.Programs.Paragraph
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
+module
+
+public import Rel.Lang.PreludeLeanDen
+public import Rel.Programs.Paragraph
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Ring
+
+@[expose] public section
 
 /-! # Den bridge of the paragraph problem (AOP §8.5): Theorem 8.2 at its data
 

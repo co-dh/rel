@@ -1,6 +1,10 @@
-import Rel.Lang.Den
-import Rel.Lang.Laws.FoldUP
-import Rel.Core.Step
+module
+
+public import Rel.Lang.Den
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Core.Step
+
+@[expose] public section
 
 /-! A literal with one row is a map: `dom(T) = 𝟙` and `T°T ≤ 𝟙`. The two laws are about any relation `T` (`dom_of_entire`,
     `simple_of_fun`); `Tm.dom_single` reads the first off a `Tm.val` table of one row, the form a `{(∗,0)}` literal

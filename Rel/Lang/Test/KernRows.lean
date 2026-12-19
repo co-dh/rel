@@ -1,4 +1,8 @@
-import Rel.Programs.Prelude.Lean.Compile
+module
+
+public import Rel.Programs.Prelude.Lean.Compile
+
+@[expose] public section
 
 /-! The kernel path for the rows `inits`, `tails`, `concat`, `filter`, `takewhile` (their `Tab` definitions in
     `Rel/Run/List.lean`): `kernRows5` closed (on `x`, `Ls`) and given a family (`hF`, the fibres of `h` by `fam`/`fib`;
