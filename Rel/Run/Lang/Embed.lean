@@ -43,6 +43,8 @@ partial def addCut (n : Name) (ty v : Lean.Expr) (d := 64) : MetaM Unit := do
       addCut k (← Meta.inferType a) a d
       return mkConst k
   let v ← (cut v).run' 0
+  -- a later command evaluates it (`programOf`), which a `module` allows a `meta` constant only
+  modifyEnv (markMeta · n)
   addAndCompile <| .defnDecl { name := n, levelParams := [], type := ty, value := v, hints := .abbrev, safety := .safe }
 
 /-- The programs the constants `used` reach, each after the programs its own names reach, in the order they were
