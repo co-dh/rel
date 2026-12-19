@@ -685,6 +685,62 @@ theorem estIff {A : Obj} (Q : A ⟶ A) (S : A.P.El) (x : A.El) :
     est Q S x ↔ x ∈ (S : Finset A.El) ∧ ∀ c ∈ (S : Finset A.El), Q x c ∨ x = c := by
   simp [est, rel_den, rel_hom, Relation.Comp, flip, Lang.elemsDen, Core.Rel.graph, Lang.memDen, Obj.mem_elems]
 
+/-- `val (d :: x)` adds `d·10^|x|` to the numerator of `val x` -/
+theorem valConsTo {d : Int64} {x : Num.L.El} {r : Real.El} (hd : 0 ≤ d.toInt ∧ d.toInt ≤ 9)
+    (hx : ∀ c ∈ x, 0 ≤ c.toInt ∧ c.toInt ≤ 9) (hl : x.length ≤ 12) (h : val (d :: x) r) :
+    ∃ r', val x r' ∧ r.1.toInt = d.toInt * 10 ^ x.length + r'.1.toInt := by
+  obtain ⟨r', hv', hs⟩ := (valCons d x r).1 h
+  obtain ⟨g2, g1, g3⟩ := valB x r' hx (by omega) hv'
+  have hD : r'.2.toInt ≤ 10 ^ 12 := by
+    rw [g2]; have := Nat.pow_le_pow_right (by decide : 10 > 0) hl; exact_mod_cast this
+  have hD0 : (0 : Int) < r'.2.toInt := by rw [g2]; exact Int.pow_pos (by decide)
+  obtain ⟨f1, -⟩ := (shiftIff d r' r hd ⟨g1, by omega⟩ ⟨hD0, by omega⟩).1 hs
+  exact ⟨r', hv', by rw [f1, g2]⟩
+
+/-- (10.4d) every `interval n` of `U` holds a decimal of 5 digits, `m = ⌊(2n−1)·10⁵/w⌋ + 1`: its width `2·10⁵/w`
+    exceeds `1/10⁵` -/
+theorem texFive {n : Int64} (hn : 0 ≤ n.toInt ∧ n.toInt ≤ 65535) {s : Ix.El} (hs : interval n s) :
+    ∃ y, Dec y y ∧ y.length = 5 ∧ ∃ r, val y r ∧ inrange s r := by
+  obtain ⟨e1, e2, -⟩ := intervalTo hn hs
+  generalize hm : ((2 * n.toInt - 1) * 100000 : Int) / (131072 : Int) + 1 = m
+  have hM0 : 0 ≤ m := by omega
+  have hM1 : m < 100000 := by omega
+  have g : ∀ v : Int, 0 ≤ v → v ≤ 9 → (Int64.ofInt v).toInt = v := fun v h0 h9 =>
+    Int64.toInt_ofInt_of_le (by omega) (by omega)
+  have ga := g (m / 10000) (by omega) (by omega); have gb := g (m / 1000 % 10) (by omega) (by omega)
+  have gc := g (m / 100 % 10) (by omega) (by omega); have gd := g (m / 10 % 10) (by omega) (by omega)
+  have ge := g (m % 10) (by omega) (by omega)
+  let y : Num.L.El := [Int64.ofInt (m / 10000), Int64.ofInt (m / 1000 % 10), Int64.ofInt (m / 100 % 10),
+    Int64.ofInt (m / 10 % 10), Int64.ofInt (m % 10)]
+  have hy : ∀ c ∈ y, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := by
+    simp only [y, List.mem_cons, List.not_mem_nil, or_false]
+    rintro c (rfl | rfl | rfl | rfl | rfl) <;> omega
+  obtain ⟨r, hv⟩ := valE y hy (by simp [y])
+  obtain ⟨g2, g1, g3⟩ := valB y r hy (by simp [y]) hv
+  have hd : ∀ v : Int, 0 ≤ v → v ≤ 9 → 0 ≤ (Int64.ofInt v).toInt ∧ (Int64.ofInt v).toInt ≤ 9 := fun v h0 h9 => by
+    rw [g v h0 h9]; omega
+  have m4 : ∀ c ∈ y.tail, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := fun c hc => hy c (List.mem_of_mem_tail hc)
+  have m3 : ∀ c ∈ y.tail.tail, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := fun c hc => m4 c (List.mem_of_mem_tail hc)
+  have m2 : ∀ c ∈ y.tail.tail.tail, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := fun c hc => m3 c (List.mem_of_mem_tail hc)
+  have m1 : ∀ c ∈ y.tail.tail.tail.tail, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := fun c hc => m2 c (List.mem_of_mem_tail hc)
+  have m0 : ∀ c ∈ y.tail.tail.tail.tail.tail, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := fun c hc => m1 c (List.mem_of_mem_tail hc)
+  obtain ⟨r1, v1, h1⟩ := valConsTo (hd (m / 10000) (by omega) (by omega)) m4 (by simp [y]) hv
+  obtain ⟨r2, v2, h2⟩ := valConsTo (hd (m / 1000 % 10) (by omega) (by omega)) m3 (by simp [y]) v1
+  obtain ⟨r3, v3, h3⟩ := valConsTo (hd (m / 100 % 10) (by omega) (by omega)) m2 (by simp [y]) v2
+  obtain ⟨r4, v4, h4⟩ := valConsTo (hd (m / 10 % 10) (by omega) (by omega)) m1 (by simp [y]) v3
+  obtain ⟨r5, v5, h5⟩ := valConsTo (hd (m % 10) (by omega) (by omega)) m0 (by simp [y]) v4
+  obtain ⟨h6, -⟩ := (valNil r5).1 (by simpa [y] using v5)
+  simp only [y, List.tail_cons, List.length_cons, List.length_nil, ga, gb, gc, gd, ge, pow_zero, Int.mul_one, Nat.zero_add, Nat.reduceAdd, Int.reducePow] at h1 h2 h3 h4 h5
+  have q1 : (m / 1000 / 10 : Int) = m / 10000 := Int.ediv_ediv_of_nonneg (by decide)
+  have q2 : (m / 100 / 10 : Int) = m / 1000 := Int.ediv_ediv_of_nonneg (by decide)
+  have q3 : (m / 10 / 10 : Int) = m / 100 := Int.ediv_ediv_of_nonneg (by decide)
+  have hr1 : r.1.toInt = m := by omega
+  have hr2 : r.2.toInt = 100000 := by
+    rw [g2]; simp only [y, List.length_cons, List.length_nil, Nat.zero_add, Nat.reduceAdd, Int.reducePow]
+  refine ⟨y, (DecIff y y).2 ⟨rfl, hy, by simp [y]⟩, rfl, r, hv, (inrIff s r ⟨by omega, by omega, by omega⟩
+    ⟨by rw [hr2]; omega, by rw [hr2]; omega, by omega⟩ ⟨by rw [hr2]; omega, by rw [hr2]; omega, by omega⟩).2 ⟨?_, ?_⟩⟩ <;>
+    rw [hr1, hr2] <;> clear h1 h2 h3 h4 h5 q1 q2 q3 g1 g2 g3 hy hd m0 m1 m2 m3 m4 ga gb gc gd ge <;> omega
+
 /-- (10.4d) `hT`: on `P`, the shortest answer of `H` is a shortest decimal in the interval -/
 theorem texT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R := by
   rintro s x ⟨s', hP, S, hS, hx⟩
@@ -708,6 +764,17 @@ theorem texT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) �
       · exact le_trans ((RIff x w).1 h).1 hwl
       · exact hwl
     · omega
+
+/-- (10.4d) on `U` the shortest decimal in `interval n` has at most 5 digits (`texFive`), so the bound of 13 that
+    `Dec` and the budget set never changes the answer -/
+theorem texShortest {n : Int64} (hn : 0 ≤ n.toInt ∧ n.toInt ≤ 65535) {x : Num.L.El}
+    (h : (interval ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R) n x) : x.length ≤ 5 := by
+  obtain ⟨s, hs, S, hS, hx⟩ := h
+  obtain ⟨y, hy, hl, r, hv, hin⟩ := texFive hn hs
+  obtain ⟨-, hmin⟩ := (estIff R S x).1 hx
+  rcases hmin y ((Lang.lamSet_iff _ _ _ |>.1 hS y).2 ⟨r, hin, y, hy, hv⟩) with h | rfl
+  · exact hl ▸ ((RIff x y).1 h).1
+  · exact hl.le
 
 /-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with every premise discharged -/
 theorem texLawsState :
