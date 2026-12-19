@@ -104,7 +104,7 @@ def steps : Obj.one ⟶ (Para Word).L := X ≫ ⦇step ok 𝟙⦈
 /-- the white space of a line of width 1 -/
 def white1 : Obj.one ⟶ Num := one ≫ white
 
-/-- error: #rel_compile: `Rel.Programs.Paragraph.paragraph`: the source of the fold's step: found W×[μ], expected [μ]×?76088; with the number checks left to each use: the source of the fold's step: found W×[μ], expected [μ]×?76426
+/-- error: #rel_compile: `Rel.Programs.Paragraph.paragraph`: the source of the fold's step: found W×[μ], expected [μ]×?76141; with the number checks left to each use: the source of the fold's step: found W×[μ], expected [μ]×?76479
 ---
 error: #rel_compile: `Rel.Programs.Paragraph.R`: the converse of `Rel.Programs.Paragraph.prog.try.Prelude.prelude.fold1.form.«1».«1».num.«0».«2»` does not run on demand, so R° reads R whole: μ has no universe; compose a set of its elements before it (§a)
 ---
