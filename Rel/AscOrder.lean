@@ -1,6 +1,6 @@
 module
 
- public import Rel.Run.Order
+ public import Rel.ObjOrder
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section
@@ -71,5 +71,46 @@ def distinctDen {B : Obj} (T : Obj.El .long → B.El → Prop) (j : Obj.El .long
 `j`-th pair `(c i, i)` in `Obj.lt` order, lexicographic, so ties go by position (`ascDen` of the pairs). -/
 def iascDen {I B : Obj} (T : I.El → B.El → Prop) (j : Int64) (i : I.El) : Prop :=
   ∃ v, ascDen (.prod B I) (fun p => T p.2 p.1) j (v, i)
+
+/-- **`iasc(T) T` on a coreflexive `T` is `asc(T)`**: the pairs `(T i, i)` of a coreflexive are the `(b, b)`, in the
+order of `b` (`Obj.lt_prod`), so the position of the `j`-th is the `j`-th element of `dom T`. Off a coreflexive it
+fails: `7 3 7` sorts to `3 7 7`, where the set numbering is `3 7`. -/
+theorem iascDen_corefl {B : Obj} {T : B.El → B.El → Prop} (hT : ∀ a b, T a b → a = b) :
+    (fun j b => ∃ i, iascDen T j i ∧ T i b) = ascDen B fun b => ∃ c, T b c := by
+  have diag : ∀ a b : B.El, (Obj.prod B B).lt (a, a) (b, b) ↔ B.lt a b := fun a b =>
+    (Obj.lt_prod B B a b a b).trans ⟨fun h => h.elim id (·.2), .inl⟩
+  funext j b; apply propext
+  constructor
+  · rintro ⟨i, ⟨v, ys, hp, hm, k, hk, rfl⟩, hib⟩
+    obtain rfl := hT _ _ hib
+    have hd : ∀ p ∈ ys, p.2 = p.1 := fun p h => hT _ _ ((hm p).1 h)
+    refine ⟨ys.map Prod.snd, List.pairwise_map.2 (hp.imp_of_mem fun {p q} hp' hq' h => ?_), fun a => ?_, k, ?_, rfl⟩
+    · obtain ⟨p₁, p₂⟩ := p; obtain ⟨q₁, q₂⟩ := q
+      obtain rfl : p₂ = p₁ := hd _ hp'; obtain rfl : q₂ = q₁ := hd _ hq'
+      exact (diag _ _).1 h
+    · constructor
+      · intro h
+        obtain ⟨p, hpm, rfl⟩ := List.mem_map.1 h
+        exact ⟨p.1, (hm p).1 hpm⟩
+      · rintro ⟨c, hc⟩
+        obtain rfl := hT _ _ hc
+        exact List.mem_map.2 ⟨(a, a), (hm (a, a)).2 hc, rfl⟩
+    · rw [List.getElem?_map, hk]; rfl
+  · rintro ⟨ys, hp, hm, k, hk, rfl⟩
+    obtain ⟨c, hc⟩ := (hm b).1 (List.mem_of_getElem? hk)
+    obtain rfl := hT _ _ hc
+    refine ⟨b, ⟨b, ys.map fun a => (a, a), List.pairwise_map.2 (hp.imp fun h => (diag _ _).2 h), fun p => ?_, k,
+      by rw [List.getElem?_map, hk]; rfl, rfl⟩, hc⟩
+    obtain ⟨p₁, p₂⟩ := p
+    constructor
+    · intro h
+      obtain ⟨a, ha, e⟩ := List.mem_map.1 h
+      simp only [Prod.mk.injEq] at e; obtain ⟨rfl, rfl⟩ := e
+      obtain ⟨c', hc'⟩ := (hm a).1 ha
+      have e := hT _ _ hc'; subst e
+      exact hc'
+    · intro h
+      have e : p₂ = p₁ := hT _ _ h; subst e
+      exact List.mem_map.2 ⟨p₂, (hm p₂).2 ⟨p₂, h⟩, rfl⟩
 
 end Rel

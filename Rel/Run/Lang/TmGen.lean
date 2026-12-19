@@ -515,15 +515,39 @@ def Tm.keep? : {A B : Obj} → Tm A B → Option ((n : USize) → Vals A n → S
     pure fun n x s => do let (y, s₁) ← f n x s; g n y s₁
   | _, _, t => t.filt?.map fun f n x s => do let (y, m) ← f n x s; pure (y, ← Surv.narrow n s m)
 
+/-- `f` is `asc` waiting for its set `S : B ⟶ B`: the row `ascRow`, or the prelude's `asc(S) ≜ iasc(S) S` as the call
+    a program's `asc` lowers to (`ascRow` is not written), its row `iascRow`, each by symbol and objects. On a
+    coreflexive `S` (`pull`, `ran`) both mean the numbering of `dom S` (`iascDen_corefl`), the row the fusions read. -/
+inductive Tm.AscFn {B : Obj} : Tm .long B → Prop
+  | row {a : Prim} (ha : a.sym = ascRow.sym ∧ a.objs .long B [(B, B)] = ascRow.objs .long B [(B, B)]) : Tm.AscFn (.prim a)
+  | call {i : Prim} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
+      (hi : i.sym = iascRow.sym ∧ i.objs .long B [(B, B)] = iascRow.objs .long B [(B, B)]) :
+      Tm.AscFn (.call [k] c cv os (.comp (B := B) (.arg (C := B) (D := B) (.prim i) (.var (A := B) (B := B) k))
+        (.var (A := B) (B := B) k)))
+
+/-- `f` as `Tm.AscFn` matches it. -/
+def Tm.ascFn? {B : Obj} (f : Tm .long B) : Option (PLift (Tm.AscFn f)) :=
+  match f with
+  | .prim a => if h : a.sym = ascRow.sym ∧ a.objs .long B [(B, B)] = ascRow.objs .long B [(B, B)] then some ⟨.row h⟩
+    else none
+  | .call [k] _ _ _ (.comp (B := M) (.arg (C := C) (D := D) (.prim i) (.var j)) (.var j')) =>
+    if hi : i.sym = iascRow.sym ∧ i.objs .long B [(B, B)] = iascRow.objs .long B [(B, B)] then
+      if h : M = B ∧ C = B ∧ D = B ∧ k = j ∧ k = j' then by
+        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+        exact some ⟨.call hi⟩
+      else none
+    else none
+  | _ => none
+
 /-- `b` is the body of `filterBy(p, x) ≜ dom(x) asc(pull(x, p)) x` (`Rel/Programs/Frame`), `x` the variable `kx` at
-    `ℕ ⟶ B` and `p` the variable `kp ≠ kx` at `B ⟶ B`, its rows `domRow`, `ascRow`, `pullRow` by symbol and objects. -/
+    `ℕ ⟶ B` and `p` the variable `kp ≠ kx` at `B ⟶ B`, its rows `domRow`, `pullRow` by symbol and objects, `asc` as `Tm.AscFn`. -/
 inductive Tm.FilterBody {B : Obj} (kp kx : Nat) : Tm .long B → Prop
-  | mk {d a p : Prim} (hne : kp ≠ kx)
+  | mk {d p : Prim} {a : Tm .long .long} (hne : kp ≠ kx)
       (hd : d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)])
-      (ha : a.sym = ascRow.sym ∧ a.objs .long .long [(.long, .long)] = ascRow.objs .long .long [(.long, .long)])
+      (ha : Tm.AscFn a)
       (hp : p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)]) :
       Tm.FilterBody kp kx (.comp (B := .long) (.comp (B := .long) (.arg (.prim d) (.var (A := .long) (B := B) kx))
-        (.arg (C := .long) (D := .long) (.prim a) (.arg (.arg (.prim p) (.var (A := .long) (B := B) kx))
+        (.arg (C := .long) (D := .long) a (.arg (.arg (.prim p) (.var (A := .long) (B := B) kx))
           (.var (A := B) (B := B) kp))))
         (.var (A := .long) (B := B) kx))
 
@@ -531,16 +555,17 @@ inductive Tm.FilterBody {B : Obj} (kp kx : Nat) : Tm .long B → Prop
 def Tm.filterBody? {B : Obj} (kp kx : Nat) (b : Tm .long B) : Option (PLift (Tm.FilterBody kp kx b)) :=
   match b with
   | .comp (B := M) (.comp (B := M') (.arg (C := C₁) (D := D₁) (.prim d) (.var j₁))
-      (.arg (C := C₂) (D := D₂) (.prim a) (.arg (C := C₃) (D := D₃) (.arg (C := C₄) (D := D₄) (.prim p) (.var j₂))
+      (.arg (C := C₂) (D := D₂) a (.arg (C := C₃) (D := D₃) (.arg (C := C₄) (D := D₄) (.prim p) (.var j₂))
         (.var j₃)))) (.var j₄) =>
     if h : M = .long ∧ M' = .long ∧ C₁ = .long ∧ B = D₁ ∧ C₂ = .long ∧ D₂ = .long ∧ B = C₃ ∧ B = D₃ ∧ C₄ = .long ∧
         B = D₄ ∧ kx = j₁ ∧ kx = j₂ ∧ kp = j₃ ∧ kx = j₄ then by
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-      exact if hx : kp ≠ kx ∧
-          (d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)]) ∧
-          (a.sym = ascRow.sym ∧ a.objs .long .long [(.long, .long)] = ascRow.objs .long .long [(.long, .long)]) ∧
-          (p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)])
-        then some ⟨.mk hx.1 hx.2.1 hx.2.2.1 hx.2.2.2⟩ else none
+      exact match Tm.ascFn? a with
+        | some ⟨ha⟩ => if hx : kp ≠ kx ∧
+            (d.sym = domRow.sym ∧ d.objs .long .long [(.long, B)] = domRow.objs .long .long [(.long, B)]) ∧
+            (p.sym = pullRow.sym ∧ p.objs .long .long [(.long, B), (B, B)] = pullRow.objs .long .long [(.long, B), (B, B)])
+          then some ⟨.mk hx.1 hx.2.1 ha hx.2.2⟩ else none
+        | none => none
     else none
   | _ => none
 
@@ -624,15 +649,14 @@ def Tm.compGen {A B C : Obj} (S : Tm B C) (r : Rel A B)
 
 /-- `b` is the body of `innerJoin(a, b, x, y) ≜ asc(ran(⟨𝟙, x a (y b)°⟩)) ⟨π₁ x, π₂ y⟩` (`Rel/Programs/FrameJoin`):
     `x`, `y` the variables `kx`, `ky` at `ℕ ⟶ B`, `ℕ ⟶ D`, `a`, `b` the variables `ka`, `kb` at `B ⟶ K`, `D ⟶ K`, the four
-    distinct, its rows `ascRow`, `ranRow` by symbol and objects. -/
+    distinct, its row `ranRow` by symbol and objects, `asc` as `Tm.AscFn`. -/
 inductive Tm.JoinBody {B D K : Obj} (ka kb kx ky : Nat) : Tm .long (.prod B D) → Prop
-  | mk {s r : Prim} (hne : ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky)
-      (hs : s.sym = ascRow.sym ∧ s.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)] =
-        ascRow.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)])
+  | mk {r : Prim} {s : Tm .long (.prod .long .long)} (hne : ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky)
+      (hs : Tm.AscFn s)
       (hr : r.sym = ranRow.sym ∧ r.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)] =
         ranRow.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)]) :
       Tm.JoinBody ka kb kx ky (.comp (B := .prod .long .long)
-        (.arg (C := .prod .long .long) (D := .prod .long .long) (.prim s)
+        (.arg (C := .prod .long .long) (D := .prod .long .long) s
           (.arg (C := .long) (D := .prod .long .long) (.prim r)
             (.pair .id (.comp (.comp (.var (A := .long) (B := B) kx) (.var (B := K) ka))
               (.conv (.comp (.var (A := .long) (B := D) ky) (.var (B := K) kb)))))))
@@ -642,19 +666,19 @@ inductive Tm.JoinBody {B D K : Obj} (ka kb kx ky : Nat) : Tm .long (.prod B D) �
 def Tm.joinBody? {B D K : Obj} (ka kb kx ky : Nat) (b : Tm .long (.prod B D)) :
     Option (PLift (Tm.JoinBody (K := K) ka kb kx ky b)) :=
   match b with
-  | .comp (.arg (C := P₁) (D := P₂) (.prim s) (.arg (C := N₁) (.prim r)
+  | .comp (B := .prod B₂ D₂) (.arg (C := P₁) (D := P₂) s (.arg (C := N₁) (.prim r)
       (.pair .id (.comp (B := K₁) (.comp (B := B₁) (.var j₁) (.var j₂))
         (.conv (.comp (A := M₀) (B := D₁) (.var j₃) (.var j₄)))))))
-      (.pair (.comp (B := B₂) .outl (.var j₅)) (.comp (B := D₂) .outr (.var j₆))) =>
+      (.pair (.comp .outl (.var j₅)) (.comp .outr (.var j₆))) =>
     if h : B₂ = .long ∧ D₂ = .long ∧ P₁ = .prod .long .long ∧ P₂ = .prod .long .long ∧ N₁ = .long ∧ M₀ = .long ∧
         K₁ = K ∧ B₁ = B ∧ D₁ = D ∧ kx = j₁ ∧ ka = j₂ ∧ ky = j₃ ∧ kb = j₄ ∧ kx = j₅ ∧ ky = j₆ then by
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
-      exact if hx : (ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky) ∧
-          (s.sym = ascRow.sym ∧ s.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)] =
-            ascRow.objs .long (.prod .long .long) [(.prod .long .long, .prod .long .long)]) ∧
-          (r.sym = ranRow.sym ∧ r.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)] =
-            ranRow.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)])
-        then some ⟨.mk hx.1 hx.2.1 hx.2.2⟩ else none
+      exact match Tm.ascFn? s with
+        | some ⟨hs⟩ => if hx : (ka ≠ kb ∧ ka ≠ kx ∧ ka ≠ ky ∧ kb ≠ kx ∧ kb ≠ ky ∧ kx ≠ ky) ∧
+            (r.sym = ranRow.sym ∧ r.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)] =
+              ranRow.objs (.prod .long .long) (.prod .long .long) [(.long, .prod .long .long)])
+          then some ⟨.mk hx.1 hs hx.2⟩ else none
+        | none => none
     else none
   | _ => none
 
