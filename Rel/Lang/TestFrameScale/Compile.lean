@@ -1,4 +1,4 @@
-module public import Rel.Lang.RelCompile
+module 
 public import Rel.Lang.TestFrameScale
 public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Lang.TestFrameScale public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 

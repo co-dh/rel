@@ -1,4 +1,4 @@
-module public import Rel.Programs.CSP.Compile public meta import Rel.Programs.CSP.Compile @[expose] public section
+module public import Rel.Programs.CSP.Compile public meta import Rel.Programs.CSP.Compile public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! # Sudoku path consistency (AIMA §6.2.3), 9×9
 

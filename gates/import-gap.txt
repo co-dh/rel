@@ -1,160 +1,58 @@
 -- <module> <imported module>: a use the index does not show, found by the build; one per line
-Rel.KernelSpec.AlpConcat Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
-Rel.KernelSpec.Chain Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
-Rel.KernelSpec.ScanOver Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
-Rel.KernelSpec.Where Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
-Rel.KernelSpec.Structural Rel.Kernel.Structural -- `open Rel.Kernel` needs an imported module declaring in that namespace
-Rel.KernelSpec.Assign Rel.Kernel.Structural -- `open Rel.Kernel` needs an imported module declaring in that namespace
-Rel.KernelSpec.FindMember Rel.Kernel.Search -- `open Rel.Kernel` needs an imported module declaring in that namespace
-Rel.Kernel.Cast Rel.Kernel.Value -- `#guard` terms: the index has no use rows for a term an evaluating command elaborates
-Rel.KernelSpec.ScanOver Rel.Kernel.Scan -- `open Rel.Kernel.Scan` needs an imported module declaring in that namespace
-Rel.Run.Core Rel.Kernel.Dep.Monadic -- implicit instance `Rel.Dep.instInhabitedCarrier` (`default : Carrier t`): the index has no row for a synthesized instance argument
+-- names read as strings from the environment: no static reader sees them
 Rel.RepChecks.RunOnly Rel.Kernel.Coc -- `run_meta` reads the environment for declaration names written as strings: no use rows
-Rel.Run.Lang.GenK Rel.Run.Lang.Gen -- `namespace Gen` opened by name
-Rel.Run.Lang.GenK Rel.Run.Lang.Syntax meta -- a `run_meta`/`#eval` term reads `prims` at the meta phase
--- the build named a missing namespace (`open Rel.Prelude`, `Rel.Rep`, `Rel.Core.Rel`, `Rel.Lang.Embed`) or a certificate import (`Rel.Lang.GenSound`) the index has no row for: these files keep their old import closure
-Rel.KernelWF.Read * -- namespace opens / rel_program certificates
-Rel.RepChecks.Struct * -- namespace opens / rel_program certificates
-Rel.Programs.CSP * -- namespace opens / rel_program certificates
-Rel.Programs.Aop.A4_1 * -- namespace opens / rel_program certificates
-Rel.Programs.Aop.A8_1 * -- namespace opens / rel_program certificates
-Rel.Programs.Aop.A6_5 * -- namespace opens / rel_program certificates
-Rel.Programs.Aop.S2_20 * -- namespace opens / rel_program certificates
-Rel.Programs.Aop.A5_7 * -- namespace opens / rel_program certificates
-Rel.Programs.Aop.A6_1_RelSet * -- namespace opens / rel_program certificates
-Rel.Programs.Aop.S2_30 * -- namespace opens / rel_program certificates
-Rel.Programs.CSP.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.FrameGroupCalc.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestRelDisk * -- namespace opens / rel_program certificates
-Rel.Programs.SudokuAC.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestSchema * -- namespace opens / rel_program certificates
-Rel.Lang.TestSymDiv * -- namespace opens / rel_program certificates
-Rel.Programs.FrameJoinCalc.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.FrameStatCalc.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.FrameCalc.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.Prelude.Lean.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestSchemaDisk * -- namespace opens / rel_program certificates
-Rel.Programs.Wumpus.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.Blocks.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.FrameRandCalc.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestLPlus * -- namespace opens / rel_program certificates
-Rel.Lang.TestRelInfix * -- namespace opens / rel_program certificates
-Rel.Programs.Paragraph.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestSums * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameText * -- namespace opens / rel_program certificates
-Rel.Lang.TestGenericLit * -- namespace opens / rel_program certificates
-Rel.Programs.PartyCalc.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestFixFold * -- namespace opens / rel_program certificates
-Rel.Lang.TestCompileObjErr * -- namespace opens / rel_program certificates
-Rel.Lang.TestDateLit * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameBench.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.Mss.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestCompileObj * -- namespace opens / rel_program certificates
-Rel.Lang.TestSum * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameQuery.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestArcs * -- namespace opens / rel_program certificates
-Rel.Programs.Edit.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestAtomLit * -- namespace opens / rel_program certificates
-Rel.Lang.Test.ObjVars * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameScale.Compile * -- namespace opens / rel_program certificates
-Rel.Lang.TestLiftDiv * -- namespace opens / rel_program certificates
-Rel.Lang.Test.AC * -- namespace opens / rel_program certificates
-Rel.Lang.TestFloatObj * -- namespace opens / rel_program certificates
-Rel.Lang.Test.ArithLifted * -- namespace opens / rel_program certificates
-Rel.Lang.TestFloatArith * -- namespace opens / rel_program certificates
-Rel.Lang.TestCast * -- namespace opens / rel_program certificates
-Rel.Lang.Test.FoldsLifted * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Kern2 * -- namespace opens / rel_program certificates
-Rel.Lang.Test.FixTree * -- namespace opens / rel_program certificates
-Bench.MuGrow * -- namespace opens / rel_program certificates
-Rel.Programs.AllBy * -- namespace opens / rel_program certificates
-Rel.Programs.AnyPull * -- namespace opens / rel_program certificates
-Rel.Lang.TestRelCompile * -- namespace opens / rel_program certificates
-Rel.Programs.Circuit * -- namespace opens / rel_program certificates
-Bench.Blocks * -- namespace opens / rel_program certificates
-Rel.Programs.JobShop * -- namespace opens / rel_program certificates
-Rel.Programs.Tardy * -- namespace opens / rel_program certificates
-Rel.Lang.TestFixCata * -- namespace opens / rel_program certificates
-Bench.Quicksort * -- namespace opens / rel_program certificates
-Rel.Programs.Selsort * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrame * -- namespace opens / rel_program certificates
-Rel.Lang.TestPositions * -- namespace opens / rel_program certificates
-Rel.Lang.TestUnbounded * -- namespace opens / rel_program certificates
-Rel.Lang.Test.RoundTrip * -- namespace opens / rel_program certificates
-Rel.Lang.TestFusedM * -- namespace opens / rel_program certificates
-Rel.Lang.TestAsc * -- namespace opens / rel_program certificates
-Rel.Programs.Tex * -- namespace opens / rel_program certificates
-Rel.Lang.TestTopProd * -- namespace opens / rel_program certificates
-Rel.Lang.Test.ListsLifted * -- namespace opens / rel_program certificates
-Rel.Lang.Test.TakeDrop * -- namespace opens / rel_program certificates
-Bench.Chess * -- namespace opens / rel_program certificates
-Rel.Lang.TestDemand * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Orders * -- namespace opens / rel_program certificates
-Rel.Lang.TestHylo * -- namespace opens / rel_program certificates
-Rel.Programs.Chess * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Prelude * -- namespace opens / rel_program certificates
-Rel.Lang.Test.KernMap * -- namespace opens / rel_program certificates
-Rel.Lang.Test.FoldBase * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Folds * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Lists * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Fixpoints * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Literals * -- namespace opens / rel_program certificates
-Rel.Lang.Test.KernRows * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Kern45 * -- namespace opens / rel_program certificates
-Rel.Lang.Test.FixObj * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Arith * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Kern68 * -- namespace opens / rel_program certificates
-Rel.Lang.Test.TwoIdx * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Chs * -- namespace opens / rel_program certificates
-Rel.Lang.Test.OrdersFam * -- namespace opens / rel_program certificates
-Rel.Lang.Test.Kern9 * -- namespace opens / rel_program certificates
-Rel.Programs.Knapsack.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.Prefix * -- namespace opens / rel_program certificates
-Bench.Edit * -- namespace opens / rel_program certificates
-Bench.FrameBound * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameLift * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameBound * -- namespace opens / rel_program certificates
-Bench.CmpMeet * -- namespace opens / rel_program certificates
-Rel.Lang.TestRelIO * -- namespace opens / rel_program certificates
-Rel.Lang.TestFramePos * -- namespace opens / rel_program certificates
-Rel.Lang.TestNullMaxMin * -- namespace opens / rel_program certificates
-Rel.Lang.TestCmpMeet * -- namespace opens / rel_program certificates
-Rel.Programs.FrameGroupCalcTest * -- namespace opens / rel_program certificates
-Rel.Lang.TestGenericNum * -- namespace opens / rel_program certificates
-Rel.Programs.Detab.Compile * -- namespace opens / rel_program certificates
-Rel.Programs.OddEvenJump * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameGroup * -- namespace opens / rel_program certificates
-Rel.Lang.TestPivotDisk * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameCols * -- namespace opens / rel_program certificates
-Rel.Programs.FrameCalcTest * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameSchema * -- namespace opens / rel_program certificates
-Rel.Programs.FrameJoinCalcTest * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameRand * -- namespace opens / rel_program certificates
-Rel.Lang.TestGenericN * -- namespace opens / rel_program certificates
-Bench.Tick * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameNull * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameTyped * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameApp.Compile * -- namespace opens / rel_program certificates
-Bench.FrameQuery * -- namespace opens / rel_program certificates
-Rel.Lang.TestFrameStat * -- namespace opens / rel_program certificates
-Bench.FrameScale * -- namespace opens / rel_program certificates
-Bench.FrameBench * -- namespace opens / rel_program certificates
-Rel.Lang.GenSoundTest * -- namespace opens / rel_program certificates
-Rel.Programs.Domino * -- namespace opens / rel_program certificates
-Rel.Programs.Quicksort * -- namespace opens / rel_program certificates
--- `rel_program` / `#rel_compile` need `Rel.Lang.GenSound` imported by name (the certificate's `Tm.shareOK_iff`); the elaborator names it, the index has no row
-Rel.Lang.TestRelDisk Rel.Lang.GenSound -- rel_program certificate
-Rel.Lang.TestRelInfix Rel.Lang.GenSound -- rel_program certificate
-Rel.Lang.TestSchemaDisk Rel.Lang.GenSound -- rel_program certificate
-Rel.Programs.Prelude.Lean.Compile Rel.Lang.GenSound -- rel_program certificate
-Rel.Lang.TestSum Rel.Lang.GenSound -- rel_program certificate
-Rel.Programs.SudokuPC Rel.Lang.GenSound -- rel_program certificate
-Bench.SudokuPC9 Rel.Lang.GenSound -- rel_program certificate
-Rel.Lang.GenSoundTest * -- reads every registered program: needs the whole old closure (registry state)
 Rel.Programs.SudokuPC * -- `#rel_compile` resolves prelude names (`ne`) through the old closure
 Bench.SudokuPC9 * -- same
+-- registry side effects: a reader of every entry of an extension needs every module that adds one
+Rel.Lang.GenSoundTest * -- reads every registered program: needs the whole old closure (registry state)
 Rel.Lang.AllPrograms * -- an aggregator imported for the registry each module fills as a side effect; no use row names them
 Bench.Blocks * -- rel_module defs register only when RelCompile is a public import; GenSoundTest reads the registry
-Rel.Programs.Blocks.Compile Rel.Lang.GenSound -- rel_program certificate
-Bench.Blocks Rel.Lang.GenSound -- rel_program certificate
 Rel.Lang.Test * -- aggregates the test modules for their registry entries (GenSoundTest reads them through AllPrograms)
+-- `#rel_compile` resolves a `.rel` name by string lookup in the environment: no info node, so no use row
+Rel.Lang.TestFrameTyped *
+Bench.Chess *
+Bench.CmpMeet *
+Bench.FrameBound *
+Bench.SudokuPC9 *
+Bench.Tick *
+Rel.Lang.TestCmpMeet *
+Rel.Lang.TestFrameBound *
+Rel.Lang.TestFrameCols *
+Rel.Lang.TestFrameGroup *
+Rel.Lang.TestFrameLift *
+Rel.Lang.TestNullMaxMin *
+Rel.Lang.TestPivotDisk *
+Rel.Lang.TestRelIO *
+Rel.Programs.AllBy *
+Rel.Programs.AnyPull *
+Rel.Programs.Blocks.Compile *
+Rel.Programs.Chess *
+Rel.Programs.FrameGroupCalcTest *
+Rel.Programs.FrameJoinCalcTest *
+Rel.Programs.FrameStatCalc.Compile *
+Rel.Programs.JobShop *
+Rel.Programs.SudokuAC.Compile *
+Rel.Programs.SudokuPC *
+Rel.Programs.Tardy *
+Rel.RepChecks.Struct *
+-- `#rel_compile` picks prelude rows from the registry the imports fill (registry side effect): fewer imports, other rows
+Rel.Lang.Test.Chs *
+Rel.Lang.Test.FixObj *
+Rel.Lang.Test.FoldBase *
+Rel.Lang.Test.Folds *
+Rel.Lang.Test.Kern45 *
+Rel.Lang.Test.KernMap *
+Rel.Lang.Test.Lists *
+Rel.Lang.Test.RoundTrip *
+Rel.Lang.TestFloatArith *
+Rel.Lang.TestGenericNum *
+Rel.Lang.TestPositions *
+Rel.Lang.TestRelCompile *
+Rel.Programs.Mss.Compile *
+Rel.Programs.OddEvenJump *
+Rel.Programs.Selsort *
+Rel.Programs.Tex *
+-- `#rel_compile` synthesizes `OfNat` in terms it builds itself, outside the info tree: no use row
+Rel.Lang.TestFusedM *
+-- `simp` reads its lemma set from the `@[simp]` registry the imports fill: fewer imports, another residue
+Rel.Lang.TestFrame *

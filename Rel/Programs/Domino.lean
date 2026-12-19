@@ -1,4 +1,4 @@
-module public import Rel.Lang.RelCompile
+module 
 public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Programs.Aop.A5_1
 public import Rel.Lang.PreludeLeanDen public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Aop.A5_1 public meta import Rel.Lang.PreludeLeanDen @[expose] public section

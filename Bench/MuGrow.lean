@@ -1,5 +1,5 @@
 module public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+ public meta import Rel.Lang.RelCompile  public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
 rel_module
 
