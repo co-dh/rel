@@ -521,6 +521,35 @@ theorem texP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr] := by
   · simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inr, Core.Rel.rprodMap]
     exact Or.inr (PStep hP hT)
 
+/-- `Dec` pointwise: a coreflexive on decimals of at most 13 digits `0…9` -/
+theorem DecIff (x y : Num.L.El) : Dec x y ↔ y = x ∧ (∀ d ∈ x, 0 ≤ d.toInt ∧ d.toInt ≤ 9) ∧ x.length ≤ 13 := by
+  have hw : ∀ (l : Num.L.El) (v : Int64), (Row.length : Num.L ⟶ Obj.long) l v ↔ v.toInt = l.length :=
+    fun l v => (lengthWord_iff (A := Num) l v).symm.trans eq_comm
+  have hd : ∀ d e : Int64, (𝟙 ⊓ digit° ≫ digit) d e ↔ e = d ∧ 0 ≤ d.toInt ∧ d.toInt ≤ 9 := fun d e => by
+    simp only [Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, digitIff]
+    constructor
+    · rintro ⟨rfl, -, h, -⟩; exact ⟨rfl, h⟩
+    · rintro ⟨rfl, h⟩; exact ⟨rfl, (), h, h⟩
+  have hl : ∀ x b : List Int64, List.Forall₂ (𝟙 ⊓ digit° ≫ digit) x b ↔ b = x ∧ ∀ d ∈ x, 0 ≤ d.toInt ∧ d.toInt ≤ 9 := by
+    intro x; induction x with
+    | nil => intro b; cases b <;> simp
+    | cons a x ih =>
+      intro b; rcases b with _ | ⟨c, b⟩
+      · exact ⟨fun h => (nomatch h), fun h => (nomatch h.1)⟩
+      · rw [List.forall₂_cons, hd, ih, List.cons.injEq, List.forall_mem_cons]
+        exact ⟨fun h => ⟨⟨h.1.1, h.2.1⟩, h.1.2, h.2.2⟩, fun h => ⟨⟨h.1.1, h.2.1⟩, h.1.2, h.2.2⟩⟩
+  simp only [Dec, dom, ran]; unfold L
+  simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, hw, lensIff]
+  constructor
+  · rintro ⟨b, hb, rfl, b1, ⟨b2, h2, rfl, -, h13, -⟩, -⟩
+    obtain ⟨rfl, h⟩ := (hl x b).1 hb
+    exact ⟨rfl, h, by omega⟩
+  · rintro ⟨hyx, h, h13⟩
+    subst hyx
+    have e := Int64.toInt_ofInt_of_le (n := (y.length : Int)) (by omega) (by omega)
+    exact ⟨y, (hl y y).2 ⟨rfl, h⟩, rfl, _, ⟨_, e, rfl, (), ⟨by omega, by omega⟩, by omega, by omega⟩,
+      ⟨_, e, rfl, (), ⟨by omega, by omega⟩, by omega, by omega⟩⟩
+
 /-- (10.4d) every answer of `H` on `P` is a decimal within the budget whose value lies in the state's interval -/
 theorem HSound : ∀ (x : Num.L.El) (s : Ix.El), P s s → H s x →
     (∀ d ∈ x, 0 ≤ d.toInt ∧ d.toInt ≤ 9) ∧ (x.length : Int) ≤ s.2.toInt ∧ ∃ r, val x r ∧ inrange s r
@@ -579,10 +608,110 @@ theorem HSound : ∀ (x : Num.L.El) (s : Ix.El), P s s → H s x →
         · have : (d.toInt * r'.2.toInt + r'.1.toInt) * 131072 = (131072 : Int) * (d.toInt * r'.2.toInt) + r'.1.toInt * 131072 := by ring
           omega
 
-/-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with the premises proved here discharged; the rest
-    (`hT`) is its open obligation. -/
-theorem texLawsState (hT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R) :
+/-- a state of `P` holding `0` stops: `[] ∈ H s` -/
+theorem HStop {s : Ix.El} (hP : P s s) (hp : s.1.1.toInt < 0) : H s [] := by
+  obtain ⟨-, h1, h2, h3, -⟩ := PTo hP
+  refine (HIff s []).2 (Or.inl ⟨rfl, Or.inl ⟨s, (stopIff s s).2 ⟨rfl, hp, h3, h1, h2⟩, (), trivial, ?_⟩⟩)
+  simp [rel_hom, Core.Rel.inl, Core.Rel.graph]
+
+/-- tex_short (B&dM p.262): a decimal `y` within the budget whose value lies in the interval of `s ∈ P` is no shorter
+    than some answer of `H` at `s`, given any answer `x` there (the digit `H` takes first) -/
+theorem HShort : ∀ (y : Num.L.El) (s : Ix.El) (x : Num.L.El) (r : Real.El), P s s → H s x →
+    (∀ d ∈ y, 0 ≤ d.toInt ∧ d.toInt ≤ 9) → (y.length : Int) ≤ s.2.toInt → val y r → inrange s r →
+    ∃ z, H s z ∧ z.length ≤ y.length
+  | [], s, x, r, hP, hx, _, hl, hv, hin => by
+    obtain ⟨e1, e2⟩ := (valNil r).1 hv
+    obtain ⟨b1, b2, b3, b4, b5, b6, -⟩ := PBound hP 0 (by simp at hl ⊢; omega)
+    simp only [pow_zero, Int.mul_one] at b1 b2 b4 b5
+    have I := (inrIff s r ⟨by omega, by omega, by omega⟩ ⟨by rw [e2]; omega, by rw [e2]; omega, b3⟩
+      ⟨by rw [e2]; omega, by rw [e2]; omega, b6⟩).1 hin
+    rw [e1, e2] at I
+    exact ⟨[], HStop hP (by omega), le_refl _⟩
+  | e :: y, s, x, r, hP, hx, hd, hl, hv, hin => by
+    obtain ⟨r', hv', hs⟩ := (valCons e y r).1 hv
+    have he := hd e (List.mem_cons_self ..)
+    have hy : ∀ c ∈ y, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := fun c hc => hd c (List.mem_cons_of_mem _ hc)
+    obtain ⟨-, h1, h2, h3, h4, v, hw, hwe⟩ := PTo hP
+    have hb := widBound hw
+    simp only [List.length_cons] at hl; push_cast at hl
+    obtain ⟨g2, g1, g3⟩ := valB y r' hy (by omega) hv'
+    have hD : (0 : Int) < r'.2.toInt := by rw [g2]; exact Int.pow_pos (by decide)
+    have hD12 : r'.2.toInt ≤ 10 ^ 12 := by
+      rw [g2]; have := Nat.pow_le_pow_right (by decide : 10 > 0) (show y.length ≤ 12 by omega); exact_mod_cast this
+    obtain ⟨f1, f2⟩ := (shiftIff e r' r he ⟨g1, by omega⟩ ⟨hD, by omega⟩).1 hs
+    by_cases hp : s.1.1.toInt < 0
+    · exact ⟨[], HStop hP hp, Nat.zero_le _⟩
+    rcases (HIff s x).1 hx with ⟨-, hT⟩ | ⟨d, x', t, -, hT, hx'⟩
+    · exact absurd (TInl hT).1 hp
+    obtain ⟨hd0, hd9, hk, hk13, u1, u2, u3, u4, u5⟩ := unstepTo (by omega) (by omega) (TInr hT)
+    have hPt := PStep hP hT
+    have g2r : r.2.toInt = 10 ^ (y.length + 1) := by rw [f2, g2, pow_succ]; ring
+    obtain ⟨d1, d2, d3, d4, d5, d6, d7⟩ := PBound hP (y.length + 1) (by omega)
+    rw [← g2r] at d1 d2 d4 d5 d7
+    have hC0 : 0 ≤ e.toInt * r'.2.toInt := Int.mul_nonneg he.1 (by omega)
+    have hC9 : e.toInt * r'.2.toInt ≤ 9 * r'.2.toInt := Int.mul_le_mul_of_nonneg_right he.2 (by omega)
+    have I := (inrIff s r ⟨by omega, by omega, d7⟩ ⟨d1, d2, d3⟩ ⟨d4, d5, d6⟩).1 hin
+    rw [f1, f2] at I
+    have k1 : s.1.1.toInt * (10 * r'.2.toInt) = 10 * (s.1.1.toInt * r'.2.toInt) := by ring
+    have k2 : s.1.2.toInt * (10 * r'.2.toInt) = 10 * (s.1.2.toInt * r'.2.toInt) := by ring
+    have k3 : (e.toInt * r'.2.toInt + r'.1.toInt) * 131072 = (131072 : Int) * (e.toInt * r'.2.toInt) + 131072 * r'.1.toInt := by ring
+    have k4 : t.1.1.toInt * r'.2.toInt = 10 * (s.1.1.toInt * r'.2.toInt) - 131072 * (d.toInt * r'.2.toInt) := by
+      rw [u1]; ring
+    have k5 : t.1.2.toInt * r'.2.toInt = 10 * (s.1.2.toInt * r'.2.toInt) - 131072 * (d.toInt * r'.2.toInt) := by
+      rw [u2]; ring
+    rw [k1, k2, k3] at I
+    rcases lt_trichotomy e.toInt d.toInt with hlt | heq | hgt
+    · have m : (e.toInt + 1) * r'.2.toInt ≤ d.toInt * r'.2.toInt := Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
+      have m' : (e.toInt + 1) * r'.2.toInt = e.toInt * r'.2.toInt + r'.2.toInt := by ring
+      have hneg : t.1.1.toInt < 0 := by
+        by_contra hc
+        have : 0 ≤ t.1.1.toInt * r'.2.toInt := Int.mul_nonneg (by omega) (by omega)
+        omega
+      exact ⟨[d], (HIff s _).2 (Or.inr ⟨d, [], t, rfl, hT, HStop hPt hneg⟩), by simp⟩
+    · have hed : e = d := Int64.toInt_inj.1 heq
+      subst hed
+      obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := PBound hPt y.length (by omega)
+      rw [← g2] at c1 c2 c4 c5 c7
+      have J := (inrIff t r' ⟨g1, g3, c7⟩ ⟨c1, c2, c3⟩ ⟨c4, c5, c6⟩).2 ⟨by omega, by omega⟩
+      obtain ⟨z, hz, hzl⟩ := HShort y t x' r' hPt hx' hy (by omega) hv' J
+      exact ⟨e :: z, (HIff s _).2 (Or.inr ⟨e, z, t, rfl, hT, hz⟩), by simp; omega⟩
+    · have m : (d.toInt + 1) * r'.2.toInt ≤ e.toInt * r'.2.toInt := Int.mul_le_mul_of_nonneg_right (by omega) (by omega)
+      have m' : (d.toInt + 1) * r'.2.toInt = d.toInt * r'.2.toInt + r'.2.toInt := by ring
+      have hq : t.1.2.toInt * r'.2.toInt < 131072 * r'.2.toInt := Int.mul_lt_mul_of_pos_right u5 hD
+      omega
+
+/-- `est Q` pointwise: a member of the set no member beats -/
+theorem estIff {A : Obj} (Q : A ⟶ A) (S : A.P.El) (x : A.El) :
+    est Q S x ↔ x ∈ (S : Finset A.El) ∧ ∀ c ∈ (S : Finset A.El), Q x c ∨ x = c := by
+  simp [est, rel_den, rel_hom, Relation.Comp, flip, Lang.elemsDen, Core.Rel.graph, Lang.memDen, Obj.mem_elems]
+
+/-- (10.4d) `hT`: on `P`, the shortest answer of `H` is a shortest decimal in the interval -/
+theorem texT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R := by
+  rintro s x ⟨s', hP, S, hS, hx⟩
+  obtain ⟨rfl, -, hk13, -⟩ := PTo hP
+  have hS' := Lang.lamSet_iff _ _ _ |>.1 hS
+  obtain ⟨hxS, hmin⟩ := (estIff R S x).1 hx
+  have hHx := (hS' x).1 hxS
+  obtain ⟨hdx, hlx, r, hvx, hinx⟩ := HSound x s' hP hHx
+  have : Finite Int64 := Finite.of_injective (fun x : Int64 => x.toBitVec.toFin) fun a b h => Int64.toBitVec_inj.1 (BitVec.toFin_inj.1 h)
+  have hF : {y : Num.L.El | (inrange ≫ (Dec ≫ val)°) s' y}.Finite :=
+    (List.finite_length_le Int64 13).subset fun y ⟨_, _, z, hz, _⟩ => ((DecIff y z).1 hz).2.2
+  refine ⟨s', hP, hF.toFinset, (Lang.lamSet_iff _ _ _).2 (fun y => Set.Finite.mem_toFinset hF), (estIff R _ x).2 ⟨?_, ?_⟩⟩
+  · exact (Set.Finite.mem_toFinset hF).2 ⟨r, hinx, x, (DecIff x x).2 ⟨rfl, hdx, by omega⟩, hvx⟩
+  · intro c hc
+    obtain ⟨r', hin', z, hz, hvz⟩ := (Set.Finite.mem_toFinset hF).1 hc
+    obtain ⟨rfl, hdc, hlc⟩ := (DecIff c z).1 hz
+    refine Or.inl ((RIff x z).2 ⟨?_, by omega⟩)
+    by_cases hk : (z.length : Int) ≤ s'.2.toInt
+    · obtain ⟨w, hw, hwl⟩ := HShort z s' x r' hP hHx hdc hk hvz hin'
+      rcases hmin w ((hS' w).2 hw) with h | rfl
+      · exact le_trans ((RIff x w).1 h).1 hwl
+      · exact hwl
+    · omega
+
+/-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with every premise discharged -/
+theorem texLawsState :
     U ≫ interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ [nil, cons]) ≤ Λ (intern°) ≫ est R :=
-  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P texU texP1 texP texHe texH texR texp texα rfl texr hT texi texs
+  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P texU texP1 texP texHe texH texR texp texα rfl texr texT texi texs
 
 end Rel.Programs.tex
