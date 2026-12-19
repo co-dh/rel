@@ -1290,6 +1290,13 @@ theorem Tm.prod_den (ρ : Val) {A B C D : Obj} (R : Tm A B) (S : Tm C D) :
   apply Core.Rel.ext; intro p q
   simp [Tm.prod, Tm.den, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph]
 
+/-- **`μX : φ` is its term**: the clause `μ(X ↦ ⟦b⟧(ρ.bind k X))` is `μφ` when the body reads `φ` under the binder
+    (`hb`). Stated once for every body: `hb` is what reading a body under a binder (`ρ.bind k X`) proves. -/
+theorem Tm.den_mu {ρ : Val} {A B : Obj} {k : Nat} {w : String} {n : Nat} {b : Tm A B}
+    {φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hb : ∀ X, b.den (ρ.bind k X) = φ X) :
+    (Tm.mu k w n b).den ρ = Core.Rel.mu φ :=
+  congrArg Core.Rel.mu (funext hb)
+
 /-- **`νX : φ` is its term**: the clause `ν(X ↦ ⟦S⟧ ⊓ ⟦b⟧(ρ.bind k X))` is `νφ` when the body reads `φ` under the
     binder (`hb`) and the bound `S` is above every `φ X` (`hle`, `S` a conjunct of `φ`): the meet absorbs it. -/
 theorem Tm.den_nu {ρ : Val} {A B : Obj} {k : Nat} {S b : Tm A B} {s : _root_.Rel (Obj.El A) (Obj.El B)}

@@ -1207,7 +1207,6 @@ where
       elaborator's `Pre.bound` takes it, and `φ X ≤ S` absorbs it (`Tm.den_nu`). -/
   fix (c : Ctx) (least : Bool) (φ A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) : MetaM Out := do
     let k := c.next
-    let el (x : Lean.Expr) := mkApp (mkConst ``Obj.El) x
     -- the binder's type as `φ` states it: `_root_.Rel`'s universe levels are the environment's, not restated here
     let .forallE _ RT _ _ ← whnfR (← inferType φ) | fail m!"its body {φ} is no function of a relation"
     -- the proof `t.den ρ = e` of an `Out` read at `ρ`, `rfl` where the clauses give it
@@ -1221,8 +1220,9 @@ where
       let b ← instantiateMVars ob.s
       let hb ← mkLambdaFVars #[X] (← eqOf ρ' b body ob.p)
       if least then
-        let s := mkAppN (mkConst ``Tm.mu) #[A, B, mkNatLit k, toExpr s!"the μ of {c.d}", mkConst ``muCap, b]
-        return { s, p := some (← mkCongrArg (mkApp2 (mkConst ``Rel.Core.Rel.mu) (el A) (el B)) (← mkFunExt hb)) }
+        let (w, n) := (toExpr s!"the μ of {c.d}", mkConst ``muCap)
+        return { s := mkAppN (mkConst ``Tm.mu) #[A, B, mkNatLit k, w, n, b],
+                 p := some (mkAppN (mkConst ``Tm.den_mu) #[c.ρ, A, B, mkNatLit k, w, n, b, φ, hb]) }
       -- the conjuncts of `body`, each with `body ≤ cᵢ` (`inf_le_left`/`inf_le_right` down its path)
       let rec conj (t : Lean.Expr) : MetaM (List (Lean.Expr × Lean.Expr)) := do
         match t.consumeMData.getAppFnArgs with
