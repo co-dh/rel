@@ -3,7 +3,7 @@ module
 public import Rel.Lang.Den
 public import Rel.Lang.Laws.Absorb
 
-public section
+@[expose] public section
 
 /-! The Prelude law `estMap`: `(𝟙÷∋)E(f) est(R) = f` — the `R`-extreme of a singleton is itself.
 

@@ -1,11 +1,5 @@
-module
-
-public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Lang.RelCompile
-public meta import Rel.Programs.Prelude.Lean.Compile
-
-@[expose] public section
+module public import Rel.Lang.RelCompile
+public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! SET-TYPE step 5: the non-empty lists `A.L⁺` are `Obj.nonEmpty A`, no array: `toList` and `toNonEmpty` convert,
     and its sum is `toList` then a fold, checked by value. Not ported from the old `rel_program`: the `α`

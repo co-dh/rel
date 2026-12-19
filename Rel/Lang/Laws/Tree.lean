@@ -1,9 +1,5 @@
-module
-
-public import Rel.Lang.Laws.Prog
-public import Rel.Lang.Laws.Lambek
-
-@[expose] public section
+module public import Rel.Lang.Laws.Prog
+public import Rel.Lang.Laws.Lambek @[expose] public section
 
 /-! # Binary trees: the `μ` of a polynomial functor (B&dM §6.6, §9.3; architecture §8.1, the tip tree `A + X×X` and
 the node tree `1 + (X×A)×X`)

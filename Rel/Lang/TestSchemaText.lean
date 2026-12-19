@@ -1,13 +1,6 @@
-module
-
-public import Rel.Run.Lang.Schema
+module public import Rel.Run.Lang.Schema
 public import Rel.Run.Lang.Embed
-public import Rel.Lang.GenSound
-public meta import Rel.Run.Lang.Schema
-public meta import Rel.Run.Lang.Embed
-public meta import Rel.Lang.GenSound
-
-@[expose] public section
+public import Rel.Lang.GenSound public meta import Rel.Run.Lang.Schema public meta import Rel.Run.Lang.Embed public meta import Rel.Lang.GenSound @[expose] public section
 /-! The text front end's `Schema` (PLAN D.11) on a frame of two columns, key `k` and value `v`, as `TestFrame`'s `[K×N]`: the schemas each
     function builds and their refusals. A `rel_module` writes a schema as `schema [k : K, …]` and a column as its
     projection: `TestSchema`. -/

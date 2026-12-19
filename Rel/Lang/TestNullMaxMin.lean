@@ -1,9 +1,4 @@
-module
-
-public import Rel.Programs.FrameCalc.Compile
-public meta import Rel.Programs.FrameCalc.Compile
-
-@[expose] public section
+module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
 rel_module
 

@@ -1,11 +1,7 @@
-module
-
-public import Mathlib.Logic.Relation
+module public import Mathlib.Logic.Relation
 public import Mathlib.Order.BooleanAlgebra.Basic
 public import Rel.Core.Step
-public import Rel.Run.Lang.Expand
-
-@[expose] public section
+public import Rel.Run.Lang.Expand @[expose] public section
 
 /-! The Rel constants of a program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6), the vocabulary
     check on their elaborated statements and bodies, and the linter of a program module. A `rel_module`'s
@@ -31,7 +27,7 @@ initialize denExt : SimplePersistentEnvExtension Name NameSet ←
     addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
 
 /-- The modules that declared themselves a Rel program by `rel_module`, in any directory. -/
-meta initialize relModExt : SimplePersistentEnvExtension Name NameSet ←
+initialize relModExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun s n => s.insert n
     addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
@@ -68,7 +64,7 @@ def isCore (env : Environment) (n : Name) : Bool :=
 /-- The declarations of the module `M` (the main one or an imported one) whose start position `keep` accepts,
     in source order, auxiliary ones left out: internal names (matchers, `_proof`), constructors
     and recursors, and what has no source range (equation lemmas). -/
-meta def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : CommandElabM (Array (Name × ConstantInfo)) := do
+def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : CommandElabM (Array (Name × ConstantInfo)) := do
   let env ← getEnv
   let consts : List (Name × ConstantInfo) ← if M == env.mainModule then pure env.constants.map₂.toList else
     let some d := env.getModuleIdx? M >>= (env.header.moduleData[·.toNat]?) | throwError "declsIn: {M} is neither the main module nor imported"
@@ -87,7 +83,7 @@ meta def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : Comman
   return (out.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.1 < b.2.1)).map (·.2.2)
 
 /-- The source positions of the file `fm` that lie in the byte range `rng`. -/
-meta def before (fm : FileMap) (rng : Lean.Syntax.Range) (p : Position) : Bool := rng.contains (fm.ofPosition p)
+def before (fm : FileMap) (rng : Lean.Syntax.Range) (p : Position) : Bool := rng.contains (fm.ofPosition p)
 
 /-- `rel_module`: this module is a Rel program, wherever it lives; every declaration after it is Rel, unmarked, and
     checked by `progLinter`. It precedes every declaration, since one before it would go unchecked. -/

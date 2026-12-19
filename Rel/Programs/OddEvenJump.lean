@@ -1,13 +1,6 @@
-module
-
-public import Rel.Lang.RelCompile
+module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile
-public import Rel.Lang.Laws.NextGreater
-public meta import Rel.Lang.RelCompile
-public meta import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Lang.Laws.NextGreater
-
-@[expose] public section
+public import Rel.Lang.Laws.NextGreater public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.NextGreater @[expose] public section
 
 /-! # Odd-even jump (LeetCode 975)
 

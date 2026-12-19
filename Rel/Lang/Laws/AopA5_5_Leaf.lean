@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Laws.FoldUP
-
-@[expose] public section
+module public import Rel.Lang.Laws.FoldUP @[expose] public section
 
 /-! # Laws of freyd §5.5 `AOP/A5_5_Leaf.lean` on the concrete core, at the left fold over `[nil, snoc]`
 

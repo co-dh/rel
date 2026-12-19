@@ -1,6 +1,4 @@
-module
-
-public import Rel.Lang.Test.Common
+module public import Rel.Lang.Test.Common
 public import Rel.Lang.Test.Orders
 public import Rel.Lang.Test.OrdersFam
 public import Rel.Lang.Test.TwoIdx
@@ -24,9 +22,7 @@ public import Rel.Lang.Test.KernMap
 public import Rel.Lang.Test.FoldsLifted
 public import Rel.Lang.Test.ListsLifted
 public import Rel.Lang.Test.ArithLifted
-public import Rel.Lang.Test.ObjVars
-
-@[expose] public section
+public import Rel.Lang.Test.ObjVars @[expose] public section
 
 /-! The Rel language on the blocks world of `doc/finished/rel-lang-design.md` §g, the program `Programs.blocks`; its
     front-end errors; the round trip of `rel_program`'s grammar on every operator of §b. Every program runs as its

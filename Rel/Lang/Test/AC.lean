@@ -1,11 +1,5 @@
-module
-
-public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Lang.RelCompile
-public meta import Rel.Programs.Prelude.Lean.Compile
-
-@[expose] public section
+module public import Rel.Lang.RelCompile
+public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! Arc consistency on `y = x²` with both arcs, `x → y` by `sq` and `y → x` by `sq°`: a two-element object
     `V = {x, y}` (element `i` is the code `i`) end to end. -/

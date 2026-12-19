@@ -1,9 +1,4 @@
-module
-
-
-@[expose] public section
-
-/-! # The cylinder beads on `Vec` of freyd §7.4 (`AOP/A7_4_CylinderVec.lean`), in Rel: no row ported
+module @[expose] public section /-! # The cylinder beads on `Vec` of freyd §7.4 (`AOP/A7_4_CylinderVec.lean`), in Rel: no row ported
 
 freyd's `Vec n : X ↦ (Fin n → X)` is a host functor on `Type`, and `moves`, `trans`, `concat`, `zip`, `cp`, `gen`,
 `genFold` are Lean functions on it indexed by `n`, `m`, `3^m`. Rel states the same program on its own `n`-tuple object `A.N n`

@@ -1,9 +1,4 @@
-module
-
-
-@[expose] public section
-
-/-! # Laws of AOP §10.1 (`AOP/A10_1.lean`): no row ported
+module @[expose] public section /-! # Laws of AOP §10.1 (`AOP/A10_1.lean`): no row ported
 
 Not ported: `greedyDpLower`, `greedyDpUpper`, `greedyDisjointRanges` (the cores `Rel.Lang.greedyDpLower_core`,
 `greedyDpUpper_core`, `greedyDisjoint_core` read `est` pointwise through `est_rel_iff`; proofs in `Rel.Lang.Laws.AopA10_1`); `greedy_dp*`,

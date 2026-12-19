@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Laws.Map
-
-@[expose] public section
+module public import Rel.Lang.Laws.Map @[expose] public section
 
 /-! # Laws of freyd §9.3 `AOP/A9_3_Bracket.lean`, on the concrete core
 

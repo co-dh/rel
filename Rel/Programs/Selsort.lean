@@ -1,13 +1,7 @@
-module
-
-public import Rel.Lang.RelCompile
+module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile
-public import Rel.Lang.PreludeLeanDen
-public meta import Rel.Lang.RelCompile
-public meta import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Lang.PreludeLeanDen
-
-@[expose] public section
+-- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
+public import Rel.Lang.PreludeLeanDen public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.PreludeLeanDen @[expose] public section
 
 /-! # Sorting by selection
 

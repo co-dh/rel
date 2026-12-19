@@ -1,10 +1,6 @@
-module
-
-public import Rel.Lang.Laws.AopS2_10
+module public import Rel.Lang.Laws.AopS2_10
 public import Rel.Lang.Laws.Eunion
-public import Rel.Lang.Laws.Power
-
-@[expose] public section
+public import Rel.Lang.Laws.Power @[expose] public section
 
 /-! # Power-allegory laws of freyd §2.4 `Freyd/S2_40.lean`, on the concrete core
 

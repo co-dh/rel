@@ -1,12 +1,8 @@
-module
-
-public import Rel.Lang.PreludeTails
+module public import Rel.Lang.PreludeTails
 public import Rel.Lang.PreludeSetify
 public import Rel.Lang.PreludeThinL
 public import Rel.Lang.PreludeMerge
-public import Rel.Lang.PreludeSuffix
-
-@[expose] public section
+public import Rel.Lang.PreludeSuffix @[expose] public section
 
 /-! # Laws of freyd §9.2 `AOP/A9_2_Edit.lean`, on the concrete core
 

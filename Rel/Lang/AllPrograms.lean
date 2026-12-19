@@ -1,6 +1,4 @@
-module
-
-public import Rel.Run.Lang.Expand
+module public import Rel.Run.Lang.Expand
 public import Rel.Programs.Detab
 public import Rel.Programs.Edit
 public import Rel.Programs.Knapsack
@@ -94,9 +92,7 @@ public import Rel.Programs.FrameGroupCalcTest
 public import Rel.Programs.FrameJoinCalcTest
 public import Rel.Programs.JobShop
 public import Rel.Programs.SudokuPC
-public import Rel.Programs.OddEvenJump
-
-@[expose] public section
+public import Rel.Programs.OddEvenJump @[expose] public section
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of

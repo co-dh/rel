@@ -1,13 +1,9 @@
-module
-
-public import Rel.Lang.RelAttr
+module public import Rel.Lang.RelAttr
 public import Rel.Lang.Hom
 public import Rel.Lang.Laws.Prog
 public import Rel.Programs.Prelude.Lean
 public import Rel.Lang.PreludeLeanDen
-public import Rel.Lang.Laws.Tree
-
-@[expose] public section
+public import Rel.Lang.Laws.Tree @[expose] public section
 
 rel_module
 

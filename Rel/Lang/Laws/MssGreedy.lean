@@ -1,12 +1,8 @@
-module
-
-public import Rel.Lang.Laws.GreedyFold
+module public import Rel.Lang.Laws.GreedyFold
 public import Rel.Lang.Laws.MssFused
 public import Rel.Lang.Laws.LamTotal
 public import Rel.Lang.Laws.MssEst
-public import Rel.Lang.Laws.EstMap
-
-@[expose] public section
+public import Rel.Lang.Laws.EstMap @[expose] public section
 
 /-! # `safe (𝟙÷∋)E(⦇S⦈)est(≥) = safe ⦇(𝟙÷∋)E(S)est(≥)⦈` on the program `mss`
 

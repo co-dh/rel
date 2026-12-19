@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Den
-
-@[expose] public section
+module public import Rel.Lang.Den @[expose] public section
 
 /-! # List rows read pointwise, below both preludes: `F` of a function, the left fold onto the sublists -/
 

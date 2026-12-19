@@ -1,9 +1,4 @@
-module
-
-public import Rel.Programs.Prelude.Lean
-public meta import Rel.Programs.Prelude.Lean
-
-@[expose] public section
+module public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean @[expose] public section
 
 /-! # The 0/1 knapsack
 

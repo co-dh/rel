@@ -1,13 +1,9 @@
-module
-
-public import Rel.Core.Initial
+module public import Rel.Core.Initial
 public import Rel.Lang.Laws.Relator
 public import Rel.Lang.Laws.Eunion
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.Laws.Ysum
-public import Rel.Lang.Laws.ListDen
-
-@[expose] public section
+public import Rel.Lang.Laws.ListDen @[expose] public section
 
 /-! # The company party's forest fold read pointwise (B&dM §7.3), below both preludes
 

@@ -2,7 +2,7 @@ module
 
 public import Rel.Lang.Laws.FoldUP
 
-public section
+@[expose] public section
 
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep

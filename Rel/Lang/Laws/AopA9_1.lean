@@ -1,9 +1,5 @@
-module
-
-public import Rel.Lang.Laws.AopS2_10
-public import Rel.Lang.Laws.AopA5_5_TypeFunctor
-
-@[expose] public section
+module public import Rel.Lang.Laws.AopS2_10
+public import Rel.Lang.Laws.AopA5_5_TypeFunctor @[expose] public section
 
 /-! # Laws of AOP `A9_1.lean` (companion `09-dynamic.typ`), on the concrete core
 

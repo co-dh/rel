@@ -1,9 +1,4 @@
-module
-
-public import Rel.Lang.TestFrameApp.Compile
-public meta import Rel.Lang.TestFrameApp.Compile
-
-@[expose] public section
+module public import Rel.Lang.TestFrameApp.Compile public meta import Rel.Lang.TestFrameApp.Compile @[expose] public section
 
 /-! The `main` of `TestFrameApp`'s program (IO step I9), ported from the old `tradeApp.io`: the four CSV inputs read,
     the definitions applied to them (`prog.c.run`), every result written as CSV; plain Lean, outside the `rel_module`.

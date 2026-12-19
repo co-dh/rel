@@ -1,8 +1,4 @@
-module
-
-public import Rel.Programs.FrameCalc
-
-@[expose] public section
+module public import Rel.Programs.FrameCalc @[expose] public section
 
 rel_module
 

@@ -1,9 +1,5 @@
-module
-
-public import Rel.Programs.ListFixCalc
-public import Rel.Programs.Aop.A7_1
-
-@[expose] public section
+module public import Rel.Programs.ListFixCalc
+public import Rel.Programs.Aop.A7_1 @[expose] public section
 
 /-! # Laws of `N` (B&dM's fixed-length vectors, `vecRelator`) on the prelude's vector rows
 

@@ -1,11 +1,7 @@
-module
-
-public import Rel.Lang.Laws.Map
+module public import Rel.Lang.Laws.Map
 public import Rel.Lang.Laws.FoldUP
 public import Rel.Lang.PreludeOplus
-public import Rel.Lang.PreludeRows
-
-@[expose] public section
+public import Rel.Lang.PreludeRows @[expose] public section
 
 /-! # Laws of freyd §10.4 `AOP/A10_4_Tex.lean`, on the concrete core
 

@@ -1,9 +1,4 @@
-module
-
-
-@[expose] public section
-
-/-! # The cylinder on `Vec` as relations of freyd §7.4 (`AOP/A7_4_CylinderVecRel.lean`), in Rel: no row ported
+module @[expose] public section /-! # The cylinder on `Vec` as relations of freyd §7.4 (`AOP/A7_4_CylinderVecRel.lean`), in Rel: no row ported
 
 Every bead is the `graph` of a `Vec` function (`A7_4_CylinderVec`) and every law is stated over the tuple relator
 `tupleP n`, so the rows need the fixed-length tuple object `Vec n A = dTuple n A` and a relator parameter, neither of

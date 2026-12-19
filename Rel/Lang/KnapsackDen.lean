@@ -1,15 +1,7 @@
-module
-
-public import Rel.Programs.Knapsack
+module public import Rel.Programs.Knapsack
 public import Rel.Lang.PreludeLeanDen
 public import Mathlib.Data.List.Sublists
-public import Rel.Lang.Laws.Ysum
-public meta import Rel.Programs.Knapsack
-public meta import Rel.Lang.PreludeLeanDen
-public meta import Mathlib.Data.List.Sublists
-public meta import Rel.Lang.Laws.Ysum
-
-@[expose] public section
+public import Rel.Lang.Laws.Ysum public meta import Rel.Programs.Knapsack public meta import Rel.Lang.PreludeLeanDen public meta import Mathlib.Data.List.Sublists public meta import Rel.Lang.Laws.Ysum @[expose] public section
 
 /-! # Den bridge of the knapsack (AOP §8.4): Theorem 8.2 at its data
 

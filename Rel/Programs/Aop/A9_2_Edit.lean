@@ -1,9 +1,4 @@
-module
-
-
-@[expose] public section
-
-/-! # Laws of AOP §9.2 edit distance (`AOP/A9_2_Edit.lean`): no row ported
+module @[expose] public section /-! # Laws of AOP §9.2 edit distance (`AOP/A9_2_Edit.lean`): no row ported
 
 Not ported: `editDropTgt`, `dropTgtLe`, `editTailSnd`, `editSuffixRight`, `editSuffixLeft`, `editVrecip`, `editV`,
 `editThinCondition`: each rests on `Rel.Lang.editStep`/`dropStep` read as host functions (`foldrDen_fun`) and an

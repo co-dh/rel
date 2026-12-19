@@ -1,9 +1,4 @@
-module
-
-public import Rel.Run.Lang.GenK
-public meta import Rel.Run.Lang.GenK
-
-@[expose] public section
+module public import Rel.Run.Lang.GenK public meta import Rel.Run.Lang.GenK @[expose] public section
 
 /-! `groups(k)` and `filter(p)` on a frame of 10⁵ rows, as compositions of the existing operators (D.8, dataframe
     F-a, F-b): the frame `R : row ⟶ value`, a key `k : value ⟶ key`, a coreflexive `p` on values.

@@ -1,9 +1,5 @@
-module
-
-public import Rel.Lang.Laws.PartyCostSem
-public import Rel.Lang.Laws.LamTotal
-
-@[expose] public section
+module public import Rel.Lang.Laws.PartyCostSem
+public import Rel.Lang.Laws.LamTotal @[expose] public section
 
 /-! # The parties as sets, read pointwise (B&dM §7.3), below both preludes
 

@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Laws.AopS2_10
-
-@[expose] public section
+module public import Rel.Lang.Laws.AopS2_10 @[expose] public section
 
 /-! # Product laws of freyd `AOP/A5_2.lean` (relational product `⟨R,S⟩`, `π₁`, `π₂`, `R × S`), on the concrete core
 

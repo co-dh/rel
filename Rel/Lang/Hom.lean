@@ -1,6 +1,4 @@
-module
-
-public import Rel.Core.Allegory
+module public import Rel.Core.Allegory
 public import Rel.Core.Along
 public import Rel.Lang.HomAttr
 public import Rel.Lang.Laws.Elems
@@ -8,18 +6,7 @@ public import Rel.Lang.Laws.NatFold
 public import Rel.Lang.Laws.Relator
 public import Rel.Lang.ObjNotation
 public import Rel.Lang.RelAttr
-public import Rel.Run.Lang.Gen
-public meta import Rel.Core.Allegory
-public meta import Rel.Core.Along
-public meta import Rel.Lang.HomAttr
-public meta import Rel.Lang.Laws.Elems
-public meta import Rel.Lang.Laws.NatFold
-public meta import Rel.Lang.Laws.Relator
-public meta import Rel.Lang.ObjNotation
-public meta import Rel.Lang.RelAttr
-public meta import Rel.Run.Lang.Gen
-
-@[expose] public section
+public import Rel.Run.Lang.Gen public meta import Rel.Core.Allegory public meta import Rel.Core.Along public meta import Rel.Lang.HomAttr public meta import Rel.Lang.Laws.Elems public meta import Rel.Lang.Laws.NatFold public meta import Rel.Lang.Laws.Relator public meta import Rel.Lang.ObjNotation public meta import Rel.Lang.RelAttr public meta import Rel.Run.Lang.Gen @[expose] public section
 
 /-! The notation of a Rel program written as plain Lean declarations (`doc/rel-lean-subset.zh.typ` §2, §3): a
     relation is typed at its objects, `A ⟶ B`, never at the whnf of their `El`, so Lean infers the middle object of

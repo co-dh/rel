@@ -1,9 +1,5 @@
-module
-
-public import Rel.Lang.PreludeLeanDen
-public import Rel.Programs.Bitonic
-
-@[expose] public section
+module public import Rel.Lang.PreludeLeanDen
+public import Rel.Programs.Bitonic @[expose] public section
 
 namespace Rel.Programs.Bitonic
 open Rel Rel.Prog Rel.Prelude

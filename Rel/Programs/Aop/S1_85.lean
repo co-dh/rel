@@ -1,9 +1,4 @@
-module
-
-
-@[expose] public section
-
-/-! # Exponentials (`Freyd/S1_85.lean`), in Rel: no row ported
+module @[expose] public section /-! # Exponentials (`Freyd/S1_85.lean`), in Rel: no row ported
 
 `curry_eq_iff` is the universal property of the exponential `B ^^ A` of a cartesian closed category:
 `g = curry f ↔ (A × g) eval = f`. Rel has no exponential object (`Obj` is closed under `×`, `+`, `[ ]`) and the statement

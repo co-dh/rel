@@ -1,15 +1,8 @@
 -- the program-module linter (`progLinter`) runs only where `RelAttr` is imported; `RelAttr` is no `module`, so
 -- neither is this file
-module
-
-public import Rel.Lang.RelAttr
+module public import Rel.Lang.RelAttr
 public import Rel.Lang.Hom
-public import Rel.Lang.Laws.Prog
-public meta import Rel.Lang.RelAttr
-public meta import Rel.Lang.Hom
-public meta import Rel.Lang.Laws.Prog
-
-@[expose] public section
+public import Rel.Lang.Laws.Prog public meta import Rel.Lang.RelAttr public meta import Rel.Lang.Hom public meta import Rel.Lang.Laws.Prog @[expose] public section
 
 rel_module
 

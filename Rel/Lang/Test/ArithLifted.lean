@@ -1,9 +1,4 @@
-module
-
-public import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Programs.Prelude.Lean.Compile
-
-@[expose] public section
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! A value verb in a lifted body (§e), from `Test/Arith`' `arithLifted`: at each key of the two-key
     family `Fm` the fibre of `f⟪Fm⟫` is `f` on the fibre, compared by value as a set. `K = {a,b}`, `J = {i,j}` as

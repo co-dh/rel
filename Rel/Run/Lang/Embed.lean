@@ -4,7 +4,7 @@ public meta import Rel.Run.Lang.TmGen
 public meta import Rel.Run.Table
 public meta import Lean
 
-public meta section
+@[expose] public meta section
 
 /-! `define`, which `#rel_compile` calls on the `Program` it reads off a `rel_module`: it checks the program and
     defines `n : Program`; `Expand.emit` defines what it reads. -/

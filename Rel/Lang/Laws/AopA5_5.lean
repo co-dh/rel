@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Laws.FoldUP
-
-@[expose] public section
+module public import Rel.Lang.Laws.FoldUP @[expose] public section
 
 /-! # Catamorphism laws of freyd §5.5 `AOP/A5_5.lean`, at the list datatype, on the concrete core
 

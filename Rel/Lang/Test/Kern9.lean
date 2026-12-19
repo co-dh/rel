@@ -1,9 +1,4 @@
-module
-
-public import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Programs.Prelude.Lean.Compile
-
-@[expose] public section
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! The kernel path, step T9: `kernT9` uses `hylo(c, S)` and the rows `loop`, `merge`, `thinL`.
     `x` holds an empty cell, a cell of one element, and cells with equal elements (so

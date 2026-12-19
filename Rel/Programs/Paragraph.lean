@@ -1,11 +1,5 @@
-module
-
-public import Rel.Programs.Prelude.Lean
-public import Rel.Lang.Laws.FoldUP
-public meta import Rel.Programs.Prelude.Lean
-public meta import Rel.Lang.Laws.FoldUP
-
-@[expose] public section
+module public import Rel.Programs.Prelude.Lean
+public import Rel.Lang.Laws.FoldUP public meta import Rel.Programs.Prelude.Lean public meta import Rel.Lang.Laws.FoldUP @[expose] public section
 
 /-! # The paragraph problem (B&dM §8.5)
 

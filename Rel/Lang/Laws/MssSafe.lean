@@ -1,11 +1,5 @@
-module
-
-public import Rel.Lang.Laws.MssFuse
-public import Rel.Lang.Laws.Ysum
-public meta import Rel.Lang.Laws.MssFuse
-public meta import Rel.Lang.Laws.Ysum
-
-@[expose] public section
+module public import Rel.Lang.Laws.MssFuse
+public import Rel.Lang.Laws.Ysum public meta import Rel.Lang.Laws.MssFuse public meta import Rel.Lang.Laws.Ysum @[expose] public section
 
 /-! # The no-overflow premises of `prefix ⦇[e, +]⦈ = ⦇[e, ⊤e ∪ +]⦈ʳ` on a bounded `i64` universe
 

@@ -1,11 +1,7 @@
-module
-
-public import Rel.Lang.Laws.MssFused
+module public import Rel.Lang.Laws.MssFused
 public import Rel.Lang.MssScan
 public import Rel.Lang.Laws.MssEst
-public import Rel.Lang.Laws.MssGreedy
-
-@[expose] public section
+public import Rel.Lang.Laws.MssGreedy @[expose] public section
 
 /-! # `mss = shape` on the program `mss`
 

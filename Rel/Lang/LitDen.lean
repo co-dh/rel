@@ -1,15 +1,7 @@
-module
-
-public import Rel.Lang.Hom
+module public import Rel.Lang.Hom
 public import Rel.Lang.DfnLaw
 public import Rel.Run.Lang.Embed
-public import Rel.RepTree
-public meta import Rel.Lang.Hom
-public meta import Rel.Lang.DfnLaw
-public meta import Rel.Run.Lang.Embed
-public meta import Rel.RepTree
-
-@[expose] public section
+public import Rel.RepTree public meta import Rel.Lang.Hom public meta import Rel.Lang.DfnLaw public meta import Rel.Run.Lang.Embed public meta import Rel.RepTree @[expose] public section
 
 
 /-! A literal of a body as the term the emitter prints for it (`Embed.LeanOut`): a table `Gen.relV` whose columns are

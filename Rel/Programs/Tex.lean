@@ -1,11 +1,5 @@
-module
-
-public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Lang.RelCompile
-public meta import Rel.Programs.Prelude.Lean.Compile
-
-@[expose] public section
+module public import Rel.Lang.RelCompile
+public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! # TeX: the shortest decimal of a fraction (B&dM §10.4)
 

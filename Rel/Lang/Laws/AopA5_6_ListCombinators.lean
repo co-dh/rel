@@ -1,14 +1,10 @@
-module
-
-public import Rel.Lang.Laws.ListDen
+module public import Rel.Lang.Laws.ListDen
 public import Rel.Lang.Laws.AopS2_10
 public import Rel.Lang.Laws.LamTotal
 public import Rel.Lang.Laws.AopA5_3
 public import Rel.Lang.Laws.AopA7_7_Filter
 public import Rel.Lang.PreludeLoop
-public import Rel.Lang.LoopMerge
-
-@[expose] public section
+public import Rel.Lang.LoopMerge @[expose] public section
 
 /-! # List-combinator laws of freyd `AOP/A5_6_ListCombinators.lean`, on the concrete core
 

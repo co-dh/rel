@@ -1,9 +1,4 @@
-module
-
-
-@[expose] public section
-
-/-! # Min Cost Climbing Stairs as `H ≜ ⦇T⦈°⦇h⦈`, B&dM §9.1 (`AOP/A9_1_Stairs.lean`), in Rel: no row ported
+module @[expose] public section /-! # Min Cost Climbing Stairs as `H ≜ ⦇T⦈°⦇h⦈`, B&dM §9.1 (`AOP/A9_1_Stairs.lean`), in Rel: no row ported
 
 The instance lives on `N2 ≜ {xs ∈ [ℕ] | length xs ∈ {1,2}}`, a subtype of `[ℕ]` with no Rel object, and on the generic
 rows of `A9_1` (`H T h`, `M T h ≤`, `powerRel`, base functor `F`), none of which is a Rel term. -/

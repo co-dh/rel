@@ -1,9 +1,4 @@
-module
-
-public import Rel.Programs.Prelude.Lean.Compile
-public meta import Rel.Programs.Prelude.Lean.Compile
-
-@[expose] public section
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! The row `positions(p)` (dataframe §3.1's `where(dom(xs ≫ p))`): each list to the positions, ascending, of its
     elements in `dom(p)`. Expected rows worked by hand from `positionsL`. -/

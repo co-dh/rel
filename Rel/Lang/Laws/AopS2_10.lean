@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Laws.Map
-
-@[expose] public section
+module public import Rel.Lang.Laws.Map @[expose] public section
 
 /-! # Allegory laws of freyd §2.10 `Freyd/S2_10.lean`, on the concrete core
 

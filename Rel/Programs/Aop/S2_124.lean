@@ -1,9 +1,4 @@
-module
-
-
-@[expose] public section
-
-/-! # `diag/S2_124.lean` in Rel: nothing new to port
+module @[expose] public section /-! # `diag/S2_124.lean` in Rel: nothing new to port
 
 `diag/S2_124.lean` proves §2.124 diagrammatically in a cartesian bicategory. The one row marked 可写, `dom_comp_le`, is
 `◁(𝟙⊗(R S))(𝟙⊗⊸) ≤ ◁(𝟙⊗R)(𝟙⊗⊸)`, and `◁(𝟙⊗T)(𝟙⊗⊸)` is `dom(T)`, so it reads `dom(R S) ⊑ dom(R)`: the statement Rel

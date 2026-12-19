@@ -1,9 +1,4 @@
-module
-
-public import Rel.Programs.FrameJoinCalc
-public meta import Rel.Programs.FrameJoinCalc
-
-@[expose] public section
+module public import Rel.Programs.FrameJoinCalc public meta import Rel.Programs.FrameJoinCalc @[expose] public section
 
 rel_module
 

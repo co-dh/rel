@@ -1,15 +1,7 @@
-module
-
-public import Rel.Lang.Laws.Power
+module public import Rel.Lang.Laws.Power
 public import Rel.Lang.Laws.MssSafeTm
 public import Rel.Lang.Laws.Map
-public import Rel.RepAtomBound
-public meta import Rel.Lang.Laws.Power
-public meta import Rel.Lang.Laws.MssSafeTm
-public meta import Rel.Lang.Laws.Map
-public meta import Rel.RepAtomBound
-
-@[expose] public section
+public import Rel.RepAtomBound public meta import Rel.Lang.Laws.Power public meta import Rel.Lang.Laws.MssSafeTm public meta import Rel.Lang.Laws.Map public meta import Rel.RepAtomBound @[expose] public section
 
 /-! # `safe shape = safe fused` on the program `mss`
 

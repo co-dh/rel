@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Laws.PartySetSem
-
-@[expose] public section
+module public import Rel.Lang.Laws.PartySetSem @[expose] public section
 
 /-! # The guests and the greedy fold, read pointwise (B&dM §7.3), below both preludes
 

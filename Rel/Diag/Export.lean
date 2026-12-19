@@ -1,38 +1,34 @@
-module
-
-public import Rel.Diag.Walk
+module public import Rel.Diag.Walk
 public import Rel.Diag.Emit
-public import Rel.Run.Lang.Embed
-
-@[expose] public section
+public import Rel.Run.Lang.Embed @[expose] public section
 
 open Lean Elab Command Rel.Lang Rel.Diag
 
 namespace Rel.Diag
 
 /-- A typst string literal: the only characters it escapes are `\` and `"`. -/
-meta def typStr (s : String) : String := "\"" ++ (s.replace "\\" "\\\\").replace "\"" "\\\"" ++ "\""
+def typStr (s : String) : String := "\"" ++ (s.replace "\\" "\\\\").replace "\"" "\\\"" ++ "\""
 
 /-- A step's reason as the calc line writes it: `n(args)` for a cited theorem, `≜ n` for an unfolded definition. -/
-meta def Why.text : Why → String
+def Why.text : Why → String
   | .thm _ n _ [] _ => n
   | .thm _ n _ args _ => n ++ "(" ++ ", ".intercalate (args.map (·.show)) ++ ")"
   | .unfold _ n => "≜ " ++ n
   | .hyp _ n _ _ => n
 
 /-- The panels of the calc line `e`: one, or the operands of its branching node, and the symbol between them. -/
-meta def panelsOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) :
+def panelsOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) :
     CommandElabM (String × Array Diagram) := do
   match ← liftTermElabM (walks sc specs e) with
   | .error msg => throwError "{what} `{e.show}`: {msg}"
   | .ok r => pure r
 
 /-- The beads of `ds` that carry a mark. -/
-meta def markedIn (ds : Array Diagram) : Nat := ds.foldl (fun n d => n + (d.rows.filter (·.nat.isSome)).size) 0
+def markedIn (ds : Array Diagram) : Nat := ds.foldl (fun n d => n + (d.rows.filter (·.nat.isSome)).size) 0
 
 /-- The panels as typst: one, or the operands set side by side in a dashed box with the symbol between, its error naming
     the line. -/
-meta def panelOf (what : String) (e : Rel.Lang.Expr) (sym : String) (ds : Array Diagram) : CommandElabM String := do
+def panelOf (what : String) (e : Rel.Lang.Expr) (sym : String) (ds : Array Diagram) : CommandElabM String := do
   let cs ← ds.mapM fun d => match panelCode d none with
     | .error msg => throwError "{what} `{e.show}`: {msg}"
     | .ok c => pure c

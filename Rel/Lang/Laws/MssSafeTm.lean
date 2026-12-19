@@ -1,10 +1,6 @@
-module
-
-public import Rel.Lang.Laws.MssSafe
+module public import Rel.Lang.Laws.MssSafe
 public import Rel.Lang.PreludeRows
-public import Rel.Lang.PreludeSuffix
-
-@[expose] public section
+public import Rel.Lang.PreludeSuffix @[expose] public section
 
 /-! # `safe` and the segment sum, read through the denotation
 
