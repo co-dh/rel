@@ -908,8 +908,14 @@ structure Src where
 structure Ctx where
   /-- the definition read, named in every error -/
   d : Name
-  /-- the valuation: a parameter `k : X ⟶ Y` is read as `ρ k X Y` -/
+  /-- the valuation at the node: `base` under the binders `binds` -/
   ρ : Lean.Expr
+  /-- the definition's valuation: a parameter `k : X ⟶ Y` is read as `base k X Y` -/
+  base : Lean.Expr
+  /-- the binders `(ρ, k, A, B, X)` around the node, innermost first: `X : A ⟶ B` bound at `k` over `ρ` (a `μ`, a `ν`) -/
+  binds : List (Lean.Expr × Nat × Lean.Expr × Lean.Expr × Lean.Expr) := []
+  /-- the first slot no parameter or binder uses -/
+  next : Nat
   srcs : NameMap Src
   /-- the laws `Prim.den r A B ss = D …` of the environment, keyed by the head constant of `D …` -/
   leaves : NameMap (List Name)
@@ -942,6 +948,19 @@ where
     -- a meaning with no head constant (`fun p ys => ys = p.1 :: p.2`) is tried against every word no other law reads
     return m.insert h (n :: (m.find? h).getD [])
 
+/-- The slot `j` at `P ⟶ Q` read through the binders `bs` (innermost first, each `(ρ, k, A, B, X)` the valuation
+    `ρ.bind k X`): `bind_of_ne` past each other `k`, then `bind_self` at the binder of `j`, read as its `X`; past
+    them all, the outermost valuation's own `j`. `none` through no binder. -/
+def readSlot : List (Lean.Expr × Nat × Lean.Expr × Lean.Expr × Lean.Expr) → Nat → Lean.Expr → Lean.Expr → MetaM (Option Lean.Expr)
+  | [], _, _, _ => pure none
+  | (ρ, k, A, B, X) :: bs, j, P, Q => do
+    if k == j then return some (mkAppN (mkConst ``Val.bind_self) #[ρ, mkNatLit k, A, B, X])
+    let ne ← mkDecideProof (mkNot (← mkEq (mkNatLit j) (mkNatLit k)))
+    let step := mkAppN (mkConst ``Val.bind_of_ne) #[ρ, mkNatLit k, mkNatLit j, A, B, P, Q, X, ne]
+    match ← readSlot bs j P Q with
+    | none => pure (some step)
+    | some q => some <$> mkEqTrans step q
+
 /-- `f as` with the arguments `kids` (position ↦ what was read there) replaced by their terms' meanings: the proof
     `f …(sᵢ.den ρ)… = f …eᵢ…`, `none` where every `kid` holds by the clauses. -/
 def cong (e : Lean.Expr) (kids : List (Nat × Out)) : MetaM (Option Lean.Expr) := do
@@ -962,7 +981,8 @@ def trans? (p : Lean.Expr) : Option Lean.Expr → MetaM Lean.Expr
 /-- `⟨X, Y, T⟩ : Sem`. -/
 def sem (X Y T : Lean.Expr) : Lean.Expr :=
   let o := mkConst ``Obj
-  let rel (x y : Lean.Expr) := mkApp2 (mkConst ``_root_.Rel [0, 0]) (mkApp (mkConst ``Obj.El) x) (mkApp (mkConst ``Obj.El) y)
+  -- `Rel.{u, v} : Sort u → Sort v → …` and `Obj.El x : Type = Sort 1`: levels `[1, 1]`; `[0, 0]` is ill-typed in the kernel
+  let rel (x y : Lean.Expr) := mkApp2 (mkConst ``_root_.Rel [1, 1]) (mkApp (mkConst ``Obj.El) x) (mkApp (mkConst ``Obj.El) y)
   let inner := Lean.mkLambda `Y .default o (rel X (.bvar 0))
   let outer := Lean.mkLambda `X .default o (mkApp2 (mkConst ``Sigma [0, 0]) o (Lean.mkLambda `Y .default o (rel (.bvar 1) (.bvar 0))))
   mkApp4 (mkConst ``Sigma.mk [0, 0]) o outer X (mkApp4 (mkConst ``Sigma.mk [0, 0]) o inner Y T)
@@ -1076,10 +1096,15 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   let at_ (x y : Lean.Expr) : MetaM Unit := do
     unless ← isDefEq x y do fail m!"its object {← instantiateMVars y} is not {← instantiateMVars x}"
   let tm (k : Name) (as : Array Lean.Expr) : Lean.Expr := mkAppN (mkConst k) as
-  if e.getAppFn == c.ρ then
+  if e.getAppFn == c.base then
     let #[k, X, Y] := e.getAppArgs | fail "a read of the valuation with other than three arguments"
     at_ A X; at_ B Y
-    return { s := tm ``Tm.var #[A, B, k] }
+    let some j := (← instantiateMVars k).nat? | fail "a read of the valuation at no numeral slot"
+    return { s := tm ``Tm.var #[A, B, k], p := ← readSlot c.binds j X Y }
+  -- a variable bound by a `μ` or `ν` around the node: its slot
+  if let some (_, k, X, Y, _) := c.binds.find? (·.2.2.2.2 == e) then
+    at_ A X; at_ B Y
+    return { s := tm ``Tm.var #[A, B, mkNatLit k], p := ← readSlot c.binds k X Y }
   -- `have x := v; b` is `b` with `v` for `x`: one term to the kernel, which unfolds the `have` (zeta)
   if let .letE _ _ v b _ := e then return ← go c (b.instantiate1 v) A B
   if let some pairs := litPairs? e then
@@ -1187,6 +1212,9 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     let (ms, _, r) ← forallMetaTelescope (← inferType (mkConst ``Tm.uni))
     unless (← isDefEq r (mkApp2 (mkConst ``Tm) A A)) && (← isDefEq ms.back! U) do fail m!"its run {U} is no universe of {A}"
     return { s := ← instantiateMVars (mkAppN (mkConst ``Tm.uni) ms), p := some (← decideArgs (mkApp2 (mkApp3 (mkConst ``uni_range_run) N w hw) lo hi)) }
+  -- `μX : φ`, `νX : φ`: `φ` read under a binder, before the `Rel.Core` definitions unfold below
+  if h == ``Rel.Core.Rel.mu || h == ``Rel.Core.Rel.nu then if let φ :: List.nil := ex then
+    return ← fix c (h == ``Rel.Core.Rel.mu) φ A B fail
   if let some src := c.srcs.find? h then return ← call c e src A B fail
   if c.leaves.contains h then return ← leaf c e A B fail
   -- a word of the language (`@[rel law]`), of a program or of the allegory core (`Core.Rel.junc` is `inl° ≫ R ⊔ …`)
@@ -1200,6 +1228,45 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     if let some b ← unfoldDefinition? e then return ← go c b A B
   fail "no constructor of `Tm`, row law or definition reads it"
 where
+  /-- `μX : φ` (`least`) or `νX : φ` at `A ⟶ B`: `φ X` read with `X` at the fresh slot `k` (`ρ.bind k X`), its proof
+      closed under `funext`. `ν`'s bound `S` is the meet of the top-level conjuncts of `φ X` free of `X`, as the
+      elaborator's `Pre.bound` takes it, and `φ X ≤ S` absorbs it (`Tm.den_nu`). -/
+  fix (c : Ctx) (least : Bool) (φ A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) : MetaM Out := do
+    let k := c.next
+    -- the binder's type as `φ` states it: `_root_.Rel`'s universe levels are the environment's, not restated here
+    let .forallE _ RT _ _ ← whnfR (← inferType φ) | fail m!"its body {φ} is no function of a relation"
+    -- the proof `t.den ρ = e` of an `Out` read at `ρ`, `rfl` where the clauses give it
+    let eqOf (ρ t e : Lean.Expr) (p : Option Lean.Expr) : MetaM Lean.Expr := match p with
+      | some p => pure p
+      | none => do let l := mkAppN (mkConst ``Tm.den) #[ρ, A, B, t]; mkExpectedTypeHint (← mkEqRefl l) (← mkEq l e)
+    withLocalDeclD `X RT fun X => do
+      let body := (mkApp φ X).headBeta.consumeMData
+      let ρ' := mkAppN (mkConst ``Val.bind) #[c.ρ, mkNatLit k, A, B, X]
+      let ob ← go { c with ρ := ρ', binds := (c.ρ, k, A, B, X) :: c.binds, next := k + 1 } body A B
+      let b ← instantiateMVars ob.s
+      let hb ← mkLambdaFVars #[X] (← eqOf ρ' b body ob.p)
+      if least then
+        let (w, n) := (toExpr s!"the μ of {c.d}", mkConst ``muCap)
+        return { s := mkAppN (mkConst ``Tm.mu) #[A, B, mkNatLit k, w, n, b],
+                 p := some (mkAppN (mkConst ``Tm.den_mu) #[c.ρ, A, B, mkNatLit k, w, n, b, φ, hb]) }
+      -- the conjuncts of `body`, each with `body ≤ cᵢ` (`inf_le_left`/`inf_le_right` down its path)
+      let rec conj (t : Lean.Expr) : MetaM (List (Lean.Expr × Lean.Expr)) := do
+        match t.consumeMData.getAppFnArgs with
+        | (``Min.min, #[_, _, a, b]) =>
+          let l ← (← conj a).mapM fun (x, p) => do return (x, ← mkAppM ``le_trans #[← mkAppOptM ``inf_le_left #[none, none, a, b], p])
+          let r ← (← conj b).mapM fun (x, p) => do return (x, ← mkAppM ``le_trans #[← mkAppOptM ``inf_le_right #[none, none, a, b], p])
+          return l ++ r
+        | _ => return [(t, ← mkAppM ``le_refl #[t])]
+      let (s₀, p₀) :: cs := (← conj body).filter (!·.1.containsFVar X.fvarId!)
+        | fail m!"νX needs a bound, a conjunct S of its body not mentioning X (⊤ for the whole object): {body}"
+      -- the meet of the free conjuncts by the body's own `⊓` (a conjunct past the first makes `body` a meet)
+      let (S, hle) ← cs.foldlM (init := (s₀, p₀)) fun (s, p) (x, q) => do
+        return (mkAppN body.getAppFn (body.getAppArgs.extract 0 2 ++ #[s, x]), ← mkAppM ``le_inf #[p, q])
+      let oS ← go c S A B
+      let sS ← instantiateMVars oS.s
+      let law := mkAppN (mkConst ``Tm.den_nu) #[c.ρ, A, B, mkNatLit k, sS, b, S, φ, ← eqOf c.ρ sS S oS.p, hb,
+        ← mkLambdaFVars #[X] hle]
+      return { s := mkAppN (mkConst ``Tm.nu) #[A, B, mkNatLit k, sS, b], p := some law }
   /-- A row: the law `Prim.den r A B ss = D …` whose right side is `e`, its arguments `ss` read as `arg` nodes. -/
   leaf (c : Ctx) (e A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) : MetaM Out := do
     let h := e.getAppFn.constName?.getD .anonymous
@@ -1288,21 +1355,15 @@ where
     let ss := read.toList.map fun (X, Y, _, o) => sem X Y (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s])
     let val := mkApp2 (mkConst ``Val.args) ks (← mkListLit semT ss)
     let law := mkAppN (mkConst src.src) (fixed.push val)
-    -- each slot `Val.args ks ss j X Y` read back as its argument: `bind_of_ne` past the earlier ones, then `bind_self`
+    -- each slot `Val.args ks ss j X Y` read back as its argument: `Val.args` binds `i` over the rest (`readSlot`)
+    let rest (i : Nat) : MetaM Lean.Expr := do
+      return mkApp2 (mkConst ``Val.args) (← mkListLit (mkConst ``Nat) ((List.range read.size).drop i |>.map mkNatLit))
+        (← mkListLit semT (ss.drop i))
+    let bs ← read.toList.zipIdx.mapM fun ((X, Y, _, o), i) => do
+      return (← rest (i + 1), i, X, Y, mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s])
     let mut slots : Array Lean.Expr := #[]
     for (X, Y, _, o) in read, j in [0:read.size] do
-      let rest (i : Nat) : MetaM Lean.Expr := do
-        return mkApp2 (mkConst ``Val.args) (← mkListLit (mkConst ``Nat) ((List.range read.size).drop i |>.map mkNatLit))
-          (← mkListLit semT (ss.drop i))
-      let mut pre : Option Lean.Expr := none
-      for i in [0:j] do
-        let some (X', Y', _, o') := read[i]? | fail "a slot past the arguments"
-        let ne ← mkDecideProof (mkNot (← mkEq (mkNatLit j) (mkNatLit i)))
-        let step := mkAppN (mkConst ``Val.bind_of_ne) #[← rest (i + 1), mkNatLit i, mkNatLit j, X', Y', X, Y,
-          mkAppN (mkConst ``Tm.den) #[c.ρ, X', Y', o'.s], ne]
-        pre := some (← match pre with | none => pure step | some a => mkEqTrans a step)
-      let self := mkAppN (mkConst ``Val.bind_self) #[← rest (j + 1), mkNatLit j, X, Y, mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s]]
-      let q ← match pre with | none => pure self | some a => mkEqTrans a self
+      let some q ← readSlot bs j X Y | fail "a slot past the arguments"
       slots := slots.push (← trans? q o.p)
     -- `d' … slotᵢ …` to `d' … eᵢ …`
     let kids := (pars.toList.zip slots.toList).map fun ((j, _), p) => (j, ({ s := law, p := some p } : Out))
@@ -1337,7 +1398,7 @@ def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Parts) (o
           | throwError "#rel_compile reify: `{d}`: its parameter {p} is no relation `X ⟶ Y`"
         return mkApp3 ρ (mkNatLit k) X Y
       let e := body.replaceFVars pars slots.toArray
-      let o ← go { d, ρ, srcs, leaves, ps, objs } e A B
+      let o ← go { d, ρ, base := ρ, next := pars.size, srcs, leaves, ps, objs } e A B
       let s ← instantiateMVars o.s
       if s.hasExprMVar then throwError "#rel_compile reify: `{d}`: no object of the term {s} is fixed by the Lean term"
       let sv ← mkLambdaFVars fixed s

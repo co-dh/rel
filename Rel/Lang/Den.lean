@@ -1290,6 +1290,21 @@ theorem Tm.prod_den (ρ : Val) {A B C D : Obj} (R : Tm A B) (S : Tm C D) :
   apply Core.Rel.ext; intro p q
   simp [Tm.prod, Tm.den, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph]
 
+/-- **`μX : φ` is its term**: the clause `μ(X ↦ ⟦b⟧(ρ.bind k X))` is `μφ` when the body reads `φ` under the binder
+    (`hb`). Stated once for every body: `hb` is what reading a body under a binder (`ρ.bind k X`) proves. -/
+theorem Tm.den_mu {ρ : Val} {A B : Obj} {k : Nat} {w : String} {n : Nat} {b : Tm A B}
+    {φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hb : ∀ X, b.den (ρ.bind k X) = φ X) :
+    (Tm.mu k w n b).den ρ = Core.Rel.mu φ :=
+  congrArg Core.Rel.mu (funext hb)
+
+/-- **`νX : φ` is its term**: the clause `ν(X ↦ ⟦S⟧ ⊓ ⟦b⟧(ρ.bind k X))` is `νφ` when the body reads `φ` under the
+    binder (`hb`) and the bound `S` is above every `φ X` (`hle`, `S` a conjunct of `φ`): the meet absorbs it. -/
+theorem Tm.den_nu {ρ : Val} {A B : Obj} {k : Nat} {S b : Tm A B} {s : _root_.Rel (Obj.El A) (Obj.El B)}
+    {φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hS : S.den ρ = s)
+    (hb : ∀ X, b.den (ρ.bind k X) = φ X) (hle : ∀ X, φ X ≤ s) : (Tm.nu k S b).den ρ = Core.Rel.nu φ := by
+  show Core.Rel.nu (fun X => S.den ρ ⊓ b.den (ρ.bind k X)) = _
+  exact congrArg _ (funext fun X => by rw [hS, hb X]; exact inf_eq_right.mpr (hle X))
+
 /-- The closed product universe `ran(⟨u, ⊤(v)⟩)` (`Tm.prodUni`) means `u × v` where `u` and `v` are coreflexives,
     as a universe is. -/
 theorem Tm.prodUni_den (ρ : Val) {A B : Obj} (u : Tm A A) (v : Tm B B) (hu : ∀ x y, u.den ρ x y → x = y)
