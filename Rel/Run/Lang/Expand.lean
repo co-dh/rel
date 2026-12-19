@@ -2,7 +2,7 @@ module
 
 public import Lean
 public import Rel.Run.Lang.GenK
-public import Rel.Run.Lang.Elab
+
 public import Rel.Run.Lang.Parse
 public import Rel.Run.ValEq
 public import Rel.Run.Table

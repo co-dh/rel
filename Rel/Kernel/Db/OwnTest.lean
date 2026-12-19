@@ -1,5 +1,5 @@
 module public import Rel.Kernel.Db.Own
-public import Rel.Kernel.Coc
+
 public import Rel.Kernel.TestKit public meta import Rel.Kernel.Db.Own public meta import Rel.Kernel.Coc public meta import Rel.Kernel.TestKit @[expose] public section
 
 /-! `ownHead`, `ownMap` and `ownWriteOne` beside their bodies, as `decide` beside `#guard` for a pure kernel: every file

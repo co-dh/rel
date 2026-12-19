@@ -1,9 +1,9 @@
 module
 
-public import Rel.Lang.Den
-public import Rel.Lang.PreludeRows
-public import Rel.Core.Initial
-public import Rel.Lang.Laws.Relator
+
+
+
+public import Rel.Lang.Laws.Relator public import Rel.Run.Lang.Gen
 
 @[expose] public section
 

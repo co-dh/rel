@@ -1,10 +1,10 @@
 module
 
 public import Rel.KernelSpec.Group
-public import Rel.Kernel.Sort
-public import Rel.Kernel.Coc
-public import Rel.Kernel.Scan
-public import Rel.Kernel.Value
+
+
+
+
 -- `merge`, `mergeSort` and `zipIdxLE` are unfolded below and core exports no equation lemma for them
 import all Init.Data.List.Sort.Basic
 

@@ -1,5 +1,5 @@
 module public import Rel.Lang.TestRelIO
-public import Rel.Lang.TestSchemaDisk public meta import Rel.Lang.TestRelIO public meta import Rel.Lang.TestSchemaDisk @[expose] public section
+ public meta import Rel.Lang.TestRelIO  public import Rel.Lang.TestSchemaDiskText public meta import Rel.Lang.TestSchemaDiskText @[expose] public section
 
 /-! The `main` of `TestRelIO`'s program, ported from `TestIO.tradesIO`: `trades.csv` read, `big` and `pxOf`
     applied to it (`prog.c.run`), the results written; plain Lean, outside the `rel_module`. -/

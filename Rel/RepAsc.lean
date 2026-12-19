@@ -1,9 +1,9 @@
 module
 
-public import Rel.Lang.GenKFold
-public import Rel.AscOrder
-public import Rel.Run.Asc
-public import Rel.RepOrder
+
+
+
+ public import Rel.Lang.GenKSpec
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

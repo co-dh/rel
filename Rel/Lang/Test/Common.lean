@@ -1,9 +1,9 @@
-module public import Rel.Lang.PreludeSuffix
-public import Rel.Lang.PreludeTails
-public import Rel.Lang.PreludeSetify
-public import Rel.Lang.PreludeThinL
-public import Rel.Lang.PreludeMerge
-public import Rel.Programs.SudokuAC @[expose] public section
+module 
+
+
+
+
+ public import Rel.Run.Lang.Gen public import Rel.Run.Lang.Syntax @[expose] public section
 
 namespace Rel.Lang.Test
 

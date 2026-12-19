@@ -1,4 +1,4 @@
-module public import Rel.Run.Gather
+module 
 public import Rel.OptAtoms public meta import Rel.Run.Gather public meta import Rel.OptAtoms @[expose] public section
 
 /-! `t+1` as one column with in-band nulls (decision K, `Opt`): a written column reads back row for row, nulls in

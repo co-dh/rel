@@ -1,5 +1,5 @@
 module public import Rel.Run.Bits
-public import Rel.Run.Comp
+
 public import Rel.Run.Div public meta import Rel.Run.Bits public meta import Rel.Run.Comp public meta import Rel.Run.Div @[expose] public section
 
 /-! `Tab.compBits` against `Tab.comp` and `Tab.ldivBits` against `Tab.ldiv`, both run, as lists of rows: duplicates,

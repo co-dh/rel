@@ -4,7 +4,7 @@
 -/
 module
 
-public import Rel.Core.Rel
+
 public import Rel.Core.Div
 public import Rel.Core.Step
 public import Mathlib.Algebra.Order.Kleene

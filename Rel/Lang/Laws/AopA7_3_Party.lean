@@ -1,7 +1,7 @@
 module public import Rel.Lang.Laws.AopA7_1
-public import Rel.Lang.Laws.AopA7_2
-public import Rel.Lang.Laws.AopA5_5_TypeFunctor
-public import Rel.Lang.PreludeDfn @[expose] public section
+
+
+ public import Rel.Lang.Laws.Relator @[expose] public section
 
 /-! # Laws of freyd `AOP/A7_3_Party.lean` (B&dM §7.3, the company party), on the concrete core
 

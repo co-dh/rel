@@ -1,5 +1,5 @@
 module public import Rel.RepChecks.Canon
-public import Rel.RepTabDiv public meta import Rel.RepChecks.Canon public meta import Rel.RepTabDiv @[expose] public section
+ public meta import Rel.RepChecks.Canon  public import Rel.Run.Asc public meta import Rel.Run.Asc public import Rel.Run.Power public meta import Rel.Run.Power public import Rel.Run.Fix public meta import Rel.Run.Fix public import Rel.Run.Order public meta import Rel.Run.Order public import Lean.Elab.BuiltinDo.Misc public meta import Lean.Elab.BuiltinDo.Misc public import Lean.Elab.Declaration public meta import Lean.Elab.Declaration public import Lean.Elab.Tactic.Decide public meta import Lean.Elab.Tactic.Decide public import Lean.Elab.BuiltinDo.Let public meta import Lean.Elab.BuiltinDo.Let public import Lean.Elab.Extra public meta import Lean.Elab.Extra @[expose] public section
 
 /-! The `#guard` checks of `Rel.RepTabDiv`, kept outside the module: a `#guard` runs compiled code, whose IR a `module` does not export (PLAN perf9e). -/
 

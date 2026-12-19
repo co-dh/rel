@@ -1,6 +1,6 @@
-module public import Rel.Lang.RelAttr
-public import Rel.Lang.Hom
-public import Rel.Lang.Laws.Prog
+module 
+
+
 public import Rel.Programs.Prelude.Lean
 public import Rel.Programs.Aop.S2_10 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import Rel.Core.Cat
 public import Rel.Core.Div
-public import Rel.Core.Relator
+
 public import Rel.Core.Step
 
 @[expose] public section

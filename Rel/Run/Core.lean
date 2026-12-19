@@ -8,12 +8,12 @@ module
   `Column.atoms`. Lists exist in proofs only (`toList`).
 -/
 public import Rel.Kernel.Dep.Monadic
-public import Rel.KernelSpec.Alp
-public import Rel.KernelSpec.SymFind
-public import Rel.KernelSpec.Gather
+
+
+
 public import Rel.KernelSpec.Closure
-public import Rel.Kernel.Asc
-public import Rel.Kernel.Db.Own
+
+
 public import Mathlib.Order.Prod.Lex.Basic
 public import Mathlib.Order.Sum.Order
 public import Mathlib.Data.List.Lex

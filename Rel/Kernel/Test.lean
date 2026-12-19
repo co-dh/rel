@@ -1,6 +1,6 @@
 module public import Rel.Kernel.Coc
 public import Rel.Kernel.TestChecks
-public import Rel.Kernel.Value public meta import Rel.Kernel.Coc public meta import Rel.Kernel.TestChecks public meta import Rel.Kernel.Value @[expose] public section
+ public meta import Rel.Kernel.Coc public meta import Rel.Kernel.TestChecks public meta import Rel.Kernel.Value @[expose] public section
 
 /-! The part of `Rel.Kernel.Test` the Rel kernels reach; `Rel.Kernel.Test` imports it. -/
 

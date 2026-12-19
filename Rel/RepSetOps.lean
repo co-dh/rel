@@ -1,6 +1,6 @@
 module
 
-public import Rel.Run.SetOps
+
 public import Rel.RepCols
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

@@ -1,8 +1,8 @@
 module
 
-public import Rel.Run.SetOps
-public import Rel.Run.Div
-public import Rel.Kernel.BitRows
+
+
+public import Rel.Kernel.BitRows public import Rel.Run.Comp
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

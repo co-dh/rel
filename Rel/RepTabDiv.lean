@@ -1,16 +1,16 @@
 module
 
-public import Rel.Run.Div
+
 public import Rel.Run.Fix
 public import Rel.Run.Power
-public import Rel.Run.List
+
 public import Rel.RepStruct
-public import Rel.RepCanon
-public import Rel.RepSetOps
-public import Rel.RepTabComp
-public import Rel.Lang.Den
+
+
+
+
 public import Rel.RepTabArith
-public import Rel.RepOrder
+
 public import Rel.Lang.Laws.Eunion
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

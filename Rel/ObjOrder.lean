@@ -4,10 +4,10 @@
 -/
 module
 
-public import Rel.Run.Core
+
 public import Rel.Run.Order
-public import Rel.Kernel.Asc
-public import Rel.KernelSpec.Search
+
+
 -- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
 public meta import Rel.Run.Core
 

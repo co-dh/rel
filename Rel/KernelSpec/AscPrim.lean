@@ -1,7 +1,7 @@
 module
 
 public import Rel.KernelSpec.Asc
-public import Rel.KernelSpec.Scatter
+
 public import Rel.KernelSpec.Scan
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

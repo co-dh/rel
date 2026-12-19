@@ -1,11 +1,11 @@
-module public import Rel.Run.Lang.Embed
-public import Rel.Lang.GenSound
-public import Rel.Lang.ConvSpec
-public import Rel.Lang.Laws.Power
-public import Rel.Lang.Laws.Ecomp
-public import Rel.Lang.Laws.EstMap
-public import Rel.Lang.Laws.PermConv
-public import Rel.Lang.Laws.FoldUP @[expose] public section
+module 
+
+
+
+
+
+
+public import Rel.Lang.Laws.FoldUP public import Rel.Lang.PreludeRows @[expose] public section
 
 /-! Denotation of the prefix fold, reusable by programs that derive it. -/
 

@@ -1,10 +1,10 @@
 module
 
-public import Rel.Run.Cols
-public import Rel.Run.SetOps
+
+
 public import Rel.RepCanon
 public import Rel.RepTree
-public import Rel.KernelSpec.Closure
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

@@ -1,6 +1,6 @@
 module
 
-public import Rel.Lang.Den
+
 public import Rel.Lang.Laws.Absorb
 
 @[expose] public section

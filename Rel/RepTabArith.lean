@@ -1,8 +1,8 @@
 module
 
-public import Rel.Run.Arith
+
 public import Rel.RepTabComp
-public import Rel.RepSetOps
+
 public import Rel.Lang.Den
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

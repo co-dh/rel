@@ -1,10 +1,10 @@
 module
 public import Rel.Lang.Laws.Elems
-public import Rel.Lang.Laws.PMap
-public import Rel.Lang.Laws.Eunion
-public import Rel.Lang.Laws.EstUnion
+
+
+
 public import Rel.Lang.PreludeRows
-public import Rel.Run.Lang.Elab
+public import Rel.Run.Lang.Elab public import Rel.Core.Allegory
 @[expose] public section
 
 /-! The relator of the finite power object and its prelude laws. -/

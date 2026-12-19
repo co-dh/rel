@@ -1,5 +1,5 @@
 module
-public import Rel.Lang.Laws.LamTotal
+ public import Rel.Lang.Den
 @[expose] public section
 
 /-! The row `elems : P(B) ⟶ [B]` (`doc/set-type.zh.typ` §3–§4): `set_ext` and `set_of_list` make `El (P B)` the finite

@@ -1,9 +1,9 @@
 module
 
-public import Rel.Core.Relator
-public import Rel.Core.RelatorCat
+
+
 public import Rel.Core.Initial
-public import Rel.Lang.Den
+
 public import Rel.Lang.RowDen
 
 @[expose] public section

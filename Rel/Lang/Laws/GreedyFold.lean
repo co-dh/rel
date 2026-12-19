@@ -1,7 +1,7 @@
 module
 
-public import Rel.Lang.Laws.Eunion
-public import Rel.Lang.Laws.Absorb
+
+ public import Rel.Lang.Den
 
 @[expose] public section
 

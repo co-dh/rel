@@ -2,9 +2,9 @@ module
 
 public import Rel.Lang.PreludeRows
 public import Rel.Lang.PreludeDfn
-public import Rel.Lang.PreludeOrd
-public import Rel.Lang.GenSound
-public import Rel.RepSymRank
+
+
+
 
 @[expose] public section
 

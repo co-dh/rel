@@ -1,9 +1,9 @@
-module public import Rel.Lang.Laws.PermConv
-public import Rel.Lang.PreludeSuffix
-public import Rel.Lang.PreludeTails
-public import Rel.Lang.PreludeSetify
-public import Rel.Lang.PreludeThinL
-public import Rel.Lang.PreludeMerge @[expose] public section
+module 
+
+
+
+
+ public import Rel.Lang.Den @[expose] public section
 
 /-! # Laws of freyd §6.6 `AOP/A6_6e_Quicksort.lean`, on the concrete core
 

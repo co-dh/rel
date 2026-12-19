@@ -1,9 +1,9 @@
 module
 
 public import Lean
-public import Rel.Kernel.Op
-public import Rel.Run.Core
-public import Rel.Kernel.Cast
+
+
+
 public import Rel.Run.Cast
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

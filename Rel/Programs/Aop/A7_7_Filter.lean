@@ -1,7 +1,7 @@
-module public import Rel.Lang.RelAttr
-public import Rel.Lang.Hom
-public import Rel.Lang.Laws.Prog
-public import Rel.Programs.Prelude.Lean
+module 
+
+
+
 public import Rel.Lang.Laws.AopA7_7_TakeWhile @[expose] public section
 
 rel_module

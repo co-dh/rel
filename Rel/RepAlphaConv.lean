@@ -1,7 +1,7 @@
 module
 
-public import Rel.RepCataStep
-public import Rel.RepForestShape
+
+
 public import Rel.RepCataSound
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

@@ -1,22 +1,22 @@
 module
 
 public import Rel.Run.Lang.Gen
-public import Rel.Run.Lang.Tm
-public import Rel.Run.SetOps
-public import Rel.Run.Comp
-public import Rel.Run.Struct
-public import Rel.Run.Power
-public import Rel.Run.List
-public import Rel.Run.Div
-public import Rel.Run.Bits
-public import Rel.Run.Fix
+
+
+
+
+
+
+
+
+
 public import Rel.Run.Where
-public import Rel.Run.Asc
-public import Rel.Run.Cast
+
+
 public import Rel.Run.Cata
 public import Rel.Run.TreeMap
 public import Rel.Run.Pull
-public import Rel.Run.Distinct
+public import Rel.Run.Distinct public import Rel.Run.Lang.Syntax public meta import Rel.Run.Lang.Syntax
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

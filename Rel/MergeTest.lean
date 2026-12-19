@@ -1,8 +1,8 @@
 module public import Rel.Run.Merge
 public import Rel.BitsTest
-public import Rel.Run.Div
+
 public import Rel.Run.List
-public import Rel.Run.Struct
+
 public import Rel.OptAtoms public meta import Rel.Run.Merge public meta import Rel.BitsTest public meta import Rel.Run.Div public meta import Rel.Run.List public meta import Rel.Run.Struct public meta import Rel.OptAtoms @[expose] public section
 
 /-! `Tab.mergeDiff` (bisection `rank`, then the merge by `scatter`/`scan`/`gather`) against `Tab.unionDiff` (one `asc`

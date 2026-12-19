@@ -1,9 +1,9 @@
-module public import Rel.Lang.Laws.Power
-public import Rel.Lang.Laws.Cylinder
+module 
+
 public import Rel.Lang.Laws.ListFix
-public import Rel.Lang.Laws.Eunion
-public import Rel.Lang.PreludeSetify
-public import Rel.Lang.Laws.AopA7_2 @[expose] public section
+
+
+ public import Rel.Lang.Laws.ListDen @[expose] public section
 
 /-! Laws for the cylinder algorithm on finite sets and for its array folds (B&dM §7.4). -/
 

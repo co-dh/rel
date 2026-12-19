@@ -1,14 +1,14 @@
-module public import Rel.Lang.Laws.ListDen
-public import Rel.Lang.Laws.Elems
-public import Rel.Lang.Laws.EstUnion
+module 
+
+
 public import Rel.Lang.Laws.Relator
-public import Rel.Lang.PreludeConcat
-public import Rel.Lang.PreludeDfn
-public import Rel.Lang.PreludeLoop
-public import Rel.Lang.PreludeEnds
-public import Rel.Lang.Laws.LamTotal
-public import Rel.Lang.PreludePositions
-public import Rel.Lang.PreludeMerge @[expose] public section
+
+
+
+
+
+
+public import Rel.Lang.PreludeMerge public import Rel.Lang.PreludeTakeDrop @[expose] public section
 
 /-! Den lemmas behind rows of the list programs (`ListFix`, `EstPoly`) on the `Vec` model. The two
 laws of B&dM §7.4 (pp.182-183) that lived here, `estConcat` and `cons713`, are point-free laws in

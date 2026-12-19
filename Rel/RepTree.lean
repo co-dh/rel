@@ -1,6 +1,6 @@
 module
 
-public import Rel.Run.Tree
+
 public import Rel.Run.TreeMap
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

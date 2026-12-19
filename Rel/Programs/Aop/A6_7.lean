@@ -1,7 +1,7 @@
-module public import Rel.Lang.RelAttr
-public import Rel.Lang.Hom
+module 
+
 public import Rel.Lang.Laws.Prog
-public import Rel.Programs.Prelude.Lean @[expose] public section
+ @[expose] public section
 
 rel_module
 

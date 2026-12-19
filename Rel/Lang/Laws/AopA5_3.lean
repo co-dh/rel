@@ -1,7 +1,7 @@
-module public import Rel.Lang.Laws.Map
-public import Rel.Lang.Laws.Eunion
-public import Rel.Lang.Laws.AopS2_40
-public import Rel.Core.Allegory @[expose] public section
+module 
+
+
+ public import Rel.Lang.Laws.Power public import Rel.Lang.Laws.Relator @[expose] public section
 
 /-! # Sum laws of freyd §5.3 `AOP/A5_3.lean`, on the concrete core
 

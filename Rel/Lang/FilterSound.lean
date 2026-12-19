@@ -1,15 +1,15 @@
 module
 
 public import Rel.RepDistinct
-public import Rel.RepCols
-public import Rel.RepSetOps
-public import Rel.Run.Lang.TmGen
-public import Rel.Lang.GenKSpec
-public import Rel.RepCanon
+
+
+
+
+
 public import Rel.Lang.CataOfDen
-public import Rel.Lang.DfnLaw
-public import Rel.Lang.RowDen
-public import Rel.ObjOrder
+
+
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

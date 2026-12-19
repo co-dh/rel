@@ -1,8 +1,8 @@
 module
 
 public import Rel.Run.Lang.Expand
-public import Rel.Run.Alpha
-public import Rel.Run.Distinct
+
+
 -- v4.33: `run_elab` and `#guard` evaluate at compile time, so what they run is imported `meta`
 public meta import Rel.Run.Lang.GenK
 public meta import Rel.Run.Cata

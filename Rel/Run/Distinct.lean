@@ -1,14 +1,14 @@
 module
 
-public import Rel.Run.Canon
-public import Rel.Run.Cols
-public import Rel.Run.Div
+
+
+
 public import Rel.Run.Power
 public import Rel.Run.Asc
-public import Rel.Run.Comp
-public import Rel.Run.Struct
-public import Rel.Run.List
-public import Rel.Run.SetOps
+
+
+
+
 public import Rel.Run.Fix
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

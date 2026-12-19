@@ -2,12 +2,12 @@ module
 
 public import Rel.Run.Table
 public import Rel.RepAsc
-public import Rel.RepWF
-public import Rel.RepTabDiv
-public import Rel.RepTabComp
-public import Rel.RepStruct
-public import Rel.RepCanon
-public import Rel.RepSums
+
+
+
+
+
+
 public import Rel.Lang.DfnLaw
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

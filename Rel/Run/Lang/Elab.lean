@@ -1,12 +1,12 @@
 module
 
-public import Rel.Run.Struct
+
 public import Rel.Run.Asc
-public import Rel.Run.SetOps
-public import Rel.Run.Lang.Syntax
-public import Rel.Run.Lang.Tm
+
+
+
 public import Rel.Run.Lang.Schema
-public import Rel.Kernel.Db.Csv
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

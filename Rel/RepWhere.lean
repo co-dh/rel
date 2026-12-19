@@ -1,6 +1,6 @@
 module
 
-public import Rel.RepTabDiv
+
 public import Rel.Lang.GenKFold
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

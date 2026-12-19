@@ -1,8 +1,8 @@
 module
 
 public import Rel.Lang.GenKFold
-public import Rel.RepTabArith
-public import Rel.KernelSpec.Elementwise
+
+
 public import Rel.Run.Lang.Elab
 import all Init.Data.Array.Basic
 

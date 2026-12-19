@@ -1,7 +1,7 @@
 module
 
 public import Rel.Kernel.Db.ObjectFile
-public import Rel.Kernel.Db.Own
+ public import Lean.Parser.Term.Basic public import Lean.Elab.Binders
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

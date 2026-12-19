@@ -3,9 +3,9 @@ module
 public import Rel.KernelSpec.Alp
 public import Rel.KernelSpec.Scan
 public import Rel.KernelSpec.Gather
-public import Rel.KernelSpec.Scatter
+
 public import Rel.KernelSpec.KGather
-public import Rel.KernelSpec.KSeen
+ public import Rel.KernelSpec.Ids
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

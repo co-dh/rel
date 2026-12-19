@@ -1,6 +1,6 @@
 module public import Rel.Lang.Den
-public import Rel.Lang.Laws.FoldUP
-public import Rel.Lang.PrefixFold @[expose] public section
+
+ public import Rel.Run.Lang.Gen @[expose] public section
 
 /-! # Fusing a fold into `prefix`: B&dM's `prefix ≫ ⦇[e, S]⦈ = ⦇[e, ⊤e ∪ S]⦈ʳ` (the note's `mss-prefix-sum`)
 

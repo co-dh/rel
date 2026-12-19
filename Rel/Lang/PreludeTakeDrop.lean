@@ -1,12 +1,12 @@
 module
 
 public import Rel.Lang.PreludeRows
-public import Rel.Lang.PreludeDfn
-public import Rel.Lang.PreludeConcat
-public import Rel.Lang.PreludeLoop
-public import Rel.Lang.PreludePositions
+
+
+
+
 -- `Array.range`, read when an autoParam of `Gen.relVLit_den` unfolds `wordsFoR`
-import all Init.Data.Array.Basic
+import all Init.Data.Array.Basic public import Rel.Lang.DfnLaw
 
 @[expose] public section
 

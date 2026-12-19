@@ -1,6 +1,6 @@
 module
 
-public import Rel.Lang.PreludeDfn
+
 public import Rel.RepSums
 
 @[expose] public section

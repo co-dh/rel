@@ -1,4 +1,4 @@
-module public import Rel.Lang.Laws.GreedyFold
+module 
 public import Rel.Lang.Laws.MssGreedy
 public import Rel.Lang.Laws.AopA5_5_TypeFunctor
 public import Rel.Lang.Laws.Power @[expose] public section

@@ -1,6 +1,6 @@
 module
 
-public import Rel.Run.Gather
+public import Rel.Run.Gather public import Rel.Kernel.Seen
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

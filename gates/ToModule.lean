@@ -2,7 +2,8 @@ import Lean
 open Lean Parser
 
 /-!
-`lean --run gates/ToModule.lean [--plan] <file>... [-- <evaluating module>...]`, then `--meta-closure <file>` per converted
+`lean --run gates/ToModule.lean [--plan] <file>... [-- <evaluating module>...]`, then `--min-imports <db> <gaps> <file>...` last (once
+the plain set is settled, see below), then `--meta-closure <file>` per converted
 file once its imports are built, then `--plain` per module still failing: turns each file into a `module` whose imports are `public import`, followed by
 `@[expose] public section`, so a proof edit stays out of the public .olean and its importers are replayed, not
 rebuilt. The header is read by Lean's own parser (`parseHeader`), never by text matching: the edit replaces exactly the
@@ -300,6 +301,168 @@ unsafe def plain (p : String) (files : List String) : IO UInt32 := do
     todo := todo ++ (imps.toList.filter (·.2.contains n)).map (·.1, s!"imports {n}")
   return 0
 
+
+/-! ### `--min-imports`: each file imports the modules whose declarations it uses -/
+
+/-- One `import` of a header: its source span, module and qualifiers. -/
+structure Imp where
+  lo : String.Pos.Raw
+  hi : String.Pos.Raw
+  m : Name
+  isPub : Bool
+  isMeta : Bool
+  isAll : Bool
+
+/-- The header of a file read by `parseHeader`: whether it is a `module`, and its imports. -/
+def readImps (path : String) : IO (Bool × Array Imp) := do
+  let (hdr', _, msgs) ← parseHeader (mkInputContext (← IO.FS.readFile path) path)
+  let hdr := hdr'.raw
+  if msgs.hasErrors then throw <| .userError s!"{path}: header does not parse"
+  let is ← hdr[2].getArgs.mapM fun i => do
+    let some lo := i.getPos? | throw <| .userError s!"{path}: import without a position"
+    let some hi := i.getTailPos? | throw <| .userError s!"{path}: import without a position"
+    return { lo, hi, m := i[4].getId, isPub := !i[0].isNone, isMeta := !i[1].isNone, isAll := !i[3].isNone : Imp }
+  return (!hdr[0].isNone, is)
+
+/-- `(use_module, decl_module)` pairs of the index (`use_site`: every constant, elaborator, macro, syntax kind and
+    attribute a module uses, by the module declaring it). -/
+def indexUses (db : String) : IO (Std.HashMap Name NameSet) := do
+  let out ← IO.Process.output { cmd := "/home/dh/.local/bin/idx-sql", args := #["--list", "--db", db,
+    "select distinct use_module, decl_module from use_site where use_module <> decl_module and use_module is not null and decl_module is not null"] }
+  unless out.exitCode == 0 do throw <| .userError s!"idx-sql failed ({out.exitCode}): {out.stderr}"
+  let mut r : Std.HashMap Name NameSet := {}
+  for l in out.stdout.splitOn "\n" do
+    match l.splitOn "|" with
+    | [u, d] => r := r.insert u.toName ((r.getD u.toName {}).insert d.toName)
+    | _ => pure ()
+  if r.isEmpty then throw <| .userError "idx-sql returned no use_site rows"
+  return r
+
+/-- Edits applied from the last position back, so each leaves the earlier positions valid. -/
+def applyEdits (text : String) (es : Array (String.Pos.Raw × String.Pos.Raw × String)) : String :=
+  (es.qsort fun a b => a.1.byteIdx > b.1.byteIdx).foldl (init := text) fun t (lo, hi, s) =>
+    String.Pos.Raw.extract t (.mk 0) lo ++ s ++ String.Pos.Raw.extract t hi t.rawEndPos
+
+/-- `--min-imports <db> <gaps> <file>...`: rewrites every header to the project modules the file uses, reduced by
+    transitive closure over the NEW graph (modules visited bottom-up), so an import another kept import already
+    brings goes. Kept as written: qualifiers, an `import all`, every import of a module outside the files (the
+    index has no graph for them; one a use needs and no kept import reaches is added), and a file with no use row
+    at all (an aggregator that only re-exports). A new import of an evaluating file (one with `meta` imports) is
+    also `meta`. `<gaps>`: lines `<module> <imported module>` the index does not show a use of but the build needs. -/
+partial def minImports (db gapFile : String) (files : List String) : IO Unit := do
+  let uses ← indexUses db
+  let gaps := (← IO.FS.readFile gapFile).splitOn "\n" |>.filterMap fun l =>
+    match (l.splitOn "--")[0]!.trimAscii.toString.splitOn " " |>.filter (· ≠ "") with
+    | [a, b] => some (a.toName, if b == "*" then .mkSimple b else b.toName, false) | [a, b, "meta"] => some (a.toName, b.toName, true) | _ => none
+  let mut hdrs : Std.HashMap Name (String × Bool × Array Imp) := {}
+  for p in files do
+    let m ← moduleNameOfFileName p (some (← IO.currentDir))
+    let (isMod, is) ← readImps p
+    hdrs := hdrs.insert m (p, isMod, is)
+  let ext := hdrs.fold (init := (∅ : NameSet)) fun s _ (_, _, is) => is.foldl (fun s i => if hdrs.contains i.m then s else s.insert i.m) s
+  let ext := uses.fold (init := ext) fun s u ds => if hdrs.contains u then ds.toList.foldl (fun s d => if hdrs.contains d || d.getRoot == `Init then s else s.insert d) s else s
+  initSearchPath (← findSysroot)
+  -- a `decl_module` with no .olean (the index names a generated declaration's module wrongly): not an import, reported
+  let mut found : NameSet := {}
+  let mut bad : Array Name := #[]
+  for n in ext.toList do
+    match ← (findOLean n).toBaseIO with
+    | .ok f => if ← f.pathExists then found := found.insert n else bad := bad.push n
+    | .error _ => bad := bad.push n
+  let ext := found
+  for n in bad do IO.println s!"unresolved decl_module {n}: no .olean, its uses are ignored"
+  let env ← importModules (ext.toArray.map ({ module := · })) {}
+  let deps : Std.HashMap Name (Array Name) := (env.header.moduleNames.zip env.header.moduleData).foldl
+    (fun m (n, d) => m.insert n (d.imports.map (·.module))) {}
+  let rec closure (todo : List Name) (s : NameSet) (fuel : Nat) : NameSet := match fuel, todo with
+    | 0, _ | _, [] => s
+    | f + 1, m :: ms => if s.contains m then closure ms s f else closure ((deps.getD m #[]).toList ++ ms) (s.insert m) f
+  let fuel := deps.size * deps.size + 1
+  let reach : IO.Ref (Std.HashMap Name NameSet) ← IO.mkRef {}
+  let extReach (m : Name) : IO NameSet := do
+    if let some s := (← reach.get)[m]? then return s
+    let s := closure [m] {} fuel
+    reach.modify (·.insert m s); return s
+  let edits : IO.Ref (Array (String × Array (String.Pos.Raw × String.Pos.Raw × String))) ← IO.mkRef #[]
+  let log : IO.Ref (Array String) ← IO.mkRef #[]
+  let rec visit (m : Name) (fuel : Nat) : IO Unit := do
+    -- bounded by the number of modules, so an import cycle stops with its module
+    if fuel == 0 then throw <| .userError s!"import cycle at {m}"
+    if (← reach.get).contains m then return
+    let some (p, isMod, is) := hdrs[m]? | return
+    for i in is do if hdrs.contains i.m then visit i.m (fuel - 1)
+    let reachOf (n : Name) : IO NameSet := do if hdrs.contains n then return (← reach.get).getD n {} else extReach n
+    let some us := uses[m]? | do
+      -- an aggregator: no use row, every import kept
+      let mut s : NameSet := NameSet.empty.insert m
+      for i in is do s := s.union (← reachOf i.m)
+      reach.modify (·.insert m s); log.modify (·.push s!"keep {m}: no use row"); return
+    let gm := gaps.filterMap fun (a, b, _) => if a == m then some b else none
+    let mg := gaps.filterMap fun (a, b, k) => if a == m && k then some b else none
+    -- gap `<module> *`: the build needs the whole old import closure (names read as strings, opened namespaces)
+    let star := gm.any (· == .mkSimple "*")
+    let gm := if star then gm ++ (is.filter (hdrs.contains ·.m)).toList.map (·.m) else gm
+    let need : NameSet := gm.foldl (fun s n => s.insert n) us
+    let need := need.toList.foldl (init := (∅ : NameSet)) fun s n => if n.getRoot == `Init || n == m then s else s.insert n
+    -- a module the index names without an .olean (`bad`) is no import
+    let need := need.toList.foldl (init := (∅ : NameSet)) fun s n => if hdrs.contains n || found.contains n then s.insert n else s
+    let pneed := need.toList.filter hdrs.contains
+    -- a needed module that is no old import (reached through one) has no reach yet
+    for n in pneed do visit n (fuel - 1)
+    let mut red : NameSet := {}
+    for n in pneed do
+      let mut covered := false
+      for k in pneed do
+        if k != n && (← reachOf k).contains n then covered := true
+      unless covered do red := red.insert n
+    -- an `import all` of a project module, and every old import under a `*` gap, is kept as written
+    for i in is do if (i.isAll || star) && hdrs.contains i.m then red := red.insert i.m
+    let keepExt := is.filter fun i => !hdrs.contains i.m
+    let mut cover : NameSet := NameSet.empty.insert m
+    for n in red.toList do cover := cover.union (← reachOf n)
+    for i in keepExt do cover := cover.union (← reachOf i.m)
+    let mut newExt : Array Name := #[]
+    for n in need.toList.filter (!hdrs.contains ·) do
+      unless cover.contains n do
+        newExt := newExt.push n; cover := cover.union (← extReach n)
+    reach.modify (·.insert m cover)
+    let has (n : Name) := is.any (·.m == n)
+    let evaluating := is.any (·.isMeta)
+    -- a `meta` import of a module the file uses is not covered by a plain path: the code runs at elaboration
+    let drops := is.filter fun i => hdrs.contains i.m && !red.contains i.m && !(i.isMeta && need.contains i.m)
+    let adds := red.toList.filter (!has ·) ++ newExt.toList
+    -- a gap marked `meta`: the code the file runs at elaboration needs the module at the meta phase
+    let metaAdds := mg.filter fun n => !is.any (fun i => i.m == n && i.isMeta) && !(adds.contains n && evaluating)
+    if drops.isEmpty && adds.isEmpty && metaAdds.isEmpty then return
+    let some last := is.back? | throw <| .userError s!"{p}: no imports"
+    let q := if isMod then "public " else ""
+    let ins := adds.foldl (init := "") fun s n =>
+      s ++ s!" {q}import {n}" ++ (if evaluating && isMod then s!" public meta import {n}" else "")
+    let ins := ins ++ metaAdds.foldl (init := "") fun s n => s ++ s!" public meta import {n}"
+    let es := (drops.map fun i => (i.lo, i.hi, "")) ++ (if ins.isEmpty then #[] else #[(last.hi, last.hi, ins)])
+    edits.modify (·.push (p, es))
+    log.modify (·.push s!"{m}: -{drops.toList.map (·.m)} +{adds}")
+  for (m, _) in hdrs.toList do visit m (hdrs.size + 1)
+  for (p, es) in ← edits.get do IO.FS.writeFile p (applyEdits (← IO.FS.readFile p) es)
+  for l in ← log.get do IO.println l
+  IO.println s!"min-imports: {(← edits.get).size} files changed"
+
+/-- `--cone <file>...`: the sum over the modules of how many project modules each imports transitively (equal to the
+    sum of the downstream cones: how many modules a public edit of one rebuilds, summed over every module). -/
+def cone (files : List String) : IO Unit := do
+  let mut hdrs : Std.HashMap Name (Array Name) := {}
+  for p in files do
+    let m ← moduleNameOfFileName p (some (← IO.currentDir))
+    let (_, is) ← readImps p
+    hdrs := hdrs.insert m (is.map (·.m))
+  let hs := hdrs
+  let rec go (todo : List Name) (s : NameSet) (fuel : Nat) : NameSet := match fuel, todo with
+    | 0, _ | _, [] => s
+    | f + 1, m :: ms => if s.contains m then go ms s f else go ((hs.getD m #[]).toList.filter hs.contains ++ ms) (s.insert m) f
+  let mut total := 0
+  for (m, _) in hs.toList do total := total + (go [m] {} (hs.size * hs.size + 1)).size - 1
+  IO.println s!"modules {hs.size}, summed downstream cone {total}"
+
 -- unsafe: `--meta-closure` enables the imports' initializers, as `lean` does before elaborating a file
 unsafe def main (args : List String) : IO UInt32 := do
   match ← expand args with
@@ -310,6 +473,8 @@ unsafe def main (args : List String) : IO UInt32 := do
     initSearchPath (← findSysroot)
     if ← metaClosure p then IO.println s!"meta closure: {p}"
     return 0
+  | "--min-imports" :: db :: gaps :: files => minImports db gaps files; return 0
+  | "--cone" :: files => cone files; return 0
   | "--plain" :: p :: "--" :: files =>
     enableInitializersExecution
     initSearchPath (← findSysroot)

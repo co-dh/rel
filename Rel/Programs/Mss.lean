@@ -1,6 +1,6 @@
-module public import Rel.Programs.Prelude.Lean
-public import Rel.Programs.Aop.A7_7_MSS
-public import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Aop.A7_7_MSS public meta import Rel.Lang.Laws.AopA7_7_TakeWhile @[expose] public section
+module 
+
+public import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Programs.Prelude.Lean  public meta import Rel.Lang.Laws.AopA7_7_TakeWhile public import Rel.Programs.Aop.A7_1 public meta import Rel.Programs.Aop.A7_1 @[expose] public section
 
 /-! # The maximum segment sum
 

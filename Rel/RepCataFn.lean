@@ -1,8 +1,8 @@
 module
 
 public import Rel.RepCataDen
-public import Rel.RepTabDiv
-public import Rel.RepSetOps
+
+
 
 @[expose] public section
 

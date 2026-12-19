@@ -1,4 +1,5 @@
 import Rel.Lang.RelAttr
+import Rel.Core.Cat
 
 /-! `make relcore`: every theorem a `Rel.Core` module declares passes the checks `rel_module` applies to a row: proved
     by one `calc`, each step a cited Rel law or `by rel_step [d, …] h`, its statement in the Rel vocabulary

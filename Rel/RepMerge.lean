@@ -1,12 +1,12 @@
 module
 
-public import Rel.Run.Merge
-public import Rel.RepSetOps
-public import Rel.RepOrder
-public import Rel.RepCanon
-public import Rel.RepTabComp
+
+
+
+
+
 public import Rel.RepTabDiv
-public import Rel.RepWF
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

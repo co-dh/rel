@@ -1,7 +1,7 @@
 module
 
 public import Rel.Run.Table
-public import Rel.RepCols
+
 public import Rel.RepPack
 import all Init.System.ST
 import all Init.System.IO

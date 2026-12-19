@@ -1,11 +1,11 @@
 module
 
-public import Rel.RepTree
-public import Rel.RepAlpha
-public import Rel.RepMerge
-public import Rel.RepSymRank
+
+
+
+
 public import Rel.RepCataDen
-public import Rel.RepLevels
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

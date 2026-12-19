@@ -2,8 +2,8 @@ module
 
 public import Rel.RepWF
 public import Rel.RepMerge
-public import Rel.Run.Cast
-public import Rel.Run.Where
+
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

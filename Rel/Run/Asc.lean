@@ -1,7 +1,7 @@
 module
 
-public import Rel.Run.Canon
-public import Rel.Run.Cols
+
+
 public import Rel.Run.Struct
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

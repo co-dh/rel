@@ -1,4 +1,4 @@
-module public import Rel.Core.Relator
+module 
 public import Rel.Core.Allegory @[expose] public section
 
 /-! The calc patterns of `doc/calc-lean.zh.typ` over `Core.Rel`: `grw` rewrites an inclusion under `≫`, `[R,S]` and a
