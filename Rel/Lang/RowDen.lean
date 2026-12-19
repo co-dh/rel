@@ -268,6 +268,19 @@ theorem Prim.den_mixRow_on (A : Obj)
       List.eraseDupsBy.loop, List.lookup, mixRow]
   exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
 
+/-- `cmpRelRow s` (`≤`, `<` on a universe) at any `A` given `U`: `ordRelDen s A U` (`Prog.leq`, `Prog.lt`). -/
+theorem Prim.den_cmpRelRow_on (s : Bool) (A : Obj) (U : _root_.Rel (Obj.El A) (Obj.El A)) :
+    Prim.den (cmpRelRow s) A A [⟨A, A, U⟩] = ordRelDen s A U := by
+  have ho : (cmpRelRow s).objs A A [(A, A)] = some [A] := by
+    simp [Prim.objs, Option.orElse, cmpRelRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == (cmpRelRow s).sym) =
+      some ⟨⟨ordSym s, fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen s (σ₁ σ))⟩ := by
+    cases s <;> rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  exact Sem.one_of _ U ⟨rfl, rfl⟩
+
 /-- `splitAt`/`rsplitAt` at any `B`, `N`: `splitOn r B N`. -/
 theorem Prim.den_splitRow_on (r : Bool) (B N : Obj)
     (hf : rowDens.find? (·.1.sym == (splitRow r).sym) = some ⟨⟨(splitRow r).sym, fun σ =>
