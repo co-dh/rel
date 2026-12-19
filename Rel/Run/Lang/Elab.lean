@@ -3464,6 +3464,17 @@ def build (δ : Dem) : Pre → Except Err Res
     return ⟨B, B, .arg (.prim (cmpRelRow true)) (← uniTm objs mc dp den δ p n B "<" true)⟩
   -- `asc(P)` at `sym`: `asc(ran(P r)) (P r)°`, the set `P` through the ranks, numbered, and back through them
   | .ranked (.prim r [x] s t q) rk => do
+    -- `iasc(c)` with `c` into `sym` is `iasc(c r)`: the ranks `r = rank(D)` are injective and in text order, so
+    -- the grade and its ties are `c`'s at the order of the texts
+    if r.sym == iascRow.sym then
+      let ⟨A, B, c⟩ ← build δ x
+      if hB : B = .atom .sym then
+        let some ⟨S, K, rq⟩ ← (match rk with | none => pure none | some q => do pure (some (← build δ q)))
+          | throw ⟨dp, "iasc on sym needs the dictionary: declare `dictionary D : S ⟶ [C]` before this definition"⟩
+        if h : S = .atom .sym ∧ K = .atom .i64 then
+          return (match S, K, rq, h with
+            | _, _, rq, ⟨rfl, rfl⟩ => ⟨.long, A, .arg (.prim r) (Tm.comp (hB ▸ c) rq)⟩)
+        else internal dp s!"rank(D) is at {repr S} ⟶ {repr K}, not sym ⟶ i64"
     if symObj objs mc t then
       -- `asc` numbers `dom P`, so `P` enters as `dom(P)`, whatever relation it is
       let ⟨A, _, P⟩ ← build δ x
