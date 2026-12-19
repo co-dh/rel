@@ -201,6 +201,8 @@ attribute：定义查词汇，定理查陈述与证明的写法（§6）。别�
     `GaloisConnection.le_u`/`l_le`/`le_iff_le` 作用在 `h` 上；linter 按展开后的项判定，`∧` 的投影照样报错（owner 12-16，F）。
   - `GaloisConnection` 定理用 `GaloisConnection.monotone_intro` 证明：两边单调、unit、counit 四个实参，各是
     `fun xs =>` 加一步或一个 calc。
+  - 实参还可以写类型标注 `(x : T)`、显式 `@f`、比较截面 `(· ≤ ·)`（`≥ < >` 同）、非定理的 Rel 投影与点标识符
+    （`.El`、`.L`），以及重载的 Rel 记号（owner 12-18，domino-short）。
   - 只有一步、只重述一条定理或一个定义的 calc 报错：它没有内容，直接引用那条定理或定义。
   - 其它写法（`simp`、`omega`、裸写的 Lean 项）报错，写出步与行。
   - 每步由 Lean 检查；`@[rel]` 只查写法，所以 `Embed` 的匹配器照样删除。
