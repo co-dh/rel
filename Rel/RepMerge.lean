@@ -866,4 +866,70 @@ theorem Tab.unionDiffSel_holds {k v : Obj} {X T V U : Tab k v} (hX : X.WF) (hT :
     exact ⟨fun a b => Tab.union_holds hu hX hT a b, fun a b => Tab.rdiff_holds hd hX hT a b, Tab.union_wf hu hX hT,
       Tab.select_wf hd hX hT, fun i j hij => Tab.canon_lt hc (Tab.concat_wf hC hX hT) i j hij⟩
 
+/-- **`keyCmp s T` is `T ∩ <`** (`s`) or `T ∩ (< ∪ =)` in `Obj.lt`, by `cmpRows_spec`. -/
+theorem Tab.keyCmp_holds {A : Obj} {s : Bool} {T U : Tab A A} (h : Tab.keyCmp s T = .ok U) (hk : Vals.WF T.key)
+    (hv : Vals.WF T.val) (a c : A.El) : U.Holds a c ↔ T.Holds a c ∧ (A.lt a c ∨ (s = false ∧ a = c)) := by
+  unfold Tab.keyCmp at h
+  simp only [bind, Except.bind, throw, throwThe, MonadExceptOf.throw, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i hm
+  split at h; · cases h
+  rename_i ce hce
+  obtain ⟨c', e'⟩ := ce
+  have sp := Vals.cmpRows_spec hk hv (by omega) hce
+  have bits : ∀ x y : UInt64, x ≤ 1 → y ≤ 1 → ∀ P Q : Prop, (x = 1 ↔ P) → (y = 1 ↔ Q) → (P → ¬ Q) →
+      (x < 2 ∧ (x ≠ 0 ↔ P)) ∧ (x + y < 2 ∧ (x + y ≠ 0 ↔ P ∨ Q)) := by
+    intro x y hx hy P Q hP hQ hn
+    have hx' : x = 0 ∨ x = 1 := by
+      rw [UInt64.le_iff_toNat_le] at hx
+      rcases Nat.le_one_iff_eq_zero_or_eq_one.1 (by simpa using hx) with e | e
+      · exact Or.inl (UInt64.toNat_inj.1 (by simpa using e))
+      · exact Or.inr (UInt64.toNat_inj.1 (by simpa using e))
+    have hy' : y = 0 ∨ y = 1 := by
+      rw [UInt64.le_iff_toNat_le] at hy
+      rcases Nat.le_one_iff_eq_zero_or_eq_one.1 (by simpa using hy) with e | e
+      · exact Or.inl (UInt64.toNat_inj.1 (by simpa using e))
+      · exact Or.inr (UInt64.toNat_inj.1 (by simpa using e))
+    rcases hx' with rfl | rfl <;> rcases hy' with rfl | rfl <;> simp_all <;> exact hn hP hQ
+  have nl : ∀ i : Fin T.n.toNat, A.lt (T.key.row i) (T.val.row i) → ¬ T.key.row i = T.val.row i := fun i l q => by
+    rw [q] at l; exact Obj.lt_irrefl _ _ l
+  have key : ∃ w : Enc, T.keep w = .ok U ∧ ∀ i : Fin T.n.toNat, (Enc.raw .i64 T.n w)[i.1]?.getD 0 < 2 ∧
+      ((Enc.raw .i64 T.n w)[i.1]?.getD 0 ≠ 0 ↔
+        A.lt (T.key.row i) (T.val.row i) ∨ (s = false ∧ T.key.row i = T.val.row i)) := by
+    cases s
+    · simp only [Bool.false_eq_true, ↓reduceIte] at h
+      split at h; · cases h
+      rename_i w hw
+      refine ⟨w, h, fun i => ?_⟩
+      obtain ⟨l1, l2, e1, e2, -⟩ := sp i
+      obtain ⟨-, -, -, hev⟩ := colMap_raw hw (hF := Or.inr (by
+        simp [(Vals.cmpRows_plain hce).1, (Vals.cmpRows_plain hce).2]))
+      have hx := hev i.1 i.2
+      simp only [Op.eval, Except.ok.injEq] at hx
+      rw [← hx]; simpa using (bits _ _ l2 e2 _ _ l1 e1 (nl i)).2
+    · simp only [↓reduceIte] at h
+      refine ⟨c', h, fun i => ?_⟩
+      obtain ⟨l1, l2, e1, e2, -⟩ := sp i
+      simpa using (bits _ _ l2 e2 _ _ l1 e1 (nl i)).1
+  obtain ⟨w, h, hwv⟩ := key
+  rw [keep_holds h (fun i hi => (hwv ⟨i, hi⟩).1)]
+  simp only [Tab.Holds]
+  constructor
+  · rintro ⟨i, hi, rfl, rfl⟩
+    exact ⟨⟨i, rfl, rfl⟩, (hwv i).2.1 hi⟩
+  · rintro ⟨⟨i, rfl, rfl⟩, hr⟩
+    exact ⟨i, (hwv i).2.2 hr, rfl, rfl⟩
+
+/-- **`keyCmp` keeps `Tab.WF`**: a `keep` of `T`. -/
+theorem Tab.keyCmp_wf {A : Obj} {s : Bool} {T U : Tab A A} (h : Tab.keyCmp s T = .ok U) (hT : T.WF) : U.WF := by
+  unfold Tab.keyCmp at h
+  simp only [bind, Except.bind, throw, throwThe, MonadExceptOf.throw, pure, Except.pure] at h
+  split at h; · cases h
+  split at h; · cases h
+  cases s
+  · simp only [Bool.false_eq_true, ↓reduceIte] at h
+    split at h; · cases h
+    exact Tab.keep_wf h hT
+  · exact Tab.keep_wf h hT
+
 end Rel

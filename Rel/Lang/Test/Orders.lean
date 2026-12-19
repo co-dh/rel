@@ -35,17 +35,17 @@ def P : Q × Q ⟶ Q × Q := {((1, 0), (1, 0)), ((0, 2), (0, 2))}
 def a : Obj.long ⟶ Q × Q := asc (𝟙 : Obj.long ⟶ Obj.long) P
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pLt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ordRelDen, Bool.true]
+warning: #rel_compile: no `Rel.Lang.Test.Orders.pLt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pGt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ordRelDen, Bool.true]
+warning: #rel_compile: no `Rel.Lang.Test.Orders.pGt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pLtEq.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ordRelDen, Bool.true]
+warning: #rel_compile: no `Rel.Lang.Test.Orders.pLtEq.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c1.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Eq, flip, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Max.max, Pi.instMaxForall_mathlib, SemilatticeSup.toMax, Lattice.toSemilatticeSup, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+warning: #rel_compile: no `Rel.Lang.Test.Orders.c1.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c2.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Eq, flip, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Max.max, Pi.instMaxForall_mathlib, SemilatticeSup.toMax, Lattice.toSemilatticeSup, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+warning: #rel_compile: no `Rel.Lang.Test.Orders.c2.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c4.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.snd, Max.max, Pi.instMaxForall_mathlib, SemilatticeSup.toMax, Lattice.toSemilatticeSup, Eq, Prod.fst, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.Test.Orders.c4.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Lang.Test.Orders.a.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 -/
