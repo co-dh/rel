@@ -1290,6 +1290,18 @@ theorem Tm.prod_den (ρ : Val) {A B C D : Obj} (R : Tm A B) (S : Tm C D) :
   apply Core.Rel.ext; intro p q
   simp [Tm.prod, Tm.den, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph]
 
+/-- **`R / S` is `Tm.rdiv` cut to `𝟙`**: the universes `𝟙` cut nothing (`TB° ≫ ⊤ ≫ TA` is `⊤`). -/
+theorem Tm.rdiv_den_id (ρ : Val) {A B C : Obj} (R : Tm A C) (S : Tm B C) :
+    (Tm.rdiv R S .id .id).den ρ = R.den ρ / S.den ρ := by
+  apply Core.Rel.ext; intro a b
+  simp [Tm.den, rdivDen, ldivDen]
+
+/-- **`R \ S` is `Tm.ldiv` cut to `𝟙`**. -/
+theorem Tm.ldiv_den_id (ρ : Val) {A B C : Obj} (R : Tm A B) (S : Tm A C) :
+    (Tm.ldiv R S .id .id).den ρ = R.den ρ \ S.den ρ := by
+  apply Core.Rel.ext; intro b c
+  simp [Tm.den, ldivDen]
+
 /-- The closed product universe `ran(⟨u, ⊤(v)⟩)` (`Tm.prodUni`) means `u × v` where `u` and `v` are coreflexives,
     as a universe is. -/
 theorem Tm.prodUni_den (ρ : Val) {A B : Obj} (u : Tm A A) (v : Tm B B) (hu : ∀ x y, u.den ρ x y → x = y)
