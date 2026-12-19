@@ -1,7 +1,7 @@
-module public import Rel.Lang.RelCompile
+module 
 public import Rel.Programs.SudokuAC
-public import Rel.Lang.Laws.Prog
-public import Rel.Programs.CSP.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.SudokuAC public meta import Rel.Lang.Laws.Prog public meta import Rel.Programs.CSP.Compile public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+
+public import Rel.Programs.CSP.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.SudokuAC  public meta import Rel.Programs.CSP.Compile public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 namespace Rel.Programs.sudokuac
 open Rel Rel.Prog Rel.Prelude Rel.Programs.csp

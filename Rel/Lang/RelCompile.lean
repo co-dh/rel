@@ -1601,10 +1601,19 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   -- the rest is the program, so `#guard_msgs` pins the list of what is left out, which may only shrink.
   -- The whole program is compiled once first; the per-declaration trials run only when that compile fails, to name
   -- the declarations it fails on: each trial compiles all its declaration reaches (RCSPEED-1: 827 compiles for 53)
+  -- the words a declaration reads are recorded as uses (`Embed.define`) at its name, or at the module of `from X` when
+  -- the declarations are an imported one's: their ranges are positions in that file
+  let fm ← getFileMap
+  let sites ← own.filterMapM fun c => do
+    if src != env.mainModule then
+      let (some b, some e) := (stx[2][1].getPos?, stx[2][1].getTailPos?) | return none
+      return some (short c, Embed.identSpan b e c)
+    let some r ← findDeclarationRanges? c | return none
+    return some (short c, Embed.identSpan (fm.ofPosition r.selectionRange.pos) (fm.ofPosition r.selectionRange.endPos) c)
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
-    Embed.define stx stx[1] prog [] (more := opened) (scope := scope)
+    Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
     for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
       unless (gapsWarned.getState (← getEnv)).contains c do

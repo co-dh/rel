@@ -848,6 +848,25 @@ inductive Decl
 
 abbrev Program := List Decl
 
+/-- The name `d` declares. -/
+def Decl.name? : Decl → Option String
+  | .obj _ n _ | .defn _ n .. | .«theorem» _ n .. | .input _ n .. | .dict _ n .. => some n
+  | _ => none
+
+/-- Every name `d` reads from its scope: those of its terms and of the theorems its steps cite, less its parameters.
+    What a resolver is asked for when `d` is read, so the declarations they resolve to are what `d` uses. -/
+def Decl.words (d : Decl) : List String :=
+  match d with
+  | .defn _ _ ps (.rel e) _ => e.names.filter (fun x => !ps.any (·.name == x))
+  | .defn _ _ ps (.test e f) _ => (e.names ++ f.names).filter (fun x => !ps.any (·.name == x))
+  | .print _ e bs => e.names ++ bs.flatMap (·.2.names)
+  | .check _ e f _ bs _ | .test _ e f _ bs => e.names ++ f.names ++ bs.flatMap (·.2.names)
+  | .«theorem» _ _ ps e f _ on hs steps .. =>
+    (e.names ++ f.names ++ (on.map (·.names)).getD [] ++ hs.flatMap (fun (a, b) => a.names ++ (b.map (·.2.names)).getD []) ++
+      steps.flatMap fun (_, _, x, y) => x.names ++ match y with | .thm _ n _ as _ => n :: as.flatMap (·.names) | .unfold _ n => [n] | .hyp .. => []).filter
+      (fun x => !ps.any (·.name == x))
+  | _ => []
+
 /-! ### Printing, in the syntax the parser reads: a composite on the right of an operator in parentheses -/
 
 /-- `o` printed; `inner` parenthesises a product or sum, as an operand of `×`, `+` needs. -/
