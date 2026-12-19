@@ -1033,13 +1033,21 @@ def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List 
     | _ => fail m!"the literal row {p} is no pair `(a, v)`"
   -- a declared alias (`abbrev N : Obj := Obj.long`, `obj N = long`) is read at the object it stands for, as the
   -- elaborator's `oty` reads it
+  -- an object an opened `rel_module` declares is kept under its program's name `m.prog.X` (the registry's `Ext.const`,
+  -- as `reifyAll` names a program's definitions), not the written `m.X`
+  let reg := Expand.relRegistry.getState (← getEnv)
+  let qual := (A.getUsedConstants ++ B.getUsedConstants).toList.filterMap fun k => reg.progs.toList.findSome? fun (p, _) =>
+    let q := p ++ k.replacePrefix p.getPrefix .anonymous
+    if p.getPrefix.isPrefixOf k && (reg.exts[q]?.any (·.1.obj)) then some (short k, q.toString) else none
   let rec unalias : Nat → OTy → OTy
     | 0, o => o
     | k + 1, o => match o with
       | .base m => match objs.lookup m with
+        | none => match qual.lookup m with
+          | some q => if q == m then o else unalias k (.base q)
+          | none => o
         | some { ty := .base m', .. } => if m' == m then o else unalias k (.base m')
         | some { ty, .. } => if ty.mvs.isEmpty then unalias k ty else o
-        | none => o
       | .prod a b => .prod (unalias k a) (unalias k b)
       | .sum a b => .sum (unalias k a) (unalias k b)
       | .arr a => .arr (unalias k a)
