@@ -242,7 +242,7 @@ open Lean Meta Elab in
 /-- The printed text `s` elaborated at `ty` under `open Rel Rel.Prog`, the scope the emitter prints a Hom word in: a
     `lean` row's section opens only `Rel.Core.Rel`, where `{(k, v)}` (`Rel.Prog`'s scoped `Singleton`) has no reading.
     A word another Rel namespace's notation also parses is read as `Rel.Prog`'s. -/
-def elabText (s : String) (ty : Lean.Expr) : MetaM Lean.Expr := withoutModifyingEnv do
+meta def elabText (s : String) (ty : Lean.Expr) : MetaM Lean.Expr := withoutModifyingEnv do
   activateScoped `Rel.Prog
   -- another Rel namespace's notation for a word (`Rel.Core.Rel`'s scoped `≫`, open where a `lean` row is proved) is
   -- not the printed one; a Lean reading (`[a, b]` a list) stays for the elaborator to choose by type
@@ -258,14 +258,14 @@ def elabText (s : String) (ty : Lean.Expr) : MetaM Lean.Expr := withoutModifying
 
 open Lean Meta in
 /-- `f` applied to a `decide` proof of each hypothesis it still takes: the side conditions on a literal's words. -/
-partial def decideArgs (f : Lean.Expr) : MetaM Lean.Expr := do
+meta partial def decideArgs (f : Lean.Expr) : MetaM Lean.Expr := do
   match ← whnfR (← inferType f) with
   | .forallE _ d _ _ => decideArgs (mkApp f (← mkDecideProof d))
   | _ => return f
 
 open Lean Meta in
 /-- A proof of `RowsOf c xs` for a rebuilt literal column `c` (`Gen.atom`, `oneV`, `pairV`, `arrV`); none for any other. -/
-partial def rowsOf (c : Lean.Expr) : MetaM (Option Lean.Expr) := do
+meta partial def rowsOf (c : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let n? (n : Lean.Expr) := match n with | .app (.const ``USize.ofNat _) k => some k | _ => none
   match c.getAppFn.constName?, c.getAppArgs with
   | some ``Gen.atom, #[t, n, l, hw] =>
@@ -303,7 +303,7 @@ simproc ↓ [rel_hom] relVLit (Rep.rep _) := fun e => do
 open Lean Meta Simp in
 /-- A float literal (`3`, `3.0`, `30e-1` at `F64Bits` or `F32Bits`) as the word it reads to (`floatBits`), so two
     texts of one float meet: the emitter prints the shortest (`floatText`), a definition any. -/
-def floatLit (e : Lean.Expr) : SimpM Step := do
+meta def floatLit (e : Lean.Expr) : SimpM Step := do
   let n? (n : Lean.Expr) := n.rawNatLit? <|> n.nat?
   let some (i, m, s, k) := (match e.getAppFn.constName?, e.getAppArgs with
     | some ``OfNat.ofNat, #[_, n, i] => (n? n).map (i, ·, false, 0)
@@ -333,7 +333,7 @@ theorem uni_comp {A : Obj} {β : Type} {m : USize} {U : Vals A m} {R : A ⟶ A} 
 open Lean Meta in
 /-- `uni U = [N ≫ inl, V ≫ inr]` for the band `1 + i64` literal `U = (Gen.optV false 1 (atom .i64) …).1` (`uni_band`), the
     text the emitter prints (`Embed.LeanOut.univ`); none for any other band. -/
-def uniBandOf (U c : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
+meta def uniBandOf (U c : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let #[o, A, _, t, hb, n, l, nl, hw] := c.getAppArgs | return none
   let .app (.const ``USize.ofNat _) k := n | return none
   unless o.isConstOf ``Bool.false && A.isConstOf ``Obj.one && t.isConstOf ``QAtomicType.i64 do return none
@@ -353,7 +353,7 @@ def uniBandOf (U c : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
 open Lean Meta in
 /-- `uni U = range lo hi` for the `i64` run `U = (Gen.atom .i64 n ws _).1` (`uni_range`), `range lo hi` the text the
     emitter prints; none for any other `U`. -/
-def uniRangeOf (U : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
+meta def uniRangeOf (U : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   let_expr Prod.fst _ _ c := U | return none
   if c.isAppOfArity ``Gen.optV 9 then return ← uniBandOf U c
   -- the run's text and the theorem that reads it, by how the column was built (a text of words, or one node)

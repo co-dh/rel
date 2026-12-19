@@ -1,5 +1,5 @@
-module public import Rel.Programs.Detab
-public import Rel.Lang.Laws.Prog public meta import Rel.Programs.Detab public meta import Rel.Lang.Laws.Prog @[expose] public section
+import Rel.Programs.Detab
+import Rel.Lang.Laws.Prog
 
 /-! The column arithmetic of `Programs.Detab` (B&dM §10.2 p.251), pointwise on the `Int64` columns of the bounded
     `Col` (owner decision M: 0…24): the bridge facts the calc rows of `Rel/Programs/Aop/A10_2_Detab.lean` cite, which

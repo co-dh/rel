@@ -156,9 +156,23 @@ def metaClosure (path : String) : IO Bool := do
   let ds := cmds.flatMap decls
   let mut at_ : Array String.Pos.Raw := #[]
   for c in marks do
+    -- an internal name (`match_1`, `_unsafe_rec` of a `partial def`) is compiled with the declaration it belongs to:
+    -- the longest proper prefix that is a constant, scopes kept (`initFn._sparseCasesOn_2._@.M._hyg.2`)
+    let v := extractMacroScopes c
+    let rec up (n : Name) (fuel : Nat) : Name :=
+      let m := { v with name := n }.review
+      if m != c && env.contains m then m else match fuel, n with
+        | f + 1, .str p s => if (Name.mkSimple s).isInternalDetail then up p f else m
+        | f + 1, .num p _ => up p f
+        | _, _ => m
+    let o := up v.name (v.name.getNumParts + 1)
+    -- an internal name whose owner the environment lacks: the owner failed the very check this pass answers (an
+    -- `elab_rules` elaborator); its references are in `need` already, and it has no text to mark
+    if o.isInternalDetail && !env.contains o then
+      IO.eprintln s!"{path}: {c}: owner {o} not in the environment; its references are marked"; continue
+    let c := o
+    if isMarkedMeta env c then continue
     let (r?, _) ← (findDeclarationRanges? c : CoreM _).toIO { fileName := path, fileMap := ictx.fileMap } { env }
-    -- an internal name (`match_1`, `_sparseCasesOn_1`) has no range and is compiled with the declaration it belongs to
-    if r?.isNone && c.isInternalDetail then continue
     -- a declaration whose compilation failed keeps no range: found by its `declId`, the last components of its name
     let named (d : Syntax) := d[1][1][0].isIdent && d[1][1][0].getId.isSuffixOf (privateToUserName c)
     let pos := r?.map (ictx.fileMap.ofPosition ·.selectionRange.pos)
@@ -208,14 +222,19 @@ def plan (files : List String) (evals : NameSet) : IO Unit := do
     if (imports? hdr.raw).isNone then pre := pre.insert m
   for e in evals do
     unless path.contains e do throw <| .userError s!"--plan: evaluating module {e} is not among the files"
-  -- the closure of the non-evaluators under imports: these must be modules or be imported only by plain files
+  -- a root (a file no file imports: an aggregator, a test) gains nothing as a module, its importers being none
+  let imported : NameSet := imps.fold (fun s _ is => is.foldl (·.insert ·) s) {}
+  -- the closure of the imported non-evaluators under imports: these must be modules, as their importers are
   let mut keep : NameSet := {}
-  let mut todo := imps.keys.filter (!evals.contains ·)
+  let mut todo := imps.keys.filter fun m => !evals.contains m && imported.contains m
   while h : todo ≠ [] do
     let m := todo.head h; todo := todo.tail
     if keep.contains m || !path.contains m then continue
     keep := keep.insert m; todo := (imps.getD m #[]).toList ++ todo
-  let plain := evals.toList.filter (!keep.contains ·)
+  let plainE := evals.toList.filter (!keep.contains ·)
+  -- a root stays plain when it imports a plain file, which a module cannot
+  let plain := plainE ++ imps.keys.filter fun m =>
+    !evals.contains m && !imported.contains m && (imps.getD m #[]).any plainE.contains
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `Lean }] {}
   let mut n := 0

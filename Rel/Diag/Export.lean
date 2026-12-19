@@ -1,34 +1,34 @@
 module public import Rel.Diag.Walk
 public import Rel.Diag.Emit
-public import Rel.Run.Lang.Embed @[expose] public section
+public import Rel.Run.Lang.Embed public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Rel.Run.Lang.Elab public meta import Rel.Run.Lang.Syntax public meta import Lean.Elab.Exception public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Rel.Diag.Emit public meta import Rel.Diag.Walk public meta import Lean.CoreM public meta import Rel.Diag.Panel public meta import Lean.Data.Name public meta import Lean.Log public meta import Lean.Exception public meta import Lean.Elab.Command @[expose] public section
 
 open Lean Elab Command Rel.Lang Rel.Diag
 
 namespace Rel.Diag
 
 /-- A typst string literal: the only characters it escapes are `\` and `"`. -/
-def typStr (s : String) : String := "\"" ++ (s.replace "\\" "\\\\").replace "\"" "\\\"" ++ "\""
+meta def typStr (s : String) : String := "\"" ++ (s.replace "\\" "\\\\").replace "\"" "\\\"" ++ "\""
 
 /-- A step's reason as the calc line writes it: `n(args)` for a cited theorem, `≜ n` for an unfolded definition. -/
-def Why.text : Why → String
+meta def Why.text : Why → String
   | .thm _ n _ [] _ => n
   | .thm _ n _ args _ => n ++ "(" ++ ", ".intercalate (args.map (·.show)) ++ ")"
   | .unfold _ n => "≜ " ++ n
   | .hyp _ n _ _ => n
 
 /-- The panels of the calc line `e`: one, or the operands of its branching node, and the symbol between them. -/
-def panelsOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) :
+meta def panelsOf (sc : Scope) (specs : List Once) (what : String) (e : Rel.Lang.Expr) :
     CommandElabM (String × Array Diagram) := do
   match ← liftTermElabM (walks sc specs e) with
   | .error msg => throwError "{what} `{e.show}`: {msg}"
   | .ok r => pure r
 
 /-- The beads of `ds` that carry a mark. -/
-def markedIn (ds : Array Diagram) : Nat := ds.foldl (fun n d => n + (d.rows.filter (·.nat.isSome)).size) 0
+meta def markedIn (ds : Array Diagram) : Nat := ds.foldl (fun n d => n + (d.rows.filter (·.nat.isSome)).size) 0
 
 /-- The panels as typst: one, or the operands set side by side in a dashed box with the symbol between, its error naming
     the line. -/
-def panelOf (what : String) (e : Rel.Lang.Expr) (sym : String) (ds : Array Diagram) : CommandElabM String := do
+meta def panelOf (what : String) (e : Rel.Lang.Expr) (sym : String) (ds : Array Diagram) : CommandElabM String := do
   let cs ← ds.mapM fun d => match panelCode d none with
     | .error msg => throwError "{what} `{e.show}`: {msg}"
     | .ok c => pure c

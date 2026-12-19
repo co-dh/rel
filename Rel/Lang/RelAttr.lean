@@ -1,7 +1,7 @@
 module public import Mathlib.Logic.Relation
 public import Mathlib.Order.BooleanAlgebra.Basic
 public import Rel.Core.Step
-public import Rel.Run.Lang.Expand @[expose] public section
+public import Rel.Run.Lang.Expand public meta import Lean.Data.OpenDecl public meta import Lean.Elab.InfoTree.Basic public meta import Lean.MetavarContext public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Lean.ResolveName public meta import Lean.Data.KVMap public meta import Lean.Syntax public meta import Lean.Expr public meta import Lean.Data.SMap public meta import Lean.Level public meta import Lean.Structure public meta import Lean.Data.DeclarationRange public meta import Lean.PrivateName public meta import Lean.DeclarationRange public meta import Lean.Declaration public meta import Lean.Meta.FunInfo public meta import Lean.Elab.Command.Scope public meta import Lean.Data.Position public meta import Lean.Data.PersistentHashMap public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Lean.Elab.InfoTree.Main public meta import Lean.Attributes public meta import Lean.Util.Sorry public meta import Lean.EnvExtension public meta import Lean.Elab.InfoTree.Types public meta import Lean.CoreM public meta import Lean.MonadEnv public meta import Lean.Data.Name public meta import Lean.Log public meta import Lean.Data.Options public meta import Lean.Data.NameMap.Basic public meta import Lean.LocalContext public meta import Lean.Environment public meta import Lean.Exception public meta import Lean.Elab.Command public meta import Lean.Parser.Extension public meta import Lean.Data.PersistentArray public meta import Lean.Elab.InfoTree.Util @[expose] public section
 
 /-! The Rel constants of a program written as Lean declarations (`doc/rel-lean-subset.zh.typ` §4, §6), the vocabulary
     check on their elaborated statements and bodies, and the linter of a program module. A `rel_module`'s
@@ -12,22 +12,22 @@ namespace Rel.Lang
 open Lean Meta Elab Command
 
 /-- Each `@[rel]` constant, and whether it is a base law (`@[rel law]`: its body or proof is free Lean). -/
-initialize relExt : SimplePersistentEnvExtension (Name × Bool) (NameMap Bool) ←
+meta initialize relExt : SimplePersistentEnvExtension (Name × Bool) (NameMap Bool) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun m (n, b) => m.insert n b
     addImportedFn := fun as => as.foldl (fun m a => a.foldl (fun m (n, b) => m.insert n b) m) {} }
 
-def relKind? (env : Environment) (n : Name) : Option Bool := (relExt.getState env).find? n
+meta def relKind? (env : Environment) (n : Name) : Option Bool := (relExt.getState env).find? n
 
 /-- The theorems marked `@[rel den]`: a program's theorem about its own `@[rel]` definitions proved by a plain Lean
     proof (the old `by Tm.X_den` rows, a pointwise argument under the denotation); the linter takes it as a leaf. -/
-initialize denExt : SimplePersistentEnvExtension Name NameSet ←
+meta initialize denExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun s n => s.insert n
     addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
 
 /-- The modules that declared themselves a Rel program by `rel_module`, in any directory. -/
-initialize relModExt : SimplePersistentEnvExtension Name NameSet ←
+meta initialize relModExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun s n => s.insert n
     addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
@@ -44,27 +44,27 @@ initialize registerBuiltinAttribute {
   add := fun n _ _ => modifyEnv (fuseExt.addEntry · n) }
 
 /-- The module declaring `n`: an imported one, or the main module. -/
-def modOf (env : Environment) (n : Name) : Name :=
+meta def modOf (env : Environment) (n : Name) : Name :=
   ((env.getModuleIdxFor? n).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
 
 /-- A Rel constant: marked `@[rel]`, or declared in a `rel_module`. -/
-def isRel (env : Environment) (n : Name) : Bool :=
+meta def isRel (env : Environment) (n : Name) : Bool :=
   (relKind? env n).isSome || (relModExt.getState env).contains (modOf env n)
 
 /-- A structure declared under `Rel.Core` (`InitialAlgebra`, `RelObj`). -/
-def isCoreStruct (env : Environment) (s : Name) : Bool := isStructure env s && (`Rel.Core).isPrefixOf (modOf env s)
+meta def isCoreStruct (env : Environment) (s : Name) : Bool := isStructure env s && (`Rel.Core).isPrefixOf (modOf env s)
 
 /-- A Core class-level constant: `n` or its namespace is a structure declared under `Rel.Core` (`DivisionAllegory.thin`,
     `RelObj.of`), or `n` names an instance of one (`Lang.listSnoc : Core.InitialAlgebra …`, whose `alpha` is the snoc
     algebra; decision E); read from the declarations, so a new Core structure is vocabulary with no list to extend. -/
-def isCore (env : Environment) (n : Name) : Bool :=
+meta def isCore (env : Environment) (n : Name) : Bool :=
   [n, n.getPrefix].any (isCoreStruct env) ||
     ((env.find? n).bind (·.type.getForallBody.getAppFn.constName?)).any (isCoreStruct env)
 
 /-- The declarations of the module `M` (the main one or an imported one) whose start position `keep` accepts,
     in source order, auxiliary ones left out: internal names (matchers, `_proof`), constructors
     and recursors, and what has no source range (equation lemmas). -/
-def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : CommandElabM (Array (Name × ConstantInfo)) := do
+meta def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : CommandElabM (Array (Name × ConstantInfo)) := do
   let env ← getEnv
   let consts : List (Name × ConstantInfo) ← if M == env.mainModule then pure env.constants.map₂.toList else
     let some d := env.getModuleIdx? M >>= (env.header.moduleData[·.toNat]?) | throwError "declsIn: {M} is neither the main module nor imported"
@@ -83,7 +83,7 @@ def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : CommandElab
   return (out.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.1 < b.2.1)).map (·.2.2)
 
 /-- The source positions of the file `fm` that lie in the byte range `rng`. -/
-def before (fm : FileMap) (rng : Lean.Syntax.Range) (p : Position) : Bool := rng.contains (fm.ofPosition p)
+meta def before (fm : FileMap) (rng : Lean.Syntax.Range) (p : Position) : Bool := rng.contains (fm.ofPosition p)
 
 /-- `rel_module`: this module is a Rel program, wherever it lives; every declaration after it is Rel, unmarked, and
     checked by `progLinter`. It precedes every declaration, since one before it would go unchecked. -/
@@ -97,7 +97,7 @@ syntax (name := relModule) "rel_module" : command
   modifyEnv (relModExt.addEntry · env.mainModule)
 
 /-- The operators and connectives a Rel term uses besides `@[rel]` constants (§6). -/
-def coreVocab : List Name :=
+meta def coreVocab : List Name :=
   [``Relation.Comp, ``flip, ``Eq, ``LE.le, ``Min.min, ``Max.max, ``Bot.bot, ``Top.top, ``SDiff.sdiff, ``Compl.compl,
    ``HAdd.hAdd, ``And, ``Or, ``Not, ``Iff, ``_root_.Rel,
    -- the sum relator's map as Mathlib names it, the `rel_norm` form of `[R inl, S inr]` (decision E)
@@ -112,7 +112,7 @@ def coreVocab : List Name :=
 /-- The byte of a Char literal `'a'` written at the `char` atom: `Char.toUInt8 (Char.ofNat k)`, `k` a raw natural literal
     below 256 (the coercion `Rel.Prog` declares applied to what Lean elaborates `'a'` to); `Char.ofNat` of any other
     term, or a code point no byte holds, is none (owner A, 2026-12-17). -/
-def charLit? (e : Lean.Expr) : Option Nat := match e.consumeMData.getAppFnArgs with
+meta def charLit? (e : Lean.Expr) : Option Nat := match e.consumeMData.getAppFnArgs with
   | (``Char.toUInt8, #[c]) => match c.consumeMData.getAppFnArgs with
     | (``Char.ofNat, #[k]) => k.consumeMData.rawNatLit?.filter (· < 256)
     | _ => none
@@ -120,7 +120,7 @@ def charLit? (e : Lean.Expr) : Option Nat := match e.consumeMData.getAppFnArgs w
 
 /-- The constants of `e` outside `ok`. An instance or a proof argument is skipped by its binder, not by its name: it
     is chosen by its type (a proof is irrelevant), which is itself read. -/
-partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Name) MetaM Unit := do
+meta partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Name) MetaM Unit := do
   -- An `optParam`/`autoParam`/`outParam` wrapper (and an autoParam's tactic syntax) is elaborator data, not vocabulary.
   let e' := e.consumeTypeAnnotations
   unless e' == e do return ← offVocab ok e'
@@ -163,7 +163,7 @@ partial def offVocab (ok : Name → Bool) (e : Lean.Expr) : StateRefT (Array Nam
 
 /-- The vocabulary check (§6): the first part of `decl` (its statement, a definition's body) using a constant outside
     `ok`, as a rule text (no source position) and an error. -/
-def vocabError? (decl : Name) (ok : Name → Bool) : MetaM (Option (String × MessageData)) := do
+meta def vocabError? (decl : Name) (ok : Name → Bool) : MetaM (Option (String × MessageData)) := do
   let info ← getConstInfo decl
   let parts := [("statement", info.type)] ++ (match info with | .defnInfo d => [("body", d.value)] | _ => [])
   for (what, e) in parts do
@@ -178,7 +178,7 @@ def vocabError? (decl : Name) (ok : Name → Bool) : MetaM (Option (String × Me
 
 syntax (name := rel) "rel" (&" law" <|> &" den")? : attr
 
-initialize registerBuiltinAttribute {
+meta initialize registerBuiltinAttribute {
   name := `rel
   descr := "a declaration of a Rel program (`@[rel]`), a base law a program may cite (`@[rel law]`), or a program \
     theorem proved by a plain Lean proof (`@[rel den]`)"
@@ -204,13 +204,13 @@ initialize registerBuiltinAttribute {
 
 /-- One direction of a cited `↔` or Galois connection, as Mathlib names it, which a calc step may apply to a Rel citation
     (owner F, 2026-12-16): a connection is cited whole and used one way, never restated as two half theorems. -/
-def directions : List Name :=
+meta def directions : List Name :=
   [``Iff.mp, ``Iff.mpr, ``GaloisConnection.le_u, ``GaloisConnection.l_le, ``GaloisConnection.le_iff_le]
 
 /-- The head of the smallest term the info trees record from the start of `t` over all of it (`t` itself, or the
     application `t` heads, which is all an applied projection records): the constant it applies (`Iff.mp`), or for a
     primitive projection its structure field (`Iff.mp` again). -/
-def elabHeads (t : Syntax) : CommandElabM (Array Name) := do
+meta def elabHeads (t : Syntax) : CommandElabM (Array Name) := do
   let env ← getEnv
   let some r := t.getRange? | return #[]
   let hs := (← getInfoTrees).foldl (init := #[]) fun acc tree => tree.foldInfo (init := acc) fun _ i acc =>
@@ -228,7 +228,7 @@ def elabHeads (t : Syntax) : CommandElabM (Array Name) := do
 
 /-- `t` resolved as a global name in the scope it was written in, read off the info trees' context of the
     smallest term around it: an `open … in` is closed before the linter runs, where `resolveGlobalName` would miss it. -/
-def resolveIn (t : Syntax) : CommandElabM (List (Name × List String)) := do
+meta def resolveIn (t : Syntax) : CommandElabM (List (Name × List String)) := do
   let some r := t.getRange? | resolveGlobalName t.getId
   let cs := (← getInfoTrees).foldl (init := #[]) fun acc tree => tree.foldInfo (init := acc) fun ci i acc =>
     match i.stx.getRange? with
@@ -239,11 +239,11 @@ def resolveIn (t : Syntax) : CommandElabM (List (Name × List String)) := do
   return ResolveName.resolveGlobalName ci.env ci.options ci.currNamespace ci.openDecls t.getId
 
 /-- The identifiers of `stx`: the names a `fun` binds. -/
-partial def idsOf (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
+meta partial def idsOf (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
   if stx.isIdent then acc.push stx.getId else stx.getArgs.foldl (fun a s => idsOf s a) acc
 
 /-- The names a signature binds: a proof term may cite them as hypotheses. -/
-partial def binderIds (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
+meta partial def binderIds (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
   if stx.isOfKind ``Parser.Term.explicitBinder || stx.isOfKind ``Parser.Term.implicitBinder ||
       stx.isOfKind ``Parser.Term.strictImplicitBinder then
     stx[1].getArgs.foldl (fun a i => if i.isIdent then a.push i.getId else a) acc
@@ -251,7 +251,7 @@ partial def binderIds (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
 
 /-- A calc step's proof `t` (§6): built from `@[rel]` constants, hypotheses and `rfl`, a tactic only as
     `by rel_step [d, …] h` with each `d` a `@[rel]` constant. -/
-partial def checkStep (fail : Syntax → String → MessageData → CommandElabM Unit) (rel : Name → Bool) (thm : Name)
+meta partial def checkStep (fail : Syntax → String → MessageData → CommandElabM Unit) (rel : Name → Bool) (thm : Name)
     (locals : Array Name) (t : Syntax) : CommandElabM Unit := do
   let fm ← getFileMap
   let line (s : Syntax) : CommandElabM MessageData := pure <| match s.getPos? with
@@ -331,26 +331,26 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
 
 /-- The qualified identifiers of `stx`, each a candidate for a prelude word written with its namespace. A
     double-backquoted name literal names the declaration itself and is no use of the word, so it is skipped. -/
-partial def qualifiedIds (stx : Syntax) (acc : Array Syntax := #[]) : Array Syntax :=
+meta partial def qualifiedIds (stx : Syntax) (acc : Array Syntax := #[]) : Array Syntax :=
   if stx.isOfKind ``Parser.Term.doubleQuotedName then acc
   else if stx.isIdent && stx.getId.getNumParts > 1 then acc.push stx
   else stx.getArgs.foldl (fun a s => qualifiedIds s a) acc
 
-register_option rel.coreCheck : Bool := {
+meta register_option rel.coreCheck : Bool := {
   defValue := false
   descr := "check this Rel.Core module's theorems as rel_module rows, recording into coreLog (the relcore gate)" }
 
 /-- What a `rel.coreCheck` run recorded: each theorem the linter checked (`none`) and each rule it fails (`some`). -/
-initialize coreLog : IO.Ref (Array (Name × Option String)) ← IO.mkRef #[]
+meta initialize coreLog : IO.Ref (Array (Name × Option String)) ← IO.mkRef #[]
 
 /-- The `@[rel law]` names of the whole package, which a Rel.Core module cannot import: the relcore gate sets them. -/
-initialize coreLaws : IO.Ref NameSet ← IO.mkRef {}
+meta initialize coreLaws : IO.Ref NameSet ← IO.mkRef {}
 
 /-- The program-module linter; the obligations are the declarations each command adds, not the marked ones. In a
     `rel_module` every declaration is Rel: its statement and body pass the vocabulary check, a theorem is proved by one
     `calc` and is no one-step calc restating one theorem or definition. A module under `Rel.Programs` is a
     `rel_module`. The program `#rel_compile` made is admitted by the registry entry it writes (`Expand.relRegistry`). -/
-def progLinter : Linter where
+meta def progLinter : Linter where
   run := fun stx => do
     let env ← getEnv
     -- in every module: a prelude word is written bare (owner 2026-12-15); the prelude's alias `Rel.w` resolves it
@@ -439,6 +439,6 @@ def progLinter : Linter where
           fail thm v s!"a one-step calc restating {hd.getId}"
             m!"`{thm}`: a one-step calc citing `{hd.getId}` restates it; delete `{thm}` and cite `{hd.getId}`"
 
-initialize addLinter progLinter
+meta initialize addLinter progLinter
 
 end Rel.Lang
