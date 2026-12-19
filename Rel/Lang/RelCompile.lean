@@ -909,6 +909,10 @@ structure Ctx where
   srcs : NameMap Src
   /-- the laws `Prim.den r A B ss = D …` of the environment, keyed by the head constant of `D …` -/
   leaves : NameMap (List Name)
+  /-- the program's literal readers: its declared elements (`tup`) and objects (`litCol`) -/
+  ps : Parts
+  /-- the program's objects as its elaborator reads them, read again at the first literal (`Expand.reread`) -/
+  objs : MetaM Objs
 
 /-- The row laws of the imported modules, by file (`leafLaws`): a file's imports never change while it elaborates. -/
 initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
@@ -975,6 +979,79 @@ def elObj? (t : Lean.Expr) : Option Lean.Expr := match t.consumeMData.getAppFnAr
   | (``Obj.El, #[x]) => some x
   | _ => none
 
+/-- The pairs `[p, q, …]` of a literal `{p, q, …}` as Lean reads it (`insert p (singleton q)`); none for any other term. -/
+partial def litPairs? (e : Lean.Expr) : Option (List Lean.Expr) := match e.consumeMData.getAppFnArgs with
+  | (``Singleton.singleton, #[_, _, _, p]) => some [p]
+  | (``Insert.insert, #[_, _, _, p, r]) => (p :: ·) <$> litPairs? r
+  | _ => none
+
+/-- The object a literal's side is written at, as `litCol` reads it: a declared object by its name. -/
+def otyOf : OExp → Option OTy
+  | .name _ n => some (.base n)
+  | .prod a b => return .prod (← otyOf a) (← otyOf b)
+  | .sum a b => return .sum (← otyOf a) (← otyOf b)
+  | .list a => return .arr (← otyOf a)
+  | .set a => return .set (← otyOf a)
+  | _ => none
+
+/-- The literal `e = {p, …}` at `A ⟶ B`, read from its Lean pairs `ps` as the elaborator reads a written one (`tup`,
+    `litCol` with the program's objects `objs`): `Tm.val (Gen.relV …).1`, `rep T = lits (ks.zip vs)` (`relV_lits`) and
+    its decoded rows the written pairs by `decide`. -/
+def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List Lean.Expr) : MetaM Out := do
+  let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{d}`: {why}: {e}"
+  let (A, B) := (← instantiateMVars A, ← instantiateMVars B)
+  if A.hasFVar || B.hasFVar || A.hasMVar || B.hasMVar then
+    fail m!"a literal at {A} ⟶ {B}, an object no declaration fixes: its table is built at a closed object only"
+  let rows ← pairs.mapM fun p => match p.consumeMData.getAppFnArgs with
+    | (``Prod.mk, #[_, _, a, v]) => return (← tup ps d a, ← tup ps d v)
+    | _ => fail m!"the literal row {p} is no pair `(a, v)`"
+  -- a declared alias (`abbrev N : Obj := Obj.long`, `obj N = long`) is read at the object it stands for, as the
+  -- elaborator's `oty` reads it
+  let rec unalias : Nat → OTy → OTy
+    | 0, o => o
+    | k + 1, o => match o with
+      | .base m => match objs.lookup m with
+        | some { ty := .base m', .. } => if m' == m then o else unalias k (.base m')
+        | some { ty, .. } => if ty.mvs.isEmpty then unalias k ty else o
+        | none => o
+      | .prod a b => .prod (unalias k a) (unalias k b)
+      | .sum a b => .sum (unalias k a) (unalias k b)
+      | .arr a => .arr (unalias k a)
+      | .set a => .set (unalias k a)
+      | o => o
+  -- a base object the program does not declare (`Obj.one`, `Obj.long`) is read as `#rel_compile` declares it (`bases`)
+  let mut objs := objs
+  for k in A.getUsedConstants ++ B.getUsedConstants do
+    let some (n, od) ← base? (mkConst k) | continue
+    match ← (objInfo {} n od).run with
+    | .ok i => objs := (n, i) :: objs
+    | .error ε => fail m!"the base object {n}: {ε.msg}"
+  let side (X : Lean.Expr) : MetaM OTy := do
+    let some o := otyOf (← oexp d [] X) | fail m!"no literal object reads {X}"
+    pure (unalias (objs.length + 1) o)
+  let ok {α : Type} (x : Except Err α) : MetaM α := match x with
+    | .ok r => pure r
+    | .error ε => fail m!"{ε.msg}"
+  let ka ← ok (litCol objs {} default default rows.length.toUSize (← side A) (rows.map (·.1)))
+  let vb ← ok (litCol objs {} default default rows.length.toUSize (← side B) (rows.map (·.2)))
+  let (oA, oB) := (Expand.oE ka.1, Expand.oE vb.1)
+  unless (← isDefEq A oA) && (← isDefEq B oB) do fail m!"its table is at {oA} ⟶ {oB}"
+  let n := Expand.uE rows.length.toUSize
+  let cols : Expand.LitM (Lean.Expr × Lean.Expr) := return (← Expand.valsE false ka.1 _ ka.2, ← Expand.valsE false vb.1 _ vb.2)
+  let (ke, ve) ← match cols.run' {} with
+    | .ok r => pure r
+    | .error s => fail m!"{s}"
+  let c := mkAppN (mkConst ``Gen.relV) #[oA, oB, n, ke, ve]
+  let T ← mkAppM ``Prod.fst #[c]
+  let (some hk, some hv) := (← Rel.Prog.rowsOf ke, ← Rel.Prog.rowsOf ve) | fail "its columns are no literal words `rowsOf` reads"
+  let (.app _ ks, .app _ vs) := (← inferType hk, ← inferType hv) | fail "a `RowsOf` proof states no `RowsOf c xs`"
+  let zs ← mkAppM ``List.zip #[ks, vs]
+  let ws ← mkListLit (← inferType (pairs.headD zs)) pairs
+  let law := mkAppN (mkConst ``relV_lits) #[oA, oB, n, ke, ve, ks, vs, hk, hv, zs, ← mkEqRefl zs]
+  let rows ← mkCongrArg (mkApp2 (mkConst ``lits) (mkApp (mkConst ``Obj.El) oA) (mkApp (mkConst ``Obj.El) oB))
+    (← mkDecideProof (← mkEq zs ws))
+  return { s := mkAppN (mkConst ``Tm.val) #[oA, oB, T], p := some (← mkEqTrans law rows) }
+
 /-- `e : A ⟶ B` read as a term `s : Tm A B` with `s.den ρ = e`; a subterm no rule reads is an error naming `c.d`. -/
 partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   let e := e.consumeMData.headBeta
@@ -988,6 +1065,8 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     return { s := tm ``Tm.var #[A, B, k] }
   -- `have x := v; b` is `b` with `v` for `x`: one term to the kernel, which unfolds the `have` (zeta)
   if let .letE _ _ v b _ := e then return ← go c (b.instantiate1 v) A B
+  if let some pairs := litPairs? e then
+    return ← lit c.d c.ps (← c.objs) e A B pairs
   let (f, as) := (e.getAppFn, e.getAppArgs)
   -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
   let some h := f.constName? | leaf c e A B fail
@@ -1184,38 +1263,18 @@ where
     let kids := (pars.toList.zip slots.toList).map fun ((j, _), p) => (j, ({ s := law, p := some p } : Out))
     return { s, p := some (← trans? law (← cong e kids)) }
 
-/-- The pairs `[p, q, …]` of a literal `{p, q, …}` as Lean reads it (`insert p (singleton q)`); none for any other term. -/
-partial def litPairs? (e : Lean.Expr) : Option (List Lean.Expr) := match e.consumeMData.getAppFnArgs with
-  | (``Singleton.singleton, #[_, _, _, p]) => some [p]
-  | (``Insert.insert, #[_, _, _, p, r]) => (p :: ·) <$> litPairs? r
-  | _ => none
-
-/-- A literal definition `d := {p, …}` read as the table `T` the compiled program holds for it (`n.d.den` states
-    `Tm.den ρ (Tm.val T) = …`): `rep T = lits (ks.zip vs)` (`relV_lits`), its decoded rows the written pairs by `decide`. -/
-def litOut (d den : Name) (e A B : Lean.Expr) (ps : List Lean.Expr) : MetaM Out := do
-  let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{d}`: {why}: {e}"
-  let ty ← inferType (mkConst den)
-  let some (_, l, _) := (← forallTelescope ty fun _ t => pure t).eq? | fail m!"{den} is no equation"
-  let (``Tm.den, #[_, _, _, s]) := l.getAppFnArgs | fail m!"{den} states no `Tm.den ρ s = …`"
-  let (``Tm.val, #[A', B', T]) := s.getAppFnArgs | fail "the compiled program holds no table for this literal"
-  unless (← isDefEq A A') && (← isDefEq B B') do fail m!"its table is at {A'} ⟶ {B'}"
-  let (``Prod.fst, #[_, _, c]) := T.getAppFnArgs | fail m!"the table {T} is no `(Gen.relV …).1`"
-  let (``Gen.relV, #[_, _, n, k, v]) := c.getAppFnArgs | fail m!"the table {c} is no `Gen.relV`"
-  let (some hk, some hv) := (← Rel.Prog.rowsOf k, ← Rel.Prog.rowsOf v) | fail "its columns are no literal words `rowsOf` reads"
-  let (.app _ ks, .app _ vs) := (← inferType hk, ← inferType hv) | fail "a `RowsOf` proof states no `RowsOf c xs`"
-  let zs ← mkAppM ``List.zip #[ks, vs]
-  let ws ← mkListLit (← inferType (ps.headD zs)) ps
-  let law := mkAppN (mkConst ``relV_lits) #[A', B', n, k, v, ks, vs, hk, hv, zs, ← mkEqRefl zs]
-  let rows ← mkCongrArg (mkApp2 (mkConst ``lits) (mkApp (mkConst ``Obj.El) A') (mkApp (mkConst ``Obj.El) B'))
-    (← mkDecideProof (← mkEq zs ws))
-  return { s, p := some (← mkEqTrans law rows) }
-
 /-- The definition `d` read: `(n.d.s, d.src)` added, `n.d.s : ∀ objects, Tm A B` its body's term and
     `d.src : ∀ objects ρ, (n.d.s …).den ρ = d … (ρ 0 X₀ Y₀) …`, its parameter `k : Xₖ ⟶ Yₖ` read at the slot `ρ k Xₖ Yₖ`. -/
-def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (n d : Name) : MetaM Src := do
+def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Parts) (objs : MetaM Objs) (n d : Name) :
+    MetaM Src := do
   let .defnInfo i ← getConstInfo d | throwError "#rel_compile reify: `{d}` is no definition"
   let sName := n ++ `s
   let srcName := d ++ `src
+  -- a definition two programs of a file share (`U` of `prog1` and `prog2`) is read once: its term the one `d.src` names
+  if let some ci := (← getEnv).find? srcName then
+    let some (_, l, _) := (← forallTelescope ci.type fun _ t => pure t).eq? | throwError "#rel_compile reify: {srcName} is no equation"
+    let some s := l.appArg!.getAppFn.constName? | throwError "#rel_compile reify: {srcName} states no `Tm.den ρ s = …` of a constant `s`"
+    return { s, src := srcName }
   lambdaTelescope i.value fun xs body => do
     let t ← instantiateForall i.type xs
     let (``Hom, #[A, B]) := t.consumeMData.getAppFnArgs | throwError "#rel_compile reify: `{d}`: its type {t} is no `A ⟶ B`"
@@ -1230,9 +1289,7 @@ def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (n d : Name) : 
           | throwError "#rel_compile reify: `{d}`: its parameter {p} is no relation `X ⟶ Y`"
         return mkApp3 ρ (mkNatLit k) X Y
       let e := body.replaceFVars pars slots.toArray
-      let o ← match litPairs? e, (← getEnv).contains (n ++ `den) with
-        | some ps, true => litOut d (n ++ `den) e A B ps
-        | _, _ => go { d, ρ, srcs, leaves } e A B
+      let o ← go { d, ρ, srcs, leaves, ps, objs } e A B
       let s ← instantiateMVars o.s
       if s.hasExprMVar then throwError "#rel_compile reify: `{d}`: no object of the term {s} is fixed by the Lean term"
       let sv ← mkLambdaFVars fixed s
@@ -1255,15 +1312,24 @@ def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (n d : Name) : 
 
 /-- Each relation definition of `ds`, in order, read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`); an
     earlier one is cited at its calls. The definitions no rule reads, each with the error. -/
-def reifyAll (n : Name) (ds : List Name) : MetaM (List (Name × MessageData)) := do
+def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × MessageData)) := do
   let leaves ← leafLaws
+  let cache ← IO.mkRef (none : Option Objs)
+  let objs : MetaM Objs := do
+    if let some o ← cache.get then return o
+    let r ← match ← Expand.reread n (check := false) with
+      | .ok r => pure r
+      | .error ε => throwError "#rel_compile reify: the program {n} read again for its objects: {ε.msg}"
+    let (_, _, _, _, o, _) := r
+    cache.set (some o)
+    return o
   let mut srcs : NameMap Src := {}
   let mut gaps := []
   for d in ds do
     let .defnInfo i ← getConstInfo d | continue
     unless (← forallTelescope i.type fun _ t => pure (t.consumeMData.isAppOf ``Hom)) do continue
     let st ← saveState
-    try srcs := srcs.insert d (← reifyDef srcs leaves (n ++ d.replacePrefix n.getPrefix .anonymous) d)
+    try srcs := srcs.insert d (← reifyDef srcs leaves ps objs (n ++ d.replacePrefix n.getPrefix .anonymous) d)
     catch ex => st.restore; gaps := gaps ++ [(d, ex.toMessageData)]
   return gaps
 
@@ -1311,7 +1377,7 @@ syntax (name := relCompile) "#rel_compile " ident : command
         modifyEnv (gapsWarned.addEntry · c)
     -- den-functor step 1: each definition as its term `prog.d.s` and `d.src`, a gap an error at its definition
     if rel_compile.src.get (← getOptions) then
-      for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) keep) do
+      for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
         logErrorAt (← declRef c) why
     return true
   let s ← get
