@@ -1,6 +1,7 @@
 import Rel.Programs.Tex
 import Rel.Programs.Aop.A10_4_Tex
 import Rel.Lang.PreludeLeanDen
+import Mathlib.Data.Set.Finite.List
 
 /-! # Den bridge of TeX (AOP §10.4): Theorem 10.1 at the interval state
 
@@ -331,12 +332,35 @@ theorem texU : U ≫ interval ≤ interval ≫ P := by
     decide
   exact ⟨s, hI, PMk (by omega) (by omega) (by omega) (by omega) hw (by rw [show (2 : Int64).toInt = 2 from rfl]; omega)⟩
 
+/-- (10.4d) `hi`: `round°` is `interval` then `inrange`, the decimals naming the reals in the open interval -/
+theorem texi : intern° = interval ≫ inrange ≫ (Dec ≫ val)° := by
+  have hc0 : inT ≤ 𝟙 := le_trans (Core.Rel.comp_mono (domLeId _) (domLeId _)) (by rw [Relation.eq_comp])
+  have hc : ∀ a b, inT a b → b = a := fun a b h => (hc0 a b h).symm
+  refine Core.Rel.ext fun n x => ?_
+  simp [intern, round, inrange, rel_den, rel_hom, Core.Rel.rpair, Relation.Comp, flip, dom, Core.Rel.graph]
+  constructor
+  · rintro ⟨d, hD, a, b1, hv, a1, b, a2, b2, ⟨p, q, k, hI, hiv⟩, a3, b3, a4, b4, a5, b5, hT1, -⟩
+    have e := hc _ _ hT1; simp only [Prod.mk.injEq] at e
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl, rfl⟩, rfl, rfl⟩ := e
+    exact ⟨p, q, k, hI, a5, b5, ⟨a3, b3, a4, b4, hiv, a5, b5, a3, b3, a4, b4, hT1⟩, d, hD, hv⟩
+  · rintro ⟨p, q, k, hI, a1, b2, ⟨a2, b3, a3, b4, hiv, a, b, a4, b5, a5, b6, hT⟩, d, hD, hv⟩
+    have e := hc _ _ hT; simp only [Prod.mk.injEq] at e
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl, rfl⟩, rfl, rfl⟩ := e
+    exact ⟨d, hD, a1, b2, hv, a4, b5, a5, b6, ⟨p, q, k, hI, hiv⟩, a4, b5, a5, b6, a1, b2, hT, a4, b5, a5, b6, hT, p, q, k, hI, hiv⟩
+
+/-- (10.4d) `hHe`: on `P`, `H` has a set of answers — lists within the budget `≤ 13` are finitely many -/
+theorem texHe : P ≤ dom (Λ H) := by
+  have : Finite Int64 := Finite.of_injective (fun x : Int64 => x.toBitVec.toFin) fun a b h => Int64.toBitVec_inj.1 (BitVec.toFin_inj.1 h)
+  rintro s t hP
+  obtain ⟨he, -, hk, -⟩ := PTo hP; subst he
+  have hF : {x : Num.L.El | H t x}.Finite :=
+    (List.finite_length_le Int64 13).subset fun x hx => by have := Hlen t x hx; simp; omega
+  refine ⟨rfl, hF.toFinset, ?_, ?_⟩ <;> exact (Rel.Lang.lamSet_iff H t _).2 fun b => by simp
+
 /-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with the premises proved here discharged; the rest
-    (`hHe hT hi`) are its open obligations. -/
-theorem texLawsState (hHe : P ≤ dom (Λ H))
-    (hT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R)
-    (hi : intern° = interval ≫ inrange ≫ (Dec ≫ val)°) :
+    (`hT`) is its open obligation. -/
+theorem texLawsState (hT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R) :
     U ≫ interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ [nil, cons]) ≤ Λ (intern°) ≫ est R :=
-  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P texU texP1 texP hHe texH texR texp texα rfl texr hT hi texs
+  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P texU texP1 texP texHe texH texR texp texα rfl texr hT texi texs
 
 end Rel.Programs.tex
