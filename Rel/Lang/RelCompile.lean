@@ -178,6 +178,10 @@ partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   | (``OfNat.ofNat, #[_, n, _]) => match n.rawNatLit? with
     | some k => return .leaf (toString k)
     | none => throwError "#rel_compile: `{d}`: the number {v} is no literal"
+  -- `Int64.ofNat k`, a law's `OfNat` index at `i64` with its count `k` a variable
+  | (``Int64.ofNat, #[n]) => match n.nat? with
+    | some k => return .leaf (toString k)
+    | none => throwError "#rel_compile: `{d}`: the number {v} is no literal"
   -- a decimal `2.5` is `OfScientific.ofScientific 25 true 1`: the word `25e-1`, which the run reads as Lean does (`numParts`)
   | (``OfScientific.ofScientific, #[_, _, m, s, e]) =>
     match m.rawNatLit? <|> m.nat?, s.constName?, e.rawNatLit? <|> e.nat? with
@@ -924,16 +928,18 @@ def leafLaws : MetaM (NameMap (List Name)) := do
   -- the imported part is scanned once per file (`leafCache`), the file's own constants at each call
   let (k, imp) ← leafCache.get
   let imp ← if k == env.mainModule then pure imp else do
-    let imp := env.constants.map₁.fold (init := {}) fun m n ci => leafAdd m n ci
+    let imp := env.constants.map₁.fold (init := {}) fun m n ci => leafAdd env m n ci
     leafCache.set (env.mainModule, imp); pure imp
-  return env.constants.map₂.foldl (init := imp) fun m n ci => leafAdd m n ci
+  return env.constants.map₂.foldl (init := imp) fun m n ci => leafAdd env m n ci
 where
-  leafAdd (m : NameMap (List Name)) (n : Name) (ci : ConstantInfo) : NameMap (List Name) := Id.run do
+  leafAdd (env : Environment) (m : NameMap (List Name)) (n : Name) (ci : ConstantInfo) : NameMap (List Name) := Id.run do
     let .thmInfo i := ci | return m
     let some (_, l, r) := i.type.getForallBody.eq? | return m
-    unless l.isAppOfArity ``Prim.den 4 do return m
-    -- a meaning with no head constant (`fun p ys => ys = p.1 :: p.2`) is tried against every word no other law reads
     let h := r.getAppFn.constName?.getD .anonymous
+    -- a word law (`@[rel law]`, `lhs = fun …`: a word whose Lean body has no head) reads its headless right side as its
+    -- left side, a term of the language; any other equation is no row
+    unless l.isAppOfArity ``Prim.den 4 || (r.isLambda && isRel env n) do return m
+    -- a meaning with no head constant (`fun p ys => ys = p.1 :: p.2`) is tried against every word no other law reads
     return m.insert h (n :: (m.find? h).getD [])
 
 /-- `f as` with the arguments `kids` (position ↦ what was read there) replaced by their terms' meanings: the proof
@@ -1182,9 +1188,11 @@ where
       let k ← mkConstWithFreshMVarLevels t
       let (ms, _, ty) ← forallMetaTelescope (← inferType k)
       let some (_, l, r) := ty.eq? | st.restore; continue
-      let #[row, A', B', ss] := l.getAppArgs | st.restore; continue
+      let prim := l.isAppOfArity ``Prim.den 4
+      let as := l.getAppArgs
       -- the objects first: `Obj.El ?B` against a carrier is no unification problem, `?B` against `B` is
-      unless (← isDefEq A' A) && (← isDefEq B' B) && (← isDefEq r e) do st.restore; continue
+      let tyOk ← if prim then pure ((← isDefEq as[1]! A) && (← isDefEq as[2]! B)) else isDefEq (← inferType l) (← inferType e)
+      unless tyOk && (← isDefEq r e) do st.restore; continue
       -- a law's side conditions (`hd : d = domRow`, `hf : rowDens.find? … = some …`) decided, or the next law
       let mut ok := true
       for m in ms do
@@ -1197,6 +1205,13 @@ where
           m.mvarId!.assign (← mkExpectedTypeHint (← mkEqRefl a) t); return true
         unless !t.hasExprMVar && ((← try isDefEq m (← mkDecideProof t) catch _ => pure false) || (← byRfl)) do ok := false; break
       unless ok do st.restore; continue
+      -- a word law: its left side, read as a term of the language, then the law's equation
+      if !prim then
+        -- without the law itself: its left side is made of rows, and must not match its own right side again
+        let o ← go { c with leaves := c.leaves.insert .anonymous (((c.leaves.find? .anonymous).getD []).erase t) } (← instantiateMVars l) A B
+        let law := mkAppN k (← ms.mapM instantiateMVars)
+        return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
+      let (row, ss) := (as[0]!, as[3]!)
       let args ← sems (← instantiateMVars ss)
       let os ← args.mapM fun (X, Y, T) => do return (X, Y, T, ← go c T X Y)
       let s := os.foldl (fun f (X, Y, _, o) => mkAppN (mkConst ``Tm.arg) #[A, B, X, Y, f, o.s])
