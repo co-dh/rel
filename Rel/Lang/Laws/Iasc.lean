@@ -476,4 +476,97 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long)
   rw [h1, h2]
 
+/-- Among the elements of a list ascending by `Obj.lt`, those before its `k`-th are exactly the first `k`. -/
+theorem lt_take_iff {B : Obj} {ys : List B.El} (hp : ys.Pairwise B.lt) {k : Nat} {a : B.El} (hk : ys[k]? = some a)
+    (b : B.El) : b ∈ ys.take k ↔ b ∈ ys ∧ B.lt b a := by
+  obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.1 hk
+  constructor
+  · intro hb
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
+    rw [List.length_take] at hi
+    simp only [List.getElem_take]
+    exact ⟨List.getElem_mem _, List.pairwise_iff_getElem.1 hp i k _ hk' (by omega)⟩
+  · rintro ⟨hb, hl⟩
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
+    rcases Nat.lt_trichotomy i k with h | rfl | h
+    · exact List.mem_iff_getElem.2 ⟨i, by rw [List.length_take]; omega, by simp⟩
+    · exact absurd hl (Obj.lt_irrefl _ _)
+    · exact absurd (List.pairwise_iff_getElem.1 hp k i hk' hi h) (Obj.lt_asymm B hl)
+
+/-- **The grade is the pairs' `asc` read at their positions** (q's `iasc` as `asc(ran⟨c, 𝟙⟩) π₂`): at a simple `c`
+    whose pairs `(c i, i)` have a list ascending in `Obj.lt` of at most `k + 1`, `N` holding `0..k`, the count of
+    the pairs below `(c i, i)` is its index among them (`lt_take_iff`), the tie by position a stable sort keeps. -/
+@[rel law] theorem gradeAsc (N : Obj.long ⟶ Obj.long) (c : B ⟶ A) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙)
+    (hf : ∃ ys : List (A × B).El, ys.Pairwise (A × B).lt ∧ (∀ p, p ∈ ys ↔ c p.2 p.1) ∧
+      (ys.length : Int) ≤ k + 1 ∧ ys.length < 2 ^ 63) :
+    (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° =
+      Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := by
+  rw [ltConvId]
+  classical
+  obtain ⟨ys, hyp, hym, hyk, hy63⟩ := hf
+  have hc_fun : ∀ i v₁ v₂, c i v₁ → c i v₂ → v₁ = v₂ := fun i v₁ v₂ h₁ h₂ => hc _ _ ⟨i, h₁, h₂⟩
+  have hS : ∀ p : (A × B).El, Rel.Lang.inDom (ran ⟨c, 𝟙⟩) p ↔ c p.2 p.1 := by
+    rintro ⟨a, i⟩
+    simp [Rel.Lang.inDom, ran, Relation.Comp, flip]
+    exact ⟨fun ⟨b, hca, hb⟩ => by obtain rfl := hb; exact hca, fun h => ⟨i, h, rfl⟩⟩
+  have hcount : ∀ i a n, ys[n]? = some (a, i) → ∀ xs : List B.El, Rel.Lang.lamDen (gtRel c) i xs →
+      xs.length = n := by
+    intro i a n hk xs hlam
+    have hcia : c i a := (hym (a, i)).1 (List.mem_of_getElem? hk)
+    obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ _ _).1 hlam
+    have hnl : n < ys.length := (List.getElem?_eq_some_iff.1 hk).1
+    have hnd : xs.Nodup := hp.imp fun {x y} h e => by subst e; exact Obj.lt_irrefl _ _ h
+    have hyd : (ys.take n).Nodup := (hyp.sublist (List.take_sublist _ _)).imp fun {x y} h e => by
+      subst e; exact Obj.lt_irrefl _ _ h
+    have hmd : ((ys.take n).map Prod.snd).Nodup := hyd.map_on fun x hx y hy e => by
+      have hx' := (hym x).1 (List.mem_of_mem_take hx)
+      have hy' := (hym y).1 (List.mem_of_mem_take hy)
+      obtain ⟨b, j⟩ := x; obtain ⟨b', j'⟩ := y
+      simp only at e hx' hy'; subst e
+      rw [hc_fun _ _ _ hx' hy']
+    have hmem : ∀ j, j ∈ (ys.take n).map Prod.snd ↔ j ∈ xs := fun j => by
+      rw [hm, gtRel_iff, List.mem_map]
+      constructor
+      · rintro ⟨⟨b, j'⟩, hb, rfl⟩
+        obtain ⟨hbm, hbl⟩ := (lt_take_iff hyp hk _).1 hb
+        exact ⟨a, b, hcia, (hym _).1 hbm, hbl⟩
+      · rintro ⟨a', b, ha', hb, hl⟩
+        obtain rfl := hc_fun _ _ _ ha' hcia
+        exact ⟨(b, j), (lt_take_iff hyp hk _).2 ⟨(hym _).2 hb, hl⟩, rfl⟩
+    have := ((List.perm_ext_iff_of_nodup hmd hnd).2 hmem).length_eq
+    rw [← this, List.length_map, List.length_take]; omega
+  have hstep : ∀ i' w, (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' w ↔
+      ∃ xs, Rel.Lang.lamDen (gtRel c) i' xs ∧ ⦇{((), 0)}, π₁ ≫ succ N⦈ xs w :=
+    fun i' w => lam_elems_comp (gtRel c) ⦇{((), 0)}, π₁ ≫ succ N⦈ i' w
+  funext j i; apply propext
+  change (∃ i', dom c i i' ∧ (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' j) ↔
+    ∃ p, ascDen (A × B) (Rel.Lang.inDom (ran ⟨c, 𝟙⟩)) j p ∧ π₂ p i
+  simp only [hstep]
+  constructor
+  · rintro ⟨i', hdom, xs, hlam, hfold⟩
+    have hii' : i = i' := hdom.1
+    subst hii'
+    obtain ⟨a, ha⟩ := (dom_self_iff c i).1 hdom
+    obtain ⟨n, hn, hget⟩ := List.mem_iff_getElem.1 ((hym (a, i)).2 ha)
+    have hk : ys[n]? = some (a, i) := List.getElem?_eq_some_iff.2 ⟨hn, hget⟩
+    have hlen := hcount i a n hk xs hlam
+    have hrt := lengthFold_toInt hN (by omega) hfold
+    refine ⟨(a, i), ⟨ys, hyp, fun p => (hym p).trans (hS p).symm, n, hk, ?_⟩, rfl⟩
+    apply Int64.toInt_inj.1; rw [Int64.toInt_ofNat_of_lt (by omega)]; omega
+  · rintro ⟨⟨a, i'⟩, ⟨ys', hyp', hym', n, hk, rfl⟩, hπ⟩
+    obtain rfl : i' = i := (by simpa [π₂, Core.Rel.graph] using hπ : i = i').symm
+    obtain rfl : ys' = ys := lt_sorted_unique hyp' hyp fun p => (hym' p).trans ((hS p).trans (hym p).symm)
+    have hcia : c i' a := (hym _).1 (List.mem_of_getElem? hk)
+    have hnl : n < ys'.length := (List.getElem?_eq_some_iff.1 hk).1
+    have hbnd : ∀ j, gtRel c i' j → j ∈ ys'.map Prod.snd := fun j hj => by
+      obtain ⟨_, b, _, hcj, _⟩ := (gtRel_iff c i' j).1 hj
+      exact List.mem_map.2 ⟨(b, j), (hym _).2 hcj, rfl⟩
+    obtain ⟨xs, hlam⟩ := Rel.Lang.lamDen_total (gtRel c) i' (ys'.map Prod.snd) hbnd
+      (fun a b _ _ => Obj.key_inj B a b)
+    have hlen := hcount i' a n hk xs hlam
+    refine ⟨i', (dom_self_iff c i').2 ⟨a, hcia⟩, xs, hlam, ?_⟩
+    have := lengthFold_of_le (X := B) hNk (xs := xs) (by omega) (by omega)
+    rwa [hlen] at this
+
 end Rel.Prog
