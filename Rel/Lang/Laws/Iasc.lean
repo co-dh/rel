@@ -589,4 +589,19 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
   · dsimp [M] at hlen; split_ifs at hlen <;> omega
   · dsimp [M] at hlen; split_ifs at hlen <;> omega
 
+/-- **`iasc(S) S` on a coreflexive `S` is `asc(S)`**: the grade's pairs `(S i, i)` are the `(b, b)` of `dom S`
+    (`iascDen_corefl`), so reading each back through `S` numbers the set `dom S`. -/
+@[rel law] theorem iascCorefl (S : B ⟶ B) (hS : S ≤ 𝟙) : Row.iasc S ≫ S = Row.asc S := by
+  have hD : Rel.Lang.inDom (ran ⟨S, 𝟙⟩) = fun p : (B × B).El => S p.2 p.1 := by
+    funext p; rcases p with ⟨a, i⟩; apply propext
+    simp [Rel.Lang.inDom, ran, Relation.Comp, flip]
+    exact ⟨fun ⟨b, hca, hb⟩ => by obtain rfl := hb; exact hca, fun h => ⟨i, h, rfl⟩⟩
+  have e : Row.iasc S ≫ S = fun j b => ∃ i, iascDen S j i ∧ S i b := by
+    funext j b; apply propext
+    simp only [Row.iasc, Row.asc, hD, Relation.Comp, iascDen, π₂, Core.Rel.graph]
+    constructor
+    · rintro ⟨i, ⟨⟨v, i'⟩, ha, h⟩, hs⟩; subst h; exact ⟨_, ⟨v, ha⟩, hs⟩
+    · rintro ⟨i, ⟨v, ha⟩, hs⟩; exact ⟨i, ⟨(v, i), ha, rfl⟩, hs⟩
+  rw [e, iascDen_corefl fun a b h => hS a b h]; rfl
+
 end Rel.Prog

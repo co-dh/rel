@@ -29,6 +29,17 @@ theorem Prim.den_of_sym {r r' : Prim} {A B : Obj} {ss : List Sem} (hs : r.sym = 
     Prim.den r A B ss = Prim.den r' A B ss := by
   unfold Prim.den; rw [hs, ho]
 
+/-- **`asc` on a coreflexive `T` means the numbering of its set** (`Tm.AscFn`): the row by its symbol
+    (`Prim.den_ascRow`), the prelude's `iasc(T) T` by `iascDen_corefl`. -/
+theorem Tm.AscFn.argDen {B : Obj} {f : Tm .long B} (hf : Tm.AscFn f) (ρ : Val) {T : _root_.Rel B.El B.El}
+    (hT : ∀ a b, T a b → a = b) : f.argDen ρ [⟨B, B, T⟩] = ascDen B fun b => ∃ c, T b c := by
+  cases hf with
+  | row ha => simp only [Tm.argDen]; rw [Prim.den_of_sym ha.1 ha.2, Prim.den_ascRow]
+  | @call i k _ _ _ hi =>
+    have hk : Val.args [k] [⟨B, B, T⟩] k B B = T := by simp [Val.args, Val.bind]
+    simp only [Tm.argDen, Tm.den, hk]
+    rw [Prim.den_of_sym hi.1 hi.2, Prim.den_iascRow, ← iascDen_corefl hT]; rfl
+
 /-- **`innerJoin`'s body means its definition** `asc(ran(⟨𝟙, X A (Y B)°⟩)) ⟨π₁ X, π₂ Y⟩` with `A`, `B`, `X`, `Y` bound at
     `ka`, `kb`, `kx`, `ky`: each row by its symbol (`Prim.den_of_sym`), each variable read back where it was bound. -/
 theorem Tm.JoinBody.den {B D K : Obj} {ka kb kx ky : Nat} {b : Tm .long (.prod B D)}
@@ -47,7 +58,7 @@ theorem Tm.JoinBody.den {B D K : Obj} {ka kb kx ky : Nat} {b : Tm .long (.prod B
   have vy : Val.args [ka, kb, kx, ky] [⟨B, K, Aa⟩, ⟨D, K, Bb⟩, ⟨.long, B, X⟩, ⟨.long, D, Y⟩] ky .long D = Y := by
     simp [Val.args, Val.bind, Ne.symm h3, Ne.symm h5, Ne.symm h6]
   simp only [Tm.den, Tm.argDen, va, vb, vx, vy]
-  rw [Prim.den_of_sym hs.1 hs.2, Prim.den_ascRow, Prim.den_of_sym hr.1 hr.2, Prim.den_ranRow]
+  rw [Prim.den_of_sym hr.1 hr.2, Prim.den_ranRow, hs.argDen _ fun _ _ h => h.1]
 
 /-- A word read as an `Int64` that is `Int64.ofNat r`, `r < 2^63`, has `toNat` `r`. -/
 theorem toInt64_eq_ofNat {u : UInt64} {r : Nat} (hr : r < 2 ^ 63) (h : u.toInt64 = Int64.ofNat r) : u.toNat = r := by

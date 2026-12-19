@@ -1,6 +1,6 @@
 module
 
-public import Rel.RepDistinct
+public import Rel.Lang.JoinSound
 
 
 
@@ -60,12 +60,6 @@ theorem Tm.sel?_spec {A B : Obj} (t : Tm A B) {f : (n : USize) → Vals A n → 
     rw [Prod.mk.injEq]
   | _ => cases h
 
-
-/-- Two rows with one symbol and one reading of their objects mean one relation (`Prim.den` reads only these). -/
-theorem Prim.den_of_sym {r r' : Prim} {A B : Obj} {ss : List Sem} (hs : r.sym = r'.sym)
-    (ho : r.objs A B (ss.map fun s => (s.1, s.2.1)) = r'.objs A B (ss.map fun s => (s.1, s.2.1))) :
-    Prim.den r A B ss = Prim.den r' A B ss := by
-  unfold Prim.den; rw [hs, ho]
 
 /-- `dom(T) = 𝟙 ∩ T T°` read pointwise: `a` to itself where `T` relates it. -/
 theorem dom_apply {X Y : Type} (T : _root_.Rel X Y) (a b : X) : (𝟙 _ ⊓ T ≫ T°) a b ↔ a = b ∧ ∃ c, T a c :=
@@ -528,7 +522,7 @@ theorem Tm.FilterBody.den {B : Obj} {kp kx : Nat} {b : Tm .long B} (hb : Tm.Filt
   have hP : Val.args [kp, kx] [⟨B, B, P⟩, ⟨.long, B, X⟩] kp B B = P := by simp [Val.args, Val.bind]
   simp only [Tm.den, Tm.argDen, hx, hP]
   rw [Prim.den_of_sym hd.1 hd.2, Prim.den_domRow, Prim.den_of_sym hp.1 hp.2, Prim.den_pullRow,
-    Prim.den_of_sym ha.1 ha.2, Prim.den_ascRow]
+    ha.argDen _ fun _ _ h => h.1]
 
 /-- **`Tm.filterGen` yields `Wf` codes**: `GenK.filterBy` answers a `filterPos` table of `xc`'s `WF` one
     (`Tab.filterPos_wf`), else `other xc`. -/

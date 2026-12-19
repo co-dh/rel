@@ -402,7 +402,7 @@ def sumRow : Prim :=
     meaning where `dom P` has a sorted list (`Tm.ascDef_den`). -/
 def ascRow : Prim :=
   { sym := "asc", num := [("ℕ", intAtoms)], sig := ([((.var {} "B", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
-    mono := false, aop := .error "AOP declares no numbering of a set by its order", dem := .whole }
+    mono := false, aop := .error "AOP declares no numbering of a set by its order", dem := .whole, written := false }
 /-- `iasc(c)`: q's `iasc` of a column `c : I ⟶ B`, `j ↦` the position of the `j`-th pair `(c i, i)` in `Obj.lt` order,
     ties by position (`iascDen`), the prelude's `iasc` (`Rel.Prelude.iasc_asc`); not `mono`: a larger `c` renumbers. -/
 def iascRow : Prim :=

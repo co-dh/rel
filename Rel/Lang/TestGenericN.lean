@@ -96,13 +96,13 @@ warning: #rel_compile: no `Rel.Lang.TestGenericN.cntN.den`: simp leaves the run 
 ---
 warning: #rel_compile: no `Rel.Lang.TestGenericN.rkN.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fjN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fjN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fnN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fnN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fbN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fbN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.ijN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.ijN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Lang.TestGenericN.t4B.den`: simp leaves the run term's side with [Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
@@ -118,13 +118,13 @@ warning: #rel_compile: no `Rel.Lang.TestGenericN.cntB.den`: simp leaves the run 
 ---
 warning: #rel_compile: no `Rel.Lang.TestGenericN.rkB.den`: simp leaves the run term's side with [Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fjB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fjB.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fnB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fnB.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fbB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fbB.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.ijB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.ijB.den`: simp leaves the run term's side with [Rel.iascDen]
 -/
 -- not ported: the old `paramBigT` (a 1000-row frame inside `M = 0…19999`): a frame verb takes positions on `long`,
 -- and `#rel_compile` refuses `M` there ("found M, expected long") while `range` on `long` bounds nothing
@@ -160,13 +160,13 @@ warning: #rel_compile: no `Rel.Lang.TestGenericN.cntN.den`: simp leaves the run 
 ---
 warning: #rel_compile: no `Rel.Lang.TestGenericN.rkN.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fjN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fjN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fnN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fnN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fbN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fbN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.ijN.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.ijN.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Lang.TestGenericN.t4B.den`: simp leaves the run term's side with [Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
@@ -182,13 +182,13 @@ warning: #rel_compile: no `Rel.Lang.TestGenericN.cntB.den`: simp leaves the run 
 ---
 warning: #rel_compile: no `Rel.Lang.TestGenericN.rkB.den`: simp leaves the run term's side with [Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fjB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fjB.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fnB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fnB.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.fbB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.fbB.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestGenericN.ijB.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestGenericN.ijB.den`: simp leaves the run term's side with [Rel.iascDen]
 -/
 #guard_msgs in
 #rel_compile prog
