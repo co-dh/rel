@@ -47,7 +47,7 @@ warning: #rel_compile: no `Rel.Lang.TestTopProd.t2F.den`: simp leaves the run te
 ---
 warning: #rel_compile: no `Rel.Lang.TestTopProd.t3F.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestTopProd.t4F.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.sumV, id, Option, Rel.QAtomicType, Rel.Obj.band, Option.none, Eq.refl, Rel.Lang.Gen.atom, Rel.QAtomicType.u1, List.cons, Nat, List.nil, Option.isSome, Rel.QAtomicType.width, Bool.true, Rel.Lang.Gen.opt, Rel.Lang.Gen.oneV, Prod.snd]
+warning: #rel_compile: no `Rel.Lang.TestTopProd.t4F.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.sumV, id, Option, Rel.QAtomicType, Rel.Obj.band, Option.none, Eq.refl, Rel.Lang.Gen.atom, Rel.QAtomicType.u1, List.cons, Nat, List.nil, Option.isSome, Rel.QAtomicType.width, Rel.Lang.Gen.opt, Rel.Lang.Gen.oneV, Prod.snd]
 -/
 #guard_msgs in
 #rel_compile prog
