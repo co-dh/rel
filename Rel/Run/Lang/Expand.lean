@@ -547,12 +547,13 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
       let (num, seg) := nb.getD k (false, false)
       (v, { placeholderInfo v obj with uniVar := if uni then some k else none, num, seg, deferred })) ++ env.objs
     let (os, r, st) ← elabOnce env p n qs e ty vs fs objs specs
+    let ub := (List.range vs.length).map fun j => (fl.getD j (false, true)).2 && (nb.getD j (false, false)).1
     let (q, _, _) := r.plain
     let gen := fl.map (·.1)
     -- a family that does not build whole (its index has no universe) builds keyed, run on the (key, source) pairs
     let kq := match r with | .fam q i a b => some (keyed i q a b) | .rel .. => none
     let mk (res : Res) (den : Except Err Res) (tst kf : Bool) : Once × List Once :=
-      ({ key := k, const := c, gen, ph, params := os, forms := fs.map (·.1), res, den, tst, kf }, st.specs)
+      ({ key := k, const := c, gen, ph, params := os, forms := fs.map (·.1), res, den, tst, kf, uni := ub }, st.specs)
     -- a term whose rows do not fit their objects (`primsFit`) does not build
     let fits (x : Except Err Res) : EM (Except Err Res) := do
       if let .error e := x then e.user (pure ())
@@ -560,7 +561,9 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
         return .error ⟨p, s!"`{n}`: a row fits none of {primWrappers} at {oE A} → {oE B}"⟩
       pure x
     let mc ← Lean.getMCtx
-    let dv := q.demVars; let δ : Dem := (dv.contains ·)
+    -- a universe the call gives at an unbounded number object (`num`) is its `𝟙`, run on demand (`callArgs`): the body
+    -- is built under that bit, as the expansion at the call's object is (`uniPart` reads `u.dem`)
+    let dv := q.demVars; let δ : Dem := fun j => dv.contains j || ub.getD j false
     -- each form built to run (`calls` false) and, the one that runs, again for its denotation (`calls` true)
     let whole (cl : Bool) := build objs mc p false cl δ q
     let keyedB (cl : Bool) := kq.map fun kx => let kδ : Dem := (kx.demVars.contains ·); build objs mc p false cl kδ kx
@@ -1595,7 +1598,7 @@ def Registry.call? (r : Registry) : MetaM (Lean.Name → Option Once) := do
     for o' in r.again do
       let some o := r.calls.lookup o'.key
         | throwError "rel registry: internal: `{o'.key}` registered again but never first"
-      let why := if o.gen != o'.gen || o.params != o'.params || o.tst != o'.tst || o.kf != o'.kf
+      let why := if o.gen != o'.gen || o.uni != o'.uni || o.params != o'.params || o.tst != o'.tst || o.kf != o'.kf
         then .ok (some "their object variables, parameters or forms differ") else Tm.diffAt key ctor [] o.res o'.res
       let why ← match why with
         | .ok w => pure w

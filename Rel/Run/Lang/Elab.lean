@@ -641,14 +641,18 @@ structure Once where
   tst : Bool
   /-- Whether it is a family's keyed form. -/
   kf : Bool
+  /-- Per object variable, whether its universe was read on demand when the body was built (`once`'s `nb`). -/
+  uni : List Bool
 
 /-- The variables of `o`'s body its arguments bind, in the order a call gives them (`callArgs`): the universes it
     reads, then its parameters. -/
 def Once.binds (o : Once) : List Nat :=
   (List.range o.gen.length).filter o.res.2.2.fv.contains ++ (List.range o.params.length).map (o.gen.length + ·)
 
-/-- The bits `o`'s body was built under: parameter `i` is the variable `gen.length + i`, its bit `params`' third. -/
-def Once.dem (o : Once) : Dem := fun k => k ≥ o.gen.length && ((o.params[k - o.gen.length]?).map (·.2.2)).getD false
+/-- The bits `o`'s body was built under: the universe of object variable `k` is the variable `k`, its bit `uni`'s;
+    parameter `i` is the variable `gen.length + i`, its bit `params`' third. -/
+def Once.dem (o : Once) : Dem := fun k =>
+  if k < o.gen.length then o.uni.getD k false else ((o.params[k - o.gen.length]?).map (·.2.2)).getD false
 
 /-- A use at `p` of the generic definition `n : sig` (`mkDef`): its object variables at the use, `us`, and its
     expansion's nodes `xs`, whose number checks run once the context has solved `us` (`settleUses`). -/
@@ -3447,6 +3451,7 @@ def build (δ : Dem) : Pre → Except Err Res
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "≤" (·.ordNum.isSome); return ⟨_, _, Tm.leq U⟩
     let B ← ordObj objs mc dp p "≤" n
+    -- on demand as at `<` below
     return ⟨B, B, .arg (.prim (cmpRelRow false)) (← uniTm objs mc dp den δ p n B "≤" true)⟩
   | .lt p n rk df => do
     if symObj objs mc n then
@@ -3454,8 +3459,8 @@ def build (δ : Dem) : Pre → Except Err Res
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "<" (·.ordNum.isSome); return ⟨_, _, Tm.lt U⟩
     let B ← ordObj objs mc dp p "<" n
-    -- the universe on demand: the row reads its sides off its operands (`GenK.cmpKey`); a closed `Tm.prodUni` failed
-    -- with "leaf on demand ran with its domain unknown" in the imported prelude `iasc` at a `K × long` key (TestFrameGroup)
+    -- the universe on demand: the row only bounds its sides, read off its operands (`GenK.cmpKey`), where a closed
+    -- `Tm.prodUni` is the cross of the sides' universes (built closed: TestFrameStat 804 s, on demand 642 s)
     return ⟨B, B, .arg (.prim (cmpRelRow true)) (← uniTm objs mc dp den δ p n B "<" true)⟩
   -- `asc(P)` at `sym`: `asc(ran(P r)) (P r)°`, the set `P` through the ranks, numbered, and back through them
   | .ranked (.prim r [x] s t q) rk => do
@@ -3510,7 +3515,11 @@ def build (δ : Dem) : Pre → Except Err Res
     -- a variable whose universe the constant reads (`callArgs`) at an object with none (an array `[C]`): the constant
     -- does not serve this call, so the expansion runs, each row there choosing its form at the call's objects
     for (u, _, reads) in us do
-      if reads then if (← uniPart objs dp δ (zonk mc u) (← toObj objs mc dp u)).isNone then return ← build δ q
+      if reads then match ← uniPart objs dp δ (zonk mc u) (← toObj objs mc dp u) with
+        | none => return ← build δ q
+        -- the body reads this universe under the bit `once` built it with (`Once.uni`: on demand at an unbounded
+        -- number object, `nb`); one given in the other form (a product with an unbounded part) does not serve
+        | some U => if U.dem δ [] != (numSeg objs (zonk mc u)).1 then return ← build δ q
     -- a variable the constant is not generic over (built at `.long`) given another object: the constant does not
     -- serve this call, so the expansion runs at the call's objects, every number check at them (monomorphised)
     if us.any fun (u, gen, _) => !gen && (toObj objs mc dp u).toOption != some .long then return ← build δ q
