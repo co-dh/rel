@@ -803,6 +803,7 @@ def unsnoc : RowCode := ⟨"unsnoc", fun σ => (.arr (σ₁ σ), .prod (.arr (σ
 def setify : RowCode := ⟨"setify", fun σ => (.arr (σ₁ σ), .set (σ₁ σ))⟩
 def positions : RowCode := ⟨"positions", fun σ => (.arr (σ₁ σ), .arr .long)⟩
 def asc : RowCode := ⟨"asc", fun σ => (.long, σ₁ σ)⟩
+def iasc : RowCode := ⟨"iasc", fun σ => (.long, σ₁ σ)⟩
 def distinct : RowCode := ⟨"distinct", fun σ => (.long, σ₂ σ)⟩
 def lastBy : RowCode := ⟨"lastBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
 def sumBy : RowCode := ⟨"sumBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
@@ -938,10 +939,12 @@ theorem ordDen_iff (s : Bool) (t : QAtomicType) (p q : Obj.El (.prod (.atom t) (
   cases s <;> exact ⟨fun ⟨h, _, rfl, _, hR, hq⟩ => ⟨h.symm, by cases h; cases hq; exact hR⟩,
     fun ⟨h, hR⟩ => ⟨h.symm, _, rfl, _, hR, by cases h; rfl⟩⟩
 
-/-- The row `cmpRelRow` at `A` given the universe `U`: `ltDen`/`leqDen` at an atom, `𝟘` elsewhere. -/
+/-- The row `cmpRelRow` at `A` given the universe `U`: `ltDen`/`leqDen` at an atom (IEEE's order at a float),
+    elsewhere `Obj.lt` (`s`) or `Obj.lt` or `=` on `U`'s domain, the key order `asc` sorts by (lexicographic on a
+    product, recursively). -/
 def ordRelDen (s : Bool) : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A) → _root_.Rel (Obj.El A) (Obj.El A)
   | .atom t => fun U => if s then ltDen t U else leqDen t U
-  | _ => fun _ => ⊥
+  | A => fun U => inU U ≫ (fun a b => A.lt a b ∨ (s = false ∧ a = b)) ≫ inU U
 
 /-- A row's meaning at its object variables `σ`, given its relation arguments' meanings. -/
 abbrev RowDen (c : RowCode) := (σ : List Obj) → List Sem → _root_.Rel (Obj.El (c.ty σ).1) (Obj.El (c.ty σ).2)
@@ -1013,6 +1016,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
       graph (positionsL fun x => decide (inDom T x))⟩,
    -- q's `asc` of the set `dom P`: `j` to its `j`-th element in `Obj.lt` order
    ⟨asc, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => ascDen (σ₁ σ) (inDom T)⟩,
+   -- q's `iasc` of a column: `asc` of its pairs `(c i, i)` read at the position
+   ⟨iasc, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) iascDen⟩,
    -- `firstOcc(x) x`: each first position's value, numbered in position order
    ⟨distinct, fun σ => Sem.one (X := .long) (Y := σ₂ σ) distinctDen⟩,
    -- `aggregate(c, last v)` and `aggregate(c, L(v) sum)`: q's `last v by c`, `sum v by c`
@@ -1757,7 +1762,9 @@ theorem pair_le {X X' : _root_.Rel (Obj.El A) (Obj.El B)} {Y Y' : _root_.Rel (Ob
     refine fun _ _ h => ?_
     cases s <;> simp only [ordRelDen, Bool.false_eq_true, ↓reduceIte] at h ⊢ <;> (first | rw [leqDen_iff] at h ⊢ | rw [ltDen_iff] at h ⊢) <;>
       obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩, e⟩ := h <;> exact ⟨⟨v, hU _ _ hv⟩, ⟨v', hU _ _ hv'⟩, e⟩
-  all_goals simp only [ordRelDen]; exact _root_.le_refl _
+  all_goals
+    rintro _ _ ⟨x, ⟨e1, v, hv, hv'⟩, y, hxy, e2, w, hw, hw'⟩
+    exact ⟨x, ⟨e1, v, hU _ _ hv, hU _ _ hv'⟩, y, hxy, e2, w, hU _ _ hw, hU _ _ hw'⟩
 
 @[gcongr] theorem foldr_le {e e' : _root_.Rel (Obj.El B) (Obj.El B)} {S S' : _root_.Rel (Obj.El (.prod A B)) (Obj.El B)} (he : e ≤ e') (hS : S ≤ S') :
     foldrDen e S ≤ foldrDen e' S' :=

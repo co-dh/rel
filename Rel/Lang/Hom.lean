@@ -251,6 +251,7 @@ open Classical in
 open Classical in
 @[rel law] def positions (T : A ⟶ A) : A.L ⟶ Obj.long.L := Core.Rel.graph (positionsL fun x => decide (inDom T x))
 @[rel law] def asc (T : A ⟶ A) : Obj.long ⟶ A := ascDen A (inDom T)
+@[rel law] def iasc (T : B ⟶ A) : Obj.long ⟶ B := asc (ran ⟨T, 𝟙⟩) ≫ π₂
 @[rel law] def distinct (T : Obj.long ⟶ A) : Obj.long ⟶ A := distinctDen T
 @[rel law] def lastBy (T : Obj.long ⟶ A) (V : Obj.long ⟶ B) : Obj.long ⟶ A × B := lastByDen T V
 @[rel law] def sumBy (T : Obj.long ⟶ A) (V : Obj.long ⟶ B) : Obj.long ⟶ A × B := sumByDen T V
@@ -413,7 +414,7 @@ attribute [rel_hom] rpair_graph_fst rpair_graph_snd rpair_graph_fst_comp rpair_g
 attribute [rel_hom] dom ran elems Λ L pair junc prod π₁ π₂ inl inr «∋» cons E succ plus minus range leq «<» «at» lit uni
   symDiv foldL foldR foldRP fold Row.τ Row.nil Row.length Row.succ Row.at Row.cat Row.uncat Row.snoc Row.tails Row.prefix Row.setify
   Row.loop Row.foldI Row.«≤» Row.unsnoc Row.uncons Row.concat Row.star Row.est Core.Rel.junc prodGuard KStar.kstar
-  zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.distinct Row.lastBy Row.sumBy Row.groups Row.sum
+  zip toList toNonEmpty Row.α Row.«α°» Row.filter Row.takewhile Row.thinL Row.merge Row.positions Row.asc Row.iasc Row.distinct Row.lastBy Row.sumBy Row.groups Row.sum
   Row.sums Row.inits Row.suffix Row.flat Row.«$» Row.ymd Row.front Row.mix Row.pull
   Relation.comp_assoc Relation.flip_comp Core.Rel.recip_union flip_flip Core.Rel.rpair_proj_recip
   Core.Rel.rpair_fst_recip Core.Rel.rpair_snd_recip Relation.eq_comp Relation.comp_eq rdivDen

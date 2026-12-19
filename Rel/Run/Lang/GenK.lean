@@ -267,8 +267,8 @@ def after (A B : Obj) (f : {K : Obj} → Tab K A → Except String (Tab K B)) : 
     closed where the context knows none, and where that fails (an infinite universe, `𝟙`) the message naming `op` and
     the side `w`. Not cut to `s` (`idU ≫ dom U`, a self-composition): `cmp` answers only on the pairs within `s`
     (`cmp_side`), so a row of `dom U` outside `s` changes no answer. -/
-def cmpSide (op w : String) {t : QAtomicType} (U : Rel (.atom t) (.atom t)) (s : Option ((n : USize) × Vals (.atom t) n)) :
-    Except String ((n : USize) × Vals (.atom t) n) := do
+def cmpSide (op w : String) {A : Obj} (U : Rel A A) (s : Option ((n : USize) × Vals A n)) :
+    Except String ((n : USize) × Vals A n) := do
   let u ← (U.runE ⟨s, none, none⟩).mapError fun e => if s.isSome then e else
     s!"{op} on an unbounded object: nothing bounds its {w} side; compose it with a table on that side ({e})"
   let d ← u.dom
@@ -283,10 +283,17 @@ def cmp (op : String) {t : QAtomicType} (o : Except String Kernel.Op) (U : Rel (
   match K.pairs with
   | some p => Tab.cmpPairs o (← cut ⟨some k, some l, none⟩ p)
   | none => Tab.cmpOn o k.2 l.2
-/-- The row `cmpRelRow strict` given `U` (`kernRows`): `cmp` at an atom, an error table at any other object. -/
+/-- `K ≫ <(U) ≫ L` at any object in `Obj.lt` (`ordRelDen` off an atom): the pairs as `cmp` reads them (a meet's, cut
+    to the sides, else CROSS of the sides), kept by `Tab.keyCmp`, the compare `asc` sorts by. -/
+def cmpKey (op : String) (strict : Bool) {A : Obj} (U : Rel A A) : Rel A A := .lazy fun K => .tab do
+  let k ← cmpSide op "left" U K.dom; let l ← cmpSide op "right" U K.ran
+  match K.pairs with
+  | some p => Tab.keyCmp strict (← cut ⟨some k, some l, none⟩ p)
+  | none => Tab.keyCmp strict (← Tab.cross k.2 l.2)
+/-- The row `cmpRelRow strict` given `U` (`kernRows`): `cmp` at an atom, `cmpKey` at any other object. -/
 def cmpRel (strict : Bool) (A : Obj) (U : Rel A A) : Rel A A := match A, U with
   | .atom t, U => cmp (ordSym strict) (Tab.ordOp strict t) U
-  | _, _ => .tab (.error s!"{ordSym strict} runs on a number object")
+  | _, U => cmpKey (ordSym strict) strict U
 
 /-- `Λ(R)` on the keys `X` (`Tab.lam`), `R` run knowing its domain is `X`. -/
 def lam (A B : Obj) (R : Rel A B) : Rel A (.arr B) :=
@@ -453,7 +460,7 @@ def kernRows : List (String × Lean.Name × List Lean.Expr) :=
    ("concat", ``Tab.flatten),
    ("filter", ``Tab.filter),
    ("positions", ``Tab.positions),
-   ("asc", ``Tab.asc),
+   ("asc", ``Tab.asc), ("iasc", ``Tab.iasc),
    ("distinct", ``Tab.distinct), ("lastBy", ``Tab.lastBy), ("sumBy", ``Tab.sumBy), ("groups", ``Tab.groups),
    ("sums", ``Tab.sums),
    ("takewhile", ``Tab.takewhile),

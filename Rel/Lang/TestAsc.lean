@@ -38,25 +38,41 @@ def asM : M ⟶ M := dom bM ≫ asc 𝟙 sM
 def iaM : M ⟶ M := dom aM ≫ iasc 𝟙 aM
 def ibM : M ⟶ M := dom bM ≫ iasc 𝟙 bM
 def icM : M ⟶ M := dom cM ≫ iasc 𝟙 cM
+def p : N ⟶ N := {(0, 1), (1, 2), (2, 0)}
+def ip : N ⟶ N := iasc N.U p
+def iip : N ⟶ N := iasc N.U (iasc N.U p)
+def x : N ⟶ N := {(0, 9), (1, 5), (2, 6)}
+def iix : N ⟶ N := iasc N.U (iasc N.U x)
+-- keyed off the positions, so `iasc` takes the pairs path (`Tab.iascPairs`)
+def aS : N ⟶ N := {(1, 7), (4, 3), (6, 7)}
+def iaS : N ⟶ N := iasc N.U aS
 
 /--
 warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.asM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Rel.iascDen]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.ip.den`: simp leaves the run term's side with [Rel.iascDen]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.iip.den`: simp leaves the run term's side with [Rel.iascDen]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's side with [Rel.iascDen]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.iaS.den`: simp leaves the run term's side with [Rel.iascDen]
 -/
 #guard_msgs in
 #rel_compile prog
@@ -70,7 +86,18 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's
 #guard (prog.iaM.map Tab.toList).toOption == some [(0, 1), (1, 0), (2, 2)]
 #guard (prog.ibM.map Tab.toList).toOption == some [(0, 4), (1, 1), (2, 3), (3, 0), (4, 2)]
 #guard (prog.icM.map Tab.toList).toOption == some [(0, 3), (1, 1), (2, 2), (3, 0), (4, 4)]
+-- q: p = 1 2 0; <p = 2 0 1 (iasc_perm), <<p = 1 2 0 (iasc_iasc_perm)
+#guard (prog.ip.map Tab.toList).toOption == some [(0, 2), (1, 0), (2, 1)]
+#guard (prog.iip.map Tab.toList).toOption == some [(0, 1), (1, 2), (2, 0)]
+-- q: x = 9 5 6; <<x = 2 0 1 (iasc_iasc)
+#guard (prog.iix.map Tab.toList).toOption == some [(0, 2), (1, 0), (2, 1)]
+-- `7 3 7` at keys 1 4 6: pairs ascending (3,4) (7,1) (7,6), so 4 1 6
+#guard (prog.iaS.map Tab.toList).toOption == some [(0, 4), (1, 1), (2, 6)]
+-- `a` is keyed by its positions, so `iasc` answers from one `kasc` (`Tab.iascPos`); `aS` is not
+#guard ((prog.a.bind Tab.iascPos).map (·.map Tab.toList)).toOption == some (some [(0, 1), (1, 0), (2, 2)])
+#guard ((prog.aS.bind Tab.iascPos).map (·.map Tab.toList)).toOption == some none
 
+-- a grade comes back in position order (the row `iasc`), the same relation the prelude text counted; worked
 -- by hand: `as`: {7,3,9,2} ascending is 2 3 7 9. `ia`: `7 3 7`, pairs (7,0) (3,1) (7,2) ascending (3,1) (7,0) (7,2),
 -- so 1 0 2. `ib`: `4 1 4 1 0`, pairs ascending (0,4) (1,1) (1,3) (4,0) (4,2), so 4 1 3 0 2. `ic`: `2 -3 0 -5 2`,
 -- (-5,3) (-3,1) (0,2) (2,0) (2,4), so 3 1 2 0 4. `ik`: `B A`, `K`'s elements in declared order A < B, so 1 0.

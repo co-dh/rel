@@ -130,55 +130,55 @@ warning: #rel_compile: no `Rel.Programs.OddEvenJump.push.den`: simp leaves the r
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.nxt.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.ordRelDen, Bool.true, Rel.Lang.estDen, Bool.false]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.oej.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.oej.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec0.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog0.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog0.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog1.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog1.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec2.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog2.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog2.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec3.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog3.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog3.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec4.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog4.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog4.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec5.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog5.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog5.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec6.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog6.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog6.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec7.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog7.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog7.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec8.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog8.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog8.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec9.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog9.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog9.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec10.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog10.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog10.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec11.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog11.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Lang.flatDen, Rel.ascDen, Rel.Lang.inDom, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.prog11.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 -/
 #guard_msgs in
 #rel_compile prog

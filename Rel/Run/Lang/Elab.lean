@@ -641,14 +641,18 @@ structure Once where
   tst : Bool
   /-- Whether it is a family's keyed form. -/
   kf : Bool
+  /-- Per object variable, whether its universe was read on demand when the body was built (`once`'s `nb`). -/
+  uni : List Bool
 
 /-- The variables of `o`'s body its arguments bind, in the order a call gives them (`callArgs`): the universes it
     reads, then its parameters. -/
 def Once.binds (o : Once) : List Nat :=
   (List.range o.gen.length).filter o.res.2.2.fv.contains ++ (List.range o.params.length).map (o.gen.length + ·)
 
-/-- The bits `o`'s body was built under: parameter `i` is the variable `gen.length + i`, its bit `params`' third. -/
-def Once.dem (o : Once) : Dem := fun k => k ≥ o.gen.length && ((o.params[k - o.gen.length]?).map (·.2.2)).getD false
+/-- The bits `o`'s body was built under: the universe of object variable `k` is the variable `k`, its bit `uni`'s;
+    parameter `i` is the variable `gen.length + i`, its bit `params`' third. -/
+def Once.dem (o : Once) : Dem := fun k =>
+  if k < o.gen.length then o.uni.getD k false else ((o.params[k - o.gen.length]?).map (·.2.2)).getD false
 
 /-- A use at `p` of the generic definition `n : sig` (`mkDef`): its object variables at the use, `us`, and its
     expansion's nodes `xs`, whose number checks run once the context has solved `us` (`settleUses`). -/
@@ -2188,7 +2192,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       -- `asc` is the prelude's definition; at `sym` its set goes through the ranks as the row's did (`.ranked`)
       match env.res n, r with
       | .ext e, .rel q s t =>
-        if m.isNone && ascRow.isDef e.const then pure (.rel (.ranked q (← symRank env p)) s t) else pure r
+        if m.isNone && iascRow.isDef e.const then pure (.rel (.ranked q (← symRank env p)) s t) else pure r
       | _, r => pure r
     | none => throw ⟨p, s!"unknown name '{n}'"⟩
   -- `R n S`: the definition declared `_n_`, given `R` and `S` (§c)
@@ -3029,7 +3033,7 @@ def closed? {A B : Obj} (δ : Dem) (r : Res) : Except Err (Tm A B) := do
 /-- `𝟙` on the universe of `o`, or the error that `o` has none: a declared one's literal (`uniOf`), an unbounded
     number object's `𝟙` itself; else built from its parts, an object variable's being the universe its constant is
     given (`uniVar`). -/
-def uniPart (δ : Dem) (o : OTy) (A : Obj) : Except Err (Option (Tm A A)) := do
+def uniPart (δ : Dem) (o : OTy) (A : Obj) (dem : Bool := false) : Except Err (Option (Tm A A)) := do
   let rec fullUni : OTy → Bool
     | .base n => (objs.lookup n).any (·.fullUniverse)
     | .arr a | .set a => fullUni a
@@ -3050,14 +3054,14 @@ def uniPart (δ : Dem) (o : OTy) (A : Obj) : Except Err (Option (Tm A A)) := do
   -- a theorem's object variable ranges over everything, so its arrays are all of `[a]`
   | .arr a, .arr _ | .set a, .set _ => pure (if fullUni a then some .id else none)
   | .prod a b, .prod A B => do
-    let (some u, some v) := (← uniPart δ a A, ← uniPart δ b B) | pure none
-    -- `⊤(u)` reads `u` whole, so a part on demand (an unbounded `𝟙`) gives `u × v` on demand
-    pure (some (if u.dem δ [] || v.dem δ [] then u.prod v else u.prodUni v))
+    let (some u, some v) := (← uniPart δ a A dem, ← uniPart δ b B dem) | pure none
+    -- `⊤(u)` reads `u` whole, so a part on demand (an unbounded `𝟙`, or any part where `dem` asks) gives `u × v` on demand
+    pure (some (if dem || u.dem δ [] || v.dem δ [] then u.prod v else u.prodUni v))
   | .sum a b, .sum A B => do
-    let (some u, some v) := (← uniPart δ a A, ← uniPart δ b B) | pure none
+    let (some u, some v) := (← uniPart δ a A dem, ← uniPart δ b B dem) | pure none
     -- `ran(u inl)` hands the values in demand to `inl`'s range, where it cannot run; a part on demand (an unbounded
     -- `𝟙`) gives `dom(inl° u inl ∪ inr° v inr)`, which hands them to `inl°`'s domain, split by tag
-    if u.dem δ [] || v.dem δ [] then
+    if dem || u.dem δ [] || v.dem δ [] then
       pure (some (.dom (B := .sum A B) (.join (.comp (B := A) (.conv .inl) (.comp (B := A) u .inl))
         (.comp (B := B) (.conv .inr) (.comp (B := B) v .inr)))))
     else pure (some (.join (.ran (.comp u .inl)) (.ran (.comp v .inr))))
@@ -3080,8 +3084,8 @@ def numSeg (objs : Objs) (o : OTy) : Bool × Bool := (unbounded objs o, initSeg 
 /-- `uniPart`, or the error naming the whole object `o` that has no universe. `den`: a term typed for its
     denotation only (a theorem's statement, premise or step) is never run, so there `o` has `𝟙`, the universe a
     theorem's object variable has: a law cited at `[[N]]` reads its variable's `𝟙` there, as the step must. -/
-def uniTm (δ : Dem) (p : Pos) (o : OTy) (A : Obj) (what : String) : Except Err (Tm A A) := do
-  match ← uniPart objs dp δ (zonk mc o) A with
+def uniTm (δ : Dem) (p : Pos) (o : OTy) (A : Obj) (what : String) (dem : Bool := false) : Except Err (Tm A A) := do
+  match ← uniPart objs dp δ (zonk mc o) A dem with
   | some t => pure t
   | none => if den then pure .id else throw ⟨p, s!"{what}: {zonk mc o} has no universe; compose a set of its elements before it (§a)"⟩
 
@@ -3132,12 +3136,9 @@ def symObj (n : OTy) : Bool :=
   | .base nm => (objs.lookup nm).any (fun i => !i.fullUniverse && i.obj == .atom .sym)
   | _ => false
 
-/-- `<`, `≤` (`op`) at the object `n` that is no atom: its object `B` and the prelude's order test `df` (`cmpTest`),
-    refused when that is not in scope or an atom of `B` has no order code (`Obj.ascBad`, the one reader of it). -/
-def ordObj (p : Pos) (op : String) (n : OTy) (df : Bool) : Except Err Obj := do
-  unless df do
-    let nm := ((cmpOps.find? (·.2 == (op == "<"))).map (·.1)).getD op
-    throw ⟨p, s!"{op} at {zonk mc n}: the order of an object that is no atom is the prelude's `{nm}`, which is not defined above this line"⟩
+/-- `<`, `≤` (`op`) at the object `n` that is no atom: its object `B`, whose order is the row `cmpRelRow` at `B` (`Obj.lt`,
+    `ordRelDen`), refused when an atom of `B` has no order code (`Obj.ascBad`, the one reader of it). -/
+def ordObj (p : Pos) (op : String) (n : OTy) : Except Err Obj := do
   let B ← toObj objs mc dp n
   -- a placeholder stands for the object of each use, whose atoms it does not name
   if let some t := B.ascBad then unless phVar objs mc n do throw ⟨p, s!"{op} at {zonk mc n}: the atom {atomName t} has no order code"⟩
@@ -3250,7 +3251,7 @@ partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
 /-- Whether `t` orders by `<`, `≤` or `asc`, a call's body included: built at placeholders it holds the number order,
     which is no order of the texts at `sym` (`symOrd`). -/
 partial def Tm.ordered : {A B : Obj} → Tm A B → Bool
-  | _, _, .prim r => ([ascRow] ++ cmpOps.map (cmpRow ·.1) ++ [cmpRelRow false, cmpRelRow true]).any (·.sym == r.sym)
+  | _, _, .prim r => ([ascRow, iascRow] ++ cmpOps.map (cmpRow ·.1) ++ [cmpRelRow false, cmpRelRow true]).any (·.sym == r.sym)
   | _, _, .call _ _ _ _ b => b.ordered
   | _, _, t => t.parts.any fun ⟨_, _, c⟩ => c.ordered
 
@@ -3449,27 +3450,31 @@ def build (δ : Dem) : Pre → Except Err Res
       return ← symOrd dp δ p "≤" none (fun Q Qc => ⟨_, .comp Q (.comp (Tm.leq (t := .i64) (.ran Q)) Qc)⟩) (← (match rk with | none => pure none | some q => do pure (some (← build δ q))))
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "≤" (·.ordNum.isSome); return ⟨_, _, Tm.leq U⟩
-    let B ← ordObj objs mc dp p "≤" n df.isSome
-    let some d := df | internal dp "≤: the order test"
-    let U ← uniTm objs mc dp den δ p n B "≤"
-    let ⟨X, Y, c⟩ ← build δ d
-    if h : X = .prod B B ∧ Y = .prod B B then
-      match (dependent := true) X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
-    else internal dp "the order test's objects"
+    let B ← ordObj objs mc dp p "≤" n
+    -- on demand as at `<` below
+    return ⟨B, B, .arg (.prim (cmpRelRow false)) (← uniTm objs mc dp den δ p n B "≤" true)⟩
   | .lt p n rk df => do
     if symObj objs mc n then
       return ← symOrd dp δ p "<" none (fun Q Qc => ⟨_, .comp Q (.comp (Tm.lt (t := .i64) (.ran Q)) Qc)⟩) (← (match rk with | none => pure none | some q => do pure (some (← build δ q))))
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "<" (·.ordNum.isSome); return ⟨_, _, Tm.lt U⟩
-    let B ← ordObj objs mc dp p "<" n df.isSome
-    let some d := df | internal dp "<: the order test"
-    let U ← uniTm objs mc dp den δ p n B "<"
-    let ⟨X, Y, c⟩ ← build δ d
-    if h : X = .prod B B ∧ Y = .prod B B then
-      match (dependent := true) X, Y, c, h with | _, _, c, ⟨rfl, rfl⟩ => pure ⟨_, _, Tm.cmpDef c U⟩
-    else internal dp "the order test's objects"
+    let B ← ordObj objs mc dp p "<" n
+    -- the universe on demand: the row only bounds its sides, read off its operands (`GenK.cmpKey`), where a closed
+    -- `Tm.prodUni` is the cross of the sides' universes (built closed: TestFrameStat 804 s, on demand 642 s)
+    return ⟨B, B, .arg (.prim (cmpRelRow true)) (← uniTm objs mc dp den δ p n B "<" true)⟩
   -- `asc(P)` at `sym`: `asc(ran(P r)) (P r)°`, the set `P` through the ranks, numbered, and back through them
   | .ranked (.prim r [x] s t q) rk => do
+    -- `iasc(c)` with `c` into `sym` is `iasc(c r)`: the ranks `r = rank(D)` are injective and in text order, so
+    -- the grade and its ties are `c`'s at the order of the texts
+    if r.sym == iascRow.sym then
+      let ⟨A, B, c⟩ ← build δ x
+      if hB : B = .atom .sym then
+        let some ⟨S, K, rq⟩ ← (match rk with | none => pure none | some q => do pure (some (← build δ q)))
+          | throw ⟨dp, "iasc on sym needs the dictionary: declare `dictionary D : S ⟶ [C]` before this definition"⟩
+        if h : S = .atom .sym ∧ K = .atom .i64 then
+          return (match S, K, rq, h with
+            | _, _, rq, ⟨rfl, rfl⟩ => ⟨.long, A, .arg (.prim r) (Tm.comp (hB ▸ c) rq)⟩)
+        else internal dp s!"rank(D) is at {repr S} ⟶ {repr K}, not sym ⟶ i64"
     if symObj objs mc t then
       -- `asc` numbers `dom P`, so `P` enters as `dom(P)`, whatever relation it is
       let ⟨A, _, P⟩ ← build δ x
@@ -3521,7 +3526,11 @@ def build (δ : Dem) : Pre → Except Err Res
     -- a variable whose universe the constant reads (`callArgs`) at an object with none (an array `[C]`): the constant
     -- does not serve this call, so the expansion runs, each row there choosing its form at the call's objects
     for (u, _, reads) in us do
-      if reads then if (← uniPart objs dp δ (zonk mc u) (← toObj objs mc dp u)).isNone then return ← build δ q
+      if reads then match ← uniPart objs dp δ (zonk mc u) (← toObj objs mc dp u) with
+        | none => return ← build δ q
+        -- the body reads this universe under the bit `once` built it with (`Once.uni`: on demand at an unbounded
+        -- number object, `nb`); one given in the other form (a product with an unbounded part) does not serve
+        | some U => if U.dem δ [] != (numSeg objs (zonk mc u)).1 then return ← build δ q
     -- a variable the constant is not generic over (built at `.long`) given another object: the constant does not
     -- serve this call, so the expansion runs at the call's objects, every number check at them (monomorphised)
     if us.any fun (u, gen, _) => !gen && (toObj objs mc dp u).toOption != some .long then return ← build δ q

@@ -402,7 +402,12 @@ def sumRow : Prim :=
     meaning where `dom P` has a sorted list (`Tm.ascDef_den`). -/
 def ascRow : Prim :=
   { sym := "asc", num := [("ℕ", intAtoms)], sig := ([((.var {} "B", .var {} "B"), some false)], .var {} "ℕ", .var {} "B"),
-    mono := false, prelude := `Rel.Prelude.prelude.asc, aop := .error "AOP declares no numbering of a set by its order", dem := .whole }
+    mono := false, aop := .error "AOP declares no numbering of a set by its order", dem := .whole }
+/-- `iasc(c)`: q's `iasc` of a column `c : I ⟶ B`, `j ↦` the position of the `j`-th pair `(c i, i)` in `Obj.lt` order,
+    ties by position (`iascDen`), the prelude's `iasc` (`Rel.Prelude.iasc_asc`); not `mono`: a larger `c` renumbers. -/
+def iascRow : Prim :=
+  { sym := "iasc", num := [("ℕ", intAtoms)], sig := ([((.var {} "I", .var {} "B"), some false)], .var {} "ℕ", .var {} "I"),
+    mono := false, prelude := `Rel.Prelude.prelude.iasc, aop := .error "AOP declares no grade of a column", dem := .whole }
 /-- `distinct(x) ≜ firstOcc(x) x` (`Rel.Programs.FrameGroupCalc`) on a column `x : ℕ ⟶ B`: the value at each first
     position, numbered in position order (`distinctDen`), which is the text's meaning by `Prim.den_distinctRow_body`; not `mono`: a larger `x`
     renumbers. -/
@@ -641,7 +646,7 @@ def prims : List Prim :=
      sig := ([((.var {} "B", .var {} "B"), some false)], .list (.var {} "B"), .list (.var {} "ℕ")),
      prelude := `Rel.Prelude.prelude.positions,
      mono := false, aop := .error "AOP declares no positions of the elements of a list that pass a test" },
-   ascRow, distinctRow, lastByRow, sumByRow, groupsRow,
+   ascRow, iascRow, distinctRow, lastByRow, sumByRow, groupsRow,
    sumsRow,
    flatRow,
    castRow,
@@ -755,7 +760,7 @@ partial def Expr.match? (head : String → String) (vs : List String) (σ : List
 partial def Expr.ordered : Expr → Bool
   | .name _ n => n == ">" || n == "≥"
   | .op _ o _ as => (match o with | .lt | .leq | .prim "asc" => true | _ => false) || as.any (·.ordered)
-  | .app _ n as => n == ">" || n == "≥" || n == ascRow.sym || as.any (·.ordered)
+  | .app _ n as => n == ">" || n == "≥" || n == ascRow.sym || n == iascRow.sym || as.any (·.ordered)
   | .comp a b | .bin _ _ a b | .pair _ a b | .junc _ a b | .inf _ _ a b => a.ordered || b.ordered
   | .fold _ _ r => r.ordered
   | .conv _ a | .compl _ a => a.ordered

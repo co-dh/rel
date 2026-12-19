@@ -494,23 +494,6 @@ theorem Tm.gt_of_lt (ρ : Val) {B : Obj} (c : Tm (.prod B B) (.prod B B)) (U : T
   rw [Tm.cmpDef_den ρ c U (fun p q h => by rw [hc, hl] at h; exact h.1) y x, hc, hl]
   exact ⟨fun h => h.2.2.2, fun h => ⟨hy, hx, rfl, h⟩⟩
 
-/-- Among the elements of a list ascending by `Obj.lt`, those before its `k`-th are exactly the first `k`. -/
-theorem lt_take_iff {B : Obj} {ys : List B.El} (hp : ys.Pairwise B.lt) {k : Nat} {a : B.El} (hk : ys[k]? = some a)
-    (b : B.El) : b ∈ ys.take k ↔ b ∈ ys ∧ B.lt b a := by
-  obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.1 hk
-  constructor
-  · intro hb
-    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
-    rw [List.length_take] at hi
-    simp only [List.getElem_take]
-    exact ⟨List.getElem_mem _, List.pairwise_iff_getElem.1 hp i k _ hk' (by omega)⟩
-  · rintro ⟨hb, hl⟩
-    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
-    rcases Nat.lt_trichotomy i k with h | rfl | h
-    · exact List.mem_iff_getElem.2 ⟨i, by rw [List.length_take]; omega, by simp⟩
-    · exact absurd hl (Obj.lt_irrefl _ _)
-    · exact absurd (List.pairwise_iff_getElem.1 hp k i hk' hi h) (Obj.lt_asymm B hl)
-
 -- no `intOrd` hypothesis as `lt_row_den` has: `ascDen` reads `Obj.lt` itself, so the float split (totalOrder vs IEEE) is
 -- only in the row `lt`, not here
 /-- **`Tm.ascDef` is the row `asc` cut to `Q`** where `dom P` has a short list ascending by `Obj.lt` (`Tm.dom P`
