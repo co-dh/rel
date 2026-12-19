@@ -25,9 +25,11 @@ def diskSchema (f : String) : IO (List (String × OExp) × List Rel.QAtomicType)
 /-- The constant `c` as an identifier over the `k` characters written from `p`: where the info tree records a name
     the program's text resolves to `c`. Its info is `original`, the source's own span, since the `.ilean` (the index,
     find-references) keeps only references at original syntax. -/
+def identSpan (b e : String.Pos.Raw) (c : Name) : Syntax :=
+  (mkIdent c).raw.setInfo (.original "".toRawSubstring b "".toRawSubstring e)
+
 def identAt (fm : FileMap) (p : Lang.Pos) (k : Nat) (c : Name) : Syntax :=
-  (mkIdent c).raw.setInfo (.original "".toRawSubstring (fm.ofPosition ⟨p.line, p.col - 1⟩) "".toRawSubstring
-    (fm.ofPosition ⟨p.line, p.col - 1 + k⟩))
+  identSpan (fm.ofPosition ⟨p.line, p.col - 1⟩) (fm.ofPosition ⟨p.line, p.col - 1 + k⟩) c
 
 /-- The compiled constant `n : ty := v`, kept shallow by sharing: where `v` nests deeper than `d`, each argument nesting
     deeper than `d / 2` is first the compiled constant `n._cut.i` itself. The code generator recurses per nested node
@@ -1761,7 +1763,7 @@ end LeanOut
     each a constant (`n.x : Decl`, its declaration, where it is not built once), with its scope and homes; the doc
     comment `stx[0]`, when written, is `n`'s. -/
 def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × Nat)) (more : List Name := [])
-    (scope : Option (Name × List OpenDecl) := none) : CommandElabM Unit := do
+    (scope : Option (Name × List OpenDecl) := none) (sites : List (String × Syntax) := []) : CommandElabM Unit := do
   let n := (← getCurrNamespace) ++ id.getId
   let (ns, os) := scope.getD (← getCurrNamespace, ← getOpenDecls)
   liftTermElabM do
@@ -1775,6 +1777,13 @@ def define (stx id : Syntax) (prog : Program) (uses : List (Name × Lang.Pos × 
   let env ← getEnv
   let opts ← getOptions
   let reg := Expand.relRegistry.getState env
+  -- a program with no source text of its own (`#rel_compile`: the Lean definitions) has each word read back by its
+  -- name: the registry constant it resolves to is a use at its declaration's `sites` entry, as an identifier is
+  for d in prog do
+    if let some site := d.name?.bind (List.lookup · sites) then
+      for w in d.words.eraseDups do
+        if let .ext e := (resolverAt env opts reg ns os).1 w then
+          unless n.isPrefixOf e.const do addConstInfo site e.const
   -- `nil` starts at the `1` in scope (`Env.one`) though no token names it, so its home is read too
   let one := match (resolverAt env opts reg ns os).1 "1" with | .ext e => [e.const] | _ => []
   let homes := (reg.progs.toList.map (·.1)).filter ((more ++ homesOf reg (one ++ used)).contains ·)
