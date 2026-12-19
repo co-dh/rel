@@ -499,7 +499,7 @@ theorem lt_take_iff {B : Obj} {ys : List B.El} (hp : ys.Pairwise B.lt) {k : Nat}
 @[rel law] theorem gradeAsc (N : Obj.long ⟶ Obj.long) (c : B ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙)
     (hf : ∃ ys : List (A × B).El, ys.Pairwise (A × B).lt ∧ (∀ p, p ∈ ys ↔ c p.2 p.1) ∧
-      (ys.length : Int) ≤ k + 1 ∧ ys.length < 2 ^ 63) :
+      ys.length ≤ (k + 1).toNat ∧ ys.length ≤ 2 ^ 63) :
     (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° =
       Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := by
   rw [ltConvId]
@@ -568,5 +568,42 @@ theorem lt_take_iff {B : Obj} {ys : List B.El} (hp : ys.Pairwise B.lt) {k : Nat}
     refine ⟨i', (dom_self_iff c i').2 ⟨a, hcia⟩, xs, hlam, ?_⟩
     have := lengthFold_of_le (X := B) hNk (xs := xs) (by omega) (by omega)
     rwa [hlen] at this
+
+
+/-- `gradeAsc` at a column, its positions `dom c` within `0..k`: the pairs `(c i, i)` are finitely many, so one list holds them. -/
+@[rel law] theorem gradeAscCol (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ range 0 k) :
+    (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° =
+      Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := by
+  refine gradeAsc N c k hNk hN hc ?_
+  classical
+  have hc_fun : ∀ i v₁ v₂, c i v₁ → c i v₂ → v₁ = v₂ := fun i v₁ v₂ h₁ h₂ => hc _ _ ⟨i, h₁, h₂⟩
+  let M := if k < 0 then 0 else min (k.toNat + 1) (2 ^ 63)
+  let D : Finset Int64 := (Finset.range M).image Int64.ofNat
+  have hD_mem : ∀ j, range 0 k j j → j ∈ D := fun j hj => by
+    obtain ⟨hj0, hjk⟩ := (range_self_iff 0 k j).1 hj
+    have hj63 := Int64.toInt_lt j
+    have hk0 : ¬ k < 0 := by omega
+    simp only [D, Finset.mem_image, Finset.mem_range]
+    refine ⟨j.toInt.toNat, ?_, ?_⟩
+    · dsimp [M]; split_ifs; omega
+    · apply Int64.toInt_inj.1; rw [Int64.toInt_ofNat_of_lt (by omega)]; omega
+  have hD_card : D.card ≤ M := Finset.card_image_le.trans (by rw [Finset.card_range])
+  let L : List (A × Obj.long).El :=
+    D.toList.filterMap fun i => if h : ∃ a, c i a then some (Classical.choose h, i) else none
+  let R : Obj.one ⟶ A × Obj.long := fun _ p => c p.2 p.1
+  have hbnd : ∀ p, R () p → p ∈ L := fun p h => by
+    obtain ⟨a, i⟩ := p
+    have hi : ∃ a, c i a := ⟨a, h⟩
+    refine List.mem_filterMap.2 ⟨i, Finset.mem_toList.2 (hD_mem i (hd _ _ ((dom_self_iff c i).2 hi))), ?_⟩
+    rw [dif_pos hi, hc_fun _ _ _ (Classical.choose_spec hi) h]
+  obtain ⟨ys, hlam⟩ := Rel.Lang.lamDen_total R () L hbnd (fun a b _ _ => Obj.key_inj (A × Obj.long) a b)
+  obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ _ _).1 hlam
+  have hnd : ys.Nodup := hp.imp fun {x y} h e => by subst e; exact Obj.lt_irrefl _ _ h
+  have hlen : ys.length ≤ M := (hnd.length_le_of_subset fun p hp' => hbnd p ((hm p).1 hp')).trans
+    ((List.length_filterMap_le _ _).trans (by rw [Finset.length_toList]; exact hD_card))
+  refine ⟨ys, hp, hm, ?_, ?_⟩
+  · dsimp [M] at hlen; split_ifs at hlen <;> omega
+  · dsimp [M] at hlen; split_ifs at hlen <;> omega
 
 end Rel.Prog

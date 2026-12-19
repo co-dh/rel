@@ -90,6 +90,14 @@ theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
   calc iasc N (iasc N p)
     _ = iasc N p° := by rel_step [] (iasc_perm N p k hNk hN hs hi hd hr)
     _ = p := iasc_perm N p° k hNk hN hi hs hr hd
+/-- q's `iasc` of a column is `asc` of its pairs `(c i, i)` read at their positions, the row `iasc`'s meaning:
+    the tie by position the definition states is the one a stable sort of `c` keeps (`gradeAscCol`) -/
+theorem iasc_asc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ range 0 k) :
+    iasc N c = Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ :=
+  calc iasc N c
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := gradeAscCol N c k hNk hN hc hd
 /-- `iasc N c` on any simple relation `c` over `0..k` is a permutation of `0..k` -/
 theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
