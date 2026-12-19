@@ -23,6 +23,14 @@ T       := /data/tmp/rel-gates/$(notdir $(CURDIR))
 GATES   := $(CURDIR)/.lake/build/bin/gates
 # what `index` builds besides RelBench: every module the index reads
 LIBS    := RelCore RelKernel RelRun Rel gates
+# a linked worktree (its git dir is not the common one; WORKTREE_CHECK=1 counts as main) builds and indexes only its
+# delta, the modules of the .lean files changed against its merge-base with master: the rest replays from the seeded .lake
+WT      := $(if $(WORKTREE_CHECK),,$(shell [ "$$(git -C $(CURDIR) rev-parse --absolute-git-dir)" = "$$(git -C $(CURDIR) rev-parse --path-format=absolute --git-common-dir)" ] || echo 1))
+DELTA   := $(T)/delta.txt
+# the module whose linter `relcore` runs (gates/RelCore.lean imports it)
+RELATTR := Rel.Lang.RelAttr
+# $(call CSV,file): the lines of file as the one column m of an index query
+CSV      = read_csv('$(1)', header=false, delim='\t', quote='', columns={'m': 'VARCHAR'})
 RELKA   := $(CURDIR)/.lake/build/lib/librelk.a
 RELKO   := $(CURDIR)/.lake/build/crate/relk.o
 SQL     := /home/dh/.local/bin/idx-sql --list --no-refresh --db $(DB)
@@ -119,7 +127,7 @@ tags:
 BENCH    = $$([ "$$(git -C $(CURDIR) rev-parse --absolute-git-dir)" = "$(COMMON)" ] && echo RelBench)
 index:
 	$(GATE)
-	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(LIBS) $(BENCH)
+	$(INDEX_BUILD)
 	CAP_MEM_MB=$(MEM) $(LR) index
 
 # a reflink copy of .lake, index included, at /data/tmp/lake-snap/<sha>: a worktree dispatch seeds from the nearest
@@ -138,10 +146,11 @@ index-complete: index
 	cat $(T)/unindexed.txt
 	test ! -s $(T)/unindexed.txt
 
-# every declaration of Rel.Core.* depends on {propext, Quot.sound, Classical.choice} at most
-axioms:
+# every declaration of Rel.Core.* depends on {propext, Quot.sound, Classical.choice} at most; in a worktree it reads the
+# seeded oleans beside the delta `index` built: a new axiom in a changed theorem is reported at that theorem
+axioms: $(AX_DEP)
 	$(GATE)
-	$(LAKE) build RelCore gates
+	$(LAKE) build $(AX_BUILD) gates
 	$(LAKE) query RelCore:modules | xargs $(LAKE) env $(GATES) axioms
 
 # `dep` records a use of a constant by the declaration that mentions it, so a missing sorry or reduceBool is an absent row
@@ -171,7 +180,7 @@ panic-allow: index
 # from the index: a new one fails, and so does a listed one that no longer violates, so the list only shrinks
 define ALLOWED
 $(SQL) "select i.name, coalesce(m.source || ':' || (r.sl1 + 1), m.source) from decl_info i join module m on m.name = i.module left join decl_range r on r.name = i.name and r.module = i.module" | sort -t'|' -k1,1 > $(T)/loc.txt
-sort -u $(1)-allow.txt > $(T)/$(1).allow
+sort -u $(1)-allow.txt$(SCOPE_$(1)) > $(T)/$(1).allow
 comm -13 $(T)/$(1).allow $(T)/$(1).txt | join -t'|' -a1 - $(T)/loc.txt | sed 's/^/$(1): new, not in $(1)-allow.txt: /' > $(T)/$(1).diff
 comm -23 $(T)/$(1).allow $(T)/$(1).txt | join -t'|' -a1 - $(T)/loc.txt | sed 's/^/$(1): stale, no longer violates (delete from $(1)-allow.txt): /' >> $(T)/$(1).diff
 cat $(T)/$(1).diff
@@ -224,19 +233,50 @@ endef
 # every theorem of a Rel.Core module passes the checks rel_module applies to a row (gates/RelCore.lean: the module elaborated
 # again with `rel.coreCheck`, so `progLinter` itself checks it); one process per module, since a process imports dynamically
 # once; the `@[rel]` names it may cite come from every package module (gates/RelLaws.lean)
+# The worktree's delta, against main's full build (each variable is empty or the full text in main, so its recipes are
+# unchanged there). The gates still read every module: one the delta does not rebuild is the seeded one, as the base built
+# it. relcore re-elaborates only the Rel.Core modules whose answer the delta can change: a changed one and its importers,
+# or all of them when the delta reaches the linter or the @[rel] names (a module $(RELATTR) imports or that imports it,
+# gates/RelCore.lean, gates/RelLaws.lean); its obligations and allow list are those of the modules it ran
+ifeq ($(WT),)
+INDEX_BUILD = CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(LIBS) $(BENCH)
+AX_BUILD    = RelCore
+RC_CORE     = $(LAKE) query RelCore:modules
+else
+define INDEX_BUILD
+base=$$(git -C $(CURDIR) merge-base HEAD master)
+{ git -C $(CURDIR) diff --name-only --no-renames --diff-filter=d $$base -- '*.lean'; git -C $(CURDIR) ls-files --others --exclude-standard -- '*.lean'; } | sort -u > $(T)/delta.files
+$(LAKE) build gates
+$(MODS) | tr ' ' '\n' | sort -u > $(T)/mods.txt
+xargs -r -a $(T)/delta.files $(LAKE) env $(GATES) modules $(CURDIR) | sort -u | comm -12 - $(T)/mods.txt > $(DELTA)
+echo "index: $$(wc -l < $(DELTA)) delta modules (of $$(wc -l < $(T)/delta.files) .lean files changed against $$base): $$(tr '\n' ' ' < $(DELTA))"
+CAP_MEM_MB=$(MEM) $(CAP) xargs -r -a $(DELTA) $(LAKE) build
+endef
+AX_DEP      = index
+RC_CORE     = { $(SQL) "with recursive dn(m) as (select '$(RELATTR)' union select e.dst from import_edge e join dn on e.src = dn.m), ia(m) as (select '$(RELATTR)' union select e.src from import_edge e join ia on e.dst = ia.m) select m from dn union select m from ia" | sort -u > $(T)/relcore-reach.txt; n=$$(comm -12 $(T)/relcore-reach.txt $(DELTA) | wc -l); if [ -n "$(RC_ALL)" ] || [ "$$n" != 0 ] || grep -qxF -e gates/RelCore.lean -e gates/RelLaws.lean $(T)/delta.files; then $(LAKE) query RelCore:modules; else $(SQL) "with recursive up(m) as (select m from $(call CSV,$(DELTA)) union select e.src from import_edge e join up on e.dst = up.m) select distinct m from up where m like 'Rel.Core.%' order by 1"; fi; }
+RC_OUT      = ; $(SQL) "select distinct name from decl_info where module like 'Rel.Core.%' and module not in (select m from $(call CSV,$(T)/relcore-core.txt))" | sort -u > $(T)/relcore.out
+RC_OBL      = $() | comm -23 - $(T)/relcore.out
+RC_LAWS_IF  = [ ! -s $(T)/relcore-core.txt ] || $()
+RC_SEED     = ; : > $(T)/relcore/0.base; : > $(T)/relcore/0.txt; : > $(T)/relcore/0.checked
+XR          = $() -r
+# relcore's allow list, cut to the modules it ran: an entry of a declaration the index no longer has stays, so it reads stale
+SCOPE_relcore = $() | sort -t'|' -k1,1 | join -t'|' -v1 - $(T)/relcore.out | sort -u
+# the allow list is regenerated from every module, never from the delta's cut
+relcore-allow: RC_ALL = 1
+endif
 # six module processes at once, 4-7 GB each (measured)
 RELCORE_MEM := 45000
 define relcore_NOW
-$(LAKE) build Rel.Lang.RelAttr
+$(LAKE) build $(RELATTR)
 $(MODS) > $(T)/relcore-mods.txt
-$(LAKE) query RelCore:modules > $(T)/relcore-core.txt
-REL_MODS=$(T)/relcore-mods.txt REL_LAWS=$(T)/relcore-laws.txt CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) lean $(CURDIR)/gates/RelLaws.lean
-rm -rf $(T)/relcore; mkdir -p $(T)/relcore
-CAP_MEM_MB=$(RELCORE_MEM) $(CAP) xargs -a $(T)/relcore-core.txt -P 6 -I{} env REL_CORE_MOD={} REL_LAWS=$(T)/relcore-laws.txt REL_OUT=$(T)/relcore $(LAKE) lean $(CURDIR)/gates/RelCore.lean
+$(RC_CORE) > $(T)/relcore-core.txt$(RC_OUT)
+$(RC_LAWS_IF)REL_MODS=$(T)/relcore-mods.txt REL_LAWS=$(T)/relcore-laws.txt CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) lean $(CURDIR)/gates/RelLaws.lean
+rm -rf $(T)/relcore; mkdir -p $(T)/relcore$(RC_SEED)
+CAP_MEM_MB=$(RELCORE_MEM) $(CAP) xargs$(XR) -a $(T)/relcore-core.txt -P 6 -I{} env REL_CORE_MOD={} REL_LAWS=$(T)/relcore-laws.txt REL_OUT=$(T)/relcore $(LAKE) lean $(CURDIR)/gates/RelCore.lean
 cat $(T)/relcore/*.base | sort -u > $(T)/relcore-base.txt
 cat $(T)/relcore/*.txt | sort -t'|' -k1,1 | join -t'|' -v1 - $(T)/relcore-base.txt > $(T)/relcore.raw
 # the obligations are the index's Core theorems: one no run checked or exempted fails as unchecked
-$(SQL) "select name from decl_info where module like 'Rel.Core.%' and kind = 'thm' and internal = 0" | sort -u > $(T)/relcore-obl.txt
+$(SQL) "select name from decl_info where module like 'Rel.Core.%' and kind = 'thm' and internal = 0" | sort -u$(RC_OBL) > $(T)/relcore-obl.txt
 cat $(T)/relcore/*.checked $(T)/relcore-base.txt | sort -u | comm -23 $(T)/relcore-obl.txt - | sed 's/$$/|unchecked: no relcore run checked it/' >> $(T)/relcore.raw
 sort -u $(T)/relcore.raw > $(T)/relcore.txt
 endef
