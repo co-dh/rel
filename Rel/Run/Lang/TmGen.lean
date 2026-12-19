@@ -1284,11 +1284,10 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   lits := l
   -- each `Once`'s definition as built once, at its placeholders (`Once.ph`): the constant `c.body`,
   -- the term the row's binding theorem is about (Q3 = H); not numbered, so a call's body is written whole
-  -- exported with its value, as `@[expose]` would: the theorem unfolds it in another module
   for o in os do
     let (e, l) ← (litM (tmE #[] o.res.2.2)).run lits
     lits := l
-    withExporting <| addConst (o.const ++ `body) (g ``Tm #[oE o.res.1, oE o.res.2.1]) e
+    addConst (o.const ++ `body) (g ``Tm #[oE o.res.1, oE o.res.2.1]) e
   -- `tmE` checked, not proved: a `Lean.Expr` has no meaning inside Lean's logic. Every term written (each slot's
   -- constant, each numbered term, each body), evaluated, is the term `Code.program` gave (the `Once`'s body), node by
   -- node (`Tm.diffAt`); a `share` compares its slot only (`Tm.numberKey`), since that slot's constant is checked itself
