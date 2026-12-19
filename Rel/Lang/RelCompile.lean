@@ -1205,6 +1205,17 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     let X ← obj
     let (oR, oS, oU, oV) := (← go c R A X, ← go c S B X, ← go c U A A, ← go c V B B)
     node (tm ``Tm.rdiv #[A, B, X, oR.s, oS.s, oU.s, oV.s]) [(R, oR), (S, oS), (U, oU), (V, oV)]
+  -- `R / S`, `R \ S` are `Tm.rdiv`, `Tm.ldiv` cut to `𝟙` (`Tm.rdiv_den_id`): read before the word's definition unfolds to a lambda
+  if h == ``Rel.Core.Rel.rdiv then if let R :: S :: List.nil := ex then return ← do
+    let X ← obj
+    let (oR, oS) := (← go c R A X, ← go c S B X)
+    let law := mkAppN (mkConst ``Tm.rdiv_den_id) #[c.ρ, A, B, X, oR.s, oS.s]
+    return { s := tm ``Tm.rdiv #[A, B, X, oR.s, oS.s, tm ``Tm.id #[A], tm ``Tm.id #[B]], p := some (← trans? law (← cong e [(pos R, oR), (pos S, oS)])) }
+  if h == ``Rel.Core.Rel.ldiv then if let R :: S :: List.nil := ex then return ← do
+    let X ← obj
+    let (oR, oS) := (← go c R X A, ← go c S X B)
+    let law := mkAppN (mkConst ``Tm.ldiv_den_id) #[c.ρ, X, A, B, oR.s, oS.s]
+    return { s := tm ``Tm.ldiv #[X, A, B, oR.s, oS.s, tm ``Tm.id #[A], tm ``Tm.id #[B]], p := some (← trans? law (← cong e [(pos R, oR), (pos S, oS)])) }
   -- `R × S` is the definition `⟨π₁R, π₂S⟩` (`Tm.prod`), equal by `Tm.prod_den`
   if h == ``Rel.Core.Rel.rprodMap then if let R :: S :: List.nil := ex then
     let (X, Y, Z, W) := (← obj, ← obj, ← obj, ← obj)
