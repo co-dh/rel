@@ -70,18 +70,188 @@ theorem texs : interval° ≫ interval ≤ 𝟙 := by
   exact pairTopSimple (Core.Rel.rpair_simple (hx _ (litOneSimple _) _ (stepSimple _))
     (hx _ (litOneSimple _) _ (stepSimple _))) (litOneSimple _)
 
+/-! ## Pointwise readings of the words at bounded operands -/
+
+/-- `Row.lt` is the test `a < b` -/
+theorem ltIff (a b : Int64) (c : (Num × Num).El) : (Row.lt : Num × Num ⟶ Num × Num) (a, b) c ↔ c = (a, b) ∧ a.toInt < b.toInt := by
+  simp only [Row.lt]; unfold Lang.ordDen; simp [Core.Rel.graph, Lang.ltAt, Int64.lt_iff_toInt_lt, eq_comm]
+  rintro rfl; rfl
+
+/-- the literal words read as integer conditions -/
+theorem lensIff (u : Unit) (a : Int64) : lens u a ↔ 0 ≤ a.toInt ∧ a.toInt ≤ 13 := by
+  change (u, a) ∈ ({((), 0), ((), 1), ((), 2), ((), 3), ((), 4), ((), 5), ((), 6), ((), 7), ((), 8), ((), 9), ((), 10), ((), 11), ((), 12), ((), 13)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+theorem digitIff (u : Unit) (a : Int64) : digit u a ↔ 0 ≤ a.toInt ∧ a.toInt ≤ 9 := by
+  change (u, a) ∈ ({((), 0), ((), 1), ((), 2), ((), 3), ((), 4), ((), 5), ((), 6), ((), 7), ((), 8), ((), 9)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+theorem zeroIff (u : Unit) (a : Int64) : zeroN u a ↔ a.toInt = 0 := by
+  change (u, a) ∈ ({((), 0)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+theorem oneIff (u : Unit) (a : Int64) : oneN u a ↔ a.toInt = 1 := by
+  change (u, a) ∈ ({((), 1)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+theorem twoIff (u : Unit) (a : Int64) : two u a ↔ a.toInt = 2 := by
+  change (u, a) ∈ ({((), 2)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+theorem tenIff (u : Unit) (a : Int64) : ten u a ↔ a.toInt = 10 := by
+  change (u, a) ∈ ({((), 10)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+theorem wIff (u : Unit) (a : Int64) : w u a ↔ a.toInt = 131072 := by
+  change (u, a) ∈ ({((), 131072)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+theorem thirteenIff (u : Unit) (a : Int64) : thirteen u a ↔ a.toInt = 13 := by
+  change (u, a) ∈ ({((), 13)} : Set (Unit × Int64)) ↔ _
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, true_and, ← Int64.toInt_inj, Int64.reduceToInt]
+  all_goals omega
+
+/-- `minus` where neither operand nor the difference reaches `±2⁶²`: the integer difference -/
+theorem subIff (x c m : Int64) (hx : -2^61 < x.toInt ∧ x.toInt < 2^61) (hc : -2^61 < c.toInt ∧ c.toInt < 2^61) :
+    Lang.stepDen Kernel.Ew.sub (x, c) m ↔ m.toInt = x.toInt - c.toInt := by
+  have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
+  have hne : ∀ y : Int64, -2^62 < y.toInt → y ≠ Alg.nul := fun y hy e => by subst e; omega
+  have hs : (x - c).toInt = x.toInt - c.toInt := by rw [Int64.toInt_sub]; simp only [Int.bmod]; split <;> omega
+  rw [Lang.stepDen_iff]; simp only [Rel.Verify.Ew.intStep_sub, ite_eq_right (not_or.2 ⟨hne x (by omega), hne c (by omega)⟩),
+    show (Kernel.Ew.sub == Kernel.Ew.add) = false from rfl, show (Kernel.Ew.sub == Kernel.Ew.sub) = true from rfl,
+    ite_true, Bool.false_eq_true, ite_false, Int64.le_iff_toInt_le, show (0 : Int64).toInt = 0 from rfl]
+  constructor
+  · rintro ⟨rfl, -, -⟩; exact hs
+  · intro h; have e : m = x - c := Int64.toInt_inj.1 (h.trans hs.symm)
+    subst e; exact ⟨rfl, hne _ (by omega), by omega⟩
+
+/-- `times` where the product stays inside `±2⁶²`: the integer product -/
+theorem mulIff (x c m : Int64) (hx : -2^62 < x.toInt) (hc : -2^62 < c.toInt)
+    (hb : -2^62 < x.toInt * c.toInt ∧ x.toInt * c.toInt < 2^62) :
+    Lang.stepDen Kernel.Ew.mul (x, c) m ↔ m.toInt = x.toInt * c.toInt := by
+  have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
+  have hne : ∀ y : Int64, -2^62 < y.toInt → y ≠ Alg.nul := fun y hy e => by subst e; omega
+  have hs : (x * c).toInt = x.toInt * c.toInt := by rw [Int64.toInt_mul]; simp only [Int.bmod]; split <;> omega
+  rw [Lang.stepDen_iff]; simp only [Rel.Verify.Ew.intStep_mul, ite_eq_right (not_or.2 ⟨hne x (by omega), hne c (by omega)⟩),
+    show (Kernel.Ew.mul == Kernel.Ew.add) = false from rfl, show (Kernel.Ew.mul == Kernel.Ew.sub) = false from rfl,
+    show (Kernel.Ew.mul == Kernel.Ew.mul) = true from rfl, ite_true, Bool.false_eq_true, ite_false, Rel.Verify.Ew.intStep_idiv]
+  constructor
+  · rintro ⟨rfl, -, -⟩; exact hs
+  · intro h; have e : m = x * c := Int64.toInt_inj.1 (h.trans hs.symm)
+    subst e; refine ⟨rfl, hne _ (by omega), ?_⟩
+    by_cases h0 : x = 0
+    · exact Or.inr h0
+    · have h0' : x.toInt ≠ 0 := fun h' => h0 (Int64.toInt_inj.1 (h'.trans rfl))
+      left; rw [ite_eq_right (by rintro (h1 | h1 | h1) <;> [exact hne _ (by omega) h1; exact hne _ (by omega) h1; exact h0 h1]), hs,
+        Int.mul_fdiv_cancel_left _ h0', Int64.ofInt_toInt]
+
+/-- `stopT`: the interval holds `0` strictly, within the budget -/
+theorem stopIff (s t : Ix.El) : stopT s t ↔ t = s ∧ s.1.1.toInt < 0 ∧ 0 < s.1.2.toInt ∧ 0 ≤ s.2.toInt ∧ s.2.toInt ≤ 13 := by
+  have hl : ∀ (p q : (Num × Num).El), Lang.ordDen true Num p q ↔ q = p ∧ p.1.toInt < p.2.toInt := fun p q => ltIff p.1 p.2 q
+  simp [stopT, dom, rel_den, rel_hom, hl, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, zeroIff, lensIff]
+  constructor
+  · rintro ⟨⟨b, hb, h1, -⟩, ⟨a, ha, h2, -⟩, ⟨⟨e1, e2⟩, e3⟩, h4, -⟩
+    exact ⟨⟨⟨e1.symm, e2.symm⟩, e3.symm⟩, by omega, by omega, h4⟩
+  · rintro ⟨⟨⟨e1, e2⟩, e3⟩, h1, h2, h3, h4⟩
+    exact ⟨⟨0, rfl, h1, rfl⟩, ⟨0, rfl, h2, rfl⟩, ⟨⟨e1.symm, e2.symm⟩, e3.symm⟩, ⟨h3, h4⟩, e3, ⟨e3 ▸ h3, e3 ▸ h4⟩, h3, h4⟩
+
+/-- `unstep` spends one unit of the budget and emits a digit, whatever the interval -/
+theorem unstepK {s t : Ix.El} {d : Int64} (h : unstep s (d, t)) :
+    0 ≤ d.toInt ∧ d.toInt ≤ 9 ∧ 0 < s.2.toInt ∧ s.2.toInt ≤ 13 ∧ t.2.toInt = s.2.toInt - 1 := by
+  have hl : ∀ (p q : (Num × Num).El), Lang.ordDen true Num p q ↔ q = p ∧ p.1.toInt < p.2.toInt := fun p q => ltIff p.1 p.2 q
+  simp [unstep, back, dom, rel_den, rel_hom, hl, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, zeroIff,
+    lensIff, digitIff, oneIff, tenIff, wIff] at h
+  rcases h with ⟨⟨⟨h1, h2⟩, ⟨h3, h4⟩, ⟨z, hz, hzk, -⟩⟩, ⟨⟨-, -⟩, ⟨o, ho, hko⟩⟩, -, -⟩
+  have s3 := (subIff _ o _ (by omega) (by omega)).1 hko
+  omega
+
+/-- `unstep` at an interval inside `±2⁵⁰`: (10.9), `(p, q) ↦ (10p − wd, 10q − wd)`, the new `q` inside `(0, w)` -/
+theorem unstepTo {s t : Ix.El} {d : Int64} (hp : -2^50 < s.1.1.toInt ∧ s.1.1.toInt < 2^50)
+    (hq : -2^50 < s.1.2.toInt ∧ s.1.2.toInt < 2^50) (h : unstep s (d, t)) :
+    0 ≤ d.toInt ∧ d.toInt ≤ 9 ∧ 0 < s.2.toInt ∧ s.2.toInt ≤ 13 ∧ t.1.1.toInt = 10 * s.1.1.toInt - 131072 * d.toInt ∧
+      t.1.2.toInt = 10 * s.1.2.toInt - 131072 * d.toInt ∧ t.2.toInt = s.2.toInt - 1 ∧ 0 < t.1.2.toInt ∧
+      t.1.2.toInt < 131072 := by
+  have hl : ∀ (p q : (Num × Num).El), Lang.ordDen true Num p q ↔ q = p ∧ p.1.toInt < p.2.toInt := fun p q => ltIff p.1 p.2 q
+  simp [unstep, back, dom, rel_den, rel_hom, hl, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, zeroIff,
+    lensIff, digitIff, oneIff, tenIff, wIff] at h
+  rcases h with ⟨⟨⟨h1, h2⟩, ⟨h3, h4⟩, ⟨z, hz, hzk, -⟩⟩, ⟨⟨⟨a, b, ⟨⟨c, hc, ha⟩, ⟨e, he, hb⟩⟩, hab⟩,
+    ⟨a', b', ⟨⟨c', hc', ha'⟩, ⟨e', he', hb'⟩⟩, hab'⟩⟩, ⟨o, ho, hko⟩⟩, ⟨z2, hz2, hzq, -⟩, ⟨w2, hw2, hqw, -⟩⟩
+  have m1 := (mulIff c _ a (by omega) (by omega) (by rw [hc]; omega)).1 ha; rw [hc] at m1
+  have m2 := (mulIff e _ b (by omega) (by omega) (by rw [he]; omega)).1 hb; rw [he] at m2
+  have m3 := (mulIff c' _ a' (by omega) (by omega) (by rw [hc']; omega)).1 ha'; rw [hc'] at m3
+  have m4 := (mulIff e' _ b' (by omega) (by omega) (by rw [he']; omega)).1 hb'; rw [he'] at m4
+  have s1 := (subIff a b _ (by omega) (by omega)).1 hab
+  have s2 := (subIff a' b' _ (by omega) (by omega)).1 hab'
+  have s3 := (subIff _ o _ (by omega) (by omega)).1 hko
+  omega
+
+/-- `T` read on its two branches -/
+theorem TInl {s : Ix.El} {u : Unit} (h : T s (Sum.inl u)) :
+    s.1.1.toInt < 0 ∧ 0 < s.1.2.toInt ∧ 0 ≤ s.2.toInt ∧ s.2.toInt ≤ 13 := by
+  rcases h with ⟨t, ht, -⟩ | ⟨v, -, hv⟩
+  · exact ((stopIff s t).1 ht).2
+  · simp [rel_hom, Core.Rel.inr, Core.Rel.graph] at hv
+
+theorem TInr {s t : Ix.El} {d : Int64} (h : T s (Sum.inr (d, t))) : unstep s (d, t) := by
+  rcases h with ⟨t', -, hv⟩ | ⟨v, h1, hv⟩
+  · simp [rel_hom, rel_den, Relation.Comp, Core.Rel.inl, Core.Rel.graph] at hv
+  · simp [rel_hom, Core.Rel.inr, Core.Rel.graph] at hv; exact hv ▸ h1
+
+/-- every list `H` relates a state to is within its digit budget -/
+theorem Hlen : H ≤ fun s x => (x.length : Int) ≤ s.2.toInt := by
+  refine Core.Rel.mu_le (φ := fun (X : Ix ⟶ Num.L) => T ≫ [inl, (𝟙 × X) ≫ inr] ≫ [nil, cons]) ?_
+  rintro s x ⟨v, hT, v', hF, hα⟩
+  rcases v with u | ⟨d, t⟩ <;> rcases v' with u' | ⟨d', y⟩ <;>
+    simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, nilIff, Core.Rel.inl, Core.Rel.inr,
+      Core.Rel.rprodMap] at hF hα
+  · subst hα; have := TInl hT; simp; omega
+  · obtain ⟨rfl, hy⟩ := hF; subst hα
+    have := unstepK (TInr hT); simp; omega
+
+/-- (10.4d) `hr`: a stop never loses to a digit, every answer being within the budget `≤ 13` -/
+theorem texr : (((inl : Obj.one ⟶ Obj.one + (Num × Ix))° ≫ (⊤ : Num × Ix ⟶ Obj.one)° ≫ (inr : Num × Ix ⟶ Obj.one + (Num × Ix))) ⊓ T° ≫ T) ≫
+      ([inl, (𝟙 × H) ≫ inr] : Obj.one + (Num × Ix) ⟶ Obj.one + (Num × Num.L)) ≫ [nil, cons] ≤
+        ([inl, (𝟙 × H) ≫ inr] : Obj.one + (Num × Ix) ⟶ Obj.one + (Num × Num.L)) ≫ [nil, cons] ≫ (R ⊔ 𝟙) := by
+  rintro v x ⟨v'', ⟨⟨u, hu, ⟨d, t⟩, -, hv⟩, s, hs1, hs2⟩, w', hF, hα⟩
+  simp [rel_hom, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, flip] at hu hv
+  subst hu hv
+  rcases w' with u' | ⟨d', y⟩ <;>
+    simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, nilIff, Core.Rel.inl, Core.Rel.inr,
+      Core.Rel.rprodMap] at hF hα
+  obtain ⟨rfl, hy⟩ := hF; subst hα
+  have hk := unstepK (TInr hs2); have hl := Hlen t y hy
+  refine ⟨Sum.inl u, by simp [rel_hom, Core.Rel.junc, Core.Rel.inl, Core.Rel.graph, Relation.Comp], [], ?_, Or.inl ((RIff _ _).2 ?_)⟩
+  · simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, nilIff, Core.Rel.inl, Core.Rel.inr]
+  · simp; omega
+
+/-- (10.4d) `hp`: `cons` is monotone in `R` on the lists `H` reaches -/
+theorem texp : ([inl, (𝟙 × ((R ⊔ 𝟙)° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl, (𝟙 × H°) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (𝟙 × H) ≫ inr]) ≫
+      ([nil, cons] : Obj.one + (Num × Num.L) ⟶ Num.L) ≤ [nil, cons] ≫ (R ⊔ 𝟙)° := by
+  rintro w x' ⟨w', ⟨h1, u, h2, s, h3, s', hP, v, h4, h5⟩, hα⟩
+  rcases w with a | ⟨d, y⟩ <;> rcases w' with a' | ⟨d', y'⟩ <;>
+    simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, nilIff, Core.Rel.inl, Core.Rel.inr,
+      Core.Rel.rprodMap, flip] at h1 h2 hα ⊢
+  · exact Or.inr hα
+  · obtain ⟨rfl, hR | rfl, -⟩ := h1
+    · obtain ⟨a, b, c, hy, rfl⟩ := h2; subst hα
+      have hk := unstepK (TInr h3); have hl := Hlen _ _ hy; have hr := (RIff _ _).1 hR
+      exact Or.inl ((RIff _ _).2 (by simp; omega))
+    · exact Or.inr hα
+
 /-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with the premises proved here discharged; the rest
-    (`hU hP hHe hp hr hT hi`) are its open obligations. -/
+    (`hU hP hHe hT hi`) are its open obligations. -/
 theorem texLawsState (hU : U ≫ interval ≤ interval ≫ P) (hP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr])
     (hHe : P ≤ dom (Λ H))
-    (hp : ([inl, (𝟙 × ((R ⊔ 𝟙)° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl, (𝟙 × H°) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (𝟙 × H) ≫ inr]) ≫
-      ([nil, cons] : Obj.one + (Num × Num.L) ⟶ Num.L) ≤ [nil, cons] ≫ (R ⊔ 𝟙)°)
-    (hr : (((inl : Obj.one ⟶ Obj.one + (Num × Ix))° ≫ (⊤ : Num × Ix ⟶ Obj.one)° ≫ (inr : Num × Ix ⟶ Obj.one + (Num × Ix))) ⊓ T° ≫ T) ≫
-      ([inl, (𝟙 × H) ≫ inr] : Obj.one + (Num × Ix) ⟶ Obj.one + (Num × Num.L)) ≫ [nil, cons] ≤
-        ([inl, (𝟙 × H) ≫ inr] : Obj.one + (Num × Ix) ⟶ Obj.one + (Num × Num.L)) ≫ [nil, cons] ≫ (R ⊔ 𝟙))
     (hT : P ≫ Λ H ≫ est R ≤ P ≫ Λ (inrange ≫ (Dec ≫ val)°) ≫ est R)
     (hi : intern° = interval ≫ inrange ≫ (Dec ≫ val)°) :
     U ≫ interval ≫ Core.Rel.mu (fun X => Λ T ≫ est Q ≫ [inl, (𝟙 × X) ≫ inr] ≫ [nil, cons]) ≤ Λ (intern°) ≫ est R :=
-  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P hU texP1 hP hHe texH texR hp texα rfl hr hT hi texs
+  Aop.texLaws T Q [nil, cons] H R interval inrange (Dec ≫ val) intern U P hU texP1 hP hHe texH texR texp texα rfl texr hT hi texs
 
 end Rel.Programs.tex
