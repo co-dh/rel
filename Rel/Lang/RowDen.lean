@@ -335,4 +335,56 @@ theorem Prim.den_cmpRelRow_one_le (A : Obj) (hA : A = .long)
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (ordRelDen_one_le _ rfl)
 
+/-- `$` at any `A`, `B`: `castDen A B` (`x $ F`, `QAtomicType.embed`). -/
+theorem Prim.den_castRow_on (A B : Obj)
+    (hf : rowDens.find? (·.1.sym == castRow.sym) = some ⟨RowCode.cast, fun σ _ => castDen (σ₁ σ) (σ₂ σ)⟩)
+    : Prim.den castRow A B [] = castDen A B := by
+  have ho : castRow.objs A B [] = some [A, B] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, castRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
+/-- `sums(T)` at any `K`, `P`, `V`: `sumsAt K P V T`. -/
+theorem Prim.den_sumsRow_on (K P V : Obj) (T : _root_.Rel (Obj.El (.prod K P)) (Obj.El V))
+    (hf : rowDens.find? (·.1.sym == sumsRow.sym) = some ⟨RowCode.sums, fun σ =>
+      Sem.one (X := .prod (σ₁ σ) (σ₂ σ)) (Y := σ.getD 2 .long) (sumsAt (σ₁ σ) (σ₂ σ) (σ.getD 2 .long))⟩)
+    : Prim.den sumsRow (.prod K P) V [⟨.prod K P, V, T⟩] = sumsAt K P V T := by
+  have ho : sumsRow.objs (.prod K P) V [(.prod K P, V)] = some [K, P, V] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, sumsRow]
+  refine (Prim.den_of_find (A := .prod K P) (B := V) (ss := [⟨.prod K P, V, T⟩]) (σ := [K, P, V]) hf ho ⟨rfl, rfl⟩).trans ?_
+  exact Sem.one_of _ T ⟨rfl, rfl⟩
+
+/-- The `floatOps` entry of the verb `o`: the reader of `floatDen o A B` is given `o`, the row is named by it. -/
+def floatEnt (o : Rel.Kernel.Op) : String × Rel.Kernel.Op × QAtomicType :=
+  (floatOps.find? (·.2.1 == o)).getD ("", o, .f64)
+
+/-- A float verb `o` of `floatOps` reading one operand, at any `A ⟶ D`: `floatDen o A D`. -/
+theorem Prim.den_floatRow₁_on (o : Rel.Kernel.Op) (A D : Obj) (hr : o.readsAcc = false)
+    (hf : rowDens.find? (·.1.sym == (floatRow (floatEnt o).1 o (floatEnt o).2.2).sym) = some ⟨⟨(floatEnt o).1, fun σ =>
+      (if o.readsAcc then .prod (σ₁ σ) (σ₁ σ) else σ₁ σ, σ₂ σ)⟩, fun _ _ => floatDen o _ _⟩)
+    : Prim.den (floatRow (floatEnt o).1 o (floatEnt o).2.2) A D [] = floatDen o A D := by
+  have ho : (floatRow (floatEnt o).1 o (floatEnt o).2.2).objs A D [] = some [A, D] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, floatRow, hr]
+  have h1 : (if o.readsAcc then Obj.prod (σ₁ [A, D]) (σ₁ [A, D]) else σ₁ [A, D]) = A := by simp [hr, σ₁]
+  have h2 : σ₂ [A, D] = D := rfl
+  have key : ∀ (X Y A' B' : Obj) (e1 : X = A') (e2 : Y = B'), e1 ▸ e2 ▸ floatDen o X Y = floatDen o A' B' := by
+    intro X Y A' B' e1 e2; subst e1 e2; rfl
+  rw [Prim.den_of_find hf ho ⟨h1, h2⟩]; exact key _ _ _ _ h1 h2
+
+/-- A float verb `o` of `floatOps` reading two operands, at any `F×F ⟶ D`: `floatDen o (F×F) D`. -/
+theorem Prim.den_floatRow₂_on (o : Rel.Kernel.Op) (F D : Obj) (hr : o.readsAcc = true)
+    (hf : rowDens.find? (·.1.sym == (floatRow (floatEnt o).1 o (floatEnt o).2.2).sym) = some ⟨⟨(floatEnt o).1, fun σ =>
+      (if o.readsAcc then .prod (σ₁ σ) (σ₁ σ) else σ₁ σ, σ₂ σ)⟩, fun _ _ => floatDen o _ _⟩)
+    : Prim.den (floatRow (floatEnt o).1 o (floatEnt o).2.2) (.prod F F) D [] = floatDen o (.prod F F) D := by
+  have ho : (floatRow (floatEnt o).1 o (floatEnt o).2.2).objs (.prod F F) D [] = some [F, D] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, floatRow, hr]
+  have h1 : (if o.readsAcc then Obj.prod (σ₁ [F, D]) (σ₁ [F, D]) else σ₁ [F, D]) = .prod F F := by simp [hr, σ₁]
+  have h2 : σ₂ [F, D] = D := rfl
+  have key : ∀ (X Y A' B' : Obj) (e1 : X = A') (e2 : Y = B'), e1 ▸ e2 ▸ floatDen o X Y = floatDen o A' B' := by
+    intro X Y A' B' e1 e2; subst e1 e2; rfl
+  rw [Prim.den_of_find hf ho ⟨h1, h2⟩]; exact key _ _ _ _ h1 h2
+
 end Rel.Lang
