@@ -1,7 +1,7 @@
 module
 
-public import Rel.Core.Relator
-public import Rel.Core.Allegory
+
+
 public import Rel.Core.Initial
 
 @[expose] public section

@@ -1,9 +1,9 @@
 module
 
-public import Rel.Run.Struct
+
 public import Rel.RepTabComp
-public import Rel.RepSetOps
-public import Rel.Core.Rel
+
+public import Rel.Core.Rel public import Rel.RepPack
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

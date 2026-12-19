@@ -1,4 +1,4 @@
-module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
 
 /-! The kernel path's row `F` (`Tab.map`): `kernMap` runs it.
     `x` holds an empty cell (2), a singleton (7), equal elements (4, 6) and an element `r` relates to nothing (9, in 8);

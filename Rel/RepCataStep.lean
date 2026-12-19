@@ -1,14 +1,14 @@
 module
 
 public import Rel.RepLevels
-public import Rel.Lang.Laws.Lambek
-public import Rel.RepCata
+
+
 public import Rel.RepAlpha
-public import Rel.RepCanon
-public import Rel.RepCols
-public import Rel.RepTabCompBase
-public import Rel.Lang.GenKSpec
-public import Rel.Lang.GenKBits
+
+
+
+
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

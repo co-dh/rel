@@ -1,7 +1,7 @@
 module
 
-public import Rel.RepPack
-public import Rel.KernelSpec.KJoin1
+
+public import Rel.KernelSpec.KJoin1 public import Rel.RepTabCompBase
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

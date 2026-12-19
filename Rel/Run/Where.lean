@@ -1,6 +1,6 @@
 module
 
-public import Rel.Run.List
+
 public import Rel.Run.Bits
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

@@ -1,6 +1,6 @@
 module public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile
-public import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.AopA7_7_TakeWhile @[expose] public section
+
+public import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Lang.RelCompile  public meta import Rel.Lang.Laws.AopA7_7_TakeWhile @[expose] public section
 
 /-! # `prefix` as a catamorphism
 

@@ -1,12 +1,12 @@
 module
 
-public import Rel.Core.Cat
-public import Rel.Core.Div
+
+
 public import Rel.Core.Relator
-public import Rel.Core.StepAttr
+
 public import Mathlib.Tactic.GRewrite
 public import Mathlib.Tactic.CongrExclamation
-public meta import Lean.Elab.Tactic.BuiltinTactic
+public meta import Lean.Elab.Tactic.BuiltinTactic public import Mathlib.Combinatorics.Quiver.Basic public meta import Mathlib.Combinatorics.Quiver.Basic public import Mathlib.CategoryTheory.Category.Basic public meta import Mathlib.CategoryTheory.Category.Basic
 
 @[expose] public section
 

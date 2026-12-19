@@ -1,11 +1,11 @@
 module
 
 public import Rel.RepCata
-public import Rel.RepTree
+
 public import Rel.RepWhere
-public import Rel.RepSeen
-public import Rel.RepMerge
-public import Rel.Lang.GenKFold
+
+
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

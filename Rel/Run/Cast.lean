@@ -1,7 +1,7 @@
 module
 
 public import Rel.Run.Arith
-public import Rel.Kernel.Cast
+
 public import Rel.Kernel.Db.Csv
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

@@ -1,8 +1,8 @@
 module
 
 public import Rel.Run.Core
-public import Rel.Kernel.Seen
-public import Rel.KernelSpec.Closure
+
+
 public import Rel.KernelSpec.NoMin
 -- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
 public meta import Rel.Run.Core

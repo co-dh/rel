@@ -1,12 +1,12 @@
 module
 
 public import Rel.Lang.Laws.Absorb
-public import Rel.Lang.Laws.Elems
-public import Rel.Lang.Laws.Relator
-public import Rel.Lang.PreludeConcat
-public import Rel.Lang.PreludeLoop
+
+
+
+
 public import Rel.Lang.HomAttr
-public import Rel.Lang.PreludeOrd
+ public import Rel.Lang.GenKFold public import Rel.Core.Initial
 
 @[expose] public section
 

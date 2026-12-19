@@ -1,9 +1,9 @@
 module
 
-public import Rel.Run.Comp
-public import Rel.Run.SetOps
-public import Rel.RepCols
-public import Rel.RepCanon
+
+
+
+
 public import Rel.RepSetOps
 public import Rel.RepSeen
 

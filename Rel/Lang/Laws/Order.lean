@@ -1,5 +1,5 @@
-module public import Rel.Lang.Den
-public import Rel.RepSums public meta import Rel.Lang.Den public meta import Rel.RepSums @[expose] public section
+module 
+ public meta import Rel.Lang.Den  public import Rel.Lang.DfnLaw public meta import Rel.Lang.DfnLaw @[expose] public section
 
 namespace Rel.Lang
 

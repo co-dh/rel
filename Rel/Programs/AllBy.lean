@@ -1,5 +1,5 @@
 module public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+ public meta import Rel.Lang.RelCompile  public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean @[expose] public section
 
 /-! # q's `all … by`: every row of a group satisfies `P` (`doc/rel-architecture.zh.typ`, use 2 of `∀_f`)
 

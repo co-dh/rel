@@ -2,13 +2,13 @@ module
 
 public import Lean
 public import Rel.Run.Lang.GenK
-public import Rel.Run.Lang.Elab
+
 public import Rel.Run.Lang.Parse
 public import Rel.Run.ValEq
 public import Rel.Run.Table
 public import Rel.Run.Order
 -- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
-public meta import Rel.Run.Lang.Tm
+public meta import Rel.Run.Lang.Tm public import Rel.Run.Lang.Gen public meta import Rel.Run.Lang.Gen
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

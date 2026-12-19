@@ -4,8 +4,8 @@ import all Init.Data.Array.Basic
 import all Init.Data.Nat.Fold
 
 public import Rel.Lang.DfnLaw
-public import Rel.KernelSpec.Encoding
-public import Rel.RepCanon
+
+
 
 @[expose] public section
 

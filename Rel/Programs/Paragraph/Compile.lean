@@ -1,7 +1,7 @@
 module public import Rel.Lang.RelCompile
-public import Rel.Programs.Paragraph
-public import Rel.Programs.Prelude.Lean.Compile
-public import Rel.Lang.Laws.FoldUP public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Paragraph public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.FoldUP @[expose] public section
+
+
+ public meta import Rel.Lang.RelCompile    @[expose] public section
 
 namespace Rel.Programs.Paragraph
 open Rel Rel.Prog Rel.Prelude

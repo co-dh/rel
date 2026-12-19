@@ -5,21 +5,21 @@
 -/
 module
 
-public import Rel.Run.Lang.Tm
+
 public import Rel.Run.Lang.Lift
 public import Rel.Lang.ObjNotation
 public import Rel.Run.Lang.DenAttr
 public import Rel.Run.Where
 public import Rel.AscOrder
 public import Rel.Rep
-public import Rel.ObjOrder
+
 public import Rel.Core.Fix
 -- `Embed`'s `DenMemo.new` simplifies a den term by `Rel.Core.Rel.recip_union`, so a program must see its home
-public import Rel.Core.Allegory
-public import Rel.Core.Div
-public import Rel.Kernel.Cast
+
+
+
 public import Rel.Lang.Alpha
-public import Mathlib.Data.List.Forall2
+public import Mathlib.Data.List.Forall2 public import Rel.Kernel.Elementwise
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

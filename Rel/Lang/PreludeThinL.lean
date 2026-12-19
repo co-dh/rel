@@ -1,8 +1,8 @@
 module
 
 public import Rel.Lang.PreludeRows
-public import Rel.Lang.DfnLaw
-public import Rel.Lang.PreludeTakeDrop
+
+
 
 @[expose] public section
 

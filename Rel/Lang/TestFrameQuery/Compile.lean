@@ -1,6 +1,6 @@
 module public import Rel.Lang.RelCompile
-public import Rel.Lang.TestFrameQuery
-public import Rel.Lang.TestFrameScale.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Lang.TestFrameQuery public meta import Rel.Lang.TestFrameScale.Compile @[expose] public section
+
+ public meta import Rel.Lang.RelCompile   @[expose] public section
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
   Rel.Lang.TestFrameScale

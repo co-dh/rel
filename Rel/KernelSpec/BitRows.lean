@@ -2,7 +2,7 @@ module
 
 public import Rel.Kernel.BitRows
 public import Rel.KernelSpec.Scatter
-public import Rel.KernelSpec.Encoding
+
 public import Rel.KernelSpec.Chain
 public import Rel.KernelSpec.Alp
 

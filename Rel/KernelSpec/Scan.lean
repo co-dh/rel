@@ -1,8 +1,8 @@
 module
 
 public import Rel.Kernel.Scan
-public import Rel.KernelSpec.Ids
-public import Rel.KernelSpec.Search
+
+ public import Rel.KernelSpec.Encoding
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

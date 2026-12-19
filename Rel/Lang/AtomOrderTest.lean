@@ -1,6 +1,6 @@
-module public import Rel.Lang.Den
-public import Rel.ObjOrder
-public import Rel.Lang.Laws.Elems public meta import Rel.Lang.Den public meta import Rel.ObjOrder public meta import Rel.Lang.Laws.Elems @[expose] public section
+module 
+
+    public import Rel.Run.Order public meta import Rel.Run.Order public import Lean.Elab.Declaration public meta import Lean.Elab.Declaration public import Lean.Elab.Tactic.Decide public meta import Lean.Elab.Tactic.Decide public import Lean.Elab.Extra public meta import Lean.Elab.Extra @[expose] public section
 
 /-! The two orders on a float atom, checked at `-0.0` (the word `2^63`) and `+0.0` (the word `0`), design
 §3.5 / batch B5's unverified items. IEEE's comparisons (`Op.flt`, `Op.fle`) are `Float` operations, opaque to the

@@ -1,10 +1,10 @@
 module
 
 public import Rel.Lang.GenKFold
-public import Rel.RepTabArith
-public import Rel.KernelSpec.Elementwise
+
+
 public import Rel.Run.Lang.Elab
-import all Init.Data.Array.Basic
+import all Init.Data.Array.Basic public import Rel.Run.Lang.Gen
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

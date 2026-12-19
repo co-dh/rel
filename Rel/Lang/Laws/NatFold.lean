@@ -1,6 +1,6 @@
 module
 
-public import Rel.Core.Initial
+
 public import Rel.Lang.Laws.Relator
 
 @[expose] public section

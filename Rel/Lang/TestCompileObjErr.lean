@@ -1,5 +1,5 @@
 module public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+ public meta import Rel.Lang.RelCompile  @[expose] public section
 
 /-! `#rel_compile` refuses an object or a literal it cannot store, at the declaration to fix. -/
 

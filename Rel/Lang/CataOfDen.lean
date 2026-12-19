@@ -1,6 +1,6 @@
 module
 
-public import Rel.Lang.Laws.Lambek
+
 public import Rel.Run.Lang.TmGen
 public import Rel.RepAlpha
 

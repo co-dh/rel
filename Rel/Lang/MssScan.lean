@@ -1,8 +1,8 @@
 module public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.GreedyFold
-public import Rel.Lang.Laws.LamTotal
+
 public import Rel.Lang.PreludeSuffix
-public import Rel.RepSymRank public meta import Rel.Lang.Laws.Absorb public meta import Rel.Lang.Laws.GreedyFold public meta import Rel.Lang.Laws.LamTotal public meta import Rel.Lang.PreludeSuffix public meta import Rel.RepSymRank @[expose] public section
+ public meta import Rel.Lang.Laws.Absorb public meta import Rel.Lang.Laws.GreedyFold  public meta import Rel.Lang.PreludeSuffix  @[expose] public section
 
 /-! `Mss.toScan : greedy = scan` at `Tm.den`, for a generic seed `Te` and step `TO` (the program's `zero`, `oplus`).
 

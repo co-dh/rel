@@ -1,6 +1,6 @@
 module public import Rel.Diag.Walk
 public import Rel.Diag.Emit
-public import Rel.Run.Lang.Embed public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Rel.Run.Lang.Elab public meta import Rel.Run.Lang.Syntax public meta import Lean.Elab.Exception public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Rel.Diag.Emit public meta import Rel.Diag.Walk public meta import Lean.CoreM public meta import Rel.Diag.Panel public meta import Lean.Data.Name public meta import Lean.Log public meta import Lean.Exception public meta import Lean.Elab.Command @[expose] public section
+public import Rel.Run.Lang.Embed public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Rel.Run.Lang.Elab public meta import Rel.Run.Lang.Syntax public meta import Lean.Elab.Exception  public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Rel.Diag.Emit public meta import Rel.Diag.Walk public meta import Lean.CoreM public meta import Rel.Diag.Panel public meta import Lean.Data.Name public meta import Lean.Log public meta import Lean.Exception public meta import Lean.Elab.Command @[expose] public section
 
 open Lean Elab Command Rel.Lang Rel.Diag
 

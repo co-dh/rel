@@ -1,7 +1,7 @@
-module public import Rel.Core.Initial
+module 
 public import Rel.Lang.Laws.Relator
-public import Rel.Lang.Laws.Eunion
-public import Rel.Lang.PreludeRows
+
+
 public import Rel.Lang.Laws.Ysum
 public import Rel.Lang.Laws.ListDen @[expose] public section
 

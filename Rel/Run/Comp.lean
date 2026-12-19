@@ -1,6 +1,6 @@
 module
 
-public import Rel.Run.Cols
+
 public import Rel.Run.SetOps
 public import Rel.Run.Pack
 public import Rel.Kernel.Join1

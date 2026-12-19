@@ -1,6 +1,6 @@
-module public import Rel.Lang.PreludeDfn
-public import Rel.Lang.Laws.Map
-public import Rel.Lang.PreludeRows
+module 
+
+
 public import Rel.Lang.Laws.Power @[expose] public section
 
 /-! # Laws of AOP `A7_1` on the concrete core, read off `Tm.den`

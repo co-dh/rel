@@ -1,9 +1,9 @@
-module public import Rel.Lang.RelAttr
-public import Rel.Lang.Hom
-public import Rel.Lang.Laws.Prog
-public import Rel.Programs.Prelude.Lean
+module 
+
+
+
 public import Rel.Lang.Laws.Vec
-public import Rel.Programs.Aop.A5_6_ListCombinators @[expose] public section
+ @[expose] public section
 
 rel_module
 

@@ -1,0 +1,9 @@
+-- <module> <imported module>: a use the index does not show, found by the build; one per line
+Rel.KernelSpec.AlpConcat Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
+Rel.KernelSpec.Chain Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
+Rel.KernelSpec.ScanOver Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
+Rel.KernelSpec.Where Rel.Kernel.Coc -- `open Rel.Kernel` needs an imported module declaring in that namespace
+Rel.KernelSpec.Structural Rel.Kernel.Structural -- `open Rel.Kernel` needs an imported module declaring in that namespace
+Rel.KernelSpec.Assign Rel.Kernel.Structural -- `open Rel.Kernel` needs an imported module declaring in that namespace
+Rel.KernelSpec.FindMember Rel.Kernel.Search -- `open Rel.Kernel` needs an imported module declaring in that namespace
+Rel.Kernel.Cast Rel.Kernel.Value -- `#guard` terms: the index has no use rows for a term an evaluating command elaborates

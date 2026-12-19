@@ -1,8 +1,8 @@
 module
 
-public import Rel.Run.Struct
+
 public import Rel.Run.List
-public import Rel.Run.Div
+
 public import Rel.Run.Merge
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

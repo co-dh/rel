@@ -6,7 +6,7 @@
 module
 
 public import Rel.Lang.Den
-public meta import Rel.Lang.Den
+public meta import Rel.Lang.Den public import Rel.ObjOrder public meta import Rel.ObjOrder
 
 open Lean Meta
 

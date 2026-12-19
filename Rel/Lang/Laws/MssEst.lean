@@ -2,7 +2,7 @@ module public import Rel.Lang.Laws.MssFused
 public import Rel.Lang.Laws.EstUnion
 public import Rel.RepSymRank
 public import Rel.Lang.Laws.LamTotal
-public import Rel.Lang.DfnLaw public meta import Rel.Lang.Laws.MssFused public meta import Rel.Lang.Laws.EstUnion public meta import Rel.RepSymRank public meta import Rel.Lang.Laws.LamTotal public meta import Rel.Lang.DfnLaw @[expose] public section
+ public meta import Rel.Lang.Laws.MssFused public meta import Rel.Lang.Laws.EstUnion public meta import Rel.RepSymRank public meta import Rel.Lang.Laws.LamTotal public meta import Rel.Lang.DfnLaw public import Rel.Lang.Laws.Map public meta import Rel.Lang.Laws.Map public import Rel.Lang.Laws.MssFuse public meta import Rel.Lang.Laws.MssFuse @[expose] public section
 
 /-! # `estUnion` on the program `mss`
 

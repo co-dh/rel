@@ -1,15 +1,15 @@
 module
 
-public import Rel.KernelSpec.FindMember
-public import Rel.KernelSpec.Encoding
-public import Rel.KernelSpec.Group
-public import Rel.Kernel.Sort
+
+
+
+
 public import Rel.KernelSpec.Codes
-public import Rel.Kernel.Value
-public import Rel.Kernel.Search
-public import Rel.KernelSpec.Assign
-public import Rel.Kernel.Need
-public import Rel.Kernel.Structural
+
+
+
+
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

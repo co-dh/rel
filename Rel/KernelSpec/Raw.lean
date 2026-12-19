@@ -1,7 +1,7 @@
 module
 
 public import Rel.KernelSpec.Encoding
-public import Rel.Kernel.Value
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

@@ -1,6 +1,6 @@
 module
 
-public import Rel.Run.Struct
+
 public import Rel.Run.Lang.Syntax
 -- v4.33: a `#guard` evaluates at compile time, so what it runs is imported `meta`
 public meta import Rel.Run.Lang.Syntax

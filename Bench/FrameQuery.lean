@@ -1,4 +1,4 @@
-module public import Rel.Lang.TestFrameQuery.Compile public meta import Rel.Lang.TestFrameQuery.Compile @[expose] public section
+module   public import Rel.Lang.TestFrameQuery public meta import Rel.Lang.TestFrameQuery public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
 
 rel_module
 

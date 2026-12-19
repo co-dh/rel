@@ -1,104 +1,104 @@
-module public import Rel.Run.Lang.Expand
-public import Rel.Programs.Detab
-public import Rel.Programs.Edit
-public import Rel.Programs.Knapsack
-public import Rel.Programs.Domino
-public import Rel.Programs.Paragraph
-public import Rel.Lang.TestFrameBench.Compile
-public import Rel.Lang.TestFrameQuery.Compile
-public import Rel.Lang.TestFrameScale.Compile
-public import Rel.Programs.Paragraph.Compile
-public import Rel.Programs.PartyCalc.Compile
-public import Rel.Programs.SudokuAC.Compile
-public import Rel.Programs.Bitonic
-public import Rel.Programs.Tardy
-public import Rel.Programs.Tex
-public import Rel.Programs.Mss
-public import Rel.Programs.Aop.A7_3_Party
-public import Rel.Programs.Prefix
-public import Rel.Programs.Quicksort
-public import Rel.Programs.Selsort
-public import Rel.Programs.Wumpus
-public import Rel.Lang.Test
-public import Rel.Lang.TestArcs
-public import Rel.Lang.TestAsc
-public import Rel.Lang.TestDemand
-public import Rel.Lang.TestFloatObj
-public import Rel.Lang.TestCast
-public import Rel.Lang.TestDateLit
-public import Rel.Lang.TestFloatArith
-public import Rel.Lang.TestIOMain
-public import Rel.Lang.TestNullband
-public import Rel.Lang.TestRelAttr
-public import Rel.Lang.TestTopProd
-public import Rel.Lang.TestAtomLit
-public import Rel.Lang.TestDetab
-public import Rel.Lang.TestEdit
-public import Rel.Lang.TestFrame
-public import Rel.Lang.TestFrameApp
-public import Rel.Lang.TestFrameAppMain
-public import Rel.Lang.TestFrameBench
-public import Rel.Lang.TestFrameBound
-public import Rel.Lang.TestFrameCols
-public import Rel.Lang.TestFrameGroup
-public import Rel.Lang.TestFrameLift
-public import Rel.Lang.TestFrameNull
-public import Rel.Lang.TestFramePos
-public import Rel.Lang.TestFrameRand
-public import Rel.Lang.TestFrameQuery
-public import Rel.Lang.TestCmpMeet
-public import Rel.Lang.TestFrameScale
-public import Rel.Lang.TestFrameSchema
-public import Rel.Lang.TestFrameStat
-public import Rel.Lang.TestFrameText
-public import Rel.Lang.TestFrameTyped
-public import Rel.Lang.TestFusedM
-public import Rel.Lang.TestGenericLit
-public import Rel.Lang.TestGenericNum
-public import Rel.Lang.TestGenericN
-public import Rel.Lang.TestGroups
-public import Rel.Lang.TestHylo
-public import Rel.Lang.TestKnapsack
-public import Rel.Lang.TestMss
-public import Rel.Lang.TestPivotDisk
-public import Rel.Lang.TestPositions
-public import Rel.Lang.TestSchema
-public import Rel.Lang.TestSchemaText
-public import Rel.Lang.TestSchemaDisk
-public import Rel.Lang.TestSchemaDiskText
-public import Rel.Lang.TestSum
-public import Rel.Lang.TestSums
-public import Rel.Lang.TestLiftDiv
-public import Rel.Lang.TestSymDiv
-public import Rel.Lang.TestUnbounded
-public import Rel.Lang.TestWumpus
-public import Rel.Lang.TestFixCata
-public import Rel.Lang.Laws.AopA6_TreeTip
-public import Rel.Lang.TestNullMaxMin
-public import Rel.Lang.Test.FoldBase
-public import Rel.Lang.Test.TakeDrop
-public import Rel.Programs.AllBy
-public import Rel.Programs.AnyPull
-public import Rel.Programs.Aop.A5_2
-public import Rel.Programs.Aop.A5_3
-public import Rel.Programs.Aop.A7_7_TakeWhile
-public import Rel.Programs.Aop.S2_30
-public import Rel.Programs.ListFixCalc
-public import Rel.Lang.TestFixFold
-public import Rel.Lang.TestLPlus
-public import Rel.Lang.TestCompileObj
-public import Rel.Lang.TestCompileObjErr
-public import Rel.Lang.TestRelCompile
-public import Rel.Lang.TestRelDisk
-public import Rel.Lang.TestRelInfix
-public import Rel.Programs.Chess
-public import Rel.Programs.Circuit
-public import Rel.Programs.FrameCalcTest
-public import Rel.Programs.FrameGroupCalcTest
-public import Rel.Programs.FrameJoinCalcTest
-public import Rel.Programs.JobShop
-public import Rel.Programs.SudokuPC
-public import Rel.Programs.OddEvenJump @[expose] public section
+module 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ public import Lean.Elab.BuiltinCommand @[expose] public section
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of

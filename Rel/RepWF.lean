@@ -1,10 +1,10 @@
 module
 
-public import Rel.RepCols
-public import Rel.Run.Bits
-public import Rel.Run.Power
+
+
+
 public import Rel.Run.Asc
-public import Rel.Run.Fix
+
 public import Rel.RepTabDiv
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

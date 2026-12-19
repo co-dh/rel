@@ -1,4 +1,4 @@
-module public import Rel.Lang.TestFrameScale.Compile public meta import Rel.Lang.TestFrameScale.Compile @[expose] public section
+module   public import Rel.Lang.TestFrameScale public meta import Rel.Lang.TestFrameScale public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
 
 rel_module
 

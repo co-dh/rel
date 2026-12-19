@@ -1,9 +1,9 @@
 module
 
 public import Rel.KernelSpec.KSeen
-public import Rel.KernelSpec.Where
+
 public import Rel.KernelSpec.Scan
-public import Rel.KernelSpec.Scatter
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

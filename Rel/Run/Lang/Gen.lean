@@ -1,7 +1,7 @@
 module
 
-public import Rel.Run.Lang.Lazy
-import all Init.Data.Array.Basic
+
+import all Init.Data.Array.Basic public import Rel.Run.Core
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

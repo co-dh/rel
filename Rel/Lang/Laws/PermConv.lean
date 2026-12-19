@@ -1,6 +1,6 @@
 module
 
-public import Rel.Lang.Laws.FoldUP
+ public import Rel.Lang.Den
 
 @[expose] public section
 

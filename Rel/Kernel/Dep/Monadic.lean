@@ -1,10 +1,10 @@
 module
 
 public import Std.Data.HashSet
-public import Rel.Kernel.Dep.Val
+
 public import Rel.KernelSpec.Elementwise
-public import Rel.Kernel.Eval.Val
-public import Rel.Kernel.Value
+
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

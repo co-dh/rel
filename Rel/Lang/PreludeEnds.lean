@@ -1,6 +1,6 @@
 module
 
-public import Rel.Lang.PreludeMerge
+public import Rel.Lang.PreludeMerge public import Rel.Lang.PreludeRows
 
 @[expose] public section
 

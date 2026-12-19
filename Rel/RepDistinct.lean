@@ -1,19 +1,19 @@
 module
 
-public import Rel.Run.Distinct
+
 public import Rel.RepAsc
-public import Rel.RepTabDiv
-public import Rel.RepTabComp
-public import Rel.RepStruct
-public import Rel.RepWF
-public import Rel.Lang.Laws.Eunion
-public import Rel.RepTreeMap
-public import Rel.Lang.DfnLaw
+
+
+
+
+
+
+
 public import Rel.Lang.Laws.Elems
 public import Rel.RepSums
-public import Rel.RepSetOps
-public import Rel.RepWFOps
-public import Rel.Lang.GenKFold
+
+
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

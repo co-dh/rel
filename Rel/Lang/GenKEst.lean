@@ -1,6 +1,6 @@
 module
 
-public import Rel.Lang.GenKBits
+ public import Rel.RepWFOps public import Rel.Lang.GenKSpec
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

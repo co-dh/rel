@@ -1,9 +1,9 @@
 module
 
-public import Rel.Run.Arith
+
 public import Rel.RepTabComp
-public import Rel.RepSetOps
-public import Rel.Lang.Den
+
+public import Rel.Lang.Den public import Rel.KernelSpec.Elementwise
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

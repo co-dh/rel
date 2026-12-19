@@ -4,7 +4,7 @@
 -/
 module
 
-public import Rel.Core.Relator
+
 public import Rel.Core.Cat
 public import Mathlib.CategoryTheory.Bicategory.InducedBicategory
 public import Rel.Core.Step

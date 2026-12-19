@@ -1,6 +1,6 @@
 module public import Rel.Lang.RelCompile
 public import Rel.Lang.TestFrameApp
-public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Lang.TestFrameApp public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
+ public meta import Rel.Lang.RelCompile public meta import Rel.Lang.TestFrameApp  @[expose] public section
 
 open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc Rel.Programs.FrameJoinCalc
 namespace Rel.Lang.TestFrameApp

@@ -1,11 +1,11 @@
 module
 
-public import Rel.Rep
+
 public import Rel.Run.Cata
-public import Rel.RepPack
-public import Rel.RepCols
+
+
 public import Rel.RepTabDiv
-public import Rel.RepStruct
+
 public import Rel.Lang.Laws.Lambek
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)

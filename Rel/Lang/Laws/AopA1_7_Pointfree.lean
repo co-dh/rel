@@ -1,4 +1,4 @@
-module public import Rel.Lang.Laws.Cylinder public meta import Rel.Lang.Laws.Cylinder @[expose] public section
+module public import Rel.Lang.Laws.Cylinder public meta import Rel.Lang.Laws.Cylinder public import Rel.Lang.Laws.FoldUP public meta import Rel.Lang.Laws.FoldUP @[expose] public section
 
 /-! # B&dM §1.7 (1.7): `zip` is natural
 

@@ -1,4 +1,4 @@
-module public import Rel.Programs.Edit.Compile public meta import Rel.Programs.Edit.Compile @[expose] public section
+module public import Rel.Programs.Edit.Compile public meta import Rel.Programs.Edit.Compile public import Rel.Programs.Edit public meta import Rel.Programs.Edit @[expose] public section
 
 /-! The Rel language on B&dM's string edit (§9.2), the program `Programs.edit`: the specification
     `Λ(edit°) est(R)` on every pair of strings of length ≤ 1 over `{a,b}`, and the tabulation `mle`, their lengths

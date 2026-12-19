@@ -1,12 +1,12 @@
 module
 
-public import Rel.Run.Bits
-public import Rel.RepTabComp
-public import Rel.RepSetOps
-public import Rel.RepTabDiv
+
+
+
+
 public import Rel.KernelSpec.BitRows
 public import Rel.RepMerge
-public import Rel.AscOrder
+
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

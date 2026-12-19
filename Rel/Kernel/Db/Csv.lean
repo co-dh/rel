@@ -1,7 +1,7 @@
 module
 
-public import Rel.Kernel.Value
-public import Rel.Kernel.Scatter
+
+
 public import Rel.Kernel.Scan
 public import Rel.Kernel.Db.Own
 
