@@ -975,7 +975,8 @@ def trans? (p : Lean.Expr) : Option Lean.Expr → MetaM Lean.Expr
 /-- `⟨X, Y, T⟩ : Sem`. -/
 def sem (X Y T : Lean.Expr) : Lean.Expr :=
   let o := mkConst ``Obj
-  let rel (x y : Lean.Expr) := mkApp2 (mkConst ``_root_.Rel [0, 0]) (mkApp (mkConst ``Obj.El) x) (mkApp (mkConst ``Obj.El) y)
+  -- `Rel.{u, v} : Sort u → Sort v → …` and `Obj.El x : Type = Sort 1`: levels `[1, 1]`; `[0, 0]` is ill-typed in the kernel
+  let rel (x y : Lean.Expr) := mkApp2 (mkConst ``_root_.Rel [1, 1]) (mkApp (mkConst ``Obj.El) x) (mkApp (mkConst ``Obj.El) y)
   let inner := Lean.mkLambda `Y .default o (rel X (.bvar 0))
   let outer := Lean.mkLambda `X .default o (mkApp2 (mkConst ``Sigma [0, 0]) o (Lean.mkLambda `Y .default o (rel (.bvar 1) (.bvar 0))))
   mkApp4 (mkConst ``Sigma.mk [0, 0]) o outer X (mkApp4 (mkConst ``Sigma.mk [0, 0]) o inner Y T)
