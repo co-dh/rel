@@ -1,4 +1,4 @@
-import Rel.Programs.Edit
+import Rel.Programs.Edit.Compile
 
 rel_module
 

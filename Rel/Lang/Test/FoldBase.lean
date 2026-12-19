@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! The base of a fold is the relation literal `{(∗,0)} : 1 ⟶ V` (B10c: `length`, `sum` as prelude text): the object
     variable `β` is a number object, its universe the constant's argument, so `sm` at `0…5` is cut to it. -/

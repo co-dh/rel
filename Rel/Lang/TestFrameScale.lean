@@ -96,23 +96,4 @@ def sJM : Obj.one ⟶ M := jSum M.U (under zM {((), 50)}) yM xM
 def agM : M ⟶ M × M := aggSum M.U (under zM {((), 50)}) xM
 def agME : M ⟶ M × M := aggE (under zM {((), 50)}) {((), 10)} {((), 4500)}
 
-#rel_compile prog
-
-#guard (prog.cXf3.map Tab.toList).toOption == some [((), 500)]
-#guard (prog.cJ3.map Tab.toList).toOption == some [((), 500)]
-#guard (prog.sJ3.map Tab.toList).toOption == some [((), 12750)]
-#guard (do pure ((← prog.ag3.map Tab.toList).isPerm (← prog.ag3E.map Tab.toList))).toOption == some true
-#guard (prog.t3.map Tab.toList).toOption == some [((), 124750)]
-#guard (prog.dr3.map Tab.toList).toOption == some [((), 374750)]
-#guard (prog.r3.map Tab.toList).toOption == some [((), 1495504)]
-#guard (do pure ((← prog.ca3.map Tab.toList).isPerm (← prog.ca3E.map Tab.toList))).toOption == some true
-#guard (do pure ((← prog.fi3.map Tab.toList).isPerm (← prog.fi3E.map Tab.toList))).toOption == some true
-#guard (prog.aj3.map Tab.toList).toOption == some [((), 405450)]
-#guard (prog.tk3.map Tab.toList).toOption == some [(0, (99, 999)), (1, (98, 998)), (2, (97, 997))]
-#guard (do pure ((← prog.sb3.map Tab.toList).isPerm (← prog.sb3E.map Tab.toList))).toOption == some true
-#guard (prog.cXfM.map Tab.toList).toOption == some [((), 500)]
-#guard (prog.cJM.map Tab.toList).toOption == some [((), 500)]
-#guard (prog.sJM.map Tab.toList).toOption == some [((), 12750)]
-#guard (do pure ((← prog.agM.map Tab.toList).isPerm (← prog.agME.map Tab.toList))).toOption == some true
-
 end Rel.Lang.TestFrameScale

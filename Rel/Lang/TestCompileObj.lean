@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! `#rel_compile` objects and literals: a range object, an object of named elements (element `i` is the code `i`),
     and a literal at a float atom. -/

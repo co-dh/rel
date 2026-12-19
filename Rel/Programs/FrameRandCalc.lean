@@ -45,6 +45,4 @@ def randomRest (s : Obj.one ⟶ Obj.long) (p : Obj.one ⟶ F) (x : Obj.long ⟶ 
 def kFolds (s k : Obj.one ⟶ Obj.long) (x : Obj.long ⟶ B) : Obj.long ⟶ Obj.long :=
   ⟨rand s x, (⊤ : Obj.long ⟶ Obj.one) ≫ k⟩ ≫ Row.mod
 
-#rel_compile prog
-
 end Rel.Programs.FrameRandCalc

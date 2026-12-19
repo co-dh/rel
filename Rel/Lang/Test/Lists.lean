@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 -- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
 import Rel.Lang.PreludeLeanDen
 

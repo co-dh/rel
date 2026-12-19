@@ -2,7 +2,6 @@ import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
 import Rel.Programs.Prelude.Lean
-import Rel.Lang.RelCompile
 
 rel_module
 
@@ -115,8 +114,5 @@ def splitOn (s : A.L ⟶ A.L) : A.L ⟶ A.L.L :=
   ⦇(nil : Obj.one ⟶ A.L) ≫ τ ≫ elems, a ≫ (e ⊔ (𝟙 - Row.dom e) ≫ snoc)⦈
 /-- Each cell to each of its contiguous pieces (`suffix ≫ «prefix»`, as `contains` forms them) that `match` accepts. -/
 def matchAll (T : S × B ⟶ S) (q : Obj.one ⟶ S) (F : S ⟶ S) : B.L ⟶ B.L := suffix ≫ «prefix» ≫ «match» T q F
-
-
-#rel_compile prog
 
 end Rel.Programs.FrameCalc

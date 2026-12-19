@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 import Rel.Lang.PreludeLeanDen
 import Rel.Lang.Laws.Tree
 

@@ -64,6 +64,5 @@ def mode (U : P ⟶ P) (a : B ⟶ C) (x : P ⟶ B) : Obj.one ⟶ C :=
   let v := valueCounts U a x
   let s := idesc U (v ≫ π₂) ≫ v ≫ π₁
   summarize («at» 0) s ≫ s
-#rel_compile prog
 
 end Rel.Programs.FrameGroupCalc

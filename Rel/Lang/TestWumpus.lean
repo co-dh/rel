@@ -1,4 +1,4 @@
-import Rel.Programs.Wumpus
+import Rel.Programs.Wumpus.Compile
 
 rel_module
 

@@ -1,4 +1,4 @@
-import Rel.Programs.Detab
+import Rel.Programs.Detab.Compile
 
 /-! B&dM §10.2 detab-entab, the module `Rel.Programs.Detab`: its `detab` and derived `entab` against a direct
     `detab` on lists and a brute-force shortest preimage. -/

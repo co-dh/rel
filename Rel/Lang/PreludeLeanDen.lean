@@ -1,4 +1,5 @@
 import Rel.Programs.Prelude.Lean
+import Rel.Lang.DfnLaw
 import Rel.Lang.Laws.PermConv
 import Rel.Lang.LoopMerge
 import Mathlib.Data.List.Permutation

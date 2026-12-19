@@ -67,38 +67,8 @@ def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
 def sol : Cell ⟶ D := {(0,5),(1,3),(2,4),(3,6),(4,7),(5,8),(6,9),(7,1),(8,2),(9,6),(10,7),(11,2),(12,1),(13,9),(14,5),(15,3),(16,4),(17,8),(18,1),(19,9),(20,8),(21,3),(22,4),(23,2),(24,5),(25,6),(26,7),(27,8),(28,5),(29,9),(30,7),(31,6),(32,1),(33,4),(34,2),(35,3),(36,4),(37,2),(38,6),(39,8),(40,5),(41,3),(42,7),(43,9),(44,1),(45,7),(46,1),(47,3),(48,9),(49,2),(50,4),(51,8),(52,5),(53,6),(54,9),(55,6),(56,1),(57,5),(58,3),(59,7),(60,2),(61,8),(62,4),(63,2),(64,8),(65,7),(66,4),(67,1),(68,9),(69,6),(70,3),(71,5),(72,3),(73,4),(74,5),(75,2),(76,8),(77,6),(78,1),(79,7),(80,9)}
 
--- the den simp set closes no literal this large (`unit`, `sol`, `peer`), nor the left division (`s₀`) or AC-3's `ν`
--- body (`s`): all run, their soundness unproved
-/--
-warning: #rel_compile: no `Rel.Programs.sudokuac.unit.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokuac.peer.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokuac.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Programs.sudokuac.s.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokuac.sol.den`: simp leaves the run term's side with [Rel.Rep.rep, Rel.Obj.atom, Prod.fst, Rel.Tab, Bool, Rel.Lang.Gen.relV, USize.ofNat, Rel.Lang.Gen.range, UInt64, UInt64.instOfNat, id, Eq, Option.isSome, Nat, Rel.QAtomicType.width, Bool.true, Eq.refl, Rel.Lang.Gen.atom, List.cons, List.nil]
--/
-#guard_msgs in
-#rel_compile prog
-
 /-- `s` is a fixed point of AC-3's body. -/
 theorem sFix : s = s₀ ⊓ peer \ (s ≫ ne D.U) := calc
   s = s₀ ⊓ peer \ (s ≫ ne D.U) := by rel_step [s, AC3] (nuLdivFix s₀ peer (ne D.U))
-
--- the givens survive, and AC-3 alone solves this puzzle
-#guard match prog.g, prog.s with | .ok a, .ok b => a.toList.all b.toList.contains | _, _ => false
-#guard match prog.s, prog.sol with
-  | .ok a, .ok b => a.toList.all b.toList.contains && b.toList.all a.toList.contains | _, _ => false
 
 end Rel.Programs.sudokuac
