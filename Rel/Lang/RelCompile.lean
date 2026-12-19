@@ -28,8 +28,9 @@ def own (stx : Syntax) : CommandElabM (List Name) := do
   unless (relModExt.getState env).contains env.mainModule do
     throwErrorAt stx "#rel_compile: {env.mainModule} is no `rel_module`; its program is the module's own declarations"
   let progs := (Expand.relRegistry.getState env).progs
+  -- a `noncomputable` declaration is a spec no program runs: no table of its own, each use reads its body (`term`)
   return ((← declsIn ⟨0, stx.getPos?.getD 0⟩).toList.map (·.1)).filter fun c =>
-    !isInstanceCore env c && !progs.any (·.1 == c)
+    !isInstanceCore env c && !progs.any (·.1 == c) && !isNoncomputable env c
 
 /-- What the own declarations say of the objects beyond their `Obj` value: `uni` each universe `lo…hi`
     (object, the def `U : X ⟶ X := range lo hi`, `lo`, `hi`), `elems` each element (object, the def `a : X.El`, its value). -/
@@ -549,7 +550,8 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
     if let some r ← rowAt e c (leftRows (← getEnv) c) then return .op {} (.prim r.sym) [] rs
     -- one with no row is read from its body at this use's objects, as `⦇e, f⦈ʳₚ` is: its program, generic, left it out
     -- where an object had no universe (`fold1`'s seed `⊤(1,A)`), which the use's objects may have
-    if (leftOut? (← getEnv) c).isSome then if let some b ← unfoldDefinition? e then return ← go b
+    -- so is a spec word (`noncomputable`), which no program runs on its own: its use runs it (`R` tested on pairs in `est R`)
+    if (leftOut? (← getEnv) c).isSome || isNoncomputable (← getEnv) c then if let some b ← unfoldDefinition? e then return ← go b
     -- a base law's or an imported `rel_module` declaration's Rel word is its own name's last component
     if isRel (← getEnv) c then ps.words.modify (·.insert c); return word (short c) rs
     throwError "#rel_compile: `{d}`: no Rel term reads {e}: `{c}` is neither a law nor a `rel_module` declaration"
@@ -1258,7 +1260,9 @@ register_option rel_compile.src : Bool := {
     current namespace and `open`s, the programs they open read. -/
 syntax (name := relCompile) "#rel_compile " ident : command
 
-@[command_elab relCompile] def elabRelCompile : CommandElab := fun stx => do
+-- unknowns print as `?_`, never their metavariable ids, which shift with every elaboration before them, so a
+-- `#guard_msgs` pin of an error stays put
+@[command_elab relCompile] def elabRelCompile : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
   let reg := Expand.relRegistry.getState (← getEnv)
   -- `open p` opens the program `p` and the programs compiled in the namespace `p` (`#rel_compile prelude` in
   -- `Rel.Prelude`), each read as `open` of its own name, so the resolver finds their names

@@ -120,7 +120,8 @@ def OTy.exp : OTy → OExp
   -- `[A]` is an array; printed as the array the interpreter holds
   | .arr a => .list a.exp
   | .set a => .set a.exp
-  | .mv m => .var {} (match m.name with | .num _ k => s!"?{k}" | n => s!"?{n}")
+  -- an unknown prints as `?`, never its metavariable's id, which shifts with every elaboration before it
+  | .mv _ => .var {} "?"
   -- no surface syntax for `μ(F)` until FIXF-8 (`μ( )`), as in `oexpOf`
   | .fix _ => .name {} "μ"
 
@@ -2019,11 +2020,13 @@ def fixSource (m : Option OTy) (x : Arg) : M (Option (PF OTy true)) := do
   | none, .rel _ _ t => match zonk (← Lean.getMCtx) t with | .fix F => pure (some F) | _ => pure none
   | _, _ => pure none
 
-/-- The `F` of the declared source `fix F` of a definition whose body `e` is a fold: the body reads its source there, as
-    after a left factor ending at `fix F` (`fixSource`); `vs` are the declared type's object variables. -/
+/-- The `F` of the declared source `fix F` of a definition whose body `e` is a fold, or a composition whose first factor
+    is one (`⦇h⦈ ≫ S`): that fold reads its source there, as after a left factor ending at `fix F` (`fixSource`); `vs`
+    are the declared type's object variables. -/
 def declaredSource (env : Env) (vs : List (String × OTy)) (e : Expr) (ty : Option (OExp × OExp)) :
     M (Option (PF OTy true)) := do
   match e, ty with
+  | .comp a _, ty => declaredSource env vs a ty
   | .fold .., some ty => match zonk (← Lean.getMCtx) (← oty env vs ty.1) with | .fix F => pure (some F) | _ => pure none
   | _, _ => pure none
 
@@ -2198,7 +2201,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     return singletonImage p (← elabE env m x)
   -- composition is associative: `(𝟙÷∋)E(X)` is the one factor `Λ(X)` however the chain around it is grouped
   | .comp (.comp a (.bin q .symDiv (.op _ .id [] []) (.op _ .mem [] []))) (.op p .E [] [x]) => do
-    composeArgs m p (← elabE env m a) (singletonImage q (← elabE env m x))
+    composeArgs m p (← elabE env m a) (singletonImage q (← elabE { env with foldOver := none } m x))
   | .comp a b => do
     let x ← elabE env m a
     let p := b.pos

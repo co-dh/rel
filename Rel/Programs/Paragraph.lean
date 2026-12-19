@@ -72,10 +72,11 @@ def white : Num ⟶ Num := ⟨⊤ ≫ w, 𝟙⟩ ≫ minus ≫ ⟨𝟙, 𝟙⟩ 
 def waste : Para Word ⟶ Num := ⦇[⊤ ≫ zero, ((width ≫ white) × 𝟙) ≫ plus]⦈
 /-- para-defn: `ok w`, the first line fits -/
 def ok : Para Word ⟶ Para Word := dom (head ≫ width ≫ leq Num.U ≫ w°)
-/-- para-defn: `R ≜ waste ≤ waste°`, no more wasteful -/
-def R : Para Word ⟶ Para Word := waste ≫ leq Num.U ≫ waste°
-/-- para-defn: `Q ≜ R ∩ head head°`, no more wasteful with the same first line -/
-def Q : Para Word ⟶ Para Word := R ⊓ head ≫ head°
+/-- para-defn: `R ≜ waste ≤ waste°`, no more wasteful; a spec word: `waste°` runs only tested on the pairs `est`
+    and `thinL` meet, so `R` alone has no table and each use reads its body -/
+noncomputable def R : Para Word ⟶ Para Word := waste ≫ leq Num.U ≫ waste°
+/-- para-defn: `Q ≜ R ∩ head head°`, no more wasteful with the same first line; a spec word, as `R` -/
+noncomputable def Q : Para Word ⟶ Para Word := R ⊓ head ≫ head°
 
 /-- the specification at the book's data: a least wasteful paragraph whose first lines fit -/
 def s : Obj.one ⟶ Para Word := Λ (X ≫ ⦇spec ok⦈) ≫ est R
@@ -84,10 +85,8 @@ def para : Obj.one ⟶ Para Word := X ≫ paragraph ok Q R
 
 /-! ## Each word at the book's data
 
-`R`, `Q`, `s` and `para` do not run: `R = waste ≤ waste°` reads `waste°`, the converse of a fold, which the run
-has no on-demand converse for (`Elab.convTm`'s `⦇e,S⦈ʳ` case), so `R` would be read whole on `Para Word`, which has no
-universe. `paragraph`, generic in `W`, fails at its fold's step (`found W×[μ]`), while `steps`, the same fold at
-`Word`, runs. So `s = para` has no #guard. -/
+`R` and `Q` are spec words (`noncomputable`): `waste°`, the converse of a fold, runs only tested on the pairs `est` and
+`thinL` meet, so neither has a table of its own; `s` and `para` read their bodies at those uses and run. -/
 
 /-- the word lengths of `X` -/
 def lens : Obj.one ⟶ Num.L := X ≫ toList ≫ L len
@@ -104,21 +103,14 @@ def steps : Obj.one ⟶ (Para Word).L := X ≫ ⦇step ok 𝟙⦈
 /-- the white space of a line of width 1 -/
 def white1 : Obj.one ⟶ Num := one ≫ white
 
-/-- error: #rel_compile: `Rel.Programs.Paragraph.paragraph`: the source of the fold's step: found W×[μ], expected [μ]×?76088; with the number checks left to each use: the source of the fold's step: found W×[μ], expected [μ]×?76426
----
-error: #rel_compile: `Rel.Programs.Paragraph.R`: the converse of `Rel.Programs.Paragraph.prog.try.Prelude.prelude.fold1.form.«1».«1».num.«0».«2»` does not run on demand, so R° reads R whole: μ has no universe; compose a set of its elements before it (§a)
----
-error: #rel_compile: `Rel.Programs.Paragraph.Q` names `R`, which is left out
----
-error: #rel_compile: `Rel.Programs.Paragraph.s` names `R`, which is left out
----
-error: #rel_compile: `Rel.Programs.Paragraph.para` names `paragraph`, which is left out
----
+/--
 warning: #rel_compile: no `Rel.Programs.Paragraph.new.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Prod.fst, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Programs.Paragraph.spec.den`: simp leaves the run term's side with [Rel.Obj.sum, Rel.Core.Rel.rpair, Prod.fst, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Programs.Paragraph.step.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.paragraph.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl, Rel.Lang.estDen]
 ---
 warning: #rel_compile: no `Rel.Programs.Paragraph.width.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
 ---
@@ -127,6 +119,10 @@ warning: #rel_compile: no `Rel.Programs.Paragraph.white.den`: simp leaves the ru
 warning: #rel_compile: no `Rel.Programs.Paragraph.waste.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
 ---
 warning: #rel_compile: no `Rel.Programs.Paragraph.ok.den`: simp leaves both sides with the same constants, arranged differently
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.s.den`: simp leaves the run term's side with [Rel.Lang.estDen]
+---
+warning: #rel_compile: no `Rel.Programs.Paragraph.para.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl, Rel.Lang.estDen]
 ---
 warning: #rel_compile: no `Rel.Programs.Paragraph.widthX.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
 ---
@@ -138,7 +134,8 @@ warning: #rel_compile: no `Rel.Programs.Paragraph.fits.den`: simp leaves both si
 ---
 warning: #rel_compile: no `Rel.Programs.Paragraph.steps.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
 ---
-warning: #rel_compile: no `Rel.Programs.Paragraph.white1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.graph, Prod.fst, Prod.snd] -/
+warning: #rel_compile: no `Rel.Programs.Paragraph.white1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+-/
 #guard_msgs in
 #rel_compile prog
 
@@ -148,6 +145,9 @@ warning: #rel_compile: no `Rel.Programs.Paragraph.white1.den`: simp leaves the r
 #guard (prog.fits.map (·.toList.map fun r => r.2.1.map (·.1))).toOption ==
   some [[[0], [1], [2], [3]], [[0], [1], [2, 3]], [[0], [1, 2], [3]], [[0], [1, 2, 3]], [[0, 1], [2], [3]], [[0, 1], [2, 3]]]
 #guard (prog.white1.map Tab.toList).toOption == some [((), 16)]
+-- para-defn at the book's data: the least wasteful paragraph whose lines fit, waste 1, and the specification's
+#guard (prog.para.map (·.toList.map fun r => r.2.1.map (·.1))).toOption == some [[[0, 1], [2, 3]]]
+#guard (do let a ← prog.s; let b ← prog.para; pure (a.toList == b.toList)) == .ok true
 #guard (prog.steps.map (·.toList.map fun r => r.2.map fun p => p.1.map (·.1))).toOption ==
   some [[[[0], [1], [2], [3]], [[0], [1], [2, 3]], [[0], [1, 2], [3]], [[0, 1], [2], [3]], [[0, 1], [2, 3]]]]
 
