@@ -1,20 +1,27 @@
-# MODULE-ALL handoff (worktree /home/dh/repo/rel/.claude/worktrees/module-all, branch module-all, base efebebe)
+# MODULE-ALL handoff
 
-Done (commits 51ce7b9..1c1a269): gates/ToModule.lean converts files to `module` (header via parseHeader).
-1c1a269's per-file --meta lists came from error text: to be replaced by a rule, not extended.
+## Done (gates/ToModule.lean)
+- `--plan <files> -- <evaluating modules>`: plain = evaluators no imported non-evaluator needs, plus roots importing a
+  plain file; every other plain file becomes a module with each line number kept (`module`/`public`/section on the
+  import lines, so `#guard_msgs` texts quoting a line stay identical).
+- Keyed-attribute declarations (`term_elab`, `command_elab`, ...) get `meta` (addMetaKw, through `in`/`mutual`).
+- Already-module files imported by converted files get `@[expose]` on their `public section`.
+- `--meta-closure <file>` after its imports are built: elaborates with `compiler.relaxedMetaCheck`, closes `meta` both
+  ways over the definitions, maps internal/hygienic names to their owner, adds `public meta import` for imported refs.
 
-Findings of the continuation (no source edit yet):
-- (c) decide +kernel: no rel definition changed (hashes of the 24 Rel constants on the path equal main's). In a
-  `module` file the kernel sees core's `Array.range` (Init.Data.Array.Basic) as an axiom: its body is not exposed
-  by core. Same test decides in a plain (non-module) file. Section kind is irrelevant (expose/public/private all fail).
-  `import all Init.Data.Array.Basic` makes NoMinTest's first example pass (tmp/P7.lean) -- named-case fix, not used.
-  Probe: tmp/P6.lean (kernel whnf walk, descends into non-value args, reports the head the kernel cannot unfold).
-- Plain-set rule "files with eval commands, closed under importers" (index syntax_node + import_edge) gives 477
-  modules: the whole library. Rejected. Closure of the 8 failing kernel tests under importers = those 8 + BitRowsTest.
-- Hom: `@[scoped term_elab diff] def elabDiff` needs `meta`; Lean's check is ensureAttrDeclIsMeta
-  (Lean/Attributes.lean:158), called by every KeyedDeclsAttribute (term_elab, command_elab, macro, tactic, delab, ...)
-  plus simproc, cpass, linters, code actions, rpc, frameproc. Keyed ones: impl.ref has type KeyedDeclsAttribute _.
-- lean --run must go under cap (hook): CAP_MEM_MB=20000 cap env LEAN_PATH=... lean --run ... > log 2>&1.
-- beam CLI: sh /data/tmp/beam/beam1.sh <root> <cmds-file>; no +all-diagnostics (capacity exhausted), use logError.
-Left: plain-set rule for (c) decided from the environment; meta rule for (a)/(b) from syntax; Hom meta rule;
-FoldUP listSnoc/listCons expose cause; regenerate from efebebe; builds; the two Built-count measurements.
+## Reproduce
+git checkout efebebe -- Rel Bench test; lean --run gates/ToModule.lean --plan @/data/tmp/mx/plan-files.txt -- @/data/tmp/mx/plan-evals.txt;
+then build the module list and run --meta-closure on each module lake marks failed, until none changes
+(Export, RelAttr, LitDen, RelCompile).
+
+## Left (2 modules red)
+- Rel.Programs.Prelude.Lean.Compile: #rel_compile prints nothing. RelAttr.declsIn skips every declaration with no
+  range (`let some dr ← findDeclarationRanges? c | continue`), and in the module system declRangeExt exports no
+  ranges to importers (DeclarationRange.lean: exported := #[]). Fix declsIn: an imported module's order from
+  moduleData.constNames, not ranges. Its 75 importers were not built.
+- Rel.Lang.TestRelAttr (7) sEqDen: `@[rel den]` sees a non-thmInfo for a theorem in a module; findAsync? kind also
+  failed. Not re-pinned.
+
+## Measurements (Built Rel lines, module list build)
+- Allegory corefl_le_comp_self proof edit: 13 (Allegory + 12 plain files).
+- Prog linBodyMono proof edit: 6 (Prog + 5 plain files). An instance-field proof (line 952): 81, exposed body.
