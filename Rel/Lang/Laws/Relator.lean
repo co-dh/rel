@@ -4,6 +4,7 @@ public import Rel.Core.Relator
 public import Rel.Core.RelatorCat
 public import Rel.Core.Initial
 public import Rel.Lang.Den
+public import Rel.Lang.RowDen
 
 @[expose] public section
 
@@ -68,6 +69,16 @@ theorem forall₂_graph {α β : Type} (f : α → β) : List.Forall₂ (Core.Re
 
 @[rel_den] theorem mapDen_eq_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     mapDen T = Core.listRelator.map T := Core.Rel.ext (mapDen_all2 T)
+
+/-- The list relator is the row `mapRow` (the language's `F`): the law `#rel_compile` reify reads `listRelator.map T` by. -/
+theorem Prim.den_mapRow_listRelator {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
+    Prim.den mapRow (.arr A) (.arr B) [⟨A, B, T⟩] = Core.listRelator.map T := by
+  have ho : mapRow.objs (.arr A) (.arr B) [(A, B)] = some [A, B] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, mapRow]
+  rw [Prim.den_of_find (A := .arr A) (B := .arr B) (ss := [⟨A, B, T⟩]) (σ := [A, B]) (c := RowCode.map)
+    (D := fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) mapDen) rfl ho ⟨rfl, rfl⟩]
+  exact (dif_pos ⟨rfl, rfl⟩).trans (mapDen_eq_listRelator T)
 
 /-! ### `α = [nil, snoc]` is natural -/
 
