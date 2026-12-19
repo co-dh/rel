@@ -1,5 +1,5 @@
-import Rel.Programs.FrameJoinCalc
-import Rel.Programs.FrameStatCalc
+import Rel.Programs.FrameJoinCalc.Compile
+import Rel.Programs.FrameStatCalc.Compile
 
 rel_module
 

@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.FrameCalc
+import Rel.Programs.FrameCalc.Compile
 
 /-! The IO statements as plain Lean (`doc/rel-lean-subset.zh.typ` 其它语句), ported from `TestIO`'s `trades`: an
     `input t` is a parameter of each definition that reads it; a `test … where t ≜ L` is the definition applied to

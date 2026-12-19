@@ -1,4 +1,4 @@
-import Rel.Programs.FrameRandCalc
+import Rel.Programs.FrameRandCalc.Compile
 
 rel_module
 

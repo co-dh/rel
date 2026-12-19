@@ -1,4 +1,4 @@
-import Rel.Lang.TestFrameScale
+import Rel.Lang.TestFrameScale.Compile
 
 rel_module
 

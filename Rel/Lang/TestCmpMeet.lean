@@ -1,4 +1,4 @@
-import Rel.Programs.FrameCalc
+import Rel.Programs.FrameCalc.Compile
 
 rel_module
 

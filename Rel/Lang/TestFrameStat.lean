@@ -1,4 +1,4 @@
-import Rel.Programs.FrameStatCalc
+import Rel.Programs.FrameStatCalc.Compile
 
 rel_module
 

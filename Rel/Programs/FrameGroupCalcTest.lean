@@ -1,4 +1,4 @@
-import Rel.Programs.FrameGroupCalc
+import Rel.Programs.FrameGroupCalc.Compile
 
 rel_module
 

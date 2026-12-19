@@ -1,4 +1,4 @@
-import Rel.Lang.TestFrameQuery
+import Rel.Lang.TestFrameQuery.Compile
 
 rel_module
 

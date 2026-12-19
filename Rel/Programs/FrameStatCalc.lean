@@ -77,6 +77,4 @@ def describe (U : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ C) :
 /-- The days from `b` to `a`, at any date object `D`: each date read as its day count. -/
 def daysBetween (a b : Obj.long ⟶ D) : Obj.long ⟶ Obj.long := ⟨a ≫ (Row.«$» : D ⟶ Obj.long), b ≫ (Row.«$» : D ⟶ Obj.long)⟩ ≫ minus
 
-#rel_compile prog
-
 end Rel.Programs.FrameStatCalc

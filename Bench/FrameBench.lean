@@ -1,4 +1,4 @@
-import Rel.Lang.TestFrameBench
+import Rel.Lang.TestFrameBench.Compile
 
 rel_module
 

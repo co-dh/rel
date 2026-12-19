@@ -1,3 +1,1 @@
-# clm2-b3 handoff
-Done: all 9 B3 files ported; full build and make noreduce listban pointfree prelude-sync axioms rc 0 at c00f3fa.
-Left: hand-back report only.
+COMPILE-M2 handoff: commit b5c123d = step 1 (#rel_compile n from X; declsIn M keep in RelAttr; own M in RelCompile; rel_fuse ext+attr moved to RelAttr, checkFuse run per #rel_compile; linter exempts the made program) + Prelude split (Rel/Programs/Prelude/Lean/Compile.lean). Importers of Prelude.Lean that use #rel_compile now import Prelude.Lean.Compile. Left: the other modules.
