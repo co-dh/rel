@@ -61,25 +61,54 @@ meta def isCore (env : Environment) (n : Name) : Bool :=
   [n, n.getPrefix].any (isCoreStruct env) ||
     ((env.find? n).bind (·.type.getForallBody.getAppFn.constName?)).any (isCoreStruct env)
 
-/-- The declarations of the module `M` (the main one or an imported one) whose start position `keep` accepts,
-    in source order, auxiliary ones left out: internal names (matchers, `_proof`), constructors
-    and recursors, and what has no source range (equation lemmas). -/
-meta def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : CommandElabM (Array (Name × ConstantInfo)) := do
+/-- Each module's declarations for its importers, `(c, written)`: those written in the source (with a range) in source
+    order, then those a command generated (none), since Lean exports `declRangeExt` to no importer on the command line
+    and `constNames` is sorted by name. Names only, so an edit inside a body keeps the `.olean`. -/
+meta initialize declOrderExt : PersistentEnvExtension (Name × Bool) Unit Unit ←
+  registerPersistentEnvExtension {
+    mkInitial := pure (), addImportedFn := fun _ => pure (), addEntryFn := fun _ _ => ()
+    exportEntriesFnEx := fun env _ =>
+      let ranges := declRangeExt.toPersistentEnvExtension.getState env
+      let pos (n : Name) := ((ranges.find? n).map fun r => (r.range.pos.line, r.range.pos.column)).getD (0, 0)
+      let own := env.constants.map₂.foldl (fun a n _ => a.push n) #[]
+      let written := (own.filter ranges.contains).qsort fun a b => (pos a).1 < (pos b).1 || ((pos a).1 == (pos b).1 && (pos a).2 < (pos b).2)
+      let gen := (own.filter (!ranges.contains ·)).qsort Name.quickLt
+      let all := written.map (·, true) ++ gen.map (·, false)
+      -- an importer sees at the exported level only the declarations the module exports
+      let pub := all.filter ((env.setExporting true).contains ·.1)
+      { exported := pub, server := pub, «private» := all } }
+
+/-- The declarations of the module `M` (the main one or an imported one) written in its source, in source order,
+    those of the main module cut to the start positions `keep` accepts, auxiliary ones left out: internal names
+    (matchers, `_proof`), constructors and recursors, and what a command generated (no range of its own). A
+    declaration of an imported module with no record in its `declOrderExt` is an error naming it. -/
+meta def declsIn (M : Name) (keep : Option (Position → Bool) := none) : CommandElabM (Array (Name × ConstantInfo)) := do
   let env ← getEnv
-  let consts : List (Name × ConstantInfo) ← if M == env.mainModule then pure env.constants.map₂.toList else
-    let some d := env.getModuleIdx? M >>= (env.header.moduleData[·.toNat]?) | throwError "declsIn: {M} is neither the main module nor imported"
-    pure (d.constNames.zip d.constants).toList
+  let main := M == env.mainModule
+  unless main || keep.isNone do throwError "declsIn: {M} is imported; its declarations have no positions to cut by"
+  let (consts, order) : List (Name × ConstantInfo) × NameMap (Option Nat) ← if main then pure (env.constants.map₂.toList, {}) else
+    let some i := env.getModuleIdx? M | throwError "declsIn: {M} is neither the main module nor imported"
+    let some d := env.header.moduleData[i.toNat]? | throwError "declsIn: no module data for the imported {M}"
+    pure ((d.constNames.zip d.constants).toList, (declOrderExt.getModuleEntries env i).zipIdx.foldl
+      (fun m ((n, w), j) => m.insert n (if w then some j else none)) {})
   let mut out := #[]
   for (c, info) in consts do
     -- a `private` declaration's name is internal only by its `_private` prefix: read the name it was written with
     if (privateToUserName c).isInternalDetail then continue
     if info matches .ctorInfo _ | .recInfo _ then continue
     -- a `notation`/`infixl` declares its parser under the syntax kind it adds: Lean's syntax, no Rel declaration
-    if Parser.isValidSyntaxNodeKind (← getEnv) c then continue
-    let some dr ← findDeclarationRanges? c | continue
-    let p := dr.range.pos
-    if keep p then out := out.push (p.line, p.column, c, info)
-  -- `map₂` is a hash map: its order is no source order
+    if Parser.isValidSyntaxNodeKind env c then continue
+    -- an auxiliary recursor or `noConfusion` stands at its type, as `findDeclarationRanges?` places it
+    let k := if isAuxRecursor env c || isNoConfusion env c then c.getPrefix else c
+    if main then
+      let some dr ← findDeclarationRanges? k | continue
+      let p := dr.range.pos
+      if (keep.getD fun _ => true) p then out := out.push (p.line, p.column, c, info)
+    else
+      let some j := order.find? k | throwError "declsIn: `{c}` of {M} has no record in its module's declaration order \
+        (`declOrderExt`): {M} was built without `Rel.Lang.RelAttr`"
+      if let some j := j then out := out.push (j, 0, c, info)
+  -- `map₂` is a hash map and `constNames` sorted by name: neither order is the source order
   return (out.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.1 < b.2.1)).map (·.2.2)
 
 /-- The source positions of the file `fm` that lie in the byte range `rng`. -/
@@ -91,7 +120,7 @@ syntax (name := relModule) "rel_module" : command
 
 @[command_elab relModule] meta def elabRelModule : CommandElab := fun stx => do
   let env ← getEnv
-  let before ← declsIn env.mainModule (before (← getFileMap) ⟨0, stx.getPos?.getD 0⟩)
+  let before ← declsIn env.mainModule (some (before (← getFileMap) ⟨0, stx.getPos?.getD 0⟩))
   unless before.isEmpty do
     logErrorAt stx m!"rel_module: {(before.map (·.1)).qsort Name.lt} are declared before it and go unchecked; put `rel_module` first"
   modifyEnv (relModExt.addEntry · env.mainModule)
@@ -188,7 +217,7 @@ meta initialize registerBuiltinAttribute {
     let law := (stx.find? (·.isToken "law")).isSome
     let env ← getEnv
     if (stx.find? (·.isToken "den")).isSome then
-      unless (← getConstInfo decl) matches .thmInfo _ do
+      unless wasOriginallyTheorem env decl do
         throwError "@[rel den] `{decl}`: only a theorem is proved by a plain Lean proof; a definition is `@[rel]`"
       modifyEnv (denExt.addEntry · decl)
     if law && (`Rel.Programs).isPrefixOf env.mainModule then
@@ -306,7 +335,7 @@ meta partial def checkStep (fail : Syntax → String → MessageData → Command
     else if t.isOfKind ``Parser.Term.proj then
       let hs ← elabHeads t
       let env ← getEnv
-      unless hs.any fun h => directions.contains h || isCore env h || (isRel env h && !(env.find? h matches some (.thmInfo _))) do
+      unless hs.any fun h => directions.contains h || isCore env h || (isRel env h && !wasOriginallyTheorem env h) do
         fail t s!"projects to {hs.toList.eraseDups}, which is no direction of an ↔ or a Galois connection"
           m!"`{thm}`, calc step at {← line t}: `{t}` elaborates to {toString hs.toList.eraseDups}, no direction of an `↔` or a \
             Galois connection ({toString directions})"
@@ -314,7 +343,7 @@ meta partial def checkStep (fail : Syntax → String → MessageData → Command
     else if t.isOfKind ``Parser.Term.dotIdent then
       let hs ← elabHeads t
       let env ← getEnv
-      unless hs.any fun h => isCore env h || (isRel env h && !(env.find? h matches some (.thmInfo _))) do
+      unless hs.any fun h => isCore env h || (isRel env h && !wasOriginallyTheorem env h) do
         fail t s!"dot-identifier {t} elaborates to {hs.toList.eraseDups}, which is no Rel declaration"
           m!"`{thm}`, calc step at {← line t}: `{t}` elaborates to {toString hs.toList.eraseDups}, no Rel declaration"
     else if t.isOfKind choiceKind then
@@ -370,7 +399,7 @@ meta def progLinter : Linter where
     let some rng := stx.getRange? | return
     -- the program `#rel_compile` made is admitted by its registry entry
     let made := stx.isOfKind `Rel.Lang.Compile.relCompile
-    let decls := (← declsIn env.mainModule (before (← getFileMap) rng)).filter fun (c, _) =>
+    let decls := (← declsIn env.mainModule (some (before (← getFileMap) rng))).filter fun (c, _) =>
       !(made && (Expand.relRegistry.getState env).progs.any (·.1 == c))
     if !marked then
       for (c, _) in decls do
@@ -381,7 +410,7 @@ meta def progLinter : Linter where
     -- cited once marked `@[rel law]` (doc :202). Under `rel.coreCheck` every Rel.Core declaration is Rel, as a
     -- rel_module's are, and the package's `@[rel law]` names, which the Core module cannot import, are `coreLaws`.
     -- a term argument of a citation may use the vocabulary a statement does (`Sum.LiftRel`, `graph`)
-    let rel := fun n => isRel env n || (isCore env n && !(env.find? n matches some (.thmInfo _))) || coreVocab.contains n ||
+    let rel := fun n => isRel env n || (isCore env n && !wasOriginallyTheorem env n) || coreVocab.contains n ||
       core && (laws.contains n || (`Rel.Core).isPrefixOf (modOf env n))
     -- under `rel.coreCheck` a failure is recorded for the gate, with a rule text free of line numbers
     let fail (thm : Name) (s : Syntax) (rule : String) (m : MessageData) : CommandElabM Unit :=
@@ -390,11 +419,11 @@ meta def progLinter : Linter where
     for (c, info) in decls do
       if core then
         -- the obligations are the theorems; a Core definition is pointwise by design (`Rel.comp`)
-        unless info matches .thmInfo _ do continue
+        unless wasOriginallyTheorem env c do continue
         coreLog.modify (·.push (c, none))
       if let some (r, m) ← liftTermElabM (vocabError? c fun n => rel n || isCore env n || coreVocab.contains n) then
         fail c stx r m
-      if info matches .thmInfo _ then thms := thms.push c
+      if wasOriginallyTheorem env c then thms := thms.push c
     for thm in thms do
       -- a Rel theorem is written as one: one a `structure`, `instance` or attribute generated is reported, never skipped
       let some d := stx.find? (·.isOfKind ``Parser.Command.theorem) | do

@@ -31,7 +31,7 @@ meta def own (stx : Syntax) (M : Name) : CommandElabM (List Name) := do
   -- a `noncomputable` declaration is a spec no program runs: no table of its own, each use reads its body (`term`)
   -- the main module's declarations stop at the command; an imported module's are all before it
   let fm ← getFileMap
-  let keep := if M == env.mainModule then before fm ⟨0, stx.getPos?.getD 0⟩ else fun _ => true
+  let keep := if M == env.mainModule then some (before fm ⟨0, stx.getPos?.getD 0⟩) else none
   return ((← declsIn M keep).toList.map (·.1)).filter fun c =>
     !isInstanceCore env c && !progs.any (·.1 == c) && !isNoncomputable env c
 
@@ -581,10 +581,11 @@ meta def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
   -- a universe or an element is read with its object
   if pt.uni.any (·.2.1 == d) || pt.elems.any (·.2.1 == d) then return none
   if let some s ← schemaDecl? d then return some s
-  match ← getConstInfo d with
+  let ci ← getConstInfo d
   -- a law `c(ps)° = c'(ps)` (`convs`), the Lean kernel's: its object variables the `Obj` binders, its parameters the
   -- explicit relations, each side applied to them in order; any other theorem is no declaration of the program
-  | .thmInfo i => forallTelescope i.type fun xs t => do
+  -- (a module exports a theorem as an axiom: the kind is the declared one, `wasOriginallyTheorem`)
+  if wasOriginallyTheorem (← getEnv) d then return ← forallTelescope ci.type fun xs t => do
     let some (_, l, r) := t.consumeMData.eq? | return none
     let (``flip, #[_, _, _, l]) := l.consumeMData.getAppFnArgs | return none
     let mut vars : List (Lean.Expr × String) := []
@@ -605,6 +606,7 @@ meta def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
         | throwError "#rel_compile: `{d}`: its parameter {p} is no relation `A ⟶ B`"
       return ({ name := short (← getFVarLocalDecl p).userName, ty := some (← oexp d vars a, ← oexp d vars b) } : Param)
     return some (.«theorem» {} (short d) params (.conv {} l) r true none [] [] (some ({}, d, [])) true)
+  match ci with
   | .defnInfo i => lambdaTelescope i.value fun xs body => do
     let mut vars : List (Lean.Expr × String) := []
     let mut ps : List Lean.Expr := []
@@ -716,7 +718,8 @@ meta def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Progr
   let ths := (relExt.getState env).foldl (fun a n law => if law then a.push n else a) #[] ++ mods.toArray.flatMap (·.2.constNames)
   ths.toList.eraseDups.filterMapM fun c => do
     if own.contains c then return none
-    let some (.thmInfo i) := env.find? c | return none
+    let some i := env.find? c | return none
+    unless wasOriginallyTheorem env c do return none
     -- the head of the left side's converse, read before the telescope: most theorems are no converse law
     let some (_, l, _) := i.type.getForallBody.consumeMData.eq? | return none
     let (``flip, #[_, _, _, x]) := l.consumeMData.getAppFnArgs | return none
@@ -941,8 +944,8 @@ meta def leafLaws : MetaM (NameMap (List Name)) := do
   return env.constants.map₂.foldl (init := imp) fun m n ci => leafAdd env m n ci
 where
   leafAdd (env : Environment) (m : NameMap (List Name)) (n : Name) (ci : ConstantInfo) : NameMap (List Name) := Id.run do
-    let .thmInfo i := ci | return m
-    let some (_, l, r) := i.type.getForallBody.eq? | return m
+    unless wasOriginallyTheorem env n do return m
+    let some (_, l, r) := ci.type.getForallBody.eq? | return m
     let h := r.getAppFn.constName?.getD .anonymous
     -- a word law (`@[rel law]`, `lhs = fun …`: a word whose Lean body has no head) reads its headless right side as its
     -- left side, a term of the language; any other equation is no row

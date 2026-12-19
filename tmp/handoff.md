@@ -1,27 +1,11 @@
-# MODULE-ALL handoff
+# MODULE-ALL handoff (part 3)
 
-## Done (gates/ToModule.lean)
-- `--plan <files> -- <evaluating modules>`: plain = evaluators no imported non-evaluator needs, plus roots importing a
-  plain file; every other plain file becomes a module with each line number kept (`module`/`public`/section on the
-  import lines, so `#guard_msgs` texts quoting a line stay identical).
-- Keyed-attribute declarations (`term_elab`, `command_elab`, ...) get `meta` (addMetaKw, through `in`/`mutual`).
-- Already-module files imported by converted files get `@[expose]` on their `public section`.
-- `--meta-closure <file>` after its imports are built: elaborates with `compiler.relaxedMetaCheck`, closes `meta` both
-  ways over the definitions, maps internal/hygienic names to their owner, adds `public meta import` for imported refs.
+## Done
+- RelAttr.declsIn: imported module order from `declOrderExt` (exported (name, written) list, source order of the
+  declarations with a range, then generated ones); a name with no record is an error naming it. Prelude.Lean.Compile
+  green.
+- Theorem tests read `wasOriginallyTheorem` (a module exports a theorem as an axiom): RelAttr (7 sites),
+  RelCompile decl/convs/leafLaws, Embed fold. TestRelAttr (7) message is the old one.
 
-## Reproduce
-git checkout efebebe -- Rel Bench test; lean --run gates/ToModule.lean --plan @/data/tmp/mx/plan-files.txt -- @/data/tmp/mx/plan-evals.txt;
-then build the module list and run --meta-closure on each module lake marks failed, until none changes
-(Export, RelAttr, LitDen, RelCompile).
-
-## Left (2 modules red)
-- Rel.Programs.Prelude.Lean.Compile: #rel_compile prints nothing. RelAttr.declsIn skips every declaration with no
-  range (`let some dr ← findDeclarationRanges? c | continue`), and in the module system declRangeExt exports no
-  ranges to importers (DeclarationRange.lean: exported := #[]). Fix declsIn: an imported module's order from
-  moduleData.constNames, not ranges. Its 75 importers were not built.
-- Rel.Lang.TestRelAttr (7) sEqDen: `@[rel den]` sees a non-thmInfo for a theorem in a module; findAsync? kind also
-  failed. Not re-pinned.
-
-## Measurements (Built Rel lines, module list build)
-- Allegory corefl_le_comp_self proof edit: 13 (Allegory + 12 plain files).
-- Prog linBodyMono proof edit: 6 (Prog + 5 plain files). An instance-field proof (line 952): 81, exposed body.
+## Left
+- Full module build (/data/tmp/mx/mods.txt, log /data/tmp/job/ma10.log), item 3 report, two measurements.

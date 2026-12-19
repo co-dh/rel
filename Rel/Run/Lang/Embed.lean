@@ -1484,9 +1484,9 @@ def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeart
   -- a relator's map is a reducible `abbrev` (`genRel`): the same term to a reducible match, nothing to fold
   -- a theorem's `t.rel` (the scope names it too) has no body to fold
   let defs ← cs.filterMapM fun (c, p) => do
+    if wasOriginallyTheorem (← getEnv) c then return none
     match ← getConstInfo c with
     | .defnInfo i => return if (← getReducibilityStatus c) == .reducible then none else some (i.value.approxDepth, i, p)
-    | .thmInfo _ => return none
     | _ => throwError "#rel_compile: fold: `{c}` is neither a definition nor a theorem"
   for (_, i, p) in defs.toArray.qsort (·.1 < ·.1) do
     s ← withCurrHeartbeats <| Meta.lambdaTelescope i.value fun bs b => do
