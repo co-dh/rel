@@ -1052,6 +1052,17 @@ def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List 
     (← mkDecideProof (← mkEq zs ws))
   return { s := mkAppN (mkConst ``Tm.val) #[oA, oB, T], p := some (← mkEqTrans law rows) }
 
+/-- `fun x y => b` whose body, with reducible definitions unfolded (`>` is `<` flipped), is a head applied to `y` then `x`:
+    the relation `fun a b => head a b`, of which `e` is the converse. -/
+def converse? (e : Lean.Expr) : MetaM (Option Lean.Expr) :=
+  lambdaBoundedTelescope e 2 fun xs b => do
+    let #[x, y] := xs | return none
+    let b ← whnfR b
+    let as := b.getAppArgs
+    unless as.size ≥ 2 && as[as.size - 2]! == y && as[as.size - 1]! == x do return none
+    let e' ← mkLambdaFVars #[y, x] (mkAppN b.getAppFn as)
+    return if (e'.find? fun a => a.isFVar && xs.contains a).isSome then none else some e'
+
 /-- `e : A ⟶ B` read as a term `s : Tm A B` with `s.den ρ = e`; a subterm no rule reads is an error naming `c.d`. -/
 partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   let e := e.consumeMData.headBeta
@@ -1069,7 +1080,13 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     return ← lit c.d c.ps (← c.objs) e A B pairs
   let (f, as) := (e.getAppFn, e.getAppArgs)
   -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
-  let some h := f.constName? | leaf c e A B fail
+  let some h := f.constName? | do
+    -- `fun x y => x > y`: its body unfolds (reducibly) to the order with its arguments swapped, so it is the converse of
+    -- `fun a b => a < b`, equal by `rfl`
+    if let some e' ← converse? e then
+      let o ← go c e' B A
+      return { s := tm ``Tm.conv #[B, A, o.s], p := ← cong (← mkAppM ``flip #[e']) [(3, o)] }
+    leaf c e A B fail
   let ex ← Compile.explicit f as
   let pos (x : Lean.Expr) : Nat := (as.toList.idxOf? x).getD as.size
   let node (s : Lean.Expr) (kids : List (Lean.Expr × Out)) : MetaM Out := do
@@ -1195,6 +1212,11 @@ where
         let byRfl : MetaM Bool := do
           let some (_, a, _) := t.eq? | return false
           m.mvarId!.assign (← mkExpectedTypeHint (← mkEqRefl a) t); return true
+        -- an equation of two different constructors (`A = .long` at a product object) is false: the next law, since the
+        -- proofs below are checked only by the kernel
+        if let some (_, a, b) := t.eq? then
+          if let (some ca, some cb) := (← isConstructorApp? (← whnf a), ← isConstructorApp? (← whnf b)) then
+            if ca.name != cb.name then ok := false; break
         unless !t.hasExprMVar && ((← try isDefEq m (← mkDecideProof t) catch _ => pure false) || (← byRfl)) do ok := false; break
       unless ok do st.restore; continue
       let args ← sems (← instantiateMVars ss)

@@ -278,4 +278,48 @@ theorem Prim.den_splitRow_on (r : Bool) (B N : Obj)
       List.eraseDupsBy.loop, List.lookup, splitRow]
   exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
 
+/-- The bare order of `long` (`Obj.instLinearOrder`, an object variable `A` read at `.long`) is the row `cmpRelRow` at
+    the universe `𝟙`: `<` is `ordRelDen true A 𝟙`, `≤` is `ordRelDen false A 𝟙`, `>` its converse (the right sides
+    are what the prelude's `asc` writes). Only at `i64`, where `ltAt` is Lean's order; other atoms order by `ordNum`. -/
+theorem ordRelDen_one_lt (A : Obj) (h : A = .long) : ordRelDen true A (𝟙 _) = fun x y : A.El => x < y := by
+  subst h; funext a b; apply propext
+  refine (ltDen_iff .i64 (𝟙 _) a b).trans ?_
+  exact ⟨fun ⟨_, _, h⟩ => (Obj.lt_atom .i64 a b).2 h, fun h => ⟨⟨a, rfl⟩, ⟨b, rfl⟩, (Obj.lt_atom .i64 a b).1 h⟩⟩
+
+theorem ordRelDen_one_le (A : Obj) (h : A = .long) : ordRelDen false A (𝟙 _) = fun x y : A.El => x ≤ y := by
+  subst h; funext a b; apply propext
+  refine (leqDen_iff .i64 (𝟙 _) a b).trans ?_
+  show _ ↔ (a = b ∨ Obj.lt .long a b)
+  refine ⟨fun ⟨_, _, h⟩ => ?_, fun h => ⟨⟨a, rfl⟩, ⟨b, rfl⟩, ?_⟩⟩
+  · rcases lt_or_eq_of_le (show a ≤ b from h) with h | h
+    exacts [.inr ((Obj.lt_atom .i64 a b).2 h), .inl h]
+  · rcases h with rfl | h
+    exacts [le_rfl, ((Obj.lt_atom .i64 a b).1 h).le]
+
+/-- `<` / `≤` of `long` as the row `cmpRelRow s` given the universe `𝟙` (`#rel_compile` reify reads a bare order by it; `>`
+    is read as the converse of its `<`). `hf` holds by unfolding at the literal flag. -/
+theorem Prim.den_cmpRelRow_one_lt (A : Obj) (hA : A = .long)
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow true).sym) = some ⟨⟨ordSym true, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen true (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow true) A A [⟨A, A, 𝟙 _⟩] = fun x y : A.El => x < y := by
+  subst hA
+  have ho : (cmpRelRow true).objs .long .long [(.long, .long)] = some [.long] := by
+    simp [Prim.objs, Option.orElse, cmpRelRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (ordRelDen_one_lt _ rfl)
+
+theorem Prim.den_cmpRelRow_one_le (A : Obj) (hA : A = .long)
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow false).sym) = some ⟨⟨ordSym false, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen false (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow false) A A [⟨A, A, 𝟙 _⟩] = fun x y : A.El => x ≤ y := by
+  subst hA
+  have ho : (cmpRelRow false).objs .long .long [(.long, .long)] = some [.long] := by
+    simp [Prim.objs, Option.orElse, cmpRelRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (ordRelDen_one_le _ rfl)
+
 end Rel.Lang
