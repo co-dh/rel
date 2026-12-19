@@ -1,6 +1,6 @@
 module public import Rel.Lang.RelCompile
-
- public meta import Rel.Lang.RelCompile   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean @[expose] public section
+public import Rel.Lang.PreludeLeanDen
+public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Lang.PreludeLeanDen public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! `#rel_compile` in a `rel_module`: the module's plain declarations compiled and run as a `rel_program`. -/
 

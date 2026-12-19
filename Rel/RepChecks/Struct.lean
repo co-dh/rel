@@ -1,5 +1,5 @@
 module public import Rel.RepChecks.Canon
- public meta import Rel.RepChecks.Canon  public import Rel.Run.Struct public meta import Rel.Run.Struct @[expose] public section
+public import Rel.RepStruct public meta import Rel.RepChecks.Canon public meta import Rel.RepStruct @[expose] public section
 
 /-! The `#guard` checks of `Rel.RepStruct`, kept outside the module: a `#guard` runs compiled code, whose IR a `module` does not export (PLAN perf9e). -/
 

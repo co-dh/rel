@@ -1,8 +1,8 @@
 module
 
 
-public import Rel.Kernel.Coc
 
+public import Rel.Kernel.Scan
 
 
 

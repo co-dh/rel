@@ -1,4 +1,4 @@
-module   public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! A `ν` whose body `s ∩ (t ∩ (A\(Z e)))` has a second conjunct `t` free of the variable besides `s`, with
     `s ⋢ t`: its fixed point is below both, whichever way the conjuncts are nested. -/

@@ -1,6 +1,6 @@
 module
 
-
+public import Rel.Run.Lang.Gen
 
 
 
@@ -16,7 +16,7 @@ public import Rel.Run.Where
 public import Rel.Run.Cata
 public import Rel.Run.TreeMap
 public import Rel.Run.Pull
-public import Rel.Run.Distinct public import Rel.Run.Lang.Syntax
+public import Rel.Run.Distinct public import Rel.Run.Lang.Syntax public meta import Rel.Run.Lang.Syntax
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

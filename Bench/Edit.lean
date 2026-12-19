@@ -1,4 +1,4 @@
-module  public import Rel.Programs.Edit public import Rel.Lang.RelCompile @[expose] public section
+module public import Rel.Programs.Edit.Compile @[expose] public section
 
 rel_module
 

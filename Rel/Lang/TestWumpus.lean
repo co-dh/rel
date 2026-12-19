@@ -1,4 +1,4 @@
-module public import Rel.Programs.Wumpus.Compile public meta import Rel.Programs.Wumpus.Compile public import Rel.Programs.Wumpus public meta import Rel.Programs.Wumpus @[expose] public section
+module public import Rel.Programs.Wumpus.Compile public meta import Rel.Programs.Wumpus.Compile @[expose] public section
 
 rel_module
 

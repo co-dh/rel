@@ -1,5 +1,5 @@
-module 
-   public import Rel.Programs.FrameJoinCalc public meta import Rel.Programs.FrameJoinCalc public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Programs.FrameStatCalc public meta import Rel.Programs.FrameStatCalc @[expose] public section
+module public import Rel.Programs.FrameJoinCalc.Compile
+public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
 rel_module
 

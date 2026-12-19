@@ -4,7 +4,7 @@ public import Rel.Lang.GenKFold
 
 
 public import Rel.Run.Lang.Elab
-import all Init.Data.Array.Basic public import Rel.Run.Lang.Gen
+import all Init.Data.Array.Basic
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

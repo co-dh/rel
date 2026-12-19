@@ -1,4 +1,4 @@
-module   public import Rel.Programs.Blocks public meta import Rel.Programs.Blocks public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
+module public import Rel.Programs.Blocks.Compile public meta import Rel.Programs.Blocks.Compile @[expose] public section
 
 rel_module
 

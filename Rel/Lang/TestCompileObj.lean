@@ -1,5 +1,5 @@
 module public import Rel.Lang.RelCompile
- public meta import Rel.Lang.RelCompile  @[expose] public section
+public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! `#rel_compile` objects and literals: a range object, an object of named elements (element `i` is the code `i`),
     and a literal at a float atom. -/

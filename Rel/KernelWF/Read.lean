@@ -1,23 +1,23 @@
-module 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- public import Rel.Run.Order public import Rel.Core.Rel @[expose] public section
+module public import Rel.Kernel.Dep.Monadic
+public import Rel.Kernel.Scan
+public import Rel.Kernel.Structural
+public import Rel.KernelSpec.Alp
+public import Rel.KernelSpec.AlpConcat
+public import Rel.KernelSpec.Chain
+public import Rel.KernelSpec.Elementwise
+public import Rel.KernelSpec.Encoding
+public import Rel.KernelSpec.EwEnc
+public import Rel.KernelSpec.Gather
+public import Rel.KernelSpec.Grade
+public import Rel.KernelSpec.Group
+public import Rel.KernelSpec.Ids
+public import Rel.KernelSpec.ScanOver
+public import Rel.KernelSpec.Search
+public import Rel.KernelSpec.Structural
+public import Rel.KernelSpec.SymFind
+public import Rel.ObjOrder
+public import Rel.Run.Core
+public import Rel.Rep @[expose] public section
 
 /-! Read lemmas of the run path's own definitions (`Enc.get`, `Enc.raw`, `ValsB.row`, the foR block layout, the
     symbol id widths), kept from the deleted `Rel.KernelWF.*` modules whose other contents were about the old layer.

@@ -3,7 +3,7 @@ module
 
 public import Rel.RepTabComp
 
-public import Rel.Lang.Den public import Rel.KernelSpec.Elementwise
+public import Rel.Lang.Den
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

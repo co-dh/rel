@@ -353,7 +353,7 @@ partial def minImports (db gapFile : String) (files : List String) : IO Unit := 
   let uses ← indexUses db
   let gaps := (← IO.FS.readFile gapFile).splitOn "\n" |>.filterMap fun l =>
     match (l.splitOn "--")[0]!.trimAscii.toString.splitOn " " |>.filter (· ≠ "") with
-    | [a, b] => some (a.toName, b.toName) | _ => none
+    | [a, b] => some (a.toName, if b == "*" then .mkSimple b else b.toName, false) | [a, b, "meta"] => some (a.toName, b.toName, true) | _ => none
   let mut hdrs : Std.HashMap Name (String × Bool × Array Imp) := {}
   for p in files do
     let m ← moduleNameOfFileName p (some (← IO.currentDir))
@@ -397,20 +397,26 @@ partial def minImports (db gapFile : String) (files : List String) : IO Unit := 
       let mut s : NameSet := NameSet.empty.insert m
       for i in is do s := s.union (← reachOf i.m)
       reach.modify (·.insert m s); log.modify (·.push s!"keep {m}: no use row"); return
-    let gm := gaps.filterMap fun (a, b) => if a == m then some b else none
+    let gm := gaps.filterMap fun (a, b, _) => if a == m then some b else none
+    let mg := gaps.filterMap fun (a, b, k) => if a == m && k then some b else none
+    -- gap `<module> *`: the build needs the whole old import closure (names read as strings, opened namespaces)
+    let star := gm.any (· == .mkSimple "*")
+    let gm := if star then gm ++ (is.filter (hdrs.contains ·.m)).toList.map (·.m) else gm
     let need : NameSet := gm.foldl (fun s n => s.insert n) us
     let need := need.toList.foldl (init := (∅ : NameSet)) fun s n => if n.getRoot == `Init || n == m then s else s.insert n
     -- a module the index names without an .olean (`bad`) is no import
     let need := need.toList.foldl (init := (∅ : NameSet)) fun s n => if hdrs.contains n || found.contains n then s.insert n else s
     let pneed := need.toList.filter hdrs.contains
+    -- a needed module that is no old import (reached through one) has no reach yet
+    for n in pneed do visit n (fuel - 1)
     let mut red : NameSet := {}
     for n in pneed do
       let mut covered := false
       for k in pneed do
         if k != n && (← reachOf k).contains n then covered := true
       unless covered do red := red.insert n
-    -- an `import all` of a project module is kept as written
-    for i in is do if i.isAll && hdrs.contains i.m then red := red.insert i.m
+    -- an `import all` of a project module, and every old import under a `*` gap, is kept as written
+    for i in is do if (i.isAll || star) && hdrs.contains i.m then red := red.insert i.m
     let keepExt := is.filter fun i => !hdrs.contains i.m
     let mut cover : NameSet := NameSet.empty.insert m
     for n in red.toList do cover := cover.union (← reachOf n)
@@ -425,11 +431,14 @@ partial def minImports (db gapFile : String) (files : List String) : IO Unit := 
     -- a `meta` import of a module the file uses is not covered by a plain path: the code runs at elaboration
     let drops := is.filter fun i => hdrs.contains i.m && !red.contains i.m && !(i.isMeta && need.contains i.m)
     let adds := red.toList.filter (!has ·) ++ newExt.toList
-    if drops.isEmpty && adds.isEmpty then return
+    -- a gap marked `meta`: the code the file runs at elaboration needs the module at the meta phase
+    let metaAdds := mg.filter fun n => !is.any (fun i => i.m == n && i.isMeta) && !(adds.contains n && evaluating)
+    if drops.isEmpty && adds.isEmpty && metaAdds.isEmpty then return
     let some last := is.back? | throw <| .userError s!"{p}: no imports"
     let q := if isMod then "public " else ""
     let ins := adds.foldl (init := "") fun s n =>
       s ++ s!" {q}import {n}" ++ (if evaluating && isMod then s!" public meta import {n}" else "")
+    let ins := ins ++ metaAdds.foldl (init := "") fun s n => s ++ s!" public meta import {n}"
     let es := (drops.map fun i => (i.lo, i.hi, "")) ++ (if ins.isEmpty then #[] else #[(last.hi, last.hi, ins)])
     edits.modify (·.push (p, es))
     log.modify (·.push s!"{m}: -{drops.toList.map (·.m)} +{adds}")

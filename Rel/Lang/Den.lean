@@ -19,7 +19,7 @@ public import Rel.Core.Fix
 
 
 public import Rel.Lang.Alpha
-public import Mathlib.Data.List.Forall2 public import Rel.Kernel.Elementwise
+public import Mathlib.Data.List.Forall2
 
 -- exposed: every def body is a spec a downstream `rfl`/`decide`/`simp` may unfold (PLAN W.8)
 @[expose] public section

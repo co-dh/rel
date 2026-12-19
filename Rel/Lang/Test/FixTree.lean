@@ -1,5 +1,5 @@
-module 
-public import Rel.Lang.Laws.Tree  public meta import Rel.Lang.Laws.Tree public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
+module public import Rel.Programs.Prelude.Lean.Compile
+public import Rel.Lang.Laws.Tree public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.Tree @[expose] public section
 
 rel_module
 

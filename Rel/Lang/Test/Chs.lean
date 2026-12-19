@@ -1,6 +1,6 @@
-module 
+module public import Rel.Programs.Prelude.Lean.Compile
 -- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
-   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
+public import Rel.Lang.PreludeLeanDen public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.PreludeLeanDen @[expose] public section
 
 rel_module
 

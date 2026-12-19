@@ -1,7 +1,7 @@
 module public import Rel.Lang.RelCompile
-
+public import Rel.Programs.Prelude.Lean.Compile
 -- `perm° = perm` (`permRecip`), which `#rel_compile` reads for the converse of `perm`
- public meta import Rel.Lang.RelCompile   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean @[expose] public section
+public import Rel.Lang.PreludeLeanDen public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.PreludeLeanDen @[expose] public section
 
 /-! # Minimum tardiness
 

@@ -1,4 +1,4 @@
-module   public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Programs.FrameRandCalc public meta import Rel.Programs.FrameRandCalc @[expose] public section
+module public import Rel.Programs.FrameRandCalc.Compile public meta import Rel.Programs.FrameRandCalc.Compile @[expose] public section
 
 rel_module
 

@@ -1,6 +1,6 @@
 module public import Rel.Lang.RelCompile
-
- public meta import Rel.Lang.RelCompile   @[expose] public section
+public import Rel.Programs.PartyCalc
+public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.PartyCalc public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 namespace Rel.Programs.companyParty
 open Rel Rel.Prog Rel.Prelude
