@@ -1190,7 +1190,12 @@ where
       for m in ms do
         if (← m.mvarId!.isAssigned) || !(← isProp (← inferType m)) then continue
         let t ← instantiateMVars (← inferType m)
-        unless !t.hasExprMVar && (← try isDefEq m (← mkDecideProof t) catch _ => pure false) do ok := false; break
+        -- an equation between closed terms no `Decidable` instance decides (`hf` on `rowDens`, `ho` on `Prim.objs`) is
+        -- cited as `rfl`: Meta's unifier does not unfold string and list tests that far, the kernel checks it at `d.src`
+        let byRfl : MetaM Bool := do
+          let some (_, a, _) := t.eq? | return false
+          m.mvarId!.assign (← mkExpectedTypeHint (← mkEqRefl a) t); return true
+        unless !t.hasExprMVar && ((← try isDefEq m (← mkDecideProof t) catch _ => pure false) || (← byRfl)) do ok := false; break
       unless ok do st.restore; continue
       let args ← sems (← instantiateMVars ss)
       let os ← args.mapM fun (X, Y, T) => do return (X, Y, T, ← go c T X Y)

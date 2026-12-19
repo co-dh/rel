@@ -245,24 +245,37 @@ theorem Prim.den_succRow_on (A : Obj) : Prim.den succRow A A [] = succOn A := by
       List.eraseDupsBy.loop, List.lookup, succRow]
   exact Prim.den_of_find (c := ⟨"succ", fun σ => (σ₁ σ, σ₁ σ)⟩) (D := fun σ _ => succOn (σ₁ σ)) rfl ho ⟨rfl, rfl⟩
 
-/-- The word `plus`'s row at any `A`: `arithRow "plus"` means `stepOn add A` (`Prog.plus`). -/
-theorem Prim.den_plusRow_on (A : Obj) : Prim.den (arithRow "plus") (.prod A A) A [] = stepOn Kernel.Ew.add A := by
-  have ho : (arithRow "plus").objs (.prod A A) A [] = some [A] := by
+/-- The row name of the value verb `k` of `arithOps`: the reader of `stepOn k A` is given `k`, the row is named by it. -/
+def arithSym (k : UInt8) : String := ((arithOps.find? (·.2 == k)).map (·.1)).getD ""
+
+/-- A value verb `k` of `arithOps` at any `A` (`plus`, `*`, `div`, …): `stepOn k A`; `hf` and `ho` hold by unfolding
+    at each verb and object (the kernel checks them where `#rel_compile` reify cites the law). -/
+theorem Prim.den_arithRow_on (k : UInt8) (A : Obj)
+    (hf : rowDens.find? (·.1.sym == (arithRow (arithSym k)).sym) =
+      some ⟨⟨arithSym k, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩)
+    : Prim.den (arithRow (arithSym k)) (.prod A A) A [] = stepOn k A := by
+  have ho : (arithRow (arithSym k)).objs (.prod A A) A [] = some [A] := by
     simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup, arithRow]
-  exact Prim.den_of_find (c := ⟨"plus", fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩) (D := fun σ _ => stepOn Kernel.Ew.add (σ₁ σ))
-    rfl ho ⟨rfl, rfl⟩
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
 
-/-- The words `<`, `≤`'s row at any `A` given the universe `U`: `cmpRelRow s` means `ordRelDen s A U` (`Prog.leq`). -/
-theorem Prim.den_cmpRelRow_on (s : Bool) (A : Obj) (U : _root_.Rel (Obj.El A) (Obj.El A)) :
-    Prim.den (cmpRelRow s) A A [⟨A, A, U⟩] = ordRelDen s A U := by
-  have ho : (cmpRelRow s).objs A A [(A, A)] = some [A] := by
+/-- `mix` at any `A`: `mixOn A`. -/
+theorem Prim.den_mixRow_on (A : Obj)
+    (hf : rowDens.find? (·.1.sym == mixRow.sym) = some ⟨⟨"mix", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => mixOn (σ₁ σ)⟩)
+    : Prim.den mixRow A A [] = mixOn A := by
+  have ho : mixRow.objs A A [] = some [A] := by
     simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup, cmpRelRow]
-  have hf : rowDens.find? (·.1.sym == (cmpRelRow s).sym) =
-      some ⟨⟨ordSym s, fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen s (σ₁ σ))⟩ := by
-    cases s <;> rfl
-  rw [Prim.den_of_find (A := A) (B := A) (ss := [⟨A, A, U⟩]) (σ := [A]) hf ho ⟨rfl, rfl⟩]
-  exact dif_pos ⟨rfl, rfl⟩
+      List.eraseDupsBy.loop, List.lookup, mixRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
+/-- `splitAt`/`rsplitAt` at any `B`, `N`: `splitOn r B N`. -/
+theorem Prim.den_splitRow_on (r : Bool) (B N : Obj)
+    (hf : rowDens.find? (·.1.sym == (splitRow r).sym) = some ⟨⟨(splitRow r).sym, fun σ =>
+      (.prod (.arr (σ₁ σ)) (σ₂ σ), .prod (.arr (σ₁ σ)) (.arr (σ₁ σ)))⟩, fun σ _ => splitOn r (σ₁ σ) (σ₂ σ)⟩)
+    : Prim.den (splitRow r) (.prod (.arr B) N) (.prod (.arr B) (.arr B)) [] = splitOn r B N := by
+  have ho : (splitRow r).objs (.prod (.arr B) N) (.prod (.arr B) (.arr B)) [] = some [B, N] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, splitRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
 
 end Rel.Lang
