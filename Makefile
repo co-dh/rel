@@ -122,10 +122,10 @@ index:
 	CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(LIBS) $(BENCH)
 	CAP_MEM_MB=$(MEM) $(LR) index
 
-# a reflink copy of .lake, index included, at /data/tmp/lake-snap/<sha>: a worktree dispatch takes the newest one as its
-# base and seeds from it (cc-guard), so its first build replays; run it after a green `make check` on a committed HEAD
-SNAP     = /home/dh/.local/bin/cc-guard snap $(CURDIR) $(LIBS) RelBench
-snap: main-only
+# a reflink copy of .lake, index included, at /data/tmp/lake-snap/<sha>: a worktree dispatch seeds from the nearest
+# snapshot below its base (cc-guard), so its first build replays; any checkout snaps its own green index
+SNAP     = /home/dh/.local/bin/cc-guard snap $(CURDIR) $(LIBS) $(BENCH)
+snap: index
 	$(GATE)
 	$(SNAP)
 

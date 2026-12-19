@@ -236,4 +236,155 @@ simproc_decl lamMem (Relation.Comp _ _) := fun e => do
 
 attribute [rel_den] lamMem
 
+/-! ### The rows of the words at every object (`#rel_compile` reify reads a word by the law whose right side it is) -/
+
+/-- The word `succ`'s row at any `A`: `succRow` means `succOn A` (`Prog.succ U = U ≫ succOn A ≫ U`). -/
+theorem Prim.den_succRow_on (A : Obj) : Prim.den succRow A A [] = succOn A := by
+  have ho : succRow.objs A A [] = some [A] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, succRow]
+  exact Prim.den_of_find (c := ⟨"succ", fun σ => (σ₁ σ, σ₁ σ)⟩) (D := fun σ _ => succOn (σ₁ σ)) rfl ho ⟨rfl, rfl⟩
+
+/-- The row name of the value verb `k` of `arithOps`: the reader of `stepOn k A` is given `k`, the row is named by it. -/
+def arithSym (k : UInt8) : String := ((arithOps.find? (·.2 == k)).map (·.1)).getD ""
+
+/-- A value verb `k` of `arithOps` at any `A` (`plus`, `*`, `div`, …): `stepOn k A`; `hf` and `ho` hold by unfolding
+    at each verb and object (the kernel checks them where `#rel_compile` reify cites the law). -/
+theorem Prim.den_arithRow_on (k : UInt8) (A : Obj)
+    (hf : rowDens.find? (·.1.sym == (arithRow (arithSym k)).sym) =
+      some ⟨⟨arithSym k, fun σ => (.prod (σ₁ σ) (σ₁ σ), σ₁ σ)⟩, fun σ _ => stepOn k (σ₁ σ)⟩)
+    : Prim.den (arithRow (arithSym k)) (.prod A A) A [] = stepOn k A := by
+  have ho : (arithRow (arithSym k)).objs (.prod A A) A [] = some [A] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, arithRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
+/-- `mix` at any `A`: `mixOn A`. -/
+theorem Prim.den_mixRow_on (A : Obj)
+    (hf : rowDens.find? (·.1.sym == mixRow.sym) = some ⟨⟨"mix", fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ _ => mixOn (σ₁ σ)⟩)
+    : Prim.den mixRow A A [] = mixOn A := by
+  have ho : mixRow.objs A A [] = some [A] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, mixRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
+/-- `cmpRelRow s` (`≤`, `<` on a universe) at any `A` given `U`: `ordRelDen s A U` (`Prog.leq`, `Prog.lt`). -/
+theorem Prim.den_cmpRelRow_on (s : Bool) (A : Obj) (U : _root_.Rel (Obj.El A) (Obj.El A)) :
+    Prim.den (cmpRelRow s) A A [⟨A, A, U⟩] = ordRelDen s A U := by
+  have ho : (cmpRelRow s).objs A A [(A, A)] = some [A] := by
+    simp [Prim.objs, Option.orElse, cmpRelRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == (cmpRelRow s).sym) =
+      some ⟨⟨ordSym s, fun σ => (σ₁ σ, σ₁ σ)⟩, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen s (σ₁ σ))⟩ := by
+    cases s <;> rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  exact Sem.one_of _ U ⟨rfl, rfl⟩
+
+/-- `splitAt`/`rsplitAt` at any `B`, `N`: `splitOn r B N`. -/
+theorem Prim.den_splitRow_on (r : Bool) (B N : Obj)
+    (hf : rowDens.find? (·.1.sym == (splitRow r).sym) = some ⟨⟨(splitRow r).sym, fun σ =>
+      (.prod (.arr (σ₁ σ)) (σ₂ σ), .prod (.arr (σ₁ σ)) (.arr (σ₁ σ)))⟩, fun σ _ => splitOn r (σ₁ σ) (σ₂ σ)⟩)
+    : Prim.den (splitRow r) (.prod (.arr B) N) (.prod (.arr B) (.arr B)) [] = splitOn r B N := by
+  have ho : (splitRow r).objs (.prod (.arr B) N) (.prod (.arr B) (.arr B)) [] = some [B, N] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, splitRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
+/-- The bare order of `long` (`Obj.instLinearOrder`, an object variable `A` read at `.long`) is the row `cmpRelRow` at
+    the universe `𝟙`: `<` is `ordRelDen true A 𝟙`, `≤` is `ordRelDen false A 𝟙`, `>` its converse (the right sides
+    are what the prelude's `asc` writes). Only at `i64`, where `ltAt` is Lean's order; other atoms order by `ordNum`. -/
+theorem ordRelDen_one_lt (A : Obj) (h : A = .long) : ordRelDen true A (𝟙 _) = fun x y : A.El => x < y := by
+  subst h; funext a b; apply propext
+  refine (ltDen_iff .i64 (𝟙 _) a b).trans ?_
+  exact ⟨fun ⟨_, _, h⟩ => (Obj.lt_atom .i64 a b).2 h, fun h => ⟨⟨a, rfl⟩, ⟨b, rfl⟩, (Obj.lt_atom .i64 a b).1 h⟩⟩
+
+theorem ordRelDen_one_le (A : Obj) (h : A = .long) : ordRelDen false A (𝟙 _) = fun x y : A.El => x ≤ y := by
+  subst h; funext a b; apply propext
+  refine (leqDen_iff .i64 (𝟙 _) a b).trans ?_
+  show _ ↔ (a = b ∨ Obj.lt .long a b)
+  refine ⟨fun ⟨_, _, h⟩ => ?_, fun h => ⟨⟨a, rfl⟩, ⟨b, rfl⟩, ?_⟩⟩
+  · rcases lt_or_eq_of_le (show a ≤ b from h) with h | h
+    exacts [.inr ((Obj.lt_atom .i64 a b).2 h), .inl h]
+  · rcases h with rfl | h
+    exacts [le_rfl, ((Obj.lt_atom .i64 a b).1 h).le]
+
+/-- `<` / `≤` of `long` as the row `cmpRelRow s` given the universe `𝟙` (`#rel_compile` reify reads a bare order by it; `>`
+    is read as the converse of its `<`). `hf` holds by unfolding at the literal flag. -/
+theorem Prim.den_cmpRelRow_one_lt (A : Obj) (hA : A = .long)
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow true).sym) = some ⟨⟨ordSym true, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen true (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow true) A A [⟨A, A, 𝟙 _⟩] = fun x y : A.El => x < y := by
+  subst hA
+  have ho : (cmpRelRow true).objs .long .long [(.long, .long)] = some [.long] := by
+    simp [Prim.objs, Option.orElse, cmpRelRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (ordRelDen_one_lt _ rfl)
+
+theorem Prim.den_cmpRelRow_one_le (A : Obj) (hA : A = .long)
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow false).sym) = some ⟨⟨ordSym false, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen false (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow false) A A [⟨A, A, 𝟙 _⟩] = fun x y : A.El => x ≤ y := by
+  subst hA
+  have ho : (cmpRelRow false).objs .long .long [(.long, .long)] = some [.long] := by
+    simp [Prim.objs, Option.orElse, cmpRelRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (ordRelDen_one_le _ rfl)
+
+/-- `$` at any `A`, `B`: `castDen A B` (`x $ F`, `QAtomicType.embed`). -/
+theorem Prim.den_castRow_on (A B : Obj)
+    (hf : rowDens.find? (·.1.sym == castRow.sym) = some ⟨RowCode.cast, fun σ _ => castDen (σ₁ σ) (σ₂ σ)⟩)
+    : Prim.den castRow A B [] = castDen A B := by
+  have ho : castRow.objs A B [] = some [A, B] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, castRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
+/-- `sums(T)` at any `K`, `P`, `V`: `sumsAt K P V T`. -/
+theorem Prim.den_sumsRow_on (K P V : Obj) (T : _root_.Rel (Obj.El (.prod K P)) (Obj.El V))
+    (hf : rowDens.find? (·.1.sym == sumsRow.sym) = some ⟨RowCode.sums, fun σ =>
+      Sem.one (X := .prod (σ₁ σ) (σ₂ σ)) (Y := σ.getD 2 .long) (sumsAt (σ₁ σ) (σ₂ σ) (σ.getD 2 .long))⟩)
+    : Prim.den sumsRow (.prod K P) V [⟨.prod K P, V, T⟩] = sumsAt K P V T := by
+  have ho : sumsRow.objs (.prod K P) V [(.prod K P, V)] = some [K, P, V] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, sumsRow]
+  refine (Prim.den_of_find (A := .prod K P) (B := V) (ss := [⟨.prod K P, V, T⟩]) (σ := [K, P, V]) hf ho ⟨rfl, rfl⟩).trans ?_
+  exact Sem.one_of _ T ⟨rfl, rfl⟩
+
+/-- The `floatOps` entry of the verb `o`: the reader of `floatDen o A B` is given `o`, the row is named by it. -/
+def floatEnt (o : Rel.Kernel.Op) : String × Rel.Kernel.Op × QAtomicType :=
+  (floatOps.find? (·.2.1 == o)).getD ("", o, .f64)
+
+/-- A float verb `o` of `floatOps` reading one operand, at any `A ⟶ D`: `floatDen o A D`. -/
+theorem Prim.den_floatRow₁_on (o : Rel.Kernel.Op) (A D : Obj) (hr : o.readsAcc = false)
+    (hf : rowDens.find? (·.1.sym == (floatRow (floatEnt o).1 o (floatEnt o).2.2).sym) = some ⟨⟨(floatEnt o).1, fun σ =>
+      (if o.readsAcc then .prod (σ₁ σ) (σ₁ σ) else σ₁ σ, σ₂ σ)⟩, fun _ _ => floatDen o _ _⟩)
+    : Prim.den (floatRow (floatEnt o).1 o (floatEnt o).2.2) A D [] = floatDen o A D := by
+  have ho : (floatRow (floatEnt o).1 o (floatEnt o).2.2).objs A D [] = some [A, D] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, floatRow, hr]
+  have h1 : (if o.readsAcc then Obj.prod (σ₁ [A, D]) (σ₁ [A, D]) else σ₁ [A, D]) = A := by simp [hr, σ₁]
+  have h2 : σ₂ [A, D] = D := rfl
+  have key : ∀ (X Y A' B' : Obj) (e1 : X = A') (e2 : Y = B'), e1 ▸ e2 ▸ floatDen o X Y = floatDen o A' B' := by
+    intro X Y A' B' e1 e2; subst e1 e2; rfl
+  rw [Prim.den_of_find hf ho ⟨h1, h2⟩]; exact key _ _ _ _ h1 h2
+
+/-- A float verb `o` of `floatOps` reading two operands, at any `F×F ⟶ D`: `floatDen o (F×F) D`. -/
+theorem Prim.den_floatRow₂_on (o : Rel.Kernel.Op) (F D : Obj) (hr : o.readsAcc = true)
+    (hf : rowDens.find? (·.1.sym == (floatRow (floatEnt o).1 o (floatEnt o).2.2).sym) = some ⟨⟨(floatEnt o).1, fun σ =>
+      (if o.readsAcc then .prod (σ₁ σ) (σ₁ σ) else σ₁ σ, σ₂ σ)⟩, fun _ _ => floatDen o _ _⟩)
+    : Prim.den (floatRow (floatEnt o).1 o (floatEnt o).2.2) (.prod F F) D [] = floatDen o (.prod F F) D := by
+  have ho : (floatRow (floatEnt o).1 o (floatEnt o).2.2).objs (.prod F F) D [] = some [F, D] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, floatRow, hr]
+  have h1 : (if o.readsAcc then Obj.prod (σ₁ [F, D]) (σ₁ [F, D]) else σ₁ [F, D]) = .prod F F := by simp [hr, σ₁]
+  have h2 : σ₂ [F, D] = D := rfl
+  have key : ∀ (X Y A' B' : Obj) (e1 : X = A') (e2 : Y = B'), e1 ▸ e2 ▸ floatDen o X Y = floatDen o A' B' := by
+    intro X Y A' B' e1 e2; subst e1 e2; rfl
+  rw [Prim.den_of_find hf ho ⟨h1, h2⟩]; exact key _ _ _ _ h1 h2
+
 end Rel.Lang

@@ -553,6 +553,25 @@ def cmpRow (s : String) : Prim :=
   { sym := s, sig := ([], .prod (.var {} "N") (.var {} "N"), .prod (.var {} "N") (.var {} "N")), written := false,
     num := [("N", (atomNames.map (·.2)).filter (·.ordNum.isSome))], native := floatAtoms,
     prelude := some (.str `Rel.Prelude.prelude s), aop := .error "AOP declares no order on atoms" }
+/-- `x $ F`: each value of `x : A ⟶ N` to the same number at `F`'s atom (`QAtomicType.embed`, typed base S6), written
+    as its own infix form, which names the target object. Named so that its law reads it as `mixRow`'s. -/
+def castRow : Prim :=
+  { sym := "$", sig := ([], .var {} "N", .var {} "F"), written := false,
+    aop := .error "AOP declares no change of a number's representation" }
+/-- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of
+    `agg(dom(x) (𝟙 × ≥) dom(x), F(x) ⦇[0, plus]⦈)` (`rowDens`). Not `mono`: a larger `x` changes the sums. Its
+    definition is, as `asc`'s, no text `build` runs. The positions `P` and the values `V` are two objects: only
+    `V` is summed, so only `V` is a number object (`num`); `P` is only ordered (`ord`) -/
+def sumsRow : Prim :=
+  { sym := "sums", num := [("V", sumAtoms)], ord := ["P"],
+    sig := ([((.prod (.var {} "K") (.var {} "P"), .var {} "V"), some false)], .prod (.var {} "K") (.var {} "P"),
+      .var {} "V"),
+    mono := false, aop := .error "AOP declares no prefix sums per key", dem := .whole }
+/-- `sqrt`, `neg`, …, `xexp` (`floatOps`): a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` `o` reads two operands) from a
+    float object `F` to an object `D` of the row's answer atom `u`, one row per name `s`. -/
+def floatRow (s : String) (o : Rel.Kernel.Op) (u : QAtomicType) : Prim :=
+  { sym := s, sig := ([], if o.readsAcc then .prod (.var {} "F") (.var {} "F") else .var {} "F", .var {} "D"),
+    num := [("F", floatAtoms), ("D", [u])], aop := .error "AOP declares no floating-point function" }
 /-- The prelude row name of the constant `c`, when `c` is a prelude's (`preludeRoots`). -/
 def preludeName? : Lean.Name → Option String
   | .str r s => if preludeRoots.contains r then some s else none
@@ -623,19 +642,9 @@ def prims : List Prim :=
      prelude := `Rel.Prelude.prelude.positions,
      mono := false, aop := .error "AOP declares no positions of the elements of a list that pass a test" },
    ascRow, distinctRow, lastByRow, sumByRow, groupsRow,
-   -- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of
-   -- `agg(dom(x) (𝟙 × ≥) dom(x), F(x) ⦇[0, plus]⦈)` (`rowDens`). Not `mono`: a larger `x` changes the sums. Its
-   -- definition is, as `asc`'s, no text `build` runs. The positions `P` and the values `V` are two objects: only
-   -- `V` is summed, so only `V` is a number object (`num`); `P` is only ordered (`ord`)
-   { sym := "sums", num := [("V", sumAtoms)], ord := ["P"],
-     sig := ([((.prod (.var {} "K") (.var {} "P"), .var {} "V"), some false)], .prod (.var {} "K") (.var {} "P"),
-       .var {} "V"),
-     mono := false, aop := .error "AOP declares no prefix sums per key", dem := .whole },
+   sumsRow,
    flatRow,
-   -- `x $ F`: each value of `x : A ⟶ N` to the same number at `F`'s atom (`QAtomicType.embed`, typed base S6), written
-   -- as its own infix form, which names the target object
-   { sym := "$", sig := ([], .var {} "N", .var {} "F"), written := false,
-     aop := .error "AOP declares no change of a number's representation" },
+   castRow,
    -- `ymd`: a text `[C]` to the day it spells (`Db.Csv.ymd`: `yyyy.mm.dd` or `yyyy-mm-dd`) at a date object `D`;
    -- no row where it spells none (`Tab.ymd`)
    { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
@@ -644,10 +653,7 @@ def prims : List Prim :=
    toListRow, toNonEmptyRow, bagifyRow, alphaNonEmpty, alphaNonEmptyConv] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float
   -- object `F` (`num` its float atoms) to an object `D` of the row's answer atom (`floatOps`), one row per name
-  (floatOps.map fun (s, o, u) =>
-    { sym := s, sig := ([], if o.readsAcc then .prod (.var {} "F") (.var {} "F") else .var {} "F", .var {} "D"),
-      num := [("F", floatAtoms), ("D", [u])],
-      aop := .error "AOP declares no floating-point function" }) ++
+  floatOps.map (fun (s, o, u) => floatRow s o u) ++
   -- the value verbs (`arithOps`), `succ`, the order tests `lt` `le` (`cmpOps`): rows on atoms, no universe inside;
   -- `build` writes each, cut to a bounded object's universe `U` as `⟨π₁U, π₂U⟩ row U` (§3.5), so none is written
   arithOps.map (arithRow ·.1) ++ [succRow, mixRow, indexRow, splitRow false, splitRow true] ++ cmpOps.map (cmpRow ·.1) ++ cmpOps.map (cmpRelRow ·.2)

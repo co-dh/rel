@@ -654,6 +654,21 @@ theorem nonEmptyRow : (dom («at» 0) : A.L ⟶ A.L) = fun xs ys => ys = xs ∧ 
   rintro a b ⟨l, h1, h2⟩
   exact Option.some.inj (h1.symm.trans h2)
 
+/-- `at(k)` is its definition `⟨𝟙, ⊤{k}⟩ at` (`indexAt`) for a count below `2^63`: the law `#rel_compile` reify reads the
+    word's Lean body `fun l a => l[k]? = some a` by (a word law: the equation's right side is headless). -/
+@[rel law] theorem atComp {A : Obj} (k : Nat) (hk : k < 2 ^ 63) :
+    (pair (𝟙 : A.L ⟶ A.L) (⊤ ≫ ({((), Int64.ofNat k)} : Obj.one ⟶ Obj.long)) ≫ Row.at : A.L ⟶ A) =
+      fun l a => l[k]? = some a := by
+  refine Core.Rel.ext fun l a => ?_
+  have h : (Int64.ofNat k).toInt = k := by simp [Int64.size, Int.bmod]; omega
+  simp only [Row.at, pair, Core.Rel.rpair, Relation.Comp, Singleton.singleton, Prog.lit]
+  simp
+  refine (Lang.atOn_iff (B := A) (l, Int64.ofNat k) a).trans ?_
+  rw [h]
+  simp only [Int.toNat_natCast]
+  refine ⟨fun hh => List.getElem?_eq_some_iff.2 (((Lang.atDen_iff _ _ _).1 hh.2).imp fun _ => Eq.symm),
+    fun hs => ⟨Int.natCast_nonneg _, (Lang.atDen_iff _ _ _).2 ((List.getElem?_eq_some_iff.1 hs).imp fun _ => Eq.symm)⟩⟩
+
 /-- the head of a list is a member: `at(0) ⊑ ∋` -/
 @[rel law] theorem atZeroMem : («at» 0 : A.L ⟶ A) ≤ «∋» := by
   intro xs a h; simp [«at», «∋»] at h ⊢; exact List.mem_of_getElem? h

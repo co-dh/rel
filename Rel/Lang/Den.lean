@@ -6,6 +6,7 @@
 module
 
 public import Rel.Run.Lang.Tm
+public import Rel.Run.Lang.Lift
 public import Rel.Lang.ObjNotation
 public import Rel.Run.Lang.DenAttr
 public import Rel.Run.Where
@@ -1115,6 +1116,49 @@ end
 
 example (F : PF Obj true) (ρ : Val) : (Tm.alpha F rfl).den ρ = F.alphaDen := rfl
 
+/-- The valuation at the key `i` of the families `ρ` holds over `I`: each variable `k : X ⟶ Y` the fibre at `i` of
+    `ρ k : I ⟶ X×Y` (`Rel.Prog.fib`). -/
+def Val.fib (ρ : Val) (I : Obj) (i : I.El) : Val := fun k X Y a b => ρ k I (.prod X Y) i (a, b)
+
+/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
+theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+  funext i p; rcases p with ⟨a, b⟩; simp [Tm.const, Tm.den, Relation.Comp, rpair]
+
+/-- A lifted term means the family of the term's meanings at the fibres, `(lift t).den ρ = fam fun i => t.den ρᵢ`
+    (`Rel.Prog.fam G = fun i p => G i p.1 p.2` unfolded, `ρᵢ` = `ρ.fib I i`), by induction on `t`. -/
+theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift I = some l) :
+    l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2 := by
+  induction t with
+  | var k => cases h; rfl
+  | top V ih =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨V', hV, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b⟩
+    simp [Tm.den, ih hV, Relation.Comp, rpair, graph]
+  | comp R S ihR ihS =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, rfl⟩ := h
+    funext i p; rcases p with ⟨a, c⟩
+    simp [Tm.den, ihR hR, ihS hS, Relation.Comp, rpair, graph]
+  | conv R ih =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b⟩
+    simp [Tm.den, ih hR, Relation.Comp, rpair, graph]
+  | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b⟩
+    simp [Tm.den, ihR hR, ihS hS]
+  | pair R S ihR ihS =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b, c⟩
+    simp [Tm.den, ihR hR, ihS hS, Relation.Comp, rpair, graph]
+  | _ =>
+    simp only [Tm.lift, reduceCtorEq, Option.some.injEq] at h
+    try (subst h; exact Tm.const_den I ρ _)
+
 /-- A nonempty universe at the unit, in front of any `t` from the unit, changes nothing: `uni U` there is `𝟙`, so
     `uni U ; t` and `t` mean one relation (`calcMatch` reads a closed term up to this). -/
 theorem Tm.uni_comp_den {m : USize} (U : Vals .one m) (h : 0 < m.toNat) {B : Obj} (ρ : Val) (t : Tm .one B) :
@@ -1289,6 +1333,33 @@ theorem Tm.prod_den (ρ : Val) {A B C D : Obj} (R : Tm A B) (S : Tm C D) :
     (R.prod S).den ρ = rprodMap (R.den ρ) (S.den ρ) := by
   apply Core.Rel.ext; intro p q
   simp [Tm.prod, Tm.den, Core.Rel.rpair, Core.Rel.rprodMap, Core.Rel.graph]
+
+/-- **`μX : φ` is its term**: the clause `μ(X ↦ ⟦b⟧(ρ.bind k X))` is `μφ` when the body reads `φ` under the binder
+    (`hb`). Stated once for every body: `hb` is what reading a body under a binder (`ρ.bind k X`) proves. -/
+theorem Tm.den_mu {ρ : Val} {A B : Obj} {k : Nat} {w : String} {n : Nat} {b : Tm A B}
+    {φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hb : ∀ X, b.den (ρ.bind k X) = φ X) :
+    (Tm.mu k w n b).den ρ = Core.Rel.mu φ :=
+  congrArg Core.Rel.mu (funext hb)
+
+/-- **`νX : φ` is its term**: the clause `ν(X ↦ ⟦S⟧ ⊓ ⟦b⟧(ρ.bind k X))` is `νφ` when the body reads `φ` under the
+    binder (`hb`) and the bound `S` is above every `φ X` (`hle`, `S` a conjunct of `φ`): the meet absorbs it. -/
+theorem Tm.den_nu {ρ : Val} {A B : Obj} {k : Nat} {S b : Tm A B} {s : _root_.Rel (Obj.El A) (Obj.El B)}
+    {φ : _root_.Rel (Obj.El A) (Obj.El B) → _root_.Rel (Obj.El A) (Obj.El B)} (hS : S.den ρ = s)
+    (hb : ∀ X, b.den (ρ.bind k X) = φ X) (hle : ∀ X, φ X ≤ s) : (Tm.nu k S b).den ρ = Core.Rel.nu φ := by
+  show Core.Rel.nu (fun X => S.den ρ ⊓ b.den (ρ.bind k X)) = _
+  exact congrArg _ (funext fun X => by rw [hS, hb X]; exact inf_eq_right.mpr (hle X))
+
+/-- **`R / S` is `Tm.rdiv` cut to `𝟙`**: the universes `𝟙` cut nothing (`TB° ≫ ⊤ ≫ TA` is `⊤`). -/
+theorem Tm.rdiv_den_id (ρ : Val) {A B C : Obj} (R : Tm A C) (S : Tm B C) :
+    (Tm.rdiv R S .id .id).den ρ = R.den ρ / S.den ρ := by
+  apply Core.Rel.ext; intro a b
+  simp [Tm.den, rdivDen, ldivDen]
+
+/-- **`R \ S` is `Tm.ldiv` cut to `𝟙`**. -/
+theorem Tm.ldiv_den_id (ρ : Val) {A B C : Obj} (R : Tm A B) (S : Tm A C) :
+    (Tm.ldiv R S .id .id).den ρ = R.den ρ \ S.den ρ := by
+  apply Core.Rel.ext; intro b c
+  simp [Tm.den, ldivDen]
 
 /-- The closed product universe `ran(⟨u, ⊤(v)⟩)` (`Tm.prodUni`) means `u × v` where `u` and `v` are coreflexives,
     as a universe is. -/
