@@ -6,6 +6,7 @@
 module
 
 public import Rel.Run.Lang.Tm
+public import Rel.Run.Lang.Lift
 public import Rel.Lang.ObjNotation
 public import Rel.Run.Lang.DenAttr
 public import Rel.Run.Where
@@ -1114,6 +1115,49 @@ noncomputable def Tm.argDen : Val → {A B : Obj} → Tm A B → List Sem → _r
 end
 
 example (F : PF Obj true) (ρ : Val) : (Tm.alpha F rfl).den ρ = F.alphaDen := rfl
+
+/-- The valuation at the key `i` of the families `ρ` holds over `I`: each variable `k : X ⟶ Y` the fibre at `i` of
+    `ρ k : I ⟶ X×Y` (`Rel.Prog.fib`). -/
+def Val.fib (ρ : Val) (I : Obj) (i : I.El) : Val := fun k X Y a b => ρ k I (.prod X Y) i (a, b)
+
+/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
+theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+  funext i p; rcases p with ⟨a, b⟩; simp [Tm.const, Tm.den, Relation.Comp, rpair]
+
+/-- A lifted term means the family of the term's meanings at the fibres, `(lift t).den ρ = fam fun i => t.den ρᵢ`
+    (`Rel.Prog.fam G = fun i p => G i p.1 p.2` unfolded, `ρᵢ` = `ρ.fib I i`), by induction on `t`. -/
+theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift I = some l) :
+    l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2 := by
+  induction t with
+  | var k => cases h; rfl
+  | top V ih =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨V', hV, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b⟩
+    simp [Tm.den, ih hV, Relation.Comp, rpair, graph]
+  | comp R S ihR ihS =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, rfl⟩ := h
+    funext i p; rcases p with ⟨a, c⟩
+    simp [Tm.den, ihR hR, ihS hS, Relation.Comp, rpair, graph]
+  | conv R ih =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b⟩
+    simp [Tm.den, ih hR, Relation.Comp, rpair, graph]
+  | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b⟩
+    simp [Tm.den, ihR hR, ihS hS]
+  | pair R S ihR ihS =>
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, rfl⟩ := h
+    funext i p; rcases p with ⟨a, b, c⟩
+    simp [Tm.den, ihR hR, ihS hS, Relation.Comp, rpair, graph]
+  | _ =>
+    simp only [Tm.lift, reduceCtorEq, Option.some.injEq] at h
+    try (subst h; exact Tm.const_den I ρ _)
 
 /-- A nonempty universe at the unit, in front of any `t` from the unit, changes nothing: `uni U` there is `𝟙`, so
     `uni U ; t` and `t` mean one relation (`calcMatch` reads a closed term up to this). -/
