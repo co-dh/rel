@@ -910,10 +910,21 @@ structure Ctx where
   /-- the laws `Prim.den r A B ss = D …` of the environment, keyed by the head constant of `D …` -/
   leaves : NameMap (List Name)
 
+/-- The row laws of the imported modules, by file (`leafLaws`): a file's imports never change while it elaborates. -/
+initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
+
 /-- The row laws of the environment, `Prim.den r A B ss = D …` by the head constant of `D …`:
     a row is the leaf whose meaning `D` is no constructor's image. -/
 def leafLaws : MetaM (NameMap (List Name)) := do
-  return (← getEnv).constants.fold (init := {}) fun m n ci => Id.run do
+  let env ← getEnv
+  -- the imported part is scanned once per file (`leafCache`), the file's own constants at each call
+  let (k, imp) ← leafCache.get
+  let imp ← if k == env.mainModule then pure imp else do
+    let imp := env.constants.map₁.fold (init := {}) fun m n ci => leafAdd m n ci
+    leafCache.set (env.mainModule, imp); pure imp
+  return env.constants.map₂.foldl (init := imp) fun m n ci => leafAdd m n ci
+where
+  leafAdd (m : NameMap (List Name)) (n : Name) (ci : ConstantInfo) : NameMap (List Name) := Id.run do
     let .thmInfo i := ci | return m
     let some (_, l, r) := i.type.getForallBody.eq? | return m
     unless l.isAppOfArity ``Prim.den 4 do return m
@@ -975,8 +986,11 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     let #[k, X, Y] := e.getAppArgs | fail "a read of the valuation with other than three arguments"
     at_ A X; at_ B Y
     return { s := tm ``Tm.var #[A, B, k] }
+  -- `have x := v; b` is `b` with `v` for `x`: one term to the kernel, which unfolds the `have` (zeta)
+  if let .letE _ _ v b _ := e then return ← go c (b.instantiate1 v) A B
   let (f, as) := (e.getAppFn, e.getAppArgs)
-  let some h := f.constName? | fail "no constructor of `Tm` reads it"
+  -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
+  let some h := f.constName? | leaf c e A B fail
   let ex ← Compile.explicit f as
   let pos (x : Lean.Expr) : Nat := (as.toList.idxOf? x).getD as.size
   let node (s : Lean.Expr) (kids : List (Lean.Expr × Out)) : MetaM Out := do
@@ -999,10 +1013,12 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   -- `⊤` is `top` onto all of `B`: its clause is `⊤ ≫ 𝟙`, which Mathlib's `comp_eq` reads as `⊤`
   if h == ``Top.top then if let List.nil := ex then return ← do
     let s := tm ``Tm.top #[A, B, tm ``Tm.id #[B]]
-    let (ms, _, ty) ← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels ``Relation.comp_eq))
+    -- one constant for the type and the proof: a second fresh copy leaves the proof's universe levels unassigned
+    let law ← mkConstWithFreshMVarLevels ``Relation.comp_eq
+    let (ms, _, ty) ← forallMetaTelescope (← inferType law)
     let some (_, _, r) := ty.eq? | fail "Relation.comp_eq is no equation"
     at_ r e
-    return { s, p := some (mkAppN (← mkConstWithFreshMVarLevels ``Relation.comp_eq) (← ms.mapM instantiateMVars)) }
+    return { s, p := some (← instantiateMVars (mkAppN law ms)) }
   if h == ``Eq then if let List.nil := ex then
     at_ A B; return { s := tm ``Tm.id #[A] }
   if h == ``Rel.Core.Rel.rpair then if let a :: b :: List.nil := ex then return ← do
@@ -1068,9 +1084,11 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     return { s := ← instantiateMVars (mkAppN (mkConst ``Tm.uni) ms), p := some (← decideArgs (mkApp2 (mkApp3 (mkConst ``uni_range_run) N w hw) lo hi)) }
   if let some src := c.srcs.find? h then return ← call c e src A B fail
   if c.leaves.contains h then return ← leaf c e A B fail
-  -- a word of the language (`@[rel law]`) or of a program is read as its definition: its body is the syntax tree
-  if isRel (← getEnv) h || (relModExt.getState (← getEnv)).contains (((← getEnv).getModuleIdxFor? h).bind
-      ((← getEnv).header.moduleNames[·.toNat]?) |>.getD (← getEnv).mainModule) then
+  -- a word of the language (`@[rel law]`), of a program or of the allegory core (`Core.Rel.junc` is `inl° ≫ R ⊔ …`)
+  -- is read as its definition: its body is the syntax tree
+  let env ← getEnv
+  let mod := ((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+  if isRel env h || (relModExt.getState env).contains mod || (`Rel.Core).isPrefixOf mod then
     if let some b ← unfoldDefinition? e then return ← go c b A B
   -- a reducible abbreviation (`π₁ := graph Prod.fst`) is read as what it abbreviates
   if (← getReducibilityStatus h) == .reducible then
@@ -1079,10 +1097,11 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
 where
   /-- A row: the law `Prim.den r A B ss = D …` whose right side is `e`, its arguments `ss` read as `arg` nodes. -/
   leaf (c : Ctx) (e A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) : MetaM Out := do
-    let some h := e.getAppFn.constName? | fail "no row law reads it"
-    for t in (c.leaves.find? h).getD [] ++ (c.leaves.find? .anonymous).getD [] do
+    let h := e.getAppFn.constName?.getD .anonymous
+    for t in (if h.isAnonymous then [] else (c.leaves.find? h).getD []) ++ (c.leaves.find? .anonymous).getD [] do
       let st ← saveState
-      let (ms, _, ty) ← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))
+      let k ← mkConstWithFreshMVarLevels t
+      let (ms, _, ty) ← forallMetaTelescope (← inferType k)
       let some (_, l, r) := ty.eq? | st.restore; continue
       let #[row, A', B', ss] := l.getAppArgs | st.restore; continue
       -- the objects first: `Obj.El ?B` against a carrier is no unification problem, `?B` against `B` is
@@ -1098,7 +1117,7 @@ where
       let os ← args.mapM fun (X, Y, T) => do return (X, Y, T, ← go c T X Y)
       let s := os.foldl (fun f (X, Y, _, o) => mkAppN (mkConst ``Tm.arg) #[A, B, X, Y, f, o.s])
         (mkAppN (mkConst ``Tm.prim) #[A, B, row])
-      let law := mkAppN (← mkConstWithFreshMVarLevels t) (← ms.mapM instantiateMVars)
+      let law := mkAppN k (← ms.mapM instantiateMVars)
       -- the arguments' meanings replaced one by one, front to back: `Prim.den r A B [⟨…, sᵢ.den ρ⟩, …]` to `ss`
       let mut steps : List Lean.Expr := []
       for (X, Y, T, o) in os, j in [0:os.length] do
