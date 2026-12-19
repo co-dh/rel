@@ -9,7 +9,8 @@ constants a declaration mentions, but not the code the elaborator moved into its
 not a table of records.
 -/
 
-/-- The axioms `Rel.Core` may rest on: Lean's standard three (`CLAUDE.md`), so a `sorryAx` or a user `axiom` is refused.
+/-- The axioms the package may rest on: Lean's standard three (`CLAUDE.md`), so a `sorryAx`, a `Lean.ofReduceBool`
+    (`native_decide`), a `bv_decide` certificate axiom or a user `axiom` is refused.
     `Classical.choice` is allowed because the core implements set relations, not every allegory. -/
 def allowed : List Name := [`propext, `Quot.sound, `Classical.choice]
 
@@ -22,13 +23,30 @@ def declsOf (env : Environment) (mods : Array Name) : Array Name :=
     | some i => if mods.contains names[i]! then acc.push n else acc
     | none => acc
 
-/-- A read-only `MonadEnv`, so the library's `collectAxioms` runs on a bare `Environment`. -/
-instance : MonadEnv (ReaderT Environment Id) where
-  getEnv := read
-  modifyEnv _ := pure ()
+/-- The constants `collectAxioms` steps to from `n`: those of its type and value, and an inductive's constructors. -/
+def axiomDeps (env : Environment) (n : Name) : Array Name :=
+  match env.find? n with
+  | some (.inductInfo v) => v.type.getUsedConstants ++ v.ctors.toArray
+  | some ci => ci.type.getUsedConstants ++ ((ci.value? (allowOpaque := true)).map Expr.getUsedConstants).getD #[]
+  | none => #[]
 
-def axiomsOf (env : Environment) (n : Name) : Array Name :=
-  (collectAxioms n : ReaderT Environment Id _).run env
+/-- The axioms constant `n` rests on, as the library's `collectAxioms` walks it, memoised across constants:
+    `collectAxioms` walks each declaration's closure afresh, all of Mathlib's for each of the package's declarations.
+    Also returns the constants met while their own walk was still open (an inductive from its constructor): such a walk
+    lacks what the open one adds, so it is memoised only once nothing open but itself was met; the outermost walk has
+    no open ancestor, so what it returns is complete. -/
+partial def axiomsOf (env : Environment) (n : Name) :
+    StateM (Std.HashMap Name NameSet × Std.HashSet Name) (NameSet × Std.HashSet Name) := do
+  if let some r := (← get).1[n]? then return (r, {})
+  if (← get).2.contains n then return ({}, ({} : Std.HashSet Name).insert n)
+  modify fun (m, o) => (m, o.insert n)
+  let (r, met) ← if (env.find? n).any (· matches .axiomInfo _) then pure (NameSet.empty.insert n, {})
+    else (axiomDeps env n).foldlM (init := (({} : NameSet), ({} : Std.HashSet Name))) fun (a, o) d => do
+      let (a', o') ← axiomsOf env d
+      return (a.append a', o.insertMany o')
+  let met := met.erase n
+  modify fun (m, o) => (if met.isEmpty then m.insert n r else m, o.erase n)
+  return (r, met)
 
 /-- A declaration someone wrote, not one the elaborator derived from it (`f.match_1`, `f._unary`, `f.eq_1`, `T.rec`). -/
 def written (env : Environment) (n : Name) : Bool :=
@@ -58,21 +76,30 @@ def panicking (inMods : Name → Bool) : Name → Bool
     or invariant of two arguments is written `… → Prop`, never as one of these, so it is not a relation here. -/
 def relTypes : List Name := [`_root_.Rel]
 
+/-- Each of `relTypes` resolved by Lean's own name resolution in the imported environment to the declaration it names
+    (`_root_.Rel` is the constant `Rel`), so the check compares an `Expr`'s head constant with a declaration name, and a
+    name that resolves to nothing stops the gate instead of matching nothing. -/
+def relDecls : MetaM (List Name) := relTypes.mapM fun n => realizeGlobalConstNoOverload (mkIdent n)
+
 /-- Whether the result of type `t` (after its `∀`s), unfolding reducible abbreviations only and never a `relTypes`
     head itself, is a relation type or a type built from one (`List ((c : RowCode) × RowDen c)`). -/
-partial def relational (t : Expr) : MetaM Bool := withReducible do
+partial def relational (rels : List Name) (t : Expr) : MetaM Bool := withReducible do
   let t ← whnfCore t
-  if t.isForall then return ← forallTelescope t fun _ b => relational b
-  if t.getAppFn.constName?.any relTypes.contains then return true
-  if let some u ← unfoldDefinition? t then return ← relational u
-  t.getAppArgs.anyM fun a => lambdaTelescope a fun _ e => do if ← isType e then relational e else pure false
+  if t.isForall then return ← forallTelescope t fun _ b => relational rels b
+  if t.getAppFn.constName?.any rels.contains then return true
+  if let some u ← unfoldDefinition? t then return ← relational rels u
+  t.getAppArgs.anyM fun a => lambdaTelescope a fun _ e => do if ← isType e then relational rels e else pure false
 
 /-- Whether the term `e` is written over points: a `fun` whose body is a proposition (the relation's `fun a b => …`, an
     `∃ x, …` or `∀`-quantified predicate, `¬`/`∧` of applied relations) or a `∀`/`→` that is itself a proposition.
     A point-free body composes relations (`R ≫ S`, `R ∩ S`, `ν (fun X => …)`): its lambdas return relations or
-    terms, never a `Prop`. Nothing is unfolded; proofs, types and implicit or instance arguments are not part of the program and are skipped. -/
-partial def pointwise (e : Expr) : MetaM Bool := do
+    terms, never a `Prop`. Nothing is unfolded; proofs, types and implicit or instance arguments are not part of the program and are skipped.
+    A term is a DAG: `seen` holds the subterms already walked (each found point-free, since a point ends the walk), so
+    a shared subterm is walked once, not once per path to it. -/
+partial def pointwise (e : Expr) : StateRefT (Std.HashSet Expr) MetaM Bool := do
   if e.isSort || e.isFVar || e.isConst || e.isLit || e.isBVar || e.isMVar then return false
+  if (← get).contains e then return false
+  modify (·.insert e)
   if ← isProof e then return false
   match e with
   | .forallE .. => if ← isProp e then return true else return false
@@ -84,7 +111,7 @@ partial def pointwise (e : Expr) : MetaM Bool := do
     let info ← getFunInfoNArgs e.getAppFn args.size
     if ← pointwise e.getAppFn then return true
     args.zipIdx.anyM fun (a, i) => if (info.paramInfo[i]?).any (·.binderInfo.isExplicit == false) then pure false else pointwise a
-  | .letE _ _ v b _ => return (← pointwise v) || (← pointwise (b.instantiate1 v))
+  | .letE n t v b _ => if ← pointwise v then return true else withLetDecl n t v fun x => pointwise (b.instantiate1 x)
   | .mdata _ b => pointwise b
   | .proj _ _ b => pointwise b
   | _ => return false
@@ -122,18 +149,29 @@ def listBan : List Name := [`Array.toList, `ByteArray.toList, `List.range, `Rel.
     `V` is the unique `L` with "flagged ⟺ reaches a reader through no other member of `L`": the LAST candidate on a path
     to a reader reads through none, so it is in `V`. So the output does not depend on `<gate>-allow.txt`, and
     `make <gate>-allow` copying it is a fixed point of `make <gate>`. -/
-def irGate (env : Environment) (ds : Array Name) (mods : Array Name) (gate : String) (readers : List Name) : IO UInt32 := do
+def irGate (env : Environment) (ds : Array Name) (mods : Array Name) (pkgMods : Std.HashSet Name) (gate : String)
+    (readers : List Name) : IO UInt32 := do
   let compiled := ds.filter fun n => written env n && (IR.findEnvDecl env n).isSome
   let cand := Std.HashSet.ofArray compiled
-  -- the package's own compiled code, specialisations (`List.mapTR.go._at_.Rel…`) and lambdas included; a callee of Init, Std
-  -- or Lean is a leaf, because what `Nat.repr` or `Lean.Syntax` read inside the library is not a choice of this package
-  let pkg (c : Name) := (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any (·.getRoot == `Rel)
+  -- the package's own compiled code: a constant emitted in one of its modules (`pkgMods`, lake's list) whatever its
+  -- namespace, specialisations (`List.mapTR.go._at_.Rel…`) and lambdas included; a callee of Init, Std or Lean is a leaf,
+  -- because what `Nat.repr` or `Lean.Syntax` read inside the library is not a choice of this package
+  let pkg (c : Name) := (env.getModuleIdxFor? c).any fun i => (env.header.moduleNames[i.toNat]?).any pkgMods.contains
+  -- a constant the compiler made has no declaration and derives from the nearest prefix of its name that has one:
+  -- `f._lam_1` from `f`, `List.mapTR.go._at_.Rel.f.spec_0` from the library's `List.mapTR.go` specialised at a package call
+  let rec owner : Name → Name
+    | .anonymous => .anonymous
+    | p@(.str q _) | p@(.num q _) => if env.contains p then p else owner q
+  -- a specialisation's call of reader `c` is the library's own plumbing when the library function it derives from reaches
+  -- `c` itself (`List.flatMapTR.go` builds an Array and reads it back); one only the package's inlined lambda brings counts
+  let plumbing (p c : Name) := let o := owner p
+    o != p && !pkg o && (irReach env pkg o).contains c
   let bad := compiled.filterMap fun n =>
     let r := irReach env (fun c => !pkg c || cand.contains c) n
-    -- a library reader counts when package code names it; `List.flatMapTR.go._at_.Rel…` is the library's own List→Array
-    -- plumbing, which the package did not write; any package caller counts, the chain runs through it
+    -- a library reader counts when package code names it, other than as the plumbing of a specialised library function;
+    -- any such caller counts, the chain runs through it
     (r.toList.findSome? fun (c, ps) => if !readers.any (·.isPrefixOf c) then none
-      else if c.getRoot == `Rel then some (chain r c) else (ps.find? (·.getRoot == `Rel)).map (chain r · ++ [c])).map (n, ·)
+      else if pkg c then some (chain r c) else (ps.find? fun p => pkg p && !plumbing p c).map (chain r · ++ [c])).map (n, ·)
   for (n, p) in bad do IO.println n; IO.eprintln s!"{n}: {" → ".intercalate (p.map toString)}"
   IO.eprintln s!"gates {gate}: {bad.size} of {compiled.size} compiled declarations of {mods.size} modules reach {readers}"
   return 0
@@ -197,12 +235,18 @@ def main : List String → IO UInt32
     if ds.isEmpty then throw (IO.userError s!"gates {cmd}: no declaration in {mods}")
     match cmd with
     | "axioms" =>
-      let bad := ds.filterMap fun n =>
-        let ax := (axiomsOf env n).filter (!allowed.contains ·)
-        if ax.isEmpty then none else some (n, ax)
-      for (n, ax) in bad do IO.println s!"{n}: {ax.toList}"
-      IO.eprintln s!"gates axioms: {ds.size} declarations of {mods.size} modules, {bad.size} outside {allowed}"
-      return if bad.isEmpty then 0 else 1
+      -- each declaration is reported where it brings the axiom in: an axiom it declares itself, or one a constant from
+      -- outside the modules rests on; a package constant it cites is reported at its own declaration, not again at each user
+      let own := Std.HashSet.ofArray ds
+      let bad := Id.run <| (ds.filterMapM fun n => do
+        let ax ← ((axiomDeps env n).filter (!own.contains ·)).foldlM
+          (init := if (env.find? n).any (· matches ConstantInfo.axiomInfo _) then NameSet.empty.insert n else ({} : NameSet))
+          fun (acc : NameSet) d => return acc.append (← axiomsOf env d).1
+        let ax := ax.toList.filter (!allowed.contains ·)
+        return if ax.isEmpty then none else some (n, ax)).run' ({}, {})
+      for (n, ax) in bad do IO.println n; IO.eprintln s!"{n}: {ax}"
+      IO.eprintln s!"gates axioms: {bad.size} of {ds.size} declarations of {mods.size} modules bring in an axiom outside {allowed}"
+      return 0
     | "externs" =>
       -- `sym<TAB>decl`, sorted by sym: `make externs` joins it against `nm` of `librelk.a`
       let es := ds.filterMap fun n => (getExternNameFor env `c n).map (·, n)
@@ -233,16 +277,24 @@ def main : List String → IO UInt32
       let cand := ds.filter fun n => written env n && match env.find? n with
         | some (.defnInfo _) => true
         | _ => false
-      let bad ← cand.filterM fun n => runMeta env do
-        unless ← relational (← getConstInfo n).type do return false
+      let rels ← runMeta env relDecls
+      let rel ← cand.filterM fun n => runMeta env do relational rels (← getConstInfo n).type
+      -- no relation-valued def means the check reads a type the package does not use, which must not read as a pass
+      if rel.isEmpty then throw (IO.userError s!"gates pointfree: no def of {mods} has a result built from {rels}")
+      let bad ← rel.filterM fun n => runMeta env do
         (n :: ((← bodyConsts n).toList.filter n.isPrefixOf)).anyM fun c => do
           match (← getConstInfo c).value? with
-          | some v => pointwise v
+          | some v => (pointwise v).run' {}
           | none => pure false
       for n in bad do IO.println n
-      IO.eprintln s!"gates pointfree: {bad.size} relation-valued of {cand.size} defs written over points among {ds.size} declarations"
+      IO.eprintln s!"gates pointfree: {bad.size} of {rel.size} relation-valued defs ({rels}) written over points, of {cand.size} defs among {ds.size} declarations"
       return 0
-    | "listban" => irGate env ds mods "listban" listBan
+    | "listban" =>
+      -- the package is every module of its libraries, `REL_MODS` (a file of `lake query`), not the modules checked
+      let some p ← IO.getEnv "REL_MODS" | throw (IO.userError "gates listban: REL_MODS is unset; run it as `make listban`")
+      let pkg := ((← IO.FS.readFile p).split Char.isWhitespace).toList.map (·.toString) |>.filter (!·.isEmpty)
+      if pkg.isEmpty then throw (IO.userError s!"gates listban: {p} (REL_MODS) lists no module")
+      irGate env ds mods (Std.HashSet.ofList (pkg.map String.toName)) "listban" listBan
     | "borrows" =>
       let some t := table | throw (IO.userError "gates borrows: no table file given")
       borrowGate env ds t

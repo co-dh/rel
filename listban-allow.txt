@@ -25,6 +25,9 @@ Rel.Kernel.scatterWords
 Rel.Lang.Embed.calcMatch
 Rel.Lang.Embed.certifyCalc
 Rel.Lang.Embed.define
+Rel.Lang.Embed.denFalls
+Rel.Lang.Embed.denGaps
+Rel.Lang.Embed.genRel
 Rel.Lang.Embed.holes
 Rel.Lang.Embed.homesOf
 Rel.Lang.Embed.paramReads

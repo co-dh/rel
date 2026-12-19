@@ -43,7 +43,7 @@ PASSED    = echo "$$h" > $(T)/$(1).pass
 
 # cheapest first: compile-diff takes minutes, so a gate that fails in seconds is reported before it starts
 GATES_LIST := build pc9-time allcov crate-test syms tags index-complete axioms noreduce panic bang pointfree listban kernel-tested relcore externs compile-diff
-.PHONY: check cheap main-only snap bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow $(GATES_LIST)
+.PHONY: check cheap main-only snap bench tick-bench indexpanic-allow bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow axioms-allow $(GATES_LIST)
 check: main-only $(GATES_LIST)
 	$(GATE)
 	echo "make check: every gate passed"
@@ -146,14 +146,22 @@ index-complete: index
 	cat $(T)/unindexed.txt
 	test ! -s $(T)/unindexed.txt
 
-# every declaration of Rel.Core.* depends on {propext, Quot.sound, Classical.choice} at most; in a worktree it reads the
-# seeded oleans beside the delta `index` built: a new axiom in a changed theorem is reported at that theorem
-axioms: $(AX_DEP)
+# every declaration of the package (every module of its libraries, theorems and internal ones included) depends on
+# {propext, Quot.sound, Classical.choice} at most, so a `sorry` (sorryAx) or `native_decide` (Lean.ofReduceBool) anywhere
+# is refused, reported at the declaration that brings it in (gates/Gates.lean `axioms`); in a worktree it reads the
+# seeded oleans beside the delta `index` built
+define axioms_NOW
+$(LAKE) build gates
+$(MODS) | xargs $(LAKE) env $(GATES) axioms 2> $(T)/axioms.chains | sort -u > $(T)/axioms.txt
+endef
+axioms: index
 	$(GATE)
-	$(LAKE) build $(AX_BUILD) gates
-	$(LAKE) query RelCore:modules | xargs $(LAKE) env $(GATES) axioms
+	$(axioms_NOW)
+	$(call ALLOWED,axioms)
 
-# `dep` records a use of a constant by the declaration that mentions it, so a missing sorry or reduceBool is an absent row
+# `dep` records a use of a constant by the declaration that mentions it, so a missing sorry or reduceBool is an absent row.
+# Under the module system the index has no `dep` rows for a theorem's proof: `axioms` covers those (every declaration of
+# the package's libraries); this covers what `axioms` does not read, the definitions of Bench and gates
 noreduce: index
 	$(GATE)
 	$(SQL) "select distinct src || '  (' || module || ') uses ' || dst from dep where dst in ('sorryAx', 'Lean.ofReduceBool') order by 1" > $(T)/noreduce.txt
@@ -227,7 +235,8 @@ endef
 # an @[extern] declaration's Lean body is a specification, never compiled, so it is not walked
 define listban_NOW
 $(LAKE) build gates
-$(LAKE) query RelKernel:modules RelRun:modules Rel:modules | tr ' ' '\n' | grep -E '^Rel\.(Run|Kernel|Lang\.GenK)' | grep -v 'Test' | xargs $(LAKE) env $(GATES) listban 2> $(T)/listban.chains | sort -u > $(T)/listban.txt
+$(MODS) > $(T)/listban-mods.txt
+tr ' ' '\n' < $(T)/listban-mods.txt | grep -E '^Rel\.(Run|Kernel|Lang\.GenK)' | grep -v 'Test' | REL_MODS=$(T)/listban-mods.txt xargs $(LAKE) env $(GATES) listban 2> $(T)/listban.chains | sort -u > $(T)/listban.txt
 endef
 
 # every theorem of a Rel.Core module passes the checks rel_module applies to a row (gates/RelCore.lean: the module elaborated
@@ -240,7 +249,6 @@ endef
 # gates/RelCore.lean, gates/RelLaws.lean); its obligations and allow list are those of the modules it ran
 ifeq ($(WT),)
 INDEX_BUILD = CAP_MEM_MB=$(MEM) $(CAP) $(LAKE) build $(LIBS) $(BENCH)
-AX_BUILD    = RelCore
 RC_CORE     = $(LAKE) query RelCore:modules
 else
 define INDEX_BUILD
@@ -252,7 +260,6 @@ xargs -r -a $(T)/delta.files $(LAKE) env $(GATES) modules $(CURDIR) | sort -u | 
 echo "index: $$(wc -l < $(DELTA)) delta modules (of $$(wc -l < $(T)/delta.files) .lean files changed against $$base): $$(tr '\n' ' ' < $(DELTA))"
 CAP_MEM_MB=$(MEM) $(CAP) xargs -r -a $(DELTA) $(LAKE) build
 endef
-AX_DEP      = index
 RC_CORE     = { $(SQL) "with recursive dn(m) as (select '$(RELATTR)' union select e.dst from import_edge e join dn on e.src = dn.m), ia(m) as (select '$(RELATTR)' union select e.src from import_edge e join ia on e.dst = ia.m) select m from dn union select m from ia" | sort -u > $(T)/relcore-reach.txt; n=$$(comm -12 $(T)/relcore-reach.txt $(DELTA) | wc -l); if [ -n "$(RC_ALL)" ] || [ "$$n" != 0 ] || grep -qxF -e gates/RelCore.lean -e gates/RelLaws.lean $(T)/delta.files; then $(LAKE) query RelCore:modules; else $(SQL) "with recursive up(m) as (select m from $(call CSV,$(DELTA)) union select e.src from import_edge e join up on e.dst = up.m) select distinct m from up where m like 'Rel.Core.%' order by 1"; fi; }
 RC_OUT      = ; $(SQL) "select distinct name from decl_info where module like 'Rel.Core.%' and module not in (select m from $(call CSV,$(T)/relcore-core.txt))" | sort -u > $(T)/relcore.out
 RC_OBL      = $() | comm -23 - $(T)/relcore.out
@@ -310,7 +317,7 @@ relcore: index
 cheap: noreduce listban pointfree axioms relcore
 
 # regenerate an allowlist from what violates today; read the diff before committing it
-bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow: %-allow: index
+bang-allow pointfree-allow listban-allow kernel-tested-allow relcore-allow axioms-allow: %-allow: index
 	$(GATE)
 	$($*_NOW)
 	cp $(T)/$*.txt $*-allow.txt
