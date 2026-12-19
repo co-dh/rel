@@ -181,6 +181,10 @@ def runMeta (env : Environment) (x : MetaM α) : IO α :=
   Prod.fst <$> (x.run' {}).toIO { fileName := "<gates>", fileMap := default } { env }
 
 def main : List String → IO UInt32
+  -- the module of each source file under `root`, by Lean's own rule (`make index` maps a worktree's changed files)
+  | "modules" :: root :: files => do
+    for f in files do IO.println (← moduleNameOfFileName (System.FilePath.mk root / f) (some root))
+    return 0
   | cmd :: args => do
     initSearchPath (← findSysroot)
     -- `borrows` takes its data file before the modules
@@ -242,5 +246,5 @@ def main : List String → IO UInt32
     | "borrows" =>
       let some t := table | throw (IO.userError "gates borrows: no table file given")
       borrowGate env ds t
-    | _ => throw (IO.userError s!"gates: unknown command {cmd} (axioms | externs | borrows TABLE | bang | pointfree | listban)")
-  | [] => throw (IO.userError "usage: gates axioms|externs|bang|pointfree|listban MODULE... | borrows TABLE MODULE...")
+    | _ => throw (IO.userError s!"gates: unknown command {cmd} (axioms | externs | borrows TABLE | bang | pointfree | listban | modules ROOT FILE)")
+  | [] => throw (IO.userError "usage: gates axioms|externs|bang|pointfree|listban MODULE... | borrows TABLE MODULE... | modules ROOT FILE...")
