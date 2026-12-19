@@ -37,6 +37,7 @@ theorem ranLaw (hc : c° ≫ c ≤ 𝟙) : out = outRan := calc
   _   = ran c ⊓ Q              := ranDomComp qCorefl hc
   _   = outRan                 := by rel_step [outRan] rfl
 
+set_option rel_compile.src true
 #rel_compile prog
 
 #guard match prog.out with
