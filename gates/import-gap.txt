@@ -1,40 +1,12 @@
 -- <module> <imported module>: a use the index does not show, found by the build; one per line
 -- names read as strings from the environment: no static reader sees them
 Rel.RepChecks.RunOnly Rel.Kernel.Coc -- `run_meta` reads the environment for declaration names written as strings: no use rows
-Rel.Programs.SudokuPC * -- `#rel_compile` resolves prelude names (`ne`) through the old closure
-Bench.SudokuPC9 * -- same
+Rel.RepChecks.Struct * -- `open scoped Rel.Core.Rel`: a namespace open of a module whose use the index shows no row for
 -- registry side effects: a reader of every entry of an extension needs every module that adds one
 Rel.Lang.GenSoundTest * -- reads every registered program: needs the whole old closure (registry state)
 Rel.Lang.AllPrograms * -- an aggregator imported for the registry each module fills as a side effect; no use row names them
 Bench.Blocks * -- rel_module defs register only when RelCompile is a public import; GenSoundTest reads the registry
 Rel.Lang.Test * -- aggregates the test modules for their registry entries (GenSoundTest reads them through AllPrograms)
--- `#rel_compile` resolves a `.rel` name by string lookup in the environment: no info node, so no use row
-Rel.Lang.TestFrameTyped *
-Bench.Chess *
-Bench.CmpMeet *
-Bench.FrameBound *
-Bench.SudokuPC9 *
-Bench.Tick *
-Rel.Lang.TestCmpMeet *
-Rel.Lang.TestFrameBound *
-Rel.Lang.TestFrameCols *
-Rel.Lang.TestFrameGroup *
-Rel.Lang.TestFrameLift *
-Rel.Lang.TestNullMaxMin *
-Rel.Lang.TestPivotDisk *
-Rel.Lang.TestRelIO *
-Rel.Programs.AllBy *
-Rel.Programs.AnyPull *
-Rel.Programs.Blocks.Compile *
-Rel.Programs.Chess *
-Rel.Programs.FrameGroupCalcTest *
-Rel.Programs.FrameJoinCalcTest *
-Rel.Programs.FrameStatCalc.Compile *
-Rel.Programs.JobShop *
-Rel.Programs.SudokuAC.Compile *
-Rel.Programs.SudokuPC *
-Rel.Programs.Tardy *
-Rel.RepChecks.Struct *
 -- `#rel_compile` picks prelude rows from the registry the imports fill (registry side effect): fewer imports, other rows
 Rel.Lang.Test.Chs *
 Rel.Lang.Test.FixObj *
@@ -52,10 +24,5 @@ Rel.Programs.Mss.Compile *
 Rel.Programs.OddEvenJump *
 Rel.Programs.Selsort *
 Rel.Programs.Tex *
--- `#rel_compile` synthesizes `OfNat` in terms it builds itself, outside the info tree: no use row
-Rel.Lang.TestFusedM *
 -- `simp` reads its lemma set from the `@[simp]` registry the imports fill: fewer imports, another residue
 Rel.Lang.TestFrame *
-Rel.Lang.TestTopProd Rel.Programs.Prelude.Lean.Compile -- `#rel_compile` resolves prelude `asc` through the Compile registry: no use rows
-Rel.Lang.TestAsc Rel.Programs.Prelude.Lean.Compile -- `#rel_compile` resolves prelude `asc` through the Compile registry: no use rows
-Rel.Lang.TestDemand Rel.Programs.Prelude.Lean.Compile -- `#rel_compile` resolves prelude `asc` through the Compile registry: no use rows

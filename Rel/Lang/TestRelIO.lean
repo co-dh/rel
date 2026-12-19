@@ -1,4 +1,4 @@
-module public import Rel.Lang.RelCompile
+module 
 public import Rel.Programs.FrameCalc.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
 /-! The IO statements as plain Lean (`doc/rel-lean-subset.zh.typ` 其它语句), ported from `TestIO`'s `trades`: an
