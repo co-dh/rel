@@ -1,4 +1,4 @@
-import Rel.Lang.Den
+module public import Rel.Lang.Den @[expose] public section
 
 /-! # Laws of `bagify : [B] ⟶ Bag B` (B&dM §10.3 p.256)
 

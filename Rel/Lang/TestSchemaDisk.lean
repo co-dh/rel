@@ -1,5 +1,5 @@
-import Rel.Lang.RelCompile
-import Rel.Lang.TestSchemaDiskText
+module public import Rel.Lang.RelCompile
+public import Rel.Lang.TestSchemaDiskText public meta import Rel.Lang.RelCompile public meta import Rel.Lang.TestSchemaDiskText @[expose] public section
 
 /-! `schema% "dir"` (`doc/dataframe-design.zh.typ` F1, `doc/rel-lean-subset.zh.typ` 其它语句): `T` read from the
     directory `TestSchemaDiskText.fixture` writes, its columns at `i64`, `i32` and `[char]`; `q` type-checks only at

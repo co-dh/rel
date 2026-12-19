@@ -1,4 +1,4 @@
-import Rel.Core.Fix
+module public import Rel.Core.Fix @[expose] public section
 
 /-! `hylo(c, S)` (`Tm.hylo`) means `μX : c G(X) S`, read on relations as predicates: `Φ X = c G(X) S` is monotonic
     (the elaborator's polarity check) and local — its value at `a` reads `X` only at the children `ch = c ∈_G` of

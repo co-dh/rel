@@ -1,7 +1,7 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean.Compile
-import Rel.Lang.PreludeLeanDen
-import Rel.Lang.Laws.Tree
+module public import Rel.Lang.RelCompile
+public import Rel.Programs.Prelude.Lean.Compile
+public import Rel.Lang.PreludeLeanDen
+public import Rel.Lang.Laws.Tree public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.PreludeLeanDen public meta import Rel.Lang.Laws.Tree @[expose] public section
 
 /-! # Quicksort
 

@@ -1,6 +1,6 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
-import Rel.Lang.Laws.FoldUP
+module public import Rel.Lang.RelCompile
+public import Rel.Programs.Prelude.Lean
+public import Rel.Lang.Laws.FoldUP @[expose] public section
 
 /-! # Bitonic tours (B&dM §8.6)
 

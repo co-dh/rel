@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean.Compile
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! The row `asc(P)` (q's `asc` of a set: `j ↦` the `j`-th smallest element of `dom P`) and the prelude's `iasc(c)`
     (q's `iasc` of a column: `asc(ran⟨c,dom(c)⟩)π₂`, the positions of `c` in stable ascending order), at a declared

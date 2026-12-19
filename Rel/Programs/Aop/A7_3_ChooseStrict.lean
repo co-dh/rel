@@ -1,4 +1,4 @@
-/-! # Strictness of `choose` monotonicity of freyd §7.3 (`AOP/A7_3_ChooseStrict.lean`), in Rel: no row ported
+module @[expose] public section /-! # Strictness of `choose` monotonicity of freyd §7.3 (`AOP/A7_3_ChooseStrict.lean`), in Rel: no row ported
 
 The one row is a NEGATION, `(R×R) choose ≠ choose R`, witnessed by the partial relation `R = {(false,false)}` on `Bool`
 in `Rel(Set)`. A `rel_program` theorem states only `⊑` and `=` between relations (with `if` premises): there is no `≠`

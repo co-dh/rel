@@ -5,7 +5,7 @@ public import Rel.Lang.PreludeRows
 public import Rel.Core.Initial
 public import Rel.Lang.Laws.Relator
 
-public section
+@[expose] public section
 
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep

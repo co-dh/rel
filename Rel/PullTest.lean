@@ -1,5 +1,5 @@
-import Rel.Run.Pull
-import Rel.BitsTest
+module public import Rel.Run.Pull
+public import Rel.BitsTest public meta import Rel.Run.Pull public meta import Rel.BitsTest @[expose] public section
 
 /-! `Tab.pull` against `dom(c ≫ Q)`, both run, as lists of rows: an empty side, no hit, all hit, duplicate keys
 and values, negative values, values outside `Q`'s span on both sides, the extreme longs, and a span too wide for the

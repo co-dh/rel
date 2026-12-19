@@ -1,5 +1,5 @@
-import Rel.RepChecks.Canon
-import Rel.RepTabComp
+module public import Rel.RepChecks.Canon
+public import Rel.RepTabComp public meta import Rel.RepChecks.Canon public meta import Rel.RepTabComp @[expose] public section
 
 /-! The `#guard` checks of `Rel.RepTabComp`, kept outside the module: a `#guard` runs compiled code, whose IR a `module` does not export (PLAN perf9e). -/
 

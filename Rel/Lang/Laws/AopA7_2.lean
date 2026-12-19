@@ -1,7 +1,7 @@
-import Rel.Lang.Laws.GreedyFold
-import Rel.Lang.Laws.MssGreedy
-import Rel.Lang.Laws.AopA5_5_TypeFunctor
-import Rel.Lang.Laws.Power
+module public import Rel.Lang.Laws.GreedyFold
+public import Rel.Lang.Laws.MssGreedy
+public import Rel.Lang.Laws.AopA5_5_TypeFunctor
+public import Rel.Lang.Laws.Power @[expose] public section
 
 /-! # Laws of AOP `A7_2` (the greedy theorem) on the concrete core, read off `Tm.den`
 

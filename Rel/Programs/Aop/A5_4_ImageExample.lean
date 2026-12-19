@@ -1,4 +1,4 @@
-/-! # The image example of B&dM §5.4 (`AOP/A5_4_ImageExample.lean`), in Rel: no row ported
+module @[expose] public section /-! # The image example of B&dM §5.4 (`AOP/A5_4_ImageExample.lean`), in Rel: no row ported
 
 `ImageExample` fixes two enumerated types `A = {1,2,3}`, `B = {a,b,c}` and a relation `R : A ⟶ B`, then checks the
 tables of `existsImage` (`E`) and `powerRel` (`P`) on every subset of `A` by `decide` over host lists. Rel has no

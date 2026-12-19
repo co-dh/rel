@@ -1,4 +1,4 @@
-/-! # Tabulations (`AOP/A4_3.lean`), in Rel: no row ported
+module @[expose] public section /-! # Tabulations (`AOP/A4_3.lean`), in Rel: no row ported
 
 `tabulation_incl_iff` is the universal property of a tabulation `(f, g)` of `R` through an object `C`: an inclusion
 `k° h ⊑ R` holds iff there is a unique map `m : D ⟶ C` with `m f = h`, `m g = k`. `Tabulates` is a structure over an

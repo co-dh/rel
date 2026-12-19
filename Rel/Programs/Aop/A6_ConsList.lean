@@ -1,4 +1,4 @@
-/-! # The cons-list datatype of B&dM §6 (`AOP/A6_ConsList.lean`), in Rel: no row ported
+module @[expose] public section /-! # The cons-list datatype of B&dM §6 (`AOP/A6_ConsList.lean`), in Rel: no row ported
 
 freyd defines `ConsList L E` and its base functor `F X = L + (E × X)` as a Lean structure. Rel has no such declaration to
 state laws about: the list relator `F(R)` is already spelled `[𝟙 inl, (𝟙×R) inr]` (`1+(X×-)`, as `foldUP` writes it) in the

@@ -1,13 +1,13 @@
-import Rel.Run.Lang.Embed
-import Rel.Lang.Hom
-import Rel.Lang.RelDisk
+module public import Rel.Run.Lang.Embed
+public import Rel.Lang.Hom
+public import Rel.Lang.RelDisk
 -- the den certificates `Embed.define` writes cite its lemmas (`Tm.shareOK_iff`)
-import Rel.Lang.GenSound
+public import Rel.Lang.GenSound
 -- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
-import Rel.Lang.LitDen
-import Rel.Lang.RowDen
+public import Rel.Lang.LitDen
+public import Rel.Lang.RowDen
 -- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
-import Rel.Lang.Laws.Elems
+public import Rel.Lang.Laws.Elems public meta import Lean.Data.OpenDecl public meta import Lean.AddDecl public meta import Rel.Kernel.Value public meta import Lean.MetavarContext public meta import Rel.Run.Lang.Schema public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Lean.ReducibilityAttrs public meta import Lean.ResolveName public meta import Lean.Data.KVMap public meta import Lean.Syntax public meta import Lean.Expr public meta import Std.Data.TreeMap.Basic public meta import Lean.Util.FindExpr public meta import Lean.Util.FoldConsts public meta import Rel.Run.Lang.Parse public meta import Lean.Level public meta import Rel.Run.Arith public meta import Rel.Lang.RelAttr public meta import Lean.Meta.AppBuilder public meta import Rel.Run.Core public meta import Lean.Data.DeclarationRange public meta import Lean.Meta.ForEachExpr public meta import Rel.Run.Lang.Elab public meta import Lean.DeclarationRange public meta import Rel.Run.Lang.Syntax public meta import Lean.Declaration public meta import Lean.Meta.InferType public meta import Lean.Meta.FunInfo public meta import Lean.Util.ReplaceExpr public meta import Lean.Meta.CtorRecognizer public meta import Lean.Util.MonadBacktrack public meta import Lean.Elab.Command.Scope public meta import Lean.Data.Position public meta import Lean.Data.PersistentHashMap public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Lean.Compiler.NoncomputableAttr public meta import Lean.Meta.Instances public meta import Lean.EnvExtension public meta import Std.Data.TreeSet.Basic public meta import Lean.Meta.Tactic.Simp.Simproc public meta import Lean.Util.Recognizers public meta import Lean.CoreM public meta import Lean.MonadEnv public meta import Lean.Meta.Tactic.Simp.SimpTheorems public meta import Std.Data.HashMap.Basic public meta import Lean.Data.Name public meta import Lean.ToExpr public meta import Lean.Log public meta import Lean.Data.Options public meta import Lean.Data.NameMap.Basic public meta import Lean.LocalContext public meta import Lean.Environment public meta import Lean.Util.Trace public meta import Lean.Meta.Transform public meta import Lean.Exception public meta import Lean.Elab.Command public meta import Lean.Meta.WHNF @[expose] public section
 
 /-! `#rel_compile n`: the declarations of a `rel_module` read as the Rel program `n` and run by the pipeline a
     `rel_program` runs (`Embed.define`: Expand, TmGen, the den proofs), one share table for the whole program
@@ -17,13 +17,13 @@ namespace Rel.Lang.Compile
 open Lean Meta Elab Command
 
 /-- A declaration's Rel name: its last component (`O.N` and `M.N` are the object and the relator `N`). -/
-def short : Name → String
+meta def short : Name → String
   | .str _ s => s
   | n => n.toString
 
 /-- The program's own declarations: those of this `rel_module` before `stx`, in source order, without what Lean adds
     (`declsIn`), instances and the programs an earlier `#rel_compile` made (their registry entry). -/
-def own (stx : Syntax) (M : Name) : CommandElabM (List Name) := do
+meta def own (stx : Syntax) (M : Name) : CommandElabM (List Name) := do
   let env ← getEnv
   unless (relModExt.getState env).contains M do
     throwErrorAt stx "#rel_compile: {M} is no `rel_module`; its program is the module's own declarations"
@@ -31,13 +31,13 @@ def own (stx : Syntax) (M : Name) : CommandElabM (List Name) := do
   -- a `noncomputable` declaration is a spec no program runs: no table of its own, each use reads its body (`term`)
   -- the main module's declarations stop at the command; an imported module's are all before it
   let fm ← getFileMap
-  let keep := if M == env.mainModule then before fm ⟨0, stx.getPos?.getD 0⟩ else fun _ => true
+  let keep := if M == env.mainModule then some (before fm ⟨0, stx.getPos?.getD 0⟩) else none
   return ((← declsIn M keep).toList.map (·.1)).filter fun c =>
     !isInstanceCore env c && !progs.any (·.1 == c) && !isNoncomputable env c
 
 /-- What the own declarations say of the objects beyond their `Obj` value: `uni` each universe `lo…hi`
     (object, the def `U : X ⟶ X := range lo hi`, `lo`, `hi`), `elems` each element (object, the def `a : X.El`, its value). -/
-structure Parts where
+meta structure Parts where
   own : List Name
   uni : List (Name × Name × Int × Int) := []
   elems : List (Name × Name × Lean.Expr) := []
@@ -50,7 +50,7 @@ structure Parts where
 /-- The base object the constant `e` names, when no program declares it: `Obj.one` the object `1 = {∗}`, a constant whose
     value is an atom (`Obj.long`, `Obj.nat`) the unbounded number object of that atom, named as written. A program's
     own object (`abbrev Num : Obj := Obj.long`) or an opened one's is read by its name instead. -/
-def base? (e : Lean.Expr) : MetaM (Option (String × ObjDef)) := do
+meta def base? (e : Lean.Expr) : MetaM (Option (String × ObjDef)) := do
   let some c := e.consumeMData.constName? | return none
   let env ← getEnv
   let m := ((env.getModuleIdxFor? c).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
@@ -62,7 +62,7 @@ def base? (e : Lean.Expr) : MetaM (Option (String × ObjDef)) := do
 
 /-- The universes and elements among the own declarations `own` and the imported `rel_module` declarations they use
     (an opened program's `X.U`), read off their types. -/
-def parts (own : List Name) : MetaM Parts := do
+meta def parts (own : List Name) : MetaM Parts := do
   let env ← getEnv
   let mut ps : Parts := { own, words := ← IO.mkRef {} }
   let used ← own.flatMapM fun c => return ((← getConstInfo c).getUsedConstantsAsSet.toList)
@@ -91,7 +91,7 @@ def parts (own : List Name) : MetaM Parts := do
 /-- The base objects (`base?`) the own declarations `own` name, in their statements or bodies, each declared once:
     `def total : Obj.long.L ⟶ Obj.long := ⦇{((), 0)}, plus⦈` declares `obj 1 = {∗}` and `obj long`; those named in `known`
     (an opened program's) are not declared again. A universe def `X.U` (`ps.uni`) names `1`: it reads as `ran(⊤(1,X))`. -/
-def bases (ps : Parts) (own : List Name) (known : List String) : MetaM (List Decl) := do
+meta def bases (ps : Parts) (own : List Name) (known : List String) : MetaM (List Decl) := do
   let mut out : List (String × ObjDef) := []
   for c in own do
     let i ← getConstInfo c
@@ -106,27 +106,27 @@ def bases (ps : Parts) (own : List Name) (known : List String) : MetaM (List Dec
   return out.map fun (n, o) => .obj {} n o
 
 /-- The explicit arguments of `f` applied to `as`: a relation or object a Rel term writes, never an inferred one. -/
-def explicit (f : Lean.Expr) (as : Array Lean.Expr) : MetaM (List Lean.Expr) := do
+meta def explicit (f : Lean.Expr) (as : Array Lean.Expr) : MetaM (List Lean.Expr) := do
   let info ← getFunInfoNArgs f as.size
   return (as.toList.zip (info.paramInfo.toList.map (·.binderInfo.isExplicit))).filterMap fun (a, b) => if b then some a else none
 
 /-- The operands of a right-nested `≫` chain, left to right. -/
-partial def compSpine (b : Lean.Expr) : List Lean.Expr := match b.consumeMData.getAppFnArgs with
+meta partial def compSpine (b : Lean.Expr) : List Lean.Expr := match b.consumeMData.getAppFnArgs with
   | (``Relation.Comp, #[_, _, _, x, y]) => x :: compSpine y
   | _ => [b]
 
 /-- The relations `x`'s head is applied to, in order: its explicit arguments of a type `A ⟶ B`. -/
-def relArgs (x : Lean.Expr) : MetaM (List Lean.Expr) := do
+meta def relArgs (x : Lean.Expr) : MetaM (List Lean.Expr) := do
   let x := x.consumeMData
   (← explicit x.getAppFn x.getAppArgs).filterM fun a => return (← instantiateMVars (← inferType a)).consumeMData.isAppOf ``Rel.Prog.Hom
 
 /-- The rows the constant `c` names: `Row.x` the row `x`, a prelude declaration the rows whose constant it is. -/
-def rowsOf (c : Name) : List Prim :=
+meta def rowsOf (c : Name) : List Prim :=
   if c.getPrefix == `Rel.Prog.Row then prims.filter (·.sym == short c)
   else if c.getPrefix == `Rel.Prelude || c.getPrefix == `Rel.Prog then prims.filter (·.prelude.bind preludeName? == some (short c)) else []
 
 /-- The object `e`, its object variables `vars`. -/
-partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM OExp := do
+meta partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM OExp := do
   let e := e.consumeMData
   if let some x := vars.lookup e then return .var {} x
   let go := oexp d vars
@@ -154,7 +154,7 @@ partial def oexp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) 
 
 /-- The polynomial functor `e : PF Obj b` of `d` (`Laws/Tree`'s `tipF`) as the parametric object `obj G(…, X) = o` reads it:
     its position `X` the variable `X`, `1`, a constant object, `+` and `×` as written. -/
-partial def pfExp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM OExp := do
+meta partial def pfExp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM OExp := do
   match (← whnfR e).getAppFnArgs with
   | (``Rel.Lang.PF.one, _) => return .name {} "1"
   | (``Rel.Lang.PF.const, #[_, a]) => oexp d vars a
@@ -164,7 +164,7 @@ partial def pfExp (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr)
   | _ => throwError "#rel_compile: `{d}`: no polynomial functor reads {e}"
 
 /-- The value `v` of a literal, as the parser writes it: a list an array, a pair a pair, a number its word. -/
-partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
+meta partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   let v := v.consumeMData
   -- a long list literal elaborates as nested `have y := …; a :: … :: y` (`%[…|…]`): read with `y` its value
   if let .letE _ _ x b _ := v then return ← tup ps d (b.instantiate1 x)
@@ -201,7 +201,7 @@ partial def tup (ps : Parts) (d : Name) (v : Lean.Expr) : MetaM Tup := do
   | _ => throwError "#rel_compile: `{d}`: no Rel literal reads {v}"
 
 /-- A position: a natural number literal. -/
-def natLit (d : Name) (i : Lean.Expr) : MetaM Nat := do
+meta def natLit (d : Name) (i : Lean.Expr) : MetaM Nat := do
   match i.consumeMData.nat? with
   | some k => return k
   | none => match i.consumeMData.rawNatLit? with
@@ -209,13 +209,13 @@ def natLit (d : Name) (i : Lean.Expr) : MetaM Nat := do
     | none => throwError "#rel_compile: `{d}`: the position {i} is no number literal"
 
 /-- The word `w` applied to the relations `rs`, as `Embed.atomOf` reads it. -/
-def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
+meta def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   match Parse.builtin w with
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
 /-- `s = fib F i` at the key `i`, `F` free of it: `(F, A, B)`, `F : I ⟶ A×B` (`Rel.Prog.fib`). -/
-def fibre? (i s : Lean.Expr) : Option (Lean.Expr × Lean.Expr × Lean.Expr) :=
+meta def fibre? (i s : Lean.Expr) : Option (Lean.Expr × Lean.Expr × Lean.Expr) :=
   match s.consumeMData.getAppFnArgs with
   | (``Rel.Prog.fib, #[A, B, _, F, k]) => if k.consumeMData == i && !F.containsFVar i.fvarId! then some (F, A, B) else none
   | _ => none
@@ -225,7 +225,7 @@ initialize registerTraceClass `rel_compile.fuse
 /-- The `@[rel_fuse]` theorem `n` (`fuseExt`, `RelAttr`) is an equation whose left side applies as many relations as the rows
     of its right side take: a theorem whose right side takes other relations is refused. The attribute only records
     `n`, so the modules that declare these theorems do not import the compiler; each `#rel_compile` checks them all. -/
-def checkFuse (n : Name) : MetaM Unit := do
+meta def checkFuse (n : Name) : MetaM Unit := do
   let ty := (← getConstInfo n).type
   Meta.forallTelescope ty fun _ b => do
     let some (_, l, r) := b.eq? | throwError "@[rel_fuse] {n}: its statement {ty} is no equation `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ`"
@@ -237,19 +237,19 @@ def checkFuse (n : Name) : MetaM Unit := do
       throwError "@[rel_fuse] {n}: its left side applies {k} relations, the rows of its right side take {m}"
 
 /-- `p.s` when `c = ns.s` is a declaration of the namespace `ns` of a compiled program `p` that `p` left out. -/
-def leftOut? (env : Environment) : Name → Option Name
+meta def leftOut? (env : Environment) : Name → Option Name
   | .str ns s => let reg := Expand.relRegistry.getState env
     reg.progs.toList.findSome? fun (p, ns', _) => if ns == ns' && !reg.exts.contains (p.str s) then some (p.str s) else none
   | _ => none
 
 /-- The rows whose definition is `c`, a declaration of a compiled program's namespace (`Rel.Prelude.cat`) that its program
     left out: its body has no reading (`cat`'s keyed fold seeds at a `⊤` with no universe), but the row runs it. -/
-def leftRows (env : Environment) (c : Name) : List Prim :=
+meta def leftRows (env : Environment) (c : Name) : List Prim :=
   ((leftOut? env c).map fun n => prims.filter (·.isDef n)).getD []
 
 /-- The variables `σ` of the row pattern `p` that make it the object `o`, extending `σ` (`OExp.unify` on a written
     object, whose own variables stay rigid). -/
-def oinst : OExp → OExp → List (String × OExp) → Option (List (String × OExp))
+meta def oinst : OExp → OExp → List (String × OExp) → Option (List (String × OExp))
   | .var _ n, o, σ => match σ.lookup n with
     | some o' => if o' == o then some σ else none
     | none => some ((n, o) :: σ)
@@ -263,7 +263,7 @@ def oinst : OExp → OExp → List (String × OExp) → Option (List (String × 
     bound at 1; a declaration's explicit relation binder its body reads only there or at a callee's universe parameter.
     The Rel definition takes none: its call gives the universe with the object. Each callee is read once (`memo`): a
     body reaches one callee along many paths (`ρ` calls `r` eight times), and reading it per path is exponential. -/
-partial def uniPos (k : Name) : MetaM (List Nat) := (go k).run' {} where
+meta partial def uniPos (k : Name) : MetaM (List Nat) := (go k).run' {} where
   go (k : Name) : StateRefT (Std.HashMap Name (List Nat)) MetaM (List Nat) := do
     if let some r := (← get)[k]? then return r
     let r ← body k
@@ -290,7 +290,7 @@ partial def uniPos (k : Name) : MetaM (List Nat) := (go k).run' {} where
 
 /-- The Rel term of the body `e` of `d`, `vars` its parameters and `let` items by name; a subterm no rule
     reads is an error naming `d` and the subterm. -/
-partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM Lang.Expr := do
+meta partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e : Lean.Expr) : MetaM Lang.Expr := do
   let e := e.consumeMData
   -- of the rows a constant `c` names, the one whose signature `e`'s objects instantiate: a name says which definition,
   -- its objects which row (`est` at `B.P ⟶ B` is not the list row), and a row at other objects is an error, never run
@@ -562,7 +562,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
 
 /-- `d` when it is a schema, `schema [k : K, …]` or `schema% "dir"` (`Schema.obj` of a list literal): each column `k`
     at its object. -/
-def schemaDecl? (d : Name) : MetaM (Option Decl) := do
+meta def schemaDecl? (d : Name) : MetaM (Option Decl) := do
   let .defnInfo i ← getConstInfo d | return none
   let (``Rel.Lang.Schema.obj, #[l]) := i.value.consumeMData.getAppFnArgs | return none
   let some (_, es) := l.consumeMData.listLit?
@@ -577,14 +577,15 @@ def schemaDecl? (d : Name) : MetaM (Option Decl) := do
 
 /-- The declaration `d` as the program states it: an object (a value of `Obj`, after its object parameters) or a
     relation, its object variables the `Obj` binders and its parameters the explicit relation binders. -/
-def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
+meta def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
   -- a universe or an element is read with its object
   if pt.uni.any (·.2.1 == d) || pt.elems.any (·.2.1 == d) then return none
   if let some s ← schemaDecl? d then return some s
-  match ← getConstInfo d with
+  let ci ← getConstInfo d
   -- a law `c(ps)° = c'(ps)` (`convs`), the Lean kernel's: its object variables the `Obj` binders, its parameters the
   -- explicit relations, each side applied to them in order; any other theorem is no declaration of the program
-  | .thmInfo i => forallTelescope i.type fun xs t => do
+  -- (a module exports a theorem as an axiom: the kind is the declared one, `wasOriginallyTheorem`)
+  if wasOriginallyTheorem (← getEnv) d then return ← forallTelescope ci.type fun xs t => do
     let some (_, l, r) := t.consumeMData.eq? | return none
     let (``flip, #[_, _, _, l]) := l.consumeMData.getAppFnArgs | return none
     let mut vars : List (Lean.Expr × String) := []
@@ -605,6 +606,7 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
         | throwError "#rel_compile: `{d}`: its parameter {p} is no relation `A ⟶ B`"
       return ({ name := short (← getFVarLocalDecl p).userName, ty := some (← oexp d vars a, ← oexp d vars b) } : Param)
     return some (.«theorem» {} (short d) params (.conv {} l) r true none [] [] (some ({}, d, [])) true)
+  match ci with
   | .defnInfo i => lambdaTelescope i.value fun xs body => do
     let mut vars : List (Lean.Expr × String) := []
     let mut ps : List Lean.Expr := []
@@ -678,7 +680,7 @@ def decl (pt : Parts) (d : Name) : MetaM (Option Decl) := do
 
 /-- `c` is a parametric object `obj G(A, …)` of the library, its parameters objects (`Laws/Tree`'s `tipF`, `Obj.tipTree`):
     read off the objects, never as a word. One over a `Schema` (`Schema.obj`) is no Rel object and is read as written. -/
-def paramObj (c : Name) : MetaM Bool := do
+meta def paramObj (c : Name) : MetaM Bool := do
   forallTelescope (← getConstInfo c).type fun xs t => do
     pure ((t.isConstOf ``Rel.Obj || t.isAppOf ``Rel.Lang.PF) && !xs.isEmpty &&
       (← xs.allM fun x => return (← inferType x).isConstOf ``Rel.Obj))
@@ -686,7 +688,7 @@ def paramObj (c : Name) : MetaM Bool := do
 /-- The base laws among the constants `cs` that the reader read as words (`Parts.words`) and no builtin, no declaration and no
     name in `known` defines, each read from its Lean body as a definition and put after the laws it names: the pipeline
     calls them as a program's definitions. -/
-partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array Name) : MetaM Program := do
+meta partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array Name) : MetaM Program := do
   let env ← getEnv
   let mut known := known ++ ds.filterMap fun | .defn _ n .. | .obj _ n _ => some n | _ => none
   let mut out : Program := []
@@ -709,14 +711,15 @@ partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Array N
     and imported `rel_module` theorems. The importer reads them, since the program defining `c` may be compiled before
     the law's module (the prelude's `perm`, `Rel.Prelude.permRecip`); `Expand.read` applies them to the importer's own
     calls of `c`. -/
-def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program := do
+meta def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program := do
   let env ← getEnv
   let rels := (relModExt.getState env)
   let mods := (env.header.moduleNames.zip env.header.moduleData).toList.filter (rels.contains ·.1)
   let ths := (relExt.getState env).foldl (fun a n law => if law then a.push n else a) #[] ++ mods.toArray.flatMap (·.2.constNames)
   ths.toList.eraseDups.filterMapM fun c => do
     if own.contains c then return none
-    let some (.thmInfo i) := env.find? c | return none
+    let some i := env.find? c | return none
+    unless wasOriginallyTheorem env c do return none
     -- the head of the left side's converse, read before the telescope: most theorems are no converse law
     let some (_, l, _) := i.type.getForallBody.consumeMData.eq? | return none
     let (``flip, #[_, _, _, x]) := l.consumeMData.getAppFnArgs | return none
@@ -725,7 +728,7 @@ def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program :=
 
 /-- The module's program: its base objects, the base laws it names, then each own declaration in order, then the
     converse laws of what it reaches proved outside it (`convLaws`). -/
-def program (own : List Name) (known : List String := []) : MetaM Program := do
+meta def program (own : List Name) (known : List String := []) : MetaM Program := do
   let ps ← parts own
   let ds ← own.filterMapM (decl ps)
   -- with the parametric objects only a statement names (`tips : N.tipTree ⟶ N`)
@@ -744,7 +747,7 @@ def program (own : List Name) (known : List String := []) : MetaM Program := do
 
 /-- The definitions whose missing `den` this module has reported: a later `#rel_compile` of the module tries them
     again but does not repeat the warning. -/
-initialize gapsWarned : SimplePersistentEnvExtension Name (List Name) ←
+meta initialize gapsWarned : SimplePersistentEnvExtension Name (List Name) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := fun l e => e :: l
     -- per module: an importer reports its own gaps
@@ -757,7 +760,7 @@ initialize gapsWarned : SimplePersistentEnvExtension Name (List Name) ←
     `c` itself. Proved in source order by `simp only [rel_den, rel_hom]` unfolding `Tm.den`, `c` and the Rel definitions
     it reaches, and citing each earlier `c'.den` it reaches before `Tm.den` unfolds it. The definitions with no `den`,
     each with the reason. -/
-def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (Name × String)) := do
+meta def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (Name × String)) := do
   let some den ← getSimpExtension? `rel_den | throwError "#rel_compile: the simp set `rel_den` is not declared"
   let some hom ← getSimpExtension? `rel_hom | throwError "#rel_compile: the simp set `rel_hom` is not declared"
   let some denP ← Simp.getSimprocExtension? `rel_den | throwError "#rel_compile: no simprocs of `rel_den`"
@@ -898,16 +901,16 @@ open Rel.Prog
 /-- The term read at a node and a proof of `s.den ρ = e`; `none` where the clauses of `Tm.den` give it. -/
 -- Clauses by unfolding (`rfl`), not the equation lemmas `Tm.den.eq_N`: `Tm.den` is structural, so the kernel unfolds a
 -- clause at a constructor directly; only `#rel_compile` time was measured (+160–190 ms a program), no lemma variant.
-structure Out where
+meta structure Out where
   s : Lean.Expr
   p : Option Lean.Expr := none
 
 /-- An own definition already read: its term `n.c.s` and its theorem `c.src`. -/
-structure Src where
+meta structure Src where
   s : Name
   src : Name
 
-structure Ctx where
+meta structure Ctx where
   /-- the definition read, named in every error -/
   d : Name
   /-- the valuation at the node: `base` under the binders `binds` -/
@@ -927,11 +930,11 @@ structure Ctx where
   objs : MetaM Objs
 
 /-- The row laws of the imported modules, by file (`leafLaws`): a file's imports never change while it elaborates. -/
-initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
+meta initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
 
 /-- The row laws of the environment, `Prim.den r A B ss = D …` by the head constant of `D …`:
     a row is the leaf whose meaning `D` is no constructor's image. -/
-def leafLaws : MetaM (NameMap (List Name)) := do
+meta def leafLaws : MetaM (NameMap (List Name)) := do
   let env ← getEnv
   -- the imported part is scanned once per file (`leafCache`), the file's own constants at each call
   let (k, imp) ← leafCache.get
@@ -941,8 +944,8 @@ def leafLaws : MetaM (NameMap (List Name)) := do
   return env.constants.map₂.foldl (init := imp) fun m n ci => leafAdd env m n ci
 where
   leafAdd (env : Environment) (m : NameMap (List Name)) (n : Name) (ci : ConstantInfo) : NameMap (List Name) := Id.run do
-    let .thmInfo i := ci | return m
-    let some (_, l, r) := i.type.getForallBody.eq? | return m
+    unless wasOriginallyTheorem env n do return m
+    let some (_, l, r) := ci.type.getForallBody.eq? | return m
     let h := r.getAppFn.constName?.getD .anonymous
     -- a word law (`@[rel law]`, `lhs = fun …`: a word whose Lean body has no head) reads its headless right side as its
     -- left side, a term of the language; any other equation is no row
@@ -953,7 +956,7 @@ where
 /-- The slot `j` at `P ⟶ Q` read through the binders `bs` (innermost first, each `(ρ, k, A, B, X)` the valuation
     `ρ.bind k X`): `bind_of_ne` past each other `k`, then `bind_self` at the binder of `j`, read as its `X`; past
     them all, the outermost valuation's own `j`. `none` through no binder. -/
-def readSlot : List (Lean.Expr × Nat × Lean.Expr × Lean.Expr × Lean.Expr) → Nat → Lean.Expr → Lean.Expr → MetaM (Option Lean.Expr)
+meta def readSlot : List (Lean.Expr × Nat × Lean.Expr × Lean.Expr × Lean.Expr) → Nat → Lean.Expr → Lean.Expr → MetaM (Option Lean.Expr)
   | [], _, _, _ => pure none
   | (ρ, k, A, B, X) :: bs, j, P, Q => do
     if k == j then return some (mkAppN (mkConst ``Val.bind_self) #[ρ, mkNatLit k, A, B, X])
@@ -965,7 +968,7 @@ def readSlot : List (Lean.Expr × Nat × Lean.Expr × Lean.Expr × Lean.Expr) �
 
 /-- `f as` with the arguments `kids` (position ↦ what was read there) replaced by their terms' meanings: the proof
     `f …(sᵢ.den ρ)… = f …eᵢ…`, `none` where every `kid` holds by the clauses. -/
-def cong (e : Lean.Expr) (kids : List (Nat × Out)) : MetaM (Option Lean.Expr) := do
+meta def cong (e : Lean.Expr) (kids : List (Nat × Out)) : MetaM (Option Lean.Expr) := do
   let (f, as) := (e.getAppFn, e.getAppArgs)
   let mut acc : Option Lean.Expr := none
   for (a, i) in as.toList.zipIdx do
@@ -976,12 +979,12 @@ def cong (e : Lean.Expr) (kids : List (Nat × Out)) : MetaM (Option Lean.Expr) :
     | none, none => pure ()
   return acc
 
-def trans? (p : Lean.Expr) : Option Lean.Expr → MetaM Lean.Expr
+meta def trans? (p : Lean.Expr) : Option Lean.Expr → MetaM Lean.Expr
   | none => pure p
   | some q => mkEqTrans p q
 
 /-- `⟨X, Y, T⟩ : Sem`. -/
-def sem (X Y T : Lean.Expr) : Lean.Expr :=
+meta def sem (X Y T : Lean.Expr) : Lean.Expr :=
   let o := mkConst ``Obj
   -- `Rel.{u, v} : Sort u → Sort v → …` and `Obj.El x : Type = Sort 1`: levels `[1, 1]`; `[0, 0]` is ill-typed in the kernel
   let rel (x y : Lean.Expr) := mkApp2 (mkConst ``_root_.Rel [1, 1]) (mkApp (mkConst ``Obj.El) x) (mkApp (mkConst ``Obj.El) y)
@@ -990,7 +993,7 @@ def sem (X Y T : Lean.Expr) : Lean.Expr :=
   mkApp4 (mkConst ``Sigma.mk [0, 0]) o outer X (mkApp4 (mkConst ``Sigma.mk [0, 0]) o inner Y T)
 
 /-- The sides `(X, Y, T)` of a list literal of `Sem`s. -/
-partial def sems (ss : Lean.Expr) : MetaM (List (Lean.Expr × Lean.Expr × Lean.Expr)) := do
+meta partial def sems (ss : Lean.Expr) : MetaM (List (Lean.Expr × Lean.Expr × Lean.Expr)) := do
   let ss ← whnfR ss
   match ss.getAppFnArgs with
   | (``List.nil, _) => return []
@@ -1000,21 +1003,21 @@ partial def sems (ss : Lean.Expr) : MetaM (List (Lean.Expr × Lean.Expr × Lean.
     return (X, Y, T) :: (← sems t)
   | _ => throwError "reify: {ss} is no list literal of arguments"
 
-def obj : MetaM Lean.Expr := mkFreshExprMVar (mkConst ``Obj)
+meta def obj : MetaM Lean.Expr := mkFreshExprMVar (mkConst ``Obj)
 
 /-- The object `X` when `t` is `Obj.El X` as written; a carrier Lean unfolded names none. -/
-def elObj? (t : Lean.Expr) : Option Lean.Expr := match t.consumeMData.getAppFnArgs with
+meta def elObj? (t : Lean.Expr) : Option Lean.Expr := match t.consumeMData.getAppFnArgs with
   | (``Obj.El, #[x]) => some x
   | _ => none
 
 /-- The pairs `[p, q, …]` of a literal `{p, q, …}` as Lean reads it (`insert p (singleton q)`); none for any other term. -/
-partial def litPairs? (e : Lean.Expr) : Option (List Lean.Expr) := match e.consumeMData.getAppFnArgs with
+meta partial def litPairs? (e : Lean.Expr) : Option (List Lean.Expr) := match e.consumeMData.getAppFnArgs with
   | (``Singleton.singleton, #[_, _, _, p]) => some [p]
   | (``Insert.insert, #[_, _, _, p, r]) => (p :: ·) <$> litPairs? r
   | _ => none
 
 /-- The object a literal's side is written at, as `litCol` reads it: a declared object by its name. -/
-def otyOf : OExp → Option OTy
+meta def otyOf : OExp → Option OTy
   | .name _ n => some (.base n)
   | .prod a b => return .prod (← otyOf a) (← otyOf b)
   | .sum a b => return .sum (← otyOf a) (← otyOf b)
@@ -1025,7 +1028,7 @@ def otyOf : OExp → Option OTy
 /-- The literal `e = {p, …}` at `A ⟶ B`, read from its Lean pairs `ps` as the elaborator reads a written one (`tup`,
     `litCol` with the program's objects `objs`): `Tm.val (Gen.relV …).1`, `rep T = lits (ks.zip vs)` (`relV_lits`) and
     its decoded rows the written pairs by `decide`. -/
-def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List Lean.Expr) : MetaM Out := do
+meta def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List Lean.Expr) : MetaM Out := do
   let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{d}`: {why}: {e}"
   let (A, B) := (← instantiateMVars A, ← instantiateMVars B)
   if A.hasFVar || B.hasFVar || A.hasMVar || B.hasMVar then
@@ -1090,7 +1093,7 @@ def lit (d : Name) (ps : Parts) (objs : Objs) (e A B : Lean.Expr) (pairs : List 
 
 /-- `fun x y => b` whose body, with reducible definitions unfolded (`>` is `<` flipped), is a head applied to `y` then `x`:
     the relation `fun a b => head a b`, of which `e` is the converse. -/
-def converse? (e : Lean.Expr) : MetaM (Option Lean.Expr) :=
+meta def converse? (e : Lean.Expr) : MetaM (Option Lean.Expr) :=
   lambdaBoundedTelescope e 2 fun xs b => do
     let #[x, y] := xs | return none
     let b ← whnfR b
@@ -1100,7 +1103,7 @@ def converse? (e : Lean.Expr) : MetaM (Option Lean.Expr) :=
     return if (e'.find? fun a => a.isFVar && xs.contains a).isSome then none else some e'
 
 /-- `e : A ⟶ B` read as a term `s : Tm A B` with `s.den ρ = e`; a subterm no rule reads is an error naming `c.d`. -/
-partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
+meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   let e := e.consumeMData.headBeta
   let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{c.d}`: {why}: {e}"
   let at_ (x y : Lean.Expr) : MetaM Unit := do
@@ -1485,7 +1488,7 @@ where
 
 /-- The definition `d` read: `(n.d.s, d.src)` added, `n.d.s : ∀ objects, Tm A B` its body's term and
     `d.src : ∀ objects ρ, (n.d.s …).den ρ = d … (ρ 0 X₀ Y₀) …`, its parameter `k : Xₖ ⟶ Yₖ` read at the slot `ρ k Xₖ Yₖ`. -/
-def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Parts) (objs : MetaM Objs) (n d : Name) :
+meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Parts) (objs : MetaM Objs) (n d : Name) :
     MetaM Src := do
   let .defnInfo i ← getConstInfo d | throwError "#rel_compile reify: `{d}` is no definition"
   let sName := n ++ `s
@@ -1532,7 +1535,7 @@ def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Parts) (o
 
 /-- Each relation definition of `ds`, in order, read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`); an
     earlier one is cited at its calls. The definitions no rule reads, each with the error. -/
-def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × MessageData)) := do
+meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × MessageData)) := do
   let leaves ← leafLaws
   let cache ← IO.mkRef (none : Option Objs)
   let objs : MetaM Objs := do
@@ -1555,7 +1558,7 @@ def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × Mes
 
 end Reify
 
-register_option rel_compile.src : Bool := {
+meta register_option rel_compile.src : Bool := {
   defValue := false
   descr := "#rel_compile also reads each definition as its Tm term n.d.s with the theorem d.src (den-functor step 1)" }
 
@@ -1566,7 +1569,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
 
 -- unknowns print as `?_`, never their metavariable ids, which shift with every elaboration before them, so a
 -- `#guard_msgs` pin of an error stays put
-@[command_elab relCompile] def elabRelCompile : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
+@[command_elab relCompile] meta def elabRelCompile : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
   let reg := Expand.relRegistry.getState (← getEnv)
   -- `open p` opens the program `p` and the programs compiled in the namespace `p` (`#rel_compile prelude` in
   -- `Rel.Prelude`), each read as `open` of its own name, so the resolver finds their names

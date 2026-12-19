@@ -1,4 +1,4 @@
-import Rel.Run.Table
+module public import Rel.Run.Table public meta import Rel.Run.Table @[expose] public section
 
 /-! The in-band nullable `1+V` (`Obj.band`, one `Opt` column) through CSV: a field of `1+N` (`i64`) and of `1+u1`
     (`u1`) is read as `CsvShape.opt`, one encoding whose null rows are its bitmap, and written back unchanged; the file

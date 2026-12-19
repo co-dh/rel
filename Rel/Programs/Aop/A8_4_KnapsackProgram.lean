@@ -1,4 +1,4 @@
-/-! # The knapsack program (`AOP/A8_4_KnapsackProgram.lean`), in Rel: no row ported here
+module @[expose] public section /-! # The knapsack program (`AOP/A8_4_KnapsackProgram.lean`), in Rel: no row ported here
 
 The program is `Rel/Programs/Knapsack.lean`'s `kept` and `knap` on `Obj.long` items; companion's `knap_le` (the program
 meets its specification) is `Rel.Programs.Aop.knapRefines` (`A8_4_Knapsack.lean`), premise-free on the program's data.

@@ -1,4 +1,4 @@
-import Rel.Programs.Mss.Compile
+module public import Rel.Programs.Mss.Compile public meta import Rel.Programs.Mss.Compile @[expose] public section
 
 /-! B&dM Ex 7.40, the maximum segment sum, the module `Rel.Programs.Mss`: the specification `mss` and the derived
     fold `scan` on every array over `{-2,-1,3}` of length at most 3 (the module's `small`), against a direct `List`

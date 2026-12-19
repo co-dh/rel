@@ -1,4 +1,4 @@
-import Rel.Kernel.Db.Csv
+module public import Rel.Kernel.Db.Csv public meta import Rel.Kernel.Db.Csv @[expose] public section
 
 /-! `csvRead` and `csvWrite` beside their bodies, as `decide` beside `#guard` for a pure kernel: every file is read by
 the extern (`qlean_csv_read`, which maps it) and by the body (`csvEncs` of its bytes), and both answers must be the

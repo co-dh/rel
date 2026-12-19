@@ -1,4 +1,4 @@
-import Rel.Lang.Laws.AopA10_4_Tex
+module public import Rel.Lang.Laws.AopA10_4_Tex @[expose] public section
 
 /-! # List-fold helpers of freyd §6.2 `AOP/A6_2.lean` on the concrete core
 

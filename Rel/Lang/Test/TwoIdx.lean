@@ -1,5 +1,5 @@
-import Rel.Lang.Laws.Fam
-import Rel.Programs.Blocks.Compile
+module public import Rel.Lang.Laws.Fam
+public import Rel.Programs.Blocks.Compile public meta import Rel.Lang.Laws.Fam public meta import Rel.Programs.Blocks.Compile @[expose] public section
 
 rel_module
 

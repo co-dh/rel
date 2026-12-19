@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean.Compile
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! `⊤` between two bounded neighbours and `×` beside a sum's `𝟙`, at an unbounded `obj N`: `⊤`'s value side runs on
     the range its right neighbour bounds (`GenK.top`, `GenK.id` on either side), and the universe of `N+1` runs on the

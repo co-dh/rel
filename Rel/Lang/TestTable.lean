@@ -1,5 +1,5 @@
-import Rel.Lang.Table
-import Rel.Run.Cols
+module public import Rel.Lang.Table
+public import Rel.Run.Cols public meta import Rel.Lang.Table public meta import Rel.Run.Cols @[expose] public section
 
 /-! The table directory read back as written (`Table.writeVals`, `Table.readVals`): a frame of three long columns
 under one prefix, a named column, a list side, and the refusals. The directories are under `/data/tmp`. -/

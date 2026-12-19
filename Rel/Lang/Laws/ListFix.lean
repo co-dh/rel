@@ -1,10 +1,10 @@
-import Rel.Lang.Laws.AopA5_5
-import Rel.Lang.Laws.AopA10_4_Tex
-import Rel.Lang.Laws.MssShape
-import Rel.Lang.Laws.Cylinder
-import Rel.Lang.Laws.AopA5_5_TypeFunctor
-import Rel.Lang.PreludeRows
-import Rel.Lang.Laws.Prog
+module public import Rel.Lang.Laws.AopA5_5
+public import Rel.Lang.Laws.AopA10_4_Tex
+public import Rel.Lang.Laws.MssShape
+public import Rel.Lang.Laws.Cylinder
+public import Rel.Lang.Laws.AopA5_5_TypeFunctor
+public import Rel.Lang.PreludeRows
+public import Rel.Lang.Laws.Prog @[expose] public section
 
 /-! # List as the initial algebra of `1 + E × X`: the right fold's laws (`doc/list-as-fix.zh.typ` §4, LF-2)
 

@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+module public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean @[expose] public section
 
 /-! A prelude word is written bare (`progLinter` of `Rel.Lang.RelAttr`, owner 2026-12-15): `trans` is the prelude's,
     over Mathlib's `trans` and core's `Trans.trans`, by the prelude's alias `Rel.trans`, also where a tactic needs one

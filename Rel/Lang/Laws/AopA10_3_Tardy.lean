@@ -1,5 +1,5 @@
-import Rel.Lang.Laws.Map
-import Rel.Lang.Laws.AopA9_3_Bracket
+module public import Rel.Lang.Laws.Map
+public import Rel.Lang.Laws.AopA9_3_Bracket @[expose] public section
 
 /-! # Laws of freyd §10.3 `AOP/A10_3_Tardy.lean` that name no relator, on the concrete core
 

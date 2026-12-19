@@ -1,4 +1,4 @@
-import Rel.Programs.FrameStatCalc.Compile
+module public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
 rel_module
 

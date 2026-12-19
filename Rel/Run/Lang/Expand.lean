@@ -1379,13 +1379,14 @@ def closed {A B : Obj} (t : Tm A B) : Bool := !t.dem Dem.empty [] && t.fv.isEmpt
 
 /-- The constant `c : ty := v`, compiled, with the heartbeats a `def` command of its own would have: one
     `rel_program` command adds them all, and a program's count of constants is no measure of any one's cost.
-    Regular hints, as `def` gives: an opaque `c` makes the kernel unfold the other side of `c =?= v` first. -/
+    Regular hints, as `def` gives: an opaque `c` makes the kernel unfold the other side of `c =?= v` first. Exported
+    with its value, as `@[expose]` would: a theorem or a later command (`TestCompile`) unfolds it in another module. -/
 def addConst (c : Name) (ty v : Lean.Expr) : MetaM Unit := withCurrHeartbeats do
   -- equal subterms as one object: `tmE` rebuilds an object's `oE` at each node, and every traversal after this
   -- (`getMaxHeight`, the compiler, the kernel) visits each object once instead of once per occurrence
   let v := ShareCommon.shareCommon' v
   let hints := .regular (getMaxHeight (← getEnv) v + 1)
-  addAndCompile (.defnDecl { name := c, levelParams := [], type := ty, value := v, hints, safety := .safe })
+  withExporting <| addAndCompile (.defnDecl { name := c, levelParams := [], type := ty, value := v, hints, safety := .safe })
 
 
 /-- The bytes `b` as the text `Gen.word` reads: each 512 bytes (64 words) one little-endian `Nat`, the last one

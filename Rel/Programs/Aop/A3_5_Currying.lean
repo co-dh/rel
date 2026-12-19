@@ -1,4 +1,4 @@
-/-! # Structural recursion by currying (`AOP/A3_5_Currying.lean`), in Rel: no row ported
+module @[expose] public section /-! # Structural recursion by currying (`AOP/A3_5_Currying.lean`), in Rel: no row ported
 
 `structural_recursion` is a law of a cartesian closed category `𝒞` with an initial algebra of an endofunctor `F`: a
 `G`-algebra on `A ^^ B` built from a natural `φ` gives the unique `f` with `(B × α) f = φ G(f) h`. It quantifies over the

@@ -1,6 +1,6 @@
-import Rel.Lang.RelCompile
-import Rel.Programs.Knapsack
-import Rel.Programs.Prelude.Lean.Compile
+module public import Rel.Lang.RelCompile
+public import Rel.Programs.Knapsack
+public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Knapsack public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 namespace Rel.Programs.knapsack
 open Rel Rel.Prog Rel.Prelude

@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean.Compile
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! Object variables (§e), from `Test/Folds`' `objVars`: `uq {A B} (R : A ⟶ B)` at `X ⟶ N` and at `N ⟶ X`
     against the ground copies `uX`, `uN`; and `d {A} (R : A ⟶ A)` given the family `Fm : K ⟶ X×X`, `d⟪Fm⟫`, against

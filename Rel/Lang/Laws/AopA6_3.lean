@@ -1,4 +1,4 @@
-import Rel.Lang.Laws.AopA6_2
+module public import Rel.Lang.Laws.AopA6_2 @[expose] public section
 
 /-! # The relational catamorphism of freyd §6.3 (`AOP/A6_3.lean`) on the concrete core
 

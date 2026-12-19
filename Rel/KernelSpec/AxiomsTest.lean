@@ -1,16 +1,16 @@
-import Rel.KernelSpec.Asc
-import Rel.KernelSpec.Assign
-import Rel.KernelSpec.Codes
-import Rel.KernelSpec.Distinct
-import Rel.KernelSpec.Elementwise
-import Rel.KernelSpec.Encoding
-import Rel.KernelSpec.EwEnc
-import Rel.KernelSpec.Gather
-import Rel.KernelSpec.Grade
-import Rel.KernelSpec.Group
-import Rel.KernelSpec.Scan
-import Rel.KernelSpec.Structural
-import Rel.KernelSpec.SymFind
+module public import Rel.KernelSpec.Asc
+public import Rel.KernelSpec.Assign
+public import Rel.KernelSpec.Codes
+public import Rel.KernelSpec.Distinct
+public import Rel.KernelSpec.Elementwise
+public import Rel.KernelSpec.Encoding
+public import Rel.KernelSpec.EwEnc
+public import Rel.KernelSpec.Gather
+public import Rel.KernelSpec.Grade
+public import Rel.KernelSpec.Group
+public import Rel.KernelSpec.Scan
+public import Rel.KernelSpec.Structural
+public import Rel.KernelSpec.SymFind public meta import Rel.KernelSpec.Asc public meta import Rel.KernelSpec.Assign public meta import Rel.KernelSpec.Codes public meta import Rel.KernelSpec.Distinct public meta import Rel.KernelSpec.Elementwise public meta import Rel.KernelSpec.Encoding public meta import Rel.KernelSpec.EwEnc public meta import Rel.KernelSpec.Gather public meta import Rel.KernelSpec.Grade public meta import Rel.KernelSpec.Group public meta import Rel.KernelSpec.Scan public meta import Rel.KernelSpec.Structural public meta import Rel.KernelSpec.SymFind @[expose] public section
 
 /-! The axioms of the `Rel.KernelSpec` lemmas a downstream proof leans on, pinned. `#print axioms` is refused in a
 `module`, and `make axioms` covers `Rel.Core` only (the rest may use `Classical`), so the pins live here, outside the

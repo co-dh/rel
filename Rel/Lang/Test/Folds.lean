@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean.Compile
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 rel_module
 

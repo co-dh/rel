@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean.Compile
+module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
 /-! Folds given a family (§e), from `Test/Folds`' `foldLaw` and `foldClosed`: `p⟪Fm⟫` is
     `fam fun k => p (fib Fm k)`, and at each key of the three-key family `Fm` the fibre of the lifted fold is the fold

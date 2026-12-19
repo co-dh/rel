@@ -1,8 +1,8 @@
-import Rel.Lang.RelAttr
-import Rel.Lang.Hom
-import Rel.Lang.Laws.Prog
-import Rel.Programs.Prelude.Lean
-import Rel.Lang.ParagraphDen
+module public import Rel.Lang.RelAttr
+public import Rel.Lang.Hom
+public import Rel.Lang.Laws.Prog
+public import Rel.Programs.Prelude.Lean
+public import Rel.Lang.ParagraphDen @[expose] public section
 
 rel_module
 

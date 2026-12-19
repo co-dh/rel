@@ -1,5 +1,5 @@
-import Rel.Lang.Hom
-import Rel.Core.Cat
+module public import Rel.Lang.Hom
+public import Rel.Core.Cat @[expose] public section
 
 /-! `Rel.Prog`'s notation beside Lean's and Mathlib's own readings of the same tokens (`⟶ 𝟙 ⟨,⟩ [,] × +`). -/
 

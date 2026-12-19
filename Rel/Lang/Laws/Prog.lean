@@ -1,15 +1,15 @@
-import Rel.Lang.Hom
-import Rel.Core.Allegory
-import Rel.Core.Power
-import Rel.Lang.RelAttr
-import Rel.Lang.Laws.Power
-import Rel.Lang.Laws.FoldUP
-import Rel.Lang.Laws.AopA5_3
-import Rel.Lang.Laws.Absorb
-import Rel.Lang.Laws.Map
-import Rel.Lang.Laws.EstUnion
-import Rel.Lang.Laws.Bag
-import Mathlib.Data.List.Sections
+module public import Rel.Lang.Hom
+public import Rel.Core.Allegory
+public import Rel.Core.Power
+public import Rel.Lang.RelAttr
+public import Rel.Lang.Laws.Power
+public import Rel.Lang.Laws.FoldUP
+public import Rel.Lang.Laws.AopA5_3
+public import Rel.Lang.Laws.Absorb
+public import Rel.Lang.Laws.Map
+public import Rel.Lang.Laws.EstUnion
+public import Rel.Lang.Laws.Bag
+public import Mathlib.Data.List.Sections public meta import Rel.Lang.Hom public meta import Rel.Core.Allegory public meta import Rel.Core.Power public meta import Rel.Lang.RelAttr public meta import Rel.Lang.Laws.Power public meta import Rel.Lang.Laws.FoldUP public meta import Rel.Lang.Laws.AopA5_3 public meta import Rel.Lang.Laws.Absorb public meta import Rel.Lang.Laws.Map public meta import Rel.Lang.Laws.EstUnion public meta import Rel.Lang.Laws.Bag public meta import Mathlib.Data.List.Sections @[expose] public section
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
 `Rel.Programs`, because a program module may not declare a law. -/

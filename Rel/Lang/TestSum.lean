@@ -1,4 +1,4 @@
-import Rel.Lang.RelCompile
+module public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile @[expose] public section
 
 /-! The rows `inl°`, `inr°` (the injections' converses) and the case `[R,S] = inl°R ∪ inr°S` they elaborate, on a
     sum with both summands, on one with only left rows, and with either part empty. Expected rows worked by hand. -/

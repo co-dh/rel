@@ -1,8 +1,8 @@
-import Rel.Lang.Laws.AopA6_2
-import Rel.Lang.Laws.AopA6_6e_Quicksort
-import Rel.Lang.Laws.Prog
-import Rel.Lang.PreludeMerge
-import Rel.Lang.PreludeTails
+module public import Rel.Lang.Laws.AopA6_2
+public import Rel.Lang.Laws.AopA6_6e_Quicksort
+public import Rel.Lang.Laws.Prog
+public import Rel.Lang.PreludeMerge
+public import Rel.Lang.PreludeTails @[expose] public section
 
 /-! # Laws of freyd `AOP/A6_6b_SortConcrete.lean` (B&dM §6.6, selection sort), at the list fold on snoc
 

@@ -1,5 +1,5 @@
 import Rel.Kernel.Join1
-import Rel.Kernel.TestKit
+import Rel.Kernel.TestKit @[expose] public section
 
 /-! `kjoin1`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_join1`, against one literal. -/

@@ -1,6 +1,6 @@
-import Rel.Lang.AllPrograms
-import Rel.ObjOrder
-import Rel.Lang.GenSoundTest
+module public import Rel.Lang.AllPrograms
+public import Rel.ObjOrder
+public import Rel.Lang.GenSoundTest public meta import Rel.Lang.AllPrograms public meta import Rel.ObjOrder public meta import Rel.Lang.GenSoundTest @[expose] public section
 
 /-! The differential test of the generated code's results. A definition's result is its status (`ok`, or why the
     constant vouches for nothing) and, where ok, its table compared as a SET of rows read as values (`Tab.le` both

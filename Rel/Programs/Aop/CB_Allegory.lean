@@ -1,4 +1,4 @@
-/-! # `diag/CB_Allegory.lean` in Rel: nothing new to port
+module @[expose] public section /-! # `diag/CB_Allegory.lean` in Rel: nothing new to port
 
 `diag/CB_Allegory.lean` derives the allegory laws of an arbitrary cartesian bicategory of relations. The one row marked
 可写, `semidistrib_of_lax`, is `R (S ∩ T) ⊑ R S ∩ R T`, which Rel already states as `aopA4_1.compInterLe`

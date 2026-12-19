@@ -2,7 +2,7 @@ module
 
 public import Rel.Lang.Den
 
-public section
+@[expose] public section
 
 namespace Rel.Lang
 open Rel.Kernel Tab Rel.Rep

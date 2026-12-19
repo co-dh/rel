@@ -4,7 +4,7 @@ public meta import Rel.Run.Lang.TmGen
 public meta import Rel.Run.Table
 public meta import Lean
 
-public meta section
+@[expose] public meta section
 
 /-! `define`, which `#rel_compile` calls on the `Program` it reads off a `rel_module`: it checks the program and
     defines `n : Program`; `Expand.emit` defines what it reads. -/
@@ -43,6 +43,8 @@ partial def addCut (n : Name) (ty v : Lean.Expr) (d := 64) : MetaM Unit := do
       addCut k (← Meta.inferType a) a d
       return mkConst k
   let v ← (cut v).run' 0
+  -- a later command evaluates it (`programOf`), which a `module` allows a `meta` constant only
+  modifyEnv (markMeta · n)
   addAndCompile <| .defnDecl { name := n, levelParams := [], type := ty, value := v, hints := .abbrev, safety := .safe }
 
 /-- The programs the constants `used` reach, each after the programs its own names reach, in the order they were
@@ -1484,9 +1486,9 @@ def foldSet (cs : List (Name × Nat)) : MetaM Meta.Simp.Context := withCurrHeart
   -- a relator's map is a reducible `abbrev` (`genRel`): the same term to a reducible match, nothing to fold
   -- a theorem's `t.rel` (the scope names it too) has no body to fold
   let defs ← cs.filterMapM fun (c, p) => do
+    if wasOriginallyTheorem (← getEnv) c then return none
     match ← getConstInfo c with
     | .defnInfo i => return if (← getReducibilityStatus c) == .reducible then none else some (i.value.approxDepth, i, p)
-    | .thmInfo _ => return none
     | _ => throwError "#rel_compile: fold: `{c}` is neither a definition nor a theorem"
   for (_, i, p) in defs.toArray.qsort (·.1 < ·.1) do
     s ← withCurrHeartbeats <| Meta.lambdaTelescope i.value fun bs b => do

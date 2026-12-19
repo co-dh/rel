@@ -1,4 +1,4 @@
-/-! # Laws of AOP §6.2 (`AOP/A6_2.lean`): no row ported
+module @[expose] public section /-! # Laws of AOP §6.2 (`AOP/A6_2.lean`): no row ported
 
 `relCataLeOfPrefixed`, `leRelCataOfPostfixed`, `relCataCompPrefixed`, `relCataCompPostfixed`,
 `relCataLeComp`, `compLeRelCata` are the left fold's induction and fusion laws, already

@@ -1,5 +1,5 @@
-import Rel.Lang.Laws.Prog
-import Rel.Programs.CSP
+module public import Rel.Lang.Laws.Prog
+public import Rel.Programs.CSP public meta import Rel.Lang.Laws.Prog public meta import Rel.Programs.CSP @[expose] public section
 
 /-! # Sudoku arc consistency (AIMA §6.2.2)
 

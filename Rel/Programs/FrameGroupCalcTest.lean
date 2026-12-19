@@ -1,4 +1,4 @@
-import Rel.Programs.FrameGroupCalc.Compile
+module public import Rel.Programs.FrameGroupCalc.Compile public meta import Rel.Programs.FrameGroupCalc.Compile @[expose] public section
 
 rel_module
 

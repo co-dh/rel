@@ -1,6 +1,6 @@
-import Rel.Run.Table
-import Rel.Run.Lang.Embed
-import Rel.Lang.GenSound
+module public import Rel.Run.Table
+public import Rel.Run.Lang.Embed
+public import Rel.Lang.GenSound public meta import Rel.Run.Table public meta import Rel.Run.Lang.Embed public meta import Rel.Lang.GenSound @[expose] public section
 /-! `schema S from "dir"` (`doc/dataframe-design.zh.typ` F1): a table directory written with its `.d` (`Table.write`),
     its schema read back (`Table.readSchema`), and a declared table read against its `.d`. The program whose schema
     is read at elaboration (`schema%`, and its refusal of a directory with no `.d`) is `TestSchemaDisk`. The directories are under `/data/tmp`. -/

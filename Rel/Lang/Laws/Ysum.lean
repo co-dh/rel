@@ -1,4 +1,4 @@
-import Rel.Lang.DfnLaw
+module public import Rel.Lang.DfnLaw public meta import Rel.Lang.DfnLaw @[expose] public section
 
 /-! # The integer sum of `i64` words, and `sum` over non-negative words
 

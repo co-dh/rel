@@ -1,5 +1,5 @@
-import Rel.Lang.PreludeDfn
-import Rel.RepSymRank
+module public import Rel.Lang.PreludeDfn
+public import Rel.RepSymRank @[expose] public section
 
 /-! # `∀_f` as `¬∃¬` (T5): the prelude `all` text against the Core `every`
 
