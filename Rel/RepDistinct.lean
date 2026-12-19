@@ -379,6 +379,34 @@ theorem distinct_holds {B : Obj} {x t : Tab .long B} (h : x.distinct = .ok t) (w
   | some t' => cases h; exact distinctRuns_holds ho wx j b
   | none => exact distinctText_holds h wx j b
 
+/-- **`iasc` keeps `Tab.WF`**: the key and the position side of `asc` of the pairs. -/
+theorem iasc_wf {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iasc = .ok t) (wc : c.WF) : t.WF := by
+  simp only [iasc, bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i T hT; cases h
+  have w := asc_wf hT (⟨⟨wc.2, wc.1⟩, ⟨wc.2, wc.1⟩⟩ : Tab.WF (⟨c.n, (c.val, c.key), (c.val, c.key)⟩ : Tab (.prod B I) (.prod B I)))
+  exact ⟨w.1, w.2.2⟩
+
+/-- **`iasc c` denotes `iascDen`**: `asc` of the pairs `(c i, i)` (`asc_holds`), each read at its position. -/
+theorem iasc_holds {I B : Obj} {c : Tab I B} {t : Tab .long I} (h : c.iasc = .ok t) (wc : c.WF) :
+    rep t = iascDen c.Holds := by
+  simp only [iasc, bind, Except.bind, pure, Except.pure] at h
+  split at h; · cases h
+  rename_i T hT; cases h
+  have e := asc_holds hT (⟨⟨wc.2, wc.1⟩, ⟨wc.2, wc.1⟩⟩ : Tab.WF (⟨c.n, (c.val, c.key), (c.val, c.key)⟩ : Tab (.prod B I) (.prod B I)))
+  have hp : (fun b => ∃ d, Tab.Holds (⟨c.n, (c.val, c.key), (c.val, c.key)⟩ : Tab (.prod B I) (.prod B I)) b d) =
+      fun p : (Obj.prod B I).El => c.Holds p.2 p.1 := by
+    funext ⟨v, i⟩; apply propext
+    constructor
+    · rintro ⟨_, r, hr, -⟩; exact ⟨r, congrArg Prod.snd hr, congrArg Prod.fst hr⟩
+    · rintro ⟨r, hk, hv⟩; exact ⟨_, r, Prod.ext hv hk, rfl⟩
+  funext j i; apply propext
+  unfold iascDen; rw [← hp, ← e]
+  show (∃ r, T.key.row r = j ∧ (T.val.row r).2 = i) ↔ ∃ v, ∃ r, T.key.row r = j ∧ T.val.row r = (v, i)
+  constructor
+  · rintro ⟨r, hj, hi⟩; exact ⟨(T.val.row r).1, r, hj, by rw [← hi]⟩
+  · rintro ⟨v, r, hj, hv⟩; exact ⟨r, hj, by rw [hv]⟩
+
 /-- **What `runsOf` gives a caller that gathered its first rows**: the first rows `firstsOf g` of a key `g` on the rows
 (their words `f`, plain), the keys are the positions, `g` agrees with the values, and equal keys sit in one run
 (`kseen_sorted`, `lexLe_runs`). -/
@@ -1438,6 +1466,18 @@ theorem Prim.den_distinctRow {B : Obj} (T : _root_.Rel (Obj.El .long) (Obj.El B)
       List.eraseDupsBy.loop, List.lookup]
   have hf : rowDens.find? (·.1.sym == distinctRow.sym) =
       some ⟨RowCode.distinct, fun σ => Sem.one (X := .long) (Y := σ₂ σ) distinctDen⟩ := rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
+
+/-- `iascRow` at `ℕ ⟶ I` given `T : I ⟶ B` means `iascDen T`. -/
+theorem Prim.den_iascRow {I B : Obj} (T : _root_.Rel (Obj.El I) (Obj.El B)) :
+    Prim.den iascRow .long I [⟨I, B, T⟩] = iascDen T := by
+  have ho : iascRow.objs .long I [(I, B)] = some [I, B, .long] := by
+    simp [Prim.objs, Option.orElse, iascRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == iascRow.sym) =
+      some ⟨RowCode.iasc, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) iascDen⟩ := rfl
   unfold Prim.den; simp only [List.map_cons, List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩

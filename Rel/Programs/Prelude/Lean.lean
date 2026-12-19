@@ -94,10 +94,11 @@ theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
     the tie by position the definition states is the one a stable sort of `c` keeps (`gradeAscCol`) -/
 theorem iasc_asc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ range 0 k) :
-    iasc N c = Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ :=
+    iasc N c = Row.iasc c :=
   calc iasc N c
     _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
     _ = Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := gradeAscCol N c k hNk hN hc hd
+    _ = Row.iasc c := by rel_step [Row.iasc] rfl
 /-- `iasc N c` on any simple relation `c` over `0..k` is a permutation of `0..k` -/
 theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)

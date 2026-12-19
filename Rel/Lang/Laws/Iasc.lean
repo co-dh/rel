@@ -476,23 +476,6 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long)
   rw [h1, h2]
 
-/-- Among the elements of a list ascending by `Obj.lt`, those before its `k`-th are exactly the first `k`. -/
-theorem lt_take_iff {B : Obj} {ys : List B.El} (hp : ys.Pairwise B.lt) {k : Nat} {a : B.El} (hk : ys[k]? = some a)
-    (b : B.El) : b ∈ ys.take k ↔ b ∈ ys ∧ B.lt b a := by
-  obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.1 hk
-  constructor
-  · intro hb
-    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
-    rw [List.length_take] at hi
-    simp only [List.getElem_take]
-    exact ⟨List.getElem_mem _, List.pairwise_iff_getElem.1 hp i k _ hk' (by omega)⟩
-  · rintro ⟨hb, hl⟩
-    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
-    rcases Nat.lt_trichotomy i k with h | rfl | h
-    · exact List.mem_iff_getElem.2 ⟨i, by rw [List.length_take]; omega, by simp⟩
-    · exact absurd hl (Obj.lt_irrefl _ _)
-    · exact absurd (List.pairwise_iff_getElem.1 hp k i hk' hi h) (Obj.lt_asymm B hl)
-
 /-- **The grade is the pairs' `asc` read at their positions** (q's `iasc` as `asc(ran⟨c, 𝟙⟩) π₂`): at a simple `c`
     whose pairs `(c i, i)` have a list ascending in `Obj.lt` of at most `k + 1`, `N` holding `0..k`, the count of
     the pairs below `(c i, i)` is its index among them (`lt_take_iff`), the tie by position a stable sort keeps. -/

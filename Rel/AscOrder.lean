@@ -36,6 +36,23 @@ theorem lt_sorted_unique {B : Obj} : ∀ {l l' : List B.El}, l.Pairwise B.lt →
       · exact absurd hx (ne h'.1)
       · exact h2
 
+/-- Among the elements of a list ascending by `Obj.lt`, those before its `k`-th are exactly the first `k`. -/
+theorem lt_take_iff {B : Obj} {ys : List B.El} (hp : ys.Pairwise B.lt) {k : Nat} {a : B.El} (hk : ys[k]? = some a)
+    (b : B.El) : b ∈ ys.take k ↔ b ∈ ys ∧ B.lt b a := by
+  obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.1 hk
+  constructor
+  · intro hb
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
+    rw [List.length_take] at hi
+    simp only [List.getElem_take]
+    exact ⟨List.getElem_mem _, List.pairwise_iff_getElem.1 hp i k _ hk' (by omega)⟩
+  · rintro ⟨hb, hl⟩
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hb
+    rcases Nat.lt_trichotomy i k with h | rfl | h
+    · exact List.mem_iff_getElem.2 ⟨i, by rw [List.length_take]; omega, by simp⟩
+    · exact absurd hl (Obj.lt_irrefl _ _)
+    · exact absurd (List.pairwise_iff_getElem.1 hp k i hk' hi h) (Obj.lt_asymm B hl)
+
 /-- **`asc(P)`'s meaning**, `p` the set `dom P`: `j` to the `j`-th element (from 0) of the list holding exactly `p`,
 strictly ascending in `Obj.lt` (`Lang.lamDen`'s list), so `a` to the number of elements of `p` below it. -/
 def ascDen (B : Obj) (p : B.El → Prop) (j : Int64) (a : B.El) : Prop :=
@@ -49,5 +66,10 @@ def firstsDen {A B : Obj} (T : A.El → B.El → Prop) (p : A.El) : Prop := ∃ 
 `j`-th least first position (`ascDen` of `firstsDen x`). -/
 def distinctDen {B : Obj} (T : Obj.El .long → B.El → Prop) (j : Obj.El .long) (b : B.El) : Prop :=
   (∃ c, T j c) ∧ ∃ p, ascDen .long (firstsDen T) j p ∧ T p b
+
+/-- **`iasc(c)`'s meaning**, q's `iasc` of a column `c : I ⟶ B` (`Rel.Prelude.iasc`): `j` to the position `i` of the
+`j`-th pair `(c i, i)` in `Obj.lt` order, lexicographic, so ties go by position (`ascDen` of the pairs). -/
+def iascDen {I B : Obj} (T : I.El → B.El → Prop) (j : Int64) (i : I.El) : Prop :=
+  ∃ v, ascDen (.prod B I) (fun p => T p.2 p.1) j (v, i)
 
 end Rel

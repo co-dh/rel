@@ -220,7 +220,7 @@ theorem Code.args_sound {η : Code} (hs : Sound η Val.empty) :
     `rowGens` is one. -/
 def rowsProved : List String :=
   ["τ", "setify", "snoc", "cons", "cat", "uncat", "prefix", "suffix", "uncons", "unsnoc", "inits",
-   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc", "distinct", "lastBy", "sumBy", "groups",
+   "zip", "length", "sum", "loop", "filter", "concat", "merge", "thinL", "L", "positions", "asc", "iasc", "distinct", "lastBy", "sumBy", "groups",
    "tails", "takewhile", "sums", "flat", "$", "ymd", "foldI", "star", "dom", "pull", "ran", "nil", "est", "front", "elems",
    "toList", "toNonEmpty", "bagify", "α", "α°"] ++
   floatOps.map (·.1) ++ arithOps.map (·.1) ++ ["succ", "mix", "at", "splitAt", "rsplitAt"] ++ cmpOps.map (·.1) ++ cmpOps.map (ordSym ·.2)
@@ -1059,6 +1059,27 @@ theorem rowOK_distinct : RowOK "distinct" :=
     simp only [Sem.one]
     erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
     · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.distinct_holds h wr
+theorem rowOK_iasc : RowOK "iasc" :=
+  rowOK_args (c := RowCode.iasc) rfl rfl fun _ σ xs _ _ _ hs hn hw hv => by
+  have h1 : rowArity "iasc" = 1 := by decide
+  rcases xs with _ | ⟨⟨X, Y, x⟩, _ | ⟨_, _⟩⟩ <;> simp only [List.length_cons, List.length_nil, h1] at hn <;>
+    try omega
+  rcases σ with _ | ⟨a, _ | ⟨b, σ⟩⟩ <;>
+    dsimp only [List.getD, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some,
+      List.getElem?_nil, Option.getD_none] at hv
+  all_goals
+    simp only [Codes.at, List.getElem?_cons_zero, Option.bind_eq_some_iff, Option.dite_none_right_eq_some,
+      Option.some.injEq] at hv
+    obtain ⟨_, ⟨⟨h1, h2⟩, h3⟩, hv⟩ := hv; subst h3; revert hv; subst h1 h2; intro hv
+    cases hv
+    refine ⟨GenK.lift1_wf (fun _ _ => Known.wf_empty) (fun _ _ wP h => Tab.iasc_wf h wP) (hw _ (List.mem_singleton_self _)), fun ss hss => ⟨⟨rfl, rfl⟩, ?_⟩⟩
+    rcases ss with _ | ⟨⟨X', Y', T⟩, _ | ⟨_, _⟩⟩ <;> simp only [CodesRep, and_true, and_false] at hss
+    split at hss
+    case isFalse => exact hss.elim
+    rename_i he; revert hss; obtain ⟨h1, h2⟩ := he; subst h1; subst h2; intro hss
+    simp only [Sem.one]
+    erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]
+    · exact GenK.ofRel_sound hss (hw _ (List.mem_singleton_self _)) fun _ _ h wr hr => by subst hr; exact Tab.iasc_holds h wr
 theorem rowOK_groups : RowOK "groups" :=
   rowOK_args (c := RowCode.groups) rfl rfl fun _ σ xs _ _ _ hs hn hw hv => by
   have h1 : rowArity "groups" = 1 := by decide
@@ -1678,6 +1699,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases h19 : r.sym = "L"; · rw [h19]; exact rowOK_F
   by_cases h20 : r.sym = "positions"; · rw [h20]; exact rowOK_positions
   by_cases h21 : r.sym = "asc"; · rw [h21]; exact rowOK_asc
+  by_cases h21i : r.sym = "iasc"; · rw [h21i]; exact rowOK_iasc
   by_cases h47 : r.sym = "distinct"; · rw [h47]; exact rowOK_distinct
   by_cases h48 : r.sym = "lastBy"; · rw [h48]; exact rowOK_lastBy
   by_cases h49 : r.sym = "sumBy"; · rw [h49]; exact rowOK_sumBy
@@ -1716,7 +1738,7 @@ theorem rowsProved_ok (r : Prim) (h : r.sym ∈ rowsProved) : RowOK r.sym := by
   by_cases hc : r.sym ∈ cmpOps.map (·.1); · exact rowOK_cmp hc
   by_cases hc2 : r.sym ∈ cmpOps.map (ordSym ·.2); · simp only [cmpOps, List.map, List.mem_cons, List.not_mem_nil, or_false] at hc2; rcases hc2 with h | h <;> rw [h] <;> exact rowOK_cmpRel _
   simp [rowsProved, hu, ha, hc, hc2, h40, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20,
-    h21, h47, h48, h49, h50, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h43a, h43b, h44,
+    h21, h21i, h47, h48, h49, h50, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h46, h36, h37, h38, h39, h41, h42, h43, h43a, h43b, h44,
     hList, hNonEmpty, hBag, hAlpha, hAlphaConv] at h
 
 /-- Every row `rowGens` has a code for is in `rowsProved`. -/

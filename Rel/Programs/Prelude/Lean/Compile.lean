@@ -37,9 +37,9 @@ warning: #rel_compile: no `Rel.Prelude.est.den`: simp leaves the run term's side
 ---
 warning: #rel_compile: no `Rel.Prelude.iasc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat]
 ---
-warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat]
+warning: #rel_compile: no `Rel.Prelude.asc.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Prelude.rank.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Prelude.snoc.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
 ---

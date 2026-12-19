@@ -23,6 +23,8 @@ def b : N ⟶ N := {(0, 4), (1, 1), (2, 4), (3, 1), (4, 0)}
 def c : N ⟶ Z := {(0, 2), (1, -3), (2, 0), (3, -5), (4, 2)}
 def k : N ⟶ K := {(0, K.B), (1, K.A)}
 def as : N ⟶ N := asc N.U s
+-- q's `asc` of a column keeps repeats (`iasc` then the column), where the row `asc` numbers the set `dom P`
+def aa : N ⟶ N := asc N.U a
 def ia : N ⟶ N := iasc N.U a
 def ib : N ⟶ N := iasc N.U b
 def ic : N ⟶ N := iasc N.U c
@@ -73,6 +75,7 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's
 #rel_compile prog
 
 #guard (prog.as.map Tab.toList).toOption == some [(0, 2), (1, 3), (2, 7), (3, 9)]
+#guard (prog.aa.map Tab.toList).toOption == some [(0, 3), (1, 7), (2, 7)]
 #guard (prog.ia.map Tab.toList).toOption == some [(1, 0), (0, 1), (2, 2)]
 #guard (prog.ib.map Tab.toList).toOption == some [(3, 0), (1, 1), (4, 2), (2, 3), (0, 4)]
 #guard (prog.ic.map Tab.toList).toOption == some [(3, 0), (1, 1), (2, 2), (0, 3), (4, 4)]

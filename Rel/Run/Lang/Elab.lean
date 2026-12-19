@@ -2192,7 +2192,7 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
       -- `asc` is the prelude's definition; at `sym` its set goes through the ranks as the row's did (`.ranked`)
       match env.res n, r with
       | .ext e, .rel q s t =>
-        if m.isNone && ascRow.isDef e.const then pure (.rel (.ranked q (← symRank env p)) s t) else pure r
+        if m.isNone && iascRow.isDef e.const then pure (.rel (.ranked q (← symRank env p)) s t) else pure r
       | _, r => pure r
     | none => throw ⟨p, s!"unknown name '{n}'"⟩
   -- `R n S`: the definition declared `_n_`, given `R` and `S` (§c)
@@ -3251,7 +3251,7 @@ partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
 /-- Whether `t` orders by `<`, `≤` or `asc`, a call's body included: built at placeholders it holds the number order,
     which is no order of the texts at `sym` (`symOrd`). -/
 partial def Tm.ordered : {A B : Obj} → Tm A B → Bool
-  | _, _, .prim r => ([ascRow] ++ cmpOps.map (cmpRow ·.1) ++ [cmpRelRow false, cmpRelRow true]).any (·.sym == r.sym)
+  | _, _, .prim r => ([ascRow, iascRow] ++ cmpOps.map (cmpRow ·.1) ++ [cmpRelRow false, cmpRelRow true]).any (·.sym == r.sym)
   | _, _, .call _ _ _ _ b => b.ordered
   | _, _, t => t.parts.any fun ⟨_, _, c⟩ => c.ordered
 

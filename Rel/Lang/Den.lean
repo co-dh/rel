@@ -803,6 +803,7 @@ def unsnoc : RowCode := ⟨"unsnoc", fun σ => (.arr (σ₁ σ), .prod (.arr (σ
 def setify : RowCode := ⟨"setify", fun σ => (.arr (σ₁ σ), .set (σ₁ σ))⟩
 def positions : RowCode := ⟨"positions", fun σ => (.arr (σ₁ σ), .arr .long)⟩
 def asc : RowCode := ⟨"asc", fun σ => (.long, σ₁ σ)⟩
+def iasc : RowCode := ⟨"iasc", fun σ => (.long, σ₁ σ)⟩
 def distinct : RowCode := ⟨"distinct", fun σ => (.long, σ₂ σ)⟩
 def lastBy : RowCode := ⟨"lastBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
 def sumBy : RowCode := ⟨"sumBy", fun σ => (.long, .prod (σ₂ σ) (σ.getD 2 .long))⟩
@@ -1015,6 +1016,8 @@ def rowDens : List ((c : RowCode) × RowDen c) :=
       graph (positionsL fun x => decide (inDom T x))⟩,
    -- q's `asc` of the set `dom P`: `j` to its `j`-th element in `Obj.lt` order
    ⟨asc, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => ascDen (σ₁ σ) (inDom T)⟩,
+   -- q's `iasc` of a column: `asc` of its pairs `(c i, i)` read at the position
+   ⟨iasc, fun σ => Sem.one (X := σ₁ σ) (Y := σ₂ σ) iascDen⟩,
    -- `firstOcc(x) x`: each first position's value, numbered in position order
    ⟨distinct, fun σ => Sem.one (X := .long) (Y := σ₂ σ) distinctDen⟩,
    -- `aggregate(c, last v)` and `aggregate(c, L(v) sum)`: q's `last v by c`, `sum v by c`
