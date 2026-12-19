@@ -38,39 +38,56 @@ def asM : M ⟶ M := dom bM ≫ asc 𝟙 sM
 def iaM : M ⟶ M := dom aM ≫ iasc 𝟙 aM
 def ibM : M ⟶ M := dom bM ≫ iasc 𝟙 bM
 def icM : M ⟶ M := dom cM ≫ iasc 𝟙 cM
+def p : N ⟶ N := {(0, 1), (1, 2), (2, 0)}
+def ip : N ⟶ N := iasc N.U p
+def iip : N ⟶ N := iasc N.U (iasc N.U p)
+def x : N ⟶ N := {(0, 9), (1, 5), (2, 6)}
+def iix : N ⟶ N := iasc N.U (iasc N.U x)
 
 /--
 warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Int.neg, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.asM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.ip.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.iip.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
 -/
 #guard_msgs in
 #rel_compile prog
 
 #guard (prog.as.map Tab.toList).toOption == some [(0, 2), (1, 3), (2, 7), (3, 9)]
-#guard (prog.ia.map Tab.toList).toOption == some [(0, 1), (1, 0), (2, 2)]
-#guard (prog.ib.map Tab.toList).toOption == some [(0, 4), (1, 1), (2, 3), (3, 0), (4, 2)]
-#guard (prog.ic.map Tab.toList).toOption == some [(0, 3), (1, 1), (2, 2), (3, 0), (4, 4)]
-#guard (prog.ik.map Tab.toList).toOption == some [(0, 1), (1, 0)]
+#guard (prog.ia.map Tab.toList).toOption == some [(1, 0), (0, 1), (2, 2)]
+#guard (prog.ib.map Tab.toList).toOption == some [(3, 0), (1, 1), (4, 2), (2, 3), (0, 4)]
+#guard (prog.ic.map Tab.toList).toOption == some [(3, 0), (1, 1), (2, 2), (0, 3), (4, 4)]
+#guard (prog.ik.map Tab.toList).toOption == some [(1, 0), (0, 1)]
 #guard (prog.asM.map Tab.toList).toOption == some [(0, 2), (1, 3), (2, 7), (3, 9)]
 #guard (prog.iaM.map Tab.toList).toOption == some [(0, 1), (1, 0), (2, 2)]
 #guard (prog.ibM.map Tab.toList).toOption == some [(0, 4), (1, 1), (2, 3), (3, 0), (4, 2)]
 #guard (prog.icM.map Tab.toList).toOption == some [(0, 3), (1, 1), (2, 2), (3, 0), (4, 4)]
+-- q: p = 1 2 0; <p = 2 0 1 (iasc_perm), <<p = 1 2 0 (iasc_iasc_perm)
+#guard (prog.ip.map Tab.toList).toOption == some [(1, 0), (2, 1), (0, 2)]
+#guard (prog.iip.map Tab.toList).toOption == some [(2, 0), (0, 1), (1, 2)]
+-- q: x = 9 5 6; <<x = 2 0 1 (iasc_iasc)
+#guard (prog.iix.map Tab.toList).toOption == some [(1, 0), (2, 1), (0, 2)]
 
+-- a grade comes back in the order its pairs were counted, not by position: the pins list the same relation
 -- by hand: `as`: {7,3,9,2} ascending is 2 3 7 9. `ia`: `7 3 7`, pairs (7,0) (3,1) (7,2) ascending (3,1) (7,0) (7,2),
 -- so 1 0 2. `ib`: `4 1 4 1 0`, pairs ascending (0,4) (1,1) (1,3) (4,0) (4,2), so 4 1 3 0 2. `ic`: `2 -3 0 -5 2`,
 -- (-5,3) (-3,1) (0,2) (2,0) (2,4), so 3 1 2 0 4. `ik`: `B A`, `K`'s elements in declared order A < B, so 1 0.
