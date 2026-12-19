@@ -1071,9 +1071,12 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
   let some h := f.constName? | leaf c e A B fail
   let ex ← Compile.explicit f as
-  let pos (x : Lean.Expr) : Nat := (as.toList.idxOf? x).getD as.size
+  -- equal siblings (`R × R`, `a ⊓ a`) take successive argument positions, not the first one twice
+  let kidsAt (kids : List (Lean.Expr × Out)) : List (Nat × Out) :=
+    (kids.foldl (fun (acc : List (Nat × Out)) (x, o) =>
+      acc ++ [((as.toList.zipIdx.find? fun (a, i) => a == x && !acc.any (·.1 == i)).elim as.size (·.2), o)]) [])
   let node (s : Lean.Expr) (kids : List (Lean.Expr × Out)) : MetaM Out := do
-    return { s, p := ← cong e (kids.map fun (x, o) => (pos x, o)) }
+    return { s, p := ← cong e (kidsAt kids) }
   if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
     let M ← obj
     if let some x := as[1]?.bind elObj? then at_ x M
@@ -1147,7 +1150,7 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
     at_ (mkApp2 (mkConst ``Obj.prod) X Z) A; at_ (mkApp2 (mkConst ``Obj.prod) Y W) B
     let (oR, oS) := (← go c R X Y, ← go c S Z W)
     let law := mkAppN (mkConst ``Tm.prod_den) #[c.ρ, X, Y, Z, W, oR.s, oS.s]
-    return { s := tm ``Tm.prod #[X, Y, Z, W, oR.s, oS.s], p := some (← trans? law (← cong e [(pos R, oR), (pos S, oS)])) }
+    return { s := tm ``Tm.prod #[X, Y, Z, W, oR.s, oS.s], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
   -- a universe `range lo hi` is the `i64` run `Gen.range` read as `uni`, its rows decided (`uni_range_run`)
   if h == ``Rel.Prog.range then if let lo :: hi :: List.nil := ex then return ← do
     let (some l, some u) := ((← instantiateMVars lo).int?, (← instantiateMVars hi).int?) | fail "its bounds are no integer literals"
@@ -1266,7 +1269,10 @@ where
       slots := slots.push (← trans? q o.p)
     -- `d' … slotᵢ …` to `d' … eᵢ …`
     let kids := (pars.toList.zip slots.toList).map fun ((j, _), p) => (j, ({ s := law, p := some p } : Out))
-    return { s, p := some (← trans? law (← cong e kids)) }
+    -- the node's `Tm.den ρ` is the callee's body at `Val.args` (`Tm.den`'s `call` and `arg` clauses, `Tm.argDen`), not at `ρ`
+    let unf ← mkExpectedTypeHint (← mkEqRefl (mkAppN (mkConst ``Tm.den) #[c.ρ, A, B, s]))
+      (← mkEq (mkAppN (mkConst ``Tm.den) #[c.ρ, A, B, s]) (mkAppN (mkConst ``Tm.den) #[val, A, B, b]))
+    return { s, p := some (← mkEqTrans unf (← trans? law (← cong e kids))) }
 
 /-- The definition `d` read: `(n.d.s, d.src)` added, `n.d.s : ∀ objects, Tm A B` its body's term and
     `d.src : ∀ objects ρ, (n.d.s …).den ρ = d … (ρ 0 X₀ Y₀) …`, its parameter `k : Xₖ ⟶ Yₖ` read at the slot `ρ k Xₖ Yₖ`. -/
