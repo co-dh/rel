@@ -71,6 +71,7 @@ meta initialize declOrderExt : PersistentEnvExtension (Name × Bool) Unit Unit �
       let ranges := declRangeExt.toPersistentEnvExtension.getState env
       let pos (n : Name) := ((ranges.find? n).map fun r => (r.range.pos.line, r.range.pos.column)).getD (0, 0)
       let own := env.constants.map₂.foldl (fun a n _ => a.push n) #[]
+      -- written: as `declsIn` reads it, a declaration `declRangeExt` holds
       let written := (own.filter ranges.contains).qsort fun a b => (pos a).1 < (pos b).1 || ((pos a).1 == (pos b).1 && (pos a).2 < (pos b).2)
       let gen := (own.filter (!ranges.contains ·)).qsort Name.quickLt
       let all := written.map (·, true) ++ gen.map (·, false)
@@ -101,7 +102,9 @@ meta def declsIn (M : Name) (keep : Option (Position → Bool) := none) : Comman
     -- an auxiliary recursor or `noConfusion` stands at its type, as `findDeclarationRanges?` places it
     let k := if isAuxRecursor env c || isNoConfusion env c then c.getPrefix else c
     if main then
-      let some dr ← findDeclarationRanges? k | continue
+      -- Lean records a range for each written declaration: one with none a command generated (`prog.sort.body`)
+      unless declRangeExt.contains env k do continue
+      let some dr ← findDeclarationRanges? k | throwError "declsIn: the written `{c}` of {M} has no source range"
       let p := dr.range.pos
       if (keep.getD fun _ => true) p then out := out.push (p.line, p.column, c, info)
     else

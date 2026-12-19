@@ -13,4 +13,7 @@
 - Prog linBodyMono le_rfl -> (le_refl S): 28 (16 Rel + 12 Bench).
 
 ## Not built
+- test/AllCovered fails here and at efebebe alike (the 6 `*.Compile` modules are missing from AllPrograms); master
+  bbc945b adds those imports, and a module AllPrograms cannot import them while they are plain: re-plan after merging.
+- test/DiagCylLaws fails in master too (`Rel.Programs.cylinder` unknown).
 - test/AllCovered, test/DiagCylLaws belong to no lake lib; test/TestCompile is lib RelGate (master only).
