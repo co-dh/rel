@@ -263,26 +263,48 @@ partial def checkStep (fail : Syntax → String → MessageData → CommandElabM
           fail t s!"cites {rs}, which is no Rel declaration"
             m!"`{thm}`, calc step at {← line t}: `{t.getId}` resolves to \
               {if rs.isEmpty then "no constant" else toString rs}, no Rel declaration"
-    -- the term forms §6 admits: a citation applied to arguments (named ones too), parentheses and `_`; any other
-    -- built-in form (`fun`, `⟨…⟩`, `show`, an ascription) is a bare Lean term, while Rel notation is recursed into
+    -- the term forms §6 admits: a citation applied to arguments (named ones too), parentheses, `_`,
+    -- type ascriptions `(x : T)`, explicit `@f`, order sections `(· ≤ ·)`, Rel/Core projections and dot-idents,
+    -- and overloaded Rel notation; any other built-in form (`fun`, `⟨…⟩`, `show`, bare `·`) is a bare Lean term,
+    -- while Rel notation is recursed into
     else if t.isOfKind ``Parser.Term.app then
       checkStep fail rel thm locals t[0]
       for a in t[1].getArgs do
         checkStep fail rel thm locals (if a.isOfKind ``Parser.Term.namedArgument then a[3] else a)
     else if t.isOfKind ``Parser.Term.paren then checkStep fail rel thm locals t[1]
+    else if t.isOfKind ``Parser.Term.typeAscription then
+      checkStep fail rel thm locals t[1]
+      checkStep fail rel thm locals t[3]
+    else if t.isOfKind ``Parser.Term.explicit then
+      checkStep fail rel thm locals t[1]
+    else if (t.isOfKind `«term_≤_» || t.isOfKind `«term_≥_» || t.isOfKind `«term_<_» || t.isOfKind `«term_>_») &&
+        t.getNumArgs == 3 && t[0].isOfKind ``Parser.Term.cdot && t[2].isOfKind ``Parser.Term.cdot then
+      pure ()
     -- `Core.RelObj.{0}`: the constant at a universe the normal form no longer pins
     else if t.isOfKind ``Parser.Term.explicitUniv then checkStep fail rel thm locals t[0]
     -- `(h).1`, `(h).mpr`, `(h).le_u`: one direction of the cited `h`, read off what the projection elaborated to
     -- (`Iff.mp`, never `And.left`): the field name alone does not say whether `h` is an `↔`; or a field of a Core
-    -- structure (`(listSnoc A).alpha`), Core vocabulary as its name is
+    -- structure (`(listSnoc A).alpha`), Core vocabulary as its name is; or a non-theorem Rel projection (`.El`, `.L`)
     else if t.isOfKind ``Parser.Term.proj then
       let hs ← elabHeads t
       let env ← getEnv
-      unless hs.any fun h => directions.contains h || isCore env h do
+      unless hs.any fun h => directions.contains h || isCore env h || (isRel env h && !(env.find? h matches some (.thmInfo _))) do
         fail t s!"projects to {hs.toList.eraseDups}, which is no direction of an ↔ or a Galois connection"
           m!"`{thm}`, calc step at {← line t}: `{t}` elaborates to {toString hs.toList.eraseDups}, no direction of an `↔` or a \
             Galois connection ({toString directions})"
       checkStep fail rel thm locals t[0]
+    else if t.isOfKind ``Parser.Term.dotIdent then
+      let hs ← elabHeads t
+      let env ← getEnv
+      unless hs.any fun h => isCore env h || (isRel env h && !(env.find? h matches some (.thmInfo _))) do
+        fail t s!"dot-identifier {t} elaborates to {hs.toList.eraseDups}, which is no Rel declaration"
+          m!"`{thm}`, calc step at {← line t}: `{t}` elaborates to {toString hs.toList.eraseDups}, no Rel declaration"
+    else if t.isOfKind choiceKind then
+      let relBranches := t.getArgs.filter fun a => !(`Lean.Parser.Term).isPrefixOf a.getKind
+      if !relBranches.isEmpty && (← elabHeads t).any rel then
+        for s in relBranches do checkStep fail rel thm locals s
+      else
+        for s in t.getArgs do checkStep fail rel thm locals s
     else if t.isOfKind ``Parser.Term.hole then pure ()
     else if (`Lean.Parser.Term).isPrefixOf t.getKind then
       fail t s!"{t.getKind} is a bare Lean term" m!"`{thm}`, calc step at {← line t}: `{t.getKind}` is a bare Lean term; a step is a cited Rel \

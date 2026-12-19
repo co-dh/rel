@@ -63,7 +63,7 @@ theorem splitBase {A : Obj} (R : A ⟶ A) : (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ 
   calc (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≤ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (π₁ ≫ ⟨π₂, π₁⟩ ≫ cor (R° / ∋)) ⊓ (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) :=
         le_inf (Core.Allegory.le_comp_dom (C := Core.RelObj) _ baseSimple (baseCorFst R°)) (Core.Allegory.le_comp_dom (C := Core.RelObj) _ baseSimple (baseCorSnd R))
     _ = (⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ check' R := by
-        rel_step [check'] (simpleCompInf (baseSimple (A := A)) (dom (π₁ ≫ pair π₂ π₁ ≫ cor (R° / ∋)))
+        rel_step [check'] (Core.Allegory.simple_comp_inf (C := Core.RelObj) (baseSimple (A := A)) (dom (π₁ ≫ pair π₂ π₁ ≫ cor (R° / ∋)))
           (dom (pair (π₁ ≫ π₂) π₂ ≫ cor (R / ∋))))
     _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ dom join) ≫ check' R := by rel_step [dom, Core.Allegory.dom] (Core.Allegory.le_comp_dom (C := Core.RelObj) join (baseSimple (A := A)) (baseJoinEntire (A := A)))
     _ ≤ ((⟨⟨nil, 𝟙⟩, nil⟩ : A ⟶ (A.L × A) × A.L) ≫ join ≫ join°) ≫ check' R := by

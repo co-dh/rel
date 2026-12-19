@@ -205,6 +205,58 @@ theorem supCompObj {A B C : Obj} (R S : A ⟶ B) (T : B ⟶ C) : (R ⊔ S) ≫ T
   (R ⊔ S) ≫ T = R ≫ T ⊔ S ≫ T := by rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj.{0}) R S T)
   _ = S ≫ T ⊔ R ≫ T := by rel_step [] (sup_comm (R ≫ T) (S ≫ T))
 
+-- (21) type ascriptions, `@f`, and order sections `(· ≤ ·)` / `(· ≥ ·)` are admitted in calc steps;
+-- off-vocabulary types, `@Eq.refl`, and non-order `·` sections are still rejected
+#guard_msgs in
+theorem typeAscOk : (s : α → α → Prop) = Eq := calc
+  s = r  := by rel_step [s] rfl
+  _ = Eq := by rel_step [] (@rEq α)
+
+open Rel.Prog in
+#guard_msgs in
+theorem ordSectionOk {X : Obj} (f : X ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙) :
+    Λ (f ≫ S) ≫ ((elems ≫ ∋) ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ ∋))°) =
+    f ≫ Λ S ≫ ((elems ≫ ∋) ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ ∋))°) := calc
+  Λ (f ≫ S) ≫ ((elems ≫ ∋) ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ ∋))°)
+      = f ≫ Λ S ≫ ((elems ≫ ∋) ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ ∋))°) := by
+      rel_step [] (lamSimpleEst (S : Obj.long ⟶ Obj.long) (· ≤ ·) hf)
+  _ = f ≫ Λ S ≫ ((elems ≫ ∋) ⊓ (((· ≤ ·) ⊔ 𝟙) / (elems ≫ ∋))°) := rfl
+
+open Rel.Prog in
+#guard_msgs in
+theorem ordGeSectionOk {X : Obj} (f : X ⟶ Obj.long) (S : Obj.long ⟶ Obj.long) (hf : f° ≫ f ≤ 𝟙) :
+    Λ (f ≫ S) ≫ ((elems ≫ ∋) ⊓ (((· ≥ ·) ⊔ 𝟙) / (elems ≫ ∋))°) =
+    f ≫ Λ S ≫ ((elems ≫ ∋) ⊓ (((· ≥ ·) ⊔ 𝟙) / (elems ≫ ∋))°) := calc
+  Λ (f ≫ S) ≫ ((elems ≫ ∋) ⊓ (((· ≥ ·) ⊔ 𝟙) / (elems ≫ ∋))°)
+      = f ≫ Λ S ≫ ((elems ≫ ∋) ⊓ (((· ≥ ·) ⊔ 𝟙) / (elems ≫ ∋))°) := by
+      rel_step [] (lamSimpleEst (S : Obj.long ⟶ Obj.long) (· ≥ ·) hf)
+  _ = f ≫ Λ S ≫ ((elems ≫ ∋) ⊓ (((· ≥ ·) ⊔ 𝟙) / (elems ≫ ∋))°) := rfl
+
+/--
+error: `Rel.Lang.TestRelAttr.badTypeAsc`: its statement uses [Rel.Lang.Program], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+---
+error: `Rel.Lang.TestRelAttr.badTypeAsc`, calc step at line 242: `Program` resolves to [Rel.Lang.Program], no Rel declaration
+-/
+#guard_msgs in
+theorem badTypeAsc (x : Program) : x = x := calc
+  x = x := by rel_step [] (rfl : (x : Program) = x)
+
+/--
+error: `Rel.Lang.TestRelAttr.badExplicit`, calc step at line 249: `Eq.refl` resolves to [Eq.refl], no Rel declaration
+-/
+#guard_msgs in
+theorem badExplicit : (r : α → α → Prop) = Eq := calc
+  r = r  := @Eq.refl _ r
+  _ = Eq := rEq
+
+/--
+error: `Rel.Lang.TestRelAttr.badCdot`, calc step at line 257: `Lean.Parser.Term.cdot` is a bare Lean term; a step is a cited Rel theorem applied to Rel terms, or `by rel_step [d, …] h`
+-/
+#guard_msgs in
+theorem badCdot : (r : α → α → Prop) = Eq := calc
+  r = r  := (·) rfl
+  _ = Eq := rEq
+
 -- (16) a one-step calc that only normalises: true by definition
 /--
 error: `Rel.Lang.TestRelAttr.normOnly`: a one-step calc `rel_step [[]] rfl` holds by definition; delete `Rel.Lang.TestRelAttr.normOnly` and unfold at the use (`by rel_step [[]] …`)
