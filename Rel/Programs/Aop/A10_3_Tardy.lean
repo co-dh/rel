@@ -412,8 +412,8 @@ theorem nilSnocSimple : ([nil, Row.snoc] : Obj.one + (A.L × A) ⟶ A.L)° ≫ [
     `μX. Λ([nil, snag]°) est(Q) F(X) α ⊑ Λ(bagify°) est(R)` at `Q ≜ f ≤ f°`: Theorem 10.1 in context
     (`greedySnocContext`) at `H ≜ bagify°` (`tardyFix`), monotonicity among schedules of one bag (`tardyMono`), the
     greedy condition among decompositions of one bag (`tardyGreedy`), `R` a preorder (`rRefl`, `rTrans`), `α` simple
-    (`nilSnocSimple`). The integer facts are the parameters' premises; `Λ` is entire on bags, a bag having finitely many
-    decompositions (`lamSnagRecipDom`) and orderings (`lamBagifyRecipDom`). -/
+    (`nilSnocSimple`). The integer facts are the parameters' premises; `Λ(bagify°)` is entire on bags, a bag having finitely
+    many orderings (`lamBagifyRecipDom`). -/
 theorem tardyLaws (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N × N ⟶ N) (cost : A.L ⟶ N) (ge : N ⟶ N)
     (f : Obj.one + (A.Bag × A) ⟶ N) (U : N ⟶ N) (hr : U ≤ ge) (hge : ge° ≫ ge° ≤ ge°)
     (hb1 : (ge × U) ≫ bmax ≤ bmax ≫ ge) (hzU : zero ≤ zero ≫ U) (hcU : cost ≤ cost ≫ U) (hpU : penalty ≤ penalty ≫ U)
@@ -438,8 +438,7 @@ theorem tardyLaws (zero : Obj.one ⟶ N) (penalty : A.L × A ⟶ N) (bmax : N ×
         rel_step [] rfl
     _ ≤ Λ (bagify : A.L ⟶ A.Bag)° ≫ ((elems ≫ «∋») ⊓ ((R cost ge ⊔ 𝟙) / (elems ≫ «∋»))°) := by
         rel_step [] (greedySnocContext [nil (A := Obj.one) ≫ bagify (A := A), snag]° (f ≫ ge° ≫ f°)
-          [nil (A := Obj.one), Row.snoc (A := A)] bagify° (R cost ge) 𝟙 le_rfl (by rel_step [] sectId) lamSnagRecipDom
-          lamBagifyRecipDom tardyFix (rRefl cost ge U hr hcU hE) (rTrans cost ge hge hS)
+          [nil (A := Obj.one), Row.snoc (A := A)] bagify° (R cost ge) 𝟙 le_rfl (by rel_step [] sectId) lamBagifyRecipDom.ge tardyFix (rRefl cost ge U hr hcU hE) (rTrans cost ge hge hS)
           (le_trans (Core.Rel.comp_mono inf_le_left le_rfl)
             (tardyMono zero penalty bmax cost ge U hr hzU hpU hb1 hnil hsnoc hpen hE hS))
           nilSnocSimple

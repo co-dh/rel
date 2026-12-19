@@ -182,8 +182,8 @@ theorem entabThinCondition (α : Obj.one + (C.L × C) ⟶ C.L) (detab V R : C.L 
     decompositions of one `P`-input (`hp`; `P` = texts of length ≤ 24) and the greedy condition only between
     decompositions of one input (`hc`). Where `R` is unbounded, `hc` is `entabThinCondition` and `hp` `entabMono`. -/
 theorem entabLaws (T : C.L ⟶ Obj.one + (C.L × C)) (α : Obj.one + (C.L × C) ⟶ C.L) (detab V R P : C.L ⟶ C.L)
-    (U : C ⟶ C) (hP1 : P ≤ 𝟙) (hP : P ≫ T ≤ P ≫ T ≫ [inl, (P × 𝟙) ≫ inr]) (hT : dom (Λ T) = 𝟙)
-    (hHd : dom (Λ detab°) = 𝟙) (hH : T ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α = detab°)
+    (U : C ⟶ C) (hP1 : P ≤ 𝟙) (hP : P ≫ T ≤ P ≫ T ≫ [inl, (P × 𝟙) ≫ inr])
+    (hHd : P ≤ dom (Λ detab°)) (hH : T ≫ [inl, (detab° × 𝟙) ≫ inr] ≫ α = detab°)
     (hR : (R ⊔ 𝟙) ≫ (R ⊔ 𝟙) ≤ R ⊔ 𝟙) (hs : α° ≫ α ≤ 𝟙)
     (hp : ([inl, (((R ⊔ 𝟙)° ⊓ detab ≫ detab°) × 𝟙) ≫ inr] ⊓ [inl, (detab × 𝟙) ≫ inr] ≫ T° ≫ P ≫ T ≫
       [inl, (detab° × 𝟙) ≫ inr]) ≫ α ≤ α ≫ (R ⊔ 𝟙)°)
@@ -194,7 +194,7 @@ theorem entabLaws (T : C.L ⟶ Obj.one + (C.L × C)) (α : Obj.one + (C.L × C) 
   calc P ≫ Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ (([inl, (V × U) ≫ inr] ⊔ 𝟙) / (elems ≫ «∋»))°) ≫
         [inl, (X × 𝟙) ≫ inr] ≫ α)
     _ ≤ Λ detab° ≫ ((elems ≫ «∋») ⊓ (((R ⊔ 𝟙) ⊔ 𝟙) / (elems ≫ «∋»))°) := by
-        rel_step [] (greedySnocContext T [inl, (V × U) ≫ inr] α detab° (R ⊔ 𝟙) P hP1 hP hT hHd hH le_sup_right hR hp hs
+        rel_step [] (greedySnocContext T [inl, (V × U) ≫ inr] α detab° (R ⊔ 𝟙) P hP1 hP hHd hH le_sup_right hR hp hs
           hc)
     _ = Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ (𝟙 ⊔ 𝟙)) / (elems ≫ «∋»))°) := by rel_step [] (sup_assoc R 𝟙 𝟙)
     _ = Λ detab° ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := by rel_step [] (sup_idem (α := C.L ⟶ C.L) 𝟙)

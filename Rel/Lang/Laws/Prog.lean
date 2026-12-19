@@ -162,12 +162,20 @@ theorem lam_elems_subsingleton :
   exact Core.PowerAllegory.lam_comp_recip_lam_comp_eq (C := Core.RelObj) (X := .of A.El) (Y := .of B.El)
     (Q := .of B.P.El) (R := R) (m := elems ≫ «∋») h'
 
-/-- Freyd.Alg.Λ_fusion: a map `f` moves out of `Λ`, as `f` picks one point whose image set it keeps
-    (`Core.PowerAllegory.comp_Λ_of_map` at `lam_eq`). -/
+/-- Freyd.Alg.Λ_fusion on the domain of a simple `f`: `f` moves out of `Λ` where it picks one point, whose image set
+    it keeps. -/
+@[rel law] theorem lamFusionDom {f : D ⟶ A} (R : A ⟶ B) (hs : f° ≫ f ≤ 𝟙) : dom f ≫ Λ (f ≫ R) = f ≫ Λ R := by
+  funext a s; apply propext; constructor
+  · rintro ⟨a', ⟨rfl, x, hx, -⟩, h⟩
+    exact ⟨x, hx, (Rel.Lang.lamSet_iff R x s).2 fun b => ((Rel.Lang.lamSet_iff (f ≫ R) a s).1 h b).trans
+      ⟨fun ⟨y, hy, hr⟩ => hs y x ⟨a, hy, hx⟩ ▸ hr, fun hr => ⟨x, hx, hr⟩⟩⟩
+  · rintro ⟨x, hx, h⟩
+    exact ⟨a, ⟨rfl, x, hx, hx⟩, (Rel.Lang.lamSet_iff (f ≫ R) a s).2 fun b => ((Rel.Lang.lamSet_iff R x s).1 h b).trans
+      ⟨fun hr => ⟨x, hx, hr⟩, fun ⟨y, hy, hr⟩ => hs y x ⟨a, hy, hx⟩ ▸ hr⟩⟩
+
+/-- Freyd.Alg.Λ_fusion: a map `f` moves out of `Λ` (`lamFusionDom` at `dom f = 𝟙`). -/
 @[rel law] theorem lamFusion {f : D ⟶ A} (R : A ⟶ B) (hf : dom f = 𝟙) (hs : f° ≫ f ≤ 𝟙) : Λ (f ≫ R) = f ≫ Λ R := by
-  rw [lam_eq, lam_eq]
-  exact (congrArg (· ≫ _) (Core.PowerAllegory.comp_Λ_of_map (C := Core.RelObj)
-    (W := .of D.El) (X := .of A.El) (Y := .of B.El) (f := f) (inf_eq_left.1 hf) hs R).symm).trans Relation.comp_assoc
+  rw [← lamFusionDom R hs, hf]; exact Relation.eq_comp.symm
 
 /-- Freyd.Alg.Λ_of_map (00-laws.typ:400), also singletonMap_natural (00-laws.typ:395): `Λ(f) = f Λ(𝟙)` for a map
     `f`, `lamFusion` at `R = 𝟙`. -/
@@ -1845,19 +1853,33 @@ attribute [rel law] Core.Allegory.corefl_comp_eq_of_le Core.Allegory.corefl_inf_
   · rintro ⟨b, ⟨-, hs⟩, hr, -⟩; exact ⟨b, hs, hr⟩
   · rintro ⟨b, hs, hr⟩; exact ⟨b, ⟨hr, hs⟩, hr, hs⟩
 
-/-- (7.5) on arrays, the bridge to Core's `est`: where `Λ(S)` has a set at every point, the extremum of `Λ(S)`'s set is
-    Core's `Λ(S) est(Q)`, both being `S ⊓ ((Q ⊔ 𝟙) / S)°` (`Core.PowerAllegory.Λ_comp_est`). -/
+/-- (7.5) on arrays, the bridge to Core's `est`: the extremum of `Λ(S)`'s set is Core's `Λ(S) est(Q)` on the points
+    where `Λ(S)` has a set (`dom (Λ S)`, a finite image), both being `S ⊓ ((Q ⊔ 𝟙) / S)°` there
+    (`Core.PowerAllegory.Λ_comp_est`). -/
+@[rel law] theorem lamEstDom (S : A ⟶ B) (Q : B ⟶ B) :
+    Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) =
+      dom (Λ S) ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S ≫
+        Core.PowerAllegory.est (C := Core.RelObj) Q := by
+  refine Eq.trans ?_ (congrArg (dom (Λ S) ≫ ·)
+    (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S Q).symm)
+  have key {a : A.El} {s : B.P.El} (h : Λ S a s) (c : B.El) : (elems ≫ «∋») s c ↔ S a c := by
+    rw [lam_eq] at h
+    obtain ⟨X, hX, hs⟩ := h
+    have := congrArg (c ∈ ·) (hX.symm.trans hs)
+    simp at this
+    exact this.symm
+  funext a b; apply propext; constructor
+  · rintro ⟨s, h1, hm, hq⟩
+    exact ⟨a, ⟨rfl, s, h1, h1⟩, (key h1 b).1 hm, fun c hc => hq c ((key h1 c).2 hc)⟩
+  · rintro ⟨a', ⟨rfl, s, h1, -⟩, hs, hq⟩
+    exact ⟨s, h1, (key h1 b).2 hs, fun c hc => hq c ((key h1 c).1 hc)⟩
+
+/-- `lamEstDom` where `Λ(S)` has a set at every point. -/
 @[rel law] theorem lamEst (S : A ⟶ B) (Q : B ⟶ B) (h : dom (Λ S) = 𝟙) :
     Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) =
       Core.PowerAllegory.lam (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S ≫
-        Core.PowerAllegory.est (C := Core.RelObj) Q :=
-  calc Λ S ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°)
-      = Λ S ≫ (elems ≫ «∋») ⊓ Λ S ≫ ((Q ⊔ 𝟙) / (elems ≫ «∋»))° := Core.Allegory.simple_comp_inf (C := Core.RelObj) (lamSimple S) _ _
-    _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) ≫ (Λ S)°)° := by rw [lamEps S h, Relation.flip_comp, flip_flip]
-    _ = S ⊓ (((Q ⊔ 𝟙) / (elems ≫ «∋»)) / Λ S)° := by rw [divMap h (lamSimple S)]
-    _ = S ⊓ ((Q ⊔ 𝟙) / (Λ S ≫ (elems ≫ «∋»)))° := by rel_step [] (Core.DivisionAllegory.rdiv_comp (C := Core.RelObj) (Q ⊔ 𝟙) (Λ S) (elems ≫ «∋»))
-    _ = S ⊓ ((Q ⊔ 𝟙) / S)° := by rw [lamEps S h]
-    _ = _ := (Core.PowerAllegory.Λ_comp_est (C := Core.RelObj) (X := .of A.El) (Y := .of B.El) S Q).symm
+        Core.PowerAllegory.est (C := Core.RelObj) Q := by
+  rw [lamEstDom, h]; exact Relation.eq_comp
 
 /-- `Λ T est(Q)` at a number object, pointwise: a `T`-image `Q`-below or equal to every `T`-image -/
 theorem lamEstIff {Z : Obj} (T : Z ⟶ Obj.long) (Q : Obj.long ⟶ Obj.long) (a : Z.El) (m : Obj.long.El) :
@@ -2732,11 +2754,12 @@ variable {D I E : Obj}
 /-- **Theorem 10.1 in context** (B&dM p.255) at the snoc base functor `F(X) = 1 + X × D`, as `greedySnoc`, on the inputs
     of a coreflexive `P` closed under unfolding (`P T ≤ P T F(P)`): `Core.InitialAlgebra.greedy_context` at
     `(foldF D).relator`, read through `lamEst`; monotonicity only on `R° ⊓ H° H` between outputs of decompositions of one
-    `P`-input (`F(H°) T° P T F(H)`), the greedy condition only on `Q ⊓ T° T` (decompositions of one input). `P = 𝟙`
+    `P`-input (`F(H°) T° P T F(H)`), the greedy condition only on `Q ⊓ T° T` (decompositions of one input), and `Λ(H)` a
+    set only on `P` (`hHd`); `Λ(T)` needs none, as `μ` grows when `dom (Λ T)` is dropped (`lamEstDom`). `P = 𝟙`
     (`sectId`) is §10.3's case. -/
 @[rel law] theorem greedySnocContext (T : I ⟶ Obj.one + (I × D)) (Q : Obj.one + (I × D) ⟶ Obj.one + (I × D))
     (α : Obj.one + (E × D) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (P : I ⟶ I) (hP1 : P ≤ 𝟙)
-    (hP : P ≫ T ≤ P ≫ T ≫ [inl, (P × 𝟙) ≫ inr]) (hT : dom (Λ T) = 𝟙) (hHd : dom (Λ H) = 𝟙)
+    (hP : P ≫ T ≤ P ≫ T ≫ [inl, (P × 𝟙) ≫ inr]) (hHd : P ≤ dom (Λ H))
     (hH : T ≫ [inl, (H × 𝟙) ≫ inr] ≫ α = H) (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R)
     (hp : ([inl, ((R° ⊓ H° ≫ H) × 𝟙) ≫ inr] ⊓ [inl, (H° × 𝟙) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (H × 𝟙) ≫ inr]) ≫ α ≤
       α ≫ R°) (hs : α° ≫ α ≤ 𝟙)
@@ -2758,23 +2781,32 @@ variable {D I E : Obj}
         (sup_le hc (le_of_eq_of_le Relation.eq_comp
           (Core.Rel.comp_mono le_rfl (le_of_eq_of_le Relation.comp_eq.symm (Core.Rel.comp_mono le_rfl hR1))))))
   calc P ≫ Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (X × 𝟙) ≫ inr] ≫ α)
-      = P ≫ Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
+      ≤ P ≫ Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
           (Y := .of (Obj.one + (I × D)).El) T ≫ Core.PowerAllegory.est (C := Core.RelObj) Q ≫
             (Rel.Lang.foldF D).relator.map X ≫ α) :=
-        congrArg (P ≫ ·) (congrArg Core.Rel.mu (funext fun X => by
-          rw [← Relation.comp_assoc, lamEst T Q hT, Relation.comp_assoc, e]; rfl))
-    _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
+        Core.Rel.comp_mono le_rfl (Core.Rel.mu_mono fun X => by
+          rw [← Relation.comp_assoc, lamEstDom T Q, e]
+          exact le_of_le_of_eq (Core.Rel.comp_mono (Core.Rel.comp_mono inf_le_left le_rfl) le_rfl)
+            (by rw [Relation.eq_comp, Relation.comp_assoc]; rfl))
+    _ = P ≫ P ≫ Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
+          (Y := .of (Obj.one + (I × D)).El) T ≫ Core.PowerAllegory.est (C := Core.RelObj) Q ≫
+            (Rel.Lang.foldF D).relator.map X ≫ α) := by
+        rel_step [] (Core.Allegory.corefl_comp_self (C := Core.RelObj) hP1)
+    _ ≤ P ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
           Core.PowerAllegory.est (C := Core.RelObj) R :=
-        Core.InitialAlgebra.greedy_context (R := (Rel.Lang.foldF D).relator) (T := T°) P hP1 (e P ▸ hP) (e H ▸ hH) hR1 hR
-          hp'' (e H ▸ hc')
-    _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
+        Core.Rel.comp_mono le_rfl (Core.InitialAlgebra.greedy_context (R := (Rel.Lang.foldF D).relator) (T := T°) P hP1
+          (e P ▸ hP) (e H ▸ hH) hR1 hR hp'' (e H ▸ hc'))
+    _ ≤ dom (Λ H) ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
+          Core.PowerAllegory.est (C := Core.RelObj) R := Core.Rel.comp_mono hHd le_rfl
+    _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEstDom H R).symm
 
 /-- **Theorem 10.1 in context** (B&dM p.255) at the cons base functor `F(X) = 1 + D × X`, as `greedySnocContext`:
     `Core.InitialAlgebra.greedy_context` at `(foldrF D).relator`, read through `lamEst`, on the inputs of a coreflexive
-    `P` closed under unfolding (`P T ≤ P T F(P)`). `P = 𝟙` (`sectId`) is `greedyCons`' case. -/
+    `P` closed under unfolding (`P T ≤ P T F(P)`) on which `Λ(H)` has a set (`hHd`). `P = 𝟙` (`sectId`) is
+    `greedyCons`' case. -/
 @[rel law] theorem greedyConsContext (T : I ⟶ Obj.one + (D × I)) (Q : Obj.one + (D × I) ⟶ Obj.one + (D × I))
     (α : Obj.one + (D × E) ⟶ E) (H : I ⟶ E) (R : E ⟶ E) (P : I ⟶ I) (hP1 : P ≤ 𝟙)
-    (hP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr]) (hT : dom (Λ T) = 𝟙) (hHd : dom (Λ H) = 𝟙)
+    (hP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr]) (hHd : P ≤ dom (Λ H))
     (hH : T ≫ [inl, (𝟙 × H) ≫ inr] ≫ α = H) (hR1 : 𝟙 ≤ R) (hR : R ≫ R ≤ R)
     (hp : ([inl, (𝟙 × (R° ⊓ H° ≫ H)) ≫ inr] ⊓ [inl, (𝟙 × H°) ≫ inr] ≫ T° ≫ P ≫ T ≫ [inl, (𝟙 × H) ≫ inr]) ≫ α ≤
       α ≫ R°) (hs : α° ≫ α ≤ 𝟙)
@@ -2796,16 +2828,24 @@ variable {D I E : Obj}
         (sup_le hc (le_of_eq_of_le Relation.eq_comp
           (Core.Rel.comp_mono le_rfl (le_of_eq_of_le Relation.comp_eq.symm (Core.Rel.comp_mono le_rfl hR1))))))
   calc P ≫ Core.Rel.mu (fun X => Λ T ≫ ((elems ≫ «∋») ⊓ ((Q ⊔ 𝟙) / (elems ≫ «∋»))°) ≫ [inl, (𝟙 × X) ≫ inr] ≫ α)
-      = P ≫ Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
+      ≤ P ≫ Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
           (Y := .of (Obj.one + (D × I)).El) T ≫ Core.PowerAllegory.est (C := Core.RelObj) Q ≫
             (Rel.Lang.foldrF D).relator.map X ≫ α) :=
-        congrArg (P ≫ ·) (congrArg Core.Rel.mu (funext fun X => by
-          rw [← Relation.comp_assoc, lamEst T Q hT, Relation.comp_assoc, e]; rfl))
-    _ ≤ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
+        Core.Rel.comp_mono le_rfl (Core.Rel.mu_mono fun X => by
+          rw [← Relation.comp_assoc, lamEstDom T Q, e]
+          exact le_of_le_of_eq (Core.Rel.comp_mono (Core.Rel.comp_mono inf_le_left le_rfl) le_rfl)
+            (by rw [Relation.eq_comp, Relation.comp_assoc]; rfl))
+    _ = P ≫ P ≫ Core.Rel.mu (fun X => Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El)
+          (Y := .of (Obj.one + (D × I)).El) T ≫ Core.PowerAllegory.est (C := Core.RelObj) Q ≫
+            (Rel.Lang.foldrF D).relator.map X ≫ α) := by
+        rel_step [] (Core.Allegory.corefl_comp_self (C := Core.RelObj) hP1)
+    _ ≤ P ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
           Core.PowerAllegory.est (C := Core.RelObj) R :=
-        Core.InitialAlgebra.greedy_context (R := (Rel.Lang.foldrF D).relator) (T := T°) P hP1 (e P ▸ hP) (e H ▸ hH) hR1 hR
-          hp'' (e H ▸ hc')
-    _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEst H R hHd).symm
+        Core.Rel.comp_mono le_rfl (Core.InitialAlgebra.greedy_context (R := (Rel.Lang.foldrF D).relator) (T := T°) P hP1
+          (e P ▸ hP) (e H ▸ hH) hR1 hR hp'' (e H ▸ hc'))
+    _ ≤ dom (Λ H) ≫ Core.PowerAllegory.lam (C := Core.RelObj) (X := .of I.El) (Y := .of E.El) H ≫
+          Core.PowerAllegory.est (C := Core.RelObj) R := Core.Rel.comp_mono hHd le_rfl
+    _ = Λ H ≫ ((elems ≫ «∋») ⊓ ((R ⊔ 𝟙) / (elems ≫ «∋»))°) := (lamEstDom H R).symm
 
 /-- The snoc base functor keeps identities, `F(𝟙) = 𝟙`: `[inl, (𝟙 × 𝟙) inr] = 𝟙 + 𝟙 = 𝟙` (`prodId`,
     `junc_inl_eq_liftRel`, `Sum.liftRel_eq`); the invariant `P = 𝟙` of `greedySnocContext` is closed by it. -/
