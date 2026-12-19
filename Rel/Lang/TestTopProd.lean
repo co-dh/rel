@@ -35,9 +35,9 @@ def t3F : F ⟶ F × F := asc F.U (ran ⟨𝟙, xF⟩) ≫ (xF × 𝟙)
 def t4F : F ⟶ F × F := asc F.U (ran ⟨𝟙, dom xF ≫ ttF⟩) ≫ (xF × 𝟙) ≫ (𝟙 × inl°)
 
 /--
-warning: #rel_compile: no `Rel.Lang.TestTopProd.t3.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Prod.snd]
+warning: #rel_compile: no `Rel.Lang.TestTopProd.t3.den`: simp leaves the run term's side with [Rel.iascDen, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestTopProd.t4.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Prod.snd]
+warning: #rel_compile: no `Rel.Lang.TestTopProd.t4.den`: simp leaves the run term's side with [Rel.iascDen, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Lang.TestTopProd.ttF.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Obj.atom]
 ---
@@ -45,9 +45,9 @@ warning: #rel_compile: no `Rel.Lang.TestTopProd.t1F.den`: simp leaves the run te
 ---
 warning: #rel_compile: no `Rel.Lang.TestTopProd.t2F.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
-warning: #rel_compile: no `Rel.Lang.TestTopProd.t3F.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Prod.snd]
+warning: #rel_compile: no `Rel.Lang.TestTopProd.t3F.den`: simp leaves the run term's side with [Rel.iascDen, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestTopProd.t4F.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.sumV, id, Option, Rel.QAtomicType, Rel.Obj.band, Option.none, Eq.refl, Rel.Lang.Gen.atom, Rel.QAtomicType.u1, List.cons, Nat, List.nil, Option.isSome, Rel.QAtomicType.width, Rel.Lang.Gen.opt, Rel.Lang.Gen.oneV, Prod.snd]
+warning: #rel_compile: no `Rel.Lang.TestTopProd.t4F.den`: simp leaves the run term's side with [Rel.iascDen, Fin, USize.toNat, USize.ofNat, Rel.ValsB.row, Bool.false, Rel.Vals, Bool, Rel.Lang.Gen.sumV, id, Option, Rel.QAtomicType, Rel.Obj.band, Option.none, Eq.refl, Rel.Lang.Gen.atom, Rel.QAtomicType.u1, List.cons, Nat, List.nil, Option.isSome, Rel.QAtomicType.width, Rel.Lang.Gen.opt, Rel.Lang.Gen.oneV, Prod.snd]
 -/
 #guard_msgs in
 #rel_compile prog

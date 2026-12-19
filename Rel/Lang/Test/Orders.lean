@@ -47,7 +47,7 @@ warning: #rel_compile: no `Rel.Lang.Test.Orders.c2.den`: simp leaves the run ter
 ---
 warning: #rel_compile: no `Rel.Lang.Test.Orders.c4.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.Test.Orders.a.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.Test.Orders.a.den`: simp leaves the run term's side with [Rel.iascDen]
 -/
 #guard_msgs in
 #rel_compile prog
