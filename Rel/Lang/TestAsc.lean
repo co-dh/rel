@@ -47,13 +47,13 @@ def iix : N ⟶ N := iasc N.U (iasc N.U x)
 /--
 warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Int.neg, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Int.neg, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Prod.snd]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.asM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
 ---
@@ -63,11 +63,11 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Rel.Core.Rel.corefl, Function.comp, Nat, GT.gt, instLTNat]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.ip.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.TestAsc.ip.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.iip.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.TestAsc.iip.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Prod.snd]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's side with [Int64.ofNat, List.length, Function.comp, Nat, GT.gt, instLTNat, Prod.snd]
 -/
 #guard_msgs in
 #rel_compile prog

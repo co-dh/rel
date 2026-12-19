@@ -3026,7 +3026,7 @@ def closed? {A B : Obj} (δ : Dem) (r : Res) : Except Err (Tm A B) := do
 /-- `𝟙` on the universe of `o`, or the error that `o` has none: a declared one's literal (`uniOf`), an unbounded
     number object's `𝟙` itself; else built from its parts, an object variable's being the universe its constant is
     given (`uniVar`). -/
-def uniPart (δ : Dem) (o : OTy) (A : Obj) : Except Err (Option (Tm A A)) := do
+def uniPart (δ : Dem) (o : OTy) (A : Obj) (dem : Bool := false) : Except Err (Option (Tm A A)) := do
   let rec fullUni : OTy → Bool
     | .base n => (objs.lookup n).any (·.fullUniverse)
     | .arr a | .set a => fullUni a
@@ -3047,14 +3047,14 @@ def uniPart (δ : Dem) (o : OTy) (A : Obj) : Except Err (Option (Tm A A)) := do
   -- a theorem's object variable ranges over everything, so its arrays are all of `[a]`
   | .arr a, .arr _ | .set a, .set _ => pure (if fullUni a then some .id else none)
   | .prod a b, .prod A B => do
-    let (some u, some v) := (← uniPart δ a A, ← uniPart δ b B) | pure none
-    -- `⊤(u)` reads `u` whole, so a part on demand (an unbounded `𝟙`) gives `u × v` on demand
-    pure (some (if u.dem δ [] || v.dem δ [] then u.prod v else u.prodUni v))
+    let (some u, some v) := (← uniPart δ a A dem, ← uniPart δ b B dem) | pure none
+    -- `⊤(u)` reads `u` whole, so a part on demand (an unbounded `𝟙`, or any part where `dem` asks) gives `u × v` on demand
+    pure (some (if dem || u.dem δ [] || v.dem δ [] then u.prod v else u.prodUni v))
   | .sum a b, .sum A B => do
-    let (some u, some v) := (← uniPart δ a A, ← uniPart δ b B) | pure none
+    let (some u, some v) := (← uniPart δ a A dem, ← uniPart δ b B dem) | pure none
     -- `ran(u inl)` hands the values in demand to `inl`'s range, where it cannot run; a part on demand (an unbounded
     -- `𝟙`) gives `dom(inl° u inl ∪ inr° v inr)`, which hands them to `inl°`'s domain, split by tag
-    if u.dem δ [] || v.dem δ [] then
+    if dem || u.dem δ [] || v.dem δ [] then
       pure (some (.dom (B := .sum A B) (.join (.comp (B := A) (.conv .inl) (.comp (B := A) u .inl))
         (.comp (B := B) (.conv .inr) (.comp (B := B) v .inr)))))
     else pure (some (.join (.ran (.comp u .inl)) (.ran (.comp v .inr))))
@@ -3077,8 +3077,8 @@ def numSeg (objs : Objs) (o : OTy) : Bool × Bool := (unbounded objs o, initSeg 
 /-- `uniPart`, or the error naming the whole object `o` that has no universe. `den`: a term typed for its
     denotation only (a theorem's statement, premise or step) is never run, so there `o` has `𝟙`, the universe a
     theorem's object variable has: a law cited at `[[N]]` reads its variable's `𝟙` there, as the step must. -/
-def uniTm (δ : Dem) (p : Pos) (o : OTy) (A : Obj) (what : String) : Except Err (Tm A A) := do
-  match ← uniPart objs dp δ (zonk mc o) A with
+def uniTm (δ : Dem) (p : Pos) (o : OTy) (A : Obj) (what : String) (dem : Bool := false) : Except Err (Tm A A) := do
+  match ← uniPart objs dp δ (zonk mc o) A dem with
   | some t => pure t
   | none => if den then pure .id else throw ⟨p, s!"{what}: {zonk mc o} has no universe; compose a set of its elements before it (§a)"⟩
 
@@ -3444,14 +3444,16 @@ def build (δ : Dem) : Pre → Except Err Res
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "≤" (·.ordNum.isSome); return ⟨_, _, Tm.leq U⟩
     let B ← ordObj objs mc dp p "≤" n
-    return ⟨B, B, .arg (.prim (cmpRelRow false)) (← uniTm objs mc dp den δ p n B "≤")⟩
+    return ⟨B, B, .arg (.prim (cmpRelRow false)) (← uniTm objs mc dp den δ p n B "≤" true)⟩
   | .lt p n rk df => do
     if symObj objs mc n then
       return ← symOrd dp δ p "<" none (fun Q Qc => ⟨_, .comp Q (.comp (Tm.lt (t := .i64) (.ran Q)) Qc)⟩) (← (match rk with | none => pure none | some q => do pure (some (← build δ q))))
     if rowOrd objs mc n df.isSome then
       let ⟨t, U⟩ ← numU objs mc p n "<" (·.ordNum.isSome); return ⟨_, _, Tm.lt U⟩
     let B ← ordObj objs mc dp p "<" n
-    return ⟨B, B, .arg (.prim (cmpRelRow true)) (← uniTm objs mc dp den δ p n B "<")⟩
+    -- the universe on demand: the row reads its sides off its operands (`GenK.cmpKey`); a closed `Tm.prodUni` failed
+    -- with "leaf on demand ran with its domain unknown" in the imported prelude `iasc` at a `K × long` key (TestFrameGroup)
+    return ⟨B, B, .arg (.prim (cmpRelRow true)) (← uniTm objs mc dp den δ p n B "<" true)⟩
   -- `asc(P)` at `sym`: `asc(ran(P r)) (P r)°`, the set `P` through the ranks, numbered, and back through them
   | .ranked (.prim r [x] s t q) rk => do
     if symObj objs mc t then

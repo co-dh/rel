@@ -165,6 +165,68 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
     exact ⟨fun h => absurd (Int64.lt_iff_toInt_lt.1 h) (by omega),
       fun h => absurd (List.lt_trans h hk) (Obj.lt_irrefl _ _)⟩
 
+/-- B&dM's lexical minimum: among the later indices, the least index of least value is the least key -/
+@[rel law] theorem estLex (c : Obj.long ⟶ Obj.long) (hc : c° ≫ c ≤ 𝟙) :
+    Λ (((· < ·) ⊓ keyLt c) ⊓ (Λ (((· < ·) ⊓ keyLt c) ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·) =
+      Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by
+  have hf : Obj.long.flat = true := rfl
+  have hs : ∀ j x y, c j x → c j y → x = y := fun j x y h h' => hc x y ⟨j, h, h'⟩
+  ext i j
+  have hdom : ∀ j, ((· < ·) ⊓ keyLt c) i j → ∃ v, c j v := by
+    rintro j ⟨-, ⟨x, -, y, -, h⟩ | ⟨⟨x, -, h⟩, -⟩⟩ <;> exact ⟨_, h⟩
+  have hk : ∀ j j' v v', c j v → c j' v' → (keyLt c j j' ↔ v < v' ∨ v = v' ∧ j < j') := by
+    intro j j' v v' hv hv'
+    simp only [keyLt, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+    constructor
+    · rintro (⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, hj⟩)
+      · exact .inl (hs _ _ _ hv hx ▸ hs _ _ _ hv' hy ▸ hxy)
+      · exact .inr ⟨(hs _ _ _ hv hx).trans (hs _ _ _ hv' hy).symm, hj⟩
+    · rintro (h | ⟨rfl, hj⟩)
+      · exact .inl ⟨v, hv, v', h, hv'⟩
+      · exact .inr ⟨⟨v, hv, hv'⟩, hj⟩
+  generalize (· < ·) ⊓ keyLt c = R at hdom ⊢
+  have hR' : ∀ j, (R ⊓ (Λ (R ≫ c) ≫ est (· < ·)) ≫ c°) i j ↔
+      R i j ∧ ∃ v, c j v ∧ ∀ j' v', R i j' → c j' v' → v < v' ∨ v = v' := by
+    intro j
+    show R i j ∧ (∃ v, (Λ (R ≫ c) ≫ est (· < ·)) i v ∧ c j v) ↔ _
+    simp only [lamEst_iff hf]
+    simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq]
+    constructor
+    · rintro ⟨hj, v, ⟨-, hmin⟩, hv⟩
+      exact ⟨hj, v, hv, fun j' v' h1 h2 => hmin v' ⟨j', h1, h2⟩⟩
+    · rintro ⟨hj, v, hv, hmin⟩
+      exact ⟨hj, v, ⟨⟨j, hj, hv⟩, fun v' ⟨j', h1, h2⟩ => hmin j' v' h1 h2⟩, hv⟩
+  rw [lamEst_iff hf, lamEst_iff hf]
+  simp only [hR', Pi.sup_apply, sup_Prop_eq]
+  constructor
+  · rintro ⟨⟨hj, v, hv, hmin⟩, hl⟩
+    refine ⟨hj, fun j' hj' => ?_⟩
+    obtain ⟨v', hv'⟩ := hdom j' hj'
+    rcases hmin j' v' hj' hv' with h | h
+    · exact .inl ((hk j j' v v' hv hv').2 (.inl h))
+    · subst h
+      rcases hl j' ⟨hj', v, hv', hmin⟩ with h | h
+      · exact .inl ((hk j j' v v hv hv').2 (.inr ⟨rfl, h⟩))
+      · exact .inr h
+  · rintro ⟨hj, hl⟩
+    obtain ⟨v, hv⟩ := hdom j hj
+    have hmin : ∀ j' v', R i j' → c j' v' → v < v' ∨ v = v' := by
+      intro j' v' h1 h2
+      rcases hl j' h1 with hk' | rfl
+      · rcases (hk j j' v v' hv h2).1 hk' with h | ⟨h, -⟩
+        · exact .inl h
+        · exact .inr h
+      · exact .inr (hs _ _ _ hv h2)
+    refine ⟨⟨hj, v, hv, hmin⟩, ?_⟩
+    rintro j' ⟨hj', v', hv', hmin'⟩
+    rcases hl j' hj' with hk' | h
+    · rcases (hk j j' v v' hv hv').1 hk' with h | ⟨-, h⟩
+      · rcases hmin' j v hj hv with h' | h'
+        · exact absurd (h.trans h') (lt_irrefl _)
+        · exact absurd (h'.symm ▸ h) (lt_irrefl _)
+      · exact .inl h
+    · exact .inr h
+
 /-- `iasc` is simple -/
 @[rel law] theorem iascSimple (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
     (hc : c° ≫ c ≤ 𝟙) : (iasc N c)° ≫ iasc N c ≤ 𝟙 := by
