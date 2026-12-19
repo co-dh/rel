@@ -210,6 +210,12 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
+/-- `s = fib F i` at the key `i`, `F` free of it: `(F, A, B)`, `F : I ⟶ A×B` (`Rel.Prog.fib`). -/
+def fibre? (i s : Lean.Expr) : Option (Lean.Expr × Lean.Expr × Lean.Expr) :=
+  match s.consumeMData.getAppFnArgs with
+  | (``Rel.Prog.fib, #[A, B, _, F, k]) => if k.consumeMData == i && !F.containsFVar i.fvarId! then some (F, A, B) else none
+  | _ => none
+
 /-- The theorems `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ` (`@[rel_fuse]`) by which `#rel_compile` runs a composite `L₁ ≫ … ≫ Lₖ` as the
     rows `Rᵢ` (`Row.x` or a prelude word that is a row, as `rel` reads each) given the `Lⱼ`'s relation arguments in order:
     a fused row tied by its theorem to the composite it computes, never a name the compiler matches. -/
@@ -489,8 +495,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
       let b := b.instantiate1 i
       let fibs ← IO.mkRef (#[] : Array Lean.Expr)
       Meta.forEachExpr b fun s => do
-        if let (``Rel.Prog.fib, #[_, _, _, F, k]) := s.consumeMData.getAppFnArgs then
-          if k.consumeMData == i && !F.containsFVar i.fvarId! && !(← fibs.get).contains s then fibs.modify (·.push s)
+        if (fibre? i s).isSome && !(← fibs.get).contains s then fibs.modify (·.push s)
       let fs ← fibs.get
       let decls ← fs.mapIdxM fun k s => do pure ((x.appendIndexAfter k).appendAfter "⟪⟫", fun _ => inferType s)
       withLocalDeclsD decls fun ys => do
@@ -500,7 +505,7 @@ partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String)) (e :
         let names := ys.toList.zipIdx.map fun (y, k) => (y, s!"{x}⟪{k}⟫")
         let r ← rel ps d (names ++ vars) b'
         let σ ← (fs.toList.zip names).mapM fun (s, _, n) => do
-          let (``Rel.Prog.fib, #[_, _, _, F, _]) := s.consumeMData.getAppFnArgs | unreachable!
+          let some (F, _, _) := fibre? i s | unreachable!
           return (n, Lang.Expr.fibre {} (← go F))
         return .lift {} (e.isAppOf ``Rel.Prog.famTest) (r.subst σ)
     | _ => throwError "#rel_compile: `{d}`: {e} is no family `fam fun i => φ`"
@@ -1223,6 +1228,8 @@ partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   -- `μX : φ`, `νX : φ`: `φ` read under a binder, before the `Rel.Core` definitions unfold below
   if h == ``Rel.Core.Rel.mu || h == ``Rel.Core.Rel.nu then if let φ :: List.nil := ex then
     return ← fix c (h == ``Rel.Core.Rel.mu) φ A B fail
+  -- `fam fun i => φ` (`f⟪F⟫`, §e): `φ` read over families, its call lifted (`fam`)
+  if h == ``Rel.Prog.fam then if let some G := as.back? then return ← fam c e G A B fail
   if let some src := c.srcs.find? h then return ← call c e src A B fail
   if c.leaves.contains h then return ← leaf c e A B fail
   -- a word of the language (`@[rel law]`), of a program or of the allegory core (`Core.Rel.junc` is `inl° ≫ R ⊔ …`)
@@ -1331,6 +1338,101 @@ where
       let p ← steps.foldrM (fun q acc => mkEqTrans q acc) law
       return { s, p := some p }
     fail "no row law's right side is it"
+  /-- Each slot `Val.args [0, …] ss j Xⱼ Yⱼ = Tⱼ` of the arguments `ss = [⟨X₀, Y₀, T₀⟩, …]`, read through their
+      binders (`readSlot`). -/
+  argSlots (ss : Array (Lean.Expr × Lean.Expr × Lean.Expr)) : MetaM (Array Lean.Expr) := do
+    let sems := ss.toList.map fun (X, Y, T) => sem X Y T
+    let rest (i : Nat) : MetaM Lean.Expr := do
+      return mkApp2 (mkConst ``Val.args) (← mkListLit (mkConst ``Nat) ((List.range ss.size).drop i |>.map mkNatLit))
+        (← mkListLit (mkConst ``Sem) (sems.drop i))
+    let bs ← ss.toList.zipIdx.mapM fun ((X, Y, T), i) => do return (← rest (i + 1), i, X, Y, T)
+    ss.mapIdxM fun j (X, Y, _) => do
+      let some q ← readSlot bs j X Y | throwError "reify: a slot past the arguments"
+      return q
+  /-- `φ` with each part the key `i` is not in, a fibre `fib F i` or a relation with no `i`, the read `ρ j U V` of its
+      slot `j` in `parts` (the part, its objects, whether a fibre); an own definition the key reaches is read through
+      its body, as a call of it has no lift. Under a binder nothing is replaced. -/
+  parts (c : Ctx) (i ρ : Lean.Expr) (ps : IO.Ref (Array (Lean.Expr × Lean.Expr × Lean.Expr × Bool))) (e : Lean.Expr) :
+      MetaM Lean.Expr := do
+    let e := e.consumeMData.headBeta
+    let slot (P U V : Lean.Expr) (fib : Bool) : MetaM Lean.Expr := do
+      let a ← ps.get
+      let j ← match a.findIdx? fun (P', _, _, f) => f == fib && P' == P with
+        | some j => pure j
+        | none => ps.set (a.push (P, U, V, fib)); pure a.size
+      return mkApp3 ρ (mkNatLit j) U V
+    if let some (F, U, V) := fibre? i e then return ← slot F U V true
+    if !e.containsFVar i.fvarId! && !e.hasLooseBVars then
+      if let (``_root_.Rel, #[a, b]) := (← whnfR (← inferType e)).getAppFnArgs then
+        if let (some U, some V) := (elObj? a, elObj? b) then return ← slot e U V false
+    let .app .. := e | return e
+    let (f, as) := (e.getAppFn, e.getAppArgs)
+    if let some n := f.constName? then if c.srcs.contains n && e.containsFVar i.fvarId! then
+      if let some u ← unfoldDefinition? e then return ← parts c i ρ ps u
+    return mkAppN f (← as.mapM (parts c i ρ ps))
+  /-- `fam fun i => φ : I ⟶ X×Y`: the parts of `φ` (`parts`) the arguments of a call over `I`, each a family `I ⟶ U×V`
+      (a fibre's `F`, `Tm.const` of a relation), `φ` read over them as `t` and the call's body `Tm.lift t`, equal to
+      `fam` of `t` at the fibres (`Tm.lift_den`), which are the parts again. -/
+  fam (c : Ctx) (e G I B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) : MetaM Out := do
+    let .lam x xt b _ := G.consumeMData | fail "a family of no `fun i => φ`"
+    let (X, Y) := (← obj, ← obj)
+    unless ← isDefEq (mkApp2 (mkConst ``Obj.prod) X Y) B do fail m!"a family at {B}, which is no product"
+    let (X, Y, I) := (← instantiateMVars X, ← instantiateMVars Y, ← instantiateMVars I)
+    let tm (k : Name) (as : Array Lean.Expr) : Lean.Expr := mkAppN (mkConst k) as
+    let prod (U V : Lean.Expr) := mkApp2 (mkConst ``Obj.prod) U V
+    withLocalDeclD x xt fun i => withLocalDeclD `ρ (mkConst ``Val) fun ρb => do
+      let ps ← IO.mkRef #[]
+      let φ ← parts c i ρb ps (b.instantiate1 i)
+      if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
+      let o ← go { c with ρ := ρb } φ X Y
+      let t ← instantiateMVars o.s
+      let (``Option.some, #[_, l]) := (← whnf (tm ``Tm.lift #[I, X, Y, t])).getAppFnArgs
+        | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
+      let hl ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (tm ``Tm #[I, prod X Y]) l)
+      -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
+      let at_ (U V : Lean.Expr) : MetaM Lean.Expr := do
+        let el (o : Lean.Expr) := mkApp (mkConst ``Obj.El) o
+        withLocalDeclD `T (mkApp2 (mkConst ``_root_.Rel [1, 1]) (el I) (el (prod U V))) fun T =>
+          withLocalDeclD `a (el U) fun a => withLocalDeclD `b (el V) fun b' => do
+            mkLambdaFVars #[T, a, b'] (mkApp2 T i (← mkAppM ``Prod.mk #[a, b']))
+      let mut args : Array (Lean.Expr × Lean.Expr × Lean.Expr) := #[]
+      let mut fibs : Array Lean.Expr := #[]
+      for (P, U, V, isF) in ← ps.get do
+        if isF then
+          let oF ← go c P I (prod U V)
+          let D := tm ``Tm.den #[c.ρ, I, prod U V, oF.s]
+          args := args.push (I, prod U V, oF.s)
+          fibs := fibs.push (← match oF.p with | some p => mkCongrArg (← at_ U V) p | none => mkEqRefl (mkApp (← at_ U V) D))
+        else
+          let oC ← go c P U V
+          let T := tm ``Tm.const #[I, U, V, oC.s]
+          args := args.push (I, prod U V, T)
+          fibs := fibs.push (← trans? (← mkCongrArg (← at_ U V) (tm ``Tm.const_den #[I, c.ρ, U, V, oC.s])) oC.p)
+      let ss := args.map fun (X', Y', T) => (X', Y', tm ``Tm.den #[c.ρ, X', Y', T])
+      let slots ← argSlots ss
+      let n := args.size
+      let ks ← mkListLit (mkConst ``Nat) ((List.range n).map mkNatLit)
+      let ρL := mkApp2 (mkConst ``Val.args) ks (← mkListLit (mkConst ``Sem) (ss.toList.map fun (X', Y', T) => sem X' Y' T))
+      let ρi := mkApp3 (mkConst ``Val.fib) ρL I i
+      -- `φ` at `ρᵢ` is `φ` at the parts: each read `ρᵢ j U V` the fibre of the slot `j`, then the part
+      let reads ← (← ps.get).mapIdxM fun j (_, U, V, _) => pure (mkApp3 ρb (mkNatLit j) U V)
+      let tys ← reads.mapM inferType
+      let φeq ← withLocalDeclsDND (tys.mapIdx fun j ty => ((`z).appendIndexAfter j, ty)) fun zs => do
+        let Bz := φ.replace fun s => (reads.idxOf? s).bind (zs[·]?)
+        let mut acc ← mkEqRefl (← mkLambdaFVars zs Bz)
+        for (q, r) in slots.zip fibs, (_, U, V, _) in ← ps.get do
+          acc ← mkCongr acc (← mkEqTrans (← mkCongrArg (← at_ U V) q) r)
+        pure acc
+      let pφ ← mkLambdaFVars #[ρb] (← instantiateMVars (← match o.p with | some p => pure p | none => mkEqRefl (tm ``Tm.den #[ρb, X, Y, t])))
+      let qi ← mkEqTrans (mkApp pφ ρi) φeq
+      let fe ← mkFunExt (← mkLambdaFVars #[i] qi)
+      let step2 ← mkCongrArg (mkAppN e.getAppFn e.getAppArgs.pop) fe
+      let step1 := tm ``Tm.lift_den #[I, ρL, X, Y, t, l, hl]
+      let mut s := tm ``Tm.call #[I, prod X Y, ks, toExpr ``Rel.Prog.fam, mkApp (mkConst ``Option.none [0]) (mkConst ``Name),
+        ← mkListLit (mkConst ``Obj) [], l]
+      for (U, V, T) in args do s := tm ``Tm.arg #[I, prod X Y, U, V, s, T]
+      let pf ← mkExpectedTypeHint (← mkEqTrans step1 step2) (← mkEq (tm ``Tm.den #[c.ρ, I, prod X Y, s]) e)
+      return { s, p := some pf }
   /-- A call of an own definition `d'` read earlier: the node `call`, its relation arguments `arg`s bound by `Val.args`
       to its parameters `0, 1, …`, its meaning `d'.src` at that valuation. -/
   call (c : Ctx) (e : Lean.Expr) (src : Src) (A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) : MetaM Out := do
@@ -1363,16 +1465,9 @@ where
     let ss := read.toList.map fun (X, Y, _, o) => sem X Y (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s])
     let val := mkApp2 (mkConst ``Val.args) ks (← mkListLit semT ss)
     let law := mkAppN (mkConst src.src) (fixed.push val)
-    -- each slot `Val.args ks ss j X Y` read back as its argument: `Val.args` binds `i` over the rest (`readSlot`)
-    let rest (i : Nat) : MetaM Lean.Expr := do
-      return mkApp2 (mkConst ``Val.args) (← mkListLit (mkConst ``Nat) ((List.range read.size).drop i |>.map mkNatLit))
-        (← mkListLit semT (ss.drop i))
-    let bs ← read.toList.zipIdx.mapM fun ((X, Y, _, o), i) => do
-      return (← rest (i + 1), i, X, Y, mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s])
-    let mut slots : Array Lean.Expr := #[]
-    for (X, Y, _, o) in read, j in [0:read.size] do
-      let some q ← readSlot bs j X Y | fail "a slot past the arguments"
-      slots := slots.push (← trans? q o.p)
+    -- each slot `Val.args ks ss j X Y` read back as its argument
+    let ts := read.map fun (X, Y, _, o) => (X, Y, mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s])
+    let slots ← ((← argSlots ts).zip read).mapM fun (q, _, _, _, o) => trans? q o.p
     -- `d' … slotᵢ …` to `d' … eᵢ …`
     let kids := (pars.toList.zip slots.toList).map fun ((j, _), p) => (j, ({ s := law, p := some p } : Out))
     -- the node's `Tm.den ρ` is the callee's body at `Val.args` (`Tm.den`'s `call` and `arg` clauses, `Tm.argDen`), not at `ρ`
