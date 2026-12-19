@@ -2,6 +2,8 @@ import Rel.Programs.Tex
 import Rel.Programs.Aop.A10_4_Tex
 import Rel.Lang.PreludeLeanDen
 import Mathlib.Data.Set.Finite.List
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
 
 /-! # Den bridge of TeX (AOP §10.4): Theorem 10.1 at the interval state
 
@@ -304,21 +306,6 @@ theorem PMk {s : Ix.El} {v : Int64} (h1 : 0 ≤ s.2.toInt) (h2 : s.2.toInt ≤ 1
   simp [P, dom, rel_den, rel_hom, hl, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, zeroIff, lensIff, wIff]
   exact ⟨⟨h1, h2⟩, ⟨0, rfl, h3, rfl⟩, ⟨131072, rfl, h4, rfl⟩, v, hv, hs⟩
 
-/-- (10.4d) `hP`: a state `P` admits steps only to states `P` admits — (10.9) scales the width by 10 as `wid` does -/
-theorem texP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr] := by
-  rintro s v ⟨s', hP, hT⟩
-  obtain ⟨rfl, h1, h2, h3, h4, c, hc, he⟩ := PTo hP
-  refine ⟨s', hP, v, hT, ?_⟩
-  rcases v with u | ⟨d, t⟩
-  · simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inl]
-  · have hb := widBound hc
-    obtain ⟨-, -, hk, -, e1, e2, e3, e4, e5⟩ := unstepTo (by omega) (by omega) (TInr hT)
-    have h10 : (Int64.ofInt (10 * c.toInt)).toInt = 10 * c.toInt := Int64.toInt_ofInt_of_le (by omega) (by omega)
-    have hP' := PMk (s := t) (by omega) (by omega) e4 e5 (widStep (b' := Int64.ofInt (10 * c.toInt)) hc e3 hk h10)
-      (by omega)
-    simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inr, Core.Rel.rprodMap]
-    exact Or.inr hP'
-
 /-- `interval` on `U`: `n ↦ ((2n − 1, 2n + 1), 13)` -/
 theorem intervalTo {n : Int64} {s : Ix.El} (hn : 0 ≤ n.toInt ∧ n.toInt ≤ 65535) (h : interval n s) :
     s.1.1.toInt = 2 * n.toInt - 1 ∧ s.1.2.toInt = 2 * n.toInt + 1 ∧ s.2.toInt = 13 := by
@@ -477,6 +464,120 @@ theorem inrIff (s : Ix.El) (r : Real.El) (hr : 0 ≤ r.1.toInt ∧ r.1.toInt < r
       ⟨by omega, by omega⟩ ⟨hp.1, hp.2.1⟩ (hw _ hb)).2 ⟨rfl, by simp only [hb]; exact l1⟩)⟩, ⟨_, _, _, _,
       ((ltRIff r (s.1.2, 131072) _ ⟨by omega, by omega⟩ ⟨hq.2.2, by simp only [hb]; omega⟩ (hw _ hb) ⟨hq.1, hq.2.1⟩).2
         ⟨rfl, by simp only [hb]; exact l2⟩)⟩⟩
+
+/-- `H` unfolded once (`texH`): a stop answers `[]`, a step `d` answers `d` before the next state's answer -/
+theorem HIff (s : Ix.El) (x : Num.L.El) : H s x ↔ (x = [] ∧ T s (Sum.inl ())) ∨
+    ∃ d x' t, x = d :: x' ∧ T s (Sum.inr (d, t)) ∧ H t x' := by
+  conv_lhs => rw [← texH]
+  constructor
+  · rintro ⟨v, hT, v', hF, hα⟩
+    rcases v with u | ⟨d, t⟩ <;> rcases v' with u' | ⟨d', y⟩ <;>
+      simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, nilIff, Core.Rel.inl, Core.Rel.inr,
+        Core.Rel.rprodMap] at hF hα
+    · exact Or.inl ⟨hα, hT⟩
+    · obtain ⟨rfl, hy⟩ := hF; exact Or.inr ⟨d, y, t, hα, hT, hy⟩
+  · rintro (⟨rfl, hT⟩ | ⟨d, x', t, rfl, hT, hx⟩)
+    · exact ⟨_, hT, Sum.inl (), by simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inl],
+        by simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, nilIff, Core.Rel.inl]⟩
+    · refine ⟨_, hT, Sum.inr (d, x'), ?_, by simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inr]⟩
+      simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inr, Core.Rel.rprodMap]
+      exact Or.inr hx
+
+/-- `wid k · 10ᵏ = 2·10¹³` -/
+theorem widPow {a b : Int64} (h : wid a b) : b.toInt * 10 ^ a.toInt.toNat = 2 * 10 ^ 13 := by
+  rw [widIff] at h
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq, ← Int64.toInt_inj, Int64.reduceToInt] at h
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1, h2] <;> decide
+
+/-- on `P`, `p·10ⁿ` and `q·10ⁿ` stay inside `±2⁶²` for `n` within the budget -/
+theorem PBound {s : Ix.El} (hP : P s s) (n : Nat) (hn : (n : Int) ≤ s.2.toInt) :
+    -2^62 < s.1.1.toInt * 10 ^ n ∧ s.1.1.toInt * 10 ^ n < 2^62 ∧ -2^62 < s.1.1.toInt ∧
+    -2^62 < s.1.2.toInt * 10 ^ n ∧ s.1.2.toInt * 10 ^ n < 2^62 ∧ -2^62 < s.1.2.toInt ∧ (10 : Int) ^ n ≤ 10 ^ 13 := by
+  obtain ⟨-, h1, h2, h3, h4, v, hv, he⟩ := PTo hP
+  have hb := widBound hv; have hw := widPow hv
+  have hD : (10 : Int) ^ n ≤ 10 ^ s.2.toInt.toNat := by
+    have := Nat.pow_le_pow_right (by decide : 10 > 0) (show n ≤ s.2.toInt.toNat by omega); exact_mod_cast this
+  have hD13 : (10 : Int) ^ s.2.toInt.toNat ≤ 10 ^ 13 := by
+    have := Nat.pow_le_pow_right (by decide : 10 > 0) (show s.2.toInt.toNat ≤ 13 by omega); exact_mod_cast this
+  have hD0 : (0 : Int) < 10 ^ n := Int.pow_pos (by decide)
+  have k1 : v.toInt * 10 ^ n ≤ 2 * 10 ^ 13 := by nlinarith
+  refine ⟨by nlinarith, by nlinarith, by omega, by nlinarith, by nlinarith, by omega, by omega⟩
+
+/-- one step keeps `P`: (10.9) scales the width by 10 as `wid` does -/
+theorem PStep {s t : Ix.El} {d : Int64} (hP : P s s) (hT : T s (Sum.inr (d, t))) : P t t := by
+  obtain ⟨-, h1, h2, h3, h4, c, hc, he⟩ := PTo hP
+  have hb := widBound hc
+  obtain ⟨-, -, hk, -, e1, e2, e3, e4, e5⟩ := unstepTo (by omega) (by omega) (TInr hT)
+  have h10 : (Int64.ofInt (10 * c.toInt)).toInt = 10 * c.toInt := Int64.toInt_ofInt_of_le (by omega) (by omega)
+  exact PMk (s := t) (by omega) (by omega) e4 e5 (widStep (b' := Int64.ofInt (10 * c.toInt)) hc e3 hk h10) (by omega)
+
+/-- (10.4d) `hP`: a state `P` admits steps only to states `P` admits — (10.9) scales the width by 10 as `wid` does -/
+theorem texP : P ≫ T ≤ P ≫ T ≫ [inl, (𝟙 × P) ≫ inr] := by
+  rintro s v ⟨s', hP, hT⟩
+  obtain ⟨rfl, -⟩ := PTo hP
+  refine ⟨s', hP, v, hT, ?_⟩
+  rcases v with u | ⟨d, t⟩
+  · simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inl]
+  · simp [rel_hom, rel_den, Core.Rel.junc, Core.Rel.graph, Relation.Comp, Core.Rel.inr, Core.Rel.rprodMap]
+    exact Or.inr (PStep hP hT)
+
+/-- (10.4d) every answer of `H` on `P` is a decimal within the budget whose value lies in the state's interval -/
+theorem HSound : ∀ (x : Num.L.El) (s : Ix.El), P s s → H s x →
+    (∀ d ∈ x, 0 ≤ d.toInt ∧ d.toInt ≤ 9) ∧ (x.length : Int) ≤ s.2.toInt ∧ ∃ r, val x r ∧ inrange s r
+  | [], s, hP, hH => by
+    have hl := Hlen s [] hH
+    rcases (HIff s []).1 hH with ⟨-, hT⟩ | ⟨d, x', t, h, -⟩
+    · obtain ⟨h1, h2, -, -⟩ := TInl hT
+      obtain ⟨b1, b2, b3, b4, b5, b6, -⟩ := PBound hP 0 (by simp at hl ⊢; omega)
+      simp only [pow_zero, Int.mul_one] at b1 b2 b4 b5
+      have e1 : ((0, 1) : Real.El).1.toInt = 0 := rfl
+      have e2 : ((0, 1) : Real.El).2.toInt = 1 := rfl
+      refine ⟨by simp, hl, (0, 1), (valNil _).2 ⟨e1, e2⟩, (inrIff s (0, 1) ⟨by omega, by omega, by omega⟩
+        ⟨by rw [e2]; omega, by rw [e2]; omega, b3⟩ ⟨by rw [e2]; omega, by rw [e2]; omega, b6⟩).2 ⟨?_, ?_⟩⟩ <;>
+        rw [e1, e2] <;> omega
+    · cases h
+  | d :: x', s, hP, hH => by
+    have hl := Hlen s _ hH
+    rcases (HIff s _).1 hH with ⟨h, -⟩ | ⟨d', x'', t, h, hT, hx⟩
+    · cases h
+    · obtain ⟨rfl, rfl⟩ := List.cons.inj h
+      obtain ⟨-, h1, h2, h3, h4, v, hv, he⟩ := PTo hP
+      have hb := widBound hv
+      obtain ⟨hd0, hd9, hk, hk13, f1, f2, f3, f4, f5⟩ := unstepTo (by omega) (by omega) (TInr hT)
+      have hPt := PStep hP hT
+      obtain ⟨hdig, hlen, r', hv', hin'⟩ := HSound x' t hPt hx
+      obtain ⟨g2, g1, g3⟩ := valB x' r' hdig (by omega) hv'
+      obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := PBound hPt x'.length hlen
+      obtain ⟨d1, d2, -, d4, d5, -, d7⟩ := PBound hP (x'.length + 1) (by simp at hl; omega)
+      rw [← g2] at c1 c2 c4 c5 c7
+      rw [pow_succ (10 : Int) x'.length, ← g2] at d1 d2 d4 d5 d7
+      have I := (inrIff t r' ⟨g1, g3, c7⟩ ⟨c1, c2, c3⟩ ⟨c4, c5, c6⟩).1 hin'
+      have hb0 : 0 ≤ d.toInt * r'.2.toInt := Int.mul_nonneg hd0 (by omega)
+      have hb9 : d.toInt * r'.2.toInt ≤ 9 * r'.2.toInt := Int.mul_le_mul_of_nonneg_right hd9 (by omega)
+      have m1 : (d * r'.2).toInt = d.toInt * r'.2.toInt := by rw [Int64.toInt_mul]; simp only [Int.bmod]; split <;> omega
+      have m2 : (d * r'.2 + r'.1).toInt = d.toInt * r'.2.toInt + r'.1.toInt := by
+        rw [Int64.toInt_add, m1]; simp only [Int.bmod]; split <;> omega
+      have m3 : (10 * r'.2).toInt = 10 * r'.2.toInt := by
+        rw [Int64.toInt_mul, show (10 : Int64).toInt = 10 from rfl]; simp only [Int.bmod]; split <;> omega
+      have q1 : t.1.1.toInt * r'.2.toInt = 10 * (s.1.1.toInt * r'.2.toInt) - 131072 * (d.toInt * r'.2.toInt) := by
+        rw [f1]; ring
+      have q2 : t.1.2.toInt * r'.2.toInt = 10 * (s.1.2.toInt * r'.2.toInt) - 131072 * (d.toInt * r'.2.toInt) := by
+        rw [f2]; ring
+      have q3 : ∀ a : Int, a * (10 * r'.2.toInt) = 10 * (a * r'.2.toInt) := fun a => by ring
+      have q4 : ∀ a : Int, a * (r'.2.toInt * 10) = 10 * (a * r'.2.toInt) := fun a => by ring
+      simp only [q4] at d1 d2 d4 d5
+      refine ⟨fun c hc => ?_, by rw [List.length_cons]; push_cast; omega, (d * r'.2 + r'.1, 10 * r'.2), (valCons d x' _).2 ⟨r', hv',
+        (shiftIff d r' _ ⟨hd0, hd9⟩ ⟨g1, by omega⟩ ⟨by omega, by omega⟩).2 ⟨m2, m3⟩⟩, ?_⟩
+      · rcases List.mem_cons.1 hc with rfl | hc
+        · exact ⟨hd0, hd9⟩
+        · exact hdig c hc
+      · have J := inrIff s (d * r'.2 + r'.1, 10 * r'.2)
+        simp only [m2, m3, q3] at J
+        refine (J ⟨by omega, by omega, by omega⟩ ⟨by omega, by omega, by omega⟩ ⟨by omega, by omega, by omega⟩).2 ⟨?_, ?_⟩
+        · have : (d.toInt * r'.2.toInt + r'.1.toInt) * 131072 = (131072 : Int) * (d.toInt * r'.2.toInt) + r'.1.toInt * 131072 := by ring
+          omega
+        · have : (d.toInt * r'.2.toInt + r'.1.toInt) * 131072 = (131072 : Int) * (d.toInt * r'.2.toInt) + r'.1.toInt * 131072 := by ring
+          omega
 
 /-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with the premises proved here discharged; the rest
     (`hT`) is its open obligation. -/
