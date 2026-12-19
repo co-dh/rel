@@ -1,4 +1,4 @@
-module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
 /-! Fixed points `μX : φ`, `νX : φ`: run against their rounds written out. The programs `closure`, `star`, `infPath`,
     `muArr` are one `rel_module` program (`infPath`'s object is `M`, `muArr`'s `B`); the text checks are in

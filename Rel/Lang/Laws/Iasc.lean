@@ -1,4 +1,4 @@
-module public import Rel.Lang.Laws.Prog @[expose] public section
+module  public import Rel.Lang.Hom public import Rel.Lang.Laws.Eunion @[expose] public section
 
 /-! # Point-free laws for `iasc` (grade and permutation properties)
 

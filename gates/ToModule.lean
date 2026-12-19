@@ -324,19 +324,25 @@ def readImps (path : String) : IO (Bool × Array Imp) := do
     return { lo, hi, m := i[4].getId, isPub := !i[0].isNone, isMeta := !i[1].isNone, isAll := !i[3].isNone : Imp }
   return (!hdr[0].isNone, is)
 
-/-- `(use_module, decl_module)` pairs of the index (`use_site`: every constant, elaborator, macro, syntax kind and
-    attribute a module uses, by the module declaring it). -/
-def indexUses (db : String) : IO (Std.HashMap Name NameSet) := do
-  let out ← IO.Process.output { cmd := "/home/dh/.local/bin/idx-sql", args := #["--list", "--db", db,
-    "select distinct use_module, decl_module from use_site where use_module <> decl_module and use_module is not null and decl_module is not null"] }
+/-- What the index says each module needs (its `module_need` view: the constants its declarations keep, the terms it
+    elaborates and keeps nowhere, every source use, syntax kind, elaborator and attribute): the modules each module
+    needs, and per namespace an `open` of it names, the modules declaring it, of which one suffices. -/
+def indexNeeds (db : String) : IO (Std.HashMap Name NameSet × Std.HashMap Name (Std.HashMap Name NameSet)) := do
+  let out ← IO.Process.output { cmd := "idx-sql", args := #["--db", db,
+    "select distinct src, dst, coalesce(grp, '') as grp from module_need where src is not null and dst is not null"] }
   unless out.exitCode == 0 do throw <| .userError s!"idx-sql failed ({out.exitCode}): {out.stderr}"
-  let mut r : Std.HashMap Name NameSet := {}
-  for l in out.stdout.splitOn "\n" do
-    match l.splitOn "|" with
-    | [u, d] => r := r.insert u.toName ((r.getD u.toName {}).insert d.toName)
-    | _ => pure ()
-  if r.isEmpty then throw <| .userError "idx-sql returned no use_site rows"
-  return r
+  let rows ← IO.ofExcept <| (Json.parse out.stdout >>= (·.getArr?)).mapError (s!"idx-sql output is no JSON array: {·}")
+  let mut uses : Std.HashMap Name NameSet := {}
+  let mut opens : Std.HashMap Name (Std.HashMap Name NameSet) := {}
+  for r in rows do
+    let (u, d, g) ← IO.ofExcept <| (do return ((← r.getObjValAs? String "src").toName,
+      (← r.getObjValAs? String "dst").toName, ← r.getObjValAs? String "grp")).mapError (s!"module_need row {r.compress}: {·}")
+    if g.isEmpty then uses := uses.insert u ((uses.getD u {}).insert d)
+    else
+      let gs := opens.getD u {}
+      opens := opens.insert u (gs.insert g.toName ((gs.getD g.toName {}).insert d))
+  if uses.isEmpty then throw <| .userError "idx-sql returned no module_need rows"
+  return (uses, opens)
 
 /-- Edits applied from the last position back, so each leaves the earlier positions valid. -/
 def applyEdits (text : String) (es : Array (String.Pos.Raw × String.Pos.Raw × String)) : String :=
@@ -350,7 +356,7 @@ def applyEdits (text : String) (es : Array (String.Pos.Raw × String.Pos.Raw × 
     at all (an aggregator that only re-exports). A new import of an evaluating file (one with `meta` imports) is
     also `meta`. `<gaps>`: lines `<module> <imported module>` the index does not show a use of but the build needs. -/
 partial def minImports (db gapFile : String) (files : List String) : IO Unit := do
-  let uses ← indexUses db
+  let (uses, opens) ← indexNeeds db
   let gaps := (← IO.FS.readFile gapFile).splitOn "\n" |>.filterMap fun l =>
     match (l.splitOn "--")[0]!.trimAscii.toString.splitOn " " |>.filter (· ≠ "") with
     | [a, b] => some (a.toName, if b == "*" then .mkSimple b else b.toName, false) | [a, b, "meta"] => some (a.toName, b.toName, true) | _ => none
@@ -383,6 +389,15 @@ partial def minImports (db gapFile : String) (files : List String) : IO Unit := 
     if let some s := (← reach.get)[m]? then return s
     let s := closure [m] {} fuel
     reach.modify (·.insert m s); return s
+  -- the closure over the OLD imports: a module added to a header from it closes no cycle
+  let old : IO.Ref (Std.HashMap Name NameSet) ← IO.mkRef {}
+  let rec oldReach (m : Name) (fuel : Nat) : IO NameSet := do
+    if let some s := (← old.get)[m]? then return s
+    let some (_, _, is) := hdrs[m]? | extReach m
+    if fuel == 0 then throw <| .userError s!"import cycle at {m}"
+    let mut s : NameSet := NameSet.empty.insert m
+    for i in is do s := s.union (← oldReach i.m (fuel - 1))
+    old.modify (·.insert m s); return s
   let edits : IO.Ref (Array (String × Array (String.Pos.Raw × String.Pos.Raw × String))) ← IO.mkRef #[]
   let log : IO.Ref (Array String) ← IO.mkRef #[]
   let rec visit (m : Name) (fuel : Nat) : IO Unit := do
@@ -401,11 +416,16 @@ partial def minImports (db gapFile : String) (files : List String) : IO Unit := 
     let mg := gaps.filterMap fun (a, b, k) => if a == m && k then some b else none
     -- gap `<module> *`: the build needs the whole old import closure (names read as strings, opened namespaces)
     let star := gm.any (· == .mkSimple "*")
-    let gm := if star then gm ++ (is.filter (hdrs.contains ·.m)).toList.map (·.m) else gm
+    -- every module of the old closure: an import that shrinks would drop what the file reads through it
+    let below ← oldReach m (hdrs.size + 1)
+    let gm := if star then gm ++ below.toList else gm
     let need : NameSet := gm.foldl (fun s n => s.insert n) us
     let need := need.toList.foldl (init := (∅ : NameSet)) fun s n => if n.getRoot == `Init || n == m then s else s.insert n
     -- a module the index names without an .olean (`bad`) is no import
     let need := need.toList.foldl (init := (∅ : NameSet)) fun s n => if hdrs.contains n || found.contains n then s.insert n else s
+    -- a use is of a module the old imports reach, since the file elaborated with them: a row naming another (a
+    -- generated name such as `congr_simp` declared in several modules) is no need, and would close a cycle
+    let need := need.toList.foldl (init := (∅ : NameSet)) fun s n => if below.contains n then s.insert n else s
     let pneed := need.toList.filter hdrs.contains
     -- a needed module that is no old import (reached through one) has no reach yet
     for n in pneed do visit n (fuel - 1)
@@ -422,6 +442,17 @@ partial def minImports (db gapFile : String) (files : List String) : IO Unit := 
     for n in red.toList do cover := cover.union (← reachOf n)
     for i in keepExt do cover := cover.union (← reachOf i.m)
     let mut newExt : Array Name := #[]
+    -- `open N` needs one module declaring `N`: a group the cover misses gets the home with the smallest closure among
+    -- those the old imports reach
+    for (ns, hs) in (opens.getD m {}).toList do
+      if hs.toList.any cover.contains then continue
+      let cands ← (hs.toList.filter fun h => h != m && below.contains h && (hdrs.contains h || found.contains h)).mapM
+        fun h => return (h, (← reachOf h).size)
+      match cands.foldl (fun b c => if b.all (c.2 < ·.2) then some c else b) none with
+      | some (h, _) =>
+        if hdrs.contains h then red := red.insert h else newExt := newExt.push h
+        cover := cover.union (← reachOf h)
+      | none => log.modify (·.push s!"{m}: open {ns}: no module declaring it is below {m}")
     for n in need.toList.filter (!hdrs.contains ·) do
       unless cover.contains n do
         newExt := newExt.push n; cover := cover.union (← extReach n)
@@ -433,6 +464,18 @@ partial def minImports (db gapFile : String) (files : List String) : IO Unit := 
     let adds := red.toList.filter (!has ·) ++ newExt.toList
     -- a gap marked `meta`: the code the file runs at elaboration needs the module at the meta phase
     let metaAdds := mg.filter fun n => !is.any (fun i => i.m == n && i.isMeta) && !(adds.contains n && evaluating)
+    -- a needed module the old `meta` imports reached stays reachable at the meta phase (the code an `#eval` runs):
+    -- through a kept `meta` import, a `meta` add, or one more `public meta import`, largest closure first
+    let mut oldMeta : NameSet := {}
+    for i in is do if i.isMeta then oldMeta := oldMeta.union (← oldReach i.m (hdrs.size + 1))
+    let mut metaCover : NameSet := {}
+    for i in is do if i.isMeta && !drops.any (·.lo == i.lo) then metaCover := metaCover.union (← reachOf i.m)
+    for n in (if evaluating && isMod then adds else []) ++ metaAdds do metaCover := metaCover.union (← reachOf n)
+    let mut metaAdds := metaAdds
+    let ms ← (need.toList.filter oldMeta.contains).mapM fun n => return (n, (← reachOf n).size)
+    for (n, _) in ms.toArray.qsort (·.2 > ·.2) do
+      unless metaCover.contains n do
+        metaAdds := metaAdds ++ [n]; metaCover := metaCover.union (← reachOf n)
     if drops.isEmpty && adds.isEmpty && metaAdds.isEmpty then return
     let some last := is.back? | throw <| .userError s!"{p}: no imports"
     let q := if isMod then "public " else ""

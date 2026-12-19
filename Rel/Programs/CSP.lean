@@ -1,4 +1,4 @@
-module public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean @[expose] public section
+module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.Hom public meta import Rel.Lang.Hom @[expose] public section
 
 /-! # Constraint propagation (AIMA §6.2), the definitions the Sudoku programs share
 
