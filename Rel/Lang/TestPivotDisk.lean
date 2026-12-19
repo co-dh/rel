@@ -53,7 +53,7 @@ def pw : Obj.long ⟶ K × (N × N) :=
     pair π₁ (pair (π₂ ≫ π₁ ≫ [zero, 𝟙]) (π₂ ≫ π₂ ≫ [zero, 𝟙]))
 
 /--
-warning: #rel_compile: no `Rel.Lang.TestPivotDisk.pw.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom, Rel.Lang.atOn, Rel.Obj.arr, Rel.Lang.sumAt]
+warning: #rel_compile: no `Rel.Lang.TestPivotDisk.pw.den`: simp leaves the run term's side with [Rel.iascDen, Rel.Lang.atOn, Rel.Obj.arr, Rel.Lang.sumAt]
 -/
 #guard_msgs in
 #rel_compile prog

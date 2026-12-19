@@ -99,6 +99,18 @@ theorem iasc_asc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
     _ = Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := gradeAscCol N c k hNk hN hc hd
     _ = Row.iasc c := by rel_step [Row.iasc] rfl
+/-- q's `asc` of a coreflexive `S` over `0..k`, a set of positions, is the numbering of the set `dom S` (the row
+    `asc` the fusions read); off a coreflexive it is not: `7 3 7` sorts to `3 7 7`. `hc`, `S` simple, is
+    `gradeAscCol`'s premise, which `hS` implies -/
+theorem asc_corefl (N S : Obj.long ⟶ Obj.long) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hS : S ≤ 𝟙) (hc : S° ≫ S ≤ 𝟙) (hd : dom S ≤ range 0 k) :
+    asc N S = Row.asc S :=
+  calc asc N S
+    _ = (dom S ≫ Λ (⟨S, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨S, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ S := by
+      rel_step [asc, iasc, length] rfl
+    _ = (Row.asc (ran ⟨S, 𝟙⟩) ≫ π₂) ≫ S := by rel_step [] (gradeAscCol N S k hNk hN hc hd)
+    _ = Row.iasc S ≫ S := by rel_step [Row.iasc] rfl
+    _ = Row.asc S := iascCorefl S hS
 /-- `iasc N c` on any simple relation `c` over `0..k` is a permutation of `0..k` -/
 theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)

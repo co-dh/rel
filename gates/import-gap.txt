@@ -56,3 +56,6 @@ Rel.Programs.Tex *
 Rel.Lang.TestFusedM *
 -- `simp` reads its lemma set from the `@[simp]` registry the imports fill: fewer imports, another residue
 Rel.Lang.TestFrame *
+Rel.Lang.TestTopProd Rel.Programs.Prelude.Lean.Compile -- `#rel_compile` resolves prelude `asc` through the Compile registry: no use rows
+Rel.Lang.TestAsc Rel.Programs.Prelude.Lean.Compile -- `#rel_compile` resolves prelude `asc` through the Compile registry: no use rows
+Rel.Lang.TestDemand Rel.Programs.Prelude.Lean.Compile -- `#rel_compile` resolves prelude `asc` through the Compile registry: no use rows

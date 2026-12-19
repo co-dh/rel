@@ -1,4 +1,4 @@
-module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
+module   public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
 /-! The row `asc(P)` (q's `asc` of a set: `j ↦` the `j`-th smallest element of `dom P`) and the prelude's `iasc(c)`
     (q's `iasc` of a column: `asc(ran⟨c,dom(c)⟩)π₂`, the positions of `c` in stable ascending order), at a declared
@@ -46,9 +46,11 @@ def iix : N ⟶ N := iasc N.U (iasc N.U x)
 -- keyed off the positions, so `iasc` takes the pairs path (`Tab.iascPairs`)
 def aS : N ⟶ N := {(1, 7), (4, 3), (6, 7)}
 def iaS : N ⟶ N := iasc N.U aS
+-- `asc` is q's sort of a column (the prelude's `iasc ≫ c`), not the numbering of its set: `7 3 7` sorts to `3 7 7`
+def sa : N ⟶ N := asc N.U a
 
 /--
-warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
@@ -58,7 +60,7 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's 
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
-warning: #rel_compile: no `Rel.Lang.TestAsc.asM.den`: simp leaves the run term's side with [Rel.ascDen, Rel.Lang.inDom]
+warning: #rel_compile: no `Rel.Lang.TestAsc.asM.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
@@ -73,6 +75,8 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.iip.den`: simp leaves the run term's
 warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's side with [Rel.iascDen]
 ---
 warning: #rel_compile: no `Rel.Lang.TestAsc.iaS.den`: simp leaves the run term's side with [Rel.iascDen]
+---
+warning: #rel_compile: no `Rel.Lang.TestAsc.sa.den`: simp leaves the run term's side with [Rel.iascDen]
 -/
 #guard_msgs in
 #rel_compile prog
@@ -95,6 +99,7 @@ warning: #rel_compile: no `Rel.Lang.TestAsc.iaS.den`: simp leaves the run term's
 #guard (prog.iaS.map Tab.toList).toOption == some [(0, 4), (1, 1), (2, 6)]
 -- `a` is keyed by its positions, so `iasc` answers from one `kasc` (`Tab.iascPos`); `aS` is not
 #guard ((prog.a.bind Tab.iascPos).map (·.map Tab.toList)).toOption == some (some [(0, 1), (1, 0), (2, 2)])
+#guard (prog.sa.map Tab.toList).toOption == some [(0, 3), (1, 7), (2, 7)]
 #guard ((prog.aS.bind Tab.iascPos).map (·.map Tab.toList)).toOption == some none
 
 -- a grade comes back in position order (the row `iasc`), the same relation the prelude text counted; worked

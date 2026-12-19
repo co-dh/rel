@@ -46,6 +46,13 @@ def rtakeK (k : Obj.one ⟶ Obj.long) (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj
 def take5 (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 5)} t
 def rtake5 (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := rtakeK {((), 5)} t
 
+/-- IASC9: q's `iasc price`, `asc distinct sym`, `rank price` and `select from t where sym in r.sym`; the last three `asc`
+    a coreflexive, which runs the set row `asc` (`Tm.ascGen`) -/
+def gradePx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := iasc 𝟙 (t ≫ price)
+def ascSym (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := asc 𝟙 (ran (t ≫ sym))
+def rankPx (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long := rank 𝟙 (t ≫ price)
+def semi (t : Obj.long ⟶ Tick) (r : Obj.long ⟶ Obj.long × Obj.long) : Obj.long ⟶ Tick := semiJoin 𝟙 sym π₁ t r
+
 /-- a check, an answer's `countSum` compared against q's (not timed), is written as the one row 0 of a table -/
 def row0 : Obj.long ⟶ Obj.one := {(0, ())}
 def cProj (t : Obj.long ⟶ Tick) : Obj.long ⟶ Obj.long × Obj.long := row0 ≫ countSum 𝟙 π₂ (proj t)
@@ -71,6 +78,11 @@ def cJoin₁ : Obj.long ⟶ Obj.long × Obj.long := cJoin t₁ r₁
 def take₁ : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 1)} t₁
 def rtake₁ : Obj.long ⟶ Obj.long × Obj.long := rtakeK {((), 1)} t₁
 def take₂ : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 2)} t₁
+def tg : Obj.long ⟶ Tick := {(0, (((1, 1), 30), 2)), (1, (((2, 0), 10), 3)), (2, (((3, 1), 20), 4)), (3, (((4, 0), 10), 5))}
+def gradePx₁ : Obj.long ⟶ Obj.long := gradePx tg
+def ascSym₁ : Obj.long ⟶ Obj.long := ascSym tg
+def rankPx₁ : Obj.long ⟶ Obj.long := rankPx tg
+def semi₁ : Obj.long ⟶ Tick := semi tg {(0, (1, 7))}
 
 #rel_compile prog
 
@@ -85,5 +97,10 @@ def take₂ : Obj.long ⟶ Obj.long × Obj.long := takeK {((), 2)} t₁
 #guard (prog.take₁.map Tab.toList).toOption == some [(0, (0, 10)), (1, (1, 20))]
 #guard (prog.rtake₁.map Tab.toList).toOption == some [(0, (0, 30)), (1, (1, 20))]
 #guard (prog.take₂.map Tab.toList).toOption == some [(0, (0, 40))]
+#guard (prog.gradePx₁.map Tab.toList).toOption == some [(0, 1), (1, 3), (2, 2), (3, 0)]
+#guard (prog.ascSym₁.map Tab.toList).toOption == some [(0, 0), (1, 1)]
+-- the prelude's `rank` numbers the distinct values (q `(asc distinct x)?x`), not q's `rank` (`iasc iasc x`)
+#guard (prog.rankPx₁.map Tab.toList).toOption == some [(0, 2), (1, 0), (2, 1), (3, 0)]
+#guard (prog.semi₁.map Tab.toList).toOption == some [(0, (((1, 1), 30), 2)), (1, (((3, 1), 20), 4))]
 
 end Bench.Tick
