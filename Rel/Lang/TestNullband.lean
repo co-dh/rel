@@ -1,6 +1,7 @@
 module
 
 public import Rel.Run.Table
+public meta import Rel.Run.Table
 
 @[expose] public section
 

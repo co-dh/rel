@@ -1,6 +1,7 @@
 module
 
 public import Rel.Diag.Emit
+public meta import Rel.Diag.Emit
 
 @[expose] public section
 

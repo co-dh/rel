@@ -3,6 +3,9 @@ module
 public import Rel.Kernel.Db.Own
 public import Rel.Kernel.Coc
 public import Rel.Kernel.TestKit
+public meta import Rel.Kernel.Coc
+public meta import Rel.Kernel.TestKit
+public meta import Rel.Kernel.Db.Own
 
 @[expose] public section
 

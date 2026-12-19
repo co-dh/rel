@@ -1,6 +1,9 @@
 module
 
 public import Rel.Kernel.Scan
+public meta import Rel.Kernel.Op
+public meta import Rel.Kernel.Scan
+public meta import Rel.Kernel.Scatter
 
 @[expose] public section
 

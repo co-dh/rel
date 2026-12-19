@@ -2,6 +2,7 @@ module
 
 public import Rel.Run.Gather
 public import Rel.OptAtoms
+public meta import Rel.OptAtoms
 
 @[expose] public section
 

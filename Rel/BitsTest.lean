@@ -3,6 +3,7 @@ module
 public import Rel.Run.Bits
 public import Rel.Run.Comp
 public import Rel.Run.Div
+public meta import Rel.Run.Bits
 
 @[expose] public section
 

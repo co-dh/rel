@@ -1,6 +1,7 @@
 module
 
 public import Rel.Kernel.Db.Csv
+public meta import Rel.Kernel.Db.Csv
 
 @[expose] public section
 

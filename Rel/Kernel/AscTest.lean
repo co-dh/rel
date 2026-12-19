@@ -2,6 +2,8 @@ module
 
 public import Rel.Kernel.Asc
 public import Rel.Kernel.TestKit
+public meta import Rel.Kernel.Asc
+public meta import Rel.Kernel.TestKit
 
 @[expose] public section
 

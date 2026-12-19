@@ -2,6 +2,8 @@ module
 
 public import Rel.Kernel.Seen
 public import Rel.Kernel.TestKit
+public meta import Rel.Kernel.TestKit
+public meta import Rel.Kernel.Seen
 
 @[expose] public section
 

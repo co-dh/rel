@@ -2,6 +2,8 @@ module
 
 public import Rel.Kernel.Join1
 public import Rel.Kernel.TestKit
+public meta import Rel.Kernel.TestKit
+public meta import Rel.Kernel.Join1
 
 @[expose] public section
 

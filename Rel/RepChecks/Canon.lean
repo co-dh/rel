@@ -1,6 +1,7 @@
 module
 
 public import Rel.RepCanon
+public meta import Rel.Run.Canon
 
 @[expose] public section
 

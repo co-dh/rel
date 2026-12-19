@@ -3,6 +3,7 @@ module
 public import Rel.Kernel.Coc
 public import Rel.Kernel.TestChecks
 public import Rel.Kernel.Value
+public meta import Rel.Kernel.TestChecks
 
 @[expose] public section
 

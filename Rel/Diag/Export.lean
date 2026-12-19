@@ -3,8 +3,11 @@ module
 public import Rel.Diag.Walk
 public import Rel.Diag.Emit
 public import Rel.Run.Lang.Embed
+public meta import Rel.Diag.Walk
+public meta import Rel.Diag.Emit
+public meta import Rel.Run.Lang.Embed
 
-@[expose] public section
+public meta section
 
 open Lean Elab Command Rel.Lang Rel.Diag
 

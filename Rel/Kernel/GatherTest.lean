@@ -2,6 +2,8 @@ module
 
 public import Rel.Kernel.Gather
 public import Rel.Kernel.TestKit
+public meta import Rel.Kernel.TestKit
+public meta import Rel.Kernel.Gather
 
 @[expose] public section
 

@@ -31,9 +31,38 @@ def convert (path : String) : IO Bool := do
   IO.FS.writeFile path new
   return true
 
+/-- `--meta <file> <module>...`: adds `public meta import <module>` after the last import of a file that is already a
+    `module`, where an `#eval`/`#guard`/`decide` runs the code of that module (Lean names the module in its
+    `Invalid meta definition` error). Modules the file already meta-imports are skipped. -/
+def addMeta (path : String) (mods : List Name) : IO Bool := do
+  let text ← IO.FS.readFile path
+  let (hdr', _, msgs) ← parseHeader (mkInputContext text path)
+  let hdr := hdr'.raw
+  if msgs.hasErrors then throw <| .userError s!"{path}: header does not parse"
+  let have_ := hdr[2].getArgs.filterMap fun i => if i[1].isNone then none else some i[4].getId
+  let new := mods.eraseDups.filter (!have_.contains ·)
+  if new.isEmpty then return false
+  let some hi := hdr.getTailPos? | throw <| .userError s!"{path}: no imports"
+  let ins := new.foldl (init := "") fun s m => s ++ s!"\npublic meta import {m}"
+  IO.FS.writeFile path (String.Pos.Raw.extract text (.mk 0) hi ++ ins ++ String.Pos.Raw.extract text hi text.rawEndPos)
+  return true
+
 def main (args : List String) : IO UInt32 := do
-  let mut n := 0
-  for p in args do
-    if ← convert p then n := n + 1
-  IO.println s!"converted {n} of {args.length}"
-  return 0
+  match args with
+  | "--imports" :: paths =>
+    -- `<file> <module>...` per file: the import graph, for the modules no other module imports (their public part is empty)
+    for p in paths do
+      let (hdr, _, _) ← parseHeader (mkInputContext (← IO.FS.readFile p) p)
+      IO.println s!"{p} {" ".intercalate (hdr.raw[2].getArgs.toList.map (·[4].getId.toString))}"
+    return 0
+  | "--meta-all" :: path :: _ =>
+    -- every import also as a `public meta import`: a file whose own commands run elaboration-time code from them
+    let (hdr, _, _) ← parseHeader (mkInputContext (← IO.FS.readFile path) path)
+    discard <| addMeta path (hdr.raw[2].getArgs.toList.map (·[4].getId)); return 0
+  | "--meta" :: path :: mods => discard <| addMeta path (mods.map String.toName); return 0
+  | _ =>
+    let mut n := 0
+    for p in args do
+      if ← convert p then n := n + 1
+    IO.println s!"converted {n} of {args.length}"
+    return 0

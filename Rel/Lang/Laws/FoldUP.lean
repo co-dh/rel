@@ -119,7 +119,7 @@ theorem foldrWf (E : Obj) (xs : List E.El) :
         exact ih c.length (by rw [← h, hxs]; exact Nat.lt_succ_self _) c rfl
 
 /-- `[nil, snoc]`, the initial algebra of `F(X) = 1 + X × E` on arrays (B&dM 6.1): a bijection, with `foldWf`. -/
-def listSnoc (E : Obj) : Core.InitialAlgebra (foldF E).relator.toMonoRelator (List E.El) :=
+@[expose] def listSnoc (E : Obj) : Core.InitialAlgebra (foldF E).relator.toMonoRelator (List E.El) :=
   .ofWf (Sum.elim (fun _ => []) (fun p => p.1 ++ [p.2]) : Unit ⊕ (List E.El × E.El) → List E.El)
     (Core.Rel.graph_comp_recip_of_injective (α := Unit ⊕ (List E.El × E.El)) fun s t h => by
       rcases s with ⟨⟩ | ⟨xs, x⟩ <;> rcases t with ⟨⟩ | ⟨ys, y⟩ <;> simp_all)
@@ -193,7 +193,7 @@ theorem inr_cpL (E : Obj) {A : Type} :
         congrArg _ (forall₂_graph _).symm
 
 /-- `[nil, cons]`, the initial algebra of `F(X) = 1 + E × X` on arrays, with `foldrWf`. -/
-def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (List E.El) :=
+@[expose] def listCons (E : Obj) : Core.InitialAlgebra (foldrF E).relator.toMonoRelator (List E.El) :=
   .ofWf (Sum.elim (fun _ => []) (fun p => p.1 :: p.2) : Unit ⊕ (E.El × List E.El) → List E.El)
     (Core.Rel.graph_comp_recip_of_injective (α := Unit ⊕ (E.El × List E.El)) fun s t h => by
       rcases s with ⟨⟩ | ⟨x, xs⟩ <;> rcases t with ⟨⟩ | ⟨y, ys⟩ <;> simp_all)
