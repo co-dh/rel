@@ -2,7 +2,8 @@
 -- neither is this file
 module public import Rel.Lang.RelAttr
 public import Rel.Lang.Hom
-public import Rel.Lang.Laws.Prog public meta import Rel.Lang.RelAttr public meta import Rel.Lang.Hom public meta import Rel.Lang.Laws.Prog @[expose] public section
+public import Rel.Lang.Laws.Prog
+public import Rel.Lang.Laws.Iasc public meta import Rel.Lang.RelAttr public meta import Rel.Lang.Hom public meta import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Iasc @[expose] public section
 
 rel_module
 
@@ -64,16 +65,63 @@ def star (R : A ⟶ A) : A ⟶ A := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
 /-- the Q-extreme of a set: a member with no partner outside Q ∪ 𝟙; AOP §7.1 p.166 (companion `07-optimisation.typ`)
     min (Q ∪ 𝟙) = ∈ ∩ ((Q ∪ 𝟙) / ∋)°, `∈` of a set being `elems ≫ ∋`; it runs as `estSet`, a list one as `estList` -/
 def est (Q : B ⟶ B) : B.P ⟶ B := (elems ≫ ∋) ⊓ ((Q ⊔ 𝟙) / (elems ≫ ∋))°
-/-- the order `<` reads at a pair (`Elab.cmpTest`): the lexicographic one, Mathlib's `Prod.Lex` (`Prod.lex_def`),
-    `(a, b) < (c, d)` when `a < c`, or `a = c` and `b < d`; above `asc`, whose order at a pair it is -/
-def lt : (B × C) × (B × C) ⟶ (B × C) × (B × C) :=
-  dom (π₁ ≫ π₁ ≫ (· < ·) ⊓ π₂ ≫ π₁) ⊔ dom (π₁ ≫ π₁ ⊓ π₂ ≫ π₁) ≫ dom (π₁ ≫ π₂ ≫ (· < ·) ⊓ π₂ ≫ π₂)
-/-- q's asc: j ↦ the j-th smallest element of dom(P), counted by the elements below it -/
-def asc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (P : B ⟶ B) : V ⟶ B :=
-  (dom P ≫ Λ ((· > ·) ≫ dom P) ≫ elems ≫ length N)°
-/-- q's iasc: j ↦ the position of c's j-th smallest, ties by position -/
+/-- q's iasc: j ↦ the position of c's j-th smallest, ties by position: the converse of the rank, each `i` of `dom c` to
+    the count of the `j` whose key `(c j, j)` is below its own in `<` (`Obj.lt`, lexicographic on the pair; `<°`: the
+    count runs downwards). `dom c ≫` because `Λ` is total: an `i` outside `dom c` would get rank 0 -/
 def iasc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ I :=
-  asc N (ran ⟨c, 𝟙⟩) ≫ π₂
+  (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ length N)°
+/-- q's asc: j ↦ the j-th smallest element of c, ties by position (`iasc` followed by `c`) -/
+def asc {V : Obj} [OfNat V.El 0] (N : V ⟶ V) (c : I ⟶ A) : V ⟶ A := iasc N c ≫ c
+/-- q's `<p` on a permutation `p` of `0..k` is its inverse `p°` -/
+theorem iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
+    (hs : p° ≫ p ≤ 𝟙) (hi : p ≫ p° ≤ 𝟙)
+    (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
+    iasc N p = p° :=
+  calc iasc N p
+    _ = (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = p° := gradePerm N p k hNk hN hs hi hd hr
+/-- q's `<<p = p` on a permutation `p` of `0..k` -/
+theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
+    (hs : p° ≫ p ≤ 𝟙) (hi : p ≫ p° ≤ 𝟙)
+    (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
+    iasc N (iasc N p) = p :=
+  calc iasc N (iasc N p)
+    _ = iasc N p° := by rel_step [] (iasc_perm N p k hNk hN hs hi hd hr)
+    _ = p := iasc_perm N p° k hNk hN hi hs hr hd
+/-- q's `iasc` of a column is `asc` of its pairs `(c i, i)` read at their positions, the row `iasc`'s meaning:
+    the tie by position the definition states is the one a stable sort of `c` keeps (`gradeAscCol`) -/
+theorem iasc_asc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ range 0 k) :
+    iasc N c = Row.iasc c :=
+  calc iasc N c
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := gradeAscCol N c k hNk hN hc hd
+    _ = Row.iasc c := by rel_step [Row.iasc] rfl
+/-- `iasc N c` on any simple relation `c` over `0..k` is a permutation of `0..k` -/
+theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
+    (hc : c° ≫ c ≤ 𝟙) (hd : dom c = range 0 k) :
+    ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long) =
+    ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) :=
+  calc ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long)
+    _ = ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
+          (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) := by
+      rel_step [iasc, length] rfl
+    _ = ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) := gradeIsPerm N c k hNk hN hc hd
+/-- q's `<<x` is the rank `(iasc N c)°` for any simple relation `c` over `0..k` -/
+theorem iasc_iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
+    (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
+    (hc : c° ≫ c ≤ 𝟙) (hd : dom c = range 0 k) :
+    iasc N (iasc N c) = (iasc N c)° :=
+  calc iasc N (iasc N c)
+    _ = (iasc N c)° :=
+      iasc_perm N (iasc N c) k hNk hN
+        (permSimple (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+        (permInj (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+        (permDom (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+        (permRan (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/

@@ -43,6 +43,14 @@ def Vals.rank {A : Obj} {n m : USize} (X : Vals A n) (T : Vals A m) : Except Str
   let (_, h) ← Vals.cmpRows (← ValsB.pack 2 (← ValsB.gather m q X)) T
   pure (r, h)
 
+/-- **The pairs of `T` in `Obj.lt` order** (`s`), or in order or equal: row `i` kept where `Vals.cmpRows` answers
+`key < val` (or `key = val`, their `add`: the two exclude each other). The order `asc` sorts by, one path for every
+object, so the row `<` runs off atoms without a comparator per shape. -/
+def Tab.keyCmp {A : Obj} (s : Bool) (T : Tab A A) : Except String (Tab A A) := do
+  if 2 ^ 63 < 2 * T.n.toNat then throw s!"{if s then "<" else "≤"}: {T.n} pairs past 2^62"
+  let (c, e) ← Vals.cmpRows T.key T.val
+  T.keep (← if s then pure c else colMap .add T.n c e)
+
 namespace Tab
 variable {k v : Obj}
 

@@ -65,6 +65,12 @@ def distinct {B : Obj} (x : Tab .long B) : Except String (Tab .long B) := do
   | some t => pure t
   | none => x.distinctText
 
+/-- **`iasc(c)`, q's `iasc` of a column** `c : I ⟶ B` (`iascDen`): `asc` of its pairs `(c i, i)` (value first, so
+`Obj.lt` ties go by position), read at the position. -/
+def iasc {I B : Obj} (c : Tab I B) : Except String (Tab .long I) := do
+  let T ← Tab.asc (⟨c.n, (c.val, c.key), (c.val, c.key)⟩ : Tab (.prod B I) (.prod B I))
+  pure ⟨T.n, T.key, T.val.2⟩
+
 /-- The last row of each of the `k` runs over `n` rows whose first rows are `f` (ascending): `f[j+1] - 1` (`kgather` one
 row on, `- 1`) `kscatter`ed to the rows `0 … k-2` over the fill `n - 1`, the last run's. -/
 def runEnds (n k : USize) (f : Enc) : Except String Enc := do
