@@ -1,4 +1,4 @@
-import Rel.Lang.RelAttr
+module public import Rel.Lang.RelAttr public meta import Rel.Lang.RelAttr @[expose] public section
 
 /-! `rel_module` outside `Rel.Programs`: the module is a Rel program wherever it lives, and `progLinter` checks it. -/
 

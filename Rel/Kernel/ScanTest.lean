@@ -1,4 +1,4 @@
-import Rel.Kernel.Scan
+import Rel.Kernel.Scan @[expose] public section
 
 /-! The part of `Rel.Kernel.ScanTest` the Rel kernels reach; `Rel.Kernel.ScanTest` imports it. -/
 

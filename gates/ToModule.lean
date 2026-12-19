@@ -3,7 +3,7 @@ open Lean Parser
 
 /-!
 `lean --run gates/ToModule.lean [--plan] <file>... [-- <evaluating module>...]`, then `--meta-closure <file>` per converted
-file once its imports are built: turns each file into a `module` whose imports are `public import`, followed by
+file once its imports are built, then `--plain` per module still failing: turns each file into a `module` whose imports are `public import`, followed by
 `@[expose] public section`, so a proof edit stays out of the public .olean and its importers are replayed, not
 rebuilt. The header is read by Lean's own parser (`parseHeader`), never by text matching: the edit replaces exactly the
 span from the first import to the last, and every other byte of the file is kept.
@@ -205,12 +205,10 @@ def exposeSections (env : Environment) (path : String) : IO Bool := do
     String.Pos.Raw.extract t (.mk 0) p ++ "@[expose] " ++ String.Pos.Raw.extract t p t.rawEndPos
   return true
 
-/-- `--plan <file>... -- <module>...`: the files after `--` name the modules with a command that evaluates code at
-    elaboration (`#eval`, `#guard`, `#guard_msgs`, `run_cmd`, `decide`; read off the index's syntax tree). Such a
-    module reads bodies the module system hides from a `module` importer (core's `Array.range` has no `@[expose]`,
-    so `decide +kernel` sticks there) and code it would need as `meta`; a plain file sees all of them. So every such
-    file that no `module` imports (`P`: the evaluators outside the import closure of the non-evaluators) stays plain;
-    every other file becomes a `module`, and an evaluator among them meta-imports its imports. Prints `P`. -/
+/-- `--plan <file>... -- <module>...`: every file becomes a `module`; the files after `--` name the modules with a
+    command that evaluates code at elaboration (`#eval`, `#guard`, `#guard_msgs`, `run_cmd`, `decide`; read off the
+    index's syntax tree), and each meta-imports its imports, whose code it runs. Which files must stay plain is not
+    decided here but by the elaborator, after the build (`--plain`). -/
 def plan (files : List String) (evals : NameSet) : IO Unit := do
   let mut imps : Std.HashMap Name (Array Name) := {}
   let mut path : Std.HashMap Name String := {}
@@ -222,24 +220,10 @@ def plan (files : List String) (evals : NameSet) : IO Unit := do
     if (imports? hdr.raw).isNone then pre := pre.insert m
   for e in evals do
     unless path.contains e do throw <| .userError s!"--plan: evaluating module {e} is not among the files"
-  -- a root (a file no file imports: an aggregator, a test) gains nothing as a module, its importers being none
-  let imported : NameSet := imps.fold (fun s _ is => is.foldl (·.insert ·) s) {}
-  -- the closure of the imported non-evaluators under imports: these must be modules, as their importers are
-  let mut keep : NameSet := {}
-  let mut todo := imps.keys.filter fun m => !evals.contains m && imported.contains m
-  while h : todo ≠ [] do
-    let m := todo.head h; todo := todo.tail
-    if keep.contains m || !path.contains m then continue
-    keep := keep.insert m; todo := (imps.getD m #[]).toList ++ todo
-  let plainE := evals.toList.filter (!keep.contains ·)
-  -- a root stays plain when it imports a plain file, which a module cannot
-  let plain := plainE ++ imps.keys.filter fun m =>
-    !evals.contains m && !imported.contains m && (imps.getD m #[]).any plainE.contains
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `Lean }] {}
   let mut n := 0
   for (m, p) in path.toList do
-    if plain.contains m then continue
     -- a file that already is a module keeps the imports and modifiers its author wrote
     unless ← convert p do continue
     n := n + 1
@@ -247,9 +231,74 @@ def plan (files : List String) (evals : NameSet) : IO Unit := do
     discard <| addMetaKw env p
   -- a module imported by a converted file
   for m in pre do
-    if path.toList.any fun (i, _) => !pre.contains i && !plain.contains i && (imps.getD i #[]).contains m then
+    if path.toList.any fun (i, _) => !pre.contains i && (imps.getD i #[]).contains m then
       if ← exposeSections env (path.getD m "") then IO.println s!"exposed: {m}"
-  IO.println s!"converted {n}; plain {plain.length}: {" ".intercalate (plain.map toString)}"
+  IO.println s!"converted {n}"
+
+/-- Turns a converted file back into a plain one by its header alone: `module`, and each import's `public` and `all`,
+    go; a `meta import` of a module the file also imports plainly goes whole, any other loses `meta`. Every line keeps
+    its number; `@[expose] public section` and `meta` declarations elaborate in a plain file as they are. -/
+def unconvert (path : String) : IO Unit := do
+  let text ← IO.FS.readFile path
+  let (hdr', _, msgs) ← parseHeader (mkInputContext text path)
+  let hdr := hdr'.raw
+  if msgs.hasErrors then throw <| .userError s!"{path}: header does not parse"
+  let ims := hdr[2].getArgs
+  let plainly := ims.filterMap fun i => if i[1].isNone then some i[4].getId else none
+  -- a span to delete: a node's text, with one following blank so the words stay one apart
+  let span (s : Syntax) : Option (String.Pos.Raw × String.Pos.Raw) := do
+    let a ← s.getPos?; let b ← s.getTailPos?
+    return (a, if String.Pos.Raw.get text b == ' ' then b + ' ' else b)
+  let cuts := (#[hdr[0]].filterMap span) ++ ims.flatMap fun i =>
+    if !i[1].isNone && plainly.contains i[4].getId then (span i).toArray
+    else #[i[0], i[1], i[3]].filterMap span
+  IO.FS.writeFile path <| (cuts.qsort (·.1.byteIdx > ·.1.byteIdx)).foldl (init := text) fun t (a, b) =>
+    String.Pos.Raw.extract t (.mk 0) a ++ String.Pos.Raw.extract t b t.rawEndPos
+
+/-- `--plain <file> -- <file>...` for a module whose build failed after `--meta-closure`: the file stays plain exactly
+    when its plain form elaborates, i.e. the failure is the module system's (a body it hides from a module, as core's
+    unexposed `Array.range` stops `decide +kernel`). Both forms elaborate as Lake runs `lean`, with the setup Lake
+    wrote (its dynlibs carry the `@[extern]` kernels an `#eval` calls). Then the file and every file importing it (a
+    module imports no plain file) turn plain (`unconvert`); each is printed with its reason, the module form's first
+    error. -/
+unsafe def plain (p : String) (files : List String) : IO UInt32 := do
+  let m ← moduleNameOfFileName p (some (← IO.currentDir))
+  let json := s!".lake/build/ir/{(p.dropEnd 5).toString}.setup.json"
+  let setup ← ModuleSetup.load json
+  let out ← IO.Process.output { cmd := "lean", args := #[p, "--setup", json] }
+  if out.exitCode == 0 then throw <| .userError s!"--plain: {p} elaborates as a module"
+  let err := (out.stdout.splitOn "\n").find? (·.contains "error") |>.getD out.stdout
+  setup.dynlibs.forM Lean.loadDynlib
+  let text ← IO.FS.readFile p
+  let ictx := mkInputContext text p
+  let (hdr, s, msgs) ← parseHeader ictx
+  -- the plain form: the header's imports with no `public`, `meta` or `all`, outside the module system
+  let ims := (Elab.HeaderSyntax.imports hdr).map ({ module := ·.module })
+  let opts := ((Options.empty).setBool `Elab.async false).mergeBy (fun _ _ o => o) setup.options.toOptions
+  let (env, msgs) ← Elab.processHeaderCore (Elab.HeaderSyntax.startPos hdr) ims false opts msgs ictx
+    (plugins := setup.plugins) (mainModule := m) (package? := setup.package?)
+  let st ← Elab.IO.processCommands ictx s (Elab.Command.mkState env msgs opts)
+  let errs := st.commandState.messages.toArray.filter (·.severity == .error)
+  unless errs.isEmpty do
+    IO.eprintln s!"{p}: not a module-system failure, the plain form fails too:"
+    for e in errs do IO.eprintln (← e.toString)
+    return 1
+  let mut imps : Std.HashMap Name (Array Name) := {}
+  let mut path : Std.HashMap Name String := {}
+  for f in files do
+    let (h, _, _) ← parseHeader (mkInputContext (← IO.FS.readFile f) f)
+    let n ← moduleNameOfFileName f (some (← IO.currentDir))
+    imps := imps.insert n (h.raw[2].getArgs.map (·[4].getId)); path := path.insert n f
+  let mut done : NameSet := {}
+  let mut todo := [(m, err)]
+  while h : todo ≠ [] do
+    let (n, why) := todo.head h; todo := todo.tail
+    if done.contains n then continue
+    done := done.insert n
+    unconvert (path.getD n p)
+    IO.println s!"plain {n}: {why}"
+    todo := todo ++ (imps.toList.filter (·.2.contains n)).map (·.1, s!"imports {n}")
+  return 0
 
 -- unsafe: `--meta-closure` enables the imports' initializers, as `lean` does before elaborating a file
 unsafe def main (args : List String) : IO UInt32 := do
@@ -261,6 +310,10 @@ unsafe def main (args : List String) : IO UInt32 := do
     initSearchPath (← findSysroot)
     if ← metaClosure p then IO.println s!"meta closure: {p}"
     return 0
+  | "--plain" :: p :: "--" :: files =>
+    enableInitializersExecution
+    initSearchPath (← findSysroot)
+    plain p files
   | "--plan" :: rest =>
     let (fs, ms) := rest.span (· ≠ "--")
     plan fs (ms.drop 1 |>.foldl (fun s m => s.insert m.toName) {}); return 0

@@ -1,4 +1,4 @@
-import Rel.Lang.AllPrograms
+module public import Rel.Lang.AllPrograms public meta import Rel.Lang.AllPrograms @[expose] public section
 
 /-! Gate `allcov`: `Rel.Lang.AllPrograms` imports every module of `Rel/` that defines a program (`#rel_compile`). Every module of
     the `Rel` library on disk (found by walking `Rel/`) that `AllPrograms` does not import has its olean read, and one

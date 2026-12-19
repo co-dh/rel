@@ -1,5 +1,5 @@
-import Rel.RepCataDen
-import Rel.Lang.Laws.Lambek
+module public import Rel.RepCataDen
+public import Rel.Lang.Laws.Lambek public meta import Rel.RepCataDen public meta import Rel.Lang.Laws.Lambek @[expose] public section
 
 /-! # The fold over `fix F` cancels `α` (B&dM §2.6), read as the program elaborates it
 
