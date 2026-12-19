@@ -133,6 +133,17 @@ theorem subIff (x c m : Int64) (hx : -2^61 < x.toInt ∧ x.toInt < 2^61) (hc : -
   · intro h; have e : m = x - c := Int64.toInt_inj.1 (h.trans hs.symm)
     subst e; exact ⟨rfl, hne _ (by omega), by omega⟩
 
+/-- `plus` where neither operand reaches `±2⁶¹`: the integer sum -/
+theorem addIff (x c m : Int64) (hx : -2^61 < x.toInt ∧ x.toInt < 2^61) (hc : -2^61 < c.toInt ∧ c.toInt < 2^61) :
+    Lang.stepDen Kernel.Ew.add (x, c) m ↔ m.toInt = x.toInt + c.toInt := by
+  have hnul : Alg.nul.toInt = -2 ^ 63 := by decide
+  have hne : ∀ y : Int64, -2^62 < y.toInt → y ≠ Alg.nul := fun y hy e => by subst e; omega
+  have hs : (x + c).toInt = x.toInt + c.toInt := by rw [Int64.toInt_add]; simp only [Int.bmod]; split <;> omega
+  rw [Lang.stepDen_add_iff]
+  constructor
+  · rintro ⟨-, -, -, -, rfl⟩; exact hs
+  · intro h; exact ⟨hne x (by omega), hne c (by omega), by omega, by omega, Int64.toInt_inj.1 (h.trans hs.symm)⟩
+
 /-- `times` where the product stays inside `±2⁶²`: the integer product -/
 theorem mulIff (x c m : Int64) (hx : -2^62 < x.toInt) (hc : -2^62 < c.toInt)
     (hb : -2^62 < x.toInt * c.toInt ∧ x.toInt * c.toInt < 2^62) :
@@ -356,6 +367,116 @@ theorem texHe : P ≤ dom (Λ H) := by
   have hF : {x : Num.L.El | H t x}.Finite :=
     (List.finite_length_le Int64 13).subset fun x hx => by have := Hlen t x hx; simp; omega
   refine ⟨rfl, hF.toFinset, ?_, ?_⟩ <;> exact (Rel.Lang.lamSet_iff H t _).2 fun b => by simp
+
+/-! ## Readings of the reals: `lt`, `inrange`, `shift`, `val` -/
+
+theorem ordIff (p q : (Num × Num).El) : Lang.ordDen true Num p q ↔ q = p ∧ p.1.toInt < p.2.toInt := ltIff p.1 p.2 q
+
+/-- `lt` by cross-multiplication, where the products stay inside `±2⁶²` -/
+theorem ltRIff (a b : Real.El) (c : (Real × Real).El) (ha : -2^62 < a.1.toInt ∧ -2^62 < a.2.toInt)
+    (hb : -2^62 < b.1.toInt ∧ -2^62 < b.2.toInt) (h1 : -2^62 < a.1.toInt * b.2.toInt ∧ a.1.toInt * b.2.toInt < 2^62)
+    (h2 : -2^62 < b.1.toInt * a.2.toInt ∧ b.1.toInt * a.2.toInt < 2^62) :
+    lt (a, b) c ↔ c = (a, b) ∧ a.1.toInt * b.2.toInt < b.1.toInt * a.2.toInt := by
+  obtain ⟨⟨c11, c12⟩, c21, c22⟩ := c
+  simp [lt, dom, rel_den, rel_hom, ordIff, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff]
+  constructor
+  · rintro ⟨e, x, y, ⟨hx, hy⟩, hxy, -⟩
+    exact ⟨⟨⟨e.1.1.symm, e.1.2.symm⟩, e.2.1.symm, e.2.2.symm⟩, by
+      rw [← (mulIff _ _ x ha.1 hb.2 h1).1 hx, ← (mulIff _ _ y hb.1 ha.2 h2).1 hy]; exact hxy⟩
+  · rintro ⟨⟨⟨rfl, rfl⟩, rfl, rfl⟩, h⟩
+    have hx := (mulIff a.1 b.2 (a.1 * b.2) ha.1 hb.2 h1).2 (by
+      rw [Int64.toInt_mul]; simp only [Int.bmod]; split <;> omega)
+    have hy := (mulIff b.1 a.2 (b.1 * a.2) hb.1 ha.2 h2).2 (by
+      rw [Int64.toInt_mul]; simp only [Int.bmod]; split <;> omega)
+    refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl⟩, _, _, ⟨hx, hy⟩, ?_, hx, hy⟩
+    rw [(mulIff _ _ _ ha.1 hb.2 h1).1 hx, (mulIff _ _ _ hb.1 ha.2 h2).1 hy]; exact h
+
+/-- `shift (d, (m, D)) = (d·D + m, 10·D)` on bounded words -/
+theorem shiftIff (d : Int64) (r r' : Real.El) (hd : 0 ≤ d.toInt ∧ d.toInt ≤ 9) (hr : 0 ≤ r.1.toInt ∧ r.1.toInt < 2^50)
+    (hD : 0 < r.2.toInt ∧ r.2.toInt < 2^50) :
+    shift (d, r) r' ↔ r'.1.toInt = d.toInt * r.2.toInt + r.1.toInt ∧ r'.2.toInt = 10 * r.2.toInt := by
+  have hb : 0 ≤ d.toInt * r.2.toInt ∧ d.toInt * r.2.toInt ≤ 9 * r.2.toInt :=
+    ⟨Int.mul_nonneg hd.1 (by omega), Int.mul_le_mul_of_nonneg_right hd.2 (by omega)⟩
+  have hdD : (d * r.2).toInt = d.toInt * r.2.toInt := by rw [Int64.toInt_mul]; simp only [Int.bmod]; split <;> omega
+  have hten : (10 * r.2).toInt = 10 * r.2.toInt := by rw [Int64.toInt_mul, show (10 : Int64).toInt = 10 from rfl]; simp only [Int.bmod]; split <;> omega
+  simp [shift, rel_den, rel_hom, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, tenIff]
+  constructor
+  · rintro ⟨⟨a, ha, hadd⟩, t, ht, hm⟩
+    have m1 := (mulIff d r.2 a (by omega) (by omega) (by omega)).1 ha
+    have a1 := (addIff a r.1 _ (by omega) (by omega)).1 hadd
+    have m2 := (mulIff t r.2 _ (by omega) (by omega) (by rw [ht]; omega)).1 hm; rw [ht] at m2
+    omega
+  · rintro ⟨e1, e2⟩
+    refine ⟨⟨d * r.2, (mulIff d r.2 _ (by omega) (by omega) (by omega)).2 hdD, (addIff _ r.1 _ (by omega) (by omega)).2
+      (by omega)⟩, 10, rfl, (mulIff 10 r.2 _ (by decide) (by omega) (by
+        rw [show (10 : Int64).toInt = 10 from rfl]; omega)).2 (by rw [show (10 : Int64).toInt = 10 from rfl]; omega)⟩
+
+/-- `val [] = 0/1` -/
+theorem valNil (r : Real.El) : val [] r ↔ r.1.toInt = 0 ∧ r.2.toInt = 1 := by
+  rw [val, foldR_iff, List.foldr_nil]
+  simp [zero, rel_den, rel_hom, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, zeroIff, oneIff]
+
+/-- `val (d :: x) = shift (d, val x)` -/
+theorem valCons (d : Int64) (x : Num.L.El) (r : Real.El) : val (d :: x) r ↔ ∃ r', val x r' ∧ shift (d, r') r := by
+  simp only [val, foldR_iff, List.foldr_cons]
+
+/-- a decimal of at most 13 digits `0…9` is worth `m/10ⁿ` with `0 ≤ m < 10ⁿ`, `n` its length -/
+theorem valB : ∀ (x : Num.L.El) (r : Real.El), (∀ d ∈ x, 0 ≤ d.toInt ∧ d.toInt ≤ 9) → x.length ≤ 13 → val x r →
+    r.2.toInt = 10 ^ x.length ∧ 0 ≤ r.1.toInt ∧ r.1.toInt < r.2.toInt
+  | [], r, _, _, h => by have := (valNil r).1 h; simp; omega
+  | d :: x, r, hd, hl, h => by
+    obtain ⟨r', hv, hs⟩ := (valCons d x r).1 h
+    have hd0 := hd d (List.mem_cons_self ..)
+    obtain ⟨e2, e1, e3⟩ := valB x r' (fun c hc => hd c (List.mem_cons_of_mem _ hc)) (by simp at hl; omega) hv
+    have hp : (10 : Int) ^ x.length ≤ 10 ^ 12 := by
+      have := Nat.pow_le_pow_right (by decide : 10 > 0) (show x.length ≤ 12 by simp at hl; omega); exact_mod_cast this
+    have hp0 : (0 : Int) < 10 ^ x.length := Int.pow_pos (by decide)
+    obtain ⟨f1, f2⟩ := (shiftIff d r' r hd0 ⟨e1, by omega⟩ ⟨by omega, by omega⟩).1 hs
+    have hb : d.toInt * r'.2.toInt ≤ 9 * r'.2.toInt := Int.mul_le_mul_of_nonneg_right hd0.2 (by omega)
+    have hb0 : 0 ≤ d.toInt * r'.2.toInt := Int.mul_nonneg hd0.1 (by omega)
+    refine ⟨by rw [f2, e2, List.length_cons, pow_succ]; omega, by omega, by omega⟩
+
+/-- every decimal of at most 13 digits `0…9` has a value -/
+theorem valE : ∀ (x : Num.L.El), (∀ d ∈ x, 0 ≤ d.toInt ∧ d.toInt ≤ 9) → x.length ≤ 13 → ∃ r, val x r
+  | [], _, _ => ⟨(0, 1), (valNil _).2 ⟨rfl, rfl⟩⟩
+  | d :: x, hd, hl => by
+    have hd0 := hd d (List.mem_cons_self ..)
+    have hx : ∀ c ∈ x, 0 ≤ c.toInt ∧ c.toInt ≤ 9 := fun c hc => hd c (List.mem_cons_of_mem _ hc)
+    have hl' : x.length ≤ 13 := by simp at hl; omega
+    obtain ⟨r', hv⟩ := valE x hx hl'
+    obtain ⟨e2, e1, e3⟩ := valB x r' hx hl' hv
+    have hp : (10 : Int) ^ x.length ≤ 10 ^ 12 := by
+      have := Nat.pow_le_pow_right (by decide : 10 > 0) (show x.length ≤ 12 by simp at hl; omega); exact_mod_cast this
+    have hb : d.toInt * r'.2.toInt ≤ 9 * r'.2.toInt := Int.mul_le_mul_of_nonneg_right hd0.2 (by omega)
+    have hb0 : 0 ≤ d.toInt * r'.2.toInt := Int.mul_nonneg hd0.1 (by omega)
+    have h1 : (d * r'.2).toInt = d.toInt * r'.2.toInt := by rw [Int64.toInt_mul]; simp only [Int.bmod]; split <;> omega
+    have h2 : (d * r'.2 + r'.1).toInt = d.toInt * r'.2.toInt + r'.1.toInt := by
+      rw [Int64.toInt_add, h1]; simp only [Int.bmod]; split <;> omega
+    have h3 : (10 * r'.2).toInt = 10 * r'.2.toInt := by
+      rw [Int64.toInt_mul, show (10 : Int64).toInt = 10 from rfl]; simp only [Int.bmod]; split <;> omega
+    exact ⟨(d * r'.2 + r'.1, 10 * r'.2), (valCons d x _).2 ⟨r', hv, (shiftIff d r' _ hd0 ⟨e1, by omega⟩
+      ⟨by omega, by omega⟩).2 ⟨h2, h3⟩⟩⟩
+
+/-- `inrange`: `p/w < m/D < q/w` by cross-multiplication, for a value `m/D` with `0 ≤ m < D ≤ 10¹³` and
+    `p·D`, `q·D` inside `±2⁶²` -/
+theorem inrIff (s : Ix.El) (r : Real.El) (hr : 0 ≤ r.1.toInt ∧ r.1.toInt < r.2.toInt ∧ r.2.toInt ≤ 10 ^ 13)
+    (hp : -2^62 < s.1.1.toInt * r.2.toInt ∧ s.1.1.toInt * r.2.toInt < 2^62 ∧ -2^62 < s.1.1.toInt)
+    (hq : -2^62 < s.1.2.toInt * r.2.toInt ∧ s.1.2.toInt * r.2.toInt < 2^62 ∧ -2^62 < s.1.2.toInt) :
+    inrange s r ↔ s.1.1.toInt * r.2.toInt < r.1.toInt * 131072 ∧ r.1.toInt * 131072 < s.1.2.toInt * r.2.toInt := by
+  simp [inrange, iv, inT, dom, rel_den, rel_hom, Core.Rel.rpair, Core.Rel.graph, Relation.Comp, Prod.ext_iff, wIff]
+  have hw : ∀ b : Int64, b.toInt = 131072 → -2^62 < r.1.toInt * b.toInt ∧ r.1.toInt * b.toInt < 2^62 := fun b hb => by
+    rw [hb]; omega
+  constructor
+  · rintro ⟨b, b1, ⟨hb, hb1⟩, ⟨a, b2, a1, b3, h1⟩, ⟨a', b', a1', b2', h2⟩⟩
+    have l1 := ((ltRIff (s.1.1, b) r _ ⟨hp.2.2, show -2^62 < b.toInt by omega⟩ ⟨by omega, by omega⟩ ⟨hp.1, hp.2.1⟩ (hw b hb)).1 h1).2
+    have l2 := ((ltRIff r (s.1.2, b1) _ ⟨by omega, by omega⟩ ⟨hq.2.2, show -2^62 < b1.toInt by omega⟩ (hw b1 hb1) ⟨hq.1, hq.2.1⟩).1 h2).2
+    simp only [hb, hb1] at l1 l2; exact ⟨l1, l2⟩
+  · rintro ⟨l1, l2⟩
+    have hb : (131072 : Int64).toInt = 131072 := rfl
+    refine ⟨131072, 131072, ⟨hb, hb⟩, ⟨_, _, _, _, ((ltRIff (s.1.1, 131072) r _ ⟨hp.2.2, by simp only [hb]; omega⟩
+      ⟨by omega, by omega⟩ ⟨hp.1, hp.2.1⟩ (hw _ hb)).2 ⟨rfl, by simp only [hb]; exact l1⟩)⟩, ⟨_, _, _, _,
+      ((ltRIff r (s.1.2, 131072) _ ⟨by omega, by omega⟩ ⟨hq.2.2, by simp only [hb]; omega⟩ (hw _ hb) ⟨hq.1, hq.2.1⟩).2
+        ⟨rfl, by simp only [hb]; exact l2⟩)⟩⟩
 
 /-- companion (10.4d) `tex-laws` at the interval state: `texLaws` with the premises proved here discharged; the rest
     (`hT`) is its open obligation. -/
