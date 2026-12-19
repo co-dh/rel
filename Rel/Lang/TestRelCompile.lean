@@ -1,5 +1,6 @@
 import Rel.Lang.RelCompile
 import Rel.Lang.PreludeLeanDen
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! `#rel_compile` in a `rel_module`: the module's plain declarations compiled and run as a `rel_program`. -/
 
