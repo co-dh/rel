@@ -54,6 +54,16 @@ def ioOf (mark : String → IO Unit) : String → Option (IO Unit)
   | "rtake5" => some do
       let t ← tick; mark "read"; let a ← prog.rtake5.run t; mark "run"
       Table.writeCsv none [] spS (cols spS) "out/rtake5.csv" a
+  -- q refs at 1e8, -s 10, /data/tmp/iasc9/iasc.q: iasc price 6051 ms, asc distinct sym 23, rank price 6396,
+  -- dense rank (asc distinct p)?p 998, select from t where sym in exec sym from r 301 (IASC9).
+  | "iasc" => some do
+      let t ← tick; mark "read"; let a ← prog.gradePx.run t; mark "run"; Table.write nS "out/iasc" a.val
+  | "ascsym" => some do
+      let t ← tick; mark "read"; let a ← prog.ascSym.run t; mark "run"; Table.write nS "out/ascsym" a.val
+  | "rank" => some do
+      let t ← tick; mark "read"; let a ← prog.rankPx.run t; mark "run"; Table.write nS "out/rank" a.val
+  | "semi" => some do
+      let t ← tick; let r ← ref; mark "read"; let a ← prog.semi.run t r; mark "run"; Table.write tickS "out/semi" a.val
   | "check" => some do
       let t ← tick
       Table.writeCsv none [] chkS (cols chkS) "out/proj.chk.csv" (← prog.cProj.run t)
@@ -66,7 +76,7 @@ def run : IO Unit := do
   let some q ← IO.getEnv "TICK_Q" | pure ()
   let marks ← IO.mkRef (#[] : Array (String × Nat))
   let some act := ioOf (fun s => do marks.modify (·.push (s, ← IO.monoNanosNow))) q
-    | throw (IO.userError s!"TICK_Q={q}: no such query; one of load proj where notional last bysym distinct join take5 rtake5 check")
+    | throw (IO.userError s!"TICK_Q={q}: no such query; one of load proj where notional last bysym distinct join take5 rtake5 iasc ascsym rank semi check")
   let r := (← IO.getEnv "TICK_REPS").getD "1"
   let some reps := r.toNat? | throw (IO.userError s!"TICK_REPS={r} is not a natural number")
   for i in [0:reps] do
