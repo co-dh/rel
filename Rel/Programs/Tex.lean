@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! # TeX: the shortest decimal of a fraction (B&dM §10.4)
 

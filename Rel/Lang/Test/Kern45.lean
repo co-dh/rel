@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! The kernel path, steps T4, T5, T7: `kernT45` uses `≤ < succ plus Λ E nil at` and the rows
     `∋ τ length setify sum snoc cons cat zip cons° snoc° cat°`, on inputs with empty cells and duplicate rows.

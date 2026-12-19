@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! # Constraint propagation (AIMA §6.2), the definitions the Sudoku programs share
 

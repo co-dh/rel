@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! A list row in a lifted body (§e), from `Test/Lists`' `listsLifted`: at each key of the two-key family
     `Fm` the fibre of `f⟪Fm⟫` is `f` on the fibre, compared by value as a set. `K = {a,b}`, `J = {i,j}` as the codes

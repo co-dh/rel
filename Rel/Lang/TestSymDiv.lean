@@ -1,4 +1,4 @@
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! Symmetric division `R ÷ S`, the definition `R/S ∩ (S/R)°` (`Pre.symDiv`, `Tm.symDiv_den`): `x` to `y` when `R x`
     and `S y` are one image, within the universe of `N`. Expected rows worked by hand; the surface `÷` and the

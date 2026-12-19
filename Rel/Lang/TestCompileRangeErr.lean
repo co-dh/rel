@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! `#rel_compile` refuses a `range` on a base object, which has no universe to bound, naming the declaration to add. -/
 

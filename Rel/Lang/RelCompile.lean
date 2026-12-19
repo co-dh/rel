@@ -23,13 +23,16 @@ def short : Name → String
 
 /-- The program's own declarations: those of this `rel_module` before `stx`, in source order, without what Lean adds
     (`declsIn`), instances and the programs an earlier `#rel_compile` made (their registry entry). -/
-def own (stx : Syntax) : CommandElabM (List Name) := do
+def own (stx : Syntax) (M : Name) : CommandElabM (List Name) := do
   let env ← getEnv
-  unless (relModExt.getState env).contains env.mainModule do
-    throwErrorAt stx "#rel_compile: {env.mainModule} is no `rel_module`; its program is the module's own declarations"
+  unless (relModExt.getState env).contains M do
+    throwErrorAt stx "#rel_compile: {M} is no `rel_module`; its program is the module's own declarations"
   let progs := (Expand.relRegistry.getState env).progs
   -- a `noncomputable` declaration is a spec no program runs: no table of its own, each use reads its body (`term`)
-  return ((← declsIn ⟨0, stx.getPos?.getD 0⟩).toList.map (·.1)).filter fun c =>
+  -- the main module's declarations stop at the command; an imported module's are all before it
+  let fm ← getFileMap
+  let keep := if M == env.mainModule then before fm ⟨0, stx.getPos?.getD 0⟩ else fun _ => true
+  return ((← declsIn M keep).toList.map (·.1)).filter fun c =>
     !isInstanceCore env c && !progs.any (·.1 == c) && !isNoncomputable env c
 
 /-- What the own declarations say of the objects beyond their `Obj` value: `uni` each universe `lo…hi`
@@ -207,29 +210,21 @@ def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
   | some (o, _) => .op {} o [] rs
   | none => if rs.isEmpty then .name {} w else .app {} w rs
 
-/-- The theorems `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ` (`@[rel_fuse]`) by which `#rel_compile` runs a composite `L₁ ≫ … ≫ Lₖ` as the
-    rows `Rᵢ` (`Row.x` or a prelude word that is a row, as `rel` reads each) given the `Lⱼ`'s relation arguments in order:
-    a fused row tied by its theorem to the composite it computes, never a name the compiler matches. -/
-initialize fuseExt : SimplePersistentEnvExtension Name (List Name) ←
-  registerSimplePersistentEnvExtension { addEntryFn := fun l n => n :: l, addImportedFn := fun as => as.foldl (· ++ ·.toList) [] }
-
 initialize registerTraceClass `rel_compile.fuse
 
-initialize registerBuiltinAttribute {
-  name := `rel_fuse
-  descr := "a theorem `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ` by which #rel_compile runs the composite on the left as the rows on the right"
-  add := fun n _ _ => do
-    let ty := (← getConstInfo n).type
-    -- the counts are checked here, not at the first use: a theorem whose right side takes other relations is refused
-    Meta.MetaM.run' <| Meta.forallTelescope ty fun _ b => do
-      let some (_, l, r) := b.eq? | throwError "@[rel_fuse] {n}: its statement {ty} is no equation `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ`"
-      let k := (← (compSpine l).mapM relArgs).flatten.length
-      let mut m := 0
-      for y in compSpine r do
-        if let some c := y.getAppFn.constName? then if let r :: _ := rowsOf c then m := m + r.sig.1.length
-      unless k == m do
-        throwError "@[rel_fuse] {n}: its left side applies {k} relations, the rows of its right side take {m}"
-    modifyEnv (fuseExt.addEntry · n) }
+/-- The `@[rel_fuse]` theorem `n` (`fuseExt`, `RelAttr`) is an equation whose left side applies as many relations as the rows
+    of its right side take: a theorem whose right side takes other relations is refused. The attribute only records
+    `n`, so the modules that declare these theorems do not import the compiler; each `#rel_compile` checks them all. -/
+def checkFuse (n : Name) : MetaM Unit := do
+  let ty := (← getConstInfo n).type
+  Meta.forallTelescope ty fun _ b => do
+    let some (_, l, r) := b.eq? | throwError "@[rel_fuse] {n}: its statement {ty} is no equation `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ`"
+    let k := (← (compSpine l).mapM relArgs).flatten.length
+    let mut m := 0
+    for y in compSpine r do
+      if let some c := y.getAppFn.constName? then if let r :: _ := rowsOf c then m := m + r.sig.1.length
+    unless k == m do
+      throwError "@[rel_fuse] {n}: its left side applies {k} relations, the rows of its right side take {m}"
 
 /-- `p.s` when `c = ns.s` is a declaration of the namespace `ns` of a compiled program `p` that `p` left out. -/
 def leftOut? (env : Environment) : Name → Option Name
@@ -1257,8 +1252,9 @@ register_option rel_compile.src : Bool := {
   descr := "#rel_compile also reads each definition as its Tm term n.d.s with the theorem d.src (den-functor step 1)" }
 
 /-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it, run as `rel_program n` runs, in the
-    current namespace and `open`s, the programs they open read. -/
-syntax (name := relCompile) "#rel_compile " ident : command
+    current namespace and `open`s, the programs they open read. `#rel_compile n from X` reads the declarations of the
+    imported `rel_module` `X` the same way, so a module that holds declarations need not import the compiler. -/
+syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
 
 -- unknowns print as `?_`, never their metavariable ids, which shift with every elaboration before them, so a
 -- `#guard_msgs` pin of an error stays put
@@ -1274,11 +1270,18 @@ syntax (name := relCompile) "#rel_compile " ident : command
   let scope := some (← getCurrNamespace, (← getOpenDecls) ++ opened.map (.simple · []))
   -- an opened program's base objects (`bases`) are the ones this program reads, not declared again
   let known := reg.exts.toList.filterMap fun (c, e, h) => if e.obj && opened.contains h then some (short c) else none
-  let own ← own stx
+  -- an obligation per recorded `@[rel_fuse]` theorem, whichever module declared it
+  for n in (fuseExt.getState (← getEnv)).reverse.eraseDups do
+    try liftTermElabM (checkFuse n) catch e => logErrorAt stx e.toMessageData
+  let env ← getEnv
+  let src := if stx[2].isNone then env.mainModule else stx[2][1].getId
+  let own ← own stx src
   let ps ← liftTermElabM (parts own)
   -- an error of the declaration `c` is shown at `c`, where it is fixed; `#guard_msgs` on `#rel_compile` still pins it
   let declRef (c : Name) : CommandElabM Syntax := do
+    -- an imported module's ranges are positions in its own file: the error stays at the command
     let some r ← findDeclarationRanges? c | return stx
+    if src != (← getEnv).mainModule then return stx
     let fm ← getFileMap
     return Syntax.ofRange ⟨fm.ofPosition r.selectionRange.pos, fm.ofPosition r.selectionRange.endPos⟩
   -- a declaration the pipeline cannot run is left out with an error naming it and why, and so is each one naming it:

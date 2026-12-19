@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 import Rel.Lang.Laws.FoldUP
 
 /-! # The paragraph problem (B&dM §8.5)

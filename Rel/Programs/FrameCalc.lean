@@ -1,7 +1,7 @@
 import Rel.Lang.RelAttr
 import Rel.Lang.Hom
 import Rel.Lang.Laws.Prog
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 import Rel.Lang.RelCompile
 
 rel_module

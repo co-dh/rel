@@ -32,6 +32,17 @@ initialize relModExt : SimplePersistentEnvExtension Name NameSet ←
     addEntryFn := fun s n => s.insert n
     addImportedFn := fun as => as.foldl (fun s a => a.foldl (fun s n => s.insert n) s) {} }
 
+/-- The theorems `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ` (`@[rel_fuse]`) by which `#rel_compile` runs a composite `L₁ ≫ … ≫ Lₖ` as the
+    rows `Rᵢ` (`Row.x` or a prelude word that is a row, as `rel` reads each) given the `Lⱼ`'s relation arguments in order:
+    a fused row tied by its theorem to the composite it computes, never a name the compiler matches. -/
+initialize fuseExt : SimplePersistentEnvExtension Name (List Name) ←
+  registerSimplePersistentEnvExtension { addEntryFn := fun l n => n :: l, addImportedFn := fun as => as.foldl (· ++ ·.toList) [] }
+
+initialize registerBuiltinAttribute {
+  name := `rel_fuse
+  descr := "a theorem `L₁ ≫ … ≫ Lₖ = R₁ ≫ … ≫ Rₙ` by which #rel_compile runs the composite on the left as the rows on the right"
+  add := fun n _ _ => modifyEnv (fuseExt.addEntry · n) }
+
 /-- The module declaring `n`: an imported one, or the main module. -/
 def modOf (env : Environment) (n : Name) : Name :=
   ((env.getModuleIdxFor? n).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
@@ -50,22 +61,29 @@ def isCore (env : Environment) (n : Name) : Bool :=
   [n, n.getPrefix].any (isCoreStruct env) ||
     ((env.find? n).bind (·.type.getForallBody.getAppFn.constName?)).any (isCoreStruct env)
 
-/-- The declarations of the current module a source range holds, in source order, auxiliary ones left out: internal
-    names (matchers, `_proof`), constructors and recursors, and what has no source range (equation lemmas). -/
-def declsIn (rng : Lean.Syntax.Range) : CommandElabM (Array (Name × ConstantInfo)) := do
-  let fm ← getFileMap
+/-- The declarations of the module `M` (the main one or an imported one) whose start position `keep` accepts,
+    in source order, auxiliary ones left out: internal names (matchers, `_proof`), constructors
+    and recursors, and what has no source range (equation lemmas). -/
+def declsIn (M : Name) (keep : Position → Bool := fun _ => true) : CommandElabM (Array (Name × ConstantInfo)) := do
+  let env ← getEnv
+  let consts : List (Name × ConstantInfo) ← if M == env.mainModule then pure env.constants.map₂.toList else
+    let some d := env.getModuleIdx? M >>= (env.header.moduleData[·.toNat]?) | throwError "declsIn: {M} is neither the main module nor imported"
+    pure (d.constNames.zip d.constants).toList
   let mut out := #[]
-  for (c, info) in (← getEnv).constants.map₂.toList do
+  for (c, info) in consts do
     -- a `private` declaration's name is internal only by its `_private` prefix: read the name it was written with
     if (privateToUserName c).isInternalDetail then continue
     if info matches .ctorInfo _ | .recInfo _ then continue
     -- a `notation`/`infixl` declares its parser under the syntax kind it adds: Lean's syntax, no Rel declaration
     if Parser.isValidSyntaxNodeKind (← getEnv) c then continue
     let some dr ← findDeclarationRanges? c | continue
-    let p := fm.ofPosition dr.range.pos
-    if rng.contains p then out := out.push (p.byteIdx, c, info)
+    let p := dr.range.pos
+    if keep p then out := out.push (p.line, p.column, c, info)
   -- `map₂` is a hash map: its order is no source order
-  return (out.qsort (·.1 < ·.1)).map (·.2)
+  return (out.qsort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2.1 < b.2.1)).map (·.2.2)
+
+/-- The source positions of the file `fm` that lie in the byte range `rng`. -/
+def before (fm : FileMap) (rng : Lean.Syntax.Range) (p : Position) : Bool := rng.contains (fm.ofPosition p)
 
 /-- `rel_module`: this module is a Rel program, wherever it lives; every declaration after it is Rel, unmarked, and
     checked by `progLinter`. It precedes every declaration, since one before it would go unchecked. -/
@@ -73,7 +91,7 @@ syntax (name := relModule) "rel_module" : command
 
 @[command_elab relModule] def elabRelModule : CommandElab := fun stx => do
   let env ← getEnv
-  let before ← declsIn ⟨0, stx.getPos?.getD 0⟩
+  let before ← declsIn env.mainModule (before (← getFileMap) ⟨0, stx.getPos?.getD 0⟩)
   unless before.isEmpty do
     logErrorAt stx m!"rel_module: {(before.map (·.1)).qsort Name.lt} are declared before it and go unchecked; put `rel_module` first"
   modifyEnv (relModExt.addEntry · env.mainModule)
@@ -350,7 +368,10 @@ def progLinter : Linter where
     let prog := (`Rel.Programs).isPrefixOf env.mainModule
     unless marked || prog do return
     let some rng := stx.getRange? | return
-    let decls ← declsIn rng
+    -- the program `#rel_compile` made is admitted by its registry entry
+    let made := stx.isOfKind `Rel.Lang.Compile.relCompile
+    let decls := (← declsIn env.mainModule (before (← getFileMap) rng)).filter fun (c, _) =>
+      !(made && (Expand.relRegistry.getState env).progs.any (·.1 == c))
     if !marked then
       for (c, _) in decls do
         logErrorAt stx m!"`{c}` is declared in the program module {env.mainModule}, which has no `rel_module`"
@@ -371,8 +392,6 @@ def progLinter : Linter where
         -- the obligations are the theorems; a Core definition is pointwise by design (`Rel.comp`)
         unless info matches .thmInfo _ do continue
         coreLog.modify (·.push (c, none))
-      -- the program `#rel_compile` made is admitted by its registry entry
-      if stx.isOfKind `Rel.Lang.Compile.relCompile && (Expand.relRegistry.getState env).progs.any (·.1 == c) then continue
       if let some (r, m) ← liftTermElabM (vocabError? c fun n => rel n || isCore env n || coreVocab.contains n) then
         fail c stx r m
       if info matches .thmInfo _ then thms := thms.push c

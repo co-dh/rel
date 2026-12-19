@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 import Rel.Programs.Aop.A7_7_MSS
 import Rel.Lang.Laws.AopA7_7_TakeWhile
 

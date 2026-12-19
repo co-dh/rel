@@ -1,5 +1,5 @@
 import Rel.Lang.RelCompile
-import Rel.Programs.Prelude.Lean
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! `#rel_compile` refuses an object or a literal it cannot store, at the declaration to fix. -/
 
