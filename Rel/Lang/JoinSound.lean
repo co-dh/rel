@@ -40,6 +40,21 @@ theorem Tm.AscFn.argDen {B : Obj} {f : Tm .long B} (hf : Tm.AscFn f) (ρ : Val) 
     simp only [Tm.argDen, Tm.den, hk]
     rw [Prim.den_of_sym hi.1 hi.2, Prim.den_iascRow, ← iascDen_corefl hT]; rfl
 
+/-- **A `Tm.Corefl` term means a coreflexive** in every valuation: `dom`, `ran`, `pull` are `𝟙 ∩ …` (`Prim.den_domRow`,
+    `Prim.den_ranRow`, `Prim.den_pullRow`), and a meet, difference, join or call of coreflexives is one. -/
+theorem Tm.Corefl.den {B : Obj} {t : Tm B B} (h : Tm.Corefl t) : ∀ ρ a b, t.den ρ a b → a = b := by
+  induction h with
+  | id => exact fun _ _ _ h => h
+  | dom hd => intro ρ; simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hd.1 hd.2, Prim.den_domRow]; exact fun _ _ h => h.1
+  | ran hr => intro ρ; simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hr.1 hr.2, Prim.den_ranRow]; exact fun _ _ h => h.1
+  | pull hp =>
+    intro ρ; simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hp.1 hp.2, Prim.den_pullRow]; exact fun _ _ h => h.1
+  | meetL _ ih => exact fun ρ a b h => ih ρ a b h.1
+  | meetR _ ih => exact fun ρ a b h => ih ρ a b h.2
+  | diff _ ih => exact fun ρ a b h => ih ρ a b h.1
+  | join _ _ ihR ihS => exact fun ρ a b h => h.elim (ihR ρ a b) (ihS ρ a b)
+  | call _ ih => exact fun _ => ih _
+
 /-- **`innerJoin`'s body means its definition** `asc(ran(⟨𝟙, X A (Y B)°⟩)) ⟨π₁ X, π₂ Y⟩` with `A`, `B`, `X`, `Y` bound at
     `ka`, `kb`, `kx`, `ky`: each row by its symbol (`Prim.den_of_sym`), each variable read back where it was bound. -/
 theorem Tm.JoinBody.den {B D K : Obj} {ka kb kx ky : Nat} {b : Tm .long (.prod B D)}

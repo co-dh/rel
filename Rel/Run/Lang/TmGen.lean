@@ -539,6 +539,56 @@ def Tm.ascFn? {B : Obj} (f : Tm .long B) : Option (PLift (Tm.AscFn f)) :=
     else none
   | _ => none
 
+/-- `t : B ⟶ B` is below `𝟙` by its form: `𝟙`; the rows `dom`, `ran`, `pull` by symbol and objects; a meet with one such
+    side, a difference from one, a join of two; a call whose body is one. What `Tm.AscFn.argDen` asks of `asc`'s set. -/
+inductive Tm.Corefl {B : Obj} : Tm B B → Prop
+  | id : Tm.Corefl .id
+  | dom {C : Obj} {d : Prim} {x : Tm B C}
+      (hd : d.sym = domRow.sym ∧ d.objs B B [(B, C)] = domRow.objs B B [(B, C)]) : Tm.Corefl (.arg (.prim d) x)
+  | ran {C : Obj} {r : Prim} {x : Tm C B}
+      (hr : r.sym = ranRow.sym ∧ r.objs B B [(C, B)] = ranRow.objs B B [(C, B)]) : Tm.Corefl (.arg (.prim r) x)
+  | pull {C : Obj} {p : Prim} {f : Tm B C} {Q : Tm C C}
+      (hp : p.sym = pullRow.sym ∧ p.objs B B [(B, C), (C, C)] = pullRow.objs B B [(B, C), (C, C)]) :
+      Tm.Corefl (.arg (.arg (.prim p) f) Q)
+  | meetL {R S : Tm B B} (h : Tm.Corefl R) : Tm.Corefl (.meet R S)
+  | meetR {R S : Tm B B} (h : Tm.Corefl S) : Tm.Corefl (.meet R S)
+  | diff {R S : Tm B B} (h : Tm.Corefl R) : Tm.Corefl (.diff R S)
+  | join {R S : Tm B B} (hR : Tm.Corefl R) (hS : Tm.Corefl S) : Tm.Corefl (.join R S)
+  | call {ks : List Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} {b : Tm B B} (h : Tm.Corefl b) :
+      Tm.Corefl (.call ks c cv os b)
+
+/-- `t` as `Tm.Corefl` matches it. -/
+def Tm.corefl? {B : Obj} (t : Tm B B) : Option (PLift (Tm.Corefl t)) :=
+  match t with
+  | .id => some ⟨.id⟩
+  | .arg (C := C) (D := D) (.prim r) _ =>
+    if h : C = B then by
+      subst h
+      exact if hd : r.sym = domRow.sym ∧ r.objs C C [(C, D)] = domRow.objs C C [(C, D)] then some ⟨.dom hd⟩ else
+        if h' : D = C then by subst h'; exact
+          if hr : r.sym = ranRow.sym ∧ r.objs D D [(D, D)] = ranRow.objs D D [(D, D)] then some ⟨.ran hr⟩ else none
+        else none
+    else if h : D = B then by
+      subst h
+      exact if hr : r.sym = ranRow.sym ∧ r.objs D D [(C, D)] = ranRow.objs D D [(C, D)] then some ⟨.ran hr⟩ else none
+    else none
+  | .arg (C := C') (D := D') (.arg (C := C) (D := D) (.prim p) _) _ =>
+    if h : C = B ∧ C' = D ∧ D' = D then by
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      exact if hp : p.sym = pullRow.sym ∧ p.objs C C [(C, D'), (D', D')] = pullRow.objs C C [(C, D'), (D', D')] then
+        some ⟨.pull hp⟩ else none
+    else none
+  | .meet R S => match R.corefl?, S.corefl? with
+    | some ⟨h⟩, _ => some ⟨.meetL h⟩
+    | _, some ⟨h⟩ => some ⟨.meetR h⟩
+    | _, _ => none
+  | .diff R _ => R.corefl?.map fun ⟨h⟩ => ⟨.diff h⟩
+  | .join R S => match R.corefl?, S.corefl? with
+    | some ⟨hR⟩, some ⟨hS⟩ => some ⟨.join hR hS⟩
+    | _, _ => none
+  | .call _ _ _ _ b => b.corefl?.map fun ⟨h⟩ => ⟨.call h⟩
+  | _ => none
+
 /-- `b` is the body of `filterBy(p, x) ≜ dom(x) asc(pull(x, p)) x` (`Rel/Programs/Frame`), `x` the variable `kx` at
     `ℕ ⟶ B` and `p` the variable `kp ≠ kx` at `B ⟶ B`, its rows `domRow`, `pullRow` by symbol and objects, `asc` as `Tm.AscFn`. -/
 inductive Tm.FilterBody {B : Obj} (kp kx : Nat) : Tm .long B → Prop
@@ -750,6 +800,25 @@ def Tm.joinGen {A B C D : Obj} (f : Tm A B) (yc : Rel C D)
     else other yc
   | _ => other yc
 
+/-- Whether `primGen r A B` given codes at the objects `xs` returns code, not its error table, from the row table
+    alone (`rowLongs`, `rowObjs`), never running a row's code: a `rowGens` entry is code exactly where its codes are
+    at `rowObjs`'s objects (`Codes.at`), as many as it takes, and it returns code at its last two. -/
+def primHasCode (r : Prim) (A B : Obj) (xs : List (Obj × Obj)) : Bool :=
+  match rowLongs.lookup r.sym, prims.find? (·.sym == r.sym), r.objs A B xs with
+  | some lg, some p, some σ => decide ((xs, A, B) = rowObjs p lg σ)
+  | _, _, _ => false
+
+/-- `f x` with `f` `asc` (`Tm.AscFn`) and `x` below `𝟙` by its form (`Tm.corefl?`) runs as the row `ascRow` of `x`'s
+    code `xc`: on a coreflexive the prelude's `iasc(x) x` numbers the set `dom x` (`iascDen_corefl`), one sort of keys
+    where the call grades pairs; any other `f x`, or a row with no code at `B`, as `other xc`. -/
+def Tm.ascGen {A B C D : Obj} (f : Tm A B) (x : Tm C D) (xc : Rel C D) (other : Rel C D → Rel A B) : Rel A B :=
+  if h : A = .long ∧ C = B ∧ D = B then by
+    obtain ⟨rfl, rfl, rfl⟩ := h
+    exact match Tm.ascFn? f, x.corefl? with
+      | some _, some _ => if primHasCode ascRow .long D [(D, D)] then primGen ascRow .long D [⟨D, D, xc⟩] else other xc
+      | _, _ => other xc
+  else other xc
+
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
     (`GenK.memo`), any other its node. -/
@@ -807,10 +876,12 @@ def Tm.gen (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
       | some ⟨F, e, h, _⟩ => if System.Platform.numBits = 64 then e ▸ GenK.cata F B (h.code η) (e ▸ node) else node
       | none => node
   | A, B, .prim r => primGen r A B []
-  -- `filterBy(p, x)` (`Tm.filterGen`) and `innerJoin(a, b, x, y)` on positions (`Tm.joinGen`) run fused, else the call
+  -- `filterBy(p, x)` (`Tm.filterGen`), `innerJoin(a, b, x, y)` on positions (`Tm.joinGen`) and `asc` of a coreflexive
+  -- (`Tm.ascGen`) run fused, else the call
   -- as written; `x`'s code is built once and handed down
   | _, _, .arg f x => Tm.filterGen f (x.code η) fun xc =>
-      Tm.joinGen f xc (fun s _ => s.code η) fun xc => f.argGen η [⟨_, _, xc⟩] [x.dem η.dem []]
+      Tm.joinGen f xc (fun s _ => s.code η) fun xc =>
+        Tm.ascGen f x xc fun xc => f.argGen η [⟨_, _, xc⟩] [x.dem η.dem []]
   -- a slot (`Name.slot?`) is read from the table, computed once per program; where the table has none, built here
   | A, B, .call ks c _ _ b => match c.slot?.bind (η.sh.at · A B) with
     | some r => r
@@ -830,14 +901,6 @@ def Tm.argGen (η : Code) {A B : Obj} (t : Tm A B) (xs : Codes) (ds : List Bool)
 termination_by 2 * t.size
 decreasing_by all_goals simp only [Tm.size] at *; omega
 end
-
-/-- Whether `primGen r A B` given codes at the objects `xs` returns code, not its error table, from the row table
-    alone (`rowLongs`, `rowObjs`), never running a row's code: a `rowGens` entry is code exactly where its codes are
-    at `rowObjs`'s objects (`Codes.at`), as many as it takes, and it returns code at its last two. -/
-def primHasCode (r : Prim) (A B : Obj) (xs : List (Obj × Obj)) : Bool :=
-  match rowLongs.lookup r.sym, prims.find? (·.sym == r.sym), r.objs A B xs with
-  | some lg, some p, some σ => decide ((xs, A, B) = rowObjs p lg σ)
-  | _, _, _ => false
 
 -- `rowObjs` is what each `rowGens` entry checks and returns, at its placeholders and `𝟘` codes
 open Expand in

@@ -2023,6 +2023,41 @@ theorem Tm.joinGen_reps {A B C D : Obj} {f : Tm A B} {y : Tm C D} {yc : Rel C D}
     · exact ho
   · exact ho
 
+/-- **`Tm.ascGen` yields `Wf` codes**: the row's code of `Wf` codes (`primGen_ok`), else `other xc`. -/
+theorem Tm.ascGen_wf {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B} (hxw : xc.Wf)
+    (ho : (other xc).Wf) : (Tm.ascGen f x xc other).Wf := by
+  unfold Tm.ascGen
+  split
+  · rename_i h; obtain ⟨rfl, rfl, rfl⟩ := h
+    dsimp only
+    split
+    · split
+      · exact (primGen_ok ascRow _ _ _ fun y hy => by rw [List.mem_singleton.1 hy]; exact hxw).1
+      · exact ho
+    · exact ho
+  · exact ho
+
+/-- **`Tm.ascGen` represents `f x`**: where it fuses, `f x` on the coreflexive `⟦x⟧` (`Tm.Corefl.den`) means the row
+    `asc` of it (`Tm.AscFn.argDen`, `Prim.den_ascRow`), which the row's code represents (`primGen_ok`); elsewhere it is
+    `other xc`. -/
+theorem Tm.ascGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B}
+    (ρ : Val) (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
+    (ho : ∀ K, K.WF → (other xc).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩])) :
+    ∀ K, K.WF → (Tm.ascGen f x xc other).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩]) := by
+  unfold Tm.ascGen
+  split
+  · rename_i h; obtain ⟨rfl, rfl, rfl⟩ := h
+    dsimp only
+    split
+    · rename_i hf hc _ _
+      split
+      · rw [hf.down.argDen ρ (hc.down.den ρ), ← Prim.den_ascRow]
+        exact (primGen_ok ascRow _ _ _ fun y hy => by rw [List.mem_singleton.1 hy]; exact hxw).2 _
+          ⟨by rw [dif_pos ⟨rfl, rfl⟩]; exact hx, trivial⟩
+      · exact ho
+    · exact ho
+  · exact ho
+
 /-- **Every bit matrix `Tm.gen` passes on is `Rel.Wf`**: only `comp` builds one (`GenK.comp_wf`), a variable reads
     `η`'s, and every other op returns tables. -/
 theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
@@ -2051,7 +2086,8 @@ theorem Tm.gen_wf_spine {A B : Obj} (t : Tm A B) :
         exacts [c f (by omega) η hη, hx y hy]
     refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
     · exact Tm.filterGen_wf (c f (by omega) η hη)
-        (Tm.joinGen_wf (c f (by omega) η hη) (fun s hs => c s (by omega) η hη) (hw η hη [] _ fun _ h => nomatch h))
+        (Tm.joinGen_wf (c f (by omega) η hη) (fun s hs => c s (by omega) η hη)
+          (Tm.ascGen_wf (c f (by omega) η hη) (hw η hη [] _ fun _ h => nomatch h)))
     · exact hw η hη xs _ hx
   case call ks _ _ _ b =>
     refine ⟨fun η hη => ?_, fun η xs ds hη hx => ?_⟩ <;> simp only [Tm.gen, Tm.argGen]
@@ -2159,7 +2195,8 @@ theorem Tm.gen_sound_spine {A B : Obj} (t : Tm A B) :
     · exact Tm.filterGen_reps ρ (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
         (Tm.joinGen_reps ρ η hl.1 (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
           (fun s hsz hs' => ⟨code_wf (gen_wf s η hs.2), code_of ((H s (by omega)).1 η ρ hs' hs)⟩)
-          (step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial))
+          (Tm.ascGen_reps ρ (code_of ((ihx (by omega)).1 η ρ hl.2 hs)) (code_wf (gen_wf x η hs.2))
+            (step η ρ [] [] _ hl hs (fun _ h => nomatch h) trivial)))
     · exact step η ρ xs ss _ hl hs hx hr
   -- a slot where the table has one (`Codes.Shares`; its meaning is the body's under no variable, `Val.args ks []`),
   -- else the body under its arguments bound at `ks` (`Sound.args`), whatever the caller's `η`, `ρ`; same table
