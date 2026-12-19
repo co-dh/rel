@@ -1,11 +1,7 @@
-module
-
-public import Rel.Lang.RelCompile
-public import Rel.Programs.SudokuAC
-public import Rel.Lang.Laws.Prog
-public import Rel.Programs.CSP.Compile
-
-@[expose] public section
+import Rel.Lang.RelCompile
+import Rel.Programs.SudokuAC
+import Rel.Lang.Laws.Prog
+import Rel.Programs.CSP.Compile
 
 namespace Rel.Programs.sudokuac
 open Rel Rel.Prog Rel.Prelude Rel.Programs.csp

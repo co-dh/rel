@@ -1,9 +1,5 @@
-module
-
-public import Rel.RepChecks.Canon
-public import Rel.RepSetOps
-
-@[expose] public section
+import Rel.RepChecks.Canon
+import Rel.RepSetOps
 
 /-! The `#guard` checks of `Rel.RepSetOps`, kept outside the module: a `#guard` runs compiled code, whose IR a `module` does not export (PLAN perf9e). -/
 

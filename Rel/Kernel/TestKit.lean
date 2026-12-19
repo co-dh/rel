@@ -1,8 +1,4 @@
-module
-
-public import Rel.Kernel.Scatter
-
-@[expose] public section
+import Rel.Kernel.Scatter
 
 /-! Shared test helpers for the kernel `decide`-beside-`#guard` test files (`*Test.lean`). -/
 

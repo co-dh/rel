@@ -1,9 +1,5 @@
-module
-
-public import Rel.RepChecks.Canon
-public import Rel.RepTabDiv
-
-@[expose] public section
+import Rel.RepChecks.Canon
+import Rel.RepTabDiv
 
 /-! The `#guard` checks of `Rel.RepTabDiv`, kept outside the module: a `#guard` runs compiled code, whose IR a `module` does not export (PLAN perf9e). -/
 

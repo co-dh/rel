@@ -2,6 +2,8 @@ module
 
 public import Rel.Lang.Laws.Prog
 public import Rel.Programs.CSP
+public meta import Rel.Lang.Laws.Prog
+public meta import Rel.Programs.CSP
 
 @[expose] public section
 

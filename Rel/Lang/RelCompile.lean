@@ -1567,7 +1567,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
 
 -- unknowns print as `?_`, never their metavariable ids, which shift with every elaboration before them, so a
 -- `#guard_msgs` pin of an error stays put
-@[command_elab relCompile] def elabRelCompile : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
+@[command_elab relCompile] meta def elabRelCompile : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
   let reg := Expand.relRegistry.getState (← getEnv)
   -- `open p` opens the program `p` and the programs compiled in the namespace `p` (`#rel_compile prelude` in
   -- `Rel.Prelude`), each read as `open` of its own name, so the resolver finds their names

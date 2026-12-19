@@ -1,9 +1,4 @@
-module
-
-public import Rel.Diag.Emit
-public meta import Rel.Diag.Emit
-
-@[expose] public section
+import Rel.Diag.Emit
 
 open Rel.Lang Rel.Diag
 

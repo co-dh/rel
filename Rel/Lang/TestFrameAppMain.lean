@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.TestFrameApp.Compile
+public meta import Rel.Lang.TestFrameApp.Compile
 
 @[expose] public section
 

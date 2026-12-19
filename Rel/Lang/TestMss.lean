@@ -1,6 +1,7 @@
 module
 
 public import Rel.Programs.Mss.Compile
+public meta import Rel.Programs.Mss.Compile
 
 @[expose] public section
 

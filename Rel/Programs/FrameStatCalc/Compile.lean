@@ -3,6 +3,9 @@ module
 public import Rel.Lang.RelCompile
 public import Rel.Programs.FrameStatCalc
 public import Rel.Programs.FrameGroupCalc.Compile
+public meta import Rel.Lang.RelCompile
+public meta import Rel.Programs.FrameStatCalc
+public meta import Rel.Programs.FrameGroupCalc.Compile
 
 @[expose] public section
 

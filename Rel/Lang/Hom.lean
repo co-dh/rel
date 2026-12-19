@@ -9,6 +9,15 @@ public import Rel.Lang.Laws.Relator
 public import Rel.Lang.ObjNotation
 public import Rel.Lang.RelAttr
 public import Rel.Run.Lang.Gen
+public meta import Rel.Core.Allegory
+public meta import Rel.Core.Along
+public meta import Rel.Lang.HomAttr
+public meta import Rel.Lang.Laws.Elems
+public meta import Rel.Lang.Laws.NatFold
+public meta import Rel.Lang.Laws.Relator
+public meta import Rel.Lang.ObjNotation
+public meta import Rel.Lang.RelAttr
+public meta import Rel.Run.Lang.Gen
 
 @[expose] public section
 
@@ -45,7 +54,7 @@ scoped infix:70 (priority := high) " \\ " => Rel.Core.Rel.ldiv
 scoped syntax:65 (name := diff) (priority := high) term:65 " - " term:66 : term
 
 open Lean Elab Term Meta in
-@[scoped term_elab diff] def elabDiff : TermElab := fun stx ty? => do
+@[scoped term_elab diff] meta def elabDiff : TermElab := fun stx ty? => do
   let a ← elabTerm stx[0] none
   let t ← instantiateMVars (← inferType a)
   if t.hasMVar then tryPostpone

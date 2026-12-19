@@ -1,6 +1,7 @@
 module
 
 public import Rel.Programs.FrameRandCalc.Compile
+public meta import Rel.Programs.FrameRandCalc.Compile
 
 @[expose] public section
 

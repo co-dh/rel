@@ -1,13 +1,9 @@
-module
-
-public import Rel.Programs.Tex
-public import Rel.Programs.Aop.A10_4_Tex
-public import Rel.Lang.PreludeLeanDen
-public import Mathlib.Data.Set.Finite.List
-public import Mathlib.Tactic.Ring
-public import Mathlib.Tactic.Linarith
-
-@[expose] public section
+import Rel.Programs.Tex
+import Rel.Programs.Aop.A10_4_Tex
+import Rel.Lang.PreludeLeanDen
+import Mathlib.Data.Set.Finite.List
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
 
 /-! # Den bridge of TeX (AOP §10.4): Theorem 10.1 at the interval state
 

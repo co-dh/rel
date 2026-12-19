@@ -1,10 +1,6 @@
-module
-
-public import Rel.Kernel.BitRows
-public import Rel.Kernel.ScatterTest
-public import Rel.Kernel.TestKit
-
-@[expose] public section
+import Rel.Kernel.BitRows
+import Rel.Kernel.ScatterTest
+import Rel.Kernel.TestKit
 
 /-! `kbitrows`' `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_bitrows`, against one literal. -/

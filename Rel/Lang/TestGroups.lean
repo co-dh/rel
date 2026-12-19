@@ -1,6 +1,7 @@
 module
 
 public import Rel.Run.Lang.GenK
+public meta import Rel.Run.Lang.GenK
 
 @[expose] public section
 

@@ -1,6 +1,7 @@
 module
 
 public import Rel.Programs.Knapsack.Compile
+public meta import Rel.Programs.Knapsack.Compile
 
 @[expose] public section
 

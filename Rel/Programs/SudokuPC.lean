@@ -1,6 +1,7 @@
 module
 
 public import Rel.Programs.CSP.Compile
+public meta import Rel.Programs.CSP.Compile
 
 @[expose] public section
 

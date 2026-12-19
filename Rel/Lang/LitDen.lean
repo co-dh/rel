@@ -4,6 +4,10 @@ public import Rel.Lang.Hom
 public import Rel.Lang.DfnLaw
 public import Rel.Run.Lang.Embed
 public import Rel.RepTree
+public meta import Rel.Lang.Hom
+public meta import Rel.Lang.DfnLaw
+public meta import Rel.Run.Lang.Embed
+public meta import Rel.RepTree
 
 @[expose] public section
 

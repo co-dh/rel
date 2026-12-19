@@ -1,11 +1,5 @@
-module
-
-public import Rel.Kernel.Seen
-public import Rel.Kernel.TestKit
-public meta import Rel.Kernel.TestKit
-public meta import Rel.Kernel.Op
-
-@[expose] public section
+import Rel.Kernel.Seen
+import Rel.Kernel.TestKit
 
 /-! `kscatter`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_scatter`, against one literal. -/

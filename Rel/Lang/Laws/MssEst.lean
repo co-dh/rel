@@ -5,6 +5,11 @@ public import Rel.Lang.Laws.EstUnion
 public import Rel.RepSymRank
 public import Rel.Lang.Laws.LamTotal
 public import Rel.Lang.DfnLaw
+public meta import Rel.Lang.Laws.MssFused
+public meta import Rel.Lang.Laws.EstUnion
+public meta import Rel.RepSymRank
+public meta import Rel.Lang.Laws.LamTotal
+public meta import Rel.Lang.DfnLaw
 
 @[expose] public section
 

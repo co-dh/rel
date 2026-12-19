@@ -6,6 +6,12 @@ public import Rel.Lang.RelAttr
 public import Rel.Lang.Hom
 public import Rel.Lang.Laws.Prog
 public import Rel.Programs.Prelude.Lean.Compile
+public meta import Rel.Lang.RelCompile
+public meta import Rel.Programs.FrameCalc
+public meta import Rel.Lang.RelAttr
+public meta import Rel.Lang.Hom
+public meta import Rel.Lang.Laws.Prog
+public meta import Rel.Programs.Prelude.Lean.Compile
 
 @[expose] public section
 

@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.Laws.Cylinder
-
-@[expose] public section
+import Rel.Lang.Laws.Cylinder
 
 /-! # B&dM §1.7 (1.7): `zip` is natural
 

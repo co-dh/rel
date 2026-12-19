@@ -2,6 +2,8 @@ module
 
 public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Lang.PreludeLeanDen
+public meta import Rel.Programs.Prelude.Lean.Compile
+public meta import Rel.Lang.PreludeLeanDen
 
 @[expose] public section
 

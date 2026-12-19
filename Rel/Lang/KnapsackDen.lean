@@ -4,6 +4,10 @@ public import Rel.Programs.Knapsack
 public import Rel.Lang.PreludeLeanDen
 public import Mathlib.Data.List.Sublists
 public import Rel.Lang.Laws.Ysum
+public meta import Rel.Programs.Knapsack
+public meta import Rel.Lang.PreludeLeanDen
+public meta import Mathlib.Data.List.Sublists
+public meta import Rel.Lang.Laws.Ysum
 
 @[expose] public section
 

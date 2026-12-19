@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.RelAttr
-
-@[expose] public section
+import Rel.Lang.RelAttr
 
 /-! `rel_module` outside `Rel.Programs`: the module is a Rel program wherever it lives, and `progLinter` checks it. -/
 

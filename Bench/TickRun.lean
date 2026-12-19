@@ -1,8 +1,4 @@
-module
-
-public import Bench.Tick
-
-@[expose] public section
+import Bench.Tick
 
 /-! REL-TICK-BENCH's driver, the `main` of `Bench/Tick.lean` (plain Lean, outside its `rel_module`): with `TICK_Q`
     set, runs that query `TICK_REPS` times (1 by default) — the tables read, the definition applied (`prog.X.run`), the

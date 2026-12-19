@@ -1,11 +1,6 @@
-module
-
-public import Rel.Run.Bits
-public import Rel.Run.Comp
-public import Rel.Run.Div
-public meta import Rel.Run.Bits
-
-@[expose] public section
+import Rel.Run.Bits
+import Rel.Run.Comp
+import Rel.Run.Div
 
 /-! `Tab.compBits` against `Tab.comp` and `Tab.ldivBits` against `Tab.ldiv`, both run, as lists of rows: duplicates,
 empty groups, an empty side, a tuple-valued side, and a matrix of several 1024-bit blocks at a width that is no

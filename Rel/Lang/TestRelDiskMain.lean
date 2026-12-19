@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.TestRelDisk
-
-@[expose] public section
+import Rel.Lang.TestRelDisk
 
 /-! The `main` of `TestRelDisk`'s program (`doc/rel-lean-subset.zh.typ` 其它语句): the inputs read from disk, the
     definitions applied to them (`prog.c.run`), the results written; plain Lean, outside the `rel_module`, whose

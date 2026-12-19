@@ -1,13 +1,9 @@
-module
-
-public import Rel.Run.Merge
-public import Rel.BitsTest
-public import Rel.Run.Div
-public import Rel.Run.List
-public import Rel.Run.Struct
-public import Rel.OptAtoms
-
-@[expose] public section
+import Rel.Run.Merge
+import Rel.BitsTest
+import Rel.Run.Div
+import Rel.Run.List
+import Rel.Run.Struct
+import Rel.OptAtoms
 
 /-! `Tab.mergeDiff` (bisection `rank`, then the merge by `scatter`/`scan`/`gather`) against `Tab.unionDiff` (one `asc`
 over `X ++ T`), both run on the same input and compared as lists of rows (the `arr` payload layout differs, so not byte

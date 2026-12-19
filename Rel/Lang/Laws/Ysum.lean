@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.DfnLaw
+public meta import Rel.Lang.DfnLaw
 
 @[expose] public section
 

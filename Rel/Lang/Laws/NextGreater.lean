@@ -3,6 +3,9 @@ module
 public import Rel.Programs.Prelude.Lean
 public import Rel.Lang.Laws.AopA7_7_TakeWhile
 public import Rel.Lang.Laws.LamTotal
+public meta import Rel.Programs.Prelude.Lean
+public meta import Rel.Lang.Laws.AopA7_7_TakeWhile
+public meta import Rel.Lang.Laws.LamTotal
 
 @[expose] public section
 

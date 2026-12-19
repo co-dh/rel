@@ -5,6 +5,9 @@ module
 public import Rel.Lang.RelAttr
 public import Rel.Lang.Hom
 public import Rel.Lang.Laws.Prog
+public meta import Rel.Lang.RelAttr
+public meta import Rel.Lang.Hom
+public meta import Rel.Lang.Laws.Prog
 
 @[expose] public section
 

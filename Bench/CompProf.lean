@@ -1,8 +1,4 @@
-module
-
-public import Rel.Run.Comp
-
-@[expose] public section
+import Rel.Run.Comp
 
 open Rel Rel.Kernel Rel.Verify
 

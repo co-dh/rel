@@ -1,6 +1,7 @@
 module
 
 public import Rel.Programs.Wumpus.Compile
+public meta import Rel.Programs.Wumpus.Compile
 
 @[expose] public section
 

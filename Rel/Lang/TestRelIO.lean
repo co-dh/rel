@@ -2,6 +2,8 @@ module
 
 public import Rel.Lang.RelCompile
 public import Rel.Programs.FrameCalc.Compile
+public meta import Rel.Lang.RelCompile
+public meta import Rel.Programs.FrameCalc.Compile
 
 @[expose] public section
 

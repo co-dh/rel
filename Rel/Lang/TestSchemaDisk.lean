@@ -2,6 +2,8 @@ module
 
 public import Rel.Lang.RelCompile
 public import Rel.Lang.TestSchemaDiskText
+public meta import Rel.Lang.RelCompile
+public meta import Rel.Lang.TestSchemaDiskText
 
 @[expose] public section
 

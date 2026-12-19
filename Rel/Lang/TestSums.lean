@@ -2,6 +2,8 @@ module
 
 public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Run.SetOps
+public meta import Rel.Programs.Prelude.Lean.Compile
+public meta import Rel.Run.SetOps
 
 @[expose] public section
 

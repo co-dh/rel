@@ -1,11 +1,5 @@
-module
-
-public import Rel.Kernel.Asc
-public import Rel.Kernel.TestKit
-public meta import Rel.Kernel.Asc
-public meta import Rel.Kernel.TestKit
-
-@[expose] public section
+import Rel.Kernel.Asc
+import Rel.Kernel.TestKit
 
 /-! `kasc`'s `decide`-beside-`#guard` pairs: each `example` evaluates the Lean body, each `#guard` the Rust export
 `qlean_k_asc`, against one literal. -/

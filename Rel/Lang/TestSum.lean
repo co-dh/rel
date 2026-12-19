@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.RelCompile
+public meta import Rel.Lang.RelCompile
 
 @[expose] public section
 

@@ -1,11 +1,4 @@
-module
-
-public import Rel.Kernel.Scan
-public meta import Rel.Kernel.Op
-public meta import Rel.Kernel.Scan
-public meta import Rel.Kernel.Scatter
-
-@[expose] public section
+import Rel.Kernel.Scan
 
 /-! The part of `Rel.Kernel.ScanTest` the Rel kernels reach; `Rel.Kernel.ScanTest` imports it. -/
 

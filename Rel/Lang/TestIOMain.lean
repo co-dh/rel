@@ -2,6 +2,8 @@ module
 
 public import Rel.Lang.TestRelIO
 public import Rel.Lang.TestSchemaDisk
+public meta import Rel.Lang.TestRelIO
+public meta import Rel.Lang.TestSchemaDisk
 
 @[expose] public section
 

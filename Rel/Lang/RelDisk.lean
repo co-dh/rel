@@ -17,7 +17,7 @@ open Lean Elab Term Meta
     elaborated again when the data changes. -/
 syntax (name := schemaDisk) "schema% " str : term
 
-@[term_elab schemaDisk] def elabSchemaDisk : TermElab := fun stx _ => do
+@[term_elab schemaDisk] meta def elabSchemaDisk : TermElab := fun stx _ => do
   let some f := stx[1].isStrLit? | throwErrorAt stx[1] "schema%: expected the path as a string literal"
   let (cs, ts) ← match ← (Embed.diskSchema f).toBaseIO with
     | .ok r => pure r

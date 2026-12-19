@@ -5,6 +5,11 @@ public import Rel.Lang.DfnLaw
 public import Rel.Lang.Laws.PermConv
 public import Rel.Lang.LoopMerge
 public import Mathlib.Data.List.Permutation
+public meta import Rel.Programs.Prelude.Lean
+public meta import Rel.Lang.DfnLaw
+public meta import Rel.Lang.Laws.PermConv
+public meta import Rel.Lang.LoopMerge
+public meta import Mathlib.Data.List.Permutation
 
 @[expose] public section
 

@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.TestFrameBench.Compile
-
-@[expose] public section
+import Rel.Lang.TestFrameBench.Compile
 
 rel_module
 

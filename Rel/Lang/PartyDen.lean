@@ -3,6 +3,9 @@ module
 public import Rel.Programs.PartyCalc
 public import Rel.Lang.PreludeLeanDen
 public import Rel.Lang.Laws.PartyGuestsSem
+public meta import Rel.Programs.PartyCalc
+public meta import Rel.Lang.PreludeLeanDen
+public meta import Rel.Lang.Laws.PartyGuestsSem
 
 @[expose] public section
 

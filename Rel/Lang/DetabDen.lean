@@ -2,6 +2,8 @@ module
 
 public import Rel.Programs.Detab
 public import Rel.Lang.Laws.Prog
+public meta import Rel.Programs.Detab
+public meta import Rel.Lang.Laws.Prog
 
 @[expose] public section
 

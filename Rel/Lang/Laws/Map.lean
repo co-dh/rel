@@ -3,6 +3,9 @@ module
 public import Rel.Lang.Den
 public import Rel.Lang.Laws.FoldUP
 public import Rel.Core.Step
+public meta import Rel.Lang.Den
+public meta import Rel.Lang.Laws.FoldUP
+public meta import Rel.Core.Step
 
 @[expose] public section
 

@@ -5,6 +5,11 @@ public import Rel.Run.Lang.Embed
 public import Rel.Lang.GenSound
 public import Rel.Lang.Hom
 public import Rel.Lang.Laws.Prog
+public meta import Rel.Lang.RelAttr
+public meta import Rel.Run.Lang.Embed
+public meta import Rel.Lang.GenSound
+public meta import Rel.Lang.Hom
+public meta import Rel.Lang.Laws.Prog
 
 @[expose] public section
 

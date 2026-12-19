@@ -12,6 +12,18 @@ public import Rel.Lang.Laws.Map
 public import Rel.Lang.Laws.EstUnion
 public import Rel.Lang.Laws.Bag
 public import Mathlib.Data.List.Sections
+public meta import Rel.Lang.Hom
+public meta import Rel.Core.Allegory
+public meta import Rel.Core.Power
+public meta import Rel.Lang.RelAttr
+public meta import Rel.Lang.Laws.Power
+public meta import Rel.Lang.Laws.FoldUP
+public meta import Rel.Lang.Laws.AopA5_3
+public meta import Rel.Lang.Laws.Absorb
+public meta import Rel.Lang.Laws.Map
+public meta import Rel.Lang.Laws.EstUnion
+public meta import Rel.Lang.Laws.Bag
+public meta import Mathlib.Data.List.Sections
 
 @[expose] public section
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.

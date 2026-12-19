@@ -3,6 +3,9 @@ module
 public import Rel.Lang.RelCompile
 public import Rel.Lang.TestFrameApp
 public import Rel.Programs.FrameJoinCalc.Compile
+public meta import Rel.Lang.RelCompile
+public meta import Rel.Lang.TestFrameApp
+public meta import Rel.Programs.FrameJoinCalc.Compile
 
 @[expose] public section
 

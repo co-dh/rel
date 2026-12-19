@@ -3,6 +3,9 @@ module
 public import Rel.Run.Table
 public import Rel.Run.Lang.Embed
 public import Rel.Lang.GenSound
+public meta import Rel.Run.Table
+public meta import Rel.Run.Lang.Embed
+public meta import Rel.Lang.GenSound
 
 @[expose] public section
 /-! `schema S from "dir"` (`doc/dataframe-design.zh.typ` F1): a table directory written with its `.d` (`Table.write`),

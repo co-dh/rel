@@ -1,8 +1,4 @@
-module
-
-public import Rel.Programs.CSP.Compile
-
-@[expose] public section
+import Rel.Programs.CSP.Compile
 
 /-! # Sudoku path consistency (AIMA §6.2.3), 9×9
 

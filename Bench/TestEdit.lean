@@ -1,9 +1,5 @@
-module
-
-public import Bench.Edit
-public import Rel.Lang.TestEdit
-
-@[expose] public section
+import Bench.Edit
+import Rel.Lang.TestEdit
 
 /-! The string edit at length ≤ 2 (`Bench.Edit`): the specification `Λ(edit°) est(R)` and the tabulation `mle` on
     every pair of strings of length ≤ 2 over `{a,b}`, their lengths against `Rel.Lang.TestEdit.cost`, the

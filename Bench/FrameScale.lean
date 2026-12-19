@@ -1,8 +1,4 @@
-module
-
-public import Rel.Lang.TestFrameScale.Compile
-
-@[expose] public section
+import Rel.Lang.TestFrameScale.Compile
 
 rel_module
 

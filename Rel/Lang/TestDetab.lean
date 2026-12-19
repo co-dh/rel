@@ -1,6 +1,7 @@
 module
 
 public import Rel.Programs.Detab.Compile
+public meta import Rel.Programs.Detab.Compile
 
 @[expose] public section
 

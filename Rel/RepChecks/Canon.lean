@@ -1,9 +1,4 @@
-module
-
-public import Rel.RepCanon
-public meta import Rel.Run.Canon
-
-@[expose] public section
+import Rel.RepCanon
 
 /-! The `#guard` checks of `Rel.RepCanon`, kept outside the module: a `#guard` runs compiled code, whose IR a `module` does not export (PLAN perf9e). -/
 

@@ -1,8 +1,4 @@
-module
-
-public import Rel.Kernel.Coc
-
-@[expose] public section
+import Rel.Kernel.Coc
 
 /-! Every name in the run-only linter's tables is a declaration: a renamed one would otherwise drop out of the refused
 set or the allowed one silently. `run_meta` and not `#guard`, which cannot read the environment. -/

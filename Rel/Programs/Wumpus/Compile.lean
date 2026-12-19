@@ -3,6 +3,9 @@ module
 public import Rel.Lang.RelCompile
 public import Rel.Programs.Wumpus
 public import Rel.Programs.Prelude.Lean.Compile
+public meta import Rel.Lang.RelCompile
+public meta import Rel.Programs.Wumpus
+public meta import Rel.Programs.Prelude.Lean.Compile
 
 @[expose] public section
 

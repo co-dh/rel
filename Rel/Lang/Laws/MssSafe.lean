@@ -2,6 +2,8 @@ module
 
 public import Rel.Lang.Laws.MssFuse
 public import Rel.Lang.Laws.Ysum
+public meta import Rel.Lang.Laws.MssFuse
+public meta import Rel.Lang.Laws.Ysum
 
 @[expose] public section
 

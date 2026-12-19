@@ -1,9 +1,5 @@
-module
-
-public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile
-
-@[expose] public section
+import Rel.Lang.RelCompile
+import Rel.Programs.Prelude.Lean.Compile
 
 /-! # Quicksort
 
