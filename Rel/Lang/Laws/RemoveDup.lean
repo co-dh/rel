@@ -214,6 +214,110 @@ theorem least_unique {p : List α} {L : α → Prop} {a b : List α} (ha : Least
   · exact (before_asymm h h').elim
 
 
+open Classical in
+/-- the stack without its top run of letters above `c` still to come -/
+noncomputable def pop (st : List α) (c : α) (R : α → Prop) : List α :=
+  (st.reverse.dropWhile fun t => decide (c < t ∧ R t)).reverse
+open Classical in
+/-- one letter `c` with the letters `R` still to come: skip it when on the stack, else pop and push it -/
+noncomputable def stepF (st : List α) (c : α) (R : α → Prop) : List α := if c ∈ st then st else pop st c R ++ [c]
+
+omit [LinearOrder α] in
+theorem dropWhile_head (P : α → Bool) : ∀ (l : List α) e D, l.dropWhile P = e :: D → P e = false
+  | [], e, D, h => by simp at h
+  | x :: l, e, D, h => by
+    by_cases hx : P x = true
+    · simp [hx] at h
+      exact dropWhile_head P l e D h
+    · simp [hx] at h
+      exact h.1 ▸ (by simpa using hx)
+
+omit [LinearOrder α] in
+theorem takeWhile_mem (P : α → Bool) : ∀ (l : List α) x, x ∈ l.takeWhile P → P x = true
+  | [], x, h => by simp at h
+  | y :: l, x, h => by
+    by_cases hy : P y = true
+    · simp only [List.takeWhile_cons, hy, ite_true, List.mem_cons] at h
+      rcases h with rfl | h
+      · exact hy
+      · exact takeWhile_mem P l x h
+    · simp [hy] at h
+
+omit [LinearOrder α] in
+theorem dropWhile_app (P : α → Bool) : ∀ (a b : List α), (∀ t ∈ a, P t = true) →
+    (∀ e b', b = e :: b' → P e = false) → (a ++ b).dropWhile P = b
+  | [], [], _, _ => rfl
+  | [], e :: b', _, hb => List.dropWhile_cons_of_neg (by simp [hb e b' rfl])
+  | t :: a, b, ha, hb => by
+    rw [List.cons_append, List.dropWhile_cons_of_pos (ha t (List.mem_cons_self ..))]
+    exact dropWhile_app P a b (fun t ht => ha t (List.mem_cons_of_mem _ ht)) hb
+
+open Classical in
+theorem pop_split (st : List α) (c : α) (R : α → Prop) : ∃ q, st = pop st c R ++ q ∧ (∀ t ∈ q, c < t ∧ R t) ∧
+    ∀ m0 e, pop st c R = m0 ++ [e] → ¬ (c < e ∧ R e) := by
+  refine ⟨(st.reverse.takeWhile fun t => decide (c < t ∧ R t)).reverse, ?_, ?_, ?_⟩
+  · unfold pop
+    rw [← List.reverse_append, List.takeWhile_append_dropWhile, List.reverse_reverse]
+  · intro t ht
+    simpa using takeWhile_mem _ _ t (List.mem_reverse.1 ht)
+  · intro m0 e h
+    unfold pop at h
+    have h2 : st.reverse.dropWhile (fun t => decide (c < t ∧ R t)) = e :: m0.reverse := by
+      have := congrArg List.reverse h
+      simpa using this
+    simpa using dropWhile_head _ _ _ _ h2
+
+open Classical in
+/-- the split of `pop` is the only one: a top run above `c` still to come, under a letter that is not -/
+theorem pop_unique {st m q : List α} {c : α} {R : α → Prop} (hst : st = m ++ q) (hq : ∀ t ∈ q, c < t ∧ R t)
+    (hm : ∀ m0 e, m = m0 ++ [e] → ¬ (c < e ∧ R e)) : m = pop st c R := by
+  unfold pop
+  rw [hst, List.reverse_append, dropWhile_app _ _ _ (fun t ht => by simpa using hq t (List.mem_reverse.1 ht))
+    (fun e b' h => by simpa using hm b'.reverse e (by simpa using congrArg List.reverse h)), List.reverse_reverse]
+
+theorem least_step {p st : List α} {R : α → Prop} {c : α} (h : Least p (fun t => t = c ∨ R t) st) :
+    Least (p ++ [c]) R (stepF st c R) := by
+  by_cases hc : c ∈ st
+  · rw [stepF, if_pos hc]
+    exact least_mem h hc
+  · rw [stepF, if_neg hc]
+    obtain ⟨q, hst, hq, hm⟩ := pop_split st c R
+    rw [hst] at h
+    exact least_pop h (hst ▸ hc) hq hm
+
+/-- the step's output is a candidate of the stack and the letter -/
+theorem step_cand {p st : List α} {R : α → Prop} {c : α} (h : Least p (fun t => t = c ∨ R t) st) :
+    Cand (st ++ [c]) R (stepF st c R) := by
+  have hn := (least_step h).1.2.1
+  by_cases hc : c ∈ st
+  · rw [stepF, if_pos hc]
+    refine And.intro (List.sublist_append_left _ _) (And.intro h.1.2.1 fun a ha _ => ?_)
+    rcases List.mem_append.1 ha with ha | ha
+    · exact ha
+    · exact List.mem_singleton.1 ha ▸ hc
+  · rw [stepF, if_neg hc] at hn ⊢
+    obtain ⟨q, hst, hq, -⟩ := pop_split st c R
+    refine And.intro ?_ (And.intro hn fun a ha hR => ?_)
+    · conv => rhs; rw [hst]
+      exact (List.sublist_append_left _ q).append (List.Sublist.refl [c])
+    rcases List.mem_append.1 ha with ha | ha
+    · rw [hst] at ha
+      rcases List.mem_append.1 ha with ha | ha
+      · exact List.mem_append_left _ ha
+      · exact absurd (hq a ha).2 hR
+    · exact List.mem_append_right _ ha
+
+/-- a least candidate of `P` that is a candidate of `Q`, whose candidates are `P`'s, is `Q`'s least -/
+theorem least_sub {P Q st : List α} {L : α → Prop} (h : Least P L st) (hQ : Cand Q L st)
+    (hs : ∀ z, Cand Q L z → Cand P L z) : Least Q L st :=
+  And.intro hQ fun z hz => h.2 z (hs z hz)
+
+/-- a least candidate is its own least candidate -/
+theorem least_self {p u : List α} {L : α → Prop} (h : Least p L u) : Least u L u :=
+  least_sub h (And.intro (List.Sublist.refl u) (And.intro h.1.2.1 fun a ha _ => ha))
+    fun z hz => And.intro (hz.1.trans h.1.1) (And.intro hz.2.1 fun a ha hL => hz.2.2 a (h.1.2.2 a ha hL) hL)
+
+
 theorem lex_cons_iff {β : Type} {r : β → β → Prop} {a b : β} {l l' : List β} :
     List.Lex r (a :: l) (b :: l') ↔ r a b ∨ a = b ∧ List.Lex r l l' := by
   constructor
