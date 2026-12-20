@@ -1,28 +1,35 @@
-# DEN-S5b handoff
+# DEN-S5c handoff
 
-## Done (commits on worktree-agent-a0f90b21f64ecec14)
-- 374122b 1a: n.d.s compiled in reifyDef right after addDecl (RelCompile.lean, compileDecls, error = definition's error).
-- 698a49a 2a: Tm.spine / Tm.spine_eq / Tm.expand / Tm.expand_den in Rel/Lang/Plan.lean; planAt false on .arg/.call applies
-  Tm.expand (rule L: all args given, each param used <= 1, no capture; via Tm.den_call). Probe prints both terms.
-- 46f8373 2b: Rel/Lang/Hom.lean domRow_den, ranRow_den: reify reads Prog.dom/ran as the rows (leafLaws keyed by dom/ran).
-- 5d76ee3 pins: stale "no ...den" warnings deleted; remaining reify gaps (other agents' classes) pinned as errors;
-  stale option rel_compile.src dropped (Prefix, AnyPull).
+Branch worktree-agent-a84a2ca2c26c550ee. Base 0da1863 (DEN-S5b) + merge of DEN-LIFT 8c67552.
 
-## Census (REL_PLAN_DIFF, /data/tmp/densteps/s5b-9.log, 71 modules, valid run): 324 same of 659 rows (s5b-2: 241/694).
-Pinned modules rebuilt later without the probe: rerun the 71-module build with REL_PLAN_DIFF after the next
-Plan/RelCompile edit to get a full census; compare per definition name.
+## Done
+- Merge DEN-LIFT: conflicts only in #guard_msgs pins of 10 test modules; kept S5b's pins (diff vs 8c67552 is pins only).
+- Census after the merge, before any switch (REL_PLAN_DIFF, /data/tmp/densteps/s5c-1.diff, build log
+  /data/tmp/job/s5c-1.log, 71 modules): 443 same / 1152 rows, 222 "no s", rest DIFF (mostly build's prelude
+  expansion and uni|id wraps vs plan's calls).
+- Switch (WIP, red): Embed.define takes `run : Name → Expand.Read → MetaM Expand.Read`, applied to the read before
+  certify/emit. #rel_compile passes: reifyAll (objects now from the read, no Expand.reread) then Reify.planRun, which
+  replaces each closed definition x with n.x.s by `(n.x.s).plan` evaluated (top objects must agree, else an error
+  naming x). A definition reify does not read keeps build's term (its reify error names it).
 
-## Left (diff classes, plan vs build, examples in /data/tmp/densteps/s5b-7.log, s5b-8.log)
-- conv: planAt false (.conv R) gives the unplanned R to convTm, so calls under conv are never expanded
-  (TestFloatObj.aConv: build (conv val), plan (conv (call a val))). Fix needs (R.planAt false).ConvOK, i.e. WF kept by planAt.
-- comp association: build nests left, plan right (TestGenericLit.pc, TestFloatObj.d).
-- kept call name: build `call f`, plan `call Rel.Lang.Test.arithLifted.f` (check the generator's shared-code lookup).
-- Tm.expand lacks build's `!calls` and `!xs.isEmpty` guards: check rows where build keeps a call and plan does not.
-- var numbering (TestFloatObj.both: build var 2 var 3, plan var 0 var 1); star row vs mu (fixpoints.rs); setify vs conv elems.
-- universe cuts (decision G): build adds uni|id around arithmetic and mu bodies; plan has none. Stage 3.
-- 1b cmpRows: reify reads «<» U as arg (prim <) U directly; the cmpRows pattern only arises from build's prelude expansion.
-- 1d / 4 BLOCKED: Prelude/Lean.lean -> Laws.Prog -> Hom -> Laws.Elems -> Den; Prog words are defined by Den.lean's
-  den functions (lamDen, elemsDen, nilDen, estDen, ordRelDen, ...), same file as rowDens/Prim.den/Tm.den. Needs Den.lean
-  split (den functions below, rowDens/Prim.den/Tm.den above Prelude.Lean).
-- 3: run term gen (plan s), delete build path; merge DEN-LIFT 8c67552 then; check its .top .id under G.
-- Probe REL_PLAN_DIFF (RelCompile.lean planDiff) is still in: delete or make a gate before merge.
+## Measured with run = gen (plan s)
+Probe: REL_PLAN_DIFF=<file> now logs inside Reify.planRun (before emit), one row per closed definition under its full
+name with build/plan shapes and `keys=` (plan term's demand); planDiff and its reread are deleted.
+Run s5c-3 (/data/tmp/job/s5c-3.log, /data/tmp/densteps/s5c-3.diff), 876 definitions: 426 same as build, 220 differ
+without demand, 114 differ and need keys (emit refuses: "needs keys"), 116 no s. 44 of 71 modules fail.
+emit throws at the first failing definition of a program, so the run-time class below is a lower bound.
+- needs keys, by cause (/data/tmp/densteps/s5c-3-keys.json, heuristic: a row in build's term missing from plan's):
+  - row read through its Prelude definition (plan's rule L expands the call; build runs the row): nil, setify, cat,
+    inits/tails, dom/ran, est, thinL, merge, snoc, ≤, < (≈70 definitions; selsort, quicksort, knapsack, blocks,
+    fixpoints, tardy, paragraph, listsLifted, literals …). Some "ran"/"dom" rows are build's own expansion, recheck.
+  - compiler `top id` with no universe (20): TestArcs.s, foldsLifted.δ, Arith r ds As, TestLiftDiv rdK ldK rdBody …
+  - build's universe only (24): TestSum.jc, TestArcs uV uD, literals.lx, Arith euclid ten, TestLiftDiv.sdK, tardy.X …
+- run-time "a leaf on demand ran with its domain unknown" (16 definitions seen): Rel.Lang.TestSymDiv.prog.byDef, Rel.Lang.TestFixCata.prog.y, Rel.Lang.Test.arithLifted.prog.fF, Rel.Programs.circuit.prog.I, Rel.Lang.Test.objVars.prog.a₁, Rel.Lang.TestUnbounded.prog.ps, Rel.Lang.Test.square.prog.z, Rel.Lang.Test.kernRows5.prog.i1, Rel.Lang.Test.kernT68.prog.f4, Rel.Lang.Test.kernT9.prog.l1, Rel.Programs.allBy.prog.outDiv, Rel.Programs.sudokuac.prog.s₀, Rel.Lang.TestDemand.prog.iasc, Rel.Lang.TestRelCompile.prog.leastL, Rel.Lang.TestAsc.prog.as, Rel.Programs.tex.prog.cands
+- Failing modules (44): Rel.Lang.TestSymDiv Rel.Programs.Prefix Rel.Lang.TestFixCata Rel.Lang.TestSum Rel.Lang.TestArcs Rel.Lang.TestLPlus Rel.Lang.Test.ArithLifted Rel.Programs.Circuit Rel.Lang.TestFrameText Rel.Programs.Wumpus.Compile Rel.Lang.Test.ObjVars Rel.Lang.Test.ListsLifted Rel.Lang.TestUnbounded Rel.Lang.Test.Fixpoints Rel.Lang.Test.AC Rel.Lang.Test.Kern2 Rel.Lang.Test.FixTree Rel.Lang.Test.Literals Rel.Lang.Test.KernRows Rel.Lang.TestLiftDiv Rel.Lang.Test.Arith Rel.Lang.Test.Kern68 Rel.Lang.Test.FoldsLifted Rel.Lang.Test.Kern9 Rel.Programs.AllBy Rel.Programs.SudokuAC.Compile Rel.Lang.TestDemand Rel.Lang.TestTopProd Rel.Programs.Tardy Rel.Programs.JobShop Rel.Lang.TestRelCompile Rel.Lang.TestAsc Rel.Programs.Detab.Compile Rel.Programs.Knapsack.Compile Rel.Programs.Selsort Rel.Programs.FrameCalc.Compile Rel.Programs.Tex Rel.Programs.Paragraph.Compile Rel.Programs.Domino Rel.Programs.Edit.Compile Rel.Programs.Blocks.Compile Rel.Programs.Quicksort Rel.Programs.PartyCalc.Compile Rel.Programs.Chess
+
+## Left
+- Decide per G-leaf/G-keys instance: the program writes X.U where it relied on build's wrap, or (for a ⊤ the
+  compiler introduces, LIFT's .top .id) change the rule. Read the first instance's plan term (probe line in s5c-2.diff).
+- Then: pins from real output, delete REL_PLAN_DIFF probe (RelCompile planDiff), delete build path for
+  #rel_compile closed defs; Once bodies (os, parametric defs) and text rel_program still run build's terms.
+- Plan rewrites not started: comp association, expand guards, conv after plan (needs planAt keeps WF), star vs mu.

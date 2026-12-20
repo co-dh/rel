@@ -1434,17 +1434,8 @@ meta def addDen (d : Name) (src : Src) : MetaM Unit := do
 
 /-- Each relation definition of `ds`, in order, read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`) and given
     its `d.den` (`addDen`); an earlier one is cited at its calls. The definitions no rule reads, each with the error. -/
-meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × MessageData)) := do
+meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) (objs : Objs) : MetaM (List (Name × MessageData)) := do
   let leaves ← leafLaws
-  let cache ← IO.mkRef (none : Option Objs)
-  let objs : MetaM Objs := do
-    if let some o ← cache.get then return o
-    let r ← match ← Expand.reread n (check := false) with
-      | .ok r => pure r
-      | .error ε => throwError "#rel_compile reify: the program {n} read again for its objects: {ε.msg}"
-    let (_, _, _, _, o, _) := r
-    cache.set (some o)
-    return o
   let mut srcs : NameMap Src := {}
   let mut gaps := []
   for d in ds do
@@ -1452,51 +1443,49 @@ meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name �
     unless (← forallTelescope i.type fun _ t => pure (t.consumeMData.isAppOf ``Hom)) do continue
     let st ← saveState
     try
-      let src ← reifyDef srcs leaves ps objs (n ++ d.replacePrefix n.getPrefix .anonymous) d
+      let src ← reifyDef srcs leaves ps (pure objs) (n ++ d.replacePrefix n.getPrefix .anonymous) d
       srcs := srcs.insert d src
       unless (← getEnv).contains (d ++ `den) do addDen d src
     catch ex => st.restore; gaps := gaps ++ [(d, ex.toMessageData)]
   return gaps
 
-/-- Measurement (`REL_PLAN_DIFF=1`, temporary): each reified definition's `(n.d.s).plan` against the body
-    `build` gave it (a statement's term, or a `Once` at its placeholders), the first differing node appended to
-    /data/tmp/densteps/plan-diff.log. -/
-meta def planDiff (n : Name) : MetaM Unit := do
-  let env ← getEnv
-  let reg := Expand.relRegistry.getState env
+/-- A term to depth `d` as its constructors (a row by its symbol, a call by its constant), for the measurement. -/
+meta def shape (ctors : List Name) : Nat → Res → String
+  | 0, _ => "…"
+  | d + 1, ⟨_, _, t⟩ =>
+    let hd := match t with
+      | .prim r => s!"prim {r.sym}" | .call _ c _ _ _ => s!"call {c}" | .var k => s!"var {k}"
+      | t => (ctors.getD t.ctorIdx .anonymous).lastComponentAsString
+    if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (shape ctors d))})"
+
+/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` reified as `n.x.s` runs
+    `(n.x.s).plan`, the term `x.den` is about; one reify does not read keeps the read's term, and its error names it.
+    `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
+meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
+  let (ds, rest) := r
+  let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
-  let some path ← IO.getEnv "REL_PLAN_DIFF" | return
-  let h ← IO.FS.Handle.mk path .append
-  let .ok r ← Expand.reread n (check := false) | h.putStrLn s!"{n}: reread failed"
-  let (ds, _) := r
-  let one (c : Name) (args : List Lean.Expr) (w : Res) : MetaM Unit := do
+  let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
+  let ds ← ds.mapM fun (x, w) => do
+    let c := Parse.constOf n x
     let s := c ++ `s
-    unless env.contains s do h.putStrLn s!"{n} {c}: no s"; return
-    let ar ← forallTelescope (← getConstInfo s).type fun xs _ => pure xs.size
-    let sv := mkAppN (mkConst s) (args.take ar).toArray
-    let (``Tm, #[A, B]) := (← whnfR (← inferType sv)).getAppFnArgs | h.putStrLn s!"{n} {c}: generic, args {args.length}"; return
-    let o' := mkConst ``Obj
+    unless (← getEnv).contains s do
+      if let some h := log then h.putStrLn s!"{c}: no s"
+      return (x, w)
+    let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
+      | throwError "#rel_compile: `{x}` is closed, but {s} is no closed term `Tm A B`"
     let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
-      (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B sv)
-    let v ← try (unsafe evalExpr Res (mkConst ``Res) e) catch ex => do
-      h.putStrLn s!"{n} {c}: eval {← ex.toMessageData.toString}"; return
-    let v : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
-    let nm (i : Nat) := (ctors.getD i .anonymous).lastComponentAsString
-    -- each term to depth 6 as its constructors (a row by its symbol, a call by its constant)
-    let rec sh : Nat → Res → String
-      | 0, _ => "…"
-      | d + 1, ⟨_, _, t⟩ =>
-        let hd := match t with | .prim r => s!"prim {r.sym}" | .call _ c _ _ _ => s!"call {c}" | .var k => s!"var {k}" | t => nm t.ctorIdx
-        if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (sh d))})"
-    let line := match Expand.Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] w v with
-      | .ok none => "same"
-      | .ok (some d) => s!"DIFF {d}\n  build {sh 6 w}\n  plan  {sh 6 v}"
-      | .error e => s!"ERR {e}"
-    h.putStrLn s!"{n} {c}: {line}"
-  for (x, w) in ds do one (Parse.constOf n x) [] w
-  for (_, o) in reg.calls do
-    unless n.isPrefixOf o.const do continue
-    one o.const (o.ph.map fun a => Expand.oE (.atom a)) o.res
+      (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B (mkConst s))
+    let v ← unsafe evalExpr Res (mkConst ``Res) e
+    unless v.1 == w.1 && v.2.1 == w.2.1 do
+      throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
+    let p : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
+    if let some h := log then
+      let d := match Expand.Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] w p with
+        | .ok none => "same" | .ok (some d) => s!"DIFF {d}" | .error e => s!"ERR {e}"
+      h.putStrLn s!"{c}: {d} keys={p.2.2.dem Dem.empty []}\n  build {shape ctors 6 w}\n  plan  {shape ctors 6 p}"
+    return (x, p)
+  return (ds, rest)
 
 end Reify
 
@@ -1549,12 +1538,15 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
-    Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites)
+    -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`), read before the program runs
+    -- `(prog.d.s).plan` (`planRun`); one no rule reads is an error at it
+    let gaps ← IO.mkRef []
+    Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := fun n r => do
+      gaps.set (← Reify.reifyAll n ps keep r.2.2.2.2.1)
+      Reify.planRun n r)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
-    -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`); one no rule reads is an error at it
-    for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
+    for (c, why) in ← gaps.get do
       logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
-    if (← IO.getEnv "REL_PLAN_DIFF").isSome then liftTermElabM (Reify.planDiff ((← getCurrNamespace) ++ stx[1].getId))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
