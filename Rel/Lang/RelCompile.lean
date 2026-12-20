@@ -6,6 +6,7 @@ module
 -- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
 public import Rel.Lang.LitDen
 public import Rel.Lang.Plan
+public meta import Rel.Lang.Plan
 
 -- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
  public meta import Lean.Data.OpenDecl public meta import Lean.AddDecl public meta import Rel.Kernel.Value public meta import Lean.MetavarContext public meta import Rel.Run.Lang.Schema public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Lean.ReducibilityAttrs public meta import Lean.ResolveName public meta import Lean.Data.KVMap public meta import Lean.Syntax public meta import Lean.Expr public meta import Std.Data.TreeMap.Basic public meta import Lean.Util.FindExpr public meta import Lean.Util.FoldConsts public meta import Rel.Run.Lang.Parse public meta import Lean.Level public meta import Rel.Run.Arith public meta import Rel.Lang.RelAttr public meta import Lean.Meta.AppBuilder public meta import Rel.Run.Core public meta import Lean.Data.DeclarationRange public meta import Lean.Meta.ForEachExpr public meta import Rel.Run.Lang.Elab public meta import Lean.DeclarationRange public meta import Rel.Run.Lang.Syntax public meta import Lean.Declaration public meta import Lean.Meta.InferType public meta import Lean.Meta.FunInfo public meta import Lean.Util.ReplaceExpr public meta import Lean.Meta.CtorRecognizer public meta import Lean.Util.MonadBacktrack public meta import Lean.Elab.Command.Scope public meta import Lean.Data.Position public meta import Lean.Data.PersistentHashMap public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Lean.Compiler.NoncomputableAttr public meta import Lean.Meta.Instances public meta import Lean.EnvExtension public meta import Std.Data.TreeSet.Basic public meta import Lean.Meta.Tactic.Simp.Simproc public meta import Lean.Util.Recognizers public meta import Lean.CoreM public meta import Lean.MonadEnv public meta import Lean.Meta.Tactic.Simp.SimpTheorems public meta import Std.Data.HashMap.Basic public meta import Lean.Data.Name public meta import Lean.ToExpr public meta import Lean.Log public meta import Lean.Data.Options public meta import Lean.Data.NameMap.Basic public meta import Lean.LocalContext public meta import Lean.Environment public meta import Lean.Util.Trace public meta import Lean.Meta.Transform public meta import Lean.Exception public meta import Lean.Elab.Command public meta import Lean.Meta.WHNF public import Rel.Lang.Laws.Lambek public meta import Rel.Lang.Laws.Lambek @[expose] public section
@@ -1449,6 +1450,39 @@ meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name �
     catch ex => st.restore; gaps := gaps ++ [(d, ex.toMessageData)]
   return gaps
 
+/-- Measurement (`REL_PLAN_DIFF=1`, temporary): each reified definition's `(n.d.s).plan` against the body
+    `build` gave it (a statement's term, or a `Once` at its placeholders), the first differing node appended to
+    /data/tmp/densteps/plan-diff.log. -/
+meta def planDiff (n : Name) : MetaM Unit := do
+  let env ← getEnv
+  let reg := Expand.relRegistry.getState env
+  let ctors := (← getConstInfoInduct ``Tm).ctors
+  let h ← IO.FS.Handle.mk "/data/tmp/densteps/plan-diff.log" .append
+  let .ok r ← Expand.reread n (check := false) | h.putStrLn s!"{n}: reread failed"
+  let (ds, _) := r
+  let one (c : Name) (args : List Lean.Expr) (w : Res) : MetaM Unit := do
+    let s := c ++ `s
+    unless env.contains s do h.putStrLn s!"{n} {c}: no s"; return
+    let ar ← forallTelescope (← getConstInfo s).type fun xs _ => pure xs.size
+    try compileDecls #[s] catch ex => h.putStrLn s!"{n} {c}: compile {← ex.toMessageData.toString}"; return
+    let sv := mkAppN (mkConst s) (args.take ar).toArray
+    let (``Tm, #[A, B]) := (← whnfR (← inferType sv)).getAppFnArgs | h.putStrLn s!"{n} {c}: generic, args {args.length}"; return
+    let o' := mkConst ``Obj
+    let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
+      (.lam `B o' (mkApp2 (mkConst ``Tm) A (.bvar 0)) .default) B sv)
+    let v ← try (unsafe evalExpr Res (mkConst ``Res) e) catch ex => do
+      h.putStrLn s!"{n} {c}: eval {← ex.toMessageData.toString}"; return
+    let v : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
+    let line := match Expand.Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] w v with
+      | .ok none => "same"
+      | .ok (some d) => s!"DIFF {d}"
+      | .error e => s!"ERR {e}"
+    h.putStrLn s!"{n} {c}: {line}"
+  for (x, w) in ds do one (Parse.constOf n x) [] w
+  for (_, o) in reg.calls do
+    unless n.isPrefixOf o.const do continue
+    one o.const (o.ph.map fun a => Expand.oE (.atom a)) o.res
+
 end Reify
 
 /-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it, run as `rel_program n` runs, in the
@@ -1505,6 +1539,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`); one no rule reads is an error at it
     for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
       logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
+    if (← IO.getEnv "REL_PLAN_DIFF") == some "1" then liftTermElabM (Reify.planDiff ((← getCurrNamespace) ++ stx[1].getId))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
