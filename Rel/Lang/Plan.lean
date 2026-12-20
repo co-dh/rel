@@ -98,7 +98,8 @@ theorem Tm.expand_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.expand.den ρ = t.
     its parts are planned and a converse stays a node. -/
 def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | false, _, _, .comp R S => Tm.compPlanL (R.planAt false) (S.planAt false)
-  | false, _, _, .conv R => match convTm Dem.closed [] R with
+  -- `R` planned first, so its rewrites run on the term the converse is taken of, never under a converse unseen
+  | false, _, _, .conv R => match convTm Dem.closed [] (R.planAt false) with
     | .ok u => u
     | .error _ => .conv (R.planAt false)
   | false, _, _, .meet R S => .meet (R.planAt false) (S.planAt false)
@@ -212,6 +213,312 @@ theorem Tm.compPlanL_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
   | comp u w ihu _ => rw [Tm.compPlanL, Tm.compPlan_den, ihu t]; exact Relation.comp_assoc
   | _ => exact Tm.compPlan_den ρ _ _
 
+/-! Planning keeps `Tm.WF`, so the converse of a planned term is `convTm`'s (`Tm.WF.convOK`). -/
+
+theorem Tm.WF.prim_find {A B : Obj} {s : String} {r : Prim} (h : Prim.find? s = some r) : (Tm.prim (A := A) (B := B) r).WF := by
+  have e : r.sym = s := by simpa using List.find?_some h
+  show Prim.find? r.sym = some r; rw [e, h]
+
+theorem Tm.subst_WF (σ : Subst) (hσ : ∀ j C D x, σ j C D = some x → x.WF) :
+    ∀ (hd : Bool) {A B : Obj} (t : Tm A B), t.WF → (t.subst σ hd).WF := by
+  intro hd A B t ht
+  induction t generalizing σ hd with
+  | var k =>
+    simp only [Tm.subst]; split
+    · trivial
+    · cases e : σ k _ _ with
+      | none => trivial
+      | some x => exact hσ _ _ _ _ e
+  | nu k S b ihS ihb | mu k w n b ihb | hylo k w b ihb =>
+    first
+      | exact ⟨ihS σ hσ _ ht.1, ihb _ (fun j C D x e => by simp only [Subst.erase] at e; split at e; cases e; exact hσ _ _ _ _ e) _ ht.2⟩
+      | exact ihb _ (fun j C D x e => by simp only [Subst.erase] at e; split at e; cases e; exact hσ _ _ _ _ e) _ ht
+  | comp _ _ ihR ihS | meet _ _ ihR ihS | join _ _ ihR ihS | diff _ _ ihR ihS | pair _ _ ihR ihS
+  | fold _ _ ihR ihS | foldr _ _ ihR ihS | arg _ _ ihR ihS => exact ⟨ihR σ hσ _ ht.1, ihS σ hσ _ ht.2⟩
+  | ldiv _ _ _ _ ihR ihS ihU ihV | rdiv _ _ _ _ ihR ihS ihU ihV =>
+    exact ⟨ihR σ hσ _ ht.1, ihS σ hσ _ ht.2.1, ihU σ hσ _ ht.2.2.1, ihV σ hσ _ ht.2.2.2⟩
+  | conv _ ih | top _ ih | lam _ ih => exact ih σ hσ _ ht
+  | _ => exact ht
+
+theorem Tm.spine_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.spine.1.WF ∧ ∀ y ∈ t.spine.2, y.2.2.WF := by
+  induction t with
+  | arg f x ihf _ =>
+    obtain ⟨h1, h2⟩ := ihf h.1
+    refine ⟨h1, fun y hy => ?_⟩
+    simp only [Tm.spine, List.mem_append, List.mem_singleton] at hy
+    rcases hy with hy | rfl
+    · exact h2 y hy
+    · exact h.2
+  | _ => exact ⟨h, nofun⟩
+
+theorem Subst.args_WF : ∀ (ks : List Nat) (xs : List ((C D : Obj) × Tm C D)), (∀ y ∈ xs, y.2.2.WF) →
+    ∀ j C D x, Subst.args ks xs j C D = some x → x.WF
+  | [], _, _, _, _, _, _, hx => by cases hx; trivial
+  | _ :: _, [], _, _, _, _, _, hx => by cases hx; trivial
+  | k :: ks, ⟨C', D', x'⟩ :: xs, hs, j, C, D, x, hx => by
+    simp only [Subst.args] at hx; split at hx
+    · cases hx; split
+      · next hh => obtain ⟨rfl, rfl⟩ := hh; exact hs _ (List.mem_cons_self ..)
+      · trivial
+    · exact Subst.args_WF ks xs (fun y hy => hs y (List.mem_cons_of_mem _ hy)) j C D x hx
+
+theorem Tm.expand_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.expand.WF := by
+  unfold Tm.expand; split
+  · next ks c cv os b xs e =>
+    split
+    · have hs := t.spine_WF h; rw [e] at hs
+      exact Tm.subst_WF _ (Subst.args_WF ks xs hs.2) _ _ hs.1.2
+    · exact h
+  · exact h
+
+theorem Tm.fuseLam_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.fuseLam t u).WF := by
+  cases B <;> try exact ⟨ht, hu⟩
+  rename_i B
+  cases t <;> cases u <;> try exact ⟨ht, hu⟩
+  rename_i S R
+  cases R <;> try exact ⟨ht, hu⟩
+  rename_i M X
+  cases M <;> try exact ⟨ht, hu⟩
+  change Tm.WF (if B.flat = true then _ else _); split
+  · exact ⟨ht, hu.2⟩
+  · exact ⟨ht, hu⟩
+
+theorem Tm.setComp_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.setComp t u).WF := by
+  cases B <;> try exact Tm.fuseLam_WF _ _ ht hu
+  cases t <;> try exact Tm.fuseLam_WF _ _ ht hu
+  cases u <;> try exact Tm.fuseLam_WF _ _ ht hu
+  rename_i R
+  cases R <;> try exact Tm.fuseLam_WF _ _ ht hu
+  show Tm.WF (dite _ _ _); split
+  · next h => obtain ⟨rfl, -⟩ := h; exact ⟨ht, rfl⟩
+  · exact ⟨ht, hu⟩
+
+theorem Tm.topComp_WF {A B C : Obj} (V : Tm B B) (u : Tm B C) (hV : V.WF) (hu : u.WF) : (Tm.topComp (A := A) V u).WF := by
+  unfold Tm.topComp; split
+  · next h => subst h; cases V <;> first | exact hu | exact ⟨hV, hu⟩
+  · exact ⟨hV, hu⟩
+
+theorem Tm.compPlan_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.compPlan t u).WF := by
+  unfold Tm.compPlan; split
+  · exact hu
+  · split
+    · exact ⟨Tm.topComp_WF _ _ ht hu.1, hu.2⟩
+    · exact Tm.topComp_WF _ _ ht hu
+  · exact Tm.topComp_WF _ _ ht hu
+  · exact Tm.setComp_WF _ _ ht hu
+
+theorem Tm.compPlanL_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.compPlanL t u).WF := by
+  induction u generalizing A with
+  | comp u w ihu _ => exact Tm.compPlan_WF _ _ (ihu t ht hu.1) hu.2
+  | _ => exact Tm.compPlan_WF _ _ ht hu
+
+/-- A converse read through one projection (`Proj`) is `WF` where its term is. -/
+def Proj.WF {B A₁ A₂ : Obj} (p : Proj B A₁ A₂) : Prop := Sum.elim (fun z => z.WF) (fun z => z.WF) p
+
+theorem Proj.pre_WF {C B A₁ A₂ : Obj} {p : Tm C B} {x : Proj B A₁ A₂} (hp : p.WF) (hx : x.WF) : (Proj.pre p x).WF := by
+  cases x <;> exact ⟨hp, hx⟩
+
+theorem Proj.meet_WF {B A₁ A₂ : Obj} {x y : Proj B A₁ A₂} (hx : x.WF) (hy : y.WF) :
+    Sum.elim (fun t => t.WF) Proj.WF (Proj.meet x y) := by
+  cases x <;> cases y <;> first | exact ⟨hx, hy⟩ | exact ⟨hy, hx⟩
+
+/-- **`convTm` keeps `Tm.WF`**: every row it writes is a `prims` row (`Prim.find?`), every call it meets names no
+    converse (`WF`), so it throws there; one case per constructor, as `convTm_den`. -/
+theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.WF →
+    (∀ u, convTm δ ds t = .ok u → u.WF) ∧
+    (∀ A₁ A₂ (h : A = .prod A₁ A₂) p, convProj δ (h ▸ t) = .ok p → p.WF) := by
+  intro A B t δ ds ht
+  induction t generalizing δ ds with
+  | val _ | uni _ | zero | ldiv _ _ _ _ _ _ _ _ | rdiv _ _ _ _ _ _ _ _ | nu _ _ _ _ _ | mu _ _ _ _ _ | top _ _ | lam _ _
+  | mem | pi _ _ _ _ | foldr _ _ _ _ | fold _ _ _ _ | hylo _ _ _ _ | inl | inr | alpha _ _ | id | var _ | conv _ _ =>
+    refine ⟨fun u hu => ?_, ?_⟩
+    · rw [convTm.eq_def] at hu; split at hu
+      · cases hu; exact ht
+      · cases hu <;> first | exact ht | trivial
+    · intro A₁ A₂ h p hp; cases h <;> (dsimp only at hp; unfold convProj at hp; cases hp <;> trivial)
+  | outl | outr =>
+    refine ⟨fun u hu => ?_, fun A₁ A₂ h p hp => ?_⟩
+    · rw [convTm.eq_def] at hu; split at hu
+      · cases hu; exact ht
+      · cases hu
+    · cases h; dsimp only at hp; unfold convProj at hp; cases hp; trivial
+  | prim r =>
+    refine ⟨fun u hu => ?_, by intro A₁ A₂ h p hp; cases h; dsimp only at hp; unfold convProj at hp; cases hp⟩
+    rw [convTm.eq_def] at hu; split at hu
+    · cases hu; exact ht
+    · dsimp only at hu; split at hu
+      · next r' hr' => cases hu; obtain ⟨s, -, hs⟩ := Option.bind_eq_some_iff.mp hr'; exact Tm.WF.prim_find hs
+      · cases hu; exact ht
+  | call ks c cv os b ih =>
+    refine ⟨fun u hu => ?_, by intro A₁ A₂ h p hp; cases h; dsimp only at hp; unfold convProj at hp; cases hp⟩
+    obtain ⟨rfl, hb⟩ := ht
+    rw [convTm.eq_def] at hu; split at hu
+    · cases hu; exact ⟨rfl, hb⟩
+    · cases hu
+  | arg f x ihf _ =>
+    refine ⟨fun u hu => ?_, by intro A₁ A₂ h p hp; cases h; dsimp only at hp; unfold convProj at hp; cases hp⟩
+    rw [convTm.eq_def] at hu; split at hu
+    · cases hu; exact ht
+    · dsimp only at hu; split at hu
+      · cases hf : convTm δ (x.dem δ [] :: ds) f with
+        | error l => simp only [hf] at hu; cases hu
+        | ok f' =>
+          simp only [hf] at hu
+          cases f' <;> (have hu := Except.ok.inj hu; subst hu) <;>
+            first | exact ht | exact ⟨(ihf δ _ ht.1).1 _ hf, ht.2⟩
+      · cases hu
+  | comp R S ihR ihS =>
+    refine ⟨fun u hu => ?_, fun A₁ A₂ h p hp => ?_⟩
+    · rw [convTm.eq_def] at hu; split at hu
+      · cases hu; exact ht
+      cases hS : convTm δ [] S with
+      | error l => simp only [hS] at hu; cases hu
+      | ok s =>
+        cases hR : convTm δ [] R with
+        | error l => simp only [hS, hR] at hu; cases hu
+        | ok r => simp only [hS, hR] at hu; cases hu; exact ⟨(ihS δ [] ht.2).1 _ hS, (ihR δ [] ht.1).1 _ hR⟩
+    · cases h; dsimp only at hp; unfold convProj at hp
+      cases hS : convTm δ [] S with
+      | error l => simp only [hS] at hp; cases hp
+      | ok s =>
+        cases hR : convProj δ R with
+        | error l => simp only [hS, hR] at hp; cases hp
+        | ok x =>
+          simp only [hS, hR] at hp; cases hp
+          exact Proj.pre_WF ((ihS δ [] ht.2).1 _ hS) ((ihR δ [] ht.1).2 _ _ rfl x hR)
+  | join R S ihR ihS | diff R S ihR ihS =>
+    refine ⟨fun u hu => ?_, by intro A₁ A₂ h p hp; cases h; dsimp only at hp; unfold convProj at hp; cases hp⟩
+    rw [convTm.eq_def] at hu; split at hu
+    · cases hu; exact ht
+    cases hR : convTm δ [] R with
+    | error l => simp only [hR] at hu; cases hu
+    | ok r =>
+      cases hS : convTm δ [] S with
+      | error l => simp only [hS, hR] at hu; cases hu
+      | ok s => simp only [hS, hR] at hu; cases hu; exact ⟨(ihR δ [] ht.1).1 _ hR, (ihS δ [] ht.2).1 _ hS⟩
+  | @meet A' _ R S ihR ihS =>
+    have proj : ∀ A₁ A₂ (h : A' = .prod A₁ A₂) x y, convProj δ (h ▸ R) = .ok x → convProj δ (h ▸ S) = .ok y →
+        Sum.elim (fun t => t.WF) Proj.WF (Proj.meet x y) := fun A₁ A₂ h x y hx hy =>
+      Proj.meet_WF ((ihR δ [] ht.1).2 _ _ h x hx) ((ihS δ [] ht.2).2 _ _ h y hy)
+    refine ⟨fun u hu => ?_, fun A₁ A₂ h p hp => ?_⟩
+    · rw [convTm.eq_def] at hu; split at hu
+      · cases hu; exact ht
+      cases hR : convTm δ [] R with
+      | ok r =>
+        cases hS : convTm δ [] S with
+        | ok s => simp only [hR, hS] at hu; cases hu; exact ⟨(ihR δ [] ht.1).1 _ hR, (ihS δ [] ht.2).1 _ hS⟩
+        | error l =>
+          simp only [hR, hS] at hu
+          cases A' with
+          | prod A₁ A₂ =>
+            dsimp only at hu
+            cases hx : convProj δ R with
+            | error _ => simp [hx] at hu
+            | ok x =>
+              cases hy : convProj δ S with
+              | error _ => simp [hx, hy] at hu
+              | ok y =>
+                have w := proj _ _ rfl x y hx hy
+                cases hm : Proj.meet x y with
+                | inr _ => simp [hx, hy, hm] at hu
+                | inl t => simp only [hx, hy, hm] at hu; cases hu; rw [hm] at w; exact w
+          | _ => simp at hu
+      | error l =>
+        simp only [hR] at hu
+        cases A' with
+        | prod A₁ A₂ =>
+          dsimp only at hu
+          cases hx : convProj δ R with
+          | error _ => simp [hx] at hu
+          | ok x =>
+            cases hy : convProj δ S with
+            | error _ => simp [hx, hy] at hu
+            | ok y =>
+              have w := proj _ _ rfl x y hx hy
+              cases hm : Proj.meet x y with
+              | inr _ => simp [hx, hy, hm] at hu
+              | inl t => simp only [hx, hy, hm] at hu; cases hu; rw [hm] at w; exact w
+        | _ => simp at hu
+    · cases h; dsimp only at hp; unfold convProj at hp
+      cases hx : convProj δ R with
+      | error l => simp only [hx] at hp; cases hp
+      | ok x =>
+        cases hy : convProj δ S with
+        | error l => simp only [hx, hy] at hp; cases hp
+        | ok y =>
+          have w := proj _ _ rfl x y hx hy
+          cases hm : Proj.meet x y with
+          | inl _ => rw [hx, hy] at hp; dsimp only [Bind.bind, Except.bind] at hp; rw [hm] at hp; cases hp
+          | inr z => rw [hx, hy] at hp; dsimp only [Bind.bind, Except.bind] at hp; rw [hm] at hp; cases hp; rw [hm] at w; exact w
+  | @pair A' _ _ R S ihR ihS =>
+    have hd : Prim.find? domRow.sym = some domRow := rfl
+    have hRw := ht.1; have hSw := ht.2
+    refine ⟨fun u hu => ?_, fun A₁ A₂ h p hp => ?_⟩
+    · rw [convTm.eq_def] at hu; split at hu
+      · cases hu; exact ht
+      cases hR : convTm δ [] R with
+      | ok r =>
+        have hr := (ihR δ [] ht.1).1 _ hR
+        cases hS : convTm δ [] S with
+        | ok s =>
+          have hs := (ihS δ [] ht.2).1 _ hS
+          simp only [hR, hS] at hu; cases hu; simp only [Tm.WF, and_true, true_and, hr, hs]
+        | error l => simp only [hR, hS] at hu; cases hu; simp only [pairTest, Tm.dom, Tm.WF, and_true, true_and, hr, hd, hSw]
+      | error l =>
+        cases hS : convTm δ [] S with
+        | ok s =>
+          have hs := (ihS δ [] ht.2).1 _ hS
+          simp only [hR, hS] at hu; cases hu; simp only [pairTest, swapTm, Tm.dom, Tm.WF, and_true, true_and, hs, hd, hRw]
+        | error l' =>
+          simp only [hR, hS] at hu
+          cases A' with
+          | prod A₁ A₂ =>
+            dsimp only at hu
+            cases hx : convProj δ R with
+            | error _ => simp [hx] at hu
+            | ok x =>
+              cases hy : convProj δ S with
+              | error _ => simp [hx, hy] at hu
+              | ok y =>
+                have w := Proj.meet_WF (Proj.pre_WF (p := .outl) (by simp [Tm.WF]) ((ihR δ [] ht.1).2 _ _ rfl x hx))
+                  (Proj.pre_WF (p := .outr) (by simp [Tm.WF]) ((ihS δ [] ht.2).2 _ _ rfl y hy))
+                cases hm : Proj.meet (Proj.pre .outl x) (Proj.pre .outr y) with
+                | inr _ => simp [hx, hy, hm] at hu
+                | inl t => simp only [hx, hy, hm] at hu; cases hu; rw [hm] at w; exact w
+          | _ => simp at hu
+    · cases h; dsimp only at hp; unfold convProj at hp
+      cases hx : convProj δ R with
+      | error l => simp only [hx] at hp; cases hp
+      | ok x =>
+        cases hy : convProj δ S with
+        | error l => simp only [hx, hy] at hp; cases hp
+        | ok y =>
+          have w := Proj.meet_WF (Proj.pre_WF (p := .outl) (by simp [Tm.WF]) ((ihR δ [] ht.1).2 _ _ rfl x hx))
+            (Proj.pre_WF (p := .outr) (by simp [Tm.WF]) ((ihS δ [] ht.2).2 _ _ rfl y hy))
+          cases hm : Proj.meet (Proj.pre .outl x) (Proj.pre .outr y) with
+          | inl _ => rw [hx, hy] at hp; dsimp only [Bind.bind, Except.bind] at hp; rw [hm] at hp; cases hp
+          | inr z => rw [hx, hy] at hp; dsimp only [Bind.bind, Except.bind] at hp; rw [hm] at hp; cases hp; rw [hm] at w; exact w
+
+/-- **Planning keeps `Tm.WF`**, by the induction of `Tm.planAt_den`: each rewrite writes only `WF` parts. -/
+theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp).WF := by
+  induction t with
+  | comp R S ihR ihS => rintro (_ | _); exacts [Tm.compPlanL_WF _ _ (ihR h.1 false) (ihS h.2 false), h]
+  | conv R ih =>
+    rintro (_ | _)
+    · simp only [Tm.planAt]; split
+      · next u hu => exact (convTm_WF _ _ _ (ih h false)).1 u hu
+      · exact ih h false
+    · exact ih h true
+  | arg f x ihf ihx =>
+    rintro (_ | _); exacts [Tm.expand_WF _ ⟨ihf h.1 true, ihx h.2 false⟩, ⟨ihf h.1 true, ihx h.2 false⟩]
+  | call ks c cv os b ih => rintro (_ | _); exacts [Tm.expand_WF _ ⟨h.1, ih h.2 false⟩, ⟨h.1, ih h.2 false⟩]
+  | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
+  | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
+  | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
+    rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2.1 false, ihU h.2.2.1 false, ihV h.2.2.2 false⟩, h]
+  | top V ih | lam V ih | mu _ _ _ V ih | hylo _ _ V ih => rintro (_ | _); exacts [ih h false, h]
+  | _ => intro sp; cases sp <;> exact h
+
 /-- **Planning keeps the meaning**, of a term and, at a spine, of the row or call it applies: one induction on `Tm`,
     one case per constructor, each citing the law of its rewrite (`compPlanL_den`, `convTm_den`) or congruence. -/
 theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ : Val),
@@ -225,7 +532,8 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
     rintro (_ | _) ρ
     · refine ⟨?_, nofun⟩
       simp only [Tm.planAt]; split
-      · next u hu => exact ((convTm_den ρ R Dem.closed [] (Tm.WF.convOK (t := R) ρ h)).1 u hu).1
+      · next u hu =>
+        rw [((convTm_den ρ _ Dem.closed [] (Tm.WF.convOK ρ (R.planAt_WF h false))).1 u hu).1, (ih h false ρ).1]; rfl
       · simp only [Tm.den, (ih h false ρ).1]
     · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h true ρ).1],
         fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h true ρ).2 rfl ss]⟩
