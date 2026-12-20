@@ -13,7 +13,7 @@ open Rel Rel.Prog Rel.Prelude
 abbrev N : Obj := Obj.long
 def N.U : N ⟶ N := range 0 4
 def R : N ⟶ N := {(0, 1), (1, 2), (2, 3)}
-def c : N ⟶ N := Core.Rel.mu fun X => 𝟙 ⊔ R ≫ X
+def c : N ⟶ N := Core.Rel.mu fun X => N.U ≫ (𝟙 ⊔ R ≫ X)
 def cE : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)}
 -- `R*` (the prelude's `star`) against the hand-written `μ` and its value; `R°*` and `R*°` against its converse; `X`, a
 -- name of the program, is not captured by the `μ` of `(R X)*` (`star`)
@@ -23,13 +23,13 @@ def rcs : N ⟶ N := star R°
 def rsc : N ⟶ N := (star R)°
 def cc : N ⟶ N := c°
 def rx : N ⟶ N := star (R ≫ X)
-def rxMu : N ⟶ N := Core.Rel.mu fun Z => 𝟙 ⊔ R ≫ X ≫ Z
+def rxMu : N ⟶ N := Core.Rel.mu fun Z => N.U ≫ (𝟙 ⊔ R ≫ X ≫ Z)
 def rxE : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (2, 4)}
 -- the points with an infinite `R`-path: the rounds from `𝟙` written out, which stop changing at the second (`infPath`)
 abbrev M : Obj := Obj.long
 def M.U : M ⟶ M := range 0 5
 def Rm : M ⟶ M := {(0, 1), (1, 2), (2, 0), (3, 4)}
-def v : M ⟶ M := Core.Rel.nu fun X => 𝟙 ⊓ dom (Rm ≫ X)
+def v : M ⟶ M := Core.Rel.nu fun X => M.U ⊓ dom (Rm ≫ X)
 def x₁ : M ⟶ M := 𝟙 ⊓ dom (Rm ≫ 𝟙)
 def x₂ : M ⟶ M := 𝟙 ⊓ dom (Rm ≫ x₁)
 def x₃ : M ⟶ M := 𝟙 ⊓ dom (Rm ≫ x₂)
@@ -39,7 +39,7 @@ def vE : M ⟶ M := {(0, 0), (1, 1), (2, 2)}
 abbrev B : Obj := Obj.long
 def B.U : B ⟶ B := range 0 2
 def s : B ⟶ B.L := (Λ ({(0, 0)} : B ⟶ B) ⊔ Λ ({(0, 1)} : B ⟶ B) ⊔ Λ ({(0, 2)} : B ⟶ B)) ≫ elems
-def f : B ⟶ B.L := Core.Rel.mu fun X => s ⊔ ⟨X, X⟩ ≫ cat ≫ setify ≫ elems
+def f : B ⟶ B.L := Core.Rel.mu fun X => B.U ≫ (s ⊔ ⟨X, X⟩ ≫ cat ≫ setify ≫ elems)
 def d : B ⟶ B.L := ⟨s, s⟩ ≫ cat ≫ setify ≫ elems
 def e : B ⟶ B.L := ⟨d, s⟩ ≫ cat ≫ setify ≫ elems
 def sde : B ⟶ B.L := s ⊔ d ⊔ e
