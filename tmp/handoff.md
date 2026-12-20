@@ -1,25 +1,27 @@
-# DEN-S5 / plan rewrites handoff (agent a511f1d0)
+# DEN-S5b handoff (agent a0f90b21, base c2fc71e)
 
 ## Done
-- Probe (env-gated, temporary): Rel/Lang/RelCompile.lean `Reify.planDiff`, called after reifyAll when REL_PLAN_DIFF=1.
-  Compares (n.d.s).plan with build's term per definition (statement terms from Expand.reread; Onces at placeholders).
-- Census over the 71 #rel_compile modules (job dens-9): /data/tmp/densteps/plan-diff.log, classes in
-  /data/tmp/densteps/plan-diff-classes.json. 694 lines (trial compiles repeat defs): 241 same, 116 n.d.s noncomputable,
-  97 no n.d.s (reify gaps), rest DIFF.
+- 1a (commit after ccf86db, amended): reifyDef compiles each n.d.s right after addDecl, synchronously, in reading order;
+  a compile failure throws naming the definition (compileDecls with logErrors := true; logErrors := false SWALLOWS the
+  error and marks the decl noncomputable, CoreM.lean:940). Census /data/tmp/densteps/s5b-2.log: 0 eval failures (was
+  116). The "unknown join point" of S5 does not reproduce when compiling at reifyDef (s5b-4: TestFixCata, AC, ObjVars,
+  ListsLifted, ArithLifted, no extract_closed override): it came from the probe's late compile.
+- Probe: REL_PLAN_DIFF=<log path> (RelCompile.lean planDiff). diffAt w v: w = BUILD, v = PLAN. "p against `c`": the
+  path p is build's constructors, c is plan's constructor. S5's handoff read it the other way.
 
-## Findings that block step 5
-- n.d.s is added by addDecl without compiled code: evalExpr of it fails ("no LCNF signature" for generic ones,
-  "unknown join point block_0" IR check failure when inlined into the _tmp eval def). compileDecls #[s] fixes the
-  closed ones; 116 stay noncomputable (their term reaches a noncomputable constant). The run term cannot be
-  gen (plan s) until every n.d.s compiles.
-- DIFF classes (first differing node, plan vs build): Tm.val/comp/join/mu vs Tm.call (~120: build keeps calls/slots,
-  plan inlines; call class), arg vs meet (~23: cmp rows as pair tests, Tm.cmpRows/onPairs), uni vs id/comp (~11:
-  universe supply), prim vs conv (5: lazy converse kept by build), var fields (6), object mismatches (3, generic
-  placeholders).
+## Findings
+- Call class (~150 rows, "comp / val against call" etc.): build INLINES (`.tm r (some c)` with calls = false; rule L
+  expansion in `.call`/`.callE`), plan keeps reify's Tm.call. Plan needs: 0-ary call -> body (lemma: closed body's
+  den independent of the valuation), rule L call -> expansion (Tm.subst den lemma, missing).
+- 1c: Plan.lean already imports Elab (Plan -> ConvSpec -> Rel.Run.Lang.Elab); onPairs / Tm.cmpRows resolve there. No move
+  needed for access. .power is inline in build over Pre: needs extracting as a Tm pattern.
+- 1d blocked: the Rel.Prog words (Hom.lean) are defined by Den.lean's den functions (lamDen 549, elemsDen 546,
+  nilDen 114, estDen 533, ordRelDen 942, succOn 919, stepOn 913, memDen 521, loopDen 965), same file as rowDens (986)
+  and Prim.den (1063). Prelude/Lean.lean -> Laws.Prog -> Hom -> Laws.Elems -> Den. Moving the prelude below Den needs
+  Den.lean split (den functions down, rowDens/Prim.den/Tm.den above Prelude.Lean) and the Laws modules in Prelude's cone
+  that use Tm.den/Prim.den/rowDens (Laws/Map, Elems, AopA5_3, RowDen, Relator, FoldUP, Absorb, Power, PreludeRows)
+  moved above it.
 
 ## Left
-- (1) step 5, (2) plan rewrites, (3) decision T: none landed.
-- Decision T: Prim.den is defined in Rel/Lang/Den.lean from rowDens; the prelude definitions live in
-  Rel/Programs/Prelude/Lean.lean, downstream of Den -> defining a fused row's den as its definition is an import cycle.
-- Tm.cmpRows is `partial` (Elab.lean:3188): no den lemma by induction until made structural.
-- onPairs/cmpRows/.power rewrite live in Rel/Run/Lang/Elab.lean; Plan.lean would need them moved below it.
+- 1b cmpRows structural (as a non-recursive node rewrite in compPlan); 2 plan rewrites; 3 step 5; 4 decision T.
+- Stale #guard_msgs pins (old "simp leaves" warnings) in the modules built: TestFixCata, Test.AC, Test.ObjVars, ...

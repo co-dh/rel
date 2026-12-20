@@ -1391,6 +1391,10 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       let sv ← mkLambdaFVars fixed s
       let sty ← mkForallFVars fixed (← inferType s)
       addDecl <| .defnDecl <| mkDefinitionValEx sName [] sty sv .abbrev .safe []
+      -- compiled now, in reading order and on this thread, so the run evaluates `(n.d.s).plan` and a later definition's
+      -- code finds this one's (compiled later, on demand, a callee had no code: "Failed to find LCNF signature")
+      try withOptions (fun o => Elab.async.set o false) <| compileDecls #[sName]
+      catch ex => throwError "#rel_compile reify: `{d}`: {sName} does not compile: {ex.toMessageData}"
       let lhs := mkAppN (mkConst ``Tm.den) #[ρ, A, B, mkAppN (mkConst sName) fixed]
       let rhs := mkAppN (mkConst d) (xs.map fun x => (pars.idxOf? x).elim x fun k => slots.getD k x)
       let goal ← mkEq lhs rhs
@@ -1457,14 +1461,14 @@ meta def planDiff (n : Name) : MetaM Unit := do
   let env ← getEnv
   let reg := Expand.relRegistry.getState env
   let ctors := (← getConstInfoInduct ``Tm).ctors
-  let h ← IO.FS.Handle.mk "/data/tmp/densteps/plan-diff.log" .append
+  let some path ← IO.getEnv "REL_PLAN_DIFF" | return
+  let h ← IO.FS.Handle.mk path .append
   let .ok r ← Expand.reread n (check := false) | h.putStrLn s!"{n}: reread failed"
   let (ds, _) := r
   let one (c : Name) (args : List Lean.Expr) (w : Res) : MetaM Unit := do
     let s := c ++ `s
     unless env.contains s do h.putStrLn s!"{n} {c}: no s"; return
     let ar ← forallTelescope (← getConstInfo s).type fun xs _ => pure xs.size
-    try compileDecls #[s] catch ex => h.putStrLn s!"{n} {c}: compile {← ex.toMessageData.toString}"; return
     let sv := mkAppN (mkConst s) (args.take ar).toArray
     let (``Tm, #[A, B]) := (← whnfR (← inferType sv)).getAppFnArgs | h.putStrLn s!"{n} {c}: generic, args {args.length}"; return
     let o' := mkConst ``Obj
@@ -1539,7 +1543,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`); one no rule reads is an error at it
     for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
       logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
-    if (← IO.getEnv "REL_PLAN_DIFF") == some "1" then liftTermElabM (Reify.planDiff ((← getCurrNamespace) ++ stx[1].getId))
+    if (← IO.getEnv "REL_PLAN_DIFF").isSome then liftTermElabM (Reify.planDiff ((← getCurrNamespace) ++ stx[1].getId))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
