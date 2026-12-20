@@ -77,6 +77,7 @@ public import Rel.Lang.Laws.AopA6_TreeTip
 public import Rel.Lang.TestNullMaxMin
 public import Rel.Lang.Test.FoldBase
 public import Rel.Lang.Test.TakeDrop
+public import Rel.Lang.Test.MonoStackCall
 public import Rel.Programs.AllBy
 public import Rel.Programs.AnyPull
 public import Rel.Programs.Aop.A5_2
@@ -98,7 +99,9 @@ public import Rel.Programs.FrameGroupCalcTest
 public import Rel.Programs.FrameJoinCalcTest
 public import Rel.Programs.JobShop
 public import Rel.Programs.SudokuPC
-public import Rel.Programs.OddEvenJump @[expose] public section
+public import Rel.Programs.MonoStack
+public import Rel.Programs.OddEvenJump
+public import Rel.Programs.RemoveDupLetters @[expose] public section
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
     program (`GenSoundTest`, `test/TestCompile.lean`): a registry read from an environment holds only the programs of

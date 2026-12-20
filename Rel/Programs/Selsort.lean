@@ -31,17 +31,17 @@ def C : N.L ⟶ N.L := ran ((x ⊔ y ⊔ z ⊔ e) ≫ perm)
 /-- 06:316 `⦇nil, select°⦈°` -/
 def X : N.L ⟶ N.L := (C ≫ ⦇nil, select°⦈)°
 
-def xSpec : Obj.one ⟶ N.L := x ≫ perm ≫ ordered (leq 𝟙)
-def ySpec : Obj.one ⟶ N.L := y ≫ perm ≫ ordered (leq 𝟙)
-def zSpec : Obj.one ⟶ N.L := z ≫ perm ≫ ordered (leq 𝟙)
-def eSpec : Obj.one ⟶ N.L := e ≫ perm ≫ ordered (leq 𝟙)
+def xSpec : Obj.one ⟶ N.L := x ≫ perm ≫ pairwise (leq 𝟙)
+def ySpec : Obj.one ⟶ N.L := y ≫ perm ≫ pairwise (leq 𝟙)
+def zSpec : Obj.one ⟶ N.L := z ≫ perm ≫ pairwise (leq 𝟙)
+def eSpec : Obj.one ⟶ N.L := e ≫ perm ≫ pairwise (leq 𝟙)
 def xX : Obj.one ⟶ N.L := x ≫ X
 def yX : Obj.one ⟶ N.L := y ≫ X
 def zX : Obj.one ⟶ N.L := z ≫ X
 def eX : Obj.one ⟶ N.L := e ≫ X
 /-- `C X = C perm ordered(≤)` (selection_sort, 06:316) read on `C`'s arrays: each with its image -/
 def graphX : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, X⟩
-def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ ordered (leq 𝟙)⟩
+def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ pairwise (leq 𝟙)⟩
 
 -- the den simp set closes neither the list append nor the left division these rows unfold to
 #rel_compile prog

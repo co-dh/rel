@@ -607,7 +607,7 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
   { d with apply := fun p as => do
       let r ← d.apply p as
       let (bs, m) ← (qs.zip as).foldlM (fun (bs, m) (P, a) => do
-        let (b, j, m) ← bind env p P a m; pure (bs ++ [(b.2, j)], m)) (([], []) : List (Arg × Option OTy) × List (String × OTy))
+        let (b, j, m) ← bind env p P a m; pure (bs ++ [(b.2, j)], m)) (([], ← seedAliases env (ty :: qs.filterMap (·.ty)) []) : List (Arg × Option OTy) × List (String × OTy))
       -- an argument that needs keys (`≠`) is read on its source's universe, as a top-level term is (`top`); the
       -- universe is looked up at `build`, in the objects of the program making the call, not of the one defining `n`
       let why := s!"`{c}`'s argument runs in no form it takes: closed, on demand or tested on pairs"
@@ -1174,7 +1174,9 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         let mc ← Lean.getMCtx; let (q, s, t) := r.plain
         let s := zonk mc s; let t := zonk mc t
         let each := wrap n (mkDef env n p [] (.rel e) ty)
-        if s.poly || t.poly then env := { env with defs := (n, each) :: env.defs }; continue
+        -- in another program, a type at an alias of a number object is generic too (`seedAliases`)
+        let aliased := env.home && (ty.toList.flatMap fun (a, b) => a.objNames ++ b.objNames).any (env.numAlias? · |>.isSome)
+        if s.poly || t.poly || aliased then env := { env with defs := (n, each) :: env.defs }; continue
         let q := if (uniOf env.objs s).isSome then Pre.close p q s noLeft else q
         let δ : Dem := (q.demVars.contains ·)
         let c := Parse.constOf own n
@@ -1335,7 +1337,7 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
   let mut rt : Rt := []
   let mut io : List Io := []
   for (h, hp) in homes do
-    let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx }
+    let env : Env := { res := res h, ext, extObjs := xo, objs := xo.map fun (c, i) => (c.toString, i), pfs := pfx, home := true }
     let (e, _, _, _, _, sp, rt', io', _, _) ←
       (walk hp env (fun k => useDef (Parse.constOf h k) true) h calls false own specs true rt (check := check)).adapt (Err.inProg h.toString)
     specs := sp

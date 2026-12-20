@@ -32,7 +32,7 @@ def dm : K ⟶ N.L := x ≫ rdrop {((), 1)}
 def ic : K ⟶ N.L := x ≫ inits ≫ concat
 def pm : K ⟶ N.L := y ≫ perm
 def sz : K ⟶ N.L := z ≫ setify ≫ elems
-def od : K ⟶ N.L := x ≫ ordered (leq N.U)
+def od : K ⟶ N.L := x ≫ pairwise (leq N.U)
 def so : K ⟶ N.L := x ≫ sort (leq N.U)
 def sq : K ⟶ N.L := y ≫ subseq
 -- `thinL(≤)` runs the one-pass thinning: each element bumped into the thinned rest keeps the lower of the two
@@ -60,7 +60,7 @@ def o1 : K ⟶ N.L := G ≫ est R
 def o2 : K ⟶ N.L.L := G ≫ elems ≫ front R
 def o3 : K ⟶ N.L.L := Ls ≫ filter p
 def o4 : K ⟶ N.L.L := Ls ≫ takewhile p
-def o5 : K ⟶ N.L.L := ({(0, [[3], [1, 2]]), (1, [[1, 2], [3]])} : K ⟶ N.L.L) ≫ ordered R
+def o5 : K ⟶ N.L.L := ({(0, [[3], [1, 2]]), (1, [[1, 2], [3]])} : K ⟶ N.L.L) ≫ pairwise R
 def o6 : K ⟶ N.L.L := Ls ≫ sort R
 def o7 : K ⟶ N.L.L := Ls ≫ thinL R
 def o8 : K ⟶ N.L.L := ⟨Ls ≫ sort R, ({(0, [[1, 2]]), (1, [[5]])} : K ⟶ N.L.L)⟩ ≫ merge R

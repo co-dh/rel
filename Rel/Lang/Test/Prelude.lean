@@ -3,7 +3,7 @@ module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Pr
 rel_module
 
 /-! The prelude (§c) on a repeated element, the empty array, two element objects and arrays of arrays: `perm`,
-    `ordered(Q)`, `sort(Q) = perm ordered(Q)`; `merge(Q)`; `cor(R)`. Not ported: the converses `perm°`, `ordered(Q)°`,
+    `pairwise(Q)`, `sort(Q) = perm pairwise(Q)`; `merge(Q)`; `cor(R)`. Not ported: the converses `perm°`, `pairwise(Q)°`,
     `sort(Q)°`: a converse of a prelude definition compiles to a `Decl`, not a run (`prog.c2 : Decl`). `K = {a,b,c,d}` and `Ch = {p,q}` as
     the codes `0 …`. Each old `print` and spec check is a definition and a `#guard` on its rows worked by hand, compared as
     a set. The type check of the prelude, `prims`, the infix operators (the old parser's precedence), `trips`,
@@ -20,7 +20,7 @@ abbrev Ch : Obj := Obj.long
 def Ch.U : Ch ⟶ Ch := range 0 1
 def x : K ⟶ N.L := {(0, [3, 1, 2]), (1, [2, 1, 2]), (2, []), (3, [5])}
 def pm : K ⟶ N.L := x ≫ perm
-def od : K ⟶ N.L := x ≫ ordered (leq N.U)
+def od : K ⟶ N.L := x ≫ pairwise (leq N.U)
 def st : K ⟶ N.L := x ≫ sort (leq N.U)
 def y : K ⟶ Ch.L := {(0, [0, 1, 0]), (1, [])}
 def py : K ⟶ Ch.L := y ≫ perm

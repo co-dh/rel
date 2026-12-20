@@ -2,6 +2,7 @@ module
 
 
  public import Rel.Lang.Den
+public import Rel.Lang.Laws.NextGreater public meta import Rel.Lang.Laws.NextGreater
 
 @[expose] public section
 
@@ -56,47 +57,48 @@ theorem exists_ext {R : _root_.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (h
       · exact h
       · exact hmax c hc hne
 
-/-- The one step: the extreme of the results of `x :: xs` is the extreme of the step from an extreme result of `xs`.
-    `R` is a total order only on the carrier `U`, which holds the results `F` of `xs` and their steps; `TS(x, ·)` is
-    monotone only between members of `F`. -/
-theorem ext_cons {R : _root_.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht : ∀ b c, U b → U c → R b c ∨ R c b)
+/-- The one step, for either fold direction: the extreme of the step images `St(u, ·)` of the members `u` of `F` is
+    the extreme of the step from an extreme member. `R` is a total order only on the carrier `U`, which holds `F` and
+    the step images; the steps from an extreme member dominate every other step (`hmono`), which is all both
+    directions use: `u ∈ F` merely below another member is never asked. -/
+theorem ext_step {R : _root_.Rel (Obj.El V) (Obj.El V)} (U : V.El → Prop) (ht : ∀ b c, U b → U c → R b c ∨ R c b)
     (htr : ∀ b c d, U b → U c → U d → R b c → R c d → R b d) (has : ∀ b c, U b → U c → R b c → R c b → b = c)
-    (TS : _root_.Rel (Obj.El (.prod E V)) (Obj.El V)) (F : Obj.El V → Prop) (x : E.El)
-    (hFU : ∀ u, F u → U u) (hSU : ∀ u c, F u → TS (x, u) c → U c)
-    (hmono : ∀ u u' c, F u → F u' → R u u' → TS (x, u') c → ∃ c', TS (x, u) c' ∧ R c' c)
+    (St : V.El → V.El → Prop) (F : Obj.El V → Prop)
+    (hFU : ∀ u, F u → U u) (hSU : ∀ u c, F u → St u c → U c)
+    (hmono : ∀ u u' c, Extr R F u → F u' → R u u' → St u' c → ∃ c', St u c' ∧ R c' c)
     (hFL : ∃ L : List V.El, L.Pairwise V.lt ∧ ∀ c, c ∈ L ↔ F c) (w : V.El) :
-    Extr R (fun c => ∃ u, F u ∧ TS (x, u) c) w ↔ ∃ u, Extr R F u ∧ Extr R (TS (x, u)) w := by
+    Extr R (fun c => ∃ u, F u ∧ St u c) w ↔ ∃ u, Extr R F u ∧ Extr R (St u) w := by
   constructor
   · rintro ⟨⟨u0, hu0, hw0⟩, hn⟩
     obtain ⟨L, -, hL⟩ := hFL
     obtain ⟨u, huL, hmax⟩ := exists_ext U ht htr L (fun c hc => hFU c ((hL c).1 hc))
       (List.ne_nil_of_mem ((hL u0).2 hu0))
     have hu : F u := (hL u).1 huL
+    have hext : Extr R F u := ⟨hu, fun c hc hne => hmax c ((hL c).2 hc) hne⟩
     have hRu : R u u0 := by
       by_cases e : u0 = u
       · subst e; exact (ht u0 u0 (hFU _ hu0) (hFU _ hu0)).elim id id
       · exact hmax u0 ((hL u0).2 hu0) e
-    obtain ⟨c', hc', hRc⟩ := hmono u u0 w hu hu0 hRu hw0
+    obtain ⟨c', hc', hRc⟩ := hmono u u0 w hext hu0 hRu hw0
     have hcw : c' = w := by
       by_cases e : c' = w
       · exact e
       · exact has _ _ (hSU _ _ hu0 hw0) (hSU _ _ hu hc') (hn c' ⟨u, hu, hc'⟩ e) hRc |>.symm
     subst hcw
-    exact ⟨u, ⟨hu, fun c hc hne => hmax c ((hL c).2 hc) hne⟩,
-      hc', fun c hc hne => hn c ⟨u, hu, hc⟩ hne⟩
+    exact ⟨u, hext, hc', fun c hc hne => hn c ⟨u, hu, hc⟩ hne⟩
   · rintro ⟨u, ⟨hu, hmax⟩, hw, hn⟩
     refine ⟨⟨u, hu, hw⟩, fun c ⟨u', hu', hc⟩ hne => ?_⟩
     by_cases e : u' = u
     · subst e; exact hn c hc hne
-    · obtain ⟨c', hc', hRc⟩ := hmono u u' c hu hu' (hmax u' hu' e) hc
+    · obtain ⟨c', hc', hRc⟩ := hmono u u' c ⟨hu, hmax⟩ hu' (hmax u' hu' e) hc
       by_cases e' : c' = w
       · rw [← e']; exact hRc
       · exact htr _ _ _ (hSU _ _ hu hw) (hSU _ _ hu hc') (hSU _ _ hu' hc) (hn c' hc' e') hRc
 
 /-- **Greedy fold** at `Tm.den`'s relations, on the inputs a coreflexive guard `G` admits:
     `G Λ(⦇Te, TS⦈ʳ) est(R) = G ⦇Te', Λ(TS) est(R)⦈ʳ`. `G` is closed under tail (`hGt`); `R = qtDen TQ` is a total order
-    on a carrier `U` (`ht`, `htr`, `has`) that holds every fold value of a guarded input (`hU`); `TS(x, ·)` is monotone on
-    `R` between fold values of `xs` whenever `x :: xs` is guarded (`hmono`); the images of `TS` and of the fold on guarded
+    on a carrier `U` (`ht`, `htr`, `has`) that holds every fold value of a guarded input (`hU`); the steps `TS(x, ·)` from the
+    `R`-extreme fold value of `xs` dominate those from every other (`hmono`) whenever `x :: xs` is guarded; the images of `TS` and of the fold on guarded
     inputs are arrays (`hS`, `hF`); the new seed `Te'` is the `R`-extreme of the old one (`hZ`).
     Path: Mss's `+` has no value past 20, so `S(15, 15) = {0}` is not above `S(15, 0) ∋ 15`; but an `xs` with prefix sum
     15 under `x = 15` has segment sum 30, so `G = safe` rejects `15 :: xs` and `hmono` is never asked there. -/
@@ -108,8 +110,8 @@ theorem greedyFold_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.
     (htr : ∀ b c d, U b → U c → U d → qtDen TQ b c → qtDen TQ c d → qtDen TQ b d)
     (has : ∀ b c, U b → U c → qtDen TQ b c → qtDen TQ c b → b = c)
     (hU : ∀ xs, G xs xs → ∀ u, foldrDen Te TS xs u → U u)
-    (hmono : ∀ x xs, G (x :: xs) (x :: xs) → ∀ u u' c, foldrDen Te TS xs u → foldrDen Te TS xs u' →
-      qtDen TQ u u' → TS (x, u') c → ∃ c', TS (x, u) c' ∧ qtDen TQ c' c)
+    (hmono : ∀ x xs, G (x :: xs) (x :: xs) → ∀ u u' c, Extr (qtDen TQ) (foldrDen Te TS xs) u →
+      foldrDen Te TS xs u' → qtDen TQ u u' → TS (x, u') c → ∃ c', TS (x, u) c' ∧ qtDen TQ c' c)
     (hS : ∀ p, ∃ ys, lamDen TS p ys) (hF : ∀ xs, G xs xs → ∃ ys, lamDen (foldrDen Te TS) xs ys)
     (hZ : ∀ w, (∃ a, Te' a w) ↔ Extr (qtDen TQ) (fun v => ∃ a, Te a v) w) :
     G ≫ (lamDen (foldrDen Te TS) ≫ estDen TQ) = G ≫ foldrDen Te' (lamDen TS ≫ estDen TQ) := by
@@ -132,11 +134,73 @@ theorem greedyFold_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.
       have hg' := hGt x xs hg
       have hset : foldrDen Te TS (x :: xs) = fun c => ∃ u, foldrDen Te TS xs u ∧ TS (x, u) c :=
         funext fun c => propext (foldrDen_cons _ _ _ _ _)
-      rw [foldrDen_cons, hset, ext_cons U ht htr has TS _ x (hU xs hg')
+      rw [foldrDen_cons, hset, ext_step U ht htr has (fun u => TS (x, u)) _ (hU xs hg')
         (fun u c hu hc => hU _ hg c ((foldrDen_cons _ _ _ _ _).2 ⟨u, hu, hc⟩)) (hmono x xs hg) (by
           obtain ⟨L, hL⟩ := hF xs hg'
           exact ⟨L, (lamDen_iff _ _ _).1 hL |>.1, fun c => ((lamDen_iff _ _ _).1 hL).2 c⟩) w]
       exact exists_congr fun u => and_congr (ih hg' u) (keyS _ _)
+  funext xs w
+  refine propext ⟨fun ⟨b, hb, h⟩ => ?_, fun ⟨b, hb, h⟩ => ?_⟩
+  · obtain rfl := hG _ _ hb; exact ⟨xs, hb, (main xs hb w).2 ((key xs w hb).1 h)⟩
+  · obtain rfl := hG _ _ hb; exact ⟨xs, hb, (key xs w hb).2 ((main xs hb w).1 h)⟩
+
+/-- The left fold of the step extremes is the extreme of the left fold, on the inputs `G` admits (closed under
+    dropping the last element, `hGi`): `Te'`, `T'` pick the `R`-extreme of the seed and of each step image (`hZ`, `hT`);
+    `R` a total order on a carrier `U` holding the fold values; the steps from the extreme dominate (`hmono`); the fold
+    values of a guarded input are a finite set (`hF`). The induction under `greedyFoldL_den` and `Prog.greedyFoldL`. -/
+theorem foldDen_extr {R : _root_.Rel (Obj.El V) (Obj.El V)} (Te Te' : _root_.Rel (Obj.El V) (Obj.El V))
+    (TS T' : _root_.Rel (Obj.El (.prod V E)) (Obj.El V)) (U : V.El → Prop) (G : List E.El → Prop)
+    (hGi : ∀ xs x, G (xs ++ [x]) → G xs) (ht : ∀ b c, U b → U c → R b c ∨ R c b)
+    (htr : ∀ b c d, U b → U c → U d → R b c → R c d → R b d) (has : ∀ b c, U b → U c → R b c → R c b → b = c)
+    (hU : ∀ xs, G xs → ∀ u, foldDen Te TS xs u → U u)
+    (hmono : ∀ xs x, G (xs ++ [x]) → ∀ u u' c, Extr R (foldDen Te TS xs) u →
+      foldDen Te TS xs u' → R u u' → TS (u', x) c → ∃ c', TS (u, x) c' ∧ R c' c)
+    (hF : ∀ xs, G xs → ∃ L : List V.El, L.Pairwise V.lt ∧ ∀ c, c ∈ L ↔ foldDen Te TS xs c)
+    (hT : ∀ p c, T' p c ↔ Extr R (TS p) c) (hZ : ∀ w, (∃ a, Te' a w) ↔ Extr R (fun v => ∃ a, Te a v) w) :
+    ∀ xs, G xs → ∀ w, foldDen Te' T' xs w ↔ Extr R (foldDen Te TS xs) w := by
+  intro xs
+  induction xs using List.reverseRecOn with
+  | nil =>
+    intro _ w
+    rw [foldDen_empty, hZ]
+    simp only [Extr, foldDen_empty Te TS]
+  | append_singleton xs x ih =>
+    intro hg w
+    have hg' := hGi xs x hg
+    have hset : foldDen Te TS (xs ++ [x]) = fun c => ∃ u, foldDen Te TS xs u ∧ TS (u, x) c :=
+      funext fun c => propext (foldDen_snoc _ _ _ _ _)
+    rw [foldDen_snoc, hset, ext_step U ht htr has (fun u => TS (u, x)) _ (hU xs hg')
+      (fun u c hu hc => hU _ hg c ((foldDen_snoc _ _ _ _ _).2 ⟨u, hu, hc⟩)) (hmono xs x hg) (hF xs hg') w]
+    exact exists_congr fun u => and_congr (ih hg' u) (hT _ _)
+
+/-- **Greedy fold** for the left fold `⦇e, S⦈` (B&dM's greedy theorem on snoc lists), as `greedyFold_den`:
+    `G Λ(⦇Te, TS⦈) est(R) = G ⦇Te', Λ(TS) est(R)⦈`. `G` is closed under dropping the last element (`hGi`); the steps
+    `TS(·, x)` from the `R`-extreme fold value of `xs` dominate those from every other one when `xs ++ [x]` is guarded
+    (`hmono`): a left fold whose step needs the rest of the input reads it from `x`, never from `G`. -/
+theorem greedyFoldL_den (Te Te' : _root_.Rel (Obj.El V) (Obj.El V)) (TS : _root_.Rel (Obj.El (.prod V E)) (Obj.El V))
+    (TQ : _root_.Rel (Obj.El (.prod V V)) (Obj.El (.prod V V))) (U : V.El → Prop)
+    (G : _root_.Rel (Obj.El (.arr E)) (Obj.El (.arr E))) (hG : ∀ a b, G a b → a = b)
+    (hGi : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → G xs xs)
+    (ht : ∀ b c, U b → U c → qtDen TQ b c ∨ qtDen TQ c b)
+    (htr : ∀ b c d, U b → U c → U d → qtDen TQ b c → qtDen TQ c d → qtDen TQ b d)
+    (has : ∀ b c, U b → U c → qtDen TQ b c → qtDen TQ c b → b = c)
+    (hU : ∀ xs, G xs xs → ∀ u, foldDen Te TS xs u → U u)
+    (hmono : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → ∀ u u' c, Extr (qtDen TQ) (foldDen Te TS xs) u →
+      foldDen Te TS xs u' → qtDen TQ u u' → TS (u', x) c → ∃ c', TS (u, x) c' ∧ qtDen TQ c' c)
+    (hS : ∀ p, ∃ ys, lamDen TS p ys) (hF : ∀ xs, G xs xs → ∃ ys, lamDen (foldDen Te TS) xs ys)
+    (hZ : ∀ w, (∃ a, Te' a w) ↔ Extr (qtDen TQ) (fun v => ∃ a, Te a v) w) :
+    G ≫ (lamDen (foldDen Te TS) ≫ estDen TQ) = G ≫ foldDen Te' (lamDen TS ≫ estDen TQ) := by
+  have key : ∀ xs w, G xs xs → ((lamDen (foldDen Te TS) ≫ estDen TQ) xs w ↔ Extr (qtDen TQ) (foldDen Te TS xs) w) :=
+    fun xs w hg => ⟨fun ⟨ys, h1, h2⟩ => (estDen_lam TQ h1 w).1 h2, fun h =>
+      let ⟨ys, hy⟩ := hF xs hg; ⟨ys, hy, (estDen_lam TQ hy w).2 h⟩⟩
+  have keyS : ∀ p c, (lamDen TS ≫ estDen TQ) p c ↔ Extr (qtDen TQ) (TS p) c := fun p c =>
+    ⟨fun ⟨ys, h1, h2⟩ => (estDen_lam TQ h1 c).1 h2, fun h =>
+      let ⟨ys, hy⟩ := hS p; ⟨ys, hy, (estDen_lam TQ hy c).2 h⟩⟩
+  have main : ∀ xs, G xs xs → ∀ w,
+      foldDen Te' (lamDen TS ≫ estDen TQ) xs w ↔ Extr (qtDen TQ) (foldDen Te TS xs) w :=
+    foldDen_extr Te Te' TS _ U (fun xs => G xs xs) hGi ht htr has hU hmono (fun xs hg => by
+      obtain ⟨L, hL⟩ := hF xs hg
+      exact ⟨L, (lamDen_iff _ _ _).1 hL |>.1, fun c => ((lamDen_iff _ _ _).1 hL).2 c⟩) keyS hZ
   funext xs w
   refine propext ⟨fun ⟨b, hb, h⟩ => ?_, fun ⟨b, hb, h⟩ => ?_⟩
   · obtain rfl := hG _ _ hb; exact ⟨xs, hb, (main xs hb w).2 ((key xs w hb).1 h)⟩
@@ -166,7 +230,7 @@ theorem Tm.greedyFold_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {R 
     (htr : ∀ b c d, U b → U c → U d → R.den ρ b c → R.den ρ c d → R.den ρ b d)
     (has : ∀ b c, U b → U c → R.den ρ b c → R.den ρ c b → b = c)
     (hU : ∀ xs, G.den ρ xs xs → ∀ u, (Tm.foldr (.ran e) S).den ρ xs u → U u)
-    (hmono : ∀ x xs, G.den ρ (x :: xs) (x :: xs) → ∀ u u' c, (Tm.foldr (.ran e) S).den ρ xs u →
+    (hmono : ∀ x xs, G.den ρ (x :: xs) (x :: xs) → ∀ u u' c, Extr (R.den ρ) ((Tm.foldr (.ran e) S).den ρ xs) u →
       (Tm.foldr (.ran e) S).den ρ xs u' → R.den ρ u u' → S.den ρ (x, u') c → ∃ c', S.den ρ (x, u) c' ∧ R.den ρ c' c)
     (hS : (Tm.dom (.lam S)).den ρ = (Tm.id (A := .prod E V)).den ρ)
     (hF : (Tm.dom (.lam (.foldr (.ran e) S))).den ρ = (Tm.id (A := .arr E)).den ρ)
@@ -199,3 +263,114 @@ theorem Tm.greedyFold_den {E V : Obj} {e : Tm .one V} {S : Tm (.prod E V) V} {R 
     exact ⟨w, rfl, (), h, h⟩
 
 end Rel.Lang
+
+/-! ### The greedy fold in program words -/
+
+namespace Rel.Prog
+open Rel.Prelude Rel.Lang
+
+/-- **Greedy fold** for the left fold in program words (B&dM's greedy theorem on snoc lists; `foldDen_extr` at the
+    prelude's `Λ`, `est`, `⦇⦈`): `G Λ(⦇e, S⦈) est(Q) = G ⦇Λ(e) est(Q), Λ(S) est(Q)⦈`. `G` is a coreflexive closed under
+    dropping the last element (`hGi`); `Q` is a strict total order on a carrier `U` (`ht`, `htr`, `has`) holding the
+    fold values of guarded inputs (`hU`); the steps from the `Q`-least fold value of `xs` dominate those from every
+    other when `xs ++ [x]` is guarded (`hmono`); `Λ(e)`, `Λ(S)` and `Λ(⦇e, S⦈)` on guarded inputs are arrays. -/
+@[rel law] theorem greedyFoldL {A B : Obj} (e : Obj.one ⟶ B) (S : B × A ⟶ B) (Q : B ⟶ B) (G : A.L ⟶ A.L)
+    (U : B.El → Prop) (hG : G ≤ 𝟙) (hGi : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → G xs xs)
+    (ht : ∀ b c, U b → U c → Q b c ∨ Q c b ∨ b = c)
+    (htr : ∀ b c d, U b → U c → U d → Q b c → Q c d → Q b d) (has : ∀ b c, U b → U c → Q b c → Q c b → b = c)
+    (hU : ∀ xs, G xs xs → ∀ u, ⦇e, S⦈ xs u → U u)
+    (hmono : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → ∀ u u' c, (Λ ⦇e, S⦈ ≫ est Q) xs u → ⦇e, S⦈ xs u' → Q u u' →
+      S (u', x) c → ∃ c', S (u, x) c' ∧ (Q ⊔ 𝟙) c' c)
+    (he : ∃ ys, lamDen e () ys) (hS : ∀ p, ∃ ys, lamDen S p ys) (hF : ∀ xs, G xs xs → ∃ ys, lamDen ⦇e, S⦈ xs ys) :
+    G ≫ Λ ⦇e, S⦈ ≫ est Q = G ≫ ⦇Λ e ≫ est Q, Λ S ≫ est Q⦈ := by
+  have hsup : ∀ b c, (Q ⊔ 𝟙 : B ⟶ B) b c ↔ Q b c ∨ b = c := fun _ _ => Iff.rfl
+  have ext : ∀ {X : Obj} (T : X ⟶ B) (a : X.El) (w : B.El), (∃ ys, lamDen T a ys) →
+      ((Λ T ≫ est Q) a w ↔ Extr (Q ⊔ 𝟙) (T a) w) := fun T a w h => by
+    rw [lamEst_iff_of T Q h]
+    refine and_congr_right fun _ => Iff.intro (fun h c hc _ => h c hc) (fun h c hc => ?_)
+    by_cases e : c = w
+    · exact (hsup _ _).2 (.inr e.symm)
+    · exact h c hc e
+  have hran : ∀ {Y : Obj} (X : Y ⟶ B) w, (∃ a, ran X a w) ↔ ∃ x, X x w := fun X w => by
+    simp only [ran, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+    refine Iff.intro (fun h => ?_) (fun h => ?_)
+    · obtain ⟨-, -, y, -, hy⟩ := h; exact Exists.intro y hy
+    · obtain ⟨y, hy⟩ := h; exact Exists.intro w (And.intro rfl (Exists.intro y (And.intro hy hy)))
+  have main := foldDen_extr (R := Q ⊔ 𝟙) (ran e) (ran (Λ e ≫ est Q)) S (Λ S ≫ est Q) U (fun xs => G xs xs) hGi
+    (fun b c hb hc => (ht b c hb hc).elim (fun h => .inl ((hsup _ _).2 (.inl h)))
+      fun h => h.elim (fun h => .inr ((hsup _ _).2 (.inl h))) fun h => .inl ((hsup _ _).2 (.inr h)))
+    (fun b c d hb hc hd h1 h2 => by
+      rcases (hsup _ _).1 h1 with h1 | rfl
+      · rcases (hsup _ _).1 h2 with h2 | rfl
+        · exact (hsup _ _).2 (.inl (htr b c d hb hc hd h1 h2))
+        · exact (hsup _ _).2 (.inl h1)
+      · exact h2)
+    (fun b c hb hc h1 h2 => by
+      rcases (hsup _ _).1 h1 with h1 | e
+      · rcases (hsup _ _).1 h2 with h2 | e
+        · exact has b c hb hc h1 h2
+        · exact e.symm
+      · exact e)
+    hU
+    (fun xs x hg u u' c hu hu' huu hc => by
+      rcases (hsup _ _).1 huu with h | rfl
+      · exact hmono xs x hg u u' c ((ext _ xs u (hF xs (hGi xs x hg))).2 hu) hu' h hc
+      · exact Exists.intro c (And.intro hc ((hsup _ _).2 (.inr rfl))))
+    (fun xs hg => by
+      obtain ⟨L, hL⟩ := hF xs hg
+      exact Exists.intro L (And.intro ((lamDen_iff _ _ _).1 hL).1 fun c => ((lamDen_iff _ _ _).1 hL).2 c))
+    (fun p c => ext S p c (hS p))
+    (fun w => by
+      have h2 : (fun v => ∃ a, ran e a v) = e () := by
+        funext v; apply propext; rw [hran]
+        exact Iff.intro (fun h => by obtain ⟨y, hy⟩ := h; cases y; exact hy) (fun h => Exists.intro () h)
+      rw [hran, h2, ← ext e () w he]
+      exact Iff.intro (fun h => by obtain ⟨y, hy⟩ := h; cases y; exact hy) (fun h => Exists.intro () h))
+  funext xs w
+  refine propext (Iff.intro (fun h => ?_) (fun h => ?_))
+  · obtain ⟨b, hb, h⟩ := h
+    obtain rfl := hG _ _ hb
+    exact Exists.intro xs (And.intro hb ((main xs hb w).2 ((ext _ xs w (hF xs hb)).1 h)))
+  · obtain ⟨b, hb, h⟩ := h
+    obtain rfl := hG _ _ hb
+    exact Exists.intro xs (And.intro hb ((ext _ xs w (hF xs hb)).2 ((main xs hb w).1 h)))
+
+/-- **Fold congruence under an invariant** (B&dM's refinement of a fold's step): `G ⦇e, S⦈ = G ⦇e, S'⦈` when every
+    state `u` of `⦇e, S⦈` met with its next element `x` of a guarded input lies in the coreflexive `J`, and
+    `J S = J S'`. `G` is a coreflexive closed under dropping the last element. -/
+@[rel law] theorem foldLCongr {A B : Obj} (e : Obj.one ⟶ B) (S S' : B × A ⟶ B) (G : A.L ⟶ A.L) (J : B × A ⟶ B × A)
+    (hG : G ≤ 𝟙) (hGi : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → G xs xs) (hJle : J ≤ 𝟙)
+    (hJ : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → ∀ u, ⦇e, S⦈ xs u → J (u, x) (u, x)) (hJS : J ≫ S = J ≫ S') :
+    G ≫ ⦇e, S⦈ = G ≫ ⦇e, S'⦈ := by
+  have hS : ∀ p, J p p → ∀ c, S p c ↔ S' p c := fun p hp c => by
+    have h := congrFun (congrFun hJS p) c
+    simp only [Relation.Comp, eq_iff_iff] at h
+    refine Iff.intro (fun hs => ?_) (fun hs => ?_)
+    · obtain ⟨b, hb, h'⟩ := h.1 (Exists.intro p (And.intro hp hs))
+      exact (hJle p b hb : p = b) ▸ h'
+    · obtain ⟨b, hb, h'⟩ := h.2 (Exists.intro p (And.intro hp hs))
+      exact (hJle p b hb : p = b) ▸ h'
+  have key : ∀ xs, G xs xs → ∀ w, (⦇e, S⦈ : A.L ⟶ B) xs w ↔ (⦇e, S'⦈ : A.L ⟶ B) xs w := by
+    intro xs
+    induction xs using List.reverseRecOn with
+    | nil => intro _ w; simp only [foldL]; rw [Rel.Lang.foldDen_empty, Rel.Lang.foldDen_empty]
+    | append_singleton xs x ih =>
+      intro hg w
+      simp only [foldL] at ih ⊢
+      rw [Rel.Lang.foldDen_snoc, Rel.Lang.foldDen_snoc]
+      refine exists_congr fun u => Iff.intro (fun h => ?_) (fun h => ?_)
+      · obtain ⟨hu, hs⟩ := h
+        exact And.intro ((ih (hGi _ _ hg) u).1 hu) ((hS _ (hJ xs x hg u hu) w).1 hs)
+      · obtain ⟨hu, hs⟩ := h
+        have hu' := (ih (hGi _ _ hg) u).2 hu
+        exact And.intro hu' ((hS _ (hJ xs x hg u hu') w).2 hs)
+  funext xs w
+  refine propext (Iff.intro (fun h => ?_) (fun h => ?_))
+  · obtain ⟨b, hb, h⟩ := h
+    obtain rfl := hG _ _ hb
+    exact Exists.intro xs (And.intro hb ((key xs hb w).1 h))
+  · obtain ⟨b, hb, h⟩ := h
+    obtain rfl := hG _ _ hb
+    exact Exists.intro xs (And.intro hb ((key xs hb w).2 h))
+
+end Rel.Prog

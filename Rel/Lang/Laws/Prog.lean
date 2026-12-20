@@ -9,6 +9,7 @@ public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Map
 public import Rel.Lang.Laws.EstUnion
 public import Rel.Lang.Laws.Bag
+public import Rel.Lang.Laws.LamTotal
 public import Mathlib.Data.List.Sections public meta import Rel.Lang.Hom public meta import Rel.Core.Allegory public meta import Rel.Core.Power public meta import Rel.Lang.RelAttr public meta import Rel.Lang.Laws.Power public meta import Rel.Lang.Laws.FoldUP public meta import Rel.Lang.Laws.AopA5_3 public meta import Rel.Lang.Laws.Absorb public meta import Rel.Lang.Laws.Map public meta import Rel.Lang.Laws.EstUnion public meta import Rel.Lang.Laws.Bag public meta import Mathlib.Data.List.Sections public import Rel.Core.Along public meta import Rel.Core.Along @[expose] public section
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
@@ -62,6 +63,22 @@ attribute [rel law] sup_bot_eq bot_sup_eq inf_sup_left sup_sup_sup_comm bot_uniq
 
 namespace Rel.Prog
 variable {A B : Obj}
+
+/-- the order of `Obj.long`: `≤` is `<` or equal; stated at `Obj.long`, not a generic `A`, because a program's `≤`
+    there is `Int64`'s own instance, which `rw` does not match against `Obj.instLinearOrder` -/
+@[rel law] theorem le_eq_lt_sup_id : ((· ≤ ·) : Obj.long ⟶ Obj.long) = (· < ·) ⊔ 𝟙 := by
+  funext a b; exact propext le_iff_lt_or_eq
+
+/-- the order of `Obj.long` is asymmetric: `<` meets `>` nowhere -/
+@[rel law] theorem lt_inf_gt_le_bot : ((· < ·) : Obj.long ⟶ Obj.long) ⊓ (· < ·)° ≤ ⊥ := fun _ _ h => lt_asymm h.1 h.2
+
+/-- the order of `Obj.long` is total: `z < t` puts every `y` above `z` or below `t` (`z < y` or `y < t`) -/
+@[rel law] theorem ltCotrans :
+    (⟨(· < ·), ⊤⟩ : Obj.long ⟶ Obj.long × Obj.long) ≤ ⟨⊤, (· < ·)⟩ ⊔ ⊤ ≫ ⟨𝟙, (· < ·)°⟩ := by
+  rintro z ⟨t, y⟩ ⟨h, -⟩
+  rcases lt_or_ge z y with h' | h'
+  · exact .inl ⟨trivial, h'⟩
+  · exact .inr ⟨t, trivial, rfl, lt_of_le_of_lt h' h⟩
 
 /-- The body `X ↦ S ∪ R X` of a linear recursion is monotone, so `Core.Rel.mu_fix` applies to it. -/
 @[rel law] theorem linBodyMono (R : A ⟶ A) (S : A ⟶ B) : Monotone fun X : A ⟶ B => S ⊔ R ≫ X :=
@@ -250,6 +267,10 @@ theorem lamBoundEntire {R : A ⟶ B} (hb : ∀ a, ∃ l : List B.El, ∀ b, R a 
 @[rel law] theorem lamLongEntire (R : A ⟶ Obj.long) : dom (Λ R) = 𝟙 :=
   lamBoundEntire fun _ => ⟨(List.range (2 ^ 64)).map fun n => (UInt64.ofNat n).toInt64, fun b _ => List.mem_map.2
     ⟨b.toUInt64.toNat, List.mem_range.2 (UInt64.toNat_lt_size _), by simp⟩⟩
+
+/-- `dom(Λ(R)) = 𝟙` for every `R` into a flat object: its elements lie in one list (`Obj.fin_of_flat`). -/
+@[rel law] theorem lamFlatEntire (hB : B.flat = true) (R : A ⟶ B) : dom (Λ R) = 𝟙 :=
+  lamBoundEntire fun _ => (Rel.Lang.Obj.fin_of_flat B hB).imp fun _ hl b _ => hl b
 
 /-- `dom(Λ(R)) = 𝟙` bounds the `R`-images of each point by the array of its set. -/
 theorem lamDomBound {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ l : List B.El, ∀ b, R a b → b ∈ l := by
