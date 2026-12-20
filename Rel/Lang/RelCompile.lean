@@ -1460,9 +1460,11 @@ meta def shape (ctors : List Name) : Nat → Res → String
 
 /-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` reified as `n.x.s` runs
     `(n.x.s).plan`, the term `x.den` is about; one reify does not read keeps the read's term, and its error names it.
+    A plan that needs keys computes no whole table: it joins the read's keyed definitions (built, not run), the path of
+    a definition at an object with no universe, since no universe is supplied that the source does not write.
     `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
 meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
-  let (ds, rest) := r
+  let (ds, ps, cs, th, objs, os, io, kd, dens) := r
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
@@ -1485,7 +1487,12 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
         | .ok none => "same" | .ok (some d) => s!"DIFF {d}" | .error e => s!"ERR {e}"
       h.putStrLn s!"{c}: {d} keys={p.2.2.dem Dem.empty []}\n  build {shape ctors 6 w}\n  plan  {shape ctors 6 p}"
     return (x, p)
-  return (ds, rest)
+  let (kd', ds) := ds.partition fun (_, p) => p.2.2.dem Dem.empty []
+  for (x, _) in kd' do
+    if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
+      throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
+        before it (`X.U ≫ …`)"
+  return (ds, ps, cs, th, objs, os, io, kd ++ kd', dens)
 
 end Reify
 
