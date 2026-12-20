@@ -10,8 +10,9 @@ public import Rel.Run.Lang.Tm
 
 namespace Rel.Lang
 
-/-- `t` as the constant family `⊤⟨𝟙,t⟩ : I ⟶ A×B`, the same `t` at every key (`Tm.const_den`). -/
-def Tm.const (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) := .comp (.top .id) (.pair .id t)
+/-- `t` as the constant family `⊤⟨𝟙,t⟩ : I ⟶ A×B`, the same `t` at every key (`Tm.const_den`). `⊤` runs onto
+    `dom t` (`⊤ dom(t) ⟨𝟙,t⟩ = ⊤⟨𝟙,t⟩`), so a closed `t` reads no universe of `A`. -/
+def Tm.const (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) := .comp (.top (Tm.dom t)) (.pair .id t)
 
 /-- The key-preserving relation `I×A ⟶ I×B` of a family `l : I ⟶ A×B`: `(i, a)` to `(i, b)` where `l` holds `(a, b)` at `i`
     (`Tm.key_den`), so a node whose sources are not the family's own reads each fibre beside its key. -/
@@ -19,9 +20,10 @@ def Tm.key {I A B : Obj} (l : Tm I (.prod A B)) : Tm (.prod I A) (.prod I B) :=
   .comp (.pair .id (.comp .outl l))
     (.comp (.meet .id (.comp (.comp .outl .outr) (.conv (.comp .outr .outl)))) (.pair (.comp .outl .outl) (.comp .outr .outr)))
 
-/-- The family `I ⟶ A×B` a relation `M : I×A ⟶ I×B` holds at equal keys, `key`'s inverse (`Tm.unkey_den`). -/
+/-- The family `I ⟶ A×B` a relation `M : I×A ⟶ I×B` holds at equal keys, `key`'s inverse (`Tm.unkey_den`). Each key
+    `i` reads the sources `(i,a)` of `dom M` (`(dom(M) π₁)°`, not `π₁° = ⟨𝟙,⊤⟩`), so a closed `M` reads no universe. -/
 def Tm.unkey {I A B : Obj} (M : Tm (.prod I A) (.prod I B)) : Tm I (.prod A B) :=
-  .comp (.pair .id (.top .id)) (.comp (.pair .id M)
+  .comp (.conv (.comp (Tm.dom M) .outl)) (.comp (.pair .id M)
     (.comp (.meet .id (.comp (.comp .outl .outl) (.conv (.comp .outr .outl)))) (.pair (.comp .outl .outr) (.comp .outr .outr))))
 
 /-- `fam fun i => t` as one term over the index `I`, `t`'s variables read as families `I ⟶ X×Y` (`Tm.lift_den`):

@@ -41,6 +41,8 @@ def Tm.topComp {A B C : Obj} (V : Tm B B) (u : Tm B C) : Tm A C :=
 def Tm.compPlan {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm A C :=
   match B, t, u with
   | _, .id, u => u
+  -- `⊤ ≫ (u ≫ w)`, `u` keeping `⊤`'s target: `(⊤ ≫ u) ≫ w`, so `u` is the target `⊤` runs onto
+  | B, .top V, @Tm.comp _ D _ u w => if D = B then .comp (Tm.topComp V u) w else Tm.topComp V (.comp u w)
   | _, .top V, u => Tm.topComp V u
   | _, t, u => Tm.fuseLam t u
 
@@ -102,8 +104,22 @@ def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
   | _, _, _, t => t
 
+/-- A term from the unit that needs keys runs at the unit's one key: `uni(1) ≫ t = t` (`Tm.uni_comp_den`), the
+    universe the unit has whatever the source writes. -/
+def Tm.closeOne {A B : Obj} (t : Tm A B) : Tm A B :=
+  match A, t with
+  | .one, t => if t.dem Dem.empty [] then .comp (.uni (m := 1) ()) t else t
+  | _, t => t
+
+theorem Tm.closeOne_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.closeOne.den ρ = t.den ρ := by
+  unfold Tm.closeOne; split
+  · split
+    · exact Tm.uni_comp_den _ (by simp) ρ _
+    · rfl
+  · rfl
+
 /-- The term that runs for the source term `s`. -/
-def Tm.plan {A B : Obj} (s : Tm A B) : Tm A B := s.planAt false
+def Tm.plan {A B : Obj} (s : Tm A B) : Tm A B := (s.planAt false).closeOne
 
 theorem Tm.WF.convOK (ρ : Val) {A B : Obj} {t : Tm A B} (h : t.WF) : t.ConvOK ρ Dem.closed := by
   induction t with
@@ -130,6 +146,9 @@ theorem Tm.compPlan_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
     (Tm.compPlan t u).den ρ = t.den ρ ≫ u.den ρ := by
   unfold Tm.compPlan; split
   · exact Relation.eq_comp.symm
+  · split
+    · simp only [Tm.den, Tm.topComp_den]; exact Relation.comp_assoc
+    · exact Tm.topComp_den ρ _ _
   · exact Tm.topComp_den ρ _ _
   · exact Tm.fuseLam_den _ _ ρ
 
@@ -189,6 +208,6 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
 
 /-- **`Tm.plan_den`**: the term that runs means the source term, at every valuation, wherever the source is `WF`. -/
 theorem Tm.plan_den {A B : Obj} (s : Tm A B) (h : s.WF) (ρ : Val) : s.plan.den ρ = s.den ρ :=
-  (s.planAt_den h false ρ).1
+  (Tm.closeOne_den ρ _).trans (s.planAt_den h false ρ).1
 
 end Rel.Lang
