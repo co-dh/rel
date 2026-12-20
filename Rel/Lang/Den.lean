@@ -1210,6 +1210,19 @@ theorem Prim.den_ranRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
+/-- `starRow` at `A ⟶ A` given `T` means Mathlib's Kleene star `T∗` (`Core.Rel.instKleeneAlgebra`'s `μX : 𝟙 ∪ T X`):
+    reify reads a written `R∗` as the row, as the elaborator does. -/
+theorem Prim.den_starRow {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) :
+    Prim.den starRow A A [⟨A, A, T⟩] = KStar.kstar T := by
+  have ho : starRow.objs A A [(A, A)] = some [A] := by
+    simp [Prim.objs, Option.orElse, starRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == starRow.sym) =
+      some ⟨RowCode.star, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
+
 /-- `nilRow` at `A ⟶ [B]` means `nilDen`; its definition `Λ(𝟘)` means the same (`Tm.nilDef_den`). -/
 theorem Prim.den_nilRow {A B : Obj} : Prim.den nilRow A (.arr B) [] = nilDen := by
   have ho : nilRow.objs A (.arr B) [] = some [A, B] := by

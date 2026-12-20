@@ -1046,6 +1046,21 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
     let (oa, ob) := (← go c a A X, ← go c b A Y)
     node (tm ``Tm.pair #[A, X, Y, oa.s, ob.s]) [(a, oa), (b, ob)]
   if h == ``Rel.Core.Rel.graph then if let g :: List.nil := ex then return ← do
+    -- `α` of `fix G`, `graph (PF.initial G).alpha` (the Elab reader's `α(G(…, fix G), fix G)`): `Tm.alpha G rfl`, equal
+    -- for every `G` up to the carrier `PF.El` against `Obj.El` (`PF.alphaDen_heq`), which agree at the concrete `G` here
+    if let (``Rel.Core.InitialAlgebra.alpha, #[_, _, i]) := g.consumeMData.getAppFnArgs then
+      let (``Rel.Lang.PF.initial, #[G]) := i.consumeMData.getAppFnArgs | fail m!"{i} is no initial algebra `PF.initial G`"
+      let (ms, _, r) ← forallMetaTelescope (← inferType (mkConst ``Tm.alpha))
+      let #[A', F, hA] := ms | fail "Tm.alpha takes other arguments than `A F h`"
+      let some (_, _, rhs) := (← inferType hA).eq? | fail "Tm.alpha's `h` is no equation"
+      unless (← isDefEq F G) && (← isDefEq A' rhs) && (← isDefEq r (mkApp2 (mkConst ``Tm) A B)) do
+        fail m!"`Tm.alpha {G}` is no term at {A} ⟶ {B}"
+      hA.mvarId!.assign (← mkEqRefl (← instantiateMVars rhs))
+      let s ← instantiateMVars (mkAppN (mkConst ``Tm.alpha) ms)
+      let d := mkAppN (mkConst ``Tm.den) #[c.ρ, A, B, s]
+      let ty ← inferType d
+      let p := mkAppN (mkConst ``eq_of_heq [← getLevel ty]) #[ty, d, e, mkApp (mkConst `Rel.Lang.PF.alphaDen_heq) G]
+      return { s, p := some (← mkExpectedTypeHint p (← mkEq d e)) }
     let X ← obj
     if g.isAppOf ``Prod.fst then
       at_ (mkApp2 (mkConst ``Obj.prod) B X) A; return { s := tm ``Tm.outl #[B, X] }

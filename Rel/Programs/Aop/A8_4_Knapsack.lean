@@ -69,7 +69,7 @@ theorem knapRefines : knap ≤ s :=
     _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ U ≫ est R := by rel_step [] estU.symm
     _ = X ≫ D ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] knapLamU.symm
     _ = X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by rel_step [] xInv
-    _ = Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] knapLamX.symm
+    _ = Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] (knapLamX R).symm
     _ = Λ (X ≫ D ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) ≫ est R := by rel_step [] xInv.symm
     _ = Λ (X ≫ D ≫ ⦇nil, S⦈) ≫ est R := by rel_step [] knapFoldInvZ
     _ = p := by rel_step [Rel.Programs.knapsack.p] xInv

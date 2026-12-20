@@ -25,7 +25,7 @@ abbrev K.d : K.El := 3
 
 /-- The items; a is the note's run (08-thinning.typ:750), d has two best packings. Λ lists each instance's items
     ascending, so a holds them in the reverse of the note's order. -/
-def X : K ⟶ Item.L := Λ ({(K.a, (6, 5)), (K.a, (5, 4)), (K.a, (4, 6)), (K.a, (3, 3)), (K.b, (7, 4)), (K.b, (2, 2)),
+def X : K ⟶ Item.L := K.U ≫ Λ ({(K.a, (6, 5)), (K.a, (5, 4)), (K.a, (4, 6)), (K.a, (3, 3)), (K.b, (7, 4)), (K.b, (2, 2)),
   (K.b, (9, 8)), (K.c, (1, 9)), (K.d, (5, 5)), (K.d, (5, 6)), (K.d, (5, 4))} : K ⟶ Item) ≫ elems
 /-- the capacity -/
 def w : Num ⟶ Num := {(10, 10)}

@@ -166,6 +166,45 @@ def PF.initial (F : PF Obj true) : Core.InitialAlgebra F.relator.toMonoRelator (
   .ofWf F.alpha (Core.Rel.graph_comp_recip_of_injective F.alpha_injective)
     (Core.Rel.recip_comp_graph_of_surjective F.alpha_surjective) F.membership F.alpha_wf
 
+/-- `F(A)` at a type is the object `F(A)`'s carrier: `PF.El` and `Obj.El ∘ PF.app` build the same sums and products. -/
+theorem PF.El_eq : ∀ {b : Bool} (F : PF Obj b) (A : Obj), F.El A.El = Obj.El (F.app fun _ => A)
+  | _, .one, _ | _, .const _, _ | _, .X _, _ => rfl
+  | _, .sum F G _, A => congrArg₂ Sum (PF.El_eq F A) (PF.El_eq G A)
+  | _, .prod F G _, A => congrArg₂ Prod (PF.El_eq F A) (PF.El_eq G A)
+
+/-- `PF.toEl` is the identity across `PF.El_eq`. -/
+theorem PF.toEl_heq : ∀ {b : Bool} (F : PF Obj b) {A : Obj} (x : F.El A.El), HEq (F.toEl x) x
+  | _, .one, _, _ | _, .const _, _, _ | _, .X _, _, _ => HEq.rfl
+  | _, .sum F G _, A, x => match x with
+    | .inl a => by
+      have hs : ∀ {α α' β β' : Type} (_ : β = β') {a : α} {a' : α'}, HEq a a' →
+          HEq (Sum.inl a : α ⊕ β) (Sum.inl a' : α' ⊕ β') := by
+        intro _ _ _ _ hb _ _ h; subst hb; cases h; rfl
+      exact hs (PF.El_eq G A).symm (PF.toEl_heq F a)
+    | .inr a => by
+      have hs : ∀ {α α' β β' : Type} (_ : α = α') {a : β} {a' : β'}, HEq a a' →
+          HEq (Sum.inr a : α ⊕ β) (Sum.inr a' : α' ⊕ β') := by
+        intro _ _ _ _ hb _ _ h; subst hb; cases h; rfl
+      exact hs (PF.El_eq F A).symm (PF.toEl_heq G a)
+  | _, .prod F G _, A, x => match x with
+    | (a, b) => by
+      have hp : ∀ {α α' β β' : Type} {a : α} {a' : α'} {b : β} {b' : β'}, HEq a a' → HEq (b : β) (b' : β') →
+          HEq (a, b) (a', b') := by
+        intro _ _ _ _ _ _ _ _ h k; cases h; cases k; rfl
+      exact hp (PF.toEl_heq F a) (PF.toEl_heq G b)
+
+/-- `⟦α⟧` (`Tm.alpha`'s meaning) is the initial algebra's `α` for every `F`; heterogeneous since `F(fix F)` is
+    `PF.El` on one side and `Obj.El` on the other, equal by `rfl` only at a concrete `F` (reify's `eq_of_heq`). -/
+theorem PF.alphaDen_heq (F : PF Obj true) : HEq F.alphaDen (Core.Rel.graph (PF.initial F).alpha) := by
+  have e := PF.El_eq F (.fix F)
+  have h : (F.toEl : F.El (Obj.fix F).El → _) = cast e :=
+    funext fun x => eq_of_heq ((PF.toEl_heq F x).trans (cast_heq e x).symm)
+  have g : ∀ {α β γ : Type} (e : α = β) (f : α → γ),
+      HEq (Relation.Comp (flip (Core.Rel.graph (cast e))) (Core.Rel.graph f)) (Core.Rel.graph f) := by
+    intro _ _ _ e f; subst e; apply heq_of_eq; funext x y; simp [Core.Rel.graph, Relation.Comp, flip]
+  unfold PF.alphaDen; rw [h]
+  exact g e F.alpha
+
 /-- The body of `⦇h⦈` is one unfolding `hyloStep` with `Y` for the variable `j`. -/
 theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat}
     (hj : h.fv.contains j = false) (ρ : Val) (Y : _root_.Rel (Obj.fix F).El B.El) :
