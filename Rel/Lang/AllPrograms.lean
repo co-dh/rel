@@ -98,6 +98,7 @@ public import Rel.Programs.FrameGroupCalcTest
 public import Rel.Programs.FrameJoinCalcTest
 public import Rel.Programs.JobShop
 public import Rel.Programs.SudokuPC
+public import Rel.Programs.MonoStack
 public import Rel.Programs.OddEvenJump @[expose] public section
 
 /-! The one list of the modules holding a `rel_program`, imported by the two gates that visit every registered
