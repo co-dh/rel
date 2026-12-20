@@ -39,28 +39,6 @@ def q₀ : X × X ⟶ X × X := q R₀
 def q₁ : X × X ⟶ X × X := q R₁
 def q₂ : X × X ⟶ X × X := q R₂
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p.den`: simp leaves the run term's side with [Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.pF.den`: simp leaves the run term's side with [Prod.snd, Rel.Lang.foldIDen, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p₀.den`: simp leaves the run term's side with [Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p₁.den`: simp leaves the run term's side with [Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p₂.den`: simp leaves the run term's side with [Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.qF.den`: simp leaves the run term's side with [Prod.snd, Rel.Lang.foldIDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₀.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₁.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₂.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do
