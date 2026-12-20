@@ -64,30 +64,6 @@ def chosen : K ⟶ Job.L × Job := X ≫ pick
 def schedCost : K ⟶ Num := ({(K.a, [0, 1, 2]), (K.b, [0])} : K ⟶ Job.L) ≫ cost
 
 -- the den simp set closes neither the sums, the list append nor the folds these rows unfold to
-/--
-warning: #rel_compile: no `Rel.Programs.tardy.X.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.tardy.ctsum.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Neg.neg, Int, Int.instNegInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.tardy.penalty.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Neg.neg, Int, Int.instNegInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.tardy.bmax.den`: simp leaves the run term's side with [Relation.Comp, Rel.Obj.El, Rel.Obj.prod, Min.min, Rel, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, Neg.neg, Int.instNegInt, OfNat.ofNat, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.tardy.costStep.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, Neg.neg, Int.instNegInt, instOfNat, Int64.toInt, Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.tardy.cost.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Neg.neg, Int, Int.instNegInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.tardy.cands.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.tardy.pick.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.tardy.pens.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Neg.neg, Int.instNegInt]
----
-warning: #rel_compile: no `Rel.Programs.tardy.chosen.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.tardy.schedCost.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, Int.le, Neg.neg, Int, Int.instNegInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard prog.pens.map Tab.toList == .ok [(K.a, (0, 3)), (K.a, (1, 2)), (K.a, (2, 0)), (K.b, (0, -1))]

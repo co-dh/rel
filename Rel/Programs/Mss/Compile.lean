@@ -14,49 +14,89 @@ error: #rel_compile: `Rel.Programs.Mss.yFused`: rel_program Rel.Programs.Mss.pro
 ---
 error: #rel_compile: `Rel.Programs.Mss.yGreedy`: rel_program Rel.Programs.Mss.prog.try: yGreedy: plus: i64 overflow at plus(6917529027641081850, 6917529027641081850); run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.segment.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true]
+error: #rel_compile: no `Rel.Programs.Mss.mss.den`: #rel_compile reify: `Rel.Programs.Mss.mss`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.mss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.oplus.den`: #rel_compile reify: `Rel.Programs.Mss.oplus`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.oplus.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Mss.g.den`: #rel_compile reify: `Rel.Programs.Mss.g`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.g.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Mss.w.den`: #rel_compile reify: `Rel.Programs.Mss.w`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.w.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Prod.snd, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Mss.shape.den`: #rel_compile reify: `Rel.Programs.Mss.shape`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.shape.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.fused.den`: #rel_compile reify: `Rel.Programs.Mss.fused`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.fused.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.greedy.den`: #rel_compile reify: `Rel.Programs.Mss.greedy`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.greedy.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.scan.den`: #rel_compile reify: `Rel.Programs.Mss.scan`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.scan.den`: simp leaves the run term's side with [List.cons, List.nil, Rel.Obj.arr, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Mss.xMss.den`: #rel_compile reify: `Rel.Programs.Mss.xMss`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.xMss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.xScan.den`: #rel_compile reify: `Rel.Programs.Mss.xScan`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.xScan.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Mss.xShape.den`: #rel_compile reify: `Rel.Programs.Mss.xShape`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.xShape.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.xFused.den`: #rel_compile reify: `Rel.Programs.Mss.xFused`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.xFused.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.xGreedy.den`: #rel_compile reify: `Rel.Programs.Mss.xGreedy`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.xGreedy.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.smallMss.den`: #rel_compile reify: `Rel.Programs.Mss.smallMss`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.smallMss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.smallScan.den`: #rel_compile reify: `Rel.Programs.Mss.smallScan`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.smallScan.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Mss.yMss.den`: #rel_compile reify: `Rel.Programs.Mss.yMss`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.yMss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.yShape.den`: #rel_compile reify: `Rel.Programs.Mss.yShape`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.yShape.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.zMss.den`: #rel_compile reify: `Rel.Programs.Mss.zMss`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.zMss.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Bool.true, Rel.Lang.sumAt, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.zScan.den`: #rel_compile reify: `Rel.Programs.Mss.zScan`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.zScan.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Mss.zFused.den`: #rel_compile reify: `Rel.Programs.Mss.zFused`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 ---
-warning: #rel_compile: no `Rel.Programs.Mss.zFused.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
----
-warning: #rel_compile: no `Rel.Programs.Mss.zGreedy.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false, Rel.Lang.estDen, Rel.Lang.ordRelDen]
+error: #rel_compile: no `Rel.Programs.Mss.zGreedy.den`: #rel_compile reify: `Rel.Programs.Mss.zGreedy`: no row law's right side is it: fun
+    x2 x1 =>
+  x2 ≤ x1
 -/
 #guard_msgs in
 #rel_compile prog from Rel.Programs.Mss

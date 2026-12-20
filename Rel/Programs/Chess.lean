@@ -119,67 +119,75 @@ def mate : Bd × (Sq × Sq) ⟶ Bd × (Sq × Sq) := j - dom a⟪k₁, f₁, W₁
 def m : Sq × Sq ⟶ Pc := ran (mate ≫ π₂) ≫ π₁ ≫ on
 
 /--
-warning: #rel_compile: no `Rel.Programs.chess.rt.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.r.den`: #rel_compile reify: `Rel.Programs.chess.r`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (ρ 2 Sq Sq ≫ ρ 1 Sq Sq)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.lf.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.ρ.den`: #rel_compile reify: `Rel.Programs.chess.ρ`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (ρ 2 Sq Sq ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.ul.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.q.den`: #rel_compile reify: `Rel.Programs.chess.q`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (ρ 1 Sq Sq ≫ ρ 2 Sq Sq)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.dl.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.W.den`: #rel_compile reify: `Rel.Programs.chess.W`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  ((e (ρ 0 Sq Pc) ⊔ k (ρ 0 Sq Pc)) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.K.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.B.den`: #rel_compile reify: `Rel.Programs.chess.B`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.N.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Pin.den`: #rel_compile reify: `Rel.Programs.chess.Pin`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (rt ≫ e (ρ 0 Sq Pc))
 ---
-warning: #rel_compile: no `Rel.Programs.chess.X₀.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.M.den`: #rel_compile reify: `Rel.Programs.chess.M`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
+  (e (ρ 0 Sq Pc) ≫ rt)
 ---
-warning: #rel_compile: no `Rel.Programs.chess.X₁.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.kb.den`: #rel_compile reify: `Rel.Programs.chess.kb`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.ρ.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.fb.den`: #rel_compile reify: `Rel.Programs.chess.fb`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.W.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Bb.den`: #rel_compile reify: `Rel.Programs.chess.Bb`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.B.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Wb.den`: #rel_compile reify: `Rel.Programs.chess.Wb`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Pin.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Pinb.den`: #rel_compile reify: `Rel.Programs.chess.Pinb`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.M.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.Ω.den`: #rel_compile reify: `Rel.Programs.chess.Ω`: no row law's right side is it: ρ
+  0 Sq Sq
 ---
-warning: #rel_compile: no `Rel.Programs.chess.a.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.chess.c.den`: #rel_compile reify: `Rel.Programs.chess.c`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.b.den`: simp leaves the run term's side with [Rel.Obj.set]
+error: #rel_compile: no `Rel.Programs.chess.mv.den`: #rel_compile reify: `Rel.Programs.chess.mv`: no row law's right side is it: ρ
+  0 Sq Sq
 ---
-warning: #rel_compile: no `Rel.Programs.chess.kb.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+error: #rel_compile: no `Rel.Programs.chess.j.den`: #rel_compile reify: `Rel.Programs.chess.j`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.fb.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+error: #rel_compile: no `Rel.Programs.chess.k₁.den`: #rel_compile reify: `Rel.Programs.chess.k₁`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Bb.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.f₁.den`: #rel_compile reify: `Rel.Programs.chess.f₁`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Wb.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.B₁.den`: #rel_compile reify: `Rel.Programs.chess.B₁`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Pinb.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.W₁.den`: #rel_compile reify: `Rel.Programs.chess.W₁`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.Ω.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: #rel_compile reify: `Rel.Programs.chess.Pin₁`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.c.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.chess.mate.den`: #rel_compile reify: `Rel.Programs.chess.mate`: no row law's right side is it: ρ
+  0 Sq Pc
 ---
-warning: #rel_compile: no `Rel.Programs.chess.mv.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.j.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.k₁.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.f₁.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.rpair, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.B₁.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.W₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.mate.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.m.den`: simp leaves the run term's side with [Rel.Lang.flatDen] -/
+error: #rel_compile: no `Rel.Programs.chess.m.den`: #rel_compile reify: `Rel.Programs.chess.m`: no row law's right side is it: ρ
+  0 Sq Pc
+-/
 #guard_msgs in
 #rel_compile prog
 

@@ -140,19 +140,13 @@ def final : K ⟶ Num × Num := X ≫ ⟨⟨start, ⊤ ≫ (nil : Obj.one ⟶ Nu
 
 -- the den simp set closes neither the list append nor the prefix and est these rows unfold to
 /--
-warning: #rel_compile: no `Rel.Programs.tex.next.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.tex.Dec.den`: #rel_compile reify: `Rel.Programs.tex.Dec`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.tex.step.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.tex.extern.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.tex.cands.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
----
-warning: #rel_compile: no `Rel.Programs.tex.spec.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.tex.run.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.tex.final.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
+error: #rel_compile: no `Rel.Programs.tex.spec.den`: #rel_compile reify: `Rel.Programs.tex.spec`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 -/
 #guard_msgs in
 #rel_compile prog

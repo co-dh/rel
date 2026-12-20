@@ -40,25 +40,20 @@ def q₁ : X × X ⟶ X × X := q R₁
 def q₂ : X × X ⟶ X × X := q R₂
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p.den`: simp leaves the run term's side with [Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q`: no constructor of `Tm`, row law or definition reads it: (ρ
+    0 X X)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+error: #rel_compile: no `Rel.Lang.Test.foldsLifted.pF.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.pF`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.pF.den`: simp leaves the run term's side with [Prod.snd, Rel.Lang.foldIDen, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Lang.Test.foldsLifted.qF.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.qF`: no constructor of `Tm`, row law or definition reads it: (ρ
+    0 X X)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p₀.den`: simp leaves the run term's side with [Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₀.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q₀`: no constructor of `Tm`, row law or definition reads it: R₀ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p₁.den`: simp leaves the run term's side with [Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₁.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q₁`: no constructor of `Tm`, row law or definition reads it: R₁ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.p₂.den`: simp leaves the run term's side with [Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.qF.den`: simp leaves the run term's side with [Prod.snd, Rel.Lang.foldIDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₀.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₁.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₂.den`: simp leaves the run term's side with [Prod.snd, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
+error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₂.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q₂`: no constructor of `Tm`, row law or definition reads it: R₂ᶜ
 -/
 #guard_msgs in
 #rel_compile prog

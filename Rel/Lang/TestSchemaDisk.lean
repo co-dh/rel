@@ -23,14 +23,6 @@ def q (x : Obj.long ⟶ T) : Obj.long ⟶ i32 := x ≫ (π₁ ≫ π₂ : (i64 �
 def x₁ : Obj.long ⟶ (i64 × i32) × char.L := {(0, ((1, 0), ['a'])), (1, ((2, 10), ['b', 'c'])), (2, ((3, 20), ['d']))}
 def q₁ : Obj.long ⟶ i32 := q x₁
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestSchemaDisk.q.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Lang.TestSchemaDisk.x₁.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Obj.arr, UInt8.instOfNat]
----
-warning: #rel_compile: no `Rel.Lang.TestSchemaDisk.q₁.den`: simp leaves the run term's side with [UInt8.instOfNat]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.q₁.map Tab.toList).toOption == some [(0, 0), (1, 10), (2, 20)]

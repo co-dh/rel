@@ -24,13 +24,8 @@ def f₀ : K ⟶ N.L.L := f R₀
 def f₁ : K ⟶ N.L.L := f R₁
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.listsLifted.f.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.drop]
----
-warning: #rel_compile: no `Rel.Lang.Test.listsLifted.fF.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.flatDen, List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.drop]
----
-warning: #rel_compile: no `Rel.Lang.Test.listsLifted.f₀.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.drop]
----
-warning: #rel_compile: no `Rel.Lang.Test.listsLifted.f₁.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.drop]
+error: #rel_compile: no `Rel.Lang.Test.listsLifted.fF.den`: #rel_compile reify: `Rel.Lang.Test.listsLifted.fF`: no row law's right side is it: ρ
+  0 K N
 -/
 #guard_msgs in
 #rel_compile prog

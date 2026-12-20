@@ -44,34 +44,6 @@ def d : B ⟶ B.L := ⟨s, s⟩ ≫ cat ≫ setify ≫ elems
 def e : B ⟶ B.L := ⟨d, s⟩ ≫ cat ≫ setify ≫ elems
 def sde : B ⟶ B.L := s ⊔ d ⊔ e
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.c.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rs.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rcs.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rsc.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.cc.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rx.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.rxMu.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.v.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.s.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel, Rel.Obj.set]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.f.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.d.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.e.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.fixpoints.sde.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.set, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do pure ((← prog.c.map Tab.toList).isPerm (← prog.cE.map Tab.toList))).toOption == some true

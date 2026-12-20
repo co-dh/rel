@@ -6,38 +6,6 @@ namespace Rel.Programs.knapsack
 open Rel Rel.Prog Rel.Prelude
 
 -- the den simp set closes neither the sum, the list append nor the loop these rows unfold to
-/--
-warning: #rel_compile: no `Rel.Programs.knapsack.X.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.value.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.weight.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.within.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Obj.prod, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.R.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.Q.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Obj.prod, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.s.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.sumAt, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.S.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.p.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.sumAt, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.h₁.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, List.filter, Decidable.decide, Rel.Lang.inDom, Rel.Lang.sumAt, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.step.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, List.filter, Decidable.decide, Rel.Lang.inDom, Rel.Lang.sumAt, Classical.propDecidable, List.merge, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl, Rel.Rep.thinLDen]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.kept.den`: simp leaves the run term's side with [List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Rel.Lang.sumAt, Classical.propDecidable, List.merge, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl, Rel.Rep.thinLDen]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.knap.den`: simp leaves the run term's side with [List.nil, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Rel.Lang.sumAt, Classical.propDecidable, List.merge, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl, Rel.Rep.thinLDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.specFold.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.knapsack.specSeq.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.sumAt]
--/
-#guard_msgs in
 #rel_compile prog from Rel.Programs.Knapsack
 
 -- (8.4.1a) step 1, cata-fusion on the invariant packings: `Rel.Programs.Aop.knapSpec` (A8_4_Knapsack.lean)

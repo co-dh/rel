@@ -17,9 +17,17 @@ def byDef : N ⟶ N := R / S ⊓ (S / R)°
 def sd : N ⟶ N := symDiv R S
 
 /--
-warning: #rel_compile: no `Rel.Lang.TestSymDiv.byDef.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestSymDiv.byDef.den`: #rel_compile reify: `Rel.Lang.TestSymDiv.byDef`: no object of the term ((Tm.call
+          [] `Rel.Lang.TestSymDiv.R none [] prog.R.s).rdiv
+      (Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s) Tm.id Tm.id).meet
+  ((Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s).rdiv (Tm.call [] `Rel.Lang.TestSymDiv.R none [] prog.R.s) Tm.id
+      Tm.id).conv is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.TestSymDiv.sd.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestSymDiv.sd.den`: #rel_compile reify: `Rel.Lang.TestSymDiv.sd`: no object of the term ((Tm.call
+          [] `Rel.Lang.TestSymDiv.R none [] prog.R.s).rdiv
+      (Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s) Tm.id Tm.id).meet
+  ((Tm.call [] `Rel.Lang.TestSymDiv.S none [] prog.S.s).rdiv (Tm.call [] `Rel.Lang.TestSymDiv.R none [] prog.R.s) Tm.id
+      Tm.id).conv is fixed by the Lean term
 -/
 #guard_msgs in
 #rel_compile prog

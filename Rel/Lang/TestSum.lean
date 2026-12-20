@@ -29,12 +29,6 @@ def lOnly : N ⟶ N := il ≫ [f, g]
 def jc : N + N ⟶ N := [f, g]
 def whole : N ⟶ N := sm ≫ jc
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestSum.jc.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.Core.Rel.graph, Rel.ValsB.row, Bool.false, Rel.Obj.sum, Rel.Obj.atom, Prod.fst, Rel.Vals, Bool, Rel.Lang.Gen.sumV, id, Eq, Option, Rel.QAtomicType, Rel.Obj.band, Option.none, Eq.refl, Rel.Lang.Gen.atom, Rel.QAtomicType.u1, List.cons, Nat, List.nil, Option.isSome, Rel.QAtomicType.width, Bool.true, Rel.Lang.Gen.opt]
----
-warning: #rel_compile: no `Rel.Lang.TestSum.whole.den`: simp leaves the run term's side with [Fin, USize.toNat, USize.ofNat, Rel.Core.Rel.graph, Rel.ValsB.row, Bool.false, Rel.Obj.atom, Prod.fst, Rel.Vals, Bool, Rel.Lang.Gen.sumV, id, Eq, Option, Rel.QAtomicType, Rel.Obj.band, Option.none, Eq.refl, Rel.Lang.Gen.atom, Rel.QAtomicType.u1, List.cons, Nat, List.nil, Option.isSome, Rel.QAtomicType.width, Bool.true, Rel.Lang.Gen.opt]
--/
-#guard_msgs in
 #rel_compile prog
 
 -- by hand: `sm` is `1 ↦ inl 2`, `2 ↦ inl 3`, `3 ↦ inr 4`, `4 ↦ inr 4`. `inl°` keeps the left rows with their payload

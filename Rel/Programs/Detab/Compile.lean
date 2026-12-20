@@ -9,59 +9,61 @@ variable {A F G : Obj}
 /--
 error: #rel_compile: `Rel.Programs.Detab.R`: the lazy converse of a row, R° reads R on its source's universe: [Ch] has no universe; compose a set of its elements before it (§a)
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
+error: #rel_compile: no `Rel.Programs.Detab.blanks.den`: #rel_compile reify: `Rel.Programs.Detab.blanks`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.S.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.Detab.step.den`: #rel_compile reify: `Rel.Programs.Detab.step`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.B.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.Detab.detab.den`: #rel_compile reify: `Rel.Programs.Detab.detab`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.blanks.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.Detab.H.den`: #rel_compile reify: `Rel.Programs.Detab.H`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.w.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.Detab.D.den`: #rel_compile reify: `Rel.Programs.Detab.D`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.step.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.nilDen]
+error: #rel_compile: no `Rel.Programs.Detab.op.den`: #rel_compile reify: `Rel.Programs.Detab.op`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.detab.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.Detab.triple.den`: #rel_compile reify: `Rel.Programs.Detab.triple`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.C.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.Detab.entab.den`: #rel_compile reify: `Rel.Programs.Detab.entab`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.H.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.Detab.xDetab.den`: #rel_compile reify: `Rel.Programs.Detab.xDetab`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.D.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+error: #rel_compile: no `Rel.Programs.Detab.xEntab.den`: #rel_compile reify: `Rel.Programs.Detab.xEntab`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.h.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.Detab.pEntab.den`: #rel_compile reify: `Rel.Programs.Detab.pEntab`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.k.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+error: #rel_compile: no `Rel.Programs.Detab.qEntab.den`: #rel_compile reify: `Rel.Programs.Detab.qEntab`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.tc.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.Detab.yEntab.den`: #rel_compile reify: `Rel.Programs.Detab.yEntab`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Detab.count.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
----
-warning: #rel_compile: no `Rel.Programs.Detab.col.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
----
-warning: #rel_compile: no `Rel.Programs.Detab.tbc.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.Detab.g.den`: simp leaves the run term's side with [Rel.Obj.arr]
----
-warning: #rel_compile: no `Rel.Programs.Detab.op.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Programs.Detab.triple.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Detab.entab.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Detab.xDetab.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.Detab.xEntab.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.Detab.pEntab.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.Detab.qEntab.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.Detab.yEntab.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.Detab.dRound.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.Detab.kTop.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+error: #rel_compile: no `Rel.Programs.Detab.dRound.den`: #rel_compile reify: `Rel.Programs.Detab.dRound`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 -/
 #guard_msgs in
 #rel_compile prog from Rel.Programs.Detab

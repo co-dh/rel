@@ -128,53 +128,69 @@ def ySafe : Obj.long ⟶ Dom.L := y ≫ safe
 
 -- the den simp set closes neither the sum, the folds nor the set rows these rows unfold to
 /--
-warning: #rel_compile: no `Rel.Programs.Domino.swap.den`: simp leaves the run term's side with [Relation.Comp, Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.El, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+error: #rel_compile: no `Rel.Programs.Domino.up.den`: #rel_compile reify: `Rel.Programs.Domino.up`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.face.den`: simp leaves the run term's side with [Relation.Comp, Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+error: #rel_compile: no `Rel.Programs.Domino.tops.den`: #rel_compile reify: `Rel.Programs.Domino.tops`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.stay.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.Domino.least.den`: #rel_compile reify: `Rel.Programs.Domino.least`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.turn.den`: simp leaves the run term's side with [Min.min, Rel, Pi.instMinForall_mathlib, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, CompleteLattice.toLattice, Prop.instCompleteLattice, Eq, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.Domino.spec.den`: #rel_compile reify: `Rel.Programs.Domino.spec`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.rot.den`: simp leaves the run term's side with [Rel.Obj.atom, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.Domino.turnsAt.den`: #rel_compile reify: `Rel.Programs.Domino.turnsAt`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.up.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Domino.domino.den`: #rel_compile reify: `Rel.Programs.Domino.domino`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.tops.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Obj.long]
+error: #rel_compile: no `Rel.Programs.Domino.xSpec.den`: #rel_compile reify: `Rel.Programs.Domino.xSpec`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.least.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Obj.long]
+error: #rel_compile: no `Rel.Programs.Domino.xDomino.den`: #rel_compile reify: `Rel.Programs.Domino.xDomino`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.spec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Obj.long]
+error: #rel_compile: no `Rel.Programs.Domino.smallSpec.den`: #rel_compile reify: `Rel.Programs.Domino.smallSpec`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.has.den`: simp leaves the run term's side with [Rel.Obj.sum, Rel.Obj.set, CompleteLattice.toLattice, Prop.instCompleteLattice, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.Domino.smallDomino.den`: #rel_compile reify: `Rel.Programs.Domino.smallDomino`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.common.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.Domino.safe.den`: #rel_compile reify: `Rel.Programs.Domino.safe`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.hit1.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Programs.Domino.zDomino.den`: #rel_compile reify: `Rel.Programs.Domino.zDomino`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.count.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.long]
+error: #rel_compile: no `Rel.Programs.Domino.zSpec.den`: #rel_compile reify: `Rel.Programs.Domino.zSpec`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.first.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt, Rel.Obj.arr, Singleton.singleton, Rel.Prog.instSingletonProd_rel, Prod.mk, Int64, Int64.instOfNat, Rel.Lang.atOn]
+error: #rel_compile: no `Rel.Programs.Domino.yDomino.den`: #rel_compile reify: `Rel.Programs.Domino.yDomino`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.turnsAt.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Obj.long, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Domino.ySpec.den`: #rel_compile reify: `Rel.Programs.Domino.ySpec`: no row law's right side is it: fun
+    x1 x2 =>
+  x1 ≤ x2
 ---
-warning: #rel_compile: no `Rel.Programs.Domino.domino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, Rel.Obj.long, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.Domino.xSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.Domino.xDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.Domino.smallSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.Domino.smallDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.Domino.zDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Obj.long, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.Domino.zSpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Rel.Obj.long]
----
-warning: #rel_compile: no `Rel.Programs.Domino.yDomino.den`: simp leaves the run term's side with [And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.atOn, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.Domino.ySpec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
+error: #rel_compile: no `Rel.Programs.Domino.ySafe.den`: #rel_compile reify: `Rel.Programs.Domino.ySafe`: no row law's right side is it: fun
+    a b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 -/
 #guard_msgs in
 #rel_compile prog

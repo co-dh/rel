@@ -58,31 +58,8 @@ def FmE : K ⟶ N × N := {(0, (2, 2)), (0, (4, 4)), (1, (3, 3)), (2, (1, 1)), (
 def hFE : K ⟶ N × N.L.L := {(0, (2, [[]])), (0, (4, [[2, 2], [2], []])), (1, (3, [[2, 2], [2], []])), (2, (1, [[3, 1, 2], [1, 2], [2], []])), (2, (2, [[]]))}
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.i1.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.t1.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.c1.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.c2.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, List.flatten]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.c3.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, List.flatten]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.a1.den`: simp leaves the run term's side with [List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.a2.den`: simp leaves the run term's side with [List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.a3.den`: simp leaves the run term's side with [List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.w1.den`: simp leaves the run term's side with [List.takeWhile, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.w2.den`: simp leaves the run term's side with [List.takeWhile, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.w3.den`: simp leaves the run term's side with [List.takeWhile, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.h.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernRows5.hF.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
+error: #rel_compile: no `Rel.Lang.Test.kernRows5.hF.den`: #rel_compile reify: `Rel.Lang.Test.kernRows5.hF`: no row law's right side is it: ρ
+  0 N N
 -/
 #guard_msgs in
 #rel_compile prog

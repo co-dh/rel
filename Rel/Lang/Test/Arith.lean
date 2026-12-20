@@ -54,44 +54,6 @@ def X.U : X ⟶ X := range 0 1
 def As : X.L ⟶ X.L :=
   ran (Λ (⊤ : Obj.one ⟶ X) ≫ elems ≫ (⦇(⊤ : Obj.one ⟶ Obj.one) ≫ nil, (π₁ ⊔ pair π₁ ⊤ ≫ snoc : X.L × X ⟶ X.L)⦈ : X.L ⟶ X.L))
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.Arith.wPlus.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.wTimes.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.wMinus.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.wDiv.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.wMod.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.wMax.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.wMin.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.D.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.euclid.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Prod.fst]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.first.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.modB.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Prod.fst]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.modLt.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.ten.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.op.den`: simp leaves the run term's side with [Rel.Obj.prod]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.r.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.step.den`: simp leaves the run term's side with [Rel.Obj.arr]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.ds.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.Arith.As.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.wPlus.map Tab.toList).toOption == some [((2, 7), 9), ((3, 5), 8), ((7, 0), 7), ((7, 2), 9)]

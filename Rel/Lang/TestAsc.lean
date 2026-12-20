@@ -49,36 +49,6 @@ def iaS : N ⟶ N := iasc N.U aS
 -- `asc` is q's sort of a column (the prelude's `iasc ≫ c`), not the numbering of its set: `7 3 7` sorts to `3 7 7`
 def sa : N ⟶ N := asc N.U a
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestAsc.as.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.ia.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.ib.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.ic.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.ik.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.asM.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.iaM.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.ibM.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.icM.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.ip.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.iip.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.iix.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.iaS.den`: simp leaves the run term's side with [Rel.iascDen]
----
-warning: #rel_compile: no `Rel.Lang.TestAsc.sa.den`: simp leaves the run term's side with [Rel.iascDen]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.as.map Tab.toList).toOption == some [(0, 2), (1, 3), (2, 7), (3, 9)]

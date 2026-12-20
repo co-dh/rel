@@ -6,39 +6,48 @@ namespace Rel.Programs.blocks
 open Rel Rel.Prog Rel.Prelude
 
 /--
-warning: #rel_compile: no `Rel.Programs.blocks.M.den`: simp leaves both sides with the same constants, arranged differently
+error: #rel_compile: no `Rel.Programs.blocks.c.den`: #rel_compile reify: `Rel.Programs.blocks.c`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.c.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.blocks.lead.den`: #rel_compile reify: `Rel.Programs.blocks.lead`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.lead.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair]
+error: #rel_compile: no `Rel.Programs.blocks.t.den`: #rel_compile reify: `Rel.Programs.blocks.t`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.t.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.blocks.Q.den`: #rel_compile reify: `Rel.Programs.blocks.Q`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.s₀.den`: simp leaves the run term's side with [Rel.Obj.set]
+error: #rel_compile: no `Rel.Programs.blocks.H.den`: #rel_compile reify: `Rel.Programs.blocks.H`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.Q.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.blocks.C.den`: #rel_compile reify: `Rel.Programs.blocks.C`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.H.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.blocks.W.den`: #rel_compile reify: `Rel.Programs.blocks.W`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.C.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.blocks.δ.den`: #rel_compile reify: `Rel.Programs.blocks.δ`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.W.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Programs.blocks.K.den`: #rel_compile reify: `Rel.Programs.blocks.K`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.δ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Programs.blocks.σ.den`: #rel_compile reify: `Rel.Programs.blocks.σ`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.K.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Programs.blocks.nx.den`: #rel_compile reify: `Rel.Programs.blocks.nx`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.prec.den`: simp leaves the run term's side with [Eq, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+error: #rel_compile: no `Rel.Programs.blocks.Z.den`: #rel_compile reify: `Rel.Programs.blocks.Z`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.σ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
+error: #rel_compile: no `Rel.Programs.blocks.ζ.den`: #rel_compile reify: `Rel.Programs.blocks.ζ`: no row law's right side is it: ρ
+  0 X X
 ---
-warning: #rel_compile: no `Rel.Programs.blocks.nx.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.blocks.Z.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.blocks.ζ.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.blocks.plan.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen] -/
+error: #rel_compile: no `Rel.Programs.blocks.plan.den`: #rel_compile reify: `Rel.Programs.blocks.plan`: no row law's right side is it: ρ
+  0 X X
+-/
 #guard_msgs in
 #rel_compile prog from Rel.Programs.Blocks
 

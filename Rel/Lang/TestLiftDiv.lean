@@ -52,59 +52,94 @@ def rdMix : K ⟶ N × N := fam fun k => rd (fib Rk k) S₀
 def rdMix₁ : N ⟶ N := R₁ / S₀
 
 /--
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rd₀.den`: simp leaves the run term's side with [flip, Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rd₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rd₀`: no object of the term (Tm.call
+      [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s).rdiv
+  (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rd₁.den`: simp leaves the run term's side with [flip, Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rd₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rd₁`: no object of the term (Tm.call
+      [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).rdiv
+  (Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s) Tm.id Tm.id is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ld₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel, Rel.Obj.El, Rel.Lang.TestLiftDiv.N, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.ld₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ld₀`: no object of the term (Tm.call
+      [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s).ldiv
+  (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ld₁.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.ld₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ld₁`: no object of the term (Tm.call
+      [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).ldiv
+  (Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s) Tm.id Tm.id is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sd₀.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.sd₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sd₀`: no object of the term ((Tm.call
+          [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s).rdiv
+      (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id).meet
+  ((Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s).rdiv (Tm.call [] `Rel.Lang.TestLiftDiv.R₀ none [] prog.R₀.s)
+      Tm.id Tm.id).conv is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sd₁.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.sd₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sd₁`: no object of the term ((Tm.call
+          [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).rdiv
+      (Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s) Tm.id Tm.id).meet
+  ((Tm.call [] `Rel.Lang.TestLiftDiv.S₁ none [] prog.S₁.s).rdiv (Tm.call [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s)
+      Tm.id Tm.id).conv is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows₀.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, Rel.Obj.atom, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRows₀`: no constructor of `Tm`, row law or definition reads it: (R₀ᶜ ≫
+    S₀°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows₁.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, Rel.Obj.atom, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRows₁`: no constructor of `Tm`, row law or definition reads it: (R₁ᶜ ≫
+    S₁°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows₀.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, Rel.Obj.atom, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRows₀`: no constructor of `Tm`, row law or definition reads it: (R₀° ≫
+    S₀ᶜ)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows₁.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, Rel.Obj.atom, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRows₁`: no constructor of `Tm`, row law or definition reads it: (R₁° ≫
+    S₁ᶜ)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows₀.den`: simp leaves the run term's side with [Rel.Obj.atom, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRows₀`: no constructor of `Tm`, row law or definition reads it: (R₀ᶜ ≫
+    S₀°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows₁.den`: simp leaves the run term's side with [Rel.Obj.atom, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRows₁`: no constructor of `Tm`, row law or definition reads it: (R₁ᶜ ≫
+    S₁°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rd.den`: simp leaves the run term's side with [flip, Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRows`: no constructor of `Tm`, row law or definition reads it: ((ρ
+        0 N N)ᶜ ≫
+    (ρ 1 N N)°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ld.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRows`: no constructor of `Tm`, row law or definition reads it: ((ρ
+        0 N N)° ≫
+    (ρ 1 N N)ᶜ)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sd.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRows`: no constructor of `Tm`, row law or definition reads it: ((ρ
+        0 N N)ᶜ ≫
+    (ρ 1 N N)°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows.den`: simp leaves the run term's side with [SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdK`: no row law's right side is it: ρ
+  0 N N
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows.den`: simp leaves the run term's side with [SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldK`: no row law's right side is it: ρ
+  0 N N
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows.den`: simp leaves the run term's side with [SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdK`: no row law's right side is it: ρ
+  0 N N
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdK.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
+        0 N N)ᶜ ≫
+    (ρ 1 N N)°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ldK.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
+        0 N N)° ≫
+    (ρ 1 N N)ᶜ)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sdK.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
+        0 N N)ᶜ ≫
+    (ρ 1 N N)°)ᶜ
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRowsK.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdBody.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdBody`: no row law's right side is it: ρ
+  0 N N
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRowsK.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdMix.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdMix`: no row law's right side is it: ρ
+  0 N N
 ---
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRowsK.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdBody.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdMix.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Lang.TestLiftDiv.rdMix₁.den`: simp leaves the run term's side with [flip, Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdMix₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdMix₁`: no object of the term (Tm.call
+      [] `Rel.Lang.TestLiftDiv.R₁ none [] prog.R₁.s).rdiv
+  (Tm.call [] `Rel.Lang.TestLiftDiv.S₀ none [] prog.S₀.s) Tm.id Tm.id is fixed by the Lean term
 -/
 #guard_msgs in
 #rel_compile prog

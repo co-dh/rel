@@ -35,8 +35,6 @@ def t : Obj.long ⟶ C.L :=
   {(0, ['N', 'Y']), (1, ['T', 'K', ',', ' ', 'm', 'a', 'i', 'n']), (2, ['a', '"', 'b', '\\', 'c']), (4, [])}
 def codes : Obj.long ⟶ C.L := {(0, [78, 89]), (1, [84, 75, 44, 32, 109, 97, 105, 110]), (2, [97, 34, 98, 92, 99]), (4, [])}
 
-/-- warning: #rel_compile: no `Rel.Lang.TestDateLit.t.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Obj.arr, UInt8.instOfNat] -/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.before.map Tab.toList).toOption == some [(0, 0), (1, 1), (3, 3), (4, 4), (5, 5)]

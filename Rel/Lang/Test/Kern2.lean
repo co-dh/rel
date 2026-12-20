@@ -83,21 +83,33 @@ def fnE : N ⟶ N := {(2, 3), (3, 3), (3, 4)}
 def fmE : N ⟶ N := {(1, 2), (1, 3), (2, 3), (3, 3)}
 
 /--
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.t.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.Test.kernT2.ld.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.ld`: no object of the term (Tm.call
+      [] `Rel.Lang.Test.kernT2.r none [] prog.r.s).ldiv
+  (Tm.call [] `Rel.Lang.Test.kernT2.s none [] prog.s.s) Tm.id Tm.id is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.px.den`: simp leaves the run term's side with [Relation.Comp, Prod, Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
+error: #rel_compile: no `Rel.Lang.Test.kernT2.rd.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.rd`: no object of the term (Tm.call
+      [] `Rel.Lang.Test.kernT2.s none [] prog.s.s).rdiv
+  (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s) Tm.id Tm.id is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.ld.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel, Rel.Obj.El, Rel.Lang.Test.kernT2.N, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.Test.kernT2.pl.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.pl`: no object of the term (Tm.call
+      [] `Rel.Lang.Test.kernT2.p none [] prog.p.s).ldiv
+  (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s) Tm.id Tm.id is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.rd.den`: simp leaves the run term's side with [flip, Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
+error: #rel_compile: no `Rel.Lang.Test.kernT2.plRan.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.plRan`: no object of the term ((Tm.prim
+          ranRow).arg
+      (Tm.call [] `Rel.Lang.Test.kernT2.p none [] prog.p.s)).comp
+  ((Tm.call [] `Rel.Lang.Test.kernT2.p none [] prog.p.s).ldiv (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s)
+    Tm.id Tm.id) is fixed by the Lean term
 ---
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.pl.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Obj.prod, Rel, Rel.Obj.El, Rel.Lang.Test.kernT2.N, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Relation.Comp, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.fn.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.plRan.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.plOff.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Obj.prod, Rel, Rel.Obj.El, Rel.Lang.Test.kernT2.N, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
+error: #rel_compile: no `Rel.Lang.Test.kernT2.plOff.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.plOff`: no object of the term (Tm.val
+      (Gen.relV (Obj.atom QAtomicType.i64 × Obj.atom QAtomicType.i64)
+          (Obj.atom QAtomicType.i64 × Obj.atom QAtomicType.i64) (USize.ofNat 1)
+          (Gen.pairV false (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+            (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯) (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯))
+          (Gen.pairV false (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+            (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯) (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯))).1).comp
+  ((Tm.call [] `Rel.Lang.Test.kernT2.p none [] prog.p.s).ldiv (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s)
+    Tm.id Tm.id) is fixed by the Lean term
 -/
 #guard_msgs in
 #rel_compile prog
