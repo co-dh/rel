@@ -1,35 +1,29 @@
-# DEN-S5c handoff
+# DEN-G handoff
 
-Branch worktree-agent-a84a2ca2c26c550ee. Base 0da1863 (DEN-S5b) + merge of DEN-LIFT 8c67552.
+Branch worktree-agent-a0fcfc3e88dd73b2d, base 757e1e0 (S5c WIP, red).
 
 ## Done
-- Merge DEN-LIFT: conflicts only in #guard_msgs pins of 10 test modules; kept S5b's pins (diff vs 8c67552 is pins only).
-- Census after the merge, before any switch (REL_PLAN_DIFF, /data/tmp/densteps/s5c-1.diff, build log
-  /data/tmp/job/s5c-1.log, 71 modules): 443 same / 1152 rows, 222 "no s", rest DIFF (mostly build's prelude
-  expansion and uni|id wraps vs plan's calls).
-- Switch (WIP, red): Embed.define takes `run : Name → Expand.Read → MetaM Expand.Read`, applied to the read before
-  certify/emit. #rel_compile passes: reifyAll (objects now from the read, no Expand.reread) then Reify.planRun, which
-  replaces each closed definition x with n.x.s by `(n.x.s).plan` evaluated (top objects must agree, else an error
-  naming x). A definition reify does not read keeps build's term (its reify error names it).
+- 90e69e5 (a) Rel/Run/Lang/Lift.lean, Rel/Lang/Den.lean, Rel/Lang/Plan.lean:
+  - Tm.unkey reads (dom(M) π₁)° instead of ⟨𝟙,⊤⟩; Tm.const runs ⊤ onto dom t. unkey_den, const_den keep their
+    statements (const_den moved after Tm.dom_den; unkey_den closes by aesop).
+  - Tm.compPlan: ⊤ ≫ (u ≫ w), u keeping ⊤'s target, is (⊤ ≫ u) ≫ w.
+  - Tm.closeOne, last step of Tm.plan: uni(1) ≫ t for a term from Obj.one that needs keys (Tm.uni_comp_den).
+- 5492d4e (b) TestArcs s uV uD, TestTopProd.ttF, Arith ten As write their universe.
+- Probe /data/tmp/densteps/g-3.diff (44 modules, log /data/tmp/job/deng-3.log): needs-keys 114 -> 77.
+  /data/tmp/densteps/g-4.diff after (b): TestArcs, TestTopProd have no needs-keys left.
 
-## Measured with run = gen (plan s)
-Probe: REL_PLAN_DIFF=<file> now logs inside Reify.planRun (before emit), one row per closed definition under its full
-name with build/plan shapes and `keys=` (plan term's demand); planDiff and its reread are deleted.
-Run s5c-3 (/data/tmp/job/s5c-3.log, /data/tmp/densteps/s5c-3.diff), 876 definitions: 426 same as build, 220 differ
-without demand, 114 differ and need keys (emit refuses: "needs keys"), 116 no s. 44 of 71 modules fail.
-emit throws at the first failing definition of a program, so the run-time class below is a lower bound.
-- needs keys, by cause (/data/tmp/densteps/s5c-3-keys.json, heuristic: a row in build's term missing from plan's):
-  - row read through its Prelude definition (plan's rule L expands the call; build runs the row): nil, setify, cat,
-    inits/tails, dom/ran, est, thinL, merge, snoc, ≤, < (≈70 definitions; selsort, quicksort, knapsack, blocks,
-    fixpoints, tardy, paragraph, listsLifted, literals …). Some "ran"/"dom" rows are build's own expansion, recheck.
-  - compiler `top id` with no universe (20): TestArcs.s, foldsLifted.δ, Arith r ds As, TestLiftDiv rdK ldK rdBody …
-  - build's universe only (24): TestSum.jc, TestArcs uV uD, literals.lx, Arith euclid ten, TestLiftDiv.sdK, tardy.X …
-- run-time "a leaf on demand ran with its domain unknown" (16 definitions seen): Rel.Lang.TestSymDiv.prog.byDef, Rel.Lang.TestFixCata.prog.y, Rel.Lang.Test.arithLifted.prog.fF, Rel.Programs.circuit.prog.I, Rel.Lang.Test.objVars.prog.a₁, Rel.Lang.TestUnbounded.prog.ps, Rel.Lang.Test.square.prog.z, Rel.Lang.Test.kernRows5.prog.i1, Rel.Lang.Test.kernT68.prog.f4, Rel.Lang.Test.kernT9.prog.l1, Rel.Programs.allBy.prog.outDiv, Rel.Programs.sudokuac.prog.s₀, Rel.Lang.TestDemand.prog.iasc, Rel.Lang.TestRelCompile.prog.leastL, Rel.Lang.TestAsc.prog.as, Rel.Programs.tex.prog.cands
-- Failing modules (44): Rel.Lang.TestSymDiv Rel.Programs.Prefix Rel.Lang.TestFixCata Rel.Lang.TestSum Rel.Lang.TestArcs Rel.Lang.TestLPlus Rel.Lang.Test.ArithLifted Rel.Programs.Circuit Rel.Lang.TestFrameText Rel.Programs.Wumpus.Compile Rel.Lang.Test.ObjVars Rel.Lang.Test.ListsLifted Rel.Lang.TestUnbounded Rel.Lang.Test.Fixpoints Rel.Lang.Test.AC Rel.Lang.Test.Kern2 Rel.Lang.Test.FixTree Rel.Lang.Test.Literals Rel.Lang.Test.KernRows Rel.Lang.TestLiftDiv Rel.Lang.Test.Arith Rel.Lang.Test.Kern68 Rel.Lang.Test.FoldsLifted Rel.Lang.Test.Kern9 Rel.Programs.AllBy Rel.Programs.SudokuAC.Compile Rel.Lang.TestDemand Rel.Lang.TestTopProd Rel.Programs.Tardy Rel.Programs.JobShop Rel.Lang.TestRelCompile Rel.Lang.TestAsc Rel.Programs.Detab.Compile Rel.Programs.Knapsack.Compile Rel.Programs.Selsort Rel.Programs.FrameCalc.Compile Rel.Programs.Tex Rel.Programs.Paragraph.Compile Rel.Programs.Domino Rel.Programs.Edit.Compile Rel.Programs.Blocks.Compile Rel.Programs.Quicksort Rel.Programs.PartyCalc.Compile Rel.Programs.Chess
+## Classification of the old "top id" 20 (by full name, source read)
+- compiler ⊤ (Tm.unkey): TestLiftDiv rdK ldK rdBody rdMix -> fixed by (a).
+- Obj.one source: Arith r ds, jobshop jobs sched -> fixed by closeOne; foldsLifted.δ by compPlan + closeOne.
+- source ⊤/𝟙 at a bounded object -> (b): TestArcs.s, Arith.As, TestTopProd.ttF, Domino stay turn rot hit1,
+  Detab tc count, Paragraph.white, blocks.H.
 
 ## Left
-- Decide per G-leaf/G-keys instance: the program writes X.U where it relied on build's wrap, or (for a ⊤ the
-  compiler introduces, LIFT's .top .id) change the rule. Read the first instance's plan term (probe line in s5c-2.diff).
-- Then: pins from real output, delete REL_PLAN_DIFF probe (RelCompile planDiff), delete build path for
-  #rel_compile closed defs; Once bodies (os, parametric defs) and text rel_program still run build's terms.
-- Plan rewrites not started: comp association, expand guards, conv after plan (needs planAt keeps WF), star vs mu.
+- (b) Programs with calc proofs: Domino stay/turn cannot take Dom.U ≫ without new steps (Domino.lean:76-78 cite
+  prodPairTopTag with g = 𝟙; Dom.U := ran ⟨Num.U, ⊤ ≫ Num.U⟩ was tried and reverted). Same risk for Detab, Paragraph,
+  Knapsack, Tardy, PartyCalc, Chess (each has a Den module or calc chain).
+- Λ R from a bounded K (Tardy.X, Knapsack.X, Detab.B/C, literals.lx): Λ is total on K, so K.U ≫ Λ … is needed.
+- Run-time class: TestArcs.z₁, TestTopProd.t2 "a leaf on demand ran with its domain unknown".
+- (c) not started: conv after plan, expand guards, star vs mu; general reassociation beyond the ⊤ case.
+- (d) FixTree leafV: build's object has PF.X 1 inside Obj.fix where reify's has PF.X 0 (s5c-3.log); the build side
+  shifts a closed fix under a binder. Not located yet.
