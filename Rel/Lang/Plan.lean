@@ -2,6 +2,7 @@ module
 
 public import Rel.Lang.ConvSpec
 public import Rel.Lang.Laws.LamTotal
+public import Rel.Lang.Laws.Elems
 
 @[expose] public section
 
@@ -36,15 +37,24 @@ def Tm.WF : {A B : Obj} → Tm A B → Prop
 def Tm.topComp {A B C : Obj} (V : Tm B B) (u : Tm B C) : Tm A C :=
   if h : B = C then h ▸ Tm.top (A := A) (match V with | .id => h ▸ u | V => .comp V (h ▸ u)) else .comp (.top V) u
 
-/-- `t ≫ u` as the run takes it: `𝟙 ≫ u = u`, `⊤`'s target absorbing `u` (`topComp`), `Λ(S) E(∋ X) = Λ(S X)`
-    (`Tm.fuseLam`), else the composition. -/
+/-- `Λ(S) elems° = Λ(S) setify`: the run has no lazy `elems°`, and `Λ`'s array ascends, so `setify` only reads it
+    as the set (`lamDen_setify`); else `Tm.fuseLam`. -/
+def Tm.setComp : {A B C : Obj} → Tm A B → Tm B C → Tm A C
+  | _, .arr X, C, .lam S, .conv (.prim r) =>
+    if h : C = .set X ∧ r.sym = elemsRow.sym ∧ r.objs C (.arr X) [] = elemsRow.objs C (.arr X) [] then
+      h.1 ▸ .comp (.lam S) (.prim setifyRow)
+    else .comp (.lam S) (.conv (.prim r))
+  | _, _, _, t, u => Tm.fuseLam t u
+
+/-- `t ≫ u` as the run takes it: `𝟙 ≫ u = u`, `⊤`'s target absorbing `u` (`topComp`), `Λ(S) elems°` as `Λ(S) setify`
+    (`Tm.setComp`), `Λ(S) E(∋ X) = Λ(S X)` (`Tm.fuseLam`), else the composition. -/
 def Tm.compPlan {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm A C :=
   match B, t, u with
   | _, .id, u => u
   -- `⊤ ≫ (u ≫ w)`, `u` keeping `⊤`'s target: `(⊤ ≫ u) ≫ w`, so `u` is the target `⊤` runs onto
   | B, .top V, @Tm.comp _ D _ u w => if D = B then .comp (Tm.topComp V u) w else Tm.topComp V (.comp u w)
   | _, .top V, u => Tm.topComp V u
-  | _, t, u => Tm.fuseLam t u
+  | _, t, u => Tm.setComp t u
 
 /-- `t` as its head and the arguments it is given, `t = xs.foldl arg h` (`Tm.spine_eq`). -/
 def Tm.spine {A B : Obj} : Tm A B → Tm A B × List ((C D : Obj) × Tm C D)
@@ -142,6 +152,28 @@ theorem Tm.topComp_den (ρ : Val) {A B C : Obj} (V : Tm B B) (u : Tm B C) :
     · exact Relation.comp_assoc.symm
   · rfl
 
+theorem Tm.setComp_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
+    (Tm.setComp t u).den ρ = (Tm.comp t u).den ρ := by
+  cases B with
+  | arr X =>
+    cases t with
+    | lam S =>
+      cases u with
+      | conv R =>
+        cases R with
+        | prim r =>
+          show den ρ (dite _ _ _) = _
+          split
+          · next h =>
+            obtain ⟨rfl, hs, ho⟩ := h
+            show lamDen _ ≫ Prim.den setifyRow _ _ [] = lamDen _ ≫ (Prim.den _ _ _ [])°
+            rw [Prim.den_of_sym (ss := []) hs ho, Prim.den_setify, Prim.den_elemsRow]; exact lamDen_setify _
+          · rfl
+        | _ => exact Eq.trans (by rfl) (Tm.fuseLam_den _ _ ρ)
+      | _ => exact Eq.trans (by rfl) (Tm.fuseLam_den _ _ ρ)
+    | _ => exact Eq.trans (by rfl) (Tm.fuseLam_den _ _ ρ)
+  | _ => exact Eq.trans (by rfl) (Tm.fuseLam_den _ _ ρ)
+
 theorem Tm.compPlan_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
     (Tm.compPlan t u).den ρ = t.den ρ ≫ u.den ρ := by
   unfold Tm.compPlan; split
@@ -150,7 +182,7 @@ theorem Tm.compPlan_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
     · simp only [Tm.den, Tm.topComp_den]; exact Relation.comp_assoc
     · exact Tm.topComp_den ρ _ _
   · exact Tm.topComp_den ρ _ _
-  · exact Tm.fuseLam_den _ _ ρ
+  · exact Tm.setComp_den ρ _ _
 
 /-- **Planning keeps the meaning**, of a term and, at a spine, of the row or call it applies: one induction on `Tm`,
     one case per constructor, each citing the law of its rewrite (`compPlan_den`, `convTm_den`) or congruence. -/

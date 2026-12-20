@@ -1067,6 +1067,12 @@ def Prim.den (r : Prim) (A B : Obj) (ss : List Sem) : _root_.Rel (Obj.El A) (Obj
   | some ⟨c, D⟩, some σ => if h : (c.ty σ).1 = A ∧ (c.ty σ).2 = B then h.1 ▸ h.2 ▸ D σ ss else ⊥
   | _, _ => ⊥
 
+/-- Two rows with one symbol and one reading of their objects mean one relation (`Prim.den` reads only these). -/
+theorem Prim.den_of_sym {r r' : Prim} {A B : Obj} {ss : List Sem} (hs : r.sym = r'.sym)
+    (ho : r.objs A B (ss.map fun s => (s.1, s.2.1)) = r'.objs A B (ss.map fun s => (s.1, s.2.1))) :
+    Prim.den r A B ss = Prim.den r' A B ss := by
+  unfold Prim.den; rw [hs, ho]
+
 /-! ### `⟦−⟧` -/
 
 mutual
@@ -1221,6 +1227,16 @@ theorem Prim.den_elemsRow {B : Obj} : Prim.den elemsRow (.set B) (.arr B) [] = e
   have hf : rowDens.find? (·.1.sym == elemsRow.sym) = some ⟨RowCode.elems, fun _ _ => elemsDen⟩ := rfl
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
+
+/-- `setify = Λ(∋)`: a list to the set of its members. -/
+theorem Prim.den_setify {B : Obj} : Prim.den setifyRow (.arr B) (.set B) [] = lamDen memDen ≫ elemsDen° := by
+  have ho : setifyRow.objs (.arr B) (.set B) [] = some [B] := by
+    simp [Prim.objs, Prim.vars, setifyRow, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == setifyRow.sym) =
+      some ⟨RowCode.setify, fun σ _ => lamDen (memDen (A := σ₁ σ)) ≫ elemsDen°⟩ := rfl
+  unfold Prim.den; simp only [List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
 
 /-- `Tm.dom R`, `domRow` given `R`, means `𝟙 ∩ R R°` (`Prim.den_domRow`). -/
 theorem Tm.dom_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° := by
