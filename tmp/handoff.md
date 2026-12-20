@@ -1,27 +1,28 @@
-# DEN-S5b handoff (agent a0f90b21, base c2fc71e)
+# DEN-S5b handoff
 
-## Done
-- 1a (commit after ccf86db, amended): reifyDef compiles each n.d.s right after addDecl, synchronously, in reading order;
-  a compile failure throws naming the definition (compileDecls with logErrors := true; logErrors := false SWALLOWS the
-  error and marks the decl noncomputable, CoreM.lean:940). Census /data/tmp/densteps/s5b-2.log: 0 eval failures (was
-  116). The "unknown join point" of S5 does not reproduce when compiling at reifyDef (s5b-4: TestFixCata, AC, ObjVars,
-  ListsLifted, ArithLifted, no extract_closed override): it came from the probe's late compile.
-- Probe: REL_PLAN_DIFF=<log path> (RelCompile.lean planDiff). diffAt w v: w = BUILD, v = PLAN. "p against `c`": the
-  path p is build's constructors, c is plan's constructor. S5's handoff read it the other way.
+## Done (commits on worktree-agent-a0f90b21f64ecec14)
+- 374122b 1a: n.d.s compiled in reifyDef right after addDecl (RelCompile.lean, compileDecls, error = definition's error).
+- 698a49a 2a: Tm.spine / Tm.spine_eq / Tm.expand / Tm.expand_den in Rel/Lang/Plan.lean; planAt false on .arg/.call applies
+  Tm.expand (rule L: all args given, each param used <= 1, no capture; via Tm.den_call). Probe prints both terms.
+- 46f8373 2b: Rel/Lang/Hom.lean domRow_den, ranRow_den: reify reads Prog.dom/ran as the rows (leafLaws keyed by dom/ran).
+- 5d76ee3 pins: stale "no ...den" warnings deleted; remaining reify gaps (other agents' classes) pinned as errors;
+  stale option rel_compile.src dropped (Prefix, AnyPull).
 
-## Findings
-- Call class (~150 rows, "comp / val against call" etc.): build INLINES (`.tm r (some c)` with calls = false; rule L
-  expansion in `.call`/`.callE`), plan keeps reify's Tm.call. Plan needs: 0-ary call -> body (lemma: closed body's
-  den independent of the valuation), rule L call -> expansion (Tm.subst den lemma, missing).
-- 1c: Plan.lean already imports Elab (Plan -> ConvSpec -> Rel.Run.Lang.Elab); onPairs / Tm.cmpRows resolve there. No move
-  needed for access. .power is inline in build over Pre: needs extracting as a Tm pattern.
-- 1d blocked: the Rel.Prog words (Hom.lean) are defined by Den.lean's den functions (lamDen 549, elemsDen 546,
-  nilDen 114, estDen 533, ordRelDen 942, succOn 919, stepOn 913, memDen 521, loopDen 965), same file as rowDens (986)
-  and Prim.den (1063). Prelude/Lean.lean -> Laws.Prog -> Hom -> Laws.Elems -> Den. Moving the prelude below Den needs
-  Den.lean split (den functions down, rowDens/Prim.den/Tm.den above Prelude.Lean) and the Laws modules in Prelude's cone
-  that use Tm.den/Prim.den/rowDens (Laws/Map, Elems, AopA5_3, RowDen, Relator, FoldUP, Absorb, Power, PreludeRows)
-  moved above it.
+## Census (REL_PLAN_DIFF, /data/tmp/densteps/s5b-9.log, 71 modules, valid run): 324 same of 659 rows (s5b-2: 241/694).
+Pinned modules rebuilt later without the probe: rerun the 71-module build with REL_PLAN_DIFF after the next
+Plan/RelCompile edit to get a full census; compare per definition name.
 
-## Left
-- 1b cmpRows structural (as a non-recursive node rewrite in compPlan); 2 plan rewrites; 3 step 5; 4 decision T.
-- Stale #guard_msgs pins (old "simp leaves" warnings) in the modules built: TestFixCata, Test.AC, Test.ObjVars, ...
+## Left (diff classes, plan vs build, examples in /data/tmp/densteps/s5b-7.log, s5b-8.log)
+- conv: planAt false (.conv R) gives the unplanned R to convTm, so calls under conv are never expanded
+  (TestFloatObj.aConv: build (conv val), plan (conv (call a val))). Fix needs (R.planAt false).ConvOK, i.e. WF kept by planAt.
+- comp association: build nests left, plan right (TestGenericLit.pc, TestFloatObj.d).
+- kept call name: build `call f`, plan `call Rel.Lang.Test.arithLifted.f` (check the generator's shared-code lookup).
+- Tm.expand lacks build's `!calls` and `!xs.isEmpty` guards: check rows where build keeps a call and plan does not.
+- var numbering (TestFloatObj.both: build var 2 var 3, plan var 0 var 1); star row vs mu (fixpoints.rs); setify vs conv elems.
+- universe cuts (decision G): build adds uni|id around arithmetic and mu bodies; plan has none. Stage 3.
+- 1b cmpRows: reify reads «<» U as arg (prim <) U directly; the cmpRows pattern only arises from build's prelude expansion.
+- 1d / 4 BLOCKED: Prelude/Lean.lean -> Laws.Prog -> Hom -> Laws.Elems -> Den; Prog words are defined by Den.lean's
+  den functions (lamDen, elemsDen, nilDen, estDen, ordRelDen, ...), same file as rowDens/Prim.den/Tm.den. Needs Den.lean
+  split (den functions below, rowDens/Prim.den/Tm.den above Prelude.Lean).
+- 3: run term gen (plan s), delete build path; merge DEN-LIFT 8c67552 then; check its .top .id under G.
+- Probe REL_PLAN_DIFF (RelCompile.lean planDiff) is still in: delete or make a gate before merge.
