@@ -691,6 +691,8 @@ structure St where
   den : Bool := false
   /-- The row the definition applied next runs as (`useDef`), taken by `mkDef` as it starts, so its body's calls see none. -/
   row : Option Prim := none
+  /-- The use's objects at the number objects of the definition being expanded, by `objKey` (`bind`, `mkDef`). -/
+  objAt : List (String × OTy) := []
 
 /-- Elaboration outside a term: the program's error, over Lean's metavariables. -/
 abbrev EM := ExceptT Err Lean.Meta.MetaM
@@ -1006,6 +1008,9 @@ structure Env where
   /-- The object variables of the definition whose body this is, at this use's objects: a body may name them
       (`x $ φ`), as its parameters' types do. -/
   ovars : List (String × OTy) := []
+  /-- The definitions are another program's, read for an importer (`Expand.read`'s homes): their aliases of a number
+      object are the use's objects (`seedAliases`). -/
+  home : Bool := false
 
 /-- The definition `n`: the program's, else the one the resolver gives. -/
 def Env.def? (env : Env) (n : String) : Option Def :=
@@ -1028,6 +1033,15 @@ def Env.obj? (env : Env) (n : String) : Option ObjInfo :=
     (`Expand.read`). -/
 def Env.pf? (env : Env) (n : String) : Option (List String × OExp) :=
   (env.pfs.lookup n).orElse fun _ => match env.res n with | .ext e => if e.obj then env.pfs.lookup e.const.toString else none | _ => none
+
+/-- The key under which a use binds the declared object `n` of an imported definition to the use's object (`bind`),
+    beside its object variables: no variable is spelled so. -/
+def objKey (n : String) : String := "@" ++ n
+
+/-- The atom whose number object (`ObjInfo.num`) the object `n` is an alias of (`abbrev I : Obj := Obj.long`). -/
+def Env.numAlias? (env : Env) (n : String) : Option QAtomicType :=
+  let atom (i : ObjInfo) : Option QAtomicType := if i.num then (match i.obj with | .atom t => some t | _ => none) else none
+  (env.obj? n).bind fun i => if i.num then none else match i.ty with | .base b => (env.obj? b).bind atom | _ => none
 
 /-- The object `1` in scope, the source a `nil` no context fixes starts at (`settleNil`). -/
 def Env.one (env : Env) : OTy := ((env.obj? "1").map (·.ty)).getD (.base "1")
@@ -1078,10 +1092,14 @@ mutual
 /-- `o` as the program wrote it, resolved: an alias stands for its definition, a variable for its object in `vs`,
     one use's instantiation (§e). -/
 partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
-  | .name p n => match env.obj? n with
-    | some i => pure i.ty
+  | .name p n => do
+    let at_ := (← get).objAt
+    match ((vs.lookup (objKey n)).orElse fun _ => env.ovars.lookup (objKey n)).orElse
+      (fun _ => if (env.numAlias? n).isSome then at_.lookup (objKey n) else none), env.obj? n with
+    | some o, _ => pure o
+    | none, some i => pure i.ty
     -- `ℤ` names the base of an integer literal no declared object holds: built in, so `holders` never lists it
-    | none => if n == "ℤ" then pure litBase else throw ⟨p, s!"unknown object '{n}'"⟩
+    | none, none => if n == "ℤ" then pure litBase else throw ⟨p, s!"unknown object '{n}'"⟩
   | .var p n => match (vs.lookup n).orElse fun _ => env.ovars.lookup n with
     | some o => pure o
     | none => throw ⟨p, s!"the object variable '{n}' is not instantiated here"⟩
@@ -2409,6 +2427,23 @@ partial def pmatch (env : Env) (p : Pos) (vs : List (String × OTy)) : OExp → 
     let O ← oty env vs o
     pure (if ← defEq t O then .ok vs else .no)
 
+/-- The objects `o` names, outside a parametric object's name. -/
+partial def _root_.Rel.Lang.OExp.objNames : OExp → List String
+  | .name _ n => [n]
+  | .prod a b | .sum a b | .each _ a b => a.objNames ++ b.objNames
+  | .list a | .set a | .nonEmpty a | .bag a | .fix _ a => a.objNames
+  | .app _ _ as => as.flatMap (·.objNames)
+  | .var .. => []
+
+/-- In another program's definition (`Env.home`), each alias of a number object its types name (`abbrev I : Obj :=
+    Obj.long`) is, to Lean, every object stored at that atom (`I.U := range 0 15` adds only a universe): at a use it is
+    an object variable (`objKey`), fixed by the arguments or the expected type, so a definition of an imported
+    `rel_module` takes the importer's objects. -/
+def seedAliases (env : Env) (tys : List (OExp × OExp)) (vs : List (String × OTy)) : M (List (String × OTy)) := do
+  if !env.home then pure vs else
+  (tys.flatMap fun (x, y) => x.objNames ++ y.objNames).eraseDups.foldlM (fun vs n => do
+    if (vs.lookup (objKey n)).isSome || (env.numAlias? n).isNone then pure vs else return (objKey n, ← fresh) :: vs) vs
+
 /-- `x ⟶ y` matched against `s ⟶ t`. -/
 def both (env : Env) (p : Pos) (vs : List (String × OTy)) (x y : OExp) (s t : OTy) : M Match := do
   (← pmatch env p vs x s).bind (pmatch env p · y t)
@@ -2767,7 +2802,14 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
     settleMems p (args.map (·.plain.1)) false
     -- one instantiation of the object variables per use, shared by the parameters left to right (§e)
     let (bs, vs) ← (ps.zip args).foldlM (fun (bs, vs) (P, a) => do
-      let (b, j, vs) ← bind env p P a vs; pure (bs ++ [(b, j)], vs)) ([], [])
+      let (b, j, vs) ← bind env p P a vs; pure (bs ++ [(b, j)], vs)) ([], ← seedAliases env (ty.toList ++ ps.filterMap (·.ty)) [])
+    -- an alias the arguments put an object at holds there only an object stored at its atom
+    let mc ← Lean.getMCtx; let objs := (← get).objs
+    for (k, o) in vs do
+      if let (some x, .base m) := (k.dropPrefix? "@" |>.map (·.toString), zonk mc o) then
+        let at? := ((objs.lookup m).orElse fun _ => env.obj? m).bind fun i => match i.obj with | .atom t => some t | _ => none
+        unless at? == env.numAlias? x do
+          throw ⟨p, s!"`{n}`'s object {x} is an alias of the number object of {repr (env.numAlias? x)}, given {m}, which is stored as {repr at?}"⟩
     -- every variable of the declared types is in scope in the body (`x $ φ`); one the parameters leave open is fresh,
     -- fixed by the body or the declared result (`declared`)
     let tys := ty.toList ++ ps.filterMap (·.ty)
@@ -2786,21 +2828,28 @@ def mkDef (env : Env) (n : String) (dp : Pos) (ps : List Param) (body : Body) (t
       | _, _, _ => (n, a)
     let gdef := if tys.any (fun (x, y) => !(x.vars ++ y.vars).isEmpty) then some n else none
     let env' := { env with params := bound, ovars := vs, gdef }
-    let r : Arg ← match body, idx with
-    | .rel e, none => do
-      let fo ← declaredSource env' vs e ty
-      let r ← callOf env' p n bound fun env'' => elabE { env'' with foldOver := fo } none e
-      let (_, s, t) := r.plain; check s t; pure r
-    | .rel e, some I => do
-      let r ← famOf I p (← elabE env' (some I) e)
-      check r.2.1 r.2.2
-      pure (.fam r.1 I r.2.1 r.2.2)
-    | .test _ _, none => throw ⟨p, s!"the test defined at {dp} needs a family; write `check` for one relation"⟩
-    | .test e f, some I => do
-      let R ← famOf I p (← elabE env' (some I) e)
-      let S ← famOf I p (← elabE env' (some I) f)
-      let (d, _) ← lSame p Pre.diff R S
-      pure (.rel (.diff (.id I) (.dom d)) I I)
+    -- the use's objects at the definer's number objects (`bind`'s `objKey`) hold in the whole body, the definer's
+    -- other definitions it calls included, whose types name those objects too (`oty` reads `St.objAt`)
+    let ob := (← get).objAt
+    modify fun st => { st with objAt := vs.filter (·.1.startsWith "@") ++ ob }
+    let elabBody : M Arg := do
+      match body, idx with
+      | .rel e, none => do
+        let fo ← declaredSource env' vs e ty
+        let r ← callOf env' p n bound fun env'' => elabE { env'' with foldOver := fo } none e
+        let (_, s, t) := r.plain; check s t; pure r
+      | .rel e, some I => do
+        let r ← famOf I p (← elabE env' (some I) e)
+        check r.2.1 r.2.2
+        pure (.fam r.1 I r.2.1 r.2.2)
+      | .test _ _, none => throw ⟨p, s!"the test defined at {dp} needs a family; write `check` for one relation"⟩
+      | .test e f, some I => do
+        let R ← famOf I p (← elabE env' (some I) e)
+        let S ← famOf I p (← elabE env' (some I) f)
+        let (d, _) ← lSame p Pre.diff R S
+        pure (.rel (.diff (.id I) (.dom d)) I I)
+    let r ← tryCatch elabBody fun e => do modify (fun st => { st with objAt := ob }); throw e
+    modify fun st => { st with objAt := ob }
     let keep := vs.map (·.2) ++ (r :: args).flatMap fun | .rel _ s t => [s, t] | .fam _ i s t => [i, s, t]
     settleMems p [r.plain.1] false
     generalise n p k keep r.plain.1

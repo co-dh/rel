@@ -1,6 +1,6 @@
 module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile
-public import Rel.Lang.Laws.NextGreater public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.NextGreater @[expose] public section
+public import Rel.Programs.MonoStack public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.MonoStack @[expose] public section
 
 /-! # Odd-even jump (LeetCode 975)
 
@@ -12,7 +12,7 @@ element on `iasc a` by a monotone stack, the good indices a right-to-left pass. 
 rel_module
 
 namespace Rel.Programs.OddEvenJump
-open Rel Rel.Prog Rel.Prelude
+open Rel Rel.Prog Rel.Prelude Rel.Programs.MonoStack
 
 /-- an index, a rank -/
 abbrev I : Obj := Obj.long
@@ -45,18 +45,11 @@ def good (a : I ⟶ A) (o e : I ⟶ I) : Obj.one ⟶ I.P × I.P := idx a ≫ ⦇
 /-- The specification: the number of odd-good indices under the jumps as defined. -/
 def spec (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (jump a) (jump (a ≫ neg)) ≫ π₁ ≫ elems ≫ length 𝟙
 
-/-- the monotone stack at `x`: the stack is the set of the visible indices (ascending, its least on top); pop those
-    below `x`, record `x` with the least left, push `x` -/
-def push : I × (I.P × (I × I).P) ⟶ I.P × (I × I).P :=
-  let up : I × (I.P × (I × I).P) ⟶ I := π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ (· < ·)
-  ⟨Λ (π₁ ⊔ up), Λ (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ up ≫ est (· ≤ ·)⟩)⟩
-/-- q's nxt: for each element of `s`, the first later element of `s` above it, by the stack over `s` from its end -/
-def nxt (s : I ⟶ I) : I ⟶ I := ⟨(⊤ : I ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ ⦇⟨Λ ⊥, Λ ⊥⟩, push⦈ʳ ≫ π₂ ≫ elems ≫ ∋)
 /-- The program, the owner's q `oej`. -/
 def oej (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (nxt (iasc I.U a)) (nxt (iasc I.U (a ≫ neg))) ≫ π₁ ≫ elems ≫ length 𝟙
 
 /-- the jump is `nxt` over `iasc`: B&dM's lexical minimum (`candLex`, `estLex`), carried to ranks (`ascTransport`),
-    where the first later rank above is the monotone stack (`stackNext`) -/
+    where the first later rank above is the monotone stack (`MonoStack.nxtSpec`) -/
 theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) : jump c = nxt (iasc I.U c) :=
   calc jump c
       = Λ (((· < ·) ⊓ keyLt c) ⊓ (Λ (((· < ·) ⊓ keyLt c) ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·) := by
@@ -65,7 +58,7 @@ theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) =
     _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
         rel_step [] (ascTransport I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
     _ = nxt (iasc I.U c) := by
-        rel_step [nxt, push] (stackNext (iasc I.U c) (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (iascInj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc))
+        rel_step [firstAbove] (nxtSpec (iasc I.U c) (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (iascInj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc))
 
 /-- the specification is the program, for a simple `a` whose indices `iasc` numbers all -/
 theorem specOej (a : I ⟶ A) (ha : a° ≫ a ≤ 𝟙) (hn : (a ≫ neg)° ≫ (a ≫ neg) ≤ 𝟙)
@@ -125,10 +118,6 @@ warning: #rel_compile: no `Rel.Programs.OddEvenJump.idx.den`: simp leaves the ru
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.good.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.spec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Rel.Lang.ordRelDen, Bool.false, Bool.true, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.push.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, And, Int.le, OfNat.ofNat, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Bool.false]
----
-warning: #rel_compile: no `Rel.Programs.OddEvenJump.nxt.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.ordRelDen, Bool.true, Rel.Lang.estDen, Bool.false]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.oej.den`: simp leaves the run term's side with [Rel.Lang.estDen, Bool.false, Rel.Lang.flatDen, Rel.iascDen, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
 ---
