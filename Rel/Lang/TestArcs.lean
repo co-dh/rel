@@ -25,9 +25,9 @@ def t : V ⟶ D := {(V.x, 0), (V.x, 1), (V.x, 2), (V.y, 0), (V.y, 2)}
 def st : V ⟶ D := s ⊓ t
 def uV : V ⟶ V := V.U
 def uD : D ⟶ D := D.U
-def z₁ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ (t ⊓ A \ (Z ≫ e))
-def z₂ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ A \ (Z ≫ e) ⊓ t
-def z₃ : V ⟶ D := Core.Rel.nu fun Z => st ⊓ A \ (Z ≫ e)
+def z₁ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ (t ⊓ V.U ≫ (A \ (Z ≫ e)) ≫ D.U)
+def z₂ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ V.U ≫ (A \ (Z ≫ e)) ≫ D.U ⊓ t
+def z₃ : V ⟶ D := Core.Rel.nu fun Z => st ⊓ V.U ≫ (A \ (Z ≫ e)) ≫ D.U
 
 #rel_compile prog
 
