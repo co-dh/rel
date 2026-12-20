@@ -18,13 +18,13 @@ open Rel.Prelude
     import the program that names it -/
 local notation:max "keyLt " c:max => (c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)))
 
-/-- `Λ(R) est(Q)` at a flat object: an `R`-image `Q`-below or equal to every other -/
-theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) (a : X.El) (b : B.El) :
+/-- `Λ(R) est(Q)` where `Λ(R)` has an array at `a`: an `R`-image `Q`-below or equal to every other -/
+theorem lamEst_iff_of {X B : Obj} (R : X ⟶ B) (Q : B ⟶ B) {a : X.El} (hR : ∃ ys, Rel.Lang.lamDen R a ys) (b : B.El) :
     (Λ R ≫ est Q) a b ↔ R a b ∧ ∀ b', R a b' → (Q ⊔ 𝟙) b b' := by
   have hl : Λ R ≫ est Q = Rel.Lang.lamDen R ≫ («∋» ⊓ ((Q ⊔ 𝟙) / «∋»)°) := by
     rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
   rw [hl]
-  obtain ⟨ys, hys⟩ := Rel.Lang.lamDen_of_flat hB R a
+  obtain ⟨ys, hys⟩ := hR
   have hm := ((Rel.Lang.lamDen_iff R a ys).1 hys).2
   simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rdiv_apply, «∋», Rel.Lang.memDen]
   constructor
@@ -33,6 +33,10 @@ theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) 
     exact ⟨(hm b).1 hb, fun b' h => hq b' ((hm b').2 h)⟩
   · rintro ⟨hb, hq⟩
     exact ⟨ys, hys, (hm b).2 hb, fun b' h => hq b' ((hm b').1 h)⟩
+
+/-- `lamEst_iff_of` at a flat object, where `Λ(R)` has an array at every point -/
+theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) (a : X.El) (b : B.El) :
+    (Λ R ≫ est Q) a b ↔ R a b ∧ ∀ b', R a b' → (Q ⊔ 𝟙) b b' := lamEst_iff_of R Q (Rel.Lang.lamDen_of_flat hB R a) b
 
 /-- one step of `succ N` within `range 0 m` adds one to the integer -/
 theorem succ_toInt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {u w : Int64} (h : succ N u w) :
