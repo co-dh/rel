@@ -2377,17 +2377,17 @@ theorem NOut.trans {A B : Obj} {t t1 t2 : Tm A B} {ts : Array Res} (h1 : NOut t 
 def NSpec {A B : Obj} (t : Tm A B) (x : StateM Shares (Tm A B)) : Prop :=
   ∀ s, Shares.Inv s → Shares.Inv (x.run s).2 ∧ Shares.Ext s.1 (x.run s).2.1 ∧ NOut t (x.run s).1 (x.run s).2.1
 
-theorem closed_prim {A B : Obj} (r : Prim) : Expand.closed (Tm.prim (A := A) (B := B) r) = false := by
-  simp [Expand.closed, Tm.dem]
+theorem closed_prim {A B : Obj} (r : Prim) : Tm.closed (Tm.prim (A := A) (B := B) r) = false := by
+  simp [Tm.closed, Tm.dem]
 
 theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s) (ht : t.GenHyp (Res.Slot s.1)) :
     Shares.Inv (t.numberSlot.run s).2 ∧ Shares.Ext s.1 (t.numberSlot.run s).2.1 ∧
       NOut t (t.numberSlot.run s).1 (t.numberSlot.run s).2.1 := by
   have refl : NOut t t s.1 := ⟨ht, fun _ h => h, fun _ _ h => h, fun _ _ => rfl⟩
-  have np : Expand.closed t = true → ∀ r, t ≠ .prim r := fun h r e => by
+  have np : Tm.closed t = true → ∀ r, t ≠ .prim r := fun h r e => by
     subst e; rw [closed_prim] at h; cases h
   -- a new slot: `t` pushed
-  have new : ∀ m : Std.HashMap Lean.Expr Nat × Expand.Lits, Expand.closed t = true →
+  have new : ∀ m : Std.HashMap Lean.Expr Nat × Expand.Lits, Tm.closed t = true →
       let s' : Shares := (s.1.push ⟨A, B, t⟩, m)
       Shares.Inv s' ∧ Shares.Ext s.1 s'.1 ∧ NOut t (.slot s.1.size t) s'.1 := fun m h => by
     have he := Shares.Ext.push s.1 ⟨A, B, t⟩
@@ -2398,7 +2398,7 @@ theorem numberSlot_spec {A B : Obj} (t : Tm A B) (s : Shares) (hs : Shares.Inv s
     · subst hx; exact ht.ext he
   obtain ⟨ts, m, l⟩ := s
   simp only [Tm.numberSlot, StateT.run]
-  by_cases h : Expand.closed t = true
+  by_cases h : Tm.closed t = true
   · simp only [h, Bool.not_true, Bool.false_eq_true, if_false]
     split
     · exact new (m, _) h

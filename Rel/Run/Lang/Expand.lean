@@ -1376,10 +1376,6 @@ def read (calls : Lean.Name → Option Once) (homes : List (Lean.Name × Program
 
 open Lean Meta
 
-/-- A term that needs no keys and reads no fixed-point variable: computed once, its slot of the share table
-    (`Tm.number`). -/
-def closed {A B : Obj} (t : Tm A B) : Bool := !t.dem Dem.empty [] && t.fv.isEmpty
-
 /-- The constant `c : ty := v`, compiled, with the heartbeats a `def` command of its own would have: one
     `rel_program` command adds them all, and a program's count of constants is no measure of any one's cost.
     Regular hints, as `def` gives: an opaque `c` makes the kernel unfold the other side of `c =?= v` first. Exported

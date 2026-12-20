@@ -33,6 +33,9 @@ def dF : K ⟶ X × X := d⟪Fm⟫
 def d₀ : X ⟶ X := X.U ≫ d F₀ ≫ X.U
 def d₁ : X ⟶ X := X.U ≫ d F₁ ≫ X.U
 def d₂ : X ⟶ X := X.U ≫ d F₂ ≫ X.U
+def e₁ : N ⟶ X := N.U ≫ uq (R₂ ≫ X.U) ≫ X.U
+def rq {A B : Obj} (R : B ⟶ A) : A ⟶ B := R° ⊓ (𝟙 / R)
+def e₂ : N ⟶ X := N.U ≫ rq R₁ ≫ X.U
 
 /--
 error: #rel_compile: no `Rel.Lang.Test.objVars.dF.den`: #rel_compile reify: `Rel.Lang.Test.objVars.dF`: no row law's right side is it: ρ
@@ -46,6 +49,9 @@ error: #rel_compile: no `Rel.Lang.Test.objVars.dF.den`: #rel_compile reify: `Rel
 #guard (do pure ((← prog.a₂.map Tab.toList).isPerm (← prog.b₂.map Tab.toList))).toOption == some true
 #guard (prog.a₁.map Tab.toList).toOption == some [(1, 2)]
 #guard (prog.a₂.map (·.n)).toOption == some 2
+-- a closed argument expands as a value does; the `𝟙` of `𝟙 / R` is bounded as the one of `R° \ 𝟙`
+#guard (do pure ((← prog.e₁.map Tab.toList).isPerm (← prog.a₂.map Tab.toList))).toOption == some true
+#guard (prog.e₂.map Tab.toList).toOption == some [(2, 1)]
 -- at each key the fibre of `dF` is `d` of the fibre; key 0's is empty (`A`'s two targets share no other source)
 #guard (do
   let f : List (Int64 × Int64 × Int64) ← prog.dF.map Tab.toList
