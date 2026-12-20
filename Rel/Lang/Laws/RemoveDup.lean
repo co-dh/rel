@@ -243,15 +243,6 @@ theorem takeWhile_mem (P : α → Bool) : ∀ (l : List α) x, x ∈ l.takeWhile
       · exact takeWhile_mem P l x h
     · simp [hy] at h
 
-omit [LinearOrder α] in
-theorem dropWhile_app (P : α → Bool) : ∀ (a b : List α), (∀ t ∈ a, P t = true) →
-    (∀ e b', b = e :: b' → P e = false) → (a ++ b).dropWhile P = b
-  | [], [], _, _ => rfl
-  | [], e :: b', _, hb => List.dropWhile_cons_of_neg (by simp [hb e b' rfl])
-  | t :: a, b, ha, hb => by
-    rw [List.cons_append, List.dropWhile_cons_of_pos (ha t (List.mem_cons_self ..))]
-    exact dropWhile_app P a b (fun t ht => ha t (List.mem_cons_of_mem _ ht)) hb
-
 open Classical in
 theorem pop_split (st : List α) (c : α) (R : α → Prop) : ∃ q, st = pop st c R ++ q ∧ (∀ t ∈ q, c < t ∧ R t) ∧
     ∀ m0 e, pop st c R = m0 ++ [e] → ¬ (c < e ∧ R e) := by
@@ -266,14 +257,6 @@ theorem pop_split (st : List α) (c : α) (R : α → Prop) : ∃ q, st = pop st
       have := congrArg List.reverse h
       simpa using this
     simpa using dropWhile_head _ _ _ _ h2
-
-open Classical in
-/-- the split of `pop` is the only one: a top run above `c` still to come, under a letter that is not -/
-theorem pop_unique {st m q : List α} {c : α} {R : α → Prop} (hst : st = m ++ q) (hq : ∀ t ∈ q, c < t ∧ R t)
-    (hm : ∀ m0 e, m = m0 ++ [e] → ¬ (c < e ∧ R e)) : m = pop st c R := by
-  unfold pop
-  rw [hst, List.reverse_append, dropWhile_app _ _ _ (fun t ht => by simpa using hq t (List.mem_reverse.1 ht))
-    (fun e b' h => by simpa using hm b'.reverse e (by simpa using congrArg List.reverse h)), List.reverse_reverse]
 
 theorem least_step {p st : List α} {R : α → Prop} {c : α} (h : Least p (fun t => t = c ∨ R t) st) :
     Least (p ++ [c]) R (stepF st c R) := by
@@ -412,7 +395,9 @@ set_option quotPrecheck false in
 local notation "onStR" => (dom (π₁ ≫ «∋» ⊓ π₂ ≫ π₁) :
   Obj.long.L × (Obj.long × Obj.long.P) ⟶ Obj.long.L × (Obj.long × Obj.long.P))
 set_option quotPrecheck false in
-local notation "topsR" => ((⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((aboveR / «∋»)°)) ≫ ⟨π₁ ≫ π₁, π₂ ≫ π₁⟩) :
+local notation "cutR" => ((⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((aboveR / «∋»)°)) ≫ π₁ ≫ π₁) : Obj.long.L × (Obj.long × Obj.long.P) ⟶ Obj.long.L)
+set_option quotPrecheck false in
+local notation "topsR" => (⟨cutR, π₂ ≫ π₁⟩ :
   Obj.long.L × (Obj.long × Obj.long.P) ⟶ Obj.long.L × Obj.long)
 set_option quotPrecheck false in
 local notation "HR" => ((onStR ≫ π₁ ⊔ (𝟙 - onStR) ≫ topsR ≫ snoc) : Obj.long.L × (Obj.long × Obj.long.P) ⟶ Obj.long.L)
@@ -718,20 +703,6 @@ theorem estStep (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : O
   · exact (supOneIff _ _ _).2 (Or.inr h)
   · exact (supOneIff _ _ _).2 (Or.inl ((beforeIff _ _).2 h))
 
-/-- `pop` read pointwise: the stack without its top run of letters above `c` still to come -/
-theorem popIff (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (m : Obj.long.L.El) :
-    popR (u, (c, R)) m ↔ m = pop u c (· ∈ Obj.elems R) := by
-  simp only [Relation.Comp, flip, catIff, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair,
-    dom, Pi.inf_apply, inf_Prop_eq, cor, Core.Rel.rdiv_apply, Pi.sup_apply, sup_Prop_eq, «∋», Rel.Lang.memDen,
-    Prog.elems, Rel.Lang.elemsDen, Rel.Lang.listMem, Pi.sdiff_apply, sdiff_eq, Pi.compl_apply, compl_iff_not, last, snocIff]
-  simp
-  refine Iff.intro (fun h => ?_) (fun h => ?_)
-  · obtain ⟨q, hst, hq, hm⟩ := h
-    exact pop_unique hst hq fun m0 e he h' => hm m0 e he h'.1 h'.2 m0 he h'.1 h'.2
-  · obtain ⟨q, hst, hq, hm⟩ := pop_split u c (· ∈ Obj.elems R)
-    subst h
-    exact Exists.intro q (And.intro hst (And.intro hq fun m0 e he h1 h2 _ _ _ => (hm m0 e he (And.intro h1 h2)).elim))
-
 /-- the greedy fold keeps the least candidate of each guarded prefix -/
 theorem foldLeast (ys : (Obj.long × Obj.long.P).L.El) : ∀ (zs : (Obj.long × Obj.long.P).L.El),
     (∃ s, LaterL s (ys ++ zs)) → ∀ u, (⦇nil, Λ GstepR ≫ est beforeR⦈ : _ ⟶ Obj.long.L) ys u →
@@ -782,12 +753,12 @@ theorem keepIff (z : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : O
 /-- `tops` read pointwise: the stack split under a top run above `c` still to come, with `c` -/
 theorem topsIff (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (m : Obj.long.L.El) (c' : Obj.long.El) :
     topsR (u, (c, R)) (m, c') ↔ c' = c ∧ ∃ q, u = m ++ q ∧ ∀ t ∈ q, c < t ∧ t ∈ Obj.elems R := by
-  simp only [Relation.Comp, flip, catIff, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair,
-    dom, Pi.inf_apply, inf_Prop_eq, cor, Core.Rel.rdiv_apply, Pi.sup_apply, sup_Prop_eq, «∋», Rel.Lang.memDen,
-    Prog.elems, Rel.Lang.elemsDen, Rel.Lang.listMem]
+  have hK := cutIff aboveR u (c, R) m
+  generalize cutR = K at hK ⊢
+  simp only [pair, Core.Rel.rpair, Relation.Comp, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, hK,
+    Pi.inf_apply, inf_Prop_eq, «∋», Rel.Lang.memDen, Prog.elems, Rel.Lang.elemsDen, Rel.Lang.listMem]
   simp
-  exact Iff.intro (fun h => by obtain ⟨q, h1, h2, h3⟩ := h; exact And.intro h3 (Exists.intro q (And.intro h1 h2)))
-    (fun h => by obtain ⟨h3, q, h1, h2⟩ := h; exact Exists.intro q (And.intro h1 (And.intro h2 h3)))
+  exact and_comm
 
 theorem topsSnocIff (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : Obj.long.L.El) :
     (topsR ≫ snoc) (u, (c, R)) w ↔ ∃ m q, u = m ++ q ∧ (∀ t ∈ q, c < t ∧ t ∈ Obj.elems R) ∧ w = m ++ [c] := by
@@ -810,23 +781,7 @@ theorem HIff (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : Obj.
     sdiff_eq, Pi.compl_apply, compl_iff_not]
   simp [hT, Core.Rel.graph, Rel.Lang.listMem]
 
-open Classical in
-/-- `pop`'s split is the least of the splits under a top run above `c`: a shorter stack ends in a letter that stays -/
-theorem pop_least {st m q : List α} {c : α} {R : α → Prop} (hst : st = m ++ q) (hq : ∀ t ∈ q, c < t ∧ R t) :
-    pop st c R ++ [c] = m ++ [c] ∨ Lt (pop st c R ++ [c]) (m ++ [c]) := by
-  subst hst
-  obtain ⟨Q, hQ, hQa, hm⟩ := pop_split (m ++ q) c R
-  generalize pop (m ++ q) c R = P at hQ hm ⊢
-  rcases List.append_eq_append_iff.1 hQ with ⟨a', h1, h2⟩ | ⟨c', h1, h2⟩
-  · rcases List.eq_nil_or_concat a' with rfl | ⟨a0, e, rfl⟩
-    · exact Or.inl (by rw [h1, List.append_nil])
-    · exact (hm (m ++ a0) e (by rw [h1, List.concat_eq_append, List.append_assoc]) (hq e (by rw [h2]; simp))).elim
-  · rcases c' with _ | ⟨t, r⟩
-    · exact Or.inl (by rw [h1, List.append_nil])
-    · have hct := (hQa t (by rw [h2]; simp)).1
-      exact Or.inr (by rw [h1]; simpa using lt_diff P hct [] (r ++ [c]))
-
-@[rel law] theorem topsLam : ∀ p, ∃ ys, Rel.Lang.lamDen (topsR ≫ snoc) p ys := by
+@[rel law] theorem topsSnocLam : ∀ p, ∃ ys, Rel.Lang.lamDen (topsR ≫ snoc) p ys := by
   intro p
   obtain ⟨u, c, R⟩ := p
   exact Rel.Lang.lamDen_total _ _ (u ++ [c]).sublists (fun b hb => List.mem_sublists.2 (by
@@ -924,34 +879,55 @@ theorem invIff (p p' : (Obj.long.L × (Obj.long × Obj.long.P)).El) : invR p p' 
     · exact (supOneIff _ _ _).2 (Or.inr e)
     · exact (supOneIff _ _ _).2 (Or.inl ((beforeIff _ _).2 hl))
 
-/-- the least split under a top run above `c`, with `c`, is `pop` with `c` -/
-@[rel law] theorem estTops : Λ (topsR ≫ snoc) ≫ est beforeR = ⟨popR, π₂ ≫ π₁⟩ ≫ snoc := by
-  funext p w
+/-- the splits under a top run above `c`, with `c`, are finitely many -/
+@[rel law] theorem topsLam : ∀ p, ∃ ys, Rel.Lang.lamDen topsR p ys := by
+  intro p
   obtain ⟨u, c, R⟩ := p
-  have hp : ∀ m, popR (u, (c, R)) m ↔ m = pop u c (· ∈ Obj.elems R) := popIff u c R
-  have hr : (⟨popR, π₂ ≫ π₁⟩ ≫ snoc : _ ⟶ Obj.long.L) (u, (c, R)) w ↔ w = pop u c (· ∈ Obj.elems R) ++ [c] := by
-    generalize popR = P at hp ⊢
-    simp only [Relation.Comp, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair, snocIff]
-    simp [hp]
-  refine propext ((lamEst_iff_of _ _ (topsLam (u, (c, R))) w).trans (Iff.trans ?_ hr.symm))
-  have hT := topsSnocIff u c R
-  generalize (topsR ≫ snoc) = T at hT ⊢
-  obtain ⟨Q, hQ, hQa, -⟩ := pop_split u c (· ∈ Obj.elems R)
-  have hP := (hT _).2 (Exists.intro _ (Exists.intro Q (And.intro hQ (And.intro hQa rfl))))
-  refine Iff.intro (fun h => ?_) (fun h => ?_)
-  · obtain ⟨hw, hmin⟩ := h
-    obtain ⟨m, q, h1, h2, rfl⟩ := (hT _).1 hw
-    rcases pop_least h1 h2 with e | hl
-    · exact e.symm
-    · rcases (supOneIff _ _ _).1 (hmin _ hP) with hb | e
-      · exact (before_asymm hl ((beforeIff _ _).1 hb)).elim
-      · exact e
-  · subst h
-    refine And.intro hP fun b hb => ?_
-    obtain ⟨m, q, h1, h2, rfl⟩ := (hT _).1 hb
-    rcases pop_least h1 h2 with e | hl
-    · exact (supOneIff _ _ _).2 (Or.inr e)
-    · exact (supOneIff _ _ _).2 (Or.inl ((beforeIff _ _).2 hl))
+  exact Rel.Lang.lamDen_total _ _ (u.inits.map (·, c)) (fun b hb => by
+      obtain ⟨m, c'⟩ := b
+      obtain ⟨rfl, q, h1, -⟩ := (topsIff u c R m c').1 hb
+      exact List.mem_map.2 (Exists.intro m (And.intro (List.mem_inits _ _ |>.2 (Exists.intro q h1.symm)) rfl)))
+    (fun b c' _ _ e => Obj.key_inj _ b c' e)
+
+/-- on the splits of one stack under a top run above `c`, with `c`, `before` is a shorter kept part: the run letters
+    are above `c` -/
+@[rel law] theorem topsShorter : (topsR ≫ snoc)° ≫ (topsR ≫ snoc) ⊓ beforeR = (topsR ≫ snoc)° ≫ (topsR ≫ snoc) ⊓ (((snoc : Obj.long.L × Obj.long ⟶ Obj.long.L)° ≫ π₁ ≫ ((cat° ≫ ((𝟙 : Obj.long.L ⟶ Obj.long.L) × dom (cons°)) ≫ π₁)° : Obj.long.L ⟶ Obj.long.L) ≫ π₁° ≫ snoc) : Obj.long.L ⟶ Obj.long.L) := by
+  funext w w'
+  simp only [Pi.inf_apply, inf_Prop_eq]
+  refine propext (and_congr_right fun h => ?_)
+  obtain ⟨⟨u, c, R⟩, hw, hw'⟩ := h
+  obtain ⟨m, q, hu, hq, rfl⟩ := (topsSnocIff u c R w).1 hw
+  obtain ⟨m', q', hu', hq', rfl⟩ := (topsSnocIff u c R w').1 hw'
+  have hS : (((snoc : Obj.long.L × Obj.long ⟶ Obj.long.L)° ≫ π₁ ≫ ((cat° ≫ ((𝟙 : Obj.long.L ⟶ Obj.long.L) × dom (cons°)) ≫ π₁)° : Obj.long.L ⟶ Obj.long.L) ≫ π₁° ≫ snoc) : Obj.long.L ⟶ Obj.long.L) (m ++ [c]) (m' ++ [c]) ↔ ∃ t r, m' = m ++ t :: r := by
+    have hP := properPrefixIff (A := Obj.long)
+    generalize ((cat° ≫ ((𝟙 : Obj.long.L ⟶ Obj.long.L) × dom (cons°)) ≫ π₁)° : Obj.long.L ⟶ Obj.long.L) = S at hP ⊢
+    simp only [Relation.Comp, flip, Prog.π₁, Core.Rel.π₁, Core.Rel.graph]
+    constructor
+    · rintro ⟨⟨a, e⟩, h1, b1, hb1, z, hz, ⟨b, e'⟩, hz', h2⟩
+      have e1 := List.append_inj' ((snoc_iff a e _).1 h1) rfl
+      have e2 := List.append_inj' ((snoc_iff b e' _).1 h2) rfl
+      rw [hb1, hz'] at hz
+      rw [e1.1, e2.1]
+      exact (hP a b).1 hz
+    · rintro ⟨t, r, rfl⟩
+      exact ⟨(m, c), (snoc_iff m c _).2 rfl, m, rfl, m ++ t :: r, (hP _ _).2 ⟨t, r, rfl⟩, (m ++ t :: r, c), rfl,
+        (snoc_iff _ _ _).2 rfl⟩
+  rw [hS, beforeIff]
+  constructor
+  · intro hl
+    rcases List.append_eq_append_iff.1 (hu.symm.trans hu') with ⟨a', h1, h2⟩ | ⟨c', h1, h2⟩
+    · rcases a' with _ | ⟨t, r⟩
+      · rw [List.append_nil] at h1; subst h1; exact (before_irrefl _ hl).elim
+      · exact Exists.intro t (Exists.intro r h1)
+    · rcases c' with _ | ⟨t, r⟩
+      · rw [List.append_nil] at h1; subst h1; exact (before_irrefl _ hl).elim
+      · have hct := (hq' t (by rw [h2]; simp)).1
+        refine (before_asymm hl ?_).elim
+        rw [h1]; simpa using lt_diff m' hct [] (r ++ [c])
+  · rintro ⟨t, r, rfl⟩
+    have e : q = t :: (r ++ q') := List.append_cancel_left (by rw [← hu, hu']; simp)
+    have hct := (hq t (by rw [e]; simp)).1
+    simpa using lt_diff m hct [] (r ++ [c])
 
 /-- the reachable stacks satisfy the invariant -/
 @[rel law] theorem stackInv : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u,

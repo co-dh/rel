@@ -1,5 +1,6 @@
 # LC316D5 handoff
-Done (WIP commit): lamEst_iff_of moved NextGreater -> Laws/AopA7_7_TakeWhile; cutIff, properPrefixIff, cutLastIff,
-cutShortest (law d) at the end of AopA7_7_TakeWhile; lamEstInj, lamEstPair in NextGreater after lamEstSwap.
-Left: tops := ⟨cut, π₂ ≫ π₁⟩ in RemoveDupLetters + topsR in RemoveDup; residue topsShorter (lamEstSwap premise),
-lam-existence for tops/cut; stepDerive calc steps replacing estTops; delete estTops, pop_least, popIff; gates.
+Done: estTops replaced in stepDerive by 4 calc steps: lamEstSwap (topsShorter), lamEstInj (snoc), lamEstPair (π₂ ≫ π₁),
+cutShortest (law d, Laws/AopA7_7_TakeWhile). tops := ⟨cut, π₂ ≫ π₁⟩. Deleted estTops, pop_least, popIff, pop_unique.
+lamEst_iff_of moved NextGreater -> Laws/AopA7_7_TakeWhile. Gates noreduce listban pointfree axioms relcore rc 0;
+build of edited modules + importers + Rel.Lang.AllPrograms green.
+Left: hand-back report only.

@@ -47,25 +47,33 @@ noncomputable def keep : A.L × (A × A.P) ⟶ A.L :=
     ((π₂ ≫ ∋ ⊔ π₁ ≫ π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ π₁ ≫ π₂ ≫ π₁) / (π₁ ≫ π₁ ≫ ∋) ⊓ 𝟙) ≫ π₂
 /-- the reachable inputs of the step: the stack is its own least candidate -/
 noncomputable def inv : A.L × (A × A.P) ⟶ A.L × (A × A.P) := dom (Λ keep ≫ est before ⊓ π₁)
+/-- the stack without a top run of letters that may go -/
+noncomputable def cut : A.L × (A × A.P) ⟶ A.L := ⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((above / ∋)°)) ≫ π₁ ≫ π₁
 /-- the stack split under a top run of letters that may go, with `c` -/
-noncomputable def tops : A.L × (A × A.P) ⟶ A.L × A :=
-  ⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((above / ∋)°)) ≫ ⟨π₁ ≫ π₁, π₂ ≫ π₁⟩
+noncomputable def tops : A.L × (A × A.P) ⟶ A.L × A := ⟨cut, π₂ ≫ π₁⟩
 
 /-- B&dM ch. 7's greedy step on the reachable stacks: the least candidate after `c` is the pop-while step. The
     candidates narrow to the stack (`c` on it) or a split under a top run that may go, with `c`, which beat the rest;
-    by cases, the stack is its own choice, and the least split is the one whose last letter stays (`pop`). -/
+    by cases, the stack is its own choice, and on the splits `before` is a shorter kept part, `est` passes the injective `snoc` and the fixed `c`, and the shortest
+    kept part is the one whose last letter stays (`pop`, `cutShortest`). -/
 theorem stepDerive : inv ≫ Λ Gstep ≫ est before = inv ≫ step := calc
   inv ≫ Λ Gstep ≫ est before
   _ = inv ≫ Λ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ tops ≫ snoc) ≫ est before := by
-      rel_step [inv, keep, Gstep, before, tops, above]
+      rel_step [inv, keep, Gstep, before, tops, cut, above]
         (lamEstDominate _ _ _ _ (domLeId _) GstepLam HLam HGle GHdom beforeTr beforeAnti)
   _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ Λ π₁ ≫ est before ⊔
         (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ Λ (tops ≫ snoc) ≫ est before) := by
       rel_step [] (lamCaseEst (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) (domLeId _) π₁ (tops ≫ snoc) before)
   _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ Λ (tops ≫ snoc) ≫ est before) := by
       rel_step [] (Rel.Programs.Aop.estMap (π₁ : A.L × (A × A.P) ⟶ A.L) before outlSimple)
+  _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ Λ (tops ≫ snoc) ≫ est (snoc° ≫ π₁ ≫ (cat° ≫ (𝟙 × dom (cons°)) ≫ π₁)° ≫ π₁° ≫ snoc)) := by
+      rel_step [tops, cut, above, before] (lamEstSwap _ _ _ topsShorter)
+  _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ Λ tops ≫ est (π₁ ≫ (cat° ≫ (𝟙 × dom (cons°)) ≫ π₁)° ≫ π₁°) ≫ snoc) := by
+      rel_step [tops, cut, above] (lamEstInj tops snoc (π₁ ≫ (cat° ≫ (𝟙 × dom (cons°)) ≫ π₁)° ≫ π₁°) snocSimple snocInj snocEntire topsLam topsSnocLam)
+  _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ ⟨Λ cut ≫ est (cat° ≫ (𝟙 × dom (cons°)) ≫ π₁)°, π₂ ≫ π₁⟩ ≫ snoc) := by
+      rel_step [tops, cut, above] (lamEstPair cut (π₂ ≫ π₁) (cat° ≫ (𝟙 × dom (cons°)) ≫ π₁)° (simpleComp outrSimple outlSimple) (cutLam _) topsLam)
   _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ ⟨pop, π₂ ≫ π₁⟩ ≫ snoc) := by
-      rel_step [tops, pop, above, before] estTops
+      rel_step [cut, pop, above] (cutShortest above)
   _ = inv ≫ step := by rel_step [step] rfl
 
 /-- the program: the stack over the letters, left to right -/

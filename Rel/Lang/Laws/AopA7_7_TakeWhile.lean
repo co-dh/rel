@@ -393,6 +393,14 @@ theorem snoc_iff (xs : List A.El) (a : A.El) (zs : List A.El) :
 @[rel law] theorem snocSimple : (snoc : A.L × A ⟶ A.L)° ≫ snoc ≤ 𝟙 :=
   fun _ _ ⟨p, h1, h2⟩ => ((snoc_iff p.1 p.2 _).1 h1).trans ((snoc_iff p.1 p.2 _).1 h2).symm
 
+/-- `snoc` is injective: `xs ++ [a]` determines `xs` and `a`. -/
+@[rel law] theorem snocInj : (snoc : A.L × A ⟶ A.L) ≫ snoc° ≤ 𝟙 := by
+  rintro ⟨xs, a⟩ ⟨ys, b⟩ ⟨_, h1, h2⟩
+  have e := ((snoc_iff xs a _).1 h1).symm.trans ((snoc_iff ys b _).1 h2)
+  obtain ⟨rfl, h⟩ := List.append_inj' e rfl
+  obtain rfl := List.singleton_inj.1 h
+  rfl
+
 
 set_option quotPrecheck false in
 /-- the kept parts `m` of the cuts `u = m ⧺ q` whose cut-off part `q` lies in `P` -/
@@ -431,16 +439,20 @@ theorem cutLastIff {Y : Obj} (P : Y ⟶ A) (u : List A.El) (y : Y.El) (m : List 
   · rintro ⟨⟨q, hu, hq⟩, hn⟩
     exact ⟨q, (catRP_iff (C := A) m q u).2 hu, hq, fun x e hs _ _ _ hp => hn x e ((snoc_iff x e m).1 hs) hp⟩
 
+/-- the cuts of a list are finitely many: `Λ(cut)` has an array at every point -/
+@[rel law] theorem cutLam {Y : Obj} (P : Y ⟶ A) : ∀ p, ∃ ys, Rel.Lang.lamDen (cutR P) p ys := by
+  rintro ⟨u, y⟩
+  exact Rel.Lang.lamDen_total _ _ u.inits
+    (fun b hb => by obtain ⟨q, hq, -⟩ := (cutIff P u y b).1 hb; exact List.mem_inits _ _ |>.2 ⟨q, hq.symm⟩)
+    (fun b c _ _ e => Obj.key_inj _ b c e)
+
 /-- among the cuts `u = m ⧺ q` with `q` in `P`, the shortest kept part `m` is the one not ending in a letter in `P`:
     the kept part of B&dM's `takewhile` (7.39) run from the right -/
 @[rel law] theorem cutShortest {Y : Obj} (P : Y ⟶ A) :
     Λ (cutR P) ≫ est ((cat° ≫ ((𝟙 : A.L ⟶ A.L) × dom (cons°)) ≫ π₁)° : A.L ⟶ A.L) = ((⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((P / ∋)°)) ≫ (𝟙 - dom (π₁ ≫ π₁ ≫ last ⊓ π₂ ≫ P)) ≫ π₁ ≫ π₁) : A.L × Y ⟶ A.L) := by
   funext p w
   obtain ⟨u, y⟩ := p
-  have hl : ∃ ys, Rel.Lang.lamDen (cutR P) (u, y) ys := Rel.Lang.lamDen_total _ _ u.inits
-    (fun b hb => by obtain ⟨q, hq, -⟩ := (cutIff P u y b).1 hb; exact List.mem_inits _ _ |>.2 ⟨q, hq.symm⟩)
-    (fun b c _ _ e => Obj.key_inj _ b c e)
-  refine propext ((lamEst_iff_of _ _ hl w).trans (Iff.trans ?_ (cutLastIff P u y w).symm))
+  refine propext ((lamEst_iff_of _ _ (cutLam P (u, y)) w).trans (Iff.trans ?_ (cutLastIff P u y w).symm))
   have hK := cutIff P u y
   have hS := properPrefixIff (A := A)
   generalize (cutR P) = K at hK ⊢
