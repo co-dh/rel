@@ -52,6 +52,65 @@ theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) 
   simp only [Pi.sup_apply, sup_Prop_eq]
   exact or_congr_left (Iff.intro (fun q => ((Iff.of_eq e).1 (And.intro hp q)).2) (fun q => ((Iff.of_eq e).2 (And.intro hp q)).2))
 
+/-- `Λ(R) est(Q)` at a point reads only `R`'s image of it -/
+theorem lamEst_congr {X X' B : Obj} (R : X ⟶ B) (R' : X' ⟶ B) (Q : B ⟶ B) {a : X.El} {a' : X'.El}
+    (h : ∀ b, R a b ↔ R' a' b) (w : B.El) : (Λ R ≫ est Q) a w ↔ (Λ R' ≫ est Q) a' w := by
+  have hl : ∀ {Y : Obj} (T : Y ⟶ B), Λ T ≫ est Q = Rel.Lang.lamDen T ≫ («∋» ⊓ ((Q ⊔ 𝟙) / «∋»)°) := fun T => by
+    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
+  rw [hl, hl]
+  simp only [Relation.Comp, Rel.Lang.lamDen_iff, h]
+
+/-- `Λ` over a two-branch join on the partition `C ∪ (𝟙 - C) = 𝟙` takes `est` into each branch (B&dM §7.1: a choice
+    by cases is the choice of each case) -/
+@[rel law] theorem lamCaseEst {X B : Obj} (C : X ⟶ X) (hC : C ≤ 𝟙) (Y Z : X ⟶ B) (Q : B ⟶ B) :
+    Λ (C ≫ Y ⊔ (𝟙 - C) ≫ Z) ≫ est Q = C ≫ Λ Y ≫ est Q ⊔ (𝟙 - C) ≫ Λ Z ≫ est Q := by
+  funext a w
+  have hc : ∀ x, C a x → a = x := fun x h => hC a x h
+  by_cases ha : C a a
+  · have e : ∀ b, (C ≫ Y ⊔ (𝟙 - C) ≫ Z) a b ↔ Y a b := fun b => Iff.intro
+      (fun h => h.elim (fun ⟨x, hx, hy⟩ => (hc x hx) ▸ hy) fun ⟨x, hx, _⟩ => (hx.2 ((hx.1 : a = x) ▸ ha)).elim)
+      fun h => Or.inl (Exists.intro a (And.intro ha h))
+    refine propext ((lamEst_congr _ Y Q e w).trans (Iff.intro (fun h => Or.inl (Exists.intro a (And.intro ha h)))
+      fun h => h.elim (fun ⟨x, hx, hy⟩ => (hc x hx) ▸ hy) fun ⟨x, hx, _⟩ => (hx.2 ((hx.1 : a = x) ▸ ha)).elim))
+  · have e : ∀ b, (C ≫ Y ⊔ (𝟙 - C) ≫ Z) a b ↔ Z a b := fun b => Iff.intro
+      (fun h => h.elim (fun ⟨x, hx, _⟩ => (ha ((hc x hx) ▸ hx)).elim) fun ⟨x, hx, hz⟩ => (hx.1 : a = x) ▸ hz)
+      fun h => Or.inr (Exists.intro a (And.intro (And.intro rfl ha) h))
+    refine propext ((lamEst_congr _ Z Q e w).trans (Iff.intro (fun h => Or.inr (Exists.intro a (And.intro (And.intro rfl ha) h)))
+      fun h => h.elim (fun ⟨x, hx, _⟩ => (ha ((hc x hx) ▸ hx)).elim) fun ⟨x, hx, hz⟩ => (hx.1 : a = x) ▸ hz))
+
+/-- On a coreflexive `J`, `est(Q)` over `G` is `est(Q)` over a part `H` of `G` that `Q`-dominates it, `Q ∪ 𝟙` a
+    partial order (B&dM §7.1: a choice may skip the candidates another one beats) -/
+@[rel law] theorem lamEstDominate {X B : Obj} (J : X ⟶ X) (G H : X ⟶ B) (Q : B ⟶ B) (hJ : J ≤ 𝟙)
+    (hG : ∀ a, ∃ ys, Rel.Lang.lamDen G a ys) (hH : ∀ a, ∃ ys, Rel.Lang.lamDen H a ys)
+    (hHG : J ≫ H ≤ J ≫ G) (hGH : J ≫ G ≤ J ≫ H ≫ (Q ⊔ 𝟙))
+    (htr : (Q ⊔ 𝟙) ≫ (Q ⊔ 𝟙) ≤ Q ⊔ 𝟙) (hanti : (Q ⊔ 𝟙) ⊓ (Q ⊔ 𝟙)° ≤ 𝟙) :
+    J ≫ Λ G ≫ est Q = J ≫ Λ H ≫ est Q := by
+  have tr : ∀ x y z, (Q ⊔ 𝟙) x y → (Q ⊔ 𝟙) y z → (Q ⊔ 𝟙) x z := fun x y z h1 h2 => htr x z ⟨y, h1, h2⟩
+  have anti : ∀ x y, (Q ⊔ 𝟙) x y → (Q ⊔ 𝟙) y x → x = y := fun x y h1 h2 => hanti x y (And.intro h1 h2)
+  have side : ∀ a, J a a → (∀ b, H a b → G a b) ∧ ∀ b, G a b → ∃ c, H a c ∧ (Q ⊔ 𝟙) c b := fun a hx =>
+    And.intro (fun b hb => by
+        obtain ⟨y, hy, hg⟩ := hHG a b ⟨a, hx, hb⟩
+        exact (hJ a y hy : a = y) ▸ hg)
+      fun b hb => by
+        obtain ⟨y, hy, c, hc, hq⟩ := hGH a b ⟨a, hx, hb⟩
+        exact (hJ a y hy : a = y) ▸ Exists.intro c (And.intro hc hq)
+  funext a w
+  refine propext (exists_congr fun x => Iff.intro (fun hh => And.intro hh.1 ?_) (fun hh => And.intro hh.1 ?_))
+  · obtain ⟨hx, h⟩ := hh
+    obtain rfl : a = x := hJ a x hx
+    obtain ⟨hHG', hGH'⟩ := side a hx
+    obtain ⟨hw, hmin⟩ := (lamEst_iff_of G Q (hG a) w).1 h
+    obtain ⟨c, hc, hcw⟩ := hGH' w hw
+    have e : w = c := anti w c (hmin c (hHG' c hc)) hcw
+    exact (lamEst_iff_of H Q (hH a) w).2 (And.intro (e ▸ hc) fun b hb => hmin b (hHG' b hb))
+  · obtain ⟨hx, h⟩ := hh
+    obtain rfl : a = x := hJ a x hx
+    obtain ⟨hHG', hGH'⟩ := side a hx
+    obtain ⟨hw, hmin⟩ := (lamEst_iff_of H Q (hH a) w).1 h
+    refine (lamEst_iff_of G Q (hG a) w).2 (And.intro (hHG' w hw) fun b hb => ?_)
+    obtain ⟨c, hc, hcb⟩ := hGH' b hb
+    exact tr w c b (hmin c hc) hcb
+
 /-- `Λ` after a map: `Λ(f R) = f Λ(R)` for `f` simple and entire (B&dM §4.6, `Λ` is natural in its source) -/
 @[rel law] theorem lamFun {X Y B : Obj} (f : X ⟶ Y) (R : Y ⟶ B) (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
     Λ (f ≫ R) = f ≫ Λ R := by

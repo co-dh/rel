@@ -336,12 +336,20 @@ open Rel.Prelude Rel.Lang
     exact Exists.intro xs (And.intro hb ((ext _ xs w (hF xs hb)).2 ((main xs hb w).1 h)))
 
 /-- **Fold congruence under an invariant** (B&dM's refinement of a fold's step): `G ⦇e, S⦈ = G ⦇e, S'⦈` when every
-    state `u` of `⦇e, S⦈` met with its next element `x` of a guarded input satisfies `J`, and `S`, `S'` agree on `J`.
-    `G` is a coreflexive closed under dropping the last element. -/
-@[rel law] theorem foldLCongr {A B : Obj} (e : Obj.one ⟶ B) (S S' : B × A ⟶ B) (G : A.L ⟶ A.L) (J : (B × A).El → Prop)
-    (hG : G ≤ 𝟙) (hGi : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → G xs xs)
-    (hJ : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → ∀ u, ⦇e, S⦈ xs u → J (u, x)) (hS : ∀ p, J p → ∀ c, S p c ↔ S' p c) :
+    state `u` of `⦇e, S⦈` met with its next element `x` of a guarded input lies in the coreflexive `J`, and
+    `J S = J S'`. `G` is a coreflexive closed under dropping the last element. -/
+@[rel law] theorem foldLCongr {A B : Obj} (e : Obj.one ⟶ B) (S S' : B × A ⟶ B) (G : A.L ⟶ A.L) (J : B × A ⟶ B × A)
+    (hG : G ≤ 𝟙) (hGi : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → G xs xs) (hJle : J ≤ 𝟙)
+    (hJ : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → ∀ u, ⦇e, S⦈ xs u → J (u, x) (u, x)) (hJS : J ≫ S = J ≫ S') :
     G ≫ ⦇e, S⦈ = G ≫ ⦇e, S'⦈ := by
+  have hS : ∀ p, J p p → ∀ c, S p c ↔ S' p c := fun p hp c => by
+    have h := congrFun (congrFun hJS p) c
+    simp only [Relation.Comp, eq_iff_iff] at h
+    refine Iff.intro (fun hs => ?_) (fun hs => ?_)
+    · obtain ⟨b, hb, h'⟩ := h.1 (Exists.intro p (And.intro hp hs))
+      exact (hJle p b hb : p = b) ▸ h'
+    · obtain ⟨b, hb, h'⟩ := h.2 (Exists.intro p (And.intro hp hs))
+      exact (hJle p b hb : p = b) ▸ h'
   have key : ∀ xs, G xs xs → ∀ w, (⦇e, S⦈ : A.L ⟶ B) xs w ↔ (⦇e, S'⦈ : A.L ⟶ B) xs w := by
     intro xs
     induction xs using List.reverseRecOn with

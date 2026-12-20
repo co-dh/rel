@@ -53,6 +53,7 @@ Rel.Programs.RemoveDupLetters.Gstep
 Rel.Programs.RemoveDupLetters.above
 Rel.Programs.RemoveDupLetters.before
 Rel.Programs.RemoveDupLetters.cand
+Rel.Programs.RemoveDupLetters.keep
 Rel.Programs.RemoveDupLetters.spec
 Rel.Programs.knapsack.Qz
 Rel.Programs.knapsack.Rz

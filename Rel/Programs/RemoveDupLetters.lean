@@ -1,5 +1,5 @@
 module public import Rel.Lang.RelCompile
-public import Rel.Programs.Prelude.Lean.Compile public import Rel.Lang.Laws.RemoveDup public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.RemoveDup @[expose] public section
+public import Rel.Programs.Prelude.Lean.Compile public import Rel.Lang.Laws.RemoveDup public import Rel.Programs.Aop.A7_1 public meta import Rel.Programs.Aop.A7_1 public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.RemoveDup @[expose] public section
 
 /-! # Remove duplicate letters (LeetCode 316)
 
@@ -41,6 +41,33 @@ def pop : A.L × (A × A.P) ⟶ A.L :=
 /-- one letter `c` with the set `R` after it: skip it when on the stack, else pop and push it -/
 def step : A.L × (A × A.P) ⟶ A.L :=
   dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ ⟨pop, π₂ ≫ π₁⟩ ≫ snoc
+/-- the candidates of the stack itself with `c` and `R` still to come -/
+noncomputable def keep : A.L × (A × A.P) ⟶ A.L :=
+  ⟨𝟙, π₁ ≫ subseq ≫ pairwise ((· < ·) ⊔ (· > ·))⟩ ≫
+    ((π₂ ≫ ∋ ⊔ π₁ ≫ π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ π₁ ≫ π₂ ≫ π₁) / (π₁ ≫ π₁ ≫ ∋) ⊓ 𝟙) ≫ π₂
+/-- the reachable inputs of the step: the stack is its own least candidate -/
+noncomputable def inv : A.L × (A × A.P) ⟶ A.L × (A × A.P) := dom (Λ keep ≫ est before ⊓ π₁)
+/-- the stack split under a top run of letters that may go, with `c` -/
+noncomputable def tops : A.L × (A × A.P) ⟶ A.L × A :=
+  ⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((above / ∋)°)) ≫ ⟨π₁ ≫ π₁, π₂ ≫ π₁⟩
+
+/-- B&dM ch. 7's greedy step on the reachable stacks: the least candidate after `c` is the pop-while step. The
+    candidates narrow to the stack (`c` on it) or a split under a top run that may go, with `c`, which beat the rest;
+    by cases, the stack is its own choice, and the least split is the one whose last letter stays (`pop`). -/
+theorem stepDerive : inv ≫ Λ Gstep ≫ est before = inv ≫ step := calc
+  inv ≫ Λ Gstep ≫ est before
+  _ = inv ≫ Λ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ tops ≫ snoc) ≫ est before := by
+      rel_step [inv, keep, Gstep, before, tops, above]
+        (lamEstDominate _ _ _ _ (domLeId _) GstepLam HLam HGle GHdom beforeTr beforeAnti)
+  _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ Λ π₁ ≫ est before ⊔
+        (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ Λ (tops ≫ snoc) ≫ est before) := by
+      rel_step [] (lamCaseEst (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) (domLeId _) π₁ (tops ≫ snoc) before)
+  _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ Λ (tops ≫ snoc) ≫ est before) := by
+      rel_step [] (Rel.Programs.Aop.estMap (π₁ : A.L × (A × A.P) ⟶ A.L) before outlSimple)
+  _ = inv ≫ (dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ ∋ ⊓ π₂ ≫ π₁)) ≫ ⟨pop, π₂ ≫ π₁⟩ ≫ snoc) := by
+      rel_step [tops, pop, above, before] estTops
+  _ = inv ≫ step := by rel_step [step] rfl
+
 /-- the program: the stack over the letters, left to right -/
 def rdl : A.L ⟶ A.L := later ≫ ⦇nil, step⦈
 
@@ -56,7 +83,7 @@ theorem derive : spec = rdl := calc
         beforeAsymm foldNodup greedyMono nilLam GstepLam foldLam)
   _ = later ≫ guard ≫ ⦇nil, Λ Gstep ≫ est before⦈ := by rel_step [] (lamFunEst (nil : Obj.one ⟶ A.L) before nilSimple nilEntire)
   _ = later ≫ guard ≫ ⦇nil, step⦈ := by
-      rel_step [guard, later, Gstep, before, step, pop, above] (foldLCongr nil (Λ Gstep ≫ est before) step guard _ guardLe guardInit stackInv stackStep)
+      rel_step [guard, later, Gstep, before, step, pop, above, inv, keep] (foldLCongr nil (Λ Gstep ≫ est before) step guard inv guardLe guardInit (domLeId _) stackInv stepDerive)
   _ = later ≫ ⦇nil, step⦈ := by rel_step [later, guard] (compRanComp later «prefix» idLePrefix)
   _ = rdl := by rel_step [rdl] rfl
 
