@@ -63,6 +63,14 @@ attribute [rel law] sup_bot_eq bot_sup_eq inf_sup_left sup_sup_sup_comm bot_uniq
 namespace Rel.Prog
 variable {A B : Obj}
 
+/-- the order of `Obj.long`: `≤` is `<` or equal; stated at `Obj.long`, not a generic `A`, because a program's `≤`
+    there is `Int64`'s own instance, which `rw` does not match against `Obj.instLinearOrder` -/
+@[rel law] theorem le_eq_lt_sup_id : ((· ≤ ·) : Obj.long ⟶ Obj.long) = (· < ·) ⊔ 𝟙 := by
+  funext a b; exact propext le_iff_lt_or_eq
+
+/-- the order of `Obj.long` is asymmetric: `<` meets `>` nowhere -/
+@[rel law] theorem lt_inf_gt_le_bot : ((· < ·) : Obj.long ⟶ Obj.long) ⊓ (· < ·)° ≤ ⊥ := fun _ _ h => lt_asymm h.1 h.2
+
 /-- The body `X ↦ S ∪ R X` of a linear recursion is monotone, so `Core.Rel.mu_fix` applies to it. -/
 @[rel law] theorem linBodyMono (R : A ⟶ A) (S : A ⟶ B) : Monotone fun X : A ⟶ B => S ⊔ R ≫ X :=
   fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono le_rfl h)

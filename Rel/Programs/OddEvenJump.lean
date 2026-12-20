@@ -28,6 +28,42 @@ def zero : Obj.one ⟶ A := {((), 0)}
 def neg : A ⟶ A := ⟨⊤ ≫ zero, 𝟙⟩ ≫ minus
 /-- the candidates of the jump from `i` on the column `c`: the `j > i` with `c j ≥ c i` -/
 def cand (c : I ⟶ A) : I ⟶ I := c ≫ (· ≤ ·) ≫ c° ⊓ (· < ·)
+/-- the key `i ↦ (c i, i)` in its lexicographic order: a smaller value, or the same value and a smaller index -/
+def keyLt (c : I ⟶ A) : I ⟶ I := c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·))
+
+/-- a later index with a value at least as large is a later index with a larger key -/
+theorem candLex (c : I ⟶ A) : cand c = (· < ·) ⊓ keyLt c :=
+  calc cand c = c ≫ ((· < ·) ⊔ 𝟙) ≫ c° ⊓ (· < ·) := by rel_step [cand] le_eq_lt_sup_id
+    _ = c ≫ ((· < ·) ≫ c° ⊔ c°) ⊓ (· < ·) := by
+        rel_step [] (Core.DistributiveAllegory.sup_comp (C := Core.RelObj) (· < · : A ⟶ A) 𝟙 c°)
+    _ = (c ≫ (· < ·) ≫ c° ⊔ c ≫ c°) ⊓ (· < ·) := by
+        rel_step [] (Core.DistributiveAllegory.comp_sup (C := Core.RelObj) c ((· < ·) ≫ c°) c°)
+    _ = (c ≫ (· < ·) ≫ c° ⊓ (· < ·)) ⊔ (c ≫ c° ⊓ (· < ·)) := by
+        rel_step [] (inf_sup_right (c ≫ (· < ·) ≫ c°) (c ≫ c°) (· < ·))
+    _ = ((· < ·) ⊓ c ≫ (· < ·) ≫ c°) ⊔ (c ≫ c° ⊓ (· < ·)) := by rel_step [] (inf_comm (c ≫ (· < ·) ≫ c°) (· < ·))
+    _ = ((· < ·) ⊓ c ≫ (· < ·) ≫ c°) ⊔ ((· < ·) ⊓ (c ≫ c° ⊓ (· < ·))) := by
+        rel_step [] (inf_of_le_right (inf_le_right (a := c ≫ c°) (b := (· < · : I ⟶ I))))
+    _ = (· < ·) ⊓ keyLt c := by
+        rel_step [keyLt] (inf_sup_left (α := I ⟶ I) (· < ·) (c ≫ (· < ·) ≫ c°) (c ≫ c° ⊓ (· < ·)))
+
+/-- the keys are compared at indices where `c` has a value -/
+theorem keyLtRan (c : I ⟶ A) : (· < ·) ⊓ keyLt c ≤ ⊤ ≫ c° :=
+  calc (· < ·) ⊓ keyLt c ≤ keyLt c := inf_le_right
+    _ ≤ c ≫ (· < ·) ≫ c° ⊔ c ≫ c° := by rel_step [keyLt] (inf_le_left (a := c ≫ c°) (b := (· < · : I ⟶ I)))
+    _ ≤ ⊤ ≫ c° ⊔ c ≫ c° := by rel_step [] (Core.Rel.comp_mono (le_top (a := c ≫ (· < · : A ⟶ A))) (le_refl c°))
+    _ ≤ ⊤ ≫ c° ⊔ ⊤ ≫ c° := by rel_step [] (Core.Rel.comp_mono (le_top (a := c)) (le_refl c°))
+    _ = ⊤ ≫ c° := by rel_step [] (sup_idem ((⊤ : I ⟶ A) ≫ c°))
+
+/-- `iasc` numbers the keys in order: the least later key is the least later rank -/
+theorem ascTransport (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) :
+    Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) =
+      (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c :=
+  calc Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c)
+      = Λ ((· < ·) ⊓ (iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) ≫ est ((iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) := by
+        rel_step [keyLt] (iascKey I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
+    _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
+        rel_step [] (lamEstConj (iasc I.U c)° (iascInj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
+          (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (· < ·) (· < ·) (· < ·))
 /-- the jump: the least index among the candidates of least value, i.e. the least `(c j, j)` -/
 def jump (c : I ⟶ A) : I ⟶ I := Λ (cand c ⊓ (Λ (cand c ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·)
 /-- the last index of `a` -/
@@ -48,15 +84,15 @@ def spec (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (jump a) (jump (a ≫ neg)) �
 /-- The program, the owner's q `oej`. -/
 def oej (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (nxt (iasc I.U a)) (nxt (iasc I.U (a ≫ neg))) ≫ π₁ ≫ elems ≫ length 𝟙
 
-/-- the jump is `nxt` over `iasc`: B&dM's lexical minimum (`candLex`, `estLex`), carried to ranks (`ascTransport`),
+/-- the jump is `nxt` over `iasc`: B&dM's lexical minimum (`candLex`, `lamEstLex`), carried to ranks (`ascTransport`),
     where the first later rank above is the monotone stack (`MonoStack.nxtSpec`) -/
 theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) : jump c = nxt (iasc I.U c) :=
   calc jump c
       = Λ (((· < ·) ⊓ keyLt c) ⊓ (Λ (((· < ·) ⊓ keyLt c) ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·) := by
-        rel_step [jump, cand] (candLex c)
-    _ = Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by rel_step [] (estLex c hc)
+        rel_step [jump] (candLex c)
+    _ = Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by rel_step [keyLt] (lamEstLex c hc (· < ·) (· < ·) ((· < ·) ⊓ keyLt c) lt_inf_gt_le_bot (keyLtRan c))
     _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
-        rel_step [] (ascTransport I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
+        rel_step [] (ascTransport c hc hr)
     _ = nxt (iasc I.U c) := by
         rel_step [firstAbove] (nxtSpec (iasc I.U c) (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (iascInj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc))
 
@@ -108,6 +144,8 @@ def prog11 : Obj.one ⟶ Cnt := oej a11
 
 /--
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.cand.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.false, Eq, Bool.true, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
+---
+warning: #rel_compile: no `Rel.Programs.OddEvenJump.keyLt.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.true, Eq, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
 ---
 warning: #rel_compile: no `Rel.Programs.OddEvenJump.jump.den`: simp leaves the run term's side with [Rel.Lang.ordRelDen, Bool.false, Bool.true, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
 ---

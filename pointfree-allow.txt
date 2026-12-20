@@ -17,7 +17,6 @@ Rel.Lang.ordRelDen
 Rel.Prog.at
 Rel.Prog.fam
 Rel.Prog.fib
-Rel.Prog.keyLt
 Rel.Prog.lit
 Rel.Prog.range
 Rel.Programs.Bitonic.Q
@@ -25,6 +24,8 @@ Rel.Programs.Bitonic.R
 Rel.Programs.Domino.least
 Rel.Programs.Domino.turnsAt
 Rel.Programs.Domino.up
+Rel.Programs.MonoStack.firstAbove
+Rel.Programs.MonoStack.push
 Rel.Programs.Mss.fused
 Rel.Programs.Mss.greedy
 Rel.Programs.Mss.mss
@@ -34,8 +35,7 @@ Rel.Programs.Mss.shape
 Rel.Programs.OddEvenJump.cand
 Rel.Programs.OddEvenJump.final
 Rel.Programs.OddEvenJump.jump
-Rel.Programs.MonoStack.firstAbove
-Rel.Programs.MonoStack.push
+Rel.Programs.OddEvenJump.keyLt
 Rel.Programs.Paragraph.QZ
 Rel.Programs.Paragraph.RZ
 Rel.Programs.Paragraph.okZ

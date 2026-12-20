@@ -5,7 +5,7 @@ public import Rel.Lang.Laws.LamTotal public meta import Rel.Programs.Prelude.Lea
 /-! # The next greater element: the least larger later one, by the monotone stack over `asc`
 
 LeetCode 975's jump (`Rel/Programs/OddEvenJump.lean`): from `i` the `j > i` with `c j ≥ c i` of least `(c j, j)`.
-Its derivation: the two-step least (least value, then least index) is the least key `⟨c, 𝟙⟩` (`estLex`); `iasc`
+Its derivation: the candidates are the later indices of larger key (`OddEvenJump.candLex`); the two-step least (least value, then least index) is the least key `⟨c, 𝟙⟩` (`estLex`); `iasc`
 numbers the keys in order (`ascTransport`), so the jump is the least later rank whose index is larger; that is the
 next greater element of `iasc`, which the monotone stack computes (`stackNext`, B&dM ch. 8 thinning: the stack is
 the set of records seen from the right, `V(p) = {p} ∪ {q ∈ V(p+1) | s q > s p}`). Each reads list cells or a set's
@@ -14,19 +14,9 @@ members, which no relation law of `Rel.Prog` names, so each is proved pointwise.
 namespace Rel.Prog
 open Rel.Prelude
 
-/-- the key `i ↦ (c i, i)` in its lexicographic order: a smaller value, or the same value and a smaller index -/
-@[rel law] def keyLt (c : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long := c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·))
-
-/-- a later index with a value at least as large is a later index with a larger key -/
-@[rel law] theorem candLex (c : Obj.long ⟶ Obj.long) : c ≫ (· ≤ ·) ≫ c° ⊓ (· < ·) = (· < ·) ⊓ keyLt c := by
-  ext i j
-  simp only [keyLt, Relation.Comp, flip, Pi.inf_apply, Pi.sup_apply, inf_Prop_eq, sup_Prop_eq]
-  constructor
-  · rintro ⟨⟨x, hx, y, hxy, hy⟩, hij⟩
-    exact ⟨hij, (lt_or_eq_of_le hxy).elim (fun h => .inl ⟨x, hx, y, h, hy⟩) fun h => .inr ⟨⟨x, hx, h ▸ hy⟩, hij⟩⟩
-  · rintro ⟨hij, ⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, -⟩⟩
-    · exact ⟨⟨x, hx, y, le_of_lt hxy, hy⟩, hij⟩
-    · exact ⟨⟨x, hx, x, le_rfl, hy⟩, hij⟩
+/-- the key `i ↦ (c i, i)` in its lexicographic order (`OddEvenJump.keyLt`), spelled out: this module cannot
+    import the program that names it -/
+local notation:max "keyLt " c:max => (c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)))
 
 /-- `Λ(R) est(Q)` at a flat object: an `R`-image `Q`-below or equal to every other -/
 theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) (a : X.El) (b : B.El) :
@@ -99,7 +89,7 @@ theorem pairLt (v v' i i' : Int64) : (Obj.prod .long .long).lt (v, i) (v', i') �
 theorem keyLt_iff {c : Obj.long ⟶ Obj.long} (hc : c° ≫ c ≤ 𝟙) {j j' v v' : Int64} (hv : c j v) (hv' : c j' v') :
     keyLt c j j' ↔ v < v' ∨ v = v' ∧ j < j' := by
   have hs : ∀ j x y, c j x → c j y → x = y := fun j x y h h' => hc x y ⟨j, h, h'⟩
-  simp only [keyLt, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+  simp only [Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
   constructor
   · rintro (⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, hj⟩)
     · exact .inl (hs _ _ _ hv hx ▸ hs _ _ _ hv' hy ▸ hxy)
@@ -165,18 +155,21 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
     exact ⟨fun h => absurd (Int64.lt_iff_toInt_lt.1 h) (by omega),
       fun h => absurd (List.lt_trans h hk) (Obj.lt_irrefl _ _)⟩
 
-/-- B&dM's lexical minimum: among the later indices, the least index of least value is the least key -/
-@[rel law] theorem estLex (c : Obj.long ⟶ Obj.long) (hc : c° ≫ c ≤ 𝟙) :
-    Λ (((· < ·) ⊓ keyLt c) ⊓ (Λ (((· < ·) ⊓ keyLt c) ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·) =
-      Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by
+/-- B&dM's lexical minimum: among `R`'s images of least value under `c`, the `Q`-least is the least in the
+    lexical order (value by `P`, then `Q`), for a simple `c` defined on `R`'s images and an asymmetric `P`;
+    stated at `Obj.long` because `lamEst_iff` needs a flat object -/
+@[rel law] theorem lamEstLex (c : Obj.long ⟶ Obj.long) (hc : c° ≫ c ≤ 𝟙) (P Q R : Obj.long ⟶ Obj.long)
+    (hP : P ⊓ P° ≤ ⊥) (hR : R ≤ (⊤ : Obj.long ⟶ Obj.long) ≫ c°) :
+    Λ (R ⊓ (Λ (R ≫ c) ≫ est P) ≫ c°) ≫ est Q = Λ R ≫ est (c ≫ P ≫ c° ⊔ (c ≫ c° ⊓ Q)) := by
   have hf : Obj.long.flat = true := rfl
   have hs : ∀ j x y, c j x → c j y → x = y := fun j x y h h' => hc x y ⟨j, h, h'⟩
-  ext i j
-  have hdom : ∀ j, ((· < ·) ⊓ keyLt c) i j → ∃ v, c j v := by
-    rintro j ⟨-, ⟨x, -, y, -, h⟩ | ⟨⟨x, -, h⟩, -⟩⟩ <;> exact ⟨_, h⟩
-  have hk : ∀ j j' v v', c j v → c j' v' → (keyLt c j j' ↔ v < v' ∨ v = v' ∧ j < j') := by
+  have hasym : ∀ x y, P x y → P y x → False := fun x y h h' => hP x y ⟨h, h'⟩
+  have hdom : ∀ {a j}, R a j → ∃ v, c j v := fun h => by
+    obtain ⟨_, -, hv⟩ := hR _ _ h
+    exact ⟨_, hv⟩
+  have hk : ∀ j j' v v', c j v → c j' v' → ((c ≫ P ≫ c° ⊔ (c ≫ c° ⊓ Q)) j j' ↔ P v v' ∨ v = v' ∧ Q j j') := by
     intro j j' v v' hv hv'
-    simp only [keyLt, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+    simp only [Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
     constructor
     · rintro (⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, hj⟩)
       · exact .inl (hs _ _ _ hv hx ▸ hs _ _ _ hv' hy ▸ hxy)
@@ -184,11 +177,12 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
     · rintro (h | ⟨rfl, hj⟩)
       · exact .inl ⟨v, hv, v', h, hv'⟩
       · exact .inr ⟨⟨v, hv, hv'⟩, hj⟩
-  generalize (· < ·) ⊓ keyLt c = R at hdom ⊢
-  have hR' : ∀ j, (R ⊓ (Λ (R ≫ c) ≫ est (· < ·)) ≫ c°) i j ↔
-      R i j ∧ ∃ v, c j v ∧ ∀ j' v', R i j' → c j' v' → v < v' ∨ v = v' := by
+  generalize c ≫ P ≫ c° ⊔ (c ≫ c° ⊓ Q) = K at hk ⊢
+  ext i j
+  have hR' : ∀ j, (R ⊓ (Λ (R ≫ c) ≫ est P) ≫ c°) i j ↔
+      R i j ∧ ∃ v, c j v ∧ ∀ j' v', R i j' → c j' v' → P v v' ∨ v = v' := by
     intro j
-    show R i j ∧ (∃ v, (Λ (R ≫ c) ≫ est (· < ·)) i v ∧ c j v) ↔ _
+    show R i j ∧ (∃ v, (Λ (R ≫ c) ≫ est P) i v ∧ c j v) ↔ _
     simp only [lamEst_iff hf]
     simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq]
     constructor
@@ -201,7 +195,7 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
   constructor
   · rintro ⟨⟨hj, v, hv, hmin⟩, hl⟩
     refine ⟨hj, fun j' hj' => ?_⟩
-    obtain ⟨v', hv'⟩ := hdom j' hj'
+    obtain ⟨v', hv'⟩ := hdom hj'
     rcases hmin j' v' hj' hv' with h | h
     · exact .inl ((hk j j' v v' hv hv').2 (.inl h))
     · subst h
@@ -209,8 +203,8 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
       · exact .inl ((hk j j' v v hv hv').2 (.inr ⟨rfl, h⟩))
       · exact .inr h
   · rintro ⟨hj, hl⟩
-    obtain ⟨v, hv⟩ := hdom j hj
-    have hmin : ∀ j' v', R i j' → c j' v' → v < v' ∨ v = v' := by
+    obtain ⟨v, hv⟩ := hdom hj
+    have hmin : ∀ j' v', R i j' → c j' v' → P v v' ∨ v = v' := by
       intro j' v' h1 h2
       rcases hl j' h1 with hk' | rfl
       · rcases (hk j j' v v' hv h2).1 hk' with h | ⟨h, -⟩
@@ -222,8 +216,8 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
     rcases hl j' hj' with hk' | h
     · rcases (hk j j' v v' hv hv').1 hk' with h | ⟨-, h⟩
       · rcases hmin' j v hj hv with h' | h'
-        · exact absurd (h.trans h') (lt_irrefl _)
-        · exact absurd (h'.symm ▸ h) (lt_irrefl _)
+        · exact (hasym _ _ h h').elim
+        · exact (hasym _ _ h (h' ▸ h)).elim
       · exact .inl h
     · exact .inr h
 
@@ -263,15 +257,9 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
   · exact h1
   · exact absurd h1 e2
 
-/-- `iasc` numbers the keys in order: the least later key is the least later rank -/
-@[rel law] theorem ascTransport (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
-    (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc N c) = dom c) :
-    Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) =
-      (iasc N c)° ≫ Λ ((· < ·) ⊓ iasc N c ≫ (· < ·) ≫ (iasc N c)°) ≫ est (· < ·) ≫ iasc N c := by
-  have hf : Obj.long.flat = true := rfl
-  have hl := fun {r r' : Int64} {i i' : Int64} (h : iasc N c r i) (h' : iasc N c r' i') => iasc_lt hN hc h h'
-  have hsim := iascSimple N m hN c hc
-  have hinj := iascInj N m hN c hc
+/-- `iasc` numbers the keys in order: conjugated by `iasc`, the order of ranks is the order of keys -/
+@[rel law] theorem iascKey (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
+    (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc N c) = dom c) : (iasc N c)° ≫ (· < ·) ≫ iasc N c = keyLt c := by
   have hkd : ∀ {i j}, keyLt c i j → (∃ v, c i v) ∧ ∃ v, c j v := by
     rintro i j (⟨x, hx, y, -, hy⟩ | ⟨⟨x, hx, hy⟩, -⟩)
     · exact ⟨⟨x, hx⟩, ⟨y, hy⟩⟩
@@ -282,41 +270,49 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
     rw [← hr] at h1
     obtain ⟨-, r, h2, -⟩ := h1
     exact ⟨r, h2⟩
-  have hirr : ∀ {i}, ¬ keyLt c i i := by
-    intro i h
-    obtain ⟨⟨v, hv⟩, -⟩ := hkd h
-    rcases (keyLt_iff hc hv hv).1 h with h | ⟨-, h⟩ <;> exact lt_irrefl _ h
   ext i j
-  rw [lamEst_iff hf]
-  rw [show ((iasc N c)° ≫ Λ ((· < ·) ⊓ iasc N c ≫ (· < ·) ≫ (iasc N c)°) ≫ est (· < ·) ≫ iasc N c) =
-    (iasc N c)° ≫ (Λ ((· < ·) ⊓ iasc N c ≫ (· < ·) ≫ (iasc N c)°) ≫ est (· < ·)) ≫ iasc N c by
-      simp only [Relation.comp_assoc]]
-  show _ ↔ ∃ r, iasc N c r i ∧ ∃ r', (Λ ((· < ·) ⊓ iasc N c ≫ (· < ·) ≫ (iasc N c)°) ≫ est (· < ·)) r r' ∧ iasc N c r' j
-  simp only [lamEst_iff hf]
-  simp only [Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq]
-  have fs : ∀ {r i i'}, iasc N c r i → iasc N c r i' → i = i' := fun h h' => hsim _ _ ⟨_, h, h'⟩
-  have fi : ∀ {r r' i}, iasc N c r i → iasc N c r' i → r = r' := fun h h' => hinj _ _ ⟨_, h, h'⟩
+  show (∃ r, iasc N c r i ∧ ∃ r', r < r' ∧ iasc N c r' j) ↔ keyLt c i j
   constructor
-  · rintro ⟨⟨hij, hk⟩, hmin⟩
+  · rintro ⟨r, hri, r', hrr, hrj⟩
+    exact (iasc_lt hN hc hri hrj).1 hrr
+  · intro hk
     obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩⟩ := hkd hk
     obtain ⟨r, hri⟩ := hrank hv
     obtain ⟨r', hrj⟩ := hrank hv'
-    refine ⟨r, hri, r', ⟨⟨(hl hri hrj).2 hk, i, hri, j, hij, hrj⟩, ?_⟩, hrj⟩
-    rintro b' ⟨hrb, b, hb, b1, hbb, hb1⟩
-    cases fs hb hri
-    rcases hmin b1 ⟨hbb, (hl hri hb1).1 hrb⟩ with h | rfl
-    · exact .inl ((hl hrj hb1).2 h)
-    · exact .inr (fi hrj hb1)
-  · rintro ⟨r, hri, r', ⟨⟨hrr, b, hb, b1, hbb, hb1⟩, hmin⟩, hrj⟩
-    cases fs hb hri
-    cases fs hb1 hrj
-    refine ⟨⟨hbb, (hl hri hrj).1 hrr⟩, fun b' hb' => ?_⟩
-    obtain ⟨hib, hkb⟩ := hb'
-    obtain ⟨-, ⟨v, hv⟩⟩ := hkd hkb
-    obtain ⟨rb, hrb⟩ := hrank hv
-    rcases hmin rb ⟨(hl hri hrb).2 hkb, _, hri, b', hib, hrb⟩ with h | rfl
-    · exact .inl ((hl hrj hrb).1 h)
-    · exact .inr (fs hrj hrb)
+    exact ⟨r, hri, r', (iasc_lt hN hc hri hrj).2 hk, hrj⟩
+
+/-- the least under a conjugated order is carried by a simple injective `g`: `Λ(P ∩ g Q g°) est(g Q' g°) =
+    g Λ(Q ∩ g° P g) est(Q') g°`; stated at `Obj.long` because `lamEst_iff` needs a flat object -/
+@[rel law] theorem lamEstConj (g : Obj.long ⟶ Obj.long) (hs : g° ≫ g ≤ 𝟙) (hi : g ≫ g° ≤ 𝟙)
+    (P Q Q' : Obj.long ⟶ Obj.long) :
+    Λ (P ⊓ g ≫ Q ≫ g°) ≫ est (g ≫ Q' ≫ g°) = g ≫ Λ (Q ⊓ g° ≫ P ≫ g) ≫ est Q' ≫ g° := by
+  have hf : Obj.long.flat = true := rfl
+  have fs : ∀ {a r r'}, g a r → g a r' → r = r' := fun h h' => hs _ _ ⟨_, h, h'⟩
+  have fi : ∀ {a a' r}, g a r → g a' r → a = a' := fun h h' => hi _ _ ⟨_, h, h'⟩
+  ext a b
+  rw [lamEst_iff hf, show (g ≫ Λ (Q ⊓ g° ≫ P ≫ g) ≫ est Q' ≫ g°) = g ≫ (Λ (Q ⊓ g° ≫ P ≫ g) ≫ est Q') ≫ g° by
+    simp only [Relation.comp_assoc]]
+  show _ ↔ ∃ r, g a r ∧ ∃ m, (Λ (Q ⊓ g° ≫ P ≫ g) ≫ est Q') r m ∧ g b m
+  simp only [lamEst_iff hf]
+  simp only [Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq]
+  constructor
+  · rintro ⟨⟨hP, ra, hra, rb, hQ, hrb⟩, hmin⟩
+    refine ⟨ra, hra, rb, ⟨⟨hQ, a, hra, b, hP, hrb⟩, ?_⟩, hrb⟩
+    rintro m' ⟨hQ', a', ha', b', hP', hb'⟩
+    obtain rfl := fi hra ha'
+    rcases hmin b' ⟨hP', ra, hra, m', hQ', hb'⟩ with ⟨x, hx, y, hy, hy'⟩ | rfl
+    · obtain rfl := fs hx hrb
+      obtain rfl := fs hy' hb'
+      exact .inl hy
+    · exact .inr (fs hrb hb')
+  · rintro ⟨r, hra, m, ⟨⟨hQ, a', ha', b1, hP, hb1⟩, hmin⟩, hbm⟩
+    obtain rfl := fi hra ha'
+    obtain rfl := fi hb1 hbm
+    refine ⟨⟨hP, r, hra, m, hQ, hbm⟩, fun b' ⟨hP', ra, hra', rb, hQ', hrb⟩ => ?_⟩
+    obtain rfl := fs hra hra'
+    rcases hmin rb ⟨hQ', a, hra, b', hP', hrb⟩ with h | rfl
+    · exact .inl ⟨m, hbm, rb, h, hrb⟩
+    · exact .inr (fi hbm hrb)
 
 section Stack
 variable {α : Type*} [LinearOrder α]
