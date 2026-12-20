@@ -58,26 +58,16 @@ def Tm.cutDiv : {X Y : Obj} → Tm X X → Tm Y Y → Tm X Y → Tm X Y
 theorem Tm.uni_coref (ρ : Val) {A : Obj} {m : USize} (u : Vals A m) : ∀ x y, (Tm.uni u).den ρ x y → x = y := by
   rintro x y ⟨w, h₁, h₂⟩; simp only [Tm.den, graph, flip] at h₁ h₂; exact h₁.trans h₂.symm
 
-theorem Tm.ran_pair_top_den (ρ : Val) {B C : Obj} (W₁ U : Tm B B) (W₂ V : Tm C C)
-    (h₁ : W₁.den ρ = U.den ρ) (h₂ : W₂.den ρ = V.den ρ) (hU : ∀ x y, U.den ρ x y → x = y)
-    (hV : ∀ x y, V.den ρ x y → x = y) :
-    (Tm.ran (.pair W₁ (.top W₂))).den ρ = (Tm.pair (.comp .outl U) (.comp .outr V)).den ρ := by
-  refine Core.Rel.ext fun ⟨a, b⟩ ⟨c, d⟩ => ?_
-  rw [Tm.ran_den']
-  simp only [Tm.den, h₁, h₂]
-  simp only [rpair, Relation.Comp, graph, Prod.mk.injEq]
-  constructor
-  · rintro ⟨⟨rfl, rfl⟩, m, hm, w, -, hw⟩; obtain rfl := hU _ _ hm; obtain rfl := hV _ _ hw; exact ⟨⟨_, rfl, hm⟩, ⟨_, rfl, hw⟩⟩
-  · rintro ⟨⟨_, rfl, hu⟩, ⟨_, rfl, hv⟩⟩; obtain rfl := hU _ _ hu; obtain rfl := hV _ _ hv; exact ⟨⟨rfl, rfl⟩, _, hu, _, trivial, hv⟩
-
 /-- A coreflexive the plan reads as a universe, with the term a division runs it as (`GenK.ldiv` runs its universes with
-    no demand): `uni` as itself, `U × V` as the build's `ran⟨U, ⊤ V⟩` (`Tm.ran_pair_top_den`). -/
+    no demand): `uni` as itself, `U × V` as its closed universe `Tm.prodUni` (`Tm.prodUni_den`). -/
 def Tm.uniRun : {X : Obj} → (t : Tm X X) →
     Option (Σ' W : Tm X X, PLift ((∀ ρ, W.den ρ = t.den ρ ∧ ∀ x y, t.den ρ x y → x = y) ∧ (t.WF → W.WF)))
   | _, .uni u => some ⟨.uni u, ⟨fun ρ => ⟨rfl, Tm.uni_coref ρ u⟩, fun h => h⟩⟩
   | _, .pair (.comp .outl U) (.comp .outr V) => match U.uniRun, V.uniRun with
-    | some ⟨W₁, ⟨h₁, w₁⟩⟩, some ⟨W₂, ⟨h₂, w₂⟩⟩ => some ⟨Tm.ran (.pair W₁ (.top W₂)), ⟨fun ρ =>
-        ⟨Tm.ran_pair_top_den ρ W₁ U W₂ V (h₁ ρ).1 (h₂ ρ).1 (h₁ ρ).2 (h₂ ρ).2, fun x y ⟨⟨m, hm, hu⟩, ⟨n, hn, hv⟩⟩ => by
+    | some ⟨W₁, ⟨h₁, w₁⟩⟩, some ⟨W₂, ⟨h₂, w₂⟩⟩ => some ⟨W₁.prodUni W₂, ⟨fun ρ =>
+        ⟨by
+          change _ = (U.prod V).den ρ
+          rw [Tm.prodUni_den ρ _ _ ((h₁ ρ).1 ▸ (h₁ ρ).2) ((h₂ ρ).1 ▸ (h₂ ρ).2), Tm.prod_den, (h₁ ρ).1, (h₂ ρ).1], fun x y ⟨⟨m, hm, hu⟩, ⟨n, hn, hv⟩⟩ => by
           simp only [Tm.den] at hm hn
           exact Prod.ext (hm.symm.trans ((h₁ ρ).2 _ _ hu)) (hn.symm.trans ((h₂ ρ).2 _ _ hv))⟩,
         fun h => ⟨rfl, w₁ h.1.2, w₂ h.2.2⟩⟩⟩
