@@ -1,3 +1,4 @@
-# clm2-b3 handoff
-Done: all 9 B3 files ported; full build and make noreduce listban pointfree prelude-sync axioms rc 0 at c00f3fa.
-Left: hand-back report only.
+# LC316D4 handoff
+Done: derive's step 8 is now foldLCongr with stepDerive (inv ≫ Λ Gstep ≫ est before = inv ≫ step, 5-step calc).
+Gates: build of the 4 edited modules + importers green; noreduce listban pointfree axioms relcore rc 0.
+Left: hand-back report only. Possible follow-up: split estTops (pointwise) into est-swap + longest-suffix laws.
