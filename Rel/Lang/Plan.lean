@@ -46,6 +46,20 @@ def Tm.setComp : {A B C : Obj} → Tm A B → Tm B C → Tm A C
     else .comp (.lam S) (.conv (.prim r))
   | _, _, _, t, u => Tm.fuseLam t u
 
+/-- `t` between the universes `U`, `V` (`U ≫ t ≫ V`): each division `R/S`, `R\S` of `t` cut to `𝟙`, through `⊓` and
+    `°`, cut to `U`, `V` instead, the universes its run reads; equal between them (`Tm.cutDiv_den`). -/
+def Tm.cutDiv : {X Y : Obj} → Tm X X → Tm Y Y → Tm X Y → Tm X Y
+  | _, _, U, V, .meet P Q => .meet (Tm.cutDiv U V P) (Tm.cutDiv U V Q)
+  | _, _, U, V, .conv P => .conv (Tm.cutDiv V U P)
+  | _, _, U, V, .rdiv R S UA UB => match UA, UB with | .id, .id => .rdiv R S U V | UA, UB => .rdiv R S UA UB
+  | _, _, U, V, .ldiv R S UB UC => match UB, UC with | .id, .id => .ldiv R S U V | UB, UC => .ldiv R S UB UC
+  | _, _, _, _, t => t
+
+/-- `U ≫ t ≫ V` with `U`, `V` universes: `t` cut to them (`Tm.cutDiv`); else `Tm.setComp`. -/
+def Tm.cutComp : {A M B C : Obj} → Tm A M → Tm M B → Tm B C → Tm A C
+  | _, _, _, _, .uni u, t, .uni v => .comp (.comp (.uni u) (Tm.cutDiv (.uni u) (.uni v) t)) (.uni v)
+  | _, _, _, _, U, t, V => Tm.setComp (.comp U t) V
+
 /-- `t ≫ u` as the run takes it: `𝟙 ≫ u = u`, `⊤`'s target absorbing `u` (`topComp`), `Λ(S) elems°` as `Λ(S) setify`
     (`Tm.setComp`), `Λ(S) E(∋ X) = Λ(S X)` (`Tm.fuseLam`), else the composition. -/
 def Tm.compPlan {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm A C :=
@@ -54,6 +68,7 @@ def Tm.compPlan {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm A C :=
   -- `⊤ ≫ (u ≫ w)`, `u` keeping `⊤`'s target: `(⊤ ≫ u) ≫ w`, so `u` is the target `⊤` runs onto
   | B, .top V, @Tm.comp _ D _ u w => if D = B then .comp (Tm.topComp V u) w else Tm.topComp V (.comp u w)
   | _, .top V, u => Tm.topComp V u
+  | _, .comp U t, u => Tm.cutComp U t u
   | _, t, u => Tm.setComp t u
 
 /-- `t ≫ (u ≫ w)` as `(t ≫ u) ≫ w` down `u`'s right spine, each step by `compPlan`: the run feeds a left operand's
@@ -197,6 +212,65 @@ theorem Tm.setComp_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
     | _ => exact Eq.trans (by rfl) (Tm.fuseLam_den _ _ ρ)
   | _ => exact Eq.trans (by rfl) (Tm.fuseLam_den _ _ ρ)
 
+/-- Between two coreflexives a relation is cut to the pairs they hold at: `(U ≫ T ≫ V) a b ↔ U a a ∧ T a b ∧ V b b`. -/
+theorem coref_comp_iff {α β : Type} {U : _root_.Rel α α} {T : _root_.Rel α β} {V : _root_.Rel β β}
+    (hU : ∀ x y, U x y → x = y) (hV : ∀ x y, V x y → x = y) (a : α) (b : β) :
+    (U ≫ T ≫ V) a b ↔ U a a ∧ T a b ∧ V b b :=
+  ⟨fun ⟨a', hu, b', ht, hv⟩ => by obtain rfl := hU _ _ hu; obtain rfl := hV _ _ hv; exact ⟨hu, ht, hv⟩,
+    fun ⟨hu, ht, hv⟩ => ⟨a, hu, b, ht, hv⟩⟩
+
+/-- Two relations are one between two coreflexives iff they agree at every pair the coreflexives hold at. -/
+theorem coref_comp_eq_iff {α β : Type} {U : _root_.Rel α α} {T T' : _root_.Rel α β} {V : _root_.Rel β β}
+    (hU : ∀ x y, U x y → x = y) (hV : ∀ x y, V x y → x = y) :
+    U ≫ T ≫ V = U ≫ T' ≫ V ↔ ∀ a b, U a a → V b b → (T a b ↔ T' a b) := by
+  refine ⟨fun h a b hu hv => ?_, fun h => Core.Rel.ext fun a b => ?_⟩
+  · have e := Iff.of_eq (congrFun (congrFun h a) b)
+    rw [coref_comp_iff hU hV, coref_comp_iff hU hV] at e
+    exact ⟨fun ht => (e.1 ⟨hu, ht, hv⟩).2.1, fun ht => (e.2 ⟨hu, ht, hv⟩).2.1⟩
+  · rw [coref_comp_iff hU hV, coref_comp_iff hU hV]
+    exact ⟨fun ⟨hu, ht, hv⟩ => ⟨hu, (h a b hu hv).1 ht, hv⟩, fun ⟨hu, ht, hv⟩ => ⟨hu, (h a b hu hv).2 ht, hv⟩⟩
+
+theorem Tm.uni_coref (ρ : Val) {A : Obj} {m : USize} (u : Vals A m) : ∀ x y, (Tm.uni u).den ρ x y → x = y := by
+  rintro x y ⟨w, h₁, h₂⟩; simp only [Tm.den, graph, flip] at h₁ h₂; exact h₁.trans h₂.symm
+
+/-- **`Tm.cutDiv` keeps the meaning between its universes**: a division's universes cut only pairs outside them. -/
+theorem Tm.cutDiv_den (ρ : Val) {X Y : Obj} (t : Tm X Y) : ∀ (U : Tm X X) (V : Tm Y Y),
+    (∀ x y, U.den ρ x y → x = y) → (∀ x y, V.den ρ x y → x = y) →
+    U.den ρ ≫ (Tm.cutDiv U V t).den ρ ≫ V.den ρ = U.den ρ ≫ t.den ρ ≫ V.den ρ := by
+  induction t with
+  | meet P Q ihP ihQ =>
+    intro U V hU hV
+    have hp := (coref_comp_eq_iff hU hV).1 (ihP U V hU hV)
+    have hq := (coref_comp_eq_iff hU hV).1 (ihQ U V hU hV)
+    exact (coref_comp_eq_iff hU hV).2 fun a b hu hv => and_congr (hp a b hu hv) (hq a b hu hv)
+  | conv P ih =>
+    intro U V hU hV
+    have hp := (coref_comp_eq_iff hV hU).1 (ih V U hV hU)
+    exact (coref_comp_eq_iff hU hV).2 fun a b hu hv => hp b a hv hu
+  | rdiv R S UA UB =>
+    intro U V hU hV; simp only [Tm.cutDiv]; split
+    · refine (coref_comp_eq_iff hU hV).2 fun a b hu hv => ?_
+      show ldivDen _ _ _ _ b a ↔ ldivDen _ _ _ _ b a
+      rw [ldivDen_iff, ldivDen_iff]
+      exact and_congr Iff.rfl (iff_of_true (Or.inr ⟨⟨b, hv⟩, a, hu⟩) (Or.inr ⟨⟨b, rfl⟩, a, rfl⟩))
+    · rfl
+  | ldiv R S UB UC =>
+    intro U V hU hV; simp only [Tm.cutDiv]; split
+    · refine (coref_comp_eq_iff hU hV).2 fun a b hu hv => ?_
+      show ldivDen _ _ _ _ a b ↔ ldivDen _ _ _ _ a b
+      rw [ldivDen_iff, ldivDen_iff]
+      exact and_congr Iff.rfl (iff_of_true (Or.inr ⟨⟨a, hu⟩, b, hv⟩) (Or.inr ⟨⟨a, rfl⟩, b, rfl⟩))
+    · rfl
+  | _ => intros; rfl
+
+theorem Tm.cutComp_den (ρ : Val) {A M B C : Obj} (U : Tm A M) (t : Tm M B) (V : Tm B C) :
+    (Tm.cutComp U t V).den ρ = (Tm.comp U t).den ρ ≫ V.den ρ := by
+  unfold Tm.cutComp; split
+  · next u v =>
+    show ((Tm.uni u).den ρ ≫ _) ≫ (Tm.uni v).den ρ = ((Tm.uni u).den ρ ≫ t.den ρ) ≫ (Tm.uni v).den ρ
+    rw [Relation.comp_assoc, Relation.comp_assoc, Tm.cutDiv_den ρ t _ _ (Tm.uni_coref ρ u) (Tm.uni_coref ρ v)]
+  · exact Tm.setComp_den ρ _ _
+
 theorem Tm.compPlan_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
     (Tm.compPlan t u).den ρ = t.den ρ ≫ u.den ρ := by
   unfold Tm.compPlan; split
@@ -205,6 +279,7 @@ theorem Tm.compPlan_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
     · simp only [Tm.den, Tm.topComp_den]; exact Relation.comp_assoc
     · exact Tm.topComp_den ρ _ _
   · exact Tm.topComp_den ρ _ _
+  · exact Tm.cutComp_den ρ _ _ _
   · exact Tm.setComp_den ρ _ _
 
 theorem Tm.compPlanL_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
@@ -298,6 +373,23 @@ theorem Tm.topComp_WF {A B C : Obj} (V : Tm B B) (u : Tm B C) (hV : V.WF) (hu : 
   · next h => subst h; cases V <;> first | exact hu | exact ⟨hV, hu⟩
   · exact ⟨hV, hu⟩
 
+theorem Tm.cutDiv_WF {X Y : Obj} (t : Tm X Y) : ∀ (U : Tm X X) (V : Tm Y Y), U.WF → V.WF → t.WF →
+    (Tm.cutDiv U V t).WF := by
+  induction t with
+  | meet P Q ihP ihQ => intro U V hU hV h; exact ⟨ihP U V hU hV h.1, ihQ U V hU hV h.2⟩
+  | conv P ih => intro U V hU hV h; exact ih V U hV hU h
+  | rdiv R S UA UB | ldiv R S UA UB =>
+    intro U V hU hV h; simp only [Tm.cutDiv]; split
+    · exact ⟨h.1, h.2.1, hU, hV⟩
+    · exact h
+  | _ => intro _ _ _ _ h; exact h
+
+theorem Tm.cutComp_WF {A M B C : Obj} (U : Tm A M) (t : Tm M B) (V : Tm B C) (hU : U.WF) (ht : t.WF) (hV : V.WF) :
+    (Tm.cutComp U t V).WF := by
+  unfold Tm.cutComp; split
+  · exact ⟨⟨trivial, Tm.cutDiv_WF t _ _ trivial trivial ht⟩, trivial⟩
+  · exact Tm.setComp_WF _ _ ⟨hU, ht⟩ hV
+
 theorem Tm.compPlan_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.compPlan t u).WF := by
   unfold Tm.compPlan; split
   · exact hu
@@ -305,6 +397,7 @@ theorem Tm.compPlan_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu :
     · exact ⟨Tm.topComp_WF _ _ ht hu.1, hu.2⟩
     · exact Tm.topComp_WF _ _ ht hu
   · exact Tm.topComp_WF _ _ ht hu
+  · exact Tm.cutComp_WF _ _ _ ht.1 ht.2 hu
   · exact Tm.setComp_WF _ _ ht hu
 
 theorem Tm.compPlanL_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.compPlanL t u).WF := by
