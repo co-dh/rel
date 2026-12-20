@@ -5,7 +5,7 @@ public import Rel.Lang.Laws.LamTotal public meta import Rel.Programs.Prelude.Lea
 /-! # The next greater element: the least larger later one, by the monotone stack over `asc`
 
 LeetCode 975's jump (`Rel/Programs/OddEvenJump.lean`): from `i` the `j > i` with `c j ≥ c i` of least `(c j, j)`.
-Its derivation: the two-step least (least value, then least index) is the least key `⟨c, 𝟙⟩` (`estLex`); `iasc`
+Its derivation: the candidates are the later indices of larger key (`OddEvenJump.candLex`); the two-step least (least value, then least index) is the least key `⟨c, 𝟙⟩` (`estLex`); `iasc`
 numbers the keys in order (`ascTransport`), so the jump is the least later rank whose index is larger; that is the
 next greater element of `iasc`, which the monotone stack computes (`stackNext`, B&dM ch. 8 thinning: the stack is
 the set of records seen from the right, `V(p) = {p} ∪ {q ∈ V(p+1) | s q > s p}`). Each reads list cells or a set's
@@ -14,19 +14,9 @@ members, which no relation law of `Rel.Prog` names, so each is proved pointwise.
 namespace Rel.Prog
 open Rel.Prelude
 
-/-- the key `i ↦ (c i, i)` in its lexicographic order: a smaller value, or the same value and a smaller index -/
-@[rel law] def keyLt (c : Obj.long ⟶ Obj.long) : Obj.long ⟶ Obj.long := c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·))
-
-/-- a later index with a value at least as large is a later index with a larger key -/
-@[rel law] theorem candLex (c : Obj.long ⟶ Obj.long) : c ≫ (· ≤ ·) ≫ c° ⊓ (· < ·) = (· < ·) ⊓ keyLt c := by
-  ext i j
-  simp only [keyLt, Relation.Comp, flip, Pi.inf_apply, Pi.sup_apply, inf_Prop_eq, sup_Prop_eq]
-  constructor
-  · rintro ⟨⟨x, hx, y, hxy, hy⟩, hij⟩
-    exact ⟨hij, (lt_or_eq_of_le hxy).elim (fun h => .inl ⟨x, hx, y, h, hy⟩) fun h => .inr ⟨⟨x, hx, h ▸ hy⟩, hij⟩⟩
-  · rintro ⟨hij, ⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, -⟩⟩
-    · exact ⟨⟨x, hx, y, le_of_lt hxy, hy⟩, hij⟩
-    · exact ⟨⟨x, hx, x, le_rfl, hy⟩, hij⟩
+/-- the key `i ↦ (c i, i)` in its lexicographic order (`OddEvenJump.keyLt`), spelled out: this module cannot
+    import the program that names it -/
+local notation:max "keyLt " c:max => (c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)))
 
 /-- `Λ(R) est(Q)` at a flat object: an `R`-image `Q`-below or equal to every other -/
 theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) (a : X.El) (b : B.El) :
@@ -99,7 +89,7 @@ theorem pairLt (v v' i i' : Int64) : (Obj.prod .long .long).lt (v, i) (v', i') �
 theorem keyLt_iff {c : Obj.long ⟶ Obj.long} (hc : c° ≫ c ≤ 𝟙) {j j' v v' : Int64} (hv : c j v) (hv' : c j' v') :
     keyLt c j j' ↔ v < v' ∨ v = v' ∧ j < j' := by
   have hs : ∀ j x y, c j x → c j y → x = y := fun j x y h h' => hc x y ⟨j, h, h'⟩
-  simp only [keyLt, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+  simp only [Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
   constructor
   · rintro (⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, hj⟩)
     · exact .inl (hs _ _ _ hv hx ▸ hs _ _ _ hv' hy ▸ hxy)
@@ -176,7 +166,7 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
     rintro j ⟨-, ⟨x, -, y, -, h⟩ | ⟨⟨x, -, h⟩, -⟩⟩ <;> exact ⟨_, h⟩
   have hk : ∀ j j' v v', c j v → c j' v' → (keyLt c j j' ↔ v < v' ∨ v = v' ∧ j < j') := by
     intro j j' v v' hv hv'
-    simp only [keyLt, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+    simp only [Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
     constructor
     · rintro (⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, hj⟩)
       · exact .inl (hs _ _ _ hv hx ▸ hs _ _ _ hv' hy ▸ hxy)
