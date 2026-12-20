@@ -31,20 +31,20 @@ def tool : Job ⟶ Job := {(0,1)}
 /-! The constraints as one relation on assignments (job, start). -/
 
 /-- The finish time `m + d(x)`. -/
-def fin : Job × N ⟶ N := ⟨π₁ ≫ dur, π₂⟩ ≫ plus
+def fin : Job × N ⟶ N := (Job.U × N.U) ≫ ⟨π₁ ≫ dur, π₂⟩ ≫ plus
 /-- `(x,m)` finishes before `(y,n)` starts. -/
-def bef : Job × N ⟶ Job × N := fin ≫ leq N.U ≫ π₂°
+def bef : Job × N ⟶ Job × N := fin ≫ leq N.U ≫ ⟨⊤ ≫ Job.U, 𝟙⟩
 /-- Two assignments that conflict. -/
-def bad : Job × N ⟶ Job × N := (π₁ ≫ pre ≫ π₁° - bef) ⊔ (π₁ ≫ (tool ⊔ tool°) ≫ π₁° - bef - bef°)
+def bad : Job × N ⟶ Job × N := (Job.U × N.U) ≫ ((π₁ ≫ pre ≫ ⟨𝟙, ⊤ ≫ N.U⟩ - bef) ⊔ (π₁ ≫ (tool ⊔ tool°) ≫ ⟨𝟙, ⊤ ≫ N.U⟩ - bef - bef°))
 
 /-! The solver: place the jobs in declaration order, each at its earliest start that conflicts with no placed one. -/
 
 /-- The starts of the job that conflict with no placed one. -/
-def cand : (Job × N).L × Job ⟶ N := (π₂ ≫ ⟨𝟙, ⊤⟩ - π₁ ≫ ∋ ≫ bad) ≫ dom fin ≫ π₂
+def cand : (Job × N).L × Job ⟶ N := (π₂ ≫ ⟨𝟙, ⊤ ≫ N.U⟩ - π₁ ≫ ∋ ≫ bad) ≫ dom fin ≫ π₂
 /-- Place the job at its earliest such start. -/
 def step : (Job × N).L × Job ⟶ (Job × N).L := ⟨π₁, ⟨π₂, Λ cand ≫ est (leq N.U)⟩⟩ ≫ snoc
 /-- The jobs in declaration order. -/
-def jobs : Obj.one ⟶ Job.L := Λ ⊤ ≫ elems
+def jobs : Obj.one ⟶ Job.L := Λ (⊤ ≫ Job.U) ≫ elems
 def sched : Obj.one ⟶ (Job × N).L := jobs ≫ ⦇nil, step⦈
 def s : Job ⟶ N := π₁° ≫ ran (sched ≫ ∋) ≫ π₂
 

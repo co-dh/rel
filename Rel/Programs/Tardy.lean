@@ -40,7 +40,7 @@ def ctsum : Job.L ⟶ Num := L ct ≫ sum
 /-- tardy-defn: `penalty(xs, j) = (ctsum(xs) + ct(j) − dt(j)) × wt(j)` -/
 def penalty : Job.L × Job ⟶ Num := ⟨⟨⟨π₁ ≫ ctsum, π₂ ≫ ct⟩ ≫ plus, π₂ ≫ dt⟩ ≫ minus, π₂ ≫ wt⟩ ≫ Row.times
 /-- tardy-defn: `bmax`, the larger of two -/
-def bmax : Num × Num ⟶ Num := Row.max
+def bmax : Num × Num ⟶ Num := (Num.U × Num.U) ≫ Row.max
 /-- tardy-defn: the step of `⟨cost, ctsum⟩`: from the cost and completion time of `xs` and the job `j`, those of
     `xs ⧺ [j]`; tupled because `penalty` reads `ctsum(xs)` (banana split) -/
 def costStep : (Num × Num) × Job ⟶ Num × Num :=

@@ -22,7 +22,7 @@ def wMod : N × N ⟶ N := w ≫ Row.mod
 def wMax : N × N ⟶ N := w ≫ Row.max
 def wMin : N × N ⟶ N := w ≫ Row.min
 /-- the pairs of `N` with a divisor other than `0` -/
-def D : N × N ⟶ N × N := dom ((N.U × N.U) ≫ Row.div)
+def D : N × N ⟶ N × N := (N.U × N.U) ≫ dom Row.div
 /-- `a = b·div + mod` -/
 def euclid : N × N ⟶ N := D ≫ pair (pair π₂ Row.div ≫ Row.times) Row.mod ≫ plus
 def first : N × N ⟶ N := D ≫ π₁
@@ -39,7 +39,7 @@ abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 200 203
 def ten : M ⟶ M := M.U ≫ (⊤ : M ⟶ M) ≫ {(10, 10)}
 def dg : M ⟶ M := dom («<» M.U ≫ ({(10, 10)} : M ⟶ M))
-def op : M × M ⟶ M := pair (pair π₁ (π₁ ≫ ten) ≫ Row.times) (π₂ ≫ dg) ≫ plus
+def op : M × M ⟶ M := (M.U × M.U) ≫ pair (pair π₁ (π₁ ≫ ten) ≫ Row.times) (π₂ ≫ dg) ≫ plus
 def x : Obj.one ⟶ M := {((), 107)}
 def r : Obj.one ⟶ K.L := Λ ((⊤ : Obj.one ⟶ K) ≫ K.U) ≫ elems
 def nz : M ⟶ M := M.U - {(0, 0)}

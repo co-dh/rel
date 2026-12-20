@@ -23,7 +23,7 @@ def f1 : N ⟶ N.L := x ≫ L (succ N.U)
 def f2 : N ⟶ N.L := x ≫ L r
 def f3 : N ⟶ N.L := z ≫ x ≫ L (succ N.U)
 def boss : E ⟶ E := {(1, 0), (2, 0), (3, 1), (4, 3), (5, 3)}
-def kids : E ⟶ E.L := Λ boss° ≫ elems
+def kids : E ⟶ E.L := E.U ≫ Λ boss° ≫ elems
 def S : E × N.L ⟶ N := π₂ ≫ sum ≫ succ N.U
 /-- `hylo(⟨𝟙, kids⟩, S)`: the least `X = ⟨𝟙, kids⟩ (𝟙 × L(X)) S` -/
 def sz : E ⟶ N := Core.Rel.mu fun X => ⟨𝟙, kids⟩ ≫ (𝟙 × L X) ≫ S
@@ -41,15 +41,6 @@ def kidsE : E ⟶ E.L := {(0, [1, 2]), (1, [3]), (2, []), (3, [4, 5]), (4, []), 
 def sSE : E ⟶ N := {(0, 4), (1, 1), (2, 7)}
 def szE : E ⟶ N := {(0, 6), (1, 4), (2, 1), (3, 3), (4, 1), (5, 1), (6, 1)}
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.kids.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.S.den`: simp leaves the run term's side with [Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.sz.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernMap.sS.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.MonoRelator.map, Rel.Core.Relator.toMonoRelator, Rel.Core.listRelator, Rel.Lang.sumAt]
--/
 #guard_msgs in
 #rel_compile prog
 

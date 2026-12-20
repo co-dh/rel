@@ -20,9 +20,9 @@ abbrev Op : Obj := A + (A + A)
 abbrev N : Obj := Obj.long
 def N.U : N ⟶ N := range 0 6
 
-def cpy : A ⟶ Op := inl
-def del : A ⟶ Op := inl ≫ inr
-def ins : A ⟶ Op := inr ≫ inr
+def cpy : A ⟶ Op := A.U ≫ inl
+def del : A ⟶ Op := A.U ≫ inl ≫ inr
+def ins : A ⟶ Op := A.U ≫ inr ≫ inr
 
 /- The universe is a parameter: an array `r` of fold rounds, one round per character, builds the strings of length ≤
    `|r|` and the edit sequences of length ≤ `|r|`; the sequences of a pair of strings of length ≤ n have length ≤ 2n
@@ -67,7 +67,7 @@ def shorter {B : Obj} : B.L × B.L ⟶ B.L × B.L :=
 /-- companion `edit-tabulation` (p.121): `bmin(R)(p,q)`: `p` when `p` is no longer than `q`, else `q` (`bmin r = cond r (outl, outr)`). -/
 def bmin {B : Obj} : B.L × B.L ⟶ B.L := shorter ≫ π₁ ⊔ (π₂ - shorter ≫ π₂)
 /-- companion `edit-tabulation` (p.121): The test "otherwise" of `step` (`a ≠ b`); the book has no name for it. -/
-def ne : A × A ⟶ A × A := (A.U × A.U) - dom (π₁ ⊓ π₂)
+def ne : A × A ⟶ A × A := (A.U × A.U) ≫ dom ((π₁ : A × A ⟶ A) ≫ ((«<» A.U : A ⟶ A) ⊔ («<» A.U)°) ≫ (π₂ : A × A ⟶ A)°)
 /-- companion `edit-tabulation` (p.121): `step'(b)` takes `(ws,(a,(u,v)))`: `u` with `a` copied when `a = b`, else the shorter of the last entry of `ws`
     then `del a`, and `v` then `ins b`. -/
 def step' (b : Obj.one ⟶ A) : Op.L.L × (A × (Op.L × Op.L)) ⟶ Op.L.L :=

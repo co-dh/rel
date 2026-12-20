@@ -38,7 +38,7 @@ def vE : M ⟶ M := {(0, 0), (1, 1), (2, 2)}
 -- every set of three is reached; against the two levels of union written out (`muArr`)
 abbrev B : Obj := Obj.long
 def B.U : B ⟶ B := range 0 2
-def s : B ⟶ B.L := (Λ ({(0, 0)} : B ⟶ B) ⊔ Λ ({(0, 1)} : B ⟶ B) ⊔ Λ ({(0, 2)} : B ⟶ B)) ≫ elems
+def s : B ⟶ B.L := B.U ≫ (Λ ({(0, 0)} : B ⟶ B) ⊔ Λ ({(0, 1)} : B ⟶ B) ⊔ Λ ({(0, 2)} : B ⟶ B)) ≫ elems
 def f : B ⟶ B.L := Core.Rel.mu fun X => B.U ≫ (s ⊔ ⟨X, X⟩ ≫ cat ≫ setify ≫ elems)
 def d : B ⟶ B.L := ⟨s, s⟩ ≫ cat ≫ setify ≫ elems
 def e : B ⟶ B.L := ⟨d, s⟩ ≫ cat ≫ setify ≫ elems

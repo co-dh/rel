@@ -27,7 +27,7 @@ def on : Sq ⟶ Pc := {(1,5),(0,3),(8,11)}
 /-- The last file. -/
 def h : Sq ⟶ Sq := {(2,2),(5,5),(8,8)}
 /-- One file right, left, one rank up, down, and the diagonals. -/
-def rt : Sq ⟶ Sq := (𝟙 - h) ≫ succ Sq.U
+def rt : Sq ⟶ Sq := (Sq.U - h) ≫ succ Sq.U
 def lf : Sq ⟶ Sq := rt°
 def up : Sq ⟶ Sq := succ Sq.U ≫ succ Sq.U ≫ succ Sq.U
 def dn : Sq ⟶ Sq := up°
@@ -91,7 +91,7 @@ def i (B Pin W k : Sq ⟶ Sq) : Sq ⟶ Sq := (𝟙 - ran Pin) ≫ B ≫ (𝟙 �
 /-- A board's rows. -/
 def mem : Bd ⟶ Sq × Pc := elems ≫ ∋
 /-- The board `on`. -/
-def b : Bd ⟶ Bd := ran (Λ (Sq.U ≫ ⊤ ≫ Sq.U ≫ ⟨𝟙, on⟩))
+def b : Bd ⟶ Bd := ran (Sq.U ≫ Λ (Sq.U ≫ ⊤ ≫ Sq.U ≫ ⟨𝟙, on⟩))
 def kb : Bd ⟶ Sq × Sq := k⟪mem⟫
 def fb : Bd ⟶ Sq × Sq := f⟪mem⟫
 def Bb : Bd ⟶ Sq × Sq := B⟪mem⟫

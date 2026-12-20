@@ -12,15 +12,9 @@ open Rel Rel.Prog Rel.Prelude
 abbrev B : Obj := Obj.long
 def B.U : B ⟶ B := range 0 2
 def R : B ⟶ B := {(0, 2), (0, 1)}
-def lhs : B ⟶ B.L := Λ R ≫ elems
-def rhs : B ⟶ B.L := τ ≫ E R ≫ elems
+def lhs : B ⟶ B.L := B.U ≫ Λ R ≫ elems
+def rhs : B ⟶ B.L := B.U ≫ τ ≫ E R ≫ elems
 
-set_option rel_compile.src true
-/--
-warning: #rel_compile: no `Rel.Lang.Test.powerDefinition.lhs.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.powerDefinition.rhs.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.graph, List.cons, List.nil, Rel.Obj.arr]
--/
 #guard_msgs in
 #rel_compile prog
 

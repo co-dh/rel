@@ -19,7 +19,7 @@ def N.U : N ⟶ N := range 0 9
 abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 0 1
 def x : K ⟶ N.L := ⟨({(0, 3), (1, 1)} : K ⟶ N), Λ ({(0, 1), (0, 2), (1, 5)} : K ⟶ N) ≫ elems⟩ ≫ cons
-def y : K ⟶ N.L := Λ ({(0, 7), (1, 8), (1, 9)} : K ⟶ N) ≫ elems
+def y : K ⟶ N.L := K.U ≫ Λ ({(0, 7), (1, 8), (1, 9)} : K ⟶ N) ≫ elems
 def z : K ⟶ N.L := ⟨({(0, 3)} : K ⟶ N), x⟩ ≫ cons
 def i1 : K ⟶ N.L.L := x ≫ inits
 def t1 : K ⟶ N.L.L := x ≫ tails
@@ -37,7 +37,7 @@ def so : K ⟶ N.L := x ≫ sort (leq N.U)
 def sq : K ⟶ N.L := y ≫ subseq
 -- `thinL(≤)` runs the one-pass thinning: each element bumped into the thinned rest keeps the lower of the two
 def tl : K ⟶ N.L := x ≫ thinL (leq N.U)
-def mg : K ⟶ N.L := ⟨Λ ({(0, 1), (0, 5)} : K ⟶ N) ≫ elems, Λ ({(0, 2), (0, 3)} : K ⟶ N) ≫ elems⟩ ≫ merge (leq N.U)
+def mg : K ⟶ N.L := K.U ≫ ⟨Λ ({(0, 1), (0, 5)} : K ⟶ N) ≫ elems, Λ ({(0, 2), (0, 3)} : K ⟶ N) ≫ elems⟩ ≫ merge (leq N.U)
 def lp : K ⟶ N := ⟨({(0, 0), (1, 1)} : K ⟶ N), x⟩ ≫ loop plus
 -- `at(i)`, positions from `0`, and a position past every array's end the empty relation; `drop(1) at(i) = at(i+1)`
 def a0 : K ⟶ N := x ≫ «at» 0
@@ -53,7 +53,7 @@ def e2 : K ⟶ N := e ≫ «at» 2
 def e12 : K ⟶ N := e ≫ «at» 12
 -- orders on demand (§a): each row runs its order on the pairs it compares; `Rᶜ` tested as the complement of `R`'s test
 def Ls : K ⟶ N.L.L := {(0, [[1, 2], [3], [8]]), (1, [[5], [4, 6, 7], [9]])}
-def G : K ⟶ N.L.P := Λ (Ls ≫ ∋)
+def G : K ⟶ N.L.P := K.U ≫ Λ (Ls ≫ ∋)
 def R : N.L ⟶ N.L := length N.U ≫ leq N.U ≫ (length N.U)°
 def p : N.L ⟶ N.L := dom (length N.U ≫ ({(1, 1)} : N ⟶ N))
 def o1 : K ⟶ N.L := G ≫ est R
@@ -64,14 +64,14 @@ def o5 : K ⟶ N.L.L := ({(0, [[3], [1, 2]]), (1, [[1, 2], [3]])} : K ⟶ N.L.L)
 def o6 : K ⟶ N.L.L := Ls ≫ sort R
 def o7 : K ⟶ N.L.L := Ls ≫ thinL R
 def o8 : K ⟶ N.L.L := ⟨Ls ≫ sort R, ({(0, [[1, 2]]), (1, [[5]])} : K ⟶ N.L.L)⟩ ≫ merge R
-def o9 : K ⟶ N := Λ ({(0, 3), (0, 1), (1, 5)} : K ⟶ N) ≫ est (leq N.U)
+def o9 : K ⟶ N := K.U ≫ Λ ({(0, 3), (0, 1), (1, 5)} : K ⟶ N) ≫ est (leq N.U)
 def o10 : K ⟶ N.L := G ≫ est Rᶜ
 -- `concat` is `List.flatten`: order and duplicates kept
 def w : K ⟶ N.L.L := ⟨⟨({(0, 3)} : K ⟶ N), Λ ({(0, 1)} : K ⟶ N) ≫ elems⟩ ≫ cons,
   ⟨Λ ({(0, 2)} : K ⟶ N) ≫ elems, Λ (Λ ({(0, 1)} : K ⟶ N) ≫ elems) ≫ elems⟩ ≫ cons⟩ ≫ cons
-def d : K ⟶ N.L.L := ⟨Λ ({(0, 1)} : K ⟶ N) ≫ elems, ⟨Λ ({(1, 1)} : K ⟶ N) ≫ elems,
+def d : K ⟶ N.L.L := K.U ≫ ⟨Λ ({(0, 1)} : K ⟶ N) ≫ elems, ⟨Λ ({(1, 1)} : K ⟶ N) ≫ elems,
   Λ (Λ ({(0, 1)} : K ⟶ N) ≫ elems) ≫ elems⟩ ≫ cons⟩ ≫ cons
-def e' : K ⟶ N.L.L := Λ (⟨({(0, 3)} : K ⟶ N), Λ ({(0, 1)} : K ⟶ N) ≫ elems⟩ ≫ cons) ≫ elems
+def e' : K ⟶ N.L.L := K.U ≫ Λ (⟨({(0, 3)} : K ⟶ N), Λ ({(0, 1)} : K ⟶ N) ≫ elems⟩ ≫ cons) ≫ elems
 def wc : K ⟶ N.L := w ≫ concat
 def dc : K ⟶ N.L := d ≫ concat
 def ec : K ⟶ N.L := e' ≫ concat

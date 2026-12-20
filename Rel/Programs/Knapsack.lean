@@ -43,13 +43,13 @@ def R : Item.L ⟶ Item.L := value ≫ (leq Num.U)° ≫ value°
 def Q : Item.L ⟶ Item.L := R ⊓ weight ≫ leq Num.U ≫ weight°
 
 /-- The specification, the right side of companion (8.4.1a) (p.95; B&dM p.206): Λ(subseq within(w)) est(R). -/
-def s : K ⟶ Item.L := Λ (X ≫ subseq ≫ within) ≫ est R
+def s : K ⟶ Item.L := K.U ≫ Λ (X ≫ subseq ≫ within) ≫ est R
 
 /-- At each item, keep it if the packing still fits, or drop it: the algebra [nil,cons] within(w) ∪ [nil,π₂] of
     (8.4.1a)'s first step, on arrays built by snoc. -/
 def S : Item.L × Item ⟶ Item.L := snoc ≫ within ⊔ π₁
 /-- (8.4.1a) step 1 by fusion: the specification as a fold, est(R) after it -/
-def p : K ⟶ Item.L := Λ (X ≫ ⦇nil, S⦈) ≫ est R
+def p : K ⟶ Item.L := K.U ≫ Λ (X ≫ ⦇nil, S⦈) ≫ est R
 
 /-- h₁ of (8.4.2a): each kept packing extended by the item, those within the capacity -/
 def h₁ : (Item.L × Item).L ⟶ Item.L.L := L snoc ≫ filter within

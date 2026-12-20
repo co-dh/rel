@@ -38,7 +38,7 @@ def xs1 : K ⟶ N := x ≫ s1
 def ns1 : Obj.one ⟶ N := nil ≫ s1
 -- the old `fixAlpha`'s `L⁺` view: `α = [wrap, (𝟙 × nonEmpty) cons]` on `A + A×L⁺(A)`, `wrap = Λ 𝟙 ≫ elems` the
 -- singleton; `α° α = 𝟙` on the non-empty lists of `xa`
-def wrap : N ⟶ N.L := Λ 𝟙 ≫ elems
+def wrap : N ⟶ N.L := N.U ≫ Λ 𝟙 ≫ elems
 def aN : N.L ⟶ N.L := [wrap, (𝟙 × nonEmpty) ≫ cons]° ≫ [wrap, (𝟙 × nonEmpty) ≫ cons]
 def xaN : K ⟶ N.L := xa ≫ aN
 
