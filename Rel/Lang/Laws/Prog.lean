@@ -71,6 +71,14 @@ variable {A B : Obj}
 /-- the order of `Obj.long` is asymmetric: `<` meets `>` nowhere -/
 @[rel law] theorem lt_inf_gt_le_bot : ((· < ·) : Obj.long ⟶ Obj.long) ⊓ (· < ·)° ≤ ⊥ := fun _ _ h => lt_asymm h.1 h.2
 
+/-- the order of `Obj.long` is total: `z < t` puts every `y` above `z` or below `t` (`z < y` or `y < t`) -/
+@[rel law] theorem ltCotrans :
+    (⟨(· < ·), ⊤⟩ : Obj.long ⟶ Obj.long × Obj.long) ≤ ⟨⊤, (· < ·)⟩ ⊔ ⊤ ≫ ⟨𝟙, (· < ·)°⟩ := by
+  rintro z ⟨t, y⟩ ⟨h, -⟩
+  rcases lt_or_ge z y with h' | h'
+  · exact .inl ⟨trivial, h'⟩
+  · exact .inr ⟨t, trivial, rfl, lt_of_le_of_lt h' h⟩
+
 /-- The body `X ↦ S ∪ R X` of a linear recursion is monotone, so `Core.Rel.mu_fix` applies to it. -/
 @[rel law] theorem linBodyMono (R : A ⟶ A) (S : A ⟶ B) : Monotone fun X : A ⟶ B => S ⊔ R ≫ X :=
   fun _ _ h => sup_le_sup le_rfl (Core.Rel.comp_mono le_rfl h)
