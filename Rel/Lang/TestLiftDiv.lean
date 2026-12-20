@@ -34,9 +34,9 @@ abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 0 1
 def Rk : K ⟶ N × N := {(0, (0, 0)), (0, (0, 1)), (0, (1, 0)), (1, (1, 1))}
 def Sk : K ⟶ N × N := {(0, (0, 0)), (0, (1, 1)), (1, (0, 1))}
-def rd (R S : N ⟶ N) : N ⟶ N := R / S
-def ld (R S : N ⟶ N) : N ⟶ N := R \ S
-def sd (R S : N ⟶ N) : N ⟶ N := symDiv R S
+def rd (R S : N ⟶ N) : N ⟶ N := N.U ≫ (R / S) ≫ N.U
+def ld (R S : N ⟶ N) : N ⟶ N := N.U ≫ (R \ S) ≫ N.U
+def sd (R S : N ⟶ N) : N ⟶ N := N.U ≫ symDiv R S ≫ N.U
 def rdRows (R S : N ⟶ N) : N ⟶ N := (Rᶜ ≫ S°)ᶜ
 def ldRows (R S : N ⟶ N) : N ⟶ N := (R° ≫ Sᶜ)ᶜ
 def sdRows (R S : N ⟶ N) : N ⟶ N := (Rᶜ ≫ S°)ᶜ ⊓ ((Sᶜ ≫ R°)ᶜ)°
@@ -47,7 +47,7 @@ def rdRowsK : K ⟶ N × N := rdRows⟪Rk, Sk⟫
 def ldRowsK : K ⟶ N × N := ldRows⟪Rk, Sk⟫
 def sdRowsK : K ⟶ N × N := sdRows⟪Rk, Sk⟫
 -- any body at the key, and a call given a family and a closed relation (`S₀` at every key)
-def rdBody : K ⟶ N × N := fam fun k => fib Rk k / fib Sk k
+def rdBody : K ⟶ N × N := fam fun k => N.U ≫ (fib Rk k / fib Sk k) ≫ N.U
 def rdMix : K ⟶ N × N := fam fun k => rd (fib Rk k) S₀
 def rdMix₁ : N ⟶ N := N.U ≫ (R₁ / S₀) ≫ N.U
 

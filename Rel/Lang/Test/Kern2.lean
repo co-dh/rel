@@ -39,7 +39,7 @@ def pr : N ⟶ N × N := ⟨r, s°⟩
 def px : N × N ⟶ N × N := r × s
 def ld : N ⟶ N := N.U ≫ (r \ s) ≫ N.U
 def rd : N ⟶ N := N.U ≫ (s / r) ≫ N.U
-def pl : N × N ⟶ N := p \ r
+def pl : N × N ⟶ N := (N.U × N.U) ≫ (p \ r) ≫ N.U
 def fn : N ⟶ N := Core.Rel.nu fun X => (r ⊔ s) ⊓ X ≫ X
 def fm : N ⟶ N := Core.Rel.mu fun X => r ⊔ X ≫ r
 def plRan : N × N ⟶ N := ran p ≫ pl
@@ -82,36 +82,6 @@ def fnE : N ⟶ N := {(2, 3), (3, 3), (3, 4)}
 -- `r`'s transitive closure
 def fmE : N ⟶ N := {(1, 2), (1, 3), (2, 3), (3, 3)}
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.kernT2.ld.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.ld`: no object of the term (Tm.call
-      [] `Rel.Lang.Test.kernT2.r none [] prog.r.s).ldiv
-  (Tm.call [] `Rel.Lang.Test.kernT2.s none [] prog.s.s) Tm.id Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.Test.kernT2.rd.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.rd`: no object of the term (Tm.call
-      [] `Rel.Lang.Test.kernT2.s none [] prog.s.s).rdiv
-  (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s) Tm.id Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.Test.kernT2.pl.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.pl`: no object of the term (Tm.call
-      [] `Rel.Lang.Test.kernT2.p none [] prog.p.s).ldiv
-  (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s) Tm.id Tm.id is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.Test.kernT2.plRan.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.plRan`: no object of the term ((Tm.prim
-          ranRow).arg
-      (Tm.call [] `Rel.Lang.Test.kernT2.p none [] prog.p.s)).comp
-  ((Tm.call [] `Rel.Lang.Test.kernT2.p none [] prog.p.s).ldiv (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s)
-    Tm.id Tm.id) is fixed by the Lean term
----
-error: #rel_compile: no `Rel.Lang.Test.kernT2.plOff.den`: #rel_compile reify: `Rel.Lang.Test.kernT2.plOff`: no object of the term (Tm.val
-      (Gen.relV (Obj.atom QAtomicType.i64 × Obj.atom QAtomicType.i64)
-          (Obj.atom QAtomicType.i64 × Obj.atom QAtomicType.i64) (USize.ofNat 1)
-          (Gen.pairV false (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
-            (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯) (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯))
-          (Gen.pairV false (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
-            (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯) (Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯))).1).comp
-  ((Tm.call [] `Rel.Lang.Test.kernT2.p none [] prog.p.s).ldiv (Tm.call [] `Rel.Lang.Test.kernT2.r none [] prog.r.s)
-    Tm.id Tm.id) is fixed by the Lean term
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.r.map Tab.toList).toOption == some [(1, 2), (2, 3), (3, 3)]
