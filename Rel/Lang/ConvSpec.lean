@@ -108,24 +108,24 @@ theorem Prim.den_conv : ∀ r ∈ prims, ∀ s r', r.conv = some s → Prim.find
                | exact (Sem.one_corefl (D := fun T => 𝟙 _ ⊓ T° ≫ T°°) (by intro _ _ _ h; exact And.left h) ss _ _ h).symm
            exact ⟨σ, hσ, ⟨rfl, rfl⟩, h⟩)
 
-/-- What `convTm_den` needs of `t` under `ρ` at the nodes whose converse `convTm` takes as given: a variable is
-    its own converse, a call naming its own converse (`c° = c`) has a self-converse body, any other call a `ConvOK`
-    body, a number verb's universe is a coreflexive, a row is one of `prims` (whose `conv`
-    `Prim.den_conv` checks). -/
-def Tm.ConvOK (ρ : Val) : {A B : Obj} → Tm A B → Prop
-  | A, B, .var k => ρ k B A = (ρ k A B)°
+/-- What `convTm_den` needs of `t` under `ρ`, `δ` at the nodes whose converse `convTm` takes as given: a variable
+    `convTm` reaches (`δ k`, on demand) is its own converse, a call naming its own converse (`c° = c`) has a
+    self-converse body, any other call a `ConvOK` body at every demand of its arguments, a row is one of `prims`
+    (whose `conv` `Prim.den_conv` checks). A closed variable (`δ k = false`) is conversed whole: no premise. -/
+def Tm.ConvOK (ρ : Val) (δ : Dem) : {A B : Obj} → Tm A B → Prop
+  | A, B, .var k => δ k = true → ρ k B A = (ρ k A B)°
   | _, _, .prim r => r ∈ prims
-  | _, _, .comp R S => R.ConvOK ρ ∧ S.ConvOK ρ
-  | _, _, .meet R S => R.ConvOK ρ ∧ S.ConvOK ρ
-  | _, _, .join R S => R.ConvOK ρ ∧ S.ConvOK ρ
-  | _, _, .diff R S => R.ConvOK ρ ∧ S.ConvOK ρ
-  | _, _, .pair R S => R.ConvOK ρ ∧ S.ConvOK ρ
-  | _, _, .arg f _ => f.ConvOK ρ
+  | _, _, .comp R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
+  | _, _, .meet R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
+  | _, _, .join R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
+  | _, _, .diff R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
+  | _, _, .pair R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
+  | _, _, .arg f _ => f.ConvOK ρ δ
   -- a call that names its own converse (`c° = c`, a theorem) has a body that is its own converse under every
   -- binding of the arguments; any other call's converse is its body's, so the body must be `ConvOK` there
   | A, B, .call ks c (some c') _ b =>
     if c' = c then ∃ h : B = A, ∀ ss, ((h ▸ b : Tm A A).den (Val.args ks ss))° = (h ▸ b : Tm A A).den (Val.args ks ss)
-    else ∀ ss, b.ConvOK (Val.args ks ss)
+    else ∀ ss ds, b.ConvOK (Val.args ks ss) (Dem.args ks ds)
   | _, _, _ => True
 
 theorem convTm_of_false {A B : Obj} {t : Tm A B} {δ ds} (h : t.dem δ ds = false) : convTm δ ds t = .ok (.conv t) := by
@@ -145,7 +145,7 @@ theorem recip_rpair {α β γ : Type} (X : _root_.Rel γ α) (Y : _root_.Rel γ 
 macro "noproj" : tactic => `(tactic| (intro A₁ A₂ h p hp; cases h <;> (dsimp only at hp; unfold convProj at hp; cases hp)))
 macro "noconv" : tactic => `(tactic| (intro u hu; rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; cases hu))
 
-theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.ConvOK ρ →
+theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.ConvOK ρ δ →
     (∀ u, convTm δ ds t = .ok u → u.den ρ = (t.den ρ)° ∧ (t.dem δ ds = true → ∀ ss, u.argDen ρ ss = (t.argDen ρ ss)°)) ∧
     (∀ A₁ A₂ (h : A = .prod A₁ A₂) p, convProj δ (h ▸ t) = .ok p → p.den ρ = ((h ▸ t).den ρ)°) := by
   intro A B t δ ds
@@ -178,7 +178,7 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
     refine fun hok => ⟨fun u hu => ?_, by noproj⟩
     by_cases hd : (Tm.var k : Tm A B).dem δ ds = false
     · exact conv_false_den ρ u hu hd
-    rw [convTm.eq_def, if_neg hd] at hu; cases hu; exact ⟨hok, fun _ _ => rfl⟩
+    rw [convTm.eq_def, if_neg hd] at hu; cases hu; exact ⟨hok (by simpa [Tm.dem] using hd), fun _ _ => rfl⟩
   | prim r =>
     refine fun hok => ⟨fun u hu => ?_, by noproj⟩
     rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; dsimp only at hu
@@ -212,8 +212,8 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
           exact ⟨(hs []).symm, fun _ ss => (hs ss).symm⟩
         · rw [dif_neg h] at hu; cases hu
       · rw [if_neg e] at hu
-        have hok' : ∀ ss, b.ConvOK (Val.args ks ss) := by
-          unfold Tm.ConvOK at hok; rwa [if_neg e] at hok
+        have hok' : ∀ ss, b.ConvOK (Val.args ks ss) (Dem.args ks ds) := by
+          unfold Tm.ConvOK at hok; rw [if_neg e] at hok; exact fun ss => hok ss ds
         cases hb : convTm (Dem.args ks ds) [] b with
         | error l => simp only [hb] at hu; cases hu
         | ok u₁ =>
@@ -436,6 +436,19 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
               (ihS ρ δ [] hok.2).2 _ _ rfl y hy]
             exact recip_rpair _ _
 
+/-- **The converse node of the plan** (den-functor design 3.1, row `conv`): `t°` pushed to the leaves by `convTm` where
+    that runs, else `t°` whole. `build` (`Pre.conv`) also closes a lazy leaf with a universe (step 6), and `convPre`
+    keeps `R°` whole over a parameter run on demand, a `Form` bit `Tm.var` lacks: here `ConvOK`'s `var` clause. -/
+def Tm.convPlan {A B : Obj} (δ : Dem) (t : Tm A B) : Tm B A :=
+  match convTm δ [] t with | .ok u => u | .error _ => .conv t
+
+/-- `convPlan` keeps the meaning at every demand `δ`, wherever `t` is `ConvOK` (`convTm_den`). -/
+theorem Tm.convPlan_den (ρ : Val) (δ : Dem) {A B : Obj} (t : Tm A B) (h : t.ConvOK ρ δ) :
+    (t.convPlan δ).den ρ = (t.den ρ)° := by
+  unfold Tm.convPlan; split
+  · next u hu => exact ((convTm_den ρ t δ [] h).1 u hu).1
+  · rfl
+
 /-! ### `convTm` through `Tm.instObj`: a call's converse body means the converse of its body
 
 `convOf` takes the converse of a definition's body at the placeholders, and `callTm` instantiates both at the
@@ -518,7 +531,7 @@ macro "noconv'" : tactic =>
     of `t` wherever the instantiated `t` is `ConvOK`; and the same of `convProj`. Every constructor `instObj`
     handles, by the case of `convTm` the term at the placeholders took. -/
 theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool) (t' : Tm (A.inst ph σ) (B.inst ph σ)),
-    t.instObj ph σ = .ok t' → t'.ConvOK ρ →
+    t.instObj ph σ = .ok t' → t'.ConvOK ρ δ →
     (∀ u u', convTm δ ds t = .ok u → u.instObj ph σ = .ok u' →
       u'.den ρ = (t'.den ρ)° ∧ (t.dem δ ds = true → ∀ ss, u'.argDen ρ ss = (t'.argDen ρ ss)°)) ∧
     (∀ A₁ A₂ (h : A = .prod A₁ A₂) p p', convProj δ (h ▸ t) = .ok p → p.instObj ph σ = .ok p' →
@@ -571,7 +584,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
     by_cases hd : (Tm.var k : Tm A B).dem δ ds = false
     · exact inst_false_den ph σ ρ hd hu hu' ht
     rw [convTm.eq_def, if_neg hd] at hu; cases hu
-    simp only [Tm.instObj, pure_ok_iff] at ht hu'; subst ht hu'; exact ⟨hok, fun _ _ => rfl⟩
+    simp only [Tm.instObj, pure_ok_iff] at ht hu'; subst ht hu'; exact ⟨hok (by simpa [Tm.dem] using hd), fun _ _ => rfl⟩
   | prim r =>
     refine fun t' ht hok => ⟨fun u u' hu hu' => ?_, by noproj'⟩
     simp only [Tm.instObj, pure_ok_iff] at ht; subst ht
@@ -612,8 +625,8 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
           exact ⟨(hs []).symm, fun _ ss => (hs ss).symm⟩
         · rw [dif_neg h] at hu; cases hu
       · rw [if_neg e] at hu
-        have hok' : ∀ ss, b'.ConvOK (Val.args ks ss) := by
-          unfold Tm.ConvOK at hok; rwa [if_neg e] at hok
+        have hok' : ∀ ss, b'.ConvOK (Val.args ks ss) (Dem.args ks ds) := by
+          unfold Tm.ConvOK at hok; rw [if_neg e] at hok; exact fun ss => hok ss ds
         cases hc : convTm (Dem.args ks ds) [] b with
         | error l => simp only [hc] at hu; cases hu
         | ok u₁ =>
