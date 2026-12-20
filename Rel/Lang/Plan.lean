@@ -163,6 +163,27 @@ theorem Tm.expand_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.expand.den ρ = t.
     · rfl
   · rfl
 
+/-- A term from the unit that needs keys, behind the unit's one key: `uni(1) ≫ t = t` (`Tm.uni_comp_den`), the
+    universe the unit has whatever the source writes; an argument runs knowing no key (`ran(inl)`, a fold's seed). -/
+def Tm.closeUnit {A B : Obj} (t : Tm A B) : Tm A B :=
+  match A, t with
+  | .one, t => if t.dem Dem.empty [] then .comp (.uni (m := 1) ()) t else t
+  | _, t => t
+
+theorem Tm.closeUnit_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.closeUnit.den ρ = t.den ρ := by
+  unfold Tm.closeUnit; split
+  · split
+    · exact Tm.uni_comp_den _ (by simp) ρ _
+    · rfl
+  · rfl
+
+theorem Tm.closeUnit_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.closeUnit.WF := by
+  unfold Tm.closeUnit; split
+  · split
+    · exact ⟨trivial, h⟩
+    · exact h
+  · exact h
+
 /-- `plan` at a node; `sp`: the node is a spine (the function of an `arg`), whose `argDen` the run reads, so only
     its parts are planned and a converse stays a node. -/
 def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
@@ -185,8 +206,8 @@ def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | false, _, _, .mu k w n b => .mu k w n (b.planAt false)
   | false, _, _, .hylo k w b => .hylo k w (b.planAt false)
   | true, _, _, .conv R => .conv (R.planAt true)
-  | false, _, _, .arg f x => Tm.expand (.arg (f.planAt true) (x.planAt false))
-  | true, _, _, .arg f x => .arg (f.planAt true) (x.planAt false)
+  | false, _, _, .arg f x => Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit)
+  | true, _, _, .arg f x => .arg (f.planAt true) (x.planAt false).closeUnit
   | false, _, _, .call ks c cv os b => Tm.expand (.call ks c cv os (b.planAt false))
   | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
   | _, _, _, t => t
@@ -202,18 +223,15 @@ def Tm.guard : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' ∀ ρ,
     else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S⟩
   | _, _, _ => none
 
-/-- A term from the unit that needs keys runs at the unit's one key: `uni(1) ≫ t = t` (`Tm.uni_comp_den`), the
-    universe the unit has whatever the source writes; any other runs behind its `Tm.guard`. -/
+/-- A term from the unit that needs keys runs at the unit's one key (`Tm.closeUnit`); any other behind its `Tm.guard`. -/
 def Tm.closeOne {A B : Obj} (t : Tm A B) : Tm A B :=
   match A, t with
-  | .one, t => if t.dem Dem.empty [] then .comp (.uni (m := 1) ()) t else t
+  | .one, t => t.closeUnit
   | _, t => if t.dem Dem.empty [] then (match t.guard with | some ⟨g, _⟩ => .comp g t | none => t) else t
 
 theorem Tm.closeOne_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.closeOne.den ρ = t.den ρ := by
   unfold Tm.closeOne; split
-  · split
-    · exact Tm.uni_comp_den _ (by simp) ρ _
-    · rfl
+  · exact Tm.closeUnit_den ρ _
   · split
     · match hg : t.guard with
       | none => rfl
@@ -673,7 +691,8 @@ theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp)
       · exact ih h false
     · exact ih h true
   | arg f x ihf ihx =>
-    rintro (_ | _); exacts [Tm.expand_WF _ ⟨ihf h.1 true, ihx h.2 false⟩, ⟨ihf h.1 true, ihx h.2 false⟩]
+    have hx := Tm.closeUnit_WF _ (ihx h.2 false)
+    rintro (_ | _); exacts [Tm.expand_WF _ ⟨ihf h.1 true, hx⟩, ⟨ihf h.1 true, hx⟩]
   | call ks c cv os b ih => rintro (_ | _); exacts [Tm.expand_WF _ ⟨h.1, ih h.2 false⟩, ⟨h.1, ih h.2 false⟩]
   | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
   | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
@@ -701,7 +720,7 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
     · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h true ρ).1],
         fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h true ρ).2 rfl ss]⟩
   | arg f x ihf ihx =>
-    rintro (_ | _) ρ <;> have hf := ihf h.1 true ρ <;> have hx := (ihx h.2 false ρ).1
+    rintro (_ | _) ρ <;> have hf := ihf h.1 true ρ <;> have hx := (Tm.closeUnit_den ρ _).trans (ihx h.2 false ρ).1
     · exact ⟨by simp only [Tm.planAt, Tm.expand_den, Tm.den, hf.2 rfl, hx], nofun⟩
     · exact ⟨by simp only [Tm.planAt, Tm.den, hf.2 rfl, hx], fun _ ss => by simp only [Tm.planAt, Tm.argDen, hf.2 rfl, hx]⟩
   | call ks c cv os b ih =>
