@@ -597,6 +597,7 @@ theorem guardIff (p : (Obj.long × Obj.long.P).L.El) : guardR p p ↔ ∃ s q, L
     exact And.intro trivial (Exists.intro s (And.intro (Exists.intro _ (And.intro h (Exists.intro (p, q) (And.intro rfl rfl))))
       (Exists.intro _ (And.intro h (Exists.intro (p, q) (And.intro rfl rfl))))))
 
+
 /-- the stack invariant on a step's input `(st, (c, R))`: `st` is its own least candidate with `c` and `R` to come -/
 def Inv (p : (Obj.long.L × (Obj.long × Obj.long.P)).El) : Prop :=
   Least p.1 (fun t => t = p.2.1 ∨ t ∈ Obj.elems p.2.2) p.1
@@ -654,9 +655,6 @@ def Inv (p : (Obj.long.L × (Obj.long × Obj.long.P)).El) : Prop :=
   intro xs hg u hu
   obtain ⟨s, q, h⟩ := (guardIff xs).1 hg
   exact ((foldCand xs q (Exists.intro s h) u).1 hu).2.1
-@[rel law] theorem greedyMono : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u u' c,
-    (Λ ⦇nil, GstepR⦈ ≫ est beforeR) xs u → (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs u' → beforeR u u' →
-      GstepR (u', x) c → ∃ c', GstepR (u, x) c' ∧ (beforeR ⊔ 𝟙) c' c := by sorry
 @[rel law] theorem nilLam : ∃ ys, lamDen (nil : Obj.one ⟶ Obj.long.L) () ys := by
   refine Rel.Lang.lamDen_total (A := Obj.one) (B := Obj.long.L) _ () [([] : List Int64)] (fun b hb => ?_) (fun b c hb hc _ => ?_)
   · rw [(nilIff (B := Obj.one) (C := Obj.long) () b).1 hb]; exact List.mem_singleton_self _
@@ -671,6 +669,39 @@ def Inv (p : (Obj.long.L × (Obj.long × Obj.long.P)).El) : Prop :=
   obtain ⟨s, q, h⟩ := (guardIff xs).1 hg
   exact Rel.Lang.lamDen_total _ _ (xs.map Prod.fst).sublists
     (fun b hb => List.mem_sublists.2 ((foldCand xs q (Exists.intro s h) b).1 hb).1) (fun b c' _ _ e => Obj.key_inj _ b c' e)
+theorem supOneIff {X : Obj} (S : X ⟶ X) (a b : X.El) : (S ⊔ 𝟙) a b ↔ S a b ∨ a = b := Iff.rfl
+
+/-- the greedy step read pointwise: the least candidate of the stack and the letter -/
+theorem estStep (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : Obj.long.L.El) :
+    (Λ GstepR ≫ est beforeR) (u, (c, R)) w ↔ Least (u ++ [c]) (· ∈ Obj.elems R) w := by
+  rw [lamEst_iff_of _ _ (GstepLam (u, (c, R))) w]
+  refine and_congr (GstepIff u c R w) (forall_congr' fun z => imp_congr (GstepIff u c R z) ?_)
+  rw [supOneIff, beforeIff]
+  exact or_comm
+
+@[rel law] theorem greedyMono : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u u' c,
+    (Λ ⦇nil, GstepR⦈ ≫ est beforeR) xs u → (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs u' → beforeR u u' →
+      GstepR (u', x) c → ∃ c', GstepR (u, x) c' ∧ (beforeR ⊔ 𝟙) c' c := by
+  intro xs x hg u u' c hu hu' _ hc
+  obtain ⟨cx, R⟩ := x
+  obtain ⟨s, q, hs⟩ := (guardIff _).1 hg
+  have hs' : LaterL s (xs ++ ((cx, R) :: q)) := by simpa using hs
+  have hR := laterL_split hs' xs cx R q rfl
+  have hL : (· ∈ ((cx, R) :: q).map Prod.fst) = fun t => t = cx ∨ t ∈ Obj.elems R :=
+    funext fun t => by simp [setifyMem hR t]
+  have hF : ∀ v, (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs v ↔
+      Cand (xs.map Prod.fst) (fun t => t = cx ∨ t ∈ Obj.elems R) v :=
+    fun v => (foldCand xs _ (Exists.intro s hs') v).trans (by rw [hL])
+  rw [lamEst_iff_of _ _ (foldLam xs (guardInit xs (cx, R) hg)) u] at hu
+  have hLu : Least (xs.map Prod.fst) (fun t => t = cx ∨ t ∈ Obj.elems R) u :=
+    And.intro ((hF u).1 hu.1) fun z hz => ((supOneIff _ u z).1 (hu.2 z ((hF z).2 hz))).elim
+      (fun h => Or.inr ((beforeIff u z).1 h)) Or.inl
+  refine Exists.intro (stepF u cx (· ∈ Obj.elems R)) (And.intro ((GstepIff u cx R _).2 (step_cand hLu)) ?_)
+  have hcz : Cand (xs.map Prod.fst ++ [cx]) (· ∈ Obj.elems R) c :=
+    (cand_snoc _ _ _ _).2 (Exists.intro u' (And.intro ((hF u').1 hu') ((GstepIff u' cx R c).1 hc)))
+  rcases (least_step hLu).2 c hcz with h | h
+  · exact (supOneIff _ _ _).2 (Or.inr h)
+  · exact (supOneIff _ _ _).2 (Or.inl ((beforeIff _ _).2 h))
 @[rel law] theorem stackInv : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u,
     (⦇nil, Λ GstepR ≫ est beforeR⦈ : _ ⟶ Obj.long.L) xs u → Inv (u, x) := by sorry
 @[rel law] theorem stackStep : ∀ p, Inv p → ∀ c, (Λ GstepR ≫ est beforeR) p c ↔ stepR p c := by sorry
