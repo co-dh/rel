@@ -46,13 +46,37 @@ def Tm.setComp : {A B C : Obj} → Tm A B → Tm B C → Tm A C
     else .comp (.lam S) (.conv (.prim r))
   | _, _, _, t, u => Tm.fuseLam t u
 
+/-- `t ≫ u`, a `𝟙` operand dropped (`Tm.compId_den`): `S` framed by a universe runs as the universe alone. -/
+def Tm.compId {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm A C :=
+  match B, C, t, u with
+  | _, _, .id, u => u
+  | _, _, t, .id => t
+  | _, _, t, u => .comp t u
+
+theorem Tm.compId_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
+    (Tm.compId t u).den ρ = t.den ρ ≫ u.den ρ := by
+  unfold Tm.compId; split
+  · exact Relation.eq_comp.symm
+  · exact Relation.comp_eq.symm
+  · rfl
+
+theorem Tm.compId_WF {A B C : Obj} (t : Tm A B) (u : Tm B C) (ht : t.WF) (hu : u.WF) : (Tm.compId t u).WF := by
+  unfold Tm.compId; split
+  · exact hu
+  · exact ht
+  · exact ⟨ht, hu⟩
+
 /-- `t` between the universes `U`, `V` (`U ≫ t ≫ V`): each division `R/S`, `R\S` of `t` cut to `𝟙`, through `⊓` and
     `°`, cut to `U`, `V` instead, the universes its run reads; equal between them (`Tm.cutDiv_den`). -/
 def Tm.cutDiv : {X Y : Obj} → Tm X X → Tm Y Y → Tm X Y → Tm X Y
   | _, _, U, V, .meet P Q => .meet (Tm.cutDiv U V P) (Tm.cutDiv U V Q)
   | _, _, U, V, .conv P => .conv (Tm.cutDiv V U P)
-  | _, _, U, V, .rdiv R S UA UB => match UA, UB with | .id, .id => .rdiv R S U V | UA, UB => .rdiv R S UA UB
-  | _, _, U, V, .ldiv R S UB UC => match UB, UC with | .id, .id => .ldiv R S U V | UB, UC => .ldiv R S UB UC
+  | _, _, U, V, .rdiv R S UA UB => match UA, UB with
+    | .id, .id => .rdiv R (Tm.compId V S) U V
+    | UA, UB => .rdiv R S UA UB
+  | _, _, U, V, .ldiv R S UB UC => match UB, UC with
+    | .id, .id => .ldiv R (Tm.compId S V) U V
+    | UB, UC => .ldiv R S UB UC
   | _, _, _, _, t => t
 
 theorem Tm.uni_coref (ρ : Val) {A : Obj} {m : USize} (u : Vals A m) : ∀ x y, (Tm.uni u).den ρ x y → x = y := by
@@ -111,14 +135,21 @@ theorem Tm.spine_eq {A B : Obj} (t : Tm A B) : t = t.spine.2.foldl (fun f x => .
   | arg f x ihf => simp only [Tm.spine, List.foldl_append, List.foldl_cons, List.foldl_nil]; rw [← ihf]
   | _ => rfl
 
-/-- A call given all its arguments, its body reading each at most once (`Tm.uses`), is its expansion: the body with
+/-- `t` is a value literal: copied into a body it recomputes nothing however often the body reads it. -/
+def Tm.isVal {A B : Obj} : Tm A B → Bool
+  | .val _ => true
+  | _ => false
+
+/-- A call given all its arguments, its body reading each at most once (`Tm.uses`) or the argument a value
+    (`Tm.isVal`), is its expansion: the body with
     the arguments put for its variables (rule L, `doc/finished/def-call-cite.zh.typ` §4), as the run copies an argument
     that recomputes nothing; a nullary call always. Any other term, or an argument reading a variable a binder of the
     body binds, is kept. -/
 def Tm.expand {A B : Obj} (t : Tm A B) : Tm A B :=
   match t.spine with
   | (.call ks _ _ _ b, xs) =>
-    if h : ks.length = xs.length ∧ ks.all (b.uses · ≤ 1) ∧ ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv then
+    if h : ks.length = xs.length ∧ (ks.zip xs).all (fun p => b.uses p.1 ≤ 1 || p.2.2.2.isVal) ∧
+        ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv then
       b.subst (Subst.args ks xs) false
     else t
   | _ => t
@@ -270,16 +301,22 @@ theorem Tm.cutDiv_den (ρ : Val) {X Y : Obj} (t : Tm X Y) : ∀ (U U' : Tm X X) 
   | rdiv R S UA UB =>
     intro U U' V V' eU eV hU hV; simp only [Tm.cutDiv]; split
     · refine (coref_comp_eq_iff hU hV).2 fun a b hu hv => ?_
-      show ldivDen _ _ (V'.den ρ) (U'.den ρ) b a ↔ ldivDen _ _ _ _ b a
-      rw [ldivDen_iff, ldivDen_iff, eU, eV]
-      exact and_congr Iff.rfl (iff_of_true (Or.inr ⟨⟨b, hv⟩, a, hu⟩) (Or.inr ⟨⟨b, rfl⟩, a, rfl⟩))
+      show ldivDen ((Tm.compId V' S).den ρ)° _ (V'.den ρ) (U'.den ρ) b a ↔ ldivDen _ _ _ _ b a
+      rw [ldivDen_iff, ldivDen_iff, eU, eV, Tm.compId_den, eV]
+      have hS : ∀ c, (V.den ρ ≫ S.den ρ) b c ↔ S.den ρ b c := fun c =>
+        ⟨fun ⟨b', hb, hs⟩ => by obtain rfl := hV _ _ hb; exact hs, fun hs => ⟨b, hv, hs⟩⟩
+      refine and_congr (forall_congr' fun c => imp_congr_left (hS c)) (iff_of_true ?_ (Or.inr ⟨⟨b, rfl⟩, a, rfl⟩))
+      exact Or.inr ⟨⟨b, hv⟩, a, hu⟩
     · rfl
   | ldiv R S UB UC =>
     intro U U' V V' eU eV hU hV; simp only [Tm.cutDiv]; split
     · refine (coref_comp_eq_iff hU hV).2 fun a b hu hv => ?_
-      show ldivDen _ _ (U'.den ρ) (V'.den ρ) a b ↔ ldivDen _ _ _ _ a b
-      rw [ldivDen_iff, ldivDen_iff, eU, eV]
-      exact and_congr Iff.rfl (iff_of_true (Or.inr ⟨⟨a, hu⟩, b, hv⟩) (Or.inr ⟨⟨a, rfl⟩, b, rfl⟩))
+      show ldivDen _ ((Tm.compId S V').den ρ) (U'.den ρ) (V'.den ρ) a b ↔ ldivDen _ _ _ _ a b
+      rw [ldivDen_iff, ldivDen_iff, eU, eV, Tm.compId_den, eV]
+      have hS : ∀ x, (S.den ρ ≫ V.den ρ) x b ↔ S.den ρ x b := fun x =>
+        ⟨fun ⟨b', hs, hb⟩ => by obtain rfl := hV _ _ hb; exact hs, fun hs => ⟨b, hs, hv⟩⟩
+      refine and_congr (forall_congr' fun x => imp_congr_right fun _ => hS x) (iff_of_true ?_ (Or.inr ⟨⟨a, rfl⟩, b, rfl⟩))
+      exact Or.inr ⟨⟨a, hu⟩, b, hv⟩
     · rfl
   | _ => intros; rfl
 
@@ -403,9 +440,13 @@ theorem Tm.cutDiv_WF {X Y : Obj} (t : Tm X Y) : ∀ (U : Tm X X) (V : Tm Y Y), U
   induction t with
   | meet P Q ihP ihQ => intro U V hU hV h; exact ⟨ihP U V hU hV h.1, ihQ U V hU hV h.2⟩
   | conv P ih => intro U V hU hV h; exact ih V U hV hU h
-  | rdiv R S UA UB | ldiv R S UA UB =>
+  | rdiv R S UA UB =>
     intro U V hU hV h; simp only [Tm.cutDiv]; split
-    · exact ⟨h.1, h.2.1, hU, hV⟩
+    · exact ⟨h.1, Tm.compId_WF _ _ hV h.2.1, hU, hV⟩
+    · exact h
+  | ldiv R S UA UB =>
+    intro U V hU hV h; simp only [Tm.cutDiv]; split
+    · exact ⟨h.1, Tm.compId_WF _ _ h.2.1 hV, hU, hV⟩
     · exact h
   | _ => intro _ _ _ _ h; exact h
 

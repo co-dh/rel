@@ -20,19 +20,19 @@ def uX (R : X ⟶ N) : X ⟶ N := R ⊓ (R° \ 𝟙)
 def uN (R : N ⟶ X) : N ⟶ X := R ⊓ (R° \ 𝟙)
 def R₁ : X ⟶ N := {(0, 0), (0, 1), (1, 2)}
 def R₂ : N ⟶ X := {(0, 0), (1, 1), (1, 2), (2, 2)}
-def a₁ : X ⟶ N := uq R₁
-def b₁ : X ⟶ N := uX R₁
-def a₂ : N ⟶ X := uq R₂
-def b₂ : N ⟶ X := uN R₂
+def a₁ : X ⟶ N := X.U ≫ uq R₁ ≫ N.U
+def b₁ : X ⟶ N := X.U ≫ uX R₁ ≫ N.U
+def a₂ : N ⟶ X := N.U ≫ uq R₂ ≫ X.U
+def b₂ : N ⟶ X := N.U ≫ uN R₂ ≫ X.U
 def d {A : Obj} (R : A ⟶ A) : A ⟶ A := R ⊓ (R° \ 𝟙)
 def F₀ : X ⟶ X := {(0, 1), (0, 2)}
 def F₁ : X ⟶ X := {(0, 1), (1, 2)}
 def F₂ : X ⟶ X := {(0, 0), (1, 0), (1, 1), (2, 0)}
 def Fm : K ⟶ X × X := {(0, (0, 1)), (0, (0, 2)), (1, (0, 1)), (1, (1, 2)), (2, (0, 0)), (2, (1, 0)), (2, (1, 1)), (2, (2, 0))}
 def dF : K ⟶ X × X := d⟪Fm⟫
-def d₀ : X ⟶ X := d F₀
-def d₁ : X ⟶ X := d F₁
-def d₂ : X ⟶ X := d F₂
+def d₀ : X ⟶ X := X.U ≫ d F₀ ≫ X.U
+def d₁ : X ⟶ X := X.U ≫ d F₁ ≫ X.U
+def d₂ : X ⟶ X := X.U ≫ d F₂ ≫ X.U
 
 /--
 error: #rel_compile: no `Rel.Lang.Test.objVars.dF.den`: #rel_compile reify: `Rel.Lang.Test.objVars.dF`: no row law's right side is it: ρ
