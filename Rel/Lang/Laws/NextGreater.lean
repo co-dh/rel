@@ -14,10 +14,6 @@ members, which no relation law of `Rel.Prog` names, so each is proved pointwise.
 namespace Rel.Prog
 open Rel.Prelude
 
-/-- the key `i ↦ (c i, i)` in its lexicographic order (`OddEvenJump.keyLt`), spelled out: this module cannot
-    import the program that names it -/
-local notation:max "keyLt " c:max => (c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)))
-
 /-- `Λ(R) est(Q)` where `Λ(R)` has an array at `a`: an `R`-image `Q`-below or equal to every other -/
 theorem lamEst_iff_of {X B : Obj} (R : X ⟶ B) (Q : B ⟶ B) {a : X.El} (hR : ∃ ys, Rel.Lang.lamDen R a ys) (b : B.El) :
     (Λ R ≫ est Q) a b ↔ R a b ∧ ∀ b', R a b' → (Q ⊔ 𝟙) b b' := by
@@ -105,127 +101,6 @@ theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) 
   · obtain ⟨c, hc, rfl, -⟩ := h; exact hc
   · exact Exists.intro b (And.intro h (And.intro rfl (Exists.intro a (And.intro (Exists.intro b (And.intro h (hP b b rfl))) (Exists.intro b (And.intro h (hP b b rfl)))))))
 
-/-- one step of `succ N` within `range 0 m` adds one to the integer -/
-theorem succ_toInt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {u w : Int64} (h : succ N u w) :
-    w.toInt = u.toInt + 1 := by
-  obtain ⟨u', hu, v, hs, hw⟩ := h
-  have h1 := hN _ _ hu
-  have h2 := hN _ _ hw
-  simp only [range, Core.Rel.corefl] at h1 h2
-  obtain ⟨rfl, h1a, -⟩ := h1
-  obtain ⟨rfl, h2a, -⟩ := h2
-  simp only [Lang.succOn, Core.Rel.graph] at hs
-  subst hs
-  have hn : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by
-    rintro (h | h)
-    · rw [h] at h1a; exact absurd h1a (by decide)
-    · exact absurd h (by decide)
-  simp only [Kernel.Ew.intStep, Kernel.Ew.add] at h2a ⊢
-  simp [hn] at h2a ⊢
-  have hl := Int64.toInt_lt u
-  simp only [Int.bmod] at h2a ⊢
-  split_ifs at h2a ⊢ <;> omega
-
-/-- `length N` within `range 0 m` is the length -/
-theorem length_toInt {A : Obj} {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {xs : List A.El} {w : Int64}
-    (h : (length N : A.L ⟶ Obj.long) xs w) : w.toInt = xs.length := by
-  simp only [length, foldL] at h
-  rw [Rel.Lang.foldDen_iff] at h
-  obtain ⟨ys, hy, ⟨a, h0⟩, hs, rfl⟩ := h
-  have h0' : (ys[0]'(by omega)).toInt = 0 := by
-    simp only [ran, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq] at h0
-    obtain ⟨-, b, -, hb⟩ := h0
-    simp [Singleton.singleton, lit] at hb
-    rw [hb]; rfl
-  have key : ∀ t (ht : t ≤ xs.length), (ys[t]'(by omega)).toInt = t := by
-    intro t
-    induction t with
-    | zero => intro _; exact h0'
-    | succ t ih =>
-      intro ht
-      obtain ⟨p, hp, hsucc⟩ := hs t (by omega)
-      simp only [π₁, Core.Rel.graph] at hp
-      rw [succ_toInt hN hsucc, hp, ih (by omega)]
-      push_cast; rfl
-  exact key _ le_rfl
-
-/-- the order of `Obj.long × Obj.long` is lexicographic -/
-theorem pairLt (v v' i i' : Int64) : (Obj.prod .long .long).lt (v, i) (v', i') ↔ v < v' ∨ v = v' ∧ i < i' := by
-  rw [Obj.lt_prod]
-  simp only [Obj.lt_atom]
-  have hk : Obj.long.key v = Obj.long.key v' ↔ v = v' := ⟨Obj.key_inj Obj.long v v', fun h => h ▸ rfl⟩
-  rw [hk]
-
-/-- `keyLt` at a simple `c` compares the values, then the indices -/
-theorem keyLt_iff {c : Obj.long ⟶ Obj.long} (hc : c° ≫ c ≤ 𝟙) {j j' v v' : Int64} (hv : c j v) (hv' : c j' v') :
-    keyLt c j j' ↔ v < v' ∨ v = v' ∧ j < j' := by
-  have hs : ∀ j x y, c j x → c j y → x = y := fun j x y h h' => hc x y ⟨j, h, h'⟩
-  simp only [Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
-  constructor
-  · rintro (⟨x, hx, y, hxy, hy⟩ | ⟨⟨x, hx, hy⟩, hj⟩)
-    · exact .inl (hs _ _ _ hv hx ▸ hs _ _ _ hv' hy ▸ hxy)
-    · exact .inr ⟨(hs _ _ _ hv hx).trans (hs _ _ _ hv' hy).symm, hj⟩
-  · rintro (h | ⟨rfl, hj⟩)
-    · exact .inl ⟨v, hv, v', h, hv'⟩
-    · exact .inr ⟨⟨v, hv, hv'⟩, hj⟩
-
-/-- the indices `iasc N c` counts below `i`: those of a smaller key `(c j, j)` in `Obj.lt` -/
-theorem iasc_count {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c : Obj.long ⟶ Obj.long}
-    (hc : c° ≫ c ≤ 𝟙) {r i : Int64} (h : iasc N c r i) : ∃ v, c i v ∧ ∃ xs : List Int64,
-      (∀ j, j ∈ xs ↔ ∃ b, c j b ∧ (Obj.prod .long .long).lt (b, j) (v, i)) ∧ xs.Nodup ∧ r.toInt = xs.length := by
-  obtain ⟨i1, hd, S, hS, xs, hxs, hlen⟩ := h
-  have e : i = i1 := hd.1
-  subst e
-  obtain ⟨v, hv⟩ : ∃ v, c i v := by simpa [dom, Relation.Comp, flip] using hd
-  have hl := (congrFun (congrFun (Λ_elems (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°)) i) xs).mp ⟨S, hS, hxs⟩
-  obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ _ _).1 hl
-  have hlt_atom : ∀ (a b : Int64), Obj.long.lt a b ↔ a < b := fun a b => by simp only [Obj.long, Obj.lt_atom]
-  refine ⟨v, hv, xs, fun j => ?_, hp.imp fun {x y} h => by rw [hlt_atom] at h; exact ne_of_lt h, length_toInt hN hlen⟩
-  rw [hm j, ltConvId]
-  constructor
-  · rintro ⟨⟨a, i'⟩, ⟨hca, rfl⟩, ⟨b, j'⟩, hlt, hcb, hj⟩
-    cases hj
-    obtain rfl := hc _ _ ⟨i, hca, hv⟩
-    exact ⟨b, hcb, hlt⟩
-  · rintro ⟨b, hb, hlt⟩
-    exact ⟨(v, i), ⟨hv, rfl⟩, (b, j), hlt, hb, rfl⟩
-
-/-- `iasc N c` numbers the indices in key order -/
-theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c : Obj.long ⟶ Obj.long} (hc : c° ≫ c ≤ 𝟙)
-    {r r' i i' : Int64} (h : iasc N c r i) (h' : iasc N c r' i') : r < r' ↔ keyLt c i i' := by
-  classical
-  obtain ⟨v, hv, xs, hm, hn, hr⟩ := iasc_count hN hc h
-  obtain ⟨v', hv', xs', hm', hn', hr'⟩ := iasc_count hN hc h'
-  have hs : ∀ j x y, c j x → c j y → x = y := fun j x y h h' => hc x y ⟨j, h, h'⟩
-  -- a smaller key counts a strict subset: its own index too
-  have hlt : ∀ {xs xs' : List Int64} {v v' i i' : Int64}, c i v →
-      (∀ j, j ∈ xs ↔ ∃ b, c j b ∧ (Obj.prod .long .long).lt (b, j) (v, i)) → xs.Nodup →
-      (∀ j, j ∈ xs' ↔ ∃ b, c j b ∧ (Obj.prod .long .long).lt (b, j) (v', i')) → xs'.Nodup →
-      (Obj.prod .long .long).lt (v, i) (v', i') → xs.length < xs'.length := by
-    intro xs xs' v v' i i' hv hm hn hm' hn' hk
-    rw [← List.toFinset_card_of_nodup hn, ← List.toFinset_card_of_nodup hn']
-    apply Finset.card_lt_card
-    rw [Finset.ssubset_iff_of_subset]
-    · refine ⟨i, List.mem_toFinset.2 ((hm' i).2 ⟨v, hv, hk⟩), fun hi => ?_⟩
-      obtain ⟨b, hb, hbk⟩ := (hm i).1 (List.mem_toFinset.1 hi)
-      obtain rfl := hs _ _ _ hb hv
-      exact Obj.lt_irrefl _ _ hbk
-    · intro j hj
-      obtain ⟨b, hb, hbk⟩ := (hm j).1 (List.mem_toFinset.1 hj)
-      exact List.mem_toFinset.2 ((hm' j).2 ⟨b, hb, List.lt_trans hbk hk⟩)
-  rw [keyLt_iff hc hv hv', ← pairLt v v' i i']
-  rcases Obj.lt_trichotomy (Obj.prod .long .long) (v, i) (v', i') with hk | hk | hk
-  · have := hlt hv hm hn hm' hn' hk
-    exact ⟨fun _ => hk, fun _ => Int64.lt_iff_toInt_lt.2 (by omega)⟩
-  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Obj.key_inj _ _ _ hk)
-    have e : xs.length = xs'.length := by
-      rw [← List.toFinset_card_of_nodup hn, ← List.toFinset_card_of_nodup hn']
-      congr 1; ext j; simp only [List.mem_toFinset, hm, hm']
-    exact ⟨fun h => absurd (Int64.lt_iff_toInt_lt.1 h) (by omega), fun h => absurd h (Obj.lt_irrefl _ _)⟩
-  · have := hlt hv' hm' hn' hm hn hk
-    exact ⟨fun h => absurd (Int64.lt_iff_toInt_lt.1 h) (by omega),
-      fun h => absurd (List.lt_trans h hk) (Obj.lt_irrefl _ _)⟩
-
 /-- B&dM's lexical minimum: among `R`'s images of least value under `c`, the `Q`-least is the least in the
     lexical order (value by `P`, then `Q`), for a simple `c` defined on `R`'s images and an asymmetric `P`;
     stated at `Obj.long` because `lamEst_iff` needs a flat object -/
@@ -291,66 +166,6 @@ theorem iasc_lt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {c 
         · exact (hasym _ _ h (h' ▸ h)).elim
       · exact .inl h
     · exact .inr h
-
-/-- `iasc` is simple -/
-@[rel law] theorem iascSimple (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
-    (hc : c° ≫ c ≤ 𝟙) : (iasc N c)° ≫ iasc N c ≤ 𝟙 := by
-  rintro i i' ⟨r, h, h'⟩
-  obtain ⟨v, hv, -⟩ := iasc_count hN hc h
-  obtain ⟨v', hv', -⟩ := iasc_count hN hc h'
-  have e1 := (iasc_lt hN hc h h').not.1 (lt_irrefl r)
-  have e2 := (iasc_lt hN hc h' h).not.1 (lt_irrefl r)
-  rw [keyLt_iff hc hv hv'] at e1
-  rw [keyLt_iff hc hv' hv] at e2
-  show i = i'
-  rcases lt_trichotomy v v' with h1 | rfl | h1
-  · exact absurd (.inl h1) e1
-  · rcases lt_trichotomy i i' with h2 | h2 | h2
-    · exact absurd (.inr ⟨rfl, h2⟩) e1
-    · exact h2
-    · exact absurd (.inr ⟨rfl, h2⟩) e2
-  · exact absurd (.inl h1) e2
-
-/-- `iasc` is injective -/
-@[rel law] theorem iascInj (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
-    (hc : c° ≫ c ≤ 𝟙) :
-    iasc N c ≫ (iasc N c)° ≤ 𝟙 := by
-  rintro r r' ⟨i, h, h'⟩
-  obtain ⟨v, hv, -⟩ := iasc_count hN hc h
-  have hirr : ¬ keyLt c i i := by
-    rw [keyLt_iff hc hv hv]
-    rintro (h | ⟨-, h⟩) <;> exact lt_irrefl _ h
-  have e1 := (iasc_lt hN hc h h').not.2 hirr
-  have e2 := (iasc_lt hN hc h' h).not.2 hirr
-  show r = r'
-  rcases lt_trichotomy r r' with h1 | h1 | h1
-  · exact absurd h1 e1
-  · exact h1
-  · exact absurd h1 e2
-
-/-- `iasc` numbers the keys in order: conjugated by `iasc`, the order of ranks is the order of keys -/
-@[rel law] theorem iascKey (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
-    (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc N c) = dom c) : (iasc N c)° ≫ (· < ·) ≫ iasc N c = keyLt c := by
-  have hkd : ∀ {i j}, keyLt c i j → (∃ v, c i v) ∧ ∃ v, c j v := by
-    rintro i j (⟨x, hx, y, -, hy⟩ | ⟨⟨x, hx, hy⟩, -⟩)
-    · exact ⟨⟨x, hx⟩, ⟨y, hy⟩⟩
-    · exact ⟨⟨x, hx⟩, ⟨x, hy⟩⟩
-  have hrank : ∀ {i v}, c i v → ∃ r, iasc N c r i := by
-    intro i v hv
-    have h1 : dom c i i := ⟨rfl, v, hv, hv⟩
-    rw [← hr] at h1
-    obtain ⟨-, r, h2, -⟩ := h1
-    exact ⟨r, h2⟩
-  ext i j
-  show (∃ r, iasc N c r i ∧ ∃ r', r < r' ∧ iasc N c r' j) ↔ keyLt c i j
-  constructor
-  · rintro ⟨r, hri, r', hrr, hrj⟩
-    exact (iasc_lt hN hc hri hrj).1 hrr
-  · intro hk
-    obtain ⟨⟨v, hv⟩, ⟨v', hv'⟩⟩ := hkd hk
-    obtain ⟨r, hri⟩ := hrank hv
-    obtain ⟨r', hrj⟩ := hrank hv'
-    exact ⟨r, hri, r', (iasc_lt hN hc hri hrj).2 hk, hrj⟩
 
 /-- the least under a conjugated order is carried by a simple injective `g`: `Λ(P ∩ g Q g°) est(g Q' g°) =
     g Λ(Q ∩ g° P g) est(Q') g°`; stated at `Obj.long` because `lamEst_iff` needs a flat object -/

@@ -60,10 +60,10 @@ theorem ascTransport (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U
       (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c :=
   calc Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c)
       = Λ ((· < ·) ⊓ (iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) ≫ est ((iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) := by
-        rel_step [keyLt] (iascKey I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
+        rel_step [keyLt] (iasc_key I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
     _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
-        rel_step [] (lamEstConj (iasc I.U c)° (iascInj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
-          (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (· < ·) (· < ·) (· < ·))
+        rel_step [] (lamEstConj (iasc I.U c)° (iasc_inj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
+          (iasc_simple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (· < ·) (· < ·) (· < ·))
 /-- the jump: the least index among the candidates of least value, i.e. the least `(c j, j)` -/
 def jump (c : I ⟶ A) : I ⟶ I := Λ (cand c ⊓ (Λ (cand c ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·)
 /-- the last index of `a` -/
@@ -94,7 +94,7 @@ theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) =
     _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
         rel_step [] (ascTransport c hc hr)
     _ = nxt (· < ·) (iasc I.U c) := by
-        rel_step [firstAbove] (nxtSpec (· < ·) (iasc I.U c) (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
+        rel_step [firstAbove] (nxtSpec (· < ·) (iasc I.U c) (iasc_simple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
           (lt_inf_gt_le_bot.trans bot_le) ltCotrans)
 
 /-- the specification is the program, for a simple `a` whose indices `iasc` numbers all -/
