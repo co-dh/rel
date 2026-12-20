@@ -46,6 +46,14 @@ theorem candLex (c : I ⟶ A) : cand c = (· < ·) ⊓ keyLt c :=
     _ = (· < ·) ⊓ keyLt c := by
         rel_step [keyLt] (inf_sup_left (α := I ⟶ I) (· < ·) (c ≫ (· < ·) ≫ c°) (c ≫ c° ⊓ (· < ·)))
 
+/-- the keys are compared at indices where `c` has a value -/
+theorem keyLtRan (c : I ⟶ A) : (· < ·) ⊓ keyLt c ≤ ⊤ ≫ c° :=
+  calc (· < ·) ⊓ keyLt c ≤ keyLt c := inf_le_right
+    _ ≤ c ≫ (· < ·) ≫ c° ⊔ c ≫ c° := by rel_step [keyLt] (inf_le_left (a := c ≫ c°) (b := (· < · : I ⟶ I)))
+    _ ≤ ⊤ ≫ c° ⊔ c ≫ c° := by rel_step [] (Core.Rel.comp_mono (le_top (a := c ≫ (· < · : A ⟶ A))) (le_refl c°))
+    _ ≤ ⊤ ≫ c° ⊔ ⊤ ≫ c° := by rel_step [] (Core.Rel.comp_mono (le_top (a := c)) (le_refl c°))
+    _ = ⊤ ≫ c° := by rel_step [] (sup_idem ((⊤ : I ⟶ A) ≫ c°))
+
 /-- `iasc` numbers the keys in order: the least later key is the least later rank -/
 theorem ascTransport (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) :
     Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) =
@@ -76,13 +84,13 @@ def spec (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (jump a) (jump (a ≫ neg)) �
 /-- The program, the owner's q `oej`. -/
 def oej (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (nxt (iasc I.U a)) (nxt (iasc I.U (a ≫ neg))) ≫ π₁ ≫ elems ≫ length 𝟙
 
-/-- the jump is `nxt` over `iasc`: B&dM's lexical minimum (`candLex`, `estLex`), carried to ranks (`ascTransport`),
+/-- the jump is `nxt` over `iasc`: B&dM's lexical minimum (`candLex`, `lamEstLex`), carried to ranks (`ascTransport`),
     where the first later rank above is the monotone stack (`MonoStack.nxtSpec`) -/
 theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) : jump c = nxt (iasc I.U c) :=
   calc jump c
       = Λ (((· < ·) ⊓ keyLt c) ⊓ (Λ (((· < ·) ⊓ keyLt c) ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·) := by
         rel_step [jump] (candLex c)
-    _ = Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by rel_step [keyLt] (estLex c hc)
+    _ = Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by rel_step [keyLt] (lamEstLex c hc (· < ·) (· < ·) ((· < ·) ⊓ keyLt c) lt_inf_gt_le_bot (keyLtRan c))
     _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
         rel_step [] (ascTransport c hc hr)
     _ = nxt (iasc I.U c) := by
