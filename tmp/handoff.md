@@ -1,20 +1,24 @@
 # DEN-G4 handoff
 
-Branch worktree-agent-a30d052c4b32ebe2a, base 5f5c99c (DEN-G3).
+## Done
+- bb680fb: conv after plan. `planAt` plans `R` before `convTm`; `Tm.planAt_WF`, `convTm_WF` (one induction as
+  `convTm_den`), WF kept by subst/spine/expand/fuseLam/setComp/topComp/compPlan/compPlanL. Plan.lean builds.
+  It does not fix Blocks guards 19-20 (W's closed conv fails at `call Rel.Prog.fam`: DEN-RX's class).
 
-## Findings (correct DEN-G3's handoff)
-- Conv after plan (patch /data/tmp/deng4/conv-after-plan.patch, proof of the conv case still `sorry`): Blocks plan
-  diff (/data/tmp/deng4/pd1.txt) is identical to g3-2 except prog.plan's `conv (rdiv …)`, where `prec` is now
-  expanded. W, ζ, plan still fail; #guard 19 still false. It does not fix Blocks.
-- Build has `Λ ≫ setify` under W's converse too (depth-60 dump /data/tmp/deng4/pd2.txt): setComp under conv is not
-  what separates plan from build.
-- Localised in beam (#eval of Tm.gen on subterms of prog.W.s.plan, Blocks/Compile.lean): W's third steps argument
-  `conv R` is closed (dem false) and fails; R = ((ran(Q) ≫ ⟨𝟙, fam(…)(elems ∋)⟩) ≫ Λ(fam(…)(outl elems ∋) π₂)) ≫ setify.
-  Its nodes that fail closed are the `call Rel.Prog.fam` nodes (build has the lifted body there, with uni), whose
-  body has `⊤ id`, `dom id`, `⟨𝟙,𝟙⟩`: DEN-RX's class (family lift). R is also left-associated by compPlanL where
-  build is right-associated; not yet separated from the fam cause.
+## Found (not caused by bb680fb: same failure with the conv change and with compPlanL reverted)
+- The branch is red on ~15 rel_program modules: "a leaf on demand ran with its domain unknown"
+  (TestFixCata, Test.AC, TestArcs, TestSymDiv, Test.ArithLifted, Test.ListsLifted, Test.ObjVars, Prefix, ...).
+  Log /data/tmp/job/deng4-4.log. Since DEN-S5c (757e1e0) #rel_compile runs the plan, and the plan differs:
+  - divisions: build `rdiv val val uni uni`, plan `rdiv val val id id` (TestSymDiv.byDef, TestLiftDiv.rd*, ld*,
+    kernT2.rd/ld/pl) -- the run of `id` needs a known domain. Class: division universe (none of DEN-T3/RX/NAT8).
+  - Λ(S) ≫ setify ≫ elems where build has `uni` (TestFixCata.y, prefixCata.xC, kernT68.f6): item (3).
+  - `comp uni (top uni)` where build has the expanded prelude row (square.s, TestArcs.s/st/z*, Paragraph.*): DEN-T3.
+  - `mu` fields differ (fixpoints.*, kernT2.fm, kernT9.*): item (2), star row vs mu.
+- Full grouping by first differing constructor, each with full names and one build/plan pair:
+  /data/tmp/deng4/classes.txt (from REL_PLAN_DIFF=/data/tmp/deng4/pd-all.txt).
 
 ## Left
-- (1) WF preservation of planAt (needs convTm/convProj keep WF, expand's subst, setifyRow, topComp casts).
-- (2) star row vs mu, (3) Λ(S) ≫ setify ≫ elems = Λ(S): not started.
-- REL_PLAN_DIFF classification over all #rel_compile modules: not run.
+- (2) star row vs mu, (3) Λ(S) ≫ setify ≫ elems = Λ(S) fusion: not started.
+- Division universe: plan must write the division's universe as build does (uni), or the run must run `id` from
+  the other side.
+- Bisect which DEN-G/S5 commit turned the rel_program modules red (build TestFixCata at 757e1e0, 90e69e5, 1e65de2).
