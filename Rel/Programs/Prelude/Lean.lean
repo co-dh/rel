@@ -276,10 +276,10 @@ def merge (Q : A ⟶ A) : A.L × A.L ⟶ A.L :=
 def perm : A.L ⟶ A.L := ⦇nil, (cat° × 𝟙) ≫ ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂⟩ ≫ cat⦈
 /-- B&dM p.152 `ok` on snoc arrays: `(x, a)` with every element of `x` Q-related to `a` -/
 def ok (Q : A ⟶ A) : A.L × A ⟶ A.L × A := cor ((Q° / ∋)°)
-/-- B&dM 6.6a, p.152 (companion sort-ordered) `ordered = ⦇nil, ok snoc⦈`: every element is Q-related to each later
-    one; the book's fold is the definition, so no complement and no `tails` -/
-def ordered (Q : A ⟶ A) : A.L ⟶ A.L := ⦇nil, ok Q ≫ snoc⦈
-def sort (Q : A ⟶ A) : A.L ⟶ A.L := perm ≫ ordered Q
+/-- B&dM 6.6a, p.152 (companion sort-ordered) `ordered = ⦇nil, ok snoc⦈`, Mathlib's `List.Pairwise`: every element is
+    Q-related to each later one; the book's fold is the definition, so no complement and no `tails` -/
+def pairwise (Q : A ⟶ A) : A.L ⟶ A.L := ⦇nil, ok Q ≫ snoc⦈
+def sort (Q : A ⟶ A) : A.L ⟶ A.L := perm ≫ pairwise Q
 -- Laws of any relation; a map is `dom(f) = 𝟙` and `simple(f)`.
 
 /-- f relates each input to at most one output -/

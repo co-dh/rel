@@ -83,7 +83,7 @@ warning: #rel_compile: no `Rel.Prelude.perm.den`: simp leaves the run term's sid
 ---
 warning: #rel_compile: no `Rel.Prelude.ok.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Core.Rel.rpair, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra]
 ---
-warning: #rel_compile: no `Rel.Prelude.ordered.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
+warning: #rel_compile: no `Rel.Prelude.pairwise.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
 ---
 warning: #rel_compile: no `Rel.Prelude.sort.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff] -/
 #guard_msgs (whitespace := lax) in

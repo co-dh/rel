@@ -45,7 +45,7 @@ def zs : Obj.one ⟶ N.L := z ≫ sort' D
 def es : Obj.one ⟶ N.L := e ≫ sort' D
 /-- p.154 `C sort' = C perm ordered(≤)`, read on `C`'s arrays: each with its image -/
 def graphSort : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, sort' D⟩
-def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ ordered (leq 𝟙)⟩
+def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ pairwise (leq 𝟙)⟩
 
 -- the den simp set closes neither the list append nor the left division these rows unfold to
 /--
