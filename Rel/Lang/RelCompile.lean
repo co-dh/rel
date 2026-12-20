@@ -982,6 +982,9 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
   let at_ (x y : Lean.Expr) : MetaM Unit := do
     unless ← isDefEq x y do fail m!"its object {← instantiateMVars y} is not {← instantiateMVars x}"
   let tm (k : Name) (as : Array Lean.Expr) : Lean.Expr := mkAppN (mkConst k) as
+  -- a subterm whose Lean type is written `X ⟶ Y` (a call, an ascription) fixes the node's objects: they come from the
+  -- Lean term, never from what an enclosing node leaves open (`R \ S` of two calls)
+  if let (``Hom, #[X, Y]) := (← instantiateMVars (← inferType e)).consumeMData.getAppFnArgs then at_ A X; at_ B Y
   if e.getAppFn == c.base then
     let #[k, X, Y] := e.getAppArgs | fail "a read of the valuation with other than three arguments"
     at_ A X; at_ B Y
@@ -1268,7 +1271,8 @@ where
       let ps ← IO.mkRef #[]
       let φ ← parts c i ρb ps (b.instantiate1 i)
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
-      let o ← go { c with ρ := ρb } φ X Y
+      -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
+      let o ← go { c with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size } φ X Y
       let t ← instantiateMVars o.s
       let (``Option.some, #[_, l]) := (← whnf (tm ``Tm.lift #[I, X, Y, t])).getAppFnArgs
         | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
