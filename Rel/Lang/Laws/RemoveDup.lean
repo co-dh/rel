@@ -1,0 +1,282 @@
+module
+public import Mathlib.Data.List.Lex
+public import Mathlib.Order.WithBot
+public import Mathlib.Data.List.Sublists
+public import Rel.Lang.PartyDen
+public import Rel.Lang.Laws.AopA6_6b_SortConcrete
+public import Rel.Lang.Laws.NextGreater
+public meta import Rel.Lang.PartyDen public meta import Rel.Lang.Laws.NextGreater
+@[expose] public section
+
+/-! # Remove duplicate letters (LeetCode 316) on plain lists
+
+The pointwise residue of `Rel/Programs/RemoveDupLetters.lean`: the monotone stack from the left keeps, after each prefix `p` with the letters `L`
+still to come, the least candidate of `p`: a subsequence with no repeat holding every letter of `p` not in `L`,
+least in the lexicographic order of `key`, where a proper prefix comes after (`Least`). At the end `L` is empty. -/
+
+namespace Rel.Prog.RemoveDup
+variable {α : Type} [LinearOrder α]
+
+/-- the key of a list: its letters, then a top, so a proper prefix comes after -/
+def key (z : List α) : List (WithTop α) := z.map (↑) ++ [⊤]
+/-- `z` before `w`: lexicographic, a proper prefix after -/
+def Lt (z w : List α) : Prop := List.Lex (· < ·) (key z) (key w)
+/-- `z` a candidate at the prefix `p` with the letters `L` still to come -/
+def Cand (p : List α) (L : α → Prop) (z : List α) : Prop := z.Sublist p ∧ z.Nodup ∧ ∀ a ∈ p, ¬ L a → a ∈ z
+/-- `st` the least candidate -/
+def Least (p : List α) (L : α → Prop) (st : List α) : Prop := Cand p L st ∧ ∀ z, Cand p L z → st = z ∨ Lt st z
+
+theorem before_trans {x y z : List α} (h1 : Lt x y) (h2 : Lt y z) : Lt x z :=
+  (_root_.lt_trans (α := List (WithTop α)) h1 h2 :)
+theorem before_irrefl (x : List α) : ¬ Lt x x := _root_.lt_irrefl (α := List (WithTop α)) (key x)
+theorem before_asymm {x y : List α} (h1 : Lt x y) (h2 : Lt y x) : False := before_irrefl _ (before_trans h1 h2)
+
+theorem lt_ext (z : List α) (a : α) (z' : List α) : Lt (z ++ a :: z') z := by
+  unfold Lt key
+  simp only [List.map_append, List.map_cons, List.append_assoc, List.cons_append]
+  exact List.Lex.append_left _ (List.Lex.rel (WithTop.coe_lt_top a)) _
+
+theorem lt_diff (u : List α) {a b : α} (h : a < b) (x y : List α) : Lt (u ++ a :: x) (u ++ b :: y) := by
+  unfold Lt key
+  simp only [List.map_append, List.map_cons, List.append_assoc, List.cons_append]
+  exact List.Lex.append_left _ (List.Lex.rel (WithTop.coe_lt_coe.2 h)) _
+
+theorem shape : ∀ (x y : List α), x = y ∨ (∃ b y', y = x ++ b :: y') ∨ (∃ a x', x = y ++ a :: x') ∨
+    ∃ u a b x' y', a ≠ b ∧ x = u ++ a :: x' ∧ y = u ++ b :: y'
+  | [], [] => .inl rfl
+  | [], b :: y => .inr (.inl ⟨b, y, rfl⟩)
+  | a :: x, [] => .inr (.inr (.inl ⟨a, x, rfl⟩))
+  | a :: x, b :: y => by
+    by_cases hab : a = b
+    · subst hab
+      rcases shape x y with rfl | ⟨b', y', rfl⟩ | ⟨a', x', rfl⟩ | ⟨u, a', b', x', y', h, rfl, rfl⟩
+      · exact .inl rfl
+      · exact .inr (.inl ⟨b', y', rfl⟩)
+      · exact .inr (.inr (.inl ⟨a', x', rfl⟩))
+      · exact .inr (.inr (.inr ⟨a :: u, a', b', x', y', h, rfl, rfl⟩))
+    · exact .inr (.inr (.inr ⟨[], a, b, x, y, hab, rfl, rfl⟩))
+
+omit [LinearOrder α] in
+theorem split_sub {p z : List α} {c : α} (h : z.Sublist (p ++ [c])) : z.Sublist p ∨ ∃ z0, z = z0 ++ [c] ∧ z0.Sublist p := by
+  obtain ⟨l1, l2, rfl, h1, h2⟩ := List.sublist_append_iff.1 h
+  rcases List.sublist_singleton.1 h2 with rfl | rfl
+  · exact .inl (by simpa using h1)
+  · exact .inr ⟨l1, rfl, h1⟩
+
+omit [LinearOrder α] in
+theorem cand_keep {p z : List α} {R : α → Prop} {c : α} (hz : z.Sublist p) (h : Cand (p ++ [c]) R z) :
+    Cand p (fun t => t = c ∨ R t) z :=
+  ⟨hz, h.2.1, fun a ha hL => h.2.2 a (List.mem_append_left _ ha) fun h' => hL (.inr h')⟩
+
+omit [LinearOrder α] in
+theorem cand_drop {p z0 : List α} {R : α → Prop} {c : α} (hz : z0.Sublist p) (h : Cand (p ++ [c]) R (z0 ++ [c])) :
+    Cand p (fun t => t = c ∨ R t) z0 := by
+  refine ⟨hz, h.2.1.sublist (List.sublist_append_left _ _), fun a ha hL => ?_⟩
+  have h1 := h.2.2 a (List.mem_append_left _ ha) fun h' => hL (.inr h')
+  rcases List.mem_append.1 h1 with h2 | h2
+  · exact h2
+  · exact absurd (.inl (List.mem_singleton.1 h2)) hL
+
+theorem least_mem {p st : List α} {R : α → Prop} {c : α} (h : Least p (fun t => t = c ∨ R t) st) (hc : c ∈ st) :
+    Least (p ++ [c]) R st := by
+  obtain ⟨⟨hs, hn, hreq⟩, hmin⟩ := h
+  refine ⟨⟨hs.trans (List.sublist_append_left _ _), hn, fun a ha hL => ?_⟩, fun z hz => ?_⟩
+  · rcases List.mem_append.1 ha with ha | ha
+    · by_cases hac : a = c
+      · exact hac ▸ hc
+      · exact hreq a ha fun h' => h'.elim hac hL
+    · exact (List.mem_singleton.1 ha) ▸ hc
+  rcases split_sub hz.1 with hz1 | ⟨z0, rfl, hz0⟩
+  · exact hmin z (cand_keep hz1 hz)
+  have hd := cand_drop hz0 hz
+  have hcz : c ∉ z0 := by
+    have := hz.2.1
+    rw [List.nodup_append] at this
+    exact fun h' => this.2.2 c h' c (List.mem_singleton_self c) rfl
+  have h1 := hmin z0 hd
+  rcases shape st z0 with rfl | ⟨b, y', rfl⟩ | ⟨b, x', rfl⟩ | ⟨u, a, b, x', y', hab, rfl, rfl⟩
+  · exact absurd hc hcz
+  · rcases h1 with h1 | h1
+    · exact absurd h1 (by simp)
+    · exact (before_asymm h1 (lt_ext _ _ _)).elim
+  · rcases lt_trichotomy b c with hbc | rfl | hbc
+    · exact .inr (by simpa using lt_diff z0 hbc x' [])
+    · rcases x' with _ | ⟨a, x''⟩
+      · exact .inl rfl
+      · exact .inr (by simpa using lt_ext (z0 ++ [b]) a x'')
+    · exfalso
+      have hcx : c ∈ x' := by
+        rcases List.mem_append.1 hc with h' | h'
+        · exact absurd h' hcz
+        · rcases List.mem_cons.1 h' with h'' | h''
+          · exact absurd h'' (ne_of_gt hbc).symm
+          · exact h''
+      have hw : Cand p (fun t => t = c ∨ R t) (z0 ++ [c]) :=
+        ⟨(List.Sublist.append (List.Sublist.refl z0) (List.singleton_sublist.2 (List.mem_cons_of_mem _ hcx))).trans hs,
+          hz.2.1, fun a ha hL => List.mem_append_left _ (hd.2.2 a ha hL)⟩
+      rcases hmin _ hw with h2 | h2
+      · simp at h2
+        exact absurd h2.1 (ne_of_gt hbc)
+      · exact before_asymm h2 (by simpa using lt_diff z0 hbc [] x')
+  · rcases lt_or_gt_of_ne hab with hab | hab
+    · exact .inr (by simpa using lt_diff u hab x' (y' ++ [c]))
+    · rcases h1 with h1 | h1
+      · simp at h1; exact absurd h1.1 (ne_of_gt hab)
+      · exact (before_asymm h1 (lt_diff u hab y' x')).elim
+
+theorem least_pop {p m q : List α} {R : α → Prop} {c : α} (h : Least p (fun t => t = c ∨ R t) (m ++ q)) (hc : c ∉ m ++ q)
+    (hq : ∀ t ∈ q, c < t ∧ R t) (hm : ∀ m0 e, m = m0 ++ [e] → ¬ (c < e ∧ R e)) :
+    Least (p ++ [c]) R (m ++ [c]) := by
+  obtain ⟨⟨hs, hn, hreq⟩, hmin⟩ := h
+  have hmp : m.Sublist p := (List.sublist_append_left m q).trans hs
+  have hcm : c ∉ m := fun h' => hc (List.mem_append_left _ h')
+  have hlt : Lt (m ++ [c]) (m ++ q) := by
+    rcases q with _ | ⟨t, q'⟩
+    · simpa using lt_ext m c []
+    · exact lt_diff m (hq t (List.mem_cons_self ..)).1 [] q'
+  refine ⟨⟨hmp.append (List.Sublist.refl [c]), ?_, fun a ha hL => ?_⟩, fun z hz => ?_⟩
+  · rw [List.nodup_append]
+    refine ⟨hn.sublist (List.sublist_append_left _ _), by simp, fun a ha b hb hab => hcm ?_⟩
+    rw [List.mem_singleton.1 hb] at hab
+    exact hab ▸ ha
+  · rcases List.mem_append.1 ha with ha | ha
+    · by_cases hac : a = c
+      · subst hac
+        exact List.mem_append_right _ (List.mem_singleton_self _)
+      · have h1 := hreq a ha fun h' => h'.elim hac hL
+        rcases List.mem_append.1 h1 with h2 | h2
+        · exact List.mem_append_left _ h2
+        · exact absurd (hq a h2).2 hL
+    · exact List.mem_append_right _ ha
+  rcases split_sub hz.1 with hz1 | ⟨z0, rfl, hz0⟩
+  · rcases hmin z (cand_keep hz1 hz) with h1 | h1
+    · exact .inr (h1 ▸ hlt)
+    · exact .inr (before_trans hlt h1)
+  have hd := cand_drop hz0 hz
+  have hcz : c ∉ z0 := by
+    have := hz.2.1
+    rw [List.nodup_append] at this
+    exact fun h' => this.2.2 c h' c (List.mem_singleton_self c) rfl
+  have hnot : Lt z0 (m ++ q) → False := fun h2 => by
+    rcases hmin z0 hd with e | h3
+    · rw [e] at h2
+      exact before_irrefl _ h2
+    · exact before_asymm h3 h2
+  rcases shape m z0 with rfl | ⟨b, y', rfl⟩ | ⟨b, x', rfl⟩ | ⟨u, a, b, x', y', hab, rfl, rfl⟩
+  · exact .inl rfl
+  · rcases lt_trichotomy b c with hbc | rfl | hbc
+    · exfalso
+      rcases q with _ | ⟨t, q'⟩
+      · exact hnot (by simpa using lt_ext m b y')
+      · exact hnot (lt_diff m (hbc.trans (hq t (List.mem_cons_self ..)).1) y' q')
+    · exact absurd (by simp) hcz
+    · exact .inr (by simpa using lt_diff m hbc [] (y' ++ [c]))
+  · rcases lt_trichotomy b c with hbc | rfl | hbc
+    · exact .inr (by simpa using lt_diff z0 hbc (x' ++ [c]) [])
+    · exact absurd (by simp) hc
+    · exfalso
+      obtain ⟨L0, e, hLe⟩ : ∃ L0 e, b :: x' = L0 ++ [e] := by
+        rcases List.eq_nil_or_concat (b :: x') with h | ⟨L0, e, h⟩
+        · simp at h
+        · exact ⟨L0, e, by simpa using h⟩
+      have he : e ∈ b :: x' := by rw [hLe]; simp
+      have hm' := hm (z0 ++ L0) e (by rw [List.append_assoc, ← hLe])
+      have hest : e ∈ z0 ++ b :: x' ++ q := List.mem_append_left _ (List.mem_append_right _ he)
+      have hsub : (z0 ++ [e]).Sublist (z0 ++ b :: x' ++ q) := by
+        rw [List.append_assoc]
+        exact List.Sublist.append (List.Sublist.refl z0) (List.singleton_sublist.2 (List.mem_append_left q he))
+      by_cases her : R e
+      · have hec : e < c := lt_of_le_of_ne (not_lt.1 fun h' => hm' ⟨h', her⟩) fun h' => hc (h' ▸ hest)
+        have hw : Cand p (fun t => t = c ∨ R t) (z0 ++ [e]) :=
+          ⟨hsub.trans hs, hn.sublist hsub, fun a ha hL => List.mem_append_left _ (hd.2.2 a ha hL)⟩
+        rcases hmin _ hw with h2 | h2
+        · have hbe : b = e := by simp at h2; exact h2.1
+          exact _root_.lt_asymm hec (hbe ▸ hbc)
+        · exact before_asymm h2 (by simpa using lt_diff z0 (hec.trans hbc) [] (x' ++ q))
+      · have h3 := hz.2.2 e (List.mem_append_left _ (hs.subset hest)) her
+        rcases List.mem_append.1 h3 with h4 | h4
+        · have := hn
+          rw [List.append_assoc, List.nodup_append] at this
+          exact this.2.2 e h4 e (List.mem_append_left _ he) rfl
+        · exact hc (List.mem_singleton.1 h4 ▸ hest)
+  · rcases lt_or_gt_of_ne hab with hab | hab
+    · exact .inr (by simpa using lt_diff u hab (x' ++ [c]) (y' ++ [c]))
+    · exact (hnot (by simpa using lt_diff u hab y' (x' ++ q))).elim
+
+/-- the least candidate is unique -/
+theorem least_unique {p : List α} {L : α → Prop} {a b : List α} (ha : Least p L a) (hb : Least p L b) : a = b := by
+  rcases ha.2 b hb.1 with h | h
+  · exact h
+  rcases hb.2 a ha.1 with h' | h'
+  · exact h'.symm
+  · exact (before_asymm h h').elim
+
+
+theorem lex_cons_iff {β : Type} {r : β → β → Prop} {a b : β} {l l' : List β} :
+    List.Lex r (a :: l) (b :: l') ↔ r a b ∨ a = b ∧ List.Lex r l l' := by
+  constructor
+  · intro h
+    cases h with
+    | cons h => exact .inr ⟨rfl, h⟩
+    | rel h => exact .inl h
+  · rintro (h | ⟨rfl, h⟩)
+    · exact .rel h
+    · exact .cons h
+
+/-- on lists of one length the order of `key` is the lexicographic one -/
+theorem lex_key : ∀ z w : List α, z.length = w.length → (List.Lex (· < ·) z w ↔ Lt z w)
+  | [], [], _ => by simp [Lt, key, lex_cons_iff]
+  | x :: z, y :: w, h => by
+    simp only [Lt, key, List.map_cons, List.cons_append, lex_cons_iff, WithTop.coe_lt_coe, WithTop.coe_eq_coe]
+    rw [lex_key z w (by simpa using h)]
+    rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+
+omit [LinearOrder α] in
+/-- the candidates at the end all have the letters of `p`, once each -/
+theorem cand_len {p z w : List α} (hz : Cand p (· ∈ ([] : List α)) z) (hw : Cand p (· ∈ ([] : List α)) w) :
+    z.length = w.length :=
+  ((List.perm_ext_iff_of_nodup hz.2.1 hw.2.1).2 fun a =>
+    ⟨fun h => hw.2.2 a (hz.1.subset h) (by simp), fun h => hz.2.2 a (hw.1.subset h) (by simp)⟩).length_eq
+
+/-! ## The den bridge: the rows of `Rel/Programs/RemoveDupLetters.lean` read as `Cand` and `Least` -/
+
+open Rel Rel.Prelude Rel.Lang
+open Rel.Programs.companyParty (subseqIff setifyIff ranNilIff)
+
+/-- `pairwise(Q)` is the coreflexive of the lists `Q`-related from each element to each later one -/
+theorem pairwiseIff {B : Obj} (Q : B ⟶ B) (xs ys : B.L.El) :
+    (pairwise Q : B.L ⟶ B.L) xs ys ↔ xs = ys ∧ xs.Pairwise Q := by
+  refine foldDen_pairwise _ _ _ ranNilIff (fun u x w => ?_) xs ys
+  simp only [ok, cor, dom, snocIff, Relation.Comp, Core.Rel.rdiv_apply, flip, Pi.inf_apply, inf_Prop_eq,
+    Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, «∋», memDen]
+  aesop
+
+/-- `setify setify°` relates the lists with the same letters -/
+theorem setifyEq {B : Obj} (xs ys : B.L.El) :
+    (setify ≫ setify° : B.L ⟶ B.L) xs ys ↔ ∀ a, a ∈ xs ↔ a ∈ ys := by
+  simp only [Relation.Comp, flip, setifyIff, lamDen_iff]
+  constructor
+  · rintro ⟨s, ⟨-, h1⟩, -, h2⟩ a
+    exact (h1 a).symm.trans (h2 a)
+  · intro h
+    obtain ⟨l, hl⟩ := Rel.Lang.lamDen_total (memDen (A := B)) xs xs (fun b hb => hb) (fun b c _ _ e => Obj.key_inj B b c e)
+    obtain ⟨hp, hm⟩ := (lamDen_iff _ _ _).1 hl
+    exact ⟨B.setOf l hp, by rw [Obj.elems_setOf]; exact ⟨hp, hm⟩,
+      by rw [Obj.elems_setOf]; exact ⟨hp, fun b => (hm b).trans (h b)⟩⟩
+
+/-- the candidate row: a subsequence with every letter, no two equal -/
+theorem candIff (xs ys : Obj.long.L.El) :
+    ((subseq ⊓ setify ≫ setify°) ≫ pairwise ((· < ·) ⊔ (· > ·)) : Obj.long.L ⟶ Obj.long.L) xs ys ↔
+      Cand xs (· ∈ ([] : List Int64)) ys := by
+  simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, subseqIff, pairwiseIff, Cand]
+  constructor
+  · rintro ⟨_, ⟨h1, h2⟩, rfl, h3⟩
+    exact And.intro h1 (And.intro (h3.imp fun {a b} (h : a < b ∨ b < a) => h.elim ne_of_lt fun h => (ne_of_lt h).symm)
+      fun a ha _ => ((setifyEq _ _).1 h2 a).1 ha)
+  · rintro ⟨h1, h2, h3⟩
+    exact Exists.intro ys (And.intro (And.intro h1 ((setifyEq xs ys).2 fun a =>
+      ⟨fun ha => h3 a ha (by simp), fun ha => h1.subset ha⟩)) (And.intro rfl (h2.imp fun h => (lt_or_gt_of_ne h : _))))
+
+end Rel.Prog.RemoveDup
