@@ -481,6 +481,18 @@ theorem laterL_unique : ∀ {s : List Int64} {l l' : List (Int64 × Obj.long.P.E
     obtain ⟨R', l2, rfl, hR', h2⟩ := h'
     rw [setify_unique hR hR', laterL_unique h1 h2]
 
+
+theorem guardIff (p : (Obj.long × Obj.long.P).L.El) : guardR p p ↔ ∃ s q, LaterL s (p ++ q) := by
+  have hl : ∀ s l, laterR s l ↔ LaterL s l := laterIff
+  generalize laterR = L' at hl ⊢
+  simp only [ran, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, «prefix», Prog.π₁, Core.Rel.π₁, Core.Rel.graph, catIff, hl]
+  refine Iff.intro (fun h => ?_) (fun h => ?_)
+  · obtain ⟨-, s, ⟨l, hl, q, e, rfl⟩, -⟩ := h
+    exact Exists.intro s (Exists.intro q.2 (e ▸ hl))
+  · obtain ⟨s, q, h⟩ := h
+    exact And.intro trivial (Exists.intro s (And.intro (Exists.intro _ (And.intro h (Exists.intro (p, q) (And.intro rfl rfl))))
+      (Exists.intro _ (And.intro h (Exists.intro (p, q) (And.intro rfl rfl))))))
+
 /-- the stack invariant on a step's input `(st, (c, R))`: `st` is its own least candidate with `c` and `R` to come -/
 def Inv (p : (Obj.long.L × (Obj.long × Obj.long.P)).El) : Prop :=
   Least p.1 (fun t => t = p.2.1 ∨ t ∈ Obj.elems p.2.2) p.1
@@ -516,7 +528,10 @@ def Inv (p : (Obj.long.L × (Obj.long × Obj.long.P)).El) : Prop :=
   exact Exists.intro l (And.intro ((laterIff s l).2 hl) (e ▸ (laterIff s l).2 hl))
 @[rel law] theorem guardLe : guardR ≤ 𝟙 := by
   exact inf_le_left
-@[rel law] theorem guardInit : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → guardR xs xs := by sorry
+@[rel law] theorem guardInit : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → guardR xs xs := by
+  intro xs x h
+  obtain ⟨s, q, h⟩ := (guardIff _).1 h
+  exact (guardIff xs).2 (Exists.intro s (Exists.intro ([x] ++ q) (by simpa using h)))
 @[rel law] theorem beforeTotal : ∀ b c : Obj.long.L.El, List.Nodup b → List.Nodup c → beforeR b c ∨ beforeR c b ∨ b = c := by
   intro b c _ _
   refine (?_ : Lt b c ∨ Lt c b ∨ b = c).imp (beforeIff b c).2 (Or.imp_left (beforeIff c b).2)
@@ -531,13 +546,27 @@ def Inv (p : (Obj.long.L × (Obj.long × Obj.long.P)).El) : Prop :=
 @[rel law] theorem beforeAsymm : ∀ b c : Obj.long.L.El, List.Nodup b → List.Nodup c → beforeR b c → beforeR c b → b = c := by
   intro b c _ _ h h'
   exact (before_asymm ((beforeIff b c).1 h) ((beforeIff c b).1 h')).elim
-@[rel law] theorem foldNodup : ∀ xs, guardR xs xs → ∀ u, (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs u → List.Nodup u := by sorry
+@[rel law] theorem foldNodup : ∀ xs, guardR xs xs → ∀ u, (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs u → List.Nodup u := by
+  intro xs hg u hu
+  obtain ⟨s, q, h⟩ := (guardIff xs).1 hg
+  exact ((foldCand xs q (Exists.intro s h) u).1 hu).2.1
 @[rel law] theorem greedyMono : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u u' c,
     (Λ ⦇nil, GstepR⦈ ≫ est beforeR) xs u → (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs u' → beforeR u u' →
       GstepR (u', x) c → ∃ c', GstepR (u, x) c' ∧ (beforeR ⊔ 𝟙) c' c := by sorry
-@[rel law] theorem nilLam : ∃ ys, lamDen (nil : Obj.one ⟶ Obj.long.L) () ys := by sorry
-@[rel law] theorem GstepLam : ∀ p, ∃ ys, lamDen GstepR p ys := by sorry
-@[rel law] theorem foldLam : ∀ xs, guardR xs xs → ∃ ys, lamDen (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs ys := by sorry
+@[rel law] theorem nilLam : ∃ ys, lamDen (nil : Obj.one ⟶ Obj.long.L) () ys := by
+  refine Rel.Lang.lamDen_total (A := Obj.one) (B := Obj.long.L) _ () [([] : List Int64)] (fun b hb => ?_) (fun b c hb hc _ => ?_)
+  · rw [(nilIff (B := Obj.one) (C := Obj.long) () b).1 hb]; exact List.mem_singleton_self _
+  · rw [(nilIff (B := Obj.one) (C := Obj.long) () b).1 hb, (nilIff (B := Obj.one) (C := Obj.long) () c).1 hc]
+@[rel law] theorem GstepLam : ∀ p, ∃ ys, lamDen GstepR p ys := by
+  intro p
+  obtain ⟨z, c, R⟩ := p
+  exact Rel.Lang.lamDen_total _ _ (z ++ [c]).sublists (fun b hb => List.mem_sublists.2 ((GstepIff z c R b).1 hb).1)
+    (fun b c' _ _ e => Obj.key_inj _ b c' e)
+@[rel law] theorem foldLam : ∀ xs, guardR xs xs → ∃ ys, lamDen (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs ys := by
+  intro xs hg
+  obtain ⟨s, q, h⟩ := (guardIff xs).1 hg
+  exact Rel.Lang.lamDen_total _ _ (xs.map Prod.fst).sublists
+    (fun b hb => List.mem_sublists.2 ((foldCand xs q (Exists.intro s h) b).1 hb).1) (fun b c' _ _ e => Obj.key_inj _ b c' e)
 @[rel law] theorem stackInv : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u,
     (⦇nil, Λ GstepR ≫ est beforeR⦈ : _ ⟶ Obj.long.L) xs u → Inv (u, x) := by sorry
 @[rel law] theorem stackStep : ∀ p, Inv p → ∀ c, (Λ GstepR ≫ est beforeR) p c ↔ stepR p c := by sorry
