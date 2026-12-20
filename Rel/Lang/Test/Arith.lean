@@ -41,7 +41,7 @@ def ten : M ⟶ M := M.U ≫ (⊤ : M ⟶ M) ≫ {(10, 10)}
 def dg : M ⟶ M := dom («<» M.U ≫ ({(10, 10)} : M ⟶ M))
 def op : M × M ⟶ M := pair (pair π₁ (π₁ ≫ ten) ≫ Row.times) (π₂ ≫ dg) ≫ plus
 def x : Obj.one ⟶ M := {((), 107)}
-def r : Obj.one ⟶ K.L := Λ (⊤ : Obj.one ⟶ K) ≫ elems
+def r : Obj.one ⟶ K.L := Λ ((⊤ : Obj.one ⟶ K) ≫ K.U) ≫ elems
 def nz : M ⟶ M := M.U - {(0, 0)}
 def step : M × M.L ⟶ M × M.L :=
   pair (π₁ ≫ {(0, 0)}) π₂ ⊔ pair (π₁ ≫ nz ≫ op° ≫ π₁) (pair (π₁ ≫ nz ≫ op° ≫ π₂) π₂ ≫ cons)

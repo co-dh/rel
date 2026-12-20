@@ -10,13 +10,15 @@ Branch worktree-agent-a69e2c342235fc27e, base 19a04ff (DEN-G).
   `lam (top uni)`: the source must write ⊤'s target universe) and NOT PartyCalc partySetL.
   Elab.pfOfExp: X i counts only the open positions, so μ(G(B))'s recursion is X 0 (FixTree.leafV).
   Prim.den_of_sym and Prim.den_setify moved into Den (from JoinSound, PreludeRows).
-- Sources write the universe a whole-table run reads: Tardy.X, literals.lx (`K.U ≫ Λ … ≫ elems`).
+- Sources write the universe a whole-table run reads: Tardy.X, literals.lx (`K.U ≫ Λ … ≫ elems`), Arith.r
+  (`Λ(⊤ ≫ K.U)`); Arith r runs, ds fails next (nil read by its definition).
+- 5ca4032 Plan: closeOne runs a term that needs keys behind Tm.guard (R × S of closed operands behind prodUni);
+  Literals green.
 
 ## Left
-- Knapsack.X = K.U ≫ Λ … ≫ elems (edited, uncommitted): KnapsackDen xInvP, xLam, knapLamX must follow
-  (knapLamX: Λ(X F) = X ΛF is false once dom X = K.U; true with est R after).
-- Literals pl..mn: `(Z.U × Z.U) ≫ op ≫ Z.U` needs keys: plan rule closing `⟨π₁R, π₂S⟩` (R, S closed) by
-  `Tm.prodUni (dom R) (dom S)` (law Tm.prodUni_dom_comp_den), at the top (closeOne), not inside.
+- Knapsack.X = K.U ≫ Λ … ≫ elems (reverted, not committed): the run then passes X, but KnapsackDen xInvP, xLam and
+  knapLamX must follow; knapLamX `Λ(X F) = X ΛF` is false once dom X = K.U, true as `Λ(X F) est R = X ΛF est R`
+  (Laws/Prog lamSimpleEst, stated only at S : Y ⟶ long, generalised to any B).
 - Tardy pens/chosen, Knapsack kept/knap/specFold/specSeq: plan reads prelude words by their definitions (cat° as
   conv(meet…≫outr), nil as Λ…setify elems, snoc as a pair) where the build uses rows (uncat, nil, snoc): DEN-T3 class.
   Diff /data/tmp/densteps/g2-3.diff.
