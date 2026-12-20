@@ -31,7 +31,7 @@ Lean kernel 检查的是两侧实际 elaboration 后的 `Tm.den` 的等式或包
   [证明来源], [`by lemma`：Lean 定理的类型与目标核对（`certify`）。calc 的一步引用已有证明常量的 theorem（`certifyCalc`）。], [`using`：前提只能取自 theorem 的 `if` 假设，没有 `using` 语法。],
   [缺证明时], [calc 中无法认证的步骤列入 `n.proof.unproved`，附原因，不报错。`by lemma` 的类型不符是 elaboration 错误，不发出可执行定义。], [`rel_program` 在缺证明时拒绝 elaborate：未实现，没有 `by` 也没有 calc 的 `theorem` 照常通过（见 9.10 表）。],
   [测试], [`test A = B`：语法同 `check A = B`，由运行两侧判定，与 `check` 共用 `checkOf`。具体输入比较只作测试，不作程序的断言。无 `by` 的 `check` 是 elaboration 错误：`check at line L, col C states a claim with no proof: add `by <lemma>`, or write it as `test``。], [],
-  [运行判定失败], [`test` 或带 `by` 的 `check` 不成立，或某项求值抛错，是 `rel_program` 的 elaboration 错误，信息含程序名、断言文本与两侧的值（`Expand.failures` 在 `emit` 内求值）。没有 `n.failures`、`n.ok`，也没有 `#guard n.ok`。], [],
+  [运行判定失败], [`test` 或带 `by` 的 `check` 不成立，或某个 `print` 或 `check` 一侧求值抛错，是 `rel_program` 的 elaboration 错误，信息含程序名、断言文本与两侧的值（`Expand.failures` 在 `emit` 内求值）。闭定义在 elaboration 时不运行，只由读它的 `#guard`、`check`、`print` 或 `main` 运行（owner 12-20 A）。没有 `n.failures`、`n.ok`，也没有 `#guard n.ok`。], [],
 )
 
 9.8：用户可写 `Λ(R)`，定义为 `(𝟙÷∋)E(R)`；Mss 与 Prelude 的等式写显式复合。
