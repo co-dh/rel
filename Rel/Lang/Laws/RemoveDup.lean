@@ -702,8 +702,82 @@ theorem estStep (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : O
   rcases (least_step hLu).2 c hcz with h | h
   · exact (supOneIff _ _ _).2 (Or.inr h)
   · exact (supOneIff _ _ _).2 (Or.inl ((beforeIff _ _).2 h))
+
+/-- `pop` read pointwise: the stack without its top run of letters above `c` still to come -/
+theorem popIff (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (m : Obj.long.L.El) :
+    popR (u, (c, R)) m ↔ m = pop u c (· ∈ Obj.elems R) := by
+  simp only [Relation.Comp, flip, catIff, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair,
+    dom, Pi.inf_apply, inf_Prop_eq, cor, Core.Rel.rdiv_apply, Pi.sup_apply, sup_Prop_eq, «∋», Rel.Lang.memDen,
+    Prog.elems, Rel.Lang.elemsDen, Rel.Lang.listMem, Pi.sdiff_apply, sdiff_eq, Pi.compl_apply, compl_iff_not, last, snocIff]
+  simp
+  refine Iff.intro (fun h => ?_) (fun h => ?_)
+  · obtain ⟨q, hst, hq, hm⟩ := h
+    exact pop_unique hst hq fun m0 e he h' => hm m0 e he h'.1 h'.2 m0 he h'.1 h'.2
+  · obtain ⟨q, hst, hq, hm⟩ := pop_split u c (· ∈ Obj.elems R)
+    subst h
+    exact Exists.intro q (And.intro hst (And.intro hq fun m0 e he h1 h2 _ _ _ => (hm m0 e he (And.intro h1 h2)).elim))
+
+/-- `step` read pointwise -/
+theorem stepIff (u : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : Obj.long.L.El) :
+    stepR (u, (c, R)) w ↔ w = stepF u c (· ∈ Obj.elems R) := by
+  have hp : ∀ m, popR (u, (c, R)) m ↔ m = pop u c (· ∈ Obj.elems R) := popIff u c R
+  generalize popR = P at hp ⊢
+  simp only [Relation.Comp, flip, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair,
+    dom, Pi.inf_apply, inf_Prop_eq, Pi.sup_apply, sup_Prop_eq, «∋», Rel.Lang.memDen, Rel.Lang.listMem, Pi.sdiff_apply,
+    sdiff_eq, Pi.compl_apply, compl_iff_not, snocIff]
+  simp [hp, stepF]
+  by_cases hc : c ∈ u <;> simp [hc]
+
+/-- the greedy fold keeps the least candidate of each guarded prefix -/
+theorem foldLeast (ys : (Obj.long × Obj.long.P).L.El) : ∀ (zs : (Obj.long × Obj.long.P).L.El),
+    (∃ s, LaterL s (ys ++ zs)) → ∀ u, (⦇nil, Λ GstepR ≫ est beforeR⦈ : _ ⟶ Obj.long.L) ys u →
+      Least (ys.map Prod.fst) (· ∈ zs.map Prod.fst) u := by
+  induction ys using List.reverseRecOn with
+  | nil =>
+    intro zs _ u hu
+    simp only [foldL] at hu
+    rw [Rel.Lang.foldDen_empty] at hu
+    simp [ran, Relation.Comp, flip, nilIff] at hu
+    subst hu
+    exact And.intro (And.intro (List.Sublist.refl _) (And.intro List.nodup_nil fun a ha => (List.not_mem_nil ha).elim))
+      fun z hz => Or.inl (List.sublist_nil.1 hz.1).symm
+  | append_singleton ys y ih =>
+    intro zs hs w hw
+    obtain ⟨c, R⟩ := y
+    obtain ⟨s, hs⟩ := hs
+    have hs' : LaterL s (ys ++ ((c, R) :: zs)) := by simpa using hs
+    have hR := laterL_split hs' ys c R zs rfl
+    have hL : (· ∈ ((c, R) :: zs).map Prod.fst) = fun t => t = c ∨ t ∈ Obj.elems R :=
+      funext fun t => by simp [setifyMem hR t]
+    have hL' : (fun t => t ∈ Obj.elems R) = (· ∈ zs.map Prod.fst) := funext fun t => propext (setifyMem hR t)
+    simp only [foldL] at hw ih
+    rw [Rel.Lang.foldDen_snoc] at hw
+    obtain ⟨u, hu, hw⟩ := hw
+    have hLu := ih ((c, R) :: zs) (Exists.intro s hs') u hu
+    rw [hL] at hLu
+    have hst := least_step hLu
+    have hw' := least_unique ((estStep u c R w).1 hw)
+      (least_sub hst (step_cand hLu) fun z hz => (cand_snoc _ _ _ _).2 (Exists.intro u (And.intro hLu.1 hz)))
+    rw [hw', List.map_append, List.map_singleton, ← hL']
+    exact hst
+
 @[rel law] theorem stackInv : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u,
-    (⦇nil, Λ GstepR ≫ est beforeR⦈ : _ ⟶ Obj.long.L) xs u → Inv (u, x) := by sorry
-@[rel law] theorem stackStep : ∀ p, Inv p → ∀ c, (Λ GstepR ≫ est beforeR) p c ↔ stepR p c := by sorry
+    (⦇nil, Λ GstepR ≫ est beforeR⦈ : _ ⟶ Obj.long.L) xs u → Inv (u, x) := by
+  intro xs x hg u hu
+  obtain ⟨cx, R⟩ := x
+  obtain ⟨s, q, hs⟩ := (guardIff _).1 hg
+  have hs' : LaterL s (xs ++ ((cx, R) :: q)) := by simpa using hs
+  have hR := laterL_split hs' xs cx R q rfl
+  have hL : (· ∈ ((cx, R) :: q).map Prod.fst) = fun t => t = cx ∨ t ∈ Obj.elems R :=
+    funext fun t => by simp [setifyMem hR t]
+  have h := foldLeast xs _ (Exists.intro s hs') u hu
+  rw [hL] at h
+  exact least_self h
+@[rel law] theorem stackStep : ∀ p, Inv p → ∀ c, (Λ GstepR ≫ est beforeR) p c ↔ stepR p c := by
+  intro p hI w
+  obtain ⟨u, cx, R⟩ := p
+  refine (estStep u cx R w).trans (Iff.trans ?_ (stepIff u cx R w).symm)
+  have hst := least_step (p := u) (st := u) hI
+  exact Iff.intro (fun h => least_unique h hst) fun h => h ▸ hst
 
 end Rel.Prog.RemoveDup
