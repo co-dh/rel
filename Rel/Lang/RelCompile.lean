@@ -1432,6 +1432,15 @@ meta def addDen (d : Name) (src : Src) : MetaM Unit := do
     return (← mkForallFVars xs (← mkEq p r), ← mkLambdaFVars xs pf)
   addDecl (.thmDecl { name := d ++ `den, levelParams := [], type := ty, value := v })
 
+/-- `some generic` for a relation definition `d` (a `Hom`), `none` for any other constant. A definition generic in an
+    object has no run term until the object is known: it gets its `den` where a program instantiates it at a closed
+    object, so only a closed one owes a `d.den` (owner). -/
+meta def homGeneric? (d : Name) : MetaM (Option Bool) := do
+  let some (.defnInfo i) := (← getEnv).find? d | return none
+  forallTelescope i.type fun xs t => do
+    unless t.consumeMData.isAppOf ``Hom do return none
+    return some (← xs.anyM fun x => return (← whnfR (← inferType x)).isConstOf ``Obj)
+
 /-- Each relation definition of `ds`, in order, read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`) and given
     its `d.den` (`addDen`); an earlier one is cited at its calls. The definitions no rule reads, each with the error. -/
 meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × MessageData)) := do
@@ -1546,6 +1555,17 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
       return some (short c, Embed.identSpan b e c)
     let some r ← findDeclarationRanges? c | return none
     return some (short c, Embed.identSpan (fm.ofPosition r.selectionRange.pos) (fm.ofPosition r.selectionRange.endPos) c)
+  -- `REL_DEN_GAPS=<dir>` (measurement): `<dir>/<module>.tsv` gets `program⇥kind⇥name⇥why` for each definition owing
+  -- an `X.den` (`homGeneric?`): `own` their number, then one `den`, `gap` (reify read none) or `left` (left out) each
+  let gapLog ← match ← IO.getEnv "REL_DEN_GAPS" with
+    | some d => some <$> IO.FS.Handle.mk s!"{d}/{env.mainModule}.tsv" .append
+    | none => pure none
+  let note (kind : String) (c : Name) (why : MessageData) : CommandElabM Unit := do
+    let some h := gapLog | return
+    unless (← liftTermElabM (Reify.homGeneric? c)) == some false do return
+    h.putStrLn s!"{stx[1].getId}\t{kind}\t{c}\t{(← why.toString).replace "\n" " "}"
+  if let some h := gapLog then
+    h.putStrLn s!"{stx[1].getId}\town\t{(← own.filterM fun c => return (← liftTermElabM (Reify.homGeneric? c)) == some false).length}\t"
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
@@ -1554,6 +1574,8 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`); one no rule reads is an error at it
     for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
       logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
+      note "gap" c why
+    for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     if (← IO.getEnv "REL_PLAN_DIFF").isSome then liftTermElabM (Reify.planDiff ((← getCurrNamespace) ++ stx[1].getId))
     return true
   let s ← get
@@ -1562,12 +1584,12 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   let mut keep : List Name := []
   let mut defs : List (String × List String) := []
   for c in own do
-    let d ← try liftTermElabM (decl ps c) catch e => do logErrorAt (← declRef c) e.toMessageData; continue
+    let d ← try liftTermElabM (decl ps c) catch e => do logErrorAt (← declRef c) e.toMessageData; note "left" c e.toMessageData; continue
     let some (.defn _ n pms b _) := d | keep := keep ++ [c]; continue
     -- a parameter's name is no declaration, though one of the program may share it (`spec (ok)` beside `ok`)
     let ns := (match b with | .rel e => e.names | .test e f => e.names ++ f.names).filter fun m => !pms.any (·.name == m)
     if let some m := ns.find? fun m => (own.takeWhile (· != c)).any (short · == m) && !defs.any (·.1 == m) && !keep.any (short · == m) then
-      logErrorAt (← declRef c) m!"#rel_compile: `{c}` names `{m}`, which is left out"; continue
+      logErrorAt (← declRef c) m!"#rel_compile: `{c}` names `{m}`, which is left out"; note "left" c m!"names {m}, left out"; continue
     -- the definitions `c` reaches, with every object and statement: the program `c` is tried in
     let rec reach (k : Nat) (seen : List String) : List String := match k with
       | 0 => seen
@@ -1581,7 +1603,11 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
       catch e => pure [← e.toMessageData.toString]
     set s
     if errs.isEmpty then keep := keep ++ [c]; defs := defs ++ [(n, ns)]
-    else logErrorAt (← declRef c) m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
-  discard <| compile keep
+    else
+      logErrorAt (← declRef c) m!"#rel_compile: `{c}`: {String.intercalate "; " errs.eraseDups}"
+      note "left" c m!"{String.intercalate "; " errs.eraseDups}"
+  -- a program whose compile still fails reaches no reify: each kept definition is left out with that failure
+  let ok ← try compile keep catch ex => do logException ex; pure false
+  unless ok do for c in keep do note "left" c m!"the program's compile failed with the rest kept"
 
 end Rel.Lang.Compile
