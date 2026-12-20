@@ -9,6 +9,7 @@ public import Rel.Lang.Laws.Absorb
 public import Rel.Lang.Laws.Map
 public import Rel.Lang.Laws.EstUnion
 public import Rel.Lang.Laws.Bag
+public import Rel.Lang.Laws.LamTotal
 public import Mathlib.Data.List.Sections public meta import Rel.Lang.Hom public meta import Rel.Core.Allegory public meta import Rel.Core.Power public meta import Rel.Lang.RelAttr public meta import Rel.Lang.Laws.Power public meta import Rel.Lang.Laws.FoldUP public meta import Rel.Lang.Laws.AopA5_3 public meta import Rel.Lang.Laws.Absorb public meta import Rel.Lang.Laws.Map public meta import Rel.Lang.Laws.EstUnion public meta import Rel.Lang.Laws.Bag public meta import Mathlib.Data.List.Sections public import Rel.Core.Along public meta import Rel.Core.Along @[expose] public section
 /-! Laws the `Rel.Prelude` calc rows cite, stated on `A ⟶ B = Rel A.El B.El` in the words of `Rel.Lang.Hom`.
 A Mathlib or `Rel.Core` lemma joins by `attribute [rel law]`; a missing one is its own point-free lemma here, outside
@@ -266,6 +267,10 @@ theorem lamBoundEntire {R : A ⟶ B} (hb : ∀ a, ∃ l : List B.El, ∀ b, R a 
 @[rel law] theorem lamLongEntire (R : A ⟶ Obj.long) : dom (Λ R) = 𝟙 :=
   lamBoundEntire fun _ => ⟨(List.range (2 ^ 64)).map fun n => (UInt64.ofNat n).toInt64, fun b _ => List.mem_map.2
     ⟨b.toUInt64.toNat, List.mem_range.2 (UInt64.toNat_lt_size _), by simp⟩⟩
+
+/-- `dom(Λ(R)) = 𝟙` for every `R` into a flat object: its elements lie in one list (`Obj.fin_of_flat`). -/
+@[rel law] theorem lamFlatEntire (hB : B.flat = true) (R : A ⟶ B) : dom (Λ R) = 𝟙 :=
+  lamBoundEntire fun _ => (Rel.Lang.Obj.fin_of_flat B hB).imp fun _ hl b _ => hl b
 
 /-- `dom(Λ(R)) = 𝟙` bounds the `R`-images of each point by the array of its set. -/
 theorem lamDomBound {R : A ⟶ B} (h : dom (Λ R) = 𝟙) (a : A.El) : ∃ l : List B.El, ∀ b, R a b → b ∈ l := by
