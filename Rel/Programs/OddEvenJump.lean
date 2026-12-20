@@ -45,6 +45,17 @@ theorem candLex (c : I ⟶ A) : cand c = (· < ·) ⊓ keyLt c :=
         rel_step [] (inf_of_le_right (inf_le_right (a := c ≫ c°) (b := (· < · : I ⟶ I))))
     _ = (· < ·) ⊓ keyLt c := by
         rel_step [keyLt] (inf_sup_left (α := I ⟶ I) (· < ·) (c ≫ (· < ·) ≫ c°) (c ≫ c° ⊓ (· < ·)))
+
+/-- `iasc` numbers the keys in order: the least later key is the least later rank -/
+theorem ascTransport (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) :
+    Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) =
+      (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c :=
+  calc Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c)
+      = Λ ((· < ·) ⊓ (iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) ≫ est ((iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) := by
+        rel_step [keyLt] (iascKey I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
+    _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
+        rel_step [] (lamEstConj (iasc I.U c)° (iascInj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
+          (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (· < ·) (· < ·) (· < ·))
 /-- the jump: the least index among the candidates of least value, i.e. the least `(c j, j)` -/
 def jump (c : I ⟶ A) : I ⟶ I := Λ (cand c ⊓ (Λ (cand c ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·)
 /-- the last index of `a` -/
@@ -73,7 +84,7 @@ theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) =
         rel_step [jump] (candLex c)
     _ = Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by rel_step [keyLt] (estLex c hc)
     _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
-        rel_step [keyLt] (ascTransport I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
+        rel_step [] (ascTransport c hc hr)
     _ = nxt (iasc I.U c) := by
         rel_step [firstAbove] (nxtSpec (iasc I.U c) (iascSimple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (iascInj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc))
 
