@@ -20,11 +20,11 @@ abbrev D : Obj := Obj.long
 def D.U : D ⟶ D := range 0 2
 def A : V ⟶ V := {(V.y, V.x)}
 def e : D ⟶ D := {(0, 0), (1, 1), (2, 2)}
-def s : V ⟶ D := ⊤
+def s : V ⟶ D := V.U ≫ ⊤ ≫ D.U
 def t : V ⟶ D := {(V.x, 0), (V.x, 1), (V.x, 2), (V.y, 0), (V.y, 2)}
 def st : V ⟶ D := s ⊓ t
-def uV : V ⟶ V := 𝟙
-def uD : D ⟶ D := 𝟙
+def uV : V ⟶ V := V.U
+def uD : D ⟶ D := D.U
 def z₁ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ (t ⊓ A \ (Z ≫ e))
 def z₂ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ A \ (Z ≫ e) ⊓ t
 def z₃ : V ⟶ D := Core.Rel.nu fun Z => st ⊓ A \ (Z ≫ e)

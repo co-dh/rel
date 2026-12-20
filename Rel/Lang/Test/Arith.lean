@@ -37,7 +37,7 @@ abbrev M : Obj := Obj.long
 def M.U : M ⟶ M := range 0 199
 abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 200 203
-def ten : M ⟶ M := (⊤ : M ⟶ M) ≫ {(10, 10)}
+def ten : M ⟶ M := M.U ≫ (⊤ : M ⟶ M) ≫ {(10, 10)}
 def dg : M ⟶ M := dom («<» M.U ≫ ({(10, 10)} : M ⟶ M))
 def op : M × M ⟶ M := pair (pair π₁ (π₁ ≫ ten) ≫ Row.times) (π₂ ≫ dg) ≫ plus
 def x : Obj.one ⟶ M := {((), 107)}
@@ -52,7 +52,7 @@ def ds : Obj.one ⟶ M.L := r ≫ ⦇x ≫ pair 𝟙 nil, π₁ ≫ step⦈ ≫ 
 abbrev X : Obj := Obj.long
 def X.U : X ⟶ X := range 0 1
 def As : X.L ⟶ X.L :=
-  ran (Λ (⊤ : Obj.one ⟶ X) ≫ elems ≫ (⦇(⊤ : Obj.one ⟶ Obj.one) ≫ nil, (π₁ ⊔ pair π₁ ⊤ ≫ snoc : X.L × X ⟶ X.L)⦈ : X.L ⟶ X.L))
+  ran (Λ ((⊤ : Obj.one ⟶ X) ≫ X.U) ≫ elems ≫ (⦇(⊤ : Obj.one ⟶ Obj.one) ≫ nil, (π₁ ⊔ pair π₁ (⊤ ≫ X.U) ≫ snoc : X.L × X ⟶ X.L)⦈ : X.L ⟶ X.L))
 
 #rel_compile prog
 
