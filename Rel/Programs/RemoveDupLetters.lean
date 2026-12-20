@@ -62,7 +62,7 @@ theorem derive : spec = rdl := calc
 
 def s0 : Obj.one ⟶ A.L := {((), [2, 1, 0, 2, 3, 2, 1, 2])}
 def prog0 : Obj.one ⟶ A.L := s0 ≫ rdl
-def s1 : Obj.one ⟶ A.L := {((), [1, 0, 2, 1, 2])}
+def s1 : Obj.one ⟶ A.L := {((), [1, 2, 0, 1, 2])}
 def prog1 : Obj.one ⟶ A.L := s1 ≫ rdl
 def s2 : Obj.one ⟶ A.L := {((), [0, 1, 0, 2, 1])}
 def prog2 : Obj.one ⟶ A.L := s2 ≫ rdl
