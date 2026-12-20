@@ -305,6 +305,29 @@ set_option quotPrecheck false in
 local notation "stepR" => ((dom (π₁ ≫ «∋» ⊓ π₂ ≫ π₁) ≫ π₁ ⊔ (𝟙 - dom (π₁ ≫ «∋» ⊓ π₂ ≫ π₁)) ≫ ⟨popR, π₂ ≫ π₁⟩ ≫ snoc) :
   Obj.long.L × (Obj.long × Obj.long.P) ⟶ Obj.long.L)
 
+
+theorem catIff {C : Obj} (p : (C.L × C.L).El) (zs : C.L.El) : (cat : C.L × C.L ⟶ C.L) p zs ↔ zs = p.1 ++ p.2 :=
+  catRP_iff p.1 p.2 zs
+
+/-- `before` read pointwise: `Lt`, the lexicographic order with a proper prefix after -/
+theorem beforeIff (z w : Obj.long.L.El) : beforeR z w ↔ Lt z w := by
+  simp only [Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, catIff, Prog.prod, Core.Rel.rprodMap, Core.BiRelator.prod,
+    Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair, dom, Pi.inf_apply, inf_Prop_eq,
+    cons, Pi.top_apply]
+  simp
+  refine Iff.intro (fun h => ?_) (fun h => ?_)
+  · rcases h with ⟨u, a, ⟨x, rfl⟩, b, hab, y, rfl⟩ | ⟨a, x, rfl⟩
+    · exact lt_diff u hab x y
+    · exact lt_ext w a x
+  · rcases shape z w with rfl | ⟨b, y, rfl⟩ | ⟨a, x, rfl⟩ | ⟨u, a, b, x, y, hab, rfl, rfl⟩
+    · exact (before_irrefl _ h).elim
+    · exact (before_asymm h (lt_ext z b y)).elim
+    · exact Or.inr (Exists.intro a (Exists.intro x rfl))
+    · rcases lt_or_gt_of_ne hab with hlt | hgt
+      · exact Or.inl (Exists.intro u (Exists.intro a (And.intro (Exists.intro x rfl)
+          (Exists.intro b (And.intro hlt (Exists.intro y rfl))))))
+      · exact (before_asymm h (lt_diff u hgt y x)).elim
+
 /-- the stack invariant on a step's input `(st, (c, R))`: `st` is its own least candidate with `c` and `R` to come -/
 def Inv (p : (Obj.long.L × (Obj.long × Obj.long.P)).El) : Prop :=
   Least p.1 (fun t => t = p.2.1 ∨ t ∈ Obj.elems p.2.2) p.1
@@ -323,16 +346,34 @@ theorem GstepIff (z : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : 
   · exact or_iff_not_imp_right
 
 /-- on the candidates, all of one length, `<` is `before` -/
-@[rel law] theorem candSwap : candR° ≫ candR ⊓ (· < ·) = candR° ≫ candR ⊓ beforeR := by sorry
+@[rel law] theorem candSwap : candR° ≫ candR ⊓ (· < ·) = candR° ≫ candR ⊓ beforeR := by
+  funext z w
+  simp only [Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+  refine propext (and_congr_right fun h => ?_)
+  obtain ⟨s, hz, hw⟩ := h
+  have hl := cand_len ((candIff s z).1 hz) ((candIff s w).1 hw)
+  rw [beforeIff, ← lex_key z w hl]
+  exact List.lt_iff_lex_lt (l := (z : List Int64)) (l' := w)
 /-- the candidates as a left fold over the letters with their later sets -/
 @[rel law] theorem candFold : candR = laterR ≫ ⦇nil, GstepR⦈ := by sorry
 @[rel law] theorem laterSimple : laterR° ≫ laterR ≤ 𝟙 := by sorry
 @[rel law] theorem laterEntire : dom laterR = 𝟙 := by sorry
 @[rel law] theorem guardLe : guardR ≤ 𝟙 := by sorry
 @[rel law] theorem guardInit : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → guardR xs xs := by sorry
-@[rel law] theorem beforeTotal : ∀ b c : Obj.long.L.El, List.Nodup b → List.Nodup c → beforeR b c ∨ beforeR c b ∨ b = c := by sorry
-@[rel law] theorem beforeTrans : ∀ b c d : Obj.long.L.El, List.Nodup b → List.Nodup c → List.Nodup d → beforeR b c → beforeR c d → beforeR b d := by sorry
-@[rel law] theorem beforeAsymm : ∀ b c : Obj.long.L.El, List.Nodup b → List.Nodup c → beforeR b c → beforeR c b → b = c := by sorry
+@[rel law] theorem beforeTotal : ∀ b c : Obj.long.L.El, List.Nodup b → List.Nodup c → beforeR b c ∨ beforeR c b ∨ b = c := by
+  intro b c _ _
+  refine (?_ : Lt b c ∨ Lt c b ∨ b = c).imp (beforeIff b c).2 (Or.imp_left (beforeIff c b).2)
+  rcases shape b c with rfl | ⟨a, y, rfl⟩ | ⟨a, x, rfl⟩ | ⟨u, a, a', x, y, hab, rfl, rfl⟩
+  · exact Or.inr (Or.inr rfl)
+  · exact Or.inr (Or.inl (lt_ext b a y))
+  · exact Or.inl (lt_ext c a x)
+  · exact (lt_or_gt_of_ne hab).elim (fun h => Or.inl (lt_diff u h x y)) fun h => Or.inr (Or.inl (lt_diff u h y x))
+@[rel law] theorem beforeTrans : ∀ b c d : Obj.long.L.El, List.Nodup b → List.Nodup c → List.Nodup d → beforeR b c → beforeR c d → beforeR b d := by
+  intro b c d _ _ _ h h'
+  exact (beforeIff b d).2 (before_trans ((beforeIff b c).1 h) ((beforeIff c d).1 h'))
+@[rel law] theorem beforeAsymm : ∀ b c : Obj.long.L.El, List.Nodup b → List.Nodup c → beforeR b c → beforeR c b → b = c := by
+  intro b c _ _ h h'
+  exact (before_asymm ((beforeIff b c).1 h) ((beforeIff c b).1 h')).elim
 @[rel law] theorem foldNodup : ∀ xs, guardR xs xs → ∀ u, (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs u → List.Nodup u := by sorry
 @[rel law] theorem greedyMono : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u u' c,
     (Λ ⦇nil, GstepR⦈ ≫ est beforeR) xs u → (⦇nil, GstepR⦈ : _ ⟶ Obj.long.L) xs u' → beforeR u u' →
@@ -343,5 +384,50 @@ theorem GstepIff (z : Obj.long.L.El) (c : Obj.long.El) (R : Obj.long.P.El) (w : 
 @[rel law] theorem stackInv : ∀ xs x, guardR (xs ++ [x]) (xs ++ [x]) → ∀ u,
     (⦇nil, Λ GstepR ≫ est beforeR⦈ : _ ⟶ Obj.long.L) xs u → Inv (u, x) := by sorry
 @[rel law] theorem stackStep : ∀ p, Inv p → ∀ c, (Λ GstepR ≫ est beforeR) p c ↔ stepR p c := by sorry
+
+/-- `tails` read pointwise: the suffixes, longest first -/
+theorem tailsIff {B : Obj} : ∀ (s : B.L.El) (t : B.L.L.El), (tails : B.L ⟶ B.L.L) s t ↔ t = s.tails
+  | [], t => by
+    simp only [tails, foldR]
+    rw [Rel.Lang.foldrDen_empty]
+    simp only [Λ_elems, ran, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip, nilIff]
+    simp only [exists_eq_left, exists_eq_left', and_self, Rel.Lang.lamDen_id_iff (A := B.L)]
+    simp
+  | x :: s, t => by
+    have ih := tailsIff s
+    simp only [tails, foldR] at ih ⊢
+    rw [Rel.Lang.foldrDen_cons]
+    simp only [ih]
+    simp only [Relation.Comp, pair, Core.Rel.rpair, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, cons, «at»]
+    cases s <;> simp
+
+theorem tails_ne {β : Type} (s : List β) : s.tails ≠ [] := by cases s <;> simp [List.tails]
+
+/-- each letter with the set of the letters after it -/
+def LaterL : List Int64 → List (Int64 × Obj.long.P.El) → Prop
+  | [], l => l = []
+  | c :: r, l => ∃ R l', l = (c, R) :: l' ∧ (setify : Obj.long.L ⟶ Obj.long.P) r R ∧ LaterL r l'
+
+/-- `later` read pointwise -/
+theorem laterIff (s : Obj.long.L.El) (l : (Obj.long × Obj.long.P).L.El) : laterR s l ↔ LaterL s l := by
+  simp only [Relation.Comp, flip, tailsIff, snocIff, Prog.π₁, Core.Rel.π₁, Core.Rel.graph,
+    Rel.Programs.companyParty.LIff, exists_eq_left]
+  have key : ∀ (s : List Int64) l, Rel.Lang.mapDen (cons° ≫ ((𝟙 : Obj.long ⟶ Obj.long) × setify)) s.tails.dropLast l ↔
+      LaterL s l := by
+    intro s
+    induction s with
+    | nil => intro l; simp only [LaterL, List.tails, List.dropLast_singleton]; exact Rel.Lang.mapDen_nil_iff _ l
+    | cons c r ih =>
+      intro l
+      rw [List.tails_cons, List.dropLast_cons_of_ne_nil (tails_ne r), Rel.Lang.mapDen_cons_iff]
+      simp only [LaterL, ih]
+      simp [Relation.Comp, flip, cons, Core.Rel.graph, Prog.prod, Core.BiRelator.prod, Core.Rel.rprodMap]
+  rw [← key]
+  refine Iff.intro (fun h => ?_) (fun h => ?_)
+  · obtain ⟨p, h, hm⟩ := h
+    have : p.1 = s.tails.dropLast := by rw [h]; simp
+    exact this ▸ hm
+  · exact Exists.intro (s.tails.dropLast, s.tails.getLast (tails_ne s))
+      (And.intro (List.dropLast_append_getLast (tails_ne s)).symm h)
 
 end Rel.Prog.RemoveDup
