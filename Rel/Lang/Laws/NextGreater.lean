@@ -14,22 +14,6 @@ members, which no relation law of `Rel.Prog` names, so each is proved pointwise.
 namespace Rel.Prog
 open Rel.Prelude
 
-/-- `Λ(R) est(Q)` where `Λ(R)` has an array at `a`: an `R`-image `Q`-below or equal to every other -/
-theorem lamEst_iff_of {X B : Obj} (R : X ⟶ B) (Q : B ⟶ B) {a : X.El} (hR : ∃ ys, Rel.Lang.lamDen R a ys) (b : B.El) :
-    (Λ R ≫ est Q) a b ↔ R a b ∧ ∀ b', R a b' → (Q ⊔ 𝟙) b b' := by
-  have hl : Λ R ≫ est Q = Rel.Lang.lamDen R ≫ («∋» ⊓ ((Q ⊔ 𝟙) / «∋»)°) := by
-    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
-  rw [hl]
-  obtain ⟨ys, hys⟩ := hR
-  have hm := ((Rel.Lang.lamDen_iff R a ys).1 hys).2
-  simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rdiv_apply, «∋», Rel.Lang.memDen]
-  constructor
-  · rintro ⟨zs, hz, hb, hq⟩
-    obtain rfl := Rel.Lang.lamDen_unique R hys hz
-    exact ⟨(hm b).1 hb, fun b' h => hq b' ((hm b').2 h)⟩
-  · rintro ⟨hb, hq⟩
-    exact ⟨ys, hys, (hm b).2 hb, fun b' h => hq b' ((hm b').1 h)⟩
-
 /-- `lamEst_iff_of` at a flat object, where `Λ(R)` has an array at every point -/
 theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) (a : X.El) (b : B.El) :
     (Λ R ≫ est Q) a b ↔ R a b ∧ ∀ b', R a b' → (Q ⊔ 𝟙) b b' := lamEst_iff_of R Q (Rel.Lang.lamDen_of_flat hB R a) b
@@ -51,6 +35,64 @@ theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) 
   have hp : ∃ y, R y b ∧ R y c := Exists.intro a (And.intro ((hm b).1 hb) ((hm c).1 hc))
   simp only [Pi.sup_apply, sup_Prop_eq]
   exact or_congr_left (Iff.intro (fun q => ((Iff.of_eq e).1 (And.intro hp q)).2) (fun q => ((Iff.of_eq e).2 (And.intro hp q)).2))
+
+/-- `est` is carried through a simple, entire, injective `f` with the order conjugated by it:
+    `Λ(T f) est(f° Q f) = Λ(T) est(Q) f` (B&dM §7.1: an injective map neither merges nor splits candidates) -/
+@[rel law] theorem lamEstInj {X B C : Obj} (T : X ⟶ B) (f : B ⟶ C) (Q : B ⟶ B) (hs : f° ≫ f ≤ 𝟙) (hi : f ≫ f° ≤ 𝟙)
+    (he : dom f = 𝟙) (hT : ∀ a, ∃ ys, Rel.Lang.lamDen T a ys) (hTf : ∀ a, ∃ ys, Rel.Lang.lamDen (T ≫ f) a ys) :
+    Λ (T ≫ f) ≫ est (f° ≫ Q ≫ f) = Λ T ≫ est Q ≫ f := by
+  have fs : ∀ {a r r'}, f a r → f a r' → r = r' := fun h h' => hs _ _ ⟨_, h, h'⟩
+  have fi : ∀ {a a' r}, f a r → f a' r → a = a' := fun h h' => hi _ _ ⟨_, h, h'⟩
+  have fe : ∀ b, ∃ c, f b c := fun b => by
+    have h : dom f b b := by rw [he]
+    obtain ⟨-, c, hc, -⟩ := h
+    exact Exists.intro c hc
+  funext a w
+  rw [show Λ T ≫ est Q ≫ f = (Λ T ≫ est Q) ≫ f by simp only [Relation.comp_assoc]]
+  refine propext ((lamEst_iff_of _ _ (hTf a) w).trans ?_)
+  show _ ↔ ∃ t, (Λ T ≫ est Q) a t ∧ f t w
+  simp only [lamEst_iff_of _ _ (hT a)]
+  simp only [Relation.Comp, flip, Pi.sup_apply, sup_Prop_eq]
+  constructor
+  · rintro ⟨⟨t, ht, hf⟩, hmin⟩
+    refine Exists.intro t (And.intro (And.intro ht fun t' ht' => ?_) hf)
+    obtain ⟨c', hc'⟩ := fe t'
+    rcases hmin c' (Exists.intro t' (And.intro ht' hc')) with ⟨x, hx, y, hy, hy'⟩ | e
+    · obtain rfl := fi hx hf
+      obtain rfl := fi hy' hc'
+      exact Or.inl hy
+    · exact Or.inr (fi hf (e ▸ hc'))
+  · rintro ⟨t, ⟨ht, hmin⟩, hf⟩
+    refine And.intro (Exists.intro t (And.intro ht hf)) fun w' hw' => ?_
+    obtain ⟨t', ht', hf'⟩ := hw'
+    rcases hmin t' ht' with q | rfl
+    · exact Or.inl (Exists.intro t (And.intro hf (Exists.intro t' (And.intro q hf'))))
+    · exact Or.inr (fs hf hf')
+
+/-- `est` over pairs whose second part is a function of the input, ordered by the first part, is `est` over the first
+    parts paired with it: `Λ⟨S, g⟩ est(π₁ Q π₁°) = ⟨Λ(S) est(Q), g⟩` for `g` simple -/
+@[rel law] theorem lamEstPair {X B D : Obj} (S : X ⟶ B) (g : X ⟶ D) (Q : B ⟶ B) (hs : g° ≫ g ≤ 𝟙)
+    (hS : ∀ a, ∃ ys, Rel.Lang.lamDen S a ys) (hSg : ∀ a, ∃ ys, Rel.Lang.lamDen ⟨S, g⟩ a ys) :
+    Λ ⟨S, g⟩ ≫ est (π₁ ≫ Q ≫ π₁°) = ⟨Λ S ≫ est Q, g⟩ := by
+  have gs : ∀ {a r r'}, g a r → g a r' → r = r' := fun h h' => hs _ _ ⟨_, h, h'⟩
+  funext a w
+  obtain ⟨b, d⟩ := w
+  refine propext ((lamEst_iff_of _ _ (hSg a) (b, d)).trans ?_)
+  simp only [pair, Core.Rel.rpair, lamEst_iff_of _ _ (hS a)]
+  simp only [Relation.Comp, flip, Pi.sup_apply, sup_Prop_eq, Prog.π₁, Core.Rel.π₁, Core.Rel.graph]
+  constructor
+  · rintro ⟨⟨hb, hd⟩, hmin⟩
+    refine And.intro (And.intro hb fun b' hb' => ?_) hd
+    rcases hmin (b', d) (And.intro hb' hd) with ⟨_, rfl, _, q, rfl⟩ | e
+    · exact Or.inl q
+    · exact Or.inr (congrArg Prod.fst e)
+  · rintro ⟨⟨hb, hmin⟩, hd⟩
+    refine And.intro (And.intro hb hd) fun p hp => ?_
+    obtain ⟨b', d'⟩ := p
+    obtain rfl := gs hd hp.2
+    rcases hmin b' hp.1 with q | rfl
+    · exact Or.inl (Exists.intro b (And.intro rfl (Exists.intro b' (And.intro q rfl))))
+    · exact Or.inr rfl
 
 /-- `Λ(R) est(Q)` at a point reads only `R`'s image of it -/
 theorem lamEst_congr {X X' B : Obj} (R : X ⟶ B) (R' : X' ⟶ B) (Q : B ⟶ B) {a : X.El} {a' : X'.El}
