@@ -339,6 +339,22 @@ private theorem scanFold_iff (e : Obj.one ⟶ B) (f : A × B ⟶ B) (hs : (foldR
   obtain rfl := Rel.Lang.lamDen_unique X hk hk'
   exact ha b b' ⟨hb.2 b' hb'.1, hb'.2 b hb.1⟩
 
+/-- `Λ(R) est(Q)` where `Λ(R)` has an array at `a`: an `R`-image `Q`-below or equal to every other -/
+theorem lamEst_iff_of {X B : Obj} (R : X ⟶ B) (Q : B ⟶ B) {a : X.El} (hR : ∃ ys, Rel.Lang.lamDen R a ys) (b : B.El) :
+    (Λ R ≫ est Q) a b ↔ R a b ∧ ∀ b', R a b' → (Q ⊔ 𝟙) b b' := by
+  have hl : Λ R ≫ est Q = Rel.Lang.lamDen R ≫ («∋» ⊓ ((Q ⊔ 𝟙) / «∋»)°) := by
+    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
+  rw [hl]
+  obtain ⟨ys, hys⟩ := hR
+  have hm := ((Rel.Lang.lamDen_iff R a ys).1 hys).2
+  simp only [Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rdiv_apply, «∋», Rel.Lang.memDen]
+  constructor
+  · rintro ⟨zs, hz, hb, hq⟩
+    obtain rfl := Rel.Lang.lamDen_unique R hys hz
+    exact ⟨(hm b).1 hb, fun b' h => hq b' ((hm b').2 h)⟩
+  · rintro ⟨hb, hq⟩
+    exact ⟨ys, hys, (hm b).2 hb, fun b' h => hq b' ((hm b').1 h)⟩
+
 /-- `≥` on `Int64`, made reflexive, is antisymmetric: `est(≥)` has at most one value. -/
 @[rel law] theorem geqAntisym : ((· ≥ ·) ⊔ 𝟙 : Obj.long ⟶ Obj.long) ⊓ ((· ≥ ·) ⊔ 𝟙)° ≤ 𝟙 := by
   rintro a b ⟨h1 | h1, h2 | h2⟩
@@ -376,5 +392,78 @@ theorem snoc_iff (xs : List A.El) (a : A.El) (zs : List A.El) :
 /-- `snoc` is simple: one `xs ++ [a]`. -/
 @[rel law] theorem snocSimple : (snoc : A.L × A ⟶ A.L)° ≫ snoc ≤ 𝟙 :=
   fun _ _ ⟨p, h1, h2⟩ => ((snoc_iff p.1 p.2 _).1 h1).trans ((snoc_iff p.1 p.2 _).1 h2).symm
+
+
+set_option quotPrecheck false in
+/-- the kept parts `m` of the cuts `u = m ⧺ q` whose cut-off part `q` lies in `P` -/
+local notation "cutR" P => ((⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((P / ∋)°)) ≫ π₁ ≫ π₁) : A.L × _ ⟶ A.L)
+
+theorem cutIff {Y : Obj} (P : Y ⟶ A) (u : List A.El) (y : Y.El) (m : List A.El) :
+    (cutR P) (u, y) m ↔ ∃ q, u = m ++ q ∧ ∀ t ∈ q, P y t := by
+  simp only [Relation.Comp, flip, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair, dom,
+    Pi.inf_apply, inf_Prop_eq, cor, Core.Rel.rdiv_apply, «∋», Rel.Lang.memDen, Rel.Lang.listMem]
+  simp [cat]
+  exact exists_congr fun q => and_congr_left fun _ => catRP_iff (C := A) m q u
+
+/-- `z` a proper prefix of `w` -/
+theorem properPrefixIff (z w : List A.El) : ((cat° ≫ ((𝟙 : A.L ⟶ A.L) × dom (cons°)) ≫ π₁)° : A.L ⟶ A.L) z w ↔ ∃ t r, w = z ++ t :: r := by
+  simp only [Relation.Comp, flip, Prog.π₁, Core.Rel.π₁, Core.Rel.graph, dom, Prog.prod, Core.BiRelator.prod,
+    Core.Rel.rprodMap]
+  constructor
+  · rintro ⟨⟨a, v⟩, hc, ⟨a', v'⟩, ⟨rfl, rfl, ⟨t, r⟩, hv, -⟩, rfl⟩
+    have hw := (catRP_iff (C := A) z v w).1 hc
+    simp [Prog.cons, Core.Rel.graph] at hv
+    exact ⟨t, r, by rw [hw, hv]⟩
+  · rintro ⟨t, r, rfl⟩
+    exact ⟨(z, t :: r), (catRP_iff (C := A) z (t :: r) _).2 rfl, (z, t :: r), ⟨rfl, rfl, (t, r), rfl, rfl⟩, rfl⟩
+
+/-- the cuts whose kept part does not end in a letter in `P` -/
+theorem cutLastIff {Y : Obj} (P : Y ⟶ A) (u : List A.El) (y : Y.El) (m : List A.El) :
+    ((⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((P / ∋)°)) ≫ (𝟙 - dom (π₁ ≫ π₁ ≫ last ⊓ π₂ ≫ P)) ≫ π₁ ≫ π₁) : A.L × Y ⟶ A.L) (u, y) m ↔ (∃ q, u = m ++ q ∧ ∀ t ∈ q, P y t) ∧ ∀ m0 e, m = m0 ++ [e] → ¬ P y e := by
+  simp only [Relation.Comp, flip, Prog.π₁, Prog.π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, pair, Core.Rel.rpair, dom,
+    Pi.inf_apply, inf_Prop_eq, cor, Core.Rel.rdiv_apply, «∋», Rel.Lang.memDen, Rel.Lang.listMem, Pi.sdiff_apply, sdiff_eq,
+    Pi.compl_apply, compl_iff_not, last]
+  simp [cat]
+  constructor
+  · rintro ⟨q, hc, hq, hn⟩
+    exact ⟨⟨q, (catRP_iff (C := A) m q u).1 hc, hq⟩, fun m0 e he hp =>
+      hn m0 e ((snoc_iff m0 e m).2 he) hp m0 ((snoc_iff m0 e m).2 he) hp⟩
+  · rintro ⟨⟨q, hu, hq⟩, hn⟩
+    exact ⟨q, (catRP_iff (C := A) m q u).2 hu, hq, fun x e hs _ _ _ hp => hn x e ((snoc_iff x e m).1 hs) hp⟩
+
+/-- among the cuts `u = m ⧺ q` with `q` in `P`, the shortest kept part `m` is the one not ending in a letter in `P`:
+    the kept part of B&dM's `takewhile` (7.39) run from the right -/
+@[rel law] theorem cutShortest {Y : Obj} (P : Y ⟶ A) :
+    Λ (cutR P) ≫ est ((cat° ≫ ((𝟙 : A.L ⟶ A.L) × dom (cons°)) ≫ π₁)° : A.L ⟶ A.L) = ((⟨π₁ ≫ cat°, π₂⟩ ≫ dom (⟨π₁ ≫ π₂, π₂⟩ ≫ cor ((P / ∋)°)) ≫ (𝟙 - dom (π₁ ≫ π₁ ≫ last ⊓ π₂ ≫ P)) ≫ π₁ ≫ π₁) : A.L × Y ⟶ A.L) := by
+  funext p w
+  obtain ⟨u, y⟩ := p
+  have hl : ∃ ys, Rel.Lang.lamDen (cutR P) (u, y) ys := Rel.Lang.lamDen_total _ _ u.inits
+    (fun b hb => by obtain ⟨q, hq, -⟩ := (cutIff P u y b).1 hb; exact List.mem_inits _ _ |>.2 ⟨q, hq.symm⟩)
+    (fun b c _ _ e => Obj.key_inj _ b c e)
+  refine propext ((lamEst_iff_of _ _ hl w).trans (Iff.trans ?_ (cutLastIff P u y w).symm))
+  have hK := cutIff P u y
+  have hS := properPrefixIff (A := A)
+  generalize (cutR P) = K at hK ⊢
+  generalize ((cat° ≫ ((𝟙 : A.L ⟶ A.L) × dom (cons°)) ≫ π₁)° : A.L ⟶ A.L) = S at hS ⊢
+  simp only [hK, hS, Pi.sup_apply, sup_Prop_eq]
+  constructor
+  · rintro ⟨hw, hmin⟩
+    refine And.intro hw fun m0 e he hp => ?_
+    obtain ⟨q, hu, hq⟩ := hw
+    rcases hmin m0 (Exists.intro (e :: q) (And.intro (by rw [hu, he]; simp)
+        fun t ht => (List.mem_cons.1 ht).elim (· ▸ hp) (hq t))) with
+      ⟨t, r, h⟩ | h
+    · have := congrArg List.length h; rw [he] at this; simp at this
+    · rw [he] at h; simpa using h
+  · rintro ⟨⟨q, hu, hq⟩, hn⟩
+    refine And.intro (Exists.intro q (And.intro hu hq)) fun w' hw' => ?_
+    obtain ⟨q', hu', hq'⟩ := hw'
+    rcases List.append_eq_append_iff.1 (hu.symm.trans hu') with ⟨a', h1, h2⟩ | ⟨c', h1, h2⟩
+    · rcases a' with _ | ⟨t, r⟩
+      · exact Or.inr (by simpa using h1.symm)
+      · exact Or.inl (Exists.intro t (Exists.intro r h1))
+    · rcases List.eq_nil_or_concat c' with rfl | ⟨c0, e, rfl⟩
+      · exact Or.inr (by simpa using h1)
+      · exact (hn (w' ++ c0) e (by rw [h1]; simp) (hq' e (by rw [h2]; simp))).elim
 
 end Rel.Prog
