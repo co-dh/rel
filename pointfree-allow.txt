@@ -49,6 +49,11 @@ Rel.Programs.OddEvenJump.oej
 Rel.Programs.Paragraph.QZ
 Rel.Programs.Paragraph.RZ
 Rel.Programs.Paragraph.okZ
+Rel.Programs.RemoveDupLetters.Gstep
+Rel.Programs.RemoveDupLetters.above
+Rel.Programs.RemoveDupLetters.before
+Rel.Programs.RemoveDupLetters.cand
+Rel.Programs.RemoveDupLetters.spec
 Rel.Programs.knapsack.Qz
 Rel.Programs.knapsack.Rz
 Rel.Programs.knapsack.U

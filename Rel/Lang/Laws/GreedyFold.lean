@@ -335,4 +335,34 @@ open Rel.Prelude Rel.Lang
     obtain rfl := hG _ _ hb
     exact Exists.intro xs (And.intro hb ((ext _ xs w (hF xs hb)).2 ((main xs hb w).1 h)))
 
+/-- **Fold congruence under an invariant** (B&dM's refinement of a fold's step): `G ⦇e, S⦈ = G ⦇e, S'⦈` when every
+    state `u` of `⦇e, S⦈` met with its next element `x` of a guarded input satisfies `J`, and `S`, `S'` agree on `J`.
+    `G` is a coreflexive closed under dropping the last element. -/
+@[rel law] theorem foldLCongr {A B : Obj} (e : Obj.one ⟶ B) (S S' : B × A ⟶ B) (G : A.L ⟶ A.L) (J : (B × A).El → Prop)
+    (hG : G ≤ 𝟙) (hGi : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → G xs xs)
+    (hJ : ∀ xs x, G (xs ++ [x]) (xs ++ [x]) → ∀ u, ⦇e, S⦈ xs u → J (u, x)) (hS : ∀ p, J p → ∀ c, S p c ↔ S' p c) :
+    G ≫ ⦇e, S⦈ = G ≫ ⦇e, S'⦈ := by
+  have key : ∀ xs, G xs xs → ∀ w, (⦇e, S⦈ : A.L ⟶ B) xs w ↔ (⦇e, S'⦈ : A.L ⟶ B) xs w := by
+    intro xs
+    induction xs using List.reverseRecOn with
+    | nil => intro _ w; simp only [foldL]; rw [Rel.Lang.foldDen_empty, Rel.Lang.foldDen_empty]
+    | append_singleton xs x ih =>
+      intro hg w
+      simp only [foldL] at ih ⊢
+      rw [Rel.Lang.foldDen_snoc, Rel.Lang.foldDen_snoc]
+      refine exists_congr fun u => Iff.intro (fun h => ?_) (fun h => ?_)
+      · obtain ⟨hu, hs⟩ := h
+        exact And.intro ((ih (hGi _ _ hg) u).1 hu) ((hS _ (hJ xs x hg u hu) w).1 hs)
+      · obtain ⟨hu, hs⟩ := h
+        have hu' := (ih (hGi _ _ hg) u).2 hu
+        exact And.intro hu' ((hS _ (hJ xs x hg u hu') w).2 hs)
+  funext xs w
+  refine propext (Iff.intro (fun h => ?_) (fun h => ?_))
+  · obtain ⟨b, hb, h⟩ := h
+    obtain rfl := hG _ _ hb
+    exact Exists.intro xs (And.intro hb ((key xs hb w).1 h))
+  · obtain ⟨b, hb, h⟩ := h
+    obtain rfl := hG _ _ hb
+    exact Exists.intro xs (And.intro hb ((key xs hb w).2 h))
+
 end Rel.Prog

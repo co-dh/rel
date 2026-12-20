@@ -38,6 +38,73 @@ theorem lamEst_iff_of {X B : Obj} (R : X ⟶ B) (Q : B ⟶ B) {a : X.El} (hR : �
 theorem lamEst_iff {X B : Obj} (hB : B.flat = true) (R : X ⟶ B) (Q : B ⟶ B) (a : X.El) (b : B.El) :
     (Λ R ≫ est Q) a b ↔ R a b ∧ ∀ b', R a b' → (Q ⊔ 𝟙) b b' := lamEst_iff_of R Q (Rel.Lang.lamDen_of_flat hB R a) b
 
+/-- `Λ(R) est(Q)` reads `Q` only between two images of one point: where `R°R ∩ Q = R°R ∩ Q'`, `est(Q)` and
+    `est(Q')` pick alike (B&dM §7.1: the order may be changed off the pairs a choice compares) -/
+@[rel law] theorem lamEstSwap {X B : Obj} (R : X ⟶ B) (Q Q' : B ⟶ B) (h : R° ≫ R ⊓ Q = R° ≫ R ⊓ Q') :
+    Λ R ≫ est Q = Λ R ≫ est Q' := by
+  have hl : ∀ Q : B ⟶ B, Λ R ≫ est Q = Rel.Lang.lamDen R ≫ («∋» ⊓ ((Q ⊔ 𝟙) / «∋»)°) := fun Q => by
+    rw [estSet, Row.est_cor, ← Relation.comp_assoc, Λ_elems]
+  rw [hl, hl]
+  funext a b
+  refine propext (exists_congr fun ys => and_congr_right fun hys => ?_)
+  have hm := ((Rel.Lang.lamDen_iff R a ys).1 hys).2
+  simp only [Pi.inf_apply, inf_Prop_eq, flip, Core.Rel.rdiv_apply, «∋», Rel.Lang.memDen]
+  refine and_congr_right fun hb => forall_congr' fun c => imp_congr_right fun hc => ?_
+  have e := congrFun (congrFun h b) c
+  simp only [Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip] at e
+  have hp : ∃ y, R y b ∧ R y c := Exists.intro a (And.intro ((hm b).1 hb) ((hm c).1 hc))
+  simp only [Pi.sup_apply, sup_Prop_eq]
+  exact or_congr_left (Iff.intro (fun q => ((Iff.of_eq e).1 (And.intro hp q)).2) (fun q => ((Iff.of_eq e).2 (And.intro hp q)).2))
+
+/-- `Λ` after a map: `Λ(f R) = f Λ(R)` for `f` simple and entire (B&dM §4.6, `Λ` is natural in its source) -/
+@[rel law] theorem lamFun {X Y B : Obj} (f : X ⟶ Y) (R : Y ⟶ B) (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
+    Λ (f ≫ R) = f ≫ Λ R := by
+  have hf : ∀ a, ∃ y, f a y := fun a => by
+    have := congrFun (congrFun he a) a
+    simp only [dom, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip] at this
+    obtain ⟨y, h, -⟩ := ((Iff.of_eq this).2 trivial).2
+    exact Exists.intro y h
+  have hu : ∀ a y y', f a y → f a y' → y = y' := fun a y y' h h' => hs y y' (Exists.intro a (And.intro h h'))
+  funext a s
+  simp only [Λ, Relation.Comp]
+  refine propext (Iff.intro (fun h => ?_) (fun h => ?_))
+  · obtain ⟨ys, hys, hs'⟩ := h
+    obtain ⟨y, hy⟩ := hf a
+    refine Exists.intro y (And.intro hy (Exists.intro ys (And.intro ?_ hs')))
+    obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ a ys).1 hys
+    refine (Rel.Lang.lamDen_iff R y ys).2 (And.intro hp fun b => (hm b).trans ?_)
+    exact Iff.intro (fun h => by obtain ⟨y', hy', hb⟩ := h; exact hu a y y' hy hy' ▸ hb) (fun hb => Exists.intro y (And.intro hy hb))
+  · obtain ⟨y, hy, ys, hys, hs'⟩ := h
+    refine Exists.intro ys (And.intro ?_ hs')
+    obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff R y ys).1 hys
+    refine (Rel.Lang.lamDen_iff _ a ys).2 (And.intro hp fun b => (hm b).trans ?_)
+    exact Iff.intro (fun hb => Exists.intro y (And.intro hy hb)) (fun h => by obtain ⟨y', hy', hb⟩ := h; exact hu a y' y hy' hy ▸ hb)
+
+/-- the extreme of a singleton is its member: `Λ(f) est(Q) = f` for `f` simple and entire -/
+@[rel law] theorem lamFunEst {X B : Obj} (f : X ⟶ B) (Q : B ⟶ B) (hs : f° ≫ f ≤ 𝟙) (he : dom f = 𝟙) :
+    Λ f ≫ est Q = f := by
+  funext a b
+  have hu : ∀ y y', f a y → f a y' → y = y' := fun y y' h h' => hs y y' (Exists.intro a (And.intro h h'))
+  have hf : ∃ y, f a y := by
+    have := congrFun (congrFun he a) a
+    simp only [dom, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip] at this
+    obtain ⟨y, h, -⟩ := ((Iff.of_eq this).2 trivial).2
+    exact Exists.intro y h
+  obtain ⟨y, hy⟩ := hf
+  have harr : ∃ ys, Rel.Lang.lamDen f a ys :=
+    Rel.Lang.lamDen_total f a [y] (fun b hb => List.mem_singleton.2 (hu b y hb hy)) (fun b c hb hc _ => hu b c hb hc)
+  rw [lamEst_iff_of f Q harr]
+  refine propext (Iff.intro (fun h => h.1) (fun h => And.intro h fun b' h' => ?_))
+  exact Or.inr (hu b b' h h')
+
+/-- a relation keeps its targets in the range of itself followed by a reflexive `P`: `X ran(X P) = X` -/
+@[rel law] theorem compRanComp {X Y : Obj} (R : X ⟶ Y) (P : Y ⟶ Y) (hP : 𝟙 ≤ P) : R ≫ ran (R ≫ P) = R := by
+  funext a b
+  simp only [ran, Pi.inf_apply, inf_Prop_eq, Relation.Comp, flip]
+  refine propext (Iff.intro (fun h => ?_) (fun h => ?_))
+  · obtain ⟨c, hc, rfl, -⟩ := h; exact hc
+  · exact Exists.intro b (And.intro h (And.intro rfl (Exists.intro a (And.intro (Exists.intro b (And.intro h (hP b b rfl))) (Exists.intro b (And.intro h (hP b b rfl)))))))
+
 /-- one step of `succ N` within `range 0 m` adds one to the integer -/
 theorem succ_toInt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {u w : Int64} (h : succ N u w) :
     w.toInt = u.toInt + 1 := by
