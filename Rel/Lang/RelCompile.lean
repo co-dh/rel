@@ -5,6 +5,7 @@ module
 
 -- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
 public import Rel.Lang.LitDen
+public import Rel.Lang.Plan
 
 -- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
  public meta import Lean.Data.OpenDecl public meta import Lean.AddDecl public meta import Rel.Kernel.Value public meta import Lean.MetavarContext public meta import Rel.Run.Lang.Schema public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Lean.ReducibilityAttrs public meta import Lean.ResolveName public meta import Lean.Data.KVMap public meta import Lean.Syntax public meta import Lean.Expr public meta import Std.Data.TreeMap.Basic public meta import Lean.Util.FindExpr public meta import Lean.Util.FoldConsts public meta import Rel.Run.Lang.Parse public meta import Lean.Level public meta import Rel.Run.Arith public meta import Rel.Lang.RelAttr public meta import Lean.Meta.AppBuilder public meta import Rel.Run.Core public meta import Lean.Data.DeclarationRange public meta import Lean.Meta.ForEachExpr public meta import Rel.Run.Lang.Elab public meta import Lean.DeclarationRange public meta import Rel.Run.Lang.Syntax public meta import Lean.Declaration public meta import Lean.Meta.InferType public meta import Lean.Meta.FunInfo public meta import Lean.Util.ReplaceExpr public meta import Lean.Meta.CtorRecognizer public meta import Lean.Util.MonadBacktrack public meta import Lean.Elab.Command.Scope public meta import Lean.Data.Position public meta import Lean.Data.PersistentHashMap public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Lean.Compiler.NoncomputableAttr public meta import Lean.Meta.Instances public meta import Lean.EnvExtension public meta import Std.Data.TreeSet.Basic public meta import Lean.Meta.Tactic.Simp.Simproc public meta import Lean.Util.Recognizers public meta import Lean.CoreM public meta import Lean.MonadEnv public meta import Lean.Meta.Tactic.Simp.SimpTheorems public meta import Std.Data.HashMap.Basic public meta import Lean.Data.Name public meta import Lean.ToExpr public meta import Lean.Log public meta import Lean.Data.Options public meta import Lean.Data.NameMap.Basic public meta import Lean.LocalContext public meta import Lean.Environment public meta import Lean.Util.Trace public meta import Lean.Meta.Transform public meta import Lean.Exception public meta import Lean.Elab.Command public meta import Lean.Meta.WHNF public import Rel.Lang.Laws.Lambek public meta import Rel.Lang.Laws.Lambek @[expose] public section
@@ -747,150 +748,6 @@ meta def program (own : List Name) (known : List String := []) : MetaM Program :
       unless cs.contains k do cs := cs.push k
   return (← bases ps own known) ++ (← laws ps [] ds cs) ++ ds ++ (← convLaws ps own cs)
 
-/-- The definitions whose missing `den` this module has reported: a later `#rel_compile` of the module tries them
-    again but does not repeat the warning. -/
-meta initialize gapsWarned : SimplePersistentEnvExtension Name (List Name) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := fun l e => e :: l
-    -- per module: an importer reports its own gaps
-    addImportedFn := fun _ => [] }
-
-/-- `c.den : ∀ ρ, Tm.den ρ t = c p₁ … pₙ` for each relation definition `c` of `own` the program `n` compiled, `t` its
-    run term (the left side of `n.c.den`), `pᵢ = ρ kᵢ Aᵢ Bᵢ` the slots of `ρ` its parameters are read at (the arguments
-    of `n.c.rel`), over the object variables `n.c.den` binds, under `ρ k X X = 𝟙` for each universe slot `k` it reads;
-    so that with GenSound's `run = Tm.den t` the run computes
-    `c` itself. Proved in source order by `simp only [rel_den, rel_hom]` unfolding `Tm.den`, `c` and the Rel definitions
-    it reaches, and citing each earlier `c'.den` it reaches before `Tm.den` unfolds it. The definitions with no `den`,
-    each with the reason. -/
-meta def proveDens (n : Name) (own : List Name) (prog : Program) : TermElabM (List (Name × String)) := do
-  let some den ← getSimpExtension? `rel_den | throwError "#rel_compile: the simp set `rel_den` is not declared"
-  let some hom ← getSimpExtension? `rel_hom | throwError "#rel_compile: the simp set `rel_hom` is not declared"
-  let some denP ← Simp.getSimprocExtension? `rel_den | throwError "#rel_compile: no simprocs of `rel_den`"
-  let some homP ← Simp.getSimprocExtension? `rel_hom | throwError "#rel_compile: no simprocs of `rel_hom`"
-  let procs := #[← denP.getSimprocs, ← homP.getSimprocs, ← Simp.getSimprocs, ← ({} : Simprocs).add ``lamElems true]
-  let mut done : Array Name := #[]
-  let mut gaps := []
-  for dcl in prog do
-    let .defn _ x _ (.rel _) _ := dcl | continue
-    let some c := own.find? (short · == x) | continue
-    let env ← getEnv
-    let gc := Parse.constOf n x
-    -- an earlier `#rel_compile` of this module proved it
-    if env.contains (c ++ `den) then done := done.push c; continue
-    let fail (why : String) := gaps ++ [(c, why)]
-    let some ci := env.find? (gc ++ `den) |
-      gaps := fail s!"no run term's den {gc ++ `den}: {((Embed.denGaps.getState env).lookup gc).getD "not recorded"}"
-    -- the Rel definitions `c` reaches, proved ones entered too: the reader inlines a call with a relation argument, so
-    -- its body, not a `Tm.den` of the call, is what the run term's side holds; only these, so an unrelated `c'.den`
-    -- (a literal's) never folds a subterm of `t` into `c'`
-    -- a callee the run term keeps as a call (`Tm.call`, read by `callDen`) is cited by its `den`; one the reader inlines
-    -- (a literal, a call with a relation argument: `flat`'s `cor π₁`) leaves its body on the run term's side, so it is
-    -- unfolded on both sides
-    let calls ← IO.mkRef (#[] : Array Name)
-    ci.type.forEach fun s => do
-      if s.isAppOfArity `Rel.Lang.Tm.call 7 then if let some k := (s.getArg! 3).name? then calls.modify (·.push k)
-    let mut cite := done.filter ((← calls.get).contains <| Parse.constOf n <| short ·)
-    -- a citation that does not fire (a generic callee's `den` at objects simp cannot match) leaves the callee folded on
-    -- the definition's side only: such a callee is unfolded and the proof tried again
-    let missR ← IO.mkRef ([] : List Name)
-    let mut r : Except String (Lean.Expr × Lean.Expr) := .error "not tried"
-    repeat
-      let mut reach := [c]
-      let mut i := 0
-      while h : i < reach.length do
-        let k := reach[i]
-        i := i + 1
-        -- a callee with its `den` is cited, not unfolded: its body is not read, so the proof reads `c`'s body only
-        if cite.contains k then continue
-        for u in ((← getConstInfo k).value?.map (·.getUsedConstants.toList)).getD [] do
-          if isRel env u && !reach.contains u && (env.find? u matches some (.defnInfo _)) then reach := reach ++ [u]
-      -- each `c.den` has the heartbeats a declaration of its own has, not a share of one budget for the whole program
-      r ← withCurrHeartbeats <| forallTelescope ci.type fun xs b => do
-        let some ρ := xs.back? | return .error s!"{ci.name} binds no valuation"
-        let some (_, lhs, rhs) := b.eq? | return .error s!"{ci.name} states no equation"
-        -- `c` at the run term's objects, its parameters the slots `ρ k A B` `n.c.rel` is applied to, in order
-        let reads := rhs.getAppArgs.filter (·.getAppFn == ρ)
-        let (ms, bis, _) ← forallMetaTelescope (← inferType (mkConst c))
-        let up ← uniPos c
-        let os ← ms.filterM fun m => return (← inferType m).isConstOf ``Rel.Obj
-        let ps := (ms.toList.zipIdx.filter fun (m, j) => !os.contains m && !up.contains j && !(bis[j]?.any (·.isInstImplicit))).map (·.1) |>.toArray
-        -- a slot below the object variables' count is a universe (`ObjInfo.uniVar`, arch 268): the call gives it `𝟙`
-        -- at a theorem's whole object, so `d.den` holds under `ρ k X X = ⟦.id⟧`, one premise per universe read
-        let nObj := os.size
-        let idDen (X : Lean.Expr) : MetaM Lean.Expr := do
-          return (← Meta.unfold (← mkAppM ``Tm.den #[ρ, ← mkAppOptM ``Tm.id #[X]]) ``Tm.den).expr
-        let isUni (s : Lean.Expr) := (s.getAppArgs[0]?.bind (·.nat?)).any (· < nObj)
-        let slots := reads.filter (!isUni ·)
-        let unis := (reads.filter isUni).toList.eraseDups
-        unless ps.size == slots.size do
-          return .error s!"its run term reads {slots.size} parameter slots of ρ {← slots.mapM (ppExpr ·)}, where it takes {ps.size} parameters"
-        for (p, s) in ps.zip slots do
-          unless ← isDefEq p s do return .error s!"its parameter {← ppExpr (← inferType p)} is no reading of {← ppExpr s}"
-        let d := mkAppN (mkConst c) ms
-        unless ← isDefEq (← inferType lhs) (← inferType d) do return .error s!"its type is not the run term's"
-        -- a universe parameter is the universe slot of its object the run term reads, else `⟦.id⟧` (a number object)
-        for (m, j) in ms.toList.zipIdx do
-          unless up.contains j do continue
-          let (``Rel.Prog.Hom, #[a, _]) := (← instantiateMVars (← inferType m)).consumeMData.getAppFnArgs
-            | return .error s!"its universe parameter {← ppExpr (← inferType m)} is no relation `A ⟶ A`"
-          let v ← match ← unis.findM? fun s => isDefEq (s.getAppArgs[1]?.getD s) a with
-            | some s => pure s
-            | none => idDen a
-          unless ← isDefEq m v do return .error s!"its universe parameter {← ppExpr (← inferType m)} is no {← ppExpr v}"
-        -- an instance (`[OfNat B.El 0]`) is the one its object, now fixed, has
-        for (m, bi) in ms.zip bis do
-          if bi.isInstImplicit then unless ← isDefEq m (← synthInstance (← instantiateMVars (← inferType m))) do
-            return .error s!"its instance {← ppExpr (← inferType m)} is not the one synthesized"
-        let d ← instantiateMVars d
-        if d.hasExprMVar then return .error s!"the run term fixes no object of {← ppExpr d}"
-        let mut th : SimpTheorems := {}
-        for u in [``Tm.den, ``Tm.argDen, ``Val.args, ``Val.empty] ++ reach.filter (!cite.contains ·) do
-          th ← th.addDeclToUnfold u
-        for e in reach do if done.contains e then th ← th.addConst (e ++ `den) (post := false)
-        -- what `simp only` adds itself (`simpOnlyBuiltins`): `a = a` closes; `Val.bind_of_ne`'s `j ≠ k` on numerals
-        for e in [``eq_self, ``iff_self, ``ne_eq, ``not_false_eq_true] do th ← th.addConst e
-        let goal ← mkEq lhs d
-        let hyps ← unis.mapM fun (s : Lean.Expr) => do
-          let X := s.getAppArgs[1]?.getD s
-          mkEq s (← idDen X)
-        withLocalDeclsDND (hyps.toArray.map (`h, ·)) fun hs => do
-        let mut th := th
-        for h in hs do th ← th.add (.fvar h.fvarId!) #[] h
-        let ctx ← Simp.mkContext (simpTheorems := #[← den.getTheorems, ← hom.getTheorems, th])
-          (congrTheorems := ← getSimpCongrTheorems)
-        let res ← tryCatchRuntimeEx (Except.ok <$> Meta.simp goal ctx (simprocs := procs))
-          -- a heartbeat timeout reads as one stable line: where it ran out moves with every change to the simp set
-          fun ex => do
-            if ex.isMaxHeartbeat then return .error "simp: out of heartbeats"
-            return .error s!"simp: {(← ex.toMessageData.toString).take 300}"
-        match res with
-        | .error e => return .error e
-        | .ok (s, _) =>
-          -- name what the run term's side keeps that the definition's does not, not the whole residue, which is long
-          let pf ← s.getProof
-          unless s.expr.isTrue do
-            let some (_, l, r) := s.expr.eq? | return .error s!"simp leaves {← ppExpr s.expr}"
-            -- `simp only [eq_self]` leaves `x = x` for `x : P ⟶ T` (`T := schema% …`) typed at the run term's objects;
-            -- the kernel checks the `rfl`
-            if l == r then
-              return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkEqMPR pf (← mkEqRefl l)))
-            let extra := l.getUsedConstants.filter (!r.getUsedConstants.contains ·) |>.toList
-            missR.set (cite.filter fun k => r.getUsedConstants.contains k && !l.getUsedConstants.contains k).toList
-            if extra.isEmpty then
-              return .error s!"simp leaves both sides with the same constants, arranged differently"
-            return .error s!"simp leaves the run term's side with {extra}"
-          return .ok (← mkForallFVars (xs ++ hs) goal, ← mkLambdaFVars (xs ++ hs) (← mkOfEqTrue pf))
-      let miss ← missR.get
-      if r matches .error _ && !miss.isEmpty then
-        cite := cite.filter (!miss.contains ·); missR.set []; continue
-      break
-    match r with
-    | .error why => gaps := fail why
-    | .ok (ty, v) =>
-      addDecl (.thmDecl { name := c ++ `den, levelParams := [], type := ty, value := v })
-      done := done.push c
-  return gaps
-
 /-! `reify` (den-functor design §1.3): a definition's body read as its own syntax tree `s : Tm A B`, with a proof of
     `s.den ρ = body` built node by node. Den is a functor, so each node is the image of one `Tm` constructor and its
     clause of `Tm.den` holds by unfolding; only a leaf no clause reaches (a row, `⊤`, `×`, a call) cites one law.
@@ -911,6 +768,19 @@ meta structure Out where
 meta structure Src where
   s : Name
   src : Name
+
+/-- A proof of `P`, what `Tm.WF` of a read term unfolds to: `True`, a conjunction, an equation the kernel closes by
+    `rfl` (a row's lookup in `prims`, a call's `none`); a callee's `Tm.WF` cites its `n.d'.wf` (`srcs`). -/
+meta partial def wfProof (srcs : NameMap Src) (P : Lean.Expr) : MetaM Lean.Expr := do
+  if P.isAppOfArity ``Tm.WF 3 then
+    if let some s := P.appArg!.getAppFn.constName? then
+      if srcs.any fun _ r => r.s == s then return mkAppN (mkConst (s.getPrefix ++ `wf)) P.appArg!.getAppArgs
+  let P' ← whnfD P
+  match P'.getAppFnArgs with
+  | (``True, #[]) => return mkConst ``True.intro
+  | (``And, #[a, b]) => return mkApp4 (mkConst ``And.intro) a b (← wfProof srcs a) (← wfProof srcs b)
+  | (``Eq, #[_, _, r]) => mkExpectedTypeHint (← mkEqRefl r) P'
+  | _ => throwError "no proof of {P'}, a premise of `Tm.plan_den` (`Tm.WF`)"
 
 meta structure Ctx where
   /-- the definition read, named in every error -/
@@ -1533,10 +1403,28 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       -- checked now, not on a background task: a refusal is this definition's error, raised here
       try withOptions (Elab.async.set · false) <| addDecl <| .thmDecl <| { name := srcName, levelParams := [], type := ty, value := pv }
       catch ex => throwError "#rel_compile reify: `{d}`: the kernel refuses {srcName}: {ex.toMessageData}"
+      -- `n.d.wf`: the premise of `Tm.plan_den`, by the shape of `n.d.s`, node by node
+      let wf := mkAppN (mkConst ``Tm.WF) #[A, B, mkAppN (mkConst sName) fixed]
+      let wv ← try wfProof srcs wf catch ex => throwError "#rel_compile reify: `{d}`: {ex.toMessageData}"
+      try withOptions (Elab.async.set · false) <| addDecl <| .thmDecl <|
+          { name := n ++ `wf, levelParams := [], type := ← mkForallFVars fixed wf, value := ← mkLambdaFVars fixed wv }
+      catch ex => throwError "#rel_compile reify: `{d}`: the kernel refuses {n ++ `wf}: {ex.toMessageData}"
       return { s := sName, src := srcName }
 
-/-- Each relation definition of `ds`, in order, read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`); an
-    earlier one is cited at its calls. The definitions no rule reads, each with the error. -/
+/-- `d.den : ∀ objects ρ, (n.d.s …).plan.den ρ = d …` (den-functor design §1.4): `Tm.plan_den` at `n.d.wf`, then
+    `d.src`. -/
+meta def addDen (d : Name) (src : Src) : MetaM Unit := do
+  let (ty, v) ← forallTelescope (← getConstInfo src.src).type fun xs b => do
+    let some (_, l, r) := b.eq? | throwError "#rel_compile: {src.src} states no equation"
+    let #[ρ, A, B, s] := l.getAppArgs | throwError "#rel_compile: the left side of {src.src} is no `Tm.den ρ s`"
+    let wf := mkAppN (mkConst (src.s.getPrefix ++ `wf)) xs.pop
+    let pf ← mkEqTrans (mkAppN (mkConst ``Tm.plan_den) #[A, B, s, wf, ρ]) (mkAppN (mkConst src.src) xs)
+    let p := mkAppN (mkConst ``Tm.den) #[ρ, A, B, mkAppN (mkConst ``Tm.plan) #[A, B, s]]
+    return (← mkForallFVars xs (← mkEq p r), ← mkLambdaFVars xs pf)
+  addDecl (.thmDecl { name := d ++ `den, levelParams := [], type := ty, value := v })
+
+/-- Each relation definition of `ds`, in order, read by `reifyDef` for the program `n` (`n.d.s` beside `n.d`) and given
+    its `d.den` (`addDen`); an earlier one is cited at its calls. The definitions no rule reads, each with the error. -/
 meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name × MessageData)) := do
   let leaves ← leafLaws
   let cache ← IO.mkRef (none : Option Objs)
@@ -1554,15 +1442,14 @@ meta def reifyAll (n : Name) (ps : Parts) (ds : List Name) : MetaM (List (Name �
     let .defnInfo i ← getConstInfo d | continue
     unless (← forallTelescope i.type fun _ t => pure (t.consumeMData.isAppOf ``Hom)) do continue
     let st ← saveState
-    try srcs := srcs.insert d (← reifyDef srcs leaves ps objs (n ++ d.replacePrefix n.getPrefix .anonymous) d)
+    try
+      let src ← reifyDef srcs leaves ps objs (n ++ d.replacePrefix n.getPrefix .anonymous) d
+      srcs := srcs.insert d src
+      unless (← getEnv).contains (d ++ `den) do addDen d src
     catch ex => st.restore; gaps := gaps ++ [(d, ex.toMessageData)]
   return gaps
 
 end Reify
-
-meta register_option rel_compile.src : Bool := {
-  defValue := false
-  descr := "#rel_compile also reads each definition as its Tm term n.d.s with the theorem d.src (den-functor step 1)" }
 
 /-- `#rel_compile n`: the program `n` of this `rel_module`'s declarations before it, run as `rel_program n` runs, in the
     current namespace and `open`s, the programs they open read. `#rel_compile n from X` reads the declarations of the
@@ -1615,14 +1502,9 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     let prog ← liftTermElabM (program keep known)
     Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
-    for (c, why) in ← liftTermElabM (proveDens ((← getCurrNamespace) ++ stx[1].getId) keep prog) do
-      unless (gapsWarned.getState (← getEnv)).contains c do
-        logWarningAt stx m!"#rel_compile: no `{c}.den`: {why}"
-        modifyEnv (gapsWarned.addEntry · c)
-    -- den-functor step 1: each definition as its term `prog.d.s` and `d.src`, a gap an error at its definition
-    if rel_compile.src.get (← getOptions) then
-      for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
-        logErrorAt (← declRef c) why
+    -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`); one no rule reads is an error at it
+    for (c, why) in ← liftTermElabM (Reify.reifyAll ((← getCurrNamespace) ++ stx[1].getId) ps keep) do
+      logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
