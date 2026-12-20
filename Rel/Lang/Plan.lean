@@ -44,6 +44,37 @@ def Tm.compPlan {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm A C :=
   | _, .top V, u => Tm.topComp V u
   | _, t, u => Tm.fuseLam t u
 
+/-- `t` as its head and the arguments it is given, `t = xs.foldl arg h` (`Tm.spine_eq`). -/
+def Tm.spine {A B : Obj} : Tm A B → Tm A B × List ((C D : Obj) × Tm C D)
+  | .arg f x => let (h, xs) := f.spine; (h, xs ++ [⟨_, _, x⟩])
+  | t => (t, [])
+
+theorem Tm.spine_eq {A B : Obj} (t : Tm A B) : t = t.spine.2.foldl (fun f x => .arg f x.2.2) t.spine.1 := by
+  induction t with
+  | arg f x ihf => simp only [Tm.spine, List.foldl_append, List.foldl_cons, List.foldl_nil]; rw [← ihf]
+  | _ => rfl
+
+/-- A call given all its arguments, its body reading each at most once (`Tm.uses`), is its expansion: the body with
+    the arguments put for its variables (rule L, `doc/finished/def-call-cite.zh.typ` §4), as the run copies an argument
+    that recomputes nothing; a nullary call always. Any other term, or an argument reading a variable a binder of the
+    body binds, is kept. -/
+def Tm.expand {A B : Obj} (t : Tm A B) : Tm A B :=
+  match t.spine with
+  | (.call ks _ _ _ b, xs) =>
+    if h : ks.length = xs.length ∧ ks.all (b.uses · ≤ 1) ∧ ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv then
+      b.subst (Subst.args ks xs) false
+    else t
+  | _ => t
+
+theorem Tm.expand_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.expand.den ρ = t.den ρ := by
+  unfold Tm.expand; split
+  · next ks c cv os b xs e =>
+    split
+    · next h => conv => rhs; rw [t.spine_eq, e]
+                exact (Tm.den_call ks c cv os b xs ρ h.2.2).symm
+    · rfl
+  · rfl
+
 /-- `plan` at a node; `sp`: the node is a spine (the function of an `arg`), whose `argDen` the run reads, so only
     its parts are planned and a converse stays a node. -/
 def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
@@ -65,8 +96,10 @@ def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | false, _, _, .mu k w n b => .mu k w n (b.planAt false)
   | false, _, _, .hylo k w b => .hylo k w (b.planAt false)
   | true, _, _, .conv R => .conv (R.planAt true)
-  | _, _, _, .arg f x => .arg (f.planAt true) (x.planAt false)
-  | _, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
+  | false, _, _, .arg f x => Tm.expand (.arg (f.planAt true) (x.planAt false))
+  | true, _, _, .arg f x => .arg (f.planAt true) (x.planAt false)
+  | false, _, _, .call ks c cv os b => Tm.expand (.call ks c cv os (b.planAt false))
+  | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
   | _, _, _, t => t
 
 /-- The term that runs for the source term `s`. -/
@@ -118,13 +151,14 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
     · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h true ρ).1],
         fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h true ρ).2 rfl ss]⟩
   | arg f x ihf ihx =>
-    intro sp ρ
-    have hf := ihf h.1 true ρ; have hx := (ihx h.2 false ρ).1
-    exact ⟨by simp only [Tm.planAt, Tm.den, hf.2 rfl, hx], fun _ ss => by simp only [Tm.planAt, Tm.argDen, hf.2 rfl, hx]⟩
+    rintro (_ | _) ρ <;> have hf := ihf h.1 true ρ <;> have hx := (ihx h.2 false ρ).1
+    · exact ⟨by simp only [Tm.planAt, Tm.expand_den, Tm.den, hf.2 rfl, hx], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.den, hf.2 rfl, hx], fun _ ss => by simp only [Tm.planAt, Tm.argDen, hf.2 rfl, hx]⟩
   | call ks c cv os b ih =>
-    intro sp ρ
-    exact ⟨by simp only [Tm.planAt, Tm.den, (ih h.2 false _).1],
-      fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h.2 false _).1]⟩
+    rintro (_ | _) ρ
+    · exact ⟨by simp only [Tm.planAt, Tm.expand_den, Tm.den, (ih h.2 false _).1], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h.2 false _).1],
+        fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h.2 false _).1]⟩
   | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS =>
     rintro (_ | _) ρ
     · exact ⟨by simp only [Tm.planAt, Tm.den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1], nofun⟩

@@ -1477,9 +1477,16 @@ meta def planDiff (n : Name) : MetaM Unit := do
     let v ← try (unsafe evalExpr Res (mkConst ``Res) e) catch ex => do
       h.putStrLn s!"{n} {c}: eval {← ex.toMessageData.toString}"; return
     let v : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
+    let nm (i : Nat) := (ctors.getD i .anonymous).lastComponentAsString
+    -- each term to depth 6 as its constructors (a row by its symbol, a call by its constant)
+    let rec sh : Nat → Res → String
+      | 0, _ => "…"
+      | d + 1, ⟨_, _, t⟩ =>
+        let hd := match t with | .prim r => s!"prim {r.sym}" | .call _ c _ _ _ => s!"call {c}" | .var k => s!"var {k}" | t => nm t.ctorIdx
+        if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (sh d))})"
     let line := match Expand.Tm.diffAt id (fun i => toString (ctors.getD i .anonymous)) [] w v with
       | .ok none => "same"
-      | .ok (some d) => s!"DIFF {d}"
+      | .ok (some d) => s!"DIFF {d}\n  build {sh 6 w}\n  plan  {sh 6 v}"
       | .error e => s!"ERR {e}"
     h.putStrLn s!"{n} {c}: {line}"
   for (x, w) in ds do one (Parse.constOf n x) [] w
