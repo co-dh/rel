@@ -193,17 +193,18 @@ theorem PF.toEl_heq : ∀ {b : Bool} (F : PF Obj b) {A : Obj} (x : F.El A.El), H
         intro _ _ _ _ _ _ _ _ h k; cases h; cases k; rfl
       exact hp (PF.toEl_heq F a) (PF.toEl_heq G b)
 
+/-- `toEl` is the cast along `PF.El_eq`: the identity up to the carrier. -/
+theorem PF.toEl_eq_cast {b : Bool} (F : PF Obj b) (A : Obj) : (F.toEl : F.El A.El → _) = cast (PF.El_eq F A) :=
+  funext fun x => eq_of_heq ((PF.toEl_heq F x).trans (cast_heq _ x).symm)
+
 /-- `⟦α⟧` (`Tm.alpha`'s meaning) is the initial algebra's `α` for every `F`; heterogeneous since `F(fix F)` is
     `PF.El` on one side and `Obj.El` on the other, equal by `rfl` only at a concrete `F` (reify's `eq_of_heq`). -/
 theorem PF.alphaDen_heq (F : PF Obj true) : HEq F.alphaDen (Core.Rel.graph (PF.initial F).alpha) := by
-  have e := PF.El_eq F (.fix F)
-  have h : (F.toEl : F.El (Obj.fix F).El → _) = cast e :=
-    funext fun x => eq_of_heq ((PF.toEl_heq F x).trans (cast_heq e x).symm)
   have g : ∀ {α β γ : Type} (e : α = β) (f : α → γ),
       HEq (Relation.Comp (flip (Core.Rel.graph (cast e))) (Core.Rel.graph f)) (Core.Rel.graph f) := by
     intro _ _ _ e f; subst e; apply heq_of_eq; funext x y; simp [Core.Rel.graph, Relation.Comp, flip]
-  unfold PF.alphaDen; rw [h]
-  exact g e F.alpha
+  unfold PF.alphaDen; rw [PF.toEl_eq_cast]
+  exact g _ F.alpha
 
 /-- The body of `⦇h⦈` is one unfolding `hyloStep` with `Y` for the variable `j`. -/
 theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat}
@@ -258,6 +259,20 @@ theorem Tm.cataUP_den {F : PF Obj true} {B : Obj} {X : Tm (.fix F) B} {h : Tm (F
       fun hy => ⟨_, rfl, (hX' s b).2 hy⟩⟩
   refine ((PF.initial F).fold_unique _ hX'').trans ?_
   show _ = Core.Rel.mu fun Y => _
+  simp only [Tm.cataBody_den hj ρ]
+  rfl
+
+/-- **The fold `⦇H⦈` of `PF.initial F` is the term `hylo(α°, h)`** the elaborator writes for it, `h` any term meaning
+    `H` up to the carrier (`PF.El` against `Obj.El`): `cataBody_den` under the `μ` both unfold to. -/
+theorem Tm.hylo_den_fold {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat} {what : String}
+    (hj : h.fv.contains j = false) (ρ : Val) {H : _root_.Rel (F.El B.El) B.El} (hH : HEq (h.den ρ) H) :
+    (Tm.hylo j what (.comp (.comp (.conv (Tm.alpha (A := F.app fun _ => .fix F) F rfl))
+      (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B))) h)).den ρ = (PF.initial F).fold H := by
+  have g : ∀ {α β γ : Type} (e : α = β) (G : _root_.Rel β γ) (H : _root_.Rel α γ), HEq G H →
+      (fun y b => G (cast e y) b) = H := by
+    intro _ _ _ e G H hH; subst e; exact eq_of_heq hH
+  rw [← g (PF.El_eq F B) _ H hH, ← PF.toEl_eq_cast]
+  symm; show _ = Core.Rel.mu fun Y => _
   simp only [Tm.cataBody_den hj ρ]
   rfl
 

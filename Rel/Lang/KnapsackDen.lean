@@ -847,10 +847,10 @@ theorem xLam : ∃ T : K ⟶ Item, X = K.U ≫ Λ T ≫ elems ∧ ∀ k b, T k b
       ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [allItems]⟩
 
 /-- `X` is simple (each instance has one finite set of items, held as one array), so it moves out of `Λ` of the
-    specification fold before the choice of a least: `Λ(X ⦇nil, snoc Wz ∪ π₁⦈) est(Q) = X Λ⦇nil, snoc Wz ∪ π₁⦈ est(Q)`
+    specification fold before the choice of a least: `Λ(X ⦇nil, snoc Wz ∪ π₁⦈) est(R) = X Λ⦇nil, snoc Wz ∪ π₁⦈ est(R)`
     (`lamSimpleEst`); `Λ` alone does not fuse, since `Λ(X F)` is the empty set off `dom X = K.U`. -/
-@[rel law] theorem knapLamX (Q : Item.L ⟶ Item.L) :
-    (Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) : K ⟶ Item.L.P) ≫ est Q = X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est Q := by
+@[rel law] theorem knapLamX :
+    (Λ (X ≫ ⦇nil, snoc ≫ Wz ⊔ π₁⦈) : K ⟶ Item.L.P) ≫ est R = X ≫ Λ ⦇nil, snoc ≫ Wz ⊔ π₁⦈ ≫ est R := by
   obtain ⟨T, hX, -⟩ := xLam
   have hs : (X : K ⟶ Item.L)° ≫ X ≤ 𝟙 := by
     rw [hX]
@@ -858,6 +858,6 @@ theorem xLam : ∃ T : K ⟶ Item, X = K.U ≫ Λ T ≫ elems ∧ ∀ k b, T k b
     obtain rfl := hu.1; obtain rfl := hu'.1
     obtain rfl : s = s' := lamSimple T s s' ⟨k, hs, hs'⟩
     exact elemsSimple _ _ ⟨s, e, e'⟩
-  exact lamSimpleEst _ Q hs
+  exact lamSimpleEst _ R hs
 
 end Rel.Programs.knapsack

@@ -1006,7 +1006,13 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
     if let some e' ← converse? e then
       let o ← go c e' B A
       return { s := tm ``Tm.conv #[B, A, o.s], p := ← cong (← mkAppM ``flip #[e']) [(3, o)] }
-    leaf c e A B fail
+    -- a field of a word's structure that no row means (`R ⊕ S`, `sumRelator`'s `map`) is read as the field, as a word
+    -- is read as its definition
+    try leaf c e A B fail catch ex => do
+      let .proj _ _ s := f.consumeMData | throw ex
+      unless s.getAppFn.constName?.any (isRel (← getEnv)) do throw ex
+      let some g ← reduceProj? f.consumeMData | throw ex
+      go c (mkAppN g as).headBeta A B
   let ex ← Compile.explicit f as
   -- equal siblings (`R × R`, `a ⊓ a`) take successive argument positions, not the first one twice
   let kidsAt (kids : List (Lean.Expr × Out)) : List (Nat × Out) :=
@@ -1130,6 +1136,25 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
   -- `μX : φ`, `νX : φ`: `φ` read under a binder, before the `Rel.Core` definitions unfold below
   if h == ``Rel.Core.Rel.mu || h == ``Rel.Core.Rel.nu then if let φ :: List.nil := ex then
     return ← fix c (h == ``Rel.Core.Rel.mu) φ A B fail
+  -- `⦇h⦈` of `PF.initial G` (the Elab reader's `hyloFold`): `hylo(α°, h)` at the fresh slot, `h` read below it,
+  -- equal for every `G` up to the carrier (`Tm.hylo_den_fold`), which agrees at the concrete `G` here
+  if h == ``Rel.Core.InitialAlgebra.fold then if let #[_, _, _, i, H] := as then return ← do
+    let (``Rel.Lang.PF.initial, #[G]) := i.consumeMData.getAppFnArgs | fail m!"{i} is no initial algebra `PF.initial G`"
+    let law ← mkConstWithFreshMVarLevels `Rel.Lang.Tm.hylo_den_fold
+    let (ms, _, ty) ← forallMetaTelescope (← inferType law)
+    let #[F, B', t, j, w, hj, ρ, H', hH] := ms | fail "Tm.hylo_den_fold takes other arguments than `F B h j what hj ρ H hH`"
+    let some (_, l, _) := ty.eq? | fail "Tm.hylo_den_fold is no equation"
+    unless (← isDefEq F G) && (← isDefEq B' B) && (← isDefEq A (mkApp (mkConst ``Obj.fix) G)) && (← isDefEq H' H) do
+      fail m!"`⦇{H}⦈` of `PF.initial {G}` is no fold at {A} ⟶ {B}"
+    j.mvarId!.assign (mkNatLit c.next); w.mvarId!.assign (toExpr s!"the fold of {c.d}"); ρ.mvarId!.assign c.ρ
+    let .app (.app (.const ``Tm _) GB) _ ← whnfR (← instantiateMVars (← inferType t)) | fail "Tm.hylo_den_fold's `h` is no term"
+    let o ← go { c with next := c.next + 1 } H GB B
+    t.mvarId!.assign (← instantiateMVars o.s)
+    let d := mkAppN (mkConst ``Tm.den) #[c.ρ, GB, B, ← instantiateMVars t]
+    let pe ← match o.p with | some p => pure p | none => mkExpectedTypeHint (← mkEqRefl d) (← mkEq d H)
+    unless ← isDefEq hH (← mkAppM ``heq_of_eq #[pe]) do fail m!"`{H}` is read at another carrier than `{G}`'s"
+    hj.mvarId!.assign (← mkDecideProof (← instantiateMVars (← inferType hj)))
+    return { s := ← instantiateMVars (l.appArg!), p := some (← instantiateMVars (mkAppN law ms)) }
   -- `fam fun i => φ` (`f⟪F⟫`, §e): `φ` read over families, its call lifted (`fam`)
   if h == ``Rel.Prog.fam then if let some G := as.back? then return ← fam c e G A B fail
   if let some src := c.srcs.find? h then return ← call c e src A B fail
