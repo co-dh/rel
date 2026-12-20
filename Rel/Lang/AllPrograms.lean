@@ -77,6 +77,7 @@ public import Rel.Lang.Laws.AopA6_TreeTip
 public import Rel.Lang.TestNullMaxMin
 public import Rel.Lang.Test.FoldBase
 public import Rel.Lang.Test.TakeDrop
+public import Rel.Lang.Test.MonoStackCall
 public import Rel.Programs.AllBy
 public import Rel.Programs.AnyPull
 public import Rel.Programs.Aop.A5_2

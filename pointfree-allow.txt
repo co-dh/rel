@@ -34,6 +34,7 @@ Rel.Programs.Mss.shape
 Rel.Programs.OddEvenJump.cand
 Rel.Programs.OddEvenJump.final
 Rel.Programs.OddEvenJump.jump
+Rel.Programs.MonoStack.firstAbove
 Rel.Programs.MonoStack.push
 Rel.Programs.Paragraph.QZ
 Rel.Programs.Paragraph.RZ

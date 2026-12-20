@@ -1,8 +1,10 @@
-# MONOSTACK handoff (WIP)
-- Done: brief patch + MonoStack.lean applied; OddEvenJump fails at oej (nxt call).
-- Cause: OddEvenJump.I has I.U := range 0 15, so RelCompile.decl reads it as ObjDef.range -> its own base "I";
-  MonoStack.I has no universe -> alias of prelude base long. pmatch(.name MonoStack.I, OEJ.I) compares two bases.
-- Anchors: Rel/Run/Lang/Elab.lean bind (~2420-2450), pmatch (~2372), mkDef (~2760); Expand.lean once/callDef (530-700),
-  objInfo (34), read (1319). RelCompile.lean decl object case (~630-660), elabRelCompile (~1576).
-- Baseline warnings (partial replay): /data/tmp/sd-port/monostack-baseline-warnings.txt
-- Left: compiler fix, Phase 2 (NextGreater -> calc).
+# MONOSTACK handoff
+Done (Phase 1): OddEvenJump calls MonoStack.nxt; regression test Rel/Lang/Test/MonoStackCall.lean; gates noreduce listban
+pointfree axioms relcore green; AllPrograms builds, unguarded #rel_compile warnings identical to baseline (495 lines).
+Cause: OddEvenJump.I has I.U := range 0 15 -> its own base "I"; MonoStack.I has no universe -> alias of prelude long;
+MonoStack.push's body reads (· < ·) at I as <(I, I) = long.
+Fix: Elab.seedAliases / objKey / St.objAt / Env.home; Expand.read marks homes, callDef seeds, walk makes a closed
+definition typed at an alias generic.
+Left (Phase 2, not started): NextGreater.lean -> calc, per the brief's table. Anchors: Rel/Lang/Laws/NextGreater.lean
+(stackNext and its 7 private list lemmas, candLex, estLex, ascTransport, keyLt, iasc_* , succ_toInt, length_toInt);
+MonoStack.nxtSpec currently cites stackNext; OddEvenJump.jumpNxt cites candLex/estLex/ascTransport.
