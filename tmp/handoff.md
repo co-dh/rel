@@ -1,15 +1,17 @@
-# DEN-G3 handoff (in progress)
+# DEN-G3 handoff
 
 Branch worktree-agent-a04c33a26956b46a1, base 02df02f (DEN-G2).
 
-## Done (not yet built together)
-- Laws/Lambek: PF.El_eq, PF.toEl_heq, PF.alphaDen_heq (HEq F.alphaDen (graph (PF.initial F).alpha), every F; checked in beam).
-- RelCompile reify, graph branch: `graph (PF.initial G).alpha` -> `Tm.alpha G rfl`, proof eq_of_heq (PF.alphaDen_heq G).
-- Den: Prim.den_starRow (starRow at A⟶A given T = KStar.kstar T): a row law keyed by KStar.kstar (Chess R∗).
-- Laws/Prog lamSimpleEst at any target B (was S : Y ⟶ long); proof via lamFusionDom.
-- Knapsack.X = K.U ≫ Λ … ≫ elems; KnapsackDen xInvP, xLam (K.U), knapLamX (Q) : Λ(X F) est Q = X ΛF est Q;
-  A8_4_Knapsack:72 cites (knapLamX R).symm.
+## Done
+- 335e696 alpha reify rule (PF.alphaDen_heq), Prim.den_starRow, lamSimpleEst at any B, Knapsack X = K.U ≫ Λ … ≫ elems.
+- 9f92bf8 fold of PF.initial G read as hylo(α°, h) (Tm.hylo_den_fold); a field of a rel word's structure read as the
+  field (sumRelator.map); knapLamX : Λ(X F) est R = X ΛF est R. FixTree green.
+- Plan.Tm.compPlanL: t ≫ (u ≫ w) planned as (t ≫ u) ≫ w (compPlanL_den); Blocks pin regenerated (no den errors left).
 
 ## Left
-- build: FixTree Chess Knapsack.Compile KnapsackDen A8_4_Knapsack Blocks.Compile (job deng3-2); pins Blocks:51, Chess:191.
-- item 4 plan rewrites (comp association, conv after plan WF, star vs mu, Λ(S) setify elems = Λ(S)).
+- Blocks W/ζ/plan run: inside steps' argument (Q ≫ t)°, plan has conv(… ≫ setify) (setComp under a converse), build
+  conv(arg …). Needs "conv after plan" (planAt preserving WF, convTm on the planned term) or no setComp under conv.
+  Dump: /data/tmp/densteps/g3-2.diff.
+- Chess: remaining 16 errors are fam/Tm.lift (DEN-RX); pin at Chess:191 not regenerated (new message is 122 KB).
+- Knapsack kept/knap/specFold/specSeq, Paragraph s: prelude words read by definition (DEN-T3).
+- star vs mu plan rewrite, Λ(S) ≫ setify ≫ elems = Λ(S) fusion: not started.

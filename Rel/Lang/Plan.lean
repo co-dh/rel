@@ -56,6 +56,13 @@ def Tm.compPlan {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm A C :=
   | _, .top V, u => Tm.topComp V u
   | _, t, u => Tm.setComp t u
 
+/-- `t ≫ (u ≫ w)` as `(t ≫ u) ≫ w` down `u`'s right spine, each step by `compPlan`: the run feeds a left operand's
+    range to its right operand as the domain, which the left operand of a nested composition never sees; the Elab
+    reader folds `≫` to the left the same way. -/
+def Tm.compPlanL {A B : Obj} (t : Tm A B) : {C : Obj} → Tm B C → Tm A C
+  | _, .comp u w => Tm.compPlan (Tm.compPlanL t u) w
+  | _, u => Tm.compPlan t u
+
 /-- `t` as its head and the arguments it is given, `t = xs.foldl arg h` (`Tm.spine_eq`). -/
 def Tm.spine {A B : Obj} : Tm A B → Tm A B × List ((C D : Obj) × Tm C D)
   | .arg f x => let (h, xs) := f.spine; (h, xs ++ [⟨_, _, x⟩])
@@ -90,7 +97,7 @@ theorem Tm.expand_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.expand.den ρ = t.
 /-- `plan` at a node; `sp`: the node is a spine (the function of an `arg`), whose `argDen` the run reads, so only
     its parts are planned and a converse stays a node. -/
 def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
-  | false, _, _, .comp R S => Tm.compPlan (R.planAt false) (S.planAt false)
+  | false, _, _, .comp R S => Tm.compPlanL (R.planAt false) (S.planAt false)
   | false, _, _, .conv R => match convTm Dem.closed [] R with
     | .ok u => u
     | .error _ => .conv (R.planAt false)
@@ -199,14 +206,20 @@ theorem Tm.compPlan_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
   · exact Tm.topComp_den ρ _ _
   · exact Tm.setComp_den ρ _ _
 
+theorem Tm.compPlanL_den (ρ : Val) {A B C : Obj} (t : Tm A B) (u : Tm B C) :
+    (Tm.compPlanL t u).den ρ = t.den ρ ≫ u.den ρ := by
+  induction u generalizing A with
+  | comp u w ihu _ => rw [Tm.compPlanL, Tm.compPlan_den, ihu t]; exact Relation.comp_assoc
+  | _ => exact Tm.compPlan_den ρ _ _
+
 /-- **Planning keeps the meaning**, of a term and, at a spine, of the row or call it applies: one induction on `Tm`,
-    one case per constructor, each citing the law of its rewrite (`compPlan_den`, `convTm_den`) or congruence. -/
+    one case per constructor, each citing the law of its rewrite (`compPlanL_den`, `convTm_den`) or congruence. -/
 theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ : Val),
     (t.planAt sp).den ρ = t.den ρ ∧ (sp = true → ∀ ss, (t.planAt sp).argDen ρ ss = t.argDen ρ ss) := by
   induction t with
   | comp R S ihR ihS =>
     rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.compPlan_den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1, Tm.den], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.compPlanL_den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1, Tm.den], nofun⟩
     · exact ⟨rfl, fun _ _ => rfl⟩
   | conv R ih =>
     rintro (_ | _) ρ
