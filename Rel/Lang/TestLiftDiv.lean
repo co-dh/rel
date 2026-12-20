@@ -16,12 +16,12 @@ def R₀ : N ⟶ N := {(0, 0), (0, 1), (1, 0)}
 def S₀ : N ⟶ N := {(0, 0), (1, 1)}
 def R₁ : N ⟶ N := {(1, 1)}
 def S₁ : N ⟶ N := {(0, 1)}
-def rd₀ : N ⟶ N := R₀ / S₀
-def rd₁ : N ⟶ N := R₁ / S₁
-def ld₀ : N ⟶ N := R₀ \ S₀
-def ld₁ : N ⟶ N := R₁ \ S₁
-def sd₀ : N ⟶ N := symDiv R₀ S₀
-def sd₁ : N ⟶ N := symDiv R₁ S₁
+def rd₀ : N ⟶ N := N.U ≫ (R₀ / S₀) ≫ N.U
+def rd₁ : N ⟶ N := N.U ≫ (R₁ / S₁) ≫ N.U
+def ld₀ : N ⟶ N := N.U ≫ (R₀ \ S₀) ≫ N.U
+def ld₁ : N ⟶ N := N.U ≫ (R₁ \ S₁) ≫ N.U
+def sd₀ : N ⟶ N := N.U ≫ symDiv R₀ S₀ ≫ N.U
+def sd₁ : N ⟶ N := N.U ≫ symDiv R₁ S₁ ≫ N.U
 -- the definitions by the rows `∼ ∘ °`: `R/S = ∼((∼R)S°)`, `R\S = ∼(R°(∼S))`, `R ÷ S = R/S ∩ (S/R)°`
 def rdRows₀ : N ⟶ N := (R₀ᶜ ≫ S₀°)ᶜ
 def rdRows₁ : N ⟶ N := (R₁ᶜ ≫ S₁°)ᶜ
@@ -49,7 +49,7 @@ def sdRowsK : K ⟶ N × N := sdRows⟪Rk, Sk⟫
 -- any body at the key, and a call given a family and a closed relation (`S₀` at every key)
 def rdBody : K ⟶ N × N := fam fun k => fib Rk k / fib Sk k
 def rdMix : K ⟶ N × N := fam fun k => rd (fib Rk k) S₀
-def rdMix₁ : N ⟶ N := R₁ / S₀
+def rdMix₁ : N ⟶ N := N.U ≫ (R₁ / S₀) ≫ N.U
 
 /--
 error: #rel_compile: no `Rel.Lang.TestLiftDiv.rd₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rd₀`: no object of the term (Tm.call
