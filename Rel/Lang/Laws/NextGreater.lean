@@ -1,13 +1,13 @@
 module public import Rel.Programs.Prelude.Lean
 
-public import Rel.Lang.Laws.LamTotal public meta import Rel.Programs.Prelude.Lean  public meta import Rel.Lang.Laws.LamTotal @[expose] public section
+public import Rel.Lang.Laws.LamTotal public import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Programs.Prelude.Lean  public meta import Rel.Lang.Laws.LamTotal @[expose] public section
 
 /-! # The next greater element: the least larger later one, by the monotone stack over `asc`
 
 LeetCode 975's jump (`Rel/Programs/OddEvenJump.lean`): from `i` the `j > i` with `c j ≥ c i` of least `(c j, j)`.
 Its derivation: the candidates are the later indices of larger key (`OddEvenJump.candLex`); the two-step least (least value, then least index) is the least key `⟨c, 𝟙⟩` (`estLex`); `iasc`
 numbers the keys in order (`ascTransport`), so the jump is the least later rank whose index is larger; that is the
-next greater element of `iasc`, which the monotone stack computes (`stackNext`, B&dM ch. 8 thinning: the stack is
+next greater element of `iasc`, which the monotone stack computes (`MonoStack.nxtSpec`, a calc over `stackNil`, `stackCons` and `nextInLink`; B&dM ch. 8 thinning: the stack is
 the set of records seen from the right, `V(p) = {p} ∪ {q ∈ V(p+1) | s q > s p}`). Each reads list cells or a set's
 members, which no relation law of `Rel.Prog` names, so each is proved pointwise. -/
 
@@ -411,103 +411,235 @@ private theorem nextGt_get (xs : List α) (a b : α) :
         | zero => exact .inl ⟨rfl, q, by simp at hq; omega, rfl, hab, fun t h => ht (t + 1) (by omega) (by omega)⟩
         | succ p => exact .inr ⟨p, q, by simp at hq; omega, by omega, rfl, rfl, hab, fun t h1 h2 => ht (t + 1) (by omega) (by omega)⟩
 
-/-- the stack fold holds the records of the list and, for each element, the first later one in \`R\` from it -/
-private theorem stackFold {R : Obj.long ⟶ Obj.long} (hA : ∀ a b, R a b → R b a → a = b)
-    (hH : ∀ z t y, R z t → R z y ∨ R y t) :
-    ∀ (xs : List Int64) (V : (Obj.set Obj.long).El) (S : (Obj.set (Obj.prod .long .long)).El),
-    (⦇⟨Λ ⊥, Λ ⊥⟩, ⟨Λ (π₁ ⊔ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R)),
-      Λ (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) ≫ est R⟩)⟩⦈ʳ :
-        Obj.long.L ⟶ Obj.long.P × (Obj.long × Obj.long).P) xs (V, S) →
-    (∀ v, v ∈ Obj.elems V ↔ IsRec R xs v) ∧ ∀ a b, (a, b) ∈ Obj.elems S ↔ NextGt R xs a b := by
-  intro xs
+/-- `b` is the first later element in `R` from `a`: `a` heads a suffix whose rest has `b` first in `R` from `a` -/
+private theorem nextGt_suffix (xs : List α) (a b : α) :
+    NextGt R xs a b ↔ ∃ ys, a :: ys <:+ xs ∧ FirstGt R ys a b := by
   induction xs with
-  | nil =>
-    intro V S h
-    unfold foldR at h
-    rw [Rel.Lang.foldrDen_empty] at h
-    simp only [ran, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq, pair, Core.Rel.rpair] at h
-    obtain ⟨-, -, b, -, hV, hS⟩ := h
-    have hV' := (Rel.Lang.lamSet_iff _ _ _).1 hV
-    have hS' := (Rel.Lang.lamSet_iff _ _ _).1 hS
-    refine ⟨fun v => ?_, fun a c => ?_⟩
-    · rw [Obj.mem_elems, hV']; simp [IsRec]
-    · rw [Obj.mem_elems, hS']; simp [NextGt]
-  | cons x xs ih =>
-    intro V S h
-    unfold foldR at h
-    rw [Rel.Lang.foldrDen_cons] at h
-    obtain ⟨⟨V0, S0⟩, h0, h1⟩ := h
-    obtain ⟨ihV, ihS⟩ := ih V0 S0 (by unfold foldR; exact h0)
-    obtain ⟨hA', hB⟩ := h1
-    have hA'' := (Rel.Lang.lamSet_iff _ _ _).1 hA'
-    have hB' := (Rel.Lang.lamSet_iff _ _ _).1 hB
-    refine ⟨fun v => ?_, fun a c => ?_⟩
-    · rw [Obj.mem_elems, hA'']
-      simp only [IsRec, ← ihV, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, elems, Rel.Lang.memDen, exists_eq_left, «∋»]
-    · rw [Obj.mem_elems, hB']
-      simp only [Pi.sup_apply, sup_Prop_eq, pair, Core.Rel.rpair]
-      simp only [lamEst_iff (show Obj.long.flat = true from rfl)]
-      simp only [NextGt, firstGt_iff hA hH, ← ihV, ← ihS, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, elems, Rel.Lang.memDen, exists_eq_left, «∋»]
-      simp only [Rel.Lang.listMem]
-      constructor
-      · rintro (h | ⟨rfl, hc, hl⟩)
-        · exact .inr h
-        · exact .inl ⟨rfl, hc, fun v hv hxv => hl v ⟨hv, hxv⟩⟩
-      · rintro (⟨rfl, hc, hl⟩ | h)
-        · exact .inr ⟨rfl, hc, fun v h => hl v h.1 h.2⟩
-        · exact .inl h
-
-/-- the stack fold has a value on every list -/
-private theorem stackTotal (R : Obj.long ⟶ Obj.long) (xs : List Int64) : ∃ V S,
-    (⦇⟨Λ ⊥, Λ ⊥⟩, ⟨Λ (π₁ ⊔ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R)),
-      Λ (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) ≫ est R⟩)⟩⦈ʳ :
-        Obj.long.L ⟶ Obj.long.P × (Obj.long × Obj.long).P) xs (V, S) := by
-  have hΛ : ∀ {X Y : Obj}, Y.flat = true → ∀ (T : X ⟶ Y) a, ∃ s, Λ T a s := by
-    intro X Y hY T a
-    obtain ⟨ys, hy⟩ := Rel.Lang.lamDen_of_flat hY T a
-    obtain ⟨hp, hm⟩ := (Rel.Lang.lamDen_iff _ _ _).1 hy
-    refine ⟨Obj.setOf Y ys hp, (Rel.Lang.lamSet_iff _ _ _).2 fun b => ?_⟩
-    rw [← Obj.mem_elems, Obj.elems_setOf]
-    exact hm b
-  induction xs with
-  | nil =>
-    obtain ⟨V, hV⟩ := hΛ rfl (⊥ : Obj.one ⟶ Obj.long) ()
-    obtain ⟨S, hS⟩ := hΛ rfl (⊥ : Obj.one ⟶ Obj.long × Obj.long) ()
-    refine ⟨V, S, ?_⟩
-    unfold foldR
-    rw [Rel.Lang.foldrDen_empty]
-    simp only [ran, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq, pair, Core.Rel.rpair]
-    exact ⟨_, rfl, (), ⟨hV, hS⟩, hV, hS⟩
-  | cons x xs ih =>
-    obtain ⟨V0, S0, h0⟩ := ih
-    obtain ⟨V, hV⟩ := hΛ rfl (π₁ ⊔ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) : Obj.long × (Obj.long.P × (Obj.long × Obj.long).P) ⟶ Obj.long) (x, V0, S0)
-    obtain ⟨S, hS⟩ := hΛ rfl (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) ≫ est R⟩ :
-      Obj.long × (Obj.long.P × (Obj.long × Obj.long).P) ⟶ Obj.long × Obj.long) (x, V0, S0)
-    refine ⟨V, S, ?_⟩
-    unfold foldR at h0 ⊢
-    rw [Rel.Lang.foldrDen_cons]
-    exact ⟨(V0, S0), h0, hV, hS⟩
+  | nil => simp [NextGt]
+  | cons y ys ih =>
+    simp only [NextGt, ih, List.suffix_cons_iff, List.cons.injEq]
+    constructor
+    · rintro (⟨rfl, h⟩ | ⟨zs, hz, h⟩)
+      · exact ⟨ys, .inl ⟨rfl, rfl⟩, h⟩
+      · exact ⟨zs, .inr hz, h⟩
+    · rintro ⟨zs, ⟨rfl, rfl⟩ | hz, h⟩
+      · exact .inl ⟨rfl, h⟩
+      · exact .inr ⟨zs, hz, h⟩
 
 end Stack
 
-/-- the monotone stack: for a simple \`s\`, the first later element in \`R\` from each is the least later rank whose element
-    is in \`R\` from it, for an antisymmetric \`R\` where \`R(z,t)\` gives \`R(z,y)\` or \`R(y,t)\` -/
-@[rel law] theorem stackNext (R s : Obj.long ⟶ Obj.long) (hs : s° ≫ s ≤ 𝟙) (hA : R ⊓ R° ≤ 𝟙)
-    (hH : ⟨R, ⊤⟩ ≤ ⟨⊤, R⟩ ⊔ ⊤ ≫ ⟨𝟙, R°⟩) :
-    s° ≫ Λ ((· < ·) ⊓ s ≫ R ≫ s°) ≫ est (· < ·) ≫ s =
-      ⟨(⊤ : Obj.long ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫
-        ⦇⟨Λ ⊥, Λ ⊥⟩, ⟨Λ (π₁ ⊔ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R)),
-          Λ (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) ≫ est R⟩)⟩⦈ʳ ≫
-        π₂ ≫ elems ≫ ∋) := by
-  have hf : Obj.long.flat = true := rfl
-  have fs : ∀ {r i i'}, s r i → s r i' → i = i' := fun h h' => hs _ _ ⟨_, h, h'⟩
+-- `MonoStack`'s answer spec and stack set, spelled out: this module cannot import the program that names them
+local notation:max "candB " R:max => (π₂ ≫ suffix ⊓ π₁ ≫ R ≫ («at» 0)° : Obj.long × Obj.long.L ⟶ Obj.long.L)
+local notation:max "firstInB " R:max =>
+  ((candB R ⊓ (suffix / candB R)°) ≫ «at» 0 : Obj.long × Obj.long.L ⟶ Obj.long)
+set_option quotPrecheck false in
+local notation:max "nextInB " R:max => (suffix ≫ cons° ≫ ⟨π₁, firstInB R⟩ : Obj.long.L ⟶ Obj.long × Obj.long)
+local notation:max "recsB " R:max => (⦇Λ ⊥, Λ (π₁ ⊔ π₂ ≫ elems ≫ ∋ ⊓ π₁ ≫ R)⦈ʳ : Obj.long.L ⟶ Obj.long.P)
+
+private theorem cand_iff (R : Obj.long ⟶ Obj.long) (x : Int64) (ys zs : List Int64) :
+    candB R (x, ys) zs ↔ zs <:+ ys ∧ ∃ h, R x h ∧ zs[0]? = some h := by
+  show _ ∧ _ ↔ _
+  simp only [Relation.Comp, flip, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph,
+    exists_eq_left, suffix_iff, «at»]
+
+/-- the head of the longest suffix headed by an element in `R` from `x` is the first such element -/
+private theorem firstIn_iff (R : Obj.long ⟶ Obj.long) (x : Int64) (ys : List Int64) (b : Int64) :
+    firstInB R (x, ys) b ↔ FirstGt R ys x b := by
+  have key : firstInB R (x, ys) b ↔
+      ∃ zs, (candB R (x, ys) zs ∧ ∀ c, candB R (x, ys) c → c <:+ zs) ∧ zs[0]? = some b := by
+    show (∃ zs, (_ ∧ _) ∧ _) ↔ _
+    simp only [flip, Core.Rel.rdiv_apply, suffix_iff, «at»]
+  rw [key.trans (exists_congr fun zs => and_congr_left' (and_congr (cand_iff R x ys zs)
+    (forall_congr' fun c => imp_congr_left (cand_iff R x ys c))))]
+  clear key
+  induction ys with
+  | nil =>
+    simp only [List.suffix_nil, FirstGt, iff_false]
+    rintro ⟨zs, ⟨⟨rfl, -⟩, -⟩, h⟩
+    simp at h
+  | cons y ys ih =>
+    simp only [FirstGt, List.suffix_cons_iff]
+    by_cases h : R x y
+    · constructor
+      · rintro ⟨zs, ⟨⟨hz, -⟩, hl⟩, hb⟩
+        have hy : y :: ys <:+ zs := hl _ (And.intro (.inl rfl) (Exists.intro y (And.intro h rfl)))
+        rcases hz with rfl | hz
+        · simp only [List.getElem?_cons_zero, Option.some.injEq] at hb
+          exact .inl ⟨hb, h⟩
+        · exact absurd (hy.length_le.trans hz.length_le) (by simp)
+      · rintro (⟨rfl, -⟩ | ⟨h', -⟩)
+        · refine Exists.intro (y :: ys) (And.intro (And.intro (And.intro (.inl rfl)
+            (Exists.intro y (And.intro h rfl))) fun c hc => ?_) rfl)
+          rcases hc.1 with rfl | hc
+          · exact List.suffix_refl _
+          · exact hc.trans (List.suffix_cons y ys)
+        · exact absurd h h'
+    · have e : ∀ c : List Int64, ((c = y :: ys ∨ c <:+ ys) ∧ ∃ t, R x t ∧ c[0]? = some t) ↔
+          (c <:+ ys ∧ ∃ t, R x t ∧ c[0]? = some t) := by
+        intro c
+        constructor
+        · rintro ⟨hc, t, hr, ht⟩
+          refine And.intro (hc.resolve_left fun e => h ?_) (Exists.intro t (And.intro hr ht))
+          subst e
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at ht
+          subst ht
+          exact hr
+        · rintro ⟨hc, hC⟩
+          exact And.intro (.inr hc) hC
+      simp only [e, h, and_false, not_false_eq_true, true_and, false_or]
+      exact ih
+
+/-- the pairs of `nextIn` are the next greater elements -/
+private theorem nextIn_iff (R : Obj.long ⟶ Obj.long) (xs : List Int64) (a b : Int64) :
+    nextInB R xs (a, b) ↔ NextGt R xs a b := by
+  rw [nextGt_suffix]
+  show (∃ zs, suffix (A := Obj.long) xs zs ∧ ∃ p, cons p zs ∧
+    ((π₁ : Obj.long × Obj.long.L ⟶ Obj.long) p a ∧ firstInB R p b)) ↔ _
+  constructor
+  · rintro ⟨zs, hz, ⟨a', ys⟩, hc, ha, hf⟩
+    simp only [cons, π₁, Core.Rel.π₁, Core.Rel.graph] at hc ha
+    subst hc ha
+    exact Exists.intro ys (And.intro ((suffix_iff _ _).1 hz) ((firstIn_iff R a ys b).1 hf))
+  · rintro ⟨ys, hs, hf⟩
+    exact Exists.intro (a :: ys) (And.intro ((suffix_iff _ _).2 hs)
+      (Exists.intro (a, ys) (And.intro rfl (And.intro rfl ((firstIn_iff R a ys b).2 hf)))))
+
+/-- the members of `recs` are the records -/
+private theorem recs_mem {R : Obj.long ⟶ Obj.long} :
+    ∀ (xs : List Int64) (V : (Obj.set Obj.long).El), recsB R xs V → ∀ v, v ∈ Obj.elems V ↔ IsRec R xs v := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro V h
+    unfold foldR at h
+    rw [Rel.Lang.foldrDen_empty] at h
+    simp only [ran, Relation.Comp, flip, Pi.inf_apply, inf_Prop_eq] at h
+    obtain ⟨_, _, _, _, hV⟩ := h
+    have hV' := (Rel.Lang.lamSet_iff _ _ _).1 hV
+    intro v
+    rw [Obj.mem_elems, hV']
+    simp [IsRec]
+  | cons x xs ih =>
+    intro V h
+    unfold foldR at h
+    rw [Rel.Lang.foldrDen_cons] at h
+    obtain ⟨V0, h0, h1⟩ := h
+    have ihV := ih V0 (by unfold foldR; exact h0)
+    have hA'' := (Rel.Lang.lamSet_iff _ _ _).1 h1
+    intro v
+    rw [Obj.mem_elems, hA'']
+    simp only [IsRec, ← ihV, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq, Relation.Comp, π₁, π₂, Core.Rel.π₁,
+      Core.Rel.π₂, Core.Rel.graph, elems, Rel.Lang.memDen, exists_eq_left, «∋»]
+
+/-- the nil equation of the stack fold (B&dM §3.2): on `[]` no records and no pairs -/
+@[rel law] theorem stackNil (R : Obj.long ⟶ Obj.long) :
+    (Λ (⊥ : Obj.one ⟶ Obj.long) ≫ elems) ≫ ⟨recsB R, Λ (nextInB R)⟩ = ⟨Λ ⊥, Λ ⊥⟩ := by
+  have hn : ∀ l, (Λ (⊥ : Obj.one ⟶ Obj.long) ≫ elems) () l ↔ l = [] := fun l => by
+    rw [Λ_elems, Rel.Lang.lamDen_iff]
+    constructor
+    · rintro ⟨-, h⟩
+      exact List.eq_nil_iff_forall_not_mem.2 fun b hb => ((h b).1 hb : False)
+    · rintro rfl
+      exact And.intro List.Pairwise.nil fun b => by simp
+  have hr := foldRNil (Λ (⊥ : Obj.one ⟶ Obj.long))
+    (Λ (π₁ ⊔ π₂ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) : Obj.long × Obj.long.P ⟶ Obj.long.P)
+  funext u w
+  obtain ⟨V, S⟩ := w
+  cases u
+  apply propext
+  have hrV := Iff.of_eq (congrFun (congrFun hr ()) V)
+  show (∃ l, (Λ (⊥ : Obj.one ⟶ Obj.long) ≫ elems) () l ∧ (recsB R l V ∧ Λ (nextInB R) l S)) ↔ (_ ∧ _)
+  rw [← hrV]
+  show _ ↔ (∃ l, (Λ (⊥ : Obj.one ⟶ Obj.long) ≫ elems) () l ∧ recsB R l V) ∧ _
+  simp only [hn, exists_eq_left]
+  refine and_congr_right fun _ => ((Rel.Lang.lamSet_iff _ _ _).trans (forall_congr' fun p => ?_)).trans
+    (Rel.Lang.lamSet_iff _ _ _).symm
+  obtain ⟨a, b⟩ := p
+  rw [nextIn_iff]
+  show _ ↔ (_ ↔ False)
+  simp [NextGt]
+
+/-- the cons equation of the stack fold: `x` pops the tops not in `R` from it, the kept top is its next greater
+    element, and it is pushed; for an antisymmetric `R` where `R(z,t)` gives `R(z,y)` or `R(y,t)` -/
+@[rel law] theorem stackCons {R : Obj.long ⟶ Obj.long} (hA : R ⊓ R° ≤ 𝟙) (hH : ⟨R, ⊤⟩ ≤ ⟨⊤, R⟩ ⊔ ⊤ ≫ ⟨𝟙, R°⟩) :
+    cons ≫ ⟨recsB R, Λ (nextInB R)⟩ = (𝟙 × ⟨recsB R, Λ (nextInB R)⟩) ≫
+      ⟨Λ (π₁ ⊔ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R)),
+        Λ (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) ≫ est R⟩)⟩ := by
   have hA' : ∀ a b, R a b → R b a → a = b := fun a b h h' => hA a b ⟨h, h'⟩
   have hH' : ∀ z t y, R z t → R z y ∨ R y t := fun z t y h => by
     rcases hH z (t, y) ⟨h, trivial⟩ with ⟨-, h'⟩ | ⟨t', -, ⟨e, h'⟩⟩
     · exact .inl h'
     · subst e; exact .inr h'
+  funext w u
+  obtain ⟨x, xs⟩ := w
+  obtain ⟨V, S⟩ := u
+  apply propext
+  -- the pushed set: `x` and the kept records
+  have hV : ∀ V0 S0 V, (Λ (π₁ ⊔ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R)) :
+      Obj.long × (Obj.long.P × (Obj.long × Obj.long).P) ⟶ Obj.long.P) (x, V0, S0) V ↔
+      (Λ (π₁ ⊔ π₂ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) : Obj.long × Obj.long.P ⟶ Obj.long.P) (x, V0) V := by
+    intro V0 S0 V
+    refine (Rel.Lang.lamSet_iff _ _ _).trans (Iff.trans (forall_congr' fun v => iff_congr Iff.rfl ?_)
+      (Rel.Lang.lamSet_iff _ _ _).symm)
+    show (_ ∨ (_ ∧ _)) ↔ (_ ∨ (_ ∧ _))
+    simp only [Relation.Comp, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, exists_eq_left]
+  -- the recorded pairs: the old ones and `x` with the `R`-least kept record, its first in `R` (`firstGt_iff`)
+  have hS : ∀ V0 S0 S, recsB R xs V0 → Λ (nextInB R) xs S0 →
+      ((Λ (π₂ ≫ π₂ ≫ elems ≫ ∋ ⊔ ⟨π₁, Λ (π₂ ≫ π₁ ≫ elems ≫ ∋ ⊓ π₁ ≫ R) ≫ est R⟩) :
+        Obj.long × (Obj.long.P × (Obj.long × Obj.long).P) ⟶ (Obj.long × Obj.long).P) (x, V0, S0) S ↔
+        Λ (nextInB R) (x :: xs) S) := by
+    intro V0 S0 S h0 hS0
+    have ihV := recs_mem xs V0 h0
+    have hS0' := (Rel.Lang.lamSet_iff _ _ _).1 hS0
+    have ihS : ∀ a b, (a, b) ∈ Obj.elems S0 ↔ NextGt R xs a b := fun a b =>
+      (Obj.mem_elems _ _).trans ((hS0' (a, b)).trans (nextIn_iff R xs a b))
+    refine (Rel.Lang.lamSet_iff _ _ _).trans (Iff.trans (forall_congr' fun p => iff_congr Iff.rfl ?_)
+      (Rel.Lang.lamSet_iff _ _ _).symm)
+    obtain ⟨a, c⟩ := p
+    rw [nextIn_iff]
+    show (_ ∨ _) ↔ _
+    simp only [pair, Core.Rel.rpair]
+    simp only [lamEst_iff (show Obj.long.flat = true from rfl)]
+    simp only [NextGt, firstGt_iff hA' hH', ← ihV, ← ihS, Pi.sup_apply, sup_Prop_eq, Pi.inf_apply, inf_Prop_eq,
+      Relation.Comp, π₁, π₂, Core.Rel.π₁, Core.Rel.π₂, Core.Rel.graph, elems, Rel.Lang.memDen, exists_eq_left, «∋»]
+    simp only [Rel.Lang.listMem]
+    constructor
+    · rintro (h | ⟨rfl, hc, hl⟩)
+      · exact .inr h
+      · exact .inl ⟨rfl, hc, fun v hv hxv => hl v ⟨hv, hxv⟩⟩
+    · rintro (⟨rfl, hc, hl⟩ | h)
+      · exact .inr ⟨rfl, hc, fun v h => hl v h.1 h.2⟩
+      · exact .inl h
+  constructor
+  · rintro ⟨l, hc, hr, hn⟩
+    simp only [cons, Core.Rel.graph] at hc
+    subst hc
+    unfold foldR at hr
+    rw [Rel.Lang.foldrDen_cons] at hr
+    obtain ⟨V0, h0, h1⟩ := hr
+    have h0' : recsB R xs V0 := by unfold foldR; exact h0
+    have hd : dom (Λ (nextInB R)) xs xs := by rw [lamFlatEntire rfl]
+    obtain ⟨-, S0, hS0, -⟩ := hd
+    exact Exists.intro (x, V0, S0) (And.intro (And.intro rfl (And.intro h0' hS0))
+      (And.intro ((hV V0 S0 V).2 h1) ((hS V0 S0 S h0' hS0).2 hn)))
+  · rintro ⟨⟨x', V0, S0⟩, ⟨hx, h0, hS0⟩, h1, h2⟩
+    obtain rfl : x = x' := hx
+    refine Exists.intro (x :: xs) (And.intro rfl (And.intro ?_ ((hS V0 S0 S h0 hS0).1 h2)))
+    unfold foldR at h0 ⊢
+    rw [Rel.Lang.foldrDen_cons]
+    exact Exists.intro V0 (And.intro h0 ((hV V0 S0 V).1 h1))
+
+/-- the first later rank whose element is in `R` from its own, carried to elements by a simple `s`, is the next greater
+    element of the list of `s` in rank order -/
+@[rel law] theorem nextInLink (R s : Obj.long ⟶ Obj.long) (hs : s° ≫ s ≤ 𝟙) :
+    s° ≫ Λ ((· < ·) ⊓ s ≫ R ≫ s°) ≫ est (· < ·) ≫ s =
+      ⟨(⊤ : Obj.long ⟶ Obj.one), 𝟙⟩ ≫ flat (Λ (⊤ ≫ dom s) ≫ elems ≫ L s ≫ nextInB R) := by
+  have hf : Obj.long.flat = true := rfl
+  have fs : ∀ {r i i'}, s r i → s r i' → i = i' := fun h h' => hs _ _ ⟨_, h, h'⟩
+  have hN : nextInB R = fun xs p => NextGt R xs p.1 p.2 :=
+    funext fun xs => funext fun p => propext (nextIn_iff R xs p.1 p.2)
+  rw [hN]
   ext i j
-  -- the first later rank above: the next greater element of the list of `s` in rank order
   have link : ∀ (rs xs : List Int64), rs.Pairwise (· < ·) → (∀ r, r ∈ rs ↔ ∃ v, s r v) → Rel.Lang.mapDen s rs xs →
       (NextGt R xs i j ↔ ∃ r, s r i ∧ ∃ r', ((r < r' ∧ ∃ b, s r b ∧ ∃ b_1, R b b_1 ∧ s r' b_1) ∧
         ∀ b', (r < b' ∧ ∃ b, s r b ∧ ∃ b_1, R b b_1 ∧ s b' b_1) → r' < b' ∨ r' = b') ∧ s r' j) := by
@@ -575,13 +707,12 @@ end Stack
     have hx : Rel.Lang.mapDen s rs xs := (Rel.Lang.mapDen_iff _ _ _).2 ⟨by simp [xs], fun t ht ht' => by
       simp only [xs, List.getElem_map, List.getElem_attach]
       exact Classical.choose_spec ((hm' rs[t]).1 (List.getElem_mem ht))⟩
-    obtain ⟨V, S, hVR⟩ := stackTotal R xs
-    have hmem := ((stackFold hA' hH' xs V S hVR).2 i j).2 ((link rs xs hp' hm' hx).2 hl)
-    refine ⟨((), i), ⟨trivial, rfl⟩, ((i, j), i), ⟨⟨(), trivial, Obj.setOf Obj.long rs hp, ?_, rs, ?_, xs, (hLm _ _).2 hx, (V, S), hVR, Obj.elems S, rfl, hmem⟩, rfl⟩, ⟨_, ⟨rfl, i, ⟨rfl, rfl⟩, rfl, rfl⟩, rfl⟩⟩
+    have hmem := (link rs xs hp' hm' hx).2 hl
+    refine ⟨((), i), ⟨trivial, rfl⟩, ((i, j), i), ⟨⟨(), trivial, Obj.setOf Obj.long rs hp, ?_, rs, ?_, xs, (hLm _ _).2 hx, hmem⟩, rfl⟩, ⟨_, ⟨rfl, i, ⟨rfl, rfl⟩, rfl, rfl⟩, rfl⟩⟩
     · exact (Rel.Lang.lamSet_iff _ _ _).2 fun b => by rw [← Obj.mem_elems, Obj.elems_setOf]; exact hm b
     · exact (Obj.elems_setOf Obj.long rs hp).symm
   · intro hr
-    obtain ⟨⟨u, i0⟩, ⟨-, hi0⟩, ⟨⟨a, c⟩, i1⟩, ⟨⟨u', -, S, hS, rs, hel, xs, hL, ⟨V, T⟩, hVR, l, hl, hmem⟩, hi1⟩, b', ⟨hb', b2, ⟨e2, e3⟩, -, -⟩, hj⟩ := hr
+    obtain ⟨⟨u, i0⟩, ⟨-, hi0⟩, ⟨⟨a, c⟩, i1⟩, ⟨⟨u', -, S, hS, rs, hel, xs, hL, hmem⟩, hi1⟩, b', ⟨hb', b2, ⟨e2, e3⟩, -, -⟩, hj⟩ := hr
     subst hb'
     obtain rfl : a = i := e2.symm.trans (e3.trans (hi1.trans hi0.symm))
     obtain rfl : c = j := hj.symm
@@ -592,7 +723,6 @@ end Stack
     have hp' : rs.Pairwise (· < ·) := by
       rw [hel]
       exact (Obj.set_sorted S).imp fun h => by simpa only [Obj.long, Obj.lt_atom] using h
-    have hn := ((stackFold hA' hH' xs V T hVR).2 a c).1 (by rw [← hl]; exact hmem)
-    exact (link rs xs hp' hm' ((hLm _ _).1 hL)).1 hn
+    exact (link rs xs hp' hm' ((hLm _ _).1 hL)).1 hmem
 
 end Rel.Prog
