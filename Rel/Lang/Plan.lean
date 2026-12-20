@@ -114,19 +114,34 @@ def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | true, _, _, .call ks c cv os b => .call ks c cv os (b.planAt false)
   | _, _, _, t => t
 
+/-- A closed coreflexive `g` with `g t = t` that bounds `t`'s source, read down `t`'s left spine, with the evidence:
+    `R × S` of two closed operands behind `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S`
+    (`Tm.prodUni_dom_comp_den`), where the source writes `R × S` as the universe of a product (`Z.U × Z.U`). -/
+def Tm.guard : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' ∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ)
+  | _, _, .comp R S => R.guard.map fun ⟨g, h⟩ => ⟨g, fun ρ => by
+    show g.den ρ ≫ (R.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ; rw [← Relation.comp_assoc, h ρ]⟩
+  | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) =>
+    if R.dem Dem.empty [] || S.dem Dem.empty [] then none
+    else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S⟩
+  | _, _, _ => none
+
 /-- A term from the unit that needs keys runs at the unit's one key: `uni(1) ≫ t = t` (`Tm.uni_comp_den`), the
-    universe the unit has whatever the source writes. -/
+    universe the unit has whatever the source writes; any other runs behind its `Tm.guard`. -/
 def Tm.closeOne {A B : Obj} (t : Tm A B) : Tm A B :=
   match A, t with
   | .one, t => if t.dem Dem.empty [] then .comp (.uni (m := 1) ()) t else t
-  | _, t => t
+  | _, t => if t.dem Dem.empty [] then (match t.guard with | some ⟨g, _⟩ => .comp g t | none => t) else t
 
 theorem Tm.closeOne_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.closeOne.den ρ = t.den ρ := by
   unfold Tm.closeOne; split
   · split
     · exact Tm.uni_comp_den _ (by simp) ρ _
     · rfl
-  · rfl
+  · split
+    · match hg : t.guard with
+      | none => rfl
+      | some ⟨g, h⟩ => exact h ρ
+    · rfl
 
 /-- The term that runs for the source term `s`. -/
 def Tm.plan {A B : Obj} (s : Tm A B) : Tm A B := (s.planAt false).closeOne
