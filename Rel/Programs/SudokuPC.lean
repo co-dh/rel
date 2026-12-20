@@ -45,41 +45,38 @@ def Cell.U : Cell ⟶ Cell := range 0 15
 abbrev Unit : Obj := Obj.long
 abbrev D : Obj := Obj.long
 def D.U : D ⟶ D := range 1 4
+def Unit.U : Unit ⟶ Unit := range 0 11
 
 def unit : Cell ⟶ Unit := {(0,0),(0,4),(0,8),(1,0),(1,5),(1,8),(2,0),(2,6),(2,9),(3,0),(3,7),(3,9),(4,1),(4,4),(4,8),(5,1),(5,5),(5,8),(6,1),(6,6),(6,9),(7,1),(7,7),(7,9),(8,2),(8,4),(8,10),(9,2),(9,5),(9,10),(10,2),(10,6),(10,11),(11,2),(11,7),(11,11),(12,3),(12,4),(12,10),(13,3),(13,5),(13,10),(14,3),(14,6),(14,11),(15,3),(15,7),(15,11)}
 /-- "4............1.4" -/
 def g : Cell ⟶ D := {(0,4),(13,1),(15,4)}
 
 def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
-def s₀ : Cell ⟶ D := g° \ D.U
+/-- `c ↦ c'`: every unit of `c` differs from every unit of `c'`, so `c ≠ c'` and no unit holds both. -/
+def far : Cell ⟶ Cell := Cell.U ≫ (unit° \ (Unit.U ≫ (ne Unit.U / unit) ≫ Cell.U)) ≫ Cell.U
+def s₀ : Cell ⟶ D := Cell.U ≫ (g° \ D.U) ≫ D.U
 def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
-/-- Live points, not (a peer with the same digit, or the same cell with another digit). -/
-def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ ((peer × 𝟙) ⊔ (𝟙 × ne D.U))ᶜ ≫ cor s₀
+/-- Live points: a far cell with any digit, a peer with another digit, or the point itself (no complement, owner V). -/
+def K₀ : Cell × D ⟶ Cell × D := (Cell.U × D.U) ≫ cor s₀ ≫ ((far × (D.U ≫ ⊤ ≫ D.U)) ⊔ (peer × ne D.U) ⊔ 𝟙) ≫ cor s₀
 /-- `(u,m) ↦ w`: `u X w` and `w` lies in cell `m`. -/
-def sup (X : Cell × D ⟶ Cell × D) : (Cell × D) × Cell ⟶ Cell × D := π₁ ≫ X ⊓ π₂ ≫ π₁°
+def sup (X : Cell × D ⟶ Cell × D) : (Cell × D) × Cell ⟶ Cell × D := π₁ ≫ X ⊓ π₂ ≫ ⟨𝟙, ⊤ ≫ D.U⟩
 /-- `u ↦ v`: for every `m` some `w` in `m` with `u X w X v`. -/
-def pc (X : Cell × D ⟶ Cell × D) : Cell × D ⟶ Cell × D := π₁ \ (sup X ≫ X)
+def pc (X : Cell × D ⟶ Cell × D) : Cell × D ⟶ Cell × D := (Cell.U × D.U) ≫ (π₁ \ (sup X ≫ X)) ≫ (Cell.U × D.U)
 /-- The largest `X ⊑ K₀` with every pair witnessed at every cell. -/
 def K : Cell × D ⟶ Cell × D := Core.Rel.nu fun X => K₀ ⊓ pc X
 /-- The digits left: the diagonal of `K`. -/
 def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 
--- the den simp set does not close the left division, the complement or the `ν` body: these rows run, their soundness
+-- the den simp set does not close the divisions or the `ν` body: these rows run, their soundness
 -- unproved
-/-- warning: #rel_compile: no `Rel.Programs.sudokupc.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
+/--
+error: rel_program Rel.Programs.sudokupc.prog: s: a leaf on demand ran with its domain unknown
+K: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: ⊤ ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
+s': a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: ⊤ ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown; run the other operand first: a leaf on demand ran with its domain unknown
 ---
-warning: #rel_compile: no `Rel.Programs.sudokupc.s.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Prod, Rel.Core.Rel.rpair, Eq, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.K₀.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.sup.den`: simp leaves the run term's side with [Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.pc.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.K.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.s'.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff] -/
+error: `Rel.Programs.sudokupc.prog`: its statement uses [Rel.Lang.Program], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
+-/
 #guard_msgs in
 #rel_compile prog
 
