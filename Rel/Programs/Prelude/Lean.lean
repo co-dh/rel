@@ -134,6 +134,26 @@ theorem iasc_iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
         (permInj (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
         (permDom (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
         (permRan (rangeLeId _ _) (iasc_isPerm N c k hNk hN hc hd))
+/-- `iasc N c` on a simple `c`, `N` within `range 0 m`, is simple -/
+theorem iasc_simple (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
+    (hc : c° ≫ c ≤ 𝟙) : (iasc N c)° ≫ iasc N c ≤ 𝟙 :=
+  calc (iasc N c)° ≫ iasc N c
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ ≤ 𝟙 := gradeSimple N m hN c hc
+/-- `iasc N c` on a simple `c`, `N` within `range 0 m`, is injective -/
+theorem iasc_inj (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
+    (hc : c° ≫ c ≤ 𝟙) : iasc N c ≫ (iasc N c)° ≤ 𝟙 :=
+  calc iasc N c ≫ (iasc N c)°
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) := by rel_step [iasc, length] rfl
+    _ ≤ 𝟙 := gradeInj N m hN c hc
+/-- `iasc N c` numbers the keys `(c i, i)` in order: conjugated by it, the order of ranks is the lexicographic order of
+    the keys, for a simple `c` whose every index `iasc` numbers -/
+theorem iasc_key (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
+    (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc N c) = dom c) :
+    (iasc N c)° ≫ (· < ·) ≫ iasc N c = c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)) :=
+  calc (iasc N c)° ≫ (· < ·) ≫ iasc N c
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫ (· < ·) ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)) := gradeKey N m hN c hc hr
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D
 /-- an id to its text's position in text order: iasc(D)°, the order `<` on sym compares -/
