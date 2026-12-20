@@ -74,6 +74,35 @@ theorem Sem.one_corefl {X Y A : Obj} {D : _root_.Rel (Obj.El X) (Obj.El Y) → _
 theorem Tm.instObj_dom (ph : List Rel.QAtomicType) (σ : List Obj) {A B : Obj} (R : Tm A B) :
     (Tm.dom R).instObj ph σ = (do return Tm.dom (← R.instObj ph σ)) := rfl
 
+mutual
+/-- `Obj.inst` keeps every object where `σ` keeps every placeholder, `σ[k] = ph[k]` wherever `ph[k]` is read: the
+    `σ` of `callTm` at a constant generic over none of its object variables. -/
+theorem _root_.Rel.Obj.inst_self {ph : List Rel.QAtomicType} {σ : List Obj}
+    (hσ : ∀ t k, ph.idxOf? t = some k → σ.getD k (.atom t) = .atom t) : ∀ X : Obj, X.inst ph σ = X
+  | .atom t => by cases t <;> simp only [Obj.inst] <;> split <;> simp_all
+  | .prod a b | .sum a b => by simp only [Obj.inst, Obj.inst_self hσ a, Obj.inst_self hσ b]
+  | .arr b | .set b | .nonEmpty b | .bag b | .vec _ b => by simp only [Obj.inst, Obj.inst_self hσ b]
+  | .one => rfl
+  | .fix F => by simp only [Obj.inst, PF.inst_self hσ F]
+
+/-- `Obj.inst_self` at the constants of `F`. -/
+theorem PF.inst_self {ph : List Rel.QAtomicType} {σ : List Obj}
+    (hσ : ∀ t k, ph.idxOf? t = some k → σ.getD k (.atom t) = .atom t) : ∀ {b : Bool} (F : PF Obj b), F.inst ph σ = F
+  | _, .one | _, .X _ => rfl
+  | _, .const A => by simp only [PF.inst, Obj.inst_self hσ A]
+  | _, .sum f g _ | _, .prod f g _ => by simp only [PF.inst, PF.inst_self hσ f, PF.inst_self hσ g]
+end
+
+/-- **`Tm.instObj` at objects it keeps is the identity**: where `Obj.inst ph σ` keeps every object (`Obj.inst_self`),
+    `t` at them is `t` under the cast of its type, every node `fixed` included; so `(t.instObj ph σ)`'s meaning is
+    `t`'s under that cast (`Tm.den_cast`). -/
+theorem Tm.instObj_self {ph : List Rel.QAtomicType} {σ : List Obj} (h : ∀ X : Obj, X.inst ph σ = X) {A B : Obj}
+    (t : Tm A B) : t.instObj ph σ = .ok (cast (by rw [h A, h B]) t) := by
+  -- every node, `fixed` ones included, is itself over the same parts: one congruence per constructor
+  induction t <;> simp only [Tm.instObj, Tm.instObj.fixed, *, and_self, dite_true] <;>
+    dsimp only [bind, Except.bind, pure, Except.pure] <;> refine congrArg Except.ok ?_ <;> rw [eq_cast_iff_heq] <;>
+    congr <;> simp [h, cast_heq]
+
 /-- **Every row of `prims` with a converse row (`conv`) means that row's converse**, at all objects and arguments:
     `convTm`'s `prim` case. The rows are enumerated from `prims`, so a row given a `conv` it does not mean fails here. -/
 theorem Prim.den_conv : ∀ r ∈ prims, ∀ s r', r.conv = some s → Prim.find? s = some r' →
