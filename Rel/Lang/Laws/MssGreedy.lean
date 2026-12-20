@@ -188,6 +188,7 @@ theorem Tm.greedyMss_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.w
     exact Int64.toInt_inj.1 (by omega)
   · have hgx := (hGd _).1 hg
     have hgs := SumGood.tail x xs hgx
+    replace hu := hu.1
     change foldrDen _ (Tm.den ρ (Tm.mssS T U)) xs u at hu
     rcases (hT x u' c).1 hs with hc | hs'
     · exact ⟨z, (hT x u z).2 (Or.inl rfl), hc ▸ (hR z z).2 ⟨hzU, hzU, Int.le_refl _⟩⟩
