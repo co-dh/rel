@@ -1,16 +1,11 @@
 
-import Rel.Kernel.TestKit import Rel.Kernel.Need @[expose] public section
+import Rel.Kernel.CocTestBase import Rel.Kernel.TestKit import Rel.Kernel.Need @[expose] public section
 
 /-! `Coc.encode`'s `decide`-beside-`#guard` pairs on the exact bytes: each `example` evaluates the Lean body, each
 `#guard` the Rust export, against one literal. The blocks include a high and a low outlier, which the width spans. -/
 
 namespace Rel.Kernel.CocTest
 open Enc TestKit
-
-/-- A `foR` column's two fields, metadata and pack; empty for `pos`, which no `Coc.encode` answers. -/
-def mp : Enc → ByteArray × ByteArray
-  | .foR m p => (m, p)
-  | _ => (.empty, .empty)
 
 /-- `xs` encoded at 8 bytes at the column step `step`, as the metadata and pack bytes. -/
 def enc (xs : List UInt64) (step : UInt64 := 1) : List UInt8 × List UInt8 :=
@@ -116,25 +111,6 @@ example : readN [0x8000000000000000, 0xc000000000000000, 0x4000000000000000, 0] 
 example : encN [0, 0] [0, 1] = (md 0 0 0 2 128, []) := by decide +kernel
 #guard encN [0, 0] [0, 1] == (md 0 0 0 2 128, [])
 
-/-- A `u1` column `xs` (bytes, `0` or `1`) with nulls at `ns`: its width at block 0, `Column.u1Ok`, and its rows read back. -/
-def readU (xs : List UInt8) (ns : List Nat) : Nat × Bool × List (Option UInt64) :=
-  let r := mp (Coc.encode (u 1) ⟨xs.toArray⟩ (Column.packIds 1 xs.length fun i => (ns.contains i).toNat))
-  (Column.widthAt r.1 0, Column.u1Ok r.1 r.2, (List.range xs.length).map (Column.foROpt r.1 r.2 #[]))
-
-/-- The same `u1` column as `readU` held as 8-byte words, the form the CSV reader writes (`wordsFoR`). -/
-def readW (xs : List UInt64) (ns : List Nat) : Nat × Bool × List (Option UInt64) :=
-  let r := mp (Coc.encode (u 8) (dense xs) (Column.packIds 1 xs.length fun i => (ns.contains i).toNat))
-  (Column.widthAt r.1 0, Column.u1Ok r.1 r.2, (List.range xs.length).map (Column.foROpt r.1 r.2 #[]))
-
--- `0 1 null 0`: base -1, residuals 1 2 0 1, width 2; `u1Ok` reads the rows of such a block and holds
-example : readU [0, 1, 0, 0] [2] = (2, true, [some 0, some 1, none, some 0]) := by decide +kernel
-#guard readU [0, 1, 0, 0] [2] == (2, true, [some 0, some 1, none, some 0])
-
--- the same as 8-byte words; a `2` among them is residual 3, which `u1Ok` refuses
-example : readW [0, 1, 0, 0] [2] = (2, true, [some 0, some 1, none, some 0]) := by decide +kernel
-#guard readW [0, 1, 0, 0] [2] == (2, true, [some 0, some 1, none, some 0])
-#guard readW [0, 2, 0] [2] == (2, false, [some 0, some 2, none])
-
 -- an empty null list: the same bytes as `encode` without one
 example : encN [11, 7, 12, 7] [] = enc [11, 7, 12, 7] := by decide +kernel
 #guard encN [11, 7, 12, 7] [] == enc [11, 7, 12, 7]
@@ -191,21 +167,6 @@ def sparse : ByteArray := ⟨(Array.range 64).map fun i => if i == 5 then 1 else
 example : parts (mp (Coc.encode (u 1) sparse)) = (md 0 1 1 64 1, mixed 32) := by decide +kernel
 #guard parts (mp (Coc.encode (u 1) sparse)) == (md 0 1 1 64 1, mixed 32)
 #guard parts (mp (Coc.encode (u 1) sparse)) == parts (Coc.bools 64 fun i => i == 5)
-
-/-- Block `b`'s sum as the language states it, `sum ≜ inr° ≫ ⦇0,+⦈` over `foROpt`: the values added, a null skipped
-(wrapping at 64 bits, as the kernel's `bsum` does). -/
-def blockSum (metadata pack : ByteArray) (starts : Array Nat) (b : Nat) : UInt64 :=
-  (List.range (Column.blk metadata)).foldl (init := 0) fun acc j =>
-    match Column.foROpt metadata pack starts (b * Column.blk metadata + j) with | none => acc | some v => acc + v
-
--- `sum 100 0N 105 = 205` (null-zero: folds skip null): the language's sum over `foROpt` (`blockSum`) and the
--- writer's `bsum` of the flagged block (`Coc.nulBlock`), base 99 and residuals 1 and 6, so `99 * 2 + 7`
-def sumN (xs : List UInt64) (ns : List Nat) : UInt64 × UInt64 :=
-  let nul := Column.packIds 1 xs.length fun i => (ns.contains i).toNat
-  let r := mp (Coc.encode (u 8) (dense xs) nul)
-  (blockSum r.1 r.2 (Column.blockStarts r.1) 0, (Coc.nulBlock (2 ^ Column.lgEnc) 1 8 xs.length 0 (dense xs) nul).2.2.1)
-example : sumN [100, 0, 105] [1] = (205, 205) := by decide +kernel
-#guard sumN [100, 0, 105] [1] == (205, 205)
 
 /-- `Kernel.stop` returns its model where the model is all there is; the C export exits, so no `#guard`. -/
 example : Kernel.stop (α := Nat) (fun _ => "m") (fun _ => 7) = 7 := rfl
