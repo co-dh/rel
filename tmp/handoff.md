@@ -1,28 +1,50 @@
 # DEN-G5 handoff
 
 ## Done (commits on worktree-agent-a1cfb7e7845dbd21e)
-- 93cfd2b (a): a call whose argument is a value expands at its instance (`Tm.isVal`, rule L); `cutDiv` then frames
-  its divisions, the numerator bounded by the universe (`Tm.compId`). objVars a₁ b₁ a₂ b₂ d₀ d₁ d₂ run.
-- 68dd06d: `Tm.closeUnit` (the unit case of `closeOne`) at every `arg`: fold seeds `ran(inl)` (fold1) and
-  `ran(⊤ ≫ …)` from `1` run. 18 rows run; TestFixCata, Prefix, FoldsLifted green.
-- FoldsLifted pin rewritten from real output (pF: DEN-INT1's lift message).
+- 93cfd2b, db4667d (a): a call expands at its instance when each argument is read at most once or is closed
+  (`Tm.closed`: no keys, no free variable, one share slot however often copied; moved from `Expand.closed` to
+  Tm.lean beside `Tm.dem`/`Tm.fv`); `cutDiv` then frames its divisions, both operands bounded by the universes
+  (`Tm.compId`), so `R° \ 𝟙` and `𝟙 / R` both run. objVars a₁ b₁ a₂ b₂ d₀ d₁ d₂ e₁ e₂ run (e₁: closed non-value
+  argument; e₂: `𝟙 / R`), each pinned.
+- 68dd06d: `Tm.closeUnit` (the unit case of `closeOne`) at every `arg`: an argument from `1` that needs keys runs
+  at the one key. 18 rows run; TestFixCata, Prefix green.
+- 767af6f + this commit: FoldsLifted, Wumpus.Compile pins from real output (DEN-INT1's lift message); both green.
 
-## (b) DEN-ROWS (worktree-agent-abb54fdd8c17b6a9c)
-- nil: covered (DEN-T3 4daa09a, `Prim.den_nilRow`). star: covered (e056543, `Prim.den_starRow`).
-- loop: NOT covered (its handoff lists loop, foldI, merge, thinL, est, inits, τ, sum as left).
+## Regression to merge around
+- Detab.Compile was green at 4fa4c56; B and C needed keys there and ran the build. With closeUnit they run the plan
+  and meet reify's expansion of `nil`/`snoc`. Expected green once DEN-ROWS' nil/snoc rows land: NOT verified,
+  the trial merge of worktree-agent-abb54fdd8c17b6a9c conflicts in Den.lean, Plan.lean, PreludeRows.lean,
+  RelCompile.lean (aborted). Same mechanism, modules already red at base: Selsort.C, Quicksort.C, Blocks Q…plan,
+  TestHylo.L3, Arith.As (nil, perm's cat expanded).
+- Sweep: MODS (30) + every module of AllPrograms (bench modules left out), against 4fa4c56's Plan.lean
+  (/data/tmp/job/deng5-base-2.log, deng5-all-5.log). No other row went from running to failing.
+
+## (b) DEN-ROWS coverage
+- nil (4daa09a), star (e056543) covered; loop NOT covered (its Left list: loop, foldI, merge, thinL, est, inits, τ,
+  sum).
 
 ## (c) fixpoints.f
-- Not the Λ leaf of `s` (`μX. B.U ≫ (s ⊔ X)` runs). The failing leaf is the foldr seed `ran(⊤(ran⟨𝟙,𝟙⟩))` of
-  cat's prelude definition, which reify expands: DEN-ROWS (cat, e056543).
+- The Λ leaves of `s` run. The failing leaf is in cat's prelude expansion (`outr ≫ outl° ⊓ outl ≫ foldr …`, the
+  lazy `outl°`), which reify writes instead of the row: DEN-ROWS (cat, e056543).
 
-## (d) Remaining red rows (log /data/tmp/job/deng5-all-4.log), by the word reify expands
-- DEN-ROWS covered: star (fixpoints rs rcs rsc rx), cat (fixpoints.f, tardy.pens), snoc (Detab B C, Arith.As,
-  kernT68.f4), nil (Arith.ds), concat (kernRows5 c1), filter (kernRows5 a1 a3), tails (kernRows5 c3 hF),
-  prefix/suffix (kernT68 pr su).
-- DEN-ROWS left: inits (kernRows5 i1 c2), loop (kernT9 l1 l2), merge (kernT9 m1 m2 m4 m5 m6), est (tardy.chosen,
-  Paragraph.s), knapsack kept knap specFold specSeq, Paragraph para steps (nil τ loop snoc filter sum merge thinL est).
-- DEN-INT1 fam: objVars.dF, arithLifted.fF, listsLifted.fF, TestLiftDiv rdK ldK sdK rdBody rdMix, wumpus.nx,
-  chess (lift messages, pins stale at base), foldsLifted pF.
-- Reify gaps (row laws): TestFrameText.days (ymdDen), TestLPlus back lcost (graph).
-- Detab.Compile was green at 4fa4c56: B, C needed keys and ran the build; with closeUnit they run the plan and meet
-  snoc's expansion. Green again once DEN-ROWS' snoc row lands.
+## (d) Every row of the sweep (/data/tmp/deng5/pdall5.txt)
+- same (904) and DIFF keys=false (760): the plan runs, `plan_den` covers it.
+- DIFF keys=true (77 distinct): all G. The build writes a universe (`uni ≫`, `ran⟨uni, ⊤uni⟩ ≫`) the source does
+  not, so the plan is keyed (built, not run; an output-whole use errors). By design (owner G/T), no fix: TestSum.jc,
+  literals.a, fixpoints s d e sde, listsLifted f₀ f₁, Arith D euclid first modB modLt op, jobshop fin bef bad,
+  blocks s₀ prec, Edit cpy del ins ne, knapsack s p, kernMap/TestHylo kids, kernT45 lr lw, companyParty guestsBest
+  cMaxR guestsSet, Paragraph.white, chess rt K b, lists y pm sq mg G o1 o2 o9 d e' dc ec f v1 v2, Domino swap face
+  stay turn rot hit1, Detab h k tc count, tardy.bmax, fixFold.wrap, powerDefinition lhs rhs, estConv (14 rows).
+- no s (140 distinct), by the reify message:
+  - DEN-INT1 fam: wumpus.nx, foldsLifted.pF, chess Wb Pinb Ω j W₁ Pin₁ mate m, objVars.dF, arithLifted.fF,
+    listsLifted.fF, TestLiftDiv rdK ldK sdK rdBody rdMix.
+  - DEN-ROWS row laws (comparisons, length guard, zip, graph): OddEvenJump spec0-11 prog0-11 (≤), Mss x*/y*/z*/small*
+    (≤), Domino up/*Spec (≤) and *Domino ySafe (length), Orders pLt pGt pLtEq (<), tex.spec and Detab blanks H D
+    xDetab xEntab pEntab qEntab yEntab dRound (length), Edit spec₁ (length) Dmle₁ (zip), TestLPlus back lcost
+    (graph), kernT68.pF (lift).
+  - reader gaps: complement ᶜ (foldsLifted q qF q₀ q₁ q₂, TestLiftDiv rdRows ldRows sdRows), ymdDen
+    (TestFrameText.days), literal columns (sudokuac.sol), simp leaves rpair (sudokupc K₀ K s'), Eq (chs d6 d7),
+    corefl (lists.zp), estDen (lists.o10).
+  - no Lean definition to read (text programs): TestRelCompile prog1 prog2 Opened, TestFusedM, TestSchema.Twice,
+    kernT45 zp zm.
+- DEN-NAT9 counts: none fail (Detab tc/count are G, keyed).
