@@ -27,7 +27,7 @@ abbrev K.a : K.El := 0
 abbrev K.b : K.El := 1
 
 /-- companion tardy-run (p.149): a, the jobs 2 0 1, listed ascending by `Λ`; b, job 0 alone -/
-def X : K ⟶ Job.L := Λ ({(K.a, 0), (K.a, 1), (K.a, 2), (K.b, 0)} : K ⟶ Job) ≫ elems
+def X : K ⟶ Job.L := K.U ≫ Λ ({(K.a, 0), (K.a, 1), (K.a, 2), (K.b, 0)} : K ⟶ Job) ≫ elems
 /-- tardy-run: completion times, `(1,6) (2,3) (3,4)` the (ct, dt) of jobs 2 0 1 -/
 def ct : Job ⟶ Num := {(0, 2), (1, 3), (2, 1)}
 /-- tardy-run: due dates -/
