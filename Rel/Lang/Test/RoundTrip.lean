@@ -12,8 +12,8 @@ open Rel Rel.Prog Rel.Prelude
 abbrev B : Obj := Obj.long
 def B.U : B ⟶ B := range 0 2
 def R : B ⟶ B := {(0, 2), (0, 1)}
-def lhs : B ⟶ B.L := Λ R ≫ elems
-def rhs : B ⟶ B.L := τ ≫ E R ≫ elems
+def lhs : B ⟶ B.L := B.U ≫ Λ R ≫ elems
+def rhs : B ⟶ B.L := B.U ≫ τ ≫ E R ≫ elems
 
 #rel_compile prog
 

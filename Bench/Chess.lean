@@ -27,7 +27,7 @@ def on : Sq ⟶ Pc := {(6,5),(48,3),(1,3),(60,11)}
 /-- The last file. -/
 def h : Sq ⟶ Sq := {(7,7),(15,15),(23,23),(31,31),(39,39),(47,47),(55,55),(63,63)}
 /-- One file right, left, one rank up, down, and the diagonals. -/
-def rt : Sq ⟶ Sq := (𝟙 - h) ≫ succ Sq.U
+def rt : Sq ⟶ Sq := (Sq.U - h) ≫ succ Sq.U
 def lf : Sq ⟶ Sq := rt°
 def up : Sq ⟶ Sq := succ Sq.U ≫ succ Sq.U ≫ succ Sq.U ≫ succ Sq.U ≫ succ Sq.U ≫ succ Sq.U ≫ succ Sq.U ≫ succ Sq.U
 def dn : Sq ⟶ Sq := up°
@@ -91,7 +91,7 @@ def i (B Pin W k : Sq ⟶ Sq) : Sq ⟶ Sq := (𝟙 - ran Pin) ≫ B ≫ (𝟙 �
 /-- A board's rows. -/
 def mem : Bd ⟶ Sq × Pc := elems ≫ ∋
 /-- The board `on`: the program's one input, a parameter, so a test runs it on another board. -/
-def b (on : Sq ⟶ Pc) : Bd ⟶ Bd := ran (Λ (Sq.U ≫ ⊤ ≫ Sq.U ≫ ⟨𝟙, on⟩))
+def b (on : Sq ⟶ Pc) : Bd ⟶ Bd := ran (Sq.U ≫ Λ (Sq.U ≫ ⊤ ≫ Sq.U ≫ ⟨𝟙, on⟩))
 def kb : Bd ⟶ Sq × Sq := k⟪mem⟫
 def fb : Bd ⟶ Sq × Sq := f⟪mem⟫
 def Bb : Bd ⟶ Sq × Sq := B⟪mem⟫

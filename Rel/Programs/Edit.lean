@@ -20,9 +20,9 @@ abbrev Op : Obj := A + (A + A)
 abbrev N : Obj := Obj.long
 def N.U : N ⟶ N := range 0 6
 
-def cpy : A ⟶ Op := inl
-def del : A ⟶ Op := inl ≫ inr
-def ins : A ⟶ Op := inr ≫ inr
+def cpy : A ⟶ Op := A.U ≫ inl
+def del : A ⟶ Op := A.U ≫ inl ≫ inr
+def ins : A ⟶ Op := A.U ≫ inr ≫ inr
 
 /- The universe is a parameter: an array `r` of fold rounds, one round per character, builds the strings of length ≤
    `|r|` and the edit sequences of length ≤ `|r|`; the sequences of a pair of strings of length ≤ n have length ≤ 2n

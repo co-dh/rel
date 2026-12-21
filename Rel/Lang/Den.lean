@@ -1139,10 +1139,6 @@ example (F : PF Obj true) (ρ : Val) : (Tm.alpha F rfl).den ρ = F.alphaDen := r
     `ρ k : I ⟶ X×Y` (`Rel.Prog.fib`). -/
 def Val.fib (ρ : Val) (I : Obj) (i : I.El) : Val := fun k X Y a b => ρ k I (.prod X Y) i (a, b)
 
-/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
-theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
-  funext i p; rcases p with ⟨a, b⟩; simp [Tm.const, Tm.den, Relation.Comp, rpair]
-
 /-- A nonempty universe at the unit, in front of any `t` from the unit, changes nothing: `uni U` there is `𝟙`, so
     `uni U ; t` and `t` mean one relation (`calcMatch` reads a closed term up to this). -/
 theorem Tm.uni_comp_den {m : USize} (U : Vals .one m) (h : 0 < m.toNat) {B : Obj} (ρ : Val) (t : Tm .one B) :
@@ -1222,6 +1218,19 @@ theorem Prim.den_ranRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
 
+/-- `starRow` at `A ⟶ A` given `T` means Mathlib's Kleene star `T∗` (`Core.Rel.instKleeneAlgebra`'s `μX : 𝟙 ∪ T X`):
+    reify reads a written `R∗` as the row, as the elaborator does. -/
+theorem Prim.den_starRow {A : Obj} (T : _root_.Rel (Obj.El A) (Obj.El A)) :
+    Prim.den starRow A A [⟨A, A, T⟩] = KStar.kstar T := by
+  have ho : starRow.objs A A [(A, A)] = some [A] := by
+    simp [Prim.objs, Option.orElse, starRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == starRow.sym) =
+      some ⟨RowCode.star, fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
+  unfold Prim.den; simp only [List.map_cons, List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
+  simp only [Sem.one]; exact dif_pos ⟨rfl, rfl⟩
+
 /-- `nilRow` at `A ⟶ [B]` means `nilDen`; its definition `Λ(𝟘)` means the same (`Tm.nilDef_den`). -/
 theorem Prim.den_nilRow {A B : Obj} : Prim.den nilRow A (.arr B) [] = nilDen := by
   have ho : nilRow.objs A (.arr B) [] = some [A, B] := by
@@ -1240,9 +1249,25 @@ theorem Prim.den_elemsRow {B : Obj} : Prim.den elemsRow (.set B) (.arr B) [] = e
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
+/-- `setify = Λ(∋)`: a list to the set of its members. -/
+theorem Prim.den_setify {B : Obj} : Prim.den setifyRow (.arr B) (.set B) [] = lamDen memDen ≫ elemsDen° := by
+  have ho : setifyRow.objs (.arr B) (.set B) [] = some [B] := by
+    simp [Prim.objs, Prim.vars, setifyRow, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == setifyRow.sym) =
+      some ⟨RowCode.setify, fun σ _ => lamDen (memDen (A := σ₁ σ)) ≫ elemsDen°⟩ := rfl
+  unfold Prim.den; simp only [List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos (show _ ∧ _ from ⟨rfl, rfl⟩)]; rfl
+
 /-- `Tm.dom R`, `domRow` given `R`, means `𝟙 ∩ R R°` (`Prim.den_domRow`). -/
 theorem Tm.dom_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° := by
   simp only [Tm.dom, Tm.den, Tm.argDen]; exact Prim.den_domRow _
+
+/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
+theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+  funext i p; rcases p with ⟨a, b⟩
+  simp only [Tm.const, Tm.den, Tm.dom_den, Relation.Comp, rpair, Top.top, Pi.inf_apply, inf_Prop_eq]
+  exact propext ⟨fun ⟨_, _, rfl, h⟩ => h, fun h => ⟨a, ⟨a, trivial, rfl, b, h, h⟩, rfl, h⟩⟩
 
 /-- A term whose domain is the identity has an image at every point. -/
 theorem Tm.entire_of_dom {A B : Obj} {ρ : Val} {R : Tm A B}
@@ -1436,7 +1461,8 @@ theorem Tm.key_den (ρ : Val) {I A B : Obj} (l : Tm I (.prod A B)) :
 theorem Tm.unkey_den (ρ : Val) {I A B : Obj} (M : Tm (.prod I A) (.prod I B)) :
     M.unkey.den ρ = fun i p => M.den ρ (i, p.1) (i, p.2) := by
   funext i p; rcases p with ⟨a, b⟩
-  simp [Tm.unkey, Tm.den, Relation.Comp, rpair, graph, flip]
+  simp only [Tm.unkey, Tm.den, Tm.dom_den, Relation.Comp, rpair, graph, flip, Pi.inf_apply, inf_Prop_eq]
+  aesop
 
 /-- Binding a family at `k` binds, at each key, its fibre. -/
 theorem Val.fib_bind (ρ : Val) (I : Obj) (i : I.El) (k : Nat) {A B : Obj} (X : _root_.Rel I.El (Obj.El (.prod A B))) :

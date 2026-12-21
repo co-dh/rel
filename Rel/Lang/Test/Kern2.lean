@@ -37,9 +37,9 @@ def o1 : N ⟶ N := p ≫ π₁
 def o2 : N ⟶ N := p ≫ π₂
 def pr : N ⟶ N × N := ⟨r, s°⟩
 def px : N × N ⟶ N × N := r × s
-def ld : N ⟶ N := r \ s
-def rd : N ⟶ N := s / r
-def pl : N × N ⟶ N := p \ r
+def ld : N ⟶ N := N.U ≫ (r \ s) ≫ N.U
+def rd : N ⟶ N := N.U ≫ (s / r) ≫ N.U
+def pl : N × N ⟶ N := (N.U × N.U) ≫ (p \ r) ≫ N.U
 def fn : N ⟶ N := Core.Rel.nu fun X => (r ⊔ s) ⊓ X ≫ X
 def fm : N ⟶ N := Core.Rel.mu fun X => r ⊔ X ≫ r
 def plRan : N × N ⟶ N := ran p ≫ pl

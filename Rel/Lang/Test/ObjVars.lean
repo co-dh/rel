@@ -20,19 +20,22 @@ def uX (R : X ⟶ N) : X ⟶ N := R ⊓ (R° \ 𝟙)
 def uN (R : N ⟶ X) : N ⟶ X := R ⊓ (R° \ 𝟙)
 def R₁ : X ⟶ N := {(0, 0), (0, 1), (1, 2)}
 def R₂ : N ⟶ X := {(0, 0), (1, 1), (1, 2), (2, 2)}
-def a₁ : X ⟶ N := uq R₁
-def b₁ : X ⟶ N := uX R₁
-def a₂ : N ⟶ X := uq R₂
-def b₂ : N ⟶ X := uN R₂
+def a₁ : X ⟶ N := X.U ≫ uq R₁ ≫ N.U
+def b₁ : X ⟶ N := X.U ≫ uX R₁ ≫ N.U
+def a₂ : N ⟶ X := N.U ≫ uq R₂ ≫ X.U
+def b₂ : N ⟶ X := N.U ≫ uN R₂ ≫ X.U
 def d {A : Obj} (R : A ⟶ A) : A ⟶ A := R ⊓ (R° \ 𝟙)
 def F₀ : X ⟶ X := {(0, 1), (0, 2)}
 def F₁ : X ⟶ X := {(0, 1), (1, 2)}
 def F₂ : X ⟶ X := {(0, 0), (1, 0), (1, 1), (2, 0)}
 def Fm : K ⟶ X × X := {(0, (0, 1)), (0, (0, 2)), (1, (0, 1)), (1, (1, 2)), (2, (0, 0)), (2, (1, 0)), (2, (1, 1)), (2, (2, 0))}
 def dF : K ⟶ X × X := d⟪Fm⟫
-def d₀ : X ⟶ X := d F₀
-def d₁ : X ⟶ X := d F₁
-def d₂ : X ⟶ X := d F₂
+def d₀ : X ⟶ X := X.U ≫ d F₀ ≫ X.U
+def d₁ : X ⟶ X := X.U ≫ d F₁ ≫ X.U
+def d₂ : X ⟶ X := X.U ≫ d F₂ ≫ X.U
+def e₁ : N ⟶ X := N.U ≫ uq (R₂ ≫ X.U) ≫ X.U
+def rq {A B : Obj} (R : B ⟶ A) : A ⟶ B := R° ⊓ (𝟙 / R)
+def e₂ : N ⟶ X := N.U ≫ rq R₁ ≫ X.U
 
 #rel_compile prog
 
@@ -41,6 +44,9 @@ def d₂ : X ⟶ X := d F₂
 #guard (do pure ((← prog.a₂.map Tab.toList).isPerm (← prog.b₂.map Tab.toList))).toOption == some true
 #guard (prog.a₁.map Tab.toList).toOption == some [(1, 2)]
 #guard (prog.a₂.map (·.n)).toOption == some 2
+-- a closed argument expands as a value does; the `𝟙` of `𝟙 / R` is bounded as the one of `R° \ 𝟙`
+#guard (do pure ((← prog.e₁.map Tab.toList).isPerm (← prog.a₂.map Tab.toList))).toOption == some true
+#guard (prog.e₂.map Tab.toList).toOption == some [(2, 1)]
 -- at each key the fibre of `dF` is `d` of the fibre; key 0's is empty (`A`'s two targets share no other source)
 #guard (do
   let f : List (Int64 × Int64 × Int64) ← prog.dF.map Tab.toList

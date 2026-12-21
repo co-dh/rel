@@ -22,7 +22,7 @@ def Ac : V ⟶ V := A°
 def sq : D ⟶ D := {(0,0),(1,1),(2,4),(3,9)}
 def sqc : D ⟶ D := sq°
 def s : V ⟶ D := V.U ≫ ⊤ ≫ D.U
-def z : V ⟶ D := Core.Rel.nu fun Z => s ⊓ A \ (Z ≫ sq) ⊓ Ac \ (Z ≫ sqc)
+def z : V ⟶ D := Core.Rel.nu fun Z => s ⊓ V.U ≫ (A \ (Z ≫ sq)) ≫ D.U ⊓ V.U ≫ (Ac \ (Z ≫ sqc)) ≫ D.U
 
 #rel_compile prog
 

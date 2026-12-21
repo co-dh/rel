@@ -1139,14 +1139,14 @@ partial def oty (env : Env) (vs : List (String × OTy) := []) : OExp → M OTy
       pure (match F.listView (· == env.one) with | some (.nonEmpty, A) => .nonEmpty A | _ => .fix F)
     | ⟨false, _⟩ => throw ⟨q, s!"μ({n}): every row of `{n}` has the position, so μ({n}) has no value; `{n}` needs a base row (a constant, 1, or a + with a summand that has no position)"⟩
 
-/-- The body of `obj G(xs) = …` as a `PF`: the position `i` of `xs` is `X i` unless `vs` gives it an object, then a
-    constant. A `[ ]` over a position is no `PF` node (it is a composite with `T`, as `hyloPF`'s), so it is refused
+/-- The body of `obj G(xs) = …` as a `PF`: a position `vs` gives an object is a constant, the `i`-th of the others
+    `X i` (`μ(G(B))`'s recursion is `X 0` wherever `G` puts it, as Lean's `Obj.fix` numbers it). A `[ ]` over a position is no `PF` node (it is a composite with `T`, as `hyloPF`'s), so it is refused
     naming the position; `what` is the use that refuses (`fix(G)`). -/
 partial def pfOfExp (env : Env) (what : String) (xs : List String) (vs : List (String × OTy)) :
     OExp → M ((b : Bool) × PF OTy b)
   | .var p x => match vs.lookup x with
     | some o => pure ⟨_, .const o⟩
-    | none => match xs.idxOf? x with
+    | none => match (xs.filter fun y => (vs.lookup y).isNone).idxOf? x with
       | some i => pure ⟨_, .X i⟩
       | none => throw ⟨p, s!"`{x}` is no parameter of the declaration"⟩
   | .prod a b => do

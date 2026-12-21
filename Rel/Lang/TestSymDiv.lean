@@ -13,8 +13,8 @@ abbrev N : Obj := Obj.long
 def N.U : N ⟶ N := range 0 3
 def R : N ⟶ N := {(0, 1), (0, 2), (1, 1)}
 def S : N ⟶ N := {(2, 1), (2, 2), (3, 1)}
-def byDef : N ⟶ N := R / S ⊓ (S / R)°
-def sd : N ⟶ N := symDiv R S
+def byDef : N ⟶ N := N.U ≫ (R / S ⊓ (S / R)°) ≫ N.U
+def sd : N ⟶ N := N.U ≫ symDiv R S ≫ N.U
 
 #rel_compile prog
 

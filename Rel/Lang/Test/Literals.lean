@@ -24,7 +24,7 @@ def g2 : N × X ⟶ X × N := ({((1, 1), (1, 1))} : N × X ⟶ N × X) ≫ sw
 -- the declared type determines the object `nil` leaves open
 def e0 : Obj.one ⟶ N.L := nil
 -- a `where` item is a definition of its own
-def a : N × N ⟶ N := π₂
+def a : N × N ⟶ N := (N.U × N.U) ≫ π₂
 def f : N × N ⟶ N := ({((0, 1), (0, 1))} : N × N ⟶ N × N) ≫ a
 
 -- array literals: two or more items, or `[…]`, against `cons`
@@ -47,7 +47,7 @@ def Z.U : Z ⟶ Z := range (-3) 3
 abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 0 1
 def sx : K ⟶ Z := {(0, -1), (1, 2), (0, -3)}
-def lx : K ⟶ Z.L := Λ sx ≫ elems
+def lx : K ⟶ Z.L := K.U ≫ Λ sx ≫ elems
 def dx : K ⟶ Z := sx - {(0, -3)}
 def dl : Z ⟶ Z := ({(-1, -1)} : Z ⟶ Z) - {(2, 2)}
 def s : Z ⟶ Z := succ Z.U

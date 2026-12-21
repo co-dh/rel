@@ -23,7 +23,7 @@ def f1 : N ⟶ N.L := x ≫ L (succ N.U)
 def f2 : N ⟶ N.L := x ≫ L r
 def f3 : N ⟶ N.L := z ≫ x ≫ L (succ N.U)
 def boss : E ⟶ E := {(1, 0), (2, 0), (3, 1), (4, 3), (5, 3)}
-def kids : E ⟶ E.L := Λ boss° ≫ elems
+def kids : E ⟶ E.L := E.U ≫ Λ boss° ≫ elems
 def S : E × N.L ⟶ N := π₂ ≫ sum ≫ succ N.U
 /-- `hylo(⟨𝟙, kids⟩, S)`: the least `X = ⟨𝟙, kids⟩ (𝟙 × L(X)) S` -/
 def sz : E ⟶ N := Core.Rel.mu fun X => ⟨𝟙, kids⟩ ≫ (𝟙 × L X) ≫ S

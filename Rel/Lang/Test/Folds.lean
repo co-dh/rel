@@ -22,19 +22,19 @@ def R (r : A ⟶ N) : A.L ⟶ A.L := cost r ≫ leq N.U ≫ (cost r)°
 def Rc (r : A ⟶ N) : A.L ⟶ A.L := cost r ≫ (leq N.U)° ≫ (cost r)°
 def R₀ : E.L ⟶ E.L := cost rating ≫ leq N.U ≫ (cost rating)°
 def R₀c : E.L ⟶ E.L := cost rating ≫ (leq N.U)° ≫ (cost rating)°
-def nEst : N ⟶ N := Λ Hn ≫ est ((leq N.U)°)
-def hEstR : E ⟶ E.L := Λ H ≫ est ((R rating)°)
-def hEstRc : E ⟶ E.L := Λ H ≫ est (Rc rating)
-def hFrontR : E ⟶ E.L.L := Λ H ≫ elems ≫ front ((R rating)°)
-def hFrontRc : E ⟶ E.L.L := Λ H ≫ elems ≫ front (Rc rating)
-def hEst₀ : E ⟶ E.L := Λ H ≫ est (R₀°)
-def hEst₀c : E ⟶ E.L := Λ H ≫ est R₀c
-def hFront₀ : E ⟶ E.L.L := Λ H ≫ elems ≫ front (R₀°)
-def hFront₀c : E ⟶ E.L.L := Λ H ≫ elems ≫ front R₀c
-def hThin₀ : E ⟶ E.L.L := Λ H ≫ elems ≫ thinL (R₀°)
-def hThin₀c : E ⟶ E.L.L := Λ H ≫ elems ≫ thinL R₀c
-def hEstLe₀ : E ⟶ E.L := Λ H ≫ est R₀
-def hEstLe : E ⟶ E.L := Λ H ≫ est (R rating)
+def nEst : N ⟶ N := N.U ≫ Λ Hn ≫ est ((leq N.U)°)
+def hEstR : E ⟶ E.L := E.U ≫ Λ H ≫ est ((R rating)°)
+def hEstRc : E ⟶ E.L := E.U ≫ Λ H ≫ est (Rc rating)
+def hFrontR : E ⟶ E.L.L := E.U ≫ Λ H ≫ elems ≫ front ((R rating)°)
+def hFrontRc : E ⟶ E.L.L := E.U ≫ Λ H ≫ elems ≫ front (Rc rating)
+def hEst₀ : E ⟶ E.L := E.U ≫ Λ H ≫ est (R₀°)
+def hEst₀c : E ⟶ E.L := E.U ≫ Λ H ≫ est R₀c
+def hFront₀ : E ⟶ E.L.L := E.U ≫ Λ H ≫ elems ≫ front (R₀°)
+def hFront₀c : E ⟶ E.L.L := E.U ≫ Λ H ≫ elems ≫ front R₀c
+def hThin₀ : E ⟶ E.L.L := E.U ≫ Λ H ≫ elems ≫ thinL (R₀°)
+def hThin₀c : E ⟶ E.L.L := E.U ≫ Λ H ≫ elems ≫ thinL R₀c
+def hEstLe₀ : E ⟶ E.L := E.U ≫ Λ H ≫ est R₀
+def hEstLe : E ⟶ E.L := E.U ≫ Λ H ≫ est (R rating)
 
 #rel_compile prog
 

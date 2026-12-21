@@ -1550,12 +1550,25 @@ meta def reifyAll (n : Name) (ps : Parts) (objs : Objs) (ds : List Name) : MetaM
       gaps := gaps ++ [(d, m)]
   return gaps
 
+/-- A term to depth `d` as its constructors (a row by its symbol, a call by its constant), for the measurement. -/
+meta def shape (ctors : List Name) : Nat → Res → String
+  | 0, _ => "…"
+  | d + 1, ⟨_, _, t⟩ =>
+    let hd := match t with
+      | .prim r => s!"prim {r.sym}" | .call _ c _ _ _ => s!"call {c}" | .var k => s!"var {k}"
+      | t => (ctors.getD t.ctorIdx .anonymous).lastComponentAsString
+    if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (shape ctors d))})"
+
 /-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` reified as `n.x.s` runs
     `(n.x.s).plan`, the term `x.den` is about, closed on its source's universe where the read closes its own
-    (`closeRes`); one reify does not read keeps the read's term. -/
+    (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
+    it joins the read's keyed definitions, since no universe is supplied that the source does not write (owner G).
+    `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
 meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
   let (ds, pr, cs, th, objs, os, io, ks, dens, srcs) := r
   let o' := mkConst ``Obj
+  let ctors := (← getConstInfoInduct ``Tm).ctors
+  let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
   let ds ← ds.mapM fun (x, w) => do
     let s := Parse.constOf n x ++ `s
     unless (← getEnv).contains s do return (x, w)
@@ -1567,12 +1580,20 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
     unless v.1 == w.1 && v.2.1 == w.2.1 do
       throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
     let p : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
-    match srcs.lookup x with
-    | some (q, a) => match closeRes objs (← getMCtx) q false Dem.empty q a noLeft p with
-      | .ok p => return (x, p)
-      | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
-    | none => return (x, p)
-  return (ds, pr, cs, th, objs, os, io, ks, dens, srcs)
+    let p ← match srcs.lookup x with
+      | some (q, a) => match closeRes objs (← getMCtx) q false Dem.empty q a noLeft p with
+        | .ok p => pure p
+        | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
+      | none => pure p
+    if let some h := log then
+      h.putStrLn s!"{n}.{x}: keys={p.2.2.dem Dem.empty []} src={(srcs.lookup x).isSome}\n  build {shape ctors 8 w}\n  plan  {shape ctors 8 p}"
+    return (x, p)
+  let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem Dem.empty []
+  for (x, _) in kd do
+    if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
+      throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
+        before it (`X.U ≫ …`)"
+  return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs)
 
 end Reify
 

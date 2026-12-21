@@ -1046,7 +1046,7 @@ decreasing_by all_goals first | assumption | (simp only [Tm.size]; omega)
 /-- `t` as a slot where it is closed: a slot of an equal part numbered before (its key, `Tm.numberKey`), read as that
     slot's own term, so a `share k R` always holds slot `k`'s term; else a new slot. -/
 def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (ts, m, l) =>
-  if !Expand.closed t then (t, ts, m, l) else
+  if !Tm.closed t then (t, ts, m, l) else
   let new (m : Std.HashMap Lean.Expr Nat) (l : Expand.Lits) : Tm A B × Shares := (.slot ts.size t, ts.push ⟨A, B, t⟩, m, l)
   -- a part `tmE` cannot rebuild (a symbol, general or ALP payload) has no key: a slot of its own, never shared
   match (Expand.tmE #[] t.numberKey).run l with
@@ -1063,7 +1063,7 @@ def Tm.numberSlot {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) := fun (ts, 
 abbrev Tm.numberWrap (hd : Bool) {A B : Obj} (t : Tm A B) : StateM Shares (Tm A B) :=
   if hd then pure t else t.numberSlot
 
-/-- `t` with each closed part `R` (`Expand.closed`) wrapped as `.share k R`, `k` its slot: a new one appended to the
+/-- `t` with each closed part `R` (`Tm.closed`) wrapped as `.share k R`, `k` its slot: a new one appended to the
     table, or the slot of an equal part numbered before (`Tm.numberSlot`). A call's body is entered, which
     `Tm.mapM` does not, so its closed parts are computed once per program (`Code.shares`), not at each call site
     and fixed-point round. A part's own parts get the lower slots. -/

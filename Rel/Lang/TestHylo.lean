@@ -20,7 +20,7 @@ def N.U : N ⟶ N := range 0 40
 -- a tree under a (0), a chain g h i (6 7 8), one employee m (9)
 def boss : E ⟶ E := {(1, 0), (2, 0), (3, 1), (4, 1), (5, 2), (7, 6), (8, 7)}
 def rating : E ⟶ N := {(0, 3), (1, 7), (2, 2), (3, 5), (4, 1), (5, 8), (6, 4), (7, 5), (8, 4), (9, 0)}
-def kids : E ⟶ E.L := Λ boss° ≫ elems
+def kids : E ⟶ E.L := E.U ≫ Λ boss° ≫ elems
 def S : E × N.L ⟶ N := ⟨π₁ ≫ rating, π₂ ≫ sum⟩ ≫ plus
 def totalμ : E ⟶ N := Core.Rel.mu fun X => ⟨𝟙, kids ≫ L X⟩ ≫ S
 def ta : E ⟶ N := {(0, 0)} ≫ totalμ

@@ -44,7 +44,7 @@ def lead : St × (X × X) ⟶ X × X := S'⟪π₁ ≫ mem, π₂⟫
 /-- One move. -/
 def t : St ⟶ St := c ≫ Λ lead
 /-- The start state. -/
-def s₀ : St ⟶ St := ran (Λ (X.U ≫ ⊤ ≫ X.U ≫ ⟨𝟙, S₀⟩))
+def s₀ : St ⟶ St := ran (X.U ≫ Λ (X.U ≫ ⊤ ≫ X.U ≫ ⟨𝟙, S₀⟩))
 /-- The array 0…27, one fold round each. -/
 def r : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U) ≫ elems
 /-- `(s,k)`: `s` is `k` steps of `B` from a state of the coreflexive `D`. -/
@@ -62,7 +62,7 @@ def δ : St ⟶ N := Λ W ≫ est (leq N.U)
 /-- The moves that take the distance down by one. -/
 def K : St ⟶ St × (X × X) := Q ≫ c ≫ dom ((Λ lead ≫ δ ≫ succ N.U) ⊓ (π₁ ≫ δ))
 /-- Moves in lexicographic order. -/
-def prec : X × X ⟶ X × X := (π₁ ≫ «<» X.U ≫ π₁°) ⊔ ((π₁ ≫ π₁°) ⊓ (π₂ ≫ leq X.U ≫ π₂°))
+def prec : X × X ⟶ X × X := (X.U × X.U) ≫ ((π₁ ≫ «<» X.U ≫ π₁°) ⊔ ((π₁ ≫ π₁°) ⊓ (π₂ ≫ leq X.U ≫ π₂°)))
 /-- The move chosen in each state. -/
 def σ : St ⟶ X × X := Λ (K ≫ π₂) ≫ est prec
 /-- The state it leads to. -/
