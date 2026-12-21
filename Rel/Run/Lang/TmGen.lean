@@ -1391,7 +1391,7 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   let allTy ← el (← `(List.all $il (fun d : Res => $sOK d.2.2) = true))
   let rfl' := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
   addDecl (.thmDecl { name := pn ++ `all, levelParams := [], type := allTy, value := rfl' })
-  let goal ← el (← `(∀ d ∈ $il, $gh (fun _ R => R.fv = []) d.2.2))
+  let goal ← el (← `(∀ d ∈ $il, $gh ($(mkIdent `_root_.Rel.Lang.Entry.Slot) fun _ R => R.fv = []) d.2.2))
   let val ← el (← `(fun d hd => ($iff d.2.2).1
     ((List.all_eq_true.1 $(mkIdent (`_root_ ++ pn ++ `all))) d hd)))
   addDecl (.thmDecl { name := pn ++ `shares, levelParams := [], type := goal, value := val })
