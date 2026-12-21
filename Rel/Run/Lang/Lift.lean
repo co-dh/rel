@@ -34,6 +34,19 @@ def Tm.unkey {I A B : Obj} (M : Tm (.prod I A) (.prod I B)) : Tm I (.prod A B) :
   .comp (.conv (.comp (Tm.dom M) .outl)) (.comp (.pair .id M)
     (.comp (.meet .id (.comp (.comp .outl .outl) (.conv (.comp .outr .outl)))) (.pair (.comp .outl .outr) (.comp .outr .outr))))
 
+/-- `R\S` within `U`, `V` as a family over `I` of the families `Rl Sl Ul Vl` (`Tm.ldivFam_den`), on the keys in demand:
+    the candidates `R°S ∪ ran(U)×ran(V)` less those with an `a`, `R a b`, missing `S a c` (`ldivDen_iff`), where the
+    unlifted division read whole would need every key of `I`. -/
+def Tm.ldivFam {I A B C : Obj} (Rl : Tm I (.prod A B)) (Sl : Tm I (.prod A C)) (Ul : Tm I (.prod B B))
+    (Vl : Tm I (.prod C C)) : Tm I (.prod B C) :=
+  let ia : Tm (.prod I (.prod A B)) (.prod I A) := .pair .outl (.comp .outr .outl)
+  let cand : Tm I (.prod B C) := .join (.comp (.pair .id Rl) (.pair (.comp .outr .outr) (.comp (.comp ia Sl.key) .outr)))
+    (.pair (.comp Ul .outr) (.comp Vl .outr))
+  let ib : Tm (.prod I (.prod B C)) (.prod I B) := .pair .outl (.comp .outr .outl)
+  let e : Tm I (.prod (.prod B C) (.prod (.prod I A) C)) := .comp (.pair .id cand)
+    (.pair .outr (.pair (.comp ib (Tm.key (.comp Rl (.pair .outr .outl)))) (.comp .outr .outr)))
+  .diff cand (.comp (.diff e (.comp e (.pair .outl (.pair (.comp .outr .outl) (.comp (.comp .outr .outl) (.comp Sl.key .outr)))))) .outl)
+
 /-- `f x` lifted where `f` is the row `ran` or `dom` and `l` is `x`'s family: a composition of the family's own pairs,
     `l⟨π₂,π₂⟩`, `l⟨π₁,π₁⟩` (the build path's `lRan`, `lDom`), read from the key alone, where the row keyed would
     enumerate the sources of its keyed relation (`Tm.unkey`); `none` at any other head (`Tm.liftRanDom_den`). -/
@@ -67,9 +80,13 @@ def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .pair R S => return (.comp (.pair (← R.lift I) (← S.lift I))
       (.comp (.meet .id (.comp (.comp .outl .outl) (.conv (.comp .outr .outl))))
         (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) (.comp .outr .outr)))))
-  -- the divisions, `Λ` and the folds quantify over or collect a fibre, so each runs on the keyed relations (`key`)
-  | _, _, .ldiv R S U V => return .unkey (.ldiv (← R.lift I).key (← S.lift I).key (← U.lift I).key (← V.lift I).key)
-  | _, _, .rdiv R S U V => return .unkey (.rdiv (← R.lift I).key (← S.lift I).key (← U.lift I).key (← V.lift I).key)
+  -- the divisions quantify over a fibre: their candidates less the counterexamples, per key (`Tm.ldivFam`);
+  -- `R/S = (S°\R°)°`
+  | _, _, .ldiv R S U V => return Tm.ldivFam (← R.lift I) (← S.lift I) (← U.lift I) (← V.lift I)
+  | _, _, .rdiv R S U V => do
+    let (R', S', U', V') := (← R.lift I, ← S.lift I, ← U.lift I, ← V.lift I)
+    return .comp (Tm.ldivFam (.comp S' (.pair .outr .outl)) (.comp R' (.pair .outr .outl)) V' U') (.pair .outr .outl)
+  -- `Λ` and the folds collect a fibre, so each runs on the keyed relations (`key`)
   | _, _, .lam R => return .unkey (.pair .outl (.lam (.comp (← R.lift I).key .outr)))
   -- the accumulator carries the key, each step keeps it
   | _, _, .fold e S => return .unkey (.comp .outr (.fold (← e.lift I).key

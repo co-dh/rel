@@ -1698,6 +1698,19 @@ theorem Tm.liftK_and {I : Obj} (ρ : Val) {A B : Obj} {t : Tm A B} {P : Prop}
   funext p c; rcases p with ⟨i, a⟩
   simp [Tm.den, Tm.key_den, h1 l hl, Relation.Comp, rpair, graph]
 
+/-- `Tm.ldivFam` of families meaning `TR TS TU TV` means `R\S` within `U`, `V` at each key. -/
+theorem Tm.ldivFam_den (ρ : Val) {I A B C : Obj} {Rl : Tm I (.prod A B)} {Sl : Tm I (.prod A C)}
+    {Ul : Tm I (.prod B B)} {Vl : Tm I (.prod C C)} {TR : I.El → _root_.Rel (Obj.El A) (Obj.El B)}
+    {TS : I.El → _root_.Rel (Obj.El A) (Obj.El C)} {TU : I.El → _root_.Rel (Obj.El B) (Obj.El B)}
+    {TV : I.El → _root_.Rel (Obj.El C) (Obj.El C)} (hR : Rl.den ρ = fun i p => TR i p.1 p.2)
+    (hS : Sl.den ρ = fun i p => TS i p.1 p.2) (hU : Ul.den ρ = fun i p => TU i p.1 p.2)
+    (hV : Vl.den ρ = fun i p => TV i p.1 p.2) :
+    (Tm.ldivFam Rl Sl Ul Vl).den ρ = fun i p => ldivDen (TR i) (TS i) (TU i) (TV i) p.1 p.2 := by
+  funext i p; rcases p with ⟨b, c⟩
+  simp only [Tm.ldivFam, Tm.den, Tm.key_den, hR, hS, hU, hV, ldivDen_iff]
+  simp [Relation.Comp, rpair, graph]
+  aesop
+
 /-- A lifted term means the family of the term's meanings at the fibres, `(lift t).den ρ = fam fun i => t.den ρᵢ`
     (`Rel.Prog.fam G = fun i p => G i p.1 p.2` unfolded, `ρᵢ` = `ρ.fib I i`), by induction on `t`. -/
 theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift I = some l) :
@@ -1763,17 +1776,19 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
     funext p c; rcases p with ⟨i, a⟩
     rcases c with ⟨b, d⟩
     simp [Tm.den, (ihR ρ).2.2 _ _ hR hkR, (ihS ρ).2.2 _ _ hS hkS, rpair, graph, Relation.Comp]
-  | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
+  | ldiv R S U V ihR ihS ihU ihV =>
     refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨R', hR, S', hS, U', hU, V', hV, rfl⟩ := h
-    funext i p; rcases p with ⟨b, c⟩
-    simp only [Tm.unkey_den, Tm.den, Tm.key_den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS, (ihU ρ).1 _ hU, (ihV ρ).1 _ hV, ldivDen_iff, rdivDen_iff]
-    simp
-    first
-    | exact fun _ => ⟨fun h a hR => (h i a rfl hR).2, fun h j a e hR => by subst e; exact ⟨rfl, h a hR⟩⟩
-    | exact and_congr ⟨fun h c' hS => (h i c' rfl hS).2, fun h j c' e hS => by subst e; exact ⟨rfl, h c' hS⟩⟩
-        (or_congr_right and_comm)
+    exact Tm.ldivFam_den ρ ((ihR ρ).1 _ hR) ((ihS ρ).1 _ hS) ((ihU ρ).1 _ hU) ((ihV ρ).1 _ hV)
+  | rdiv R S U V ihR ihS ihU ihV =>
+    refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
+    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨R', hR, S', hS, U', hU, V', hV, rfl⟩ := h
+    have hc : ∀ {X Y : Obj} (l : Tm I (.prod X Y)) (T : I.El → _root_.Rel (Obj.El X) (Obj.El Y)),
+        l.den ρ = (fun i p => T i p.1 p.2) → (Tm.comp l (.pair .outr .outl)).den ρ = fun i p => (T i)° p.1 p.2 :=
+      fun l T h => by funext i p; rcases p with ⟨a, b⟩; simp [Tm.den, h, Relation.Comp, rpair, graph, flip]
+    exact hc _ _ (Tm.ldivFam_den ρ (hc _ _ ((ihS ρ).1 _ hS)) (hc _ _ ((ihR ρ).1 _ hR)) ((ihV ρ).1 _ hV) ((ihU ρ).1 _ hU))
   | lam R ih =>
     refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h

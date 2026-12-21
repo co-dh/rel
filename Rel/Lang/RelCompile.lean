@@ -1404,12 +1404,14 @@ where
       let φ ← parts c i ρb ps (b.instantiate1 i)
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
       -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
-      let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option Lean.Expr) := do
+      let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option (Lean.Expr × Lean.Expr)) := do
         let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
         let t ← instantiateMVars o.s
-        match (← whnf (tm ``Tm.lift #[I, X, Y, t])).getAppFnArgs with
-        | (``Option.some, #[_, l]) => return (o, t, some l)
-        | _ => return (o, t, none)
+        -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
+        -- universes, `Tm.cutComp`) sees them unlifted; the body itself where `whnf` stops in the plan (`convTm`)
+        for u in [tm ``Tm.plan #[X, Y, t], t] do
+          if let (``Option.some, #[_, l]) := (← whnf (tm ``Tm.lift #[I, X, Y, u])).getAppFnArgs then return (o, t, some (u, l))
+        return (o, t, none)
       let st ← saveState
       -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions
       let (o, t, l?) ← match ← read c with
@@ -1420,7 +1422,7 @@ where
           let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
             (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
           read { c with leaves := c.leaves.foldl (init := {}) fun m h ls => if word h then m else m.insert h ls }
-      let some l := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
+      let some (tl, l) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
       let hl ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (tm ``Tm #[I, prod X Y]) l)
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
       let at_ (U V : Lean.Expr) : MetaM Lean.Expr := do
@@ -1460,7 +1462,15 @@ where
       let qi ← mkEqTrans (mkApp pφ ρi) φeq
       let fe ← mkFunExt (← mkLambdaFVars #[i] qi)
       let step2 ← mkCongrArg (mkAppN e.getAppFn e.getAppArgs.pop) fe
-      let step1 := tm ``Tm.lift_den #[I, ρL, X, Y, t, l, hl]
+      -- `l` means the lifted body at the fibres; a planned one is the body (`Tm.plan_den` at `t`'s `Tm.WF`)
+      let lp := tm ``Tm.lift_den #[I, ρL, X, Y, tl, l, hl]
+      let step1 ← if tl == t then pure lp else do
+        let r1 := (← instantiateMVars (← inferType lp)).appArg!
+        let wf ← wfProof c.srcs (tm ``Tm.WF #[X, Y, t])
+        let hp ← mkFunExt (← withLocalDeclD `ρ (mkConst ``Val) fun r => do mkLambdaFVars #[r] (tm ``Tm.plan_den #[X, Y, t, wf, r]))
+        let f ← withLocalDeclD `g (← mkArrow (mkConst ``Val) (← inferType (tm ``Tm.den #[ρL, X, Y, t]))) fun g => do
+          mkLambdaFVars #[g] (r1.replace fun e => if e.isAppOfArity ``Tm.den 4 && e.appArg! == tl then some (mkApp g e.appFn!.appFn!.appFn!.appArg!) else none)
+        mkEqTrans lp (← mkCongrArg f hp)
       let mut s := tm ``Tm.call #[I, prod X Y, ks, toExpr ``Rel.Prog.fam, mkApp (mkConst ``Option.none [0]) (mkConst ``Name),
         ← mkListLit (mkConst ``Obj) [], l]
       for (U, V, T) in args do s := tm ``Tm.arg #[I, prod X Y, U, V, s, T]
