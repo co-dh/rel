@@ -1322,11 +1322,6 @@ theorem Prim.den_setify {B : Obj} : Prim.den setifyRow (.arr B) (.set B) [] = la
 theorem Tm.dom_den (ρ : Val) {A B : Obj} (R : Tm A B) : (Tm.dom R).den ρ = 𝟙 _ ⊓ R.den ρ ≫ (R.den ρ)° := by
   simp only [Tm.dom, Tm.den, Tm.argDen]; exact Prim.den_domRow _
 
-/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
-theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
-  funext i p; rcases p with ⟨a, b⟩
-  simp only [Tm.const, Tm.den, Tm.dom_den, Relation.Comp, rpair, Top.top, Pi.inf_apply, inf_Prop_eq]
-  exact propext ⟨fun ⟨_, _, rfl, h⟩ => h, fun h => ⟨a, ⟨a, trivial, rfl, b, h, h⟩, rfl, h⟩⟩
 
 /-- A term whose domain is the identity has an image at every point. -/
 theorem Tm.entire_of_dom {A B : Obj} {ρ : Val} {R : Tm A B}
@@ -1348,6 +1343,16 @@ theorem Tm.ran_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El B) :
   constructor
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
+
+/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
+theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+  funext i p; rcases p with ⟨a, b⟩
+  unfold Tm.const; split
+  · simp only [Tm.den, Tm.dom_den, Relation.Comp, graph, Top.top, Pi.inf_apply, inf_Prop_eq, flip]
+    exact propext ⟨fun ⟨_, _, rfl, _, ⟨⟨_, rfl, h⟩, rfl⟩, _⟩ => h,
+      fun h => ⟨(a, b), trivial, rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩⟩
+  · simp only [Tm.den, Tm.dom_den, Relation.Comp, rpair, Top.top, Pi.inf_apply, inf_Prop_eq]
+    exact propext ⟨fun ⟨_, _, rfl, h⟩ => h, fun h => ⟨a, ⟨a, trivial, rfl, b, h, h⟩, rfl, h⟩⟩
 
 /-- `estRow` at `[B] ⟶ B` given the pair test `T` means `estDen T`; its definition `∋ ∩ (∈ \ (Q ∪ 𝟙)°)` means the
     same where `T` is `τ(Q)` (`Tm.estDef_den`). -/
@@ -1813,7 +1818,14 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
   induction t with
   | var k => exact fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => by cases h; rfl) (fun _ _ h => by simp [Tm.liftRow] at h)
   | top V ih =>
-    refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
+    rotate_left
+    · simp only [Tm.liftK] at hk; split at hk
+      · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
+      simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
+      obtain ⟨V', hV, rfl⟩ := hk
+      funext p c; rcases p with ⟨i, a⟩
+      simp [Tm.den, (ih ρ).1 _ hV, Relation.Comp, graph, Prod.exists]
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨V', hV, rfl⟩ := h
     funext i p; rcases p with ⟨a, b⟩

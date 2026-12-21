@@ -18,9 +18,12 @@ def Prim.keyed (r : Prim) (I A B : Obj) (ps : List (Obj × Obj)) : Bool :=
   prims.any fun p => p.keyLift && p.sym == r.sym && decide (p.objs A B ps = r.objs A B ps) &&
     decide (p.objs (.prod I A) (.prod I B) qs = r.objs (.prod I A) (.prod I B) qs)
 
-/-- `t` as the constant family `⊤⟨𝟙,t⟩ : I ⟶ A×B`, the same `t` at every key (`Tm.const_den`). `⊤` runs onto
-    `dom t` (`⊤ dom(t) ⟨𝟙,t⟩ = ⊤⟨𝟙,t⟩`), so a closed `t` reads no universe of `A`. -/
-def Tm.const (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) := .comp (.top (Tm.dom t)) (.pair .id t)
+/-- `t` as the constant family `⊤⟨𝟙,t⟩ : I ⟶ A×B`, the same `t` at every key (`Tm.const_den`). A closed `t`
+    (`Tm.dem` false) runs once: `⊤` onto `dom t` (`⊤ dom(t) ⟨𝟙,t⟩ = ⊤⟨𝟙,t⟩`), reading no universe of `A`. A `t` on demand
+    (`𝟙`, `π₂`) has no `dom t` to run: `⊤` onto its graph `dom(π₁t ∩ π₂)` runs `t` on the pairs a meet or a
+    difference hands `⊤`, where the build path read the universe of `A`. -/
+def Tm.const (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) :=
+  if t.dem Dem.empty [] then .top (Tm.dom (.meet (.comp .outl t) .outr)) else .comp (.top (Tm.dom t)) (.pair .id t)
 
 /-- The key-preserving relation `I×A ⟶ I×B` of a family `l : I ⟶ A×B`: `(i, a)` to `(i, b)` where `l` holds `(a, b)` at `i`
     (`Tm.key_den`), so a node whose sources are not the family's own reads each fibre beside its key. -/
@@ -117,6 +120,8 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
     | .meet R S, _ => do return .meet (← R.liftK I (← R.lift I)) (← S.liftK I (← S.lift I))
     | .diff R S, _ => do return .diff (← R.liftK I (← R.lift I)) (← S.liftK I (← S.lift I))
     | .pair R S, _ => do return .pair (← R.liftK I (← R.lift I)) (← S.liftK I (← S.lift I))
+    -- `⊤(V)` at `(i,a)` is `V`'s targets at `i`, read from the key: its family would enumerate `A`
+    | .top V, _ => do return .comp .outl (.comp (← V.lift I) .outr)
     | .fold e S, _ => do
       let e' ← e.lift I
       let k ← S.liftK I (← S.lift I)

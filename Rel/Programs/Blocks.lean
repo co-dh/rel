@@ -61,7 +61,8 @@ def δ : St ⟶ N := Λ W ≫ est (leq N.U)
 /-- The moves that take the distance down by one. -/
 def K : St ⟶ St × (X × X) := Q ≫ c ≫ dom ((Λ lead ≫ δ ≫ succ N.U) ⊓ (π₁ ≫ δ))
 /-- Moves in lexicographic order. -/
-def prec : X × X ⟶ X × X := (X.U × X.U) ≫ ((π₁ ≫ «<» X.U ≫ π₁°) ⊔ ((π₁ ≫ π₁°) ⊓ (π₂ ≫ leq X.U ≫ π₂°)))
+def prec : X × X ⟶ X × X :=
+  (X.U × X.U) ≫ ((π₁ ≫ «<» X.U ≫ ⟨𝟙, ⊤ ≫ X.U⟩) ⊔ ((π₁ ≫ ⟨𝟙, ⊤ ≫ X.U⟩) ⊓ (π₂ ≫ leq X.U ≫ ⟨⊤ ≫ X.U, 𝟙⟩)))
 /-- The move chosen in each state. -/
 def σ : St ⟶ X × X := Λ (K ≫ π₂) ≫ est prec
 /-- The state it leads to. -/

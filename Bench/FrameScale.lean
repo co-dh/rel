@@ -1,6 +1,5 @@
 module public import Rel.Lang.TestFrameScale.Compile public meta import Rel.Lang.TestFrameScale.Compile @[expose] public section
 
-set_option rel_compile.plan true
 
 rel_module
 
