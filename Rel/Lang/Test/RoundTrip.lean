@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! `Λ(R) = (𝟙÷∋)E(R)` (B&dM's definition of the power transpose) on `B = {a,b,c}` as the codes `0 1 2`: both sides'

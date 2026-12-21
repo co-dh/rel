@@ -1,6 +1,8 @@
 module 
 public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # q's `any … by` on a pulled-back predicate: Frobenius T3′ (`doc/rel-architecture.zh.typ`, use 1 of `∃_f`)
 
 `c : N ⟶ K` sends a row position to its group, `Q ⊑ 𝟙_K` is a set of groups. `pull(c, Q)` keeps the rows whose group is

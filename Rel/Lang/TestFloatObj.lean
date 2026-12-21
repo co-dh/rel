@@ -1,5 +1,7 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! An object at an atom (`F : Obj := .atom .f64`, design S1) and float words (S2): a literal read at the object it

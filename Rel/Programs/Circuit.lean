@@ -1,6 +1,8 @@
 module public import Rel.Lang.RelCompile
  public meta import Rel.Lang.RelCompile  public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # A full adder
 
 AIMA §8.4.2's one-bit full adder C1. Its three inputs are one array of three bits: the first, second and third

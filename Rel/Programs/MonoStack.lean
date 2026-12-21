@@ -2,6 +2,8 @@ module public import Rel.Lang.RelCompile
 public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Lang.Laws.NextGreater public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.Laws.NextGreater @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # The monotone stack (next greater element)
 
 For a simple injective `s` (a rank to an index, as `iasc` gives), each index of `s` to the index of the first later

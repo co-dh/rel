@@ -1,5 +1,7 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The row `$` (typed base S6): `x ≫ $` gives each value of `x` the same number at the target's atom

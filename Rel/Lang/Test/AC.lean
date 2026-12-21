@@ -1,6 +1,8 @@
 module public import Rel.Lang.RelCompile
  public meta import Rel.Lang.RelCompile  public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! Arc consistency on `y = x²` with both arcs, `x → y` by `sq` and `y → x` by `sq°`: a two-element object
     `V = {x, y}` (element `i` is the code `i`) end to end. -/
 

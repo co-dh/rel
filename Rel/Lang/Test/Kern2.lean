@@ -1,5 +1,7 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! The kernel path (`GenK`, steps T2, T3): every node of `kernT2` has a kernel body, so the program runs on the
     five kernels. Each old `test e = literal` is the literal as a definition `eE`, compared by value as a set (a
     table's rows come in its own order: `rd`'s by value). -/

@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! `<` at objects no atom of `cmpRow`'s `num` stores (O2): the prelude's `lt`, lexicographic at a pair

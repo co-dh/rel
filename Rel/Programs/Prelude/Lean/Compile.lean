@@ -1,6 +1,8 @@
 module public import Rel.Programs.Prelude.Lean
 public import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! The program of `Rel.Programs.Prelude.Lean` compiled: kept apart so the prelude's declarations, which every
     program imports, do not depend on the compiler. -/
 

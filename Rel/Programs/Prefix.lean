@@ -2,6 +2,8 @@ module public import Rel.Lang.RelCompile
 
 public import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Lang.RelCompile  public meta import Rel.Lang.Laws.AopA7_7_TakeWhile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! # `prefix` as a catamorphism
 
 B&dM p.126: `prefix = ⦇nil, nil ∪ cons⦈`, the fold on cons lists whose step, at each element `x` and the prefix

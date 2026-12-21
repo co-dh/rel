@@ -1,6 +1,8 @@
 module 
   public meta import Rel.Run.SetOps public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! `Tab.sums` (q's `sums` per key, `Rel/Run/SetOps.lean`) on the tables of a module's literals: ungrouped (one key),

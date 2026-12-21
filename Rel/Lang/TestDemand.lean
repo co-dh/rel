@@ -1,5 +1,7 @@
 module   public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile  public meta import Rel.Lang.RelCompile  public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! An operand beside a table runs on that table's sides: `⊓` and `-` hand a table's `dom` and `ran` to the lazy
