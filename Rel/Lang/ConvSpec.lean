@@ -149,7 +149,7 @@ def Tm.ConvOK (ρ : Val) (δ : Dem) : {A B : Obj} → Tm A B → Prop
   | _, _, .join R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
   | _, _, .diff R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
   | _, _, .pair R S => R.ConvOK ρ δ ∧ S.ConvOK ρ δ
-  | _, _, .arg f _ => f.ConvOK ρ δ
+  | _, _, .arg f x => f.ConvOK ρ δ ∧ x.ConvOK ρ δ
   -- a call that names its own converse (`c° = c`, a theorem) has a body that is its own converse under every
   -- binding of the arguments; any other call's converse is its body's, so the body must be `ConvOK` there
   | A, B, .call ks c (some c') _ b =>
@@ -170,6 +170,21 @@ theorem recip_rpair {α β γ : Type} (X : _root_.Rel γ α) (Y : _root_.Rel γ 
     (graph Prod.fst ≫ X° ⊓ graph Prod.snd ≫ Y°) = (rpair X Y)° :=
   funext fun _ => funext fun _ => propext
     ⟨fun ⟨⟨_, e1, h1⟩, ⟨_, e2, h2⟩⟩ => ⟨e1 ▸ h1, e2 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨⟨_, rfl, h1⟩, ⟨_, rfl, h2⟩⟩⟩
+
+/-- `convArgTm` means the converse of the spine wherever `x'` means `x`'s: `r x°` by `Prim.convArg_ok`, else `(f x)°`. -/
+theorem convArgTm_den (ρ : Val) {δ : Dem} {A B C D : Obj} (f : Tm A B) (x : Tm C D) (x' : Except String (Tm D C))
+    (hf : f.ConvOK ρ δ) (hx : ∀ u, x' = .ok u → u.den ρ = (x.den ρ)°) :
+    (convArgTm f x x').den ρ = ((Tm.arg f x).den ρ)° ∧
+      ∀ ss, (convArgTm f x x').argDen ρ ss = ((Tm.arg f x).argDen ρ ss)° := by
+  unfold convArgTm; split
+  · next r u =>
+    split
+    · next hc =>
+      have e : ∀ ss, Prim.den r B A (⟨D, C, u.den ρ⟩ :: ss) = (Prim.den r A B (⟨C, D, x.den ρ⟩ :: ss))° := fun ss => by
+        rw [hx u rfl]; exact Prim.convArg_ok r hf hc A B C D (x.den ρ) ss
+      exact ⟨e [], e⟩
+    · exact ⟨rfl, fun _ => rfl⟩
+  · exact ⟨rfl, fun _ => rfl⟩
 
 macro "noproj" : tactic => `(tactic| (intro A₁ A₂ h p hp; cases h <;> (dsimp only at hp; unfold convProj at hp; cases hp)))
 macro "noconv" : tactic => `(tactic| (intro u hu; rw [convTm.eq_def, if_neg (by simp [Tm.dem])] at hu; cases hu))
@@ -249,7 +264,7 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
           simp only [hb] at hu; cases hu
           exact ⟨((ih (Val.args ks []) (Dem.args ks ds) [] (hok' [])).1 u₁ hb).1,
             fun _ ss => ((ih (Val.args ks ss) (Dem.args ks ds) [] (hok' ss)).1 u₁ hb).1⟩
-  | arg f x ihf _ =>
+  | arg f x ihf ihx =>
     refine fun hok => ⟨fun u hu => ?_, by noproj⟩
     by_cases hd : (Tm.arg f x).dem δ ds = false
     · exact conv_false_den ρ u hu hd
@@ -263,7 +278,9 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
       -- `convTm`'s match on `f'` is dependent, so `split` cannot see it: case on `f'`, each branch's bind reduced
       simp only [hf] at hu
       cases f' <;> (have hu := Except.ok.inj hu; subst hu) <;>
-        first | exact ⟨rfl, fun _ _ => rfl⟩ | exact ⟨((ihf ρ δ (x.dem δ [] :: ds) hok).1 _ hf).2 hd' _, fun _ _ => ((ihf ρ δ (x.dem δ [] :: ds) hok).1 _ hf).2 hd' _⟩
+        first
+          | exact ⟨((ihf ρ δ (x.dem δ [] :: ds) hok.1).1 _ hf).2 hd' _, fun _ _ => ((ihf ρ δ (x.dem δ [] :: ds) hok.1).1 _ hf).2 hd' _⟩
+          | exact (fun h => ⟨h.1, fun _ => h.2⟩) (convArgTm_den ρ f x _ hok.1 fun u hu => ((ihx ρ δ [] hok.2).1 u hu).1)
   | comp R S ihR ihS =>
     refine fun hok => ⟨fun u hu => ?_, fun A₁ A₂ h p hp => ?_⟩
     · by_cases hd : (Tm.comp R S).dem δ ds = false
@@ -551,6 +568,35 @@ theorem inst_false_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val) {A
   simp only [Tm.instObj, bind_ok_iff, pure_ok_iff, ht, Except.ok.injEq, exists_eq_left'] at hu'
   subst hu'; exact ⟨rfl, fun h' => absurd (h.symm.trans h') Bool.false_ne_true⟩
 
+/-- `convArgTm_den` at the objects `σ`: the instance of `convArgTm f x x₀` means the converse of the instantiated
+    spine wherever the instance of `x₀` means that of `x`. -/
+theorem convArgTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val) {δ : Dem} {A B C D : Obj}
+    (f : Tm A B) (x : Tm C D) (x₀ : Except String (Tm D C)) {F' : Tm (A.inst ph σ) (B.inst ph σ)}
+    {x' : Tm (C.inst ph σ) (D.inst ph σ)} {u' : Tm (B.inst ph σ) (A.inst ph σ)}
+    (hF : f.instObj ph σ = .ok F') (hx : x.instObj ph σ = .ok x') (hok : (Tm.arg F' x').ConvOK ρ δ)
+    (hxc : ∀ u u'', x₀ = .ok u → u.instObj ph σ = .ok u'' → u''.den ρ = (x'.den ρ)°)
+    (hu' : (convArgTm f x x₀).instObj ph σ = .ok u') :
+    u'.den ρ = ((Tm.arg F' x').den ρ)° ∧ ∀ ss, u'.argDen ρ ss = ((Tm.arg F' x').argDen ρ ss)° := by
+  unfold convArgTm at hu'; split at hu'
+  · next r u =>
+    simp only [Tm.instObj, pure_ok_iff] at hF; subst hF
+    split at hu'
+    · next hc =>
+      simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at hu'
+      obtain ⟨_, rfl, u'', hu'', rfl⟩ := hu'
+      have e : ∀ ss, Prim.den r (B.inst ph σ) (A.inst ph σ) (⟨D.inst ph σ, C.inst ph σ, u''.den ρ⟩ :: ss) =
+          (Prim.den r (A.inst ph σ) (B.inst ph σ) (⟨C.inst ph σ, D.inst ph σ, x'.den ρ⟩ :: ss))° := fun ss => by
+        rw [hxc u u'' rfl hu'']; exact Prim.convArg_ok r hok.1 hc _ _ _ _ (x'.den ρ) ss
+      exact ⟨e [], e⟩
+    · simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at hu'
+      obtain ⟨_, ⟨f', hf', x'', hx', rfl⟩, rfl⟩ := hu'
+      cases hf'; rw [hx] at hx'; cases hx'
+      exact ⟨rfl, fun _ => rfl⟩
+  · simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at hu'
+    obtain ⟨_, ⟨f', hf', x'', hx', rfl⟩, rfl⟩ := hu'
+    rw [hF] at hf'; cases hf'; rw [hx] at hx'; cases hx'
+    exact ⟨rfl, fun _ => rfl⟩
+
 macro "noproj'" : tactic =>
   `(tactic| (intro A₁ A₂ h p p' hp hp'; cases h <;> (dsimp only at hp; unfold convProj at hp; cases hp)))
 macro "noconv'" : tactic =>
@@ -664,7 +710,7 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
           obtain ⟨u₁', hu₁', rfl⟩ := hu'
           exact ⟨((ih (Val.args ks []) (Dem.args ks ds) [] _ hb (hok' [])).1 u₁ u₁' hc hu₁').1,
             fun _ ss => ((ih (Val.args ks ss) (Dem.args ks ds) [] _ hb (hok' ss)).1 u₁ u₁' hc hu₁').1⟩
-  | arg f x ihf _ =>
+  | arg f x ihf ihx =>
     refine fun t' ht hok => ⟨fun u u' hu hu' => ?_, by noproj'⟩
     by_cases hd : (Tm.arg f x).dem δ ds = false
     · exact inst_false_den ph σ ρ hd hu hu' ht
@@ -676,16 +722,16 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
     | error l => simp only [hf] at hu; cases hu
     | ok f₀ =>
       simp only [hf, bind_ok_iff] at hu; obtain ⟨_, ⟨⟩, hu⟩ := hu; split at hu <;> cases hu
-      · simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at ht hu'
+      · simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at ht
         obtain ⟨F', hF, x', hx, rfl⟩ := ht
-        obtain ⟨_, ⟨f', hf', x'', hx', rfl⟩, rfl⟩ := hu'
-        rw [hF] at hf'; cases hf'; rw [hx] at hx'; cases hx'
-        exact ⟨rfl, fun _ _ => rfl⟩
+        have e := convArgTm_instObj_den ph σ ρ f x _ hF hx hok
+          (fun u u' hu hu' => ((ihx ρ δ [] x' hx hok.2).1 u u' hu hu').1) hu'
+        exact ⟨e.1, fun _ => e.2⟩
       simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at ht hu'
       obtain ⟨F', hF, x', hx, rfl⟩ := ht
       obtain ⟨f', hf', x'', hx', rfl⟩ := hu'
       rw [hx] at hx'; cases hx'
-      have e := ((ihf ρ δ (x.dem δ [] :: ds) F' hF hok).1 f₀ f' hf hf').2 hd'
+      have e := ((ihf ρ δ (x.dem δ [] :: ds) F' hF hok.1).1 f₀ f' hf hf').2 hd'
       exact ⟨e _, fun _ _ => e _⟩
   | comp R S ihR ihS =>
     refine fun t' ht hok => ?_

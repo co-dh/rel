@@ -2906,6 +2906,13 @@ def Proj.meet {B A₁ A₂ : Obj} : Proj B A₁ A₂ → Proj B A₁ A₂ → Tm
   | .inl x, .inl y => .inr (.inl (.meet x y))
   | .inr x, .inr y => .inr (.inr (.meet x y))
 
+/-- `(f x)°` for a spine `f x` whose head has no converse row, given `x°` as `x'`: `r x°` where `f` is a row `r` that is
+    its own converse at its relation's converse (`Prim.convArg`, `star(R)° = star(R°)`), else `(f x)°` lazily whole. -/
+def convArgTm {A B C D : Obj} (f : Tm A B) (x : Tm C D) (x' : Except String (Tm D C)) : Tm B A :=
+  match f, x' with
+  | .prim r, .ok u => if r.convArg then .arg (.prim r) u else .conv (.arg f x)
+  | _, _ => .conv (.arg f x)
+
 mutual
 
 /-- `R°` for `R` run on demand (§a), itself run on demand: pushed to the leaves by `(RS)° = S°R°`,
@@ -2969,9 +2976,10 @@ def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String 
     else do let u ← convTm (Dem.args ks ds) [] b; pure (.call ks c' (some c) os u)
   | .call _ c none .. => throw s!"`{c}`"
   -- a closed spine under a demand argument (a whole row, `Tm.whole`) has no converse spine: `convTm f` gives `f°`
-  -- a spine whose row has no converse row is conversed lazily whole, `(r x)°`, as `GenK.conv` runs it
+  -- a spine whose row has no converse row is `r x°` where `r` is its own converse at its relation's (`convArgTm`),
+  -- else conversed lazily whole, `(r x)°`, as `GenK.conv` runs it
   | .arg f x => let d := x.dem δ []; if f.dem δ (d :: ds) then do
-      match ← convTm δ (d :: ds) f with | .conv _ => pure (.conv (.arg f x)) | f' => pure (.arg f' x)
+      match ← convTm δ (d :: ds) f with | .conv _ => pure (convArgTm f x (convTm δ [] x)) | f' => pure (.arg f' x)
     else throw "a whole row's closed spine"
   | .top _ => throw "⊤"
   | .outl => throw "π₁"

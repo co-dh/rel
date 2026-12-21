@@ -978,7 +978,7 @@ instance : ToExpr Prim where
     mkAppN (mkConst ``Prim.mk) #[toExpr r.sym, toExpr r.sig, toExpr r.conv, toExpr r.written, toExpr r.prelude,
       match r.aop with | .ok n => ex ``Except.ok (toExpr n) | .error e => ex ``Except.error (toExpr e),
       toExpr r.mono, toExpr r.dem, toExpr r.num, toExpr r.native, toExpr r.pointwise, toExpr r.ord, toExpr r.keyLift,
-      toExpr r.sorted, toExpr r.map]
+      toExpr r.sorted, toExpr r.map, toExpr r.convArg]
   toTypeExpr := mkConst ``Prim
 
 /-- `t` as the `Expr` that builds it, constructor by constructor, its objects by `oE` and a constant by `relE`,

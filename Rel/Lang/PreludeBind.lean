@@ -144,6 +144,15 @@ theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
   (Prim.den_loopRow T).trans (loopRow T).symm
 
 
+/-- `τ ≜ Λ(𝟙)` of an element is its singleton set, the row's `[a]` read as a set: the definition is on `P(A)`, the row
+    on `[A]`, so it binds through `elems` (as `est` through `setify`). -/
+theorem Prim.den_τRow_def {A : Obj} : Prim.den (rowOf "τ") A (.arr A) [] = (τ ≫ elems : A ⟶ A.L) := by
+  simp only [rowDen]
+  rw [τ, Λ, elems, Relation.comp_assoc, lamDen_elems]
+  funext a ys; apply propext
+  rw [lamDen_eq (L := [a]) (List.pairwise_singleton _ _) (fun b => by simp [eq_comm])]
+  simp [Core.Rel.graph, eq_comm]
+
 open Classical in
 /-- `filter p ≜ ⦇nil, dom(π₂ p) snoc ∪ (𝟙 − dom(π₂ p)) π₁⦈` keeps the elements in `dom p` (`List.filter`). -/
 theorem filter_eq_row {A : Obj} (p : A ⟶ A) : (filter p : A.L ⟶ A.L) = Row.filter p := by
