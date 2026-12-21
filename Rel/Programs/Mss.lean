@@ -83,7 +83,8 @@ def smallMss : Obj.long ⟶ Obj.long := small ≫ mss
 def smallScan : Obj.long ⟶ Obj.long := small ≫ scan
 
 /-- Inputs over `{-9k, 5k, 10k, 15k}`, `k = ⌊2^63/20⌋`, as the old `A9`: a segment of each sums past Int64 (`5k+15k+15k`,
-`10k+15k`, `15k+15k`), so `plus` fails in `scan`, `fused` and `greedy`, while `mss` and `shape` drop the sums that overflow -/
+`10k+15k`, `15k+15k`): the spec drops the sums that overflow, the run fails on them (`plus` in `scan`, `fused`,
+`greedy`; `sum` in `mss`, `shape`, owner decision L) -/
 def y : Obj.long ⟶ Obj.long.L := {(0, [2305843009213693950, 6917529027641081850, 6917529027641081850]), (1, [4611686018427387900, 6917529027641081850, -4150517416584649110]), (2, [6917529027641081850, 6917529027641081850])}
 def yMss : Obj.long ⟶ Obj.long := y ≫ mss
 def yShape : Obj.long ⟶ Obj.long := y ≫ shape
