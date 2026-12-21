@@ -303,7 +303,7 @@ front(Q : B ⟶ B) : [B] ⟶ [B] ≜ Λ(∋ − (∋ (Q − Q°))) elems
 flat(R : I ⟶ A×B) : I×A ⟶ B ≜ ⟨π₁R,π₂⟩dom(π₁π₁ ∩ π₂)π₁π₂
 foldI(e : I ⟶ B×B, S : (I×B)×A ⟶ I×B) : I×[A] ⟶ B ≜ (π₁π₁° ∩ (π₂⦇⊤ ran(⟨𝟙,e π₂⟩), S ∩ (π₁π₁π₁°)⦈))π₂
 length : [A] ⟶ B ≜ ⦇{(∗,0)}, π₁ succ⦈
-sum : [B] ⟶ B ≜ ⦇{(∗,0)}, plus⦈
+sum : [B?] ⟶ B ≜ catMaybes ⦇{(∗,0)}, plus⦈
 lt : A×A ⟶ A×A ≜ dom(Λ(π₁ ∪ π₂) at(0) ∩ π₁) − dom(π₁ ∩ π₂)
 asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
 ```
@@ -593,8 +593,8 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     （`sumAtoms`），含义是 `sumDen`（`Tab.sum_holds`）：i64 上是 `stepAt add` 的左折叠；float atom 上每个元素
     加宽到 f64、在 f64 上左折叠 `⦇0, fadd⦈`、结果舍入一次到 `t`（f32 `[2^24, 1, 1]` 得 `2^24+2`，逐步舍入会得
     `2^24`；f64 上舍入是恒等，结果不变）。融合行只用在没有 universe 的对象上；target 有 universe
-    （声明的有限对象，或泛型常量里的数变量）时 elaborator 展开 prelude 里的定义文本（行带 `prelude :=`，由 `.prim` 规则选行或文本：`sum` 是 `⦇{(∗,0)}, plus⦈`，
-    `length` 是 `⦇{(∗,0)}, π₁ succ⦈`，定理 `Tm.sumDef_den`、`Tm.lengthDef_den`），所以每一步都留在对象内：`−3…3` 上 `[3,3,−3] sum` 无结果（中间和 6），`1…5` 上
+    （声明的有限对象，或泛型常量里的数变量）时 elaborator 展开 prelude 里的定义文本（行带 `prelude :=`，由 `.prim` 规则选行或文本：`sum` 是 `catMaybes ≫ ⦇{(∗,0)}, plus⦈`（`catMaybes` 去掉 atom 的 null，float 上是 null 字，±∞ 保留），
+    `length` 是 `⦇{(∗,0)}, π₁ succ⦈`，定理 `sumDen_fold`），所以每一步都留在对象内：`−3…3` 上 `[3,3,−3] sum` 无结果（中间和 6），`1…5` 上
     `length` 被拒（fold 的基是字面量 `0`，按字面量读在目标上，`0 ∉ 1…5`）；float atom 上定义 `⦇0, plus⦈` 每步舍入，与 `sumDen` 不同，故
     float atom（`r.native`）上规则选 `Prim.cut`，融合行照跑。造出新数的 row 必须带 `dfn`],
   [`sums`（q 的 `sums`，`x : κ×ν ⟶ γ` ↦ `κ×ν ⟶ γ`）], [`canon(x)` → 全 key 列 `seen`（组数少于行数即 `x` 不简单，
