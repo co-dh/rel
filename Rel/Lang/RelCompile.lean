@@ -13,6 +13,7 @@ public meta import Rel.Lang.Plan
 -- `n.c.sound` cites `Code.run_rep`
 public import Rel.Lang.TabSound
 public meta import Lean.Elab.Tactic.Meta
+public meta import Lean.Meta.Tactic.Cbv
 
 -- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
  public meta import Lean.Data.OpenDecl public meta import Lean.AddDecl public meta import Rel.Kernel.Value public meta import Lean.MetavarContext public meta import Rel.Run.Lang.Schema public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Lean.ReducibilityAttrs public meta import Lean.ResolveName public meta import Lean.Data.KVMap public meta import Lean.Syntax public meta import Lean.Expr public meta import Std.Data.TreeMap.Basic public meta import Lean.Util.FindExpr public meta import Lean.Util.FoldConsts public meta import Rel.Run.Lang.Parse public meta import Lean.Level public meta import Rel.Run.Arith public meta import Rel.Lang.RelAttr public meta import Lean.Meta.AppBuilder public meta import Rel.Run.Core public meta import Lean.Data.DeclarationRange public meta import Lean.Meta.ForEachExpr public meta import Rel.Run.Lang.Elab public meta import Lean.DeclarationRange public meta import Rel.Run.Lang.Syntax public meta import Lean.Declaration public meta import Lean.Meta.InferType public meta import Lean.Meta.FunInfo public meta import Lean.Util.ReplaceExpr public meta import Lean.Meta.CtorRecognizer public meta import Lean.Util.MonadBacktrack public meta import Lean.Elab.Command.Scope public meta import Lean.Data.Position public meta import Lean.Data.PersistentHashMap public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Lean.Compiler.NoncomputableAttr public meta import Lean.Meta.Instances public meta import Lean.EnvExtension public meta import Std.Data.TreeSet.Basic public meta import Lean.Meta.Tactic.Simp.Simproc public meta import Lean.Util.Recognizers public meta import Lean.CoreM public meta import Lean.MonadEnv public meta import Lean.Meta.Tactic.Simp.SimpTheorems public meta import Std.Data.HashMap.Basic public meta import Lean.Data.Name public meta import Lean.ToExpr public meta import Lean.Log public meta import Lean.Data.Options public meta import Lean.Data.NameMap.Basic public meta import Lean.LocalContext public meta import Lean.Environment public meta import Lean.Util.Trace public meta import Lean.Meta.Transform public meta import Lean.Exception public meta import Lean.Elab.Command public meta import Lean.Meta.WHNF public import Rel.Lang.Laws.Lambek public meta import Rel.Lang.Laws.Lambek public import Rel.Lang.PreludeRows @[expose] public section
@@ -1367,19 +1368,21 @@ where
           let e' := mkAppN f (as.set! 5 (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s]))
           let law ← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FX, FY, s]) e')
           return { s, p := some (← trans? law (← cong e (kidsAt [(R, o)]))) }
-    -- a universe `range lo hi` is the `i64` run `Gen.range` read as `uni`, its rows decided (`uni_range_run`)
+    -- a universe `range lo hi` is an `i64` run read as `uni`, its rows decided; the column as `Expand.atomE` prints it,
+    -- so the source term and the emitted one hold the same leaf (`addSound`)
     if h == ``Rel.Prog.range then if let lo :: hi :: List.nil := ex then return ← do
       let (some l, some u) := ((← instantiateMVars lo).int?, (← instantiateMVars hi).int?) | fail "its bounds are no integer literals"
       unless l ≤ u do fail "an empty range"
-      let N := mkNatLit (u - l + 1).toNat
-      let hw ← mkDecideProof (← mkEq (← mkAppM ``Option.isSome #[mkApp (mkConst ``QAtomicType.width) (mkConst ``QAtomicType.i64)])
-        (mkConst ``Bool.true))
-      let w := toExpr (Int64.ofInt l).toUInt64
-      let U ← mkAppM ``Prod.fst #[mkAppN (mkConst ``Gen.range) #[mkConst ``QAtomicType.i64, mkApp (mkConst ``USize.ofNat) N, w, hw]]
+      unless u - l < 4294967295 do fail "a range of 2^32 rows or more"
+      let n := USize.ofNat (u - l + 1).toNat
+      let col ← ofExcept ((Expand.atomE .i64 n (Gen.range .i64 n (Int64.ofInt l).toUInt64).1).run' {})
+      let #[_, .app _ N, w, hw] := col.getAppArgs | fail m!"its run {col} is no column of words"
+      let law := mkConst (if col.isAppOf ``Gen.range then ``uni_range_run else ``uni_range)
+      let U ← mkAppM ``Prod.fst #[col]
       -- `Tm.uni` at the objects of the node: `Vals ?A n` against `Arr i64 n` names no `?A`
       let (ms, _, r) ← forallMetaTelescope (← inferType (mkConst ``Tm.uni))
       unless (← isDefEq r (mkApp2 (mkConst ``Tm) A A)) && (← isDefEq ms.back! U) do fail m!"its run {U} is no universe of {A}"
-      return { s := ← instantiateMVars (mkAppN (mkConst ``Tm.uni) ms), p := some (← decideArgs (mkApp2 (mkApp3 (mkConst ``uni_range_run) N w hw) lo hi)) }
+      return { s := ← instantiateMVars (mkAppN (mkConst ``Tm.uni) ms), p := some (← decideArgs (mkApp2 (mkApp3 law N w hw) lo hi)) }
     -- `μX : φ`, `νX : φ`: `φ` read under a binder, before the `Rel.Core` definitions unfold below
     if h == ``Rel.Core.Rel.mu || h == ``Rel.Core.Rel.nu then if let φ :: List.nil := ex then
       return ← fix c (h == ``Rel.Core.Rel.mu) φ A B fail
@@ -1784,6 +1787,8 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       let defsName := n ++ `defs
       let (dty, dv) := (← mkForallFVars fixed (← inferType T), ← mkLambdaFVars fixed T)
       addDecl <| .defnDecl <| mkDefinitionValEx defsName [] dty dv .abbrev .safe []
+      -- `addSound` unfolds both by their equation lemmas
+      for c in [sName, defsName] do enableRealizationsForConst c
       -- compiled now, in reading order and on this thread, so the run evaluates `(n.d.s).plan` and a later definition's
       -- code finds this one's (compiled later, on demand, a callee had no code: "Failed to find LCNF signature")
       try withOptions (fun o => Elab.async.set o false) <| compileDecls #[sName, defsName]
@@ -1894,23 +1899,68 @@ meta partial def heads : Res → List String
   | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call c _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
     ++ t.inner.flatMap heads
 
+/-- An entry's text, its term as the emitter prints it. -/
+meta def entryE (e : Entry) : MetaM Lean.Expr := do
+  return mkAppN (mkConst ``Entry.mk) #[toExpr e.c, ← mkListLit (mkConst ``Obj) (e.os.map Expand.oE), toExpr e.ks, Expand.oE e.A,
+    Expand.oE e.B, ← ofExcept ((Expand.tmE e.t).run' {})]
+
+/-- What the terms of a program were planned against: `S` its source table, each entry with its text, and the
+    definitions whose plan `closeRes` ran on their source's universe, whose run is that universe's part of them. -/
+structure SrcTab where
+  S : List (Entry × Lean.Expr) := []
+  closed : List String := []
+
+/-- The entries of a read table `l` (`n.d.defs`: `::`, `++` and callees' tables), each text once, at its last place. -/
+meta partial def entriesOf (memo : IO.Ref (Std.HashMap Lean.Expr (List Lean.Expr))) (l : Lean.Expr) : MetaM (List Lean.Expr) := do
+  if let some r := (← memo.get)[l]? then return r
+  let join (a b : List Lean.Expr) := a.filter (!b.contains ·) ++ b
+  let r ← match l.getAppFnArgs with
+    | (``List.nil, _) => pure []
+    | (``List.cons, #[_, e, t]) => return join [e] (← entriesOf memo t)
+    | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return join (← entriesOf memo a) (← entriesOf memo b)
+    | _ => match ← delta? l with
+      | some l' => entriesOf memo l'.headBeta
+      | none => throwError "#rel_compile: {l} is no table of entries"
+  memo.modify (·.insert l r); return r
+
+/-- Every entry of the table `l` given by `f`, as `∀ e ∈ l, p e`. -/
+meta partial def forallEntries (p : Lean.Expr) (f : Lean.Expr → MetaM Lean.Expr) (l : Lean.Expr) : MetaM Lean.Expr := do
+  let entry := mkConst ``Entry
+  match l.getAppFnArgs with
+  | (``List.nil, _) => return mkApp2 (mkConst ``List.forall_mem_nil [0]) entry p
+  | (``List.cons, #[_, e, t]) => mkAppOptM ``Iff.mpr #[none, none, mkAppN (mkConst ``List.forall_mem_cons [0]) #[entry, p, e, t],
+      ← mkAppM ``And.intro #[← mkExpectedTypeHint (← f e) (mkApp p e).headBeta, ← forallEntries p f t]]
+  | (``HAppend.hAppend, #[_, _, _, _, a, b]) => mkAppOptM ``Iff.mpr #[none, none, mkAppN (mkConst ``List.forall_mem_append [0]) #[entry, p, a, b],
+      ← mkAppM ``And.intro #[← forallEntries p f a, ← forallEntries p f b]]
+  | _ => match ← delta? l with
+    | some l' => forallEntries p f l'.headBeta
+    | none => throwError "#rel_compile: {l} is no table of entries"
+
 /-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x`, `lean x` the Lean one, runs `s.plan`,
     `s` its reified term (`srcOf`), the term `x.den` is about, closed on its source's universe where the read closes its own
     (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
     it joins the read's keyed definitions, since no universe is supplied that the source does not write (owner G).
     `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
-meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : MetaM Expand.Read := do
+meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : MetaM (Expand.Read × SrcTab) := do
   let (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D) := r
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
   -- the closed definitions' tables as one, each key once at its last place, so each entry's calls stay after it
   -- (`Defs.wf`), planned once (`Defs.planAt`): what every term is planned against and the program's code reads
+  let memo ← IO.mkRef {}
   let env ← getEnv
   let read ← ds.filterMapM fun (x, _) => ((lean x).bind (env.find? <| · ++ `src)).mapM fun i => return (x, (← srcOf i).s)
-  let tabs ← read.mapM fun (_, s) => unsafe evalExpr Defs (mkConst ``Defs) (mkConst (s.getPrefix ++ `defs))
-  let P := Defs.planAt <| (tabs.flatten ++ D).foldr (fun e acc => if acc.any (fun e' => e'.c == e.c && e'.os == e.os) then acc else e :: acc) []
+  let es ← read.flatMapM fun (_, s) => entriesOf memo (mkConst (s.getPrefix ++ `defs))
+  let ev ← unsafe evalExpr Defs (mkConst ``Defs) (← mkListLit (mkConst ``Entry) es)
+  let key (e e' : Entry) : Bool := e'.c == e.c && e'.os == e.os
+  let S := (ev.zip es).foldr (fun e acc => if acc.any (key e.1 ·.1) then acc else e :: acc) []
+  -- a key only the read's keyed definitions call: before the others, which never call it
+  let more ← (D.filter fun e => !S.any (key e ·.1)).mapM fun e => return (e, ← entryE e)
+  let S := more ++ S
+  let P := Defs.planAt (S.map (·.1))
   let cd := P.dem
+  let onUni ← IO.mkRef []
   -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
   let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
     let some s := read.lookup x | return (x, w)
@@ -1922,6 +1972,7 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
     unless v.1 == w.1 && v.2.1 == w.2.1 do
       throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
     let p : Res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩
+    if (srcs.lookup x).isSome && p.2.2.dem (Dem.empty cd) [] then onUni.modify (x :: ·)
     let p ← match srcs.lookup x with
       | some (q, a) => match closeRes objs (← getMCtx) q false (Dem.empty cd) q a noLeft p with
         | .ok p => pure p
@@ -1941,41 +1992,89 @@ meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : 
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
-  return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd)
+  return ((ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd), { S, closed := ← onUni.get })
 
-/-- `P` by `cbv`: each function by its equation lemmas, never by the kernel unfolding a recursion. -/
-meta def byCbv (P : Lean.Expr) : MetaM Lean.Expr := withCurrHeartbeats do
+/-- `e`'s value `v` by `cbv`, with `e = v`: each function by its equation lemmas, never by the kernel unfolding a
+    recursion. A side alone, never `l = r`: on an equation `cbv` spends the budget comparing the sides. -/
+meta def cbvVal (e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := withCurrHeartbeats do
   withTheReader Core.Context ({ · with maxRecDepth := 100000 }) do
-    let m ← mkFreshExprSyntheticOpaqueMVar P
-    let (gs, _) ← Elab.runTactic m.mvarId! (← `(tactic| cbv))
-    unless gs.isEmpty do throwError "`cbv` leaves {gs}"
-    instantiateMVars m
+    match ← Meta.Tactic.Cbv.cbvEntry e with
+    | .step v h .. => return (← instantiateMVars v, ← instantiateMVars h)
+    | .rfl .. => return (e, ← mkEqRefl e)
 
-/-- `n.c.sound : ∀ T, n.c = .ok T → T.WF ∧ rep T = n.c.rel` for each definition `c` of `ds` the program runs whole: its
-    table is its relation, with no premise (`Code.run_rep`). `n.proof.tab` is the one equation on the program's table, its
-    slots put back. A `c` with no `n.c.den` states no relation: it is in `denGaps` with the reason (`Embed.genRels`). -/
-meta def addSound (n : Name) (ds : List String) : MetaM Unit := do
+/-- What the program `n` proves of its runs, `src` the table its terms were planned against:
+    - `n.proof.tab : Callee.Tab (Defs.den n.defs) S`, once: the emitted table means the source table (`Defs.emit_tab`);
+    - `n.c.sound : ∀ T, n.c = .ok T → T.WF ∧ rep T = c` for each definition `c` of `ds`, the Lean definition itself: by
+      `c.den` the plan of its reified term means `c`, and the term the program runs is that plan, its slots put back.
+    Each definition it cannot state is returned with the reason, never skipped. -/
+meta def addSound (n : Name) (ds : List (String × Option Name)) (src : SrcTab) : MetaM (List (String × MessageData)) := do
   let (N, res, pn) := (mkConst (n ++ `defs), mkConst ``Res, n ++ `proof)
-  let some terms := (← getConstInfo (pn ++ `terms)).value? | throwError "#rel_compile {n}: {pn ++ `terms} has no value"
-  let addT (c : Name) (ty v : Lean.Expr) : MetaM Unit :=
+  let addT (c : Name) (ty v : Lean.Expr) : MetaM Unit := do
+    if v.hasLooseBVars || ty.hasLooseBVars then
+      throwError "{c}: loose bound variables: type {ty.looseBVarRange}, value {v.looseBVarRange}"
     withOptions (Elab.async.set · false) <| addDecl <| .thmDecl { name := c, levelParams := [], type := ty, value := v }
-  for (x, i) in ds.zipIdx do
-    let k := Parse.constOf n x
-    let some den := (← getEnv).find? (k ++ `den) | continue
-    try forallTelescope den.type fun xs b => do
-      let some (_, l, X) := b.eq? | throwError "{k ++ `den} states no equation"
-      let #[_, A, B, t] := l.getAppArgs | throwError "the left side of {k ++ `den} is no `Tm.den ρ t`"
-      -- a program with no call states its `den` with no table: the empty one
-      let nil := mkApp (mkConst ``List.nil [0]) (mkConst ``Entry)
-      let P ← match xs with
-        | #[_, hT] => pure (← inferType hT).appArg!
-        | #[_] => pure nil
-        | _ => throwError "{k ++ `den} takes more than a valuation and its table"
-      let hd ← if xs.size == 2 then pure (mkConst (k ++ `den)) else
-        mkLambdaFVars xs (← withLocalDeclD `h (mkApp2 (mkConst ``Callee.Tab) (mkApp (mkConst ``Val.δ) xs[0]!) nil) fun h =>
-          mkLambdaFVars #[h] (mkApp (mkConst (k ++ `den)) xs[0]!))
-      let unslot ← mkEq (mkApp (mkConst ``Defs.unslot) N) P
-      unless (← getEnv).contains (pn ++ `tab) do addT (pn ++ `tab) unslot (← byCbv unslot)
+  let entry := mkConst ``Entry
+  let es := src.S.map (·.2)
+  let S ← mkListLit entry es
+  -- each body's `WF`: a definition's `n.d.wf`, a family's or a printed term's node by node
+  let srcs := src.S.foldl (init := ({} : NameMap Src)) fun m (_, e) => match e.appArg!.getAppFn.constName? with
+    | some s => m.insert s { s, src := s }
+    | none => m
+  let wfP ← withLocalDeclD `e entry fun e => do
+    mkLambdaFVars #[e] (mkApp3 (mkConst ``Tm.WF) (mkApp (mkConst ``Entry.A) e) (mkApp (mkConst ``Entry.B) e) (mkApp (mkConst ``Entry.t) e))
+  let hS ← forallEntries wfP (fun e => do
+    let #[_, _, _, A, B, t] := e.getAppArgs | throwError "{e} is no entry"
+    wfProof srcs (mkApp3 (mkConst ``Tm.WF) A B t)) S
+  let hS ← mkExpectedTypeHint hS (mkApp (mkConst ``Defs.WF) S)
+  let P := mkApp (mkConst ``Defs.planAt) S
+  let defs := mkConst ``Defs
+  -- the planned table's value, once: every plan below is taken against it
+  let (V, hV) ← cbvVal P
+  addT (pn ++ `planned) (← mkEq P V) hV
+  -- `f P = b` from `f V = b`
+  let atP (f : Lean.Expr → MetaM Lean.Expr) (h : Lean.Expr) : MetaM Lean.Expr := do
+    let c ← withLocalDeclD `D defs fun D => do mkLambdaFVars #[D] (← f D)
+    mkEqTrans (← mkCongrArg c (mkConst (pn ++ `planned))) h
+  let testsOf (D : Lean.Expr) : MetaM Lean.Expr := return mkApp2 (mkConst ``Defs.tests) (mkApp (mkConst ``Defs.dem) D) D
+  -- `l = r` from both values
+  let join (l r a b ha hb : Lean.Expr) : MetaM Lean.Expr := do
+    unless ← withReducible (isDefEq a b) do throwError "the emitted term's value is not the plan's: {a} against {b}"
+    mkExpectedTypeHint (← mkEqTrans ha (← mkEqSymm (← mkExpectedTypeHint hb (← mkEq r a)))) (← mkEq l r)
+  let U := mkApp (mkConst ``Defs.unslot) N
+  let (a, ha) ← cbvVal U
+  let (b, hb) ← cbvVal (← testsOf V)
+  let hU ← join U (← testsOf P) a b ha (← atP testsOf hb)
+  let δ := mkApp (mkConst ``Defs.den) N
+  addT (pn ++ `tab) (mkApp2 (mkConst ``Callee.Tab) δ S) (← mkAppM ``And.right #[← mkAppM ``Defs.emit_tab #[mkConst (n ++ `wf), hS, hU]])
+  let some terms := (← getConstInfo (pn ++ `terms)).value? | throwError "{pn ++ `terms} has no value"
+  let mut bad := []
+  let mut good := []
+  let try' {α : Type} (x : String) (m : MetaM α) : MetaM (Except (String × MessageData) α) :=
+    tryCatchRuntimeEx (.ok <$> m) fun ex => return .error (x, ex.toMessageData)
+  for ((x, d?), i) in ds.zipIdx do
+    let c ← try' x do
+      let some d := d? | throwError "no Lean definition of its name"
+      if src.closed.contains x then
+        let #[X, _] := (← getConstInfo d).type.consumeMData.getAppArgs | throwError "{d} is no `X ⟶ Y`"
+        throwError "`{d}` holds on all of {X}, and its run only on the universe of {X}: write that universe `U` in its body, \
+          `U ≫ …`, at the start"
+      let some den := (← getEnv).find? (d ++ `den) | throwError "no {d ++ `den}"
+      let s := (← srcOf (← getConstInfo (d ++ `src))).s
+      let hd ← withLocalDeclD `ρ (mkConst ``Val) fun ρ => do
+        let δ := mkApp (mkConst ``Val.δ) ρ
+        withLocalDeclD `hT (mkApp2 (mkConst ``Callee.Tab) δ S) fun hT => do
+          let has := mkApp (mkConst ``Callee.Has) δ
+          -- the entries of `c`'s own table are entries of `S`
+          let sub ← forallEntries has (fun e => do
+            -- one key may be written with an object by its name and by its value
+            let some j ← (es.idxOf? e).elim (es.toArray.findIdxM? fun e' => withReducible (isDefEq e' e)) (pure ∘ some)
+              | throwError "{e} is no entry of the program's table"
+            let mem ← (es.take j).foldrM (init := ← mkAppOptM ``List.mem_cons_self #[entry, es.getD j e, ← mkListLit entry (es.drop (j + 1))])
+              fun y p => mkAppOptM ``List.mem_cons_of_mem #[entry, y, es.getD j e, none, p]
+            mkExpectedTypeHint (mkApp2 hT (es.getD j e) mem) (mkApp has e)) (mkConst (s.getPrefix ++ `defs))
+          mkLambdaFVars #[ρ, hT] (mkAppN (mkConst den.name) #[S, ρ, hS, hT, sub])
+      let some (_, l, X) := (← forallTelescope den.type fun _ b => pure b).eq? | throwError "{d ++ `den} states no equation"
+      let #[_, A, B, _] := l.getAppArgs | throwError "the left side of {d ++ `den} is no `Tm.den ρ t`"
       -- the term the program runs for `c`, the `i`th of `n.proof.terms`, with its membership there
       let rec at_ (l : Lean.Expr) : Nat → MetaM (Lean.Expr × Lean.Expr)
         | 0 => do
@@ -1985,18 +2084,65 @@ meta def addSound (n : Name) (ds : List String) : MetaM Unit := do
           let (``List.cons, #[_, y, l]) := l.getAppFnArgs | throwError "{pn ++ `terms} has no term {i}"
           let (a, h) ← at_ l j
           return (a, mkAppN (mkConst ``List.mem_cons_of_mem [0]) #[res, y, a, l, h])
-      let (d, mem) ← at_ terms i
-      let nt := d.appArg!.appArg!
-      let ht ← byCbv (← mkEq (mkAppN (mkConst ``Tm.unslot) #[mkApp (mkConst ``Defs.slots) N, mkConst ``Bool.false, A, B, nt]) t)
-      let sh := mkConst (pn ++ `shares)
-      let hn := mkApp2 (← mkAppM ``And.left #[sh]) d mem
-      withLocalDeclD `T (mkApp2 (mkConst ``Tab) A B) fun T => do
-        let run ← mkEq (mkConst k) (mkApp3 (mkConst ``Except.ok [0, 0]) (mkConst ``String) (mkApp2 (mkConst ``Tab) A B) T)
-        withLocalDeclD `h run fun h => do
-          let pf := mkAppN (mkConst ``Code.run_rep) #[N, P, mkConst (n ++ `wf), ← mkAppM ``And.right #[sh],
-            mkConst (pn ++ `tab), A, B, nt, t, hn, ht, X, hd, T, h]
-          addT (k ++ `sound) (← mkForallFVars #[T, h] (← inferType pf)) (← mkLambdaFVars #[T, h] pf)
-    catch ex => throwError "#rel_compile {n}: no `{k}.sound`: {ex.toMessageData}"
+      let (r, mem) ← at_ terms i
+      let nt := r.appArg!.appArg!
+      return (x, A, B, s, X, hd, mkApp2 (← mkAppM ``And.left #[mkConst (pn ++ `shares)]) r mem, nt)
+    match c with
+    | .ok c => good := good ++ [c]
+    | .error e => bad := bad ++ [e]
+  let sh := mkConst (pn ++ `shares)
+  let tm (A B : Lean.Expr) := mkApp2 (mkConst ``Tm) A B
+  let planOf (A B : Lean.Expr) (s : Name) (D : Lean.Expr) := mkAppN (mkConst ``Tm.plan) #[D, A, B, mkConst s]
+  -- several definitions at a time, as one tuple: `cbv` keeps its values for one call only, so the bodies and slots
+  -- their terms share are read once
+  for (cs, g) in (good.toChunks 16).zipIdx do
+    let tys := cs.map fun (_, A, B, _) => tm A B
+    let tup (vs : List Lean.Expr) : MetaM Lean.Expr := match vs.reverse with
+      | [] => throwError "an empty tuple"
+      | v :: vs => vs.foldlM (fun r v => mkAppM ``Prod.mk #[v, r]) v
+    -- the `i`th of a tuple of `k`
+    let rec nth (i k : Nat) (p : Lean.Expr) : MetaM Lean.Expr := match i, k with
+      | _, 0 | _, 1 => pure p
+      | 0, _ => mkAppM ``Prod.fst #[p]
+      | i + 1, k + 1 => do nth i k (← mkAppM ``Prod.snd #[p])
+    let rec part (i k : Nat) (v : Lean.Expr) : MetaM Lean.Expr := match i, k with
+      | _, 0 | _, 1 => pure v
+      | i, k + 1 => match v.getAppFnArgs, i with
+        | (``Prod.mk, #[_, _, a, _]), 0 => pure a
+        | (``Prod.mk, #[_, _, _, b]), i + 1 => part i k b
+        | _, _ => throwError "the value {v} is no tuple"
+    let us := cs.map fun (_, A, B, _, _, _, _, nt) =>
+      mkAppN (mkConst ``Tm.unslot) #[mkApp (mkConst ``Defs.slots) N, mkConst ``Bool.false, A, B, nt]
+    let vals ← try' "" do
+      let (u, p) := (← tup us, ← tup (cs.map fun (_, A, B, s, _) => planOf A B s V))
+      let (a, ha) ← cbvVal u
+      let (b, hb) ← cbvVal p
+      -- `n.proof.run<g>`, `n.proof.plan<g>`: the values, once for all their readers
+      let (ra, rb) := (pn ++ .mkSimple s!"run{g}", pn ++ .mkSimple s!"plan{g}")
+      addT ra (← mkEq u a) ha
+      addT rb (← mkEq p b) hb
+      return (a, b, mkConst ra, mkConst rb)
+    let (a, b, ha, hb) ← match vals with
+      | .ok v => pure v
+      | .error (_, why) => bad := bad ++ cs.map (·.1, why); continue
+    for ((x, A, B, s, X, hd, hn, nt), i) in cs.zipIdx do
+      let r ← try' x do
+        let len := cs.length
+        let at' ← withLocalDeclD `p (← tys.dropLast.foldrM (fun t r => mkAppM ``Prod #[t, r]) (tys.getLastD (tm A B))) fun p => do
+          mkLambdaFVars #[p] (← nth i len p)
+        let (u, t) := (us.getD i nt, planOf A B s P)
+        let (a, b) := (← part i len a, ← part i len b)
+        let hv ← mkExpectedTypeHint (← mkCongrArg at' hb) (← mkEq (planOf A B s V) b)
+        let ht ← join u t a b (← mkExpectedTypeHint (← mkCongrArg at' ha) (← mkEq u a)) (← atP (fun D => pure (planOf A B s D)) hv)
+        let k := Parse.constOf n x
+        withLocalDeclD `T (mkApp2 (mkConst ``Tab) A B) fun T => do
+          let run ← mkEq (mkConst k) (mkApp3 (mkConst ``Except.ok [0, 0]) (mkConst ``String) (mkApp2 (mkConst ``Tab) A B) T)
+          withLocalDeclD `h run fun h => do
+            let pf := mkAppN (mkConst ``Code.run_rep) #[N, S, mkConst (n ++ `wf), ← mkAppM ``And.right #[sh],
+              mkConst (pn ++ `tab), A, B, nt, t, hn, ht, X, hd, T, h]
+            addT (k ++ `sound) (← mkForallFVars #[T, h] (← inferType pf)) (← mkLambdaFVars #[T, h] pf)
+      if let .error e := r then bad := bad ++ [e]
+  return bad
 
 end Reify
 
@@ -2060,7 +2206,8 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     let some r ← findDeclarationRanges? c | return none
     return some (short c, Embed.identSpan (fm.ofPosition r.selectionRange.pos) (fm.ofPosition r.selectionRange.endPos) c)
   -- `REL_DEN_GAPS=<dir>` (measurement): `<dir>/<module>.tsv` gets `program⇥kind⇥name⇥why` for each definition owing
-  -- an `X.den` (`homGeneric?`): `own` their number, then one `den`, `gap` (reify read none) or `left` (left out) each
+  -- an `X.den` (`homGeneric?`): `own` their number, then one `den`, `gap` (reify read none) or `left` (left out)
+  -- each, `sound` the runs proved and the time it took, one `nosound` for each other run
   -- the file's first line names the process that wrote it: a second elaboration of the module (a rebuild) starts it over
   let gapLog ← match ← IO.getEnv "REL_DEN_GAPS" with
     | some d => do
@@ -2084,18 +2231,31 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
     let gaps ← IO.mkRef []
     let ran ← IO.mkRef none
+    let lean (x : String) := keep.find? (short · == x)
     let plan := rel_compile.plan.get (← getOptions) || (← IO.getEnv "REL_PLAN_ALL").isSome
     Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := fun n r => do
       gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
-      let r ← if plan then Reify.planRun n r fun x => keep.find? (short · == x) else pure r
-      ran.set (some (n, r.1.map (·.1)))
+      unless plan do return r
+      let (r, src) ← Reify.planRun n r lean
+      ran.set (some (n, r.1.map (·.1), src))
       pure r)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
-    if let some (n, ds) ← ran.get then liftTermElabM (Reify.addSound n ds)
+    -- logged here, not thrown: a throw would send the program to the per-declaration trials below
+    if let some (n, ds, src) ← ran.get then
+      let named := ds.map fun x => (x, lean x)
+      let t0 ← IO.monoMsNow
+      let bad ← try liftTermElabM (Reify.addSound n named src) catch ex => pure (ds.map (·, ex.toMessageData))
+      if let some h := gapLog then h.putStrLn s!"{stx[1].getId}\tsound\t{ds.length - bad.length}/{ds.length}\t{(← IO.monoMsNow) - t0} ms"
+      for (x, why) in bad do
+        if let some h := gapLog then h.putStrLn s!"{stx[1].getId}\tnosound\t{x}\t{(← why.toString).replace "\n" " "}"
+        let c? := named.lookup x |>.join
+        -- a definition with no `c.den` is named with its reason below
+        unless (← gaps.get).any (some ·.1 == c?) do
+          logErrorAt (← (c?.map declRef).getD (pure stx)) m!"#rel_compile: no `{x}.sound`: {why}"
     for (c, why) in ← gaps.get do
       -- only a closed definition owes `c.den` (`homGeneric?`, the test `own` counts): a generic one gets it at its instances
       if (← liftTermElabM (Reify.homGeneric? c)) == some false then
-        logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {why}"
+        logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`, so no `sound`: {why}"
         note "gap" c why
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     for c in keep do modifyEnv (compiledExt.addEntry · (c, (← getCurrNamespace) ++ stx[1].getId))

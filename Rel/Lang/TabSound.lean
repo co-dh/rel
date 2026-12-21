@@ -2,6 +2,9 @@ module
 
 public import Rel.Lang.Plan
 public import Rel.Lang.GenSound
+public meta import Lean.Elab.Command
+public meta import Lean.Meta.Match.MatchEqs
+public meta import Lean.Meta.Tactic.Cbv
 
 @[expose] public section
 
@@ -261,18 +264,118 @@ def Tm.testMeetT (cd : CallDem) (side : Bool) : {A B : Obj} → Tm A B → Optio
 attribute [cbv_opaque] Gen.atom Gen.range Gen.opt Gen.pairV Gen.arrV Gen.setV Gen.nonEmptyV Gen.vecV Gen.bagV Gen.sumV
   Gen.optV Gen.oneV Gen.relV
 
-/-- **A program's run is its definition's relation**: `nt` a term the program runs under its emitted table `N`, `t` and
-    `P` the term and the table `n.c.den` states `X` of, equal to them with the slots put back. The table the run returns
-    is `WF` and is `X`: `N`'s own meaning reads `P` (`Defs.unslot_tab` at `Defs.den_get`), so no premise on a valuation
-    is left. -/
-theorem Code.run_rep {N P : Defs} (hN : Defs.wf N = true) (hg : ∀ e ∈ N, e.t.GenHyp) (hP : N.unslot = P) {A B : Obj}
-    {nt t : Tm A B} (hn : nt.GenHyp) (ht : nt.unslot N.slots false = t) {X : _root_.Rel A.El B.El}
+open Lean Meta Sym.Simp in
+/-- The object arguments `A B` of a table read (`f c os A B …`) as their values, by reflexivity, before `cbv` rewrites
+    under them: the reads' types are `(fun _ _ => T) A B` (`Tm.Entries`), where `cbv`'s own congruence proof for an
+    argument `A` keeps a loose variable. -/
+meta def objArgs : Simproc := fun e => do
+  let as := e.getAppArgs
+  let (some A, some B) := (as[3]?, as[4]?) | return .rfl
+  let val (a : Lean.Expr) : Sym.Simp.SimpM Lean.Expr := return match ← Sym.Simp.simp a with | .step a' .. => a' | .rfl .. => a
+  let (A', B') := (← val A, ← val B)
+  if A' == A && B' == B then return .rfl
+  let e' ← Sym.share (mkAppN e.getAppFn ((as.setIfInBounds 3 A').setIfInBounds 4 B'))
+  return .step e' (← Sym.mkEqRefl e')
+
+cbv_simproc ↓ demObjs (Dem.cd _ _ _ _ _) := objArgs
+cbv_simproc ↓ slotObjs (Defs.slots _ _ _ _ _) := objArgs
+
+/-- Terms of two constructors are not equal, whatever their objects. -/
+theorem Tm.idx_ne {A B A' B' : Obj} {s : Tm A B} {t : Tm A' B'} (h : s ≍ t) (hA : A = A') (hB : B = B')
+    (hn : s.ctorIdx ≠ t.ctorIdx) : False := by subst hA hB h; exact hn rfl
+
+open Lean Meta in
+/-- `e`, an equation of a function under side conditions (its match's catch-all), at each constructor of the values the
+    conditions are on, with the conditions proved. `cbv` proves no condition: without these it unfolds the function and
+    generates its match's equations, which Lean names per module, in every importer. `plain`: the other equations. -/
+meta def leafEqns (e : Name) (plain : List Name) : MetaM (Array Name) := do
+  let info ← getConstInfo e
+  let (xs, _, body) ← forallMetaTelescope info.type
+  let hs ← xs.filterM fun x => do isProp (← inferType x)
+  -- the values some condition compares
+  let vs ← hs.foldlM (init := #[]) fun vs h => do
+    forallTelescope (← inferType h) fun ys _ => ys.foldlM (init := vs) fun vs y => do
+      let t ← inferType y
+      let some l := (t.eq?.map (·.2.1)) <|> (t.heq?.map (·.2.1)) | return vs
+      return if xs.contains l && !vs.contains l then vs.push l else vs
+  let rec go (nm : String) (out : Array Name) : List Lean.Expr → MetaM (Array Name)
+    | v :: vs => do
+      if ← v.mvarId!.isAssigned then return ← go nm out vs
+      let .const I ls := (← whnf (← inferType v)).getAppFn | go nm out vs
+      let .inductInfo i ← getConstInfo I | go nm out vs
+      i.ctors.foldlM (init := out) fun out c => withoutModifyingMCtx do
+        let k := mkConst c ls
+        let (as, _, _) ← forallMetaTelescope (← inferType k)
+        if ← isDefEq v (mkAppN k as) then go s!"{nm}_{c.getString!}" out vs else return out
+    | [] => do
+      let some (_, l, _) := body.eq? | throwError "{e} is no equation"
+      let l ← instantiateMVars l
+      let covered ← plain.anyM fun p => withoutModifyingMCtx do
+        let (_, _, b) ← forallMetaTelescope (← getConstInfo p).type
+        let some (_, l', _) := b.eq? | return false
+        withReducible <| isDefEq l' l
+      if covered then return out
+      let n := e.str s!"at{nm}"
+      -- the free indices as variables, which `subst` can take, before the conditions are proved
+      let r ← abstractMVars (← instantiateMVars (mkAppN (mkConst e (info.levelParams.map mkLevelParam))
+        (xs.extract 0 (xs.size - hs.size))))
+      let pf ← lambdaTelescope r.expr fun ys p => do
+        let (gs, _, _) ← forallMetaBoundedTelescope (← inferType p) hs.size
+        for g in gs do
+          let (rest, _) ← try Elab.runTactic g.mvarId! (← `(tactic|
+              (intros; rename_i h; first
+                | exact Bool.noConfusion ‹true = false›
+                | (refine Tm.idx_ne (by first | exact h | exact heq_of_eq h) ?_ ?_ (Nat.ne_of_beq_eq_false rfl) <;>
+                    first | rfl | assumption))))
+            catch x => throwError "{e} at {l}: {g.mvarId!}\n{x.toMessageData}"
+          unless rest.isEmpty do throwError "{e} at {l}: a side condition is left"
+        mkLambdaFVars ys (← instantiateMVars (mkAppN p gs))
+      addDecl <| .thmDecl { name := n, levelParams := info.levelParams, type := ← inferType pf, value := pf }
+      return out.push n
+  go "" #[] vs.toList
+
+open Lean Meta in
+/-- `leafEqns` of every conditional equation of `f`, for `cbv` to rewrite by. -/
+meta def addLeafEqns (f : Name) : MetaM Unit := do
+  let (cond, plain) ← ((← getEqnsFor? f).getD #[]).toList.partitionM fun e => do
+    forallTelescope (← getConstInfo e).type fun xs _ => xs.anyM fun x => do isProp (← inferType x)
+  for e in cond do for n in ← leafEqns e plain do Attribute.add n `cbv_eval (← `(attr| cbv_eval))
+
+-- the two whose match is the whole of `Tm`: 3 s of equations each, every other's under 0.2 s
+run_meta addLeafEqns ``Tm.planAt
+run_meta addLeafEqns ``Tm.tests
+
+-- the equation lemmas `cbv` rewrites the planner by, generated here once: an importer would generate them per module
+open Lean Meta in
+run_meta do
+  let env ← getEnv
+  -- the three `cbv` takes by their `cbv_eval` views: their own matches have no equations
+  let mut seen : NameSet := .ofList [``Tm.fuseLam, ``Tm.setComp, ``Tm.testOne]
+  let mut todo := [``Defs.planAt, ``Defs.tests, ``Defs.dem, ``Defs.unslot, ``Defs.slots, ``Tm.unslot, ``Tm.plan, ``Tm.lam?,
+    ``Tm.isMem, ``Tm.memComp?, ``Tm.convPrim?, ``Tm.isOutr, ``Tm.isOutl, ``Tm.testMeetT]
+  while !todo.isEmpty do
+    let c :: rest := todo | break
+    todo := rest
+    if seen.contains c then continue
+    seen := seen.insert c
+    let some i := env.find? c | continue
+    unless i.isDefinition do continue
+    if ← isProp i.type then continue
+    if ← isMatcher c then continue
+    -- followed through the equations' statements, as `cbv` is: a recursion's body names its compiled auxiliaries
+    let es := ((← getEqnsFor? c).getD #[]) ++ (← getUnfoldEqnFor? c (nonRec := true)).toArray
+    for e in es do todo := (← getConstInfo e).type.getUsedConstants.toList ++ todo
+
+/-- **A program's run is its definition's relation**: `nt` a term the program runs under its emitted table `N`, `t` it
+    with the slots put back, a term meaning `X` wherever the calls read the table `P`. `N`'s own meaning reads `P`
+    (`Defs.emit_tab`), so the table the run returns is `WF` and is `X`, with no premise on a valuation. -/
+theorem Code.run_rep {N P : Defs} (hN : Defs.wf N = true) (hg : ∀ e ∈ N, e.t.GenHyp) (hP : Callee.Tab (Defs.den N) P)
+    {A B : Obj} {nt t : Tm A B} (hn : nt.GenHyp) (ht : nt.unslot N.slots false = t) {X : _root_.Rel A.El B.El}
     (hd : ∀ ρ : Val, Callee.Tab ρ.δ P → t.den ρ = X) {T : Tab A B}
     (h : (nt.gen (Code.ofDefs N hN)).runE {} = .ok T) : T.WF ∧ Rep.rep T = X := by
   have hs := Code.ofDefs_sound N hN hg
-  have hl := Defs.den_get hN
   have e : nt.den (Val.empty (Defs.den N)) = X :=
-    ((nt.unslot_den (Defs.slots_den hl) false _ rfl).1.symm.trans (by rw [ht])).trans (hd _ (hP ▸ Defs.unslot_tab hl))
+    ((nt.unslot_den (Defs.slots_den (Defs.den_get hN)) false _ rfl).1.symm.trans (by rw [ht])).trans (hd _ hP)
   exact Rel.Rel.runE_empty (fun K hK => e ▸ Tm.gen_sound nt _ _ hn hs K hK) (nt.gen_wf _ hs.2) h
 
 end Rel.Lang
