@@ -223,6 +223,12 @@ theorem union_keyOf {ι : Type} (F G : ι → Rel α β) : keyOf F ⊔ keyOf G =
   ext fun _ _ => ⟨fun h => h.elim (fun ⟨e, f⟩ => ⟨e, Or.inl f⟩) fun ⟨e, g⟩ => ⟨e, Or.inr g⟩,
     fun ⟨e, h⟩ => h.elim (fun f => Or.inl ⟨e, f⟩) fun g => Or.inr ⟨e, g⟩⟩
 
+theorem conv_keyOf {ι : Type} (F : ι → Rel α β) : (keyOf F)° = keyOf fun i => (F i)° :=
+  ext fun ⟨_, _⟩ ⟨_, _⟩ => ⟨fun ⟨e, f⟩ => by cases e; exact ⟨rfl, f⟩, fun ⟨e, f⟩ => by cases e; exact ⟨rfl, f⟩⟩
+
+theorem inter_keyOf {ι : Type} (F G : ι → Rel α β) : keyOf F ⊓ keyOf G = keyOf fun i => F i ⊓ G i :=
+  ext fun _ _ => ⟨fun ⟨⟨e, f⟩, _, g⟩ => ⟨e, f, g⟩, fun ⟨e, f, g⟩ => ⟨⟨e, f⟩, e, g⟩⟩
+
 theorem comp_keyOf {γ ι : Type} (F : ι → Rel α β) (G : ι → Rel β γ) :
     keyOf F ≫ keyOf G = keyOf fun i => F i ≫ G i :=
   ext fun x _ => ⟨fun ⟨y, ⟨e1, f⟩, e2, g⟩ => ⟨e2.trans e1, y.2, f, e1 ▸ g⟩,
