@@ -197,7 +197,7 @@ def pull (A B : Obj) (f : Rel A B) (Q : Rel B B) : Rel A A := match f, Q with
 /-- `X × L`: the known domain values by `V`'s values cut to the known range. `V` runs knowing that range, so
     between two bounded neighbours `P ⊤ Q` reads only `P`'s and `Q`'s values, never `B`'s whole universe. -/
 def top (A B : Obj) (V : Rel B B) : Rel A B := .lazy fun K => match K.dom with
-  | none => .tab (.error "⊤ ran with its domain unknown")
+  | none => .tab (.error leafUnknown)
   | some c => .tab do
     let w ← cut ⟨none, K.ran, none⟩ (← V.runE ⟨none, K.ran, none⟩)
     -- on the pairs `P` a meet hands it: `P`'s rows whose value `V` holds, `n` rows read, never `|K|·|L|`

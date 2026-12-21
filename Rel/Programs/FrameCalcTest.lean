@@ -1,4 +1,5 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
+set_option rel_compile.plan true
 
 rel_module
 
