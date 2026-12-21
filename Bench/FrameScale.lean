@@ -1,4 +1,5 @@
 module public import Rel.Lang.TestFrameScale.Compile public meta import Rel.Lang.TestFrameScale.Compile @[expose] public section
+set_option rel_compile.plan true
 
 
 rel_module
@@ -40,8 +41,8 @@ def sb4E : Obj.long ⟶ Obj.long × Obj.long := sortE d4 {((), 100)}
 abbrev M5 : Obj := Obj.long
 def M5.U : M5 ⟶ M5 := range 0 499999
 def zM5 : Obj.one ⟶ M5 := {((), 0)}
-def xM5 : M5 ⟶ M5 × M5 := under zM5 {((), 10000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
-def yM5 : M5 ⟶ M5 × M5 := under zM5 {((), 100)} ≫ pair 𝟙 (succ M5.U)
+def xM5 : M5 ⟶ M5 × M5 := M5.U ≫ under zM5 {((), 10000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
+def yM5 : M5 ⟶ M5 × M5 := M5.U ≫ under zM5 {((), 100)} ≫ pair 𝟙 (succ M5.U)
 /-- the frames renumbered to `Obj.long` positions, the rows the frame verbs number (`iasc`'s ranks) -/
 def xL5 : Obj.long ⟶ M5 × M5 := asc (Row.dom xM5) ≫ xM5
 def yL5 : Obj.long ⟶ M5 × M5 := asc (Row.dom yM5) ≫ yM5
