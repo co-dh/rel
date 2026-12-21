@@ -1388,15 +1388,25 @@ theorem Tm.ran_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El B) :
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
 
-/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
-theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+/-- `Tm.constRun` means `t` at every key. -/
+theorem Tm.constRun_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) :
+    (t.constRun I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
   funext i p; rcases p with ⟨a, b⟩
-  unfold Tm.const; split
+  unfold Tm.constRun; split
   · simp only [Tm.den, Tm.dom_den, Relation.Comp, graph, Top.top, Pi.inf_apply, inf_Prop_eq, flip]
     exact propext ⟨fun ⟨_, _, rfl, _, ⟨⟨_, rfl, h⟩, rfl⟩, _⟩ => h,
       fun h => ⟨(a, b), trivial, rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩⟩
   · simp only [Tm.den, Tm.dom_den, Relation.Comp, rpair, Top.top, Pi.inf_apply, inf_Prop_eq]
     exact propext ⟨fun ⟨_, _, rfl, h⟩ => h, fun h => ⟨a, ⟨a, trivial, rfl, b, h, h⟩, rfl, h⟩⟩
+
+/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded; from the unit it runs
+    `uni(∗) t`, which is `t` (`Tm.uni_comp_den`). -/
+theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+  unfold Tm.const; split
+  · rw [Tm.constRun_den]; funext i p; rcases p with ⟨a, b⟩; apply propext
+    simp only [Tm.den, Function.flip_def, Core.Rel.graph]
+    exact ⟨fun ⟨c, _, hc⟩ => by cases a; cases c; exact hc, fun H => ⟨a, ⟨⟨0, by simp⟩, trivial, rfl⟩, H⟩⟩
+  · exact Tm.constRun_den I ρ _
 
 /-- `estRow` at `[B] ⟶ B` given the pair test `T` means `estDen T`; its definition `∋ ∩ (∈ \ (Q ∪ 𝟙)°)` means the
     same where `T` is `τ(Q)` (`Tm.estDef_den`). -/
@@ -2238,15 +2248,23 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       exact Prim.den_of_sym hs (by simpa [List.map_map, Function.comp_def] using ho)
     · cases h
   | arg f x ihf ihx =>
+    have hka : ∀ ρ a', Tm.keyArg (x.lift I) (x.liftK I) = some a' → a'.den ρ = keyOf fun i => x.den (ρ.fib I i) := by
+      intro ρ a' h
+      simp only [Tm.keyArg, bind, Option.bind_eq_some_iff] at h
+      obtain ⟨x', hx, h⟩ := h
+      split at h
+      · simp only [pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+        obtain ⟨kx, hkx, rfl⟩ := h
+        funext p q; simp [Tm.den, (ihx ρ).2.2 x' kx hx hkx, keyOf, rpair, graph, eq_comm]
+      · cases h; rw [Tm.key_den, (ihx ρ).1 x' hx]; funext p q; simp [keyOf, rpair, graph, eq_comm]
     have hr : ∀ ρ (fs : List ((X : Obj) × (Y : Obj) × (I.El → _root_.Rel (Obj.El X) (Obj.El Y)))) f',
         (Tm.arg f x).liftRow I (fs.map fun F => (F.1, F.2.1)) = some f' →
         f'.argDen ρ (fs.map fun ⟨X, Y, F⟩ => ⟨.prod I X, .prod I Y, keyOf F⟩) =
           keyOf fun i => (Tm.arg f x).argDen (ρ.fib I i) (fs.map fun ⟨X, Y, F⟩ => ⟨X, Y, F i⟩) := by
       intro ρ fs f' h
       simp only [Tm.liftRow, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
-      obtain ⟨g', hg, x', hx, rfl⟩ := h
-      have hk : x'.key.den ρ = keyOf fun i => x.den (ρ.fib I i) := by
-        rw [Tm.key_den, (ihx ρ).1 x' hx]; funext p q; simp [keyOf, rpair, graph, eq_comm]
+      obtain ⟨g', hg, a', ha, rfl⟩ := h
+      have hk := hka ρ a' ha
       have e := (ihf ρ).2.1 (⟨_, _, fun i => x.den (ρ.fib I i)⟩ :: fs) g' (by simpa using hg)
       simp only [Tm.argDen, hk]; simpa using e
     refine fun ρ => ?_
@@ -2268,8 +2286,8 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
         | none =>
         rw [hrd] at h
         simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-        obtain ⟨g', hg, rfl⟩ := h
-        have e := hr ρ [] (.arg g' x'.key) (by simp [Tm.liftRow, hg, hx])
+        obtain ⟨g', hg, a', ha, rfl⟩ := h
+        have e := hr ρ [] (.arg g' a') (by simp [Tm.liftRow, hg, ha])
         funext i p
         rw [Tm.unkey_den]
         simpa [Tm.den, Tm.argDen, keyOf, rpair, graph] using congrFun (congrFun e (i, p.1)) (i, p.2)
@@ -2283,11 +2301,15 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       obtain ⟨x', hx', kx, hkx, hd⟩ := hd
       exact Tm.liftDomK_den ρ f x kx hd ((ihx ρ).2.2 x' kx hx' hkx)
     split at hk
+    · cases hk
+      funext p c; rcases p with ⟨i, a⟩
+      simp [Tm.den, Tm.key_den, h1 l hl, Relation.Comp, rpair, graph]
+    split at hk
     · next k' hd =>
       cases hk
       simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hd
-      obtain ⟨g', hg, x', hx, rfl⟩ := hd
-      have e := hr ρ [] (.arg g' x'.key) (by simp [Tm.liftRow, hg, hx])
+      obtain ⟨g', hg, a', ha, rfl⟩ := hd
+      have e := hr ρ [] (.arg g' a') (by simp [Tm.liftRow, hg, ha])
       funext p c; rcases p with ⟨i, a⟩
       have e' := fun q => congrFun (congrFun e (i, a)) q
       simp only [Tm.den, Tm.argDen, keyOf, rpair, graph, Relation.Comp, Prod.exists, List.map_nil] at e' ⊢

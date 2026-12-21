@@ -832,15 +832,28 @@ meta def evalWhnf (e : Lean.Expr) : MetaM Lean.Expr := do
   | .ok r => pure r
   | .error ex => throwKernelException ex
 
-/-- A term of `Tm` in constructor form down to its leaves and calls: each node's head by `whnfD`, so a function of
+/-- A term of `Tm` in constructor form down to its leaves and calls: each node's head by the kernel, so a function of
     terms (`Tm.plan`) computes before a reader that matches on it (`Tm.lift`), whose `whnf` stops at a match on an
-    unfolded call. -/
+    unfolded call; each subterm once (`memo`). -/
 meta partial def normTm (e : Lean.Expr) : MetaM Lean.Expr := do
-  let e ← evalWhnf e
-  let some n := e.getAppFn.constName? | return e
-  unless (← getEnv).find? n matches some (.ctorInfo _) && n.getPrefix == ``Tm && n != ``Tm.call do return e
-  return mkAppN e.getAppFn (← e.getAppArgs.mapM fun a => do
-    if (← whnfR (← inferType a)).isAppOfArity ``Tm 2 then normTm a else pure a)
+  let memo ← IO.mkRef ({} : Std.HashMap Lean.Expr Lean.Expr)
+  let isTm (a : Lean.Expr) : MetaM Bool := do
+    return !a.hasLooseBVars && (← whnfR (← inferType a)).isAppOfArity ``Tm 2
+  let rec go (e : Lean.Expr) : MetaM Lean.Expr := do
+    if let some r := (← memo.get)[e]? then return r
+    let isCtor (f : Lean.Expr) : MetaM Bool := do
+      let some n := f.constName? | return false
+      return (← getEnv).find? n matches some (.ctorInfo _) && n.getPrefix == ``Tm && n != ``Tm.call
+    -- call by value: a function of terms (`Tm.plan`) is given its arguments computed, so the kernel never recomputes a
+    -- subterm each child of its result still holds as a call
+    let f := e.getAppFn
+    let e' ← if f.isConst && !(← isCtor f) then
+        pure (mkAppN f (← e.getAppArgs.mapM fun a => do if ← isTm a then go a else pure a)) else pure e
+    let w ← evalWhnf e'
+    let r ← if ← isCtor w.getAppFn then
+        pure (mkAppN w.getAppFn (← w.getAppArgs.mapM fun a => do if ← isTm a then go a else pure a)) else pure w
+    memo.modify (·.insert e r); return r
+  go e
 
 meta structure Ctx where
   /-- the definition read, named in every error -/

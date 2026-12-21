@@ -33,7 +33,7 @@ def pit (V B : C ⟶ C) : C ⟶ C := ran (uniq (cand V B))
 def noS (V S : C ⟶ C) : C ⟶ C := V ≫ (𝟙 - S)
 def noW (V S : C ⟶ C) : C ⟶ C := V ⊔ ran (noS V S ≫ adj)
 /-- The cells beside every stench. -/
-def wmay (S : C ⟶ C) : Obj.one ⟶ C := (S ≫ ⊤) \ adj
+def wmay (S : C ⟶ C) : Obj.one ⟶ C := ((S ≫ ⊤) \ adj) ≫ C.U
 def wcand (V S : C ⟶ C) : Obj.one ⟶ C := wmay S ≫ (𝟙 - noW V S)
 def wumpusCell (V S : C ⟶ C) : C ⟶ C := ran (uniq (wcand V S))
 def noWumpus (V S : C ⟶ C) : C ⟶ C := 𝟙 - ran (wcand V S)
