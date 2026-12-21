@@ -151,7 +151,9 @@ def sumOn {u : QAtomicType} {n : USize} (X : Vals (.arr (.atom u)) n) :
     let (T, G, i) ← expand n w
     let v ← kgather T (← colMap .add T (← kgather T G n lo.enc) i) m (Arr.enc (t := u) f)
     let seg ← colMap .first T i i .i64 .i64 [] [(.eq, 0)]
-    let (W, bad) ← sumTail "sum" u T seg v
+    -- a cell's last element (`w[G] - i = 1`) is the answer row of its segment (`sumOvf`)
+    let ends ← colMap .sub T (← kgather T G n w) i .i64 .i64 [] [(.eq, 1)]
+    let (W, bad) ← sumTail "sum" u T seg v (some ends)
     let badC ← kscatter .or T G bad n 0
     let L ← kscatter .last T G W.enc n 0
     canon (← keep (⟨n, ⟨m, lo, hi, f⟩, ← colArr .or n L L u⟩ : Tab (.arr (.atom u)) (.atom u))

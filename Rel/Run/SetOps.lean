@@ -131,24 +131,45 @@ def failAt {A : Obj} {n : USize} (X : Vals A n) (f : Enc) (msg : {m : USize} →
   let T ← Tab.keep (k := A) (v := A) ⟨n, X, X⟩ f
   if h : 0 < T.n.toNat then throw (msg T.key ⟨0, h⟩) else pure ()
 
-/-- **A sum never wraps** (owner decision L): a row whose step wrapped or made the null word (`bad`) with no null among
-    the values `v` up to it in its segment (`seg`; a null drops the row instead, `nv` flags the nulls) fails, naming
-    the running sum `d` before it and the value it adds (read back from `d` and the sum `W` there). -/
-def sumOvf (what : String) (n : USize) (seg z nv bad : Enc) (d W : Arr .i64 n) : Except String Unit := do
+/-- **A sum never wraps** (owner decision L): an answer row fails where a step up to it in its segment wrapped or made
+    the null (`bad`) and no value up to it is null (`nv`); a null up to it drops it instead. The answer rows are `ends`,
+    every row at `none` (`sums`: each prefix is an answer); at `some e` (`sum`, `sumBy`: the segment's last row) the
+    overflow seen is carried there by a segmented `kscan .or`, so a null drops the segment wherever it sits. The error
+    names the first bad step of the failing segment: the running sum `d` before it and the value it adds (`W - d`). -/
+def sumOvf (what : String) (n : USize) (seg z nv bad : Enc) (ends : Option Enc) (d W : Arr .i64 n) :
+    Except String Unit := do
   let nr := (← kscan .or false .i64 .i64 n seg [(n, z), (n, nv)]).1
-  failAt (A := .prod .long .long) (d, W) (← colMap .and n bad (← colMap .not n nr nr)) fun x i =>
+  let ok ← colMap .not n nr nr
+  let msg : {m : USize} → Vals (.prod .long .long) m → Fin m.toNat → String := fun x i =>
     match Arr.read (t := .i64) x.1 i, Arr.read (t := .i64) x.2 i with
     -- the words hold `W = d + v`, so `W - d` is `v` back
     | .ok a, .ok b => s!"{what}: i64 overflow at plus({a.toInt}, {(b - a).toInt})"
     | .error e, _ | _, .error e => s!"{what}: i64 overflow, and reading its row failed: {e}"
+  match ends with
+  | none => failAt (A := .prod .long .long) (d, W) (← colMap .and n bad ok) msg
+  | some e =>
+    let o := (← kscan .or false .i64 .i64 n seg [(n, z), (n, bad)]).1
+    let err ← colMap .and n e (← colMap .and n o ok)
+    if (← colTotal .or n err) = 0 then pure () else
+    -- the error path only: each row's segment start (the running max of `seg · pos`), the first failing answer's
+    -- start `s`, and the first bad row starting there
+    let st ← colPrefix .max n (← colMap .mul n seg .pos)
+    let sA ← colArr .add n st z
+    let T ← Tab.keep (k := .long) (v := .long) ⟨n, sA, sA⟩ err
+    if h : 0 < T.n.toNat then
+      let s ← Arr.read (t := .i64) T.key ⟨0, h⟩
+      failAt (A := .prod .long .long) (d, W)
+        (← colMap .and n bad (← colMap .first n st st .i64 .i64 [] [(.eq, s.toUInt64)])) msg
+    else throw s!"{what}: i64 overflow, and its row was not found"
 
 /-- **The left-to-right sum within segments, and its bad rows** (`sumsOn` per key, `sum` per cell): one `kscan` from `0`
 over `v` within the segments `seg` (`1` opens one) is each row's prefix sum `W`, a column of `u`. A row is bad (`1`)
 where its step is not `stepAt u add`: at `i64` it wrapped (`v` and `W − v` of one sign, `W` of the other) or reads or
-makes the null `-2^63`, and a wrap or a made null with no null read before it is the error (`sumOvf`); at a float atom
+makes the null `-2^63`, and a wrap or a made null in a null-free answer (`ends`) is the error (`sumOvf`); at a float atom
 (`sumTailF`) its value rounded once from the `f64` sum is `2^63` (a NaN).
 Other atoms have no sum here: the error names the cast. -/
-def sumTail (what : String) (u : QAtomicType) (n : USize) (seg v : Enc) : Except String (Arr u n × Enc) := do
+def sumTail (what : String) (u : QAtomicType) (n : USize) (seg v : Enc) (ends : Option Enc) :
+    Except String (Arr u n × Enc) := do
   let z ← colConst n 0
   match (dependent := true) u with
   | .i64 =>
@@ -161,7 +182,7 @@ def sumTail (what : String) (u : QAtomicType) (n : USize) (seg v : Enc) : Except
     let nv ← colMap .first n v v .i64 .i64 [] [(.eq, 0x8000000000000000)]
     let bad ← colMap .or n ovf (← colMap .or n (← colMap .first n W W .i64 .i64 [] [(.eq, 0x8000000000000000)]) nv)
     let Wa ← colArr .add n W z
-    sumOvf what n seg z nv bad d Wa
+    sumOvf what n seg z nv bad ends d Wa
     pure (Wa, bad)
   | .f32 => sumTailF .f32 n seg z v
   | .f64 => sumTailF .f64 n seg z v
@@ -190,7 +211,7 @@ def sumsOn {K : Obj} {t u : QAtomicType} (x : Tab (.prod K (.atom t)) (.atom u))
       sums folds one value per (key, position)"
   let (gk, _, fk) ← kseen n (← ValsB.cols C.key.1)
   let seg ← seenSeg n fk gk.toUSize
-  let (W, bad) ← sumTail "sums" u n seg (Arr.enc (t := u) C.val)
+  let (W, bad) ← sumTail "sums" u n seg (Arr.enc (t := u) C.val) none
   let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
   keep ⟨n, C.key, W⟩ (← colMap .not n badR badR)
 

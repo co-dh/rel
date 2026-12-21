@@ -563,7 +563,7 @@ theorem _root_.Rel.Lang.sumDen_nil {u : QAtomicType} (hu : u = .i64 ∨ u = .f32
 
 /-- **`sumTail`'s bad column holds no null**: at either type it is a `colMap .or` (`colMap_plain`). -/
 theorem sumTail_plain {what : String} {u : QAtomicType} {n : USize} {seg v bad : Enc} {W : Arr u n}
-    (h : Tab.sumTail what u n seg v = .ok (W, bad)) : hasNul bad = false := by
+    {ends : Option Enc} (h : Tab.sumTail what u n seg v ends = .ok (W, bad)) : hasNul bad = false := by
   cases u <;> simp only [Tab.sumTail, Tab.sumTailF, bind, Except.bind] at h
   all_goals (repeat' split at h)
   all_goals cases h
@@ -639,7 +639,7 @@ wrapped or met the null (`badWord_spec`, `Lang.sums_fold`); at a float atom one 
 theorem sumTail_fold {α : Type} [DecidableEq α] {what : String} {u : QAtomicType} {n : USize} {Kk : Nat → α}
     (hruns : ∀ a b c, a ≤ b → b ≤ c → c < n.toNat → Kk a = Kk c → Kk b = Kk a) {seg v bad : Enc} {W : Arr u n}
     (hsu : ∀ i < n.toNat, ((Enc.raw .u1 n seg)[i]?.getD 0 = 0 ↔ i ∉ firstsOf Kk n.toNat))
-    (h : Tab.sumTail what u n seg v = .ok (W, bad)) :
+    {ends : Option Enc} (h : Tab.sumTail what u n seg v ends = .ok (W, bad)) :
     (u = .i64 ∨ u = .f32 ∨ u = .f64) ∧ ∀ t (ht : t < n.toNat),
       ((Enc.raw .i64 n bad)[t]?.getD 0 = 0 ∨ (Enc.raw .i64 n bad)[t]?.getD 0 = 1) ∧ ∀ w : (Obj.atom u).El,
         Lang.sumDen u
@@ -835,6 +835,8 @@ theorem sumOn_holds {u : QAtomicType} {n : USize} {X : Vals (.arr (.atom u)) n} 
   rw [Except.bind_eq_ok'] at h; obtain ⟨a1, ha1, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨v, hv, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨seg, hseg, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨W, bad⟩, hst, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨badC, hbadC, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨L, hL, h⟩ := h

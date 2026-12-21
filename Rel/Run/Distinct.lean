@@ -157,7 +157,8 @@ def runSum (u : QAtomicType) (n K : USize) (seg e : Enc) (x : Arr u n) : Except 
     let t ← groupFold .add n seg seg K 0 (Arr.enc x)
     pure (← colArr .or K t t u, ← colConst K 1)
   else
-    let (W, bad) ← sumTail "sumBy" u n seg (Arr.enc x)
+    -- a run's last row `e` is its answer row (`sumOvf`)
+    let (W, bad) ← sumTail "sumBy" u n seg (Arr.enc x) (some (← kscatter .last K e (← colConst K 1) n 0))
     let badR := (← kscan .or false .i64 .i64 n seg [(n, ← colConst n 0), (n, bad)]).1
     let bE ← kgather K e n badR
     pure (← Arr.gather K e W, ← colMap .not K bE bE)

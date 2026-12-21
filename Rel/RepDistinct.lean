@@ -1117,6 +1117,8 @@ theorem runSum_ok {u : QAtomicType} {n : USize} {es : List (AscKey × Enc)} {k :
   rw [Except.bind_eq_ok'] at h; obtain ⟨fits, hfits, h⟩ := h
   cases fits
   · simp only [Bool.false_eq_true, ↓reduceIte] at h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨W, bad⟩, hst, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨R, R2⟩, hr2, h⟩ := h
