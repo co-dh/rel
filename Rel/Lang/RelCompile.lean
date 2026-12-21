@@ -1545,14 +1545,22 @@ where
             let get (h : Lean.Expr) := mkApp3 (mkConst ``Option.get [0]) (tm ``Tm #[I, prod X Y]) lu h
             -- over free objects the kernel decided it (`decideTrue`): the proof in place
             if some?.hasFVar then let h ← mkExpectedTypeHint pv ty; return (o, t, some (u, get h, h))
-            -- closed, its own theorem, checked once; the kernel's refusal (`isSome` not reducing to `true` where the
-            -- compiled code computes it) is its verdict: the next candidate
+            -- closed, its own theorem, checked once; the kernel's refusal where the compiled code computes `true` is no
+            -- verdict on the candidate but a function on the planner's path it cannot run (`partial`, well-founded): named
             let nm ← mkAuxDeclName (kind := `_isSome)
-            let kernelOk ← try withOptions (Elab.async.set · false) (addDecl (.thmDecl { name := nm, levelParams := [], type := ty, value := pv })); pure true
-              catch ex => do
-                if ← ofExceptKernelException (Kernel.isDefEq (← getEnv) {} some? (mkConst ``Bool.true)) then throw ex
-                pure false
-            if kernelOk then return (o, t, some (u, get (mkConst nm), mkConst nm))
+            try withOptions (Elab.async.set · false) (addDecl (.thmDecl { name := nm, levelParams := [], type := ty, value := pv }))
+            catch ex => do
+              let env ← getEnv
+              if ← ofExceptKernelException (Kernel.isDefEq env {} some? (mkConst ``Bool.true)) then throw ex
+              let mut cur := some?
+              for _ in [0:100000] do
+                let w ← ofExceptKernelException (Kernel.whnf env {} cur)
+                match w.getAppFn, w.getAppFn.constName?.bind env.find? with
+                | .proj _ _ s, _ => cur := s
+                | _, some (.recInfo r) => if let some a := w.getAppArgs[r.getMajorIdx]? then cur := a else cur := w; break
+                | _, _ => cur := w; break
+              fail m!"the kernel does not reduce `isSome` of this family's lift ({u.getAppFn}), which the compiled planner computes                 `true`: it stops at `{cur.getAppFn}`, which it cannot unfold (`partial`, well-founded or opaque); make it structural"
+            return (o, t, some (u, get (mkConst nm), mkConst nm))
         return (o, t, none)
       let st ← saveState
       -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions

@@ -1094,15 +1094,17 @@ theorem Tm.testMeet_side {A B : Obj} (R t : Tm A B) (h : t.WF) (ρ : Val) :
   · rintro ⟨hr, ht⟩
     exact ⟨(a, b), ⟨rfl, hr⟩, (a, b), (back_iff hc _ _).1 (by rw [Tm.test_back ρ t h]; exact ht), rfl⟩
 
-/-- `t` with `π₁` off the head of its left spine, `π₁ ≫ u = t`: the plan folds `≫` to the left (`Tm.compPlanL`), so
-    `π₁ ≫ u` reads `((π₁ ≫ u₁) ≫ u₂) ≫ …`. -/
-def Tm.outlOf : {A B C : Obj} → (t : Tm (.prod A B) C) →
-    Option ((u : Tm A C) ×' (∀ ρ, (Tm.comp .outl u).den ρ = t.den ρ) ∧ (t.WF → u.WF))
-  | _, _, _, .comp .outl u => some ⟨u, fun _ => rfl, fun h => h.2⟩
-  | _, _, _, .comp R S => R.outlOf.map fun ⟨u, h, w⟩ => ⟨.comp u S, fun ρ => by
-      show Tm.den ρ .outl ≫ (u.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ
-      rw [← Relation.comp_assoc]; exact congrArg (· ≫ S.den ρ) (h ρ), fun h' => ⟨w h'.1, h'.2⟩⟩
-  | _, _, _, _ => none
+/-- `t`'s left spine split at its head, `h ≫ r = t`: the plan folds `≫` to the left (`Tm.compPlanL`), so `π₁ ≫ u` reads
+    `((π₁ ≫ u₁) ≫ u₂) ≫ …`. Its source object a variable, so the recursion is structural: by well-founded recursion the
+    kernel deciding a lift (`Tm.lift`'s `isSome`) would compute `sizeOf` through a table's `USize`, which it cannot. -/
+def Tm.headOf : {P C : Obj} → (t : Tm P C) →
+    Option ((M : Obj) × (h : Tm P M) × (r : Tm M C) ×' (∀ ρ, (Tm.comp h r).den ρ = t.den ρ) ∧ (t.WF → h.WF ∧ r.WF))
+  | _, _, .comp R S => some (match R.headOf with
+    | some ⟨_, h, r, hd, w⟩ => ⟨_, h, .comp r S, fun ρ => by
+        show h.den ρ ≫ (r.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ
+        rw [← Relation.comp_assoc]; exact congrArg (· ≫ S.den ρ) (hd ρ), fun ht => ⟨(w ht.1).1, (w ht.1).2, ht.2⟩⟩
+    | none => ⟨_, R, S, fun _ => rfl, fun ht => ht⟩)
+  | _, _, _ => none
 
 /-- `π₁t ∩ π₂` (`cor(t)`'s argument) where `t` divides (`Tm.divs`) as `τ(t) ≫ π₂`: the pairs in demand run the
     division's pair test, where the meet would run the division on its left side alone, which no universe bounds;
@@ -1136,10 +1138,10 @@ def Tm.testCor {A B : Obj} (t : Tm A B) :
 
 -- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
 def Tm.testMeet (side : Bool) : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (t.WF → (∀ ρ, u.den ρ = t.den ρ) ∧ u.WF))
-  | _, _, .meet l .outr => match l.outlOf with
-    | some ⟨t, hl, wl⟩ => t.testCor.map fun ⟨u, hu⟩ => ⟨u, fun h => ⟨fun ρ => by
-        rw [(hu (wl h.1)).1 ρ]; show _ ⊓ _ = l.den ρ ⊓ _; rw [← hl ρ], (hu (wl h.1)).2⟩⟩
-    | none => none
+  | _, _, .meet l .outr => match l.headOf with
+    | some ⟨_, .outl, t, hl, wl⟩ => t.testCor.map fun ⟨u, hu⟩ => ⟨u, fun h => ⟨fun ρ => by
+        rw [(hu (wl h.1).2).1 ρ]; show _ ⊓ _ = l.den ρ ⊓ _; rw [← hl ρ], (hu (wl h.1).2).2⟩⟩
+    | _ => none
   | _, _, .meet R t => if side && t.divs && !R.divs then some ⟨.comp (.pair .id R) (.comp t.test .outr), fun h =>
       ⟨Tm.testMeet_side R t h.2, ⟨trivial, h.1⟩, Tm.test_WF _ h.2, trivial⟩⟩ else none
   | _, _, _ => none
@@ -1176,12 +1178,17 @@ def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   | false, _, _, .diff R S => .diff (R.planAt false) (S.planAt false)
   | false, _, _, .pair R S => .pair (R.planAt false) (S.planAt false)
   -- a division runs its operands with no side known (`GenK.ldiv`): a product in them closed (`Tm.closeProd`), as the
-  -- build closes it, where its `π₁` would run with its domain unknown; the divisor read only where the dividend has
-  -- sources (`ldivDen_dom`, `rdivDen_ran`), so it runs knowing that side
-  | false, _, _, .ldiv R S U V => .ldiv (R.planAt false).closeProd.1
-    (.comp (Tm.dom (R.planAt false).closeProd.1) (S.planAt false).closeProd.1) (U.planAt false) (V.planAt false)
-  | false, _, _, .rdiv R S U V => .rdiv (.comp (R.planAt false).closeProd.1 (Tm.ran (S.planAt false).closeProd.1))
-    (S.planAt false).closeProd.1 (U.planAt false) (V.planAt false)
+  -- build closes it, where its `π₁` would run with its domain unknown; a divisor that needs keys read only where the
+  -- dividend has sources (`ldivDen_dom`, `rdivDen_ran`), so it runs knowing that side: only where the dividend runs
+  -- alone (`lz`, closed), as `dom` runs it a second time outside the division, where a lazy one has no side known
+  | false, _, _, .ldiv R S U V =>
+    let r := (R.planAt false).closeProd.1; let s := (S.planAt false).closeProd.1
+    .ldiv r (if s.dem Dem.empty [] true && !r.dem Dem.empty [] true && r.fv.isEmpty then .comp (Tm.dom r) s else s)
+      (U.planAt false) (V.planAt false)
+  | false, _, _, .rdiv R S U V =>
+    let r := (R.planAt false).closeProd.1; let s := (S.planAt false).closeProd.1
+    .rdiv (if r.dem Dem.empty [] true && !s.dem Dem.empty [] true && s.fv.isEmpty then .comp r (Tm.ran s) else r) s
+      (U.planAt false) (V.planAt false)
   -- `⊤`'s target universe, at the unit its one key whatever the source writes (`Tm.closeUnit`)
   | false, _, _, .top V => .top (V.planAt false).closeUnit
   | false, _, _, .lam R => .lam (R.planAt false)
@@ -1216,12 +1223,20 @@ theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp)
   | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
   | ldiv R S U V ihR ihS ihU ihV =>
     have wr := (R.planAt false).closeProd.2.2 (ihR h.1 false)
-    rintro (_ | _); exacts [⟨wr, ⟨⟨rfl, wr⟩, (S.planAt false).closeProd.2.2 (ihS h.2.1 false)⟩, ihU h.2.2.1 false,
-      ihV h.2.2.2 false⟩, h]
-  | rdiv R S U V ihR ihS ihU ihV =>
     have ws := (S.planAt false).closeProd.2.2 (ihS h.2.1 false)
-    rintro (_ | _); exacts [⟨⟨(R.planAt false).closeProd.2.2 (ihR h.1 false), ⟨rfl, ws⟩⟩, ws, ihU h.2.2.1 false,
-      ihV h.2.2.2 false⟩, h]
+    rintro (_ | _)
+    · simp only [Tm.planAt]; split
+      · exact ⟨wr, ⟨⟨rfl, wr⟩, ws⟩, ihU h.2.2.1 false, ihV h.2.2.2 false⟩
+      · exact ⟨wr, ws, ihU h.2.2.1 false, ihV h.2.2.2 false⟩
+    · exact h
+  | rdiv R S U V ihR ihS ihU ihV =>
+    have wr := (R.planAt false).closeProd.2.2 (ihR h.1 false)
+    have ws := (S.planAt false).closeProd.2.2 (ihS h.2.1 false)
+    rintro (_ | _)
+    · simp only [Tm.planAt]; split
+      · exact ⟨⟨wr, ⟨rfl, ws⟩⟩, ws, ihU h.2.2.1 false, ihV h.2.2.2 false⟩
+      · exact ⟨wr, ws, ihU h.2.2.1 false, ihV h.2.2.2 false⟩
+    · exact h
   | top V ih => rintro (_ | _); exacts [Tm.closeUnit_WF _ (ih h false), h]
   | lam V ih | mu _ _ _ V ih | hylo _ _ V ih => rintro (_ | _); exacts [ih h false, h]
   | _ => intro sp; cases sp <;> exact h
@@ -1263,9 +1278,9 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
     · exact ⟨rfl, fun _ _ => rfl⟩
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
     rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, Tm.dom_den, Tm.ran_den, (R.planAt false).closeProd.2.1,
-        (S.planAt false).closeProd.2.1, (ihR h.1 false ρ).1, (ihS h.2.1 false ρ).1, (ihU h.2.2.1 false ρ).1,
-        (ihV h.2.2.2 false ρ).1, ldivDen_dom, rdivDen_ran], nofun⟩
+    · refine ⟨?_, nofun⟩; simp only [Tm.planAt]; split <;> simp only [Tm.den, Tm.dom_den, Tm.ran_den,
+        (R.planAt false).closeProd.2.1, (S.planAt false).closeProd.2.1, (ihR h.1 false ρ).1, (ihS h.2.1 false ρ).1,
+        (ihU h.2.2.1 false ρ).1, (ihV h.2.2.2 false ρ).1, ldivDen_dom, rdivDen_ran]
     · exact ⟨rfl, fun _ _ => rfl⟩
   | top V ih =>
     rintro (_ | _) ρ
