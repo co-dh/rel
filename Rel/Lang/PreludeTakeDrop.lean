@@ -53,7 +53,7 @@ def Tm.sized {B : Obj} (N : Tm .one .long) : Tm (.arr B) (.arr B) :=
 theorem Tm.sized_den (ρ : Val) {B : Obj} (N : Tm .one .long) (n : Int64) (hn : ∀ u v, N.den ρ u v ↔ v = n)
     (a b : List B.El) : (Tm.sized N : Tm (.arr B) (.arr B)).den ρ a b ↔ a = b ∧ (a.length : Int) = n.toInt := by
   have hlt := n.toInt_lt
-  simp only [Tm.sized, Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_num, Prim.den_lengthRow, Relation.Comp,
+  simp only [Tm.sized, Tm.den, Tm.argDen, Prim.den_domRow, Prim.den_num, Prim.den_lengthRow, lengthDen_iff, Relation.Comp,
     Core.Rel.graph, hn, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def]
   constructor
   · rintro ⟨rfl, _, ⟨_, ⟨rfl, h⟩, e⟩, -⟩

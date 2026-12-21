@@ -359,6 +359,15 @@ theorem Prim.den_castRow_on (A B : Obj)
       List.eraseDupsBy.loop, List.lookup, castRow]
   exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
 
+/-- `ymd` at `[char] ⟶ date`: `ymdDen` (`Db.Csv.ymd`), the objects its `num` admits. -/
+theorem Prim.den_ymdRow_on
+    (hf : rowDens.find? (·.1.sym == ymdRow.sym) = some ⟨RowCode.ymd, fun σ _ => ymdDen (.arr (σ₁ σ)) (σ₂ σ)⟩) :
+    Prim.den ymdRow (.arr (.atom .char)) (.atom .date) [] = ymdDen (.arr (.atom .char)) (.atom .date) := by
+  have ho : ymdRow.objs (.arr (.atom .char)) (.atom .date) [] = some [Obj.atom .char, Obj.atom .date] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, ymdRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
 /-- `sums(T)` at any `K`, `P`, `V`: `sumsAt K P V T`. -/
 theorem Prim.den_sumsRow_on (K P V : Obj) (T : _root_.Rel (Obj.El (.prod K P)) (Obj.El V))
     (hf : rowDens.find? (·.1.sym == sumsRow.sym) = some ⟨RowCode.sums, fun σ =>

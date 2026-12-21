@@ -38,16 +38,15 @@ def j1 : Obj.one ⟶ (Ch.L × Ch) × Ch.L := y ≫ join°
 def j2 : Obj.one ⟶ (Ch.L × Ch) × Ch.L := y ≫ cat° ≫ (snoc° × 𝟙)
 def j3 : Obj.one ⟶ Ch.L := x ≫ (cons° ≫ ⟨π₁, π₂⟩ ≫ cons)°
 def cj4 : Obj.one ⟶ (Ch × Ch.L) × Ch.L := ⟨y, x⟩ ≫ (cons × perm)°
--- a division tested on the pairs: `R/S`, `R\S`, the symmetric division, a complement, `-`, each beside a term run on
--- demand
+-- a division tested on the pairs: `R/S`, `R\S`, the symmetric division, and a pair outside `leq / ∋` as `>` into a
+-- member (no complement, owner V), each beside a term run on demand
 def d1 : Obj.one ⟶ N × N.L := ⟨one, ns⟩ ≫ ok
 def d2 : Obj.one ⟶ N × N.L := ⟨three, ns⟩ ≫ ok
 def d3 : Obj.one ⟶ N × N.L := ⟨two, ns⟩ ≫ ok
 def d4 : Obj.one ⟶ N := ms ≫ (∋ ⊓ (cons \ (π₁ ≫ leq N.U)))
 def d5 : Obj.one ⟶ N.L := ks ≫ (subseq ⊓ symDiv ∋ ∋)
-def d6 : Obj.one ⟶ N.L := ⟨three, ns⟩ ≫ (π₂ ⊓ π₁ ≫ (leq N.U / ∋)ᶜ)
-def d7 : Obj.one ⟶ N.L := ⟨one, ns⟩ ≫ (π₂ ⊓ π₁ ≫ (leq N.U / ∋)ᶜ)
-def d8 : Obj.one ⟶ N.L := ⟨three, ns⟩ ≫ (π₂ - π₁ ≫ (leq N.U / ∋))
+def d6 : Obj.one ⟶ N.L := ⟨three, ns⟩ ≫ (π₂ ⊓ π₁ ≫ («<» N.U)° ≫ (∋ : N.L ⟶ N)°)
+def d7 : Obj.one ⟶ N.L := ⟨one, ns⟩ ≫ (π₂ ⊓ π₁ ≫ («<» N.U)° ≫ (∋ : N.L ⟶ N)°)
 -- `R×S` on demand as `⟨π₁R,π₂S⟩`; closed, as before
 def p1 : N ⟶ N := ⟨({(1, 1)} : N ⟶ N), ⟨({(1, 2)} : N ⟶ N), Λ ({(1, 1)} : N ⟶ N)⟩⟩ ≫ (𝟙 × π₁) ≫ plus
 def p2 : Obj.one ⟶ Ch × Ch.L := y ≫ cons° ≫ (𝟙 × perm)
@@ -61,16 +60,6 @@ def l3 : Obj.one ⟶ Ch.L := x ≫ ⟨nil, 𝟙⟩ ≫ loop (snoc ⊔ π₁)
 def zr : Obj.one ⟶ N := {((), 0)}
 def l4 : Obj.one ⟶ Ch.L × N := x ≫ ⟨⟨nil, ⊤ ≫ zr⟩, 𝟙⟩ ≫ loop ⟨⟨π₁ ≫ π₁, π₂⟩ ≫ snoc, π₁ ≫ π₂ ≫ succ N.U⟩
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.chs.d6.den`: #rel_compile reify: `Rel.Lang.Test.chs.d6`: no constructor of `Tm`, row law or definition reads it: (leq
-      N.U /
-    ∋)ᶜ
----
-error: #rel_compile: no `Rel.Lang.Test.chs.d7.den`: #rel_compile reify: `Rel.Lang.Test.chs.d7`: no constructor of `Tm`, row law or definition reads it: (leq
-      N.U /
-    ∋)ᶜ
--/
-#guard_msgs in
 #rel_compile prog
 
 -- `cv1`, `cv2`, `cj4` (a converse over `perm`) compile to a `Decl`, not a run (`prog.cv1 : Decl`): no rows to compare
@@ -87,7 +76,6 @@ error: #rel_compile: no `Rel.Lang.Test.chs.d7.den`: #rel_compile reify: `Rel.Lan
 #guard (prog.d5.map (·.toList.isPerm [((), [3, 1]), ((), [3, 1, 1])])).toOption == some true
 #guard (prog.d6.map (·.toList.isPerm [((), [2, 3])])).toOption == some true
 #guard (prog.d7.map (·.toList.isPerm [])).toOption == some true
-#guard (prog.d8.map (·.toList.isPerm [((), [2, 3])])).toOption == some true
 #guard (prog.p1.map (·.toList.isPerm [(1, 3)])).toOption == some true
 #guard (prog.p2.map (·.toList.isPerm [((), (0, [0, 1])), ((), (0, [1, 0]))])).toOption == some true
 #guard (prog.p3.map (·.toList.isPerm [((), ([0, 1], 1)), ((), ([1, 0], 1))])).toOption == some true

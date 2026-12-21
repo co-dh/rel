@@ -22,10 +22,10 @@ def G : X ⟶ X := {(0, 1), (2, 2)}
 -- `p(R)` holds the pairs `(a,b)` with `b` at most two steps of `R` from `a`: each of the two rounds keeps the pair
 -- or steps its second by `R`
 def p (R : X ⟶ X) : X × X ⟶ X × X := ran (ℓ ≫ ⦇δ, π₁ ⊔ π₁ ≫ (𝟙 × R)⦈)
--- a step with closed parts: `G`, `∼R ⊓ G` (a complement, so `⊤`), `dom R`, `⟨π₁,π₁⟩`, each keyed on the pairs a
--- round meets
+-- a step with closed parts: `G`, `G / R` (a division, framed by its universes), `dom R`, `⟨π₁,π₁⟩`, each keyed on
+-- the pairs a round meets
 def q (R : X ⟶ X) : X × X ⟶ X × X :=
-  ran (ℓ ≫ ⦇δ, π₁ ≫ (𝟙 × G) ⊔ π₁ ≫ (𝟙 × (Rᶜ ⊓ G)) ⊔ π₁ ≫ (𝟙 × dom R) ⊔ π₁ ≫ ⟨π₁, π₁⟩⦈)
+  ran (ℓ ≫ ⦇δ, π₁ ≫ (𝟙 × G) ⊔ π₁ ≫ (𝟙 × (X.U ≫ (G / R) ≫ X.U)) ⊔ π₁ ≫ (𝟙 × dom R) ⊔ π₁ ≫ ⟨π₁, π₁⟩⦈)
 def R₀ : X ⟶ X := {(0, 1)}
 def R₁ : X ⟶ X := {(0, 1), (1, 2)}
 def R₂ : X ⟶ X := {(0, 1), (1, 2), (2, 0)}
@@ -39,19 +39,6 @@ def q₀ : X × X ⟶ X × X := q R₀
 def q₁ : X × X ⟶ X × X := q R₁
 def q₂ : X × X ⟶ X × X := q R₂
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q`: no constructor of `Tm`, row law or definition reads it: (ρ
-    0 X X)ᶜ
----
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.qF.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.qF`: no constructor of `Tm`, row law or definition reads it: (ρ
-    0 X X)ᶜ
----
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₀.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q₀`: no constructor of `Tm`, row law or definition reads it: R₀ᶜ
----
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₁.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q₁`: no constructor of `Tm`, row law or definition reads it: R₁ᶜ
----
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q₂.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q₂`: no constructor of `Tm`, row law or definition reads it: R₂ᶜ
--/
 #guard_msgs in
 #rel_compile prog
 
