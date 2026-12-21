@@ -237,8 +237,9 @@ runs. See doc/rel-architecture.zh.typ, section run-only.
   就在该使用处报错：`` `inc` at this call, where φ is N: '0.5' is not an element of N, an object of i64 ``。
   体里写的字面量、其开放对象没有使用够得到的，在定义可见的已声明对象里定（`mkDef` 调 `settleLit`），不看调用方的对象。
   调用的实参里仍有 `settleOpen` 才定的对象（字面量的、`nil` 的源）时，不在此时选形式（closed、on demand、tested），
-  调用的含义就是展开（`Expand.callDef`），但代码不复制实参：定义体在调用处只 elaborate 一次，每个参数是它自己的变量，
-  得到 `call`，实参经 `arg` 各算一次、由 `Code.args` 绑定（`Elab.callOf`、`Pre.callE`）；`where x ≜ e` 同样是一个参数的
+  调用的含义就是展开（`Expand.callDef`），但代码不复制实参：定义体只 elaborate 一次、只存一份，存在程序的表里（共享表的推广：表项是体及其参数，闭部分是无参数的表项），
+  每个参数是它自己的变量；`call` 以键 `(c, os)` 指名表项、不带体，所以项是 DAG（owner 决定 R，2026-12-21：带体时
+  TestFrameQuery `a1` 的 plan 路径有 28,393 个 `call` 节点、build 上 12 个，`prog.a1.den` 在 kernel 里 36 s）；调用处得到 `call`，实参经 `arg` 各算一次、由 `Code.args` 绑定（`Elab.callOf`、`Pre.callE`）；`where x ≜ e` 同样是一个参数的
   `call`，`e` 为其实参（体里其它在作用域内的名字也作为参数传入，因为 `call` 的体只读自己的参数）。`build` 先建这个
   `call`，建不成（体要整读某参数、实参只能按对测试）时退回展开；分析（`numCheck`、`settleOpen`、极性）读展开。
   规则 L：体把每个参数至多读一次（`Tm.uses`，位于 `fold` `foldr` `μ` `ν` `hylo` 之下的读记 2）时，使用处就是展开，不建 `call`，
@@ -320,15 +321,15 @@ asc(P : B ⟶ B) : N ⟶ B ≜ (dom(P) Λ(> dom(P)) length)°
     规则仍然要有，有了它 `length` 无需另改；`length` 的目标本来就是自己的变量而不是参数的 universe（`asc` 里是 `ν`，
     没有使用确定它时是 `.long`，`Elab.generalise`）],
   [6 绑定定理的主语（Q3 = H）], [B10d 之后 `Tm.<sym>Def_den` 陈述在文本 elaborate 出的项上：行的 `Prim.prelude` 常量在 registry 里的体
-    （`Once.res`），即 `callTm` 复制进 `call` 节点的体；形状同 `callTm_convOK`。B10d 为此把每个被行指名的定义的体写成一个 Lean 常量
+    （`Once.res`），即程序表里该表项的体（只存一份，`call` 以键指名它，决定 R）；形状同 `callTm_convOK`。B10d 为此把每个被行指名的定义的体写成一个 Lean 常量
     （`tmE` + `addConst`，与 `n.c.t<k>` 一样由 `Tm.diffAt` 检查）。手写的 `Tm.<sym>Def` 不再是主语：它只在定理
     `⟦call⟧ = ⟦Tm.<sym>Def⟧` 把它接到 `call` 上时留作证明的中间项，没有接上的行进 `unproved`],
     [B10d 之后没有程序构造 `Tm.<sym>Def`，陈述在它上面的定理说的是一个只为定理存在的项；文本是唯一的来源，主语就是文本 elaborate 出的项。
     「手写项 + `#guard`」不成立：两个项今天已经不同，`filter` 在 registry 里的体是 `fold(ran(uni nil), …)`，`Tm.filterDef` 是
     `fold(nil, …)`（步骤相同、初值不同），语法相等的检查在第一行就失败，让它通过等于照 elaborator 的输出改副本，即用 gate 维持副本。
     已核实：`Expand.read` 给出 elaborate 出的项（`Read` 的第五项 `List Once`，`emit` 把它登记进 `relRegistry`），但只在 elaboration
-    时可达，没有类型为 `Tm` 的 Lean 常量（`prelude.filter` 是 `Decl`）；`Tm.den` 已把 `call` 读成它的体在实参绑定下的 `den`
-    （`Den.lean` 的两条 `.call`），所以不需要新的语义],
+    时可达，没有类型为 `Tm` 的 Lean 常量（`prelude.filter` 是 `Decl`）；`Tm.den` 经 `Val` 带的表读 `call` 指名的表项，得它的体在实参绑定下的 `den`
+    （决定 R：每个 pass 与 kernel 检查对每个体只碰一次），所以不需要新的语义],
   [8 带定义的行在哪个 object 上运行（O2，C5）], [`.prim r` 节点带定义调用 `q` 时，按 `num` 变量的 object `o` 选：`o` 是 `r.num` 中、
     不在 `r.native` 中的 atom：行（由定理绑定，再经 universe 规则）；`o` 是 `r.native` 中的 atom：行本身（那里文本不是它的定义）；
     其它（非 atom 的 object、`num` 之外的 atom）：文本 `build D q`，失败处由文本报错；对象变量：在每次使用时判定。
