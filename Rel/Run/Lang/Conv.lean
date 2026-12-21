@@ -49,7 +49,9 @@ def convArgTm {A B C D : Obj} (f : Tm A B) (x : Tm C D) (x' : Except String (Tm 
 def Tm.lazyHead {A B : Obj} (δ : Dem) : Tm A B → Bool
   | .conv t => (t matches .prim _) && t.dem δ []
   | .comp R _ => R.lazyHead δ
-  | .call _ _ _ _ b => b.lazyHead δ
+  -- a call's head is its entry's, which the term does not hold: taken to be lazy, so `convProj` refuses it (an error
+  -- at elaboration, never a converse run from the wrong side)
+  | .call .. => true
   | _ => false
 
 mutual
@@ -109,11 +111,12 @@ def convTm {A B : Obj} (δ : Dem) (ds : List Bool) (t : Tm A B) : Except String 
     | none => pure (.conv (.prim r))
   -- a constant's plan on demand: its converse constant at the same arguments; with none, read whole on its
   -- source's universe. `c° = c` is a theorem (`perm`); any other converse is the body's, `c'` its constant
-  | .call ks c (some c') os b =>
+  | .call c (some c') os =>
     -- a theorem `c° = c` at `B ≠ A` is ill-typed: an error, so `ConvOK`'s self clause is read only at `A = B`
-    if c' = c then (if h : B = A then by obtain rfl := h; exact pure (.call ks c (some c) os b) else throw s!"`{c}`")
-    else do let u ← convTm (Dem.args ks ds) [] b; pure (.call ks c' (some c) os u)
-  | .call _ c none .. => throw s!"`{c}`"
+    if c' = c then (if h : B = A then by obtain rfl := h; exact pure (.call c (some c) os) else throw s!"`{c}`")
+    -- the converse's entry `(c', os)`, its body `convTm` of `c`'s, is the elaborator's (`Expand.convOf`)
+    else pure (.call c' (some c) os)
+  | .call c none .. => throw s!"`{c}`"
   -- a closed spine under a demand argument (a whole row, `Tm.whole`) has no converse spine: `convTm f` gives `f°`
   -- a spine whose row has no converse row is `r x°` where `r` is its own converse at its relation's (`convArgTm`),
   -- else conversed lazily whole, `(r x)°`, as `GenK.conv` runs it

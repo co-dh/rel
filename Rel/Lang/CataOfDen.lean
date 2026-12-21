@@ -13,31 +13,36 @@ namespace Rel.Lang
 open scoped Rel.Core.Rel
 open Rel.Core (hyloStep)
 
+variable {D : Defs}
+
 /-- A wrapper read through (`Tm.Peel`) keeps the meaning: a nullary call means its closed body under no variable,
     which is its meaning under any `ρ` (`Tm.den_congr`). -/
-theorem Tm.Peel.den {A B : Obj} {t u : Tm A B} (h : Tm.Peel t u) (ρ : Val) : t.den ρ = u.den ρ := by
+theorem Tm.Peel.den {A B : Obj} {t u : Tm A B} (h : Tm.Peel D t u) {ρ : Val} (hl : Callee.Tab ρ.δ D) :
+    t.den ρ = u.den ρ := by
   induction h with
   | refl => rfl
-  | @call _ _ _ b _ hb _ ih =>
+  | call _ _ _ hf hb _ ih =>
     rw [← ih]
-    exact (Tm.den_congr b (Val.args [] []) ρ fun i hi => by rw [hb] at hi; cases hi).1
+    exact (Tm.call_den (hl _ (Defs.find?_mem hf))).1.trans
+      (Tm.den_congr _ _ _ ρ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => by rw [hb] at hi; cases hi).1
 
 /-- A `Tm.treeMapOf?` hit at `fix F`: under `k` bound to `X` the body is one unfolding `hyloStep` of `T(f) = ⦇m α'⦈`
     (each peeled node means its wrapper, `Tm.Peel.den`; `m` is free of `k`, so `Tm.cataBody_den` applies). -/
 theorem Tm.TreeMapBody.den {k : Nat} {F F' : PF Obj true} {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')}
-    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (ρ : Val) (X : _root_.Rel (Obj.fix F).El (Obj.fix F').El) :
-    b.den (ρ.bind k X) =
+    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody D k F F' m b) (ρ : Val) (X : _root_.Rel (Obj.fix F).El (Obj.fix F').El)
+    (hl : Callee.Tab ρ.δ D) : b.den (ρ.bind k X) =
       hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y w => (Tm.comp m (.alpha F' rfl)).den ρ (F.toEl y) w) X := by
   obtain ⟨hb, ha, hc, hc', hh, hal, hk⟩ := e
   rw [← Tm.cataBody_den (h := Tm.comp m (.alpha F' rfl)) (by simpa [Tm.fv] using hk) ρ X]
-  simp only [Tm.den, hb.den, ha.den, hc.den, hc'.den, hh.den, hal.den]
+  simp only [Tm.den, hb.den (ρ := ρ.bind k X) hl, ha.den (ρ := ρ.bind k X) hl, hc.den (ρ := ρ.bind k X) hl,
+    hc'.den (ρ := ρ.bind k X) hl, hh.den (ρ := ρ.bind k X) hl, hal.den (ρ := ρ.bind k X) hl]
 
 open Core.Rel in
 /-- Shape rows the map `n` of a `Tm.CMap` relates have one count of `X` places: `n` is `𝟙` at an `X` place and keeps
     the branch of a sum. -/
 theorem Tm.CMap.sh_len {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     {m : Tm (F.app fun _ => S) (F'.app fun _ => S)} {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
-    (c : Tm.CMap S F F' m n) (ρ : Val) :
+    (c : Tm.CMap S D F F' m n) (ρ : Val) :
     ∀ u w, n.den ρ u w → F'.Sh.2 (PF.shOf F' w) = F.Sh.2 (PF.shOf F u) := by
   induction c with
   | one | const | X => intro _ _ _; rfl
@@ -59,13 +64,13 @@ open Core.Rel in
     places are equal** (`PF.split`). The prod case splits `l₁ ++ l₂` by the lengths `Tm.CMap.sh_len` makes equal. -/
 theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     {m : Tm (F.app fun _ => S) (F'.app fun _ => S)} {n : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
-    (c : Tm.CMap S F F' m n) (ρ : Val) : ∀ (y : F.El S.El) (v : F'.El S.El),
+    (c : Tm.CMap S D F F' m n) (ρ : Val) (hl : Callee.Tab ρ.δ D) : ∀ (y : F.El S.El) (v : F'.El S.El),
     m.den ρ (F.toEl y) (F'.toEl v) ↔
       ((graph (PF.shOf F))° ≫ n.den ρ ≫ graph (PF.shOf F')) (F.split y).1 (F'.split v).1 ∧
         (F.split y).2 = (F'.split v).2 := by
   induction c with
   | one h =>
-    intro y v; erw [h.den]; cases y; cases v
+    intro y v; erw [h.den hl]; cases y; cases v
     simp [Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
     exact ⟨()⟩
   | const m =>
@@ -73,12 +78,12 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     simp [Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl, PF.shOf, -existsAndEq]
     exact ⟨fun h => ⟨_, rfl, _, h, rfl⟩, fun ⟨_, e, _, h, e'⟩ => by cases e; cases e'; exact h⟩
   | X h =>
-    intro y v; erw [h.den]
+    intro y v; erw [h.den hl]
     simp [Tm.den, Relation.Comp, flip, Function.flip_def, Core.Rel.graph, PF.split, PF.toEl]
     exact List.singleton_inj.symm
   | prod h h₁ h₂ c₁ c₂ ih₁ ih₂ =>
     intro y v; obtain ⟨a, b⟩ := y; obtain ⟨c, d⟩ := v
-    erw [h.den]; simp only [Tm.den, Core.Rel.rpair]; erw [h₁.den, h₂.den]
+    erw [h.den hl]; simp only [Tm.den, Core.Rel.rpair]; erw [h₁.den hl, h₂.den hl]
     simp only [Tm.den, Relation.Comp, Core.Rel.graph, PF.toEl, exists_eq_left]
     rw [ih₁ a c, ih₂ b d]
     simp only [PF.split]
@@ -93,7 +98,7 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
     exact ⟨⟨⟨_, e₁, _, n₁', e₃⟩, l₁⟩, ⟨⟨_, e₂, _, n₂', e₄⟩, l₂⟩⟩
   | sum h h₁ k₁ h₂ k₂ c₁ c₂ ih₁ ih₂ =>
     intro y v
-    erw [h.den]; simp only [Tm.den]; erw [h₁.den, h₂.den]; simp only [Tm.den]; erw [k₁.den, k₂.den]
+    erw [h.den hl]; simp only [Tm.den]; erw [h₁.den hl, h₂.den hl]; simp only [Tm.den]; erw [k₁.den hl, k₂.den hl]
     rcases y with a | a <;> rcases v with c | c <;>
       simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Relation.Comp, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr, Core.Rel.graph, PF.toEl, PF.split, PF.shOf]
     all_goals simp [ih₁, ih₂, Relation.Comp, flip, Function.flip_def, Core.Rel.graph]
@@ -114,16 +119,18 @@ theorem Tm.CMap.den {S : Obj} {b b' : Bool} {F : PF Obj b} {F' : PF Obj b'}
 
 /-- A body read through wrappers at each node (`Tm.CataPeel`) means `cataBody k F h`: `Tm.Peel.den` at each node. -/
 theorem Tm.CataPeel.den {k : Nat} {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {b : Tm (.fix F) B}
-    (c : Tm.CataPeel k F h b) (ρ : Val) : b.den ρ = (Tm.cataBody k F h).den ρ := by
+    (c : Tm.CataPeel D k F h b) (ρ : Val) (hl : Callee.Tab ρ.δ D) : b.den ρ = (Tm.cataBody k F h).den ρ := by
   obtain ⟨hb, ha, hc, hc'⟩ := c
-  simp only [Tm.cataBody, Tm.den, hb.den ρ, ha.den ρ, hc.den ρ, hc'.den ρ]
+  simp only [Tm.cataBody, Tm.den, hb.den hl, ha.den hl, hc.den hl, hc'.den hl]
 
 /-- A `Tm.cataOf?` hit at `fix F`: under `k` bound to `X` the body is one unfolding `hyloStep` of `⦇h⦈`, `h` read at `ρ`
     (`(α° ≫ F(X)) ≫ h`; `h` is free of `k`, so `k` binding `X` does not reach it). -/
 theorem Tm.cataOf?_den {k : Nat} {F : PF Obj true} {B : Obj} {b : Tm (.fix F) B} {h : Tm (F.app fun _ => B) B}
-    {hs : h.size < b.size ∧ h.fv.contains k = false ∧ Tm.CataPeel k F h b}
-    (c : Tm.cataOf? k (.fix F) B b = some ⟨F, rfl, h, hs⟩) (ρ : Val) (X : _root_.Rel (Obj.fix F).El B.El) :
+    {hw : Defs.wf D = true}
+    {hs : h.sizeW (Defs.size D) < b.sizeW (Defs.size D) ∧ h.fv.contains k = false ∧ Tm.CataPeel D k F h b}
+    (c : Tm.cataOf? D hw k (.fix F) B b = some ⟨F, rfl, h, hs⟩) (ρ : Val) (X : _root_.Rel (Obj.fix F).El B.El)
+    (hl : Callee.Tab ρ.δ D) :
     b.den (ρ.bind k X) = hyloStep F.relator.toMonoRelator (Core.Rel.graph F.alpha)° (fun y b => h.den ρ (F.toEl y) b) X := by
   obtain ⟨-, hk, hb⟩ := hs
-  rw [hb.den]
+  rw [hb.den (ρ.bind k X) hl]
   exact Tm.cataBody_den hk ρ X

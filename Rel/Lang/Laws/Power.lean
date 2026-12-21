@@ -30,7 +30,7 @@ def Tm.pBody (S T : Tm A B) : Tm (.set A) (.set B) :=
     (.conv (.rdiv (.comp .id (.comp (Tm.setMem B) (.conv T))) (.comp .id (Tm.setMem A)) .id .id))
 
 def Tm.pCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (S : Tm A B) : Tm (.set A) (.set B) :=
-  .arg (.call [k] c cv os (Tm.pBody (.var k : Tm A B) (.comp .id (.var k)))) S
+  .arg (.call c cv os) S
 
 theorem Tm.pBody_den (ρ : Val) (S T : Tm A B) (hT : T.den ρ = S.den ρ) :
     (Tm.pBody S T).den ρ = pDen (S.den ρ) := by
@@ -60,13 +60,15 @@ theorem Tm.pBody_den (ρ : Val) (S T : Tm A B) (hT : T.den ρ = S.den ρ) :
 /-- A call of the program's `P(S)` whose body names its parameter `var k` through any `T` meaning `var k`: the call is
     `𝟙 S` (`Tm.pCall`) where `P(S)` is called, `S` where its argument is itself a call's parameter. -/
 theorem Tm.pCallAt_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (T : Tm A B)
-    (hT : ∀ ρ, T.den ρ = (Tm.var k : Tm A B).den ρ) (S : Tm A B) :
-    (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm A B) T)) S).den ρ = pDen (S.den ρ) := by
-  simp only [Tm.den, Tm.argDen, Val.args]
+    (hT : ∀ ρ, T.den ρ = (Tm.var k : Tm A B).den ρ) (S : Tm A B)
+    [hc : Callee.Holds ρ.δ c os _ _ [k] (Tm.pBody (.var k : Tm A B) T)] :
+    (Tm.arg (.call c cv os) S).den ρ = pDen (S.den ρ) := by
+  simp only [Tm.den, Tm.argDen]; rw [hc.has]; simp only [Val.args]
   rw [Tm.pBody_den _ _ _ (hT _)]
   simp [Tm.den, Val.bind_apply]
 
-theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B) :
+theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B)
+    [hc : Callee.Holds ρ.δ c os _ _ [k] (Tm.pBody (.var k : Tm A B) (.comp .id (.var k)))] :
     (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) :=
   Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Relation.eq_comp]) S
 

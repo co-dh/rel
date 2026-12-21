@@ -28,9 +28,10 @@ theorem Tm.estTest_den (ρ : Val) {B : Obj} (R : Tm B B) (b c : B.El) :
     exact ⟨c, rfl, b, rfl, h⟩
 
 /-- The prelude `≥` at the universe `U`: `≤` on `U`, read backwards. -/
-theorem Tm.geq_den {t : QAtomicType} {m : USize} (ρ : Val) (U : Vals (.atom t) m) (b c : (Obj.atom t).El) :
-    Tm.den ρ ((Tm.call [0] `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom t]
-      (Tm.leq (.var 0)).conv).arg (Tm.uni U)) b c ↔ leqDen t ((Tm.uni U).den ρ) c b := by
+theorem Tm.geq_den {t : QAtomicType} {m : USize} (ρ : Val) [hc : Callee.Holds ρ.δ (`Rel.Prelude.prelude.«≥») [.atom t] (.atom t) (.atom t) [0] (((Tm.leq (.var 0)).conv : Tm (.atom t) (.atom t)))]
+    (U : Vals (.atom t) m) (b c : (Obj.atom t).El) :
+    Tm.den ρ ((Tm.call `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom t] : Tm (.atom t) (.atom t)).arg (Tm.uni U)) b c ↔ leqDen t ((Tm.uni U).den ρ) c b := by
+  simp only [Tm.den, Tm.argDen]; rw [hc.has]
   simp only [Tm.leq, Tm.den, Tm.argDen, Val.args, Val.bind, if_true, and_self, dif_pos,
     Prim.den_cmpRelRow]
   exact Iff.rfl
@@ -52,8 +53,7 @@ theorem Tm.sets_den (ρ : Val) {B C : Obj} (P : Tm B.arr C) (a : B.arr.El) (xss 
 
 /-- `≥` at the universe `U` of `i64` words, as the program elaborates it. -/
 abbrev Tm.geqTm (U : Vals (.atom .i64) n) : Tm (.atom .i64) (.atom .i64) :=
-  (Tm.call [0] `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom .i64]
-    (Tm.leq (.var 0)).conv).arg (Tm.uni U)
+  (Tm.call `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom .i64] : Tm (.atom .i64) (.atom .i64)).arg (Tm.uni U)
 
 /-- `sets ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum))`, as the program elaborates it. -/
 abbrev Tm.setsTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) : Tm (.arr (.atom .i64)) (.arr (.arr (.atom .i64))) :=
@@ -71,7 +71,9 @@ macro "atom_mem" : tactic =>
     `2 ^ 62`), `hz0` that `zero` lies in it. Stated on any `Q` so that both the list and the set carrier of `sets` reach it. -/
 theorem estUnionSum_den {A : Obj} {T : Tab .one (.atom .i64)} {n : USize} (U : Vals (.atom .i64) n)
     (hn : T.n.toNat = 1) (hb : ∀ i, Bnd (U.row i))
-    (ρ : Val) (hz0 : ∀ z, (Tm.val T).den ρ () z → (Tm.uni U).den ρ z z)
+    (ρ : Val) [Callee.Holds ρ.δ (`Rel.Prelude.prelude.«≥») [.atom .i64] (.atom .i64) (.atom .i64) [0] (((Tm.leq (.var 0)).conv : Tm (.atom .i64) (.atom .i64)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.sum [] _ _ [0] (Tm.fold (Tm.ran (Tm.val T)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))]
+    (hz0 : ∀ z, (Tm.val T).den ρ () z → (Tm.uni U).den ρ z z)
     (Q : _root_.Rel (Obj.El A) (Obj.El (.arr (.arr (.atom .i64)))))
     (hQ : ∀ a xss, Q a xss → ∀ xs ∈ xss, ∃ s : List (Obj.El (.atom .i64)),
       ∀ b, b ∈ xs ↔ ∃ pre, pre <+: s ∧ (Tm.sumTm T (Tm.uni U)).den ρ pre b) :
@@ -169,7 +171,8 @@ theorem Tm.estUnionList_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i6
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
       (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
-    (ρ : Val) :
+    (ρ : Val) [Callee.Holds ρ.δ (`Rel.Prelude.prelude.«≥») [.atom .i64] (.atom .i64) (.atom .i64) [0] (((Tm.leq (.var 0)).conv : Tm (.atom .i64) (.atom .i64)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.sum [] _ _ [0] (Tm.fold (Tm.ran (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1)) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))] :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
       (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
     let U := (Gen.atom .i64 n ws hw).1
@@ -195,7 +198,8 @@ theorem Tm.estUnion_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wi
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
       (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
-    (ρ : Val) :
+    (ρ : Val) [Callee.Holds ρ.δ (`Rel.Prelude.prelude.«≥») [.atom .i64] (.atom .i64) (.atom .i64) [0] (((Tm.leq (.var 0)).conv : Tm (.atom .i64) (.atom .i64)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.sum [] _ _ [0] (Tm.fold (Tm.ran (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1)) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))] :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
       (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
     let U := (Gen.atom .i64 n ws hw).1

@@ -42,14 +42,13 @@ theorem Tm.safeG_den (ρ : Val) {B : Obj} (Sum : Tm B.arr B) (xs xs' : B.arr.El)
 /-- The prelude's `sum` over `i64` at the universe `Ut` of its sums, as the program's `sum` call elaborates, its seed
     the one-row table `T`. -/
 def Tm.sumTm (T : Tab .one (.atom .i64)) (Ut : Tm (.atom .i64) (.atom .i64)) : Tm (.arr (.atom .i64)) (.atom .i64) :=
-  (Tm.call [0] `Rel.Prelude.prelude.sum (some `Rel.Prelude.prelude.sum.conv) []
-    (Tm.fold (Tm.ran (Tm.val T)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))).arg Ut
+  (Tm.call `Rel.Prelude.prelude.sum (some `Rel.Prelude.prelude.sum.conv) []).arg Ut
 
 theorem Tm.sumTm_den (ρ : Val) (T : Tab .one (.atom .i64)) (Ut : Tm (.atom .i64) (.atom .i64))
-    (hU : ∀ x y, Ut.den ρ x y → x = y) :
+    (hU : ∀ x y, Ut.den ρ x y → x = y) [hc : Callee.Holds ρ.δ `Rel.Prelude.prelude.sum [] _ _ [0] (Tm.fold (Tm.ran (Tm.val T)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))] :
     (Tm.sumTm T Ut).den ρ = foldDen ((Tm.ran (Tm.val T)).den ρ) (arithDen .i64 Ew.add (Ut.den ρ)) := by
-  simp only [Tm.sumTm, Tm.den, Tm.argDen, Val.args]
-  have hv : Tm.den (Val.empty.bind 0 (Ut.den ρ)) (Tm.var 0 : Tm (.atom .i64) (.atom .i64)) = Ut.den ρ := rfl
+  simp only [Tm.sumTm, Tm.den, Tm.argDen]; rw [hc.has]; simp only [Val.args, Tm.den]
+  have hv : Tm.den ⟨(Val.empty.bind 0 (Ut.den ρ)).v, ρ.δ⟩ (Tm.var 0 : Tm (.atom .i64) (.atom .i64)) = Ut.den ρ := rfl
   rw [Tm.cut2_plus_den _ (Tm.var 0) (by rw [hv]; exact hU), hv, Tm.ran_den, Tm.ran_den]
   rfl
 

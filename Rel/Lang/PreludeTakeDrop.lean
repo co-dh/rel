@@ -131,11 +131,14 @@ theorem Tm.cutLit_rtakeOne (ρ : Val) {B : Obj} (xs ys : (Obj.arr B).El) :
 
 /-- `last ≜ snoc° π₂` as a call elaborates it, `c`, `cv`, `os` the call. -/
 def Tm.lastCall (B : Obj) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) : Tm (.arr B) B :=
-  Tm.call [] c cv os (.comp (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr)
+  Tm.call c cv os
 
 theorem Tm.lastCall_den (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
-    (xs : (Obj.arr B).El) (a : B.El) : (Tm.lastCall B c cv os).den ρ xs a ↔ ∃ ys, xs = ys ++ [a] := by
-  simp only [Tm.lastCall, Tm.den, Relation.Comp, Prim.den_unsnoc, flip, Function.flip_def, Core.Rel.graph,
+    (xs : (Obj.arr B).El) (a : B.El)
+    [hc : Callee.Holds ρ.δ c os _ _ [] (.comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr)] :
+    (Tm.lastCall B c cv os).den ρ xs a ↔ ∃ ys, xs = ys ++ [a] := by
+  simp only [Tm.lastCall, Tm.den]; rw [hc.has]
+  simp only [Tm.den, Relation.Comp, Prim.den_unsnoc, flip, Function.flip_def, Core.Rel.graph,
     Prod.exists]
   exact ⟨fun ⟨ys, b, h, e⟩ => ⟨ys, e ▸ h⟩, fun ⟨ys, h⟩ => ⟨ys, a, h, rfl⟩⟩
 
