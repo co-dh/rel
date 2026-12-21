@@ -81,6 +81,8 @@ f = 99, w = 3, 带标志    r = 001  000  110    null = 0
 - 二元算术 `plus minus times div mod` 在 `1+V` 上是 `V` 上动词的 `1+(−)` 提升：任一操作数是 null，结果是 null。
 - 比较与二元 `max` `min` 不传播，按和的次序 `inl < inr`（null 小于每个值）。`max(null, 5) = 5`，`min(null, 5) = null`。见文末。
 - fold（分段 `scan` 的 `sums prds mins maxs fills`）跳过 null（q 的 `sum`），不传播。
+- 聚合同 q（owner 决定 O，2026-12-21）：`sum = catMaybes ≫ sum`，全 null 得 0；`sums` 把 null 当 0；`avg` `min` `max` 跳过 null，
+  全 null 得 null；`count` 不变，计入 null。非 null 值的整数溢出仍报错并指出行（决定 L）。
 
 == "0 × x = 0" 在哪里成立
 
