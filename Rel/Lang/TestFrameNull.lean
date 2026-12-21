@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The null rows of `Rel.Programs.FrameCalc`/`FrameJoinCalc` (plan M4) on the fixture `x` of `TestFrameCols` (keys
@@ -31,8 +33,8 @@ def dB0 : Obj.one + (K × Obj.long) ⟶ K × Obj.long := [({((), (K.B, 0))} : Ob
 -- a nullable column beside `k`: a value at positions 0 2 4 7, null at 1 3 5 6
 def nc : Obj.long ⟶ Obj.one + Obj.long := Row.dom x ≫ tot {(0, 5), (2, 5), (4, 7), (7, 3)}
 def xn : Obj.long ⟶ K × (Obj.one + Obj.long) := pair (x ≫ π₁) nc
-def fj1 : Obj.long ⟶ K × Obj.long := filterJust (𝟙 : Obj.long ⟶ Obj.long) π₂ xn ≫ pair π₁ (π₂ ≫ inr°)
-def fn : Obj.long ⟶ K := filterNothing (𝟙 : Obj.long ⟶ Obj.long) π₂ xn ≫ π₁
+def fj1 : Obj.long ⟶ K × Obj.long := filterJust π₂ xn ≫ pair π₁ (π₂ ≫ inr°)
+def fn : Obj.long ⟶ K := filterNothing π₂ xn ≫ π₁
 -- `v = 5 3 5 1 7 2 1 3` moved down one and two rows, then up; the null reads as 40
 def sh1 : Obj.long ⟶ Obj.long := shift {((), 1)} (x ≫ π₂) ≫ d40
 def sh2 : Obj.long ⟶ Obj.long := shift {((), 2)} (x ≫ π₂) ≫ d40
@@ -43,8 +45,8 @@ def v : Obj.long ⟶ Obj.long := {(0, 5), (1, 3), (2, 5), (3, 1), (4, 7), (5, 2)
 def df : Obj.long ⟶ Obj.long := diff {((), 1)} v ≫ d40
 -- `y` has keys A C: x's A rows 1 4 7 meet (A,9), its C rows 3 5 meet (C,8), its B rows 0 2 6 the null, read as (B,0)
 def y : Obj.long ⟶ K × Obj.long := {(0, (K.A, 9)), (1, (K.C, 8))}
-def lj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := leftJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ x y ≫ pair π₁ (π₂ ≫ dB0)
-def rj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := rightJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ y x ≫ pair (π₁ ≫ dB0) π₂
+def lj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := leftJoin π₁ π₁ x y ≫ pair π₁ (π₂ ≫ dB0)
+def rj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) := rightJoin π₁ π₁ y x ≫ pair (π₁ ≫ dB0) π₂
 -- y's (A,9) meets x's 1 4 7, (C,8) meets 3 5; then x's B rows 0 2 6, null on the left
 def fj : Obj.long ⟶ (K × Obj.long) × (K × Obj.long) :=
   fullOuterJoin (𝟙 : Obj.long ⟶ Obj.long) π₁ π₁ y x ≫ pair (π₁ ≫ dB0) (π₂ ≫ dB0)
@@ -86,7 +88,7 @@ def t3 : Obj.long ⟶ K × (S × Obj.long) :=
 def sa : Obj.one ⟶ S := {((), S.a)}
 def sb : Obj.one ⟶ S := {((), S.b)}
 def pw : Obj.long ⟶ K × (Obj.long × Obj.long) :=
-  pivotWide (𝟙 : Obj.long ⟶ Obj.long) π₁ (π₂ ≫ π₁) sa sb (L (t3 ≫ π₂ ≫ π₂) ≫ sum) t3 ≫
+  pivotWide π₁ (π₂ ≫ π₁) sa sb (L (t3 ≫ π₂ ≫ π₂) ≫ sum) t3 ≫
     pair π₁ (pair (π₂ ≫ π₁ ≫ [({((), 0)} : Obj.one ⟶ Obj.long), 𝟙]) (π₂ ≫ π₂ ≫ [({((), 0)} : Obj.one ⟶ Obj.long), 𝟙]))
 
 #rel_compile prog

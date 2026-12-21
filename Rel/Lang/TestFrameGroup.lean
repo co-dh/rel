@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameGroupCalc.Compile public meta import Rel.Programs.FrameGroupCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The sort and group rows of `Rel.Programs.FrameGroupCalc` beyond `FrameGroupCalcTest`, on the fixture of
@@ -19,22 +21,22 @@ abbrev K.C : K.El := 2
 /-- `k = B A B C A C B A`, `v = 5 3 5 1 7 2 1 3`. -/
 def x : Obj.long ⟶ K × Obj.long :=
   {(0, (K.B, 5)), (1, (K.A, 3)), (2, (K.B, 5)), (3, (K.C, 1)), (4, (K.A, 7)), (5, (K.C, 2)), (6, (K.B, 1)), (7, (K.A, 3))}
-def ia : Obj.long ⟶ Obj.long := iasc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
+def ia : Obj.long ⟶ Obj.long := iasc (x ≫ π₁)
 def ids : Obj.long ⟶ Obj.long := idesc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
-def sb : Obj.long ⟶ K × Obj.long := sortBy (𝟙 : Obj.long ⟶ Obj.long) π₁ x
+def sb : Obj.long ⟶ K × Obj.long := sortBy π₁ x
 def tb : Obj.long ⟶ K × Obj.long := topBy (𝟙 : Obj.long ⟶ Obj.long) ({((), 2)} : Obj.one ⟶ Obj.long) π₁ x
 def sd : Obj.long ⟶ K × Obj.long := sortByDesc (𝟙 : Obj.long ⟶ Obj.long) π₁ x
 def tk : Obj.long ⟶ K × Obj.long := topK (𝟙 : Obj.long ⟶ Obj.long) ({((), 3)} : Obj.one ⟶ Obj.long) π₂ x
-def lo : Obj.long ⟶ Obj.long := lastOcc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
-def fa : Obj.long ⟶ K × Obj.long := aggregate (𝟙 : Obj.long ⟶ Obj.long) π₁ (L (x ≫ π₂) ≫ «at» 0) x
-def vc2 : Obj.long ⟶ (K × Obj.long) × Obj.long := aggregate (𝟙 : Obj.long ⟶ Obj.long) (pair π₁ π₂) (length (𝟙 : Obj.long ⟶ Obj.long)) x
-def ia2 : Obj.long ⟶ Obj.long := iasc (𝟙 : Obj.long ⟶ Obj.long) (x ≫ pair π₂ π₁)
+def lo : Obj.long ⟶ Obj.long := lastOcc (x ≫ π₁)
+def fa : Obj.long ⟶ K × Obj.long := aggregate π₁ (L (x ≫ π₂) ≫ «at» 0) x
+def vc2 : Obj.long ⟶ (K × Obj.long) × Obj.long := aggregate (pair π₁ π₂) (length (𝟙 : Obj.long ⟶ Obj.long)) x
+def ia2 : Obj.long ⟶ Obj.long := iasc (x ≫ pair π₂ π₁)
 def sd2 : Obj.long ⟶ K × Obj.long := sortByDesc (𝟙 : Obj.long ⟶ Obj.long) (pair π₂ π₁) x
-def co : Obj.long ⟶ K × Obj.long.L := collect (𝟙 : Obj.long ⟶ Obj.long) π₁ π₂ x
+def co : Obj.long ⟶ K × Obj.long.L := collect π₁ π₂ x
 def cdk : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₁)
 def cdv : Obj.one ⟶ Obj.long := countDistinct (𝟙 : Obj.long ⟶ Obj.long) (x ≫ π₂)
 /-- rows 2 and 7 repeat rows 0 and 1 -/
-def fox : Obj.long ⟶ Obj.long := firstOcc (𝟙 : Obj.long ⟶ Obj.long) x
+def fox : Obj.long ⟶ Obj.long := firstOcc x
 def mk : Obj.one ⟶ K := mode (𝟙 : Obj.long ⟶ Obj.long) π₁ x
 def mv : Obj.one ⟶ Obj.long := mode (𝟙 : Obj.long ⟶ Obj.long) π₂ x
 

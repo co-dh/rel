@@ -34,7 +34,7 @@ def c4 : Q ⟶ Q × Q := hi ≫ («<» (Q.U × Q.U))° ⊓ lo
 /-- `asc(P)` at an object that is no atom runs its prelude text `(dom(P) Λ(> dom(P)) length)°`: number `j` is the
     `j`-th smallest pair of `dom P` in `Obj.lt` order. -/
 def P : Q × Q ⟶ Q × Q := {((1, 0), (1, 0)), ((0, 2), (0, 2))}
-def a : Obj.long ⟶ Q × Q := asc (𝟙 : Obj.long ⟶ Obj.long) P
+def a : Obj.long ⟶ Q × Q := asc P
 
 #rel_compile prog
 

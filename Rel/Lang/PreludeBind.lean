@@ -9,6 +9,7 @@ public import Rel.Lang.GenKFold
 public import Rel.Lang.Laws.Prog
 public import Rel.Lang.PreludeLeanDen
 public import Rel.Lang.PreludeLoop
+public import Rel.RepDistinct
 
 @[expose] public section
 
@@ -337,5 +338,16 @@ theorem Prim.den_frontRow_def {B : Obj} (Q : B ⟶ B) :
   rw [frontDen_iff, lamDen_iff]
   refine and_congr_right fun _ => forall_congr' fun c => Iff.rfl.trans ?_
   simp [rel_den, rel_hom, Relation.Comp, flip, Core.Rel.graph]
+
+/-- `iasc c ≜ asc(ran ⟨c, 𝟙⟩) π₂` is the row `iasc`: both number the pairs `(c i, i)` in `Obj.lt` (`iascDen`). -/
+theorem Prim.den_iascRow_def {I A : Obj} (c : I ⟶ A) : Prim.den iascRow .long I [⟨I, A, c⟩] = iasc c := by
+  have hp : inDom (ran ⟨c, 𝟙⟩ : A × I ⟶ A × I) = fun p => c p.2 p.1 := by
+    funext p; apply propext
+    simp [inDom, Prog.ran, Relation.Comp, Core.Rel.rpair, Prog.pair, flip]
+  rw [Prim.den_iascRow]; funext j i; apply propext
+  simp only [iasc, Row.asc, hp, iascDen, Relation.Comp, Prog.π₂, Core.Rel.graph]
+  constructor
+  · rintro ⟨v, h⟩; exact ⟨(v, i), h, rfl⟩
+  · rintro ⟨⟨v, i'⟩, h, rfl⟩; exact ⟨v, h⟩
 
 end Rel.Lang

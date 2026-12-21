@@ -57,15 +57,15 @@ theorem keyLtRan (c : I ⟶ A) : (· < ·) ⊓ keyLt c ≤ ⊤ ≫ c° :=
     _ = ⊤ ≫ c° := by rel_step [] (sup_idem ((⊤ : I ⟶ A) ≫ c°))
 
 /-- `iasc` numbers the keys in order: the least later key is the least later rank -/
-theorem ascTransport (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) :
+theorem ascTransport (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ I.U) (hr : ran (iasc c) = dom c) :
     Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) =
-      (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c :=
+      (iasc c)° ≫ Λ ((· < ·) ⊓ iasc c ≫ (· < ·) ≫ (iasc c)°) ≫ est (· < ·) ≫ iasc c :=
   calc Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c)
-      = Λ ((· < ·) ⊓ (iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) ≫ est ((iasc I.U c)° ≫ (· < ·) ≫ iasc I.U c) := by
-        rel_step [keyLt] (iasc_key I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc hr)
-    _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
-        rel_step [] (lamEstConj (iasc I.U c)° (iasc_inj I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
-          (iasc_simple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc) (· < ·) (· < ·) (· < ·))
+      = Λ ((· < ·) ⊓ (iasc c)° ≫ (· < ·) ≫ iasc c) ≫ est ((iasc c)° ≫ (· < ·) ≫ iasc c) := by
+        rel_step [keyLt] (iasc_key c 15 hc (le_trans hd (le_of_eq (by rel_step [I.U] rfl))) hr)
+    _ = (iasc c)° ≫ Λ ((· < ·) ⊓ iasc c ≫ (· < ·) ≫ (iasc c)°) ≫ est (· < ·) ≫ iasc c := by
+        rel_step [] (lamEstConj (iasc c)° (iasc_inj c 15 hc (le_trans hd (le_of_eq (by rel_step [I.U] rfl))))
+          (iasc_simple c 15 hc (le_trans hd (le_of_eq (by rel_step [I.U] rfl)))) (· < ·) (· < ·) (· < ·))
 /-- the jump: the least index among the candidates of least value, i.e. the least `(c j, j)` -/
 def jump (c : I ⟶ A) : I ⟶ I := Λ (cand c ⊓ (Λ (cand c ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·)
 /-- the last index of `a` -/
@@ -84,28 +84,29 @@ def good (a : I ⟶ A) (o e : I ⟶ I) : Obj.one ⟶ I.P × I.P := idx a ≫ ⦇
 def spec (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (jump a) (jump (a ≫ neg)) ≫ π₁ ≫ elems ≫ length 𝟙
 
 /-- The program, the owner's q `oej`. -/
-def oej (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (nxt (· < ·) (iasc I.U a)) (nxt (· < ·) (iasc I.U (a ≫ neg))) ≫ π₁ ≫ elems ≫ length 𝟙
+def oej (a : I ⟶ A) : Obj.one ⟶ Cnt := good a (nxt (· < ·) (iasc a)) (nxt (· < ·) (iasc (a ≫ neg))) ≫ π₁ ≫ elems ≫ length 𝟙
 
 /-- the jump is `nxt` over `iasc`: B&dM's lexical minimum (`candLex`, `lamEstLex`), carried to ranks (`ascTransport`),
     where the first later rank above is the monotone stack (`MonoStack.nxtSpec`) -/
-theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc I.U c) = dom c) : jump c = nxt (· < ·) (iasc I.U c) :=
+theorem jumpNxt (c : I ⟶ A) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ I.U) (hr : ran (iasc c) = dom c) : jump c = nxt (· < ·) (iasc c) :=
   calc jump c
       = Λ (((· < ·) ⊓ keyLt c) ⊓ (Λ (((· < ·) ⊓ keyLt c) ≫ c) ≫ est (· < ·)) ≫ c°) ≫ est (· < ·) := by
         rel_step [jump] (candLex c)
     _ = Λ ((· < ·) ⊓ keyLt c) ≫ est (keyLt c) := by rel_step [keyLt] (lamEstLex c hc (· < ·) (· < ·) ((· < ·) ⊓ keyLt c) lt_inf_gt_le_bot (keyLtRan c))
-    _ = (iasc I.U c)° ≫ Λ ((· < ·) ⊓ iasc I.U c ≫ (· < ·) ≫ (iasc I.U c)°) ≫ est (· < ·) ≫ iasc I.U c := by
-        rel_step [] (ascTransport c hc hr)
-    _ = nxt (· < ·) (iasc I.U c) := by
-        rel_step [firstAbove] (nxtSpec (· < ·) (iasc I.U c) (iasc_simple I.U 15 (le_of_eq (by rel_step [I.U] rfl)) c hc)
+    _ = (iasc c)° ≫ Λ ((· < ·) ⊓ iasc c ≫ (· < ·) ≫ (iasc c)°) ≫ est (· < ·) ≫ iasc c := by
+        rel_step [] (ascTransport c hc hd hr)
+    _ = nxt (· < ·) (iasc c) := by
+        rel_step [firstAbove] (nxtSpec (· < ·) (iasc c) (iasc_simple c 15 hc (le_trans hd (le_of_eq (by rel_step [I.U] rfl))))
           (lt_inf_gt_le_bot.trans bot_le) ltCotrans)
 
-/-- the specification is the program, for a simple `a` whose indices `iasc` numbers all -/
+/-- the specification is the program, for a simple `a` within `I.U` whose indices `iasc` numbers all -/
 theorem specOej (a : I ⟶ A) (ha : a° ≫ a ≤ 𝟙) (hn : (a ≫ neg)° ≫ (a ≫ neg) ≤ 𝟙)
-    (hra : ran (iasc I.U a) = dom a) (hrn : ran (iasc I.U (a ≫ neg)) = dom (a ≫ neg)) : spec a = oej a :=
+    (hda : dom a ≤ I.U) (hdn : dom (a ≫ neg) ≤ I.U)
+    (hra : ran (iasc a) = dom a) (hrn : ran (iasc (a ≫ neg)) = dom (a ≫ neg)) : spec a = oej a :=
   calc spec a = good a (jump a) (jump (a ≫ neg)) ≫ π₁ ≫ elems ≫ length 𝟙 := by rel_step [spec] rfl
-    _ = good a (nxt (· < ·) (iasc I.U a)) (jump (a ≫ neg)) ≫ π₁ ≫ elems ≫ length 𝟙 := by rel_step [] (jumpNxt a ha hra)
-    _ = good a (nxt (· < ·) (iasc I.U a)) (nxt (· < ·) (iasc I.U (a ≫ neg))) ≫ π₁ ≫ elems ≫ length 𝟙 := by
-        rel_step [] (jumpNxt (a ≫ neg) hn hrn)
+    _ = good a (nxt (· < ·) (iasc a)) (jump (a ≫ neg)) ≫ π₁ ≫ elems ≫ length 𝟙 := by rel_step [] (jumpNxt a ha hda hra)
+    _ = good a (nxt (· < ·) (iasc a)) (nxt (· < ·) (iasc (a ≫ neg))) ≫ π₁ ≫ elems ≫ length 𝟙 := by
+        rel_step [] (jumpNxt (a ≫ neg) hn hdn hrn)
     _ = oej a := by rel_step [oej] rfl
 
 def a0 : I ⟶ A := {(0, 10), (1, 13), (2, 12), (3, 14), (4, 15)}

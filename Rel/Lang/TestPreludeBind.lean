@@ -35,7 +35,6 @@ meta def unbound : MetaM (List String) := do
 /--
 info: length: no `Prim.den … = [Rel.Prelude.length] …`
 positions: no `Prim.den … = [Rel.Prelude.positions] …`
-iasc: no `Prim.den … = [Rel.Prelude.iasc] …`
 distinct: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.distinct)
 lastBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.lastBy)
 sumBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.sumBy)
