@@ -819,11 +819,54 @@ def Tm.ascGen {A B C D : Obj} (f : Tm A B) (x : Tm C D) (xc : Rel C D) (other : 
       | _, _ => other xc
   else other xc
 
+/-- `t` in Rel notation, its parts `d` levels deep (`_` below), a call by its definition's name. -/
+partial def Tm.show {A B : Obj} (d : Nat) (t : Tm A B) : String :=
+  let k {X Y : Obj} (u : Tm X Y) : String := match d with | 0 => "_" | d + 1 => u.show d
+  match t with
+  | .val R => s!"val[{R.n} rows]"
+  | .uni (m := m) _ => s!"uni[{m} rows]"
+  | .zero => "𝟘"
+  | .id => "𝟙"
+  | .top V => s!"⊤({k V})"
+  | .outl => "π₁"
+  | .outr => "π₂"
+  | .pi R i _ _ => s!"π[{(R[i]?.map (·.1)).getD "?"}]"
+  | .comp R S => s!"({k R} ≫ {k S})"
+  | .conv R => s!"({k R})°"
+  | .meet R S => s!"({k R} ⊓ {k S})"
+  | .join R S => s!"({k R} ⊔ {k S})"
+  | .diff R S => s!"({k R} − {k S})"
+  | .ldiv R S _ _ => s!"({k R} \\ {k S})"
+  | .rdiv R S _ _ => s!"({k R} / {k S})"
+  | .pair R S => s!"⟨{k R}, {k S}⟩"
+  | .lam R => s!"Λ({k R})"
+  | .mem => "∋"
+  | .inl => "ι₁"
+  | .inr => "ι₂"
+  | .alpha .. => "α"
+  | .prim r => r.sym
+  | .foldr e S => s!"⦇{k e}, {k S}⦈ʳ"
+  | .fold e S => s!"⦇{k e}, {k S}⦈"
+  | .var i => s!"X{i}"
+  | .call _ c .. => toString c
+  | .arg f x => s!"{f.show d}({k x})"
+  | .nu i S b => s!"νX{i}({k S}, {k b})"
+  | .mu i w _ b => s!"μX{i} {w}({k b})"
+  | .hylo i w b => s!"hylo X{i} {w}({k b})"
+
+/-- `e` from `t`'s code: after `GenK.leafUnknown` the leaf, then each node above it, so the message ends in the path
+    from the leaf to the program (the leaf and its parent three levels deep, the rest one). -/
+def Tm.under {A B : Obj} (t : Tm A B) (e : String) : String :=
+  match (e.splitOn GenK.leafUnknown).reverse with
+  | post :: pre@(_ :: _) => GenK.leafUnknown.intercalate pre.reverse ++ GenK.leafUnknown ++
+      if post.isEmpty then s!": {t.show 3}" else s!"{post} ← {t.show (if post.contains '←' then 1 else 3)}"
+  | _ => e
+
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised
-    (`GenK.memo`), any other its node. -/
+    (`GenK.memo`), any other its node; a message it fails with names `t` (`Tm.under`). -/
 def Tm.code (η : Code) {A B : Obj} (t : Tm A B) : Rel A B :=
-  if !t.dem η.dem [] then GenK.memo A B (t.gen η) else t.gen η
+  (if !t.dem η.dem [] then GenK.memo A B (t.gen η) else t.gen η).mapErr t.under
 termination_by 2 * t.size + 1
 
 /-- `Expand.node`: `t`'s own `GenK` op, its parts by `Tm.code`. A fixed point's variable reads its round's table

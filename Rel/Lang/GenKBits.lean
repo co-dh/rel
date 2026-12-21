@@ -1928,7 +1928,7 @@ theorem meetK_sound {R S : Rel A B} {X Y : _root_.Rel A.El B.El} (hR : ∀ K, K.
     have e := eF hR; have w := wR.force hK
     generalize (Rel.lazy f).force K = F at e w h
     rcases F with (_ | _) | _ | _ <;> first
-      | exact sw (meetOn_sound hK (wS.force hK) (eF hS) wR hR t (retried_ok h))
+      | exact sw (meetOn_sound hK (wS.force hK) (eF hS) wR hR t (mapErr_ok h))
       | exact meetOn_sound hK w e wS hS t h
   all_goals first
     | exact sw (meetOn_sound hK (wS.force hK) (eF hS) wR hR t h)
@@ -1981,7 +1981,7 @@ theorem meetK_wf {K : Known A B} (hK : K.WF) {R S : Rel A B} (wR : R.Wf) (wS : S
     simp only [meetK]; have w := wR.force hK
     generalize (Rel.lazy f).force K = F at w ⊢
     rcases F with (_ | _) | _ | _ <;> first
-      | exact (meetOn_wf hK (wS.force hK) wR).retried _
+      | exact (meetOn_wf hK (wS.force hK) wR).mapErr _
       | exact meetOn_wf hK w wS
   all_goals first | exact meetOn_wf hK wS wR | exact meetOn_wf hK wR wS
 
@@ -2146,8 +2146,8 @@ theorem comp_sound {R : Rel A B} {S : Rel B C} {X : _root_.Rel A.El B.El}
     split <;> (try split) <;> (try split) <;> first
       | exact compS_sound hR (eS _ kR) hK ws wR
       | exact compT_sound (eR _ kD) hS wS hK wr
-      | exact retried_reps (compS_sound hR (eS _ kR) hK ws wR)
-      | exact retried_reps (compT_sound (eR _ kD) hS wS hK wr)
+      | exact mapErr_reps (compS_sound hR (eS _ kR) hK ws wR)
+      | exact mapErr_reps (compT_sound (eR _ kD) hS wS hK wr)
       | (refine compS_sound hR (fun t ht => ?_) hK (fun t ht => ?_) wR <;> injection ht with h <;> subst h <;>
           first | exact eS _ kR _ ‹_› | exact ws _ ‹_›)
       | (refine compT_sound (fun t ht => ?_) hS wS hK (fun t ht => ?_) <;> injection ht with h <;> subst h <;>
@@ -2167,8 +2167,8 @@ theorem comp_wf {R : Rel A B} {S : Rel B C} (wR : R.Wf) (wS : S.Wf) :
     split <;> (try split) <;> (try split) <;> first
       | exact compS_wf hK.1 wR ws
       | exact compT_wf wr wS
-      | exact (compS_wf hK.1 wR ws).retried _
-      | exact (compT_wf wr wS).retried _
+      | exact (compS_wf hK.1 wR ws).mapErr _
+      | exact (compT_wf wr wS).mapErr _
       | exact compS_wf hK.1 wR fun _ h => by cases h; exact ws _ ‹_›
       | exact compT_wf (fun _ h => by cases h; exact wr _ ‹_›) wS
 

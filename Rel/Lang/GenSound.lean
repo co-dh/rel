@@ -354,7 +354,8 @@ theorem Tm.code_of {η : Code} {A B : Obj} {t : Tm A B} {X : _root_.Rel A.El B.E
     ∀ K, K.WF → (t.code η).Reps K X := by
   unfold Tm.code
   -- the condition held abstract: `split` would split the `matches` inside it
-  suffices ∀ (c : Prop) [Decidable c], ∀ K, K.WF → (if c then GenK.memo A B (t.gen η) else t.gen η).Reps K X from this _
+  suffices ∀ (c : Prop) [Decidable c], ∀ K, K.WF → (if c then GenK.memo A B (t.gen η) else t.gen η).Reps K X from
+    fun K hK => GenK.mapErr_reps (this _ K hK)
   intro c _; split
   all_goals first | exact GenK.memo_sound h | exact h
 
@@ -1740,7 +1741,7 @@ theorem primGen_ok (r : Prim) (A B : Obj) (xs : Codes) (hw : ∀ x ∈ xs, x.2.2
 theorem Tm.code_wf {η : Code} {A B : Obj} {t : Tm A B} (h : (t.gen η).Wf) : (t.code η).Wf := by
   unfold Tm.code
   -- the condition held abstract: `split` would split the `matches` inside it
-  suffices ∀ (c : Prop) [Decidable c], (if c then GenK.memo A B (t.gen η) else t.gen η).Wf from this _
+  suffices ∀ (c : Prop) [Decidable c], (if c then GenK.memo A B (t.gen η) else t.gen η).Wf from (this _).mapErr _
   intro c _; split
   all_goals first | exact GenK.memo_wf h | exact h
 
