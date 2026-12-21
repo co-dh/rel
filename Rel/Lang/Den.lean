@@ -245,14 +245,20 @@ theorem stepDen_iff (k : UInt8) (p : Int64 × Int64) (w : Int64) :
 abbrev fstepDen (t : QAtomicType) (k : UInt8) : _root_.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t)) :=
   graph (fun p => (fval t p.1).bind fun x => (fval t p.2).bind fun y => wordOut t (fstep t k x y)) ≫ (graph some)°
 
+/-- `max` `min` (`Ew.greater`, `Ew.lesser`) at the atom `t` read off its order (`leAt`, `ltAt`): the operand the order
+    picks, `τ(≤)π₂ ∪ τ(>)π₁` (`min` the projections swapped); none at another verb or at an atom with no order. -/
+def pickAt (t : QAtomicType) (k : UInt8) : _root_.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t)) :=
+  fun p w => (k = Ew.greater ∨ k = Ew.lesser) ∧
+    (leAt t p.1 p.2 ∧ w = (if k = Ew.greater then p.2 else p.1) ∨ ltAt t p.2 p.1 ∧ w = (if k = Ew.greater then p.1 else p.2))
+
 /-- The value verb `k` at the atom `t`: `stepDen k` at `i64`; at a float atom `fstep` on the operands' `f64` words
-    (`fval`), the word of `t` it answers, no row where that is `2^63` (the IEEE answer is NaN); none elsewhere. -/
+    (`fval`), the word of `t` it answers, no row where that is `2^63` (the IEEE answer is NaN); at every other atom the
+    order's pick (`pickAt`), the one verb an order gives without arithmetic. -/
 def stepAt : (t : QAtomicType) → UInt8 → _root_.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t))
   | .i64, k => stepDen k
-  | t, k => fstepDen t k
-
-theorem stepAt_ne (t : QAtomicType) (k : UInt8) (h : t ≠ .i64) : stepAt t k = fstepDen t k := by
-  cases t <;> first | rfl | exact absurd rfl h
+  | .f32, k => fstepDen .f32 k
+  | .f64, k => fstepDen .f64 k
+  | t, k => pickAt t k
 
 theorem fstepDen_iff (t : QAtomicType) (k : UInt8) (p : Obj.El (.prod (.atom t) (.atom t))) (w : Obj.El (.atom t)) :
     fstepDen t k p w ↔ ∃ x y r, fval t p.1 = some x ∧ fval t p.2 = some y ∧ fstep t k x y = .ok r ∧

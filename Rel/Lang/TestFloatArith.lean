@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The value verbs and the orders at the float atoms (typed base S3): `plus minus times div mod max min` and `< ≤` on

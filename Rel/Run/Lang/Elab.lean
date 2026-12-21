@@ -1155,7 +1155,13 @@ partial def pfOfExp (env : Env) (what : String) (xs : List String) (vs : List (S
     let ⟨_, f⟩ ← pfOfExp env what xs vs a; let ⟨_, g⟩ ← pfOfExp env what xs vs b; pure ⟨_, .sum f g rfl⟩
   | o => match o.open xs vs with
     | (p, x) :: _ => throw ⟨p, s!"{what}: the position {x} is under {match o with | .list _ => "[ ]" | _ => "an object application"}, a composite with the list functor T, which is no PF node; the position must be bare"⟩
-    | [] => do pure ⟨_, .const (← oty env vs o)⟩
+    -- the unit is `PF.one`, as Lean's `1 + X` (`.sum .one (.X 0)`, `pfExp`) writes it, never a constant `Obj.one`
+    | [] => do
+      let a ← oty env vs o
+      let objs := (← get).objs
+      let one : Bool := match a with
+        | .base n => ((objs.lookup n).orElse fun _ => env.obj? n).any (·.obj matches .one) | _ => false
+      pure (if one then ⟨_, .one⟩ else ⟨_, .const a⟩)
 
 /-- The words of the elements of the finite object `o` (an object variable's, the call's, at this use): `o` resolved
     and solved to a declared base object, its `ObjInfo.words`. -/
@@ -3473,8 +3479,7 @@ def build (δ : Dem) : Pre → Except Err Res
   | .succ p n => do
     let (m, _) ← numObj objs mc p n "succ" (· == .i64)
     return ⟨_, _, Tm.cut1 succRow (← numU.declared objs p "succ" m .i64)⟩
-  -- `max`/`min` need no arithmetic: at an ordered atom with no value step they are `τ(≤)π₂ ∪ τ(>)π₁` (`min` the
-  -- projections swapped), the order picking an operand; at a value atom the fused verb runs
+  -- `max`/`min` at an ordered atom with no value step is the row too: `stepAt` reads it off the order (`pickAt`)
   | .arith p k n => do
     -- `1+N` where `k` runs at `1+i64` (`nulVerb`): the row at `1+i64` (`Tab.arithOp`) cut to the universe of `1+N`
     if let some m := nulPayload mc k n then
@@ -3485,15 +3490,9 @@ def build (δ : Dem) : Pre → Except Err Res
         throw ⟨p, s!"{(Op.arith k).sym} on {zonk mc n}: the left summand {u} is not the unit, so the sum is no nullable `1+N`"⟩
       unless t == .i64 do throw ⟨p, s!"{(Op.arith k).sym} on {zonk mc n}: only `1+i64` runs a verb on null, found {repr t}"⟩
       return ⟨_, _, Tm.cut2 (arithRow s) (← uniTm objs mc dp den δ p n (.opt .long) (Op.arith k).sym)⟩
-    let ⟨t, U⟩ ← numU objs mc p n (Op.arith k).sym (arithOk k)
-    if valueAtom t then
-      let some (s, _) := arithOps.find? (·.2 == k) | internal dp s!"no row of arithOps has the verb {k}"
-      return ⟨_, _, Tm.cut2 (arithRow s) U⟩
-    let le : Tm (.prod (.atom t) (.atom t)) _ := pairTest (Tm.leq U)
-    let gt : Tm (.prod (.atom t) (.atom t)) _ := .comp swapTm (.comp (pairTest (Tm.lt U)) swapTm)
-    let (hi, lo) : Tm (.prod (.atom t) (.atom t)) (.atom t) × Tm (.prod (.atom t) (.atom t)) (.atom t) :=
-      if k == Rel.Kernel.Ew.greater then (.outr, .outl) else (.outl, .outr)
-    return ⟨_, _, .join (.comp le hi) (.comp gt lo)⟩
+    let ⟨_, U⟩ ← numU objs mc p n (Op.arith k).sym (arithOk k)
+    let some (s, _) := arithOps.find? (·.2 == k) | internal dp s!"no row of arithOps has the verb {k}"
+    return ⟨_, _, Tm.cut2 (arithRow s) U⟩
   | .leq p n rk df => do
     if symObj objs mc n then
       return ← symOrd dp δ p "≤" none (fun Q Qc => ⟨_, .comp Q (.comp (Tm.leq (t := .i64) (.ran Q)) Qc)⟩) (← (match rk with | none => pure none | some q => do pure (some (← build δ q))))
