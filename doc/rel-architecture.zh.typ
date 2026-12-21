@@ -589,7 +589,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     `scan(add)`（i64）从 0 得前缀和 `W`，测坏步（溢出或 null `−2^63`）；float atom（f32、f64 同一条规则）是一次
     分段 `scan(fadd)`，`pre` 链把元素加宽到 f64（`widen t`），进位是不舍入的 f64 和，`post` 链 `fto t` 把每行舍入
     一次到 `t`，该值为 `2^63`（NaN）即坏步（`sumTail`/`sumTailF`，与 `sums` 共用）→ `scatter(or)` 得坏格、`scatter(last)` 取每格末行的和（空格为 0）
-    → i64 溢出的格报错并指出行（owner 决定 L，2026-12-21）；null 元素的格由 where 去掉，不出现在结果中；`n·m + n + m ≥ 2^63` 拒绝。值对象为 i64、f32 或 f64
+    → null 元素跳过：`sum = catMaybes ≫ sum`，全 null 的格得 0（owner 决定 O，2026-12-21，同 q）；非 null 值的 i64 溢出报错并指出行（owner 决定 L）；`n·m + n + m ≥ 2^63` 拒绝。值对象为 i64、f32 或 f64
     （`sumAtoms`），含义是 `sumDen`（`Tab.sum_holds`）：i64 上是 `stepAt add` 的左折叠；float atom 上每个元素
     加宽到 f64、在 f64 上左折叠 `⦇0, fadd⦈`、结果舍入一次到 `t`（f32 `[2^24, 1, 1]` 得 `2^24+2`，逐步舍入会得
     `2^24`；f64 上舍入是恒等，结果不变）。融合行只用在没有 universe 的对象上；target 有 universe
@@ -600,7 +600,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`sums`（q 的 `sums`，`x : κ×ν ⟶ γ` ↦ `κ×ν ⟶ γ`）], [`canon(x)` → 全 key 列 `seen`（组数少于行数即 `x` 不简单，
     报错并给出该位置）→ `κ` 列 `seen` 得每个 key 的首行 → `scatter(last)` 得段标 `seg` → 分段 `scan(add)`（种子 0）得
     前缀和 `W` → `scan` 测溢出（`v` 与 `W − v` 同号、`W` 异号）或 null `−2^63` → 分段 `scan(or)` 把坏步传到该 key
-    之后各行 → i64 溢出报错并指出行（owner 决定 L，2026-12-21），null 坏步的行由 where 去掉（同 `sum`）。值对象为 i64、f32 或 f64（`sumAtoms`）：float atom 上同一段标
+    之后各行 → null 按 0 计入前缀和（owner 决定 O，2026-12-21，同 q）；非 null 值的 i64 溢出报错并指出行（owner 决定 L）。值对象为 i64、f32 或 f64（`sumAtoms`）：float atom 上同一段标
     做一次分段 `scan(fadd)`（种子 `+0`，自左向右，q 的顺序；`pre` 加宽到 f64，`post` `fto t`），每个前缀值是 f64
     累加值舍入一次到 `t`，该值为 `2^63`（NaN）为坏步，同样分段 `scan(or)` 传播。不排序 `canon` 之外的东西、不回置换。
     含义是组合 `agg(dom(x) (𝟙 × ≥) dom(x), F(x) sumDen)`（`rowDens` 即此组合），本行是它的融合形式（定理
