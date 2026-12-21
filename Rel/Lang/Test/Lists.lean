@@ -51,7 +51,7 @@ def e : K ⟶ N.L := {(0, [3, 1, 2]), (1, [])}
 def e0 : K ⟶ N := e ≫ «at» 0
 def e2 : K ⟶ N := e ≫ «at» 2
 def e12 : K ⟶ N := e ≫ «at» 12
--- orders on demand (§a): each row runs its order on the pairs it compares; `Rᶜ` tested as the complement of `R`'s test
+-- orders on demand (§a): each row runs its order on the pairs it compares; `R`'s strict converse as `<°` between the lengths
 def Ls : K ⟶ N.L.L := {(0, [[1, 2], [3], [8]]), (1, [[5], [4, 6, 7], [9]])}
 def G : K ⟶ N.L.P := Λ (Ls ≫ ∋)
 def R : N.L ⟶ N.L := length N.U ≫ leq N.U ≫ (length N.U)°
@@ -65,7 +65,7 @@ def o6 : K ⟶ N.L.L := Ls ≫ sort R
 def o7 : K ⟶ N.L.L := Ls ≫ thinL R
 def o8 : K ⟶ N.L.L := ⟨Ls ≫ sort R, ({(0, [[1, 2]]), (1, [[5]])} : K ⟶ N.L.L)⟩ ≫ merge R
 def o9 : K ⟶ N := Λ ({(0, 3), (0, 1), (1, 5)} : K ⟶ N) ≫ est (leq N.U)
-def o10 : K ⟶ N.L := G ≫ est Rᶜ
+def o10 : K ⟶ N.L := G ≫ est (length N.U ≫ («<» N.U)° ≫ (length N.U)°)
 -- `concat` is `List.flatten`: order and duplicates kept
 def w : K ⟶ N.L.L := ⟨⟨({(0, 3)} : K ⟶ N), Λ ({(0, 1)} : K ⟶ N) ≫ elems⟩ ≫ cons,
   ⟨Λ ({(0, 2)} : K ⟶ N) ≫ elems, Λ (Λ ({(0, 1)} : K ⟶ N) ≫ elems) ≫ elems⟩ ≫ cons⟩ ≫ cons
@@ -83,8 +83,6 @@ def v2 : K ⟶ N.L := y ≫ (f° ≫ y)°
 /--
 error: #rel_compile: no `Rel.Lang.Test.lists.zp.den`: #rel_compile reify: `Rel.Lang.Test.lists.zp`: no row law's right side is it: Core.Rel.graph
   fun p => List.zip p.1 p.2
----
-error: #rel_compile: no `Rel.Lang.Test.lists.o10.den`: #rel_compile reify: `Rel.Lang.Test.lists.o10`: no constructor of `Tm`, row law or definition reads it: Rᶜ
 -/
 #guard_msgs in
 #rel_compile prog
