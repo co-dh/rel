@@ -2071,4 +2071,69 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   let ok ← try compile keep catch ex => do logException ex; pure false
   unless ok do for c in keep do note "left" c m!"the program's compile failed with the rest kept"
 
+/-- The programs that compiled the declaration `d` (`compiledExt`), this module's and the imported ones'. -/
+meta def programsOf (env : Environment) (d : Name) : List Name :=
+  ((compiledExt.getState env).find? d).toList ++ (List.range env.header.moduleNames.size).flatMap fun i =>
+    ((PersistentEnvExtension.getModuleEntries compiledExt env i).filter (·.1 == d)).toList.map (·.2)
+
+/-- The keys of the calls `t` makes, each after those its entry in `D` makes, added to `seen`. -/
+meta partial def callKeys (D : Defs) (seen : Array (Name × List Obj)) : Res → Array (Name × List Obj)
+  | ⟨_, _, t⟩ =>
+    let seen := t.inner.foldl (callKeys D) seen
+    match t with
+    | .call k _ os => if seen.contains (k, os) then seen else
+      ((List.find? (fun e : Entry => e.c == k && e.os == os) D).elim seen fun e => callKeys D seen ⟨e.A, e.B, e.t⟩).push (k, os)
+    | _ => seen
+
+/-- `#rel_den prog.x`: the relation `prog.x.rel` the definition `x` of the compiled program `prog` means and
+    `prog.x.den`, its run term's denotation is it, with `prog.x_mono` (`@[gcongr]`) or a relator's `prog.x_comp` and
+    `prog.x_id` (`@[simp]`), for `x` at each form it is built at and each definition its terms call. `#rel_compile`
+    states none of them: a module that reads a pair asks for it here.
+
+    A pair an imported module holds is that one, never stated again. Lean refuses to import one name two modules
+    declare, so two modules that need the same definition import one shared module that runs `#rel_den` for it. -/
+syntax (name := relDen) "#rel_den " ident : command
+
+@[command_elab relDen] meta def elabRelDen : CommandElab := fun stx => withScope (fun sc => { sc with opts := sc.opts.setBool `pp.mvars false }) do
+  let id := stx[1]
+  let c ← try liftCoreM (realizeGlobalConstNoOverloadWithInfo id)
+    catch e => throwErrorAt id "#rel_den: `{id.getId}` names no definition of a compiled program: {e.toMessageData}"
+  let env ← getEnv
+  let reg := Expand.relRegistry.getState env
+  let some (e, p) := reg.exts[c]? | throwErrorAt id "#rel_den: `{c}` is no definition of a program `#rel_compile` compiled"
+  let input (p : Name) : CommandElabM Embed.DenInput := do
+    let some I := Embed.denInput? env p | throwErrorAt id "#rel_den: `{c}`: the program `{p}` saved no input to state its pairs from"
+    return I
+  let I ← input p
+  let own := I.forms c
+  if own.isEmpty then throwErrorAt id "#rel_den: `{c}`: {if e.obj then "an object, no definition" else Embed.noTerm}"
+  -- its callees, read off its terms: the keys of their calls, a key the declaration it calls
+  let terms := (I.once.filter (own.contains ·.const)).flatMap (fun o => o.res :: o.den.toOption.toList) ++
+    (I.closed.filter (own.contains ·.1)).flatMap fun (_, t, u) => t.toOption.toList ++ u.toOption.toList
+  let homes := p :: (reg.chains.lookup p).getD []
+  let mut todo : List (Embed.DenInput × List Name) := []
+  for (k, _) in terms.foldl (callKeys I.tab) #[] do
+    -- a lifted family's key is its definition's, numbered (`famN`)
+    let (d, ps) := match programsOf env k with | [] => (k.getPrefix, programsOf env k.getPrefix) | ps => (k, ps)
+    let some q := (ps.find? homes.contains).or ps.head? | throwErrorAt id "#rel_den: `{c}` calls `{k}`, which no `#rel_compile` compiled"
+    let x := Parse.constOf q (short d)
+    -- a form of an imported definition that this program built is in its own input
+    let J ← if (I.forms x).isEmpty then input q else pure I
+    let fs := J.forms x
+    if fs.isEmpty then logWarningAt id m!"#rel_den: `{c}` calls `{x}`, which has no pair: {Embed.noTerm}"
+    todo := todo ++ [(J, fs)]
+  todo := todo ++ [(I, own)]
+  -- each program's pairs in one run, its callees' programs first
+  let gaps ← liftTermElabM <| (todo.map (·.1.prog)).eraseDups.flatMapM fun q => do
+    let ts := todo.filter (·.1.prog == q)
+    let some (J, _) := ts.head? | return []
+    Embed.genPairs J (ts.flatMap (·.2)).eraseDups
+  let env ← getEnv
+  let (bad, part) := gaps.partition fun (g, _) => own.contains g && !env.contains (g ++ `den)
+  unless bad.isEmpty do
+    throwErrorAt id "#rel_den: {"; ".intercalate (bad.map fun (g, why) => s!"`{g}`: {why}")}"
+  for (g, why) in part do
+    modifyEnv (Embed.denGaps.addEntry · (g, why))
+    logWarningAt id m!"#rel_den: `{g}`: {why}"
+
 end Rel.Lang.Compile
