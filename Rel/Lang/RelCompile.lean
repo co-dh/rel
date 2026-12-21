@@ -236,7 +236,7 @@ meta def word (w : String) (rs : List Lang.Expr) : Lang.Expr :=
 /-- `s = fib F i` at the key `i`, `F` free of it: `(F, A, B)`, `F : I ⟶ A×B` (`Rel.Prog.fib`). -/
 meta def fibre? (i s : Lean.Expr) : Option (Lean.Expr × Lean.Expr × Lean.Expr) :=
   match s.consumeMData.getAppFnArgs with
-  | (``Rel.Prog.fib, #[A, B, _, F, k]) => if k.consumeMData == i && !F.containsFVar i.fvarId! then some (F, A, B) else none
+  | (``Rel.Prog.fib, #[A, B, _, F, k]) => if k.consumeMData == i && !i.occurs F then some (F, A, B) else none
   | _ => none
 
 initialize registerTraceClass `rel_compile.fuse
@@ -517,12 +517,12 @@ meta partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String))
       let decls ← fs.mapIdxM fun k s => do pure ((x.appendIndexAfter k).appendAfter "⟪⟫", fun _ => inferType s)
       withLocalDeclsD decls fun ys => do
         let b' := b.replace fun s => (fs.idxOf? s).bind (ys[·]?)
-        if b'.containsFVar i.fvarId! then
+        if i.occurs b' then
           throwError "#rel_compile: `{d}`: in {e} the key {x} is used other than as a fibre `fib F {x}`"
         let names := ys.toList.zipIdx.map fun (y, k) => (y, s!"{x}⟪{k}⟫")
         let r ← rel ps d (names ++ vars) b'
         let σ ← (fs.toList.zip names).mapM fun (s, _, n) => do
-          let some (F, _, _) := fibre? i s | unreachable!
+          let some (F, _, _) := fibre? i s | throwError "#rel_compile: `{d}`: {s} in {e} is no fibre `fib F {x}`"
           return (n, Lang.Expr.fibre {} (← go F))
         return .lift {} (e.isAppOf ``Rel.Prog.famTest) (r.subst σ)
     | _ => throwError "#rel_compile: `{d}`: {e} is no family `fam fun i => φ`"
@@ -1000,7 +1000,7 @@ meta def converse? (e : Lean.Expr) : MetaM (Option Lean.Expr) :=
     let #[x, y] := xs | return none
     let b ← whnfR b
     let as := b.getAppArgs
-    unless as.size ≥ 2 && as[as.size - 2]! == y && as[as.size - 1]! == x do return none
+    unless as.size ≥ 2 && as[as.size - 2]? == some y && as.back? == some x do return none
     let e' ← mkLambdaFVars #[y, x] (mkAppN b.getAppFn as)
     return if (e'.find? fun a => a.isFVar && xs.contains a).isSome then none else some e'
 
@@ -1454,7 +1454,7 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
   -- a definition two programs of a file share (`U` of `prog1` and `prog2`) is read once: its term the one `d.src` names
   if let some ci := (← getEnv).find? srcName then
     let some (_, l, _) := (← forallTelescope ci.type fun _ t => pure t).eq? | throwError "#rel_compile reify: {srcName} is no equation"
-    let some s := l.appArg!.getAppFn.constName? | throwError "#rel_compile reify: {srcName} states no `Tm.den ρ s = …` of a constant `s`"
+    let some s := l.getAppArgs.back?.bind (·.getAppFn.constName?) | throwError "#rel_compile reify: {srcName} states no `Tm.den ρ s = …` of a constant `s`"
     return { s, src := srcName }
   lambdaTelescope i.value fun xs body => do
     let t ← instantiateForall i.type xs

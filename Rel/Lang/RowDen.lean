@@ -224,14 +224,14 @@ theorem lamDen_comp_lamDen_mem_comp {A B : Obj} {γ : Type} (T : _root_.Rel (Obj
 simproc_decl lamMem (Relation.Comp _ _) := fun e => do
   let_expr Relation.Comp α β γ r s := e | return .continue
   let isLam (x : Lean.Expr) := x.isAppOfArity ``lamDen 3
-  let isMem (x : Lean.Expr) := isLam x && x.appArg!.isAppOf ``memDen
-  unless isLam r do return .continue
+  let isMem (x : Lean.Expr) := isLam x && x.getAppArgs.back?.any (·.isAppOf ``memDen)
+  let_expr lamDen a b t := r | return .continue
   if isMem s then
     return .visit { expr := r, proof? := some (← mkExpectedTypeHint (mkAppN (mkConst ``lamDen_comp_lamDen_mem) r.getAppArgs) (← mkEq e r)) }
   let_expr Relation.Comp _ _ _ s₁ S := s | return .continue
   unless isMem s₁ do return .continue
   let rhs := mkApp5 e.getAppFn α β γ r S
-  let pf := mkAppN (mkConst ``lamDen_comp_lamDen_mem_comp) #[r.getArg! 0, r.getArg! 1, γ, r.appArg!, S]
+  let pf := mkAppN (mkConst ``lamDen_comp_lamDen_mem_comp) #[a, b, γ, t, S]
   return .visit { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 attribute [rel_den] lamMem
