@@ -7,6 +7,8 @@ public import Rel.Lang.PreludeConcat
 public import Rel.Lang.PreludeTails
 public import Rel.Lang.GenKFold
 public import Rel.Lang.Laws.Prog
+public import Rel.Lang.PreludeLeanDen
+public import Rel.Lang.PreludeLoop
 
 @[expose] public section
 
@@ -111,5 +113,15 @@ theorem Prim.den_concatRow_def {B : Obj} : Prim.den (rowOf "concat") (.arr (.arr
 
 theorem Prim.den_tailsRow_def {B : Obj} : Prim.den (rowOf "tails") (.arr B) (.arr (.arr B)) [] = (tails : B.L ⟶ B.L.L) :=
   Prim.den_tails.trans tails_eq_drops.symm
+
+/-- `flat R ≜ ⟨π₁ R, π₂⟩ cor(π₁) π₁ π₂` pairs `R`'s output with the key it was asked at: the row `flat`. -/
+theorem Prim.den_flatRow_def {I A B : Obj} (R : I ⟶ A × B) : Prim.den flatRow (.prod I A) B [⟨I, .prod A B, R⟩] = flat R := by
+  rw [Prim.den_flatRow]; funext x b; apply propext
+  rw [flatDen_iff]; simp [flat, cor, Relation.Comp, Prog.pair, Prog.π₁, Prog.π₂, Core.Rel.rpair, Prog.dom, Core.Rel.graph]
+
+/-- `loop` is the row `loop` (`loopRow`). -/
+theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
+    Prim.den (rowOf "loop") (.prod X (.arr Y)) X [⟨.prod X Y, X, T⟩] = (loop T : X × Y.L ⟶ X) :=
+  (Prim.den_loopRow T).trans (loopRow T).symm
 
 end Rel.Lang

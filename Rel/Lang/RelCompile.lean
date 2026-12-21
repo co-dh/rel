@@ -1618,6 +1618,11 @@ meta def shape (ctors : List Name) : Nat → Res → String
       | t => (ctors.getD t.ctorIdx .anonymous).lastComponentAsString
     if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (shape ctors d))})"
 
+/-- The rows and calls of a term, for the measurement. -/
+meta partial def heads : Res → List String
+  | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call _ c _ _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
+    ++ t.inner.flatMap heads
+
 /-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` reified as `n.x.s` runs
     `(n.x.s).plan`, the term `x.den` is about, closed on its source's universe where the read closes its own
     (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
@@ -1645,7 +1650,8 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
         | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
       | none => pure p
     if let some h := log then
-      h.putStrLn s!"{n}.{x}: keys={p.2.2.dem Dem.empty []} src={(srcs.lookup x).isSome}\n  build {shape ctors 8 w}\n  plan  {shape ctors 8 p}"
+      let pl := heads p
+      h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"
     return (x, p)
   let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem Dem.empty []
   for (x, _) in kd do

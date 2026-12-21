@@ -38,7 +38,6 @@ filter: no `Prim.den … = [Rel.Prelude.filter] …`
 takewhile: no `Prim.den … = [Rel.Prelude.takewhile] …`
 thinL: no `Prim.den … = [Rel.Prelude.thinL] …`
 merge: no `Prim.den … = [Rel.Prelude.merge] …`
-loop: no `Prim.den … = [Rel.Prelude.loop] …`
 length: no `Prim.den … = [Rel.Prelude.length] …`
 sum: no `Prim.den … = [Rel.Prelude.sum] …`
 inits: no `Prim.den … = [Rel.Prelude.inits] …`
@@ -48,7 +47,6 @@ distinct: no definition in scope the compiler reads as it (Rel.Programs.FrameGro
 lastBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.lastBy)
 sumBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.sumBy)
 groups: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.groups)
-flat: no `Prim.den … = [Rel.Prelude.flat] …`
 foldI: no `Prim.den … = [Rel.Prelude.foldI] …`
 star: no `Prim.den … = [Rel.Prelude.star] …`
 front: no `Prim.den … = [Rel.Prelude.front] …`
