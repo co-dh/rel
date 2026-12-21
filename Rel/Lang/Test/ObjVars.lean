@@ -1,5 +1,7 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! Object variables (§e), from `Test/Folds`' `objVars`: `uq {A B} (R : A ⟶ B)` at `X ⟶ N` and at `N ⟶ X`
     against the ground copies `uX`, `uN`; and `d {A} (R : A ⟶ A)` given the family `Fm : K ⟶ X×X`, `d⟪Fm⟫`, against
     `d` of each fibre. `X = {A,B,C}`, `N = {x,y,z}` as the codes `0 1 2`. -/
@@ -29,10 +31,12 @@ def F₀ : X ⟶ X := {(0, 1), (0, 2)}
 def F₁ : X ⟶ X := {(0, 1), (1, 2)}
 def F₂ : X ⟶ X := {(0, 0), (1, 0), (1, 1), (2, 0)}
 def Fm : K ⟶ X × X := {(0, (0, 1)), (0, (0, 2)), (1, (0, 1)), (1, (1, 2)), (2, (0, 0)), (2, (1, 0)), (2, (1, 1)), (2, (2, 0))}
-def dF : K ⟶ X × X := d⟪Fm⟫
-def d₀ : X ⟶ X := X.U ≫ d F₀ ≫ X.U
-def d₁ : X ⟶ X := X.U ≫ d F₁ ≫ X.U
-def d₂ : X ⟶ X := X.U ≫ d F₂ ≫ X.U
+-- `d` at `X` within its universe, which its division reads (owner G: written once, here)
+def dX (R : X ⟶ X) : X ⟶ X := X.U ≫ d R ≫ X.U
+def dF : K ⟶ X × X := dX⟪Fm⟫
+def d₀ : X ⟶ X := dX F₀
+def d₁ : X ⟶ X := dX F₁
+def d₂ : X ⟶ X := dX F₂
 def e₁ : N ⟶ X := N.U ≫ uq (R₂ ≫ X.U) ≫ X.U
 def rq {A B : Obj} (R : B ⟶ A) : A ⟶ B := R° ⊓ (𝟙 / R)
 def e₂ : N ⟶ X := N.U ≫ rq R₁ ≫ X.U

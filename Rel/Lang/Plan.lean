@@ -183,7 +183,8 @@ theorem Tm.closeUnit_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.closeUnit.WF := 
 /-- `plan` at a node; `sp`: the node is a spine (the function of an `arg`), whose `argDen` the run reads, so only
     its parts are planned and a converse stays a node. -/
 def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
-  | false, _, _, .comp R S => Tm.compPlanL (R.planAt false) (S.planAt false)
+  -- `S` from the unit behind its one key (`Tm.closeUnit`): a converse of `R S` runs `S` first, where no left side keys it
+  | false, _, _, .comp R S => Tm.compPlanL (R.planAt false) (S.planAt false).closeUnit
   -- `R` planned first, so its rewrites run on the term the converse is taken of, never under a converse unseen
   | false, _, _, .conv R => match convTm Dem.closed [] (R.planAt false) with
     | .ok u => u
@@ -684,7 +685,7 @@ theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.
 /-- **Planning keeps `Tm.WF`**, by the induction of `Tm.planAt_den`: each rewrite writes only `WF` parts. -/
 theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp).WF := by
   induction t with
-  | comp R S ihR ihS => rintro (_ | _); exacts [Tm.compPlanL_WF _ _ (ihR h.1 false) (ihS h.2 false), h]
+  | comp R S ihR ihS => rintro (_ | _); exacts [Tm.compPlanL_WF _ _ (ihR h.1 false) (Tm.closeUnit_WF _ (ihS h.2 false)), h]
   | conv R ih =>
     rintro (_ | _)
     · simp only [Tm.planAt]; split
@@ -710,7 +711,7 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
   induction t with
   | comp R S ihR ihS =>
     rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.compPlanL_den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1, Tm.den], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.compPlanL_den, Tm.closeUnit_den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1, Tm.den], nofun⟩
     · exact ⟨rfl, fun _ _ => rfl⟩
   | conv R ih =>
     rintro (_ | _) ρ

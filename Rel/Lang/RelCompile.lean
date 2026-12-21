@@ -816,6 +816,17 @@ where
     | (``Eq, #[_, _, r]) => mkExpectedTypeHint (← mkEqRefl r) P'
     | _ => throwError "no proof of {P'}, a premise of `Tm.plan_den` (`Tm.WF`)"
 
+/-- A term of `Tm` in constructor form down to its leaves and calls: each node's head by `whnfD`, so a function of
+    terms (`Tm.plan`) computes before a reader that matches on it (`Tm.lift`), whose `whnf` stops at a match on an
+    unfolded call. -/
+meta partial def normTm (e : Lean.Expr) : MetaM Lean.Expr := do
+  -- `.all`: the plan's `convTm` and matches on objects stop a default `whnf`
+  let e ← withTransparency .all (whnf e)
+  let some n := e.getAppFn.constName? | return e
+  unless (← getEnv).find? n matches some (.ctorInfo _) && n.getPrefix == ``Tm && n != ``Tm.call do return e
+  return mkAppN e.getAppFn (← e.getAppArgs.mapM fun a => do
+    if (← whnfR (← inferType a)).isAppOfArity ``Tm 2 then normTm a else pure a)
+
 meta structure Ctx where
   /-- the definition read, named in every error -/
   d : Name
@@ -1409,8 +1420,7 @@ where
         let t ← instantiateMVars o.s
         -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
         -- universes, `Tm.cutComp`) sees them unlifted; the body itself where `whnf` stops in the plan (`convTm`)
-        for u in [tm ``Tm.plan #[X, Y, t], t] do
-          if let (``Option.some, #[_, l]) := (← whnf (tm ``Tm.lift #[I, X, Y, u])).getAppFnArgs then return (o, t, some (u, l))
+        for u in [← normTm (tm ``Tm.plan #[X, Y, t]), t] do          if let (``Option.some, #[_, l]) := (← whnf (tm ``Tm.lift #[I, X, Y, u])).getAppFnArgs then return (o, t, some (u, l))
         return (o, t, none)
       let st ← saveState
       -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions
