@@ -1,4 +1,5 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
+set_option rel_compile.plan true
 
 /-! The divisions lifted (§e): `rd (R S : N ⟶ N)` given the families `Rk Sk : K ⟶ N×N` is `rd⟪Rk, Sk⟫`, which
     is `fam fun i => rd (fib Rk i) (fib Sk i)`: the body runs at each key. Each lifted division against the rows worked

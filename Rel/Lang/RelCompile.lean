@@ -734,11 +734,9 @@ meta partial def laws (pt : Parts) (known : List String) (ds : Program) (cs : Ar
     out := out ++ deps ++ [d]
   return out
 
-/-- The converse laws `c(ps)° = c'(ps)` (`decl`) proved outside `own` of a definition among `cs`: `@[rel law]` theorems
-    and imported `rel_module` theorems. The importer reads them, since the program defining `c` may be compiled before
-    the law's module (the prelude's `perm`, `Rel.Prelude.permRecip`); `Expand.read` applies them to the importer's own
-    calls of `c`. -/
-meta def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program := do
+/-- The converse laws `c(ps)° = c'(ps)` proved outside `own` of a constant `c` that `cs` holds, by name: `@[rel law]`
+    theorems and imported `rel_module` theorems. -/
+meta def convLawsOf (own : List Name) (cs : Name → Bool) : MetaM (List Name) := do
   let env ← getEnv
   let rels := (relModExt.getState env)
   let mods := (env.header.moduleNames.zip env.header.moduleData).toList.filter (rels.contains ·.1)
@@ -752,8 +750,14 @@ meta def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Progr
     -- the head of the left side's converse, read before the telescope: most theorems are no converse law
     let some (_, l, _) := i.type.getForallBody.consumeMData.eq? | return none
     let (``flip, #[_, _, _, x]) := l.consumeMData.getAppFnArgs | return none
-    unless x.getAppFn.constName?.any cs.contains do return none
-    decl pt c
+    unless x.getAppFn.constName?.any cs do return none
+    return some c
+
+/-- The converse laws (`convLawsOf`) of a definition among `cs` as declarations (`decl`). The importer reads them,
+    since the program defining `c` may be compiled before the law's module (the prelude's `perm`,
+    `Rel.Prelude.permRecip`); `Expand.read` applies them to the importer's own calls of `c`. -/
+meta def convLaws (pt : Parts) (own : List Name) (cs : Array Name) : MetaM Program := do
+  (← convLawsOf own (cs.contains ·)).filterMapM (decl pt)
 
 /-- The module's program: its base objects, the base laws it names, then each own declaration in order, then the
     converse laws of what it reaches proved outside it (`convLaws`). -/
@@ -1085,16 +1089,27 @@ where
     -- a composite `L` with a `@[rel_fuse]` theorem `L = R` (`setify ≫ est Q`) runs as the rows `R`, as the build path
     -- runs it: the theorem's left side matched at `e`'s own `≫` spine, its right side read, the theorem the proof
     let heads (x : Lean.Expr) := (compSpine x).map (·.getAppFn.constName?)
-    for n in (fuseExt.getState (← getEnv)).eraseDups do
+    -- a law `L = R` whose `L` matches `e`: `R` read, the law the proof
+    let byLaw (n : Name) : MetaM (Option Out) := do
       let st ← saveState
       let k ← mkConstWithFreshMVarLevels n
       let (ms, _, ty) ← forallMetaTelescope (← inferType k)
-      let some (_, l, r) := ty.eq? | st.restore; continue
+      let some (_, l, r) := ty.eq? | st.restore; return none
       unless heads l == heads e && (← isDefEq (← inferType l) (← inferType e)) && (← isDefEq l e) && (← ms.allM (·.mvarId!.isAssigned)) do
-        st.restore; continue
+        st.restore; return none
       let o ← go c (← instantiateMVars r) A B
       let law ← mkEqSymm (mkAppN k (← ms.mapM instantiateMVars))
-      return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
+      return some { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
+    for n in (fuseExt.getState (← getEnv)).eraseDups do
+      if let some o ← byLaw n then return o
+    -- `c(ps)°` by its converse law (`convLaws`, `perm° = perm`), as the build path's `Expand.read` applies it: the
+    -- right side runs where the converse of `c`'s planned body would run from the side nothing bounds
+    if h == ``flip then if let a :: List.nil := ex then if let some hc := a.getAppFn.constName? then if isRel (← getEnv) hc then
+      for n in ← convLawsOf [] (· == hc) do
+        -- a law onto a call (`perm`), never onto a row's meaning (`(<)° = fun y x => …`), which only the row reads
+        let some (_, _, r) := ((← getEnv).find? n).bind (·.type.getForallBody.consumeMData.eq?) | continue
+        unless r.getAppFn.constName?.any (isRel (← getEnv)) do continue
+        if let some o ← byLaw n then return o
     if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
       -- a row whose meaning is a composition (`setify ≫ est Q`, the list row `est`) is read whole, before the split
       if c.leaves.contains h then
@@ -1685,7 +1700,7 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
       let pl := heads p
       h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"
       if p.2.2.dem Dem.empty [] then h.putStrLn s!"  needs keys at {demLeaves ctors p}"
-      if (← IO.getEnv "REL_PLAN_SHAPE").isSome then h.putStrLn s!"  plan {shape ctors 40 p}"
+      if (← IO.getEnv "REL_PLAN_SHAPE").isSome then h.putStrLn s!"  plan {shape ctors 40 p}\n  build {shape ctors 40 w}"
     return (x, p)
   let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem Dem.empty []
   for (x, _) in kd do
@@ -1779,7 +1794,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`), read before the program runs;
     -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
     let gaps ← IO.mkRef []
-    let plan := rel_compile.plan.get (← getOptions)
+    let plan := rel_compile.plan.get (← getOptions) || (← IO.getEnv "REL_PLAN_ALL").isSome
     Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := fun n r => do
       gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
       if plan then Reify.planRun n r else pure r)
