@@ -773,15 +773,23 @@ meta structure Src where
 /-- A proof of `P`, what `Tm.WF` of a read term unfolds to: `True`, a conjunction, an equation the kernel closes by
     `rfl` (a row's lookup in `prims`, a call's `none`); a callee's `Tm.WF` cites its `n.d'.wf` (`srcs`). -/
 meta partial def wfProof (srcs : NameMap Src) (P : Lean.Expr) : MetaM Lean.Expr := do
-  if P.isAppOfArity ``Tm.WF 3 then
-    if let some s := P.appArg!.getAppFn.constName? then
-      if srcs.any fun _ r => r.s == s then return mkAppN (mkConst (s.getPrefix ++ `wf)) P.appArg!.getAppArgs
-  let P' ← whnfD P
-  match P'.getAppFnArgs with
-  | (``True, #[]) => return mkConst ``True.intro
-  | (``And, #[a, b]) => return mkApp4 (mkConst ``And.intro) a b (← wfProof srcs a) (← wfProof srcs b)
-  | (``Eq, #[_, _, r]) => mkExpectedTypeHint (← mkEqRefl r) P'
-  | _ => throwError "no proof of {P'}, a premise of `Tm.plan_den` (`Tm.WF`)"
+  -- each premise once: a term that repeats a subterm (a word's argument read once by `go`) repeats its premise
+  pf (← IO.mkRef {}) P
+where
+  pf (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (P : Lean.Expr) : MetaM Lean.Expr := do
+    if let some q := (← memo.get)[P]? then return q
+    let q ← one memo P
+    memo.modify (·.insert P q); return q
+  one (memo : IO.Ref (Std.HashMap Lean.Expr Lean.Expr)) (P : Lean.Expr) : MetaM Lean.Expr := do
+    if P.isAppOfArity ``Tm.WF 3 then
+      if let some s := P.appArg!.getAppFn.constName? then
+        if srcs.any fun _ r => r.s == s then return mkAppN (mkConst (s.getPrefix ++ `wf)) P.appArg!.getAppArgs
+    let P' ← whnfD P
+    match P'.getAppFnArgs with
+    | (``True, #[]) => return mkConst ``True.intro
+    | (``And, #[a, b]) => return mkApp4 (mkConst ``And.intro) a b (← pf memo a) (← pf memo b)
+    | (``Eq, #[_, _, r]) => mkExpectedTypeHint (← mkEqRefl r) P'
+    | _ => throwError "no proof of {P'}, a premise of `Tm.plan_den` (`Tm.WF`)"
 
 meta structure Ctx where
   /-- the definition read, named in every error -/
@@ -801,6 +809,9 @@ meta structure Ctx where
   ps : Parts
   /-- the program's objects as its elaborator reads them, read again at the first literal (`Expand.reread`) -/
   objs : MetaM Objs
+  /-- what `go` read in this definition at `(e, ρ)`, with its objects: a word's body that repeats a parameter (`x`
+      of `topK`, `x ≫ a` and `x` of `sortByDesc`) reads the argument once, not once per occurrence of each unfolding -/
+  memo : IO.Ref (Std.HashMap (Lean.Expr × Lean.Expr) (Lean.Expr × Lean.Expr × Out))
 
 /-- The row laws of the imported modules, by file (`leafLaws`): a file's imports never change while it elaborates. -/
 meta initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
@@ -978,192 +989,206 @@ meta def converse? (e : Lean.Expr) : MetaM (Option Lean.Expr) :=
 /-- `e : A ⟶ B` read as a term `s : Tm A B` with `s.den ρ = e`; a subterm no rule reads is an error naming `c.d`. -/
 meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
   let e := e.consumeMData.headBeta
-  let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{c.d}`: {why}: {e}"
-  let at_ (x y : Lean.Expr) : MetaM Unit := do
-    unless ← isDefEq x y do fail m!"its object {← instantiateMVars y} is not {← instantiateMVars x}"
-  let tm (k : Name) (as : Array Lean.Expr) : Lean.Expr := mkAppN (mkConst k) as
-  -- a subterm whose Lean type is written `X ⟶ Y` (a call, an ascription) fixes the node's objects: they come from the
-  -- Lean term, never from what an enclosing node leaves open (`R \ S` of two calls)
-  if let (``Hom, #[X, Y]) := (← instantiateMVars (← inferType e)).consumeMData.getAppFnArgs then at_ A X; at_ B Y
-  if e.getAppFn == c.base then
-    let #[k, X, Y] := e.getAppArgs | fail "a read of the valuation with other than three arguments"
-    at_ A X; at_ B Y
-    let some j := (← instantiateMVars k).nat? | fail "a read of the valuation at no numeral slot"
-    return { s := tm ``Tm.var #[A, B, k], p := ← readSlot c.binds j X Y }
-  -- a variable bound by a `μ` or `ν` around the node: its slot
-  if let some (_, k, X, Y, _) := c.binds.find? (·.2.2.2.2 == e) then
-    at_ A X; at_ B Y
-    return { s := tm ``Tm.var #[A, B, mkNatLit k], p := ← readSlot c.binds k X Y }
-  -- `have x := v; b` is `b` with `v` for `x`: one term to the kernel, which unfolds the `have` (zeta)
-  if let .letE _ _ v b _ := e then return ← go c (b.instantiate1 v) A B
-  if let some pairs := litPairs? e then
-    return ← lit c.d c.ps (← c.objs) e A B pairs
-  let (f, as) := (e.getAppFn, e.getAppArgs)
-  -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
-  let some h := f.constName? | do
-    -- `fun x y => x > y`: its body unfolds (reducibly) to the order with its arguments swapped, so it is the converse of
-    -- `fun a b => a < b`, equal by `rfl`
-    if let some e' ← converse? e then
-      let o ← go c e' B A
-      return { s := tm ``Tm.conv #[B, A, o.s], p := ← cong (← mkAppM ``flip #[e']) [(3, o)] }
-    leaf c e A B fail
-  let ex ← Compile.explicit f as
-  -- equal siblings (`R × R`, `a ⊓ a`) take successive argument positions, not the first one twice
-  let kidsAt (kids : List (Lean.Expr × Out)) : List (Nat × Out) :=
-    (kids.foldl (fun (acc : List (Nat × Out)) (x, o) =>
-      acc ++ [((as.toList.zipIdx.find? fun (a, i) => a == x && !acc.any (·.1 == i)).elim as.size (·.2), o)]) [])
-  let node (s : Lean.Expr) (kids : List (Lean.Expr × Out)) : MetaM Out := do
-    return { s, p := ← cong e (kidsAt kids) }
-  if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
-    let M ← obj
-    if let some x := as[1]?.bind elObj? then at_ x M
-    -- a literal's table needs its objects closed: its sibling, read first, fixes the middle object
-    let (oa, ob) ← if (litPairs? a).isSome && (litPairs? b).isNone then do let ob ← go c b M B; pure (← go c a A M, ob)
-      else pure (← go c a A M, ← go c b M B)
-    node (tm ``Tm.comp #[A, M, B, oa.s, ob.s]) [(a, oa), (b, ob)]
-  if h == ``flip then if let a :: List.nil := ex then return ← do
-    let o ← go c a B A; node (tm ``Tm.conv #[B, A, o.s]) [(a, o)]
-  if h == ``Min.min then if let a :: b :: List.nil := ex then return ← do
-    let (oa, ob) := (← go c a A B, ← go c b A B); node (tm ``Tm.meet #[A, B, oa.s, ob.s]) [(a, oa), (b, ob)]
-  if h == ``Max.max then if let a :: b :: List.nil := ex then return ← do
-    let (oa, ob) := (← go c a A B, ← go c b A B); node (tm ``Tm.join #[A, B, oa.s, ob.s]) [(a, oa), (b, ob)]
-  if h == ``SDiff.sdiff then if let a :: b :: List.nil := ex then return ← do
-    let (oa, ob) := (← go c a A B, ← go c b A B); node (tm ``Tm.diff #[A, B, oa.s, ob.s]) [(a, oa), (b, ob)]
-  if h == ``Bot.bot then if let List.nil := ex then
-    return { s := tm ``Tm.zero #[A, B] }
-  -- `⊤` is `top` onto all of `B`: its clause is `⊤ ≫ 𝟙`, which Mathlib's `comp_eq` reads as `⊤`
-  if h == ``Top.top then if let List.nil := ex then return ← do
-    let s := tm ``Tm.top #[A, B, tm ``Tm.id #[B]]
-    -- one constant for the type and the proof: a second fresh copy leaves the proof's universe levels unassigned
-    let law ← mkConstWithFreshMVarLevels ``Relation.comp_eq
-    let (ms, _, ty) ← forallMetaTelescope (← inferType law)
-    let some (_, _, r) := ty.eq? | fail "Relation.comp_eq is no equation"
-    at_ r e
-    return { s, p := some (← instantiateMVars (mkAppN law ms)) }
-  if h == ``Eq then if let List.nil := ex then
-    at_ A B; return { s := tm ``Tm.id #[A] }
-  if h == ``Rel.Core.Rel.rpair then if let a :: b :: List.nil := ex then return ← do
-    let (X, Y) := (← obj, ← obj)
-    at_ (mkApp2 (mkConst ``Obj.prod) X Y) B
-    let (oa, ob) := (← go c a A X, ← go c b A Y)
-    node (tm ``Tm.pair #[A, X, Y, oa.s, ob.s]) [(a, oa), (b, ob)]
-  if h == ``Rel.Core.Rel.graph then if let g :: List.nil := ex then return ← do
-    let X ← obj
-    if g.isAppOf ``Prod.fst then
-      at_ (mkApp2 (mkConst ``Obj.prod) B X) A; return { s := tm ``Tm.outl #[B, X] }
-    if g.isAppOf ``Prod.snd then
-      at_ (mkApp2 (mkConst ``Obj.prod) X B) A; return { s := tm ``Tm.outr #[X, B] }
-    if g.isAppOf ``Sum.inl then
-      at_ (mkApp2 (mkConst ``Obj.sum) A X) B; return { s := tm ``Tm.inl #[A, X] }
-    if g.isAppOf ``Sum.inr then
-      at_ (mkApp2 (mkConst ``Obj.sum) X A) B; return { s := tm ``Tm.inr #[X, A] }
-    -- `α` of a polynomial `F`, written `graph (PF.initial F).alpha` or `graph F.alpha`, is `Tm.alpha F`: its meaning
-    -- `alphaDen` is that graph at a concrete `F` (`PF.alphaDen_initial`, the cast `rfl`)
-    let pf? : Option Lean.Expr := match g.consumeMData.getAppFnArgs with
-      | (``Rel.Core.InitialAlgebra.alpha, xs) => match xs.back?.map (·.consumeMData.getAppFnArgs) with
-        | some (``Rel.Lang.PF.initial, #[F]) => some F
-        | _ => none
-      | (``Rel.Lang.PF.alpha, #[F]) => some F
-      | _ => none
-    if let some F := pf? then
-      let fx := mkApp (mkConst ``Obj.fix) F
-      let FA ← mkAppM ``Rel.Lang.PF.app #[F, .lam `_ (mkConst ``Nat) fx .default]
-      at_ fx B; at_ FA A
-      let s := tm ``Tm.alpha #[FA, F, ← mkEqRefl FA]
-      let law := mkApp2 (mkConst ``Rel.Lang.PF.alphaDen_initial) F (← mkEqRefl (mkApp (mkConst ``Obj.El) FA))
-      return { s, p := some (← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FA, fx, s]) e)) }
-    leaf c e A B fail
-  if h == ``Rel.Lang.lamDen then if let r :: List.nil := ex then return ← do
-    let X ← obj
-    at_ (mkApp (mkConst ``Obj.arr) X) B
-    let o ← go c r A X
-    node (tm ``Tm.lam #[A, X, o.s]) [(r, o)]
-  if h == ``Rel.Lang.memDen then if let List.nil := ex then
-    at_ (mkApp (mkConst ``Obj.arr) B) A; return { s := tm ``Tm.mem #[B] }
-  if h == ``Rel.Lang.foldDen then if let z :: S :: List.nil := ex then return ← do
-    let E ← obj
-    at_ (mkApp (mkConst ``Obj.arr) E) A
-    let (oz, oS) := (← go c z B B, ← go c S (mkApp2 (mkConst ``Obj.prod) B E) B)
-    node (tm ``Tm.fold #[E, B, oz.s, oS.s]) [(z, oz), (S, oS)]
-  if h == ``Rel.Lang.foldrDen then if let z :: S :: List.nil := ex then return ← do
-    let E ← obj
-    at_ (mkApp (mkConst ``Obj.arr) E) A
-    let (oz, oS) := (← go c z B B, ← go c S (mkApp2 (mkConst ``Obj.prod) E B) B)
-    node (tm ``Tm.foldr #[E, B, oz.s, oS.s]) [(z, oz), (S, oS)]
-  if h == ``Rel.Lang.ldivDen then if let R :: S :: U :: V :: List.nil := ex then return ← do
-    let X ← obj
-    let (oR, oS, oU, oV) := (← go c R X A, ← go c S X B, ← go c U A A, ← go c V B B)
-    node (tm ``Tm.ldiv #[X, A, B, oR.s, oS.s, oU.s, oV.s]) [(R, oR), (S, oS), (U, oU), (V, oV)]
-  if h == ``Rel.Lang.rdivDen then if let R :: S :: U :: V :: List.nil := ex then return ← do
-    let X ← obj
-    let (oR, oS, oU, oV) := (← go c R A X, ← go c S B X, ← go c U A A, ← go c V B B)
-    node (tm ``Tm.rdiv #[A, B, X, oR.s, oS.s, oU.s, oV.s]) [(R, oR), (S, oS), (U, oU), (V, oV)]
-  -- `R / S`, `R \ S` are `Tm.rdiv`, `Tm.ldiv` cut to `𝟙` (`Tm.rdiv_den_id`): read before the word's definition unfolds to a lambda
-  if h == ``Rel.Core.Rel.rdiv then if let R :: S :: List.nil := ex then return ← do
-    let X ← obj
-    let (oR, oS) := (← go c R A X, ← go c S B X)
-    let law := mkAppN (mkConst ``Tm.rdiv_den_id) #[c.ρ, A, B, X, oR.s, oS.s]
-    return { s := tm ``Tm.rdiv #[A, B, X, oR.s, oS.s, tm ``Tm.id #[A], tm ``Tm.id #[B]], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
-  if h == ``Rel.Core.Rel.ldiv then if let R :: S :: List.nil := ex then return ← do
-    let X ← obj
-    let (oR, oS) := (← go c R X A, ← go c S X B)
-    let law := mkAppN (mkConst ``Tm.ldiv_den_id) #[c.ρ, X, A, B, oR.s, oS.s]
-    return { s := tm ``Tm.ldiv #[X, A, B, oR.s, oS.s, tm ``Tm.id #[A], tm ``Tm.id #[B]], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
-  -- `R × S` is the definition `⟨π₁R, π₂S⟩` (`Tm.prod`), equal by `Tm.prod_den`
-  if h == ``Rel.Core.Rel.rprodMap then if let R :: S :: List.nil := ex then
-    let (X, Y, Z, W) := (← obj, ← obj, ← obj, ← obj)
-    at_ (mkApp2 (mkConst ``Obj.prod) X Z) A; at_ (mkApp2 (mkConst ``Obj.prod) Y W) B
-    let (oR, oS) := (← go c R X Y, ← go c S Z W)
-    let law := mkAppN (mkConst ``Tm.prod_den) #[c.ρ, X, Y, Z, W, oR.s, oS.s]
-    return { s := tm ``Tm.prod #[X, Y, Z, W, oR.s, oS.s], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
-  -- `F(R)` of a polynomial `F` (`(PF.relator F).map R`, as a fold's body `hyloStep` writes it) is `PF.map PF.tmAlg F`
-  -- at `R` in every `X` place: equal by `PF.map_den_cast`, the casts `rfl` at a concrete `F`
-  if h == ``Rel.Core.MonoRelator.map then if let #[_, _, M, _, _, R] := as then
-    if let (``Rel.Core.Relator.toMonoRelator, #[_, _, P]) := M.consumeMData.getAppFnArgs then
-      if let (``Rel.Lang.PF.relator, #[b, F]) := P.consumeMData.getAppFnArgs then return ← do
-        let (X, Y) := (← obj, ← obj)
-        let o ← go c R X Y
-        let (X, Y) := (← instantiateMVars X, ← instantiateMVars Y)
-        let lam (t : Lean.Expr) : Lean.Expr := .lam `_ (mkConst ``Nat) t .default
-        let (FX, FY) := (← mkAppM ``Rel.Lang.PF.app #[F, lam X], ← mkAppM ``Rel.Lang.PF.app #[F, lam Y])
-        at_ FX A; at_ FY B
-        let s ← mkAppM ``Rel.Lang.PF.map #[mkConst ``Rel.Lang.PF.tmAlg, F, lam o.s]
-        let el (Z : Lean.Expr) : MetaM Lean.Expr := mkEqRefl (mkApp (mkConst ``Obj.El) Z)
-        let law := mkAppN (mkConst ``Rel.Lang.PF.map_den_cast) #[b, F, X, Y, o.s, c.ρ, ← el FX, ← el FY]
-        let e' := mkAppN f (as.set! 5 (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s]))
-        let law ← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FX, FY, s]) e')
-        return { s, p := some (← trans? law (← cong e (kidsAt [(R, o)]))) }
-  -- a universe `range lo hi` is the `i64` run `Gen.range` read as `uni`, its rows decided (`uni_range_run`)
-  if h == ``Rel.Prog.range then if let lo :: hi :: List.nil := ex then return ← do
-    let (some l, some u) := ((← instantiateMVars lo).int?, (← instantiateMVars hi).int?) | fail "its bounds are no integer literals"
-    unless l ≤ u do fail "an empty range"
-    let N := mkNatLit (u - l + 1).toNat
-    let hw ← mkDecideProof (← mkEq (← mkAppM ``Option.isSome #[mkApp (mkConst ``QAtomicType.width) (mkConst ``QAtomicType.i64)])
-      (mkConst ``Bool.true))
-    let w := toExpr (Int64.ofInt l).toUInt64
-    let U ← mkAppM ``Prod.fst #[mkAppN (mkConst ``Gen.range) #[mkConst ``QAtomicType.i64, mkApp (mkConst ``USize.ofNat) N, w, hw]]
-    -- `Tm.uni` at the objects of the node: `Vals ?A n` against `Arr i64 n` names no `?A`
-    let (ms, _, r) ← forallMetaTelescope (← inferType (mkConst ``Tm.uni))
-    unless (← isDefEq r (mkApp2 (mkConst ``Tm) A A)) && (← isDefEq ms.back! U) do fail m!"its run {U} is no universe of {A}"
-    return { s := ← instantiateMVars (mkAppN (mkConst ``Tm.uni) ms), p := some (← decideArgs (mkApp2 (mkApp3 (mkConst ``uni_range_run) N w hw) lo hi)) }
-  -- `μX : φ`, `νX : φ`: `φ` read under a binder, before the `Rel.Core` definitions unfold below
-  if h == ``Rel.Core.Rel.mu || h == ``Rel.Core.Rel.nu then if let φ :: List.nil := ex then
-    return ← fix c (h == ``Rel.Core.Rel.mu) φ A B fail
-  -- `fam fun i => φ` (`f⟪F⟫`, §e): `φ` read over families, its call lifted (`fam`)
-  if h == ``Rel.Prog.fam then if let some G := as.back? then return ← fam c e G A B fail
-  if let some src := c.srcs.find? h then return ← call c e src A B fail
-  if c.leaves.contains h then return ← leaf c e A B fail
-  -- a word of the language (`@[rel law]`), of a program or of the allegory core (`Core.Rel.junc` is `inl° ≫ R ⊔ …`)
-  -- is read as its definition: its body is the syntax tree
-  let env ← getEnv
-  let mod := ((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
-  if isRel env h || (relModExt.getState env).contains mod || (`Rel.Core).isPrefixOf mod then
-    if let some b ← unfoldDefinition? e then return ← go c b A B
-  -- a reducible abbreviation (`π₁ := graph Prod.fst`) is read as what it abbreviates
-  if (← getReducibilityStatus h) == .reducible then
-    if let some b ← unfoldDefinition? e then return ← go c b A B
-  fail "no constructor of `Tm`, row law or definition reads it"
+  let key := (e, c.ρ)
+  if let some (X, Y, o) := (← c.memo.get)[key]? then
+    let st ← saveState
+    if (← isDefEq A X) && (← isDefEq B Y) then return o
+    st.restore
+  let o ← read c e A B
+  let inst (x : Lean.Expr) : MetaM Lean.Expr := if x.hasMVar then instantiateMVars x else pure x
+  let (X, Y, s) := (← inst A, ← inst B, ← inst o.s)
+  let p ← o.p.mapM inst
+  unless X.hasMVar || Y.hasMVar || s.hasMVar || p.any (·.hasMVar) do c.memo.modify (·.insert key (X, Y, { s, p }))
+  return { s, p }
 where
+  /-- `e` at `A ⟶ B` read once: `go` keeps what it read at `(e, ρ)`. -/
+  read (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := do
+    let e := e.consumeMData.headBeta
+    let fail {α : Type} (why : MessageData) : MetaM α := throwError "#rel_compile reify: `{c.d}`: {why}: {e}"
+    let at_ (x y : Lean.Expr) : MetaM Unit := do
+      unless ← isDefEq x y do fail m!"its object {← instantiateMVars y} is not {← instantiateMVars x}"
+    let tm (k : Name) (as : Array Lean.Expr) : Lean.Expr := mkAppN (mkConst k) as
+    -- a subterm whose Lean type is written `X ⟶ Y` (a call, an ascription) fixes the node's objects: they come from the
+    -- Lean term, never from what an enclosing node leaves open (`R \ S` of two calls)
+    if let (``Hom, #[X, Y]) := (← instantiateMVars (← inferType e)).consumeMData.getAppFnArgs then at_ A X; at_ B Y
+    if e.getAppFn == c.base then
+      let #[k, X, Y] := e.getAppArgs | fail "a read of the valuation with other than three arguments"
+      at_ A X; at_ B Y
+      let some j := (← instantiateMVars k).nat? | fail "a read of the valuation at no numeral slot"
+      return { s := tm ``Tm.var #[A, B, k], p := ← readSlot c.binds j X Y }
+    -- a variable bound by a `μ` or `ν` around the node: its slot
+    if let some (_, k, X, Y, _) := c.binds.find? (·.2.2.2.2 == e) then
+      at_ A X; at_ B Y
+      return { s := tm ``Tm.var #[A, B, mkNatLit k], p := ← readSlot c.binds k X Y }
+    -- `have x := v; b` is `b` with `v` for `x`: one term to the kernel, which unfolds the `have` (zeta)
+    if let .letE _ _ v b _ := e then return ← go c (b.instantiate1 v) A B
+    if let some pairs := litPairs? e then
+      return ← lit c.d c.ps (← c.objs) e A B pairs
+    let (f, as) := (e.getAppFn, e.getAppArgs)
+    -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
+    let some h := f.constName? | do
+      -- `fun x y => x > y`: its body unfolds (reducibly) to the order with its arguments swapped, so it is the converse of
+      -- `fun a b => a < b`, equal by `rfl`
+      if let some e' ← converse? e then
+        let o ← go c e' B A
+        return { s := tm ``Tm.conv #[B, A, o.s], p := ← cong (← mkAppM ``flip #[e']) [(3, o)] }
+      leaf c e A B fail
+    let ex ← Compile.explicit f as
+    -- equal siblings (`R × R`, `a ⊓ a`) take successive argument positions, not the first one twice
+    let kidsAt (kids : List (Lean.Expr × Out)) : List (Nat × Out) :=
+      (kids.foldl (fun (acc : List (Nat × Out)) (x, o) =>
+        acc ++ [((as.toList.zipIdx.find? fun (a, i) => a == x && !acc.any (·.1 == i)).elim as.size (·.2), o)]) [])
+    let node (s : Lean.Expr) (kids : List (Lean.Expr × Out)) : MetaM Out := do
+      return { s, p := ← cong e (kidsAt kids) }
+    if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
+      let M ← obj
+      if let some x := as[1]?.bind elObj? then at_ x M
+      -- a literal's table needs its objects closed: its sibling, read first, fixes the middle object
+      let (oa, ob) ← if (litPairs? a).isSome && (litPairs? b).isNone then do let ob ← go c b M B; pure (← go c a A M, ob)
+        else pure (← go c a A M, ← go c b M B)
+      node (tm ``Tm.comp #[A, M, B, oa.s, ob.s]) [(a, oa), (b, ob)]
+    if h == ``flip then if let a :: List.nil := ex then return ← do
+      let o ← go c a B A; node (tm ``Tm.conv #[B, A, o.s]) [(a, o)]
+    if h == ``Min.min then if let a :: b :: List.nil := ex then return ← do
+      let (oa, ob) := (← go c a A B, ← go c b A B); node (tm ``Tm.meet #[A, B, oa.s, ob.s]) [(a, oa), (b, ob)]
+    if h == ``Max.max then if let a :: b :: List.nil := ex then return ← do
+      let (oa, ob) := (← go c a A B, ← go c b A B); node (tm ``Tm.join #[A, B, oa.s, ob.s]) [(a, oa), (b, ob)]
+    if h == ``SDiff.sdiff then if let a :: b :: List.nil := ex then return ← do
+      let (oa, ob) := (← go c a A B, ← go c b A B); node (tm ``Tm.diff #[A, B, oa.s, ob.s]) [(a, oa), (b, ob)]
+    if h == ``Bot.bot then if let List.nil := ex then
+      return { s := tm ``Tm.zero #[A, B] }
+    -- `⊤` is `top` onto all of `B`: its clause is `⊤ ≫ 𝟙`, which Mathlib's `comp_eq` reads as `⊤`
+    if h == ``Top.top then if let List.nil := ex then return ← do
+      let s := tm ``Tm.top #[A, B, tm ``Tm.id #[B]]
+      -- one constant for the type and the proof: a second fresh copy leaves the proof's universe levels unassigned
+      let law ← mkConstWithFreshMVarLevels ``Relation.comp_eq
+      let (ms, _, ty) ← forallMetaTelescope (← inferType law)
+      let some (_, _, r) := ty.eq? | fail "Relation.comp_eq is no equation"
+      at_ r e
+      return { s, p := some (← instantiateMVars (mkAppN law ms)) }
+    if h == ``Eq then if let List.nil := ex then
+      at_ A B; return { s := tm ``Tm.id #[A] }
+    if h == ``Rel.Core.Rel.rpair then if let a :: b :: List.nil := ex then return ← do
+      let (X, Y) := (← obj, ← obj)
+      at_ (mkApp2 (mkConst ``Obj.prod) X Y) B
+      let (oa, ob) := (← go c a A X, ← go c b A Y)
+      node (tm ``Tm.pair #[A, X, Y, oa.s, ob.s]) [(a, oa), (b, ob)]
+    if h == ``Rel.Core.Rel.graph then if let g :: List.nil := ex then return ← do
+      let X ← obj
+      if g.isAppOf ``Prod.fst then
+        at_ (mkApp2 (mkConst ``Obj.prod) B X) A; return { s := tm ``Tm.outl #[B, X] }
+      if g.isAppOf ``Prod.snd then
+        at_ (mkApp2 (mkConst ``Obj.prod) X B) A; return { s := tm ``Tm.outr #[X, B] }
+      if g.isAppOf ``Sum.inl then
+        at_ (mkApp2 (mkConst ``Obj.sum) A X) B; return { s := tm ``Tm.inl #[A, X] }
+      if g.isAppOf ``Sum.inr then
+        at_ (mkApp2 (mkConst ``Obj.sum) X A) B; return { s := tm ``Tm.inr #[X, A] }
+      -- `α` of a polynomial `F`, written `graph (PF.initial F).alpha` or `graph F.alpha`, is `Tm.alpha F`: its meaning
+      -- `alphaDen` is that graph at a concrete `F` (`PF.alphaDen_initial`, the cast `rfl`)
+      let pf? : Option Lean.Expr := match g.consumeMData.getAppFnArgs with
+        | (``Rel.Core.InitialAlgebra.alpha, xs) => match xs.back?.map (·.consumeMData.getAppFnArgs) with
+          | some (``Rel.Lang.PF.initial, #[F]) => some F
+          | _ => none
+        | (``Rel.Lang.PF.alpha, #[F]) => some F
+        | _ => none
+      if let some F := pf? then
+        let fx := mkApp (mkConst ``Obj.fix) F
+        let FA ← mkAppM ``Rel.Lang.PF.app #[F, .lam `_ (mkConst ``Nat) fx .default]
+        at_ fx B; at_ FA A
+        let s := tm ``Tm.alpha #[FA, F, ← mkEqRefl FA]
+        let law := mkApp2 (mkConst ``Rel.Lang.PF.alphaDen_initial) F (← mkEqRefl (mkApp (mkConst ``Obj.El) FA))
+        return { s, p := some (← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FA, fx, s]) e)) }
+      leaf c e A B fail
+    if h == ``Rel.Lang.lamDen then if let r :: List.nil := ex then return ← do
+      let X ← obj
+      at_ (mkApp (mkConst ``Obj.arr) X) B
+      let o ← go c r A X
+      node (tm ``Tm.lam #[A, X, o.s]) [(r, o)]
+    if h == ``Rel.Lang.memDen then if let List.nil := ex then
+      at_ (mkApp (mkConst ``Obj.arr) B) A; return { s := tm ``Tm.mem #[B] }
+    if h == ``Rel.Lang.foldDen then if let z :: S :: List.nil := ex then return ← do
+      let E ← obj
+      at_ (mkApp (mkConst ``Obj.arr) E) A
+      let (oz, oS) := (← go c z B B, ← go c S (mkApp2 (mkConst ``Obj.prod) B E) B)
+      node (tm ``Tm.fold #[E, B, oz.s, oS.s]) [(z, oz), (S, oS)]
+    if h == ``Rel.Lang.foldrDen then if let z :: S :: List.nil := ex then return ← do
+      let E ← obj
+      at_ (mkApp (mkConst ``Obj.arr) E) A
+      let (oz, oS) := (← go c z B B, ← go c S (mkApp2 (mkConst ``Obj.prod) E B) B)
+      node (tm ``Tm.foldr #[E, B, oz.s, oS.s]) [(z, oz), (S, oS)]
+    if h == ``Rel.Lang.ldivDen then if let R :: S :: U :: V :: List.nil := ex then return ← do
+      let X ← obj
+      let (oR, oS, oU, oV) := (← go c R X A, ← go c S X B, ← go c U A A, ← go c V B B)
+      node (tm ``Tm.ldiv #[X, A, B, oR.s, oS.s, oU.s, oV.s]) [(R, oR), (S, oS), (U, oU), (V, oV)]
+    if h == ``Rel.Lang.rdivDen then if let R :: S :: U :: V :: List.nil := ex then return ← do
+      let X ← obj
+      let (oR, oS, oU, oV) := (← go c R A X, ← go c S B X, ← go c U A A, ← go c V B B)
+      node (tm ``Tm.rdiv #[A, B, X, oR.s, oS.s, oU.s, oV.s]) [(R, oR), (S, oS), (U, oU), (V, oV)]
+    -- `R / S`, `R \ S` are `Tm.rdiv`, `Tm.ldiv` cut to `𝟙` (`Tm.rdiv_den_id`): read before the word's definition unfolds to a lambda
+    if h == ``Rel.Core.Rel.rdiv then if let R :: S :: List.nil := ex then return ← do
+      let X ← obj
+      let (oR, oS) := (← go c R A X, ← go c S B X)
+      let law := mkAppN (mkConst ``Tm.rdiv_den_id) #[c.ρ, A, B, X, oR.s, oS.s]
+      return { s := tm ``Tm.rdiv #[A, B, X, oR.s, oS.s, tm ``Tm.id #[A], tm ``Tm.id #[B]], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
+    if h == ``Rel.Core.Rel.ldiv then if let R :: S :: List.nil := ex then return ← do
+      let X ← obj
+      let (oR, oS) := (← go c R X A, ← go c S X B)
+      let law := mkAppN (mkConst ``Tm.ldiv_den_id) #[c.ρ, X, A, B, oR.s, oS.s]
+      return { s := tm ``Tm.ldiv #[X, A, B, oR.s, oS.s, tm ``Tm.id #[A], tm ``Tm.id #[B]], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
+    -- `R × S` is the definition `⟨π₁R, π₂S⟩` (`Tm.prod`), equal by `Tm.prod_den`
+    if h == ``Rel.Core.Rel.rprodMap then if let R :: S :: List.nil := ex then
+      let (X, Y, Z, W) := (← obj, ← obj, ← obj, ← obj)
+      at_ (mkApp2 (mkConst ``Obj.prod) X Z) A; at_ (mkApp2 (mkConst ``Obj.prod) Y W) B
+      let (oR, oS) := (← go c R X Y, ← go c S Z W)
+      let law := mkAppN (mkConst ``Tm.prod_den) #[c.ρ, X, Y, Z, W, oR.s, oS.s]
+      return { s := tm ``Tm.prod #[X, Y, Z, W, oR.s, oS.s], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
+    -- `F(R)` of a polynomial `F` (`(PF.relator F).map R`, as a fold's body `hyloStep` writes it) is `PF.map PF.tmAlg F`
+    -- at `R` in every `X` place: equal by `PF.map_den_cast`, the casts `rfl` at a concrete `F`
+    if h == ``Rel.Core.MonoRelator.map then if let #[_, _, M, _, _, R] := as then
+      if let (``Rel.Core.Relator.toMonoRelator, #[_, _, P]) := M.consumeMData.getAppFnArgs then
+        if let (``Rel.Lang.PF.relator, #[b, F]) := P.consumeMData.getAppFnArgs then return ← do
+          let (X, Y) := (← obj, ← obj)
+          let o ← go c R X Y
+          let (X, Y) := (← instantiateMVars X, ← instantiateMVars Y)
+          let lam (t : Lean.Expr) : Lean.Expr := .lam `_ (mkConst ``Nat) t .default
+          let (FX, FY) := (← mkAppM ``Rel.Lang.PF.app #[F, lam X], ← mkAppM ``Rel.Lang.PF.app #[F, lam Y])
+          at_ FX A; at_ FY B
+          let s ← mkAppM ``Rel.Lang.PF.map #[mkConst ``Rel.Lang.PF.tmAlg, F, lam o.s]
+          let el (Z : Lean.Expr) : MetaM Lean.Expr := mkEqRefl (mkApp (mkConst ``Obj.El) Z)
+          let law := mkAppN (mkConst ``Rel.Lang.PF.map_den_cast) #[b, F, X, Y, o.s, c.ρ, ← el FX, ← el FY]
+          let e' := mkAppN f (as.set! 5 (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s]))
+          let law ← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FX, FY, s]) e')
+          return { s, p := some (← trans? law (← cong e (kidsAt [(R, o)]))) }
+    -- a universe `range lo hi` is the `i64` run `Gen.range` read as `uni`, its rows decided (`uni_range_run`)
+    if h == ``Rel.Prog.range then if let lo :: hi :: List.nil := ex then return ← do
+      let (some l, some u) := ((← instantiateMVars lo).int?, (← instantiateMVars hi).int?) | fail "its bounds are no integer literals"
+      unless l ≤ u do fail "an empty range"
+      let N := mkNatLit (u - l + 1).toNat
+      let hw ← mkDecideProof (← mkEq (← mkAppM ``Option.isSome #[mkApp (mkConst ``QAtomicType.width) (mkConst ``QAtomicType.i64)])
+        (mkConst ``Bool.true))
+      let w := toExpr (Int64.ofInt l).toUInt64
+      let U ← mkAppM ``Prod.fst #[mkAppN (mkConst ``Gen.range) #[mkConst ``QAtomicType.i64, mkApp (mkConst ``USize.ofNat) N, w, hw]]
+      -- `Tm.uni` at the objects of the node: `Vals ?A n` against `Arr i64 n` names no `?A`
+      let (ms, _, r) ← forallMetaTelescope (← inferType (mkConst ``Tm.uni))
+      unless (← isDefEq r (mkApp2 (mkConst ``Tm) A A)) && (← isDefEq ms.back! U) do fail m!"its run {U} is no universe of {A}"
+      return { s := ← instantiateMVars (mkAppN (mkConst ``Tm.uni) ms), p := some (← decideArgs (mkApp2 (mkApp3 (mkConst ``uni_range_run) N w hw) lo hi)) }
+    -- `μX : φ`, `νX : φ`: `φ` read under a binder, before the `Rel.Core` definitions unfold below
+    if h == ``Rel.Core.Rel.mu || h == ``Rel.Core.Rel.nu then if let φ :: List.nil := ex then
+      return ← fix c (h == ``Rel.Core.Rel.mu) φ A B fail
+    -- `fam fun i => φ` (`f⟪F⟫`, §e): `φ` read over families, its call lifted (`fam`)
+    if h == ``Rel.Prog.fam then if let some G := as.back? then return ← fam c e G A B fail
+    if let some src := c.srcs.find? h then return ← call c e src A B fail
+    if c.leaves.contains h then return ← leaf c e A B fail
+    -- a word of the language (`@[rel law]`), of a program or of the allegory core (`Core.Rel.junc` is `inl° ≫ R ⊔ …`)
+    -- is read as its definition: its body is the syntax tree
+    let env ← getEnv
+    let mod := ((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule
+    if isRel env h || (relModExt.getState env).contains mod || (`Rel.Core).isPrefixOf mod then
+      if let some b ← unfoldDefinition? e then return ← go c b A B
+    -- a reducible abbreviation (`π₁ := graph Prod.fst`) is read as what it abbreviates
+    if (← getReducibilityStatus h) == .reducible then
+      if let some b ← unfoldDefinition? e then return ← go c b A B
+    fail "no constructor of `Tm`, row law or definition reads it"
   /-- `μX : φ` (`least`) or `νX : φ` at `A ⟶ B`: `φ X` read with `X` at the fresh slot `k` (`ρ.bind k X`), its proof
       closed under `funext`. `ν`'s bound `S` is the meet of the top-level conjuncts of `φ X` free of `X`, as the
       elaborator's `Pre.bound` takes it, and `φ X ≤ S` absorbs it (`Tm.den_nu`). -/
@@ -1427,7 +1452,7 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
           | throwError "#rel_compile reify: `{d}`: its parameter {p} is no relation `X ⟶ Y`"
         return mkApp3 ρ (mkNatLit k) X Y
       let e := body.replaceFVars pars slots.toArray
-      let o ← go { d, ρ, base := ρ, next := pars.size, srcs, leaves, ps, objs } e A B
+      let o ← go { d, ρ, base := ρ, next := pars.size, srcs, leaves, ps, objs, memo := ← IO.mkRef {} } e A B
       let s ← instantiateMVars o.s
       if s.hasExprMVar then throwError "#rel_compile reify: `{d}`: no object of the term {s} is fixed by the Lean term"
       let sv ← mkLambdaFVars fixed s
