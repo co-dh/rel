@@ -1745,6 +1745,9 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
         | .ok p => pure p
         | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
       | none => pure p
+    -- a definition the read's term runs closed and its plan only on keys would leave the program without its table
+    if p.2.2.dem Dem.empty [] && !(w.2.2.dem Dem.empty []) then
+      throwError "#rel_compile: `{x}`: its plan needs keys at {demLeaves ctors p}, where the read's term runs closed"
     if let some h := log then
       let pl := heads p
       h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"

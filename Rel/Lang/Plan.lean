@@ -85,6 +85,7 @@ theorem Tm.uni_coref (ρ : Val) {A : Obj} {m : USize} (u : Vals A m) : ∀ x y, 
 
 /-- A coreflexive the plan reads as a universe, with the term a division runs it as (`GenK.ldiv` runs its universes with
     no demand): `uni` as itself, `U × V` as its closed universe `Tm.prodUni` (`Tm.prodUni_den`). -/
+-- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
 def Tm.uniRun : {X : Obj} → (t : Tm X X) →
     Option (Σ' W : Tm X X, PLift ((∀ ρ, W.den ρ = t.den ρ ∧ ∀ x y, t.den ρ x y → x = y) ∧ (t.WF → W.WF)))
   | _, .uni u => some ⟨.uni u, ⟨fun ρ => ⟨rfl, Tm.uni_coref ρ u⟩, fun h => h⟩⟩
@@ -777,6 +778,7 @@ theorem Tm.testMeet_side {A B : Obj} (R t : Tm A B) (h : t.WF) (ρ : Val) :
 
 /-- `π₁t ∩ π₂` (`cor(t)`'s argument) as `τ(t) ≫ π₂` where `t` divides (`Tm.divs`): the pairs in demand run the
     division's pair test, where the meet would run the division on its left side alone, which no universe bounds. -/
+-- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
 def Tm.testMeet (side : Bool) : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (t.WF → (∀ ρ, u.den ρ = t.den ρ) ∧ u.WF))
   | _, _, .meet (.comp .outl t) .outr =>
     if t.divs then some ⟨.comp t.test .outr, fun h => ⟨fun ρ => by
