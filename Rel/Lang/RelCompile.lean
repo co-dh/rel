@@ -1724,6 +1724,12 @@ where
       (← mkEq (mkAppN (mkConst ``Tm.den) #[c.ρ, A, B, s]) (mkAppN (mkConst ``Tm.den) #[val, A, B, b]))
     return { s, p := some (← mkEqTrans unf (← trans? law (← cong e kids))) }
 
+/-- What the theorem `d.src` read: the constant `s` its `Tm.den ρ s = d` names, whichever program read `d` first. -/
+meta def srcOf (i : ConstantInfo) : MetaM Src := do
+  let some (_, l, _) := (← forallTelescope i.type fun _ t => pure t).eq? | throwError "#rel_compile reify: {i.name} is no equation"
+  let some s := l.getAppArgs.back?.bind (·.getAppFn.constName?) | throwError "#rel_compile reify: {i.name} states no `Tm.den ρ s = …` of a constant `s`"
+  return { s, src := i.name }
+
 /-- The definition `d` read: `(n.d.s, n.d.defs, d.src)` added, `n.d.s : ∀ objects, Tm A B` its body's term, its calls
     keys of the table `n.d.defs : ∀ objects, Defs`, and `d.src : ∀ objects ρ, Callee.Tab ρ.δ (n.d.defs …) →
     (n.d.s …).den ρ = d … (ρ 0 X₀ Y₀) …`, its parameter `k : Xₖ ⟶ Yₖ` read at the slot `ρ k Xₖ Yₖ`. -/
@@ -1734,9 +1740,7 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
   let srcName := d ++ `src
   -- a definition two programs of a file share (`U` of `prog1` and `prog2`) is read once: its term the one `d.src` names
   if let some ci := (← getEnv).find? srcName then
-    let some (_, l, _) := (← forallTelescope ci.type fun _ t => pure t).eq? | throwError "#rel_compile reify: {srcName} is no equation"
-    let some s := l.getAppArgs.back?.bind (·.getAppFn.constName?) | throwError "#rel_compile reify: {srcName} states no `Tm.den ρ s = …` of a constant `s`"
-    return { s, src := srcName }
+    return ← srcOf ci
   lambdaTelescope i.value fun xs body => do
     let t ← instantiateForall i.type xs
     let (``Hom, #[A, B]) := t.consumeMData.getAppFnArgs | throwError "#rel_compile reify: `{d}`: its type {t} is no `A ⟶ B`"
@@ -1887,28 +1891,26 @@ meta partial def heads : Res → List String
   | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call c _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
     ++ t.inner.flatMap heads
 
-/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` reified as `n.x.s` runs
-    `(n.x.s).plan`, the term `x.den` is about, closed on its source's universe where the read closes its own
+/-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x`, `lean x` the Lean one, runs `s.plan`,
+    `s` its reified term (`srcOf`), the term `x.den` is about, closed on its source's universe where the read closes its own
     (`closeRes`); one reify does not read keeps the read's term. A plan that still needs keys computes no whole table:
     it joins the read's keyed definitions, since no universe is supplied that the source does not write (owner G).
     `REL_PLAN_DIFF=<file>` (measurement, temporary): each definition's run term against the read's, and its demand. -/
-meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
+meta def planRun (n : Name) (r : Expand.Read) (lean : String → Option Name) : MetaM Expand.Read := do
   let (ds, pr, cs, th, objs, os, io, ks, dens, srcs, D) := r
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
   -- the closed definitions' tables as one, each key once at its last place, so each entry's calls stay after it
   -- (`Defs.wf`), planned once (`Defs.planAt`): what every term is planned against and the program's code reads
-  let tabs ← ds.filterMapM fun (x, _) => do
-    let t := Parse.constOf n x ++ `defs
-    unless (← getEnv).contains t do return none
-    some <$> unsafe evalExpr Defs (mkConst ``Defs) (mkConst t)
+  let env ← getEnv
+  let read ← ds.filterMapM fun (x, _) => ((lean x).bind (env.find? <| · ++ `src)).mapM fun i => return (x, (← srcOf i).s)
+  let tabs ← read.mapM fun (_, s) => unsafe evalExpr Defs (mkConst ``Defs) (mkConst (s.getPrefix ++ `defs))
   let P := Defs.planAt <| (tabs.flatten ++ D).foldr (fun e acc => if acc.any (fun e' => e'.c == e.c && e'.os == e.os) then acc else e :: acc) []
   let cd := P.dem
   -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
   let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
-    let s := Parse.constOf n x ++ `s
-    unless (← getEnv).contains s do return (x, w)
+    let some s := read.lookup x | return (x, w)
     let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
       | throwError "#rel_compile: `{x}` is closed, but {s} is no closed term `Tm A B`"
     let e := mkApp4 (mkConst ``Sigma.mk [0, 0]) o' (Expand.sigM ``Tm) A (mkApp4 (mkConst ``Sigma.mk [0, 0]) o'
@@ -2026,7 +2028,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     let plan := rel_compile.plan.get (← getOptions) || (← IO.getEnv "REL_PLAN_ALL").isSome
     Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := fun n r => do
       gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
-      if plan then Reify.planRun n r else pure r)
+      if plan then Reify.planRun n r fun x => keep.find? (short · == x) else pure r)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
     for (c, why) in ← gaps.get do
       -- only a closed definition owes `c.den` (`homGeneric?`, the test `own` counts): a generic one gets it at its instances
