@@ -1,6 +1,7 @@
 module
 
 public import Rel.Lang.Plan
+public import Rel.Lang.GenSound
 
 @[expose] public section
 
@@ -154,5 +155,23 @@ theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.un
     Callee.Tab (Defs.den N) S.planAt ∧ Callee.Tab (Defs.den N) S :=
   have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ Defs.unslot_tab (Defs.den_get hN))
   ⟨hT, (Defs.planAt_tab hS).1 hT⟩
+
+-- `cbv` evaluates arguments first: a literal's column is data no term pass reads, so it stays as written
+attribute [cbv_opaque] Gen.atom Gen.range Gen.opt Gen.pairV Gen.arrV Gen.setV Gen.nonEmptyV Gen.vecV Gen.bagV Gen.sumV
+  Gen.optV Gen.oneV Gen.relV
+
+/-- **A program's run is its definition's relation**: `nt` a term the program runs under its emitted table `N`, `t` and
+    `P` the term and the table `n.c.den` states `X` of, equal to them with the slots put back. The table the run returns
+    is `WF` and is `X`: `N`'s own meaning reads `P` (`Defs.unslot_tab` at `Defs.den_get`), so no premise on a valuation
+    is left. -/
+theorem Code.run_rep {N P : Defs} (hN : Defs.wf N = true) (hg : ∀ e ∈ N, e.t.GenHyp) (hP : N.unslot = P) {A B : Obj}
+    {nt t : Tm A B} (hn : nt.GenHyp) (ht : nt.unslot N.slots false = t) {X : _root_.Rel A.El B.El}
+    (hd : ∀ ρ : Val, Callee.Tab ρ.δ P → t.den ρ = X) {T : Tab A B}
+    (h : (nt.gen (Code.ofDefs N hN)).runE {} = .ok T) : T.WF ∧ Rep.rep T = X := by
+  have hs := Code.ofDefs_sound N hN hg
+  have hl := Defs.den_get hN
+  have e : nt.den (Val.empty (Defs.den N)) = X :=
+    ((nt.unslot_den (Defs.slots_den hl) false _ rfl).1.symm.trans (by rw [ht])).trans (hd _ (hP ▸ Defs.unslot_tab hl))
+  exact Rel.Rel.runE_empty (fun K hK => e ▸ Tm.gen_sound nt _ _ hn hs K hK) (nt.gen_wf _ hs.2) h
 
 end Rel.Lang

@@ -58,6 +58,10 @@ example := total.den
 example := six.den
 example := @twice.den
 
+-- the table each definition runs to is its relation, with no premise left on a valuation
+example : ∀ T, prog.above = .ok T → T.WF ∧ Rep.rep T = prog.above.rel := prog.above.sound
+example : ∀ T, prog.six = .ok T → T.WF ∧ Rep.rep T = prog.six.rel := prog.six.sound
+
 -- refused: `Relation.TransGen` is no Rel vocabulary, by the linter and by `#rel_compile`, each naming `bad`
 /--
 error: `Rel.Lang.TestRelCompile.bad`: its body uses [Relation.TransGen], which are not Rel vocabulary: a Rel term is built from Rel constants, Core class-level definitions, `≫ ° ⊓ ⊔ ≤ ⊥ ⊤ - / \ ᶜ 𝟙` and the connectives
