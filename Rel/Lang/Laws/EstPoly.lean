@@ -23,7 +23,10 @@ theorem mapDen_exists (T : _root_.Rel (Obj.El A) (Obj.El B)) (l : List A.El) (h 
 def RotMoves {α : Type} (xs ys : List α) : Prop :=
   (∃ a as, xs = a :: as ∧ ys = as ++ [a]) ∨ xs = ys ∨ ∃ bs c, xs = bs ++ [c] ∧ ys = c :: bs
 
-theorem Tm.rotMoves_den (ρ : Val) {B : Obj} {os : List Obj} (xs ys : Obj.El (.arr B)) :
+theorem Tm.rotMoves_den (ρ : Val) {B : Obj} {os : List Obj}
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.up os _ _ [] (Tm.upBody B)]
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.down os _ _ [] (Tm.downBody B os)]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.last os _ _ [] (.comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr)] (xs ys : Obj.El (.arr B)) :
     Tm.den ρ (((Tm.upCall B os).join .id).join (Tm.downCall B os)) xs ys ↔ RotMoves xs ys := by
   simp only [Tm.den, Pi.sup_apply, sup_Prop_eq, Tm.upCall_den, Tm.downCall_den, RotMoves, or_assoc]
 
@@ -31,7 +34,8 @@ theorem RotMoves.length_eq {α : Type} {xs ys : List α} (h : RotMoves xs ys) : 
   rcases h with ⟨a, as, rfl, rfl⟩ | rfl | ⟨bs, c, rfl, rfl⟩ <;> simp
 
 /-- `dom(Λ(up)) = 𝟙`: `up` rotates, so each array has one image. -/
-theorem Tm.upDom_den {A : Obj} {os : List Obj} (ρ : Val) :
+theorem Tm.upDom_den {A : Obj} {os : List Obj} (ρ : Val)
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.up os _ _ [] (Tm.upBody A)] :
     (Tm.dom (Tm.upCall A os).lam.toSet).den ρ = (Tm.id (A := .arr A)).den ρ := by
   rw [Tm.dom_lam_toSet]
   refine Tm.lamDom_of_bound ρ _ (fun xs => [xs.tail ++ xs.take 1]) fun xs b h => ?_
@@ -39,7 +43,9 @@ theorem Tm.upDom_den {A : Obj} {os : List Obj} (ρ : Val) :
   simp
 
 /-- `dom(Λ(down)) = 𝟙`: `down` rotates, so each array has one image. -/
-theorem Tm.downDom_den {A : Obj} {os : List Obj} (ρ : Val) :
+theorem Tm.downDom_den {A : Obj} {os : List Obj} (ρ : Val)
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.down os _ _ [] (Tm.downBody A os)]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.last os _ _ [] (.comp (A := .arr A) (B := .prod (.arr A) A) (.prim (rowOf "unsnoc")) .outr)] :
     (Tm.dom (Tm.downCall A os).lam.toSet).den ρ = (Tm.id (A := .arr A)).den ρ := by
   rw [Tm.dom_lam_toSet]
   refine Tm.lamDom_of_bound ρ _ (fun xs => [xs.reverse.take 1 ++ xs.dropLast]) fun xs b h => ?_
@@ -47,7 +53,10 @@ theorem Tm.downDom_den {A : Obj} {os : List Obj} (ρ : Val) :
   simp
 
 /-- Every member of a `moves` set is as long as the row it moves. -/
-theorem Tm.moves_length (ρ : Val) {B : Obj} {os : List Obj} {x : Obj.El (.arr B)} {xss : Obj.El (.arr (.arr B))}
+theorem Tm.moves_length (ρ : Val) {B : Obj} {os : List Obj}
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.up os _ _ [] (Tm.upBody B)]
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.down os _ _ [] (Tm.downBody B os)]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.last os _ _ [] (.comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr)] {x : Obj.El (.arr B)} {xss : Obj.El (.arr (.arr B))}
     (h : (((Tm.upCall B os).join .id).join (Tm.downCall B os)).lam.den ρ x xss) : ∀ ys ∈ xss, ys.length = x.length :=
   fun ys hys => (((Tm.rotMoves_den ρ x ys).1 ((((lamDen_iff _ _ _).1 h).2 ys).1 hys))).length_eq
 
@@ -71,14 +80,14 @@ def Tm.transCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Ob
   .arg (.call [k] c cv os (Tm.fromSet (.fold (Tm.ran (Tm.closedNil (.set B))) (Tm.transStep (.var k))))) (Tm.transE B)
 
 theorem Tm.transCall_iff (ρ : Val) (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj)
+    [hc : Callee.Holds ρ.δ c os _ _ [k] (Tm.fromSet (.fold (Tm.ran (Tm.closedNil (.set B))) (Tm.transStep (.var k))))]
     (s : (Obj.set (.arr B)).El) (zs : (Obj.arr (.set B)).El) :
     (Tm.transCall k c cv os B).den ρ s zs ↔
       foldDen ((Tm.ran (Tm.closedNil (.set B))).den ρ) ((Tm.transStep (Tm.transE B)).den ρ) (Obj.elems s) zs := by
-  change (Tm.fromSet (.fold (Tm.ran (Tm.closedNil (.set B))) (Tm.transStep (.var k)))).den
-    (Val.empty.bind k ((Tm.transE B).den ρ)) s zs ↔ _
+  simp only [Tm.transCall, Tm.den, Tm.argDen]; rw [hc.has]
   rw [Tm.fromSet_iff]
   simp only [Tm.transStep, Tm.ran, Tm.dom, Tm.nil, Tm.den, Tm.argDen]
-  simp [Val.bind_apply, Tm.collect, Tm.toSet, Tm.den]
+  simp [Val.args, Val.bind, Tm.collect, Tm.den]
 
 /-- The columns contain the entries at each position of the rows. -/
 def TransCols (yss : List (List B.El)) (zs : List (Obj.set B).El) : Prop :=
@@ -250,7 +259,16 @@ theorem Tm.transFold_iff (ρ : Val) (n : Nat) (yss : List (List B.El)) (hn : ∀
 /-- **`transLax`** as the program elaborates it, `S` the variable `0`: `moves P(F(S)) trans ≤ moves trans F(P(S))`; on
     the range of `moves` the rows have one length, so `trans` is the columns (`Tm.transFold_iff`). -/
 theorem Tm.transLax_den {A B : Obj} {os os' : List Obj} {k₁ k₂ k₃ : Nat} {c₁ c₂ c₃ : Lean.Name}
-    {cv₁ cv₂ cv₃ : Option Lean.Name} {os₁ os₂ os₃ : List Obj} (ρ : Val) :
+    {cv₁ cv₂ cv₃ : Option Lean.Name} {os₁ os₂ os₃ : List Obj} (ρ : Val)
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.up os _ _ [] (Tm.upBody A)]
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.down os _ _ [] (Tm.downBody A os)]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.last os _ _ [] (.comp (A := .arr A) (B := .prod (.arr A) A) (.prim (rowOf "unsnoc")) .outr)]
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.up os' _ _ [] (Tm.upBody A)]
+    [Callee.Holds ρ.δ `Rel.Programs.listFix.down os' _ _ [] (Tm.downBody A os')]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.last os' _ _ [] (.comp (A := .arr A) (B := .prod (.arr A) A) (.prim (rowOf "unsnoc")) .outr)]
+    [Callee.Holds ρ.δ c₁ os₁ _ _ [k₁] (Tm.pBody (.var k₁ : Tm (.arr A) (.arr B)) (.comp .id (.var k₁)))]
+    [Callee.Holds ρ.δ c₂ os₂ _ _ [k₂] (Tm.fromSet (.fold (Tm.ran (Tm.closedNil (.set B))) (Tm.transStep (.var k₂))))]
+    [Callee.Holds ρ.δ c₃ os₃ _ _ [k₃] (Tm.fromSet (.fold (Tm.ran (Tm.closedNil (.set A))) (Tm.transStep (.var k₃))))] :
     LE.le
       (Tm.den ρ (((((Tm.upCall A os).join .id).join (Tm.downCall A os)).lam.toSet.comp
           (Tm.pCall k₁ c₁ cv₁ os₁ ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B)))).comp
@@ -322,6 +340,8 @@ abbrev Tm.nonEmptyMap {A B C : Obj} (S : Tm B C) : Tm (.sum A (.prod A B)) (.sum
     the program elaborates a one-argument fold on the `nonEmpty` view: `Tm.nonEmptyLax_den` at `[inl h, inr h] = h`. -/
 theorem Tm.nonEmptyLaxFold_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {h : Tm (.sum A (.prod A B)) B} {k : Tm (.sum A (.prod A B')) B'} {T : Tm B' B} (ρ : Val)
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)]
+    [Callee.Holds ρ.δ n' os' _ _ [2, 3] (Tm.fold1Body A B')]
     (hh : (Tm.comp (Tm.nonEmptyMap (A := A) T) h).den ρ ≤ (Tm.comp k T).den ρ) :
     (Tm.fold1Call n nv os (.comp .inl h) (.comp .inr h)).den ρ ≤
       (Tm.comp (Tm.fold1Call n' nv' os' (.comp .inl k) (.comp .inr k)) T).den ρ := by
@@ -356,7 +376,8 @@ theorem Tm.setifyLaxP_den {R : Tm A B} (ρ : Val) :
     have hiy : i < ys.length := by omega
     exact ⟨ys[i], (ht' _).2 (List.getElem_mem hiy), hm i hi hiy⟩
 
-theorem Tm.collectEst_den {R : Tm B B} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) :
+theorem Tm.collectEst_den {R : Tm B B} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
+    [Callee.Holds ρ.δ c os _ _ [k] (Tm.pBody (.var k : Tm (.set B) B) (.comp .id (.var k)))] :
     LE.le
       (((Tm.prim mapRow : Tm (.arr (.set B)) (.arr B)).arg (Tm.est (pairTest R)).fromSet).comp
         (Tm.est (pairTest R)) |>.den ρ)
@@ -399,7 +420,9 @@ theorem Tm.cpTotal_den {A B : Obj} (ρ : Val) :
 
 /-- The image of the partial algebra supplies the unique possible result of its power relator. -/
 theorem Tm.alImage_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa : List Obj}
-    (ρ : Val) :
+    (ρ : Val)
+    [Callee.Holds ρ.δ c os _ _ [k] (Tm.pBody (.var k : Tm (.sum A (.prod A (.arr A))) (.arr A)) (.comp .id (.var k)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty oa _ _ [] (Tm.dom (Tm.headAt (B := A)))] :
     let al := alTm A oa
     let p := Tm.pCall k c cv os al
     p.den ρ = (((Tm.mem.comp al).lam.toSet.fromSet).meet p).den ρ := by
@@ -425,7 +448,9 @@ theorem Tm.alImage_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa 
   · exact And.right
 
 theorem Tm.alImageLift_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os oa : List Obj}
-    (ρ : Val) :
+    (ρ : Val)
+    [Callee.Holds ρ.δ c os _ _ [k] (Tm.pBody (.var k : Tm (.sum A (.prod A (.arr A))) (.arr A)) (.comp .id (.var k)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty oa _ _ [] (Tm.dom (Tm.headAt (B := A)))] :
     let al := alTm A oa
     let p := Tm.pCall k c cv os al
     let cp := (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.arr A))).lam.toSet
@@ -436,16 +461,18 @@ theorem Tm.alImageLift_den {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os
   rw [Tm.fmap_den, Tm.fmap_den, Tm.den_comp_eq, Tm.den_comp_eq, Tm.alImage_den]
 
 /-- `(R×N(R)) (𝟙×nonEmpty) cons = (𝟙×nonEmpty) cons N(R)`: `cons` is natural and `N(R)` keeps a list non-empty. -/
-theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val) :
+theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ : Val)
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os _ _ [] (Tm.dom (Tm.headAt (B := A)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os' _ _ [] (Tm.dom (Tm.headAt (B := A')))] :
     Tm.den ρ ((((Tm.outl.comp R).pair (Tm.outr.comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R))).comp
       ((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.nonEmptyCall A' os')))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod A' (.arr A')) (.arr A'))) =
     Tm.den ρ ((((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.nonEmptyCall A os))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))).comp ((Tm.prim mapRow : Tm (.arr A) (.arr A')).arg R)) := by
-  have e : ∀ {X : Obj} {o : List Obj} (p : Obj.El (.prod X (.arr X))) z,
+  have e : ∀ {X : Obj} {o : List Obj} [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty o _ _ [] (Tm.dom (Tm.headAt (B := X)))] (p : Obj.El (.prod X (.arr X))) z,
       (((Tm.outl.comp Tm.id).pair (Tm.outr.comp (Tm.nonEmptyCall X o))).comp
         (Tm.prim (rowOf "cons") : Tm (.prod X (.arr X)) (.arr X))).den ρ p z ↔ z = p.1 :: p.2 ∧ 0 < p.2.length := by
-    intro X o p z
+    intro X o _ p z
     have := alTm_inr ρ (os := o) p.1 p.2 z
     simpa [alTm, Tm.den, flip, Function.flip_def, Core.Rel.inl, Core.Rel.inr,
       Core.Rel.graph] using this
@@ -475,6 +502,10 @@ theorem Tm.consNonEmpty_den {A A' : Obj} {os os' : List Obj} {R : Tm A A'} (ρ :
     being non-empty makes every tail of the set non-empty, and `P(α)` has an image for each candidate. -/
 theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os os₁ os₂ : List Obj}
     {R : Tm (.arr A) (.arr A)} (ρ : Val)
+    [Callee.Holds ρ.δ c os _ _ [k] (Tm.pBody (.var k : Tm (.sum A (.prod A (.arr A))) (.arr A)) (.comp .id (.var k)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os₁ _ _ [] (Tm.dom (Tm.headAt (B := A)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty.conv os₁ _ _ [] (Tm.dom (Tm.headAt (B := A)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os₂ _ _ [] (Tm.dom (Tm.headAt (B := A)))]
     (hmono : LE.le (Tm.den ρ (Tm.nonEmptyMap (A := A) R)) (Tm.den ρ (((alTm A os₁).comp R).comp (alConvTm A os₁)))) :
     LE.le (Tm.den ρ ((Tm.nonEmptyMap (A := A) (Tm.est (pairTest R)).fromSet).comp (alTm A os₁)))
       (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem (.arr A))).lam.toSet).comp
@@ -563,6 +594,9 @@ theorem Tm.alpha713Set_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean
     program opening listFix elaborates its `al`, `al°` to. -/
 theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
     {ca cc : Lean.Name} {cav ccv : Option Lean.Name} {aos cos : List Obj} {R : Tm A.L⁺ A.L⁺} (ρ : Val)
+    [Callee.Holds ρ.δ c os _ _ [k] (Tm.pBody (.var k : Tm (.sum A (.prod A A.L⁺)) A.L⁺) (.comp .id (.var k)))]
+    [hca : Callee.Holds ρ.δ ca aos _ _ [] (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A A.L⁺)) A.L⁺)]
+    [hcc : Callee.Holds ρ.δ cc cos _ _ [] (Tm.prim alphaNonEmptyConv : Tm A.L⁺ (.sum A (.prod A A.L⁺)))]
     (hmono : LE.le (Tm.den ρ (Tm.nonEmptyMap (A := A) R))
       (Tm.den ρ (((Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺).comp R).comp
         (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm A.L⁺ (.sum A (.prod A A.L⁺)))))) :
@@ -572,9 +606,9 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
         (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺))).comp
           (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
   have hal : ∀ x y, (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺).den ρ x y ↔
-      y = alphaNonEmptyEl x := fun x y => by simp only [Tm.den, Prim.den_alphaNonEmpty]; rfl
+      y = alphaNonEmptyEl x := fun x y => by simp only [Tm.den]; rw [hca.has]; simp only [Tm.den, Prim.den_alphaNonEmpty]; rfl
   have halc : ∀ y x, (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm A.L⁺ (.sum A (.prod A A.L⁺))).den ρ y x ↔
-      y = alphaNonEmptyEl x := fun y x => by simp only [Tm.den, Prim.den_alphaNonEmptyConv]; rfl
+      y = alphaNonEmptyEl x := fun y x => by simp only [Tm.den]; rw [hcc.has]; simp only [Tm.den, Prim.den_alphaNonEmptyConv]; rfl
   have hR : ∀ (a : A.El) (m x : A.L⁺.El), R.den ρ m x →
       R.den ρ (alphaNonEmptyEl (.inr (a, m))) (alphaNonEmptyEl (.inr (a, x))) := by
     intro a m x h

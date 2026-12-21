@@ -36,7 +36,7 @@ theorem Tm.nonEmptyBody_den {B : Obj} (ρ : Val) (xs ys : B.arr.El) :
     exact ⟨rfl, _, ⟨h, rfl⟩, h, rfl⟩
 
 /-- `nonEmpty` is the coreflexive of the non-empty lists, where the table holds its entry. -/
-theorem Tm.nonEmptyCall_den {B : Obj} {os : List Obj} (ρ : Val) [hc : Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.nonEmpty, os, [], _, _, Tm.dom (Tm.headAt (B := B))⟩]
+theorem Tm.nonEmptyCall_den {B : Obj} {os : List Obj} (ρ : Val) [hc : Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os _ _ [] (Tm.dom (Tm.headAt (B := B)))]
     (xs ys : B.arr.El) : (Tm.nonEmptyCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := by
   rw [Tm.nonEmptyCall, (Tm.call_den hc.has).1]; exact Tm.nonEmptyBody_den _ xs ys
 
@@ -57,7 +57,7 @@ def alConvTm (A : Obj) (os : List Obj) : Tm (.arr A) (.sum A (.prod A (.arr A)))
       ((Tm.outl.comp (Tm.id.comp Tm.id)).pair (Tm.outr.comp ((Tm.nonEmptyConvCall A os).comp Tm.id)))).comp Tm.inr)
 
 theorem Tm.nonEmptyConvCall_den {B : Obj} {os : List Obj} (ρ : Val)
-    [hc : Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.nonEmpty.conv, os, [], _, _, Tm.dom (Tm.headAt (B := B))⟩] (xs ys : B.arr.El) :
+    [hc : Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty.conv os _ _ [] (Tm.dom (Tm.headAt (B := B)))] (xs ys : B.arr.El) :
     (Tm.nonEmptyConvCall B os).den ρ xs ys ↔ ys = xs ∧ 0 < xs.length := by
   rw [Tm.nonEmptyConvCall, (Tm.call_den hc.has).1]; exact Tm.nonEmptyBody_den _ xs ys
 
@@ -67,7 +67,7 @@ theorem alTm_inl (ρ : Val) {A : Obj} {os : List Obj} (a : A.El) (y : List A.El)
     Core.Rel.inr, Core.Rel.graph, Core.Rel.rpair]
   simp [eq_comm]
 
-theorem alTm_inr (ρ : Val) {A : Obj} {os : List Obj} [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.nonEmpty, os, [], _, _, Tm.dom (Tm.headAt (B := A))⟩]
+theorem alTm_inr (ρ : Val) {A : Obj} {os : List Obj} [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os _ _ [] (Tm.dom (Tm.headAt (B := A)))]
     (a : A.El) (m y : List A.El) :
     (alTm A os).den ρ (Sum.inr (a, m)) y ↔ y = a :: m ∧ 0 < m.length := by
   simp only [alTm, Tm.den, Prim.den_tau, Prim.den_cons, Relation.Comp, Pi.sup_apply, sup_Prop_eq, flip, Function.flip_def, Core.Rel.inl,
@@ -75,8 +75,8 @@ theorem alTm_inr (ρ : Val) {A : Obj} {os : List Obj} [Callee.Holds ρ.δ ⟨`Re
   simp [Tm.nonEmptyCall_den, eq_comm]
   exact and_comm
 
-theorem alConvTm_iff (ρ : Val) {A : Obj} {os : List Obj} [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.nonEmpty, os, [], _, _, Tm.dom (Tm.headAt (B := A))⟩]
-    [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.nonEmpty.conv, os, [], _, _, Tm.dom (Tm.headAt (B := A))⟩] (y : List A.El) (x : (Obj.sum A (.prod A (.arr A))).El) :
+theorem alConvTm_iff (ρ : Val) {A : Obj} {os : List Obj} [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os _ _ [] (Tm.dom (Tm.headAt (B := A)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty.conv os _ _ [] (Tm.dom (Tm.headAt (B := A)))] (y : List A.El) (x : (Obj.sum A (.prod A (.arr A))).El) :
     (alConvTm A os).den ρ y x ↔ (alTm A os).den ρ x y := by
   rcases x with a | ⟨a, m⟩
   · rw [alTm_inl]
@@ -98,7 +98,7 @@ theorem toList_toNonEmpty_den {A : Obj} (ρ : Val) :
   exact ⟨fun ⟨_, hx, hy⟩ => Subtype.ext (hx.symm.trans hy), fun h => by cases h; exact ⟨xs.val, rfl, rfl⟩⟩
 
 /-- Recovering the non-empty proof and forgetting it keeps precisely the non-empty arrays. -/
-theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.nonEmpty, [A], [], _, _, Tm.dom (Tm.headAt (B := A))⟩] :
+theorem toNonEmpty_toList_den {A : Obj} (ρ : Val) [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty [A] _ _ [] (Tm.dom (Tm.headAt (B := A)))] :
     (Tm.comp (.prim toNonEmptyRow : Tm (.arr A) A.L⁺) (.prim toListRow : Tm A.L⁺ (.arr A))).den ρ =
       (Tm.nonEmptyCall A).den ρ := by
   change (Prim.den toNonEmptyRow (.arr A) A.L⁺ [] ≫ Prim.den toListRow A.L⁺ (.arr A) []) = _
@@ -140,7 +140,7 @@ def Tm.downCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
   Tm.call [] `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os (Tm.downBody B os)
 
 theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj}
-    [hc : Callee.Holds ρ.δ ⟨`Rel.Programs.listFix.up, os, [], _, _, Tm.upBody B⟩] (xs ys : Obj.El (.arr B)) :
+    [hc : Callee.Holds ρ.δ `Rel.Programs.listFix.up os _ _ [] (Tm.upBody B)] (xs ys : Obj.El (.arr B)) :
     (Tm.upCall B os).den ρ xs ys ↔ ∃ a as, xs = a :: as ∧ ys = as ++ [a] := by
   rw [Tm.upCall, (Tm.call_den hc.has).1]
   simp only [Tm.upBody, Tm.den, Relation.Comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat, Tm.cutLit_dropOne,
@@ -153,9 +153,8 @@ theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj}
     exact ⟨(as, [a]), ⟨⟨a, rfl⟩, a, ⟨by simp, by simp⟩, rfl⟩, rfl⟩
 
 theorem Tm.downCall_den (ρ : Val) {B : Obj} {os : List Obj}
-    [hc : Callee.Holds ρ.δ ⟨`Rel.Programs.listFix.down, os, [], _, _, Tm.downBody B os⟩]
-    [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.last, os, [], _, _,
-      .comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr⟩] (xs ys : Obj.El (.arr B)) :
+    [hc : Callee.Holds ρ.δ `Rel.Programs.listFix.down os _ _ [] (Tm.downBody B os)]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.last os _ _ [] (.comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr)] (xs ys : Obj.El (.arr B)) :
     (Tm.downCall B os).den ρ xs ys ↔ ∃ bs c, xs = bs ++ [c] ∧ ys = c :: bs := by
   rw [Tm.downCall, (Tm.call_den hc.has).1]
   simp only [Tm.downBody, Tm.den, Relation.Comp, Core.Rel.rpair, Prim.den_tau, Prim.den_cat, Tm.lastCall_den,

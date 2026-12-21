@@ -46,8 +46,7 @@ def Tm.sumTm (T : Tab .one (.atom .i64)) (Ut : Tm (.atom .i64) (.atom .i64)) : T
     (Tm.fold (Tm.ran (Tm.val T)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))).arg Ut
 
 theorem Tm.sumTm_den (ρ : Val) (T : Tab .one (.atom .i64)) (Ut : Tm (.atom .i64) (.atom .i64))
-    (hU : ∀ x y, Ut.den ρ x y → x = y) [hc : Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.sum, [], [0], _, _,
-      Tm.fold (Tm.ran (Tm.val T)) (Tm.cut2 (arithRow "plus") (Tm.var 0))⟩] :
+    (hU : ∀ x y, Ut.den ρ x y → x = y) [hc : Callee.Holds ρ.δ `Rel.Prelude.prelude.sum [] _ _ [0] (Tm.fold (Tm.ran (Tm.val T)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))] :
     (Tm.sumTm T Ut).den ρ = foldDen ((Tm.ran (Tm.val T)).den ρ) (arithDen .i64 Ew.add (Ut.den ρ)) := by
   simp only [Tm.sumTm, Tm.den, Tm.argDen]; rw [hc.has]; simp only [Val.args, Tm.den]
   have hv : Tm.den ⟨(Val.empty.bind 0 (Ut.den ρ)).v, ρ.δ⟩ (Tm.var 0 : Tm (.atom .i64) (.atom .i64)) = Ut.den ρ := rfl

@@ -1558,10 +1558,12 @@ theorem Tm.call_den {ρ : Val} {A B : Obj} {ks : List Nat} {c : Lean.Name} {cv :
     (Tm.call ks c cv os b).den ρ = b.den ⟨(Val.args ks []).v, ρ.δ⟩ ∧
       ∀ ss, (Tm.call ks c cv os b).argDen ρ ss = b.den ⟨(Val.args ks ss).v, ρ.δ⟩ := ⟨h [], h⟩
 
-/-- `Callee.Has` as an instance argument: a law reading a fixed entry takes it in `[…]`, so each law citing that law
-    passes it on by instance resolution, `simp` and `rw` included. -/
-class Callee.Holds (δ : Callee) (e : Entry) : Prop where
-  has : Callee.Has δ e
+/-- `δ` holds the entry at the key `(c, os)` at `A ⟶ B`, its arguments `ks` and body `t`: an instance argument
+    found by the key alone, `ks`, `t` filled from the instance and checked against the law's at default transparency, so
+    a table's literal body meets a law's named one (`Tm.fold1Body`), which a whole-entry key does not. -/
+class Callee.Holds (δ : Callee) (c : Lean.Name) (os : List Obj) (A B : Obj) (ks : outParam (List Nat))
+    (t : outParam (Tm A B)) : Prop where
+  has : Callee.Has δ ⟨c, os, ks, A, B, t⟩
 
 /-- Every call node of `t`, and of each body it holds, satisfies `P` as a table entry: `P = Callee.Has δ` is what a law
     reading a call through the body it carries relies on, `P = (· ∈ D)` what a well-formed table discharges it by. -/

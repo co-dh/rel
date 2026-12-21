@@ -86,7 +86,7 @@ theorem Tm.cfilterBody_iff {E C : Obj} (ρ : Val) (k d : Nat) :
 
 /-- A call of the program's `cfilter` given `X`, `Y`: `cfiltL` at `dom(X)`, `dom(Y)`. -/
 theorem Tm.cfilterCall_iff {E C : Obj} {k d : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
-    (hkd : k ≠ d) (ρ : Val) [hc : Callee.Holds ρ.δ ⟨c, os, [k, d], _, _, Tm.cfilterBody E C k d⟩] (X Y : Tm E C)
+    (hkd : k ≠ d) (ρ : Val) [hc : Callee.Holds ρ.δ c os _ _ [k, d] (Tm.cfilterBody E C k d)] (X Y : Tm E C)
     (xs ys : List E.El) : (((Tm.call [k, d] c cv os (Tm.cfilterBody E C k d)).arg X).arg Y).den ρ xs ys ↔
       cfiltL (fun x => ∃ c, X.den ρ x c) (fun x => ∃ c, Y.den ρ x c) xs ys := by
   have hk : Val.args [k, d] [⟨_, _, X.den ρ⟩, ⟨_, _, Y.den ρ⟩] k E C = X.den ρ := Val.bind_apply _ _ _ rfl rfl
@@ -133,8 +133,8 @@ theorem cfiltL_zip {α β : Type} (P : α → β → Prop) (K D : β → Prop) :
     cfilter(p K, p D)`: `p` the variable 0, the tests `K`, `D` the variables 1, 2; `cfilter` the program's call node. -/
 theorem Tm.filterPointfree_den {A B C : Obj} {k d k' d' : Nat} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
     {os os' : List Obj} (hkd : k ≠ d := by decide) (hkd' : k' ≠ d' := by decide) (ρ : Val)
-    [Callee.Holds ρ.δ ⟨c, os, [k, d], _, _, Tm.cfilterBody (.prod A B) C k d⟩]
-    [Callee.Holds ρ.δ ⟨c', os', [k', d'], _, _, Tm.cfilterBody A C k' d'⟩] :
+    [Callee.Holds ρ.δ c os _ _ [k, d] (Tm.cfilterBody (.prod A B) C k d)]
+    [Callee.Holds ρ.δ c' os' _ _ [k', d'] (Tm.cfilterBody A C k' d')] :
     Tm.den ρ ((((Tm.id.pair ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).comp
           (Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr B)) (.arr (.prod A B)))).comp
         (((Tm.call [k, d] c cv os (Tm.cfilterBody (.prod A B) C k d)).arg ((Tm.outr : Tm (.prod A B) B).comp (Tm.var 1 : Tm B C))).arg

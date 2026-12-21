@@ -151,7 +151,7 @@ theorem corefl_of_le_uni {A : Obj} {m : USize} {U : Vals A m} {ρ : Val} {R : Tm
 theorem Tm.allCall_ldiv_den {A B : Obj} {m : USize} {UA : Vals A m} {c : Lean.Name} {cv : Option Lean.Name}
     {os : List Obj} {f : Tm A B} {P : Tm A A} {U : Tm B B} (ρ : Val)
     (hP : LE.le (P.den ρ) ((Tm.comp (.uni UA) .id).den ρ))
-    [hc : Callee.Holds ρ.δ ⟨c, os, [2, 3], _, _, Tm.allDef (.var 2 : Tm A B) (.var 3)⟩] :
+    [hc : Callee.Holds ρ.δ c os _ _ [2, 3] (Tm.allDef (.var 2 : Tm A B) (.var 3))] :
     (Tm.meet (Tm.ran f) (Tm.ldiv f (Tm.comp P f) U U)).den ρ =
       (Tm.arg (Tm.arg (Tm.call [2, 3] c cv os (Tm.allDef (.var 2 : Tm A B) (.var 3))) f) P).den ρ := by
   -- the call's body read with `f`, `P` bound at `2`, `3` is `allDef f P`

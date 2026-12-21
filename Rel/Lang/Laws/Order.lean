@@ -9,8 +9,7 @@ theorem Tm.geq_refl {t : QAtomicType} {m : USize} {U : Vals (.atom t) m}
     (hrefl : ∀ i, leAt t (U.row i) (U.row i) := by
       intro i
       exact ((Rel.Lang.ordAt_int (by decide)).2 _ _).2 (.inr rfl))
-    (ρ : Val) [hc : Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.«≥», [.atom t], [0], .atom t, .atom t,
-      ((Tm.leq (.var 0)).conv : Tm (.atom t) (.atom t))⟩] :
+    (ρ : Val) [hc : Callee.Holds ρ.δ (`Rel.Prelude.prelude.«≥») [.atom t] (.atom t) (.atom t) [0] (((Tm.leq (.var 0)).conv : Tm (.atom t) (.atom t)))] :
     Tm.den ρ ((Tm.uni U).comp Tm.id) ≤
       (Tm.den ρ ((Tm.call [0] `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom t]
         (Tm.leq (.var 0)).conv).arg (Tm.uni U))) := by

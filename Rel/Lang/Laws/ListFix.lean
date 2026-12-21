@@ -209,20 +209,25 @@ def Tm.fold1Step {A B : Obj} (w : Tm A B) (S : Tm (.prod A B) B) : Tm (.prod A (
 def Tm.fold1Of {A B : Obj} (w : Tm A B) (S : Tm (.prod A B) B) : Tm (.arr A) B :=
   .comp (.foldr (Tm.ran (Tm.inl : Tm .one (.sum .one B))) (Tm.fold1Step w S)) (.conv .inr)
 
+/-- The body of the prelude `fold1`: `fold1Of` at the variables 2, 3, the seed behind `uni(1)`. -/
+def Tm.fold1Body (A B : Obj) : Tm (.arr A) B :=
+  .comp (.foldr (Tm.ran (.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.inl : Tm .one (.sum .one B))))
+    (.comp (.join (.comp (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inl))) .outl) (.var 2 : Tm A B))
+      (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inr))) (.var 3 : Tm (.prod A B) B))) .inr))
+    (.conv .inr)
+
 /-- `fold1(w,S)` as a program elaborates it: the call of the prelude `fold1` (constant `c` at objects `os`) given `w`
     and `S`, its body `fold1Of` at the variables 2, 3, the seed behind `uni(1)` and `w`'s branch bracketed `(P π₁) w`. -/
 def Tm.fold1Call {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (w : Tm A B)
     (S : Tm (.prod A B) B) : Tm (.arr A) B :=
-  .arg (.arg (.call [2, 3] c cv os
-    (.comp (.foldr (Tm.ran (.comp (Tm.uni (Gen.oneV false (USize.ofNat 1)).fst) (Tm.inl : Tm .one (.sum .one B))))
-      (.comp (.join (.comp (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inl))) .outl) (.var 2 : Tm A B))
-        (.comp (.pair (.comp .outl .id) (.comp .outr (.conv .inr))) (.var 3 : Tm (.prod A B) B))) .inr))
-      (.conv .inr))) w) S
+  .arg (.arg (.call [2, 3] c cv os (Tm.fold1Body A B)) w) S
 
 /-- The bridge: the elaborated call means `fold1Of`, so a law proved at `fold1Of` holds at every call. -/
-theorem Tm.fold1Call_den {A B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val) (w : Tm A B)
+theorem Tm.fold1Call_den {A B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
+    [hc : Callee.Holds ρ.δ c os _ _ [2, 3] (Tm.fold1Body A B)] (w : Tm A B)
     (S : Tm (.prod A B) B) : (Tm.fold1Call c cv os w S).den ρ = (Tm.fold1Of w S).den ρ := by
-  simp only [Tm.fold1Call, Tm.fold1Of, Tm.fold1Step, Tm.ran, Tm.den, Tm.argDen, Val.args, ↓Tm.uni_one_comp,
+  simp only [Tm.fold1Call, Tm.den, Tm.argDen]; rw [hc.has]
+  simp only [Tm.fold1Body, Tm.fold1Of, Tm.fold1Step, Tm.ran, Tm.den, Tm.argDen, Val.args, ↓Tm.uni_one_comp,
     Relation.comp_assoc]
   simp [Val.bind_apply, Val.bind_ne]
 
@@ -234,7 +239,9 @@ theorem Tm.fold1Of_den {A B : Obj} (ρ : Val) (w : Tm A B) (S : Tm (.prod A B) B
     (ranRange (A := .one) (B := .sum .one B) Core.Rel.inl u).symm)
 
 theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
-    {f : Tm C A} {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
+    {f : Tm C A} {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val)
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)]
+    [Callee.Holds ρ.δ n' os' _ _ [2, 3] (Tm.fold1Body C B)] :
     Tm.den ρ (Tm.comp ((Tm.prim mapRow : Tm (.arr C) (.arr A)).arg f) (Tm.fold1Call n nv os w S)) =
       Tm.den ρ (Tm.fold1Call n' nv' os' (Tm.comp f w) (Tm.comp (Tm.pair (.comp .outl f) (.comp .outr .id)) S)) := by
   change Tm.den ρ _ ≫ (Tm.fold1Call n nv os w S).den ρ = _
@@ -244,6 +251,8 @@ theorem Tm.fold1Fmap_den {C A B : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
 theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'}
     {S' : Tm (.prod A B') B'} {T : Tm B' B} (ρ : Val)
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)]
+    [Callee.Holds ρ.δ n' os' _ _ [2, 3] (Tm.fold1Body A B')]
     (hw : (Tm.den ρ w) ≤ (Tm.comp w' T).den ρ)
     (hS : (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) S).den ρ ≤ (Tm.comp S' T).den ρ) :
     (Tm.fold1Call n nv os w S).den ρ ≤ (Tm.comp (Tm.fold1Call n' nv' os' w' S') T).den ρ := by
@@ -257,6 +266,8 @@ theorem Tm.fold1Lax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.
     `NE(A,X) = A + A×X`): its `inl` and `inr` components are `w ≤ w' T` and `(𝟙×T) S ≤ S' T`. -/
 theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Lean.Name} {os os' : List Obj}
     {w : Tm A B} {S : Tm (.prod A B) B} {w' : Tm A B'} {S' : Tm (.prod A B') B'} {T : Tm B' B} (ρ : Val)
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)]
+    [Callee.Holds ρ.δ n' os' _ _ [2, 3] (Tm.fold1Body A B')]
     (h : (Tm.comp (Tm.join (.comp (.conv .inl) (.comp .id .inl))
           (.comp (.conv .inr) (.comp (Tm.pair (.comp .outl .id) (.comp .outr T)) .inr)))
         (Tm.join (.comp (.conv .inl) w) (.comp (.conv .inr) S))).den ρ ≤
@@ -283,7 +294,9 @@ theorem Tm.nonEmptyLax_den {A B B' : Obj} {n n' : Lean.Name} {nv nv' : Option Le
 /-! ### LF-4c: `fold1` is the unique solution of its equation, and lives on the non-empty lists -/
 
 theorem Tm.fold1NonEmpty_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj}
-    {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
+    {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val)
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty osN _ _ [] (Tm.dom (Tm.headAt (B := A)))]
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)] :
     Tm.den ρ (Tm.comp (Tm.nonEmptyCall A osN) (Tm.fold1Call n nv os w S)) = Tm.den ρ (Tm.fold1Call n nv os w S) := by
   change Tm.den ρ _ ≫ (Tm.fold1Call n nv os w S).den ρ = _
   rw [Tm.fold1Call_den, Tm.fold1Of_den, show (Tm.nonEmptyCall A osN).den ρ = fun xs ys => ys = xs ∧ 0 < xs.length
@@ -291,7 +304,8 @@ theorem Tm.fold1NonEmpty_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : 
   exact fold1Den_nonEmpty _ _
 
 theorem Tm.fold1Tau_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj} {w : Tm A B}
-    {S : Tm (.prod A B) B} (ρ : Val) :
+    {S : Tm (.prod A B) B} (ρ : Val)
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)] :
     Tm.den ρ (Tm.comp (Tm.prim (rowOf "τ") : Tm A (.arr A)) (Tm.fold1Call n nv os w S)) = Tm.den ρ w := by
   change Tm.den ρ (Tm.prim (rowOf "τ") : Tm A (.arr A)) ≫ (Tm.fold1Call n nv os w S).den ρ = _
   rw [Tm.fold1Call_den, Tm.fold1Of_den,
@@ -299,7 +313,9 @@ theorem Tm.fold1Tau_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os 
   exact fold1Den_tau _ _
 
 theorem Tm.fold1Cons_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj}
-    {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val) :
+    {w : Tm A B} {S : Tm (.prod A B) B} (ρ : Val)
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty osN _ _ [] (Tm.dom (Tm.headAt (B := A)))]
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)] :
     Tm.den ρ (Tm.comp (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.nonEmptyCall A osN)))
       (Tm.prim (rowOf "cons") : Tm (.prod A (.arr A)) (.arr A))) (Tm.fold1Call n nv os w S)) =
     Tm.den ρ (Tm.comp (Tm.pair (.comp .outl .id) (.comp .outr (Tm.fold1Call n nv os w S))) S) := by
@@ -313,6 +329,7 @@ theorem Tm.fold1Cons_den {A B : Obj} {osN : List Obj} {n : Lean.Name} {nv : Opti
 theorem Tm.fold1UP_den {A B : Obj} {n : Lean.Name} {nv : Option Lean.Name} {os : List Obj} {w : Tm A B}
     {S : Tm (.prod A B) B} {X : Tm (.arr A) B}
     (ρ : Val)
+    [Callee.Holds ρ.δ n os _ _ [2, 3] (Tm.fold1Body A B)]
     (h : X.den ρ = (Tm.join (.comp (.conv (.comp .id (Tm.prim (rowOf "τ") : Tm A (.arr A)))) w)
       (.comp (.comp (.prim (rowOf "uncons")) (.pair (.comp .outl .id) (.comp .outr X))) S)).den ρ) :
     X.den ρ = (Tm.fold1Call n nv os w S).den ρ := by
@@ -408,7 +425,9 @@ theorem Tm.dropLastLax_den {A B : Obj} {S : Tm A B} (ρ : Val) :
 
 /-- `F(S) last ≤ last S`. -/
 theorem Tm.lastLax_den {A B : Obj} {S : Tm A B} {c c' : Lean.Name} {cv cv' : Option Lean.Name}
-    {os os' : List Obj} (ρ : Val) :
+    {os os' : List Obj} (ρ : Val)
+    [Callee.Holds ρ.δ c os _ _ [] (.comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr)]
+    [Callee.Holds ρ.δ c' os' _ _ [] (.comp (A := .arr A) (B := .prod (.arr A) A) (.prim (rowOf "unsnoc")) .outr)] :
     LE.le (Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg S).comp (Tm.lastCall B c cv os)))
       (Tm.den ρ ((Tm.lastCall A c' cv' os').comp S)) := by
   refine fun xs b ⟨ys, hxy, hb⟩ => ?_
@@ -447,7 +466,9 @@ theorem toNonEmptyConv_den {A : Obj} (ρ : Val) :
   simp only [Tm.den, Prim.den_toListRow, Prim.den_toNonEmptyRow, Relation.eq_comp, flip_flip]
 
 /-- `L(R) nonEmpty = nonEmpty L(R)`: `L(R)` keeps the length. -/
-theorem Tm.fmapNonEmpty_den {A B : Obj} {os os' : List Obj} {R : Tm A B} (ρ : Val) :
+theorem Tm.fmapNonEmpty_den {A B : Obj} {os os' : List Obj} {R : Tm A B} (ρ : Val)
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os _ _ [] (Tm.dom (Tm.headAt (B := B)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.nonEmpty os' _ _ [] (Tm.dom (Tm.headAt (B := A)))] :
     Tm.den ρ (((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).comp (Tm.nonEmptyCall B os)) =
       Tm.den ρ ((Tm.nonEmptyCall A os').comp ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R)) := by
   have hl : ∀ xs zs, ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg R).den ρ xs zs → zs.length = xs.length :=

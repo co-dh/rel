@@ -53,11 +53,8 @@ theorem Tm.toShape_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.wid
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
       (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
-    (ρ : Val) [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.«≥», [.atom .i64], [0], .atom .i64, .atom .i64,
-      ((Tm.leq (.var 0)).conv : Tm (.atom .i64) (.atom .i64))⟩]
-    [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.sum, [], [0], _, _,
-      Tm.fold (Tm.ran (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
-        (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1)) (Tm.cut2 (arithRow "plus") (Tm.var 0))⟩] :
+    (ρ : Val) [Callee.Holds ρ.δ (`Rel.Prelude.prelude.«≥») [.atom .i64] (.atom .i64) (.atom .i64) [0] (((Tm.leq (.var 0)).conv : Tm (.atom .i64) (.atom .i64)))]
+    [Callee.Holds ρ.δ `Rel.Prelude.prelude.sum [] _ _ [0] (Tm.fold (Tm.ran (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1)) (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1)) (Tm.cut2 (arithRow "plus") (Tm.var 0)))] :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
       (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
     let U := (Gen.atom .i64 n ws hw).1
