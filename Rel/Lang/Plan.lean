@@ -277,15 +277,21 @@ theorem Tm.cutTest_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.cutTest.den ρ = 
   · next f x => exact ⟨by simp only [Tm.den, (one x).1], fun h => ⟨h.1, (one x).2 h.2⟩⟩
   · exact one _
 
+/-- The converse of a planned term: `u°° = u`, else `convTm`'s converse run from the other side, else `r°`. -/
+def Tm.planConv {A B : Obj} (r : Tm A B) : Tm B A :=
+  match r with
+  | .conv u => u
+  | r => match convTm Dem.closed [] r with
+    | .ok u => u
+    | .error _ => .conv r
+
 /-- `plan` at a node; `sp`: the node is a spine (the function of an `arg`), whose `argDen` the run reads, so only
     its parts are planned and a converse stays a node. -/
 def Tm.planAt : Bool → {A B : Obj} → Tm A B → Tm A B
   -- `S` from the unit behind its one key (`Tm.closeUnit`): a converse of `R S` runs `S` first, where no left side keys it
   | false, _, _, .comp R S => Tm.compPlanL (R.planAt false) (S.planAt false).closeUnit
   -- `R` planned first, so its rewrites run on the term the converse is taken of, never under a converse unseen
-  | false, _, _, .conv R => match convTm Dem.closed [] (R.planAt false) with
-    | .ok u => u
-    | .error _ => .conv (R.planAt false)
+  | false, _, _, .conv R => (R.planAt false).planConv
   | false, _, _, .meet R S => (Tm.meet (R.planAt false) (S.planAt false)).cutTest
   | false, _, _, .join R S => .join (R.planAt false) (S.planAt false)
   | false, _, _, .diff R S => .diff (R.planAt false) (S.planAt false)
@@ -794,14 +800,20 @@ theorem convTm_WF : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : List Bool), t.
           | inr z => rw [hx, hy] at hp; dsimp only [Bind.bind, Except.bind] at hp; rw [hm] at hp; cases hp; rw [hm] at w; exact w
 
 /-- **Planning keeps `Tm.WF`**, by the induction of `Tm.planAt_den`: each rewrite writes only `WF` parts. -/
+theorem Tm.planConv_den {A B : Obj} (r : Tm A B) (h : r.WF) :
+    (∀ ρ, r.planConv.den ρ = (r.den ρ)°) ∧ r.planConv.WF := by
+  unfold Tm.planConv; split
+  · exact ⟨fun _ => rfl, h⟩
+  · split
+    · next u hu => exact ⟨fun ρ => ((convTm_den ρ _ Dem.closed [] (Tm.WF.convOK ρ h)).1 u hu).1, (convTm_WF _ _ _ h).1 u hu⟩
+    · exact ⟨fun _ => rfl, h⟩
+
 theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp).WF := by
   induction t with
   | comp R S ihR ihS => rintro (_ | _); exacts [Tm.compPlanL_WF _ _ (ihR h.1 false) (Tm.closeUnit_WF _ (ihS h.2 false)), h]
   | conv R ih =>
     rintro (_ | _)
-    · simp only [Tm.planAt]; split
-      · next u hu => exact (convTm_WF _ _ _ (ih h false)).1 u hu
-      · exact ih h false
+    · exact (Tm.planConv_den _ (ih h false)).2
     · exact ih h true
   | arg f x ihf ihx =>
     have hx := Tm.closeUnit_WF _ (ihx h.2 false)
@@ -828,10 +840,7 @@ theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ 
   | conv R ih =>
     rintro (_ | _) ρ
     · refine ⟨?_, nofun⟩
-      simp only [Tm.planAt]; split
-      · next u hu =>
-        rw [((convTm_den ρ _ Dem.closed [] (Tm.WF.convOK ρ (R.planAt_WF h false))).1 u hu).1, (ih h false ρ).1]; rfl
-      · simp only [Tm.den, (ih h false ρ).1]
+      simp only [Tm.planAt, (Tm.planConv_den _ (R.planAt_WF h false)).1 ρ, (ih h false ρ).1]; rfl
     · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h true ρ).1],
         fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h true ρ).2 rfl ss]⟩
   | arg f x ihf ihx =>
