@@ -20,13 +20,6 @@ def back : K ⟶ Num.L.L := x ≫ toNonEmpty ≫ toList
 /-- `⦇𝟙, plus⦈` over `L⁺ ℕ`, the sum, read after `toList` (`#rel_compile` has no `fold1` row) -/
 def lcost : K ⟶ Num := l ≫ toNonEmpty ≫ toList ≫ ⦇{((), 0)}, plus⦈
 
-/--
-error: #rel_compile: no `Rel.Lang.TestLPlus.back.den`: #rel_compile reify: `Rel.Lang.TestLPlus.back`: no row law's right side is it: Core.Rel.graph
-  Subtype.val
----
-error: #rel_compile: no `Rel.Lang.TestLPlus.lcost.den`: #rel_compile reify: `Rel.Lang.TestLPlus.lcost`: no row law's right side is it: Core.Rel.graph
-  Subtype.val
--/
 #guard_msgs in
 #rel_compile prog
 

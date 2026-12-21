@@ -233,18 +233,13 @@ theorem Tm.cut2_plus_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t
     obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2
     exact ⟨(a, b), ⟨⟨a, rfl, h1⟩, ⟨b, rfl, h2⟩⟩, v, hs, hv⟩
 
-/-- `lengthRow` at `[E] ⟶ ℕ` is the count of its list. -/
-theorem Prim.den_lengthRow {E : Obj} :
-    Prim.den lengthRow (.arr E) .long [] = fun (xs : List E.El) w => w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63 := by
+/-- `lengthRow` at `[E] ⟶ ℕ` is `lengthDen`, the count of its list: the law reify reads `Row.length` by. -/
+theorem Prim.den_lengthRow {E : Obj} : Prim.den lengthRow (.arr E) .long [] = lengthDen := by
   have ho : ∀ ps, lengthRow.objs (.arr E) .long ps = some [E, .long] := by
     simp [Prim.objs, Option.orElse, lengthRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == lengthRow.sym) =
-      some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫
-        Core.Rel.graph fun xs => Int64.ofNat xs.length⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
-  funext xs w; refine propext ⟨?_, fun ⟨e, hl⟩ => ⟨xs, ⟨rfl, hl⟩, e⟩⟩
-  rintro ⟨_, ⟨rfl, hl⟩, e⟩; exact ⟨e, hl⟩
+  have hf : rowDens.find? (·.1.sym == lengthRow.sym) = some ⟨RowCode.length, fun σ _ => lengthDen (E := σ₁ σ)⟩ := rfl
+  unfold Prim.den; rw [hf, ho]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- At an atom no float, `sumDen` is the fold of `stepAt t add` from the word `0`, the definition `⦇[0, plus]⦈`'s
     step; at a float atom it adds in `f64` and rounds once, which no fold of `plus` (rounding each step) is. -/

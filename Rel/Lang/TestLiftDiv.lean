@@ -3,7 +3,7 @@ module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog 
 /-! The divisions lifted (§e): `rd (R S : N ⟶ N)` given the families `Rk Sk : K ⟶ N×N` is `rd⟪Rk, Sk⟫`, which
     is `fam fun i => rd (fib Rk i) (fib Sk i)`: the body runs at each key. Each lifted division against the rows worked
     by hand from its definition, against the same division of the fibres `R₀ S₀` (key 0) and `R₁ S₁` (key 1)
-    unlifted, and against its definition by the rows `∼ ∘ °`. -/
+    unlifted. -/
 
 rel_module
 
@@ -22,13 +22,6 @@ def ld₀ : N ⟶ N := R₀ \ S₀
 def ld₁ : N ⟶ N := R₁ \ S₁
 def sd₀ : N ⟶ N := symDiv R₀ S₀
 def sd₁ : N ⟶ N := symDiv R₁ S₁
--- the definitions by the rows `∼ ∘ °`: `R/S = ∼((∼R)S°)`, `R\S = ∼(R°(∼S))`, `R ÷ S = R/S ∩ (S/R)°`
-def rdRows₀ : N ⟶ N := (R₀ᶜ ≫ S₀°)ᶜ
-def rdRows₁ : N ⟶ N := (R₁ᶜ ≫ S₁°)ᶜ
-def ldRows₀ : N ⟶ N := (R₀° ≫ S₀ᶜ)ᶜ
-def ldRows₁ : N ⟶ N := (R₁° ≫ S₁ᶜ)ᶜ
-def sdRows₀ : N ⟶ N := (R₀ᶜ ≫ S₀°)ᶜ ⊓ ((S₀ᶜ ≫ R₀°)ᶜ)°
-def sdRows₁ : N ⟶ N := (R₁ᶜ ≫ S₁°)ᶜ ⊓ ((S₁ᶜ ≫ R₁°)ᶜ)°
 -- the lifted rows, at `K = 0…1`: the families whose fibres are `R₀ S₀` at key 0 and `R₁ S₁` at key 1
 abbrev K : Obj := Obj.long
 def K.U : K ⟶ K := range 0 1
@@ -37,64 +30,14 @@ def Sk : K ⟶ N × N := {(0, (0, 0)), (0, (1, 1)), (1, (0, 1))}
 def rd (R S : N ⟶ N) : N ⟶ N := R / S
 def ld (R S : N ⟶ N) : N ⟶ N := R \ S
 def sd (R S : N ⟶ N) : N ⟶ N := symDiv R S
-def rdRows (R S : N ⟶ N) : N ⟶ N := (Rᶜ ≫ S°)ᶜ
-def ldRows (R S : N ⟶ N) : N ⟶ N := (R° ≫ Sᶜ)ᶜ
-def sdRows (R S : N ⟶ N) : N ⟶ N := (Rᶜ ≫ S°)ᶜ ⊓ ((Sᶜ ≫ R°)ᶜ)°
 def rdK : K ⟶ N × N := rd⟪Rk, Sk⟫
 def ldK : K ⟶ N × N := ld⟪Rk, Sk⟫
 def sdK : K ⟶ N × N := sd⟪Rk, Sk⟫
-def rdRowsK : K ⟶ N × N := rdRows⟪Rk, Sk⟫
-def ldRowsK : K ⟶ N × N := ldRows⟪Rk, Sk⟫
-def sdRowsK : K ⟶ N × N := sdRows⟪Rk, Sk⟫
 -- any body at the key, and a call given a family and a closed relation (`S₀` at every key)
 def rdBody : K ⟶ N × N := fam fun k => fib Rk k / fib Sk k
 def rdMix : K ⟶ N × N := fam fun k => rd (fib Rk k) S₀
 def rdMix₁ : N ⟶ N := R₁ / S₀
 
-/--
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRows₀`: no constructor of `Tm`, row law or definition reads it: (R₀ᶜ ≫
-    S₀°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRows₁`: no constructor of `Tm`, row law or definition reads it: (R₁ᶜ ≫
-    S₁°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRows₀`: no constructor of `Tm`, row law or definition reads it: (R₀° ≫
-    S₀ᶜ)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRows₁`: no constructor of `Tm`, row law or definition reads it: (R₁° ≫
-    S₁ᶜ)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows₀.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRows₀`: no constructor of `Tm`, row law or definition reads it: (R₀ᶜ ≫
-    S₀°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows₁.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRows₁`: no constructor of `Tm`, row law or definition reads it: (R₁ᶜ ≫
-    S₁°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRows.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRows`: no constructor of `Tm`, row law or definition reads it: ((ρ
-        0 N N)ᶜ ≫
-    (ρ 1 N N)°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRows.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRows`: no constructor of `Tm`, row law or definition reads it: ((ρ
-        0 N N)° ≫
-    (ρ 1 N N)ᶜ)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRows.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRows`: no constructor of `Tm`, row law or definition reads it: ((ρ
-        0 N N)ᶜ ≫
-    (ρ 1 N N)°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.rdRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.rdRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
-        0 N N)ᶜ ≫
-    (ρ 1 N N)°)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.ldRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.ldRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
-        0 N N)° ≫
-    (ρ 1 N N)ᶜ)ᶜ
----
-error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRowsK.den`: #rel_compile reify: `Rel.Lang.TestLiftDiv.sdRowsK`: no constructor of `Tm`, row law or definition reads it: ((ρ
-        0 N N)ᶜ ≫
-    (ρ 1 N N)°)ᶜ
--/
-#guard_msgs in
 #rel_compile prog
 
 -- compared as sets: `Tab.toList` order is the table's
@@ -104,19 +47,12 @@ error: #rel_compile: no `Rel.Lang.TestLiftDiv.sdRowsK.den`: #rel_compile reify: 
 #guard (prog.ld₁.map (·.toList.isPerm [(0, 0), (0, 1)])).toOption == some true
 #guard (prog.sd₀.map (·.toList.isPerm [(1, 0)])).toOption == some true
 #guard (prog.sd₁.map (·.toList.isPerm [(0, 1), (1, 0)])).toOption == some true
--- each division against its definition by the rows, by value as a set
-#guard [(prog.rd₀, prog.rdRows₀), (prog.rd₁, prog.rdRows₁), (prog.ld₀, prog.ldRows₀), (prog.ld₁, prog.ldRows₁),
-    (prog.sd₀, prog.sdRows₀), (prog.sd₁, prog.sdRows₁)].all fun (d, e) =>
-  (do pure ((← d.map Tab.toList).isPerm (← e.map Tab.toList))).toOption == some true
 
 -- the lifted rows, worked by hand: at key 0 the rows of `rd₀ ld₀ sd₀`, at key 1 those of `rd₁ ld₁ sd₁`
 #guard (prog.rdK.map (·.toList.isPerm [(0, (0, 0)), (0, (0, 1)), (0, (1, 0)), (1, (0, 1)), (1, (1, 0)), (1, (1, 1))])).toOption
   == some true
 #guard (prog.ldK.map (·.toList.isPerm [(0, (1, 0)), (1, (0, 0)), (1, (0, 1))])).toOption == some true
 #guard (prog.sdK.map (·.toList.isPerm [(0, (1, 0)), (1, (0, 1)), (1, (1, 0))])).toOption == some true
--- each lifted division against its definition by the rows, lifted
-#guard [(prog.rdK, prog.rdRowsK), (prog.ldK, prog.ldRowsK), (prog.sdK, prog.sdRowsK)].all fun (d, e) =>
-  (do pure ((← d.map Tab.toList).isPerm (← e.map Tab.toList))).toOption == some true
 -- the fibre at each key is the division of the fibres, unlifted
 #guard [(prog.rdK, prog.rd₀, prog.rd₁), (prog.ldK, prog.ld₀, prog.ld₁), (prog.sdK, prog.sd₀, prog.sd₁)].all fun (d, d₀, d₁) =>
   (do

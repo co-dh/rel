@@ -165,11 +165,6 @@ def es : Obj.one ⟶ N.L := e ≫ sort' D
 def graphSort : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, sort' D⟩
 def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ pairwise (leq 𝟙)⟩
 
--- the den simp set closes neither the list append nor the left division these rows unfold to
-/--
-error: #rel_compile: no `Rel.Programs.quicksort.flatten.den`: #rel_compile reify: `Rel.Programs.quicksort.flatten`: no row law's right side is it: Core.Rel.graph
-  (nodeF A).initial.alpha
--/
 #guard_msgs in
 #rel_compile prog
 

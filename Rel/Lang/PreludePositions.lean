@@ -156,7 +156,7 @@ theorem Tm.positionsDef_row (ρ : Val) {B : Obj} (p : Tm B B) (u₀ u : Tm .long
   have hL : ∀ zs : List B.El, ∀ n, zs.length < 2 ^ 63 →
       ((Tm.lengthDef u₀ u).den ρ zs n ↔ n = Int64.ofNat zs.length ∧ P n) := fun zs n hs => by
     rw [(Tm.lengthDef_row ρ u₀ u hP hU₀ hU zs hs n).1]
-    simp only [Tm.den, Prim.den_lengthRow, Relation.Comp, hU]
+    simp only [Tm.den, Prim.den_lengthRow, lengthDen_iff, Relation.Comp, hU]
     constructor
     · rintro ⟨b, ⟨rfl, -⟩, rfl, hb⟩; exact ⟨rfl, hb⟩
     · rintro ⟨rfl, hb⟩; exact ⟨_, ⟨rfl, hs⟩, rfl, hb⟩
