@@ -80,18 +80,22 @@ end Rel.Lang.TestRelCompile
 namespace Rel.Lang.TestRelCompile.Opened
 open Rel Rel.Prog Rel.Prelude
 
+-- an earlier `#rel_compile`'s program is read as an imported one: this section declares its own objects and words
+abbrev Num : Obj := Obj.long
+def U : Num ⟶ Num := range 0 9
 abbrev K : Obj := Obj.one
 abbrev K.a : K.El := ()
+def x : K ⟶ Obj.L Num := {(K.a, [1, 2, 3])}
 def xs : K ⟶ Obj.long.L := {(K.a, [1, 2, 3])}
 def single : K ⟶ Obj.long.L.P := xs ≫ τ
 def summed : K ⟶ Obj.long := xs ≫ sum
 /-- the set `{1, 2, 3}`: `est` is the held prelude word, whose program runs the list row on the set's array (`estSet`) -/
 def least : K ⟶ Num := Λ (x ≫ ∋) ≫ est (leq U)
 
--- the module's declarations above are this program's too, `bad` left out with its error
+-- what an earlier `#rel_compile` left out is this program's too: `bad`, with its error; the rest is read from its program
 /--
 error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
-  (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
+  (leq TestRelCompile.U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
 ---
 warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.least.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
 -/
@@ -112,7 +116,7 @@ def wrongRow : Num ⟶ Num := Row.elems
 
 /--
 error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
-  (leq U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
+  (leq TestRelCompile.U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
 ---
 error: #rel_compile: `Rel.Lang.TestRelCompile.Opened.wrongRow`: `Rel.Prog.Row.elems` is used at Num ⟶ Num, but its rows [elems : P(B) ⟶ [B]] take other objects
 ---
