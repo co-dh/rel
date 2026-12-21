@@ -826,10 +826,15 @@ where
       -- a planned or a lifted term (a family's body, `fam`): by the function's theorem, never computed
       let wf (A B t : Lean.Expr) := mkApp3 (mkConst ``Tm.WF) A B t
       match P.appArg!.getAppFnArgs with
-      | (``Tm.plan, #[A, B, t]) => return mkApp4 (mkConst ``Tm.plan_WF) A B t (← pf memo (wf A B t))
+      | (``Tm.plan, #[D, A, B, t]) =>
+        -- a family's body, planned with the empty table (`fam`): its `WF` premise vacuous
+        if D.isAppOfArity ``List.nil 1 then
+          let hW ← mkApp2 (mkConst ``List.forall_mem_nil [0]) (mkConst ``Entry) <$> withLocalDeclD `e (mkConst ``Entry) fun e =>
+            mkLambdaFVars #[e] (mkAppN (mkConst ``Tm.WF) #[mkApp (mkConst ``Entry.A) e, mkApp (mkConst ``Entry.B) e, mkApp (mkConst ``Entry.t) e])
+          return mkAppN (mkConst ``Tm.plan_WF) #[D, hW, A, B, t, ← pf memo (wf A B t)]
       | (``Option.get, #[_, lu, h]) =>
-        if let (``Tm.lift, #[I, A, B, u]) := lu.getAppFnArgs then
-          return mkAppN (mkConst ``Tm.lift_WF) #[I, A, B, u, ← pf memo (wf A B u), P.appArg!, ← mkEqSymm (← mkAppM ``Option.some_get #[h])]
+        if let (``Tm.lift, #[cd, I, A, B, u]) := lu.getAppFnArgs then
+          return mkAppN (mkConst ``Tm.lift_WF) #[cd, I, A, B, u, ← pf memo (wf A B u), P.appArg!, ← mkEqSymm (← mkAppM ``Option.some_get #[h])]
       | _ => pure ()
       -- a node by its equation (`Tm.WF.eq_N`), not by `Tm.WF`'s recursor: matching a body kept symbolic
       -- (a family's `Option.get`), the kernel would compute it
@@ -987,18 +992,6 @@ meta def denClause (ρ A B s : Lean.Expr) : MetaM (Option Lean.Expr) := do
     unless ← isDefEq lhs (mkAppN (mkConst ``Tm.den) #[ρ, A, B, s]) do continue
     return some (mkAppN k' (← ms.mapM instantiateMVars))
   return none
-
-/-- The meaning of the call spine `c(xs)`, `s` (`Tm.call` under `Tm.arg`s, the arguments `args`), at `ρ`: its body `b`
-    at `Val.args` by `Tm.den_callSpine`, where the kernel unfolding `Tm.den` through `b` would compute it. -/
-meta def callSpine (ρ A B ks n cv os b s : Lean.Expr) (args : List (Lean.Expr × Lean.Expr × Lean.Expr))
-    (val : Lean.Expr) : MetaM Lean.Expr := do
-  let o := mkConst ``Obj
-  let sig (C : Lean.Expr) := Lean.mkLambda `B .default o (mkApp2 (mkConst ``Tm) C (.bvar 0))
-  let tms := Lean.mkLambda `C .default o (mkApp2 (mkConst ``Sigma [0, 0]) o (sig (.bvar 1)))
-  let xs ← mkListLit (mkApp2 (mkConst ``Sigma [0, 0]) o tms) (args.map fun (X, Y, T) =>
-    mkApp4 (mkConst ``Sigma.mk [0, 0]) o tms X (mkApp4 (mkConst ``Sigma.mk [0, 0]) o (sig X) Y T))
-  mkExpectedTypeHint (mkAppN (mkConst ``Tm.den_callSpine) #[A, B, ks, n, cv, os, b, xs, ρ])
-    (← mkEq (mkAppN (mkConst ``Tm.den) #[ρ, A, B, s]) (mkAppN (mkConst ``Tm.den) #[val, A, B, b]))
 
 meta def trans? (p : Lean.Expr) : Option Lean.Expr → MetaM Lean.Expr
   | none => pure p
@@ -1571,8 +1564,33 @@ where
         let t ← instantiateMVars o.s
         -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
         -- universes, `Tm.cutComp`) sees them unlifted; the body itself where the plan's rewrite has no lift
-        for u in [← normTm (tm ``Tm.plan #[nil, X, Y, t]), t] do
-          if let (``Option.some, #[_, l]) := (← evalWhnf (tm ``Tm.lift #[cd, I, X, Y, u])).getAppFnArgs then return (o, t, some (u, l))
+        -- each decided by the compiled planner (`Tm.lift`'s `isSome` evaluated; a term over free objects by the kernel),
+        -- its lift kept as `Option.get`: no plan is computed into a term here, and the kernel checks `isSome` once
+        for u in [tm ``Tm.plan #[nil, X, Y, t], t] do
+          let lu := tm ``Tm.lift #[cd, I, X, Y, u]
+          let some? := mkApp2 (mkConst ``Option.isSome [0]) (tm ``Tm #[I, prod X Y]) lu
+          let ok ← decideTrue some?
+          if ok then
+            let (ty, pv) := (← mkEq some? (mkConst ``Bool.true), mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+            let get (h : Lean.Expr) := mkApp3 (mkConst ``Option.get [0]) (tm ``Tm #[I, prod X Y]) lu h
+            -- over free objects the kernel decided it (`decideTrue`): the proof in place
+            if some?.hasFVar then let h ← mkExpectedTypeHint pv ty; return (o, t, some (u, get h, h))
+            -- closed, its own theorem, checked once; the kernel's refusal where the compiled code computes `true` is no
+            -- verdict on the candidate but a function on the planner's path it cannot run (`partial`, well-founded): named
+            let nm ← mkAuxDeclName (kind := `_isSome)
+            try withOptions (Elab.async.set · false) (addDecl (.thmDecl { name := nm, levelParams := [], type := ty, value := pv }))
+            catch ex => do
+              let env ← getEnv
+              if ← ofExceptKernelException (Kernel.isDefEq env {} some? (mkConst ``Bool.true)) then throw ex
+              let mut cur := some?
+              for _ in [0:100000] do
+                let w ← ofExceptKernelException (Kernel.whnf env {} cur)
+                match w.getAppFn, w.getAppFn.constName?.bind env.find? with
+                | .proj _ _ s, _ => cur := s
+                | _, some (.recInfo r) => if let some a := w.getAppArgs[r.getMajorIdx]? then cur := a else cur := w; break
+                | _, _ => cur := w; break
+              fail m!"the kernel does not reduce `isSome` of this family's lift ({u.getAppFn}), which the compiled planner computes                 `true`: it stops at `{cur.getAppFn}`, which it cannot unfold (`partial`, well-founded or opaque); make it structural"
+            return (o, t, some (u, get (mkConst nm), mkConst nm))
         return (o, t, none)
       let st ← saveState
       let n0 := (← c.calls.get).size

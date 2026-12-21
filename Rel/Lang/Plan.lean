@@ -219,23 +219,50 @@ theorem Tm.closeUnit_WF {A B : Obj} (t : Tm A B) (h : t.WF) : (t.closeUnit cd).W
     · exact h
   · exact h
 
+/-- `t` with each product of closed operands behind its universe `ran⟨dom R, ⊤(dom S)⟩` (`Tm.guard`), inner ones first,
+    as the build closes every product: run whole (`Tm.planConv`), a product reads no keys, where its `π₁` would. -/
+def Tm.closeProd (cd : CallDem) : {A B : Obj} → (t : Tm A B) → (u : Tm A B) ×' (∀ ρ, u.den ρ = t.den ρ) ∧ (t.WF → u.WF)
+  | _, _, .comp R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+    ⟨.comp r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+    have hp : ∀ ρ, (Tm.pair (.comp .outl r) (.comp .outr s)).den ρ = (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ :=
+      fun ρ => by simp only [Tm.den, hr, hs]
+    -- `lz`: a `bounds` row (`≤`, `<`) asks no keys but runs lazy, bounded by its neighbour, so it is no closed operand;
+    -- a free variable's demand is its binder's, which `Dem.empty` does not know
+    if r.dem (Dem.empty cd) [] true || s.dem (Dem.empty cd) [] true || !r.fv.isEmpty || !s.fv.isEmpty then ⟨.pair (.comp .outl r) (.comp .outr s), hp, fun h =>
+      ⟨⟨trivial, wr h.1.2⟩, trivial, ws h.2.2⟩⟩
+    else ⟨.comp ((Tm.dom r).prodUni (Tm.dom s)) (.pair (.comp .outl r) (.comp .outr s)), fun ρ =>
+      (Tm.prodUni_dom_comp_den rfl rfl rfl ρ r s).trans (hp ρ), fun h =>
+      ⟨⟨rfl, ⟨rfl, wr h.1.2⟩, rfl, ws h.2.2⟩, ⟨trivial, wr h.1.2⟩, trivial, ws h.2.2⟩⟩
+  | _, _, .pair R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+    ⟨.pair r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .meet R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+    ⟨.meet r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .join R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+    ⟨.join r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .diff R S => let ⟨r, hr, wr⟩ := (R.closeProd cd); let ⟨s, hs, ws⟩ := (S.closeProd cd)
+    ⟨.diff r s, fun ρ => by simp only [Tm.den, hr, hs], fun h => ⟨wr h.1, ws h.2⟩⟩
+  | _, _, .conv R => let ⟨r, hr, wr⟩ := (R.closeProd cd); ⟨.conv r, fun ρ => by simp only [Tm.den, hr], wr⟩
+  | _, _, t => ⟨t, fun _ => rfl, fun h => h⟩
+
 /-- The converse of a planned term: `u°° = u`, else `convTm`'s converse run from the other side, else `r°`. -/
 def Tm.planConv (cd : CallDem) {A B : Obj} (r : Tm A B) : Tm B A :=
   match r with
   | .conv u => u
-  | r => match convTm (Dem.empty cd) [] r with
+  | r => if r.fv.isEmpty && !(r.closeProd cd).1.dem (Dem.empty cd) [] true then .conv (r.closeProd cd).1 else match convTm (Dem.empty cd) [] r with
     | .ok u => u
     | .error _ => .conv r
 
 /-- A closed coreflexive `g` with `g t = t` that bounds `t`'s source, read down `t`'s left spine, with the evidence:
     `R × S` of two closed operands behind `ran⟨dom R, ⊤(dom S)⟩`, the closed universe of `dom R × dom S`
     (`Tm.prodUni_dom_comp_den`), where the source writes `R × S` as the universe of a product (`Z.U × Z.U`). -/
-def Tm.guard (cd : CallDem) : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' ∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ)
-  | _, _, .comp R S => (R.guard cd).map fun ⟨g, h⟩ => ⟨g, fun ρ => by
-    show g.den ρ ≫ (R.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ; rw [← Relation.comp_assoc, h ρ]⟩
+def Tm.guard (cd : CallDem) : {A B : Obj} → (t : Tm A B) → Option ((g : Tm A A) ×' (∀ ρ, g.den ρ ≫ t.den ρ = t.den ρ) ∧ (t.WF → g.WF))
+  | _, _, .comp R S => (R.guard cd).map fun ⟨g, h, w⟩ => ⟨g, fun ρ => by
+    show g.den ρ ≫ (R.den ρ ≫ S.den ρ) = R.den ρ ≫ S.den ρ; rw [← Relation.comp_assoc, h ρ], fun h => w h.1⟩
   | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) =>
     if R.dem (Dem.empty cd) [] || S.dem (Dem.empty cd) [] then none
-    else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S⟩
+    else some ⟨(Tm.dom R).prodUni (Tm.dom S), fun ρ => Tm.prodUni_dom_comp_den rfl rfl rfl ρ R S,
+      fun h => ⟨rfl, ⟨rfl, h.1.2⟩, rfl, h.2.2⟩⟩
   | _, _, _ => none
 
 /-- A term from the unit that needs keys runs at the unit's one key (`Tm.closeUnit`); any other behind its `Tm.guard`. -/
@@ -253,11 +280,11 @@ theorem Tm.closeOne_den (ρ : Val) {A B : Obj} (t : Tm A B) : (t.closeOne cd).de
       | some ⟨g, h, _⟩ => exact h ρ
     · rfl
 
-theorem Tm.closeOne_WF {A B : Obj} (t : Tm A B) (h : t.WF) : t.closeOne.WF := by
+theorem Tm.closeOne_WF {A B : Obj} (t : Tm A B) (h : t.WF) : (t.closeOne cd).WF := by
   unfold Tm.closeOne; split
   · exact Tm.closeUnit_WF _ h
   · split
-    · match hg : t.guard with
+    · match hg : (t.guard cd) with
       | none => exact h
       | some ⟨g, _, w⟩ => exact ⟨w h, h⟩
     · exact h
@@ -456,10 +483,10 @@ local macro "wf_tac" : tactic => `(tactic| repeat' first | refine ⟨?_, ?_⟩ |
 
 /-- A lifted term keeps `Tm.WF`: the rows `Tm.lift` writes (`dom`, `foldI`) are the ones `prims` lists, every other
     node is the term's own or structural; by `Tm.lift_den`'s induction, its three parts. -/
-theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.prod A B)} (h : t.lift I = some l) :
+theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.prod A B)} (h : t.lift cd I = some l) :
     l.WF := by
   -- every node a structural one, a row `prims` lists or a part already `WF`
-  have hc : ∀ {A B : Obj} (t : Tm A B), t.WF → (t.const I).WF := fun t h => by
+  have hc : ∀ {A B : Obj} (t : Tm A B), t.WF → (t.const cd I).WF := fun t h => by
     unfold Tm.const Tm.constRun; split <;> split <;> wf_tac
   have hrd : ∀ {A B C D : Obj} (f : Tm A B) (l : Tm I (.prod C D)) r, l.WF → Tm.liftRanDom I f l = some r → r.WF := by
     intro A B C D f l r hl h
@@ -478,13 +505,13 @@ theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.pr
       · cases h
     · cases h
   suffices H : ∀ {A B : Obj} (t : Tm A B), t.WF →
-      (∀ l : Tm I (.prod A B), t.lift I = some l → l.WF) ∧
-      (∀ ps (f' : Tm (.prod I A) (.prod I B)), t.liftRow I ps = some f' → f'.WF) ∧
-      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), l.WF → t.liftK I l = some k → k.WF from (H t ht).1 l h
+      (∀ l : Tm I (.prod A B), t.lift cd I = some l → l.WF) ∧
+      (∀ ps (f' : Tm (.prod I A) (.prod I B)), t.liftRow cd I ps = some f' → f'.WF) ∧
+      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), l.WF → t.liftK cd I l = some k → k.WF from (H t ht).1 l h
   -- a node whose keyed form is `π₂t` closed, else its family read at the key (`Tm.liftK`'s last case)
   have dflt : ∀ {A B : Obj} {t : Tm A B}, t.WF →
-      (∀ l, t.liftK I l = if t.fv.isEmpty then some (.comp .outr t) else some (.comp l.key .outr)) →
-      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), l.WF → t.liftK I l = some k → k.WF := by
+      (∀ l, t.liftK cd I l = if t.fv.isEmpty then some (.comp .outr t) else some (.comp l.key .outr)) →
+      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), l.WF → t.liftK cd I l = some k → k.WF := by
     intro A B t ht e l k hl hk; rw [e] at hk; split at hk <;> (cases hk; wf_tac)
   intro A B t
   induction t with
@@ -573,7 +600,7 @@ theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.pr
     have := (ihS ht.1).1 _ hS; have := (ihb ht.2).1 _ hb; wf_tac
   | mu k w n b ih =>
     intro ht
-    have h1 : ∀ l, (Tm.mu k w n b).lift I = some l → l.WF := fun l h => by
+    have h1 : ∀ l, (Tm.mu k w n b).lift cd I = some l → l.WF := fun l h => by
       simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
       obtain ⟨b', hb, rfl⟩ := h
       exact ((ih ht).1 _ hb : b'.WF)
@@ -601,7 +628,7 @@ theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.pr
     exact ((ih ht).1 _ hb : b'.WF)
   | arg f x ihf ihx =>
     intro ht
-    have hka : ∀ a', Tm.keyArg (x.lift I) (x.liftK I) = some a' → a'.WF := by
+    have hka : ∀ a', Tm.keyArg cd (x.lift cd I) (x.liftK cd I) = some a' → a'.WF := by
       intro a' h
       simp only [Tm.keyArg, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨x', hx, h⟩ := h
@@ -611,12 +638,12 @@ theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.pr
         obtain ⟨kx, hkx, rfl⟩ := h
         have := (ihx ht.2).2.2 _ _ ‹_› hkx; wf_tac
       · cases h; wf_tac
-    have hr : ∀ ps f', (Tm.arg f x).liftRow I ps = some f' → f'.WF := by
+    have hr : ∀ ps f', (Tm.arg f x).liftRow cd I ps = some f' → f'.WF := by
       intro ps f' h
       simp only [Tm.liftRow, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
       obtain ⟨g', hg, a', ha, rfl⟩ := h
       have := (ihf ht.1).2.1 _ _ hg; have := hka a' ha; wf_tac
-    have h1 : ∀ l, (Tm.arg f x).lift I = some l → l.WF := by
+    have h1 : ∀ l, (Tm.arg f x).lift cd I = some l → l.WF := by
       intro l h
       simp only [Tm.lift] at h
       split at h
@@ -987,6 +1014,8 @@ theorem Tm.planConv_den {A B : Obj} (r : Tm A B) (h : r.WF) :
   unfold Tm.planConv; split
   · exact ⟨fun _ => rfl, h⟩
   · split
+    · exact ⟨fun ρ => by show ((r.closeProd cd).1.den ρ)° = _; rw [(r.closeProd cd).2.1 ρ], (r.closeProd cd).2.2 h⟩
+    split
     · next u hu => exact ⟨fun ρ => ((convTm_den ρ _ (Dem.empty cd) [] (Tm.WF.convOK ρ h)).1 u hu).1, (convTm_WF _ _ _ h).1 u hu⟩
     · exact ⟨fun _ => rfl, h⟩
 
@@ -1100,18 +1129,38 @@ def Tm.headOf : {P C : Obj} → (t : Tm P C) →
     division's pair test, where the meet would run the division on its left side alone, which no universe bounds;
     where `t` runs closed as `ran⟨dom t, t⟩ ≫ π₂`, closed: the meet's sides are `t`'s pairs, which no side bounds. -/
 -- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
-def Tm.testMeet (cd : CallDem) (side : Bool) : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (t.WF → (∀ ρ, u.den ρ = t.den ρ) ∧ u.WF))
-  | _, _, .meet (.comp .outl t) .outr =>
-    if t.divs then some ⟨.comp (t.test cd) .outr, fun h => ⟨fun ρ => by
+def Tm.testCor (cd : CallDem) {A B : Obj} (t : Tm A B) :
+    Option ((u : Tm (.prod A B) B) ×' (t.WF → (∀ ρ, u.den ρ = (Tm.meet (.comp .outl t) .outr).den ρ) ∧ u.WF)) :=
+  if t.divs then some ⟨.comp (t.test cd) .outr, fun ht => ⟨fun ρ => by
       have hc := (Tm.test_Test (cd := cd) t).den_le ρ
       funext p b; obtain ⟨a, b'⟩ := p; apply propext
       simp only [Tm.den, Relation.Comp, graph, Pi.inf_apply, inf_Prop_eq]
       constructor
       · rintro ⟨q, hq, rfl⟩; obtain rfl := hc _ _ hq
-        exact ⟨⟨a, rfl, by rw [← Tm.test_back ρ t h.1.2]; exact (back_iff hc _ _).2 hq⟩, rfl⟩
-      · rintro ⟨⟨_, rfl, ht⟩, rfl⟩
-        exact ⟨_, (back_iff hc _ _).1 (by rw [Tm.test_back ρ t h.1.2]; exact ht), rfl⟩,
-      ⟨Tm.test_WF _ h.1.2, trivial⟩⟩⟩ else none
+        exact ⟨⟨a, rfl, by rw [← Tm.test_back ρ t ht]; exact (back_iff hc _ _).2 hq⟩, rfl⟩
+      · rintro ⟨⟨_, rfl, ht'⟩, rfl⟩
+        exact ⟨_, (back_iff hc _ _).1 (by rw [Tm.test_back ρ t ht]; exact ht'), rfl⟩,
+      ⟨Tm.test_WF _ ht, trivial⟩⟩⟩
+  -- run alone, so lazy nowhere (`lz`: a `bounds` row needs the meet's pairs to bound it) and closed (its variables'
+  -- demand is their binders', which `Dem.empty` does not know)
+  else if t.dem (Dem.empty cd) [] true || !t.fv.isEmpty then none
+  else some ⟨.comp (Tm.ran (.pair (Tm.dom t) t)) .outr, fun ht => ⟨fun ρ => by
+      funext p c; obtain ⟨a, b⟩ := p; apply propext
+      show (∃ q, (Tm.ran (.pair (Tm.dom t) t)).den ρ (a, b) q ∧ c = q.2) ↔ ((∃ x, x = a ∧ t.den ρ x c) ∧ c = b)
+      simp only [Tm.ran_den']
+      constructor
+      · rintro ⟨q, ⟨rfl, m, hd, hm⟩, rfl⟩
+        rw [Tm.dom_den] at hd; obtain ⟨rfl, -⟩ := hd; exact ⟨⟨_, rfl, hm⟩, rfl⟩
+      · rintro ⟨⟨_, rfl, hab⟩, rfl⟩
+        refine ⟨_, ⟨rfl, _, ?_, hab⟩, rfl⟩; rw [Tm.dom_den]; exact ⟨rfl, _, hab, hab⟩,
+      ⟨⟨rfl, ⟨rfl, ht⟩, ht⟩, trivial⟩⟩⟩
+
+-- pointfree-allow (owner E, 12-21): compiler meta-code returning `Option (Σ' term, certificate)`, not a relation
+def Tm.testMeet (cd : CallDem) (side : Bool) : {A B : Obj} → (t : Tm A B) → Option ((u : Tm A B) ×' (t.WF → (∀ ρ, u.den ρ = t.den ρ) ∧ u.WF))
+  | _, _, .meet l .outr => match l.headOf with
+    | some ⟨_, .outl, t, hl, wl⟩ => (t.testCor cd).map fun ⟨u, hu⟩ => ⟨u, fun h => ⟨fun ρ => by
+        rw [(hu (wl h.1).2).1 ρ]; show _ ⊓ _ = l.den ρ ⊓ _; rw [← hl ρ], (hu (wl h.1).2).2⟩⟩
+    | _ => none
   | _, _, .meet R t => if side && t.divs && !R.divs then some ⟨.comp (.pair .id R) (.comp (t.test cd) .outr), fun h =>
       ⟨Tm.testMeet_side R t h.2, ⟨trivial, h.1⟩, Tm.test_WF _ h.2, trivial⟩⟩ else none
   | _, _, _ => none
@@ -1147,8 +1196,18 @@ def Tm.planAt (D : Defs) (cd : CallDem) : Bool → {A B : Obj} → Tm A B → Tm
   | false, _, _, .join R S => .join (R.planAt D cd false) (S.planAt D cd false)
   | false, _, _, .diff R S => .diff (R.planAt D cd false) (S.planAt D cd false)
   | false, _, _, .pair R S => .pair (R.planAt D cd false) (S.planAt D cd false)
-  | false, _, _, .ldiv R S U V => .ldiv (R.planAt D cd false) (S.planAt D cd false) (U.planAt D cd false) (V.planAt D cd false)
-  | false, _, _, .rdiv R S U V => .rdiv (R.planAt D cd false) (S.planAt D cd false) (U.planAt D cd false) (V.planAt D cd false)
+  -- a division runs its operands with no side known (`GenK.ldiv`): a product in them closed (`Tm.closeProd`), as the
+  -- build closes it, where its `π₁` would run with its domain unknown; a divisor that needs keys read only where the
+  -- dividend has sources (`ldivDen_dom`, `rdivDen_ran`), so it runs knowing that side: only where the dividend runs
+  -- alone (`lz`, closed), as `dom` runs it a second time outside the division, where a lazy one has no side known
+  | false, _, _, .ldiv R S U V =>
+    let r := ((R.planAt D cd false).closeProd cd).1; let s := ((S.planAt D cd false).closeProd cd).1
+    .ldiv r (if s.dem (Dem.empty cd) [] true && !r.dem (Dem.empty cd) [] true && r.fv.isEmpty then .comp (Tm.dom r) s else s)
+      (U.planAt D cd false) (V.planAt D cd false)
+  | false, _, _, .rdiv R S U V =>
+    let r := ((R.planAt D cd false).closeProd cd).1; let s := ((S.planAt D cd false).closeProd cd).1
+    .rdiv (if r.dem (Dem.empty cd) [] true && !s.dem (Dem.empty cd) [] true && s.fv.isEmpty then .comp r (Tm.ran s) else r) s
+      (U.planAt D cd false) (V.planAt D cd false)
   -- `⊤`'s target universe, at the unit its one key whatever the source writes (`Tm.closeUnit`)
   | false, _, _, .top V => .top ((V.planAt D cd false).closeUnit cd)
   | false, _, _, .lam R => .lam (R.planAt D cd false)
@@ -1179,16 +1238,16 @@ theorem Tm.planAt_WF {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF) 
   | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS | fold R S ihR ihS
   | foldr R S ihR ihS | nu _ R S ihR ihS => rintro (_ | _); exacts [⟨ihR h.1 false, ihS h.2 false⟩, h]
   | ldiv R S U V ihR ihS ihU ihV =>
-    have wr := (R.planAt false).closeProd.2.2 (ihR h.1 false)
-    have ws := (S.planAt false).closeProd.2.2 (ihS h.2.1 false)
+    have wr := ((R.planAt D cd false).closeProd cd).2.2 (ihR h.1 false)
+    have ws := ((S.planAt D cd false).closeProd cd).2.2 (ihS h.2.1 false)
     rintro (_ | _)
     · simp only [Tm.planAt]; split
       · exact ⟨wr, ⟨⟨rfl, wr⟩, ws⟩, ihU h.2.2.1 false, ihV h.2.2.2 false⟩
       · exact ⟨wr, ws, ihU h.2.2.1 false, ihV h.2.2.2 false⟩
     · exact h
   | rdiv R S U V ihR ihS ihU ihV =>
-    have wr := (R.planAt false).closeProd.2.2 (ihR h.1 false)
-    have ws := (S.planAt false).closeProd.2.2 (ihS h.2.1 false)
+    have wr := ((R.planAt D cd false).closeProd cd).2.2 (ihR h.1 false)
+    have ws := ((S.planAt D cd false).closeProd cd).2.2 (ihS h.2.1 false)
     rintro (_ | _)
     · simp only [Tm.planAt]; split
       · exact ⟨⟨wr, ⟨rfl, ws⟩⟩, ws, ihU h.2.2.1 false, ihV h.2.2.2 false⟩
@@ -1237,8 +1296,9 @@ theorem Tm.planAt_den {D : Defs} (hW : D.WF) {A B : Obj} (t : Tm A B) (h : t.WF)
     · exact ⟨rfl, fun _ _ => rfl⟩
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
     rintro (_ | _) ρ hl
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihR h.1 false ρ hl).1, (ihS h.2.1 false ρ hl).1,
-        (ihU h.2.2.1 false ρ hl).1, (ihV h.2.2.2 false ρ hl).1], nofun⟩
+    · refine ⟨?_, nofun⟩; simp only [Tm.planAt]; split <;> simp only [Tm.den, Tm.dom_den, Tm.ran_den,
+        ((R.planAt D cd false).closeProd cd).2.1, ((S.planAt D cd false).closeProd cd).2.1, (ihR h.1 false ρ hl).1,
+        (ihS h.2.1 false ρ hl).1, (ihU h.2.2.1 false ρ hl).1, (ihV h.2.2.2 false ρ hl).1, ldivDen_dom, rdivDen_ran]
     · exact ⟨rfl, fun _ _ => rfl⟩
   | top V ih =>
     rintro (_ | _) ρ hl
@@ -1305,10 +1365,11 @@ theorem Tm.tests_den {A B : Obj} (t : Tm A B) (h : t.WF) : (∀ ρ, (t.tests cd)
   | arg f x _ ihx => have hx := ihx h.2; exact ⟨fun ρ => by simp only [Tm.tests, Tm.den, hx.1], h.1, hx.2⟩
   | _ => exact ⟨fun _ => rfl, h⟩
 /-- The table planned, each entry's body once (`Tm.planAt`), its calls expanded from the entries after it, planned
-    before it: what the program's terms are planned against. -/
+    before it: what the program's terms are planned against. A body closed as a program's plan is (`Tm.closeOne`):
+    expanded at a call, it keeps the guard its own run has. -/
 def Defs.planAt : Defs → Defs
   | [] => []
-  | e :: ds => let ds' := Defs.planAt ds; ⟨e.c, e.os, e.ks, e.A, e.B, e.t.planAt ds' ds'.dem false⟩ :: ds'
+  | e :: ds => let ds' := Defs.planAt ds; ⟨e.c, e.os, e.ks, e.A, e.B, (e.t.planAt ds' ds'.dem false).closeOne ds'.dem⟩ :: ds'
 
 /-- Each entry's body by `Tm.tests`: the planned table the run reads, a body's meets cut once. -/
 def Defs.tests (cd : CallDem) (D : Defs) : Defs := D.map fun e => ⟨e.c, e.os, e.ks, e.A, e.B, (e.t.tests cd)⟩
@@ -1322,10 +1383,11 @@ theorem Defs.planAt_den {δ : Callee} : ∀ {D : Defs}, D.WF → Callee.Tab δ D
       (fun e h => hD e (List.mem_cons_of_mem _ h))
     have he := hW e List.mem_cons_self
     refine ⟨fun e' h' => ?_, fun e' h' => ?_⟩ <;> simp only [Defs.planAt, List.mem_cons] at h' <;> rcases h' with rfl | h'
-    · exact e.t.planAt_WF hW' he false
+    · exact Tm.closeOne_WF _ (e.t.planAt_WF hW' he false)
     · exact hW' e' h'
     · intro ss
-      exact (hD e List.mem_cons_self ss).trans (e.t.planAt_den hW' he false ⟨(Val.args e.ks ss).v, δ⟩ hD').1.symm
+      exact (hD e List.mem_cons_self ss).trans ((Tm.closeOne_den _ _).trans
+        (e.t.planAt_den hW' he false ⟨(Val.args e.ks ss).v, δ⟩ hD').1).symm
     · exact hD' e' h'
 
 theorem Defs.tests_den {δ : Callee} {D : Defs} (hW : D.WF) (hD : Callee.Tab δ D) :
@@ -1345,7 +1407,7 @@ theorem Tm.plan_den {P : Defs} (hW : P.WF) {A B : Obj} (s : Tm A B) (h : s.WF) (
 
 /-- Planning keeps `Tm.WF` (`Tm.planAt_WF`, `Tm.tests_den`, `Tm.closeOne_WF`): a planned term is itself a premise of
     `Tm.plan_den`, never computed to be checked. -/
-theorem Tm.plan_WF {A B : Obj} (s : Tm A B) (h : s.WF) : s.plan.WF :=
-  Tm.closeOne_WF _ (Tm.tests_den _ (s.planAt_WF h false)).2
+theorem Tm.plan_WF {P : Defs} (hW : P.WF) {A B : Obj} (s : Tm A B) (h : s.WF) : (s.plan P).WF :=
+  Tm.closeOne_WF _ (Tm.tests_den _ (s.planAt_WF hW h false)).2
 
 end Rel.Lang
