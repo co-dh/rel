@@ -3,6 +3,10 @@ module
 public import Rel.Programs.Prelude.Lean
 public import Rel.Lang.Laws.Elems
 public import Rel.Lang.PreludeRows
+public import Rel.Lang.PreludeConcat
+public import Rel.Lang.PreludeTails
+public import Rel.Lang.GenKFold
+public import Rel.Lang.Laws.Prog
 
 @[expose] public section
 
@@ -18,9 +22,13 @@ namespace Rel.Lang
 
 open Rel.Prog Rel.Prelude
 
-/-- `nil ≜ Λ(⊥) elems` is the row `nil` at every object: the empty set's array is `[]` (`lamDen_bot`). -/
-theorem Prim.den_nilRow_def {A B : Obj} : Prim.den nilRow A (.arr B) [] = (nil : A ⟶ B.L) := by
-  rw [Prim.den_nilRow, nil, Λ, elems, Relation.comp_assoc, lamDen_elems, lamDen_bot]
+/-- `nil ≜ Λ(⊥) elems` is `nilDen`: the empty set's array is `[]` (`lamDen_bot`). -/
+theorem nil_eq_nilDen {A B : Obj} : (nil : A ⟶ B.L) = nilDen := by
+  rw [nil, Λ, elems, Relation.comp_assoc, lamDen_elems, lamDen_bot]
+
+/-- `nil` is the row `nil` at every object. -/
+theorem Prim.den_nilRow_def {A B : Obj} : Prim.den nilRow A (.arr B) [] = (nil : A ⟶ B.L) :=
+  Prim.den_nilRow.trans nil_eq_nilDen.symm
 
 /-- `est` of a list's set is the row `est` on the list given `Q` as its pair test `cor(Q)` (`Rel.Prelude.estList`):
     the definition is on `P(B)`, the row on `[B]`, so it binds through `setify`. -/
@@ -41,5 +49,67 @@ theorem Prim.den_pullRow_def {A B : Obj} (f : A ⟶ B) (Q : B ⟶ B) :
 
 theorem Prim.den_setifyRow_def {B : Obj} : Prim.den setifyRow (.arr B) (.set B) [] = (setify : B.L ⟶ B.P) := by
   rw [Prim.den_setify]; rfl
+
+/-- `cat ≜ ⦇𝟙, cons⦈ʳₚ` is append (`catRow`). -/
+theorem cat_eq_append {A : Obj} : (cat : A.L × A.L ⟶ A.L) = fun p zs => zs = p.1 ++ p.2 := by
+  rw [cat, catRow]; rfl
+
+/-- `snoc ≜ (𝟙 × τ) cat` puts the element last (`snocRow`). -/
+theorem snoc_eq_append {A : Obj} : (snoc : A.L × A ⟶ A.L) = fun p ys => ys = p.1 ++ [p.2] := by
+  rw [snoc, cat, snocRow]; rfl
+
+/-- A fold reads its seed only through its range: seeds with one range give one fold. -/
+theorem foldDen_seed_ran {E V : Obj} {Te Te' : _root_.Rel V.El V.El} (S : _root_.Rel (V.prod E).El V.El)
+    (h : ∀ w, (∃ v, Te v w) ↔ (∃ v, Te' v w)) : foldDen Te S = foldDen Te' S := by
+  have hs : (Eq ⊓ flip Te ≫ ⊤ : _root_.Rel V.El V.El) = Eq ⊓ flip Te' ≫ ⊤ := by
+    funext a b; apply propext
+    show (a = b ∧ ∃ v, Te v a ∧ True) ↔ (a = b ∧ ∃ v, Te' v a ∧ True)
+    simpa only [and_true] using and_congr_right fun _ => h a
+  unfold foldDen foldStep; rw [hs]
+
+/-- `concat ≜ ⦇nil, cat⦈ₗ` flattens (`foldDen_foldl`). -/
+theorem concat_eq_flatten {A : Obj} : (concat : A.L.L ⟶ A.L) = fun xss ys => ys = xss.flatten := by
+  funext xss ys; apply propext
+  rw [concat, Prog.foldL, cat_eq_append, foldDen_seed_ran (Te' := fun _ b => b = []) _ fun w => by
+    rw [nil_eq_nilDen]; simp [Prog.ran, nilDen, Relation.Comp, flip, Core.Rel.graph, eq_comm]]
+  refine (foldDen_foldl (TS := fun (p : A.L.El × A.L.El) (zs : A.L.El) => zs = p.1 ++ p.2)
+    (f := fun acc x => acc ++ x) (fun _ _ _ => Iff.rfl) xss [] ys).trans ?_
+  suffices h : ∀ acc : List A.El, xss.foldl (· ++ ·) acc = acc ++ xss.flatten by rw [h]; simp
+  induction xss with
+  | nil => intro acc; simp
+  | cons x xss ih => intro acc; simp [ih]
+
+/-- `tails ≜ ⦇nil τ, ⟨⟨π₁, π₂ head⟩ cons, π₂⟩ cons⦈ʳ` lists the suffixes, longest first (`tails_foldr`). -/
+theorem tails_eq_drops {A : Obj} : tails (A := A) =
+    fun (xs : List A.El) (yss : List (List A.El)) => yss = (List.range (xs.length + 1)).map fun k => xs.drop k := by
+  funext xs yss; apply propext
+  rw [tails, Prog.foldR, foldrDen_start, nil_eq_nilDen, Prog.tauRow]
+  have he : ∀ v : A.L.L.El, (∃ a, Prog.ran (nilDen ≫ Core.Rel.graph fun a => [a] : Prog.Hom Obj.one A.L.L) a v) ↔ v = [[]] := by
+    intro v; simp [Prog.ran, nilDen, Relation.Comp, Core.Rel.graph, flip, eq_comm]
+  simp only [he, exists_eq_left]
+  refine (foldrDen_foldr (I := fun a => a ≠ []) (f := fun (x : A.El) (acc : List (List A.El)) => (x :: acc.headD []) :: acc) ?_
+    (fun _ _ _ => List.cons_ne_nil _ _) xs [[]] (List.cons_ne_nil _ _) yss).trans (by rw [tails_foldr])
+  rintro x (_ | ⟨a, as⟩) h w
+  · exact absurd rfl h
+  simp [Relation.Comp, Prog.pair, Prog.at, Prog.cons, Prog.π₁, Prog.π₂, Core.Rel.graph, Core.Rel.rpair]
+
+/-- `cat`, `snoc`, `prefix`, `suffix`, `concat`, `tails`: the row's leaf law, then the definition's meaning. -/
+theorem Prim.den_catRow_def {B : Obj} : Prim.den (rowOf "cat") (.prod (.arr B) (.arr B)) (.arr B) [] = (cat : B.L × B.L ⟶ B.L) :=
+  Prim.den_cat.trans cat_eq_append.symm
+
+theorem Prim.den_snocRow_def {B : Obj} : Prim.den (rowOf "snoc") (.prod (.arr B) B) (.arr B) [] = (snoc : B.L × B ⟶ B.L) :=
+  Prim.den_snoc.trans snoc_eq_append.symm
+
+theorem Prim.den_prefixRow_def {B : Obj} : Prim.den (rowOf "prefix") (.arr B) (.arr B) [] = («prefix» : B.L ⟶ B.L) := by
+  rw [show rowOf "prefix" = rowOf (if true then "prefix" else "suffix") from rfl, Prim.den_splitRow, «prefix», cat, catRow]; rfl
+
+theorem Prim.den_suffixRow_def {B : Obj} : Prim.den (rowOf "suffix") (.arr B) (.arr B) [] = (suffix : B.L ⟶ B.L) := by
+  rw [show rowOf "suffix" = rowOf (if false then "prefix" else "suffix") from rfl, Prim.den_splitRow, suffix, cat, catRow]; rfl
+
+theorem Prim.den_concatRow_def {B : Obj} : Prim.den (rowOf "concat") (.arr (.arr B)) (.arr B) [] = (concat : B.L.L ⟶ B.L) :=
+  Prim.den_concat.trans concat_eq_flatten.symm
+
+theorem Prim.den_tailsRow_def {B : Obj} : Prim.den (rowOf "tails") (.arr B) (.arr (.arr B)) [] = (tails : B.L ⟶ B.L.L) :=
+  Prim.den_tails.trans tails_eq_drops.symm
 
 end Rel.Lang

@@ -42,12 +42,6 @@ loop: no `Prim.den … = [Rel.Prelude.loop] …`
 length: no `Prim.den … = [Rel.Prelude.length] …`
 sum: no `Prim.den … = [Rel.Prelude.sum] …`
 inits: no `Prim.den … = [Rel.Prelude.inits] …`
-tails: no `Prim.den … = [Rel.Prelude.tails] …`
-prefix: no `Prim.den … = [Rel.Prelude.prefix] …`
-suffix: no `Prim.den … = [Rel.Prelude.suffix] …`
-concat: no `Prim.den … = [Rel.Prelude.concat] …`
-cat: no `Prim.den … = [Rel.Prelude.cat] …`
-snoc: no `Prim.den … = [Rel.Prelude.snoc] …`
 positions: no `Prim.den … = [Rel.Prelude.positions] …`
 iasc: no `Prim.den … = [Rel.Prelude.iasc] …`
 distinct: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.distinct)

@@ -5,6 +5,8 @@ module
 
 -- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
 public import Rel.Lang.LitDen
+-- a prelude word that has a row (`nil`, `cat`, `snoc`) is read as the row, by its binding theorem, so it runs as one
+public import Rel.Lang.PreludeBind
 public import Rel.Lang.Plan
 public meta import Rel.Lang.Plan
 
@@ -1358,10 +1360,23 @@ where
       let φ ← parts c i ρb ps (b.instantiate1 i)
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
       -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
-      let o ← go { c with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size } φ X Y
-      let t ← instantiateMVars o.s
-      let (``Option.some, #[_, l]) := (← whnf (tm ``Tm.lift #[I, X, Y, t])).getAppFnArgs
-        | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
+      let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option Lean.Expr) := do
+        let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
+        let t ← instantiateMVars o.s
+        match (← whnf (tm ``Tm.lift #[I, X, Y, t])).getAppFnArgs with
+        | (``Option.some, #[_, l]) => return (o, t, some l)
+        | _ => return (o, t, none)
+      let st ← saveState
+      -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions
+      let (o, t, l?) ← match ← read c with
+        | r@(_, _, some _) => pure r
+        | _ => do
+          st.restore
+          let env ← getEnv
+          let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
+            (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
+          read { c with leaves := c.leaves.foldl (init := {}) fun m h ls => if word h then m else m.insert h ls }
+      let some l := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
       let hl ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (tm ``Tm #[I, prod X Y]) l)
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
       let at_ (U V : Lean.Expr) : MetaM Lean.Expr := do
