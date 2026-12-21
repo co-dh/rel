@@ -1,0 +1,158 @@
+module
+
+public import Rel.Lang.Plan
+
+@[expose] public section
+
+/-! The table a program emits means its source table (`Defs.emit_tab`): the emitted table is the source's, planned once
+    (`Defs.planAt`, `Defs.tests`) and its closed parts numbered as slot entries (`Code.program`). Each step keeps every
+    entry's meaning in both directions, so the emitted table's own meaning (`Defs.den`), the valuation `n.proof.sound`
+    is stated at, reads the source table the definitions' `d.den` ask for. -/
+
+namespace Rel.Lang
+
+variable {cd : CallDem}
+
+/-- Planning a table keeps its bodies `Tm.WF`, whatever reads it. -/
+theorem Defs.planAt_WF : ∀ {D : Defs}, D.WF → D.planAt.WF
+  | [], _ => nofun
+  | e :: ds, hW => by
+    obtain ⟨he, hd⟩ := List.forall_mem_cons.1 hW
+    simp only [Defs.planAt]
+    exact List.forall_mem_cons.2 ⟨Tm.closeOne_WF _ (e.t.planAt_WF (Defs.planAt_WF hd) he false), Defs.planAt_WF hd⟩
+
+/-- **Planning a table changes no meaning, read either way**: `δ` reads each entry of `D` as its body exactly where it
+    reads the planned one so, by `Tm.planAt_den` against the entries after it (`Defs.planAt_den` is `mpr`). -/
+theorem Defs.planAt_tab {δ : Callee} : ∀ {D : Defs}, D.WF → (Callee.Tab δ D.planAt ↔ Callee.Tab δ D)
+  | [], _ => Iff.rfl
+  | e :: ds, hW => by
+    refine ⟨fun h => ?_, fun h => (Defs.planAt_den hW h).2⟩
+    simp only [Defs.planAt] at h
+    obtain ⟨he, hds⟩ := List.forall_mem_cons.1 h
+    obtain ⟨hWe, hWd⟩ := List.forall_mem_cons.1 hW
+    exact List.forall_mem_cons.2 ⟨fun ss => (he ss).trans ((Tm.closeOne_den _ _).trans
+      (e.t.planAt_den (Defs.planAt_WF hWd) hWe false ⟨(Val.args e.ks ss).v, δ⟩ hds).1), (Defs.planAt_tab hWd).1 hds⟩
+
+/-- `Defs.tests` likewise: each body on its own (`Tm.tests_den`). -/
+theorem Defs.tests_tab {δ : Callee} {D : Defs} (hW : D.WF) : Callee.Tab δ (D.tests cd) ↔ Callee.Tab δ D := by
+  refine ⟨fun h e he ss => ?_, fun h => (Defs.tests_den hW h).2⟩
+  exact (h _ (List.mem_map.2 ⟨e, he, rfl⟩) ss).trans ((Tm.tests_den e.t (hW e he)).1 _)
+
+/-- `t` with each call `m` has a body for read as that body: a program's slots put back (`Defs.slots`), so `Tm.number`
+    is undone. `hd`: `t` heads a spine, whose head numbering keeps (`Tm.numberWrap`). -/
+def Tm.unslot (m : Calls fun A B => Option (Tm A B)) (hd : Bool) : {A B : Obj} → Tm A B → Tm A B
+  | A, B, .call c cv os => if hd then .call c cv os else (m c os A B).getD (.call c cv os)
+  | _, _, .conv R => .conv (R.unslot m hd)
+  | _, _, .arg f x => .arg (f.unslot m true) (x.unslot m false)
+  | _, _, .top V => .top (V.unslot m false)
+  | _, _, .comp R S => .comp (R.unslot m false) (S.unslot m false)
+  | _, _, .meet R S => .meet (R.unslot m false) (S.unslot m false)
+  | _, _, .join R S => .join (R.unslot m false) (S.unslot m false)
+  | _, _, .diff R S => .diff (R.unslot m false) (S.unslot m false)
+  | _, _, .pair R S => .pair (R.unslot m false) (S.unslot m false)
+  | _, _, .ldiv R S U V => .ldiv (R.unslot m false) (S.unslot m false) (U.unslot m false) (V.unslot m false)
+  | _, _, .rdiv R S U V => .rdiv (R.unslot m false) (S.unslot m false) (U.unslot m false) (V.unslot m false)
+  | _, _, .lam R => .lam (R.unslot m false)
+  | _, _, .foldr e S => .foldr (e.unslot m false) (S.unslot m false)
+  | _, _, .fold e S => .fold (e.unslot m false) (S.unslot m false)
+  | _, _, .nu k S b => .nu k (S.unslot m false) (b.unslot m false)
+  | _, _, .mu k w n b => .mu k w n (b.unslot m false)
+  | _, _, .hylo k w b => .hylo k w (b.unslot m false)
+  | _, _, .val R => .val R
+  | _, _, .uni U => .uni U
+  | _, _, .zero => .zero
+  | _, _, .id => .id
+  | _, _, .outl => .outl
+  | _, _, .outr => .outr
+  | _, _, .mem => .mem
+  | _, _, .inl => .inl
+  | _, _, .inr => .inr
+  | _, _, .alpha F h => .alpha F h
+  | _, _, .prim r => .prim r
+  | _, _, .var k => .var k
+  | _, _, .pi R k hA hB => .pi R k hA hB
+
+/-- **Reading a call as its body keeps the meaning** where `δ` gives the call that body's meaning at every valuation
+    (`hm`: the body has no free variable), and a spine head's meaning under its later arguments. -/
+theorem Tm.unslot_den {δ : Callee} {m : Calls fun A B => Option (Tm A B)}
+    (hm : ∀ c os A B b, m c os A B = some b → ∀ ρ : Val, ρ.δ = δ → b.den ρ = δ c os [] A B) {A B : Obj} (t : Tm A B) :
+    ∀ (hd : Bool) (ρ : Val), ρ.δ = δ → (t.unslot m hd).den ρ = t.den ρ ∧
+      (hd = true → ∀ ss, (t.unslot m hd).argDen ρ ss = t.argDen ρ ss) := by
+  induction t with
+  | @call A B c cv os =>
+    rintro (_ | _) ρ hρ
+    · refine ⟨?_, nofun⟩
+      simp only [Tm.unslot, Bool.false_eq_true, if_false]
+      cases e : m c os A B with
+      | none => rfl
+      | some b => simp only [Option.getD_some, hm _ _ _ _ _ e ρ hρ, Tm.den, hρ]
+    · simp [Tm.unslot]
+  | conv R ih =>
+    intro hd ρ hρ
+    exact ⟨by simp only [Tm.unslot, Tm.den, (ih hd ρ hρ).1],
+      fun h ss => by simp only [Tm.unslot, Tm.argDen, (ih hd ρ hρ).2 h ss]⟩
+  | arg f x ihf ihx =>
+    intro hd ρ hρ
+    have hx := (ihx false ρ hρ).1; have hf := (ihf true ρ hρ).2 rfl
+    exact ⟨by simp only [Tm.unslot, Tm.den, hx, hf], fun _ ss => by simp only [Tm.unslot, Tm.argDen, hx, hf]⟩
+  | top V ih | lam V ih =>
+    intro hd ρ hρ
+    exact ⟨by simp only [Tm.unslot, Tm.den, (ih false ρ hρ).1], fun _ _ => by simp only [Tm.unslot, Tm.argDen]⟩
+  | comp R S ihR ihS | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS
+  | foldr R S ihR ihS | fold R S ihR ihS =>
+    intro hd ρ hρ
+    exact ⟨by simp only [Tm.unslot, Tm.den, (ihR false ρ hρ).1, (ihS false ρ hρ).1],
+      fun _ _ => by simp only [Tm.unslot, Tm.argDen]⟩
+  | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
+    intro hd ρ hρ
+    exact ⟨by simp only [Tm.unslot, Tm.den, (ihR false ρ hρ).1, (ihS false ρ hρ).1, (ihU false ρ hρ).1,
+      (ihV false ρ hρ).1], fun _ _ => by simp only [Tm.unslot, Tm.argDen]⟩
+  | nu k S b ihS ihb =>
+    intro hd ρ hρ
+    exact ⟨by simp only [Tm.unslot, Tm.den, (ihS false ρ hρ).1, fun X => (ihb false (ρ.bind k X) hρ).1],
+      fun _ _ => by simp only [Tm.unslot, Tm.argDen]⟩
+  | mu k w n b ih | hylo k w b ih =>
+    intro hd ρ hρ
+    exact ⟨by simp only [Tm.unslot, Tm.den, fun X => (ih false (ρ.bind k X) hρ).1],
+      fun _ _ => by simp only [Tm.unslot, Tm.argDen]⟩
+  | _ => intro hd ρ _; exact ⟨by simp only [Tm.unslot], fun _ _ => by simp only [Tm.unslot]⟩
+
+/-- Each slot entry's body, its own slots put back: `none` at a definition's key, whose calls stay calls. -/
+def Defs.slots (D : Defs) : Calls fun A B => Option (Tm A B) := D.read (fun _ _ => none) fun e m =>
+  if e.c.slot?.isSome && e.ks.isEmpty && e.t.fv.isEmpty then some (e.t.unslot m false) else none
+
+theorem Defs.slots_den {δ : Callee} {D : Defs} (hD : Callee.Tab δ D) (c : Lean.Name) (os : List Obj) (A B : Obj) :
+    ∀ b : Tm A B, Defs.slots D c os A B = some b → ∀ ρ : Val, ρ.δ = δ → b.den ρ = δ c os [] A B := by
+  refine Defs.read_ind (z := fun _ _ => none) (fun c os A B (o : Option (Tm A B)) => ∀ b, o = some b →
+    ∀ ρ : Val, ρ.δ = δ → b.den ρ = δ c os [] A B) (fun _ _ _ _ _ h => by cases h) (fun e he m ih b h ρ hρ => ?_)
+    c os A B
+  split at h
+  · next hc =>
+    cases h
+    simp only [Bool.and_eq_true, List.isEmpty_iff] at hc
+    rw [(e.t.unslot_den (δ := δ) (fun c os A B b h => ih c os A B b h) false ρ hρ).1, hD e he []]
+    exact (e.t.den_congr (fun _ _ _ _ => true) ρ _ e.t.callAll_true (fun _ _ _ _ _ _ => by rw [hρ])
+      fun i hi => by simp [hc.2] at hi).1
+  · cases h
+
+/-- The definitions' entries of a numbered table, each slot put back in the bodies that read it. -/
+def Defs.unslot (D : Defs) : Defs :=
+  (D.filter (·.c.slot?.isNone)).map fun e => ⟨e.c, e.os, e.ks, e.A, e.B, e.t.unslot (Defs.slots D) false⟩
+
+/-- **Numbering changes no meaning**: where `δ` reads the numbered table entry by entry, it reads it so with its slots
+    put back. -/
+theorem Defs.unslot_tab {δ : Callee} {D : Defs} (hD : Callee.Tab δ D) : Callee.Tab δ D.unslot := by
+  intro e' he' ss
+  obtain ⟨e, he, rfl⟩ := List.mem_map.1 he'
+  exact (hD e (List.mem_filter.1 he).1 ss).trans
+    (e.t.unslot_den (Defs.slots_den hD) false ⟨(Val.args e.ks ss).v, δ⟩ rfl).1.symm
+
+/-- **The table a program emits means its source table**: `N` the emitted table (`Defs.wf`: each key once, each body's
+    calls among the entries after it), `S` the source's, whose bodies are `Tm.WF`, `h` that `N` with its slots put back is
+    `S` planned. `N`'s own meaning then reads `S` and the planned `S` entry by entry, the premises of each `d.den`. -/
+theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.unslot = S.planAt.tests cd) :
+    Callee.Tab (Defs.den N) S.planAt ∧ Callee.Tab (Defs.den N) S :=
+  have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ Defs.unslot_tab (Defs.den_get hN))
+  ⟨hT, (Defs.planAt_tab hS).1 hT⟩
+
+end Rel.Lang

@@ -161,14 +161,24 @@ theorem Tm.spine_eq {A B : Obj} (t : Tm A B) : t = t.spine.2.foldl (fun f x => .
   | _ => rfl
 
 /-- How often `t` reads the variable `k`: a read under a fold, `μ`, `ν` or `hylo` counts 2, since those read their
-    parts each round, and a binder of `k` hides it. -/
-partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
+    parts each round, and a binder of `k` hides it. Structural, as `Tm.fv`: `Tm.expand` reads it, and a `partial` one
+    is opaque to every proof about a planned table. -/
+def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
   | _, _, .var j => if j == k then 1 else 0
   | _, _, .mu j _ _ b | _, _, .hylo j _ b => if j == k then 0 else 2 * b.uses k
   | _, _, .nu j S b => 2 * (S.uses k + if j == k then 0 else b.uses k)
   | _, _, .fold e S => 2 * (e.uses k + S.uses k)
   | _, _, .foldr e S => 2 * (e.uses k + S.uses k)
-  | _, _, t => (t.parts.map fun ⟨_, _, c⟩ => c.uses k).sum
+  | _, _, .top V | _, _, .conv V | _, _, .lam V => V.uses k
+  | _, _, .comp R S => R.uses k + S.uses k
+  | _, _, .meet R S | _, _, .join R S | _, _, .diff R S => R.uses k + S.uses k
+  | _, _, .pair R S => R.uses k + S.uses k
+  | _, _, .arg g x => g.uses k + x.uses k
+  | _, _, .ldiv R S U V => R.uses k + S.uses k + U.uses k + V.uses k
+  | _, _, .rdiv R S U V => R.uses k + S.uses k + U.uses k + V.uses k
+  -- every leaf listed, as `Tm.fv` lists them
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi .. | _, _, .call ..
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ => 0
 
 /-- A call given all its arguments, its entry's body in `D` reading each at most once (`Tm.uses`) or the argument a
     fixed point's variable (a table read, so `pc(X)` in a `ν` body expands and shows its sign in `X`), is its
