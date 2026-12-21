@@ -204,6 +204,20 @@ abbrev Defs := List Entry
 /-- What each definition gives a pass over a term, by its key `(c, os)` at `A ⟶ B`: a call reads this, never a body. -/
 abbrev Calls (β : Obj → Obj → Type) := Lean.Name → List Obj → (A B : Obj) → β A B
 
+/-- `Name` equality as the kernel reduces it: core's `Name.beq` is not exposed to an importing module, so a key
+    compared through core's instance sticks in the kernel's `rfl` of `Defs.wf` (`TmGen`'s `n.wf`). -/
+def nameEq : Lean.Name → Lean.Name → Bool
+  | .anonymous, .anonymous => true
+  | .str p s, .str q t => s == t && nameEq p q
+  | .num p n, .num q m => n == m && nameEq p q
+  | _, _ => false
+
+theorem nameEq_iff {a b : Lean.Name} : nameEq a b = true ↔ a = b := by
+  induction a generalizing b <;> cases b <;> simp_all [nameEq, and_comm]
+
+/-- The table's key comparison: `nameEq`, which the kernel reduces. -/
+local instance (priority := high) : DecidableEq Lean.Name := fun _ _ => decidable_of_iff _ nameEq_iff
+
 /-- The table read entry by entry: at the key of `e :: ds`, `f e` given the reading of `ds` (what its body's calls
     read); `z` at a key no entry has. Every per-entry pass is one (`Defs.den`, `Defs.dem`, the code), so each reads
     a body once per entry, never a copy at a call. -/

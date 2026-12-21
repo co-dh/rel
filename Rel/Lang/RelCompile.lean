@@ -1,7 +1,7 @@
 module 
 
 
--- the den certificates `Embed.define` writes cite its lemmas (`Tm.shareOK_iff`)
+-- a definition's certificate `d.src` reads each call through its table `n.d.defs` (`Callee.Tab`, `Callee.Has`)
 
 -- `c.den` reads a literal table (`relVLit`) and a row by its registry entry (`rowDen`)
 public import Rel.Lang.LitDen
@@ -862,9 +862,27 @@ meta partial def normTm (e : Lean.Expr) : MetaM Lean.Expr := do
     memo.modify (·.insert e r); return r
   go e
 
+/-- A call read in a definition: its key `(c, fixed)`, its entry `e`, its callee's table `sub` (`[]` for a family's
+    entry), and each read's premise `Has δ e ∧ Tab δ sub`, given once the definition's table is known. -/
+meta structure CallRec where
+  c : Name
+  fixed : Array Lean.Expr
+  e : Lean.Expr
+  sub : Lean.Expr
+  ms : Array MVarId
+
 meta structure Ctx where
   /-- the definition read, named in every error -/
   d : Name
+  /-- the definition's callee `ρ.δ`, which every call in it reads, and where each call's premise is made (`Ctx.prem`):
+      the definition's binders and its table premise -/
+  δ : Lean.Expr
+  lctx : LocalContext
+  insts : LocalInstances
+  /-- the calls read so far, each key once -/
+  calls : IO.Ref (Array CallRec)
+  /-- the definition's objects: the key of a family it lifts, whose body is fixed by them -/
+  os : Lean.Expr
   /-- the valuation at the node: `base` under the binders `binds` -/
   ρ : Lean.Expr
   /-- the definition's valuation: a parameter `k : X ⟶ Y` is read as `base k X Y` -/
@@ -883,6 +901,20 @@ meta structure Ctx where
   /-- what `go` read in this definition at `(e, ρ)`, with its objects: a word's body that repeats a parameter (`x`
       of `topK`, `x ≫ a` and `x` of `sortByDesc`) reads the argument once, not once per occurrence of each unfolding -/
   memo : IO.Ref (Std.HashMap (Lean.Expr × Lean.Expr) (Lean.Expr × Lean.Expr × Out))
+
+/-- The premise `Has δ e ∧ Tab δ sub` of a read of the call keyed `(n, fixed)`, made in the definition's context and
+    given by `reifyDef` from its table premise once every call is read; the key recorded once. -/
+meta def Ctx.prem (c : Ctx) (n : Name) (fixed : Array Lean.Expr) (e sub : Lean.Expr) : MetaM Lean.Expr := do
+  let (fixed, e, sub) := (← fixed.mapM instantiateMVars, ← instantiateMVars e, ← instantiateMVars sub)
+  if (e.hasAnyFVar fun x => !c.lctx.contains x) || (sub.hasAnyFVar fun x => !c.lctx.contains x) then
+    throwError "#rel_compile reify: `{c.d}`: the call of {n} is at an object bound inside the definition: {e}"
+  let ty := mkApp2 (mkConst ``And) (mkApp2 (mkConst ``Callee.Has) c.δ e) (mkApp2 (mkConst ``Callee.Tab) c.δ sub)
+  let m ← mkFreshExprMVarAt c.lctx c.insts ty
+  let a ← c.calls.get
+  match a.findIdx? fun r => r.c == n && r.fixed == fixed with
+  | some j => c.calls.set (a.modify j fun r => { r with ms := r.ms.push m.mvarId! })
+  | none => c.calls.set (a.push ⟨n, fixed, e, sub, #[m.mvarId!]⟩)
+  return m
 
 /-- The row laws of the imported modules, by file (`leafLaws`): a file's imports never change while it elaborates. -/
 meta initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
@@ -1088,8 +1120,7 @@ where
     -- a subterm whose Lean type is written `X ⟶ Y` (a call, an ascription) fixes the node's objects: they come from the
     -- Lean term, never from what an enclosing node leaves open (`R \ S` of two calls)
     if let (``Hom, #[X, Y]) := (← instantiateMVars (← inferType e)).consumeMData.getAppFnArgs then at_ A X; at_ B Y
-    if e.getAppFn == c.base then
-      let #[k, X, Y] := e.getAppArgs | fail "a read of the valuation with other than three arguments"
+    if let (``Val.v, #[b, k, X, Y]) := e.getAppFnArgs then if b == c.base then
       at_ A X; at_ B Y
       let some j := (← instantiateMVars k).nat? | fail "a read of the valuation at no numeral slot"
       return { s := tm ``Tm.var #[A, B, k], p := ← readSlot c.binds j X Y }
@@ -1475,7 +1506,7 @@ where
       let j ← match a.findIdx? fun (P', _, _, f) => f == fib && P' == P with
         | some j => pure j
         | none => ps.set (a.push (P, U, V, fib)); pure a.size
-      return mkApp3 ρ (mkNatLit j) U V
+      return mkApp4 (mkConst ``Val.v) ρ (mkNatLit j) U V
     if let some (F, U, V) := fibre? i e then return ← slot F U V true
     if !e.containsFVar i.fvarId! && !e.hasLooseBVars then
       if let (``_root_.Rel, #[a, b]) := (← whnfR (← inferType e)).getAppFnArgs then
@@ -1495,7 +1526,13 @@ where
     let (X, Y, I) := (← instantiateMVars X, ← instantiateMVars Y, ← instantiateMVars I)
     let tm (k : Name) (as : Array Lean.Expr) : Lean.Expr := mkAppN (mkConst k) as
     let prod (U V : Lean.Expr) := mkApp2 (mkConst ``Obj.prod) U V
-    withLocalDeclD x xt fun i => withLocalDeclD `ρ (mkConst ``Val) fun ρb => do
+    -- planned and lifted on the empty table: the body's calls are read as they are (`Tm.const`)
+    let nil := mkApp (mkConst ``List.nil [0]) (mkConst ``Entry)
+    let cd := mkApp (mkConst ``Defs.dem) nil
+    -- the body read at `⟨v, δ⟩`: its calls read the definition's callee, as at the family's arguments
+    let vt ← inferType (mkApp (mkConst ``Val.v) c.ρ)
+    withLocalDeclD x xt fun i => withLocalDeclD `v vt fun v => do
+      let ρb := mkApp2 (mkConst ``Val.mk) v c.δ
       let ps ← IO.mkRef #[]
       let φ ← parts c i ρb ps (b.instantiate1 i)
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
@@ -1505,15 +1542,17 @@ where
         let t ← instantiateMVars o.s
         -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
         -- universes, `Tm.cutComp`) sees them unlifted; the body itself where the plan's rewrite has no lift
-        for u in [← normTm (tm ``Tm.plan #[X, Y, t]), t] do
-          if let (``Option.some, #[_, l]) := (← evalWhnf (tm ``Tm.lift #[I, X, Y, u])).getAppFnArgs then return (o, t, some (u, l))
+        for u in [← normTm (tm ``Tm.plan #[nil, X, Y, t]), t] do
+          if let (``Option.some, #[_, l]) := (← evalWhnf (tm ``Tm.lift #[cd, I, X, Y, u])).getAppFnArgs then return (o, t, some (u, l))
         return (o, t, none)
       let st ← saveState
+      let n0 := (← c.calls.get).size
       -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions
       let (o, t, l?) ← match ← read c with
         | r@(_, _, some _) => pure r
         | _ => do
           st.restore
+          c.calls.modify (·.extract 0 n0)
           let env ← getEnv
           let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
             (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
@@ -1545,17 +1584,18 @@ where
           fibs := fibs.push (← match oF.p with | some p => mkCongrArg (← at_ U V) p | none => mkEqRefl (mkApp (← at_ U V) D))
         else
           let oC ← go c P U V
-          let T := tm ``Tm.const #[I, U, V, oC.s]
+          let T := tm ``Tm.const #[cd, I, U, V, oC.s]
           args := args.push (I, prod U V, T)
-          fibs := fibs.push (← trans? (← mkCongrArg (← at_ U V) (tm ``Tm.const_den #[I, c.ρ, U, V, oC.s])) oC.p)
+          fibs := fibs.push (← trans? (← mkCongrArg (← at_ U V) (tm ``Tm.const_den #[cd, I, c.ρ, U, V, oC.s])) oC.p)
       let ss := args.map fun (X', Y', T) => (X', Y', tm ``Tm.den #[c.ρ, X', Y', T])
       let slots ← argSlots ss
       let n := args.size
       let ks ← mkListLit (mkConst ``Nat) ((List.range n).map mkNatLit)
-      let ρL := mkApp2 (mkConst ``Val.args) ks (← mkListLit (mkConst ``Sem) (ss.toList.map fun (X', Y', T) => sem X' Y' T))
+      let ssL ← mkListLit (mkConst ``Sem) (ss.toList.map fun (X', Y', T) => sem X' Y' T)
+      let ρL := mkApp2 (mkConst ``Val.mk) (mkApp (mkConst ``Val.v) (mkApp2 (mkConst ``Val.args) ks ssL)) c.δ
       let ρi := mkApp3 (mkConst ``Val.fib) ρL I i
       -- `φ` at `ρᵢ` is `φ` at the parts: each read `ρᵢ j U V` the fibre of the slot `j`, then the part
-      let reads ← (← ps.get).mapIdxM fun j (_, U, V, _) => pure (mkApp3 ρb (mkNatLit j) U V)
+      let reads ← (← ps.get).mapIdxM fun j (_, U, V, _) => pure (mkApp4 (mkConst ``Val.v) ρb (mkNatLit j) U V)
       let tys ← reads.mapM inferType
       let φeq ← withLocalDeclsDND (tys.mapIdx fun j ty => ((`z).appendIndexAfter j, ty)) fun zs => do
         let Bz := φ.replace fun s => (reads.idxOf? s).bind (zs[·]?)
@@ -1563,23 +1603,33 @@ where
         for (q, r) in slots.zip fibs, (_, U, V, _) in ← ps.get do
           acc ← mkCongr acc (← mkEqTrans (← mkCongrArg (← at_ U V) q) r)
         pure acc
-      let pφ ← mkLambdaFVars #[ρb] (← instantiateMVars (← match o.p with | some p => pure p | none => mkEqRefl (tm ``Tm.den #[ρb, X, Y, t])))
-      let qi ← mkEqTrans (mkApp pφ ρi) φeq
+      let pφ ← mkLambdaFVars #[v] (← instantiateMVars (← match o.p with | some p => pure p | none => mkEqRefl (tm ``Tm.den #[ρb, X, Y, t])))
+      let qi ← mkEqTrans (mkApp pφ (mkApp (mkConst ``Val.v) ρi)) φeq
       let fe ← mkFunExt (← mkLambdaFVars #[i] qi)
       let step2 ← mkCongrArg (mkAppN e.getAppFn e.getAppArgs.pop) fe
       -- `l` means the lifted body at the fibres; a planned one is the body (`Tm.plan_den` at `t`'s `Tm.WF`)
-      let lp := tm ``Tm.lift_den #[I, ρL, X, Y, tl, l, hl]
+      let lp := tm ``Tm.lift_den #[cd, I, ρL, X, Y, tl, l, hl]
       let step1 ← if tl == t then pure lp else do
         let r1 := (← instantiateMVars (← inferType lp)).appArg!
         let wf ← wfProof c.srcs (tm ``Tm.WF #[X, Y, t])
-        let hp ← mkFunExt (← withLocalDeclD `ρ (mkConst ``Val) fun r => do mkLambdaFVars #[r] (tm ``Tm.plan_den #[X, Y, t, wf, r]))
+        -- the empty table holds no entry: its `WF` and `Tab` premises are vacuous
+        let none' (p : Lean.Expr → Lean.Expr) : MetaM Lean.Expr := do
+          mkApp2 (mkConst ``List.forall_mem_nil [0]) (mkConst ``Entry) <$> withLocalDeclD `e (mkConst ``Entry) fun e => mkLambdaFVars #[e] (p e)
+        let hW ← none' fun e => mkAppN (mkConst ``Tm.WF) #[mkApp (mkConst ``Entry.A) e, mkApp (mkConst ``Entry.B) e, mkApp (mkConst ``Entry.t) e]
+        let hp ← mkFunExt (← withLocalDeclD `ρ (mkConst ``Val) fun r => do
+          mkLambdaFVars #[r] (tm ``Tm.plan_den #[nil, hW, X, Y, t, wf, r, ← none' (mkApp2 (mkConst ``Callee.Has) (mkApp (mkConst ``Val.δ) r))]))
         let f ← withLocalDeclD `g (← mkArrow (mkConst ``Val) (← inferType (tm ``Tm.den #[ρL, X, Y, t]))) fun g => do
           mkLambdaFVars #[g] (r1.replace fun e => if e.isAppOfArity ``Tm.den 4 && e.appArg! == tl then some (mkApp g e.appFn!.appFn!.appFn!.appArg!) else none)
         mkEqTrans lp (← mkCongrArg f hp)
-      let mut s := tm ``Tm.call #[I, prod X Y, ks, toExpr ``Rel.Prog.fam, mkApp (mkConst ``Option.none [0]) (mkConst ``Name),
-        ← mkListLit (mkConst ``Obj) [], l]
+      -- the lifted body an entry of its own key, the definition's name and the family's number at its objects
+      let kn := c.d ++ Name.mkSimple s!"fam{(← c.calls.get).size}"
+      let key := toExpr kn
+      let mut s := tm ``Tm.call #[I, prod X Y, key, mkApp (mkConst ``Option.none [0]) (mkConst ``Name), c.os]
       for (U, V, T) in args do s := tm ``Tm.arg #[I, prod X Y, U, V, s, T]
-      let pf ← mkExpectedTypeHint (← mkEqTrans step1 step2) (← mkEq (tm ``Tm.den #[c.ρ, I, prod X Y, s]) e)
+      let q ← c.prem kn #[] (tm ``Entry.mk #[key, c.os, ks, I, prod X Y, l]) nil
+      -- the node reads its key at the arguments, the entry's body there (`Callee.Has`)
+      let unf ← mkExpectedTypeHint (mkApp (← mkAppM ``And.left #[q]) ssL) (← mkEq (tm ``Tm.den #[c.ρ, I, prod X Y, s]) (tm ``Tm.den #[ρL, I, prod X Y, l]))
+      let pf ← mkExpectedTypeHint (← mkEqTrans unf (← mkEqTrans step1 step2)) (← mkEq (tm ``Tm.den #[c.ρ, I, prod X Y, s]) e)
       return { s, p := some pf }
   /-- A call of an own definition `d'` read earlier: the node `call`, its relation arguments `arg`s bound by `Val.args`
       to its parameters `0, 1, …`, its meaning `d'.src` at that valuation. -/
@@ -1593,13 +1643,16 @@ where
     let mut pars : Array (Nat × Lean.Expr) := #[]
     for (a, j) in as.toList.zipIdx do
       if ← isPar j then pars := pars.push (j, a) else fixed := fixed.push a
-    let objs ← fixed.filterM fun a => return (← whnfR (← inferType a)).isConstOf ``Obj
+    -- the key `(n, os)` names the callee's entry, the constant at all its fixed arguments: each must be an object
+    for a in fixed do
+      unless (← whnfR (← inferType a)).isConstOf ``Obj do
+        fail m!"its fixed argument {a} is no object: a call names its entry by its constant and objects, which cannot hold it"
     let ks ← mkListLit (mkConst ``Nat) (pars.toList.zipIdx.map fun (_, k) => mkNatLit k)
-    let os ← mkListLit (mkConst ``Obj) objs.toList
+    let os ← mkListLit (mkConst ``Obj) fixed.toList
     let some n := f.constName? | fail "a call of no constant"
     let b := mkAppN (mkConst src.s) fixed
     let cv := mkApp (mkConst ``Option.none [0]) (mkConst ``Name)
-    let mut s := mkAppN (mkConst ``Tm.call) #[A, B, ks, toExpr n, cv, os, b]
+    let mut s := mkAppN (mkConst ``Tm.call) #[A, B, toExpr n, cv, os]
     let mut read : Array (Lean.Expr × Lean.Expr × Lean.Expr × Out) := #[]
     for (j, x) in pars do
       -- the objects of the callee's own binder `X ⟶ Y`: an argument's inferred type (`R ≫ S`) has lost them
@@ -1611,20 +1664,25 @@ where
       read := read.push (X, Y, x, o)
     let semT := mkConst ``Sem
     let ss := read.toList.map fun (X, Y, _, o) => sem X Y (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s])
-    let val := mkApp2 (mkConst ``Val.args) ks (← mkListLit semT ss)
-    let law := mkAppN (mkConst src.src) (fixed.push val)
+    let ssL ← mkListLit semT ss
+    let val := mkApp2 (mkConst ``Val.mk) (mkApp (mkConst ``Val.v) (mkApp2 (mkConst ``Val.args) ks ssL)) c.δ
+    let q ← c.prem n fixed (mkAppN (mkConst ``Entry.mk) #[toExpr n, os, ks, A, B, b])
+      (mkAppN (mkConst (src.s.getPrefix ++ `defs)) fixed)
+    let law := mkAppN (mkConst src.src) (fixed ++ #[val, ← mkAppM ``And.right #[q]])
     -- each slot `Val.args ks ss j X Y` read back as its argument
     let ts := read.map fun (X, Y, _, o) => (X, Y, mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s])
     let slots ← ((← argSlots ts).zip read).mapM fun (q, _, _, _, o) => trans? q o.p
     -- `d' … slotᵢ …` to `d' … eᵢ …`
     let kids := (pars.toList.zip slots.toList).map fun ((j, _), p) => (j, ({ s := law, p := some p } : Out))
-    -- the node's `Tm.den ρ` is the callee's body at `Val.args` (`Tm.den`'s `call` and `arg` clauses, `Tm.argDen`), not at `ρ`
-    let unf ← mkExpectedTypeHint (← mkEqRefl (mkAppN (mkConst ``Tm.den) #[c.ρ, A, B, s]))
+    -- the node's `Tm.den ρ` is `ρ.δ` at its key and arguments (the `call` and `arg` clauses), the callee's body there
+    -- where the table holds its entry (`Callee.Has`)
+    let unf ← mkExpectedTypeHint (mkApp (← mkAppM ``And.left #[q]) ssL)
       (← mkEq (mkAppN (mkConst ``Tm.den) #[c.ρ, A, B, s]) (mkAppN (mkConst ``Tm.den) #[val, A, B, b]))
     return { s, p := some (← mkEqTrans unf (← trans? law (← cong e kids))) }
 
-/-- The definition `d` read: `(n.d.s, d.src)` added, `n.d.s : ∀ objects, Tm A B` its body's term and
-    `d.src : ∀ objects ρ, (n.d.s …).den ρ = d … (ρ 0 X₀ Y₀) …`, its parameter `k : Xₖ ⟶ Yₖ` read at the slot `ρ k Xₖ Yₖ`. -/
+/-- The definition `d` read: `(n.d.s, n.d.defs, d.src)` added, `n.d.s : ∀ objects, Tm A B` its body's term, its calls
+    keys of the table `n.d.defs : ∀ objects, Defs`, and `d.src : ∀ objects ρ, Callee.Tab ρ.δ (n.d.defs …) →
+    (n.d.s …).den ρ = d … (ρ 0 X₀ Y₀) …`, its parameter `k : Xₖ ⟶ Yₖ` read at the slot `ρ k Xₖ Yₖ`. -/
 meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Parts) (objs : MetaM Objs) (n d : Name) :
     MetaM Src := do
   let .defnInfo i ← getConstInfo d | throwError "#rel_compile reify: `{d}` is no definition"
@@ -1644,29 +1702,61 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       let ld ← getFVarLocalDecl x
       if ld.binderInfo.isExplicit && !(← whnfR ld.type).isConstOf ``Obj then pars := pars.push x else fixed := fixed.push x
     withLocalDeclD `ρ (mkConst ``Val) fun ρ => do
+      let δ := mkApp (mkConst ``Val.δ) ρ
+      -- the table the body's calls read, known once they are all read: each read's premise is given from `hT` then
+      let tab ← mkFreshExprMVar (mkConst ``Defs)
+      withLocalDeclD `hT (mkApp2 (mkConst ``Callee.Tab) δ tab) fun hT => do
       let slots ← pars.toList.zipIdx.mapM fun (p, k) => do
         let (``Hom, #[X, Y]) := (← inferType p).consumeMData.getAppFnArgs
           | throwError "#rel_compile reify: `{d}`: its parameter {p} is no relation `X ⟶ Y`"
-        return mkApp3 ρ (mkNatLit k) X Y
+        return mkApp4 (mkConst ``Val.v) ρ (mkNatLit k) X Y
       let e := body.replaceFVars pars slots.toArray
-      let o ← go { d, ρ, base := ρ, next := pars.size, srcs, leaves, ps, objs, memo := ← IO.mkRef {} } e A B
+      let calls ← IO.mkRef #[]
+      let os ← mkListLit (mkConst ``Obj) (← fixed.filterM fun x => return (← whnfR (← inferType x)).isConstOf ``Obj).toList
+      let (lctx, insts, memo) := (← getLCtx, ← getLocalInstances, ← IO.mkRef {})
+      let o ← go { d, ρ, base := ρ, δ, lctx, insts, calls, os, next := pars.size, srcs, leaves, ps, objs, memo } e A B
       let s ← instantiateMVars o.s
       if s.hasExprMVar then throwError "#rel_compile reify: `{d}`: no object of the term {s} is fixed by the Lean term"
       let sv ← mkLambdaFVars fixed s
       let sty ← mkForallFVars fixed (← inferType s)
       addDecl <| .defnDecl <| mkDefinitionValEx sName [] sty sv .abbrev .safe []
+      -- `n.d.defs`: each call's entry once, newest first (a family before the calls its body reads), each callee's
+      -- own table after its entry, so every entry's calls are among the entries after it (`Defs.wf`)
+      let entry := mkConst ``Entry
+      let nil := mkApp (mkConst ``List.nil [0]) entry
+      let rs ← (← calls.get).reverse.mapM fun r => return { r with e := ← instantiateMVars r.e, sub := ← instantiateMVars r.sub }
+      let sufs ← rs.foldrM (init := [nil]) fun r ts => do
+        return mkApp3 (mkConst ``List.cons [0]) entry r.e (← mkAppM ``HAppend.hAppend #[r.sub, ts.headD nil]) :: ts
+      let T := sufs.headD nil
+      if T.hasMVar || T.hasAnyFVar fun x => !fixed.contains (.fvar x) then
+        throwError "#rel_compile reify: `{d}`: a call's entry is fixed by no object of the definition: {T}"
+      let defsName := n ++ `defs
+      let (dty, dv) := (← mkForallFVars fixed (← inferType T), ← mkLambdaFVars fixed T)
+      addDecl <| .defnDecl <| mkDefinitionValEx defsName [] dty dv .abbrev .safe []
       -- compiled now, in reading order and on this thread, so the run evaluates `(n.d.s).plan` and a later definition's
       -- code finds this one's (compiled later, on demand, a callee had no code: "Failed to find LCNF signature")
-      try withOptions (fun o => Elab.async.set o false) <| compileDecls #[sName]
+      try withOptions (fun o => Elab.async.set o false) <| compileDecls #[sName, defsName]
       catch ex => throwError "#rel_compile reify: `{d}`: {sName} does not compile: {ex.toMessageData}"
+      tab.mvarId!.assign (mkAppN (mkConst defsName) fixed)
+      -- each read's premise: its entry the head of its suffix of the table, its callee's table next; `h` the suffix's
+      let mem (x l : Lean.Expr) : MetaM Lean.Expr := mkAppM ``Membership.mem #[l, x]
+      let mut h := hT
+      for (r, t) in rs.toList.zip (sufs.drop 1) do
+        let has := mkApp2 h r.e (mkAppN (mkConst ``List.mem_cons_self [0]) #[entry, r.e, ← mkAppM ``HAppend.hAppend #[r.sub, t]])
+        let sub ← withLocalDeclD `x entry fun x => do withLocalDeclD `hx (← mem x r.sub) fun hx => do
+          mkLambdaFVars #[x, hx] (mkApp2 h x (← mkAppM ``List.mem_cons_of_mem #[r.e, ← mkAppM ``List.mem_append_left #[t, hx]]))
+        let pr := mkApp4 (mkConst ``And.intro) (mkApp2 (mkConst ``Callee.Has) δ r.e) (mkApp2 (mkConst ``Callee.Tab) δ r.sub) has sub
+        for m in r.ms do m.assign pr
+        h ← withLocalDeclD `x entry fun x => do withLocalDeclD `hx (← mem x t) fun hx => do
+          mkLambdaFVars #[x, hx] (mkApp2 h x (← mkAppM ``List.mem_cons_of_mem #[r.e, ← mkAppM ``List.mem_append_right #[r.sub, hx]]))
       let lhs := mkAppN (mkConst ``Tm.den) #[ρ, A, B, mkAppN (mkConst sName) fixed]
       let rhs := mkAppN (mkConst d) (xs.map fun x => (pars.idxOf? x).elim x fun k => slots.getD k x)
       let goal ← mkEq lhs rhs
       let pf ← match o.p with
         | some p => mkExpectedTypeHint (← instantiateMVars p) goal
         | none => mkExpectedTypeHint (← mkEqRefl lhs) goal
-      let ty ← instantiateMVars (← mkForallFVars (fixed.push ρ) goal)
-      let pv ← instantiateMVars (← mkLambdaFVars (fixed.push ρ) pf)
+      let ty ← instantiateMVars (← mkForallFVars (fixed ++ #[ρ, hT]) goal)
+      let pv ← instantiateMVars (← mkLambdaFVars (fixed ++ #[ρ, hT]) pf)
       if ty.hasMVar || pv.hasMVar then
         throwError "#rel_compile reify: `{d}`: a law's argument is fixed by no object or term of the body: {pv}"
       -- checked now, not on a background task: a refusal is this definition's error, raised here
@@ -1680,16 +1770,25 @@ meta def reifyDef (srcs : NameMap Src) (leaves : NameMap (List Name)) (ps : Part
       catch ex => throwError "#rel_compile reify: `{d}`: the kernel refuses {n ++ `wf}: {ex.toMessageData}"
       return { s := sName, src := srcName }
 
-/-- `d.den : ∀ objects ρ, (n.d.s …).plan.den ρ = d …` (den-functor design §1.4): `Tm.plan_den` at `n.d.wf`, then
-    `d.src`. -/
+/-- `d.den : ∀ objects D ρ, D.WF → Callee.Tab ρ.δ D → Callee.Tab ρ.δ (n.d.defs …) → ((n.d.s …).plan D.planAt).den ρ =
+    d …` (den-functor design §1.4): `Tm.plan_den` at `n.d.wf` and `Defs.planAt_den`, then `d.src`. -/
 meta def addDen (d : Name) (src : Src) : MetaM Unit := do
   let (ty, v) ← forallTelescope (← getConstInfo src.src).type fun xs b => do
     let some (_, l, r) := b.eq? | throwError "#rel_compile: {src.src} states no equation"
     let #[ρ, A, B, s] := l.getAppArgs | throwError "#rel_compile: the left side of {src.src} is no `Tm.den ρ s`"
-    let wf := mkAppN (mkConst (src.s.getPrefix ++ `wf)) xs.pop
-    let pf ← mkEqTrans (mkAppN (mkConst ``Tm.plan_den) #[A, B, s, wf, ρ]) (mkAppN (mkConst src.src) xs)
-    let p := mkAppN (mkConst ``Tm.den) #[ρ, A, B, mkAppN (mkConst ``Tm.plan) #[A, B, s]]
-    return (← mkForallFVars xs (← mkEq p r), ← mkLambdaFVars xs pf)
+    let (fixed, some hT) := (xs.extract 0 (xs.size - 2), xs.back?) | throwError "#rel_compile: {src.src} has no table premise"
+    let wf := mkAppN (mkConst (src.s.getPrefix ++ `wf)) fixed
+    let δ := mkApp (mkConst ``Val.δ) ρ
+    -- planned against any `WF` table `D` the callee reads (`Defs.planAt_den`), as the program plans its terms
+    withLocalDeclD `D (mkConst ``Defs) fun D => withLocalDeclD `hW (mkApp (mkConst ``Defs.WF) D) fun hW =>
+      withLocalDeclD `hD (mkApp2 (mkConst ``Callee.Tab) δ D) fun hD => do
+        let pa := mkAppN (mkConst ``Defs.planAt_den) #[δ, D, hW, hD]
+        let P := mkApp (mkConst ``Defs.planAt) D
+        let pp := mkAppN (mkConst ``Tm.plan_den) #[P, ← mkAppM ``And.left #[pa], A, B, s, wf, ρ, ← mkAppM ``And.right #[pa]]
+        let pf ← mkEqTrans pp (mkAppN (mkConst src.src) xs)
+        let p := mkAppN (mkConst ``Tm.den) #[ρ, A, B, mkAppN (mkConst ``Tm.plan) #[P, A, B, s]]
+        let bs := fixed ++ #[D, ρ, hW, hD, hT]
+        return (← mkForallFVars bs (← mkEq p r), ← mkLambdaFVars bs pf)
   addDecl (.thmDecl { name := d ++ `den, levelParams := [], type := ty, value := v })
 
 /-- `some generic` for a relation definition `d` (a `Hom`), `none` for any other constant. A definition generic in an
@@ -1729,19 +1828,19 @@ meta def shape (ctors : List Name) : Nat → Res → String
   | 0, _ => "…"
   | d + 1, ⟨_, _, t⟩ =>
     let hd := match t with
-      | .prim r => s!"prim {r.sym}" | .call _ c _ _ _ => s!"call {c}" | .var k => s!"var {k}"
+      | .prim r => s!"prim {r.sym}" | .call c _ _ => s!"call {c}" | .var k => s!"var {k}"
       | t => (ctors.getD t.ctorIdx .anonymous).lastComponentAsString
     if t.inner.isEmpty then hd else s!"({hd} {" ".intercalate (t.inner.map (shape ctors d))})"
 
 /-- The innermost subterms that still need keys, each to depth 3, for the measurement. -/
-meta partial def demLeaves (ctors : List Name) : Res → List String
-  | r@⟨_, _, t⟩ => match t.inner.filter fun ⟨_, _, u⟩ => u.dem Dem.empty [] with
+meta partial def demLeaves (ctors : List Name) (cd : CallDem) : Res → List String
+  | r@⟨_, _, t⟩ => match t.inner.filter fun ⟨_, _, u⟩ => u.dem (Dem.empty cd) [] with
     | [] => [shape ctors 4 r]
-    | ks => ks.flatMap (demLeaves ctors)
+    | ks => ks.flatMap (demLeaves ctors cd)
 
 /-- The rows and calls of a term, for the measurement. -/
 meta partial def heads : Res → List String
-  | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call _ c _ _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
+  | ⟨_, _, t⟩ => (match t with | .prim r => [s!"prim {r.sym}"] | .call c _ _ => [s!"call {c.lastComponentAsString}"] | _ => [])
     ++ t.inner.flatMap heads
 
 /-- The terms that run (den-functor design §0, arrow (2)): each closed definition `x` reified as `n.x.s` runs
@@ -1754,6 +1853,14 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
+  -- the closed definitions' tables as one, each key once at its last place, so each entry's calls stay after it
+  -- (`Defs.wf`), planned once (`Defs.planAt`): what every term is planned against and the program's code reads
+  let tabs ← ds.filterMapM fun (x, _) => do
+    let t := Parse.constOf n x ++ `defs
+    unless (← getEnv).contains t do return none
+    some <$> unsafe evalExpr Defs (mkConst ``Defs) (mkConst t)
+  let P := Defs.planAt <| (tabs.flatten ++ D).foldr (fun e acc => if acc.any (fun e' => e'.c == e.c && e'.os == e.os) then acc else e :: acc) []
+  let cd := P.dem
   -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
   let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
     let s := Parse.constOf n x ++ `s
@@ -1765,27 +1872,27 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
     let v ← unsafe evalExpr Res (mkConst ``Res) e
     unless v.1 == w.1 && v.2.1 == w.2.1 do
       throwError "#rel_compile: `{x}`: {s} is at {repr v.1} ⟶ {repr v.2.1}, the program reads it at {repr w.1} ⟶ {repr w.2.1}"
-    let p : Res := ⟨v.1, v.2.1, Tm.plan v.2.2⟩
+    let p : Res := ⟨v.1, v.2.1, Tm.plan P v.2.2⟩
     let p ← match srcs.lookup x with
-      | some (q, a) => match closeRes objs (← getMCtx) q false Dem.empty q a noLeft p with
+      | some (q, a) => match closeRes objs (← getMCtx) q false (Dem.empty cd) q a noLeft p with
         | .ok p => pure p
         | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
       | none => pure p
     -- a definition the read's term runs closed and its plan only on keys would leave the program without its table
-    if p.2.2.dem Dem.empty [] && !(w.2.2.dem Dem.empty []) then
-      throwError "#rel_compile: `{x}`: its plan needs keys at {demLeaves ctors p}, where the read's term runs closed"
+    if p.2.2.dem (Dem.empty cd) [] && !(w.2.2.dem (Dem.empty cd) []) then
+      throwError "#rel_compile: `{x}`: its plan needs keys at {demLeaves ctors cd p}, where the read's term runs closed"
     if let some h := log then
       let pl := heads p
       h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"
-      if p.2.2.dem Dem.empty [] then h.putStrLn s!"  needs keys at {demLeaves ctors p}"
+      if p.2.2.dem (Dem.empty cd) [] then h.putStrLn s!"  needs keys at {demLeaves ctors cd p}"
       if (← IO.getEnv "REL_PLAN_SHAPE").isSome then h.putStrLn s!"  plan {shape ctors 40 p}\n  build {shape ctors 40 w}"
     return (x, p)
-  let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem Dem.empty []
+  let (kd, ds) := ds.partition fun (_, p) => p.2.2.dem (Dem.empty cd) []
   for (x, _) in kd do
     if io.any (fun | .output _ _ _ _ _ _ _ k => k == some (Parse.constOf n x) | _ => false) then
       throwError "#rel_compile: `{x}` is output whole, but its term needs keys: write the universe of its source \
         before it (`X.U ≫ …`)"
-  return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, D)
+  return (ds, pr, cs, th, objs, os, io, ks ++ kd, dens, srcs, P.tests cd)
 
 end Reify
 
