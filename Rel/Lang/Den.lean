@@ -1552,6 +1552,36 @@ noncomputable def Defs.den : List Entry → Callee
 noncomputable def Callee.Has (δ : Callee) (e : Entry) : Prop :=
   ∀ ss, δ e.c e.os ss e.A e.B = e.t.den ⟨(Val.args e.ks ss).v, δ⟩
 
+/-- A call read through the table where `δ` holds its entry: its body under its arguments. -/
+theorem Tm.call_den {ρ : Val} {A B : Obj} {ks : List Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
+    {b : Tm A B} (h : Callee.Has ρ.δ ⟨c, os, ks, A, B, b⟩) :
+    (Tm.call ks c cv os b).den ρ = b.den ⟨(Val.args ks []).v, ρ.δ⟩ ∧
+      ∀ ss, (Tm.call ks c cv os b).argDen ρ ss = b.den ⟨(Val.args ks ss).v, ρ.δ⟩ := ⟨h [], h⟩
+
+/-- `Callee.Has` as an instance argument: a law reading a fixed entry takes it in `[…]`, so each law citing that law
+    passes it on by instance resolution, `simp` and `rw` included. -/
+class Callee.Holds (δ : Callee) (e : Entry) : Prop where
+  has : Callee.Has δ e
+
+/-- Every call node of `t`, and of each body it holds, satisfies `P` as a table entry: `P = Callee.Has δ` is what a law
+    reading a call through the body it carries relies on, `P = (· ∈ D)` what a well-formed table discharges it by. -/
+def Tm.AllCalls (P : Entry → Prop) : {A B : Obj} → Tm A B → Prop
+  | _, _, .top V | _, _, .conv V | _, _, .lam V | _, _, .mu _ _ _ V | _, _, .hylo _ _ V => V.AllCalls P
+  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
+  | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S | _, _, .nu _ R S => R.AllCalls P ∧ S.AllCalls P
+  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.AllCalls P ∧ S.AllCalls P ∧ U.AllCalls P ∧ V.AllCalls P
+  | A, B, .call ks c _ os b => P ⟨c, os, ks, A, B, b⟩ ∧ b.AllCalls P
+  -- every leaf listed: a wildcard makes the equation lemmas of this 40-constructor family slow to build
+  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
+  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var _ => True
+
+theorem Tm.AllCalls.imp {P Q : Entry → Prop} (h : ∀ e, P e → Q e) :
+    ∀ {A B : Obj} (t : Tm A B), t.AllCalls P → t.AllCalls Q := by
+  intro A B t
+  induction t with
+  | call ks c _ os b ih => exact fun ht => ⟨h _ ht.1, ih ht.2⟩
+  | _ => simp only [Tm.AllCalls] at * <;> tauto
+
 /-- `⟦t⟧`, and `t`'s meaning as a row's spine, read `ρ` only at the variables free in `t`. -/
 theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ k ∈ t.calls, ρ.δ k.1 k.2 = ρ'.δ k.1 k.2) →
     (∀ i ∈ t.fv, ρ i = ρ' i) →

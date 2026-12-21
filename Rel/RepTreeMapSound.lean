@@ -19,7 +19,8 @@ open scoped Rel.Core.Rel
     (`Tm.CMap.den`, `PF.treeMapAlg_toEl`). -/
 theorem Lang.Tm.TreeMapBody.mu_den {k : Nat} {F F' : PF Obj true}
     {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')} {g : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
-    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (c : Tm.CMap (.fix F') F F' m g) (ρ : Val) :
+    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (c : Tm.CMap (.fix F') F F' m g) (ρ : Val)
+    (hl : b.AllCalls (Callee.Has ρ.δ)) (hlm : m.AllCalls (Callee.Has ρ.δ)) :
     (Core.Rel.mu fun X => b.den (ρ.bind k X)) =
       foldRel (PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ≫ g.den ρ ≫ Core.Rel.graph (PF.shOf F'))) := by
   have hH : (fun y w => (Tm.comp m (.alpha F' rfl)).den ρ (F.toEl y) w) = fun y w =>
@@ -31,12 +32,12 @@ theorem Lang.Tm.TreeMapBody.mu_den {k : Nat} {F F' : PF Obj true}
     constructor
     · rintro ⟨v', hm, u, hu, hw⟩
       subst hu
-      obtain ⟨h1, h2⟩ := (c.den ρ y u).1 hm
+      obtain ⟨h1, h2⟩ := (c.den ρ hlm y u).1 hm
       exact ⟨u, h1, h2, hw⟩
     · rintro ⟨v, h1, h2, rfl⟩
-      exact ⟨F'.toEl v, (c.den ρ y v).2 ⟨h1, h2⟩, v, rfl, rfl⟩
+      exact ⟨F'.toEl v, (c.den ρ hlm y v).2 ⟨h1, h2⟩, v, rfl, rfl⟩
   rw [foldRel_iff]
-  exact congrArg Core.Rel.mu (funext fun X => (e.den ρ X).trans (by rw [hH]))
+  exact congrArg Core.Rel.mu (funext fun X => (e.den ρ X hl).trans (by rw [hH]))
 
 /-- **`GenK.treeMap` reads back `WF`**: `Tab.treeMap_wf` on a passed run, `other`'s where it falls back. -/
 theorem GenK.treeMap_wf {F F' : PF Obj true} {r : Rel (F.app fun _ => .one) (F'.app fun _ => .one)}

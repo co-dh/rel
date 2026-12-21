@@ -32,8 +32,10 @@ abbrev Tm.mssR {n : USize} (U : Vals (.atom .i64) n) : Tm (.atom .i64) (.atom .i
   (Tm.call [0] `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom .i64]
     (Tm.leq (.var 0)).conv).arg (Tm.uni U)
 
-theorem Tm.mssR_den {n : USize} (ρ : Val) (U : Vals (.atom .i64) n) (b c : Int64) :
-    (Tm.mssR U).den ρ b c ↔ (Tm.uni U).den ρ b b ∧ (Tm.uni U).den ρ c c ∧ c.toInt ≤ b.toInt := by
+theorem Tm.mssR_den {n : USize} (ρ : Val) [hc : Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.«≥», [.atom .i64], [0], .atom .i64, .atom .i64,
+      ((Tm.leq (.var 0)).conv : Tm (.atom .i64) (.atom .i64))⟩] (U : Vals (.atom .i64) n)
+    (b c : Int64) : (Tm.mssR U).den ρ b c ↔ (Tm.uni U).den ρ b b ∧ (Tm.uni U).den ρ c c ∧ c.toInt ≤ b.toInt := by
+  simp only [Tm.den, Tm.argDen]; rw [hc.has]
   simp only [Tm.leq, Tm.den, Tm.argDen, Val.args, Val.bind, if_true, and_self, dif_pos,
     Prim.den_cmpRelRow]
   show leqDen .i64 _ c b ↔ _
@@ -119,7 +121,11 @@ theorem Tm.greedyMss_den {n : USize} {ws ws0 : List Nat} {hw : QAtomicType.i64.w
     (hz0 : ∀ i : Fin (USize.ofNat 1).toNat, ∃ j : Fin n.toNat,
       (Gen.atom .i64 n ws hw).1.get j = (Gen.atom .i64 (USize.ofNat 1) ws0 hw0).1.get i := by
       atom_mem)
-    (ρ : Val) :
+    (ρ : Val) [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.«≥», [.atom .i64], [0], .atom .i64, .atom .i64,
+      ((Tm.leq (.var 0)).conv : Tm (.atom .i64) (.atom .i64))⟩]
+    [Callee.Holds ρ.δ ⟨`Rel.Prelude.prelude.sum, [], [0], _, _,
+      Tm.fold (Tm.ran (Tm.val (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
+        (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1)) (Tm.cut2 (arithRow "plus") (Tm.var 0))⟩] :
     let T := (Gen.relV Obj.one (.atom .i64) (USize.ofNat 1) (Gen.oneV false (USize.ofNat 1))
       (Gen.atom .i64 (USize.ofNat 1) ws0 hw0)).1
     let U := (Gen.atom .i64 n ws hw).1

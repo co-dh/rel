@@ -61,16 +61,16 @@ theorem Tm.pBody_den (ρ : Val) (S T : Tm A B) (hT : T.den ρ = S.den ρ) :
     `𝟙 S` (`Tm.pCall`) where `P(S)` is called, `S` where its argument is itself a call's parameter. -/
 theorem Tm.pCallAt_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (T : Tm A B)
     (hT : ∀ ρ, T.den ρ = (Tm.var k : Tm A B).den ρ) (S : Tm A B)
-    (hc : Callee.Has ρ.δ ⟨c, os, [k], _, _, Tm.pBody (.var k : Tm A B) T⟩) :
+    [hc : Callee.Holds ρ.δ ⟨c, os, [k], _, _, Tm.pBody (.var k : Tm A B) T⟩] :
     (Tm.arg (.call [k] c cv os (Tm.pBody (.var k : Tm A B) T)) S).den ρ = pDen (S.den ρ) := by
-  simp only [Tm.den, Tm.argDen]; rw [hc]; simp only [Val.args]
+  simp only [Tm.den, Tm.argDen]; rw [hc.has]; simp only [Val.args]
   rw [Tm.pBody_den _ _ _ (hT _)]
   simp [Tm.den, Val.bind_apply]
 
 theorem Tm.pCall_den (ρ : Val) {k : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (S : Tm A B)
-    (hc : Callee.Has ρ.δ ⟨c, os, [k], _, _, Tm.pBody (.var k : Tm A B) (.comp .id (.var k))⟩) :
+    [hc : Callee.Holds ρ.δ ⟨c, os, [k], _, _, Tm.pBody (.var k : Tm A B) (.comp .id (.var k))⟩] :
     (Tm.pCall k c cv os S).den ρ = pDen (S.den ρ) :=
-  Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Relation.eq_comp]) S hc
+  Tm.pCallAt_den ρ _ (fun _ => by simp [Tm.den, Relation.eq_comp]) S
 
 /-- `P(R S) = P(R) P(S)` on finite sets. `≥` is `DivisionAllegory.powerRel_comp_le`; `≤` picks the middle set
     from finitely many witnesses (`set_of_list`), which `PowerAllegory.powerRel_comp`'s `Λ` of a tabulation cannot:

@@ -31,7 +31,7 @@ theorem Tm.cata_cancel_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B
       (PF.map PF.tmAlg F fun _ => R').den ρ' = (PF.map PF.tmAlg F fun _ => R).den ρ := fun R R' ρ' e => by
     funext u v; obtain ⟨s, rfl⟩ := F.toEl_surj u; obtain ⟨y, rfl⟩ := F.toEl_surj v
     rw [propext (F.map_den R' ρ' s y), propext (F.map_den R ρ s y), e]
-  have hh : ∀ X : _root_.Rel (Obj.fix F).El B.El, h.den (ρ.bind j X) = h.den ρ := fun X => (h.den_congr _ _ fun i hi => Val.bind_ne fun e => by
+  have hh : ∀ X : _root_.Rel (Obj.fix F).El B.El, h.den (ρ.bind j X) = h.den ρ := fun X => (h.den_congr _ _ (fun _ _ => by rfl) fun i hi => Val.bind_ne fun e => by
     subst e; simp [hi] at hj).1
   have hv : ∀ X : _root_.Rel (Obj.fix F).El B.El, (Tm.var j : Tm (.fix F) B).den (ρ.bind j X) = X := fun X => Val.bind_apply ρ j X rfl rfl
   have hφ : Monotone fun X => (PF.map PF.tmAlg F fun _ => (.var j : Tm (.fix F) B)).den (ρ.bind j X) ≫ h.den ρ :=

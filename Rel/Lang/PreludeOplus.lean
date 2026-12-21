@@ -25,14 +25,14 @@ abbrev Tm.oplusDef (k l : Nat) (A B C D : Obj) : Tm (.sum A C) (.sum B D) :=
     to fresh variables `k`, `l` per call site, so a body fixed at `prelude.«⊕».body` (variables 4, 5) would not match. -/
 theorem Tm.oplusCall_den {A B C D : Obj} {k l : Nat} (hkl : l ≠ k) {cv : Option Lean.Name} {os : List Obj} (ρ : Val)
     (R : Tm A B) (S : _root_.Rel (Obj.El C) (Obj.El D)) (p : (Obj.sum A C).El) (q : (Obj.sum B D).El)
-    (hc : Callee.Has ρ.δ ⟨`«_⊕_», os, [k, l], _, _, Tm.oplusDef k l A B C D⟩) :
+    [hc : Callee.Holds ρ.δ ⟨`«_⊕_», os, [k, l], _, _, Tm.oplusDef k l A B C D⟩] :
     Tm.argDen ρ (Tm.arg (Tm.call [k, l] `«_⊕_» cv os (Tm.oplusDef k l A B C D)) R) [⟨C, D, S⟩] p q ↔
       (∃ a b, p = Sum.inl a ∧ q = Sum.inl b ∧ R.den ρ a b) ∨ ∃ a b, p = Sum.inr a ∧ q = Sum.inr b ∧ S a b := by
   have h2 : (Val.args [k, l] [⟨_, _, R.den ρ⟩, ⟨_, _, S⟩]) k A B = R.den ρ := Val.bind_apply _ _ _ rfl rfl
   have h3 : (Val.args [k, l] [⟨_, _, R.den ρ⟩, ⟨_, _, S⟩]) l C D = S := by
     rw [Val.args, Val.bind_ne hkl]
     exact Val.bind_apply _ _ _ rfl rfl
-  simp only [Tm.den, Tm.argDen]; rw [hc]
+  simp only [Tm.den, Tm.argDen]; rw [hc.has]
   simp only [Tm.den, Tm.argDen, h2, h3, flip, Function.flip_def, Core.Rel.inl,
     Core.Rel.inr, Core.Rel.graph]
   constructor

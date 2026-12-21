@@ -135,9 +135,9 @@ def Tm.lastCall (B : Obj) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj
 
 theorem Tm.lastCall_den (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
     (xs : (Obj.arr B).El) (a : B.El)
-    (hc : Callee.Has ρ.δ ⟨c, os, [], _, _, .comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr⟩) :
+    [hc : Callee.Holds ρ.δ ⟨c, os, [], _, _, .comp (A := .arr B) (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr⟩] :
     (Tm.lastCall B c cv os).den ρ xs a ↔ ∃ ys, xs = ys ++ [a] := by
-  simp only [Tm.lastCall, Tm.den]; rw [hc]
+  simp only [Tm.lastCall, Tm.den]; rw [hc.has]
   simp only [Tm.den, Relation.Comp, Prim.den_unsnoc, flip, Function.flip_def, Core.Rel.graph,
     Prod.exists]
   exact ⟨fun ⟨ys, b, h, e⟩ => ⟨ys, e ▸ h⟩, fun ⟨ys, h⟩ => ⟨ys, a, h, rfl⟩⟩
