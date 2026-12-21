@@ -1,5 +1,6 @@
 module 
 public import Rel.Lang.Laws.Tree  public meta import Rel.Lang.Laws.Tree public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
+set_option rel_compile.plan true
 
 rel_module
 

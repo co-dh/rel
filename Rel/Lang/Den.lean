@@ -2060,12 +2060,18 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       fun l T h => by funext i p; rcases p with ⟨a, b⟩; simp [Tm.den, h, Relation.Comp, rpair, graph, flip]
     exact hc _ _ (Tm.ldivFam_den ρ (hc _ _ ((ihS ρ).1 _ hS)) (hc _ _ ((ihR ρ).1 _ hR)) ((ihV ρ).1 _ hV) ((ihU ρ).1 _ hU))
   | lam R ih =>
-    refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
-    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨R', hR, rfl⟩ := h
-    funext i p; rcases p with ⟨a, ys⟩
-    simp only [Tm.unkey_den, Tm.den, Tm.key_den, (ih ρ).1 _ hR, lamDen_iff, rpair, graph, Relation.Comp]
-    simp [Prod.exists]
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
+    · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨R', hR, rfl⟩ := h
+      funext i p; rcases p with ⟨a, ys⟩
+      simp only [Tm.unkey_den, Tm.den, Tm.key_den, (ih ρ).1 _ hR, lamDen_iff, rpair, graph, Relation.Comp]
+      simp [Prod.exists]
+    · simp only [Tm.liftK] at hk; split at hk
+      · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
+      simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
+      obtain ⟨R', hR, kR, hkR, rfl⟩ := hk
+      funext p ys; rcases p with ⟨i, a⟩
+      simp only [Tm.den, (ih ρ).2.2 _ _ hR hkR, lamDen_iff]
   | fold e S ihe ihS =>
     refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
     · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
