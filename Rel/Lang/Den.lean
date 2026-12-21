@@ -1188,8 +1188,8 @@ theorem Prim.den_of_sym {r r' : Prim} {A B : Obj} {ss : List Sem} (hs : r.sym = 
 
 mutual
 /-- `⟦t⟧ρ`, one clause per constructor. A row and its arguments (`prim` under `arg`s) mean the row's meaning of
-    its arguments' (`Tm.argDen`). A call (the `let` node) is its body read under its arguments bound at `ks`
-    (`Val.args`), never under the caller's `ρ`; given none, under no variable. -/
+    its arguments' (`Tm.argDen`). A call reads the table `ρ.δ` at its key (owner decision R), never a body: its
+    entry's body under its arguments, never under the caller's `ρ` (`Callee.Has`). -/
 noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → _root_.Rel (Obj.El A) (Obj.El B)
   | _, _, _, .val R => rep R
   | _, _, _, .uni U => (graph U.row)° ≫ graph U.row
@@ -1215,7 +1215,7 @@ noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → _root_.Rel (Obj.El
   | ρ, _, _, .foldr e S => foldrDen (e.den ρ) (S.den ρ)
   | ρ, _, _, .fold e S => foldDen (e.den ρ) (S.den ρ)
   | ρ, A, B, .var k => ρ k A B
-  | ρ, _, _, .call _ c _ os _ => ρ.δ c os [] _ _
+  | ρ, _, _, .call c _ os => ρ.δ c os [] _ _
   | ρ, _, _, .arg f x => f.argDen ρ [⟨_, _, x.den ρ⟩]
   -- the rounds start at `⟦S⟧` and meet each with it (`Gen.nu`), so `S` bounds the greatest fixed point
   | ρ, _, _, .nu k S b => Core.Rel.nu fun X => S.den ρ ⊓ b.den (ρ.bind k X)
@@ -1225,11 +1225,11 @@ noncomputable def Tm.den : Val → {A B : Obj} → Tm A B → _root_.Rel (Obj.El
   | _, _, _, .pi R k hA hB => graph fun a => Schema.proj (V := Obj.El) Prod.fst Prod.snd R k hB (cast (congrArg Obj.El hA) a)
 
 /-- The spine `f` of a row given the meanings `ss` of its later arguments: the row's meaning of all of them, in
-    the order `compile` passes their codes; a call's body with them bound at its `ks`; `𝟘` where `f` is neither
+    the order `compile` passes their codes; a call's entry given them (`ρ.δ`); `𝟘` where `f` is neither
     a row nor a call under `arg`s. -/
 noncomputable def Tm.argDen : Val → {A B : Obj} → Tm A B → List Sem → _root_.Rel (Obj.El A) (Obj.El B)
   | _, A, B, .prim r, ss => Prim.den r A B ss
-  | ρ, _, _, .call _ c _ os _, ss => ρ.δ c os ss _ _
+  | ρ, _, _, .call c _ os, ss => ρ.δ c os ss _ _
   | ρ, _, _, .arg f x, ss => f.argDen ρ (⟨_, _, x.den ρ⟩ :: ss)
   -- a spine's converse (`convTm` of a row with no converse row) means its meaning conversed
   | ρ, _, _, .conv R, ss => (R.argDen ρ ss)°
@@ -1388,9 +1388,12 @@ theorem Tm.ran_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El B) :
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
 
+-- the call table's demand bits a lifted family reads (`Tm.constRun`), fixed by the term the theorem is about
+variable {cd : CallDem}
+
 /-- `Tm.constRun` means `t` at every key. -/
 theorem Tm.constRun_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) :
-    (t.constRun I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+    (t.constRun cd I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
   funext i p; rcases p with ⟨a, b⟩
   unfold Tm.constRun; split
   · simp only [Tm.den, Tm.dom_den, Relation.Comp, graph, Top.top, Pi.inf_apply, inf_Prop_eq, flip]
@@ -1401,7 +1404,7 @@ theorem Tm.constRun_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) :
 
 /-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded; from the unit it runs
     `uni(∗) t`, which is `t` (`Tm.uni_comp_den`). -/
-theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const cd I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
   unfold Tm.const; split
   · rw [Tm.constRun_den]; funext i p; rcases p with ⟨a, b⟩; apply propext
     simp only [Tm.den, Function.flip_def, Core.Rel.graph]
@@ -1522,28 +1525,8 @@ theorem Tm.prodUni_dom_comp_den {P P' Q Q' : Obj} {d d' r : Prim} (hd : d = domR
   rw [Tm.prodUni_den ρ _ _ (hc A) (hc B), Tm.prod_den, Core.BiRelator.prod.map_comp, hd, hd]
 
 
-/-- The definitions `t` calls, by key `(c, os)`: a call reads the table there, never a body of its own. -/
-def Tm.calls : {A B : Obj} → Tm A B → List (Lean.Name × List Obj)
-  | _, _, .top V | _, _, .conv V | _, _, .lam V | _, _, .mu _ _ _ V | _, _, .hylo _ _ V => V.calls
-  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
-  | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S | _, _, .nu _ R S => R.calls ++ S.calls
-  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.calls ++ S.calls ++ U.calls ++ V.calls
-  | _, _, .call _ c _ os _ => [(c, os)]
-  -- every leaf listed: a wildcard makes the equation lemmas of this 40-constructor family slow to build
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
-  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var _ => []
-
-/-- A definition's body at one tuple of objects, with the variables its arguments bind. -/
-structure Entry where
-  c : Lean.Name
-  os : List Obj
-  ks : List Nat
-  A : Obj
-  B : Obj
-  t : Tm A B
-
-/-- The table's meaning, newest entry first: an entry read under its arguments and the entries before it. -/
-noncomputable def Defs.den : List Entry → Callee
+/-- The table's meaning, newest entry first: an entry read under its arguments and the entries after it. -/
+noncomputable def Defs.den : Defs → Callee
   | [] => Callee.none
   | e :: ds => fun c os ss A B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then
       h.2.2.1 ▸ h.2.2.2 ▸ e.t.den ⟨(Val.args e.ks ss).v, Defs.den ds⟩ else Defs.den ds c os ss A B
@@ -1552,11 +1535,17 @@ noncomputable def Defs.den : List Entry → Callee
 noncomputable def Callee.Has (δ : Callee) (e : Entry) : Prop :=
   ∀ ss, δ e.c e.os ss e.A e.B = e.t.den ⟨(Val.args e.ks ss).v, δ⟩
 
+/-- `δ` reads each entry of `D` (`Defs.find?`) as its body: what a law reading a call through the table relies on,
+    and what a `wf` table's own meaning gives (`Defs.den_get`). -/
+def Callee.Tab (δ : Callee) (D : Defs) : Prop :=
+  ∀ {c : Lean.Name} {os : List Obj} {A B : Obj} {ks : List Nat} {b : Tm A B} {D' : Defs},
+    Defs.find? D c os A B = some (ks, b, D') → Callee.Has δ ⟨c, os, ks, A, B, b⟩
+
 /-- A call read through the table where `δ` holds its entry: its body under its arguments. -/
 theorem Tm.call_den {ρ : Val} {A B : Obj} {ks : List Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
     {b : Tm A B} (h : Callee.Has ρ.δ ⟨c, os, ks, A, B, b⟩) :
-    (Tm.call ks c cv os b).den ρ = b.den ⟨(Val.args ks []).v, ρ.δ⟩ ∧
-      ∀ ss, (Tm.call ks c cv os b).argDen ρ ss = b.den ⟨(Val.args ks ss).v, ρ.δ⟩ := ⟨h [], h⟩
+    (Tm.call (A := A) (B := B) c cv os).den ρ = b.den ⟨(Val.args ks []).v, ρ.δ⟩ ∧
+      ∀ ss, (Tm.call (A := A) (B := B) c cv os).argDen ρ ss = b.den ⟨(Val.args ks ss).v, ρ.δ⟩ := ⟨h [], h⟩
 
 /-- `δ` holds the entry at the key `(c, os)` at `A ⟶ B`, its arguments `ks` and body `t`: an instance argument
     found by the key alone, `ks`, `t` filled from the instance and checked against the law's at default transparency, so
@@ -1565,105 +1554,88 @@ class Callee.Holds (δ : Callee) (c : Lean.Name) (os : List Obj) (A B : Obj) (ks
     (t : outParam (Tm A B)) : Prop where
   has : Callee.Has δ ⟨c, os, ks, A, B, t⟩
 
-/-- Every call node of `t`, and of each body it holds, satisfies `P` as a table entry: `P = Callee.Has δ` is what a law
-    reading a call through the body it carries relies on, `P = (· ∈ D)` what a well-formed table discharges it by. -/
-def Tm.AllCalls (P : Entry → Prop) : {A B : Obj} → Tm A B → Prop
-  | _, _, .top V | _, _, .conv V | _, _, .lam V | _, _, .mu _ _ _ V | _, _, .hylo _ _ V => V.AllCalls P
-  | _, _, .comp R S | _, _, .meet R S | _, _, .join R S | _, _, .diff R S | _, _, .pair R S
-  | _, _, .foldr R S | _, _, .fold R S | _, _, .arg R S | _, _, .nu _ R S => R.AllCalls P ∧ S.AllCalls P
-  | _, _, .ldiv R S U V | _, _, .rdiv R S U V => R.AllCalls P ∧ S.AllCalls P ∧ U.AllCalls P ∧ V.AllCalls P
-  | A, B, .call ks c _ os b => P ⟨c, os, ks, A, B, b⟩ ∧ b.AllCalls P
-  -- every leaf listed: a wildcard makes the equation lemmas of this 40-constructor family slow to build
-  | _, _, .val _ | _, _, .uni _ | _, _, .zero | _, _, .id | _, _, .outl | _, _, .outr | _, _, .pi ..
-  | _, _, .mem | _, _, .inl | _, _, .inr | _, _, .alpha .. | _, _, .prim _ | _, _, .var _ => True
-
-theorem Tm.AllCalls.imp {P Q : Entry → Prop} (h : ∀ e, P e → Q e) :
-    ∀ {A B : Obj} (t : Tm A B), t.AllCalls P → t.AllCalls Q := by
-  intro A B t
-  induction t with
-  | call ks c _ os b ih => exact fun ht => ⟨h _ ht.1, ih ht.2⟩
-  | _ => simp only [Tm.AllCalls] at * <;> tauto
-
-/-- `⟦t⟧`, and `t`'s meaning as a row's spine, read `ρ` only at the variables free in `t`. -/
-theorem Tm.den_congr : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), (∀ k ∈ t.calls, ρ.δ k.1 k.2 = ρ'.δ k.1 k.2) →
-    (∀ i ∈ t.fv, ρ i = ρ' i) →
+/-- `⟦t⟧`, and `t`'s meaning as a row's spine, read `ρ` only at the variables free in `t` and at the keys it calls
+    (`Tm.callAll p`). -/
+theorem Tm.den_congr (p : Calls fun _ _ => Bool) : ∀ {A B : Obj} (t : Tm A B) (ρ ρ' : Val), t.callAll p = true →
+    (∀ c os A B, p c os A B = true → ∀ ss, ρ.δ c os ss A B = ρ'.δ c os ss A B) → (∀ i ∈ t.fv, ρ i = ρ' i) →
     t.den ρ = t.den ρ' ∧ ∀ ss, t.argDen ρ ss = t.argDen ρ' ss := by
   intro A B t
   induction t with
-  | var k => intro ρ ρ' hδ h; exact ⟨by simp only [Tm.den, h k (by simp [Tm.fv])], fun _ => rfl⟩
-  | top V ih => intro ρ ρ' hδ h; exact ⟨by simp only [Tm.den, (ih ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
+  | var k => intro ρ ρ' _ _ h; exact ⟨by simp only [Tm.den, h k (by simp [Tm.fv])], fun _ => rfl⟩
+  | top V ih =>
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll] at hc
+    exact ⟨by simp only [Tm.den, (ih ρ ρ' hc hδ fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
   | comp R S ihR ihS | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS
   | foldr R S ihR ihS | fold R S ihR ihS =>
-    intro ρ ρ' hδ h
-    exact ⟨by simp only [Tm.den, (ihR ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1,
-      (ihS ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll, Bool.and_eq_true] at hc
+    exact ⟨by simp only [Tm.den, (ihR ρ ρ' hc.1 hδ fun i hi => h i (by simp [Tm.fv, hi])).1,
+      (ihS ρ ρ' hc.2 hδ fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
   | arg f x ihf ihx =>
-    intro ρ ρ' hδ h
-    have hx := (ihx ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1
-    have hf := (ihf ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).2
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll, Bool.and_eq_true] at hc
+    have hx := (ihx ρ ρ' hc.2 hδ fun i hi => h i (by simp [Tm.fv, hi])).1
+    have hf := (ihf ρ ρ' hc.1 hδ fun i hi => h i (by simp [Tm.fv, hi])).2
     exact ⟨by simp only [Tm.den, hx, hf], fun _ => by simp only [Tm.argDen, hx, hf]⟩
   | conv R ih =>
-    intro ρ ρ' hδ h
-    have e := ih ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll] at hc
+    have e := ih ρ ρ' hc hδ fun i hi => h i (by simp [Tm.fv, hi])
     exact ⟨by simp only [Tm.den, e.1], fun ss => by simp only [Tm.argDen, e.2 ss]⟩
   | lam R ih =>
-    intro ρ ρ' hδ h; exact ⟨by simp only [Tm.den, (ih ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll] at hc
+    exact ⟨by simp only [Tm.den, (ih ρ ρ' hc hδ fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
-    intro ρ ρ' hδ h
-    exact ⟨by simp only [Tm.den, (ihR ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1,
-      (ihS ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1, (ihU ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1,
-      (ihV ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll, Bool.and_eq_true, and_assoc] at hc
+    obtain ⟨h1, h2, h3, h4⟩ := hc
+    exact ⟨by simp only [Tm.den, (ihR ρ ρ' h1 hδ fun i hi => h i (by simp [Tm.fv, hi])).1,
+      (ihS ρ ρ' h2 hδ fun i hi => h i (by simp [Tm.fv, hi])).1, (ihU ρ ρ' h3 hδ fun i hi => h i (by simp [Tm.fv, hi])).1,
+      (ihV ρ ρ' h4 hδ fun i hi => h i (by simp [Tm.fv, hi])).1], fun _ => rfl⟩
   | nu k S b ihS ih =>
-    intro ρ ρ' hδ h
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll, Bool.and_eq_true] at hc
     refine ⟨?_, fun _ => rfl⟩
-    simp only [Tm.den, (ihS ρ ρ' (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => h i (by simp [Tm.fv, hi])).1]
+    simp only [Tm.den, (ihS ρ ρ' hc.1 hδ fun i hi => h i (by simp [Tm.fv, hi])).1]
     congr 1; funext X; congr 1
-    refine (ih (ρ.bind k X) (ρ'.bind k X) (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => ?_).1
+    refine (ih (ρ.bind k X) (ρ'.bind k X) hc.2 hδ fun i hi => ?_).1
     by_cases e : i = k
     · subst e; exact Val.bind_same
     · rw [Val.bind_ne e, Val.bind_ne e]; exact h i (by simp [Tm.fv, hi, e])
   | mu k _ _ b ih | hylo k _ b ih =>
-    intro ρ ρ' hδ h
+    intro ρ ρ' hc hδ h; simp only [Tm.callAll] at hc
     refine ⟨?_, fun _ => rfl⟩
     simp only [Tm.den]
     congr 1; funext X
-    refine (ih (ρ.bind k X) (ρ'.bind k X) (fun k hk => hδ k (by simp [Tm.calls, hk])) fun i hi => ?_).1
+    refine (ih (ρ.bind k X) (ρ'.bind k X) hc hδ fun i hi => ?_).1
     by_cases e : i = k
     · subst e; exact Val.bind_same
     · rw [Val.bind_ne e, Val.bind_ne e]; exact h i (by simp [Tm.fv, hi, e])
-  | call _ c _ os _ =>
-    intro ρ ρ' hδ _; have e := hδ (c, os) (by simp [Tm.calls])
-    exact ⟨by simp only [Tm.den, e], fun _ => by simp only [Tm.argDen, e]⟩
-  | _ => intro ρ ρ' _ _; exact ⟨rfl, fun _ => rfl⟩
+  | call c _ os =>
+    intro ρ ρ' hc hδ _; simp only [Tm.callAll] at hc
+    exact ⟨by simp only [Tm.den, hδ c os _ _ hc], fun _ => by simp only [Tm.argDen, hδ c os _ _ hc]⟩
+  | _ => intro ρ ρ' _ _ _; exact ⟨rfl, fun _ => rfl⟩
 
-/-- A table, newest entry first, whose keys are distinct and each of whose entries calls only entries after it in the
-    list (pushed before it): acyclic by construction, so `Defs.den` reads every entry it holds (`Defs.den_get`). -/
-def Defs.WF : List Entry → Prop
-  | [] => True
-  | e :: ds => (∀ k ∈ e.t.calls, k ∈ ds.map fun d => (d.c, d.os)) ∧ (e.c, e.os) ∉ ds.map (fun d => (d.c, d.os)) ∧ Defs.WF ds
-
-theorem Defs.WF.calls : ∀ {D : List Entry}, Defs.WF D → ∀ e ∈ D, ∀ k ∈ e.t.calls, k ∈ D.map fun d => (d.c, d.os)
-  | _ :: _, ⟨h1, _, h3⟩, e', he', k, hk => by
-    rcases List.mem_cons.1 he' with rfl | h
-    · exact List.mem_cons_of_mem _ (h1 k hk)
-    · exact List.mem_cons_of_mem _ (Defs.WF.calls h3 e' h k hk)
-
-/-- **A well-formed table's meaning reads each of its entries as that entry's body** under its arguments and the table
+/-- **A `wf` table's meaning reads each of its entries as that entry's body** under its arguments and the table
     itself: what discharges the `Callee.Has` premises of the laws a program's calls cite. -/
-theorem Defs.den_get : ∀ {D : List Entry}, Defs.WF D → ∀ e ∈ D, Callee.Has (Defs.den D) e
-  | e₀ :: ds, ⟨h1, h2, h3⟩, e, he => by
-    have ext : ∀ c os, (c, os) ≠ (e₀.c, e₀.os) → Defs.den (e₀ :: ds) c os = Defs.den ds c os := fun c os hk => by
-      funext ss A B; simp only [Defs.den]; rw [dif_neg]; rintro ⟨rfl, rfl, -⟩; exact hk rfl
-    -- the table before `e₀` and the whole one agree at every key an entry of `ds` calls
-    have agree : ∀ (t : Tm e.A e.B) (v : Nat → (A B : Obj) → _root_.Rel A.El B.El),
-        (∀ k ∈ t.calls, k ∈ ds.map fun d => (d.c, d.os)) → t.den ⟨v, Defs.den ds⟩ = t.den ⟨v, Defs.den (e₀ :: ds)⟩ :=
-      fun t v hc => (t.den_congr ⟨v, Defs.den ds⟩ ⟨v, Defs.den (e₀ :: ds)⟩
-        (fun k hk => (ext k.1 k.2 fun h => h2 (h ▸ hc k hk)).symm) fun _ _ => rfl).1
+theorem Defs.den_get : ∀ {D : Defs}, Defs.wf D = true → Callee.Tab (Defs.den D) D
+  | [], _, _, _, _, _, _, _, _, hf => by simp [Defs.find?] at hf
+  | e₀ :: ds, hw, c, os, A, B, ks, b, D', hf => by
+    have hw' := hw; simp only [Defs.wf, Bool.and_eq_true] at hw'
+    -- the table after `e₀` and the whole one agree at every key `ds` has
+    have ext : ∀ c os A B, Defs.has ds c os A B = true → ∀ ss, Defs.den ds c os ss A B = Defs.den (e₀ :: ds) c os ss A B :=
+      fun c os A B hk ss => by simp only [Defs.den, dif_neg (Defs.wf_ne hw hk)]
+    have agree : ∀ {X Y : Obj} (t : Tm X Y) (v : Nat → (A B : Obj) → _root_.Rel A.El B.El),
+        t.callAll (Defs.has ds) = true → t.den ⟨v, Defs.den ds⟩ = t.den ⟨v, Defs.den (e₀ :: ds)⟩ :=
+      fun t v hc => (t.den_congr (Defs.has ds) ⟨v, Defs.den ds⟩ ⟨v, Defs.den (e₀ :: ds)⟩ hc ext fun _ _ => rfl).1
     intro ss
-    rcases List.mem_cons.1 he with rfl | he
-    · simp only [Defs.den]; rw [dif_pos (by simp)]; exact agree _ _ h1
-    · rw [ext e.c e.os fun h => h2 (h ▸ List.mem_map_of_mem (f := fun d => (d.c, d.os)) he), Defs.den_get h3 e he ss]
-      exact agree _ _ (Defs.WF.calls h3 e he)
+    simp only [Defs.find?] at hf
+    split at hf
+    · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      simp only [Option.some.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl, rfl⟩ := hf
+      simp only [Defs.den, dif_pos (And.intro rfl (And.intro rfl (And.intro rfl rfl)))]
+      exact agree _ _ hw'.1.2
+    · rename_i h
+      have hk : Defs.has ds c os A B = true := by simp [Defs.has, hf]
+      obtain ⟨-, hb⟩ := Defs.size_find (Defs.wf_tail hw) hf
+      show Defs.den (e₀ :: ds) c os ss A B = _
+      rw [← ext c os A B hk ss, Defs.den_get (Defs.wf_tail hw) hf ss]
+      exact agree _ _ hb
 
 /-- `Tm.key l` keeps the key and holds `l`'s fibre at it. -/
 theorem Tm.key_den (ρ : Val) {I A B : Obj} (l : Tm I (.prod A B)) :
@@ -1910,15 +1882,15 @@ theorem Tm.liftDomK_den {I : Obj} (ρ : Val) {A B C D : Obj} (f : Tm A B) (x : T
 theorem Tm.liftK_closed_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) (hc : t.fv.isEmpty = true) :
     (Tm.comp .outr t : Tm (.prod I A) B).den ρ = fun p c => t.den (ρ.fib I p.1) p.2 c := by
   funext p c; rcases p with ⟨i, a⟩
-  simp [Tm.den, Relation.Comp, graph, (Tm.den_congr t ρ (ρ.fib I i) (fun _ _ => by rfl) fun j hj => by simp_all).1]
+  simp [Tm.den, Relation.Comp, graph, (Tm.den_congr _ t ρ (ρ.fib I i) (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun j hj => by simp_all).1]
 
 /-- A node `t` whose keyed form is `π₂t` closed, else its family read at the key (`Tm.liftK`'s last case): the keyed
     form means `t` at the key's fibre, given the family does; one case of `Tm.lift_den`'s third part. -/
 theorem Tm.liftK_and {I : Obj} (ρ : Val) {A B : Obj} {t : Tm A B} {P : Prop}
-    (hk : ∀ l, t.liftK I l = if t.fv.isEmpty then some (.comp .outr t) else some (.comp l.key .outr))
-    (h1 : ∀ l : Tm I (.prod A B), t.lift I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) (h2 : P) :
-    (∀ l : Tm I (.prod A B), t.lift I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) ∧ P ∧
-      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), t.lift I = some l → t.liftK I l = some k →
+    (hk : ∀ l, t.liftK cd I l = if t.fv.isEmpty then some (.comp .outr t) else some (.comp l.key .outr))
+    (h1 : ∀ l : Tm I (.prod A B), t.lift cd I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) (h2 : P) :
+    (∀ l : Tm I (.prod A B), t.lift cd I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) ∧ P ∧
+      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), t.lift cd I = some l → t.liftK cd I l = some k →
         k.den ρ = fun p c => t.den (ρ.fib I p.1) p.2 c := by
   refine ⟨h1, h2, fun l k hl hkl => ?_⟩
   rw [hk] at hkl; split at hkl
@@ -2067,7 +2039,7 @@ where
       rw [Val.bind_ne (ρ := ρ') e, ← hi]
       cases hs : σ i C D with
       | none => simp only [Val.bind_ne e]
-      | some x => exact (x.den_congr _ _ (fun _ _ => by rfl) fun j hj => Val.bind_ne fun ejk => hσ i C D x hs j hj (by subst ejk; exact hk)).1
+      | some x => exact (x.den_congr _ _ _ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun j hj => Val.bind_ne fun ejk => hσ i C D x hs j hj (by subst ejk; exact hk)).1
 
 /-- Inside a keyed `μX` the family reads of `X` read its fibres: the valuation `Subst.unkeyed` reads under `X` bound
     keyed is, at each key, the fibre valuation with `X`'s fibre bound. -/
@@ -2086,16 +2058,16 @@ theorem Subst.unkeyed_fib (ρ : Val) (I : Obj) (k : Nat) {A B : Obj} (Y : _root_
 
 /-- A lifted term means the family of the term's meanings at the fibres, `(lift t).den ρ = fam fun i => t.den ρᵢ`
     (`Rel.Prog.fam G = fun i p => G i p.1 p.2` unfolded, `ρᵢ` = `ρ.fib I i`), by induction on `t`. -/
-theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift I = some l) :
+theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift cd I = some l) :
     l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2 := by
   -- with a row's spine at the keyed objects (`Tm.liftRow`): the keyed fibres of the spine given the fibres
   suffices H : ∀ {A B : Obj} (t : Tm A B) (ρ : Val),
-      (∀ l : Tm I (.prod A B), t.lift I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) ∧
+      (∀ l : Tm I (.prod A B), t.lift cd I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) ∧
       (∀ (fs : List ((X : Obj) × (Y : Obj) × (I.El → _root_.Rel (Obj.El X) (Obj.El Y)))) (f' : Tm (.prod I A) (.prod I B)),
-        t.liftRow I (fs.map fun F => (F.1, F.2.1)) = some f' →
+        t.liftRow cd I (fs.map fun F => (F.1, F.2.1)) = some f' →
         f'.argDen ρ (fs.map fun ⟨X, Y, F⟩ => ⟨.prod I X, .prod I Y, keyOf F⟩) =
           keyOf fun i => t.argDen (ρ.fib I i) (fs.map fun ⟨X, Y, F⟩ => ⟨X, Y, F i⟩)) ∧
-      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), t.lift I = some l → t.liftK I l = some k →
+      ∀ (l : Tm I (.prod A B)) (k : Tm (.prod I A) B), t.lift cd I = some l → t.liftK cd I l = some k →
         k.den ρ = fun p c => t.den (ρ.fib I p.1) p.2 c from (H t ρ).1 l h
   intro A B t
   induction t with
@@ -2220,7 +2192,7 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
     simp only [Tm.den, (ihS ρ).1 _ hS, fun X => (ihb (ρ.bind k X)).1 _ hb, Val.fib_bind]
     exact nu_fam (fun i X => S.den (ρ.fib I i) ⊓ b.den ((ρ.fib I i).bind k X))
   | @mu A B k w n b ih =>
-    have h1 : ∀ ρ (l : Tm I (.prod A B)), (Tm.mu k w n b).lift I = some l →
+    have h1 : ∀ ρ (l : Tm I (.prod A B)), (Tm.mu k w n b).lift cd I = some l →
         l.den ρ = fun i p => (Tm.mu k w n b).den (ρ.fib I i) p.1 p.2 := fun ρ l h => by
       simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
       obtain ⟨b', hb, rfl⟩ := h
@@ -2280,7 +2252,7 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       exact Prim.den_of_sym hs (by simpa [List.map_map, Function.comp_def] using ho)
     · cases h
   | arg f x ihf ihx =>
-    have hka : ∀ ρ a', Tm.keyArg (x.lift I) (x.liftK I) = some a' → a'.den ρ = keyOf fun i => x.den (ρ.fib I i) := by
+    have hka : ∀ ρ a', Tm.keyArg cd (x.lift cd I) (x.liftK cd I) = some a' → a'.den ρ = keyOf fun i => x.den (ρ.fib I i) := by
       intro ρ a' h
       simp only [Tm.keyArg, bind, Option.bind_eq_some_iff] at h
       obtain ⟨x', hx, h⟩ := h
@@ -2290,7 +2262,7 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
         funext p q; simp [Tm.den, (ihx ρ).2.2 x' kx hx hkx, keyOf, rpair, graph, eq_comm]
       · cases h; rw [Tm.key_den, (ihx ρ).1 x' hx]; funext p q; simp [keyOf, rpair, graph, eq_comm]
     have hr : ∀ ρ (fs : List ((X : Obj) × (Y : Obj) × (I.El → _root_.Rel (Obj.El X) (Obj.El Y)))) f',
-        (Tm.arg f x).liftRow I (fs.map fun F => (F.1, F.2.1)) = some f' →
+        (Tm.arg f x).liftRow cd I (fs.map fun F => (F.1, F.2.1)) = some f' →
         f'.argDen ρ (fs.map fun ⟨X, Y, F⟩ => ⟨.prod I X, .prod I Y, keyOf F⟩) =
           keyOf fun i => (Tm.arg f x).argDen (ρ.fib I i) (fs.map fun ⟨X, Y, F⟩ => ⟨X, Y, F i⟩) := by
       intro ρ fs f' h
@@ -2300,7 +2272,7 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       have e := (ihf ρ).2.1 (⟨_, _, fun i => x.den (ρ.fib I i)⟩ :: fs) g' (by simpa using hg)
       simp only [Tm.argDen, hk]; simpa using e
     refine fun ρ => ?_
-    have h1 : ∀ l, (Tm.arg f x).lift I = some l → l.den ρ = fun i p => (Tm.arg f x).den (ρ.fib I i) p.1 p.2 := by
+    have h1 : ∀ l, (Tm.arg f x).lift cd I = some l → l.den ρ = fun i p => (Tm.arg f x).den (ρ.fib I i) p.1 p.2 := by
       intro l h
       simp only [Tm.lift] at h
       split at h
@@ -2308,7 +2280,7 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
         cases h
         rw [Tm.const_den]
         funext i p
-        exact congrFun (congrFun ((Tm.den_congr _ ρ (ρ.fib I i) (fun _ _ => by rfl) fun j hj => by simp_all).1) p.1) p.2
+        exact congrFun (congrFun ((Tm.den_congr _ _ ρ (ρ.fib I i) (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun j hj => by simp_all).1) p.1) p.2
       · simp only [bind, pure, Option.bind_eq_some_iff] at h
         obtain ⟨x', hx, h⟩ := h
         cases hrd : Tm.liftRanDom I f x' with
@@ -2448,12 +2420,13 @@ theorem Subst.den_args (ρ : Val) : ∀ (ks : List Nat) (xs : List ((C D : Obj) 
   | [], _ => by funext j A B; simp [Subst.den, Subst.args, Val.args, Val.empty, Tm.den]
   | _ :: _, [] => by funext j A B; simp [Subst.den, Subst.args, Val.args, Val.empty, Tm.den]
 
-/-- **A call means its body with its arguments put for its variables** (`Tm.subst`): `c(xs)`, as `Elab.callNode`
-    builds it, and its expansion read one relation, where no argument reads a variable a binder of the body binds. -/
+/-- **A call means its entry's body with its arguments put for its variables** (`Tm.subst`): `c(xs)` and its
+    expansion read one relation, where no argument reads a variable a binder of the body binds. -/
 theorem Tm.den_call {A B : Obj} (ks : List Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (b : Tm A B)
     (xs : List ((C D : Obj) × Tm C D)) (ρ : Val) (hc : Callee.Has ρ.δ ⟨c, os, ks, A, B, b⟩)
     (h : ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv) :
-    (xs.foldl (fun f x => .arg f x.2.2) (Tm.call ks c cv os b)).den ρ = (b.subst (Subst.args ks xs) false).den ρ := by
+    (xs.foldl (fun f x => .arg f x.2.2) (Tm.call (A := A) (B := B) c cv os)).den ρ =
+      (b.subst (Subst.args ks xs) false).den ρ := by
   rw [(b.den_subst _ ρ ⟨(Val.args ks (xs.map fun x => ⟨_, _, x.2.2.den ρ⟩)).v, ρ.δ⟩
     (fun j C D x hx i hi => let ⟨y, hy, hi'⟩ := Subst.args_fv ks xs j C D x hx i hi; h y hy i hi') rfl
     fun i _ => congrFun (Subst.den_args ρ ks xs) i).1, ← hc]
@@ -2474,7 +2447,7 @@ def sle (s : Bool) {A B : Obj} (X Y : _root_.Rel (Obj.El A) (Obj.El B)) : Prop :
 
 theorem Val.Grow.congr {k : Nat} {ρ ρ' : Val} (g : Grow k ρ ρ') {A B : Obj} {t : Tm A B}
     (h : t.fv.contains k = false) : t.den ρ = t.den ρ' :=
-  (t.den_congr ρ ρ' (fun _ _ => by rw [g.1.2]) fun i hi => g.2 i fun e => by subst e; simp [hi] at h).1
+  (t.den_congr _ ρ ρ' (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rw [g.1.2]) fun i hi => g.2 i fun e => by subst e; simp [hi] at h).1
 
 theorem Val.Grow.bind {k j : Nat} {ρ ρ' : Val} (g : Grow k ρ ρ') (hj : j ≠ k) {A B : Obj} (X : _root_.Rel (Obj.El A) (Obj.El B)) :
     Grow k (ρ.bind j X) (ρ'.bind j X) := by
@@ -2937,7 +2910,7 @@ theorem Tm.den_local (k : Nat) {A B : Obj} (ρ : Val) (X Y : _root_.Rel (Obj.El 
       ∀ d, t.den (ρ.bind k X) a d ↔ t.den (ρ.bind k Y) a d := by
   have free : ∀ {C D : Obj} (t : Tm C D), t.fv.contains k = false → ∀ a d,
       t.den (ρ.bind k X) a d ↔ t.den (ρ.bind k Y) a d := fun t h a d => by
-    rw [(t.den_congr _ (ρ.bind k Y) (fun _ _ => by rfl) fun i hi => by
+    rw [(t.den_congr _ _ (ρ.bind k Y) (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => by
       rw [Val.bind_ne (by rintro rfl; simp [hi] at h), Val.bind_ne (by rintro rfl; simp [hi] at h)]).1]
   intro C D t
   induction t with
@@ -2971,8 +2944,8 @@ theorem Tm.den_local (k : Nat) {A B : Obj} (ρ : Val) (X Y : _root_.Rel (Obj.El 
         cases hs : S.kids k A <;> simp only [hs, reduceCtorEq, Option.some.injEq] at hc
         subst hc
         rename_i s
-        have eX := (R.den_congr (ρ.bind k X) ρ (fun _ _ => by rfl) fun i hi => Val.bind_ne (by rintro rfl; simp [hi] at hR)).1
-        have eY := (R.den_congr (ρ.bind k Y) ρ (fun _ _ => by rfl) fun i hi => Val.bind_ne (by rintro rfl; simp [hi] at hR)).1
+        have eX := (R.den_congr _ (ρ.bind k X) ρ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => Val.bind_ne (by rintro rfl; simp [hi] at hR)).1
+        have eY := (R.den_congr _ (ρ.bind k Y) ρ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => Val.bind_ne (by rintro rfl; simp [hi] at hR)).1
         simp only [Tm.den, eX, eY]
         exact exists_congr fun m => and_congr_right fun hm => ihS s hs m (fun a' h' => hX a' ⟨m, hm, h'⟩) d
     · exact free _ (Bool.eq_false_iff.mpr ‹_›) a d
@@ -3112,7 +3085,7 @@ theorem Tm.Fills.den {k : Nat} {X Y : Obj} {u : Tm X Y} {A B : Obj} {C a : Tm A 
   have under : ∀ (j : Nat) (ρ : Val) {A' B' : Obj} (Z : _root_.Rel (Obj.El A') (Obj.El B')), (j == k) = false →
       u.fv.contains j = false → (ρ.bind j Z).bind k (u.den (ρ.bind j Z)) = (ρ.bind k (u.den ρ)).bind j Z := by
     intro j ρ A' B' Z hjk hju
-    have hu : u.den (ρ.bind j Z) = u.den ρ := (u.den_congr _ _ (fun _ _ => by rfl) fun i hi => Val.bind_ne (by
+    have hu : u.den (ρ.bind j Z) = u.den ρ := (u.den_congr _ _ _ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => Val.bind_ne (by
       rintro rfl; simp [hi] at hju)).1
     have hjk : j ≠ k := by simpa using hjk
     rw [hu]; refine Val.ext (fun i => ?_) rfl; funext A'' B''
@@ -3125,7 +3098,7 @@ theorem Tm.Fills.den {k : Nat} {X Y : Obj} {u : Tm X Y} {A B : Obj} {C a : Tm A 
   | hit => exact fun ρ => ⟨(Val.bind_apply ρ k _ rfl rfl).symm, fun h => by simp [Tm.spineIs] at h⟩
   | keep t ht =>
     intro ρ
-    have e := t.den_congr ρ (ρ.bind k (u.den ρ)) (fun _ _ => by rfl) fun i hi => (Val.bind_ne (by rintro rfl; simp [hi] at ht)).symm
+    have e := t.den_congr _ ρ (ρ.bind k (u.den ρ)) (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => (Val.bind_ne (by rintro rfl; simp [hi] at ht)).symm
     exact ⟨e.1, fun _ => e.2⟩
   | reassoc _ h ih =>
     intro ρ

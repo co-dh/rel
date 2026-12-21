@@ -270,6 +270,9 @@ theorem Tm.callAll_mono {p p' : Calls fun _ _ => Bool} (hp : ∀ c os A B, p c o
     {A B : Obj} (t : Tm A B) : t.callAll p = true → t.callAll p' = true := by
   induction t <;> intro h <;> simp_all [Tm.callAll]
 
+theorem Tm.callAll_true {A B : Obj} (t : Tm A B) : t.callAll (fun _ _ _ _ => true) = true := by
+  induction t <;> simp_all [Tm.callAll]
+
 theorem Defs.has_cons {e : Entry} {ds : Defs} {c : Lean.Name} {os : List Obj} {A B : Obj}
     (h : Defs.has ds c os A B = true) : Defs.has (e :: ds) c os A B = true := by
   simp only [Defs.has, Defs.find?] at *; split <;> simp_all
