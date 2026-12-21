@@ -101,30 +101,6 @@ def s0c : Obj.one ⟶ F := s 𝟙 s0 sc
 
 /--
 error: #rel_compile: `Rel.Lang.TestGenericNum.avgK`: `avg` at this call, where H is long: divide on Rel.Prelude.prelude.long: Rel.Prelude.prelude.long is an object of i64, and divide runs on objects of f32, f64 only; cast first, `x $ F` with `F` an object of f32, f64
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.half.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.half`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
-    2)}
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.sumT.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sumT`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.sumN.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sumN`: a literal at Obj.one ⟶ Y, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.avgS.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.avgS`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.inc.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.inc`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
-    0.5)}
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.sh.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sh`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.sq.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.sq`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestGenericNum.s.den`: #rel_compile reify: `Rel.Lang.TestGenericNum.s`: a literal at Obj.one ⟶ H, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
 -/
 #guard_msgs in
 #rel_compile prog

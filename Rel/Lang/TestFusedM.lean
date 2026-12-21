@@ -37,13 +37,6 @@ def gn : Obj.one ⟶ M := lenG M.U w4
 def gs : Obj.one ⟶ M := sumG M.U w4
 def gz : Obj.one ⟶ M := sumG M.U zs
 
-/--
-error: #rel_compile: no `Rel.Lang.TestFusedM.lenG.den`: #rel_compile reify: `Rel.Lang.TestFusedM.lenG`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestFusedM.sumG.den`: #rel_compile reify: `Rel.Lang.TestFusedM.sumG`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
--/
 #guard_msgs in
 #rel_compile prog
 

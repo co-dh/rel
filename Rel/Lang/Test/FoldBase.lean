@@ -28,13 +28,6 @@ def a6 : N ⟶ M := m ≫ sm
 def a7 : N ⟶ F := f ≫ sm
 def b1 : N ⟶ M := m ≫ sum
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.foldBase.len.den`: #rel_compile reify: `Rel.Lang.Test.foldBase.len`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.Test.foldBase.sm.den`: #rel_compile reify: `Rel.Lang.Test.foldBase.sm`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
--/
 #guard_msgs in
 #rel_compile prog
 

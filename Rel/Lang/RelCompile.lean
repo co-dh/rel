@@ -1576,8 +1576,10 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
       try liftTermElabM (Reify.reifyOne ((← getCurrNamespace) ++ stx[1].getId) ps srcs objs c)
       catch ex =>
         set s
-        logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {ex.toMessageData}"
-        note "gap" c ex.toMessageData
+        -- only a closed definition owes `c.den` (`homGeneric?`, the test `own` counts): a generic one gets it at its instances
+        if (← liftTermElabM (Reify.homGeneric? c)) == some false then
+          logErrorAt (← declRef c) m!"#rel_compile: no `{c}.den`: {ex.toMessageData}"
+          note "gap" c ex.toMessageData
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     return true
   let s ← get

@@ -29,24 +29,6 @@ error: #rel_compile: `Rel.Prelude.zipF`: the binder n is neither an object nor a
 error: #rel_compile: `Rel.Prelude.trans`: the binder n is neither an object nor an explicit relation
 ---
 error: #rel_compile: `Rel.Prelude.setifyN`: the binder n is neither an object nor an explicit relation
----
-error: #rel_compile: no `Rel.Prelude.length.den`: #rel_compile reify: `Rel.Prelude.length`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Prelude.sum.den`: #rel_compile reify: `Rel.Prelude.sum`: a literal at Obj.one ⟶ B, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Prelude.iasc.den`: #rel_compile reify: `Rel.Prelude.iasc`: a literal at Obj.one ⟶ V, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Prelude.asc.den`: #rel_compile reify: `Rel.Prelude.asc`: a literal at Obj.one ⟶ V, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Prelude.rank.den`: #rel_compile reify: `Rel.Prelude.rank`: a literal at Obj.one ⟶ V, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Prelude.positions.den`: #rel_compile reify: `Rel.Prelude.positions`: a literal at Obj.one ⟶ V, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
 -/
 #guard_msgs (whitespace := lax) in
 #rel_compile prelude from Rel.Programs.Prelude.Lean

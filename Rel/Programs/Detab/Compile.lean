@@ -6,9 +6,6 @@ namespace Rel.Programs.Detab
 open Rel Rel.Prog Rel.Prelude
 variable {A F G : Obj}
 
-/--
-error: #rel_compile: `Rel.Programs.Detab.R`: the lazy converse of a row, R° reads R on its source's universe: [Ch] has no universe; compose a set of its elements before it (§a)
--/
 #guard_msgs in
 #rel_compile prog from Rel.Programs.Detab
 

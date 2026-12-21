@@ -6,22 +6,6 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 namespace Rel.Lang.TestFrameScale
 variable {P : Obj} [OfNat P.El 0]
 
-/--
-error: #rel_compile: no `Rel.Lang.TestFrameScale.xf.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.xf`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestFrameScale.j.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.j`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestFrameScale.jSum.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.jSum`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestFrameScale.aggSum.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.aggSum`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
----
-error: #rel_compile: no `Rel.Lang.TestFrameScale.colSum.den`: #rel_compile reify: `Rel.Lang.TestFrameScale.colSum`: a literal at Obj.one ⟶ P, an object no declaration fixes: its table is built at a closed object only: {((),
-    0)}
--/
 #guard_msgs in
 #rel_compile prog from Rel.Lang.TestFrameScale
 
