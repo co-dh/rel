@@ -446,7 +446,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
 #tbl(c-syn, (auto, 1.2fr, 1fr), ([原子], [存成什么 code], [比较 / 运算]),
   [`u1`], [宽度 1 的无符号 code（0 或 1），真假值就是 `u1`，不另设 `bool`；sum 的 tag 列也是 `u1` 列], [`asc`、`scan(and/or/not)` 直接在 code 上],
   [`u8` `char`], [8 位无符号 code（字节值，保序）；字符串 = `arr char`], [`asc` 按字节序；`arr char` 按字典序],
-  [`i8` `i16` `i32` `i64`], [翻转符号位，得到同宽的无符号数（保序）；再按块 foR], [`asc`、`scan(lt)` 直接在 code 上；算术按声明宽度回绕],
+  [`i8` `i16` `i32` `i64`], [翻转符号位，得到同宽的无符号数（保序）；再按块 foR], [`asc`、`scan(lt)` 直接在 code 上；整数算术不回绕：溢出处 spec 的一步无像，运行报错并指出行（owner 决定 L，2026-12-21）],
   [`date` `datetime`], [整数 code，没有时区：`date` 是 1970-01-01 起的天数（`Int32`，同 `i32`），`datetime` 是纳秒数（`Int64`，同 `i64`）], [同 `i32` `i64`；日期字面量与 CSV 经 `Db.Csv.ymd` `Db.Csv.stamp` 读成这个词],
   [`f32` `f64`], [保序位映射：正数翻转符号位，负数翻转全部位，得到 `UInt32` / `UInt64`], [code 的序 = 浮点的全序（NaN 也有位置）；`fadd` `fmul` `flt` 等先还原再算],
   [`sym`], [字典 id：整个数据库一个字典 `D : ℕ ⟶ [C]`，无重复、只追加（q 的 sym 文件），列存 id], [`D` 无重复，所以 id 相等 = 字符串相等：`=`、join、`∩`、`group`、`distinct` 只看 id；序经 `rank ≜ iasc(D)°`：`<` 在 sym 上 = `rank ≫ < ≫ rank°`，`asc` = `rank ≫ asc`],
@@ -533,7 +533,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`≫`], [两侧按中间列 `asc`、取组（`seen`）、组内展开（`scan` 偏移、`scatter` 组头、`scan(max)` 填充）、`gather` 取行、`asc` + `seen`。✅ 1ec7283（原：草稿，待审）展开总行数超过 `blockRows` 时分块：在组的边界切开，每块至多约 `blockRows` 行（单个大组自成一块），每块先 `asc` + `seen` 去重，再与前面的结果做 `∪`；块只切 `R` 的行，`S` 每块整体参与（`Tab.compWith`，`Rel/Run/Comp.lean`）],
   [`dom` `ran`], [取一列 → `asc` → `seen`（`first` 取代表行）],
   [`R\S` `R/S` 对称除 `R ÷ S`], [不求补：按组比较「R 的 b 的个数」与「其中满足 S 的个数」，即分段 `scan`],
-  [值动词 `plus` `minus` `times` `divide`（`%`，只在浮点 atom 上）`div` `mod` `max` `min`（`Tm.arith t`）], [两个操作数各与 `dom U` 复合（`≫`）→ 一次 `scan` 链：`i64` 上是整数 `Op` 加回绕/null 标记（`stepCols`）；浮点 atom 上先 `f32to64` 宽化，再 `fadd` `fsub` `fmul` `fdiv` `fmax` `fmin`，`div` 为 `ffloor(fdiv)`、`mod` 为 `x − y·ffloor(x/y)`（q 的定义），最后 `fto t` 写回 `t` 的规范字（`f32` 舍入、`−0` 写成 `+0`、NaN 写成 null）→ 非 null 的行 `keep` → `≫ U`；无新 kernel],
+  [值动词 `plus` `minus` `times` `divide`（`%`，只在浮点 atom 上）`div` `mod` `max` `min`（`Tm.arith t`）], [两个操作数各与 `dom U` 复合（`≫`）→ 一次 `scan` 链：`i64` 上是整数 `Op` 加溢出/null 测试（`stepCols`；溢出处 spec 无像，运行报错并指出行，不回绕成 null（owner 决定 L，2026-12-21））；浮点 atom 上先 `f32to64` 宽化，再 `fadd` `fsub` `fmul` `fdiv` `fmax` `fmin`，`div` 为 `ffloor(fdiv)`、`mod` 为 `x − y·ffloor(x/y)`（q 的定义），最后 `fto t` 写回 `t` 的规范字（`f32` 舍入、`−0` 写成 `+0`、NaN 写成 null）→ 非 null 的行 `keep` → `≫ U`；无新 kernel],
   [`<` `≤`（行 `cmpRelRow` 给定 `U`：`Tm.lt U`、`Tm.leq U`；定义 `Tm.cmpDef`）], [两侧（`K` 的 `pairs`，或 `dom U` 的 CROSS）→ `scan` 一次比较：`i64` 用有符号 `lt` `le`，浮点 atom 宽化到 `f64` 后用 IEEE 的 `flt` `fle`（`Tab.ordOp`）→ `keep`；非 atom 的 object 上是 `Tm.cmpDef c U`，`c` 是 prelude `lt` `le` 的文本，各步按文本里的 kernel 运行（已定 9）],
   [`Λ(R)`、`R÷∋`（`arr` 侧，内部 `lam`）], [`asc ≫ seen` 的组号 `g` 与 `first` 给出 `lo`/`hi`],
   [`μ` `ν` `fold` `hylo`], [Lean 中的循环（`fixOn`），每轮调用上面的运算，行数不变即停：整体迭代（`Tab.fixOn`）；线性递归走行 `star`（semi-naive）],
@@ -568,7 +568,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`E(R)`], [`(∋R)÷∋`：`∋` 行 → `≫` 行 → `lam` 行],
   [`τ` = `Λ(𝟙)`], [`𝟙` on `X` = `dom ⟨X, X⟩`（`asc → seen → gather`）→ `lam` 行；其中 `X` 与表共 `N` 行，`N ≥ 2^63` 拒绝。`τ ≜ Λ(𝟙)` 是 prelude 定义，`Tm.τDef_den`（9fee149）],
   [`setify` = `Λ(∋)`], [`∋` 行 → `lam` 行],
-  [`length`], [格界 → `scan(sub)` 得宽 `e − s`；payload `m ≥ 2^63` 拒绝；行的 den 在 |xs| ≥ 2^63 时无像。是 `fold` 定义（§1、§7「`prims` 行改为
+  [`length`], [格界 → `scan(sub)` 得宽 `e − s`；payload `m ≥ 2^63` 拒绝；计数在 `2^63` 处无像（owner 决定 D′），行的 den 在 |xs| ≥ 2^63 时无像，运行报错。是 `fold` 定义（§1、§7「`prims` 行改为
     `fold`」）的融合形式，定理 `⟦length 行⟧ = ⟦fold 定义⟧` 即 `Tm.lengthDef_den`（已证）],
   [`at(k)`], [格界 → `scan` 测 `k < e − s` → where → `gather`（格，及 payload 第 `s + k` 个）；`m + k ≥ 2^63` 拒绝],
   [`est(Q)`], [`G = ∋`、`D = ran ⟨G, G⟩`、`V = ran G`；`Y = (D − Q(D)) − ran ⟨V, V⟩`（失败的对，去掉对角）；
@@ -589,7 +589,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
     `scan(add)`（i64）从 0 得前缀和 `W`，测坏步（溢出或 null `−2^63`）；float atom（f32、f64 同一条规则）是一次
     分段 `scan(fadd)`，`pre` 链把元素加宽到 f64（`widen t`），进位是不舍入的 f64 和，`post` 链 `fto t` 把每行舍入
     一次到 `t`，该值为 `2^63`（NaN）即坏步（`sumTail`/`sumTailF`，与 `sums` 共用）→ `scatter(or)` 得坏格、`scatter(last)` 取每格末行的和（空格为 0）
-    → where 留无坏元素的格（坏格不出现在结果中，不报错）；`n·m + n + m ≥ 2^63` 拒绝。值对象为 i64、f32 或 f64
+    → i64 溢出的格报错并指出行（owner 决定 L，2026-12-21）；null 元素的格由 where 去掉，不出现在结果中；`n·m + n + m ≥ 2^63` 拒绝。值对象为 i64、f32 或 f64
     （`sumAtoms`），含义是 `sumDen`（`Tab.sum_holds`）：i64 上是 `stepAt add` 的左折叠；float atom 上每个元素
     加宽到 f64、在 f64 上左折叠 `⦇0, fadd⦈`、结果舍入一次到 `t`（f32 `[2^24, 1, 1]` 得 `2^24+2`，逐步舍入会得
     `2^24`；f64 上舍入是恒等，结果不变）。融合行只用在没有 universe 的对象上；target 有 universe
@@ -600,7 +600,7 @@ atom 的位宽、符号、指数和尾数位读出，不逐对列出），另加
   [`sums`（q 的 `sums`，`x : κ×ν ⟶ γ` ↦ `κ×ν ⟶ γ`）], [`canon(x)` → 全 key 列 `seen`（组数少于行数即 `x` 不简单，
     报错并给出该位置）→ `κ` 列 `seen` 得每个 key 的首行 → `scatter(last)` 得段标 `seg` → 分段 `scan(add)`（种子 0）得
     前缀和 `W` → `scan` 测溢出（`v` 与 `W − v` 同号、`W` 异号）或 null `−2^63` → 分段 `scan(or)` 把坏步传到该 key
-    之后各行 → where 留无坏步的行（同 `sum`，不报错）。值对象为 i64、f32 或 f64（`sumAtoms`）：float atom 上同一段标
+    之后各行 → i64 溢出报错并指出行（owner 决定 L，2026-12-21），null 坏步的行由 where 去掉（同 `sum`）。值对象为 i64、f32 或 f64（`sumAtoms`）：float atom 上同一段标
     做一次分段 `scan(fadd)`（种子 `+0`，自左向右，q 的顺序；`pre` 加宽到 f64，`post` `fto t`），每个前缀值是 f64
     累加值舍入一次到 `t`，该值为 `2^63`（NaN）为坏步，同样分段 `scan(or)` 传播。不排序 `canon` 之外的东西、不回置换。
     含义是组合 `agg(dom(x) (𝟙 × ≥) dom(x), F(x) sumDen)`（`rowDens` 即此组合），本行是它的融合形式（定理
