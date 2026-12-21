@@ -42,11 +42,12 @@ def Rel.force {A B : Obj} : Rel A B → Known A B → Rel A B
   | .lazy f, K => (f K).force K
   | r, _ => r
 
-/-- The message of an op run in the order tried second, after the first failed with `e`, itself failing with `e'`. -/
-def retryMsg (e e' : String) : String := s!"{e}; run the other operand first: {e'}"
+/-- The message of an op run in the order tried second, after the first failed with `e`, itself failing too: `e` alone,
+    since `e'` holds its own retries and nesting both doubles the message at every retry (a 300 KB message). -/
+def retryMsg (e _e' : String) : String := s!"{e}; the other operand first failed too"
 
-/-- `t`, computed in the order tried second after the first failed with `e`: its failure names both, since its
-    own message alone hides why the first order could not run (a bound it passed, `crossMax`). -/
+/-- `t`, computed in the order tried second after the first failed with `e`: its failure names `e`, since its own
+    message alone hides why the first order could not run (a bound it passed, `crossMax`). -/
 def retryE {α : Type} (e : String) (t : Except String α) : Except String α :=
   t.mapError (retryMsg e)
 

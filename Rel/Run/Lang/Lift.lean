@@ -63,6 +63,17 @@ def Tm.liftRanDom (I : Obj) {A B C D : Obj} (f : Tm A B) (l : Tm I (.prod C D)) 
     else none
   | _ => none
 
+/-- `dom` keyed, `dom(k)π₂` with `k` the keyed argument: at `(i,a)` it keeps `a` when `k` has an image there, run on the
+    pairs handed to it, where the family `l⟨π₁,π₁⟩` enumerates the argument's pairs from the key alone; `none` at any
+    other head (`ran` keyed would enumerate the sources) (`Tm.liftDomK_den`). -/
+def Tm.liftDomK (I : Obj) {A B C D : Obj} (f : Tm A B) (k : Tm (.prod I C) D) : Option (Tm (.prod I A) B) :=
+  match f with
+  | .prim r =>
+    if h : r.sym = domRow.sym ∧ r.objs A B [(C, D)] = domRow.objs A B [(C, D)] ∧ A = C ∧ B = C then
+      some (cast (by rw [h.2.2.1, h.2.2.2]) (Tm.comp (Tm.dom k) .outr : Tm (.prod I C) C))
+    else none
+  | _ => none
+
 mutual
 /-- `fam fun i => t` as one term over the index `I`, `t`'s variables read as families `I ⟶ X×Y` (`Tm.lift_den`):
     the lifting of §e (`Expr.lift`), one case per constructor, `none` where a node has no lift to a family. A leaf
@@ -92,10 +103,12 @@ def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   -- `Λ` and the folds collect a fibre, so each runs on the keyed relations (`key`)
   | _, _, .lam R => return .unkey (.pair .outl (.lam (.comp (← R.lift I).key .outr)))
   -- the accumulator carries the key, each step keeps it
+  -- the step runs keyed (`liftK`) on the (key, accumulator, element) triples the fold reaches, where `key(S')` reads
+  -- `S`'s family from the key alone, over every accumulator
   | _, _, .fold e S => return .unkey (.comp .outr (.fold (← e.lift I).key
-      (.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) (← S.lift I).key)))
+      (.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) (.pair .outl (← S.liftK I (← S.lift I))))))
   | _, _, .foldr e S => return .unkey (.comp .outr (.foldr (← e.lift I).key
-      (.comp (.pair (.comp .outr .outl) (.pair .outl (.comp .outr .outr))) (← S.lift I).key)))
+      (.comp (.pair (.comp .outr .outl) (.pair .outl (.comp .outr .outr))) (.pair .outl (← S.liftK I (← S.lift I))))))
   -- a fixed point's variable is bound to a family, so each round is the family of the fibres' rounds
   | _, _, .nu k S b => return .nu k (← S.lift I) (← b.lift I)
   | _, _, .mu k w n b => return .mu k w n (← b.lift I)
@@ -126,6 +139,9 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
       let e' ← e.lift I
       let k ← S.liftK I (← S.lift I)
       return .arg (.arg (.prim foldIRow) e') (.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) (.pair .outl k))
+    | .arg f x, l => match (do Tm.liftDomK I f (← x.liftK I (← x.lift I))) with
+      | some k => some k
+      | none => some (.comp l.key .outr)
     | _, l => some (.comp l.key .outr)
 
 /-- A row's spine `r x₁ … xₙ`, its later arguments at `ps`, at the keyed objects `I×A ⟶ I×B`: each argument lifted

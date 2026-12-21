@@ -136,8 +136,8 @@ theorem Tm.spine_eq {A B : Obj} (t : Tm A B) : t = t.spine.2.foldl (fun f x => .
   | arg f x ihf => simp only [Tm.spine, List.foldl_append, List.foldl_cons, List.foldl_nil]; rw [← ihf]
   | _ => rfl
 
-/-- A call given all its arguments, its body reading each at most once (`Tm.uses`) or the argument closed
-    (`Tm.closed`) or a fixed point's variable (a table read, so `pc(X)` in a `ν` body expands and shows its sign
+/-- A call given all its arguments, its body reading each at most once (`Tm.uses`) or the argument a fixed point's
+    variable (a table read, so `pc(X)` in a `ν` body expands and shows its sign
     in `X`), is its expansion: the body with
     the arguments put for its variables (rule L, `doc/finished/def-call-cite.zh.typ` §4), as the run copies an argument
     that recomputes nothing; a nullary call always. Any other term, or an argument reading a variable a binder of the
@@ -145,7 +145,7 @@ theorem Tm.spine_eq {A B : Obj} (t : Tm A B) : t = t.spine.2.foldl (fun f x => .
 def Tm.expand {A B : Obj} (t : Tm A B) : Tm A B :=
   match t.spine with
   | (.call ks _ _ _ b, xs) =>
-    if h : ks.length = xs.length ∧ (ks.zip xs).all (fun p => b.uses p.1 ≤ 1 || p.2.2.2.closed || p.2.2.2 matches .var _) ∧
+    if h : ks.length = xs.length ∧ (ks.zip xs).all (fun p => b.uses p.1 ≤ 1 || p.2.2.2 matches .var _) ∧
         ∀ y ∈ xs, ∀ i ∈ y.2.2.fv, i ∉ b.bv then
       b.subst (Subst.args ks xs) false
     else t
