@@ -1374,15 +1374,25 @@ theorem Tm.ran_den' (ρ : Val) {A B : Obj} (R : Tm A B) (x v : Obj.El B) :
   · rintro ⟨rfl, m, h, -⟩; exact ⟨rfl, m, h⟩
   · rintro ⟨rfl, m, h⟩; exact ⟨rfl, m, h, h⟩
 
-/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded. -/
-theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+/-- `Tm.constRun` means `t` at every key. -/
+theorem Tm.constRun_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) :
+    (t.constRun I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
   funext i p; rcases p with ⟨a, b⟩
-  unfold Tm.const; split
+  unfold Tm.constRun; split
   · simp only [Tm.den, Tm.dom_den, Relation.Comp, graph, Top.top, Pi.inf_apply, inf_Prop_eq, flip]
     exact propext ⟨fun ⟨_, _, rfl, _, ⟨⟨_, rfl, h⟩, rfl⟩, _⟩ => h,
       fun h => ⟨(a, b), trivial, rfl, b, ⟨⟨a, rfl, h⟩, rfl⟩, ⟨a, rfl, h⟩, rfl⟩⟩
   · simp only [Tm.den, Tm.dom_den, Relation.Comp, rpair, Top.top, Pi.inf_apply, inf_Prop_eq]
     exact propext ⟨fun ⟨_, _, rfl, h⟩ => h, fun h => ⟨a, ⟨a, trivial, rfl, b, h, h⟩, rfl, h⟩⟩
+
+/-- A constant family means `t` at every key: `fam fun _ => t`, `Rel.Prog.fam` unfolded; from the unit it runs
+    `uni(∗) t`, which is `t` (`Tm.uni_comp_den`). -/
+theorem Tm.const_den (I : Obj) (ρ : Val) {A B : Obj} (t : Tm A B) : (t.const I).den ρ = fun _ p => t.den ρ p.1 p.2 := by
+  unfold Tm.const; split
+  · rw [Tm.constRun_den]; funext i p; rcases p with ⟨a, b⟩; apply propext
+    simp only [Tm.den, Function.flip_def, Core.Rel.graph]
+    exact ⟨fun ⟨c, _, hc⟩ => by cases a; cases c; exact hc, fun H => ⟨a, ⟨⟨0, by simp⟩, trivial, rfl⟩, H⟩⟩
+  · exact Tm.constRun_den I ρ _
 
 /-- `estRow` at `[B] ⟶ B` given the pair test `T` means `estDen T`; its definition `∋ ∩ (∈ \ (Q ∪ 𝟙)°)` means the
     same where `T` is `τ(Q)` (`Tm.estDef_den`). -/
