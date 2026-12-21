@@ -143,4 +143,97 @@ theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
     Prim.den (rowOf "loop") (.prod X (.arr Y)) X [⟨.prod X Y, X, T⟩] = (loop T : X × Y.L ⟶ X) :=
   (Prim.den_loopRow T).trans (loopRow T).symm
 
+
+open Classical in
+/-- `filter p ≜ ⦇nil, dom(π₂ p) snoc ∪ (𝟙 − dom(π₂ p)) π₁⦈` keeps the elements in `dom p` (`List.filter`). -/
+theorem filter_eq_row {A : Obj} (p : A ⟶ A) : (filter p : A.L ⟶ A.L) = Row.filter p := by
+  funext xs ys; apply propext
+  rw [filter, Prog.foldL, foldDen_seed_ran (Te' := fun _ b => b = []) _ fun w => by
+    rw [nil_eq_nilDen]; simp [Prog.ran, nilDen, Relation.Comp, flip, Core.Rel.graph, eq_comm]]
+  refine (foldDen_foldl (f := fun acc x => if inDom p x then acc ++ [x] else acc) (fun a x w => ?_) xs [] ys).trans ?_
+  · by_cases h : inDom p x
+    · simp [h, snoc_eq_append, Relation.Comp, Prog.dom, Prog.π₂, Prog.π₁, Core.Rel.graph, rel_den, rel_hom]
+    · have h' := h; simp only [inDom, not_exists] at h'
+      simp [h, h', snoc_eq_append, Relation.Comp, Prog.dom, Prog.π₂, Prog.π₁, Core.Rel.graph, rel_den, rel_hom, eq_comm]
+  · suffices e : ∀ acc : List A.El, xs.foldl (fun acc x => if inDom p x then acc ++ [x] else acc) acc = acc ++ xs.filter fun x => decide (inDom p x) by
+      rw [e]; simp [Row.filter, Core.Rel.graph]
+    induction xs with
+    | nil => intro acc; simp
+    | cons x xs ih => intro acc; by_cases h : inDom p x <;> simp [h, ih, List.filter_cons]
+
+theorem Prim.den_filterRow_def {B : Obj} (p : B ⟶ B) : Prim.den (rowOf "filter") (.arr B) (.arr B) [⟨B, B, p⟩] = filter p := by
+  rw [filter_eq_row]; simp only [rowDen]; rfl
+
+open Classical in
+/-- `takewhile p ≜ ⦇nil, dom(π₁ p) cons ∪ (𝟙 − dom(π₁ p)) nil⦈ʳ` keeps the longest prefix in `dom p` (`List.takeWhile`). -/
+theorem takewhile_eq_row {A : Obj} (p : A ⟶ A) : (takewhile p : A.L ⟶ A.L) = Row.takewhile p := by
+  funext xs ys; apply propext
+  rw [takewhile, Prog.foldR, foldrDen_start, nil_eq_nilDen]
+  have he : ∀ v : A.L.El, (∃ a, Prog.ran (nilDen : Prog.Hom Obj.one A.L) a v) ↔ v = [] := by
+    intro v; simp [Prog.ran, nilDen, Relation.Comp, Core.Rel.graph, flip, eq_comm]
+  simp only [he, exists_eq_left]
+  refine (foldrDen_foldr (I := fun _ => True) (f := fun x acc => if inDom p x then x :: acc else []) (fun x a _ w => ?_)
+    (fun _ _ _ => trivial) xs [] trivial ys).trans ?_
+  · by_cases h : inDom p x
+    · simp [h, Relation.Comp, Prog.dom, Prog.π₂, Prog.π₁, Prog.cons, Core.Rel.graph, rel_den, rel_hom, nilDen]
+    · have h' := h; simp only [inDom, not_exists] at h'
+      simp [h, h', nil_eq_nilDen, Relation.Comp, Prog.dom, Prog.π₂, Prog.π₁, Prog.cons, Core.Rel.graph, rel_den, rel_hom, nilDen, eq_comm]
+  · suffices e : xs.foldr (fun x acc => if inDom p x then x :: acc else []) [] = xs.takeWhile fun x => decide (inDom p x) by
+      rw [e]; simp [Row.takewhile, Core.Rel.graph]
+    induction xs with
+    | nil => simp
+    | cons x xs ih => by_cases h : inDom p x <;> simp [h, ih, List.takeWhile_cons]
+
+theorem Prim.den_takewhileRow_def {B : Obj} (p : B ⟶ B) :
+    Prim.den (rowOf "takewhile") (.arr B) (.arr B) [⟨B, B, p⟩] = takewhile p := by
+  rw [takewhile_eq_row]; simp only [rowDen]; rfl
+
+open Classical in
+/-- `thinL Q`'s right fold of bumps is the row's chain (`Rep.thinLDen`) given `Q` as its pair test `cor(Q)`. -/
+theorem thinL_eq_row {A : Obj} (Q : A ⟶ A) : (thinL Q : A.L ⟶ A.L) = Row.thinL (dom (π₁ ≫ Q ⊓ π₂)) := by
+  have hd : ∀ (xs : A.L.El) b, («at» 0 : A.L ⟶ A) xs b ↔ xs.head? = some b := fun xs b => by
+    cases xs <;> simp [rel_den, rel_hom]
+  unfold thinL nil
+  rw [Prog.nilGraph]
+  simp only [rel_den, rel_hom]
+  funext xs w; apply propext
+  show Lang.foldrDen _ _ xs w ↔ Rep.thinLDen _ xs w
+  rw [foldrDen_iff]
+  unfold Rep.thinLDen
+  refine exists_congr fun ys => exists_congr fun hy => and_congr ?_ (and_congr (forall_congr' fun t => forall_congr' fun ht => ?_) Iff.rfl)
+  · simp [Relation.Comp, Core.Rel.graph, flip, Prog.ran]
+  · generalize xs[t] = x; generalize ys[t+1] = u; generalize ys[t] = v
+    rcases u with _ | ⟨b, bs⟩
+    · simp [Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.diff_apply, hd, flip]
+    · by_cases h1 : Q x b <;> by_cases h2 : Q b x <;>
+        simp [h1, h2, Relation.Comp, Core.Rel.rprodMap, Core.Rel.graph, Core.Rel.diff_apply, hd, flip] <;> aesop
+
+theorem Prim.den_thinLRow_def {B : Obj} (Q : B ⟶ B) :
+    Prim.den (rowOf "thinL") (.arr B) (.arr B) [⟨.prod B B, .prod B B, dom (π₁ ≫ Q ⊓ π₂)⟩] = thinL Q := by
+  rw [thinL_eq_row]; simp only [rowDen]; rfl
+
+/-- `merge Q` is the row `merge` given `Q` as its pair test `cor(Q)` (`mergeRow`). -/
+theorem Prim.den_mergeRow_def {B : Obj} (Q : B ⟶ B) :
+    Prim.den (rowOf "merge") (.prod (.arr B) (.arr B)) (.arr B) [⟨.prod B B, .prod B B, dom (π₁ ≫ Q ⊓ π₂)⟩] = merge Q := by
+  rw [mergeRow]; simp only [rowDen]; rfl
+
+/-- `inits ≜ Λ(prefix) elems`: the prefixes by increasing length are the one ascending list of them (`lamDen_inits`). -/
+theorem Prim.den_initsRow_def {B : Obj} : Prim.den (rowOf "inits") (.arr B) (.arr (.arr B)) [] = (inits : B.L ⟶ B.L.L) := by
+  simp only [rowDen]
+  rw [inits, Λ, elems, Relation.comp_assoc, lamDen_elems]
+  funext xs zss; apply propext
+  rw [lamDen_inits xs (fun ys => ?_)]
+  · simp [Core.Rel.graph, eq_comm]
+  · simp [«prefix», cat_eq_append, Relation.Comp, flip, Prog.π₁, Core.Rel.graph, List.IsPrefix, eq_comm]
+
+/-- `front Q ≜ Λ(∋ − ∋ (Q − Q°)) elems` is the row `front` given `Q` as its pair test (`frontDen_iff`). -/
+theorem Prim.den_frontRow_def {B : Obj} (Q : B ⟶ B) :
+    Prim.den frontRow (.arr B) (.arr B) [⟨.prod B B, .prod B B, dom (π₁ ≫ Q ⊓ π₂)⟩] = front Q := by
+  simp only [rowDen]
+  rw [front, Λ, elems, Relation.comp_assoc, lamDen_elems]
+  funext xs ys; apply propext
+  rw [frontDen_iff, lamDen_iff]
+  refine and_congr_right fun _ => forall_congr' fun c => Iff.rfl.trans ?_
+  simp [rel_den, rel_hom, Relation.Comp, flip, Core.Rel.graph]
+
 end Rel.Lang

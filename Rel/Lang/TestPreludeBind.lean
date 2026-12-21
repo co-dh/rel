@@ -34,19 +34,13 @@ meta def unbound : MetaM (List String) := do
 
 /--
 info: τ: no `Prim.den … = [Rel.Prelude.τ] …`
-filter: no `Prim.den … = [Rel.Prelude.filter] …`
-takewhile: no `Prim.den … = [Rel.Prelude.takewhile] …`
-thinL: no `Prim.den … = [Rel.Prelude.thinL] …`
-merge: no `Prim.den … = [Rel.Prelude.merge] …`
 length: no `Prim.den … = [Rel.Prelude.length] …`
-inits: no `Prim.den … = [Rel.Prelude.inits] …`
 positions: no `Prim.den … = [Rel.Prelude.positions] …`
 iasc: no `Prim.den … = [Rel.Prelude.iasc] …`
 distinct: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.distinct)
 lastBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.lastBy)
 sumBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.sumBy)
 groups: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.groups)
-front: no `Prim.den … = [Rel.Prelude.front] …`
 lt: no definition in scope the compiler reads as it (Rel.Prelude.prelude.lt)
 le: no definition in scope the compiler reads as it (Rel.Prelude.prelude.le)
 -/
