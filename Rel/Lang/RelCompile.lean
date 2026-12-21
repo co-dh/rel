@@ -7,7 +7,8 @@ module
 public import Rel.Lang.LitDen
 -- a prelude word that has a row (`nil`, `cat`, `snoc`) is read as the row, by its binding theorem, so it runs as one
 public import Rel.Lang.PreludeBind
-public import Rel.Lang.Plan
+public import Rel.Lang.FamBody
+public meta import Rel.Lang.FamBody
 public meta import Rel.Lang.Plan
 
 -- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
@@ -823,21 +824,11 @@ where
     if P.isAppOfArity ``Tm.WF 3 then
       if let some s := P.appArg!.getAppFn.constName? then
         if srcs.any fun _ r => r.s == s then return mkAppN (mkConst (s.getPrefix ++ `wf)) P.appArg!.getAppArgs
-      -- a planned or a lifted term (a family's body, `fam`): by the function's theorem, never computed
-      let wf (A B t : Lean.Expr) := mkApp3 (mkConst ``Tm.WF) A B t
-      match P.appArg!.getAppFnArgs with
-      | (``Tm.plan, #[D, A, B, t]) =>
-        -- a family's body, planned with the empty table (`fam`): its `WF` premise vacuous
-        if D.isAppOfArity ``List.nil 1 then
-          let hW ← mkApp2 (mkConst ``List.forall_mem_nil [0]) (mkConst ``Entry) <$> withLocalDeclD `e (mkConst ``Entry) fun e =>
-            mkLambdaFVars #[e] (mkAppN (mkConst ``Tm.WF) #[mkApp (mkConst ``Entry.A) e, mkApp (mkConst ``Entry.B) e, mkApp (mkConst ``Entry.t) e])
-          return mkAppN (mkConst ``Tm.plan_WF) #[D, hW, A, B, t, ← pf memo (wf A B t)]
-      | (``Option.get, #[_, lu, h]) =>
-        if let (``Tm.lift, #[cd, I, A, B, u]) := lu.getAppFnArgs then
-          return mkAppN (mkConst ``Tm.lift_WF) #[cd, I, A, B, u, ← pf memo (wf A B u), P.appArg!, ← mkEqSymm (← mkAppM ``Option.some_get #[h])]
-      | _ => pure ()
+      -- a family's body (`fam`): by its theorem, never computed
+      if let (``Tm.famBody, #[T, I, A, B, t, h]) := P.appArg!.getAppFnArgs then
+        return mkAppN (mkConst ``Tm.famBody_WF) #[T, I, A, B, t, ← pf memo (mkApp3 (mkConst ``Tm.WF) A B t), h]
       -- a node by its equation (`Tm.WF.eq_N`), not by `Tm.WF`'s recursor: matching a body kept symbolic
-      -- (a family's `Option.get`), the kernel would compute it
+      -- (a family's `Tm.famBody`), the kernel would compute it
       for eq in (← getEqnsFor? ``Tm.WF).getD #[] do
         let (ms, _, ty) ← forallMetaTelescopeReducing (← inferType (mkConst eq))
         let some (_, lhs, rhs) := ty.eq? | continue
@@ -901,6 +892,8 @@ meta structure Ctx where
   srcs : NameMap Src
   /-- the laws `Prim.den r A B ss = D …` of the environment, keyed by the head constant of `D …` -/
   leaves : NameMap (List Name)
+  /-- inside a family's body, which is lifted over its index (`Tm.famBody`) -/
+  fam : Bool := false
   /-- the program's literal readers: its declared elements (`tup`) and objects (`litCol`) -/
   ps : Parts
   /-- the program's objects as its elaborator reads them, read again at the first literal (`Expand.reread`) -/
@@ -922,6 +915,46 @@ meta def Ctx.prem (c : Ctx) (n : Name) (fixed : Array Lean.Expr) (e sub : Lean.E
   | some j => c.calls.set (a.modify j fun r => { r with ms := r.ms.push m.mvarId! })
   | none => c.calls.set (a.push ⟨n, fixed, e, sub, #[m.mvarId!]⟩)
   return m
+
+/-- The row laws that read `e`, a word `h` at its arguments. In a family's body a word whose arguments read the family's
+    parts or a binder keeps its row only where the row commutes with keying (`Prim.keyLift`: `star`, `dom`, `ran`), as it
+    then runs keyed as one row (`Tm.liftRow`); any other is read by its definition, whose nodes lift where its row
+    (`pull`) has none. A closed use is the constant family of its row (`Tm.const`), a head that is no word its laws. -/
+meta def Ctx.laws (c : Ctx) (h : Name) (e : Lean.Expr) : MetaM (List Name) := do
+  let ls := (c.leaves.find? h).getD []
+  let env ← getEnv
+  let word := isRel env h ||
+    (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule)
+  let opens := c.binds.map (·.2.2.2.2)
+  unless c.fam && word && e.hasAnyFVar (fun x => c.base.containsFVar x && !c.δ.containsFVar x || opens.contains (.fvar x)) do return ls
+  ls.filterM fun t => do
+    let some (_, l, _) := (← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))).2.2.eq? | return false
+    let (``Prim.den, #[r, _, _, _]) := l.getAppFnArgs | return false
+    return (← evalWhnf (mkApp (mkConst ``Prim.keyLift) r)).isConstOf ``Bool.true
+
+/-- The table `T` of the calls `t` reads, each entry followed by its callee's own table and a family's by the calls its
+    body reads, and `Tab δ T` from their premises. -/
+meta def Ctx.table (c : Ctx) (t : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
+  let entry := mkConst ``Entry
+  let nil := mkApp (mkConst ``List.nil [0]) entry
+  let keys (e : Lean.Expr) (ks : Array (Lean.Expr × Lean.Expr)) : MetaM (Array (Lean.Expr × Lean.Expr)) := do
+    let r ← IO.mkRef ks
+    e.forEach' fun s => do
+      if let (``Tm.call, #[_, _, k, _, os]) := s.getAppFnArgs then r.modify (·.push (k, os))
+      return true
+    r.get
+  -- newest first, so a call is met after every body that reads it
+  let mut ks ← keys (← instantiateMVars t) #[]
+  let mut rs : Array (Lean.Expr × Lean.Expr × Lean.Expr) := #[]
+  for r in (← c.calls.get).reverse do
+    let (e, sub) := (← instantiateMVars r.e, ← instantiateMVars r.sub)
+    let (``Entry.mk, #[k, os, _, _, _, b]) := e.getAppFnArgs | throwError "#rel_compile reify: `{c.d}`: {e} is no `Entry.mk …`"
+    unless ks.any (· == (k, os)) do continue
+    rs := rs.push (e, sub, ← c.prem r.c r.fixed e sub)
+    if sub.isAppOfArity ``List.nil 1 then ks ← keys b ks
+  let hnil := mkApp2 (mkConst ``List.forall_mem_nil [0]) entry (← withLocalDeclD `e entry fun x => mkLambdaFVars #[x] (mkApp2 (mkConst ``Callee.Has) c.δ x))
+  rs.foldrM (init := (nil, hnil)) fun (e, sub, h) (T, hT) => do
+    return (mkApp3 (mkConst ``List.cons [0]) entry e (← mkAppM ``HAppend.hAppend #[sub, T]), mkAppN (mkConst ``Callee.Tab.call) #[c.δ, e, sub, T, h, hT])
 
 /-- The row laws of the imported modules, by file (`leafLaws`): a file's imports never change while it elaborates. -/
 meta initialize leafCache : IO.Ref (Name × NameMap (List Name)) ← IO.mkRef (.anonymous, {})
@@ -985,8 +1018,8 @@ meta def denClause (ρ A B s : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let some k := s.getAppFn.constName? | return none
   for eq in (← getEqnsFor? ``Tm.den).getD #[] do
     let k' ← mkConstWithFreshMVarLevels eq
-    let some (_, l, _) := (← inferType k').getForallBody.eq? | continue
-    unless l.appArg!.getAppFn.constName? == some k do continue
+    let some (_, .app _ s', _) := (← inferType k').getForallBody.eq? | throwError "#rel_compile reify: {eq} states no `Tm.den ρ s = …`"
+    unless s'.getAppFn.constName? == some k do continue
     let (ms, _, ty) ← forallMetaTelescopeReducing (← inferType k')
     let some (_, lhs, _) := ty.eq? | continue
     unless ← isDefEq lhs (mkAppN (mkConst ``Tm.den) #[ρ, A, B, s]) do continue
@@ -1224,7 +1257,7 @@ where
           return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
     if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
       -- a row whose meaning is a composition (`setify ≫ est Q`, the list row `est`) is read whole, before the split
-      if c.leaves.contains h then
+      unless (← c.laws h e).isEmpty do
         let st ← saveState
         -- only a miss falls through: a law that matched and failed below fails here too, else each level reads twice
         let miss ← IO.mkRef false
@@ -1369,7 +1402,7 @@ where
     if h == ``Rel.Prog.fam then if let some G := as.back? then return ← fam c e G A B fail
     -- a row law before a compiled definition's body (`est` by `estSet`): the row is the word's kernel; a word no law reads
     -- at these objects is read by its definition below
-    if c.leaves.contains h then
+    unless (← c.laws h e).isEmpty do
       let st ← saveState
       let miss ← IO.mkRef false
       try return ← leaf c e A B (fun m => do miss.set true; fail m) catch ex =>
@@ -1437,7 +1470,8 @@ where
   /-- A row: the law `Prim.den r A B ss = D …` whose right side is `e`, its arguments `ss` read as `arg` nodes. -/
   leaf (c : Ctx) (e A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) (keyed := false) : MetaM Out := do
     let h := e.getAppFn.constName?.getD .anonymous
-    for t in (if h.isAnonymous then [] else (c.leaves.find? h).getD []) ++ (if keyed then [] else (c.leaves.find? .anonymous).getD []) do
+    let own ← if h.isAnonymous then pure [] else c.laws h e
+    for t in own ++ (if keyed then [] else (c.leaves.find? .anonymous).getD []) do
       let st ← saveState
       let k ← mkConstWithFreshMVarLevels t
       let (ms, _, ty) ← forallMetaTelescope (← inferType k)
@@ -1548,9 +1582,7 @@ where
     let (X, Y, I) := (← instantiateMVars X, ← instantiateMVars Y, ← instantiateMVars I)
     let tm (k : Name) (as : Array Lean.Expr) : Lean.Expr := mkAppN (mkConst k) as
     let prod (U V : Lean.Expr) := mkApp2 (mkConst ``Obj.prod) U V
-    -- planned and lifted on the empty table: the body's calls are read as they are (`Tm.const`)
     let nil := mkApp (mkConst ``List.nil [0]) (mkConst ``Entry)
-    let cd := mkApp (mkConst ``Defs.dem) nil
     -- the body read at `⟨v, δ⟩`: its calls read the definition's callee, as at the family's arguments
     let vt ← inferType (mkApp (mkConst ``Val.v) c.ρ)
     withLocalDeclD x xt fun i => withLocalDeclD `v vt fun v => do
@@ -1559,62 +1591,34 @@ where
       let φ ← parts c i ρb ps (b.instantiate1 i)
       if φ.containsFVar i.fvarId! then fail m!"the key {x} is used other than in a fibre `fib F {x}` or an own definition"
       -- `φ` reads its parts at `ρb` alone: each a slot of `ρb` (`base`), no binder around, new binders past the parts
-      let read (c' : Ctx) : MetaM (Out × Lean.Expr × Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
-        let o ← go { c' with ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
-        let t ← instantiateMVars o.s
-        -- the body planned before it is lifted (`Tm.plan_den`): a rewrite reading neighbours (a division cut to its
-        -- universes, `Tm.cutComp`) sees them unlifted; the body itself where the plan's rewrite has no lift
-        -- each decided by the compiled planner (`Tm.lift`'s `isSome` evaluated; a term over free objects by the kernel),
-        -- its lift kept as `Option.get`: no plan is computed into a term here, and the kernel checks `isSome` once
-        for u in [tm ``Tm.plan #[nil, X, Y, t], t] do
-          let lu := tm ``Tm.lift #[cd, I, X, Y, u]
-          let some? := mkApp2 (mkConst ``Option.isSome [0]) (tm ``Tm #[I, prod X Y]) lu
-          let ok ← decideTrue some?
-          if ok then
-            let (ty, pv) := (← mkEq some? (mkConst ``Bool.true), mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
-            let get (h : Lean.Expr) := mkApp3 (mkConst ``Option.get [0]) (tm ``Tm #[I, prod X Y]) lu h
-            -- over free objects the kernel decided it (`decideTrue`): the proof in place
-            if some?.hasFVar then let h ← mkExpectedTypeHint pv ty; return (o, t, some (u, get h, h))
-            -- closed, its own theorem, checked once; the kernel's refusal where the compiled code computes `true` is no
-            -- verdict on the candidate but a function on the planner's path it cannot run (`partial`, well-founded): named
-            let nm ← mkAuxDeclName (kind := `_isSome)
-            try withOptions (Elab.async.set · false) (addDecl (.thmDecl { name := nm, levelParams := [], type := ty, value := pv }))
-            catch ex => do
-              let env ← getEnv
-              if ← ofExceptKernelException (Kernel.isDefEq env {} some? (mkConst ``Bool.true)) then throw ex
-              let mut cur := some?
-              for _ in [0:100000] do
-                let w ← ofExceptKernelException (Kernel.whnf env {} cur)
-                match w.getAppFn, w.getAppFn.constName?.bind env.find? with
-                | .proj _ _ s, _ => cur := s
-                | _, some (.recInfo r) => if let some a := w.getAppArgs[r.getMajorIdx]? then cur := a else cur := w; break
-                | _, _ => cur := w; break
-              fail m!"the kernel does not reduce `isSome` of this family's lift ({u.getAppFn}), which the compiled planner computes                 `true`: it stops at `{cur.getAppFn}`, which it cannot unfold (`partial`, well-founded or opaque); make it structural"
-            return (o, t, some (u, get (mkConst nm), mkConst nm))
-        return (o, t, none)
-      let st ← saveState
-      let n0 := (← c.calls.get).size
-      -- a word read as its row that does not commute with keying (`pull`) has no lift: read the words by their definitions
-      let (o, t, l?) ← match ← read c with
-        | r@(_, _, some _) => pure r
-        | _ => do
-          st.restore
-          c.calls.modify (·.extract 0 n0)
+      let o ← go { c with fam := true, ρ := ρb, base := ρb, binds := [], next := (← ps.get).size, memo := ← IO.mkRef {} } φ X Y
+      let t ← instantiateMVars o.s
+      -- planned, then lifted (`Tm.famBody`), against the table of the calls it reads: whether it has a lift decided by
+      -- compiled code (over free objects by the kernel), then once by the kernel, on `t` itself wherever `t` lifts
+      let (T, hT) ← c.table t
+      let some? := mkApp2 (mkConst ``Bool.or) (tm ``Tm.lifts #[I, X, Y, t]) (tm ``Tm.lifts #[I, X, Y, tm ``Tm.famPlan #[T, X, Y, t]])
+      unless ← decideTrue some? do fail m!"its body {t} has a node with no lift to a family (`Tm.lifts`)"
+      let (ty, pv) := (← mkEq some? (mkConst ``Bool.true), mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+      -- over free objects the kernel decided it (`decideTrue`): the proof in place
+      let h ← if some?.hasFVar then mkExpectedTypeHint pv ty else do
+        -- closed, its own theorem, checked once; the kernel's refusal where the compiled code computes `true` is no
+        -- verdict on the candidate but a function on its path it cannot run (`partial`, well-founded): named
+        let nm ← mkAuxDeclName (kind := `_lifts)
+        try withOptions (Elab.async.set · false) (addDecl (.thmDecl { name := nm, levelParams := [], type := ty, value := pv }))
+        catch ex => do
           let env ← getEnv
-          let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
-            (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
-          -- a row that commutes with keying (`Prim.keyLift`: `star`, `dom`, `ran`) keeps its law: lifted, it runs keyed
-          -- as one row (`Tm.liftRow`), where its definition (`R∗`'s `μ`) would run whole
-          let keyLaw (t : Name) : MetaM Bool := do
-            let some (_, l, _) := (← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))).2.2.eq? | return false
-            unless l.isAppOfArity ``Prim.den 4 do return false
-            return (← evalWhnf (mkApp (mkConst ``Prim.keyLift) l.getAppArgs[0]!)).isConstOf ``Bool.true
-          let leaves ← c.leaves.toList.foldlM (init := {}) fun m (h, ls) => do
-            if word h then do let ks ← ls.filterM keyLaw; return if ks.isEmpty then m else m.insert h ks
-            else return m.insert h ls
-          read { c with leaves }
-      let some (tl, l, h) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
-      let hl ← mkEqSymm (← mkAppM ``Option.some_get #[h])
+          if ← ofExceptKernelException (Kernel.isDefEq env {} some? (mkConst ``Bool.true)) then throw ex
+          let mut cur := some?
+          for _ in [0:100000] do
+            let w ← ofExceptKernelException (Kernel.whnf env {} cur)
+            match w.getAppFn, w.getAppFn.constName?.bind env.find? with
+            | .proj _ _ s, _ => cur := s
+            | _, some (.recInfo r) => if let some a := w.getAppArgs[r.getMajorIdx]? then cur := a else cur := w; break
+            | _, _ => cur := w; break
+          fail m!"the kernel does not reduce `Tm.lifts` of this family's body, which the compiled code computes `true`: \
+            it stops at `{cur.getAppFn}`, which it cannot unfold (`partial`, well-founded or opaque); make it structural"
+        pure (mkConst nm)
+      let l := tm ``Tm.famBody #[T, I, X, Y, t, h]
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
       let at_ (U V : Lean.Expr) : MetaM Lean.Expr := do
         let el (o : Lean.Expr) := mkApp (mkConst ``Obj.El) o
@@ -1631,6 +1635,7 @@ where
           fibs := fibs.push (← match oF.p with | some p => mkCongrArg (← at_ U V) p | none => mkEqRefl (mkApp (← at_ U V) D))
         else
           let oC ← go c P U V
+          let cd := mkApp (mkConst ``Defs.dem) (← c.table oC.s).1
           let T := tm ``Tm.const #[cd, I, U, V, oC.s]
           args := args.push (I, prod U V, T)
           fibs := fibs.push (← trans? (← mkCongrArg (← at_ U V) (tm ``Tm.const_den #[cd, I, c.ρ, U, V, oC.s])) oC.p)
@@ -1654,20 +1659,8 @@ where
       let qi ← mkEqTrans (mkApp pφ (mkApp (mkConst ``Val.v) ρi)) φeq
       let fe ← mkFunExt (← mkLambdaFVars #[i] qi)
       let step2 ← mkCongrArg (mkAppN e.getAppFn e.getAppArgs.pop) fe
-      -- `l` means the lifted body at the fibres; a planned one is the body (`Tm.plan_den` at `t`'s `Tm.WF`)
-      let lp := tm ``Tm.lift_den #[cd, I, ρL, X, Y, tl, l, hl]
-      let step1 ← if tl == t then pure lp else do
-        let r1 := (← instantiateMVars (← inferType lp)).appArg!
-        let wf ← wfProof c.srcs (tm ``Tm.WF #[X, Y, t])
-        -- the empty table holds no entry: its `WF` and `Tab` premises are vacuous
-        let none' (p : Lean.Expr → Lean.Expr) : MetaM Lean.Expr := do
-          mkApp2 (mkConst ``List.forall_mem_nil [0]) (mkConst ``Entry) <$> withLocalDeclD `e (mkConst ``Entry) fun e => mkLambdaFVars #[e] (p e)
-        let hW ← none' fun e => mkAppN (mkConst ``Tm.WF) #[mkApp (mkConst ``Entry.A) e, mkApp (mkConst ``Entry.B) e, mkApp (mkConst ``Entry.t) e]
-        let hp ← mkFunExt (← withLocalDeclD `ρ (mkConst ``Val) fun r => do
-          mkLambdaFVars #[r] (tm ``Tm.plan_den #[nil, hW, X, Y, t, wf, r, ← none' (mkApp2 (mkConst ``Callee.Has) (mkApp (mkConst ``Val.δ) r))]))
-        let f ← withLocalDeclD `g (← mkArrow (mkConst ``Val) (← inferType (tm ``Tm.den #[ρL, X, Y, t]))) fun g => do
-          mkLambdaFVars #[g] (r1.replace fun e => if e.isAppOfArity ``Tm.den 4 && e.appArg! == tl then some (mkApp g e.appFn!.appFn!.appFn!.appArg!) else none)
-        mkEqTrans lp (← mkCongrArg f hp)
+      -- `l` means `t` at the fibres (`Tm.famBody_den`, at `t`'s `Tm.WF`)
+      let step1 := tm ``Tm.famBody_den #[T, I, X, Y, t, ← wfProof c.srcs (tm ``Tm.WF #[X, Y, t]), h, ρL, hT]
       -- the lifted body an entry of its own key, the definition's name and the family's number at its objects
       let kn := c.d ++ Name.mkSimple s!"fam{(← c.calls.get).size}"
       let key := toExpr kn
