@@ -23,12 +23,6 @@ open Rel Rel.Rep Rel.Kernel
 open scoped Rel.Core.Rel
 open Rel.Core.Rel hiding inl inr junc
 
-/-- Two rows with one symbol and one reading of their objects mean one relation (`Prim.den` reads only these). -/
-theorem Prim.den_of_sym {r r' : Prim} {A B : Obj} {ss : List Sem} (hs : r.sym = r'.sym)
-    (ho : r.objs A B (ss.map fun s => (s.1, s.2.1)) = r'.objs A B (ss.map fun s => (s.1, s.2.1))) :
-    Prim.den r A B ss = Prim.den r' A B ss := by
-  unfold Prim.den; rw [hs, ho]
-
 /-- **`asc` on a coreflexive `T` means the numbering of its set** (`Tm.AscFn`): the row by its symbol
     (`Prim.den_ascRow`), the prelude's `iasc(T) T` by `iascDen_corefl`. -/
 theorem Tm.AscFn.argDen {B : Obj} {f : Tm .long B} (hf : Tm.AscFn f) (ρ : Val) {T : _root_.Rel B.El B.El}

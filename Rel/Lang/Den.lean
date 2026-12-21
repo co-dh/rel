@@ -1075,6 +1075,12 @@ def Prim.den (r : Prim) (A B : Obj) (ss : List Sem) : _root_.Rel (Obj.El A) (Obj
   | some ⟨c, D⟩, some σ => if h : (c.ty σ).1 = A ∧ (c.ty σ).2 = B then h.1 ▸ h.2 ▸ D σ ss else ⊥
   | _, _ => ⊥
 
+/-- Two rows with one symbol and one reading of their objects mean one relation (`Prim.den` reads only these). -/
+theorem Prim.den_of_sym {r r' : Prim} {A B : Obj} {ss : List Sem} (hs : r.sym = r'.sym)
+    (ho : r.objs A B (ss.map fun s => (s.1, s.2.1)) = r'.objs A B (ss.map fun s => (s.1, s.2.1))) :
+    Prim.den r A B ss = Prim.den r' A B ss := by
+  unfold Prim.den; rw [hs, ho]
+
 /-! ### `⟦−⟧` -/
 
 mutual
@@ -1500,86 +1506,225 @@ theorem foldrDen_key {I E V : Obj} (Te : I.El → _root_.Rel V.El V.El) (TS : I.
     rw [foldrDen_cons, foldrDen_cons]
     exact ⟨fun ⟨⟨_, u⟩, hu, rfl, h⟩ => ⟨u, (ih u).1 hu, h⟩, fun ⟨u, hu, h⟩ => ⟨(i, u), (ih u).2 hu, rfl, h⟩⟩
 
+/-! ### Keyed lifting (§e): the law `Prim.keyLift` claims, and a family term as one term over the index (`Tm.lift`) -/
+
+/-- `r` commutes with keying: at the objects `I×v`, given each family `F` keyed, `⟨π₁,Fᴵ⟩` (`keyOf`), it means the
+    keyed family of its meaning at each key `i` given the fibres `F i`. What `appliedRowL` needs to run `r` once on
+    the keyed families of a program in place of once per key. -/
+def Prim.KeyLifts (r : Prim) : Prop :=
+  ∀ (I A B : Obj) (fs : List ((X : Obj) × (Y : Obj) × (I.El → _root_.Rel (Obj.El X) (Obj.El Y)))),
+    Prim.den r (.prod I A) (.prod I B) (fs.map fun ⟨X, Y, F⟩ => ⟨.prod I X, .prod I Y, keyOf F⟩) =
+      keyOf fun i => Prim.den r A B (fs.map fun ⟨X, Y, F⟩ => ⟨X, Y, F i⟩)
+
+/-- `star(R) ≜ μX : 𝟙 ∪ R X` commutes with keying (`star_keyOf`); at any other arguments both sides are `𝟘`. -/
+theorem Prim.starRow_keyLifts : starRow.KeyLifts := by
+  intro I A B fs
+  have hf : rowDens.find? (·.1.sym == starRow.sym) = some ⟨RowCode.star, fun σ =>
+      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
+  have ho : ∀ C D ps, starRow.objs C D ps = if D = C then some [C] else none := fun C D ps => by
+    by_cases h : D = C <;> simp [h, Prim.objs, starRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups,
+      List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; rw [hf]; simp only [ho]
+  by_cases hAB : B = A
+  · subst hAB; simp only [if_true, RowCode.star, σ₁, List.headD, and_self, dite_true]
+    match fs with
+    | [] => exact keyOf_zero.symm
+    | _ :: _ :: _ => exact keyOf_zero.symm
+    | [⟨X, Y, F⟩] =>
+      simp only [List.map_cons, List.map_nil, Sem.one]
+      by_cases h : X = B ∧ Y = B
+      · obtain ⟨rfl, rfl⟩ := h; simp only [and_self, dite_true]; exact star_keyOf F
+      · simp only [Obj.prod.injEq, true_and, h, dite_false]; exact keyOf_zero.symm
+  · simp only [Obj.prod.injEq, true_and, hAB, if_false]; exact keyOf_zero.symm
+
+/-- `dom(R) = 𝟙 ∩ R R°` commutes with keying (`id_keyOf`, `comp_keyOf`, `conv_keyOf`, `inter_keyOf`); at any other
+    arguments both sides are `𝟘`. -/
+theorem Prim.domRow_keyLifts : domRow.KeyLifts := by
+  intro I A B fs
+  have hf : rowDens.find? (·.1.sym == domRow.sym) = some ⟨RowCode.dom, fun σ =>
+      Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T ≫ T°⟩ := rfl
+  have h0 : ∀ C D, domRow.objs C D [] = none := fun C D => by
+    by_cases h : D = C <;> simp [h, Prim.objs, domRow, ranRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
+  have h1 : ∀ C D X Y ps, domRow.objs C D ((X, Y) :: ps) = if D = C ∧ X = C then some [C, Y] else none :=
+    fun C D X Y ps => by by_cases h : D = C <;> by_cases h' : X = C <;> simp [h, h', Prim.objs, domRow, ranRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; rw [hf]
+  match fs with
+  | [] => simp only [List.map_nil, h0]; exact keyOf_zero.symm
+  | ⟨X, Y, F⟩ :: fs =>
+    simp only [List.map_cons, h1, Obj.prod.injEq, true_and]
+    by_cases h : B = A ∧ X = A
+    · obtain ⟨rfl, rfl⟩ := h
+      match fs with
+      | [] =>
+        simp only [List.map_nil, ite_true, and_self, RowCode.dom, σ₁, σ₂, List.headD, List.getD, Sem.one,
+          List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some, true_and, dite_true]
+        rw [conv_keyOf, comp_keyOf, id_keyOf]; exact inter_keyOf _ _
+      | _ :: _ => simp [Sem.one, RowCode.dom, σ₁, σ₂]; exact keyOf_zero.symm
+    · simp only [h, ite_false]; exact keyOf_zero.symm
+
+/-- `ran(R) = 𝟙 ∩ R° R` commutes with keying, as `dom` does. -/
+theorem Prim.ranRow_keyLifts : ranRow.KeyLifts := by
+  intro I A B fs
+  have hf : rowDens.find? (·.1.sym == ranRow.sym) = some ⟨RowCode.ran, fun σ =>
+      Sem.one (X := σ₁ σ) (Y := σ₂ σ) fun T => 𝟙 _ ⊓ T° ≫ T°°⟩ := rfl
+  have h0 : ∀ C D, ranRow.objs C D [] = none := fun C D => by
+    by_cases h : D = C <;> simp [h, Prim.objs, domRow, ranRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
+  have h1 : ∀ C D X Y ps, ranRow.objs C D ((X, Y) :: ps) = if D = C ∧ Y = C then some [X, C] else none :=
+    fun C D X Y ps => by by_cases h : D = C <;> by_cases h' : Y = C <;> simp [h, h', Prim.objs, domRow, ranRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
+  unfold Prim.den; rw [hf]
+  match fs with
+  | [] => simp only [List.map_nil, h0]; exact keyOf_zero.symm
+  | ⟨X, Y, F⟩ :: fs =>
+    simp only [List.map_cons, h1, Obj.prod.injEq, true_and]
+    by_cases h : B = A ∧ Y = A
+    · obtain ⟨rfl, rfl⟩ := h
+      match fs with
+      | [] =>
+        simp only [List.map_nil, ite_true, and_self, RowCode.ran, σ₁, σ₂, List.headD, List.getD, Sem.one,
+          List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some, true_and, dite_true]
+        rw [conv_keyOf, conv_keyOf, comp_keyOf, id_keyOf]; exact inter_keyOf _ _
+      | _ :: _ => simp [Sem.one, RowCode.ran, σ₁, σ₂]; exact keyOf_zero.symm
+    · simp only [h, ite_false]; exact keyOf_zero.symm
+
+/-- **Every row with `keyLift` commutes with keying**: the obligations enumerated from `prims` itself, so a row that
+    sets `keyLift` without a proof here fails `rfl`. -/
+theorem Prim.keyLifts_ok (r : Prim) (hr : r ∈ prims) (hk : r.keyLift = true) : r.KeyLifts := by
+  have e : prims.filter (·.keyLift) = [starRow, domRow, ranRow] := rfl
+  have h := List.mem_filter.2 ⟨hr, hk⟩
+  rw [e] at h
+  rcases List.mem_cons.1 h with rfl | h
+  · exact Prim.starRow_keyLifts
+  rcases List.mem_cons.1 h with rfl | h
+  · exact Prim.domRow_keyLifts
+  rw [List.mem_singleton] at h; subst h; exact Prim.ranRow_keyLifts
+
 /-- A lifted term means the family of the term's meanings at the fibres, `(lift t).den ρ = fam fun i => t.den ρᵢ`
     (`Rel.Prog.fam G = fun i p => G i p.1 p.2` unfolded, `ρᵢ` = `ρ.fib I i`), by induction on `t`. -/
 theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift I = some l) :
     l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2 := by
-  induction t generalizing ρ with
-  | var k => cases h; rfl
+  -- with a row's spine at the keyed objects (`Tm.liftRow`): the keyed fibres of the spine given the fibres
+  suffices H : ∀ {A B : Obj} (t : Tm A B) (ρ : Val),
+      (∀ l : Tm I (.prod A B), t.lift I = some l → l.den ρ = fun i p => t.den (ρ.fib I i) p.1 p.2) ∧
+      ∀ (fs : List ((X : Obj) × (Y : Obj) × (I.El → _root_.Rel (Obj.El X) (Obj.El Y)))) (f' : Tm (.prod I A) (.prod I B)),
+        t.liftRow I (fs.map fun F => (F.1, F.2.1)) = some f' →
+        f'.argDen ρ (fs.map fun ⟨X, Y, F⟩ => ⟨.prod I X, .prod I Y, keyOf F⟩) =
+          keyOf fun i => t.argDen (ρ.fib I i) (fs.map fun ⟨X, Y, F⟩ => ⟨X, Y, F i⟩) from (H t ρ).1 l h
+  intro A B t
+  induction t with
+  | var k => exact fun ρ => ⟨fun l h => by cases h; rfl, fun _ _ h => by simp [Tm.liftRow] at h⟩
   | top V ih =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨V', hV, rfl⟩ := h
     funext i p; rcases p with ⟨a, b⟩
-    simp [Tm.den, ih ρ hV, Relation.Comp, rpair, graph]
+    simp [Tm.den, (ih ρ).1 _ hV, Relation.Comp, rpair, graph]
   | comp R S ihR ihS =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨R', hR, S', hS, rfl⟩ := h
     funext i p; rcases p with ⟨a, c⟩
-    simp [Tm.den, ihR ρ hR, ihS ρ hS, Relation.Comp, rpair, graph]
+    simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
   | conv R ih =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨R', hR, rfl⟩ := h
     funext i p; rcases p with ⟨a, b⟩
-    simp [Tm.den, ih ρ hR, Relation.Comp, rpair, graph]
+    simp [Tm.den, (ih ρ).1 _ hR, Relation.Comp, rpair, graph]
   | meet R S ihR ihS | join R S ihR ihS | diff R S ihR ihS =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨R', hR, S', hS, rfl⟩ := h
     funext i p; rcases p with ⟨a, b⟩
-    simp [Tm.den, ihR ρ hR, ihS ρ hS]
+    simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS]
   | pair R S ihR ihS =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨R', hR, S', hS, rfl⟩ := h
     funext i p; rcases p with ⟨a, b, c⟩
-    simp [Tm.den, ihR ρ hR, ihS ρ hS, Relation.Comp, rpair, graph]
+    simp [Tm.den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨R', hR, S', hS, U', hU, V', hV, rfl⟩ := h
     funext i p; rcases p with ⟨b, c⟩
-    simp only [Tm.unkey_den, Tm.den, Tm.key_den, ihR ρ hR, ihS ρ hS, ihU ρ hU, ihV ρ hV, ldivDen_iff, rdivDen_iff]
+    simp only [Tm.unkey_den, Tm.den, Tm.key_den, (ihR ρ).1 _ hR, (ihS ρ).1 _ hS, (ihU ρ).1 _ hU, (ihV ρ).1 _ hV, ldivDen_iff, rdivDen_iff]
     simp
     first
     | exact fun _ => ⟨fun h a hR => (h i a rfl hR).2, fun h j a e hR => by subst e; exact ⟨rfl, h a hR⟩⟩
     | exact and_congr ⟨fun h c' hS => (h i c' rfl hS).2, fun h j c' e hS => by subst e; exact ⟨rfl, h c' hS⟩⟩
         (or_congr_right and_comm)
   | lam R ih =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨R', hR, rfl⟩ := h
     funext i p; rcases p with ⟨a, ys⟩
-    simp only [Tm.unkey_den, Tm.den, Tm.key_den, ih ρ hR, lamDen_iff, rpair, graph, Relation.Comp]
+    simp only [Tm.unkey_den, Tm.den, Tm.key_den, (ih ρ).1 _ hR, lamDen_iff, rpair, graph, Relation.Comp]
     simp [Prod.exists]
   | fold e S ihe ihS =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨e', he, S', hS, rfl⟩ := h
     funext i p; rcases p with ⟨xs, w⟩
     have hS' : (Tm.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) S'.key).den ρ =
         fun p q => p.1.1 = q.1 ∧ S.den (ρ.fib I p.1.1) (p.1.2, p.2) q.2 := by
-      funext p q; simp [Tm.den, Tm.key_den, ihS ρ hS, Relation.Comp, rpair, graph]
+      funext p q; simp [Tm.den, Tm.key_den, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
     simp only [Tm.den, Tm.key_den] at hS'
     simp only [Tm.unkey_den, Tm.den, Tm.key_den]
-    rw [hS', ihe ρ he]
+    rw [hS', (ihe ρ).1 _ he]
     simpa [Relation.Comp, graph] using foldDen_key (fun j => e.den (ρ.fib I j)) (fun j => S.den (ρ.fib I j)) xs i w
   | foldr e S ihe ihS =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨e', he, S', hS, rfl⟩ := h
     funext i p; rcases p with ⟨xs, w⟩
     have hS' : (Tm.comp (.pair (.comp .outr .outl) (.pair .outl (.comp .outr .outr))) S'.key).den ρ =
         fun p q => p.2.1 = q.1 ∧ S.den (ρ.fib I p.2.1) (p.1, p.2.2) q.2 := by
-      funext p q; simp [Tm.den, Tm.key_den, ihS ρ hS, Relation.Comp, rpair, graph]
+      funext p q; simp [Tm.den, Tm.key_den, (ihS ρ).1 _ hS, Relation.Comp, rpair, graph]
     simp only [Tm.den, Tm.key_den] at hS'
     simp only [Tm.unkey_den, Tm.den, Tm.key_den]
-    rw [hS', ihe ρ he]
+    rw [hS', (ihe ρ).1 _ he]
     simpa [Relation.Comp, graph] using foldrDen_key (fun j => e.den (ρ.fib I j)) (fun j => S.den (ρ.fib I j)) xs i w
   | nu k S b ihS ihb =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨S', hS, b', hb, rfl⟩ := h
-    simp only [Tm.den, ihS ρ hS, fun X => ihb (ρ.bind k X) hb, Val.fib_bind]
+    simp only [Tm.den, (ihS ρ).1 _ hS, fun X => (ihb (ρ.bind k X)).1 _ hb, Val.fib_bind]
     exact nu_fam (fun i X => S.den (ρ.fib I i) ⊓ b.den ((ρ.fib I i).bind k X))
   | mu k w n b ih | hylo k w b ih =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨b', hb, rfl⟩ := h
-    simp only [Tm.den, fun X => ih (ρ.bind k X) hb, Val.fib_bind]
+    simp only [Tm.den, fun X => (ih (ρ.bind k X)).1 _ hb, Val.fib_bind]
     exact mu_fam (fun i X => b.den ((ρ.fib I i).bind k X))
-  | arg f x =>
+  | prim r =>
+    refine fun ρ => ⟨fun l h => ?_, fun fs f' h => ?_⟩
+    · simp only [Tm.lift, Option.some.injEq] at h; subst h; exact Tm.const_den I ρ _
+    simp only [Tm.liftRow] at h
+    split at h
+    · next hk =>
+      cases h
+      obtain ⟨p, hp, hk⟩ := List.any_eq_true.1 hk
+      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hk
+      obtain ⟨⟨⟨hl, hs⟩, ho⟩, hq⟩ := hk
+      simp only [Tm.argDen]
+      rw [Prim.den_of_sym (r' := p) hs.symm (by simpa [List.map_map, Function.comp_def] using hq.symm),
+        Prim.keyLifts_ok p hp hl I _ _ fs]
+      congr 1; funext i
+      exact Prim.den_of_sym hs (by simpa [List.map_map, Function.comp_def] using ho)
+    · cases h
+  | arg f x ihf ihx =>
+    have hr : ∀ ρ (fs : List ((X : Obj) × (Y : Obj) × (I.El → _root_.Rel (Obj.El X) (Obj.El Y)))) f',
+        (Tm.arg f x).liftRow I (fs.map fun F => (F.1, F.2.1)) = some f' →
+        f'.argDen ρ (fs.map fun ⟨X, Y, F⟩ => ⟨.prod I X, .prod I Y, keyOf F⟩) =
+          keyOf fun i => (Tm.arg f x).argDen (ρ.fib I i) (fs.map fun ⟨X, Y, F⟩ => ⟨X, Y, F i⟩) := by
+      intro ρ fs f' h
+      simp only [Tm.liftRow, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨g', hg, x', hx, rfl⟩ := h
+      have hk : x'.key.den ρ = keyOf fun i => x.den (ρ.fib I i) := by
+        rw [Tm.key_den, (ihx ρ).1 x' hx]; funext p q; simp [keyOf, rpair, graph, eq_comm]
+      have e := (ihf ρ).2 (⟨_, _, fun i => x.den (ρ.fib I i)⟩ :: fs) g' (by simpa using hg)
+      simp only [Tm.argDen, hk]; simpa using e
+    refine fun ρ => ⟨fun l h => ?_, hr ρ⟩
     simp only [Tm.lift] at h
     split at h
     · next hc =>
@@ -1587,8 +1732,14 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       rw [Tm.const_den]
       funext i p
       exact congrFun (congrFun ((Tm.den_congr _ ρ (ρ.fib I i) fun j hj => by simp_all).1) p.1) p.2
-    · cases h
+    · simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨g', hg, x', hx, rfl⟩ := h
+      have e := hr ρ [] (.arg g' x'.key) (by simp [Tm.liftRow, hg, hx])
+      funext i p
+      rw [Tm.unkey_den]
+      simpa [Tm.den, Tm.argDen, keyOf, rpair, graph] using congrFun (congrFun e (i, p.1)) (i, p.2)
   | _ =>
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h⟩
     simp only [Tm.lift, Option.some.injEq] at h
     subst h; exact Tm.const_den I ρ _
 

@@ -39,30 +39,6 @@ def q₀ : X × X ⟶ X × X := q R₀
 def q₁ : X × X ⟶ X × X := q R₁
 def q₂ : X × X ⟶ X × X := q R₂
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.pF.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.pF`: its body (Tm.prim
-      ranRow).arg
-  ((Tm.call [] `Rel.Lang.Test.foldsLifted.ℓ none [] prog.ℓ.s).comp
-    (((Tm.prim ranRow).arg (Tm.call [] `Rel.Lang.Test.foldsLifted.δ none [] prog.δ.s)).fold
-      (Tm.outl.join
-        (Tm.outl.comp
-          (Tm.id.prod (Tm.var 0)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => p (fib Fm i)
----
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.qF.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.qF`: its body (Tm.prim
-      ranRow).arg
-  ((Tm.call [] `Rel.Lang.Test.foldsLifted.ℓ none [] prog.ℓ.s).comp
-    (((Tm.prim ranRow).arg (Tm.call [] `Rel.Lang.Test.foldsLifted.δ none [] prog.δ.s)).fold
-      ((((Tm.outl.comp (Tm.id.prod (Tm.call [] `Rel.Lang.Test.foldsLifted.G none [] prog.G.s))).join
-                (Tm.outl.comp
-                  (Tm.id.prod
-                    ((Tm.call [] `Rel.Lang.Test.foldsLifted.X.U none [] prog.X.U.s).comp
-                      (((Tm.call [] `Rel.Lang.Test.foldsLifted.G none [] prog.G.s).rdiv (Tm.var 0) Tm.id Tm.id).comp
-                        (Tm.call [] `Rel.Lang.Test.foldsLifted.X.U none [] prog.X.U.s)))))).join
-            (Tm.outl.comp (Tm.id.prod ((Tm.prim domRow).arg (Tm.var 0))))).join
-        (Tm.outl.comp
-          (Tm.outl.pair Tm.outl))))) has a node with no lift to a family (`Tm.lift`): fam fun i => q (fib Fm i)
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do

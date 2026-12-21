@@ -77,15 +77,6 @@ def pFE : K ⟶ N × N := {(0, (0, 0)), (0, (2, 2)), (0, (3, 3)), (1, (0, 0)), (
 def prE : N ⟶ N.L := {(1, []), (1, [3]), (1, [3, 1]), (1, [3, 1, 2]), (2, []), (3, []), (3, [1]), (3, [1, 2]), (4, []), (4, [1]), (4, [1, 2]), (5, []), (5, [2]), (5, [2, 2])}
 def suE : N ⟶ N.L := {(1, [3, 1, 2]), (1, [1, 2]), (1, [2]), (1, []), (2, []), (3, [1, 2]), (3, [2]), (3, []), (4, [1, 2]), (4, [2]), (4, []), (5, [2, 2]), (5, [2]), (5, [])}
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.kernT68.pF.den`: #rel_compile reify: `Rel.Lang.Test.kernT68.pF`: its body (Tm.prim
-      ranRow).arg
-  ((Tm.call [] `Rel.Lang.Test.kernT68.x none [] prog.x.s).comp
-    (((Tm.prim ranRow).arg (Tm.call [] `Rel.Lang.Test.kernT68.zr none [] prog.zr.s)).fold
-      (Tm.outl.join
-        (Tm.outr.comp (Tm.var 0))))) has a node with no lift to a family (`Tm.lift`): fam fun k => p (fib Fm k)
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do pure ((← prog.r.map Tab.toList).isPerm (← prog.rE.map Tab.toList))).toOption == some true

@@ -464,7 +464,8 @@ def starRow : Prim :=
     (`GenK.dom`); `B` named by its parameter only (`Prim.objs`). -/
 def domRow : Prim :=
   { sym := "dom", sig := ([((.var {} "A", .var {} "B"), some false)], .var {} "A", .var {} "A"), conv := "dom",
-    prelude := `Rel.Prelude.prelude.dom, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
+    prelude := `Rel.Prelude.prelude.dom, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue",
+    keyLift := true }
 /-- `pull(f, Q) = dom(f Q)`, q's adjunction pull (用途 1), the fused form of its definition (`prelude`): `f` run on
     the keys in demand, `Q` on `f`'s values (`GenK.pull`), a membership bitmap where they are longs (`Tab.pull`). -/
 def pullRow : Prim :=
@@ -476,7 +477,8 @@ def pullRow : Prim :=
     definition sorts two (`GenK.ran`); `A` named by its parameter only (`Prim.objs`). -/
 def ranRow : Prim :=
   { sym := "ran", sig := ([((.var {} "A", .var {} "B"), none)], .var {} "B", .var {} "B"), conv := "ran",
-    prelude := `Rel.Prelude.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
+    prelude := `Rel.Prelude.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue",
+    keyLift := true }
 /-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
     that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. Its converse is lazy; the set of
     any array is `setify`. -/
@@ -885,6 +887,8 @@ def OExp.render (inner : Bool) : OExp → String
 
 def OExp.show (o : OExp) : String := o.render false
 
+-- structural (no `attach`), so `Prim.objs` reduces and `Tm.lift`'s `Prim.keyed` decides by `rfl`
+mutual
 /-- The object variables of `o`, in order, each once. -/
 def OExp.vars : OExp → List String
   | .var _ n => [n]
@@ -892,8 +896,13 @@ def OExp.vars : OExp → List String
   | .prod a b | .sum a b => (a.vars ++ b.vars).eraseDups
   | .list a | .set a | .nonEmpty a | .bag a => a.vars
   | .each _ o a => (o.vars ++ a.vars).eraseDups
-  | .app _ _ as => (as.attach.flatMap fun ⟨a, _⟩ => a.vars).eraseDups
+  | .app _ _ as => (OExp.varsL as).eraseDups
   | .fix _ o => o.vars
+/-- The object variables of each of `os`, in order. -/
+def OExp.varsL : List OExp → List String
+  | [] => []
+  | o :: os => o.vars ++ OExp.varsL os
+end
 
 /-- The object variables of a row's parameters and type, in order, each once. -/
 def Prim.vars (r : Prim) : List String :=
