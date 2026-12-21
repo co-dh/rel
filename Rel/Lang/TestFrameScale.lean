@@ -87,8 +87,8 @@ def M.U : M ⟶ M := range 0 49999
     literal at an object variable names no object -/
 def under (z b : Obj.one ⟶ P) : P ⟶ P := Row.dom (sec Row.div b ≫ z°)
 def zM : Obj.one ⟶ M := {((), 0)}
-def xM : M ⟶ M × M := under zM {((), 1000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
-def yM : M ⟶ M × M := under zM {((), 100)} ≫ pair 𝟙 (succ M.U)
+def xM : M ⟶ M × M := M.U ≫ under zM {((), 1000)} ≫ pair (sec Row.mod {((), 100)}) 𝟙
+def yM : M ⟶ M × M := M.U ≫ under zM {((), 100)} ≫ pair 𝟙 (succ M.U)
 /-- the frames renumbered to `Obj.long` positions, the rows the frame verbs number (`iasc`'s ranks) -/
 def xL : Obj.long ⟶ M × M := asc (Row.dom xM) ≫ xM
 def yL : Obj.long ⟶ M × M := asc (Row.dom yM) ≫ yM

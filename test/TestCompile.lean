@@ -87,9 +87,12 @@ run_cmd do
     let gT := listT (pairT (mkConst ``String) (mkConst ``Gen.Gv))
     let (η1, gs) ← liftTermElabM (unsafe Meta.evalExpr (Code × List (String × Gen.Gv)) (pairT (mkConst ``Code) gT)
       (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Code) gT (mkConst (n ++ `shares)) (mkConst (n ++ `expanded))))
-    let (ds, _, _, _, _, fs, _) ← match ← liftTermElabM (Expand.reread n (check := false)) with
+    let r ← match ← liftTermElabM (Expand.reread n (check := false)) with
       | .ok r => pure r
       | .error e => throwError "TestCompile: re-reading {n}: {e}"
+    -- a program run on the plan is compared as it ran: its read's terms planned (`Reify.planRun`, `plannedExt`)
+    let (ds, _, _, _, _, fs, _) ← if (Compile.plannedExt.getState (← getEnv)).contains n then liftTermElabM (Compile.Reify.planRun n r)
+      else pure r
     for (x, _) in ds do
       unless gs.any (·.1 == x) do throwError "TestCompile: `{n}.{x}` is re-read but not in `{n ++ `expanded}`"
     once := once ++ fs.map (toString ·.const)

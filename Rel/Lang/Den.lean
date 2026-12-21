@@ -2047,6 +2047,24 @@ theorem Subst.unkeyed_fib (ρ : Val) (I : Obj) (k : Nat) {A B : Obj} (Y : _root_
       simp [Val.fib, Subst.den, Subst.unkeyed, Val.bind, e, e', hI]
   · simp [Val.fib, Subst.den, Subst.unkeyed, Val.bind, hj]
 
+/-- `μ` crosses an order isomorphism `e`: the prefixed points of `e φ e⁻¹` are the images of those of `φ`, and `e` keeps
+    their meet, so no monotonicity is asked. -/
+theorem mu_orderIso {α β γ δ : Type} (e : _root_.Rel α β ≃o _root_.Rel γ δ) (f : _root_.Rel α β → _root_.Rel α β) :
+    mu (fun Y => e (f (e.symm Y))) = e (mu f) := by
+  rw [mu_eq_sInf, mu_eq_sInf, e.map_sInf, ← sInf_image]
+  congr 1; ext Y
+  exact ⟨fun h => ⟨e.symm Y, e.le_symm_apply.2 h, e.apply_symm_apply Y⟩,
+    fun ⟨X, hX, hY⟩ => by subst hY; simp only [Set.mem_setOf_eq, e.symm_apply_apply]; exact e.monotone hX⟩
+
+/-- A family `F : ι ⟶ α×β` read keyed, `Fᴵ : ι×α ⟶ β` with `Fᴵ (i,a) b = F i (a,b)` (`Tm.liftK`'s form): an order
+    isomorphism, so `μ` crosses it (`mu_orderIso`). -/
+def keyIso {α β ι : Type} : _root_.Rel ι (α × β) ≃o _root_.Rel (ι × α) β where
+  toFun F p b := F p.1 (p.2, b)
+  invFun Y i q := Y (i, q.1) q.2
+  left_inv _ := rfl
+  right_inv _ := rfl
+  map_rel_iff' := ⟨fun h i q hq => h (i, q.1) q.2 hq, fun h p b hb => h p.1 (p.2, b) hb⟩
+
 /-- A lifted term means the family of the term's meanings at the fibres, `(lift t).den ρ = fam fun i => t.den ρᵢ`
     (`Rel.Prog.fam G = fun i p => G i p.1 p.2` unfolded, `ρᵢ` = `ρ.fib I i`), by induction on `t`. -/
 theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.prod A B)} (h : t.lift cd I = some l) :
@@ -2133,12 +2151,18 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
       fun l T h => by funext i p; rcases p with ⟨a, b⟩; simp [Tm.den, h, Relation.Comp, rpair, graph, flip]
     exact hc _ _ (Tm.ldivFam_den ρ (hc _ _ ((ihS ρ).1 _ hS)) (hc _ _ ((ihR ρ).1 _ hR)) ((ihV ρ).1 _ hV) ((ihU ρ).1 _ hU))
   | lam R ih =>
-    refine fun ρ => Tm.liftK_and ρ (fun _ => rfl) (fun l h => ?_) (fun _ _ h => by simp [Tm.liftRow] at h)
-    simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨R', hR, rfl⟩ := h
-    funext i p; rcases p with ⟨a, ys⟩
-    simp only [Tm.unkey_den, Tm.den, Tm.key_den, (ih ρ).1 _ hR, lamDen_iff, rpair, graph, Relation.Comp]
-    simp [Prod.exists]
+    refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
+    · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨R', hR, rfl⟩ := h
+      funext i p; rcases p with ⟨a, ys⟩
+      simp only [Tm.unkey_den, Tm.den, Tm.key_den, (ih ρ).1 _ hR, lamDen_iff, rpair, graph, Relation.Comp]
+      simp [Prod.exists]
+    · simp only [Tm.liftK] at hk; split at hk
+      · cases hk; exact Tm.liftK_closed_den ρ _ ‹_›
+      simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at hk
+      obtain ⟨R', hR, kR, hkR, rfl⟩ := hk
+      funext p ys; rcases p with ⟨i, a⟩
+      simp only [Tm.den, (ih ρ).2.2 _ _ hR hkR, lamDen_iff]
   | fold e S ihe ihS =>
     refine fun ρ => ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
     · simp only [Tm.lift, bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
@@ -2214,9 +2238,9 @@ theorem Tm.lift_den {I : Obj} (ρ : Val) {A B : Obj} (t : Tm A B) {l : Tm I (.pr
           · cases hx
       simp only [Tm.den, e]
       -- `μ` crosses the keyed form of a family (`keyIso`), then is taken key by key (`mu_fam`)
-      exact (Core.Rel.mu_orderIso Core.Rel.keyIso
+      exact (mu_orderIso keyIso
         fun F i p => b.den ((ρ.fib I i).bind k fun a c => F i (a, c)) p.1 p.2).trans
-        (congrArg Core.Rel.keyIso (mu_fam fun i X => b.den ((ρ.fib I i).bind k X)))
+        (congrArg keyIso (mu_fam fun i X => b.den ((ρ.fib I i).bind k X)))
     · cases hk
       funext p c; rcases p with ⟨i, a⟩
       simp [Tm.den, Tm.key_den, h1 ρ l hl, Relation.Comp, rpair, graph]

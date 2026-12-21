@@ -157,6 +157,9 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
     | .pair R S, _ => do return .pair (← R.liftK I (← R.lift I)) (← S.liftK I (← S.lift I))
     -- `⊤(V)` at `(i,a)` is `V`'s targets at `i`, read from the key: its family would enumerate `A`
     | .top V, _ => do return .comp .outl (.comp (← V.lift I) .outr)
+    -- `Λ R` at `(i,a)` is the set of `R`'s targets at `a` in the fibre `i`: `Λ` of `R` keyed, run on the pairs in
+    -- demand, where its family `unkey` would enumerate every source `a`
+    | .lam R, _ => do return .lam (← R.liftK I (← R.lift I))
     | .fold e S, _ => do
       let e' ← e.lift I
       let k ← S.liftK I (← S.lift I)
