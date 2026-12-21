@@ -81,9 +81,6 @@ def v1 : K ⟶ N.L := y ≫ perm°
 def v2 : K ⟶ N.L := y ≫ (f° ≫ y)°
 
 /--
-error: #rel_compile: no `Rel.Lang.Test.lists.zp.den`: #rel_compile reify: `Rel.Lang.Test.lists.zp`: no row law's right side is it: Core.Rel.graph
-  fun p => List.zip p.1 p.2
----
 error: #rel_compile: no `Rel.Lang.Test.lists.o10.den`: #rel_compile reify: `Rel.Lang.Test.lists.o10`: no constructor of `Tm`, row law or definition reads it: Rᶜ
 -/
 #guard_msgs in

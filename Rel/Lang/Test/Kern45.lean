@@ -65,13 +65,6 @@ def t : M ⟶ M := g a
 def qn : N × N ⟶ N × N := {((1, 2), (2, 1)), ((2, 1), (2, 1))}
 def pd : N ⟶ N.L × N.L := {(1, ([1], [2])), (2, ([2], [1])), (3, ([], [1]))}
 
-/--
-error: #rel_compile: no `Rel.Lang.Test.kernT45.zp.den`: #rel_compile reify: `Rel.Lang.Test.kernT45.zp`: no row law's right side is it: Core.Rel.graph
-  fun p => List.zip p.1 p.2
----
-error: #rel_compile: no `Rel.Lang.Test.kernT45.zm.den`: #rel_compile reify: `Rel.Lang.Test.kernT45.zm`: no row law's right side is it: Core.Rel.graph
-  fun p => List.zip p.1 p.2
--/
 #guard_msgs in
 #rel_compile prog
 

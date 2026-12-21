@@ -21,8 +21,9 @@ error: #rel_compile: no `Bench.Edit.spec₂.den`: #rel_compile reify: `Bench.Edi
     b =>
   a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 ---
-error: #rel_compile: no `Bench.Edit.Dmle₂.den`: #rel_compile reify: `Bench.Edit.Dmle₂`: no row law's right side is it: Core.Rel.graph
-  fun p => List.zip p.1 p.2
+error: #rel_compile: no `Bench.Edit.Dmle₂.den`: #rel_compile reify: `Bench.Edit.Dmle₂`: no row law's right side is it: fun a
+    b =>
+  a = b ∧ (GT.gt (2 ^ 63) ∘ List.length) a
 -/
 #guard_msgs in
 #rel_compile prog

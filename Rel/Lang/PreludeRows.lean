@@ -166,6 +166,19 @@ theorem Prim.den_cat {B : Obj} :
   unfold Prim.den; simp only [List.map_nil]
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
 
+theorem Prim.den_zip {A B : Obj} :
+    Prim.den (rowOf "zip") (.prod (.arr A) (.arr B)) (.arr (.prod A B)) [] =
+      Core.Rel.graph fun p : List A.El × List B.El => p.1.zip p.2 := by
+  have hs : (rowOf "zip").sig = ([], .prod (.list (.var {} "A")) (.list (.var {} "B")),
+      .list (.prod (.var {} "A") (.var {} "B"))) := rfl
+  have ho : (rowOf "zip").objs (.prod (.arr A) (.arr B)) (.arr (.prod A B)) [] = some [A, B] := by
+    simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup]
+  have hf : rowDens.find? (·.1.sym == (rowOf "zip").sym) =
+      some ⟨RowCode.zip, fun _ _ => Core.Rel.graph fun p => p.1.zip p.2⟩ := rfl
+  unfold Prim.den; simp only [List.map_nil]
+  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
+
 /-- `F(T)` at `[A] ⟶ [B]`: `mapDen`. -/
 @[rel_den] theorem Prim.den_mapRow {A B : Obj} (T : _root_.Rel (Obj.El A) (Obj.El B)) :
     Prim.den mapRow (.arr A) (.arr B) [⟨A, B, T⟩] = mapDen T := by
