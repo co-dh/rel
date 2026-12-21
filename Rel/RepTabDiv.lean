@@ -990,23 +990,40 @@ theorem eval_lt_word {a b o : UInt64} (h : Op.eval .lt a b = .ok o) : o = if a.t
   have e : Op.eval .lt a b = .ok (if decide (a.toInt64 < b.toInt64) = true then 1 else 0) := rfl
   rw [e, Except.ok.injEq] at h; rw [← h]; simp only [decide_eq_true_eq]
 
-/-- **A row's bad word** (`Tab.sum`, `Tab.sums`): `0`/`1`, and `0` exactly when the element `v` and the sum `W` are
-not the null and `W = (W - v) + v` did not wrap (the signs of `v`, `W - v` agree and differ from `W`'s). -/
-theorem badWord_spec {N : USize} {v W sv d sd e1 sw e2 ovf eW ev o1 bad : Enc}
+/-- **A row's filled value and bad word** (`Tab.sum`, `Tab.sums`): the value `v` is `v0` with the null word read as
+`0` (owner decision O), and the bad word is `0`/`1`, `0` exactly when `v` and the sum `W` are not the null (`v`
+never is) and `W = (W - v) + v` did not wrap (the signs of `v`, `W - v` agree and differ from `W`'s). -/
+theorem badWord_spec {N : USize} {v0 nn v W sv d sd e1 sw e2 ovf eW bad : Enc}
+    (hnn : colMap .first N v0 v0 .i64 .i64 [] [(.ne, 0x8000000000000000)] = .ok nn) (hv : colMap .mul N v0 nn = .ok v)
     (hsv : colMap .first N v v .i64 .i64 [] [(.gt, 0)] = .ok sv) (hd : colMap .sub N W v = .ok d)
     (hsd : colMap .first N d d .i64 .i64 [] [(.gt, 0)] = .ok sd) (he1 : colMap .eq N sv sd = .ok e1)
     (hsw : colMap .first N W W .i64 .i64 [] [(.gt, 0)] = .ok sw)
     (he2 : colMap .ne N sv sw = .ok e2) (hovf : colMap .and N e1 e2 = .ok ovf)
     (heW : colMap .first N W W .i64 .i64 [] [(.eq, 0x8000000000000000)] = .ok eW)
-    (hev : colMap .first N v v .i64 .i64 [] [(.eq, 0x8000000000000000)] = .ok ev)
-    (ho1 : colMap .or N eW ev = .ok o1) (hbad : colMap .or N ovf o1 = .ok bad) :
-    ∀ t < N.toNat, ((raw .i64 N bad)[t]?.getD 0 = 0 ∨ (raw .i64 N bad)[t]?.getD 0 = 1) ∧
+    (hbad : colMap .or N ovf eW = .ok bad) :
+    ∀ t < N.toNat, ((raw .i64 N v)[t]?.getD 0).toInt64 = (if ((raw .i64 N v0)[t]?.getD 0).toInt64 = Alg.nul then 0
+        else ((raw .i64 N v0)[t]?.getD 0).toInt64) ∧
+      ((raw .i64 N bad)[t]?.getD 0 = 0 ∨ (raw .i64 N bad)[t]?.getD 0 = 1) ∧
       ((raw .i64 N bad)[t]?.getD 0 = 0 ↔ ((raw .i64 N v)[t]?.getD 0).toInt64 ≠ Alg.nul ∧
         ((raw .i64 N W)[t]?.getD 0).toInt64 ≠ Alg.nul ∧
         ¬((((raw .i64 N v)[t]?.getD 0).toInt64 < 0 ↔
             ((raw .i64 N W)[t]?.getD 0 - (raw .i64 N v)[t]?.getD 0).toInt64 < 0) ∧
           ¬(((raw .i64 N v)[t]?.getD 0).toInt64 < 0 ↔ ((raw .i64 N W)[t]?.getD 0).toInt64 < 0))) := by
   intro t ht
+  have hn : ∀ x : UInt64, x = 0x8000000000000000 ↔ x.toInt64 = Alg.nul := fun x =>
+    ⟨fun h => by rw [h]; decide, fun h => by rw [← UInt64.toUInt64_toInt64 x, h]; decide⟩
+  have hnn' := eval_ne_word ((colMap_post hnn).2 t ht)
+  have hv' := (colMap_raw hv).2.2.2 t ht; simp only [Op.eval, Except.ok.injEq] at hv'
+  have hfill : ((raw .i64 N v)[t]?.getD 0).toInt64 = (if ((raw .i64 N v0)[t]?.getD 0).toInt64 = Alg.nul then 0
+      else ((raw .i64 N v0)[t]?.getD 0).toInt64) := by
+    rw [← hv', hnn']
+    by_cases e : (raw .i64 N v0)[t]?.getD 0 = 0x8000000000000000
+    · rw [if_neg (by rw [e]; exact not_not.2 rfl), if_pos ((hn _).1 e)]; simp
+    · rw [if_pos (Ne.symm e), if_neg (fun h => e ((hn _).2 h))]; simp
+  have hvn : ((raw .i64 N v)[t]?.getD 0).toInt64 ≠ Alg.nul := by
+    rw [hfill]; split; · decide
+    · assumption
+  refine ⟨hfill, ?_⟩
   -- `(.gt, 0)` reads `x < 0`, `(.eq, c)` reads `c = x`: the post step's constant is the left operand
   have lt0 : ∀ {a e : Enc}, colMap .first N a a .i64 .i64 [] [(.gt, 0)] = .ok e →
       (raw .i64 N e)[t]?.getD 0 = if ((raw .i64 N a)[t]?.getD 0).toInt64 < (0 : UInt64).toInt64 then 1 else 0 :=
@@ -1019,20 +1036,16 @@ theorem badWord_spec {N : USize} {v W sv d sd e1 sw e2 ovf eW ev o1 bad : Enc}
   have he2' := eval_ne_word ((colMap_raw he2).2.2.2 t ht)
   have hovf' := (colMap_raw hovf).2.2.2 t ht; simp only [Op.eval, Except.ok.injEq] at hovf'
   have heW' := eval_eq_word ((colMap_post heW).2 t ht)
-  have hev' := eval_eq_word ((colMap_post hev).2 t ht)
-  simp only [eq_comm (a := (0x8000000000000000 : UInt64))] at heW' hev'
-  have ho1' := (colMap_raw ho1).2.2.2 t ht; simp only [Op.eval, Except.ok.injEq] at ho1'
+  simp only [eq_comm (a := (0x8000000000000000 : UInt64))] at heW'
   have hbad' := (colMap_raw hbad).2.2.2 t ht; simp only [Op.eval, Except.ok.injEq] at hbad'
   rw [← hd'] at hsd'
-  rw [← hbad', ← ho1', ← hovf', he1', he2', hsv', hsd', hsw', heW', hev']
-  have hn : ∀ x : UInt64, x = 0x8000000000000000 ↔ x.toInt64 = Alg.nul := fun x =>
-    ⟨fun h => by rw [h]; decide, fun h => by rw [← UInt64.toUInt64_toInt64 x, h]; decide⟩
+  rw [← hbad', ← hovf', he1', he2', hsv', hsd', hsw', heW']
   simp only [hn, show (0 : UInt64).toInt64 = 0 from rfl]
   generalize ((raw .i64 N W)[t]?.getD 0 - (raw .i64 N v)[t]?.getD 0).toInt64 = q
   generalize ((raw .i64 N W)[t]?.getD 0).toInt64 = sW
-  generalize ((raw .i64 N v)[t]?.getD 0).toInt64 = sV
+  generalize ((raw .i64 N v)[t]?.getD 0).toInt64 = sV at hvn ⊢
   by_cases p1 : sV < 0 <;> by_cases p2 : q < 0 <;> by_cases p3 : sW < 0 <;> by_cases p4 : sW = Alg.nul <;>
-    by_cases p5 : sV = Alg.nul <;> simp (config := { decide := true }) [p1, p2, p3, p4, p5]
+    simp (config := { decide := true }) [p1, p2, p3, p4, hvn]
 
 /-- An `i64` column gathered (`Arr.gather`) reads at `j` the word of `x` at `ix[j]`. -/
 theorem Arr.gather_raw {m n : USize} {ix : Enc} (x : ColB false .i64 n) {y : Arr .i64 m} (h : Arr.gather m ix x = .ok y)

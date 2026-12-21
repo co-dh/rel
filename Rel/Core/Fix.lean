@@ -53,6 +53,15 @@ theorem nu_fix (hφ : Monotone φ) : φ (nu φ) = nu φ := nu_eq_sSup ▸ OrderH
 @[gcongr] theorem nu_mono (h : ∀ X, φ X ≤ ψ X) : nu φ ≤ nu ψ :=
   nu_eq_sSup.trans_le ((sSup_le_sSup fun Y hY => le_trans (α := Rel α β) hY (h Y)).trans_eq nu_eq_sSup.symm)
 
+/-- `μ` crosses an order isomorphism `e`: the prefixed points of `e φ e⁻¹` are the images of those of `φ`, and `e` keeps
+    their meet, so no monotonicity is asked. -/
+theorem mu_orderIso {γ δ : Type} (e : Rel α β ≃o Rel γ δ) (f : Rel α β → Rel α β) :
+    mu (fun Y => e (f (e.symm Y))) = e (mu f) := by
+  rw [mu_eq_sInf, mu_eq_sInf, e.map_sInf, ← sInf_image]
+  congr 1; ext Y
+  exact ⟨fun h => ⟨e.symm Y, e.le_symm_apply.2 h, e.apply_symm_apply Y⟩,
+    fun ⟨X, hX, hY⟩ => by subst hY; simp only [Set.mem_setOf_eq, e.symm_apply_apply]; exact e.monotone hX⟩
+
 /-! ### The Kleene algebra of endo-relations: `+ = ∪`, `* = ≫` (diagram order), `0 = 𝟘`, `1 = 𝟙`,
 `R∗ = μX : 𝟙 ∪ R X`, so Mathlib's Kleene-algebra laws hold of the relations' star. -/
 
@@ -241,6 +250,15 @@ theorem comp_keyOf {γ ι : Type} (F : ι → Rel α β) (G : ι → Rel β γ) 
     keyOf F ≫ keyOf G = keyOf fun i => F i ≫ G i :=
   ext fun x _ => ⟨fun ⟨y, ⟨e1, f⟩, e2, g⟩ => ⟨e2.trans e1, y.2, f, e1 ▸ g⟩,
     fun ⟨e, b, f, g⟩ => ⟨(x.1, b), ⟨rfl, f⟩, e, g⟩⟩
+
+/-- A family `F : ι ⟶ α×β` read keyed, `Fᴵ : ι×α ⟶ β` with `Fᴵ (i,a) b = F i (a,b)` (`Tm.liftK`'s form): an order
+    isomorphism, so `μ` crosses it (`mu_orderIso`). -/
+def keyIso {ι : Type} : Rel ι (α × β) ≃o Rel (ι × α) β where
+  toFun F p b := F p.1 (p.2, b)
+  invFun Y i q := Y (i, q.1) q.2
+  left_inv _ := rfl
+  right_inv _ := rfl
+  map_rel_iff' := ⟨fun h i q hq => h (i, q.1) q.2 hq, fun h p b hb => h p.1 (p.2, b) hb⟩
 
 /-- `μ` commutes with keying: where `Φ` at keyed families is `Ψ i` at each key, `μΦ` is `μ(Ψ i)` keyed. The fibres
     `Y(i,−)(i,−)` of a prefixed point `Y` of `Φ` are prefixed points of `Ψ i`, as `keyOf` of them is below `Y`. -/

@@ -74,6 +74,13 @@ def Tm.liftDomK (I : Obj) {A B C D : Obj} (f : Tm A B) (k : Tm (.prod I C) D) : 
     else none
   | _ => none
 
+/-- Inside `μX` keyed (`X : I×A ⟶ B`, `Tm.liftK`), the family reads of `X` (at `I ⟶ A×B`) read its family form
+    `unkey⟨π₁,X⟩` (`Subst.unkeyed_fib`). -/
+def Subst.unkeyed (I : Obj) (k : Nat) (A B : Obj) : Subst := fun j X Y =>
+  if h : j = k ∧ X = I ∧ Y = .prod A B then
+    some (cast (by rw [h.2.1, h.2.2]) (Tm.unkey (.pair .outl (.var k : Tm (.prod I A) B)) : Tm I (.prod A B)))
+  else none
+
 mutual
 /-- `fam fun i => t` as one term over the index `I`, `t`'s variables read as families `I ⟶ X×Y` (`Tm.lift_den`):
     the lifting of §e (`Expr.lift`), one case per constructor, `none` where a node has no lift to a family. A leaf
@@ -139,8 +146,18 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
       let e' ← e.lift I
       let k ← S.liftK I (← S.lift I)
       return .arg (.arg (.prim foldIRow) e') (.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) (.pair .outl k))
-    | .arg f x, l => match (do Tm.liftDomK I f (← x.liftK I (← x.lift I))) with
+    -- a row that commutes with keying (`Tm.liftRow`) runs keyed on the (key, source) pairs in demand: `⟨π₁,F⟩π₂`, where
+    -- its family `unkey` would enumerate the row's whole domain
+    | .arg (C := C) (D := D) f x, l => match (do Tm.liftDomK I f (← x.liftK I (← x.lift I))) with
       | some k => some k
+      | none => match (do return Tm.comp (.arg (← f.liftRow I [(C, D)]) (← x.lift I).key) .outr) with
+        | some k => some k
+        | none => some (.comp l.key .outr)
+    -- `μX.b` keyed binds `X` keyed (`I×A ⟶ B`): `b` keyed, its family reads of `X` read `X`'s family (`Subst.unkeyed`)
+    | .mu (A := A) (B := B) k w n b, l => match (do
+        let kb ← b.liftK I (← b.lift I)
+        if k ∈ kb.bv then none else some (Tm.mu k w n (kb.subst (Subst.unkeyed I k A B) false))) with
+      | some t => some t
       | none => some (.comp l.key .outr)
     | _, l => some (.comp l.key .outr)
 

@@ -34,7 +34,11 @@ theorem ysum_nonneg {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) : 0 ≤ 
 /-- `sum` at `i64` over non-negative words: defined exactly where the integer sum is a word, and equal to it. -/
 theorem sumDen_nn {ys : List Int64} (h : ∀ y ∈ ys, 0 ≤ y.toInt) (s : Int64) :
     sumDen .i64 ys s ↔ ysum ys < 2 ^ 63 ∧ s.toInt = ysum ys := by
-  rw [sumDen_fold (by decide)]
+  have hnul : ∀ x : Int64, 0 ≤ x.toInt → x ≠ Alg.nul := fun x hx e => by
+    subst e; have : Alg.nul.toInt = -2 ^ 63 := by decide
+    omega
+  rw [sumDen_long_iff, List.filter_eq_self.2 fun y hy => by simpa using hnul y (h y hy)]
+  clear hnul
   induction ys using List.reverseRecOn generalizing s with
   | nil =>
     rw [foldDen_empty]

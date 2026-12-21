@@ -227,8 +227,10 @@ commutes past. -/
 
 /-- The sum of `[]` is `0`. -/
 @[rel law] theorem sumNil : (sum : Obj.long.L ⟶ Obj.long) [] 0 :=
-  (Lang.foldDen_iff _ _ _ _).2
-    ⟨[0], rfl, ⟨0, by simp only [ran]; exact ⟨rfl, (), rfl, rfl⟩⟩, fun t ht => absurd ht (Nat.not_lt_zero _), rfl⟩
+  ⟨[], by
+    unfold catMaybes filter snoc cat nil; rw [Prog.snocRow, Prog.nilGraph]; simp only [rel_den, rel_hom]
+    rw [Lang.foldDen_empty]; simp [Core.Rel.graph, flip], (Lang.foldDen_iff _ _ _ _).2
+    ⟨[0], rfl, ⟨0, by simp only [ran]; exact ⟨rfl, (), rfl, rfl⟩⟩, fun t ht => absurd ht (Nat.not_lt_zero _), rfl⟩⟩
 
 /-- `≥` on `Int64`, made reflexive, is transitive: `est(≥)`'s premise. -/
 @[rel law] theorem geqTrans : ((· ≥ ·) ⊔ 𝟙 : Obj.long ⟶ Obj.long) ≫ ((· ≥ ·) ⊔ 𝟙) ≤ (· ≥ ·) ⊔ 𝟙 := by

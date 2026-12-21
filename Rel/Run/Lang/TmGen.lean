@@ -857,10 +857,10 @@ partial def Tm.show {A B : Obj} (d : Nat) (t : Tm A B) : String :=
 /-- `e` from `t`'s code: after `GenK.leafUnknown` the leaf, then each node above it, so the message ends in the path
     from the leaf to the program (the leaf and its parent three levels deep, the rest one). -/
 def Tm.under {A B : Obj} (t : Tm A B) (e : String) : String :=
-  match (e.splitOn GenK.leafUnknown).reverse with
-  | post :: pre@(_ :: _) => GenK.leafUnknown.intercalate pre.reverse ++ GenK.leafUnknown ++
+  "\n".intercalate <| (e.splitOn "\n").map fun l => match l.splitOn GenK.leafUnknown with
+    | [pre, post] => pre ++ GenK.leafUnknown ++
       if post.isEmpty then s!": {t.show 3}" else s!"{post} ← {t.show (if post.contains '←' then 1 else 3)}"
-  | _ => e
+    | _ => l
 
 mutual
 /-- `Expand.code`, its shared constants the slots of `η.sh` (`Tm.gen`): a `t` that needs no keys memoised

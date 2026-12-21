@@ -438,8 +438,15 @@ meta partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String))
   if let .letE x t v b _ := e then
     return ← withLocalDeclD x t fun y => do
       return .whr {} (short x) (← go v) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
+  -- a constant's objects as Lean elaborated them (`(⊥ : N ⟶ N)`, `(𝟙 : N ⟶ N)`): the text infers a constant's objects
+  -- from its neighbours only, so a use nothing else fixes (`L(⊥) avg`) would leave a generic callee's variable open
+  let constObjs (ty : Lean.Expr) : MetaM (List OExp) := do
+    match (← instantiateMVars ty).consumeMData.getAppFnArgs with
+    | (``Rel.Prog.Hom, #[a, b]) => if a.hasMVar || b.hasMVar then return [] else return [← oexp d vars a, ← oexp d vars b]
+    | (``Obj.El, #[a]) => if a.hasMVar then return [] else return [← oexp d vars a]
+    | _ => return []
   match e.getAppFnArgs with
-  | (``Eq, #[_]) => return .op {} .id [] []
+  | (``Eq, #[t]) => return .op {} .id (← constObjs t) []
   -- `≫` is `infixr` and a row's juxtaposition groups left (`Grammar.seq`): `a ≫ b ≫ c` is the row `a b c`, `(a b) c`
   | (``Relation.Comp, #[_, _, _, a, b]) =>
     let mut xs := a :: compSpine b
@@ -461,14 +468,10 @@ meta partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String))
   | (``Min.min, #[_, _, a, b]) => return .bin {} .meet (← go a) (← go b)
   | (``SDiff.sdiff, #[_, _, a, b]) => return .bin {} .diff (← go a) (← go b)
   | (``Compl.compl, #[_, _, a]) => return .compl {} (← go a)
-  | (``Bot.bot, #[_, _]) => return .op {} .zero [] []
+  | (``Bot.bot, #[ty, _]) => return .op {} .zero (← constObjs ty) []
   -- `⊤` at the objects Lean elaborated (`(⊤ : N ⟶ Obj.one)`): between two `⊤`s (`⊤(N,1) ⊤(1,N)`) no neighbour fixes the
   -- middle object, which the parser would infer as a variable with no universe; one at an unsolved object is inferred
-  | (``Top.top, #[ty, _]) => match (← instantiateMVars ty).consumeMData.getAppFnArgs with
-    | (``Rel.Prog.Hom, #[a, b]) =>
-      if a.hasMVar || b.hasMVar then return .op {} .top [] []
-      return .op {} .top [← oexp d vars a, ← oexp d vars b] []
-    | _ => return .op {} .top [] []
+  | (``Top.top, #[ty, _]) => return .op {} .top (← constObjs ty) []
   | (``Rel.Prog.pair, as) => two as (.pair {})
   | (``Rel.Prog.junc, as) => two as (.junc {})
   | (``Rel.Prog.prod, as) => two as (.bin {} .prod)
@@ -1488,7 +1491,16 @@ where
           let env ← getEnv
           let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
             (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
-          read { c with leaves := c.leaves.foldl (init := {}) fun m h ls => if word h then m else m.insert h ls }
+          -- a row that commutes with keying (`Prim.keyLift`: `star`, `dom`, `ran`) keeps its law: lifted, it runs keyed
+          -- as one row (`Tm.liftRow`), where its definition (`R∗`'s `μ`) would run whole
+          let keyLaw (t : Name) : MetaM Bool := do
+            let some (_, l, _) := (← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))).2.2.eq? | return false
+            unless l.isAppOfArity ``Prim.den 4 do return false
+            return (← evalWhnf (mkApp (mkConst ``Prim.keyLift) l.getAppArgs[0]!)).isConstOf ``Bool.true
+          let leaves ← c.leaves.toList.foldlM (init := {}) fun m (h, ls) => do
+            if word h then do let ks ← ls.filterM keyLaw; return if ks.isEmpty then m else m.insert h ks
+            else return m.insert h ls
+          read { c with leaves }
       let some (tl, l) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
       let hl ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (tm ``Tm #[I, prod X Y]) l)
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
@@ -1733,6 +1745,9 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
         | .ok p => pure p
         | .error ε => throwError "#rel_compile: `{x}`: its plan needs keys and {ε.msg}"
       | none => pure p
+    -- a definition the read's term runs closed and its plan only on keys would leave the program without its table
+    if p.2.2.dem Dem.empty [] && !(w.2.2.dem Dem.empty []) then
+      throwError "#rel_compile: `{x}`: its plan needs keys at {demLeaves ctors p}, where the read's term runs closed"
     if let some h := log then
       let pl := heads p
       h.putStrLn s!"{n}.{x}: onlyBuild {(heads w).eraseDups.filter (!pl.contains ·)}"

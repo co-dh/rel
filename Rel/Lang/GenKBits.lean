@@ -2189,8 +2189,8 @@ theorem lift2_wf {D E F : Obj} {f : Tab A B → Tab C D → Except String (Tab E
     (hf : ∀ r s t, r.WF → s.WF → f r s = .ok t → t.WF) {R : Rel A B} {S : Rel C D} (wR : R.Wf) (wS : S.Wf) :
     (lift2 f kl kr R S).Wf := by
   have L : ∀ {x : Except String (Tab A B)} {y : Except String (Tab C D)}, (∀ t, x = .ok t → t.WF) →
-      (∀ t, y = .ok t → t.WF) → (Rel.tab do f (← x) (← y)).Wf := fun hx hy =>
-    tab_wf fun u h => let ⟨r, hr, h⟩ := bind_ok h; let ⟨s, hs, h⟩ := bind_ok h; hf r s u (hx r hr) (hy s hs) h
+      (∀ t, y = .ok t → t.WF) → (Rel.tab (both f x y)).Wf := fun hx hy =>
+    tab_wf fun u h => let ⟨r, hr, s, hs, h⟩ := both_ok h; hf r s u (hx r hr) (hy s hs) h
   cases R <;> cases S <;> first
     | exact L (fun _ h => wR.runE Known.wf_empty h) (fun _ h => wS.runE Known.wf_empty h)
     | exact fun K hK => L (fun _ h => wR.runE (hkl K hK) h) (fun _ h => wS.runE (hkr K hK) h)
@@ -2204,7 +2204,9 @@ theorem pairK_wf {D : Option ((n : USize) × Vals A n)} {R : Rel A B} {S : Rel A
   unfold pairK at h; split at h
   · split at h
     · exact L _ ‹_› h
-    · obtain ⟨p, hp, ht⟩ := bind_ok (retryE_ok h); exact M p hp ht
+    · split at h
+      · cases h
+      · obtain ⟨p, hp, ht⟩ := bind_ok (retryE_ok h); exact M p hp ht
   all_goals obtain ⟨p, hp, ht⟩ := bind_ok h
   · exact M p hp ht
   · exact L p hp ht
