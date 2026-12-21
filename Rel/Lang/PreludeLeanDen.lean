@@ -537,9 +537,36 @@ theorem rsplit_eq (n : Obj.one ⟶ Obj.long) : (rsplit n : A.L ⟶ A.L × A.L) =
     _ = ⟨π₁ ≫ π₂, π₂⟩ ≫ (𝟙 × perm) ≫ cor (R / ∋) := by rel_step [] (permRecip (A := A))
     _ ≤ (⟨π₁ ≫ π₂, π₂⟩ ≫ cor (R / ∋)) ≫ (𝟙 × perm) := by rel_step [] (corPerm (R : A ⟶ A))
 
+/-- **The fold `filter p` is the row `filter`**: both keep, in order, the elements in `p`'s domain. -/
+theorem filter_row (p : A ⟶ A) : (filter p : A.L ⟶ A.L) = Row.filter p := by
+  unfold filter snoc cat nil
+  rw [Prog.snocRow, Prog.nilGraph]
+  simp only [rel_den, rel_hom]
+  funext xs ys; apply propext
+  induction xs using List.reverseRecOn generalizing ys with
+  | nil =>
+    rw [Lang.foldDen_empty]
+    simp [Core.Rel.graph, flip]
+  | append_singleton xs x ih =>
+    rw [Lang.foldDen_snoc]; simp only [ih]
+    by_cases h : Lang.inDom p x
+    · simp [Core.Rel.graph, flip, h, List.filter_append, Lang.inDom]
+    · simp only [Lang.inDom, not_exists] at h
+      simp [Core.Rel.graph, flip, h, List.filter_append, Lang.inDom, eq_comm]
+
+/-- `catMaybes` at `long` is `catDen`: `plus` beside `0` is defined off the null alone. -/
+theorem catMaybes_long : (catMaybes : Obj.long.L ⟶ Obj.long.L) = Lang.catDen .i64 := by
+  unfold catMaybes Lang.catDen; rw [filter_row]; simp only [rel_den, rel_hom]
+  congr; funext _; congr; funext x; refine decide_eq_decide.2 ?_
+  constructor
+  · rintro ⟨b, -, c, ⟨⟨u, v⟩, ⟨rfl, _, _, hv⟩, hs⟩, -⟩; cases hv; exact ⟨c, (_, (0 : Int64)), ⟨rfl, rfl⟩, hs⟩
+  · rintro ⟨c, ⟨a, b⟩, ⟨ha, hb⟩, hs⟩
+    obtain rfl : x = a := ha; simp only [Core.Rel.graph] at hb; subst hb
+    exact ⟨x, rfl, c, ⟨(x, (0 : Int64)), ⟨rfl, (), trivial, rfl⟩, hs⟩, ⟨(x, (0 : Int64)), ⟨rfl, (), trivial, rfl⟩, hs⟩⟩
+
 /-- The row `sum` at `long` is the fold `sum`: a call to `sum` runs as the row, so its `den` meets `sumAt`. -/
 @[rel_den] theorem sumAt_long : Lang.sumAt Obj.long = sum := by
-  rw [Lang.sumAt, Lang.sumDen_fold (by decide)]; unfold sum; simp only [rel_den, rel_hom]
+  rw [Lang.sumAt, Lang.sumDen_fold (by decide), ← catMaybes_long]; unfold sum; congr 1; simp only [rel_den, rel_hom]
   funext xs w; apply propext; rw [Lang.foldDen_start, Lang.foldDen_start]
   refine exists_congr fun v => and_congr_left' ?_
   simp [Singleton.singleton, lit]; rfl
@@ -692,13 +719,12 @@ theorem filterSpec {p : A ⟶ A} (hp : p ≤ 𝟙) : (filter p : A.L ⟶ A.L) �
         exacts [⟨h, hx⟩, absurd ⟨_, rfl, _, hx, _, hx, rfl⟩ hn]
 
 
-/-- `sum` at `long` is the fold of `stepDen add` from `0`, which refuses a wrap or the null. -/
+/-- `sum` at `long` is the fold of `stepDen add` from `0` over the values, the null skipped (owner decision O); none
+    past a wrap. -/
 theorem sum_long_iff (l : List Int64) (t : Int64) :
-    (sum : Obj.long.L ⟶ Obj.long) l t ↔ Lang.foldDen (E := Obj.long) (V := Obj.long) (fun _ b => b = 0) (Lang.stepDen Kernel.Ew.add) l t := by
-  rw [← sumAt_long]
-  show Lang.sumDen .i64 l t ↔ _
-  rw [Lang.sumDen_fold (by decide)]
-  rfl
+    (sum : Obj.long.L ⟶ Obj.long) l t ↔ Lang.foldDen (E := Obj.long) (V := Obj.long) (fun _ b => b = 0)
+      (Lang.stepDen Kernel.Ew.add) (l.filter (· ≠ Alg.nul)) t := by
+  rw [← sumAt_long]; exact Lang.sumDen_long_iff l t
 
 /-- The sum of words not below `0`, as integers, is not below `0`. -/
 theorem toInt_sum_nonneg : ∀ {l : List Int64}, (∀ x ∈ l, 0 ≤ x.toInt) → 0 ≤ (l.map Int64.toInt).sum
@@ -1328,7 +1354,10 @@ private theorem sumIte {α : Type} (p : α → Bool) (xs : List α) (c : Int64) 
       cases p x <;> simp; omega
   have hnn : ∀ y ∈ xs.map (fun x => if p x then (1 : Int64) else 0), 0 ≤ y.toInt := by
     intro y hy; obtain ⟨x, -, rfl⟩ := List.mem_map.1 hy; split <;> decide
-  rw [sum_long_iff, foldSum_iff hnn, hs]
+  have hf : (xs.map fun x => if p x then (1 : Int64) else 0).filter (· ≠ Alg.nul) =
+      xs.map fun x => if p x then (1 : Int64) else 0 :=
+    List.filter_eq_self.2 fun y hy => by obtain ⟨x, -, rfl⟩ := List.mem_map.1 hy; split <;> decide
+  rw [sum_long_iff, hf, foldSum_iff hnn, hs]
 
 private theorem domIff {X Y : Obj} (T : X ⟶ Y) (x y : X.El) : dom T x y ↔ x = y ∧ ∃ w, T x w :=
   ⟨fun ⟨h, w, h1, _⟩ => ⟨h, w, h1⟩, fun ⟨h, w, h1⟩ => ⟨h, w, h1, h ▸ h1⟩⟩

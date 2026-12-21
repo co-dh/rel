@@ -35,6 +35,8 @@ def s : N × P ⟶ N := Row.sums x
 
 /--
 error: #rel_compile: `Rel.Lang.TestSums.sovf`: rel_program Rel.Lang.TestSums.prog.try: sovf: sums: i64 overflow at plus(9223372036854775807, 1)
+---
+error: #rel_compile: `Rel.Lang.TestSums.sovn`: rel_program Rel.Lang.TestSums.prog.try: sovn: sums: i64 overflow at plus(9223372036854775807, 1)
 -/
 #guard_msgs in
 #rel_compile prog
@@ -51,8 +53,10 @@ error: #rel_compile: `Rel.Lang.TestSums.sovf`: rel_program Rel.Lang.TestSums.pro
 #guard match (do pure (← Tab.sums (← prog.ovf)).toList) with
   | .error e => e == "sums: i64 overflow at plus(9223372036854775807, 1)"
   | .ok _ => false
--- a null before the step that would leave i64 drops the key's later rows instead: no error
-#guard (do pure (← Tab.sums (← prog.ovn)).toList).toOption == some [((0,0),9223372036854775807)]
+-- the null adds `0` (owner decision O, q's `sums 1 0N 2 = 1 1 3`), so the step after it still leaves i64: the error
+#guard match (do pure (← Tab.sums (← prog.ovn)).toList) with
+  | .error e => e == "sums: i64 overflow at plus(9223372036854775807, 1)"
+  | .ok _ => false
 -- `10^6` rows `(0, i) ↦ 1`, one key: the row count and the last sum, both `10^6`
 #guard (show Except String (Nat × Int64) from do
   let n : USize := 1000000
@@ -61,13 +65,11 @@ error: #rel_compile: `Rel.Lang.TestSums.sovf`: rel_program Rel.Lang.TestSums.pro
     Tab (.prod .long .long) .long)
   let some s := (ValsB.rowsImpl (A := .long) t.val).back? | throw "sums: no rows"
   pure (t.n.toNat, s)).toOption == some (1000000, 1000000)
--- the row on the kernel path (`kernRows`): `sone` as `one` above; `sgrp` key 0: −3, −3+4, 1+5; key 1: 7, 8; `sovn` as
--- `ovn` (`sovf` fails `#rel_compile` as `ovf` above); `snul` key 0: 1, then the null −2^63, so it and
--- key 0's later rows have no image; key 1: −6, −6+2
+-- the row on the kernel path (`kernRows`): `sone` as `one` above; `sgrp` key 0: −3, −3+4, 1+5; key 1: 7, 8; `sovf` and
+-- `sovn` fail `#rel_compile` as `ovf` and `ovn` above; `snul` key 0: 1, 1 (the null adds 0), 1+4; key 1: −6, −6+2
 #guard (prog.sone.map (·.toList.isPerm [((0, 0), 3), ((0, 1), 7), ((0, 3), 12), ((0, 7), 10)])).toOption == some true
 #guard (prog.sgrp.map (·.toList.isPerm [((0, 0), -3), ((0, 1), 1), ((0, 2), 6), ((1, 0), 7), ((1, 5), 8)])).toOption == some true
-#guard (prog.sovn.map (·.toList.isPerm [((0, 0), 9223372036854775807)])).toOption == some true
-#guard (prog.snul.map (·.toList.isPerm [((0, 0), 1), ((1, 0), -6), ((1, 4), -4)])).toOption == some true
+#guard (prog.snul.map (·.toList.isPerm [((0, 0), 1), ((0, 1), 1), ((0, 2), 5), ((1, 0), -6), ((1, 4), -4)])).toOption == some true
 -- key 0: 3, 3+4, 7+5; key 1: −2, −2+6, 4+9 at positions 2, 8, 9
 #guard (prog.s.map (·.toList.isPerm [((0, 0), 3), ((0, 1), 7), ((0, 3), 12), ((1, 2), -2), ((1, 8), 4), ((1, 9), 13)])).toOption == some true
 

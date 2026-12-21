@@ -706,13 +706,23 @@ theorem fsumDen_seed (u : QAtomicType) (a b : Obj.El (.prod (.atom .f64) (.atom 
       b.2 = QAtomicType.ofBits u 0 ∧ fwideDen u b.2 b.1 :=
   ⟨fun ⟨_, rfl, h, e⟩ => ⟨e.symm, e ▸ h⟩, fun ⟨e, h⟩ => ⟨_, rfl, e ▸ h, e.symm⟩⟩
 
+/-- `a` is in the domain of `T`: the test a row with a relation argument (`filter`, `takewhile`, `positions`, `asc`)
+    applies to an element. A test, not a relation, so its body is a predicate of points by nature. -/
+abbrev inDom {α β : Type} (T : _root_.Rel α β) (a : α) : Prop := ∃ b, T a b
+
+/-- **`catMaybes` at the atom `u`** (owner decision O, q's aggregates skip the null): the elements `plus` keeps beside
+    `0`, `filter(dom(⟨𝟙, ⊤ 0⟩ plus))`, so the null is dropped and every value kept, with no null constant named. -/
+noncomputable def catDen (u : QAtomicType) : _root_.Rel (Obj.El (.arr (.atom u))) (Obj.El (.arr (.atom u))) :=
+  open Classical in graph fun xs => xs.filter fun x =>
+    decide (inDom (rpair (𝟙 _) (graph fun _ => QAtomicType.ofBits u 0) ≫ stepAt u Ew.add) x)
+
 /-- **`⦇[0, plus]⦈` at the atom `u`**, the one fold `sum` and `sums` read: `fsumDen` at a float atom (one rule for
-    every float atom: added in `f64`, rounded once); at any other atom the left fold of `stepAt u add` from the word
-    `0` (exact at `i64`, none past a wrap or the null). -/
+    every float atom: added in `f64`, rounded once); at any other atom `catDen` then the left fold of `stepAt u add`
+    from the word `0` (owner decision O: the null skipped; exact at `i64`, none past a wrap). -/
 def sumDen : (u : QAtomicType) → _root_.Rel (Obj.El (.arr (.atom u))) (Obj.El (.atom u))
   | .f32 => fsumDen .f32
   | .f64 => fsumDen .f64
-  | u => foldDen (graph fun _ => QAtomicType.ofBits u 0) (stepAt u Ew.add)
+  | u => catDen u ≫ foldDen (graph fun _ => QAtomicType.ofBits u 0) (stepAt u Ew.add)
 
 /-- q's `sums` per key, `agg(dom(x) (𝟙 × ≥) dom(x), F(x) sumDen)` with `agg(R, f) = dom(R) Λ(R) f`: `(k, i)` to
     `sumDen u` of `x`'s values at `(k, j)`, `j ≤ i` ascending: none at or after a step `plus` refuses (a wrap, the
@@ -1008,9 +1018,6 @@ def ordRelDen (s : Bool) : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A) → _r
 /-- A row's meaning at its object variables `σ`, given its relation arguments' meanings. -/
 abbrev RowDen (c : RowCode) := (σ : List Obj) → List Sem → _root_.Rel (Obj.El (c.ty σ).1) (Obj.El (c.ty σ).2)
 
-/-- `a` is in the domain of `T`: the test a row with a relation argument (`filter`, `takewhile`, `positions`, `asc`)
-    applies to an element. A test, not a relation, so its body is a predicate of points by nature. -/
-abbrev inDom {α β : Type} (T : _root_.Rel α β) (a : α) : Prop := ∃ b, T a b
 
 /-- The rows `prefix`/`suffix`: the first/second component of a splitting of `xs` (`uncat`). -/
 def splitDen (s : Bool) (A : Type) : _root_.Rel (List A) (List A) :=

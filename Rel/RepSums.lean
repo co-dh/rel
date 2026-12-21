@@ -549,7 +549,8 @@ theorem _root_.Rel.Arr.get_ofBits {u : QAtomicType} (hu : u = .i64 ∨ u = .f32 
 theorem _root_.Rel.Lang.sumDen_nil {u : QAtomicType} (hu : u = .i64 ∨ u = .f32 ∨ u = .f64) (c : (Obj.atom u).El) :
     Lang.sumDen u [] c ↔ c = QAtomicType.ofBits u 0 := by
   rcases hu with rfl | hu
-  · exact Lang.foldDen_nil _ _ _
+  · show (∃ ys, Lang.catDen .i64 [] ys ∧ _) ↔ _
+    simp only [Lang.catDen_long, List.filter_nil, exists_eq_left]; exact Lang.foldDen_nil _ _ _
   obtain ⟨X, hX⟩ : ∃ X, fval u (QAtomicType.ofBits u 0) = some X := by rcases hu with rfl | rfl <;> exact ⟨_, rfl⟩
   have hsd : Lang.sumDen u = Lang.fsumDen u := by rcases hu with rfl | rfl <;> rfl
   rw [hsd]
@@ -563,7 +564,7 @@ theorem _root_.Rel.Lang.sumDen_nil {u : QAtomicType} (hu : u = .i64 ∨ u = .f32
 
 /-- **`sumTail`'s bad column holds no null**: at either type it is a `colMap .or` (`colMap_plain`). -/
 theorem sumTail_plain {what : String} {u : QAtomicType} {n : USize} {seg v bad : Enc} {W : Arr u n}
-    {ends : Option Enc} (h : Tab.sumTail what u n seg v ends = .ok (W, bad)) : hasNul bad = false := by
+    (h : Tab.sumTail what u n seg v = .ok (W, bad)) : hasNul bad = false := by
   cases u <;> simp only [Tab.sumTail, Tab.sumTailF, bind, Except.bind] at h
   all_goals (repeat' split at h)
   all_goals cases h
@@ -639,7 +640,7 @@ wrapped or met the null (`badWord_spec`, `Lang.sums_fold`); at a float atom one 
 theorem sumTail_fold {α : Type} [DecidableEq α] {what : String} {u : QAtomicType} {n : USize} {Kk : Nat → α}
     (hruns : ∀ a b c, a ≤ b → b ≤ c → c < n.toNat → Kk a = Kk c → Kk b = Kk a) {seg v bad : Enc} {W : Arr u n}
     (hsu : ∀ i < n.toNat, ((Enc.raw .u1 n seg)[i]?.getD 0 = 0 ↔ i ∉ firstsOf Kk n.toNat))
-    {ends : Option Enc} (h : Tab.sumTail what u n seg v ends = .ok (W, bad)) :
+    (h : Tab.sumTail what u n seg v = .ok (W, bad)) :
     (u = .i64 ∨ u = .f32 ∨ u = .f64) ∧ ∀ t (ht : t < n.toNat),
       ((Enc.raw .i64 n bad)[t]?.getD 0 = 0 ∨ (Enc.raw .i64 n bad)[t]?.getD 0 = 1) ∧ ∀ w : (Obj.atom u).El,
         Lang.sumDen u
@@ -651,6 +652,8 @@ theorem sumTail_fold {α : Type} [DecidableEq α] {what : String} {u : QAtomicTy
   case i64 =>
     simp only [Tab.sumTail, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨nn, hnn, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨vf, hvf, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨Ws, W2⟩, hr, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨sv, hsv, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨d, hd, h⟩ := h
@@ -659,23 +662,29 @@ theorem sumTail_fold {α : Type} [DecidableEq α] {what : String} {u : QAtomicTy
     rw [Except.bind_eq_ok'] at h; obtain ⟨sw, hsw, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨q2, hq2, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨ovf, hovf, h⟩ := h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨ev, hev, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨eW, heW, h⟩ := h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨o1, ho1, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨bad', hbad, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨Wa, hWa, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨⟩, -, h⟩ := h
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-    have hbw := badWord_spec hsv (colArr_ok hd) hsd hq1 hsw hq2 hovf heW hev ho1 hbad
+    have hbw := badWord_spec hnn hvf hsv (colArr_ok hd) hsd hq1 hsw hq2 hovf heW hbad
     have hW := (runScan_ok (op := .add) (fn := (· + ·)) (fun _ _ => rfl) (by decide) hruns hsu hz (kscanStream_ne (by decide) _ _ _) hr).2
-    have hF := Lang.sums_fold hruns (fun q => (Enc.raw .i64 n v)[q]?.getD 0) (fun q => (Enc.raw .i64 n Ws)[q]?.getD 0)
-      (fun q => (Enc.raw .i64 n bad')[q]?.getD 0) hW (fun t ht => (hbw t ht).2)
-    refine ⟨.inl rfl, fun t ht => ⟨(hbw t ht).1, fun w => ?_⟩⟩
+    have hF := Lang.sums_fold hruns (fun q => (Enc.raw .i64 n vf)[q]?.getD 0) (fun q => (Enc.raw .i64 n Ws)[q]?.getD 0)
+      (fun q => (Enc.raw .i64 n bad')[q]?.getD 0) hW (fun t ht => (hbw t ht).2.2)
+    refine ⟨.inl rfl, fun t ht => ⟨(hbw t ht).2.1, fun w => ?_⟩⟩
     have e := (colMap_raw (colArr_ok hWa)).2.2.2 t ht
     rw [colConst_raw hz, Array.getElem?_replicate, if_pos ht, Option.getD_some] at e
     simp only [Op.eval, Except.ok.injEq, UInt64.add_zero] at e
-    rw [Arr.get_i64, ← e]
-    exact hF t ht w
+    rw [Arr.get_i64, ← e, ← hF t ht w]
+    -- the null skipped (`catDen`) is the null read as `0` (`foldAdd_fill`), the column `vf` the run sums
+    have hL : ∀ L : List Nat, (∀ q ∈ L, q < n.toNat) →
+        (L.map fun q => QAtomicType.ofBits .i64 ((Enc.raw .i64 n v)[q]?.getD 0)).map
+          (fun x => if x = Alg.nul then 0 else x) = L.map fun q => ((Enc.raw .i64 n vf)[q]?.getD 0).toInt64 :=
+      fun L hL => by rw [List.map_map]; exact List.map_congr_left fun q hq => ((hbw q (hL q hq)).1).symm
+    show (∃ ys, Lang.catDen .i64 _ ys ∧ _) ↔ _
+    simp only [Lang.catDen_long, exists_eq_left]
+    refine (Lang.foldAdd_fill _ w).trans ?_
+    rw [hL _ (fun q hq => by simp at hq; omega)]
   case f32 =>
     simp only [Tab.sumTail, bind] at h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
@@ -835,8 +844,6 @@ theorem sumOn_holds {u : QAtomicType} {n : USize} {X : Vals (.arr (.atom u)) n} 
   rw [Except.bind_eq_ok'] at h; obtain ⟨a1, ha1, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨v, hv, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨seg, hseg, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-  rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨⟨W, bad⟩, hst, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨badC, hbadC, h⟩ := h
   rw [Except.bind_eq_ok'] at h; obtain ⟨L, hL, h⟩ := h
