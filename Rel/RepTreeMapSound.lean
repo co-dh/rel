@@ -19,8 +19,8 @@ open scoped Rel.Core.Rel
     (`Tm.CMap.den`, `PF.treeMapAlg_toEl`). -/
 theorem Lang.Tm.TreeMapBody.mu_den {k : Nat} {F F' : PF Obj true}
     {m : Tm (F.app fun _ => .fix F') (F'.app fun _ => .fix F')} {g : Tm (F.app fun _ => .one) (F'.app fun _ => .one)}
-    {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody k F F' m b) (c : Tm.CMap (.fix F') F F' m g) (ρ : Val)
-    (hl : b.AllCalls (Callee.Has ρ.δ)) (hlm : m.AllCalls (Callee.Has ρ.δ)) :
+    {D : Defs} {b : Tm (.fix F) (.fix F')} (e : Tm.TreeMapBody D k F F' m b) (c : Tm.CMap (.fix F') D F F' m g)
+    (ρ : Val) (hl : Callee.Tab ρ.δ D) :
     (Core.Rel.mu fun X => b.den (ρ.bind k X)) =
       foldRel (PF.treeMapAlg ((Core.Rel.graph (PF.shOf F))° ≫ g.den ρ ≫ Core.Rel.graph (PF.shOf F'))) := by
   have hH : (fun y w => (Tm.comp m (.alpha F' rfl)).den ρ (F.toEl y) w) = fun y w =>
@@ -32,10 +32,10 @@ theorem Lang.Tm.TreeMapBody.mu_den {k : Nat} {F F' : PF Obj true}
     constructor
     · rintro ⟨v', hm, u, hu, hw⟩
       subst hu
-      obtain ⟨h1, h2⟩ := (c.den ρ hlm y u).1 hm
+      obtain ⟨h1, h2⟩ := (c.den ρ hl y u).1 hm
       exact ⟨u, h1, h2, hw⟩
     · rintro ⟨v, h1, h2, rfl⟩
-      exact ⟨F'.toEl v, (c.den ρ hlm y v).2 ⟨h1, h2⟩, v, rfl, rfl⟩
+      exact ⟨F'.toEl v, (c.den ρ hl y v).2 ⟨h1, h2⟩, v, rfl, rfl⟩
   rw [foldRel_iff]
   exact congrArg Core.Rel.mu (funext fun X => (e.den ρ X hl).trans (by rw [hH]))
 
@@ -97,9 +97,9 @@ theorem GenK.treeMap_sound {F F' : PF Obj true} {r : Rel (F.app fun _ => .one) (
           exact ⟨fun ⟨_, _, h⟩ => h, fun h => ⟨i, rfl, h⟩⟩
 
 /-- **`Tm.treeMapGen` reads back `WF`** where `code` and `other` do (`GenK.treeMap_wf`). -/
-theorem Lang.Tm.treeMapGen_wf {k : Nat} {A B : Obj} {b : Tm A B}
-    {code : {C D : Obj} → (s : Tm C D) → s.size < b.size → Rel C D} {other : Rel A B}
-    (hc : ∀ {C D : Obj} (s : Tm C D) hs, (code s hs).Wf) (wo : other.Wf) : (Tm.treeMapGen k b code other).Wf := by
+theorem Lang.Tm.treeMapGen_wf {D : Defs} {hw : Defs.wf D = true} {k : Nat} {A B : Obj} {b : Tm A B}
+    {code : {C E : Obj} → (s : Tm C E) → s.sizeW (Defs.size D) < b.sizeW (Defs.size D) → Rel C E} {other : Rel A B}
+    (hc : ∀ {C E : Obj} (s : Tm C E) hs, (code s hs).Wf) (wo : other.Wf) : (Tm.treeMapGen D hw k b code other).Wf := by
   unfold Tm.treeMapGen
   split
   · next F F' hA hB _ g c t _ => subst hA hB; exact GenK.treeMap_wf (hc _ _) wo

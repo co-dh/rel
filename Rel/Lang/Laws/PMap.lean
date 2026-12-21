@@ -94,52 +94,64 @@ theorem Prim.mapAt_den (r : Prim) {A B : Obj} (h : r.mapAt A B = true) :
     · cases h
   · cases h
 
-/-- Each point of a map's source has one image; the recursion behind `Tm.isMap_den`, under every `ρ` whose table holds
-    every call's entry, since a call reads its entry, the body under its own arguments. -/
-theorem Tm.isMap_one : {A B : Obj} → (t : Tm A B) → t.isMap = true → ∀ ρ, t.AllCalls (Callee.Has ρ.δ) →
-    ∀ a, ∃ b, t.den ρ a b ∧ ∀ b', t.den ρ a b' → b' = b
-  | _, _, .id, _, _, _, a => ⟨a, rfl, fun _ h => h.symm⟩
-  | _, _, .outl, _, _, _, a => ⟨a.1, rfl, fun _ h => h⟩
-  | _, _, .outr, _, _, _, a => ⟨a.2, rfl, fun _ h => h⟩
-  | _, _, .pi .., _, _, _, _ => ⟨_, rfl, fun _ h => h⟩
-  | _, _, .inl, _, _, _, a => ⟨.inl a, rfl, fun _ h => h⟩
-  | _, _, .inr, _, _, _, a => ⟨.inr a, rfl, fun _ h => h⟩
-  | _, _, .alpha F h, _, _, _, a => by
+/-- Each point of a map's source has one image; the recursion behind `Tm.isMap_den`, under every `ρ` that reads each
+    key `m` passes as a map (`Defs.isMap_one`: a call reads its entry, the body under its own arguments). -/
+theorem Tm.isMap_one {m : Calls fun _ _ => Bool} (ρ : Val)
+    (hm : ∀ c os A B, m c os A B = true → ∀ a, ∃ b, ρ.δ c os [] A B a b ∧ ∀ b', ρ.δ c os [] A B a b' → b' = b) :
+    {A B : Obj} → (t : Tm A B) → t.isMap m = true → ∀ a, ∃ b, t.den ρ a b ∧ ∀ b', t.den ρ a b' → b' = b
+  | _, _, .id, _, a => ⟨a, rfl, fun _ h => h.symm⟩
+  | _, _, .outl, _, a => ⟨a.1, rfl, fun _ h => h⟩
+  | _, _, .outr, _, a => ⟨a.2, rfl, fun _ h => h⟩
+  | _, _, .pi .., _, _ => ⟨_, rfl, fun _ h => h⟩
+  | _, _, .inl, _, a => ⟨.inl a, rfl, fun _ h => h⟩
+  | _, _, .inr, _, a => ⟨.inr a, rfl, fun _ h => h⟩
+  | _, _, .alpha F h, _, a => by
     subst h
     obtain ⟨x, hx⟩ := F.toEl_surj a
     refine ⟨F.alpha x, ⟨x, hx.symm, rfl⟩, fun _ ⟨y, hy, e⟩ => ?_⟩
     exact e.trans (congrArg F.alpha (F.toEl_injective (hy.symm.trans hx.symm)))
-  | _, _, .prim r, h, _, _, a => by
+  | _, _, .prim r, h, a => by
     obtain ⟨simple, entire⟩ := r.mapAt_den h
     obtain ⟨b, hb, -⟩ := entire a a rfl
     exact ⟨b, hb, fun b' hb' => (simple b b' ⟨a, hb, hb'⟩ : b = b').symm⟩
-  | _, _, .comp R S, h, ρ, hl, a => by
+  | _, _, .comp R S, h, a => by
     simp only [Tm.isMap, Bool.and_eq_true] at h
-    obtain ⟨b, hb, ub⟩ := R.isMap_one h.1 ρ hl.1 a
-    obtain ⟨c, hc, uc⟩ := S.isMap_one h.2 ρ hl.2 b
+    obtain ⟨b, hb, ub⟩ := Tm.isMap_one ρ hm R h.1 a
+    obtain ⟨c, hc, uc⟩ := Tm.isMap_one ρ hm S h.2 b
     exact ⟨c, ⟨b, hb, hc⟩, fun _ ⟨b', hb', hc'⟩ => uc _ (ub b' hb' ▸ hc')⟩
-  | _, _, .pair R S, h, ρ, hl, a => by
+  | _, _, .pair R S, h, a => by
     simp only [Tm.isMap, Bool.and_eq_true] at h
-    obtain ⟨b, hb, ub⟩ := R.isMap_one h.1 ρ hl.1 a
-    obtain ⟨c, hc, uc⟩ := S.isMap_one h.2 ρ hl.2 a
+    obtain ⟨b, hb, ub⟩ := Tm.isMap_one ρ hm R h.1 a
+    obtain ⟨c, hc, uc⟩ := Tm.isMap_one ρ hm S h.2 a
     exact ⟨(b, c), ⟨hb, hc⟩, fun p ⟨h1, h2⟩ => Prod.ext (ub _ h1) (uc _ h2)⟩
-  | _, _, .call ks c cv os b, h, ρ, hl, a => by
-    rw [(Tm.call_den hl.1).1]; exact b.isMap_one h ⟨(Val.args ks []).v, ρ.δ⟩ hl.2 a
+  | _, _, .call c _ os, h, a => hm c os _ _ h a
+
+/-- **`Defs.isMap` is sound**: where `δ` reads each entry of `D` as its body, a key it passes reads a map
+    (`Tm.isMap_one` on the entry's body, its calls by the entries after it). -/
+theorem Defs.isMap_one {δ : Callee} {D : Defs} (hD : Callee.Tab δ D) :
+    ∀ c os A B, Defs.isMap D c os A B = true → ∀ a, ∃ b, δ c os [] A B a b ∧ ∀ b', δ c os [] A B a b' → b' = b :=
+  Defs.read_ind (D := D) (z := fun _ _ => false) (f := fun e m => e.t.isMap m)
+    (fun c os A B v => v = true → ∀ a, ∃ b, δ c os [] A B a b ∧ ∀ b', δ c os [] A B a b' → b' = b)
+    (fun _ _ _ _ h => by cases h)
+    fun ⟨c, os, ks, A, B, t⟩ he m hm h => by
+      rw [hD _ he []]; exact Tm.isMap_one ⟨(Val.args ks []).v, δ⟩ hm t h
 
 /-- **`Tm.isMap` is sound**: a term it accepts denotes a map, simple (`f° f ≤ 𝟙`) and entire (`𝟙 ≤ f f°`). -/
-theorem Tm.isMap_den {A B : Obj} (t : Tm A B) (h : t.isMap = true) (ρ : Val) (hl : t.AllCalls (Callee.Has ρ.δ)) :
+theorem Tm.isMap_den {m : Calls fun _ _ => Bool} {A B : Obj} (t : Tm A B) (h : t.isMap m = true) (ρ : Val)
+    (hm : ∀ c os A B, m c os A B = true → ∀ a, ∃ b, ρ.δ c os [] A B a b ∧ ∀ b', ρ.δ c os [] A B a b' → b' = b) :
     (t.den ρ)° ≫ t.den ρ ≤ 𝟙 _ ∧ 𝟙 _ ≤ t.den ρ ≫ (t.den ρ)° :=
   ⟨fun _ _ ⟨a, h1, h2⟩ => by
-      obtain ⟨_, -, u⟩ := t.isMap_one h ρ hl a; exact (u _ h1).trans (u _ h2).symm,
-    fun a _ e => by obtain ⟨b, hb, -⟩ := t.isMap_one h ρ hl a; exact e ▸ ⟨b, hb, hb⟩⟩
+      obtain ⟨_, -, u⟩ := Tm.isMap_one ρ hm t h a; exact (u _ h1).trans (u _ h2).symm,
+    fun a _ e => by obtain ⟨b, hb, -⟩ := Tm.isMap_one ρ hm t h a; exact e ▸ ⟨b, hb, hb⟩⟩
 
 /-- **The fusion `P(f) ↦ E(f)`**: where `Tm.isMap f`, the Egli-Milner relator of `f` on sets is the term
     `elems Λ(∋ f) elems°`, which runs (`Tm.E_den`). -/
-theorem Tm.pMap_den {A B : Obj} (f : Tm A B) (h : f.isMap = true) (ρ : Val) (hl : f.AllCalls (Callee.Has ρ.δ)) :
+theorem Tm.pMap_den {m : Calls fun _ _ => Bool} {A B : Obj} (f : Tm A B) (h : f.isMap m = true) (ρ : Val)
+    (hm : ∀ c os A B, m c os A B = true → ∀ a, ∃ b, ρ.δ c os [] A B a b ∧ ∀ b', ρ.δ c os [] A B a b' → b' = b) :
     (elemsDen ≫ memDen) ≫ f.den ρ / elemsDen ≫ memDen ⊓
         ((elemsDen ≫ memDen) ≫ (f.den ρ)° / elemsDen ≫ memDen)° =
       (Tm.comp (.prim elemsRow : Tm (.set A) (.arr A))
         (.comp (.lam (.comp .mem f)) (.conv (.prim elemsRow : Tm (.set B) (.arr B))))).den ρ := by
-  simp only [Tm.den, Prim.den_elemsRow]; exact pMapDen _ (f.isMap_den h ρ hl).1 (f.isMap_den h ρ hl).2
+  simp only [Tm.den, Prim.den_elemsRow]; exact pMapDen _ (f.isMap_den h ρ hm).1 (f.isMap_den h ρ hm).2
 
 end Rel.Lang

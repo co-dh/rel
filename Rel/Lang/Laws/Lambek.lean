@@ -229,7 +229,7 @@ theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B
       (PF.map PF.tmAlg F fun _ => R).den ρ' (F.toEl s) v ↔ ∃ y, v = F.toEl y ∧ F.mapDen (R.den ρ') s y :=
     fun R ρ' s v => ⟨fun hv => let ⟨y, hy⟩ := F.toEl_surj v; ⟨y, hy.symm, (F.map_den R ρ' s y).1 (hy ▸ hv)⟩,
       fun ⟨y, hy, hm⟩ => hy ▸ (F.map_den R ρ' s y).2 hm⟩
-  have hh : h.den (ρ.bind j Y) = h.den ρ := (h.den_congr _ _ (fun _ _ => by rfl) fun i hi => Val.bind_ne fun e => by
+  have hh : h.den (ρ.bind j Y) = h.den ρ := (h.den_congr _ _ _ (Tm.callAll_true _) (fun _ _ _ _ _ _ => by rfl) fun i hi => Val.bind_ne fun e => by
     subst e; simp [hi] at hj).1
   have hv : (Tm.var j : Tm (.fix F) B).den (ρ.bind j Y) = Y := Val.bind_apply ρ j Y rfl rfl
   funext t b

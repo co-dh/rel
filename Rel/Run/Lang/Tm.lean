@@ -307,6 +307,21 @@ theorem Defs.wf_mem : ∀ {D : Defs}, Defs.wf D = true → ∀ {e : Entry}, e �
     · exact Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ hw'.1.2
     · exact Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ (Defs.wf_mem hw'.2 h)
 
+/-- **A per-entry reading keeps a property of its keys**: `Q` at a key no entry has (`z`), and at each entry's key given
+    `Q` at every key of the reading its body's calls read: the induction every soundness of a `Defs.read` pass runs. -/
+theorem Defs.read_ind {β : Obj → Obj → Type} {z : (A B : Obj) → β A B} {f : (e : Entry) → Calls β → β e.A e.B}
+    (Q : Calls fun A B => β A B → Prop) (hz : ∀ c os A B, Q c os A B (z A B)) :
+    ∀ {D : Defs}, (∀ e ∈ D, ∀ m : Calls β, (∀ c os A B, Q c os A B (m c os A B)) → Q e.c e.os e.A e.B (f e m)) →
+    ∀ c os A B, Q c os A B (Defs.read z f D c os A B)
+  | [], _, c, os, A, B => hz c os A B
+  | e :: ds, hf, c, os, A, B => by
+    have ih := Defs.read_ind Q hz (D := ds) fun e' h => hf e' (List.mem_cons_of_mem _ h)
+    simp only [Defs.read]
+    split
+    · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact hf e List.mem_cons_self _ ih
+    · exact ih c os A B
+
 /-- A key `ds` has is not `e`'s where `e :: ds` is `wf`. -/
 theorem Defs.wf_ne {e : Entry} {ds : Defs} (hw : Defs.wf (e :: ds) = true) {c : Lean.Name} {os : List Obj} {A B : Obj}
     (h : Defs.has ds c os A B = true) : ¬(e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B) := by

@@ -25,38 +25,55 @@ open Rel.Core.Rel hiding inl inr junc
 
 /-- **`asc` on a coreflexive `T` means the numbering of its set** (`Tm.AscFn`): the row by its symbol
     (`Prim.den_ascRow`), the prelude's `iasc(T) T` by `iascDen_corefl`. -/
-theorem Tm.AscFn.argDen {B : Obj} {f : Tm .long B} (hf : Tm.AscFn f) (ρ : Val) (hl : f.AllCalls (Callee.Has ρ.δ))
+theorem Tm.AscFn.argDen {D : Defs} {B : Obj} {f : Tm .long B} (hf : Tm.AscFn D f) (ρ : Val) (hl : Callee.Tab ρ.δ D)
     {T : _root_.Rel B.El B.El} (hT : ∀ a b, T a b → a = b) : f.argDen ρ [⟨B, B, T⟩] = ascDen B fun b => ∃ c, T b c := by
   cases hf with
   | row ha => simp only [Tm.argDen]; rw [Prim.den_of_sym ha.1 ha.2, Prim.den_ascRow]
-  | @call i k _ _ _ hi =>
+  | @call i k _ _ _ _ hi hf =>
     have hk : Val.args [k] [⟨B, B, T⟩] k B B = T := by simp [Val.args, Val.bind]
-    simp only [Tm.argDen]; rw [hl.1 [⟨B, B, T⟩]]
+    rw [(Tm.call_den (hl _ (Defs.find?_mem hf))).2]
     simp only [Tm.den, Tm.argDen, hk]
     rw [Prim.den_of_sym hi.1 hi.2, Prim.den_iascRow, ← iascDen_corefl hT]; rfl
 
 /-- **A `Tm.Corefl` term means a coreflexive** in every valuation: `dom`, `ran`, `pull` are `𝟙 ∩ …` (`Prim.den_domRow`,
-    `Prim.den_ranRow`, `Prim.den_pullRow`), and a meet, difference, join or call of coreflexives is one. -/
-theorem Tm.Corefl.den {B : Obj} {t : Tm B B} (h : Tm.Corefl t) :
-    ∀ ρ, t.AllCalls (Callee.Has ρ.δ) → ∀ a b, t.den ρ a b → a = b := by
+    `Prim.den_ranRow`, `Prim.den_pullRow`), and a meet, difference, join of coreflexives is one, and a call where `ρ`
+    reads each key `cf` passes as one (`Defs.corefl_den`). -/
+theorem Tm.Corefl.den {cf : Calls fun _ _ => Bool} {B : Obj} {t : Tm B B} (h : Tm.Corefl cf t) (ρ : Val)
+    (hcf : ∀ c os B, cf c os B B = true → ∀ a b, ρ.δ c os [] B B a b → a = b) : ∀ a b, t.den ρ a b → a = b := by
   induction h with
-  | id => exact fun _ _ _ _ h => h
-  | dom hd => intro ρ _; simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hd.1 hd.2, Prim.den_domRow]; exact fun _ _ h => h.1
-  | ran hr => intro ρ _; simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hr.1 hr.2, Prim.den_ranRow]; exact fun _ _ h => h.1
-  | pull hp =>
-    intro ρ _; simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hp.1 hp.2, Prim.den_pullRow]; exact fun _ _ h => h.1
-  | meetL _ ih => exact fun ρ hl a b h => ih ρ hl.1 a b h.1
-  | meetR _ ih => exact fun ρ hl a b h => ih ρ hl.2 a b h.2
-  | diff _ ih => exact fun ρ hl a b h => ih ρ hl.1 a b h.1
-  | join _ _ ihR ihS => exact fun ρ hl a b h => h.elim (ihR ρ hl.1 a b) (ihS ρ hl.2 a b)
-  | @call ks _ _ _ _ _ ih =>
-    exact fun ρ hl a b h => ih ⟨(Val.args ks []).v, ρ.δ⟩ hl.2 a b (by rw [(Tm.call_den hl.1).1] at h; exact h)
+  | id => exact fun _ _ h => h
+  | dom hd => simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hd.1 hd.2, Prim.den_domRow]; exact fun _ _ h => h.1
+  | ran hr => simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hr.1 hr.2, Prim.den_ranRow]; exact fun _ _ h => h.1
+  | pull hp => simp only [Tm.den, Tm.argDen]; rw [Prim.den_of_sym hp.1 hp.2, Prim.den_pullRow]; exact fun _ _ h => h.1
+  | meetL _ ih => exact fun a b h => ih a b h.1
+  | meetR _ ih => exact fun a b h => ih a b h.2
+  | diff _ ih => exact fun a b h => ih a b h.1
+  | join _ _ ihR ihS => exact fun a b h => h.elim (ihR a b) (ihS a b)
+  | call h => exact hcf _ _ _ h
+
+/-- **`Defs.corefl` is sound**: where `δ` reads each entry of `D` as its body, a key it passes reads a coreflexive
+    (`Tm.Corefl.den` on the entry's body, its calls by the entries after it). -/
+theorem Defs.corefl_den {δ : Callee} {D : Defs} (hD : Callee.Tab δ D) :
+    ∀ c os B, Defs.corefl D c os B B = true → ∀ a b, δ c os [] B B a b → a = b := by
+  have := Defs.read_ind (D := D) (z := fun _ _ => false)
+    (f := fun e cf => if h : e.A = e.B then ((h ▸ e.t : Tm e.B e.B).corefl? cf).isSome else false)
+    (fun c os A B v => v = true → ∃ h : A = B, ∀ a b, δ c os [] A B a b → h ▸ a = b) (fun _ _ _ _ h => by cases h)
+    (fun ⟨c, os, ks, A, B, t⟩ he m hm => by
+      dsimp only; split
+      · rename_i h; subst h; intro hs
+        obtain ⟨⟨hc⟩, -⟩ := Option.isSome_iff_exists.1 hs
+        refine ⟨rfl, fun a b hab => ?_⟩
+        rw [hD _ he []] at hab
+        exact hc.den _ (fun c os B hk a b h => by obtain ⟨e, hh⟩ := hm c os B B hk; cases e; exact hh a b h) a b hab
+      · intro h; cases h)
+  intro c os B hk a b h
+  obtain ⟨e, hh⟩ := this c os B B hk; cases e; exact hh a b h
 
 /-- **`innerJoin`'s body means its definition** `asc(ran(⟨𝟙, X A (Y B)°⟩)) ⟨π₁ X, π₂ Y⟩` with `A`, `B`, `X`, `Y` bound at
     `ka`, `kb`, `kx`, `ky`: each row by its symbol (`Prim.den_of_sym`), each variable read back where it was bound. -/
-theorem Tm.JoinBody.den {B D K : Obj} {ka kb kx ky : Nat} {b : Tm .long (.prod B D)}
-    (hb : Tm.JoinBody (K := K) ka kb kx ky b) (Aa : _root_.Rel B.El K.El) (Bb : _root_.Rel D.El K.El)
-    (X : _root_.Rel Obj.long.El B.El) (Y : _root_.Rel Obj.long.El D.El) (δ : Callee) (hl : b.AllCalls (Callee.Has δ)) :
+theorem Tm.JoinBody.den {Dd : Defs} {B D K : Obj} {ka kb kx ky : Nat} {b : Tm .long (.prod B D)}
+    (hb : Tm.JoinBody Dd (K := K) ka kb kx ky b) (Aa : _root_.Rel B.El K.El) (Bb : _root_.Rel D.El K.El)
+    (X : _root_.Rel Obj.long.El B.El) (Y : _root_.Rel Obj.long.El D.El) (δ : Callee) (hl : Callee.Tab δ Dd) :
     b.den ⟨(Val.args [ka, kb, kx, ky] [⟨B, K, Aa⟩, ⟨D, K, Bb⟩, ⟨.long, B, X⟩, ⟨.long, D, Y⟩]).v, δ⟩ =
       ascDen (.prod .long .long) (fun p => ∃ c, (𝟙 _ ⊓ (rpair (𝟙 _) ((X ≫ Aa) ≫ (Y ≫ Bb)°))° ≫
         (rpair (𝟙 _) ((X ≫ Aa) ≫ (Y ≫ Bb)°))°°) p c) ≫ rpair (graph Prod.fst ≫ X) (graph Prod.snd ≫ Y) := by
@@ -70,7 +87,7 @@ theorem Tm.JoinBody.den {B D K : Obj} {ka kb kx ky : Nat} {b : Tm .long (.prod B
   have vy : Val.args [ka, kb, kx, ky] [⟨B, K, Aa⟩, ⟨D, K, Bb⟩, ⟨.long, B, X⟩, ⟨.long, D, Y⟩] ky .long D = Y := by
     simp [Val.args, Val.bind, Ne.symm h3, Ne.symm h5, Ne.symm h6]
   simp only [Tm.den, Tm.argDen, va, vb, vx, vy]
-  rw [Prim.den_of_sym hr.1 hr.2, Prim.den_ranRow, hs.argDen _ hl.1.1 fun _ _ h => h.1]
+  rw [Prim.den_of_sym hr.1 hr.2, Prim.den_ranRow, hs.argDen _ hl fun _ _ h => h.1]
 
 /-- A word read as an `Int64` that is `Int64.ofNat r`, `r < 2^63`, has `toNat` `r`. -/
 theorem toInt64_eq_ofNat {u : UInt64} {r : Nat} (hr : r < 2 ^ 63) (h : u.toInt64 = Int64.ofNat r) : u.toNat = r := by

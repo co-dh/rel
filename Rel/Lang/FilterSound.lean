@@ -203,17 +203,21 @@ theorem Surv.narrow_spec {n : USize} {s s' : Surv} {mo : Option Enc} (hs : Surv.
         rw [hoe, (Verify.wordsFoR_nul _ _ (by rw [Array.size_map, his])).2.1]
       exact ⟨⟨k1, k2, by simp [Surv.list, Surv.len, hos], fun _ _ e => by cases e; exact Verify.kgather_noNul ho hpN⟩, k3⟩
 
-/-- **`Tm.filt?` runs `t` on the survivors `s`**: its mask words are `0`/`1`, and `t` relates row `i`, survivor
-`j`, to `b` exactly where the mask keeps survivor `j` (`none` keeps every one) and `b` is the answer's row `i`. -/
-theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
-    ∀ {f : (n : USize) → Vals A n → Surv → Except String (Vals B n × Option Enc)}, t.filt? = some f →
-    ∀ {n : USize} (x : Vals A n) (s : Surv) {y : Vals B n} {mo : Option Enc}, f n x s = .ok (y, mo) →
-      (Surv.list n s).length = (Surv.len n s).toNat →
-      (∀ m, mo = some m → ∀ j < (Surv.len n s).toNat, (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 < 2) ∧
-      ∀ (ρ : Val), t.AllCalls (Callee.Has ρ.δ) → ∀ (j : Nat) (i : Fin n.toNat), (Surv.list n s)[j]? = some i.1 →
-        ∀ b, (t.den ρ (x.row i) b ↔
-        (mo.elim True fun m => (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 ≠ 0) ∧ y.row i = b) := by
-  induction A, B, t using Tm.filt?.induct
+/-- **`f` runs `R` on the survivors `s`**: its mask words are `0`/`1`, and `R` relates row `i`, survivor `j`, to `b`
+    exactly where the mask keeps survivor `j` (`none` keeps every one) and `b` is the answer's row `i`. -/
+def FiltFn.Spec {A B : Obj} (f : FiltFn A B) (R : _root_.Rel A.El B.El) : Prop :=
+  ∀ {n : USize} (x : Vals A n) (s : Surv) {y : Vals B n} {mo : Option Enc}, f n x s = .ok (y, mo) →
+    (Surv.list n s).length = (Surv.len n s).toNat →
+    (∀ m, mo = some m → ∀ j < (Surv.len n s).toNat, (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 < 2) ∧
+    ∀ (j : Nat) (i : Fin n.toNat), (Surv.list n s)[j]? = some i.1 →
+      ∀ b, (R (x.row i) b ↔ (mo.elim True fun m => (Enc.raw .i64 (Surv.len n s) m)[j]?.getD 0 ≠ 0) ∧ y.row i = b)
+
+/-- **`Tm.filt?` runs `t` on the survivors** (`FiltFn.Spec` at `⟦t⟧`), where `ρ` reads the table's entries as their
+    bodies and each call's filter `fm` runs its key's relation (`Defs.filt_spec`). -/
+theorem Tm.filt?_spec {D : Defs} {hw : Defs.wf D = true} {fm : Calls fun A B => Option (FiltFn A B)} (ρ : Val)
+    (hl : Callee.Tab ρ.δ D) (hfm : ∀ c os A B g, fm c os A B = some g → FiltFn.Spec g (ρ.δ c os [] A B)) {A B : Obj}
+    (t : Tm A B) : ∀ {f : FiltFn A B}, t.filt? D hw fm = some f → f.Spec (t.den ρ) := by
+  induction t using Tm.filt?.induct
   case case1 R S ihR ihS =>
     intro f h n x s y mo hf hs
     rw [Tm.filt?] at h
@@ -227,15 +231,15 @@ theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
     obtain ⟨hR0, hR⟩ := ihR h₁ x s hf₁ hs
     obtain ⟨hS0, hS⟩ := ihS h₂ y₁ s hg hs
     obtain ⟨h0, hm⟩ := maskAnd_spec hR0 hS0 hma
-    refine ⟨h0, fun ρ hl j i hj c => ?_⟩
+    refine ⟨h0, fun j i hj c => ?_⟩
     rw [hm j (hs ▸ (List.getElem?_eq_some_iff.1 hj).1)]
     constructor
     · rintro ⟨b, hb, hc⟩
-      obtain ⟨b1, rfl⟩ := (hR ρ hl.1 j i hj b).1 hb
-      obtain ⟨b2, rfl⟩ := (hS ρ hl.2 j i hj c).1 hc
+      obtain ⟨b1, rfl⟩ := (hR j i hj b).1 hb
+      obtain ⟨b2, rfl⟩ := (hS j i hj c).1 hc
       exact ⟨⟨b1, b2⟩, rfl⟩
     · rintro ⟨⟨b1, b2⟩, rfl⟩
-      exact ⟨_, (hR ρ hl.1 j i hj _).2 ⟨b1, rfl⟩, (hS ρ hl.2 j i hj _).2 ⟨b2, rfl⟩⟩
+      exact ⟨_, (hR j i hj _).2 ⟨b1, rfl⟩, (hS j i hj _).2 ⟨b2, rfl⟩⟩
   case case2 r S ihS =>
     intro f h n x s y mo hf hsl
     rw [Tm.filt?] at h
@@ -256,28 +260,25 @@ theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
         clear hf
         cases w
         rename_i a T b u r' hS hT hu hr ha hb hn hcl
-        have hTd : ∀ ρ : Val, T.AllCalls (Callee.Has ρ.δ) → ∀ (p q : Int64), T.den ρ p q ↔ p < q := fun ρ hlT p q => by
-          rw [hT.den hlT]; simp only [Tm.den, Tm.argDen]
-          rw [Prim.den_of_sym hr.1 hr.2, Prim.den_cmpRelRow, hu.den (hT.allCalls hlT).2]
+        have hTd : ∀ (p q : Int64), T.den ρ p q ↔ p < q := fun p q => by
+          rw [hT.den hl]; simp only [Tm.den, Tm.argDen]
+          rw [Prim.den_of_sym hr.1 hr.2, Prim.den_cmpRelRow, hu.den hl]
           simp [ltDen_iff, Tm.den, ltAt]
         have hc0 := Arr.read_sound _ _ hc
         have hR : ∀ w', (∃ e, rep R w' e) ↔ w' = c := fun w' => by
           constructor
           · rintro ⟨e, j, hj, -⟩; rw [← hj, hc0]; exact congrArg R.key.get (Fin.ext (by omega))
           · rintro rfl; exact ⟨R.val.row ⟨0, by omega⟩, ⟨0, by omega⟩, hc0.symm, rfl⟩
-        have hSd : ∀ ρ : Val, S.AllCalls (Callee.Has ρ.δ) → ∀ (v : Int64), (∃ e, S.den ρ v e) ↔
-            if lt then c < v else v < c := fun ρ hlS v => by
-          have hab := hS.allCalls hlS
+        have hSd : ∀ (v : Int64), (∃ e, S.den ρ v e) ↔ if lt then c < v else v < c := fun v => by
           have hac : (∃ e, S.den ρ v e) ↔ a.den ρ v c := by
-            simp only [hS.den hlS, Tm.den, hb.den hab.2]
+            simp only [hS.den hl, Tm.den, hb.den hl]
             constructor
             · rintro ⟨e, w', h1, h2⟩; exact (hR w').1 ⟨e, h2⟩ ▸ h1
             · intro h; obtain ⟨e, he⟩ := (hR c).2 rfl; exact ⟨e, c, h, he⟩
           rw [hac]
           rcases ha with ⟨rfl, a', h1, h2⟩ | ⟨rfl, h1⟩
-          · have hla' := h1.allCalls hab.1
-            simp only [h1.den hab.1, Tm.den, h2.den hla', if_true]; exact hTd ρ (h2.allCalls hla') c v
-          · simp only [h1.den hab.1, Bool.false_eq_true, if_false]; exact hTd ρ (h1.allCalls hab.1) v c
+          · simp only [h1.den hl, Tm.den, h2.den hl, if_true]; exact hTd c v
+          · simp only [h1.den hl, Bool.false_eq_true, if_false]; exact hTd v c
         -- the mask of a column `v` of `K` rows: word `j` is the test of `v`'s row `j`
         have hcol : ∀ {K : USize} (v : Arr .i64 K) {m : Enc}, colMap .first K v.enc v.enc .i64 .i64 []
             [(if lt then .lt else .gt, c.toUInt64)] = .ok m → ∀ j (hj : j < K.toNat),
@@ -317,43 +318,56 @@ theorem Tm.filt?_spec {A B : Obj} (t : Tm A B) :
             simp only [Surv.len]
             rw [(hcol v hm j hjk).1, hrow]; rfl
         obtain ⟨m, rfl, rfl, h01, hb⟩ := hbit
-        refine ⟨fun m' hm' j hj => ?_, fun ρ hl j i hj b' => ?_⟩
+        refine ⟨fun m' hm' j hj => ?_, fun j i hj b' => ?_⟩
         · cases hm'; exact h01 j hj
-        · rw [hden, hSd ρ hl.2]; simp only [Option.elim]; rw [hb j i hj]
+        · rw [hden, hSd]; simp only [Option.elim]; rw [hb j i hj]
           exact ⟨fun ⟨e, h⟩ => ⟨h, e⟩, fun ⟨h, e⟩ => ⟨e, h⟩⟩
       · rename_i hcl
         obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
         obtain ⟨⟨z, m⟩, hz, hf⟩ := GenK.bind_ok hf
         simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
         obtain ⟨h0, hS⟩ := ihS hg x s hz hsl
-        exact ⟨h0, fun ρ hl j i hj b => by simp only [hden, hS ρ hl.2 j i hj]; simp [and_comm, eq_comm]⟩
+        exact ⟨h0, fun j i hj b => by simp only [hden, hS j i hj]; simp [and_comm, eq_comm]⟩
     · obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
       obtain ⟨⟨z, m⟩, hz, hf⟩ := GenK.bind_ok hf
       simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
       obtain ⟨h0, hS⟩ := ihS hg x s hz hsl
-      exact ⟨h0, fun ρ hl j i hj b => by simp only [hden, hS ρ hl.2 j i hj]; simp [and_comm, eq_comm]⟩
-  case case3 b hb ihb =>
-    intro f h n x s y mo hf hs
-    rw [Tm.filt?, if_pos hb] at h
-    obtain ⟨h0, hr⟩ := ihb h x s hf hs
-    exact ⟨h0, fun ρ hl j i hj c => by rw [(Tm.call_den hl.1).1]; exact hr ⟨(Val.args [] []).v, ρ.δ⟩ hl.2 j i hj c⟩
-  case case4 hb =>
+      exact ⟨h0, fun j i hj b => by simp only [hden, hS j i hj]; simp [and_comm, eq_comm]⟩
+  case case3 =>
     intro f h
-    rw [Tm.filt?, if_neg hb] at h; cases h
-  case case5 t h1 h2 h3 =>
+    rw [Tm.filt?] at h
+    exact hfm _ _ _ _ _ h
+  case case4 t h1 h2 h3 =>
     intro f h n x s y mo hf _
-    rw [Tm.filt?.eq_4 _ _ t h1 h2 h3] at h
+    rw [Tm.filt?.eq_4 D hw fm _ _ t h1 h2 h3] at h
     obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
-    exact ⟨fun _ h => (nomatch h), fun ρ _ _ i _ b => by simp [(Tm.sel?_spec t hg x).2 ρ i b]⟩
+    exact ⟨fun _ h => (nomatch h), fun _ i _ b => by simp [(Tm.sel?_spec t hg x).2 ρ i b]⟩
+
+/-- **`Defs.filt` is sound**: where `δ` reads each entry of `D` as its body, a key's filter runs the key's relation
+    (`Tm.filt?_spec` on the entry's body, its calls by the entries after it). -/
+theorem Defs.filt_spec {δ : Callee} {D : Defs} (hw : Defs.wf D = true) (hD : Callee.Tab δ D) :
+    ∀ c os A B g, Defs.filt D hw c os A B = some g → FiltFn.Spec g (δ c os [] A B) := by
+  have := Defs.read_ind (D := D) (z := fun _ _ => none)
+    (f := fun e fm => if e.ks = [] ∧ e.t.fv = [] then e.t.filt? D hw fm else none)
+    (fun c os A B v => ∀ g, v = some g → FiltFn.Spec g (δ c os [] A B)) (fun _ _ _ _ _ h => by cases h)
+    (fun ⟨c, os, ks, A, B, t⟩ he m hm g hg => by
+      dsimp only at hg; split at hg
+      · rename_i h; obtain ⟨rfl, -⟩ := h
+        rw [hD _ he []]
+        exact Tm.filt?_spec ⟨(Val.args [] []).v, δ⟩ hD hm t hg
+      · cases hg)
+  exact this
 
 /-- **`Tm.keep?` keeps exactly the rows its conjuncts relate**: from the survivors `s`, the answer's survivors are those
 of `s` that `t` relates, each to its row of the answer; each factor's mask narrows (`Surv.narrow_spec`), and a
 composition threads the survivors. -/
-theorem Tm.keep?_spec {A B : Obj} (t : Tm A B) :
-    ∀ {f : (n : USize) → Vals A n → Surv → Except String (Vals B n × Surv)}, t.keep? = some f →
+theorem Tm.keep?_spec {D : Defs} {hw : Defs.wf D = true} {fm : Calls fun A B => Option (FiltFn A B)} (ρ : Val)
+    (hl : Callee.Tab ρ.δ D) (hfm : ∀ c os A B g, fm c os A B = some g → FiltFn.Spec g (ρ.δ c os [] A B)) {A B : Obj}
+    (t : Tm A B) :
+    ∀ {f : (n : USize) → Vals A n → Surv → Except String (Vals B n × Surv)}, t.keep? D hw fm = some f →
     ∀ {n : USize} (x : Vals A n) (s : Surv) {y : Vals B n} {s' : Surv}, f n x s = .ok (y, s') → Surv.OK n s →
-      Surv.OK n s' ∧ (∀ i ∈ Surv.list n s', i ∈ Surv.list n s) ∧ ∀ (ρ : Val), t.AllCalls (Callee.Has ρ.δ) →
+      Surv.OK n s' ∧ (∀ i ∈ Surv.list n s', i ∈ Surv.list n s) ∧
         ∀ (i : Fin n.toNat), i.1 ∈ Surv.list n s → ∀ b, (t.den ρ (x.row i) b ↔ i.1 ∈ Surv.list n s' ∧ y.row i = b) := by
   induction t using Tm.keep?.induct
   case case1 R S ihR ihS =>
@@ -365,24 +379,24 @@ theorem Tm.keep?_spec {A B : Obj} (t : Tm A B) :
     obtain ⟨⟨y₁, s₁⟩, hf₁, hf⟩ := GenK.bind_ok hf
     obtain ⟨ok₁, sub₁, hR⟩ := ihR h₁ x s hf₁ hs
     obtain ⟨ok₂, sub₂, hS⟩ := ihS h₂ y₁ s₁ hf ok₁
-    refine ⟨ok₂, fun i hi => sub₁ i (sub₂ i hi), fun ρ hl i hi c => ⟨fun ⟨b, hb, hc⟩ => ?_, fun ⟨hi2, e⟩ => ?_⟩⟩
-    · obtain ⟨hi1, rfl⟩ := (hR ρ hl.1 i hi b).1 hb
-      exact (hS ρ hl.2 i hi1 c).1 hc
+    refine ⟨ok₂, fun i hi => sub₁ i (sub₂ i hi), fun i hi c => ⟨fun ⟨b, hb, hc⟩ => ?_, fun ⟨hi2, e⟩ => ?_⟩⟩
+    · obtain ⟨hi1, rfl⟩ := (hR i hi b).1 hb
+      exact (hS i hi1 c).1 hc
     · have hi1 := sub₂ _ hi2
-      exact ⟨_, (hR ρ hl.1 i hi _).2 ⟨hi1, rfl⟩, (hS ρ hl.2 i hi1 c).2 ⟨hi2, e⟩⟩
+      exact ⟨_, (hR i hi _).2 ⟨hi1, rfl⟩, (hS i hi1 c).2 ⟨hi2, e⟩⟩
   case case2 t ht =>
     intro f h n x s y s' hf hs
-    rw [Tm.keep?.eq_2 _ _ t ht] at h
+    rw [Tm.keep?.eq_2 D hw fm _ _ t ht] at h
     obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.1 h
     obtain ⟨⟨y', mo⟩, hgo, hf⟩ := GenK.bind_ok hf
     obtain ⟨s'', hn, hf⟩ := GenK.bind_ok hf
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl⟩ := hf
-    obtain ⟨h01, hm⟩ := Tm.filt?_spec t hg x s hgo hs.2.2.1
+    obtain ⟨h01, hm⟩ := Tm.filt?_spec ρ hl hfm t hg x s hgo hs.2.2.1
     obtain ⟨ok', hmem⟩ := Surv.narrow_spec hs h01 hn
-    refine ⟨ok', fun i hi => ?_, fun ρ hl i hi b => ?_⟩
+    refine ⟨ok', fun i hi => ?_, fun i hi b => ?_⟩
     · obtain ⟨j, hj, -⟩ := (hmem i).1 hi; exact List.mem_of_getElem? hj
     · obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hi
-      rw [hm ρ hl j i hj b, hmem]
+      rw [hm j i hj b, hmem]
       constructor
       · rintro ⟨hb, e⟩; exact ⟨⟨j, hj, hb⟩, e⟩
       · rintro ⟨⟨j', hj', hb⟩, e⟩
@@ -516,8 +530,8 @@ theorem Tab.filterPos_wf {B : Obj} {m : (n : USize) → Vals B n → Surv → Ex
 
 /-- **`filterBy`'s body means its definition** `dom(X) asc(pull(X, P)) X` with `X`, `P` bound at `kx`, `kp`: each
     row by its symbol (`Prim.den_of_sym`), each variable read back where it was bound (`kp ≠ kx`). -/
-theorem Tm.FilterBody.den {B : Obj} {kp kx : Nat} {b : Tm .long B} (hb : Tm.FilterBody kp kx b)
-    (P : _root_.Rel B.El B.El) (X : _root_.Rel Obj.long.El B.El) (δ : Callee) (hl : b.AllCalls (Callee.Has δ)) :
+theorem Tm.FilterBody.den {D : Defs} {B : Obj} {kp kx : Nat} {b : Tm .long B} (hb : Tm.FilterBody D kp kx b)
+    (P : _root_.Rel B.El B.El) (X : _root_.Rel Obj.long.El B.El) (δ : Callee) (hl : Callee.Tab δ D) :
     b.den ⟨(Val.args [kp, kx] [⟨B, B, P⟩, ⟨.long, B, X⟩]).v, δ⟩ =
       ((𝟙 _ ⊓ X ≫ X°) ≫ ascDen .long fun j => ∃ c, (𝟙 _ ⊓ (X ≫ P) ≫ (X ≫ P)°) j c) ≫ X := by
   obtain ⟨hne, hd, ha, hp⟩ := hb
@@ -526,15 +540,18 @@ theorem Tm.FilterBody.den {B : Obj} {kp kx : Nat} {b : Tm .long B} (hb : Tm.Filt
   have hP : Val.args [kp, kx] [⟨B, B, P⟩, ⟨.long, B, X⟩] kp B B = P := by simp [Val.args, Val.bind]
   simp only [Tm.den, Tm.argDen, hx, hP]
   rw [Prim.den_of_sym hd.1 hd.2, Prim.den_domRow, Prim.den_of_sym hp.1 hp.2, Prim.den_pullRow,
-    ha.argDen _ hl.1.2.1 fun _ _ h => h.1]
+    ha.argDen _ hl fun _ _ h => h.1]
 
 /-- **`Tm.filterGen` yields `Wf` codes**: `GenK.filterBy` answers a `filterPos` table of `xc`'s `WF` one
     (`Tab.filterPos_wf`), else `other xc`. -/
-theorem Tm.filterGen_wf {A B C D : Obj} {f : Tm A B} {xc : Rel C D} {other : Rel C D → Rel A B} (hxw : xc.Wf)
-    (ho : (other xc).Wf) : (Tm.filterGen f xc other).Wf := by
+theorem Tm.filterGen_wf {D : Defs} {hw : Defs.wf D = true} {fm : Calls fun A B => Option (FiltFn A B)}
+    {A B C E : Obj} {f : Tm A B} {xc : Rel C E} {other : Rel C E → Rel A B} (hxw : xc.Wf)
+    (ho : (other xc).Wf) : (Tm.filterGen D hw fm f xc other).Wf := by
   unfold Tm.filterGen
   split
   · split
+    swap; · exact ho
+    split
     · rename_i h
       obtain ⟨hA, hC, hBD, h1, h2⟩ := h
       subst hA hC hBD h1 h2
@@ -556,13 +573,18 @@ theorem Tm.filterGen_wf {A B C D : Obj} {f : Tm A B} {xc : Rel C D} {other : Rel
 /-- **`Tm.filterGen` represents `f x`**: where it fuses, `X = ⟦x⟧` is `xc`'s table (`GenK.reps_iff` in the empty
     context), `p`'s conjuncts keep the rows `⟦p⟧` relates (`Tm.keep?_spec`), and the kept rows are the body's meaning
     (`Tab.filterPos_spec`, `Tm.FilterBody.den`); elsewhere it is `other xc`. -/
-theorem Tm.filterGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C D} {other : Rel C D → Rel A B}
-    (ρ : Val) (hl : f.AllCalls (Callee.Has ρ.δ)) (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
-    (ho : ∀ K, K.WF → (other xc).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩])) :
-    ∀ K, K.WF → (Tm.filterGen f xc other).Reps K (f.argDen ρ [⟨C, D, x.den ρ⟩]) := by
+theorem Tm.filterGen_reps {D : Defs} {hw : Defs.wf D = true} {fm : Calls fun A B => Option (FiltFn A B)}
+    {A B C E : Obj} {f : Tm A B} {x : Tm C E} {xc : Rel C E} {other : Rel C E → Rel A B}
+    (ρ : Val) (hl : Callee.Tab ρ.δ D) (hfm : ∀ c os A B g, fm c os A B = some g → FiltFn.Spec g (ρ.δ c os [] A B))
+    (hx : ∀ K, K.WF → xc.Reps K (x.den ρ)) (hxw : xc.Wf)
+    (ho : ∀ K, K.WF → (other xc).Reps K (f.argDen ρ [⟨C, E, x.den ρ⟩])) :
+    ∀ K, K.WF → (Tm.filterGen D hw fm f xc other).Reps K (f.argDen ρ [⟨C, E, x.den ρ⟩]) := by
   unfold Tm.filterGen
   split
   · split
+    swap; · exact ho
+    rename_i hf
+    split
     · rename_i h
       obtain ⟨hA, hC, hBD, h1, h2⟩ := h
       subst hA hC hBD h1 h2
@@ -579,11 +601,11 @@ theorem Tm.filterGen_reps {A B C D : Obj} {f : Tm A B} {x : Tm C D} {xc : Rel C 
               (GenK.agrees_empty ((GenK.reps_iff _ _ _).1 (hx {} Known.wf_empty) X hX)).symm
             intro a b _ _ _
             simp only [Tm.argDen]
-            rw [hl.1.1, hb.down.den _ _ _ hl.1.2, ← hXd, Tab.filterPos_spec _ (fun y s' hy => ?_) hT]
-            obtain ⟨hok, -, hS⟩ := Tm.keep?_spec _ hm X.val none hy (Surv.ok_none _)
-            refine ⟨hok, fun i => ⟨fun hi => ?_, fun ⟨hin, c, hc⟩ => ((hS ρ hl.2 ⟨i, hin⟩ (List.mem_range.2 hin) c).1 hc).1⟩⟩
+            rw [hl _ (Defs.find?_mem hf), hb.down.den _ _ _ hl, ← hXd, Tab.filterPos_spec _ (fun y s' hy => ?_) hT]
+            obtain ⟨hok, -, hS⟩ := Tm.keep?_spec ρ hl hfm _ hm X.val none hy (Surv.ok_none _)
+            refine ⟨hok, fun i => ⟨fun hi => ?_, fun ⟨hin, c, hc⟩ => ((hS ⟨i, hin⟩ (List.mem_range.2 hin) c).1 hc).1⟩⟩
             have hin := hok.2.1 i hi
-            exact ⟨hin, _, (hS ρ hl.2 ⟨i, hin⟩ (List.mem_range.2 hin) _).2 ⟨hi, rfl⟩⟩
+            exact ⟨hin, _, (hS ⟨i, hin⟩ (List.mem_range.2 hin) _).2 ⟨hi, rfl⟩⟩
           · exact ho K hK
         · exact ho K hK
       · exact ho
