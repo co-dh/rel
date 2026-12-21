@@ -424,7 +424,7 @@ def Tm.instObj (ph : List Rel.QAtomicType) (σ : List Obj) : {A B : Obj} → Tm 
   | _, _, .foldr e S => return .foldr (← e.instObj ph σ) (← S.instObj ph σ)
   | _, _, .fold e S => return .fold (← e.instObj ph σ) (← S.instObj ph σ)
   | _, _, .var k => pure (.var k)
-  | _, _, .call ks c cv os b => return .call ks c cv (os.map (·.inst ph σ)) (← b.instObj ph σ)
+  | _, _, .call c cv os => return .call c cv (os.map (·.inst ph σ))
   | _, _, .arg f x => return .arg (← f.instObj ph σ) (← x.instObj ph σ)
   | _, _, .nu k S b => return .nu k (← S.instObj ph σ) (← b.instObj ph σ)
   | _, _, .mu k w n b => return .mu k w n (← b.instObj ph σ)
@@ -481,8 +481,7 @@ def uniSize (objs : Objs) : OTy → Option Nat
 /-- A term typed but not yet built: the core operators, object variables on the constants. `close` marks a
     place whose term is read whole — no left context, or an operator that is not local (§a): its term runs on
     its source's universe when it needs keys, `why` naming that operator in the error when there is none.
-    `tm` is a built term, a definition's; `c` the closed definition's constant, which a build for the denotation
-    (`calls`) reads as its nullary call. -/
+    `tm` is a built term, a definition's; `c` the closed definition's constant. -/
 inductive Pre
   | tm (r : Res) (c : Option Lean.Name := none)
   | zero (a b : OTy)
@@ -635,8 +634,8 @@ structure Once where
   forms : List (Option Bool)
   /-- Its body. -/
   res : Res
-  /-- Its body built for its denotation (`build`'s `calls`): the uses of constants stay calls, for `Embed.genRel`; the
-      refusal where a kept call does not build (a converse not run on demand), and `genRel` takes the run body. -/
+  /-- Its body built for its denotation (`build` with `den`), for `Embed.genRel`: the refusal where it does not
+      build, and `genRel` takes the run body. -/
   den : Except Err Res
   /-- Whether that body is its pair test (it builds no relation, §a). -/
   tst : Bool
@@ -650,10 +649,14 @@ structure Once where
 def Once.binds (o : Once) : List Nat :=
   (List.range o.gen.length).filter o.res.2.2.fv.contains ++ (List.range o.params.length).map (o.gen.length + ·)
 
+/-- The call table of the build path, which makes no call (`build` runs each use of a constant as its expansion):
+    no key is asked of it. -/
+def noCalls : CallDem := fun _ _ _ _ _ _ => false
+
 /-- The bits `o`'s body was built under: the universe of object variable `k` is the variable `k`, its bit `uni`'s;
     parameter `i` is the variable `gen.length + i`, its bit `params`' third. -/
-def Once.dem (o : Once) : Dem := fun k =>
-  if k < o.gen.length then o.uni.getD k false else ((o.params[k - o.gen.length]?).map (·.2.2)).getD false
+def Once.dem (o : Once) : Dem := ⟨fun k =>
+  if k < o.gen.length then o.uni.getD k false else ((o.params[k - o.gen.length]?).map (·.2.2)).getD false, noCalls⟩
 
 /-- A use at `p` of the generic definition `n : sig` (`mkDef`): its object variables at the use, `us`, and its
     expansion's nodes `xs`, whose number checks run once the context has solved `us` (`settleUses`). -/
@@ -2929,9 +2932,6 @@ where
 section Build
 
 variable (objs : Objs) (mc : Lean.MetavarContext) (dp : Pos) (den : Bool)
--- `calls`: a build for a definition's denotation (`Embed.genRel`), never run: each use of a constant stays its call
--- and a closed definition its nullary call, so the meaning reads the callee's `rel` instead of its body inlined
-variable (calls : Bool)
 
 def toObj (o : OTy) : Except Err Obj := objOf objs dp (zonk mc o)
 
@@ -3114,12 +3114,12 @@ def paramOf (why : String) : Except Err Cor → Except Err ((B : Obj) × Tm (.pr
     e.msg.map (s!"{why} runs its order on the pairs it compares, and the order is not testable on pairs (§a): " ++ ·)⟩
 
 /-- `t` with each `Tm.cmpDef c U` at an atom `t` the row orders (`ordNum`), `c` a call of the prelude's `lt`/`le`
-    (`cmpRow`'s constant), the row `Tm.lt U`/`Tm.leq U` run fused (`GenK.cmpRel`), call bodies included: a generic
-    constant's order put at a number object (`callTm`). At an integer-stored atom the two mean the same
+    (`cmpRow`'s constant), the row `Tm.lt U`/`Tm.leq U` run fused (`GenK.cmpRel`), a call's body is its entry's
+    (`Defs`). At an integer-stored atom the two mean the same
     (`Tm.cmpDef_lt_den` with `Tm.ltDef_den`, the `le` pair). -/
 partial def Tm.cmpRows {A B : Obj} (r : Tm A B) : Tm A B :=
   match r with
-  | .comp (.pair (@Tm.arg _ _ C D (.prim d) U) (.top _)) (.comp (.call _ n _ _ _) .outr) =>
+  | .comp (.pair (@Tm.arg _ _ C D (.prim d) U) (.top _)) (.comp (.call n _ _) .outr) =>
     match A, (cmpOps.find? fun (o, _) => (cmpRow o).isDef n) with
     -- at f32/f64 this is the IEEE row, as a number object's `<` is today: whether it is `Obj.lt` there is open (Q2),
     -- so the float semantics stays the row's
@@ -3129,28 +3129,7 @@ partial def Tm.cmpRows {A B : Obj} (r : Tm A B) : Tm A B :=
         cast (by rw [h.2.2.1]) (if s then Tm.lt U' else Tm.leq U')
       else r.mapM (m := Id) (·.cmpRows)
     | _, _ => r.mapM (m := Id) (·.cmpRows)
-  | .call ks c cv os b => .call ks c cv os b.cmpRows
   | _ => r.mapM (m := Id) (·.cmpRows)
-
-/-- The call node of the constant `c` at `A ⟶ B`, its object variables at `us`: its body `t` and its converse's
-    constant `cv` at their objects (`Tm.instObj` at its placeholders `ph`), `os` those of the variables it is generic over. A
-    variable it is not generic over keeps its placeholder, so `σ` is the identity there. -/
-def callTm (pos : Pos) (c : Lean.Name) (us : List (OTy × Bool × Bool)) (ks : List Nat) (ph : List Rel.QAtomicType)
-    (t : Res) (cv : Option Lean.Name) (A B : Obj) : Except Err (Tm A B) := do
-  -- a variable the constant is not generic over was built at `.long`: any other object is refused here, before the
-  -- body is put at the call's objects, where it would not fit
-  let σ ← us.zipIdx.mapM fun ((u, gen, _), k) => do
-    if gen then return ← toObj objs mc dp u
-    unless (← toObj objs mc dp u) == .long do
-      throw ⟨pos, s!"`{c}`: an object variable is {zonk mc u} here; its constant is not generic over it, a number object"⟩
-    pure ((varObj ph k).getD .long)
-  let os := (σ.zip us).filterMap fun (o, _, gen, _) => if gen then some o else none
-  let inst {X Y : Obj} : Res → Except Err (Tm X Y)
-    | ⟨X₀, Y₀, b⟩ => do
-      let b ← (b.instObj ph σ).mapError fun e => (⟨pos, s!"`{c}` at the objects of this call: {e}"⟩ : Err)
-      if h : X₀.inst ph σ = X ∧ Y₀.inst ph σ = Y then pure (h.1 ▸ h.2 ▸ b.cmpRows)
-      else internal dp s!"`{c}`'s body is not at the objects of its call"
-  return .call ks c cv os (← inst t)
 
 /-- The literal `ps` at `a ⟶ b`, a table; in the body of the generic definition `gd` an error is that use's. -/
 def litRes (p : Pos) (a b : OTy) (ps : List (Tup × Tup)) (gd : Option String) : Except Err Res :=
@@ -3161,52 +3140,12 @@ def litRes (p : Pos) (a b : OTy) (ps : List (Tup × Tup)) (gd : Option String) :
       | some d => ⟨e.pos, e.msg.map (s!"`{d}` at the objects of this call: " ++ ·)⟩
       | none => e
 
-/-- Each place `t` reads the variable `k` free, as that `var` node: a binder of `k` hides its scope, and a call's
-    body is not entered (it reads only its own `ks`, `Code.args`), its arguments are. -/
-partial def Tm.reads (k : Nat) : {A B : Obj} → Tm A B → List Res
-  | A, B, t@(.var j) => if j == k then [⟨A, B, t⟩] else []
-  | _, _, .mu j _ _ b | _, _, .hylo j _ b => if j == k then [] else b.reads k
-  | _, _, .nu j S b => S.reads k ++ if j == k then [] else b.reads k
-  | _, _, t => t.parts.flatMap fun ⟨_, _, c⟩ => c.reads k
-
-/-- How often `t` reads the variable `k`, scoped as `Tm.reads`: a read under a fold, `μ`, `ν` or `hylo` counts 2, since
-    those read their parts each round. A definition reading each parameter at most once is its expansion at a use
-    (rule L, `doc/finished/def-call-cite.zh.typ` §4): copying the argument recomputes nothing. -/
-partial def Tm.uses (k : Nat) : {A B : Obj} → Tm A B → Nat
-  | _, _, .var j => if j == k then 1 else 0
-  | _, _, .mu j _ _ b | _, _, .hylo j _ b => if j == k then 0 else 2 * b.uses k
-  | _, _, .nu j S b => 2 * (S.uses k + if j == k then 0 else b.uses k)
-  | _, _, .fold e S => 2 * (e.uses k + S.uses k)
-  | _, _, .foldr e S => 2 * (e.uses k + S.uses k)
-  | _, _, t => (t.parts.map fun ⟨_, _, c⟩ => c.uses k).sum
-
-/-- Whether `t` orders by `<`, `≤` or `asc`, a call's body included: built at placeholders it holds the number order,
-    which is no order of the texts at `sym` (`symOrd`). -/
-partial def Tm.ordered : {A B : Obj} → Tm A B → Bool
-  | _, _, .prim r => ([ascRow, iascRow] ++ cmpOps.map (cmpRow ·.1) ++ [cmpRelRow false, cmpRelRow true]).any (·.sym == r.sym)
-  | _, _, .call _ _ _ _ b => b.ordered
-  | _, _, t => t.parts.any fun ⟨_, _, c⟩ => c.ordered
-
-/-- The call node of `c` given the body `t` and its arguments `rs`, bound to `ks`, one for one. A call's body sees
-    only its `ks` (`Code.args`, `Tm.fv`), so each variable `t` reads beyond them (a universe of the enclosing
-    constant, read by `callOf`'s body) is bound to itself, as an argument of its own; one read at two objects is
-    refused. -/
-def callNode (c : Lean.Name) (ks : List Nat) (rs : List Res) {A B : Obj} (t : Tm A B) :
-    Except Err (Tm A B) := do
-  let free := t.fv.eraseDups.filter (!ks.contains ·)
-  let more ← free.mapM fun k => match t.reads k with
-    | r@⟨X, Y, _⟩ :: rest => if rest.all fun ⟨X', Y', _⟩ => X' == X && Y' == Y then pure r
-      else internal dp s!"`{c}`'s body reads the variable {k} at two objects"
-    | [] => internal dp s!"`{c}`'s body has {k} free but reads it nowhere"
-  pure <| (rs ++ more).foldl (fun f ⟨_, _, x⟩ => .arg f x) (Tm.call (ks ++ free) c none [] t)
-
 mutual
 
 /-- `Pre` to `Tm` at the solved objects. Every check here holds by `elabE`'s unification except the
     universes, whose absence is the error of §a. -/
 def build (δ : Dem) : Pre → Except Err Res
-  | .tm r none => pure r
-  | .tm ⟨A, B, t⟩ (some c) => pure ⟨A, B, if calls then .call [] c none [] t else t⟩
+  | .tm r _ => pure r
   | .zero a b => return ⟨← toObj objs mc dp a, ← toObj objs mc dp b, .zero⟩
   | .id a => return ⟨_, _, .id (A := ← toObj objs mc dp a)⟩
   | .top p a b tgt => do
@@ -3290,7 +3229,8 @@ def build (δ : Dem) : Pre → Except Err Res
   | .power x body => do
     if !den then
       if let .ok ⟨A, B, f⟩ := build δ x then
-        if f.isMap then
+        -- the build path makes no call (`.call` runs its expansion), so the empty table answers every key
+        if f.isMap (Defs.isMap []) then
           return ⟨.set A, .set B, .comp (.prim elemsRow : Tm (.set A) (.arr A))
             (.comp (.lam (.comp .mem f)) (.prim setifyRow))⟩
     build δ body
@@ -3438,67 +3378,13 @@ def build (δ : Dem) : Pre → Except Err Res
   -- a parameter given a pair test δ runs nowhere; `test` reads it
   | .var pos _ _ _ (some true) =>
     throw ⟨pos, "this parameter is tested on the pairs it compares, not run: its argument is a pair test δ (§a)"⟩
-  -- a constant that is a pair test δ runs nowhere; `test` calls it. A term typed for its denotation only is never
-  -- run, so there the call is its expansion, as it is in the program defining the constant
-  | .call pos c _ _ _ q _ _ _ _ _ _ true =>
-    if den then build δ q
-    else throw ⟨pos, s!"`{c}` is tested on the pairs it compares, not run: its constant is its pair test δ (§a)"⟩
-  | .call pos c us xs ts q a b ks ph t cv false => do
-    -- a variable whose object was open when the call was made (`callDef`) was built at `numSeg` (false, false); solved
-    -- to another (unbounded, `0…k`), the constant chose its rows' forms (`.prim`) for another object, so the expansion runs
-    if us.any fun (u, _, reads) => reads && !u.mvs.isEmpty && numSeg objs (zonk mc u) != (false, false) then
-      return ← build δ q
-    -- a variable whose universe the constant reads (`callArgs`) at an object with none (an array `[C]`): the constant
-    -- does not serve this call, so the expansion runs, each row there choosing its form at the call's objects
-    for (u, _, reads) in us do
-      if reads then match ← uniPart objs dp δ (zonk mc u) (← toObj objs mc dp u) with
-        | none => return ← build δ q
-        -- the body reads this universe under the bit `once` built it with (`Once.uni`: on demand at an unbounded
-        -- number object, `nb`); one given in the other form (a product with an unbounded part) does not serve
-        | some U => if U.dem δ [] != (numSeg objs (zonk mc u)).1 then return ← build δ q
-    -- a variable the constant is not generic over (built at `.long`) given another object: the constant does not
-    -- serve this call, so the expansion runs at the call's objects, every number check at them (monomorphised)
-    if us.any fun (u, gen, _) => !gen && (toObj objs mc dp u).toOption != some .long then return ← build δ q
-    -- a body that orders, called at `sym`: the constant holds the number order (`Tm.instObj` refuses it there), so the
-    -- expansion runs, where `symOrd` builds the order of the texts from the dictionary, or says it is missing
-    if t.2.2.ordered && us.any fun (u, _, _) => (toObj objs mc dp u).toOption == some (.atom .sym) then return ← build δ q
-    -- a body reading each parameter (the last `xs.length` of `ks`, `Once.binds`) at most once: copying an argument
-    -- recomputes nothing, so the use is the expansion (rule L); for the denotation the call stays
-    if !calls && !xs.isEmpty && (ks.drop (ks.length - xs.length)).all (t.2.2.uses · ≤ 1) then return ← build δ q
-    -- the constant took a numeral at an object variable as the number; the expansion has it at the call's object
-    q.lits.forM fun (p, a, b, ps, d) => if d.isSome then discard (litRes objs mc dp p a b ps d) else pure ()
-    let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
-    pure ⟨A, B, ← callArgs δ pos c us xs ts (← callTm objs mc dp pos c us ks ph t cv A B)⟩
-  -- each argument built once, the body with every parameter read on demand where an argument needs keys, else
-  -- closed. The one refusal is an argument that does not build but tests (`R/S` outside a meet): the expansion puts
-  -- it where the body tests it, so that use runs as the expansion; every other error is the call's, and propagates
-  | .callE _ c ks xs alt cl od a b => do
-    let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
-    -- a variable bound to itself in its pair-test δ form is passed as its pair test, as `callArgs` passes one; an
-    -- argument's failure carries whether it is that refusal
-    let args : Except (Err × Bool) (List Res) := xs.attach.mapM fun ⟨x, h⟩ => have := List.sizeOf_lt_of_mem h
-      match x with
-      | .var _ _ _ _ (some true) => match test δ x with
-        | .ok ⟨A, B, t⟩ => pure (⟨.prod A B, .prod A B, t⟩ : Res)
-        | .error e => throw (e, false)
-      | _ => (build δ x).mapError fun e => (e, (test δ x).toBool)
-    match args with
-    | .error (_, true) => build δ alt
-    | .error (e, false) => throw e
-    | .ok rs => do
-      -- only an argument given a variable of its own (`callOf`) takes the form chosen here
-      let dem := (xs.zip rs).any fun (x, r) => !(x matches .var ..) && r.2.2.dem δ []
-      -- `od` reads every parameter on demand; one whose argument is closed is read whole, as it is given: the body
-      -- is built under the bit of each argument, so the call needs keys only where its expansion does
-      let δ' := (ks.zip rs).foldr (fun (k, r) δ' => δ'.bind k (r.2.2.dem δ [])) δ
-      let ⟨A', B', t⟩ ← if dem then build δ' od else build δ' cl
-      -- a body reading each parameter at most once: copying an argument recomputes nothing, so the use is the
-      -- expansion (rule L); its error is the use's
-      if !ks.isEmpty && ks.all (t.uses · ≤ 1) then return ← build δ alt
-      let u ← callNode dp (.mkSimple c) ks rs t
-      if u.dem δ [] != t.dem δ' [] then internal dp s!"`{c}`'s call and its body differ in dem"
-      if h : A' = A ∧ B' = B then pure ⟨A, B, h.1 ▸ h.2 ▸ u⟩
-      else internal dp s!"`{c}`'s body is not at the objects of its call"
+  -- the build path runs every use of a constant as its expansion: a `Tm.call` names an entry of a program's table
+  -- (`Defs`), which only `#rel_compile`'s plan builds (rule R). A constant that is a pair test δ runs nowhere
+  -- (`test` reads it); a term typed for its denotation only is never run
+  | .call pos c _ _ _ q _ _ _ _ _ _ tst =>
+    if tst && !den then throw ⟨pos, s!"`{c}` is tested on the pairs it compares, not run: its constant is its pair test δ (§a)"⟩
+    else build δ q
+  | .callE _ _ _ _ alt _ _ _ _ => build δ alt
   -- the body read whole each round, on its source's universe when it needs keys
   | .fix p least k x S q a b => do
     let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
@@ -3523,21 +3409,6 @@ def build (δ : Dem) : Pre → Except Err Res
         pure ⟨A, B, .nu k s body⟩
       | none => internal dp "ν without its bound"
 termination_by x => (sizeOf x, 0)
-
-/-- The call `f` given, per object variable `u` of its constant, the universe of `u` where the constant reads it,
-    then the arguments `xs`, each built (closed or run on demand) or, where `ts` says so, its pair test δ (`Form`). A
-    variable the constant is not generic over is a number object (`.long`). -/
-def callArgs (δ : Dem) (pos : Pos) (c : Lean.Name) (us : List (OTy × Bool × Bool)) (xs : List Pre) (ts : List Bool) {A B : Obj}
-    (f : Tm A B) : Except Err (Tm A B) := do
-  -- a variable it is not generic over is `.long` here (`callTm` refused any other)
-  let f ← us.foldlM (init := f) fun f (u, _, reads) => do
-    let U ← toObj objs mc dp u
-    if reads then return .arg f (← uniTm objs mc dp den δ pos u U s!"`{c}`") else pure f
-  xs.attach.zipIdx.foldlM (init := f) fun f (⟨x, h⟩, i) => do
-    have : sizeOf x < sizeOf xs := List.sizeOf_lt_of_mem h
-    if ts.getD i false then let ⟨_, _, t⟩ ← test δ x; return .arg f t
-    let ⟨_, _, t⟩ ← build δ x; pure (.arg f t)
-termination_by (sizeOf xs, 3)
 
 /-- `build` of the body of a converse, each leaf that `convTm` conjugates lazily (`nil`, a row with no converse row, run on
     demand) read on its source's universe where it has one: `(RS)° = S°R°` pushes `°` to the leaves, and a leaf alone has
@@ -3572,9 +3443,7 @@ def test (δ : Dem) (p : Pre) : Except Err Cor :=
     -- a constant that is a pair test, `τ(c(…)) : A×B ⟶ A×B` (`once`)
     -- a parameter given a pair test δ (`Form`)
     | .var _ k a b (some true) => do pure ⟨← toObj objs mc dp a, ← toObj objs mc dp b, .var k⟩
-    | .call pos c us xs ts _ a b ks ph t _ true => do
-      let A ← toObj objs mc dp a; let B ← toObj objs mc dp b
-      pure ⟨A, B, ← callArgs δ pos c us xs ts (← callTm objs mc dp pos c us ks ph t none (.prod A B) (.prod A B))⟩
+    | .call _ _ _ _ _ q _ _ _ _ _ _ true => test δ q
     | .conv q => do let ⟨A, B, c⟩ ← test δ q; pure ⟨B, A, .comp swapTm (.comp c swapTm)⟩
     | .top _ a b none => do pure ⟨← toObj objs mc dp a, ← toObj objs mc dp b, .id⟩
     | .meet q r => do let c ← test δ q; let ⟨A, B, c₁⟩ := c; pure ⟨A, B, .meet c₁ (← corAt dp A B (← test δ r))⟩

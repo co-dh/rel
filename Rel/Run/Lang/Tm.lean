@@ -291,12 +291,12 @@ abbrev CallDem := Calls fun _ _ => List Bool → Bool → Bool
     `Code`'s twin for `Tm.dem`. -/
 structure Dem where
   v : Nat → Bool
-  cd : CallDem := fun _ _ _ _ _ _ => false
+  cd : CallDem
 
 instance : CoeFun Dem (fun _ => Nat → Bool) := ⟨Dem.v⟩
 
 /-- No variable needs keys; the definitions `cd`. -/
-def Dem.empty (cd : CallDem := fun _ _ _ _ _ _ => false) : Dem := ⟨fun _ => false, cd⟩
+def Dem.empty (cd : CallDem) : Dem := ⟨fun _ => false, cd⟩
 
 /-- `δ` with `k` bound to `d`. -/
 def Dem.bind (δ : Dem) (k : Nat) (d : Bool) : Dem := ⟨fun j => if j = k then d else δ j, δ.cd⟩

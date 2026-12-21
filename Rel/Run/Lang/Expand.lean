@@ -264,7 +264,7 @@ abbrev Thms := List (Pos × ThmChecks) × List (Pos × String)
 /-- The atoms a built term mentions, including its intermediate objects and a call's object arguments. -/
 partial def termAtoms : Res → List QAtomicType
   | ⟨A, B, t⟩ =>
-    A.atoms ++ B.atoms ++ (match t with | .call _ _ _ os _ => os.flatMap Obj.atoms | _ => []) ++
+    A.atoms ++ B.atoms ++ (match t with | .call _ _ os => os.flatMap Obj.atoms | _ => []) ++
       t.inner.flatMap termAtoms
 
 /-- The object variable of the family index class `i` at a call (§e): a name no declaration can write. -/
@@ -564,19 +564,15 @@ def once (env : Env) (p : Pos) (n : String) (qs : List Param) (e : Expr) (ty : O
     let mc ← Lean.getMCtx
     -- a universe the call gives at an unbounded number object (`num`) is its `𝟙`, run on demand (`callArgs`): the body
     -- is built under that bit, as the expansion at the call's object is (`uniPart` reads `u.dem`)
-    let dv := q.demVars; let δ : Dem := fun j => dv.contains j || ub.getD j false
-    -- each form built to run (`calls` false) and, the one that runs, again for its denotation (`calls` true)
-    let whole (cl : Bool) := build objs mc p false cl δ q
-    let keyedB (cl : Bool) := kq.map fun kx => let kδ : Dem := (kx.demVars.contains ·); build objs mc p false cl kδ kx
-    let tst (cl : Bool) := (test objs mc p false cl δ q).map fun ⟨A, B, t⟩ => (⟨.prod A B, .prod A B, t⟩ : Res)
-    let forDen (x : Option (Except Err Res)) : EM (Except Err Res) := match x with
-      | some (.error e) => e.user (pure (.error e))
-      | some x => pure x
-      | none => throw ⟨p, .internal s!"`{n}`: its keyed form built to run and not for its denotation"⟩
-    match ← fits (whole false), ← (keyedB false).mapM fits, ← fits (tst false) with
-    | .ok res, _, _ => pure (mk res (← forDen (some (whole true))) false false)
-    | .error _, some (.ok res), _ => pure (mk res (← forDen (keyedB true)) false true)
-    | .error _, _, .ok res => pure (mk res (← forDen (some (tst true))) true false)
+    let dv := q.demVars; let δ : Dem := ⟨fun j => dv.contains j || ub.getD j false, noCalls⟩
+    -- the denotation reads the body that runs: the build path makes no call (`build`'s `.call` is its expansion)
+    let whole := build objs mc p false δ q
+    let keyedB := kq.map fun kx => let kδ : Dem := ⟨(kx.demVars.contains ·), noCalls⟩; build objs mc p false kδ kx
+    let tst := (test objs mc p false δ q).map fun ⟨A, B, t⟩ => (⟨.prod A B, .prod A B, t⟩ : Res)
+    match ← fits whole, ← keyedB.mapM fits, ← fits tst with
+    | .ok res, _, _ => pure (mk res (.ok res) false false)
+    | .error _, some (.ok res), _ => pure (mk res (.ok res) false true)
+    | .error _, _, .ok res => pure (mk res (.ok res) true false)
     | .error err, _, .error _ => throw err
   let mut fl := vs.map fun _ => (false, true)
   -- a body that does not build with every variable `.long` but builds with the number checks on its variables left
@@ -637,12 +633,12 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
         -- the first form the argument (a family: its relation from the index) builds in: closed, run on demand,
         -- tested on pairs; else closed, whose build reports why
         let st ← get; let mc ← Lean.getMCtx
-        let δ : Dem := (xe.demVars.contains ·)
-        let bx := build st.objs mc p false false δ xe
+        let δ : Dem := ⟨(xe.demVars.contains ·), noCalls⟩
+        let bx := build st.objs mc p false δ xe
         let f : Option Bool :=
-          if (build st.objs mc p false false δ (Pre.close p xe a why)).toOption.isSome then none
+          if (build st.objs mc p false δ (Pre.close p xe a why)).toOption.isSome then none
           else if bx.toOption.isSome then some false
-          else if (test st.objs mc p false false δ xe).toOption.isSome then some true else none
+          else if (test st.objs mc p false δ xe).toOption.isSome then some true else none
         fs := fs ++ [(f, k?)]; xs := xs ++ [(if f.isNone then Pre.close p x a why else x, f == some true)]
         -- closed, an argument that needs keys would be read on its source's whole universe (`closeRes`); on demand it
         -- runs bounded by what the body composes it with, as the inlined body runs it
@@ -710,11 +706,11 @@ def callDef (env : Env) (dp : Pos) (n : String) (qs : List Param) (e : Expr) (ty
 def top (env : Env) (mc : Lean.MetavarContext) (p : Pos) (e : Expr) (r : Arg) (den : Bool := false)
     (part : Bool := false) : Except Err Top := do
   let (q, s, t) := r.plain
-  let δ : Dem := (q.demVars.contains ·)
+  let δ : Dem := ⟨(q.demVars.contains ·), noCalls⟩
   -- a denotation-only term is never run, so where its source has no universe it has no left context to key on
   let generic := (zonk mc s).bases.any fun n => (env.objs.lookup n).any (·.fullUniverse)
   let open_ := den && (part || generic || (uniOf env.objs (zonk mc s)).isNone)
-  let ⟨A, B, tm⟩ ← build env.objs mc p den false δ (if open_ then q else .close p q s noLeft)
+  let ⟨A, B, tm⟩ ← build env.objs mc p den δ (if open_ then q else .close p q s noLeft)
   if den || !tm.dem δ [] then pure (⟨A, B, tm⟩, zonk mc s, zonk mc t) else throw ⟨p, s!"{e.show}: {zonk mc s} has no universe; compose a set of its elements before it (§a)"⟩
 
 def unifySides (p : Pos) (r r' : Arg) : M Unit := do
@@ -1181,16 +1177,14 @@ def walk (prog : Program) (env : Env) (wrap : String → Def → Def) (own : Lea
         if s.poly || t.poly || aliased then env := { env with defs := (n, each) :: env.defs }; continue
         let q := if (uniOf env.objs s).isSome then Pre.close p q s noLeft else q
         if (uniOf env.objs s).isSome then srcs := srcs ++ [(n, p, s)]
-        let δ : Dem := (q.demVars.contains ·)
+        let δ : Dem := ⟨(q.demVars.contains ·), noCalls⟩
         let c := Parse.constOf own n
-        let res@⟨_, _, tm⟩ ← match build env.objs mc p false false δ q, test env.objs mc p false false δ q with
+        let res@⟨_, _, tm⟩ ← match build env.objs mc p false δ q, test env.objs mc p false δ q with
           | .ok r, _ => pure r
           -- one that runs in no form is an error naming why (a converse that does not run): never a silent `Decl`
           | .error e, _ => throw e
         unless imported do
-          let d := build env.objs mc p false true δ q
-          if let .error e := d then e.user (pure ())
-          dens := dens ++ [(n, d)]
+          dens := dens ++ [(n, .ok res)]
         env := { env with defs := (n, wrap n { arity := 0, apply := fun p as => do if (← get).den then each.apply p as else pure (.rel (.tm res (some c)) s t) }) :: env.defs }
         if !tm.dem δ [] then
           ds := ds ++ [(n, res)]
@@ -1521,8 +1515,8 @@ def Tm.fieldsEq (key : Lean.Name → Lean.Name) {A B C D : Obj} (t : Tm A B) (u 
       match r.aop, r'.aop with | .ok a, .ok b => a == b | .error a, .error b => a == b | _, _ => false
     | _ => pure false
   | .var k => pure <| match u with | .var k' => k == k' | _ => false
-  | .call ks c cv os _ => pure <| match u with
-    | .call ks' c' cv' os' _ => ks == ks' && key c == key c' && cv.map key == cv'.map key && os == os' | _ => false
+  | .call c cv os => pure <| match u with
+    | .call c' cv' os' => key c == key c' && cv.map key == cv'.map key && os == os' | _ => false
   | .nu k .. => pure <| match u with | .nu k' .. => k == k' | _ => false
   | .mu k w n _ => pure <| match u with | .mu k' w' n' _ => k == k' && w == w' && n == n' | _ => false
   | .hylo k w _ => pure <| match u with | .hylo k' w' _ => k == k' && w == w' | _ => false
