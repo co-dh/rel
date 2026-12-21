@@ -87,7 +87,7 @@ theorem Tm.cfilterBody_iff {E C : Obj} (ρ : Val) (k d : Nat) :
 /-- A call of the program's `cfilter` given `X`, `Y`: `cfiltL` at `dom(X)`, `dom(Y)`. -/
 theorem Tm.cfilterCall_iff {E C : Obj} {k d : Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
     (hkd : k ≠ d) (ρ : Val) [hc : Callee.Holds ρ.δ c os _ _ [k, d] (Tm.cfilterBody E C k d)] (X Y : Tm E C)
-    (xs ys : List E.El) : (((Tm.call [k, d] c cv os (Tm.cfilterBody E C k d)).arg X).arg Y).den ρ xs ys ↔
+    (xs ys : List E.El) : (((Tm.call c cv os).arg X).arg Y).den ρ xs ys ↔
       cfiltL (fun x => ∃ c, X.den ρ x c) (fun x => ∃ c, Y.den ρ x c) xs ys := by
   have hk : Val.args [k, d] [⟨_, _, X.den ρ⟩, ⟨_, _, Y.den ρ⟩] k E C = X.den ρ := Val.bind_apply _ _ _ rfl rfl
   have hd : Val.args [k, d] [⟨_, _, X.den ρ⟩, ⟨_, _, Y.den ρ⟩] d E C = Y.den ρ := by
@@ -137,17 +137,17 @@ theorem Tm.filterPointfree_den {A B C : Obj} {k d k' d' : Nat} {c c' : Lean.Name
     [Callee.Holds ρ.δ c' os' _ _ [k', d'] (Tm.cfilterBody A C k' d')] :
     Tm.den ρ ((((Tm.id.pair ((Tm.prim mapRow : Tm (.arr A) (.arr B)).arg (Tm.var 0 : Tm A B))).comp
           (Tm.prim (rowOf "zip") : Tm (.prod (.arr A) (.arr B)) (.arr (.prod A B)))).comp
-        (((Tm.call [k, d] c cv os (Tm.cfilterBody (.prod A B) C k d)).arg ((Tm.outr : Tm (.prod A B) B).comp (Tm.var 1 : Tm B C))).arg
+        (((Tm.call c cv os).arg ((Tm.outr : Tm (.prod A B) B).comp (Tm.var 1 : Tm B C))).arg
           ((Tm.outr : Tm (.prod A B) B).comp (Tm.var 2 : Tm B C)))).comp
       ((Tm.prim mapRow : Tm (.arr (.prod A B)) (.arr A)).arg (Tm.outl : Tm (.prod A B) A))) =
-    Tm.den ρ (((Tm.call [k', d'] c' cv' os' (Tm.cfilterBody A C k' d')).arg ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))).arg
+    Tm.den ρ (((Tm.call c' cv' os').arg ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))).arg
       ((Tm.var 0 : Tm A B).comp (Tm.var 2 : Tm B C))) := by
-  have hL : Tm.den ρ ((((Tm.call [k, d] c cv os (Tm.cfilterBody (.prod A B) C k d)).arg
+  have hL : Tm.den ρ ((((Tm.call c cv os).arg
       ((Tm.outr : Tm (.prod A B) B).comp (Tm.var 1 : Tm B C))).arg ((Tm.outr : Tm (.prod A B) B).comp (Tm.var 2 : Tm B C)))) =
       cfiltL (fun q => ∃ c, ρ 1 B C q.2 c) (fun q => ∃ c, ρ 2 B C q.2 c) := by
     funext u v; apply propext; rw [Tm.cfilterCall_iff hkd]
     simp only [Tm.den, Core.Rel.comp_apply, Core.Rel.graph, exists_eq_left]
-  have hR : Tm.den ρ (((Tm.call [k', d'] c' cv' os' (Tm.cfilterBody A C k' d')).arg ((Tm.var 0 : Tm A B).comp
+  have hR : Tm.den ρ (((Tm.call c' cv' os').arg ((Tm.var 0 : Tm A B).comp
       (Tm.var 1 : Tm B C))).arg ((Tm.var 0 : Tm A B).comp (Tm.var 2 : Tm B C))) =
       cfiltL (fun a => ∃ b, ρ 0 A B a b ∧ ∃ c, ρ 1 B C b c) (fun a => ∃ b, ρ 0 A B a b ∧ ∃ c, ρ 2 B C b c) := by
     funext u v; apply propext; rw [Tm.cfilterCall_iff hkd']; apply Iff.of_eq

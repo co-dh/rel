@@ -1535,11 +1535,9 @@ noncomputable def Defs.den : Defs → Callee
 noncomputable def Callee.Has (δ : Callee) (e : Entry) : Prop :=
   ∀ ss, δ e.c e.os ss e.A e.B = e.t.den ⟨(Val.args e.ks ss).v, δ⟩
 
-/-- `δ` reads each entry of `D` (`Defs.find?`) as its body: what a law reading a call through the table relies on,
-    and what a `wf` table's own meaning gives (`Defs.den_get`). -/
-def Callee.Tab (δ : Callee) (D : Defs) : Prop :=
-  ∀ {c : Lean.Name} {os : List Obj} {A B : Obj} {ks : List Nat} {b : Tm A B} {D' : Defs},
-    Defs.find? D c os A B = some (ks, b, D') → Callee.Has δ ⟨c, os, ks, A, B, b⟩
+/-- `δ` reads each entry of `D` as its body: what a law reading a call through the table relies on (at the
+    entry `Defs.find?` returns, `Defs.find?_mem`), and what a `wf` table's own meaning gives (`Defs.den_get`). -/
+def Callee.Tab (δ : Callee) (D : Defs) : Prop := ∀ e ∈ D, Callee.Has δ e
 
 /-- A call read through the table where `δ` holds its entry: its body under its arguments. -/
 theorem Tm.call_den {ρ : Val} {A B : Obj} {ks : List Nat} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
@@ -1614,8 +1612,7 @@ theorem Tm.den_congr (p : Calls fun _ _ => Bool) : ∀ {A B : Obj} (t : Tm A B) 
 /-- **A `wf` table's meaning reads each of its entries as that entry's body** under its arguments and the table
     itself: what discharges the `Callee.Has` premises of the laws a program's calls cite. -/
 theorem Defs.den_get : ∀ {D : Defs}, Defs.wf D = true → Callee.Tab (Defs.den D) D
-  | [], _, _, _, _, _, _, _, _, hf => by simp [Defs.find?] at hf
-  | e₀ :: ds, hw, c, os, A, B, ks, b, D', hf => by
+  | e₀ :: ds, hw, e, h => by
     have hw' := hw; simp only [Defs.wf, Bool.and_eq_true] at hw'
     -- the table after `e₀` and the whole one agree at every key `ds` has
     have ext : ∀ c os A B, Defs.has ds c os A B = true → ∀ ss, Defs.den ds c os ss A B = Defs.den (e₀ :: ds) c os ss A B :=
@@ -1624,18 +1621,12 @@ theorem Defs.den_get : ∀ {D : Defs}, Defs.wf D = true → Callee.Tab (Defs.den
         t.callAll (Defs.has ds) = true → t.den ⟨v, Defs.den ds⟩ = t.den ⟨v, Defs.den (e₀ :: ds)⟩ :=
       fun t v hc => (t.den_congr (Defs.has ds) ⟨v, Defs.den ds⟩ ⟨v, Defs.den (e₀ :: ds)⟩ hc ext fun _ _ => rfl).1
     intro ss
-    simp only [Defs.find?] at hf
-    split at hf
-    · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-      simp only [Option.some.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl, rfl⟩ := hf
-      simp only [Defs.den, dif_pos (And.intro rfl (And.intro rfl (And.intro rfl rfl)))]
+    rcases List.mem_cons.1 h with rfl | h
+    · simp only [Defs.den, dif_pos (And.intro rfl (And.intro rfl (And.intro rfl rfl)))]
       exact agree _ _ hw'.1.2
-    · rename_i h
-      have hk : Defs.has ds c os A B = true := by simp [Defs.has, hf]
-      obtain ⟨-, hb⟩ := Defs.size_find (Defs.wf_tail hw) hf
-      show Defs.den (e₀ :: ds) c os ss A B = _
-      rw [← ext c os A B hk ss, Defs.den_get (Defs.wf_tail hw) hf ss]
-      exact agree _ _ hb
+    · show Defs.den (e₀ :: ds) e.c e.os ss e.A e.B = _
+      rw [← ext _ _ _ _ (Defs.has_mem h) ss, Defs.den_get hw'.2 e h ss]
+      exact agree _ _ (Defs.wf_mem hw'.2 h)
 
 /-- `Tm.key l` keeps the key and holds `l`'s fibre at it. -/
 theorem Tm.key_den (ρ : Val) {I A B : Obj} (l : Tm I (.prod A B)) :

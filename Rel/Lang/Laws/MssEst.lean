@@ -30,8 +30,7 @@ theorem Tm.estTest_den (ρ : Val) {B : Obj} (R : Tm B B) (b c : B.El) :
 /-- The prelude `≥` at the universe `U`: `≤` on `U`, read backwards. -/
 theorem Tm.geq_den {t : QAtomicType} {m : USize} (ρ : Val) [hc : Callee.Holds ρ.δ (`Rel.Prelude.prelude.«≥») [.atom t] (.atom t) (.atom t) [0] (((Tm.leq (.var 0)).conv : Tm (.atom t) (.atom t)))]
     (U : Vals (.atom t) m) (b c : (Obj.atom t).El) :
-    Tm.den ρ ((Tm.call [0] `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom t]
-      (Tm.leq (.var 0)).conv).arg (Tm.uni U)) b c ↔ leqDen t ((Tm.uni U).den ρ) c b := by
+    Tm.den ρ ((Tm.call `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom t].conv).arg (Tm.uni U)) b c ↔ leqDen t ((Tm.uni U).den ρ) c b := by
   simp only [Tm.den, Tm.argDen]; rw [hc.has]
   simp only [Tm.leq, Tm.den, Tm.argDen, Val.args, Val.bind, if_true, and_self, dif_pos,
     Prim.den_cmpRelRow]
@@ -54,8 +53,7 @@ theorem Tm.sets_den (ρ : Val) {B C : Obj} (P : Tm B.arr C) (a : B.arr.El) (xss 
 
 /-- `≥` at the universe `U` of `i64` words, as the program elaborates it. -/
 abbrev Tm.geqTm (U : Vals (.atom .i64) n) : Tm (.atom .i64) (.atom .i64) :=
-  (Tm.call [0] `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom .i64]
-    (Tm.leq (.var 0)).conv).arg (Tm.uni U)
+  (Tm.call `Rel.Prelude.prelude.«≥» (some `Rel.Prelude.prelude.«≥».conv) [.atom .i64].conv).arg (Tm.uni U)
 
 /-- `sets ≜ (𝟙÷∋)E(suffix)E((𝟙÷∋)E(prefix sum))`, as the program elaborates it. -/
 abbrev Tm.setsTm (T : Tab .one (.atom .i64)) (U : Vals (.atom .i64) n) : Tm (.arr (.atom .i64)) (.arr (.arr (.atom .i64))) :=

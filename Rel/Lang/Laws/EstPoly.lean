@@ -77,7 +77,7 @@ def Tm.transStep (e : Tm (.prod (.arr (.set B)) (.arr B)) (.arr (.set B))) :
 /-- Transpose reads the rows through `elems` and folds them into a sequence of column sets. -/
 def Tm.transCall (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (B : Obj) :
     Tm (.set (.arr B)) (.arr (.set B)) :=
-  .arg (.call [k] c cv os (Tm.fromSet (.fold (Tm.ran (Tm.closedNil (.set B))) (Tm.transStep (.var k))))) (Tm.transE B)
+  .arg (.call c cv os) (Tm.transE B)
 
 theorem Tm.transCall_iff (ρ : Val) (k : Nat) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj)
     [hc : Callee.Holds ρ.δ c os _ _ [k] (Tm.fromSet (.fold (Tm.ran (Tm.closedNil (.set B))) (Tm.transStep (.var k))))]
@@ -598,16 +598,16 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
     [hca : Callee.Holds ρ.δ ca aos _ _ [] (Tm.prim alphaNonEmpty : Tm (.sum A (.prod A A.L⁺)) A.L⁺)]
     [hcc : Callee.Holds ρ.δ cc cos _ _ [] (Tm.prim alphaNonEmptyConv : Tm A.L⁺ (.sum A (.prod A A.L⁺)))]
     (hmono : LE.le (Tm.den ρ (Tm.nonEmptyMap (A := A) R))
-      (Tm.den ρ (((Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺).comp R).comp
-        (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm A.L⁺ (.sum A (.prod A A.L⁺)))))) :
+      (Tm.den ρ (((Tm.call ca cav aos : Tm (.sum A (.prod A A.L⁺)) A.L⁺).comp R).comp
+        (Tm.call cc ccv cos : Tm A.L⁺ (.sum A (.prod A A.L⁺)))))) :
     LE.le (Tm.den ρ ((Tm.nonEmptyMap (A := A) (Tm.est (pairTest R)).fromSet).comp
-        (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺)))
+        (Tm.call ca cav aos : Tm (.sum A (.prod A A.L⁺)) A.L⁺)))
       (Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem A.L⁺)).lam.toSet).comp
-        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺))).comp
+        (Tm.pCall k c cv os (Tm.call ca cav aos : Tm (.sum A (.prod A A.L⁺)) A.L⁺))).comp
           (Tm.prim elemsRow)).comp (Tm.est (pairTest R)))) := by
-  have hal : ∀ x y, (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺).den ρ x y ↔
+  have hal : ∀ x y, (Tm.call ca cav aos : Tm (.sum A (.prod A A.L⁺)) A.L⁺).den ρ x y ↔
       y = alphaNonEmptyEl x := fun x y => by simp only [Tm.den]; rw [hca.has]; simp only [Tm.den, Prim.den_alphaNonEmpty]; rfl
-  have halc : ∀ y x, (Tm.call [] cc ccv cos (Tm.prim alphaNonEmptyConv) : Tm A.L⁺ (.sum A (.prod A A.L⁺))).den ρ y x ↔
+  have halc : ∀ y x, (Tm.call cc ccv cos : Tm A.L⁺ (.sum A (.prod A A.L⁺))).den ρ y x ↔
       y = alphaNonEmptyEl x := fun y x => by simp only [Tm.den]; rw [hcc.has]; simp only [Tm.den, Prim.den_alphaNonEmptyConv]; rfl
   have hR : ∀ (a : A.El) (m x : A.L⁺.El), R.den ρ m x →
       R.den ρ (alphaNonEmptyEl (.inr (a, m))) (alphaNonEmptyEl (.inr (a, x))) := by
@@ -631,7 +631,7 @@ theorem Tm.alpha713NonEmpty_den {A : Obj} {k : Nat} {c : Lean.Name} {cv : Option
       (∀ y, y ∈ ys ↔ (Tm.lpMap (Tm.id : Tm A A) (Tm.setMem A.L⁺)).den ρ x y) →
       w ∈ ys.map alphaNonEmptyEl → (∀ d ∈ ys.map alphaNonEmptyEl, d ≠ w → R.den ρ w d) →
       Tm.den ρ (((((Tm.lpMap (Tm.id : Tm A A) (Tm.setMem A.L⁺)).lam.toSet).comp
-        (Tm.pCall k c cv os (Tm.call [] ca cav aos (Tm.prim alphaNonEmpty) : Tm (.sum A (.prod A A.L⁺)) A.L⁺))).comp
+        (Tm.pCall k c cv os (Tm.call ca cav aos : Tm (.sum A (.prod A A.L⁺)) A.L⁺))).comp
           (Tm.prim elemsRow)).comp (Tm.est (pairTest R))) x w := by
     intro x ys w hys hw hmin
     obtain ⟨u, hu⟩ := set_of_list (B := .sum A (.prod A A.L⁺)) ys

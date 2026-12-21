@@ -277,6 +277,36 @@ theorem Defs.has_cons {e : Entry} {ds : Defs} {c : Lean.Name} {os : List Obj} {A
     (h : Defs.has ds c os A B = true) : Defs.has (e :: ds) c os A B = true := by
   simp only [Defs.has, Defs.find?] at *; split <;> simp_all
 
+/-- The entry `find?` returns is one of the table's. -/
+theorem Defs.find?_mem : ∀ {D : Defs} {c : Lean.Name} {os : List Obj} {A B : Obj} {ks : List Nat} {b : Tm A B}
+    {D' : Defs}, Defs.find? D c os A B = some (ks, b, D') → (⟨c, os, ks, A, B, b⟩ : Entry) ∈ D
+  | [], _, _, _, _, _, _, _, hf => by simp [Defs.find?] at hf
+  | e :: ds, c, os, A, B, ks, b, D', hf => by
+    simp only [Defs.find?] at hf
+    split at hf
+    · rename_i h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      simp only [Option.some.injEq, Prod.mk.injEq] at hf; obtain ⟨rfl, rfl, rfl⟩ := hf; exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (Defs.find?_mem hf)
+
+/-- The table has the key of each of its entries. -/
+theorem Defs.has_mem : ∀ {D : Defs} {e : Entry}, e ∈ D → Defs.has D e.c e.os e.A e.B = true
+  | e₀ :: ds, e, h => by
+    simp only [Defs.has, Defs.find?]
+    split
+    · rfl
+    · rename_i hn
+      rcases List.mem_cons.1 h with rfl | h
+      · exact absurd ⟨rfl, rfl, rfl, rfl⟩ hn
+      · exact Defs.has_mem h
+
+/-- Each entry of a `wf` table calls only keys the table has. -/
+theorem Defs.wf_mem : ∀ {D : Defs}, Defs.wf D = true → ∀ {e : Entry}, e ∈ D → e.t.callAll (Defs.has D) = true
+  | e₀ :: ds, hw, e, h => by
+    have hw' := hw; simp only [Defs.wf, Bool.and_eq_true] at hw'
+    rcases List.mem_cons.1 h with rfl | h
+    · exact Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ hw'.1.2
+    · exact Tm.callAll_mono (fun _ _ _ _ => Defs.has_cons) _ (Defs.wf_mem hw'.2 h)
+
 /-- A key `ds` has is not `e`'s where `e :: ds` is `wf`. -/
 theorem Defs.wf_ne {e : Entry} {ds : Defs} (hw : Defs.wf (e :: ds) = true) {c : Lean.Name} {os : List Obj} {A B : Obj}
     (h : Defs.has ds c os A B = true) : ¬(e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B) := by

@@ -116,18 +116,18 @@ run_cmd do
 def twice (k' : Tm .long .long) : Expand.Registry :=
   let o (k c : Name) (t : Tm .long .long) : Once :=
     { key := k, const := c, gen := [], ph := [], params := [], forms := [], res := ⟨_, _, t⟩, den := .ok ⟨_, _, t⟩, tst := false, kf := false, uni := [] }
-  [.call `j (o `j `a.j .id), .call `k (o `k `a.k (.call [] `a.j none [] .id)),
+  [.call `j (o `j `a.j .id), .call `k (o `k `a.k (.call `a.j none [])),
    .call `j (o `j `b.j .id), .call `k (o `k `b.k k')].foldl Expand.Registry.add {}
 
 -- the same body but for the name of the call's constant: one definition, read at its first constant
 #guard_msgs in
 run_meta do
-  let f ← (twice (.call [] `b.j none [] .id)).call?
+  let f ← (twice (.call `b.j none [])).call?
   unless (f `k).map (·.const) == some `a.k do throwError "not the first registered"
 
 /-- error: rel registry: the key `k` is held by `a.k` and by `b.k`, built by two modules neither importing the other, with different bodies: at call: its fields differ -/
 #guard_msgs in
-run_meta discard (twice (.call [] `b.k none [] .id)).call?
+run_meta discard (twice (.call `b.k none [])).call?
 
 -- a lifted fold (the row `foldI`) whose start and step both read the μ variable `0` is positive in it, so `monoOK`:
 -- `Tm.spinePol` reads the row's `mono`, as for a row of one relation

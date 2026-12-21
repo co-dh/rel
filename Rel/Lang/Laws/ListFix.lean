@@ -220,7 +220,7 @@ def Tm.fold1Body (A B : Obj) : Tm (.arr A) B :=
     and `S`, its body `fold1Of` at the variables 2, 3, the seed behind `uni(1)` and `w`'s branch bracketed `(P π₁) w`. -/
 def Tm.fold1Call {A B : Obj} (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) (w : Tm A B)
     (S : Tm (.prod A B) B) : Tm (.arr A) B :=
-  .arg (.arg (.call [2, 3] c cv os (Tm.fold1Body A B)) w) S
+  .arg (.arg (.call c cv os) w) S
 
 /-- The bridge: the elaborated call means `fold1Of`, so a law proved at `fold1Of` holds at every call. -/
 theorem Tm.fold1Call_den {A B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj} (ρ : Val)

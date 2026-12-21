@@ -152,7 +152,7 @@ def Tm.ConvOK (ρ : Val) (δ : Dem) : {A B : Obj} → Tm A B → Prop
   | _, _, .arg f x => f.ConvOK ρ δ ∧ x.ConvOK ρ δ
   -- a call reads the table (`Tm.den`): the entry its converse names means the converse of its own at every argument,
   -- whatever body either holds (`c° = c` included, at `B = A`)
-  | A, B, .call _ c (some c') os _ => ∀ ss, ρ.δ c' os ss B A = (ρ.δ c os ss A B)°
+  | A, B, .call c (some c') os => ∀ ss, ρ.δ c' os ss B A = (ρ.δ c os ss A B)°
   | _, _, _ => True
 
 theorem convTm_of_false {A B : Obj} {t : Tm A B} {δ ds} (h : t.dem δ ds = false) : convTm δ ds t = .ok (.conv t) := by
@@ -234,9 +234,9 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
         exact ⟨e _ _ [], fun _ ss => e _ _ ss⟩
     -- no converse row: the lazy `r°` itself
     · cases hu; exact ⟨rfl, fun _ _ => rfl⟩
-  | @call A B ks c cv os b _ =>
+  | @call A B c cv os =>
     refine fun hok => ⟨fun u hu => ?_, by noproj⟩
-    by_cases hd : (Tm.call ks c cv os b : Tm A B).dem δ ds = false
+    by_cases hd : (Tm.call c cv os : Tm A B).dem δ ds = false
     · exact conv_false_den ρ u hu hd
     rw [convTm.eq_def, if_neg hd] at hu; dsimp only at hu
     cases cv with
@@ -252,12 +252,8 @@ theorem convTm_den (ρ : Val) : ∀ {A B : Obj} (t : Tm A B) (δ : Dem) (ds : Li
           rw [dif_pos rfl] at hu; cases hu
           exact ⟨hs [], fun _ ss => hs ss⟩
         · rw [dif_neg h] at hu; cases hu
-      · rw [if_neg e] at hu
-        cases hb : convTm (Dem.args ks ds) [] b with
-        | error l => simp only [hb] at hu; cases hu
-        | ok u₁ =>
-          simp only [hb] at hu; cases hu
-          exact ⟨hs [], fun _ ss => hs ss⟩
+      · rw [if_neg e] at hu; cases hu
+        exact ⟨hs [], fun _ ss => hs ss⟩
   | arg f x ihf ihx =>
     refine fun hok => ⟨fun u hu => ?_, by noproj⟩
     by_cases hd : (Tm.arg f x).dem δ ds = false
@@ -671,37 +667,29 @@ theorem convTm_instObj_den (ph : List Rel.QAtomicType) (σ : List Obj) (ρ : Val
         exact ⟨e _ _ [], fun _ ss => e _ _ ss⟩
     · cases hu; simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at hu'; obtain ⟨_, rfl, rfl⟩ := hu'
       exact ⟨rfl, fun _ _ => rfl⟩
-  | @call A B ks c cv os b _ =>
+  | @call A B c cv os =>
     refine fun t' ht hok => ⟨fun u u' hu hu' => ?_, by noproj'⟩
-    by_cases hd : (Tm.call ks c cv os b : Tm A B).dem δ ds = false
+    by_cases hd : (Tm.call c cv os : Tm A B).dem δ ds = false
     · exact inst_false_den ph σ ρ hd hu hu' ht
     rw [convTm.eq_def, if_neg hd] at hu; dsimp only at hu
-    simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at ht
-    obtain ⟨b', hb, rfl⟩ := ht
+    simp only [Tm.instObj, pure_ok_iff] at ht; subst ht
+    have hs := hok; unfold Tm.ConvOK at hs
     cases cv with
     | none => dsimp only at hu; cases hu
     | some c' =>
       dsimp only at hu
-      have hs := hok; unfold Tm.ConvOK at hs
       by_cases e : c' = c
       · subst e
         rw [if_pos rfl] at hu
         by_cases h : B = A
         · subst h
           rw [dif_pos rfl] at hu; cases hu
-          simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at hu'
-          obtain ⟨b'', hb'', rfl⟩ := hu'
-          rw [hb] at hb''; cases hb''
+          simp only [Tm.instObj, pure_ok_iff] at hu'; subst hu'
           exact ⟨hs [], fun _ ss => hs ss⟩
         · rw [dif_neg h] at hu; cases hu
-      · rw [if_neg e] at hu
-        cases hc : convTm (Dem.args ks ds) [] b with
-        | error l => simp only [hc] at hu; cases hu
-        | ok u₁ =>
-          simp only [hc] at hu; cases hu
-          simp only [Tm.instObj, bind_ok_iff, pure_ok_iff] at hu'
-          obtain ⟨u₁', hu₁', rfl⟩ := hu'
-          exact ⟨hs [], fun _ ss => hs ss⟩
+      · rw [if_neg e] at hu; cases hu
+        simp only [Tm.instObj, pure_ok_iff] at hu'; subst hu'
+        exact ⟨hs [], fun _ ss => hs ss⟩
   | arg f x ihf ihx =>
     refine fun t' ht hok => ⟨fun u u' hu hu' => ?_, by noproj'⟩
     by_cases hd : (Tm.arg f x).dem δ ds = false

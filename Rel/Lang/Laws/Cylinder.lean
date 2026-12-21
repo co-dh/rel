@@ -22,7 +22,7 @@ variable {B : Obj}
 
 /-- The prelude's `nonEmpty`, `dom(at(0))`, as a call. -/
 def Tm.nonEmptyCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
-  .call [] `Rel.Prelude.prelude.nonEmpty (some `Rel.Prelude.prelude.nonEmpty.conv) os (Tm.dom (Tm.headAt (B := B)))
+  .call `Rel.Prelude.prelude.nonEmpty (some `Rel.Prelude.prelude.nonEmpty.conv) os
 
 /-- `nonEmpty`'s body `dom(at(0))` is the coreflexive of the non-empty lists. -/
 theorem Tm.nonEmptyBody_den {B : Obj} (ρ : Val) (xs ys : B.arr.El) :
@@ -42,7 +42,7 @@ theorem Tm.nonEmptyCall_den {B : Obj} {os : List Obj} (ρ : Val) [hc : Callee.Ho
 
 /-- `nonEmpty` at its converse's name, as `al°` elaborates it. -/
 def Tm.nonEmptyConvCall (B : Obj) (os : List Obj := [B]) : Tm (.arr B) (.arr B) :=
-  .call [] `Rel.Prelude.prelude.nonEmpty.conv (some `Rel.Prelude.prelude.nonEmpty) os (Tm.dom (Tm.headAt (B := B)))
+  .call `Rel.Prelude.prelude.nonEmpty.conv (some `Rel.Prelude.prelude.nonEmpty) os
 
 /-- `α = [τ, (𝟙×nonEmpty) cons] : A + A×[A] ⟶ [A]`, the constructor of the non-empty list `fix(NE(A))`. -/
 def alTm (A : Obj) (os : List Obj) : Tm (.sum A (.prod A (.arr A))) (.arr A) :=
@@ -127,7 +127,7 @@ def Tm.upBody (B : Obj) : Tm (.arr B) (.arr B) :=
     (.comp (B := B) Tm.headAt (.prim (rowOf "τ")))) (.prim (rowOf "cat"))
 
 def Tm.upCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
-  Tm.call [] `Rel.Programs.listFix.up (some `Rel.Programs.listFix.up.conv) os (Tm.upBody B)
+  Tm.call `Rel.Programs.listFix.up (some `Rel.Programs.listFix.up.conv) os
 
 def Tm.downBody (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
   .comp (B := .prod (.arr B) (.arr B))
@@ -137,7 +137,7 @@ def Tm.downBody (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
     (.prim (rowOf "cat"))
 
 def Tm.downCall (B : Obj) (os : List Obj) : Tm (.arr B) (.arr B) :=
-  Tm.call [] `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os (Tm.downBody B os)
+  Tm.call `Rel.Programs.listFix.down (some `Rel.Programs.listFix.down.conv) os
 
 theorem Tm.upCall_den (ρ : Val) {B : Obj} {os : List Obj}
     [hc : Callee.Holds ρ.δ `Rel.Programs.listFix.up os _ _ [] (Tm.upBody B)] (xs ys : Obj.El (.arr B)) :

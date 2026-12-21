@@ -131,7 +131,7 @@ theorem Tm.cutLit_rtakeOne (ρ : Val) {B : Obj} (xs ys : (Obj.arr B).El) :
 
 /-- `last ≜ snoc° π₂` as a call elaborates it, `c`, `cv`, `os` the call. -/
 def Tm.lastCall (B : Obj) (c : Lean.Name) (cv : Option Lean.Name) (os : List Obj) : Tm (.arr B) B :=
-  Tm.call [] c cv os (.comp (B := .prod (.arr B) B) (.prim (rowOf "unsnoc")) .outr)
+  Tm.call c cv os
 
 theorem Tm.lastCall_den (ρ : Val) {B : Obj} {c : Lean.Name} {cv : Option Lean.Name} {os : List Obj}
     (xs : (Obj.arr B).El) (a : B.El)
