@@ -33,6 +33,13 @@ meta initialize compiledExt : SimplePersistentEnvExtension (Name × Name) (NameM
     -- per module: an imported module's declarations are its programs', reached by `open`
     addImportedFn := fun _ => {} }
 
+/-- The programs `#rel_compile` ran on the plan (`rel_compile.plan`), imports included: a reader of a program's terms
+    (the differential test) reads them as it ran (`Reify.planRun`), until every module runs the plan. -/
+meta initialize plannedExt : SimplePersistentEnvExtension Name NameSet ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun s n => s.insert n
+    addImportedFn := fun as => as.foldl (fun s a => a.foldl (·.insert ·) s) {} }
+
 /-- Per module, until every module runs the plan: `#rel_compile` runs each closed definition's `(n.d.s).plan`. -/
 meta register_option rel_compile.plan : Bool := {
   defValue := false
@@ -1877,6 +1884,7 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
         note "gap" c why
     for c in keep do if (← getEnv).contains (c ++ `den) then note "den" c m!""
     for c in keep do modifyEnv (compiledExt.addEntry · (c, (← getCurrNamespace) ++ stx[1].getId))
+    if plan then modifyEnv (plannedExt.addEntry · ((← getCurrNamespace) ++ stx[1].getId))
     return true
   let s ← get
   if ← try compile own catch _ => pure false then return
