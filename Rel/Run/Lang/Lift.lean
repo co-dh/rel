@@ -34,6 +34,19 @@ def Tm.unkey {I A B : Obj} (M : Tm (.prod I A) (.prod I B)) : Tm I (.prod A B) :
   .comp (.conv (.comp (Tm.dom M) .outl)) (.comp (.pair .id M)
     (.comp (.meet .id (.comp (.comp .outl .outl) (.conv (.comp .outr .outl)))) (.pair (.comp .outl .outr) (.comp .outr .outr))))
 
+/-- `f x` lifted where `f` is the row `ran` or `dom` and `l` is `x`'s family: a composition of the family's own pairs,
+    `l⟨π₂,π₂⟩`, `l⟨π₁,π₁⟩` (the build path's `lRan`, `lDom`), read from the key alone, where the row keyed would
+    enumerate the sources of its keyed relation (`Tm.unkey`); `none` at any other head (`Tm.liftRanDom_den`). -/
+def Tm.liftRanDom (I : Obj) {A B C D : Obj} (f : Tm A B) (l : Tm I (.prod C D)) : Option (Tm I (.prod A B)) :=
+  match f with
+  | .prim r =>
+    if h : r.sym = ranRow.sym ∧ r.objs A B [(C, D)] = ranRow.objs A B [(C, D)] ∧ A = D ∧ B = D then
+      some (cast (by rw [h.2.2.1, h.2.2.2]) (Tm.comp l (.pair .outr .outr) : Tm I (.prod D D)))
+    else if h : r.sym = domRow.sym ∧ r.objs A B [(C, D)] = domRow.objs A B [(C, D)] ∧ A = C ∧ B = C then
+      some (cast (by rw [h.2.2.1, h.2.2.2]) (Tm.comp l (.pair .outl .outl) : Tm I (.prod C C)))
+    else none
+  | _ => none
+
 mutual
 /-- `fam fun i => t` as one term over the index `I`, `t`'s variables read as families `I ⟶ X×Y` (`Tm.lift_den`):
     the lifting of §e (`Expr.lift`), one case per constructor, `none` where a node has no lift to a family. A leaf
@@ -42,8 +55,11 @@ mutual
 def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .var k => some (.var k)
   | _, _, .top V => return .pair (.top .id) (.comp (← V.lift I) .outr)
-  | _, _, .comp R S => return (.comp (.pair (← R.lift I) (← S.lift I))
-      (.comp (.meet .id (.comp (.comp .outl .outr) (.conv (.comp .outr .outl)))) (.pair (.comp .outl .outl) (.comp .outr .outr))))
+  -- `RS`: each row `(a,b)` of `R` at its key `i` joined with `S` keyed (`Tm.liftK`) on `(i,b)`, `⟨𝟙,R⟩⟨π₂π₁,⟨π₁,π₂π₂⟩S⟩`:
+  -- `S` runs on the middles `R` gives, where a pair of the two families would run `S` from the key alone
+  | _, _, .comp R S => do
+    let k ← S.liftK I (← S.lift I)
+    return .comp (.pair .id (← R.lift I)) (.pair (.comp .outr .outl) (.comp (.pair .outl (.comp .outr .outr)) k))
   | _, _, .conv R => return .comp (← R.lift I) (.pair .outr .outl)
   | _, _, .meet R S => return .meet (← R.lift I) (← S.lift I)
   | _, _, .join R S => return .join (← R.lift I) (← S.lift I)
@@ -65,11 +81,21 @@ def Tm.lift (I : Obj) : {A B : Obj} → Tm A B → Option (Tm I (.prod A B))
   | _, _, .mu k w n b => return .mu k w n (← b.lift I)
   | _, _, .hylo k w b => return .hylo k w (← b.lift I)
   -- a closed spine is its constant family; an open one is its row run once on the keyed arguments (`Tm.liftRow`)
-  | _, _, .arg (C := C) (D := D) f x => if (Tm.arg f x).fv.isEmpty then some ((Tm.arg f x).const I)
-      else return .unkey (.arg (← f.liftRow I [(C, D)]) (← x.lift I).key)
+  | _, _, .arg (C := C) (D := D) f x => if (Tm.arg f x).fv.isEmpty then some ((Tm.arg f x).const I) else do
+      let l ← x.lift I
+      match Tm.liftRanDom I f l with
+      | some r => return r
+      | none => return .unkey (.arg (← f.liftRow I [(C, D)]) l.key)
   | _, _, t@(.val _) | _, _, t@(.uni _) | _, _, t@.zero | _, _, t@.id | _, _, t@.outl | _, _, t@.outr
   | _, _, t@(.pi ..) | _, _, t@.mem | _, _, t@.inl | _, _, t@.inr | _, _, t@(.alpha ..) | _, _, t@(.prim _)
   | _, _, t@(.call ..) => some (t.const I)
+
+/-- `t` keyed, `I×A ⟶ B`, given its family `l` (`Tm.liftK_den`): a fold is the row `foldI`, run on the (key, array)
+    pairs in demand; any other node is its family read whole at the key and cut to the source, `key(l) π₂`. -/
+def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option (Tm (.prod I A) B)
+  | _, _, .fold e S, _ => return (.arg (.arg (.prim foldIRow) (← e.lift I))
+      (.comp (.pair (.comp .outl .outl) (.pair (.comp .outl .outr) .outr)) (← S.lift I).key))
+  | _, _, _, l => some (.comp l.key .outr)
 
 /-- A row's spine `r x₁ … xₙ`, its later arguments at `ps`, at the keyed objects `I×A ⟶ I×B`: each argument lifted
     and keyed (`Tm.key`), the row kept where it commutes with keying (`Prim.keyed`); `none` at any other head (a
