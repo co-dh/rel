@@ -46,7 +46,6 @@ distinct: no definition in scope the compiler reads as it (Rel.Programs.FrameGro
 lastBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.lastBy)
 sumBy: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.sumBy)
 groups: no definition in scope the compiler reads as it (Rel.Programs.FrameGroupCalc.prog.groups)
-foldI: no `Prim.den … = [Rel.Prelude.foldI] …`
 front: no `Prim.den … = [Rel.Prelude.front] …`
 lt: no definition in scope the compiler reads as it (Rel.Prelude.prelude.lt)
 le: no definition in scope the compiler reads as it (Rel.Prelude.prelude.le)

@@ -131,6 +131,13 @@ theorem Prim.den_sumRow_def : Prim.den sumRow (.arr .long) .long [] = (sum : Obj
   have hf : rowDens.find? (·.1.sym == sumRow.sym) = some ⟨RowCode.sum, fun σ _ => sumAt (σ₁ σ)⟩ := rfl
   unfold Prim.den; rw [hf, ho]; exact (dif_pos ⟨rfl, rfl⟩).trans sumAt_long
 
+/-- `foldI e S` is the row `foldI` (`Prim.den_foldIRow`, the definition read as the row by the theorem `foldIRow`). -/
+theorem Prim.den_foldIRow_def {I A B : Obj} (e : I ⟶ B × B) (S : (I × B) × A ⟶ I × B) :
+    Prim.den Rel.Lang.foldIRow (.prod I (.arr A)) B [⟨I, .prod B B, e⟩, ⟨.prod (.prod I B) A, .prod I B, S⟩] =
+      (foldI e S : I × A.L ⟶ B) :=
+  -- the theorem `foldIRow` shares its name with the row `Rel.Lang.foldIRow`, which the namespace reads first
+  open Rel.Prelude renaming foldIRow → foldIRowLaw in (Prim.den_foldIRow e S).trans (foldIRowLaw e S).symm
+
 /-- `loop` is the row `loop` (`loopRow`). -/
 theorem Prim.den_loopRow_def {X Y : Obj} (T : X × Y ⟶ X) :
     Prim.den (rowOf "loop") (.prod X (.arr Y)) X [⟨.prod X Y, X, T⟩] = (loop T : X × Y.L ⟶ X) :=
