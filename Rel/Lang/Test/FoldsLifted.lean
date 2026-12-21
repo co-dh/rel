@@ -43,14 +43,6 @@ def q₂ : X × X ⟶ X × X := q R₂
 error: #rel_compile: no `Rel.Lang.Test.foldsLifted.q.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.q`: no constructor of `Tm`, row law or definition reads it: (ρ
     0 X X)ᶜ
 ---
-error: #rel_compile: no `Rel.Lang.Test.foldsLifted.pF.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.pF`: its body (Tm.prim
-      ranRow).arg
-  ((Tm.call [] `Rel.Lang.Test.foldsLifted.ℓ none [] prog.ℓ.s).comp
-    (((Tm.prim ranRow).arg (Tm.call [] `Rel.Lang.Test.foldsLifted.δ none [] prog.δ.s)).fold
-      (Tm.outl.join
-        (Tm.outl.comp
-          (Tm.id.prod (Tm.var 0)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => p (fib Fm i)
----
 error: #rel_compile: no `Rel.Lang.Test.foldsLifted.qF.den`: #rel_compile reify: `Rel.Lang.Test.foldsLifted.qF`: no constructor of `Tm`, row law or definition reads it: (ρ
     0 X X)ᶜ
 ---
