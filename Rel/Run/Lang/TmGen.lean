@@ -999,11 +999,14 @@ def Defs.code (η : Code) : Defs → CallCode
       | ks => fun xs bs => e.t.code (Code.args { η with cl := m } ks xs bs)
     fun c os A B => if h : e.c = c ∧ e.os = os ∧ e.A = A ∧ e.B = B then h.2.2.1 ▸ h.2.2.2 ▸ f else m c os A B
 
-/-- The program's table as a `Code`: no variable, each entry read once (`Defs.code`, `Defs.filt`, `Defs.corefl`). -/
-def Code.ofDefs (D : Defs) (hw : Defs.wf D = true) : Code :=
+/-- The program's table under no variable, its calls not yet read (`CallCode.none`): what `Defs.code` builds each
+    entry's code under. -/
+def Code.base (D : Defs) (hw : Defs.wf D = true) : Code :=
   -- `Code`'s fields in order: var, D, wf, cl, fm, cf, dem
-  let η : Code := ⟨fun _ A B => GenK.zero A B, D, hw, CallCode.none, Defs.filt D hw, Defs.corefl D, Dem.empty (Defs.dem D)⟩
-  { η with cl := Defs.code η D }
+  ⟨fun _ A B => GenK.zero A B, D, hw, CallCode.none, Defs.filt D hw, Defs.corefl D, Dem.empty (Defs.dem D)⟩
+
+/-- The program's table as a `Code`: no variable, each entry read once (`Defs.code`, `Defs.filt`, `Defs.corefl`). -/
+def Code.ofDefs (D : Defs) (hw : Defs.wf D = true) : Code := { Code.base D hw with cl := Defs.code (Code.base D hw) D }
 
 -- `rowObjs` is what each `rowGens` entry checks and returns, at its placeholders and `𝟘` codes
 open Expand in
@@ -1422,52 +1425,13 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   if let some m := Defs.wfErr D then throwError "rel_program {n}: the call table: {m}"
   let (nD, nt) := Code.program D (terms ++ rts.map (·.2.res))
   if let some m := Defs.wfErr nD then throwError "rel_program {n}: internal: the numbered table: {m}"
-  -- the premise of `Code.program_sound`, kernel-checked as `n.proof.shares` (`Tm.shareOK_iff`); `GenSound` imports this
-  -- module, so this check only names the import the program module is missing
-  unless (← getEnv).contains `Rel.Lang.Tm.shareOK_iff do
-    throwError "rel_program {n}: the certificate `{n}.proof.shares` needs `Rel.Lang.Tm.shareOK_iff`: \
-      add `import Rel.Lang.GenSound` to this module"
-  let pn := n ++ `proof
-  let inpN := pn ++ `input
   let entryE (e : Entry) (b : Lean.Expr) : Lean.Expr :=
     mkAppN (mkConst ``Entry.mk) #[toExpr e.c, toExpr e.os, toExpr e.ks, oE e.A, oE e.B, b]
   let wfE (d : Name) : Lean.Expr :=
     mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) (mkApp (mkConst ``Defs.wf) (mkConst d)) (mkConst ``Bool.true)
   let rfl' := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
   -- `lits` carried over every term written below, so each column's text is built once
-  let (inps, lits) ← ((terms ++ rts.map (·.2.res)).mapM (m := StateT Lits MetaM) fun ⟨A, B, t⟩ =>
-    return sigE ``Tm A B (← litM (tmE t))).run {}
-  let (dE, lits) ← (D.mapM (m := StateT Lits MetaM) fun e => return entryE e (← litM (tmE e.t))).run lits
-  let mut lits := lits
-  let inp ← mkListLit (mkConst ``Res) inps
-  addConst inpN (listT (mkConst ``Res)) inp
-  -- the call table as read, `Defs.wf` by evaluation in the kernel (checked above, `Defs.wfErr`)
-  addConst (pn ++ `defs) (mkConst ``Defs) (← mkListLit (mkConst ``Entry) dE)
-  addDecl (.thmDecl { name := pn ++ `wf, levelParams := [], type := wfE (pn ++ `defs), value := rfl' })
-  -- idents built, not quoted: a quoted name resolves here, where `GenSound` is not imported
-  let sOK : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.shareOK
-  let iff : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.shareOK_iff
-  let gh : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.GenHyp
-  let il : Lean.Term := mkIdent (`_root_ ++ inpN)
-  let el (s : Lean.Term) : MetaM Lean.Expr := (do
-    let e ← Lean.Elab.Term.withoutErrToSorry (Lean.Elab.Term.elabTerm s none)
-    Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
-    instantiateMVars e).run'
-  let oks ← withCurrHeartbeats do
-    unsafe evalExpr (List Bool) (listT (mkConst ``Bool)) (← el (← `(List.map (fun d : Res => $sOK d.2.2) $il)))
-  if let some i := oks.findIdx? (· == false) then
-    throwError "rel_program {n}: term {i}: a shared part has a free variable or a fixed point body is not positive"
-  let allTy ← el (← `(List.all $il (fun d : Res => $sOK d.2.2) = true))
-  addDecl (.thmDecl { name := pn ++ `all, levelParams := [], type := allTy, value := rfl' })
-  let goal ← el (← `(∀ d ∈ $il, $gh d.2.2))
-  let val ← el (← `(fun d hd => ($iff d.2.2).1
-    ((List.all_eq_true.1 $(mkIdent (`_root_ ++ pn ++ `all))) d hd)))
-  addDecl (.thmDecl { name := pn ++ `shares, levelParams := [], type := goal, value := val })
-  -- `Code.program_sound_all`: the codes on the empty context and on `Code.args`-bound inputs (`ioGo`);
-  -- its type is the statement, so nothing is restated here
-  let sound ← el (← `($(mkIdent `_root_.Rel.Lang.Code.program_sound_all) $(mkIdent (`_root_ ++ pn ++ `defs))
-    $(mkIdent (`_root_ ++ pn ++ `wf)) $il $(mkIdent (`_root_ ++ pn ++ `shares))))
-  addDecl (.thmDecl { name := pn ++ `sound, levelParams := [], type := ← inferType sound, value := sound })
+  let mut lits : Lits := {}
   -- the numbered table, each entry's body the constant `n.c.t<i>` (oldest first), read by its key: built once
   let mut cE : Array Lean.Expr := #[]
   for e in nD.reverse do
@@ -1482,6 +1446,43 @@ def emit (n : Name) (r : Read) : MetaM Unit := do
   let shC := mkConst (n ++ `shares)
   let (es, l) ← (nt.mapM (m := StateT Lits MetaM) fun ⟨A, B, t⟩ => return (A, B, ← litM (tmE t))).run lits
   lits := l
+  -- the certificate: every numbered term and every entry's body meets `Tm.GenHyp` (`n.proof.shares`, by `Tm.monoOK_iff`
+  -- of `n.proof.all`), so `Code.ofDefs_reps` gives each term's code its meaning (`n.proof.sound`). `GenSound` imports
+  -- this module, so this check only names the import the program module is missing
+  unless (← getEnv).contains `Rel.Lang.Code.ofDefs_reps do
+    throwError "rel_program {n}: the certificate `{n}.proof.sound` needs `Rel.Lang.Code.ofDefs_reps`: \
+      add `import Rel.Lang.GenSound` to this module"
+  let pn := n ++ `proof
+  addConst (pn ++ `terms) (listT (mkConst ``Res)) (← mkListLit (mkConst ``Res) (es.map fun (A, B, e) => sigE ``Tm A B e))
+  -- idents built, not quoted: a quoted name resolves here, where `GenSound` is not imported
+  let ok : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.monoOK
+  let iff : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.monoOK_iff
+  let gh : Lean.Term := mkIdent `_root_.Rel.Lang.Tm.GenHyp
+  let il : Lean.Term := mkIdent (`_root_ ++ pn ++ `terms)
+  let dl : Lean.Term := mkIdent (`_root_ ++ n ++ `defs)
+  let el (s : Lean.Term) : MetaM Lean.Expr := (do
+    let e ← Lean.Elab.Term.withoutErrToSorry (Lean.Elab.Term.elabTerm s none)
+    Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
+    instantiateMVars e).run'
+  let oks ← withCurrHeartbeats do
+    unsafe evalExpr (List Bool) (listT (mkConst ``Bool))
+      (← el (← `(List.map (fun d : Res => $ok d.2.2) $il ++ List.map (fun e : Entry => $ok e.t) $dl)))
+  if let some i := oks.findIdx? (· == false) then
+    let wh := if i < nt.length then s!"term {i}" else s!"the entry {(nD[i - nt.length]?).map (·.c)}"
+    throwError "rel_program {n}: {wh}: a fixed point's body is not positive in its variable"
+  let allT ← el (← `(List.all $il (fun d : Res => $ok d.2.2) = true))
+  let allD ← el (← `(List.all $dl (fun e : Entry => $ok e.t) = true))
+  let allV := mkApp4 (mkConst ``And.intro) allT allD rfl' rfl'
+  addDecl (.thmDecl { name := pn ++ `all, levelParams := [], type := mkApp2 (mkConst ``And) allT allD, value := allV })
+  let goal ← el (← `((∀ d ∈ $il, $gh d.2.2) ∧ ∀ e ∈ $dl, $gh e.t))
+  let all : Lean.Term := mkIdent (`_root_ ++ pn ++ `all)
+  let val ← el (← `(And.intro (fun d hd => ($iff d.2.2).1 (List.all_eq_true.1 ($all).1 d hd))
+    (fun e he => ($iff e.t).1 (List.all_eq_true.1 ($all).2 e he))))
+  addDecl (.thmDecl { name := pn ++ `shares, levelParams := [], type := goal, value := val })
+  -- its type is the statement, so nothing is restated here
+  let sound ← el (← `($(mkIdent `_root_.Rel.Lang.Code.ofDefs_reps) $dl $(mkIdent (`_root_ ++ n ++ `wf)) $il
+    $(mkIdent (`_root_ ++ pn ++ `shares))))
+  addDecl (.thmDecl { name := pn ++ `sound, levelParams := [], type := ← inferType sound, value := sound })
   -- each `Once`'s definition as built once, at its placeholders (`Once.ph`): the constant `c.body`,
   -- the term the row's binding theorem is about (Q3 = H)
   for o in os do
