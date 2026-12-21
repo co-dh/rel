@@ -18,12 +18,17 @@ def Prim.keyed (r : Prim) (I A B : Obj) (ps : List (Obj × Obj)) : Bool :=
   prims.any fun p => p.keyLift && p.sym == r.sym && decide (p.objs A B ps = r.objs A B ps) &&
     decide (p.objs (.prod I A) (.prod I B) qs = r.objs (.prod I A) (.prod I B) qs)
 
-/-- `t` as the constant family `⊤⟨𝟙,t⟩ : I ⟶ A×B`, the same `t` at every key (`Tm.const_den`). A closed `t`
+/-- `t` as the constant family `⊤⟨𝟙,t⟩ : I ⟶ A×B`, the same `t` at every key (`Tm.constRun_den`). A closed `t`
     (`Tm.dem` false) runs once: `⊤` onto `dom t` (`⊤ dom(t) ⟨𝟙,t⟩ = ⊤⟨𝟙,t⟩`), reading no universe of `A`. A `t` on demand
     (`𝟙`, `π₂`) has no `dom t` to run: `⊤` onto its graph `dom(π₁t ∩ π₂)` runs `t` on the pairs a meet or a
     difference hands `⊤`, where the build path read the universe of `A`. -/
-def Tm.const (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) :=
+def Tm.constRun (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) :=
   if t.dem Dem.empty [] then .top (Tm.dom (.meet (.comp .outl t) .outr)) else .comp (.top (Tm.dom t)) (.pair .id t)
+
+/-- `t` as its constant family (`Tm.const_den`), run by `Tm.constRun`: a `t` from the unit as `uni(∗) t`, which runs
+    from the unit's one value where `t` alone needs keys (`Tm.closeUnit`'s rule), so no meet has to hand it its pairs. -/
+def Tm.const (I : Obj) {A B : Obj} (t : Tm A B) : Tm I (.prod A B) :=
+  match A, t with | .one, t => Tm.constRun I (.comp (.uni (m := 1) ()) t) | _, t => Tm.constRun I t
 
 /-- The key-preserving relation `I×A ⟶ I×B` of a family `l : I ⟶ A×B`: `(i, a)` to `(i, b)` where `l` holds `(a, b)` at `i`
     (`Tm.key_den`), so a node whose sources are not the family's own reads each fibre beside its key. -/
@@ -150,7 +155,10 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
     -- its family `unkey` would enumerate the row's whole domain
     | .arg (C := C) (D := D) f x, l => match (do Tm.liftDomK I f (← x.liftK I (← x.lift I))) with
       | some k => some k
-      | none => match (do return Tm.comp (.arg (← f.liftRow I [(C, D)]) (← x.lift I).key) .outr) with
+      -- `ran` keyed is its family read at the (key, source) pairs in demand, `key(l)π₂`: the row keyed would run
+      -- its keyed argument whole, which on demand has no domain (`dom` has its own, `liftDomK`)
+      | none => if (do Tm.liftRanDom I f (← x.lift I)).isSome then some (.comp l.key .outr) else
+        match (do return Tm.comp (.arg (← f.liftRow I [(C, D)]) (← x.lift I).key) .outr) with
         | some k => some k
         | none => some (.comp l.key .outr)
     -- `μX.b` keyed binds `X` keyed (`I×A ⟶ B`): `b` keyed, its family reads of `X` read `X`'s family (`Subst.unkeyed`)
