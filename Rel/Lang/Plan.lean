@@ -79,14 +79,16 @@ def Tm.cutSideL {A X : Obj} (W : Tm X X) (R : Tm X A) : Tm X X → Tm X A × Tm 
   | U => (R, U)
 
 /-- `t` between the universes `U`, `V` (`U ≫ t ≫ V`): each division `R/S`, `R\S` of `t` cut to `𝟙`, through `⊓` and
-    `°`, cut to `U`, `V` instead, the universes its run reads; equal between them (`Tm.cutDiv_den`). -/
+    `°`, cut to `U`, `V` instead, the universes its run reads; equal between them (`Tm.cutDiv_den`). Only the dividend
+    `R` is cut as a bound for its run: the divisor runs at `R`'s sources, and its cut, which the frame after the division
+    repeats, would compose a bit matrix with a table and read it back as rows (`GenK.comp`). -/
 def Tm.cutDiv : {X Y : Obj} → Tm X X → Tm Y Y → Tm X Y → Tm X Y
   | _, _, U, V, .meet P Q => .meet (Tm.cutDiv U V P) (Tm.cutDiv U V Q)
   | _, _, U, V, .conv P => .conv (Tm.cutDiv V U P)
   | _, _, U, V, .rdiv R S UA UB =>
-    .rdiv (Tm.cutSideL U R UA).1 (Tm.cutSideL V S UB).1 (Tm.cutSideL U R UA).2 (Tm.cutSideL V S UB).2
+    .rdiv (Tm.cutSideL U R UA).1 S (Tm.cutSideL U R UA).2 (Tm.cutSideL V S UB).2
   | _, _, U, V, .ldiv R S UB UC =>
-    .ldiv (Tm.cutSide R U UB).1 (Tm.cutSide S V UC).1 (Tm.cutSide R U UB).2 (Tm.cutSide S V UC).2
+    .ldiv (Tm.cutSide R U UB).1 S (Tm.cutSide R U UB).2 (Tm.cutSide S V UC).2
   | _, _, _, _, t => t
 
 theorem Tm.uni_coref (ρ : Val) {A : Obj} {m : USize} (u : Vals A m) : ∀ x y, (Tm.uni u).den ρ x y → x = y := by
@@ -376,8 +378,9 @@ theorem Tm.cutDiv_den (ρ : Val) {X Y : Obj} (t : Tm X Y) : ∀ (U U' : Tm X X) 
     intro U U' V V' eU eV hU hV
     refine (coref_comp_eq_iff hU hV).2 fun a b hu hv => ?_
     obtain ⟨hR, hA⟩ := Tm.cutSideL_den ρ R U U' UA eU hU hu
-    obtain ⟨hS, hB⟩ := Tm.cutSideL_den ρ S V V' UB eV hV hv
-    show rdivDen ((Tm.cutSideL U' R UA).1.den ρ) ((Tm.cutSideL V' S UB).1.den ρ) ((Tm.cutSideL U' R UA).2.den ρ)
+    obtain ⟨-, hB⟩ := Tm.cutSideL_den ρ S V V' UB eV hV hv
+    have hS : ∀ c, S.den ρ b c ↔ S.den ρ b c := fun _ => Iff.rfl
+    show rdivDen ((Tm.cutSideL U' R UA).1.den ρ) (S.den ρ) ((Tm.cutSideL U' R UA).2.den ρ)
       ((Tm.cutSideL V' S UB).2.den ρ) a b ↔ rdivDen (R.den ρ) (S.den ρ) (UA.den ρ) (UB.den ρ) a b
     rw [rdivDen_iff, rdivDen_iff]
     exact and_congr (forall_congr' fun c => imp_congr (hS c) (hR c)) (or_congr (exists_congr hS) (and_congr hA hB))
@@ -385,8 +388,9 @@ theorem Tm.cutDiv_den (ρ : Val) {X Y : Obj} (t : Tm X Y) : ∀ (U U' : Tm X X) 
     intro U U' V V' eU eV hU hV
     refine (coref_comp_eq_iff hU hV).2 fun a b hu hv => ?_
     obtain ⟨hR, hB⟩ := Tm.cutSide_den ρ R U U' UB eU hU hu
-    obtain ⟨hS, hC⟩ := Tm.cutSide_den ρ S V V' UC eV hV hv
-    show ldivDen ((Tm.cutSide R U' UB).1.den ρ) ((Tm.cutSide S V' UC).1.den ρ) ((Tm.cutSide R U' UB).2.den ρ)
+    obtain ⟨-, hC⟩ := Tm.cutSide_den ρ S V V' UC eV hV hv
+    have hS : ∀ x, S.den ρ x b ↔ S.den ρ x b := fun _ => Iff.rfl
+    show ldivDen ((Tm.cutSide R U' UB).1.den ρ) (S.den ρ) ((Tm.cutSide R U' UB).2.den ρ)
       ((Tm.cutSide S V' UC).2.den ρ) a b ↔ ldivDen (R.den ρ) (S.den ρ) (UB.den ρ) (UC.den ρ) a b
     rw [ldivDen_iff, ldivDen_iff]
     exact and_congr (forall_congr' fun x => imp_congr (hR x) (hS x)) (or_congr (exists_congr hR) (and_congr hB hC))
@@ -748,11 +752,11 @@ theorem Tm.cutDiv_WF {X Y : Obj} (t : Tm X Y) : ∀ (U : Tm X X) (V : Tm Y Y), U
   | rdiv R S UA UB =>
     intro U V hU hV h; simp only [Tm.cutDiv]
     have hR := Tm.cutSideL_WF U R UA hU h.1 h.2.2.1; have hS := Tm.cutSideL_WF V S UB hV h.2.1 h.2.2.2
-    exact ⟨hR.1, hS.1, hR.2, hS.2⟩
+    exact ⟨hR.1, h.2.1, hR.2, hS.2⟩
   | ldiv R S UA UB =>
     intro U V hU hV h; simp only [Tm.cutDiv]
     have hR := Tm.cutSide_WF R U UA h.1 hU h.2.2.1; have hS := Tm.cutSide_WF S V UB h.2.1 hV h.2.2.2
-    exact ⟨hR.1, hS.1, hR.2, hS.2⟩
+    exact ⟨hR.1, h.2.1, hR.2, hS.2⟩
   | _ => intro _ _ _ _ h; exact h
 
 theorem Tm.cutComp_WF {A M B C : Obj} (U : Tm A M) (t : Tm M B) (V : Tm B C) (hU : U.WF) (ht : t.WF) (hV : V.WF) :
