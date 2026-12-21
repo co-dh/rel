@@ -2028,7 +2028,8 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     let plan := rel_compile.plan.get (← getOptions) || (← IO.getEnv "REL_PLAN_ALL").isSome
     Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := fun n r => do
       gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
-      if plan then Reify.planRun n r else pure r)
+      -- on its own heartbeats, as each read is: the reads' sum is no cost of the plan
+      if plan then withCurrHeartbeats (Reify.planRun n r) else pure r)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
     for (c, why) in ← gaps.get do
       -- only a closed definition owes `c.den` (`homGeneric?`, the test `own` counts): a generic one gets it at its instances
