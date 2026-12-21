@@ -1488,7 +1488,16 @@ where
           let env ← getEnv
           let word (h : Name) : Bool := !h.isAnonymous && (isRel env h ||
             (relModExt.getState env).contains (((env.getModuleIdxFor? h).bind (env.header.moduleNames[·.toNat]?)).getD env.mainModule))
-          read { c with leaves := c.leaves.foldl (init := {}) fun m h ls => if word h then m else m.insert h ls }
+          -- a row that commutes with keying (`Prim.keyLift`: `star`, `dom`, `ran`) keeps its law: lifted, it runs keyed
+          -- as one row (`Tm.liftRow`), where its definition (`R∗`'s `μ`) would run whole
+          let keyLaw (t : Name) : MetaM Bool := do
+            let some (_, l, _) := (← forallMetaTelescope (← inferType (← mkConstWithFreshMVarLevels t))).2.2.eq? | return false
+            unless l.isAppOfArity ``Prim.den 4 do return false
+            return (← evalWhnf (mkApp (mkConst ``Prim.keyLift) l.getAppArgs[0]!)).isConstOf ``Bool.true
+          let leaves ← c.leaves.toList.foldlM (init := {}) fun m (h, ls) => do
+            if word h then do let ks ← ls.filterM keyLaw; return if ks.isEmpty then m else m.insert h ks
+            else return m.insert h ls
+          read { c with leaves }
       let some (tl, l) := l? | fail m!"its body {t} has a node with no lift to a family (`Tm.lift`)"
       let hl ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (tm ``Tm #[I, prod X Y]) l)
       -- each part as a family at the outer valuation, and `(fun a b => T i (a, b)) = part`, its fibre at `i`
