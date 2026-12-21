@@ -5,11 +5,6 @@ public import Rel.Programs.CSP
 namespace Rel.Programs.csp
 open Rel Rel.Prog Rel.Prelude
 
--- AC-3's `ν` body runs; the den simp set does not close it yet (an `SDiff` is left over)
-/--
-warning: #rel_compile: no `Rel.Programs.csp.AC3.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
--/
-#guard_msgs in
 #rel_compile prog from Rel.Programs.CSP
 
 

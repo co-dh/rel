@@ -20,6 +20,7 @@ def back : K ⟶ Num.L.L := x ≫ toNonEmpty ≫ toList
 /-- `⦇𝟙, plus⦈` over `L⁺ ℕ`, the sum, read after `toList` (`#rel_compile` has no `fold1` row) -/
 def lcost : K ⟶ Num := l ≫ toNonEmpty ≫ toList ≫ ⦇{((), 0)}, plus⦈
 
+#guard_msgs in
 #rel_compile prog
 
 #guard reprStr (prog.back.map Tab.toList) == reprStr (prog.x.map Tab.toList)

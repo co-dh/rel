@@ -464,7 +464,8 @@ def starRow : Prim :=
     (`GenK.dom`); `B` named by its parameter only (`Prim.objs`). -/
 def domRow : Prim :=
   { sym := "dom", sig := ([((.var {} "A", .var {} "B"), some false)], .var {} "A", .var {} "A"), conv := "dom",
-    prelude := `Rel.Prelude.prelude.dom, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
+    prelude := `Rel.Prelude.prelude.dom, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue",
+    keyLift := true }
 /-- `pull(f, Q) = dom(f Q)`, q's adjunction pull (用途 1), the fused form of its definition (`prelude`): `f` run on
     the keys in demand, `Q` on `f`'s values (`GenK.pull`), a membership bitmap where they are longs (`Tab.pull`). -/
 def pullRow : Prim :=
@@ -476,7 +477,8 @@ def pullRow : Prim :=
     definition sorts two (`GenK.ran`); `A` named by its parameter only (`Prim.objs`). -/
 def ranRow : Prim :=
   { sym := "ran", sig := ([((.var {} "A", .var {} "B"), none)], .var {} "B", .var {} "B"), conv := "ran",
-    prelude := `Rel.Prelude.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue" }
+    prelude := `Rel.Prelude.prelude.ran, written := false, dem := .arg, aop := .error "a row of the allegory, not of AOP's catalogue",
+    keyLift := true }
 /-- `elems : P(B) ⟶ [B]`, a set to its ascending array (`doc/set-type.zh.typ` §4, `elemsDen`): a set is stored as
     that array, so the row reads the same columns at `[B]` (`Tab.elems`), no kernel. Its converse is lazy; the set of
     any array is `setify`. -/
@@ -563,6 +565,11 @@ def cmpRow (s : String) : Prim :=
 def castRow : Prim :=
   { sym := "$", sig := ([], .var {} "N", .var {} "F"), written := false,
     aop := .error "AOP declares no change of a number's representation" }
+/-- `ymd`: a text `[C]` to the day it spells (`Db.Csv.ymd`: `yyyy.mm.dd` or `yyyy-mm-dd`) at a date object `D`; no row
+    where it spells none (`Tab.ymd`). Named so that its law (`Prim.den_ymdRow_on`) reads it. -/
+def ymdRow : Prim :=
+  { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
+    aop := .error "AOP declares no reading of a text as a day" }
 /-- `sums(x)`: q's `sums` per key, `x : κ×ν ⟶ γ`, the key the source's first component; the fused form of
     `agg(dom(x) (𝟙 × ≥) dom(x), F(x) ⦇[0, plus]⦈)` (`rowDens`). Not `mono`: a larger `x` changes the sums. Its
     definition is, as `asc`'s, no text `build` runs. The positions `P` and the values `V` are two objects: only
@@ -649,11 +656,7 @@ def prims : List Prim :=
    ascRow, iascRow, distinctRow, lastByRow, sumByRow, groupsRow,
    sumsRow,
    flatRow,
-   castRow,
-   -- `ymd`: a text `[C]` to the day it spells (`Db.Csv.ymd`: `yyyy.mm.dd` or `yyyy-mm-dd`) at a date object `D`;
-   -- no row where it spells none (`Tab.ymd`)
-   { sym := "ymd", num := [("C", [.char]), ("D", [.date])], sig := ([], .list (.var {} "C"), .var {} "D"),
-     aop := .error "AOP declares no reading of a text as a day" },
+   castRow, ymdRow,
    foldIRow, starRow, domRow, pullRow, ranRow, nilRow, estRow, frontRow, elemsRow,
    toListRow, toNonEmptyRow, bagifyRow, alphaNonEmpty, alphaNonEmptyConv] ++
   -- `sqrt`, `neg`, …, `xexp`: each a relation `F ⟶ D` (`F×F ⟶ D` where its `Op` reads two operands) from a float
@@ -884,6 +887,8 @@ def OExp.render (inner : Bool) : OExp → String
 
 def OExp.show (o : OExp) : String := o.render false
 
+-- structural (no `attach`), so `Prim.objs` reduces and `Tm.lift`'s `Prim.keyed` decides by `rfl`
+mutual
 /-- The object variables of `o`, in order, each once. -/
 def OExp.vars : OExp → List String
   | .var _ n => [n]
@@ -891,8 +896,13 @@ def OExp.vars : OExp → List String
   | .prod a b | .sum a b => (a.vars ++ b.vars).eraseDups
   | .list a | .set a | .nonEmpty a | .bag a => a.vars
   | .each _ o a => (o.vars ++ a.vars).eraseDups
-  | .app _ _ as => (as.attach.flatMap fun ⟨a, _⟩ => a.vars).eraseDups
+  | .app _ _ as => (OExp.varsL as).eraseDups
   | .fix _ o => o.vars
+/-- The object variables of each of `os`, in order. -/
+def OExp.varsL : List OExp → List String
+  | [] => []
+  | o :: os => o.vars ++ OExp.varsL os
+end
 
 /-- The object variables of a row's parameters and type, in order, each once. -/
 def Prim.vars (r : Prim) : List String :=

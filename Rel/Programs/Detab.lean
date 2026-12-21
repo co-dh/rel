@@ -67,8 +67,8 @@ def C : Ch.L ⟶ Ch.L := ran (S (Λ ((⊤ : Obj.one ⟶ K) ≫ K.U) ≫ elems) c
 -- the rows `p ≫ Λ H ≫ est R` and `D ≫ entab ⊑ D ≫ Λ H ≫ est R` are not run: est's division runs R
 -- with its right side unbounded (`≤ on an unbounded object`), the same with `leq Col.U` placed on either side
 def H : Ch.L ⟶ Ch.L := (C ≫ detab)°
--- `length°` runs only tested on pairs (est's), so `R` alone runs in no form: the error pinned below names it
-def R : Ch.L ⟶ Ch.L := Row.length ≫ leq Col.U ≫ Row.length°
+-- on the candidates (rule G): `length°` alone reads `[Ch]`, which has no universe, so the converse is `C ≫ length`'s
+def R : Ch.L ⟶ Ch.L := C ≫ Row.length ≫ leq Col.U ≫ (C ≫ Row.length)°
 /-- the outputs of detab that are candidates -/
 def D : Ch.L ⟶ Ch.L := ran (C ≫ detab) ≫ C
 

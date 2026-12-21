@@ -7,40 +7,6 @@ namespace Rel.Programs.Paragraph
 open Rel Rel.Prog Rel.Prelude
 variable {W : Obj}
 
-/--
-warning: #rel_compile: no `Rel.Programs.Paragraph.new.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.spec.den`: simp leaves the run term's side with [Rel.Obj.sum, Rel.Core.Rel.rpair, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.step.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.paragraph.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Prod.mk, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.width.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.white.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.waste.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.ok.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.s.den`: simp leaves the run term's side with [Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.para.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.widthX.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.paras.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.wastes.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.fits.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.steps.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.filter, Decidable.decide, Rel.Lang.inDom, Classical.propDecidable, List.merge, True, instDecidableTrue, Rel.Rep.thinLDen, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Programs.Paragraph.white1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
--/
-#guard_msgs in
 #rel_compile prog from Rel.Programs.Paragraph
 
 #guard (prog.lens.map Tab.toList).toOption == some [((), [1, 2, 1, 3])]

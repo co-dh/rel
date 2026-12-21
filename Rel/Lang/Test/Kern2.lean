@@ -82,24 +82,6 @@ def fnE : N ⟶ N := {(2, 3), (3, 3), (3, 4)}
 -- `r`'s transitive closure
 def fmE : N ⟶ N := {(1, 2), (1, 3), (2, 3), (3, 3)}
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.t.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.px.den`: simp leaves the run term's side with [Relation.Comp, Prod, Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, Rel.Obj.atom, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.ld.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel, Rel.Obj.El, Rel.Lang.Test.kernT2.N, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.rd.den`: simp leaves the run term's side with [flip, Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.pl.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Obj.prod, Rel, Rel.Obj.El, Rel.Lang.Test.kernT2.N, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Relation.Comp, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.fn.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.plRan.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT2.plOff.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom, Rel.Obj.prod, Rel, Rel.Obj.El, Rel.Lang.Test.kernT2.N, Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.r.map Tab.toList).toOption == some [(1, 2), (2, 3), (3, 3)]

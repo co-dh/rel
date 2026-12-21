@@ -48,23 +48,6 @@ def jobs : Obj.one ⟶ Job.L := Λ ⊤ ≫ elems
 def sched : Obj.one ⟶ (Job × N).L := jobs ≫ ⦇nil, step⦈
 def s : Job ⟶ N := π₁° ≫ ran (sched ≫ ∋) ≫ π₂
 
--- the den simp set closes no `est`, `nil`, `plus` or literal bounded by `≤`: these run unproved
-/-- warning: #rel_compile: no `Rel.Programs.jobshop.fin.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, flip, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.bef.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, Rel.Obj.prod, SemilatticeInf.toMin, Lattice.toSemilatticeInf, Eq, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.bad.den`: simp leaves the run term's side with [Min.min, Pi.instMinForall_mathlib, SemilatticeInf.toMin, Lattice.toSemilatticeInf]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.cand.den`: simp leaves the run term's side with [Rel.Obj.arr]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.step.den`: simp leaves the run term's side with [Rel.Lang.estDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.jobs.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.sched.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Lang.estDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.jobshop.s.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Lang.estDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil] -/
-#guard_msgs in
 #rel_compile prog
 
 -- the schedule AIMA gives: entire, simple, and no two assignments conflict

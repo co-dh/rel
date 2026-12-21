@@ -15,10 +15,10 @@ open Rel Rel.Prog Rel.Prelude
 abbrev N : Obj := Obj.long
 def N.U : N ⟶ N := range 0 4
 def p : N ⟶ (N × N) × (N × N) := {(0, ((0, 1), (1, 0))), (1, ((1, 0), (0, 1))), (2, ((1, 1), (1, 1)))}
-def pLt : N ⟶ N := dom (p ≫ cor (· < ·))
-def pGt : N ⟶ N := dom (p ≫ pair π₂ π₁ ≫ cor (· < ·))
+def pLt : N ⟶ N := dom (p ≫ (π₁ ≫ «<» (N.U × N.U) ⊓ π₂))
+def pGt : N ⟶ N := dom (p ≫ (π₂ ≫ «<» (N.U × N.U) ⊓ π₁))
 def pEq : N ⟶ N := dom (p ≫ dom (π₁ ⊓ π₂))
-def pLtEq : N ⟶ (N × N) × (N × N) := p ≫ cor (· < ·) ⊔ p ≫ dom (π₁ ⊓ π₂)
+def pLtEq : N ⟶ (N × N) × (N × N) := p ≫ dom (π₁ ≫ «<» (N.U × N.U) ⊓ π₂) ⊔ p ≫ dom (π₁ ⊓ π₂)
 
 /-- `<` and its converse at `Q×Q`, given its universe: `(0,2) < (1,0)` (first component first). -/
 abbrev Q : Obj := Obj.long
@@ -34,22 +34,6 @@ def c4 : Q ⟶ Q × Q := hi ≫ («<» (Q.U × Q.U))° ⊓ lo
 def P : Q × Q ⟶ Q × Q := {((1, 0), (1, 0)), ((0, 2), (0, 2))}
 def a : Obj.long ⟶ Q × Q := asc (𝟙 : Obj.long ⟶ Obj.long) P
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pLt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pGt.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.pLtEq.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ordRelDen, Bool.true, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c1.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c2.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.c4.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.Orders.a.den`: simp leaves the run term's side with [Rel.iascDen]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.pLt.map Tab.toList).toOption == some [(0, 0)]

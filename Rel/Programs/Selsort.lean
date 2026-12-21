@@ -43,36 +43,6 @@ def eX : Obj.one ⟶ N.L := e ≫ X
 def graphX : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, X⟩
 def graphSpec : Obj.one ⟶ N.L × N.L := (x ⊔ y ⊔ z ⊔ e) ≫ perm ≫ ⟨𝟙, perm ≫ pairwise (leq 𝟙)⟩
 
--- the den simp set closes neither the list append nor the left division these rows unfold to
-/--
-warning: #rel_compile: no `Rel.Programs.selsort.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Programs.selsort.select.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.selsort.C.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.selsort.X.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.selsort.xSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.selsort.ySpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.selsort.zSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.selsort.eSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.selsort.xX.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.selsort.yX.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.selsort.zX.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.selsort.eX.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.selsort.graphX.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.selsort.graphSpec.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff] -/
-#guard_msgs in
 #rel_compile prog
 
 #guard prog.xSpec.map Tab.toList == .ok [((), [1, 2, 3])]

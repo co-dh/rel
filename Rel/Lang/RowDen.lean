@@ -224,14 +224,14 @@ theorem lamDen_comp_lamDen_mem_comp {A B : Obj} {γ : Type} (T : _root_.Rel (Obj
 simproc_decl lamMem (Relation.Comp _ _) := fun e => do
   let_expr Relation.Comp α β γ r s := e | return .continue
   let isLam (x : Lean.Expr) := x.isAppOfArity ``lamDen 3
-  let isMem (x : Lean.Expr) := isLam x && x.appArg!.isAppOf ``memDen
-  unless isLam r do return .continue
+  let isMem (x : Lean.Expr) := isLam x && x.getAppArgs.back?.any (·.isAppOf ``memDen)
+  let_expr lamDen a b t := r | return .continue
   if isMem s then
     return .visit { expr := r, proof? := some (← mkExpectedTypeHint (mkAppN (mkConst ``lamDen_comp_lamDen_mem) r.getAppArgs) (← mkEq e r)) }
   let_expr Relation.Comp _ _ _ s₁ S := s | return .continue
   unless isMem s₁ do return .continue
   let rhs := mkApp5 e.getAppFn α β γ r S
-  let pf := mkAppN (mkConst ``lamDen_comp_lamDen_mem_comp) #[r.getArg! 0, r.getArg! 1, γ, r.appArg!, S]
+  let pf := mkAppN (mkConst ``lamDen_comp_lamDen_mem_comp) #[a, b, γ, t, S]
   return .visit { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 
 attribute [rel_den] lamMem
@@ -335,6 +335,21 @@ theorem Prim.den_cmpRelRow_one_le (A : Obj) (hA : A = .long)
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (ordRelDen_one_le _ rfl)
 
+/-- `<` / `≤` of `long` as Lean elaborates them at an object it unfolds to `long` (`abbrev Cnt : Obj := Obj.long`):
+    `Int64`'s own order, the one `den_cmpRelRow_one_lt`/`_le` state through `Obj.instLinearOrder` (`Obj.lt_atom`). -/
+theorem Prim.den_cmpRelRow_long_lt
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow true).sym) = some ⟨⟨ordSym true, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen true (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow true) .long .long [⟨.long, .long, 𝟙 _⟩] = fun x y : Int64 => x < y :=
+  (Prim.den_cmpRelRow_one_lt .long rfl hf).trans (funext fun a => funext fun b => propext (Obj.lt_atom .i64 a b))
+
+theorem Prim.den_cmpRelRow_long_le
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow false).sym) = some ⟨⟨ordSym false, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen false (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow false) .long .long [⟨.long, .long, 𝟙 _⟩] = fun x y : Int64 => x ≤ y :=
+  (Prim.den_cmpRelRow_one_le .long rfl hf).trans (funext fun a => funext fun b => propext <| by
+    show a = b ∨ Obj.lt .long a b ↔ _; rw [Obj.lt_atom .i64 a b]; exact le_iff_eq_or_lt.symm)
+
 /-- `$` at any `A`, `B`: `castDen A B` (`x $ F`, `QAtomicType.embed`). -/
 theorem Prim.den_castRow_on (A B : Obj)
     (hf : rowDens.find? (·.1.sym == castRow.sym) = some ⟨RowCode.cast, fun σ _ => castDen (σ₁ σ) (σ₂ σ)⟩)
@@ -342,6 +357,15 @@ theorem Prim.den_castRow_on (A B : Obj)
   have ho : castRow.objs A B [] = some [A, B] := by
     simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup, castRow]
+  exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
+
+/-- `ymd` at `[char] ⟶ date`: `ymdDen` (`Db.Csv.ymd`), the objects its `num` admits. -/
+theorem Prim.den_ymdRow_on
+    (hf : rowDens.find? (·.1.sym == ymdRow.sym) = some ⟨RowCode.ymd, fun σ _ => ymdDen (.arr (σ₁ σ)) (σ₂ σ)⟩) :
+    Prim.den ymdRow (.arr (.atom .char)) (.atom .date) [] = ymdDen (.arr (.atom .char)) (.atom .date) := by
+  have ho : ymdRow.objs (.arr (.atom .char)) (.atom .date) [] = some [Obj.atom .char, Obj.atom .date] := by
+    simp [Prim.objs, Option.orElse, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
+      List.eraseDupsBy.loop, List.lookup, ymdRow]
   exact Prim.den_of_find hf ho ⟨rfl, rfl⟩
 
 /-- `sums(T)` at any `K`, `P`, `V`: `sumsAt K P V T`. -/

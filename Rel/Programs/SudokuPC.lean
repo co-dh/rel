@@ -43,6 +43,7 @@ abbrev Cell : Obj := Obj.long
 def Cell.U : Cell ⟶ Cell := range 0 15
 /-- Rows 0…3, columns 4…7, boxes 8…11. -/
 abbrev Unit : Obj := Obj.long
+def Unit.U : Unit ⟶ Unit := range 0 11
 abbrev D : Obj := Obj.long
 def D.U : D ⟶ D := range 1 4
 
@@ -54,8 +55,17 @@ def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
 def s₀ : Cell ⟶ D := g° \ D.U
 def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
-/-- Live points, not (a peer with the same digit, or the same cell with another digit). -/
-def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ ((peer × 𝟙) ⊔ (𝟙 × ne D.U))ᶜ ≫ cor s₀
+/-- A cell's row, column and box. -/
+def rows : Unit ⟶ Unit := {(0,0),(1,1),(2,2),(3,3)}
+def cols : Unit ⟶ Unit := {(4,4),(5,5),(6,6),(7,7)}
+def boxes : Unit ⟶ Unit := {(8,8),(9,9),(10,10),(11,11)}
+def row : Cell ⟶ Unit := unit ≫ rows
+def col : Cell ⟶ Unit := unit ≫ cols
+def box : Cell ⟶ Unit := unit ≫ boxes
+/-- Two cells in no common unit: another row, column and box (`≠` is `<` ∪ `>`). -/
+def nonpeer : Cell ⟶ Cell := row ≫ ne Unit.U ≫ row° ⊓ col ≫ ne Unit.U ≫ col° ⊓ box ≫ ne Unit.U ≫ box°
+/-- Live points, by the two cells' case: the same cell with its digit, peers with two digits, other cells with any. -/
+def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ (𝟙 ⊔ (peer × ne D.U) ⊔ (nonpeer × (D.U ≫ ⊤ ≫ D.U))) ≫ cor s₀
 /-- `(u,m) ↦ w`: `u X w` and `w` lies in cell `m`. -/
 def sup (X : Cell × D ⟶ Cell × D) : (Cell × D) × Cell ⟶ Cell × D := π₁ ≫ X ⊓ π₂ ≫ π₁°
 /-- `u ↦ v`: for every `m` some `w` in `m` with `u X w X v`. -/
@@ -65,24 +75,11 @@ def K : Cell × D ⟶ Cell × D := Core.Rel.nu fun X => K₀ ⊓ pc X
 /-- The digits left: the diagonal of `K`. -/
 def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 
--- the den simp set does not close the left division, the complement or the `ν` body: these rows run, their soundness
--- unproved
-/-- warning: #rel_compile: no `Rel.Programs.sudokupc.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.s.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Prod, Rel.Core.Rel.rpair, Eq, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.K₀.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.sup.den`: simp leaves the run term's side with [Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.pc.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.K.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc.s'.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.ldivDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff] -/
 #guard_msgs in
 #rel_compile prog
 
+-- two cells in no common unit: 16 cells, each with 16 - 1 - 7 peers left out (4x4: 3 + 3 + 1 peers)
+#guard (prog.nonpeer.map fun t => t.toList.length).toOption == some 128
 -- PC keeps no digit AC drops
 #guard match prog.s', prog.s with | .ok a, .ok b => a.toList.all b.toList.contains | _, _ => false
 #guard (prog.s.map Tab.toList).toOption.any fun l => l.length == 38 && ([(0,4),(1,2),(1,3),(2,1),(2,2),(2,3),(3,1),(3,2),(3,3),(4,1),(4,2),(4,3),(5,2),(5,3),(6,1),(6,2),(6,3),(6,4),(7,1),(7,2),(7,3),(8,2),(8,3),(9,2),(9,3),(9,4),(10,1),(10,2),(10,3),(11,1),(11,2),(11,3),(12,2),(12,3),(13,1),(14,2),(14,3),(15,4)] : List (Int64 × Int64)).all l.contains

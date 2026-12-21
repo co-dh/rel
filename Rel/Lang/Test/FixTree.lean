@@ -49,6 +49,7 @@ def ca : K ⟶ N.tipTree := cu ≫ Core.Rel.graph (Lang.PF.initial (tipF N)).alp
 def leaf : K ⟶ N + (N.tipTree × N.tipTree) := l3 ≫ (Core.Rel.graph (Lang.PF.initial (tipF N)).alpha)°
 def leafV : K ⟶ N + (N.tipTree × N.tipTree) := {(0, 3)} ≫ inl
 
+#guard_msgs in
 #rel_compile prog
 
 #guard (prog.sl.map Tab.toList).toOption == some [(0, 3)]

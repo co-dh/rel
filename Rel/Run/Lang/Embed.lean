@@ -790,7 +790,7 @@ def relatorHeads : MetaM NameSet := do
   (← relatorLabelled `relator_recip).foldlM (init := {}) fun hs n => do
     Meta.forallTelescope (← getConstInfo n).type fun _ b => do
       let some (_, l, _) := b.eq? | throwError "relator_recip {n}: {b} is no equation"
-      let some h := (if l.isAppOfArity ``flip 4 then l.appArg!.getAppFn.constName? else none)
+      let some h := (if l.isAppOfArity ``flip 4 then l.getAppArgs.back?.bind (·.getAppFn.constName?) else none)
         | throwError "relator_recip {n}: its left side {l} is not `flip (F R …)` at a constant F"
       return hs.insert h
 

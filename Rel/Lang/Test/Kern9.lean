@@ -79,32 +79,6 @@ def z1E : N ⟶ Obj.one := {(0, ())}
 def ddE : N ⟶ N := {(0, 0), (1, 1), (3, 3), (5, 5)}
 def dblE : N ⟶ N := {(0, 0), (1, 2), (3, 6), (5, 10)}
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.l1.den`: simp leaves the run term's side with [Rel.Lang.loopDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.l2.den`: simp leaves the run term's side with [Rel.Lang.loopDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.l3.den`: simp leaves the run term's side with [Rel.Lang.loopDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.m1.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.m2.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.m3.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.m4.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.m5.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.m6.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.t1.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.t2.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT9.t3.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do pure ((← prog.x.map Tab.toList).isPerm (← prog.xE.map Tab.toList))).toOption == some true

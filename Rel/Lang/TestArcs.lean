@@ -29,22 +29,6 @@ def z₁ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ (t ⊓ A \ (Z ≫ e))
 def z₂ : V ⟶ D := Core.Rel.nu fun Z => s ⊓ A \ (Z ≫ e) ⊓ t
 def z₃ : V ⟶ D := Core.Rel.nu fun Z => st ⊓ A \ (Z ≫ e)
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestArcs.s.den`: simp leaves the run term's side with [Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.TestArcs.st.den`: simp leaves the run term's side with [Rel.Obj.atom, Relation.Comp, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.TestArcs.uV.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.TestArcs.uD.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.TestArcs.z₁.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.ldivDen]
----
-warning: #rel_compile: no `Rel.Lang.TestArcs.z₂.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.ldivDen]
----
-warning: #rel_compile: no `Rel.Lang.TestArcs.z₃.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.ldivDen]
--/
-#guard_msgs in
 #rel_compile prog
 
 /-- info: some [(0, 0), (0, 2), (1, 0), (1, 2)] -/

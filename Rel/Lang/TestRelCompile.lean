@@ -30,8 +30,6 @@ def leastL : K ⟶ Num := x ≫ setify ≫ est (leq U)
 section
 set_option trace.rel_compile.fuse true
 /--
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.leastL.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
 trace: [rel_compile.fuse] Rel.Prelude.estList runs [Prelude.setify, Prelude.est (leq U)] as 1 operands
 -/
 #guard_msgs in
@@ -96,8 +94,6 @@ def least : K ⟶ Num := Λ (x ≫ ∋) ≫ est (leq U)
 /--
 error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.TransGen
   (leq TestRelCompile.U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
----
-warning: #rel_compile: no `Rel.Lang.TestRelCompile.Opened.least.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
 -/
 #guard_msgs in
 #rel_compile prog
@@ -119,8 +115,6 @@ error: #rel_compile: `Rel.Lang.TestRelCompile.bad`: no Rel term reads Relation.T
   (leq TestRelCompile.U): `Relation.TransGen` is neither a law nor a `rel_module` declaration
 ---
 error: #rel_compile: `Rel.Lang.TestRelCompile.Opened.wrongRow`: `Rel.Prog.Row.elems` is used at Num ⟶ Num, but its rows [elems : P(B) ⟶ [B]] take other objects
----
-warning: #rel_compile: no `Rel.Prog.Row.elems.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt]
 -/
 #guard_msgs in
 #rel_compile progRow

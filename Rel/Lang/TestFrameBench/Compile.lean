@@ -6,6 +6,7 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
   Rel.Lang.TestFrameScale
 namespace Rel.Lang.TestFrameBench
 
+#guard_msgs in
 #rel_compile prog from Rel.Lang.TestFrameBench
 
 #guard (prog.e1.map Tab.toList).toOption == some [(0, ((0, 0), (420, (910, (86680, 20))))), (1, ((0, 1), (520, (1110, (105780, 20))))),

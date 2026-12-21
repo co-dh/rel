@@ -6,6 +6,7 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
   Rel.Lang.TestFrameScale
 namespace Rel.Lang.TestFrameQuery
 
+#guard_msgs in
 #rel_compile prog from Rel.Lang.TestFrameQuery
 
 #guard (prog.a1.map Tab.toList).toOption == some [(0, (49, 4990)), (1, (48, 4980)), (2, (47, 4970))]

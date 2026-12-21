@@ -6,6 +6,7 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 namespace Rel.Programs.FrameJoinCalc
 variable {B D H K P T W : Obj} [OfNat P.El 0]
 
+#guard_msgs in
 #rel_compile prog from Rel.Programs.FrameJoinCalc
 
 

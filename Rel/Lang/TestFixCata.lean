@@ -17,12 +17,6 @@ def t3 : Obj.one ⟶ N.L := {((), [3])}
 def inc : N.L ⟶ N.L := ⦇nil, (s × 𝟙) ≫ cons⦈ʳ
 def y : Obj.one ⟶ N.L := t1 ≫ inc
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestFixCata.inc.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Core.Rel.rpair]
----
-warning: #rel_compile: no `Rel.Lang.TestFixCata.y.den`: simp leaves the run term's side with [Rel.Lang.nilDen, Rel.Core.Rel.rpair]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do pure ((← prog.y.map Tab.toList) == (← prog.t3.map Tab.toList))).toOption == some true

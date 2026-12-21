@@ -17,6 +17,7 @@ abbrev Cell : Obj := Obj.long
 def Cell.U : Cell ⟶ Cell := range 0 80
 /-- Rows 0…8, columns 9…17, boxes 18…26. -/
 abbrev Unit : Obj := Obj.long
+def Unit.U : Unit ⟶ Unit := range 0 26
 abbrev D : Obj := Obj.long
 def D.U : D ⟶ D := range 1 9
 
@@ -27,8 +28,17 @@ def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
 def s₀ : Cell ⟶ D := g° \ D.U
 def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
 
-/-- Live points, not (a peer with the same digit, or the same cell with another digit). -/
-def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ ((peer × 𝟙) ⊔ (𝟙 × ne D.U))ᶜ ≫ cor s₀
+/-- A cell's row, column and box. -/
+def rows : Unit ⟶ Unit := {(0,0),(1,1),(2,2),(3,3),(4,4),(5,5),(6,6),(7,7),(8,8)}
+def cols : Unit ⟶ Unit := {(9,9),(10,10),(11,11),(12,12),(13,13),(14,14),(15,15),(16,16),(17,17)}
+def boxes : Unit ⟶ Unit := {(18,18),(19,19),(20,20),(21,21),(22,22),(23,23),(24,24),(25,25),(26,26)}
+def row : Cell ⟶ Unit := unit ≫ rows
+def col : Cell ⟶ Unit := unit ≫ cols
+def box : Cell ⟶ Unit := unit ≫ boxes
+/-- Two cells in no common unit: another row, column and box (`≠` is `<` ∪ `>`). -/
+def nonpeer : Cell ⟶ Cell := row ≫ ne Unit.U ≫ row° ⊓ col ≫ ne Unit.U ≫ col° ⊓ box ≫ ne Unit.U ≫ box°
+/-- Live points, by the two cells' case: the same cell with its digit, peers with two digits, other cells with any. -/
+def K₀ : Cell × D ⟶ Cell × D := cor s₀ ≫ (𝟙 ⊔ (peer × ne D.U) ⊔ (nonpeer × (D.U ≫ ⊤ ≫ D.U))) ≫ cor s₀
 /-- `(u,m) ↦ w`: `u X w` and `w` lies in cell `m`. -/
 def sup (X : Cell × D ⟶ Cell × D) : (Cell × D) × Cell ⟶ Cell × D := π₁ ≫ X ⊓ π₂ ≫ π₁°
 /-- `u ↦ v`: for every `m` some `w` in `m` with `u X w X v`. -/
@@ -38,48 +48,11 @@ def K : Cell × D ⟶ Cell × D := Core.Rel.nu fun X => K₀ ⊓ pc X
 /-- The digits left: the diagonal of `K`. -/
 def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 
--- the den simp set closes no literal this large, nor the left division, the complement or the `ν` body: these rows
--- run, their soundness unproved
-/--
-warning: #rel_compile: no `Rel.Programs.sudokupc9.unit.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.peer.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.s₀.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.s.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.K₀.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.sup.den`: simp leaves the run term's side with [Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.pc.den`: simp leaves the run term's side with [Rel.Lang.ldivDen, Eq, Rel.Core.Rel.rpair, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.K.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
----
-warning: #rel_compile: no `Rel.Programs.sudokupc9.s'.den`: simp: Tactic `simp` failed with a nested error:
-maximum recursion depth has been reached
-use `set_option maxRecDepth <num>` to increase limit
-use `set_option diagnostics true` to get diagnostic information
--/
 #guard_msgs in
 #rel_compile prog
 
+-- two cells in no common unit: 81 cells, each with 81 - 1 - 20 others
+#guard (prog.nonpeer.map fun t => t.toList.length).toOption == some 4860
 -- PC keeps no digit AC drops
 #guard match prog.s', prog.s with | .ok a, .ok b => a.toList.all b.toList.contains | _, _ => false
 

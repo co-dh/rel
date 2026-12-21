@@ -66,6 +66,7 @@ def sy : K ⟶ N.P := {(0, [2])} ≫ setify
 def sxy : N.P ⟶ N.P := sx° ≫ sy
 def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
 
+#guard_msgs in
 #rel_compile prog
 
 #guard (prog.xR.map (·.toList.isPerm [(0, 1)])).toOption == some true

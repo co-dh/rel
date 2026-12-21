@@ -233,18 +233,13 @@ theorem Tm.cut2_plus_den (ρ : Val) {t : QAtomicType} (U : Tm (.atom t) (.atom t
     obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2
     exact ⟨(a, b), ⟨⟨a, rfl, h1⟩, ⟨b, rfl, h2⟩⟩, v, hs, hv⟩
 
-/-- `lengthRow` at `[E] ⟶ ℕ` is the count of its list. -/
-theorem Prim.den_lengthRow {E : Obj} :
-    Prim.den lengthRow (.arr E) .long [] = fun (xs : List E.El) w => w = Int64.ofNat xs.length ∧ xs.length < 2 ^ 63 := by
+/-- `lengthRow` at `[E] ⟶ ℕ` is `lengthDen`, the count of its list: the law reify reads `Row.length` by. -/
+theorem Prim.den_lengthRow {E : Obj} : Prim.den lengthRow (.arr E) .long [] = lengthDen := by
   have ho : ∀ ps, lengthRow.objs (.arr E) .long ps = some [E, .long] := by
     simp [Prim.objs, Option.orElse, lengthRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == lengthRow.sym) =
-      some ⟨RowCode.length, fun _ _ => Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫
-        Core.Rel.graph fun xs => Int64.ofNat xs.length⟩ := rfl
-  unfold Prim.den; rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
-  funext xs w; refine propext ⟨?_, fun ⟨e, hl⟩ => ⟨xs, ⟨rfl, hl⟩, e⟩⟩
-  rintro ⟨_, ⟨rfl, hl⟩, e⟩; exact ⟨e, hl⟩
+  have hf : rowDens.find? (·.1.sym == lengthRow.sym) = some ⟨RowCode.length, fun σ _ => lengthDen (E := σ₁ σ)⟩ := rfl
+  unfold Prim.den; rw [hf, ho]; exact dif_pos ⟨rfl, rfl⟩
 
 /-- At an atom no float, `sumDen` is the fold of `stepAt t add` from the word `0`, the definition `⦇[0, plus]⦈`'s
     step; at a float atom it adds in `f64` and rounds once, which no fold of `plus` (rounding each step) is. -/
@@ -284,44 +279,6 @@ theorem Prim.den_mapRow_corefl {V : Obj} {TU : _root_.Rel (Obj.El V) (Obj.El V)}
   · rintro ⟨rfl, h⟩
     exact ⟨rfl, fun t ht _ => ⟨rfl, h _ (List.getElem_mem ht)⟩⟩
 
-
-/-! ### Keyed lifting (§e): the law `Prim.keyLift` claims -/
-
-/-- `r` commutes with keying: at the objects `I×v`, given each family `F` keyed, `⟨π₁,Fᴵ⟩` (`keyOf`), it means the
-    keyed family of its meaning at each key `i` given the fibres `F i`. What `appliedRowL` needs to run `r` once on
-    the keyed families of a program in place of once per key. -/
-def Prim.KeyLifts (r : Prim) : Prop :=
-  ∀ (I A B : Obj) (fs : List ((X : Obj) × (Y : Obj) × (I.El → _root_.Rel (Obj.El X) (Obj.El Y)))),
-    Prim.den r (.prod I A) (.prod I B) (fs.map fun ⟨X, Y, F⟩ => ⟨.prod I X, .prod I Y, keyOf F⟩) =
-      keyOf fun i => Prim.den r A B (fs.map fun ⟨X, Y, F⟩ => ⟨X, Y, F i⟩)
-
-/-- `star(R) ≜ μX : 𝟙 ∪ R X` commutes with keying (`star_keyOf`); at any other arguments both sides are `𝟘`. -/
-theorem Prim.starRow_keyLifts : starRow.KeyLifts := by
-  intro I A B fs
-  have hf : rowDens.find? (·.1.sym == starRow.sym) = some ⟨RowCode.star, fun σ =>
-      Sem.one (X := σ₁ σ) (Y := σ₁ σ) fun T => Core.Rel.mu fun X => 𝟙 _ ⊔ T ≫ X⟩ := rfl
-  have ho : ∀ C D ps, starRow.objs C D ps = if D = C then some [C] else none := fun C D ps => by
-    by_cases h : D = C <;> simp [h, Prim.objs, starRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups,
-      List.eraseDupsBy, List.eraseDupsBy.loop, List.lookup]
-  unfold Prim.den; rw [hf]; simp only [ho]
-  by_cases hAB : B = A
-  · subst hAB; simp only [if_true, RowCode.star, σ₁, List.headD, and_self, dite_true]
-    match fs with
-    | [] => exact keyOf_zero.symm
-    | _ :: _ :: _ => exact keyOf_zero.symm
-    | [⟨X, Y, F⟩] =>
-      simp only [List.map_cons, List.map_nil, Sem.one]
-      by_cases h : X = B ∧ Y = B
-      · obtain ⟨rfl, rfl⟩ := h; simp only [and_self, dite_true]; exact star_keyOf F
-      · simp only [Obj.prod.injEq, true_and, h, dite_false]; exact keyOf_zero.symm
-  · simp only [Obj.prod.injEq, true_and, hAB, if_false]; exact keyOf_zero.symm
-
-/-- **Every row with `keyLift` commutes with keying**: the obligations enumerated from `prims` itself, so a row that
-    sets `keyLift` without a proof here fails `rfl`. -/
-theorem Prim.keyLifts_ok (r : Prim) (hr : r ∈ prims) (hk : r.keyLift = true) : r.KeyLifts := by
-  have e : prims.filter (·.keyLift) = [starRow] := rfl
-  have h := List.mem_filter.2 ⟨hr, hk⟩
-  rw [e, List.mem_singleton] at h; subst h; exact Prim.starRow_keyLifts
 
 /-- A row given a family as `appliedRowL` runs it, on `⟨π₁,Rᴵ⟩` at `I×v`, means at each key `i` the row given the
     fibre of `R` at `i` (`Prim.keyLifts_ok`): the lifted term denotes the per-key family. -/

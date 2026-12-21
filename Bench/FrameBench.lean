@@ -42,6 +42,7 @@ def c13 : Obj.long ⟶ Obj.long × Obj.long := b13 cu4 od4
 
 def f3 : Obj.long ⟶ Obj.long × Obj.long := b3 (customer (digit (digit (digit F5)))) (orders d4) (lineitem d5)
 
+#guard_msgs in
 #rel_compile prog
 
 #guard (prog.a1.map Tab.toList).toOption == some [(0, ((0, 0), (2100, (24550, (2343400, 100))))),

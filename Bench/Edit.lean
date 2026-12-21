@@ -16,6 +16,7 @@ def r₄ : Obj.one ⟶ N.L := Λ (⊤ ≫ N.U ≫ {(0,0),(1,1),(2,2),(3,3)}) ≫
 def spec₂ : A.L × A.L ⟶ Op.L := spec r₂ r₄
 def Dmle₂ : A.L × A.L ⟶ Op.L := Dmle r₂
 
+#guard_msgs in
 #rel_compile prog
 
 end Bench.Edit

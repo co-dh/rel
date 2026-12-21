@@ -32,27 +32,7 @@ def d : F ⟶ F := x ≫ ⟨𝟙, 𝟙⟩ ≫ plus
 def l : F ⟶ F := dom x ≫ «<» 𝟙 ≫ dom x
 def huge : F ⟶ F := {(1e400, 1)}
 
-/--
-error: #rel_compile: `Rel.Lang.TestFloatObj.huge`: '1e400' is not an element of F, an object of f64: it is beyond the range of f64
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.a.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.aId.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.aDom.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.aConv.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.ab.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.aMeet.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.aJoin.den`: simp leaves the run term's side with [Rel.Obj.atom]
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.aSw.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Lang.TestFloatObj.aBoth.den`: simp leaves the run term's side with [Rel.Obj.atom]
--/
+/-- error: #rel_compile: `Rel.Lang.TestFloatObj.huge`: '1e400' is not an element of F, an object of f64: it is beyond the range of f64 -/
 #guard_msgs in
 #rel_compile prog
 

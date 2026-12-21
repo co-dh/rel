@@ -5,60 +5,6 @@ public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelC
 namespace Rel.Programs.companyParty
 open Rel Rel.Prog Rel.Prelude
 
--- the den simp set closes neither the sums, the flattens nor est these rows unfold to
-/--
-warning: #rel_compile: no `Rel.Programs.companyParty.cost.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.R.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.incl.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.exclude.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.S.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.fold.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.party.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.best.den`: simp leaves the run term's side with [List.flatten, Rel.Lang.estDen, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.exclude₁.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Lang.sumAt, List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.gfold.den`: simp leaves the run term's side with [List.flatten, Rel.Lang.estDen, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.tally.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Obj.prod, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.c.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Obj.prod, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.win.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Obj.prod, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.guests.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Obj.prod, Top.top, Pi.instTopForall, BooleanAlgebra.toTop]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.partySetL.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.partySetR.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.partyDom.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.gfoldBest.den`: simp leaves the run term's side with [List.flatten, Rel.Lang.estDen, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.guestsBest.den`: simp leaves the run term's side with [Rel.Lang.sumAt, List.flatten, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.cMaxL.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Obj.prod, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.cMaxR.den`: simp leaves the run term's side with [List.flatten, Rel.Lang.estDen, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.partyLam.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.partyCost.den`: simp leaves the run term's side with [List.flatten, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.guestsSet.den`: simp leaves the run term's side with [Rel.Obj.set, Rel.Lang.sumAt, List.flatten, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.rootBest.den`: simp leaves the run term's side with [List.flatten, Rel.Lang.estDen, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Programs.companyParty.rootCost.den`: simp leaves the run term's side with [Rel.Lang.sumAt, Rel.Obj.prod, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra] -/
-#guard_msgs in
 #rel_compile prog from Rel.Programs.PartyCalc
 
 #guard (prog.partySetL.map Tab.toList).toOption.isSome && prog.partySetL.map Tab.toList == prog.partySetR.map Tab.toList

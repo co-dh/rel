@@ -278,7 +278,7 @@ theorem Tm.lpMapLamDom_den {A A' B B' : Obj} {R : Tm A A'} {S : Tm B B'} (ρ : V
         exact List.mem_flatMap.2 ⟨a', (Obj.mem_elems _ _).2 (hf a a' ha), List.mem_map.2 ⟨b', (Obj.mem_elems _ _).2 (hg b b' hb), rfl⟩⟩)
 
 /-- A pair test `τ(Q)` holds on the diagonal point `(a, b)` exactly when `a Q b`. -/
-theorem Tm.pairTest_den (ρ : Val) {B : Obj} (Q : Tm B B) (a b : B.El) :
+theorem Tm.pairTest_den (ρ : Val) {A B : Obj} (Q : Tm A B) (a : A.El) (b : B.El) :
     (pairTest Q).den ρ (a, b) (a, b) ↔ Q.den ρ a b := by
   simp [pairTest, Tm.dom_den, Tm.den, Relation.Comp, Pi.inf_apply, inf_Prop_eq, flip, Function.flip_def, Core.Rel.graph]
 

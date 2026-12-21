@@ -5,6 +5,7 @@ public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelC
 namespace Rel.Programs.Edit
 open Rel Rel.Prog Rel.Prelude
 
+#guard_msgs in
 #rel_compile prog from Rel.Programs.Edit
 
 

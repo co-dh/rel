@@ -28,13 +28,6 @@ def a6 : N ⟶ M := m ≫ sm
 def a7 : N ⟶ F := f ≫ sm
 def b1 : N ⟶ M := m ≫ sum
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.foldBase.a3.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldBase.a6.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int.neg, Int, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.foldBase.b1.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int.neg, Int, instOfNat, Int64.toInt, Prod.snd]
--/
 #guard_msgs in
 #rel_compile prog
 

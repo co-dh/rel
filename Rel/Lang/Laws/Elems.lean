@@ -49,15 +49,16 @@ open Lean Meta in
     `#rel_compile` adds it, not `rel_den`, whose old `XLean` proofs keep `elems° ≫ elems`. -/
 simproc_decl lamElems (Relation.Comp _ _) := fun e => do
   let_expr Relation.Comp α β γ r s := e | return .continue
-  unless r.isAppOfArity ``lamDen 3 do return .continue
+  let_expr lamDen a b t := r | return .continue
   let_expr Relation.Comp _ _ _ c s₁ := s | return .continue
-  unless c.isAppOfArity ``flip 4 && c.appArg!.isAppOfArity ``elemsDen 1 do return .continue
+  let_expr flip _ _ _ c' := c | return .continue
+  unless c'.isAppOfArity ``elemsDen 1 do return .continue
   if s₁.isAppOfArity ``elemsDen 1 then
     return .visit { expr := r, proof? := some (← mkExpectedTypeHint (mkAppN (mkConst ``lamDen_elems) r.getAppArgs) (← mkEq e r)) }
   let_expr Relation.Comp _ _ _ s₂ X := s₁ | return .continue
   unless s₂.isAppOfArity ``elemsDen 1 do return .continue
   let rhs := mkApp5 e.getAppFn α β γ r X
-  let pf := mkAppN (mkConst ``lamDen_elems_assoc) #[r.getArg! 0, r.getArg! 1, γ, r.appArg!, X]
+  let pf := mkAppN (mkConst ``lamDen_elems_assoc) #[a, b, γ, t, X]
   return .visit { expr := rhs, proof? := some (← mkExpectedTypeHint pf (← mkEq e rhs)) }
 /-- `elems setify = 𝟙`: the members of a set's ascending array are that set (`setify = Λ(∋)` is a retraction of
     `elems`). -/

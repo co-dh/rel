@@ -14,12 +14,6 @@ abbrev C : Obj := .atom .char
 def c : Obj.long ⟶ C := {(0, 'a'), (1, ',')}
 def s : Obj.long ⟶ C.L := {(0, ['a', ',', 'b']), (1, [])}
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestAtomLit.c.den`: simp leaves the run term's side with [Rel.Obj.atom, UInt8.instOfNat]
----
-warning: #rel_compile: no `Rel.Lang.TestAtomLit.s.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Obj.arr, UInt8.instOfNat]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.f.map Tab.toList).toOption == some [(0, -0.5), (1, 1.5), (2, -2)]

@@ -111,19 +111,6 @@ theorem Tm.Fcomp_den {A B C : Obj} (ρ : Val) :
     Tm.den ρ ((Tm.prim mapRow : Tm (.arr A) (.arr C)).arg ((Tm.var 0 : Tm A B).comp (Tm.var 1 : Tm B C))) := by
   simp only [Tm.den, Tm.argDen, Prim.den_mapRow, mapDen_eq_listRelator]; exact Core.listRelator.map_comp _ _
 
-theorem Prim.den_zip {A B : Obj} :
-    Prim.den (rowOf "zip") (.prod (.arr A) (.arr B)) (.arr (.prod A B)) [] =
-      Core.Rel.graph fun p : List A.El × List B.El => p.1.zip p.2 := by
-  have hs : (rowOf "zip").sig = ([], .prod (.list (.var {} "A")) (.list (.var {} "B")),
-      .list (.prod (.var {} "A") (.var {} "B"))) := rfl
-  have ho : (rowOf "zip").objs (.prod (.arr A) (.arr B)) (.arr (.prod A B)) [] = some [A, B] := by
-    simp [Prim.objs, Prim.vars, hs, Option.orElse, OExp.unify, OExp.vars, List.eraseDups, List.eraseDupsBy,
-      List.eraseDupsBy.loop, List.lookup]
-  have hf : rowDens.find? (·.1.sym == (rowOf "zip").sym) =
-      some ⟨RowCode.zip, fun _ _ => Core.Rel.graph fun p => p.1.zip p.2⟩ := rfl
-  unfold Prim.den; simp only [List.map_nil]
-  rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]; rfl
-
 /-- `moves` of the cylinder program as it elaborates (`moves(x) = (up(x), x, down(x))`, `up = ⟨drop(1), at(0) τ⟩cat`,
     `down = ⟨last τ, rdrop(1)⟩cat`, `moves ≜ ⟦up, 𝟙, down⟧ = ⟨up, ⟨𝟙, down τ⟩cons⟩cons`): `drop`/`rdrop` are
     `Tm.cutLit` calls of the prelude at the object instantiation `os`, `at(0)` is `Tm.headAt`. -/

@@ -16,9 +16,6 @@ Rel.Lang.Test.MonoStackCall.specGt
 Rel.Lang.Test.MonoStackCall.specLe
 Rel.Lang.Test.MonoStackCall.specLt
 Rel.Lang.Test.MonoStackCall.st
-Rel.Lang.Test.Orders.pGt
-Rel.Lang.Test.Orders.pLt
-Rel.Lang.Test.Orders.pLtEq
 Rel.Lang.Test.fixFold.sxyE
 Rel.Lang.Val.fib
 Rel.Lang.cutDen

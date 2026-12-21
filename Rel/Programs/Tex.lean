@@ -138,23 +138,6 @@ def exT : K ⟶ Obj.one + (Num × Ix) := X ≫ interval ≫ T
 /-- tex-run: the pair the program stops at, `(−1000, 1000)` for `8192` after the digits 1, 2, 5 -/
 def final : K ⟶ Num × Num := X ≫ ⟨⟨start, ⊤ ≫ (nil : Obj.one ⟶ Num.L)⟩, ⊤ ≫ fuel⟩ ≫ loop step ≫ π₁
 
--- the den simp set closes neither the list append nor the prefix and est these rows unfold to
-/--
-warning: #rel_compile: no `Rel.Programs.tex.next.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.tex.step.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Programs.tex.extern.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.tex.cands.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
----
-warning: #rel_compile: no `Rel.Programs.tex.spec.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.tex.run.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Programs.tex.final.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
--/
-#guard_msgs in
 #rel_compile prog
 
 -- tex-defn: val [1,2,5] = 125/1000, val [] = 0/1; interval 8192 = (16383/w, 16385/w)

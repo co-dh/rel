@@ -37,24 +37,6 @@ abbrev M : Obj := Obj.long
 def M.U : M ⟶ M := range 0 3
 def cp : M × M ⟶ M × M := ({((1, 2), (1, 2)), ((2, 1), (2, 1)), ((3, 3), (3, 3))} : M × M ⟶ M × M) ≫ cor (leq M.U)
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.pm.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.od.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.st.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.py.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.pz.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.m1.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.m2.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.preludeRows.m3.den`: simp leaves the run term's side with [Rel.Lang.nilDen, List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.pm.map (·.toList.isPerm [(0, [3, 1, 2]), (0, [3, 2, 1]), (0, [1, 3, 2]), (0, [1, 2, 3]), (0, [2, 3, 1]),

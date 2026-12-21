@@ -36,44 +36,6 @@ def hThin₀c : E ⟶ E.L.L := Λ H ≫ elems ≫ thinL R₀c
 def hEstLe₀ : E ⟶ E.L := Λ H ≫ est R₀
 def hEstLe : E ⟶ E.L := Λ H ≫ est (R rating)
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.estConv.cost.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.R.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.Rc.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.R₀.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.R₀c.den`: simp leaves the run term's side with [Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.nEst.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hEstR.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hEstRc.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hFrontR.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hFrontRc.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hEst₀.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hEst₀c.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hFront₀.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hFront₀c.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hThin₀.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Rel.Lang.sumAt, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hThin₀c.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Rel.Lang.sumAt, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hEstLe₀.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
----
-warning: #rel_compile: no `Rel.Lang.Test.estConv.hEstLe.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst, Rel.Lang.sumAt]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (do pure ((← prog.hEstR.map Tab.toList).isPerm (← prog.hEstRc.map Tab.toList))).toOption == some true

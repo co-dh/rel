@@ -6,6 +6,7 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 namespace Rel.Lang.TestFrameScale
 variable {P : Obj} [OfNat P.El 0]
 
+#guard_msgs in
 #rel_compile prog from Rel.Lang.TestFrameScale
 
 #guard (prog.cXf3.map Tab.toList).toOption == some [((), 500)]

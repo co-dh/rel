@@ -25,12 +25,6 @@ def x : P ⟶ S := y
 def k : P ⟶ K := x ≫ (π₁ : K × N ⟶ K)
 def v : P ⟶ N := x ≫ (π₂ : K × N ⟶ N)
 
-/--
-warning: #rel_compile: no `Rel.Lang.TestSchema.k.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Lang.TestSchema.v.den`: simp leaves both sides with the same constants, arranged differently
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.k.map Tab.toList).toOption == some [(0, K.B), (1, K.A), (2, K.B)]

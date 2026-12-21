@@ -55,6 +55,9 @@ variable {A B C D : Obj}
 
 @[rel law] def dom (R : A ⟶ B) : A ⟶ A := 𝟙 ⊓ R ≫ R°
 @[rel law] def ran (R : A ⟶ B) : B ⟶ B := 𝟙 ⊓ R° ≫ R
+-- the rows `dom`, `ran` as reify reads the words (`leafLaws`, keyed by `dom`, `ran`), before it unfolds them
+theorem domRow_den (R : A ⟶ B) : Rel.Lang.Prim.den Rel.Lang.domRow A A [⟨A, B, R⟩] = dom R := Rel.Lang.Prim.den_domRow R
+theorem ranRow_den (R : A ⟶ B) : Rel.Lang.Prim.den Rel.Lang.ranRow B B [⟨A, B, R⟩] = ran R := Rel.Lang.Prim.den_ranRow R
 @[rel law] def elems : A.P ⟶ A.L := elemsDen
 /-- `Λ(R) : A ⟶ P(B)`, AOP's power transpose (`doc/rel-architecture.zh.typ` §1): `a` to the set of its `R`-images,
     stored as their ascending array (`lamDen`), read as the set by `elems°`; `≫ elems` gives that array. -/
@@ -209,8 +212,7 @@ attribute [rel law] foldDen foldrDen
 namespace Row
 @[rel law] def τ : A ⟶ A.L := Core.Rel.graph fun a => [a]
 @[rel law] def nil : A ⟶ B.L := nilDen
-@[rel law] def length : A.L ⟶ Obj.long :=
-  Core.Rel.corefl (GT.gt (2 ^ 63) ∘ List.length) ≫ Core.Rel.graph fun xs => Int64.ofNat xs.length
+@[rel law] def length : A.L ⟶ Obj.long := lengthDen
 @[rel law] def succ : A ⟶ A := succOn A
 @[rel law] def «at» : A.L × B ⟶ A := atOn A B
 @[rel law] def splitAt : A.L × B ⟶ A.L × A.L := splitOn false A B

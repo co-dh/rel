@@ -46,15 +46,16 @@ theorem Tm.lengthDef_row (ρ : Val) {E : Obj} (u₀ u : Tm .long .long) {P : Obj
       ((∀ x, P x) → ((Tm.lengthDef u₀ u).den ρ x w ↔ (Tm.prim lengthRow : Tm (.arr E) .long).den ρ x w)) := by
   -- `⦇[0, π₁ succ]⦈`: the counts `0…n` rise from `0`, so all are in `P` iff `n` is
   have hd := count_iff (ranZeroCol_den (t := .i64) (by decide) u₀ ρ hU₀) hU x hx w
-  simp only [Tm.lengthDef, Tm.den, Prim.den_lengthRow, Tm.cut1_succ_den ρ u fun x y h => ((hU x y).1 h).1]
+  simp only [Tm.lengthDef, Tm.den, Prim.den_lengthRow, lengthDen_iff, Tm.cut1_succ_den ρ u fun x y h => ((hU x y).1 h).1]
   rw [hd]
   have hx : x.length < 2 ^ 63 := hx
   have hc : (∀ t ≤ x.length, P (Int64.ofNat t)) ↔ P (Int64.ofNat x.length) :=
     chain_in hP Int64.ofNat x.length fun _ => ⟨by decide, fun t ht => by
       rw [Int64.toInt_ofNat_of_lt (by omega), Int64.toInt_ofNat_of_lt (by omega)]; omega⟩
-  refine ⟨⟨fun ⟨hp, hw⟩ => Exists.intro _ ⟨⟨rfl, hx⟩, (hU _ _).2 ⟨hw.symm, hc.1 hp⟩⟩, ?_⟩,
+  refine ⟨⟨fun ⟨hp, hw⟩ => Exists.intro _ ⟨(lengthDen_iff _ _).2 ⟨rfl, hx⟩, (hU _ _).2 ⟨hw.symm, hc.1 hp⟩⟩, ?_⟩,
     fun hall => ⟨fun h => ⟨h.2, hx⟩, fun h => ⟨fun _ _ => hall _, h.1⟩⟩⟩
-  rintro ⟨b, ⟨rfl, -⟩, hbw⟩
+  rintro ⟨b, hb, hbw⟩
+  obtain ⟨rfl, -⟩ := (lengthDen_iff _ _).1 hb
   obtain ⟨hw, hp⟩ := (hU _ _).1 hbw
   exact ⟨hc.2 hp, hw.symm⟩
 
@@ -70,7 +71,7 @@ theorem Tm.ascDef_row (ρ : Val) {B : Obj} (Pa G : Tm B B) (u₀ u : Tm .long .l
       ((∀ x, P x) → ((Tm.ascDef Pa G (Tm.lengthDef u₀ u)).den ρ j a ↔ ascDen B (fun b => ∃ c, Pa.den ρ b c) j a)) := by
   have h := Tm.ascDef_of_len ρ Pa G (Tm.lengthDef u₀ u) P hG (fun zs hs w => by
     rw [(Tm.lengthDef_row ρ u₀ u hP hU₀ hU zs hs w).1]
-    simp only [Tm.den, Prim.den_lengthRow, Relation.Comp, hU]
+    simp only [Tm.den, Prim.den_lengthRow, lengthDen_iff, Relation.Comp, hU]
     constructor
     · rintro ⟨b, ⟨rfl, -⟩, rfl, hb⟩; exact ⟨rfl, hb⟩
     · rintro ⟨rfl, hb⟩; exact ⟨_, ⟨rfl, hs⟩, rfl, hb⟩) hp j a

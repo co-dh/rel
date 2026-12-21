@@ -37,6 +37,7 @@ def gn : Obj.one ⟶ M := lenG M.U w4
 def gs : Obj.one ⟶ M := sumG M.U w4
 def gz : Obj.one ⟶ M := sumG M.U zs
 
+#guard_msgs in
 #rel_compile prog
 
 -- by hand: `xs` is `1 2 … 10` thirty times: 300 elements, sum 30 × 55 = 1650; `x8` is `xs` eight times: 2400

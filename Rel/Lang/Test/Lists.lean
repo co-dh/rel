@@ -51,7 +51,7 @@ def e : K ⟶ N.L := {(0, [3, 1, 2]), (1, [])}
 def e0 : K ⟶ N := e ≫ «at» 0
 def e2 : K ⟶ N := e ≫ «at» 2
 def e12 : K ⟶ N := e ≫ «at» 12
--- orders on demand (§a): each row runs its order on the pairs it compares; `Rᶜ` tested as the complement of `R`'s test
+-- orders on demand (§a): each row runs its order on the pairs it compares; `R`'s strict converse as `<°` between the lengths
 def Ls : K ⟶ N.L.L := {(0, [[1, 2], [3], [8]]), (1, [[5], [4, 6, 7], [9]])}
 def G : K ⟶ N.L.P := Λ (Ls ≫ ∋)
 def R : N.L ⟶ N.L := length N.U ≫ leq N.U ≫ (length N.U)°
@@ -65,7 +65,7 @@ def o6 : K ⟶ N.L.L := Ls ≫ sort R
 def o7 : K ⟶ N.L.L := Ls ≫ thinL R
 def o8 : K ⟶ N.L.L := ⟨Ls ≫ sort R, ({(0, [[1, 2]]), (1, [[5]])} : K ⟶ N.L.L)⟩ ≫ merge R
 def o9 : K ⟶ N := Λ ({(0, 3), (0, 1), (1, 5)} : K ⟶ N) ≫ est (leq N.U)
-def o10 : K ⟶ N.L := G ≫ est Rᶜ
+def o10 : K ⟶ N.L := G ≫ est (length N.U ≫ («<» N.U)° ≫ (length N.U)°)
 -- `concat` is `List.flatten`: order and duplicates kept
 def w : K ⟶ N.L.L := ⟨⟨({(0, 3)} : K ⟶ N), Λ ({(0, 1)} : K ⟶ N) ≫ elems⟩ ≫ cons,
   ⟨Λ ({(0, 2)} : K ⟶ N) ≫ elems, Λ (Λ ({(0, 1)} : K ⟶ N) ≫ elems) ≫ elems⟩ ≫ cons⟩ ≫ cons
@@ -80,101 +80,6 @@ def f : K ⟶ N.L := y
 def v1 : K ⟶ N.L := y ≫ perm°
 def v2 : K ⟶ N.L := y ≫ (f° ≫ y)°
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.lists.y.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.i1.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.t1.den`: simp leaves the run term's side with [List.map, Nat, List.drop, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.c1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.c2.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.zp.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.sn.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.us.den`: simp leaves the run term's side with [HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.ic.den`: simp leaves the run term's side with [List.map, Nat, List.take, List.range, HAdd.hAdd, instHAdd, instAddNat, List.length, List.flatten]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.pm.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.od.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.so.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.sq.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.tl.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.mg.den`: simp leaves the run term's side with [List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.lp.den`: simp leaves the run term's side with [Rel.Lang.loopDen, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.a0.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.a1.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.a2.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.a3.den`: simp leaves the run term's side with [Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.da0.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.da1.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.da2.den`: simp leaves the run term's side with [Rel.Obj.arr, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.e0.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.e2.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.e12.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Eq, Top.top, Pi.instTopForall, Rel.Obj.arr, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Lang.atOn]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.G.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.R.den`: simp leaves the run term's side with [Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.p.den`: simp leaves the run term's side with [Rel.Obj.arr, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o1.den`: simp leaves the run term's side with [Rel.Lang.estDen, Rel.Obj.prod, Prod.snd, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o2.den`: simp leaves the run term's side with [Rel.Lang.frontDen, Rel.Obj.prod, Prod.snd, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o3.den`: simp leaves the run term's side with [List.filter, Decidable.decide, Rel.Lang.inDom, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o4.den`: simp leaves the run term's side with [List.takeWhile, Decidable.decide, Rel.Lang.inDom, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Classical.propDecidable]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o5.den`: simp leaves the run term's side with [Rel.Lang.nilDen, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o6.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, SDiff.sdiff, Pi.instSDiff, BooleanAlgebra.toSDiff, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o7.den`: simp leaves the run term's side with [Rel.Rep.thinLDen, Decidable.decide, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o8.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat, List.merge, Decidable.decide, Classical.propDecidable, Eq.rec, Rel.Obj, And.left, And.intro, id, Eq.refl]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o9.den`: simp leaves the run term's side with [Rel.Lang.estDen, Prod, Rel.Obj.prod, Rel.Core.Rel.graph, Prod.snd, Prod.fst]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.o10.den`: simp leaves the run term's side with [Rel.Lang.estDen, SDiff.sdiff, Pi.instSDiff, Rel.Obj.prod, BooleanAlgebra.toSDiff, Prop.instBooleanAlgebra, Prod.snd, Function.comp, Nat, GT.gt, instLTNat, List.length, Int64.ofNat]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.d.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.e'.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.wc.den`: simp leaves the run term's side with [List.flatten]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.dc.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.flatten]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.ec.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, List.flatten]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.f.den`: simp leaves the run term's side with [Relation.Comp, List, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.v1.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend, List.nil]
----
-warning: #rel_compile: no `Rel.Lang.Test.lists.v2.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
--/
 #guard_msgs in
 #rel_compile prog
 

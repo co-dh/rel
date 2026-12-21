@@ -77,25 +77,6 @@ def pFE : K ⟶ N × N := {(0, (0, 0)), (0, (2, 2)), (0, (3, 3)), (1, (0, 0)), (
 def prE : N ⟶ N.L := {(1, []), (1, [3]), (1, [3, 1]), (1, [3, 1, 2]), (2, []), (3, []), (3, [1]), (3, [1, 2]), (4, []), (4, [1]), (4, [1, 2]), (5, []), (5, [2]), (5, [2, 2])}
 def suE : N ⟶ N.L := {(1, [3, 1, 2]), (1, [1, 2]), (1, [2]), (1, []), (2, []), (3, [1, 2]), (3, [2]), (3, []), (4, [1, 2]), (4, [2]), (4, []), (5, [2, 2]), (5, [2]), (5, [])}
 
-/--
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.f1.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.f4.den`: simp leaves the run term's side with [Rel.Lang.nilDen, HAppend.hAppend, instHAppendOfAppend, List.instAppend]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.f5.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.f6.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.f7.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.f9.den`: simp leaves the run term's side with [Prod, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Prod.snd]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.pF.den`: simp leaves the run term's side with [Rel.Core.Rel.corefl, And, Int.le, Int, instOfNat, Int64.toInt, Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Prop.instBooleanAlgebra, Rel.Obj.arr, Rel.Lang.foldIDen, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.pr.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.true]
----
-warning: #rel_compile: no `Rel.Lang.Test.kernT68.su.den`: simp leaves the run term's side with [Rel.Lang.splitDen, Bool.false]
--/
 #guard_msgs in
 #rel_compile prog
 

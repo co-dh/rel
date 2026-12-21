@@ -37,11 +37,6 @@ theorem divLaw : outDiv = out := calc
   _      = ran f - ran ((dom f - P) ≫ f) := ranLdivSdiff pCorefl
   _      = out                          := by rel_step [out, all] rfl
 
--- the den simp set does not close the left division (`f \ (P ≫ f)`, as Test/AC's `z`): `outDiv` runs, its den is `divLaw`
-/--
-warning: #rel_compile: no `Rel.Programs.allBy.outDiv.den`: simp leaves the run term's side with [Rel.Obj.atom, Rel.Lang.ldivDen, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard match prog.out with

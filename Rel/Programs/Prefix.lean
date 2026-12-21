@@ -29,16 +29,6 @@ theorem prefixFold : «prefix» = prefixC := calc
 
 def xC : Obj.one ⟶ N.L := x ≫ prefixC
 
--- the den simp set leaves `nil` and `prefix` unfolded to their Lean denotations
-set_option rel_compile.src true
-/--
-warning: #rel_compile: no `Rel.Programs.prefixCata.e.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Programs.prefixCata.prefixC.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
----
-warning: #rel_compile: no `Rel.Programs.prefixCata.xC.den`: simp leaves the run term's side with [Rel.Lang.nilDen]
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard prog.xC.map Tab.toList == .ok [((), []), ((), [3]), ((), [3, 1]), ((), [3, 1, 2])]

@@ -5,6 +5,7 @@ Rel.Core.PowerAllegory.powerRel_comp|not proved by one calc
 Rel.Core.PowerAllegory.powerRel_id|not proved by one calc
 Rel.Core.Rel.comp_apply|its statement uses [Exists]; not proved by one calc
 Rel.Core.Rel.comp_keyOf|not proved by one calc
+Rel.Core.Rel.conv_keyOf|not proved by one calc
 Rel.Core.Rel.corefl_le_id|not proved by one calc
 Rel.Core.Rel.diff_apply|not proved by one calc
 Rel.Core.Rel.dom_graph|not proved by one calc
@@ -25,6 +26,7 @@ Rel.Core.Rel.inl_inr_union|not proved by one calc
 Rel.Core.Rel.inl_liftRel|not proved by one calc
 Rel.Core.Rel.inr_liftRel|not proved by one calc
 Rel.Core.Rel.inter_apply|not proved by one calc
+Rel.Core.Rel.inter_keyOf|not proved by one calc
 Rel.Core.Rel.isCoproduct|not proved by one calc
 Rel.Core.Rel.isProduct|not proved by one calc
 Rel.Core.Rel.junc_eta|its statement uses [Sum]

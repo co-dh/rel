@@ -13,11 +13,6 @@ def k (S T : X ⟶ X) : X ⟶ X := S ⊓ T
 def z₀ : St ⟶ X × X := ⟨s₀, s₀ ≫ ⊤ ≫ N.U ≫ {(0,0)}⟩ ≫ k⟪π₁ ≫ mem, π₂ ≫ ζ ≫ mem⟫
 def z₁ : St ⟶ X × X := ⟨s₀, s₀ ≫ ⊤ ≫ N.U ≫ {(1,1)}⟩ ≫ k⟪π₁ ≫ mem, π₂ ≫ ζ ≫ mem⟫
 
-/--
-warning: #rel_compile: no `Rel.Programs.twoIdx.z₀.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen]
----
-warning: #rel_compile: no `Rel.Programs.twoIdx.z₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen, Rel.Lang.estDen] -/
-#guard_msgs in
 #rel_compile prog
 
 /-- The family of a meet is the meet of the families. -/

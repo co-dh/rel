@@ -118,68 +118,6 @@ def mate : Bd × (Sq × Sq) ⟶ Bd × (Sq × Sq) := j - dom a⟪k₁, f₁, W₁
 /-- Each mating move, the piece it moves. -/
 def m : Sq × Sq ⟶ Pc := ran (mate ≫ π₂) ≫ π₁ ≫ on
 
-/--
-warning: #rel_compile: no `Rel.Programs.chess.rt.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.lf.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.ul.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.dl.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.K.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.N.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.X₀.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.X₁.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.ρ.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.W.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.B.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.Pin.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.M.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.a.den`: simp leaves both sides with the same constants, arranged differently
----
-warning: #rel_compile: no `Rel.Programs.chess.b.den`: simp leaves the run term's side with [Rel.Obj.set]
----
-warning: #rel_compile: no `Rel.Programs.chess.kb.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.chess.fb.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd]
----
-warning: #rel_compile: no `Rel.Programs.chess.Bb.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.Wb.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.Pinb.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.Ω.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.c.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.mv.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, OfNat.ofNat, instOfNat, Int64.toInt, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.j.den`: simp leaves the run term's side with [Rel.Core.Rel.graph, Prod.fst, Prod.snd, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.k₁.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.f₁.den`: simp leaves the run term's side with [Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Core.Rel.corefl, And, LE.le, Int, Int.instLEInt, instOfNat, Int64.toInt, Rel.Core.Rel.rpair, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.B₁.den`: simp leaves the run term's side with [Rel.Core.Rel.rpair, Top.top, Pi.instTopForall, BooleanAlgebra.toTop, Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.W₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.mate.den`: simp leaves the run term's side with [Rel.Lang.flatDen]
----
-warning: #rel_compile: no `Rel.Programs.chess.m.den`: simp leaves the run term's side with [Rel.Lang.flatDen] -/
 #guard_msgs in
 #rel_compile prog
 
