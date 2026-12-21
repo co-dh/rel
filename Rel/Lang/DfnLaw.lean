@@ -193,8 +193,11 @@ theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {
       rw [Int64.toInt_ofNat_of_lt (by omega), show Alg.nul.toInt = -2 ^ 63 by decide] at this
       omega
     rw [Rel.Verify.Ew.intStep_add, if_neg (not_or.2 ⟨hnt, by decide⟩), Int64.ofNat_add]; rfl
+  have hmax : ∀ t, t + 1 < 2 ^ 63 → Int64.ofNat t ≠ Int64.maxValue := fun t ht e => by
+    have := congrArg Int64.toInt e
+    rw [Int64.toInt_ofNat_of_lt (by omega), show Int64.maxValue.toInt = 2 ^ 63 - 1 from rfl] at this; omega
   have hS : ∀ a x b, (graph Prod.fst ≫ succDen TU : _root_.Rel (Obj.El (.prod .long E)) (Obj.El .long)) (a, x) b ↔
-      P a ∧ b = Ew.intStep Ew.add Alg.nul a 1 ∧ P b := fun a x b => by
+      P a ∧ (a ≠ Int64.maxValue ∧ b = Ew.intStep Ew.add Alg.nul a 1) ∧ P b := fun a x b => by
     simp only [Relation.Comp, Core.Rel.graph, hd]
     exact ⟨fun ⟨_, rfl, h⟩ => let ⟨h1, h2, h3⟩ := (succDen_iff _ _ _).1 h; ⟨(hd _).1 h1, h2, (hd _).1 h3⟩,
       fun ⟨h1, h2, h3⟩ => ⟨a, rfl, (succDen_iff _ _ _).2 ⟨(hd _).2 h1, h2, (hd _).2 h3⟩⟩⟩
@@ -208,7 +211,7 @@ theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {
       intro t
       induction t with
       | zero => intro _; exact hg0
-      | succ t ih => intro ht; rw [(hs t (by omega)).2.1, ih (by omega), step t (by omega)]
+      | succ t ih => intro ht; rw [(hs t (by omega)).2.1.2, ih (by omega), step t (by omega)]
     refine ⟨fun t ht => ?_, hg _ (Nat.le_refl _)⟩
     rw [← hg t ht]
     cases t with
@@ -216,7 +219,8 @@ theorem count_iff {E : Obj} {Te TU : _root_.Rel (Obj.El .long) (Obj.El .long)} {
     | succ t => exact (hs t (by omega)).2.2
   · rintro ⟨hP, rfl⟩
     exact ⟨0, (he 0).2 ⟨rfl, hP 0 (Nat.zero_le _)⟩, (foldDen_iter (X := .long) _ xs 0 _).2 ⟨Int64.ofNat, rfl,
-      fun t ht => (hS _ _ _).2 ⟨hP t (by omega), (step t (by omega)).symm, hP (t + 1) (by omega)⟩, rfl⟩⟩
+      fun t ht => (hS _ _ _).2 ⟨hP t (by omega), ⟨hmax t (by omega), (step t (by omega)).symm⟩, hP (t + 1) (by omega)⟩,
+      rfl⟩⟩
 
 /-- **`plus` cut to a coreflexive `U` is `arithDen`**: `(U×U) plus U` (`Tm.cut2`) keeps both operands and the sum
     in `U`. -/

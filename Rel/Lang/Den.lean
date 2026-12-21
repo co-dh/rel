@@ -147,17 +147,6 @@ def splitOn (r : Bool) (B : Obj) : (N : Obj) → _root_.Rel (Obj.El (.prod (.arr
   | .atom .i64 => cutDen r
   | _ => ⊥
 
-/-- `succ` on the universe `TU`: `u` and its successor both in it. -/
-abbrev succDen (TU : _root_.Rel (Obj.El .long) (Obj.El .long)) : _root_.Rel (Obj.El .long) (Obj.El .long) :=
-  inU TU ≫ graph (Ew.intStep Ew.add Alg.nul · 1) ≫ inU TU
-
-theorem succDen_iff (TU : _root_.Rel (Obj.El .long) (Obj.El .long)) (u w : Obj.El .long) :
-    succDen TU u w ↔ (∃ v, TU u v) ∧ w = Ew.intStep Ew.add Alg.nul u 1 ∧ ∃ v, TU w v := by
-  simp only [Core.Rel.comp_apply, graph, inU_iff]
-  constructor
-  · rintro ⟨_, ⟨rfl, hu⟩, _, rfl, rfl, hw⟩; exact ⟨hu, rfl, hw⟩
-  · rintro ⟨hu, rfl, hw⟩; exact ⟨u, ⟨rfl, hu⟩, _, rfl, rfl, hw⟩
-
 /-- The float order `o` (`Op.flt`, `Op.fle`) on two values of `t`: IEEE's on their `f64` words (`fval`); no pair at an
     atom holding no float. -/
 abbrev fordAt (o : Rel.Kernel.Op) (t : QAtomicType) (a b : (Obj.atom t).El) : Prop :=
@@ -240,6 +229,55 @@ theorem stepDen_iff (k : UInt8) (p : Int64 × Int64) (w : Int64) :
   constructor
   · rintro ⟨hc, h⟩; obtain rfl := (Option.some.inj h); exact ⟨rfl, hc⟩
   · rintro ⟨rfl, h⟩; exact ⟨h, rfl⟩
+
+/-- `succ` on a word (owner decision L): `plus`'s step at `(u, 1)` (`stepOpt`), so the largest word has no successor
+    (its `u + 1` would wrap to the null); the null word keeps its successor itself. -/
+def succOpt (u : Int64) : Option Int64 := if u = Alg.nul then some Alg.nul else stepOpt Ew.add (u, 1)
+
+/-- The row `succ` at `i64`: the graph of `succOpt`. -/
+abbrev succStep : _root_.Rel (Obj.El .long) (Obj.El .long) := graph succOpt ≫ (graph some)°
+
+theorem succStep_iff (u w : Int64) :
+    succStep u w ↔ u ≠ Int64.maxValue ∧ w = Ew.intStep Ew.add Alg.nul u 1 := by
+  refine (graph_recip_graph _ _ _ _).trans ?_
+  unfold succOpt
+  by_cases hn : u = Alg.nul
+  · subst hn; simp [Ew.intStep, Ew.add]; constructor <;> (intro h; first | exact ⟨by decide, h.symm⟩ | exact h.2.symm)
+  rw [if_neg hn]
+  unfold stepOpt
+  have hu := Int64.toInt_lt u; have hu' := Int64.le_toInt u
+  have hnul : (Alg.nul : Int64).toInt = -2 ^ 63 := rfl
+  have hn' : u.toInt ≠ -2 ^ 63 := fun h => hn (Int64.toInt_inj.1 (h.trans hnul.symm))
+  have hs : (Ew.intStep Ew.add Alg.nul u 1).toInt = if u.toInt + 1 < 2 ^ 63 then u.toInt + 1 else -2 ^ 63 := by
+    have : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by rintro (h | h); exact hn h; exact absurd h (by decide)
+    simp [Ew.intStep, Ew.add, this]; rw [Int.bmod]; split_ifs <;> omega
+  have hm : u ≠ Int64.maxValue ↔ u.toInt + 1 < 2 ^ 63 := by
+    rw [Ne, ← Int64.toInt_inj, show Int64.maxValue.toInt = 2 ^ 63 - 1 from rfl]; omega
+  rw [hm]
+  simp only [show (Ew.add == Ew.add) = true from rfl, if_true, Option.ite_none_right_eq_some, Option.some.injEq,
+    Ne, ← Int64.toInt_inj, Int64.le_iff_toInt_le, hs, hnul, show (0 : Int64) ≤ 1 by decide, true_iff]
+  split_ifs <;> constructor <;> intro h <;> omega
+
+/-- `succStep` off the null word, read on integers: the successor is `u + 1`, so none past the largest word. -/
+theorem succStep_toInt {u : Int64} (hu : u ≠ Alg.nul) (w : Int64) : succStep u w ↔ w.toInt = u.toInt + 1 := by
+  rw [succStep_iff]
+  have hn : ¬ (u = Alg.nul ∨ (1 : Int64) = Alg.nul) := by rintro (h | h); exact hu h; exact absurd h (by decide)
+  have hu' := Int64.toInt_lt u; have hw := Int64.toInt_lt w; have hw' := Int64.le_toInt w; have hu'' := Int64.le_toInt u
+  have hs : (Ew.intStep Ew.add Alg.nul u 1).toInt = if u.toInt + 1 < 2 ^ 63 then u.toInt + 1 else -2 ^ 63 := by
+    simp [Ew.intStep, Ew.add, hn]; rw [Int.bmod]; split_ifs <;> omega
+  rw [Ne, ← Int64.toInt_inj, ← Int64.toInt_inj, hs, show Int64.maxValue.toInt = 2 ^ 63 - 1 from rfl]
+  split_ifs <;> omega
+
+/-- `succ` on the universe `TU`: `u` and its successor both in it. -/
+abbrev succDen (TU : _root_.Rel (Obj.El .long) (Obj.El .long)) : _root_.Rel (Obj.El .long) (Obj.El .long) :=
+  inU TU ≫ succStep ≫ inU TU
+
+theorem succDen_iff (TU : _root_.Rel (Obj.El .long) (Obj.El .long)) (u w : Obj.El .long) :
+    succDen TU u w ↔ (∃ v, TU u v) ∧ (u ≠ Int64.maxValue ∧ w = Ew.intStep Ew.add Alg.nul u 1) ∧ ∃ v, TU w v := by
+  simp only [Core.Rel.comp_apply, inU_iff, ← succStep_iff]
+  constructor
+  · rintro ⟨_, ⟨rfl, hu⟩, _, h, rfl, hw⟩; exact ⟨hu, h, hw⟩
+  · rintro ⟨hu, h, hw⟩; exact ⟨u, ⟨rfl, hu⟩, _, h, rfl, hw⟩
 
 /-- `stepAt` at a float atom: the graph of the `Option` computation of `fstep` on the operands' words. -/
 abbrev fstepDen (t : QAtomicType) (k : UInt8) : _root_.Rel (Obj.El (.prod (.atom t) (.atom t))) (Obj.El (.atom t)) :=
@@ -886,6 +924,22 @@ theorem floatDen_iff₂ (o : Rel.Kernel.Op) (t t' u : QAtomicType) (x : Obj.El (
       exact ⟨X, hX, X', hX', (wordOut_eq_some _ _ _).2 ⟨R, Rel.Except.bind_eq_ok'.2 ⟨Y, hY, hR⟩, hne, rfl⟩⟩
   · simp only [floatDen]; rw [if_neg h]; exact ⟨False.elim, fun ⟨a, b, _⟩ => absurd ⟨a, b⟩ h⟩
 
+/-- The value verb `k` on two present words of `1+i64`: a word that is the null answers `Ew.intStep`'s null (unchanged
+    null handling), two others `stepOpt` (owner decision L: none where the true result leaves `i64` or is the null). -/
+def nulOpt (k : UInt8) (p : Int64 × Int64) : Option Int64 :=
+  if p.1 = Alg.nul ∨ p.2 = Alg.nul then some (Ew.intStep k Alg.nul p.1 p.2) else stepOpt k p
+
+/-- At `max`/`min` `nulOpt` is `Ew.intStep` everywhere: the step of two words neither the null is one of them. -/
+theorem nulOpt_order {k : UInt8} (hk : k = Ew.greater ∨ k = Ew.lesser) (p : Int64 × Int64) :
+    nulOpt k p = some (Ew.intStep k Alg.nul p.1 p.2) := by
+  unfold nulOpt
+  by_cases h1 : p.1 = Alg.nul ∨ p.2 = Alg.nul
+  · rw [if_pos h1]
+  rw [if_neg h1]; unfold stepOpt; apply if_pos
+  obtain ⟨h1, h2⟩ := not_or.1 h1
+  rcases hk with rfl | rfl <;> refine ⟨?_, by simp (config := {decide := true})⟩ <;>
+    simp (config := {decide := true}) only [Ew.intStep, if_false, if_true] <;> split <;> assumption
+
 /-- A value verb `k` at `1+i64` where it orders null (`nulVerb k = some (o, b, _)`, `Op.nulFold`): null is below every
     value, so two values give `Ew.intStep k` of them, and a null beside a value gives the value where `b` is `and`
     (`max`) and the null where it is `or` (`min`); two nulls give the null. As `maxO`/`minO` of
@@ -893,8 +947,7 @@ theorem floatDen_iff₂ (o : Rel.Kernel.Op) (t t' u : QAtomicType) (x : Obj.El (
 def nulStep (k : UInt8) : _root_.Rel (Obj.El (.prod (.opt .long) (.opt .long))) (Obj.El (.opt .long)) :=
   match nulVerb k with
   | some (_, b, _) =>
-    (rprodMap Core.Rel.inr° Core.Rel.inr° ≫ graph (fun p : Int64 × Int64 => Ew.intStep k Alg.nul p.1 p.2) ≫
-      Core.Rel.inr) ⊔
+    (rprodMap Core.Rel.inr° Core.Rel.inr° ≫ graph (nulOpt k) ≫ (graph some)° ≫ Core.Rel.inr) ⊔
     (if b = Op.and then (rprodMap Core.Rel.inr° Core.Rel.inl° ≫ graph Prod.fst ≫ Core.Rel.inr) ⊔
         (rprodMap Core.Rel.inl° Core.Rel.inr° ≫ graph Prod.snd ≫ Core.Rel.inr) ⊔
         (rprodMap Core.Rel.inl° Core.Rel.inl° ≫ graph Prod.fst ≫ Core.Rel.inl)
@@ -903,7 +956,7 @@ def nulStep (k : UInt8) : _root_.Rel (Obj.El (.prod (.opt .long) (.opt .long))) 
 
 theorem nulStep_iff (k : UInt8) (p : Obj.El (.prod (.opt .long) (.opt .long))) (w : Obj.El (.opt .long)) :
     nulStep k p w ↔ ∃ o b f, nulVerb k = some (o, b, f) ∧ match p.1, p.2 with
-      | .inr x, .inr y => w = .inr (Ew.intStep k Alg.nul x y)
+      | .inr x, .inr y => (nulOpt k (x, y)).map .inr = some w
       | .inr x, .inl _ | .inl _, .inr x => b = Op.and ∧ w = .inr x ∨ b ≠ Op.and ∧ w = .inl ()
       | .inl _, .inl _ => w = .inl () := by
   obtain ⟨p1, p2⟩ := p
@@ -922,10 +975,10 @@ def stepOn (k : UInt8) : (A : Obj) → _root_.Rel (Obj.El (.prod A A)) (Obj.El A
   | .opt .long => nulStep k
   | _ => ⊥
 
-/-- The row `succ` at `A`: at `i64` each value to `Ew.intStep`'s `u + 1` (`succDen` with no universe), at `nat` `Nat.succ`
-    (no wrap), `𝟘` elsewhere. -/
+/-- The row `succ` at `A`: at `i64` `succStep` (`succDen` with no universe; none at the largest word), at `nat`
+    `Nat.succ` (no wrap), `𝟘` elsewhere. -/
 def succOn : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A)
-  | .atom .i64 => graph fun u => Ew.intStep Ew.add Alg.nul u 1
+  | .atom .i64 => succStep
   | .atom .nat => graph Nat.succ
   | _ => ⊥
 
@@ -1313,8 +1366,8 @@ theorem Prim.den_estRow {B : Obj} (T : _root_.Rel (Obj.El (.prod B B)) (Obj.El (
 theorem Tm.est_den (ρ : Val) {B : Obj} (Q : Tm (.prod B B) (.prod B B)) : (Tm.est Q).den ρ = estDen (Q.den ρ) := by
   simp only [Tm.est, Tm.den, Tm.argDen]; exact Prim.den_estRow _
 
-/-- `succRow` at `ℕ ⟶ ℕ` is `Ew.intStep`'s `u + 1` (`succOn`). -/
-theorem Prim.den_succRow : Prim.den succRow .long .long [] = fun u w => w = Ew.intStep Ew.add Alg.nul u 1 := by
+/-- `succRow` at `ℕ ⟶ ℕ` is `succStep` (`succOn`). -/
+theorem Prim.den_succRow : Prim.den succRow .long .long [] = succStep := by
   have ho : ∀ ps, succRow.objs .long .long ps = some [.long] := by
     simp [Prim.objs, Option.orElse, succRow, OExp.unify, Prim.vars, OExp.vars, List.eraseDups, List.eraseDupsBy,
       List.eraseDupsBy.loop, List.lookup]
@@ -1337,10 +1390,10 @@ theorem Tm.cut1_succ_den (ρ : Val) (U : Tm .long .long) (hU : ∀ x y, U.den ρ
     (Tm.cut1 succRow U).den ρ = succDen (U.den ρ) := by
   funext a w; apply propext
   rw [succDen_iff]
-  simp only [Tm.cut1, Tm.den, Tm.argDen, Prim.den_succRow]
+  simp only [Tm.cut1, Tm.den, Tm.argDen, Prim.den_succRow, ← succStep_iff]
   constructor
-  · rintro ⟨a', h1, w', rfl, h2⟩; obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2; exact ⟨⟨_, h1⟩, rfl, _, h2⟩
-  · rintro ⟨⟨v, h1⟩, rfl, v', h2⟩; obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2; exact ⟨_, h1, _, rfl, h2⟩
+  · rintro ⟨a', h1, w', hs, h2⟩; obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2; exact ⟨⟨_, h1⟩, hs, _, h2⟩
+  · rintro ⟨⟨v, h1⟩, hs, v', h2⟩; obtain rfl := hU _ _ h1; obtain rfl := hU _ _ h2; exact ⟨_, h1, _, hs, h2⟩
 
 /-- **`R × S` is a definition**: `⟨π₁R, π₂S⟩` (`Tm.prod`) means `rprodMap`, each side of a pair through its
     operand (`Rep.rpair_eq_meet_proj` for the pair as a meet of projections). -/

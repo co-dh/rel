@@ -566,8 +566,8 @@ theorem sumTail_plain {what : String} {u : QAtomicType} {n : USize} {seg v bad :
     (h : Tab.sumTail what u n seg v = .ok (W, bad)) : hasNul bad = false := by
   cases u <;> simp only [Tab.sumTail, Tab.sumTailF, bind, Except.bind] at h
   all_goals (repeat' split at h)
-  all_goals try cases h
-  all_goals rename_i hb; exact (colMap_closed (by lockstep) hb).2.2
+  all_goals cases h
+  all_goals have hb := ‹colMap _ _ _ _ _ _ _ _ = .ok bad›; exact (colMap_closed (by lockstep) hb).2.2
 
 /-- **`sumTailF` is `Lang.fsumDen` of each run up to each row**: one segmented `kscan .fadd` (`runScanChain_ok`), each
 word of `v` read at `u` and widened (`widen_fval`), the seed `u`'s `0` widened likewise, each row's carry rounded once by
@@ -659,13 +659,14 @@ theorem sumTail_fold {α : Type} [DecidableEq α] {what : String} {u : QAtomicTy
     rw [Except.bind_eq_ok'] at h; obtain ⟨sw, hsw, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨q2, hq2, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨ovf, hovf, h⟩ := h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨eW, heW, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨ev, hev, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨eW, heW, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨o1, ho1, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨bad', hbad, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨Wa, hWa, h⟩ := h
+    rw [Except.bind_eq_ok'] at h; obtain ⟨⟨⟩, -, h⟩ := h
     simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
-    have hbw := badWord_spec hsv hd hsd hq1 hsw hq2 hovf heW hev ho1 hbad
+    have hbw := badWord_spec hsv (colArr_ok hd) hsd hq1 hsw hq2 hovf heW hev ho1 hbad
     have hW := (runScan_ok (op := .add) (fn := (· + ·)) (fun _ _ => rfl) (by decide) hruns hsu hz (kscanStream_ne (by decide) _ _ _) hr).2
     have hF := Lang.sums_fold hruns (fun q => (Enc.raw .i64 n v)[q]?.getD 0) (fun q => (Enc.raw .i64 n Ws)[q]?.getD 0)
       (fun q => (Enc.raw .i64 n bad')[q]?.getD 0) hW (fun t ht => (hbw t ht).2)
