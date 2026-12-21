@@ -156,6 +156,107 @@ theorem Defs.emit_tab {N S : Defs} (hN : Defs.wf N = true) (hS : S.WF) (h : N.un
   have hT := (Defs.tests_tab (Defs.planAt_WF hS)).1 (h ▸ Defs.unslot_tab (Defs.den_get hN))
   ⟨hT, (Defs.planAt_tab hS).1 hT⟩
 
+/-! ### The planner's functions whose match has no equation lemmas
+
+A match on a term at a fixed index (`Tm (.arr X) _`) gets none, so `cbv` cannot take it. Each such function is stated
+here by views at general indices, which do. -/
+
+/-- `Λ(S)` read as `S`. -/
+def Tm.lam? : {A B : Obj} → Tm A B → Option ((X : Obj) × Tm A X)
+  | _, _, .lam S => some ⟨_, S⟩
+  | _, _, _ => none
+
+/-- `t` is `∋`. -/
+def Tm.isMem : {A B : Obj} → Tm A B → Bool
+  | _, _, .mem => true
+  | _, _, _ => false
+
+/-- `∋ ≫ X` read as `X`. -/
+def Tm.memComp? : {A B : Obj} → Tm A B → Option ((X : Obj) × Tm X B)
+  | _, _, .comp M X => if M.isMem then some ⟨_, X⟩ else none
+  | _, _, _ => none
+
+/-- `r°` read as the row `r`. -/
+def Tm.convPrim? : {A B : Obj} → Tm A B → Option Prim
+  | _, _, .conv R => match R with | .prim r => some r | _ => none
+  | _, _, _ => none
+
+@[cbv_eval] theorem Tm.fuseLam_view {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm.fuseLam t u =
+    match t.lam? with
+    | some ⟨X, S⟩ => match u.lam? with
+      | some ⟨D, V⟩ => match V.memComp? with
+        | some ⟨Y, R⟩ => if h : (Y = X ∧ C = .arr D) ∧ X.flat then h.1.2 ▸ .lam (.comp S (h.1.1 ▸ R)) else .comp t u
+        | none => .comp t u
+      | none => .comp t u
+    | none => .comp t u := by
+  cases B <;> cases t <;> try rfl
+  rename_i X S
+  cases u <;> try rfl
+  rename_i V
+  cases V <;> try rfl
+  rename_i M R
+  cases M <;> try rfl
+  show (if X.flat then _ else _) = dite _ _ _
+  by_cases h : X.flat
+  · rw [if_pos h, dif_pos ⟨⟨rfl, rfl⟩, h⟩]
+  · rw [if_neg h, dif_neg fun e => h e.2]
+
+@[cbv_eval] theorem Tm.setComp_view {A B C : Obj} (t : Tm A B) (u : Tm B C) : Tm.setComp t u =
+    match t.lam? with
+    | some ⟨X, S⟩ => match u.convPrim? with
+      | some r =>
+        if h : B = .arr X ∧ C = .set X ∧ r.sym = elemsRow.sym ∧ r.objs C (.arr X) [] = elemsRow.objs C (.arr X) [] then
+          h.2.1 ▸ .comp (.lam S) (.prim setifyRow) else Tm.fuseLam t u
+      | none => Tm.fuseLam t u
+    | none => Tm.fuseLam t u := by
+  cases B <;> cases t <;> try rfl
+  rename_i X S
+  cases u <;> try rfl
+  rename_i R
+  cases R <;> try rfl
+  show dite _ _ _ = dite _ _ _
+  split
+  · next h => rw [dif_pos ⟨rfl, h⟩]
+  · next h => rw [dif_neg fun e => h e.2]; rfl
+
+/-- `t` is `π₂`; `t` is `π₁`. -/
+def Tm.isOutr : {A B : Obj} → Tm A B → Bool
+  | _, _, .outr => true
+  | _, _, _ => false
+@[inherit_doc Tm.isOutr] def Tm.isOutl : {A B : Obj} → Tm A B → Bool
+  | _, _, .outl => true
+  | _, _, _ => false
+
+/-- The term `Tm.testMeet` finds, its certificate left out: all that `Tm.testOne` keeps. -/
+def Tm.testMeetT (cd : CallDem) (side : Bool) : {A B : Obj} → Tm A B → Option (Tm A B)
+  | A, B, .meet l r =>
+    if r.isOutr then match l.headOf with
+      | some ⟨M, h, t, _⟩ => if h.isOutl then (t.testCor cd).bind fun u => if e : A = .prod M B then some (e ▸ u.1) else none
+        else none
+      | none => none
+    else if side && r.divs && !l.divs then some (.comp (.pair .id l) (.comp (r.test cd) .outr)) else none
+  | _, _, _ => none
+
+@[cbv_eval] theorem Tm.testOne_view (cd : CallDem) {A B : Obj} (side : Bool) (t : Tm A B) :
+    t.testOne cd side = (t.testMeetT cd side).getD t := by
+  have he {α β : Type} (f : α → β) (c : Prop) [Decidable c] (a : α) :
+      (if c then some a else none).map f = if c then some (f a) else none := by split <;> rfl
+  have : (t.testMeet cd side).map (·.1) = t.testMeetT cd side := by
+    -- the match reads `A` first
+    cases A <;> cases t <;> try rfl
+    all_goals rename_i l r; cases r <;> try exact he _ _ _
+    -- not `simp`: it asks for the equations of `Tm.testMeet`'s match, which do not exist
+    rw [Tm.testMeet.eq_1, Tm.testMeetT.eq_1]
+    generalize l.headOf = o
+    rcases o with _ | ⟨M, h, t, hl, wl⟩
+    · rfl
+    · cases h <;> try rfl
+      show Option.map _ (Option.map _ (t.testCor cd)) = (t.testCor cd).bind _
+      cases t.testCor cd
+      · rfl
+      · rename_i u; show some u.1 = dite _ _ _; rw [dif_pos rfl]
+  rw [← this]; unfold Tm.testOne; cases t.testMeet cd side <;> rfl
+
 -- `cbv` evaluates arguments first: a literal's column is data no term pass reads, so it stays as written
 attribute [cbv_opaque] Gen.atom Gen.range Gen.opt Gen.pairV Gen.arrV Gen.setV Gen.nonEmptyV Gen.vecV Gen.bagV Gen.sumV
   Gen.optV Gen.oneV Gen.relV
