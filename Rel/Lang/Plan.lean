@@ -171,12 +171,22 @@ def Tm.expand {A B : Obj} (t : Tm A B) : Tm A B :=
     else t
   | _ => t
 
-theorem Tm.expand_den (ρ : Val) {A B : Obj} (t : Tm A B) : t.expand.den ρ = t.den ρ := by
+/-- The head of `t`'s spine, when a call, reads its entry at `δ` (`Callee.Has`): what expanding it needs. -/
+def Tm.HeadHas (δ : Callee) {A B : Obj} (t : Tm A B) : Prop :=
+  ∀ ks c cv os b xs, t.spine = (.call ks c cv os b, xs) → Callee.Has δ ⟨c, os, ks, A, B, b⟩
+
+theorem Tm.HeadHas.arg {δ : Callee} {A B C D : Obj} {f : Tm A B} (hf : f.HeadHas δ) (x : Tm C D) :
+    (Tm.arg f x).HeadHas δ := fun ks c cv os b _ he => by
+  rcases hs : f.spine with ⟨g, ys⟩
+  simp only [Tm.spine, hs] at he
+  exact hf ks c cv os b ys (by rw [hs, (Prod.mk.inj he).1])
+
+theorem Tm.expand_den (ρ : Val) {A B : Obj} (t : Tm A B) (hh : t.HeadHas ρ.δ) : t.expand.den ρ = t.den ρ := by
   unfold Tm.expand; split
   · next ks c cv os b xs e =>
     split
     · next h => conv => rhs; rw [t.spine_eq, e]
-                exact (Tm.den_call ks c cv os b xs ρ h.2.2).symm
+                exact (Tm.den_call ks c cv os b xs ρ (hh ks c cv os b xs e) h.2.2).symm
     · rfl
   · rfl
 
@@ -936,66 +946,75 @@ theorem Tm.planAt_WF {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ sp, (t.planAt sp)
 
 /-- **Planning keeps the meaning**, of a term and, at a spine, of the row or call it applies: one induction on `Tm`,
     one case per constructor, each citing the law of its rewrite (`compPlanL_den`, `convTm_den`) or congruence. -/
-theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ : Val),
-    (t.planAt sp).den ρ = t.den ρ ∧ (sp = true → ∀ ss, (t.planAt sp).argDen ρ ss = t.argDen ρ ss) := by
+theorem Tm.planAt_den {A B : Obj} (t : Tm A B) (h : t.WF) : ∀ (sp : Bool) (ρ : Val), t.AllCalls (Callee.Has ρ.δ) →
+    (t.planAt sp).den ρ = t.den ρ ∧
+      (sp = true → (∀ ss, (t.planAt sp).argDen ρ ss = t.argDen ρ ss) ∧ (t.planAt sp).HeadHas ρ.δ) := by
   induction t with
   | comp R S ihR ihS =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.compPlanL_den, Tm.closeUnit_den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1, Tm.den], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
+    rintro (_ | _) ρ hl
+    · exact ⟨by simp only [Tm.planAt, Tm.compPlanL_den, Tm.closeUnit_den, (ihR h.1 false ρ hl.1).1,
+        (ihS h.2 false ρ hl.2).1, Tm.den], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | conv R ih =>
-    rintro (_ | _) ρ
+    rintro (_ | _) ρ hl
     · refine ⟨?_, nofun⟩
-      simp only [Tm.planAt, (Tm.planConv_den _ (R.planAt_WF h false)).1 ρ, (ih h false ρ).1]; rfl
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h true ρ).1],
-        fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h true ρ).2 rfl ss]⟩
+      simp only [Tm.planAt, (Tm.planConv_den _ (R.planAt_WF h false)).1 ρ, (ih h false ρ hl).1]; rfl
+    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h true ρ hl).1],
+        fun _ => ⟨fun ss => by simp only [Tm.planAt, Tm.argDen, ((ih h true ρ hl).2 rfl).1 ss],
+          fun _ _ _ _ _ _ he => by cases he⟩⟩
   | arg f x ihf ihx =>
-    rintro (_ | _) ρ <;> have hf := ihf h.1 true ρ <;> have hx := (Tm.closeUnit_den ρ _).trans (ihx h.2 false ρ).1
+    rintro (_ | _) ρ hl <;> have hf := (ihf h.1 true ρ hl.1).2 rfl <;>
+      have hx := (Tm.closeUnit_den ρ _).trans (ihx h.2 false ρ hl.2).1
     · have hc := Tm.cutTest_den (Tm.expand (.arg (f.planAt true) (x.planAt false).closeUnit))
         (Tm.expand_WF _ ⟨f.planAt_WF h.1 true, Tm.closeUnit_WF _ (x.planAt_WF h.2 false)⟩)
-      exact ⟨by simp only [Tm.planAt, hc.1 ρ, Tm.expand_den, Tm.den, hf.2 rfl, hx], nofun⟩
-    · exact ⟨by simp only [Tm.planAt, Tm.den, hf.2 rfl, hx], fun _ ss => by simp only [Tm.planAt, Tm.argDen, hf.2 rfl, hx]⟩
+      exact ⟨by simp only [Tm.planAt, hc.1 ρ, Tm.expand_den ρ _ (hf.2.arg _), Tm.den, hf.1, hx], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.den, hf.1, hx],
+        fun _ => ⟨fun ss => by simp only [Tm.planAt, Tm.argDen, hf.1, hx], hf.2.arg _⟩⟩
   | call ks c cv os b ih =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.expand_den, Tm.den, (ih h.2 false _).1], nofun⟩
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h.2 false _).1],
-        fun _ ss => by simp only [Tm.planAt, Tm.argDen, (ih h.2 false _).1]⟩
+    rintro (_ | _) ρ hl <;>
+      have hb : Callee.Has ρ.δ ⟨c, os, ks, _, _, b.planAt false⟩ := fun ss =>
+        (hl.1 ss).trans (ih h.2 false ⟨(Val.args ks ss).v, ρ.δ⟩ hl.2).1.symm
+    · exact ⟨by simp only [Tm.planAt, Tm.expand_den ρ (.call ks c cv os (b.planAt false)) (fun _ _ _ _ _ _ he => by cases he; exact hb), Tm.den,
+        (ih h.2 false _ hl.2).1], nofun⟩
+    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h.2 false _ hl.2).1],
+        fun _ => ⟨fun ss => by simp only [Tm.planAt, Tm.argDen, (ih h.2 false _ hl.2).1],
+          fun _ _ _ _ _ _ he => by cases he; exact hb⟩⟩
   | meet R S ihR ihS =>
-    rintro (_ | _) ρ
+    rintro (_ | _) ρ hl
     · have hc := Tm.cutTest_den (Tm.meet (R.planAt false) (S.planAt false)) ⟨R.planAt_WF h.1 false, S.planAt_WF h.2 false⟩
-      exact ⟨by simp only [Tm.planAt, hc.1 ρ, Tm.den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
+      exact ⟨by simp only [Tm.planAt, hc.1 ρ, Tm.den, (ihR h.1 false ρ hl.1).1, (ihS h.2 false ρ hl.2).1], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | join R S ihR ihS | diff R S ihR ihS | pair R S ihR ihS =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihR h.1 false ρ).1, (ihS h.2 false ρ).1], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
+    rintro (_ | _) ρ hl
+    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihR h.1 false ρ hl.1).1, (ihS h.2 false ρ hl.2).1], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | ldiv R S U V ihR ihS ihU ihV | rdiv R S U V ihR ihS ihU ihV =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihR h.1 false ρ).1, (ihS h.2.1 false ρ).1, (ihU h.2.2.1 false ρ).1,
-        (ihV h.2.2.2 false ρ).1], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
+    rintro (_ | _) ρ hl
+    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihR h.1 false ρ hl.1).1, (ihS h.2.1 false ρ hl.2.1).1,
+        (ihU h.2.2.1 false ρ hl.2.2.1).1, (ihV h.2.2.2 false ρ hl.2.2.2).1], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | top V ih =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, Tm.closeUnit_den, (ih h false ρ).1], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
+    rintro (_ | _) ρ hl
+    · exact ⟨by simp only [Tm.planAt, Tm.den, Tm.closeUnit_den, (ih h false ρ hl).1], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | lam V ih =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h false ρ).1], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
+    rintro (_ | _) ρ hl
+    · exact ⟨by simp only [Tm.planAt, Tm.den, (ih h false ρ hl).1], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | fold e S ihe ihS | foldr e S ihe ihS =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihe h.1 false ρ).1, (ihS h.2 false ρ).1], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
+    rintro (_ | _) ρ hl
+    · exact ⟨by simp only [Tm.planAt, Tm.den, (ihe h.1 false ρ hl.1).1, (ihS h.2 false ρ hl.2).1], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | nu k S b ihS ihb =>
-    rintro (_ | _) ρ
+    rintro (_ | _) ρ hl
     · refine ⟨?_, nofun⟩
-      simp only [Tm.planAt, Tm.den, (ihS h.1 false ρ).1, fun X => (ihb h.2 false (ρ.bind k X)).1]
-    · exact ⟨rfl, fun _ _ => rfl⟩
+      simp only [Tm.planAt, Tm.den, (ihS h.1 false ρ hl.1).1, fun X => (ihb h.2 false (ρ.bind k X) hl.2).1]
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
   | mu k w n b ih | hylo k w b ih =>
-    rintro (_ | _) ρ
-    · exact ⟨by simp only [Tm.planAt, Tm.den, fun X => (ih h false (ρ.bind k X)).1], nofun⟩
-    · exact ⟨rfl, fun _ _ => rfl⟩
-  | _ => intro sp ρ; cases sp <;> exact ⟨rfl, fun _ _ => rfl⟩
+    rintro (_ | _) ρ hl
+    · exact ⟨by simp only [Tm.planAt, Tm.den, fun X => (ih h false (ρ.bind k X) hl).1], nofun⟩
+    · exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
+  | _ => intro sp ρ _; cases sp <;> exact ⟨rfl, fun _ => ⟨fun _ => rfl, fun _ _ _ _ _ _ he => by cases he⟩⟩
 
 /-- Every meet of the planned term by `Tm.testOne`, after planning: a division a universe is cut into
     (`Tm.cutComp`) is cut first, so only a division no universe bounds is read as its pair test; a converse over
@@ -1044,7 +1063,8 @@ theorem Tm.tests_den {A B : Obj} (t : Tm A B) (h : t.WF) : (∀ ρ, t.tests.den 
 def Tm.plan {A B : Obj} (s : Tm A B) : Tm A B := (s.planAt false).tests.closeOne
 
 /-- **`Tm.plan_den`**: the term that runs means the source term, at every valuation, wherever the source is `WF`. -/
-theorem Tm.plan_den {A B : Obj} (s : Tm A B) (h : s.WF) (ρ : Val) : s.plan.den ρ = s.den ρ :=
-  ((Tm.closeOne_den ρ _).trans ((Tm.tests_den _ (s.planAt_WF h false)).1 ρ)).trans (s.planAt_den h false ρ).1
+theorem Tm.plan_den {A B : Obj} (s : Tm A B) (h : s.WF) (ρ : Val) (hl : s.AllCalls (Callee.Has ρ.δ)) :
+    s.plan.den ρ = s.den ρ :=
+  ((Tm.closeOne_den ρ _).trans ((Tm.tests_den _ (s.planAt_WF h false)).1 ρ)).trans (s.planAt_den h false ρ hl).1
 
 end Rel.Lang
