@@ -122,27 +122,6 @@ def m (on : Sq ⟶ Pc) : Sq × Sq ⟶ Pc := ran (mate on ≫ π₂) ≫ π₁ �
 def m₀ : Sq × Sq ⟶ Pc := m on
 
 /--
-error: #rel_compile: no `Rel.Programs.chess.r.den`: #rel_compile reify: `Rel.Programs.chess.r`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (ρ 2 Sq Sq ≫ ρ 1 Sq Sq)
----
-error: #rel_compile: no `Rel.Programs.chess.ρ.den`: #rel_compile reify: `Rel.Programs.chess.ρ`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (ρ 2 Sq Sq ≫ rt)
----
-error: #rel_compile: no `Rel.Programs.chess.q.den`: #rel_compile reify: `Rel.Programs.chess.q`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (ρ 1 Sq Sq ≫ ρ 2 Sq Sq)
----
-error: #rel_compile: no `Rel.Programs.chess.W.den`: #rel_compile reify: `Rel.Programs.chess.W`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  ((e (ρ 0 Sq Pc) ⊔ k (ρ 0 Sq Pc)) ≫ rt)
----
-error: #rel_compile: no `Rel.Programs.chess.B.den`: #rel_compile reify: `Rel.Programs.chess.B`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
----
-error: #rel_compile: no `Rel.Programs.chess.Pin.den`: #rel_compile reify: `Rel.Programs.chess.Pin`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (rt ≫ e (ρ 0 Sq Pc))
----
-error: #rel_compile: no `Rel.Programs.chess.M.den`: #rel_compile reify: `Rel.Programs.chess.M`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
----
 error: #rel_compile: no `Rel.Programs.chess.kb.den`: #rel_compile reify: `Rel.Programs.chess.kb`: its body (Lang.Tm.prim
       Lang.domRow).arg
   ((Lang.Tm.var 0).comp
@@ -163,14 +142,556 @@ error: #rel_compile: no `Rel.Programs.chess.fb.den`: #rel_compile reify: `Rel.Pr
               [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
               ⋯)).1))) has a node with no lift to a family (`Tm.lift`): fam fun i => f (fib mem i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.Bb.den`: #rel_compile reify: `Rel.Programs.chess.Bb`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.Bb.den`: #rel_compile reify: `Rel.Programs.chess.Bb`: its body ((((((((((((Lang.Tm.prim
+                                                  Lang.domRow).arg
+                                              ((Lang.Tm.var 0).comp
+                                                (Lang.Tm.val
+                                                  (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                      (USize.ofNat 2)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                        [184467440737095516169] ⋯)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                        [184467440737095516169] ⋯)).1))).comp
+                                          ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                            (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                                              (Lang.Tm.id.join
+                                                (((Lang.Tm.id.diff
+                                                          ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                      (Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s)).comp
+                                                  (Lang.Tm.var 1)))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [184467440737095516169] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [184467440737095516169] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169]
+                                                  ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)).1))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Bb" Lang.muCap
+                    (Lang.Tm.id.join
+                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                            (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                        (Lang.Tm.var 1))))))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [7] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [7] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 6)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [6] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [6] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₁ none [] prog.S₁.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₁ none [] prog.X₁.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 6)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [10679935179604550412438276887797025354726637857024175523440475910777125761236285348438792302755840]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [10679935179604550412438276887797025354726637857024175523440475910777125761236285348438792302755840]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => B (fib mem i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.Wb.den`: #rel_compile reify: `Rel.Programs.chess.Wb`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  ((e (ρ 0 Sq Pc) ⊔ k (ρ 0 Sq Pc)) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.Wb.den`: #rel_compile reify: `Rel.Programs.chess.Wb`: its body ((((((((((((Lang.Tm.prim
+                                                  Lang.domRow).arg
+                                              ((Lang.Tm.var 0).comp
+                                                (Lang.Tm.val
+                                                  (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                      (USize.ofNat 2)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                        [73786976294838206467] ⋯)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                        [73786976294838206467] ⋯)).1))).comp
+                                          ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                            (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                                              (Lang.Tm.id.join
+                                                ((((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                                          ((Lang.Tm.prim Lang.domRow).arg
+                                                            ((Lang.Tm.var 0).comp
+                                                              (Lang.Tm.val
+                                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                                    (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+                                                                      ⋯)
+                                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+                                                                      ⋯)).1)))).comp
+                                                      (Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s)).comp
+                                                  (Lang.Tm.var 1)))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              ((((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                                        ((Lang.Tm.prim Lang.domRow).arg
+                                                          ((Lang.Tm.var 0).comp
+                                                            (Lang.Tm.val
+                                                              (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                                  (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                                                                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                                                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+                                                                    ⋯)).1)))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          ((((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                                    ((Lang.Tm.prim Lang.domRow).arg
+                                                      ((Lang.Tm.var 0).comp
+                                                        (Lang.Tm.val
+                                                          (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                              (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                                                              (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                                              (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+                                                                ⋯)).1)))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      ((((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                                ((Lang.Tm.prim Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+                                                            ⋯)).1)))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                                (Lang.Tm.id.join
+                                  ((((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                            ((Lang.Tm.prim Lang.domRow).arg
+                                              ((Lang.Tm.var 0).comp
+                                                (Lang.Tm.val
+                                                  (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                      (USize.ofNat 1)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1)))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                            (Lang.Tm.id.join
+                              ((((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                        ((Lang.Tm.prim Lang.domRow).arg
+                                          ((Lang.Tm.var 0).comp
+                                            (Lang.Tm.val
+                                              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                  (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1)))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                        (Lang.Tm.id.join
+                          ((((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                    ((Lang.Tm.prim Lang.domRow).arg
+                                      ((Lang.Tm.var 0).comp
+                                        (Lang.Tm.val
+                                          (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                              (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                              (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1)))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Wb" Lang.muCap
+                    (Lang.Tm.id.join
+                      ((((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).join
+                                ((Lang.Tm.prim Lang.domRow).arg
+                                  ((Lang.Tm.var 0).comp
+                                    (Lang.Tm.val
+                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                          (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1)))).comp
+                            (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                        (Lang.Tm.var 1))))))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+      (((Lang.Tm.prim Lang.domRow).arg
+            ((Lang.Tm.var 0).comp
+              (Lang.Tm.val
+                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+        (Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+    (Lang.Tm.call [] `Rel.Programs.chess.K none []
+      prog.K.s)) has a node with no lift to a family (`Tm.lift`): fam fun i => W (fib mem i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.Pinb.den`: #rel_compile reify: `Rel.Programs.chess.Pinb`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (rt ≫ e (ρ 0 Sq Pc))
+error: #rel_compile: no `Rel.Programs.chess.Pinb.den`: #rel_compile reify: `Rel.Programs.chess.Pinb`: its body (((((((((Lang.Tm.prim
+                                      Lang.domRow).arg
+                                  ((Lang.Tm.var 0).comp
+                                    (Lang.Tm.val
+                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                          (USize.ofNat 2)
+                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                            ⋯)).1))).comp
+                              ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                            (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                        (Lang.Tm.var 1)))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                  ((Lang.Tm.prim Lang.domRow).arg
+                                    (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                                              (Lang.Tm.id.join
+                                                (((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                      (Lang.Tm.id.diff
+                                                        ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                                  (Lang.Tm.var 1)))).comp
+                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s)).comp
+                                      ((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1)))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                                  (Lang.Tm.id.join
+                                    (((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                          (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                      (Lang.Tm.var 1)))).comp
+                              ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                ((Lang.Tm.prim Lang.domRow).arg
+                                  (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                                    (Lang.Tm.id.diff
+                                                      ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                                (Lang.Tm.var 1)))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                    ((Lang.Tm.prim Lang.domRow).arg
+                                      ((Lang.Tm.var 0).comp
+                                        (Lang.Tm.val
+                                          (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                              (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                              (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1))))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)).1))).comp
+                        ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                              (Lang.Tm.id.join
+                                (((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                      (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                  (Lang.Tm.var 1)))).comp
+                          ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                            ((Lang.Tm.prim Lang.domRow).arg
+                              (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                                (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                            (Lang.Tm.var 1)))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                ((Lang.Tm.prim Lang.domRow).arg
+                                  ((Lang.Tm.var 0).comp
+                                    (Lang.Tm.val
+                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                          (USize.ofNat 1) (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1))))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)).1))).comp
+                    ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                          (Lang.Tm.id.join
+                            (((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                              (Lang.Tm.var 1)))).comp
+                      ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                        ((Lang.Tm.prim Lang.domRow).arg
+                          (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                            (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                        (Lang.Tm.var 1)))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                            ((Lang.Tm.prim Lang.domRow).arg
+                              ((Lang.Tm.var 0).comp
+                                (Lang.Tm.val
+                                  (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1))))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                      (Lang.Tm.id.join
+                        (((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                          (Lang.Tm.var 1)))).comp
+                  ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                    ((Lang.Tm.prim Lang.domRow).arg
+                      (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                        (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                    (Lang.Tm.var 1)))).comp
+                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                        ((Lang.Tm.prim Lang.domRow).arg
+                          ((Lang.Tm.var 0).comp
+                            (Lang.Tm.val
+                              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1))))))))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+            ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                  (Lang.Tm.id.join
+                    (((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                          (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                      (Lang.Tm.var 1)))).comp
+              ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                ((Lang.Tm.prim Lang.domRow).arg
+                  (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                                    (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                                (Lang.Tm.var 1)))).comp
+                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                    ((Lang.Tm.prim Lang.domRow).arg
+                      ((Lang.Tm.var 0).comp
+                        (Lang.Tm.val
+                          (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                              (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                              (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1))))))))).join
+      (((Lang.Tm.prim Lang.domRow).arg
+            ((Lang.Tm.var 0).comp
+              (Lang.Tm.val
+                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+        ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+              (Lang.Tm.id.join
+                (((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                      (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                  (Lang.Tm.var 1)))).comp
+          ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+            ((Lang.Tm.prim Lang.domRow).arg
+              (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                                (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                            (Lang.Tm.var 1)))).comp
+                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                ((Lang.Tm.prim Lang.domRow).arg
+                  ((Lang.Tm.var 0).comp
+                    (Lang.Tm.val
+                      (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)).1))))))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+    ((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+          (Lang.Tm.id.join
+            (((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+              (Lang.Tm.var 1)))).comp
+      ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          (((Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pinb" Lang.muCap
+                    (Lang.Tm.id.join
+                      (((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                            (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).comp
+                        (Lang.Tm.var 1)))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+            ((Lang.Tm.prim Lang.domRow).arg
+              ((Lang.Tm.var 0).comp
+                (Lang.Tm.val
+                  (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11] ⋯)
+                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [11]
+                        ⋯)).1)))))))) has a node with no lift to a family (`Tm.lift`): fam fun i => Pin (fib mem i)
 ---
 error: #rel_compile: no `Rel.Programs.chess.Ω.den`: #rel_compile reify: `Rel.Programs.chess.Ω`: its body (Lang.Tm.var 0).comp
   ((Lang.Tm.id.join ((Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s).comp (Lang.Tm.var 1))).comp
@@ -180,8 +701,168 @@ error: #rel_compile: no `Rel.Programs.chess.Ω.den`: #rel_compile reify: `Rel.Pr
           2)))) has a node with no lift to a family (`Tm.lift`): fam fun i =>
   a (fib kb i) (fib fb i) (fib (Wb (ρ✝ 0 Sq Pc)) i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.c.den`: #rel_compile reify: `Rel.Programs.chess.c`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.c.den`: #rel_compile reify: `Rel.Programs.chess.c`: its body (((((((((((((Lang.Tm.prim
+                                                      Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)).1))).comp
+                                              ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                                                  (Lang.Tm.id.join
+                                                    (((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none []
+                                                            prog.rt.s)).comp
+                                                      (Lang.Tm.var 1)))))).join
+                                          (((Lang.Tm.prim Lang.domRow).arg
+                                                ((Lang.Tm.var 0).comp
+                                                  (Lang.Tm.val
+                                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                        (USize.ofNat 2)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)).1))).comp
+                                            ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                                                (Lang.Tm.id.join
+                                                  (((Lang.Tm.id.diff
+                                                            ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                    (Lang.Tm.var 1))))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.c" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 7)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₀ none [] prog.S₀.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 5)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390] ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => M (fib mem i)
 ---
 error: #rel_compile: no `Rel.Programs.chess.mv.den`: #rel_compile reify: `Rel.Programs.chess.mv`: its body (((Lang.Tm.id.diff
               ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).diff
@@ -190,8 +871,168 @@ error: #rel_compile: no `Rel.Programs.chess.mv.den`: #rel_compile reify: `Rel.Pr
   ((Lang.Tm.var 0).conv.comp
     (Lang.Tm.var 1)) has a node with no lift to a family (`Tm.lift`): fam fun i => A (fib (π₁ ≫ mem) i) (fib π₂ i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.j.den`: #rel_compile reify: `Rel.Programs.chess.j`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.j.den`: #rel_compile reify: `Rel.Programs.chess.j`: its body (((((((((((((Lang.Tm.prim
+                                                      Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)).1))).comp
+                                              ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                                                  (Lang.Tm.id.join
+                                                    (((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none []
+                                                            prog.rt.s)).comp
+                                                      (Lang.Tm.var 1)))))).join
+                                          (((Lang.Tm.prim Lang.domRow).arg
+                                                ((Lang.Tm.var 0).comp
+                                                  (Lang.Tm.val
+                                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                        (USize.ofNat 2)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)).1))).comp
+                                            ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                                                (Lang.Tm.id.join
+                                                  (((Lang.Tm.id.diff
+                                                            ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                    (Lang.Tm.var 1))))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.j" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 7)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₀ none [] prog.S₀.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 5)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390] ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => M (fib mem i)
 ---
 error: #rel_compile: no `Rel.Programs.chess.k₁.den`: #rel_compile reify: `Rel.Programs.chess.k₁`: its body (Lang.Tm.prim
       Lang.domRow).arg
@@ -213,23 +1054,973 @@ error: #rel_compile: no `Rel.Programs.chess.f₁.den`: #rel_compile reify: `Rel.
               [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
               ⋯)).1))) has a node with no lift to a family (`Tm.lift`): fam fun i => f (fib mv i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.B₁.den`: #rel_compile reify: `Rel.Programs.chess.B₁`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.B₁.den`: #rel_compile reify: `Rel.Programs.chess.B₁`: its body ((((((((((((Lang.Tm.prim
+                                                  Lang.domRow).arg
+                                              ((Lang.Tm.var 0).comp
+                                                (Lang.Tm.val
+                                                  (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                      (USize.ofNat 2)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                        [184467440737095516169] ⋯)
+                                                      (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                        [184467440737095516169] ⋯)).1))).comp
+                                          ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                            (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                                              (Lang.Tm.id.join
+                                                (((Lang.Tm.id.diff
+                                                          ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                      (Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s)).comp
+                                                  (Lang.Tm.var 1)))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [184467440737095516169] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [184467440737095516169] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169]
+                                                  ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516169]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [184467440737095516168] ⋯)).1))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.B₁" Lang.muCap
+                    (Lang.Tm.id.join
+                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                            (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                        (Lang.Tm.var 1))))))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [7] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [7] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 6)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [23495857395130010907503159660238235214921953511628539674827401896445059129434379213399860675870726]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [6] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [6] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₁ none [] prog.S₁.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₁ none [] prog.X₁.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 6)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [10679935179604550412438276887797025354726637857024175523440475910777125761236285348438792302755840]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 6)
+                    [10679935179604550412438276887797025354726637857024175523440475910777125761236285348438792302755840]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => B (fib mv i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.W₁.den`: #rel_compile reify: `Rel.Programs.chess.W₁`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.W₁.den`: #rel_compile reify: `Rel.Programs.chess.W₁`: its body (((((((((((((Lang.Tm.prim
+                                                      Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)).1))).comp
+                                              ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                                                  (Lang.Tm.id.join
+                                                    (((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none []
+                                                            prog.rt.s)).comp
+                                                      (Lang.Tm.var 1)))))).join
+                                          (((Lang.Tm.prim Lang.domRow).arg
+                                                ((Lang.Tm.var 0).comp
+                                                  (Lang.Tm.val
+                                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                        (USize.ofNat 2)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)).1))).comp
+                                            ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                                                (Lang.Tm.id.join
+                                                  (((Lang.Tm.id.diff
+                                                            ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                    (Lang.Tm.var 1))))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.W₁" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 7)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₀ none [] prog.S₀.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 5)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390] ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => M (fib mem i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: #rel_compile reify: `Rel.Programs.chess.Pin₁`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.Pin₁.den`: #rel_compile reify: `Rel.Programs.chess.Pin₁`: its body (((((((((((((Lang.Tm.prim
+                                                      Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)).1))).comp
+                                              ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                                                  (Lang.Tm.id.join
+                                                    (((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none []
+                                                            prog.rt.s)).comp
+                                                      (Lang.Tm.var 1)))))).join
+                                          (((Lang.Tm.prim Lang.domRow).arg
+                                                ((Lang.Tm.var 0).comp
+                                                  (Lang.Tm.val
+                                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                        (USize.ofNat 2)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)).1))).comp
+                                            ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                                                (Lang.Tm.id.join
+                                                  (((Lang.Tm.id.diff
+                                                            ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                    (Lang.Tm.var 1))))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.Pin₁" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 7)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₀ none [] prog.S₀.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 5)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390] ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => M (fib mem i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.mate.den`: #rel_compile reify: `Rel.Programs.chess.mate`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.mate.den`: #rel_compile reify: `Rel.Programs.chess.mate`: its body (((((((((((((Lang.Tm.prim
+                                                      Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)).1))).comp
+                                              ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                                                  (Lang.Tm.id.join
+                                                    (((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none []
+                                                            prog.rt.s)).comp
+                                                      (Lang.Tm.var 1)))))).join
+                                          (((Lang.Tm.prim Lang.domRow).arg
+                                                ((Lang.Tm.var 0).comp
+                                                  (Lang.Tm.val
+                                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                        (USize.ofNat 2)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)).1))).comp
+                                            ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                                                (Lang.Tm.id.join
+                                                  (((Lang.Tm.id.diff
+                                                            ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                    (Lang.Tm.var 1))))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.mate" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 7)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₀ none [] prog.S₀.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 5)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390] ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => M (fib mem i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.m.den`: #rel_compile reify: `Rel.Programs.chess.m`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.m.den`: #rel_compile reify: `Rel.Programs.chess.m`: its body (((((((((((((Lang.Tm.prim
+                                                      Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)).1))).comp
+                                              ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                                                  (Lang.Tm.id.join
+                                                    (((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none []
+                                                            prog.rt.s)).comp
+                                                      (Lang.Tm.var 1)))))).join
+                                          (((Lang.Tm.prim Lang.domRow).arg
+                                                ((Lang.Tm.var 0).comp
+                                                  (Lang.Tm.val
+                                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                        (USize.ofNat 2)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)).1))).comp
+                                            ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                                                (Lang.Tm.id.join
+                                                  (((Lang.Tm.id.diff
+                                                            ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                    (Lang.Tm.var 1))))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 7)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₀ none [] prog.S₀.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 5)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390] ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => M (fib mem i)
 ---
-error: #rel_compile: no `Rel.Programs.chess.m₀.den`: #rel_compile reify: `Rel.Programs.chess.m₀`: no row law's right side is it: Core.Rel.instKleeneAlgebra.toKStar.1
-  (e (ρ 0 Sq Pc) ≫ rt)
+error: #rel_compile: no `Rel.Programs.chess.m₀.den`: #rel_compile reify: `Rel.Programs.chess.m₀`: its body (((((((((((((Lang.Tm.prim
+                                                      Lang.domRow).arg
+                                                  ((Lang.Tm.var 0).comp
+                                                    (Lang.Tm.val
+                                                      (Lang.Gen.relV (Obj.atom QAtomicType.i64)
+                                                          (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)
+                                                          (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                            [73786976294838206467] ⋯)).1))).comp
+                                              ((Lang.Tm.call [] `Rel.Programs.chess.rt none [] prog.rt.s).comp
+                                                (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                                                  (Lang.Tm.id.join
+                                                    (((Lang.Tm.id.diff
+                                                              ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                          (Lang.Tm.call [] `Rel.Programs.chess.rt none []
+                                                            prog.rt.s)).comp
+                                                      (Lang.Tm.var 1)))))).join
+                                          (((Lang.Tm.prim Lang.domRow).arg
+                                                ((Lang.Tm.var 0).comp
+                                                  (Lang.Tm.val
+                                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                        (USize.ofNat 2)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)
+                                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                          [73786976294838206467] ⋯)).1))).comp
+                                            ((Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s).comp
+                                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                                                (Lang.Tm.id.join
+                                                  (((Lang.Tm.id.diff
+                                                            ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                        (Lang.Tm.call [] `Rel.Programs.chess.lf none [] prog.lf.s)).comp
+                                                    (Lang.Tm.var 1))))))).join
+                                      (((Lang.Tm.prim Lang.domRow).arg
+                                            ((Lang.Tm.var 0).comp
+                                              (Lang.Tm.val
+                                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                    (USize.ofNat 2)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)
+                                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2)
+                                                      [73786976294838206467] ⋯)).1))).comp
+                                        ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                                            (Lang.Tm.id.join
+                                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                    (Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s)).comp
+                                                (Lang.Tm.var 1))))))).join
+                                  (((Lang.Tm.prim Lang.domRow).arg
+                                        ((Lang.Tm.var 0).comp
+                                          (Lang.Tm.val
+                                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                                (USize.ofNat 2)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467] ⋯)
+                                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206467]
+                                                  ⋯)).1))).comp
+                                    ((Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s).comp
+                                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                                        (Lang.Tm.id.join
+                                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                                (Lang.Tm.call [] `Rel.Programs.chess.dn none [] prog.dn.s)).comp
+                                            (Lang.Tm.var 1))))))).join
+                              (((Lang.Tm.prim Lang.domRow).arg
+                                    ((Lang.Tm.var 0).comp
+                                      (Lang.Tm.val
+                                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64)
+                                            (USize.ofNat 2)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                              ⋯)).1))).comp
+                                ((Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s).comp
+                                  (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                                    (Lang.Tm.id.join
+                                      (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                            (Lang.Tm.call [] `Rel.Programs.chess.ur none [] prog.ur.s)).comp
+                                        (Lang.Tm.var 1))))))).join
+                          (((Lang.Tm.prim Lang.domRow).arg
+                                ((Lang.Tm.var 0).comp
+                                  (Lang.Tm.val
+                                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466]
+                                          ⋯)).1))).comp
+                            ((Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s).comp
+                              (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                                (Lang.Tm.id.join
+                                  (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                        (Lang.Tm.call [] `Rel.Programs.chess.ul none [] prog.ul.s)).comp
+                                    (Lang.Tm.var 1))))))).join
+                      (((Lang.Tm.prim Lang.domRow).arg
+                            ((Lang.Tm.var 0).comp
+                              (Lang.Tm.val
+                                (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                    (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                        ((Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s).comp
+                          (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                            (Lang.Tm.id.join
+                              (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                    (Lang.Tm.call [] `Rel.Programs.chess.dr none [] prog.dr.s)).comp
+                                (Lang.Tm.var 1))))))).join
+                  (((Lang.Tm.prim Lang.domRow).arg
+                        ((Lang.Tm.var 0).comp
+                          (Lang.Tm.val
+                            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 2)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)
+                                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 2) [73786976294838206466] ⋯)).1))).comp
+                    ((Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s).comp
+                      (Lang.Tm.mu 1 "the μ of Rel.Programs.chess.m₀" Lang.muCap
+                        (Lang.Tm.id.join
+                          (((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                                (Lang.Tm.call [] `Rel.Programs.chess.dl none [] prog.dl.s)).comp
+                            (Lang.Tm.var 1))))))).join
+              (((Lang.Tm.prim Lang.domRow).arg
+                    ((Lang.Tm.var 0).comp
+                      (Lang.Tm.val
+                        (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)
+                            (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [1] ⋯)).1))).comp
+                (Lang.Tm.call [] `Rel.Programs.chess.N none [] prog.N.s))).join
+          (((Lang.Tm.prim Lang.domRow).arg
+                ((Lang.Tm.var 0).comp
+                  (Lang.Tm.val
+                    (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)
+                        (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [5] ⋯)).1))).comp
+            (Lang.Tm.call [] `Rel.Programs.chess.K none [] prog.K.s))).comp
+      (Lang.Tm.id.diff
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 7)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 7)
+                    [433422068160339271345749376281184302268315408862916938702157865303727115009909792636334054564970357397311700196130816]
+                    ⋯)).1))))).join
+  (((Lang.Tm.prim Lang.domRow).arg
+        ((Lang.Tm.var 0).comp
+          (Lang.Tm.val
+            (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 1)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)
+                (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 1) [0] ⋯)).1))).comp
+    ((((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))).join
+          ((Lang.Tm.call [] `Rel.Programs.chess.S₀ none [] prog.S₀.s).comp
+            ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+              ((Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0))).comp
+                ((Lang.Tm.call [] `Rel.Programs.chess.up none [] prog.up.s).comp
+                  (Lang.Tm.id.diff ((Lang.Tm.prim Lang.domRow).arg (Lang.Tm.var 0)))))))).join
+      ((Lang.Tm.call [] `Rel.Programs.chess.X₀ none [] prog.X₀.s).comp
+        ((Lang.Tm.prim Lang.domRow).arg
+          ((Lang.Tm.var 0).comp
+            (Lang.Tm.val
+              (Lang.Gen.relV (Obj.atom QAtomicType.i64) (Obj.atom QAtomicType.i64) (USize.ofNat 5)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390] ⋯)
+                  (Lang.Gen.atom QAtomicType.i64 (USize.ofNat 5)
+                    [1157920892373161954292203765705359205409944210400642145847333163147277719568390]
+                    ⋯)).1)))))) has a node with no lift to a family (`Tm.lift`): fam fun i => M (fib mem i)
 -/
 #guard_msgs in
 #rel_compile prog

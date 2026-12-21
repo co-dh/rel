@@ -133,6 +133,47 @@ theorem PF.toEl_injective : {b : Bool} → (F : PF Obj b) → {A : Obj} → Func
     simp only [PF.toEl] at h
     rw [F.toEl_injective (congrArg Prod.fst h), G.toEl_injective (congrArg Prod.snd h)]
 
+/-- `F(A)` (an object) and `F.El A.El` are one type, which a concrete `F` reduces both to. -/
+theorem PF.el_eq : {b : Bool} → (F : PF Obj b) → {A : Obj} → Obj.El (F.app fun _ => A) = F.El A.El
+  | _, .one, _ => rfl
+  | _, .const _, _ => rfl
+  | _, .X _, _ => rfl
+  | _, .sum F G _, _ => show Sum _ _ = Sum _ _ from congrArg₂ Sum F.el_eq G.el_eq
+  | _, .prod F G _, _ => show Prod _ _ = Prod _ _ from congrArg₂ Prod F.el_eq G.el_eq
+
+/-- `toEl` is the identity read across `el_eq`: so `α`'s relation `alphaDen` is the graph of the initial algebra's `α`
+    at a concrete `F` (`alphaDen_initial`). -/
+theorem PF.toEl_heq : {b : Bool} → (F : PF Obj b) → {A : Obj} → (x : F.El A.El) → HEq (F.toEl x) x
+  | _, .one, _, _ => HEq.rfl
+  | _, .const _, _, _ => HEq.rfl
+  | _, .X _, _, _ => HEq.rfl
+  | _, .sum F G _, A, x => match x with
+    | .inl a => by
+      show HEq (Sum.inl (F.toEl a) : Sum (Obj.El (F.app fun _ => A)) (Obj.El (G.app fun _ => A))) (Sum.inl a : Sum (F.El A.El) (G.El A.El))
+      have h := F.toEl_heq a
+      revert h; generalize F.toEl a = u; revert u; rw [F.el_eq, G.el_eq]; intro u h; cases h; rfl
+    | .inr a => by
+      show HEq (Sum.inr (G.toEl a) : Sum (Obj.El (F.app fun _ => A)) (Obj.El (G.app fun _ => A))) (Sum.inr a : Sum (F.El A.El) (G.El A.El))
+      have h := G.toEl_heq a
+      revert h; generalize G.toEl a = u; revert u; rw [F.el_eq, G.el_eq]; intro u h; cases h; rfl
+  | _, .prod F G _, A, x => match x with
+    | (a, c) => by
+      show HEq ((F.toEl a, G.toEl c) : Prod (Obj.El (F.app fun _ => A)) (Obj.El (G.app fun _ => A))) ((a, c) : Prod (F.El A.El) (G.El A.El))
+      have h := F.toEl_heq a; have h' := G.toEl_heq c
+      revert h h'; generalize F.toEl a = u; generalize G.toEl c = v; revert u v; rw [F.el_eq, G.el_eq]
+      intro u v h h'; cases h; cases h'; rfl
+
+/-- `⟦F(R)⟧ = F(⟦R⟧)` as relations, read across `el_eq`: at a concrete `F` both casts are `rfl` and the right side is
+    `F.relator.map ⟦R⟧` as a fold's body writes it (reify's `PF.map`). -/
+theorem PF.map_den_cast {b : Bool} (F : PF Obj b) {A B : Obj} (R : Tm A B) (ρ : Val)
+    (eA : Obj.El (F.app fun _ => A) = F.El A.El) (eB : Obj.El (F.app fun _ => B) = F.El B.El) :
+    (PF.map PF.tmAlg F fun _ => R).den ρ = fun u v => F.mapDen (R.den ρ) (cast eA u) (cast eB v) := by
+  funext u v
+  obtain ⟨x, rfl⟩ := F.toEl_surj u
+  obtain ⟨y, rfl⟩ := F.toEl_surj v
+  rw [(cast_eq_iff_heq).2 (F.toEl_heq x), (cast_eq_iff_heq).2 (F.toEl_heq y)]
+  exact propext (F.map_den R ρ x y)
+
 /-- A place `x` of `s` (`s ∋ᶠ x`) is one of the values `split` lists. -/
 theorem PF.mem_split : {b : Bool} → (G : PF Obj b) → {X : Type} → (s : G.El X) → (x : X) → G.mem X s x →
     x ∈ (G.split s).2
@@ -165,6 +206,18 @@ theorem PF.alpha_wf (F : PF Obj true) (t : (Obj.fix F).El) :
 def PF.initial (F : PF Obj true) : Core.InitialAlgebra F.relator.toMonoRelator (Obj.fix F).El :=
   .ofWf F.alpha (Core.Rel.graph_comp_recip_of_injective F.alpha_injective)
     (Core.Rel.recip_comp_graph_of_surjective F.alpha_surjective) F.membership F.alpha_wf
+
+/-- `⟦α⟧` is the graph of the initial algebra's `α` read across `e : F(fix F) = F.El (fix F)`; at a concrete `F`, `e`
+    is `rfl` and the right side is `graph (PF.initial F).alpha` as a program writes it (reify's `Tm.alpha`). -/
+theorem PF.alphaDen_initial (F : PF Obj true) (e : Obj.El (F.app fun _ => .fix F) = F.El (Obj.fix F).El) :
+    F.alphaDen = Core.Rel.graph fun u => (PF.initial F).alpha (cast e u) := by
+  funext u t
+  refine propext ⟨fun ⟨s, hs, ht⟩ => ?_, fun h => ⟨cast e u, ?_, h⟩⟩
+  · have hs : u = F.toEl s := hs
+    have : s = cast e u := ((cast_eq_iff_heq).2 (hs ▸ F.toEl_heq s)).symm
+    show t = F.alpha (cast e u)
+    exact this ▸ ht
+  · exact eq_of_heq ((cast_heq e u).symm.trans (F.toEl_heq _).symm)
 
 /-- The body of `⦇h⦈` is one unfolding `hyloStep` with `Y` for the variable `j`. -/
 theorem Tm.cataBody_den {F : PF Obj true} {B : Obj} {h : Tm (F.app fun _ => B) B} {j : Nat}

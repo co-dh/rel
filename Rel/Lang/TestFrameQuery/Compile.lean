@@ -7,7 +7,7 @@ open Rel Rel.Prog Rel.Prelude Rel.Programs.FrameCalc Rel.Programs.FrameGroupCalc
 namespace Rel.Lang.TestFrameQuery
 
 /--
-error: #rel_compile: no `Rel.Lang.TestFrameQuery.q1.den`: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
+error: #rel_compile: no `Rel.Lang.TestFrameQuery.q1.den`: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached
 
 Note: Use `set_option maxHeartbeats <num>` to set the limit.
 

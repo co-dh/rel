@@ -67,13 +67,13 @@ Note: Use `set_option maxHeartbeats <num>` to set the limit.
 
 Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
 ---
-error: #rel_compile: no `Bench.FrameBench.c4.den`: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
+error: #rel_compile: no `Bench.FrameBench.c4.den`: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached
 
 Note: Use `set_option maxHeartbeats <num>` to set the limit.
 
 Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
 ---
-error: #rel_compile: no `Bench.FrameBench.c13.den`: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached
+error: #rel_compile: no `Bench.FrameBench.c13.den`: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
 
 Note: Use `set_option maxHeartbeats <num>` to set the limit.
 

@@ -9,7 +9,7 @@ public import Rel.Lang.Plan
 public meta import Rel.Lang.Plan
 
 -- `lamElems`: the den simp drops `elems° ≫ elems` after `Λ`
- public meta import Lean.Data.OpenDecl public meta import Lean.AddDecl public meta import Rel.Kernel.Value public meta import Lean.MetavarContext public meta import Rel.Run.Lang.Schema public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Lean.ReducibilityAttrs public meta import Lean.ResolveName public meta import Lean.Data.KVMap public meta import Lean.Syntax public meta import Lean.Expr public meta import Std.Data.TreeMap.Basic public meta import Lean.Util.FindExpr public meta import Lean.Util.FoldConsts public meta import Rel.Run.Lang.Parse public meta import Lean.Level public meta import Rel.Run.Arith public meta import Rel.Lang.RelAttr public meta import Lean.Meta.AppBuilder public meta import Rel.Run.Core public meta import Lean.Data.DeclarationRange public meta import Lean.Meta.ForEachExpr public meta import Rel.Run.Lang.Elab public meta import Lean.DeclarationRange public meta import Rel.Run.Lang.Syntax public meta import Lean.Declaration public meta import Lean.Meta.InferType public meta import Lean.Meta.FunInfo public meta import Lean.Util.ReplaceExpr public meta import Lean.Meta.CtorRecognizer public meta import Lean.Util.MonadBacktrack public meta import Lean.Elab.Command.Scope public meta import Lean.Data.Position public meta import Lean.Data.PersistentHashMap public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Lean.Compiler.NoncomputableAttr public meta import Lean.Meta.Instances public meta import Lean.EnvExtension public meta import Std.Data.TreeSet.Basic public meta import Lean.Meta.Tactic.Simp.Simproc public meta import Lean.Util.Recognizers public meta import Lean.CoreM public meta import Lean.MonadEnv public meta import Lean.Meta.Tactic.Simp.SimpTheorems public meta import Std.Data.HashMap.Basic public meta import Lean.Data.Name public meta import Lean.ToExpr public meta import Lean.Log public meta import Lean.Data.Options public meta import Lean.Data.NameMap.Basic public meta import Lean.LocalContext public meta import Lean.Environment public meta import Lean.Util.Trace public meta import Lean.Meta.Transform public meta import Lean.Exception public meta import Lean.Elab.Command public meta import Lean.Meta.WHNF public import Rel.Lang.Laws.Lambek public meta import Rel.Lang.Laws.Lambek @[expose] public section
+ public meta import Lean.Data.OpenDecl public meta import Lean.AddDecl public meta import Rel.Kernel.Value public meta import Lean.MetavarContext public meta import Rel.Run.Lang.Schema public meta import Rel.Run.Lang.Expand public meta import Lean.Message public meta import Lean.ReducibilityAttrs public meta import Lean.ResolveName public meta import Lean.Data.KVMap public meta import Lean.Syntax public meta import Lean.Expr public meta import Std.Data.TreeMap.Basic public meta import Lean.Util.FindExpr public meta import Lean.Util.FoldConsts public meta import Rel.Run.Lang.Parse public meta import Lean.Level public meta import Rel.Run.Arith public meta import Rel.Lang.RelAttr public meta import Lean.Meta.AppBuilder public meta import Rel.Run.Core public meta import Lean.Data.DeclarationRange public meta import Lean.Meta.ForEachExpr public meta import Rel.Run.Lang.Elab public meta import Lean.DeclarationRange public meta import Rel.Run.Lang.Syntax public meta import Lean.Declaration public meta import Lean.Meta.InferType public meta import Lean.Meta.FunInfo public meta import Lean.Util.ReplaceExpr public meta import Lean.Meta.CtorRecognizer public meta import Lean.Util.MonadBacktrack public meta import Lean.Elab.Command.Scope public meta import Lean.Data.Position public meta import Lean.Data.PersistentHashMap public meta import Rel.Run.Lang.Tm public meta import Lean.Meta.Basic public meta import Lean.Elab.Term.TermElabM public meta import Lean.Compiler.NoncomputableAttr public meta import Lean.Meta.Instances public meta import Lean.EnvExtension public meta import Std.Data.TreeSet.Basic public meta import Lean.Meta.Tactic.Simp.Simproc public meta import Lean.Util.Recognizers public meta import Lean.CoreM public meta import Lean.MonadEnv public meta import Lean.Meta.Tactic.Simp.SimpTheorems public meta import Std.Data.HashMap.Basic public meta import Lean.Data.Name public meta import Lean.ToExpr public meta import Lean.Log public meta import Lean.Data.Options public meta import Lean.Data.NameMap.Basic public meta import Lean.LocalContext public meta import Lean.Environment public meta import Lean.Util.Trace public meta import Lean.Meta.Transform public meta import Lean.Exception public meta import Lean.Elab.Command public meta import Lean.Meta.WHNF public import Rel.Lang.Laws.Lambek public meta import Rel.Lang.Laws.Lambek public import Rel.Lang.PreludeRows @[expose] public section
 
 /-! `#rel_compile n`: the declarations of a `rel_module` read as the Rel program `n` and run by the pipeline a
     `rel_program` runs (`Embed.define`: Expand, TmGen, the den proofs), one share table for the whole program
@@ -1001,6 +1001,8 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
   let (f, as) := (e.getAppFn, e.getAppArgs)
   -- a meaning with no head constant (`listRelator.map T`, a projection) is a row's meaning or no term's
   let some h := f.constName? | do
+    -- a field of a structure instance (`sumRelator.map`, unfolded to the projection `sumRelator.2`) is the field's value
+    if f.isProj then if let some f' ← reduceProj? f then return ← go c (mkAppN f' as).headBeta A B
     -- `fun x y => x > y`: its body unfolds (reducibly) to the order with its arguments swapped, so it is the converse of
     -- `fun a b => a < b`, equal by `rfl`
     if let some e' ← converse? e then
@@ -1017,7 +1019,9 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
   if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
     let M ← obj
     if let some x := as[1]?.bind elObj? then at_ x M
-    let (oa, ob) := (← go c a A M, ← go c b M B)
+    -- a literal's table needs its objects closed: its sibling, read first, fixes the middle object
+    let (oa, ob) ← if (litPairs? a).isSome && (litPairs? b).isNone then do let ob ← go c b M B; pure (← go c a A M, ob)
+      else pure (← go c a A M, ← go c b M B)
     node (tm ``Tm.comp #[A, M, B, oa.s, ob.s]) [(a, oa), (b, ob)]
   if h == ``flip then if let a :: List.nil := ex then return ← do
     let o ← go c a B A; node (tm ``Tm.conv #[B, A, o.s]) [(a, o)]
@@ -1055,6 +1059,21 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
       at_ (mkApp2 (mkConst ``Obj.sum) A X) B; return { s := tm ``Tm.inl #[A, X] }
     if g.isAppOf ``Sum.inr then
       at_ (mkApp2 (mkConst ``Obj.sum) X A) B; return { s := tm ``Tm.inr #[X, A] }
+    -- `α` of a polynomial `F`, written `graph (PF.initial F).alpha` or `graph F.alpha`, is `Tm.alpha F`: its meaning
+    -- `alphaDen` is that graph at a concrete `F` (`PF.alphaDen_initial`, the cast `rfl`)
+    let pf? : Option Lean.Expr := match g.consumeMData.getAppFnArgs with
+      | (``Rel.Core.InitialAlgebra.alpha, xs) => match xs.back?.map (·.consumeMData.getAppFnArgs) with
+        | some (``Rel.Lang.PF.initial, #[F]) => some F
+        | _ => none
+      | (``Rel.Lang.PF.alpha, #[F]) => some F
+      | _ => none
+    if let some F := pf? then
+      let fx := mkApp (mkConst ``Obj.fix) F
+      let FA ← mkAppM ``Rel.Lang.PF.app #[F, .lam `_ (mkConst ``Nat) fx .default]
+      at_ fx B; at_ FA A
+      let s := tm ``Tm.alpha #[FA, F, ← mkEqRefl FA]
+      let law := mkApp2 (mkConst ``Rel.Lang.PF.alphaDen_initial) F (← mkEqRefl (mkApp (mkConst ``Obj.El) FA))
+      return { s, p := some (← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FA, fx, s]) e)) }
     leaf c e A B fail
   if h == ``Rel.Lang.lamDen then if let r :: List.nil := ex then return ← do
     let X ← obj
@@ -1099,6 +1118,23 @@ meta partial def go (c : Ctx) (e : Lean.Expr) (A B : Lean.Expr) : MetaM Out := d
     let (oR, oS) := (← go c R X Y, ← go c S Z W)
     let law := mkAppN (mkConst ``Tm.prod_den) #[c.ρ, X, Y, Z, W, oR.s, oS.s]
     return { s := tm ``Tm.prod #[X, Y, Z, W, oR.s, oS.s], p := some (← trans? law (← cong e (kidsAt [(R, oR), (S, oS)]))) }
+  -- `F(R)` of a polynomial `F` (`(PF.relator F).map R`, as a fold's body `hyloStep` writes it) is `PF.map PF.tmAlg F`
+  -- at `R` in every `X` place: equal by `PF.map_den_cast`, the casts `rfl` at a concrete `F`
+  if h == ``Rel.Core.MonoRelator.map then if let #[_, _, M, _, _, R] := as then
+    if let (``Rel.Core.Relator.toMonoRelator, #[_, _, P]) := M.consumeMData.getAppFnArgs then
+      if let (``Rel.Lang.PF.relator, #[b, F]) := P.consumeMData.getAppFnArgs then return ← do
+        let (X, Y) := (← obj, ← obj)
+        let o ← go c R X Y
+        let (X, Y) := (← instantiateMVars X, ← instantiateMVars Y)
+        let lam (t : Lean.Expr) : Lean.Expr := .lam `_ (mkConst ``Nat) t .default
+        let (FX, FY) := (← mkAppM ``Rel.Lang.PF.app #[F, lam X], ← mkAppM ``Rel.Lang.PF.app #[F, lam Y])
+        at_ FX A; at_ FY B
+        let s ← mkAppM ``Rel.Lang.PF.map #[mkConst ``Rel.Lang.PF.tmAlg, F, lam o.s]
+        let el (Z : Lean.Expr) : MetaM Lean.Expr := mkEqRefl (mkApp (mkConst ``Obj.El) Z)
+        let law := mkAppN (mkConst ``Rel.Lang.PF.map_den_cast) #[b, F, X, Y, o.s, c.ρ, ← el FX, ← el FY]
+        let e' := mkAppN f (as.set! 5 (mkAppN (mkConst ``Tm.den) #[c.ρ, X, Y, o.s]))
+        let law ← mkExpectedTypeHint law (← mkEq (tm ``Tm.den #[c.ρ, FX, FY, s]) e')
+        return { s, p := some (← trans? law (← cong e (kidsAt [(R, o)]))) }
   -- a universe `range lo hi` is the `i64` run `Gen.range` read as `uni`, its rows decided (`uni_range_run`)
   if h == ``Rel.Prog.range then if let lo :: hi :: List.nil := ex then return ← do
     let (some l, some u) := ((← instantiateMVars lo).int?, (← instantiateMVars hi).int?) | fail "its bounds are no integer literals"
