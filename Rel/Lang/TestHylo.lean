@@ -1,5 +1,7 @@
 module public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The Party fold `μX : ⟨𝟙, kids L(X)⟩ S` (the ratings of a subtree summed) on Party-shaped data: a tree, a chain,
@@ -40,7 +42,7 @@ def check' : (M.L × M) × M.L ⟶ (M.L × M) × M.L :=
 def split : M.L ⟶ (M.L × M) × M.L := perm ≫ cat° ≫ (snoc° × 𝟙) ≫ check'
 def c : M.L ⟶ Obj.one + ((M.L × M) × M.L) := ran (nil : Obj.one ⟶ M.L) ≫ (⊤ : M.L ⟶ Obj.one) ≫ inl ⊔ split ≫ inr
 /-- one element of `M` more at the end of each list of `g`, or none -/
-def grow (g : Obj.one ⟶ M.L) : Obj.one ⟶ M.L := g ⊔ pair g (⊤ : Obj.one ⟶ M) ≫ snoc
+def grow (g : Obj.one ⟶ M.L) : Obj.one ⟶ M.L := g ⊔ pair g ((⊤ : Obj.one ⟶ M) ≫ M.U) ≫ snoc
 /-- a universe of `[M]` from `M.U` alone: every list of at most three elements of `M` -/
 def L3 : M.L ⟶ M.L := ran (grow (grow (grow nil)))
 /-- the book's `μX : c (𝟙 + ((X×𝟙)×X)) [nil, join]` read on the universe `U` of `[M]`: `split` only shortens a list,
