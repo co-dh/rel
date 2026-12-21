@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameStatCalc.Compile public meta import Rel.Programs.FrameStatCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! `quantile` (linear interpolation) and `genericPercentile` (the sorted row at `⌊h⌋`), `h = p·(n−1)`. -/

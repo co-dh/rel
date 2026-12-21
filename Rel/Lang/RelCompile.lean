@@ -1628,7 +1628,8 @@ meta def planRun (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
   let o' := mkConst ``Obj
   let ctors := (← getConstInfoInduct ``Tm).ctors
   let log ← (← IO.getEnv "REL_PLAN_DIFF").mapM (IO.FS.Handle.mk · .append)
-  let ds ← ds.mapM fun (x, w) => do
+  -- each definition on its own heartbeats, as `reifyAll` reads each: the reify before it spent the command's
+  let ds ← ds.mapM fun (x, w) => withCurrHeartbeats do
     let s := Parse.constOf n x ++ `s
     unless (← getEnv).contains s do return (x, w)
     let (``Tm, #[A, B]) := (← whnfR (← inferType (mkConst s))).getAppFnArgs
