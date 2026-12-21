@@ -102,40 +102,6 @@ def prog1 : Obj.one ⟶ A.L := s1 ≫ rdl
 def s2 : Obj.one ⟶ A.L := {((), [0, 1, 0, 2, 1])}
 def prog2 : Obj.one ⟶ A.L := s2 ≫ rdl
 
-/--
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.cand.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.cand`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
----
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.above.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.above`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
----
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.pop.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.pop`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
----
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.step.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.step`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
----
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.rdl.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.rdl`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
----
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog0.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.prog0`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
----
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog1.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.prog1`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
----
-error: #rel_compile: no `Rel.Programs.RemoveDupLetters.prog2.den`: #rel_compile reify: `Rel.Programs.RemoveDupLetters.prog2`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
--/
-#guard_msgs in
 #rel_compile prog
 
 #guard (prog.prog0.map Tab.toList).toOption == some [((), [0, 2, 3, 1])]

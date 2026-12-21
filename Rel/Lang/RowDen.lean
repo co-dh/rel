@@ -335,6 +335,21 @@ theorem Prim.den_cmpRelRow_one_le (A : Obj) (hA : A = .long)
   rw [hf, ho]; dsimp only; erw [dif_pos ⟨rfl, rfl⟩]
   simp only [Sem.one]; exact ((dif_pos ⟨rfl, rfl⟩).trans rfl).trans (ordRelDen_one_le _ rfl)
 
+/-- `<` / `≤` of `long` as Lean elaborates them at an object it unfolds to `long` (`abbrev Cnt : Obj := Obj.long`):
+    `Int64`'s own order, the one `den_cmpRelRow_one_lt`/`_le` state through `Obj.instLinearOrder` (`Obj.lt_atom`). -/
+theorem Prim.den_cmpRelRow_long_lt
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow true).sym) = some ⟨⟨ordSym true, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen true (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow true) .long .long [⟨.long, .long, 𝟙 _⟩] = fun x y : Int64 => x < y :=
+  (Prim.den_cmpRelRow_one_lt .long rfl hf).trans (funext fun a => funext fun b => propext (Obj.lt_atom .i64 a b))
+
+theorem Prim.den_cmpRelRow_long_le
+    (hf : rowDens.find? (·.1.sym == (cmpRelRow false).sym) = some ⟨⟨ordSym false, fun σ => (σ₁ σ, σ₁ σ)⟩,
+      fun σ => Sem.one (X := σ₁ σ) (Y := σ₁ σ) (ordRelDen false (σ₁ σ))⟩) :
+    Prim.den (cmpRelRow false) .long .long [⟨.long, .long, 𝟙 _⟩] = fun x y : Int64 => x ≤ y :=
+  (Prim.den_cmpRelRow_one_le .long rfl hf).trans (funext fun a => funext fun b => propext <| by
+    show a = b ∨ Obj.lt .long a b ↔ _; rw [Obj.lt_atom .i64 a b]; exact le_iff_eq_or_lt.symm)
+
 /-- `$` at any `A`, `B`: `castDen A B` (`x $ F`, `QAtomicType.embed`). -/
 theorem Prim.den_castRow_on (A B : Obj)
     (hf : rowDens.find? (·.1.sym == castRow.sym) = some ⟨RowCode.cast, fun σ _ => castDen (σ₁ σ) (σ₂ σ)⟩)

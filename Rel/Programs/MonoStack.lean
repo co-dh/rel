@@ -57,12 +57,6 @@ theorem nxtSpec (R s : I ⟶ I) (hs : s° ≫ s ≤ 𝟙) (hA : R ⊓ R° ≤ �
           rel_step [push, recs, nextIn, firstIn, cand] (foldrFusion (stackNil R) (stackCons hA hH))
     _ = nxt R s := by rel_step [nxt] rfl
 
-/--
-error: #rel_compile: no `Rel.Programs.MonoStack.firstAbove.den`: #rel_compile reify: `Rel.Programs.MonoStack.firstAbove`: no row law's right side is it: fun
-    x1 x2 =>
-  x1 < x2
--/
-#guard_msgs in
 #rel_compile prog
 
 
