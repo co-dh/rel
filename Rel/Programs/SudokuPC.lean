@@ -78,6 +78,8 @@ def s' : Cell ⟶ D := π₁° ≫ (K ⊓ 𝟙) ≫ π₂
 #guard_msgs in
 #rel_compile prog
 
+-- two cells in no common unit: 16 cells, each with 16 - 1 - 7 peers left out (4x4: 3 + 3 + 1 peers)
+#guard (prog.nonpeer.map fun t => t.toList.length).toOption == some 128
 -- PC keeps no digit AC drops
 #guard match prog.s', prog.s with | .ok a, .ok b => a.toList.all b.toList.contains | _, _ => false
 #guard (prog.s.map Tab.toList).toOption.any fun l => l.length == 38 && ([(0,4),(1,2),(1,3),(2,1),(2,2),(2,3),(3,1),(3,2),(3,3),(4,1),(4,2),(4,3),(5,2),(5,3),(6,1),(6,2),(6,3),(6,4),(7,1),(7,2),(7,3),(8,2),(8,3),(9,2),(9,3),(9,4),(10,1),(10,2),(10,3),(11,1),(11,2),(11,3),(12,2),(12,3),(13,1),(14,2),(14,3),(15,4)] : List (Int64 × Int64)).all l.contains
