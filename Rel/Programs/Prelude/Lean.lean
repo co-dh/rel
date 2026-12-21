@@ -43,8 +43,9 @@ def foldI (e : I ⟶ B × B) (S : (I × B) × A ⟶ I × B) : I × A.L ⟶ B :=
 def loop (T : X × U ⟶ X) : X × U.L ⟶ X := foldI ⟨𝟙, 𝟙⟩ ⟨π₁ ≫ π₁, ⟨π₁ ≫ π₂, π₂⟩ ≫ T⟩
 
 -- a count or a sum is at any number object `B` (one holding 0), its universe `N` read by `succ`
-/-- the count of a list: the fold from 0 adding 1 per element -/
-def length [OfNat B.El 0] (N : B ⟶ B) : A.L ⟶ B := ⦇{((), 0)}, π₁ ≫ succ N⦈
+/-- the count of a list: the fold from 0 adding 1 per element; `<` keeps a count from wrapping to null past the
+    largest word, so a list too long to count has no count (owner D', 2026-12-21) -/
+def length [OfNat B.El 0] (N : B ⟶ B) : A.L ⟶ B := ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈
 /-- the sum of a list: the fold from 0 adding each element -/
 def sum [OfNat B.El 0] : B.L ⟶ B := ⦇{((), 0)}, plus⦈
 
@@ -79,7 +80,7 @@ theorem iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
     (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
     iasc N p = p° :=
   calc iasc N p
-    _ = (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° := by rel_step [iasc, length] rfl
     _ = p° := gradePerm N p k hNk hN hs hi hd hr
 /-- q's `<<p = p` on a permutation `p` of `0..k` -/
 theorem iasc_iasc_perm (N p : Obj.long ⟶ Obj.long) (k : Int)
@@ -96,7 +97,7 @@ theorem iasc_asc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ range 0 k) :
     iasc N c = Row.iasc c :=
   calc iasc N c
-    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° := by rel_step [iasc, length] rfl
     _ = Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := gradeAscCol N c k hNk hN hc hd
     _ = Row.iasc c := by rel_step [Row.iasc] rfl
 /-- q's `asc` of a coreflexive `S` over `0..k`, a set of positions, is the numbering of the set `dom S` (the row
@@ -106,7 +107,7 @@ theorem asc_corefl (N S : Obj.long ⟶ Obj.long) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hS : S ≤ 𝟙) (hc : S° ≫ S ≤ 𝟙) (hd : dom S ≤ range 0 k) :
     asc N S = Row.asc S :=
   calc asc N S
-    _ = (dom S ≫ Λ (⟨S, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨S, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ S := by
+    _ = (dom S ≫ Λ (⟨S, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨S, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° ≫ S := by
       rel_step [asc, iasc, length] rfl
     _ = (Row.asc (ran ⟨S, 𝟙⟩) ≫ π₂) ≫ S := by rel_step [] (gradeAscCol N S k hNk hN hc hd)
     _ = Row.iasc S ≫ S := by rel_step [Row.iasc] rfl
@@ -118,8 +119,8 @@ theorem iasc_isPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long) =
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) :=
   calc ([iasc N c ≫ (iasc N c)°, (iasc N c)° ≫ iasc N c] : Obj.long + Obj.long ⟶ Obj.long)
-    _ = ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
-          (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) := by
+    _ = ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)°°,
+          (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)°] : Obj.long + Obj.long ⟶ Obj.long) := by
       rel_step [iasc, length] rfl
     _ = ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) := gradeIsPerm N c k hNk hN hc hd
 /-- q's `<<x` is the rank `(iasc N c)°` for any simple relation `c` over `0..k` -/
@@ -138,13 +139,13 @@ theorem iasc_iasc (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
 theorem iasc_simple (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
     (hc : c° ≫ c ≤ 𝟙) : (iasc N c)° ≫ iasc N c ≤ 𝟙 :=
   calc (iasc N c)° ≫ iasc N c
-    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° := by rel_step [iasc, length] rfl
     _ ≤ 𝟙 := gradeSimple N m hN c hc
 /-- `iasc N c` on a simple `c`, `N` within `range 0 m`, is injective -/
 theorem iasc_inj (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c : Obj.long ⟶ Obj.long)
     (hc : c° ≫ c ≤ 𝟙) : iasc N c ≫ (iasc N c)° ≤ 𝟙 :=
   calc iasc N c ≫ (iasc N c)°
-    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) := by rel_step [iasc, length] rfl
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) := by rel_step [iasc, length] rfl
     _ ≤ 𝟙 := gradeInj N m hN c hc
 /-- `iasc N c` numbers the keys `(c i, i)` in order: conjugated by it, the order of ranks is the lexicographic order of
     the keys, for a simple `c` whose every index `iasc` numbers -/
@@ -152,7 +153,7 @@ theorem iasc_key (N : Obj.long ⟶ Obj.long) (m : Int) (hN : N ≤ range 0 m) (c
     (hc : c° ≫ c ≤ 𝟙) (hr : ran (iasc N c) = dom c) :
     (iasc N c)° ≫ (· < ·) ≫ iasc N c = c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)) :=
   calc (iasc N c)° ≫ (· < ·) ≫ iasc N c
-    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) ≫ (· < ·) ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° := by rel_step [iasc, length] rfl
+    _ = (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) ≫ (· < ·) ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° := by rel_step [iasc, length] rfl
     _ = c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)) := gradeKey N m hN c hc hr
 /-- q's unenumerate: each id of I through the dictionary D (`dictionary D : S ⟶ [C]`) -/
 def unenum (I : A ⟶ B) (D : B ⟶ C) : A ⟶ C := I ≫ D

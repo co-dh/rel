@@ -1,6 +1,8 @@
 module   public import Rel.Lang.Laws.Prog public meta import Rel.Lang.Laws.Prog public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 set_option rel_compile.plan true
 
+set_option rel_compile.plan true
+
 /-! A value verb in a lifted body (§e), from `Test/Arith`' `arithLifted`: at each key of the two-key
     family `Fm` the fibre of `f⟪Fm⟫` is `f` on the fibre, compared by value as a set. `K = {a,b}`, `J = {i,j}` as
     the codes `0 1`. -/
