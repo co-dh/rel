@@ -57,7 +57,7 @@ def append (U : P ⟶ P) (x y : P ⟶ B) : P ⟶ B :=
 /-- The left join, then `y`'s rows with no match, null on the left. -/
 def fullOuterJoin (U : Obj.long ⟶ Obj.long) (a : B ⟶ K) (b : D ⟶ K) (x : Obj.long ⟶ B) (y : Obj.long ⟶ D) :
     Obj.long ⟶ (Obj.one + B) × (Obj.one + D) :=
-  append U (leftJoin U a b x y ≫ pair (π₁ ≫ inr) π₂) (antiJoin U b a y x ≫ pair ((⊤ : D ⟶ Obj.one) ≫ inl) inr)
+  append U (leftJoin U a b x y ≫ pair (π₁ ≫ inr) π₂) (antiJoin U b a y x ≫ pair ((⊤ : D ⟶ Obj.one) ≫ ({((), ())} : Obj.one ⟶ Obj.one) ≫ inl) inr)
 /-- q's aj, linear: `r` counts `y`'s rows of a key up to a time (`sums` along the time), so `m` meets the latest
     `u ≤ t`; `last` of the matches is q's tie-break; `Row.dom x` before `tot`: its `𝟙 - dom` has no universe. -/
 def aj (U : P ⟶ P) (k : B ⟶ K) (t : B ⟶ T) (h : D ⟶ K) (u : D ⟶ T) (x : P ⟶ B)

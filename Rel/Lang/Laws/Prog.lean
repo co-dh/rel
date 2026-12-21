@@ -2659,11 +2659,13 @@ end
       have w : ((dom f - P) ≫ f) x b := ⟨x, ⟨⟨rfl, b, hx, hx⟩, hnP⟩, hx⟩
       exact hn ⟨rfl, x, w, w⟩
 
-/-- AC-3's `νX : s ∩ A\(X C)` is a fixed point of its body: `X ↦ s ∩ A\(X C)` is monotone, as `A\` is a right adjoint. -/
-@[rel law] theorem nuLdivFix (s : A ⟶ B) (R : A ⟶ A) (S : B ⟶ B) :
-    Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) = s ⊓ R \ (Core.Rel.nu (fun X => s ⊓ R \ (X ≫ S)) ≫ S) :=
-  (Core.Rel.nu_fix fun _ _ h => inf_le_inf_left s ((Core.Rel.galois_ldiv R).monotone_u
-    (Core.Rel.comp_mono h le_rfl))).symm
+/-- AC-3's `νX : s ∩ U (A\(X C)) V` is a fixed point of its body: `X ↦ s ∩ U (A\(X C)) V` is monotone, as `A\` is a
+    right adjoint; `U`, `V` the universes the division reads. -/
+@[rel law] theorem nuLdivFix (s : A ⟶ B) (U : A ⟶ A) (V : B ⟶ B) (R : A ⟶ A) (S : B ⟶ B) :
+    Core.Rel.nu (fun X => s ⊓ U ≫ (R \ (X ≫ S)) ≫ V) =
+      s ⊓ U ≫ (R \ (Core.Rel.nu (fun X => s ⊓ U ≫ (R \ (X ≫ S)) ≫ V) ≫ S)) ≫ V :=
+  (Core.Rel.nu_fix fun _ _ h => inf_le_inf_left s (Core.Rel.comp_mono le_rfl (Core.Rel.comp_mono
+    ((Core.Rel.galois_ldiv R).monotone_u (Core.Rel.comp_mono h le_rfl)) le_rfl))).symm
 
 /-- The row `est` at the pair test `cor(R)` is AOP's `min (R ∪ 𝟙) = ∋ ∩ ((R ∪ 𝟙) / ∋)°` (`Prim.den_estRow`). -/
 @[rel law] theorem Row.est_cor (R : B ⟶ B) : Row.est (dom (π₁ ≫ R ⊓ π₂)) = ∋ ⊓ ((R ⊔ 𝟙) / ∋)° := by

@@ -62,13 +62,13 @@ def g : Cell ⟶ D := {(0,5),(1,3),(4,7),(9,6),(12,1),(13,9),(14,5),(19,9),(20,8
 def peer : Cell ⟶ Cell := unit ≫ unit° ⊓ ne Cell.U
 
 /-- The givens, 1…9 elsewhere; see the module doc. -/
-def s₀ : Cell ⟶ D := g° \ D.U
-def s : Cell ⟶ D := AC3 peer (ne D.U) s₀
+def s₀ : Cell ⟶ D := Cell.U ≫ (g° \ D.U) ≫ D.U
+def s : Cell ⟶ D := AC3 Cell.U D.U peer (ne D.U) s₀
 
 def sol : Cell ⟶ D := {(0,5),(1,3),(2,4),(3,6),(4,7),(5,8),(6,9),(7,1),(8,2),(9,6),(10,7),(11,2),(12,1),(13,9),(14,5),(15,3),(16,4),(17,8),(18,1),(19,9),(20,8),(21,3),(22,4),(23,2),(24,5),(25,6),(26,7),(27,8),(28,5),(29,9),(30,7),(31,6),(32,1),(33,4),(34,2),(35,3),(36,4),(37,2),(38,6),(39,8),(40,5),(41,3),(42,7),(43,9),(44,1),(45,7),(46,1),(47,3),(48,9),(49,2),(50,4),(51,8),(52,5),(53,6),(54,9),(55,6),(56,1),(57,5),(58,3),(59,7),(60,2),(61,8),(62,4),(63,2),(64,8),(65,7),(66,4),(67,1),(68,9),(69,6),(70,3),(71,5),(72,3),(73,4),(74,5),(75,2),(76,8),(77,6),(78,1),(79,7),(80,9)}
 
 /-- `s` is a fixed point of AC-3's body. -/
-theorem sFix : s = s₀ ⊓ peer \ (s ≫ ne D.U) := calc
-  s = s₀ ⊓ peer \ (s ≫ ne D.U) := by rel_step [s, AC3] (nuLdivFix s₀ peer (ne D.U))
+theorem sFix : s = s₀ ⊓ Cell.U ≫ (peer \ (s ≫ ne D.U)) ≫ D.U := calc
+  s = s₀ ⊓ Cell.U ≫ (peer \ (s ≫ ne D.U)) ≫ D.U := by rel_step [s, AC3] (nuLdivFix s₀ Cell.U D.U peer (ne D.U))
 
 end Rel.Programs.sudokuac

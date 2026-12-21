@@ -6,6 +6,8 @@ public import Rel.Programs.CSP.Compile public meta import Rel.Lang.RelCompile pu
 namespace Rel.Programs.sudokuac
 open Rel Rel.Prog Rel.Prelude Rel.Programs.csp
 
+set_option rel_compile.plan true
+
 #rel_compile prog from Rel.Programs.SudokuAC
 
 -- the givens survive, and AC-3 alone solves this puzzle

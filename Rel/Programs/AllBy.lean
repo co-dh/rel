@@ -7,6 +7,8 @@ public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelC
 of `ran f` all of whose rows pass; it is written with `-` (`¬∃¬`, prelude), `outDiv` writes the same set with `\`.
 Rows 0 1 | 2 3 | 4 5 fall in groups A B C, and row 5 fails, so only A and B pass. -/
 
+set_option rel_compile.plan true
+
 rel_module
 
 namespace Rel.Programs.allBy
@@ -26,16 +28,15 @@ def f : N ⟶ K := {(0, K.A), (1, K.A), (2, K.B), (3, K.B), (4, K.C), (5, K.C)}
 /-- the rows that pass -/
 def P : N ⟶ N := {(0, 0), (1, 1), (2, 2), (3, 3), (4, 4)}
 def out : K ⟶ K := all f P
-def outDiv : K ⟶ K := ran f ⊓ f \ (P ≫ f)
+def outDiv : K ⟶ K := K.U ≫ (ran f ⊓ f \ (P ≫ f)) ≫ K.U
 
 theorem pCorefl : P ≤ 𝟙 := calc
   P ≤ 𝟙 := by rel_step [P] (sup_le (litDiagLe (A := N) 0) (sup_le (litDiagLe (A := N) 1)
     (sup_le (litDiagLe (A := N) 2) (sup_le (litDiagLe (A := N) 3) (litDiagLe (A := N) 4)))))
 
-theorem divLaw : outDiv = out := calc
-  outDiv = ran f ⊓ f \ (P ≫ f)         := by rel_step [outDiv] rfl
-  _      = ran f - ran ((dom f - P) ≫ f) := ranLdivSdiff pCorefl
-  _      = out                          := by rel_step [out, all] rfl
+theorem divLaw : outDiv = K.U ≫ out ≫ K.U := calc
+  outDiv = K.U ≫ (ran f - ran ((dom f - P) ≫ f)) ≫ K.U := by rel_step [outDiv] (ranLdivSdiff (f := f) pCorefl)
+  _      = K.U ≫ out ≫ K.U                          := by rel_step [out, all] rfl
 
 #rel_compile prog
 

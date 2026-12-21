@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The wide pivot (`doc/dataframe-design.zh.typ` F1) over the declared `S = {a,b}`: one column per element, the

@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! `max`/`min` on `1+N` order null below every value (CLAUDE.md, Null): `max(0N,5) = 5`, `min(0N,5) = 0N`,
