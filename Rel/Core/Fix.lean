@@ -5,6 +5,7 @@
 module
 
 
+public import Rel.Core.Allegory
 public import Rel.Core.Div
 public import Rel.Core.Step
 public import Mathlib.Algebra.Order.Kleene
@@ -108,13 +109,23 @@ theorem kstarCompLe {R : Rel α α} {S : Rel α β} (h : R ≫ S ≤ S) : R∗ �
     -- (S/S) S ⊑ S
     _ ≤ S := GaloisConnection.l_u_le (galois_rdiv S) S
 
-/-- `R∗° = R°∗`: the converse of a closure is the closure of the converse. `R°∗°` is above `𝟙` and closed under `R`
-    on the right (`R°∗° R = (R° R°∗)° ⊑ R°∗°`), so `kstar_le_of_mul_le_left` puts `R∗` below it; the same at `R°`. -/
+/-- `R∗ ⊑ R°∗°`: `R°∗°` is above `𝟙` and closed under `R` on the right, so `kstar_le_of_mul_le_left` puts `R∗`
+    below it. -/
+theorem kstar_le_recip (R : Rel α α) : R∗ ≤ ((R°)∗)° :=
+  calc R∗
+    -- 𝟙 = 𝟙° ⊑ R°∗°, and R°∗° R = (R° R°∗)° ⊑ R°∗°, so R∗ ⊑ R°∗°
+    _ ≤ ((R°)∗)° := kstar_le_of_mul_le_left
+          (le_trans (le_of_eq (by rel_step [] (Allegory.recip_id (C := RelObj) (X := RelObj.of α)) : 𝟙 α = (𝟙 α)°))
+            (recip_mono (one_le_kstar (a := R°))))
+          (le_trans (le_of_eq Relation.flip_comp.symm) (recip_mono (mul_kstar_le_kstar (a := R°))))
+
+/-- `R∗° = R°∗`: `kstar_le_recip` at `R` gives `⊑` under `°`, at `R°` gives `⊒`. -/
 theorem kstar_recip (R : Rel α α) : (R∗)° = (R°)∗ :=
-  have h : ∀ S : Rel α α, S∗ ≤ ((S°)∗)° := fun S => kstar_le_of_mul_le_left
-    (fun a b (e : a = b) => one_le_kstar (a := S°) b a e.symm)
-    (fun a b ⟨c, hac, hcb⟩ => mul_kstar_le_kstar (a := S°) b a ⟨c, hcb, hac⟩)
-  le_antisymm (fun a b hab => h R b a hab) (fun a b hab => h R° a b hab)
+  calc (R∗)°
+    -- R∗° ⊑ R°∗°° = R°∗
+    _ = (R∗)° ⊓ (R°)∗ := by rel_step [] (inf_of_le_left (recip_mono (kstar_le_recip R) : (R∗)° ≤ (R°)∗))
+    -- R°∗ ⊑ R°°∗° = R∗°
+    _ = (R°)∗ := by rel_step [] (inf_of_le_right (kstar_le_recip R° : (R°)∗ ≤ (R∗)°))
 
 /-- The `≥` half of `starLinear`: `R∗ S ⊑ (μX : S ∪ R X)`, as `S ⊑ μ` and `R μ ⊑ μ` (`μ` is prefixed, its body
     monotone), so `kstarCompLe` gives `R∗ μ ⊑ μ`. -/
