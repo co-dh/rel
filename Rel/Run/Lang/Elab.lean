@@ -2284,7 +2284,14 @@ def elabE (env : Env) (m : Option OTy) : Expr → M Arg
     -- `build` pushes the converse to the leaves when the term runs on demand (`convTm`)
     match ← elabE env m a with
     | .fam q i s t => let r := lConv (q, s, t); pure (.fam r.1 i r.2.1 r.2.2)
-    | .rel q s t => pure (.rel (.conv (.close p q s "R°")) t s)
+    -- a call with `c° = c` (`cv = some c`, `perm`) is put as its own converse `c°`, which `build` runs as `c`'s
+    -- expansion conversed, so `convTm` gives that expansion back where the body itself has no converse (a fold)
+    | .rel q s t =>
+      let self (y : Pre) : Option Pre := match y with
+        | .call _ c _ _ _ _ _ _ _ _ _ (some c') false => if c' == c then some (.conv y) else none
+        | _ => none
+      let q := q.rewrite id self fun _ z => z
+      pure (.rel (.conv (.close p q s "R°")) t s)
   | .compl p a => do
     match ← elabE env m a with
     | .fam q i s t => let r := lCompl i p (q, s, t); pure (.fam r.1 i r.2.1 r.2.2)
@@ -3181,6 +3188,12 @@ def build (δ : Dem) : Pre → Except Err Res
     | .error leaf => do
       let U ← uniTm objs mc dp den δ pos a A s!"the converse of {leaf} does not run on demand, so R° reads R whole"
       pure ⟨B, A, .conv (.comp U t)⟩
+  -- `c°` of a call with `c° = c` (`elabE`'s `°`): `c`'s expansion conversed, which `convTm` takes back to the
+  -- expansion; for the denotation the expansion itself, the term the source states
+  | .conv (.call _ c _ _ _ q _ _ _ _ _ cv false) => do
+    let ⟨A, B, u⟩ ← build δ q
+    if h : cv = some c ∧ B = A then by obtain ⟨-, rfl⟩ := h; exact pure ⟨B, B, if den then u else .conv u⟩
+    else internal dp s!"{c}° is put for {c} only where {c}° = {c}"
   -- closed, or a converse that runs on demand itself (`Tm.dem`: `inl°`, `inr°`, `α°`)
   | .conv p => do
     let r ← build δ p; let ⟨A, B, _⟩ := r; let t ← at? dp (A := A) (B := B) r

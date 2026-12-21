@@ -7,6 +7,8 @@ rel_module
     `4(x-1)+(y-1)`); `frontier` has none, as `frontier.den` describes it. Five namespaces, one `#rel_compile` each,
     because one command over more families exceeds the heartbeat limit. -/
 
+set_option rel_compile.plan true
+
 namespace Rel.TestWumpus.breeze
 open Rel Rel.Prog Rel.Prelude Rel.Programs.wumpus
 

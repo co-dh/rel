@@ -74,7 +74,9 @@ theorem Tm.lifts_spec (I : Obj) {A B : Obj} (t : Tm A B) :
     simp only [Tm.lifts, Bool.and_eq_true] at h
     obtain ⟨⟨R', hR⟩, kR⟩ := ihR.1 h.1; obtain ⟨⟨S', hS⟩, kS⟩ := ihS.1 h.2
     obtain ⟨KR, hKR⟩ := kR R'; obtain ⟨KS, hKS⟩ := kS S'
-    refine ⟨⟨_, by simp only [Tm.lift, hR, hS, Option.bind_eq_bind, Option.bind_some, Option.pure_def] <;> rfl⟩, fun l => ?_⟩
+    refine ⟨?_, fun l => ?_⟩
+    · simp only [Tm.lift, hR, hS, hKR, hKS, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+      first | exact ⟨_, rfl⟩ | (split <;> exact ⟨_, rfl⟩)
     unfold Tm.liftK; split
     · exact ⟨_, rfl⟩
     · exact ⟨_, by simp only [hR, hS, hKR, hKS, Option.bind_eq_bind, Option.bind_some, Option.pure_def] <;> rfl⟩
