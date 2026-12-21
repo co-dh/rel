@@ -59,7 +59,7 @@ private theorem succ_toInt_of_le_id {N : Obj.long ⟶ Obj.long} (hN : N ≤ 𝟙
 
 private theorem lengthFold_toInt {X : Obj} {N : Obj.long ⟶ Obj.long} (hN : N ≤ 𝟙)
     {xs : List X.El} (h63 : xs.length < 2 ^ 63) {w : Int64}
-    (h : (⦇{((), 0)}, π₁ ≫ succ N⦈ : X.L ⟶ Obj.long) xs w) :
+    (h : (⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ : X.L ⟶ Obj.long) xs w) :
     w.toInt = xs.length := by
   simp only [foldL] at h
   rw [Rel.Lang.foldDen_iff] at h
@@ -79,13 +79,13 @@ private theorem lengthFold_toInt {X : Obj} {N : Obj.long ⟶ Obj.long} (hN : N �
       simp only [π₁, Core.Rel.graph] at hp
       subst hp
       have ih' := ih (by omega)
-      rw [succ_toInt_of_le_id hN (by omega) (by omega) hsucc, ih']
+      rw [succ_toInt_of_le_id hN (by omega) (by omega) hsucc.1, ih']
       push_cast; rfl
   exact key _ le_rfl
 
 private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int} (hNk : range 0 k ≤ N)
     {xs : List X.El} (hk : (xs.length : Int) ≤ k) (h63 : xs.length < 2 ^ 63) :
-    (⦇{((), 0)}, π₁ ≫ succ N⦈ : X.L ⟶ Obj.long) xs (Int64.ofNat xs.length) := by
+    (⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ : X.L ⟶ Obj.long) xs (Int64.ofNat xs.length) := by
   simp only [foldL]
   rw [Rel.Lang.foldDen_iff]
   refine ⟨(List.range (xs.length + 1)).map Int64.ofNat, by simp, ⟨0, ?_⟩, ?_, by simp⟩
@@ -97,10 +97,13 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     have ht1 : (Int64.ofNat (t + 1)).toInt = t + 1 := Int64.toInt_ofNat_of_lt (by omega)
     have hk0 : (0 : Int) ≤ t ∧ (t : Int) ≤ k := by omega
     have hk1 : (0 : Int) ≤ t + 1 ∧ (t + 1 : Int) ≤ k := by omega
-    refine ⟨Int64.ofNat t, rfl, Int64.ofNat t,
-      hNk _ _ (And.intro rfl (And.intro (ht0 ▸ hk0.1) (ht0 ▸ hk0.2))),
-      Int64.ofNat (t + 1), ?_,
-      hNk _ _ (And.intro rfl (And.intro (ht1 ▸ hk1.1) (ht1 ▸ hk1.2)))⟩
+    have hu := hNk _ _ (And.intro rfl (And.intro (ht0 ▸ hk0.1) (ht0 ▸ hk0.2)))
+    have hv := hNk _ _ (And.intro rfl (And.intro (ht1 ▸ hk1.1) (ht1 ▸ hk1.2)))
+    refine ⟨Int64.ofNat t, rfl, ⟨Int64.ofNat t, hu, Int64.ofNat (t + 1), ?_, hv⟩, ?_⟩
+    swap
+    · show Lang.ltDen QAtomicType.i64 _ _ _
+      rw [Lang.ltDen_iff]
+      exact ⟨⟨_, hu⟩, ⟨_, hv⟩, Int64.lt_iff_toInt_lt.2 (by rw [ht0, ht1]; omega)⟩
     simp only [Lang.succOn, Core.Rel.graph]
     have h1 : Int64.ofNat t ≠ Alg.nul := fun h => by
       have := congrArg Int64.toInt h
@@ -126,7 +129,7 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
     (hs : p° ≫ p ≤ 𝟙) (hi : p ≫ p° ≤ 𝟙)
     (hd : dom p = range 0 k) (hr : ran p = range 0 k) :
-    (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° = p° := by
+    (dom p ≫ Λ (⟨p, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨p, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° = p° := by
   rw [ltConvId]
   classical
   have hlt_atom : ∀ (a b : Int64), Obj.long.lt a b ↔ a < b := fun a b => by
@@ -142,12 +145,12 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
   have hran_range : ∀ v, (∃ i, p i v) ↔ range 0 k v v := fun v => by
     rw [← hr, ran_self_iff]
   have hfold_eq : ∀ i r,
-      (dom p ≫ Λ (gtRel p) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i r ↔ p i r := by
+      (dom p ≫ Λ (gtRel p) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) i r ↔ p i r := by
     intro i r
-    have hstep : ∀ i' w, (Λ (gtRel p) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' w ↔
-        ∃ xs, Rel.Lang.lamDen (gtRel p) i' xs ∧ ⦇{((), 0)}, π₁ ≫ succ N⦈ xs w :=
-      fun i' w => lam_elems_comp (gtRel p) ⦇{((), 0)}, π₁ ≫ succ N⦈ i' w
-    change (∃ i', dom p i i' ∧ (Λ (gtRel p) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' r) ↔ p i r
+    have hstep : ∀ i' w, (Λ (gtRel p) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) i' w ↔
+        ∃ xs, Rel.Lang.lamDen (gtRel p) i' xs ∧ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ xs w :=
+      fun i' w => lam_elems_comp (gtRel p) ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ i' w
+    change (∃ i', dom p i i' ∧ (Λ (gtRel p) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) i' r) ↔ p i r
     simp only [hstep]
     constructor
     · rintro ⟨i', hdom, xs, hlam, hfold⟩
@@ -304,13 +307,13 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
 @[rel law] theorem gradeIsPerm (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙)
     (hc : c° ≫ c ≤ 𝟙) (hd : dom c = range 0 k) :
-    ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°°,
-      (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)°] : Obj.long + Obj.long ⟶ Obj.long) =
+    ([(dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)°°,
+      (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)°° ≫ (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)°] : Obj.long + Obj.long ⟶ Obj.long) =
     ([range 0 k, range 0 k] : Obj.long + Obj.long ⟶ Obj.long) := by
   rw [ltConvId]
   classical
   let R : Obj.long ⟶ Obj.long :=
-    dom c ≫ Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈
+    dom c ≫ Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈
   have hc_fun : ∀ i v₁ v₂, c i v₁ → c i v₂ → v₁ = v₂ := fun i v₁ v₂ h₁ h₂ => hc _ _ ⟨i, h₁, h₂⟩
   have hdom_range : ∀ i, (∃ v, c i v) ↔ range 0 k i i := fun i => by
     rw [← hd, dom_self_iff]
@@ -351,10 +354,10 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     dsimp [cnt]; rw [← hD_card]; exact Finset.card_lt_card (hsub i hi)
   have hR_iff : ∀ i w, R i w ↔ i ∈ D ∧ w = f i := by
     intro i w
-    have hstep : ∀ i' w, (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' w ↔
-        ∃ xs, Rel.Lang.lamDen (gtRel c) i' xs ∧ ⦇{((), 0)}, π₁ ≫ succ N⦈ xs w :=
-      fun i' w => lam_elems_comp (gtRel c) ⦇{((), 0)}, π₁ ≫ succ N⦈ i' w
-    change (∃ i', dom c i i' ∧ (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' w) ↔ i ∈ D ∧ w = f i
+    have hstep : ∀ i' w, (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) i' w ↔
+        ∃ xs, Rel.Lang.lamDen (gtRel c) i' xs ∧ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ xs w :=
+      fun i' w => lam_elems_comp (gtRel c) ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ i' w
+    change (∃ i', dom c i i' ∧ (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) i' w) ↔ i ∈ D ∧ w = f i
     simp only [hstep]
     have hlt_atom : ∀ (a b : Int64), Obj.long.lt a b ↔ a < b := fun a b => by
       simp only [Obj.long, Obj.lt_atom]
@@ -404,7 +407,7 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
       have hle_k : (xs.length : Int) ≤ k := by dsimp [M] at hcard_lt; split_ifs at hcard_lt; omega
       have h63 : xs.length < 2 ^ 63 := by omega
       refine ⟨i, (dom_self_iff c i).2 ⟨v, hv⟩, xs, hlam, ?_⟩
-      change (⦇{((), 0)}, π₁ ≫ succ N⦈ : Obj.long.L ⟶ Obj.long) xs (Int64.ofNat (cnt i))
+      change (⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ : Obj.long.L ⟶ Obj.long) xs (Int64.ofNat (cnt i))
       rw [← hlen_eq]
       exact lengthFold_of_le (X := Obj.long) hNk hle_k h63
   have hf_mem : ∀ i ∈ D, f i ∈ D := fun i hi => by
@@ -483,7 +486,7 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙)
     (hf : ∃ ys : List (A × B).El, ys.Pairwise (A × B).lt ∧ (∀ p, p ∈ ys ↔ c p.2 p.1) ∧
       ys.length ≤ (k + 1).toNat ∧ ys.length ≤ 2 ^ 63) :
-    (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° =
+    (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° =
       Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := by
   rw [ltConvId]
   classical
@@ -519,11 +522,11 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
         exact ⟨(b, j), (lt_take_iff hyp hk _).2 ⟨(hym _).2 hb, hl⟩, rfl⟩
     have := ((List.perm_ext_iff_of_nodup hmd hnd).2 hmem).length_eq
     rw [← this, List.length_map, List.length_take]; omega
-  have hstep : ∀ i' w, (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' w ↔
-      ∃ xs, Rel.Lang.lamDen (gtRel c) i' xs ∧ ⦇{((), 0)}, π₁ ≫ succ N⦈ xs w :=
-    fun i' w => lam_elems_comp (gtRel c) ⦇{((), 0)}, π₁ ≫ succ N⦈ i' w
+  have hstep : ∀ i' w, (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) i' w ↔
+      ∃ xs, Rel.Lang.lamDen (gtRel c) i' xs ∧ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ xs w :=
+    fun i' w => lam_elems_comp (gtRel c) ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ i' w
   funext j i; apply propext
-  change (∃ i', dom c i i' ∧ (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈) i' j) ↔
+  change (∃ i', dom c i i' ∧ (Λ (gtRel c) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈) i' j) ↔
     ∃ p, ascDen (A × B) (Rel.Lang.inDom (ran ⟨c, 𝟙⟩)) j p ∧ π₂ p i
   simp only [hstep]
   constructor
@@ -556,7 +559,7 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
 /-- `gradeAsc` at a column, its positions `dom c` within `0..k`: the pairs `(c i, i)` are finitely many, so one list holds them. -/
 @[rel law] theorem gradeAscCol (N : Obj.long ⟶ Obj.long) (c : Obj.long ⟶ A) (k : Int)
     (hNk : range 0 k ≤ N) (hN : N ≤ 𝟙) (hc : c° ≫ c ≤ 𝟙) (hd : dom c ≤ range 0 k) :
-    (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)° =
+    (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)° =
       Row.asc (ran ⟨c, 𝟙⟩) ≫ π₂ := by
   refine gradeAsc N c k hNk hN hc ?_
   classical
@@ -608,7 +611,7 @@ private theorem lengthFold_of_le {X : Obj} {N : Obj.long ⟶ Obj.long} {k : Int}
     `gradeOf N c`, the prelude's body, so the prelude states `iasc_simple`, `iasc_inj`, `iasc_key` by citing these. -/
 
 /-- `iasc N c`'s body, the rank `i ↦ #{j | (c j, j) < (c i, i)}` (`Rel.Prelude.iasc`, which this module cannot name) -/
-local notation:max "gradeOf " N:max c:max => (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ succ N⦈)
+local notation:max "gradeOf " N:max c:max => (dom c ≫ Λ (⟨c, 𝟙⟩ ≫ («<» 𝟙)° ≫ ⟨c, 𝟙⟩°) ≫ elems ≫ ⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈)
 /-- the key `i ↦ (c i, i)` in its lexicographic order (`OddEvenJump.keyLt`), spelled out -/
 local notation:max "keyLt " c:max => (c ≫ (· < ·) ≫ c° ⊔ (c ≫ c° ⊓ (· < ·)))
 
@@ -635,7 +638,7 @@ theorem succ_toInt {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) 
 
 /-- the counting fold of `length N`, `N` within `range 0 m`, is the length -/
 theorem lengthFold_toInt_range {X : Obj} {N : Obj.long ⟶ Obj.long} {m : Int} (hN : N ≤ range 0 m) {xs : List X.El}
-    {w : Int64} (h : (⦇{((), 0)}, π₁ ≫ succ N⦈ : X.L ⟶ Obj.long) xs w) : w.toInt = xs.length := by
+    {w : Int64} (h : (⦇{((), 0)}, π₁ ≫ (succ N ⊓ «<» N)⦈ : X.L ⟶ Obj.long) xs w) : w.toInt = xs.length := by
   simp only [foldL] at h
   rw [Rel.Lang.foldDen_iff] at h
   obtain ⟨ys, hy, ⟨a, h0⟩, hs, rfl⟩ := h
@@ -652,7 +655,7 @@ theorem lengthFold_toInt_range {X : Obj} {N : Obj.long ⟶ Obj.long} {m : Int} (
       intro ht
       obtain ⟨p, hp, hsucc⟩ := hs t (by omega)
       simp only [π₁, Core.Rel.graph] at hp
-      rw [succ_toInt hN hsucc, hp, ih (by omega)]
+      rw [succ_toInt hN hsucc.1, hp, ih (by omega)]
       push_cast; rfl
   exact key _ le_rfl
 

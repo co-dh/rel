@@ -4,6 +4,8 @@ public import Rel.Programs.Prelude.Lean.Compile
 public import Rel.Programs.Aop.A7_7_MSS
 public import Rel.Lang.Laws.AopA7_7_TakeWhile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Mss public meta import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Programs.Aop.A7_7_MSS public meta import Rel.Lang.Laws.AopA7_7_TakeWhile @[expose] public section
 
+set_option rel_compile.plan true
+
 namespace Rel.Programs.Mss
 open Rel Rel.Prog Rel.Prelude
 

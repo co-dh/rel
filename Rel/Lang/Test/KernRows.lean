@@ -1,5 +1,7 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
 
+set_option rel_compile.plan true
+
 /-! The kernel path for the rows `inits`, `tails`, `concat`, `filter`, `takewhile` (their `Tab` definitions in
     `Rel/Run/List.lean`): `kernRows5` closed (on `x`, `Ls`) and given a family (`hF`, the fibres of `h` by `fam`/`fib`;
     `filter`, `takewhile` given a family are refused by the expander on both paths: a left fold is not liftable on its own).

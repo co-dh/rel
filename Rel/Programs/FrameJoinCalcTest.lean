@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameJoinCalc.Compile public meta import Rel.Programs.FrameJoinCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! One `#guard` per row of `Rel.Programs.FrameJoinCalc` that no theorem describes (`doc/rel-lean-subset.zh.typ` E4):
