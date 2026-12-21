@@ -66,6 +66,7 @@ def sy : K ⟶ N.P := {(0, [2])} ≫ setify
 def sxy : N.P ⟶ N.P := sx° ≫ sy
 def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
 
+set_option rel_compile.plan true
 #guard_msgs in
 #rel_compile prog
 
@@ -86,13 +87,15 @@ def sxyE : N.P ⟶ N.P := sx° ≫ sy ⊓ egli (· ≤ ·)
 run_meta do
   match ← Expand.reread `Rel.Lang.Test.fixFold.prog (check := false) with
   | .error e => throwError "re-reading prog: {e}"
-  | .ok (ds, _, _, _, _, _, _) => match ds.lookup "d3" with
-    | some ⟨_, _, t⟩ => match Tm.peel t with
-      | PSigma.mk (Lang.Tm.comp _ y) _ => match Tm.peel y with
-        | PSigma.mk (Lang.Tm.hylo k _ b) _ => unless (Tm.cataOf? k _ _ b).isSome do throwError "d3: Tm.cataOf? is none"
+  | .ok (ds, _, _, _, _, _, _, _, _, _, D) =>
+    if hw : Defs.wf D = true then match ds.lookup "d3" with
+    | some ⟨_, _, t⟩ => match Tm.peel D hw t with
+      | PSigma.mk (Lang.Tm.comp _ y) _ => match Tm.peel D hw y with
+        | PSigma.mk (Lang.Tm.hylo k _ b) _ => unless (Tm.cataOf? D hw k _ _ b).isSome do throwError "d3: Tm.cataOf? is none"
         | PSigma.mk y _ => throwError "d3: its right factor is no hylo (Tm constructor {y.ctorIdx})"
       | PSigma.mk t _ => throwError "d3 is no composite (Tm constructor {t.ctorIdx})"
     | none => throwError "d3 is missing"
+    else throwError "prog's table is not well-founded (Defs.wf)"
 
 end Rel.Lang.Test.fixFold
 
