@@ -1,5 +1,6 @@
 module 
 public import Rel.Programs.Prelude.Lean.Compile public meta import Rel.Lang.RelCompile public meta import Rel.Programs.Prelude.Lean.Compile @[expose] public section
+set_option rel_compile.plan true
 
 rel_module
 
@@ -51,7 +52,7 @@ def e (on : Sq ⟶ Pc) : Sq ⟶ Sq := 𝟙 - dom on
 /-- The black king's square. -/
 def k (on : Sq ⟶ Pc) : Sq ⟶ Sq := pull on {(11,11)}
 /-- The squares with no black piece. -/
-def f (on : Sq ⟶ Pc) : Sq ⟶ Sq := 𝟙 - pull on {(6,6),(7,7),(8,8),(9,9),(10,10),(11,11)}
+def f (on : Sq ⟶ Pc) : Sq ⟶ Sq := Sq.U - pull on {(6,6),(7,7),(8,8),(9,9),(10,10),(11,11)}
 
 /-- `s`'s ray along `D`, on through `V` to the first square off `V`. -/
 def r (s D V : Sq ⟶ Sq) : Sq ⟶ Sq := s ≫ D ≫ (V ≫ D)∗
@@ -86,7 +87,7 @@ def M (on : Sq ⟶ Pc) : Sq ⟶ Sq :=
 /-- The king or a step of it white does not attack: `k (𝟙 ∪ K f) ⊑ ⊤ W` holds where this is empty. -/
 def a (k f W : Sq ⟶ Sq) : Sq ⟶ Sq := k ≫ (𝟙 ⊔ K ≫ f) ≫ (𝟙 - ran W)
 /-- A capture or interposition by an unpinned piece: `B (𝟙 ∪ Pin°) W k ⊑ Pin° ⊤` holds where this is empty. -/
-def i (B Pin W k : Sq ⟶ Sq) : Sq ⟶ Sq := (𝟙 - ran Pin) ≫ B ≫ (𝟙 ⊔ Pin°) ≫ W ≫ k
+def i (B Pin W k : Sq ⟶ Sq) : Sq ⟶ Sq := (Sq.U - ran Pin) ≫ B ≫ (𝟙 ⊔ Pin°) ≫ W ≫ k
 
 /-- A board's rows. -/
 def mem : Bd ⟶ Sq × Pc := elems ≫ ∋
@@ -103,7 +104,7 @@ def Ω : Bd ⟶ Bd := b - dom a⟪kb, fb, Wb⟫ - dom i⟪Bb, Pinb, Wb, kb⟫
 /-- A board, each white move on it. -/
 def c : Bd ⟶ Bd × (Sq × Sq) := ⟨𝟙, M⟪mem⟫⟩
 /-- `on` after the move `m`. -/
-def A (on : Sq ⟶ Pc) (m : Sq ⟶ Sq) : Sq ⟶ Pc := (𝟙 - dom m - ran m) ≫ on ⊔ m° ≫ on
+def A (on : Sq ⟶ Pc) (m : Sq ⟶ Sq) : Sq ⟶ Pc := (Sq.U - dom m - ran m) ≫ on ⊔ m° ≫ on
 /-- The board after the move. -/
 def mv : Bd × (Sq × Sq) ⟶ Sq × Pc := A⟪π₁ ≫ mem, π₂⟫
 /-- The moves on `b`. -/

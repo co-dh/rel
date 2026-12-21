@@ -209,7 +209,9 @@ def Tm.closeProd : {A B : Obj} → (t : Tm A B) → (u : Tm A B) ×' (∀ ρ, u.
   | .prod _ _, _, .pair (.comp .outl R) (.comp .outr S) => let ⟨r, hr, wr⟩ := R.closeProd; let ⟨s, hs, ws⟩ := S.closeProd
     have hp : ∀ ρ, (Tm.pair (.comp .outl r) (.comp .outr s)).den ρ = (Tm.pair (.comp .outl R) (.comp .outr S)).den ρ :=
       fun ρ => by simp only [Tm.den, hr, hs]
-    if r.dem Dem.empty [] || s.dem Dem.empty [] then ⟨.pair (.comp .outl r) (.comp .outr s), hp, fun h =>
+    -- `lz`: a `bounds` row (`≤`, `<`) asks no keys but runs lazy, bounded by its neighbour, so it is no closed operand;
+    -- a free variable's demand is its binder's, which `Dem.empty` does not know
+    if r.dem Dem.empty [] true || s.dem Dem.empty [] true || !r.fv.isEmpty || !s.fv.isEmpty then ⟨.pair (.comp .outl r) (.comp .outr s), hp, fun h =>
       ⟨⟨trivial, wr h.1.2⟩, trivial, ws h.2.2⟩⟩
     else ⟨.comp ((Tm.dom r).prodUni (Tm.dom s)) (.pair (.comp .outl r) (.comp .outr s)), fun ρ =>
       (Tm.prodUni_dom_comp_den rfl rfl rfl ρ r s).trans (hp ρ), fun h =>
@@ -231,7 +233,7 @@ def Tm.closeProd : {A B : Obj} → (t : Tm A B) → (u : Tm A B) ×' (∀ ρ, u.
 def Tm.planConv {A B : Obj} (r : Tm A B) : Tm B A :=
   match r with
   | .conv u => u
-  | r => if !r.closeProd.1.dem Dem.empty [] then .conv r.closeProd.1 else match convTm Dem.closed [] r with
+  | r => if r.fv.isEmpty && !r.closeProd.1.dem Dem.empty [] true then .conv r.closeProd.1 else match convTm Dem.closed [] r with
     | .ok u => u
     | .error _ => .conv r
 
@@ -548,10 +550,15 @@ theorem Tm.lift_WF (I : Obj) {A B : Obj} (t : Tm A B) (ht : t.WF) {l : Tm I (.pr
     have := (ihV ht.2.2.2).1 _ hV; wf_tac
   | lam R ih =>
     intro ht
-    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, dflt ht fun _ => rfl⟩
-    simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨R', hR, rfl⟩ := h
-    have := (ih ht).1 _ hR; wf_tac
+    refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
+    · simp only [Tm.lift, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨R', hR, rfl⟩ := h
+      have := (ih ht).1 _ hR; wf_tac
+    simp only [Tm.liftK] at hk; split at hk
+    · cases hk; exact ⟨True.intro, ht⟩
+    simp only [Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hk
+    obtain ⟨R', hR, kR, hkR, rfl⟩ := hk
+    have := (ih ht).2.2 _ _ ((ih ht).1 _ hR) hkR; wf_tac
   | fold e S ihe ihS =>
     intro ht
     refine ⟨fun l h => ?_, fun _ _ h => by simp [Tm.liftRow] at h, fun l k _ hk => ?_⟩
@@ -1113,7 +1120,9 @@ def Tm.testCor {A B : Obj} (t : Tm A B) :
       · rintro ⟨⟨_, rfl, ht'⟩, rfl⟩
         exact ⟨_, (back_iff hc _ _).1 (by rw [Tm.test_back ρ t ht]; exact ht'), rfl⟩,
       ⟨Tm.test_WF _ ht, trivial⟩⟩⟩
-  else if t.dem Dem.empty [] then none
+  -- run alone, so lazy nowhere (`lz`: a `bounds` row needs the meet's pairs to bound it) and closed (its variables'
+  -- demand is their binders', which `Dem.empty` does not know)
+  else if t.dem Dem.empty [] true || !t.fv.isEmpty then none
   else some ⟨.comp (Tm.ran (.pair (Tm.dom t) t)) .outr, fun ht => ⟨fun ρ => by
       funext p c; obtain ⟨a, b⟩ := p; apply propext
       show (∃ q, (Tm.ran (.pair (Tm.dom t) t)).den ρ (a, b) q ∧ c = q.2) ↔ ((∃ x, x = a ∧ t.den ρ x c) ∧ c = b)

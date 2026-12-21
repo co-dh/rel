@@ -154,6 +154,9 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
     | .pair R S, _ => do return .pair (← R.liftK I (← R.lift I)) (← S.liftK I (← S.lift I))
     -- `⊤(V)` at `(i,a)` is `V`'s targets at `i`, read from the key: its family would enumerate `A`
     | .top V, _ => do return .comp .outl (.comp (← V.lift I) .outr)
+    -- `Λ R` at `(i,a)` is the set of `R`'s targets at `a` in the fibre `i`: `Λ` of `R` keyed, run on the pairs in
+    -- demand, where its family `unkey` would enumerate every source `a`
+    | .lam R, _ => do return .lam (← R.liftK I (← R.lift I))
     | .fold e S, _ => do
       let e' ← e.lift I
       let k ← S.liftK I (← S.lift I)
@@ -162,7 +165,8 @@ def Tm.liftK (I : Obj) : {A B : Obj} → Tm A B → Tm I (.prod A B) → Option 
     -- its family `unkey` would enumerate the row's whole domain
     | .arg (C := C) (D := D) f x, l => match (do Tm.liftDomK I f (← x.liftK I (← x.lift I))) with
       | some k => some k
-      -- `ran` read off the family's own pairs (`Tm.liftRanDom`) runs from the key, where keyed it reads its argument whole
+      -- `ran` keyed is its family read at the (key, source) pairs in demand, `key(l)π₂`: the row keyed would run
+      -- its keyed argument whole, which on demand has no domain (`dom` has its own, `liftDomK`)
       | none => if (do Tm.liftRanDom I f (← x.lift I)).isSome then some (.comp l.key .outr) else
         match (do return Tm.comp (.arg (← f.liftRow I [(C, D)]) (← Tm.keyArg (x.lift I) (x.liftK I))) .outr) with
         | some k => some k

@@ -1,4 +1,5 @@
 module   public import Rel.Programs.Prelude.Lean public meta import Rel.Programs.Prelude.Lean public import Rel.Lang.RelCompile public meta import Rel.Lang.RelCompile public import Rel.Lang.GenSound public meta import Rel.Lang.GenSound @[expose] public section
+set_option rel_compile.plan true
 
 /-! A list row in a lifted body (§e), from `Test/Lists`' `listsLifted`: at each key of the two-key family
     `Fm` the fibre of `f⟪Fm⟫` is `f` on the fibre, compared by value as a set. `K = {a,b}`, `J = {i,j}` as the codes

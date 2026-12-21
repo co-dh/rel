@@ -1377,8 +1377,14 @@ where
       let hb ← mkLambdaFVars #[X] (← eqOf ρ' b body ob.p)
       if least then
         let (w, n) := (toExpr s!"the μ of {c.d}", mkConst ``muCap)
-        return { s := mkAppN (mkConst ``Tm.mu) #[A, B, mkNatLit k, w, n, b],
-                 p := some (mkAppN (mkConst ``Tm.den_mu) #[c.ρ, A, B, mkNatLit k, w, n, b, φ, hb]) }
+        let p := mkAppN (mkConst ``Tm.den_mu) #[c.ρ, A, B, mkNatLit k, w, n, b, φ, hb]
+        -- a hylomorphism `μ(hyloStep c h)` (a fold) runs on the keys in demand, bottom-up over `c`'s children
+        -- (`Tm.hylo`, the same `μ`), where `Tm.mu` runs whole from `𝟘` and `c = α°` has no domain
+        if φ.consumeMData.getAppFn.isConstOf ``Rel.Core.hyloStep then
+          let s := mkAppN (mkConst ``Tm.hylo) #[A, B, mkNatLit k, toExpr s!"the hylomorphism of {c.d}", b]
+          let some (_, _, r) := (← inferType p).eq? | fail m!"Tm.den_mu states no equation"
+          return { s, p := some (← mkExpectedTypeHint p (← mkEq (mkAppN (mkConst ``Tm.den) #[c.ρ, A, B, s]) r)) }
+        return { s := mkAppN (mkConst ``Tm.mu) #[A, B, mkNatLit k, w, n, b], p := some p }
       -- the conjuncts of `body`, each with `body ≤ cᵢ` (`inf_le_left`/`inf_le_right` down its path)
       let rec conj (t : Lean.Expr) : MetaM (List (Lean.Expr × Lean.Expr)) := do
         match t.consumeMData.getAppFnArgs with
