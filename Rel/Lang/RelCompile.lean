@@ -2013,16 +2013,17 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
   if let some h := gapLog then
     h.putStrLn s!"{stx[1].getId}\trun\t{if rel_compile.plan.get (← getOptions) then "plan" else "build"}\t"
     h.putStrLn s!"{stx[1].getId}\town\t{(← own.filterM fun c => return (← liftTermElabM (Reify.homGeneric? c)) == some false).length}\t"
+  let plan := rel_compile.plan.get (← getOptions) || (← IO.getEnv "REL_PLAN_ALL").isSome
+  -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`), read before the program runs;
+  -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
+  let run (keep : List Name) (gaps : IO.Ref (List (Name × MessageData))) (n : Name) (r : Expand.Read) : MetaM Expand.Read := do
+    gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
+    if plan then Reify.planRun n r else pure r
   let compile (keep : List Name) : CommandElabM Bool := do
     let n := (← get).messages.toList.length
     let prog ← liftTermElabM (program keep known)
-    -- each relation definition as its term `prog.d.s` with `d.den` (`Tm.plan_den`), read before the program runs;
-    -- under `rel_compile.plan` the program runs `(prog.d.s).plan` (`planRun`), else the read's term
     let gaps ← IO.mkRef []
-    let plan := rel_compile.plan.get (← getOptions) || (← IO.getEnv "REL_PLAN_ALL").isSome
-    Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := fun n r => do
-      gaps.set (← Reify.reifyAll n ps r.2.2.2.2.1 keep)
-      if plan then Reify.planRun n r else pure r)
+    Embed.define stx stx[1] prog [] (more := opened) (scope := scope) (sites := sites) (run := run keep gaps)
     unless ((← get).messages.toList.drop n).all (·.severity != .error) do return false
     for (c, why) in ← gaps.get do
       -- only a closed definition owes `c.den` (`homGeneric?`, the test `own` counts): a generic one gets it at its instances
@@ -2053,7 +2054,9 @@ syntax (name := relCompile) "#rel_compile " ident (" from " ident)? : command
     let tried := keep.filter fun k => !defs.any (·.1 == short k) || near.contains (short k)
     let s ← get
     let errs ← try
+        -- tried as the program runs: on the plan where it runs on the plan, never on the read's term alone
         Embed.define stx (mkIdent (stx[1].getId ++ `try)) (← liftTermElabM (program (tried ++ [c]) known)) [] (more := opened) (scope := scope)
+          (run := run (tried ++ [c]) (← IO.mkRef []))
         (((← get).messages.toList.drop s.messages.toList.length).filter (·.severity == .error)).mapM (·.data.toString)
       catch e => pure [← e.toMessageData.toString]
     set s
