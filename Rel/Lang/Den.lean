@@ -692,27 +692,46 @@ theorem froundDen_iff (t : QAtomicType) (r : Obj.El (.atom .f64)) (y : Obj.El (.
    fun ⟨R, h, hn, hy⟩ => ⟨R, (Core.Rel.graph_recip_graph _ _ _ _).2 h, _, ⟨rfl, fun ⟨_, e, _⟩ => hn e⟩, hy⟩⟩
 
 /-- **`⦇[0, plus]⦈` at the float atom `u`**: the left fold over pairs (carry, value) from `u`'s `0` paired with
-    its `f64` word (`fwideDen`, as the kernel widens its seed), each element widened likewise, added to the carry in
+    the `f64` word `+0` (the seed column `sumTailF` scans, read as stored), each element widened (`fwideDen`), added to the carry in
     `f64` unrounded (`faddDen`), the new carry paired with its one rounding to `u` (`froundDen`, none at a NaN); then
     the value `π₂`. So a float sum accumulates in `f64` and rounds once to `u`, every prefix being checked for a NaN. -/
 abbrev fsumDen (u : QAtomicType) : _root_.Rel (Obj.El (.arr (.atom u))) (Obj.El (.atom u)) :=
   foldDen (E := .atom u) (V := .prod (.atom .f64) (.atom u))
-      ((graph fun _ => QAtomicType.ofBits u 0) ≫ rpair (fwideDen u) (𝟙 _))
+      (graph fun _ => ((0 : UInt64), QAtomicType.ofBits u 0))
       (rpair (graph fun p : Obj.El (.prod (.prod (.atom .f64) (.atom u)) (.atom u)) => p.1.1)
           (graph Prod.snd ≫ fwideDen u) ≫ faddDen ≫ rpair (𝟙 _) (froundDen u)) ≫ graph Prod.snd
 
 theorem fsumDen_seed (u : QAtomicType) (a b : Obj.El (.prod (.atom .f64) (.atom u))) :
-    ((graph fun _ => QAtomicType.ofBits u 0) ≫ rpair (fwideDen u) (𝟙 _)) a b ↔
-      b.2 = QAtomicType.ofBits u 0 ∧ fwideDen u b.2 b.1 :=
-  ⟨fun ⟨_, rfl, h, e⟩ => ⟨e.symm, e ▸ h⟩, fun ⟨e, h⟩ => ⟨_, rfl, e ▸ h, e.symm⟩⟩
+    (graph fun _ => ((0 : UInt64), QAtomicType.ofBits u 0) : _root_.Rel _ (Obj.El (.prod (.atom .f64) (.atom u)))) a b ↔
+      b = (0, QAtomicType.ofBits u 0) :=
+  Iff.rfl
 
-/-- **`⦇[0, plus]⦈` at the atom `u`**, the one fold `sum` and `sums` read: `fsumDen` at a float atom (one rule for
-    every float atom: added in `f64`, rounded once); at any other atom the left fold of `stepAt u add` from the word
-    `0` (exact at `i64`, none past a wrap or the null). -/
+/-- `a` is in the domain of `T`: the test a row with a relation argument (`filter`, `takewhile`, `positions`, `asc`)
+    applies to an element. A test, not a relation, so its body is a predicate of points by nature. -/
+abbrev inDom {α β : Type} (T : _root_.Rel α β) (a : α) : Prop := ∃ b, T a b
+
+/-- **The null of the atom `u`** (q's `0N`, `0n`; owner decision O), read off the encoding: at an integer atom the
+    word below its range (`value` none), at a float atom a NaN `f64` word (exponent all ones, fraction not `0`), so
+    `±∞` are values; no word is the null at any other atom. -/
+def nulAt (u : QAtomicType) (x : (Obj.atom u).El) : Bool := match u.storeFmt? with
+  | some (.int ..) => (QAtomicType.value u x).isNone
+  -- the test `sumTailF`'s chain `[(.and, 0x7fff…), (.lt, 0x7ff0…)]` computes, so the run reads it with no bit lemma
+  | some (.float ..) => (fval u x).any fun X =>
+    decide (Rel.Kernel.Op.i 0x7ff0000000000000 < Rel.Kernel.Op.i (0x7fffffffffffffff &&& X))
+  | none => false
+
+/-- **`catMaybes` at the atom `u`** (owner decision O, q's aggregates skip the null): the values, each null dropped
+    (`nulAt`). At `i64` it is `filter(dom(⟨𝟙, ⊤ 0⟩ plus))`, the prelude's `catMaybes` (`catDen_plus`). -/
+def catDen (u : QAtomicType) : _root_.Rel (Obj.El (.arr (.atom u))) (Obj.El (.arr (.atom u))) :=
+  graph fun xs => xs.filter fun x => !nulAt u x
+
+/-- **`⦇[0, plus]⦈` at the atom `u`**, the one fold `sum` and `sums` read, each null skipped (`catDen`, owner decision
+    O): then `fsumDen` at a float atom (one rule for every float atom: added in `f64`, rounded once), at any other atom
+    the left fold of `stepAt u add` from the word `0` (exact at `i64`, none past a wrap). -/
 def sumDen : (u : QAtomicType) → _root_.Rel (Obj.El (.arr (.atom u))) (Obj.El (.atom u))
-  | .f32 => fsumDen .f32
-  | .f64 => fsumDen .f64
-  | u => foldDen (graph fun _ => QAtomicType.ofBits u 0) (stepAt u Ew.add)
+  | .f32 => catDen .f32 ≫ fsumDen .f32
+  | .f64 => catDen .f64 ≫ fsumDen .f64
+  | u => catDen u ≫ foldDen (graph fun _ => QAtomicType.ofBits u 0) (stepAt u Ew.add)
 
 /-- q's `sums` per key, `agg(dom(x) (𝟙 × ≥) dom(x), F(x) sumDen)` with `agg(R, f) = dom(R) Λ(R) f`: `(k, i)` to
     `sumDen u` of `x`'s values at `(k, j)`, `j ≤ i` ascending: none at or after a step `plus` refuses (a wrap, the
@@ -1008,9 +1027,6 @@ def ordRelDen (s : Bool) : (A : Obj) → _root_.Rel (Obj.El A) (Obj.El A) → _r
 /-- A row's meaning at its object variables `σ`, given its relation arguments' meanings. -/
 abbrev RowDen (c : RowCode) := (σ : List Obj) → List Sem → _root_.Rel (Obj.El (c.ty σ).1) (Obj.El (c.ty σ).2)
 
-/-- `a` is in the domain of `T`: the test a row with a relation argument (`filter`, `takewhile`, `positions`, `asc`)
-    applies to an element. A test, not a relation, so its body is a predicate of points by nature. -/
-abbrev inDom {α β : Type} (T : _root_.Rel α β) (a : α) : Prop := ∃ b, T a b
 
 /-- The rows `prefix`/`suffix`: the first/second component of a splitting of `xs` (`uncat`). -/
 def splitDen (s : Bool) (A : Type) : _root_.Rel (List A) (List A) :=

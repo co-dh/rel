@@ -1012,16 +1012,25 @@ theorem _root_.Rel.Lang.sumDen_fits {B : Nat} : ∀ L : List UInt64, (∀ a ∈ 
     have hadd : (S + a).toInt64.toInt = S.toInt64.toInt + a.toInt64.toInt := by
       rw [UInt64.toInt64_add, Int64.toInt_add]; apply Int.bmod_eq_of_le <;> omega
     refine ⟨fun w => ?_, by rw [hadd]; omega⟩
-    show Lang.foldDen (E := .long) (V := .long) (fun _ b => b = 0) (Lang.stepDen Ew.add) _ w ↔ _
-    rw [List.map_append, List.map_singleton]; erw [Lang.foldDen_snoc]
+    -- no word is the null (`|b| ≤ B < 2^63`), so the sum skips none (owner decision O)
+    have hf : ∀ M : List UInt64, (∀ b ∈ M, b ∈ L ++ [a]) →
+        (M.map (QAtomicType.ofBits .i64)).filter (· ≠ Alg.nul) = M.map (QAtomicType.ofBits .i64) := fun M hM =>
+      List.filter_eq_self.2 fun x hx => by
+        obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hx
+        have := hB b (hM b hb); have e : (QAtomicType.ofBits .i64 b).toInt = b.toInt64.toInt := rfl
+        simp only [ne_eq, decide_eq_true_eq]; intro h; rw [h, hnul] at e; omega
+    have hL : ∀ u, Lang.sumDen .i64 (L.map (QAtomicType.ofBits .i64)) u ↔
+        Lang.foldDen (E := .long) (V := .long) (fun _ b => b = 0) (Lang.stepDen Ew.add) (L.map (QAtomicType.ofBits .i64)) u :=
+      fun u => by rw [Lang.sumDen_long_iff, hf L fun b hb => List.mem_append_left _ hb]
+    rw [Lang.sumDen_long_iff, hf _ fun b hb => hb, List.map_append, List.map_singleton]; erw [Lang.foldDen_snoc]
     have hS : S.toInt64 ≠ Alg.nul := fun e => by rw [e] at ih2; omega
     have hA : a.toInt64 ≠ Alg.nul := fun e => by rw [e] at ha; omega
     have hstep : ∀ w, Lang.stepDen Ew.add (S.toInt64, a.toInt64) w ↔ w = (S + a).toInt64 := fun w => by
       rw [Lang.stepDen_add_iff, UInt64.toInt64_add]
       exact ⟨fun h => h.2.2.2.2, fun h => ⟨hS, hA, by omega, by omega, h⟩⟩
     constructor
-    · rintro ⟨u, hu, hs⟩; rw [(ih1 u).1 hu] at hs; exact (hstep w).1 hs
-    · intro e; exact ⟨_, (ih1 _).2 rfl, (hstep w).2 e⟩
+    · rintro ⟨u, hu, hs⟩; rw [(ih1 u).1 ((hL u).2 hu)] at hs; exact (hstep w).1 hs
+    · intro e; exact ⟨_, (hL _).1 ((ih1 _).2 rfl), (hstep w).2 e⟩
 
 /-- The `or` of words is at least each of them and its seed. -/
 theorem _root_.Rel.foldl_or_ge : ∀ (L : List UInt64) (z : UInt64), z.toNat ≤ (L.foldl (· ||| ·) z).toNat ∧
@@ -1117,8 +1126,6 @@ theorem runSum_ok {u : QAtomicType} {n : USize} {es : List (AscKey × Enc)} {k :
   rw [Except.bind_eq_ok'] at h; obtain ⟨fits, hfits, h⟩ := h
   cases fits
   · simp only [Bool.false_eq_true, ↓reduceIte] at h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
-    rw [Except.bind_eq_ok'] at h; obtain ⟨_, -, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨W, bad⟩, hst, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨z, hz, h⟩ := h
     rw [Except.bind_eq_ok'] at h; obtain ⟨⟨R, R2⟩, hr2, h⟩ := h

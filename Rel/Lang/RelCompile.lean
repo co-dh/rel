@@ -438,8 +438,15 @@ meta partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String))
   if let .letE x t v b _ := e then
     return ← withLocalDeclD x t fun y => do
       return .whr {} (short x) (← go v) (← rel ps d ((y, short x) :: vars) (b.instantiate1 y))
+  -- a constant's objects as Lean elaborated them (`(⊥ : N ⟶ N)`, `(𝟙 : N ⟶ N)`): the text infers a constant's objects
+  -- from its neighbours only, so a use nothing else fixes (`L(⊥) avg`) would leave a generic callee's variable open
+  let constObjs (ty : Lean.Expr) : MetaM (List OExp) := do
+    match (← instantiateMVars ty).consumeMData.getAppFnArgs with
+    | (``Rel.Prog.Hom, #[a, b]) => if a.hasMVar || b.hasMVar then return [] else return [← oexp d vars a, ← oexp d vars b]
+    | (``Obj.El, #[a]) => if a.hasMVar then return [] else return [← oexp d vars a]
+    | _ => return []
   match e.getAppFnArgs with
-  | (``Eq, #[_]) => return .op {} .id [] []
+  | (``Eq, #[t]) => return .op {} .id (← constObjs t) []
   -- `≫` is `infixr` and a row's juxtaposition groups left (`Grammar.seq`): `a ≫ b ≫ c` is the row `a b c`, `(a b) c`
   | (``Relation.Comp, #[_, _, _, a, b]) =>
     let mut xs := a :: compSpine b
@@ -461,14 +468,10 @@ meta partial def rel (ps : Parts) (d : Name) (vars : List (Lean.Expr × String))
   | (``Min.min, #[_, _, a, b]) => return .bin {} .meet (← go a) (← go b)
   | (``SDiff.sdiff, #[_, _, a, b]) => return .bin {} .diff (← go a) (← go b)
   | (``Compl.compl, #[_, _, a]) => return .compl {} (← go a)
-  | (``Bot.bot, #[_, _]) => return .op {} .zero [] []
+  | (``Bot.bot, #[ty, _]) => return .op {} .zero (← constObjs ty) []
   -- `⊤` at the objects Lean elaborated (`(⊤ : N ⟶ Obj.one)`): between two `⊤`s (`⊤(N,1) ⊤(1,N)`) no neighbour fixes the
   -- middle object, which the parser would infer as a variable with no universe; one at an unsolved object is inferred
-  | (``Top.top, #[ty, _]) => match (← instantiateMVars ty).consumeMData.getAppFnArgs with
-    | (``Rel.Prog.Hom, #[a, b]) =>
-      if a.hasMVar || b.hasMVar then return .op {} .top [] []
-      return .op {} .top [← oexp d vars a, ← oexp d vars b] []
-    | _ => return .op {} .top [] []
+  | (``Top.top, #[ty, _]) => return .op {} .top (← constObjs ty) []
   | (``Rel.Prog.pair, as) => two as (.pair {})
   | (``Rel.Prog.junc, as) => two as (.junc {})
   | (``Rel.Prog.prod, as) => two as (.bin {} .prod)

@@ -267,14 +267,13 @@ private def unsnocSp {B : Obj} (xs : List (List B.El)) : List (List B.El × List
   xs.filterMap fun x => x.getLast?.map fun b => (x, x.dropLast, b)
 private def uncatSp {B : Obj} (xs : List (List B.El)) : List (List B.El × List B.El × List B.El) :=
   xs.flatMap fun x => (List.range (x.length + 1)).map fun k => (x, x.take k, x.drop k)
+/-- `sum` skips the null (owner decision O, q's `sum`): the row's values, the nulls filtered out -/
 private def sumSp (xs : List (List Int64)) : List (List Int64 × Int64) :=
-  xs.filterMap fun x => if x.all (· != Alg.nul) && (List.range (x.length + 1)).all (fun t =>
-    let s := ((x.take t).map Int64.toInt).sum; decide (-2 ^ 63 < s ∧ s < 2 ^ 63)) then some (x, x.foldl (· + ·) 0)
-    else none
-/-- `sum`'s run fails (owner decision L) on a row holding no null with a prefix sum that leaves Int64 or lands on the
-null; a row holding a null is dropped wherever the null sits -/
-private def sumOvfSp (x : List Int64) : Bool := x.all (· != Alg.nul) && (List.range (x.length + 1)).any fun t =>
-  let s := ((x.take t).map Int64.toInt).sum; !decide (-2 ^ 63 < s ∧ s < 2 ^ 63)
+  xs.map fun x => (x, (x.filter (· != Alg.nul)).foldl (· + ·) 0)
+/-- `sum`'s run fails (owner decision L) on a row whose values, the nulls skipped, have a prefix sum that leaves Int64
+or lands on the null -/
+private def sumOvfSp (x : List Int64) : Bool := let y := x.filter (· != Alg.nul); (List.range (y.length + 1)).any fun t =>
+  let s := ((y.take t).map Int64.toInt).sum; !decide (-2 ^ 63 < s ∧ s < 2 ^ 63)
 
 -- `snoc cat cons zip sum uncons unsnoc uncat` against their `rowDens`, on long and pair elements, as sets (`canon` of
 -- the answer)
@@ -307,9 +306,15 @@ private def sumOvfSp (x : List Int64) : Bool := x.all (· != Alg.nul) && (List.r
 -- `sum` fails on `[2^63 - 1, 1]` (a prefix sum past `2^63`, owner decision L), naming the two operands
 #guard match Tab.sum (arrTab (listFix.getD 4 ([], [])).1 (listFix.getD 4 ([], [])).2).key with
   | .error e => e == "sum: i64 overflow at plus(9223372036854775807, 1)" | .ok _ => false
--- a null first drops `[null]` and `[null, 2^63 - 1, 1]` with no error, as `rowDens` states; keeps `[2^63 - 1]`
-#guard specOk (Tab.sum (arrTab (listFix.getD 5 ([], [])).1 (listFix.getD 5 ([], [])).2).key)
-  [([9223372036854775807], 9223372036854775807)]
+-- the null is skipped wherever it sits (owner decision O): `[null, 2^63 - 1, 1]`, `[2^63 - 1, 1, null]` and
+-- `[2^63 - 1, null, 1]` are the error of `[2^63 - 1, 1]`
+#guard [5, 6].all fun i => match Tab.sum (arrTab (listFix.getD i ([], [])).1 (listFix.getD i ([], [])).2).key with
+  | .error e => e == "sum: i64 overflow at plus(9223372036854775807, 1)" | .ok _ => false
+#guard match Tab.sum (arrTab [(0, 3, 0)] [9223372036854775807, -9223372036854775807 - 1, 1]).key with
+  | .error e => e == "sum: i64 overflow at plus(9223372036854775807, 1)" | .ok _ => false
+-- `[null]` sums to `0`, `[5, null]` to `5` (q: `sum 0N` is `0`)
+#guard specOk (Tab.sum (arrTab [(0, 1, 0), (1, 3, 0)] [-9223372036854775807 - 1, 5, -9223372036854775807 - 1]).key)
+  [([-9223372036854775807 - 1], 0), ([5, -9223372036854775807 - 1], 5)]
 
 /-- One cell `[0, 1)` over `2^63` positions (`pos`, nothing stored): its row is `[0]`. -/
 private def bigCell : Except String (Vals (.arr .long) 1) := do
