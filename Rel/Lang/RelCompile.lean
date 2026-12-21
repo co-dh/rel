@@ -858,6 +858,12 @@ where
     let h := r.getAppFn.constName?.getD .anonymous
     -- a word law (`@[rel law]`, `lhs = fun …`: a word whose Lean body has no head) reads its headless right side as its
     -- left side, a term of the language; any other equation is no row
+    -- a run law (`estSet : est Q = elems ≫ Row.est …`): a word equal to a composite holding its own row, read left to
+    -- right as `Expand.useDef` runs the word as that row, keyed by the word
+    let hl := l.getAppFn.constName?.getD .anonymous
+    if isRel env n && !(rowsOf hl).isEmpty && (r.find? (·.isConstOf hl)).isNone &&
+        (compSpine r).any fun y => (rowsOf (y.getAppFn.constName?.getD .anonymous)).any fun p => (rowsOf hl).any (·.sym == p.sym) then
+      return m.insert hl (n :: (m.find? hl).getD [])
     unless l.isAppOfArity ``Prim.den 4 || (r.isLambda && isRel env n) do return m
     -- a meaning with no head constant (`fun p ys => ys = p.1 :: p.2`) is tried against every word no other law reads
     return m.insert h (n :: (m.find? h).getD [])
@@ -1065,7 +1071,28 @@ where
         acc ++ [((as.toList.zipIdx.find? fun (a, i) => a == x && !acc.any (·.1 == i)).elim as.size (·.2), o)]) [])
     let node (s : Lean.Expr) (kids : List (Lean.Expr × Out)) : MetaM Out := do
       return { s, p := ← cong e (kidsAt kids) }
+    -- a composite `L` with a `@[rel_fuse]` theorem `L = R` (`setify ≫ est Q`) runs as the rows `R`, as the build path
+    -- runs it: the theorem's left side matched at `e`'s own `≫` spine, its right side read, the theorem the proof
+    let heads (x : Lean.Expr) := (compSpine x).map (·.getAppFn.constName?)
+    for n in (fuseExt.getState (← getEnv)).eraseDups do
+      let st ← saveState
+      let k ← mkConstWithFreshMVarLevels n
+      let (ms, _, ty) ← forallMetaTelescope (← inferType k)
+      let some (_, l, r) := ty.eq? | st.restore; continue
+      unless heads l == heads e && (← isDefEq (← inferType l) (← inferType e)) && (← isDefEq l e) && (← ms.allM (·.mvarId!.isAssigned)) do
+        st.restore; continue
+      let o ← go c (← instantiateMVars r) A B
+      let law ← mkEqSymm (mkAppN k (← ms.mapM instantiateMVars))
+      return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
     if h == ``Relation.Comp then if let a :: b :: List.nil := ex then return ← do
+      -- a row whose meaning is a composition (`setify ≫ est Q`, the list row `est`) is read whole, before the split
+      if c.leaves.contains h then
+        let st ← saveState
+        -- only a miss falls through: a law that matched and failed below fails here too, else each level reads twice
+        let miss ← IO.mkRef false
+        try return ← leaf c e A B (fun m => do miss.set true; fail m) (keyed := true) catch ex =>
+          unless ← miss.get do throw ex
+          st.restore
       let M ← obj
       if let some x := as[1]?.bind elObj? then at_ x M
       -- a literal's table needs its objects closed: its sibling, read first, fixes the middle object
@@ -1202,8 +1229,18 @@ where
       return ← fix c (h == ``Rel.Core.Rel.mu) φ A B fail
     -- `fam fun i => φ` (`f⟪F⟫`, §e): `φ` read over families, its call lifted (`fam`)
     if h == ``Rel.Prog.fam then if let some G := as.back? then return ← fam c e G A B fail
+    -- a row law before a compiled definition's body (`est` by `estSet`): the row is the word's kernel; a word no law reads
+    -- at these objects is read by its definition below
+    if c.leaves.contains h then
+      let st ← saveState
+      let miss ← IO.mkRef false
+      try return ← leaf c e A B (fun m => do miss.set true; fail m) catch ex =>
+        unless ← miss.get do throw ex
+        st.restore
+        let env ← getEnv
+        unless c.srcs.contains h || isRel env h || (relModExt.getState env).contains (modOf env h) ||
+          (`Rel.Core).isPrefixOf (modOf env h) || (← getReducibilityStatus h) == .reducible do throw ex
     if let some src := c.srcs.find? h then return ← call c e src A B fail
-    if c.leaves.contains h then return ← leaf c e A B fail
     -- a word of the language (`@[rel law]`), of a program or of the allegory core (`Core.Rel.junc` is `inl° ≫ R ⊔ …`)
     -- is read as its definition: its body is the syntax tree
     let env ← getEnv
@@ -1254,14 +1291,20 @@ where
         ← mkLambdaFVars #[X] hle]
       return { s := mkAppN (mkConst ``Tm.nu) #[A, B, mkNatLit k, sS, b], p := some law }
   /-- A row: the law `Prim.den r A B ss = D …` whose right side is `e`, its arguments `ss` read as `arg` nodes. -/
-  leaf (c : Ctx) (e A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) : MetaM Out := do
+  leaf (c : Ctx) (e A B : Lean.Expr) (fail : ∀ {α : Type}, MessageData → MetaM α) (keyed := false) : MetaM Out := do
     let h := e.getAppFn.constName?.getD .anonymous
-    for t in (if h.isAnonymous then [] else (c.leaves.find? h).getD []) ++ (c.leaves.find? .anonymous).getD [] do
+    for t in (if h.isAnonymous then [] else (c.leaves.find? h).getD []) ++ (if keyed then [] else (c.leaves.find? .anonymous).getD []) do
       let st ← saveState
       let k ← mkConstWithFreshMVarLevels t
       let (ms, _, ty) ← forallMetaTelescope (← inferType k)
       let some (_, l, r) := ty.eq? | st.restore; continue
       let prim := l.isAppOfArity ``Prim.den 4
+      -- a run law reads its right side for its left (`leafAdd`): the sides swap, the law is used reversed
+      let run := !prim && !r.isLambda && l.getAppFn.constName? == some h
+      let (l, r) := if run then (r, l) else (l, r)
+      -- a run law with premises (`iasc_asc`'s `range 0 k ≤ N`) is a fact about some data, never decided here: `decide` on a
+      -- relation over a whole number object does not end
+      if run && (← ms.anyM fun m => do isProp (← inferType m)) then st.restore; continue
       let as := l.getAppArgs
       -- the objects first: `Obj.El ?B` against a carrier is no unification problem, `?B` against `B` is
       let tyOk ← if prim then pure ((← isDefEq as[1]! A) && (← isDefEq as[2]! B)) else isDefEq (← inferType l) (← inferType e)
@@ -1288,6 +1331,7 @@ where
         -- without the law itself: its left side is made of rows, and must not match its own right side again
         let o ← go { c with leaves := c.leaves.insert .anonymous (((c.leaves.find? .anonymous).getD []).erase t) } (← instantiateMVars l) A B
         let law := mkAppN k (← ms.mapM instantiateMVars)
+        let law ← if run then mkEqSymm law else pure law
         return { s := o.s, p := some (← match o.p with | none => pure law | some q => mkEqTrans q law) }
       let (row, ss) := (as[0]!, as[3]!)
       let args ← sems (← instantiateMVars ss)

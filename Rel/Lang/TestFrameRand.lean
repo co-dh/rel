@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameRandCalc.Compile public meta import Rel.Programs.FrameRandCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The random source of the frame library (`Rel.Programs.FrameRandCalc`, dataframe F8), against splitmix64 worked by

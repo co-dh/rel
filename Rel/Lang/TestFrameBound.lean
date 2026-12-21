@@ -1,5 +1,7 @@
 module public import Rel.Programs.FrameCalc.Compile public meta import Rel.Programs.FrameCalc.Compile @[expose] public section
 
+set_option rel_compile.plan true
+
 rel_module
 
 /-! The aggregates `count`, `summarize`, `agg` on a frame of 500 rows: each reads `length` or `sum` of a list, which
